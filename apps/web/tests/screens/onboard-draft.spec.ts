@@ -1,6 +1,7 @@
 // T-U-08 たたき台を確かめる。テストの名前に正本の行 ID を持つ（op_gate.py）。会話で直す・直接編集は T-I-01／T-U-24／T-U-30
 import { expect, test } from "@playwright/test";
 import { ensureGoalKind, admin, loginAs, noOverflow, signupViaApi, setupStep } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 test("SCR-ONBOARD-DRAFT-013 SCR-ONBOARD-DRAFT-012 SCR-ONBOARD-DRAFT-014 SCR-ONBOARD-DRAFT-015 SCR-ONBOARD-DRAFT-016 SCR-ONBOARD-DRAFT-017 SCR-ONBOARD-DRAFT-018 空：データが無ければ空の状態（入力欄は無い＝表記ゆらぎは該当なし）・4 幅で横溢れ 0・「自分のAIと話す」→ /onboard/interview", async ({
   page,
@@ -11,7 +12,7 @@ test("SCR-ONBOARD-DRAFT-013 SCR-ONBOARD-DRAFT-012 SCR-ONBOARD-DRAFT-014 SCR-ONBO
   await expect(page.locator("[data-state='empty']")).toContainText("まだたたき台がありません", { timeout: 15_000 });
   await expect(page.locator("main input, main textarea")).toHaveCount(0);
   await page.locator("[data-state='empty']").getByRole("link", { name: "自分のAIと話す" }).click();
-  await expect(page).toHaveURL(/\/onboard\/interview/);
+  await expectArrived(page, /\/onboard\/interview/);
 });
 test("SCR-ONBOARD-DRAFT-001 SCR-ONBOARD-DRAFT-002 SCR-ONBOARD-DRAFT-006 SCR-ONBOARD-DRAFT-025 SCR-ONBOARD-DRAFT-032 SCR-ONBOARD-DRAFT-033 SCR-ONBOARD-DRAFT-008 たたき台：目標（今の版の名前）・台帳・担当業務・最初のルールがモックの 4 枚で並ぶ。「会話で直す」「違うところを言う」はその場で会話と直したところに切り替わり、「これでいく」→ /settings/credentials", async ({
   page,
@@ -61,7 +62,7 @@ test("SCR-ONBOARD-DRAFT-001 SCR-ONBOARD-DRAFT-002 SCR-ONBOARD-DRAFT-006 SCR-ONBO
   await expect(page.locator("[data-state='f']")).toBeVisible();
   await page.getByRole("button", { name: "たたき台に戻る" }).click();
   await page.getByRole("button", { name: "これでいく" }).click(); // 段 3 を記録してから進むのでボタン（D-089）
-  await expect(page).toHaveURL(/\/settings\/credentials/);
+  await expectArrived(page, /\/settings\/credentials/);
 });
 test("SCR-ONBOARD-DRAFT-010 まだたたき台が無いときは「自分のAIと話す」→ /onboard/interview", async ({ page }) => {
   const u = await signupViaApi();
@@ -69,7 +70,7 @@ test("SCR-ONBOARD-DRAFT-010 まだたたき台が無いときは「自分のAI�
   await loginAs(page, u.token);
   await page.goto("/onboard/draft");
   await page.locator("[data-state='empty']").getByRole("link", { name: "自分のAIと話す" }).click();
-  await expect(page).toHaveURL(/\/onboard\/interview/);
+  await expectArrived(page, /\/onboard\/interview/);
 });
 test("SCR-ONBOARD-DRAFT-007 SCR-ONBOARD-DRAFT-026 SCR-ONBOARD-DRAFT-027 SCR-ONBOARD-DRAFT-028 SCR-ONBOARD-DRAFT-029 手順バーの 1〜4 → それぞれの画面が開く", async ({
   page,
@@ -85,6 +86,6 @@ test("SCR-ONBOARD-DRAFT-007 SCR-ONBOARD-DRAFT-026 SCR-ONBOARD-DRAFT-027 SCR-ONBO
   ] as const) {
     await page.goto("/onboard/draft");
     await page.getByRole("list", { name: "手順" }).getByRole("link", { name: label }).click();
-    await expect(page).toHaveURL(new RegExp(href.replace(/\//g, "\\/") + "$"));
+    await expectArrived(page, new RegExp(href.replace(/\//g, "\\/") + "$"));
   }
 });

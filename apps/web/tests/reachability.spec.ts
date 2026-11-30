@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { collectInternalHrefs, existingPageRoutes, hrefViolations, unimplementedFlowRoutes } from "./_lib/browser";
 import { bridgeRow, loginAs, setupDone, signupViaApi, viewerViaApi } from "./_lib/api";
+import { expectArrived } from "./_lib/arrive";
 
 test("GET / が 200 で、土台（html・body・h1）が描かれる", async ({ page }) => {
   const res = await page.goto("/");
@@ -67,7 +68,7 @@ test("USH-00-015 無いパスは「この画面はありません」と戻る導
   await page.goto("/no-such-page");
   await expect(page.locator("[data-state='not-found'] h1")).toHaveText("この画面はありません");
   await page.getByRole("link", { name: "ログインへ戻る" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
   const u = await signupViaApi();
   await loginAs(page, u.token);
   await page.goto("/no-such-page");

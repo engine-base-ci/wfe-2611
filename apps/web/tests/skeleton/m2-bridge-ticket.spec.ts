@@ -14,6 +14,7 @@ import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { testPc, type TestPc } from "../_lib/test-pc";
 import { fillDue, writeBody } from "../k/create-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -86,7 +87,7 @@ async function createTicket(page: Page, me: Newcomer, title: string): Promise<st
   // 本文：見たまま編集の欄に書く（create-mock.ts の writeBody・K-442 が持つ。本文は空でも作れるが、書いた字が詳細まで届くのを通しで見る）
   await writeBody(page, "中間テスト 2 の本文");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page).toHaveURL(/\/tickets\/[0-9a-f-]{36}$/);
+  await expectArrived(page, /\/tickets\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await expect(page.getByText("未着手", { exact: true })).toBeVisible();
   return new URL(page.url()).pathname.split("/").pop()!;

@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, API, hideRealBridge, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
+import { expectArrived } from "../_lib/arrive";
 
 let bridges: AgentBridge[] = [];
 test.beforeEach(({ page }) => hideRealBridge(page));
@@ -51,7 +52,7 @@ test("CHT-36-001 画面が低くても（1512×700）、たたき台の「これ
   expect(box!.y + box!.height, "スクロールしなくても帯のボタンが画面の中にある").toBeLessThanOrEqual(700);
   await expect(page.getByRole("button", { name: /これでいく/ }), "主ボタンは 1 つ").toHaveCount(1);
   await go(page).click();
-  await expect(page).toHaveURL(/\/settings\/credentials/);
+  await expectArrived(page, /\/settings\/credentials/);
   const s = await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]);
   expect(s[0]!.s).toBe(3);
 });

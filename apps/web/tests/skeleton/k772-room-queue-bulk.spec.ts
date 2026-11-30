@@ -20,6 +20,7 @@ import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
 import { approveDialog, confirmApprove } from "../k/approve-modal";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -175,7 +176,7 @@ test("K772-M3-01 ようす：任せて PC が動かしている間は「いま�
   const wait = page.getByRole("link", { name: loose(MSG.waiting) });
   await expect(wait).toContainText("承認 1");
   await wait.click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
   await expect(queueRow(page, title)).toHaveCount(1);
 });
 
@@ -193,7 +194,7 @@ test("K772-M3-02 PC がまだ：部屋の「ようす」と「話す」に PC �
   await expect(connect).toBeVisible();
   await expect(connect).toHaveAttribute("href", "/setup/bridge");
   await tab(page, "話す").click();
-  await expect(page).toHaveURL(/\/ai\/talk$/);
+  await expectArrived(page, /\/ai\/talk$/);
   await expect(sayBox(page)).toBeDisabled();
   await expect(sendBtn(page)).toBeDisabled();
 });
@@ -297,7 +298,7 @@ test("K772-M3-05 やったこと：任せた結果が時間の順に並び、行
     .getByRole("button", { name: "すべて", exact: true })
     .click();
   await page.getByRole("link", { name: w.number, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${w.t}$`));
+  await expectArrived(page, new RegExp(`/tickets/${w.t}$`));
   await expect(page.getByRole("heading", { level: 1, name: w.title, exact: true })).toBeVisible();
 });
 
@@ -479,7 +480,7 @@ test("K772-M3-10 続けて裁く：1 件ずつ全画面で飛ばす・承認す�
   expect((await approvalsOf(a.t))[0]!.decision, "飛ばした物は決まらない").toBeNull();
   expect((await approvalsOf(b.t)).map((p) => p.decision)).toEqual(["approve"]);
   await page.getByRole("button", { name: "承認待ちに戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
   await expect(queueRow(page, a.title)).toHaveCount(1);
   await expect(queueRow(page, b.title)).toHaveCount(0);
 });

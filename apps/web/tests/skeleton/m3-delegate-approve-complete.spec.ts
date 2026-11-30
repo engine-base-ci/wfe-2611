@@ -34,6 +34,7 @@ import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc, teammate, ticketOf } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
 import { approveVia } from "../k/approve-modal";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -249,7 +250,7 @@ test("K64-M3-01 正常：任せる → PC が作って終える → 承認待ち
   await expect(line).toContainText(MSG.checkNoneCell);
   await expect(line.getByRole("button", { name: "承認する" }), "取り消せない操作は行で決めない").toHaveCount(0);
   await line.getByRole("link", { name: "中身を見る" }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${r.t}$`));
+  await expectArrived(page, new RegExp(`/tickets/${r.t}$`));
   const beforeRun = await bodyNow(r.t);
   expect(beforeRun, "実行の前の本文に実施事項の行が在る（空どうしの一致で緑にしない）").toContain("見積を作る");
   await approveOnBand(page);

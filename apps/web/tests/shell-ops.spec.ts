@@ -1,6 +1,7 @@
 // 共通シェルの操作要素（T-US-01）：サイドバーの群を開閉する・実装済みの画面へのリンクを押す。行き先が未実装の項目は ops_block.py が BLOCKED（理由つき）
 import { expect, test, type Page } from "@playwright/test";
 import { loginAs, setupStep, signupViaApi } from "./_lib/api";
+import { expectArrived } from "./_lib/arrive";
 
 const open = async (page: Page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -47,7 +48,7 @@ for (const [id, href, h1] of [
         .locator("button.side-grp")
         .click();
     await link.click();
-    await expect(page).toHaveURL(new RegExp(href.replace(/\//g, "\\/") + "$"));
+    await expectArrived(page, new RegExp(href.replace(/\//g, "\\/") + "$"));
     if (typeof h1 === "string") await expect(page.locator("h1")).toContainText(h1.slice(0, 6));
     else await expect(page.getByRole("heading", { level: 1, name: h1 })).toBeVisible();
   });
@@ -69,7 +70,7 @@ test("USH-01-011 サイドバーの「高本AIと話す」を押すと話すの�
       .locator("button.side-grp")
       .click();
   await link.click();
-  await expect(page).toHaveURL(/\/ai\/talk/);
+  await expectArrived(page, /\/ai\/talk/);
   await expect(page.getByRole("heading", { level: 1, name: /のAI$/ }).first()).toBeVisible({
     timeout: 15_000,
   });
@@ -83,7 +84,7 @@ test("USH-01-050 スマホの下タブの「高本AIと話す」を押すと話�
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("/dev/shell?screen=today&role=R1&ps=PS3");
   await page.locator('.tabbar a[href="/ai/chat"]').first().click();
-  await expect(page).toHaveURL(/\/ai\/talk/);
+  await expectArrived(page, /\/ai\/talk/);
   await expect(page.getByRole("heading", { level: 1, name: /のAI$/ }).first()).toBeVisible({
     timeout: 15_000,
   });

@@ -11,6 +11,7 @@ import { API, PW, admin, uniq, uniqEmail } from "../_lib/api";
 import { elapseSignup } from "../_lib/clock";
 import { Mailbox, linkIn } from "../_lib/mailbox";
 import { TERMS_STEP, agreeOnTerms, readyToEnter } from "../_lib/terms-steps";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -190,7 +191,7 @@ test("K54-M1-02 期限切れ：30 分を過ぎてからリンク → 期限切�
   await openLink(page, first);
   await expect(page.getByText(MSG.expired)).toBeVisible();
   await page.getByRole("link", { name: "もう一度登録する", exact: true }).click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await signUpByForm(page, w); // 期限切れの申し込みが邪魔をしない
   const second = await linkOf(w, 2);
   expect(second, "新しいリンク").not.toBe(first);

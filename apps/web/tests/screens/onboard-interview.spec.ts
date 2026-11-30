@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { agentNewConversation, bridgeRow, loginAs, noOverflow, setupStep, signupViaApi } from "../_lib/api";
 import { bridgeFinish, bridgeTake, claimBridge } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 test("SCR-ONBOARD-INTERVIEW-001 SCR-ONBOARD-INTERVIEW-013 SCR-ONBOARD-INTERVIEW-014 SCR-ONBOARD-INTERVIEW-033 SCR-ONBOARD-INTERVIEW-008 Bridge 未接続：4 幅で横溢れ 0・時点の部品（AI）が無い・「PCをつなぐ」→ /setup/bridge", async ({
   page,
@@ -12,7 +13,7 @@ test("SCR-ONBOARD-INTERVIEW-001 SCR-ONBOARD-INTERVIEW-013 SCR-ONBOARD-INTERVIEW-
   await expect(page.locator("[data-state='nb']")).toContainText("先に自分のPCをつないでください", { timeout: 15_000 });
   await expect(page.locator("[data-requires~='ai']")).toHaveCount(0);
   await page.locator("[data-state='nb']").getByRole("link", { name: "PCをつなぐ" }).click();
-  await expect(page).toHaveURL(/\/setup\/bridge/);
+  await expectArrived(page, /\/setup\/bridge/);
 });
 test("SCR-ONBOARD-INTERVIEW-003 SCR-ONBOARD-INTERVIEW-049 SCR-ONBOARD-INTERVIEW-050 SCR-ONBOARD-INTERVIEW-051 SCR-ONBOARD-INTERVIEW-052 SCR-ONBOARD-INTERVIEW-074 最初：つながると自分のAI の最初の吹き出しに質問と選択肢 4 つ＋その他（自分で書く）。選ぶと答えとして会話に積まれる（分かったことには自分のAI が覚えた事実だけ・D-114）。自分で書くは入力欄へ", async ({
   page,
@@ -112,7 +113,7 @@ test("SCR-ONBOARD-INTERVIEW-009 SCR-ONBOARD-INTERVIEW-010 SCR-ONBOARD-INTERVIEW-
   ] as const) {
     await page.goto("/onboard/interview");
     await page.getByRole("list", { name: "手順" }).getByRole("link", { name: label }).click();
-    await expect(page).toHaveURL(new RegExp(href.replace(/\//g, "\\/") + "$"));
+    await expectArrived(page, new RegExp(href.replace(/\//g, "\\/") + "$"));
   }
 });
 

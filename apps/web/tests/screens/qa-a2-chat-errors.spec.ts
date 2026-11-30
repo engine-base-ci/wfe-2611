@@ -26,6 +26,7 @@ import {
   signupViaApi,
 } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
+import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const FAKE = join(ROOT, "scripts/dev/fake-claude-demo.mjs");
@@ -312,7 +313,7 @@ test("E-CHAT-003-A E-CHAT-003-B E-CHAT-003-C PC が応答しないと止めた�
   // C 内部語が無い。一手「PC の状態を見る」で PC の状態の画面へ
   expect(INTERNAL.test((await err.innerText()).replace(/\s+/g, "")), "C 内部語").toBe(false);
   await page.locator("[data-asleep]").getByRole("link", { name: "PC の状態を見る" }).click();
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
   await expect(
     page.locator('[data-state="slp"], [data-state="other"]').first(),
     "PC が応答していないことが分かる",
@@ -448,7 +449,7 @@ test("E-CONN-012-C 「Bridge が古い」に内部語が無く、一手で PC �
   const text = (await bar.innerText()).replace(/\s+/g, "");
   expect(INTERNAL.test(text), `内部語: ${text}`).toBe(false);
   await bar.getByRole("link", { name: "PC の状態を見る" }).click();
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
   // PC の画面で自己診断の行と入れ直す口を見る所（SCR-BRIDGE-SETUP-105・106）は、前の画面と一緒に消した（新しい画面の PC の行の入れ直す一手は、その葉の試験が見る。番号は 11_tickets/K-367.md の表・代表の答え 7cf148a79dc9）
   // 入れ直した（約束の版を送る Bridge）→ 溜めた分が渡り、知らせは消える
   await bridgeBeat(sid, [{ name: "Kaname につながる", ok: true, detail: API }]);

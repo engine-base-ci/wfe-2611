@@ -51,6 +51,7 @@ import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc, teammate } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
 import { approveDialog, confirmApprove } from "../k/approve-modal";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -220,7 +221,7 @@ async function openCreateWithAi(page: Page): Promise<void> {
   const how = page.locator(".k-create-how").getByRole("button", { name: "AI と話して作る", exact: true });
   await expect(how, "「AI と話して作る」は押せない形ではない").not.toHaveAttribute("aria-disabled", "true");
   await how.click();
-  await expect(page).toHaveURL(/[?&]how=ai/);
+  await expectArrived(page, /[?&]how=ai/);
 }
 /** 作る画面で言う。画面が会話を始める口（初回だけ）と言う口を呼び、言う口が 201 を答えるまで待つ */
 async function talkSay(page: Page, text: string): Promise<void> {
