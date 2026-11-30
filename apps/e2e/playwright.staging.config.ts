@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { welcomeSeenState } from "../web/tests/_lib/welcome-seen";
 
 // 統合テスト（staging）の設定（K-65・K-204）。流す命令は pnpm e2e:staging（main から手で起こす staging-e2e.yml の回だけ）。
 //   前の通し（./journeys・playwright.config.ts）とは置き場も設定も分ける。
@@ -29,6 +30,8 @@ export default defineConfig({
   ],
   use: {
     baseURL: BASE_URL,
+    // ようこそ（K-1338）を統合テストで出さない：製品の「見た」の記録と同じ cookie を置く（../web/tests/_lib/welcome-seen.ts）
+    storageState: welcomeSeenState(BASE_URL),
     viewport: { width: 1440, height: 1000 },
     trace: "off",
     screenshot: "off",

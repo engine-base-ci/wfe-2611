@@ -473,7 +473,8 @@
     "scope_exclude": [
       "**/*.test.ts",
       "**/*.spec.ts",
-      "apps/e2e/**"
+      "apps/e2e/**",
+      "**/*playwright*.config.*"
     ],
     "blocking": true
   },

@@ -5,6 +5,7 @@
 //   完了のチケットは DB で完了にする（完了の口の道は F5 の試験が持つ）。固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { admin } from "../_lib/api";
 import { SAVED_RE, answered, completeByDb, mateOf, scopeOf, ticketFor, type Mate } from "../_lib/f7-flow";
 import { Mailbox } from "../_lib/mailbox";
@@ -16,7 +17,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 93);
 });
 const mates: Mate[] = [];

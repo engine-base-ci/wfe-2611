@@ -13,7 +13,15 @@ const ROOT = process.cwd();
 const SCAN_DIRS = ["apps", "packages"];
 // 見ないもの：依存・生成物（dist／.next／.next-prod／.vercel／release）・試験・道具（apps/<app>/scripts と apps/<app>/*.mjs は開発の道具で製品の実行時には入らない）
 //   apps/e2e は通しの試験だけの置き場（@kaname/e2e・private・中身は Playwright の試験と設定と道具。製品に入らない）。apps/web/tests と同じく試験として見ない（K-65）
-const SKIP = /(^|\/)(node_modules|dist|coverage|\.next[^/]*|\.vercel|release|playwright-report|test-results)(\/|$)|\.test\.(ts|tsx|mts|mjs)$|(^|\/)test(s)?\/|^apps\/e2e\/|^apps\/[^/]+\/scripts\/|^apps\/[^/]+\/[^/]+\.mjs$/;
+//   playwright の設定（*playwright*.config.*）は試験を動かす設定で、製品の道に載らない。製品の一覧から外す形と、試験の置き場として数える形（TEST_SHAPE）は
+//   この 1 つの定数（読む先は拡張子なしで解くので、拡張子は有っても無くても当てる・K-1338）。next.config.ts などほかの設定は外さない
+const PLAYWRIGHT_CONFIG = /(^|\/)[^/]*playwright[^/]*\.config(\.[cm]?[jt]s)?$/;
+const SKIP = new RegExp(
+  /(^|\/)(node_modules|dist|coverage|\.next[^/]*|\.vercel|release|playwright-report|test-results)(\/|$)|\.test\.(ts|tsx|mts|mjs)$|(^|\/)test(s)?\/|^apps\/e2e\/|^apps\/[^/]+\/scripts\/|^apps\/[^/]+\/[^/]+\.mjs$/
+    .source +
+    "|" +
+    PLAYWRIGHT_CONFIG.source,
+);
 
 export function loadChoke(root = ROOT) {
   return JSON.parse(readFileSync(join(root, "03_architecture/choke-points.json"), "utf8"));
@@ -106,7 +114,9 @@ export function checkChoke(id, root = ROOT) {
 }
 // 試験の置き場を製品が読む（K-210）：関門の検査（SKIP）と環境の値の検査が外している試験の形を、製品のファイルが読みに行ったら赤。
 //   読みに行く先の道を解いてから当てる（当て方は 1 つ）。型だけの import・export は数えない（動くコードは入らない）
-const TEST_SHAPE = /(^|\/)tests?(\/|$)|\.(test|spec)(\.[cm]?[jt]sx?)?$|^apps\/e2e(\/|$)|(^|\/)playwright\.config(\.[cm]?[jt]s)?$/;
+const TEST_SHAPE = new RegExp(
+  /(^|\/)tests?(\/|$)|\.(test|spec)(\.[cm]?[jt]sx?)?$|^apps\/e2e(\/|$)/.source + "|" + PLAYWRIGHT_CONFIG.source,
+);
 function testImportTarget(rel, spec) {
   if (spec.startsWith("./") || spec.startsWith("../")) return posix.normalize(posix.join(posix.dirname(rel), spec));
   if (spec.startsWith("@/") && rel.startsWith("apps/web/")) return "apps/web/" + spec.slice(2);
