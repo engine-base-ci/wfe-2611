@@ -258,10 +258,20 @@ test("K702-UI-009 題名・場所・理由に HTML が入っていても字と�
   expect(dialogs).toBe(0);
 });
 
+// 新しいタブには page.route の作り物が当たらない：口を全部受ける作り物を context に置く（印は作り物なので、本物の口は 401 → /login へ移す・K-1388）。
+// page.route は context.route より先に当たるので、元の頁の作り物は変わらない
+const mockNewTab = (page: Page) =>
+  page.context().route(/\/api\/(v1|auth-ext|auth)\//, (r) => {
+    const p = new URL(r.request().url()).pathname;
+    if (p === "/api/v1/shell") return r.fulfill({ status: 200, json: { data: shellData(), meta: {} } });
+    return r.fulfill({ status: 200, json: { data: [], meta: {} } });
+  });
+
 test("K702-UI-010 題名を押すとページが新しいタブで開き（道は /knowledge/<ページの id>）、やり取りの画面はそのまま残る（見られない人の「見られない」画面は K-682 の K682-UI-016〜018 が見る）", async ({
   page,
 }) => {
   await open(page, SAMPLE_OPENED());
+  await mockNewTab(page);
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     lines(page)
@@ -356,12 +366,7 @@ test("K702-UI-015 キーボードだけで：Tab で守る物の題名のリン�
   await expect(first).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(guardBox(page).getByRole("link", { name: "メールの書き方", exact: true })).toBeFocused();
-  // 新しいタブには page.route の作り物が当たらない：口を全部受ける作り物を context に置く（印は作り物なので、本物の口は 401 → /login へ移す・K-1388）
-  await page.context().route(/\/api\/(v1|auth-ext|auth)\//, (r) => {
-    const p = new URL(r.request().url()).pathname;
-    if (p === "/api/v1/shell") return r.fulfill({ status: 200, json: { data: shellData(), meta: {} } });
-    return r.fulfill({ status: 200, json: { data: [], meta: {} } });
-  });
+  await mockNewTab(page);
   const [popup] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
   await expectArrived(popup, new RegExp(`/knowledge/${P_MAIL}$`));
 });
