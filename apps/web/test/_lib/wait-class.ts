@@ -4,7 +4,7 @@
 // 揺れの形（.ticket-flow/out/flaky/root.md の ① と ⑥・K-1375 の申し送り・K-1376 の K1008-UI-008）:
 //   ① 作り物の口の記録・数を poll せずにその場で 1 回読み、1 件以上か中身を期待する。頼みが口に着く前に読むと 0 件・空で落ちる
 //      （速い回は緑・遅い回だけ赤）。決まりは場所を問わない 1 つ（下の readNow の注）：読む expect は必ず expect.poll
-//      （か、直前の文が同じ口の waitForResponse/Request）。0・空・not を期待する文は「来ないこと」を見るので poll にしない。
+//      （waitForResponse の直後も）。0・空・not を期待する文は「来ないこと」を見るので poll にしない。
 //      どの確かめ・操作の後かは条件にしない（画面の確かめは頼みの到着を確かめない・root.md の ①）
 //   ⑥ 移った先の頁が、作り物の無い口で弾かれてすぐ別の道（運営のログイン）へ移すのに、移った先を URL だけで待つ。
 //      移った先にいるのは一瞬なので toHaveURL / waitForURL が取りこぼす。移った先が自分で別の道へ移す頁の家族ごとに、
@@ -107,7 +107,8 @@ export function statements(text: string): { text: string; line: number }[] {
 
 /** ① の決まり（1 つ・場所を問わない。K-1379 のレビューの申し送り・代表「形を並べず 1 つの決まりで止める」・PM 2026-11-30）：
  *  作り物の口の記録・数を読んで 1 件以上か中身を期待する expect( / expect.soft( の文は、必ず expect.poll にする
- *  （か、直前の文が waitForResponse / waitForRequest で同じ口の答えを待った文）。0・空・not を期待する文は除く。
+ *  0・空・not を期待する文は除く。waitForResponse / waitForRequest の直後も poll にする（同じ口かを字で見分けられず、cut.shapes の行の字と割れるため・
+ *  待った直後の poll はすぐ通るので期待は変わらない）。
  *  どの確かめ・どの操作の後かは条件にしない（見えた後・押した後・poll で 1 件を待った後の中身の読みも poll にする）。
  *  読みの字（字・正規表現の字を落としてから、expect の最初の引数で見る）：
  *    ・calls / Calls / bodies / Bodies で終わる名前（.calls・.bodies・calls(…)・bodies[0]・m.listCalls・m.setupBodies・読む関数 saveCalls(mk)）。鍵の calls: は外す
@@ -217,7 +218,7 @@ function wantsSome(arg: string, tail: string): boolean {
   return true;
 }
 
-/** ① の決まりに当たる文の行（上の注）。直前の文が waitForResponse / waitForRequest で、同じ記録の名前の頭を持てば外す */
+/** ① の決まりに当たる文の行（上の注・expect の読みは expect の字の行・名前に入れる文は文の始まりの行） */
 /** 名前に入れる文の見分け：読む関数の名前が読みの名前で終わらない（reader）・記録を別の名前に入れる（alias）・どちらでもない（null）・名前に入れる文でない（undefined） */
 function nameKind(t: string): "reader" | "alias" | null | undefined {
   const a = ALIAS.exec(t);
@@ -253,7 +254,7 @@ export function readNow(text: string): number[] {
     return s.line;
   };
   const bad = new Set<number>();
-  st.forEach((s, k) => {
+  st.forEach((s) => {
     const kind = nameKind(s.text);
     if (kind !== undefined) {
       if (kind) bad.add(s.line);
@@ -266,14 +267,6 @@ export function readNow(text: string): number[] {
       const arg = firstArg(s.text, open, close);
       if (/^async\b/.test(arg) || !READ.test(bare(arg))) return;
       if (!wantsSome(arg, s.text.slice(close + 1))) return;
-      const prev = st[k - 1]?.text ?? "";
-      const head = /^(?:await\s+)?([\w$]+)/.exec(arg.replace(/^[^\w$]+/, ""))?.[1];
-      if (
-        /waitFor(?:Response|Request)\(/.test(prev) &&
-        head &&
-        new RegExp(`(?<![\\w$.])${head.replace(/\$/g, "\\$")}\\b`).test(prev)
-      )
-        return;
       bad.add(lineOf(s, i));
     });
   });

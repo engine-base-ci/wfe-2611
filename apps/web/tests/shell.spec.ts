@@ -51,12 +51,11 @@ test("USH-01-002 役割で主ナビの本数が変わる（R1＝6・R4＝4・R6�
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const count = async (role: string) => {
-    await page.goto(`/dev/shell?screen=today&role=${role}`);
-    return page.locator(".side-nav > .side-item, .side-nav > .side-group").count();
-  };
-  await expect.poll(() => count("R1")).toBe(6);
-  await expect.poll(() => count("R4")).toBe(4);
+  const navItems = () => page.locator(".side-nav > .side-item, .side-nav > .side-group");
+  await page.goto("/dev/shell?screen=today&role=R1");
+  await expect(navItems()).toHaveCount(6);
+  await page.goto("/dev/shell?screen=today&role=R4");
+  await expect(navItems()).toHaveCount(4);
   await page.goto("/dev/shell?screen=today&role=R6");
   await expect(page.locator("main.norole")).toBeVisible(); // 運営に「今日」は無い
   await expect(page.locator(".side-nav > .side-item, .side-nav > .side-group")).toHaveCount(1);

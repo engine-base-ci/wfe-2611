@@ -145,7 +145,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     expect(bad, "読みの名前で終わらない、記録を読む関数").toEqual([]);
   });
 
-  it("K1379-WT-007 作りもの：記録の読みの赤（直の読み・包み・中身・! と ?.・poll の後の中身・押した後・toPass の塊の中・別の口の waitForResponse の後・別名の文・読みの名前で終わらない読む関数）と緑（0 件・空・not・poll・下限 0・無いこと・同じ口の waitForResponse の直後・基準の数・書く関数・鍵の calls:）", () => {
+  it("K1379-WT-007 作りもの：記録の読みの赤（直の読み・包み・中身・! と ?.・poll の後の中身・押した後・toPass の塊の中・waitForResponse の直後（同じ口でも）・別名の文・読みの名前で終わらない読む関数）と緑（0 件・空・not・poll・下限 0・無いこと・基準の数・書く関数・鍵の calls:）", () => {
     const red = [
       'expect(mk.calls.filter((c) => c.op === "resume")).toEqual([{ op: "resume" }]);',
       "expect(s.calls).toHaveLength(1);",
@@ -165,6 +165,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'await page.getByRole("button").click();\n  expect(w.calls.some((c) => c.method === "POST")).toBe(true);',
       "await expect(async () => {\n    expect(s.calls).toHaveLength(1);\n  }).toPass();",
       'await page.waitForResponse((r) => r.url().endsWith("/x"));\n  expect(s.calls).toHaveLength(1);',
+      'await page.waitForResponse((r) => r.url().endsWith("/x") && s.calls.length > 0);\n  expect(s.calls).toHaveLength(1);',
       // 記録を別の名前に入れる文（名前に入れると poll にできない）・読みの名前で終わらない読む関数
       'const c = mk.calls.find((x) => x.op === "move")!;',
       "const sent = m.bodies.create![1];",
@@ -183,7 +184,6 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       "expect(m.bodies.publish).toBeUndefined();",
       "await expect.poll(() => s.calls).toHaveLength(1);",
       "await expect.poll(() => s.calls[0]?.body).toEqual({ a: 1 });",
-      'await page.waitForResponse((r) => r.url().endsWith("/x") && s.calls.length > 0);\n  expect(s.calls).toHaveLength(1);',
       // 基準の数・数の読む関数・書く関数・鍵の calls:・記録を作る呼び
       "const before = mk.calls.length;",
       'const n = count(m, "GET /a");',
