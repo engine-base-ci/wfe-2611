@@ -134,7 +134,7 @@ test("K831-UI-004 名前を直して欄を離れる：updateWorkspace {name} を
   await page.getByRole("heading", { level: 1, name: "設定", exact: true }).click();
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
   await expect.poll(() => mk.count("rename")).toBe(1);
-  expect(mk.last("rename")!.body).toEqual({ name: "新しい名前 株式会社" });
+  await expect.poll(() => mk.last("rename")?.body).toEqual({ name: "新しい名前 株式会社" });
   await expect(card(page, "このワークスペース")).toContainText("10 ／ 100");
   await page.reload();
   await expect(nameBox(page)).toHaveValue("新しい名前 株式会社");
@@ -219,7 +219,7 @@ test("K831-UI-009 ロゴを変える：ファイルを選ぶと uploadWorkspaceL
   await page.locator(FILE).setInputFiles(png(1024));
   await expect(card(page, "このワークスペース").locator("img")).toHaveAttribute("src", DOT);
   await expect.poll(() => mk.count("logo")).toBe(1);
-  expect(mk.last("logo")!.form).toMatchObject({ file: "logo.png", mime: "image/png" });
+  await expect.poll(() => mk.last("logo")?.form).toMatchObject({ file: "logo.png", mime: "image/png" });
   await page.reload();
   await expect(card(page, "このワークスペース").locator("img")).toHaveAttribute("src", DOT);
 });
@@ -272,7 +272,7 @@ test("K831-UI-012 「誰ができるか」：プランと支払い・ワーク�
   await pick(page, 0).click();
   await page.getByRole("menuitem", { name: "管理者とマネージャー", exact: true }).click();
   await expect.poll(() => mk.count("perms")).toBe(1);
-  expect(mk.last("perms")!.body).toEqual({ billing: "admin_manager" });
+  await expect.poll(() => mk.last("perms")?.body).toEqual({ billing: "admin_manager" });
   await expect(pick(page, 0)).toContainText("管理者とマネージャー");
   await page.reload();
   await expect(pick(page, 0)).toContainText("管理者とマネージャー");
@@ -302,7 +302,7 @@ test("K831-UI-014 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect(stepDlg(page)).toHaveCount(0);
   await expect.poll(() => mk.count("stepUp")).toBe(1);
   await expect.poll(() => mk.count("perms")).toBe(2);
-  expect(mk.of("perms")[1]!.body).toEqual({ billing: "admin_manager" });
+  await expect.poll(() => mk.of("perms")[1]?.body).toEqual({ billing: "admin_manager" });
   await expect(pick(page, 0)).toContainText("管理者とマネージャー");
 });
 

@@ -149,7 +149,7 @@ test("K839-UI-004 名前を直して欄を離れる（Enter でも）：updateMe
   await away(page);
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
   await expect.poll(() => mk.count("updateMe")).toBe(1);
-  expect(mk.last("updateMe")!.body).toEqual({ name: "高本 聖人" });
+  await expect.poll(() => mk.last("updateMe")?.body).toEqual({ name: "高本 聖人" });
   await page.reload();
   await expect(nameBox(page)).toHaveValue("高本 聖人");
 });
@@ -197,12 +197,12 @@ test("K839-UI-007 呼ばれ方：欄を離れて {call_name} を保存・空に�
   await nickBox(page).fill("ミサキ");
   await away(page);
   await expect.poll(() => mk.count("updateMe")).toBe(1);
-  expect(mk.last("updateMe")!.body).toEqual({ call_name: "ミサキ" });
+  await expect.poll(() => mk.last("updateMe")?.body).toEqual({ call_name: "ミサキ" });
   await expect(card(page, "自分").locator(".k-f10a-avatar")).toHaveText("ミ");
   await nickBox(page).fill("");
   await away(page);
   await expect.poll(() => mk.count("updateMe")).toBe(2);
-  expect(mk.last("updateMe")!.body).toEqual({ call_name: null });
+  await expect.poll(() => mk.last("updateMe")?.body).toEqual({ call_name: null });
   await nickBox(page).fill("あ".repeat(21));
   await away(page);
   await expect(page.getByText("呼ばれ方は 20 文字までです。短くしてください", { exact: true })).toBeVisible();
@@ -242,17 +242,17 @@ test("K839-UI-009 見え方：見た目（明るい・暗い・PC に合わせ�
   await expect(card(page, "見え方")).toContainText("日本語");
   await card(page, "見え方").getByLabel("暗い", { exact: true }).check();
   await expect.poll(() => mk.count("updateMe")).toBe(1);
-  expect(mk.last("updateMe")!.body).toEqual({ theme: "dark" });
+  await expect.poll(() => mk.last("updateMe")?.body).toEqual({ theme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await card(page, "見え方").getByLabel("月曜", { exact: true }).check();
   await expect.poll(() => mk.count("updateMe")).toBe(2);
-  expect(mk.last("updateMe")!.body).toEqual({ week_start: 1 });
+  await expect.poll(() => mk.last("updateMe")?.body).toEqual({ week_start: 1 });
   await card(page, "見え方").getByLabel("時間帯", { exact: true }).click();
   // 選んでいる行（東京）には部品が「✓」を描き、toHaveText は字に含めるので末尾で比べる（components/k/select.tsx の ItemIndicator）
   await expect(page.getByRole("option")).toHaveText([/東京（UTC\+9）$/, /世界標準（UTC）$/]);
   await page.getByRole("option", { name: "世界標準（UTC）", exact: true }).click();
   await expect.poll(() => mk.count("updateMe")).toBe(3);
-  expect(mk.last("updateMe")!.body).toEqual({ timezone: "UTC" });
+  await expect.poll(() => mk.last("updateMe")?.body).toEqual({ timezone: "UTC" });
   await page.reload();
   await expect(card(page, "見え方").getByLabel("暗い", { exact: true })).toBeChecked();
   await expect(card(page, "見え方").getByLabel("月曜", { exact: true })).toBeChecked();
@@ -282,7 +282,7 @@ test("K839-UI-011 顔の写真を選ぶ：uploadAvatar を multipart の file �
   await page.locator(FILE).setInputFiles(img(1024));
   await expect(card(page, "自分").locator("img.k-f10a-photo")).toHaveAttribute("src", DOT);
   await expect.poll(() => mk.count("avatar")).toBe(1);
-  expect(mk.last("avatar")!.form).toMatchObject({ file: "face.png", mime: "image/png", reset: null });
+  await expect.poll(() => mk.last("avatar")?.form).toMatchObject({ file: "face.png", mime: "image/png", reset: null });
   await expect(page.getByRole("button", { name: "文字に戻す", exact: true })).toBeEnabled();
   await page.reload();
   await expect(card(page, "自分").locator("img.k-f10a-photo")).toHaveAttribute("src", DOT);
@@ -335,7 +335,7 @@ test("K839-UI-014 「文字に戻す」：uploadAvatar を reset=true の欄だ�
   await page.getByRole("button", { name: "文字に戻す", exact: true }).click();
   await expect(card(page, "自分").locator(".k-f10a-avatar")).toHaveText("高");
   await expect.poll(() => mk.count("avatar")).toBe(1);
-  expect(mk.last("avatar")!.form).toEqual({ file: null, mime: null, reset: "true" });
+  await expect.poll(() => mk.last("avatar")?.form).toEqual({ file: null, mime: null, reset: "true" });
   await expect(page.getByRole("button", { name: "文字に戻す", exact: true })).toBeDisabled();
 });
 

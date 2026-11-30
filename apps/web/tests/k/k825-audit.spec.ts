@@ -66,7 +66,7 @@ test("K825-UI-002 /audit を直に開くと listAuditEvents を 1 回（絞り�
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "記録", exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(MORE.length);
   await expect.poll(() => mk.count("audit")).toBe(1);
-  expect(mk.last("audit")!.query).toEqual({});
+  await expect.poll(() => mk.last("audit")?.query).toEqual({});
   await expect(page.getByRole("link", { name: "記録", exact: true }).first()).toHaveAttribute("href", "/audit");
 });
 
@@ -158,7 +158,7 @@ test("K825-UI-009 ことばと札を組み合わせる：q と kind を同時に
   mk.set("audit", () => ({ status: 200, body: auditBody(ENTRIES, { next_cursor: "2026-10-12T05:20:00.000001Z_x" }) }));
   await openAt(page, owner.token, "/audit?kind=perm&q=鈴木");
   await expect.poll(() => mk.count("audit")).toBe(1); // 開いた直後は口をまだ呼んでいない（描いてから読む）
-  expect(mk.last("audit")!.query).toMatchObject({ kind: "perm", q: "鈴木" });
+  await expect.poll(() => mk.last("audit")?.query).toMatchObject({ kind: "perm", q: "鈴木" });
   await expect(page.getByText("2 件以上見つかりました", { exact: true })).toBeVisible();
 });
 
@@ -191,7 +191,7 @@ test("K825-UI-011 続きを読む：next_cursor があれば「続きを読む�
   await more.dblclick();
   await expect(rows(page)).toHaveCount(3);
   await expect.poll(() => mk.count("audit")).toBe(2);
-  expect(mk.last("audit")!.query["cursor"]).toBe("C1");
+  await expect.poll(() => mk.last("audit")?.query["cursor"]).toBe("C1");
   await expect(more).toHaveCount(0);
 });
 const E1 = (n: number) => entry({ id: `p${n}`, text: `行 ${n}`, occurred_at: `2026-11-0${n}T01:00:00.000001Z` });
@@ -259,7 +259,7 @@ test("K825-UI-016 メンバーの 1 人の画面から来る：/audit?member=<id
   const mk = await mockOps(page, { entries: ENTRIES });
   await openAt(page, owner.token, `/audit?member=${ID.suzuki}&ticket=${ID.EG}`);
   await expect.poll(() => mk.count("audit")).toBe(1); // 開いた直後は口をまだ呼んでいない（描いてから読む）
-  expect(mk.last("audit")!.query).toMatchObject({ member_id: ID.suzuki, ticket_id: ID.EG });
+  await expect.poll(() => mk.last("audit")?.query).toMatchObject({ member_id: ID.suzuki, ticket_id: ID.EG });
   await expect(page.getByText("1 人に絞っています", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "1 人に絞っているのを外す", exact: true }).click();
   await expect.poll(() => mk.last("audit")!.query["member_id"]).toBeUndefined();
@@ -272,7 +272,7 @@ test("K825-UI-017 URL の値の確かめ：member・ticket が uuid でない・
   const mk = await mockOps(page);
   await openAt(page, owner.token, "/audit?member=abc&ticket=xyz&kind=zzz&mine=1&q=");
   await expect.poll(() => mk.count("audit")).toBe(1); // 開いた直後は口をまだ呼んでいない（描いてから読む）
-  expect(mk.last("audit")!.query).toEqual({});
+  await expect.poll(() => mk.last("audit")?.query).toEqual({});
   await expect(rows(page)).toHaveCount(MORE.length);
 });
 
@@ -288,7 +288,7 @@ test("K825-UI-018 URL を開き直しても同じ絞り（TP-LIST-03）：?kind=
   await page.goto("/audit?kind=perm&q=鈴木");
   await expect(chip(page, "権限が変わった")).toHaveAttribute("aria-pressed", "true");
   await expect(box(page)).toHaveValue("鈴木");
-  expect(mk.last("audit")!.query).toMatchObject({ kind: "perm", q: "鈴木" });
+  await expect.poll(() => mk.last("audit")?.query).toMatchObject({ kind: "perm", q: "鈴木" });
 });
 
 test("K825-UI-019 知らない action：口の「<action> を行った」は内部の字を出さず「ほかの操作を行った」に。text が空でも同じ", async ({
@@ -346,7 +346,7 @@ test("K825-UI-022 二重の口なし：StrictMode でも開いたときの読み
   await expect.poll(() => mk.count("audit")).toBe(2);
   await expect(chip(page, "外に出した")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => mk.count("audit")).toBe(2);
-  expect(mk.last("audit")!.query["kind"]).toBe("out");
+  await expect.poll(() => mk.last("audit")?.query["kind"]).toBe("out");
 });
 
 test("K825-UI-023 権限を外された直後（開いている間に管理者でなくなった・TP-PERM-02）：「続きを読む」の口が 403 になると、本文を「この画面を見る権限がありません」に替える。ほかの口は呼ばない", async ({

@@ -109,7 +109,7 @@ test("K832-UI-004 押すと requestWorkspaceDeletion を {confirm_name} で 1 �
   await go(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect.poll(() => mk.count("deletion")).toBe(1);
-  expect(mk.last("deletion")!.body).toEqual({ confirm_name: WS_NAME });
+  await expect.poll(() => mk.last("deletion")?.body).toEqual({ confirm_name: WS_NAME });
   await expect(band(page)).toContainText("このワークスペースは、消す手続き中です（あと 14 日）");
   await expect(band(page)).toContainText("手続きを始めた人：高本 聖斗");
   await expect(card(page, "ワークスペースを消す")).toContainText("手続き中");
@@ -133,7 +133,7 @@ test("K832-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect(stepDlg(page)).toHaveCount(0);
   await expect.poll(() => mk.count("stepUp")).toBe(1);
   await expect.poll(() => mk.count("deletion")).toBe(2);
-  expect(mk.of("deletion")[1]!.body).toEqual({ confirm_name: WS_NAME });
+  await expect.poll(() => mk.of("deletion")[1]?.body).toEqual({ confirm_name: WS_NAME });
   await expect(band(page)).toContainText("あと 14 日");
 });
 

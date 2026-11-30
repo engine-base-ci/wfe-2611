@@ -275,7 +275,7 @@ test("K762-UI-013 流れ：会話を開くと流れを 1 本つなぐ。開い�
   t.on.stream = () => sse("ready", "change", "change");
   await openRoom(page, "/ai/talk");
   await expect.poll(() => t.streams.length).toBeGreaterThanOrEqual(1);
-  expect(t.streams[0]).toBe(C1);
+  await expect.poll(() => t.streams[0]).toBe(C1);
   await expect.poll(() => t.reads.filter((r) => r === C1).length).toBe(2);
 });
 
@@ -443,8 +443,8 @@ test("K762-UI-022 守り・口の数：開くと 会話の一覧 1・会話 1（
   expect(t.lists).toBe(1);
   await expect.poll(() => t.reads).toEqual([C1]);
   expect(t.olders.length).toBe(0);
-  expect(t.room.reads.me).toBe(1);
-  expect(new Set(t.streams).size).toBe(1);
+  await expect.poll(() => t.room.reads.me).toBe(1);
+  await expect.poll(() => new Set(t.streams).size).toBe(1);
   expect(t.room.writes).toEqual([]);
   expect(t.room.bridge).toBe(0);
 });

@@ -151,7 +151,7 @@ test("K840-UI-004 表記ゆらぎ：全角の「ＮＥＷ＠ｅｎｇｉｎｅ�
   await expect(dlg(page)).not.toContainText(BAD_FORM);
   await send(page).click();
   await expect.poll(() => mk.count("emailChange")).toBe(1);
-  expect(mk.last("emailChange")!.body).toEqual({ email: "NEW@engine-base.example" });
+  await expect.poll(() => mk.last("emailChange")?.body).toEqual({ email: "NEW@engine-base.example" });
 });
 
 test("K840-UI-005 送る：requestEmailChange を 1 回・小窓が閉じ・「メール」の行が確かめ待ち（札「確かめ待ち」・「確かめのメールを … に送りました。リンクを押すと変わります。それまでは … で入れます」・［送り直す］［やめる］）。自分を 1 回だけ読み直す。今のメールは変わらない", async ({
@@ -164,7 +164,7 @@ test("K840-UI-005 送る：requestEmailChange を 1 回・小窓が閉じ・「�
   await send(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect.poll(() => mk.count("emailChange")).toBe(1);
-  expect(mk.last("emailChange")!.body).toEqual({ email: NEW });
+  await expect.poll(() => mk.last("emailChange")?.body).toEqual({ email: NEW });
   await expect(mailRow(page)).toContainText("確かめ待ち");
   await expect(mailRow(page)).toContainText(
     `確かめのメールを ${NEW} に送りました。リンクを押すと変わります。それまでは ${OLD} で入れます`,
@@ -188,7 +188,7 @@ test("K840-UI-006 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect(stepDlg(page)).toHaveCount(0);
   await expect.poll(() => mk.count("stepUp")).toBe(1);
   await expect.poll(() => mk.count("emailChange")).toBe(2);
-  expect(mk.of("emailChange")[1]!.body).toEqual({ email: NEW });
+  await expect.poll(() => mk.of("emailChange")[1]?.body).toEqual({ email: NEW });
   await expect(mailRow(page)).toContainText("確かめ待ち");
 });
 
@@ -311,7 +311,7 @@ test("K840-UI-014 確かめ待ちの［送り直す］：待っている宛て�
   await openAt(page, owner.token, PATH);
   await mailRow(page).getByRole("button", { name: "送り直す", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "確かめのメールを送り直しました" })).toBeVisible();
-  expect(mk.last("emailChange")!.body).toEqual({ email: NEW });
+  await expect.poll(() => mk.last("emailChange")?.body).toEqual({ email: NEW });
   await mailRow(page).getByRole("button", { name: "送り直す", exact: true }).click();
   await expect(mailRow(page)).toContainText("メールを送りすぎです。しばらくしてからやり直してください");
   await expect(mailRow(page)).toContainText(NEW);
@@ -338,7 +338,7 @@ test("K840-UI-016 確かめのリンクを押した先（変わった）：/acco
   await expect(page.getByRole("heading", { level: 1, name: "メールを変えました", exact: true })).toBeVisible();
   await expect(page.locator(FRAME)).toContainText("これからは新しいメールで入れます。知らせも新しいメールに届きます");
   await expect.poll(() => mk.count("emailVerify")).toBe(1);
-  expect(mk.last("emailVerify")!.body).toEqual({ token: "tok-1" });
+  await expect.poll(() => mk.last("emailVerify")?.body).toEqual({ token: "tok-1" });
   await expect(page.getByRole("link", { name: "自分の設定へ戻る", exact: true })).toHaveAttribute("href", "/account");
   await expect(page.locator("nav[aria-label]").filter({ hasText: "チケット" })).toHaveCount(0);
 });

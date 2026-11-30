@@ -84,9 +84,11 @@ test("K767-UI-002 はじめの一言：書いて［送る］で、会話を始�
   await chatBox(page).fill(CT_SAY);
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(t.starts).toBe(1);
-  expect(t.says[0]!.id).toBe(DCONV);
-  expect(t.says[0]!.body).toEqual({ text: CT_SAY, draft: { title: "", body: "", checks: [] }, edited: [] });
+  await expect.poll(() => t.starts).toBe(1);
+  await expect.poll(() => t.says[0]?.id).toBe(DCONV);
+  await expect
+    .poll(() => t.says[0]?.body)
+    .toEqual({ text: CT_SAY, draft: { title: "", body: "", checks: [] }, edited: [] });
   await expect(chatBox(page)).toHaveValue("");
 });
 
@@ -95,7 +97,7 @@ test("K767-UI-003 例を押す：話しかける例のボタンを押すと、�
   await openTalk(page);
   await chatSide(page).getByRole("list", { name: "話しかける例", exact: true }).getByRole("button").first().click();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(String(t.says[0]!.body["text"])).toContain("チケットを作りたい");
+  await expect.poll(() => String(t.says[0]?.body["text"])).toContain("チケットを作りたい");
 });
 
 test("K767-UI-004 欄の今の中身を渡す：人が題名を書いてから言うと draft.title にその字・前に AI に渡した後で直した欄は edited に入り、人の言葉の上に「題名（直した）を AI に渡しました」の印", async ({
@@ -121,12 +123,14 @@ test("K767-UI-004 欄の今の中身を渡す：人が題名を書いてから�
   await chatBox(page).fill("これで足りる？");
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(1);
-  expect((t.says[0]!.body["draft"] as Record<string, unknown>)["title"]).toBe("来週の定例の議事録をまとめる");
+  await expect
+    .poll(() => (t.says[0]?.body["draft"] as Record<string, unknown>)["title"])
+    .toBe("来週の定例の議事録をまとめる");
   await titleBox(page).fill("来週の定例の議事録を 12/03 までにまとめる");
   await chatBox(page).fill("期限も入れた");
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(2);
-  expect(t.says[1]!.body["edited"]).toEqual(["title"]);
+  await expect.poll(() => t.says[1]?.body["edited"]).toEqual(["title"]);
   await expect(chatSide(page).locator(".k-room-passed").last()).toHaveText("題名（直した）を AI に渡しました");
 });
 
@@ -296,7 +300,7 @@ test("K767-UI-013 二度押し：［送る］の答えを待つ間は処理中�
   await chatSend(page).click({ force: true });
   open();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(t.starts).toBe(1);
+  await expect.poll(() => t.starts).toBe(1);
 });
 
 test("K767-UI-014 スマホ（375）：欄の画面の頭に［AI と話して作る］がいつも出て、押すと道に how=ai が付き会話が全画面・「‹」（欄へ戻る）で欄の画面に戻り how=ai が外れる", async ({

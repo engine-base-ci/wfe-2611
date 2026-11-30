@@ -319,7 +319,7 @@ test("K702-UI-013 口の数が増えない：やり取りを読む口 1 回・�
   });
   const t = await open(page, SAMPLE_OPENED());
   await expect(lines(page).first()).toBeVisible();
-  expect(t.reads).toHaveLength(1);
+  await expect.poll(() => t.reads).toHaveLength(1);
   expect(knowledge).toEqual([]);
 });
 

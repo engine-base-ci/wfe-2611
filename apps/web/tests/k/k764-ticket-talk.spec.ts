@@ -110,7 +110,7 @@ test("K764-UI-004 言う：書いて［送る］で sendTicketAgentMessage に 1
   await send(page).click({ force: true });
   open();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(t.says[0]).toEqual({ text: "宛名は経理部 山田様です" });
+  await expect.poll(() => t.says[0]).toEqual({ text: "宛名は経理部 山田様です" });
   await expect(panelBox(page)).toHaveValue("");
   await expect.poll(() => t.reads).toBeGreaterThanOrEqual(2);
 });
@@ -301,7 +301,7 @@ test("K764-UI-019 道に残す：?ai=1 で開くと右のパネルが「高本�
   await expect(aiTab(page)).toHaveAttribute("aria-current", "page");
   await expect(bubbles(page)).toHaveCount(2);
   await expect.poll(() => t.streams.length).toBe(1);
-  expect(t.reads).toBe(1);
+  await expect.poll(() => t.reads).toBe(1);
 });
 
 test("K764-UI-020 入っていない：チケットの会話の口・言う口が 401 ならログインへ（戻り先はこのチケット）", async ({

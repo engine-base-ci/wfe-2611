@@ -141,7 +141,9 @@ test.describe("K-984 一覧", () => {
     await expectArrived(page, /\/ops\/billing\?month=2026-09$/);
     await chip(page, "期限を過ぎた（前の月の分）").click();
     await expectArrived(page, /\/ops\/billing\?month=2026-09&state=overdue$/);
-    expect(m.listQueries.map((q) => q.toString())).toEqual(["", "month=2026-09", "month=2026-09&state=overdue"]);
+    await expect
+      .poll(() => m.listQueries.map((q) => q.toString()))
+      .toEqual(["", "month=2026-09", "month=2026-09&state=overdue"]);
     await page.goBack();
     await expectArrived(page, /\/ops\/billing\?month=2026-09$/);
   });
