@@ -55,10 +55,11 @@ describe("K-1385 押した後・移った後の URL の確かめ（1 つの決�
       `await page.goto("/a");\n\n  // 開いた直後\n  ${url}`,
       `await a.click(); // 前は page.goto( だった\n  ${url}`,
       `await page.goto("http://arrive.test/a"); // 開く\n  ${url}`,
+      `await expect(box).toHaveText("page.goto(");\n  ${url}`,
       `await a.click();\n  ${url}\n  ${url}`,
       `await page.goto("/a");\n  ${url}\n  ${url}`,
     ];
-    const want = [...red.map(() => 1), ...green.map(() => 0), 1, 1, 0, 1, 0, 2, 1];
+    const want = [...red.map(() => 1), ...green.map(() => 0), 1, 1, 0, 1, 0, 1, 2, 1];
     same.forEach((s, i) => {
       expect(rawUrl(wrap(s)).length, `rawUrl：${s}`).toBe(want[i]);
       expect(n(wrap(s)), `rx：${s}`).toBe(want[i]);
