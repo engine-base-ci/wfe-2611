@@ -154,7 +154,7 @@ test("K877-UI-003 新しく作って参加：名前とパスワードを入れ�
   await page.locator('[data-auth="invite"] button[data-variant="primary"]').click();
   await moved;
   await expect.poll(() => m.accepts.length).toBe(1);
-  expect(Object.keys(m.accepts[0]!).sort()).toEqual(["name", "password"]);
+  await expect.poll(() => Object.keys(m.accepts[0] ?? {}).sort()).toEqual(["name", "password"]);
 });
 
 // ---------------------------------------------------------------- 参加の後の振り分け（入口 /）
@@ -167,7 +167,7 @@ test("K877-UI-004 入口 / ：役割がゲストの人はゲストの場所 /por
   await expect(page).toHaveURL(/\/portal(\?|$)/);
   expect(m.setupReads, "ゲストにはじめの設定は無い").toBe(0);
   expect(m.internal, "社内の口を呼ばない").toEqual([]);
-  expect(m.meReads, "自分のことは 1 回だけ読む").toBe(1);
+  await expect.poll(() => m.meReads, { message: "自分のことは 1 回だけ読む" }).toBe(1);
 });
 
 test("K877-UI-005 入口 / ：社内の人（役割 owner）は今までどおり・ゲストの場所へは送らず、はじめの設定の続き（途中の段）へ。進み具合の口を 1 回読む", async ({

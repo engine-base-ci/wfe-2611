@@ -156,7 +156,7 @@ test("K444-UI-006 入力：12/01 を選んで「12/01 にする」を押すと�
     .toBe(true);
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["due_on"]).toBe("2026-12-01");
+  await expect.poll(() => m.creates[0]?.["due_on"]).toBe("2026-12-01");
   await settledDetail(page);
 });
 
@@ -177,7 +177,7 @@ test("K444-UI-007 入力：値がある欄を開くと、その月が出て選�
   await expect(dueBox(page)).toHaveValue("2026-12-01");
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["due_on"]).toBe("2026-12-01");
+  await expect.poll(() => m.creates[0]?.["due_on"]).toBe("2026-12-01");
   await settledDetail(page);
 });
 
@@ -235,7 +235,7 @@ test("K444-UI-010 入口：下書きから戻した過去の期限（11/20）は
   await expect(dlgC(page)).toHaveCount(0);
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["due_on"]).toBe("2026-11-24");
+  await expect.poll(() => m.creates[0]?.["due_on"]).toBe("2026-11-24");
   await settledDetail(page);
 });
 
@@ -322,7 +322,7 @@ test("K444-UI-014 入力：期限の欄に 2026-12-01 と直に打つと口へ�
   await expect(dueBox(page)).toHaveValue("2026-11-24");
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["due_on"]).toBe("2026-11-24");
+  await expect.poll(() => m.creates[0]?.["due_on"]).toBe("2026-11-24");
 });
 
 test("K444-UI-015 守り：欄に今日より前（2026-11-20）を打つと欄の下に正本の理由が出て（暦に無い日は入力が空になり「作る」が止まる）、直すと消える。口へは行かない", async ({

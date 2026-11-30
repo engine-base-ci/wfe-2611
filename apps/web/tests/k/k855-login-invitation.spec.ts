@@ -254,14 +254,14 @@ test("K855-UI-007 パスキーで入る（仮の認証器）：next が招待の
   await page.goto(`${local(baseURL)}/login?next=${encodeURIComponent(`/invite/${t}`)}`);
   await page.locator('[data-act="passkey"]').click();
   await page.waitForURL((u) => u.pathname === `/invite/${t}`);
-  expect(got.optionsHeads).toEqual([undefined]);
-  expect(got.verifyHeads).toEqual([t]);
+  await expect.poll(() => got.optionsHeads).toEqual([undefined]);
+  await expect.poll(() => got.verifyHeads).toEqual([t]);
 
   await page.evaluate(() => window.localStorage.removeItem("kaname.token"));
   await page.goto(`${local(baseURL)}/login?next=${encodeURIComponent("/tickets")}`);
   await page.locator('[data-act="passkey"]').click();
   await expect.poll(() => got.verifyHeads.length).toBe(2);
-  expect(got.verifyHeads[1], "next が招待の画面でなければ頭を付けない").toBeUndefined();
+  await expect.poll(() => got.verifyHeads[1], { message: "next が招待の画面でなければ頭を付けない" }).toBeUndefined();
 });
 
 test("K855-UI-008 X だけに入っていて外された人 × 別の会社 Y の本人宛ての招待の画面から来たログイン（next=/invite/<印>）：パスワードの口の体に invitation=<印> が 1 回届き、/invite/<印> に移り、印を持ち「今のアカウントで参加する」が出る（D-154.88）", async ({
@@ -292,6 +292,6 @@ test("K855-UI-009 この PC の外の認証器（仮の認証器 usb）で入る
   await page.goto(`${local(baseURL)}/login?next=${encodeURIComponent(`/invite/${t}`)}`);
   await page.locator('[data-act="passkey"]').click();
   await page.waitForURL((u) => u.pathname === `/invite/${t}`);
-  expect(got.verifyHeads).toEqual([t]);
+  await expect.poll(() => got.verifyHeads).toEqual([t]);
   await expect(page.getByRole("heading", { name: "入れました" })).toHaveCount(0);
 });
