@@ -57,6 +57,10 @@ async function expectLogo(page: Page, root: string, ink: string) {
   await expect(page.locator(root)).toContainText("Kaname");
   if (root !== ".k-auth-logo") return;
   // 入口の枠：名前入りの高さは正本の段 28px。枠（.k-auth）は縦に真ん中へ寄せるので、ロゴの上と足元の下の余白は同じ（キャンバスとの突き合わせは y を入口の箱から比べるので、ここで高さと寄せを見る・K-1336）
+  // 測る 3 つ（枠・頭・ロゴ）が見えるのを待ってから測る（ページの中の querySelector は待たない・K1354-MEAS-006）
+  await expect(page.locator(".k-auth")).toBeVisible();
+  await expect(page.locator(".k-auth-logo")).toBeVisible();
+  await expect(page.locator(".k-auth-logo .k-brand-logo")).toBeVisible();
   const g = await page.evaluate(() => {
     const frame = document.querySelector(".k-auth")!.getBoundingClientRect();
     const logo = document.querySelector(".k-auth-logo .k-brand-logo")!.getBoundingClientRect();
