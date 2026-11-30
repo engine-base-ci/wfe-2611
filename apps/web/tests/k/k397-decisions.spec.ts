@@ -306,7 +306,7 @@ test("K397-UI-013 決めたことに 3000 字と改行：削らずに送り、�
   await textOf(page).fill(long);
   await sendBtn(page).click();
   await expect(items(page)).toHaveCount(2);
-  await expect.poll(() => d.posts[0]!["text"]).toBe(long);
+  await expect.poll(() => d.posts[0]?.["text"]).toBe(long);
   expect(
     await items(page)
       .first()
