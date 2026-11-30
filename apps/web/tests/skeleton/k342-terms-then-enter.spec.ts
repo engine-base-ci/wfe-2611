@@ -128,10 +128,12 @@ test("K342-UI-001 同意して中へ移る前に印を下ろすと、移った�
 
     // 中間テスト 1 と同じ道具で同意する（押す前に印を下ろす・_lib/terms-steps.ts）
     await agreeOnTerms(page, me.email);
-    expect(
-      pendingAtConsent,
-      "同意の口が届いた時に、このセッションの印はもう下りている（道具が押す前に下ろした）",
-    ).not.toEqual([]);
+    await expect
+      .poll(
+        () => pendingAtConsent,
+        "同意の口が届いた時に、このセッションの印はもう下りている（道具が押す前に下ろした）",
+      )
+      .not.toEqual([]);
     expect(pendingAtConsent, "同意の口が届いた時に、印が立ったセッションは無い").not.toContain(true);
     await expect.poll(() => held, { message: "移った先の画面の口が門で止まっている" }).toBeGreaterThan(0);
     gate.open();

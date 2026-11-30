@@ -118,7 +118,7 @@ test("K453-UI-005 押した結果まで：おすすめの題名で担当者・�
   await fillDue(page, jstNow(3));
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
-  expect(posts[0]!["title"]).toBe(SUGGEST[0]);
+  await expect.poll(() => posts[0]?.["title"]).toBe(SUGGEST[0]);
   await expectArrived(page, /\/tickets\/[0-9a-f-]+$/);
 });
 

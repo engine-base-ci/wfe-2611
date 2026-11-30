@@ -125,7 +125,7 @@ row(R["K57-UI-001"], async (page) => {
   await open(page);
   await page.getByRole("button", { name: "Mac 用を受け取る" }).click();
   await expect(page.getByText("ダウンロードを始めました")).toBeVisible();
-  expect(m.downloads).toEqual([{ os: "mac", auth: `Bearer ${TOKEN}` }]);
+  await expect.poll(() => m.downloads).toEqual([{ os: "mac", auth: `Bearer ${TOKEN}` }]);
 });
 
 row(R["K57-UI-002"], async (page) => {
@@ -137,7 +137,7 @@ row(R["K57-UI-002"], async (page) => {
   await open(page);
   await page.getByRole("button", { name: "Windows 用を受け取る" }).click();
   await expect(page.getByText(/まだ配布していません/)).toBeVisible();
-  expect(m.downloads.map((d) => d.os)).toEqual(["win"]);
+  await expect.poll(() => m.downloads.map((d) => d.os)).toEqual(["win"]);
 });
 
 row(R["K57-UI-003"], async (page) => {
@@ -151,7 +151,7 @@ row(R["K57-UI-003"], async (page) => {
   await expect(btn).toBeDisabled();
   await btn.click({ force: true }).catch(() => undefined);
   await expect(btn).toBeEnabled();
-  expect(m.codes - before).toBe(1);
+  await expect.poll(() => m.codes - before).toBe(1);
   await expect(codeText(page)).not.toHaveText(first);
 });
 
@@ -172,7 +172,7 @@ row(R["K57-UI-005"], async (page) => {
   await open(page);
   await page.getByRole("button", { name: "この PC の Bridge につなぐ" }).click();
   await expect.poll(() => m.localPairs.length).toBe(1);
-  expect(String(m.localPairs[0]!["code"])).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/);
+  await expect.poll(() => String(m.localPairs[0]?.["code"])).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/);
   await expect(page.getByRole("button", { name: "Mac 用を受け取る" })).toHaveCount(0);
   await expect(codeText(page)).toHaveCount(0);
 });
@@ -192,8 +192,8 @@ row(R["K57-UI-006"], async (page) => {
   await expect(page.getByText(/別のアカウントでつながっています/)).toBeVisible();
   await page.getByRole("button", { name: "このアカウントに切り替える" }).click();
   await expect.poll(() => m.localPairs.length).toBe(2);
-  expect(m.localPairs[0]!["switch"]).toBeUndefined();
-  expect(m.localPairs[1]!["switch"]).toBe(true);
+  await expect.poll(() => m.localPairs[0]?.["switch"]).toBeUndefined();
+  await expect.poll(() => m.localPairs[1]?.["switch"]).toBe(true);
 });
 
 row(R["K57-UI-007"], async (page) => {
@@ -377,5 +377,5 @@ row(R["K57-UI-020"], async (page) => {
   await page.getByRole("button", { name: "Mac 用を受け取る" }).click();
   await expect(page.getByText("ダウンロードを始めました")).toBeVisible();
   await expect.poll(() => opened).toEqual([{ url: signed, nav: true }]);
-  expect(m.downloads).toEqual([{ os: "mac", auth: `Bearer ${TOKEN}` }]);
+  await expect.poll(() => m.downloads).toEqual([{ os: "mac", auth: `Bearer ${TOKEN}` }]);
 });

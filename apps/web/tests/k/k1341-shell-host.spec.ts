@@ -231,8 +231,8 @@ test("K1341-UI-011 2 段階を付けさせる形の /mfa-setup で外枠なし�
   await page.waitForLoadState("networkidle");
   await expect(page.locator(MENU)).toHaveCount(0);
   await expect(forcedHead(page)).toBeVisible();
-  expect(sec.reads).toBeGreaterThanOrEqual(1);
-  expect(sec.reads).toBeLessThanOrEqual(2);
+  await expect.poll(() => sec.reads).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => sec.reads).toBeLessThanOrEqual(2);
 });
 
 test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答えにコードが無い：同じ /mfa-setup で一覧が出て、外枠は道を離れるまで出ない・描き直しが続かない", async ({
@@ -275,7 +275,7 @@ test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答え�
   await expect(page.locator("#security-title")).toBeVisible();
   await expect(page.locator(MENU)).toHaveCount(0);
   await expectArrived(page, /\/mfa-setup/);
-  expect(reads).toBeLessThanOrEqual(3);
+  await expect.poll(() => reads).toBeLessThanOrEqual(3);
 });
 
 // ---- 外枠が残るようになって、外枠の中で開いたまま移る物（狭い幅の引き出し・帯の探す欄）と、外枠の外に出す分かれ道（権限で見えない・落ちた画面） ----

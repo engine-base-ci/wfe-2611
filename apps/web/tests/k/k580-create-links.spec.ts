@@ -237,10 +237,12 @@ test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, oth
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m).links).toEqual([
-    { kind: "derived_from", other_ticket_id: B.id },
-    { kind: "related", other_ticket_id: A.id },
-  ]);
+  await expect
+    .poll(() => lastCreate(m).links)
+    .toEqual([
+      { kind: "derived_from", other_ticket_id: B.id },
+      { kind: "related", other_ticket_id: A.id },
+    ]);
   for (const l of lastCreate(m).links!) expect(Object.keys(l).sort()).toEqual(["kind", "other_ticket_id"]);
   expect(JSON.stringify(lastCreate(m))).not.toContain("セイコー");
   const p2 = await context.newPage();
@@ -270,7 +272,7 @@ test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細の�
   await expect(card).toContainText("EG-110");
   await expect(card).toContainText("EG-097");
   await expect(card).toContainText("派生元");
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
 });
 
 test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行が戻る（作ると links が届く）。links の無い古い下書き・形の違う行は捨てて、題名などは戻る", async ({
@@ -287,7 +289,7 @@ test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行�
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m).links).toEqual([{ kind: "derived_from", other_ticket_id: A.id }]);
+  await expect.poll(() => lastCreate(m).links).toEqual([{ kind: "derived_from", other_ticket_id: A.id }]);
   const p2 = await page.context().newPage();
   const m2 = await mockCreate(p2, {
     catalog: CATALOG,
@@ -342,7 +344,7 @@ test("K580-UI-012 403（相手に書けない）：赤い箱に既定の文（K-
   await make(page).click();
   await expect(page.getByRole("alert").filter({ hasText: FORBIDDEN_TEXT })).toBeVisible();
   await expect(items(page)).toHaveCount(1);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
   await expectArrived(page, /\/tickets\?new=1/);
 });
 
@@ -426,8 +428,8 @@ test("K580-UI-017 種別を変えても足した相手は残る（種別に依�
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect((lastCreate(m) as { kind_id?: string }).kind_id).toBe(ISSUE);
-  expect(lastCreate(m).links).toEqual([{ kind: "related", other_ticket_id: A.id }]);
+  await expect.poll(() => (lastCreate(m) as { kind_id?: string }).kind_id).toBe(ISSUE);
+  await expect.poll(() => lastCreate(m).links).toEqual([{ kind: "related", other_ticket_id: A.id }]);
   void TASK;
 });
 

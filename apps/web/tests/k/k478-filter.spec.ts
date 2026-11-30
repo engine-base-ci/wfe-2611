@@ -418,9 +418,9 @@ test("K478-UI-016 一覧のかんたん：状態の札（作業中・完了以�
     .getByRole("button", { name: "すべて", exact: true })
     .click();
   await expect.poll(() => lastQueryCalls(m)["done"]).toBeUndefined();
-  expect(m.reads.members).toBeLessThanOrEqual(1);
-  expect(m.reads.stages).toBeLessThanOrEqual(1);
-  expect(m.reads.kinds).toBeLessThanOrEqual(1);
+  await expect.poll(() => m.reads.members).toBeLessThanOrEqual(1);
+  await expect.poll(() => m.reads.stages).toBeLessThanOrEqual(1);
+  await expect.poll(() => m.reads.kinds).toBeLessThanOrEqual(1);
 });
 
 test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せない形のまま（口に絞りの欄が無い）。言葉の欄（題名か番号）は前からのとおり打ち終わってから 1 回だけ口を呼び、状態の札と重なる", async ({
@@ -728,7 +728,7 @@ test("K478-UI-024 絞るのは読むだけ：札・絞りの札・並び・条�
     .toBe(m.listCalls.length);
 
   expect(writes.n).toBe(0);
-  expect(m.reads.members).toBeLessThanOrEqual(1);
+  await expect.poll(() => m.reads.members).toBeLessThanOrEqual(1);
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7）

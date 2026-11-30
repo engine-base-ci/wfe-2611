@@ -34,7 +34,7 @@ test("K260-UI-001 作った後、詳細の画面の JS と開き直しの文書�
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => m.creates.length).toBe(1);
   await settledDetail(page);
-  expect(slowedDetailJs, "詳細の画面の JS を遅らせた（遅い形を作れている）").toBeGreaterThan(0);
+  await expect.poll(() => slowedDetailJs, "詳細の画面の JS を遅らせた（遅い形を作れている）").toBeGreaterThan(0);
   // 移った先を全部記録する（ログインへ移っていないことを見る）
   const moved: string[] = [];
   page.on("framenavigated", (f) => {

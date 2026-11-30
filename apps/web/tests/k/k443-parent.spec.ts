@@ -186,7 +186,7 @@ test("K443-UI-004 対象の状態：合うチケットが無いと案内の文�
   await expect(chip(page)).toHaveCount(0);
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
+  await expect.poll(() => m.creates[0]?.["parent_ticket_id"] ?? null).toBeNull();
   await settledDetail(page);
 });
 
@@ -239,8 +239,8 @@ test("K443-UI-007 入力：「写す」が入ったまま「親にする」を�
   await expect(assignee(page)).toContainText("山田");
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"]).toBe(R124.id);
-  expect(m.creates[0]!["assignee_member_id"]).toBe(MATE);
+  await expect.poll(() => m.creates[0]?.["parent_ticket_id"]).toBe(R124.id);
+  await expect.poll(() => m.creates[0]?.["assignee_member_id"]).toBe(MATE);
   await settledDetail(page);
 });
 
@@ -264,8 +264,8 @@ test("K443-UI-008 入力：「写す」を外して「親にする」を押す�
   await expect(assignee(page)).toContainText("高本");
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"]).toBe(R131.id);
-  expect(m.creates[0]!["assignee_member_id"]).toBe(ME);
+  await expect.poll(() => m.creates[0]?.["parent_ticket_id"]).toBe(R131.id);
+  await expect.poll(() => m.creates[0]?.["assignee_member_id"]).toBe(ME);
   await settledDetail(page);
 });
 
@@ -285,7 +285,7 @@ test("K443-UI-009 入力：決めた親を項目の表の行の「親を外す�
   await expect(rowEntry(page)).toBeVisible();
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
+  await expect.poll(() => m.creates[0]?.["parent_ticket_id"] ?? null).toBeNull();
   await settledDetail(page);
 });
 
@@ -305,7 +305,7 @@ test("K443-UI-010 失敗：候補を読む口が落ちると小窓の中に「�
   await cancel(page).click();
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
+  await expect.poll(() => m.creates[0]?.["parent_ticket_id"] ?? null).toBeNull();
   await settledDetail(page);
 });
 
@@ -356,7 +356,7 @@ test("K443-UI-013 入口：下書きから戻した親は番号と題名の札�
   const { m, l } = await createWith(page, { parent_ticket_id: J150.id });
   await expect(chip(page)).toContainText("親：JD-150 京蟻 保守運用（年間）");
   await expect(rowChip(page)).toContainText("親：JD-150 京蟻 保守運用（年間）");
-  expect(l.reads).toBe(1);
+  await expect.poll(() => l.reads).toBe(1);
   await chip(page).getByRole("button", { name: "親を外す", exact: true }).click();
   await openDlg(page, "保守");
   await pick(page, /EG-124/).click();
@@ -402,9 +402,9 @@ test("K443-UI-016 入力：詳細で決める：小窓には「写す」が無�
   await expect(dlg(page)).toContainText(NOTE("12/20（日）"));
   await decide(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(a.p.patches).toHaveLength(1);
-  expect(a.p.patches[0]!.body).toEqual({ parent_ticket_id: J150.id });
-  expect(a.p.patches[0]!.key).toBeTruthy();
+  await expect.poll(() => a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches[0]?.body).toEqual({ parent_ticket_id: J150.id });
+  await expect.poll(() => a.p.patches[0]?.key).toBeTruthy();
   await expect.poll(() => a.p.ticketReads).toBe(2);
   await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText("親：JD-150 京蟻 保守運用（年間）");
   await expect(panelRow(page).getByRole("button", { name: ENTRY, exact: true })).toHaveCount(0);
@@ -416,7 +416,7 @@ test("K443-UI-017 入力：詳細で「親を外す」を押すと updateTicket 
   const a = await detailWith(page, { parent: R124 });
   await panelRow(page).getByRole("button", { name: "親を外す", exact: true }).click();
   await expect.poll(() => a.p.patches.length).toBe(1);
-  expect(a.p.patches[0]!.body).toEqual({ parent_ticket_id: null });
+  await expect.poll(() => a.p.patches[0]?.body).toEqual({ parent_ticket_id: null });
   await expect(panelRow(page).getByRole("button", { name: ENTRY, exact: true })).toBeVisible();
   await expect(panelRow(page).locator(".k-f4-par-chip")).toHaveCount(0);
 });
@@ -431,8 +431,8 @@ test("K443-UI-018 入力：親を変える：札を押して小窓を開き、�
   await pick(page, /JD-150/).click();
   await decide(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(a.p.patches).toHaveLength(1);
-  expect(a.p.patches[0]!.body).toEqual({ parent_ticket_id: J150.id });
+  await expect.poll(() => a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches[0]?.body).toEqual({ parent_ticket_id: J150.id });
   await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText("親：JD-150");
 });
 
@@ -498,8 +498,8 @@ test("K443-UI-022 失敗：口が 500 だと小窓の上の箱にページ共通
   await expect(search(page)).toHaveValue("保守");
   await decide(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(a.p.patches).toHaveLength(2);
-  expect(a.p.patches[1]!.key).toBe(a.p.patches[0]!.key);
+  await expect.poll(() => a.p.patches).toHaveLength(2);
+  await expect.poll(() => a.p.patches[1]?.key).toBe(a.p.patches[0]!.key);
   await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText(CHIP);
 });
 
@@ -516,7 +516,7 @@ test("K443-UI-023 操作の揺れ：答えを止めた間に「親にする」�
   await expect.poll(() => a.p.patches.length).toBe(1);
   release();
   await expect(dlg(page)).toHaveCount(0);
-  expect(a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches).toHaveLength(1);
 });
 
 test("K443-UI-024 入力：幅 1440・768・375 のどれでも、作る面と詳細の小窓を開いても横溢れ 0 で、小窓は画面の中（左右の端と足のボタンが画面の内側）", async ({
@@ -571,12 +571,12 @@ test("K443-UI-027 入口：見えない親（getTicket の parent が番号だ�
   await pick(page, /JD-150/).click();
   await decide(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(a.p.patches).toHaveLength(1);
-  expect(a.p.patches[0]!.body).toEqual({ parent_ticket_id: J150.id });
+  await expect.poll(() => a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches[0]?.body).toEqual({ parent_ticket_id: J150.id });
   await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText("親：JD-150 京蟻 保守運用（年間）");
   await panelRow(page).getByRole("button", { name: "親を外す", exact: true }).click();
   await expect.poll(() => a.p.patches.length).toBe(2);
-  expect(a.p.patches[1]!.body).toEqual({ parent_ticket_id: null });
+  await expect.poll(() => a.p.patches[1]?.body).toEqual({ parent_ticket_id: null });
 });
 
 test("K443-UI-028 失敗：詳細の「親を外す」は小窓を開かないので、口が断ったときは小さな知らせ（5 秒で消える）で出す。500 はページ共通の「読み込めませんでした。」・403 は権限の文の 1 文目・404（E-PAGE-001）は正本の文。札は残り、親は変わらない", async ({
@@ -595,7 +595,7 @@ test("K443-UI-028 失敗：詳細の「親を外す」は小窓を開かない�
   await out.click();
   await expect(page.getByText(msgOf("E-PAGE-001"), { exact: true })).toBeVisible();
   await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText(CHIP);
-  expect(a.p.patches).toHaveLength(3);
+  await expect.poll(() => a.p.patches).toHaveLength(3);
   expect(a.p.ticketReads).toBe(1);
 });
 
@@ -612,8 +612,8 @@ test("K443-UI-029 操作の揺れ：答えを止めた間に「親を外す」�
   await expect.poll(() => a.p.patches.length).toBe(1);
   release();
   await expect(panelRow(page).getByRole("button", { name: ENTRY, exact: true })).toBeVisible();
-  expect(a.p.patches).toHaveLength(1);
-  expect(a.p.patches[0]!.body).toEqual({ parent_ticket_id: null });
+  await expect.poll(() => a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches[0]?.body).toEqual({ parent_ticket_id: null });
 });
 
 test("K443-UI-030 失敗：下書きから戻した親が読めない（親が消えた・見えない・口が落ちた）と、札は「親を読み込めませんでした」で「親を外す」が使える。外すと「親チケットを決める」が戻り、作ると親は届かない", async ({
@@ -628,7 +628,7 @@ test("K443-UI-030 失敗：下書きから戻した親が読めない（親が�
   await expect(entryBtn(page)).toBeVisible();
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
+  await expect.poll(() => m.creates[0]?.["parent_ticket_id"] ?? null).toBeNull();
   await settledDetail(page);
 });
 

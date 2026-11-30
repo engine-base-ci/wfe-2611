@@ -400,7 +400,7 @@ test('K395-UI-003 未着手で「作業中」を選ぶ：updateTicket が { stag
   const before = p.reads();
   await pickStage(page, "doing");
   await expect(stagePart(page)).toHaveText("作業中");
-  expect(p.patches).toEqual([{ stage_key: "doing" }]);
+  await expect.poll(() => p.patches).toEqual([{ stage_key: "doing" }]);
   await expect.poll(() => p.reads() - before, "読み直しは 1 回").toBe(1);
   await expect(notice(page)).toHaveCount(0);
 });
@@ -416,7 +416,7 @@ test('K395-UI-004 作業中で札を押す：項目は 未着手・作業中 ✓
   await expect(item(page, "確かめて完了にする")).not.toHaveAttribute("aria-disabled", "true");
   await stageItem(page, "todo").click();
   await expect(stagePart(page)).toHaveText("未着手");
-  expect(p.patches).toEqual([{ stage_key: "todo" }]);
+  await expect.poll(() => p.patches).toEqual([{ stage_key: "todo" }]);
 });
 
 test("K395-UI-005 作業中で「完了 確かめて完了にする…」→ 完了の流れ（K-572）：本文に未チェックが残るので小窓「完了にする」（対象の行つき・未チェックの注意）が開き、「このまま完了にする」で完了：updateTicket は呼ばず completeTicket が 1 回、札は「完了」・題名の下に「完了しました（…）」", async ({
@@ -432,7 +432,7 @@ test("K395-UI-005 作業中で「完了 確かめて完了にする…」→ 完
   await dlg.getByRole("button", { name: "このまま完了にする" }).click();
   await expect(stagePart(page)).toHaveText("完了");
   await expect(page.locator(".k-detail-bands")).toContainText("完了しました（");
-  expect(p.m.completes).toHaveLength(1);
+  await expect.poll(() => p.m.completes).toHaveLength(1);
   expect(p.patches).toEqual([]);
 });
 
@@ -472,9 +472,9 @@ test("K395-UI-007 作業中で保留にする：小窓「保留にします」�
   await expect(stagePart(page)).toHaveText("保留");
   await expect(band(page)).toContainText("理由：先方の検収待ち");
   await expect(band(page)).toContainText("再開の条件：検収の連絡が来たら");
-  expect(p.patches).toEqual([
-    { stage_key: "hold", hold_reason: "先方の検収待ち", resume_condition: "検収の連絡が来たら" },
-  ]);
+  await expect
+    .poll(() => p.patches)
+    .toEqual([{ stage_key: "hold", hold_reason: "先方の検収待ち", resume_condition: "検収の連絡が来たら" }]);
   // HTML やスクリプトの入った理由（TP-XSS-L01）
   const evil = "<img src=x onerror=alert(1)>";
   p.s = { stage: "doing" };
@@ -485,7 +485,7 @@ test("K395-UI-007 作業中で保留にする：小窓「保留にします」�
   await holdDialog(page).getByRole("button", { name: "保留にする" }).click();
   await expect(band(page)).toContainText(`理由：${evil}`);
   await expect(band(page).locator("img")).toHaveCount(0);
-  expect(p.patches.at(-1)).toEqual({ stage_key: "hold", hold_reason: evil, resume_condition: "すぐ" });
+  await expect.poll(() => p.patches.at(-1)).toEqual({ stage_key: "hold", hold_reason: evil, resume_condition: "すぐ" });
 });
 
 test("K395-UI-008 保留の小窓の確かめ：両方空・理由だけ・空白だけ（全角も）では口を呼ばず、空の欄の下に文。入れ直すと送れる", async ({
@@ -509,7 +509,9 @@ test("K395-UI-008 保留の小窓の確かめ：両方空・理由だけ・空�
   await resume(page).fill("返事が来たら");
   await send.click();
   await expect(holdDialog(page)).toHaveCount(0);
-  expect(p.patches).toEqual([{ stage_key: "hold", hold_reason: "先方待ち", resume_condition: "返事が来たら" }]);
+  await expect
+    .poll(() => p.patches)
+    .toEqual([{ stage_key: "hold", hold_reason: "先方待ち", resume_condition: "返事が来たら" }]);
 });
 
 test("K395-UI-009 保留の小窓で書いてから「やめる」・Esc・×：閉じて口は 0 回・札は作業中のまま。開き直すと欄は空", async ({
@@ -543,7 +545,7 @@ test('K395-UI-010 保留中を開く：帯の小さな字は「11/01 10:41 佐�
   await band(page).getByRole("button", { name: "作業中に戻す" }).click();
   await expect(band(page)).toHaveCount(0);
   await expect(stagePart(page)).toHaveText("作業中");
-  expect(p.patches).toEqual([{ stage_key: "doing" }]);
+  await expect.poll(() => p.patches).toEqual([{ stage_key: "doing" }]);
 });
 
 test("K395-UI-011 保留 ＋ 承認と実行の帯が「実行中」を出している（AI が動いている間は保留の帯が譲る・K-620）：保留の帯は出ず、札の横の「理由を見る」で理由・再開の条件・保留にした人と時刻。保留でない段・帯が出る保留では出ない", async ({
@@ -631,7 +633,7 @@ test('K395-UI-014 完了のチケットの札：項目は「完了 ✓」と線�
   await item(page, "開き直す").click();
   await expect(stagePart(page)).toHaveText("作業中");
   await expect(page.locator(".k-detail-bands")).not.toContainText("完了しました（");
-  expect(p.patches).toEqual([{ stage_key: "doing" }]);
+  await expect.poll(() => p.patches).toEqual([{ stage_key: "doing" }]);
 });
 
 // ---------------------------------------------------------------- 実績
@@ -676,7 +678,7 @@ test("K395-UI-016 実績を直す：欄は今の人の分（1・0）と補足で
   await minutes.fill("30");
   await panel(page).getByRole("button", { name: "保存" }).click();
   await expect(actual(page).locator(".k-prog-time")).toContainText("1 時間 42 分（AI 12 分・人 1 時間 30 分）");
-  expect(p.patches).toEqual([{ actual_minutes: 90 }]);
+  await expect.poll(() => p.patches).toEqual([{ actual_minutes: 90 }]);
 });
 
 test("K395-UI-017 実績の入力の確かめ：-1・abc・1.5・分 60 は口を呼ばず欄の下に文。全角「１」「３０」と前後の空白はそろえて 90、両方空は 0 を送る", async ({
@@ -732,7 +734,7 @@ test("K395-UI-018 時間に 9999：画面は削らずに { actual_minutes: 59994
   await panel(page).getByRole("button", { name: "保存" }).click();
   await expect(panel(page)).toContainText(MSG.tooLong);
   await expect(panel(page).getByRole("textbox", { name: "時間", exact: true })).toHaveValue("9999");
-  expect(p.patches).toEqual([{ actual_minutes: 599940 }]);
+  await expect.poll(() => p.patches).toEqual([{ actual_minutes: 599940 }]);
 });
 
 // ---------------------------------------------------------------- 失敗
@@ -749,7 +751,7 @@ test("K395-UI-019 手順 S1 の失敗 409（開いている間にほかの人が
   await stageItem(page, "doing").click();
   await expect(notice(page)).toHaveText(LOCKED); // E-CONF-030（K-387・㉒ と同じ文）
   await expect(meta(page).locator(".k-prog-stage-locked")).toHaveText("実行中");
-  expect(p.patches).toEqual([{ stage_key: "doing" }]);
+  await expect.poll(() => p.patches).toEqual([{ stage_key: "doing" }]);
   expect(p.reads() - r).toBeGreaterThanOrEqual(1);
 });
 
@@ -812,7 +814,7 @@ test("K395-UI-021 手順 S1〜S3 の失敗 503・網の切れ：知らせに正�
   await expect(panel(page).getByRole("textbox", { name: "時間", exact: true })).toHaveValue("2");
   await panel(page).getByRole("button", { name: "保存" }).click();
   await expect(actual(page).locator(".k-prog-time")).toContainText("2 時間 12 分");
-  expect(p.patches.at(-1)).toEqual({ actual_minutes: 120 });
+  await expect.poll(() => p.patches.at(-1)).toEqual({ actual_minutes: 120 });
 });
 
 test("K395-UI-022 手順 S1 の失敗 401：/login?next=%2Ftickets%2F<id> へ", async ({ page }) => {
@@ -854,7 +856,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   await expect(menu(page)).toHaveCount(0);
   open();
   await expect(stagePart(page)).toHaveText("作業中");
-  expect(p.patches).toHaveLength(1);
+  await expect.poll(() => p.patches).toHaveLength(1);
   // 保留にする
   await openHold(page);
   await reason(page).fill("先方待ち");
@@ -866,7 +868,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   await expect(send).toBeDisabled();
   open();
   await expect(holdDialog(page)).toHaveCount(0);
-  expect(p.patches).toHaveLength(2);
+  await expect.poll(() => p.patches).toHaveLength(2);
   // 作業中に戻す
   open = p.hold();
   const back = band(page).getByRole("button", { name: "作業中に戻す" });
@@ -874,7 +876,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   await back.click({ force: true });
   open();
   await expect(band(page)).toHaveCount(0);
-  expect(p.patches).toHaveLength(3);
+  await expect.poll(() => p.patches).toHaveLength(3);
   // 保存
   await openAttr(page);
   await actual(page).getByRole("button", { name: "直す" }).click();
@@ -886,7 +888,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   await expect(save).toBeDisabled();
   open();
   await expect(actual(page).locator(".k-prog-time")).toContainText("3 時間");
-  expect(p.patches).toHaveLength(4);
+  await expect.poll(() => p.patches).toHaveLength(4);
 });
 
 test('K395-UI-025 会社が足した段（鍵が null・名前「見積中」）：札は「見積中」・メニューは 4 つの段でどれにも ✓ なし・完了は押せない。「作業中」で { stage_key: "doing" }', async ({
@@ -901,7 +903,7 @@ test('K395-UI-025 会社が足した段（鍵が null・名前「見積中」）
   await expect(item(page, "作業中にしてから")).toHaveAttribute("aria-disabled", "true");
   await stageItem(page, "doing").click();
   await expect(stagePart(page)).toHaveText("作業中");
-  expect(p.patches).toEqual([{ stage_key: "doing" }]);
+  await expect.poll(() => p.patches).toEqual([{ stage_key: "doing" }]);
 });
 
 test("K395-UI-026 一覧の右に開く詳細（幅 1440・K-252）× 保留・書ける人：段の札は字の札・保留の帯も「理由を見る」も出ない", async ({

@@ -117,7 +117,7 @@ test("K316-UI-001 正しい組で「次へ」：契約の口 POST /api/v1/auth/s
   await open(page);
   await signIn(page);
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.signIns).toEqual([{ email: EMAIL, password: PASSWORD }]);
+  await expect.poll(() => m.signIns).toEqual([{ email: EMAIL, password: PASSWORD }]);
   expect(m.old).toEqual([]);
   expect(await token(page)).toBe("tok-k316");
 });
@@ -132,8 +132,8 @@ test("K316-UI-002 2 段階を付けた人：答えが two_factor なら確認の
   expect(await token(page), "確かめる前は印を持たない").toBeNull();
   await typeCode(page, "482913");
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toEqual({ pending: "tf-k316", code: "482913" });
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toEqual({ pending: "tf-k316", code: "482913" });
   expect(m.old).toEqual([]);
   expect(await token(page)).toBe("tok-k316");
 });
@@ -149,7 +149,7 @@ test("K316-UI-003 バックアップコード：「認証アプリが使えな�
   await page.getByLabel("バックアップコード").fill(" ７KQM-2XPA ");
   await enter(page).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.verifies).toEqual([{ pending: "tf-k316", backup_code: "7KQM-2XPA" }]);
+  await expect.poll(() => m.verifies).toEqual([{ pending: "tf-k316", backup_code: "7KQM-2XPA" }]);
 });
 
 test("K316-UI-004 違うパスワード（401・E-AUTH-001）：口の文（あと 4 回で 15 分ロックします）が箱の中の role=alert に出て、form は data-state e・2 つの欄は aria-invalid。ログインの印は無く、画面はログインのまま。入れ直して押すと口はもう 1 回呼ばれる", async ({
@@ -169,7 +169,7 @@ test("K316-UI-004 違うパスワード（401・E-AUTH-001）：口の文（あ�
   await pass(page).fill(PASSWORD);
   await nextBtn(page).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.signIns).toHaveLength(2);
+  await expect.poll(() => m.signIns).toHaveLength(2);
 });
 
 test("K316-UI-005 ロック中（429・E-AUTH-002・retry_after_sec 900）：新しい文「15 分間ロックしました。15 分たってから、もう一度入ってください」が出て「次へ」は押せない（disabled）。Enter でも口は増えない。900 秒たつと「次へ」が押せるようになり、文は消える", async ({
@@ -203,7 +203,7 @@ test("K316-UI-006 送りすぎ（429・回数の守り・retry_after_sec 42）�
   await expect(nextBtn(page)).toBeDisabled();
   await page.clock.runFor(43_000);
   await expect(nextBtn(page)).toBeEnabled();
-  expect(m.signIns).toHaveLength(1);
+  await expect.poll(() => m.signIns).toHaveLength(1);
 });
 
 test("K316-UI-007 確認のコードが違う（401・E-AUTH-004）：文が箱の中に出て、6 つの枠は空に戻り 1 つめにフォーカス。続けて正しいコードを打つと口は 2 回目が呼ばれて入れる", async ({
@@ -220,7 +220,7 @@ test("K316-UI-007 確認のコードが違う（401・E-AUTH-004）：文が箱�
   m.on.verify = () => ({ status: 201, body: { data: { token: "tok-k316" } } });
   await page.keyboard.type("482913", { delay: 20 });
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.verifies).toHaveLength(2);
+  await expect.poll(() => m.verifies).toHaveLength(2);
 });
 
 test("K316-UI-008 確認のコードを 5 回違えて止め（429・E-AUTH-014）：止めの文が出て「入る」は押せない。枠に 6 つ打っても口は増えない", async ({
@@ -254,8 +254,8 @@ test("K316-UI-009 待ちの印が切れた（401・E-AUTH-013）：「時間が�
   await pass(page).fill(PASSWORD);
   await nextBtn(page).click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("確認のコード");
-  expect(m.signIns).toHaveLength(2);
-  expect(m.signIns[1]).toEqual({ email: EMAIL, password: PASSWORD });
+  await expect.poll(() => m.signIns).toHaveLength(2);
+  await expect.poll(() => m.signIns[1]).toEqual({ email: EMAIL, password: PASSWORD });
 });
 
 for (const [row, code, msg, label] of [
@@ -279,7 +279,7 @@ for (const [row, code, msg, label] of [
     await expect(page.locator(`${BOX} h1`)).toHaveText("ログイン");
     await expect(mail(page)).toHaveValue(EMAIL);
     await expect(pass(page)).toHaveValue("");
-    expect(m.signIns).toHaveLength(1);
+    await expect.poll(() => m.signIns).toHaveLength(1);
   });
 }
 
@@ -311,7 +311,7 @@ test("K316-UI-014 口が落ちている（500・E-PAGE-003）：文が箱の中�
   m.on.signIn = () => ok(false);
   await nextBtn(page).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.signIns).toHaveLength(3);
+  await expect.poll(() => m.signIns).toHaveLength(3);
 });
 
 test("K316-UI-015 確認のコードの画面で再読み込み：待ちの印は画面のメモリだけに持つので、メールとパスワードの画面（data-state n・空の欄）に戻る。localStorage と sessionStorage に待ちの印（tf-k316）が残らない", async ({
