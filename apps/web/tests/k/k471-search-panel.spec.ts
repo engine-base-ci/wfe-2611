@@ -171,7 +171,7 @@ test("K471-UI-003 ↑↓ で選び Enter で開く：最初は先頭の行が選
   await page.keyboard.press("ArrowDown");
   await expect(active().locator(".k-f7-hit-title")).toContainText("支払期日は月末締め翌月末");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_A}#sec-decisions$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_A}#sec-decisions$`));
   await expect(panel(page)).toHaveCount(0);
 });
 
@@ -187,8 +187,10 @@ test("K471-UI-004 行を押すと開く：チケットの行は /tickets/<id>・
   await open(page, "/tickets", 1440);
   await settle(page);
   await typeQuery(page, m, QUERY, 2);
+  // 会話の行の行き先は /ai/chat?c=…（答えの url のまま）。開いた頁はすぐ /ai/talk?c=… へ移し替える（app/(app)/ai/chat/page.tsx）ので、着いた先は /ai/talk（K-1387）
+  await expect(hits(panel(page)).last()).toHaveAttribute("href", new RegExp(`/ai/chat\\?c=${CONV}$`));
   await hits(panel(page)).last().click();
-  await expectArrived(page, new RegExp(`/ai/chat\\?c=${CONV}$`));
+  await expectArrived(page, new RegExp(`/ai/talk\\?c=${CONV}$`));
   // 結果が無いとき Enter は何もしない
   await page.goto("/tickets");
   await settle(page);
@@ -374,7 +376,7 @@ test("K471-UI-014 スマホ（幅 375）：虫眼鏡で帯いっぱいに欄が�
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   expect(await overflowX(page)).toBe(0);
   await barInput(page).press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_A}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_A}$`));
   await open(page, "/tickets", 375);
   await settle(page);
   await bar(page).getByRole("button", { name: "探す", exact: true }).click();
