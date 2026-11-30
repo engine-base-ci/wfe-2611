@@ -1,0 +1,1 @@
+python3 scripts/ci/k1341_shell_host_test.py
