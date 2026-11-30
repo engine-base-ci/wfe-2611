@@ -44,10 +44,24 @@ describe("K-1385 押した後・移った後の URL の確かめ（1 つの決�
     ];
     for (const s of green) expect(rawUrl(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
     expect(arrivedCount(green.join("\n"))).toBe(1);
-    // PM に返す cut.shapes の rx も同じ形を当てる（生の字のまま・前の行に .goto( が無い）
+    // PM に返す cut.shapes の rx（RAW_AFTER_NON_GOTO）は rawUrl と同じ所を当てる：赤も緑も、折れた goto・間の空の行・間の注釈の行・注釈の中の .goto(・続けて 2 つも同じ数
     const n = (t: string) => [...t.matchAll(RAW_AFTER_NON_GOTO)].length;
-    expect(n(`await a.click();\n  ${url}`)).toBe(1);
-    expect(n(`await page.goto("/a");\n  ${url}`)).toBe(0);
-    expect(n("await a.click();\n  await expect(page).not.toHaveURL(/x/);")).toBe(0);
+    const wrap = (s: string) => `test("x", async () => {\n  ${s}\n});\n`;
+    const same = [
+      ...red.map((prev) => `${prev}\n  ${url}`),
+      ...green,
+      `await a.click();\n\n  ${url}`,
+      `await a.click();\n  // 移った先\n  ${url}`,
+      `await page.goto("/a");\n\n  // 開いた直後\n  ${url}`,
+      `await a.click(); // 前は page.goto( だった\n  ${url}`,
+      `await page.goto("http://arrive.test/a"); // 開く\n  ${url}`,
+      `await a.click();\n  ${url}\n  ${url}`,
+      `await page.goto("/a");\n  ${url}\n  ${url}`,
+    ];
+    const want = [...red.map(() => 1), ...green.map(() => 0), 1, 1, 0, 1, 0, 2, 1];
+    same.forEach((s, i) => {
+      expect(rawUrl(wrap(s)).length, `rawUrl：${s}`).toBe(want[i]);
+      expect(n(wrap(s)), `rx：${s}`).toBe(want[i]);
+    });
   });
 });

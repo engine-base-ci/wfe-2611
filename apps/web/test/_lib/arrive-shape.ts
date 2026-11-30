@@ -11,9 +11,19 @@ import { TESTS, statements } from "./wait-class";
 const RAW_URL = /^await expect\(\w+(?:\.\w+)*(?:,[^;]*?)?\)\.toHaveURL\(/;
 /** 許す前の文：goto で開いた直後 */
 const GOTO = /\.goto\(/;
-/** 切る段の cut.shapes に入れる形（PM に返す rx と同じ字）：前の行に .goto( が無い行の次の行の生の toHaveURL */
-export const RAW_AFTER_NON_GOTO =
-  /^(?![^\n]*\.goto\()[^\n]*\n[ \t]*await expect\(\w+(?:\.\w+)*(?:,[^\n]*?)?\)\.toHaveURL\(/gm;
+/** 切る段の cut.shapes に入れる rx（PM に返す字そのもの・Python の re と JS の RegExp で同じに動く・字の ` は \x60 と書く）。rawUrl と同じ所を当てる：
+ *  文の終わりの行（コードが ; { } で終わる・後ろの // の注釈は見ない）の次から前の文（折れていてよい・空の行と注釈の行を含む）が続き、
+ *  前の文のコード（字の中と // の注釈の外）に .goto( が無く、その後に空の行・注釈の行だけを挟んで生の toHaveURL の行が来る。
+ *  当てる所は「前の文の 1 つ前の文の終わりの行」（先読みで当てるので、続けて 2 つある生の toHaveURL も 2 つと数える）。
+ *  限り（rawUrl と rx の両方）：1 行に 2 文（`await page.goto("/a"); await a.click();`）の次の行は前の文が goto に見えて数えない。
+ *  rx だけの限り：ファイルの 1 文目の次・間に塊の注釈。どれも fbe5d1bfcd と今の木で 0 か所 */
+const C = String.raw`(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"'\x60\\/])`;
+const END = String.raw`${C}*[;{}][ \t]*(?://[^\n]*)?\n`;
+const MID = String.raw`(?!${END})[^\n]*\n`;
+const GAP = String.raw`[ \t]*(?://[^\n]*)?\n`;
+const RAW = String.raw`[ \t]*await expect\(\w+(?:\.\w+)*(?:,[^\n]*?)?\)\.toHaveURL\(`;
+export const RAW_AFTER_NON_GOTO_SRC = String.raw`^${END}(?=(?!(?:${MID})*?${C}*\.goto\()(?:${MID})*${END}(?:${GAP})*${RAW})`;
+export const RAW_AFTER_NON_GOTO = new RegExp(RAW_AFTER_NON_GOTO_SRC, "gm");
 const ARRIVED = /\bawait expectArrived\(/g;
 
 /** goto の直後でない生の toHaveURL の行（1 から数える・注釈の外・文の単位） */
