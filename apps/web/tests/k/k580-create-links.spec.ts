@@ -398,7 +398,7 @@ test("K580-UI-015 二度押し：答えを待つ間は「作る」も「外す�
   release();
   await settledDetail(page);
   await expect.poll(() => m.creates.length).toBe(1);
-  await expect.poll(() => lastCreate(m).links.length).toBe(1);
+  await expect.poll(() => lastCreate(m).links?.length).toBe(1);
 });
 
 test("K580-UI-016 上限：20 件足してある（下書きから戻した）と「＋ つながりを足す」が押せない形になり「つながりは 20 件までです」が出る。1 件外すと押せる", async ({
