@@ -46,6 +46,12 @@ DATED = {
 }
 # 日付を持つが、作った日ではない生成物（期限・決めた日）。dated に入れない
 NOT_DATED = ["11_tickets/tickets.json", "11_tickets/tickets.csv", "11_tickets/README.md", "01_hearing/要件一覧.md"]
+# 中身が同じ回（控えが合う回）は書かない作り手の物（not_always_written）。built-routes.ts（gen_built_routes.py）と、
+# 頭の印と共有の画像（gen_png.mjs・K-1339：Chromium の描き方で PNG のバイトが台ごとに揺れるので、控えが合う回は作り直さない）
+LAZY = ["apps/web/lib/built-routes.ts",
+        *[f"apps/web/app/{n}" for n in ("icon.svg", "favicon.ico", "apple-icon.png", "opengraph-image.png", "opengraph-image.alt.txt",
+                                         "twitter-image.png", "twitter-image.alt.txt")],
+        "04_design/logo/png-sources.json"]
 # changes_ignore にだけあってよい物（作り手の目録の outputs に無い）と、その理由
 ONLY_IGNORE = {"01_hearing/decider-answers.jsonl": "決める人の答えの記録。作り手は作らない（フックが足す）。取り込みでは両方の行を残す（catch_up.union）"}
 
@@ -512,8 +518,9 @@ class Config(unittest.TestCase):
             self.assertEqual([g for g in self.ign if fnmatch.fnmatch(f, g)], [], f"手で持つ {f} が changes_ignore に当たる（取り込みで本線の版に置き換わる）")
         self.assertIn("packages/contracts/src/index.ts", nogen, "先頭の説明が検査の印に当たる手書きの物は、理由つきで not_generated に")
         lazy = {n["path"]: n.get("reason", "") for n in self.gen.get("not_always_written", [])}
-        self.assertEqual(sorted(lazy), ["apps/web/lib/built-routes.ts"], "変わらない回は書かない作り手の物（F6 の理由つきの一覧）")
-        self.assertTrue(lazy["apps/web/lib/built-routes.ts"].strip())
+        self.assertEqual(sorted(lazy), sorted(LAZY), "変わらない回は書かない作り手の物（F6 の理由つきの一覧）")
+        for f in LAZY:
+            self.assertTrue(lazy[f].strip(), f)
 
     def test_K191_RG_024_real_catalog_marks_exactly_the_outputs_that_stamp_the_day(self) -> None:
         got = {g["run"]: sorted(g["dated"]) for g in self.gen["generators"] if "dated" in g}

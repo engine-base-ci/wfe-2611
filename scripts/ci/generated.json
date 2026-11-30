@@ -197,6 +197,20 @@
    "outputs": [
     "08_api/phase1/合わせた/*.md"
    ]
+  },
+  {
+   "name": "頭の印と共有の画像（ロゴ一式 kit → apps/web/app・K-1339）",
+   "run": "node 04_design/logo/gen_png.mjs",
+   "outputs": [
+    "apps/web/app/icon.svg",
+    "apps/web/app/favicon.ico",
+    "apps/web/app/apple-icon.png",
+    "apps/web/app/opengraph-image.png",
+    "apps/web/app/opengraph-image.alt.txt",
+    "apps/web/app/twitter-image.png",
+    "apps/web/app/twitter-image.alt.txt",
+    "04_design/logo/png-sources.json"
+   ]
   }
  ],
  "checked_elsewhere": [
@@ -347,6 +361,38 @@
   {
    "path": "apps/web/lib/built-routes.ts",
    "reason": "作り手（scripts/ci/gen_built_routes.py）は、中身が同じ回はファイルを書かない。書かなかった回も F6 にしない"
+  },
+  {
+   "path": "apps/web/app/icon.svg",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
+  },
+  {
+   "path": "apps/web/app/favicon.ico",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
+  },
+  {
+   "path": "apps/web/app/apple-icon.png",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
+  },
+  {
+   "path": "apps/web/app/opengraph-image.png",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
+  },
+  {
+   "path": "apps/web/app/opengraph-image.alt.txt",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
+  },
+  {
+   "path": "apps/web/app/twitter-image.png",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
+  },
+  {
+   "path": "apps/web/app/twitter-image.alt.txt",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
+  },
+  {
+   "path": "04_design/logo/png-sources.json",
+   "reason": "作り手 gen_png.mjs は、控えが今の元・作り手・出来上がりと合う回は書かない（Chromium の描き方で PNG のバイトが台ごとに揺れるので、合う回に作り直さない）"
   }
  ],
  "known_stale": []

@@ -15,7 +15,13 @@ import "./globals.css";
 // html／body の土台と Provider（API・認証）。枠（サイドバー・第2ナビ・下タブ）は各画面が AppShell で組む（枠は導出：D-065）
 //   見た目（システム・明るい・暗い・D-128.55）は cookie から読んで <html data-theme> に付ける（スクリプトを差し込まない）
 //   運営の宛先（設定の legalValues().operator.email）はここで読み、止められた画面に渡す（K-1008・画面に直書きしない）
-export const metadata: Metadata = { title: "Kaname", description: "Kaname ── 目標を配り、自分のAIと回す" };
+//   頭の印と共有の札の画像は Next.js の決まりのファイル（app/icon.svg・favicon.ico・apple-icon.png・opengraph-image.png・twitter-image.png・
+//   作り手は 04_design/logo/gen_png.mjs・K-1339）から Next.js が付ける。ここには札の形（大きい画像）だけを書く
+export const metadata: Metadata = {
+  title: "Kaname",
+  description: "Kaname ── 目標を配り、自分のAIと回す",
+  twitter: { card: "summary_large_image" },
+};
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
