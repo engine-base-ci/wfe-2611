@@ -141,7 +141,7 @@ test("K696-UI-002 管理の入口の「見直すページ」は押せる：「�
   await page.goto("/knowledge");
   await adminTab(page).click();
   await expect(page.getByRole("heading", { level: 1, name: "承認待ち", exact: true })).toBeVisible();
-  expect(rv.count("review")).toBe(0);
+  await expect.poll(() => rv.count("review")).toBe(0);
   const item = navItem(page, "見直すページ");
   await expect(item).not.toHaveAttribute("aria-disabled", "true");
   await item.click();
@@ -175,7 +175,7 @@ test("K696-UI-004 見られない人（木の答えの admin_counts が無い）
   await loginAs(page, owner.token);
   await page.goto(REVIEW);
   await expect(page.getByText(first(msg("E-PAGE-002")), { exact: false })).toBeVisible();
-  expect(rv.count("review")).toBe(0);
+  await expect.poll(() => rv.count("review")).toBe(0);
   await page.getByRole("button", { name: "戻る", exact: true }).click();
   await expect(page).toHaveURL(/\/knowledge$/);
 });
@@ -315,7 +315,7 @@ test("K696-UI-011 並べて見るの片方が読めない：下のページが�
   await pairRegion(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(pairRegion(page)).toContainText(UPPER_TEXT);
   await expect(pairRegion(page)).toContainText(LOWER_TEXT);
-  expect(mk.count("page") - before).toBe(3);
+  await expect.poll(() => mk.count("page") - before).toBe(3);
 });
 
 test("K696-UI-012 二度押し：答えを止めた間に「並べて見る」を開く・閉じる・開くを続けても、ページの口は 2 ページに 1 回ずつで、答えが来ると両方の本文が出る", async ({

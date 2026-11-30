@@ -149,7 +149,7 @@ test("K694-UI-004 承認できない人（木の答えの admin_counts が無い
   await expect(page.getByRole("tablist", { name: "ナレッジの面" })).toHaveCount(0);
   await page.goto(ADMIN);
   await expect(page.getByText(first(msg("E-PAGE-002")), { exact: false })).toBeVisible();
-  expect(ap.count("list")).toBe(0);
+  await expect.poll(() => ap.count("list")).toBe(0);
   await page.getByRole("button", { name: "戻る", exact: true }).click();
   await expect(page).toHaveURL(/\/knowledge$/);
 });
@@ -256,7 +256,7 @@ test("K694-UI-009 断る：「断る…」で理由の欄（「頼んだ人の�
   await reason(c).fill("あ".repeat(1001));
   await c.getByRole("button", { name: "断る", exact: true }).click();
   await expect(c.getByText("理由は 1,000 字までです", { exact: true })).toBeVisible();
-  expect(ap.count("decline")).toBe(0);
+  await expect.poll(() => ap.count("decline")).toBe(0);
   await reason(c).fill(" 営業 › 見積もり に「見積書の出し方」があります。 ");
   await c.getByRole("button", { name: "断る", exact: true }).click();
   await expect(card(page, T3)).toHaveCount(0);
@@ -348,7 +348,7 @@ test("K694-UI-012 二度押し：承認する・断るの答えを止めた間�
   await expect.poll(() => ap.count("decline")).toBe(1);
   release2();
   await expect(card(page, T3)).toHaveCount(0);
-  expect(ap.count("approve") + ap.count("decline")).toBe(2);
+  await expect.poll(() => ap.count("approve") + ap.count("decline")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 読めない・空・見直す

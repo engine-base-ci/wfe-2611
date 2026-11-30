@@ -183,7 +183,7 @@ test("K693-UI-002 「グループを選んで共有」は口の acts に share �
   mk.pages.set(P_QUOTE, quotePage());
   await page.goto(`/knowledge/${P_QUOTE}`);
   await expect(page.locator(CARD)).toBeVisible();
-  expect(s.count("shares")).toBe(0);
+  await expect.poll(() => s.count("shares")).toBe(0);
   const d = await openShare(page);
   await expect.poll(() => s.count("shares")).toBe(1);
   expect(s.calls.find((c) => c.op === "shares")!.query).toEqual({ page_id: P_QUOTE });

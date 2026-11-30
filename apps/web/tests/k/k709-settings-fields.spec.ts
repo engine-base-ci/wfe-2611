@@ -445,7 +445,7 @@ test("K709-UI-019 管理者でない人（閲覧のみ）が ?tab=fields を直�
   await loginAs(page, v.token);
   await page.goto(`${PATH}?tab=fields`);
   await expect(page.locator('[data-code="E-PAGE-002"]')).toBeVisible();
-  expect(mk.count("fields") + mk.count("kinds")).toBe(0);
+  await expect.poll(() => mk.count("fields") + mk.count("kinds")).toBe(0);
   const page2 = await page.context().newPage();
   const mk2 = await mockSettings(page2);
   mk2.script("fields", err(403, "E-PAGE-002"));
