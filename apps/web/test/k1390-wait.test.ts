@@ -1,5 +1,5 @@
 // K-1390「受け持ちの spec 17 本の、goto の直後でない生の toHaveURL（類 ⑥）を expectArrived に、作り物の口の記録を poll せずに読む所（類 ①）を expect.poll に替える」の検査（親 K-1378・字を読むだけ）。
-// 類 ① の読みは K-1379 の正本 readNow（場所を問わない 1 つの決まり・cut.shapes の ① の 2 行と同じ決まり）を groupCheck で使う。行 ID（K1390-WA-001）は 11_tickets/K-1390.md の表のマスに 1 対 1 で結ぶ。字を読む道具は兄弟の K-1385 の ./_lib/arrive-shape.ts と K-1379 の ./_lib/wait-class.ts。
+// 類 ① の読みは K-1379 の正本 readNow（場所を問わない 1 つの決まり・切る段の scope_cmd の cut_check.py wait が流すのと同じ正本）を groupCheck で使う。行 ID（K1390-WA-001）は 11_tickets/K-1390.md の表のマスに 1 対 1 で結ぶ。字を読む道具は兄弟の K-1385 の ./_lib/arrive-shape.ts と K-1379 の ./_lib/wait-class.ts。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { describe, expect, it } from "vitest";
 import { groupArrive } from "./_lib/arrive-shape";
