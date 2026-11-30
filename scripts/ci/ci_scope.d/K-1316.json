@@ -1,0 +1,33 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F1/security/step-up*",
+    "apps/web/app/(ops)/ops/layout.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1316-step-up-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F1/security/security-screen.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1316-known-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/contract/ops-self.ts",
+    "apps/api/src/hooks/auth.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-step-up.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1316-known-step-up.spec.ts": "口の差し替えの道具 f10-kit.ts と f10-ops-kit.ts を読む（実ブラウザの試験は web の組が流す）・K-1316"
+ }
+}
