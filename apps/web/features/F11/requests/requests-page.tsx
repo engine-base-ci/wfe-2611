@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Callout, Empty, ErrorState, Loading, NoAccess, PAGE_ERROR } from "@/components/k";
 import { getToken } from "@/lib/api/client";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { AskDialog, CreateTicketDialog, DeclineDialog, type CreateValues } from "./dialogs";
 import { useCreateChoices } from "./use-create-choices";
 import { RequestList, type ReqRow } from "./list";
@@ -351,9 +351,9 @@ export function RequestsPage({ id }: { id?: string }) {
   }
 
   return (
-    <TicketShell screen="requests" crumbs={CRUMBS}>
+    <ShellFrame screen="requests" crumbs={CRUMBS}>
       {main}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

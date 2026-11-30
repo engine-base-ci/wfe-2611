@@ -5,7 +5,7 @@
 //   読んだ印が失敗しても中身は出し、「読みました」の行だけ出さない（呼び直さない）
 import { useEffect, useState } from "react";
 import { ErrorState, Loading, PAGE_ERROR, PageBody } from "@/components/k";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { HELP_CRUMBS } from "./help-screen";
 import { noticeDetailView } from "./help-shape";
 import { useMarkRead, useNotices } from "./use-help";
@@ -40,8 +40,8 @@ export function NoticeScreen({ id }: { id: string }) {
     );
   else body = <NoticeDetail n={noticeDetailView(found)} backHref="/notices" read={read} />;
   return (
-    <TicketShell screen="notices" crumbs={crumbs}>
+    <ShellFrame screen="notices" crumbs={crumbs}>
       {body}
-    </TicketShell>
+    </ShellFrame>
   );
 }

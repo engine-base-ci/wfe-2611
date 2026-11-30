@@ -6,7 +6,7 @@
 import { useRef, useState } from "react";
 import { ErrorState, Loading, NoAccess, PAGE_ERROR, PageBody } from "@/components/k";
 import { fetchFile } from "@/lib/api/call";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { billView, overdueText, termsText } from "./billing-shape";
 import { EditContactDialog } from "./contact-dialog";
 import { BillingReadError, useBilling } from "./use-billing";
@@ -86,8 +86,8 @@ export function BillingScreen() {
   })();
 
   return (
-    <TicketShell screen="billing" crumbs={BILLING_CRUMBS}>
+    <ShellFrame screen="billing" crumbs={BILLING_CRUMBS}>
       {body}
-    </TicketShell>
+    </ShellFrame>
   );
 }

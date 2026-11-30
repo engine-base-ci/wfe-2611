@@ -26,7 +26,8 @@ import { call, type CallErr } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
 import { RequireRole, useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
-import { ONCE, TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
+import { NoShell, ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { isEmail, MEMBERS_KEY, SCREEN, splitEmails, useMembers } from "./use-members";
 import { GuestGroupDialog } from "./guest-group-views";
 import { GuestTabContent, useGuestGroupEditing } from "./guest-tab";
@@ -196,25 +197,29 @@ function Tabs({ guest, members, guests }: { guest: boolean; members: number; gue
   );
 }
 
+/** ゲストに出す門（いまの権限では開けません・戻る先 /portal） */
+const GUEST_GATE = <RequireRole screen="members">{null}</RequireRole>;
+
 /** 見られる人かを先に見る（見られない人には並びの口を呼ばない） */
 export function MembersPage() {
   const router = useRouter();
   const { roles, isGuest } = useMyRoles();
   // ゲスト（requester）は社内の外枠に入れず「いまの権限では開けません」と戻る先 /portal（K-877・RequireRole の形）
-  if (isGuest) return <RequireRole screen="members">{null}</RequireRole>;
+  // 外枠なしを頁が NoShell で伝える（ShellHost は役を見ない・K-1341）。RequireRole の <main> が 1 つだけになる
+  if (isGuest) return <NoShell>{GUEST_GATE}</NoShell>;
   if (roles === undefined)
     return (
-      <TicketShell screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
+      <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
         <Loading />
-      </TicketShell>
+      </ShellFrame>
     );
   if (!roles.some((r) => CAN_SEE.includes(r)))
     return (
-      <TicketShell screen="members" crumbs={[{ label: "メンバー" }]}>
+      <ShellFrame screen="members" crumbs={[{ label: "メンバー" }]}>
         <section aria-label="メンバー">
           <NoAccess acts={[() => router.back(), "/tickets"]} />
         </section>
-      </TicketShell>
+      </ShellFrame>
     );
   return <MembersScreen />;
 }
@@ -577,7 +582,7 @@ function MembersScreen() {
           : null;
   const tabs = <Tabs guest={guestTab} members={view?.count ?? 0} guests={gview?.count ?? 0} />;
   return (
-    <TicketShell screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
+    <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
       {members.isPending || who.isPending ? (
         <Loading />
       ) : (
@@ -743,6 +748,6 @@ function MembersScreen() {
         }}
       />
       {editing.dialogs}
-    </TicketShell>
+    </ShellFrame>
   );
 }

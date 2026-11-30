@@ -5,7 +5,7 @@
 //   読む口は 1 回。403 は「この権限では見えない」（E-PAGE-002）、ほかの失敗は「読めなかった」（E-PAGE-007・「もう一度」で読み直す）
 import { useRef, useState } from "react";
 import { ErrorState, Loading, NoAccess, PAGE_ERROR, PageBody, errorCodeOf, errorText } from "@/components/k";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { diffRow, firstUpdate, updateHead } from "./template-update-shape";
 import { UpdatesReadError, useApplyUpdate, useTemplateUpdates } from "./use-template-updates";
 import { TemplateUpdateEmpty, TemplateUpdatePage, type TemplateChoice } from "./views-skills";
@@ -83,8 +83,8 @@ export function TemplateUpdateScreen() {
   })();
 
   return (
-    <TicketShell screen="masters" crumbs={TEMPLATE_UPDATE_CRUMBS}>
+    <ShellFrame screen="masters" crumbs={TEMPLATE_UPDATE_CRUMBS}>
       {body}
-    </TicketShell>
+    </ShellFrame>
   );
 }
