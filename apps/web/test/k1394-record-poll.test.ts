@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TESTS, groupCheck, stripComments } from "./_lib/wait-class";
 
-/** K-1394 の受け持ち（apps/web/tests からの道・チケットの carry: と同じ 21 本）。兄弟の葉どうし同じファイルを持たない */
+/** K-1394 の受け持ち（apps/web/tests からの道・チケットの carry: の 16 本と、当たり違いだけを持つ替えの無い 5 本（approve-complete-live・fidelity・k1301・k1338・k265））。兄弟の葉どうし同じファイルを持たない */
 const MINE = [
   "features/F5/approve-complete-complete.spec.ts",
   "features/F5/approve-complete-live.spec.ts",
