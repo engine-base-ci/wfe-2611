@@ -235,7 +235,7 @@ test("K960-UI-011 画面での確かめ：会社名を空・メールを「keiri
   await d.getByRole("button", { name: "保存する", exact: true }).click();
   await expect(d.getByText("会社名を書いてください", { exact: true })).toBeVisible();
   await expect(d.getByText("メールの形が違います", { exact: true })).toBeVisible();
-  expect(mk.count("contact")).toBe(0);
+  await expect.poll(() => mk.count("contact")).toBe(0);
 });
 
 test("K960-UI-012 口の形の断り（422・欄 email）：小窓は開いたまま、メールの欄の下に口の文「メールの形が違います」・打った値は残る", async ({

@@ -256,7 +256,7 @@ test("K841-UI-010 取り直しを「やめる」：stepUp 0 回・やり直し 0
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
   await expect(dlg(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(0);
+  await expect.poll(() => mk.count("stepUp")).toBe(0);
   await expect.poll(() => mk.count("leave")).toBe(1);
   await expect(kyoto(page)).toHaveCount(1);
 });

@@ -331,7 +331,7 @@ test("K931-UI-004 戻す：止めているゲストの「⋯」→「戻す」�
   await expect(d).toContainText("また入れるようになります。本人は入り直します。");
   await go(page, "本人確認して戻す").click();
   await expect(toast(page, "鈴木 健太 を戻しました")).toBeVisible();
-  expect(mk.calls.filter((c) => c.op === "resume")).toEqual([{ op: "resume", id: SUZUKI, body: {} }]);
+  await expect.poll(() => mk.calls.filter((c) => c.op === "resume")).toEqual([{ op: "resume", id: SUZUKI, body: {} }]);
   await expect(personRow(page, "鈴木 健太").locator(".k-inv-state")).toHaveText("");
 });
 
@@ -470,7 +470,7 @@ test("K931-UI-009 二度押し：答えを止めたまま「本人確認して�
   await r.click({ force: true });
   release();
   await expect(toast(page, "山田 花子 さんを外しました")).toBeVisible();
-  expect(mk.calls.filter((c) => c.op === "remove")).toEqual([{ op: "remove", id: YAMADA, body: {} }]);
+  await expect.poll(() => mk.calls.filter((c) => c.op === "remove")).toEqual([{ op: "remove", id: YAMADA, body: {} }]);
   await expect(personRow(page, "山田 花子")).toHaveCount(0);
 });
 

@@ -82,7 +82,7 @@ test("K956-UI-002 /notices を開くと区画 3 つ（お知らせ・いまの�
   await expect(st).toHaveCount(3);
   await expect(st.nth(1)).toContainText("分身の実行");
   await expect(st.nth(1)).toContainText("遅れている");
-  expect([mk.count("notices"), mk.count("status"), mk.count("inquiries")]).toEqual([1, 1, 1]);
+  await expect.poll(() => [mk.count("notices"), mk.count("status"), mk.count("inquiries")]).toEqual([1, 1, 1]);
   expect(mk.count("read")).toBe(0);
 });
 
@@ -175,7 +175,7 @@ test("K956-UI-009 無い・見えないお知らせの道（/notices/<無い id>
   const mk = await mockHelp(page);
   await openAt(page, `${HOME}/${GONE}`);
   await expect(page.locator('[data-code="E-PAGE-001"]')).toBeVisible();
-  expect(mk.count("read")).toBe(0);
+  await expect.poll(() => mk.count("read")).toBe(0);
 });
 
 test("K956-UI-010 「問い合わせる」は道の一覧に /inquiry があれば /inquiry へ、無ければ押せない形（aria-disabled・押しても道は変わらない）", async ({
