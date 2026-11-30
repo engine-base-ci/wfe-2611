@@ -26,6 +26,7 @@ import {
   uid,
   type KMock,
 } from "./knowledge-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
@@ -172,7 +173,7 @@ test("K684-UI-002 「＋」を押すと小窓「ページかフォルダを足�
   await expect(dlg.getByRole("combobox", { name: "足す物", exact: true })).toContainText("ページ");
   await expect(dlg.getByRole("combobox", { name: "入れる場所", exact: true })).toContainText("経理");
   await expect(dlg.getByRole("textbox", { name: "題名", exact: true })).toBeFocused();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   await expect(plus(page, "営業")).toHaveCount(0);
 });
 
@@ -184,11 +185,13 @@ test("K684-UI-003 ページを足す：題名を入れて「書き始める」�
   const dlg = await openAdd(page);
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("お詫びのメールの決まり");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
-  const c = mk.calls.find((x) => x.op === "createPage")!;
-  expect(c.body).toMatchObject({ shelf: "company", folder_id: F_KEIRI, title: "お詫びのメールの決まり" });
-  expect(c.key).toBeTruthy();
-  expect(mk.count("createPage")).toBe(1);
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
+  await expect.poll(() => mk.calls.some((x) => x.op === "createPage")).toBe(true);
+  await expect
+    .poll(() => mk.calls.find((x) => x.op === "createPage")?.body)
+    .toMatchObject({ shelf: "company", folder_id: F_KEIRI, title: "お詫びのメールの決まり" });
+  await expect.poll(() => mk.calls.find((x) => x.op === "createPage")?.key).toBeTruthy();
+  await expect.poll(() => mk.count("createPage")).toBe(1);
   await expect(page.locator(TREE).getByText("お詫びのメールの決まり", { exact: true })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(0);
 });
@@ -202,19 +205,23 @@ test("K684-UI-004 棚ごとの体：グループの棚（マネージャー）�
   let dlg = await openAdd(page, "営業");
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("営業のメモ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
-  expect(mk.calls.find((x) => x.op === "createPage")!.body).toMatchObject({
-    shelf: "group",
-    group_id: G_SALES,
-    title: "営業のメモ",
-  });
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
+  await expect
+    .poll(() => mk.calls.find((x) => x.op === "createPage")?.body)
+    .toMatchObject({
+      shelf: "group",
+      group_id: G_SALES,
+      title: "営業のメモ",
+    });
   await page.goto(`/knowledge/${P_INVOICE}`);
   dlg = await openAdd(page, "自分");
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("自分のメモ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-  const second = mk.calls.filter((x) => x.op === "createPage")[1]!;
-  expect(second.body).toMatchObject({ shelf: "me", title: "自分のメモ" });
-  expect(second.body["folder_id"] ?? null).toBeNull();
+  await expect.poll(() => mk.calls.filter((x) => x.op === "createPage").length).toBeGreaterThanOrEqual(2);
+  await expect
+    .poll(() => mk.calls.filter((x) => x.op === "createPage")[1]?.body)
+    .toMatchObject({ shelf: "me", title: "自分のメモ" });
+  await expect.poll(() => mk.calls.filter((x) => x.op === "createPage")[1]?.body["folder_id"] ?? null).toBeNull();
 });
 
 test("K684-UI-005 名前が空白だけで足す：口を呼ばず欄の下に文（ページは「題名を入れてください」・フォルダは「フォルダの名前を入れてください」・仮）・aria-invalid・小窓は閉じない・字を入れると消える", async ({
@@ -231,7 +238,7 @@ test("K684-UI-005 名前が空白だけで足す：口を呼ばず欄の下に�
   await choose(page, dlg, "足す物", "フォルダ");
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(dlg.locator(".k-err")).toHaveText("フォルダの名前を入れてください");
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   await dlg.getByRole("textbox", { name: "フォルダの名前", exact: true }).fill("法務");
   await expect(dlg.locator(".k-err")).toHaveCount(0);
 });
@@ -246,10 +253,12 @@ test("K684-UI-006 フォルダを足す：種類を「フォルダ」にして�
   await dlg.getByRole("textbox", { name: "フォルダの名前", exact: true }).fill("法務");
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  const c = mk.calls.find((x) => x.op === "createFolder")!;
-  expect(c.body).toMatchObject({ shelf: "company", parent_folder_id: F_KEIRI, name: "法務" });
+  await expect.poll(() => mk.calls.some((x) => x.op === "createFolder")).toBe(true);
+  await expect
+    .poll(() => mk.calls.find((x) => x.op === "createFolder")?.body)
+    .toMatchObject({ shelf: "company", parent_folder_id: F_KEIRI, name: "法務" });
   await expect(page.locator(TREE).getByRole("button", { name: "法務", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_INVOICE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_INVOICE}$`));
   await expect(page.locator(TOAST)).toContainText("フォルダを足しました");
   expect(mk.count("createPage")).toBe(0);
 });
@@ -273,7 +282,7 @@ for (const [code, status] of [
     await dlg.getByRole("textbox", { name: "フォルダの名前", exact: true }).fill("経理 2");
     await dlg.getByRole("button", { name: "足す", exact: true }).click();
     await expect(page.locator(DLG)).toHaveCount(0);
-    expect(mk.count("createFolder")).toBe(2);
+    await expect.poll(() => mk.count("createFolder")).toBe(2);
   });
 
 for (const [name, reply, text] of [
@@ -294,8 +303,8 @@ for (const [name, reply, text] of [
     await expect(dlg.getByRole("alert")).toContainText(msg(text));
     await expect(dlg.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("失敗のあとで足す");
     await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
-    expect(mk.count("createPage")).toBe(2);
+    await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
+    await expect.poll(() => mk.count("createPage")).toBe(2);
   });
 
 test("K684-UI-009 二度押し：足す口の答えを止めた間に「書き始める」を 2 回押しても口は 1 回・ボタンは押せない（ページは 1 つしかできない）", async ({
@@ -312,8 +321,8 @@ test("K684-UI-009 二度押し：足す口の答えを止めた間に「書き�
   await go.dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   await expect.poll(() => mk.count("createPage")).toBe(1);
   release();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
-  expect(mk.count("createPage")).toBe(1);
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
+  await expect.poll(() => mk.count("createPage")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 「…」メニュー
@@ -354,10 +363,10 @@ test("K684-UI-011 前の版を見る：開いたとき版の一覧の口 1 回�
   const dlg = dlgOf(page, "前の版を見る");
   await expect(dlg.getByRole("combobox", { name: "版", exact: true })).toContainText("版 4 ・ 11/18 ・ 高本 聖斗");
   await expect(dlg.getByLabel("この版の本文", { exact: true })).toContainText("版 4 の本文。");
-  expect(mk.count("versions", P_INVOICE)).toBe(1);
+  await expect.poll(() => mk.count("versions", P_INVOICE)).toBe(1);
   await choose(page, dlg, "版", "版 2 ・ 10/20 ・ 高本 聖斗");
   await expect(dlg.getByLabel("この版の本文", { exact: true })).toContainText("版 2 の本文。");
-  expect(mk.count("version", P_INVOICE)).toBe(2);
+  await expect.poll(() => mk.count("version", P_INVOICE)).toBe(2);
   await expect(dlg.getByRole("button", { name: /戻す|復元/ })).toHaveCount(0);
   await expect(dlg.getByRole("textbox", { name: "本文" })).toHaveCount(0);
 });
@@ -387,7 +396,7 @@ test("K684-UI-013 前の版の口が失敗：一覧が 503 なら小窓の赤い
   await pickMore(page, "前の版を見る");
   const dlg = dlgOf(page, "前の版を見る");
   await expect(dlg.getByRole("alert")).toContainText(msg("E-PAGE-001"));
-  expect(mk.count("versions", P_INVOICE)).toBe(2);
+  await expect.poll(() => mk.count("versions", P_INVOICE)).toBe(2);
 });
 
 test("K684-UI-014 リンクをコピー：クリップボードに今の origin の /knowledge/<id>・口 0 回・お知らせ「リンクをコピーしました」（仮）。コピーできないときは「コピーできませんでした。アドレスの欄から写してください」（仮）", async ({
@@ -402,7 +411,7 @@ test("K684-UI-014 リンクをコピー：クリップボードに今の origin 
   await expect(page.locator(TOAST)).toContainText("リンクをコピーしました");
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toBe(`${new URL(page.url()).origin}/knowledge/${P_INVOICE}`);
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, "writeText", {
       value: () => Promise.reject(new Error("denied")),
@@ -425,15 +434,16 @@ test("K684-UI-015 別のフォルダへ動かす：動かす先は同じ棚の�
   await choose(page, dlg, "動かす先", "お客さま対応");
   await dlg.getByRole("button", { name: "動かす", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  const c = mk.calls.find((x) => x.op === "move")!;
-  expect(c.body).toEqual({ folder_id: F_CS });
+  await expect.poll(() => mk.calls.some((x) => x.op === "move")).toBe(true);
+  await expect.poll(() => mk.calls.find((x) => x.op === "move")?.body).toEqual({ folder_id: F_CS });
+
   await expect(page.locator(`${CARD} .k-f9-place`)).toContainText("お客さま対応");
   await expect(page.locator(TOAST)).toContainText("ページを動かしました");
   await pickMore(page, "別のフォルダへ動かす");
   await choose(page, dlgOf(page, "別のフォルダへ動かす"), "動かす先", "（会社の棚の直下）");
   await dlgOf(page, "別のフォルダへ動かす").getByRole("button", { name: "動かす", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.calls.filter((x) => x.op === "move")[1]!.body).toEqual({ folder_id: null });
+  await expect.poll(() => mk.calls.filter((x) => x.op === "move")[1]?.body).toEqual({ folder_id: null });
 });
 
 test("K684-UI-016 動かす：今の場所と同じ先は「動かす」が押せない（口 0 回）・動かす先に別の棚のフォルダは出ない・口が 409（E-KNW-011：承認待ち）なら小窓の赤い箱に正本の文で字と選びは残る", async ({
@@ -452,7 +462,7 @@ test("K684-UI-016 動かす：今の場所と同じ先は「動かす」が押�
   await dlg.getByRole("button", { name: "動かす", exact: true }).click();
   await expect(dlg.getByRole("alert")).toContainText(msg("E-KNW-011"));
   await expect(dlg.getByRole("combobox", { name: "動かす先", exact: true })).toContainText("お客さま対応");
-  expect(mk.count("move")).toBe(1);
+  await expect.poll(() => mk.count("move")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 消す
@@ -469,8 +479,8 @@ test("K684-UI-017 消す…：確かめの小窓「このページを消しま�
   expect(mk.count("delete")).toBe(0);
   await pickMore(page, "消す…");
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
-  await expect(page).toHaveURL(/\/knowledge$/);
-  expect(mk.count("delete", P_EXPENSE)).toBe(1);
+  await expectArrived(page, /\/knowledge$/);
+  await expect.poll(() => mk.count("delete", P_EXPENSE)).toBe(1);
   await expect(page.locator(TREE).getByText("経費の精算", { exact: true })).toHaveCount(0);
   await expect(page.locator(TOAST)).toContainText("ページを消しました");
   await page.goto(`/knowledge/${P_EXPENSE}`);
@@ -491,7 +501,7 @@ for (const code of ["E-KNW-050", "E-KNW-051", "E-KNW-011"])
     await dlg.getByRole("button", { name: "やめる", exact: true }).click();
     await expect(page.locator(TREE).getByText("経費の精算", { exact: true })).toBeVisible();
     await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
-    expect(mk.count("delete")).toBe(1);
+    await expect.poll(() => mk.count("delete")).toBe(1);
   });
 
 test("K684-UI-019 消すが失敗（503）は小窓の赤い箱で押し直せて通れば消える・二度押しは答えを止めた間に 2 回押しても口 1 回", async ({
@@ -510,8 +520,8 @@ test("K684-UI-019 消すが失敗（503）は小窓の赤い箱で押し直せ�
   await go.dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   await expect.poll(() => mk.count("delete")).toBe(2);
   release();
-  await expect(page).toHaveURL(/\/knowledge$/);
-  expect(mk.count("delete")).toBe(2);
+  await expectArrived(page, /\/knowledge$/);
+  await expect.poll(() => mk.count("delete")).toBe(2);
 });
 
 test("K684-UI-020 権限が外れた直後（開いていた画面で押す）：動かす・消すとも口が 403 で止め、小窓の赤い箱に E-PAGE-002 の文・ページは木に残る（画面の表示に頼らない）", async ({
@@ -550,8 +560,10 @@ test("K684-UI-021 まだ 1 枚も無い木の「最初のページを書く」�
   await expect(dlg).toContainText("自分の棚");
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("最初のページ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
-  expect(mk.calls.find((x) => x.op === "createPage")!.body).toMatchObject({ shelf: "me", title: "最初のページ" });
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
+  await expect
+    .poll(() => mk.calls.find((x) => x.op === "createPage")?.body)
+    .toMatchObject({ shelf: "me", title: "最初のページ" });
 });
 
 test("K684-UI-022 やめる・Esc：どの小窓も口を呼ばずに閉じ、焦点は押した所（「＋」・「…」）に戻り、開き直すと空（足す小窓）・今の場所（動かす小窓）", async ({
@@ -571,7 +583,7 @@ test("K684-UI-022 やめる・Esc：どの小窓も口を呼ばずに閉じ、�
   await pickMore(page, "別のフォルダへ動かす");
   await dlgOf(page, "別のフォルダへ動かす").getByRole("button", { name: "やめる", exact: true }).click();
   await expect(more(page)).toBeFocused();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
 });
 
 test("K684-UI-023 キーボードだけ：「＋」に焦点して Enter で小窓・題名に焦点・20 回 Tab しても小窓の外へ出ない・「…」に焦点して Enter で開くと 1 つ目に焦点・↓ で 2 つ目・↑ で 1 つ目へ戻り Enter で選ぶ", async ({
@@ -607,7 +619,7 @@ test("K684-UI-023 キーボードだけ：「＋」に焦点して Enter で小�
   await expect(item("前の版を見る")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dlgOf(page, "前の版を見る")).toBeVisible();
-  expect(mk.count("versions")).toBe(1);
+  await expect.poll(() => mk.count("versions")).toBe(1);
 });
 
 test("K684-UI-024 幅 320・375・768・1024・1440：「…」を開いた形・5 つの小窓（足す・動かす・消す・前の版）でも横のはみ出し 0（数値）", async ({
@@ -652,7 +664,7 @@ test("K684-UI-025 題名・フォルダ名・版の作者名に HTML が入っ�
   await dlg.getByRole("textbox", { name: "フォルダの名前", exact: true }).fill(evil);
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(page.locator(TREE).getByText(evil, { exact: true })).toBeVisible();
-  expect(mk.calls.find((x) => x.op === "createFolder")!.body["name"]).toBe(evil);
+  await expect.poll(() => mk.calls.find((x) => x.op === "createFolder")?.body["name"]).toBe(evil);
   await pickMore(page, "前の版を見る");
   await expect(dlgOf(page, "前の版を見る").getByRole("combobox", { name: "版", exact: true })).toContainText(evil);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();

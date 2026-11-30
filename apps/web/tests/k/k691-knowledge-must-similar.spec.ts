@@ -6,6 +6,8 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
+import { mockNewTab } from "../_lib/new-tab";
 import { F9_WIDTHS, matchF9 } from "./f9-match";
 import {
   H2,
@@ -30,6 +32,9 @@ const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
 const EDIT = 'article[aria-label="ページを書いている"]';
 const DLG = ".k-dialog";
+// 読む形のカード（PageView だけが aria-labelledby を持つ・k683 の READ と同じ定義）。書いている形も読み込み中の箱も同じ article.k-f9-card なので、
+//   「書き終えた（公開の口の答えが来た）」は読む形を待つ（K-1375）
+const READ = "article.k-f9-card[aria-labelledby]";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -239,11 +244,11 @@ test("K691-UI-002 付ける：経費の精算（付いていない）の「必�
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".k-f9-mustline")).toContainText("AI に毎回このページを全部渡します");
   await expect(page.locator(".k-toast")).toContainText("「必ず守る」を付けました（会社の棚 9 / 30 件）");
-  expect(x.count("must", P_EXPENSE)).toBe(1);
-  expect(x.calls[0]!.body).toEqual({ must: true });
-  expect(x.calls[0]!.key).toBeTruthy();
-  expect(mk.count("page", P_EXPENSE)).toBe(2);
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => x.count("must", P_EXPENSE)).toBe(1);
+  await expect.poll(() => x.calls[0]?.body).toEqual({ must: true });
+  await expect.poll(() => x.calls[0]?.key).toBeTruthy();
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(page.locator(`${TREE} [data-mark="must"]`)).toHaveCount(marks + 1);
 });
 
@@ -257,7 +262,7 @@ test("K691-UI-003 外す：請求書の送り方（付いている）の「必�
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".k-f9-mustline")).toHaveCount(0);
   await expect(page.locator(".k-toast")).toContainText("「必ず守る」を外しました（会社の棚 7 / 30 件）");
-  expect(x.calls[0]!.body).toEqual({ must: false });
+  await expect.poll(() => x.calls[0]?.body).toEqual({ must: false });
 });
 
 test("K691-UI-004 本文が 2,000 字を超えるページ（must_blocked=too_long）：「必ず守る」は押せない形（aria-disabled）で、訳の文「本文が 2,000 字を超えているので、「必ず守る」は付けられません。」が見え、押しても口 0 回。口が先に 409 E-KNW-061 を返したときはお知らせ（失敗）に正本の文・ページを読み直す", async ({
@@ -280,7 +285,7 @@ test("K691-UI-004 本文が 2,000 字を超えるページ（must_blocked=too_lo
   x.script("must", err(409, "E-KNW-061"));
   await toggle(page).click();
   await expect(page.locator(".k-toast-error")).toContainText(first(msg("E-KNW-061")));
-  expect(mk.count("page", P_EXPENSE)).toBe(3);
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(3);
 });
 
 test("K691-UI-005 上限に届いた（口が 409 E-KNW-060 と今付いている一覧を返す）：小窓「「必ず守る」は、これ以上付けられません」に「会社の「必ず守る」は 30 個までです」と今付いているページ（2）の題名と場所・付けようとしたページの場所つきの対象が出る・ページはそのまま（押し込みは外れ・読み直さない）", async ({
@@ -298,8 +303,8 @@ test("K691-UI-005 上限に届いた（口が 409 E-KNW-060 と今付いてい�
   await expect(list.getByText("メールの書き方", { exact: true })).toBeVisible();
   await expect(list.getByText("いま付いているページ（2）", { exact: true })).toBeVisible();
   await expect(toggleBehind(page)).toHaveAttribute("aria-pressed", "false");
-  expect(x.count("must")).toBe(1);
-  expect(mk.count("page", P_EXPENSE)).toBe(1);
+  await expect.poll(() => x.count("must")).toBe(1);
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(1);
 });
 
 test("K691-UI-006 小窓で「外す」を押すと、そのページの「必ず守る」を外して（PUT must=false）続けてこのページに付ける（PUT must=true）：口は 3 本の順で、小窓が閉じ・ページと木を読み直して付いた形・お知らせ", async ({
@@ -312,15 +317,17 @@ test("K691-UI-006 小窓で「外す」を押すと、そのページの「必�
   const d = mustDlg(page);
   await d.getByRole("button", { name: "メールの書き方の「必ず守る」を外す", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(x.calls.map((c) => [c.id, c.body["must"]])).toEqual([
-    [P_EXPENSE, true],
-    [M1, false],
-    [P_EXPENSE, true],
-  ]);
+  await expect
+    .poll(() => x.calls.map((c) => [c.id, c.body["must"]]))
+    .toEqual([
+      [P_EXPENSE, true],
+      [M1, false],
+      [P_EXPENSE, true],
+    ]);
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".k-toast")).toContainText("「必ず守る」を付けました");
-  expect(mk.count("page", P_EXPENSE)).toBe(2);
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
 });
 
 for (const [name, reply, code] of [
@@ -341,7 +348,7 @@ for (const [name, reply, code] of [
     await d.getByRole("button", { name: "メールの書き方の「必ず守る」を外す", exact: true }).click();
     await expect(d.getByRole("alert")).toContainText(first(msg(code)));
     await expect(d.getByText("メールの書き方", { exact: true })).toBeVisible();
-    expect(x.count("must")).toBe(2);
+    await expect.poll(() => x.count("must")).toBe(2);
     await expect(toggleBehind(page)).toHaveAttribute("aria-pressed", "false");
     await d.getByRole("button", { name: "メールの書き方の「必ず守る」を外す", exact: true }).click();
     await expect(page.locator(DLG)).toHaveCount(0);
@@ -363,7 +370,7 @@ test("K691-UI-008 外したあとの「続けて付ける」が失敗：また 4
   await d.getByRole("button", { name: "メールの書き方の「必ず守る」を外す", exact: true }).click();
   await expect(d.getByText("他の人が付けた決まり", { exact: true })).toBeVisible();
   await expect(d.getByText("メールの書き方", { exact: true })).toHaveCount(0);
-  expect(x.count("must")).toBe(3);
+  await expect.poll(() => x.count("must")).toBe(3);
   x.script("must", okOff(M2, 28), err(503, "E-PAGE-003"));
   await d.getByRole("button", { name: "外に出す前の確かめの「必ず守る」を外す", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText(first(msg("E-PAGE-003")));
@@ -386,7 +393,7 @@ test("K691-UI-009 小窓の閉じる・Esc・右上の×：どれも口を呼ば
     else await d.getByRole("button", { name: how, exact: true }).first().click();
     await expect(page.locator(DLG)).toHaveCount(0);
     await expect(toggle(page)).toBeFocused();
-    expect(x.count("must")).toBe(before);
+    await expect.poll(() => x.count("must")).toBe(before);
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
   }
 });
@@ -404,7 +411,7 @@ test("K691-UI-010 二度押し：付ける口の答えを止めた間に「必�
   await expect.poll(() => x.count("must")).toBe(1);
   release();
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
-  expect(x.count("must")).toBe(1);
+  await expect.poll(() => x.count("must")).toBe(1);
 });
 
 for (const [name, reply, code, reread] of [
@@ -423,10 +430,10 @@ for (const [name, reply, code, reread] of [
     await toggle(page).click();
     await expect(page.locator(".k-toast-error")).toContainText(first(msg(code)));
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
-    expect(mk.count("page", P_EXPENSE)).toBe(reread ? 2 : 1);
+    await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(reread ? 2 : 1);
     await toggle(page).click();
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
-    expect(x.count("must")).toBe(2);
+    await expect.poll(() => x.count("must")).toBe(2);
   });
 
 test("K691-UI-012 読むだけの人（口の acts に必ず守るが無い）：「必ず守る」のつまみは出ない・付いているページの「必ず守る」の 1 行は出る", async ({
@@ -445,11 +452,11 @@ test("K691-UI-013 似たページがあるとき：「書き終える」→ 先�
 }) => {
   const { mk, x } = await setup(page);
   const d = await openSimilar(page, x);
-  expect(x.count("similar")).toBe(1);
-  expect(x.calls[0]!.body).toMatchObject({ title: "経費の精算", exclude_page_id: P_EXPENSE });
-  expect(x.calls[0]!.body["desc"]).toBe(pageExpense().desc);
-  expect(String(x.calls[0]!.body["text"])).toContain("足した字");
-  expect(mk.count("save")).toBeGreaterThan(0);
+  await expect.poll(() => x.count("similar")).toBe(1);
+  await expect.poll(() => x.calls[0]?.body).toMatchObject({ title: "経費の精算", exclude_page_id: P_EXPENSE });
+  await expect.poll(() => x.calls[0]?.body["desc"]).toBe(pageExpense().desc);
+  await expect.poll(() => String(x.calls[0]?.body["text"])).toContain("足した字");
+  await expect.poll(() => mk.count("save")).toBeGreaterThan(0);
   expect(mk.count("publish")).toBe(0);
   const list = d.getByLabel("似たページ", { exact: true });
   await expect(list.getByRole("listitem")).toHaveCount(2);
@@ -466,9 +473,9 @@ test("K691-UI-014 「このまま作る」：小窓が閉じ、公開の口 1 �
   const d = await openSimilar(page, x);
   await d.getByRole("button", { name: "このまま作る", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  await expect(page.locator(CARD)).toBeVisible();
-  expect(mk.count("publish")).toBe(1);
-  expect(x.count("similar")).toBe(1);
+  await expect(page.locator(READ)).toBeVisible();
+  await expect.poll(() => mk.count("publish")).toBe(1);
+  await expect.poll(() => x.count("similar")).toBe(1);
   await expect(page.locator(".k-toast")).toContainText("ページを書き終えました");
 });
 
@@ -480,11 +487,11 @@ test("K691-UI-015 「戻って直す」：小窓が閉じ、公開の口は 0 �
   await d.getByRole("button", { name: "戻って直す", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(page.locator(EDIT)).toBeVisible();
-  expect(mk.count("publish")).toBe(0);
+  await expect.poll(() => mk.count("publish")).toBe(0);
   await expect(page.getByRole("textbox", { name: "本文", exact: true })).toContainText("足した字");
   await done(page).click();
   await expect(simDlg(page)).toBeVisible();
-  expect(x.count("similar")).toBe(2);
+  await expect.poll(() => x.count("similar")).toBe(2);
 });
 
 test("K691-UI-016 似たページが 1 件も無いとき：小窓を出さず、探す口 1 回のあとそのまま公開の口 1 回で読む形に戻る", async ({
@@ -493,9 +500,9 @@ test("K691-UI-016 似たページが 1 件も無いとき：小窓を出さず�
   const { mk, x } = await setup(page);
   await startWriting(page);
   await done(page).click();
-  await expect(page.locator(CARD)).toBeVisible();
-  expect(x.count("similar")).toBe(1);
-  expect(mk.count("publish")).toBe(1);
+  await expect(page.locator(READ)).toBeVisible();
+  await expect.poll(() => x.count("similar")).toBe(1);
+  await expect.poll(() => mk.count("publish")).toBe(1);
   await expect(page.locator(DLG)).toHaveCount(0);
 });
 
@@ -511,12 +518,12 @@ for (const [name, reply] of [
     x.script("similar", reply);
     await startWriting(page);
     await done(page).click();
-    await expect(page.locator(CARD)).toBeVisible();
+    await expect(page.locator(READ)).toBeVisible();
     // 知らせの置き場は外枠の 1 か所（K-466）。書き終えた知らせと並んで出るので文で探す（K692-UI-006 と同じ）
     await expect(
       page.locator(".k-toast", { hasText: "似たページを探せませんでした。このまま書き終えます。" }),
     ).toBeVisible();
-    expect(mk.count("publish")).toBe(1);
+    await expect.poll(() => mk.count("publish")).toBe(1);
     await expect(page.locator(DLG)).toHaveCount(0);
   });
 
@@ -525,11 +532,12 @@ test("K691-UI-018 似たページの「開く」：新しいタブで /knowledge
 }) => {
   const { x } = await setup(page);
   const d = await openSimilar(page, x);
+  await mockNewTab(page);
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     d.getByRole("button", { name: "請求書の送り方を開く", exact: true }).click(),
   ]);
-  await popup.waitForURL(new RegExp(`/knowledge/${P_INVOICE}$`));
+  await expectArrived(popup, new RegExp(`/knowledge/${P_INVOICE}$`));
   await expect(simDlg(page)).toBeVisible();
   // 小窓（modal）の後ろの書いている画面は読み上げから外れる。本文の欄は書いている画面の中の role と名前の属性で見る
   await expect(page.locator(`${EDIT} [role="textbox"][aria-label="本文"]`)).toContainText("足した字");
@@ -560,11 +568,11 @@ test("K691-UI-020 送る本文は頭の 500 字だけ（長い本文でも）・
   mk.pages.set(P_EXPENSE, ex);
   await startWriting(page);
   await done(page).click();
-  await expect(page.locator(CARD)).toBeVisible();
-  const b = x.calls[0]!.body;
-  expect(Array.from(String(b["text"])).length).toBe(500);
-  expect(b).not.toHaveProperty("desc");
-  expect(b["title"]).toBe("経費の精算");
+  await expect(page.locator(READ)).toBeVisible();
+  await expect.poll(() => x.calls.length).toBeGreaterThan(0);
+  await expect.poll(() => Array.from(String(x.calls[0]?.body["text"])).length).toBe(500);
+  expect(x.calls[0]?.body).not.toHaveProperty("desc");
+  await expect.poll(() => x.calls[0]?.body["title"]).toBe("経費の精算");
 });
 
 test("K691-UI-021 二度押し：似たページを探す口の答えを止めた間は「書き終える」が押せず、2 回押しても探す口は 1 回・公開の口は 0 回", async ({
@@ -579,11 +587,12 @@ test("K691-UI-021 二度押し：似たページを探す口の答えを止め�
   await done(page)
     .click({ force: true })
     .catch(() => undefined);
+  // 押せない形は押した時に付くので、探す口の頼みが着くのを待ってから数える（K-1375。2 回目が届かないことは答えの後の 1 回で見る）
   await expect.poll(() => x.count("similar")).toBe(1);
   expect(mk.count("publish")).toBe(0);
   release();
   await expect(simDlg(page)).toBeVisible();
-  expect(x.count("similar")).toBe(1);
+  await expect.poll(() => x.count("similar")).toBe(1);
 });
 
 test("K691-UI-022 題名・場所・説明・フォルダ名に HTML が入っていても、上限の小窓・似たページの小窓に文字として出て動かない（img も作られない）", async ({
@@ -647,5 +656,5 @@ test("K691-UI-024 キーボードだけ：「必ず守る」に焦点して Ente
   await expect(toggle(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
-  expect(x.count("must")).toBe(2);
+  await expect.poll(() => x.count("must")).toBe(2);
 });
