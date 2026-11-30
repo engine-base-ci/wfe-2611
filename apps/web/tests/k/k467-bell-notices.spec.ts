@@ -122,10 +122,10 @@ test("K467-UI-001 鈴を押すと右上に重なって開く：題「お知ら�
   await expect(panel(page).locator("h2")).toHaveText("お知らせ");
   await expect(panel(page).locator(".k-f7-notice-count")).toHaveText("未読 3");
   await expect(rowsOf(panel(page))).toHaveCount(6);
-  expect(n.lists).toHaveLength(1);
-  expect(n.lists[0]!.get("limit")).toBe("20");
-  expect(n.lists[0]!.has("unread")).toBe(false);
-  expect(n.lists[0]!.has("actor_member_id")).toBe(false);
+  await expect.poll(() => n.lists).toHaveLength(1);
+  await expect.poll(() => n.lists[0]?.get("limit")).toBe("20");
+  await expect.poll(() => n.lists[0]?.has("unread")).toBe(false);
+  await expect.poll(() => n.lists[0]?.has("actor_member_id")).toBe(false);
   expect(page.url()).toBe(url);
   await expect(page.getByRole("table", { name: "チケットの一覧" })).toBeVisible();
   // 画面の右上に重なる（帯の下・画面の右の内側・幅 420）
@@ -186,7 +186,7 @@ test("K467-UI-004 行（行き先あり）を押すと既読の口（PATCH { rea
   await rowsOf(panel(page)).nth(1).click();
   await expectArrived(page, new RegExp(`/tickets/${TICKET_A}$`));
   await expect.poll(() => n.patches.length).toBe(1);
-  expect(n.patches[0]).toEqual({ id: NOTICE_IDS[1], body: { read: true } });
+  await expect.poll(() => n.patches[0]).toEqual({ id: NOTICE_IDS[1], body: { read: true } });
   expect([...n.readAt.keys()].sort()).toEqual([NOTICE_IDS[1]!, NOTICE_IDS[3]!, NOTICE_IDS[4]!, NOTICE_IDS[5]!].sort());
 });
 
@@ -223,7 +223,7 @@ test("K467-UI-005 行き先が無い行（読むだけ）：押すと既読に�
   await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ（3 件）");
   expect(page.url()).toBe(url);
   await expect(panel(page)).toBeVisible();
-  expect(n.patches.map((x) => x.id)).toEqual([NO_HREF.id, NO_HREF.id]);
+  await expect.poll(() => n.patches.map((x) => x.id)).toEqual([NO_HREF.id, NO_HREF.id]);
 });
 
 test("K467-UI-006 「すべて既読にする」：口（POST read-all）を 1 回呼び、全部の行が既読・「未読」の表示と鈴の数が消え・ボタンは押せなくなる。失敗なら全部未読のまま・赤いお知らせ", async ({
@@ -237,7 +237,7 @@ test("K467-UI-006 「すべて既読にする」：口（POST read-all）を 1 �
   await all.click();
   await expect(page.getByText("すべて既読にできませんでした")).toBeVisible();
   await expect(panel(page).locator(".k-f7-notice-count")).toHaveText("未読 3");
-  expect(n.readAlls).toBe(1);
+  await expect.poll(() => n.readAlls).toBe(1);
   n.readAllStatus = 200;
   await all.click();
   await expect.poll(() => n.readAlls).toBe(2);
@@ -259,7 +259,7 @@ test("K467-UI-007 「未読だけ」：チェックすると一覧の口を unre
   await expect(rowsOf(panel(page))).toHaveCount(3);
   await only.uncheck();
   await expect(rowsOf(panel(page))).toHaveCount(6);
-  expect(n.lists.at(-1)!.has("unread")).toBe(false);
+  await expect.poll(() => n.lists.at(-1)?.has("unread")).toBe(false);
   await link(panel(page), "すべて既読にする").click();
   await only.check();
   await expect(panel(page).getByText("未読のお知らせはありません")).toBeVisible();
@@ -284,7 +284,7 @@ test("K467-UI-008 「人で絞る ▾」：候補は 全員・佐藤 花子・�
   await people.click();
   await page.getByRole("menu").getByRole("menuitem", { name: "全員", exact: true }).click();
   await expect(rowsOf(panel(page))).toHaveCount(6);
-  expect(n.lists.at(-1)!.has("actor_member_id")).toBe(false);
+  await expect.poll(() => n.lists.at(-1)?.has("actor_member_id")).toBe(false);
 });
 
 /** 古い読んだお知らせ 25 件（20 件ずつ・続きの鍵がある） */
@@ -308,9 +308,9 @@ test("K467-UI-009 過去のお知らせ：最初は 20 件だけ。「過去の�
   await past.click();
   await expect(rowsOf(panel(page))).toHaveCount(25);
   await expect(panel(page).locator("h3.k-f7-notice-past-head")).toHaveText("過去のお知らせ");
-  expect(n.lists.at(-1)!.get("cursor")).toBeTruthy();
+  await expect.poll(() => n.lists.at(-1)?.get("cursor")).toBeTruthy();
   await expect(past).toBeDisabled();
-  expect(n.lists).toHaveLength(2);
+  await expect.poll(() => n.lists).toHaveLength(2);
   // 続きが無い：最初から押せない
   await page.keyboard.press("Escape");
   await mockNotices(page, SEEDS);
@@ -345,16 +345,16 @@ test("K467-UI-021 過去のお知らせの続きの鍵が読めない（口が 4
   await expect(page.getByText("お知らせの続きを読めませんでした。最初から読み直してください")).toBeVisible();
   await expect(rowsOf(panel(page))).toHaveCount(20);
   await expect(panel(page).locator("h3.k-f7-notice-past-head")).toHaveCount(0);
-  expect(cursors).toHaveLength(3);
-  expect(cursors[0]).toBeNull();
-  expect(cursors[1]).toBeTruthy();
-  expect(cursors[2]).toBeNull();
+  await expect.poll(() => cursors).toHaveLength(3);
+  await expect.poll(() => cursors[0]).toBeNull();
+  await expect.poll(() => cursors[1]).toBeTruthy();
+  await expect.poll(() => cursors[2]).toBeNull();
   // 読み直した後は続きが読める
   await expect(past).toBeEnabled();
   await past.click();
   await expect(rowsOf(panel(page))).toHaveCount(25);
   await expect(panel(page).locator("h3.k-f7-notice-past-head")).toHaveText("過去のお知らせ");
-  expect(n.lists.at(-1)!.get("cursor")).toBeTruthy();
+  await expect.poll(() => n.lists.at(-1)?.get("cursor")).toBeTruthy();
 });
 
 test("K467-UI-010 お知らせが 1 件も無い：「お知らせはまだありません」と説明の 1 行・「すべて既読にする」と「過去のお知らせ」は押せない・鈴に数なし", async ({
@@ -398,7 +398,7 @@ test("K467-UI-012 一覧の口が 500：箱の中に読み込めなかったの�
   n.listStatus = 200;
   await err.getByRole("button").first().click();
   await expect(rowsOf(panel(page))).toHaveCount(6);
-  expect(n.lists).toHaveLength(2);
+  await expect.poll(() => n.lists).toHaveLength(2);
 });
 
 test("K467-UI-013 スマホ（幅 375）：鈴を押すと帯と下のタブの間に全面で開く。「‹ お知らせ」「すべて既読」・札「未読 3」「すべて」「@ 1」（今は すべて）・行を押すとチケットへ・戻るで閉じる・本文は動かない・横溢れ 0", async ({
@@ -449,7 +449,7 @@ test("K467-UI-022 スマホ（幅 375）の「未読だけ」「人で絞る ▾
   await expect(rowsOf(sheet(page))).toHaveCount(3);
   await only.uncheck();
   await expect(rowsOf(sheet(page))).toHaveCount(6);
-  expect(n.lists.at(-1)!.has("unread")).toBe(false);
+  await expect.poll(() => n.lists.at(-1)?.has("unread")).toBe(false);
   const people = sheet(page).locator(".k-f7-notice-people");
   await expect(people).toHaveText("人で絞る ▾");
   await people.click();
@@ -506,7 +506,7 @@ test("K467-UI-015 数と一覧が食い違わない：1 件を既読にするた
     if (left) await expect(panel(page).locator(".k-f7-notice-count")).toHaveText(`未読 ${left}`);
     else await expect(panel(page).locator(".k-f7-notice-count")).toHaveCount(0);
   }
-  expect(s.reads).toBe(1);
+  await expect.poll(() => s.reads).toBe(1);
 });
 
 const mk = (list: [string, string, string[]][]): FidelityPair[] =>

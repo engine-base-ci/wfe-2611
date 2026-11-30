@@ -228,17 +228,18 @@ test("K479-UI-004 保存（自分だけ）：名前を入れて「保存する�
   await nameBox(page).fill("鈴木さん 今週の提案");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(saved.writes).toHaveLength(1);
-  const w = saved.writes[0]!;
-  expect(w.method).toBe("POST");
-  expect(w.body).toMatchObject({
-    name: "鈴木さん 今週の提案",
-    share: "self",
-    scope_id: SALES,
-    filters: { v: 1, view: "all", params: { done: "false", assignee_id: SUZUKI } },
-    columns: ALL_COLUMNS,
-    density: "normal",
-  });
+  await expect.poll(() => saved.writes).toHaveLength(1);
+  await expect.poll(() => saved.writes[0]?.method).toBe("POST");
+  await expect
+    .poll(() => saved.writes[0]?.body)
+    .toMatchObject({
+      name: "鈴木さん 今週の提案",
+      share: "self",
+      scope_id: SALES,
+      filters: { v: 1, view: "all", params: { done: "false", assignee_id: SUZUKI } },
+      columns: ALL_COLUMNS,
+      density: "normal",
+    });
   await expect(page.getByText("「鈴木さん 今週の提案」を保存しました", { exact: true })).toBeVisible();
   await expect(item(page, "鈴木さん 今週の提案")).toBeVisible();
   await expect.poll(() => saved.reads).toBe(2);
@@ -254,7 +255,7 @@ test("K479-UI-005 保存（グループの全員）：「営業グループの�
   await dlg(page).getByRole("button", { name: "営業グループの全員", exact: true }).click();
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(saved.writes[0]!.body).toMatchObject({ share: "group", scope_id: SALES });
+  await expect.poll(() => saved.writes[0]?.body).toMatchObject({ share: "group", scope_id: SALES });
   await expect(item(page, "営業の期限切れ")).toContainText("全員");
 });
 
@@ -336,7 +337,7 @@ test("K479-UI-009 名前は 60 字まで：70 字を入れても欄には 60 字
   await expect(nameBox(page)).toHaveValue("あ".repeat(60));
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(String(saved.writes[0]!.body?.["name"])).toHaveLength(60);
+  await expect.poll(() => String(saved.writes[0]?.body?.["name"])).toHaveLength(60);
 });
 
 test("K479-UI-010 同じ名前（口が 409 E-VWS-005）：名前の欄の下に正本の文「同じ名前の保存した条件が、もうあります。別の名前にしてください」。入れた名前・見える人は残り、小窓は開いたまま。名前を変えて押し直すと保存できる", async ({
@@ -359,7 +360,7 @@ test("K479-UI-010 同じ名前（口が 409 E-VWS-005）：名前の欄の下に
   await nameBox(page).fill("別の名前");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(saved.writes).toHaveLength(2);
+  await expect.poll(() => saved.writes).toHaveLength(2);
 });
 
 test("K479-UI-011 保存できる数に達した（口が 409 E-VWS-006）・見せるグループが無い（404 E-VWS-004）：小窓の上の role=alert に正本の文。名前は残り小窓は開いたまま", async ({
@@ -392,7 +393,7 @@ test("K479-UI-012 口が落ちた（500）：小窓の上の role=alert に正�
   await expect(nameBox(page)).toHaveValue("落ちた後に通る");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(saved.writes).toHaveLength(2);
+  await expect.poll(() => saved.writes).toHaveLength(2);
 });
 
 test("K479-UI-013 二度押し：答えを止めた間に「保存する」を押し、口に 1 回届いたのを待ってから、ボタンが押せない（busy）のを見てもう 1 回押す：口は 1 回だけ。答えを返すと小窓が閉じる", async ({
@@ -415,7 +416,7 @@ test("K479-UI-013 二度押し：答えを止めた間に「保存する」を�
   await expect.poll(() => saved.writes.length).toBe(1);
   hold.open();
   await expect(dlg(page)).toHaveCount(0);
-  expect(saved.writes).toHaveLength(1);
+  await expect.poll(() => saved.writes).toHaveLength(1);
 });
 
 test("K479-UI-014 キーボード：Esc で小窓を閉じ、焦点は「検索条件を保存」に戻り、口は 0 回。名前の欄で Enter を押すと保存できる。「やめる」でも閉じて口は 0 回", async ({
@@ -483,8 +484,8 @@ test("K479-UI-016 名前を直す：「…」→「名前を直す」→ 今の�
   await d.getByRole("textbox", { name: "名前", exact: true }).fill("新しい名前");
   await d.getByRole("button", { name: "直す", exact: true }).click();
   await expect(d).toHaveCount(0);
-  expect(saved.writes.map((w) => w.method)).toEqual(["PATCH", "PATCH"]);
-  expect(saved.writes[1]!.body).toEqual({ name: "新しい名前" });
+  await expect.poll(() => saved.writes.map((w) => w.method)).toEqual(["PATCH", "PATCH"]);
+  await expect.poll(() => saved.writes[1]?.body).toEqual({ name: "新しい名前" });
   await expect(item(page, "新しい名前")).toBeVisible();
   await expect(item(page, "元の名前")).toHaveCount(0);
 });
@@ -506,7 +507,7 @@ test("K479-UI-017 消す：「…」→「消す」→ 確かめの小窓（題�
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   await expect(item(page, "消す条件")).toHaveCount(0);
-  expect(saved.writes.map((w) => w.method)).toEqual(["DELETE"]);
+  await expect.poll(() => saved.writes.map((w) => w.method)).toEqual(["DELETE"]);
   await expect(item(page, "残す条件")).toBeVisible();
   saved.next = () => fail(404, "E-PAGE-001");
   await menuBtn(page, "残す条件").click();
@@ -582,14 +583,14 @@ test("K479-UI-019 口の数：保存した条件は外枠の口 getShell の答�
   await open(page, GROUP_PATH);
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(item(page, "ひとつ目")).toBeVisible();
-  expect(saved.reads).toBe(1);
+  await expect.poll(() => saved.reads).toBe(1);
   expect(saved.listReads).toBe(0);
   expect(writes.n).toBe(0);
   await saveBtn(page).click();
   await nameBox(page).fill("ふたつ目");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(item(page, "ふたつ目")).toBeVisible();
-  expect(saved.reads).toBe(2);
+  await expect.poll(() => saved.reads).toBe(2);
   expect(saved.listReads).toBe(0);
   expect(writes.n).toBe(1);
   await expect
@@ -643,15 +644,17 @@ test("K479-UI-025 状態の札が段の絞り（stage_id）のとき：小窓を
     "状態：作業中",
     "列：9",
   ]);
-  expect(m.reads.stages).toBe(1);
+  await expect.poll(() => m.reads.stages).toBe(1);
   await page.keyboard.press("Escape");
   await saveBtn(page).click();
   await expect(dlg(page)).toBeVisible();
-  expect(m.reads.stages).toBe(1);
+  await expect.poll(() => m.reads.stages).toBe(1);
   await nameBox(page).fill("作業中の物");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(saved.writes[0]!.body).toMatchObject({ filters: { v: 1, view: "all", params: { stage_id: STAGE_DOING } } });
+  await expect
+    .poll(() => saved.writes[0]?.body)
+    .toMatchObject({ filters: { v: 1, view: "all", params: { stage_id: STAGE_DOING } } });
 });
 
 test("K479-UI-026 URL から開いた絞りも保存の体に入る：札や選びの部品に無い条件（assignee_id が鈴木・done=true・期限の範囲など、URL に付いたままの欄）を付けて開いて保存すると、体の filters.params に URL の欄がそのまま入る（今の絞りの全部＝K-478 の欄の名前の集まりのうち URL に付いている物。部品に出ない欄を黙って捨てない）", async ({
@@ -667,13 +670,15 @@ test("K479-UI-026 URL から開いた絞りも保存の体に入る：札や選�
   await nameBox(page).fill("URL から開いた絞り");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(saved.writes[0]!.body).toMatchObject({
-    filters: {
-      v: 1,
-      view: "all",
-      params: { assignee_id: SUZUKI, done: "true", due_from: "2026-11-02", due_to: "2026-11-08" },
-    },
-  });
+  await expect
+    .poll(() => saved.writes[0]?.body)
+    .toMatchObject({
+      filters: {
+        v: 1,
+        view: "all",
+        params: { assignee_id: SUZUKI, done: "true", due_from: "2026-11-02", due_to: "2026-11-08" },
+      },
+    });
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7）

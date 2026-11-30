@@ -114,7 +114,7 @@ test("K590-UI-002 「消す」→ 下見を 1 回読んで確認の小窓：題�
   const d = await setup(page);
   await openDetail(page, d);
   await openConfirm(page);
-  expect(d.previews).toBe(1);
+  await expect.poll(() => d.previews).toBe(1);
   await expect(dlg(page)).toContainText(`EG-128 ${TITLE}`);
   expect(await togetherOf(page)).toEqual([
     "承認待ちから取り下げられる（高本 宛 1 件）",
@@ -164,7 +164,7 @@ test("K590-UI-004 理由は任意：空のまま消せて、口の問い合わ�
   await reasonInput(page).fill(`  ${REASON}  `);
   await goBtn(page).click();
   await expect.poll(() => e.deletes.length).toBe(1);
-  expect(e.deletes[0]!.q).toMatchObject({ reason: REASON });
+  await expect.poll(() => e.deletes[0]?.q).toMatchObject({ reason: REASON });
 });
 
 test("K590-UI-005 子・孫がいる親：3 択の小窓（案内「このチケットには子チケット 4 件・孫 2 件があります。どう扱うか選んでください」・別の親へ移す が選ばれた形・一緒に消す・親を外して単体にする）。移す先を選ぶまで「消す」は押せない", async ({
@@ -225,7 +225,7 @@ test("K590-UI-006 別の親へ移す：親を探す欄（前からの「親の�
   await reasonInput(page).fill(REASON);
   await goBtn(page).click();
   await expect.poll(() => d.deletes.length).toBe(1);
-  expect(d.deletes[0]!.q).toEqual({ children: "move", parent_id: PARENT, reason: REASON });
+  await expect.poll(() => d.deletes[0]?.q).toEqual({ children: "move", parent_id: PARENT, reason: REASON });
 });
 
 test("K590-UI-007 一緒に消す：選ぶと親を探す欄が消え、一緒に起きることの行が「子チケット 4 件・孫 2 件も一緒に消える。…」に替わり、「消す」が押せる。子・孫の承認待ち・走っている AI の実行の数は一緒に消すを選んだときだけ数に足される。口の問い合わせは children=cascade（parent_id なし）", async ({
@@ -255,7 +255,7 @@ test("K590-UI-007 一緒に消す：選ぶと親を探す欄が消え、一緒�
   await choice(page, "一緒に消す").check();
   await goBtn(page).click();
   await expect.poll(() => d.deletes.length).toBe(1);
-  expect(d.deletes[0]!.q).toEqual({ children: "cascade" });
+  await expect.poll(() => d.deletes[0]?.q).toEqual({ children: "cascade" });
 });
 
 test("K590-UI-008 親を外して単体にする：行は「子チケット 4 件は親なしの単体で残る（孫は子の下のまま）。…」・口の問い合わせは children=detach", async ({
@@ -270,7 +270,7 @@ test("K590-UI-008 親を外して単体にする：行は「子チケット 4 �
   );
   await goBtn(page).click();
   await expect.poll(() => d.deletes.length).toBe(1);
-  expect(d.deletes[0]!.q).toEqual({ children: "detach" });
+  await expect.poll(() => d.deletes[0]?.q).toEqual({ children: "detach" });
 });
 
 test("K590-UI-009 移す先が選べない（409・E-DEL-011 自分か子孫／409・E-DEL-012 3 段を超える／404・E-DEL-014 見つからない）：親を探す欄の下に正本の文（赤い字）。赤い箱は出ず、選んだ扱いと理由は残り、小窓は開いたまま", async ({
@@ -305,7 +305,7 @@ test("K590-UI-010 消す（正常・子なし）：理由を書いて消すと�
   await reasonInput(page).fill(REASON);
   await goBtn(page).click();
   await expect.poll(() => d.deletes.length).toBe(1);
-  expect(d.deletes[0]!.q).toEqual({ reason: REASON });
+  await expect.poll(() => d.deletes[0]?.q).toEqual({ reason: REASON });
   await expect(dlg(page)).toHaveCount(0);
   await expectArrived(page, /\/tickets(\?|$)/);
   await expect(page.getByText("EG-128 を消しました", { exact: true })).toBeVisible();
@@ -410,7 +410,7 @@ test("K590-UI-016 消せない人（下見が 403・E-DEL-001）：小窓には�
   await moreBtn(page).click();
   await deleteItem(page).click();
   await expect(dlg(page)).toBeVisible();
-  expect(d.previews).toBe(1);
+  await expect.poll(() => d.previews).toBe(1);
   await expect(noticeOf(page)).toHaveText(msg(E.deny));
   await expect(cancelBtn(page)).toBeVisible();
   await expect(goBtn(page)).toHaveCount(0);
@@ -440,7 +440,7 @@ test("K590-UI-017 一緒に消す子・孫に消せない物がある（403・E-
   d.on.remove = () => ({ status: 200, body: { data: { id: TICKET }, meta: {} } });
   await goBtn(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(d.deletes.map((x) => x.q["children"])).toEqual(["cascade", "detach"]);
+  await expect.poll(() => d.deletes.map((x) => x.q["children"])).toEqual(["cascade", "detach"]);
 });
 
 test("K590-UI-018 別のタブで子が増えた（409・E-DEL-010）：下見を読み直して子・孫の扱いを選ぶ小窓に替わる（案内・3 択）。橙の箱に正本の文・理由は残る・移す先を選ぶまで「消す」は押せない", async ({
@@ -545,7 +545,7 @@ test("K590-UI-026 理由は 400 字まで（K-488 の上限）：450 字を打�
   expect([...(await reasonInput(page).inputValue())].length).toBe(400);
   await goBtn(page).click();
   await expect.poll(() => d.deletes.length).toBe(1);
-  expect([...(d.deletes[0]!.q["reason"] ?? "")].length).toBe(400);
+  await expect.poll(() => [...(d.deletes[0]?.q["reason"] ?? "")].length).toBe(400);
 });
 
 test("K590-UI-027 下見が読めない（500）：小窓には赤い箱（E-PAGE-007 の 1 文目）と「やめる」だけが出る。一緒に起きること・理由・「消す」は出ず、消す口は 0 回。やめるで閉じられる", async ({
@@ -598,7 +598,7 @@ test("K590-UI-024 口の数（速さ）：詳細を開いて「…」を開い�
   expect(d.previews).toBe(0);
   await deleteItem(page).click();
   await expect(dlg(page)).toBeVisible();
-  expect(d.previews).toBe(1);
+  await expect.poll(() => d.previews).toBe(1);
   await goBtn(page).click();
   await expectArrived(page, /\/tickets(\?|$)/);
   await expect.poll(() => d.deletes.length).toBe(1);

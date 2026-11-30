@@ -204,8 +204,8 @@ test("K486-UI-009 自分で直す（正常）：口に 1 回（体は空）。�
   await btn(page, TAKEOVER).click();
   await takeoverDialog(page).getByRole("button", { name: TAKEOVER, exact: true }).click();
   await expect.poll(() => s.takeovers.length).toBe(1);
-  expect(s.takeovers[0]!.id).toBe(RUN_ID);
-  expect(s.takeovers[0]!.body ?? {}).toEqual({});
+  await expect.poll(() => s.takeovers[0]?.id).toBe(RUN_ID);
+  await expect.poll(() => s.takeovers[0]?.body ?? {}).toEqual({});
   await expect(takeoverDialog(page)).toHaveCount(0);
   await expect(page.getByText("自分で進めることにしました")).toBeVisible();
   await expect(stopSec(page)).toHaveCount(0);
@@ -414,7 +414,7 @@ test("K486-UI-022 口の数（速さ）：詳細を開くと getTicket 1 回・�
   });
   const s = await open(page, { runs: stopped("unknown", FAILED) });
   expect(s.ticketReads).toBe(1);
-  expect(s.runsReads).toBe(1);
+  await expect.poll(() => s.runsReads).toBe(1);
   expect(hits.filter((h) => h.startsWith("POST"))).toEqual([]);
   await btn(page, TAKEOVER).click();
   await expect(takeoverDialog(page)).toBeVisible();

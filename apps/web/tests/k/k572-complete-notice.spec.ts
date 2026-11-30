@@ -74,7 +74,7 @@ test("K572-UI-001 入口：「完了にする」を押すと、本文に未チ�
   await expect(listItems(page)).toHaveText([`☐ ${T1}`, `☐ ${T2}`]);
   await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText([BACK, GO]);
   expect(m.api.completes).toHaveLength(0);
-  expect(m.specReads).toBe(1);
+  await expect.poll(() => m.specReads).toBe(1);
 });
 
 test("K572-UI-002 入力：本文だけ・確認項目だけに未チェックが残る形：本文だけなら確認項目の注意は出ない。確認項目だけなら本文の注意と「完了にしても止めません…」の文は出ず、確認項目の注意に未チェックの文が 2 行並ぶ", async ({
@@ -153,11 +153,11 @@ test("K572-UI-005 入力：「このまま完了にする」で、完了の口�
   await openComplete(page);
   await go(page).click();
   await expect.poll(() => m.api.completes.length).toBe(1);
-  expect(m.api.completes[0]).toEqual({ conditions_confirmed: true });
+  await expect.poll(() => m.api.completes[0]).toEqual({ conditions_confirmed: true });
   await expect(dialog(page)).toHaveCount(0);
   await expect(bandOf(page).getByText(/完了しました（高本・/)).toBeVisible();
   await expect(completeBtn(page)).toHaveCount(0);
-  expect(m.ticketReads).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => m.ticketReads).toBeGreaterThanOrEqual(2);
 });
 
 test("K572-UI-006 操作：「戻って付ける」を押すと、完了の口を呼ばずに小窓が閉じ、「完了にする」に焦点が戻る。確認項目をチェックして開き直すと、読み直した確認項目で数え直す（押すたびに確認項目の口を 1 回）", async ({
@@ -173,7 +173,7 @@ test("K572-UI-006 操作：「戻って付ける」を押すと、完了の口�
   m.specs = [spec(1, S1, true)];
   await completeBtn(page).click();
   await expect.poll(() => m.api.completes.length).toBe(1);
-  expect(m.specReads).toBe(2);
+  await expect.poll(() => m.specReads).toBe(2);
 });
 
 test("K572-UI-007 入力：未チェックが無い（本文の箱が全部済み・確認項目も全部チェック済み）、または本文に箱が 1 つも無く確認項目も 0 件のとき、「完了にする」を押すと小窓を出さずにそのまま完了にする。完了の口 1 回・帯は「完了しました」。「実施事項は全部終わりました」の一文は出ない", async ({
@@ -185,7 +185,7 @@ test("K572-UI-007 入力：未チェックが無い（本文の箱が全部済�
   await expect(bandOf(page).getByText("実施事項は全部終わりました")).toHaveCount(0);
   await completeBtn(page).click();
   await expect.poll(() => m.api.completes.length).toBe(1);
-  expect(m.api.completes[0]).toEqual({ conditions_confirmed: true });
+  await expect.poll(() => m.api.completes[0]).toEqual({ conditions_confirmed: true });
   await expect(dialog(page)).toHaveCount(0);
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();
   const m2 = await mockComplete(page, { doc: NO_TASK_DOC(), specs: [] });
@@ -225,7 +225,7 @@ test("K572-UI-009 操作の揺れ：「このまま完了にする」の二度�
   await expect(dialog(page)).toBeVisible();
   release();
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();
-  expect(m.api.completes).toHaveLength(1);
+  await expect.poll(() => m.api.completes).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 失敗
@@ -261,7 +261,7 @@ test("K572-UI-011 失敗：未チェックが無くて小窓なしで完了し�
     new RegExp(`/tickets/${CHILD}$`),
   );
   await expect(dialog(page).getByText(/チェックのない|チェックの付いていない/)).toHaveCount(0);
-  expect(m.api.completes).toHaveLength(1);
+  await expect.poll(() => m.api.completes).toHaveLength(1);
 });
 
 test("K572-UI-012 失敗：完了の口が 409（承認待ち・実行中は完了にできない E-CONF-016）・もう完了している（E-CONF-018）：小窓が閉じ、帯に赤い知らせ（口の文）が出て、詳細を読み直す（2 回目）。もう完了していた場合は「完了にする」が消える", async ({
@@ -299,7 +299,7 @@ test("K572-UI-013 失敗：確認項目の一覧の口が 503（E-PAGE-003）：
   expect(m.api.completes).toHaveLength(0);
   await completeBtn(page).click();
   await expect.poll(() => m.api.completes.length).toBe(1);
-  expect(m.specReads).toBe(2);
+  await expect.poll(() => m.specReads).toBe(2);
 });
 
 test("K572-UI-014 失敗：確認項目の一覧の口が 404（E-PAGE-001）：帯に赤い知らせ（正本の文）・詳細を読み直す（2 回目）・完了の口は 0 回", async ({
@@ -444,11 +444,11 @@ test("K572-UI-019 守り：詳細を開くだけでは確認項目の口は 0 �
   expect(m.specReads).toBe(0);
   await completeBtn(page).click();
   await expect(dialog(page)).toBeVisible();
-  expect(m.specReads).toBe(1);
+  await expect.poll(() => m.specReads).toBe(1);
   await back(page).click();
   await completeBtn(page).click();
   await expect(dialog(page)).toBeVisible();
-  expect(m.specReads).toBe(2);
+  await expect.poll(() => m.specReads).toBe(2);
   expect(m.otherWrites).toEqual([]);
   expect(bridge).toEqual([]);
 });

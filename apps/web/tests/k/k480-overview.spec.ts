@@ -141,7 +141,7 @@ test("K480-UI-001 開く：/tickets?view=overview&scope=営業 で、見え方�
   await openOverview(page);
   await expect(page.getByRole("link", { name: "概要", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: "営業" })).toBeVisible();
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
   expect(m.listCalls).toHaveLength(0);
   expect(writes.n).toBe(0);
 });
@@ -223,7 +223,7 @@ test("K480-UI-006 更新の種類の札：「人」は書いた人がいる行�
   await expect(events(page)).toHaveCount(1);
   await filter(page, "すべて").click();
   await expect(events(page)).toHaveCount(6);
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
 });
 
 test("K480-UI-007 節目と空の枠：節目は 0 件なので「節目はまだありません」。「残りの量」「分類ごと」は空の枠のグレー（aria-disabled・title に準備中・押しても口を呼ばない）。メンバーの顔・メンバー数・AI の数は出さない（口に値が無い・D-144.3）", async ({
@@ -269,7 +269,7 @@ test("K480-UI-016 左のメニューのグループの行：概要へのリン�
   await row.click();
   await expectArrived(page, new RegExp(`view=overview.*scope=${SALES}`));
   await expect(feed(page)).toBeVisible();
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
   expect(m.listCalls).toHaveLength(0);
 });
 
@@ -299,7 +299,7 @@ test("K480-UI-010 概要の口が 500：正本 E-PAGE-007 の文と「もう一�
   await expect(page.getByText(TEXT.loadFailed)).toBeVisible();
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(feed(page)).toBeVisible();
-  expect(ov.reads).toBe(2);
+  await expect.poll(() => ov.reads).toBe(2);
 });
 
 test("K480-UI-011 読み込み中（答えを止めた間）：箱はまだ出ず、見出しとタブは出ている。答えが届くと概要が出る", async ({
@@ -361,7 +361,7 @@ test("K480-UI-014 キーボード：更新の種類の札と番号のリンク�
   await expect(events(page)).toHaveCount(1);
   await events(page).first().getByRole("link", { name: "EG-128", exact: true }).focus();
   await expect(events(page).first().getByRole("link", { name: "EG-128", exact: true })).toBeFocused();
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7）
