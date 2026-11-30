@@ -182,7 +182,7 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   await remind.click({ force: true });
   release();
   await expect(page.getByText("佐藤さんに催促しました（同じ渡しは 1 日 1 回まで）")).toBeVisible();
-  expect(h.reminds.length).toBe(1);
+  await expect.poll(() => h.reminds.length).toBe(1);
   release = h.hold();
   await band(page, SENDING).getByRole("button", { name: "取り消す" }).click();
   const yes = confirm(page).getByRole("button", { name: "取り消す" });

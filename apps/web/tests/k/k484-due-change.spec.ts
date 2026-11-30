@@ -569,7 +569,7 @@ test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回
   const opened = api.length;
   await dueBtn(page).click();
   await expect(popup(page)).toBeVisible();
-  expect(api.length).toBe(opened);
+  await expect.poll(() => api.length).toBe(opened);
   await dayBtn(page, "11月5日").click();
   await fillReason(page, REASON);
   await send(page, "2026-11-05").click();

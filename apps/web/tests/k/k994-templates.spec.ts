@@ -81,7 +81,7 @@ test.describe("K-994 中身", () => {
     await expect(page.getByText("ブラウザで操作する", { exact: true })).toBeVisible();
     await expect(page.getByText("v1.4 ・ 読むだけ", { exact: true })).toBeVisible();
     await expect(page.getByText("検査 通った", { exact: true })).toBeVisible();
-    expect(count(m, "GET /api/v1/ops/operations")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ops/operations")).toBe(1);
   });
 
   test("K994-UI-005 押せない形：足す・上げる・版を見るは aria-disabled・押しても頁も小窓も変わらず書く口が無い（［新しい版］は K-1111 で押せる形になったので外した）", async ({

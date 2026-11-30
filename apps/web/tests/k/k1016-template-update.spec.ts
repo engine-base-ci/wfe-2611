@@ -70,7 +70,7 @@ test.describe("K-1016 中身と選ぶ", () => {
     );
     for (const d of UPDATES_A[0]!.diffs)
       await expect(page.getByText(d.detail_label, { exact: true }).first()).toBeVisible();
-    expect(count(m, "GET /api/v1/ticket_kinds/template-updates")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ticket_kinds/template-updates")).toBe(1);
   });
 
   test("K1016-UI-003 変える：体は { choice: change }・「新しい既定に変えました」・読み直して空の形", async ({

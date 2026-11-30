@@ -95,7 +95,7 @@ test.describe("K-986 一覧と足す", () => {
     await expect(page.getByText("運営の管理者 ・ パスキー", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("サポート ・ パスキー", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(ME.name, { exact: true }).first()).toBeVisible();
-    expect(count(m, "GET /api/v1/ops/members")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ops/members")).toBe(1);
   });
 
   test("K986-UI-006 足す：取り直し → 同じ体でやり直し（email と caps＝inquiry・money）→ 閉じて「… に招待を送りました」・一覧を読み直す", async ({

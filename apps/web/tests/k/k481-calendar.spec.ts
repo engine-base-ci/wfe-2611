@@ -216,7 +216,7 @@ test("K481-UI-003 前の月・次の月・今日：「次の月」で見出し�
   await expect(page.getByRole("table", { name: "2026年 11月", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "前の月", exact: true }).click();
   await expect(page.getByRole("table", { name: "2026年 10月", exact: true })).toBeVisible();
-  expect(c.month.length).toBe(4);
+  await expect.poll(() => c.month.length).toBe(4);
   expect(new Set(c.month.map((q) => q.toString())).size).toBe(3);
 });
 

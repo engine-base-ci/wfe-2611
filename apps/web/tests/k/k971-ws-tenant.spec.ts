@@ -135,7 +135,7 @@ test.describe("K-971 開く・タブ", () => {
       expect(count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/${k}`), k).toBe(0);
     await tab(page, "記録").click();
     await expect(page.getByText("中を見た", { exact: false }).first()).toBeVisible();
-    expect(count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/audit`)).toBe(1);
+    await expect.poll(() => count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/audit`)).toBe(1);
   });
 });
 

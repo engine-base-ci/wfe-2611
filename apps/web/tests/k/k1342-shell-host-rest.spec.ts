@@ -80,7 +80,7 @@ test("K1342-UI-003 /members → ［届いた依頼］→ ［ワークスペー�
   await go(page, "届いた依頼");
   await go(page, "ワークスペースの管理");
   await expect(page.locator(MENU)).toBeVisible();
-  expect(pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
+  await expect.poll(() => pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
 });
 
 test("K1342-UI-004 表に無い道 /help（入る前）：外枠が二重にならない", async ({ page }) => {

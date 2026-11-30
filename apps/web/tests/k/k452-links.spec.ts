@@ -400,7 +400,7 @@ test("K452-UI-019 操作の揺れ：二度押し。答えを止めた間に「�
   release();
   await expect(addDialog(page)).toHaveCount(0);
   await expect(heading3(page, "つながり 3")).toBeVisible();
-  expect(l.adds.length).toBe(1);
+  await expect.poll(() => l.adds.length).toBe(1);
 });
 
 test("K452-UI-020 入口：子チケットは作る面で作る。「子を足す」を押すと、小窓を出さず口 0 回で /tickets?new=1&parent=<このチケットの id> に移る。「つながりを足す」の小窓のタブ「子チケットを作る」の説明（子チケットは、親の担当・期限を写して作れます。作る面が、このチケットを親にして開きます。）と「子チケットを作る」でも同じ道へ移り、小窓は閉じる", async ({

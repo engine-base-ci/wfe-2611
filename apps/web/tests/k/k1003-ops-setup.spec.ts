@@ -231,7 +231,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await expect(alertOf(page)).toHaveText(TXT.failed);
     await press(page);
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
-    expect(m.setupBodies.length).toBe(1);
+    await expect.poll(() => m.setupBodies.length).toBe(1);
   });
 
   test("K1003-UI-008 リンクの口に届かない（網が切れた）：つながらなかった文（入れ物の字）。ボタンは押せる", async ({
@@ -275,7 +275,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
       el.click();
     });
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
-    expect(m.setupBodies.length).toBe(1);
+    await expect.poll(() => m.setupBodies.length).toBe(1);
   });
 
   test("K1003-UI-013 リンクの口が 429（上限）・503 E-PAGE-003（セッションを作れない）・422（画面の確かめをすり抜けた形）：どれもつながらなかった文（role alert）・付ける口は呼ばない・ボタンは押せる", async ({

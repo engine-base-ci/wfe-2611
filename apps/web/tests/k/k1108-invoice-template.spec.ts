@@ -248,9 +248,9 @@ test.describe("K-1108 見る・直す", () => {
     await btn(page, "保存する").click();
     await dialog(page, "本人か確かめます").getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await expect(page.getByText("billing@kaname.example", { exact: true })).toBeVisible();
-    expect([count({ calls }, "GET /api/v1/me/security"), count({ calls }, "POST /api/v1/auth/step-up"), n]).toEqual([
-      1, 1, 2,
-    ]);
+    await expect
+      .poll(() => [count({ calls }, "GET /api/v1/me/security"), count({ calls }, "POST /api/v1/auth/step-up"), n])
+      .toEqual([1, 1, 2]);
     expect(m.puts[1]).toEqual(m.puts[0]);
   });
 
