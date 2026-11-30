@@ -260,7 +260,9 @@ test("K751-UI-009 入力：小窓の「取り下げる」で取り下げの口�
   await confirmBtn(page).click();
   await expect.poll(() => h.w.of(WITHDRAW).length).toBe(1);
   // 書いた口の控え（f5-more-kit の layer・K-730）は method も持つ（K734・K735 と同じ形で見る）
-  expect(h.w.of(WITHDRAW)[0]).toEqual({ method: "POST", path: `/api/v1/approvals/${UNDO_ID}/withdraw`, body: {} });
+  await expect
+    .poll(() => h.w.of(WITHDRAW)[0])
+    .toEqual({ method: "POST", path: `/api/v1/approvals/${UNDO_ID}/withdraw`, body: {} });
   await expect(page.getByRole("heading", { name: "この承認を取り下げます", exact: true })).toHaveCount(0);
   await expect.poll(() => h.asked.length).toBeGreaterThan(1);
   await expect.poll(() => h.m.queueReads).toBeGreaterThan(q0);
@@ -322,7 +324,7 @@ test("K751-UI-012 操作の揺れ：答えを止めた間に「取り下げる�
   await expect(confirmBtn(page)).toHaveAttribute("aria-busy", "true");
   release();
   await expect(page.getByRole("heading", { name: "この承認を取り下げます", exact: true })).toHaveCount(0);
-  expect(h.w.of(WITHDRAW)).toHaveLength(1);
+  await expect.poll(() => h.w.of(WITHDRAW)).toHaveLength(1);
 });
 
 test("K751-UI-013 対象の状態：この 1 週間に 0 件なら「この 1 週間に決めたものはありません」。決めた履歴の口が 503 なら「決めた履歴を読み込めませんでした」と［もう一度］で読み直す", async ({
@@ -483,5 +485,5 @@ test("K751-UI-017 守り：承認待ちを開くだけでは決めた履歴を�
   await undoRow(page).getByRole("button", { name: "取り消す", exact: true }).click();
   await confirmBtn(page).click();
   await expect.poll(() => h.w.all.length).toBe(1);
-  expect(WITHDRAW.test(h.w.all[0]!.path)).toBe(true);
+  await expect.poll(() => WITHDRAW.test(h.w.all[0]?.path ?? "")).toBe(true);
 });

@@ -31,7 +31,6 @@ import {
 } from "./f5-more-kit";
 import { matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
-import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -104,7 +103,7 @@ test("K743-UI-002 入力：字の欄を空・空白だけ（半角・全角・�
   await openEdit(page);
   for (const blank of ["", " ", "　", "\t", "\n", " 　\t\n "]) {
     await box(page).fill(blank);
-    await expectDisabled(save(page));
+    await expect(save(page)).toBeDisabled();
   }
   await box(page).fill("直");
   await expect(save(page)).toBeEnabled();
@@ -121,11 +120,13 @@ test("K743-UI-003 入力：字を直して「直して保存する」で直す�
   await save(page).click();
   await expect.poll(() => e.w.of(EDIT).length).toBe(1);
   // 書いた口の控え（f5-more-kit の layer・K-730）は method も持つ（K734・K735 の行と同じ形で見る）
-  expect(e.w.of(EDIT)[0]).toEqual({
-    method: "POST",
-    path: `/api/v1/approvals/${A_OPEN}/edit`,
-    body: { text, version: 1 },
-  });
+  await expect
+    .poll(() => e.w.of(EDIT)[0])
+    .toEqual({
+      method: "POST",
+      path: `/api/v1/approvals/${A_OPEN}/edit`,
+      body: { text, version: 1 },
+    });
   await expect(surface(page)).toHaveCount(0);
   await expect(card(page)).toContainText("成果物の版 2");
   await expect(card(page)).toContainText("（10/19 の追加対応は外しました）");
@@ -166,10 +167,10 @@ test("K743-UI-005 操作の揺れ：答えを止めた間に「直して保存�
   await save(page).click({ force: true });
   await expect(save(page)).toHaveAttribute("aria-busy", "true");
   await expect(surface(page).getByText(MSG.saving, { exact: true })).toBeVisible();
-  await expectDisabled(quit(page));
+  await expect(quit(page)).toBeDisabled();
   release();
   await expect(surface(page)).toHaveCount(0);
-  expect(e.w.of(EDIT)).toHaveLength(1);
+  await expect.poll(() => e.w.of(EDIT)).toHaveLength(1);
 });
 
 test("K743-UI-006 操作：字を書き換えて「やめる」は口を呼ばずに閉じてカード（版 1）に戻り、もう一度「自分で直す」で開くと字の欄は今の成果物の字", async ({
@@ -201,7 +202,7 @@ test("K743-UI-007 失敗：手順 S1 の失敗（409・E-APR-020・current_versi
   await expect(noticeOf(page)).toHaveText(MSG.stale(2));
   await expect(surface(page).getByRole("heading", { name: MSG.heading(2), exact: true })).toBeVisible();
   await expect(box(page)).toHaveValue("わたしの直し");
-  await expectDisabled(save(page));
+  await expect(save(page)).toBeDisabled();
   await expect.poll(() => e.w.reads(`/api/v1/approvals/${A_OPEN}`)).toBeGreaterThan(ap0);
 });
 
@@ -223,7 +224,7 @@ test("K743-UI-008 時間の流れ：E-APR-020 の後に「やめる」→「自�
   await box(page).fill("ほかの人の直し。続き");
   await save(page).click();
   await expect.poll(() => e.w.of(EDIT).length).toBe(2);
-  expect((e.w.of(EDIT)[1]!.body as { version: number }).version).toBe(2);
+  await expect.poll(() => (e.w.of(EDIT)[1]?.body as { version: number } | undefined)?.version).toBe(2);
 });
 
 test("K743-UI-009 失敗：手順 S1 の失敗（409・E-APR-021 何も変えていない）は知らせに正本の文「成果物は変わっていません。直してから保存してください」で、面は開いたまま", async ({
@@ -290,7 +291,7 @@ test("K743-UI-012 守り：成果物の字に <img src=x onerror=alert(1)> が�
   await box(page).fill(`${bad}。`);
   await save(page).click();
   await expect.poll(() => e.w.of(EDIT).length).toBe(1);
-  expect((e.w.of(EDIT)[0]!.body as { text: string }).text).toBe(`${bad}。`);
+  await expect.poll(() => (e.w.of(EDIT)[0]?.body as { text: string } | undefined)?.text).toBe(`${bad}。`);
   await expect(page.locator("#k-main img[src='x']")).toHaveCount(0);
   expect(alerted).toBe(false);
 });
@@ -306,7 +307,7 @@ test("K743-UI-013 入力：とても長い字（空白の無い 20,000 字）も
   await noOverflow(page, 375);
   await save(page).click();
   await expect.poll(() => e.w.of(EDIT).length).toBe(1);
-  expect((e.w.of(EDIT)[0]!.body as { text: string }).text).toHaveLength(20_000);
+  await expect.poll(() => (e.w.of(EDIT)[0]?.body as { text: string } | undefined)?.text).toHaveLength(20_000);
 });
 
 test("K743-UI-014 画面：キーボードだけで、Tab で「自分で直す」に届き Enter で面が開いて焦点は字の欄。Tab で「直して保存する」→「やめる」。Enter で「やめる」を押すと閉じ、焦点は「自分で直す」へ戻る", async ({
@@ -456,7 +457,7 @@ test("K743-UI-017 守り：面を開く・やめるだけでは書く口 0。書
   await box(page).fill(`${ARTIFACT}。`);
   await save(page).click();
   await expect.poll(() => e.w.all.length).toBe(1);
-  expect(EDIT.test(e.w.all[0]!.path)).toBe(true);
+  await expect.poll(() => EDIT.test(e.w.all[0]?.path ?? "")).toBe(true);
   expect(bridge).toEqual([]);
 });
 

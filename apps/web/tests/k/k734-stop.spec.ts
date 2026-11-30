@@ -41,7 +41,6 @@ import {
   type Writes,
 } from "./f5-more-kit";
 import { matchMock } from "./stage2-match";
-import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -158,7 +157,9 @@ test("K734-UI-002 入力：小窓の「止める」で止める口に 1 回（�
   await stopBtn(page, "AI に任せる").click();
   await confirmStop(page).click();
   await expect.poll(() => s.w.of(STOP_RUN).length).toBe(1);
-  expect(s.w.of(STOP_RUN)[0]).toEqual({ method: "POST", path: `/api/v1/action_runs/${RUN_ID}/stop`, body: {} });
+  await expect
+    .poll(() => s.w.of(STOP_RUN)[0])
+    .toEqual({ method: "POST", path: `/api/v1/action_runs/${RUN_ID}/stop`, body: {} });
   await expect(confirmOf(page)).toHaveCount(0);
   const band = k62Band(page);
   await expect(band.getByRole("heading", { name: MSG.stoppedTitle, exact: true })).toBeVisible();
@@ -180,13 +181,13 @@ test("K734-UI-003 操作の揺れ：答えを止めた間に小窓の「止め�
   await confirmStop(page).click({ force: true });
   await page.keyboard.press("Escape");
   await expect(confirmStop(page)).toHaveAttribute("aria-busy", "true");
-  await expectDisabled(confirmOf(page).getByRole("button", { name: "やめる", exact: true }));
+  await expect(confirmOf(page).getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
   await expect(confirmOf(page)).toBeVisible();
-  expect(s.w.of(STOP_RUN)).toHaveLength(1);
+  await expect.poll(() => s.w.of(STOP_RUN)).toHaveLength(1);
   release();
   await expect(confirmOf(page)).toHaveCount(0);
   await expect(k62Band(page).getByRole("heading", { name: MSG.stoppedTitle, exact: true })).toBeVisible();
-  expect(s.w.of(STOP_RUN)).toHaveLength(1);
+  await expect.poll(() => s.w.of(STOP_RUN)).toHaveLength(1);
 });
 
 test("K734-UI-004 操作：小窓の「やめる」・Esc は止める口を呼ばずに閉じ、焦点は「止める」に戻り、帯は作っている箱のまま", async ({
@@ -314,8 +315,8 @@ test("K734-UI-011 入力：承認の後の実行の小窓の「止める」で�
   await stopBtn(page, "承認と実行").click();
   await confirmStop(page).click();
   await expect.poll(() => s.w.of(STOP_RUN).length).toBe(1);
-  expect(s.w.of(STOP_RUN)[0]!.path).toBe(`/api/v1/action_runs/${RUN_ID}/stop`);
-  expect(s.w.of(STOP_RUN)[0]!.body).toEqual({});
+  await expect.poll(() => s.w.of(STOP_RUN)[0]?.path).toBe(`/api/v1/action_runs/${RUN_ID}/stop`);
+  await expect.poll(() => s.w.of(STOP_RUN)[0]?.body).toEqual({});
   await expect(confirmOf(page)).toHaveCount(0);
   const alert = bandOf(page).getByRole("alert");
   await expect(alert).toContainText("実行が止まりました");
@@ -348,7 +349,9 @@ test("K734-UI-013 入力：承認待ちの小窓の「止める」で止める�
   await stopBtn(page, "承認と実行").click();
   await confirmStop(page).click();
   await expect.poll(() => w.of(STOP_APPROVAL).length).toBe(1);
-  expect(w.of(STOP_APPROVAL)[0]).toEqual({ method: "POST", path: `/api/v1/approvals/${A_OPEN}/stop`, body: {} });
+  await expect
+    .poll(() => w.of(STOP_APPROVAL)[0])
+    .toEqual({ method: "POST", path: `/api/v1/approvals/${A_OPEN}/stop`, body: {} });
   await expect(confirmOf(page)).toHaveCount(0);
   const band = k62Band(page);
   await expect(band.getByRole("heading", { name: MSG.apStopped, exact: true })).toBeVisible();
@@ -394,7 +397,7 @@ test("K734-UI-015 操作の揺れ：承認待ちの小窓の「止める」を�
   await expect(confirmOf(page)).toBeVisible();
   release();
   await expect(confirmOf(page)).toHaveCount(0);
-  expect(w.of(STOP_APPROVAL)).toHaveLength(1);
+  await expect.poll(() => w.of(STOP_APPROVAL)).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 画面・突き合わせ・守り
@@ -530,7 +533,7 @@ test("K734-UI-019 守り：開く・小窓を開く・やめるだけでは書�
   await stopBtn(page, "AI に任せる").click();
   await confirmStop(page).click();
   await expect.poll(() => s.w.all.length).toBe(1);
-  expect(s.w.all.every((x) => STOP_RUN.test(x.path))).toBe(true);
+  await expect.poll(() => s.w.all.every((x) => STOP_RUN.test(x.path))).toBe(true);
   expect(bridge).toEqual([]);
 });
 
