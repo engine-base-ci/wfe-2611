@@ -252,6 +252,11 @@ for (const [mock, path, step] of [
           }
           if (step === "accepted") await expect(page.getByText(/チケットを作りました/)).toBeVisible();
           else await expect(dlg(page, "チケットを作る")).toBeVisible();
+          // 503 の答えが届いて小窓に失敗の知らせが出てから測る（K-1388 の表）
+          if (step === "failed")
+            await expect(
+              dlg(page, "チケットを作る").getByText("チケットを作れませんでした", { exact: true }),
+            ).toBeVisible();
           // 下の「チケットを作る」を押すと頁が下へ送られる。y は頁の上からの位置で読むので、下絵と同じく頁の頭に戻してから比べる
           await page.evaluate(() => window.scrollTo(0, 0));
         },
