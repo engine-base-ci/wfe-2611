@@ -41,7 +41,8 @@ export function checkPeek(body: string): string[] {
   const after = second >= 0 ? body.slice(second) : "";
   const poll = after.search(/expect\.poll\(\(\) => ops[^)]*\)\.toContain\("GET \/api\/v1\/ops\/shell"\)/);
   if (poll < 0) bad.push("押した後に外枠の口を読んだことを poll で待っていない");
-  else if (!/toHaveURL\(\/\\\/ops\$\/\)/.test(after.slice(poll)))
+  // もう一度 /ops を見る形は生の toHaveURL か expectArrived（K-1385 の 1 つの決まりで替えた形）
+  else if (!/(?:toHaveURL\(|expectArrived\(page, )\/\\\/ops\$\//.test(after.slice(poll)))
     bad.push("外枠を読んだ後にもう一度 /ops にいることを見ていない");
   return bad;
 }
