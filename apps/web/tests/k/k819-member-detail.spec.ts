@@ -10,6 +10,7 @@ import { BUILT_ROUTES } from "../../lib/built-routes";
 import { F10_PAIRS, ID, MOCK_BASE, WS_NAME, detailBody, err, mockApi, openAt, overflowX } from "./f10-kit";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = `/members/${ID.suzuki}`;
 const SEC = 'section[aria-labelledby="member-title"]';
@@ -293,7 +294,7 @@ test("K819-UI-011 もう居ない・見えない人（404 E-MEM-002）：「見�
     .getByRole("link", { name: /メンバー/ })
     .last()
     .click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   expect(mk.calls.filter((c) => c.op !== "getMember" && c.op !== "members")).toEqual([]);
 });
 
@@ -340,11 +341,11 @@ test("K819-UI-015 「記録をすべて見る」：記録の画面 /audit がも
   const link = page.getByRole("button", { name: "記録をすべて見る", exact: true });
   if (BUILT_ROUTES.includes("/audit")) {
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`/audit\\?member=${ID.suzuki}`));
+    await expectArrived(page, new RegExp(`/audit\\?member=${ID.suzuki}`));
   } else {
     await expect(link).toHaveAttribute("aria-disabled", "true");
     await link.click({ force: true });
-    await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+    await expectArrived(page, new RegExp(`${PATH}$`));
   }
 });
 

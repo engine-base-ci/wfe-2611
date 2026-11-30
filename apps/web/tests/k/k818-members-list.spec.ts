@@ -21,6 +21,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/members";
 const SEC = 'section[aria-labelledby="members-title"]';
@@ -417,7 +418,7 @@ test("K818-UI-017 「⋯」の行き先：名前・担当しているチケッ�
   await go("営業", "鈴木 一郎", /一時的に止める/, `${base}?do=suspend`);
   await go("営業", "鈴木 一郎", /ワークスペースから外す/, `${base}?do=remove`);
   await row(page, "営業", "鈴木 一郎").getByRole("link", { name: "鈴木 一郎" }).click();
-  await expect(page).toHaveURL(new RegExp(`${base}$`));
+  await expectArrived(page, new RegExp(`${base}$`));
   // 読む口は数えない：?do=remove で開く外す小窓は、引き継ぐチケットの下見（読むだけ・K-822 の preview）を読む
   expect(mk.calls.filter((c) => !["members", "getMember", "security", "preview"].includes(c.op))).toEqual([]);
 });

@@ -23,6 +23,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function pick(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -188,7 +189,7 @@ test("K822-UI-004 全部を同じ人に：高本を選んで「本人確認し�
   await open(page);
   await pick(page, allSel(page), "高本 聖斗");
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   expect(mk.of("remove")).toHaveLength(1);
   expect(mk.last("remove")!.id).toBe(ID.suzuki);
   expect(mk.last("remove")!.body).toEqual({ transfer_to_member_id: ID.takamoto });
@@ -205,7 +206,7 @@ test("K822-UI-005 1 件ずつ決める：4 行それぞれに引き継ぎ先の�
   await pick(page, dlg(page).getByRole("combobox", { name: "EG-129 の引き継ぎ先", exact: true }), "田中 美咲");
   await pick(page, dlg(page).getByRole("combobox", { name: "EG-131 の引き継ぎ先", exact: true }), "高本 聖斗");
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   expect(mk.last("remove")!.body).toEqual({
     transfers: [
       { ticket_id: T.a, to_member_id: ID.sato },
@@ -225,7 +226,7 @@ test("K822-UI-006 担当が 0 件：「担当しているチケットはあり�
   await expect(dlg(page)).toContainText("担当しているチケットはありません。引き継ぎは要りません");
   await expect(dlg(page).getByRole("combobox", { name: "全部の引き継ぎ先", exact: true })).toHaveCount(0);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   expect(mk.last("remove")!.body).toEqual({});
 });
 
@@ -274,7 +275,7 @@ test("K822-UI-009 外せた：/members に移り、知らせ「鈴木 一郎 さ
   await open(page);
   mk.w.groups[0]!.members = mk.w.groups[0]!.members.filter((m) => m.id !== ID.suzuki);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   await expect(toast(page)).toContainText(
     "鈴木 一郎 さんを外しました。担当のチケット 4 件は 佐藤 花子 さんに移りました",
   );
@@ -297,7 +298,7 @@ test("K822-UI-010 兼務（D-154.15）：営業と経理を兼ねる田中を外
   await expect(d.getByRole("combobox", { name: /の引き継ぎ先$/ })).toHaveCount(4);
   for (const g of mk.w.groups) g.members = g.members.filter((m) => m.id !== ID.tanaka);
   await d.getByRole("button", { name: "本人確認して外す", exact: true }).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   // 初めは自分の主のグループ（営業）だけが開く（K-710）。経理の行も見るために、見る前に経理を開く
   const acc = page.getByRole("region", { name: "経理", exact: true }).locator(".k-f10m-toggle");
   await acc.click();
@@ -382,7 +383,7 @@ test("K822-UI-014 もう居ない（404 E-MEM-002・下見でも外す口でも�
   await expect(dlg(page).getByRole("alert")).toBeVisible();
   removed(mk);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   await expect.poll(() => mk.count("remove")).toBe(3);
 });
 
