@@ -838,7 +838,7 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
     await expect.poll(() => enter.locator(".k-spin").count()).toBe(1);
     await enter.evaluate((e) => (e as HTMLButtonElement).click());
     await page2.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).requestSubmit());
-    expect(await calls2("verify")).toBe(1);
+    await expect.poll(() => calls2("verify")).toBe(1);
     await expect(page2.locator(BOX).getByRole("alert")).toHaveCount(0);
   } finally {
     release2();
