@@ -19,6 +19,7 @@ import {
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { WIDTHS_ALL, err, msg, overflowX } from "./room-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const HANDOVER = qrow("0193c5a0-0000-7000-8000-0000000f0001", {
   kind: "handover",
@@ -165,7 +166,7 @@ test("K752-UI-006 自分で直す（E）：そのチケットの詳細（承認�
   await setup(page);
   await enter(page);
   await page.keyboard.press("e");
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_B}`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_B}`));
   await expect(focus(page)).toHaveCount(0);
 });
 

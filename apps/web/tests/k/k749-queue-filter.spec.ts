@@ -255,7 +255,7 @@ test("K749-UI-013 画面：キーボードだけで札を Tab でたどれ（押
   await expect(chip(page, "判断を仰がれた")).not.toBeFocused();
   await chip(page, "渡された").focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/kind=handover/);
+  await expectArrived(page, /kind=handover/);
   await sortBtn(page).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox", { name: "並べ替え", exact: true })).toBeVisible();

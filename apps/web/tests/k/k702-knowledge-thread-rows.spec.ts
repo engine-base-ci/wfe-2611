@@ -22,6 +22,7 @@ import {
   system,
   type TimelineItem,
 } from "./thread-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -355,7 +356,7 @@ test("K702-UI-015 キーボードだけで：Tab で守る物の題名のリン�
   await page.keyboard.press("Tab");
   await expect(guardBox(page).getByRole("link", { name: "メールの書き方", exact: true })).toBeFocused();
   const [popup] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
-  await expect(popup).toHaveURL(new RegExp(`/knowledge/${P_MAIL}$`));
+  await expectArrived(popup, new RegExp(`/knowledge/${P_MAIL}$`));
 });
 
 // ---------------------------------------------------------------- 下絵との突き合わせ
