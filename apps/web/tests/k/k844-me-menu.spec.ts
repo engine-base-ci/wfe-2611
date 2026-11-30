@@ -10,6 +10,7 @@ import { MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
 import { DOT, KYOTO_ID, err, me, mockOps, ok, type Me, type Reply } from "./f10-ops-kit";
 import { WIDTHS } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const TICKETS = "/tickets";
 const meBtn = (page: Page) => page.getByRole("button", { name: "自分のメニュー", exact: true }).first();
@@ -133,7 +134,7 @@ test("K844-UI-002 開いただけでは getMe を呼ばず、自分のメニュ�
   await expect(menu(page)).toContainText("高本 聖斗");
   await expect(menu(page)).toContainText("株式会社ENGINE BASE ・ 営業");
   await expect(menu(page).locator(".k-f10a-who .k-f10a-avatar")).toHaveText("高");
-  expect(mk.count("me")).toBe(1);
+  await expect.poll(() => mk.count("me")).toBe(1);
 });
 
 test("K844-UI-003 今の会社の顔が写真なら img（alt「顔の写真」）・文字なら 1 文字（顔は今いるワークスペースの物だけ）", async ({
@@ -184,7 +185,7 @@ test("K844-UI-006 「自分の設定」を押すと /account へ移る", async (
   await start(page);
   await meBtn(page).click();
   await item(page, "自分の設定").click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expectArrived(page, /\/account$/);
 });
 
 test("K844-UI-007 見た目：3 つ・今の値が選ばれている・「暗い」で data-theme dark と cookie k-theme・口は呼ばない", async ({
@@ -211,7 +212,7 @@ test("K844-UI-008 「ログアウト」を押すとログアウトの口を 1 �
   });
   await meBtn(page).click();
   await item(page, "ログアウト").click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(outs).toBe(1);
 });
 
@@ -269,8 +270,8 @@ test("K844-UI-013 ほかの会社の行を押すと switchWorkspace をその会
   const mk = await start(page, { path: "/approvals" });
   await orgBtn(page).click();
   await orgRow(page, "京蟻システム株式会社").click();
-  await expect(page).toHaveURL(/\/tickets$/);
-  expect(mk.sw.switches).toEqual([KYOTO_ID]);
+  await expectArrived(page, /\/tickets$/);
+  await expect.poll(() => mk.sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K844-UI-014 切り替えで getMe が 503：今の会社の 1 行と「ワークスペースの一覧を読めませんでした」・［もう一度読む］で一覧が出る（getMe 2 回）", async ({
@@ -283,7 +284,7 @@ test("K844-UI-014 切り替えで getMe が 503：今の会社の 1 行と「ワ
   await expect(orgMenu(page)).not.toContainText("京蟻システム株式会社");
   await orgMenu(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(orgMenu(page)).toContainText("京蟻システム株式会社");
-  expect(mk.count("me")).toBe(2);
+  await expect.poll(() => mk.count("me")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 幅・どの画面でも・兼務
@@ -350,7 +351,7 @@ test("K844-UI-019 切り替えが 404：箱の中に「そのワークスペー�
   await expect(orgMenu(page)).toContainText("そのワークスペースには入れません");
   await expect(orgRow(page, "京蟻システム株式会社")).toHaveCount(0);
   expect(page.url()).toBe(before);
-  expect(mk.count("me")).toBe(2);
+  await expect.poll(() => mk.count("me")).toBe(2);
 });
 
 test("K844-UI-020 切り替えが 503：箱の中に E-PAGE-003 の文・道は変わらない・もう一度押すと切り替わる（口 2 回）", async ({
@@ -361,10 +362,10 @@ test("K844-UI-020 切り替えが 503：箱の中に E-PAGE-003 の文・道は�
   await orgBtn(page).click();
   await orgRow(page, "京蟻システム株式会社").click();
   await expect(orgMenu(page)).toContainText("Kaname の調子が悪くなっています");
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
   await orgRow(page, "京蟻システム株式会社").click();
-  await expect(page).toHaveURL(/\/tickets$/);
-  expect(mk.sw.switches.length).toBe(2);
+  await expectArrived(page, /\/tickets$/);
+  await expect.poll(() => mk.sw.switches.length).toBe(2);
 });
 
 test("K844-UI-021 二度押し：答えを待つ間、ほかの行も押せず、続けて押しても切り替えの口は 1 回", async ({ page }) => {
@@ -375,8 +376,8 @@ test("K844-UI-021 二度押し：答えを待つ間、ほかの行も押せず�
   await orgRow(page, "京蟻システム株式会社").click({ force: true });
   await orgRow(page, "高本 聖斗（個人）").click({ force: true });
   release();
-  await expect(page).toHaveURL(/\/tickets$/);
-  expect(mk.sw.switches).toEqual([KYOTO_ID]);
+  await expectArrived(page, /\/tickets$/);
+  await expect.poll(() => mk.sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 件は「届いた招待 2 ›」・0 件は「届いた招待はありません」・どちらも押せない形・新しいワークスペースを作るも押せない形・「準備中」の字が無い", async ({
@@ -391,7 +392,7 @@ test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 �
     await orgBtn(page).click();
     const inv = orgRow(page, text);
     await expect(inv, text).toBeVisible();
-    expect(mk.sw.invReads, text).toBe(1);
+    await expect.poll(() => mk.sw.invReads, { message: text }).toBe(1);
     const before = page.url();
     for (const row of [inv, orgRow(page, "新しいワークスペースを作る")]) {
       await expect(row).toHaveAttribute("aria-disabled", "true");

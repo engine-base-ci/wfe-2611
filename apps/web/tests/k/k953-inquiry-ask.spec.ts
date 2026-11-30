@@ -7,6 +7,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { Q_NEW, err, mockHelp } from "./help-mock";
+import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function choose(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -131,14 +132,17 @@ test("K953-UI-004 送る：createInquiry 1 回（何について trouble・題�
   await openAsk(page);
   await fill(page);
   await send(page).click();
-  await expect(page).toHaveURL(/\/notices\?sent=1$/);
+  await expectArrived(page, /\/notices\?sent=1$/);
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.count("create")).toBe(1);
-  const b = mk.last("create")!.body;
-  expect(Object.keys(b).sort()).toEqual(["body", "context", "title", "topic"]);
-  expect(b).toMatchObject({ topic: "trouble", title: "PC をつけているのに実行待ちのまま" });
-  expect(b["context"]).toMatchObject({ path: ASK });
-  expect(mk.count("inquiries")).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => mk.count("create")).toBe(1);
+  await expect
+    .poll(() => Object.keys(mk.last("create")?.body ?? {}).sort())
+    .toEqual(["body", "context", "title", "topic"]);
+  await expect
+    .poll(() => mk.last("create")?.body)
+    .toMatchObject({ topic: "trouble", title: "PC をつけているのに実行待ちのまま" });
+  await expect.poll(() => mk.last("create")?.body["context"]).toMatchObject({ path: ASK });
+  await expect.poll(() => mk.count("inquiries")).toBeGreaterThanOrEqual(2);
   const first = page.locator('section.k-section:has(> h2:text-is("自分の問い合わせ")) li').first();
   await expect(first).toContainText("返事を待っている");
   await expect(first).toContainText("いま");
@@ -163,12 +167,12 @@ test("K953-UI-006 来た画面：/inquiry?from=/tickets/abc は context.path が
   await fill(page);
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.last("create")!.body["context"]).toMatchObject({ path: "/tickets/abc" });
+  await expect.poll(() => mk.last("create")?.body["context"]).toMatchObject({ path: "/tickets/abc" });
   await openAsk(page, "?from=https%3A%2F%2Fevil.example%2Fx");
   await fill(page);
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.last("create")!.body["context"]).toMatchObject({ path: ASK });
+  await expect.poll(() => mk.last("create")?.body["context"]).toMatchObject({ path: ASK });
 });
 
 // ---------------------------------------------------------------- 付ける
@@ -180,20 +184,23 @@ test("K953-UI-007 ファイルを付ける：上げる先の口 1 回（名前�
   await fill(page);
   await pick(page).setInputFiles([png("画面の写し.png", Math.round(1.2 * MB))]);
   await expect(dlg(page).locator(".k-uh-file").getByText("付いた", { exact: true })).toBeVisible();
-  expect(mk.last("upload")!.body).toEqual({
-    name: "画面の写し.png",
-    content_type: "image/png",
-    size: Math.round(1.2 * MB),
-  });
-  expect(mk.count("put")).toBe(1);
-  expect(mk.last("put")).toMatchObject({ size: Math.round(1.2 * MB), contentType: "image/png" });
-  expect(mk.count("done")).toBe(1);
-  expect(mk.last("done")!.url.endsWith("/__k956_done/1")).toBe(true);
+  await expect
+    .poll(() => mk.last("upload")?.body)
+    .toEqual({
+      name: "画面の写し.png",
+      content_type: "image/png",
+      size: Math.round(1.2 * MB),
+    });
+  await expect.poll(() => mk.count("put")).toBe(1);
+  await expect.poll(() => mk.last("put")).toMatchObject({ size: Math.round(1.2 * MB), contentType: "image/png" });
+  await expect.poll(() => mk.count("done")).toBe(1);
+  await expect.poll(() => mk.last("done")?.url.endsWith("/__k956_done/1")).toBe(true);
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  const ids = mk.last("create")!.body["attachment_ids"] as string[];
-  expect(ids).toHaveLength(1);
-  expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+  await expect.poll(() => mk.last("create")?.body["attachment_ids"] as string[] | undefined).toHaveLength(1);
+  await expect
+    .poll(() => (mk.last("create")?.body["attachment_ids"] as string[] | undefined)?.[0])
+    .toMatch(/^[0-9a-f-]{36}$/);
 });
 
 test("K953-UI-008 10MB を超えるファイル・6 つ目：行に「大きすぎて付けられません（1 つ 10MB まで・5 つまで）」・上げる先の口を呼ばない・送る体に入らない", async ({
@@ -209,10 +216,10 @@ test("K953-UI-008 10MB を超えるファイル・6 つ目：行に「大きす�
   await expect(dlg(page).locator(".k-uh-file").getByText("付いた", { exact: true })).toHaveCount(5);
   await pick(page).setInputFiles([png("写し6.png", 10)]);
   await expect(dlg(page).locator('.k-uh-file[data-bad="true"]')).toHaveCount(2);
-  expect(mk.count("upload")).toBe(5);
+  await expect.poll(() => mk.count("upload")).toBe(5);
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.last("create")!.body["attachment_ids"] as string[]).toHaveLength(5);
+  await expect.poll(() => mk.last("create")?.body["attachment_ids"] as string[] | undefined).toHaveLength(5);
 });
 
 test("K953-UI-009 種類が違うファイル（.exe）：行に「この種類は付けられません（画像・PDF・zip）」・口を呼ばない", async ({
@@ -271,7 +278,7 @@ test("K953-UI-012 二度押し：答えを待つ間「送る」を押せず、�
   await send(page).click({ force: true });
   open();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.count("create")).toBe(1);
+  await expect.poll(() => mk.count("create")).toBe(1);
 });
 
 test("K953-UI-013 送れない（503・網の切れ・404 の付けたファイルが見えない）：小窓の上に赤い箱（E-PAGE-003・E-PAGE-007・E-PAGE-001 の字）・閉じず中身は残る・押し直すと送れる", async ({
@@ -288,7 +295,7 @@ test("K953-UI-013 送れない（503・網の切れ・404 の付けたファイ�
   }
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.count("create")).toBe(4);
+  await expect.poll(() => mk.count("create")).toBe(4);
 });
 
 test("K953-UI-014 やめる・Esc：口を呼ばず小窓を閉じて /notices へ", async ({ page }) => {
@@ -296,10 +303,10 @@ test("K953-UI-014 やめる・Esc：口を呼ばず小窓を閉じて /notices �
   await openAsk(page);
   await fill(page);
   await dlg(page).getByRole("button", { name: "やめる", exact: true }).click();
-  await expect(page).toHaveURL(/\/notices$/);
+  await expectArrived(page, /\/notices$/);
   await openAsk(page);
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/notices$/);
+  await expectArrived(page, /\/notices$/);
   expect(mk.count("create") + mk.count("upload")).toBe(0);
 });
 
