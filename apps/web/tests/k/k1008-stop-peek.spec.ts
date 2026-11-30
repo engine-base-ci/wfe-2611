@@ -243,8 +243,8 @@ test("K1008-UI-008 「見るのをやめる」：closePeek を 1 回（DELETE /o
   await stopBtn.click();
   await expectArrived(page, /\/ops$/);
   await expect.poll(() => ops, "移った先で外枠の口を読んだ").toContain("GET /api/v1/ops/shell");
-  await expect(page, "外枠の口が読めたので運営のログインへ移らない").toHaveURL(/\/ops$/);
-  expect(p.calls).toEqual([`DELETE /api/v1/ops/peeks/${GRANT}`, `DELETE /api/v1/ops/peeks/${GRANT}`]);
+  await expectArrived(page, /\/ops$/, { message: "外枠の口が読めたので運営のログインへ移らない" });
+  await expect.poll(() => p.calls).toEqual([`DELETE /api/v1/ops/peeks/${GRANT}`, `DELETE /api/v1/ops/peeks/${GRANT}`]);
 });
 
 // ---------------------------------------------------------------- 守り・失敗・幅

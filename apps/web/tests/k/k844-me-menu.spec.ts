@@ -362,7 +362,7 @@ test("K844-UI-020 切り替えが 503：箱の中に E-PAGE-003 の文・道は�
   await orgBtn(page).click();
   await orgRow(page, "京蟻システム株式会社").click();
   await expect(orgMenu(page)).toContainText("Kaname の調子が悪くなっています");
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
   await orgRow(page, "京蟻システム株式会社").click();
   await expectArrived(page, /\/tickets$/);
   expect(mk.sw.switches.length).toBe(2);

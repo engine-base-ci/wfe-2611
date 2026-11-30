@@ -306,7 +306,9 @@ test("K931-UI-003 止める：確かめ「山田 花子 さんを一時的に止
   await expect(go(page, "やめる")).toBeFocused();
   await go(page, "本人確認して止める").click();
   await expect(d).toHaveCount(0);
-  expect(mk.calls.filter((c) => c.op === "suspend")).toEqual([{ op: "suspend", id: YAMADA, body: {} }]);
+  await expect
+    .poll(() => mk.calls.filter((c) => c.op === "suspend"))
+    .toEqual([{ op: "suspend", id: YAMADA, body: {} }]);
   await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
   await expect(personRow(page, "山田 花子").locator(".k-inv-state")).toHaveText("一時的に止まっている");
   expect(mk.guestReads, "止めた後に 1 回だけ読み直す").toBe(2);
@@ -386,7 +388,7 @@ test("K931-UI-007 外す：「本人確認して外す」で POST /members/<id>/
   await menu(page, "山田 花子", "外す");
   await go(page, "本人確認して外す").click();
   await expect(confirmDlg(page)).toHaveCount(0);
-  expect(mk.calls.filter((c) => c.op === "remove")).toEqual([{ op: "remove", id: YAMADA, body: {} }]);
+  await expect.poll(() => mk.calls.filter((c) => c.op === "remove")).toEqual([{ op: "remove", id: YAMADA, body: {} }]);
   await expect(toast(page, "山田 花子 さんを外しました")).toBeVisible();
   await expect(personRow(page, "山田 花子")).toHaveCount(0);
   const g = page.locator(".k-inv-group").filter({ hasText: SEIKO });
