@@ -150,9 +150,11 @@ test.describe("K-971 タブの中身", () => {
     for (const n of ["湊 さくら", "吉田 健", "小池 真理"]) await expect(btn(n)).toBeDisabled();
     await btn("山本 由美").click();
     await expect(page.getByText("送りました", { exact: true })).toBeVisible();
-    expect(
-      count(ws, `POST /api/v1/ops/workspaces/${WS_ID}/members/${WS_MEMBERS[2]!.member_id}/resend-verification`),
-    ).toBe(1);
+    await expect
+      .poll(() =>
+        count(ws, `POST /api/v1/ops/workspaces/${WS_ID}/members/${WS_MEMBERS[2]!.member_id}/resend-verification`),
+      )
+      .toBe(1);
   });
 
   test("K971-UI-011 メンバー：もう確かめた人（409 E-CONF-039）と送れない（503）は、行の下に赤い字で出し、ボタンは押し直せる", async ({

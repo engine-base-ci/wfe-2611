@@ -150,6 +150,24 @@ export function countNow(text: string): number[] {
       .map(() => s.line),
   );
 }
+/** ① の見えた直後の形（K-1391 の精査 R8・代表「1 つの決まりで止める」・.ticket-flow/local.yaml の cut.shapes の 1 つ目と同じ決まり）：
+ *  画面の確かめ（文の終わりが .toBeVisible();）のすぐ次の文が poll の外の expect( / expect.soft( で始まり、字のどこかに count・calls・length の語を持つ
+ *  （読む関数の呼び count(m, …)・記録の名前の .setupBodies.length・pathsOf(m)…length・名前と比べる toBe(opened) も）。
+ *  外す：expect(await …) の読み（画面の数え locator.count() など・口の記録でない）と、0・空・not を期待する形（)\.toBe(0)・)\.toEqual([])・)\.toStrictEqual([])・)\.toHaveLength(0)・)\.not\.）。来ないことを見るので poll にしない（PM 2026-11-30）。
+ *  countNow・recordNow が「<名前>.count(」「.calls・.bodies」の字と読む関数の本体で読みを見分けるのに対し、こちらは見えた直後の位置で語だけを見る
+ *  （import した読む関数・別の名前の記録・.length の比べは前の 2 つが見ない）。文は注釈を落として数え、空の行と注釈の行は間に数えない */
+const VISIBLE_END = /\.toBeVisible\(\);$/;
+const READ_START = /^expect(?:\.soft)?\((?!\s*await\b)/;
+const READ_WORD = /\b(?:count|calls|length)\b/;
+const NONE_WANTED = /\)\.(?:toBe\(0\)|toEqual\(\[\]\)|toStrictEqual\(\[\]\)|toHaveLength\(0\))|\)\.not\./;
+export function visibleThenRead(text: string): number[] {
+  const st = statements(text);
+  return st
+    .filter((s, k) => k > 0 && VISIBLE_END.test(st[k - 1]!.text) && READ_START.test(s.text))
+    .filter((s) => READ_WORD.test(s.text) && !NONE_WANTED.test(s.text))
+    .map((s) => s.line);
+}
+
 /** ① を直した形：着くのを poll で待ってから数える */
 export const COUNT_POLL = /expect\s*\.poll\(\s*\(\)\s*=>\s*\w+(?:\.\w+)*\.count\(/g;
 export function countPoll(text: string): number {
