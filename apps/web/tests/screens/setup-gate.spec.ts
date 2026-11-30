@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { admin, bridgeRow, loginAs, realBridge, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 // 偽の Bridge で演じるので、この PC の本物は止めておく（港と「入っている」判定がぶつかる）
 test.beforeAll(() => realBridge(false));
@@ -140,7 +141,7 @@ test("USH-00-025 SCR-BRIDGE-SETUP-058 アプリ（Bridge の窓）の中で開�
     await expect(page.locator("[data-install-lead]"), "入れる作業は要らない").toHaveCount(0);
     await expect(page.locator("[data-pair-code]"), "接続コードも要らない").toHaveCount(0);
     await page.getByRole("link", { name: "自分のAIと話すへ" }).click(); // アプリの中でも次へ進める
-    await expect(page).toHaveURL(/\/onboard\/interview/, { timeout: 15_000 });
+    await expectArrived(page, /\/onboard\/interview/, { timeout: 15_000 });
   } finally {
     await ctx.close();
     srv.close();

@@ -13,6 +13,7 @@
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { admin } from "../_lib/api";
 import { lastBeatAgo } from "../_lib/clock";
 import {
@@ -33,6 +34,7 @@ import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc, teammate, ticketOf } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
 import { approveVia } from "../k/approve-modal";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -41,7 +43,7 @@ test.afterAll(() => box.close());
 //   CI の台は VM が同時に走るので、設定の 60 秒ではなく 120 秒（手元の最大の 3 倍を切り上げ）。1 つの確かめの待ちは設定の 15 秒のまま
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 64);
 });
 /** 立てた試験の PC は筋の終わりに必ず閉じる（自分で立てた分だけ・G-10） */
@@ -248,7 +250,7 @@ test("K64-M3-01 正常：任せる → PC が作って終える → 承認待ち
   await expect(line).toContainText(MSG.checkNoneCell);
   await expect(line.getByRole("button", { name: "承認する" }), "取り消せない操作は行で決めない").toHaveCount(0);
   await line.getByRole("link", { name: "中身を見る" }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${r.t}$`));
+  await expectArrived(page, new RegExp(`/tickets/${r.t}$`));
   const beforeRun = await bodyNow(r.t);
   expect(beforeRun, "実行の前の本文に実施事項の行が在る（空どうしの一致で緑にしない）").toContain("見積を作る");
   await approveOnBand(page);

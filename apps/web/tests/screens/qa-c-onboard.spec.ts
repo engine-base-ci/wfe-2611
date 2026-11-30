@@ -21,6 +21,7 @@ import {
 } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 import { ownIp } from "../_lib/newcomer";
+import { expectArrived } from "../_lib/arrive";
 
 let bridges: AgentBridge[] = [];
 test.beforeEach(({ page }) => hideRealBridge(page));
@@ -146,7 +147,7 @@ test("SCR-SIGNUP-030 ボタン「はじめる」：通常は保留の申し込�
   await page.getByLabel("会社名（または屋号）").fill("はじめる社");
   await page.getByLabel("利用規約とプライバシーポリシーに同意します").check();
   await page.getByRole("button", { name: "はじめる" }).click();
-  await expect(page).toHaveURL(/\/verify-email\?sent=1/);
+  await expectArrived(page, /\/verify-email\?sent=1/);
   await expect(page.locator("[data-state='n']")).toContainText(email);
   expect(
     await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [email]),
@@ -168,7 +169,7 @@ test("SCR-SIGNUP-030 ボタン「はじめる」：通常は保留の申し込�
   // 状態「既に登録済み」のままもう一度押しても、先へは進まず、申し込みも会社も増えない
   await page.getByRole("button", { name: "はじめる" }).click();
   await expect(page.locator("form[data-state='e']")).toBeVisible();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   expect(
     await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [done.email]),
     "申し込みは増えない",
@@ -192,7 +193,7 @@ test("SCR-VERIFY-EMAIL-028 送れなかった確認のメールを「送った�
   await page.getByLabel("会社名（または屋号）").fill("拒まれる社");
   await page.getByLabel("利用規約とプライバシーポリシーに同意します").check();
   await page.getByRole("button", { name: "はじめる" }).click();
-  await expect(page).toHaveURL(/\/verify-email/);
+  await expectArrived(page, /\/verify-email/);
   await expect(page.locator("[data-state='f']")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("body")).not.toContainText("リンクを送りました");
   await expect.poll(() => mailLines(email, subject).join("\n"), { timeout: 15_000 }).toContain("[mail] 送れなかった →");
@@ -286,7 +287,7 @@ test("SCR-INVITE-ACCEPT-026 ボタン「参加する」：担当者として・�
     await page.getByLabel("パスワード", { exact: true }).fill(PW);
     await page.getByRole("button", { name: "参加する" }).click();
     // 入り方は登録と同じ：参加の後は「付けるまで進めない」（answer=becc3d3aa526 ①）。規約は画面の中で同意（続けると同意）
-    await expect(page).toHaveURL(/\/mfa-setup/, { timeout: 20_000 });
+    await expectArrived(page, /\/mfa-setup/, { timeout: 20_000 });
     expect(
       await count(
         "select count(*)::int as n from tenant_memberships where tenant_id = $1 and role = $2 and status = 'active'",
@@ -478,7 +479,7 @@ test("SCR-ONBOARD-INTERVIEW-082 「次へ：3. たたき台」（途中）：自
   await midway(page);
   await expect(go).toBeEnabled({ timeout: 15_000 });
   await go.click();
-  await expect(page).toHaveURL(/\/onboard\/draft$/);
+  await expectArrived(page, /\/onboard\/draft$/);
   await expect(page.locator("h1")).toHaveText("たたき台を確かめる");
   expect(
     (await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]))[0]!.s,
@@ -497,14 +498,14 @@ test("SCR-ONBOARD-DRAFT-062 「これでいく（次：4. ログイン情報）�
   await expect(go).toContainText("これでいく（次：4. ログイン情報）");
   await expect(go).toBeEnabled();
   await go.click();
-  await expect(page).toHaveURL(/\/settings\/credentials$/);
+  await expectArrived(page, /\/settings\/credentials$/);
   await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible(); // K-356：新しい画面の見出し
   expect((await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]))[0]!.s).toBe(3);
   // たたき台 の状態からも
   await page.goto("/onboard/draft");
   await expect(page.locator("[data-state='n']")).toBeVisible({ timeout: 15_000 });
   await page.locator("[data-wiz-next-go]").click();
-  await expect(page).toHaveURL(/\/settings\/credentials$/);
+  await expectArrived(page, /\/settings\/credentials$/);
 });
 
 test("SCR-ONBOARD-DRAFT-056 入力欄「自分のAIに書く」（会話で直す）：書いた文が仕事に載り、自分のAI にはたたき台が添えられ、読み直しても（別 GET）会話に残る", async ({

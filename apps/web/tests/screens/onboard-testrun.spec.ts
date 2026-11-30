@@ -3,6 +3,7 @@
 //   前提（AI社員・担当業務・テストの実行）は DB に直接置く（作るのは自分のAI＝T-I-01）
 import { expect, test, type Page } from "@playwright/test";
 import { admin, api, loginAs, noOverflow, setupStep, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 type U = Awaited<ReturnType<typeof signupViaApi>>;
 async function person(step = 4) {
@@ -71,7 +72,7 @@ test("SCR-ONBOARD-TESTRUN-002 SCR-ONBOARD-TESTRUN-004 SCR-ONBOARD-TESTRUN-005 SC
   await expect(band(page).locator("[data-wiz-next-go]")).toBeDisabled();
   await expect(band(page).locator("[data-wiz-next-note]")).toContainText("たたき台に AI社員がいると試せます");
   await z.getByRole("link", { name: "たたき台を確かめる" }).click();
-  await expect(page).toHaveURL(/\/onboard\/draft/);
+  await expectArrived(page, /\/onboard\/draft/);
   // AI社員ができると「〇〇を動かす」。動かす仕組みは T-I-01 なので押せない形で、そう書く
   await employee(u, "営業社員", "発注ナビの新着を台帳に入れる");
   await employee(u, "経理社員", "納品済み案件の請求書を下書きする");
@@ -92,11 +93,11 @@ test("SCR-ONBOARD-TESTRUN-002 SCR-ONBOARD-TESTRUN-004 SCR-ONBOARD-TESTRUN-005 SC
   ] as const) {
     await page.goto("/onboard/testrun");
     await page.getByRole("link", { name: label }).click();
-    await expect(page).toHaveURL(re);
+    await expectArrived(page, re);
   }
   await page.goto("/onboard/testrun");
   await page.getByRole("link", { name: "5. テスト" }).click(); // いまの段（自分自身）
-  await expect(page).toHaveURL(/\/onboard\/testrun/);
+  await expectArrived(page, /\/onboard\/testrun/);
   await expect(page.getByRole("link", { name: "6. 本番へ" }), "6 は届いていない段（5 を通すと開く）").toHaveCount(0);
   // 役割：R1 R2 で同じ中身（モックの role-same 宣言どおり。役割で変わる中身は無い）
   await expect(page.locator("[data-roles]")).toHaveCount(0);
@@ -142,7 +143,10 @@ test("SCR-ONBOARD-TESTRUN-001 SCR-ONBOARD-TESTRUN-028 SCR-ONBOARD-TESTRUN-006 SC
   await expect(go).toBeEnabled();
   await expect(go).toHaveText(/本番に切り替える/);
   await go.click();
-  await expect(page, "6 本番へ（T-U-12）で切り替える前の確認へ").toHaveURL(/\/onboard\/golive/, { timeout: 15_000 });
+  await expectArrived(page, /\/onboard\/golive/, {
+    message: "6 本番へ（T-U-12）で切り替える前の確認へ",
+    timeout: 15_000,
+  });
   await expect
     .poll(
       async () =>

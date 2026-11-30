@@ -6,10 +6,12 @@
 //   ★前提：API を RESEND_API_KEY（試験の値）と RESEND_BASE_URL=http://127.0.0.1:<QA_MAILBOX_PORT> で立てる（CI の web の組の G59）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { API, PW, admin, uniq, uniqEmail } from "../_lib/api";
 import { elapseSignup } from "../_lib/clock";
 import { Mailbox, linkIn } from "../_lib/mailbox";
 import { TERMS_STEP, agreeOnTerms, readyToEnter } from "../_lib/terms-steps";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -57,7 +59,7 @@ async function signUpByForm(page: Page, w: Who): Promise<void> {
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "次へ（メールを確かめる）" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "確認メールを送りました" })).toBeVisible();
-  await expect(page).toHaveURL(/\/verify-email$/);
+  await expectArrived(page, /\/verify-email$/);
 }
 /** 受け箱に届いた n 通目の確認のメールから、本文のリンクを取り出す */
 const linkOf = async (w: Who, n = 1): Promise<string> => linkIn(await box.waitFor(w.email, n), "/verify-email");
@@ -127,7 +129,7 @@ async function loginByForm(page: Page, email: string): Promise<void> {
 }
 /** 同意し直しの画面に居て、同意の前に他の画面（チャット）へ行けない */
 async function stuckOnTerms(page: Page): Promise<void> {
-  await expect(page).toHaveURL(TERMS_STEP);
+  await expectArrived(page, TERMS_STEP);
   await expect(heading(page, "利用規約とプライバシーポリシーが新しくなりました")).toBeVisible();
   await page.goto("/settings/credentials"); // K-762：守られた画面の例を /ai/chat から替えた
   await expect(page, "同意の前に他の画面へ行けない").toHaveURL(TERMS_STEP, { timeout: 15_000 });
@@ -138,12 +140,12 @@ async function canEnter(page: Page, email: string): Promise<void> {
   await readyToEnter(email);
   await page.goto("/settings/credentials");
   await page.waitForLoadState("networkidle");
-  await expect(page).toHaveURL(/\/(settings\/credentials|setup\/bridge)$/);
+  await expectArrived(page, /\/(settings\/credentials|setup\/bridge)$/);
   await expect(page).not.toHaveURL(TERMS_STEP);
 }
 
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context);
 });
 
@@ -161,7 +163,7 @@ test("K54-M1-01 正常：登録 → 受け箱のメールのリンク → 使い
   await expect(heading(page, "登録できました")).toBeVisible();
   await readyToEnter(w.email);
   await page.getByRole("button", { name: "続ける", exact: true }).click();
-  await expect(page, "使い始めの画面（チケットの画面）へ入る").toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/, { message: "使い始めの画面（チケットの画面）へ入る" });
   expect(await tokenOf(page), "ログインの印を持つ").toBeTruthy();
   await canEnter(page, w.email);
   const me = await confirmed(w.email);
@@ -189,7 +191,7 @@ test("K54-M1-02 期限切れ：30 分を過ぎてからリンク → 期限切�
   await openLink(page, first);
   await expect(page.getByText(MSG.expired)).toBeVisible();
   await page.getByRole("link", { name: "もう一度登録する", exact: true }).click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await signUpByForm(page, w); // 期限切れの申し込みが邪魔をしない
   const second = await linkOf(w, 2);
   expect(second, "新しいリンク").not.toBe(first);
@@ -237,7 +239,7 @@ test("K54-M1-04 確定済みでもう一度：同じリンクをもう一度 →
     await openLink(b.page, url);
     await expect(b.page.getByText(MSG.done)).toBeVisible();
     await b.page.getByRole("link", { name: "ログイン", exact: true }).click();
-    await expect(b.page).toHaveURL(/\/login/);
+    await expectArrived(b.page, /\/login/);
   } finally {
     await b.ctx.close();
   }
@@ -246,7 +248,7 @@ test("K54-M1-04 確定済みでもう一度：同じリンクをもう一度 →
   //   この人はまだパスキーも 2 段階も無いので、中の口は付けるまで進めない（K-308・K-321・D-128.141）。中へ入った後、
   //   ログインと安全の画面へ戻される（next はチケットの画面）。どちらでも「登録できました」に戻らないことを見る
   await openLink(page, url);
-  await expect(page).toHaveURL(/\/tickets(\?|$)|\/mfa-setup\?next=%2Ftickets(&|$)/);
+  await expectArrived(page, /\/tickets(\?|$)|\/mfa-setup\?next=%2Ftickets(&|$)/);
   await expect(heading(page, "登録できました")).toHaveCount(0);
   expect(await confirmed(w.email), "本人は 1 人のまま").toHaveLength(1);
 });
@@ -263,7 +265,7 @@ test("K54-M1-05 別のブラウザ：登録は A、リンクは B → B で確�
     await expect(heading(b.page, "登録できました")).toBeVisible();
     await readyToEnter(w.email);
     await b.page.getByRole("button", { name: "続ける", exact: true }).click();
-    await expect(b.page).toHaveURL(/\/tickets$/);
+    await expectArrived(b.page, /\/tickets$/);
   } finally {
     await b.ctx.close();
   }
