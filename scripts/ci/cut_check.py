@@ -13,6 +13,10 @@ ticket-flow の cutcheck.py が、切る段の枝の写し（一時の作業場�
       使い捨ての DB を作って migration を当て、新しい試験（vitest の物）を JUnit の報告つきで流し、DB を消す。
       見るのは準備・後片付けの赤だけ（判定は cutcheck.py）。画面の試験（apps/web/tests の .spec.ts）は流さない（口と画面の台が要るため）
 
+  python3 scripts/ci/cut_check.py wait --files <tests:・carry: の物…>
+      渡された画面の試験（apps/web/tests の .spec.ts）に、K-1379 の類 ① の決まり（apps/web/test/_lib/wait-class.ts の readNow）を当てる。
+      当たれば <道>:<行> を出して 1 で終わる（cut.scope_cmd の後ろに && でつなぎ、cut-review を止める・cut.shapes の行の字では記録の名前を拾えないため）
+
 写しの作業場所には部品（node_modules）が無いので、smoke は lock のとおりに入れてから流す（scope と prior は部品を使わない）。
 """
 from __future__ import annotations
@@ -22,6 +26,7 @@ import json
 import os
 import re
 import pathlib
+import shutil
 import subprocess
 import sys
 import uuid
@@ -224,6 +229,44 @@ def smoke(junit: str, tests: list[str]) -> int:
         _psql(f"drop database if exists {db} with (force)")
 
 
+WAIT_JS = """
+import { readFileSync } from "node:fs";
+const { readNow } = await import(process.argv[1]);
+let n = 0;
+for (const f of process.argv.slice(2)) for (const l of readNow(readFileSync(f, "utf8"), f)) { n++; console.log(`${f}:${l}`); }
+process.exit(n ? 1 : 0);
+"""
+
+
+def node_bin() -> str:
+    """node（22 以上・型を落として .ts を読む）：PATH の物か、nvm の v22 の物"""
+    for c in [os.environ.get("KANAME_NODE", ""), shutil.which("node") or "",
+              *sorted(map(str, pathlib.Path.home().glob(".nvm/versions/node/v22.*/bin/node")), reverse=True)]:
+        if not c:
+            continue
+        r = subprocess.run([c, "-p", "process.versions.node.split('.')[0]"], capture_output=True, text=True)
+        if r.returncode == 0 and int(r.stdout.strip() or 0) >= 22:
+            return c
+    raise SystemExit("cut_check.py wait：node 22 以上が見つからない（KANAME_NODE で道を渡す）")
+
+
+def wait(files: list[str]) -> int:
+    """K-1379 の類 ① の決まりを、渡された画面の試験に当てる（当たれば <道>:<行> を出して 1）"""
+    root = pathlib.Path.cwd()
+    specs = [f for f in files if f.startswith("apps/web/tests/") and f.endswith(".spec.ts") and (root / f).is_file()]
+    if not specs:
+        return 0
+    lib = (root / "apps/web/test/_lib/wait-class.ts").resolve()
+    r = subprocess.run([node_bin(), "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", WAIT_JS,
+                        str(lib), *[str(root / f) for f in specs]], capture_output=True, text=True)
+    if r.returncode == 0:
+        return 0
+    hits = [x.replace(str(root) + "/", "") for x in r.stdout.splitlines() if x.strip()]
+    print("類 ① の決まり（K-1379・作り物の口の記録を poll せずに読んで 1 件以上・中身を期待する文）に当たる所：", file=sys.stderr)
+    print("\n".join(hits) if hits else r.stderr[-1500:], file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cut_check.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -232,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--files", nargs="*", default=[])
     p = sub.add_parser("prior")
     p.add_argument("--files", nargs="*", default=[])
+    w = sub.add_parser("wait")
+    w.add_argument("--files", nargs="*", default=[])
     m = sub.add_parser("smoke")
     m.add_argument("--junit", required=True)
     m.add_argument("--tests", nargs="*", default=[])
@@ -242,6 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "prior":
         print(json.dumps(prior(a.files), ensure_ascii=False))
         return 0
+    if a.cmd == "wait":
+        return wait(a.files)
     return smoke(a.junit, a.tests)
 
 
