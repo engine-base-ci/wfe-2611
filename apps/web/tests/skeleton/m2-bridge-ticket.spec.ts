@@ -145,7 +145,7 @@ test("K58-M2-01 正常（コードを打つ）：登録した人が PC をつな
   );
   expect(told[0]!.n, "受け箱に「PC がつながりました」が 1 件").toBe(1);
   await page.getByRole("link", { name: "戻る" }).click();
-  await expect(page, "開いた画面（チケットの画面）へ戻る").toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/, { message: "開いた画面（チケットの画面）へ戻る" });
   const id = await createTicket(page, me, "PC をつないでから作るチケット");
   expect((await ticketRow(id))[0]!.created_by, "チケットを作った人は、PC の持ち主と同じ人").toBe(me.memberId);
   expect(await devicesFor(page, me), "チケットを作った後も、その人の PC はつながったまま 1 台").toEqual([

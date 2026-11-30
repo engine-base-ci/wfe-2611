@@ -287,7 +287,7 @@ test("SCR-INVITE-ACCEPT-026 ボタン「参加する」：担当者として・�
     await page.getByLabel("パスワード", { exact: true }).fill(PW);
     await page.getByRole("button", { name: "参加する" }).click();
     // 入り方は登録と同じ：参加の後は「付けるまで進めない」（answer=becc3d3aa526 ①）。規約は画面の中で同意（続けると同意）
-    await expect(page).toHaveURL(/\/mfa-setup/, { timeout: 20_000 });
+    await expectArrived(page, /\/mfa-setup/, { timeout: 20_000 });
     expect(
       await count(
         "select count(*)::int as n from tenant_memberships where tenant_id = $1 and role = $2 and status = 'active'",

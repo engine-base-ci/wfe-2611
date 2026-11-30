@@ -143,7 +143,10 @@ test("SCR-ONBOARD-TESTRUN-001 SCR-ONBOARD-TESTRUN-028 SCR-ONBOARD-TESTRUN-006 SC
   await expect(go).toBeEnabled();
   await expect(go).toHaveText(/本番に切り替える/);
   await go.click();
-  await expect(page, "6 本番へ（T-U-12）で切り替える前の確認へ").toHaveURL(/\/onboard\/golive/, { timeout: 15_000 });
+  await expectArrived(page, /\/onboard\/golive/, {
+    message: "6 本番へ（T-U-12）で切り替える前の確認へ",
+    timeout: 15_000,
+  });
   await expect
     .poll(
       async () =>

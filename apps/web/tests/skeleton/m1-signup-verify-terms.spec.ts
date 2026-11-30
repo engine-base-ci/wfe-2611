@@ -163,7 +163,7 @@ test("K54-M1-01 正常：登録 → 受け箱のメールのリンク → 使い
   await expect(heading(page, "登録できました")).toBeVisible();
   await readyToEnter(w.email);
   await page.getByRole("button", { name: "続ける", exact: true }).click();
-  await expect(page, "使い始めの画面（チケットの画面）へ入る").toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/, { message: "使い始めの画面（チケットの画面）へ入る" });
   expect(await tokenOf(page), "ログインの印を持つ").toBeTruthy();
   await canEnter(page, w.email);
   const me = await confirmed(w.email);
@@ -239,7 +239,7 @@ test("K54-M1-04 確定済みでもう一度：同じリンクをもう一度 →
     await openLink(b.page, url);
     await expect(b.page.getByText(MSG.done)).toBeVisible();
     await b.page.getByRole("link", { name: "ログイン", exact: true }).click();
-    await expect(b.page).toHaveURL(/\/login/);
+    await expectArrived(b.page, /\/login/);
   } finally {
     await b.ctx.close();
   }
@@ -265,7 +265,7 @@ test("K54-M1-05 別のブラウザ：登録は A、リンクは B → B で確�
     await expect(heading(b.page, "登録できました")).toBeVisible();
     await readyToEnter(w.email);
     await b.page.getByRole("button", { name: "続ける", exact: true }).click();
-    await expect(b.page).toHaveURL(/\/tickets$/);
+    await expectArrived(b.page, /\/tickets$/);
   } finally {
     await b.ctx.close();
   }

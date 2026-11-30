@@ -70,7 +70,7 @@ test("SCR-ONBOARD-INTERVIEW-081 手順バー：済んだ段と今の段だけ押
     await expect(bar.getByText(s)).toHaveAttribute("aria-label", `${s}（まだ開けません。押すと理由が出ます）`);
   }
   await bar.getByText("4. ログイン情報").click();
-  await expect(page, "押しても移らない（理由が出るだけ）").toHaveURL(/\/onboard\/interview$/);
+  await expectArrived(page, /\/onboard\/interview$/, { message: "押しても移らない（理由が出るだけ）" });
   await expect(page.locator("[data-step-note]")).toContainText(
     "「4. ログイン情報」は、いまの段「2. 話す」で自分のAI に 1 つ答えると開きます",
   );
