@@ -277,10 +277,10 @@ test("K414-UI-006 申し出る：口 POST /tickets/:id/handovers に { kind: off
   await dialogOf(page).getByRole("button", { name: "申し出る", exact: true }).click();
   await expect(dialogOf(page)).toHaveCount(0);
   expect(seen.creates).toEqual([{ kind: "offer", reason: T.reason }]);
-  expect(h.passes[0]!.key, "冪等キーを付ける").toBeTruthy();
+  await expect.poll(() => h.passes[0]?.key, "冪等キーを付ける").toBeTruthy();
   await expect(bandOf(page, T.offering)).toHaveCount(1);
   await expect(entryBtn(page)).toHaveCount(0);
-  expect(h.ticketReads, "申し出た後に getTicket を読み直す").toBeGreaterThan(reads);
+  await expect.poll(() => h.ticketReads, "申し出た後に getTicket を読み直す").toBeGreaterThan(reads);
   expect(h.listReads, "記録の読む口は呼ばない").toBe(0);
 });
 
@@ -334,8 +334,8 @@ test("K414-UI-009 失敗：網が切れた → 赤い箱に E-PAGE-008 の文・
   await expect(dialogOf(page)).toHaveCount(0);
   // 道具に届く口は 1 回（1 回目は網の手前で切れる）。2 回目の鍵は 1 回目と同じ
   await expect.poll(() => h.passes.length).toBe(1);
-  expect(cut).toHaveLength(1);
-  expect(h.passes[0]!.key).toBe(cut[0]);
+  await expect.poll(() => cut).toHaveLength(1);
+  await expect.poll(() => h.passes[0]?.key).toBe(cut[0]);
 });
 
 test("K414-UI-010 操作の揺れ：答えを待つ間に「申し出る」を 2 回押しても書く口は 1 回（押している間は押せない形）", async ({
@@ -353,7 +353,7 @@ test("K414-UI-010 操作の揺れ：答えを待つ間に「申し出る」を 2
   await btn.click({ force: true });
   open();
   await expect(dialogOf(page)).toHaveCount(0);
-  expect(h.passes).toHaveLength(1);
+  await expect.poll(() => h.passes).toHaveLength(1);
 });
 
 test("K414-UI-011 守り：閲覧のみ（山口・viewer）と取引先（木村・requester）は DB の handover_kinds が [] なので、申し出のボタンも担当者の ▾ も出ず、下見の口も呼ばない（D-148.18）", async ({
@@ -423,8 +423,8 @@ test("K414-UI-015 行の「渡す」→ 口 PATCH /ticket_handovers/:id に { de
   await openQueue(page);
   await offerRowOf(page).getByRole("button", { name: "渡す", exact: true }).click();
   await expect(offerRowOf(page)).toHaveCount(0);
-  expect(seen.answers).toEqual([{ decision: "accept" }]);
-  expect(h.answers[0]!.key).toBeTruthy();
+  await expect.poll(() => seen.answers).toEqual([{ decision: "accept" }]);
+  await expect.poll(() => h.answers[0]?.key).toBeTruthy();
   await expect(page.locator(".k-page-sub")).toContainText("1 件");
   await expect(page.getByRole("status").filter({ hasText: T.given })).toBeVisible();
 });
@@ -443,7 +443,7 @@ test("K414-UI-016 行の「断る」→ 断る小窓（題「断る」・断る�
   await d.getByRole("button", { name: "断る", exact: true }).click();
   await expect(d).toHaveCount(0);
   await expect(offerRowOf(page)).toHaveCount(0);
-  expect(seen.answers).toEqual([{ decision: "decline", decline_reason: T.why }]);
+  await expect.poll(() => seen.answers).toEqual([{ decision: "decline", decline_reason: T.why }]);
 });
 
 test("K414-UI-017 入力：断る理由が空・空白だけ → 欄の下に「理由を書いてください」・書く口は 0 回", async ({ page }) => {
@@ -521,7 +521,7 @@ test("K414-UI-021 帯の「渡す」→ 口 PATCH { decision: accept } 1 回 →
   await expect(bandOf(page, T.taken).locator(".k-band-sub")).toHaveText("11/20 10:12 ・ 担当者は鈴木さんです");
   await expect(bandOf(page, T.bandOffered)).toHaveCount(0);
   await expect(panelAssignee(page)).toContainText("鈴木 一郎");
-  expect(seen.answers).toEqual([{ decision: "accept" }]);
+  await expect.poll(() => seen.answers).toEqual([{ decision: "accept" }]);
   await openDetail(page);
   await expect(bands(page)).toHaveCount(0);
 });
@@ -538,7 +538,7 @@ test("K414-UI-022 帯の「断る」→ 断る小窓 → 理由 →「断る」�
   await d.getByRole("button", { name: "断る", exact: true }).click();
   await expect(bandOf(page, T.bandOffered)).toHaveCount(0);
   await expect(panelAssignee(page)).toContainText("高本 聖斗");
-  expect(seen.answers).toEqual([{ decision: "decline", decline_reason: T.why }]);
+  await expect.poll(() => seen.answers).toEqual([{ decision: "decline", decline_reason: T.why }]);
 });
 
 // ---------------------------------------------------------------- 申し出た人（鈴木）から見た結末（字は D-148.45）
@@ -554,7 +554,7 @@ test("K414-UI-023 申し出た人（鈴木）の待っている帯：題「高�
   await b.getByRole("button", { name: "取り消す", exact: true }).click();
   await expect(bandOf(page, T.offering)).toHaveCount(0);
   await expect(entryBtn(page)).toHaveCount(1);
-  expect(h.withdraws).toEqual([HND]);
+  await expect.poll(() => h.withdraws).toEqual([HND]);
 });
 
 test("K414-UI-024 申し出た人：受けてもらえた → 帯「担当者になりました」（高本さんから引き継ぎ ・ 11/20 10:12）・パネルの担当者は鈴木 一郎・申し出のボタンは 0。開き直すと帯は出ない（1 回だけ）", async ({
@@ -602,7 +602,7 @@ test("K414-UI-029 手順 S3（取り消す口を呼ぶ）の失敗：取り消�
   await expect(page.locator(".k-detail-bands").getByRole("alert")).toContainText(msg(E.down));
   await expect(bandOf(page, T.offering)).toHaveCount(1);
   await expect(entryBtn(page)).toHaveCount(0);
-  expect(h.withdraws).toEqual([HND]);
+  await expect.poll(() => h.withdraws).toEqual([HND]);
 });
 
 // ---------------------------------------------------------------- 幅・入口
@@ -659,5 +659,5 @@ test("K414-UI-028 幅 375 の承認待ち：申し出の行は 1 枚のカード
   await expect(page.locator("tr.k-hnd-row")).toBeHidden();
   await card.getByRole("button", { name: "渡す", exact: true }).click();
   await expect(card).toHaveCount(0);
-  expect(seen.answers).toEqual([{ decision: "accept" }]);
+  await expect.poll(() => seen.answers).toEqual([{ decision: "accept" }]);
 });

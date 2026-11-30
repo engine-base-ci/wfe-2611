@@ -94,7 +94,7 @@ test("K356-UI-003 開く：外枠・パンくず「自分の設定 › 預けた
     "page",
   );
   await expect(page.locator(`${SEC} .k-set-row`)).toHaveCount(4);
-  expect(m.reads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
   expect(m.legacy).toEqual([]);
   expect(m.securityReads).toBe(0);
 });
@@ -167,7 +167,7 @@ test("K356-UI-006 タブ：ワークスペースの物と自分だけの物を�
   await expect(row(page, "GMAIL_WORK")).toHaveCount(0);
   await expect(page.locator(SEC)).toContainText(`ワークスペース（${WS_NAME}）の物は`);
   await expect(page.locator(SEC)).toContainText(`自分だけ（${ME_NAME}）の物は`);
-  expect(m.reads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
 });
 
 test("K356-UI-007 空：1 件も無い → 「まだ預けていません」のカードと知らせ（自分だけのタブも同じ）。「預ける」は出る（押せるのは K-372 が入ってから・K372-UI-019 が見る）", async ({

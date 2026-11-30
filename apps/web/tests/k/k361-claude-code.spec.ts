@@ -40,7 +40,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(fix(page, THIS)).toHaveAttribute("data-fix", "login", WAIT);
     await expect(fix(page, THIS).locator("[data-login-claude]")).toHaveText("ログインする");
     await expect(fix(page, THIS).locator("[data-install-claude]")).toHaveCount(0);
-    expect(m.local.installs).toBe(1);
+    await expect.poll(() => m.local.installs).toBe(1);
   });
 
   test("K361-UI-003 この PC が repair：見出しは E-CONN-011 の文、ボタンは「Claude Code を取り直す」", async ({
@@ -69,7 +69,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(f.getByRole("alert")).toHaveText("入れられませんでした（npm ERR! code EACCES）", WAIT);
     await expect(f.locator("[data-install-claude]")).toBeEnabled();
     await expect(f).toHaveAttribute("data-fix", "install");
-    expect(m.local.installs).toBe(1);
+    await expect.poll(() => m.local.installs).toBe(1);
   });
 
   test("K361-UI-005 この PC が login：「ログインする」を押すと入口のリンク（https・新しいタブ）とコードの欄。空・空白だけでは「決定」を押せない", async ({
@@ -91,7 +91,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(ok).toBeDisabled();
     await field.fill("   ");
     await expect(ok).toBeDisabled();
-    expect(m.local.logins).toBe(1);
+    await expect.poll(() => m.local.logins).toBe(1);
     expect(m.local.codes).toEqual([]);
   });
 
@@ -109,7 +109,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
       row(page, THIS).getByRole("status").filter({ hasText: "ログインできました。これで仕事を渡せます" }),
     ).toBeVisible(WAIT);
     await expect(fix(page, THIS)).toHaveCount(0, WAIT);
-    expect(m.local.codes).toEqual([GOOD]);
+    await expect.poll(() => m.local.codes).toEqual([GOOD]);
   });
 
   test("K361-UI-007 違うコード：Bridge の文を赤で出し、区画とコードの欄は残る", async ({ page }) => {
@@ -126,7 +126,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     );
     await expect(f).toHaveAttribute("data-fix", "login");
     await expect(field).toBeVisible();
-    expect(m.local.codes).toEqual(["K361-WRONG"]);
+    await expect.poll(() => m.local.codes).toEqual(["K361-WRONG"]);
   });
 
   test("K361-UI-008 ログインの途中で読み込み直す：入口とコードの欄を出し直し、ログインを止めない（/login-cancel を送らない）", async ({
@@ -143,7 +143,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(step.getByRole("link", { name: "この入口" })).toHaveAttribute("href", LOGIN_URL);
     await expect(step.getByLabel("ブラウザに出たコード")).toBeVisible();
     expect(m.local.cancels).toBe(0);
-    expect(m.local.logins).toBe(1);
+    await expect.poll(() => m.local.logins).toBe(1);
   });
 
   test("K361-UI-025 ログインの途中で読み込み直す・入口を持ってから 10 分を過ぎている：入口とコードの欄は出さず「ログインする」をまた押せる。読み込み直しただけではログインの口も止める口も呼ばない", async ({
@@ -166,7 +166,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(page.locator(`${BODY} .k-pc-list`)).toBeVisible(WAIT);
     await expect(fix(page, THIS).locator("[data-login-claude]")).toBeEnabled(WAIT);
     await expect(fix(page, THIS).locator("[data-login-step]")).toHaveCount(0);
-    expect(m.local.logins).toBe(1);
+    await expect.poll(() => m.local.logins).toBe(1);
     expect(m.local.cancels).toBe(0);
   });
 
@@ -278,10 +278,9 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await step.getByLabel("ブラウザに出たコード").fill(GOOD);
     await step.getByRole("button", { name: "決定" }).click();
     await expect(fix(page, THIS)).toHaveCount(0, WAIT);
-    expect(m.local.codes).toEqual([GOOD]);
-    const sent = m.apiSent.join("\n");
-    expect(sent).not.toContain(GOOD);
-    expect(sent).not.toContain("K361STATE");
+    await expect.poll(() => m.local.codes).toEqual([GOOD]);
+    expect(m.apiSent.join("\n")).not.toContain(GOOD);
+    expect(m.apiSent.join("\n")).not.toContain("K361STATE");
   });
 
   test("K361-UI-016 入口：ログインの途中を 375・768・1024・1440 の幅で開く：どの幅でも横に溢れない（scrollWidth − clientWidth が 0）", async ({
@@ -332,7 +331,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
       await open(page);
       await fix(page, THIS).locator("[data-install-claude]").click();
       await expect(fix(page, THIS)).toHaveAttribute("data-fix", "login", WAIT);
-      expect(m.local.installs).toBe(1);
+      await expect.poll(() => m.local.installs).toBe(1);
     } finally {
       await ctx.close();
     }
@@ -364,6 +363,6 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(f.getByRole("alert")).toHaveText("ログインの入口を開けませんでした。もう一度お試しください", WAIT);
     await expect(f.locator("[data-login-step]")).toHaveCount(0);
     await expect(f.locator("[data-login-claude]")).toBeEnabled();
-    expect(m.local.logins).toBe(1);
+    await expect.poll(() => m.local.logins).toBe(1);
   });
 });

@@ -111,11 +111,11 @@ test("K392-UI-002 詳細を開く：読む口（GET /tickets/:id/timeline?limit=
   const count = talkTab(page).locator(".k-talk-count");
   await expect(count).toHaveText("1");
   await expect(count).toHaveAttribute("aria-label", "まだ読んでいない書き込み 1 件");
-  expect(t.reads).toHaveLength(1);
-  expect(Object.fromEntries(t.reads[0]!)).toEqual({ limit: "20" });
+  await expect.poll(() => t.reads).toHaveLength(1);
+  await expect.poll(() => Object.fromEntries(t.reads[0] ?? [])).toEqual({ limit: "20" });
   await talkTab(page).click();
   await expect(feed(page)).toBeVisible();
-  expect(t.reads, "タブを押しても読み直さない").toHaveLength(1);
+  await expect.poll(() => t.reads, "タブを押しても読み直さない").toHaveLength(1);
 });
 
 test("K392-UI-003 タブ「やり取り」を押す：古い順に 日付の区切り（10/28（火）・10/30（木）・11/01（土））・書き込み（名前・時刻・本文・知らせた）・変更の 1 行・仕組みの 1 行・AI の実行の 1 枚。属性に戻すと属性の中身", async ({
@@ -162,7 +162,7 @@ test("K392-UI-004 新しい印：最後に開いた時刻より後のほかの�
   await tabs(page).getByRole("button", { name: "項目", exact: true }).click();
   await talkTab(page).click();
   await expect(feed(page)).toBeVisible();
-  expect(t.seen, "1 回開いた画面では 1 回だけ").toBe(1);
+  await expect.poll(() => t.seen, "1 回開いた画面では 1 回だけ").toBe(1);
 });
 
 test("K392-UI-005 手順 S2 の失敗：最後に開いた時刻を書く口が 500・網の切れでも、パネルに知らせは出さず一覧はそのまま（次に開いたときにもう一度書く）", async ({
@@ -193,8 +193,10 @@ test("K392-UI-006 前の書き込みを見る：いちばん上に「前の書�
   t.on.timeline = () => ok(older, { limit: 20, older_count: 0 });
   await moreBtn(page).click();
   await expect(articles(page)).toHaveCount(4);
-  expect(t.reads).toHaveLength(2);
-  expect(Object.fromEntries(t.reads[1]!)).toEqual({ limit: "20", before_at: oldest.at, before_id: P_TAKA_ID });
+  await expect.poll(() => t.reads).toHaveLength(2);
+  await expect
+    .poll(() => Object.fromEntries(t.reads[1] ?? []))
+    .toEqual({ limit: "20", before_at: oldest.at, before_id: P_TAKA_ID });
   await expect(articles(page).first()).toHaveAttribute("aria-label", "鈴木 一郎 09:30");
   await expect(panel(page).locator(".k-talk-day").first()).toHaveText("10/27（月）");
   await expect(moreBtn(page)).toHaveCount(0);
@@ -231,16 +233,16 @@ test("K392-UI-008 絞り込み：すべて（既定・押されている）・�
   await expect(
     panel(page).getByText("まだやり取りはありません。気づいたこと・聞きたいことを書いてください"),
   ).toBeVisible();
-  expect(t.reads.at(-1)!.get("filter")).toBe("talk");
+  await expect.poll(() => t.reads.at(-1)?.get("filter")).toBe("talk");
   t.on.timeline = () => ok([P_SUZU_LIKE()], meta({ mine_count: 1 }) as unknown as Record<string, unknown>);
   await chip(page, /^自分あて/).click();
   await expect(articles(page)).toHaveCount(1);
-  expect(t.reads.at(-1)!.get("filter")).toBe("mine");
+  await expect.poll(() => t.reads.at(-1)?.get("filter")).toBe("mine");
   t.on.timeline = () => ok(THREAD_FULL(), meta({ mine_count: 1 }) as unknown as Record<string, unknown>);
   await chip(page, "すべて").click();
   await expect(articles(page)).toHaveCount(3);
-  expect(t.reads.at(-1)!.has("filter"), "すべては filter を付けない").toBe(false);
-  expect(t.reads).toHaveLength(4);
+  await expect.poll(() => t.reads.at(-1)?.has("filter"), "すべては filter を付けない").toBe(false);
+  await expect.poll(() => t.reads).toHaveLength(4);
 });
 const P_SUZU_LIKE = () => post(SUZU_W, "2025-11-01 10:20", "@高本 さん確認お願いします", { mentions: [TAKA_W] });
 
@@ -257,7 +259,7 @@ test("K392-UI-009 並び：「古い順 ▾」を押すと 古い順・新しい
   const more = await moreBtn(page).boundingBox();
   const last = await articles(page).last().boundingBox();
   expect(more!.y, "前の書き込みを見るは下").toBeGreaterThan(last!.y);
-  expect(t.reads).toHaveLength(1);
+  await expect.poll(() => t.reads).toHaveLength(1);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: /11 月分の請求書を送る/ })).toBeVisible();
   await talkTab(page).click();
@@ -302,7 +304,7 @@ for (const [label, r] of [
     t.on.timeline = () => ok(THREAD_FULL(), meta() as unknown as Record<string, unknown>);
     await panel(page).getByRole("button", { name: "もう一度読む" }).click();
     await expect(articles(page)).toHaveCount(3);
-    expect(t.reads).toHaveLength(2);
+    await expect.poll(() => t.reads).toHaveLength(2);
   });
 }
 
