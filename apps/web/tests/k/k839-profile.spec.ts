@@ -182,7 +182,7 @@ test("K839-UI-006 名前の誤りは打つたびに出して送らない：空�
   await nameBox(page).fill("あ".repeat(101));
   await nameBox(page).press("Enter");
   await expect(page.getByText("名前は 100 文字までです。短くしてください", { exact: true })).toBeVisible();
-  expect(mk.count("updateMe")).toBe(0);
+  await expect.poll(() => mk.count("updateMe")).toBe(0);
   await nameBox(page).fill("😀".repeat(100));
   await nameBox(page).press("Enter");
   await expect.poll(() => mk.count("updateMe")).toBe(1);
@@ -294,7 +294,7 @@ test("K839-UI-012 写真が 5 MB を超える：口を呼ばずに「写真は 5
   await openAt(page, owner.token, PATH);
   await page.locator(FILE).setInputFiles(img(FIVE_MB + 1));
   await expect(page.getByText("写真は 5 MB までです。小さい写真を選んでください", { exact: true })).toBeVisible();
-  expect(mk.count("avatar")).toBe(0);
+  await expect.poll(() => mk.count("avatar")).toBe(0);
   await expect(card(page, "自分").locator("img.k-f10a-photo")).toHaveCount(0);
   await page.locator(FILE).setInputFiles(img(FIVE_MB));
   await expect.poll(() => mk.count("avatar")).toBe(1);

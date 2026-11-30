@@ -171,7 +171,7 @@ test("K831-UI-006 名前の誤りは打つたびに出して送らない：空�
   await nameBox(page).fill("あ".repeat(101));
   await nameBox(page).press("Enter");
   await expect(page.getByText("名前は 100 文字までです。短くしてください", { exact: true })).toBeVisible();
-  expect(mk.count("rename")).toBe(0);
+  await expect.poll(() => mk.count("rename")).toBe(0);
   await nameBox(page).fill("😀".repeat(100));
   await nameBox(page).press("Enter");
   await expect.poll(() => mk.count("rename")).toBe(1);
@@ -231,7 +231,7 @@ test("K831-UI-010 ロゴが 2 MB を超える：口を呼ばずに「ロゴは 2
   await openAt(page, owner.token, PATH);
   await page.locator(FILE).setInputFiles(png(TWO_MB + 1));
   await expect(page.getByText("ロゴは 2 MB までです。小さい画像を選んでください", { exact: true })).toBeVisible();
-  expect(mk.count("logo")).toBe(0);
+  await expect.poll(() => mk.count("logo")).toBe(0);
   await expect(card(page, "このワークスペース").locator("img")).toHaveCount(0);
   await page.locator(FILE).setInputFiles(png(TWO_MB));
   await expect.poll(() => mk.count("logo")).toBe(1);

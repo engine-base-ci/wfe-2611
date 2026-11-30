@@ -219,7 +219,7 @@ test("K825-UI-013 権限が無い人（403）：「この画面を見る権限�
   const mk2 = await mockOps(page);
   await openAt(page, viewer.token, "/audit");
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
-  expect(mk2.count("audit")).toBe(0);
+  await expect.poll(() => mk2.count("audit")).toBe(0);
 });
 
 test("K825-UI-014 マネージャー（scope groups）：見出しの下は「自分のグループのチケットと、その人たちの操作の記録」・札が無い・頭と第 2 ナビが無い（パンくずは「記録」だけ）。管理者（scope all）は札と第 2 ナビがある", async ({
