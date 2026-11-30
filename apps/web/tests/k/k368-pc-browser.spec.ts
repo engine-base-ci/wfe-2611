@@ -302,7 +302,7 @@ test("K368-UI-007 ログインが切れた（選ぶ口が 401・確かめる口�
   m.once.patch = err(401, "UNAUTHENTICATED");
   await open(page);
   await choose(page, "off");
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
   m.once.check = err(401, "UNAUTHENTICATED");
   await open(page);
   await checkBtn(page).click();

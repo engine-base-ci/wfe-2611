@@ -330,7 +330,7 @@ test("K480-UI-012 見え方のタブ：概要のタブは押せるリンク（/t
   await expect(tab).toHaveAttribute("href", new RegExp(`view=overview.*scope=${SALES}|scope=${SALES}.*view=overview`));
   await tab.click();
   await expect(feed(page)).toBeVisible();
-  await expect(page).toHaveURL(/view=overview/);
+  await expectArrived(page, /view=overview/);
 });
 
 test("K480-UI-013 幅 320・375・768・1024・1440：横溢れ 0。768 以下は 最近の更新の下に右の列（状態・残りの量・節目・分類ごと）が縦に並ぶ（列が 1 つ）。1440 は 2 列", async ({

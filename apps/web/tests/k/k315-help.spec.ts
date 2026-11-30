@@ -254,7 +254,7 @@ test("K315-UI-009 稼働状況の口が 401：ログインへ移らず /help の
   await mockApi(page, { kind: "fail", status: 401 });
   await openHelp(page);
   await expect(page.locator(STATUS_SEC)).toContainText(FAIL);
-  await expect(page).toHaveURL(/\/help$/);
+  await expectArrived(page, /\/help$/);
 });
 
 test("K315-UI-010 運営に聞く：mailto の宛先は設定の運営の宛先・字も宛先・コードを書かない注", async ({ page }) => {
@@ -314,7 +314,7 @@ test("K315-UI-014 ログイン中の人が /help を開いても、ログイン�
   await mockApi(page);
   await page.addInitScript(() => window.localStorage.setItem("kaname.token", "tok-k315"));
   await openHelp(page);
-  await expect(page).toHaveURL(/\/help$/);
+  await expectArrived(page, /\/help$/);
   await expect(page.locator(`${BOX} .k-auth-choice`)).toHaveCount(4);
   await expect(page.locator(".k-shell")).toHaveCount(0);
   await expect(page.locator('[aria-label="自分の設定の中"]')).toHaveCount(0);

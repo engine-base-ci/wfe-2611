@@ -480,7 +480,7 @@ test("K319-UI-008 本人確認：違うパスワード（422・欄 password）�
   await expect(checkDialog(page)).toContainText(wrong);
   await expect(checkDialog(page)).toBeVisible();
   await expect(totpDialog(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/mfa-setup$/);
+  await expectArrived(page, /\/mfa-setup$/);
 
   await leave(page);
   const m = await mockApi(page, PASSWORD_ONLY, { needStepUp: true });
@@ -595,7 +595,7 @@ test("K319-UI-014 変える：口が 1 回・閉じてお知らせ・この画�
   await pwDialog(page).getByRole("button", { name: "変える", exact: true }).click();
   await expect(pwDialog(page)).toHaveCount(0);
   await expect(page.getByText("パスワードを変えました。ほかの端末と PC は入り直しになります").first()).toBeVisible();
-  await expect(page).toHaveURL(/\/mfa-setup$/);
+  await expectArrived(page, /\/mfa-setup$/);
   expect(m.passwords).toEqual([{ current_password: PW, new_password: NEW_PW }]);
 });
 
@@ -623,7 +623,7 @@ test("K319-UI-015 変えるの入力：11 文字は E-VAL-005・2 つが違う�
   await pwDialog(page).getByRole("button", { name: "変える", exact: true }).click();
   await expect(pwDialog(page)).toContainText(leaked);
   await expect(pwDialog(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/mfa-setup$/);
+  await expectArrived(page, /\/mfa-setup$/);
 });
 
 test("K319-UI-016 別のタブで先に決めた（決めるが 409・CONFLICT）：小窓を閉じ、お知らせに口の文・読み直して札「使っている」・ボタン「変える」", async ({
@@ -767,7 +767,7 @@ test("K319-UI-023 付けるまで進めない × 端末がやめた／パスキ�
   await choice(page, "パスキーを付ける").click();
   await page.getByRole("dialog", { name: "パスキーを足す" }).getByRole("button", { name: "足す", exact: true }).click();
   await expect(page.getByText(PK_FAIL).first()).toBeVisible();
-  await expect(page).toHaveURL(/\/mfa-setup/);
+  await expectArrived(page, /\/mfa-setup/);
   expect(m.regVerify).toBe(0);
 
   const ctx = await browser.newContext({ timezoneId: "UTC" });
@@ -821,7 +821,7 @@ test("K319-UI-026 付けるまで進めないの途中でログインが切れ�
   await open(page);
   await choice(page, "2 段階認証を付ける").click();
   await confirmWith(page);
-  await expect(page).toHaveURL(/\/login\?next=%2Fmfa-setup/);
+  await expectArrived(page, /\/login\?next=%2Fmfa-setup/);
   // 401 で画面が印を消したことを見る（ログインの画面に印は戻らない）
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
   // 入り直す：試験が自分で印を置いてから開く（次の /mfa-setup の画面の最初に 1 回だけ置く。ログインの画面には置かない）

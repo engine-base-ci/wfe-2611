@@ -621,7 +621,7 @@ test("K318-UI-019 取り直しで違うパスワード・違う 6 けた（口�
   await d.getByRole("button", { name: "確かめる" }).click();
   await expect(d).toContainText(wrong);
   await expect(d).toHaveCount(1);
-  await expect(page).toHaveURL(/\/mfa-setup$/);
+  await expectArrived(page, /\/mfa-setup$/);
   expect(m.deletes).toEqual(["pk2"]);
 });
 
@@ -716,7 +716,7 @@ test("K318-UI-025 ?add=passkey&next=/tickets は開いた直後に足す小窓�
   await open(page, 1440, `/mfa-setup?add=passkey&next=${encodeURIComponent("https://evil.example/x")}`, true);
   await btn(page, DIALOG, "足す").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/mfa-setup/);
+  await expectArrived(page, /\/mfa-setup/);
   await expect(page.locator(`${SEC} h1`)).toHaveText("ログインと安全");
 });
 

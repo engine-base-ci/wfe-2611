@@ -272,9 +272,9 @@ test("K479-UI-006 開き直す（再取得）：保存した後に再読み込�
   await expect(rowsOf(page)).toHaveCount(3);
   await item(page, "鈴木さん 今週の提案").click();
   await expectArrived(page, new RegExp(`view=all`));
-  await expect(page).toHaveURL(new RegExp(`scope=${SALES}`));
-  await expect(page).toHaveURL(/done=false/);
-  await expect(page).toHaveURL(new RegExp(`assignee_id=${SUZUKI}`));
+  await expectArrived(page, new RegExp(`scope=${SALES}`));
+  await expectArrived(page, /done=false/);
+  await expectArrived(page, new RegExp(`assignee_id=${SUZUKI}`));
   await expect(rowsOf(page)).toHaveCount(3);
   const q = queryOf(m.listCalls[m.listCalls.length - 1]!);
   expect(q).toMatchObject({ view: "all", scope_id: SALES, done: "false", assignee_id: SUZUKI });
@@ -526,7 +526,7 @@ test("K479-UI-018 開いている条件を消す：その条件を開いた画�
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   await expect(item(page, "いま開いている")).toHaveCount(0);
-  await expect(page).toHaveURL(/done=false/);
+  await expectArrived(page, /done=false/);
 });
 
 test("K479-UI-022 保存した条件が外枠の答えに無い（鍵が無い古い口）・配列でない：左のメニューは今のまま（営業の行だけ・並びは出ない）で、エラーの箱も小窓も出ない。外枠のほかの物（グループ）は出て、一覧の画面は使え、「検索条件を保存」は押せる（読めないだけで、保存の小窓は開く）", async ({

@@ -307,7 +307,7 @@ test("K590-UI-010 消す（正常・子なし）：理由を書いて消すと�
   await expect.poll(() => d.deletes.length).toBe(1);
   expect(d.deletes[0]!.q).toEqual({ reason: REASON });
   await expect(dlg(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets(\?|$)/);
+  await expectArrived(page, /\/tickets(\?|$)/);
   await expect(page.getByText("EG-128 を消しました", { exact: true })).toBeVisible();
   await expect(undoBtn(page)).toBeVisible();
   await expect(listLink(page, "更新の見積を作る")).toBeVisible();
@@ -340,7 +340,7 @@ test("K590-UI-012 元に戻す：お知らせの「元に戻す」を押すと�
   await expect(undoBtn(page)).toBeVisible();
   await undoBtn(page).click();
   await expect.poll(() => d.restores.length).toBe(1);
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET}$`));
   await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
   await expect(page.getByText("EG-128 を元に戻しました", { exact: true })).toBeVisible();
   expect(d.deleted).toBe(false);
@@ -379,7 +379,7 @@ for (const [status, code] of [
     await undoBtn(page).click();
     await expect.poll(() => d.restores.length).toBe(1);
     await expect(page.getByText(msg(code)).first()).toBeVisible();
-    await expect(page).toHaveURL(/\/tickets(\?|$)/);
+    await expectArrived(page, /\/tickets(\?|$)/);
     await expect(page.getByRole("button", { name: "閉じる", exact: true }).first()).toBeVisible();
   });
 }
@@ -496,7 +496,7 @@ test("K590-UI-020 送れない（500）：小窓の上の赤い箱に E-PAGE-007
   await goBtn(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect.poll(() => d.deletes.length).toBe(2);
-  await expect(page).toHaveURL(/\/tickets(\?|$)/);
+  await expectArrived(page, /\/tickets(\?|$)/);
 });
 
 test("K590-UI-021 二度押し：答えを止めた間に「消す」を押すと口に 1 回届き、ボタンは押せない（busy）・小窓は閉じない。もう 1 回押しても口は 1 回だけ。答えると閉じる", async ({

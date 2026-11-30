@@ -185,7 +185,7 @@ test("K449-UI-005 入力：比べる元を選び直す。選べるのは先よ�
   await expect(page.getByRole("option")).toHaveText([/版 2 ・ 鈴木 11\/21 10:05$/, /版 1 ・ 高本 11\/21 09:40$/]);
   await page.getByRole("option", { name: OPT_FROM(1), exact: true }).click();
   await expectArrived(page, /from=1/);
-  await expect(page).toHaveURL(/to=3/);
+  await expectArrived(page, /to=3/);
   await expect(page.getByText("本文：版 1 → 版 3", { exact: true })).toBeVisible();
   await expect.poll(() => m.lists.length).toBe(2);
   expect(m.lists[1]!.get("from")).toBe("1");

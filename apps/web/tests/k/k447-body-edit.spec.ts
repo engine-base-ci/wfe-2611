@@ -118,11 +118,11 @@ test("K447-UI-003 直して書き終える：PATCH 1 回（/body・{ version: 3,
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
   await expect(readBody(page)).toContainText(`届ける。${ADDED}`);
-  expect(s.calls).toHaveLength(1);
-  expect(s.calls[0]!.version).toBe(3);
-  expect(s.calls[0]!.keys).toEqual(["doc", "version"]);
+  await expect.poll(() => s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls[0]?.version).toBe(3);
+  await expect.poll(() => s.calls[0]?.keys).toEqual(["doc", "version"]);
   expect(JSON.stringify(s.calls[0]!.doc)).toContain(`届ける。${ADDED}`);
-  expect(s.calls[0]!.idempotencyKey).toBeTruthy();
+  await expect.poll(() => s.calls[0]?.idempotencyKey).toBeTruthy();
   expect(s.version).toBe(4);
   expect(await copyOf(page)).toBeNull();
   await expect(titleActs(page).getByRole("button", { name: "複製", exact: true })).toBeVisible();
@@ -213,7 +213,7 @@ test("K447-UI-008 写しを置けない（保存で例外）：印が「自動�
   await expect(st).toHaveAttribute("data-kind", "failed");
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
 });
 
 test("K447-UI-009 再読み込み：写しがあると編集の形で開き直し、書きかけの字と印（写しの時刻）が戻る。PATCH 0 回", async ({
@@ -332,7 +332,7 @@ test("K447-UI-015 帯が出た後、もう一度書き終える：読み直し�
   await expect(frame(page)).toHaveCount(0);
   await expect(conflictBand(page)).toHaveCount(0);
   await expect(readBody(page)).toContainText(ADDED);
-  expect(s.calls.map((c) => c.version)).toEqual([3, 4]);
+  await expect.poll(() => s.calls.map((c) => c.version)).toEqual([3, 4]);
   expect(s.version).toBe(5);
 });
 
@@ -356,10 +356,10 @@ test("K447-UI-016 帯の「比べる」：新しいタブで版と差分の頁�
       .or(conflictBand(page).getByRole("link", { name: "比べる", exact: true }))
       .click(),
   ]);
-  await expect(popup).toHaveURL(new RegExp(`/tickets/${TID}/versions$`));
+  await expectArrived(popup, new RegExp(`/tickets/${TID}/versions$`));
   await expect(conflictBand(page)).toBeVisible();
   await expect(editor(page)).toContainText(ADDED);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
 });
 
 test("K447-UI-017 帯の「読み直す」：書いた字を捨てて先に直された本文を編集欄に読み込み、帯が消える（編集の形は開いたまま・口は呼ばない・写しは今の版の物に替わる）", async ({
@@ -405,7 +405,7 @@ test("K447-UI-018 別のタブで同じ本文を直す：タブ A が先に書�
   await expect(editor(b)).toContainText("（B）");
   await finishBtn(b).click();
   await expect(frame(b)).toHaveCount(0);
-  expect(s.calls.map((c) => c.version)).toEqual([3, 3, 4]);
+  await expect.poll(() => s.calls.map((c) => c.version)).toEqual([3, 3, 4]);
   expect(s.version).toBe(5);
   await ctx.close();
 });
@@ -422,7 +422,7 @@ test("K447-UI-019 口が 403（書けない人）：本文の上の赤い箱（r
   await finishBtn(page).click();
   await expect(failBox(page, msg("E-SEC-006"))).toBeVisible();
   await expect(editor(page)).toContainText(ADDED);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
   expect(m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads);
 });
 
@@ -440,7 +440,7 @@ test("K447-UI-020 口が 503（E-PAGE-003）：赤い箱に文・書いた字は
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
   await expect(alertOf(page)).toHaveCount(0);
-  expect(s.calls).toHaveLength(2);
+  await expect.poll(() => s.calls).toHaveLength(2);
   expect(JSON.stringify(s.calls[1]!.doc)).toBe(JSON.stringify(s.calls[0]!.doc));
 });
 
@@ -457,7 +457,7 @@ test("K447-UI-021 口が 404（code E-PAGE-001＝消えた・NOT_FOUND＝無い 
     await expect(failBox(page, msg("E-PAGE-001"))).toBeVisible();
     await expect(editor(page)).toContainText(ADDED);
   }
-  expect(s.calls).toHaveLength(2);
+  await expect.poll(() => s.calls).toHaveLength(2);
 });
 
 test("K447-UI-022 網が切れた（口に届かない）：赤い箱に E-PAGE-008 の文・書いた字は残る。もう一度押すと送れて編集の形が閉じる（PATCH は合計 2 回）", async ({
@@ -473,7 +473,7 @@ test("K447-UI-022 網が切れた（口に届かない）：赤い箱に E-PAGE-
   await expect(editor(page)).toContainText(ADDED);
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
-  expect(s.calls).toHaveLength(2);
+  await expect.poll(() => s.calls).toHaveLength(2);
 });
 
 test("K447-UI-023 口が 401（ログインが切れた）：入り直しへは勝手に移さず、本文の上に赤い帯（題・要約・「ログインし直す」）。書いた字は残り口 1 回。押すと /login?next=… へ移り、この PC の写しが消える", async ({
@@ -489,9 +489,9 @@ test("K447-UI-023 口が 401（ログインが切れた）：入り直しへは�
   await finishBtn(page).click();
   const band = lostBand(page);
   await expect(band).toContainText(LOST_SUB);
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TID}$`));
   await expect(editor(page)).toContainText(ADDED);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
   await band.getByRole("button", { name: "ログインし直す", exact: true }).click();
   await expectArrived(page, /\/login\?next=/);
   expect(await page.evaluate((k) => window.localStorage.getItem(k), COPY_KEY)).toBeNull();
@@ -511,7 +511,7 @@ test("K447-UI-024 1MB を超える（口が 413）：赤い箱に口の文「送
   await finishBtn(page).click();
   await expect(failBox(page, "送る内容が大きすぎます")).toBeVisible();
   await expect(editor(page)).toContainText(ADDED);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
 });
 
 test("K447-UI-025 入口が出ない：完了したチケット・前の形（本文の行が無く区画の字だけがある）のチケットでは「本文を直す」が出ず、本文（前の形は区画の字）は読める", async ({
@@ -546,7 +546,7 @@ test("K447-UI-026 完了にされた後で書き終える（口の 409・E-SEC-0
   }
   await expect(conflictBand(page)).toHaveCount(0);
   await expect(editor(page)).toContainText(ADDED);
-  expect(s.calls).toHaveLength(2);
+  await expect.poll(() => s.calls).toHaveLength(2);
 });
 
 test("K447-UI-027 二度押し：答えを止めた間に書き終えるを 2 回押しても口は 1 回。押している間ボタンは押せない（busy）。答えると編集の形が閉じる", async ({
@@ -563,10 +563,10 @@ test("K447-UI-027 二度押し：答えを止めた間に書き終えるを 2 �
   await finishBtn(page)
     .click({ force: true })
     .catch(() => undefined);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
   release();
   await expect(frame(page)).toHaveCount(0);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
 });
 
 test("K447-UI-028 キーボードだけ：「本文を直す」に焦点 → Enter で本文に焦点。字を打ち、「書き終える」に焦点を移して Enter で保存（PATCH は { version: 3, doc } 1 回）", async ({
@@ -583,7 +583,7 @@ test("K447-UI-028 キーボードだけ：「本文を直す」に焦点 → Ent
   await finishBtn(page).focus();
   await page.keyboard.press("Enter");
   await expect(frame(page)).toHaveCount(0);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
   expect(JSON.stringify(s.calls[0]!.doc)).toContain(ADDED);
 });
 

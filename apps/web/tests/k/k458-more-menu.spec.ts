@@ -226,7 +226,7 @@ test("K458-UI-008 操作の揺れ：複製の小窓は、詳細の「複製」�
   await item(page, "版と差分を見る").click();
   await expect(versionsHeading(page)).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET}$`));
   await expect(more(page)).toBeVisible();
   await expect(dialogs).toHaveCount(0);
   await openMenu(page);

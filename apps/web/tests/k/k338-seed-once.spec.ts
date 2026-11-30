@@ -71,6 +71,6 @@ test("K338-UI-001 401 で画面が印を消してログインへ移った後、�
   await expectArrived(page, /\/login\?next=%2Fmfa-setup$/);
   await page.waitForLoadState("networkidle"); // ログインの画面の口が全部返り終わるまで待つ（移り始めるならこの間に始まる）
   expect(await page.evaluate((k) => window.localStorage.getItem(k), TOKEN_KEY)).toBeNull();
-  await expect(page).toHaveURL(/\/login\?next=%2Fmfa-setup$/);
+  await expectArrived(page, /\/login\?next=%2Fmfa-setup$/);
   expect(moves.filter((u) => new URL(u).pathname === "/mfa-setup" && new URL(u).searchParams.has("back"))).toEqual([]);
 });

@@ -93,7 +93,7 @@ test("K579-UI-002 入力：「項目の変更を版 2 に戻す」を押すと�
   await restoreBtn(page, "項目の変更", 2).click();
   await expect.poll(() => r.calls.length).toBe(1);
   expect(r.calls[0]!.body).toEqual({ from: 2, to: 3 });
-  expect(r.calls[0]!.headers["idempotency-key"]).toBeTruthy();
+  await expect.poll(() => r.calls[0]?.headers["idempotency-key"]).toBeTruthy();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -148,7 +148,7 @@ test("K579-UI-005 失敗：戻せる項目が 1 つも無い（差分が担当�
   expect(m.itemLists).toHaveLength(1);
   expect(m.points).toHaveLength(3);
   await live(restoreBtn(page, "項目の変更", 2));
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 失敗
@@ -196,7 +196,7 @@ test("K579-UI-007 失敗：開いた後に完了された（口が 409・E-ITM-0
   await expect(alertWith(page, msg("E-ITM-001"))).toBeVisible();
   await expect.poll(() => m.ticketReads).toBe(2);
   await inert(restoreBtn(page, "項目の変更", 2));
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
 });
 
 test("K579-UI-008 失敗：戻す物が無い（口が 409・E-ITM-003）：赤い箱に正本の文（「戻す項目がありません」）。版は増えず、押し直せる。比べる元を版 1 に替えると差分が替わり、そこから戻すと { from: 1, to: 3 } で通る", async ({
@@ -259,7 +259,7 @@ test("K579-UI-010 利用者の状態：戻す口が 401（ログインが切れ�
   r.next = [{ status: 401, body: { error: "unauthorized", code: "E-PAGE-005" } }];
   await restoreBtn(page, "項目の変更", 2).click();
   await expectArrived(page, /\/login/);
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
   expect(m.points).toHaveLength(3);
 });
 
@@ -347,7 +347,7 @@ test("K579-UI-015 失敗 S2 戻した後の項目の変更の読み直しが失�
   await expect(diffOf(page)).toBeVisible();
   expect(await lines(page)).toEqual(D23_AFTER);
   expect(m.itemLists).toHaveLength(3);
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 画面
@@ -473,5 +473,5 @@ test("K579-UI-020 入力：本文の戻す（K-449）と取り違えない。「
   await restoreBtn(page, "項目の変更", 2).click();
   await expect.poll(() => r.calls.length).toBe(1);
   expect(m.restores).toHaveLength(1);
-  expect(r.calls[0]!.body).toEqual({ from: 2, to: 3 });
+  await expect.poll(() => r.calls[0]?.body).toEqual({ from: 2, to: 3 });
 });
