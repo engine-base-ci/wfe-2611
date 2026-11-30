@@ -63,6 +63,23 @@ export function stripComments(text: string): string {
       out += c + text[++i]!;
       continue;
     }
+    // 正規表現の字（前の字が ( , = : [ ! & | ? { } ; か行の頭の /…/）は、中の引用符を字の始まりにしない（[…] の中の / も終わりにしない）
+    if (c === "/" && /(?:^|[(,=:[!&|?{};]|\breturn)\s*$/.test(out.slice(-40))) {
+      let k = i + 1;
+      let cls = false;
+      for (; k < text.length && text[k] !== "\n"; k++) {
+        const ch = text[k]!;
+        if (ch === "\\") k++;
+        else if (ch === "[") cls = true;
+        else if (ch === "]") cls = false;
+        else if (ch === "/" && !cls) break;
+      }
+      if (k < text.length && text[k] === "/") {
+        out += text.slice(i, k + 1);
+        i = k;
+        continue;
+      }
+    }
     if (c === "'" || c === '"' || c === "`") q = c;
     out += c;
   }
@@ -155,6 +172,9 @@ const ACTION =
   /\.(?:click|dblclick|fill|press|pressSequentially|type|check|uncheck|setChecked|selectOption|setInputFiles|goto|reload|goBack|goForward|tap|dispatchEvent|dragTo|hover|focus|blur|clear)\(/;
 const TEST_START =
   /(?<![\w$.])(?:test|it)(?:\.(?:only|skip|fixme|fail|serial))?\(\s*["'`]|\b(?:beforeEach|beforeAll)\(/;
+/** 試験の外の関数の頭（遡りはここで止まる） */
+const FN_START =
+  /^(?:export\s+)?(?:async\s+)?function\b|^(?:export\s+)?(?:const|let)\s+[\w$]+\s*(?::[^=]+)?=\s*(?:async\s*)?\([^)]*\)[^=]*=>\s*\{$/;
 const QUIET_AWAIT = /^await (?:expect(?:\.soft)?\(|expectArrived\()/;
 /** 作り物の口の記録でない <名前>.calls を読む spec（apps/web/tests からの道 → 名前と訳）。外すのはその名前の読みだけ */
 export const NOT_MOCK_RECORDS: Record<string, { names: string[]; why: string }> = {
@@ -251,7 +271,8 @@ function elements(lit: string): string[] | null {
 
 /** 記録そのもの（並びのまま）か数か：[n]・find(…) の後（1 件の中身）でない。?? [] の付いた形も記録そのもの */
 const plainOf = (arg: string): boolean =>
-  /\.length$/.test(arg) || !(/\[[^\]]*\](?:[!?]?\.[\w$]+|!)*(?:\s*as\s+.+)?$/.test(arg) || /\.find\(/.test(arg));
+  /\.length$/.test(arg) ||
+  !(/(?:\[[^\]]*\]|\.at\([^)]*\))(?:[!?]?\.[\w$]+|!)*(?:\s*as\s+.+)?$/.test(arg) || /\.find\(/.test(arg));
 const EMPTY = /^(?:\[\s*\]|0)$/;
 
 /** 引数 arg と比べ方 tail（expect(…) の後ろ）が、1 件以上・中身を期待するか（来ないこと・0 件・上の限りは false）。
@@ -271,15 +292,85 @@ function expectsRecord(arg: string, tail: string, isRec: (t: string) => boolean)
 function one(arg: string, name: string, want: string): boolean {
   const plain = plainOf(arg);
   if (name === "toBeGreaterThanOrEqual" && want === "0") return false;
+  // 数の字の無い名前と比べる形（toBe(before)・toBe(after)）は「増えない」を見る（countNow と同じ）
+  if (plain && /^(?:toBe|toEqual|toStrictEqual)$/.test(name) && /^[\w$]+(?:\.[\w$]+)*$/.test(want) && !/\d/.test(want))
+    return false;
   if (/^toBeLessThan(?:OrEqual)?$/.test(name) && plain) return false;
   if ((name === "toBe" && want === "false") || name === "toBeFalsy")
     if (/\.(?:some|includes)\(.*\)$/.test(arg)) return false;
-  if (/^(?:toBeUndefined|toBeNull|toBeFalsy)$/.test(name) && /(?:\.find\(.*\)|\[\d+\])$/.test(arg)) return false;
+  if (/^(?:toBeUndefined|toBeNull|toBeFalsy)$/.test(name) && (plain || /(?:\.find\(.*\)|\[\d+\])$/.test(arg)))
+    return false;
   if (plain && /^(?:toEqual|toStrictEqual|toHaveLength|toBe)$/.test(name) && EMPTY.test(want)) {
     if (name === "toHaveLength" || name === "toBe") return want !== "0";
     return false;
   }
   return true;
+}
+
+/** s の i（開きの字 o の位置）から対になる閉じ c の位置（字の中は数えない）。無ければ -1 */
+function closeAt(s: string, i: number, o: string, c: string): number {
+  let d = 0;
+  let q = "";
+  for (let k = i; k < s.length; k++) {
+    const ch = s[k]!;
+    if (q) {
+      if (ch === "\\") k++;
+      else if (ch === q) q = "";
+    } else if (ch === "'" || ch === '"' || ch === "`") q = ch;
+    else if (ch === o) d++;
+    else if (ch === c && --d === 0) return k;
+  }
+  return -1;
+}
+/** 上の段の , で分ける（a の中身・かっこの外の字） */
+function splitTop(a: string): string[] {
+  const out: string[] = [];
+  let d = 0;
+  let q = "";
+  let from = 0;
+  for (let k = 0; k < a.length; k++) {
+    const c = a[k]!;
+    if (q) {
+      if (c === "\\") k++;
+      else if (c === q) q = "";
+    } else if (c === "'" || c === '"' || c === "`") q = c;
+    else if ("([{<".includes(c)) d++;
+    else if (")]}>".includes(c)) d--;
+    else if (c === "," && d === 0) {
+      out.push(a.slice(from, k).trim());
+      from = k + 1;
+    }
+  }
+  if (a.slice(from).trim()) out.push(a.slice(from).trim());
+  return out;
+}
+/** 記録を読む関数（const <f> = (…) => … ・function <f>(…) の本体が <名前>.calls|bodies を読む）：引数を読むなら その位置、外の名前を読むならその名前。
+ *  記録を作る関数（本体が .calls.push(・calls: の字・その名前を本体の中で作る）は読む関数にしない */
+type Reader = { param: number; root: string; count: boolean };
+function readersOf(code: string, skip: Set<string>): Map<string, Reader> {
+  const out = new Map<string, Reader>();
+  const heads = [
+    ...code.matchAll(
+      /(?<![\w$.])(?:const|let)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?\(([^)]*)\)\s*(?::[^=\n]*?)?=>/g,
+    ),
+    ...code.matchAll(/(?<![\w$.])function\s+([\w$]+)\s*(?:<[^>]*>)?\(([^)]*)\)[^{]*/g),
+  ];
+  for (const m of heads) {
+    let i = m.index! + m[0].length;
+    while (/\s/.test(code[i] ?? "")) i++;
+    let body: string;
+    if (code[i] === "{") body = code.slice(i, closeAt(code, i, "{", "}") + 1 || undefined);
+    else {
+      const semi = code.slice(i).search(/;\s*\n|\n\s*\n/);
+      body = code.slice(i, semi < 0 ? undefined : i + semi);
+    }
+    if (/\.(?:calls|bodies)(?:[!?]?\.[\w$]+)*\.push\(|\b(?:calls|bodies)\s*:/.test(body)) continue;
+    const params = splitTop(m[2]!).map((x) => /^[\w$]+/.exec(x)?.[0] ?? "");
+    const r = [...body.matchAll(REC_G)].map((x) => x[1]!).find((x) => !skip.has(x));
+    if (!r || new RegExp(`(?:const|let|var)\\s+${r.replace(/\$/g, "\\$")}\\b`).test(body)) continue;
+    out.set(m[1]!, { param: params.indexOf(r), root: r, count: /\.length\s*;?\s*\}?\s*$/.test(body.trim()) });
+  }
+  return out;
 }
 
 export function recordNow(text: string, file = ""): number[] {
@@ -288,7 +379,27 @@ export function recordNow(text: string, file = ""): number[] {
   const blocks = waitBlocks(code);
   const inBlock = (s: St) => blocks.find((b) => s.line <= b.to && s.end >= b.from);
   const st = statementsWithEnd(text);
-  const roots = (t: string) => [...t.matchAll(REC_G)].map((m) => m[1]!).filter((r) => !skipNames.has(r));
+  const readers = readersOf(code, skipNames);
+  const callRx = readers.size
+    ? new RegExp(`(?<![\\w$.])(${[...readers.keys()].map((n) => n.replace(/\$/g, "\\$")).join("|")})\\(`, "g")
+    : null;
+  /** 記録を読む名前：<名前>.calls|bodies の頭と、読む関数の呼び（引数を読むならその実引数の頭・外の名前ならその名前） */
+  const roots = (t: string): string[] => {
+    const out = [...t.matchAll(REC_G)].map((m) => m[1]!).filter((r) => !skipNames.has(r));
+    if (callRx)
+      for (const m of t.matchAll(callRx)) {
+        const rd = readers.get(m[1]!)!;
+        if (rd.param < 0) out.push(rd.root);
+        else {
+          const open = m.index! + m[0].length - 1;
+          const close = closeAt(t, open, "(", ")");
+          const a = splitTop(t.slice(open + 1, close < 0 ? undefined : close))[rd.param];
+          const head = a && /^[\w$]+/.exec(a)?.[0];
+          if (head) out.push(head);
+        }
+      }
+    return out;
+  };
   /** k 番目の文の前を遡り、同じ名前 root を持つ待ちに着くか */
   const waited = (k: number, root: string): boolean => {
     const has = new RegExp(`(?<![\\w$.])${root.replace(/\$/g, "\\$")}[!?]?\\.`);
@@ -296,14 +407,14 @@ export function recordNow(text: string, file = ""): number[] {
       const p = st[j]!;
       const b = inBlock(p);
       if (b) {
-        if (has.test(b.text)) return true;
+        if (has.test(b.text) || roots(b.text).includes(root)) return true;
         continue;
       }
       if (/waitFor(?:Response|Request)\(/.test(p.text)) {
         if (has.test(p.text)) return true;
         return false;
       }
-      if (TEST_START.test(p.text) || ACTION.test(p.text)) return false;
+      if (TEST_START.test(p.text) || FN_START.test(p.text) || ACTION.test(p.text)) return false;
       if (/\bawait\b/.test(p.text) && !QUIET_AWAIT.test(p.text.replace(/^(?:const|let|var)\s+[^=]+=\s*/, "")))
         return false;
     }
@@ -326,6 +437,7 @@ export function recordNow(text: string, file = ""): number[] {
       if (
         direct.length &&
         !/\.length(?:\s*\?\?\s*0)?$/.test(rhs) &&
+        !(/^([\w$]+)\(/.exec(rhs) && readers.get(/^([\w$]+)\(/.exec(rhs)![1]!)?.count) &&
         !/^(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>|^function\b/.test(rhs)
       )
         for (const n of names) alias.set(n, { line: s.line, root: direct[0]!, ok: waited(k, direct[0]!) });
@@ -344,9 +456,10 @@ export function recordNow(text: string, file = ""): number[] {
         if (expectsRecord(arg, tail, (t) => roots(t).length > 0) && !waited(k, direct[0]!)) bad.add(s.line);
         continue;
       }
+      const bare = arg.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
       for (const [n, v] of alias)
         if (
-          new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(arg) &&
+          new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(bare) &&
           !v.ok &&
           expectsRecord(arg, tail, (t) => new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(t))
         )

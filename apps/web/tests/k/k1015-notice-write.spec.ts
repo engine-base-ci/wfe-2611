@@ -224,7 +224,9 @@ test.describe("K-1015 書く", () => {
     await expect(dlg).toContainText("管理者にメールも届く");
     await dlg.getByRole("button", { name: "出す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${maintOf().id}`);
-    expect(writes(m)).toEqual([`POST /api/v1/ops/notices`, `POST /api/v1/ops/notices/${maintOf().id}/publish`]);
+    await expect
+      .poll(() => writes(m))
+      .toEqual([`POST /api/v1/ops/notices`, `POST /api/v1/ops/notices/${maintOf().id}/publish`]);
     await expect.poll(() => m.bodies.publish).toEqual([{}]);
   });
 

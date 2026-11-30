@@ -146,7 +146,7 @@ test.describe("K-976 箱と一覧", () => {
       ["後で", 1],
     ] as const)
       await expect(chip(page, n)).toHaveText(`${n}${c}`);
-    expect(lists(m)).toEqual(["GET /api/v1/ops/inquiries"]);
+    await expect.poll(() => lists(m)).toEqual(["GET /api/v1/ops/inquiries"]);
   });
 
   test("K976-UI-006 箱と種類は URL：［自分］で ?box=mine・口に box=mine。種類の札は すべて・使い方・うまく動かない・お金・プラン・ほか で、［お金・プラン］で ?box=mine&topic=billing。戻ると前の箱", async ({

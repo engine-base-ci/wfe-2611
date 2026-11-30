@@ -727,14 +727,14 @@ test("K138-SH-027 外枠の口は 1 画面で 1 回：/tickets で getShell を 
   await expect(leftNav(page).locator(".k-pc")).toHaveText("PC つながっている");
   await expect(leftNav(page).locator(".k-nav-badge")).toHaveText("2");
   const count = (prefix: string) => m.calls.filter((c) => c.startsWith(prefix)).length;
-  expect(count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
   expect(count("GET /api/v1/bridge/devices")).toBe(0);
   expect(count("GET /api/v1/scopes")).toBe(0);
   // 一覧の右の列（自分の承認を待っているもの・5 件）が承認待ちの行を 1 回読む（外枠は読まない）
-  expect(count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
   await page.clock.runFor(60_000);
-  expect(count("GET /api/v1/shell")).toBe(1);
-  expect(count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
   // 窓に戻っても読み直さない
   const meBefore = count("GET /api/auth-ext/me");
   // 入っている TanStack Query は window の visibilitychange を聞く（document の物は泡立たず届かない）
@@ -742,14 +742,14 @@ test("K138-SH-027 外枠の口は 1 画面で 1 回：/tickets で getShell を 
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await page.clock.runFor(10_000);
   expect(count("GET /api/auth-ext/me")).toBe(meBefore);
-  expect(count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
 
   m.calls.length = 0;
   await open(page, PATHS.approvals);
   await expect(page.locator("#k-main h1")).toHaveText("承認待ち");
   await expect(leftNav(page).locator(".k-pc")).toHaveText("PC つながっている");
   expect(count("GET /api/v1/approvals/queue?limit=5")).toBe(0);
-  expect(count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
 });
 
 test("K138-SH-028 名前が無い（display_name が null）：自分の札とメニューの名前は空（嘘の名前を出さない）・AI の項目は「あなたのAI」（下のタブは「AI」のまま）", async ({

@@ -223,7 +223,7 @@ test("K683-UI-006 保存が失敗（503・網の切れ）：印は「自動で�
   await descF(page).fill("三度目");
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   await expect(descF(page)).toHaveValue("三度目");
-  expect(saves(mk)[2]!.body["desc"]).toBe("三度目");
+  await expect.poll(() => saves(mk)[2]?.body["desc"]).toBe("三度目");
 });
 
 test("K683-UI-007 ほかの人がこのページを書いている（口が 409・E-KNW-012）：赤い箱に正本の文・書いた字は残る・「書き終える」は押せない・「やめる」で捨てて読む形に戻れる（口は呼ばない）", async ({
@@ -602,7 +602,7 @@ test("K683-UI-027 題名に HTML を打って書き終えても、読む形・�
   await titleF(page).fill(evil);
   await done(page).click();
   await expect(page.locator(READ).getByRole("heading", { level: 1 })).toHaveText(evil);
-  expect(saves(mk).at(-1)!.body["title"]).toBe(evil);
+  await expect.poll(() => saves(mk).at(-1)?.body["title"]).toBe(evil);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
   await expect(page.locator(`${READ} img[src="x"]`)).toHaveCount(0);
 });

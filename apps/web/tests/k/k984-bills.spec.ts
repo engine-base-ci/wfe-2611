@@ -120,7 +120,7 @@ test.describe("K-984 一覧", () => {
     baseURL,
   }) => {
     const m = await open(page, baseURL);
-    expect(lists(m)).toEqual(["GET /api/v1/ops/invoices"]);
+    await expect.poll(() => lists(m)).toEqual(["GET /api/v1/ops/invoices"]);
     for (const [n, c] of [
       ["すべて", 5],
       ["お支払い待ち", 1],

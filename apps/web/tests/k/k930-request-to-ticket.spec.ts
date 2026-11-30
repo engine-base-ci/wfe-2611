@@ -314,7 +314,7 @@ test("K930-UI-004 チケットを作る：POST 1 回（二度押しも 1 回）�
   await expect.poll(() => countOf(w, "POST", /\/accept$/)).toBe(1);
   await expect(d.getByRole("button", { name: "作る", exact: true })).toBeDisabled();
   await d.getByRole("button", { name: "作る", exact: true }).click({ force: true });
-  expect(countOf(w, "POST", /\/accept$/)).toBe(1);
+  await expect.poll(() => countOf(w, "POST", /\/accept$/)).toBe(1);
   await expect.poll(() => w.calls.some((c) => /\/accept$/.test(c.path))).toBe(true);
   const b = w.calls.find((c) => /\/accept$/.test(c.path))!.body!;
   // 契約の体（K-894）：担当は選び肢の id・期限は日付（今日 2026-11-23 から見て次の 12/26）・グループは選んだ id・見せる相手の追加は無い（依頼のグループは口が必ず入れる）
@@ -340,7 +340,7 @@ test("K930-UI-005 チケットを作れなかった：小窓は閉じず入力�
   await expect(d.getByRole("textbox", { name: "期限", exact: true })).toHaveValue("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.getByText(/チケットを作りました/)).toBeVisible();
-  expect(countOf(w, "POST", /\/accept$/)).toBe(2);
+  await expect.poll(() => countOf(w, "POST", /\/accept$/)).toBe(2);
 });
 
 test("K930-UI-006 作ったチケットを開く：詳細のチャットの頭に依頼のやり取りが残る", async ({ page }) => {
@@ -379,8 +379,8 @@ test("K930-UI-007 担当とグループの選び肢は前からの口（listMemb
   await expect(page.getByRole("option", { name: "営業", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "受託開発", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "経理", exact: true })).toHaveCount(0); // 書けないグループは選べない
-  expect(countOf(w, "GET", /\/api\/v1\/members$/)).toBe(1);
-  expect(countOf(w, "GET", /\/api\/v1\/shell$/)).toBe(1); // グループは外枠の答え（K-466）。外枠が読んだ答えを使い回す
+  await expect.poll(() => countOf(w, "GET", /\/api\/v1\/members$/)).toBe(1);
+  await expect.poll(() => countOf(w, "GET", /\/api\/v1\/shell$/)).toBe(1); // グループは外枠の答え（K-466）。外枠が読んだ答えを使い回す
   expect(countOf(w, "GET", /\/api\/v1\/scopes$/)).toBe(0);
 });
 

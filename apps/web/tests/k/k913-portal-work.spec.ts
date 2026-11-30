@@ -216,7 +216,7 @@ test("K913-UI-002 開く：口 1 回・題・説明・4 つの区画", async ({ 
   await expect(sec(page, "詳細")).toContainText("追加対応 2 回分");
   await expect(sec(page, "このチケットのやり取り")).toContainText("作業を始めました");
   await expect(reply(page)).toBeVisible();
-  expect(gets(w)).toHaveLength(1);
+  await expect.poll(() => gets(w)).toHaveLength(1);
 });
 
 test("K913-UI-003 段の札：3 つの順・いまの段だけ目立つ・3 つ以外は「作っている」", async ({ page }) => {
@@ -326,7 +326,7 @@ test("K913-UI-009 送れなかった（503）：文が出て書いた内容が�
   await expect(reply(page)).toHaveValue("よろしくお願いします。");
   await sendBtn(page).click();
   await expect(reply(page)).toHaveValue("");
-  expect(posts(w)).toHaveLength(2);
+  await expect.poll(() => posts(w)).toHaveLength(2);
 });
 
 test("K913-UI-010 見せていないチケットを直に開く（404）：見られない形で題や本文は出ない", async ({ page }) => {
@@ -377,7 +377,7 @@ test("K913-UI-013 読み込み中は文だけ・読めない（503）はもう�
   await expect(retry.first()).toBeVisible();
   await retry.first().click();
   await expect(title(page)).toBeVisible();
-  expect(gets(w2)).toHaveLength(2);
+  await expect.poll(() => gets(w2)).toHaveLength(2);
 });
 
 test("K913-UI-014 「← 戻る」で /portal へ移る", async ({ page }) => {

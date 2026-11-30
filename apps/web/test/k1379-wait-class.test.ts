@@ -171,6 +171,12 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'await expect.poll(() => other.count("x")).toBe(1);\n  expect(s.calls).toHaveLength(1);',
       'await expect.poll(() => s.calls).toHaveLength(1);\n  await page.getByRole("button").click();\n  expect(s.calls[1]!.body).toEqual({});',
       'await expect.poll(() => new URL(page.url()).pathname).toBe("/x");\n  expect(m.bodies).toEqual([{ t: 1 }]);',
+      // 読む関数で包んだ読み（引数の名前・外の名前）
+      'const saves = (mk) => mk.calls.filter((c) => c.op === "save");\n  await page.getByRole("button").click();\n  expect(saves(mk)).toHaveLength(1);',
+      'const countOf = (w, m, re) => w.calls.filter((c) => c.method === m && re.test(c.path)).length;\n  await page.getByRole("button").click();\n  expect(countOf(w, "POST", /x/)).toBe(1);',
+      'const homes = () => w.calls.filter((c) => c.method === "GET");\n  expect(homes()).toHaveLength(1);',
+      // .at(-1) の後の 0 は中身の読み
+      "expect(s.calls.at(-1)!.version).toBe(0);",
     ];
     const green = [
       "expect(s.calls).toHaveLength(0);",
@@ -190,9 +196,14 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'await page.waitForResponse((r) => r.url().endsWith("/x") && s.calls.length > 0);\n  expect(s.calls).toHaveLength(1);',
       "await expect(async () => {\n    expect(s.calls).toHaveLength(1);\n  }).toPass();",
       "await expect.poll(() => {\n    return s.calls[0]?.body;\n  }).toEqual({ a: 1 });",
-      // 基準の数・関数の別名は読みにしない
+      // 基準の数は読みにしない・数の字の無い名前と比べる形（増えない）は外す
       "const before = mk.calls.length;\n  expect(before).toBe(2);",
-      'const homes = () => w.calls.filter((c) => c.method === "GET");\n  expect(homes()).toHaveLength(1);',
+      'const reads = () => w.calls.filter((c) => c.m === "GET").length;\n  const before = reads();\n  expect(reads()).toBe(before);',
+      // 読む関数の poll の後の読み・記録の toBeUndefined（呼ばない）・字の中の別名の名前・正規表現の字の中の引用符の後の注釈
+      'const saves = (mk) => mk.calls.filter((c) => c.op === "save");\n  await expect.poll(() => saves(mk).length).toBe(1);\n  expect(saves(mk)[0]!.body).toEqual({ a: 1 });',
+      "expect(m.bodies.publish).toBeUndefined();",
+      'const sent = m.calls.slice();\n  await expect(page.getByText("sent")).toBeVisible();\n  await expect.poll(() => m.calls).toHaveLength(1);',
+      "if (/[\"']x/.test(a)) {\n  }\n  // expect(s.calls).toHaveLength(1);",
     ];
     const wrap = (s: string) => recordNow(`test("x", async () => {\n  ${s}\n});`);
     for (const s of red) expect(wrap(s), s).toHaveLength(1);
@@ -206,5 +217,9 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       recordNow('test("x", async () => {\n  expect(mk.calls).toHaveLength(1);\n});', k466),
       "台帳の名前でない読み",
     ).toEqual([2]);
+    // 遡りは試験の外の関数の頭で止まる（前の試験の poll に着かない）
+    const outer =
+      'test("a", async () => {\n  await expect.poll(() => m.calls).toHaveLength(1);\n});\nfunction check(m) {\n  expect(m.calls).toHaveLength(2);\n}';
+    expect(recordNow(outer), "試験の外の関数の中の読み").toEqual([5]);
   });
 });

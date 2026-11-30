@@ -93,8 +93,8 @@ test.describe("K-965 一覧の動き", () => {
   }) => {
     const m = await open(page, baseURL);
     await expect(rowsShown(page)).toHaveCount(8);
-    expect(lists(m)).toEqual([`GET ${LIST}`]);
-    expect(shells(m).length).toBe(1);
+    await expect.poll(() => lists(m)).toEqual([`GET ${LIST}`]);
+    await expect.poll(() => shells(m).length).toBe(1);
     await expect(page.locator(".k-page-sub")).toHaveText("Kaname を使っているワークスペース ・ 48");
   });
 
@@ -161,7 +161,7 @@ test.describe("K-965 一覧の動き", () => {
     const m = await open(page, baseURL, `/ops?view=stopped&q=${encodeURIComponent("ハル")}`);
     await expect(chip(page, "止めている")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel(/^探す\*?$/)).toHaveValue("ハル");
-    expect(lists(m).length).toBe(1);
+    await expect.poll(() => lists(m).length).toBe(1);
     expect([m.listQueries[0]!.get("view"), m.listQueries[0]!.get("q")]).toEqual(["stopped", "ハル"]);
   });
 
@@ -211,7 +211,7 @@ test.describe("K-965 一覧の動き", () => {
       await expect(page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true })).toHaveCount(0);
       await expect(page.getByText("名前か管理者のメールの一部で探せます", { exact: false })).toHaveCount(0);
       await expect(page.getByText("に合うワークスペースはありません", { exact: false })).toHaveCount(0);
-      expect(lists(m)).toEqual([call]);
+      await expect.poll(() => lists(m)).toEqual([call]);
     });
 
   test("K965-UI-011 知らない値の URL（?view=gone&sort=name）：既定に戻して一覧の口を値なしで呼ぶ（422 を出させない）", async ({
@@ -220,7 +220,7 @@ test.describe("K-965 一覧の動き", () => {
   }) => {
     const m = await open(page, baseURL, "/ops?view=gone&sort=name");
     await expect(chip(page, "すべて")).toHaveAttribute("aria-pressed", "true");
-    expect(lists(m)).toEqual([`GET ${LIST}`]);
+    await expect.poll(() => lists(m)).toEqual([`GET ${LIST}`]);
   });
 });
 
@@ -238,7 +238,7 @@ test.describe("K-965 失敗と守り", () => {
     fail = false;
     await page.getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(rowsShown(page)).toHaveCount(8);
-    expect(lists(m).length).toBe(2);
+    await expect.poll(() => lists(m).length).toBe(2);
   });
 
   test("K965-UI-013 お金を持たない運営の人（invoices が null）：期限を過ぎた請求の数は「—」で、金額を出さない", async ({

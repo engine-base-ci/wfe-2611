@@ -223,12 +223,13 @@ test("K912-UI-003 書く間に聞く：欄を離れると質問の口が 1 回�
   await expect(
     page.getByText("佐野様のメールアドレスと、CC は今と同じ鈴木様のままでよいか", { exact: true }),
   ).toBeVisible();
+  await expect.poll(() => calls(w, "POST", /requests\/questions$/).length).toBeGreaterThan(0);
   const q = calls(w, "POST", /requests\/questions$/);
   expect(q).toHaveLength(1);
   expect(JSON.parse(q[0]!.body ?? "{}")).toEqual({ body: NEW_BODY });
   await bodyBox(page).focus();
   await bodyBox(page).blur();
-  expect(calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
 });
 
 test("K912-UI-004 PC が閉じている：押せない説明・聞き直さず出せる", async ({ page }) => {
@@ -241,7 +242,7 @@ test("K912-UI-004 PC が閉じている：押せない説明・聞き直さず�
   await expect(page.locator(".k-f11p-ai[aria-disabled='true']")).toHaveCount(1);
   await bodyBox(page).fill(`${NEW_BODY}（追記）`);
   await bodyBox(page).blur();
-  expect(calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
 });
@@ -264,6 +265,7 @@ test("K912-UI-006 出す：POST 1 回・出しました・やり取りに戻る 
   await pick(page, "3 日後（11/26）");
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBeGreaterThan(0);
   const p = calls(w, "POST", /portal\/requests$/);
   expect(p).toHaveLength(1);
   const b = JSON.parse(p[0]!.body ?? "{}") as Record<string, unknown>;
@@ -282,7 +284,7 @@ test("K912-UI-007 二度押しは口 1 回・押している間は無効", async
   await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBe(1);
   await expect(submit(page)).toBeDisabled();
   await submit(page).click({ force: true });
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
 });
 
 test("K912-UI-008 出せなかった（503）：内容が残り押し直せば出せる", async ({ page }) => {
@@ -319,6 +321,7 @@ test("K912-UI-010 いつまでに：決めないは due_on が null", async ({ p
   await pick(page, "決めない");
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBeGreaterThan(0);
   const b = JSON.parse(calls(w, "POST", /portal\/requests$/)[0]!.body ?? "{}") as Record<string, unknown>;
   expect(b["due_on"]).toBeNull();
 });
@@ -344,6 +347,7 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
   await expect.poll(() => page.locator("main").innerText()).not.toContain("見積.xlsx");
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBeGreaterThan(0);
   const b = JSON.parse(calls(w, "POST", /portal\/requests$/)[0]!.body ?? "{}") as { attachment_ids: string[] };
   expect(b.attachment_ids).toHaveLength(1);
 });
@@ -395,7 +399,7 @@ test("K912-UI-015 途中で戻っても口は呼ばれず、出した後に開�
   await page.goBack();
   await page.goForward();
   await expect(bodyBox(page)).toHaveValue("");
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
 });
 
 test("K912-UI-016 依頼のやり取りを開く：口 1 回・題・見える範囲・やり取り・返事の欄", async ({ page }) => {
@@ -554,7 +558,7 @@ test("K912-UI-027 出すときの口の断り：404・E-GST-160（添付が付�
   await submit(page).click();
   await expect(page.getByText("この画面を見る権限がありません。", { exact: true })).toBeVisible();
   await expect(bodyBox(page)).toHaveValue(NEW_BODY);
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(3);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/)).toHaveLength(3);
 });
 
 test("K912-UI-028 もう書けない依頼（409・E-GST-170）：返事の欄に「この依頼にはもう書けません」・書いた返事は残り・依頼を読み直すと返事の欄が無くなる（can_write が false）", async ({

@@ -254,8 +254,8 @@ test("K898-UI-002 開く：一覧と開いた依頼の口が 1 回ずつ・「�
       .first(),
   ).toBeVisible();
   await expect(detail(page).getByRole("heading", { level: 1 })).toBeVisible();
-  expect(countOf(w, "GET", /\/client_requests$/)).toBe(1);
-  expect(countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBe(1);
+  await expect.poll(() => countOf(w, "GET", /\/client_requests$/)).toBe(1);
+  await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBe(1);
   expect(await page.locator("body").innerText()).not.toContain("取引先");
 });
 
@@ -301,7 +301,7 @@ test("K898-UI-006 読めない（503）：やり直すと口をもう 1 回呼�
   await expect(retry.first()).toBeVisible();
   await retry.first().click();
   await expect(listBox(page)).toBeVisible();
-  expect(countOf(w, "GET", /\/client_requests$/)).toBe(2);
+  await expect.poll(() => countOf(w, "GET", /\/client_requests$/)).toBe(2);
 });
 
 test("K898-UI-007 権限なし（403）：権限なしの形で、口を続けて呼ばない", async ({ page }) => {
@@ -309,7 +309,7 @@ test("K898-UI-007 権限なし（403）：権限なしの形で、口を続け�
   await open(page, w);
   await expect(page.getByText("この画面を見る権限がありません。", { exact: true })).toBeVisible();
   await expect(listBox(page)).toHaveCount(0);
-  expect(countOf(w, "GET", /\/client_requests$/)).toBe(1);
+  await expect.poll(() => countOf(w, "GET", /\/client_requests$/)).toBe(1);
 });
 
 test("K898-UI-008 読むだけの人：3 つのボタンが押せず口が呼ばれない", async ({ page }) => {
@@ -450,7 +450,7 @@ test("K898-UI-016 送るの二度押しは口 1 回・押している間は無�
   await expect.poll(() => countOf(w, "POST", /\/reply$/)).toBe(1);
   await expect(d.getByRole("button", { name: "送る", exact: true })).toBeDisabled();
   await d.getByRole("button", { name: "送る", exact: true }).click({ force: true });
-  expect(countOf(w, "POST", /\/reply$/)).toBe(1);
+  await expect.poll(() => countOf(w, "POST", /\/reply$/)).toBe(1);
 });
 
 test("K898-UI-017 送れなかった（503）：小窓は閉じず書いた返事が残る・押し直せば送れる", async ({ page }) => {
@@ -469,7 +469,7 @@ test("K898-UI-017 送れなかった（503）：小窓は閉じず書いた返�
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: "送る", exact: true }).click();
   await expect(d).toBeHidden();
-  expect(countOf(w, "POST", /\/reply$/)).toBe(2);
+  await expect.poll(() => countOf(w, "POST", /\/reply$/)).toBe(2);
 });
 
 // 権限を外された後に押したとき（403）の字は見出し「この操作をする権限がありません」だけ（後ろの文は付けない・代表の答え answer=d028c18907ee）
@@ -490,7 +490,7 @@ test("K898-UI-034 開いたときはさばけたのに、送る・断るの口�
   await expect(d).toBeVisible();
   await expect(box).toHaveValue("宛先を教えてください。");
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
-  expect(countOf(w, "POST", /\/reply$/)).toBe(1);
+  await expect.poll(() => countOf(w, "POST", /\/reply$/)).toBe(1);
   // 断るも同じ形
   const w2 = world({ once: { decline: err(403, "FORBIDDEN") } });
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -506,7 +506,7 @@ test("K898-UI-034 開いたときはさばけたのに、送る・断るの口�
   await expect(d2).toBeVisible();
   await expect(reason).toHaveValue("お断りします。");
   await expect(page.getByText("断りました", { exact: true })).toHaveCount(0);
-  expect(countOf(w2, "POST", /\/decline$/)).toBe(1);
+  await expect.poll(() => countOf(w2, "POST", /\/decline$/)).toBe(1);
 });
 
 test("K898-UI-035 送る・断るの口が 401（書きかけのままセッション切れ）：ログインの画面へ移る・帯は出ない", async ({
@@ -520,7 +520,7 @@ test("K898-UI-035 送る・断るの口が 401（書きかけのままセッシ�
   await d.getByRole("button", { name: "送る", exact: true }).click();
   await expectArrived(page, /\/login/);
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
-  expect(countOf(w, "POST", /\/reply$/)).toBe(1);
+  await expect.poll(() => countOf(w, "POST", /\/reply$/)).toBe(1);
   const w2 = world({ once: { decline: err(401, "UNAUTHORIZED") } });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await open(page, w2, 1440, `/requests/${R1.id}`);
@@ -529,7 +529,7 @@ test("K898-UI-035 送る・断るの口が 401（書きかけのままセッシ�
   await d2.getByRole("textbox", { name: "先方に返す理由", exact: true }).fill("お断りします。");
   await d2.getByRole("button", { name: "断る", exact: true }).click();
   await expectArrived(page, /\/login/);
-  expect(countOf(w2, "POST", /\/decline$/)).toBe(1);
+  await expect.poll(() => countOf(w2, "POST", /\/decline$/)).toBe(1);
 });
 
 test("K898-UI-018 断る：理由が空だと誤りが出て口は呼ばれない", async ({ page }) => {

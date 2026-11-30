@@ -90,7 +90,7 @@ test.describe("K-980 一覧", () => {
     const m = await open(page, baseURL);
     await expect(page.locator(".k-page-head h1")).toHaveText("お知らせ");
     await expect(page.locator(".k-table-wrap tbody tr")).toHaveCount(5);
-    expect(lists(m)).toEqual(["GET /api/v1/ops/notices"]);
+    await expect.poll(() => lists(m)).toEqual(["GET /api/v1/ops/notices"]);
     const write = page.getByRole("link", { name: "お知らせを書く", exact: true });
     await expect(write).not.toHaveAttribute("aria-disabled", "true");
     await write.click();
