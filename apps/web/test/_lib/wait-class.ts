@@ -134,38 +134,226 @@ export function countNow(text: string): number[] {
   );
 }
 /** ① を直した形：着くのを poll で待ってから数える */
-export const COUNT_POLL = /expect\.poll\(\(\) => \w+(?:\.\w+)*\.count\(/g;
+export const COUNT_POLL = /expect\s*\.poll\(\s*\(\)\s*=>\s*\w+(?:\.\w+)*\.count\(/g;
 export function countPoll(text: string): number {
   return statements(text).reduce((n, s) => n + [...s.text.matchAll(COUNT_POLL)].length, 0);
 }
 
-/** ① の広げた形：作り物の口の記録（<名前>.calls・<名前>.bodies）を poll せずに読み、1 件以上・中身を期待する文（K-1384 のレビュー）。
- *  外す：0 件・空の並びと比べる形・not（呼ばない）・すぐ前 2 文に口の答えを待つ確かめ（expect.poll・waitForResponse・waitForRequest・toPass）がある形 */
-const RECORD = /(?<![.\w])expect\(\s*\w+(?:\.\w+)*\.(?:calls|bodies)\b/;
-const RECORD_MATCH =
-  /\)\.(not\.)?(toEqual|toStrictEqual|toHaveLength|toBe|toMatchObject|toContain|toContainEqual|toBeGreaterThan|toBeGreaterThanOrEqual|toBeTruthy|toBeDefined)\((.*)$/;
-const ARRIVAL_WAIT = /expect\.poll|waitForResponse|waitForRequest|toPass\(/;
-/** 作り物の口の記録でない <名前>.calls を読む spec（apps/web/tests からの道 → 訳） */
-export const NOT_MOCK_RECORDS: Record<string, string> = {
-  "k/k466-shell-badges.spec.ts":
-    "detail.calls は速さの台帳（JSON のファイル）の読みで、作り物の口の記録ではない（試験の本体は async でない）",
+/** ① の広げた形：作り物の口の記録（<名前>.calls・<名前>.bodies）を poll せずに読み、1 件以上・中身を期待する所（K-1384 のレビュー・K-1379 の精査 4 回目）。
+ *  読みの形：expect( / expect.soft( の最初の引数のどこか（包んだ読み (…)・JSON.stringify(…)・String(…)・[…, x.calls.length] も）に
+ *  <名前>.calls|bodies（名前と .calls の間の ! ・?. も）がある文と、const|let <x> = <名前>.calls|bodies… の別名の文（別名を後の expect が
+ *  1 件以上・中身で読むとき、別名の文の行を数える）。const before = <名前>.calls.length のような基準の数（右辺が .length で終わる）は別名にしない。
+ *  外す：not（呼ばない）・toBeGreaterThanOrEqual(0)・上の限り（toBeLessThan…）・some(…)/includes(…) の toBe(false)/toBeFalsy・
+ *  find(…)/[n] の toBeUndefined/toBeNull/toBeFalsy、引数が記録そのもの（[ と ( を持たない）か .length で終わるときだけの 0 件・空
+ *  （toEqual([])・toStrictEqual([])・toHaveLength(0)・toBe(0)・toEqual(0)・toStrictEqual(0)）。[n]・プロパティ・find・filter(…)[n] の後の 0 は中身の読み。
+ *  待った後：前の文を遡り、同じ <名前>. を持つ待ち（expect.poll の塊・expect(async () => {…}).toPass( の塊・waitForResponse/waitForRequest の文）に
+ *  着けば外す。間の文は読みと画面の確かめ（await expect(…)・expectArrived）だけ。ほかの await の文・押す/入れる/移る文・試験の始まりで止まって赤。
+ *  poll と toPass の塊の中の読みは外す */
+const REC_G = /(?<![\w$.])([\w$]+)(?:[!?]?\.[\w$]+)*?[!?]?\.(?:calls|bodies)\b/g;
+const ALIAS = /^(?:(?:const|let|var)\s+)?([\w$]+|\{[^}]*\}|\[[^\]]*\])\s*(?::[^=]+)?=(?![=>])\s*(.+?);?$/;
+const ACTION =
+  /\.(?:click|dblclick|fill|press|pressSequentially|type|check|uncheck|setChecked|selectOption|setInputFiles|goto|reload|goBack|goForward|tap|dispatchEvent|dragTo|hover|focus|blur|clear)\(/;
+const TEST_START =
+  /(?<![\w$.])(?:test|it)(?:\.(?:only|skip|fixme|fail|serial))?\(\s*["'`]|\b(?:beforeEach|beforeAll)\(/;
+const QUIET_AWAIT = /^await (?:expect(?:\.soft)?\(|expectArrived\()/;
+/** 作り物の口の記録でない <名前>.calls を読む spec（apps/web/tests からの道 → 名前と訳）。外すのはその名前の読みだけ */
+export const NOT_MOCK_RECORDS: Record<string, { names: string[]; why: string }> = {
+  "k/k466-shell-badges.spec.ts": {
+    names: ["s", "detail"],
+    why: "s と detail は速さの台帳（perf_budget.json）を by.get(<道>) で引いた値で、calls はその道の頁が呼ぶ口の一覧（JSON のファイル）。作り物の口の記録ではない",
+  },
 };
+
+type St = { text: string; line: number; end: number };
+/** statements と同じまとめ方で、文の終わりの行も持つ */
+function statementsWithEnd(text: string): St[] {
+  const out: St[] = [];
+  let buf: string[] = [];
+  let at = 0;
+  stripComments(text)
+    .split("\n")
+    .forEach((raw, i) => {
+      const t = raw.trim();
+      if (!t) return;
+      if (!buf.length) at = i + 1;
+      buf.push(t);
+      if (/[;{}]$/.test(t)) {
+        out.push({
+          text: buf.join(" ").replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")"),
+          line: at,
+          end: i + 1,
+        });
+        buf = [];
+      }
+    });
+  return out;
+}
+
+/** 待ちの塊（expect.poll(…) と expect(async … ).toPass(…)）の行の範囲と字 */
+function waitBlocks(code: string): { from: number; to: number; text: string }[] {
+  const lineAt = (i: number) => code.slice(0, i).split("\n").length;
+  const out: { from: number; to: number; text: string }[] = [];
+  for (const m of code.matchAll(/(?<![\w$.])expect(\s*\.poll)?\(/g)) {
+    const open = m.index! + m[0].length - 1;
+    const close = closeOf(code, open);
+    if (close < 0) continue;
+    const isPoll = !!m[1];
+    if (!isPoll) {
+      if (!/^\s*async\b/.test(code.slice(open + 1)) || !/^\s*\.toPass\(/.test(code.slice(close + 1))) continue;
+    }
+    out.push({ from: lineAt(m.index!), to: lineAt(close), text: code.slice(m.index!, close + 1) });
+  }
+  return out;
+}
+
+/** 最初の引数（上の段の , までの字） */
+function firstArg(s: string, open: number, close: number): string {
+  let d = 0;
+  let q = "";
+  for (let k = open + 1; k < close; k++) {
+    const c = s[k]!;
+    if (q) {
+      if (c === "\\") k++;
+      else if (c === q) q = "";
+    } else if (c === "'" || c === '"' || c === "`") q = c;
+    else if ("([{".includes(c)) d++;
+    else if (")]}".includes(c)) d--;
+    else if (c === "," && d === 0) return s.slice(open + 1, k).trim();
+  }
+  return s.slice(open + 1, close).trim();
+}
+
+/** 上の段の , で分けた要素（[ … ] の中身） */
+function elements(lit: string): string[] | null {
+  const t = lit.trim();
+  if (!t.startsWith("[") || closeOf(t.replace(/\[/g, "(").replace(/\]/g, ")"), 0) !== t.length - 1) return null;
+  const out: string[] = [];
+  let d = 0;
+  let q = "";
+  let from = 1;
+  for (let k = 1; k < t.length - 1; k++) {
+    const c = t[k]!;
+    if (q) {
+      if (c === "\\") k++;
+      else if (c === q) q = "";
+    } else if (c === "'" || c === '"' || c === "`") q = c;
+    else if ("([{".includes(c)) d++;
+    else if (")]}".includes(c)) d--;
+    else if (c === "," && d === 0) {
+      out.push(t.slice(from, k).trim());
+      from = k + 1;
+    }
+  }
+  const last = t.slice(from, t.length - 1).trim();
+  if (last) out.push(last);
+  return out;
+}
+
+/** 記録そのもの（並びのまま）か数か：[n]・find(…) の後（1 件の中身）でない。?? [] の付いた形も記録そのもの */
+const plainOf = (arg: string): boolean =>
+  /\.length$/.test(arg) || !(/\[[^\]]*\](?:[!?]?\.[\w$]+|!)*(?:\s*as\s+.+)?$/.test(arg) || /\.find\(/.test(arg));
+const EMPTY = /^(?:\[\s*\]|0)$/;
+
+/** 引数 arg と比べ方 tail（expect(…) の後ろ）が、1 件以上・中身を期待するか（来ないこと・0 件・上の限りは false）。
+ *  引数と期待がどちらも並びの字（[a, b] と [x, y]）なら、記録を持つ要素ごとに見る（どれか 1 つが 1 件以上・中身なら true） */
+function expectsRecord(arg: string, tail: string, isRec: (t: string) => boolean): boolean {
+  const m = /^\.(not\.)?(\w+)\(/.exec(tail);
+  if (!m || m[1]) return false;
+  const name = m[2]!;
+  const argEnd = closeOf(tail, m[0].length - 1);
+  const want = tail.slice(m[0].length, argEnd < 0 ? undefined : argEnd).trim();
+  const ea = elements(arg);
+  const ew = elements(want);
+  if (ea && ew && ea.length === ew.length && /^(?:toEqual|toStrictEqual)$/.test(name))
+    return ea.some((a, i) => isRec(a) && one(a.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, ew[i]!));
+  return one(arg.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, want);
+}
+function one(arg: string, name: string, want: string): boolean {
+  const plain = plainOf(arg);
+  if (name === "toBeGreaterThanOrEqual" && want === "0") return false;
+  if (/^toBeLessThan(?:OrEqual)?$/.test(name) && plain) return false;
+  if ((name === "toBe" && want === "false") || name === "toBeFalsy")
+    if (/\.(?:some|includes)\(.*\)$/.test(arg)) return false;
+  if (/^(?:toBeUndefined|toBeNull|toBeFalsy)$/.test(name) && /(?:\.find\(.*\)|\[\d+\])$/.test(arg)) return false;
+  if (plain && /^(?:toEqual|toStrictEqual|toHaveLength|toBe)$/.test(name) && EMPTY.test(want)) {
+    if (name === "toHaveLength" || name === "toBe") return want !== "0";
+    return false;
+  }
+  return true;
+}
+
 export function recordNow(text: string, file = ""): number[] {
-  if (file in NOT_MOCK_RECORDS) return [];
-  const st = statements(text);
-  return st.flatMap((s, k) => {
-    if (s.text.includes("expect.poll") || !RECORD.test(s.text)) return [];
-    const m = RECORD_MATCH.exec(s.text);
-    if (!m || m[1]) return [];
-    const arg = m[3]!.trim();
-    if ((m[2] === "toEqual" || m[2] === "toStrictEqual") && /^\[\s*\]\)/.test(arg)) return [];
-    if ((m[2] === "toHaveLength" || m[2] === "toBe") && /^0\)/.test(arg)) return [];
-    const prev = st
-      .slice(Math.max(0, k - 2), k)
-      .map((x) => x.text)
-      .join(" ");
-    return ARRIVAL_WAIT.test(prev) ? [] : [s.line];
+  const skipNames = new Set(NOT_MOCK_RECORDS[file]?.names ?? []);
+  const code = stripComments(text);
+  const blocks = waitBlocks(code);
+  const inBlock = (s: St) => blocks.find((b) => s.line <= b.to && s.end >= b.from);
+  const st = statementsWithEnd(text);
+  const roots = (t: string) => [...t.matchAll(REC_G)].map((m) => m[1]!).filter((r) => !skipNames.has(r));
+  /** k 番目の文の前を遡り、同じ名前 root を持つ待ちに着くか */
+  const waited = (k: number, root: string): boolean => {
+    const has = new RegExp(`(?<![\\w$.])${root.replace(/\$/g, "\\$")}[!?]?\\.`);
+    for (let j = k - 1; j >= 0; j--) {
+      const p = st[j]!;
+      const b = inBlock(p);
+      if (b) {
+        if (has.test(b.text)) return true;
+        continue;
+      }
+      if (/waitFor(?:Response|Request)\(/.test(p.text)) {
+        if (has.test(p.text)) return true;
+        return false;
+      }
+      if (TEST_START.test(p.text) || ACTION.test(p.text)) return false;
+      if (/\bawait\b/.test(p.text) && !QUIET_AWAIT.test(p.text.replace(/^(?:const|let|var)\s+[^=]+=\s*/, "")))
+        return false;
+    }
+    return false;
+  };
+  const alias = new Map<string, { line: number; root: string; ok: boolean }>();
+  const bad = new Set<number>();
+  st.forEach((s, k) => {
+    if (TEST_START.test(s.text)) alias.clear();
+    if (inBlock(s) || /expect\s*\.poll\(/.test(s.text)) return;
+    const a = ALIAS.exec(s.text);
+    if (a && !/^(?:if|for|while|return)\b/.test(s.text) && !/(?<![\w$.])expect(?:\.soft)?\(/.test(a[2]!)) {
+      const names = [...a[1]!.matchAll(/[\w$]+(?=\s*(?:[,}\]=]|$))/g)].map((x) => x[0]);
+      const rhs = a[2]!.trim();
+      const direct = roots(rhs);
+      const from = [...alias.entries()].find(([n]) =>
+        new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(rhs),
+      );
+      for (const n of names) alias.delete(n);
+      if (
+        direct.length &&
+        !/\.length(?:\s*\?\?\s*0)?$/.test(rhs) &&
+        !/^(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>|^function\b/.test(rhs)
+      )
+        for (const n of names) alias.set(n, { line: s.line, root: direct[0]!, ok: waited(k, direct[0]!) });
+      else if (from && !direct.length) for (const n of names) alias.set(n, from[1]);
+      return;
+    }
+    for (const m of s.text.matchAll(/(?<![\w$.])expect(?:\.soft)?\(/g)) {
+      const open = m.index! + m[0].length - 1;
+      const close = closeOf(s.text, open);
+      if (close < 0) continue;
+      const arg = firstArg(s.text, open, close);
+      if (/^async\b/.test(arg)) continue;
+      const tail = s.text.slice(close + 1);
+      const direct = roots(arg);
+      if (direct.length) {
+        if (expectsRecord(arg, tail, (t) => roots(t).length > 0) && !waited(k, direct[0]!)) bad.add(s.line);
+        continue;
+      }
+      for (const [n, v] of alias)
+        if (
+          new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(arg) &&
+          !v.ok &&
+          expectsRecord(arg, tail, (t) => new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(t))
+        )
+          bad.add(v.line);
+    }
   });
+  return [...bad].sort((x, y) => x - y);
 }
 
 /** ⑥ 移った先が自分で別の道へ移す頁の家族：家族の道で URL を待つファイルが持つ印（その頁が読む口を作り物で返す・注釈の外の字で見る） */

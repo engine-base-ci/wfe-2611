@@ -505,10 +505,10 @@ test("K843-UI-019 送る体の鍵は決まった物だけ（paused_until・email
     "from_workspace_id",
     "to_workspace_ids",
   ]);
+  await expect.poll(() => nt.count("patch")).toBe(3);
   const keys = nt.calls.filter((c) => c.body).flatMap((c) => Object.keys(c.body!));
   expect(keys.length).toBeGreaterThan(0);
   expect(keys.filter((k) => !allowed.has(k))).toEqual([]);
-  await expect.poll(() => nt.count("patch")).toBe(3);
 });
 
 test("K843-UI-020 幅 375：タブ・出来事のチェック・［写す］のボタンが見えて押せる", async ({ page }) => {

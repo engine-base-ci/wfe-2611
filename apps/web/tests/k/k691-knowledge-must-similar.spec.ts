@@ -566,6 +566,7 @@ test("K691-UI-020 送る本文は頭の 500 字だけ（長い本文でも）・
   await startWriting(page);
   await done(page).click();
   await expect(page.locator(READ)).toBeVisible();
+  await expect.poll(() => x.calls.length).toBeGreaterThan(0);
   const b = x.calls[0]!.body;
   expect(Array.from(String(b["text"])).length).toBe(500);
   expect(b).not.toHaveProperty("desc");

@@ -259,7 +259,7 @@ test("K423-UI-006 「参加を決める」→ 口に { token } を 1 回 → 201
   const m = await openConfirm(page, () => CONFIRMED);
   await confirmBtn(page).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/mfa-setup");
-  expect(m.bodies).toEqual([{ token: CONFIRM_TOKEN }]);
+  await expect.poll(() => m.bodies).toEqual([{ token: CONFIRM_TOKEN }]);
   await expect.poll(authOnSecurity(m)).toBe(`Bearer ${SESSION}`);
 });
 
@@ -293,7 +293,7 @@ test("K423-UI-009 二度押し：答えを待つ間「参加を決める」は�
   await confirmBtn(page).click({ force: true });
   release();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/mfa-setup");
-  expect(m.bodies).toHaveLength(1);
+  await expect.poll(() => m.bodies).toHaveLength(1);
 });
 
 test("K423-UI-010 ログイン中の人が確認のリンクを開いて押す：前のログインの印は、確認したアカウントの印に替わり /mfa-setup へ（口は今のログインを見ない・K-422）", async ({
@@ -340,7 +340,7 @@ test("K423-UI-012 ほかの断り：404 E-INV-001・410 E-INV-002／003／004・
   await expect(page.locator('[data-auth="invite-confirm"]').getByRole("alert")).toContainText(msgOf("E-PAGE-003"));
   await confirmBtn(page).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/mfa-setup");
-  expect(m.bodies).toHaveLength(2);
+  await expect.poll(() => m.bodies).toHaveLength(2);
   await page.close();
 });
 

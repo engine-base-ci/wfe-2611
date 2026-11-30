@@ -186,6 +186,7 @@ test("K684-UI-003 ページを足す：題名を入れて「書き始める」�
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("お詫びのメールの決まり");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
   await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
+  await expect.poll(() => mk.calls.some((x) => x.op === "createPage")).toBe(true);
   const c = mk.calls.find((x) => x.op === "createPage")!;
   expect(c.body).toMatchObject({ shelf: "company", folder_id: F_KEIRI, title: "お詫びのメールの決まり" });
   expect(c.key).toBeTruthy();
@@ -215,6 +216,7 @@ test("K684-UI-004 棚ごとの体：グループの棚（マネージャー）�
   dlg = await openAdd(page, "自分");
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("自分のメモ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
+  await expect.poll(() => mk.calls.filter((x) => x.op === "createPage").length).toBeGreaterThanOrEqual(2);
   const second = mk.calls.filter((x) => x.op === "createPage")[1]!;
   expect(second.body).toMatchObject({ shelf: "me", title: "自分のメモ" });
   expect(second.body["folder_id"] ?? null).toBeNull();
@@ -249,6 +251,7 @@ test("K684-UI-006 フォルダを足す：種類を「フォルダ」にして�
   await dlg.getByRole("textbox", { name: "フォルダの名前", exact: true }).fill("法務");
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
+  await expect.poll(() => mk.calls.some((x) => x.op === "createFolder")).toBe(true);
   const c = mk.calls.find((x) => x.op === "createFolder")!;
   expect(c.body).toMatchObject({ shelf: "company", parent_folder_id: F_KEIRI, name: "法務" });
   await expect(page.locator(TREE).getByRole("button", { name: "法務", exact: true })).toBeVisible();
@@ -428,6 +431,7 @@ test("K684-UI-015 別のフォルダへ動かす：動かす先は同じ棚の�
   await choose(page, dlg, "動かす先", "お客さま対応");
   await dlg.getByRole("button", { name: "動かす", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
+  await expect.poll(() => mk.calls.some((x) => x.op === "move")).toBe(true);
   const c = mk.calls.find((x) => x.op === "move")!;
   expect(c.body).toEqual({ folder_id: F_CS });
   await expect(page.locator(`${CARD} .k-f9-place`)).toContainText("お客さま対応");

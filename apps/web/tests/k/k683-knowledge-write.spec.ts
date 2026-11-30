@@ -256,6 +256,9 @@ test("K683-UI-008 書き終える：未保存の分を先に保存し、公開�
   await expect(
     page.locator(READ).getByRole("heading", { name: "経費の精算（11 月版）", level: 1, exact: true }),
   ).toBeVisible();
+  await expect
+    .poll(() => mk.calls.slice(before).map((c) => c.op))
+    .toEqual(expect.arrayContaining(["save", "publish", "page", "tree"]));
   const ops = mk.calls.slice(before).map((c) => c.op);
   expect(ops.slice(0, 2)).toEqual(["save", "publish"]);
   expect(ops).toContain("page");

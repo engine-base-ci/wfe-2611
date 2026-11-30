@@ -368,6 +368,7 @@ test("K898-UI-011 届け先を変える▾：PATCH が 1 回・一覧の行が�
   await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
   await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
   await expect(r1Row(page).getByText(new RegExp(`^${R1.from_name} ・ KR 経理に届いた ・ .+$`))).toBeVisible();
+  await expect.poll(() => w.calls.some((c) => c.method === "PATCH")).toBe(true);
   const patches = w.calls.filter((c) => c.method === "PATCH");
   expect(patches).toHaveLength(1);
   expect(patches[0]!.body).toEqual({ route_id: "g-kr" });
@@ -382,6 +383,7 @@ test("K898-UI-011 届け先を変える▾：PC がつながっていれば案�
   await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
   await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
   await expect(r1Row(page).getByText(new RegExp(`^${R1.from_name} ・ KR 経理に届いた ・ .+$`))).toBeVisible();
+  await expect.poll(() => w.calls.some((c) => c.method === "PATCH")).toBe(true);
   const patches = w.calls.filter((c) => c.method === "PATCH");
   expect(patches).toHaveLength(1);
   expect(patches[0]!.body).toEqual({ route_id: "g-kr" });
@@ -431,6 +433,7 @@ test("K898-UI-015 返事を送る：POST 1 回・帯・札が「聞いている�
   await d.getByRole("button", { name: "送る", exact: true }).click();
   await expect(d).toBeHidden();
   await expect(page.getByText("返事を送りました", { exact: true })).toBeVisible();
+  await expect.poll(() => w.calls.some((c) => c.method === "POST" && /\/reply$/.test(c.path))).toBe(true);
   const posts = w.calls.filter((c) => c.method === "POST" && /\/reply$/.test(c.path));
   expect(posts).toHaveLength(1);
   expect(posts[0]!.body).toEqual({ body: "鈴木様 宛先は山田様でよろしいですか。" });
@@ -548,6 +551,7 @@ test("K898-UI-019 断る：POST 1 回・帯・さばいたものへ。もう決�
   await d.getByRole("textbox", { name: "先方に返す理由", exact: true }).fill("四半期ごとにまとめてお送りしています。");
   await d.getByRole("button", { name: "断る", exact: true }).click();
   await expect(page.getByText("断りました", { exact: true })).toBeVisible();
+  await expect.poll(() => w.calls.some((c) => c.method === "POST" && /\/decline$/.test(c.path))).toBe(true);
   const posts = w.calls.filter((c) => c.method === "POST" && /\/decline$/.test(c.path));
   expect(posts).toHaveLength(1);
   expect(posts[0]!.body).toEqual({ reason: "四半期ごとにまとめてお送りしています。" });

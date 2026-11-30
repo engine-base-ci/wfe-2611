@@ -315,6 +315,7 @@ test("K930-UI-004 チケットを作る：POST 1 回（二度押しも 1 回）�
   await expect(d.getByRole("button", { name: "作る", exact: true })).toBeDisabled();
   await d.getByRole("button", { name: "作る", exact: true }).click({ force: true });
   expect(countOf(w, "POST", /\/accept$/)).toBe(1);
+  await expect.poll(() => w.calls.some((c) => /\/accept$/.test(c.path))).toBe(true);
   const b = w.calls.find((c) => /\/accept$/.test(c.path))!.body!;
   // 契約の体（K-894）：担当は選び肢の id・期限は日付（今日 2026-11-23 から見て次の 12/26）・グループは選んだ id・見せる相手の追加は無い（依頼のグループは口が必ず入れる）
   expect(b).toMatchObject({

@@ -195,13 +195,16 @@ test.describe("K-1015 書く", () => {
     await page.getByRole("radio", { name: "プランで選ぶ", exact: true }).check();
     await page.getByRole("checkbox", { name: "チーム", exact: true }).check();
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
-    expect((m.bodies.create![0] as Record<string, unknown>)["audience_plans"]).toEqual(["team"]);
+    await expect
+      .poll(() => (m.bodies.create?.[0] as Record<string, unknown> | undefined)?.["audience_plans"])
+      .toEqual(["team"]);
     await page.goto(`${local(baseURL)}/ops/notices/new`);
     await page.getByLabel("題", { exact: true }).fill("選ぶ");
     await page.getByLabel("本文", { exact: true }).fill("本文");
     await page.getByRole("radio", { name: "ワークスペースを選ぶ", exact: true }).check();
     for (const w of WS_A.slice(0, 2)) await page.getByRole("checkbox", { name: w.name, exact: true }).check();
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
+    await expect.poll(() => m.bodies.create?.length ?? 0).toBe(2);
     const sent = m.bodies.create![1] as Record<string, unknown>;
     expect([sent["audience_mode"], sent["audience_workspace_ids"]]).toEqual([
       "workspaces",

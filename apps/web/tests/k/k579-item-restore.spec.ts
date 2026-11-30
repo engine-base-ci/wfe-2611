@@ -453,6 +453,7 @@ test("K579-UI-019 守り：開くだけでは getTicket 1 本・版の一覧 1 �
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
   await expect.poll(() => m.itemLists.length).toBe(2);
+  await expect.poll(() => r.calls.length).toBe(1);
   expect([m.ticketReads, m.lists.length, r.calls.length]).toEqual([1, 1, 1]);
   expect(m.restores).toHaveLength(0);
   expect(m.otherWrites).toEqual([]);
