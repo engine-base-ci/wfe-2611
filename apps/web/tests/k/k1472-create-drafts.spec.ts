@@ -110,7 +110,7 @@ test("K1472-UI-005 ［開く］（書きかけ）：K-1471 の確かめの小窓
   const leave = page.getByRole("alertdialog", { name: "この頁から移りますか" });
   await expect(leave).toBeVisible();
   await leave.getByRole("button", { name: "戻って書き続ける", exact: true }).click();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("書きかけ");
   await draftsBtn(page).click();
   await rows(page).nth(0).getByRole("button", { name: "開く", exact: true }).click();
@@ -397,6 +397,6 @@ test("K1472-UI-018 いま開いている下書きの行：［開く］は押せ�
   await expectDisabled(own);
   await own.click({ force: true });
   await expect(dlg(page)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/tickets\\?new=1&draft=${D1}$`));
+  await expectArrived(page, new RegExp(`/tickets\\?new=1&draft=${D1}$`));
   await expect(rows(page).nth(1).getByRole("button", { name: "開く", exact: true })).toBeEnabled();
 });

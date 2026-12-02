@@ -83,7 +83,7 @@ async function createFromApprovals(page: Page) {
   await createBtn(page).click();
   await expect(form(page)).toBeVisible();
   await loaded(page);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
 }
 
 test("K1471-UI-001 書きかけで左のメニューの［承認待ち］を押す：確かめの小窓（role=alertdialog・題「この頁から移りますか」・説明「書いた内容は全て失われます。よろしいですか？」・左に線の［移る（書いた内容を捨てる）］・右に主の［戻って書き続ける］）が出て、まだ移らない（道は /tickets?new=1 のまま・書いた題名もそのまま）", async ({
@@ -99,7 +99,7 @@ test("K1471-UI-001 書きかけで左のメニューの［承認待ち］を押�
     .locator(".k-dialog-actions button")
     .evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
   expect(order).toEqual([LEAVE, STAY]);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
 });
 
@@ -110,13 +110,13 @@ test("K1471-UI-002 ［戻って書き続ける］・Esc：小窓が閉じ、移�
   await toApprovals(page).click();
   await stay(page).click();
   await expect(leaveDlg(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
   await toApprovals(page).click();
   await expect(leaveDlg(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(leaveDlg(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await expect(toApprovals(page)).toBeFocused();
 });
 
@@ -184,7 +184,7 @@ test("K1471-UI-006 ブラウザの［戻る］：/approvals → 左のメニュ�
   await titleBox(page).fill("戻る前の題名");
   await page.goBack();
   await expect(leaveDlg(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await stay(page).click();
   await expect(titleBox(page)).toHaveValue("戻る前の題名");
   await page.goBack();
@@ -389,7 +389,7 @@ test("K1471-UI-015 キーボード：小窓が開くと［戻って書き続け�
   await stay(page).focus();
   await page.keyboard.press("Enter");
   await expect(leaveDlg(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
 });
 
 test("K1471-UI-016 今と同じ道（左のメニューの［チケットを作る］・道 /tickets?new=1）と、本文へ飛ぶリンク（#k-main）と、新しいタブで開く（⌘／Ctrl＋クリック）は聞かず、書いた中身はそのまま", async ({
@@ -406,7 +406,7 @@ test("K1471-UI-016 今と同じ道（左のメニューの［チケットを作�
   await toApprovals(page).click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
   const other = await popup;
   await expect(leaveDlg(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets\?new=1/);
+  await expectArrived(page, /\/tickets\?new=1/);
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
   await other.close();
 });
@@ -537,7 +537,7 @@ test("K1471-UI-021 上の帯の探す欄の候補を書きかけで押す：同�
   await hit.click();
   await expect(leaveDlg(page)).toBeVisible();
   await stay(page).click();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
   await page.locator("header.k-bar").locator('input[name="q"]').fill("承認 ");
   await expect(hit).toHaveCount(1);
@@ -642,7 +642,7 @@ test("K1471-UI-024 障害の帯の［詳しく］を書きかけで押す：同�
   await more.click();
   await expect(leaveDlg(page)).toBeVisible();
   await stay(page).click();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await more.click();
   await leave(page).click();
   await expectArrived(page, new RegExp(`/notices/${band.notice_id}$`));

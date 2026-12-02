@@ -288,7 +288,7 @@ test("K1470-UI-010 下書きのまま閉じるが残せない（500・429・通�
       const box = page.getByRole("alert").filter({ hasText: SAVE_FAILED });
       await expect(box, how).toBeVisible();
       await expect(box, how).toContainText("書いたものはこの画面に残っています");
-      await expect(page, how).toHaveURL(/\/tickets\?new=1$/);
+      await expectArrived(page, /\/tickets\?new=1$/, { message: how });
       await expect(titleBox(page), how).toHaveValue(`残せない ${how}`);
       await expect(bodyBox(page), how).toContainText("残せない本文");
       fail = false;
@@ -313,7 +313,7 @@ test("K1470-UI-011 下書きのまま閉じるが 413（送る内容が 1MB を�
   await expect.poll(() => m.draftSaves.length).toBe(1);
   await expect(page.getByText("送る内容が大きすぎます").first()).toBeVisible();
   await expect(page.getByText(/読み込めません/)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("大きすぎる下書き");
   // もう一度押したら前の知らせは消え、今の答えの知らせだけが出る（500 なら「下書きを残せませんでした」に替わる）
   m.draftSaveStatus = 500;
@@ -349,7 +349,7 @@ test("K1470-UI-013 もうチケットになった下書きへ閉じる（下書�
   await titleBox(page).fill("続きの題名を直した");
   await closeKeep(page).click();
   await expect(page.getByText("この下書きは別のタブでチケットになりました")).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/tickets\\?new=1&draft=${D1}$`));
+  await expectArrived(page, new RegExp(`/tickets\\?new=1&draft=${D1}$`));
   await expect(titleBox(page)).toHaveValue("続きの題名を直した");
   await closeKeep(page).click();
   await expectArrived(page, /\/tickets$/);
