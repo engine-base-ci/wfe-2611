@@ -92,8 +92,8 @@ test("K1412-UI-001 カレンダーの月の格子の項目（EG-105）を押す�
   await expectPeek(page, "side");
   await expect(title(page)).toHaveText("チケット 5");
   await expect(month(page, "2026年 11月")).toHaveCount(1);
-  expect(detailCalls(m, 5)).toBe(1);
-  expect(m.listCalls.length).toBe(lists);
+  await expect.poll(() => detailCalls(m, 5)).toBe(1);
+  await expect.poll(() => m.listCalls.length).toBe(lists);
 });
 
 test("K1412-UI-002 日の小窓（11/5（木）・3 件）の項目 EG-107 を押す：日の小窓は閉じ（隠れても残らない）、① 右の窓だけが開く", async ({
@@ -170,7 +170,7 @@ test("K1412-UI-005 カレンダーで閉じる：担当者を鈴木にして次�
   await expectArrived(page, (u) => u.pathname === "/tickets" && !u.searchParams.has("open"));
   await expect(month(page, "2026年 12月")).toBeVisible();
   await expect(who).toHaveValue(SUZUKI);
-  expect(m.listCalls.length).toBe(lists);
+  await expect.poll(() => m.listCalls.length).toBe(lists);
 });
 
 test("K1412-UI-006 カレンダーの項目に焦点を置いて Enter：① 右の窓（チケット 5）", async ({ page }) => {
@@ -214,13 +214,13 @@ test("K1412-UI-008 ガントの目盛りを「週」にして棒（EG-105）を�
   await expectArrived(page, new RegExp(`${esc(GANTT)}&open=EG-105$`));
   await expectPeek(page, "side");
   await expect(title(page)).toHaveText("チケット 5");
-  expect(detailCalls(m, 5)).toBe(1);
+  await expect.poll(() => detailCalls(m, 5)).toBe(1);
   await page.keyboard.press("Escape");
   await expectClosed(page);
   await expectArrived(page, new RegExp(`${esc(GANTT)}$`));
   await expect(seg.getByRole("button", { name: "週" })).toHaveAttribute("aria-pressed", "true");
   expect(Math.round((await rectOf(bar(page, 5))).x)).toBe(Math.round(x0));
-  expect(m.listCalls.length).toBe(lists);
+  await expect.poll(() => m.listCalls.length).toBe(lists);
 });
 
 test("K1412-UI-009 ガントの左の表の件名の行（EG-106）を押す・親の細い帯（EG-112）を押す：どちらも ① 右の窓（チケット 6・チケット 12）", async ({

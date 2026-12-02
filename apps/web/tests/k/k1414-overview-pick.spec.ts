@@ -176,7 +176,7 @@ test("K1414-UI-007 外枠の口が読めない（500）：札の代わりに概�
   const before = shell.calls;
   await err.getByRole("button", { name: "もう一度" }).click();
   await expect(cards(page)).toHaveCount(2);
-  expect(shell.calls).toBe(before + 1);
+  await expect.poll(() => shell.calls).toBe(before + 1);
 });
 
 test("K1414-UI-008 幅 320・375・768・1440・札 8 つ（40 字の名前を 1 つ含む）：横溢れ 0・札と「グループを作る」は本文の中で高さ 24px 以上", async ({
