@@ -50,6 +50,26 @@ export const MEMBERS = [
   { id: BOSS, display_name: "佐藤", kind_id: "human", deleted_at: null, suspended_at: null },
 ];
 
+/** 本物の既定の状態のマスタ（0071 の初めの段の並び・listTicketStages の答えの形：id・key・name・color_key・position・lock）。作る面の状態の欄（K-1442）が読む */
+export const DEFAULT_STAGES = (
+  [
+    ["todo", "未着手", "teal-light", "start"],
+    ["doing", "作業中", "indigo", null],
+    ["hold", "保留", "plum", null],
+    ["checking", "確認中", "teal", "system"],
+    ["awaiting_approval", "承認待ち", "amber", "system"],
+    ["running", "実行中", "coral", "system"],
+    ["done", "完了", "sage", "end"],
+  ] as const
+).map(([key, name, color_key, lock], i) => ({
+  id: `77777777-0000-4000-8000-00000000000${i + 1}`,
+  key,
+  name,
+  color_key,
+  position: i,
+  lock,
+}));
+
 /** 一覧の口（親の候補・つながりの候補）の答えに出る行（K-580 が候補を足せるよう、mockCreate の catalog で差し替えられる） */
 export interface CatalogRow {
   id: string;
@@ -188,6 +208,9 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       m.fieldReads.push(kind);
       r = ok(m.masters[kind] ?? [], { limit: 200 });
     } else if (p === "/api/v1/members") r = ok(MEMBERS, { limit: 200 });
+    // v1.0.4 K-1442：作る面が状態のマスタ（本物の既定の 7 つ・K-705 の答えの形）と節目（0 件・CS-H の K-1490）を読む
+    else if (p === "/api/v1/ticket_stages") r = ok(DEFAULT_STAGES, { limit: 50 });
+    else if (p === "/api/v1/ticket_milestones") r = ok([], { limit: 200 });
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 1, counts: { total: 0 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok([]);
     else if (p === "/api/v1/tickets" && req.method() === "GET" && m.listStatus !== 200) {

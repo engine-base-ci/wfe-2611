@@ -3,6 +3,7 @@
 //   選ぶ欄を KSelect（K-1435）、日付を DateField（K-1436）、知らせる人を人の色の形（K-1437）に替えた物。動く（選ぶと値が替わる）が口は呼ばない。
 //   頭：保存の状態は出さない（CreateHead に save を渡さない・K-1470）。［下書き N］は CreateHead の差し込み口 drafts（K-1472・Button outlined sm・
 //   data-part="drafts-open"）、一覧の小窓は ul[aria-label="下書きの一覧"]。離れるときの確かめは Confirm の cancelLabel・cancelPrimary（K-1471）
+import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Confirm, DateField, Dialog, KSelect, TextField } from "@/components/k";
 import "./create.css";
@@ -37,6 +38,8 @@ export interface CreateMockProps {
   errors?: boolean;
   /** 知らせる人を選んだ形 */
   notified?: boolean;
+  /** 節目のマスタに 1 つも無い形（K-1442・answer=64c4dc682019） */
+  noMilestones?: boolean;
   /** 頭の［下書き 2］を押して、下書きの一覧の小窓を開いた形（answer=f0f11d744245） */
   draftsOpen?: boolean;
   /** 書きかけのまま左のメニューで別の頁へ移ろうとした（R16 の確かめの小窓） */
@@ -61,6 +64,7 @@ export function CreateMock({
   notified = false,
   leaving = false,
   draftsOpen = false,
+  noMilestones = false,
   dates,
 }: CreateMockProps) {
   const [v, setV] = useState({
@@ -120,8 +124,14 @@ export function CreateMock({
       <KSelect
         label="節目"
         name="milestone"
-        value={v.milestone}
-        options={MILESTONE_OPTIONS}
+        value={noMilestones ? null : v.milestone}
+        options={noMilestones ? [] : MILESTONE_OPTIONS}
+        empty="節目がありません"
+        foot={
+          <Button variant="ghost" size="sm" type="button" icon={<Plus size={14} />}>
+            節目を作る
+          </Button>
+        }
         defaultOpen={open === "milestone"}
         onChange={(milestone) => set({ milestone })}
       />

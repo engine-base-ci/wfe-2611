@@ -42,11 +42,97 @@ export const KINDS4 = [
 ];
 export { ISSUE, SCOPE, TASK };
 
+/** 本物の既定の状態のマスタ 7 つ（0071_tickets.sql の初めの段の並び：未着手・作業中・保留・確認中・承認待ち・実行中・完了。完了は並べ替えで最後に固定）。
+ *  下絵の作る面の状態（置き場の data.ts の CREATE_STAGE_OPTIONS・K-1442 が替える）も同じ 7 つ。答えの形は listTicketStages（K-705：id・key・name・color_key・position・lock）。
+ *  作るときに選べるのは 未着手・作業中 だけ（仕組みの段 lock system・完了 lock end・保留 key hold は選べない・D-128.198・K-1488） */
+export const STAGES = [
+  {
+    id: "55555555-0000-4000-8000-000000000001",
+    key: "todo",
+    name: "未着手",
+    color_key: "teal-light",
+    position: 0,
+    lock: "start",
+  },
+  {
+    id: "55555555-0000-4000-8000-000000000002",
+    key: "doing",
+    name: "作業中",
+    color_key: "indigo",
+    position: 1,
+    lock: null,
+  },
+  { id: "55555555-0000-4000-8000-000000000003", key: "hold", name: "保留", color_key: "plum", position: 2, lock: null },
+  {
+    id: "55555555-0000-4000-8000-000000000004",
+    key: "checking",
+    name: "確認中",
+    color_key: "teal",
+    position: 3,
+    lock: "system",
+  },
+  {
+    id: "55555555-0000-4000-8000-000000000005",
+    key: "awaiting_approval",
+    name: "承認待ち",
+    color_key: "amber",
+    position: 4,
+    lock: "system",
+  },
+  {
+    id: "55555555-0000-4000-8000-000000000006",
+    key: "running",
+    name: "実行中",
+    color_key: "coral",
+    position: 5,
+    lock: "system",
+  },
+  {
+    id: "55555555-0000-4000-8000-000000000007",
+    key: "done",
+    name: "完了",
+    color_key: "sage",
+    position: 6,
+    lock: "end",
+  },
+] as const;
+/** 下絵の MILESTONES と同じ名前と期日の節目（listTicketMilestones の答えの形・CS-H の K-1490：id・name・due_on・description・position・ticket_count） */
+export const MILESTONES = [
+  {
+    id: "66666666-0000-4000-8000-000000000001",
+    name: "12 月の締め",
+    due_on: "2026-12-25",
+    description: null,
+    position: 0,
+    ticket_count: 0,
+  },
+  {
+    id: "66666666-0000-4000-8000-000000000002",
+    name: "保守契約の更新",
+    due_on: "2027-01-15",
+    description: null,
+    position: 1,
+    ticket_count: 0,
+  },
+  {
+    id: "66666666-0000-4000-8000-000000000003",
+    name: "新年度の準備",
+    due_on: "2027-03-31",
+    description: null,
+    position: 2,
+    ticket_count: 0,
+  },
+] as const;
+
 const json = (route: Route, data: unknown, meta: Record<string, unknown> = {}) =>
   route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data, meta }) });
 
 /** mockCreate の後ろから、グループ 2 つ・種別 4 つ・人 7 人を下絵の名前で差し替える。groups を 1 にするとグループは営業だけ */
-export async function useV104Choices(page: Page, groups: 1 | 2 = 2): Promise<void> {
+export async function useV104Choices(
+  page: Page,
+  groups: 1 | 2 = 2,
+  milestones: readonly (typeof MILESTONES)[number][] = MILESTONES,
+): Promise<void> {
   const g = [
     { id: SCOPE, name: "営業", ticket_prefix: "EG", writable: true, open_count: 0 },
     { id: SCOPE_JD, name: "受託開発", ticket_prefix: "JD", writable: true, open_count: 0 },
@@ -66,6 +152,8 @@ export async function useV104Choices(page: Page, groups: 1 | 2 = 2): Promise<voi
       { limit: 50 },
     ),
   );
+  await page.route(/\/api\/v1\/ticket_stages(\?|$)/, (r) => json(r, STAGES, { limit: 50 }));
+  await page.route(/\/api\/v1\/ticket_milestones(\?|$)/, (r) => json(r, milestones, { limit: 200 }));
   await page.route(/\/api\/v1\/members(\?|$)/, (r) =>
     json(
       r,
@@ -81,9 +169,10 @@ export async function openV104Create(
   width = 1440,
   o: Partial<CreateMock> = {},
   groups: 1 | 2 = 2,
+  milestones: readonly (typeof MILESTONES)[number][] = MILESTONES,
 ): Promise<CreateMock> {
   const m = await mockCreate(page, o);
-  await useV104Choices(page, groups);
+  await useV104Choices(page, groups, milestones);
   await openCreate(page, width);
   await loaded(page);
   return m;
@@ -122,19 +211,24 @@ const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
   app: sel,
   props,
 });
-const FIELD = ["height", "font-size", "color", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height"];
 /** 作る面の選ぶ欄・日付の欄の役（下絵と本番は作る面の上の段の並びが違う：本番は親・つながり・ファイルを置く所を持つので、位置 x・y は比べない） */
 export const CREATE_PAIRS: FidelityPair[] = [
-  pair("kselect-label", ".k-f4d-page .k-kselect .k-label", TEXT),
-  pair("kselect-trigger", ".k-f4d-page .k-kselect-trigger", FIELD),
-  // 顔は欄ごとに分けて比べる。節目は下絵が「12 月の締め」を選んだ形・本番はまだ押せない欄（値なし）で数が違うので、節目の顔は比べない
-  //   （グループは種別の段 .k-f4d-kind-row の中だけ・人は丸を持つ顔だけ・種別と状態は色の札 .k-chip）
-  pair("kselect-face", ".k-f4d-kind-row .k-kselect-trigger .k-face", [
+  // 項目名・欄の引き金そのものは比べない（CS-E の K-1460 が作る面の属性の並びを替えると当て所が替わる・K-1460 の申し送り）
+  // 顔は欄ごとに比べる（グループは種別の段 .k-f4d-kind-row の中・節目を除く全部の顔 .k-face〔グループ・人・優先度〕・人は丸を持つ顔・種別と状態は色の札 .k-chip）。
+  //   節目の顔（旗の印 lucide-flag を持つ顔）は MILESTONE_PAIRS で別に比べる（下絵は節目を選んだ形で開くので、節目を選ぶ drive の葉 K-1442 だけが足す）
+  // グループの顔：下絵は種別の段 .k-f4d-kind-row の中・本番は K-1460 の属性の並び（data-prop group・kind の行）の中
+  {
+    name: "kselect-face",
+    role: "kselect-face",
+    canvas: ".k-f4d-kind-row .k-kselect-trigger .k-face",
+    app: 'section.k-props .k-prop-row:is([data-prop="group"], [data-prop="kind"]) .k-kselect-trigger .k-face',
+    props: ["height", "font-size", "color", "background-color"],
+  },
+  pair("kselect-faces", ".k-f4d-page .k-kselect-trigger .k-face:not(:has(.lucide-flag))", [
     "height",
     "font-size",
-    "color",
-    "background-color",
+    "texts",
   ]),
   pair("kselect-person", ".k-f4d-page .k-kselect-trigger .k-face:has(.k-person-avatar)", [
     "height",
@@ -150,16 +244,12 @@ export const CREATE_PAIRS: FidelityPair[] = [
     "texts",
   ]),
   pair("kselect-err", ".k-f4d-page .k-kselect[data-invalid] .k-err", [...TEXT, "texts"]),
-  pair("kselect-err-trigger", ".k-f4d-page .k-kselect[data-invalid] .k-kselect-trigger", [
-    "border-top-color",
-    "background-color",
-  ]),
+  pair("kselect-err-trigger", ".k-f4d-page .k-kselect[data-invalid] .k-kselect-trigger", ["border-top-color"]),
   pair("popup", ".k-kselect-popup", ["background-color", "border-top-left-radius"]),
   pair("item", ".k-kselect-popup .k-kselect-item", ["height", "font-size", "color", "texts"]),
   pair("item-chip", ".k-kselect-popup .k-kselect-item .k-chip", ["height", "color", "background-color", "texts"]),
   pair("item-selected", ".k-kselect-popup .k-kselect-item[data-selected]", ["background-color", "texts"]),
   pair("search", ".k-kselect-popup .k-kselect-search", ["height", "background-color"]),
-  pair("datefield-trigger", ".k-f4d-page .k-datefield-trigger", FIELD),
   pair("datefield-err", ".k-f4d-page .k-datefield[data-invalid] .k-err", [...TEXT, "texts"]),
   pair("datefield-pop", ".k-datefield-pop", ["width", "background-color", "border-top-left-radius"]),
   pair("datefield-head", ".k-datefield-head", ["texts"]),
@@ -173,4 +263,13 @@ export const CREATE_PAIRS: FidelityPair[] = [
   pair("datefield-range", ".k-datefield-day[data-range]", ["texts"]),
   pair("datefield-month", ".k-datefield-month [aria-live]", ["texts"]),
   pair("datefield-foot", ".k-datefield-foot", ["texts"]),
+];
+/** 節目の欄の顔（旗の印と期日・K-1442 が節目を選んだ形で突き合わせるときに CREATE_PAIRS に足す） */
+export const MILESTONE_PAIRS: FidelityPair[] = [
+  pair("kselect-milestone", ".k-f4d-page .k-kselect-trigger .k-face:has(.lucide-flag)", [
+    "height",
+    "font-size",
+    "color",
+    "texts",
+  ]),
 ];

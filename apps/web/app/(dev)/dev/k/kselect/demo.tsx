@@ -103,6 +103,15 @@ export function KSelectDemo() {
       <section aria-labelledby="k1435-states" data-sample="states">
         <h2 id="k1435-states">押せない・誤り・表の行の中</h2>
         <KSelect label="節目" name="milestone" options={MILESTONES} value="m1" disabled />
+        <KSelect label="空の節目" name="milestone_empty" options={[]} value={null} empty="まだ節目がありません" />
+        <KSelect label="空の欄" name="plain_empty" options={[]} value={null} />
+        <KSelect
+          label="在る節目"
+          name="milestone_some"
+          options={MILESTONES}
+          value={null}
+          empty="まだ節目がありません"
+        />
         <KSelect
           label="優先度"
           name="priority"

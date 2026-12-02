@@ -13,10 +13,11 @@ import { PrioritiesMock } from "./priorities";
 import { KSelectDemo } from "../../k/kselect/demo";
 import { MockView as F7View } from "../f7/mocks";
 import { MockView as F8View } from "../f8/mocks";
+import { renderAccount } from "../f10/render-account";
 
 export interface MockEntry {
   id: string;
-  screen: "tickets" | "members" | "masters";
+  screen: "tickets" | "members" | "masters" | "account";
   label: string;
   ticket: string;
   leaf: string;
@@ -32,6 +33,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "create-assignee-open", screen: "tickets", label: "選ぶ：担当者（人の色の丸と名前・名前で探す）（R3）", ticket: "K-1442", leaf: "K-1442" },
   { id: "create-priority-open", screen: "tickets", label: "選ぶ：優先度（高 赤の上向き・中 黄土の横・低 灰の下向き）（R3）", ticket: "K-1427", leaf: "K-1427" },
   { id: "create-milestone-open", screen: "tickets", label: "選ぶ：節目（旗の印と期日）（R3）", ticket: "K-1442", leaf: "K-1442" },
+  { id: "create-milestone-empty", screen: "tickets", label: "選ぶ：節目のマスタに 1 つも無いとき（「節目がありません」と「＋ 節目を作る」）（answer=64c4dc682019）", ticket: "K-1442", leaf: "K-1442" },
   { id: "create-start-open", screen: "tickets", label: "日付：開始日のカレンダー（早見・期限までの間を淡く・日付をなくす）（R4）", ticket: "K-1443", leaf: "K-1443" },
   { id: "create-due-open", screen: "tickets", label: "日付：期限のカレンダー（今日より前は選べない・開始日からの間を淡く）（R4）", ticket: "K-1443", leaf: "K-1443" },
   { id: "create-due-range-open", screen: "tickets", label: "日付：期限のカレンダーで 開始日（12/03 の輪）・期限（12/08 の丸）・今日（12/02 の点）・間（4〜7 の帯）が同時に出る形（R4）", ticket: "K-1436", leaf: "K-1436" },
@@ -53,6 +55,8 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "gantt-filter", screen: "tickets", label: "ガントの上にも同じ検索条件の帯（R8）", ticket: "K-1448", leaf: "K-1448" },
   { id: "people-colors", screen: "tickets", label: "人の色：外枠の自分の丸と一覧の担当者の丸（同じ人は同じ色・personTone）", ticket: "K-1438", leaf: "K-1438" },
   { id: "tone-tags", screen: "tickets", label: "状態・種別の札の色：一覧の札（色の段の決めは tone.ts の 1 か所）", ticket: "K-1439", leaf: "K-1439" },
+  { id: "people-handover", screen: "tickets", label: "人の色：詳細の担当者の丸と、相手を選ぶ小窓の人の丸（personTone・同じ人は同じ色）", ticket: "K-1486", leaf: "K-1486" },
+  { id: "people-account", screen: "account", label: "人の色：自分の設定の顔の丸（文字のとき・personTone）", ticket: "K-1487", leaf: "K-1487" },
   { id: "kselect-parts", screen: "tickets", label: "選ぶ欄の部品 KSelect の見本（1 つ・複数・探す・押せない・前の Select の形）（R3）", ticket: "K-1435", leaf: "K-1435" },
   { id: "select-legacy", screen: "tickets", label: "前の選ぶ部品 Select が KSelect と同じ見た目になった形（R3）", ticket: "K-1441", leaf: "K-1441" },
   { id: "saved-picks", screen: "tickets", label: "条件を組む・表示設定の選ぶ欄が KSelect になった形（R3）", ticket: "K-1444", leaf: "K-1444" },
@@ -78,6 +82,7 @@ const RENDER: Readonly<Record<string, (theme: Theme) => ReactNode>> = {
   "create-assignee-open": (t) => <CreateMock theme={t} open="assignee" />,
   "create-priority-open": (t) => <CreateMock theme={t} open="priority" />,
   "create-milestone-open": (t) => <CreateMock theme={t} open="milestone" />,
+  "create-milestone-empty": (t) => <CreateMock theme={t} open="milestone" noMilestones />,
   "create-start-open": (t) => <CreateMock theme={t} open="start" />,
   "create-due-open": (t) => <CreateMock theme={t} open="due" />,
   "create-due-range-open": (t) => (
@@ -107,6 +112,8 @@ const RENDER: Readonly<Record<string, (theme: Theme) => ReactNode>> = {
   "select-legacy": () => <KSelectDemo />,
   "saved-picks": (t) => <F7View id="f7-filter-advanced" theme={t} />,
   "raw-picks": (t) => <F8View id="inv-dialog" theme={t} />,
+  "people-handover": (t) => <F8View id="f8-pick" theme={t} />,
+  "people-account": (t) => renderAccount("me-profile", t),
 };
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {

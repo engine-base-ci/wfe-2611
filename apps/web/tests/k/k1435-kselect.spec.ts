@@ -342,3 +342,23 @@ test("K1435-UI-015 置き場：開いた一覧の箱は body の下の .k-popup-
   });
   expect(r).toEqual({ inLayer: true, field: true, topInside: true });
 });
+
+test("K1435-UI-016 選べる物が 0 の欄（empty あり・K-1442 の節目が 0 件の会社）：「空の節目」を開くと一覧に option は 0 で、一覧の頭に「まだ節目がありません」（.k-kselect-empty）が見える。選べる物が 0 で empty の無い「空の欄」と、選べる物があって empty を渡した「在る節目」は、一覧に .k-kselect-empty を出さない", async ({
+  page,
+}) => {
+  await open(page);
+  await box(page, "空の節目").click();
+  await expect(kList(page).locator(".k-kselect-empty")).toHaveText("まだ節目がありません");
+  await expect(kList(page).getByRole("option")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(kList(page)).toHaveCount(0);
+  await box(page, "空の欄").click();
+  await expect(kList(page)).toHaveCount(1);
+  await expect(kList(page).getByRole("option")).toHaveCount(0);
+  await expect(kList(page).locator(".k-kselect-empty")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(kList(page)).toHaveCount(0);
+  await box(page, "在る節目").click();
+  await expect(kList(page).getByRole("option").first()).toBeVisible();
+  await expect(kList(page).locator(".k-kselect-empty")).toHaveCount(0);
+});

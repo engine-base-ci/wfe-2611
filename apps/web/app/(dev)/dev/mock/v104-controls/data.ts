@@ -23,10 +23,23 @@ export const STAGE_OPTIONS: KOption[] = STAGE_NAMES.map((n) => ({
   label: n,
   look: { kind: "stage", name: n },
 }));
-/** 作る面で選べる状態（作るときは未着手か作業中） */
-export const CREATE_STAGE_OPTIONS: KOption[] = STAGE_OPTIONS.map((o) =>
-  o.value === "未着手" || o.value === "作業中" ? o : { ...o, disabled: true },
-);
+/** 作る面の状態（K-1442・D-128.198）：会社の状態のマスタの既定の 7 つの並び（0071 の初めの段：未着手・作業中・保留・確認中・承認待ち・実行中・完了。
+ *  完了は並べ替えで最後に固定）。作るときに選べるのは未着手と作業中（保留・仕組みの段・完了は押せない形・K-1488）。鍵 key は本物の ticket_stages.key */
+const CREATE_STAGES = [
+  ["未着手", "todo"],
+  ["作業中", "doing"],
+  ["保留", "hold"],
+  ["確認中", "checking"],
+  ["承認待ち", "awaiting_approval"],
+  ["実行中", "running"],
+  ["完了", "done"],
+] as const;
+export const CREATE_STAGE_OPTIONS: KOption[] = CREATE_STAGES.map(([name, key]) => ({
+  value: name,
+  label: name,
+  look: { kind: "stage", name, key },
+  ...(key === "todo" || key === "doing" ? {} : { disabled: true }),
+}));
 export const KIND_OPTIONS: KOption[] = KIND_NAMES.map((n) => ({ value: n, label: n, look: { kind: "kind", name: n } }));
 export const PRIORITY_OPTIONS: KOption[] = [
   { value: "high", label: "高", look: { kind: "priority", key: "high", name: "高" } },

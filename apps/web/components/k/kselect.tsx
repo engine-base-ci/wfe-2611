@@ -40,6 +40,8 @@ interface Base {
   defaultOpen?: boolean;
   /** 項目名を目に見せない（表の行の中など。読み上げの名前には残す） */
   labelHidden?: boolean;
+  /** 選べる物が 1 つも無いときに一覧に出す字（無ければ何も出さない・節目が 0 件の会社 など・K-1442） */
+  empty?: ReactNode;
   /** 一覧の下の足（「自分だけ」など） */
   foot?: ReactNode;
   /** 欄の下の説明（前の Select の description・K-1441） */
@@ -167,6 +169,7 @@ export function KSelect(p: KSelectProps) {
           alignItemWithTrigger={false}
         >
           <S.Popup className="k-kselect-popup k-select-field">
+            {p.options.length === 0 && p.empty ? <div className="k-kselect-empty">{p.empty}</div> : null}
             <S.List className="k-kselect-list">
               {p.options.map((o) => (
                 <S.Item
