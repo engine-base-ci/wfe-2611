@@ -311,7 +311,7 @@ test("K735-UI-012 守り：開く・小窓を開く・やめるだけでは書�
   await btn(page).click();
   await go(page).click();
   await expect.poll(() => s.w.all.length).toBe(1);
-  expect(WITHDRAW.test(s.w.all[0]!.path)).toBe(true);
+  await expect.poll(() => WITHDRAW.test(s.w.all[0]?.path ?? "")).toBe(true);
   expect(bridge).toEqual([]);
 });
 

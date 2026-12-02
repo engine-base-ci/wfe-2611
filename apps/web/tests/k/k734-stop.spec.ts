@@ -41,6 +41,7 @@ import {
   type Writes,
 } from "./f5-more-kit";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -181,7 +182,7 @@ test("K734-UI-003 操作の揺れ：答えを止めた間に小窓の「止め�
   await confirmStop(page).click({ force: true });
   await page.keyboard.press("Escape");
   await expect(confirmStop(page)).toHaveAttribute("aria-busy", "true");
-  await expect(confirmOf(page).getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
+  await expectDisabled(confirmOf(page).getByRole("button", { name: "やめる", exact: true }));
   await expect(confirmOf(page)).toBeVisible();
   await expect.poll(() => s.w.of(STOP_RUN)).toHaveLength(1);
   release();
@@ -533,7 +534,7 @@ test("K734-UI-019 守り：開く・小窓を開く・やめるだけでは書�
   await stopBtn(page, "AI に任せる").click();
   await confirmStop(page).click();
   await expect.poll(() => s.w.all.length).toBe(1);
-  expect(s.w.all.every((x) => STOP_RUN.test(x.path))).toBe(true);
+  await expect.poll(() => s.w.all.every((x) => STOP_RUN.test(x.path))).toBe(true);
   expect(bridge).toEqual([]);
 });
 
