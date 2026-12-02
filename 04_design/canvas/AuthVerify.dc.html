@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>確認メールを送りました</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:"Noto Sans JP",system-ui,sans-serif;color:#131B27;background:#F2F4F7;font-size:13px;line-height:1.6}
+a{color:#22345C}a:hover{color:#1A2848}
+button,input,select{font-family:inherit}
+th{font-size:12px;color:#4A5563;font-weight:500;text-align:left;padding:0 8px;height:32px;border-bottom:1px solid #DDE2E9;white-space:nowrap;background:#FAFBFC}
+td{height:36px;padding:0 8px;border-bottom:1px solid #EDF0F4;white-space:nowrap}
+th,button{white-space:nowrap}
+span[style*="border-radius: 9999px"],b[style*="border-radius: 9999px"]{white-space:nowrap}
+@media (max-width:1023px){nav[aria-label="メニュー"]{flex-basis:56px !important;font-size:0 !important;padding:10px 6px !important}nav[aria-label="メニュー"] a,nav[aria-label="メニュー"] button,nav[aria-label="メニュー"] div{justify-content:center !important;padding-left:0 !important;padding-right:0 !important}nav[aria-label="メニュー"] b{display:none}}
+@media (max-width:767px){nav[aria-label="メニュー"]{display:none !important}header label{width:auto !important;flex:1 1 120px;min-width:0}header>div{flex-wrap:wrap}aside{max-width:none !important}[style*="repeat(6, minmax(0, 1fr))"],[style*="repeat(4, minmax(0, 1fr))"]{grid-template-columns:repeat(2,minmax(0,1fr)) !important}[style*="repeat(2, minmax(0, 1fr)); gap: 0 24px"]{grid-template-columns:1fr !important}}
+
+/* kn-shell: bars and panels run edge to edge; menu and side panel open/close */
+[data-shell]{min-height:100vh !important;align-items:stretch}
+[data-shell]>main{display:flex !important;flex-direction:column}
+[data-shell]>main>.kn-bar~*:last-child{flex:1 0 auto}
+.kn-bar~header{flex:none}
+.kn-tgc{position:absolute;opacity:0;pointer-events:none}
+.kn-tg:hover{background:#DDE2E9}
+.kn-nav{transition:flex-basis .15s}
+body:has(#kn-tg-nav:checked) .kn-nav{flex-basis:56px !important;padding:10px 6px !important}
+body:has(#kn-tg-nav:checked) .kn-lbl{display:none !important}
+body:has(#kn-tg-nav:checked) .kn-top{flex-direction:column;padding:4px 0 !important}
+body:has(#kn-tg-nav:checked) .kn-tg{margin-left:0 !important}
+body:has(#kn-tg-nav:checked) .kn-item{justify-content:center;padding:0 !important}
+aside[aria-label="チケットのパネル"]{position:sticky;top:0;height:calc(100vh - 48px);align-self:flex-start}
+.kn-pbody{flex:1 1 auto !important;min-height:0;overflow:auto}
+.kn-thread{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column-reverse}
+@media (max-width:1023px){aside[aria-label="チケットのパネル"]{position:static;height:auto}}
+.kn-side{position:relative}
+.kn-side>.kn-tg+*{padding-right:44px !important}
+.kn-side>.kn-tg{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:#4A5563;cursor:pointer;background:#FFFFFF}
+.kn-reopen{display:none;flex:0 0 36px;background:#FFFFFF;border-left:1px solid #DDE2E9;justify-content:center;padding-top:10px;color:#4A5563;cursor:pointer}
+.kn-reopen:hover{color:#22345C;background:#F7F8FA}
+body:has(#kn-tg-side:checked) .kn-side{display:none !important}
+body:has(#kn-tg-side:checked) .kn-reopen{display:flex}
+/* kn-sub: secondary left panel, white floating card for the current item */
+.kn-sub{width:232px;flex:none;background:#EDF0F4;border-right:1px solid #DDE2E9;padding:10px 10px 14px;display:flex;flex-direction:column;gap:2px;box-sizing:border-box}
+.kn-sub-h{font-size:11px;color:#6B7585;padding:12px 10px 4px;letter-spacing:.02em}
+.kn-sub-h:first-child{padding-top:4px}
+.kn-sub-i{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;color:#4a5563;text-decoration:none;transition:background .12s}
+.kn-sub-i:hover{background:rgba(255,255,255,.55);color:#131B27}
+.kn-sub-i[aria-current="page"]{background:#FFFFFF;color:#131B27;font-weight:600;box-shadow:0 1px 2px rgba(19,27,39,.08),0 0 0 1px rgba(19,27,39,.06)}
+.kn-sub-ic{display:grid;place-items:center;width:20px;color:#6B7585}
+.kn-sub-i[aria-current="page"] .kn-sub-ic{color:#22345C}
+.kn-sub-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kn-sub-n{font-size:12px;color:#6B7585;font-weight:400}
+.kn-sub-badge{font-size:11px;background:#B45309;color:#FFFFFF;border-radius:9999px;padding:0 7px;font-weight:500}
+.kn-sub-note{margin-top:auto;font-size:11px;color:#6B7585;padding:10px}
+@media (max-width:1023px){.kn-sub{width:64px;padding:10px 8px}.kn-sub-h,.kn-sub-t,.kn-sub-n,.kn-sub-note{display:none}.kn-sub-i{justify-content:center;padding:0}.kn-sub-badge{position:absolute;margin:-18px 0 0 18px;font-size:10px;padding:0 4px}}
+@media (max-width:767px){.kn-sub{width:auto;flex:none;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid #DDE2E9;padding:6px 8px}.kn-sub-t{display:inline}.kn-sub-i{padding:0 10px;flex:none}}
+@media (max-width:1023px){.kn-nav{flex-basis:56px !important;padding:10px 6px !important}.kn-lbl{display:none !important}.kn-top{flex-direction:column;padding:4px 0 !important}.kn-tg{margin-left:0 !important}.kn-item{justify-content:center;padding:0 !important}}
+@media (max-width:767px){div:has(>.kn-sub){flex-direction:column}}
+/* kn-narrow */
+@media (max-width: 767px) { input, textarea, select { font-size: 16px !important } }
+@media (max-width: 767px) { select { min-width: 0; max-width: 100% } label:has(> select) { min-width: 0 } }
+/* kn-mobile-bar（D-147）：幅 767 以下の上の帯は画面の外枠と同じ（会社の印と名前・探す・お知らせ・自分のアイコン。いまの場所は出さない） */
+.kn-bar-ws,.kn-bar-ws-name,.kn-bar-search-open,.kn-bar-search-close{display:none}
+@media (max-width:767px){.kn-bar{gap:8px !important;padding:0 8px 0 16px !important}.kn-bar>nav[aria-label="いまの場所"]{display:none !important}.kn-bar-ws{display:grid}.kn-bar-ws-name{display:block}.kn-bar>span[style*="margin-left: auto"]{gap:0 !important}.kn-bar>span>label:has(input[type="search"]){display:none !important}.kn-bar-search-open{display:grid}.kn-bar>span>[aria-label^="お知らせ"]{width:44px !important;height:44px !important}.kn-bar-search-open:hover,.kn-bar-search-close:hover{background:#DDE2E9}
+body:has(#kn-tg-search:checked) .kn-bar>:not(span[style*="margin-left: auto"]),body:has(#kn-tg-search:checked) .kn-bar>span>:not(label){display:none !important}body:has(#kn-tg-search:checked) .kn-bar-search-open{display:none !important}body:has(#kn-tg-search:checked) .kn-bar>span[style*="margin-left: auto"]{flex:1;margin-left:0 !important;gap:4px !important}body:has(#kn-tg-search:checked) .kn-bar>span>label:has(input[type="search"]){display:flex !important;flex:1;width:auto !important;max-width:none !important;height:36px !important}body:has(#kn-tg-search:checked) .kn-bar>span>label:has(input[type="search"])>span:last-child{display:none}body:has(#kn-tg-search:checked) .kn-bar-search-close{display:grid}}
+</style>
+</helmet>
+<div data-shell style="min-height: 100vh; background: #F2F4F7; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; box-sizing: border-box; gap: 18px">
+ <input type="checkbox" id="kn-tg-nav" class="kn-tgc" aria-label="メニューを閉じる"><input type="checkbox" id="kn-tg-side" class="kn-tgc" aria-label="パネルを閉じる"><div style="display: flex; align-items: center; justify-content: center"><svg height="28" role="img" aria-label="Kaname" style="display: block; height: 28px; width: auto" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 100"><g transform="translate(-6 -12) scale(1.1)"><ellipse cx="50" cy="78" rx="34" ry="13" fill="#22345C" transform="rotate(-4 50 78)"/><ellipse cx="47" cy="55" rx="24" ry="11" fill="#22345C" transform="rotate(6 47 55)"/><ellipse cx="53" cy="34" rx="15" ry="10" fill="#3CC8A8" transform="rotate(-8 53 34)"/></g><path data-part="word" fill="#22345C" d="M108.32 66V32.02H114.4V47.42H114.52L126.6 32.02H133.35L122.88 45.27L135.12 66H128.44L119.25 50.06L114.4 56.1V66ZM144.52 66.63Q142.29 66.63 140.6 65.68Q138.9 64.72 137.95 63.03Q137 61.33 137 59.13Q137 55.02 140.57 52.77Q144.14 50.52 151.96 49.66Q151.93 48.3 151.51 47.18Q151.09 46.06 150.09 45.38Q149.1 44.71 147.37 44.71Q145.47 44.71 143.68 45.45Q141.88 46.18 140.16 47.22L137.98 43.18Q139.41 42.29 141.06 41.54Q142.71 40.78 144.57 40.31Q146.44 39.83 148.45 39.83Q151.67 39.83 153.78 41.12Q155.89 42.4 156.94 44.85Q157.99 47.31 157.99 50.87V66H153.07L152.62 63.18H152.42Q150.74 64.64 148.75 65.63Q146.77 66.63 144.52 66.63ZM146.44 61.87Q147.99 61.87 149.29 61.16Q150.59 60.45 151.96 59.14V53.46Q148.54 53.86 146.51 54.6Q144.48 55.35 143.63 56.36Q142.77 57.38 142.77 58.68Q142.77 60.38 143.81 61.13Q144.85 61.87 146.44 61.87ZM164.68 66V40.46H169.61L170.1 43.93H170.22Q171.92 42.23 173.95 41.03Q175.97 39.83 178.59 39.83Q182.69 39.83 184.57 42.5Q186.46 45.16 186.46 50.01V66H180.43V50.76Q180.43 47.62 179.49 46.32Q178.55 45.02 176.47 45.02Q174.8 45.02 173.54 45.82Q172.27 46.61 170.71 48.17V66ZM199.41 66.63Q197.18 66.63 195.49 65.68Q193.79 64.72 192.84 63.03Q191.89 61.33 191.89 59.13Q191.89 55.02 195.46 52.77Q199.03 50.52 206.85 49.66Q206.82 48.3 206.4 47.18Q205.98 46.06 204.98 45.38Q203.99 44.71 202.26 44.71Q200.36 44.71 198.57 45.45Q196.77 46.18 195.05 47.22L192.87 43.18Q194.3 42.29 195.95 41.54Q197.6 40.78 199.46 40.31Q201.33 39.83 203.34 39.83Q206.56 39.83 208.67 41.12Q210.78 42.4 211.83 44.85Q212.88 47.31 212.88 50.87V66H207.96L207.51 63.18H207.31Q205.63 64.64 203.64 65.63Q201.66 66.63 199.41 66.63ZM201.33 61.87Q202.88 61.87 204.18 61.16Q205.48 60.45 206.85 59.14V53.46Q203.43 53.86 201.4 54.6Q199.37 55.35 198.52 56.36Q197.66 57.38 197.66 58.68Q197.66 60.38 198.7 61.13Q199.74 61.87 201.33 61.87ZM219.57 66V40.46H224.5L224.99 43.96H225.11Q226.74 42.26 228.64 41.05Q230.54 39.83 232.98 39.83Q235.78 39.83 237.45 41.03Q239.11 42.22 239.99 44.4Q241.84 42.46 243.81 41.15Q245.78 39.83 248.22 39.83Q252.25 39.83 254.16 42.5Q256.07 45.16 256.07 50.01V66H250.06V50.76Q250.06 47.62 249.12 46.32Q248.17 45.02 246.16 45.02Q244.98 45.02 243.66 45.8Q242.35 46.58 240.83 48.17V66H234.81V50.76Q234.81 47.62 233.86 46.32Q232.92 45.02 230.9 45.02Q229.73 45.02 228.4 45.8Q227.06 46.58 225.6 48.17V66ZM273.82 66.63Q270.29 66.63 267.44 65.03Q264.58 63.44 262.9 60.44Q261.22 57.44 261.22 53.24Q261.22 50.13 262.2 47.66Q263.17 45.19 264.85 43.43Q266.53 41.68 268.64 40.75Q270.75 39.83 272.99 39.83Q276.44 39.83 278.78 41.37Q281.12 42.9 282.33 45.64Q283.53 48.38 283.53 51.97Q283.53 52.83 283.46 53.61Q283.38 54.38 283.26 54.89H267.1Q267.35 57.14 268.35 58.7Q269.36 60.27 270.95 61.1Q272.54 61.94 274.59 61.94Q276.23 61.94 277.65 61.46Q279.08 60.99 280.49 60.1L282.55 63.87Q280.74 65.1 278.5 65.86Q276.26 66.63 273.82 66.63ZM267.01 50.78H278.35Q278.35 47.86 277.03 46.19Q275.72 44.53 273.08 44.53Q271.63 44.53 270.35 45.24Q269.06 45.95 268.17 47.33Q267.29 48.72 267.01 50.78Z"/></svg></div><div style="width: 100%; max-width: 440px; background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 12px; padding: 26px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px"><a href="AuthSignup.dc.html" style="font-size: 12px">← 戻る</a><div style="display: flex; justify-content: center"><span style="width: 44px; height: 44px; flex: none; border-radius: 8px; background: #22345C; color: #FFFFFF; display: grid; place-items: center; font-weight: 700; font-size: 18px">✉</span></div><b style="font-size: 18px; text-align: center">確認メールを送りました</b><div style="font-size: 13px; color: #4A5563; text-align: center; line-height: 1.7"><b style="color: #131B27">takamoto@engine-base.example</b> に確認のメールを送りました。<br>30 分以内にメールのリンクを押してください。押した時点で登録が終わります</div><a href="AuthVerify.dc.html" style="height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font-size: 14px; font-weight: 500; border: 1px solid #DDE2E9; background: #FFFFFF; color: #131B27">送り直す</a><div style="font-size: 11px; color: #4A5563; text-align: center">届かないときは、迷惑メールのフォルダと、アドレスの打ち間違いを確かめてください</div></div><div style="font-size: 11px; color: #4A5563; display: flex; gap: 12px"><a href="https://kaname.example/terms" target="_blank" rel="noopener" style="color: #4A5563">利用規約</a><a href="https://kaname.example/privacy" target="_blank" rel="noopener" style="color: #4A5563">プライバシー</a><a href="https://kaname.example/help" target="_blank" rel="noopener" style="color: #4A5563">困ったとき</a></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var T = { "タスク": "#186F69", "QA": "#B91C1C", "課題": "#B45309", "会議": "#6D4AA6" };
+    var S = { "承認待ち": "#B45309", "実行中": "#1D4ED8", "確認中": "#6D4AA6", "作業中": "#2F4B7C", "未着手": "#6B7585", "渡し中": "#7E570D", "完了": "#166534" };
+    var tag = function (c) { return "display:inline-block;min-width:44px;text-align:center;font-size:11px;font-weight:500;border-radius:9999px;padding:1px 8px;color:#FFFFFF;background:" + c; };
+    var TK = { "EG-128": [6, 1], "EG-124": [3, 0], "JD-204": [4, 2], "EG-119": [2, 0], "EG-126": [5, 0], "JD-198": [1, 0] };
+    var talkOf = function (k) { var t = TK[k] || [0, 0]; return { talk: t[0], talkStyle: "margin-left:6px;display:inline-flex;align-items:center;gap:3px;font-size:11px;border-radius:9999px;padding:0 6px;text-decoration:none;" + (t[1] ? "background:#22345C;color:#FFFFFF" : "color:#4A5563;border:1px solid #DDE2E9") }; };
+    var mk = function (o) {
+      var who = o[4].replace("のAI", "");
+      return { type: o[0], key: o[1], title: o[2], state: o[3], doer: who, ai: o[4].indexOf("AI") >= 0,
+        doerIni: who.slice(0, 1), doerAv: "width:20px;height:20px;border-radius:9999px;background:" + (who === "佐藤" ? "#186F69" : "#6B5B99") + ";color:#FFFFFF;font-size:10px;display:grid;place-items:center",
+        group: o[5], due: o[6], late: !!o[7], est: o[8], upd: o[9], kids: o[10] || 0,
+        typeStyle: tag(T[o[0]]), talk: talkOf(o[1]).talk, talkStyle: talkOf(o[1]).talkStyle, stStyle: tag(S[o[3]]), dueStyle: o[7] ? "color:#B91C1C;font-weight:500" : "", rowStyle: "" };
+    };
+    return {
+      sections: [
+        { label: "期限切れ", color: "#B91C1C", count: 2, rows: [
+          mk(["タスク", "EG-128", "セイコー様へ 11月分の請求書を送る", "承認待ち", "高本のAI", "営業", "11/01", 1, "30分 / 12分", "10分前"]),
+          mk(["課題", "JD-198", "京蟻 管理画面の表示崩れ（Safari）", "作業中", "高本", "受託開発", "10/31", 1, "2h / 1.5h", "昨日"]) ] },
+        { label: "今日", color: "#131B27", count: 3, rows: [
+          mk(["タスク", "EG-127", "発注ナビ 新着案件に応募文を出す", "実行中", "高本のAI", "営業", "11/02", 0, "20分 / —", "3分前"]),
+          mk(["QA", "EG-121", "京蟻 見積の金額と単価の根拠を確認する", "確認中", "高本のAI", "営業", "11/02", 0, "15分 / 9分", "1時間前"]),
+          mk(["タスク", "JD-204", "京蟻 追加開発の見積を出す", "承認待ち", "佐藤", "受託開発", "11/02", 0, "1h / 40分", "2時間前", 3]) ] },
+        { label: "今週", color: "#131B27", count: 5, rows: [
+          mk(["タスク", "EG-119", "問い合わせ（山田様）に一次返信する", "渡し中", "佐藤", "営業", "11/05", 0, "15分 / —", "昨日"]),
+          mk(["会議", "JD-200", "受託開発 定例（議題・議事・決定）", "未着手", "高本", "受託開発", "11/06", 0, "1h / —", "2日前"]),
+          mk(["タスク", "KR-031", "入金の照合（10月分）", "実行中", "高本のAI", "経理", "11/06", 0, "30分 / —", "3時間前"]),
+          mk(["タスク", "JD-190", "【親】京蟻 v2.1 リリース", "作業中", "高本", "受託開発", "11/07", 0, "40h / 26h", "4時間前", 8]),
+          mk(["課題", "EG-110", "提案資料の事例を 3 件に差し替え", "未着手", "高本", "営業", "11/07", 0, "2h / —", "3日前"]) ] },
+        { label: "来週以降", color: "#4A5563", count: 4, rows: [
+          mk(["タスク", "EG-131", "11月分 月次レポートを送る", "未着手", "高本のAI", "営業", "11/10", 0, "30分 / —", "今日"]),
+          mk(["タスク", "KR-033", "11月分 請求書をまとめて出す", "未着手", "高本のAI", "経理", "11/25", 0, "1h / —", "今日"]) ] }
+      ],
+      notes: [
+        { href: "StModal.dc.html", ini: "佐", bg: "#186F69", text: "佐藤さんが EG-119 を渡しました（返事の期限 11/03）", key: "EG-119", when: "1時間前" },
+        { href: "TicketDetail.dc.html", ini: "AI", bg: "#4A5563", text: "高本のAI が EG-128 の成果物を作り、確認 ①② を通過", key: "EG-128", when: "4時間前" },
+        { href: "#", ini: "山", bg: "#2F4B7C", text: "山田様（セイコー）から依頼が届きました", key: "依頼", when: "昨日" },
+        { href: "TdTalk.dc.html", ini: "佐", bg: "#186F69", text: "佐藤さんが EG-128 に書き込みました（期限を 11/02 に）", key: "JD-204", when: "昨日" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
