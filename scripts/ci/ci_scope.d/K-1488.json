@@ -1,0 +1,14 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/features/F4/create-ticket/input.ts",
+    "apps/api/src/features/F4/create-ticket/hooks.ts",
+    "packages/db/migrations/20261202120000_ticket_create_stage.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/create-stage.test.ts"
+   ]
+  }
+ ]
+}

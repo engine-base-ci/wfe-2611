@@ -1,5 +1,5 @@
 // v1.0.4 K-1442（R3）「作る面の選ぶ欄（グループ・種別・状態・担当者・節目）を色の札の共通の選ぶ欄 KSelect にする」の画面の試験（実 Chrome・実装より先に積む）。
-//   決め D-128.190・D-128.191。正の絵は /dev/mock/v104-controls/create・create-group-open・create-kind-open・create-stage-open・create-assignee-open・
+//   決め D-128.190・D-128.191・D-128.198（状態はマスタから・K-1488）・D-128.199（節目は会社の節目から・CS-H の K-1490・K-1492）。正の絵は /dev/mock/v104-controls/create・create-group-open・create-kind-open・create-stage-open・create-assignee-open・
 //   create-milestone-open・create-errors（写し .ticket-flow/out/v1.0.4/controls/shots/create*）。優先度の欄は K-1427 の受け持ち（ここでは見ない）。
 //   口は create-mock.ts の mockCreate と v104-create-kit.ts の下絵の選択肢で網の手前で差し替える。作り物の口の記録は expect.poll で待つ。
 //   選ぶ欄の操作は tests/_lib/kselect.ts（K-1435）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -13,6 +13,9 @@ import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
   CREATE_PAIRS,
   ISSUE,
+  MILESTONES,
+  MILESTONE_PAIRS,
+  STAGES,
   PEOPLE,
   SCOPE,
   SCOPE_JD,
@@ -38,6 +41,13 @@ async function fillMin(page: Page): Promise<void> {
   await pickDay(page, "due_on", jst(3));
 }
 
+/** 下絵は担当者が本人・節目が「12 月の締め」で開く。本番の作る面はどちらも空で開くので、先に選んでそろえ、open の欄を開く */
+async function together(page: Page, open?: string): Promise<void> {
+  await kPick(page, pick(page, "担当者"), /高本 聖斗/);
+  await kPick(page, pick(page, "節目"), /12 月の締め/);
+  if (open) await pick(page, open).click();
+}
+
 /** 下絵の空の形（create-errors）：下書きから、グループ・種別・題名・担当者・期限が空の書きかけを開く */
 const EMPTY_DRAFT = {
   title: "",
@@ -50,33 +60,16 @@ const EMPTY_DRAFT = {
 };
 
 for (const [id, drive] of [
-  ["create", async (p: Page) => kPick(p, pick(p, "担当者"), /高本 聖斗/)],
-  // 下絵は担当者が本人で開く。本番の作る面は担当者が空で開くので、どの状態でも先に本人を選んでそろえる
-  [
-    "create-group-open",
-    async (p: Page) => {
-      await kPick(p, pick(p, "担当者"), /高本 聖斗/);
-      await pick(p, "グループ").click();
-    },
-  ],
-  [
-    "create-kind-open",
-    async (p: Page) => {
-      await kPick(p, pick(p, "担当者"), /高本 聖斗/);
-      await pick(p, "種別").click();
-    },
-  ],
-  [
-    "create-assignee-open",
-    async (p: Page) => {
-      await kPick(p, pick(p, "担当者"), /高本 聖斗/);
-      await pick(p, "担当者").click();
-    },
-  ],
+  ["create", async (p: Page) => together(p)],
+  ["create-group-open", async (p: Page) => together(p, "グループ")],
+  ["create-kind-open", async (p: Page) => together(p, "種別")],
+  ["create-stage-open", async (p: Page) => together(p, "状態")],
+  ["create-assignee-open", async (p: Page) => together(p, "担当者")],
+  ["create-milestone-open", async (p: Page) => together(p, "節目")],
   ["create-errors", async (p: Page) => make(p).click()],
 ] as const) {
   for (const w of MATCH_WIDTHS) {
-    test(`K1442-UI-001 ${id} 幅 ${w}：作る面の選ぶ欄（項目名・引き金・グループの顔・人の顔・種別と状態の色の札・開いた一覧の行と字と札・選んだ行・探す欄・誤りの字と縁）が下絵と同じ（matchMock の bad が 0）`, async ({
+    test(`K1442-UI-001 ${id} 幅 ${w}：作る面の選ぶ欄（項目名・引き金・グループの顔・人の顔・節目の顔・種別と状態の色の札・開いた一覧の行と字と札・選んだ行・探す欄・誤りの字と縁）が下絵と同じ（matchMock の bad が 0）`, async ({
       browser,
     }) => {
       const { bad } = await matchMock(
@@ -95,7 +88,7 @@ for (const [id, drive] of [
           if (id.endsWith("-open")) await expect(kList(page)).toBeVisible();
         },
         // 位置は比べない（作る面の上の段の並びが下絵と違う・v104-create-kit.ts）。日付の小窓の中は K-1443 が見る
-        { pairs: CREATE_PAIRS, base: "/dev/mock/v104-controls", blur: true },
+        { pairs: [...CREATE_PAIRS, ...MILESTONE_PAIRS], base: "/dev/mock/v104-controls", blur: true },
       );
       expect(bad, bad.join("\n")).toEqual([]);
     });
@@ -183,35 +176,67 @@ test("K1442-UI-006 「私が担当」：押すと担当者の欄が本人（高�
   await expect.poll(() => m.creates[0]?.assignee_member_id).toBe(PEOPLE[0].id);
 });
 
-test("K1442-UI-007 状態（下絵 create-stage-open の本番の形）：顔は状態の色の札で、既定は未着手（neutral）。開くと未着手・作業中の 2 行（作業中は indigo）。作業中を選ぶと欄が作業中になる。作る口の体に状態は無い（作る口は状態を受けない・前のまま）", async ({
+test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマスタの 8 つを色の札で並べ、既定はマスタの先頭（未着手）。作るときに選べない段（確認中・承認待ち・実行中・渡し中・完了・保留）は押せない形（aria-disabled）。作業中を選んで作ると、作る口の stage_id は作業中の id（K-1488）", async ({
   page,
 }) => {
   const m = await openV104Create(page);
-  await expect(pick(page, "状態").locator(".k-chip")).toHaveAttribute("data-f7-tone", "neutral");
+  await expect(pick(page, "状態").locator(".k-chip")).toHaveText("未着手");
   await pick(page, "状態").click();
   const rows = await kList(page)
-    .locator(".k-kselect-item .k-chip")
-    .evaluateAll((els) => els.map((e) => `${e.textContent?.trim()}:${e.getAttribute("data-f7-tone")}`));
-  expect(rows).toEqual(["未着手:neutral", "作業中:indigo"]);
+    .getByRole("option")
+    .evaluateAll((els) =>
+      els.map((e) => `${e.textContent?.trim()}:${e.getAttribute("aria-disabled") === "true" ? "×" : "○"}`),
+    );
+  expect(rows).toEqual(["未着手:○", "作業中:○", "確認中:×", "承認待ち:×", "実行中:×", "渡し中:×", "完了:×", "保留:×"]);
+  await kList(page).getByRole("option", { name: "完了", exact: true }).click({ force: true });
+  await expect(kList(page)).toBeVisible();
   await kList(page).getByRole("option", { name: "作業中", exact: true }).click();
-  await expect(pick(page, "状態")).toContainText("作業中");
+  await expect(kList(page)).toBeHidden();
+  await expect(pick(page, "状態").locator(".k-chip")).toHaveText("作業中");
   await fillMin(page);
   await make(page).click();
-  // 作る口の体が届いてから鍵を見る（届く前は null）
-  await expect.poll(() => (m.creates[0] ? Object.keys(m.creates[0]).filter((k) => /stage/.test(k)) : null)).toEqual([]);
+  await expect.poll(() => m.creates[0]?.stage_id).toBe(STAGES[1].id);
 });
 
-test("K1442-UI-008 節目（下絵 create-milestone-open の本番の形）：節目はまだ選べないので、共通の選ぶ欄を押せない形（引き金はネイティブの disabled・字「選ぶ」・囲みの title「まだ使えません」）で出す。押しても一覧は開かない（D-145.9 隠さない）", async ({
+test("K1442-UI-008 節目（下絵 create-milestone-open）：会社の節目 3 つが旗の印と期日（12/25・01/15・03/31）で並び、既定は空（「選ぶ」）。「保守契約の更新」を選ぶと欄に名前と期日、作る口の milestone_id はその id。選ばずに作ると milestone_id を送らない（K-1492）", async ({
   page,
 }) => {
-  await openV104Create(page);
-  const box = pick(page, "節目");
-  await expect(box).toBeVisible();
-  await expect(box).toBeDisabled();
-  await expect(box).toContainText("選ぶ");
-  await expect(form(page).locator('[title="まだ使えません"]').filter({ has: box })).toHaveCount(1);
-  await box.click({ force: true });
-  await expect(kList(page)).toHaveCount(0);
+  const m = await openV104Create(page);
+  await expect(pick(page, "節目")).toContainText("選ぶ");
+  await pick(page, "節目").click();
+  const rows = await kList(page)
+    .getByRole("option")
+    .evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, "")));
+  expect(rows).toEqual(["12月の締め12/25", "保守契約の更新01/15", "新年度の準備03/31"]);
+  await expect(kList(page).locator(".k-kselect-item .lucide-flag")).toHaveCount(3);
+  await kList(page)
+    .getByRole("option", { name: /保守契約の更新/ })
+    .click();
+  await expect(kList(page)).toBeHidden();
+  await expect(pick(page, "節目")).toContainText("保守契約の更新");
+  await expect(pick(page, "節目")).toContainText("01/15");
+  await fillMin(page);
+  await make(page).click();
+  await expect.poll(() => m.creates[0]?.milestone_id).toBe(MILESTONES[1].id);
+});
+
+test("K1442-UI-013 節目を選ばずに作る・会社に節目が 0 件：節目を選ばなければ作る口の体に milestone_id は無い。節目が 0 件の会社では、節目の欄を開くと項目 0・空の知らせ（.k-kselect-empty）が出て、作るのは止まらない", async ({
+  page,
+}) => {
+  const m = await openV104Create(page);
+  await fillMin(page);
+  await make(page).click();
+  await expect.poll(() => (m.creates[0] ? Object.keys(m.creates[0]).includes("milestone_id") : null)).toBe(false);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const m2 = await openV104Create(page, 1440, {}, 2, []);
+  await pick(page, "節目").click();
+  await expect(kList(page)).toBeVisible();
+  await expect(kList(page).getByRole("option")).toHaveCount(0);
+  await expect(kList(page).locator(".k-kselect-empty")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await fillMin(page);
+  await make(page).click();
+  await expect.poll(() => m2.creates.length).toBe(1);
 });
 
 test("K1442-UI-009 必須が空のまま「作る」（下絵 create-errors）：グループ・種別・担当者の欄の下に「グループを選んでください」「種別を選んでください」「担当者を選んでください」、縁は正本 error の色。焦点は最初の誤りの欄（グループの引き金）。作る口は呼ばない", async ({
@@ -283,11 +308,11 @@ test("K1442-UI-011 キーボード：種別の引き金に焦点を置き Enter 
 });
 
 for (const w of [375, 768, 1440]) {
-  test(`K1442-UI-012 幅 ${w}：グループ・種別・状態・担当者の一覧を開いても頁が横にはみ出さない（scrollWidth − clientWidth が 0）`, async ({
+  test(`K1442-UI-012 幅 ${w}：グループ・種別・状態・担当者・節目の一覧を開いても頁が横にはみ出さない（scrollWidth − clientWidth が 0）`, async ({
     page,
   }) => {
     await openV104Create(page, w);
-    for (const name of ["グループ", "種別", "状態", "担当者"]) {
+    for (const name of ["グループ", "種別", "状態", "担当者", "節目"]) {
       await pick(page, name).click();
       await expect(kList(page)).toBeVisible();
       expect(await overflowX(page), name).toBe(0);
