@@ -39,9 +39,9 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v104-list-live", screen: "tickets", label: "チケットの一覧：言葉を打って新しい答えを待つ間（前の並びを薄く出したまま）", ticket: "K-1400", leaf: "K-1400" },
   { id: "v104-loading-first", screen: "members", label: "読み込み中：外枠の答えを一度も持っていないとき（会社名と項目の場所も棒）", ticket: "K-1402", leaf: "K-1402" },
   { id: "v104-page-loading", screen: "tickets", label: "詳細の頁を読み込んでいる間（外枠とタブは出したまま・中身だけ棒）", ticket: "K-1403", leaf: "K-1403" },
-  { id: "v104-loading-members", screen: "members", label: "読み込み中：メンバー（外枠は前に読んだ答えで出したまま・見出しは本物・中身だけ棒）", ticket: "K-1401", leaf: "K-1401" },
+  { id: "v104-loading-members", screen: "members", label: "読み込み中：メンバー（外枠は前に読んだ答えで出したまま・見出しは本物・中身だけ棒）", ticket: "K-1404", leaf: "K-1404" },
   { id: "v104-loading-tickets", screen: "tickets", label: "読み込み中：チケット一覧（見出しと見え方のタブは出したまま）", ticket: "K-1404", leaf: "K-1404" },
-  { id: "v104-loading-knowledge", screen: "knowledge", label: "読み込み中：ナレッジ", ticket: "K-1404", leaf: "K-1404" },
+  { id: "v104-loading-knowledge", screen: "knowledge", label: "読み込み中：ナレッジ", ticket: "K-1401", leaf: "K-1401" },
 ];
 
 function Frame({

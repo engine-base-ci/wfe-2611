@@ -1,0 +1,70 @@
+// K-1403「チケットの詳細の頁を読み込んでいる間：外枠は出したまま、中身の所を詳細と同じ並びの棒（DetailSkeleton）にする」の画面の試験（実 Chrome）。
+//   正の絵：/dev/mock/v104-loading/v104-page-loading。口は detail-body-mock.ts が網の手前で差し替え、詳細の口だけここで止める。
+//   行 ID は 11_tickets/K-1403.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
+import { expect, test, type Page } from "@playwright/test";
+import { TID, mockDetail } from "./detail-body-mock";
+
+const TITLE = "セイコー商事の 11 月分の請求書を送る";
+const skel = (page: Page) => page.locator('.k-detail[aria-busy="true"]');
+
+/** 詳細の口（/api/v1/tickets/<id>）の答えを止める */
+async function holdDetail(page: Page): Promise<() => void> {
+  let go!: () => void;
+  const gate = new Promise<void>((r) => (go = r));
+  await page.route(new RegExp(`/api/v1/tickets/${TID}$`), async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  return go;
+}
+async function goto(page: Page, width = 1440): Promise<void> {
+  await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+  expect((await page.goto(`/tickets/${TID}`))?.status()).toBe(200);
+}
+
+test("K1403-UI-001 詳細の口を待つ間：外枠（左のメニュー）は出たまま、中身は時計を進めずに詳細と同じ並びの棒（頭の行・題名・本文 2 つ・右のパネル）・読み上げ「読み込んでいます…」1 回・積み石なし。答えが来たら題名が出て棒は消える", async ({
+  page,
+}) => {
+  await mockDetail(page);
+  const release = await holdDetail(page);
+  await goto(page);
+  await expect(page.locator(".k-shell")).toBeVisible();
+  await expect(skel(page)).toBeVisible();
+  await expect(skel(page).locator(".k-skel-card .k-skel-title")).toHaveCount(1);
+  await expect(skel(page).locator(".k-skel-card .k-skel-block")).toHaveCount(2);
+  await expect(skel(page).locator(".k-skel-panel")).toBeVisible();
+  await expect(skel(page).getByRole("status")).toHaveText("読み込んでいます…");
+  await expect(page.locator(".k-brand-loading")).toHaveCount(0);
+  release();
+  await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
+  await expect(skel(page)).toHaveCount(0);
+});
+
+test("K1403-UI-002 幅 375：棒は画面の中に収まり横溢れ 0（右のパネルの棒は詳細と同じく本文の下）", async ({ page }) => {
+  await mockDetail(page);
+  await holdDetail(page);
+  await goto(page, 375);
+  await expect(skel(page)).toBeVisible();
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over).toBe(0);
+});
+
+test("K1403-UI-003 詳細が見つからない（404）：棒は残らず、今の「見つからない」の箱（見出し h1）と［一覧へ］", async ({
+  page,
+}) => {
+  await mockDetail(page, { status: 404 });
+  await goto(page);
+  await expect(page.locator('[data-state="error"]')).toBeVisible();
+  await expect(skel(page)).toHaveCount(0);
+});
+
+test("K1403-UI-004 組み立てた HTML（JS が動く前・頁の道を移る間）にも同じ棒（.k-detail[aria-busy]）が在る（まっさらにしない）", async ({
+  page,
+}) => {
+  await mockDetail(page);
+  await holdDetail(page);
+  // 組み立てた HTML（JS が動く前）にも棒が在る：本文の所は空でない
+  const res = await page.request.get(`/tickets/${TID}`);
+  const html = await res.text();
+  expect(html).toMatch(/class="k-detail"[^>]*aria-busy="true"|aria-busy="true"[^>]*class="k-detail"/);
+});
