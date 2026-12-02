@@ -20,6 +20,7 @@ import {
   rectOf,
   scrollInside,
 } from "./peek-kit";
+import { expectArrived } from "../_lib/arrive";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const MOCK = join(WEB, "app/(dev)/dev/mock/v104-detail");
@@ -217,7 +218,7 @@ test("K1410-UI-005 「中央で開く」を押す：② 中央の窓（上下左
   await guard(page);
   await openState(page, "v104-peek-all");
   await expandBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`${BASE}/v104-peek-center$`));
+  await expectArrived(page, new RegExp(`${BASE}/v104-peek-center$`));
   await expectPeek(page, "center");
   const r = await rectOf(peek(page));
   expect(Math.round(r.y)).toBe(48);
@@ -228,7 +229,7 @@ test("K1410-UI-005 「中央で開く」を押す：② 中央の窓（上下左
   await expect(expandBtn(page)).toHaveCount(0);
   await expect(moreBtn(page)).toHaveCount(0);
   await moveLink(page).click();
-  await expect(page).toHaveURL(new RegExp(`${BASE}/v104-page$`));
+  await expectArrived(page, new RegExp(`${BASE}/v104-page$`));
   await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
   await expectClosed(page);
 });
@@ -249,7 +250,7 @@ for (const how of ["×", "Esc", "外"] as const)
         expect(page.url()).toBe(at);
         continue;
       }
-      await expect(page).toHaveURL(new RegExp(`${BASE}/v104-list$`));
+      await expectArrived(page, new RegExp(`${BASE}/v104-list$`));
       await expectClosed(page);
     }
   });
