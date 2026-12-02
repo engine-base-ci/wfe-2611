@@ -246,8 +246,9 @@ for (const how of ["×", "Esc", "外"] as const)
       else if (how === "Esc") await page.keyboard.press("Escape");
       else await page.mouse.click(700, 880);
       if (how === "外" && id === "v104-peek-all") {
+        // 押した後に落ち着くのを待ってから、まだ同じ道で窓が開いたままかを見る
+        await expectArrived(page, (u) => u.href === at);
         await expectPeek(page, "side");
-        expect(page.url()).toBe(at);
         continue;
       }
       await expectArrived(page, new RegExp(`${BASE}/v104-list$`));
