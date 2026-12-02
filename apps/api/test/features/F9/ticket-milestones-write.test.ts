@@ -143,7 +143,7 @@ describe("節目を足す", () => {
 });
 
 describe("節目を直す・並べる", () => {
-  it("K1491-API-006 直す：送った欄だけ変わる（並びは変わらない）・説明に null で消せる・空の体と知らない欄は 422・ほかの節目と同じ名前は 409 E-MIL-001・自分と同じ名前の送り直しは通る", async () => {
+  it("K1491-API-006 直す：送った欄だけ変わる（並びは変わらない）・説明に null で消せる・名前の前後の空白（全角・タブ）は落として入る・名前の空白だけ・41 字・NUL・期日 2026-02-30・説明 501 字は 422（欄つき）で節目は前のまま・空の体と知らない欄は 422・ほかの節目と同じ名前は 409 E-MIL-001・自分と同じ名前の送り直しは通る", async () => {
     const w = await fresh();
     const id = (await made(await create(w, { ...ok, description: "前の説明" }))).id;
     await add(w, "保守契約の更新");
@@ -153,6 +153,21 @@ describe("節目を直す・並べる", () => {
     expect((await made(await update(w, id, { description: null }))).description).toBeNull();
     expect((await update(w, id, {})).status).toBe(422);
     expect((await update(w, id, { position: 5 })).status).toBe(422);
+    const bad: [Record<string, unknown>, string][] = [
+      [{ name: "　 \t" }, "name"],
+      [{ name: "え".repeat(41) }, "name"],
+      [{ name: "締\u0000め" }, "name"],
+      [{ due_on: "2026-02-30" }, "due_on"],
+      [{ description: "う".repeat(501) }, "description"],
+    ];
+    for (const [body, field] of bad) {
+      const r422 = await update(w, id, body);
+      expect(r422.status, field).toBe(422);
+      expect(JSON.stringify(await s.json(r422)), field).toContain(field);
+    }
+    expect((await list(w)).find((x) => x.id === id)).toMatchObject({ name: "12 月の締め", due_on: "2026-12-26", description: null });
+    expect((await made(await update(w, id, { name: "　\t締め 改\t　" }))).name).toBe("締め 改");
+    await update(w, id, { name: "12 月の締め" });
     const dup = await update(w, id, { name: "保守契約の更新" });
     expect(dup.status).toBe(409);
     expect(await code(dup)).toBe("E-MIL-001");
@@ -232,7 +247,7 @@ describe("節目を消す", () => {
     expect(r2.status).toBe(409);
     expect((await s.json(r2))["detail"]).toEqual({ ticket_count: 0 });
   });
-  it("K1491-API-012 別の節目へ移して消す：200 { id, moved: 消していない枚数 }・消したチケットも移る・消していないチケットに 1 枚 1 行の更新の行（from は消す節目・to は移す先の名前）・消したチケットには行なし・受け箱は増えない", async () => {
+  it("K1491-API-012 別の節目へ移して消す：200 { id, moved: 消していない枚数 }・消したチケットも移る・移したチケットの updated_by は操作した人・消していないチケットに 1 枚 1 行の更新の行（from は消す節目・to は移す先の名前）・消したチケットには行なし・受け箱は増えない", async () => {
     const w = await fresh();
     const [a, b] = [await add(w, "12 月の締め"), await add(w, "保守契約の更新")];
     const t1 = await ticket(w, { milestone: a });
@@ -243,6 +258,7 @@ describe("節目を消す", () => {
     expect(r.status).toBe(200);
     expect((await s.json(r)).data).toEqual({ id: a, moved: 2 });
     expect([await mileOf(t1), await mileOf(t2), await mileOf(dead)]).toEqual([b, b, b]);
+    expect(await s.n("select count(*) n from tickets where id = $1 and updated_by = $2", [t1, w.admin.id])).toBe(1);
     expect([await changeRows(t1), await changeRows(t2), await changeRows(dead)]).toEqual([1, 1, 0]);
     const line = (
       await s.f.admin.query<{ changes: unknown[] }>(
@@ -350,18 +366,21 @@ describe("守り・記録・失敗", () => {
     expect(rows.every((r) => r.actor_member_id === w.admin.id && r.choke_point_id === "C2")).toBe(true);
     expect(rows[4]!.payload).toMatchObject({ milestone_id: a, moved: 1, move_to: b, clear: false });
   });
-  it("K1491-API-018 失敗（手順 1）：節目の行を書く所で DB が落ちる → 503 E-PAGE-003・節目も証跡も増えない", async () => {
+  it("K1491-API-018 失敗（手順 1）：節目の行を書く所で DB が落ちる → 足す・並べる・使っていない節目を消すのどれも 503 E-PAGE-003・節目と並びは前のまま・証跡も増えない", async () => {
     const w = await fresh();
+    const [a, b] = [await add(w, "一"), await add(w, "二")];
+    const before = JSON.stringify(await list(w));
     const a0 = await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]);
     const fix = await s.breakWrites("ticket_milestones");
     try {
-      const r = await create(w, ok);
-      expect(r.status).toBe(503);
-      expect(await code(r)).toBe("E-PAGE-003");
+      for (const r of [await create(w, { ...ok, name: "三" }), await order(w, [b, a]), await del(w, a)]) {
+        expect(r.status).toBe(503);
+        expect(await code(r)).toBe("E-PAGE-003");
+      }
     } finally {
       await fix();
     }
-    expect(await list(w)).toEqual([]);
+    expect(JSON.stringify(await list(w))).toBe(before);
     expect(await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId])).toBe(a0);
   });
   it("K1491-API-019 失敗（手順 2・3）：チケットを移す所・取引の終わりに更新の行を書く所で DB が落ちる → 503 E-PAGE-003・チケットは元の節目・節目も消えない・更新の行も証跡も増えない", async () => {
@@ -391,6 +410,7 @@ describe("守り・記録・失敗", () => {
     try {
       const r = await update(w, a, { name: "証跡で落ちる", due_on: "2027-03-31" });
       expect(r.status).toBe(503);
+      expect(await code(r)).toBe("E-PAGE-003");
     } finally {
       await fix();
     }
@@ -398,19 +418,57 @@ describe("守り・記録・失敗", () => {
       await s.n("select count(*) n from ticket_milestones where id = $1 and name = '一' and due_on = '2026-12-25'", [a]),
     ).toBe(1);
   });
-  it("K1491-DB-001 関数は edit の権限が無い人には { error: forbidden } で何も書かない・持つ人は書ける", async () => {
+  it("K1491-DB-001 関数は 4 本とも edit の権限が無い人には { error: forbidden } で何も書かない（足す・直す・消す・並べる）・持つ人は書ける", async () => {
     const w = await fresh();
-    const call = (p: typeof w.member) =>
+    const a = await add(w, "一");
+    const before = JSON.stringify(await list(w));
+    const fn = (p: typeof w.member, sql: string, args: unknown[]) =>
       withTenant(
         s.f.pool,
         ctxOf(w, p),
-        async (c) =>
-          (await c.query("select app.ticket_milestone_create($1, $2::date, $3) r", ["関数で足す", "2026-12-25", null]))
-            .rows[0]!.r as { error?: string },
+        async (c) => (await c.query(`select ${sql} r`, args)).rows[0]!.r as { error?: string },
       );
-    expect(await call(w.member)).toMatchObject({ error: "forbidden" });
-    expect((await list(w)).length).toBe(0);
-    expect((await call(w.admin)).error).toBeUndefined();
-    expect((await list(w)).length).toBe(1);
+    const calls: [string, unknown[]][] = [
+      ["app.ticket_milestone_create($1, $2::date, $3)", ["関数で足す", "2026-12-25", null]],
+      ["app.ticket_milestone_update($1::uuid, $2::jsonb)", [a, JSON.stringify({ name: "関数で直す" })]],
+      ["app.ticket_milestone_delete($1::uuid, $2::uuid, $3)", [a, null, false]],
+      ["app.ticket_milestone_reorder($1::uuid[])", [[a]]],
+    ];
+    for (const [sql, args] of calls) expect(await fn(w.member, sql, args), sql).toMatchObject({ error: "forbidden" });
+    expect(JSON.stringify(await list(w))).toBe(before);
+    expect((await fn(w.admin, calls[0]![0], calls[0]![1])).error).toBeUndefined();
+    expect((await list(w)).length).toBe(2);
+  });
+  it("K1491-API-021 同時に書く（会社ごとの錠）：A を B へ・B を A へ移して消すを同時に → 片方は 200・もう片方は 409 E-MIL-005 か 404 で、チケットはどれも生きた節目を指す／同じ名前を同時に 2 回足す → 201 と 409 E-MIL-001（503 でない）／199 個の会社で同時に 2 つ足す → 201 と 409 E-MIL-002（200 を超えない）", async () => {
+    const w = await fresh();
+    const [a, b] = [await add(w, "一"), await add(w, "二")];
+    const ta = await ticket(w, { milestone: a });
+    const tb = await ticket(w, { milestone: b });
+    const [r1, r2] = await Promise.all([del(w, a, `move_to=${b}`), del(w, b, `move_to=${a}`)]);
+    expect([r1.status, r2.status].filter((x) => x === 200).length).toBe(1);
+    expect([r1.status, r2.status].every((x) => [200, 404, 409].includes(x))).toBe(true);
+    const alive = await s.n(
+      `select count(*) n from tickets t join ticket_milestones m on m.id = t.milestone_id
+        where t.id = any($1::uuid[]) and m.deleted_at is null`,
+      [[ta, tb]],
+    );
+    expect(alive).toBe(2);
+    const [n1, n2] = await Promise.all([create(w, { ...ok, name: "同時の名前" }), create(w, { ...ok, name: "同時の名前" })]);
+    expect([n1.status, n2.status].sort()).toEqual([201, 409]);
+    const loser = n1.status === 409 ? n1 : n2;
+    expect(await code(loser)).toBe("E-MIL-001");
+    const v = await fresh();
+    await s.f.admin.query(
+      `insert into ticket_milestones (tenant_id, name, due_on, position)
+       select $1, '節目 ' || g, date '2026-12-01' + g, g * 10 from generate_series(1, 199) g`,
+      [v.tenantId],
+    );
+    const [c1, c2] = await Promise.all([
+      create(v, { name: "同時 1", due_on: "2027-06-30" }),
+      create(v, { name: "同時 2", due_on: "2027-06-30" }),
+    ]);
+    expect([c1.status, c2.status].sort()).toEqual([201, 409]);
+    expect(await code(c1.status === 409 ? c1 : c2)).toBe("E-MIL-002");
+    expect(await s.n("select count(*) n from ticket_milestones where tenant_id = $1 and deleted_at is null", [v.tenantId])).toBe(200);
   });
 });

@@ -142,4 +142,18 @@ describe("節目で絞る（milestone_id=）", () => {
     expect(plain).toBeTruthy();
     expect((await L(w, `view=mine&milestone_id=${a}`)).meta.counts).toEqual(plain);
   });
+  it("K1494-API-008 カレンダーとガントの「期限が決まっていない」の読み（due=none・done=false）と一緒：その節目の期限なしだけ（別の節目の期限なし・その節目の期限あり・節目なしの期限なしは出ない）", async () => {
+    const w = await world();
+    const a = await addMile(w, "12 月の締め");
+    const b = await addMile(w, "保守契約の更新");
+    const aNone = await make(w, { title: "締めの期限なし" });
+    const bNone = await make(w, { title: "更新の期限なし" });
+    const aDue = await make(w, { title: "締めの期限あり", due: jst(5) });
+    const plainNone = await make(w, { title: "節目なしの期限なし" });
+    await setCols(f, aNone.id, { milestone_id: a, due_on: null });
+    await setCols(f, bNone.id, { milestone_id: b, due_on: null });
+    await mile(aDue.id, a);
+    await setCols(f, plainNone.id, { due_on: null });
+    expect(ids(await L(w, `view=all&milestone_id=${a}&due=none&done=false`))).toEqual([aNone.id]);
+  });
 });

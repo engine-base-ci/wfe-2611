@@ -142,11 +142,13 @@ describe("節目を読む", () => {
 });
 
 describe("節目の表と tickets の守り", () => {
-  it("K1490-DB-001 表の守り：名前（空白だけ・41 字は 23514・40 字は入る）・期日が無いは 23502・説明の 501 字は 23514（500 字は入る）・消していない中で同じ名前は 23505・消した名前は使い回せる・行を直に消すのは 22023", async () => {
+  it("K1490-DB-001 表の守り：名前（空白だけ・41 字は 23514・40 字と、前後に空白〔半角・タブ・全角・改行〕を付けた 40 字は入る）・期日が無いは 23502・説明の 501 字は 23514（500 字は入る）・消していない中で同じ名前は 23505・消した名前は使い回せる・行を直に消すのは 22023", async () => {
     const w = await fresh();
     await expect(addMile(w, "　 \t")).rejects.toMatchObject({ code: "23514" });
     await expect(addMile(w, "あ".repeat(41))).rejects.toMatchObject({ code: "23514" });
     await expect(addMile(w, "あ".repeat(40))).resolves.toBeTruthy();
+    // 前後の空白（半角・タブ・全角・改行）は数えない：前後に空白を付けた 40 字も入る
+    await expect(addMile(w, " \t" + "う".repeat(40) + "　\n")).resolves.toBeTruthy();
     await expect(
       s.f.admin.query("insert into ticket_milestones (tenant_id, name, position) values ($1, '期日なし', 10)", [
         w.tenantId,
@@ -165,7 +167,7 @@ describe("節目の表と tickets の守り", () => {
   it("K1490-DB-002 チケットの節目：同じ会社の消していない節目と null は入る・別の会社の節目・消した節目・無い id は 23503・節目を後で消してもチケットの題名だけの更新は通る", async () => {
     const w = await fresh();
     const mine = await addMile(w, "12 月の締め");
-    const other = await addMile(B, "B の節目");
+    const other = await addMile(B, "B の節目 付け先");
     const gone = await addMile(w, "消した節目", { deleted: true });
     await expect(ticket(w, { milestone: other })).rejects.toMatchObject({ code: "23503" });
     await expect(ticket(w, { milestone: gone })).rejects.toMatchObject({ code: "23503" });
@@ -201,12 +203,31 @@ describe("節目の表と tickets の守り", () => {
     const name = (await s.f.admin.query<{ n: string }>("select app.ticket_item_name('milestone') as n")).rows[0]!.n;
     expect(name).toBe("節目");
   });
-  it("K1490-DB-004 消したチケット・消した節目：消したチケットの節目を変えても更新の行は書かない・消した節目から移したときの from は消した節目の名前", async () => {
+  it("K1490-DB-004 消したチケット・消した節目：誰がを入れた取引で、生きたチケットの節目を変えると 1 行残る（対照）が、消したチケットの節目を変えても更新の行は書かない・消した節目から移したときの from は消した節目の名前", async () => {
     const w = await fresh();
     const a = await addMile(w, "12 月の締め");
     const b = await addMile(w, "保守契約の更新", { position: 20 });
+    const live = await ticket(w, { milestone: a });
     const dead = await ticket(w, { milestone: a, deleted: true });
-    await s.f.admin.query("update tickets set milestone_id = $2 where id = $1", [dead, b]);
+    /** admin の接続（行の守りの外・消したチケットも書ける）で、誰が（管理者）を入れて 1 取引で節目を変え、commit する */
+    const asAdmin = async (ticketId: string, milestone: string) => {
+      const c = await s.f.admin.connect();
+      try {
+        await c.query("begin");
+        await c.query("select set_config('app.tenant_id', $1, true)", [w.tenantId]);
+        await c.query("select app.ticket_change_as('member', $1::uuid)", [w.admin.id]);
+        await c.query("update tickets set milestone_id = $2 where id = $1", [ticketId, milestone]);
+        await c.query("commit");
+      } catch (e) {
+        await c.query("rollback");
+        throw e;
+      } finally {
+        c.release();
+      }
+    };
+    await asAdmin(live, b);
+    await asAdmin(dead, b);
+    expect((await changes(live)).length).toBe(1);
     expect(await changes(dead)).toEqual([]);
     const t = await ticket(w, { milestone: a });
     await s.f.admin.query("update ticket_milestones set deleted_at = now() where id = $1", [a]);

@@ -193,7 +193,7 @@ test("K1493-UI-006 名前・期日・説明を直して保存：書く口 1 回�
   await expect.poll(() => mk.count("list")).toBe(2);
 });
 
-test("K1493-UI-007 期日だけを直すと体は due_on だけ・説明を消すと description は null・何も変えていないと「保存する」は押せない形で口を呼ばない", async ({
+test("K1493-UI-007 期日だけを直すと体は due_on だけ・説明を消すと description は null・今日より前の日（12/01）も選んで保存できる・何も変えていないと「保存する」は押せない形で口を呼ばない", async ({
   page,
 }) => {
   const mk = await open(page, [{ ...milestonesTaka()[0]!, description: "請求を送る" }, ...milestonesTaka().slice(1)]);
@@ -212,6 +212,13 @@ test("K1493-UI-007 期日だけを直すと体は due_on だけ・説明を消�
   await e2.getByRole("button", { name: "保存する", exact: true }).click();
   await expect.poll(() => mk.count("update")).toBe(2);
   await expect.poll(() => mk.last("update")?.body).toEqual({ description: null });
+  // 期日を過ぎた日も選べる（D-128.210・min を渡さない）：今日 12/02 より前の 12/01 を選んで保存できる
+  await editBtn(page, "12 月の締め").click();
+  const e3 = edit(page, "12 月の締め");
+  await pickDay(e3, page, "12月1日（火）");
+  await e3.getByRole("button", { name: "保存する", exact: true }).click();
+  await expect.poll(() => mk.count("update")).toBe(3);
+  await expect.poll(() => mk.last("update")?.body).toEqual({ due_on: "2026-12-01" });
 });
 
 test("K1493-UI-008 名前が空／全角空白だけ →「名前を入れてください」・41 字 →「名前は 40 字までです」・説明 501 字 →「説明は 500 字までです」・aria-invalid・口を呼ばない／40 字・500 字ちょうどは保存できる", async ({
@@ -310,7 +317,7 @@ test("K1493-UI-010 「節目を足す」の小窓（名前・期日〔初めは�
   await expect(page.getByRole("status").filter({ hasText: "節目「4 月の新人の受け入れ」を足しました" })).toBeVisible();
 });
 
-test("K1493-UI-011 説明を空のまま足すと体に description が入らない／200 のときは「節目を足す」が押せない形（title「節目は 200 までです」）・口が 409 E-MIL-002 のときは小窓の中の赤字で閉じない", async ({
+test("K1493-UI-011 説明を空のまま足すと体に description が入らない／200 のときは「節目を足す」が押せない形（title「節目は 200 までです」）・口が 409 E-MIL-002 のときは小窓の中の赤字で閉じない／503・網の切れは小窓の中の赤い箱で閉じず中身が残る／二度押しでも口は 1 回", async ({
   page,
 }) => {
   const many: MileA[] = Array.from({ length: 200 }, (_, i) => ({
@@ -343,6 +350,22 @@ test("K1493-UI-011 説明を空のまま足すと体に description が入らな
   await expect(page.locator(DLG)).toHaveCount(1);
   await expect.poll(() => mk.count("create")).toBe(0);
   await expect.poll(() => mk2.count("create")).toBe(2);
+  // 503・網の切れは小窓の中の赤い箱（role=alert）で閉じず、入れた名前が残る
+  mk2.script("create", err(503, "E-PAGE-003"), "network");
+  await d.getByRole("button", { name: "足す", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-003"));
+  await expect(page.locator(DLG)).toHaveCount(1);
+  await expect(d.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("決算の確定");
+  await d.getByRole("button", { name: "足す", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-007"));
+  await expect(page.locator(DLG)).toHaveCount(1);
+  // 答えを待つ間は「足す」が押せない：二度押しでも口は 1 回
+  const go = mk2.hold("create");
+  await d.getByRole("button", { name: "足す", exact: true }).click();
+  await d.getByRole("button", { name: "足す", exact: true }).click({ force: true });
+  go();
+  await expect(page.locator(DLG)).toHaveCount(0);
+  await expect.poll(() => mk2.count("create")).toBe(5);
 });
 
 // ---------------------------------------------------------------- 消す
@@ -353,6 +376,8 @@ test("K1493-UI-012 使っていない節目を消す：確かめの小窓（「�
   await delBtn(page, "新年度の準備").click();
   const d = page.locator(DLG);
   await expect(d.getByRole("heading", { name: "節目「新年度の準備」を消す" })).toBeVisible();
+  await expect(d).toContainText("消した節目は元に戻せません。");
+  await expect(d).not.toContainText("チケットの記録には節目を替えたことが残ります");
   await expect(d.getByRole("radio")).toHaveCount(0);
   await expect(d.getByRole("combobox", { name: "移す先の節目" })).toHaveCount(0);
   await d.getByRole("button", { name: "やめる", exact: true }).click();
@@ -395,7 +420,7 @@ test("K1493-UI-014 使っている節目を、節目を外して消す：「節�
   await expect(d.getByRole("combobox", { name: "移す先の節目" })).toBeDisabled();
   await d.getByRole("button", { name: "14 件の節目を外して消す", exact: true }).click();
   await expect.poll(() => mk.count("remove")).toBe(1);
-  await expect.poll(() => mk.last("remove")).toMatchObject({ id: M_DEC, moveTo: null, clear: "1" });
+  await expect.poll(() => mk.last("remove")).toMatchObject({ id: M_DEC, moveTo: null, clear: "true" });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await open(page, [milestonesTaka()[0]!]);
   await delBtn(page, "12 月の締め").click();

@@ -160,6 +160,21 @@ const milestoneSet = (who: Person, ticket: string, p: object): Promise<Json> =>
     ]);
     return r.rows[0]!.v;
   });
+/** 錠を待っている接続が n 本になるまで待つ（固定の時間で待たない・10 秒で諦めて落とす） */
+async function waitLocked(n: number): Promise<void> {
+  for (let i = 0; i < 200; i += 1) {
+    const got = Number(
+      (
+        await f.admin.query<{ n: string }>(
+          "select count(*) as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+        )
+      ).rows[0]!.n,
+    );
+    if (got >= n) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`錠を待つ接続が ${n} 本にならない`);
+}
 async function failMilestoneUpdate(tenantId: string, fn: () => Promise<void>): Promise<void> {
   const name = `k1492_fail_${Math.random().toString(36).slice(2, 8)}`;
   await f.admin.query(
@@ -514,13 +529,56 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     expect(await ticketCount(w)).toBe(before);
   });
 
-  it("K1492-API-017 複製（duplicate_of・copy に fields）：元の節目が新しいチケットに入る／fields を写さないときは送った milestone_id（送らなければ節目なし）", async () => {
+  it("K1492-API-019 消すと同時に選ぶ：K-1491 の消す関数（節目の行を for update で先に押さえる）の取引の中で、詳細の口（updateTicket）と作る口（createTicket）がその節目を選ぶ → どちらも消す取引の確定を待って 404 E-PAGE-001（欄なし）。消した節目を指すチケットは 0・選ぶ側の更新の行も 0", async () => {
+    const w = await world();
+    await f.admin.query(
+      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id, scope_id) values ($1, $2, 'ticket_milestones', 'edit', null)",
+      [w.tenantId, w.boss.id],
+    );
+    const m = await addMile(w, "消える節目");
+    const t = await mk(w);
+    let pending: Promise<Response>[] = [];
+    await withTenant(f.pool, ctxOf(w.boss), async (cl) => {
+      const r = await cl.query<{ v: Json }>("select app.ticket_milestone_delete($1::uuid, null, false) as v", [m]);
+      expect(r.rows[0]!.v["error"], JSON.stringify(r.rows[0]!.v)).toBeUndefined();
+      pending = [
+        patch(w.sato, t.id, { milestone_id: m }),
+        f.req("POST", "/tickets", {
+          headers: w.sato.auth,
+          body: createBody(w, { assignee_member_id: w.sato.id, milestone_id: m }),
+        }),
+      ];
+      await waitLocked(2);
+    });
+    const [p, c] = await Promise.all(pending);
+    for (const [r, label] of [
+      [p, "詳細の口"],
+      [c, "作る口"],
+    ] as const) {
+      expect(r.status, `${label}: ${await r.clone().text()}`).toBe(404);
+      const j = await asJson(r);
+      expect(j["code"], label).toBe("E-PAGE-001");
+      noExtra(j);
+    }
+    expect(await mileOf(t.id)).toBeNull();
+    expect(await mileRows(t.id)).toHaveLength(0);
+    const n = (await f.admin.query<{ n: string }>("select count(*) as n from tickets where milestone_id = $1", [m]))
+      .rows[0]!.n;
+    expect(Number(n)).toBe(0);
+  });
+
+  it("K1492-API-017 複製（duplicate_of）：copy に fields なら元の節目が入る（別の節目を送っても元が勝つ・元が節目なしなら送っても節目なし）／fields を写さないときは送った milestone_id（送らなければ節目なし）", async () => {
     const w = await world();
     const a = await addMile(w, "12 月の締め");
     const b = await addMile(w, "保守契約の更新");
     const src = await madeId(await create(w, { milestone_id: a }));
+    const bare = await madeId(await create(w));
     const copied = await madeId(await create(w, { duplicate_of: src, copy: ["fields"] }));
     expect(await mileOf(copied)).toBe(a);
+    const srcWins = await madeId(await create(w, { duplicate_of: src, copy: ["fields"], milestone_id: b }));
+    expect(await mileOf(srcWins), "fields を写すと元の節目が勝つ").toBe(a);
+    const noneWins = await madeId(await create(w, { duplicate_of: bare, copy: ["fields"], milestone_id: b }));
+    expect(await mileOf(noneWins), "元が節目なしなら送っても節目なし").toBeNull();
     const own = await madeId(await create(w, { duplicate_of: src, copy: ["body"], milestone_id: b }));
     expect(await mileOf(own)).toBe(b);
     const plain = await madeId(await create(w, { duplicate_of: src, copy: ["body"] }));
@@ -537,16 +595,19 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     expect(block("TicketUpdateInput")).toMatch(/\bmilestone_id: z\.uuid\(\)\.nullable\(\)\.optional\(\)/);
     expect(block("TicketCreateInput")).toMatch(/\bmilestone_id: z\.uuid\(\)\.nullable\(\)\.optional\(\)/);
     expect(block("TicketDetail")).toMatch(/\bmilestone: /);
-    const piece = readFileSync(join(ROOT, "05_flow", "screen_api.d", "K-387.py"), "utf-8");
-    const upd = piece
-      .split("\n")
-      .find((l) => l.includes('"trigger"') && l.includes("段の id（stage_id）が指す段が無い"));
+    // 404 E-PAGE-001 の trigger は、その口の ERRORS_4XX の並び（"<口>": [ の行の後）で、code が E-PAGE-001 の行の次の trigger の行で引く（字の並びは他の葉が足すので目印にしない）
+    const trigger404 = (src: string, op: string): string | undefined => {
+      const lines = src.split("\n");
+      const head = lines.findIndex((l) => l.trim() === `"${op}": [`);
+      if (head < 0) return undefined;
+      const row = lines.findIndex((l, i) => i > head && l.includes('"code": "E-PAGE-001"'));
+      if (row < 0) return undefined;
+      return lines.find((l, i) => i >= row && l.includes('"trigger"'));
+    };
+    const upd = trigger404(readFileSync(join(ROOT, "05_flow", "screen_api.d", "K-387.py"), "utf-8"), "updateTicket");
     expect(upd, "updateTicket の 404 の trigger が在る").toBeTruthy();
     expect(upd).toContain("節目");
-    const main = readFileSync(join(ROOT, "05_flow", "screen_api.py"), "utf-8");
-    const crt = main
-      .split("\n")
-      .find((l) => l.includes('"trigger"') && l.includes("選んだ種別・担当者・知らせる人・親のチケット"));
+    const crt = trigger404(readFileSync(join(ROOT, "05_flow", "screen_api.py"), "utf-8"), "createTicket");
     expect(crt, "createTicket の 404 の trigger が在る").toBeTruthy();
     expect(crt).toContain("節目");
   });

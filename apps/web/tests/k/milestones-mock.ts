@@ -92,7 +92,7 @@ function answer(
       mk.rows = mk.rows
         .filter((r) => r.id !== id)
         .map((r) => (r.id === to ? { ...r, ticket_count: (r.ticket_count ?? 0) + n } : r));
-      return { status: 200, data: { id, moved: to ? n : 0, cleared: to ? 0 : n } };
+      return { status: 200, data: { id, moved: n } };
     }
     case "reorder": {
       const ids = (body["milestone_ids"] as string[]) ?? [];
