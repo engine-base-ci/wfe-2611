@@ -739,7 +739,7 @@ row(R["K60-UI-034"], async (page) => {
   const notice = page.getByRole("alert").filter({ hasText: "下書きを残せませんでした" });
   await expect(notice).toBeVisible();
   await expect(page.getByText(/書いたものは.*残っています/).first()).toBeVisible();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("残せない題名");
   fail = false;
   await closeKeep(page).click();
