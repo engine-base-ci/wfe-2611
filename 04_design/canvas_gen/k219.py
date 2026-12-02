@@ -224,7 +224,7 @@ BOARDS = {
 # 絵の持ち主は k257.py に移したが、見比べの 1 枚（K-219.html）の区画は残す（流し直しても見比べが変わらない・K-257）。並びは元の表の順
 MOVED = {
     "StBefore": ("StRunning", "states", "tickets", "帯・任せる前 ← チケットを作った直後", ("band-before", "band", "/tickets/{ticket}", "K-228", "band-running")),
-    "StConfirmDone": ("StRunning", "states", "tickets", "帯・完了の確かめ ← 実行が終わって承認待ちが無い", ("band-confirm-done", "band", "/tickets/{ticket}", "K-228", "band-running")),
+    "StConfirmDone": ("StRunning", "states", "tickets", "帯・完了の確かめ ← 実行が終わって承認待ちが無い", ("band-confirm-done", "band", "/tickets/{ticket}", "K-1377", "band-running")),
     "StDone": ("StRunning", "states", "tickets", "帯・完了 ← 完了にした", ("band-done", "band", "/tickets/{ticket}", "K-228", "band-running")),
     "StDelegated": ("StRunning", "states", "tickets", "帯・任せました（作る段） ← AI に任せるを押した", ("band-delegated", "band", "/tickets/{ticket}", "K-228", "band-running")),
     "StCompleteModal": ("StModal", "states", "tickets", "完了にするの小窓 ← 帯の完了にする", ("complete-modal", "dialog", "/tickets/{ticket}", "K-229", "approve-modal")),
