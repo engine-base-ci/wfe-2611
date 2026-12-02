@@ -31,8 +31,16 @@ const world = (prefix = "EG") => makeWorld(f, prefix);
 const make = (w: World, o: Parameters<typeof makeT>[2] = {}) => makeT(f, w, o);
 const L = (w: World, query: string) => listOk(f, w.me, query);
 const set = (s: string[]) => new Set(s);
-const prio = (id: string, priority: string, reason: string | null = null) =>
-  setCols(f, id, { priority, priority_reason: reason });
+/** チケットの優先度を直に入れる。入れる前に、その key が会社の生きた段に在ることを確かめる（優先度のマスタ〔K-1422〕が前提。
+ *  表が無い木〔実装の前〕では、この確かめが試験の本体で落ちる＝準備の誤りにしない。低などの新しい key を tickets の古い check に当てない） */
+async function prio(id: string, priority: string, reason: string | null = null): Promise<void> {
+  const live = await f.admin.query(
+    "select 1 from ticket_priorities p join tickets t on t.tenant_id = p.tenant_id where t.id = $1 and p.key = $2 and p.deleted_at is null",
+    [id, priority],
+  );
+  expect(live.rowCount, `会社に段 ${priority} が在る`).toBe(1);
+  await setCols(f, id, { priority, priority_reason: reason });
+}
 const addPrio = (w: World, key: string, name: string, deleted = false) =>
   f.admin.query(
     `insert into ticket_priorities (tenant_id, key, name, color_key, dir, reason_required, position, deleted_at)
