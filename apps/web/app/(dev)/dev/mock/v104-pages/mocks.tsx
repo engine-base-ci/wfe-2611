@@ -267,7 +267,6 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
               monthLabel="2026年 11月"
               span="月"
               basis="期限"
-              assignee="すべて"
               cells={[]}
               content={<LoadingBody shape="table" />}
             />
@@ -285,7 +284,6 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
               range={{ start: GANTT_START, end: new Date(GANTT_START.getTime() + 27 * DAY) }}
               today={GANTT_START}
               groupBy="親子"
-              assignee="すべて"
               noDateCount={0}
               content={<LoadingBody shape="table" />}
             />

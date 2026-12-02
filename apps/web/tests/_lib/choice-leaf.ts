@@ -36,7 +36,7 @@ export const LEAVES = [
   "K-1314",
   "K-1315",
   "K-1374",
-  // v1.0.4（K-1437・R5・D-128.194）：置き場 v104-controls と、知らせる人の候補（人の丸を含む字）の四角を測る
+  // v1.0.4（K-1437・R5・D-128.194）：v1.0.4 の下絵の置き場 5 つ（v104-*）と、知らせる人の候補（人の丸を含む字）の四角を測る
   "K-1437",
 ] as const;
 export type Leaf = (typeof LEAVES)[number];
@@ -63,7 +63,12 @@ export const MOCK_OWNERS: Record<string, Leaf> = {
   "f12-ops-setup": "K-1314",
   "f12-ops2": "K-1314",
   "f12-user": "K-1314",
+  // v1.0.4 の下絵の置き場は全部 K-1437 が測る（CS-D の決め 2026-12-02：置き場を運ぶ葉 K-1434・K-1410・K-1408・K-1401・K-1402 ほかに分けず 1 つの葉で）
   "v104-controls": "K-1437",
+  "v104-detail": "K-1437",
+  "v104-fold": "K-1437",
+  "v104-loading": "K-1437",
+  "v104-pages": "K-1437",
 };
 
 /**

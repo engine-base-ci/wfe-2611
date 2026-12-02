@@ -77,7 +77,7 @@ test("K1438-ST-002 概要の更新（F7 overview-data.ts）・お知らせ（F7 
 
 test("K1438-ST-003 本番の外枠（features/F4/create-ticket/ticket-shell.tsx）は口 getShell の member.id を Shell の member に渡す", () => {
   const src = strip(readFileSync(join(WEB, "features/F4/create-ticket/ticket-shell.tsx"), "utf8"));
-  expect(src).toMatch(/member=\{\{[^}]*\bid\b[^}]*\}\}/);
+  expect(src).toMatch(/member=\{\{[\s\S]*?\bid:\s*data\.member\.id\b[\s\S]*?\}\}/);
   expect(src).toMatch(/member\.id/);
 });
 
@@ -122,6 +122,8 @@ test("K1438-UI-002 本番の一覧 /tickets?view=all（幅 1440）：外枠の�
   });
   await open(page, "/tickets?view=all");
   await expect(rowsOf(page)).toHaveCount(3);
+  // 外枠の丸の id は一覧とは別の口 getShell の答えから来るので、答えが丸に映るのを待ってから読む
+  await expect(page.locator(".k-bar .k-me .k-avatar").first()).toHaveAttribute("data-f7-tone", personTone(ME));
   const me = await look(page.locator(".k-bar .k-me .k-avatar").first());
   expect(me.tone).toBe(personTone(ME));
   expect(me.bg).toBe(me.want);

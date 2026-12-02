@@ -226,6 +226,22 @@ test("K1440-UI-005 書く欄に Tab で来ても輪は出ない（本番・幅 1
   expect(found, "Tab で題名のほかの字の欄に来なかった").toBe(true);
 });
 
+test("K1440-UI-008 誤りの出ている欄に焦点（本番・幅 1440）：題名が空のまま「作る」を押すと題名の下に「題名を入れてください」が出て、題名の欄に焦点が移る。焦点の間に欄の上にポインタを置いても、縁の色は --k-error のまま（線の色に戻さない）・輪なし", async ({
+  page,
+}) => {
+  await openCreatePage(page);
+  await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important}" });
+  const error = await colorOf(page, "var(--k-error)");
+  await page.getByRole("button", { name: "作る", exact: true }).click();
+  await expect(page.getByText("題名を入れてください")).toBeVisible();
+  await expect(title(page)).toBeFocused();
+  await expect(title(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(title(page)).toHaveCSS("border-top-color", error);
+  await title(page).hover();
+  await expect(title(page)).toHaveCSS("border-top-color", error);
+  await expect(title(page)).toHaveCSS("outline-style", "none");
+});
+
 /** 本番の部品で描いた置き場の書く欄（探す欄・グループの人を探す欄・やり取りの書く欄・確認のコードの箱） */
 const PLACES = [
   { path: "/dev/mock/f10/lg-list", what: "探す欄（SearchField・.k-search-field）", min: 1 },

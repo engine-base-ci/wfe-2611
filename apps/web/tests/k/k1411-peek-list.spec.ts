@@ -126,7 +126,7 @@ test("K1411-UI-005 ① の「中央で開く」：② 中央の窓に替わり U
   await expectPeek(page, "center");
   await expectArrived(page, new RegExp(`${esc(ALL)}&open=EG-101&peek=center$`));
   await expect(title(page)).toHaveText("チケット 1");
-  expect(detailCalls(m, 1)).toBe(1);
+  await expect.poll(() => detailCalls(m, 1)).toBe(1);
   await expect(moveLink(page)).toHaveAttribute("href", `/tickets/${idOf(1)}`);
   await page.goBack();
   await expectArrived(page, new RegExp(`${esc(ALL)}$`));
@@ -208,7 +208,7 @@ test("K1411-UI-008 ① を開いたまま背の「題名か番号で絞る」に
   await open(page, ALL);
   await rowLink(page, 1).click();
   await expectPeek(page, "side");
-  const box = page.getByRole("textbox", { name: "題名か番号で絞る" });
+  const box = page.getByRole("searchbox", { name: "題名か番号で絞る" });
   await box.fill("チケット");
   await expect.poll(() => m.listCalls.some((q) => q.get("q") === "チケット")).toBe(true);
   await expectPeek(page, "side");
@@ -291,7 +291,7 @@ test("K1411-UI-011 ?open=EG-101 を直に開く（1440・375）：一覧の口�
     await expectArrived(page, new RegExp(`${esc(ALL)}&open=EG-101$`));
     await expectPeek(page, "side");
     await expect(title(page)).toHaveText("チケット 1");
-    expect(m.listCalls.some((q) => q.get("q") === "EG-101" && q.get("view") === "all")).toBe(true);
+    await expect.poll(() => m.listCalls.some((q) => q.get("q") === "EG-101" && q.get("view") === "all")).toBe(true);
     await closeBtn(page).click();
     await expectClosed(page);
     await expectArrived(page, new RegExp(`${esc(ALL)}$`));
@@ -484,9 +484,9 @@ test("K1411-UI-017 口の数：行を押して ① を開くと詳細の口 1 �
   await page.keyboard.press("Escape");
   await expectClosed(page);
   await expectArrived(page, new RegExp(`${esc(ALL)}$`));
-  expect(detailCalls(m, 1)).toBe(1);
-  expect(m.otherCalls.filter((c) => c === `GET /api/v1/tickets/${idOf(1)}/runs`)).toHaveLength(1);
-  expect(m.listCalls.length).toBe(lists);
+  await expect.poll(() => detailCalls(m, 1)).toBe(1);
+  await expect.poll(() => m.otherCalls.filter((c) => c === `GET /api/v1/tickets/${idOf(1)}/runs`)).toHaveLength(1);
+  await expect.poll(() => m.listCalls.length).toBe(lists);
 });
 
 test("K1411-UI-018 前の横の詳細の形は残っていない：幅 1200 で行を押しても本文は分かれず（data-split なし・aside「チケットの詳細」なし）、表は 9 列のまま、左のメニューは畳まない（data-railed なし）", async ({

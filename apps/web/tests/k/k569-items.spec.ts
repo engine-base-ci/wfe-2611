@@ -261,7 +261,7 @@ test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意して
   await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
 });
 
-test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限の行に渡したボタンが出て押すと印が出る・渡さない頁は日付の欄・節目は aria-disabled・押しても Enter でも選択肢も口も出ない", async ({
+test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限の行に渡したボタンが出て押すと印が出る・渡さない頁は日付の欄（v1.0.4 K-1443 から DateField）・節目は押せない（v1.0.4 K-1442 から KSelect の disabled）・押しても選択肢も口も出ない", async ({
   page,
 }) => {
   const m = await mockFields(page);
@@ -269,17 +269,18 @@ test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限�
   await expect(pairOf(page, "期限").getByRole("button", { name: "期限", exact: true })).toBeVisible();
   await pairOf(page, "期限").getByRole("button", { name: "期限", exact: true }).click();
   await expect(page.getByText("期限を渡した", { exact: true })).toBeVisible();
+  // v1.0.4 K-1442：節目は共通の選ぶ欄 KSelect の押せない形（引き金はネイティブの disabled・焦点が来ないので Enter は押せない）
   for (const n of ["節目"]) {
     const c = pairOf(page, n).getByRole("combobox", { name: n, exact: true });
-    await expect(c).toHaveAttribute("aria-disabled", "true");
+    await expect(c).toBeDisabled();
     await c.click({ force: true });
-    await c.press("Enter");
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   expect(m.writes).toEqual([]);
   await openHost(page, { mode: "create" });
-  await expect(pairOf(page, "期限").getByRole("textbox", { name: "期限", exact: true })).toBeVisible();
+  // v1.0.4 K-1443：差し込み口の無い期限の行は共通の日付の欄 DateField（引き金の名前は「期限 日付を選ぶ」）
+  await expect(pairOf(page, "期限").getByRole("button", { name: "期限 日付を選ぶ", exact: true })).toBeVisible();
   await expect(page.getByText("期限を渡した", { exact: true })).toHaveCount(0);
 });
 
@@ -328,7 +329,9 @@ test("K569-UI-013 用意してある行の既定の中身：状態は選ぶ欄�
   // 選んである選択肢には印 ✓ が中に出る（Base UI の ItemIndicator）ので、字は含むかで見る
   await expect(page.getByRole("option")).toHaveText([/未着手$/, /作業中$/]);
   await page.getByRole("option", { name: "作業中", exact: true }).click();
-  await expect(box(page, "開始日")).toHaveAttribute("type", "date");
+  // v1.0.4 K-1443：開始日は共通の日付の欄 DateField（素の日付の欄ではない）
+  await expect(pairOf(page, "開始日").locator(".k-datefield-trigger")).toBeVisible();
+  await expect(pairOf(page, "開始日").locator('input[type="date"]')).toHaveCount(0);
   await expect(pairOf(page, "予定時間").locator(".k-desc")).toHaveText(
     "このチケットにかかる見込みの時間です。例：1、0.25、36",
   );
@@ -337,11 +340,22 @@ test("K569-UI-013 用意してある行の既定の中身：状態は選ぶ欄�
   await expect(actual).toHaveValue("");
   await expect(pairOf(page, "実績時間").locator(".k-desc")).toHaveText("かかった作業時間です");
   await expect(pairOf(page, "親").getByRole("button")).toHaveCount(1);
-  await expect(grid(page).getByRole("combobox", { name: "節目", exact: true })).toHaveAttribute(
-    "title",
-    "まだ使えません",
-  );
-  await box(page, "開始日").fill("2026-12-01");
+  // v1.0.4 K-1442：節目は押せない KSelect を title「まだ使えません」の囲みに入れる
+  await expect(
+    pairOf(page, "節目")
+      .locator('[title="まだ使えません"]')
+      .filter({
+        has: grid(page).getByRole("combobox", { name: "節目", exact: true }),
+      }),
+  ).toHaveCount(1);
+  // v1.0.4 K-1443：開始日は日付の欄の早見「明日」を 1 回押して決める
+  await pairOf(page, "開始日").locator(".k-datefield-trigger").click();
+  await page
+    .locator(".k-datefield-pop")
+    .getByRole("group", { name: "すぐ決める" })
+    .getByRole("button", { name: /^明日 / })
+    .click();
+  await expect(page.locator(".k-datefield-pop")).toBeHidden();
   await box(page, "予定時間").fill("abc");
   await make(page).click();
   await expect(pairOf(page, "予定時間").locator(".k-err")).toHaveText("予定時間は数で入れてください");

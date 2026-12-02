@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { kList, kOptions, kPick, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, expectStageTones, field, mineBtn, opacityOf, stageChip, stages } from "./band-kit";
-import { KIND_QA, ME, STAGE_DOING, STAGE_DONE, SUZUKI, TASK, mockMine, queryOf } from "./f7-list-mock";
+import { KIND_QA, ME, SALES, STAGE_DOING, STAGE_DONE, SUZUKI, TASK, mockMine, queryOf } from "./f7-list-mock";
 import { WIDTHS, item, open, overflowX, rowsOf } from "./list-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -358,4 +358,100 @@ test("K1446-UI-018 幅 375：項目は 1 列に並び、選ぶ欄の左の端が
     xs.push(b!.x);
   }
   expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(1);
+});
+
+// ---------------------------------------------------------------- 選ぶ物に無い id・形の外の URL・見え方の切り替え
+const GONE_KIND = "66666666-0000-4000-8000-0000000000ff";
+const GONE_PERSON = "33333333-0000-4000-8000-0000000000ff";
+
+test("K1446-UI-019 選ぶ物に無い id（消した種別・抜けた人・前の保存した見方）：URL のまま口に送り（外さない）、選ぶ欄には「（見つからない種別）」「（見つからない人）」の顔で選んだ形に出す。一覧の最後の項目として外せ、外すと欄が消える", async ({
+  page,
+}) => {
+  const { m } = await setup(page, `${ALL}&kind_ids=${GONE_KIND}&assignee_ids=${SUZUKI},${GONE_PERSON}`);
+  await expect.poll(() => queryOf(m.listCalls[0] ?? new URLSearchParams())["kind_ids"]).toBe(GONE_KIND);
+  await expect.poll(() => listOf(last(m)["assignee_ids"])).toEqual(new Set([SUZUKI, GONE_PERSON]));
+  await expect(field(page, "種別")).toContainText("（見つからない種別）");
+  await expect(field(page, "担当者")).toContainText("（見つからない人）");
+  const kinds = await kOptions(page, field(page, "種別"));
+  expect(kinds[kinds.length - 1]).toBe("（見つからない種別）");
+  await kPickMany(page, field(page, "種別"), ["（見つからない種別）"]);
+  await expect.poll(() => last(m)["kind_ids"]).toBeUndefined();
+  await expectArrived(page, (u) => !u.searchParams.has("kind_ids"));
+});
+
+test("K1446-UI-020 人の名前が読めない（members が 503）：担当者の選ぶ欄は押せない形（disabled）で、URL に担当者があれば欄に「指定あり」。URL の assignee_ids は消さずに口へ送る。「自分だけ」は押せる", async ({
+  page,
+}) => {
+  const m = await mockMine(page);
+  await mockPriorities(page);
+  await page.route(/\/api\/v1\/members(\?|$)/, (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "unavailable", code: "E-PAGE-003" }),
+    }),
+  );
+  await open(page, `${ALL}&assignee_ids=${SUZUKI}`);
+  await expect(rowsOf(page)).toHaveCount(3);
+  await expect(field(page, "担当者")).toBeDisabled();
+  await expect(field(page, "担当者")).toContainText("指定あり");
+  await expect.poll(() => last(m)["assignee_ids"]).toBe(SUZUKI);
+  await expect(mineBtn(page)).toBeEnabled();
+});
+
+test("K1446-UI-021 形の外の URL（手で打った）：kind_ids の uuid でない要素・9 人の assignee_ids・大文字の priority・delegated=yes は、最初の口の前に落として 8 つまでにし（口は 422 にならない）、URL も同じ形に置き換える", async ({
+  page,
+}) => {
+  const nine = Array.from({ length: 9 }, (_, i) => `33333333-0000-4000-8000-${String(i).padStart(12, "0")}`);
+  const { m } = await setup(
+    page,
+    `${ALL}&kind_ids=not-a-uuid,${TASK}&assignee_ids=${nine.join(",")}&priority=HIGH,low&delegated=yes`,
+  );
+  const first = () => queryOf(m.listCalls[0] ?? new URLSearchParams());
+  await expect.poll(() => first()["kind_ids"]).toBe(TASK);
+  await expect.poll(() => listOf(first()["assignee_ids"]).size).toBe(8);
+  await expect.poll(() => first()["priority"]).toBe("low");
+  await expect.poll(() => first()["delegated"]).toBeUndefined();
+  await expectArrived(
+    page,
+    (u) =>
+      u.searchParams.get("kind_ids") === TASK &&
+      !u.searchParams.has("delegated") &&
+      u.searchParams.get("priority") === "low",
+  );
+  await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
+});
+
+test("K1446-UI-022 見え方を切り替えても帯の条件を引き継ぐ：グループの一覧で絞ると、タブ「カレンダー」「ガント」「一覧」の道に帯の欄（stage_id・done・kind_ids・assignee_ids・priority・delegated）と scope が付き（sort・parent は付かない）、押すと同じ欄で開く。「自分に関わるもの」「概要」の道には付かない", async ({
+  page,
+}) => {
+  await setup(page, `/tickets?view=all&scope=${SALES}&parent=none`);
+  await stageChip(page, "完了以外").click();
+  await kPickMany(page, field(page, "種別"), ["QA"]);
+  await mineBtn(page).click();
+  await expectArrived(page, (u) => u.searchParams.get("assignee_ids") === ME && u.searchParams.has("kind_ids"));
+  const tabs = page.getByRole("navigation", { name: "チケットの見え方" });
+  const hrefOf = async (name: string) =>
+    new URL((await tabs.getByRole("link", { name, exact: true }).getAttribute("href")) ?? "", "http://x");
+  for (const name of ["カレンダー", "ガント", "一覧"]) {
+    const u = await hrefOf(name);
+    expect(u.searchParams.get("scope"), name).toBe(SALES);
+    expect(u.searchParams.get("done"), name).toBe("false");
+    expect(u.searchParams.get("kind_ids"), name).toBe(KIND_QA);
+    expect(u.searchParams.get("assignee_ids"), name).toBe(ME);
+    expect(u.searchParams.has("parent"), name).toBe(false);
+  }
+  for (const name of ["自分に関わるもの", "概要"]) {
+    const u = await hrefOf(name);
+    expect(u.searchParams.has("kind_ids"), name).toBe(false);
+  }
+  await tabs.getByRole("link", { name: "カレンダー", exact: true }).click();
+  await expectArrived(
+    page,
+    (u) =>
+      u.searchParams.get("view") === "calendar" &&
+      u.searchParams.get("assignee_ids") === ME &&
+      u.searchParams.get("kind_ids") === KIND_QA,
+  );
+  await expect(stageChip(page, "完了以外")).toHaveAttribute("aria-pressed", "true");
 });

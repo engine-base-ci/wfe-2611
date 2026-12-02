@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gate, item, items, mockList, ok, open, rowsOf, type ListMock } from "./list-mock";
 import { mockMine } from "./f7-list-mock";
 
-const box = (page: Page) => page.getByRole("textbox", { name: "題名か番号で絞る" });
+const box = (page: Page) => page.getByRole("searchbox", { name: "題名か番号で絞る" });
 /** 答えの表の箱（ListTable の .k-list-scroll）。待つ間の印はここだけに付け、表の上の道具・札は薄くしない */
 const scroll = (page: Page) => page.locator(".k-list-panel .k-list-scroll");
 const opacity = (loc: Locator) => loc.evaluate((el) => Number(getComputedStyle(el).opacity));
