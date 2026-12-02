@@ -126,7 +126,8 @@ const basisLinesOf = (t: string) =>
   );
 const messagesOf = (t: string) =>
   k.q<{ author_member_id: string | null; body: string; kind: string }>(
-    "select author_member_id, body, kind from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
+    // K-1463：任せる・実行の終わりの段と旗の更新の行（引き金）は数えない。確認項目の行だけ
+    "select author_member_id, body, kind from ticket_messages where ticket_id = $1 and kind = 'change' and changes->0->>'field' = 'test_spec' order by created_at, id",
     [t],
   );
 const auditOf = (spec: string) =>

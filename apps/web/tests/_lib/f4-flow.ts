@@ -204,11 +204,14 @@ export type ChangeRow = {
   body: string;
   changes: { field: string; from?: unknown; to?: unknown; note?: string }[];
 };
-/** やり取りの更新の行（古い順）。文は画面が changes から作る（K-574）ので、ここでは鍵と値を見る */
+/** やり取りの更新の行（古い順）。文は画面が changes から作る（K-574）ので、ここでは鍵と値を見る。
+ *  作成・リンク・ゲストへの共有の行（K-1465・K-1466 の引き金が作ったとき・つないだときに足す）は数えない（前からの試験の数え方のまま） */
 export const changeRowsOf = (ticketId: string) =>
   admin<ChangeRow>(
     `select author_member_id, body, changes from ticket_messages
-      where ticket_id = $1 and kind = 'change' and deleted_at is null order by created_at, id`,
+      where ticket_id = $1 and kind = 'change' and deleted_at is null
+        and coalesce(changes->0->>'field', '') not in ('created', 'link', 'guest_share')
+      order by created_at, id`,
     [ticketId],
   );
 /** その人の受け箱の行（inapp）のうち、期限・優先度・親を担当者以外が変えたときの知らせの数（自分で変えたら 0・K-440） */
@@ -432,7 +435,13 @@ export const itemsTab = (page: Page): Locator =>
 export async function openTalk(page: Page): Promise<Locator> {
   await talkTab(page).click();
   await expect(talkTab(page)).toHaveAttribute("aria-current", "page");
-  const lines = panel(page).locator(".k-talk-line");
+  // 作成とリンクの行（K-1465・K-1466・字は K-1468）は前からの試験の並びに入れない
+  const lines = panel(page)
+    .locator(".k-talk-line")
+    .filter({
+      hasNotText:
+        /がチケットを作りました|を複製して作りました|とリンクしました|の派生元になりました|派生元を .+ にしました/,
+    });
   await expect(lines.first()).toBeVisible();
   return lines;
 }
