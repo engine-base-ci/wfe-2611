@@ -29,7 +29,7 @@ const asWho = <R>(w: World, who: { id: string }, fn: (c: PoolClient) => Promise<
   inCtx(h.f, { tenantId: w.co.tenantId, userId: who.id }, fn);
 
 describe("K-1464 担当・グループ・題名・種別の変更を更新の行に残す", () => {
-  it("K1464-DB-001 正常 × 引き継いでもらう（渡し pass）を相手が受ける（口 answerTicketHandover）：担当 高本 → 佐藤 の行が 1 つ（受けた佐藤・member・raw は人の id）。そのチケットの証跡 ticket.change が 1 つ（佐藤）", async () => {
+  it("K1464-DB-001 正常 × 引き継いでもらう（渡し pass）を相手が受ける（口 answerTicketHandover）：担当 高本 → 佐藤 の行が 1 つ（受けた佐藤・member・raw は人の id）。そのチケットを的にした佐藤の証跡が 1 つ以上（受ける口の証跡か ticket.change）", async () => {
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w);
@@ -46,10 +46,9 @@ describe("K-1464 担当・グループ・題名・種別の変更を更新の行
       raw_from: w.boss.id,
       raw_to: w.sato.id,
     });
-    const a = await ticketAudits(h.f, t.id);
-    expect(
-      a.some((x) => x.actor_member_id === w.sato.id && (x.payload["fields"] as string[]).includes("assignee")),
-    ).toBe(true);
+    // 証跡：受ける口がそのチケットを的にした証跡を同じ取引で書いていれば ticket.change は足さない（K-1462 の控え）。どちらでも、そのチケットを的にした佐藤の証跡が 1 つ以上
+    const a = await ticketAudits(h.f, t.id, null);
+    expect(a.some((x) => x.actor_member_id === w.sato.id)).toBe(true);
   });
 
   it("K1464-DB-002 正常 × 受けたときに子も切り替える（app.handover_apply_switch の children）：移った子と孫のそれぞれに担当の行（佐藤）。ほかの人の子・移らない子には行が無い", async () => {
