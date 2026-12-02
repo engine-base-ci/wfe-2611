@@ -464,7 +464,7 @@ test("K484-UI-017 一覧の右の詳細（layout side）には期限の ▾ も�
   );
   await openList(page, "/tickets?view=all");
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  const side = page.getByRole("complementary", { name: "チケットの詳細" });
+  const side = page.locator('[role="dialog"].k-peek');
   await expect(side).toContainText("チケット 1");
   await expect(side.getByRole("button", { name: "期限を変える", exact: true })).toHaveCount(0);
   await expect(side.getByRole("img", { name: "期限切れ", exact: true })).toHaveCount(0);

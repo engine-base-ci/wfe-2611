@@ -442,7 +442,7 @@ test("K392-UI-018 一覧の右に開く詳細（幅 1440・K-252）はパネル�
   await mockList(page);
   await openList(page, "/tickets");
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect(page.getByRole("complementary", { name: "チケットの詳細" })).toContainText("チケット 1");
+  await expect(page.locator('[role="dialog"].k-peek')).toContainText("チケット 1");
   await page.waitForLoadState("networkidle");
   expect(asked, `一覧の右の詳細 ${idOf(1)}`).toEqual([]);
 });

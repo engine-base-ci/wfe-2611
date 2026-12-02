@@ -925,7 +925,7 @@ test("K395-UI-026 一覧の右に開く詳細（幅 1440・K-252）× 保留・�
     });
   });
   await openList(page, "/tickets?view=all&open=EG-101");
-  const side = page.getByRole("complementary", { name: "チケットの詳細" });
+  const side = page.locator('[role="dialog"].k-peek');
   await expect(side.locator('[data-part="stage"]')).toHaveText("保留");
   await expect(side.getByRole("button", { name: /^状態：/ })).toHaveCount(0);
   await expect(side.locator(".k-band").filter({ hasText: "保留中です" })).toHaveCount(0);
