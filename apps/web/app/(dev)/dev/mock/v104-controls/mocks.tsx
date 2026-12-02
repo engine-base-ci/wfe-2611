@@ -9,6 +9,7 @@ import type { Theme } from "@/lib/theme";
 import { CreateMock } from "./create";
 import { ViewMock } from "./views";
 import { renderMembers } from "../f10/render-members";
+import { MilestonesMock } from "./milestones";
 import { PrioritiesMock } from "./priorities";
 import { MilestonesMock } from "./milestones";
 import { KSelectDemo } from "../../k/kselect/demo";

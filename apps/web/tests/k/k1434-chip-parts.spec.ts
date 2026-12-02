@@ -1,4 +1,4 @@
-// K-1434「v1.0.4 の部品：色の札と人の丸（components/k の tone.ts・chip.tsx・chip.css）と、下絵の置き場 /dev/mock/v104-controls（36 状態）を
+// K-1434「v1.0.4 の部品：色の札と人の丸（components/k の tone.ts・chip.tsx・chip.css）と、下絵の置き場 /dev/mock/v104-controls（42 状態）を
 //   本線に入れ、札と丸の値（角丸・余白・丸の大きさ）を正本のトークンに足す。メンバーの行の人の丸を人の色に」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。的：開発用の置き場 /dev/mock/v104-controls。部品は口を呼ばない。
 //   色の段の決め（何に・どの段）は tone.ts の 1 か所だけ（D-128.189・D-128.190）。画面に出す字と並びは下絵が正（写し .ticket-flow/out/v1.0.4/controls/shots/）。
@@ -53,11 +53,18 @@ const OWNER: Readonly<Record<string, string>> = {
   "raw-picks": "K-1445",
   "people-handover": "K-1486",
   "people-account": "K-1487",
+  // 節目（CS-H・PM の決め：登録の行は K-1442 が運ぶ・持ち主は各状態を mock: に持つ葉）
+  milestones: "K-1493",
+  "milestones-edit": "K-1493",
+  "milestones-delete": "K-1493",
+  "list-filter-milestone-open": "K-1495",
+  "gantt-milestones": "K-1496",
+  "overview-milestones": "K-1497",
 };
 const screenOf = (id: string): string =>
   id.startsWith("members") || id === "raw-picks"
     ? "members"
-    : id.startsWith("priorities")
+    : id.startsWith("priorities") || id.startsWith("milestones")
       ? "masters"
       : id === "people-account"
         ? "account"
@@ -100,7 +107,7 @@ const resolved = (page: Page, sel: string, v: string): Promise<string> =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K1434-MK-001 状態の並びは 36 件で、持ち主は切る段の表のとおり（ticket と leaf は同じ K-番号・重なり 0・screen は tickets／members／masters／account）", () => {
+test("K1434-MK-001 状態の並びは 42 件で（v1.0.4 の節目の 6 状態を足した・K-1442 が運ぶ）、持ち主は切る段の表のとおり（ticket と leaf は同じ K-番号・重なり 0・screen は tickets／members／masters／account）", () => {
   const src = readFileSync(join(MOCK, "mocks.tsx"), "utf8");
   const arr = /export const MOCKS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(src)?.[1] ?? "";
   const rows = [
@@ -184,7 +191,7 @@ test("K1434-TN-002 人の色：同じ id はいつも同じ段・段は 6 色（
 
 // ---- 描ける・はみ出さない ----
 
-test("K1434-UI-001 36 状態を幅 375・1440 で開く：どれも 200 で描け、横溢れ 0、口は 0 回。索引 /dev/mock/v104-controls は 36 の状態へのリンクを出す", async ({
+test("K1434-UI-001 42 状態を幅 375・1440 で開く：どれも 200 で描け、横溢れ 0、口は 0 回。索引 /dev/mock/v104-controls は 42 の状態へのリンクを出す", async ({
   page,
 }) => {
   test.setTimeout(180_000);

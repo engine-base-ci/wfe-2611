@@ -185,7 +185,7 @@ test("K1442-UI-006 「私が担当」：押すと担当者の欄が本人（高�
   await expect.poll(() => m.creates[0]?.assignee_member_id).toBe(PEOPLE[0].id);
 });
 
-test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマスタの 7 つ（本物の既定の並び：未着手・作業中・保留・確認中・承認待ち・実行中・完了）を色の札で並べ、既定はマスタの先頭（未着手）。作るときに選べない段（保留・確認中・承認待ち・実行中・完了）は押せない形（aria-disabled）。作業中を選んで作ると、作る口の stage_id は作業中の id（K-1488）", async ({
+test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマスタの 7 つ（本物の既定の並び：未着手・作業中・保留・確認中・承認待ち・実行中・完了）を色の札で並べ、既定はマスタの先頭（未着手）。作るときに選べない段（保留・確認中・承認待ち・実行中・完了）は押せない形（aria-disabled）。作業中を選んで作ると、作る口の stage_id は作業中の id（K-1488・送るのは人が選んだ段だけ。触らないときは UI-013）", async ({
   page,
 }) => {
   const m = await openV104Create(page);
@@ -229,13 +229,17 @@ test("K1442-UI-008 節目（下絵 create-milestone-open）：会社の節目 3 
   await expect.poll(() => m.creates[0]?.milestone_id).toBe(MILESTONES[1].id);
 });
 
-test("K1442-UI-013 節目を選ばずに作る・会社に節目が 0 件：節目を選ばなければ作る口の体に milestone_id は無い。節目が 0 件の会社（下絵 create-milestone-empty）では、節目の欄を開くと項目 0・空の知らせ「節目がありません」・一覧の足に「節目を作る」が出て、作るのは止まらない", async ({
+test("K1442-UI-013 状態と節目に触らずに作る・会社に節目が 0 件：状態にも節目にも触らなければ、作る口の体に stage_id も milestone_id も無い（送るのは人が選んだ段と節目だけ・D-128.213）。節目が 0 件の会社（下絵 create-milestone-empty）では、節目の欄を開くと項目 0・空の知らせ「節目がありません」・一覧の足に「節目を作る」が出て、作るのは止まらない", async ({
   page,
 }) => {
   const m = await openV104Create(page);
   await fillMin(page);
   await make(page).click();
-  await expect.poll(() => (m.creates[0] ? Object.keys(m.creates[0]).includes("milestone_id") : null)).toBe(false);
+  await expect
+    .poll(() =>
+      m.creates[0] ? Object.keys(m.creates[0]).filter((k) => k === "stage_id" || k === "milestone_id") : null,
+    )
+    .toEqual([]);
   await page.unrouteAll({ behavior: "ignoreErrors" });
   const m2 = await openV104Create(page, 1440, {}, 2, []);
   await pick(page, "節目").click();
@@ -281,9 +285,8 @@ test("K1442-UI-014 状態のマスタの口（listTicketStages）が 503：状�
   });
   await openCreate(page);
   await loaded(page);
-  const row = form(page)
-    .locator(".k-f4d-pair")
-    .filter({ has: pick(page, "状態") });
+  // K-1460 の後の作る面の属性の行（data-prop）
+  const row = form(page).locator('.k-prop-row[data-prop="stage"]');
   await expect(pick(page, "状態")).toBeDisabled();
   await expect(row).toContainText("状態を読めませんでした");
   await fillMin(page);
@@ -313,9 +316,7 @@ test("K1442-UI-015 節目の口（listTicketMilestones）が 503：節目の欄�
   });
   await openCreate(page);
   await loaded(page);
-  const row = form(page)
-    .locator(".k-f4d-pair")
-    .filter({ has: pick(page, "節目") });
+  const row = form(page).locator('.k-prop-row[data-prop="milestone"]');
   await expect(pick(page, "節目")).toBeDisabled();
   await expect(row).toContainText("節目を読めませんでした");
   await row.getByRole("button", { name: "もう一度読む", exact: true }).click();
@@ -359,18 +360,110 @@ test("K1442-UI-016 作る口が 409 E-CONF-040（書いている間に選んだ�
   await expect.poll(() => reads).toBe(2);
 });
 
-test("K1442-UI-018 下書きから開く：下書きは状態と節目を持たないので、状態はマスタの先頭（未着手）・節目は空（「選ぶ」）で開く（前の下書きの形のまま・決める人に聞くこと 1 の案 A）", async ({
+test("K1442-UI-018 下書きから開く：残した状態（作業中）と節目（保守契約の更新）が戻る（D-128.213・answer=f16048bff176）", async ({
   page,
 }) => {
   await mockCreate(page, {
-    drafts: [draftRow(D1, { title: "続き", priority: "mid", notify_member_ids: [], fields: {}, specs: [] })],
+    drafts: [
+      draftRow(D1, {
+        title: "続き",
+        stage_id: STAGES[1].id,
+        milestone_id: MILESTONES[1].id,
+        priority: "mid",
+        notify_member_ids: [],
+        fields: {},
+        specs: [],
+      }),
+    ],
   });
   await useV104Choices(page);
   await openDraft(page, D1);
   await loaded(page);
   await expect(form(page).getByRole("textbox", { name: "題名", exact: true })).toHaveValue("続き");
+  await expect(pick(page, "状態").locator(".k-chip")).toHaveText("作業中");
+  await expect(pick(page, "節目")).toContainText("保守契約の更新");
+  await expect(form(page).getByText(/消されたため、既定に戻しました/)).toHaveCount(0);
+});
+
+test("K1442-UI-019 下書きに残した状態と節目が開くまでに消されていた：状態はマスタの先頭（未着手）・節目は空（「選ぶ」）に戻し、欄の下に「選んでいた状態は消されたため、既定に戻しました」「選んでいた節目は消されたため、既定に戻しました」。そのまま作ると stage_id・milestone_id を送らない", async ({
+  page,
+}) => {
+  const m = await mockCreate(page, {
+    drafts: [
+      draftRow(D1, {
+        title: "続き",
+        stage_id: "55555555-0000-4000-8000-0000000000ff",
+        milestone_id: "66666666-0000-4000-8000-0000000000ff",
+        priority: "mid",
+        notify_member_ids: [],
+        fields: {},
+        specs: [],
+      }),
+    ],
+  });
+  await useV104Choices(page);
+  await openDraft(page, D1);
+  await loaded(page);
   await expect(pick(page, "状態").locator(".k-chip")).toHaveText("未着手");
   await expect(pick(page, "節目")).toContainText("選ぶ");
+  await expect(form(page).locator('.k-prop-row[data-prop="stage"]')).toContainText(
+    "選んでいた状態は消されたため、既定に戻しました",
+  );
+  await expect(form(page).locator('.k-prop-row[data-prop="milestone"]')).toContainText(
+    "選んでいた節目は消されたため、既定に戻しました",
+  );
+  await kPick(page, pick(page, "担当者"), /高本 聖斗/);
+  await pickDay(page, "due_on", jst(3));
+  await make(page).click();
+  await expect
+    .poll(() =>
+      m.creates[0] ? Object.keys(m.creates[0]).filter((k) => k === "stage_id" || k === "milestone_id") : null,
+    )
+    .toEqual([]);
+});
+
+test("K1442-UI-020 下書きのまま閉じる：選んだ状態（作業中）と節目（12 月の締め）を下書きの中身 stage_id・milestone_id に残す（K-1470 の saveDraft の体 { draft_id, body }）", async ({
+  page,
+}) => {
+  const m = await openV104Create(page);
+  await form(page).getByRole("textbox", { name: "題名", exact: true }).fill("残す");
+  await kPick(page, pick(page, "状態"), "作業中");
+  await kPick(page, pick(page, "節目"), /12 月の締め/);
+  await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
+  await expect
+    .poll(() => {
+      const b = m.draftSaves.find((x) => !x["discard"])?.["body"] as Record<string, unknown> | undefined;
+      return b ? [b["stage_id"], b["milestone_id"]] : null;
+    })
+    .toEqual([STAGES[1].id, MILESTONES[0].id]);
+});
+
+test("K1442-UI-021 節目を作れない役（メンバー・role_id staff）：節目の一覧の足に「節目を作る」が無い（作れる役＝チケットの設定を開ける管理者だけ・K-1493 と同じ見分け・D-128.213）。節目は選べる", async ({
+  page,
+}) => {
+  await mockCreate(page);
+  await useV104Choices(page);
+  await page.route(/\/api\/auth-ext\/me$/, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          member_id: PEOPLE[0].id,
+          tenant_id: "aaaaaaaa-0000-4000-8000-000000000001",
+          display_name: "高本 聖斗",
+          role_id: "staff",
+          scope_id: null,
+        },
+        meta: {},
+      }),
+    }),
+  );
+  await openCreate(page);
+  await loaded(page);
+  await pick(page, "節目").click();
+  await expect(kList(page).getByRole("option")).toHaveCount(3);
+  await expect(kList(page).getByRole("button", { name: "節目を作る", exact: true })).toHaveCount(0);
 });
 
 test("K1442-UI-009 必須が空のまま「作る」（下絵 create-errors）：グループ・種別・担当者の欄の下に「グループを選んでください」「種別を選んでください」「担当者を選んでください」、縁は正本 error の色。焦点は題名の欄（v1.0.4 K-1460 の属性の並びで、題名が最初の誤りの欄になる）。作る口は呼ばない", async ({

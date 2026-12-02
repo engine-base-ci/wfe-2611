@@ -66,7 +66,7 @@ export const GROUP_OPTIONS: KOption[] = [
   { value: "jd", label: "受託開発（JD）", look: { kind: "plain", name: "受託開発", sub: "JD" } },
 ];
 
-// 帯の選ぶ物（K-1446）。優先度は会社のマスタの既定の 3 段（K-1422）。節目は節目のマスタの見本の 3 つ（K-1495・D-128.212）
+// 帯の選ぶ物（K-1446）。優先度は会社のマスタの既定の 3 段（K-1422）。節目は節目のマスタの見本の 3 つ（K-1495・D-128.212・K-1442 が運ぶ・PM の決め）
 export const FILTER_CHOICES: FilterChoices = {
   me: ME,
   people: PEOPLE,
