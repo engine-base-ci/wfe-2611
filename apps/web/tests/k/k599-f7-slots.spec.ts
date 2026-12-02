@@ -93,13 +93,14 @@ test("K599-SL-002 区画のファイル 7 個が在り、2 つの入口のどれ
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-panel.tsx（DueSlot・「日付と時間」の区画に k-f7-due-anchor）・detail-head.tsx（MoreMenuSlot）・ticket-detail.tsx（DelegateBand に slot）・delegate-band.tsx（止まった箱ぜんたい＝RunBox と確認の結果の表を入れた k-check-stack を StoppedHandSlot が包み、ticket・run・delegate・onChanged を渡す）", () => {
+test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-props.tsx（DueSlot・属性の並びに k-f7-due-anchor・K-1454）・detail-head.tsx（MoreMenuSlot）・ticket-detail.tsx（DelegateBand に slot）・delegate-band.tsx（止まった箱ぜんたい＝RunBox と確認の結果の表を入れた k-check-stack を StoppedHandSlot が包み、ticket・run・delegate・onChanged を渡す）", () => {
   const want: [string, string[]][] = [
     [
       "features/F4/create-ticket/ticket-shell.tsx",
       ["useNoticeSlot(", "useSearchSlot(", "<F7.NoticeSlot", "<F7.SearchSlot", "belowGroups={", "<F7.SavedViewSlot"],
     ],
-    ["features/F4/create-ticket/detail-panel.tsx", ["<F7.DueSlot", "k-f7-due-anchor"]],
+    // K-1454：期限の行と小窓の重ね先の印は、題名の下の属性の並び（detail-props.tsx）へ移った
+    ["features/F4/create-ticket/detail-props.tsx", ["<F7.DueSlot", "k-f7-due-anchor"]],
     ["features/F4/create-ticket/detail-head.tsx", ["<F7.MoreMenuSlot"]],
     ["features/F4/create-ticket/ticket-detail.tsx", ["slot={st}"]],
     ["features/F5/delegate/delegate-band.tsx", ["<F7.StoppedHandSlot", "ticket={slot}", "run={run}", "delegate={{"]],
@@ -239,7 +240,7 @@ test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の「
   }
   if (!ready("due/due-slot") && !ready("delete/more-menu-slot"))
     await expect(page.locator('[role="dialog"], [role="alertdialog"], [role="menu"]')).toHaveCount(0);
-  await expect(page.locator("section.k-detail-panel-sec.k-f7-due-anchor")).toHaveAccessibleName("日付と時間");
+  await expect(page.locator("section.k-props.k-f7-due-anchor")).toHaveAccessibleName("属性"); // K-1454
   expect(hits, hits.join("\n")).toEqual([]);
 });
 

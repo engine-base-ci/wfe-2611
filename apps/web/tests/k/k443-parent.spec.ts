@@ -60,19 +60,14 @@ const copyBox = (p: Page) => dlg(p).getByRole("checkbox", { name: "親の担当�
 const entryBtn = (p: Page) => p.locator(".k-f4d-parent").getByRole("button", { name: ENTRY, exact: true });
 const chip = (p: Page) => p.locator(".k-f4d-parent .k-f4-par-chip");
 const createRow = (p: Page) =>
-  p
-    .getByRole("group", { name: "項目", exact: true })
-    .locator(".k-f4d-pair")
-    .filter({ has: p.locator(".k-f4d-name", { hasText: /^親$/ }) });
+  // 作る面の属性の並びの「親」の行（K-1460 で替えた・K-1454 の当て所）
+  p.locator('section.k-props .k-prop-row[data-prop="parent"]');
 const rowEntry = (p: Page) => createRow(p).getByRole("button", { name: ENTRY, exact: true });
 const rowChip = (p: Page) => createRow(p).locator(".k-f4-par-chip");
 const makeBtn = (p: Page) => p.getByRole("button", { name: "作る", exact: true });
 const assignee = (p: Page) => p.getByRole("combobox", { name: "担当者" });
-/** 詳細の右のパネルの「親」の行（K-1153 の形：dt が名前の .k-detail-field） */
-const panelRow = (p: Page) =>
-  p
-    .locator('aside[aria-label="チケットのパネル"] .k-detail-field')
-    .filter({ has: p.locator("dt", { hasText: /^親$/ }) });
+/** 詳細の属性の並びの「親」の行（K-1454 の当て所・右のパネルの .k-detail-field は無くなった・K-1460 で替えた） */
+const panelRow = (p: Page) => p.locator('section.k-props .k-prop-row[data-prop="parent"]');
 
 /** 作る面を下書きから開く（K-1470：続きは /tickets?new=1&draft=<id> で開いたときだけ。下書きの値で開くための準備） */
 const DRAFT_ID = "0193c5a0-0000-7000-8000-00000000c4d0";

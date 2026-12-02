@@ -359,7 +359,14 @@ row(R["K60-UI-000"], async (page) => {
   //   作り方の 3 つ（.k-create-how・K-442／K-767／複製）・親の入口（.k-f4d-parent・K-443）・本文の箱の中（section.k-f4d-box：
   //   本文の道具は K-567・ひな形を消すは K-442・つながりは K-580・項目の表は K-569・確認項目は K-450）
   const owned = new Set<string>();
-  for (const sel of [".k-create-how", ".k-f4d-parent", "section.k-f4d-box"])
+  //   K-1460 で項目の表は本文の箱の外（題名の下の属性の並び section.k-props）に、確認項目は本文の列（section.k-detail-specs）に移った（受け持ちは K-569・K-450・K-1460）
+  for (const sel of [
+    ".k-create-how",
+    ".k-f4d-parent",
+    "section.k-f4d-box",
+    "section.k-props",
+    "section.k-detail-specs",
+  ])
     for (const c of await controlsOf(page, sel)) owned.add(`（${c.role}）「${c.name}」`);
   const missing = (await missingRows(page, ROWS, "[data-ticket-shell]")).filter(
     (x) => !generated.has(/「(.+)」/.exec(x)?.[1] ?? "") && !owned.has(x),

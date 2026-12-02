@@ -75,7 +75,7 @@ const DRIVE: Record<string, (page: Page, w: number) => Promise<void>> = {
 for (const [id, drive] of Object.entries(DRIVE)) {
   for (const w of MATCH_WIDTHS) {
     if (id === "talk-narrow" && w === 1440) continue; // 飛び先は 1023 以下だけ（1440 は K392-UI-017 が「出ない」を見る）
-    test(`K392-UI-001 ${id} 幅 ${w}：パネルのタブ・絞り込み・並び・前の書き込みを見る・日付の区切り・書き込み・変更の 1 行・AI の実行・新しい印・空・読めない・飛び先の値がモックと同じ`, async ({
+    test(`K392-UI-001 ${id} 幅 ${w}：絞り込み・並び・前の書き込みを見る・日付の区切り・書き込み・変更の 1 行・AI の実行・新しい印・空・読めない・飛び先の値がモックと同じ`, async ({
       browser,
     }) => {
       const { rows, bad } = await matchMock(browser, id, w, (page) => drive(page, w), {
@@ -83,7 +83,8 @@ for (const [id, drive] of Object.entries(DRIVE)) {
         base: MOCK_BASE,
         // 書く欄（K-393）・メニューの開く印（K-394）は別の葉が比べる
       });
-      expect(new Set(rows.map((r) => r.part)), "パネルのタブで比べた").toContain("talk-tabs");
+      // K-1454：タブの組（talk-tabs）は外した（本番は 2 つ・下絵 f6 は 3 つ）。やり取りの中身の値で比べたことを見る
+      expect(rows.length, "比べた値が 0 件").toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
     });
   }
@@ -142,9 +143,10 @@ test("K392-UI-003 タブ「やり取り」を押す：古い順に 日付の区�
   await expect(postOf(page, "佐藤 花子", "10:41").locator(".k-talk-changes li")).toHaveText(["状態：作業中 → 保留"]);
   // 並びは古い順：最後が佐藤（新しい物がいちばん下）
   await expect(articles(page).last()).toHaveAttribute("aria-label", "佐藤 花子 10:41");
-  await tabs(page).getByRole("button", { name: "項目", exact: true }).click();
-  await expect(panel(page).getByRole("region", { name: "担当" })).toBeVisible();
-  await expect(feed(page)).toHaveCount(0);
+  // K-1454（v1.0.4）：パネルのタブは「やり取り」「<名>のAI」の 2 つ。項目は題名の下の属性の並び（region「属性」）でいつも見える
+  await expect(tabs(page).getByRole("button", { name: "項目", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "属性", exact: true })).toBeVisible();
+  await expect(feed(page)).toBeVisible();
 });
 
 test("K392-UI-004 新しい印：最後に開いた時刻より後のほかの人の書き込みに「新しい」。タブを開いたら最後に開いた時刻を書く口（POST /tickets/:id/timeline/seen・seen_at＝いちばん新しい行の時刻）をちょうど 1 回。開いている間は印と数を消さない", async ({
@@ -159,7 +161,8 @@ test("K392-UI-004 新しい印：最後に開いた時刻より後のほかの�
   await expect(postOf(page, "佐藤 花子", "10:41").locator(".k-talk-new")).toHaveText("新しい");
   await expect(postOf(page, "鈴木 一郎", "10:20").locator(".k-talk-new")).toHaveCount(0);
   await expect(talkTab(page).locator(".k-talk-count")).toHaveText("1");
-  await tabs(page).getByRole("button", { name: "項目", exact: true }).click();
+  // K-1454：ほかのタブ（「項目」は無くなったので AI のタブ）へ替えて戻っても、最後に開いた時刻は書き直さない
+  await tabs(page).getByRole("button", { name: /のAI$/ }).click();
   await talkTab(page).click();
   await expect(feed(page)).toBeVisible();
   await expect.poll(() => t.seen, "1 回開いた画面では 1 回だけ").toBe(1);

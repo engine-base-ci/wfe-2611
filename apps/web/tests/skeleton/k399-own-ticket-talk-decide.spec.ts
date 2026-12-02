@@ -40,7 +40,8 @@ const SECTIONS = {
 } as const;
 
 // ---------------------------------------------------------------- 道具（この試験の中だけ）
-const meta = (page: Page) => page.locator(".k-detail-meta");
+// K-1454（v1.0.4）：段の札は題名の下の属性の「状態」の行へ移った（メニューは前のまま）
+const meta = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="stage"]');
 const stageBtn = (page: Page) => meta(page).getByRole("button", { name: /^状態：/ });
 const stagePart = (page: Page) => meta(page).locator('[data-part="stage"]');
 const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
@@ -200,8 +201,8 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     );
     expect(decs).toEqual([{ text: "宛名は経理部 山田様", source_message_id: post!.id, decided_by: me.memberId }]);
     await expect(panel(page)).toContainText(MSG.decisionLine);
-    // 元の書き込みへ戻る（区画のリンク → やり取りのタブのその書き込み）
-    await tab(page, /^項目/).click();
+    // 元の書き込みへ戻る（区画のリンク → やり取りのタブのその書き込み）。K-1454：パネルのタブは「やり取り」「<名>のAI」だけ（項目は題名の下）
+    await tab(page, /のAI$/).click();
     await logSec(page)
       .locator(".k-dec-item")
       .first()
@@ -212,16 +213,13 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
   });
 
   test("K399-T1-004 実績を 1 時間にする：「1 時間」・DB の actual_minutes が 60・やり取りに実績の 1 行", async () => {
-    await tab(page, /^項目/).click();
-    const actual = panel(page)
-      .getByRole("region", { name: "日付と時間" })
-      .locator(".k-detail-field")
-      .filter({ hasText: "実績" })
-      .locator("dd");
+    // K-1454：実績時間は右のパネルの「項目」タブから題名の下の属性の並びへ移った
+    const props = page.locator("section.k-props");
+    const actual = props.locator('.k-prop-row[data-prop="actual"] .k-prop-value');
     await actual.getByRole("button", { name: "直す" }).click();
-    await panel(page).getByRole("textbox", { name: "時間", exact: true }).fill("1");
-    await panel(page).getByRole("textbox", { name: "分", exact: true }).fill("0");
-    await panel(page).getByRole("button", { name: "保存" }).click();
+    await props.getByRole("textbox", { name: "時間", exact: true }).fill("1");
+    await props.getByRole("textbox", { name: "分", exact: true }).fill("0");
+    await props.getByRole("button", { name: "保存" }).click();
     await expect(actual.locator(".k-prog-time")).toContainText("1 時間");
     const [row] = await admin<{ m: number }>("select actual_minutes as m from tickets where id = $1", [t]);
     expect(row!.m).toBe(60);

@@ -544,7 +544,7 @@ describe("K-440 優先度・親", () => {
     expect((await lines(t.id)).length).toBe(2);
   });
 
-  it("K440-API-016 担当者・番号・題名・完了の時刻など組に無い欄を一緒に送る → 422・E-VAL-018・欄ごと・優先度も変わらない", async () => {
+  it("K440-API-016 担当者・番号・完了の時刻など組に無い欄（題名は K-1456 の組）を一緒に送る → 422・E-VAL-018・欄ごと・優先度も変わらない", async () => {
     const w = await world();
     const t = await mk(w, w.g1);
     const r = await patch(w.boss, t.id, {
@@ -552,13 +552,12 @@ describe("K-440 優先度・親", () => {
       priority_reason: "理由",
       assignee_member_id: w.e1.id,
       number: "ZZ-1",
-      title: "別の題名",
       completed_at: "2026-01-01T00:00:00Z",
     });
     const text = await r.text();
     expect(r.status, text).toBe(422);
     expect((JSON.parse(text) as Json)["code"]).toBe("E-VAL-018");
-    for (const k of ["assignee_member_id", "number", "title", "completed_at"]) expect(text, k).toContain(k);
+    for (const k of ["assignee_member_id", "number", "completed_at"]) expect(text, k).toContain(k);
     expect(text).not.toContain("priority_reason");
     expect(await row(t.id)).toMatchObject({ priority: "mid", priority_reason: null, assignee_member_id: null });
   });

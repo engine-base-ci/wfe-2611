@@ -135,7 +135,7 @@ test.describe("本物の作る画面", () => {
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(1);
     await expect.poll(() => m.creates[0]).toMatchObject({ priority: "p-top" });
-    await expect.poll(() => m.creates[0] !== undefined && !("priority_reason" in m.creates[0]!)).toBe(true);
+    await expect.poll(() => "priority_reason" in (m.creates[0] ?? {})).toBe(false);
     await page.goto("/tickets?new=1");
     await loaded(page);
     await fillRequired(page, "要確認で作る");
@@ -157,7 +157,7 @@ test.describe("本物の作る画面", () => {
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(3);
     await expect.poll(() => m.creates[2]).toMatchObject({ priority: "p-top" });
-    await expect.poll(() => m.creates[2] !== undefined && !("priority_reason" in m.creates[2]!)).toBe(true);
+    await expect.poll(() => "priority_reason" in (m.creates[2] ?? {})).toBe(false);
   });
   test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：下書きから開くと（K-1470 の道 ?draft=）作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の 422（欄 priority）は優先度の欄の下に文が出る", async ({
     page,
@@ -185,7 +185,8 @@ test.describe("本物の作る画面", () => {
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(1);
     await expect.poll(() => m.creates[0]).toMatchObject({ priority: "mid" });
-    await expect(grid(page).locator(".k-f4d-pair", { hasText: "優先度" }).first()).toContainText(
+    // K-1460（v1.0.4・R15）：作る画面の項目は属性の並び（section.k-props の .k-prop-row[data-prop]）。K-1454 が当て所を替えた
+    await expect(page.locator('section.k-props .k-prop-row[data-prop="priority"]')).toContainText(
       "優先度は、チケットの設定にある段から選んでください",
     );
   });
@@ -198,9 +199,8 @@ test.describe("本物の作る画面", () => {
     await page.getByRole("option", { name: "最優先" }).click();
     await make(page).click();
     await settledDetail(page);
-    const face = page
-      .getByRole("complementary", { name: "チケットのパネル" })
-      .locator(".k-face", { hasText: "最優先" });
+    // K-1454（v1.0.4）：優先度は右のパネルから題名の下の属性の並び（.k-prop-row[data-prop="priority"]）へ移った
+    const face = page.locator('section.k-props .k-prop-row[data-prop="priority"] .k-face', { hasText: "最優先" });
     await expect(face).toBeVisible();
     await expect(face).toHaveAttribute("data-f7-tone", "plum");
   });
@@ -222,7 +222,8 @@ test.describe("本物の作る画面", () => {
       await page.reload();
       await settledDetail(page);
       await expect.poll(() => mk.count("list")).toBeGreaterThan(0);
-      const panel = page.getByRole("complementary", { name: "チケットのパネル" });
+      // K-1454：優先度は題名の下の属性の並びの行
+      const panel = page.locator('section.k-props .k-prop-row[data-prop="priority"]');
       if (want) await expect(panel.locator(".k-face", { hasText: want })).toBeVisible();
       else await expect(panel.locator(".k-face", { hasText: "最優先" })).toHaveCount(0);
     }

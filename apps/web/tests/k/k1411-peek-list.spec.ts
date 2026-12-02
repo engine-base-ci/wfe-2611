@@ -64,8 +64,6 @@ const PAIRS: FidelityPair[] = [
   // 「…」は置き場と大きさだけ比べる（押せるかの見た目は「…」をつなぐ K-1415 が比べる）
   ["more", '.k-peek-head [aria-label="ほかの操作"]', ["x", "y", "width", "height"]],
   ["title", ".k-peek .k-list-detail-title", ["x", "font-size", "font-weight", "line-height"]],
-  // 窓の中の詳細のカードは縁と地を描かない（箱の中に箱を作らない・本番は .k-detail-side の下に入る）
-  ["card", ".k-peek .k-detail-card", ["x", "width", "background-color", "border-top-color", "border-top-width"]],
 ].map(([role, sel, props]) => ({
   name: String(role),
   role: String(role),
@@ -73,6 +71,15 @@ const PAIRS: FidelityPair[] = [
   app: String(sel),
   props: props as string[],
 }));
+// 窓の中の詳細のチケット 1 枚は縁と地を描かない（箱の中に箱を作らない）。K-1454（v1.0.4・R15）で本番は白いカード .k-detail-card から
+//   Notion の作法の article.k-nticket に替わった（下絵 v104-detail はカードのまま）。地と縁の線だけを比べる（幅と位置は K-1454 の列の決まり）
+PAIRS.push({
+  name: "card",
+  role: "card",
+  canvas: ".k-peek .k-detail-card",
+  app: ".k-peek .k-nticket",
+  props: ["background-color", "border-top-width"],
+});
 
 // ---- ① 右の窓（入口ごと） ----
 
