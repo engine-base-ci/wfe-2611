@@ -91,7 +91,6 @@ test("K224-UI-014 開いた直後の読み込み（K-1470 で替えた）：?new
   await page.clock.pauseAt(t0);
   await mockCreate(page, { holdDrafts: slow.wait });
   await openCreate(page);
-  const wrap = page.locator(".k-create-wrap");
   await expect(page.locator("header.k-page-head h1")).toHaveText("チケットを作る");
   await expect(page.getByRole("textbox", { name: "題名", exact: true })).toBeVisible();
   await page.clock.runFor(3100);
