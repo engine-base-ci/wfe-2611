@@ -30,8 +30,14 @@ const GANTT_TOOLS = ["今日", "前へ", "次へ"] as const;
 /** ガントの選ぶ箱（label の字） */
 const GANTT_PICKS = ["まとめ方", "担当者"] as const;
 const calButton = (page: Page, name: string) => calTools(page).getByRole("button", { name, exact: true });
-const calPick = (page: Page, name: string) => calTools(page).locator("label", { hasText: name }).locator("select");
-const ganttPick = (page: Page, name: string) => ganttTools(page).locator("label", { hasText: name }).locator("select");
+const calPick = (page: Page, name: string) =>
+  calTools(page)
+    .locator("label", { hasText: new RegExp(`^\\s*${name}`) })
+    .locator("select");
+const ganttPick = (page: Page, name: string) =>
+  ganttTools(page)
+    .locator("label", { hasText: new RegExp(`^\\s*${name}`) })
+    .locator("select");
 /** 読み込み中に押す札（done.tsx の FILTERS の 2 つ目・DONE_ROWS に 2 行ある種類） */
 const PICK = { kind: "ran", label: "実行した" } as const;
 /** 行の中の棒の最小の幅（skeleton.css の min-width＝--k-s-sm）。これより大きければ親の幅に頼らず長さを持つ */
@@ -245,13 +251,13 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
     await expect.poll(() => act.count()).toBeGreaterThan(0);
     const pick = doneChips(page).getByRole("button", { name: PICK.label, exact: true });
     const period = main(page).getByRole("button", { name: "期間：この 1 週間 ▾", exact: true });
-    await expect(pick).toBeDisabled();
-    await expect(period).toBeDisabled();
+    await expect(pick).toHaveJSProperty("disabled", true);
+    await expect(period).toHaveJSProperty("disabled", true);
     // ネイティブの disabled は押しても click が出ない。押す操作そのものを試し、答えの後の決まった時点で道と問い合わせを見る
     await pick.click({ force: true });
     act.release();
-    await expect(pick).toBeEnabled();
-    await expect(period).toBeEnabled();
+    await expect(pick).toHaveJSProperty("disabled", false);
+    await expect(period).toHaveJSProperty("disabled", false);
     await expect(loadingBody(page)).toHaveCount(0);
     await expect(doneChips(page).getByRole("button", { name: "すべて", exact: true })).toHaveAttribute(
       "aria-pressed",
@@ -284,15 +290,15 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
       await expect(calTools(page).getByRole("button", { name, exact: true }), name).toBeVisible();
     await expect(page.locator("table.k-f7-calendar-table")).toHaveCount(0);
     await expect(boxes(page)).toHaveCount(1);
-    for (const name of CAL_TOOLS) await expect(calButton(page, name), name).toBeDisabled();
-    for (const name of CAL_PICKS) await expect(calPick(page, name), name).toBeDisabled();
+    for (const name of CAL_TOOLS) await expect(calButton(page, name), name).toHaveJSProperty("disabled", true);
+    for (const name of CAL_PICKS) await expect(calPick(page, name), name).toHaveJSProperty("disabled", true);
     await calButton(page, "次の月").click({ force: true });
     l.release();
     await expect(page.getByRole("table", { name: monthText(), exact: true })).toBeVisible();
     await expect(loadingBody(page)).toHaveCount(0);
     await expect(calTools(page).locator("b")).toHaveText(monthText());
-    for (const name of CAL_TOOLS) await expect(calButton(page, name), name).toBeEnabled();
-    for (const name of CAL_PICKS) await expect(calPick(page, name), name).toBeEnabled();
+    for (const name of CAL_TOOLS) await expect(calButton(page, name), name).toHaveJSProperty("disabled", false);
+    for (const name of CAL_PICKS) await expect(calPick(page, name), name).toHaveJSProperty("disabled", false);
     await calTools(page).getByRole("button", { name: "次の月", exact: true }).click();
     await expect(calTools(page).locator("b")).toHaveText(monthText(1));
   });
@@ -308,7 +314,7 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
     await expect(ganttTools(page).getByRole("group", { name: "目盛り", exact: true })).toBeVisible();
     const noDate = ganttTools(page).getByRole("button", { name: /^開始・期限が無い/ });
     await expect(noDate).toHaveText("開始・期限が無い");
-    await expect(noDate).toBeDisabled();
+    await expect(noDate).toHaveJSProperty("disabled", true);
     await expect(boxes(page)).toHaveCount(1);
     await expect(page.locator(".wx-bar")).toHaveCount(0);
     const nav = GANTT_TOOLS.map((name) => ganttTools(page).getByRole("button", { name, exact: true }));
@@ -316,10 +322,10 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
     const scale = ganttTools(page).getByRole("group", { name: "目盛り", exact: true }).getByRole("button");
     expect(await scale.count()).toBeGreaterThan(0);
     const all = [...nav, ...picks, ...(await scale.all())];
-    for (const b of all) await expect(b).toBeDisabled();
+    for (const b of all) await expect(b).toHaveJSProperty("disabled", true);
     l.release();
     await expect(loadingBody(page)).toHaveCount(0);
-    for (const b of all) await expect(b).toBeEnabled();
+    for (const b of all) await expect(b).toHaveJSProperty("disabled", false);
   });
 
   test("K1406-UI-010 概要で概要の口を待つ間：一覧の見出しと見え方のタブは出たまま、棒の箱 3。答え（503）で読めない旨・棒 0", async ({
