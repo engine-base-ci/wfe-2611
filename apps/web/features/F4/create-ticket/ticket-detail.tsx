@@ -28,6 +28,7 @@ import * as F8 from "@/features/F8/handover/detail-slots";
 import { SpecAddOnly } from "@/features/F4/specs/spec-add-only";
 import { useOpenAddSignal } from "@/features/F4/specs/use-open-add-signal";
 import { BodyBlock, ResultBlocks } from "./detail-body";
+import { watchRun, type RunSeen } from "./run-watch";
 import { CompleteActSlot, DelegateActSlot, LinksEntry, type ActsProps } from "./detail-entry-slots";
 import type { Detail } from "./detail-types";
 import { DetailMeta, DetailTitle, StagePill } from "./detail-head";
@@ -189,14 +190,20 @@ function DetailView({
     moveFocus.current = true;
     setPanelOpen(open);
   };
-  // 動いていた実行が終わった・止まった読み直しで、チケットの詳細（段・can.delegate・成果物の区画）も読み直す（K62-UI-029・030・G-12）
+  // 動いていた実行が終わった・止まった、または前に見た実行と違う実行が終わった形で初めて見えたら、チケットの詳細
+  //   （段・can.delegate・成果物の区画）も読み直す（K62-UI-029・030・G-12・K-1377）。決めは run-watch.ts の watchRun。
+  //   見るのは実行の様子が分かった時か今の実行が見えている時だけ（一覧に出る前の実行を待っている間を「実行が無い」と数えない）。
+  //   runId は実行の id（引数の id はチケットの id で、依存に入れると id だけが替わる形で見張りが走らない）
+  const runId = runs.current?.id ?? null;
   const status = runs.current?.status ?? null;
-  const prevStatus = useRef<string | null>(null);
+  const watched = runs.known || runs.current !== null;
+  const prevRun = useRef<RunSeen | null>(null);
   useEffect(() => {
-    const was = prevStatus.current;
-    prevStatus.current = status;
-    if (was && ACTIVE.has(was) && status && !ACTIVE.has(status)) void reload();
-  }, [status, reload]);
+    if (!watched) return;
+    const r = watchRun(prevRun.current, { id: runId, status }, (s) => ACTIVE.has(s));
+    prevRun.current = r.next;
+    if (r.reload) void reload();
+  }, [watched, runId, status, reload]);
   const t = d.ticket;
   // 確認項目を足す小窓（合図で開く・閉じたら降ろす・K571-UI-028）
   const [addOpen, setAddOpen] = useState(false);
