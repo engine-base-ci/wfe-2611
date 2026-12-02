@@ -28,8 +28,8 @@ def one_sided(text: str) -> list[int]:
 
 
 def test_files() -> list[str]:
-    out = subprocess.run(["git", "ls-files", "scripts/*_test.py", "scripts/**/*_test.py"], cwd=ROOT, capture_output=True, text=True, check=True)
-    return sorted({f for f in out.stdout.split() if f != SELF})
+    out = subprocess.run(["git", "ls-files", "-z", "scripts/*_test.py", "scripts/**/*_test.py"], cwd=ROOT, capture_output=True, text=True, check=True)
+    return sorted({f for f in out.stdout.split("\0") if f and f != SELF})
 
 
 class RunAttemptEnvTest(unittest.TestCase):
