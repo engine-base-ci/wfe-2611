@@ -66462,7 +66462,7 @@
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 詳細の棒 | `features/F4/create-ticket/detail-skeleton.tsx`・`.css`（写す） |\n| 頁で使う | `features/F4/create-ticket/ticket-detail.tsx` |\n| 道を移る間 | `app/(work)/tickets/[id]/loading.tsx`（新しい） |\n| 下絵 | /dev/mock/v104-loading の v104-page-loading（K-1404 が運ぶ） |\n| 目録で探した結果 | 使う：SkelBar（K-1401）・詳細のクラス（k-detail・k-detail-card・k-detail-panel）。作る：DetailSkeleton（無かった） |",
     "テストの型（分類 UI）": "- 見た目：K1403-UI-001（並び）・UI-002（幅 375）\n- 失敗：K1403-UI-003（404 で棒が残らない）\n- 入口：K1403-UI-004（JS の前の HTML）・UI-005（画面の中で移る）\n- 形：K1403-UI-006（頁の道の loading.tsx と CSS の読み）",
     "外に影響する手順": "- なし — 画面だけ",
-    "テスト仕様と確認の結果": "`apps/web/tests/k/k1403-detail-loading.spec.ts`（実 Chrome・口は detail-body-mock.ts・詳細の口だけここで止める）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1403-UI-001 | 時間の流れ | 詳細の口を待つ | 外枠が出る。`.k-detail[aria-busy=true]` に題名の棒 1・本文の棒 2・右のパネルの棒・status「読み込んでいます…」・積み石 0。答えで h1 の題名・棒 0 |\n| K1403-UI-002 | 見た目 | 幅 375 で待つ | 横溢れ 0 |\n| K1403-UI-003 | 失敗 | 詳細が 404 | error の箱・棒 0 |\n| K1403-UI-004 | 入口 | 組み立てた HTML（JS が動く前） | `.k-detail` に aria-busy=\"true\" が在る |\n| K1403-UI-005 | 入口 | 画面の中で移る（/tickets?view=all の幅 768 で題名を押す・詳細の口を待つ） | URL が /tickets/<id>・`.k-shell` が出る・一覧の表 0・`.k-detail[aria-busy=true]` の display が flex・`.k-detail-card` の地が透明でない。答えで h1 の題名・棒 0 |\n| K1403-UI-006 | 形 | 頁の道の読み込みと CSS | `app/(work)/tickets/[id]/loading.tsx` が `<DetailSkeleton />` を返す・detail-skeleton.tsx に `import \"./ticket-detail.css\";` |",
+    "テスト仕様と確認の結果": "`apps/web/tests/k/k1403-detail-loading.spec.ts`（実 Chrome・口は detail-body-mock.ts・詳細の口だけここで止める）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1403-UI-001 | 時間の流れ | 詳細の口を待つ | 外枠が出る。`.k-detail[aria-busy=true]` に題名の棒 1・本文の棒 2（どちらもチケット 1 枚 `.k-skel-ticket` の中・K-1482 で Notion の作法の並びに替えた）・右のパネルの棒・status「読み込んでいます…」・積み石 0。答えで h1 の題名・棒 0 |\n| K1403-UI-002 | 見た目 | 幅 375 で待つ | 横溢れ 0 |\n| K1403-UI-003 | 失敗 | 詳細が 404 | error の箱・棒 0 |\n| K1403-UI-004 | 入口 | 組み立てた HTML（JS が動く前） | `.k-detail` に aria-busy=\"true\" が在る |\n| K1403-UI-005 | 入口 | 画面の中で移る（/tickets?view=all の幅 768 で題名を押す・詳細の口を待つ） | URL が /tickets/<id>・`.k-shell` が出る・一覧の表 0・`.k-detail[aria-busy=true]` の display が flex・チケット 1 枚 `article.k-nticket` に幅の上限が付く（並べ方の CSS が読まれている・K-1482 で替えた）。答えで h1 の題名・棒 0 |\n| K1403-UI-006 | 形 | 頁の道の読み込みと CSS | `app/(work)/tickets/[id]/loading.tsx` が `<DetailSkeleton />` を返す・detail-skeleton.tsx に `import \"./ticket-detail.css\";` |",
     "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/features/F4/create-ticket/ticket-detail.tsx  → 2 件\n```\n\n- apps/web/tests/k/k599-f7-slots.spec.ts: 替えない — 詳細の差し込み口を答えの後に見る\n- scripts/ci/k1341_shell_host_test.py: 替えない — 外枠の置き場（ShellHost と道の表）を替えない",
     "決定ログ": "- 2026-12-02 精査 R の直し（CS-A）：UI-004 は組み立てた HTML だけの行にし、効かない詳細の口の止め（page.request に page.route は効かない）を消した。画面の中で移る行（UI-005）を足した。試験の台は next dev で、Link の先読みが無く、頁の道の要求（RSC）を止めると前の画面のまま待つ（loading.tsx も届かない）ので、止めるのは詳細の口にし、loading.tsx の在ることと CSS の読みは字で確かめる（UI-006）。入口はカレンダー（項目は素の a で頁ごと読み直す）でなく一覧の題名（Link・画面の中の移動）。CS-B の窓（R6）で一覧の押し方が替わったら、この行の入口を替える\n- 2026-12-02 切る段（段 v1.0.4・CS-A）：要望 R9 と下絵 v104-page-loading で切った。窓（右・中央）の中の読み込みは CS-B の受け持ち（CS-B から：窓の試験は Loading の字と積み石を見ない）"
    },
@@ -69586,6 +69586,115 @@
    "file": "11_tickets/K-1449.md"
   },
   {
+   "id": "K-1450",
+   "title": "【v1.0.4・改修】チケットの詳細を Notion の頁の作法にした下絵の部品（features/F4/doc/notion の notion-parts.tsx・notion.css）と、下絵の置き場 /dev/mock/v104-notion（14 状態）と、本文の見本（features/F4/doc の views.tsx・doc.css の替え）を本線に入れ、部品の生の値（入力の印・選んだ字の輪・帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空き）を正本のトークンに足す（部品の葉・つなぐのは K-1451〜K-1461）",
+   "kind": "タスク",
+   "fix_kind": "改修",
+   "answer": "0101138836de",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.4",
+   "area": "画面",
+   "assignee": "実装",
+   "due": "2026-12-04",
+   "estimate_hours": "0.5",
+   "estimate_basis": "実測なし・仮。部品・置き場・本文の見本は切る段で運ぶ形まで作った（carry）。作る段は 正本 DESIGN-kaname.md に部品 6 つを足して生成器 2 本を流す 10 分・design-gate.json の対応 5 分・範囲の地図 ci_scope.d 5 分・整形と型の確かめ 10 分＝30 分。形の近い K-1410（部品と置き場を carry で運ぶ・見込み 0.5）と同じ形",
+   "decisions": [
+    "D-128.200",
+    "D-128.201",
+    "D-128.204",
+    "D-128.125",
+    "D-128.143",
+    "D-145.9"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "画面の見た目の部品と開発用の下絵の置き場・本文の見本・正本のトークンだけ。口・DB・外への送り出し・秘密に触らない（部品は口を呼ばない・K1450-MK-002 と UI-001 が見る）",
+   "tests": [
+    "apps/web/tests/k/k1450-notion-parts.spec.ts"
+   ],
+   "carry": [
+    "apps/web/features/F4/doc/notion/notion-parts.tsx",
+    "apps/web/features/F4/doc/notion/notion-skeleton.tsx",
+    "apps/web/features/F4/doc/notion/notion.css",
+    "apps/web/features/F4/doc/views.tsx",
+    "apps/web/features/F4/doc/doc.css",
+    "\"apps/web/app/(dev)/dev/mock/v104-notion/mocks.tsx\"",
+    "\"apps/web/app/(dev)/dev/mock/v104-notion/page.tsx\"",
+    "\"apps/web/app/(dev)/dev/mock/v104-notion/[id]/page.tsx\"",
+    "scripts/ci/ci_scope.d/K-1450.json"
+   ],
+   "depends_on": [
+    "K-1410",
+    "K-1434",
+    "K-1435",
+    "K-1436",
+    "K-1398",
+    "K-1401",
+    "K-1411",
+    "K-1413"
+   ],
+   "acts": [],
+   "screens": [
+    "tickets"
+   ],
+   "mock": [
+    "v104-notion-page",
+    "v104-notion-side",
+    "v104-notion-center",
+    "v104-notion-slash",
+    "v104-notion-bubble",
+    "v104-notion-hover",
+    "v104-notion-prop-stage",
+    "v104-notion-prop-due",
+    "v104-notion-side-slash",
+    "v104-notion-center-bubble",
+    "v104-notion-create",
+    "v104-notion-specs",
+    "v104-notion-title-edit",
+    "v104-notion-loading"
+   ],
+   "apis": [],
+   "flow": "チケットを開いて中身を見る",
+   "affects": [
+    "@kaname/web"
+   ],
+   "ci_wide": [],
+   "changes": [
+    "apps/web/features/F4/doc/notion/notion-parts.tsx",
+    "apps/web/features/F4/doc/notion/notion-skeleton.tsx",
+    "apps/web/features/F4/doc/notion/notion.css",
+    "apps/web/features/F4/doc/views.tsx",
+    "apps/web/features/F4/doc/doc.css",
+    "apps/web/app/(dev)/dev/mock/v104-notion/",
+    "04_design/DESIGN-kaname.md",
+    "04_design/DESIGN-kaname-preview.html",
+    "design-gate.json",
+    "scripts/ci/ci_scope.d/K-1450.json"
+   ],
+   "sections": {
+    "何が起きたか": "- 代表の要望（2026-12-02・requests.md の R15・下絵 OK answer=0101138836de・2 列の決め answer=995d11b3a16a）：チケットの詳細と作る画面の本文を Notion の頁の作法にする（題名 → 属性の並び → 本文。本文は固定の道具の帯を出さず、字を選ぶと浮く帯・行の頭の「/」の小窓・行の左の「＋」と「⋮⋮」）。今の詳細は、頭の行の右に段と期限、右のパネルに「項目」タブ（属性）と、本文の上に固定の道具の帯（DocBarLive）を出す形で、作法が違う\n- 下絵は枝 d/v104-detail-mock（先頭 1193f644a4）に本番の部品で作ってあり（design-system §8）、代表が写し（.ticket-flow/out/v1.0.4/flow/shots/v104-notion-*・1440 と 375）で見た。この葉は、その部品と置き場と本文の見本を本線に入れる（本番の詳細・作る画面につなぐのは K-1451〜K-1461）\n- 下絵の部品の CSS に、正本に無い生の長さが 9 個（入力の印の幅・高さ・左・選んだ字の輪・帯の区切りの幅・色の印の下線の太さ・日付の欄の隠した名前の幅・高さ・切り抜き）と生の重なりの順 2 個（「/」の小窓と浮く帯の z-index 20）、本文の見本の doc.css の蛍光ペンに生の割合 1 個（12%・88%）があった。デザインの検査（D8 の生の長さ）が赤になる\n\n再現の手順：\n\n1. 枝 d/v104-detail-mock の版で `python3 scripts/ci/design_gate.py --design 04_design/DESIGN-kaname.md --mocks apps/web/components/k apps/web/features --css apps/web/styles/k-tokens.css --part --no-components --raw-lengths --no-base` を流す\n2. D8 に `features/F4/doc/notion/notion.css` の 9 件と `features/F4/doc/doc.css:217`（mark の linear-gradient）の 1 件が出る\n\n同じ形の所（部品の生の値・本線にまだ無い部品）を全部出した：\n\n```search\npython3 scripts/ci/design_gate.py --design 04_design/DESIGN-kaname.md --mocks apps/web/components/k apps/web/features --css apps/web/styles/k-tokens.css --part --no-components --raw-lengths --no-base | grep -c -E \"doc/notion/notion\\.css|doc/doc\\.css\"  → 10 件（切る段で直す前。直した後は 9 件で、どれも正本に足すトークンの名前がまだ無いだけ・足した版で流して 0 件を確かめた）\ngrep -c \"z-index: 20;\" apps/web/features/F4/doc/notion/notion.css  → 2 件（直す前・「/」の小窓と浮く帯）\ngit grep -n -l \"notion-parts\\|k-nblock\\|NotionTicket\" claude/modest-lamport-77ue02 -- apps/web  → 0 件（本線に Notion の作法の部品は無い）\ngit grep -n -l \"DocBarLive\" -- apps/web/features  → 3 件（doc-bar-live.tsx・doc-editor-live.tsx・detail-body.tsx の今の固定の帯。外すのは K-1451）\n```",
+    "CI が拾わなかった訳": "下絵の置き場（/dev/mock 以下）は、運ぶ葉が carry で本線に入れるまで CI の木に無い（下絵の枝は CI を流さない）。下絵の枝で書いた生の値は、運ぶ葉の切る段で初めて D8 に掛かる。今回はその切る段で見つけて直した。\n\n### 次は拾う試験の行\n\n- K1450-MK-002：notion.css・doc.css の宣言に生の長さが無い（@media の条件と 0・100% のほかは var だけ）。D8（v3-gate の design_gate --raw-lengths）も同じ所を見る\n- K1450-UI-010：正本に足したトークンが明・暗の両方で値を持つ（トークンが無いと var が空になり、輪・区切り・入力の印が黙って消える）",
+    "目的": "チケットの詳細を Notion の頁の作法にした部品（題名・属性の並び・本文の行・「/」の小窓・字を選んだ帯・右のパネル・作る画面の足）と、本文の見本（請求書の画像の写し・蛍光ペン・チェックの行・引用）を、本番と同じ部品として本線に置き、下絵の置き場 /dev/mock/v104-notion で見た目の正にする。部品が使う値を正本のトークンに載せ、デザインの検査（D1〜D8）を緑に保つ。",
+    "完了の条件": "- [ ] 下の表の 16 行（K1450-MK-001〜003・K1450-UI-001〜012・K1450-UI-014）が段の全部の CI の記録で全部 pass。K1450-UI-013 は judge-skip（人の確認の表で見る）\n- [ ] デザインの検査（v3-gate の D1〜D7 と D8 の生の長さ）が緑：notion.css・doc.css に生の値が無く、足したトークンが k-tokens.css に在る\n- [ ] canvas_field_gate が緑（置き場の 14 状態の持ち主が K-1451〜K-1455・K-1458・K-1459・K-1460・K-1482 と両向きで合う）",
+    "前提と制約": "分類: UI\n\n- 部品（切る段で運ぶ形まで作った・作る段は中身を変えない。値の名前の替えは切る段で済ませた）：\n  - `features/F4/doc/notion/notion-parts.tsx`：`InlineTitle`（h1 は見出しの役のまま・中に「題名」の欄 `span.k-ntitle-input role=\"textbox\" aria-label=\"題名\"` を置き、そのまま押して直す形。空の案内の字は欄の `data-placeholder`・`data-empty` と notion.css の `.k-ntitle-input[data-empty]::before` で出す。K-1458 が本物の部品にする形と同じ・切る段で E1 がそろえた）・`PropRow`・`PropList`（状態・担当者・優先度・種別・期限・開始日・節目・グループ・PJコード の 9 行。値は KSelect・DateField（D2 の部品・K-1435・K-1436）。節目は選ぶ欄（KSelect・値「12月 締め」・代表が見た写しの形・D-128.204 を書き替えた answer=64c4dc682019）。下絵では open で「状態」か「期限」を開いた形にする）・`BlockRow`（行の左に「＋」＝下に部品を足す と「⋮⋮」＝つかんで動かす。hover で出した形に留める）・`SlashMenu`（部品 8 つ：見出し・小見出し・箇条・チェック・表・引用・コード・画像）・`BubbleBar`（太字・斜体・下線・取り消し線・行の中のコード・リンク・文字の色）・`NotionDoc`（本文の見本。mode：read・slash・bubble・hover・empty）・`NotionPanel`（右のパネル：タブは「やり取り」「<持ち主>のAI」の 2 つだけ・属性は外した・answer=995d11b3a16a）・`NotionDetailPage`（広い画面は 2 列・1023 以下は 1 列でパネルが本文の下：ticket-detail.css の .k-detail の決まり）・`PageTop`（番号と操作を題名の上に小さく）・`NotionTicket`（頁・右の窓・中央の窓・作る画面で同じ 1 枚。compact は窓の中で操作の行を持たない・creating は番号と操作の行を出さない・activity はやり取りを本文の下に出す・foot は作る画面の足）。どれも口を呼ばない\n  - `features/F4/doc/notion/notion-skeleton.tsx`：`NotionDetailSkeleton`（詳細を読み込んでいる間の棒を、読み終えた形と同じ並び〔上の行・題名・属性の並び 9 行・本文・右のパネル〕で描く。切る段で CS-E の E1 が足した・K-1482 の DetailSkeleton が使う）。重い部品（KSelect・やり取り）を読まないよう notion-parts.tsx と別のファイル（頁の道の loading.tsx が先に読む）。棒は SkelBar（K-1401）\n  - `features/F4/doc/notion/notion.css`：値はトークンだけ。本文の行の溝 `--k-ngutter`（「＋」「⋮⋮」の置き場）は根（:root）に置き、狭い幅（767 以下）は細い溝（「⋮⋮」だけ）。根に置いたのは、列の外の行（確認項目の欄・K-1459）でも同じ溝にするため（切る段で .k-nticket の中から移した・見た目は変わらない）\n  - `features/F4/doc/views.tsx`：本文の画像の見本を灰色の箱から請求書の 1 ページ目の小さな写し（SVG・色はトークンだけ）にした。`doc.css`：蛍光ペンの塗りを字の高さの中だけ（上下 12% を空ける）・実施事項の行の点を重ねない・画像の箱の地を card・引用の下の空き。f4v2 の下絵の組も同じ見本を読む（運ぶのはこの葉だけ・K-1410 の申し送り）\n- 下絵の置き場 `/dev/mock/v104-notion`（14 状態・持ち主は下の「状態と持ち主」）。窓の 2 状態は K-1410 の `TicketPeek` を使い、後ろに段 8 の下絵 f7-mine を敷く\n- 正本に足す値（作る段で `04_design/DESIGN-kaname.md` の components に足し、`python3 04_design/gen_tokens.py --web` と `python3 04_design/gen_preview.py` で k-tokens.css（生成物）と DESIGN-kaname-preview.html を作り直す）。CSS はもう下の名前で読んでいる（切る段で替えた）：\n\n| 部品 | 値 | 生成される名前 | 使う所 |\n|---|---|---|---|\n| `notion-caret` | `width: \"1px\"`・`height: \"1em\"`・`margin: \"0 0 0 1px\"` | `--k-c-notion-caret-width`・`-height`・`-margin` | 「/」を打った行の入力の印（.k-ncaret） |\n| `notion-sel` | `shadow: \"0 0 0 1px {colors.primary-line}\"` | `--k-c-notion-sel-shadow` | 選んだ字の輪（.k-nsel・暗い見た目では暗い側の primary-line） |\n| `notion-bubble-sep` | `width: \"1px\"` | `--k-c-notion-bubble-sep-width` | 浮く帯の区切り（.k-bubble-sep） |\n| `notion-ink` | `width: \"2px\"` | `--k-c-notion-ink-width` | 浮く帯の「文字の色」の A の下線の太さ（.k-bubble-a） |\n| `notion-float` | `zIndex: \"20\"` | `--k-c-notion-float-z` | 「/」の小窓と浮く帯の重なり（.k-slash・.k-bubble。前からの作る面の浮く物 create-ticket.css・ticket-list.css の 20 と同じ段） |\n| `f4d-mark-band` | `top: \"12%\"` | `--k-c-f4d-mark-band-top` | 蛍光ペンの塗りの上下の空き（doc.css の mark。下は calc(100% − 上)） |\n\n- 日付の欄の隠した名前（.k-prop-value .k-datefield > .k-label）は前からのトークン `--k-c-f4d-sr-width`・`--k-c-f4d-sr-height` と `clip: rect(0 0 0 0)`（外枠の .sr-only と同じ隠し方）に替えた（足さない）\n- design-gate.json の component_exempt に 6 つ（notion-caret・notion-sel・notion-bubble-sep・notion-ink・notion-float・f4d-mark-band）を「値だけの部品・CSS は var(--k-c-…) だけを読む」の訳で足す（f4d-rule と同じ扱い。足さないと D5 が「セレクタも訳も無い部品」で赤）\n- 印の大きさ（notion-parts.tsx の lucide の size={12〜16}）は替えない：前からの部品と同じ書き方（`git grep -c \"size={1[2-6]}\" -- apps/web/features` → 50 ファイル）で、D1〜D8 は CSS の値を見る\n- 題名は今の h1（20px・`--k-text-h1`）のまま（answer=0101138836de）。もっと大きな題名の段は足さない\n- 動きは部品に持たせない（下絵は開いた形を props で渡す）。本番の浮く帯・「/」の小窓・行の左の印は K-1451〜K-1453 が TipTap で出す\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）\n\n### 状態と持ち主\n\n| 状態 | 持ち主 | 何の形 |\n|---|---|---|\n| v104-notion-page・v104-notion-side・v104-notion-center | K-1454 | 詳細の頁（2 列）・右の窓・中央の窓 |\n| v104-notion-slash・v104-notion-side-slash | K-1452 | 行の頭で「/」を打った（頁・右の窓） |\n| v104-notion-bubble・v104-notion-center-bubble | K-1451 | 字を選んで浮く帯（頁・中央の窓） |\n| v104-notion-hover | K-1453 | 行にホバー（「＋」「⋮⋮」） |\n| v104-notion-specs | K-1459 | 確認項目（済の行は線で消す・足した直後の行にホバーで「＋」「⋮⋮」・「＋ 確認項目を足す」「AI の案を出す」・NotionDoc の mode=\"specs\"） |\n| v104-notion-title-edit | K-1458 | 題名を直している最中（欄に面と輪と入力の印・InlineTitle の editing）と、属性の「種別」の選ぶ欄を開いた形（OpenProp の \"kind\"） |\n| v104-notion-loading | K-1482 | 詳細の頁を読み込んでいる間（読み終えた形と同じ並びの棒・部品は notion-skeleton.tsx） |\n| v104-notion-prop-stage・v104-notion-prop-due | K-1455 | 属性の「状態」「期限」を開いた |\n| v104-notion-create | K-1460 | チケットを作る（道具の帯なし・やり取りなし） |",
+    "依存の理由": "- K-1410：右の窓・中央の窓の部品 TicketPeek（features/F4/ticket-peek）を置き場が使う\n- K-1401：notion-skeleton.tsx が import する SkelBar（components/k/skeleton）\n- K-1434・K-1435・K-1436：notion-parts.tsx が import する KSelect・KOption・DateField（components/k・D2 の部品）。この葉は写しを持たない\n- K-1398・K-1401・K-1410・K-1411・K-1413：同じ 04_design/DESIGN-kaname.md・design-gate.json を触る（触る所が別：この葉は components の notion-*・f4d-mark-band の 6 行と component_exempt の 6 行を足すだけで、ほかの葉の行は替えない）。notion-parts.tsx・notion.css を触る K-1454・K-1458 は向こうが K-1450 を depends_on に持つ\n- doc/views.tsx・doc.css を触った K-1310 と、spec-row.tsx を触った K-1310 は本線に入り済み（依存に書かない）",
+    "目録で探した結果": "- 使う：TicketPeek（K-1410）・KSelect・DateField（K-1435・K-1436）・Checkbox（components/k/choice.tsx）・InertButton（features/F4/create-ticket/detail-head.tsx）・BillTable・Img（features/F4/doc/views.tsx）・TalkBody（features/F4/doc/thread-views.tsx）・右のパネルの形 .k-detail-panel・.k-detail-tabs（ticket-detail.css）・段 8 の下絵 f7-mine・GROUPS・NOOP（features/F7/saved/sample.ts）・前からのトークン --k-c-f4d-sr-*（隠した名前）・--k-c-dialog-close-*（行の印の大きさ）\n- 探したが無かった：題名の下の属性の並び・本文の行の左の印・「/」の小窓・字を選んだ帯の部品（`git grep -n -l \"notion-parts\\|k-nblock\\|NotionTicket\" claude/modest-lamport-77ue02 -- apps/web` → 0 件）。入力の印の 1px の幅（前からの f4d-caret は 2px で、下絵は 1px の印なので別の部品にした）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 部品・置き場・本文の見本（切る段で済み） | carry の 8 ファイル。下絵の枝 d/v104-detail-mock（1193f644a4）の版から：状態の ticket と leaf を K-番号にした（CS-E）・状態 v104-notion-specs・v104-notion-title-edit を足した（CS-E）・読み込み中の部品 notion-skeleton.tsx と状態 v104-notion-loading を足した（E1・K-1482 の受け持ち）・CSS の生の値を正本の名前に替えた・隠した名前を前からのトークンにした・溝 --k-ngutter を根に移した（E1） |\n| 正本の値 | `04_design/DESIGN-kaname.md` の components に上の表の部品 6 つ。生成器 2 本を流す |\n| デザインの検査の対応 | `design-gate.json` の component_exempt に 6 つ（訳つき） |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1450.json`（切る段で作った・carry）：data_links と reads_ok に k1450-notion-parts.spec.ts（置き場の mocks.tsx と部品の .tsx・.css・doc.css・views.tsx を読む）。ci_scope.json は生成物（build_registries.py） |",
+    "外に影響する手順": "- なし — 画面の部品と下絵の置き場・本文の見本・正本のトークンだけ（口・DB・外への送り出しは無い）",
+    "テスト仕様と確認の結果": "`apps/web/tests/k/k1450-notion-parts.spec.ts`（Playwright と、ファイルを読む試験・下絵の置き場を開く・口は 599 で止めて数える）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1450-MK-001 | 守り | 置き場の状態の並び | 14 件・id の重なり 0・持ち主は上の「状態と持ち主」の表・leaf は ticket と同じ・screen は tickets |\n| K1450-MK-002 | 守り | 部品のファイル | notion-parts.tsx・notion-skeleton.tsx に call(・fetch(・useQuery( が無い。notion.css と doc.css の宣言（@media の条件・注は除く）に 0・100% のほかの生の長さ（px・em・%）と生の z-index の数が無く、足したトークン 7 つ（--k-c-notion-caret-width・-height・-margin・--k-c-notion-sel-shadow・--k-c-notion-bubble-sep-width・--k-c-notion-ink-width・--k-c-notion-float-z）と --k-c-f4d-mark-band-top を読む |\n| K1450-MK-003 | 守り | 本文の見本の画像 | views.tsx の InvoiceThumb の fill に #色・rgb( が無く、var(--k-…) だけ。Img の箱の字「画像」は無い |\n| K1450-UI-001 | 入力 | 14 状態 × 幅 375・768・1440 | どれも 200 で描け、横溢れ 0、口は 0 回 |\n| K1450-UI-002 | 入口 | v104-notion-page を幅 1440・1023 | 1440：本文の列（「チケットの本文」）とパネル（「チケットのパネル」）が横に並ぶ（パネルの左 ≧ 本文の右）。パネルのタブは「やり取り」「高本のAI」の 2 つだけで「項目」は無い。1023：パネルの上 ≧ 本文の下（1 列） |\n| K1450-UI-003 | 対象の状態 | v104-notion-page の列の並び（1440） | 上から 番号「EG-128」→ h1「セイコー商事の 11 月分の請求書を送る」（字の大きさ 20px・中に textbox「題名」の字も同じ）→ 属性の並び（名前が 状態・担当者・優先度・種別・期限・開始日・節目・グループ・PJコード の順・節目の値は選ぶ欄で「12月 締め」・押せない「節目を選ぶ」は無い）→ 本文の見出し「目的」。本文の上に固定の道具の帯（role=toolbar）は無い |\n| K1450-UI-004 | 入口 | v104-notion-side・v104-notion-center | 窓（role=dialog の .k-peek）の中に h1 の題名・属性の並び・本文・見出し「やり取り・更新の記録」が上からこの順。窓の中に「複製」「完了にする」は無い（頭の操作は窓の頭） |\n| K1450-UI-005 | 対象の状態 | v104-notion-create | 番号の行が無い・題名の欄（textbox「題名」）は空で data-placeholder「題名」・欄の ::before の content が「題名」・チケット 1 枚の中の h1 の見出しは 1 つ・見出し「やり取り・更新の記録」と「チケットのパネル」が無い・本文の空の行の案内「「/」で見出し・チェック・表などを入れる。そのまま書いてもよい」・足に「下書きのまま閉じる」「作る」 |\n| K1450-UI-006 | 対象の状態 | v104-notion-slash・v104-notion-side-slash | 「部品を入れる」の listbox に option が 見出し・小見出し・箇条・チェック・表・引用・コード・画像 の 8 つ、この順・1 つ目だけ aria-selected=true・小窓は「/」の行の下（小窓の上 ≧ 行の上） |\n| K1450-UI-007 | 対象の状態 | v104-notion-bubble・v104-notion-center-bubble | 「選んだ字の道具」の toolbar に 太字（aria-pressed=true）・斜体・下線・取り消し線・行の中のコード・リンク・文字の色 の 7 つ。帯の下 ≦ 選んだ字（.k-nsel）の上（字の上に浮く）・選んだ字の box-shadow は none でない |\n| K1450-UI-008 | 対象の状態 | v104-notion-hover を幅 1440・375 | 確認項目「支払期日が 12/15 になっている」の行の印が見える（不透明度 1）・行の面の地は --k-select の色。1440 は「下に部品を足す」と「動かす・ほかの操作」の 2 つ、375 は「下に部品を足す」が display none で「動かす・ほかの操作」だけ。ホバーしていない行の印は不透明度 0 |\n| K1450-UI-009 | 対象の状態 | v104-notion-prop-stage・v104-notion-prop-due | 属性の並びの中で aria-expanded=true の欄が 1 つだけ（stage は「状態」の欄・due は「期限」の欄） |\n| K1450-UI-010 | 対象の状態 | 足したトークン（明・暗） | 明・暗のどちらでも、v104-notion-slash の入力の印の幅 1px・高さが字と同じ（0 より大きい）、v104-notion-bubble の帯の区切りの幅 1px・A の下線の太さ 2px・選んだ字の box-shadow が none でなく、暗い見た目の輪の色は明るい見た目と違う |\n| K1450-UI-011 | 対象の状態 | 「/」の小窓・浮く帯の重なり | .k-slash と .k-bubble の z-index が 20（正本の notion-float） |\n| K1450-UI-012 | 守り | 押せる物の大きさ（幅 375・1440） | 行の印のボタン・帯のボタン・「/」の小窓の行の高さが 24px 以上 |\n| K1450-UI-013 | 対象の状態 | 14 状態の見た目 | 人が確かめる：幅 1440・375 の写しが .ticket-flow/out/v1.0.4/flow/shots/v104-notion-*（代表が見た絵）と同じ形（題名・属性の並び・本文の行・印の位置・帯と小窓の置き場・2 列と 1 列） |\n| K1450-UI-014 | 対象の状態 | 描き分け：v104-notion-title-edit・v104-notion-specs・v104-notion-page | title-edit：題名の欄に data-editing と入力の印・属性で aria-expanded=true は「種別」だけ。specs：足した直後の行「宛先のメールアドレスを確かめる」が data-hover で印の不透明度 1・「＋ 確認項目を足す」が見える。page：data-editing 0・その行 0・開いた欄 0 |\n\n```judge-skip\n- K1450-UI-013: 人が確かめる（14 状態の写しとの見比べは見た目の細部。段 v1.0.4 の人の確認の表で代表が見る・用事「チケットを開いて中身を見る」）\n```\n\n### テストの型の受け\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-UI-* | UI-001（幅・溢れ）・UI-002〜009（並びと開いた形）・UI-010（暗い見た目）・UI-012（押す的の大きさ）・UI-013（人の確認）。口・権限・入力は部品に無い（口を呼ばない・MK-002・UI-001） |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/features/F4/doc/notion/notion-parts.tsx apps/web/features/F4/doc/notion/notion.css apps/web/features/F4/doc/views.tsx apps/web/features/F4/doc/doc.css \"apps/web/app/(dev)/dev/mock/v104-notion/mocks.tsx\" \"apps/web/app/(dev)/dev/mock/v104-notion/page.tsx\" \"apps/web/app/(dev)/dev/mock/v104-notion/[id]/page.tsx\" 04_design/DESIGN-kaname.md design-gate.json  → 28 件\n```\n\n- apps/web/test/k1401-skeleton-shape.test.ts: 替えない — app と features の .tsx の読み込み中の部品（Loading・BrandLoading）の使い方を数える。新しい置き場と部品は読み込み中の部品を使わない\n- apps/web/tests/k/k138-shell.spec.ts: 替えない — features の .ts・.tsx が前の外枠を読まないかを見るだけ（新しい部品は読まない）\n- apps/web/tests/k/k300-stage2-mock.spec.ts・k330-stage3-mock.spec.ts・k350-stage4-mock.spec.ts・k369-pc-row-mock.spec.ts・k382-stage7-mock.spec.ts・k400-stage9-mock.spec.ts・k460-stage8-mock.spec.ts・k670-f9-parts-1.spec.ts・k671-f9-parts-2.spec.ts・k672-f9-parts-3.spec.ts・k801-stage11-mock.spec.ts・k941-f12-ops-parts.spec.ts・k942-f12-ops2-parts.spec.ts・k943-f12-user-parts.spec.ts: 替えない — どれも自分の段の置き場の mocks.tsx と、正本の自分の部品の行を読むだけ。新しい置き場 v104-notion と新しい部品の行は読まない（前の値は変えない）\n- apps/web/tests/k/k381-popup-layer.spec.ts: 替えない — TK-002 は 80 より下の z-index の浮く物と比べる。notion-float の 20 は前からの作る面・一覧の浮く物と同じ段で、.k-popup-layer の規則は替えない。DS-001 は design_gate を流す（この葉が対応を足して緑に保つ）\n- apps/web/tests/k/k442-create-body.spec.ts: 替えない — 作る面と下絵 f4v2-create-* を突き合わせる。doc.css の替え（蛍光ペン・実施事項の点・画像の箱・引用の空き）は下絵と作る面の両方が同じ doc.css を読むので両側が同じに替わり、比べる値（字の大きさ・色・幅）は変わらない\n- apps/web/tests/k/k450-test-spec.spec.ts: 替えない — 確認項目の欄と下絵 f4v2-specs ほかを突き合わせる。doc.css の替えは確認項目の規則（.k-f4d-spec-*）に触れず、両側が同じ doc.css を読む\n- apps/web/tests/k/k642-choice.spec.ts: 替えない — 正本の choice の部品の行を読むだけ（notion-parts.tsx の Checkbox は前からの部品をそのまま使う）\n- scripts/ci/k1325_dup_check_test.py: 替えない — DUP-003 は本物の木で写しの検出を流す。この葉の運ぶ物を置いた木で `python3 ci/dup_check.py` を流して緑（6 行以上の写し 0）を確かめた\n- scripts/ci/k218_design_canvas_test.py・k219_canvas_states_test.py・k261_raw_lengths_test.py・k1335_logo_kit_test.py・k1336_logo_sites_test.py・k1337_loading_sites_test.py: 替えない — 正本とキャンバス・生の長さの台帳・ロゴの値を読む。足すのは新しい部品の行だけで前の値は変えず、部品の CSS は生の長さを持たない（台帳に足さない）\n- scripts/ci/k625_layer_ledgers_test.py: 替えない — 台帳・設定の層（design-gate.json など）に結ぶ検査があるかを見る。design-gate.json の中に行を足すだけで、層（ファイル）は増えない",
+    "速さ（今の値と目標の値）": "| 何 | 今 | 目標 |\n|---|---|---|\n| 部品が呼ぶ口 | — | 0（部品は口を呼ばない・K1450-MK-002・UI-001） |\n| 本番の画面の口 | 変わらない | 変わらない（つなぐのは K-1451〜K-1461） |",
+    "成果物": "- Notion の作法の部品 1 組（notion-parts.tsx・notion.css）・下絵の置き場 1 つ（14 状態）・本文の見本の替え（views.tsx・doc.css）・正本の部品 6 つ・試験 1 本",
+    "決定ログ": "- 2026-12-02 切る段（CS-E の E1）：部品の生の値は正本の部品 6 つ（notion-caret・notion-sel・notion-bubble-sep・notion-ink・notion-float・f4d-mark-band）に載せる。入力の印は前からの f4d-caret（2px）と幅が違うので別の部品にした（下絵の見た目を変えない）\n- 2026-12-02 切る段（CS-E の E1）：本文の行の溝 --k-ngutter を .k-nticket の中から根に移した（列の外の確認項目の行・K-1459 で同じ溝にするため・見た目は変わらない）",
+    "リスクと懸念": "- 置き場の 14 状態は KSelect・DateField（K-1435・K-1436）が入るまで描けない。段の全部の CI は同じ段の葉をそろえて流すので、待ちにはならない",
+    "申し送り": "- 写しとの違い：切る段で題名の形（h1 の中の欄）を決めに合わせた（見た目は写しと同じ）。節目は一度押せない形にしたが、answer=64c4dc682019 で選べる形（写しの「12月 締め」）に戻した\n- 状態 v104-notion-specs・v104-notion-title-edit・v104-notion-loading は代表が見た写しが無い（12-02 の後に足した）。PM が幅 1440・375 で撮り、flow.py seen を取る（K-1482 の申し送りと同じ）\n- UI-006（「/」の小窓の部品 8 つ）・UI-007（浮く帯の道具 7 つ）は今の下絵の数で固めた。道具の数は E2 が決める人に聞いている（おすすめは今の道具を全部残す形で浮く帯 13・小窓 12）。答えで下絵が変わったら、下絵と一緒にこの 2 行を直す\n- K-1451〜K-1461 へ：部品の動き（浮く帯・「/」の小窓・行の左の印・題名・属性の値の直し）は本番の詳細・作る画面の葉が TipTap と口でつなぐ。この葉の部品は見た目の正（下絵）",
+    "決める人に聞くこと": "- 無し（下絵 OK answer=0101138836de・2 列 answer=995d11b3a16a。題名は今の h1 の 20px のまま）",
+    "精査で直した中身": "- 精査 R（.ticket-flow/out/v1.0.4/review/K-1450-R.md・差し戻し 4 件）を直した：\n  1・2. carry の InlineTitle を K-1458 の形にそろえた（h1 は見出しのまま・中に span role=\"textbox\" aria-label=\"題名\"・案内の字の印 data-placeholder・data-empty は欄の span に。notion.css の案内の規則を `.k-ntitle-input[data-empty]::before` に移した）。UI-003（h1 の中の textbox）・UI-004（h1 の見出し）・UI-005（欄の data-placeholder と ::before の content・h1 は 1 つ）の的を合わせた\n  3. 下絵の PropList の節目の行を押せない形にした（InertButton「節目を選ぶ」・aria-disabled・tabindex -1・値は空・D-128.204・K1458-UI-014 と同じ名前）。UI-003 で見る。写しとの違いは申し送りに書いた（撮り直しは PM）\n  4. k1450-notion-parts.spec.ts を K-1454・K-1458 の「前からの試験を替えた所」に足すのは E3 の受け持ち（CS-E の決め）。この葉の側で食い違いを見た：K-1454 は PropRow に required・full・propKey を足すだけで PropList の 9 行の名前の順と notion.css のトークンだけの形を崩さない。K-1458 の題名の形は 1・2 でこの葉とそろった。食い違う行は無い\n- 2026-12-02 PM と D1 の頼み（CS-E 経由）：v104-notion-title-edit・v104-notion-specs が v104-notion-page と同じ絵だったので描き分けた（InlineTitle に editing・OpenProp に \"kind\"・DocMode に \"specs\"・notion.css に直している最中の欄の面と輪〔前からのトークンだけ〕）。描き分けを K1450-UI-014 で見る。置き場のファイルの名前は替えていない（D1 が撮り直す）\n- 2026-12-02 決める人の答え answer=64c4dc682019（v1.0.4 で節目を作り、属性の並びで選べる形・D-128.204 を書き替えた）：下絵 PropList の節目の行を選ぶ欄（KSelect・値「12月 締め」＝代表が見た写しの形）に戻し、UI-003 の節目の確かめを「値が 12月 締め・押せない「節目を選ぶ」は無い」に戻した\n- 2026-12-02 PM（D1 の撮り直しの mock_audit の touch 4 件）：v104-notion-specs の確認項目の欄の終わりのボタンの行が、ホバーの面のすぐ下で間 4px だった。notion.css に `.k-nblock-body > .k-f4d-spec-acts { margin-top: var(--k-s-xs) }` を足して 8px にした（生の値なし）。本番の行の同じ決まりは K-1459 の UI-015"
+   },
+   "file": "11_tickets/K-1450.md"
+  },
+  {
    "id": "K-1451",
    "title": "【v1.0.4・改修】本文の字の道具を、字を選んだときに浮く帯に（@tiptap/react/menus の BubbleMenu）。固定の帯（本文の道具）を外し、bar-tools.tsx の道具の並びを「字の道具（浮く帯）」と「部品の道具（「/」の小窓・K-1452）」に分ける",
    "kind": "タスク",
@@ -69619,7 +69728,8 @@
    ],
    "depends_on": [
     "K-1450",
-    "K-1452"
+    "K-1452",
+    "K-1440"
    ],
    "acts": [],
    "screens": [
@@ -69649,7 +69759,7 @@
     "目的": "本文の字の道具（太字・斜体・下線・取り消し線・行の中のコード・リンク・文字の色・背景の色・上付き・下付き・寄せ・戻す・やり直す、表の中では表の操作）を、字を選んだときに浮く帯で出す。固定の帯は外す。道具の動き（今の hook と小さな画面）は変えない。",
     "完了の条件": "- [ ] 下の表の 20 行（K1451-SRC-001・UI-001〜019。UI-016 は 2 つの状態で 2 本の試験）が段の全部の CI の記録で全部 pass\n- [ ] 前からの k567-doc-editor.spec.ts（この葉が替えた）が段の全部の CI で緑",
     "前提と制約": "分類: UI\n\n- `bar-tools.tsx` に浮く帯の並び `BUBBLE_GROUPS` を足す：［太字・斜体・下線・取り消し線・行の中のコード・リンク］［文字の色・背景の色］［上付き・下付き・寄せ（▾・メニュー：左寄せ・中央・右寄せ・両端）］［戻す・やり直す］［表（▾・表の中にカーソルが在るときだけ）］。印は下絵の部品（lucide の印・文字の色は「A」）に合わせる。`BAR_GROUPS` は前の段の下絵の絵（`DocBar`）だけが読む並びとして残し、本物の部品からは読まない（`TOOL_NAMES` は消す）。部品の道具の並び `SLASH_ITEMS` は K-1452 が同じファイルに足す\n- 浮く帯（`doc-bar-live.tsx` を浮く帯の中身に替える）：`role=\"toolbar\"`・名前『選んだ字の道具』・class は下絵の `.k-bubble`（ボタンは `.k-bubble-btn`・区切りは `.k-bubble-sep`・notion.css・K-1450）。ボタンは `aria-label` に道具の名前・押された道具は `aria-pressed`・置けない場所では `aria-disabled`（今の hook の can()・D-145.9）。道具の動きは今の部品（`MarkTool`・`HistoryTool`・`ScriptTool`・`ColorTool`＋`ColorPopover`・`TableMenu`・リンクの `LinkDialog`）をそのまま使い、寄せは `BarMenu`（menuitemradio・名前『寄せ』）で 4 つの `AlignTool` の動きを項目にする 寄せの項目の onSelect(byKey)：マウスで選んだら焦点を本文へ移し（今の見出しのメニューと同じ・続けて打てる）、キーボードで選んだら『寄せ』に残す\n- 出す決め（`doc-editor-live.tsx` の `BubbleMenu` の shouldShow）：編集できる間で、(a) 字を選んでいる（TextSelection か ⌘A の AllSelection で、選んだ中に字が在る）か、(b) 表の中にカーソルが在る（表の操作に届くように・最後に『表』を足す）か、(c) Alt+F10 で帯を呼んだ（下のキーボード）。日本語の変換中は出さない（変換を始めたら消す）。消す：選びが 1 点になる・字を打って置き換える・本文で Esc（選んだ字はそのまま）・本文と帯の外を押す。置き場は選んだ字の上で、上に場所が無ければ字の下（floating-ui の flip）。左右は画面からはみ出さない（shift）\n- キーボード：本文で Alt+F10 を押すと帯の停止点（最初は『太字』・押した後は最後にいた道具）へ。字を選んでいない・表の外でも、Alt+F10 でカーソルの所に帯を出して停止点へ移る（キーボードだけで 戻す・やり直す ほかに届く）。← → Home End で道具を移る（今の roving tabindex）。帯で Esc を押すと本文に焦点を戻し、選んだ字はそのまま（字を選んでいなければ帯は消える）\n- リンクの小さな入力（`LinkDialog`）と色の小さな画面（`ColorPopover`）は帯の要素の中（帯の下）に出す（焦点が帯の外へ出ると帯が消えるため）。閉じたら焦点を帯の道具に戻す（今の `closeLink` の当て先を帯の『リンク』に替える）。『付ける』『リンクを外す』・Esc のどれで閉じても焦点は帯の『リンク』\n- 固定の帯を外す：`doc-editor-live.tsx` の `.k-f4d-barwrap` と `DocBarLive` の固定の置き方を消す。`doc-editor.tsx` の読み込みの間の枠（`Loading`）は本文の箱だけにする（下絵の `DocBar` を読まない）\n- `editor.css`：下絵の置き方（`.k-bubble` の `bottom`・`left`）を浮く形に戻す規則（`bottom: auto; left: auto`）だけを足す。`.k-f4d-bar button[aria-pressed]` の規則（固定の帯の）は前の段の下絵が使わないので消す。値はトークンだけ。ホバーの面は notion.css の `.k-bubble-btn:hover`（角丸を持つボタンの形・K-1413 の SNAPSHOT は要らない）\n- 同じファイルを触る葉：`doc-editor-live.tsx` は K-1452（Slash の拡張と小窓）・K-1453（行の左の印）も触る。この葉は帯の置き方（BubbleMenu・固定の帯の撤去・Alt+F10）だけ。`bar-tools.tsx` は K-1452（`SLASH_ITEMS`）も触る。`editor.css` は K-1452・K-1453 も触る（この葉は `.k-bubble` の置き方の規則と固定の帯の規則の撤去）\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
-    "依存の理由": "- K-1450：浮く帯の見た目の class（`.k-bubble`）を持つ notion.css と、突き合わせる下絵の置き場 `/dev/mock/v104-notion`。編集の部品で notion.css を読む（import）のは K-1452 が持つ\n- K-1452：`@tiptap/extension-bubble-menu` の依存（package.json）・編集の部品で notion.css を読む import（doc-editor-live.tsx）・試験の道具 doc-tools-kit.ts",
+    "依存の理由": "- K-1440（CS-D・書く欄の縁に色を付けない）：同じ `apps/web/features/F4/doc/editor/editor.css` を触る。K-1440 は欄の縁（focus の輪の色）の規則、この葉は帯・小窓・行の溝の規則で、触る所が別。入れる順は K-1440 → この葉（依存では待たない）\n\n- K-1450：浮く帯の見た目の class（`.k-bubble`）を持つ notion.css と、突き合わせる下絵の置き場 `/dev/mock/v104-notion`。編集の部品で notion.css を読む（import）のは K-1452 が持つ\n- K-1452：`@tiptap/extension-bubble-menu` の依存（package.json）・編集の部品で notion.css を読む import（doc-editor-live.tsx）・試験の道具 doc-tools-kit.ts",
     "目録で探した結果": "- 使う：`@tiptap/react/menus` の `BubbleMenu`・今の道具の部品（`doc-bar-live.tsx` の `MarkTool` ほか・`bar-menu.tsx`・`color-popover.tsx`・`table-menu.tsx`・`link-dialog.tsx`・`bar/` の hook）・下絵の class（K-1450）\n- 探したが無かった：選んだ字に浮く帯（`grep -rln -E \"BubbleMenu|選んだ字の道具\" apps/web/features` → 1 件。K-1450 の下絵の notion-parts.tsx の見た目だけの BubbleBar で、動きは無い）",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 並び | `features/F4/doc/bar-tools.tsx` に `BUBBLE_GROUPS`（寄せの項目 `ALIGN_ITEMS` も）。`TOOL_NAMES` を消す |\n| 帯の中身 | `features/F4/doc/editor/doc-bar-live.tsx`：名前『選んだ字の道具』・`.k-bubble`・寄せの `BarMenu`・表の中だけ『表』 |\n| 置き方 | `features/F4/doc/editor/doc-editor-live.tsx`：`BubbleMenu`（shouldShow・Esc・Alt+F10）・リンクと色の小さな画面を帯の中に・固定の帯の撤去 |\n| 読み込みの枠 | `features/F4/doc/editor/doc-editor.tsx`：本文の箱だけ |\n| 見た目 | `editor.css`：`.k-bubble` の置き方を浮く形に戻す・固定の帯の規則を消す |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1451.json`（切る段で作った・carry） |",
     "外に影響する手順": "- なし — 画面の部品だけ（口・DB・外への送り出しは無い）",
@@ -69699,7 +69809,8 @@
     "scripts/ci/ci_scope.d/K-1452.json"
    ],
    "depends_on": [
-    "K-1450"
+    "K-1450",
+    "K-1440"
    ],
    "acts": [],
    "screens": [
@@ -69737,7 +69848,7 @@
     "目的": "部品（見出し・並び・表・引用・コード・区切りの線・画像）を、行の頭の「/」の小窓から入れられるようにする。打った字で絞り、↑↓ と Enter で選び、Esc で閉じる。置けない場所では押せない形にする（K-584 の置ける親）。本文の編集の部品が使う依存は、この葉で全部足す（K-1451・K-1453 は package.json を触らない）。",
     "完了の条件": "- [ ] 下の表の 19 行（K1452-PKG-001・SRC-001・UI-001〜017。UI-014 は 2 つの状態で 2 本の試験）が段の全部の CI の記録で全部 pass\n- [ ] 前からの試験の替え（K-1453 が持つ k568・k587）が、この葉の「/」の小窓で緑になる形\n- [ ] stack_gate（S1〜S8）が緑：足した部品が selected-stack.json の packages に在り、lockfile の出た日の記録 lock_dates.json が lockfile に合う",
     "前提と制約": "分類: UI\n\n- 小窓は `@tiptap/suggestion` 3.32.2 の拡張で組む（`editor/slash.ts`）：`char: \"/\"`・`startOfLine: true`（行の頭だけ・行の途中の「/」は字のまま）・`allow` でコードの囲みの中は開かない（「/」はコードの字として入る）。日本語の変換中は絞り直さず、確定した字で絞る\n- 項目の並びと名前は `bar-tools.tsx` に `SLASH_ITEMS`（名前・説明・印・押せない形）として 1 か所に置く（K-1451 の浮く帯の `BUBBLE_GROUPS` と同じファイル）：見出し 1（大きな見出し）・見出し 2（中くらいの見出し）・見出し 3（小さな見出し）・本文（普通の段落に戻す）・箇条書き（点の並び）・番号つき（番号の並び）・チェック（確認項目・やること）・表（行と列・3 行 × 3 列）・引用（人の言葉・メール）・コードの囲み（等幅の囲み）・区切りの線（横の線）・画像（押せない形・title「まだ使えません」・D-145.9）\n- 小窓の部品（`editor/slash-menu.tsx`）：名前 `部品を入れる` の `role=\"listbox\"`。項目は `role=\"option\"`・`aria-label` は項目の名前（説明は字で出す）・選んでいる項目は `aria-selected=\"true\"`。見た目は下絵の部品の class（`.k-slash`・`.k-slash-head`（字「部品」）・`.k-slash-item`・`.k-slash-icon`・`.k-slash-text`。notion.css・K-1450）を使い、置き場は打っている行の下（Suggestion の clientRect と `@floating-ui/dom`・画面からはみ出さない）。`editor.css` に、下絵の置き方（`top: 100%`・`left: var(--k-ngutter)`）を浮く置き方に戻す規則だけを足す（トークンだけ）\n- 見た目の CSS：編集の部品（`doc-editor-live.tsx`）が下絵の部品の CSS `../notion/notion.css` を import する（3 葉で最初に組むこの葉が持つ。K-1451 の `.k-bubble`・K-1453 の `.k-nblock-btn` と溝の `--k-ngutter`〔根と 767 以下の細い溝〕も同じ CSS から読む）。notion.css の中身は替えない（K-1450 が運ぶ）。下絵だけの置き方（`.k-slash` の `top: 100%`・`left`）は `editor.css` で浮く形に戻す\n- 打った字で絞る：項目の名前か説明に打った字を含む物だけ。0 件なら「当てはまる部品はありません」を出し、Enter で小窓を閉じて打った字（「/zz」）は残す（改行は入らず段は 1 つのまま）。日本語の変換中は絞り直さない（変換中の字は数えない）。確定した字で絞り、確定の Enter では項目を選ばず小窓も閉じない\n- 選んだとき：「/」と打った字を消してから、その行に部品を入れる。\n  - 空の行で選ぶと、その空の行が部品に替わる（部品の前に空の段落を残さない）。表・区切りの線・コードの囲みも同じ。区切りの線と表は、下に打てる段落が無ければ 1 つ置く\n  - 字のある行の頭で選ぶと、見出し 1〜3・本文・並び・チェック・引用・コードの囲みはその行の種類を変える（字はそのまま）。表・区切りの線は行の種類を変えられないので、行の字はそのまま残し、その行の下に入れる\n  - 見出し 1・2・3 は level 2・3・4（前の帯の見出しのメニューと同じ）。並びの中で別の並びを選ぶと並びの種類が変わる（チェックの項目の中の番号つきは付け替え）。いまと同じ種類を選ぶと何も変わらず「/」と打った字だけが消える。『本文』は引用・並び・見出しの中から出して段落にし、段落・表のセルの中では何も変わらない（「/」だけ消える）\n  - 表は 3 行 × 3 列（1 行目は見出しの行）で、カーソルは 1 つ目のセル\n- 置けない場所（K-584 の置ける親）では、置けない項目を `aria-disabled=\"true\"` にする（前の帯の can() を使う・押しても文書は変わらず小窓は開いたまま）。場所ごとの押せる（○）・押せない（×）：\n\n| いまの行の場所 | 見出し 1〜3 | 本文 | 箇条書き・番号つき・チェック | 表 | 引用 | コードの囲み | 区切りの線 | 画像 | 受ける行 |\n|---|---|---|---|---|---|---|---|---|---|\n| 一番上の段落・見出し | ○ | ○ | ○ | ○ | ○ | ○ | ○ | × | K1452-UI-001・005・007・015 |\n| 箇条書き・番号つきの項目 | × | ○ | ○（付け替え） | × | × | × | × | × | K587-UI-010（見出し・区切りの線・本文・番号つき） |\n| チェックの項目 | × | ○ | ○（付け替え） | × | × | × | × | × | K587-UI-010（同上・番号つきへの付け替えも） |\n| 表のセル・引用 | × | ○ | × | × | × | × | × | × | K1452-UI-009（引用の全部の列）・K587-UI-010（表のセルと引用の 見出し・区切りの線・本文・番号つき） |\n\n- 選ばれた形（aria-selected）は最初の押せる項目に置き、↑↓ は押せない項目を飛ばす（引用の中では『本文』のまま）。Enter は選ばれた形の項目を選ぶ（押せない項目は選ばれないので Enter で選ばれることはない）\n- 閉じる：Esc（打った字は残す）・本文の外を押す・項目を選ぶ\n- 依存（どれも出てから 21 日を過ぎた版・D-128.124。npm の登録所で確かめた 2026-12-02）。`apps/web/package.json` の dependencies に版の固定で足し、作る段で `pnpm install` を流して `pnpm-lock.yaml` を作り直す（lock を手で書かない）：\n\n| 包み | 版 | 出た日 | 足す訳 |\n|---|---|---|---|\n| `@tiptap/suggestion` | 3.32.2 | 2026-10-30 | 「/」の小窓（この葉）。peer：@tiptap/core・@tiptap/pm 3.32.2・@floating-ui/dom ^1.0.0 |\n| `@tiptap/extension-bubble-menu` | 3.32.2 | 2026-10-30 | 浮く帯（K-1451 の `@tiptap/react/menus`）。今は @tiptap/react の optional で入っているだけなので明に書く |\n| `@tiptap/extension-drag-handle-react` | 3.32.2 | 2026-10-30 | 行の左の印（K-1453）。peer：react・react-dom・@tiptap/pm・@tiptap/react・@tiptap/extension-drag-handle |\n| `@tiptap/extension-drag-handle` | 3.32.2 | 2026-10-30 | 上の peer。peer：@tiptap/core・@tiptap/pm・@tiptap/y-tiptap ^3.0.7・@tiptap/extension-node-range・@tiptap/extension-collaboration（dist が静的に import する） |\n| `@tiptap/extension-node-range` | 3.32.2 | 2026-10-30 | drag-handle の peer |\n| `@tiptap/extension-collaboration` | 3.32.2 | 2026-10-30 | drag-handle の peer（使わないが import される）。peer：yjs ^13・@tiptap/y-tiptap |\n| `@tiptap/y-tiptap` | 3.0.12 | 2026-10-30 | drag-handle・collaboration の peer（3.32.2 と同じ日の版）。peer：yjs ^13.6.13・y-protocols ^1.0.1・prosemirror-model・prosemirror-state・prosemirror-view（@tiptap/pm が持つ版に pnpm が合わせる） |\n| `yjs` | 13.6.33 | 2026-09-23 | y-tiptap・collaboration の peer |\n| `y-protocols` | 1.0.7 | 2025-12-16 | y-tiptap の peer |\n| `@floating-ui/dom` | 1.8.0 | 2026-07-11 | suggestion の peer（今の lockfile の版） |\n| `@tiptap/extensions` | 3.32.2 | 2026-10-30 | 空の行の案内 Placeholder（K-1453）。今は starter-kit の中で入っているだけなので明に書く |\n\n- 記録：`02_tech_stack/selected-stack.json` の packages に上の 11 個を足す（`register` は `stack.frontend.rich_text`）。rich_text の `why` に「/」の小窓と行の左の印（D-128.201）を足し、`alternatives_rejected` の BlockNote の行の「「/」のメニューが前提（作らない D-150.48）・Yjs の peer」を「保存の形が合わない・MPL-2.0」に直す（「/」は作る・Yjs は drag-handle の peer として入る）。`source` に D-128.201。作る段で `python3 scripts/ci/stack_gate.py` を流して `scripts/ci/lock_dates.json` を書き直す（S6・S7）。lockfile に非推奨の部品が入ったら `scripts/ci/deprecated_baseline.json` に足す（S4）（lockfile に非推奨の部品が入らなかったら deprecated_baseline.json は触らない）\n- `extensions.ts` の頭の注：「「/」「#」「@」・注意の枠…は組まない（D-150.48）」を「「#」「@」・注意の枠・文字の大きさ・書体・メンション・絵文字は組まない（D-150.48）。「/」の小窓は組む（D-128.201・slash.ts）」に改める\n- 同じファイルを触る葉：`doc-editor-live.tsx` は K-1451（浮く帯）・K-1453（行の左の印）も触る。この葉は拡張の並び（`buildExtensions()` に Slash を足す）と小窓の描き（`SlashMenu` を本文の箱の中に置く）だけ。`extensions.ts` は K-1453 も触る（Placeholder を足す・この葉は Slash と頭の注）。`bar-tools.tsx` は K-1451 も触る（この葉は `SLASH_ITEMS` を足すだけ）。`editor.css` は K-1451・K-1453 も触る（この葉は `.k-slash` の置き方の規則だけ）\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
-    "依存の理由": "- K-1450：小窓の見た目の class（`.k-slash`）を持つ notion.css（この葉の doc-editor-live.tsx が import する）と、突き合わせる下絵の置き場 `/dev/mock/v104-notion`",
+    "依存の理由": "- K-1440（CS-D・書く欄の縁に色を付けない）：同じ `apps/web/features/F4/doc/editor/editor.css` を触る。K-1440 は欄の縁（focus の輪の色）の規則、この葉は帯・小窓・行の溝の規則で、触る所が別。入れる順は K-1440 → この葉（依存では待たない）\n\n- K-1450：小窓の見た目の class（`.k-slash`）を持つ notion.css（この葉の doc-editor-live.tsx が import する）と、突き合わせる下絵の置き場 `/dev/mock/v104-notion`",
     "目録で探した結果": "- 使う：前の帯の動き（`bar/use-heading.ts`・`use-list.ts`・`use-block-button.ts`・`table-menu.tsx` の表を入れる命令・K-584 の置ける親による can()）・下絵の小窓の class（K-1450）\n- 探したが無かった：行の頭の「/」の小窓（`git grep -n -E \"@tiptap/suggestion|role=\\\"listbox\\\".*部品\" -- apps/web` → 0 件。K-1450 の下絵の SlashMenu は見た目だけで動きは無い）",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 依存 | `apps/web/package.json` に上の表の 11 個（版の固定）。`pnpm install` で `pnpm-lock.yaml` を作り直す |\n| 記録 | `02_tech_stack/selected-stack.json`（packages と rich_text）・`scripts/ci/lock_dates.json`（stack_gate.py を流して書き直す） |\n| 項目の並び | `features/F4/doc/bar-tools.tsx` に `SLASH_ITEMS` |\n| 拡張 | `features/F4/doc/editor/slash.ts`（Suggestion の設定・項目ごとの命令・置けない場所の判定）・`extensions.ts` に足す・頭の注を改める |\n| 小窓 | `features/F4/doc/editor/slash-menu.tsx`（listbox・↑↓ Enter Esc・0 件の字）。`doc-editor-live.tsx` で本文の箱に置く |\n| 見た目 | `doc-editor-live.tsx` で `../notion/notion.css` を import。`editor.css` に `.k-slash` の置き方を浮く形に戻す規則（トークンだけ） |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1452.json`（切る段で作った・carry） |",
     "外に影響する手順": "- なし — 画面の部品と部品の依存だけ（口・DB・外への送り出しは無い。依存は作る段の pnpm install で入る）",
@@ -69789,7 +69900,8 @@
    "depends_on": [
     "K-1450",
     "K-1451",
-    "K-1452"
+    "K-1452",
+    "K-1440"
    ],
    "acts": [],
    "screens": [
@@ -69817,7 +69929,7 @@
     "目的": "本文の段ごとに、左の「＋」で下に部品を足し（「/」の小窓を開く）、「⋮⋮」でつかんで段を動かせるようにする。⋮⋮を押すとメニュー（上へ動かす・下へ動かす・複製する・本文に戻す・消す）で、マウスを使わずに・指でも動かせる。空の行には案内を出し、文書には入れない。",
     "完了の条件": "- [ ] 下の表の 15 行（K1453-UI-001〜015）が段の全部の CI の記録で全部 pass\n- [ ] 前からの k568-doc-editor-more.spec.ts・k587-doc-editor-format.spec.ts（この葉が替えた・浮く帯と「/」の小窓の両方を使う）が段の全部の CI で緑",
     "前提と制約": "分類: UI\n\n- 行の左の印（`editor/block-handle.tsx`）：`@tiptap/extension-drag-handle-react` 3.32.2 の `DragHandle`（依存は K-1452 が足す）。一番上の段だけを掴む（`nested: false`）。中に 2 つのボタン：「＋」＝ `aria-label`『下に部品を足す』、「⋮⋮」＝ `aria-label`『動かす・ほかの操作』。見た目は下絵の class `.k-nblock-btn`（notion.css・K-1450）と lucide の印（Plus・GripVertical）\n- 「＋」：乗せている段が空の段落ならその行で、そうでなければ段の直後に空の段落を足してそこで、「/」を打って小窓を開く（K-1452 の小窓をそのまま使う・行を足しすぎない）\n- 「⋮⋮」：つかんで動かすと段の順が替わる（DragHandle の動き）。押すと名前『動かす・ほかの操作』のメニュー（`bar-menu.tsx` の `BarMenu`・role menuitem）：上へ動かす・下へ動かす・複製する・本文に戻す・消す。一番上の段では『上へ動かす』、一番下では『下へ動かす』が押せない形（aria-disabled・D-145.9）。『本文に戻す』は見出し・引用・並び・コードの囲みを段落にする（字は残す・コードの改行は段落の中の改行 hardBreak）。どれも 1 つの取引で、⌘Z で戻る。『本文に戻す』は段落・表・区切りの線・画像の段では押せない形（段落にする物が無い・表と画像は字の段にできない）\n- 狭い幅（767 以下・指）：「＋」は描かない（隠すのではなく出さない・決め answer=0101138836de）。「⋮⋮」は、カーソルの在る段の左に出す（指ではホバーが無いため）。広い幅はマウスを乗せた段の左\n- キーボード：本文で Ctrl／⌘+/ を押すと、カーソルの在る段の『動かす・ほかの操作』のメニューを開き、最初の項目に焦点を置く（マウスを使わずに動かす道）。項目を選ぶか Esc で閉じると焦点は本文に戻る。＋と⋮⋮のボタンそのものは Tab の順に入れない（本文の外の要素で、段ごとに Tab が増えるのを避ける）\n- 空の行の案内：`@tiptap/extensions` の `Placeholder`（依存は K-1452）。字は「「/」で見出し・チェック・表などを入れる。そのまま書いてもよい」（下絵の空の行の字）。カーソルの在る空の段落だけ（`showOnlyCurrent`）・文書には入らない（data-placeholder と ::before だけ）。見た目は薄い字（`--k-neutral`）\n- 行の溝（`editor.css`）：本文の箱（`.k-f4d-pm`）の左に `var(--k-ngutter)`（notion.css の根と 767 以下の細い溝。編集の部品が notion.css を読むのは K-1452 の import）の余白を足し、印が本文の箱の中・頁の中に収まる。乗せた段の淡い面は下絵の `.k-nblock[data-hover] > .k-nblock-body` と同じトークン（`--k-select`）。値はトークンだけ。字の左端はホバーの前後で動かない\n- 読む形（DocView・?mode=read）には印を出さない（編集のときだけ）\n- 正の絵は v104-notion-hover（1440・375）。持ち主はこの葉（CS-E が置き場の mocks.tsx をこの葉にそろえた・2026-12-02）\n- 同じファイルを触る葉：`doc-editor-live.tsx` は K-1451（浮く帯）・K-1452（「/」の小窓）も触る。この葉は `BlockHandle` を本文の箱に置く所だけ。`extensions.ts` は K-1452 も触る（この葉は Placeholder を足すだけ）。`editor.css` は K-1451・K-1452 も触る（この葉は溝・案内・乗せた段の面の規則だけ）。package.json は触らない（K-1452）\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
-    "依存の理由": "- K-1450：印の見た目の class（`.k-nblock-btn`）と溝のトークン `--k-ngutter` を持つ notion.css。編集の部品で notion.css を読む（import）のは K-1452\n- K-1451：k568・k587 の替えが使う浮く帯\n- K-1452：依存（drag-handle・extensions）・編集の部品で notion.css を読む import（doc-editor-live.tsx）・「＋」が開く「/」の小窓・試験の道具 doc-tools-kit.ts",
+    "依存の理由": "- K-1440（CS-D・書く欄の縁に色を付けない）：同じ `apps/web/features/F4/doc/editor/editor.css` を触る。K-1440 は欄の縁（focus の輪の色）の規則、この葉は帯・小窓・行の溝の規則で、触る所が別。入れる順は K-1440 → この葉（依存では待たない）\n\n- K-1450：印の見た目の class（`.k-nblock-btn`）と溝のトークン `--k-ngutter` を持つ notion.css。編集の部品で notion.css を読む（import）のは K-1452\n- K-1451：k568・k587 の替えが使う浮く帯\n- K-1452：依存（drag-handle・extensions）・編集の部品で notion.css を読む import（doc-editor-live.tsx）・「＋」が開く「/」の小窓・試験の道具 doc-tools-kit.ts",
     "目録で探した結果": "- 使う：`@tiptap/extension-drag-handle-react`・`@tiptap/extensions` の Placeholder・`bar-menu.tsx` の `BarMenu`・下絵の class（K-1450）・K-1452 の小窓\n- 探したが無かった：段を動かす道・行の左の印（上の検索で本文の編集の部品には 0 件。下絵の BlockRow は見た目だけ）",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 行の左の印 | `features/F4/doc/editor/block-handle.tsx`（DragHandle・＋・⋮⋮・⋮⋮のメニュー・狭い幅の出し方） |\n| 置く | `doc-editor-live.tsx` で本文の箱に `BlockHandle` |\n| 空の行の案内 | `extensions.ts` に Placeholder（字・showOnlyCurrent） |\n| 見た目 | `editor.css`：溝・案内の薄い字・乗せた段の面（トークンだけ） |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1453.json`（切る段で作った・carry） |",
     "外に影響する手順": "- なし — 画面の部品だけ（口・DB・外への送り出しは無い）",
@@ -70015,6 +70127,88 @@
     "精査で直した中身": "- 2026-12-02 精査 1 回目（.ticket-flow/out/v1.0.4/review/K-1457-R.md・指摘 3）を全部直した\n  1. 種別と会社の項目の値を一緒に送る：組の並びを変え、種別とグループの組を `ticketFieldsFields` の前に置いた（並びを前提と実施事項に全部書いた）。値は新しい種別で確かめる。行 K1457-API-023 と試験を足した\n  2. 今と同じグループ（種別）を送る：その欄は移す先・種別・渡しの確かめより先に「変わらない」と決める形に DB の見る順を直した。担当だけの人が今のグループと別の種別を送る行 K1457-API-024 と試験を足した\n  3. 待っている渡しがあるチケットのグループを移す：おすすめで 409 E-HND-004（K-401 の番号と文を使う・detail の名前）にし、契約の 409 の行と EARS の結び（ears-elsewhere.d/K-1457.json・changes: に足した）を足した。行 K1457-API-025 と試験を足し、決める人に聞くことの 6 つ目にした"
    },
    "file": "11_tickets/K-1457.md"
+  },
+  {
+   "id": "K-1459",
+   "title": "【v1.0.4・改修】確認項目の行を本文の中のチェックの行の作法にする（四角＋字・行の間の線を出さない・済は字を薄く線で消す・ホバーで行の左に「＋」（足す小窓を開く）と「⋮⋮」（並べ替えの口が無いので押せない形））。今の口・足す小窓・チェック・文を直す・外すの動きは変えない",
+   "kind": "タスク",
+   "fix_kind": "改修",
+   "answer": "0101138836de",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.4",
+   "area": "画面",
+   "assignee": "実装",
+   "due": "2026-12-04",
+   "estimate_hours": "0.75",
+   "estimate_basis": "実測なし・仮。spec-row.tsx に行の左の印 2 つと class を足す 15 分・specs-item.tsx から「＋」に足す小窓の開き方を渡す 10 分・specs.css（行の線を消す・済の線・ホバーの面）10 分・整形と型の確かめ 10 分＝45 分。形の近い K-450（同じ欄の部品・見込み 1）の行の部分だけ",
+   "decisions": [
+    "D-128.200",
+    "D-128.201",
+    "D-150.39",
+    "D-150.55",
+    "D-145.9",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "確認項目の行の見た目と、前からの足す小窓を開く入口が 1 つ増えるだけ。口は前からの listTestSpecs・createTestSpec・updateTestSpec・deleteTestSpec のまま（増やさない・K1459-MK-001）。DB・外への送り出し・秘密に触らない",
+   "tests": [
+    "apps/web/tests/k/k1459-spec-rows.spec.ts"
+   ],
+   "carry": [
+    "apps/web/tests/k/test-spec-mock.ts",
+    "scripts/ci/ci_scope.d/K-1459.json"
+   ],
+   "depends_on": [
+    "K-1450",
+    "K-1454"
+   ],
+   "acts": [],
+   "screens": [
+    "tickets"
+   ],
+   "mock": [
+    "v104-notion-specs"
+   ],
+   "apis": [
+    "listTestSpecs",
+    "createTestSpec",
+    "updateTestSpec"
+   ],
+   "flow": "チケットの確認項目を確かめる",
+   "affects": [
+    "@kaname/web"
+   ],
+   "ci_wide": [],
+   "changes": [
+    "apps/web/features/F4/specs/spec-row.tsx",
+    "apps/web/features/F4/specs/specs-item.tsx",
+    "apps/web/features/F4/specs/specs.css",
+    "scripts/ci/ci_scope.d/K-1459.json"
+   ],
+   "sections": {
+    "何が起きたか": "- 代表の要望（2026-12-02・requests.md の R15・下絵 OK answer=0101138836de）：確認項目は本文の中のチェックの行の作法にする（下絵 v104-notion-specs の確認項目の行：四角＋字・行の間に線が無い・済は字が薄く線で消える・行にホバーすると左に「＋」と「⋮⋮」）。今の確認項目の行（features/F4/specs/spec-row.tsx）は、行ごとに下の線（.k-f4d-spec-list li の border-bottom）があり、済の文は色が薄くなるだけで線で消えず、行の左に何も出ない\n\n再現の手順：\n\n1. K-1454 の後の詳細の頁 /tickets/<id> で、左の列の確認項目（section.k-detail-specs）の「開く」を押す（口は test-spec-mock の 5 行）\n2. 行の間に線が出て、済の行「請求書が宛先に届いている」の字に線が無く、行にホバーしても左に印が出ない（下絵 v104-notion-specs・v104-notion-hover の写しと違う）\n\n同じ形の所（確認項目の行を描く所・行の線の規則）を全部出した：\n\n```search\ngit grep -n \"<SpecRow\" -- apps/web  → 2 件（specs-item.tsx の作る面と詳細。use-test-specs.ts の SpecRowData は型の名前で 3 件・数えない）\ngit grep -n \"<SpecsItem\\b\\|<SpecsItem \" -- apps/web/features apps/web/app  → 7 件（本番の SpecsItem は create-ticket.tsx・detail-panel.tsx・開発用の頁 f4-specs の 3 か所。doc/views.tsx・detail-views.tsx の 2 件は下絵の見本の別の部品 SpecsItem（views.tsx の物）で、この葉は替えない）\ngit grep -n \"k-f4d-spec-list li\" -- apps/web/features  → 11 件（doc.css 9・extra.css 2。下絵 f4v2 の見本 SpecsItemV3 も読むので替えず、本番の行は specs.css の .k-f4d-spec-line で上書きする）\n```",
+    "CI が拾わなかった訳": "確認項目の行の試験（K-450）は、下絵 f4v2-specs（前の版の絵）と字・箱・ボタンの値を突き合わせるだけで、v1.0.4 の Notion の作法の絵（v104-notion-*）はまだ無かった。新しい絵との突き合わせの行が無い。\n\n### 次は拾う試験の行\n\n- K1459-UI-012：済の字の線（text-decoration-line）と字の大きさ・済の字の色が、下絵 v104-notion-specs の確認項目の行と同じ（済の線が抜けると落ちる）\n- K1459-UI-006・UI-007：済の線・行の間の線が無い\n- K1459-UI-014：箱と文の縦の真ん中のずれ・文と「外す」の上の余白（行を .k-nblock-body で包んだ時のずれ）",
+    "目的": "確認項目の行を、本文のチェックの行と同じ作法（四角＋字・済は線で消す・ホバーで左に印）にし、詳細と作る画面で Notion の頁の中の行として読めるようにする。口と動き（足す・付け外す・直す・外す）は変えない。",
+    "完了の条件": "- [ ] 下の表の 15 行（K1459-MK-001・K1459-UI-001〜012・K1459-UI-014〜015）が段の全部の CI の記録で全部 pass。K1459-UI-013 は judge-skip（人の確認の表で見る）\n- [ ] 前からの K-450 の試験（k450-test-spec.spec.ts）が段の全部の CI で緑（下の「前からの試験を替えた所」の訳のとおり替えない）\n- [ ] デザインの検査（D8 の生の長さ）が緑：specs.css に生の値が無い",
+    "前提と制約": "分類: UI\n\n- 行の形（spec-row.tsx）：`<li className=\"k-nblock k-f4d-spec-line\" data-done>` の中に\n  - 行の左の印 `<span className=\"k-nblock-handle\">`（notion.css の部品・K-1450）：\n    - 「＋」：名前「行を足す」・title「確認項目を足す（足した順の末尾に入ります）」・`tabIndex={-1}`。押すと前からの足す小窓（SpecAddDialog・名前「確認項目を足す」）を開く（SpecsItem が `onAddRow` で渡す）。「＋ 確認項目を足す」が押せない間は aria-disabled で、押しても何も起きない（D-145.9）。その間の title は、詳細（一覧が読めていない・can_edit が false）は「確認項目を足せません」、作る面の 50 件は「確認項目は 50 件までです」（「＋ 確認項目を足す」の title と同じ）\n    - 「⋮⋮」：名前「〈文〉を動かす」・`aria-disabled=\"true\"`・`tabIndex={-1}`・title「確認項目は足した順に並びます（動かせません）」。押しても何も起きない（並べ替えの口が無い：TestSpecUpdateInput は version・checked・title だけ）\n  - 行の中身 `<div className=\"k-nblock-body k-f4d-spec-row\">`：前からの 箱（Checkbox・data-choice=\"f4-spec-row\" のまま）・文（詳細は「〈文〉を直す」のボタン・作る面は字）・出どころの印（SpecFromOf）・「外す」。並びと名前とキーボードの順は替えない（印は tabindex -1 で順に入れない・K450-UI-024 のまま）\n- 見た目（新しい `features/F4/specs/specs.css`・spec-row.tsx が notion.css と一緒に読む・値はトークンだけ）：\n  - `.k-f4d-spec-list li.k-f4d-spec-line`：下の線を出さない（border-bottom 0）・行の左は notion.css の溝（--k-ngutter・K-1450 が根に置く）\n  - 押せる物どうしの間：ホバーした行の面と下の「＋ 確認項目を足す」の行の間は 8px（--k-s-sm）以上（.k-f4d-specs の gap と li の上下の余白で持つ。足りなければ specs.css でトークンだけで空ける）\n  - `.k-f4d-spec-list li.k-f4d-spec-line > .k-nblock-body.k-f4d-spec-row`：`display: flex`・`align-items: center`・`gap: var(--k-s-sm)`・`flex: 1 1 auto`・`min-width: 0`（li の flex の決まりが中に効かなくなる分を中で持つ）。`> * + * { margin-top: 0 }`（notion.css の本文の段の間の `.k-nblock-body > * + *` を打ち消す・詳細度を上げて書く）・`> .k-btn { flex-shrink: 0 }`（「外す」を字の幅より縮めない・前の `li > .k-btn` の決まりを中に移す）。行の面はホバー・焦点の間だけ `--k-select`（下絵の v104-notion-hover の面）\n  - 済の行（`li[data-done=\"true\"]`）の文（.k-f4d-spec-btn・.k-f4d-spec-text）：`text-decoration-line: line-through`・色 `--k-on-surface-variant`（下絵の .k-ncheck[data-done]）\n  - 狭い幅（767 以下）は「＋」を出さず「⋮⋮」だけ（notion.css の決まり・answer=0101138836de）\n- 下絵 f4v2 の見本（features/F4/doc/detail-extra.tsx の SpecsItemV3）と doc.css・extra.css の .k-f4d-spec-* の規則は替えない\n- 確認項目は K-1454 の当て所どおり、詳細の左の列（article.k-nticket の中の section.k-detail-specs・h2「確認項目」）に在る（CS-E の決め）。行の左の印はチケット 1 枚の左の余白（本文の行と同じ溝）にぶら下がって見える。窓（右・中央）も同じ。作る画面は K-1460\n- 開発用の頁 /dev/f4-specs（K-450 の置き場）は右のパネルの形のままで替えない。そこでは印が溝の外（パネルの左の余白 16px より外）に出て切れるが、字・箱・ボタンの位置と幅は変わらない（li の溝の padding と −溝の margin、.k-nblock-body の xs の padding と −xs の margin が打ち消し合う）\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
+    "依存の理由": "- K-1450：行の左の印と溝の部品（features/F4/doc/notion/notion.css の .k-nblock・.k-nblock-handle・.k-nblock-btn・--k-ngutter）と、突き合わせる下絵の置き場 /dev/mock/v104-notion\n- K-1454：確認項目を左の列の section.k-detail-specs に置く詳細（この葉の試験が開く的）。触るファイルは別（K-1454 は ticket-detail.tsx・detail-panel.tsx・ticket-detail.css、この葉は specs/ の 3 つ）",
+    "目録で探した結果": "- 使う：SpecRow・SpecsItem・SpecAddDialog・use-test-specs（features/F4/specs・K-450）・行の左の印 .k-nblock-*（K-1450）・Checkbox（components/k/choice.tsx）・試験の道具 tests/k/test-spec-mock.ts（K-450）・tests/k/notion-detail-mock.ts（K-1454 の詳細の口）・開発用の頁 /dev/f4-specs（K-450・作る面だけ）\n- 探したが無かった：確認項目の並べ替えの口（`grep -n \"TestSpecUpdateInput\" packages/contracts/src/types.ts` → version・checked・title だけ）。行の左の印を持つ確認項目の行（`git grep -n \"k-nblock\" claude/modest-lamport-77ue02 -- apps/web` → 0 件）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 行の形 | `features/F4/specs/spec-row.tsx`：li に class と行の左の印 2 つ・中身を .k-nblock-body で包む・props `onAddRow`・`addOff`・`addTitle` を足す。notion.css と specs.css を import |\n| 足す小窓の入口 | `features/F4/specs/specs-item.tsx`：作る面と詳細の SpecRow に、前からの小窓を開く関数と「＋ 確認項目を足す」と同じ押せない形（addOff・title）を渡す |\n| 見た目 | `features/F4/specs/specs.css`（新しい）：上の「見た目」 |\n| 試験の道具（切る段で済み） | carry の `tests/k/test-spec-mock.ts`：mockTestSpecs に `ticket`（詳細のチケットの id）を渡すと、確認項目の口（test-specs・test_specs）だけを受け、ほかの口と札は先に付けた詳細の道具に回す。渡さないときは前と同じ（K-450 の試験は替わらない） |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1459.json`（切る段で作った・carry）：data_links と reads_ok に k1459-spec-rows.spec.ts（spec-row.tsx・specs.css を読み、下絵の置き場 v104-notion を開く） |",
+    "外に影響する手順": "- なし — 画面の行の形だけ（書く口は前からの物で、この葉は口を増やさない）",
+    "テスト仕様と確認の結果": "`apps/web/tests/k/k1459-spec-rows.spec.ts`（Playwright・K-1454 の後の詳細の頁 /tickets/<id> の左の列の確認項目。口は notion-detail-mock.ts と test-spec-mock.ts（ticket に詳細の id）で網の手前で差し替え。作る面の UI-009 だけ開発用の頁 /dev/f4-specs で、印は切れて見えないので要素に直に送る）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1459-MK-001 | 守り | 行のファイル | spec-row.tsx に call(・fetch(・useQuery( が無い（書く口は前からの 3 つのまま）。notion.css と ./specs.css を import し .k-nblock-handle を持つ。specs.css の宣言に生の長さ（px・em・%）が 0 個 |\n| K1459-UI-001 | 対象の状態 | 詳細を開いた 5 行 | どの行も「行を足す」と「〈文〉を動かす」を持ち、どちらも tabindex -1。ホバーしていない行の印の不透明度は 0 |\n| K1459-UI-002 | 入力 | 3 行目にホバー | その行の印の不透明度が 1・「＋」の左端がチケット 1 枚（article.k-nticket）の左端より右（切れない）・行の面の地が --k-select の色・1 行目の印は 0 |\n| K1459-UI-003 | 入口 | 3 行目の「＋」→ 書いて「足す」 | 「＋」の title は「確認項目を足す（足した順の末尾に入ります）」。小窓「確認項目を足す」が開き、開いた時点の書く口は 0 回。足すと createTestSpec が 1 回・小窓が閉じ・6 行目に新しい文 |\n| K1459-UI-004 | 操作の揺れ | 2 行目の「⋮⋮」を押す | aria-disabled=true・title「確認項目は足した順に並びます（動かせません）」・メニューは出ない・書く口 0 回・5 行の並びは同じ |\n| K1459-UI-005 | 入口 | キーボード | 1 行目の箱 → Tab → 文「〈文〉を直す」→ Tab →「〈文〉を外す」→ Tab → 2 行目の箱（印は飛ばす） |\n| K1459-UI-006 | 対象の状態 | 済の行と済でない行 | 済の文は text-decoration-line に line-through・色は --k-on-surface-variant。済でない行は line-through が無い |\n| K1459-UI-007 | 対象の状態 | 行の間 | 5 行とも border-bottom-width が 0px |\n| K1459-UI-008 | 守り | can_edit が false | 「＋」は aria-disabled・title「確認項目を足せません」・押しても（force）小窓は開かず書く口 0 回 |\n| K1459-UI-009 | 入力 | 作る面 2 行・50 行 | 2 行：「＋」→ 小窓 → 足すと 3 行・口 0 回。50 行：「＋」は aria-disabled・title「確認項目は 50 件までです」・押しても小窓は開かない・「＋ 確認項目を足す」も aria-disabled |\n| K1459-UI-010 | 入力 | 幅 375・768・1440 | 375 は「＋」が display none で「⋮⋮」が見え、「⋮⋮」の左端がチケット 1 枚の左端より右。どの幅も横溢れ 0 |\n| K1459-UI-011 | 時間の流れ | 3 行目の箱を押す | updateTestSpec が 1 回・体の鍵は checked・version だけ・checked は true・箱が付く（チェックの動きは前のまま） |\n| K1459-UI-012 | 対象の状態 | 下絵との突き合わせ（1440） | 行の文の字の大きさが下絵 v104-notion-specs の .k-ncheck .k-choice-text と同じ・済の文の色と text-decoration-line（line-through）が下絵の済の行の字と同じ |\n| K1459-UI-013 | 対象の状態 | 見た目 | 人が確かめる：詳細の確認項目の行にホバーした形が、写し v104-notion-hover-1440・375 の確認項目の行（印の位置・面の地・四角と字の間・済の線）と同じ（judge-skip） |\n| K1459-UI-014 | 対象の状態 | 行の中の並び（1440・375） | 3 行目の箱の縦の真ん中と文の縦の真ん中のずれが 1px 以下・文と「外す」の margin-top が 0px・「外す」の幅は 375 と 1440 で 1px 以内（縮まない） |\n| K1459-UI-015 | 守り | 押せる物どうしの間（1440・375） | 最後の行（5 行目）にホバーした面の下端と「＋ 確認項目を足す」の上端の間が 8px 以上（下絵 v104-notion-specs の mock_audit の touch と同じ決まり） |\n\n```judge-skip\n- K1459-UI-013: 人が確かめる（写しとの見比べは見た目の細部。段 v1.0.4 の人の確認の表で代表が見る・用事「チケットの確認項目を確かめる」）\n```\n\n### テストの型の受け\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-UI-* | UI-001〜004（押した結果まで：小窓・口の数・並び）・UI-005（キーボード）・UI-008（権限：can_edit）・UI-009（上限）・UI-010（幅・溢れ）・UI-012〜013（下絵）・UI-014（行の中の並び）。口のエラー・二度押し・先に変えられた は前からの K-450 の行（K450-UI-006〜021）が受ける（この葉は口と動きを変えない） |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/features/F4/specs/spec-row.tsx apps/web/features/F4/specs/specs-item.tsx apps/web/features/F4/specs/specs.css apps/web/tests/k/test-spec-mock.ts  → 3 件（k450・k452・k703。specs.css はまだ無いので照らさない）\ngit grep -l \"k-f4d-spec-list\\|確認項目の欄\" -- apps/web/tests  → 6 件（道具が欄を開く試験。下で 1 件ずつ）\n```\n\n- apps/web/tests/k/k452-links.spec.ts: 替えない — test-spec-mock.ts から名前（道具と toastOf など）を読むだけ。mockTestSpecs の ticket は省けて、省いたときは前と同じ\n- apps/web/tests/k/k703-knowledge-complete-guard.spec.ts: 替えない — 確認項目の出どころの印と完了の小窓を、役の名前（「〈文〉を直す」「〈文〉を外す」・箱）で当てる。名前とキーボードの順は替えず、印は別の名前（「行を足す」「〈文〉を動かす」）\n- apps/web/tests/k/k450-test-spec.spec.ts: 替えない — K-450 は開発用の頁 /dev/f4-specs（右のパネルの形・この葉は替えない）で当てる。役の名前・口の数・キーボードの順（UI-024：印は tabindex -1）は替わらない。UI-026（f4v2 の下絵との突き合わせ）が比べる 字の大きさ・色・行の高さ・箱の大きさ・「外す」「直す」・足すのボタンの幅と高さは、行の溝の padding と −margin・.k-nblock-body の xs の padding と −margin が打ち消し合い、中の並び（flex・gap・「外す」を縮めない）を .k-f4d-spec-row に移すので変わらない見込み。比べない値（行の線・済の線・面の地）だけが替わる。段の全部の CI で UI-026 が赤なら、作る段で specs.css の .k-f4d-spec-row を合わせる（K-450 の期待は替えない）\n- apps/web/tests/k/test-spec-mock.ts: 替える — mockTestSpecs に `ticket` を足し、渡したときは確認項目の口だけを受ける（carry）。渡さない K-450 の使い方は前と同じ。切る段の作業場所には node_modules が無く Playwright を流せないので、1 回流して緑にするのは段の全部の CI で見る\n- apps/web/tests/_lib/choice-leaf.ts: 替えない — spec-row.tsx の箱（data-choice=\"f4-spec-row\"・字の無い印）のずれを /dev/f4-specs の作る面で測る。箱の部品と印は替えない\n- apps/web/tests/_lib/f4-flow.ts・apps/web/tests/skeleton/k770-talk-create-check-approve.spec.ts・apps/web/tests/k/k777-proposal.spec.ts: 替えない — 欄（group「確認項目の欄」）・list「確認項目」・役の名前で当てるだけ（構造の役は替えない）",
+    "速さ（今の値と目標の値）": "| 何 | 今 | 目標 |\n|---|---|---|\n| 欄を開いたときの口 | listTestSpecs 1 回 | 1 回（変えない） |\n| 行の左の「＋」で開く小窓 | — | 口 0 回（足すと createTestSpec 1 回・前と同じ） |",
+    "成果物": "- 確認項目の行の形（spec-row.tsx・specs-item.tsx・specs.css）・試験 1 本",
+    "決定ログ": "- 2026-12-02 切る段（CS-E の E1）：確認項目の行の「⋮⋮」は押せない形（並べ替えの口が無い・D-145.9）。「＋」は前からの足す小窓を開き、足した行は末尾に入る（位置を指定する口が無い）\n- 2026-12-02 切る段（CS-E の E1）：「外す」は行の右に出したまま（Notion の作法では「⋮⋮」のメニューに入れるが、並べ替えと一緒に入れるメニューが無く、前からの動きを変えない）",
+    "リスクと懸念": "- 溝の無い場所（開発用の頁 /dev/f4-specs の右のパネル・左の余白 16px）では、字の位置は変わらず、行の左の印が溝の外に出て切れて見えない。本番で確認項目を置くのは左の列（K-1454）と作る画面（K-1460）で、どちらもチケット 1 枚の中なので印は溝の中に見える",
+    "申し送り": "- K-1460 へ：作る画面でも確認項目の欄はチケット 1 枚（.k-nticket）の中に置くと、行の左の印が本文の行と同じ溝にそろう（外に置くと印が切れる）",
+    "決める人に聞くこと": "- 確認項目の並べ替え（行の左の「⋮⋮」でつかんで動かす）を v1.0.4 で作るか。A（おすすめ）：作らない。足した順のまま・「⋮⋮」は押せない形で出す（この葉の形・口を増やさない）／B：並べ替えの口（updateTestSpec に position）を足す葉を別に切る（DB と口と画面・見込み 1 時間）",
+    "精査で直した中身": "- 精査 R（.ticket-flow/out/v1.0.4/review/K-1459-R.md・差し戻し 6 件）を全部直した：\n  1. aria-disabled の印を押す 3 か所：詳細は印が見えている（UI-002 で確かめる）ので `click({ force: true })`、作る面（印が切れる開発用の頁）は `dispatchEvent(\"click\")` にした\n  2. 試験の的を、右のパネルの開発用の頁から K-1454 の後の本物の詳細の頁（左の列の section.k-detail-specs・CS-E の決め）に替えた。道具は notion-detail-mock.ts と、ticket を渡せるようにした test-spec-mock.ts（carry）。depends_on に K-1454。印がチケット 1 枚の中に見えることを UI-002・UI-010 で確かめる。リスクの字（右に寄る → 印が切れる）を直した。開発用の頁は替えないので K-450 の UI-026 は替えない（訳を「前からの試験を替えた所」に書き、「値を変えない」の言い切りは外した）\n  3. `.k-f4d-spec-row` に flex・align-items・gap・`> * + *` の margin-top 0・`> .k-btn` の flex-shrink 0 を書き、ずれを拾う行 K1459-UI-014 を足した\n  4. UI-013 を judge-skip の囲みに入れ、完了の条件を書き直した\n  5. 詳細で押せない間の「＋」の title を「確認項目を足せません」に決め、UI-008 で見る。ふだんの title は UI-003 で見る\n  6. UI-012 に済の行の text-decoration-line（下絵から取る）を足し、この葉の直しが抜けたら落ちる形にした\n- 2026-12-02 PM と D1 の頼み（CS-E 経由）：下絵 v104-notion-specs を v104-notion-page と描き分けた（K-1450 の置き場：済の行・足した直後の行にホバーで「＋」「⋮⋮」・「＋ 確認項目を足す」「AI の案を出す」）。UI-012 が比べる済の行と済でない行（.k-ncheck）はそのまま在るので行は替わらない。UI-013 の人の確かめは撮り直した v104-notion-specs の写しでも見る\n- 2026-12-02 PM（D1 の撮り直しの mock_audit）：下絵 v104-notion-specs でホバーの面と「＋ 確認項目を足す」の間が 4px だった（決まりは 8px 以上）。下絵は notion.css で空けた（K-1450）。本番の行にも同じ決まりを入れ、K1459-UI-015 で測る"
+   },
+   "file": "11_tickets/K-1459.md"
   },
   {
    "id": "K-1461",
@@ -70937,6 +71131,87 @@
     "決定ログ": "- 2026-12-02 切る段（段 v1.0.4・CS-G）：answer=202d095f085f の ⑦ を正本の 1 件 E-PAGE-009 で作る形に切った。番号は v1.0.4 のほかの切る段の枝（c/v1.0.4・-a・-b・-c・-f）に E-PAGE-009 が無いことを確かめた\n- 2026-12-02 精査（K-1473-R）の直し：開いたときの 401 は CancelledError で E-PAGE-007 になる道を、鍵が捨てられたかで見分けてログイン切れにすると書き、UI-004 に E-PAGE-007 も出ないことを足した\n- 2026-12-02 差分の精査（K-1473-R2）の直し：鍵が捨てられたかの見分けを 4 つの口のどれでも（status より先）にし、一覧から開いて種別と人の口だけが 401 の行 UI-005 を足した\n- 2026-12-02 PM の連絡：取り込みで見つかったファイルの重なり（tickets-page.tsx・f4v2/mocks.tsx）で depends_on に K-1472 を足し、触る所が別であることと入れる順（K-1472 → この葉）を依存の理由に書いた"
    },
    "file": "11_tickets/K-1473.md"
+  },
+  {
+   "id": "K-1482",
+   "title": "【v1.0.4・改修】チケットの詳細を読み込んでいる間の棒（K-1403 の DetailSkeleton）を Notion の作法の並び（上の行・題名・属性の並び・本文、広い画面は右のパネル）にそろえ、読み終えたときに並びが跳ねないようにする（PM の決め）",
+   "kind": "タスク",
+   "fix_kind": "改修",
+   "answer": "995d11b3a16a",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.4",
+   "area": "画面",
+   "assignee": "実装",
+   "due": "2026-12-04",
+   "estimate_hours": "0.5",
+   "estimate_basis": "実測なし・仮。棒の部品 NotionDetailSkeleton と CSS は切る段で K-1450 の carry に作った。作る段は detail-skeleton.tsx をその部品を返す形にして detail-skeleton.css を消す 10 分・跳ねない差を幅 1440・1024 で測って notion.css の棒の高さを合わせる 15 分・整形と型の確かめ 5 分＝30 分。形の近い K-1403（同じ棒の部品・見込み 0.5）",
+   "decisions": [
+    "D-128.200",
+    "D-144.8",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "画面の読み込み中の形だけ。口・DB・外への送り出し・秘密に触らない（棒の部品は口を呼ばない・K1450-MK-002・K1482-UI-004）",
+   "tests": [
+    "apps/web/tests/k/k1482-detail-loading-notion.spec.ts"
+   ],
+   "carry": [
+    "apps/web/tests/k/k1403-detail-loading.spec.ts",
+    "scripts/ci/ci_scope.d/K-1482.json"
+   ],
+   "depends_on": [
+    "K-1403",
+    "K-1454",
+    "K-1450",
+    "K-1401"
+   ],
+   "acts": [
+    "A21"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "mock": [
+    "v104-notion-loading"
+   ],
+   "apis": [],
+   "flow": "チケットを開いて中身を見る",
+   "affects": [
+    "@kaname/web"
+   ],
+   "ci_wide": [],
+   "changes": [
+    "11_tickets/K-1403.md",
+    "apps/web/features/F4/create-ticket/detail-skeleton.tsx",
+    "apps/web/features/F4/create-ticket/detail-skeleton.css",
+    "apps/web/features/F4/doc/notion/notion-skeleton.tsx",
+    "apps/web/features/F4/doc/notion/notion.css",
+    "scripts/ci/ci_scope.d/K-1482.json"
+   ],
+   "sections": {
+    "何が起きたか": "- PM の決め（2026-12-02・K-1454 の申し送り「読み込み中の棒は前の並びのまま。新しい並びにそろえるなら PM が決める」への答え）：詳細の頁は K-1454 で Notion の作法の並び（左の列に 上の行 → 題名 → 属性の並び → 本文、広い画面は右にやり取りと AI のパネル・answer=995d11b3a16a）になる。一方 K-1403 の読み込み中の棒（DetailSkeleton）は前の並び（頭の行と題名と本文をカード .k-detail-card の中に・右のパネルに項目）のままなので、読み終えた瞬間に題名と本文の位置が変わる（跳ねる）\n- 再現の手順：K-1403 と K-1454 を入れた版で、幅 1440 で /tickets/<id> を開き、詳細の口の答えを止める → カードの形の棒が出る → 答えを放す → カードが消えて題名が上・左にずれ、属性の並びが題名の下に出て本文が下に動く\n\n同じ形の所（詳細の読み込み中の形・前のカードの棒）を全部出した：\n\n```search\ngit grep -n \"DetailSkeleton\\|detail-skeleton\" c/v1.0.4 -- apps scripts  → 8 件（下絵の置き場 v104-loading の mocks.tsx 3 件・K-1403 の試験 4 件・範囲の地図 ci_scope.d/K-1403.json 1 件。部品の detail-skeleton.tsx・.css は K-1403 が作る物でまだ木に無い）\ngit grep -n \"k-skel-card\" c/v1.0.4 -- apps  → 2 件（どれも K-1403 の試験 k1403-detail-loading.spec.ts の UI-001。この葉が carry で替える）\n```\n\n- 窓（右・中央）の中の読み込み中は共通の Loading（K-1401 の棒）のままで、この葉は替えない（窓は K-1411 の受け持ち・ticket-detail.tsx の layout=\"side\" は Loading）",
+    "CI が拾わなかった訳": "K-1403（読み込み中の棒）と K-1454（読み終えた後の並び）は別の係が同じ日に切り、互いの形を突き合わせる行がどちらにも無かった。棒と読み終えた後の位置の差を測る試験が無い。\n\n### 次は拾う試験の行\n\n- K1482-UI-002：幅 1440・1024 で、棒の時と読み終えた後のチケット 1 枚の左端と幅・題名の上端・属性の上端・右のパネルの左端の差が 2px 以内",
+    "目的": "詳細の頁を読み込んでいる間の形を、読み終えた詳細と同じ箱の並びにして、読み終えたときに題名・属性・パネルが動かないようにする。",
+    "完了の条件": "- [ ] 下の表の 5 行（K1482-MK-001・K1482-UI-001〜004）が段の全部の CI の記録で全部 pass。K1482-UI-005 は judge-skip（人の確認の表で見る）\n- [ ] carry で替えた K-1403 の試験（k1403-detail-loading.spec.ts の UI-001・UI-005）が段の全部の CI で緑\n- [ ] デザインの検査（D8 の生の長さ）が緑：棒の CSS に生の値が無い",
+    "前提と制約": "分類: UI\n\n- 棒の部品は切る段で作った（K-1450 の carry・`features/F4/doc/notion/notion-skeleton.tsx` の `NotionDetailSkeleton`・CSS は notion.css の末尾の「詳細の読み込み中」）：\n  - `div.k-detail.k-nsplit[aria-busy=\"true\"]` ＞ `section.k-root.k-nsplit-main`（aria-label「チケットの詳細」・中に status「読み込んでいます…」を 1 回）＞ `article.k-nticket.k-skel-ticket` ＞ 上の行 `.k-ntop.k-skel-top`（棒 2）・題名 `.k-ntitle.k-skel-title`（棒 1・高さは h1 の 1 行）・属性の並び `.k-props.k-skel-props`（`.k-prop-row` 9 行・左に名前の棒・右に値の棒）・本文の棒 `.k-skel-block` 2 つ\n  - 右のパネル `aside.k-detail-panel.k-skel-panel`（aria-hidden・タブの棒 2 とやり取りの棒 5）。1023 以下は ticket-detail.css の決まりで本文の下\n  - 当て所は K-1454 の「当て所」の表（左の列 `section.k-root.k-nsplit-main`・チケット 1 枚 `article.k-nticket`・上の行 `.k-ntop`・題名 `.k-ntitle`・属性の並び `section.k-props`・属性の 1 行 `.k-prop-row`・右のパネル `aside.k-detail-panel`）と同じ class にし、同じ箱の大きさになる（.k-nticket の幅と余白・行の溝・属性の行の高さ・パネルの幅はそのまま効く）\n  - 重い部品（KSelect・やり取り）を読まないよう notion-parts.tsx と別のファイルにした（頁の道の loading.tsx が先に読む）\n- この葉がすること：\n  - `features/F4/create-ticket/detail-skeleton.tsx`（K-1403 が作る）を、`import \"./ticket-detail.css\";`（K-1403 の決まり・ほかの頁から移っても横並びが付く）を残したまま `import { NotionDetailSkeleton } from \"@/features/F4/doc/notion/notion-skeleton\";` と `export function DetailSkeleton() { return <NotionDetailSkeleton />; }` にする（棒を 2 つ持たない・写さない）\n  - `features/F4/create-ticket/detail-skeleton.css`（K-1403 が作る・前のカードの棒の規則）を消す。`.k-skel-push` は components/k/skeleton.css（K-1401）に在る\n  - 跳ねない差（UI-002）が 2px を超えたら、`notion-skeleton.tsx` の棒の並びか notion.css の棒の規則（`.k-skel-top` の高さ・`.k-skel-title` の棒の高さ）を合わせる（値はトークンだけ）。読み終えた後の詳細（K-1454）の側は替えない\n- 属性の行は 9 行（下絵の属性の並びの数）。読み終えた後の行の数はチケットの項目で変わるので、属性の並びの下（帯・本文）の位置は比べない（題名と属性の上端だけ）\n- 幅 375 は上の行（番号と操作）が折り返すことがあるので、上下の差は比べず、左端と幅だけを比べる（UI-003）。上下の動きは人が確かめる（UI-005）\n- 下絵：置き場 v104-detail と v104-loading の v104-page-loading（持ち主 K-1403）の置き場のファイルは替えない。v104-page-loading は DetailSkeleton を描くので、この葉の後は新しい並びで描かれる。新しい並びの正の絵は置き場 v104-notion の状態 v104-notion-loading（持ち主 K-1482・K-1450 が運ぶ）\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
+    "依存の理由": "- K-1403：detail-skeleton.tsx・.css を作る（この葉が替える）。同じファイルを触る：K-1403 → この葉の順に段の枝へ入れる（触る所は別：K-1403 はファイルを作り ticket-detail.tsx と loading.tsx から使う。この葉は中身の並びだけを替える）\n- K-1454：読み終えた後の詳細の並び（跳ねないを比べる相手）\n- K-1450：棒の部品 notion-skeleton.tsx と notion.css（運ぶ葉）と置き場の状態 v104-notion-loading。同じ notion.css を触る（触る所は別：この葉は末尾の「詳細の読み込み中」の規則だけ）\n- K-1401：棒 SkelBar（components/k/skeleton）",
+    "目録で探した結果": "- 使う：NotionDetailSkeleton（K-1450 の carry）・SkelBar と .k-skel-row（K-1401）・詳細の並べ方 .k-detail・.k-detail-panel（ticket-detail.css）・Notion の作法の箱 .k-nticket・.k-ntop・.k-ntitle・.k-props・.k-prop-row（notion.css）・試験の道具 detail-body-mock.ts（mockDetail・TID）\n- 探したが無かった：読み終えた後と同じ並びの読み込み中の棒（`git grep -n \"k-skel-ticket\" c/v1.0.4 -- apps` → 0 件）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 棒の部品（切る段で済み） | K-1450 の carry の notion-skeleton.tsx・notion.css の末尾 |\n| DetailSkeleton | `features/F4/create-ticket/detail-skeleton.tsx` を NotionDetailSkeleton を返す形に・`detail-skeleton.css` を消す |\n| 跳ねない差を合わせる | UI-002 が 2px を超えたら notion.css の `.k-skel-top`・`.k-skel-title` の規則（トークンだけ） |\n| 前からの試験（切る段で済み） | carry の k1403-detail-loading.spec.ts：UI-001 の `.k-skel-card` を `.k-skel-ticket` に、UI-005 のカードの地（.k-detail-card の背景）を チケット 1 枚の幅の上限（notion.css が読まれている）に替えた |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1482.json`（切る段で作った・carry）：data_links と reads_ok に k1482-detail-loading-notion.spec.ts（detail-skeleton.tsx・notion.css を読む） |",
+    "外に影響する手順": "- なし — 画面の読み込み中の形だけ",
+    "テスト仕様と確認の結果": "`apps/web/tests/k/k1482-detail-loading-notion.spec.ts`（実 Chrome・口は detail-body-mock.ts・詳細の口だけここで止める）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1482-MK-001 | 守り | 部品のファイル | detail-skeleton.tsx は NotionDetailSkeleton を import して返し、`import \"./ticket-detail.css\";` を持ち、detail-skeleton.css を読まない。detail-skeleton.css のファイルは無い。notion.css に `.k-skel-card` は無い |\n| K1482-UI-001 | 時間の流れ | 幅 1440 で詳細の口を待つ | 左の列の中に article.k-nticket.k-skel-ticket が 1 つ（上の行 1・題名の棒 1・属性の行 9・本文の棒 2）・右のパネルの棒の左端 ≧ 左の列の右端・status「読み込んでいます…」 |\n| K1482-UI-002 | 時間の流れ | 幅 1440・1024 で口の答えを放す（2 行） | 棒の時と読み終えた後で、チケット 1 枚の左端と幅・題名の上端・属性の上端・右のパネルの左端の差が どれも 2px 以内。棒は消え h1 は題名 |\n| K1482-UI-003 | 入力 | 幅 1023・375 | パネルの棒の上端 ≧ 左の列の下端（1 列）・横溢れ 0。読み終えた後のチケット 1 枚の左端と幅の差が 2px 以内 |\n| K1482-UI-004 | 対象の状態 | 下絵 v104-notion-loading を幅 375・768・1440 | 200・横溢れ 0・口 0 回・チケット 1 枚の棒・属性の行 9・右のパネルの棒が 1 つ |\n| K1482-UI-005 | 時間の流れ | 見た目 | 人が確かめる：幅 1440・375 でカレンダーからチケットを押し、棒から読み終えた詳細に替わるとき、題名・属性・本文が上下左右に跳ねない（狭い幅で上の行の折り返しの分だけ動くのは許す） |\n\n```judge-skip\n- K1482-UI-005: 人が確かめる（棒から読み終えた詳細に替わる時の動きは見た目の細部。段 v1.0.4 の人の確認の表で代表が見る・用事「チケットを開いて中身を見る」）\n```\n\n### テストの型の受け\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-UI-* | UI-001（並び）・UI-002〜003（跳ねない・幅・溢れ）・UI-004（下絵）・UI-005（人の確認）。失敗（404 で棒が残らない）と組み立てた HTML の棒は K-1403 の UI-003・UI-004 が受ける（この葉は部品の中身だけを替え、出し方は替えない） |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/features/F4/create-ticket/detail-skeleton.tsx apps/web/features/F4/create-ticket/detail-skeleton.css apps/web/features/F4/doc/notion/notion-skeleton.tsx apps/web/features/F4/doc/notion/notion.css  → 0 件（detail-skeleton.tsx・.css はまだ木に無いので照らさない）\ngit grep -l \"DetailSkeleton\\|k-skel-card\\|v104-page-loading\" c/v1.0.4 -- apps/web/tests apps/web/test  → 3 件（下で 1 件ずつ）\n```\n\n- apps/web/tests/k/k1403-detail-loading.spec.ts: 替える — UI-001 の `.k-skel-card .k-skel-title`・`.k-skel-card .k-skel-block` を `.k-skel-ticket …` に、UI-005 のカード .k-detail-card の地（背景が透明でない）を チケット 1 枚 article.k-nticket の幅の上限が none でない（並べ方の CSS が読まれている）に替えた（carry）。K-1403 の実装も K-1482 の実装もまだ無いので、切る段では流せない（段の全部の CI で両方の葉がそろってから緑になる）。K-1403 の md の UI-001・UI-005 の期待の字（カード）は CS-E に直してもらう\n- apps/web/tests/k/k1410-peek-parts.spec.ts: 替えない — MK-001 が「置き場 v104-detail に v104-page-loading が無い」ことを字で見るだけ（この葉は置き場 v104-detail を替えない）\n- apps/web/tests/k/k1404-page-frame-loading.spec.ts: 替えない — 下絵 v104-loading の状態（v104-page-loading を含む）が開けて溢れないかだけを見る。棒の中の class は見ない",
+    "速さ（今の値と目標の値）": "| 何 | 今 | 目標 |\n|---|---|---|\n| 読み込み中の口 | 詳細の口 1 回（K-1403） | 変えない（棒の部品は口を呼ばない） |\n| 頁の道の loading.tsx が読む部品 | detail-skeleton（K-1403） | notion-skeleton.tsx と notion.css（KSelect・やり取りは読まない） |",
+    "成果物": "- DetailSkeleton の替え（detail-skeleton.tsx）・前の棒の CSS の削除・試験 1 本・K-1403 の試験の替え",
+    "決定ログ": "- 2026-12-02 PM の決め（CS-E 経由）：詳細の読み込み中の棒を Notion の作法の並びにそろえる。置き場 v104-loading の v104-page-loading は替えず、新しい正の絵は v104-notion-loading\n- 2026-12-02 切る段（CS-E の E1）：棒の部品は notion-parts.tsx ではなく別のファイル notion-skeleton.tsx にした（頁の道の loading.tsx が KSelect・やり取りまで読まないように）",
+    "リスクと懸念": "- 跳ねない差は K-1454 の読み終えた後の並び（上の行の高さ・題名の余白）に頼る。K-1454 が上の行の高さを替えたら UI-002 が赤になり、この葉の棒の規則を合わせる（作る段）",
+    "申し送り": "- PM へ：置き場 v104-notion の状態 v104-notion-loading・v104-notion-specs・v104-notion-title-edit は代表が見た写しが無い。PM が幅 1440・375 で撮り（.ticket-flow/out/v1.0.4/flow/shots/）、flow.py seen を取る\n- CS-E へ：K-1403.md の行の表の UI-001（カードの棒）・UI-005（.k-detail-card の地）の期待の字を、この葉が替えた試験に合わせて直す（K-1403 の md は K-1403 の切る段の物なので、この葉では触らない）",
+    "決める人に聞くこと": "- 無し（PM の決め。並びは answer=995d11b3a16a）",
+    "精査で直した中身": "- 2026-12-02 精査 R（review/K-1482-R.md・差し戻し 1 件）を直した：K-1403.md の UI-001（棒はチケット 1 枚 `.k-skel-ticket` の中）と UI-005（カードの地の代わりにチケット 1 枚の幅の上限）を、carry で替えた k1403-detail-loading.spec.ts に合わせて切る段で直した（CS-E）。K-1403.md はこの葉の changes: に入れた（段の木に届く道）"
+   },
+   "file": "11_tickets/K-1482.md"
   }
  ]
 }
