@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "04_design/canvas_gen/auth.py",
+    "04_design/canvas_gen/err.py",
+    "04_design/logo/kit/lockup-horizontal.svg",
+    "04_design/fidelity.json"
+   ],
+   "tests": [
+    "scripts/ci/k1372_auth_canvas_logo_test.py"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1372_auth_canvas_logo_test.py": "作り手 auth.py・err.py・キャンバス 20 枚・04_design/logo/kit/lockup-horizontal.svg・04_design/fidelity.json を読み、頭のロゴの形と y_from を数える。G65 が毎回流す・K-1372"
+ }
+}
