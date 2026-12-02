@@ -31,6 +31,7 @@ import {
 } from "./f5-more-kit";
 import { matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -103,7 +104,7 @@ test("K743-UI-002 入力：字の欄を空・空白だけ（半角・全角・�
   await openEdit(page);
   for (const blank of ["", " ", "　", "\t", "\n", " 　\t\n "]) {
     await box(page).fill(blank);
-    await expect(save(page)).toBeDisabled();
+    await expectDisabled(save(page));
   }
   await box(page).fill("直");
   await expect(save(page)).toBeEnabled();
@@ -167,7 +168,7 @@ test("K743-UI-005 操作の揺れ：答えを止めた間に「直して保存�
   await save(page).click({ force: true });
   await expect(save(page)).toHaveAttribute("aria-busy", "true");
   await expect(surface(page).getByText(MSG.saving, { exact: true })).toBeVisible();
-  await expect(quit(page)).toBeDisabled();
+  await expectDisabled(quit(page));
   release();
   await expect(surface(page)).toHaveCount(0);
   await expect.poll(() => e.w.of(EDIT)).toHaveLength(1);
@@ -202,7 +203,7 @@ test("K743-UI-007 失敗：手順 S1 の失敗（409・E-APR-020・current_versi
   await expect(noticeOf(page)).toHaveText(MSG.stale(2));
   await expect(surface(page).getByRole("heading", { name: MSG.heading(2), exact: true })).toBeVisible();
   await expect(box(page)).toHaveValue("わたしの直し");
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
   await expect.poll(() => e.w.reads(`/api/v1/approvals/${A_OPEN}`)).toBeGreaterThan(ap0);
 });
 
