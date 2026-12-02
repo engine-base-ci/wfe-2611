@@ -87,7 +87,10 @@ test("K252-UI-006 一覧・グループの一覧・横の詳細を 320・375・7
   for (const w of WIDTHS)
     for (const path of [...PATHS, ...(w >= 1024 ? ["/tickets?view=all&open=EG-101", "/tickets?open=EG-101"] : [])]) {
       await open(page, path, w);
-      await expect(rowsOf(page)).toHaveCount(50);
+      // ?open= の道では窓（modal）が開き、背の一覧は aria-hidden になるので、行は CSS の的で数える（v1.0.4・K-1411）
+      await expect(page.locator('table.k-list-table[aria-label="チケットの一覧"] tbody tr[data-ticket]')).toHaveCount(
+        50,
+      );
       const o = await overflowX(page);
       if (o !== 0) bad.push(`${path} 幅 ${w}：${o}px`);
       const x = await head(page)

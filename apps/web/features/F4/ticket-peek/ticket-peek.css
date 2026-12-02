@@ -103,8 +103,8 @@
   overscroll-behavior: contain;
   padding: var(--k-s-xs) 0 var(--k-s-xl);
 }
-/* 窓そのものが面なので、詳細のカードの縁と地は描かない（箱の中に箱を作らない） */
-.k-peek-body > .k-detail-card {
+/* 窓そのものが面なので、詳細のカードの縁と地は描かない（箱の中に箱を作らない）。本番は .k-detail-side の下に入るので子孫で当てる */
+.k-peek-body .k-detail-card {
   border: 0;
   background: transparent;
 }

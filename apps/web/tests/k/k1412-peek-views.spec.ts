@@ -1,12 +1,12 @@
 // K-1412「カレンダー・ガントでチケットを押しても、一覧と同じ ① 右の窓 → ② 中央の窓 → ③ 詳細の頁（R6・R11）」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/v104-detail の v104-peek-calendar・v104-peek-gantt（部品は K-1410・窓の置き場と URL の決めは K-1411 の peek-host・peek-url）。
-//   カレンダー：月の格子の項目・日の小窓の項目は /tickets/<id> へのリンクのまま（修飾キーつき・中ボタンは別のタブで開く）、ふつうに押すと移らずに ① を開く。
-//   ガント：棒・左の表の行を押す（svar の select-task）と ① を開く。棒をつかんで動かす（drag）では開かない。
-//   月・目盛り・担当者の絞りは窓を開いて閉じてもそのまま。口は網の手前で差し替える（tests/k/f7-list-mock.ts の mockMine）。
+//   カレンダー：月の格子の項目・日の小窓の項目は /tickets/<id> へのリンクのまま（修飾キーつき・中ボタンは別のタブで開く）、ふつうに押す・Enter で移らずに ① を開く。
+//   ガント：棒・左の表の行を押す（外側の箱の click・4px より動いた押しは捨てる）・棒に焦点を置いて Enter で ① を開く。svar の select-task は使わない。
+//   月・目盛り・担当者の絞りは窓を開いて閉じてもそのまま。一覧の口は読み直さない。口は網の手前で差し替える（tests/k/f7-list-mock.ts の mockMine）。
+//   窓は modal なので、開いている間の背は aria-hidden（数えるときは includeHidden か CSS の的）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { idOf, item, mockMine, ok, SALES, type ListMock } from "./f7-list-mock";
-import { open } from "./list-mock";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { idOf, item, mockMine, ok, SALES, SUZUKI, type ListMock } from "./f7-list-mock";
 import { closeBtn, expandBtn, expectClosed, expectPeek, moveLink, overflowX, peek, queryOf, rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
@@ -18,14 +18,17 @@ const NOW = "2026-11-02T10:00:00+09:00";
 const CAL = `/tickets?view=calendar&scope=${SALES}`;
 const GANTT = `/tickets?view=gantt&scope=${SALES}`;
 /** 番号は詳細の口の答え（list-mock：id の末尾 n → EG-(100+n)・題名「チケット n」）と同じにそろえる */
-const t = (i: number, due: string | null, start: string | null = null) =>
-  item(i, { number: `EG-${100 + i}`, title: `チケット ${i}`, due_on: due, start_on: start });
+const t = (i: number, due: string | null, start: string | null = null, o: Record<string, unknown> = {}) =>
+  item(i, { number: `EG-${100 + i}`, title: `チケット ${i}`, due_on: due, start_on: start, ...o });
 const ROWS = [
   t(5, "2026-11-05", "2026-11-03"),
   t(6, "2026-11-05", "2026-11-04"),
   t(7, "2026-11-05", "2026-11-02"),
   t(9, "2026-11-20", "2026-11-16"),
   t(10, "2026-12-03", "2026-12-01"),
+  // 親 EG-112（子 EG-113 を持つ・ガントでは細い帯）
+  t(12, "2026-11-13", "2026-11-09"),
+  t(13, "2026-11-12", "2026-11-10", { parent_ticket_id: idOf(12) }),
 ];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const title = (page: Page) => peek(page).getByRole("heading", { level: 2 });
@@ -36,20 +39,36 @@ async function setup(page: Page): Promise<ListMock> {
   const m = await mockMine(page, {
     reply: (q) => {
       if (q.get("due") === "none") return ok([], { next_cursor: null });
-      if (q.get("q") === "EG-105") return ok([ROWS[0]!], { next_cursor: null });
+      const hit = ROWS.find((r) => r.number === q.get("q"));
+      if (hit) return ok([hit], { next_cursor: null });
       return ok(ROWS, { next_cursor: null });
     },
   });
   await page.clock.setFixedTime(new Date(NOW));
   return m;
 }
+/** 別のタブ（修飾キー・中ボタン）は page.route の外なので、口と本人の Bridge を context で止める */
+async function guardContext(context: BrowserContext): Promise<void> {
+  await context.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+  await context.route(/\/api\//, (route) => route.fulfill({ status: 599, body: "" }));
+}
+const month = (p: Page, label: string) => p.getByRole("table", { name: label, exact: true, includeHidden: true });
 const cellItem = (p: Page, n: number): Locator =>
-  p.getByRole("table", { name: "2026年 11月", exact: true }).getByRole("link", { name: new RegExp(`EG-${100 + n}`) });
+  month(p, "2026年 11月").getByRole("link", { name: new RegExp(`EG-${100 + n}`), includeHidden: true });
 const bar = (p: Page, n: number): Locator => p.locator(".wx-bar").filter({ hasText: `EG-${100 + n}` });
 
+/** 幅を替えて開く（高さ 900）。matchMock の中では高さを替えない goTo を使う */
+async function open(page: Page, path: string, width = 1440): Promise<void> {
+  await page.setViewportSize({ width, height: 900 });
+  await goTo(page, path);
+}
+async function goTo(page: Page, path: string): Promise<void> {
+  const res = await page.goto(path);
+  expect(res?.status()).toBe(200);
+}
 async function openCal(page: Page, width = 1440) {
   await open(page, CAL, width);
-  await expect(page.getByRole("table", { name: "2026年 11月", exact: true })).toBeVisible();
+  await expect(month(page, "2026年 11月")).toBeVisible();
 }
 async function openGantt(page: Page, width = 1440) {
   await open(page, GANTT, width);
@@ -58,50 +77,55 @@ async function openGantt(page: Page, width = 1440) {
 
 // ---- カレンダー ----
 
-test("K1412-UI-001 カレンダーの月の格子の項目（EG-105）を押す：移らずに ① 右の窓（題名 チケット 5）・URL は元の問い合わせに open=EG-105・月の格子は 11 月のまま。項目の href は /tickets/<id> のまま", async ({
+test("K1412-UI-001 カレンダーの月の格子の項目（EG-105）を押す：移らずに ① 右の窓（題名 チケット 5）・URL は元の問い合わせに open=EG-105・月の格子は 11 月のまま・詳細の口 1 回・一覧の口は増えない。項目の href は /tickets/<id> のまま", async ({
   page,
 }) => {
   const m = await setup(page);
   await openCal(page);
   await expect(cellItem(page, 5)).toHaveAttribute("href", `/tickets/${idOf(5)}`);
+  const lists = m.listCalls.length;
   await cellItem(page, 5).click();
   await expectArrived(page, new RegExp(`${esc(CAL)}&open=EG-105$`));
   await expectPeek(page, "side");
   await expect(title(page)).toHaveText("チケット 5");
-  await expect(page.getByRole("table", { name: "2026年 11月", exact: true, includeHidden: true })).toHaveCount(1);
+  await expect(month(page, "2026年 11月")).toHaveCount(1);
   expect(detailCalls(m, 5)).toBe(1);
+  expect(m.listCalls.length).toBe(lists);
 });
 
-test("K1412-UI-002 日の小窓（11月5日・3 件）の項目 EG-107 を押す：日の小窓は閉じ、① 右の窓が開く（小窓が 2 つ重ならない）", async ({
+test("K1412-UI-002 日の小窓（11/5（木）・3 件）の項目 EG-107 を押す：日の小窓は閉じ（隠れても残らない）、① 右の窓だけが開く", async ({
   page,
 }) => {
   await setup(page);
   await openCal(page);
   await page.getByRole("button", { name: "11月5日（木）を開く", exact: true }).click();
-  const day = page.getByRole("dialog").filter({ hasText: "EG-107" });
+  const day = page.getByRole("dialog", { name: "11/5（木）" });
   await expect(day).toBeVisible();
   await day.getByRole("link", { name: /EG-107/ }).click();
   await expectPeek(page, "side");
   await expect(title(page)).toHaveText("チケット 7");
-  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "11/5（木）", includeHidden: true })).toHaveCount(0);
+  await expect(page.locator('[role="dialog"]')).toHaveCount(1);
   expect(queryOf(page).get("open")).toBe("EG-107");
 });
 
-test("K1412-UI-003 修飾キー（Control・Meta）つきで項目を押す：窓は開かず、ブラウザが別のタブで /tickets/<id> を開く（今の頁の URL は変わらない）", async ({
+test("K1412-UI-003 別のタブで開く押し（ControlOrMeta・中ボタン・Shift）：窓は開かず、ブラウザが別のページで /tickets/<id> を開く（今の頁の URL は変わらない）", async ({
   page,
   context,
 }) => {
+  await guardContext(context);
   await setup(page);
   await openCal(page);
   const before = page.url();
-  for (const mod of ["Control", "Meta"] as const) {
+  for (const how of ["ControlOrMeta", "middle", "Shift"] as const) {
     const opened = context.waitForEvent("page");
-    await cellItem(page, 5).click({ modifiers: [mod] });
+    if (how === "middle") await cellItem(page, 5).click({ button: "middle" });
+    else await cellItem(page, 5).click({ modifiers: [how] });
     const tab = await opened;
-    await expect.poll(() => tab.url()).toContain(`/tickets/${idOf(5)}`);
+    await expect.poll(() => tab.url(), how).toContain(`/tickets/${idOf(5)}`);
     await tab.close();
     await expectClosed(page);
-    expect(page.url()).toBe(before);
+    expect(page.url(), how).toBe(before);
   }
 });
 
@@ -119,31 +143,70 @@ test("K1412-UI-004 カレンダーで ① → ② → ③：「中央で開く�
   await expect(page.getByRole("heading", { level: 1, name: "チケット 5" })).toBeVisible();
 });
 
-test("K1412-UI-005 カレンダーで閉じる：次の月（12 月）へ移って EG-110 を押し × で閉じると、URL は open が外れ、月は 12 月のまま（読み直して 11 月に戻らない）", async ({
+test("K1412-UI-005 カレンダーで閉じる：担当者を鈴木にして次の月（12 月）へ移り EG-110 を押し × で閉じる。落ち着いた URL は open が無く、月は 12 月・担当者は鈴木のまま・一覧の口は増えない", async ({
   page,
 }) => {
-  await setup(page);
+  const m = await setup(page);
   await openCal(page);
+  const who = page
+    .getByRole("group", { name: "カレンダーの道具", includeHidden: true })
+    .locator("label", { hasText: "担当者" })
+    .locator("select");
+  await who.selectOption(SUZUKI);
+  await expect.poll(() => m.listCalls.some((q) => q.get("assignee_id") === SUZUKI)).toBe(true);
   await page.getByRole("button", { name: "次の月", exact: true }).click();
-  const dec = page.getByRole("table", { name: "2026年 12月", exact: true });
-  await expect(dec).toBeVisible();
+  await expect(month(page, "2026年 12月")).toBeVisible();
+  const dec = month(page, "2026年 12月");
+  await expect(dec.getByRole("link", { name: /EG-110/ })).toBeVisible();
+  const lists = m.listCalls.length;
   await dec.getByRole("link", { name: /EG-110/ }).click();
   await expectPeek(page, "side");
   await expect(title(page)).toHaveText("チケット 10");
   await closeBtn(page).click();
   await expectClosed(page);
-  expect(queryOf(page).get("open")).toBeNull();
-  await expect(dec).toBeVisible();
+  await expectArrived(page, (u) => u.pathname === "/tickets" && !u.searchParams.has("open"));
+  await expect(month(page, "2026年 12月")).toBeVisible();
+  await expect(who).toHaveValue(SUZUKI);
+  expect(m.listCalls.length).toBe(lists);
+});
+
+test("K1412-UI-006 カレンダーの項目に焦点を置いて Enter：① 右の窓（チケット 5）", async ({ page }) => {
+  await setup(page);
+  await openCal(page);
+  await cellItem(page, 5).focus();
+  await page.keyboard.press("Enter");
+  await expectPeek(page, "side");
+  await expect(title(page)).toHaveText("チケット 5");
+  expect(queryOf(page).get("open")).toBe("EG-105");
+});
+
+test("K1412-UI-007 幅 375 のカレンダー：日の小窓（11/5）の EG-106 を押すと移らずに ① 右の窓（全幅）", async ({
+  page,
+}) => {
+  await setup(page);
+  await openCal(page, 375);
+  await page.getByRole("button", { name: "11月5日（木）を開く", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "11/5（木）" })
+    .getByRole("link", { name: /EG-106/ })
+    .click();
+  await expectArrived(page, (u) => u.pathname === "/tickets" && u.searchParams.get("open") === "EG-106");
+  await expectPeek(page, "side");
+  expect(Math.round((await rectOf(peek(page))).w)).toBe(375);
 });
 
 // ---- ガント ----
 
-test("K1412-UI-006 ガントの棒（EG-105）を押す：① 右の窓（チケット 5）・URL に open=EG-105・目盛りと見える範囲はそのまま", async ({
+test("K1412-UI-008 ガントの目盛りを「週」にして棒（EG-105）を押す：① 右の窓（チケット 5）・URL に open=EG-105。Esc で閉じて落ち着いた後も「週」のまま・棒の位置は同じ・一覧の口は増えない", async ({
   page,
 }) => {
   const m = await setup(page);
   await openGantt(page);
+  const seg = page.getByRole("group", { name: "目盛り", includeHidden: true });
+  await seg.getByRole("button", { name: "週", includeHidden: true }).click();
+  await expect(seg.getByRole("button", { name: "週", includeHidden: true })).toHaveAttribute("aria-pressed", "true");
   const x0 = (await rectOf(bar(page, 5))).x;
+  const lists = m.listCalls.length;
   await bar(page, 5).click();
   await expectArrived(page, new RegExp(`${esc(GANTT)}&open=EG-105$`));
   await expectPeek(page, "side");
@@ -151,24 +214,35 @@ test("K1412-UI-006 ガントの棒（EG-105）を押す：① 右の窓（チケ
   expect(detailCalls(m, 5)).toBe(1);
   await page.keyboard.press("Escape");
   await expectClosed(page);
+  await expectArrived(page, new RegExp(`${esc(GANTT)}$`));
+  await expect(seg.getByRole("button", { name: "週" })).toHaveAttribute("aria-pressed", "true");
   expect(Math.round((await rectOf(bar(page, 5))).x)).toBe(Math.round(x0));
+  expect(m.listCalls.length).toBe(lists);
 });
 
-test("K1412-UI-007 ガントの左の表の件名の行（EG-106）を押す：① 右の窓（チケット 6）", async ({ page }) => {
+test("K1412-UI-009 ガントの左の表の件名の行（EG-106）を押す・親の細い帯（EG-112）を押す：どちらも ① 右の窓（チケット 6・チケット 12）", async ({
+  page,
+}) => {
   await setup(page);
   await openGantt(page);
   await page.locator(".wx-grid .wx-row").filter({ hasText: "EG-106" }).first().click();
   await expectPeek(page, "side");
   await expect(title(page)).toHaveText("チケット 6");
   expect(queryOf(page).get("open")).toBe("EG-106");
+  await page.keyboard.press("Escape");
+  await expectClosed(page);
+  await page.locator('.k-f7-gantt-bar[data-kind="parent"]').first().click();
+  await expectPeek(page, "side");
+  await expect(title(page)).toHaveText("チケット 12");
+  expect(queryOf(page).get("open")).toBe("EG-112");
 });
 
-test("K1412-UI-008 ガントの棒をつかんで動かす：窓は開かず、前からの「期限を動かしますか」の小窓が開く（動かすと押すを取り違えない）", async ({
+test("K1412-UI-010 ガントの棒をつかんで 64px 動かして離す：窓は開かず、前からの「期限を動かしますか」の小窓が開く（動かすと押すを取り違えない）", async ({
   page,
 }) => {
   await setup(page);
   await openGantt(page);
-  const b = (await rectOf(bar(page, 5)))!;
+  const b = await rectOf(bar(page, 5));
   await page.mouse.move(b.x + b.w / 2, b.y + b.h / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.w / 2 + 32, b.y + b.h / 2, { steps: 5 });
@@ -179,9 +253,18 @@ test("K1412-UI-008 ガントの棒をつかんで動かす：窓は開かず、�
   expect(queryOf(page).get("open")).toBeNull();
 });
 
+test("K1412-UI-011 ガントの棒に焦点を置いて Enter：① 右の窓（チケット 5）", async ({ page }) => {
+  await setup(page);
+  await openGantt(page);
+  await bar(page, 5).focus();
+  await page.keyboard.press("Enter");
+  await expectPeek(page, "side");
+  await expect(title(page)).toHaveText("チケット 5");
+});
+
 // ---- 幅・見た目 ----
 
-test("K1412-UI-009 幅 375・768・1440 でカレンダーとガントに ?open=EG-105 を直に開く：① が出て横溢れ 0（ガントは 375 では案内だけで、窓は開く）", async ({
+test("K1412-UI-012 幅 375・768・1440 でカレンダーとガントに ?open=EG-105 を直に開く：① が出て横溢れ 0（ガントは 375 では案内だけで、窓は開く）", async ({
   page,
 }) => {
   await setup(page);
@@ -212,8 +295,8 @@ const PAIRS: FidelityPair[] = [
 }));
 
 for (const [row, id, path] of [
-  ["K1412-UI-010", "v104-peek-calendar", `${CAL}&open=EG-105`],
-  ["K1412-UI-011", "v104-peek-gantt", `${GANTT}&open=EG-105`],
+  ["K1412-UI-013", "v104-peek-calendar", `${CAL}&open=EG-105`],
+  ["K1412-UI-014", "v104-peek-gantt", `${GANTT}&open=EG-105`],
 ] as const)
   for (const w of MATCH_WIDTHS)
     test(`${row} ${id} とモックが同じ（窓・被せ・頭・幅 ${w}）`, async ({ browser }) => {
@@ -223,7 +306,7 @@ for (const [row, id, path] of [
         w,
         async (page) => {
           await setup(page);
-          await open(page, path, w);
+          await goTo(page, path);
           await expect(title(page)).toHaveText("チケット 5");
         },
         { base: "/dev/mock/v104-detail", pairs: PAIRS },

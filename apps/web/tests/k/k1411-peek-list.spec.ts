@@ -5,7 +5,7 @@
 //   × と Esc と窓の外で閉じると open と peek だけが外れ、位置・絞り・選んだ列はそのまま。中身は詳細の横の形（ticket-detail.tsx の layout="side"）。
 //   口は網の手前で差し替える（tests/k/list-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
-import { idOf, item, items, mockList, ok, open, rowsOf, SALES, table } from "./list-mock";
+import { idOf, item, items, mockList, ok, SALES } from "./list-mock";
 import {
   closeBtn,
   expandBtn,
@@ -23,19 +23,32 @@ import { expectArrived } from "../_lib/arrive";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 
 const ALL = "/tickets?view=all&sort=-due_on";
+/** 幅を替えて開く（高さ 900）。matchMock の中では高さを替えない goTo を使う（モックの高さ 812・900 とそろえる） */
+async function open(page: Page, path: string, width = 1440): Promise<void> {
+  await page.setViewportSize({ width, height: 900 });
+  await goTo(page, path);
+}
+async function goTo(page: Page, path: string): Promise<void> {
+  const res = await page.goto(path);
+  expect(res?.status()).toBe(200);
+}
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const title = (page: Page) => peek(page).getByRole("heading", { level: 2 });
-const nav = (page: Page) => page.getByRole("navigation", { name: "メニュー", exact: true });
+// 窓は modal（Base UI の Dialog）なので、開いている間は背の一覧と外枠に aria-hidden が付き getByRole で取れない。背を数える所は CSS の的か includeHidden
+const tbl = (page: Page) => page.locator('table.k-list-table[aria-label="チケットの一覧"]');
+const rowsOf = (page: Page) => tbl(page).locator("tbody tr[data-ticket]");
+const cols = (page: Page) => tbl(page).getByRole("columnheader", { includeHidden: true });
+const nav = (page: Page) => page.locator('nav[aria-label="メニュー"]');
 const detailCalls = (m: { otherCalls: string[] }, i: number) =>
   m.otherCalls.filter((c) => c === `GET /api/v1/tickets/${idOf(i)}`).length;
 const rowLink = (page: Page, i: number) =>
   rowsOf(page)
     .nth(i - 1)
-    .getByRole("link", { name: `チケット ${i}` });
+    .getByRole("link", { name: `チケット ${i}`, includeHidden: true });
 
 /** 表の祖先と頁の、縦に回った量（閉じた後に位置が残るかを見る） */
 const scrolls = (page: Page) =>
-  table(page).evaluate((t) => {
+  tbl(page).evaluate((t) => {
     const out: number[] = [(document.scrollingElement ?? document.documentElement).scrollTop];
     for (let e: HTMLElement | null = t.parentElement; e; e = e.parentElement) out.push(e.scrollTop);
     return out;
@@ -49,6 +62,8 @@ const PAIRS: FidelityPair[] = [
   ["close", '.k-peek-head .k-peek-icon[aria-label="閉じる"]', ["x", "y", "width", "height", "color"]],
   ["more", '.k-peek-head .k-peek-icon[aria-label="ほかの操作"]', ["x", "y", "width", "height", "opacity"]],
   ["title", ".k-peek .k-list-detail-title", ["x", "font-size", "font-weight", "line-height"]],
+  // 窓の中の詳細のカードは縁と地を描かない（箱の中に箱を作らない・本番は .k-detail-side の下に入る）
+  ["card", ".k-peek .k-detail-card", ["x", "width", "background-color", "border-top-color", "border-top-width"]],
 ].map(([role, sel, props]) => ({
   name: String(role),
   role: String(role),
@@ -69,13 +84,15 @@ for (const [row, path, label] of [
   }) => {
     await mockList(page);
     await open(page, path);
-    const cols = await table(page).getByRole("columnheader").count();
+    await expect(rowsOf(page)).toHaveCount(3);
+    const n = await cols(page).count();
+    expect(n).toBeGreaterThan(0);
     const navW = (await rectOf(nav(page))).w;
     await rowLink(page, 1).click();
     await expectArrived(page, new RegExp(`${esc(path)}${path.includes("?") ? "&" : "\\?"}open=EG-101$`));
     await expectPeek(page, "side");
     await expect(title(page)).toHaveText("チケット 1");
-    expect(await table(page).getByRole("columnheader").count()).toBe(cols);
+    expect(await cols(page).count()).toBe(n);
     expect((await rectOf(nav(page))).w).toBe(navW);
     await expect(page.locator("h1")).toHaveCount(1);
     if (path === "/tickets") await expect(page.locator("aside.k-list-side")).toHaveCount(1);
@@ -88,9 +105,8 @@ test("K1411-UI-004 幅 375・768・1023 で行を押す：/tickets/<id> へ移�
   for (const w of [375, 768, 1023] as const) {
     await open(page, ALL, w);
     await rowsOf(page).first().getByRole("link", { name: "EG-101" }).click();
+    await expectArrived(page, new RegExp(`${esc(ALL)}&open=EG-101$`));
     await expectPeek(page, "side");
-    expect(new URL(page.url()).pathname).toBe("/tickets");
-    expect(queryOf(page).get("open")).toBe("EG-101");
     if (w === 375) expect(Math.round((await rectOf(peek(page))).w)).toBe(375);
   }
 });
@@ -125,8 +141,29 @@ test("K1411-UI-006 ② の「このチケットに移動する」を押す：/ti
   await expectPeek(page, "center");
   await moveLink(page).click();
   await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
-  await expect(page.getByRole("heading", { level: 1, name: "チケット 1" })).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("チケット 1");
+  await expect(page.getByText("このチケットに移動する", { exact: true })).toHaveCount(0);
   await expectClosed(page);
+});
+
+test("K1411-UI-022 ③ の頁からブラウザの戻る：② が開き直り（URL は &open=EG-101&peek=center・中身はチケット 1）、そこで × を押すと元の一覧（open も peek も無い）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await open(page, ALL);
+  await rowLink(page, 1).click();
+  await expandBtn(page).click();
+  await expectPeek(page, "center");
+  await moveLink(page).click();
+  await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
+  await page.goBack();
+  await expectArrived(page, new RegExp(`${esc(ALL)}&open=EG-101&peek=center$`));
+  await expectPeek(page, "center");
+  await expect(title(page)).toHaveText("チケット 1");
+  await closeBtn(page).click();
+  await expectClosed(page);
+  await expectArrived(page, new RegExp(`${esc(ALL)}$`));
 });
 
 // ---- 閉じる ----
@@ -188,12 +225,17 @@ test("K1411-UI-011 ?open=EG-101 を直に開く（1440・375）：一覧の口�
   });
   for (const w of [1440, 375] as const) {
     await open(page, `${ALL}&open=EG-101`, w);
+    await expectArrived(page, new RegExp(`${esc(ALL)}&open=EG-101$`));
     await expectPeek(page, "side");
     await expect(title(page)).toHaveText("チケット 1");
     expect(m.listCalls.some((q) => q.get("q") === "EG-101" && q.get("view") === "all")).toBe(true);
     await closeBtn(page).click();
     await expectClosed(page);
     await expectArrived(page, new RegExp(`${esc(ALL)}$`));
+    // 置き換え：積んでいれば戻るで &open=EG-101 が開き直る
+    await page.goBack();
+    await expectClosed(page);
+    expect(page.url()).not.toContain("open=EG-101");
   }
   await open(page, `${ALL}&open=EG-101&peek=center`);
   await expectPeek(page, "center");
@@ -224,7 +266,70 @@ test("K1411-UI-013 一覧の口が uuid でない id を返した行を押す：
   await rowLink(page, 1).click();
   await expect(peek(page).getByRole("heading", { level: 2, name: /見つかりませんでした/ })).toBeVisible();
   await expect(page.locator("h1")).toHaveCount(1);
+  await expandBtn(page).click();
+  await expectPeek(page, "center");
+  await expect(moveLink(page)).toHaveCount(0);
   expect(m.otherCalls.filter((c) => c.includes("/api/v1/tickets/"))).toEqual([]);
+});
+
+test("K1411-UI-023 直に開いた ?open=EG-101 で番号を引く一覧の口が 500：窓に「読み込めませんでした」（data-code E-PAGE-007）と「もう一度」・「このチケットに移動する」は出ない。「もう一度」で引き直して中身「チケット 1」", async ({
+  page,
+}) => {
+  let fail = true;
+  await mockList(page, {
+    list: (q) =>
+      q.get("q") === "EG-101"
+        ? fail
+          ? { status: 500, body: { error: "server_error", code: "INTERNAL" } }
+          : ok([item(1)], { next_cursor: null })
+        : ok(items(3), { next_cursor: null }),
+  });
+  await open(page, `${ALL}&open=EG-101`);
+  await expectPeek(page, "side");
+  const err = peek(page).locator('[data-code="E-PAGE-007"]');
+  await expect(err).toBeVisible();
+  await expect(err).toContainText("読み込めませんでした");
+  await expandBtn(page).click();
+  await expect(moveLink(page)).toHaveCount(0);
+  fail = false;
+  await peek(page).getByRole("button", { name: "もう一度" }).click();
+  await expect(title(page)).toHaveText("チケット 1");
+});
+
+test("K1411-UI-024 窓の中で詳細の口が 500：窓に「読み込めませんでした」（data-code E-PAGE-007）・背の一覧は 3 行のまま・閉じられる", async ({
+  page,
+}) => {
+  await mockList(page);
+  await page.route(new RegExp(`/api/v1/tickets/${idOf(1)}$`), (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "server_error", code: "INTERNAL" }),
+    }),
+  );
+  await open(page, ALL);
+  await rowLink(page, 1).click();
+  await expectPeek(page, "side");
+  await expect(peek(page).locator('[data-code="E-PAGE-007"]')).toBeVisible();
+  await expect(rowsOf(page)).toHaveCount(3);
+  await closeBtn(page).click();
+  await expectClosed(page);
+});
+
+test("K1411-UI-025 Control を押しながら題名を押す：窓は開かず、ブラウザが別のタブで /tickets/<id> を開く（今の頁の URL に open は付かない）", async ({
+  page,
+  context,
+}) => {
+  await mockList(page);
+  await open(page, ALL);
+  const before = page.url();
+  const opened = context.waitForEvent("page");
+  await rowLink(page, 1).click({ modifiers: ["Control"] });
+  const tab = await opened;
+  await expect.poll(() => tab.url()).toContain(`/tickets/${idOf(1)}`);
+  await tab.close();
+  await expectClosed(page);
+  expect(page.url()).toBe(before);
 });
 
 // ---- 揺れ・守り ----
@@ -315,7 +420,8 @@ test("K1411-UI-017 口の数：行を押して ① を開くと詳細の口 1 �
   await expectPeek(page, "center");
   await page.keyboard.press("Escape");
   await expectClosed(page);
-  await expect.poll(() => detailCalls(m, 1)).toBe(1);
+  await expectArrived(page, new RegExp(`${esc(ALL)}$`));
+  expect(detailCalls(m, 1)).toBe(1);
   expect(m.otherCalls.filter((c) => c === `GET /api/v1/tickets/${idOf(1)}/runs`)).toHaveLength(1);
   expect(m.listCalls.length).toBe(lists);
 });
@@ -328,8 +434,8 @@ test("K1411-UI-018 前の横の詳細の形は残っていない：幅 1200 で�
   await rowLink(page, 1).click();
   await expectPeek(page, "side");
   await expect(page.locator(".k-list-body[data-split]")).toHaveCount(0);
-  await expect(page.getByRole("complementary", { name: "チケットの詳細" })).toHaveCount(0);
-  await expect(table(page).getByRole("columnheader")).toHaveCount(9);
+  await expect(page.locator('[aria-label="チケットの詳細"]')).toHaveCount(0);
+  await expect(cols(page)).toHaveCount(9);
   await expect(page.locator(".k-shell[data-railed]")).toHaveCount(0);
 });
 
@@ -351,23 +457,10 @@ for (const [row, id, path] of [
             list: (q) =>
               q.get("q") === "EG-101" ? ok([item(1)], { next_cursor: null }) : ok(items(3), { next_cursor: null }),
           });
-          await open(page, path, w);
+          await goTo(page, path);
           await expect(title(page)).toHaveText("チケット 1");
         },
         { base: "/dev/mock/v104-detail", pairs: PAIRS },
       );
       expect(bad, bad.join("\n")).toEqual([]);
     });
-
-test("K1411-UI-022 ③ の頁の頭は v104-page と同じ並び（種別の札・番号・題名の h1 が 1 つ）：② から移った /tickets/<id> で、窓の頭の字（中央で開く・このチケットに移動する）は残らない", async ({
-  page,
-}) => {
-  await mockList(page);
-  await open(page, `${ALL}&open=EG-101&peek=center`);
-  await moveLink(page).click();
-  await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
-  await expect(page.locator("h1")).toHaveCount(1);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("チケット 1");
-  await expect(page.getByText("このチケットに移動する", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("中央で開く", { exact: true })).toHaveCount(0);
-});

@@ -56,8 +56,8 @@ async function guard(page: Page): Promise<string[]> {
   return calls;
 }
 
-async function openState(page: Page, id: string, width = 1440): Promise<void> {
-  await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+async function openState(page: Page, id: string, width = 1440, height?: number): Promise<void> {
+  await page.setViewportSize({ width, height: height ?? (width === 375 ? 812 : 900) });
   const res = await page.goto(`${BASE}/${id}`);
   expect(res?.status(), `${id} を開けない`).toBe(200);
   await expect(page.locator(`[data-mock="${id}"]`)).toBeVisible();
@@ -101,6 +101,7 @@ test("K1410-MK-002 部品は口を呼ばず値はトークンだけ：ticket-pee
   expect(peekCss).toContain("var(--k-peek-scrim-side)");
   expect(peekCss).toContain("var(--k-c-peek-side-width)");
   expect(peekCss).toContain("var(--k-c-peek-center-max-width)");
+  expect(peekCss).toContain("var(--k-c-peek-head-border)");
 });
 
 // ---- 描ける・はみ出さない ----
@@ -122,7 +123,7 @@ test("K1410-UI-001 12 状態を幅 375・768・1440 で開く：どれも描け�
 // ---- ① 右の窓 ----
 
 for (const id of SIDE)
-  test(`K1410-UI-002 ${id}：① 右の窓は画面の右端に上から下まで（1440 は幅 672・375 は全幅）。頭は左に「中央で開く」、右に「ほかの操作」（押せない）と「閉じる」。窓の名前は番号と題名。開いた時の焦点は窓そのもの`, async ({
+  test(`K1410-UI-002 ${id}：① 右の窓は画面の右端に上から下まで（1440 は幅 672・375 は全幅）。頭は左に「中央で開く」、右に「ほかの操作」（押せない）と「閉じる」、下に 1px の線。窓の名前は番号と題名。開いた時の焦点は窓そのもの`, async ({
     page,
   }) => {
     await guard(page);
@@ -141,15 +142,26 @@ for (const id of SIDE)
       await expect(peek(page)).toHaveAttribute("aria-label", `EG-128 ${TITLE}`);
       await expect.poll(() => peek(page).evaluate((e) => e === document.activeElement)).toBe(true);
       await expect(peek(page).getByRole("heading", { level: 2, name: TITLE })).toBeVisible();
+      // 頭の下の線（正本の peek-head・トークンが無いと var が空になり線が黙って消える）
+      const line = await head(page).evaluate((e) => {
+        const c = getComputedStyle(e);
+        return `${c.borderBottomWidth} ${c.borderBottomStyle}`;
+      });
+      expect(line).toBe("1px solid");
     }
   });
 
-test("K1410-UI-003 窓の中だけがスクロールする：本文の上で下へ回すと .k-peek-body が動き、頁（document）は 0 のまま、頭の位置は変わらない（① と ②）", async ({
+test("K1410-UI-003 窓の中だけがスクロールする：背の頁が画面より長い高さ（1440×500）で、本文の上で下へ回すと .k-peek-body が動き、頁（document）は 0 のまま、頭の位置は変わらない（① と ②）", async ({
   page,
 }) => {
   await guard(page);
   for (const id of ["v104-peek-all", "v104-peek-center"]) {
-    await openState(page, id);
+    await openState(page, id, 1440, 500);
+    // 前提：背の頁が画面より長い（短ければ頁は回りようがなく、0 のままは何も確かめない）
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight > document.documentElement.clientHeight),
+      `${id} の背が画面より長い`,
+    ).toBe(true);
     const s = await scrollInside(page);
     expect(s.inner, id).toBeGreaterThan(0);
     expect(s.doc, id).toBe(0);
@@ -157,7 +169,7 @@ test("K1410-UI-003 窓の中だけがスクロールする：本文の上で下�
   }
 });
 
-test("K1410-UI-004 「ほかの操作」は押しても何も起きない：URL は変わらず窓は開いたまま・焦点は移らない（tabindex -1）・title「ほかの操作」", async ({
+test("K1410-UI-004 「ほかの操作」は押しても何も起きない：URL は変わらず窓は開いたまま・tabindex -1（Tab で止まらない）・title「ほかの操作」", async ({
   page,
 }) => {
   await guard(page);
@@ -165,6 +177,7 @@ test("K1410-UI-004 「ほかの操作」は押しても何も起きない：URL 
   const before = page.url();
   await moreBtn(page).click({ force: true });
   await expect(moreBtn(page)).toHaveAttribute("tabindex", "-1");
+  await expect(moreBtn(page)).toHaveAttribute("title", "ほかの操作");
   expect(page.url()).toBe(before);
   await expectPeek(page, "side");
 });
@@ -215,11 +228,17 @@ test("K1410-UI-007 被せの色：② は ① より濃く、暗い見た目で�
 }) => {
   await guard(page);
   const alpha = async () => page.locator(".k-peek-backdrop").evaluate((e) => getComputedStyle(e).backgroundColor);
+  /** rgba の 4 番目（不透明度）。rgb なら 1 */
+  const opacity = (c: string): number => {
+    const v = (c.match(/[\d.]+/g) ?? []).map(Number);
+    return v.length >= 4 ? v[3]! : 1;
+  };
   await openState(page, "v104-peek-all");
   const lightSide = await alpha();
   await openState(page, "v104-peek-center");
   const lightCenter = await alpha();
-  expect(lightCenter).not.toBe(lightSide);
+  expect(opacity(lightCenter), `② ${lightCenter} は ① ${lightSide} より濃い`).toBeGreaterThan(opacity(lightSide));
+  expect(opacity(lightSide), "① の被せは透けている").toBeLessThan(1);
   await context.addCookies([{ name: "k-theme", value: "dark", url: String(baseURL) }]);
   await openState(page, "v104-peek-center");
   const darkCenter = await alpha();
@@ -291,11 +310,19 @@ test("K1410-UI-011 窓の中で開くメニュー・選ぶ欄の置き場（.k-p
     });
   await openState(page, "v104-list");
   const before = await zOfLayer();
+  // 窓が無い頁は正本の popup-layer の値（小窓の幕 80 より下）。:has を付けずに全部の頁へ 83 を当てる誤りをここで止める
+  const base = Number(
+    await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--k-c-popup-layer-z").trim(),
+    ),
+  );
+  expect(before).toBe(base);
+  expect(before).toBeLessThan(80);
   for (const id of ["v104-peek-all", "v104-peek-center"]) {
     await openState(page, id);
     const peekZ = Number(await peek(page).evaluate((e) => getComputedStyle(e).zIndex));
     expect(await zOfLayer(), id).toBeGreaterThan(peekZ);
   }
   await openState(page, "v104-list");
-  expect(await zOfLayer()).toBe(before);
+  expect(await zOfLayer()).toBe(base);
 });

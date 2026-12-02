@@ -5,7 +5,7 @@
 //   口は網の手前で差し替える（tests/k/f7-list-mock.ts・メンバーの頁は f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mockMine, ok, SALES } from "./f7-list-mock";
-import { open } from "./list-mock";
+import { gate, open } from "./list-mock";
 import { shellData } from "./shell-answer";
 import { overflowX, rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -29,9 +29,13 @@ const cards = (p: Page) => p.getByRole("list", { name: "グループ" }).getByRo
 const createLink = (p: Page) => p.getByRole("link", { name: "グループを作る", exact: true });
 
 interface Opts {
-  role?: "owner" | "admin" | "staff" | "viewer";
-  groups?: (typeof SALES_G)[];
-  shellStatus?: number;
+  /** 外枠の答えの member.role_id（作れるかは外枠の答えの役で決める・null は分からない） */
+  role?: "owner" | "admin" | "staff" | "viewer" | "ops" | "unknown-role" | null;
+  groups?: { id: string; name: string; ticket_prefix: string | null; writable: boolean; open_count: number }[];
+  /** 外枠の口の答えの状態（回ごと。足りない回は最後の値） */
+  shellStatus?: number[];
+  /** 外枠の口の答えを止める門（開くまで答えない） */
+  hold?: Promise<void>;
 }
 /** 概要の口を数え、外枠の口（groups・役）と /me の役を差し替える */
 async function setup(page: Page, o: Opts = {}) {
@@ -45,20 +49,24 @@ async function setup(page: Page, o: Opts = {}) {
       body: JSON.stringify({ data: { total: 0, stages: [], recent: [] } }),
     });
   });
-  const role = o.role ?? "owner";
-  await page.route(/\/api\/v1\/shell(\?|$)/, (route: Route) =>
-    o.shellStatus && o.shellStatus !== 200
+  const role = o.role === undefined ? "owner" : o.role;
+  const shell = { calls: 0 };
+  await page.route(/\/api\/v1\/shell(\?|$)/, async (route: Route) => {
+    shell.calls += 1;
+    if (o.hold) await o.hold;
+    const st = o.shellStatus ? (o.shellStatus[shell.calls - 1] ?? o.shellStatus.at(-1)!) : 200;
+    return st !== 200
       ? route.fulfill({
-          status: o.shellStatus,
+          status: st,
           contentType: "application/json",
           body: JSON.stringify({ error: "server_error", code: "INTERNAL" }),
         })
       : route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify({ data: shellData({ roleId: role, groups: o.groups ?? [SALES_G, DEV_G] }) }),
-        }),
-  );
+          body: JSON.stringify({ data: shellData({ roleId: role as string, groups: o.groups ?? [SALES_G, DEV_G] }) }),
+        });
+  });
   await page.route(/\/api\/auth-ext\/me(\?|$)/, (route: Route) =>
     route.fulfill({
       status: 200,
@@ -68,7 +76,7 @@ async function setup(page: Page, o: Opts = {}) {
       ),
     }),
   );
-  return { m, reads };
+  return { m, reads, shell };
 }
 
 test("K1414-UI-001 管理者（owner）で /tickets?view=overview を開く：見出し「グループを選んでください」・札は外枠のグループ 2 つ（営業 EG 18 件・受託開発 JD 0 件）で行き先は /tickets?view=overview&scope=<id>・札の下に「グループを作る」（/members?add=group）。概要の口は 0 回", async ({
@@ -86,6 +94,7 @@ test("K1414-UI-001 管理者（owner）で /tickets?view=overview を開く：�
   await expect(cards(page).nth(1)).toHaveAttribute("href", `/tickets?view=overview&scope=${DEV}`);
   await expect(createLink(page)).toHaveAttribute("href", "/members?add=group");
   await expect(page.getByText("グループを選ぶと、概要が見られます", { exact: true })).toHaveCount(0);
+  await expectArrived(page, /view=overview/);
   expect(reads.overview).toBe(0);
 });
 
@@ -155,27 +164,39 @@ test("K1414-UI-006 会社にグループが無い・作れない役（staff）�
   ).toBeVisible();
 });
 
-test("K1414-UI-007 外枠の口が読めない（500）：札の代わりに読み込みの失敗（「読み込めませんでした」と「もう一度」）。「グループを選んでください」も「グループがまだありません」も出さない", async ({
+test("K1414-UI-007 外枠の口が読めない（500）：札の代わりに概要の箱に E-PAGE-007 と「もう一度」。「グループを選んでください」も「グループがまだありません」も出さない。「もう一度」で外枠をもう 1 回読み（2 回目は 200）、札 2 つが出る", async ({
   page,
 }) => {
-  await setup(page, { shellStatus: 500 });
+  const { shell } = await setup(page, { shellStatus: [500, 200] });
   await open(page, PATH);
-  await expect(page.locator("#k-main").getByText("読み込めませんでした", { exact: false }).first()).toBeVisible();
+  const err = page.locator('.k-list-body .k-state[data-code="E-PAGE-007"]');
+  await expect(err).toBeVisible();
   await expect(page.getByRole("heading", { name: "グループを選んでください" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "グループがまだありません" })).toHaveCount(0);
+  const before = shell.calls;
+  await err.getByRole("button", { name: "もう一度" }).click();
+  await expect(cards(page)).toHaveCount(2);
+  expect(shell.calls).toBe(before + 1);
 });
 
-test("K1414-UI-008 幅 320・375・768・1440：横溢れ 0・札と「グループを作る」は本文の中で高さ 24px 以上", async ({
+test("K1414-UI-008 幅 320・375・768・1440・札 8 つ（40 字の名前を 1 つ含む）：横溢れ 0・札と「グループを作る」は本文の中で高さ 24px 以上", async ({
   page,
 }) => {
-  await setup(page);
+  const many = Array.from({ length: 8 }, (_, i) => ({
+    id: `99999999-0000-4000-8000-00000000000${i}`,
+    name: i === 0 ? "とても長い名前のグループ".repeat(4).slice(0, 40) : `グループ ${i}`,
+    ticket_prefix: `G${i}`,
+    writable: true,
+    open_count: i,
+  }));
+  await setup(page, { groups: many });
   const bad: string[] = [];
   for (const w of [320, 375, 768, 1440] as const) {
     await open(page, PATH, w);
-    await expect(cards(page)).toHaveCount(2);
+    await expect(cards(page)).toHaveCount(8);
     const o = await overflowX(page);
     if (o > 0) bad.push(`幅 ${w}：溢れ ${o}px`);
-    for (const l of [cards(page).nth(0), createLink(page)]) {
+    for (const l of [...(await cards(page).all()), createLink(page)]) {
       const r = await rectOf(l);
       if (r.h < 24 || r.x < 0 || r.right > w) bad.push(`幅 ${w}：${await l.innerText()} ${JSON.stringify(r)}`);
     }
@@ -190,7 +211,7 @@ test.describe("K-1414 作る入口の先", () => {
   test.beforeAll(async () => {
     owner = await signupViaApi(WS_NAME);
   });
-  test("K1414-UI-009 /members?add=group を管理者で開く：「グループを足す」の小窓が開いて名前に焦点・URL から add が外れる（置き換え）。小窓を閉じて読み直しても開き直さない", async ({
+  test("K1414-UI-009 /members?add=group を管理者で開く：「グループを足す」の小窓が開いて名前に焦点・URL から add が外れる。小窓を閉じて読み直しても開き直さない", async ({
     page,
   }) => {
     await mockApi(page);
@@ -205,6 +226,86 @@ test.describe("K-1414 作る入口の先", () => {
     await expect(page.locator(".k-f10m-group").first()).toBeVisible();
     await expect(dlg).toHaveCount(0);
   });
+
+  test("K1414-UI-010 管理者で概要（グループを選んでいない）から「グループを作る」を押す：/members に着いて「グループを足す」の小窓が開く。閉じて戻るを押すと概要に戻り、/members?add=group には戻らない（URL の add は置き換えで外す）", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await openAt(page, owner.token, PATH);
+    await createLink(page).click();
+    await expectArrived(page, (u) => u.pathname === "/members");
+    const dlg = page.getByRole("dialog", { name: "グループを足す", exact: true });
+    await expect(dlg).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dlg).toHaveCount(0);
+    await page.goBack();
+    await expectArrived(page, (u) => u.pathname === "/tickets" && u.searchParams.get("view") === "overview");
+    await expect(page.getByRole("dialog", { name: "グループを足す", exact: true })).toHaveCount(0);
+  });
+
+  test("K1414-UI-011 作れない役（staff）で /members?add=group を直に開く：「見られない」の形（この権限では開けない）で、「グループを足す」の小窓は出ない", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await page.route(/\/api\/auth-ext\/me(\?|$)/, (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: { member_id: "m", tenant_id: "w", display_name: "鈴木", role_id: "staff", scope_id: null },
+        }),
+      }),
+    );
+    await openAt(page, owner.token, "/members?add=group");
+    await expect(page.locator('[data-state="forbidden"]')).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "グループを足す", exact: true, includeHidden: true })).toHaveCount(0);
+  });
+});
+
+test("K1414-UI-012 外枠の口の答えを止めた間：「グループがまだありません」も「グループを選んでください」も札も出ず、読み込み中の形。答えを放すと札 2 つ", async ({
+  page,
+}) => {
+  const g = gate();
+  await setup(page, { hold: g.wait });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const res = page.goto(PATH);
+  await expect(page.locator(".k-list-body").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "グループがまだありません" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "グループを選んでください" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "グループ" })).toHaveCount(0);
+  g.open();
+  await res;
+  await expect(cards(page)).toHaveCount(2);
+});
+
+for (const [row, role] of [
+  ["K1414-UI-013", "ops"],
+  ["K1414-UI-014", null],
+] as const)
+  test(`${row} 外枠の答えの役が ${role ?? "分からない（null）"}：札は出る・「グループを作る」は出ない（作れるかが分からないうちは出さない）`, async ({
+    page,
+  }) => {
+    await setup(page, { role });
+    await open(page, PATH);
+    await expect(cards(page)).toHaveCount(2);
+    await expectArrived(page, /view=overview/);
+    await expect(createLink(page)).toHaveCount(0);
+  });
+
+test("K1414-UI-015 番号の頭（ticket_prefix）が無いグループ（総務）：札の頭字は名前の 1 字目「総」で、左のメニューの同じグループと同じ頭字", async ({
+  page,
+}) => {
+  const somu = {
+    id: "aaaaaaaa-1111-4000-8000-000000000001",
+    name: "総務",
+    ticket_prefix: null,
+    writable: true,
+    open_count: 1,
+  };
+  await setup(page, { groups: [SALES_G, somu] });
+  await open(page, PATH);
+  const card = cards(page).filter({ hasText: "総務" });
+  await expect(card.locator(".k-list-scope-mark")).toHaveText("総");
 });
 
 // ---- 見た目 ----
@@ -228,8 +329,8 @@ const PAIRS: FidelityPair[] = [
 }));
 
 for (const [row, id, groups] of [
-  ["K1414-UI-010", "v104-overview-empty", null],
-  ["K1414-UI-011", "v104-overview-none", "none"],
+  ["K1414-UI-016", "v104-overview-empty", null],
+  ["K1414-UI-017", "v104-overview-none", "none"],
 ] as const)
   for (const w of MATCH_WIDTHS)
     test(`${row} ${id} とモックが同じ（空の箱・見出し・札・作る入口・幅 ${w}）`, async ({ browser }) => {
@@ -240,7 +341,7 @@ for (const [row, id, groups] of [
         async (page) => {
           // モックの札は 3 つ（営業・受託開発・経理）。数をそろえて比べる
           await setup(page, { groups: groups === null ? [SALES_G, DEV_G, KR_G] : [] });
-          await open(page, PATH, w);
+          expect((await page.goto(PATH))?.status()).toBe(200);
           await expect(page.locator(".k-pick-group-body h2")).toBeVisible();
         },
         { base: "/dev/mock/v104-detail", pairs: PAIRS },
