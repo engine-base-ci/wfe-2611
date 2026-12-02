@@ -427,7 +427,7 @@ test("K1471-UI-017 下書きから開いた面：開いたときから欄を変�
   await expect(leaveDlg(page)).toBeVisible();
 });
 
-test("K1471-UI-018 幅 375：下のタブの［メニュー］の引き出しの［承認待ち］を押すと同じ小窓。小窓は画面の中に収まり横溢れ 0・2 つのボタンは高さ 44px 以上。［移る］で /approvals へ移った後、引き出しは閉じている（リンクの持ち主の動きも走る）", async ({
+test("K1471-UI-018 幅 375：下のタブの［メニュー］の引き出しの［承認待ち］を押すと同じ小窓。小窓は画面の中に収まり横溢れ 0・2 つのボタンは画面の中で押せる（高さは下絵どおりの共通の Confirm の大きさ・UI-019 が下絵と比べる）。［移る］で /approvals へ移った後、引き出しは閉じている（リンクの持ち主の動きも走る）", async ({
   page,
 }) => {
   await openWriting(page, 375);
@@ -437,7 +437,12 @@ test("K1471-UI-018 幅 375：下のタブの［メニュー］の引き出しの
   const box = await leaveDlg(page).boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(375);
-  for (const b of [stay(page), leave(page)]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const b of [stay(page), leave(page)]) {
+    const bb = (await b.boundingBox())!;
+    expect(bb.x).toBeGreaterThanOrEqual(0);
+    expect(bb.x + bb.width).toBeLessThanOrEqual(375);
+    await expect(b).toBeEnabled();
+  }
   await leave(page).click();
   await expectArrived(page, /\/approvals$/);
   await expect(page.locator("#k-sheet")).toHaveCount(0);

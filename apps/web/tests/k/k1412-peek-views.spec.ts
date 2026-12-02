@@ -158,6 +158,8 @@ test("K1412-UI-005 カレンダーで閉じる：帯の担当者を鈴木にし�
     .getByRole("combobox", { name: "担当者", exact: true });
   await kPickMany(page, who, [/鈴木/]);
   await expect.poll(() => m.listCalls.some((q) => q.get("assignee_ids") === SUZUKI)).toBe(true);
+  // 担当者を替えると月の問い合わせは読み込み中に戻り、読み終わるまで道具は押せない（K-1406・answer=d467f54b07d4）。項目が出てから押す
+  await expect(cellItem(page, 5)).toBeVisible();
   await page.getByRole("button", { name: "次の月", exact: true }).click();
   await expect(month(page, "2026年 12月")).toBeVisible();
   const dec = month(page, "2026年 12月");

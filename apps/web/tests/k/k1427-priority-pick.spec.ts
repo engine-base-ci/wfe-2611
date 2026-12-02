@@ -5,7 +5,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
-import { fillRequired, loaded, mockCreate, openCreate, settledDetail } from "./create-mock";
+import { draftRow, fillRequired, loaded, mockCreate, openCreate, openDraft, settledDetail } from "./create-mock";
 import { KIND_A, choose, grid, mockFields, openHost, pairOf, sentFields } from "./items-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
 
@@ -50,7 +50,7 @@ test("K1427-UI-001 選ぶ欄は共通の選ぶ欄（KSelect）で、開くとマ
   await expect(page.getByRole("option")).toHaveText(["高", "中", "低"]);
   await expect(page.getByRole("option", { name: "高" }).locator(".k-face")).toHaveAttribute("data-f7-tone", "danger");
   await expect(page.getByRole("option", { name: "中" })).toHaveAttribute("aria-selected", "true");
-  expect(mk.count("list")).toBe(1);
+  await expect.poll(() => mk.count("list")).toBe(1);
 });
 
 test("K1427-UI-002 会社が足した段と並び：最優先（position 5）が先頭・名前を直した中「普通」が既定のまま選ばれる・消した段（読みに無い段）は出ない", async ({
@@ -109,7 +109,7 @@ test("K1427-UI-005 優先度の口が読めない（503）：選ぶ欄は押せ�
   await expect(pick(page)).toBeEnabled();
   await pick(page).click();
   await expect(page.getByRole("option")).toHaveText(["高", "中", "低"]);
-  expect(mk.count("list")).toBe(2);
+  await expect.poll(() => mk.count("list")).toBe(2);
 });
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
@@ -134,8 +134,8 @@ test.describe("本物の作る画面", () => {
     await page.getByRole("option", { name: "最優先" }).click();
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(1);
-    expect(m.creates[0]).toMatchObject({ priority: "p-top" });
-    expect("priority_reason" in m.creates[0]!).toBe(false);
+    await expect.poll(() => m.creates[0]).toMatchObject({ priority: "p-top" });
+    await expect.poll(() => m.creates[0] !== undefined && !("priority_reason" in m.creates[0]!)).toBe(true);
     await page.goto("/tickets?new=1");
     await loaded(page);
     await fillRequired(page, "要確認で作る");
@@ -144,7 +144,7 @@ test.describe("本物の作る画面", () => {
     await page.getByRole("textbox", { name: "要確認にする理由", exact: true }).fill("先方の確認が要る");
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(2);
-    expect(m.creates[1]).toMatchObject({ priority: "p-must", priority_reason: "先方の確認が要る" });
+    await expect.poll(() => m.creates[1]).toMatchObject({ priority: "p-must", priority_reason: "先方の確認が要る" });
     // 必須の段で理由を書いてから、必須でない段に替えて作る → 理由は送らない（K-1424 の 422 に当てない）
     await page.goto("/tickets?new=1");
     await loaded(page);
@@ -156,24 +156,20 @@ test.describe("本物の作る画面", () => {
     await page.getByRole("option", { name: "最優先" }).click();
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(3);
-    expect(m.creates[2]).toMatchObject({ priority: "p-top" });
-    expect("priority_reason" in m.creates[2]!).toBe(false);
+    await expect.poll(() => m.creates[2]).toMatchObject({ priority: "p-top" });
+    await expect.poll(() => m.creates[2] !== undefined && !("priority_reason" in m.creates[2]!)).toBe(true);
   });
-  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の 422（欄 priority）は優先度の欄の下に文が出る", async ({
+  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：下書きから開くと（K-1470 の道 ?draft=）作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の 422（欄 priority）は優先度の欄の下に文が出る", async ({
     page,
   }) => {
+    const DRAFT = "0193c5a0-0000-7000-8000-00000000d427";
+    // K-1470 の後は、下書きは一覧から開いたときだけ戻る（道 /tickets?new=1&draft=<id>）
     const m = await mockCreate(page, {
-      drafts: [
-        {
-          draft_id: "0193c5a0-0000-7000-8000-00000000d427",
-          saved_at: "2026-11-16T01:42:00Z",
-          body: { title: "下書きの題名", priority: "low", notify_member_ids: [] },
-        },
-      ],
+      drafts: [draftRow(DRAFT, { title: "下書きの題名", priority: "low", notify_member_ids: [] })],
     });
     await mockPriorities(page, { rows: prioritiesTaka().filter((r) => r.key !== "low") });
     await loginAs(page, owner.token);
-    await openCreate(page);
+    await openDraft(page, DRAFT);
     await loaded(page);
     await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きの題名");
     await expect(page.getByRole("combobox", { name: "優先度" })).toContainText("中");
@@ -188,7 +184,7 @@ test.describe("本物の作る画面", () => {
     });
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(1);
-    expect(m.creates[0]).toMatchObject({ priority: "mid" });
+    await expect.poll(() => m.creates[0]).toMatchObject({ priority: "mid" });
     await expect(grid(page).locator(".k-f4d-pair", { hasText: "優先度" }).first()).toContainText(
       "優先度は、チケットの設定にある段から選んでください",
     );
