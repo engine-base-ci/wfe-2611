@@ -142,7 +142,7 @@ describe("作る（createTicket）の状態", () => {
 });
 
 describe("DB の関数 app.ticket_create", () => {
-  it("K1488-DB-001 関数を直に：stage_id なしは先頭の段・選べない段は STAGE_NOT_CREATABLE（409）・無い段は STAGE_GONE（404）・断りでは何も書かない", async () => {
+  it("K1488-DB-001 関数を直に：stage_id なしは先頭の段（列 stage_id を見る）・選べない段は STAGE_NOT_CREATABLE（409）・無い段は STAGE_GONE（404）・断りでは何も書かない", async () => {
     const w = await fresh();
     const base = await body(w);
     const call = (p: Record<string, unknown>) =>
@@ -161,5 +161,44 @@ describe("DB の関数 app.ticket_create", () => {
     const made = await call(base);
     expect(made["ok"]).toBe(true);
     expect(await count(w)).toBe(before + 1);
+    // stage_id なしは関数を直に呼ぶ道（先方の依頼から作る client_request_accept が通る道）でも先頭の段
+    const first = await s.one(
+      "select id from ticket_stages where tenant_id = $1 and deleted_at is null order by position, id limit 1",
+      [w.tenantId],
+    );
+    expect(await stageOf(made["id"] as string)).toBe(first);
+  });
+
+  it("K1488-DB-002 作るのと段を消すのが重なる：作る取引が会社の段を選んで確定する前は、その段を消す関数は段の行を押さえられず待つ（lock_timeout 300ms で 55P03）。作る取引を確定した後に消すと in_use（ticket_count 1）で消えない", async () => {
+    const w = await fresh();
+    const mine = await addStage(w, "見積り中");
+    const base = await body(w, { stage_id: mine });
+    const setCtx =
+      "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.role', $3, true)";
+    const a = await s.f.pool.connect();
+    const b = await s.f.pool.connect();
+    try {
+      await a.query("begin");
+      await a.query(setCtx, [w.tenantId, w.member.id, "member"]);
+      const made = (await a.query<{ v: Json }>("select app.ticket_create($1::jsonb) as v", [JSON.stringify(base)]))
+        .rows[0]!.v;
+      expect(made["ok"]).toBe(true);
+      await b.query("begin");
+      await b.query(setCtx, [w.tenantId, w.admin.id, "admin"]);
+      await b.query("set local lock_timeout = '300ms'");
+      await expect(b.query("select app.ticket_stage_delete($1) as v", [mine])).rejects.toMatchObject({ code: "55P03" });
+      await b.query("rollback");
+      await a.query("commit");
+      await b.query("begin");
+      await b.query(setCtx, [w.tenantId, w.admin.id, "admin"]);
+      const del = (await b.query<{ v: Json }>("select app.ticket_stage_delete($1) as v", [mine])).rows[0]!.v;
+      await b.query("commit");
+      expect(del).toMatchObject({ error: "in_use", ticket_count: 1 });
+    } finally {
+      await a.query("rollback").catch(() => undefined);
+      await b.query("rollback").catch(() => undefined);
+      a.release();
+      b.release();
+    }
   });
 });

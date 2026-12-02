@@ -40,7 +40,7 @@ for (const [id, field] of [
   ["create-due-open", "due_on"],
 ] as const) {
   for (const w of MATCH_WIDTHS) {
-    test(`K1443-UI-001 ${id} 幅 ${w}：開始日 12/02・期限 12/04 の作る面で日付の欄を開いた形（引き金・小窓の幅と地・頭・早見 6 つ・日の升・選んだ丸・間の帯・月・足）が下絵と同じ（matchMock の bad が 0）`, async ({
+    test(`K1443-UI-001 ${id} 幅 ${w}：開始日 12/02・期限 12/04 の作る面で日付の欄を開いた形（小窓の幅と地・頭・早見 6 つ・日の升・選んだ丸・間の帯・月・足）が下絵と同じ（matchMock の bad が 0）`, async ({
       browser,
     }) => {
       const { bad } = await matchMock(
