@@ -18,8 +18,8 @@ PERMS = {
 }
 
 INPUTS = {
-    "createTicketMilestone": ("TicketMilestoneCreateInput", {"name": "string", "due_on": "date", "description": "string?"}),
-    "updateTicketMilestone": ("TicketMilestoneUpdateInput", {"name": "string", "due_on": "date", "description": "string?"}),
+    "createTicketMilestone": ("TicketMilestoneCreateInput", {"name": "string", "due_on": "string", "description": "string?"}),
+    "updateTicketMilestone": ("TicketMilestoneUpdateInput", {"name": "string", "due_on": "string", "description": "string?"}),
     "reorderTicketMilestones": ("TicketMilestoneOrderInput", {"milestone_ids": "uuid[]"}),
 }
 
@@ -54,7 +54,7 @@ UNEXPRESSIBLE_422 = {
 _MILESTONE = {
     "id": "uuid",
     "name": "string",
-    "due_on": "date",
+    "due_on": "string",
     "description": "string?",
     "position": "integer",
     "ticket_count": "integer?",
