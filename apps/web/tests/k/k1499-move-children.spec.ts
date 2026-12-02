@@ -62,7 +62,7 @@ test("K1499-UI-003 「このチケットだけ移す」→「移す」：{ scope
   await expect(combo(page)).toContainText("経理（KR）");
 });
 
-test("K1499-UI-004 「やめる」と Esc：どちらも口は呼ばず、小窓が閉じて値は「営業（EG）」のまま・焦点はグループの欄に戻る", async ({
+test("K1499-UI-004 「やめる」と Esc：どちらも口は呼ばず、小窓が閉じて値は「営業（EG）」のまま・焦点はグループの欄に戻る。開き直すとどちらも選ばれていない形から始まる", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
@@ -75,6 +75,10 @@ test("K1499-UI-004 「やめる」と Esc：どちらも口は呼ばず、小窓
   await expect(combo(page)).toBeFocused();
   await pickKr(page);
   await expect(dialog(page)).toBeVisible();
+  // 開き直すと、前に選んだ「子も一緒に移す」は残らず、どちらも選ばれていない形から始まる
+  await expect(both(page)).not.toBeChecked();
+  await expect(only(page)).not.toBeChecked();
+  await expect(move(page)).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
   await expect(combo(page)).toContainText("営業（EG）");
@@ -93,31 +97,46 @@ test("K1499-UI-005 子が無いチケット（child_count 0）：小窓を出さ
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("K1499-UI-006 「子も一緒に移す」の口が 403 E-TKT-005：小窓が閉じ、知らせに正本の文・値は「営業（EG）」に戻る", async ({
+test("K1499-UI-006 断り（403 E-TKT-005・409 E-HND-004）：どちらも小窓が閉じ、知らせに正本の文・値は「営業（EG）」に戻る", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
   await openNotion(page, 1440);
-  m.reply = () => ({
-    status: 403,
-    body: {
-      error: "forbidden",
-      code: "E-TKT-005",
-      message:
-        "一緒に移す子・孫に、あなたが直せないチケットがあります。このチケットだけ移すか、その子のグループの人に頼んでください",
+  const cases = [
+    {
+      body: {
+        error: "forbidden",
+        code: "E-TKT-005",
+        message:
+          "一緒に移す子・孫に、あなたが直せないチケットがあります。このチケットだけ移すか、その子のグループの人に頼んでください",
+      },
+      status: 403,
+      text: "一緒に移す子・孫に、あなたが直せないチケットがあります。このチケットだけ移すか、その子のグループの人に頼んでください",
     },
-  });
-  await pickKr(page);
-  await both(page).check();
-  await move(page).click();
-  await expect(
-    toastOf(page).getByText(
-      "一緒に移す子・孫に、あなたが直せないチケットがあります。このチケットだけ移すか、その子のグループの人に頼んでください",
-    ),
-  ).toBeVisible();
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(combo(page)).toContainText("営業（EG）");
-  expect(m.patches).toEqual([{ scope_id: SCOPE_KR, with_children: true }]);
+    {
+      body: {
+        error: "conflict",
+        code: "E-HND-004",
+        message: "いま{名前}さんの返事を待っています。先にその渡しを取り消してください",
+        detail: { 名前: "佐藤" },
+      },
+      status: 409,
+      text: "いま佐藤さんの返事を待っています。先にその渡しを取り消してください",
+    },
+  ];
+  for (const c of cases) {
+    m.reply = () => ({ status: c.status, body: c.body });
+    await pickKr(page);
+    await both(page).check();
+    await move(page).click();
+    await expect(toastOf(page).getByText(c.text)).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(combo(page)).toContainText("営業（EG）");
+  }
+  expect(m.patches).toEqual([
+    { scope_id: SCOPE_KR, with_children: true },
+    { scope_id: SCOPE_KR, with_children: true },
+  ]);
 });
 
 test("K1499-UI-007 答えを待つ間：「移す」を押した後は「移す」も「やめる」も押せず、Esc でも閉じない・口は 1 回。答えが来ると閉じる", async ({

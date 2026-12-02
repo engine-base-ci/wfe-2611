@@ -7,7 +7,7 @@
 // 試験が決める口の形（K-1457 の組 ticketKindScope に欄 with_children を足す）:
 //   updateTicket  PATCH /api/v1/tickets/:id   body：scope_id（uuid）＋ with_children（真偽）。kind_id も一緒に送れる
 //     with_children が真で、グループが変わるときだけ、子・孫（消していない・親子の木の下の全部）も同じ取引で同じグループへ移す。
-//       答え 200 { data: { ticket, changed, message_id: null, children_moved } }（children_moved は列を書いた子・孫の数。with_children を送ったときだけ載る）
+//       答え 200 { data: { ticket, changed, message_id: null, children_moved } }（children_moved は列を書いた子・孫の数。with_children が真のときだけ載る・グループが変わらなければ 0）
 //     with_children が偽・送らない：K-1457 のまま（子は前のまま・答えに children_moved は無い）
 //     403 E-TKT-005（一緒に移す子・孫に、押した人が今は直せない物がある・件数は出さない＝見えない子の数を推し量らせない）／409 E-HND-004（子・孫に待っている渡しがある・detail.名前）
 //     422 VALIDATION_ERROR（with_children が真偽でない）／503 E-PAGE-003。どの断りでも親も子も何も変わらない
@@ -209,23 +209,25 @@ describe("K-1499 子・孫も一緒に移す（updateTicket の with_children・
     expect(await fieldRows(f, t.grand.id, "scope")).toHaveLength(1);
   });
 
-  it("K1499-API-004 一緒に移す子・孫に、押した人が直せない物がある（孫は総務＝見るだけ・子 2 は秘書室＝見えない）：403 E-TKT-005・体に件数・名前・番号を出さない（detail が無い）。親も子も孫も前のまま・更新の行 0", async () => {
+  it("K1499-API-004 一緒に移す子・孫に、押した人が直せない物がある：(a) 見えない子だけ（子 2 が秘書室・孫は営業）(b) 見るだけの孫だけ（孫が総務・子 2 は営業）のどちらも 403 E-TKT-005・体に件数・名前・番号を出さない（detail が無い）。親も子も孫も前のまま・更新の行 0", async () => {
     const w = await kin();
-    const t = await tree(w, { child2: w.secret, grand: w.admin });
-    const r = await send(w.mover, t.top.id, { scope_id: w.dev, with_children: true });
-    expect(r.status).toBe(403);
-    const text = await r.clone().text();
-    const j = (await asJson(r)) as Json & { detail?: Record<string, unknown> };
-    expect(j["code"]).toBe("E-TKT-005");
-    expect(j.detail).toBeUndefined();
-    for (const x of [t.child2, t.grand]) expect(text).not.toContain(x.number);
-    expect(await scopesOf([t.top.id, t.child1.id, t.child2.id, t.grand.id])).toEqual([
-      w.sales,
-      w.sales,
-      w.secret,
-      w.admin,
-    ]);
-    for (const id of [t.top.id, t.child1.id, t.child2.id, t.grand.id]) expect(await changeRows(f, id)).toHaveLength(0);
+    for (const [label, scopes] of [
+      ["見えない子だけ", { child2: w.secret }],
+      ["見るだけの孫だけ", { grand: w.admin }],
+    ] as const) {
+      const t = await tree(w, scopes);
+      const before = await scopesOf([t.top.id, t.child1.id, t.child2.id, t.grand.id]);
+      const r = await send(w.mover, t.top.id, { scope_id: w.dev, with_children: true });
+      expect(r.status, label).toBe(403);
+      const text = await r.clone().text();
+      const j = (await asJson(r)) as Json & { detail?: Record<string, unknown> };
+      expect(j["code"], label).toBe("E-TKT-005");
+      expect(j.detail, label).toBeUndefined();
+      for (const x of [t.child2, t.grand]) expect(text, label).not.toContain(x.number);
+      expect(await scopesOf([t.top.id, t.child1.id, t.child2.id, t.grand.id]), label).toEqual(before);
+      for (const id of [t.top.id, t.child1.id, t.child2.id, t.grand.id])
+        expect(await changeRows(f, id), label).toHaveLength(0);
+    }
   });
 
   it("K1499-API-005 孫に佐藤宛ての待っている渡しがある：with_children 真は 409 E-HND-004（detail.名前 佐藤）で何も移さない。with_children を送らなければ親だけ 200 で移る", async () => {
@@ -250,15 +252,16 @@ describe("K-1499 子・孫も一緒に移す（updateTicket の with_children・
     expect(await scopesOf([t.top.id, t.grand.id])).toEqual([w.dev, w.sales]);
   });
 
-  it("K1499-API-006 消した子は移さず数えない：消した子 2 が総務（直せない）でも 403 にならない・children_moved 2（生きている子 1 と孫だけ）", async () => {
+  it("K1499-API-006 消した子は辿らず数えない：消した子 2（総務＝直せない）の下の生きている孫（営業）も移さない・403 にならない・children_moved 2（生きている子 1 とその下の孫だけ）", async () => {
     const w = await kin();
     const t = await tree(w, { child2: w.admin });
+    const under = await mk(w, { parent: t.child2.id });
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [t.child2.id]);
     const d = await sendOk(w.mover, t.top.id, { scope_id: w.dev, with_children: true });
     expect(d["children_moved"]).toBe(2);
     expect(await scopesOf([t.child1.id, t.grand.id])).toEqual([w.dev, w.dev]);
-    expect((await row(t.child2.id)).scope_id).toBe(w.admin);
-    expect(await changeRows(f, t.child2.id)).toHaveLength(0);
+    expect(await scopesOf([t.child2.id, under.id])).toEqual([w.admin, w.sales]);
+    for (const id of [t.child2.id, under.id]) expect(await changeRows(f, id)).toHaveLength(0);
   });
 
   it('K1499-API-007 with_children が真偽でない（字 "yes"・数 1・null）：どれも 422 VALIDATION_ERROR・欄 with_children・何も変わらない', async () => {
@@ -329,9 +332,9 @@ describe("K-1499 子・孫も一緒に移す（updateTicket の with_children・
     expect((await sendOk(w.mover, t.top.id, { scope_id: w.dev, with_children: true }))["children_moved"]).toBe(3);
   });
 
-  it("K1499-API-011 DB の 2 層目（関数を直に）：直せない子・孫がある → {error: children_forbidden}・with_children が字 → {error: bad_input, field: with_children}。何も変わらない。範囲内なら children_moved が載る", async () => {
+  it("K1499-API-011 DB の 2 層目（関数を直に）：見えない子だけがある → {error: children_forbidden}・with_children が字 → {error: bad_input, field: with_children}。何も変わらない。範囲内なら children_moved が載る", async () => {
     const w = await kin();
-    const t = await tree(w, { child2: w.secret, grand: w.admin });
+    const t = await tree(w, { child2: w.secret });
     expect(await direct(w.mover, t.top.id, { scope_id: w.dev, with_children: true })).toMatchObject({
       error: "children_forbidden",
     });
@@ -343,7 +346,7 @@ describe("K-1499 子・孫も一緒に移す（updateTicket の with_children・
       w.sales,
       w.sales,
       w.secret,
-      w.admin,
+      w.sales,
     ]);
     const u = await tree(w);
     expect(await direct(w.mover, u.top.id, { scope_id: w.dev, with_children: true })).toMatchObject({
