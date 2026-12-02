@@ -234,14 +234,15 @@ class Pull(unittest.TestCase):
             project(d)
             self.addCleanup(os.chdir, os.getcwd())
             os.chdir(d)
-            env = {k: v for k, v in os.environ.items() if not k.startswith(("PLAYWRIGHT_", "PW_", "CI"))}
+            # CI の回の番号（GITHUB_RUN_ID・GITHUB_RUN_ATTEMPT）は親の CI の値を外し、下で 9・1 に固める（流し直しの回 attempt 2 でも印は 9-1-・K-1362）
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("PLAYWRIGHT_", "PW_", "CI", "GITHUB_RUN_"))}
             items, h, kinds = web_pull.make_queue(True, [], [], env)
             self.assertEqual([(x["kind"], x["file"]) for x in items],
                              [("g48", "k/a3.spec.ts"), ("g48", "features/F1/b1.spec.ts"), ("g48", "k/a2.spec.ts"), ("g59", "skeleton/s1.spec.ts"),
                               ("g48", "k/a1.spec.ts"), ("g48", "k/a1x.spec.ts"), ("g48", "k/a4.spec.ts")])
             code = (f"import os, sys; sys.path.insert(0, {str(ROOT / 'scripts/ci')!r}); import web_pull; web_pull.PW = {pw_cmd()!r}; "
                     f"items, h, _ = web_pull.make_queue(True, [], [], dict(os.environ)); sys.exit(web_pull.pull(sys.argv[1], items, h, dict(os.environ)))")
-            procs = [subprocess.Popen([sys.executable, "-c", code, f"pull-{k}"], cwd=d, env={**env, "GITHUB_RUN_ID": "9"}, stdout=subprocess.PIPE,
+            procs = [subprocess.Popen([sys.executable, "-c", code, f"pull-{k}"], cwd=d, env={**env, "GITHUB_RUN_ID": "9", "GITHUB_RUN_ATTEMPT": "1"}, stdout=subprocess.PIPE,
                                       stderr=subprocess.STDOUT, text=True) for k in (1, 2, 3)]
             outs = [(p.communicate()[0], p.returncode) for p in procs]
             got = sorted(json.loads(f.read_text(encoding="utf-8"))["i"] for f in (d / "web-part/items").glob("*.json"))
@@ -258,7 +259,7 @@ class Pull(unittest.TestCase):
             self.assertTrue(all(f"refs/tf-claim/9-1-{h}/" in r for r in refs))
             # 合わせる：まとめた試験の集合が並びと同じ・赤の G48 があるので記録と照らしは流さず 1・取り台の印を消す
             (d / "junit").mkdir()
-            with mock.patch.dict(os.environ, {**env, "GITHUB_RUN_ID": "9", "CI_FULL": "true", "PLAYWRIGHT_JUNIT_OUTPUT_NAME": str(d / "junit/web.xml")}, clear=True), \
+            with mock.patch.dict(os.environ, {**env, "GITHUB_RUN_ID": "9", "GITHUB_RUN_ATTEMPT": "1", "CI_FULL": "true", "PLAYWRIGHT_JUNIT_OUTPUT_NAME": str(d / "junit/web.xml")}, clear=True), \
                     mock.patch.object(web_run, "run_all", side_effect=AssertionError("赤の回は記録しない")):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
