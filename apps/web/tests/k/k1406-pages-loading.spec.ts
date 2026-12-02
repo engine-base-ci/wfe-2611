@@ -6,6 +6,7 @@
 //   行 ID は 11_tickets/K-1406.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
 import { setupStep, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 import { mockBilling } from "./billing-mock";
 import { DONE_ROWS, mockDone } from "./done-mock";
 import { WS_NAME, openAt, overflowX } from "./f10-kit";
@@ -266,7 +267,7 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
     expect(new URL(page.url()).searchParams.get("kind")).toBeNull();
     expect(d.queries.some((q) => q["kind"] === PICK.kind)).toBe(false);
     await pick.click();
-    await expect(page).toHaveURL(new RegExp(`[?&]kind=${PICK.kind}(&|$)`));
+    await expectArrived(page, new RegExp(`[?&]kind=${PICK.kind}(&|$)`));
     await expect(doneChips(page).getByRole("button", { name: PICK.label, exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
