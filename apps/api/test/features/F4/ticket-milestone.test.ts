@@ -568,6 +568,30 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     expect(Number(n)).toBe(0);
   });
 
+  it("K1492-API-020 作る口の最後の砦：insert で守りの引き金と同じ 23503（文「節目が無い」）が出たら、K-1424 の優先度の 422 に取り違えず 404 E-PAGE-001（欄・明細なし）・503 にしない・チケットは増えない", async () => {
+    const w = await world();
+    const m = await addMile(w, "12 月の締め");
+    const name = `k1492_gone_${Math.random().toString(36).slice(2, 8)}`;
+    // ③ の for share を通った後で、K-1490 の守りの引き金 tickets_milestone_guard と同じ 23503 を出す（その会社の insert だけ）
+    await f.admin.query(
+      `create function public.${name}() returns trigger language plpgsql as $$
+       begin if new.tenant_id = '${w.tenantId}'::uuid then raise exception '節目が無い' using errcode = '23503'; end if; return new; end $$`,
+    );
+    await f.admin.query(`create trigger ${name} before insert on tickets for each row execute function public.${name}()`);
+    try {
+      const before = await ticketCount(w);
+      const r = await create(w, { milestone_id: m });
+      expect(r.status, await r.clone().text()).toBe(404);
+      const j = await asJson(r);
+      expect(j["code"]).toBe("E-PAGE-001");
+      noExtra(j);
+      expect(await ticketCount(w)).toBe(before);
+    } finally {
+      await f.admin.query(`drop trigger if exists ${name} on tickets`);
+      await f.admin.query(`drop function if exists public.${name}()`);
+    }
+  });
+
   it("K1492-API-017 複製（duplicate_of）：copy に fields なら元の節目が入る（別の節目を送っても元が勝つ・元が節目なしなら送っても節目なし）／fields を写さないときは送った milestone_id（送らなければ節目なし）", async () => {
     const w = await world();
     const a = await addMile(w, "12 月の締め");
