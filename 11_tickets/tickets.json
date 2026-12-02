@@ -61725,8 +61725,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（CI の検査だけ）",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -62672,8 +62670,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（試験だけの葉。製品の画面のコードを変えない）",
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -62740,8 +62736,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（試験だけの葉。製品の画面のコードを変えない）",
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -62988,8 +62982,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（試験だけの葉。製品の画面のコードを変えない）",
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -63050,8 +63042,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（試験だけの葉。製品の画面のコードを変えない）",
    "apis": [],
    "affects": [
     "@kaname/api"
@@ -63109,8 +63099,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の台本と定義だけ）",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -63211,8 +63199,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（試験だけの葉。製品の画面のコードを変えない）",
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -63355,7 +63341,7 @@
     "外に影響する手順": "- なし — 試験のファイルの環境の値だけ",
     "テスト仕様と確認の結果": "`scripts/ci/k1362_run_attempt_env_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1362-CI-001 | 守り | 本物の木（scripts の *_test.py・100 本以上） | GITHUB_RUN_ID を辞書で入れる行のうち、同じ行で GITHUB_RUN_ATTEMPT を入れない行が 0。読んだファイルが 100 本より少なければ赤 |\n| K1362-CI-002 | 入力 | 字の検査の 5 つの形 | 片方だけの子の env と片方だけの辞書（1・5 行目）を拾い、両方の patch.dict・os.environ.get の読み・注釈は拾わない |\n| K1362-CI-003 | 時間の流れ | 親の環境が流し直しの回（GITHUB_RUN_ID=4242・GITHUB_RUN_ATTEMPT=2） | K1304-CI-004 を子プロセスで流して終わりの値 0・OK（印は試験が固めた 9-1-） |",
     "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/g65.d/K-1362.txt scripts/ci/ci_scope.d/K-1362.json  → 0 件\n```\n\n- scripts/ci/k1304_web_shards_test.py: 替える — 上の 3 か所（K1304-CI-004 の環境の固め方だけ。期待は替えない）。carry: で運ぶ\n- scripts/ci/k1370_web_report_junit_test.py: 替える — 76・103 行に GITHUB_RUN_ATTEMPT を足す（本線の取り込みで来た K-1370 の試験。環境の固め方だけ・期待は替えない）。carry: で運ぶ",
-    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K1304-CI-004」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。直し方は followups の案のうち「env から外し 1 を渡す」の両方（外すだけだと子の既定 '1' に頼る・渡すだけだと写しの外の読みに漏れる）\n- 2026-12-02 PM の決め（案 A）：K1362-CI-003 の頭に k1304 と同じ前の確かめ（apps/web/node_modules/.bin/playwright が在るか・K1304_PW）を 1 行足す。切る段の写しの木でも cut_check が部品を入れ、Playwright の入った木で流れる。期待は替えない"
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K1304-CI-004」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。直し方は followups の案のうち「env から外し 1 を渡す」の両方（外すだけだと子の既定 '1' に頼る・渡すだけだと写しの外の読みに漏れる）\n- 2026-12-02 PM の決め（案 A）：K1362-CI-003 の頭に k1304 と同じ前の確かめ（apps/web/node_modules/.bin/playwright が在るか・K1304_PW）を 1 行足す。切る段の写しの木でも cut_check が部品を入れ、Playwright の入った木で流れる。期待は替えない\n- 2026-12-02 切る段（段 v1.0.3 の全部の CI 46792201842 の赤・.ticket-flow/out/v1.0.3/L103-red-46792201842.md の類 D で書く段に戻った）：K1362-CI-001 の読む道 test_files が `git ls-files` を -z 無しで読み、spec の G47（ci_wiring_gate の W4）と ci_lean_test の K156-CI-045 が赤。`git ls-files -z …` で読み `\\0` で分ける形に替えた（空の名前は捨てる）。期待（赤 0・100 本以上）は替えない。この葉が運ぶ試験（tests: と carry: の 3 本）で ls-files を読むのはここ 1 か所だけ（下の検索）\n\n```search\ngit grep -nE 'ls-files' -- scripts/ci/k1362_run_attempt_env_test.py scripts/ci/k1304_web_shards_test.py scripts/ci/k1370_web_report_junit_test.py  → 1 件（k1362:31・-z つきに替えた）\npython3 scripts/ci/ci_wiring_gate.py 2>&1 | grep -c W4  → 0 件（替えた後の木。W1 は切る段では結線がまだ無いので出る・作る段で g65.d に書く）\n```\n- 確かめ：`python3 scripts/ci/k1362_run_attempt_env_test.py` 3 本 OK（Node 22 の PATH で）"
    },
    "file": "11_tickets/K-1362.md"
   },
@@ -63553,15 +63539,15 @@
     "何が起きたか": "- 不具合：K-1356 の切る段の調べ（限り (3)）と PM の申し送り（.ticket-flow/followups.md 2026-11-29「K-1356 の門の後」）。開いた直後の `await expect(x).toBeDisabled()` は、手当ての前でも後でも緑になり、確かめとして弱い。`getByRole(…, { disabled: false })` を `toHaveCount(0)` で確かめる形は、手当ての前は全部が disabled と読まれるので、何も無くても緑になる\n- 再現の手順\n  1. 画面の JS（/_next/static/chunks）を網の手前で止めて /dev/k/showcase を開く（手当てが付かない時点を作る）\n  2. 手当ての後に押せるボタン（`[data-k-gate] button:not([disabled]):not([aria-disabled])` の最初）に `await expect(btn).toBeDisabled()` → 緑（門の分で disabled と読む）\n  3. 同じボタンは手当ての後には押せる。押せないはずの物が押せる誤りでも、同じ確かめは緑のまま\n\n押せないことを読む所を全部出した（言い回しの違う形も別の命令で・直す前の木＝本線 a95d0c6f2c）:\n\n```search\ngit grep -n \"toBeDisabled(\" a95d0c6f2c -- 'apps/web/tests/*.ts' 'apps/web/tests/**/*.ts'  → 280 件\n```\n\n```search\ngit grep -nP \"getByRole\\([^)]*disabled\" a95d0c6f2c -- 'apps/web/tests/*.ts' 'apps/web/tests/**/*.ts'  → 7 件\n```\n\n```search\ngit grep -nE \"\\.isDisabled\\(|\\.not\\.toBeEnabled\\(|enabled:\\s*false|\\.not\\.toBeEditable\\(|editable:\\s*false|\\.isEditable\\(|\\.isEnabled\\(\" a95d0c6f2c -- 'apps/web/tests/*.ts' 'apps/web/tests/**/*.ts'  → 5 件\n```\n\n```search\ngit grep -n \"toBeDisabled(\" i/v1.0.1 -- 'apps/web/tests/*.ts' 'apps/web/tests/**/*.ts'  → 283 件\n```\n\n- 依存の段の版（i/v1.0.1）では 283 件：本線の 280 と、K-1318 が足す apps/web/tests/k/k1318-members-step-up.spec.ts:108 の 1 と、台帳の K-1356 の門の試験の 2。段 v1.0.2（i/v1.0.2）で足す物は 0。K-1318 のファイルは c/v1.0.1 の版を取って書き替え、carry: で運ぶ\n- Playwright の toBeDisabled と同じく祖先の aria-disabled をたどる形（.not.toBeEnabled・toBeEnabled({ enabled: false })・.not.toBeEditable・toBeEditable({ editable: false })）は 0 か所。待たずに 1 回読む isDisabled は 5 か所（k221-login-frame の 2・k567・k568 の isOff・k587 の 1）で、前に `await hydrated(page)`（isOff は `hydrated(l.page())`）を手で置いた\n\n- toBeDisabled 280 か所（129 ファイル）：全部 `await expectDisabled(<的>[, <説明>][, <上限>])` に書き替えた（`python3 scripts/ci/disabled_wait.py --fix`・1 行の形 277・折った形 3）。取り込みの行 `import { expectDisabled } from \"<相対>/_lib/hydrated\";` を最後の取り込みの後に 1 行\n- `.not.toBeDisabled` は 0 か所（押せるようになるのを待つ形は、もともと手当てを待つ）\n- getByRole の disabled 7 か所（3 ファイル）：k-shell.spec.ts（KN105-003 の 2 か所）・k/k138-shell.spec.ts（K138-SH-006 の 4 か所）・k/showcase.spec.ts（inert の 1 か所）の前に `await hydrated(page);` を手で 1 行ずつ置いた\n- 直した後の木で `python3 scripts/ci/disabled_wait.py` は 0（直す前の木で 292 件：DW1 280・DW2 12。台帳の 3 ファイル：道具 _lib/hydrated.ts・K-1356 の門の試験・この葉の道具の試験は、手当ての前を確かめるので見ない）",
     "CI が拾わなかった訳": "- 門が入る前は、開いた直後の toBeDisabled は「その物が押せない」だけを読んでいた。門（K-1356）が入って、祖先の aria-disabled も読むようになり、同じ字のまま意味が弱くなった。緑のまま弱くなるので、赤では見つからない\n- 次は拾う行：**K1363-DW-001**（本物の木に直の toBeDisabled と、手当てを待たない getByRole の disabled が 0）・**K1363-UI-002**（手当ての後に押せる物は expectDisabled で赤）。道具が手当てを待つことは **K1363-UI-001**、字の検査が正しいかは **K1363-DW-002〜005**\n- 限り（字では見分けられない物・精査が読む）：(1) 押せないことを `toHaveAttribute(\"aria-disabled\", \"true\")`・`toHaveAttribute(\"disabled\", …)` で読む形は見ない（属性を名指しで読む形は門の祖先をたどらないので弱くならない）(2) getByRole の disabled・isDisabled は、同じ試験の中（test( の始まりから）で前に hydrated( を待ったかを字で見る。test( で始まらない包み（showcase の row(…)・手伝いの関数）はファイルの始まりまでさかのぼる。getByRole の引数は始まりの行から 4 行までつないで読む（それより長く折った形は見落とす） (3) 手当ての後に頁を移って（goto・reload）、もう一度開いた直後に getByRole の disabled を読む形は、前の hydrated( を待ったと数える（今の木で当たる所は 0 か所）",
     "決める人に聞くこと": "- 無し — 直すのは試験の確かめ方だけで、期待（押せる・押せない・数）は替えない。K-1356 の決め（門の印は aria-disabled と data-hydrated）のとおり",
-    "完了の条件": "- [ ] 下の表の 7 行（K1363-DW-001〜005・K1363-UI-001〜002）が段の全部の CI で緑：`python3 scripts/ci/k1363_disabled_wait_test.py`・`pnpm --filter @kaname/web exec playwright test tests/k/k1363-hydrated.spec.ts`\n- [ ] 書き替えた前からの試験（carry: の spec の全部の行）が段の全部の CI で緑（期待は替えていない）",
+    "完了の条件": "- [ ] 下の表の 8 行（K1363-DW-001〜006・K1363-UI-001〜002）が段の全部の CI で緑：`python3 scripts/ci/k1363_disabled_wait_test.py`・`pnpm --filter @kaname/web exec playwright test tests/k/k1363-hydrated.spec.ts`\n- [ ] 書き替えた前からの試験（carry: の spec の全部の行）が段の全部の CI で緑（期待は替えていない）",
     "前提と制約": "分類: UI, TOOL\n\n- 試験だけの葉。製品のコードは替えない（changes: は CI の結線の 2 ファイルだけ）。道具・字の検査・書き替えは切る段で済ませて carry: で運ぶ\n- 道具 apps/web/tests/_lib/hydrated.ts：`hydrated(page, options?)` は `[data-k-gate][data-hydrated]` が 1 つ以上在り、`[data-k-gate]:not([data-hydrated])` が 0 になるまで待つ（K-1356 の門の印。上限は options.timeout・無ければ expect の既定 15 秒）。`expectDisabled(target, message?, options?)` は `hydrated(target.page(), options)` の後に `expect(target, message).toBeDisabled(options)`（上限は両方に効く）\n- 門の無い頁（K-1356 が本線に入る前の木）では hydrated が待ち切れず赤になる。だから K-1356 に依存する（段 v1.0.3 は v1.0.1 の後に本線に入る）\n- **段の枝と本線を合わせるときのぶつかり**：書き替えた 135 ファイルのうち 56 ファイル（と k1318 の新しいファイル）は、v1.0.1（K-1317・K-1318・K-1319・K-1353・K-1354・K-1357・K-1360）と v1.0.2（K-1338）の葉も替える。ぶつかったら、相手の版を取ってから `python3 scripts/ci/disabled_wait.py --fix` を流し直し（同じ書き替えを機械で当て直す）、DW2 が出たら `await hydrated(page);` を手で置く。字の検査 DW-001 が当て直しの漏れを赤で返す\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では、直す前の木で字の検査が 292 件を返し、直した後で 0 になることだけを準備の確かめとして見た",
     "依存の理由": "- K-1356：門（data-k-gate・data-hydrated）が無いと道具が待ち切れない\n- K-1317・K-1318・K-1319・K-1353・K-1354・K-1357・K-1360（段 v1.0.1）・K-1338（段 v1.0.2）：書き替える spec を運ぶ（切る段の重なりの検査）。その版の後に入れる",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1363.txt` に 1 行 `python3 scripts/ci/k1363_disabled_wait_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物）。画面の試験 k1363-hydrated.spec.ts は tests/k の下なので登録は要らない |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1363.json` を新しく作る。中身は `{\"reads_ok\": {\"scripts/ci/k1363_disabled_wait_test.py\": \"字の検査 scripts/ci/disabled_wait.py で apps/web/tests の .ts を読み、直の toBeDisabled と手当てを待たない getByRole の disabled を数える。G65 が毎回流す・K-1363\", \"scripts/ci/disabled_wait.py\": \"K-1363 の字の検査の道具。apps/web/tests の .ts を読む（--fix で書き替える）・K-1363\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 作る段の報告 | 取り込まず、結線と地図を足したことを `flow.py advance K-1363 verify --self` に「行：該当なし（試験だけの葉）・決定：D-128.125・検査：該当なし」 |\n| 道具・字の検査・書き替え（切る段で済み） | `apps/web/tests/_lib/hydrated.ts`・`scripts/ci/disabled_wait.py`・carry: の spec |\n| 目録で探した結果 | 使う：K-1356 の門の印（data-k-gate・data-hydrated）と、K1356 の試験の hydrated の待ち方（同じ形を道具に置いた）。作る：道具と字の検査（無かった）。似た物：K-1357 の count-wait（揺れの直し・試験だけの葉） |",
     "テストの型（分類 TOOL）": "- 要らない: TP-TOOL-01 読む道は apps/web/tests の英数字の名前だけ\n- TP-TOOL-02：K1363-DW-005（読んだファイルが下限より少なければ DW3 で赤）\n- 要らない: TP-TOOL-03 字の検査は台に依らず、画面の試験は CI の Chromium だけで流す",
     "外に影響する手順": "- なし — 試験のファイルの確かめ方だけ",
-    "テスト仕様と確認の結果": "`scripts/ci/k1363_disabled_wait_test.py`（unittest・作りものの木と本物の木）と `apps/web/tests/k/k1363-hydrated.spec.ts`（実 Chrome。手当てが付かない時点は画面の JS を止めて作る）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1363-DW-001 | 守り | 本物の apps/web/tests（台帳の 3 ファイルを除く・100 本以上） | 字の検査が 0 で終わり、読んだファイルの数（3 桁）を出す |\n| K1363-DW-002 | 入力 | 1 行・折った行・説明と上限つきの toBeDisabled と .not.toBeEnabled、待たない getByRole の disabled（1 行・引数を折った形）と isDisabled | DW1 が 4 つ・DW2 が 3 つ（行の番号つき）。注釈の行は数えない |\n| K1363-DW-003 | 入力 | expectDisabled・押せるのを待つ toBeEnabled・hydrated の後の getByRole の disabled と isDisabled と、台帳の 2 つの道 | 0（台帳の道は読まない・読んだファイル 1） |\n| K1363-DW-004 | 操作の揺れ | --fix を 2 回 | 1 回目で toBeDisabled の 3 か所を書き替え、取り込みを相対の道で 1 行だけ足す（DW2 の 3 つと .not.toBeEnabled の DW1 は手で直すので残る）。2 回目は 0 か所で中身が同じ |\n| K1363-DW-005 | 失敗 | 読んだファイルが下限（100）より少ない | DW3 で 1（何も見ずに緑にしない） |\n| K1363-UI-001 | 対象の状態 | 手当ての前（JS を止めた /dev/k/showcase） | 押せるはずのボタンに直の toBeDisabled が通ってしまう（弱さ）。expectDisabled（上限 1 秒）と hydrated は通らない（手当てを待ち、上限で赤） |\n| K1363-UI-002 | 対象の状態 | 手当ての後 | hydrated が通り、外れていない門が 0。押せるボタンに expectDisabled は赤。外枠の準備中の印（会社を切り替える（準備中））は expectDisabled が通る |",
+    "テスト仕様と確認の結果": "`scripts/ci/k1363_disabled_wait_test.py`（unittest・作りものの木と本物の木）と `apps/web/tests/k/k1363-hydrated.spec.ts`（実 Chrome。手当てが付かない時点は画面の JS を止めて作る）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1363-DW-001 | 守り | 本物の apps/web/tests（台帳の 3 ファイルを除く・100 本以上） | 字の検査が 0 で終わり、読んだファイルの数（3 桁）を出す |\n| K1363-DW-002 | 入力 | 1 行・折った行・説明と上限つきの toBeDisabled と .not.toBeEnabled、待たない getByRole の disabled（1 行・引数を折った形）と isDisabled | DW1 が 4 つ・DW2 が 3 つ（行の番号つき）。注釈の行は数えない |\n| K1363-DW-003 | 入力 | expectDisabled・押せるのを待つ toBeEnabled・hydrated の後の getByRole の disabled と isDisabled と、台帳の 2 つの道 | 0（台帳の道は読まない・読んだファイル 1） |\n| K1363-DW-004 | 操作の揺れ | --fix を 2 回 | 1 回目で toBeDisabled の 3 か所を書き替え、取り込みを相対の道で 1 行だけ足す（DW2 の 3 つと .not.toBeEnabled の DW1 は手で直すので残る）。2 回目は 0 か所で中身が同じ |\n| K1363-DW-005 | 失敗 | 読んだファイルが下限（100）より少ない | DW3 で 1（何も見ずに緑にしない） |\n| K1363-DW-006 | 入力 | 別の所（./list-mock の 3 引数の物）の expectDisabled を同じ名前で取り込んだファイルに --fix を 2 回 | 道具の物を `import { expectDisabled as expectHydratedDisabled } from \"../_lib/hydrated\";` で 1 行だけ足し、書き替えた所は expectHydratedDisabled(<的>[, <説明>]) を呼ぶ。list-mock の取り込みと 3 引数の呼びは変えない。2 回目は 0 か所で中身が同じ |\n| K1363-UI-001 | 対象の状態 | 手当ての前（JS を止めた /dev/k/showcase） | 押せるはずのボタンに直の toBeDisabled が通ってしまう（弱さ）。expectDisabled（上限 1 秒）と hydrated は通らない（手当てを待ち、上限で赤） |\n| K1363-UI-002 | 対象の状態 | 手当ての後 | hydrated が通り、外れていない門が 0。押せるボタンに expectDisabled は赤。外枠の準備中の印（会社を切り替える（準備中））は expectDisabled が通る |",
     "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/g65.d/K-1363.txt scripts/ci/ci_scope.d/K-1363.json  → 0 件\n```\n\n- carry: の 135 本の spec（toBeDisabled の 129・getByRole だけの 2・isDisabled だけの 3・K-1318 の新しい 1）: 替える — 押せないことの確かめを手当ての後に読む形に（上の「何が起きたか」）。期待・操作の順は替えない",
-    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K-1356 の門の後…」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。開いた直後の物だけを選ぶ代わりに全部を書き替えた（「開いた直後」は手伝いの関数の中の goto を字で見分けられず、選ぶと漏れる。手当てを待つのは手当て済みの頁では即座に通るので、全部に当てても期待は変わらない）"
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K-1356 の門の後…」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。開いた直後の物だけを選ぶ代わりに全部を書き替えた（「開いた直後」は手伝いの関数の中の goto を字で見分けられず、選ぶと漏れる。手当てを待つのは手当て済みの頁では即座に通るので、全部に当てても期待は変わらない）\n- 2026-12-02 切る段（段 v1.0.3 の全部の CI 46792201842 の赤・.ticket-flow/out/v1.0.3/L103-red-46792201842.md の類 B・C で書く段に戻った）：\n  - 類 B：k251・k252 は ./list-mock の 3 引数の expectDisabled(page, it, name) を同じ名前で取り込んでいて、--fix が書き替えた 3 か所（k251:720・k252:196・k252:370）が道具の物でなく list-mock の物を呼んでいた（unit-5 K1393-TY-001 の TS2554）。元は字の検査の --fix が「expectDisabled という名前の取り込みが在れば足さない」と見ていたこと。--fix を、別の所の expectDisabled を取り込んでいるファイルでは道具の物を別名 expectHydratedDisabled で取り込んで呼ぶ形に直し（scripts/ci/disabled_wait.py）、行 K1363-DW-006 を足した。k251・k252 の 3 か所はその形に替えた（取り込み 1 行ずつ・prettier で 2 か所は 2 行に折れる）\n  - 類 C：clone-chat.spec.ts に取り込みを 1 行足したので、K-1354 の試験 apps/web/test/k1354-measure-wait.test.ts の印の行（609・615）が 610・616 にずれた（unit-3 K1354-MEAS-006）。取り込みの直後の空き行を 1 つ消して行の数を変えない形にした（K-1354 の試験は替えない）。行の番号で印を持つ試験は k1354 の 2 行だけ（下の検索）\n\n```search\ngit grep -n \"export async function expectDisabled\" -- 'apps/web/tests/**/*.ts'  → 2 件（_lib/hydrated.ts の道具と k/list-mock.ts の 3 引数の物）\ngit grep -nE '^[[:space:]]+expectDisabled,$' -- 'apps/web/tests/**/*.ts'  → 2 件（list-mock から同じ名前で取り込む k251:14・k252:15。1 行の取り込みの形は git grep -nE 'import \\{[^}]*expectDisabled[^}]*\\} from \"\\./list-mock\"' -- 'apps/web/tests/**/*.ts' → 0 件）\ngit grep -n \"expectHydratedDisabled(\" -- 'apps/web/tests/**/*.ts'  → 3 件（k251:722・k252:197・k252:372。書き替えた 3 か所の全部）\ngit grep -nE '[^ ]+\\.spec\\.ts:[0-9]+' -- ':!*.md' ':!11_tickets/*' ':!*.jsonl' | grep -vE '^\\S+:[0-9]+:\\s*(//|#|\\*)'  → 7 件（行の番号で印を持つのは k1354-measure-wait.test.ts:339・340 の clone-chat の 2 件だけ。残り 5 件はこの葉の作り物の木 x.spec.ts）\n```\n- 確かめ：`python3 scripts/ci/k1363_disabled_wait_test.py` 6 本 OK・`python3 scripts/ci/disabled_wait.py` OK（読んだファイル 409）・`npx vitest run apps/web/test/k1354-measure-wait.test.ts` 6 本 OK・apps/web の `tsc --noEmit` は TS2554 が消え、残る誤りは K-1377 の作る段の run-watch の 1 件（実装がまだ無いから）・prettier --check 緑"
    },
    "file": "11_tickets/K-1363.md"
   },
@@ -65897,10 +65883,10 @@
    "choke_points": [],
    "choke_none": "試験のファイルだけ（字を読む道具と字の検査・数える前に着くのを待つ形）。製品のコード・DB・外の口・秘密に触らない",
    "tests": [
-    "apps/web/test/_lib/wait-class.ts",
     "apps/web/test/k1396-read-now-kit.test.ts"
    ],
    "carry": [
+    "apps/web/test/_lib/wait-class.ts",
     "apps/web/tests/k/k734-stop.spec.ts",
     "apps/web/tests/k/k735-withdraw.spec.ts",
     "apps/web/tests/k/k743-self-edit.spec.ts",
@@ -65942,6 +65928,67 @@
     "精査で直した中身（R 1 回目・差し戻し → 直した・.ticket-flow/out/v1.0.3/K-1396-R.md）": "1. 画面の中の記録の名前に addInitScript の中の宣言（`const w`・`const orig`・`const u`）が入っていた：pageRecordsOf で宣言の当たりを外した（mutatedInRoutes と同じ判定）。k221 の pages は `__k221` だけになる。RK-004 の緑に、返す関数が `const w = …; return w.__clicks` の形（clickWatch2）と、fetch を差し替えるファイルの中で `const w = window` の幅を読む関数（widthOf）を足し、表と前提の ② の書きを合わせた（緑 5 形 → 7 形）\n2. RK-004 の試験の名前を中身と表に合わせた（「数を基準の名前に入れるだけ」を消し、足した 2 形を入れた）\n3. ① で拾える spec の数を道具の closed の数 29 本にそろえ、import の search を f10-ops-kit も含む形（→ 29 件）にした"
    },
    "file": "11_tickets/K-1396.md"
+  },
+  {
+   "id": "K-1397",
+   "title": "【v1.0.3・バグ】画面の試験の作り物の期限（due_on の字の日付）が本物の日付で過去になると、時計を止めていない下絵との突き合わせで期限の欄に「N 日過ぎ」が出てずれて赤になる（K571-UI-026・12/02 から）。突き合わせの頁の時計を下絵の今日に止め、まだ来ていない期限を時計を止めずに書く形を字の検査で止める",
+   "kind": "タスク",
+   "fix_kind": "バグ",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "試験",
+   "assignee": "実装",
+   "due": "2026-12-03",
+   "estimate_hours": "0.2",
+   "estimate_basis": "実測なし・仮。試験だけの葉で、字の検査の道具・試験・k571 の時計の 2 行は切る段で済み。作る段は CI の結線 2 ファイル（g65.d・ci_scope.d）を書いて生成物を作り直す 5 分・レビュー 10 分。K-1363（0.2 時間）と同じ形",
+   "decisions": [
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "試験の頁の時計と字の検査だけ。製品のコード・DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1397_due_clock_test.py",
+    "apps/web/tests/k/k1397-mock-today.spec.ts"
+   ],
+   "carry": [
+    "scripts/ci/due_clock.py",
+    "apps/web/tests/k/k571-detail-body.spec.ts"
+   ],
+   "depends_on": [],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [
+    "@kaname/web"
+   ],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/ci/g65.d/K-1397.txt",
+    "scripts/ci/ci_scope.d/K-1397.json"
+   ],
+   "flow": "試験を直す",
+   "sections": {
+    "何が起きたか": "- 不具合（決めどおりに動かない・人の確認の行ではない）：段 v1.0.3 の全部の CI 46792201842 の web pull-26 で K571-UI-026 が赤（.ticket-flow/out/v1.0.3/L103-red-46792201842.md の類 H）。どの v1.0.3 の葉の差分でもない時限の赤\n- 元：K571-UI-026 は、詳細の作り物（apps/web/tests/k/detail-body-mock.ts:242 の due_on \"2026-12-01\"）で開いた本番の頁と、下絵 f4v2-detail-more（期限の字は「12/01（火）▾」の固定）を、期限の欄の字（field-dd の texts）まで比べる。頁の時計を止めていないので、本物の今日が 12/02 になった朝から画面は期限を過ぎたと数え（detail-head.tsx の daysOver）、「12/01（火）1 日過ぎ▾」になって下絵とずれた\n- 再現の手順\n  1. 本物の日付が 2026-12-02 以後の台で `pnpm --filter @kaname/web exec playwright test tests/k/k571-detail-body.spec.ts -g K571-UI-026`\n  2. 幅 375 の field-dd の texts が「モック 12/01（火）▾ ／ 本番 12/01（火）1 日過ぎ▾」で赤（CI の記録と同じ）\n\n同じ形の所を全部出した（作り物の期限を字の日付で書いている所・言い回しの違う形も）：\n\n```search\ngit grep -nE 'due_on: \"2026-1[12]-' -- 'apps/web/tests/**/*.ts'  → 51 件（25 ファイル。list-mock.ts:47 の 2026-12-01 も）\ngit grep -nE 'due_on: \"2026-12-(0[3-9]|[123][0-9])' -- 'apps/web/tests/**/*.ts'  → 5 件（まだ来ていない日：k913-portal-work.spec.ts:246・k930-request-to-ticket.spec.ts:331・parent-mock.ts:102・112・122）\ngit grep -nE 'due_on[[:space:]]*:[[:space:]]*\"20[0-9]{2}-' -- 'apps/web/tests/**/*.ts' | grep -vE '\"2026-1[12]-'  → 11 件（f7-list-mock.ts:98 の 2099-12-01＝決して来ない日のほかは全部 2026-10-31 以前の過ぎた日）\ngit grep -n \"matchMock(\" -- apps/web/tests/k/k571-detail-body.spec.ts apps/web/tests/k/k447-body-edit.spec.ts  → 3 件（detail-body-mock の作り物で下絵と比べる所：k571 の 2 つの繰り返しと k447 の 1 つ）\ngit grep -n \"field-dd\" -- 'apps/web/tests/**/*.ts'  → 2 件（k571-detail-body.spec.ts:612・613。期限の欄の字を下絵と比べるのは k571 の MORE_PAIRS だけ）\npython3 scripts/ci/due_clock.py --today 2026-11-25  → 赤 1 件（detail-body-mock.ts:242。K571-UI-026 を書いた頃の今日なら、この葉の字の検査が止めていた）\npython3 scripts/ci/due_clock.py  → 0 件（直した後の木・今日 2026-12-02）\n```\n\n内訳：\n- 51 件のうち 46 件は今日（12/02）より前の日で、今日の回で緑（期限を過ぎた形のまま比べても字が替わらない所・日が進んでも「過ぎた」は替わらない）。12/01 の detail-body-mock だけが、昨日まで「まだ」・今日から「過ぎた」に替わって K571-UI-026 を落とした\n- まだ来ていない 5 件：k930 はその試験が時計を止めている（setFixedTime 2026-11-23）・parent-mock は取り込む k443 が時計を止めている・k913（K913-UI-004）は期限が画面に出ないことを読むので日が過ぎても替わらない（字の検査の台帳に訳つきで載せる）\n- k447 の突き合わせは期限の欄を比べない（今日の回で緑）ので替えない\n- 下絵との突き合わせの道（stage2-match.ts の matchMock）は 122 ファイル・138 か所が使う。道の中で時計を止める形は、時計を自分で入れる試験（clock.install）とぶつかりうるので選ばない（下の「決める人に聞くこと」）",
+    "CI が拾わなかった訳": "- K571-UI-026 を書いた時（11 月）は期限 12/01 がまだ来ておらず、12/01 までは毎回緑だった。時が進んで初めて赤になる形で、どの回の差分にも出ない\n- 作り物に「まだ来ていない日」を字で書き、時計を止めない形を見る検査が無かった\n\n### 次は拾う試験の行\n\n- **K1397-DC-001**：本物の apps/web/tests で、まだ来ていない日の due_on を時計を止めずに書いた所が 0（G65 が毎回流す・新しく書いた時点で赤）\n- **K1397-UI-001・002**：期限の欄の字は頁の時計で決まる（止めれば本物の日付に依らない）\n- K571-UI-026・027・023・024：下絵の今日（2026-11-21 9:00）に時計を止めて比べる（替えた前からの試験）",
+    "決める人に聞くこと": "- 無し — 試験の確かめ方だけ。期待（下絵の字・値）は替えない\n- PM に決めてほしいこと（製品のふるまいではない）：PM の案は「今日からの相対で日付を作る」だった。K571-UI-026 の下絵は期限の字が「12/01（火）」で固定なので、相対の日付だと字が下絵と合わない。突き合わせは時計を下絵の今日に止める形（前例：fidelity-states.ts:619 の setFixedTime(DETAIL_NOW)・k443・k930 ほか）にし、まだ来ていない日を書くときは時計を止めるか、過ぎた日か決して来ない日にする、を字の検査で守る形にした。相対の日付も字の検査は通す（字の日付でないので数えない）",
+    "目的": "画面の試験の結果を本物の日付に依らないものにする。作り物の期限で下絵と比べる所は、頁の時計を下絵の今日に止める。まだ来ていない期限を字で書いて時計を止めない形は、書いた時点で字の検査が赤にする。",
+    "完了の条件": "- [ ] 下の表の 8 行（K1397-DC-001〜006・K1397-UI-001〜002）が段の全部の CI で緑：`python3 scripts/ci/k1397_due_clock_test.py`・`pnpm --filter @kaname/web exec playwright test tests/k/k1397-mock-today.spec.ts`\n- [ ] 替えた前からの試験 apps/web/tests/k/k571-detail-body.spec.ts の全部の行（K571-UI-026 を含む）が段の全部の CI で緑（期待は替えていない）",
+    "前提と制約": "分類: UI, TOOL\n\n- 試験だけの葉。製品のコードは替えない（changes: は CI の結線の 2 ファイルだけ）。字の検査の道具・試験・k571 の時計は切る段で済ませて carry: で運ぶ\n- 時計は page.clock.setFixedTime（Date だけを止め、待ちの仕掛けは本物のまま動く）。頁を開く前に止める（drive の最初の行）\n- 字の検査の今日は日本時間の今日（画面の daysOver と同じ数え方）。--today で替えられる（試験が使う）\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では、字の検査を今日 2026-11-25 で流すと detail-body-mock.ts:242 が赤・今日の木では 0 になることだけを準備の確かめとして見た",
+    "依存の理由": "- 無し（試験だけ。前の段の物に依らない）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1397.txt` に 1 行 `python3 scripts/ci/k1397_due_clock_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物）。画面の試験 k1397-mock-today.spec.ts は tests/k の下なので登録は要らない |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1397.json` を新しく作る。中身は `{\"reads_ok\": {\"scripts/ci/k1397_due_clock_test.py\": \"字の検査 scripts/ci/due_clock.py で apps/web/tests の .ts を読み、まだ来ていない日の due_on を時計を止めずに書いた所を数える。G65 が毎回流す・K-1397\", \"scripts/ci/due_clock.py\": \"K-1397 の字の検査の道具。apps/web/tests の .ts を読む・K-1397\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 作る段の報告 | 取り込まず、結線と地図を足したことを `flow.py advance K-1397 verify --self` に「行：該当なし（試験だけの葉）・決定：D-128.125・検査：該当なし」 |\n| 字の検査・試験・k571 の時計（切る段で済み） | `scripts/ci/due_clock.py`・`scripts/ci/k1397_due_clock_test.py`・`apps/web/tests/k/k1397-mock-today.spec.ts`・`apps/web/tests/k/k571-detail-body.spec.ts`（MOCK_TODAY と 2 つの drive の最初の setFixedTime） |\n| 目録で探した結果 | 使う：detail-body-mock の mockDetail・openDetail・panel（作り物と開き方）・前例の setFixedTime の形（fidelity-states.ts の DETAIL_NOW）。作る：字の検査（無かった）。似た物：K-1363 の disabled_wait（試験の書き方の字の検査・同じ形の道具と試験） |",
+    "テストの型（分類 TOOL）": "- 要らない: TP-TOOL-01 読む道は apps/web/tests の英数字の名前だけ\n- TP-TOOL-02：K1397-DC-005（読んだファイルが下限より少なければ DC3 で赤）\n- 要らない: TP-TOOL-03 字の検査は台に依らず（今日は日本時間で数える）、画面の試験は CI の Chromium だけで流す",
+    "外に影響する手順": "- なし — 試験の頁の時計と字の検査だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1397_due_clock_test.py`（unittest・作りものの木と本物の木）と `apps/web/tests/k/k1397-mock-today.spec.ts`（実 Chrome・口は page.route の作り物）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1397-DC-001 | 守り | 本物の apps/web/tests（100 本以上）を日本時間の今日で読む | 赤 0 で終わり、読んだファイルの数（3 桁）を出す |\n| K1397-DC-002 | 時間の流れ | 期限 2026-12-01 の作り物を、時計を止めない試験だけが取り込む | 今日 2026-11-25 なら DC1 が 1 つ（行の番号つき・start_on は数えない）。今日 2026-12-02 なら 0 |\n| K1397-DC-003 | 入力 | 取り込む試験の全部が setFixedTime で止める／止めない試験が 1 つ混ざる／作り物のファイルの中で install({ time }) で止める | 0 ／ DC1 で 1 ／ 0 |\n| K1397-DC-004 | 入力 | 注釈の行の期限・決して来ない日（2099-12-01）・時刻を渡さない install() | 注釈と決して来ない日は 0。install() だけは止めたと数えず DC1 |\n| K1397-DC-005 | 失敗 | 読んだファイルが下限（100）より少ない | DC3 で 1（何も見ずに緑にしない） |\n| K1397-DC-006 | 守り | 台帳 ALLOW | 訳が全部空でなく、台帳のファイルが本物の木に在る |\n| K1397-UI-001 | 時間の流れ | 時計を 2026-11-21 9:00（日本時間）に止めて期限 12/01 の詳細を開く | 期限の欄が「12/01（火）」を持ち、「日過ぎ」を持たない |\n| K1397-UI-002 | 時間の流れ | 時計を 2026-12-02 9:00（日本時間）に止めて同じ詳細を開く | 期限の欄が「12/01（火）」と「1 日過ぎ」を持つ（字は時計で決まる） |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/g65.d/K-1397.txt scripts/ci/ci_scope.d/K-1397.json  → 0 件（まだ無いので照らさない）\n```\n\n- apps/web/tests/k/k571-detail-body.spec.ts: 替える — 下絵との突き合わせの 2 つの繰り返し（K571-UI-023・024 と K571-UI-026・027）の drive の最初に `await page.clock.setFixedTime(MOCK_TODAY)`（2026-11-21 9:00 日本時間）を置く。期待・比べる組は替えない\n- apps/web/tests/k/k447-body-edit.spec.ts: 替えない — 突き合わせの組に期限の欄の字が無い（今日 12/02 の回で緑）\n- apps/web/tests/k/k913-portal-work.spec.ts: 替えない — K913-UI-004 は期限が画面に出ないことを読む。字の検査の台帳 ALLOW に訳つきで載せた",
+    "決定ログ": "- 2026-12-02 切る段（段 v1.0.3）：段リーダーの赤の類分け（L103-red-46792201842.md の類 H）と PM の頼みで切った。PM のおすすめ「今日からの相対」は、下絵の期限の字が固定（12/01（火））の突き合わせでは字が合わないので、突き合わせは時計を下絵の今日に止める形にした（前例 fidelity-states.ts の DETAIL_NOW）。ほかの 46 件の過ぎた日の期限は今日の回で緑なので替えず、これから書く「まだ来ていない日」を字の検査で止める"
+   },
+   "file": "11_tickets/K-1397.md"
   }
  ]
 }
