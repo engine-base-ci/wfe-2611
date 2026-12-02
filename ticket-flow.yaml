@@ -13,7 +13,16 @@ ci:
   workflow: v3-gate.yml
   artifact: junit
   timeout_min: 30
-  inputs: { scope: scope, ticket: ticket, base: base, web: web, leaves: leaves, rerun: rerun, since: since } # leaves：段の全部の CI の段の葉（stageq が渡す・K-1305）・rerun・since：赤を直した回（K-1156）
+  # leaves：段の全部の CI の段の葉（stageq が渡す・K-1305）・leaf_files：統合の枝の回の葉ごとの持ち物（JSON・integq が渡す・K-1368）・rerun・since：赤を直した回（K-1156）
+  inputs:
+    scope: scope
+    ticket: ticket
+    base: base
+    web: web
+    leaves: leaves
+    leaf_files: leaf_files
+    rerun: rerun
+    since: since
   # 画面を持つチケットを見分ける行 ID の印（start が読む・K-258）
   web_rows: "-UI-"
 notices:

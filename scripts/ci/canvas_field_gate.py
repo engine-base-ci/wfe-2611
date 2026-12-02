@@ -3,7 +3,8 @@
 
   python3 scripts/ci/canvas_field_gate.py --ledger-base-ref <本線との分かれ目>   台帳は分かれ目の台帳より増やせない
   python3 scripts/ci/canvas_field_gate.py --no-base                              分かれ目と比べない（手元で流すとき。明示しないと赤）
-  そのほか：--root <根>（既定はこの台本の置き場の 2 つ上）・--ticket <ID>（CI のチケットの回）・--leaves "<葉の番号…>"（段の全部の CI の回）
+  そのほか：--root <根>（既定はこの台本の置き場の 2 つ上）・--ticket <ID>（CI のチケットの回）・--leaves "<葉の番号…>"（段の全部の CI の回）・
+  --leaf-files '<JSON の字>'（統合の枝の回の葉ごとの持ち物・CI の入口 leaf_files・K-1368）
 
 当てるチケット（11_tickets/K-*.md の直下。_old は見ない）：stage が「確認中」「完了」（取り込み済み）でなく、子を持たず、
   頭の changes に apps/web/(app|features|components|styles)/ の道があるもの（lib は入れない）。screens・area では当てない（K-1355）
@@ -18,7 +19,11 @@ CI のチケットの回（--ticket と --ledger-base-ref）：正の無いチ�
   （取り込み済みの葉も見る）。段の側のコミット（「<最初の葉> docs: 段 …」「<最初の葉> merge: 段 …」）は葉の番号を名乗っても数えない。
   取り込みのコミットが 1 つも無い葉は赤（件名の形が変わった・段の枝に入っていないを黙って緑にしない・K1355-CG-024）。
   統合の枝の回（「<最初の葉> merge: 段 <名> の持ち物を統合の枝に入れる」か「… を統合の枝に入れる（…）」がある・integq.py）は、
-  葉の取り込みが段ごとに 1 つにまとまるので葉ごとの差分と取り込みの数えを見ず、そう知らせる（無い番号・changes_ignore は赤のまま）
+  葉の取り込みが段ごとに 1 つにまとまるので葉ごとの差分と取り込みの数えは見ない。--leaf-files（{"<葉の番号>": ["<道>", …], …}・
+  ticket-flow が渡す葉の取り込みのコミットが変えたファイルの和・changes-add の物も含む）があれば、葉ごとにその持ち物から生成物を除き、
+  正の無い葉が画面のコードを変えていれば赤（K-1368）。--leaf-files が空の回は葉ごとの差分を見ないと知らせる（無い番号・changes_ignore は赤のまま）。
+  --leaf-files の赤：JSON でない・{番号: [字…]} の形でない／--leaves の葉が JSON に無い／JSON の番号が --leaves に無い／
+  --leaf-files があるのに --leaves が空（--no-base の回も）。段の枝の回（統合のコミットが無い）は --leaf-files を読まない
 逆向き：組の owner は 11_tickets に在り、取り込み済みでなければ canvas を持ち、そこに組の id が在る（取り込み済みの持ち主は見ない）
 部品先行のモック（design-system.md §8・K-300）：mock: [<状態の id>, …] は空でない canvas と混ぜない（canvas: [] が残るのは混ぜたと数えない）。
   状態は apps/web/app/(dev)/dev/mock/<置き場>/mocks.tsx の `export const MOCKS` の並びの { id: "…", …, ticket: "K-…" }（折った行も読む）。
@@ -481,9 +486,11 @@ def without_ignored(files: set[str], ignore: list[str]) -> list[str]:
     return sorted(f for f in files if not any(_literal_hit(f, g) or r.fullmatch(f) for g, r in pats))
 
 
-def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, dict]) -> tuple[list[str], list[str]]:
+def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, dict],
+                    leaf_files_text: str = "") -> tuple[list[str], list[str]]:
     """段の全部の CI の回：取り込みのコミットが無い葉・正の無い葉の取り込みが画面のコードを変えていれば赤（取り込み済みの葉も見る）。
-    統合の枝の回（段の持ち物が段ごとに 1 つのコミットにまとまる）は葉ごとの差分と取り込みの数えを見ず、知らせて返す"""
+    統合の枝の回（段の持ち物が段ごとに 1 つのコミットにまとまる）は葉ごとの差分と取り込みの数えを見ない。--leaf-files があれば
+    葉ごとの持ち物で照らし（K-1368）、無ければ知らせて返す"""
     if not leaves:
         return [], []
     bad = [f"--leaves の {t} が {TICKETS_REL} に無い" for t in leaves if t not in tickets]
@@ -493,6 +500,8 @@ def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, 
     except Unreadable as e:
         return bad + [str(e)], []
     if any(INTEG_IN.match(subject) for subject, _ in log):
+        if leaf_files_text:
+            return bad + integ_leaf_problems(leaves, tickets, leaf_files_text, ignore), []
         return bad, [f"統合の枝の回（分かれ目 {ref} から段を統合の枝に入れるコミットがある）：葉の取り込みは段ごとにまとまるので、"
                      "葉ごとの差分は見ない"]
     commits = leaf_commits(log)
@@ -503,18 +512,49 @@ def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, 
         if tid not in commits:
             bad.append(f"葉 {tid} の取り込みのコミットが見つからない：件名の形が変わったか、段の枝に入っていない（分かれ目 {ref} から）")
         elif not has_positive(head):
-            bad += _leaf_hits(tid, ref, without_ignored(commits[tid], ignore))
+            bad += _leaf_hits(tid, f"葉の取り込みのコミット（分かれ目 {ref} から）", without_ignored(commits[tid], ignore))
     return bad, []
 
 
-def _leaf_hits(tid: str, ref: str, files: list[str]) -> list[str]:
-    return [f"{tid}：正のモックが無いのに、葉の取り込みのコミット（分かれ目 {ref} から）が画面のコードを変えている：{n}"
+def parse_leaf_files(text: str) -> dict[str, list[str]]:
+    """--leaf-files の JSON の字（{"<葉の番号>": ["<道>", …], …}）。形が違えば Unreadable"""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise Unreadable(f"--leaf-files の形が違う（JSON でない：{e.msg}）") from e
+    if not (isinstance(data, dict)
+            and all(isinstance(v, list) and all(isinstance(p, str) for p in v) for v in data.values())):
+        raise Unreadable('--leaf-files の形が違う（{"<葉の番号>": ["<道>", …], …} の JSON の字）')
+    return data
+
+
+def integ_leaf_problems(leaves: list[str], tickets: dict[str, dict], text: str, ignore: list[str]) -> list[str]:
+    """統合の枝の回：--leaf-files の葉ごとの持ち物から生成物を除き、正の無い葉が画面のコードを変えていれば赤（K-1368）。
+    --leaves の葉が JSON に無い・JSON の番号が --leaves に無いも赤（黙って 0 件と数えない）"""
+    try:
+        given = parse_leaf_files(text)
+    except Unreadable as e:
+        return [str(e)]
+    bad = [f"--leaf-files の {t} が --leaves に無い" for t in sorted(set(given) - set(leaves))]
+    for tid in leaves:
+        head = tickets.get(tid)
+        if head is None:
+            continue
+        if tid not in given:
+            bad.append(f"葉 {tid} の持ち物が --leaf-files に無い（統合の枝の回は葉ごとの持ち物を CI の入口 leaf_files で受けて見る）")
+        elif not has_positive(head):
+            bad += _leaf_hits(tid, "--leaf-files の持ち物（CI の入口 leaf_files・統合の枝の回）", without_ignored(set(given[tid]), ignore))
+    return bad
+
+
+def _leaf_hits(tid: str, source: str, files: list[str]) -> list[str]:
+    return [f"{tid}：正のモックが無いのに、{source}が画面のコードを変えている：{n}"
             "（changes に書いて canvas か mock を書く）"
             for n in files if SCREEN_CODE.match(n)]
 
 
 def run(root: Path, base_ref: str | None, no_base: bool, ticket: str | None = None,
-        leaves: list[str] | None = None) -> int:
+        leaves: list[str] | None = None, leaf_files_text: str = "") -> int:
     if not no_base and base_ref is None:
         print("canvas_field_gate：--ledger-base-ref <版> か --no-base が要る（黙って比べずに緑にしない）")
         return 1
@@ -529,13 +569,15 @@ def run(root: Path, base_ref: str | None, no_base: bool, ticket: str | None = No
         return 1
     bad, notes = ledger_problems(entries, tickets)
     bad += ticket_problems(tickets, groups, {e["ticket"] for e in entries}, mocks)
+    if leaf_files_text and not leaves:
+        bad.append("--leaf-files を渡したのに --leaves が空（葉ごとの持ち物を照らす葉が無い・黙って 0 にしない）")
     if not no_base:
         more, more_notes = base_problems(root, base_ref or "", entries)
         bad, notes = bad + more, notes + more_notes
         if ticket and not more:
             bad += diff_problems(root, base_ref or "", ticket, tickets)
         if leaves and not more:
-            more, more_notes = leaves_problems(root, base_ref or "", leaves, tickets)
+            more, more_notes = leaves_problems(root, base_ref or "", leaves, tickets, leaf_files_text)
             bad, notes = bad + more, notes + more_notes
     for n in notes:
         print(f"  知らせ：{n}")
@@ -556,8 +598,11 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--no-base", action="store_true")
     ap.add_argument("--ticket", default="", help="この枝のチケット（正のモックが無ければ実際の差分も見る。空なら見ない）")
     ap.add_argument("--leaves", default="", help="段の全部の CI の葉の番号（空白区切り。正の無い葉の取り込みのコミットを見る。空なら見ない）")
+    ap.add_argument("--leaf-files", default="",
+                    help='統合の枝の回の葉ごとの持ち物（{"<葉の番号>": ["<道>", …], …} の JSON の字・CI の入口 leaf_files。空なら渡していない）')
     a = ap.parse_args(argv)
-    return run(a.root.resolve(), a.ledger_base_ref, a.no_base, a.ticket.strip() or None, a.leaves.split())
+    return run(a.root.resolve(), a.ledger_base_ref, a.no_base, a.ticket.strip() or None, a.leaves.split(),
+               a.leaf_files.strip())
 
 
 if __name__ == "__main__":
