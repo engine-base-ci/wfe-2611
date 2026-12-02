@@ -88,7 +88,10 @@ test("K1473-UI-005 一覧の頁から作る画面を開くときに、本人の�
 }) => {
   await mockCreate(page);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // 本人の答えが読めた（200）のを待ってから 401 を置く（見えた物から裏の終わりを推さない）
+  const meRead = page.waitForResponse((r) => /\/api\/auth-ext\/me$/.test(r.url()) && r.status() === 200);
   await page.goto("/tickets");
+  await meRead;
   await expect(page.getByRole("navigation", { name: "メニュー", exact: true })).toBeVisible();
   const open = await holdLogin(page);
   await page.route(/\/api\/v1\/(ticket_kinds|members)(\?|$)/, (route) =>
