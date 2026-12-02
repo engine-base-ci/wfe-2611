@@ -9,6 +9,7 @@ import { WIDTHS } from "../../_lib/api";
 // 期限の入れ方（日付の欄でも小窓のボタンでも通る）は K-431 が create-mock.ts に 1 か所だけ持つ
 import { TEMPLATE_ISSUE, TEMPLATE_TASK, bodyBox, dueIsDialog, fillDue, writeBody } from "../../k/create-mock";
 import { shellData } from "../../k/shell-answer";
+import { prioritiesTaka } from "../../k/priorities-mock";
 import { expectDisabled } from "../../_lib/hydrated";
 import { expectArrived } from "../../_lib/arrive";
 
@@ -265,6 +266,14 @@ async function mockApi(page: Page | BrowserContext, o: { ws?: string; token?: bo
         if (!/abort|cancel|closed|handled/i.test(String(e))) throw e;
       });
   });
+  // v1.0.4 K-1427：優先度の選ぶ欄は会社の優先度のマスタ（listTicketPriorities）を読む。既定の 高・中・低 で答える（後に足した差し替えが先に効く）
+  await page.route(/\/api\/v1\/ticket_priorities(\?|$)/, (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: prioritiesTaka(), meta: { limit: 50 } }),
+    }),
+  );
   return m;
 }
 const open = async (page: Page, q = "?new=1", width = 1440) => {

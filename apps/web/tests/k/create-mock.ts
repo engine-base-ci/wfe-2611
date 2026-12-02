@@ -3,6 +3,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 import { shellData } from "./shell-answer";
+import { mockPriorities } from "./priorities-mock";
 
 export const WS = "aaaaaaaa-0000-4000-8000-000000000001";
 export const ME = "11111111-0000-4000-8000-000000000001";
@@ -95,6 +96,7 @@ export interface CreateMock {
 function detailOf(m: CreateMock) {
   const sent = (m.creates[m.creates.length - 1] ?? {}) as {
     kind_id?: string;
+    priority?: string;
     body?: { doc?: { content?: unknown[] } };
     fields?: Record<string, unknown>;
     specs?: string[];
@@ -107,7 +109,14 @@ function detailOf(m: CreateMock) {
   };
   const doc = sent.body?.doc ?? { type: "doc", content: [] };
   return {
-    ticket: { id: NEW_ID, number: "EG-133", title: "作った", due_on: null, start_on: null, priority: "mid" },
+    ticket: {
+      id: NEW_ID,
+      number: "EG-133",
+      title: "作った",
+      due_on: null,
+      start_on: null,
+      priority: sent.priority || "mid",
+    }, // v1.0.4 K-1427：送った優先度
     sections: [],
     body: { doc, text: (doc.content ?? []).map(textOf).join("\n"), version: sent.body?.doc ? 1 : 0 },
     fields: master.map((f) => ({ ...f, value: sent.fields?.[f.id] ?? null })),
@@ -271,6 +280,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       });
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
+  // v1.0.4 K-1427：優先度の選ぶ欄は会社の優先度のマスタ（listTicketPriorities）を読む。既定の 高・中・低 で答える（後に足した差し替えが先に効く）
+  await mockPriorities(page);
   return m;
 }
 

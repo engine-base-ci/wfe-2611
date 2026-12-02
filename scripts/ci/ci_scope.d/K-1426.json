@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F9/settings/priority-panel.tsx",
+    "apps/web/features/F9/settings/priorities-container.tsx",
+    "apps/web/features/F9/settings/use-priorities.ts",
+    "apps/web/features/F9/settings/priorities-shape.ts",
+    "apps/web/features/F9/settings/use-grip-order.ts",
+    "apps/web/features/F9/settings/stages-container.tsx",
+    "apps/web/features/F9/settings/stages-shape.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1426-settings-priorities.spec.ts",
+    "apps/web/tests/k/k708-settings-stages.spec.ts",
+    "apps/web/test/k708-settings-stages-shape.test.ts"
+   ]
+  }
+ ]
+}
