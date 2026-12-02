@@ -7859,6 +7859,155 @@
   },
   {
    "paths": [
+    "apps/web/app/(dev)/dev/mock/v104-notion/mocks.tsx",
+    "apps/web/features/F4/doc/notion/notion-parts.tsx",
+    "apps/web/features/F4/doc/notion/notion-skeleton.tsx",
+    "apps/web/features/F4/doc/notion/notion.css",
+    "apps/web/features/F4/doc/doc.css",
+    "apps/web/features/F4/doc/views.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1450-notion-parts.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/doc/editor/",
+    "apps/web/app/(dev)/dev/mock/f4v2-editor/",
+    "apps/web/features/F4/doc/bar-tools.tsx",
+    "apps/web/features/F4/doc/notion/",
+    "apps/web/app/(dev)/dev/mock/v104-notion/"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1451-bubble.spec.ts",
+    "apps/web/tests/k/k567-doc-editor.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/doc/editor/",
+    "apps/web/app/(dev)/dev/mock/f4v2-editor/",
+    "apps/web/features/F4/doc/bar-tools.tsx",
+    "apps/web/features/F4/doc/notion/",
+    "apps/web/app/(dev)/dev/mock/v104-notion/",
+    "apps/web/package.json",
+    "pnpm-lock.yaml",
+    "02_tech_stack/selected-stack.json"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1452-slash.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/doc/editor/",
+    "apps/web/app/(dev)/dev/mock/f4v2-editor/",
+    "apps/web/features/F4/doc/bar-tools.tsx",
+    "apps/web/features/F4/doc/notion/",
+    "apps/web/app/(dev)/dev/mock/v104-notion/"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1453-block-handle.spec.ts",
+    "apps/web/tests/k/k568-doc-editor-more.spec.ts",
+    "apps/web/tests/k/k587-doc-editor-format.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/detail-panel.tsx",
+    "apps/web/features/F4/items/items-panel.tsx",
+    "apps/web/features/F4/create-ticket/detail-props.tsx",
+    "apps/web/features/F6/thread/panel.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1454-notion-detail.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/detail-props.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k571-detail-body.spec.ts",
+    "apps/web/tests/k/k380-detail-slots.spec.ts",
+    "apps/web/tests/k/k599-f7-slots.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/detail-props.tsx",
+    "apps/web/features/F6/progress/slot.tsx",
+    "apps/web/features/F7/due/due-slot.tsx",
+    "apps/web/features/F7/due/due.css",
+    "apps/web/features/F7/due/use-due-change.ts",
+    "apps/web/features/F7/due/start-field.tsx",
+    "apps/web/features/F4/items/priority-field.tsx",
+    "apps/web/features/F4/items/use-prop-save.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1455-prop-edit.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F4/ticket-title/**",
+    "apps/api/src/features/ticket-update/**",
+    "apps/api/src/hooks/ticket-update.ts",
+    "packages/contracts/src/schemas.ts",
+    "08_api/openapi.yaml",
+    "07_qa/test-specs/errors.d/_base.json",
+    "05_flow/screen_api.d/K-387.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/ticket-title.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F4/ticket-kind-scope/**",
+    "apps/api/src/features/ticket-update/**",
+    "apps/api/src/hooks/ticket-update.ts",
+    "packages/contracts/src/schemas.ts",
+    "05_flow/screen_api.d/K-387.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/ticket-kind-scope.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/doc/notion/notion-parts.tsx",
+    "apps/web/features/F4/create-ticket/title-edit.tsx",
+    "apps/web/features/F4/create-ticket/detail-props.tsx",
+    "apps/web/features/F4/items/kind-group-fields.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1458-title-kind-group.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/specs/spec-row.tsx",
+    "apps/web/features/F4/specs/specs.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1459-spec-rows.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/body-edit/body-edit-slot.tsx",
+    "apps/web/features/F9/knowledge/page-views.tsx",
+    "apps/web/features/F9/settings/views.tsx",
+    "apps/web/features/F12/ops2/template-item-dialog.tsx",
+    "apps/web/features/F4/doc/editor/doc-editor-live.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1461-editor-places.spec.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/web/features/F4/thread-lines/",
     "apps/web/features/F6/thread/to-items.ts",
     "apps/web/features/F4/versions/use-versions.ts",
@@ -7868,6 +8017,268 @@
    "tests": [
     "apps/web/test/k1468-change-text.test.ts",
     "apps/web/tests/k/k1468-change-lines.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/k/k414-offer.spec.ts",
+    "apps/web/tests/k/k415-distribute.spec.ts",
+    "apps/web/tests/k/k905-ticket-guest-share.spec.ts",
+    "apps/web/tests/k/k227-band-approval.spec.ts",
+    "apps/web/tests/k/k228-bands.spec.ts",
+    "apps/web/tests/k/k620-band-busy.spec.ts",
+    "apps/web/tests/skeleton/k455-check-complete-links.spec.ts",
+    "apps/web/tests/_lib/f8-flow.ts",
+    "apps/web/tests/k/handover-mock.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1480-old-anchors.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/k/k392-thread-read.spec.ts",
+    "apps/web/tests/k/k703-knowledge-complete-guard.spec.ts",
+    "apps/web/tests/k/k764-ticket-talk.spec.ts",
+    "apps/web/tests/k/thread-mock.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1481-old-anchors.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/detail-skeleton.tsx",
+    "apps/web/features/F4/doc/notion/notion.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1482-detail-loading-notion.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/k/k396-thread-post-stage.spec.ts",
+    "apps/web/tests/skeleton/k399-own-ticket-talk-decide.spec.ts",
+    "apps/web/tests/k/k1100-stage-locked.spec.ts",
+    "apps/web/tests/_lib/fidelity-states.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1483-old-anchors.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/k/k395-progress.spec.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1484-old-anchors.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/app/(dev)/dev/mock/v104-notion-bands/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v104-notion-bands/band-data.ts",
+    "apps/web/app/(dev)/dev/mock/v104-notion-bands/band-stub.tsx",
+    "apps/web/features/F5/approve-complete/band.tsx",
+    "apps/web/features/F5/delegate/delegate-band.tsx",
+    "apps/web/features/F4/doc/notion/notion-parts.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1485-band-place.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "04_design/fidelity.json"
+   ],
+   "tests": [
+    "apps/web/tests/k/k219-canvas-boards.spec.ts",
+    "apps/web/tests/k/k227-band-approval.spec.ts",
+    "apps/web/tests/k/k228-bands.spec.ts",
+    "apps/web/tests/k/k1377-finished-unseen.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/ticket-detail.css",
+    "apps/web/features/F8/handover/views.tsx",
+    "apps/web/features/F8/handover/assignee-action.tsx",
+    "apps/web/features/F8/handover/pass-dialog.tsx",
+    "apps/web/features/F8/handover/distribute-dialog.tsx",
+    "apps/web/components/k/tone.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1486-person-tone-ticket.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/account/me-menu-shape.ts",
+    "apps/web/features/F10/account/me-shape.ts",
+    "apps/web/features/F10/account/menu.tsx",
+    "apps/web/features/F10/account/profile.tsx",
+    "apps/web/features/F10/account/account.css",
+    "apps/web/features/F10/invite/views.tsx",
+    "apps/web/features/F10/invite/invite.css",
+    "apps/web/components/k/ops-shell.tsx",
+    "apps/web/features/F12/ops/ops-frame.tsx",
+    "apps/web/features/F12/ops/ops-parts.tsx",
+    "apps/web/features/F12/ops/tenant-tabs.tsx",
+    "apps/web/features/F12/ops/views-team.tsx",
+    "apps/web/features/F12/ops/ops.css",
+    "apps/web/components/k/tone.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1487-person-tone-people.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F4/create-ticket/input.ts",
+    "apps/api/src/features/F4/create-ticket/hooks.ts",
+    "packages/db/migrations/20261202125000_ticket_create_stage.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/create-stage.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/ticket-milestones.ts",
+    "apps/api/src/features/F9/settings/milestones.ts",
+    "packages/db/migrations/20261202130000_ticket_milestones.sql",
+    "packages/db/policies/20261202130000_ticket_milestones.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F9/ticket-milestones-read.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/ticket-milestones.ts",
+    "apps/api/src/features/F9/settings/milestones.ts",
+    "packages/db/migrations/20261202130100_ticket_milestone_write.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F9/ticket-milestones-write.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F4/ticket-milestone/**",
+    "apps/api/src/features/ticket-update/**",
+    "apps/api/src/features/F4/create-ticket/**",
+    "apps/api/src/hooks/ticket-update.ts",
+    "packages/db/migrations/20261202130200_ticket_milestone_set.sql",
+    "packages/contracts/src/schemas.ts",
+    "05_flow/screen_api.py",
+    "05_flow/screen_api.d/K-387.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/ticket-milestone.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F9/settings/milestone-panel.tsx",
+    "apps/web/features/F9/settings/milestones-container.tsx",
+    "apps/web/features/F9/settings/use-milestones.ts",
+    "apps/web/features/F9/settings/milestones-shape.ts",
+    "apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1493-settings-milestones.spec.ts",
+    "apps/web/test/k1493-milestones-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F4/ticket-list/query.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/list-milestone.test.ts",
+    "apps/api/test/features/F4/ticket-list.test.ts",
+    "apps/api/test/features/F7/list-ranges.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/ticket-list/band-params.ts",
+    "apps/web/features/F4/ticket-list/filter-band.tsx",
+    "apps/web/features/F4/ticket-list/filter-bar.tsx",
+    "apps/web/features/F7/saved/filter-params.ts",
+    "apps/web/features/F7/saved/summary.ts",
+    "apps/web/features/F7/saved/save-view-dialog.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1495-band-milestone.spec.ts",
+    "apps/web/test/k1495-milestone-band.test.ts",
+    "apps/web/test/k1446-band.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/gantt/gantt-view.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1496-gantt-flags.spec.ts",
+    "apps/web/tests/k/k482-gantt.spec.ts",
+    "apps/web/tests/k/k1448-gantt-band.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F7/overview/overview.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/overview-milestones.test.ts",
+    "apps/api/test/features/F7/scope-overview.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/overview/overview-data.ts",
+    "apps/web/features/F7/overview/overview-view.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1497-overview-milestones.spec.ts",
+    "apps/web/tests/k/k480-overview.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/k/due-mock.ts",
+    "apps/web/tests/k/k484-due-change.spec.ts",
+    "apps/web/tests/skeleton/k594-overdue-change-due.spec.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1498-old-anchors.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F4/ticket-kind-scope/**",
+    "apps/api/src/features/ticket-update/**",
+    "apps/api/src/hooks/ticket-update.ts",
+    "packages/contracts/src/schemas.ts",
+    "05_flow/screen_api.d/K-387.py",
+    "07_qa/test-specs/errors.json"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/ticket-scope-children.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/items/kind-group-fields.tsx",
+    "apps/web/features/F4/items/move-children-confirm.tsx",
+    "apps/web/features/F4/create-ticket/detail-props.tsx",
+    "apps/web/features/F4/create-ticket/use-prop-save.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1499-move-children.spec.ts"
    ]
   }
  ],
@@ -8384,7 +8795,22 @@
   "apps/web/tests/k/k1443-create-dates.spec.ts": "作る面のコード features/F4/create-ticket/create-ticket.tsx・features/F4/items/items-table.tsx を読み、前の日付の欄が残っていないこと・作る面だけの期限の欄（features/F4/due/due-field.tsx・create-slot.tsx）が消えていることを確かめる（K-1443）",
   "apps/web/tests/k/k1444-saved-picks.spec.ts": "features/F7/saved の condition-builder.tsx・view-settings.tsx・saved.css に素の select が無いかを読む（K-1444）",
   "apps/web/tests/k/k1445-raw-select.spec.ts": "F10 invite の views.tsx・guest-group-views.tsx、F12 ops の views-list.tsx、components/ai/settings.tsx に素の select が無いかを読む（K-1445）",
-  "apps/web/test/k1470-draft.test.ts": "試験の中で features/F4/create-ticket/draft を動的 import する（vi.stubGlobal と口の差し替えの後に読むため・K-1470）。ファイルは読まない"
+  "apps/web/tests/k/k1450-notion-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-notion/mocks.tsx の状態の並びと、部品 features/F4/doc/notion の .tsx・.css と本文の見本 features/F4/doc/doc.css・views.tsx を読む（K-1450）",
+  "apps/web/tests/k/k1451-bubble.spec.ts": "編集の部品のファイル（apps/web/features/F4/doc/editor の doc-editor-live.tsx・doc-bar-live.tsx・doc-editor.tsx）を字で読み、固定の帯が無く BubbleMenu を使うことを確かめる（K1451-SRC-001）。読む置き場は data_links で結ぶ",
+  "apps/web/tests/k/k1452-slash.spec.ts": "足した部品の版を apps/web/package.json・02_tech_stack/selected-stack.json・pnpm-lock.yaml から、決めの改めを apps/web/features/F4/doc/editor/extensions.ts の頭の注から字で読む（K1452-PKG-001・SRC-001）。読む置き場は data_links で結ぶ",
+  "apps/web/tests/k/k1454-notion-detail.spec.ts": "K1454-MK-001 が detail-panel.tsx・items-panel.tsx・detail-props.tsx・F6/thread/panel.tsx の字を読む（右のパネルが項目を持たない・属性の行は PropRow を使う・K-1454）",
+  "apps/api/test/features/F4/ticket-title.test.ts": "口 updateTicket の hooks のファイル apps/api/src/hooks/ticket-update.ts（K-387）と組の断りの言葉 apps/api/src/features/F4/ticket-title/errors.ts を試験の本体で動的 import で読む。08_api/openapi.yaml・packages/contracts/src/schemas.ts・07_qa/test-specs/errors.d/_base.json・05_flow/screen_api.d/K-387.py を readFileSync で読む（K1456-API-019）・K-1456",
+  "apps/api/test/features/F4/ticket-kind-scope.test.ts": "口 updateTicket の hooks のファイル apps/api/src/hooks/ticket-update.ts（K-387）と組の断りの言葉 apps/api/src/features/F4/ticket-kind-scope/errors.ts を試験の本体で動的 import で読む。packages/contracts/src/schemas.ts・05_flow/screen_api.d/K-387.py を readFileSync で読む（K1457-API-021）・K-1457",
+  "apps/web/tests/k/k1459-spec-rows.spec.ts": "確認項目の行の部品 features/F4/specs/spec-row.tsx と specs.css を読み、口と前からの部品を増やしていないかを見る（K-1459）",
+  "apps/web/tests/k/k1461-editor-places.spec.ts": "K1461-MK-001 が本文の編集の部品を使う 4 つの所（body-edit-slot.tsx・F9 の page-views.tsx と settings/views.tsx・F12 の template-item-dialog.tsx）の字を読む（K-1461）",
+  "apps/web/test/k1470-draft.test.ts": "試験の中で features/F4/create-ticket/draft を動的 import する（vi.stubGlobal と口の差し替えの後に読むため・K-1470）。ファイルは読まない",
+  "apps/web/tests/k/k1482-detail-loading-notion.spec.ts": "詳細の読み込み中の部品 features/F4/create-ticket/detail-skeleton.tsx と、前の棒の CSS が無いことを features/F4/create-ticket/detail-skeleton.css・features/F4/doc/notion/notion.css で見る（K-1482）",
+  "apps/web/tests/k/k1486-person-tone-ticket.spec.ts": "詳細の担当者の丸の色の規則（F4 create-ticket の ticket-detail.css）と引き継ぎ（F8 handover の views.tsx・assignee-action.tsx・pass-dialog.tsx・distribute-dialog.tsx）の .tsx・.css を読み、人の丸に id を渡して personTone で塗る所を確かめる（K-1486）",
+  "apps/web/tests/k/k1487-person-tone-people.spec.ts": "自分の設定（F10 account）・招く画面（F10 invite）・運営（components/k/ops-shell.tsx・F12 ops）の .ts・.tsx・.css を読み、人の丸に id を渡して personTone で塗る所を確かめる（K-1487）",
+  "apps/api/test/features/contract/k144.d/K-1491.ts": "葉の hooks のファイルを F3/leaf-hooks.ts の動的 import で読む。読む物と使う試験は data_links で結ぶ・K-1491",
+  "apps/api/test/features/F4/ticket-milestone.test.ts": "口 updateTicket の hooks のファイル apps/api/src/hooks/ticket-update.ts（K-387）と apps/api/src/features/F4/ticket-milestone/errors.ts を試験の本体で動的 import で読む。packages/contracts/src/schemas.ts・05_flow/screen_api.d/K-387.py・05_flow/screen_api.py を readFileSync で読む（K1492-API-018）・K-1492",
+  "apps/api/test/features/F7/overview-milestones.test.ts": "口 getScopeOverview の hooks のファイル apps/api/src/hooks/scope-overview.ts（K-477）を最初の要求の前に動的 import で読む・K-1497",
+  "apps/api/test/features/F4/ticket-scope-children.test.ts": "口 updateTicket の hooks のファイル apps/api/src/hooks/ticket-update.ts（K-387）と組の断りの言葉 apps/api/src/features/F4/ticket-kind-scope/errors.ts を試験の本体で動的 import で読む。packages/contracts/src/schemas.ts・05_flow/screen_api.d/K-387.py・07_qa/test-specs/errors.json を readFileSync で読む（K1499-API-013）・K-1499"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
