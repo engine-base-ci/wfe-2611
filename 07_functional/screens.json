@@ -42393,6 +42393,148 @@
       "D-152.36",
       "D-125.167"
      ]
+    },
+    {
+     "act": "A118",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ticket_milestones",
+     "table": "ticket_milestones",
+     "operation_id": "listTicketMilestones",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-106"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones",
+     "table": "ticket_milestones",
+     "operation_id": "createTicketMilestone",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "PATCH",
+     "path_draft": "/api/ticket_milestones/:id",
+     "table": "ticket_milestones",
+     "operation_id": "updateTicketMilestone",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/ticket_milestones/:id",
+     "table": "ticket_milestones",
+     "operation_id": "deleteTicketMilestone",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-106",
+      "E-119",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones/order",
+     "table": "ticket_milestones",
+     "operation_id": "reorderTicketMilestones",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
     }
    ],
    "required_apis": [
@@ -42952,6 +43094,148 @@
       "D-152.36",
       "D-125.167"
      ]
+    },
+    {
+     "act": "A118",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ticket_milestones",
+     "table": "ticket_milestones",
+     "operation_id": "listTicketMilestones",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-106"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones",
+     "table": "ticket_milestones",
+     "operation_id": "createTicketMilestone",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "PATCH",
+     "path_draft": "/api/ticket_milestones/:id",
+     "table": "ticket_milestones",
+     "operation_id": "updateTicketMilestone",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/ticket_milestones/:id",
+     "table": "ticket_milestones",
+     "operation_id": "deleteTicketMilestone",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-106",
+      "E-119",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones/order",
+     "table": "ticket_milestones",
+     "operation_id": "reorderTicketMilestones",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-159",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.66",
+      "D-125.67",
+      "D-125.70",
+      "D-125.81",
+      "D-152.18",
+      "D-152.30",
+      "D-152.31",
+      "D-152.32",
+      "D-152.36",
+      "D-125.167"
+     ]
     }
    ],
    "related_entities": [
@@ -42966,7 +43250,8 @@
     "E-052",
     "E-106",
     "E-158",
-    "E-119"
+    "E-119",
+    "E-159"
    ],
    "mock_path": null,
    "route": "/workspace/ticket-settings",

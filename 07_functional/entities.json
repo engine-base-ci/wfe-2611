@@ -10659,6 +10659,10 @@
      "note": "会社の優先度のマスタ ticket_priorities の key・既定は mid。理由が要るかは段の「理由を必須にする」で決まる ← D-150.62・前は 中・高 の 2 つ D-125.33。外部キーにせず引き金 tickets_priority_guard で守る・K-1422"
     },
     {
+     "name": "milestone_id",
+     "note": "節目・null 可・会社の節目のマスタ ticket_milestones の生きた節目だけ。引き金 tickets_milestone_guard で守る・変えたら引き金 tickets_change_milestone が更新の行 ← D-128.211・K-1490"
+    },
+    {
      "name": "estimate_minutes",
      "note": null
     },
@@ -10727,6 +10731,10 @@
     {
      "to": "ticket_priorities",
      "label": "優先度（key・引き金で守る）"
+    },
+    {
+     "to": "ticket_milestones",
+     "label": "節目（milestone_id・null 可・引き金で同じ会社の生きた節目だけ）"
     },
     {
      "to": "ticket_sections",
@@ -11451,6 +11459,100 @@
     "D-125",
     "D-128",
     "D-150.62"
+   ]
+  },
+  {
+   "id": "E-159",
+   "name": "ticket_milestones",
+   "table_name": "ticket_milestones",
+   "section": "16. 第1フェーズの表",
+   "fields": [
+    {
+     "name": "<common>",
+     "note": null
+    },
+    {
+     "name": "name",
+     "note": "前後の空白を落として 1〜40 字・同じ会社の消していない節目で重ならない"
+    },
+    {
+     "name": "due_on",
+     "note": "期日・要る"
+    },
+    {
+     "name": "description",
+     "note": "500 字まで・null 可"
+    },
+    {
+     "name": "position",
+     "note": null
+    }
+   ],
+   "relations": [
+    {
+     "from": "tickets",
+     "label": "節目（milestone_id・null 可・引き金で同じ会社の生きた節目だけ）"
+    }
+   ],
+   "soft_delete": true,
+   "timestamps": true,
+   "tenant_field": "tenant_id",
+   "indexes": [],
+   "computed": [],
+   "tenant_isolation": {
+    "type": "account_scoped",
+    "column": "tenant_id",
+    "fk_table": "tenants"
+   },
+   "access_control_policies": [
+    {
+     "name": "ticket_milestones_tenant_read",
+     "operation": "select",
+     "role": "member",
+     "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid",
+     "rationale": "会社の中・見える層だけ（担当者・閲覧のみも自分の範囲は見える）",
+     "source": [
+      "D-026.1",
+      "D-058.5",
+      "D-073.1"
+     ]
+    },
+    {
+     "name": "ticket_milestones_permission_write",
+     "operation": "insert,update,delete",
+     "role": "member",
+     "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND has_permission(current_setting('app.user_id', true)::uuid, 'ticket_milestones', NULL, 'edit')",
+     "rationale": "権限＝誰に×何に×どの層で×できること",
+     "source": [
+      "D-073.1",
+      "D-073.2",
+      "D-073.3"
+     ]
+    },
+    {
+     "name": "ticket_milestones_ops_read_with_grant",
+     "operation": "select",
+     "role": "ops",
+     "predicate": "current_setting('app.role', true) = 'ops' AND EXISTS (SELECT 1 FROM support_access_grants g WHERE g.tenant_id = ticket_milestones.tenant_id AND g.expires_at > now() AND g.revoked_at IS NULL)",
+     "rationale": "運営は既定で読めない。規約で先に許可をもらい、中を見るを持つ運営の人が理由を書いて開いた 1 時間だけ（見るだけ）。したことは両側の証跡へ",
+     "source": [
+      "D-074.5",
+      "D-125.128",
+      "D-128.68",
+      "D-128.108",
+      "D-077.7"
+     ]
+    }
+   ],
+   "legacy_drift_notes": null,
+   "note": "**★新設（K-1490・D-128.210）。**節目のマスタ。会社ができても入らない（0 件から）。1 社 200 まで。足す・直す・並べる・消す（使っている節目は別の節目へ移すか外してから）は K-1491。行は消さない（deleted_at だけ）。tickets.milestone_id が指し、変えたことは引き金 tickets_change_milestone が更新の行（欄 milestone）に残す（D-128.211）",
+   "status": "decided",
+   "decided_at": "2026-12-02",
+   "source": [
+    "D-125",
+    "D-128",
+    "D-128.210",
+    "D-128.211"
    ]
   },
   {

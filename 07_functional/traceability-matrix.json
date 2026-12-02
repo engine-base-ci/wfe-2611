@@ -4,7 +4,7 @@
  "summary": {
   "screens_count": 73,
   "features_count": 32,
-  "entities_count": 157,
+  "entities_count": 158,
   "uncovered_screens": [],
   "static_screens": [
    {
@@ -3029,7 +3029,8 @@
     "E-052 audit_events",
     "E-106 tickets",
     "E-158 ticket_priorities",
-    "E-119 ticket_messages"
+    "E-119 ticket_messages",
+    "E-159 ticket_milestones"
    ],
    "related_apis": [
     "GET /api/ticket_kinds/template-updates",
@@ -3051,7 +3052,12 @@
     "POST /api/ticket_priorities",
     "PATCH /api/ticket_priorities/:id",
     "DELETE /api/ticket_priorities/:id",
-    "POST /api/ticket_priorities/order"
+    "POST /api/ticket_priorities/order",
+    "GET /api/ticket_milestones",
+    "POST /api/ticket_milestones",
+    "PATCH /api/ticket_milestones/:id",
+    "DELETE /api/ticket_milestones/:id",
+    "POST /api/ticket_milestones/order"
    ],
    "access_roles": [
     "R1",
@@ -11176,6 +11182,36 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/ticket_priorities/order"
+    },
+    {
+     "act": "A118",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ticket_milestones"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "PATCH",
+     "path_draft": "/api/ticket_milestones/:id"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/ticket_milestones/:id"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones/order"
     }
    ]
   },
@@ -13674,6 +13710,16 @@
    ]
   },
   {
+   "entity_id": "E-159",
+   "entity_name": "ticket_milestones",
+   "used_by_screens": [
+    "masters"
+   ],
+   "used_by_features": [
+    "F-011"
+   ]
+  },
+  {
    "entity_id": "E-112",
    "entity_name": "class_axes",
    "used_by_screens": [],
@@ -15177,7 +15223,8 @@
     "E-152",
     "E-153",
     "E-154",
-    "E-158"
+    "E-158",
+    "E-159"
    ],
    "api_endpoints_draft": [
     "GET /api/conversations",
