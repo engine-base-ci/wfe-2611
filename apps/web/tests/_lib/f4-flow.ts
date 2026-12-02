@@ -13,6 +13,7 @@ import { expect, type Locator, type Page, type Response } from "@playwright/test
 import { admin, uniq } from "./api";
 import type { Newcomer } from "./newcomer";
 import { asPerson } from "./prep";
+import { pickDate } from "../k/create-mock";
 
 export const jstDay = (days = 0): string =>
   new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
@@ -259,23 +260,29 @@ export async function writeBody(page: Page, text: string): Promise<void> {
   else await box.click();
   await page.keyboard.type(text);
 }
-/** 期限：日付の欄に直に打つ（D-150.53） */
-export const typeDue = (page: Page, day: string): Promise<void> =>
-  page.getByRole("textbox", { name: "期限", exact: true }).fill(day);
-/** 期限：欄の右の「期限の早見」→ 小窓の「すぐ決める」の名前（来週の月曜など）→「〜にする」 */
+/** 期限：共通の日付の欄 DateField で day（YYYY-MM-DD）の日を 1 回押す（v1.0.4 K-1443・手順は create-mock.ts の pickDate 1 か所） */
+export const typeDue = (page: Page, day: string): Promise<void> => pickDate(page, "due_on", day);
+/** 期限：日付の欄を開き、左の早見「すぐ決める」の名前（来週の月曜など）を 1 回押す（v1.0.4 K-1443・「〜にする」は無い） */
 export async function quickDue(page: Page, quick: string): Promise<void> {
-  await page.getByRole("button", { name: "期限の早見", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-  await expect(dlg).toBeVisible();
-  await dlg.getByRole("button", { name: new RegExp(`^${esc(quick)}`) }).click();
-  await dlg.getByRole("button", { name: /にする$/ }).click();
-  await expect(dlg).toHaveCount(0);
+  await page
+    .locator(".k-datefield")
+    .filter({ has: page.locator("#due_on-label") })
+    .locator(".k-datefield-trigger")
+    .click();
+  const pop = page.locator(".k-datefield-pop");
+  await expect(pop).toBeVisible();
+  await pop
+    .getByRole("group", { name: "すぐ決める" })
+    .getByRole("button", { name: new RegExp(`^${esc(quick)} `) })
+    .click();
+  await expect(pop).toBeHidden();
 }
 /** 題名・担当者（本人）・期限（3 日後）を入れる。本文・項目・確認項目は呼ぶ側が書く */
 export async function fillRequired(page: Page, me: Newcomer, title: string, dueDay = jstDay(3)): Promise<void> {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: me.name }).click();
   await typeDue(page, dueDay);
 }
 /** 作る面の項目の表で、文字の項目に値を入れる */
@@ -314,7 +321,8 @@ export interface CreateOpts {
 export async function fillAndCreate(page: Page, me: Newcomer, title: string, o: CreateOpts = {}): Promise<string> {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: me.name }).click();
   if (o.quick) await quickDue(page, o.quick);
   else await typeDue(page, jstDay(3));
   if (o.extra) await o.extra(page);

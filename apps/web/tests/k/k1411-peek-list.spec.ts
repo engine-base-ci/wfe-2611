@@ -215,7 +215,7 @@ test("K1411-UI-008 ① を開いたまま背の「題名か番号で絞る」に
   await open(page, ALL);
   await rowLink(page, 1).click();
   await expectPeek(page, "side");
-  const box = page.getByRole("textbox", { name: "題名か番号で絞る" });
+  const box = page.getByRole("searchbox", { name: "題名か番号で絞る" });
   await box.fill("チケット");
   await expect.poll(() => m.listCalls.some((q) => q.get("q") === "チケット")).toBe(true);
   await expectPeek(page, "side");

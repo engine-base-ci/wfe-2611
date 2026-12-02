@@ -5,7 +5,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
-import { fillRequired, loaded, mockCreate, openCreate, settledDetail } from "./create-mock";
+import { draftRow, fillRequired, loaded, mockCreate, openCreate, openDraft, settledDetail } from "./create-mock";
 import { KIND_A, choose, grid, mockFields, openHost, pairOf, sentFields } from "./items-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
 
@@ -159,21 +159,17 @@ test.describe("本物の作る画面", () => {
     await expect.poll(() => m.creates[2]).toMatchObject({ priority: "p-top" });
     await expect.poll(() => "priority_reason" in (m.creates[2] ?? {})).toBe(false);
   });
-  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の 422（欄 priority）は優先度の欄の下に文が出る", async ({
+  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：下書きから開くと（K-1470 の道 ?draft=）作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の 422（欄 priority）は優先度の欄の下に文が出る", async ({
     page,
   }) => {
+    const DRAFT = "0193c5a0-0000-7000-8000-00000000d427";
+    // K-1470 の後は、下書きは一覧から開いたときだけ戻る（道 /tickets?new=1&draft=<id>）
     const m = await mockCreate(page, {
-      drafts: [
-        {
-          draft_id: "0193c5a0-0000-7000-8000-00000000d427",
-          saved_at: "2026-11-16T01:42:00Z",
-          body: { title: "下書きの題名", priority: "low", notify_member_ids: [] },
-        },
-      ],
+      drafts: [draftRow(DRAFT, { title: "下書きの題名", priority: "low", notify_member_ids: [] })],
     });
     await mockPriorities(page, { rows: prioritiesTaka().filter((r) => r.key !== "low") });
     await loginAs(page, owner.token);
-    await openCreate(page);
+    await openDraft(page, DRAFT);
     await loaded(page);
     await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きの題名");
     await expect(page.getByRole("combobox", { name: "優先度" })).toContainText("中");

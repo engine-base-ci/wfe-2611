@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F7/overview/head.tsx", "apps/web/features/F7/calendar/calendar-view.tsx", "apps/web/features/F4/ticket-list/list-table.tsx", "apps/web/features/F4/ticket-list/ticket-list.css", "apps/web/features/F4/create-ticket/detail-head.tsx", "apps/web/features/F4/create-ticket/ticket-detail.css", "apps/web/components/k/tone.ts"], "tests": ["apps/web/tests/k/k1439-stage-kind-tone.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表が tone.ts の外に無いかと、stageTone・kindTone を読む所を確かめる（K-1439）"
+ }
+}

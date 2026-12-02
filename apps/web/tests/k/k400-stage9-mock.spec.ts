@@ -68,7 +68,6 @@ const SECTIONS = [
   "band-distributed",
   "queue-row-group",
 ] as const;
-const NAVY = "rgb(34, 52, 92)";
 
 function mockEntries(): { id: string; screen: string; ticket: string }[] {
   const src = readFileSync(MOCKS_SRC, "utf8");
@@ -368,19 +367,24 @@ test("K400-UI-005 37 の状態で pageerror と hydration の知らせが 0", as
   expect(errs).toEqual([]);
 });
 
-test("K400-UI-006 探す欄の焦点：f8-pick で入力に焦点を入れると、枠全体（.k-search-field）に紺の輪 2px、入力そのものの輪は 0px", async ({
+// K-1440（D-128.193・v1.0.4 R2）で替えた：書く欄は焦点で縁・輪に色を付けない（前は枠全体に紺の輪 2px を正としていた）
+test("K400-UI-006 探す欄の焦点：f8-pick で入力に焦点を入れても、枠（.k-search-field）の outline は none か幅 0 で、縁の色は焦点の前と同じ。入力そのものの輪は 0px（K-1440 で替えた）", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "f8-pick", 1440);
+  await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important}" });
   const field = page.locator(".k-dialog .k-search-field");
+  const border = () => field.evaluate((e) => getComputedStyle(e).borderTopColor);
+  const before = await border();
   await field.locator("input").focus();
   await expect(field.locator("input")).toBeFocused();
-  const ring = await field.evaluate((e) => {
+  const o = await field.evaluate((e) => {
     const s = getComputedStyle(e);
-    return `${s.outlineWidth} ${s.outlineStyle} ${s.outlineColor}`;
+    return { style: s.outlineStyle, width: s.outlineWidth };
   });
-  expect(ring).toBe(`2px solid ${NAVY}`);
+  expect(o.style === "none" || o.width === "0px", JSON.stringify(o)).toBe(true);
+  expect(await border()).toBe(before);
   expect(await field.locator("input").evaluate((e) => getComputedStyle(e).outlineWidth)).toBe("0px");
 });
 

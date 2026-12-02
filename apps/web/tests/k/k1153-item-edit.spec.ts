@@ -546,7 +546,7 @@ const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
 const CTRL = ["width", "height", "font-size", "border-top-color"];
 const EDIT_PAIRS: FidelityPair[] = [
   pair("input", ".k-detail-panel .k-f4d-editcell .k-input", CTRL),
-  pair("trigger", ".k-detail-panel .k-f4d-editcell .k-select-trigger", CTRL),
+  pair("trigger", ".k-detail-panel .k-f4d-editcell .k-kselect-trigger", CTRL),
   pair("err", ".k-detail-panel .k-f4d-editcell .k-err", ["font-size", "color", "texts"]),
   pair("val", ".k-detail-panel .k-f4d-valbtn", ["font-size", "color"]),
 ];

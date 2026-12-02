@@ -61,7 +61,7 @@ const ticketsShape = async (page: Page) => ({
   h1: await page.locator("header.k-page-head h1").innerText(),
   mark: await page.locator("header.k-page-head .k-list-scope-mark").innerText(),
   views: await page.getByRole("navigation", { name: "チケットの見え方" }).getByRole("link").allInnerTexts(),
-  search: await page.getByRole("textbox", { name: "題名か番号で絞る" }).count(),
+  search: await page.getByRole("searchbox", { name: "題名か番号で絞る" }).count(),
   boxes: await loadingBody(page).locator(".k-skel-box").count(),
   rows: await loadingBody(page).locator(".k-skel-box .k-skel-row").count(),
 });
@@ -196,7 +196,7 @@ test.describe("K-1404 チケットの一覧", () => {
     await openList(page, "/tickets?view=all");
     await expect(page.locator("header.k-page-head h1")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "チケットの見え方" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "題名か番号で絞る" })).toBeVisible();
+    await expect(page.getByRole("searchbox", { name: "題名か番号で絞る" })).toBeVisible();
     await expect(loadingBody(page).locator(".k-skel-box")).toHaveCount(1);
     await expect(loadingBody(page).locator(".k-skel-box .k-skel-row")).toHaveCount(7);
     g.open();
@@ -231,7 +231,7 @@ test.describe("K-1404 チケットの一覧", () => {
     await expect(page.locator("header.k-page-head h1 .k-skel-bar")).toBeVisible();
     await expect(page.locator("header.k-page-head h1")).not.toContainText("チケット");
     await expect(page.getByRole("navigation", { name: "チケットの見え方" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "題名か番号で絞る" })).toBeVisible();
+    await expect(page.getByRole("searchbox", { name: "題名か番号で絞る" })).toBeVisible();
     await expect(loadingBody(page).locator(".k-skel-box")).toHaveCount(1);
     g.open();
     await expect(page.locator("header.k-page-head h1")).toHaveText("営業");

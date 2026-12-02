@@ -381,30 +381,34 @@ export const overflowX = (page: Page) =>
 export const jstDay = (days = 0): string =>
   new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 
-/** 期限の欄が小窓のボタンか（K-444 の後）。日付の欄（textbox「期限」）なら false。どちらも出るまで待つ */
-export async function dueIsDialog(page: Page): Promise<boolean> {
-  const box = page.getByRole("textbox", { name: "期限", exact: true });
-  const button = page.getByRole("button", { name: "期限", exact: true });
-  await expect(box.or(button)).toBeVisible();
-  return (await box.count()) === 0;
+/** 作る面の日付の欄（v1.0.4 K-1443・共通の DateField）を開き、ymd（YYYY-MM-DD）の日を 1 回押して決める。name は欄の name（start_on・due_on）。
+ *  引き金は button「<項目名> <日付か「日付を選ぶ」>」・開いた小窓は .k-datefield-pop。月の見出しとの差の数だけ「次の月」か「前の月」で送り、
+ *  日の名前「M月D日（曜）」を押すと小窓が閉じる。期限は今日より前を選べない（押せない形）ので、過去の日は投げる */
+export async function pickDate(page: Page, name: "start_on" | "due_on", ymd: string): Promise<void> {
+  if (name === "due_on" && ymd < jstDay(0)) throw new Error(`期限の欄は今日より前（${ymd}）を選べない`);
+  const field = page.locator(".k-datefield").filter({ has: page.locator(`#${name}-label`) });
+  await field.locator(".k-datefield-trigger").click();
+  const pop = page.locator(".k-datefield-pop");
+  await expect(pop).toBeVisible();
+  const [yy, mm, dd] = ymd.split("-").map(Number) as [number, number, number];
+  const want = `${yy}年 ${mm}月`;
+  const head = pop.locator(".k-datefield-month [aria-live]");
+  // 今の月の見出し「YYYY年 M月」との差の数だけ「次の月」か「前の月」を押す（開始日は過去の月にも戻る）
+  const [cy, cm] = ((await head.textContent()) ?? "").match(/\d+/g)?.map(Number) ?? [yy, mm];
+  const diff = yy * 12 + mm - ((cy ?? yy) * 12 + (cm ?? mm));
+  const step = pop.getByRole("button", { name: diff > 0 ? "次の月" : "前の月", exact: true });
+  for (let i = 0; i < Math.abs(diff); i += 1) await step.click();
+  await expect(head, "月を送り切れない").toHaveText(want);
+  const dow = "日月火水木金土"[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()];
+  await pop.getByRole("button", { name: `${mm}月${dd}日（${dow}）`, exact: true }).click();
+  await expect(pop).toBeHidden();
 }
 
-/** 期限を入れる（K-431 が持つ・日付の欄でも小窓のボタンでも通る）。空（""）は何も入れない。
- *  小窓では、月を送ってカレンダーの日（名前「12月1日（月）」）を押し、「〜にする」を押す。小窓は今日より前を選べないので、過去の日は投げる
- *  （過去を試す行は dueIsDialog で分ける）。作る面の欄の形が替わっても、この道具だけを直す */
+/** 期限を入れる（K-431 が持つ・v1.0.4 K-1443 から共通の日付の欄 DateField）。空（""）は何も入れない。
+ *  作る面の欄の形が替わっても、この道具だけを直す */
 export async function fillDue(page: Page, ymd: string): Promise<void> {
-  if (!(await dueIsDialog(page))) return page.getByRole("textbox", { name: "期限", exact: true }).fill(ymd);
   if (ymd === "") return;
-  if (ymd < jstDay(0)) throw new Error(`期限の小窓は今日より前（${ymd}）を選べない`);
-  await page.getByRole("button", { name: "期限", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
-  for (let i = 0; i < 24 && (await dlg.getByText(`${y}年 ${m}月`, { exact: true }).count()) === 0; i += 1)
-    await dlg.getByRole("button", { name: "次の月", exact: true }).click();
-  const week = "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
-  await dlg.getByRole("button", { name: /にする$/ }).click();
-  await expect(dlg).toHaveCount(0);
+  await pickDate(page, "due_on", ymd);
 }
 
 /** 作る面で親を選ぶ（K-442 が持つ・前の欄でも小窓でも通る）。親の小窓（K-443 の後）は入口「親チケットを決める」の小窓で探して選び「親にする」を押す。
@@ -446,7 +450,8 @@ export async function writeBody(page: Page, text: string): Promise<void> {
 export async function fillRequired(page: Page, title = "請求書を送る", body?: string) {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
-  await page.getByRole("option", { name: "高本", exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: "高本" }).click();
   await fillDue(page, jstDay(3));
   if (body) await writeBody(page, body);
 }
