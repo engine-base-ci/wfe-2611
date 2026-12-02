@@ -110,6 +110,30 @@ class DisabledWaitTest(unittest.TestCase):
         self.assertIn("0 か所を expectDisabled に直した", out2)
         self.assertEqual((d / "apps/web/tests/k/x.spec.ts").read_text(encoding="utf-8"), text)
 
+    def test_K1363_DW_006_fix_aliases_when_other_expect_disabled_is_imported(self) -> None:
+        """K1363-DW-006 --fix：./list-mock の 3 引数の expectDisabled を同じ名前で取り込んでいるファイルは、道具の物を別名 expectHydratedDisabled で 1 行だけ取り込んで呼び、list-mock の取り込みと 3 引数の呼びは変えない（CI 46792201842 の unit-5 K1393-TY-001 TS2554 の元）"""
+        src = (
+            'import { expect, test } from "@playwright/test";\n'
+            'import {\n  expectDisabled,\n  views,\n} from "./list-mock";\n\n'
+            'test("x", async ({ page }) => {\n'
+            '  await expectDisabled(page, page.locator("#a"), "a");\n'
+            '  await expect(page.locator("#b"), "b").toBeDisabled();\n'
+            '});\n'
+        )
+        d = tree({"apps/web/tests/k/z.spec.ts": src})
+        rc, out = run("--root", str(d), "--min-files", "1", "--fix")
+        self.assertIn("1 か所を expectDisabled に直した", out)
+        text = (d / "apps/web/tests/k/z.spec.ts").read_text(encoding="utf-8")
+        self.assertEqual(text.count('import { expectDisabled as expectHydratedDisabled } from "../_lib/hydrated";'), 1)
+        self.assertIn('await expectHydratedDisabled(page.locator("#b"), "b");', text)
+        self.assertIn('await expectDisabled(page, page.locator("#a"), "a");', text)
+        self.assertIn('} from "./list-mock";', text)
+        self.assertNotIn('import { expectDisabled } from "../_lib/hydrated";', text)
+        self.assertEqual(rc, 0, out)
+        _, out2 = run("--root", str(d), "--min-files", "1", "--fix")
+        self.assertIn("0 か所を expectDisabled に直した", out2)
+        self.assertEqual((d / "apps/web/tests/k/z.spec.ts").read_text(encoding="utf-8"), text)
+
     def test_K1363_DW_005_too_few_files_is_red(self) -> None:
         """K1363-DW-005 読んだファイルが下限より少なければ DW3 で 1（何も見ずに緑にしない）"""
         d = tree({"apps/web/tests/k/y.spec.ts": GOOD})

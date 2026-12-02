@@ -26,6 +26,7 @@ import {
   views,
 } from "./list-mock";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled as expectHydratedDisabled } from "../_lib/hydrated";
 
 /** 押せない項目：区切りの札（Seg）は字を持つ要素に aria-disabled、四角（共通の部品 Checkbox・K-1311）は字の無い input に aria-disabled（字は包む label） */
 const pendingItem = (g: Locator, name: string) =>
@@ -717,7 +718,8 @@ test("K251-UI-032 表示設定で出す列を選ぶ：番号と題名は外せ�
   const cols = box.getByRole("group", { name: "表に出す列" });
   await expect(cols.getByRole("checkbox")).toHaveCount(COLUMNS.length);
   for (const name of COLUMNS) await expect(cols.getByRole("checkbox", { name, exact: true }), name).toBeChecked();
-  for (const name of ["番号", "題名"]) await expectDisabled(cols.getByRole("checkbox", { name, exact: true }), name);
+  for (const name of ["番号", "題名"])
+    await expectHydratedDisabled(cols.getByRole("checkbox", { name, exact: true }), name);
   await cols.getByRole("checkbox", { name: "種別", exact: true }).uncheck();
   await cols.getByRole("checkbox", { name: "グループ", exact: true }).uncheck();
   const left = COLUMNS.filter((c) => c !== "種別" && c !== "グループ");

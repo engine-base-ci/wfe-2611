@@ -8,7 +8,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { admin, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 import { expectDisabled } from "../_lib/hydrated";
-
 let bridge: AgentBridge | null = null;
 test.afterEach(() => {
   bridge?.stop();
