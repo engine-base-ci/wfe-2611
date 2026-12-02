@@ -178,7 +178,11 @@ export function buildExtensions(): AnyExtension[] {
     ListItem,
     Ghost,
     TaskList,
-    TaskItem.extend({ content: PARAS }).configure({ nested: false }),
+    // 箱は tiptap が描き、共通の部品に包めない（受け持ちの表の noparts に訳）。目印だけを li に付ける（K-1374）
+    TaskItem.extend({ content: PARAS }).configure({
+      nested: false,
+      HTMLAttributes: { "data-choice": "f4-doc-editor" },
+    }),
     TableKit.configure({ table: { resizable: false }, tableCell: false, tableHeader: false }),
     TableCell.extend({ content: PARAS }),
     TableHeader.extend({ content: PARAS }),
