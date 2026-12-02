@@ -82,7 +82,12 @@ const flat = (x: string): string => {
   return out;
 };
 /** 関数の中身の、tickets への update の set の句で代入する列の名前（where・from・returning・; で句が終わる） */
-export function assignedColumns(src: string, table = "tickets"): string[] {
+export function assignedColumns(raw: string, table = "tickets"): string[] {
+  // 読む前に、注（-- から行の終わり・/* */）を消し、字の値（'…'）を '' にする（注の後ろの列を落とさない・字の中の ; と where で句を切らない）
+  const src = raw
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/--[^\n]*/g, " ")
+    .replace(/'(?:[^']|'')*'/g, "''");
   const out = new Set<string>();
   const re = UPDATE_OF(table);
   for (let m = re.exec(src); m; m = re.exec(src)) {
@@ -237,7 +242,7 @@ describe("K-1467 更新の行の関門の検査", () => {
       ).toBe(true);
     }
   });
-  it("K1467-GT-008 守り × 字の検査の自己試験：assignedColumns は set の句の代入だけを拾い（where の id・tenant_id・case の中の = は拾わない）、public.・only・別名・改行・空白 2 つを拾い、tickets_x は拾わない。writesLine は ticket_messages への insert と 'change'、か ticket_change_log の呼び出しと欄の鍵の両方を要る", () => {
+  it("K1467-GT-008 守り × 字の検査の自己試験：assignedColumns は set の句の代入だけを拾い（where の id・tenant_id・case の中の = は拾わない）、public.・only・別名・改行・空白 2 つ・注（-- と /* */）の後ろの列を拾い、字の値の中の ; と where で句を切らず、tickets_x は拾わない。writesLine は ticket_messages への insert と 'change'、か ticket_change_log の呼び出しと欄の鍵の両方を要る", () => {
     expect(
       assignedColumns("update tickets set stage_id = x, updated_by = v_me where id = t.id and tenant_id = v"),
     ).toEqual(["stage_id", "updated_by"]);
@@ -249,6 +254,15 @@ describe("K-1467 更新の行の関門の検査", () => {
     expect(assignedColumns("update only tickets as x set title = coalesce(y, z) returning *")).toEqual(["title"]);
     expect(assignedColumns("update tickets_x set title = 1 where id = 2")).toEqual([]);
     expect(assignedColumns("select 1 from tickets where id = 2")).toEqual([]);
+    expect(
+      assignedColumns(
+        "update tickets set due_on = x,  -- 注の字 where id\n priority = 'high' /* where */ where id = 1",
+      ),
+    ).toEqual(["due_on", "priority"]);
+    expect(assignedColumns("update tickets set title = 'a; where b = c', priority = 'mid' where id = 1")).toEqual([
+      "title",
+      "priority",
+    ]);
     expect(assignedColumns("update bridge_jobs set state_id = 'done' where id = 1", "bridge_jobs")).toEqual([
       "state_id",
     ]);

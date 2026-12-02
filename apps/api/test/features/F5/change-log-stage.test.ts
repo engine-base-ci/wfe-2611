@@ -24,6 +24,8 @@ import {
   stageKeyOf,
   ticket,
   messagesOf,
+  take,
+  lastSeen,
 } from "./approve-complete.harness.js";
 import {
   changeRows,
@@ -258,5 +260,24 @@ describe("K-1463 段と旗の変更を更新の行に残す", () => {
     expect(r!.deferrable).toBe(true);
     expect(r!.deferred).toBe(true);
     expect(r!.cols).toEqual(["delegated_to_clone", "no_spec_reason", "stage_id"]);
+  });
+  it("K1463-DB-015 利用者の状態 × PC を外す口（app.device_revoke・会社の文脈なしで呼ぶ）：実行中の承認の後の実行をその PC が持っていれば、止まって作業中に戻る段の行は member で created_by は PC の持ち主。無い PC（行の無い session の id）は答えが null で例外にならず、行も 0", async () => {
+    const t = await ticket();
+    const a = await approved(t);
+    await lastSeen(a.pc.sid, 1);
+    expect((await take(a.pc))?.id).toBe(a.execJobId);
+    const owner = (await f.admin.query<{ m: string }>("select member_id as m from sessions where id = $1", [a.pc.sid]))
+      .rows[0]!.m;
+    await f.admin.query("select app.device_revoke($1, $2)", [a.by.id, a.pc.sid]);
+    const last = (await fieldRows(f, t.id, "stage")).at(-1)!;
+    expect(entryOf(last, "stage")).toMatchObject({ raw_from: "running", raw_to: "doing" });
+    expect(last).toMatchObject({ actor_kind: "member", author_member_id: owner, created_by: owner });
+    const t2 = await ticket();
+    const v = await f.admin.query<{ v: unknown }>("select app.device_revoke($1, $2) as v", [
+      a.by.id,
+      "00000000-0000-4000-8000-0000000000aa",
+    ]);
+    expect(v.rows[0]!.v).toBeNull();
+    expect(await changeRows(f, t2.id)).toHaveLength(0);
   });
 });

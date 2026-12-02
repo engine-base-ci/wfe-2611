@@ -4,7 +4,8 @@
 //
 // 試験が決める形（migration packages/db/migrations/20261202110300_ticket_change_life.sql）:
 //   tickets_change_created：after insert on tickets・deferrable initially deferred → [{ field: 'created', from: null, to: 番号 }]
-//     取引の終わりに、そのチケットから生きている派生元のリンク（ticket_links kind derived_from）があれば note「〈元の番号〉 を複製して作った」
+//     取引の終わりに、そのチケットを的にした証跡 ticket.duplicate（複製の口が書く）が在り、かつ生きている派生元のリンク（kind derived_from）があれば note「〈元の番号〉 を複製して作った」
+//     （派生元のリンクだけでは付けない・複製の子は証跡の的でないので付けない）
 //   tickets_change_life：after update of deleted_at, parent_ticket_id・deferrable initially deferred → 並びの順は deleted → parent
 //     deleted { from: false, to: true }（消した）／{ from: true, to: false }（戻した）・parent { from: 前の親の番号, to: 後の親の番号, raw_from, raw_to: id }
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
