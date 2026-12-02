@@ -1,8 +1,14 @@
 // K-1403「チケットの詳細の頁を読み込んでいる間：外枠は出したまま、中身の所を詳細と同じ並びの棒（DetailSkeleton）にする」の画面の試験（実 Chrome）。
 //   正の絵：/dev/mock/v104-loading/v104-page-loading。口は detail-body-mock.ts が網の手前で差し替え、詳細の口だけここで止める。
 //   行 ID は 11_tickets/K-1403.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { TID, mockDetail } from "./detail-body-mock";
+import { item, ok } from "./list-mock";
+
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const TITLE = "セイコー商事の 11 月分の請求書を送る";
 const skel = (page: Page) => page.locator('.k-detail[aria-busy="true"]');
@@ -58,13 +64,48 @@ test("K1403-UI-003 詳細が見つからない（404）：棒は残らず、今�
   await expect(skel(page)).toHaveCount(0);
 });
 
-test("K1403-UI-004 組み立てた HTML（JS が動く前・頁の道を移る間）にも同じ棒（.k-detail[aria-busy]）が在る（まっさらにしない）", async ({
+test("K1403-UI-004 組み立てた HTML（JS が動く前）にも同じ棒（.k-detail[aria-busy]）が在る（まっさらにしない）", async ({
   page,
 }) => {
   await mockDetail(page);
-  await holdDetail(page);
-  // 組み立てた HTML（JS が動く前）にも棒が在る：本文の所は空でない
   const res = await page.request.get(`/tickets/${TID}`);
   const html = await res.text();
   expect(html).toMatch(/class="k-detail"[^>]*aria-busy="true"|aria-busy="true"[^>]*class="k-detail"/);
+});
+
+test("K1403-UI-005 画面の中で移る（一覧の題名を押す・幅 768＝右の詳細を開かない幅）：詳細の口を待つ間、外枠（左のメニュー）は出たまま、前の画面の表は消え、詳細の形の棒（横並びの .k-detail・カードの地の .k-detail-card）。答えが来たら題名", async ({
+  page,
+}) => {
+  await mockDetail(page);
+  await page.route(/\/api\/v1\/tickets(\?|$)/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(ok([item(1, { id: TID, number: "EG-571", title: TITLE })], { next_cursor: null }).body),
+    }),
+  );
+  const release = await holdDetail(page);
+  await page.setViewportSize({ width: 768, height: 900 });
+  expect((await page.goto("/tickets?view=all"))?.status()).toBe(200);
+  const link = page.getByRole("table", { name: "チケットの一覧" }).getByRole("link", { name: TITLE });
+  await link.click();
+  await page.waitForURL(new RegExp(`/tickets/${TID}$`));
+  await expect(page.locator(".k-shell")).toBeVisible();
+  await expect(skel(page)).toBeVisible();
+  await expect(page.getByRole("table", { name: "チケットの一覧" })).toHaveCount(0);
+  expect(await skel(page).evaluate((e) => getComputedStyle(e).display)).toBe("flex");
+  const card = await skel(page)
+    .locator(".k-detail-card")
+    .evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(card).not.toBe("rgba(0, 0, 0, 0)");
+  release();
+  await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
+  await expect(skel(page)).toHaveCount(0);
+});
+
+test("K1403-UI-006 形：頁の道を移る間の app/(work)/tickets/[id]/loading.tsx が在り DetailSkeleton を返す。DetailSkeleton は詳細の並べ方の CSS（./ticket-detail.css）を自分で読む（ほかの頁から移っても横並びとカードの地が付く）", () => {
+  const loading = readFileSync(join(WEB, "app/(work)/tickets/[id]/loading.tsx"), "utf8");
+  expect(loading).toMatch(/export default function \w+\(\)[\s\S]*<DetailSkeleton \/>/);
+  const skeleton = readFileSync(join(WEB, "features/F4/create-ticket/detail-skeleton.tsx"), "utf8");
+  expect(skeleton).toMatch(/^import "\.\/ticket-detail\.css";$/m);
 });

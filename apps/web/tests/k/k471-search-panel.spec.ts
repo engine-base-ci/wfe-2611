@@ -129,7 +129,10 @@ test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打っ
   // 1 字ずつ打っても、時計は止まっているので「打つのをやめた」間（300 ミリ秒・K-1400 で 200 からそろえた）は来ない。時間は runFor だけで進める
   await panelInput(page).pressSequentially(QUERY, { delay: 0 });
   expect(m.calls, "打つたびには呼ばない").toEqual([]);
-  await page.clock.runFor(300);
+  // 待ちは 300 ミリ秒（LIVE_QUERY_WAIT_MS）：299 では呼ばず、300 で 1 回（200 のまま・250 などでは赤）
+  await page.clock.runFor(299);
+  await expect.poll(() => m.calls.length, { message: "300 ミリ秒の前には呼ばない" }).toBe(0);
+  await page.clock.runFor(1);
   await expect.poll(() => m.calls.length).toBe(1);
   await stepUntil(page, async () => (await hits(panel(page)).count()) === 4);
   await expect.poll(() => m.calls[0]?.get("q")).toBe(QUERY);

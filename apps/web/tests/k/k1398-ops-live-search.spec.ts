@@ -1,9 +1,11 @@
 // K-1398「探す欄は打ちながら絞る（部品 useLiveQuery）・運営のワークスペースの一覧（/ops）」の画面の試験（実 Chrome）。
-//   正の絵：/dev/mock/v104-controls の打ちながら絞る欄（部品先行・本番の部品 components/k/use-live-query）。
+//   正の絵：/dev/mock/v104-loading/v104-ops-live（打って新しい答えを待つ間・前の並びを薄く。部品先行・本番の部品 components/k/use-live-query）。
 //   呼ぶ口：getOpsShell・listOpsWorkspaces（ops-mock.ts が網の手前で差し替える）。行 ID は 11_tickets/K-1398.md の表と 1 対 1。
-//   時計は一覧が出た後に止め、時間は runFor だけで進める（打つのをやめた間 300 ミリ秒を数える）。
+//   時計は一覧が出た後に止め、時間は runFor だけで進める（打つのをやめた間 300 ミリ秒を数える）。口の答えの描きは TanStack Query の知らせ
+//   （止めた時計の setTimeout 0）の上に出るので、答えを待つ所は stepUntil（kit.ts）で時計を 16 ミリ秒ずつ進めて待つ。作り物の口の記録の数は expect.poll で読む。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
+import { stepUntil } from "./kit";
 import { local, mockOps, signInOps, WS_A, type OpsMock } from "./ops-mock";
 
 const LIST = "/api/v1/ops/workspaces";
@@ -11,6 +13,7 @@ const listCalls = (m: OpsMock) => m.calls.filter((c) => c.startsWith(`GET ${LIST
 const box = (page: Page) => page.getByLabel(/^探す\*?$/);
 const rows = (page: Page) => page.locator(".k-f12-rt-table tbody tr");
 const table = (page: Page) => page.locator(".k-f12-rt-table");
+const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
 
 /** 一覧が出るまで開き、そこで時計を止める（以後の時間は runFor だけ） */
 async function open(page: Page, baseURL: string | undefined, next = "/ops"): Promise<OpsMock> {
@@ -76,15 +79,21 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     m.on.list = (q) => ({ status: 200, body: { data: q.get("q") === "ハル" ? WS_A.slice(0, 2) : WS_A } });
     await box(page).pressSequentially("ハル", { delay: 0 });
     await page.clock.runFor(300);
-    await expect(table(page)).toHaveAttribute("aria-busy", "true");
+    await stepUntil(page, async () => (await table(page).getAttribute("aria-busy")) === "true");
+    await expect(table(page)).toHaveAttribute("data-stale", "");
     await expect(rows(page)).toHaveCount(8);
     await expect(page.locator(".k-page-head h1")).toHaveText("ワークスペース");
     await expect(box(page)).toHaveValue("ハル");
     const op = await table(page).evaluate((el) => Number(getComputedStyle(el).opacity));
     expect(op, "待つ間は薄い").toBeLessThan(1);
     release();
-    await expect(rows(page)).toHaveCount(2);
-    await expect(table(page)).not.toHaveAttribute("aria-busy", "true");
+    await stepUntil(
+      page,
+      async () => (await rows(page).count()) === 2 && (await table(page).getAttribute("aria-busy")) === null,
+    );
+    await expect(table(page)).not.toHaveAttribute("aria-busy");
+    await expect(table(page)).not.toHaveAttribute("data-stale");
+    await expect.poll(() => table(page).evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
   });
 
   test("K1398-UI-004 日本語の変換中は口を呼ばない。変換を確定したら 300 ミリ秒で 1 回（確定した字で）", async ({
@@ -205,12 +214,52 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
         : { status: 200, body: { data: WS_A } };
     await box(page).pressSequentially("ハル", { delay: 0 });
     await page.clock.runFor(300);
-    const retry = page.getByRole("button", { name: "もう一度", exact: false }).first();
+    const failed = page.locator('[data-code="E-PAGE-007"]');
+    await stepUntil(page, async () => (await failed.count()) === 1);
+    await expect(failed).toBeVisible();
+    const retry = page.getByRole("button", { name: "もう一度", exact: true });
     await expect(retry).toBeVisible();
     fail = false;
     await retry.click();
-    await expect(rows(page)).toHaveCount(8);
+    await stepUntil(page, async () => (await rows(page).count()) === 8);
     await expect(box(page)).toHaveValue("ハル");
     expect(new URL(page.url()).searchParams.get("q")).toBe("ハル");
+  });
+
+  test("K1398-UI-013 打って 300 ミリ秒たつ前に札「気にかける」を押す：待ちが終わると URL は view=attention&q=ミナト・札は押した印のまま・最後の一覧の口は view=attention と q=ミナト", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await open(page, baseURL);
+    await box(page).pressSequentially("ミナト", { delay: 0 });
+    await page.clock.runFor(100);
+    await chip(page, "気にかける").click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe("attention");
+    await page.clock.runFor(200);
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("ミナト");
+    expect(new URL(page.url()).searchParams.get("view"), "札の絞りを消さない").toBe("attention");
+    await stepUntil(page, async () => (await chip(page, "気にかける").getAttribute("aria-pressed")) === "true");
+    await expect(chip(page, "気にかける")).toHaveAttribute("aria-pressed", "true");
+    await expect(box(page)).toHaveValue("ミナト");
+    await expect.poll(() => m.listQueries.at(-1)?.get("q")).toBe("ミナト");
+    await expect.poll(() => m.listQueries.at(-1)?.get("view")).toBe("attention");
+  });
+
+  test("K1398-UI-014 変換中の Enter（isComposing）では渡さない：時計を進めずに呼ばず、1 秒たっても呼ばない", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await open(page, baseURL);
+    const before = listCalls(m).length;
+    await box(page).focus();
+    await box(page).evaluate((el) => el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+    await box(page).pressSequentially("すずき", { delay: 0 });
+    await box(page).evaluate((el) =>
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true })),
+    );
+    await expect.poll(() => listCalls(m).length, { message: "変換中の Enter で渡さない" }).toBe(before);
+    await page.clock.runFor(1_000);
+    await expect.poll(() => listCalls(m).length, { message: "変換中は待ちも始めない" }).toBe(before);
+    expect(new URL(page.url()).searchParams.has("q")).toBe(false);
   });
 });

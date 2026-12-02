@@ -13,6 +13,21 @@ import { BrandLoading, Loading } from "@/components/k/states";
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 const BAR = /class="k-skel-bar"/g;
+// 積み石（BrandLoading）のまま残すファイル（外枠の無い入口の箱 6・ゲストのポータル 2・探す箱・鈴の箱・見本・下絵）。外枠の中の頁は 1 つも入らない
+const BRAND_FILES = [
+  "app/(dev)/dev/k/states/states.tsx",
+  "app/(dev)/dev/mock/f11/render-cu-rq.tsx",
+  "features/F1/consent-terms/consent-terms.tsx",
+  "features/F1/help/help-view.tsx",
+  "features/F1/sign-up/auth-loading.tsx",
+  "features/F1/sign-up/signup-form.tsx",
+  "features/F1/sign-up/signup-waiting.tsx",
+  "features/F1/verify-email/verify-link.tsx",
+  "features/F11/portal/home.tsx",
+  "features/F11/requests/requests-page.tsx",
+  "features/F7/notice/notice-body.tsx",
+  "features/F7/search/search-panel.tsx",
+].sort();
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -83,7 +98,7 @@ describe("K-1401 読み込み中の棒", () => {
     expect(later).not.toContain("読み込んでいます…");
   });
 
-  it("K1401-SK-007 Loading に delayMs を渡す所が本番のコードと下絵に 1 つも無い（待ちは BrandLoading だけ）。BrandLoading を使うのは入口の箱・ゲストのポータル・探す箱・鈴の箱・見本だけ", () => {
+  it("K1401-SK-007 Loading に delayMs を渡す所が本番のコードと下絵に 1 つも無い（待ちは BrandLoading だけ）。BrandLoading を使うファイルは入口の箱・ゲストのポータル・探す箱・鈴の箱・見本・下絵の 12 ファイルとちょうど同じで、その 12 ファイルに共通の Loading は残っていない", () => {
     const files = sources(join(WEB, "app")).concat(sources(join(WEB, "features")), sources(join(WEB, "components")));
     expect(files.length, "読んだファイル").toBeGreaterThan(300);
     const bad = files
@@ -93,24 +108,30 @@ describe("K-1401 読み込み中の棒", () => {
     const brand = files
       .filter((f) => /<BrandLoading\b/.test(readFileSync(f, "utf8")))
       .map((f) => relative(WEB, f))
+      .filter((f) => f !== "components/k/states.tsx")
       .sort();
-    const allowed = [
-      /^features\/F1\//,
-      /^features\/F11\//,
-      /^features\/F7\/search\/search-panel\.tsx$/,
-      /^features\/F7\/notice\/notice-body\.tsx$/,
-      /^app\/\(dev\)\/dev\/k\/states\/states\.tsx$/,
-      /^app\/\(dev\)\/dev\/mock\/f11\//,
-      /^components\/k\/states\.tsx$/,
-    ];
-    expect(brand.filter((f) => !allowed.some((re) => re.test(f)))).toEqual([]);
-    expect(brand.length, "入口の箱と探す箱は積み石のまま").toBeGreaterThanOrEqual(8);
+    expect(brand).toEqual(BRAND_FILES);
+    const left = BRAND_FILES.filter((f) => /<Loading\b/.test(readFileSync(join(WEB, f), "utf8")));
+    expect(left, "積み石のまま残すファイルに共通の Loading が残っている").toEqual([]);
   });
 
-  it("K1401-SK-008 棒の CSS：値はトークンだけ（生の色と px が無い）・明滅は opacity だけ・動きを減らす設定で止める", () => {
+  it("K1401-SK-008 棒の CSS：値はトークンだけ（生の色と px が無い・割合は 100% だけで、棒の長さ 70%・45% は部品のトークン --k-c-skel-bar-wide-width・--k-c-skel-bar-half-width を読む）・design-gate.json の部品に skel-bar-wide・skel-bar-half のセレクタ・明滅は opacity だけ・動きを減らす設定で止める", () => {
     const css = readFileSync(join(WEB, "components/k/skeleton.css"), "utf8");
+    const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
-    expect(css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\b\d+px\b/);
+    expect(plain).not.toMatch(/\b\d+px\b/);
+    const values = [...plain.replace(/@keyframes[^{]*\{[\s\S]*?\n\}/g, "").matchAll(/:\s*([^;{}]+);/g)].map(
+      (m) => m[1]!,
+    );
+    expect(values.length, "読んだ値").toBeGreaterThan(10);
+    expect(values.flatMap((v) => v.match(/\d*\.?\d+%/g) ?? []).filter((p) => p !== "100%")).toEqual([]);
+    expect(plain).toMatch(/\.k-skel-bar\[data-w="wide"\]\s*\{[^}]*width:\s*var\(--k-c-skel-bar-wide-width\)/);
+    expect(plain).toMatch(/\.k-skel-bar\[data-w="half"\]\s*\{[^}]*width:\s*var\(--k-c-skel-bar-half-width\)/);
+    const gate = JSON.parse(readFileSync(join(WEB, "../../design-gate.json"), "utf8")) as {
+      component_selectors: Record<string, unknown>;
+    };
+    expect(gate.component_selectors["skel-bar-wide"]).toBe('.k-skel-bar[data-w="wide"]');
+    expect(gate.component_selectors["skel-bar-half"]).toBe('.k-skel-bar[data-w="half"]');
     const kf = /@keyframes k-skel-pulse\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
     expect(kf).toMatch(/opacity/);
     expect(kf).not.toMatch(/transform|width|height|top|left|margin/);

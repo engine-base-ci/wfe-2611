@@ -108,25 +108,21 @@ test("K224-UI-013 「下書きのまま閉じる」：作る面が閉じて /tic
   expect(m.draftDeletes).toBe(0);
 });
 
-test("K224-UI-014 書きかけの読み込み：帯はすぐ出る・文は 2 秒では出ず 3 秒を過ぎると出る（3 秒たっても終わらないときだけ・D-144.8）・読み終えるまで欄を出さない", async ({
+test("K224-UI-014 書きかけの読み込み（K-1401 で D-144.8 の 3 秒を改めた）：帯はすぐ出る・本文は時計を進めずに棒と読み上げ「書きかけを読み込んでいます…」・積み石は出ない・題名の欄はまだ無い・答えると欄が出て棒と読み上げが消える", async ({
   page,
 }) => {
   const slow = gate();
-  // 時刻を決めて入れ、開く前からその時刻で止める（画面の今の時刻を読んでから止めると、読んだ後に進んだ分で「過去へは止められない」になる）。
-  //   止めたまま開くので、読み込みの文の 3 秒の時計は試験が進めた分だけ進む
-  const t0 = new Date("2026-11-16T10:00:00+09:00");
-  await page.clock.install({ time: t0 });
-  await page.clock.pauseAt(t0);
   await mockCreate(page, { holdDrafts: slow.wait });
   await openCreate(page);
+  const wrap = page.locator(".k-create-wrap");
   await expect(page.locator("header.k-page-head h1")).toHaveText("チケットを作る");
   await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveCount(0);
-  await page.clock.runFor(2000);
-  await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
-  await page.clock.runFor(1100);
-  await expect(page.getByText("書きかけを読み込んでいます…")).toBeVisible();
+  await expect(wrap.locator(".k-page-loading-body .k-skel-bar").first()).toBeVisible();
+  await expect(wrap.getByRole("status")).toHaveText("書きかけを読み込んでいます…");
+  await expect(wrap.locator(".k-brand-loading")).toHaveCount(0);
   slow.open();
   await loaded(page);
+  await expect(wrap.locator(".k-page-loading-body")).toHaveCount(0);
   await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
 });
 

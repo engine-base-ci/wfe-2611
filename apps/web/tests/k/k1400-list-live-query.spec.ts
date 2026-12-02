@@ -2,11 +2,28 @@
 //   正の絵：/dev/mock/v104-loading/v104-list-live。口は list-mock.ts が網の手前で差し替える。行 ID は 11_tickets/K-1400.md の表と 1 対 1。
 //   時計は一覧が出た後に止め、時間は runFor だけで進める。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gate, item, items, mockList, ok, open, rowsOf, type ListMock } from "./list-mock";
+import { mockMine } from "./f7-list-mock";
 
 const box = (page: Page) => page.getByRole("textbox", { name: "題名か番号で絞る" });
-const panel = (page: Page) => page.locator(".k-list-panel");
+/** 答えの表の箱（ListTable の .k-list-scroll）。待つ間の印はここだけに付け、表の上の道具・札は薄くしない */
+const scroll = (page: Page) => page.locator(".k-list-panel .k-list-scroll");
+const opacity = (loc: Locator) => loc.evaluate((el) => Number(getComputedStyle(el).opacity));
+
+/** 待つ間：前の 3 行を出したまま、表の箱に aria-busy="true" と data-stale="" で薄い */
+async function expectWaiting(page: Page): Promise<void> {
+  await expect(scroll(page)).toHaveAttribute("aria-busy", "true");
+  await expect(scroll(page)).toHaveAttribute("data-stale", "");
+  await expect(rowsOf(page)).toHaveCount(3);
+  expect(await opacity(scroll(page)), "待つ間は薄い").toBeLessThan(1);
+}
+/** 答えが来た後：印は属性ごと消え（"false" の字でも残さない）、不透明度は 1 */
+async function expectSettled(page: Page): Promise<void> {
+  await expect(scroll(page)).not.toHaveAttribute("aria-busy");
+  await expect(scroll(page)).not.toHaveAttribute("data-stale");
+  await expect.poll(() => opacity(scroll(page))).toBe(1);
+}
 const qOf = (m: ListMock) => m.listCalls.at(-1)?.get("q") ?? "";
 
 async function start(page: Page): Promise<void> {
@@ -61,7 +78,7 @@ test("K1400-UI-003 言葉の欄：Enter は待ちを飛ばしてすぐ 1 回。�
   await expect(rowsOf(page)).toHaveCount(3);
 });
 
-test("K1400-UI-004 新しい字の答えを待つ間：前の 3 行は出したまま・一覧の箱（.k-list-panel）は aria-busy=true と data-stale で薄い。答えが来たら 1 行で印は消える", async ({
+test("K1400-UI-004 新しい字の答えを待つ間：前の 3 行は出したまま・表の箱（.k-list-scroll）は aria-busy=true と data-stale で薄い・表の上の道具は薄くしない。答えが来たら 1 行で印は属性ごと消え、不透明度は 1", async ({
   page,
 }) => {
   const g = gate();
@@ -74,15 +91,12 @@ test("K1400-UI-004 新しい字の答えを待つ間：前の 3 行は出した�
   await start(page);
   await box(page).pressSequentially("請求", { delay: 0 });
   await page.clock.runFor(300);
-  await expect(panel(page)).toHaveAttribute("aria-busy", "true");
-  await expect(panel(page)).toHaveAttribute("data-stale", "");
-  await expect(rowsOf(page)).toHaveCount(3);
-  const op = await panel(page).evaluate((el) => Number(getComputedStyle(el).opacity));
-  expect(op, "待つ間は薄い").toBeLessThan(1);
+  await expectWaiting(page);
+  const tools = page.getByRole("group", { name: "一覧の道具", exact: true });
+  expect(await opacity(tools), "表の上の道具は薄くしない").toBe(1);
   g.open();
   await expect(rowsOf(page)).toHaveCount(1);
-  await expect(panel(page)).not.toHaveAttribute("aria-busy", "true");
-  await expect(panel(page)).not.toHaveAttribute("data-stale", "");
+  await expectSettled(page);
 });
 
 test("K1400-UI-005 前後の空白は落として渡し、欄は 100 字まで（101 字目からは入らない）", async ({ page }) => {
@@ -93,4 +107,52 @@ test("K1400-UI-005 前後の空白は落として渡し、欄は 100 字まで�
   await expect.poll(() => qOf(m)).toBe("請求");
   await box(page).fill("あ".repeat(120));
   await expect(box(page)).toHaveValue("あ".repeat(100));
+});
+
+test("K1400-UI-006 状態の札（作業中）を押して答えを待つ間も、表の箱に同じ印（前の 3 行・aria-busy・data-stale・薄い）。札の箱は薄くしない。答えで 1 行・印は消える", async ({
+  page,
+}) => {
+  const g = gate();
+  await mockMine(page, {
+    rows: async (q) => {
+      if (q.get("stage_id")) await g.wait;
+      return q.get("stage_id") ? [item(2)] : items(3);
+    },
+  });
+  await open(page, "/tickets?view=all");
+  await expect(rowsOf(page)).toHaveCount(3);
+  const search = page.getByRole("region", { name: "検索条件", exact: true });
+  await search
+    .getByRole("group", { name: "状態", exact: true })
+    .getByRole("button", { name: "作業中", exact: true })
+    .click();
+  await expectWaiting(page);
+  expect(await opacity(search), "押した札の箱は薄くしない").toBe(1);
+  g.open();
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expectSettled(page);
+});
+
+test("K1400-UI-007 自分に関わるもの（view=mine）で数の札「期限切れ」を押して答えを待つ間も、表の箱に同じ印。絞りの札の箱は薄くしない。答えで 1 行・印は消える", async ({
+  page,
+}) => {
+  const g = gate();
+  await mockMine(page, {
+    rows: async (q) => {
+      if (q.get("overdue") === "true") await g.wait;
+      return q.get("overdue") === "true" ? [item(1, { due_on: "2026-01-05", overdue: true })] : items(3);
+    },
+  });
+  await open(page, "/tickets");
+  await expect(rowsOf(page)).toHaveCount(3);
+  await page
+    .getByRole("group", { name: "数の札", exact: true })
+    .getByRole("button", { name: /^期限切れ\s*\d*$/ })
+    .click();
+  await expectWaiting(page);
+  const chips = page.getByRole("group", { name: "絞りの札", exact: true });
+  expect(await opacity(chips), "絞りの札の箱は薄くしない").toBe(1);
+  g.open();
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expectSettled(page);
 });
