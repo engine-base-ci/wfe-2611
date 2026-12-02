@@ -153,12 +153,13 @@ test("K1408-UI-008 担当者を選ぶ・ハイフンの種類と空白：「suzu
 });
 
 // ---------------------------------------------------------------- 字の検査（ブラウザなし）
-test("K1408-SRC-001 そろえは 1 つ：4 つのファイルは lib/fold-for-search の matchesSearch を import して呼び、自前の fold（const／function fold）・空白を詰めて比べる形・handover の matchesQuery・自前の normalize／toLowerCase を持たない（use-group-add.ts の normalize は cleanCode の 1 行だけ）。mention.ts は fold を書き出さない", () => {
+test("K1408-SRC-001 そろえは 1 つ：5 つのファイル（AI と話す欄の @ の候補 components/ai/composer.tsx を含む）は lib/fold-for-search の matchesSearch を import して呼び、自前の fold（const／function fold）・空白を詰めて比べる形・handover の matchesQuery・自前の normalize／toLowerCase を持たない（use-group-add.ts の normalize は cleanCode の 1 行だけ）。mention.ts は fold を書き出さない", () => {
   const files = [
     "features/F4/create-ticket/notify-picker.tsx",
     "features/F6/thread/mention.ts",
     "features/F8/handover/views.tsx",
     "features/F10/members/use-group-add.ts",
+    "components/ai/composer.tsx",
   ];
   const bad: string[] = [];
   for (const f of files) {
