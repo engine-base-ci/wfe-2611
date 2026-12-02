@@ -220,13 +220,14 @@ test("K599-UI-001 外枠（/tickets・幅 1440）は区画が本物になるま�
 
 const doing: Band = { stage: "doing", approval: null, can_delegate: true };
 
-test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の「期限を変える」と題名の行の「ほかの操作」が在る。それぞれの区画の READY が false のあいだは押せない形（aria-disabled）・押しても小窓もメニューも開かない。F7 の新しい口を呼ばない", async ({
+test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の日付の欄（K-1455 の DateField）と題名の行の「ほかの操作」が在る。それぞれの区画の READY が false のあいだは押せない形（aria-disabled）・押しても小窓もメニューも開かない。F7 の新しい口を呼ばない", async ({
   page,
 }) => {
   const hits = watch(page);
   await mockApi(page, doing);
   await openTicket(page, 1440);
-  const due = page.getByRole("button", { name: "期限を変える", exact: true });
+  // K-1455（v1.0.4）：期限の入口は button「期限を変える」から属性の「期限」の行の日付の欄（.k-datefield-trigger）に替わった
+  const due = page.locator('section.k-props .k-prop-row[data-prop="due"] .k-datefield-trigger');
   const more = page.getByRole("button", { name: "ほかの操作", exact: true });
   await expect(due).toBeVisible();
   await expect(more).toBeVisible();
