@@ -11,6 +11,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { API, admin, loginAs } from "../_lib/api";
+import { kPick } from "../_lib/kselect";
 import { AI, ticketState, workOf, type Job, type PcWork } from "../_lib/f5-flow";
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
@@ -40,13 +41,16 @@ const SECTIONS = {
 } as const;
 
 // ---------------------------------------------------------------- 道具（この試験の中だけ）
-// K-1454（v1.0.4）：段の札は題名の下の属性の「状態」の行へ移った（メニューは前のまま）
+// K-1454（v1.0.4）：段の札は題名の下の属性の「状態」の行へ移った。
+//   K-1455（v1.0.4・下絵 v104-notion-prop-stage）：書ける人の段は選ぶ欄 KSelect（combobox「状態」・道具は K-1435 の tests/_lib/kselect.ts）。鍵の札は前のまま
 const meta = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="stage"]');
-const stageBtn = (page: Page) => meta(page).getByRole("button", { name: /^状態：/ });
-const stagePart = (page: Page) => meta(page).locator('[data-part="stage"]');
+const stageBtn = (page: Page) => meta(page).getByRole("combobox", { name: "状態", exact: true });
+/** 段の字：選ぶ欄の引き金か、鍵の札・字の札 */
+const stagePart = (page: Page) => meta(page).locator('.k-kselect-trigger, [data-part="stage"]');
 const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
 const tab = (page: Page, name: RegExp) =>
   panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name });
+/** 書く欄の「状態 ▾」のメニューの項目（書く欄の部品は前のまま） */
 const stageItem = (page: Page, key: string) =>
   page.getByRole("menuitem").filter({ has: page.locator(`.k-detail-stage[data-stage="${key}"]`) });
 const composer = (page: Page) => panel(page).getByRole("textbox", { name: "書き込み", exact: true });
@@ -140,8 +144,7 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
   test("K399-T1-001 自分のチケット（未着手）を段の札で作業中にする：札は「作業中」・DB の段は doing・やり取りに段の変更の 1 行（kind change が 1 つ）", async () => {
     await openTicket(page, t, title);
     await expect(stagePart(page)).toHaveText("未着手");
-    await stageBtn(page).click();
-    await stageItem(page, "doing").click();
+    await kPick(page, stageBtn(page), "作業中");
     await expect(stagePart(page)).toHaveText("作業中");
     expect((await ticketState(t)).stage).toBe("doing");
     // K-1465：口で作ったチケットには作成の行（欄 created）が 1 つある。段の行だけを数える
@@ -280,15 +283,14 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     expect((await ticketState(t)).stage).toBe("doing");
   });
 
-  test("K399-T1-005 段のメニューの「完了 確かめて完了にする…」から完了の小窓で終える：札は「完了」・題名の下に「完了しました（…）」・DB は done で completed_by が本人", async () => {
+  test("K399-T1-005 段の選ぶ欄の「完了」を選んだ後に開く完了の小窓で終える：札は「完了」・題名の下に「完了しました（…）」・DB は done で completed_by が本人", async () => {
     // 準備：確かめる物が 0 件なら完了の小窓は出さない（K-572・K-703 の決まり）ので、確認項目を 1 件足してから開き直す
     await admin(
       "insert into test_specs (tenant_id, ticket_id, check_kind, title, created_by, updated_by) select tenant_id, id, 'human', $2, $3, $3 from tickets where id = $1",
       [t, "宛名が経理部 山田様になっている", me.memberId],
     );
     await openTicket(page, t, title);
-    await stageBtn(page).click();
-    await page.getByRole("menuitem").filter({ hasText: "確かめて完了にする" }).click();
+    await kPick(page, stageBtn(page), "完了");
     const dlg = page.getByRole("dialog", { name: "完了にする" });
     await expect(dlg).toBeVisible();
     // 小窓はチェックの無い物を知らせ、「このまま完了にする」で終える（K-455・K-572 の小窓の形。チェックの箱は置かない）
