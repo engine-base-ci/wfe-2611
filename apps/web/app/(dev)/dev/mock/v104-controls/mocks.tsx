@@ -13,10 +13,11 @@ import { PrioritiesMock } from "./priorities";
 import { KSelectDemo } from "../../k/kselect/demo";
 import { MockView as F7View } from "../f7/mocks";
 import { MockView as F8View } from "../f8/mocks";
+import { renderAccount } from "../f10/render-account";
 
 export interface MockEntry {
   id: string;
-  screen: "tickets" | "members" | "masters";
+  screen: "tickets" | "members" | "masters" | "account";
   label: string;
   ticket: string;
   leaf: string;
@@ -53,6 +54,8 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "gantt-filter", screen: "tickets", label: "ガントの上にも同じ検索条件の帯（R8）", ticket: "K-1448", leaf: "K-1448" },
   { id: "people-colors", screen: "tickets", label: "人の色：外枠の自分の丸と一覧の担当者の丸（同じ人は同じ色・personTone）", ticket: "K-1438", leaf: "K-1438" },
   { id: "tone-tags", screen: "tickets", label: "状態・種別の札の色：一覧の札（色の段の決めは tone.ts の 1 か所）", ticket: "K-1439", leaf: "K-1439" },
+  { id: "people-handover", screen: "tickets", label: "人の色：詳細の担当者の丸と、相手を選ぶ小窓の人の丸（personTone・同じ人は同じ色）", ticket: "K-1486", leaf: "K-1486" },
+  { id: "people-account", screen: "account", label: "人の色：自分の設定の顔の丸（文字のとき・personTone）", ticket: "K-1487", leaf: "K-1487" },
   { id: "kselect-parts", screen: "tickets", label: "選ぶ欄の部品 KSelect の見本（1 つ・複数・探す・押せない・前の Select の形）（R3）", ticket: "K-1435", leaf: "K-1435" },
   { id: "select-legacy", screen: "tickets", label: "前の選ぶ部品 Select が KSelect と同じ見た目になった形（R3）", ticket: "K-1441", leaf: "K-1441" },
   { id: "saved-picks", screen: "tickets", label: "条件を組む・表示設定の選ぶ欄が KSelect になった形（R3）", ticket: "K-1444", leaf: "K-1444" },
@@ -107,6 +110,8 @@ const RENDER: Readonly<Record<string, (theme: Theme) => ReactNode>> = {
   "select-legacy": () => <KSelectDemo />,
   "saved-picks": (t) => <F7View id="f7-filter-advanced" theme={t} />,
   "raw-picks": (t) => <F8View id="inv-dialog" theme={t} />,
+  "people-handover": (t) => <F8View id="f8-pick" theme={t} />,
+  "people-account": (t) => renderAccount("me-profile", t),
 };
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
