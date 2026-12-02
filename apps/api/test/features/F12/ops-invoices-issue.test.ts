@@ -15,6 +15,7 @@ import {
   type Who,
   type World,
 } from "./billing-ops.harness.js";
+import { jstDay } from "../../jst-clock.js";
 
 let t: BillingOps;
 let money: Who;
@@ -234,7 +235,7 @@ describe("K-981 出す", () => {
 
   it("K981-API-011 締めていない月：日本の今月と来月は、下書きも出すも 409 E-BILL-002 で欄も details も無く、何も書かない", async () => {
     const w = await paying("今月", "team");
-    const now = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date()).slice(0, 7);
+    const now = jstDay().slice(0, 7);
     const [y, m] = now.split("-").map(Number) as [number, number];
     const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
     for (const [month, dry] of [

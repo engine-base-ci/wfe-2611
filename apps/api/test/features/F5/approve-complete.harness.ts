@@ -35,6 +35,7 @@ import { delegateHooks } from "../../../src/features/F5/delegate/index.js";
 import { approveHooks } from "../../../src/features/F5/approve-complete/index.js";
 import { joinOnCreate, makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 import { pairMemberForTest } from "../../bridge_pair.js";
+import { jstDay } from "../../jst-clock.js";
 
 // ---- 決めた文と言葉（K-63.md・errors.json に足す）----
 export const CHECK_NONE = "検査なし（まだ流していません）"; // 骨格の間の印（D-128.138）
@@ -388,8 +389,7 @@ export async function snapshot(t: Ticket) {
     ]),
   };
 }
-export const jstDate = (days: number) =>
-  new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+export const jstDate = (days: number) => jstDay(days);
 
 /** この試験の中だけ ticket_writable を「この題名のチケットなら例外」に作り替え、終わったら元の定義に戻す */
 export const breakWritable = async <T>(title: string, body: () => Promise<T>): Promise<T> => {

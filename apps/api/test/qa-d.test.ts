@@ -21,6 +21,7 @@ import type { Hook } from "../src/contract/deps.js";
 import { makeHarness, type Harness } from "./harness.js";
 import { agreeCurrentTerms } from "./_pending.js";
 import { ticketHooks } from "../src/hooks/tickets.js";
+import { jstDay } from "./jst-clock.js";
 
 const DB_URL = process.env["DATABASE_URL"]!;
 const APP_URL = DB_URL.replace(/\/\/[^@]*@/, "//kaname_app:kaname_app@");
@@ -1511,7 +1512,7 @@ describe("G-14 口座状態の波及（本物の認証のセッション）", ()
           kind_id: kind,
           title: `G-14 ${task} ${++probeSeq}`,
           assignee_member_id: m,
-          due_on: new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10),
+          due_on: jstDay(3),
           body: {
             doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "権限の確かめ" }] }] },
           },

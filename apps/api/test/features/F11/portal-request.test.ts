@@ -39,6 +39,7 @@ import {
   type P,
   type World,
 } from "./portal-world.js";
+import { jstDay } from "../../jst-clock.js";
 
 let f: Fixture;
 beforeAll(async () => {
@@ -151,8 +152,8 @@ describe("K-907 依頼を出す（createPortalRequest）", () => {
   it("K907-API-004 いつまでに：null と今日は通る・今日より前の日は 422（欄 due_on）で何も作らない", async () => {
     const w = await world(f, "004");
     const a = await guest(f, w, "山田", w.gA);
-    const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() + 9 * 3600_000 - 86_400_000).toISOString().slice(0, 10);
+    const today = jstDay();
+    const yesterday = jstDay(-1);
     expect((await post(a, { ...ok, due_on: null })).status).toBe(201);
     expect((await post(a, { ...ok, body: "今日までに", due_on: today })).status).toBe(201);
     const r = await post(a, { ...ok, body: "きのう", due_on: yesterday });

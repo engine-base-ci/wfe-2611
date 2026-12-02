@@ -39,6 +39,7 @@ import { withTenant } from "@kaname/db/context";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 let f: Fixture;
 const HOOKS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "hooks");
@@ -64,7 +65,7 @@ const sorted = (o: object): string[] => Object.keys(o).sort();
 const bare = (j: Json): void => {
   for (const k of ["field", "details", "detail"]) expect(Object.keys(j), `${k} を付けない`).not.toContain(k);
 };
-const jst = (days = 0): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0): string => jstDay(days);
 
 interface World {
   tenantId: string;

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import type { Person } from "../fixture.js";
 import { data, json, makeKit, type Kit } from "./delegate-kit.js";
+import { jstDay } from "../../jst-clock.js";
 
 const HOOKS_DIR = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..", "src", "hooks");
 const MERGED_NOTE = "作る時の会話を、ここに時間の順にまとめました";
@@ -24,7 +25,7 @@ afterAll(async () => {
   await k?.close();
 });
 
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const person = (name: string) => k.f.person(k.T.tenantId, k.T.rootScope, { name, ticketAbility: "edit" });
 async function ticket(creator: Person): Promise<string> {
   const r = await k.q<{ id: string }>(

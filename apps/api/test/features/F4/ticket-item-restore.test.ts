@@ -14,10 +14,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { KanameError } from "@kaname/errors";
 import { setupBody, type Json, type Person, type World } from "./ticket-body.harness.js";
+import { jstDay } from "../../jst-clock.js";
 
 const h = setupBody(["ticket-item-restore", "ticket-versions", "ticket-update"]);
 const f = () => h.f;
-const day = (n: number) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
+const day = (n: number) => jstDay(n);
 type Change = Record<string, unknown>;
 const WHY = {
   past: "期限は今日より前の日には戻せません",

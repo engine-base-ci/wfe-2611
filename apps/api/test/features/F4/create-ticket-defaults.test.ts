@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { TITLE_MAX } from "../../../src/features/F4/create-ticket/input.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 /** 会社の項目の値の確かめの断りの番号（409・欄なし）。K-564 の `app.ticket_fields_set(p_ticket, p, true)` が返す番号と同じ（値を書くのは同じ関数 1 つ・K-437 は呼ぶだけ） */
 const FLD = { notInKind: "E-FLD-001", option: "E-FLD-002", type: "E-FLD-003", required: "E-FLD-004" } as const;
@@ -33,7 +34,7 @@ let otherTask: { id: string };
 
 type J = Record<string, unknown> & { data?: Record<string, unknown> };
 const json = async (r: Response) => (await r.json()) as J;
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const para = (...t: string[]) => ({
   type: "doc",
   content: t.map((x) => ({ type: "paragraph", content: [{ type: "text", text: x }] })),

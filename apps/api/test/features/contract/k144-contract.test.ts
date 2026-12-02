@@ -27,6 +27,7 @@ import { late, readK144Leaves } from "./k144-leaves.js"; // K-378：葉が足す
 import { ALL_CAPS, OPS_TENANT } from "../F12/ops-ws.harness.js"; // 統合の直し：運営の口の uuid の行を運営の人で叩く
 
 let f: Fixture;
+import { jstDay } from "../../jst-clock.js";
 let T: { tenantId: string; rootScope: string };
 let writer: Person;
 let mate: Person;
@@ -125,7 +126,7 @@ const setRelease = (dir: string, base = "") => {
 };
 
 // チケットを作る（K-60）の小さな手順
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const ticketBody = (extra: Record<string, unknown> = {}) => ({
   scope_id: T.rootScope,
   kind_id: task.id,

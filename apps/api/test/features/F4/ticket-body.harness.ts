@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, vi } from "vitest";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 const HOOKS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "hooks");
 
@@ -186,7 +187,7 @@ export function setupBody(files: readonly string[]): BodyHarness {
       return { tenantId: c.tenantId, rootScope: c.rootScope, kindId, writer, assignee, viewer, outsider };
     },
     ticket: async (w, o = {}) => {
-      const jst = new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
+      const jst = jstDay(3);
       const stage = await one(
         "select id from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null",
         [w.tenantId],

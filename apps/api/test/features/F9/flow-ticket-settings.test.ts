@@ -10,6 +10,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSettings, type Json, type Settings, type World } from "./settings.harness.js";
+import { jstDay } from "../../jst-clock.js";
 
 const HOOKS = [
   "ticket-kinds-write",
@@ -19,7 +20,7 @@ const HOOKS = [
   "ticket-fields-edit",
   "ticket-update",
 ] as const;
-const jst = (days = 0): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0): string => jstDay(days);
 const DOC = (head: string, body = "ここに書く") => ({
   type: "doc",
   content: [

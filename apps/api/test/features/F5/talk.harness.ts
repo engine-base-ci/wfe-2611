@@ -11,6 +11,7 @@ import { afterAll, beforeAll, vi } from "vitest";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { pairMemberForTest } from "../../bridge_pair.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 const HOOKS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "hooks");
 
@@ -163,7 +164,7 @@ export function setupTalk(files: string[], ops: string[] = []): TalkHarness {
     ticket: async (w, o = {}) => {
       seq += 1;
       const title = o.title ?? `請求書を送る ${seq}`;
-      const jst = new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
+      const jst = jstDay(3);
       const stage = await one("select id from ticket_stages where tenant_id = $1 and key = $2 and deleted_at is null", [
         w.tenantId,
         o.stage ?? "doing",

@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { checkCreate, TITLE_MAX, todayJst } from "../../../src/features/F4/create-ticket/input.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 let f: Fixture;
 let T: { tenantId: string; rootScope: string };
@@ -21,7 +22,7 @@ let task: { id: string };
 let issue: { id: string };
 
 const json = async (r: Response) => (await r.json()) as Record<string, unknown> & { data?: Record<string, unknown> };
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const para = (t: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] });
 const body = (extra: Record<string, unknown> = {}) => ({
   scope_id: T.rootScope,

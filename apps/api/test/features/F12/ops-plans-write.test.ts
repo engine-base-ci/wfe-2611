@@ -7,6 +7,7 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import type { Person } from "../fixture.js";
 import { PROPOSAL_KEYS, PROPOSALS, startOpsPlans, type OpsPlans, type PlanKey } from "./ops-plans.harness.js";
+import { jstDay } from "../../jst-clock.js";
 
 let t: OpsPlans;
 let me: Person;
@@ -85,7 +86,7 @@ describe("K-988 作る", () => {
 
   it("K988-API-014 時間の流れ：new_from に昨日（日本）の日を送っても 201 で、送った日のまま残す（読むときに「決めた時から新しく入る人」と読む・K-989・K-1017）", async () => {
     await closeOpen("free");
-    const y = new Date(Date.now() + 9 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
+    const y = jstDay(-1);
     const r = await create(me, await body("free", { new_from: y }));
     expect(r.status, await r.clone().text()).toBe(201);
     expect((await data(r))["new_from"]).toBe(y);

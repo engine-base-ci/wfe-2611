@@ -22,6 +22,7 @@ import { withDevice } from "../../../src/middleware/tenant.js";
 import type { Hook } from "../../../src/contract/deps.js";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { afterClose, makeFixture, nextIp, type Fixture } from "../fixture.js";
+import { jstDay as clockDay } from "../../jst-clock.js";
 
 const HOOKS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "hooks");
 const OPS_TENANT = "00000000-0000-4000-8000-000000000001";
@@ -100,8 +101,7 @@ export interface Billing {
 }
 
 /** 日本の暦の日（YYYY-MM-DD）。offsetDays だけずらす */
-export const jstDay = (offsetDays = 0): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(Date.now() + offsetDays * 86_400_000));
+export const jstDay = (offsetDays = 0): string => clockDay(offsetDays);
 /** 日本の暦の今月（YYYY-MM）から months だけずらした月 */
 export const jstMonth = (months = 0): string => {
   const [y, m] = jstDay().split("-").map(Number) as [number, number];

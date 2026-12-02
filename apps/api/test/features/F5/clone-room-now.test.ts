@@ -6,12 +6,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { setupCloneRoom, type Json, type World } from "./clone-room.harness.js";
+import { clockNow } from "../../jst-clock.js";
 
 const h = setupCloneRoom();
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const NOW_KEYS = ["current", "next", "pc", "stopped", "waiting_approvals"];
 const ME_KEYS = ["full_name", "name", "pc", "since"];
-const jst = (d = new Date()): string => new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+const jst = (d = new Date(clockNow())): string => new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
 
 const now = async (w: World, who = w.me): Promise<Record<string, unknown>> => {
   const r = await h.call(who, "GET", "/clones/me/now");

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 export let f: Fixture;
 export let T: { tenantId: string; rootScope: string };
@@ -27,7 +28,7 @@ export const noFields = (j: Row, label = ""): void => {
   for (const k of ["field", "details", "detail"]) expect(k in j, `${label} ${k}`).toBe(false);
 };
 export const json = async (r: Response) => (await r.json()) as Row & { data?: Row };
-export const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+export const jst = (days = 0) => jstDay(days);
 
 const text = (t: string) => ({ type: "text", text: t });
 export const para = (t: string) => ({ type: "paragraph", content: [text(t)] });
