@@ -201,7 +201,7 @@ test("K1434-UI-001 33 状態を幅 375・1440 で開く：どれも 200 で描�
 
 // ---- 札と丸の形 ----
 
-test("K1434-UI-002 色の札（members-roles の自分の行の役割「管理者」）：data-f7-tone は indigo、地は淡い面（--k-f7-tone-soft）・字は淡い面の上の字（--k-f7-tone-ink）、角丸は高さの半分以上、左右の余白 10・8・字 12px・太さ 500、左の丸は 6×6 の濃い色（--k-f7-tone）", async ({
+test("K1434-UI-002 色の札（members-roles の自分の行の役割「管理者」）：data-f7-tone は indigo、地は淡い面（--k-f7-tone-soft）・字は淡い面の上の字（--k-f7-tone-ink）、角丸は高さの半分以上、左の余白 8・右の余白 10・字 12px・太さ 500、左の丸は 6×6 の濃い色（--k-f7-tone）", async ({
   page,
 }) => {
   await guard(page);
@@ -286,7 +286,7 @@ test("K1434-UI-003 メンバーの行の人の丸（members-roles）：招待中
   }
 });
 
-test("K1434-UI-004 人の札（create-notify の選んだ 3 人：佐藤 美咲・山田 花子・伊藤 亮）：札の data-f7-tone は personTone(sato・yamada-h・ito2)、地は淡い面、中の丸は 18×18 で頭文字、× は「<名前> を外す」で 18×18", async ({
+test("K1434-UI-004 人の札（create-notify の選んだ 3 人：佐藤 美咲・山田 花子・伊藤 亮）：札の data-f7-tone は personTone(sato・yamada-h・ito2)、地は淡い面、中の丸は 18×18 で頭文字、× は「<名前> を外す」で押す的 24×24（全体の押す的の最小と同じ）", async ({
   page,
 }) => {
   await guard(page);
@@ -309,7 +309,7 @@ test("K1434-UI-004 人の札（create-notify の選んだ 3 人：佐藤 美咲�
     ]);
     const x = tag.getByRole("button", { name: `${p.name} を外す` });
     expect(await x.evaluate((e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height])).toEqual([
-      18, 18,
+      24, 24,
     ]);
     const bg = await tag.evaluate((e) => getComputedStyle(e).backgroundColor);
     const soft = await tag.evaluate((e) => {
@@ -324,7 +324,7 @@ test("K1434-UI-004 人の札（create-notify の選んだ 3 人：佐藤 美咲�
   }
 });
 
-test("K1434-UI-005 人の札の × のホバー：触れる前は敷きが透明（不透明度 0）、ホバーで 0 より大きく 1 未満（人の色を薄く敷く）。押す的の大きさは 18 以上", async ({
+test("K1434-UI-005 人の札の × のホバー：触れる前は敷きが透明（不透明度 0）、ホバーで 0 より大きく 1 未満（人の色を薄く敷く）", async ({
   page,
 }) => {
   await guard(page);

@@ -28,9 +28,11 @@ export function Avatar({ id, name, size = "md" }: { id: string; name: string; si
 
 /** 選ぶ物の見え方 */
 export type Look =
-  | { kind: "stage"; name: string }
+  /** 状態：key（ticket_stages.key）を渡すと既定の鍵の決めが名前より勝つ（tone.ts の stageTone） */
+  | { kind: "stage"; name: string; key?: string | null }
   | { kind: "person"; id: string; name: string; sub?: string }
-  | { kind: "kind"; name: string }
+  /** 種別：color（マスタの色の値 #RRGGBB）を渡すと、既定の 4 つの名前に無い種別はその色の段（tone.ts の kindTone） */
+  | { kind: "kind"; name: string; color?: string | null }
   | { kind: "role"; name: string }
   /** 優先度：tone・dir を渡すとマスタの色と印（無ければ既定の高・中・低の決め） */
   | { kind: "priority"; key: string; name: string; tone?: Tone; dir?: PriorityDir }
@@ -44,9 +46,9 @@ const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as 
 export function Face({ look }: { look: Look }) {
   switch (look.kind) {
     case "stage":
-      return <Chip tone={stageTone(look.name)}>{look.name}</Chip>;
+      return <Chip tone={stageTone(look.name, look.key)}>{look.name}</Chip>;
     case "kind":
-      return <Chip tone={kindTone(look.name)}>{look.name}</Chip>;
+      return <Chip tone={kindTone(look.name, look.color)}>{look.name}</Chip>;
     case "role":
       return <Chip tone={roleTone(look.name)}>{look.name}</Chip>;
     case "priority": {

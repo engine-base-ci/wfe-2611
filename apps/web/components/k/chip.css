@@ -80,6 +80,7 @@
   line-height: var(--k-c-person-tag-lh);
 }
 .k-person-tag-x {
+  /* 押す的は 24×24（正本 person-tag-x・全体の button の最小 24 と同じ・WCAG 2.5.8） */
   position: relative;
   display: inline-grid;
   place-items: center;
