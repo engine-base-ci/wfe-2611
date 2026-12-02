@@ -3,8 +3,8 @@
 //   口は網の手前で差し替える（tests/k/list-mock.ts）。列はキャンバスどおり 9 列で表示設定で選べる（一覧の共通の部品・代表の答え answer=afc3b0f2fdb4・D-128.15 を置き換えた）と「もっと見る」（PM の決め）。
 //   一覧（全部）は期限の区切りの見出しを出さない。
 //   キャンバスに在ってまだ使えない物はグレーで押せない（D-145.9）。本当の値が無い数は空（総数は返さない・K-92）。
-//   横の詳細（D-128.165・D-128.14）：幅 1024 以上で行を押すと移らずに右に開き、URL は今の問い合わせに open=<番号> を足す。
-//     ?open=<番号> を直に開いたときは、一覧の口を q=<番号>・view=all で引いて id を得てから詳細の口で読む。
+//   行を押して開く詳細：v1.0.4 で横の詳細（D-128.165・D-128.14）から 3 段の窓に替わった（K-1411・R6・R11）。
+//     押した後の動き・URL（open=<番号>）・幅・閉じ方の行（前の K252-UI-001〜003・011〜013・018・019）は K-1411 の試験が持つ。ここに残すのは窓の中身の形（UI-016）と横溢れ（UI-006）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -15,7 +15,6 @@ import {
   expectDisabled,
   gate,
   head,
-  idOf,
   item,
   items,
   mockList,
@@ -24,71 +23,16 @@ import {
   overflowX,
   rowsOf,
   table,
-  views,
 } from "./list-mock";
-import { expectArrived } from "../_lib/arrive";
 import { expectDisabled as expectHydratedDisabled } from "../_lib/hydrated";
 
 const PATHS = ["/tickets?view=all", `/tickets?scope=${SALES}`] as const;
-const side = (page: Page) => page.getByRole("complementary", { name: "チケットの詳細" });
-const nav = (page: Page) => page.getByRole("navigation", { name: "メニュー", exact: true });
-const navWidth = (page: Page) => nav(page).evaluate((e) => Math.round(e.getBoundingClientRect().width));
-const withOpen = (path: string, n: string) => `${path}${path.includes("?") ? "&" : "?"}open=${n}`;
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// 行を押して開く詳細は、v1.0.4 で一覧の右の横の詳細から窓（features/F4/ticket-peek・K-1411）に替わった。押した後の動き・URL・幅の行は K-1411 の試験が持つ
+const side = (page: Page) => page.locator('[role="dialog"].k-peek');
 const COLUMNS = ["種別", "番号", "題名", "状態", "担当者", "グループ", "期限", "予定・実績", "更新"];
-const headsOf = async (page: Page) =>
-  (await table(page).getByRole("columnheader").allInnerTexts()).map((h) => h.trim());
 /** 見出しの列（待つ形で比べる：toHaveText） */
 const heads = (page: Page) => table(page).getByRole("columnheader");
 const COLUMNS_KEY = "kaname.ticket-list.columns";
-
-for (const path of PATHS) {
-  test(`K252-UI-001 ${path} 幅 1440 で行（題名）を押す：一覧の右に詳細が開き URL は元の問い合わせに open=EG-101・列は 9 つのまま・詳細に帯と h1 は無く h1 は一覧の 1 つ。番号のリンクを押しても移らずに横に開く`, async ({
-    page,
-  }) => {
-    await mockList(page);
-    await open(page, path);
-    await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-    await expectArrived(page, new RegExp(`${esc(withOpen(path, "EG-101"))}$`));
-    await expect(side(page)).toContainText("チケット 1");
-    const t = (await table(page).boundingBox())!;
-    const s = (await side(page).boundingBox())!;
-    expect(s.x).toBeGreaterThanOrEqual(t.x + t.width - 1);
-    expect(await headsOf(page)).toEqual(COLUMNS);
-    await expect(side(page).locator("header.k-page-head")).toHaveCount(0);
-    await expect(page.locator("h1")).toHaveCount(1);
-    const num = rowsOf(page).nth(1).getByRole("link", { name: "EG-102" });
-    await expect(num).toHaveAttribute("href", `/tickets/${idOf(2)}`);
-    await num.click();
-    await expectArrived(page, new RegExp(`${esc(withOpen(path, "EG-102"))}$`));
-    await expect(side(page)).toContainText("チケット 2");
-  });
-}
-
-test("K252-UI-002 幅 1200 で行を押す：詳細は右に幅 400・列は 種別・番号・題名・状態・担当者 の 5 つ（9 列と同じ並び）・左のメニューは 56px（本人の好み k-shell-nav は書き換えない）。自分に関わるものの画面では右の列を隠す", async ({
-  page,
-}) => {
-  await mockList(page);
-  await open(page, "/tickets?view=all", 1200);
-  const pref = await page.evaluate(() => window.localStorage.getItem("k-shell-nav"));
-  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect(side(page)).toBeVisible();
-  expect(Math.round((await side(page).boundingBox())!.width)).toBe(400);
-  expect(await headsOf(page)).toEqual(["種別", "番号", "題名", "状態", "担当者"]);
-  await expect.poll(() => navWidth(page)).toBe(56);
-  expect(await page.evaluate(() => window.localStorage.getItem("k-shell-nav"))).toBe(pref);
-  await open(page, "/tickets", 1200);
-  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect(side(page)).toBeVisible();
-  await expect(page.locator("aside.k-list-side")).toBeHidden();
-});
-
-test("K252-UI-003 幅 768 で行を押す：/tickets/<id> に移る", async ({ page }) => {
-  await mockList(page);
-  await open(page, "/tickets?view=all", 768);
-  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
-});
 
 for (const path of PATHS) {
   test(`K252-UI-004 ${path} 題名か番号で絞る欄：続けて打っても口は打ち終わってから 1 回（最後の字で・view=all${path.includes("scope") ? "・scope_id" : ""} つき）・答えの 1 件だけが出る。全角はそのまま口に渡す`, async ({
@@ -143,7 +87,10 @@ test("K252-UI-006 一覧・グループの一覧・横の詳細を 320・375・7
   for (const w of WIDTHS)
     for (const path of [...PATHS, ...(w >= 1024 ? ["/tickets?view=all&open=EG-101", "/tickets?open=EG-101"] : [])]) {
       await open(page, path, w);
-      await expect(rowsOf(page)).toHaveCount(50);
+      // ?open= の道では窓（modal）が開き、背の一覧は aria-hidden になるので、行は CSS の的で数える（v1.0.4・K-1411）
+      await expect(page.locator('table.k-list-table[aria-label="チケットの一覧"] tbody tr[data-ticket]')).toHaveCount(
+        50,
+      );
       const o = await overflowX(page);
       if (o !== 0) bad.push(`${path} 幅 ${w}：${o}px`);
       const x = await head(page)
@@ -231,71 +178,6 @@ test("K252-UI-009 幅 375・1440：本文の押せるもの（行のリンク・
   }
 }
 
-test("K252-UI-011 ?open=<番号> を直に開く：1440 は一覧の口を q=<番号>・view=all で引き、詳細が右に出る。一覧に無い番号は右に「見つかりませんでした」。幅 768 は /tickets/<id> に移る", async ({
-  page,
-}) => {
-  const m = await mockList(page, {
-    list: (q) => {
-      const word = q.get("q") ?? "";
-      if (word === "EG-101") return ok([item(1)], { next_cursor: null });
-      if (word === "EG-999") return ok([], { next_cursor: null });
-      return ok(items(3), { next_cursor: null });
-    },
-  });
-  await open(page, "/tickets?view=all&open=EG-101");
-  await expect(side(page)).toContainText("チケット 1");
-  await expect.poll(() => m.listCalls.some((q) => q.get("q") === "EG-101" && q.get("view") === "all")).toBe(true);
-  await open(page, "/tickets?view=all&open=EG-999");
-  await expect(side(page)).toContainText("見つかりませんでした");
-  await expect(rowsOf(page)).toHaveCount(3);
-  await open(page, "/tickets?view=all&open=EG-101", 768);
-  await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
-});
-
-for (const [w, mode] of [
-  [1023, "move"],
-  [1024, "side5"],
-  [1279, "side5"],
-  [1280, "side9"],
-] as const) {
-  test(`K252-UI-012 幅の境 ${w}：${mode === "move" ? "行を押すと移る" : mode === "side5" ? "横に開き列 5・左のメニュー 56" : "横に開き列 9・左のメニューは畳まない"}`, async ({
-    page,
-  }) => {
-    await mockList(page);
-    await open(page, "/tickets?view=all", w);
-    const wide = await navWidth(page);
-    await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-    if (mode === "move") {
-      await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
-      return;
-    }
-    await expect(side(page)).toBeVisible();
-    await expect(table(page).getByRole("columnheader")).toHaveCount(mode === "side5" ? 5 : 9);
-    if (mode === "side5") await expect.poll(() => navWidth(page)).toBe(56);
-    else expect(await navWidth(page)).toBe(wide);
-  });
-}
-
-test("K252-UI-013 詳細を開いた後にブラウザの戻る・見え方のタブで移る：open が外れて詳細が閉じ、左のメニューの幅が元に戻る", async ({
-  page,
-}) => {
-  await mockList(page);
-  await open(page, "/tickets?view=all", 1200);
-  const wide = await navWidth(page);
-  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect.poll(() => navWidth(page)).toBe(56);
-  await page.goBack();
-  await expectArrived(page, /\/tickets\?view=all$/);
-  await expect(side(page)).toHaveCount(0);
-  await expect.poll(() => navWidth(page)).toBe(wide);
-  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect(side(page)).toBeVisible();
-  await views(page).getByRole("link", { name: "自分に関わるもの" }).click();
-  await expectArrived(page, /\/tickets$/);
-  await expect(side(page)).toHaveCount(0);
-  await expect.poll(() => navWidth(page)).toBe(wide);
-});
-
 test("K252-UI-014 言葉の欄：当たり 0 件は「条件に合うチケットはありません」（はじめにやることは出さない）・101 字目は入らない・先に打った分の遅い答えは描かない", async ({
   page,
 }) => {
@@ -341,7 +223,7 @@ test("K252-UI-015 開けないグループ（見えない・無い・uuid でな
   }
 });
 
-test('K252-UI-016 横の詳細（詳細の部品 layout="side"）には、詳細の頁の右のパネル（チケットのパネル・パネルのタブ・パネルを開く／閉じるボタン）を出さない。題名は h2 で、h1 は一覧の 1 つ（詳細の本文 K-226 の形の上に足す・2026-11-16 の PM の決め）', async ({
+test('K252-UI-016 行を押して開く窓（詳細の部品 layout="side"・v1.0.4 から K-1411 の窓）には、詳細の頁の右のパネル（チケットのパネル・パネルのタブ・パネルを開く／閉じるボタン）を出さない。題名は h2 で、h1 は一覧の 1 つ（詳細の本文 K-226 の形の上に足す・2026-11-16 の PM の決め）', async ({
   page,
 }) => {
   await mockList(page);
@@ -407,36 +289,6 @@ for (const path of PATHS) {
       expect(b.x + b.width).toBeLessThanOrEqual(w);
     });
 }
-
-test("K252-UI-018 表示設定 × 横に開いた間（幅 1200）：種別を外してあれば列は 番号・題名・状態・担当者 の 4 つ。詳細を閉じる（戻る）と選んだ 8 列に戻る", async ({
-  page,
-}) => {
-  await page.addInitScript(([k, v]) => window.localStorage.setItem(k, v), [
-    COLUMNS_KEY,
-    JSON.stringify(["number", "title", "stage", "assignee", "scope", "due", "estimate", "updated"]),
-  ] as const);
-  await mockList(page);
-  await open(page, "/tickets?view=all", 1200);
-  const chosen = COLUMNS.filter((c) => c !== "種別");
-  await expect(heads(page)).toHaveText(chosen);
-  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect(side(page)).toBeVisible();
-  await expect(heads(page)).toHaveText(["番号", "題名", "状態", "担当者"]);
-  await page.goBack();
-  await expect(side(page)).toHaveCount(0);
-  await expect(heads(page)).toHaveText(chosen);
-});
-
-test("K252-UI-019 横の詳細でも口を呼ぶ前に id を確かめる：一覧の口が uuid でない id を返した行を幅 1440 で押すと、右に「見つかりませんでした」（見出しは h2・h1 は一覧の 1 つ）で、詳細の口は呼ばない（D-129.42）", async ({
-  page,
-}) => {
-  const m = await mockList(page, { list: () => ok([item(1, { id: "not-a-uuid" })], { next_cursor: null }) });
-  await open(page, "/tickets?view=all");
-  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect(side(page).getByRole("heading", { level: 2, name: /見つかりませんでした/ })).toBeVisible();
-  await expect(page.locator("h1")).toHaveCount(1);
-  expect(m.otherCalls.filter((c) => c.includes("/api/v1/tickets/"))).toEqual([]);
-});
 
 test("K252-UI-020 言葉を替えた直後の「もっと見る」：読み直している間は押せず口も呼ばない。先に押した「もっと見る」の答えが言葉を替えた後に届いても、新しい一覧に混ぜない", async ({
   page,

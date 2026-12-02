@@ -243,12 +243,13 @@ test("K480-UI-007 節目と空の枠：節目は 0 件なので「節目はま�
   await expect(page.locator(".k-f7-overview-faces")).toHaveCount(0);
 });
 
-test("K480-UI-008 グループを選んでいない概要（/tickets?view=overview）：口を呼ばず、「グループを選ぶと、概要が見られます」を出す。左のメニューのグループへ移れる", async ({
+test("K480-UI-008 グループを選んでいない概要（/tickets?view=overview）：概要の口を呼ばず、「グループを選んでください」とグループの札を出す（v1.0.4 の K-1414 で「グループを選ぶと、概要が見られます」の 1 文から替えた）。左のメニューのグループへ移れる", async ({
   page,
 }) => {
   const { ov } = await mockOverview(page);
   await open(page, "/tickets?view=overview");
-  await expect(page.getByText("グループを選ぶと、概要が見られます", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "グループを選んでください", exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "グループ" }).getByRole("link", { name: /営業/ })).toBeVisible();
   expect(ov.reads).toBe(0);
   await expect(
     page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("link", { name: "営業" }).first(),
