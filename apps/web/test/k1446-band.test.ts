@@ -25,7 +25,7 @@ describe("URL の組と帯の値（band-params.ts）", () => {
     expect(withList({ kind_ids: A, kind_id: B }, "kind_ids", "kind_id", [])).toEqual({});
   });
 
-  it("K1446-UN-002 cleanBand：手で打った URL の形の外を口に送る前に落とす。kind_ids・assignee_ids は uuid でない要素と重なりを落として前から 8 つまで・kind_id・assignee_id は uuid でなければ欄ごと外す・priority は key の形（^[a-z0-9-]{1,40}$）でない要素を落として 8 つまで・delegated と done は true／false でなければ外す・ほかの欄はそのまま", () => {
+  it("K1446-UN-002 cleanBand：手で打った URL の形の外を口に送る前に落とす。kind_ids・assignee_ids は uuid でない要素と重なりを落として前から 8 つまで・kind_id・assignee_id は uuid でなければ欄ごと外す（uuid の確かめは入口と同じ isUuid・版の桁が 0 の値も落とす）・priority は key の形（^[a-z0-9-]{1,40}$）でない要素を落として 8 つまで・delegated と done は true／false でなければ外す・ほかの欄はそのまま", () => {
     const nine = ids(9);
     expect(
       cleanBand({
@@ -47,6 +47,10 @@ describe("URL の組と帯の値（band-params.ts）", () => {
       sort: "due_on",
     });
     expect(cleanBand({ kind_ids: "not-a-uuid" })).toEqual({});
+    // uuid の確かめは入口と同じ isUuid（@kaname/contracts）：版の桁が 0 の値は uuid とみなさない
+    const v0 = "3fa85f64-5717-0562-b3fc-2c963f66afa6";
+    expect(cleanBand({ kind_ids: `${v0},${A}` })).toEqual({ kind_ids: A });
+    expect(cleanBand({ assignee_id: v0, done: "true" })).toEqual({ done: "true" });
   });
 
   it("K1446-UN-003 carryBand：見え方を切り替えるときに、今の URL の帯の欄だけを行き先の問い合わせに足す（view・scope は行き先のまま・sort・parent・open・q は足さない）", () => {
