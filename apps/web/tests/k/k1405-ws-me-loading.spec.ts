@@ -50,7 +50,7 @@ async function holdMe(page: Page): Promise<(role?: string) => void> {
   return (role) => go(role);
 }
 
-/** 口を止める（放すと前の差し替えか本物に渡す。status を渡せばその誤りで答える）。止めた数を数える */
+/** 口を止める（放すと前の差し替えか本物に渡す。status を渡せばその誤りで答える・403 は FORBIDDEN）。止めた数を数える */
 async function holdApi(page: Page, rx: RegExp): Promise<{ release: (status?: number) => void; count: () => number }> {
   let go!: (status?: number) => void;
   const held = new Promise<number | undefined>((r) => (go = r));
@@ -63,7 +63,11 @@ async function holdApi(page: Page, rx: RegExp): Promise<{ release: (status?: num
     return route.fulfill({
       status,
       contentType: "application/json",
-      body: JSON.stringify({ code: "E-PAGE-003", message: "調子が悪い" }),
+      body: JSON.stringify(
+        status === 403
+          ? { code: "FORBIDDEN", message: "権限がありません" }
+          : { code: "E-PAGE-003", message: "調子が悪い" },
+      ),
     });
   });
   return { release: (status) => go(status), count: () => n };
@@ -216,6 +220,26 @@ test.describe("K-1405 設定", () => {
     await expect(loadingBody(page)).toHaveCount(0);
     expect(mk.count("settings")).toBe(0);
   });
+
+  test("K1405-UI-019 役 staff（管理者でない）で設定の口を待つ間：会社名・補足は「ワークスペースの管理」だけ・第 2 ナビ 0・見出し「設定」・棒の箱 3・設定の口 1 回。403 で権限なしの箱・棒 0", async ({
+    page,
+  }) => {
+    await mockOps(page);
+    const releaseMe = await holdMe(page);
+    const st = await holdApi(page, /\/api\/v1\/workspace$/);
+    await openAt(page, owner.token, "/settings/company");
+    releaseMe("staff");
+    await expect.poll(() => st.count()).toBe(1);
+    await expect(wsName(page)).toHaveText(WS_NAME);
+    await expect(wsNote(page)).toHaveText("ワークスペースの管理");
+    await expect(sub(page)).toHaveCount(0);
+    await expect(page.locator(`${SET} h1`)).toHaveText("設定");
+    await expect(boxes(page)).toHaveCount(3);
+    st.release(403);
+    await expect(denied(page)).toBeVisible();
+    await expect(loadingBody(page)).toHaveCount(0);
+    expect(st.count()).toBe(1);
+  });
 });
 
 test.describe("K-1405 メンバーの 1 人", () => {
@@ -273,7 +297,7 @@ test.describe("K-1405 メンバーの 1 人", () => {
 });
 
 test.describe("K-1405 自分の設定", () => {
-  test("K1405-UI-011 /notifications で自分の口（getMe）を待つ間：見出し「お知らせ」・説明・写すボタン（押せない形）は出たまま、タブは無く棒の箱 1。答えでタブが出る", async ({
+  test("K1405-UI-011 /notifications で自分の口（getMe）を待つ間：見出し「お知らせ」・説明・写すボタン（押せない形・title なし）は出たまま、タブは無く棒の箱 1。答えでタブが出る", async ({
     page,
   }) => {
     const mk = await mockOps(page);
@@ -282,9 +306,9 @@ test.describe("K-1405 自分の設定", () => {
     await openAt(page, owner.token, "/notifications");
     await expect(page.locator(`${NOTIFY} h1`)).toHaveText("お知らせ");
     await expect(page.locator(`${NOTIFY} .k-desc`)).toHaveText("ワークスペースごとに決める");
-    await expect(
-      page.getByRole("button", { name: "この設定をほかのワークスペースにも写す", exact: true }),
-    ).toHaveAttribute("aria-disabled", "true");
+    const copy = page.getByRole("button", { name: "この設定をほかのワークスペースにも写す", exact: true });
+    await expect(copy).toHaveAttribute("aria-disabled", "true");
+    await expect(copy).not.toHaveAttribute("title");
     await expect(page.getByRole("tab")).toHaveCount(0);
     await expect(boxes(page)).toHaveCount(1);
     release();

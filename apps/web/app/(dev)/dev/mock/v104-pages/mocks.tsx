@@ -2,7 +2,7 @@
 // v1.0.4 の下絵（代表の要望 R13 の残りの頁・決める人の答え answer=202d095f085f・D-144.9）。部品先行（design-system §8）：本番の部品だけを並べる。
 //   どの頁も、外枠・会社の帯・第 2 ナビ・見出し・タブ・道具の帯は読み終わった後と同じに出したまま、データの所だけ LoadingBody（K-1401）。
 //   K-1405：ワークスペースの管理（記録・設定・メンバーの 1 人）と自分の設定（お知らせ・プロフィール）
-//   K-1406：請求書・設定のプランの 1 行・預けたログイン情報・AI の部屋のやったこと・カレンダー・ガント
+//   K-1406：請求書・設定のプランの 1 行・預けたログイン情報・AI の部屋のやったこと・カレンダー・ガント・承認待ち
 //   K-1409：運営の外枠（答えを一度も持っていない＝メニューの所に棒／この PC に運営の印がある＝メニューを出し、数は答えから）
 //   K-1404 の置き場 /dev/mock/v104-loading とは別。1 つの id ＝ 1 つの状態。状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械が読む）
 import type { ReactNode } from "react";
@@ -17,6 +17,7 @@ import { BillsLoading, PriceChange } from "@/features/F12/billing/views";
 import { OPS_HREFS } from "@/features/F12/ops/ops-frame";
 import { OpsShell } from "@/features/F12/ops/ops-shell";
 import { CredentialsBody, CredentialsHead } from "@/features/F3/credentials/views";
+import { ApprovalsHead } from "@/features/F5/approve-complete/queue";
 import { DoneLoading } from "@/features/F5/room/done";
 import { RoomHead } from "@/features/F5/room/head";
 import { ROOM_LINKS } from "@/features/F5/room/room-frame";
@@ -38,6 +39,7 @@ export interface MockEntry {
     | "credentials"
     | "ai-activity"
     | "tickets"
+    | "approvals"
     | "ops-home";
   label: string;
   ticket: string;
@@ -58,6 +60,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v104-pages-ai-done", screen: "ai-activity", label: "AI の部屋のやったこと：答えを待つ間（札と期間は出したまま）", ticket: "K-1406", leaf: "K-1406" },
   { id: "v104-pages-calendar", screen: "tickets", label: "カレンダー：チケットの答えを待つ間（月の道具の帯は出したまま）", ticket: "K-1406", leaf: "K-1406" },
   { id: "v104-pages-gantt", screen: "tickets", label: "ガント：チケットの答えを待つ間（目盛りの道具の帯は出したまま・期限の無い数は出さない）", ticket: "K-1406", leaf: "K-1406" },
+  { id: "v104-pages-approvals", screen: "approvals", label: "承認待ち：承認待ちの答えを待つ間（見出しと補足「あなたが決めるもの」は出したまま・数の所は棒）", ticket: "K-1406", leaf: "K-1406" },
   { id: "v104-pages-ops-first", screen: "ops-home", label: "運営の外枠：答えを一度も持っていないとき（メニューの所に棒・本文に棒）", ticket: "K-1409", leaf: "K-1409" },
   { id: "v104-pages-ops-kept", screen: "ops-home", label: "運営の外枠：この PC に運営の印があり答えを待つ間（メニューは出す・数は答えから・本文に棒）", ticket: "K-1409", leaf: "K-1409" },
 ];
@@ -222,7 +225,7 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
           <Admin active="settings">
             <SettingsPage
               s={{ name: WS_NAME, initial: "E", logo: "text" }}
-              planRow={<PriceChange bare line={<SkelBar w="half" />} billingHref="/billing" disabled />}
+              planRow={<PriceChange bare line={<SkelBar w="short" />} billingHref="/billing" disabled />}
             />
           </Admin>
         </Frame>
@@ -287,6 +290,17 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
               content={<LoadingBody shape="table" />}
             />
           </div>
+        </Frame>
+      );
+    case "v104-pages-approvals":
+      return (
+        <Frame theme={theme} screen="approvals" crumbs={[{ label: "承認待ち" }]}>
+          <section className="k-root k-page" aria-labelledby="approvals-title">
+            <ApprovalsHead total={null} />
+            <div className="k-ap-body">
+              <LoadingBody shape="table" />
+            </div>
+          </section>
         </Frame>
       );
     default:

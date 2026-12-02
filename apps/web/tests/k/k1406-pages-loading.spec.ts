@@ -5,9 +5,9 @@
 //   （放すと前の差し替えか本物に渡す・status を渡せばその誤り）。時計は止めない（答えの描きは expect の待ちで見る）。
 //   行 ID は 11_tickets/K-1406.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
-import { signupViaApi } from "../_lib/api";
+import { setupStep, signupViaApi } from "../_lib/api";
 import { mockBilling } from "./billing-mock";
-import { mockDone } from "./done-mock";
+import { DONE_ROWS, mockDone } from "./done-mock";
 import { WS_NAME, openAt, overflowX } from "./f10-kit";
 import { SALES, mockMine, todayJst } from "./f7-list-mock";
 import { open as openList } from "./list-mock";
@@ -20,6 +20,11 @@ const calTools = (page: Page) => page.getByRole("group", { name: "カレンダ�
 const ganttTools = (page: Page) => page.getByRole("group", { name: "ガントの道具", exact: true });
 const doneChips = (page: Page) => page.getByRole("group", { name: "やったことの絞り込み", exact: true });
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const doneRows = (page: Page) => main(page).locator("li.k-room-act:not(.k-room-more)");
+/** 読み込み中に押す札（done.tsx の FILTERS の 2 つ目・DONE_ROWS に 2 行ある種類） */
+const PICK = { kind: "ran", label: "実行した" } as const;
+/** 行の中の棒の最小の幅（skeleton.css の min-width＝--k-s-sm）。これより大きければ親の幅に頼らず長さを持つ */
+const BAR_MIN = 8;
 const LIST_RE = /\/api\/v1\/tickets(\?|$)/;
 const MOCK = (id: string) => `/dev/mock/v104-pages/${id}`;
 /** 下絵の置き場のこの葉の状態（mocks.tsx の MOCKS の id） */
@@ -30,6 +35,7 @@ const STATES = [
   "v104-pages-ai-done",
   "v104-pages-calendar",
   "v104-pages-gantt",
+  "v104-pages-approvals",
 ] as const;
 
 /** 口を止める（放すと前の差し替えか本物に渡す。status を渡せばその誤りで答える）。止めた数と最後の問い合わせを持つ */
@@ -82,7 +88,13 @@ const doneShape = async (page: Page) => ({
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
   owner = await signupViaApi(WS_NAME);
+  // 登録の口は始めの手順の段を進めない（段 0）。/settings/credentials は RequireSetup で /setup/bridge へ戻されるので、段を通し終えた人にする
+  await setupStep(owner.memberId, 6);
 });
+
+/** 棒の幅（px） */
+const barWidth = async (page: Page, sel: string): Promise<number> =>
+  (await page.locator(sel).boundingBox())?.width ?? 0;
 
 test.describe("K-1406 請求・設定のプラン", () => {
   test("K1406-UI-001 /billing で請求の口を待つ間：見出し「請求書」・補足の所に棒・「設定に戻る」は出たまま、棒の箱 1。答えで振込先・棒 0", async ({
@@ -93,6 +105,7 @@ test.describe("K-1406 請求・設定のプラン", () => {
     await openAt(page, owner.token, "/billing");
     await expect(page.getByRole("heading", { name: "請求書", level: 1, exact: true })).toBeVisible();
     await expect(page.locator("header.k-page-head .k-skel-bar")).toBeVisible();
+    expect(await barWidth(page, "header.k-page-head .k-skel-bar")).toBeGreaterThan(BAR_MIN);
     await expect(page.getByRole("link", { name: "設定に戻る", exact: true })).toBeVisible();
     await expect(boxes(page)).toHaveCount(1);
     b.release();
@@ -108,6 +121,7 @@ test.describe("K-1406 請求・設定のプラン", () => {
     await openAt(page, owner.token, "/settings/company");
     const plan = card(page, "プランと支払い");
     await expect(plan.locator(".k-ub-setting .k-skel-bar")).toBeVisible();
+    expect((await plan.locator(".k-ub-setting .k-skel-bar").boundingBox())?.width ?? 0).toBeGreaterThan(BAR_MIN);
     await expect(plan.getByRole("button", { name: "プランを変える", exact: true })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -119,13 +133,16 @@ test.describe("K-1406 請求・設定のプラン", () => {
 });
 
 test.describe("K-1406 PC と預けたログイン情報", () => {
-  test("K1406-UI-003 /setup/bridge で PC の口を待つ間：見出し「PC と使った量」と第 2 ナビは出たまま、棒の箱 3。答えで棒 0", async ({
+  test("K1406-UI-003 /setup/bridge で PC の口を待つ間：見出し「PC と使った量」と第 2 ナビ（今は「PC と使った量」）は出たまま、棒の箱 3。答えで棒 0", async ({
     page,
   }) => {
     await noBridge(page);
     const d = await holdApi(page, /\/api\/v1\/bridge\/devices$/);
     await openAt(page, owner.token, "/setup/bridge");
     await expect(page.getByRole("heading", { name: "PC と使った量", level: 1, exact: true })).toBeVisible();
+    const meSub = page.getByRole("complementary", { name: "自分の設定の中", exact: true });
+    await expect(meSub).toBeVisible();
+    await expect(meSub.locator('a[aria-current="page"]')).toHaveText("PC と使った量");
     await expect(boxes(page)).toHaveCount(3);
     await expect.poll(() => d.count()).toBeGreaterThan(0);
     d.release();
@@ -150,7 +167,7 @@ test.describe("K-1406 PC と預けたログイン情報", () => {
 });
 
 test.describe("K-1406 承認待ちと AI の部屋", () => {
-  test("K1406-UI-005 /approvals で承認待ちの口を待つ間：見出し「承認待ち」・補足「あなたが決めるもの」と棒・棒の箱 1。答えで補足に「N 件」・棒 0", async ({
+  test("K1406-UI-005 /approvals で承認待ちの口を待つ間：見出し「承認待ち」・補足「あなたが決めるもの」と棒が同じ 1 行・棒の幅は点でない・棒の箱 1。答えで補足に「N 件」・棒 0", async ({
     page,
   }) => {
     const q = await holdApi(page, /\/api\/v1\/approvals\/queue/);
@@ -158,11 +175,32 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
     await expect(page.getByRole("heading", { name: "承認待ち", level: 1, exact: true })).toBeVisible();
     const note = page.locator("header.k-ap-head .k-page-sub");
     await expect(note).toContainText("あなたが決めるもの");
-    await expect(note.locator(".k-skel-bar")).toBeVisible();
+    const bar = note.locator(".k-skel-bar");
+    await expect(bar).toBeVisible();
+    const nb = await note.boundingBox();
+    const bb = await bar.boundingBox();
+    expect(bb?.width ?? 0).toBeGreaterThan(BAR_MIN);
+    // 字と棒が同じ 1 行：棒の上端と補足の上端の差が棒の高さ（1 行）未満（棒が次の行に落ちていない）
+    expect((bb?.y ?? 0) - (nb?.y ?? 0)).toBeLessThan(bb?.height ?? 0);
     await expect(boxes(page)).toHaveCount(1);
     q.release();
     await expect(note).toContainText(/\d+ 件/);
     await expect(loadingBody(page)).toHaveCount(0);
+  });
+
+  test("K1406-UI-015 承認待ちの口が 503：読めない旨と［もう一度］・補足「あなたが決めるもの」は無く、本文の棒 0", async ({
+    page,
+  }) => {
+    const q = await holdApi(page, /\/api\/v1\/approvals\/queue/);
+    await openAt(page, owner.token, "/approvals");
+    await expect(page.locator("header.k-ap-head .k-page-sub .k-skel-bar")).toBeVisible();
+    q.release(503);
+    await expect(
+      page.getByText("承認待ちを読み込めませんでした。もう一度お試しください", { exact: true }),
+    ).toBeVisible();
+    await expect(main(page).getByRole("button", { name: "もう一度", exact: true })).toBeVisible();
+    await expect(main(page).getByText("あなたが決めるもの", { exact: false })).toHaveCount(0);
+    await expect(main(page).locator(".k-skel-bar")).toHaveCount(0);
   });
 
   test("K1406-UI-006 /ai で部屋のようすの口を待つ間：部屋の見出しとタブは出たまま、棒の箱 3。答えで棒 0", async ({
@@ -179,7 +217,7 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
     await expect(loadingBody(page)).toHaveCount(0);
   });
 
-  test("K1406-UI-007 /ai/done でやったことの口を待つ間：札（「すべて」が押された形）・期間のボタン・読み上げ「やったことを読んでいます…」・棒の箱 3。読み込み中に札を押すと道に kind が付き、その札で読む。答えで行・棒 0", async ({
+  test("K1406-UI-007 /ai/done でやったことの口を待つ間：札（「すべて」が押された形）・期間のボタン・読み上げ「やったことを読んでいます…」・棒の箱 3。読み込み中に札［実行した］を押すと道に kind=ran が付き、その札で読む。答えでその札が押された形・その札の行・棒 0", async ({
     page,
   }) => {
     const d = await mockDone(page);
@@ -194,17 +232,17 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
     await expect(page.getByRole("status").filter({ hasText: "やったことを読んでいます…" })).toHaveCount(1);
     await expect(boxes(page)).toHaveCount(3);
     await expect.poll(() => act.count()).toBeGreaterThan(0);
-    const second = await doneChips(page).getByRole("button").nth(1).innerText();
-    await doneChips(page).getByRole("button").nth(1).click();
-    await expect(page).toHaveURL(/[?&]kind=/);
-    await expect.poll(() => act.last()?.searchParams.get("kind") ?? null).not.toBeNull();
+    await doneChips(page).getByRole("button", { name: PICK.label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]kind=${PICK.kind}(&|$)`));
+    await expect.poll(() => act.last()?.searchParams.get("kind") ?? null).toBe(PICK.kind);
     act.release();
-    await expect(doneChips(page).getByRole("button", { name: second, exact: true })).toHaveAttribute(
+    await expect(doneChips(page).getByRole("button", { name: PICK.label, exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await expect(loadingBody(page)).toHaveCount(0);
-    expect(d.queries.at(-1)?.["kind"]).toBeTruthy();
+    await expect(doneRows(page)).toHaveCount(DONE_ROWS().filter((r) => r["kind"] === PICK.kind).length);
+    expect(d.queries.some((q) => q["kind"] === PICK.kind)).toBe(true);
   });
 });
 
@@ -217,6 +255,8 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
     await openList(page, `/tickets?view=calendar&scope=${SALES}`);
     await expect(calTools(page)).toBeVisible();
     await expect(calTools(page).locator("b")).toHaveText(monthText());
+    for (const name of ["前の月", "次の月", "今日"])
+      await expect(calTools(page).getByRole("button", { name, exact: true }), name).toBeVisible();
     await expect(page.locator("table.k-f7-calendar-table")).toHaveCount(0);
     await expect(boxes(page)).toHaveCount(1);
     await calTools(page).getByRole("button", { name: "次の月", exact: true }).click();
@@ -279,7 +319,7 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
 });
 
 test.describe("K-1406 下絵の置き場", () => {
-  test("K1406-UI-012 下絵の置き場 /dev/mock/v104-pages のこの葉の 6 つの状態が幅 1440 と 375 で開け、「この状態はまだありません」が出ず、棒の箱が見え、横溢れ 0", async ({
+  test("K1406-UI-012 下絵の置き場 /dev/mock/v104-pages のこの葉の 7 つの状態が幅 1440 と 375 で開け、「この状態はまだありません」が出ず、棒の箱が見え、横溢れ 0", async ({
     page,
   }) => {
     for (const width of [1440, 375]) {
@@ -309,7 +349,7 @@ test.describe("K-1406 下絵の置き場", () => {
     expect(await calendarShape(page)).toEqual(drawn);
   });
 
-  test("K1406-UI-014 やったことの読み込み中：下絵 v104-pages-ai-done と本番の /ai/done（やったことの口を待つ間）で、札の字・押された札・期間のボタンの字・棒の箱の数が同じ", async ({
+  test("K1406-UI-014 やったことの読み込み中：下絵 v104-pages-ai-done と本番の /ai/done（頁がやったことの口を呼び、答えを待つ間）で、札の字・押された札・期間のボタンの字・棒の箱の数が同じ", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -317,8 +357,10 @@ test.describe("K-1406 下絵の置き場", () => {
     await expect(loadingBody(page)).toBeVisible();
     const drawn = await doneShape(page);
     await mockDone(page);
-    await holdApi(page, /\/api\/v1\/clones\/me\/activity/);
+    const act = await holdApi(page, /\/api\/v1\/clones\/me\/activity/);
     await openRoomLoading(page);
+    // 頁（RoomDoneView）がやったことの口を呼んだ後の形を比べる（app/(work)/ai/done の待ちの形＝引数なしの DoneLoading と比べない）
+    await expect.poll(() => act.count()).toBeGreaterThan(0);
     expect(await doneShape(page)).toEqual(drawn);
   });
 });

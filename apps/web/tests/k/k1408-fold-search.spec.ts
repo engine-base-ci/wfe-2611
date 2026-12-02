@@ -77,21 +77,24 @@ test("K1408-UI-004 グループの札・NFC/NFD：NFD の「ワタナベ」（�
   await onlyCandidate(page, "ワタナベ".normalize("NFD"), "ワタナベ ケン");
 });
 
-test("K1408-UI-005 グループの札・変換中の Enter：isComposing の Enter と keyCode 229 の Enter では先頭の候補を足さない（札 0・欄の字と候補は残る）。変換していない Enter で足す（札 1・欄は空）", async ({
+test("K1408-UI-005 グループの札・変換中の Enter：isComposing の Enter と keyCode 229 の Enter では先頭の候補を足さず既定の動きも止めない（preventDefault しない・札 0・欄の字と候補は残る）。変換していない Enter で足す（札 1・欄は空）", async ({
   page,
 }) => {
   await openGroupAdd(page);
   await onlyCandidate(page, "ワタナベ", "ワタナベ ケン");
-  await search(page).evaluate((el) =>
+  // dispatchEvent の返り値：cancelable の出来事を preventDefault されなければ true（変換中は既定の動きを止めない）
+  const notPrevented1 = await search(page).evaluate((el) =>
     el.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }),
     ),
   );
+  expect(notPrevented1, "isComposing の Enter は preventDefault しない").toBe(true);
   await expect(search(page)).toHaveValue("ワタナベ");
   await expect(chips(page)).toHaveCount(0);
-  await search(page).evaluate((el) =>
+  const notPrevented2 = await search(page).evaluate((el) =>
     el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true })),
   );
+  expect(notPrevented2, "keyCode 229 の Enter は preventDefault しない").toBe(true);
   await expect(search(page)).toHaveValue("ワタナベ");
   await expect(chips(page)).toHaveCount(0);
   await expect(options(page)).toHaveText(["ワタナベ ケン"]);
@@ -150,7 +153,7 @@ test("K1408-UI-008 担当者を選ぶ・ハイフンの種類と空白：「suzu
 });
 
 // ---------------------------------------------------------------- 字の検査（ブラウザなし）
-test("K1408-SRC-001 そろえは 1 つ：4 つのファイルは lib/fold-for-search の matchesSearch を import し、自前の fold（const／function fold）・空白を詰めて比べる形・handover の matchesQuery を持たない。mention.ts は fold を書き出さない", () => {
+test("K1408-SRC-001 そろえは 1 つ：4 つのファイルは lib/fold-for-search の matchesSearch を import して呼び、自前の fold（const／function fold）・空白を詰めて比べる形・handover の matchesQuery・自前の normalize／toLowerCase を持たない（use-group-add.ts の normalize は cleanCode の 1 行だけ）。mention.ts は fold を書き出さない", () => {
   const files = [
     "features/F4/create-ticket/notify-picker.tsx",
     "features/F6/thread/mention.ts",
@@ -165,6 +168,20 @@ test("K1408-SRC-001 そろえは 1 つ：4 つのファイルは lib/fold-for-se
     if (/\b(const|function)\s+fold\b/.test(src)) bad.push(`${f}：自前の fold がある`);
     if (src.includes('.replace(/\\s+/g, "").includes(')) bad.push(`${f}：空白を詰めて比べる形が残っている`);
     if (/\bmatchesQuery\b/.test(src)) bad.push(`${f}：matchesQuery が残っている`);
+    const lines = src.split("\n");
+    // 名前を替えた自前のそろえ（例 const norm = (s) => s.normalize("NFKC").toLowerCase()…）も残さない
+    const normLines = lines.filter((l) => l.includes(".normalize("));
+    if (f.endsWith("use-group-add.ts")) {
+      if (normLines.some((l) => !/^export const cleanCode =/.test(l)))
+        bad.push(`${f}：.normalize( が cleanCode の行のほかにある`);
+      if (src.includes(".toLowerCase(")) bad.push(`${f}：.toLowerCase( がある`);
+    } else {
+      if (normLines.length > 0) bad.push(`${f}：.normalize( がある`);
+      if (src.includes(".toLowerCase(")) bad.push(`${f}：.toLowerCase( がある`);
+    }
+    // import するだけで使わない形を止める：import の行のほかに matchesSearch( の呼び出しがある
+    if (!lines.some((l) => !/^\s*import\b/.test(l) && l.includes("matchesSearch(")))
+      bad.push(`${f}：matchesSearch( の呼び出しが無い（import だけ）`);
   }
   expect(bad, bad.join("\n")).toEqual([]);
 });

@@ -133,7 +133,7 @@ describe("K-1409 運営の印", () => {
     expect(() => clearOpsView()).not.toThrow();
   });
 
-  it("K1409-OV-007 fetchOpsShell：ok で書く（読み始めと同じ印のとき）・401／403 FORBIDDEN／403 MFA_REQUIRED で消す・503 は残す。どれも答えの kind を返す", async () => {
+  it("K1409-OV-007 fetchOpsShell：ok で書く（読み始めと同じ印のとき）・401／403 FORBIDDEN／403 MFA_REQUIRED で消す・503・網が切れた・403 E-AUTH-010 は残す。どれも答えの kind を返す", async () => {
     const { fetchOpsShell } = await import("@/lib/ops-shell-api");
     store.m.set(TOKEN_KEY, T);
 
@@ -144,6 +144,21 @@ describe("K-1409 運営の印", () => {
     stubFetch(503, { code: "E-PAGE-003" });
     expect((await fetchOpsShell()).kind).toBe("failed");
     expect(stored()).toEqual({ v: 1, member_id: MEMBER });
+
+    // 網が切れた（fetch が投げる・catch の枝）：消さない
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("network");
+      }),
+    );
+    expect((await fetchOpsShell()).kind, "網が切れた").toBe("failed");
+    expect(stored(), "網が切れた").toEqual({ v: 1, member_id: MEMBER });
+
+    // 403 でも FORBIDDEN・MFA_REQUIRED でない物（規約の同意し直し E-AUTH-010・K946-UI-017 の道）：消さない
+    stubFetch(403, { code: "E-AUTH-010" });
+    expect((await fetchOpsShell()).kind, "403 E-AUTH-010").toBe("failed");
+    expect(stored(), "403 E-AUTH-010").toEqual({ v: 1, member_id: MEMBER });
 
     for (const [status, body, kind] of [
       [401, { code: "UNAUTHENTICATED" }, "login"],

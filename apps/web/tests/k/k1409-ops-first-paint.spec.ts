@@ -35,20 +35,21 @@ const STATES = [
   "v104-pages-ai-done",
   "v104-pages-calendar",
   "v104-pages-gantt",
+  "v104-pages-approvals",
   "v104-pages-ops-first",
   "v104-pages-ops-kept",
 ] as const;
 
-/** 開く前に 1 回だけ印と残した値を置く（同じタブの読み直し・移った先では置き直さない） */
-async function seed(page: Page, kept: boolean): Promise<void> {
+/** 開く前に 1 回だけ印と残した値を置く（同じタブの読み直し・移った先では置き直さない）。token=false は印を置かない（残した値だけ） */
+async function seed(page: Page, kept: boolean, token = true): Promise<void> {
   await page.addInitScript(
     ({ token, key, value }) => {
       if (window.sessionStorage.getItem("k1409-seeded")) return;
       window.sessionStorage.setItem("k1409-seeded", "1");
-      window.localStorage.setItem("kaname.token", token);
+      if (token) window.localStorage.setItem("kaname.token", token);
       if (value) window.localStorage.setItem(key, value);
     },
-    { token: TOKEN, key: KEY, value: kept ? JSON.stringify({ v: 1, member_id: MEMBER }) : "" },
+    { token: token ? TOKEN : "", key: KEY, value: kept ? JSON.stringify({ v: 1, member_id: MEMBER }) : "" },
   );
 }
 /** 外枠の口を止める（放すと ops-mock の答え） */
@@ -157,6 +158,34 @@ test.describe("K-1409 運営の外枠の読み中", () => {
     expect(JSON.parse((await stored(page)) ?? "null")).toEqual({ v: 1, member_id: MEMBER });
   });
 
+  test("K1409-UI-012 残した値があり外枠の口が網で切れる（abort）：項目 6 は出たまま・数の印 0・運営の鍵は残る・頁が出る", async ({
+    page,
+  }) => {
+    const m = await mockOps(page);
+    m.on.shell = () => "abort";
+    await seed(page, true);
+    await openOps(page);
+    await expect(page.locator("#k-main h1").first()).toBeVisible();
+    await expect(items(page)).toHaveCount(6);
+    await expect(badges(page)).toHaveCount(0);
+    expect(JSON.parse((await stored(page)) ?? "null")).toEqual({ v: 1, member_id: MEMBER });
+  });
+
+  test("K1409-UI-013 印（kaname.token）が無く残した値だけあるとき：残した値を使わず、メニューに棒 6・項目のリンク 0。外枠の口の 401 で運営のログインへ移り、運営の鍵は消える", async ({
+    page,
+  }) => {
+    const m = await mockOps(page);
+    m.on.shell = () => ({ status: 401, body: { code: "UNAUTHENTICATED" } });
+    await seed(page, true, false);
+    const release = await holdShell(page);
+    await openOps(page);
+    await expect(skels(page)).toHaveCount(6);
+    await expect(items(page)).toHaveCount(0);
+    release();
+    await page.waitForURL(/\/ops\/login/);
+    await expect.poll(() => stored(page)).toBeNull();
+  });
+
   test("K1409-UI-007 幅 375 で残した値が無く外枠の口を待つ：横溢れ 0。引き出しを開くと中に棒・リンク 0", async ({
     page,
   }) => {
@@ -196,7 +225,7 @@ test.describe("K-1409 運営の外枠の読み中", () => {
 });
 
 test.describe("K-1409 下絵の置き場", () => {
-  test("K1409-UI-010 下絵の置き場 /dev/mock/v104-pages の 14 の状態が幅 1440 と 375 で開け、「この状態はまだありません」が出ず、横溢れ 0。索引に 14 の状態への行", async ({
+  test("K1409-UI-010 下絵の置き場 /dev/mock/v104-pages の 15 の状態が幅 1440 と 375 で開け、「この状態はまだありません」が出ず、横溢れ 0。索引に 15 の状態への行", async ({
     page,
   }) => {
     for (const width of [1440, 375]) {

@@ -82,9 +82,10 @@ describe("K-1407 探す字のそろえ（foldForSearch）", () => {
   it("K1407-FS-007 サーバーと同じ規則：app.search_norm の最後の定義の本体が、この試験の知っている手順（NFKC → ハイフン 7 字 → 英数字の間の長音 → 空白 → 小文字）と字で同じ。translate の並びの各字は foldForSearch でも「-」", async () => {
     const { foldForSearch } = await import("@/lib/fold-for-search");
     const { file, body } = serverBody();
-    const flat = body.replace(/\s+/g, "");
+    // 続く空白（改行・字下げ）を空白 1 つにそろえ、前後を落として比べる。全部は消さない（字の値の中の空白 ' ' も見張るため）
+    const flat = body.replace(/\s+/g, " ").trim();
     expect(flat, `${file} の app.search_norm が替わった（foldForSearch とこの試験を一緒に直す）`).toBe(
-      "selectlower(regexp_replace(regexp_replace(translate(normalize(coalesce(p,''),NFKC),'‐‑‒–—―−','-------'),'([0-9A-Za-z])ー(?=[0-9A-Za-z])','\\1-','g'),'\\s+','','g'))",
+      "select lower(regexp_replace( regexp_replace(translate(normalize(coalesce(p, ''), NFKC), '‐‑‒–—―−', '-------'), '([0-9A-Za-z])ー(?=[0-9A-Za-z])', '\\1-', 'g'), '\\s+', ' ', 'g'))",
     );
     const from = /translate\(normalize\(coalesce\(p, ''\), NFKC\), '([^']+)'/.exec(body)?.[1] ?? "";
     expect([...from]).toEqual(DASHES);
