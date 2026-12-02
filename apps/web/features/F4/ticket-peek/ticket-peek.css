@@ -73,7 +73,10 @@
   text-decoration: none;
   cursor: pointer;
 }
-.k-peek-icon {
+/* 頭の「…」は詳細の頁の「…」の部品（.k-f4-more-btn・押せない間は .k-detail-more）を差し込む。形は × と同じ頭の印にそろえる */
+.k-peek-icon,
+.k-peek-head .k-f4-more-btn,
+.k-peek-head .k-detail-more {
   display: inline-grid;
   place-items: center;
   width: var(--k-c-dialog-close-width);
@@ -85,13 +88,16 @@
   color: var(--k-on-surface-variant);
   cursor: pointer;
 }
-.k-peek-icon[aria-disabled="true"] {
+.k-peek-icon[aria-disabled="true"],
+.k-peek-head .k-detail-more[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: var(--k-c-button-disabled-opacity);
 }
+.k-peek-head .k-f4-more-btn[data-popup-open],
 .k-peek-act:hover,
 .k-peek-act[data-hover],
 .k-peek-icon:not([aria-disabled="true"]):hover,
+.k-peek-head .k-f4-more-btn:hover,
 .k-peek-icon[data-hover] {
   color: var(--k-on-surface);
   background: var(--k-surface-variant);

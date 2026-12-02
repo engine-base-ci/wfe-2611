@@ -35,7 +35,7 @@ async function goTo(page: Page, path: string): Promise<void> {
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const title = (page: Page) => peek(page).getByRole("heading", { level: 2 });
-// 窓は modal（Base UI の Dialog）なので、開いている間は背の一覧と外枠に aria-hidden が付き getByRole で取れない。背を数える所は CSS の的か includeHidden
+// ② は modal（Base UI の Dialog）なので、開いている間は背の一覧と外枠に aria-hidden が付き getByRole で取れない（① は付かない）。背を数える所はどちらでも通る CSS の的か includeHidden
 const tbl = (page: Page) => page.locator('table.k-list-table[aria-label="チケットの一覧"]');
 const rowsOf = (page: Page) => tbl(page).locator("tbody tr[data-ticket]");
 const cols = (page: Page) => tbl(page).getByRole("columnheader", { includeHidden: true });
@@ -61,7 +61,8 @@ const PAIRS: FidelityPair[] = [
   ["head", ".k-peek-head", ["width", "height", "x", "y", "border-bottom-color"]],
   ["act", ".k-peek-head .k-peek-act", ["x", "y", "height", "font-size", "color", "texts"]],
   ["close", '.k-peek-head .k-peek-icon[aria-label="閉じる"]', ["x", "y", "width", "height", "color"]],
-  ["more", '.k-peek-head .k-peek-icon[aria-label="ほかの操作"]', ["x", "y", "width", "height", "opacity"]],
+  // 「…」は置き場と大きさだけ比べる（押せるかの見た目は「…」をつなぐ K-1415 が比べる）
+  ["more", '.k-peek-head [aria-label="ほかの操作"]', ["x", "y", "width", "height"]],
   ["title", ".k-peek .k-list-detail-title", ["x", "font-size", "font-weight", "line-height"]],
   // 窓の中の詳細のカードは縁と地を描かない（箱の中に箱を作らない・本番は .k-detail-side の下に入る）
   ["card", ".k-peek .k-detail-card", ["x", "width", "background-color", "border-top-color", "border-top-width"]],
@@ -171,7 +172,7 @@ test("K1411-UI-022 ③ の頁からブラウザの戻る：② が開き直り�
 
 for (const [row, how] of [
   ["K1411-UI-007", "×"],
-  ["K1411-UI-008", "Esc"],
+  ["K1411-UI-007", "Esc"],
   ["K1411-UI-009", "窓の外"],
 ] as const)
   test(`${row} ${how} で閉じる（${how === "窓の外" ? "② だけ。① は modal でないので窓の外では閉じない・UI-026" : "① と ②"}）：URL は open と peek だけが外れて元の問い合わせに戻り、一覧の縦の位置はそのまま・焦点は押した行の題名へ。閉じた後に戻るを押しても窓は開き直らない`, async ({
@@ -199,6 +200,35 @@ for (const [row, how] of [
       await expectClosed(page);
     }
   });
+
+test("K1411-UI-008 ① を開いたまま背の「題名か番号で絞る」に打つ：窓は開いたまま（URL の open も同じ）・一覧は打った字で読み直す。× で閉じると open だけが外れ、打った字と一覧は残る。① を開いたまま見え方のタブ（自分に関わるもの）を押すと、その頁に移り窓は閉じる", async ({
+  page,
+}) => {
+  const m = await mockList(page);
+  await open(page, ALL);
+  await rowLink(page, 1).click();
+  await expectPeek(page, "side");
+  const box = page.getByRole("textbox", { name: "題名か番号で絞る" });
+  await box.fill("チケット");
+  await expect.poll(() => m.listCalls.some((q) => q.get("q") === "チケット")).toBe(true);
+  await expectPeek(page, "side");
+  expect(new URL(page.url()).searchParams.get("open")).toBe("EG-101");
+  await closeBtn(page).click();
+  await expectClosed(page);
+  await expectArrived(page, new RegExp(`${esc(ALL)}$`));
+  await expect(box).toHaveValue("チケット");
+  await rowLink(page, 2).click();
+  await expectPeek(page, "side");
+  await page
+    .getByRole("navigation", { name: "チケットの見え方" })
+    .getByRole("link", { name: "自分に関わるもの" })
+    .click();
+  await expectArrived(
+    page,
+    (u) => u.pathname === "/tickets" && !u.searchParams.has("open") && !u.searchParams.has("view"),
+  );
+  await expectClosed(page);
+});
 
 test("K1411-UI-026 ① を開いたまま背の一覧の別の行（チケット 2）を押す：移らずに ① の中身がチケット 2 に替わる（URL は open=EG-102・積まない：戻る 1 回で一覧）。背の空いた所を押しても ① は閉じない。Esc で閉じる。② の間は背を押せない（被せが受ける）", async ({
   page,

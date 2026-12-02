@@ -1,6 +1,6 @@
-// チケットを押して開く 3 段の窓（features/F4/ticket-peek・v1.0.4 の R6・R11）の試験の道具（K-1410 が置く・K-1411〜K-1414 が使う）。
+// チケットを押して開く 3 段の窓（features/F4/ticket-peek・v1.0.4 の R6・R11）の試験の道具（K-1410 が置く・K-1411〜K-1415 が使う）。
 //   窓は Base UI の Dialog（role="dialog"・class k-peek・data-place="side"｜"center"）。頭は「中央で開く」（side）・「このチケットに移動する」（center）・
-//   「ほかの操作」（side・まだ押せない）・「閉じる」。中（.k-peek-body）だけがスクロールする。
+//   「ほかの操作」（side・詳細の頁と同じ「…」・つなぐのは K-1415。つなぐ前と読み込み中は押せない形）・「閉じる」。中（.k-peek-body）だけがスクロールする。
 //   待つのは窓が出た・消えた・字が出たの形だけ（固定の待ちは使わない）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Locator, type Page } from "@playwright/test";
 

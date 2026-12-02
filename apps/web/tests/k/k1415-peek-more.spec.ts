@@ -2,10 +2,12 @@
 //   「…」の中身は詳細の頁と同じ部品（features/F4/detail-more の DetailMore と、段 8 の差し込み口 F7.MoreMenuSlot の「消す」）。
 //   窓の中の詳細（TicketDetailSide）が、窓の頭の「…」の置き場（peek-host が渡す）に差し込む。② 中央の窓には「…」を出さない（下絵どおり）。
 //   口は網の手前で差し替える（tests/k/list-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { idOf, items, mockList, ok, open } from "./list-mock";
 import { PLAIN } from "./delete-mock";
-import { expandBtn, expectPeek, head, moreBtn, peek, rectOf } from "./peek-kit";
+import { expandBtn, expectClosed, expectPeek, moreBtn, peek, rectOf } from "./peek-kit";
+import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { expectArrived } from "../_lib/arrive";
 
 const ALL = "/tickets?view=all";
@@ -14,6 +16,16 @@ const rowLink = (page: Page, i: number) =>
     .locator('table.k-list-table[aria-label="チケットの一覧"] tbody tr[data-ticket]')
     .nth(i - 1)
     .getByRole("link", { name: `チケット ${i}`, includeHidden: true });
+
+/** その要素の真ん中でいちばん上の要素が、sel の中か（窓の裏に隠れていないか） */
+async function onTop(page: Page, l: Locator, sel: string): Promise<boolean> {
+  const r = await rectOf(l);
+  return page.evaluate(([x, y, s]) => !!document.elementFromPoint(Number(x), Number(y))?.closest(String(s)), [
+    r.x + r.w / 2,
+    r.y + r.h / 2,
+    sel,
+  ] as const);
+}
 
 async function openPeek(page: Page): Promise<void> {
   await mockList(page, { list: () => ok(items(3), { next_cursor: null }) });
@@ -69,6 +81,7 @@ test("K1415-UI-003 「複製する」を押す：複製する の小窓が窓よ
   await page.getByRole("menuitem", { name: /複製する/ }).click();
   const dup = page.getByRole("dialog", { name: "複製する", exact: true });
   await expect(dup).toBeVisible();
+  expect(await onTop(page, dup, '[role="dialog"]:not(.k-peek)'), "複製の小窓は窓より上").toBe(true);
   await page.keyboard.press("Escape");
   await expect(dup).toHaveCount(0);
   await expectPeek(page, "side");
@@ -104,14 +117,14 @@ test("K1415-UI-005 ② 中央の窓には「…」を出さない（下絵 v104-
   await openPeek(page);
   await expandBtn(page).click();
   await expectPeek(page, "center");
-  await expect(head(page).getByRole("button", { name: "ほかの操作" })).toHaveCount(0);
+  await expect(peek(page).getByRole("button", { name: "ほかの操作" })).toHaveCount(0);
   await open(page, `${ALL}&open=EG-101`);
   await expectPeek(page, "side");
   await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
   await expect(moreBtn(page)).not.toHaveAttribute("aria-disabled", "true");
 });
 
-test("K1415-UI-006 中身を読み込んでいる間・見つからないとき（?open=EG-999）は「…」は押せない形（aria-disabled）", async ({
+test("K1415-UI-006 中身がまだ使えない間は「…」は押せない形（aria-disabled）：一覧に無い番号（?open=EG-999）・詳細の口の答えを止めた間・詳細の口が 500。読めたら押せる", async ({
   page,
 }) => {
   await mockList(page, {
@@ -121,4 +134,129 @@ test("K1415-UI-006 中身を読み込んでいる間・見つからないとき�
   await expectPeek(page, "side");
   await expect(peek(page).getByRole("heading", { level: 2, name: /見つかりませんでした/ })).toBeVisible();
   await expect(moreBtn(page)).toHaveAttribute("aria-disabled", "true");
+  // 詳細の口の答えを止めた間
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let fail = false;
+  await page.route(new RegExp(`/api/v1/tickets/${idOf(1)}$`), async (route: Route) => {
+    if (fail)
+      return route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "server_error", code: "INTERNAL" }),
+      });
+    await held;
+    return route.fallback();
+  });
+  await open(page, ALL);
+  await rowLink(page, 1).click();
+  await expectPeek(page, "side");
+  await expect(moreBtn(page)).toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  await expect(moreBtn(page)).not.toHaveAttribute("aria-disabled", "true");
+  // 詳細の口が 500
+  fail = true;
+  await open(page, ALL);
+  await rowLink(page, 1).click();
+  await expect(peek(page).locator('[data-code="E-PAGE-007"]')).toBeVisible();
+  await expect(moreBtn(page)).toHaveAttribute("aria-disabled", "true");
 });
+
+test("K1415-UI-007 ① を開いたまま背の 2 行目を押して中身を替えた後の「…」は、新しいチケットに効く：「版と差分を見る」で /tickets/<2 行目の id>/versions", async ({
+  page,
+}) => {
+  await openPeek(page);
+  await rowLink(page, 2).click();
+  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 2");
+  await moreBtn(page).click();
+  await page.getByRole("menuitem", { name: /版と差分を見る/ }).click();
+  await expectArrived(page, new RegExp(`/tickets/${idOf(2)}/versions$`));
+});
+
+test("K1415-UI-008 窓から「消す」を確定する：窓は閉じ、URL は元の一覧（view=all のまま・open なし）、背の一覧を読み直して消した行は無い・「EG-101 を消しました」の知らせ。戻るで消したチケットの窓は開き直らない", async ({
+  page,
+}) => {
+  let gone = false;
+  const m = await mockList(page, {
+    list: () => ok(gone ? items(2, 2) : items(3), { next_cursor: null }),
+  });
+  await open(page, ALL);
+  await page.route(new RegExp(`/api/v1/tickets/${idOf(1)}/delete-preview$`), (route: Route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: PLAIN, meta: {} }) }),
+  );
+  await page.route(new RegExp(`/api/v1/tickets/${idOf(1)}(\\?.*)?$`), (route: Route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    gone = true;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          id: idOf(1),
+          deleted_count: 1,
+          withdrawn_approvals: 0,
+          stopped_runs: 0,
+          restorable_until: "2026-12-31T00:00:00Z",
+        },
+      }),
+    });
+  });
+  await rowLink(page, 1).click();
+  await expectPeek(page, "side");
+  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  const lists = m.listCalls.length;
+  await moreBtn(page).click();
+  await page.getByRole("menuitem", { name: "消す", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "このチケットを消しますか", exact: true });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole("button", { name: "消す", exact: true }).click();
+  await expectClosed(page);
+  await expectArrived(
+    page,
+    (u) => u.pathname === "/tickets" && u.searchParams.get("view") === "all" && !u.searchParams.has("open"),
+  );
+  await expect(page.getByText("EG-101 を消しました")).toBeVisible();
+  await expect.poll(() => m.listCalls.length).toBeGreaterThan(lists);
+  await expect(page.locator("table.k-list-table tbody tr[data-ticket]").filter({ hasText: "チケット 1" })).toHaveCount(
+    0,
+  );
+  await page.goBack();
+  await expectClosed(page);
+});
+
+const PAIRS: FidelityPair[] = [
+  [
+    "more",
+    '.k-peek-head [aria-label="ほかの操作"]',
+    ["x", "y", "width", "height", "color", "opacity", "background-color", "border-top-width"],
+  ],
+  ["head", ".k-peek-head", ["width", "height", "x", "y"]],
+].map(([role, sel, props]) => ({
+  name: String(role),
+  role: String(role),
+  canvas: String(sel),
+  app: String(sel),
+  props: props as string[],
+}));
+
+for (const w of MATCH_WIDTHS)
+  test(`K1415-UI-009 v104-peek-all とモックが同じ（頭の「…」の置き場・大きさ・色・押せる形・幅 ${w}）`, async ({
+    browser,
+  }) => {
+    const { bad } = await matchMock(
+      browser,
+      "v104-peek-all",
+      w,
+      async (page) => {
+        await mockList(page, {
+          list: (q) =>
+            q.get("q") === "EG-101" ? ok(items(1), { next_cursor: null }) : ok(items(3), { next_cursor: null }),
+        });
+        expect((await page.goto(`${ALL}&open=EG-101`))?.status()).toBe(200);
+        await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+      },
+      { base: "/dev/mock/v104-detail", pairs: PAIRS },
+    );
+    expect(bad, bad.join("\n")).toEqual([]);
+  });

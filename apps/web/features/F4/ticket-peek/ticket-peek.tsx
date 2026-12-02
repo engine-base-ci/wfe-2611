@@ -6,7 +6,8 @@
 //   ① side は modal でない（answer=202d095f085f）：背の一覧は読み上げからも隠さず押せる（押した行に中身を替えるのは呼び手）。
 //     窓の外を押しても・焦点が外へ移っても閉じない（disablePointerDismissal）。閉じるのは × と Esc。被せは見た目だけで押しを通す。
 //   ② center は modal：背は押せない・読み上げから隠れる。閉じるのは × と Esc と窓の外を押す（Base UI が持つ）。閉じると押した行に戻る。
-//   「…」は呼び手が more に渡す（詳細の頁の「…」と同じ並び・answer=202d095f085f）。渡さなければ押せない形
+//   「…」は呼び手が more に渡す（詳細の頁の「…」と同じ並び・answer=202d095f085f）。渡さなければ押せない形。
+//   窓の中の箱・窓の上の小窓での Esc はそちらだけを閉じ、窓は開いたまま
 //   動きは部品の中に 1 つだけ（design-system §10）：呼び手は「次の段へ」「閉じる」の行き先だけを渡す
 import { Dialog as D } from "@base-ui/react/dialog";
 import { Ellipsis, Maximize2, X } from "lucide-react";
@@ -60,7 +61,16 @@ export function TicketPeek({ place, open, onOpenChange, label, onExpand, pageHre
   return (
     <D.Root
       open={open}
-      onOpenChange={(o) => onOpenChange(o)}
+      onOpenChange={(o, d) => {
+        // 窓の中で開いたメニュー・選ぶ欄（.k-popup-layer）や、窓の上の小窓（.k-dialog）での Esc はそちらだけを閉じる。
+        //   Next は React の根を document に置くので、箱の中で止めても窓の Esc の聞き手まで届く（窓ごと閉じない）
+        const at = (d.event?.target as Element | null | undefined)?.closest?.(".k-popup-layer, .k-dialog");
+        if (!o && d.reason === "escape-key" && at) {
+          d.cancel();
+          return;
+        }
+        onOpenChange(o);
+      }}
       modal={place === "center"}
       disablePointerDismissal={place === "side"}
     >

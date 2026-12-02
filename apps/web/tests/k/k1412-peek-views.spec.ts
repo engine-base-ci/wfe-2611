@@ -3,7 +3,7 @@
 //   カレンダー：月の格子の項目・日の小窓の項目は /tickets/<id> へのリンクのまま（修飾キーつき・中ボタンは別のタブで開く）、ふつうに押す・Enter で移らずに ① を開く。
 //   ガント：棒・左の表の行を押す（外側の箱の click・4px より動いた押しは捨てる）・棒に焦点を置いて Enter で ① を開く。svar の select-task は使わない。
 //   月・目盛り・担当者の絞りは窓を開いて閉じてもそのまま。一覧の口は読み直さない。口は網の手前で差し替える（tests/k/f7-list-mock.ts の mockMine）。
-//   窓は modal なので、開いている間の背は aria-hidden（数えるときは includeHidden か CSS の的）。
+//   ② は modal なので開いている間の背は aria-hidden（① は付かない）。背を数えるときはどちらでも通る includeHidden か CSS の的。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { idOf, item, mockMine, ok, SALES, SUZUKI, type ListMock } from "./f7-list-mock";
@@ -29,6 +29,9 @@ const ROWS = [
   // 親 EG-112（子 EG-113 を持つ・ガントでは細い帯）
   t(12, "2026-11-13", "2026-11-09"),
   t(13, "2026-11-12", "2026-11-10", { parent_ticket_id: idOf(12) }),
+  // 左の列（月・火）の項目：① の窓（幅 1440 で左端 768）に隠れない所で、開いたまま押す（UI-015）
+  t(14, "2026-11-02", "2026-11-01"),
+  t(15, "2026-11-03", "2026-11-02"),
 ];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const title = (page: Page) => peek(page).getByRole("heading", { level: 2 });
@@ -286,6 +289,7 @@ const PAIRS: FidelityPair[] = [
   ["head", ".k-peek-head", ["width", "height", "x", "y"]],
   ["act", ".k-peek-head .k-peek-act", ["x", "y", "font-size", "color", "texts"]],
   ["close", '.k-peek-head .k-peek-icon[aria-label="閉じる"]', ["x", "y", "width", "height"]],
+  ["more", '.k-peek-head [aria-label="ほかの操作"]', ["x", "y", "width", "height"]],
 ].map(([role, sel, props]) => ({
   name: String(role),
   role: String(role),
@@ -314,17 +318,19 @@ for (const [row, id, path] of [
       expect(bad, bad.join("\n")).toEqual([]);
     });
 
-test("K1412-UI-015 ① を開いたまま背のカレンダーの別の項目（EG-106）を押す：移らずに ① の中身がチケット 6 に替わる（URL は open=EG-106・積まない：戻る 1 回でカレンダー）", async ({
+test("K1412-UI-015 ① を開いたまま背のカレンダーの別の項目（窓に隠れない左の列の EG-115）を押す：移らずに ① の中身がチケット 15 に替わる（URL は open=EG-115・積まない：戻る 1 回でカレンダー）", async ({
   page,
 }) => {
   await setup(page);
   await openCal(page);
-  await cellItem(page, 5).click();
+  await cellItem(page, 14).click();
   await expectPeek(page, "side");
-  await expect(title(page)).toHaveText("チケット 5");
-  await cellItem(page, 6).click();
-  await expectArrived(page, new RegExp(`${esc(CAL)}&open=EG-106$`));
-  await expect(title(page)).toHaveText("チケット 6");
+  await expect(title(page)).toHaveText("チケット 14");
+  // 前提：押す項目は窓の左にある（窓の下に隠れていない）
+  expect((await rectOf(cellItem(page, 15))).right).toBeLessThan((await rectOf(peek(page))).x);
+  await cellItem(page, 15).click();
+  await expectArrived(page, new RegExp(`${esc(CAL)}&open=EG-115$`));
+  await expect(title(page)).toHaveText("チケット 15");
   await expect(peek(page)).toHaveCount(1);
   await page.goBack();
   await expectArrived(page, new RegExp(`${esc(CAL)}$`));
