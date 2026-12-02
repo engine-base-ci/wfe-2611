@@ -217,7 +217,7 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
     await expect(loadingBody(page)).toHaveCount(0);
   });
 
-  test("K1406-UI-007 /ai/done でやったことの口を待つ間：札（「すべて」が押された形）・期間のボタン・読み上げ「やったことを読んでいます…」・棒の箱 3。読み込み中に札［実行した］を押すと道に kind=ran が付き、その札で読む。答えでその札が押された形・その札の行・棒 0", async ({
+  test("K1406-UI-007 /ai/done でやったことの口を待つ間（決める人の答え answer=d467f54b07d4・案 B）：札（「すべて」が押された形）と期間のボタンは見えて押せない形（aria-disabled）・読み上げ「やったことを読んでいます…」・棒の箱 3。読み込み中に札［実行した］を押しても道は替わらず kind の問い合わせも出ない。答えで札と期間は押せる形になり、［実行した］を押すとその札で読んで押された形・その札の行・棒 0", async ({
     page,
   }) => {
     const d = await mockDone(page);
@@ -232,10 +232,19 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
     await expect(page.getByRole("status").filter({ hasText: "やったことを読んでいます…" })).toHaveCount(1);
     await expect(boxes(page)).toHaveCount(3);
     await expect.poll(() => act.count()).toBeGreaterThan(0);
-    await doneChips(page).getByRole("button", { name: PICK.label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`[?&]kind=${PICK.kind}(&|$)`));
-    await expect.poll(() => act.last()?.searchParams.get("kind") ?? null).toBe(PICK.kind);
+    const pick = doneChips(page).getByRole("button", { name: PICK.label, exact: true });
+    const period = main(page).getByRole("button", { name: "期間：この 1 週間 ▾", exact: true });
+    await expect(pick).toHaveAttribute("aria-disabled", "true");
+    await expect(period).toHaveAttribute("aria-disabled", "true");
+    const before = page.url();
+    await pick.click({ force: true });
+    expect(page.url()).toBe(before);
+    await expect.poll(() => act.last()?.searchParams.get("kind") ?? null).not.toBe(PICK.kind);
     act.release();
+    await expect(pick).not.toHaveAttribute("aria-disabled", "true");
+    await expect(period).not.toHaveAttribute("aria-disabled", "true");
+    await pick.click();
+    await expect(page).toHaveURL(new RegExp(`[?&]kind=${PICK.kind}(&|$)`));
     await expect(doneChips(page).getByRole("button", { name: PICK.label, exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -247,7 +256,7 @@ test.describe("K-1406 承認待ちと AI の部屋", () => {
 });
 
 test.describe("K-1406 カレンダー・ガント・概要", () => {
-  test("K1406-UI-008 カレンダーでチケットの口を待つ間：道具の帯（月の字・前の月・次の月・今日）は出たまま、表 0・棒の箱 1。読み込み中に［次の月］を押すと月の字が替わる。答えで表・棒 0", async ({
+  test("K1406-UI-008 カレンダーでチケットの口を待つ間（案 B・answer=d467f54b07d4）：道具の帯（月の字・前の月・次の月・今日）は見えて、前の月・次の月・今日は押せない形（aria-disabled）。表 0・棒の箱 1。読み込み中に［次の月］を押しても月の字は替わらない。答えで押せる形になり、［次の月］で月の字が替わる", async ({
     page,
   }) => {
     await mockMine(page);
@@ -259,15 +268,26 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
       await expect(calTools(page).getByRole("button", { name, exact: true }), name).toBeVisible();
     await expect(page.locator("table.k-f7-calendar-table")).toHaveCount(0);
     await expect(boxes(page)).toHaveCount(1);
+    for (const name of ["前の月", "次の月", "今日"])
+      await expect(calTools(page).getByRole("button", { name, exact: true }), name).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    await calTools(page).getByRole("button", { name: "次の月", exact: true }).click({ force: true });
+    await expect(calTools(page).locator("b")).toHaveText(monthText());
+    l.release();
+    await expect(page.getByRole("table", { name: monthText(), exact: true })).toBeVisible();
+    await expect(loadingBody(page)).toHaveCount(0);
+    for (const name of ["前の月", "次の月", "今日"])
+      await expect(calTools(page).getByRole("button", { name, exact: true }), name).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
     await calTools(page).getByRole("button", { name: "次の月", exact: true }).click();
     await expect(calTools(page).locator("b")).toHaveText(monthText(1));
-    await expect(boxes(page)).toHaveCount(1);
-    l.release();
-    await expect(page.getByRole("table", { name: monthText(1), exact: true })).toBeVisible();
-    await expect(loadingBody(page)).toHaveCount(0);
   });
 
-  test("K1406-UI-009 ガントでチケットの口を待つ間：道具の帯（今日・目盛り）は出たまま、［開始・期限が無い］は数なしで押せない形・棒の箱 1・ガントの棒 0。答えで棒の箱 0", async ({
+  test("K1406-UI-009 ガントでチケットの口を待つ間（案 B・answer=d467f54b07d4）：道具の帯（今日・目盛り）は見えて押せない形（aria-disabled）、［開始・期限が無い］は数なしで押せない形・棒の箱 1・ガントの棒 0。答えで棒の箱 0・今日と目盛りは押せる形", async ({
     page,
   }) => {
     await mockMine(page);
@@ -281,8 +301,15 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
     await expect(noDate).toHaveAttribute("aria-disabled", "true");
     await expect(boxes(page)).toHaveCount(1);
     await expect(page.locator(".wx-bar")).toHaveCount(0);
+    const today = ganttTools(page).getByRole("button", { name: "今日", exact: true });
+    const scale = ganttTools(page).getByRole("group", { name: "目盛り", exact: true }).getByRole("button");
+    await expect(today).toHaveAttribute("aria-disabled", "true");
+    expect(await scale.count()).toBeGreaterThan(0);
+    for (const b of await scale.all()) await expect(b).toHaveAttribute("aria-disabled", "true");
     l.release();
     await expect(loadingBody(page)).toHaveCount(0);
+    await expect(today).not.toHaveAttribute("aria-disabled", "true");
+    for (const b of await scale.all()) await expect(b).not.toHaveAttribute("aria-disabled", "true");
   });
 
   test("K1406-UI-010 概要で概要の口を待つ間：一覧の見出しと見え方のタブは出たまま、棒の箱 3。答え（503）で読めない旨・棒 0", async ({
