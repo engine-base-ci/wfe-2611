@@ -1,0 +1,1 @@
+python3 scripts/ci/k1372_auth_canvas_logo_test.py
