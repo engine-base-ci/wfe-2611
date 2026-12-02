@@ -7478,6 +7478,35 @@
   },
   {
    "paths": [
+    "scripts/ci/canvas_field_gate.py",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1367_ignore_glob_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "scripts/ci/canvas_field_gate.py",
+    "05_flow/build_testplan.py",
+    ".github/workflows/v3-gate.yml",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1368_integ_leaf_files_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "scripts/ci/step_up_shape_gate.py",
+    "scripts/ci/step_up_shape_allow.json"
+   ],
+   "tests": [
+    "scripts/ci/k1369_step_up_holes_test.py"
+   ]
+  },
+  {
+   "paths": [
     "scripts/ci/web_run.py",
     "scripts/ci/web_pull.py",
     "scripts/ci/g65.d/K-1370.txt"
@@ -7493,6 +7522,17 @@
    ],
    "tests": [
     "scripts/ci/k1371_db_test_order_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "04_design/canvas_gen/auth.py",
+    "04_design/canvas_gen/err.py",
+    "04_design/logo/kit/lockup-horizontal.svg",
+    "04_design/fidelity.json"
+   ],
+   "tests": [
+    "scripts/ci/k1372_auth_canvas_logo_test.py"
    ]
   }
  ],
@@ -7951,10 +7991,22 @@
   "apps/api/test/k1358-clock-once.test.ts": "apps/api/test・apps/web/tests・apps/web/test・apps/bridge/test・packages の試験の .ts を readdirSync・readFileSync で読み、時刻の道具を 1 つの文で 2 回呼ぶ形を字で数える。段の全部の CI で毎回全部を流す・K-1358",
   "apps/web/test/k1360-count-wait.test.ts": "apps/web/tests の .ts を（K-1357 の道具 _lib/count-wait.ts で）読み、操作の直後に記録の数・中身を 1 回だけ読む形を字で数える。直した k708・k912 の字も読む。段の全部の CI で毎回全部を流す・K-1360",
   "scripts/ci/k1361_cut_head_test.py": "切る段の道具 scripts/ci/cut_check.py を tempfile の作りものの木と本物の根で子プロセスで流し（作りものの G68・範囲の地図・flow.json・endpoints.json・字の検査を置く）、設定 ticket-flow.yaml の cut.scope_cmd と G65 の置き場 scripts/ci/g65.d/K-1361.txt を読む。G65 が毎回流す（K-1361）",
+  "scripts/ci/k1362_run_attempt_env_test.py": "git ls-files で scripts の *_test.py を出して読み、GITHUB_RUN_ID だけを固める行を字で数える。K1304-CI-004 を子プロセスで流す（親の GITHUB_RUN_ATTEMPT=2）。G65 が毎回流す・K-1362",
+  "scripts/ci/k1363_disabled_wait_test.py": "字の検査 scripts/ci/disabled_wait.py で apps/web/tests の .ts を読み、直の toBeDisabled と手当てを待たない getByRole の disabled を数える。G65 が毎回流す・K-1363",
+  "scripts/ci/disabled_wait.py": "K-1363 の字の検査の道具。apps/web/tests の .ts を読む（--fix で書き替える）・K-1363",
+  "apps/api/test/k1364_jst_clock.test.ts": "apps/api/test と packages/*/test の .ts を readdirSync・readFileSync で読み、Date.now() から日本の日を作る行を字で数える。段の全部の CI で毎回全部を流す・K-1364",
+  "scripts/ci/k1365_categories_test.py": "11_tickets/K-*.md の分類の行と 07_qa/test-patterns.local.json を読み、知らない分類を数える。G65 が毎回流す・K-1365",
+  "scripts/ci/k1366_canvas_none_gone_test.py": "11_tickets/K-*.md の頭と 07_functional/段9-F8/切り方.md を読み、消した欄が無いかを数える。台本 scripts/tickets/drop_canvas_none.py を tempfile の作りものの木で子プロセスで流す。G65 が毎回流す・K-1366",
+  "scripts/ci/k1367_ignore_glob_test.py": "ticket-flow.yaml の changes_ignore と git ls-files の全部の道を読み、tempfile の git の木と本物の木で :(glob) の当たりと比べる。G65 が毎回流す・K-1367",
+  "scripts/ci/k1368_integ_leaf_files_test.py": "ticket-flow.yaml・.github/workflows/v3-gate.yml・05_flow/build_testplan.py を読んで G68 と入口 leaf_files の結線を見る。検査を tempfile の作りものの git の木で子プロセスで流す（K-1355 の試験の作りを使う）。G65 が毎回流す・K-1368",
+  "scripts/ci/k1369_step_up_holes_test.py": "台帳 scripts/ci/step_up_shape_allow.json を読み、検査を tempfile の作りものの木と本物の木で子プロセスで流す。G65 が毎回流す・K-1369",
   "scripts/ci/k1370_web_report_junit_test.py": "K-1304 の試験の部品（project・pw_cmd・put_items）を読み、本物の Playwright で tempfile の置き場を流す・K-1370",
   "scripts/ci/k1371_db_test_order_test.py": "DB の試験のファイル（git ls-files の packages/*/test/*.ts・apps/*/test/**/*.ts）を字で読み、repository の list の答えを並び順を決めずに 1 行目で見る所を数える（K1371-ORD-001〜003）。errors.test.ts の自分の行を id で取る形を字で見る。作りものは tempfile の中。G65 が毎回流す（K-1371）",
+  "scripts/ci/k1372_auth_canvas_logo_test.py": "作り手 auth.py・err.py・キャンバス 20 枚・04_design/logo/kit/lockup-horizontal.svg・04_design/fidelity.json を読み、頭のロゴの形と y_from を数える。G65 が毎回流す・K-1372",
+  "apps/web/tests/k/k1374-choice-tiptap-box.spec.ts": "受け持ちの表の noparts のファイル（doc-view-live.tsx・extensions.ts）のソースを読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、開発用の頁 f4v2-editor-tools の読むだけの形と編集の形を開いて tiptap の実施事項の箱の縦のずれを幅ごとに測る（K-1374）",
   "apps/web/test/k1375-wait-target.test.ts": "字の検査（K1375-WT-001・002・004）が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、押した後の待ちの的と ?do= で開いた小窓の確かめを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1375",
   "apps/web/test/k1376-wait-moved.test.ts": "字の検査（K1376-WT-001・002）が apps/web/tests/k/k1008-stop-peek.spec.ts と apps/web/tests/skeleton/k770-talk-create-check-approve.spec.ts を readFileSync で字として読み、直した待ちが在るかを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1376",
+  "apps/web/tests/k/k1377-finished-unseen.spec.ts": "土台 apps/web/tests/features/F5/approve-complete.harness.ts の rowsOf が 07_qa/test-specs/k/approve-complete.md を読む（画面の試験・K-1377）",
   "apps/web/test/k1379-wait-class.test.ts": "字の検査（K1379-WT-001・003・005・006）が apps/web/test/_lib/wait-class.ts で apps/web/tests の *.spec.ts の全部と、そこから import をたどった apps/web の .ts と、apps/web の features・app・components・lib の .ts/.tsx を readFileSync で字として読み、作り物の口の記録を poll せずに読む所と、自分で移す頁を印なしで URL で待つ所を数える。WT-009 は一時の木を作って scripts/ci/cut_check.py wait を spawnSync で流す。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1379",
   "apps/web/test/_lib/wait-class.ts": "K-1379 の字の検査の道具（K-1380〜K-1384 の受け持ちの検査も使う）。apps/web/tests の *.spec.ts の全部と、そこから import をたどった apps/web の .ts と、apps/web の features・app・components・lib の .ts/.tsx を readdirSync・readFileSync で字として読む・K-1379",
   "apps/web/test/k1380-count-poll.test.ts": "受け持ちの検査（K1380-CP-001・K1380-AR-001）が apps/web/tests/k の受け持ちの spec 5 本（k682・k683・k684・k691・k692）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts（1 つの決まり・場所を問わない）と K-1385 の apps/web/test/_lib/arrive-shape.ts で readFileSync して字として読み、poll せずに作り物の口の記録・数を読む文と押した直後の生の toHaveURL を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1380",
@@ -7973,7 +8025,10 @@
   "apps/web/test/k1392-wait.test.ts": "受け持ちの検査（K1392-WA-001）が受け持ちの spec 4 本を arrive-shape.ts と wait-class.ts で readFileSync して字として読む。@kaname/web の中（apps/web）・K-1392",
   "apps/web/test/k1393-web-types.test.ts": "型の検査（K1393-TY-001）が apps/web の tsconfig のまま typescript の tsc を子のプロセスで起こし、apps/web の全部（tests の spec を含む）の型を見る。@kaname/web の中（apps/web）・K-1393",
   "apps/web/test/k1394-record-poll.test.ts": "受け持ちの検査（K1394-WA-001）が受け持ちの spec 16 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1394",
-  "apps/web/test/k1395-record-poll.test.ts": "受け持ちの検査（K1395-WA-001）が受け持ちの spec 21 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1395"
+  "apps/web/test/k1395-record-poll.test.ts": "受け持ちの検査（K1395-WA-001）が受け持ちの spec 21 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1395",
+  "apps/web/test/k1396-read-now-kit.test.ts": "字の検査（K1396-RK-001・002）が apps/web/test/_lib/wait-class.ts で apps/web/tests の *.spec.ts の全部と、そこから import をたどった apps/web の .ts を readFileSync で字として読み、import の先の閉じた記録・読む関数を返す関数を拾えた spec の数と、受け持ちの 4 本の poll せずに読む所を数える。RK-003 は apps/web の下に一時の置き場（.k1396-）を作って kit と spec を書き、import をたどって当てる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1396",
+  "scripts/ci/k1397_due_clock_test.py": "字の検査 scripts/ci/due_clock.py で apps/web/tests の .ts を読み、まだ来ていない日の due_on を時計を止めずに書いた所を数える。G65 が毎回流す・K-1397",
+  "scripts/ci/due_clock.py": "K-1397 の字の検査の道具。apps/web/tests の .ts を読む・K-1397"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
