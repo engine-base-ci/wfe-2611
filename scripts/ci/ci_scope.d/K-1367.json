@@ -1,0 +1,16 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "scripts/ci/canvas_field_gate.py",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1367_ignore_glob_test.py"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1367_ignore_glob_test.py": "ticket-flow.yaml の changes_ignore と git ls-files の全部の道を読み、tempfile の git の木と本物の木で :(glob) の当たりと比べる。G65 が毎回流す・K-1367"
+ }
+}
