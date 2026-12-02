@@ -153,13 +153,13 @@ test("K1408-UI-008 担当者を選ぶ・ハイフンの種類と空白：「suzu
 });
 
 // ---------------------------------------------------------------- 字の検査（ブラウザなし）
-test("K1408-SRC-001 そろえは 1 つ：5 つのファイル（AI と話す欄の @ の候補 components/ai/composer.tsx を含む）は lib/fold-for-search の matchesSearch を import して呼び、自前の fold（const／function fold）・空白を詰めて比べる形・handover の matchesQuery・自前の normalize／toLowerCase を持たない（use-group-add.ts の normalize は cleanCode の 1 行だけ）。mention.ts は fold を書き出さない", () => {
+test("K1408-SRC-001 そろえは 1 つ：5 つのファイル（AI と話す欄の @ の候補を絞る components/ai/mention-pick.ts を含む）は lib/fold-for-search の matchesSearch を import して呼び、自前の fold（const／function fold）・空白を詰めて比べる形・handover の matchesQuery・自前の normalize／toLowerCase を持たない（use-group-add.ts の normalize は cleanCode の 1 行だけ）。mention.ts は fold を書き出さない", () => {
   const files = [
     "features/F4/create-ticket/notify-picker.tsx",
     "features/F6/thread/mention.ts",
     "features/F8/handover/views.tsx",
     "features/F10/members/use-group-add.ts",
-    "components/ai/composer.tsx",
+    "components/ai/mention-pick.ts",
   ];
   const bad: string[] = [];
   for (const f of files) {
@@ -184,6 +184,14 @@ test("K1408-SRC-001 そろえは 1 つ：5 つのファイル（AI と話す欄�
     if (!lines.some((l) => !/^\s*import\b/.test(l) && l.includes("matchesSearch(")))
       bad.push(`${f}：matchesSearch( の呼び出しが無い（import だけ）`);
   }
+  // AI と話す欄は自分で比べず mention-pick の mentionCandidates を呼ぶ
+  const composer = readFileSync(join(WEB, "components/ai/composer.tsx"), "utf8");
+  if (!/import \{[^}]*\bmentionCandidates\b[^}]*\} from "\.\/mention-pick"/.test(composer))
+    bad.push("components/ai/composer.tsx：mentionCandidates を import していない");
+  if (!composer.split("\n").some((l) => !/^\s*import\b/.test(l) && l.includes("mentionCandidates(")))
+    bad.push("components/ai/composer.tsx：mentionCandidates( の呼び出しが無い");
+  if (composer.includes(".toLowerCase(") || composer.includes(".normalize("))
+    bad.push("components/ai/composer.tsx：.toLowerCase( か .normalize( がある");
   expect(bad, bad.join("\n")).toEqual([]);
 });
 

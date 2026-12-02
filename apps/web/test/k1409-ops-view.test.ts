@@ -125,11 +125,17 @@ describe("K-1409 運営の印", () => {
     expect(store.m.get(WORK_KEY)).toBe("ws-1");
   });
 
-  it("K1409-OV-006 置き場が投げる：読むは null・書く・消すは投げない", async () => {
-    const { readOpsView, writeOpsView, clearOpsView } = await import("@/lib/shell-view");
+  it("K1409-OV-006 手順 1（書く）が失敗：置き場が投げても、読むは null・書くは投げない", async () => {
+    const { readOpsView, writeOpsView } = await import("@/lib/shell-view");
     store.broken = true;
     expect(readOpsView()).toBeNull();
     expect(() => writeOpsView(data(), T, T)).not.toThrow();
+  });
+
+  it("K1409-OV-008 手順 2（手順 1 の後片付け＝消す）が失敗：書けた後に置き場が投げるようになっても、消すは投げない", async () => {
+    const { clearOpsView, writeOpsView } = await import("@/lib/shell-view");
+    writeOpsView(data(), T, T);
+    store.broken = true;
     expect(() => clearOpsView()).not.toThrow();
   });
 
