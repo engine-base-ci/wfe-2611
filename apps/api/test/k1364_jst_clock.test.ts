@@ -10,6 +10,9 @@ import { clockNow, jstDay } from "./jst-clock.js";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CLOCK = "apps/api/test/jst-clock.ts";
 const SELF = "apps/api/test/k1364_jst_clock.test.ts";
+// ほかの字の検査の試験で、材料として同じ形を字のまま持つ物（K-1358 の試験の守りの行 K1358-CLK-002 の「日付だけの道具」の字・本線の取り込みで来た）。
+//   どれも試験の中の文字の列で、時計を読む行ではない
+const FIXTURES = ["apps/api/test/k1358-clock-once.test.ts"];
 // Date.now() から日本の日を作る形（9 時間を足す・Intl の Asia/Tokyo で Date.now() を整える）
 const NINE_H = String.raw`9\s*\*\s*(3_?600_?000|60\s*\*\s*60\s*\*\s*1000|3600\s*\*\s*1000)`;
 const RAW_JST = [
@@ -144,8 +147,8 @@ describe("K-1364 試験の中に Date.now() から日本の日を作る形が無
     ]);
   });
 
-  it("K1364-CLK-006 本物の木（apps/api/test と packages/*/test の .ts・時計とこの試験を除く 100 本以上）に、Date.now() から日本の日を作る行が 0", () => {
-    const files = testFiles().filter((f) => f !== CLOCK && f !== SELF);
+  it("K1364-CLK-006 本物の木（apps/api/test と packages/*/test の .ts・時計とこの試験と材料の字を持つ字の検査の試験を除く 100 本以上）に、Date.now() から日本の日を作る行が 0", () => {
+    const files = testFiles().filter((f) => f !== CLOCK && f !== SELF && !FIXTURES.includes(f));
     expect(files.length, "何も読まずに緑にしない").toBeGreaterThanOrEqual(100);
     const bad = files.flatMap((f) => rawJstLines(f, readFileSync(join(ROOT, f), "utf8")));
     expect(bad, "日付は apps/api/test/jst-clock.ts の jstDay（試験ごとに今を 1 回だけ読む）から作る").toEqual([]);
