@@ -317,6 +317,8 @@
   bottom: calc(100% + var(--k-s-xs));
   left: var(--k-s-xl);
   display: inline-flex;
+  /* 道具 13 個（D-128.207）：置き場の幅に収まらなければ折り返す（狭い幅） */
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--k-s-xs) / 2);
   padding: var(--k-s-xs);

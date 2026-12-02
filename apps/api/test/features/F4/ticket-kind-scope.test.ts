@@ -1,14 +1,14 @@
 // K-1457「updateTicket の組『種別とグループ』」の単体の試験（口と DB・本物の Postgres）。
 // テストの名前の頭の行 ID（K1457-API-…）は 11_tickets/K-1457.md の行の表に 1 対 1 で結ぶ。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-// 「答え待ち」の行（004・005・008・013・020）は決める人の答え D-128.205 のおすすめの形で書いた。答えが違えば書く段で直す。
+// 行 004・005・008・013・025 は決める人の答え（answer=05455cb71c77・D-128.205）の形。020 は with_children を送らない「このチケットだけ移す」の形（answer=391710f74fb2・D-128.214。子も一緒に移すのは K-1499）。
 //
 // 試験が決める口の形（口と欄ごとの処理の表は K-387。この葉が組 ticketKindScope を表の末尾＝K-1456 の題名の組の後ろに足す）:
 //   updateTicket  PATCH /api/v1/tickets/:id   body：kind_id（uuid）・scope_id（uuid）のどちらかか両方
 //     200 { data: { ticket: { id, number, updated_at, kind_id?, scope_id? }, changed, message_id: null } }（送った欄の列だけ ticket に載る）
 //     404 E-PAGE-001（チケット・種別・移す先のグループが無い・別の会社・消した・見えない）／403 FORBIDDEN（書けない・移す先が書けない）
 //     422 VALIDATION_ERROR（uuid でない・null）／503 E-PAGE-003
-//     番号・会社の項目の値・本文はそのまま。段は見ない。知らせは出さない。子は一緒に移さない
+//     番号・会社の項目の値・本文はそのまま。段は見ない。知らせは出さない。with_children を送らなければ子は一緒に移さない（K-1499）
 //   更新の行と証跡は、取引の終わりに K-1464 の引き金 tickets_change_people が書く（changes は scope → kind の順・名前と id）
 // DB の関数（packages/db/migrations/20261202120100_ticket_kind_scope_set.sql）:
 //   app.ticket_kind_scope_set(p_ticket uuid, p jsonb) returns jsonb … p は { kind_id?, scope_id? }。
@@ -252,7 +252,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
     expect(rows[0]!.changes.map((c) => c.field)).toEqual(["scope", "kind"]);
   });
 
-  it("K1457-API-004 【答え待ち】種別だけに出る会社の項目の値は種別を変えても消えない。詳細の fields に前の種別だけの項目は出ない。本文の行の版と中身は前のまま", async () => {
+  it("K1457-API-004 種別だけに出る会社の項目の値は種別を変えても消えない。詳細の fields に前の種別だけの項目は出ない。本文の行の版と中身は前のまま", async () => {
     const w = await world();
     const t = await mk(w);
     const only = await field(w, "顧客名", [w.kindId]);
@@ -281,7 +281,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
     expect(b.rows[0]).toEqual({ version: 3, text: "本文" });
   });
 
-  it("K1457-API-005 【答え待ち】新しい種別に必須の項目があって空でも 200。元の種別に戻すと、前の項目と値が詳細の fields にまた出る", async () => {
+  it("K1457-API-005 新しい種別に必須の項目があって空でも 200。元の種別に戻すと、前の項目と値が詳細の fields にまた出る", async () => {
     const w = await world();
     const t = await mk(w);
     const only = await field(w, "顧客名", [w.kindId]);
@@ -343,7 +343,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
     expect(await changeRows(f, t.id)).toHaveLength(0);
   });
 
-  it("K1457-API-008 【答え待ち】移す先は見えるが書けない（総務は view だけ）／担当者だが移す先に書く権限が無い：どちらも 403 FORBIDDEN・グループは前のまま", async () => {
+  it("K1457-API-008 移す先は見えるが書けない（総務は view だけ）／担当者だが移す先に書く権限が無い：どちらも 403 FORBIDDEN・グループは前のまま", async () => {
     const w = await world();
     await grant(w, w.salesOnly, w.admin, "view");
     const t = await mk(w, { scope: w.sales });
@@ -415,7 +415,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
     for (const id of [t.id, hidden.id, gone.id]) expect((await cols(id)).kind_id).toBe(w.kindId);
   });
 
-  it("K1457-API-013 【答え待ち】段は見ない：完了したチケット・承認待ちの段・実行中の段でも 200 で種別が変わり、段は前のまま", async () => {
+  it("K1457-API-013 段は見ない：完了したチケット・承認待ちの段・実行中の段でも 200 で種別が変わり、段は前のまま", async () => {
     const w = await world();
     for (const stage of ["done", "awaiting_approval", "running"]) {
       const t = await mk(w, { stage });
@@ -555,7 +555,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
     expect(await ids(w.sales)).not.toContain(t.id);
   });
 
-  it("K1457-API-020 【答え待ち】子のある親を移す：200・子のグループは前のまま・子の親は前のまま", async () => {
+  it("K1457-API-020 子のある親を with_children を送らずに移す（このチケットだけ移す）：200・子のグループは前のまま・子の親は前のまま", async () => {
     const w = await world();
     const parent = await mk(w, { scope: w.sales });
     const child = await mk(w, { scope: w.sales, parent: parent.id });
@@ -637,7 +637,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
     expect(d["changed"]).toBe(false);
   });
 
-  it("K1457-API-025 【答え待ち】佐藤宛ての待っている渡しがあるチケットのグループを移す：409 E-HND-004（detail の名前は佐藤）・グループは前のまま・渡しは waiting のまま・更新の行 0。種別だけなら 200。渡しを取り消した後は移せる", async () => {
+  it("K1457-API-025 佐藤宛ての待っている渡しがあるチケットのグループを移す：409 E-HND-004（detail の名前は佐藤）・グループは前のまま・渡しは waiting のまま・更新の行 0。種別だけなら 200。渡しを取り消した後は移せる", async () => {
     const w = await world();
     const t = await mk(w, { assignee: w.boss.id });
     const h = (

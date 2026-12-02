@@ -1,4 +1,4 @@
-// K-1450「v1.0.4 の部品：チケットの詳細を Notion の頁の作法にした下絵の部品（features/F4/doc/notion）と、下絵の置き場 /dev/mock/v104-notion（14 状態）と、
+// K-1450「v1.0.4 の部品：チケットの詳細を Notion の頁の作法にした下絵の部品（features/F4/doc/notion）と、下絵の置き場 /dev/mock/v104-notion（15 状態）と、
 //   本文の見本（features/F4/doc の views.tsx・doc.css）を本線に入れ、部品の生の値を正本のトークンに足す」の試験（実 Chrome と、ファイルを読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/v104-notion。部品は口を呼ばない。開いた形（「/」の小窓・浮く帯・ホバー・属性を開いた）は置き場が props で渡す。
 //   画面に出す字と並びは下絵が正（d/v104-detail-mock の写し .ticket-flow/out/v1.0.4/flow/shots/v104-notion-*）。
@@ -30,11 +30,40 @@ const OWNER: Readonly<Record<string, string>> = {
   "v104-notion-prop-stage": "K-1455",
   "v104-notion-prop-due": "K-1455",
   "v104-notion-create": "K-1460",
+  "v104-notion-move-children": "K-1499",
 };
 const TITLE = "セイコー商事の 11 月分の請求書を送る";
 const PROPS = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "節目", "グループ", "PJコード"];
-const SLASH = ["見出し", "小見出し", "箇条", "チェック", "表", "引用", "コード", "画像"];
-const BUBBLE = ["太字", "斜体", "下線", "取り消し線", "行の中のコード", "リンク", "文字の色"];
+/** 「/」の小窓と浮く帯の道具は今の道具を全部残す（D-128.207・answer=05455cb71c77）。下絵は本物の並び（K-1452 の 12・K-1451 の 13）に合わせた */
+const SLASH = [
+  "見出し 1",
+  "見出し 2",
+  "見出し 3",
+  "本文",
+  "箇条書き",
+  "番号つき",
+  "チェック",
+  "表",
+  "引用",
+  "コードの囲み",
+  "区切りの線",
+  "画像",
+];
+const BUBBLE = [
+  "太字",
+  "斜体",
+  "下線",
+  "取り消し線",
+  "行の中のコード",
+  "リンク",
+  "文字の色",
+  "背景の色",
+  "上付き",
+  "下付き",
+  "寄せ",
+  "戻す",
+  "やり直す",
+];
 /** 正本に足すトークン（K-1450 の表） */
 const TOKENS = [
   "--k-c-notion-caret-width",
@@ -92,7 +121,7 @@ const handleOf = (row: Locator): Locator => row.locator(":scope > .k-nblock-hand
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K1450-MK-001 状態の並びは 14 件で、持ち主は v1.0.4 の CS-E の葉（ticket と leaf は同じ K-番号・重なり 0・screen は tickets）", () => {
+test("K1450-MK-001 状態の並びは 15 件で、持ち主は v1.0.4 の CS-E の葉（ticket と leaf は同じ K-番号・重なり 0・screen は tickets）", () => {
   const src = readFileSync(join(MOCK, "mocks.tsx"), "utf8");
   const arr = /export const MOCKS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(src)?.[1] ?? "";
   const rows = [
@@ -148,7 +177,7 @@ test("K1450-MK-003 本文の見本の画像は請求書の写し：views.tsx の
 
 // ---- 描ける・はみ出さない ----
 
-test("K1450-UI-001 14 状態を幅 375・768・1440 で開く：どれも描け、横溢れ 0、口は 0 回", async ({ page }) => {
+test("K1450-UI-001 15 状態を幅 375・768・1440 で開く：どれも描け、横溢れ 0、口は 0 回", async ({ page }) => {
   test.setTimeout(150_000);
   const calls = await guard(page);
   const bad: string[] = [];
@@ -255,7 +284,7 @@ test("K1450-UI-005 作る画面（v104-notion-create）：番号の行・やり�
 // ---- 開いた形（「/」の小窓・浮く帯・ホバー・属性） ----
 
 for (const id of ["v104-notion-slash", "v104-notion-side-slash"] as const)
-  test(`K1450-UI-006 ${id}：「部品を入れる」の小窓に 8 つの部品がこの順・1 つ目だけ選ばれている・小窓は「/」の行の下`, async ({
+  test(`K1450-UI-006 ${id}：「部品を入れる」の小窓に 12 の部品がこの順・1 つ目だけ選ばれている・小窓は「/」の行の下`, async ({
     page,
   }) => {
     await guard(page);
@@ -271,7 +300,7 @@ for (const id of ["v104-notion-slash", "v104-notion-side-slash"] as const)
   });
 
 for (const id of ["v104-notion-bubble", "v104-notion-center-bubble"] as const)
-  test(`K1450-UI-007 ${id}：「選んだ字の道具」の帯に 7 つ（太字は押された形）・帯は選んだ字の上に浮く・選んだ字に輪がある`, async ({
+  test(`K1450-UI-007 ${id}：「選んだ字の道具」の帯に 13 個（太字は押された形）・帯は選んだ字の上に浮く・選んだ字に輪がある`, async ({
     page,
   }) => {
     await guard(page);
@@ -341,7 +370,7 @@ test("K1450-UI-010 足したトークンが明・暗の両方で値を持つ：�
     expect(await styleOf(caret, "width"), `${theme} 入力の印の幅`).toBe("1px");
     expect(parseFloat(await styleOf(caret, "height")), `${theme} 入力の印の高さ`).toBeGreaterThan(0);
     await openState(page, "v104-notion-bubble", 1440);
-    expect(await styleOf(page.locator(".k-bubble-sep"), "width"), `${theme} 帯の区切り`).toBe("1px");
+    expect(await styleOf(page.locator(".k-bubble-sep").first(), "width"), `${theme} 帯の区切り`).toBe("1px");
     expect(await styleOf(page.locator(".k-bubble-a"), "text-decoration-thickness"), `${theme} A の下線`).toBe("2px");
     const sh = await styleOf(page.locator(".k-nsel"), "box-shadow");
     expect(sh, `${theme} 選んだ字の輪`).not.toBe("none");

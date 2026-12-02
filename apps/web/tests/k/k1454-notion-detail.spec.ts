@@ -163,19 +163,23 @@ test("K1454-UI-007 「確認項目を足す」の合図（kaname:f4:open-spec-ad
   await expect(tabs(page).getByRole("button", { name: "やり取り" })).toHaveAttribute("aria-current", "page");
 });
 
-test("K1454-UI-008 期限の行の「期限を変える」（段 8 の差し込み口・can.due）：押すと小窓「期限を変える」が属性の並びの中に重なって開き、Esc で閉じて焦点は ▾ に戻る", async ({
+test("K1454-UI-008 期限の行は日付の欄（段 8 の差し込み口・can.due・K-1455 の形）：欄を開いて早見の「今日」を選ぶと、小窓「期限を変える」が属性の並びの中に重なって開き、Esc で閉じて焦点は日付の欄に戻る", async ({
   page,
 }) => {
   await mockNotion(page);
   await openNotion(page, 1440);
-  const btn = propValue(page, "期限").getByRole("button", { name: "期限を変える", exact: true });
-  await btn.click();
+  const box = propValue(page, "期限").locator(".k-datefield-trigger");
+  await box.click();
+  const cal = page.getByRole("dialog", { name: "期限を選ぶ" });
+  // 早見の「今日」で選ぶ（今の期限 2026-12-01 より後の今日はいつも選べる。固定の日を押すと日がたつと押せなくなる）
+  await cal.getByRole("group", { name: "すぐ決める" }).getByRole("button", { name: /^今日/ }).click();
+  await expect(cal).toHaveCount(0);
   const pop = page.getByRole("dialog", { name: "期限を変える", exact: true });
   await expect(pop).toBeVisible();
   await expect(props(page).getByRole("dialog", { name: "期限を変える", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(pop).toHaveCount(0);
-  await expect(btn).toBeFocused();
+  await expect(box).toBeFocused();
 });
 
 test("K1454-UI-009 パネルを閉じる → パネルは隠れ「パネルを開く」に焦点・左の列が広がる。開くと戻り「パネルを閉じる」に焦点", async ({

@@ -5,7 +5,7 @@
 //   1 つの id ＝ 1 つの状態。状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械が読む）
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { Button, Shell, Toaster, type Crumb } from "@/components/k";
+import { Button, Confirm, Radio, RadioGroup, Shell, Toaster, type Crumb } from "@/components/k";
 import {
   NotionDetailPage,
   NotionTicket,
@@ -43,6 +43,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v104-notion-specs", screen: "tickets", label: "確認項目（済は線で消す・足した直後の行にホバーで＋と⋮⋮・＋ 確認項目を足す）", ticket: "K-1459", leaf: "K-1459" },
   { id: "v104-notion-title-edit", screen: "tickets", label: "題名を直している最中（入力の印）と種別の選ぶ欄を開いた", ticket: "K-1458", leaf: "K-1458" },
   { id: "v104-notion-loading", screen: "tickets", label: "詳細の頁を読み込んでいる間（題名・属性の並び・本文・右のパネルの形の棒）", ticket: "K-1482", leaf: "K-1482" },
+  { id: "v104-notion-move-children", screen: "tickets", label: "子のあるチケットをほかのグループへ移す：移し方を選ぶ小窓を開いた", ticket: "K-1499", leaf: "K-1499" },
 ];
 
 const BASE = "/dev/mock/v104-notion";
@@ -134,6 +135,30 @@ function NotionCreate({ theme }: { theme: Theme }) {
   );
 }
 
+/** 子のあるチケットの「グループ」でほかのグループを選んだ：移し方を選ぶ小窓（K-1499・answer=391710f74fb2・D-128.214）。
+ *  共通の Confirm に共通の RadioGroup を入れる。開いたときはどちらも選ばない・選ぶまで「移す」は押せない。後ろは詳細の頁 */
+function MoveChildren({ theme }: { theme: Theme }) {
+  return (
+    <>
+      <NotionPage theme={theme} />
+      <Confirm
+        title="子のチケットが 2 件あります。どう移しますか？"
+        confirmLabel="移す"
+        tone="primary"
+        open
+        onOpenChange={NOOP}
+        onConfirm={NOOP}
+        confirmDisabled
+      >
+        <RadioGroup legend="移し方" name="move-children">
+          <Radio value="with">子も一緒に移す</Radio>
+          <Radio value="only">このチケットだけ移す</Radio>
+        </RadioGroup>
+      </Confirm>
+    </>
+  );
+}
+
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   switch (id) {
     case "v104-notion-page":
@@ -168,6 +193,8 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       );
     case "v104-notion-create":
       return <NotionCreate theme={theme} />;
+    case "v104-notion-move-children":
+      return <MoveChildren theme={theme} />;
     default:
       return <p>この状態はまだありません：{id}</p>;
   }
