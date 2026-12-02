@@ -7951,6 +7951,7 @@
   "apps/api/test/k1358-clock-once.test.ts": "apps/api/test・apps/web/tests・apps/web/test・apps/bridge/test・packages の試験の .ts を readdirSync・readFileSync で読み、時刻の道具を 1 つの文で 2 回呼ぶ形を字で数える。段の全部の CI で毎回全部を流す・K-1358",
   "apps/web/test/k1360-count-wait.test.ts": "apps/web/tests の .ts を（K-1357 の道具 _lib/count-wait.ts で）読み、操作の直後に記録の数・中身を 1 回だけ読む形を字で数える。直した k708・k912 の字も読む。段の全部の CI で毎回全部を流す・K-1360",
   "scripts/ci/k1361_cut_head_test.py": "切る段の道具 scripts/ci/cut_check.py を tempfile の作りものの木と本物の根で子プロセスで流し（作りものの G68・範囲の地図・flow.json・endpoints.json・字の検査を置く）、設定 ticket-flow.yaml の cut.scope_cmd と G65 の置き場 scripts/ci/g65.d/K-1361.txt を読む。G65 が毎回流す（K-1361）",
+  "apps/api/test/k1364_jst_clock.test.ts": "apps/api/test と packages/*/test の .ts を readdirSync・readFileSync で読み、Date.now() から日本の日を作る行を字で数える。段の全部の CI で毎回全部を流す・K-1364",
   "scripts/ci/k1370_web_report_junit_test.py": "K-1304 の試験の部品（project・pw_cmd・put_items）を読み、本物の Playwright で tempfile の置き場を流す・K-1370",
   "scripts/ci/k1371_db_test_order_test.py": "DB の試験のファイル（git ls-files の packages/*/test/*.ts・apps/*/test/**/*.ts）を字で読み、repository の list の答えを並び順を決めずに 1 行目で見る所を数える（K1371-ORD-001〜003）。errors.test.ts の自分の行を id で取る形を字で見る。作りものは tempfile の中。G65 が毎回流す（K-1371）",
   "apps/web/test/k1375-wait-target.test.ts": "字の検査（K1375-WT-001・002・004）が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、押した後の待ちの的と ?do= で開いた小窓の確かめを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1375",
