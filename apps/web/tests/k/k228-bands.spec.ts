@@ -429,8 +429,8 @@ test("K228-UI-020 完了にするも出る止まった：作る段で止まっ�
 });
 
 fidelityConfigTest(
-  "K228-UI-017 突き合わせの設定：band-running・band-failed・band-before・band-confirm-done・band-done・band-delegated が enrolled・持ち主 K-228・画面を整える道具に鍵・画面の側のセレクタに .k-panel が無い",
-  ["band-running", "band-failed", "band-before", "band-confirm-done", "band-done", "band-delegated"],
+  "K228-UI-017 突き合わせの設定：band-running・band-failed・band-before・band-done・band-delegated が enrolled・持ち主 K-228・画面を整える道具に鍵・画面の側のセレクタに .k-panel が無い（band-confirm-done の持ち主は K-1377・K1377-UI-003）",
+  ["band-running", "band-failed", "band-before", "band-done", "band-delegated"],
   "K-228",
 );
 for (const [id, label] of [

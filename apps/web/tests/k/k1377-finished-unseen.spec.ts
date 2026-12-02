@@ -17,6 +17,7 @@ import {
   ticketOf,
 } from "../features/F5/approve-complete.harness.js";
 import { approveVia } from "./approve-modal";
+import { fidelityConfigTest } from "./kit";
 
 const TICKET_PATH = `/api/v1/tickets/${TICKET}`;
 /** 実行の一覧と今の実行の口（承認の後の実行を読む 2 つ） */
@@ -144,3 +145,10 @@ test("K1377-UI-002 承認の前から作る段の実行（終わった形）が�
   await expect(page.getByRole("main").getByRole("button", { name: "完了にする", exact: true })).toBeVisible();
   await expect.poll(() => ticketReads, "終わった実行を見た後にチケットを読み直した").toBeGreaterThan(before);
 });
+
+// 帯の完了の案内（実行が終わった後）の正のキャンバスの組。持ち主を K-228 から K-1377 に移した（PM の決め・類 G）
+fidelityConfigTest(
+  "K1377-UI-003 突き合わせの設定：band-confirm-done が enrolled・持ち主 K-1377・画面を整える道具に鍵・画面の側のセレクタに .k-panel が無い",
+  ["band-confirm-done"],
+  "K-1377",
+);

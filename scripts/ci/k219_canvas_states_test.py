@@ -48,7 +48,7 @@ NEW = {
     "AuthVerifyLoading": ("AuthVerify", "auth", "verify-email", "signup-waiting-loading", "doc", "/verify-email", "K-255",
                           ["読み込んでいます"]),
     "StBefore": ("StRunning", "states", "tickets", "band-before", "band", "/tickets/{ticket}", "K-228", ["AI に任せる"]),
-    "StConfirmDone": ("StRunning", "states", "tickets", "band-confirm-done", "band", "/tickets/{ticket}", "K-228",
+    "StConfirmDone": ("StRunning", "states", "tickets", "band-confirm-done", "band", "/tickets/{ticket}", "K-1377",
                       ["完了の条件を確かめて完了にしてください", "完了にする"]),
     "StDone": ("StRunning", "states", "tickets", "band-done", "band", "/tickets/{ticket}", "K-228", ["完了しました"]),
     "StDelegated": ("StRunning", "states", "tickets", "band-delegated", "band", "/tickets/{ticket}", "K-228", ["に任せました"]),
