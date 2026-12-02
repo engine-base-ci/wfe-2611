@@ -134,7 +134,7 @@ SPEC_GATES.append({"id": 66, "name": "コミットの名義がチームの物（
 # 画面の JSX のクラスがどの CSS にも在るか・外枠（components/k/shell.css）の決まりを本文で使っていないか・新しい層に CSS の外の見た目を書いていないか（K-214）。
 #   今ある赤は台帳 scripts/ci/class_ledger.json で通し、台帳は本線との分かれ目（G0 の base）と比べて減らすだけ。base は env で渡す（K107-CS-034）
 SPEC_GATES.append({"id": 67, "name": "画面のクラスが CSS に在る・外枠の決まりを本文で使わない（台帳は減らすだけ・K-214）", "script": "python3 scripts/ci/class_gate.py --selftest && python3 scripts/ci/class_gate.py --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k214_class_gate_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
-SPEC_GATES.append({"id": 68, "name": "画面のチケットに正のモック（突き合わせの組）・組の持ち主と両向き（台帳は減らすだけ・K-215・D-143.5）", "script": "python3 scripts/ci/canvas_field_gate.py --ledger-base-ref \"$CI_BASE\" --ticket \"$CI_TICKET\" && python3 scripts/ci/k215_canvas_field_test.py && python3 scripts/ci/k300_mock_field_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n          CI_TICKET: ${{ inputs.ticket }}\n", "job": "spec", "blocking": True})
+SPEC_GATES.append({"id": 68, "name": "画面のチケットに正のモック（突き合わせの組）・組の持ち主と両向き（台帳は減らすだけ・K-215・D-143.5）", "script": "python3 scripts/ci/canvas_field_gate.py --ledger-base-ref \"$CI_BASE\" --ticket \"$CI_TICKET\" --leaves \"$CI_LEAVES\" && python3 scripts/ci/k215_canvas_field_test.py && python3 scripts/ci/k300_mock_field_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n          CI_TICKET: ${{ inputs.ticket }}\n          CI_LEAVES: ${{ inputs.leaves }}\n", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 69, "name": "キャンバスとの突き合わせの設定（段 1 の組・要る要素と値・入れた組は外せず弱められない・入っていない組の数と持ち主が取り込み済みなのに入っていない組・自己試験と K-216 の試験は G65・K-238）", "script": "python3 scripts/ci/fidelity_config.py --base-ref \"$CI_BASE\" && python3 scripts/ci/fidelity_config.py --owners-done --base-ref \"$CI_BASE\" ${CI_TICKET:+--ticket \"$CI_TICKET\"} && python3 scripts/ci/k238_fidelity_ci_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n          CI_TICKET: ${{ inputs.ticket }}\n", "job": "spec", "blocking": True})
 # キャンバスの絵の値（色・書体・角丸・文字の大きさ）が正本の段に在る（D1〜D4 が 0。D6 は知らせ・D5 は掛けない・K-254）。
 #   幅の台帳は本線との分かれ目（G0 の base）と比べて減らすだけ。base は env で渡す（G67 と同じ形・命令の注入を防ぐ）
@@ -147,6 +147,8 @@ SPEC_GATES.append({"id": 72, "name": "画面の CSS の生の長さ（大きさ�
 # 共通の台帳の本体（05_flow/screen_api.py の表・08_api/phase1/*.md の表）に、葉が直に行を足していないか（K-1112）。足す分は葉ごとのファイル
 #   （screen_api.d/K-<番号>.py・<名前>.d/K-<番号>.md）。本線との分かれ目（G0 の base）からのコミット 1 つずつを見る。base は env で渡す（G67 と同じ形）
 SPEC_GATES.append({"id": 74, "name": "共通の台帳の本体に葉が直に行を足さない（足す分は葉ごとのファイル .d・猶予の台帳は減らすだけ・K-1112）", "script": "python3 scripts/ci/body_append_gate.py --base-ref \"$CI_BASE\" && python3 scripts/ci/api_doc_d.py --check && python3 scripts/ci/k1112_body_append_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
+# 写しの検出：同じ 6 行が 2 つ以上のファイルに無い。わざと分ける物とまとめるまでの猶予は台帳 ci/dup-ledger.md の理由つきの行だけ（K-1325・道具はスキル ticket-flow の写し）
+SPEC_GATES.append({"id": 75, "name": "写しの検出（同じ 6 行が 2 つ以上のファイルに無い・わざと分ける物とまとめるまでの猶予は台帳 ci/dup-ledger.md の理由つきの行だけ・K-1325）", "script": "python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml", "job": "spec", "blocking": True})
 # 試験の結果の欄は CI の記録から機械で書く。印の無い PASS は台帳の行だけ・台帳は本線との分かれ目（static の G0 が出す base）と比べて減らすだけ（K-143・D-129.51）。
 #   base は組の出力なので run の命令の文字に入れず env で渡す（CS-034・命令の注入を防ぐ）
 SPEC_GATES.append({"id": 61, "name": "試験の結果の欄の PASS は CI の記録から書いたものだけ（手で書いた PASS は赤・印の無い古い PASS は台帳に載った行だけ・台帳は減らすだけ・K-143・D-129.51）", "script": "python3 scripts/ci/ci_results_test.py && python3 scripts/ci/ci_results_ledger_test.py && python3 scripts/ci/ci_results.py check --specs '07_qa/test-specs/**/*.md' --records 07_qa/ci-results --ledger 07_qa/test-plan/result-ledger.json --ledger-base-ref \"$CI_LEDGER_BASE\" --target-ref \"$CI_TARGET_REF\"", "env": "          CI_LEDGER_BASE: ${{ steps.scope.outputs.base }}\n          CI_TARGET_REF: ${{ inputs.target || github.event.repository.default_branch }}\n", "job": "spec", "blocking": True})
@@ -483,6 +485,8 @@ jobs:
     env:
       WEB_PART: ${{{{ matrix.part }}}}
       WEB_SHARDS: ${{{{ {SO}.web_shards || '1' }}}}
+      # 流す前と赤のファイルの後に、組の中で立てた画面と口に届くかを見る（落ちていれば台の赤 1 つで止める・scripts/ci/web_infra.py・K-1359）
+      WEB_PROBE: '1'
 {WEB_BUILD_ENV}      # 押す・入れるの待ちの上限（apps/web/playwright.config.ts の actionTimeout）。expect と同じ 15 秒：押せない部品で 60 秒待たない（K-1304）
       PW_ACTION_TIMEOUT: '15000'
     steps:

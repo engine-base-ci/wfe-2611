@@ -8,6 +8,7 @@
 //   ★前提：CI の web の組の G59 と同じ（API を試験の受け箱へ・画面は BASE_URL）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import {
   REMIND_RE,
   WITHDRAW_RE,
@@ -37,7 +38,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 66);
 });
 const mates: Mate[] = [];
@@ -109,7 +110,7 @@ test("K417-M2-01 返事が無い：返事の期限を 1 分過ぎた後に渡し
   await openQueue(page);
   await openTicket(page, r.t, r.title);
   expect(await handoverNotesOf(r.me.memberId, r.t), "開き直しても増えない").toHaveLength(1);
-  expect(handoverMails(r.me.email)).toHaveLength(before + 1);
+  await expect.poll(() => handoverMails(r.me.email).length).toBe(before + 1);
   const [row] = await handoversOf(r.t);
   expect(row!.state, "期限を過ぎても渡しは待ったまま").toBe("waiting");
 });

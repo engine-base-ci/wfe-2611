@@ -48,6 +48,7 @@ import {
   type VerRow,
 } from "./versions-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -95,11 +96,11 @@ test("K449-UI-001 入口：頁を直に開く（再読み込み・ブックマ�
   await expect(page.locator(".k-f4d-vticket")).toHaveText(`${NUMBER} ${TITLE}`);
   const back = page.getByRole("link", { name: "← 詳細に戻る", exact: true });
   await expect(back).toHaveAttribute("href", `/tickets/${TICKET}`);
-  expect(m.ticketReads).toBe(1);
-  expect(m.lists).toHaveLength(1);
+  await expect.poll(() => m.ticketReads).toBe(1);
+  await expect.poll(() => m.lists).toHaveLength(1);
   expect(m.itemLists).toHaveLength(0);
   await back.click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET}$`));
 });
 
 test("K449-UI-002 入口の実在：頁の道 /tickets/:id/versions が道の一覧と頁のファイルに在り、入口の道を作る versionsHref（features/F4/versions/versions-href.ts）がその道を返す", async () => {
@@ -183,12 +184,12 @@ test("K449-UI-005 入力：比べる元を選び直す。選べるのは先よ�
   // 選んである選択肢には印 ✓ が中に出る（Base UI の ItemIndicator）ので、字は終わりで見る
   await expect(page.getByRole("option")).toHaveText([/版 2 ・ 鈴木 11\/21 10:05$/, /版 1 ・ 高本 11\/21 09:40$/]);
   await page.getByRole("option", { name: OPT_FROM(1), exact: true }).click();
-  await expect(page).toHaveURL(/from=1/);
-  await expect(page).toHaveURL(/to=3/);
+  await expectArrived(page, /from=1/);
+  await expectArrived(page, /to=3/);
   await expect(page.getByText("本文：版 1 → 版 3", { exact: true })).toBeVisible();
   await expect.poll(() => m.lists.length).toBe(2);
-  expect(m.lists[1]!.get("from")).toBe("1");
-  expect(m.lists[1]!.get("to")).toBe("3");
+  await expect.poll(() => m.lists[1]?.get("from")).toBe("1");
+  await expect.poll(() => m.lists[1]?.get("to")).toBe("3");
   expect(await lines(page)).toEqual([
     `del:${V1.split("\n")[0]}`,
     `del:${L4_OLD}`,
@@ -219,10 +220,10 @@ test("K449-UI-006 入力：比べる先を選び直す。選べるのは元よ�
     /版 3（いま）・ 高本 11\/21 10:42$/,
   ]);
   await page.getByRole("option", { name: "版 3（いま）・ 高本 11/21 10:42", exact: true }).click();
-  await expect(page).toHaveURL(/to=3/);
+  await expectArrived(page, /to=3/);
   await expect.poll(() => m.lists.length).toBe(2);
-  expect(m.lists[1]!.get("from")).toBe("1");
-  expect(m.lists[1]!.get("to")).toBe("3");
+  await expect.poll(() => m.lists[1]?.get("from")).toBe("1");
+  await expect.poll(() => m.lists[1]?.get("to")).toBe("3");
   await expect(page.getByText("本文：版 1 → 版 3", { exact: true })).toBeVisible();
 });
 
@@ -233,11 +234,11 @@ test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of
   await openVersions(page);
   await ready(page);
   await pickBtn(page, "項目の変更").click();
-  await expect(page).toHaveURL(/of=items/);
+  await expectArrived(page, /of=items/);
   await expect(page.getByText("項目の変更：版 2 → 版 3", { exact: true })).toBeVisible();
   await expect.poll(() => m.itemLists.length).toBe(1);
-  expect(m.itemLists[0]!.get("from")).toBeNull();
-  expect(m.itemLists[0]!.get("to")).toBeNull();
+  await expect.poll(() => m.itemLists[0]?.get("from")).toBeNull();
+  await expect.poll(() => m.itemLists[0]?.get("to")).toBeNull();
   await expect(pickBtn(page, "項目の変更")).toHaveAttribute("aria-pressed", "true");
   await expect(sideOf(page).getByText("項目の変更の版", { exact: true })).toBeVisible();
   await expect(verItems(page).locator("small")).toHaveText([
@@ -254,10 +255,10 @@ test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of
   ]);
   // 「項目の変更を版 2 に戻す」は在ることだけを見る（押せる形か押せない形かは K-579 の行 K579-UI-001 が見る＝K-579 が入っても赤くならない）
   await expect(restoreBtn(page, "項目の変更", 2)).toHaveCount(1);
-  expect(m.itemLists).toHaveLength(1);
+  await expect.poll(() => m.itemLists).toHaveLength(1);
   await pickBtn(page, "本文").click();
   await ready(page);
-  expect(m.lists).toHaveLength(2);
+  await expect.poll(() => m.lists.length).toBe(2);
   expect(await lines(page)).toEqual(D23);
 });
 
@@ -285,7 +286,7 @@ test("K449-UI-009 対象の状態：版が 1 つだけ（本文）・点が 1 �
   await expect(diffOf(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
   await expect(copyBtn(page)).toHaveCount(0);
-  expect(m.lists[0]!.get("from")).toBeNull();
+  await expect.poll(() => m.lists[0]?.get("from")).toBeNull();
   await pickBtn(page, "項目の変更").click();
   await expect(page.getByRole("status").filter({ hasText: ONLY_ITEMS })).toBeVisible();
   await expect(diffOf(page)).toHaveCount(0);
@@ -323,13 +324,13 @@ test("K449-UI-011 入力：「本文を版 2 に戻す」を押すと、口に 1
   await ready(page);
   await restoreBtn(page, "本文", 2).click();
   await expect.poll(() => m.restores.length).toBe(1);
-  expect(m.restores[0]!.v).toBe("2");
-  expect(m.restores[0]!.body).toEqual({ current_version: 3 });
-  expect(m.restores[0]!.headers["idempotency-key"]).toBeTruthy();
+  await expect.poll(() => m.restores[0]?.v).toBe("2");
+  await expect.poll(() => m.restores[0]?.body).toEqual({ current_version: 3 });
+  await expect.poll(() => m.restores[0]?.headers["idempotency-key"]).toBeTruthy();
   await expect(page.getByText(toastRestored(2, 4), { exact: true })).toBeVisible();
   await expect.poll(() => m.lists.length).toBe(2);
-  expect(m.lists[1]!.get("from")).toBeNull();
-  expect(m.lists[1]!.get("to")).toBeNull();
+  await expect.poll(() => m.lists[1]?.get("from")).toBeNull();
+  await expect.poll(() => m.lists[1]?.get("to")).toBeNull();
   await expect(page).not.toHaveURL(/from=/);
   await expect(verItems(page)).toHaveCount(4);
   await expect(verItems(page).nth(0)).toHaveText(/^版 4（いま）/);
@@ -364,10 +365,10 @@ test("K449-UI-012 失敗：戻す前に別の人が直していて口が 409（E
   await expect(verItems(page)).toHaveCount(4);
   await expect(page.getByText(HINT(5), { exact: true })).toBeVisible();
   await expect(fromBox(page)).toContainText(OPT_FROM(2));
-  expect(m.restores).toHaveLength(1);
+  await expect.poll(() => m.restores).toHaveLength(1);
   await restoreBtn(page, "本文", 2).click();
   await expect.poll(() => m.restores.length).toBe(2);
-  expect(m.restores[1]!.body).toEqual({ current_version: 4 });
+  await expect.poll(() => m.restores[1]?.body).toEqual({ current_version: 4 });
   await expect(page.getByText(toastRestored(2, 5), { exact: true })).toBeVisible();
   await expect(alertWith(page, CONFLICT_TEXT)).toHaveCount(0);
 });
@@ -386,8 +387,8 @@ test("K449-UI-013 失敗：戻す先が今の本文と同じ中身（口が 409�
   expect((await lines(page)).every((l) => l.startsWith("same:"))).toBe(true);
   await restoreBtn(page, "本文", 2).click();
   await expect(alertWith(page, msg("E-SEC-020"))).toBeVisible();
-  expect(m.rows).toHaveLength(3);
-  expect(m.restores).toHaveLength(1);
+  await expect.poll(() => m.rows).toHaveLength(3);
+  await expect.poll(() => m.restores).toHaveLength(1);
   await live(restoreBtn(page, "本文", 2));
 });
 
@@ -433,15 +434,15 @@ test("K449-UI-015 失敗：戻す口が 403（書けない人）・404（E-PAGE-
     await restoreBtn(page, "本文", 2).click();
     await expect(alertWith(page, text)).toBeVisible();
     await live(restoreBtn(page, "本文", 2));
-    expect(m.rows).toHaveLength(3);
+    await expect.poll(() => m.rows.length).toBe(3);
   }
   m.abort = 1;
   await restoreBtn(page, "本文", 2).click();
   await expect(alertWith(page, msg("E-PAGE-008"))).toBeVisible();
-  expect(m.rows).toHaveLength(3);
+  await expect.poll(() => m.rows).toHaveLength(3);
   await restoreBtn(page, "本文", 2).click();
   await expect(page.getByText(toastRestored(2, 4), { exact: true })).toBeVisible();
-  expect(m.restores).toHaveLength(6);
+  await expect.poll(() => m.restores).toHaveLength(6);
 });
 
 test("K449-UI-016 利用者の状態：戻す口が 401（ログインが切れた）なら入り直しへ移る（/login）。戻す口は 1 回・版は増えない", async ({
@@ -452,9 +453,9 @@ test("K449-UI-016 利用者の状態：戻す口が 401（ログインが切れ�
   await ready(page);
   m.next = [{ status: 401, body: { error: "unauthorized", code: "E-PAGE-005" } }];
   await restoreBtn(page, "本文", 2).click();
-  await expect(page).toHaveURL(/\/login/);
-  expect(m.restores).toHaveLength(1);
-  expect(m.rows).toHaveLength(3);
+  await expectArrived(page, /\/login/);
+  await expect.poll(() => m.restores).toHaveLength(1);
+  await expect.poll(() => m.rows).toHaveLength(3);
 });
 
 test("K449-UI-017 操作の揺れ：戻す口の答えを止めた間に続けて 2 回押しても、口は 1 回。送っている間は押せない形。答えが来ると 1 つの新しい版になる", async ({
@@ -471,8 +472,8 @@ test("K449-UI-017 操作の揺れ：戻す口の答えを止めた間に続け�
   await btn.dispatchEvent("click");
   release();
   await expect(page.getByText(toastRestored(2, 4), { exact: true })).toBeVisible();
-  expect(m.restores).toHaveLength(1);
-  expect(m.rows).toHaveLength(4);
+  await expect.poll(() => m.restores).toHaveLength(1);
+  await expect.poll(() => m.rows).toHaveLength(4);
 });
 
 test("K449-UI-018 守り：書けない人（口の meta.can_restore が false）は、「本文を版 2 に戻す」が開いた時から押せない形（薄く・「このチケットを直せる人だけが戻せます」）で口は 0 回。差分の表示とコピーは使える", async ({
@@ -560,7 +561,7 @@ test("K449-UI-021 失敗：版の一覧の口が 503（E-PAGE-003）：赤い箱
   await expect(page.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await ready(page);
-  expect(m.lists).toHaveLength(2);
+  await expect.poll(() => m.lists.length).toBe(2);
   expect(await lines(page)).toEqual(D23);
 });
 
@@ -573,9 +574,12 @@ test("K449-UI-022 失敗：無い（404）：版の一覧の口が 404（E-PAGE-
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
   await expect(page.getByRole("button", { name: "もう一度読む", exact: true })).toHaveCount(0);
   await expect(diffOf(page)).toHaveCount(0);
+  const reads = m.ticketReads;
   await openVersions(page, "?from=99");
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
   await expect(diffOf(page)).toHaveCount(0);
+  // 上の確かめは 1 つ前に開いたときと同じ字なので、この頁のチケットの読みを待たない。読みが口に着いてから答えを替える（K-1353）
+  await expect.poll(() => m.ticketReads).toBeGreaterThan(reads);
   m.api.on.ticket = () => ({ status: 404, body: { error: "not_found", code: "E-PAGE-001" } });
   await openVersions(page);
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
@@ -597,7 +601,7 @@ test("K449-UI-023 失敗：項目の変更の口が 503：項目の変更の場�
   expect(await lines(page)).toEqual(D23);
   await pickBtn(page, "項目の変更").click();
   await expect(diffOf(page)).toBeVisible();
-  expect(m.itemLists).toHaveLength(2);
+  await expect.poll(() => m.itemLists).toHaveLength(2);
 });
 
 // ---------------------------------------------------------------- 画面
@@ -713,10 +717,10 @@ test("K449-UI-028 守り：開くだけでは getTicket 1 本・版の一覧 1 �
   const m = await mockVersions(page);
   await openVersions(page);
   await ready(page);
-  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
   await pickBtn(page, "項目の変更").click();
   await expect(diffOf(page)).toBeVisible();
-  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 1]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 1]);
   expect(m.restores).toHaveLength(0);
   expect(m.otherWrites).toEqual([]);
   expect(bridge).toEqual([]);
@@ -729,15 +733,17 @@ test("K449-UI-029 入口：URL に比べ方を持つ。?of=items&from=1&to=3 を
   await openVersions(page, "?of=items&from=1&to=3");
   await expect(page.getByText("項目の変更：版 1 → 版 3", { exact: true })).toBeVisible();
   await expect(pickBtn(page, "項目の変更")).toHaveAttribute("aria-pressed", "true");
-  expect(m.itemLists[0]!.get("from")).toBe("1");
-  expect(m.itemLists[0]!.get("to")).toBe("3");
+  await expect.poll(() => m.itemLists[0]?.get("from")).toBe("1");
+  await expect.poll(() => m.itemLists[0]?.get("to")).toBe("3");
   expect((await lines(page)).slice(0, 2)).toEqual(["add:予定時間：2 時間", "del:期限：11/27（金）"]);
   await page.reload();
   await expect(page.getByText("項目の変更：版 1 → 版 3", { exact: true })).toBeVisible();
   // 本文の差分は読まない。版の一覧は、項目の変更から開いたときに書けるか（meta.can_restore）を知るためだけに開くたび 1 回（K-579）
   await expect.poll(() => m.lists.length).toBe(2);
-  expect(m.lists.map((q) => [q.get("from"), q.get("to")])).toEqual([
-    [null, null],
-    [null, null],
-  ]);
+  await expect
+    .poll(() => m.lists.map((q) => [q.get("from"), q.get("to")]))
+    .toEqual([
+      [null, null],
+      [null, null],
+    ]);
 });

@@ -9,6 +9,7 @@ import { loginAs, signupViaApi, viewerViaApi } from "../_lib/api";
 import { WS_WIDTHS, matchWs } from "./f9-ws-match";
 import { K_ASK, K_BILL, K_TASK, err, kindsTaka, mockSettings, msg, type SMock } from "./settings-mock";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ul[aria-label="種別"]';
@@ -70,7 +71,7 @@ test("K707-UI-002 道を開くと見出し「チケットの設定」と 3 つ�
   for (const n of ["種別", "状態", "項目"]) await expect(page.getByRole("tab", { name: n, exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "種別", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(LIST).getByRole("link")).toHaveCount(5);
-  expect(mk.count("kinds")).toBe(1);
+  await expect.poll(() => mk.count("kinds")).toBe(1);
   expect(mk.count("stages") + mk.count("fields")).toBe(0);
 });
 
@@ -98,12 +99,12 @@ test("K707-UI-005 種別を押すと ?id= が替わり右の欄が替わる（�
 }) => {
   const mk = await open(page);
   await item(page, "問い合わせ").click();
-  await expect(page).toHaveURL(new RegExp(`id=${K_ASK}`));
+  await expectArrived(page, new RegExp(`id=${K_ASK}`));
   await expect(page.locator(FORM("問い合わせ"))).toBeVisible();
-  expect(mk.count("kinds")).toBe(1);
+  await expect.poll(() => mk.count("kinds")).toBe(1);
   await page.goBack();
   await expect(page.locator(FORM("請求"))).toBeVisible();
-  expect(mk.count("kinds")).toBe(1);
+  await expect.poll(() => mk.count("kinds")).toBe(1);
 });
 
 test("K707-UI-006 右の欄：名前・色はラジオ 8 つで選ばれているのは 1 つ（請求は青緑）・本文のひな形に見出しと薄い字・ボタンは「この種別を消す…」「保存する」", async ({
@@ -129,12 +130,12 @@ test("K707-UI-007 名前を直して保存：書く口 1 回・体は名前だ�
   await nameBox(page, "請求").fill("請求書");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求書」を保存しました");
-  expect(mk.count("updateKind")).toBe(1);
-  expect(mk.last("updateKind")?.id).toBe(K_BILL);
-  expect(mk.last("updateKind")?.body).toEqual({ name: "請求書" });
+  await expect.poll(() => mk.count("updateKind")).toBe(1);
+  await expect.poll(() => mk.last("updateKind")?.id).toBe(K_BILL);
+  await expect.poll(() => mk.last("updateKind")?.body).toEqual({ name: "請求書" });
   await expect(item(page, "請求書")).toBeVisible();
-  expect(mk.count("kinds")).toBe(2);
-  expect(mk.kinds.find((k) => k.id === K_BILL)?.name).toBe("請求書");
+  await expect.poll(() => mk.count("kinds")).toBe(2);
+  await expect.poll(() => mk.kinds.find((k) => k.id === K_BILL)?.name).toBe("請求書");
 });
 
 test("K707-UI-008 色を替えて保存：体は color_key だけ（鍵の字）・一覧の点の色が替わる", async ({ page }) => {
@@ -142,7 +143,7 @@ test("K707-UI-008 色を替えて保存：体は color_key だけ（鍵の字）
   await page.locator(FORM("請求")).getByRole("radio", { name: "珊瑚", exact: true }).check();
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求」を保存しました");
-  expect(mk.last("updateKind")?.body).toEqual({ color_key: "coral" });
+  await expect.poll(() => mk.last("updateKind")?.body).toEqual({ color_key: "coral" });
   await expect(item(page, "請求").locator(".k-f9s-dot")).toHaveAttribute("data-tone", "coral");
 });
 
@@ -155,16 +156,19 @@ test("K707-UI-009 本文のひな形を直して保存：体は body_template �
   await page.keyboard.type("見積書の番号を書く");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求」を保存しました");
-  const sent = mk.last("updateKind")?.body["body_template"] as { type: string; content: unknown[] };
-  expect(sent.type).toBe("doc");
-  expect(JSON.stringify(sent)).toContain("見積書の番号を書く");
-  expect(Object.keys(mk.last("updateKind")!.body)).toEqual(["body_template"]);
+  await expect
+    .poll(
+      () => (mk.last("updateKind")?.body["body_template"] as { type: string; content: unknown[] } | undefined)?.type,
+    )
+    .toBe("doc");
+  await expect.poll(() => JSON.stringify(mk.last("updateKind")?.body["body_template"])).toContain("見積書の番号を書く");
+  await expect.poll(() => Object.keys(mk.last("updateKind")?.body ?? {})).toEqual(["body_template"]);
   await template(page).click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
   await save(page).click();
   await expect.poll(() => mk.count("updateKind")).toBe(2);
-  expect(mk.last("updateKind")?.body).toEqual({ body_template: null });
+  await expect.poll(() => mk.last("updateKind")?.body).toEqual({ body_template: null });
   await expect(item(page, "請求")).toContainText("ひな形なし");
 });
 
@@ -211,7 +215,7 @@ test("K707-UI-012 口が 409 E-KND-001（同じ名前）：名前の欄の下に
   await nameBox(page, "請求").fill("請求書");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求書」を保存しました");
-  expect(mk.count("updateKind")).toBe(2);
+  await expect.poll(() => mk.count("updateKind")).toBe(2);
 });
 
 test("K707-UI-013 二度押し：答えを待つ間「保存する」は押せず口は 1 回", async ({ page }) => {
@@ -223,7 +227,7 @@ test("K707-UI-013 二度押し：答えを待つ間「保存する」は押せ�
   await save(page).click({ force: true });
   release();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  expect(mk.count("updateKind")).toBe(1);
+  await expect.poll(() => mk.count("updateKind")).toBe(1);
 });
 
 test("K707-UI-014 口が 503・網の切れ・403：赤い箱（role=alert）に正本の文・書いた中身は残る・押し直すと保存できる（口 4 回）", async ({
@@ -241,7 +245,7 @@ test("K707-UI-014 口が 503・網の切れ・403：赤い箱（role=alert）に
   await expect(nameBox(page, "請求")).toHaveValue("請求書");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求書」を保存しました");
-  expect(mk.count("updateKind")).toBe(4);
+  await expect.poll(() => mk.count("updateKind")).toBe(4);
 });
 
 test("K707-UI-015 口が 404（開いている間に別の人が消した）：赤い箱に「見つかりません」の正本の文・種別を読み直して（口 2 回）一覧からその種別が消え先頭が選ばれる", async ({
@@ -293,10 +297,10 @@ test("K707-UI-017 「種別を足す」で小窓（名前・色）が開き、�
   await dlg.getByRole("radio", { name: "若草", exact: true }).check();
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(dlg).toHaveCount(0);
-  expect(mk.last("createKind")?.body).toEqual({ name: "見積もり", color_key: "sage" });
+  await expect.poll(() => mk.last("createKind")?.body).toEqual({ name: "見積もり", color_key: "sage" });
   await expect(page.locator(".k-toast")).toContainText("種別「見積もり」を足しました");
   await expect(page.locator(FORM("見積もり"))).toBeVisible();
-  expect(mk.count("kinds")).toBe(2);
+  await expect.poll(() => mk.count("kinds")).toBe(2);
 });
 
 test("K707-UI-018 足す小窓の失敗：409 E-KND-001・E-KND-002 は名前の欄の下に正本の文で小窓は閉じず中身は残る・空の名前は口を呼ばない・やめる・Esc は口を呼ばず焦点は「種別を足す」に戻る", async ({
@@ -322,7 +326,7 @@ test("K707-UI-018 足す小窓の失敗：409 E-KND-001・E-KND-002 は名前の
   await add.click();
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
-  expect(mk.count("createKind")).toBe(2);
+  await expect.poll(() => mk.count("createKind")).toBe(2);
 });
 
 test("K707-UI-019 「この種別を消す…」で確かめの小窓（種別の名前・元に戻せない旨）が開き、「消す」で書く口 1 回・一覧から消えて先頭が選ばれ・お知らせ「種別「請求」を消しました」。「やめる」は口を呼ばない", async ({
@@ -337,11 +341,11 @@ test("K707-UI-019 「この種別を消す…」で確かめの小窓（種別�
   await page.getByRole("button", { name: "この種別を消す…", exact: true }).click();
   await dlg.getByRole("button", { name: "消す", exact: true }).click();
   await expect(dlg).toHaveCount(0);
-  expect(mk.last("deleteKind")?.id).toBe(K_BILL);
+  await expect.poll(() => mk.last("deleteKind")?.id).toBe(K_BILL);
   await expect(page.locator(".k-toast")).toContainText("種別「請求」を消しました");
   await expect(page.locator(LIST).getByRole("link")).toHaveCount(4);
   await expect(page.locator(LIST).getByRole("link").first()).toHaveAttribute("aria-current", "true");
-  expect(mk.count("kinds")).toBe(2);
+  await expect.poll(() => mk.count("kinds")).toBe(2);
 });
 
 test("K707-UI-020 口が 409：E-KND-003 は帯に「この種別を使っているチケットがあるので、消せません」と枚数「（3 枚）」・E-KND-005 は帯に正本の文。どちらも一覧に残り、小窓は閉じる", async ({
@@ -356,7 +360,7 @@ test("K707-UI-020 口が 409：E-KND-003 は帯に「この種別を使ってい
     await expect(page.getByRole("alert").filter({ hasText: want })).toBeVisible();
     await expect(item(page, "請求")).toBeVisible();
   }
-  expect(mk.count("deleteKind")).toBe(2);
+  await expect.poll(() => mk.count("deleteKind")).toBe(2);
 });
 
 test("K707-UI-021 種別が 1 つだけのとき「この種別を消す…」は押せない形（理由は title）で、押しても小窓も口も出ない", async ({
@@ -389,7 +393,7 @@ test("K707-UI-025 足す・消すの口が失敗：足すが 403・503・網の�
   }
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(dlg).toHaveCount(0);
-  expect(mk.count("createKind")).toBe(4);
+  await expect.poll(() => mk.count("createKind")).toBe(4);
   mk.script("deleteKind", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"), err(404, "E-PAGE-001"));
   await item(page, "請求").click();
   for (const code of ["E-PAGE-003", "E-PAGE-007", "E-PAGE-002"]) {
@@ -405,7 +409,7 @@ test("K707-UI-025 足す・消すの口が失敗：足すが 403・503・網の�
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
   await expect(item(page, "請求")).toHaveCount(0);
   await expect(page.locator(LIST).getByRole("link").first()).toHaveAttribute("aria-current", "true");
-  expect(mk.count("deleteKind")).toBe(4);
+  await expect.poll(() => mk.count("deleteKind")).toBe(4);
 });
 
 // ---------------------------------------------------------------- 権限・読み込み・幅
@@ -444,7 +448,7 @@ test("K707-UI-023 読み込み中は「読み込んでいます…」・種別�
   await expect(page.locator('[data-state="error"]')).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(LIST).getByRole("link")).toHaveCount(5);
-  expect(mk.count("kinds")).toBe(2);
+  await expect.poll(() => mk.count("kinds")).toBe(2);
 });
 
 for (const w of WIDTHS) {

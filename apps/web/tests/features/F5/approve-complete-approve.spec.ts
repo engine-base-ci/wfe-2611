@@ -63,7 +63,7 @@ row(R["K63-UI-013"], async (page) => {
   await b.dispatchEvent("click"); // 押せない間に押しても口は呼ばない
   release();
   await expect(rowOf(page, "見積を出す")).toHaveCount(0);
-  expect(m.approves).toHaveLength(1);
+  await expect.poll(() => m.approves.length).toBe(1);
 });
 row(R["K63-UI-014"], async (page) => {
   const m = await mockApi(page);

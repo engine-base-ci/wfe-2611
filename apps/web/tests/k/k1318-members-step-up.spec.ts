@@ -57,7 +57,7 @@ test.describe("K-1318 メンバーの画面の本人確認の取り直し", () =
     await go(page, mk);
     await expect(stepDlg(page).getByRole("button", { name: "パスキーで確かめる", exact: true })).toBeVisible();
     await expect(stepDlg(page).getByLabel("パスワード", { exact: true })).toHaveCount(0);
-    expect(mk.count("security")).toBe(1);
+    await expect.poll(() => mk.count("security")).toBe(1);
     expect(mk.count("stepUp")).toBe(0);
   });
 
@@ -81,9 +81,9 @@ test.describe("K-1318 メンバーの画面の本人確認の取り直し", () =
     await stepDlg(page).getByRole("button", { name: "もう一度", exact: true }).click();
     await passStepUp(page);
     await expect(toast(page)).toBeVisible();
-    expect(mk.count("security")).toBe(2);
-    expect(mk.count("stepUp")).toBe(1);
-    expect(mk.count("suspend")).toBe(2);
+    await expect.poll(() => mk.count("security")).toBe(2);
+    await expect.poll(() => mk.count("stepUp")).toBe(1);
+    await expect.poll(() => mk.count("suspend")).toBe(2);
   });
 
   test("K1318-UI-004 読めない（getMySecurity が 503）：E-AUTH-023 の alert・［確かめる］も［パスキーで確かめる］も無い・止める口はやり直さない", async ({
@@ -95,7 +95,7 @@ test.describe("K-1318 メンバーの画面の本人確認の取り直し", () =
     await expect(stepDlg(page).getByRole("alert")).toHaveText(msg("E-AUTH-023"));
     await expect(stepDlg(page).getByRole("button", { name: "確かめる", exact: true })).toHaveCount(0);
     await expect(stepDlg(page).getByRole("button", { name: "パスキーで確かめる", exact: true })).toHaveCount(0);
-    expect(mk.count("suspend")).toBe(1);
+    await expect.poll(() => mk.count("suspend")).toBe(1);
   });
 
   test("K1318-UI-005 読んでいる間：小窓に「確かめ方を読んでいます」・［確かめる］は押せない形で、パスワードの欄はまだ出ない → 読み終わると字が消え、欄が出て押せる", async ({

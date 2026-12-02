@@ -10,6 +10,7 @@
 //   ★前提：CI の web の組の G59 と同じ（API を試験の受け箱へ・画面は BASE_URL）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { admin } from "../_lib/api";
 import { AI, approvalsOf, workOf, type Job, type PcWork } from "../_lib/f5-flow";
 import {
@@ -41,7 +42,7 @@ test.afterAll(() => box.close());
 // 1 本の上限：登録（画面とメール）・2 人目の用意・画面の行き来が 1 本に 6〜10 回。CI の台は VM が同時に走るので 120 秒（K-64 と同じ考え）
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 65);
 });
 const pcs: TestPc[] = [];

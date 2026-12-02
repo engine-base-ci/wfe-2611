@@ -83,7 +83,7 @@ row(R["K63-UI-028"], async (page) => {
   });
   await dialog(page).getByRole("button", { name: "このまま完了にする", exact: true }).click();
   await expect.poll(() => m.completes.length).toBe(1);
-  expect(m.completes[0]).toEqual({ conditions_confirmed: true });
+  await expect.poll(() => m.completes[0]).toEqual({ conditions_confirmed: true });
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();
   await expect(page.getByRole("button", { name: "完了にする", exact: true })).toHaveCount(0);
 });
@@ -203,7 +203,7 @@ row(R["K63-UI-037"], async (page) => {
   await b.dispatchEvent("click");
   release();
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();
-  expect(m.completes).toHaveLength(1);
+  await expect.poll(() => m.completes.length).toBe(1);
 });
 row(R["K63-UI-041"], async (page) => {
   // 「戻って付ける」：完了の口を呼ばずに小窓が閉じ、「完了にする」が残る（K-572）

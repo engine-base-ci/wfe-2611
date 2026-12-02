@@ -6,6 +6,7 @@
 import { expect, test } from "@playwright/test";
 import { BOSS, ME, css, fillRequired, form, gate, loaded, mockCreate, openCreate, overflowX } from "./create-mock";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const DISABLED_OPACITY = 0.55; // 数で比べる（本番の組み立ては CSS を縮めて ".55" と書くことがある）
@@ -97,7 +98,7 @@ test("K224-UI-013 「下書きのまま閉じる」：作る面が閉じて /tic
     "保存しました",
   ); // 1 回目の答えが届いた
   await page.getByRole("button", { name: "下書きのまま閉じる" }).click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   await expect(form(page)).toHaveCount(0);
   // 閉じる前に続けて打った字までサーバーに残っている（閉じた時点で待っていた保存を捨てない）
   await expect.poll(() => m.drafts.some((d) => JSON.stringify(d.body).includes("閉じる前の題名"))).toBe(true);
@@ -144,10 +145,10 @@ test("K224-UI-015 作ったことを知らせる人：名前で絞り込む欄�
   await expect(page.getByRole("button", { name: "佐藤 を外す" })).toBeVisible();
   await filter.press("Enter");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page).toHaveURL(/\/tickets\/[0-9a-f-]+$/);
-  expect(m.creates).toHaveLength(1); // Enter で 1 回作っていれば 2 回になる（または「作る」を押す前に画面が移る）
-  expect(m.creates[0]!["notify_member_ids"]).toEqual([BOSS]);
-  expect(m.creates[0]!["assignee_member_id"]).toBe(ME);
+  await expectArrived(page, /\/tickets\/[0-9a-f-]+$/);
+  await expect.poll(() => m.creates).toHaveLength(1); // Enter で 1 回作っていれば 2 回になる（または「作る」を押す前に画面が移る）
+  await expect.poll(() => m.creates[0]?.["notify_member_ids"]).toEqual([BOSS]);
+  await expect.poll(() => m.creates[0]?.["assignee_member_id"]).toBe(ME);
 });
 
 test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイルを落としても・「ファイルを選ぶ」を押しても付かず、何も送られない（D-145.7）", async ({
@@ -178,7 +179,7 @@ test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイ�
   expect(page.url()).toBe(url);
   await expect(page.locator("#k-main").getByText("見積.pdf")).toHaveCount(0);
   await expect(page.locator('#k-main input[type="file"]:not([disabled])')).toHaveCount(0);
-  expect(m.draftSaves.length).toBe(before);
+  await expect.poll(() => m.draftSaves.length).toBe(before);
   expect(m.creates).toHaveLength(0);
 });
 

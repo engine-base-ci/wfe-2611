@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { pwToggle, admin, noOverflow, PW, sha256, signupViaApi, uniqEmail } from "../_lib/api";
 import { ownIp } from "../_lib/newcomer";
+import { expectArrived } from "../_lib/arrive";
 
 // 下見の口は 10 回／分／IP（K-331）。このファイルだけで 9 回開き、同じ回の CI でほかの招待の試験（k335・qa-c-onboard）と続けて流れるので、
 //   試験ごとに別の IP の頭を付ける（利用者ごとに別の IP にする道具・K-58。口の答えは作らない。上限そのものは口の試験が持つ）
@@ -49,7 +50,7 @@ test("SCR-INVITE-ACCEPT-001 SCR-INVITE-ACCEPT-007 SCR-INVITE-ACCEPT-008 SCR-INVI
   await page.getByLabel("名前").fill("  佐藤 健゙ ".normalize("NFD"));
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "参加する" }).click();
-  await expect(page).toHaveURL(/\/mfa-setup/, { timeout: 15_000 });
+  await expectArrived(page, /\/mfa-setup/, { timeout: 15_000 });
   const m = await joined(boss.tenantId, email);
   expect(m).toHaveLength(1);
   expect(m[0]!.display_name).toBe("佐藤 健゙".normalize("NFC").trim());
@@ -64,7 +65,7 @@ test("SCR-INVITE-ACCEPT-009 SCR-INVITE-ACCEPT-011 SCR-INVITE-ACCEPT-013 全角�
   await page.getByLabel("名前").fill("ＡＢＣ‐ｄｅｆ　商店");
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "参加する" }).click();
-  await expect(page).toHaveURL(/\/mfa-setup/, { timeout: 15_000 });
+  await expectArrived(page, /\/mfa-setup/, { timeout: 15_000 });
   const m = await joined(boss.tenantId, email);
   expect(m[0]!.display_name).toBe("ABC‐def 商店"); // NFKC：全角英数と全角空白は半角に・‐（U+2010）はそのまま
 });
@@ -77,7 +78,7 @@ test("SCR-INVITE-ACCEPT-002 閲覧のみとして：役割「閲覧のみ」を�
   await page.getByLabel("名前").fill("外部 花子");
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "参加する" }).click();
-  await expect(page).toHaveURL(/\/mfa-setup/, { timeout: 15_000 });
+  await expectArrived(page, /\/mfa-setup/, { timeout: 15_000 });
   const m = await joined(boss.tenantId, email);
   expect(m).toHaveLength(1);
   expect(m[0]!.role).toBe("viewer");

@@ -11,7 +11,8 @@ import { useCallback, useState } from "react";
 import { NoAccess } from "@/components/k";
 import { me } from "@/lib/auth/ext";
 import { useMyRoles } from "@/lib/auth/role";
-import { ONCE, TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { useMembers } from "@/features/F10/invite/use-members";
 import { WsHead, WsSub, type WsSubItemOverrides } from "@/features/F10/invite/views";
 import { inertTabsOf, tabOf, type SettingsTabKey } from "./settings-tabs";
@@ -47,9 +48,9 @@ export function TicketSettingsPage({ tab, id }: { tab: SettingsTabKey; id?: stri
       </UnsavedProvider>
     );
   return (
-    <TicketShell screen="masters" crumbs={CRUMBS}>
+    <ShellFrame screen="masters" crumbs={CRUMBS}>
       {body}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

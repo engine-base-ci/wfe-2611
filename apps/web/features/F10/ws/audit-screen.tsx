@@ -12,7 +12,8 @@ import { useRef, type ReactNode } from "react";
 import { Loading, NoAccess, type Crumb } from "@/components/k";
 import { me } from "@/lib/auth/ext";
 import { useMyRoles } from "@/lib/auth/role";
-import { ONCE, TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
 import {
   cleanQ,
@@ -40,9 +41,9 @@ const CRUMBS_ONE: Crumb[] = [{ label: "記録" }];
 
 function Frame({ crumbs, children }: { crumbs: Crumb[]; children: ReactNode }) {
   return (
-    <TicketShell screen={SCREEN} crumbs={crumbs}>
+    <ShellFrame screen={SCREEN} crumbs={crumbs}>
       {children}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

@@ -17,7 +17,7 @@ import { messageOf } from "./message";
 import { ApproveConfirm } from "./approve-confirm";
 import { ReturnDialog } from "./return-dialog";
 import { getToken } from "@/lib/api/client";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { QueueCard } from "./queue-table";
 import { QueueEmptySlot, QueueFocusSlot, QueueHistorySlot, useQueueQuery } from "@/features/F5/more/slots";
 import "./approve.css";
@@ -80,7 +80,7 @@ export function ApprovalsPage() {
   const total = pages.at(-1)?.total ?? 0;
   const rows = pages.flatMap((p) => p.rows);
   return (
-    <TicketShell screen="approvals" crumbs={[{ label: "承認待ち" }]} counts={{ approvals: total }}>
+    <ShellFrame screen="approvals" crumbs={[{ label: "承認待ち" }]} counts={{ approvals: total }}>
       <section className="k-root k-page" aria-labelledby="approvals-title">
         <header className="k-page-head k-ap-head">
           <h1 id="approvals-title">承認待ち</h1>
@@ -112,7 +112,7 @@ export function ApprovalsPage() {
           )}
         </div>
       </section>
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

@@ -24,6 +24,7 @@ import {
 } from "./approve-complete.harness.js";
 import { approveVia } from "../../k/approve-modal";
 import { expectDisabled } from "../../_lib/hydrated";
+import { expectArrived } from "../../_lib/arrive";
 
 // ---- 承認待ち（/approvals）----
 row(R["K63-UI-000"], async (page) => {
@@ -39,7 +40,7 @@ row(R["K63-UI-003"], async (page) => {
   const r = rowOf(page, "11 月分の請求書を送る");
   await expect(r.getByRole("button", { name: "承認する", exact: true })).toHaveCount(0);
   await r.getByRole("link", { name: "中身を見る" }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET}$`));
   expect(m.approves).toHaveLength(0);
 });
 row(R["K63-UI-004"], async (page) => {
@@ -252,7 +253,7 @@ row(R["K63-UI-055"], async (page) => {
   await b.dispatchEvent("click"); // 押せない間に押しても口は呼ばない
   release();
   await expect(dialog(page)).toHaveCount(0);
-  expect(m.returns).toHaveLength(1);
+  await expect.poll(() => m.returns.length).toBe(1);
 });
 
 row(R["K63-UI-056"], async (page) => {

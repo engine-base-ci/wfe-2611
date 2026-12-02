@@ -1,5 +1,6 @@
 /* DESIGN-kaname.md から機械生成。手で書かない（04_design/gen_tokens.py）*/
 :root {
+  --brand-mint: #3CC8A8;
   --primary: #22345C;
   --on-primary: #FFFFFF;
   --primary-container: #DCE4F2;

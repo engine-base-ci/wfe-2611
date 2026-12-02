@@ -194,6 +194,7 @@ test("K238-VF-015 動き（animation・transition）を止める：動く小窓�
 
 test("K238-VF-016 値を先に読み、写しは後（写しを撮る間に描き直されても値は揺れない）", async ({ page }) => {
   await page.goto(dataUrl(`<div class="v" style="width:120px;height:10px"></div>`));
+  await expect(page.locator(".v")).toBeVisible(); // 測る物が出てから測る（K-1354）
   const shot = test.info().outputPath("vf-016.png");
   const original = page.screenshot.bind(page);
   let shotTaken = false;

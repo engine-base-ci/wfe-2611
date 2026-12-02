@@ -8,7 +8,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { NoticeBox, errorText } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import "@/features/F4/doc/doc.css";
 import { selOf, useVersions } from "./use-versions";
 import { VersionsView } from "./versions-view";
@@ -28,7 +28,7 @@ export function VersionsPage({ id, of, from, to }: VersionsPageProps): ReactNode
     (v.loaded.state === "error" && v.loaded.code === PAGE_ERROR.notFound);
   const headError = v.ticket.state === "error" && !gone ? v.ticket.code : null;
   return (
-    <TicketShell
+    <ShellFrame
       screen="tickets"
       crumbs={[{ label: "チケット", href: "/tickets" }, ...(t ? [{ label: t.number }] : []), { label: "版と差分" }]}
     >
@@ -72,6 +72,6 @@ export function VersionsPage({ id, of, from, to }: VersionsPageProps): ReactNode
           </>
         )}
       </div>
-    </TicketShell>
+    </ShellFrame>
   );
 }

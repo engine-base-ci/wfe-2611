@@ -598,7 +598,7 @@ test("USH-08-011 長い会話は上へ戻ると古い分を読み込み、読ん
   await page.locator("[data-older]").scrollIntoViewIfNeeded();
   await expect(page.locator("[data-older]")).toContainText("前のやりとりを読み込めませんでした", { timeout: 10_000 });
   await page.waitForTimeout(1500);
-  expect(tries, "失敗しても勝手に読み直さない").toBe(1);
+  await expect.poll(() => tries, { message: "失敗しても勝手に読み直さない" }).toBe(1);
   await page.unroute("**/agent/messages?*");
   await page.locator("[data-older-retry]").click();
   await expect(page.locator(".chat > .msg")).toHaveCount(252, { timeout: 15_000 });
@@ -607,11 +607,13 @@ test("USH-08-011 長い会話は上へ戻ると古い分を読み込み、読ん
   expect(box0!.y, "読んでいた所は画面の中に残る（上へ飛ばない）").toBeGreaterThan(-50);
   // 上を読んでいる間に返事が来ても下へ飛ばない
   // 幅 1024 以上は会話の固定枠の中の欄だけが動く（D-072.19）。その欄を上へ戻す（狭い幅はページごと）
+  // 測る物が無くてよい：幅 1024 未満は会話の固定枠が無く、ページ（window）で測る
   const top = () =>
     page.evaluate(() => {
       const c = document.querySelector("[data-chat-frame] .chat");
       return c ? c.scrollTop : window.scrollY;
     });
+  // 測る物が無くてよい：幅 1024 未満は会話の固定枠が無く、ページ（window）を上へ戻す
   await page.evaluate(() => {
     const c = document.querySelector("[data-chat-frame] .chat");
     if (c) c.scrollTop = 0;

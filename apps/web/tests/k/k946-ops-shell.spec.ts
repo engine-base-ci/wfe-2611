@@ -8,6 +8,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { AUTH_PAIRS, MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { FORBIDDEN, overflowX } from "./f12-mock-kit";
+import { expectArrived } from "../_lib/arrive";
 
 const BOX = '[data-part="auth-box"]';
 const CRED_ID = randomBytes(16);
@@ -178,9 +179,9 @@ test.describe("K-946 運営のログイン", () => {
   }) => {
     const m = await mockApi(page);
     await signedIn(page, local(baseURL));
-    expect(m.calls.filter((c) => /authenticate-options/.test(c)).length).toBe(1);
-    expect(m.calls.filter((c) => /verify-authentication/.test(c)).length).toBe(1);
-    expect(m.shellAuth.at(-1)).toBe("Bearer tok-k946");
+    await expect.poll(() => m.calls.filter((c) => /authenticate-options/.test(c)).length).toBe(1);
+    await expect.poll(() => m.calls.filter((c) => /verify-authentication/.test(c)).length).toBe(1);
+    await expect.poll(() => m.shellAuth.at(-1)).toBe("Bearer tok-k946");
   });
 
   test("K946-UI-003 ログインの画面に ?next=/ops/billing で来て入る：/ops/billing に移る。next が外の道（//evil.example）なら /ops", async ({
@@ -208,7 +209,7 @@ test.describe("K-946 運営のログイン", () => {
     await openLogin(page, local(baseURL));
     await page.getByRole("button", { name: "パスキーで入る", exact: true }).click();
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveText(MSG.failed);
-    await expect(page).toHaveURL(/\/ops\/login/);
+    await expectArrived(page, /\/ops\/login/);
     await expect(page.getByRole("button", { name: "パスキーで入る", exact: true })).toBeEnabled();
   });
 

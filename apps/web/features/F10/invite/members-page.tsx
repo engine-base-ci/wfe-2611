@@ -26,7 +26,8 @@ import { call, type CallErr } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
 import { RequireRole, useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
-import { ONCE, TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
+import { NoShell, ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { isEmail, MEMBERS_KEY, SCREEN, splitEmails, useMembers } from "./use-members";
 import { GuestGroupDialog } from "./guest-group-views";
 import { GuestTabContent, useGuestGroupEditing } from "./guest-tab";
@@ -196,25 +197,29 @@ function Tabs({ guest, members, guests }: { guest: boolean; members: number; gue
   );
 }
 
+/** ゲストに出す門（いまの権限では開けません・戻る先 /portal） */
+const GUEST_GATE = <RequireRole screen="members">{null}</RequireRole>;
+
 /** 見られる人かを先に見る（見られない人には並びの口を呼ばない） */
 export function MembersPage() {
   const router = useRouter();
   const { roles, isGuest } = useMyRoles();
   // ゲスト（requester）は社内の外枠に入れず「いまの権限では開けません」と戻る先 /portal（K-877・RequireRole の形）
-  if (isGuest) return <RequireRole screen="members">{null}</RequireRole>;
+  // 外枠なしを頁が NoShell で伝える（ShellHost は役を見ない・K-1341）。RequireRole の <main> が 1 つだけになる
+  if (isGuest) return <NoShell>{GUEST_GATE}</NoShell>;
   if (roles === undefined)
     return (
-      <TicketShell screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
+      <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
         <Loading />
-      </TicketShell>
+      </ShellFrame>
     );
   if (!roles.some((r) => CAN_SEE.includes(r)))
     return (
-      <TicketShell screen="members" crumbs={[{ label: "メンバー" }]}>
+      <ShellFrame screen="members" crumbs={[{ label: "メンバー" }]}>
         <section aria-label="メンバー">
           <NoAccess acts={[() => router.back(), "/tickets"]} />
         </section>
-      </TicketShell>
+      </ShellFrame>
     );
   return <MembersScreen />;
 }
@@ -252,9 +257,9 @@ function MembersScreen() {
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
   const rows = useInviteRows({ reload: () => void qc.invalidateQueries({ queryKey: MEMBERS_KEY }) });
   const sending = useRef(false);
   const people = useMemo(() => peopleOf(view?.answer.groups), [view]); // K-805
@@ -412,11 +417,10 @@ function MembersScreen() {
   };
 
   // ---- 口を呼ぶ（招く・リンク）。403・STEP_UP_REQUIRED は取り直しの後に 1 回だけ送り直す
-  const askStepUp = async () => {
-    const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-    const sec = s.ok ? s.data : {};
-    needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-    setStepUp(needStepUp.current);
+  //   確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める。役割の小窓と同じ頁の中で読むのは 1 回（K-1316）
+  const askStepUp = () => {
+    needStepUp.current = true;
+    setStepUp(true);
   };
 
   const showFailure = (r: CallErr) => {
@@ -429,7 +433,7 @@ function MembersScreen() {
     if (sending.current) return;
     if (!retried && needStepUp.current) {
       pending.current = req;
-      setStepUp(needStepUp.current);
+      setStepUp(true);
       return;
     }
     sending.current = true;
@@ -442,7 +446,7 @@ function MembersScreen() {
         req.kind === "invite"
           ? await call("createInvitations", { body: req.body, idempotencyKey: idem.current, screenId: SCREEN })
           : await call("createInvitationLink", { body: req.body, screenId: SCREEN });
-      if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+      if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok) {
         pending.current = null;
         if (req.kind === "link") return setLink((r.data as unknown as { url?: string }).url ?? null);
@@ -465,7 +469,7 @@ function MembersScreen() {
       }
       if (r.kind === "step_up" && !retried) {
         pending.current = req;
-        return await askStepUp();
+        return askStepUp();
       }
       showFailure(r);
     } catch {
@@ -578,7 +582,7 @@ function MembersScreen() {
           : null;
   const tabs = <Tabs guest={guestTab} members={view?.count ?? 0} guests={gview?.count ?? 0} />;
   return (
-    <TicketShell screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
+    <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
       {members.isPending || who.isPending ? (
         <Loading />
       ) : (
@@ -659,7 +663,7 @@ function MembersScreen() {
         </>
       )}
       <InviteDialog
-        open={open && stepUp === null && !create.open}
+        open={open && !stepUp && !create.open}
         values={form}
         errors={{
           ...(emailsError ? { emails: emailsError } : {}),
@@ -727,27 +731,23 @@ function MembersScreen() {
       <StepUp
         open={role.stepUp.open}
         reason={role.stepUp.reason}
-        withCode={role.stepUp.withCode}
-        withPasskey={role.stepUp.withPasskey}
         onDone={role.stepUp.onDone}
         onCancel={role.stepUp.onCancel}
       />
       <StepUp
-        open={stepUp !== null}
+        open={stepUp}
         reason={STEP_UP_REASON}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         onDone={() => {
-          setStepUp(null);
+          setStepUp(false);
           const req = pending.current;
           if (req) void run(req, true);
         }}
         onCancel={() => {
-          setStepUp(null);
+          setStepUp(false);
           pending.current = null;
         }}
       />
       {editing.dialogs}
-    </TicketShell>
+    </ShellFrame>
   );
 }

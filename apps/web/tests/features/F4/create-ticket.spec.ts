@@ -10,6 +10,7 @@ import { WIDTHS } from "../../_lib/api";
 import { TEMPLATE_ISSUE, TEMPLATE_TASK, bodyBox, dueIsDialog, fillDue, writeBody } from "../../k/create-mock";
 import { shellData } from "../../k/shell-answer";
 import { expectDisabled } from "../../_lib/hydrated";
+import { expectArrived } from "../../_lib/arrive";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/create-ticket.md");
 const ROWS = rowsOf(SPEC);
@@ -344,7 +345,7 @@ row(R["K60-UI-001"], async (page) => {
     .getByRole("button", { name: "チケットを作る" })
     .click();
   await expect(form(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await page.reload();
   await expect(form(page)).toBeVisible();
 });
@@ -354,24 +355,26 @@ row(R["K60-UI-002"], async (page) => {
   await open(page);
   await fillAll(page);
   await create(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
-  expect(m.creates).toHaveLength(1);
-  expect(m.creates[0]).toMatchObject({
-    scope_id: SCOPE,
-    kind_id: TASK,
-    title: "請求書を送る",
-    assignee_member_id: MATE,
-    due_on: jst(3),
-    priority: "mid",
-    notify_member_ids: [],
-  });
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
+  await expect.poll(() => m.creates).toHaveLength(1);
+  await expect
+    .poll(() => m.creates[0])
+    .toMatchObject({
+      scope_id: SCOPE,
+      kind_id: TASK,
+      title: "請求書を送る",
+      assignee_member_id: MATE,
+      due_on: jst(3),
+      priority: "mid",
+      notify_member_ids: [],
+    });
   // 本文は 1 枚の文書の木（body.doc）で送る：打った字が入り、薄いひな形の節は入らず、素の文字 text も区画の入力 sections も送らない
-  const sentBody = m.creates[0]!["body"] as { doc: unknown; text?: unknown };
-  expect(JSON.stringify(sentBody.doc)).toContain("月末の請求を出す");
-  expect(JSON.stringify(sentBody.doc)).not.toContain('"ghost":true');
-  expect(sentBody).not.toHaveProperty("text");
+  const sentBody = () => m.creates[0]?.["body"] as { doc: unknown; text?: unknown } | undefined;
+  await expect.poll(() => JSON.stringify(sentBody()?.doc)).toContain("月末の請求を出す");
+  expect(JSON.stringify(sentBody()?.doc)).not.toContain('"ghost":true');
+  expect(sentBody()).not.toHaveProperty("text");
   expect(m.creates[0]).not.toHaveProperty("sections");
-  expect(String(m.creates[0]!["draft_id"])).toMatch(/^[0-9a-f-]{36}$/);
+  await expect.poll(() => String(m.creates[0]?.["draft_id"])).toMatch(/^[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: "請求書を送る" })).toBeVisible();
   // 番号は外枠の帯のいまの場所にも出る（K-138）。ここは本文の詳細を見る
   const main = page.locator("#k-main");
@@ -393,7 +396,7 @@ row(R["K60-UI-004"], async (page) => {
   await open(page);
   await page.getByRole("button", { name: "閉じる" }).click();
   await expect(form(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
 });
 
 row(R["K60-UI-005"], async (page) => {
@@ -485,7 +488,7 @@ row(R["K60-UI-010"], async (page) => {
   await page.getByRole("textbox", { name: "開始日", exact: true }).fill(jst(-30));
   await create(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]).toMatchObject({ start_on: jst(-30) });
+  await expect.poll(() => m.creates[0]).toMatchObject({ start_on: jst(-30) });
 });
 
 row(R["K60-UI-011"], async (page) => {
@@ -507,7 +510,7 @@ row(R["K60-UI-012"], async (page) => {
   await page.getByRole("textbox", { name: "高にする理由", exact: true }).fill("先方の締めが早い");
   await create(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]).toMatchObject({ priority: "high", priority_reason: "先方の締めが早い" });
+  await expect.poll(() => m.creates[0]).toMatchObject({ priority: "high", priority_reason: "先方の締めが早い" });
 });
 
 row(R["K60-UI-014"], async (page) => {
@@ -532,7 +535,9 @@ row(R["K60-UI-015"], async (page) => {
   await page.getByRole("checkbox", { name: "高本" }).check();
   await create(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect([...(m.creates[0]!["notify_member_ids"] as string[])].sort()).toEqual([ME, BOSS].sort());
+  await expect
+    .poll(() => [...((m.creates[0]?.["notify_member_ids"] as string[] | undefined) ?? [])].sort())
+    .toEqual([ME, BOSS].sort());
 });
 
 row(R["K60-UI-016"], async (page) => {
@@ -547,7 +552,7 @@ row(R["K60-UI-017"], async (page) => {
   await open(page);
   await fillAll(page, { title: "切れる前に書いた題名" });
   await create(page).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Ftickets%3Fnew%3D1$/);
+  await expectArrived(page, /\/login\?next=%2Ftickets%3Fnew%3D1$/);
   // ログインが切れたら、この PC の写しとタブの下書きの id は消す（共有の PC で次の人に見せない・H1）。続きはサーバーの下書きから出す
   await expect.poll(() => draftCopies(page)).toEqual([]);
   // 入り直した（鍵が戻った）後、作る面を開くと書きかけが続きから出る
@@ -606,7 +611,7 @@ row(R["K60-UI-020"], async (page) => {
   await expect(titleBox(tab)).toHaveValue("前のタブの書きかけ");
   await fillAll(tab);
   await create(tab).click();
-  await expect(tab).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(tab, new RegExp(`/tickets/${ID}$`));
   // 続きとして出した元の下書きも、サーバーから消えている
   expect(m.drafts.get(WS_A)?.size ?? 0).toBe(0);
   // 再読み込み・戻る：二重にできない。戻ると作る面は空
@@ -621,7 +626,7 @@ row(R["K60-UI-020"], async (page) => {
   await expect(form(next)).toBeVisible();
   await loaded(next);
   await expect(titleBox(next)).toHaveValue("");
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
 });
 
 row(R["K60-UI-032"], async (page) => {
@@ -657,8 +662,7 @@ row(R["K60-UI-032"], async (page) => {
   expect(JSON.stringify([...(m.drafts.get(bKey)?.values() ?? [])])).not.toContain("A の");
   await expect(bodyBox(page)).not.toContainText("A の本文");
   // A の下書きに B の中身は入らない（A のものは A のまま）
-  const a = JSON.stringify([...(m.drafts.get(WS_A)?.values() ?? [])]);
-  expect(a).not.toContain("B の");
+  expect(JSON.stringify([...(m.drafts.get(WS_A)?.values() ?? [])])).not.toContain("B の");
   // 写しの鍵は本人ごと：B の写しは A の写しと別の鍵で、1 つの写しに 2 人の中身が混ざらない
   const copies = await draftCopies(page);
   const copyB = copies.find((c) => c.store === "local" && c.value.includes("B の書きかけ"));
@@ -684,7 +688,7 @@ row(R["K60-UI-033"], async (page) => {
   await page.clock.runFor(10_000); // 待っていた保存の時計を進める（作る口はまだ答えていない）
   m.hold.open();
   await page.clock.resume();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
   expect(
     m.draftSaves.slice(savesAtCreate).filter((x) => !x["discard"]),
     "作った後に残す保存は送らない",
@@ -749,7 +753,7 @@ row(R["K60-UI-038"], async (page) => {
   await expect.poll(() => m.heldSaves.arrived).toBe(1); // 保存が 1 本、サーバーの手前で止まっている
   await fillAll(page);
   await create(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
   held.open(); // 作った後に、止めていた保存をサーバーで処理する
   await expect.poll(() => m.heldSaves.done).toBe(1);
   expect(m.drafts.get(WS_A)?.size ?? 0).toBe(0);
@@ -793,8 +797,8 @@ row(R["K60-UI-039"], async (page) => {
       await expect.poll(() => m.creates.length, how).toBe(1);
       await expect(tab.getByText(/下書きをサーバーに残せませんでした/).first(), how).toBeVisible();
       m.hold.open();
-      await expect(tab, how).toHaveURL(new RegExp(`/tickets/${ID}$`));
-      expect(m.creates, how).toHaveLength(1);
+      await expectArrived(tab, new RegExp(`/tickets/${ID}$`), { message: how });
+      await expect.poll(() => m.creates, how).toHaveLength(1);
     } finally {
       await ctx.close();
     }
@@ -817,12 +821,14 @@ row(R["K60-UI-040"], async (page) => {
   await fillAll(page, { title: "読み終えた後に書いた題名" });
   await expect(titleBox(page)).toHaveValue("読み終えた後に書いた題名");
   await create(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
-  expect(m.creates[0]).toMatchObject({
-    title: "読み終えた後に書いた題名",
-    assignee_member_id: MATE,
-    due_on: jst(3),
-  });
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
+  await expect
+    .poll(() => m.creates[0])
+    .toMatchObject({
+      title: "読み終えた後に書いた題名",
+      assignee_member_id: MATE,
+      due_on: jst(3),
+    });
 });
 
 row(R["K60-UI-041"], async (page) => {
@@ -898,8 +904,8 @@ row(R["K60-UI-024"], async (page) => {
   await expect.poll(() => m.creates.length).toBe(1);
   await expectDisabled(create(page));
   m.hold.open();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
-  expect(m.creates).toHaveLength(1);
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
+  await expect.poll(() => m.creates).toHaveLength(1);
 });
 
 row(R["K60-UI-025"], async (page) => {
@@ -911,8 +917,9 @@ row(R["K60-UI-025"], async (page) => {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill("タブ A");
   await other.getByRole("textbox", { name: "題名", exact: true }).fill("タブ B");
   await expect.poll(() => m.drafts.get(WS_A)?.size ?? 0).toBe(2);
-  const titles = [...(m.drafts.get(WS_A)?.values() ?? [])].map((d) => (d.body as { title: string }).title).sort();
-  expect(titles).toEqual(["タブ A", "タブ B"]);
+  await expect
+    .poll(() => [...(m.drafts.get(WS_A)?.values() ?? [])].map((d) => (d.body as { title: string }).title).sort())
+    .toEqual(["タブ A", "タブ B"]);
   await other.close();
 });
 
@@ -1050,7 +1057,7 @@ row(R["K60-UI-030"], async (page) => {
     .getByRole("navigation", { name: "いまの場所" })
     .getByRole("link", { name: "チケット", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
 });
 
 row(R["K60-UI-031"], async (page) => {
@@ -1098,5 +1105,5 @@ row(R["K60-UI-031"], async (page) => {
     await expect(page.getByRole("navigation", { name: "下のタブ", includeHidden: true })).toBeAttached();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   }
-  expect(me.length).toBeGreaterThan(0);
+  await expect.poll(() => me.length).toBeGreaterThan(0);
 });

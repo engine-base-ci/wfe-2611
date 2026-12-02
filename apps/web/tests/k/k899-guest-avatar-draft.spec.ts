@@ -114,7 +114,7 @@ function seen(w: World): { draft: typeof DRAFT | null; reply: string | null } {
   }
   return { draft: w.draft, reply: w.reply };
 }
-const posts = (w: World) => w.calls.filter((c) => c.method === "POST" && /\/draft$/.test(c.path));
+const postCalls = (w: World) => w.calls.filter((c) => c.method === "POST" && /\/draft$/.test(c.path));
 const send = (route: Route, r: Reply) =>
   route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
@@ -251,7 +251,7 @@ test("K899-UI-003 返事の下書きは直せて、送るまで口は呼ばれ�
   const before = w.calls.filter((c) => c.method !== "GET").length;
   await reply(page).fill(`${REPLY}\n12/24 までに先にお送りすることもできます。`);
   await expect(page.getByText("分身が下書きした返事を、あなたが直しました。", { exact: true })).toBeVisible();
-  expect(w.calls.filter((c) => c.method !== "GET").length).toBe(before);
+  await expect.poll(() => w.calls.filter((c) => c.method !== "GET").length).toBe(before);
 });
 
 test("K899-UI-004 PC が閉じている：押せない形と手書きの欄・案の値は無い", async ({ page }) => {
@@ -285,7 +285,7 @@ test("K899-UI-006 案を作る：POST 1 回・作っている間は文とボタ�
   await expect(page.getByRole("button", { name: "届け先を変える", exact: true })).toBeVisible();
   await expect(page.getByText("PC がつながると分身が案を出します", { exact: true })).toHaveCount(0);
   await b.click();
-  await expect.poll(() => posts(w).length).toBe(1);
+  await expect.poll(() => postCalls(w).length).toBe(1);
   await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
   await expectDisabled(b);
 });
@@ -296,8 +296,8 @@ test("K899-UI-007 案を作るの二度押しは口 1 回", async ({ page }) => 
   const b = page.getByRole("button", { name: "案を作る", exact: true });
   await b.click();
   await b.click({ force: true });
-  await expect.poll(() => posts(w).length).toBe(1);
-  expect(posts(w)).toHaveLength(1);
+  await expect.poll(() => postCalls(w).length).toBe(1);
+  await expect.poll(() => postCalls(w)).toHaveLength(1);
 });
 
 test("K899-UI-008 PC が閉じていると「案を作る」は無く、口も呼ばれない", async ({ page }) => {
@@ -305,7 +305,7 @@ test("K899-UI-008 PC が閉じていると「案を作る」は無く、口も�
   await open(page, w);
   await expect(page.getByRole("button", { name: "案を作る", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "届け先を変える", exact: true })).toHaveCount(0);
-  expect(posts(w)).toHaveLength(0);
+  expect(postCalls(w)).toHaveLength(0);
 });
 
 test("K899-UI-009 案は小窓の初期値に入る・手書きの題名と期限もそのまま入る", async ({ page }) => {
@@ -353,7 +353,7 @@ test("K899-UI-011 後からつながっても自動では積まない", async ({
   w.pc = true;
   await page.reload();
   await expect(page.getByRole("button", { name: "案を作る", exact: true })).toBeVisible();
-  expect(posts(w)).toHaveLength(0);
+  expect(postCalls(w)).toHaveLength(0);
 });
 
 test("K899-UI-012 先方の書いた物は本文として出す：HTML は動かず口は増えない", async ({ page }) => {
@@ -386,18 +386,18 @@ test("K899-UI-015 案が届く：「案を作る」の後 5 秒おきに読み�
   await open(page, w);
   await page.getByRole("button", { name: "案を作る", exact: true }).click();
   await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
-  const reads = () => w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length;
-  const before = reads();
+  const readCount = () => w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length;
+  const before = readCount();
   await page.clock.runFor(5_000);
   await page.clock.runFor(5_000);
   await expect(card(page).getByText(DRAFT.title, { exact: true })).toBeVisible();
   await expect(page.getByText("案を作っています…", { exact: true })).toHaveCount(0);
   await expect(reply(page)).toHaveValue(REPLY);
-  const after = reads();
+  const after = readCount();
   expect(after - before, "案が届くまで 1〜2 回だけ読む").toBeLessThanOrEqual(2);
   expect(after - before).toBeGreaterThanOrEqual(1);
   await page.clock.runFor(30_000);
-  expect(reads(), "届いたら読み直しを止める").toBe(after);
+  await expect.poll(() => readCount(), "届いたら読み直しを止める").toBe(after);
 });
 
 test("K899-UI-016 案が 2 分たっても来ない：文「案がまだ届いていません。もう一度「案を作る」を押してください。」が出て読み直しを止め、ボタンが押し直せる形に戻る", async ({
@@ -409,18 +409,21 @@ test("K899-UI-016 案が 2 分たっても来ない：文「案がまだ届い�
   await page.getByRole("button", { name: "案を作る", exact: true }).click();
   await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
   const late = page.getByText("案がまだ届いていません。もう一度「案を作る」を押してください。", { exact: true });
-  const readsNow = () => w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length;
+  const nowReadCount = () =>
+    w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length;
   // 時計を 5 秒ずつ進め、読み直しの答えが返ってから次へ（読み直しは本物の網を待つので、一度に 125 秒進めると次の 5 秒の待ちが積まれない）
   for (let i = 0; i < 30 && !(await late.isVisible()); i++) {
-    const n = readsNow();
+    const n = nowReadCount();
     await page.clock.runFor(5_000);
-    await expect.poll(async () => readsNow() > n || (await late.isVisible())).toBe(true);
+    await expect.poll(async () => nowReadCount() > n || (await late.isVisible())).toBe(true);
   }
   await expect(late).toBeVisible();
-  const reads = readsNow();
+  const reads = nowReadCount();
   expect(reads, "5 秒おき・最大 24 回の読み直し（2 分）").toBeLessThanOrEqual(26);
   await page.clock.runFor(60_000);
-  expect(w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length).toBe(reads);
+  await expect
+    .poll(() => w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length)
+    .toBe(reads);
   await expect(page.getByRole("button", { name: "案を作る", exact: true })).toBeEnabled();
 });
 

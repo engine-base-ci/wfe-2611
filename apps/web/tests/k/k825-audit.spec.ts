@@ -7,6 +7,7 @@ import { signupViaApi, viewerViaApi } from "../_lib/api";
 import { ID, MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
 import { DELETED, ENTRIES, LOG_PAIRS, MORE, auditBody, entry, err, jst, mockOps } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const SEC = 'section[aria-labelledby="log-title"]';
 const SEARCH = "記録をことばで探す";
@@ -64,8 +65,8 @@ test("K825-UI-002 /audit を直に開くと listAuditEvents を 1 回（絞り�
   await openAt(page, owner.token, "/audit");
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "記録", exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(MORE.length);
-  expect(mk.count("audit")).toBe(1);
-  expect(mk.last("audit")!.query).toEqual({});
+  await expect.poll(() => mk.count("audit")).toBe(1);
+  await expect.poll(() => mk.last("audit")?.query).toEqual({});
   await expect(page.getByRole("link", { name: "記録", exact: true }).first()).toHaveAttribute("href", "/audit");
 });
 
@@ -98,7 +99,7 @@ test("K825-UI-005 札で絞る：「権限が変わった」を押すと kind=pe
   await chip(page, "権限が変わった").click();
   await expect.poll(() => mk.last("audit")!.query["kind"]).toBe("perm");
   await expect(chip(page, "権限が変わった")).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(/kind=perm/);
+  await expectArrived(page, /kind=perm/);
   await chip(page, "権限が変わった").click();
   await expect.poll(() => mk.count("audit")).toBe(3);
   expect(mk.last("audit")!.query["kind"]).toBeUndefined();
@@ -114,7 +115,7 @@ test("K825-UI-006 札は 6 つ（権限が変わった・外に出した・新�
   const ops = chip(page, "運営がしたこと");
   await expect(ops).toHaveAttribute("aria-disabled", "true");
   await ops.click({ force: true });
-  expect(mk.count("audit")).toBe(1);
+  await expect.poll(() => mk.count("audit")).toBe(1);
   await expect(page.getByText("書き出す", { exact: false })).toHaveCount(0);
   await expect(page.getByText("ダウンロード", { exact: false })).toHaveCount(0);
 });
@@ -129,7 +130,7 @@ test("K825-UI-007 「消した」の行：札 deleted で読む・各行に「�
   await expect(back.first()).toHaveAttribute("aria-disabled", "true");
   await expect(back.first()).toHaveAttribute("title", "まだ使えません");
   await back.first().click({ force: true });
-  expect(mk.calls.map((c) => c.op)).toEqual(["audit"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["audit"]);
   await expect(rows(page).first()).toContainText("鈴木 一郎 が チケット EG-120 を消した");
 });
 
@@ -141,7 +142,7 @@ test("K825-UI-008 ことばで探す：Enter で q を（前後の空白を削�
   await box(page).fill("  鈴木さんの役割を変えたのは誰？ ");
   await box(page).press("Enter");
   await expect.poll(() => mk.last("audit")!.query["q"]).toBe("鈴木さんの役割を変えたのは誰？");
-  await expect(page).toHaveURL(/q=/);
+  await expectArrived(page, /q=/);
   await expect(page.getByText("2 件見つかりました", { exact: true })).toBeVisible();
   await expect(box(page)).toHaveAttribute("maxlength", "100");
   await box(page).fill("");
@@ -157,7 +158,7 @@ test("K825-UI-009 ことばと札を組み合わせる：q と kind を同時に
   mk.set("audit", () => ({ status: 200, body: auditBody(ENTRIES, { next_cursor: "2026-10-12T05:20:00.000001Z_x" }) }));
   await openAt(page, owner.token, "/audit?kind=perm&q=鈴木");
   await expect.poll(() => mk.count("audit")).toBe(1); // 開いた直後は口をまだ呼んでいない（描いてから読む）
-  expect(mk.last("audit")!.query).toMatchObject({ kind: "perm", q: "鈴木" });
+  await expect.poll(() => mk.last("audit")?.query).toMatchObject({ kind: "perm", q: "鈴木" });
   await expect(page.getByText("2 件以上見つかりました", { exact: true })).toBeVisible();
 });
 
@@ -189,8 +190,8 @@ test("K825-UI-011 続きを読む：next_cursor があれば「続きを読む�
   const more = page.getByRole("button", { name: "続きを読む", exact: true });
   await more.dblclick();
   await expect(rows(page)).toHaveCount(3);
-  expect(mk.count("audit")).toBe(2);
-  expect(mk.last("audit")!.query["cursor"]).toBe("C1");
+  await expect.poll(() => mk.count("audit")).toBe(2);
+  await expect.poll(() => mk.last("audit")?.query["cursor"]).toBe("C1");
   await expect(more).toHaveCount(0);
 });
 const E1 = (n: number) => entry({ id: `p${n}`, text: `行 ${n}`, occurred_at: `2026-11-0${n}T01:00:00.000001Z` });
@@ -204,7 +205,7 @@ test("K825-UI-012 読めない（503 E-PAGE-003）：調子が悪い画面と「
   await expect(page.getByText("PAGE-", { exact: false }).first()).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(rows(page)).toHaveCount(MORE.length);
-  expect(mk.count("audit")).toBe(2);
+  await expect.poll(() => mk.count("audit")).toBe(2);
 });
 
 test("K825-UI-013 権限が無い人（403）：「この画面を見る権限がありません」・本文は出ない。依頼する側（閲覧のみ）は口を呼ばずに同じ画面", async ({
@@ -219,7 +220,7 @@ test("K825-UI-013 権限が無い人（403）：「この画面を見る権限�
   const mk2 = await mockOps(page);
   await openAt(page, viewer.token, "/audit");
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
-  expect(mk2.count("audit")).toBe(0);
+  await expect.poll(() => mk2.count("audit")).toBe(0);
 });
 
 test("K825-UI-014 マネージャー（scope groups）：見出しの下は「自分のグループのチケットと、その人たちの操作の記録」・札が無い・頭と第 2 ナビが無い（パンくずは「記録」だけ）。管理者（scope all）は札と第 2 ナビがある", async ({
@@ -258,7 +259,7 @@ test("K825-UI-016 メンバーの 1 人の画面から来る：/audit?member=<id
   const mk = await mockOps(page, { entries: ENTRIES });
   await openAt(page, owner.token, `/audit?member=${ID.suzuki}&ticket=${ID.EG}`);
   await expect.poll(() => mk.count("audit")).toBe(1); // 開いた直後は口をまだ呼んでいない（描いてから読む）
-  expect(mk.last("audit")!.query).toMatchObject({ member_id: ID.suzuki, ticket_id: ID.EG });
+  await expect.poll(() => mk.last("audit")?.query).toMatchObject({ member_id: ID.suzuki, ticket_id: ID.EG });
   await expect(page.getByText("1 人に絞っています", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "1 人に絞っているのを外す", exact: true }).click();
   await expect.poll(() => mk.last("audit")!.query["member_id"]).toBeUndefined();
@@ -271,7 +272,7 @@ test("K825-UI-017 URL の値の確かめ：member・ticket が uuid でない・
   const mk = await mockOps(page);
   await openAt(page, owner.token, "/audit?member=abc&ticket=xyz&kind=zzz&mine=1&q=");
   await expect.poll(() => mk.count("audit")).toBe(1); // 開いた直後は口をまだ呼んでいない（描いてから読む）
-  expect(mk.last("audit")!.query).toEqual({});
+  await expect.poll(() => mk.last("audit")?.query).toEqual({});
   await expect(rows(page)).toHaveCount(MORE.length);
 });
 
@@ -281,13 +282,13 @@ test("K825-UI-018 URL を開き直しても同じ絞り（TP-LIST-03）：?kind=
   const mk = await mockOps(page, { entries: ENTRIES });
   await openAt(page, owner.token, "/audit");
   await chip(page, "権限が変わった").click();
-  await expect(page).toHaveURL(/kind=perm/);
+  await expectArrived(page, /kind=perm/);
   await page.goBack();
   await expect(page).not.toHaveURL(/kind=/);
   await page.goto("/audit?kind=perm&q=鈴木");
   await expect(chip(page, "権限が変わった")).toHaveAttribute("aria-pressed", "true");
   await expect(box(page)).toHaveValue("鈴木");
-  expect(mk.last("audit")!.query).toMatchObject({ kind: "perm", q: "鈴木" });
+  await expect.poll(() => mk.last("audit")?.query).toMatchObject({ kind: "perm", q: "鈴木" });
 });
 
 test("K825-UI-019 知らない action：口の「<action> を行った」は内部の字を出さず「ほかの操作を行った」に。text が空でも同じ", async ({
@@ -340,12 +341,12 @@ test("K825-UI-022 二重の口なし：StrictMode でも開いたときの読み
   const mk = await mockOps(page);
   await openAt(page, owner.token, "/audit");
   await expect(rows(page)).toHaveCount(MORE.length);
-  expect(mk.count("audit")).toBe(1);
+  await expect.poll(() => mk.count("audit")).toBe(1);
   await chip(page, "外に出した").click();
   await expect.poll(() => mk.count("audit")).toBe(2);
   await expect(chip(page, "外に出した")).toHaveAttribute("aria-pressed", "true");
-  expect(mk.count("audit")).toBe(2);
-  expect(mk.last("audit")!.query["kind"]).toBe("out");
+  await expect.poll(() => mk.count("audit")).toBe(2);
+  await expect.poll(() => mk.last("audit")?.query["kind"]).toBe("out");
 });
 
 test("K825-UI-023 権限を外された直後（開いている間に管理者でなくなった・TP-PERM-02）：「続きを読む」の口が 403 になると、本文を「この画面を見る権限がありません」に替える。ほかの口は呼ばない", async ({
@@ -357,7 +358,7 @@ test("K825-UI-023 権限を外された直後（開いている間に管理者�
   await page.getByRole("button", { name: "続きを読む", exact: true }).click();
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
   await expect(page.locator(SEC)).toHaveCount(0);
-  expect(mk.calls.map((c) => c.op)).toEqual(["audit", "audit"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["audit", "audit"]);
 });
 
 test("K825-UI-024 続きの読みが失敗（503）：すでに出した行は残し、その下に「続きを読めませんでした。もう一度押してください」（仮）。押し直すと続きが出る", async ({
@@ -384,7 +385,7 @@ test("K825-UI-025 記録は追記だけ：画面に消す・直す・書き出�
   for (const t of ["消す", "直す", "書き出", "持ち出", "ダウンロード", "エクスポート"]) {
     await expect(page.locator(SEC).getByRole("button", { name: new RegExp(t) })).toHaveCount(0);
   }
-  expect(mk.calls.every((c) => c.op === "audit")).toBe(true);
+  await expect.poll(() => mk.calls.every((c) => c.op === "audit")).toBe(true);
 });
 
 test("K825-UI-026 取り直し・書く口を使わない：記録の画面は本人確認の小窓を出さない（読むだけ・取り直しは要らない）", async ({

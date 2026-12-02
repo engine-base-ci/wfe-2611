@@ -49,9 +49,11 @@ describe("エラー一覧の実行時", () => {
     const id = await recordErrorEvent(repo, staff(), "E-AUTH-001", "login", { attempts: 1 });
     expect(id).toBeTruthy();
     expect(await markNextActionTaken(repo, staff(), id!)).toBe(true);
+    // 同じ DB に同じ番号の行を書く別の試験があっても揺れないように、並びの 1 行目でなく自分の作った行を id で取る（K-1371）
     const rows = await repo.table("error_events").list(staff(), { where: { error_code: "E-AUTH-001" } });
-    expect(rows.length).toBeGreaterThanOrEqual(1);
-    expect(rows[0]!["next_action_taken_at"]).not.toBeNull();
+    const mine = rows.find((r) => r["id"] === id);
+    expect(mine, "自分の作った行が一覧に在る").toBeTruthy();
+    expect(mine!["next_action_taken_at"]).not.toBeNull();
     const other = await repo.table("error_events").list({ tenantId: S.tenantB, userId: S.tenantB, role: "member" });
     expect(other).toHaveLength(0);
     expect(await recordErrorEvent(repo, staff(), "E-NOPE-999", null)).toBeNull();

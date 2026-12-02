@@ -11,7 +11,7 @@ import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { PlanRow } from "@/features/F12/billing/plan-row";
 import { usePlans } from "@/features/F12/billing/use-plans";
@@ -56,9 +56,9 @@ const failText = (r: CallErr): string => (r.status === 503 ? DOWN : (r.message ?
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <TicketShell screen="company-settings" crumbs={CRUMBS}>
+    <ShellFrame screen="company-settings" crumbs={CRUMBS}>
       {children}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 
@@ -85,7 +85,7 @@ export function SettingsScreen() {
   const [logoNotice, setLogoNotice] = useState<string | undefined>();
   const [permNotice, setPermNotice] = useState<string | undefined>();
   const [permBusy, setPermBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ reason: string; withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState<{ reason: string } | null>(null);
   const savingName = useRef(false);
   const sendingLogo = useRef(false);
   const sendingPerm = useRef(false);
@@ -95,7 +95,7 @@ export function SettingsScreen() {
   const data = q.data;
 
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ two_factor?: boolean; has_password?: boolean } | null>(null);
+  const needStepUp = useRef(false);
   if (roles === undefined) return <Frame>{<Loading />}</Frame>;
   const loadErr = q.error instanceof SettingsLoadError ? q.error.result : null;
   if (blocked || denied || loadErr?.kind === "forbidden") return <Denied />;
@@ -157,36 +157,28 @@ export function SettingsScreen() {
   };
 
   // ---- 誰ができるか：選んだ鍵だけ送る。403 STEP_UP_REQUIRED は取り直しのあと同じ体で 1 回だけ送り直す
-  const askStepUp = async (body: PermBody) => {
+  //   確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める
+  const askStepUp = (body: PermBody) => {
     const key = Object.keys(body)[0] as PermKey | undefined;
     const row = data.permissions.find((p) => p.key === key);
-    const sec = needStepUp.current ?? (await readSec());
-    needStepUp.current = sec;
+    needStepUp.current = true;
     pending.current = body;
-    setStepUp({
-      reason: `${row?.name ?? ""}を変える前に、本人か確かめます`,
-      withCode: sec.two_factor === true,
-      withPasskey: sec.has_password === false,
-    });
-  };
-  const readSec = async (): Promise<{ two_factor?: boolean; has_password?: boolean }> => {
-    const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-    return s.ok ? s.data : {};
+    setStepUp({ reason: `${row?.name ?? ""}を変える前に、本人か確かめます` });
   };
   const sendPerm = async (body: PermBody, retried: boolean) => {
     if (sendingPerm.current) return;
-    if (!retried && needStepUp.current) return void (await askStepUp(body));
+    if (!retried && needStepUp.current) return askStepUp(body);
     sendingPerm.current = true;
     setPermBusy(true);
     setPermNotice(undefined);
     try {
       const r = await call("updateWorkspacePermissions", { body: body as never, screenId: SCREEN });
-      if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+      if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok) {
         const got = (r.data as unknown as { permissions?: { key: PermKey; value: PermValue }[] }).permissions;
         const changed = got ?? (Object.entries(body) as [PermKey, PermValue][]).map(([k, v]) => ({ key: k, value: v }));
         patch((a) => withPermissions(a, changed));
-      } else if (r.kind === "step_up" && !retried) await askStepUp(body);
+      } else if (r.kind === "step_up" && !retried) askStepUp(body);
       else if (r.kind === "forbidden") setDenied(true);
       else setPermNotice(failText(r));
     } catch {
@@ -250,8 +242,6 @@ export function SettingsScreen() {
       <StepUp
         open={stepUp !== null}
         reason={stepUp?.reason ?? ""}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         screenId={SCREEN}
         onDone={() => {
           setStepUp(null);

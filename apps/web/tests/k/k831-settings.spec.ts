@@ -106,7 +106,7 @@ test("K831-UI-002 /settings/company を直に開くと getWorkspaceSettings を 
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "設定", exact: true })).toBeVisible();
   await expect(nameBox(page)).toHaveValue(WS_NAME);
   await expect(card(page, "このワークスペース")).toContainText(`${Array.from(WS_NAME).length} ／ 100`);
-  expect(mk.count("settings")).toBe(1);
+  await expect.poll(() => mk.count("settings")).toBe(1);
   await expect(page.getByText("ワークスペースの管理", { exact: true }).first()).toBeVisible();
 });
 
@@ -133,8 +133,8 @@ test("K831-UI-004 名前を直して欄を離れる：updateWorkspace {name} を
   await nameBox(page).fill("　新しい名前 株式会社 ");
   await page.getByRole("heading", { level: 1, name: "設定", exact: true }).click();
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
-  expect(mk.count("rename")).toBe(1);
-  expect(mk.last("rename")!.body).toEqual({ name: "新しい名前 株式会社" });
+  await expect.poll(() => mk.count("rename")).toBe(1);
+  await expect.poll(() => mk.last("rename")?.body).toEqual({ name: "新しい名前 株式会社" });
   await expect(card(page, "このワークスペース")).toContainText("10 ／ 100");
   await page.reload();
   await expect(nameBox(page)).toHaveValue("新しい名前 株式会社");
@@ -155,7 +155,7 @@ test("K831-UI-005 同じ名前では送らない（欄を離れただけ・打�
   await nameBox(page).press("Enter");
   await nameBox(page).press("Enter");
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
-  expect(mk.count("rename")).toBe(1);
+  await expect.poll(() => mk.count("rename")).toBe(1);
 });
 
 test("K831-UI-006 名前の誤りは打つたびに出して送らない：空・空白だけ「名前を入れてください」・101 字「名前は 100 文字までです。短くしてください」。絵文字 100 字（1 字と数える）は送る", async ({
@@ -171,7 +171,7 @@ test("K831-UI-006 名前の誤りは打つたびに出して送らない：空�
   await nameBox(page).fill("あ".repeat(101));
   await nameBox(page).press("Enter");
   await expect(page.getByText("名前は 100 文字までです。短くしてください", { exact: true })).toBeVisible();
-  expect(mk.count("rename")).toBe(0);
+  await expect.poll(() => mk.count("rename")).toBe(0);
   await nameBox(page).fill("😀".repeat(100));
   await nameBox(page).press("Enter");
   await expect.poll(() => mk.count("rename")).toBe(1);
@@ -192,7 +192,7 @@ test("K831-UI-007 保存の失敗（503）：「保存できませんでした�
   await nameBox(page).press("Enter");
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
   await expect(page.getByText("保存できませんでした", { exact: false })).toHaveCount(0);
-  expect(mk.count("rename")).toBe(2);
+  await expect.poll(() => mk.count("rename")).toBe(2);
 });
 
 test("K831-UI-008 口の最後の砦（422 E-WS-002）：画面の確かめをすり抜けた形の誤りは、欄の下に口の文を出す（保存しましたは出ない）", async ({
@@ -218,8 +218,8 @@ test("K831-UI-009 ロゴを変える：ファイルを選ぶと uploadWorkspaceL
   await expect(page.locator(FILE)).toHaveAttribute("accept", /image\/png.*image\/jpeg.*image\/webp/);
   await page.locator(FILE).setInputFiles(png(1024));
   await expect(card(page, "このワークスペース").locator("img")).toHaveAttribute("src", DOT);
-  expect(mk.count("logo")).toBe(1);
-  expect(mk.last("logo")!.form).toMatchObject({ file: "logo.png", mime: "image/png" });
+  await expect.poll(() => mk.count("logo")).toBe(1);
+  await expect.poll(() => mk.last("logo")?.form).toMatchObject({ file: "logo.png", mime: "image/png" });
   await page.reload();
   await expect(card(page, "このワークスペース").locator("img")).toHaveAttribute("src", DOT);
 });
@@ -231,7 +231,7 @@ test("K831-UI-010 ロゴが 2 MB を超える：口を呼ばずに「ロゴは 2
   await openAt(page, owner.token, PATH);
   await page.locator(FILE).setInputFiles(png(TWO_MB + 1));
   await expect(page.getByText("ロゴは 2 MB までです。小さい画像を選んでください", { exact: true })).toBeVisible();
-  expect(mk.count("logo")).toBe(0);
+  await expect.poll(() => mk.count("logo")).toBe(0);
   await expect(card(page, "このワークスペース").locator("img")).toHaveCount(0);
   await page.locator(FILE).setInputFiles(png(TWO_MB));
   await expect.poll(() => mk.count("logo")).toBe(1);
@@ -260,7 +260,7 @@ test("K831-UI-011 ロゴの口の断り：413 E-WS-010・422 E-WS-011（種類�
     await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
     await expect(card(page, "このワークスペース").locator("img")).toHaveCount(0);
   }
-  expect(mk.count("logo")).toBe(4);
+  await expect.poll(() => mk.count("logo")).toBe(4);
 });
 
 test("K831-UI-012 「誰ができるか」：プランと支払い・ワークスペースを消すの 2 行だけ（書き出しの行が無い）・▾ で選び直すと updateWorkspacePermissions を 1 回、選んだ鍵だけ送る・値が「管理者とマネージャー」に変わる・開き直しても同じ", async ({
@@ -272,7 +272,7 @@ test("K831-UI-012 「誰ができるか」：プランと支払い・ワーク�
   await pick(page, 0).click();
   await page.getByRole("menuitem", { name: "管理者とマネージャー", exact: true }).click();
   await expect.poll(() => mk.count("perms")).toBe(1);
-  expect(mk.last("perms")!.body).toEqual({ billing: "admin_manager" });
+  await expect.poll(() => mk.last("perms")?.body).toEqual({ billing: "admin_manager" });
   await expect(pick(page, 0)).toContainText("管理者とマネージャー");
   await page.reload();
   await expect(pick(page, 0)).toContainText("管理者とマネージャー");
@@ -300,9 +300,9 @@ test("K831-UI-014 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect(stepDlg(page)).toContainText("プランと支払いを変える前に、本人か確かめます");
   await passStepUp(page);
   await expect(stepDlg(page)).toHaveCount(0);
-  expect(mk.count("stepUp")).toBe(1);
-  expect(mk.count("perms")).toBe(2);
-  expect(mk.of("perms")[1]!.body).toEqual({ billing: "admin_manager" });
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("perms")).toBe(2);
+  await expect.poll(() => mk.of("perms")[1]?.body).toEqual({ billing: "admin_manager" });
   await expect(pick(page, 0)).toContainText("管理者とマネージャー");
 });
 
@@ -315,7 +315,7 @@ test("K831-UI-015 取り直しを「やめる」：stepUp 0 回・やり直し 0
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
   expect(mk.count("stepUp")).toBe(0);
-  expect(mk.count("perms")).toBe(1);
+  await expect.poll(() => mk.count("perms")).toBe(1);
   await expect(pick(page, 1)).not.toContainText("マネージャー");
   // Next.js の行き先の読み上げ（next-route-announcer・空の role=alert）は数えない
   await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
@@ -354,7 +354,7 @@ test("K831-UI-017 プランと支払い：差し込み口 planRow を渡さな�
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await b.click({ force: true });
   }
-  expect(mk.calls.map((c) => c.op)).toEqual(["settings"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["settings"]);
 });
 
 test("K831-UI-018 作らない物が無い：「取引先」の区画・取引先の見える人の既定・書き出し・ダウンロードの字が画面に無い（D-154.22・D-154.4）", async ({
@@ -380,7 +380,7 @@ test("K831-UI-019 「消す手続き」：小窓の登録（SETTINGS_DIALOGS の
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await b.click({ force: true });
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(mk.calls.map((c) => c.op)).toEqual(["settings"]);
+    await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["settings"]);
   }
 });
 
@@ -411,7 +411,7 @@ test("K831-UI-021 読めない（503 E-PAGE-003）：調子が悪い画面と「
   await expect(page.getByText("PAGE-", { exact: false }).first()).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(nameBox(page)).toHaveValue(WS_NAME);
-  expect(mk.count("settings")).toBe(2);
+  await expect.poll(() => mk.count("settings")).toBe(2);
 });
 
 test("K831-UI-022 幅 320・375・768・1024・1440：横のはみ出し 0（数値）。100 字の名前・ロゴの誤り・開いた選びのメニューでも 0", async ({
@@ -443,7 +443,7 @@ test("K831-UI-023 二重の口なし：StrictMode でも開いたとき getWorks
   await pick(page, 0).click();
   await page.getByRole("menuitem", { name: "管理者とマネージャー", exact: true }).click();
   await expect(pick(page, 0)).toContainText("管理者とマネージャー");
-  expect(mk.count("settings")).toBe(1);
+  await expect.poll(() => mk.count("settings")).toBe(1);
 });
 
 test("K831-UI-024 管理者でなく「誰ができるか」でも可でない人（兼務でグループのマネージャーなだけの人など・口が 403・D-154.15・D-154.83）：読む口 1 回のあと「この画面を見る権限がありません」・書く口は呼ばない", async ({
@@ -454,7 +454,7 @@ test("K831-UI-024 管理者でなく「誰ができるか」でも可でない�
   await openAt(page, owner.token, PATH);
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
   await expect(page.locator(SEC)).toHaveCount(0);
-  expect(mk.count("settings")).toBe(1);
+  await expect.poll(() => mk.count("settings")).toBe(1);
   expect(mk.count("rename") + mk.count("perms") + mk.count("logo")).toBe(0);
 });
 
@@ -476,6 +476,6 @@ test("K831-UI-025 「誰ができるか」で可になった人（口の access�
   await expect(card(page, "プランと支払い")).toBeVisible();
   const del = card(page, "ワークスペースを消す").getByRole("button", { name: "消す手続き", exact: true });
   await expect(del).toHaveAttribute("aria-disabled", "true");
-  expect(mk.count("settings")).toBe(1);
+  await expect.poll(() => mk.count("settings")).toBe(1);
   expect(mk.count("rename") + mk.count("perms") + mk.count("logo")).toBe(0);
 });

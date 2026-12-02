@@ -7,6 +7,7 @@
 //   ★前提：CI の web の組の G59 と同じ（API を試験の受け箱へ・画面は BASE_URL）。★組の葉が全部入った後に初めて流れる（この葉の CI だけがこの試験を選ぶ）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import {
   BAND_TITLE,
   addField,
@@ -48,6 +49,7 @@ import {
 } from "../_lib/f4-flow";
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp } from "../_lib/newcomer";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -55,7 +57,7 @@ test.afterAll(() => box.close());
 // 1 本の上限：登録（画面とメール）・準備・画面の行き来が 1 本に 8〜15 回。CI の台は VM が同時に走るので 150 秒
 test.describe.configure({ timeout: 150_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 70);
 });
 
@@ -93,7 +95,7 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
     .fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
   await makeBtn(page).click();
   await expect(pairOf(page, "先方の担当者名")).toContainText(MSG.needOwner);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   // 本文・項目・確認項目を入れて作る
   const id = await fillAndCreate(page, me, title, {
     body: WRITTEN,
@@ -248,7 +250,7 @@ test("K454-M1-06 別の人（別のタブ）が先に直した：タブ A（読�
       .or(conflictBand(page).getByRole("link", { name: "比べる", exact: true }))
       .click(),
   ]);
-  await expect(popup).toHaveURL(new RegExp(`/tickets/${id}/versions$`));
+  await expectArrived(popup, new RegExp(`/tickets/${id}/versions$`));
   await expect(popup.getByRole("heading", { level: 1, name: "版と差分", exact: true })).toBeVisible();
   await expect(bodyBox(page)).toContainText("（A の直し）");
   expect(await bodyNow(id), "書かれていない（版 2・版が 2 つ）").toMatchObject({ version: 2, versions: 2 });

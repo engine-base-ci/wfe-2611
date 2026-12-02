@@ -192,6 +192,7 @@ const STATES: Record<string, (page: Page, s: S) => Promise<void>> = {
     s.all = [];
     await page.reload();
     await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
+    await expect(page.locator(DLG)).toContainText("ゲストのグループがまだありません"); // 一覧の口の答えで loading から none の形に移るのを待ってから測る（K-1388 の表）
   },
   "tk-share-saving": async (page, s) => {
     s.hold();
@@ -266,7 +267,7 @@ test("K905-UI-003 見せる相手を選ぶ小窓：開いたときに見せる�
   await expect(page.locator(DLG)).toContainText("11 月分の請求書を送る");
   const boxes = page.locator(DLG).getByRole("checkbox");
   await expect(boxes).toHaveCount(3);
-  expect(s.reads, "小窓を開いたときに 1 回").toBe(1);
+  await expect.poll(() => s.reads, { message: "小窓を開いたときに 1 回" }).toBe(1);
   for (const g of ALL) {
     await expect(page.locator(DLG).getByRole("checkbox", { name: new RegExp(`^${g.name}`) })).not.toBeChecked();
     await expect(page.locator(DLG)).toContainText(g.summary);
@@ -287,9 +288,9 @@ test("K905-UI-004 見せる：2 つ選んで「決める」を押すと PATCH �
   const before = s.details;
   await decide(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(s.patches).toHaveLength(1);
-  expect([...(s.patches[0]!.body.add ?? [])].sort()).toEqual([GG.seiko.id, GG.kyogi.id].sort());
-  expect(s.patches[0]!.body.remove ?? []).toEqual([]);
+  await expect.poll(() => s.patches).toHaveLength(1);
+  await expect.poll(() => [...(s.patches[0]?.body.add ?? [])].sort()).toEqual([GG.seiko.id, GG.kyogi.id].sort());
+  await expect.poll(() => s.patches[0]?.body.remove ?? []).toEqual([]);
   const list = sec(page).getByRole("list", { name: "見せている相手", exact: true });
   await expect(list.locator("li")).toHaveText([GG.seiko.name, GG.kyogi.name]);
   for (const n of NOTES) await expect(sec(page)).toContainText(n);
@@ -297,7 +298,7 @@ test("K905-UI-004 見せる：2 つ選んで「決める」を押すと PATCH �
   await expect(sec(page).getByRole("button", { name: "見せるのをやめる", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(s.details - before, "付けた後に詳細を 1 回だけ読み直す").toBe(1);
-  expect(s.reads, "見せる相手の口は小窓を開いたときの 1 回だけ").toBe(1);
+  await expect.poll(() => s.reads, { message: "見せる相手の口は小窓を開いたときの 1 回だけ" }).toBe(1);
 });
 
 test("K905-UI-005 相手を変える：見せている小窓は見せている相手に印が付いて開く・1 つ外して 1 つ足すと PATCH は add と remove が 1 つずつ・詳細を 1 回だけ読み直し区画の名前の並びが替わる", async ({
@@ -312,7 +313,7 @@ test("K905-UI-005 相手を変える：見せている小窓は見せている�
   await pick(page, GG.minato);
   const before = s.details;
   await decide(page).click();
-  expect(s.patches[0]!.body).toEqual({ add: [GG.minato.id], remove: [GG.kyogi.id] });
+  await expect.poll(() => s.patches[0]?.body).toEqual({ add: [GG.minato.id], remove: [GG.kyogi.id] });
   await expect(sec(page).getByRole("list", { name: "見せている相手", exact: true }).locator("li")).toHaveText([
     GG.seiko.name,
     GG.minato.name,
@@ -340,8 +341,8 @@ test("K905-UI-006 見せるのをやめる：確かめ「セイコー株式会�
   await expect(sec(page).locator(".k-badge")).toHaveText(["社内だけ"]);
   await page.waitForLoadState("networkidle");
   expect(s.details - before, "外した後に詳細を 1 回だけ読み直す").toBe(1);
-  expect(s.patches).toHaveLength(1);
-  expect(s.patches[0]!.body).toEqual({ remove: [GG.seiko.id] });
+  await expect.poll(() => s.patches).toHaveLength(1);
+  await expect.poll(() => s.patches[0]?.body).toEqual({ remove: [GG.seiko.id] });
   await expect(page.getByRole("heading", { level: 1, name: /11 月分の請求書を送る/ })).toBeVisible();
   expect(s.reads, "やめる確かめは見せる相手の口を読まない").toBe(0);
 });
@@ -356,7 +357,7 @@ test("K905-UI-007 複数に見せているとき「見せるのをやめる」�
   await page.getByRole("alertdialog").getByRole("button", { name: "見せるのをやめる", exact: true }).click();
   // 見せている間は「見えない物」の札（見せない・K-874）も .k-badge なので、札の並びが「社内だけ」1 つになるのを待つ
   await expect(sec(page).locator(".k-badge")).toHaveText(["社内だけ"]);
-  expect([...(s.patches[0]!.body.remove ?? [])].sort()).toEqual([GG.seiko.id, GG.kyogi.id].sort());
+  await expect.poll(() => [...(s.patches[0]?.body.remove ?? [])].sort()).toEqual([GG.seiko.id, GG.kyogi.id].sort());
 });
 
 test("K905-UI-008 ゲストのグループがまだ無い：小窓は「ゲストのグループがまだありません」「メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。」・箱は出ず「決める」は押せない・付け外しの口は呼ばない（見せる相手の口は小窓を開いたときの 1 回）", async ({
@@ -372,7 +373,7 @@ test("K905-UI-008 ゲストのグループがまだ無い：小窓は「ゲス�
   await expect(page.locator(DLG).getByRole("checkbox")).toHaveCount(0);
   await expectDisabled(decide(page));
   expect(s.patches).toHaveLength(0);
-  expect(s.reads, "見せる相手の口は小窓を開いたときの 1 回").toBe(1);
+  await expect.poll(() => s.reads, { message: "見せる相手の口は小窓を開いたときの 1 回" }).toBe(1);
 });
 
 // ---------------------------------------------------------------- 失敗・揺れ
@@ -411,10 +412,10 @@ test("K905-UI-010 二度押し：答えを止めたまま「決める」を 2 �
   await decide(page).click();
   await expectDisabled(page.locator(DLG).getByRole("button", { name: "やめる", exact: true }));
   await decide(page).click({ force: true });
-  expect(s.patches).toHaveLength(1);
+  await expect.poll(() => s.patches.length).toBe(1);
   release();
   await expect(sec(page).getByRole("list", { name: "見せている相手", exact: true })).toBeVisible();
-  expect(s.patches).toHaveLength(1);
+  await expect.poll(() => s.patches).toHaveLength(1);
 });
 
 test("K905-UI-011 読むだけの人（口の答えが can_change=false）：ボタンは aria-disabled・title「見せる相手を変えられるのは、書ける人だけです」・押しても小窓は開かず見せる相手の口も付け外しの口も呼ばない・「見せる相手を変えられるのは、書ける人だけです。」の 1 行。見せている相手の名前は読める（画面は役の名前で決めず口の答えで決める）", async ({
@@ -455,7 +456,7 @@ test("K905-UI-012 小窓を開いたときに見せる相手の口が読めな�
   s.on.read = () => ({ status: 200, body: view(s) });
   await page.locator(DLG).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(DLG).getByRole("checkbox")).toHaveCount(3);
-  expect(s.reads).toBe(2);
+  await expect.poll(() => s.reads).toBe(2);
 });
 
 test("K905-UI-013 キーボード：「ゲストに見せる」を Enter で開き、Esc で閉じて焦点は開いたボタンに戻る・箱はスペースで選べる・確かめでも Esc で閉じて焦点は「見せるのをやめる」に戻る", async ({

@@ -9,6 +9,7 @@
 //   767 以下にも上の帯を出す（高さ 48・D-147）：左に会社の印と名前、右に 探す（虫眼鏡を押すと帯の幅いっぱいに開く）・知らせの鈴・自分のメニュー。
 //   いまの場所と帯の題は出さない（題は本文の h1）。鈴は帯の 1 つだけで、本文の見出しの右には置かない。下のタブの「メニュー」の引き出しに自分のメニューは無い
 import { Menu as M } from "@base-ui/react/menu";
+import Link from "next/link";
 import { Bell, CircleUser, Inbox, LifeBuoy, PanelLeft, PanelRight, Search, X, type LucideIcon } from "lucide-react";
 import {
   useEffect,
@@ -19,10 +20,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
+import { KanameSymbol } from "./brand";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
+import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
 
 /** キャンバス（Main・MobileList）の絵の線をそのまま描く（flow の icon の名前と同じ鍵・K-138） */
@@ -222,15 +226,15 @@ function NavLink({ it, compact }: { it: NavItem; compact?: boolean }) {
       </span>
     );
   return (
-    <a
+    <Link
       className="k-nav-item"
       data-compact={compact || undefined}
-      href={it.href}
+      href={routeOf(it.href)}
       title={it.label}
       aria-current={it.current ? "page" : undefined}
     >
       {body}
-    </a>
+    </Link>
   );
 }
 
@@ -252,6 +256,13 @@ function SlotMenu({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // 外枠は道が替わっても残る（K-1341）。押す・戻る・進むのどれで移っても箱を閉じる（描きの中で合わせる）
+  const path = usePathname();
+  const [openedAt, setOpenedAt] = useState(path);
+  if (openedAt !== path) {
+    setOpenedAt(path);
+    setOpen(false);
+  }
   return (
     <M.Root open={open} onOpenChange={setOpen}>
       <M.Trigger render={trigger} nativeButton={trigger.type === "button"} aria-label={label}>
@@ -295,6 +306,7 @@ function MeMenu({
   onSignOut?: (() => void) | undefined;
   slot?: ReactNode;
 }) {
+  const path = usePathname();
   const face = (
     <>
       <span className="k-avatar" aria-hidden="true">
@@ -310,7 +322,8 @@ function MeMenu({
       </SlotMenu>
     );
   return (
-    <M.Root>
+    // 開き閉じを持たない既定の箱：道が替わったら作り直して閉じる（K-1341）
+    <M.Root key={path}>
       <M.Trigger className="k-me" aria-label="自分のメニュー">
         {face}
       </M.Trigger>
@@ -324,7 +337,7 @@ function MeMenu({
                   {it.label}
                 </M.Item>
               ) : (
-                <M.Item key={it.key} className="k-select-item" render={<a href={it.href} />}>
+                <M.Item key={it.key} className="k-select-item" render={<Link href={routeOf(it.href)} />}>
                   {it.label}
                 </M.Item>
               ),
@@ -371,6 +384,24 @@ export function Shell(p: ShellProps) {
   const [sheet, setSheet] = useState(false);
   // スマホの帯：探すの虫眼鏡を押すと、帯の幅いっぱいに探す欄が開く
   const [searching, setSearching] = useState(p.defaultSearching === true);
+  // 外枠は道が替わっても残る（根の ShellHost・K-1341）。開いて移る物（狭い幅の引き出し・帯の探す欄）は、項目ごとでなく
+  //   ここ 1 か所で、どの移り方でも道が替わったら閉じる（描きの中で合わせる）。左のバーの畳み・右のパネルは残すのが狙いなので触らない
+  const path = usePathname();
+  const [openedAt, setOpenedAt] = useState(path);
+  if (openedAt !== path) {
+    setOpenedAt(path);
+    setSheet(false);
+    setSearching(false);
+  }
+  // 探す箱（F7）は呼ぶ側の状態なので、替わった後の効果で閉じる（描く中で親の状態を変えない）。最初の描きでは呼ばない
+  const closeSearchSlot = useRef(p.onSearchClose);
+  closeSearchSlot.current = p.onSearchClose;
+  const firstPath = useRef(path);
+  useEffect(() => {
+    if (firstPath.current === path) return;
+    firstPath.current = path;
+    closeSearchSlot.current?.();
+  }, [path]);
   useEffect(() => {
     setRailed(readPref(NAV_KEY) ?? false);
     setPanelOpen(readPref(PANEL_KEY) ?? window.matchMedia("(min-width: 1180px)").matches);
@@ -497,9 +528,9 @@ export function Shell(p: ShellProps) {
                 {body}
               </span>
             ) : (
-              <a key={g.href} className="k-nav-item" data-group={g.name} href={g.href} title={g.name}>
+              <Link key={g.href} className="k-nav-item" data-group={g.name} href={routeOf(g.href)} title={g.name}>
                 {body}
-              </a>
+              </Link>
             );
           })}
         </>
@@ -517,6 +548,7 @@ export function Shell(p: ShellProps) {
         <span className="k-pc-dot" aria-hidden="true" />
         <span className="k-nav-label">{p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}</span>
       </div>
+      <KanameSymbol size={20} className="k-nav-brand" />
     </>
   );
 
@@ -559,7 +591,7 @@ export function Shell(p: ShellProps) {
                       {c.label}
                     </a>
                   ) : c.href && i < p.crumbs.length - 1 ? (
-                    <a href={c.href}>{c.label}</a>
+                    <Link href={routeOf(c.href)}>{c.label}</Link>
                   ) : (
                     <span aria-current={i === p.crumbs.length - 1 ? "page" : undefined}>{c.label}</span>
                   )}
@@ -671,7 +703,15 @@ export function Shell(p: ShellProps) {
         </button>
       </nav>
       {sheet ? (
-        <nav id="k-sheet" aria-label="メニュー（全部）" className="k-sheet">
+        <nav
+          id="k-sheet"
+          aria-label="メニュー（全部）"
+          className="k-sheet"
+          onClick={(e) => {
+            // 中の行き先を押したら、道が同じでも閉じる（運営の引き出し K-1340 と同じ閉じ方）
+            if ((e.target as Element).closest("a[href]")) setSheet(false);
+          }}
+        >
           {sidebar(true)}
         </nav>
       ) : null}

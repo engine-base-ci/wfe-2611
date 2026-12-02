@@ -173,7 +173,9 @@ test("K484-UI-004 時刻は読むだけ（18:00）・先方の締めの欄は無
   await send(page, "2026-11-05").click();
   await expect.poll(() => d.patches.length).toBe(1);
   expect(JSON.stringify(d.patches[0]!.body)).not.toContain("18:00");
-  expect(Object.keys(d.patches[0]!.body)).toEqual(expect.arrayContaining(["due_on", "due_reason"]));
+  await expect
+    .poll(() => Object.keys(d.patches[0]?.body ?? {}))
+    .toEqual(expect.arrayContaining(["due_on", "due_reason"]));
   expect(d.patches[0]!.body).not.toHaveProperty("start_on");
 });
 
@@ -206,7 +208,7 @@ test("K484-UI-006 表記ゆらぎ：理由が全角の空白だけ・半角の�
   await fillReason(page, "　１日待ちます　");
   await send(page, "2026-11-05").click();
   await expect.poll(() => d.patches.length).toBe(1);
-  expect(d.patches[0]!.body).toMatchObject({ due_on: "2026-11-05", due_reason: "1日待ちます" });
+  await expect.poll(() => d.patches[0]?.body).toMatchObject({ due_on: "2026-11-05", due_reason: "1日待ちます" });
 });
 
 test("K484-UI-007 過去日：10/30 を選ぶとその場で格子の下に E-VAL-012 の文が出て、押しても口に 0 回。今日に戻すと文が消える", async ({
@@ -235,7 +237,9 @@ test("K484-UI-008 期限を延ばす（正常）：11/05 と理由を書いて�
   await fillReason(page, REASON);
   await send(page, "2026-11-05").click();
   await expect.poll(() => d.patches.length).toBe(1);
-  expect(d.patches[0]!.body).toMatchObject({ due_on: "2026-11-05", due_reason: REASON, expected_due_on: OVERDUE });
+  await expect
+    .poll(() => d.patches[0]?.body)
+    .toMatchObject({ due_on: "2026-11-05", due_reason: REASON, expected_due_on: OVERDUE });
   await expect(popup(page)).toHaveCount(0);
   await expect(page.getByText("期限を 11/05 に変えました")).toBeVisible();
   await expect.poll(() => d.ticketReads).toBeGreaterThan(1);
@@ -279,7 +283,9 @@ test("K484-UI-011 期限をなくす（正常）：理由を書いて押すと�
   await fillReason(page, REASON);
   await clearBtn(page).click();
   await expect.poll(() => d.patches.length).toBe(1);
-  expect(d.patches[0]!.body).toMatchObject({ due_on: null, due_reason: REASON, expected_due_on: OVERDUE });
+  await expect
+    .poll(() => d.patches[0]?.body)
+    .toMatchObject({ due_on: null, due_reason: REASON, expected_due_on: OVERDUE });
   await expect(popup(page)).toHaveCount(0);
   await expect(page.getByText("期限をなくしました")).toBeVisible();
   await expect.poll(async () => (await fieldsOf(page, "日付と時間"))["期限"]).toBe("");
@@ -326,7 +332,9 @@ test("K484-UI-013 期限なしのチケット：初めの選びは今日・「�
   await fillReason(page, REASON);
   await send(page, TODAY).click();
   await expect.poll(() => d.patches.length).toBe(1);
-  expect(d.patches[0]!.body).toMatchObject({ due_on: TODAY, due_reason: REASON, expected_due_on: null });
+  await expect
+    .poll(() => d.patches[0]?.body)
+    .toMatchObject({ due_on: TODAY, due_reason: REASON, expected_due_on: null });
 });
 
 test("K484-UI-014 別のタブで先に変えられた（409・E-DUE-008）：小窓の上の赤い箱に正本の文・理由と選んだ日は残る。getTicket が読み直され、小窓を閉じて開き直すと新しい期限が出る", async ({
@@ -499,7 +507,7 @@ test("K484-UI-019 二度押し：答えを止めた間に押すと口に 1 回�
   await go.click({ force: true });
   release();
   await expect(popup(page)).toHaveCount(0);
-  expect(d.patches.length).toBe(1);
+  await expect.poll(() => d.patches.length).toBe(1);
 });
 
 test("K484-UI-020 キーボード：▾ に焦点 → Enter で開き → Esc で閉じて焦点は ▾ に戻る（口に 0 回）。開いて理由を書き、外（本文）を押すと閉じ、開き直すと理由は空に戻る", async ({
@@ -570,7 +578,7 @@ test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回
   const opened = api.length;
   await dueBtn(page).click();
   await expect(popup(page)).toBeVisible();
-  expect(api.length).toBe(opened);
+  await expect.poll(() => api.length).toBe(opened);
   await dayBtn(page, "11月5日").click();
   await fillReason(page, REASON);
   await send(page, "2026-11-05").click();
@@ -579,7 +587,7 @@ test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回
   const sent = api.slice(opened);
   expect(sent.filter((x) => x.startsWith("PATCH"))).toHaveLength(1);
   expect(sent.filter((x) => x === `GET /api/v1/tickets/${TICKET}`)).toHaveLength(1);
-  expect(d.patches.length).toBe(1);
+  await expect.poll(() => d.patches.length).toBe(1);
 });
 
 test("K484-UI-024 日本時間の日付の境目：23:59:59（11/01）は今日が 11/01・明日が 11/02・11/01 の期限は炎なし・初めの選びは 11/01。0:00:00（11/02）は今日が 11/02・11/01 の期限は炎あり・初めの選びは今日", async ({
@@ -615,7 +623,9 @@ test("K484-UI-026 理由は 200 字まで（K-483 の上限）：201 字は手�
   await fillReason(page, "あ".repeat(200));
   await send(page, "2026-11-05").click();
   await expect.poll(() => d.patches.length).toBe(1);
-  expect([...String((d.patches[0]!.body as { due_reason: string }).due_reason)].length).toBe(200);
+  await expect
+    .poll(() => [...String((d.patches[0]?.body as { due_reason: string } | undefined)?.due_reason)].length)
+    .toBe(200);
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock）

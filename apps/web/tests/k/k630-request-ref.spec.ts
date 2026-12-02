@@ -116,7 +116,7 @@ test("K630-UI-001 頼みの印あり（request_id=rq-c2）・SMS：コードを�
   await d.getByLabel("コード", { exact: true }).fill("123456");
   await d.getByRole("button", { name: "PC に渡す", exact: true }).click();
   await expect(d).toHaveCount(0);
-  expect(m.answers).toEqual([{ request_ref: "rq-c2", code: "123456" }]);
+  await expect.poll(() => m.answers).toEqual([{ request_ref: "rq-c2", code: "123456" }]);
 });
 
 test("K630-UI-002 頼みの印なし（request_id が一覧に無い）・SMS：「PC に渡す」で口は 0 回・小窓の中に「もう一度確かめてください」の文・小窓は閉じず入れた字は残る", async ({
@@ -174,7 +174,7 @@ test("K630-UI-005 時間の流れ：印なしで断られ「あとで」で閉�
   await d.getByLabel("コード", { exact: true }).fill("654321");
   await d.getByRole("button", { name: "PC に渡す", exact: true }).click();
   await expect(d).toHaveCount(0);
-  expect(m.answers).toEqual([{ request_ref: "rq-new", code: "654321" }]);
+  await expect.poll(() => m.answers).toEqual([{ request_ref: "rq-new", code: "654321" }]);
 });
 
 test("K630-UI-006 型が契約に合う：画面（apps/web）の tsc に、預けたログイン情報の画面（features/F3/credentials）の型の誤りが 0 件", async () => {

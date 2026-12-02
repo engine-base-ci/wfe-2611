@@ -18,9 +18,13 @@ gate <段>：専用の段の画面の試験（ci_scope.json の web_select.gates
     取り台：CI の置き場の git の印 refs/tf-claim/<回>-<試み>-<並びの印>/<番号> を「無いときだけ作る」push で取る
       （サーバーが印の鍵を取って作るので、同じ番号を 2 つの台が取ることは無い・取れなかった台は次の番号へ）
     流した結果：web-part/blob-<段>/<番号>-<組>.zip と web-part/items/<番号>-<組>.json（段・ファイル・終わりの番号・並びの印）
-  g48-report：web-report の組で、並びを作り直し、どの番号にも結果がちょうど 1 つ（落ちも二重も無い）・並びの印が同じかを見て、
-    G48 の blob を 1 つの JSON（pw-reports/k.json）と JUnit（junit/web.xml）に、G59 の blob を junit/web-skeleton.xml にまとめ、
-    まとめた試験の集合が並びの試験の集合と同じかを確かめ、G48 が全部緑なら今と同じ ci_results.py record と op_gate.py を 1 回流す。
+  g48-report：web-report の組で、並びを作り直し、どの番号にも結果がちょうど 1 つ（落ちも二重も無い）・並びの印が同じかを見る（問題は ★ で 1）。
+    問題があってもなくても、番号ごとに数える結果を 1 つ（並びと同じ段・ファイル・印で blob が在る物・二重なら組の番号の小さい方）だけ残し、
+    ほかの blob は web-part/aside-<段>/ へ外してから（K-1370）、G48 の blob を 1 つの JSON（pw-reports/k.json）と JUnit（junit/web.xml）に、
+    G59 の blob を junit/web-skeleton.xml にまとめる（結果が 1 つも無い段は ★ で飛ばす・まとめられない段があっても次の段はまとめる）。
+    外した blob があれば ★ で 1（並びの問題が無くても黙って緑にしない）。
+    まとめた試験の集合が並びの試験の集合と同じかを確かめ、並びに問題が無く・外した blob も無く・どの段もまとめられ・G48 が全部緑なら
+    今と同じ ci_results.py record と op_gate.py を 1 回流す。
     最後に、この回の取り台の印を消す
 """
 from __future__ import annotations
@@ -31,6 +35,7 @@ import re
 import subprocess
 import sys
 
+import web_infra  # noqa: E402
 import web_pull  # noqa: E402
 
 WEB = "apps/web/"
@@ -148,6 +153,19 @@ def pull_lists(full: bool) -> tuple[list[str], list[str]]:
     return json.loads(os.environ.get("CI_WEB_SPECS") or "[]"), json.loads(os.environ.get("CI_WEB_OTHER") or "[]")
 
 
+def infra_stop(web_part: str, step: str, gid: str = "") -> int | None:
+    """流す前に、組の中で立てた画面と口に届くか（段 73 は組み立てた Bridge も）を見る（K-1359）。
+    落ちていれば台の赤を 1 つ書いて INFRA・届けば None。WEB_PROBE が "1" の回だけ見る"""
+    if not web_infra.enabled(os.environ):
+        return None
+    missing = web_infra.missing_files(gid) if gid else []
+    reason = "・".join([f"組み立て {m} が無い" for m in missing] + [r for r in [web_infra.probe(web_infra.targets(os.environ))] if r])
+    if not reason:
+        return None
+    web_infra.write_red(web_part, step, reason)
+    return web_infra.INFRA
+
+
 def run_pull(part: str, full: bool, gates: dict) -> int:
     g48, g59 = pull_lists(full)
     if not full and not g48 and not g59:
@@ -156,6 +174,9 @@ def run_pull(part: str, full: bool, gates: dict) -> int:
             return NONE
         print(f"★ {part}：web の組が動いているのに、流す画面の試験の一覧が両方の段で空（範囲の台本の出力 web_g48・web_g59 が渡っていない）")
         return 1
+    stop = infra_stop(part, "g48")   # 並びを作る前（落ちた台は 1 本も取らない・ほかの組の台が流す）
+    if stop is not None:
+        return stop
     items, h, _ = web_pull.make_queue(full, g48, g59, dict(os.environ))
     return web_pull.pull(part, items, h, dict(os.environ))
 
@@ -184,27 +205,45 @@ def report_items(full: bool, g48: list[str], tasks: list[str], items: list[dict]
     bad, res = web_pull.check_items(items, h)
     for b in bad:
         print(f"★ FAIL {b}")
-    if bad:
-        # 落ちた・二重の番号がある：今の 1 組が途中で落ちた回と同じく、まとめ（web.xml）も記録も作らない
-        return 1
-    rc = 0
+    # 落ち・二重・印の違いがあっても、番号ごとに数える結果を 1 つだけ残して段ごとにまとめ、流れた試験の JUnit を作る（K-1370）。
+    #   問題があれば ★ で 1・記録と照らしは流さない（K-1304 の赤の判定はそのまま）
+    aside = web_pull.set_aside(items, h)
+    for p in aside:
+        print(f"★ FAIL 数えない blob がある：{p}（外して web-part/aside-<段>/ に移した）")
+    rc = 1 if bad or aside else 0
+    broken = bool(bad or aside)   # 並びの番号に問題がある・数えない blob を外した・まとめられない段がある回は記録しない（WR-009）
+    infra = web_pull.infra_items(res)
+    for ln in infra:
+        print(f"★ {ln}")
+    skip = {(r["kind"], r["file"]) for r in res.values() if r.get("infra")}   # 台の赤で止めたファイル（blob は消してある）
     outs = {"g48": ("apps/web/pw-reports/k.json", env.get("PLAYWRIGHT_JUNIT_OUTPUT_NAME") or os.path.abspath("junit/web.xml")),
             "g59": ("apps/web/pw-reports/skeleton.json", os.path.abspath("junit/web-skeleton.xml"))}
     for kind, tests in kinds.items():
         js, xml = outs[kind]
+        blobs = os.path.join(web_pull.PART_DIR, f"blob-{kind}")
+        if not (os.path.isdir(blobs) and any(f.endswith(".zip") for f in os.listdir(blobs))):
+            print(f"★ FAIL {kind}：まとめる結果が無い")
+            rc, broken = 1, True
+            continue
         if web_pull.merge(kind, js, xml, env) != 0:
             print(f"★ FAIL {kind} の blob をまとめられない")
-            return 1
-        for b in web_pull.same_tests(tests, js):
+            rc, broken = 1, True
+            continue   # 次の段もまとめる（G48 が落ちても G59 の JUnit を残す）
+        # 台の赤で止めたファイルの試験は「流れていない」に数えない（台の赤 1 つで出す）
+        for b in web_pull.same_tests([t for t in tests if (kind, t[0]) not in skip], js):
             print(f"★ FAIL {kind}：{b}")
             rc = 1
-    reds = {kind: sorted(r["file"] for r in res.values() if r["kind"] == kind and r["rc"] != 0) for kind in kinds}
+    reds = {kind: sorted(r["file"] for r in res.values() if r["kind"] == kind and r["rc"] != 0 and not r.get("infra")) for kind in kinds}
     for kind, files in reds.items():
         if files:
             print(f"★ FAIL {kind} の試験が赤のファイル {len(files)} 本（例 {files[:5]}）")
             rc = 1
     print("集合の照らし：" + "・".join(f"{k} ファイル {len({f for f, _ in v})}・試験 {len(v)}" for k, v in kinds.items()) + f"（並びの印 {h}）")
-    if "g48" in kinds and not reds["g48"]:
+    if infra:
+        # 台が落ちた回：元気な組の行はまとめ（照らしに載る）、記録と照らしは流さず赤（G48 が赤の回と同じ）
+        web_infra.write_red("report", "g48", "・".join(infra))
+        return 1
+    if "g48" in kinds and not reds["g48"] and not broken:
         cmds = commands("g48", full, g48, tasks)[1:]   # 今と同じ記録と照らし
         rc = max(rc, run_all(cmds, {**env_for("g48", env)}))
     return rc
@@ -284,6 +323,9 @@ def run_step(part: str, web_part: str, n: int, full: bool, gates: dict) -> int:
                 print(f"★ gate {gid}：web の組が動いているのに、どの段にも流す画面の試験が無い（範囲の台本の出力が渡っていない）")
                 return 1
             gates = {gid: sel}
+        stop = infra_stop(web_part, f"g{gid}", gid)   # 段の名前 g<段>（G70 と G73 の台の赤が同じ名前で上書きしない）
+        if stop is not None:
+            return stop
         return run_all(gate_commands(gid, full, gates, cfg_tests), dict(os.environ))
     if web_part.startswith("pull-"):
         return run_pull(web_part, full, gates)
@@ -297,6 +339,9 @@ def run_step(part: str, web_part: str, n: int, full: bool, gates: dict) -> int:
         # web の組が動いているのに両方の段の一覧が空＝範囲の台本の出力が渡っていない（壊れている）。黙って緑にしない
         print(f"★ {part}：web の組が動いているのに、流す画面の試験の一覧が両方の段で空（範囲の台本の出力 web_g48・web_g59 が渡っていない）")
         return 1
+    stop = infra_stop(web_part, part)
+    if stop is not None:
+        return stop
     return run_all(cmds, env_for(part, dict(os.environ)))
 
 

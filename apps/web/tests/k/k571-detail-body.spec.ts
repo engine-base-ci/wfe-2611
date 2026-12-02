@@ -84,7 +84,7 @@ test("K571-UI-002 本文を読む形で出す：見出し・段落・チェッ�
   await mockDetail(p2);
   await openDetail(p2);
   await expect(bodyRegion(p2).getByRole("checkbox")).toHaveCount(2);
-  expect(await bodyRegion(p2).getByRole("checkbox", { checked: true }).count()).toBe(1);
+  await expect.poll(() => bodyRegion(p2).getByRole("checkbox", { checked: true }).count()).toBe(1);
   await expect(bodyRegion(p2).getByRole("columnheader")).toHaveText(["項目", "金額"]);
 });
 
@@ -295,7 +295,7 @@ test("K571-UI-012 会社の項目の値を直す：値を押して直すと更�
   await page.getByRole("textbox", { name: "請求額", exact: true }).fill("120000");
   await page.getByRole("textbox", { name: "請求額", exact: true }).press("Enter");
   await expect.poll(() => patches.length).toBe(1);
-  expect(patches[0]).toEqual({ fields: { [COMPANY[2]!.id]: 120000 } });
+  await expect.poll(() => patches[0]).toEqual({ fields: { [COMPANY[2]!.id]: 120000 } });
   await page.reload();
   await expect(field(page, "請求額")).toContainText("120,000");
 });
@@ -323,7 +323,7 @@ test("K571-UI-013 確認項目：「N 件 ・ 開く」（件数は答えの spe
   expect(specReads).toBe(0);
   await sec.getByRole("button", { name: "開く" }).click();
   await expect(sec).toContainText("請求書が宛先に届いている");
-  expect(specReads).toBe(1);
+  await expect.poll(() => specReads).toBe(1);
   const p2 = await page.context().newPage();
   await mockDetail(p2, { spec_count: 0, spec_unchecked: 0 });
   await openDetail(p2);
@@ -401,7 +401,7 @@ test("K571-UI-016 一覧の右に開く詳細（layout=side）：題は h2・本
   await expect(bodyRegion(page)).toContainText("セイコー商事に 11 月分の請求を間違いなく届ける");
   await expect(page.getByRole("region", { name: "成果物" })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
-  expect(m.seen.filter((s) => s === `GET /api/v1/tickets/${TID}`)).toHaveLength(1);
+  await expect.poll(() => m.seen.filter((s) => s === `GET /api/v1/tickets/${TID}`)).toHaveLength(1);
 });
 
 test("K571-UI-017 見つからない・見えない・読めない：404 は「見つかりませんでした」・403 は権限の文・uuid でない道は口を呼ばずに見つからない。本文もパネルも出ない", async ({
@@ -420,7 +420,7 @@ test("K571-UI-017 見つからない・見えない・読めない：404 は「�
   await p3.goto("/tickets/not-a-uuid");
   await expect(p3.locator('[data-state="error"][data-code="E-PAGE-001"]')).toBeVisible();
   expect(m3.seen.filter((s) => s.includes("/tickets/not-a-uuid"))).toEqual([]);
-  expect(m.seen.length).toBeGreaterThan(0);
+  await expect.poll(() => m.seen.length).toBeGreaterThan(0);
 });
 
 test("K571-UI-018 完了したチケット：段の札は答えの段・本文は読める・会社の項目の値は読める（直せるかは K-569）・確認項目の件数が出る", async ({
@@ -481,7 +481,7 @@ test("K571-UI-021 パネルを閉じる・開く：押すとパネルが消え�
   await page.keyboard.press("Enter");
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole("button", { name: "パネルを閉じる" })).toBeFocused();
-  expect(m.seen.length).toBe(n);
+  await expect.poll(() => m.seen.length).toBe(n);
 });
 
 test("K571-UI-022 読み上げとキーボード：本文は region「本文」・結果の場所は region（成果物・決定ログ・申し送り）・項目の区は h2 と aria-label・パネルのタブは nav。Tab は 題の行の入口 → 帯 → 本文のあと パネルへ", async ({
@@ -756,20 +756,21 @@ test("K571-UI-025 口の数：詳細を開いたときの口は台帳の 6 本�
   const m = await mockDetail(page, { results: RESULTS });
   await openDetail(page);
   await page.waitForLoadState("networkidle");
-  const api = m.seen.filter((s) => !s.includes("get-session"));
-  const kinds = new Set(api.map((s) => s.replace(TID, ":id")));
-  expect([...kinds].sort()).toEqual(
-    // 外枠の 3 本（approvals/queue・bridge/devices・scopes）は getShell 1 本に（K-466）。障害の帯の稼働状況は getShell の答え service_status に入った（K-957 fix 0631a39f82・口を増やさない PM の決め 2026-11-28）。
-    // 決定ログの区画の decisions（K-397）・やり取りの timeline（K-392）は、それぞれの葉が足した口。本文・項目のための口は 0 のまま
-    [
-      "GET /api/auth-ext/me",
-      "GET /api/v1/shell",
-      "GET /api/v1/tickets/:id",
-      "GET /api/v1/tickets/:id/decisions",
-      "GET /api/v1/tickets/:id/runs",
-      "GET /api/v1/tickets/:id/timeline",
-    ].sort(),
-  );
-  expect(api.filter((s) => s === `GET /api/v1/tickets/${TID}`)).toHaveLength(1);
-  expect(api.filter((s) => s.includes("ticket-fields") || s.includes("test-specs"))).toEqual([]);
+  const api = () => m.seen.filter((s) => !s.includes("get-session"));
+  await expect
+    .poll(() => [...new Set(api().map((s) => s.replace(TID, ":id")))].sort())
+    .toEqual(
+      // 外枠の 3 本（approvals/queue・bridge/devices・scopes）は getShell 1 本に（K-466）。障害の帯の稼働状況は getShell の答え service_status に入った（K-957 fix 0631a39f82・口を増やさない PM の決め 2026-11-28）。
+      // 決定ログの区画の decisions（K-397）・やり取りの timeline（K-392）は、それぞれの葉が足した口。本文・項目のための口は 0 のまま
+      [
+        "GET /api/auth-ext/me",
+        "GET /api/v1/shell",
+        "GET /api/v1/tickets/:id",
+        "GET /api/v1/tickets/:id/decisions",
+        "GET /api/v1/tickets/:id/runs",
+        "GET /api/v1/tickets/:id/timeline",
+      ].sort(),
+    );
+  await expect.poll(() => api().filter((s) => s === `GET /api/v1/tickets/${TID}`)).toHaveLength(1);
+  expect(api().filter((s) => s.includes("ticket-fields") || s.includes("test-specs"))).toEqual([]);
 });

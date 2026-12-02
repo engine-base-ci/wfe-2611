@@ -1,6 +1,7 @@
 // UI 共通基盤（T-US-03 API クライアントと型／T-US-04 認証の配管）の実ブラウザの証拠。行 ID を名前に持つ（op_gate.py）
 import { expect, test } from "@playwright/test";
 import { admin, bridgeRow, ensureGoalKind, loginAs, noOverflow, PW, signupViaApi, WIDTHS, setupDone } from "./_lib/api";
+import { expectArrived } from "./_lib/arrive";
 
 test("USH-03-001 API クライアント：契約の path で GET し、返った値が画面に出る（プレースホルダ固定でない）。書き込みの後は別 GET で読み直す。4 幅で溢れ 0", async ({
   page,
@@ -58,6 +59,6 @@ test("USH-04-001 認証の配管：未ログインで守られた画面は入り
   await page.getByLabel("メールアドレス").fill(u.email);
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "次へ", exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/credentials$/, { timeout: 15_000 });
+  await expectArrived(page, /\/settings\/credentials$/, { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible(); // K-356：新しい画面の見出し
 });

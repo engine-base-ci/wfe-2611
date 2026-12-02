@@ -143,7 +143,7 @@ const dialog = (page: Page, title: string) =>
   page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 const row = (page: Page, name: string) =>
   page.locator(".k-f12-rt tr, .k-f12-rt-card").filter({ hasText: name }).first();
-const writes = (m: EditMock) => m.calls.filter((c) => c.startsWith("POST"));
+const writeCalls = (m: EditMock) => m.calls.filter((c) => c.startsWith("POST"));
 const RELEASE_TITLE = "ひな形「種別」の新しい版（v4）を出す";
 
 test.describe("K-1111 直す頁の見た目", () => {
@@ -195,7 +195,7 @@ test.describe("K-1111 直す", () => {
     await expect(page.locator(".k-page-head h1")).toHaveText("ひな形「種別」の新しい版（v4）");
     await expect(page.locator(".k-page-head p").first()).toHaveText("今の版 v3 を写して直しています");
     for (const i of KIND_ITEMS) await expect(row(page, i.name)).toContainText("そのまま");
-    expect(m.calls.filter((c) => c === `GET /api/v1/ops/templates/${KIND.id}`)).toHaveLength(1);
+    await expect.poll(() => m.calls.filter((c) => c === `GET /api/v1/ops/templates/${KIND.id}`)).toHaveLength(1);
   });
 
   test("K1111-UI-004 直す（種別）：［QA を直す］の小窓に名前・色・本文のひな形と今の値・名前を変えて保存すると「直した」・差に「直す：種別「品質確認」」・書く口は 0", async ({
@@ -214,7 +214,7 @@ test.describe("K-1111 直す", () => {
     await expect(page.locator(".k-op-card").filter({ hasText: "今の版 v3 との差" })).toContainText(
       "直す：種別「品質確認」",
     );
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
   });
 
   test("K1111-UI-005 足す：［種別を足す］の小窓で名前「見積」・色 葡萄で保存すると表の最後に「足した」・差に「足す：種別「見積」」", async ({
@@ -268,7 +268,7 @@ test.describe("K-1111 直す", () => {
     await expect(page.locator(".k-page-head p").first()).toContainText("に保存");
     await page.reload();
     await expect(row(page, "メモ")).toContainText("消す");
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
     m.on.one = (id) => ({ status: 200, body: { data: { ...(ONE[id] as object), version: 4 } } });
     await page.reload();
     await expect(page.locator(".k-page-head h1")).toHaveText("ひな形「種別」の新しい版（v5）");
@@ -291,19 +291,22 @@ test.describe("K-1111 出す", () => {
     await d.getByRole("button", { name: "本人確認をして出す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === "/ops/skills/templates");
     await expect(page.getByRole("status").filter({ hasText: "v4 を出しました" })).toBeVisible();
-    expect(m.releases).toHaveLength(2);
-    const [dry, real] = m.releases as { items: { key: string }[]; change_reason: string; dry_run?: boolean }[];
-    expect(dry!.dry_run).toBe(true);
-    expect(real!.dry_run).toBeUndefined();
-    expect(real!.items).toEqual(dry!.items);
-    expect(real!.items.map((i) => i.key)).toEqual(["task", "qa", "issue", "meeting", "x_estimate"]);
-    expect(real!.change_reason).toBe(
-      "足す：種別「見積」／直す：種別「QA」「課題」「会議」／消す：種別「メモ」（使っているワークスペースの「メモ」はそのまま残る）",
-    );
+    await expect.poll(() => m.releases).toHaveLength(2);
+    const rel = (i: number) =>
+      (m.releases as { items: { key: string }[]; change_reason: string; dry_run?: boolean }[])[i];
+    await expect.poll(() => rel(0)?.dry_run).toBe(true);
+    await expect.poll(() => rel(1)?.dry_run).toBeUndefined();
+    await expect.poll(() => rel(1)?.items).toEqual(rel(0)?.items);
+    await expect.poll(() => rel(1)?.items.map((i) => i.key)).toEqual(["task", "qa", "issue", "meeting", "x_estimate"]);
+    await expect
+      .poll(() => rel(1)?.change_reason)
+      .toBe(
+        "足す：種別「見積」／直す：種別「QA」「課題」「会議」／消す：種別「メモ」（使っているワークスペースの「メモ」はそのまま残る）",
+      );
     expect(await page.evaluate((k) => window.localStorage.getItem(k), DRAFT_KEY(KIND.id))).toBeNull();
   });
 
-  test("K1111-UI-010 本人確認の取り直し：出すが 403 STEP_UP_REQUIRED なら getMySecurity を 1 回・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出すをもう 1 回（同じ体）", async ({
+  test("K1111-UI-010 本人確認の取り直し：出すが 403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出すをもう 1 回（同じ体）", async ({
     page,
     baseURL,
   }) => {
@@ -320,8 +323,10 @@ test.describe("K-1111 出す", () => {
     await dialog(page, "本人か確かめます").getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await page.waitForURL((u) => u.pathname === "/ops/skills/templates");
     const count = (p: string) => stepCalls.filter((c) => c.startsWith(p)).length;
-    expect([count("GET /api/v1/me/security"), count("POST /api/v1/auth/step-up"), n]).toEqual([1, 1, 2]);
-    expect(m.releases[2]).toEqual(m.releases[1]);
+    await expect
+      .poll(() => [count("GET /api/v1/me/security"), count("POST /api/v1/auth/step-up"), n])
+      .toEqual([0, 1, 2]);
+    await expect.poll(() => m.releases[2]).toEqual(m.releases[1]);
   });
 
   test("K1111-UI-011 断り：409 E-OPS-023 は確かめの中に「今の版と同じです」・E-OPS-024（key qa）は「ひな形の中身が合いません」と QA の行に印・直した中身は残る", async ({
@@ -361,7 +366,7 @@ test.describe("K-1111 出す", () => {
       await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toBeVisible();
       await expect(row(page, "見積")).toContainText("足した");
     }
-    expect(m.releases).toHaveLength(2);
+    await expect.poll(() => m.releases).toHaveLength(2);
   });
 
   test("K1111-UI-013 変えていない：差が 0 の間は［v4 を出す］が aria-disabled・押しても口を呼ばない", async ({
@@ -373,7 +378,7 @@ test.describe("K-1111 出す", () => {
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await b.click({ force: true });
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
   });
 });
 
@@ -413,7 +418,7 @@ test.describe("K-1111 部・守り", () => {
     await btn(page, "v4 を出す").click();
     await dialog(page, RELEASE_TITLE).getByRole("button", { name: "本人確認をして出す", exact: true }).dblclick();
     await page.waitForURL((u) => u.pathname === "/ops/skills/templates");
-    expect(m.releases.filter((b) => !b["dry_run"])).toHaveLength(1);
+    await expect.poll(() => m.releases.filter((b) => !b["dry_run"])).toHaveLength(1);
   });
 
   test("K1111-UI-017 幅と字の守り：320〜1440 で横のはみ出しが 0 以下・HTML の入った名前は字のまま・スクリプトが動かない・取引先・業務の型・書き出しと dry_run・key の字が無い", async ({
@@ -464,6 +469,6 @@ test.describe("K-1111 部・守り", () => {
     await expect(d).toContainText("種別は 10 まで");
     await expect(d.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("見積");
     await expect(page.locator(".k-f12-rt tr, .k-f12-rt-card").filter({ hasText: "見積" })).toHaveCount(0);
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
   });
 });

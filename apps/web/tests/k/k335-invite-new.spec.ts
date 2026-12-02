@@ -14,6 +14,7 @@ import { ownIp } from "../_lib/newcomer";
 import { K335_DOWN_INVITE_TOKEN, K335_SHORT_PASSWORD, K335_WAIT_INVITE_TOKEN } from "../../test/_fake/secrets";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 type Owner = Awaited<ReturnType<typeof signupViaApi>>;
 interface Inv {
@@ -66,7 +67,7 @@ async function open(page: Page, token: string) {
   expect(res?.status()).toBe(200);
   await expect(page.locator('[data-auth="invite"]')).toBeVisible();
 }
-const apiCalls = (page: Page) => {
+const watchApi = (page: Page) => {
   const seen: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("/api/")) seen.push(`${r.method()} ${new URL(r.url()).pathname}`);
@@ -109,10 +110,10 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     page,
   }) => {
     const inv = await invite(o);
-    const seen = apiCalls(page);
+    const seen = watchApi(page);
     await open(page, inv.token);
     await expect(page.locator("h1")).toHaveText("株式会社下見 に招待されています");
-    expect(seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(1);
+    await expect.poll(() => seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(1);
     expect(seen.filter((s) => s.includes("/api/auth-ext/invitations"))).toEqual([]);
   });
 
@@ -144,12 +145,12 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await page.getByLabel("パスワード", { exact: true }).fill(PW);
     await page.getByRole("button", { name: "参加する" }).click();
     await expect(page.getByText("お名前を入れてください")).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     await page.getByLabel("名前").fill("木村 優");
     await page.getByLabel("パスワード", { exact: true }).fill(K335_SHORT_PASSWORD);
     await page.getByRole("button", { name: "参加する" }).click();
     await expect(page.getByText("パスワードは 12 文字以上にしてください")).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
   });
 
   test("K335-UI-005 ひとことの無い招待：ひとことの箱（data-part=invite-message）を出さない", async ({ page }) => {
@@ -240,7 +241,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     page,
   }) => {
     const inv = await invite(o);
-    const seen = apiCalls(page);
+    const seen = watchApi(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page, inv.token);
     await page.getByLabel("名前").fill("二度押し");
@@ -248,7 +249,9 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     const b = page.getByRole("button", { name: "参加する" });
     await b.dblclick();
     await page.waitForURL(/\/mfa-setup/);
-    expect(seen.filter((s) => s.startsWith("POST /api/v1/auth/invitations/") && s.endsWith("/accept"))).toHaveLength(1);
+    await expect
+      .poll(() => seen.filter((s) => s.startsWith("POST /api/v1/auth/invitations/") && s.endsWith("/accept")))
+      .toHaveLength(1);
   });
   // ---- 外に影響する手順（画面は口を呼ぶだけ）：参加の口・送り直しの口が失敗したとき
   test("K335-UI-011 参加の口が 503：ページは移らず、入れた名前は残り、赤の知らせ「いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください」が出て、「参加する」をもう一度押せる", async ({
@@ -268,7 +271,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
         .getByRole("alert")
         .filter({ hasText: "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください" }),
     ).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     await expect(page.getByLabel("名前")).toHaveValue("木村 優");
     await expect(page.getByRole("button", { name: "参加する" })).toBeEnabled();
   });
@@ -304,7 +307,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
       await page.getByLabel("パスワード", { exact: true }).fill(PW);
       await page.getByRole("button", { name: "参加する" }).click();
       await expect(page.getByText(see).first()).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+      await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     }
   });
 
@@ -373,7 +376,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
       await open(page, inv.token);
       await join(page);
       await see(page);
-      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+      await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     }
     // 網が切れた（口が答えない）
     const inv = await invite(o);
@@ -382,7 +385,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await open(page, inv.token);
     await join(page);
     await expect(page.getByRole("alert").filter({ hasText: DOWN_AGAIN })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     await expect(page.getByLabel("名前")).toHaveValue("木村 優");
     await expect(page.getByRole("button", { name: "参加する" })).toBeEnabled();
   });
@@ -424,13 +427,13 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     // 409・E-INV-008：開いた後に期限が延びた（本物の口が断る）→ 下見を読み直して、新しく作って参加の形
     const inv = await invite(o, { expired: true });
     await page.unrouteAll({ behavior: "ignoreErrors" });
-    const seen = apiCalls(page);
+    const seen = watchApi(page);
     await open(page, inv.token);
     await admin("update invitations set expires_at = now() + interval '3 days' where id = $1", [inv.id]);
     await page.getByRole("button", { name: "送り直しを頼む" }).click();
     await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
     await expect(page.locator("h1")).toHaveText("株式会社下見 に招待されています");
-    expect(seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(2);
+    await expect.poll(() => seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(2);
   });
 
   test("K335-UI-016 下見の口が 500・網が切れた：どちらも「いま Kaname の調子が悪くなっています」", async ({ page }) => {

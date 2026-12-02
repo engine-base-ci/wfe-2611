@@ -70,7 +70,7 @@ test.describe("K-1016 中身と選ぶ", () => {
     );
     for (const d of UPDATES_A[0]!.diffs)
       await expect(page.getByText(d.detail_label, { exact: true }).first()).toBeVisible();
-    expect(count(m, "GET /api/v1/ticket_kinds/template-updates")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ticket_kinds/template-updates")).toBe(1);
   });
 
   test("K1016-UI-003 変える：体は { choice: change }・「新しい既定に変えました」・読み直して空の形", async ({
@@ -81,14 +81,14 @@ test.describe("K-1016 中身と選ぶ", () => {
     await btn(page, "変える").click();
     await expect(page.getByRole("status")).toContainText("新しい既定に変えました");
     await expect(page.getByText("届いている新しい版はありません", { exact: true })).toBeVisible();
-    expect(m.bodies.apply).toEqual([{ choice: "change" }]);
+    await expect.poll(() => m.bodies.apply).toEqual([{ choice: "change" }]);
   });
 
   test("K1016-UI-004 そのままにする：体は { choice: keep }・「今のまま使います」", async ({ page }) => {
     const m = await open(page);
     await btn(page, "そのままにする").click();
     await expect(page.getByRole("status")).toContainText("今のまま使います");
-    expect(m.bodies.apply).toEqual([{ choice: "keep" }]);
+    await expect.poll(() => m.bodies.apply).toEqual([{ choice: "keep" }]);
   });
 
   test("K1016-UI-005 2 つ届いた：種別を出し、選ぶと項目の版（項目 v1 → v2）を出す", async ({ page }) => {
@@ -106,7 +106,7 @@ test.describe("K-1016 中身と選ぶ", () => {
     await expect(page.locator(".k-page-head")).toContainText("種別 v3 → v4");
     await btn(page, "変える").click();
     await expect(page.locator(".k-page-head")).toContainText("項目 v1 → v2");
-    expect(count(m, "POST /api/v1/ticket_kinds/template-updates/")).toBe(1);
+    await expect.poll(() => count(m, "POST /api/v1/ticket_kinds/template-updates/")).toBe(1);
   });
 
   test("K1016-UI-006 もう選んだ：409 E-OPS-025 で alert「この版はもう選んであります。別の版を選んでください」・読み直して空の形", async ({

@@ -27,6 +27,7 @@ import {
 import { FORBIDDEN_TEXT, notFound } from "./items-mock";
 import { matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [375, 768, 1440] as const;
 const DONE = { id: "st-done", key: "done", name: "完了" };
@@ -129,7 +130,7 @@ test("K580-UI-002 小窓を開く：「つながりを足す」の小窓に「�
   await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る");
   await addBtn(page).click();
   await expect(dlg(page)).toContainText("作成中：請求書を送る");
-  expect(m.listCalls.length).toBe(before);
+  await expect.poll(() => m.listCalls.length).toBe(before);
   expect(m.creates).toHaveLength(0);
 });
 
@@ -142,11 +143,11 @@ test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（vi
   await queryBox(page).pressSequentially("保守");
   await expect(cand(page, "EG-097")).toBeVisible();
   await expect(cand(page, "JD-150")).toBeVisible();
-  const made = m.listCalls.slice(before);
-  expect(made).toHaveLength(1);
-  expect(made[0]!.get("q")).toBe("保守");
-  expect(made[0]!.get("view")).toBe("all");
-  expect(made[0]!.get("limit")).toBe("20");
+  await expect.poll(() => m.listCalls.slice(before)).toHaveLength(1);
+  await expect.poll(() => m.listCalls.slice(before)[0]?.get("q")).toBe("保守");
+  await expect.poll(() => m.listCalls.slice(before)[0]?.get("view")).toBe("all");
+  await expect.poll(() => m.listCalls.slice(before)[0]?.get("limit")).toBe("20");
+
   await expect(cand(page, "EG-097")).toContainText("セイコー様 保守契約の見積");
   await expect(cand(page, "EG-097")).toContainText("営業");
   await expect(cand(page, "EG-097")).toContainText("完了");
@@ -155,7 +156,7 @@ test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（vi
   const after = m.listCalls.length;
   await queryBox(page).fill("");
   await expect(cand(page, "KR-031")).toHaveCount(0);
-  expect(m.listCalls.length).toBe(after);
+  await expect.poll(() => m.listCalls.length).toBe(after);
 });
 
 test("K580-UI-004 足す（関連）：候補を選んで「足す」を押すと小窓が閉じ、作る面に「関連・EG-097・題名」の行と「外す」が出る。作る口もつながりの口も呼ばれず、下書きに links（種類・id・番号）が残る", async ({
@@ -224,7 +225,7 @@ test("K580-UI-007 外す：「外す」で行が消え、下書きからも消�
   await queryBox(page).fill("保守契約");
   await expect(cand(page, "EG-097")).not.toHaveAttribute("aria-disabled", "true");
   expect(m.creates).toHaveLength(0);
-  expect(m.listCalls.length).toBe(before + 1);
+  await expect.poll(() => m.listCalls.length).toBe(before + 1);
 });
 
 test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, other_ticket_id }] だけで届く（派生元 → 関連の順）。足していなければ links の鍵が無い（体の鍵は前のまま）", async ({
@@ -237,10 +238,12 @@ test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, oth
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m).links).toEqual([
-    { kind: "derived_from", other_ticket_id: B.id },
-    { kind: "related", other_ticket_id: A.id },
-  ]);
+  await expect
+    .poll(() => lastCreate(m).links)
+    .toEqual([
+      { kind: "derived_from", other_ticket_id: B.id },
+      { kind: "related", other_ticket_id: A.id },
+    ]);
   for (const l of lastCreate(m).links!) expect(Object.keys(l).sort()).toEqual(["kind", "other_ticket_id"]);
   expect(JSON.stringify(lastCreate(m))).not.toContain("セイコー");
   const p2 = await context.newPage();
@@ -262,7 +265,7 @@ test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細の�
   await fillRequired(page);
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
   await page.reload();
   const card = page.getByRole("region", { name: "子チケット・つながり", exact: true });
   await expect(card).toContainText("つながり 2");
@@ -270,7 +273,7 @@ test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細の�
   await expect(card).toContainText("EG-110");
   await expect(card).toContainText("EG-097");
   await expect(card).toContainText("派生元");
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
 });
 
 test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行が戻る（作ると links が届く）。links の無い古い下書き・形の違う行は捨てて、題名などは戻る", async ({
@@ -287,7 +290,7 @@ test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行�
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m).links).toEqual([{ kind: "derived_from", other_ticket_id: A.id }]);
+  await expect.poll(() => lastCreate(m).links).toEqual([{ kind: "derived_from", other_ticket_id: A.id }]);
   const p2 = await page.context().newPage();
   const m2 = await mockCreate(p2, {
     catalog: CATALOG,
@@ -328,7 +331,7 @@ test("K580-UI-011 404（選んだ相手が消えた・見えなくなった）�
   await unlink(page, "EG-097").click();
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(2);
+  await expect.poll(() => m.creates.length).toBe(2);
   expect(Object.keys(lastCreate(m))).not.toContain("links");
 });
 
@@ -342,8 +345,8 @@ test("K580-UI-012 403（相手に書けない）：赤い箱に既定の文（K-
   await make(page).click();
   await expect(page.getByRole("alert").filter({ hasText: FORBIDDEN_TEXT })).toBeVisible();
   await expect(items(page)).toHaveCount(1);
-  expect(m.creates).toHaveLength(1);
-  await expect(page).toHaveURL(/\/tickets\?new=1/);
+  await expect.poll(() => m.creates).toHaveLength(1);
+  await expectArrived(page, /\/tickets\?new=1/);
 });
 
 test("K580-UI-013 422（links.0 の欄つき）：赤い箱に出る。足した行は残り、押し直せる", async ({ page }) => {
@@ -364,7 +367,7 @@ test("K580-UI-013 422（links.0 の欄つき）：赤い箱に出る。足した
   await expect(items(page)).toHaveCount(1);
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(2);
+  await expect.poll(() => m.creates.length).toBe(2);
 });
 
 test("K580-UI-014 失敗（探す口が落ちる）：探す欄の下に「候補を読み込めませんでした」が出て「足す」は押せない。口が戻れば探し直せる", async ({
@@ -397,8 +400,8 @@ test("K580-UI-015 二度押し：答えを待つ間は「作る」も「外す�
   await page.keyboard.press("Enter");
   release();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(1);
-  expect(lastCreate(m).links).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
+  await expect.poll(() => lastCreate(m).links?.length).toBe(1);
 });
 
 test("K580-UI-016 上限：20 件足してある（下書きから戻した）と「＋ つながりを足す」が押せない形になり「つながりは 20 件までです」が出る。1 件外すと押せる", async ({
@@ -426,8 +429,8 @@ test("K580-UI-017 種別を変えても足した相手は残る（種別に依�
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect((lastCreate(m) as { kind_id?: string }).kind_id).toBe(ISSUE);
-  expect(lastCreate(m).links).toEqual([{ kind: "related", other_ticket_id: A.id }]);
+  await expect.poll(() => (lastCreate(m) as { kind_id?: string }).kind_id).toBe(ISSUE);
+  await expect.poll(() => lastCreate(m).links).toEqual([{ kind: "related", other_ticket_id: A.id }]);
   void TASK;
 });
 
@@ -591,18 +594,18 @@ test("K580-UI-023 口の数：作る面を開いても小窓を開いても一�
   expect(lists()).toBe(0);
   await queryBox(page).fill("保守契約");
   await expect(cand(page, "EG-097")).toBeVisible();
-  expect(lists()).toBe(1);
+  await expect.poll(() => lists()).toBe(1);
   await cand(page, "EG-097").click();
   await confirm(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await unlink(page, "EG-097").click();
-  expect(lists()).toBe(1);
+  await expect.poll(() => lists()).toBe(1);
   await pick(page, "問い合わせ", B);
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   expect(seen.filter((s) => s.startsWith("POST /api/v1/tickets") && s.includes("/links"))).toEqual([]);
-  expect(seen.filter((s) => s === "POST /api/v1/tickets")).toHaveLength(1);
+  await expect.poll(() => seen.filter((s) => s === "POST /api/v1/tickets")).toHaveLength(1);
   expect(bridge).toEqual([]);
   void NEW_ID;
 });

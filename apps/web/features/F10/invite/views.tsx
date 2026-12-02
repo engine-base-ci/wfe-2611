@@ -7,10 +7,12 @@
 //   招待の入力にグループの欄を足す（代表の決め 2026-11-20）。画面に出る文は全部「仮」
 //   並べ方（代表の直し 2026-11-20）：PC は本文の幅いっぱいのグループのカードに 1 人 1 行（丸いアイコン・名前とメール・役割・状態・操作）。
 //     スマホは 1 人 1 行（丸いアイコン・名前とメール・役割の札）。小窓はメールを入れる欄・入れたメールの並び・グループと役割を段に分ける
+import Link from "next/link";
 import type { ReactNode, SyntheticEvent } from "react";
 import { ClipboardList, Settings, SlidersHorizontal, Users, X, type LucideIcon } from "lucide-react";
 import { Badge, Button, Callout, Dialog, Menu, MenuItem, MenuPopup, MenuTrigger, NoticeBox } from "@/components/k";
 import "@/components/k/me-sub.css";
+import { routeOf } from "@/components/k/route-of";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import { GuestGroupField, type GuestGroupOption } from "./guest-group-views";
 import "./invite.css";
@@ -107,15 +109,15 @@ export function WsSub({ members, active = "members", enabled = DEFAULT_ENABLED, 
           </>
         );
         return enabled.includes(it.key) ? (
-          <a
+          <Link
             key={it.key}
             className="k-me-sub-i"
-            href={it.href}
+            href={routeOf(it.href)}
             aria-current={it.key === active ? "page" : undefined}
             title={it.label}
           >
             {body}
-          </a>
+          </Link>
         ) : (
           <a
             key={it.key}

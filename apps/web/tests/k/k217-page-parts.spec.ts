@@ -212,6 +212,7 @@ test("K217-UI-014 暗いテーマ：帯の地は暗いテーマの --k-card、�
   await context.addCookies([{ name: "k-theme", value: "dark", url: baseURL! }]);
   await open(page, 1440);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".k-root").first()).toBeAttached(); // 色を測る置き場が付いてから（K-1354）
   const tok = (name: string) =>
     page.evaluate((n) => {
       const probe = document.createElement("span");

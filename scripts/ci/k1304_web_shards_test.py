@@ -351,7 +351,7 @@ def put_items(d: pathlib.Path, items: list[dict], h: str, drop: tuple = (), twic
 
 class Report(unittest.TestCase):
     def test_K1304_CI_008_report_red_when_missing_twice_or_other_queue(self) -> None:
-        """K1304-CI-008 並びのどれかの番号の結果が無い（落ちた）・2 つある（二重）・並びの印が違う・並びに無い番号がある → ★ で赤・まとめも記録も作らない。
+        """K1304-CI-008 並びのどれかの番号の結果が無い（落ちた）・2 つある（二重）・並びの印が違う・並びに無い番号がある → ★ で赤・記録は作らない（JUnit は流れた試験で作る・K-1370）。
         そろえば問題 0"""
         items, h = web_pull.build_queue({"g48": [("k/a.spec.ts", "t1"), ("k/a.spec.ts", "t2"), ("k/b.spec.ts", "t")], "g59": [("skeleton/s.spec.ts", "t")]})
         self.assertEqual([x["file"] for x in items], ["k/a.spec.ts", "k/b.spec.ts", "skeleton/s.spec.ts"])

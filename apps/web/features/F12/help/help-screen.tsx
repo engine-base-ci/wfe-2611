@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { Loading } from "@/components/k";
 import { BUILT_ROUTES } from "@/lib/built-routes";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { inquiryView, noticeView, statusView } from "./help-shape";
 import { useMyInquiries, useNotices, useServiceStatus } from "./use-help";
 import { HelpHome } from "./views";
@@ -31,7 +31,7 @@ export function HelpScreen() {
   const now = Date.now();
   const sent = useSentFlag();
   return (
-    <TicketShell screen="notices" crumbs={HELP_CRUMBS}>
+    <ShellFrame screen="notices" crumbs={HELP_CRUMBS}>
       {failed ? (
         <HelpHome notices={[]} statuses={[]} inquiries={[]} failed onRetry={retry} askHref={askOf()} />
       ) : ready ? (
@@ -47,7 +47,7 @@ export function HelpScreen() {
       ) : (
         <Loading />
       )}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

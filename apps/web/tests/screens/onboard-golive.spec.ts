@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, api, bridgeRow, ensureGoalKind, loginAs, noOverflow, setupStep, signupViaApi } from "../_lib/api";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 type U = Awaited<ReturnType<typeof signupViaApi>>;
 /** 5 テスト を通した人（6 が開く・D-089）。Bridge の行は bridge=true のときだけ */
@@ -101,7 +102,7 @@ test("SCR-ONBOARD-GOLIVE-001 SCR-ONBOARD-GOLIVE-002 SCR-ONBOARD-GOLIVE-005 SCR-O
   await expect(sched).toContainText("自分のAIが上がってきたものを一次確認し、承認待ちを作る");
   // 一手（E-DEP-004-C）：連携を直す → ログイン情報。戻って「止めたまま本番へ」
   await cred.locator("[data-fix]").click();
-  await expect(page).toHaveURL(/\/settings\/credentials/, { timeout: 15_000 });
+  await expectArrived(page, /\/settings\/credentials/, { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible(); // K-356：新しい画面の見出し
   await page.goto("/onboard/golive");
   await expect(check(page, `goal:${sales.aiId}`)).toBeVisible({ timeout: 15_000 });
@@ -168,7 +169,7 @@ test("SCR-ONBOARD-GOLIVE-001 SCR-ONBOARD-GOLIVE-002 SCR-ONBOARD-GOLIVE-005 SCR-O
     await expect(page).not.toHaveURL(/\/onboard\/golive/, { timeout: 15_000 });
   } else {
     await page.getByRole("link", { name: "今日の画面へ" }).click();
-    await expect(page).toHaveURL(/\/today/, { timeout: 15_000 });
+    await expectArrived(page, /\/today/, { timeout: 15_000 });
   }
 });
 
@@ -235,10 +236,10 @@ test("SCR-ONBOARD-GOLIVE-003 SCR-ONBOARD-GOLIVE-004 SCR-ONBOARD-GOLIVE-012 SCR-O
   await expect(page.locator("[data-roles]")).toHaveCount(0);
   // 一手は実在ルートへ
   await check(page, "bridge").locator("[data-fix]").click();
-  await expect(page).toHaveURL(/\/setup\/bridge/, { timeout: 15_000 });
+  await expectArrived(page, /\/setup\/bridge/, { timeout: 15_000 });
   await page.goto("/onboard/golive");
   await check(page, "model").locator("[data-fix]").click();
-  await expect(page).toHaveURL(/\/onboard\/draft/, { timeout: 15_000 });
+  await expectArrived(page, /\/onboard\/draft/, { timeout: 15_000 });
   // 段の帯：1〜5 は通した段（リンク）・6 はいま（自分自身）。すべて実在ルートで 200
   for (const [label, re] of [
     ["1. PCをつなぐ", /\/setup\/bridge/],
@@ -250,7 +251,7 @@ test("SCR-ONBOARD-GOLIVE-003 SCR-ONBOARD-GOLIVE-004 SCR-ONBOARD-GOLIVE-012 SCR-O
   ] as const) {
     await page.goto("/onboard/golive");
     await page.getByRole("link", { name: new RegExp(`^(（済）)?${label}$`) }).click();
-    await expect(page).toHaveURL(re, { timeout: 15_000 });
+    await expectArrived(page, re, { timeout: 15_000 });
     expect((await page.request.get(page.url())).status(), "実在ルート（200）").toBe(200);
   }
   // 切れている Bridge（知らせが止まった）は、つないでいないのとは別の文で赤

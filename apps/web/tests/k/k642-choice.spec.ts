@@ -321,7 +321,7 @@ for (const w of [375, 1440]) {
     await open(page, GALLERY, w);
     const r = await choiceAlignOf(page);
     expect(r.measured, fail(r, `${GALLERY}@${w}`)).toBeGreaterThanOrEqual(8);
-    expect(r.bare.length).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => r.bare.length).toBeGreaterThanOrEqual(1);
     expect(r.bad, fail(r, `${GALLERY}@${w}`)).toEqual([]);
   });
 }

@@ -79,7 +79,7 @@ test("K573-UI-007 入力：確認項目が 1 件以上（spec_count 2）なら�
   await openDetail(page);
   await delegateBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(1);
-  expect(m.delegates[0]).toEqual({});
+  await expect.poll(() => m.delegates[0]).toEqual({});
   await expect(dlg(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "AI に任せる", exact: true })).toContainText(MADE);
 });
@@ -91,13 +91,13 @@ test("K573-UI-008 入力：getTicket が確認項目の数を持たない（前�
   await openDetail(page);
   await delegateBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(1);
-  expect(m.delegates[0]).toEqual({});
+  await expect.poll(() => m.delegates[0]).toEqual({});
   await expect(dlg(page)).toHaveCount(0);
   const m2 = await mockNoSpecs(page, { specCount: null });
   await openDetail(page);
   await delegateBtn(page).click();
   await expect.poll(() => m2.delegates.length).toBe(1);
-  expect(m2.delegates[0]).toEqual({});
+  await expect.poll(() => m2.delegates[0]).toEqual({});
 });
 
 // ---------------------------------------------------------------- 理由を書いて任せる
@@ -130,7 +130,7 @@ test("K573-UI-003 入力：理由を書いて「理由を書いて任せる」�
   await reasonBox(page).fill(`\u3000 ${REASON} \n`);
   await goBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(1);
-  expect(m.delegates[0]).toEqual({ no_spec_reason: REASON });
+  await expect.poll(() => m.delegates[0]).toEqual({ no_spec_reason: REASON });
   await expect(dlg(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "AI に任せる", exact: true })).toContainText(MADE);
 });
@@ -145,7 +145,7 @@ test("K573-UI-006 入力：前に残した理由（getTicket の no_spec_reason�
   await expect(goBtn(page)).toBeEnabled();
   await goBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(1);
-  expect(m.delegates[0]).toEqual({ no_spec_reason: REASON });
+  await expect.poll(() => m.delegates[0]).toEqual({ no_spec_reason: REASON });
 });
 
 test("K573-UI-013 入力：理由は 500 字まで。501 字入れても欄は 500 字で止まり、任せると体の理由は 500 字", async ({
@@ -158,7 +158,7 @@ test("K573-UI-013 入力：理由は 500 字まで。501 字入れても欄は 5
   await expect(reasonBox(page)).toHaveValue("あ".repeat(500));
   await goBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(1);
-  expect(m.delegates[0]).toEqual({ no_spec_reason: "あ".repeat(500) });
+  await expect.poll(() => m.delegates[0]).toEqual({ no_spec_reason: "あ".repeat(500) });
 });
 
 // ---------------------------------------------------------------- やめる・足す
@@ -211,7 +211,7 @@ test("K573-UI-009 失敗：画面は確認項目が 1 件と思っていたが�
   const release = m.hold();
   await delegateBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(1);
-  expect(m.delegates[0]).toEqual({});
+  await expect.poll(() => m.delegates[0]).toEqual({});
   m.specCount = 0; // その間に確認項目が外された
   release();
   await expect(dlg(page)).toBeVisible();
@@ -220,7 +220,7 @@ test("K573-UI-009 失敗：画面は確認項目が 1 件と思っていたが�
   await reasonBox(page).fill(REASON);
   await goBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(2);
-  expect(m.delegates[1]).toEqual({ no_spec_reason: REASON });
+  await expect.poll(() => m.delegates[1]).toEqual({ no_spec_reason: REASON });
   await expect(dlg(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "AI に任せる", exact: true })).toContainText(MADE);
 });
@@ -278,8 +278,8 @@ test("K573-UI-011 失敗：口が 503（E-PAGE-003）・409・E-CONN-001（PC �
   ).toBeVisible();
   await expectDisabled(goBtn(page));
   await expect(reasonBox(page)).toHaveValue(REASON);
-  expect(m.delegates).toHaveLength(3);
-  expect(m.started).toBe(false);
+  await expect.poll(() => m.delegates).toHaveLength(3);
+  await expect.poll(() => m.started).toBe(false);
 });
 
 test("K573-UI-012 操作の揺れ：「理由を書いて任せる」の二度押し（答えを止めた間に続けて 2 回）は、任せる口 1 回。送っている間は押せない形で、小窓は閉じない。答えが来ると任せた形になる", async ({
@@ -297,7 +297,7 @@ test("K573-UI-012 操作の揺れ：「理由を書いて任せる」の二度�
   await expect(dlg(page)).toBeVisible();
   release();
   await expect(dlg(page)).toHaveCount(0);
-  expect(m.delegates).toHaveLength(1);
+  await expect.poll(() => m.delegates).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 画面
@@ -409,7 +409,7 @@ test("K573-UI-017 守り：小窓を開くだけでは口が増えない（getTi
   const reads = m.ticketReads;
   await pressDelegate(page);
   await reasonBox(page).fill(REASON);
-  expect(m.ticketReads).toBe(reads);
+  await expect.poll(() => m.ticketReads).toBe(reads);
   expect(m.delegates).toHaveLength(0);
   expect(m.otherWrites).toEqual([]);
   expect(bridge).toEqual([]);

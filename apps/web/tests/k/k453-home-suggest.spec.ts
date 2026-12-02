@@ -10,6 +10,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { fillDue, loaded } from "./create-mock";
 import { ME, SALES, TASK, mockList, ok, open, overflowX } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const SUGGEST = ["今月の請求書を送る", "問い合わせに返す", "見積を作る"] as const;
 const NEW_ID = "0193c5a0-0000-7000-8000-00000000c453";
@@ -117,8 +118,8 @@ test("K453-UI-005 押した結果まで：おすすめの題名で担当者・�
   await fillDue(page, jstNow(3));
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
-  expect(posts[0]!["title"]).toBe(SUGGEST[0]);
-  await expect(page).toHaveURL(/\/tickets\/[0-9a-f-]+$/);
+  await expect.poll(() => posts[0]?.["title"]).toBe(SUGGEST[0]);
+  await expectArrived(page, /\/tickets\/[0-9a-f-]+$/);
 });
 
 test("K453-UI-006 書けない人（閲覧のみ）の 0 件：おすすめは押せない形（aria-disabled・ボタンでない）・押しても Enter でも移らず口も呼ばない・空の箱にボタンは 0", async ({

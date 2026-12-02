@@ -9,6 +9,7 @@ import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { BILLS_A, count, DRAFT_A, mockBills, NOW, paidOf, type BillsMock } from "./ops-bills-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function choose(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -56,7 +57,7 @@ const dialog = (page: Page, title: string) =>
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
-const lists = (m: BillsMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/invoices"));
+const listCalls = (m: BillsMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/invoices"));
 const KITA = BILLS_A[0]!;
 
 test.describe("K-984 請求の見た目", () => {
@@ -119,7 +120,7 @@ test.describe("K-984 一覧", () => {
     baseURL,
   }) => {
     const m = await open(page, baseURL);
-    expect(lists(m)).toEqual(["GET /api/v1/ops/invoices"]);
+    await expect.poll(() => listCalls(m)).toEqual(["GET /api/v1/ops/invoices"]);
     for (const [n, c] of [
       ["すべて", 5],
       ["お支払い待ち", 1],
@@ -137,12 +138,14 @@ test.describe("K-984 一覧", () => {
   }) => {
     const m = await open(page, baseURL);
     await choose(page, page.getByRole("combobox", { name: "月", exact: true }), "9 月分");
-    await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09$/);
+    await expectArrived(page, /\/ops\/billing\?month=2026-09$/);
     await chip(page, "期限を過ぎた（前の月の分）").click();
-    await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09&state=overdue$/);
-    expect(m.listQueries.map((q) => q.toString())).toEqual(["", "month=2026-09", "month=2026-09&state=overdue"]);
+    await expectArrived(page, /\/ops\/billing\?month=2026-09&state=overdue$/);
+    await expect
+      .poll(() => m.listQueries.map((q) => q.toString()))
+      .toEqual(["", "month=2026-09", "month=2026-09&state=overdue"]);
     await page.goBack();
-    await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09$/);
+    await expectArrived(page, /\/ops\/billing\?month=2026-09$/);
   });
 
   test("K984-UI-007 期限から 7 日を過ぎた行は「止める案」を出し、押すと 1 社の画面（/ops/tenants/<id>）へ。7 日より前は出ない", async ({
@@ -173,15 +176,15 @@ test.describe("K-984 まとめて出す", () => {
     await expect(d).toContainText("46 件");
     await expect(d).toContainText("¥ 1,207,800");
     await expect(d).toContainText("期限 11/30");
-    expect(m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }]);
+    await expect.poll(() => m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }]);
     await d.getByRole("button", { name: "本人確認をして出す", exact: true }).click();
     await expect(d).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("46 件の請求書を出しました");
-    expect(m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }, { month: "2026-10" }]);
-    expect(lists(m)).toHaveLength(2);
+    await expect.poll(() => m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }, { month: "2026-10" }]);
+    await expect.poll(() => listCalls(m)).toHaveLength(2);
   });
 
-  test("K984-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity を 1 回・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出す口をもう 1 回（同じ体）", async ({
+  test("K984-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出す口をもう 1 回（同じ体）", async ({
     page,
     baseURL,
   }) => {
@@ -202,7 +205,7 @@ test.describe("K-984 まとめて出す", () => {
     // やり直しの口は取り直しの答えの後に出る（小窓が閉じた時点ではまだのことがある）
     await expect
       .poll(() => [count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up"), n])
-      .toEqual([1, 1, 2]);
+      .toEqual([0, 1, 2]);
   });
 
   test("K984-UI-010 出せない：409 E-BILL-003 は小窓の中に「この月の請求書はもう全部出しています」・E-BILL-006 は「下書きの後に中身が変わりました。もう一度確かめて出してください」で下書きを読み直す・503 は「もう一度」の赤い箱。小窓は閉じない", async ({
@@ -249,7 +252,9 @@ test.describe("K-984 入金を記録", () => {
     await expect(d).toContainText("差 ¥0 ・ 請求額と同じ → 払われた にする");
     await d.getByRole("button", { name: "記録する", exact: true }).click();
     await expect(d).toHaveCount(0);
-    expect(m.bodies.pay).toEqual([{ amount: 16_500, paid_on: "2026-11-02", payer_name: "キタムラデザイン" }]);
+    await expect
+      .poll(() => m.bodies.pay)
+      .toEqual([{ amount: 16_500, paid_on: "2026-11-02", payer_name: "キタムラデザイン" }]);
     await expect(page.getByRole("row").filter({ hasText: "北村デザイン事務所" })).toContainText("払われた");
   });
 
@@ -268,7 +273,7 @@ test.describe("K-984 入金を記録", () => {
     );
     await d.getByRole("button", { name: "記録する", exact: true }).click();
     await expect(d).toHaveCount(0);
-    expect(m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-02" }]);
+    await expect.poll(() => m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-02" }]);
   });
 
   test("K984-UI-013 記録の取り直しと失敗：403 STEP_UP_REQUIRED は取り直して 1 回だけやり直す・503 は小窓の中の赤い箱で、書いた額と名義が残る・2 回押しても口は 1 回", async ({
@@ -310,7 +315,9 @@ test.describe("K-984 入金を記録", () => {
     const d = dialog(page, "入金を記録");
     await d.getByRole("button", { name: "11/05 の ¥10,000 の入金を取り消す", exact: true }).click();
     await expect(d.getByRole("button", { name: "取り消し済み", exact: true })).toHaveAttribute("aria-disabled", "true");
-    expect(m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-09", reverses_payment_id: pay.id }]);
+    await expect
+      .poll(() => m.bodies.pay)
+      .toEqual([{ amount: 10_000, paid_on: "2026-11-09", reverses_payment_id: pay.id }]);
     // 小窓が開いている間は後ろが読み上げから外れる（role で探せない）。表の行は要素で探す
     await expect(page.locator("tbody tr").filter({ hasText: mina.workspace.name })).not.toContainText("¥10,000");
   });

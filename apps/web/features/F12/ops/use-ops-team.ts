@@ -41,10 +41,3 @@ export const updateCaps = (id: string, caps: string[]) =>
 
 export const removeMember = (id: string) =>
   call("removeOpsMember", { params: { id }, screenId: SCREEN, keepOn401: true });
-
-/** 取り直しの小窓の形（パスワードの有る無し・2 段階） */
-export async function stepUpShape(): Promise<{ withCode: boolean; withPasskey: boolean }> {
-  const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true }).catch(() => null);
-  const sec = s?.ok ? s.data : {};
-  return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-}

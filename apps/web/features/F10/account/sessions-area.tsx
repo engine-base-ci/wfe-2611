@@ -145,8 +145,7 @@ export function SessionsArea({ twoFactor, hasPassword }: SessionsAreaProps) {
       <StepUp
         open={pending !== null}
         reason={STEP_UP_REASON}
-        withCode={twoFactor}
-        withPasskey={!hasPassword}
+        known={{ withCode: twoFactor, withPasskey: !hasPassword }}
         screenId={SESSIONS_SCREEN}
         onDone={() => {
           const t = pending;

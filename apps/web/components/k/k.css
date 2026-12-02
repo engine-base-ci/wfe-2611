@@ -11,6 +11,14 @@
   font-size: var(--k-text-body);
   line-height: var(--k-lh-body);
 }
+/* 手当て（hydration）が付くまでの門（K-1356・hydration-gate.tsx）。箱を作らない。
+   globals.css の [aria-disabled="true"] の禁止のカーソルを門では受け継がせない（頁全体が 🚫 にならない） */
+.k-gate {
+  display: contents;
+}
+.k-gate[aria-disabled="true"] {
+  cursor: inherit;
+}
 .k-root :focus-visible {
   outline: 2px solid var(--k-primary);
   outline-offset: 2px;

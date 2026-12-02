@@ -1,6 +1,7 @@
 // T-U-05 ログイン。テストの名前に正本の行 ID を持つ（op_gate.py）
 import { expect, test } from "@playwright/test";
 import { HOME_RE, PW, api, enableTotpViaApi, noOverflow, pwToggle, setupDone, signupViaApi, totp } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 test("SCR-LOGIN-001 SCR-LOGIN-012 SCR-LOGIN-013 状態 通常：h1・4 幅で横溢れ 0・外の画面なので時点の部品は無い", async ({
   page,
@@ -14,11 +15,11 @@ test("SCR-LOGIN-009 SCR-LOGIN-010 SCR-LOGIN-028 SCR-LOGIN-029 リンク「パス
 }) => {
   await page.goto("/login");
   await page.getByRole("link", { name: "パスワードを忘れた" }).click();
-  await expect(page).toHaveURL(/\/password-reset$/);
+  await expectArrived(page, /\/password-reset$/);
   await expect(page.locator("h1")).toHaveText("パスワードの再設定");
   await page.goto("/login");
   await page.getByRole("link", { name: "アカウントを作る" }).click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await expect(page.locator("h1")).toHaveText("アカウントを作る");
 });
 test("SCR-LOGIN-008 SCR-LOGIN-025 SCR-LOGIN-026 SCR-LOGIN-027 SCR-LOGIN-014 SCR-LOGIN-015 SCR-LOGIN-018 E-AUTH-001-B E-AUTH-002-B E-AUTH-007-B ログイン：正しい組み合わせで今日の画面へ（大文字・全角・空白の違いは同一）", async ({
@@ -67,7 +68,7 @@ test("SCR-LOGIN-003 SCR-LOGIN-034 E-AUTH-001-A E-AUTH-001-C E-AUTH-002-A E-AUTH-
   expect(r.status).toBe(429);
   expect(r.json.code, "回数の守りの 429 ではなくロック").toBe("E-AUTH-002");
   await page.locator('[data-part="auth-box"]').getByRole("link", { name: "パスワードを忘れた" }).click();
-  await expect(page).toHaveURL(/\/password-reset$/);
+  await expectArrived(page, /\/password-reset$/);
 });
 test("SCR-LOGIN-002 SCR-LOGIN-030 SCR-LOGIN-031 SCR-LOGIN-032 SCR-LOGIN-033 SCR-LOGIN-011 確認のコード：2 段階を設定した人はパスワードの後に 6 つの枠（30 日きかないのチェックは出さない）。バックアップコードで入れる → /today。「認証アプリが使えない」でバックアップコードの欄に切り替わる", async ({
   page,

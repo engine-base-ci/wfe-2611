@@ -2,7 +2,7 @@
 // 預ける小窓の動き（K-372・画面 credentials）。見た目は部品 AddCredentialDialog（views.tsx）、取り直しは段 2 の StepUp（F1/security・K-318）。
 //   「本人確認して保存」→ 体を作って createCredential を 1 回（送っている間は待ちの形・二度押しで 2 回呼ばない）。
 //   201 → 小窓を閉じ、入れ物が一覧を読み直す（onCreated）。422 → 欄ごとの文・409 → 名前の欄の下に口の文・
-//   403 STEP_UP_REQUIRED（1 回目）→ 小窓を閉じ getMySecurity を 1 回読み、取り直し。通ったら同じ体で 1 回だけやり直す。やめたら値のまま小窓に戻す。
+//   403 STEP_UP_REQUIRED（1 回目）→ 小窓を閉じ、取り直しの小窓（形は StepUp が決める）。通ったら同じ体で 1 回だけやり直す。やめたら値のまま小窓に戻す。
 //   403 E-CRED-007 は 1 回目でも取り直しを開かない（赤の知らせ）。2 回目の 403・503・ほかの失敗 → 赤の知らせ（口の文・無ければ正本の文）。
 //   401 → 小窓に E-PAGE-005 の文（道は移らない）・網の切れ → E-PAGE-008 の文。どの失敗でも入れた値は残す
 import { useRef, useState, type ReactNode } from "react";
@@ -45,11 +45,11 @@ export function useAddCredential(d: AddCredentialDeps): AddCredentialFlow {
   const [errors, setErrors] = useState<AddCredentialErrors>({});
   const [alert, setAlert] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   const pending = useRef<CreateCredentialBody | null>(null);
   const sending = useRef(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
 
   const showFailure = (r: CallErr) => {
     const f = failureOf(r);
@@ -58,22 +58,21 @@ export function useAddCredential(d: AddCredentialDeps): AddCredentialFlow {
     setShown(true);
   };
 
-  const openStepUp = async () => {
+  const openStepUp = () => {
     setShown(false); // 入れた値は持ったまま、取り直しの小窓へ
-    const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-    const sec = s.ok ? s.data : {};
-    needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-    setStepUp(needStepUp.current);
+    // 確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める
+    needStepUp.current = true;
+    setStepUp(true);
   };
 
   const run = async (body: CreateCredentialBody, retried: boolean): Promise<void> => {
     if (!retried && needStepUp.current) {
       pending.current = body;
       setShown(false);
-      return setStepUp(needStepUp.current);
+      return setStepUp(true);
     }
     const r = await call("createCredential", { body, screenId: SCREEN, keepOn401: true });
-    if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+    if (r.ok || r.kind !== "step_up") needStepUp.current = false;
     if (r.ok) {
       setShown(false);
       pending.current = null;
@@ -127,17 +126,15 @@ export function useAddCredential(d: AddCredentialDeps): AddCredentialFlow {
         }}
       />
       <StepUp
-        open={stepUp !== null}
+        open={stepUp}
         reason={STEP_UP_REASON}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         onDone={() => {
-          setStepUp(null);
+          setStepUp(false);
           const body = pending.current;
           if (body) void guarded(() => run(body, true));
         }}
         onCancel={() => {
-          setStepUp(null);
+          setStepUp(false);
           pending.current = null;
           setShown(true); // やめた：入れた値のまま小窓に戻す
         }}

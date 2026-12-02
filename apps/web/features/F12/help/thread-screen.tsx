@@ -6,7 +6,7 @@
 //   書けない・済みにできないときは赤い箱（書いた字は残る・札は前のまま）
 import { useState } from "react";
 import { ErrorState, errorText, Loading, PAGE_ERROR, PageBody } from "@/components/k";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { HELP_CRUMBS } from "./help-screen";
 import { replyProblem, threadView } from "./thread-shape";
 import { ThreadCallError, useInquiry, useReply, useResolve } from "./use-thread";
@@ -94,8 +94,8 @@ export function ThreadScreen({ id }: { id: string }) {
     );
   }
   return (
-    <TicketShell screen="notices" crumbs={crumbs}>
+    <ShellFrame screen="notices" crumbs={crumbs}>
       {body}
-    </TicketShell>
+    </ShellFrame>
   );
 }

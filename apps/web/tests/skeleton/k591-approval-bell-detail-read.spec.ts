@@ -7,6 +7,7 @@
 //   固定の待ちは置かない（口の答え・画面の要素・DB の値が変わるのを待つ）。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { AI, approvalsOf, workOf, type Job, type PcWork } from "../_lib/f5-flow";
 import {
   NOTICE_RE,
@@ -35,7 +36,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 91);
 });
 /** 立てた試験の PC は筋の終わりに必ず閉じる（自分で立てた分だけ・G-10） */
@@ -125,7 +126,7 @@ test("K591-M1-01 承認待ちになる → 鈴に出る → 押す → 詳細 �
   // 読む側（K-465・K-461）：開き直した画面の鈴の数と、箱の行
   await page.goto("/tickets");
   await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ（1 件）");
-  expect(await bellCount(page), "外枠の数は受け箱の未読と同じ").toBe(1);
+  await expect.poll(() => bellCount(page), "外枠の数は受け箱の未読と同じ").toBe(1);
   const panel = await openBell(page);
   await expect(panel.getByRole("heading", { name: MSG.boxTitle })).toBeVisible();
   const row = noticeRow(page, MSG.approvalText(number));
@@ -186,7 +187,7 @@ test("K591-M1-02 差し戻し → 作り直し → もう一度承認待ち：�
     "未読は新しい 1 つだけ",
   ).toHaveLength(1);
   await page.goto("/tickets");
-  expect(await bellCount(page), "鈴の数は新しい 1 つ分").toBe(1);
+  await expect.poll(() => bellCount(page), "鈴の数は新しい 1 つ分").toBe(1);
   await openBell(page);
   await expect(noticeRow(page, MSG.approvalText(number)), "箱には同じチケットの行が 2 つ").toHaveCount(2);
   await expect(noticeRow(page, "未読"), "未読の印があるのは 1 行").toHaveCount(1);
@@ -199,7 +200,7 @@ test("K591-M1-03 すべて既読にする：承認待ちのお知らせ 1 つと
   await delegateToApproval(page, r);
   await noteRow(r.me.memberId, "ticket.created", { ticket: r.t }); // 書き込みの札の行（読む側の文は汎用）
   await page.goto("/tickets");
-  expect(await bellCount(page)).toBe(2);
+  await expect.poll(() => bellCount(page)).toBe(2);
   await openBell(page);
   const all = answered(page, "POST", READ_ALL_RE);
   await noticeBox(page).getByRole("button", { name: "すべて既読にする" }).click();
@@ -224,7 +225,7 @@ test("K591-M1-04 ほかの人のお知らせは見えない：同じ会社の 2 
   await noteRow(mate.memberId, "ticket.assigned", { ticket: other, by: r.me.memberId });
   await noteRow(r.me.memberId, "ticket.created", { ticket: r.t });
   await page.goto("/tickets");
-  expect(await bellCount(page), "1 人目の数は自分宛ての 1 つだけ").toBe(1);
+  await expect.poll(() => bellCount(page), "1 人目の数は自分宛ての 1 つだけ").toBe(1);
   await openBell(page);
   await expect(
     noticeBox(page)
@@ -248,7 +249,7 @@ test("K591-M1-05 運営のお知らせの読む側（E6）：行き先の無い�
   const noDest = await noteRow(r.me.memberId, "invitation_resend_requested"); // 開く画面がまだ無い種類（運営のお知らせの代わり）
   await noteRow(r.me.memberId, "ops.announcement"); // 表に無い種類（F12 が足すまで読み飛ばす）
   await page.goto("/tickets");
-  expect(await bellCount(page), "知らない種類は数えない（行き先の無い行 1 つだけ）").toBe(1);
+  await expect.poll(() => bellCount(page), "知らない種類は数えない（行き先の無い行 1 つだけ）").toBe(1);
   await openBell(page);
   const row = noticeRow(page, MSG.generic);
   await expect(row, "知らない種類は出さず、行き先の無い行だけ出る").toHaveCount(1);

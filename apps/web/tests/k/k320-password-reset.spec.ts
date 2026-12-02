@@ -13,6 +13,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { api, pwToggle } from "../_lib/api";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
@@ -103,7 +104,7 @@ test("K320-UI-001 /password-reset を開く：data-state n・h1「パスワー�
   await expect(emailField(page)).toBeVisible();
   await expect(sendBtn(page)).toBeEnabled();
   await root(page).getByRole("link", { name: "← ログインに戻る" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K320-UI-002 空・形が違うメール：欄の下に E-VAL-004 の文・aria-invalid。口は 0 回。form は noValidate", async ({
@@ -131,7 +132,7 @@ test("K320-UI-003 正しいメール（前後の全角の空白つき）で送�
   await emailField(page).fill(`　${EMAIL} `);
   await sendBtn(page).click();
   await expect(root(page)).toHaveAttribute("data-state", "s");
-  expect(m.forgots).toEqual([{ email: EMAIL }]);
+  await expect.poll(() => m.forgots).toEqual([{ email: EMAIL }]);
   await expect(root(page)).toContainText(SENT_TEXT(EMAIL));
   const again = root(page).getByRole("button", { name: /もう一度送る/ });
   await expect(root(page).locator('[data-part="resend"]')).toHaveText("もう一度送る（1 分あとから）"); // 60 秒は「1 分」（キャンバス AuthReset・K-638）
@@ -166,7 +167,7 @@ test("K320-UI-005 「再設定メールを送る」を続けて 2 回押す（�
   await emailField(page).fill(EMAIL);
   await sendBtn(page).dblclick();
   await expect(root(page)).toHaveAttribute("data-state", "s");
-  expect(m.forgots).toHaveLength(1);
+  await expect.poll(() => m.forgots).toHaveLength(1);
 });
 
 test("K320-UI-006 口が 429（retry_after_sec 37）：ask のまま E-LIM-005 の文（37 秒）。入れたメールは残る", async ({
@@ -201,7 +202,7 @@ test("K320-UI-007 1 回目は網が切れる・2 回目は口が 500（遅らせ
   await expect(root(page)).toContainText(msg("E-PAGE-003"));
   await expect(root(page)).toHaveAttribute("data-state", "n");
   await expect(emailField(page)).toHaveValue(EMAIL);
-  expect(m.forgots).toHaveLength(2);
+  await expect.poll(() => m.forgots).toHaveLength(2);
 });
 
 test("K320-UI-008 ログイン中（印があり getMe が 200）に開く：案内「ログイン中は ログインと安全 から変えられます」（/mfa-setup）。メールの欄と主は出たまま", async ({
@@ -240,7 +241,7 @@ test("K320-UI-010 新しいパスワードの画面で再読み込み：画面�
   await fillNew(page, NEW_PW);
   await saveBtn(page).click();
   await expect(root(page)).toHaveAttribute("data-state", "done");
-  expect(m.resets).toEqual([{ token: TOKEN, new_password: NEW_PW }]);
+  await expect.poll(() => m.resets).toEqual([{ token: TOKEN, new_password: NEW_PW }]);
 });
 
 test("K320-UI-011 2 つのパスワードが違う：「2 つのパスワードが違います」。口は 0 回", async ({ page }) => {
@@ -282,12 +283,12 @@ test("K320-UI-013 12 文字以上でそろえて決める：口に 1 回・done�
   await saveBtn(page).click();
   await expect(root(page)).toHaveAttribute("data-state", "done");
   await expect(root(page).locator("h1")).toHaveText("パスワードを作り直しました");
-  expect(m.resets).toEqual([{ token: TOKEN, new_password: NEW_PW }]);
+  await expect.poll(() => m.resets).toEqual([{ token: TOKEN, new_password: NEW_PW }]);
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
   const left = await page.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
   expect(left).not.toContain(TOKEN);
   await root(page).getByRole("link", { name: "ログインする" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K320-UI-014 別のアカウントでログイン中に決める（getMe が前も後も 200）：済んだに別のアカウントの案内。画面の印はそのまま", async ({
@@ -369,10 +370,10 @@ test("K320-UI-018 1 回目は網が切れる・2 回目は口が 500（遅らせ
   await saveBtn(page).click();
   await expect(root(page).getByText(msg("E-PAGE-003"))).toHaveCount(0);
   await expect(root(page)).toContainText(msg("E-PAGE-003"));
-  expect(m.resets).toHaveLength(2);
+  await expect.poll(() => m.resets).toHaveLength(2);
   await saveBtn(page).click();
   await expect(root(page)).toHaveAttribute("data-state", "done");
-  expect(m.resets.map((b) => b["token"])).toEqual([TOKEN, TOKEN, TOKEN]);
+  await expect.poll(() => m.resets.map((b) => b["token"])).toEqual([TOKEN, TOKEN, TOKEN]);
 });
 
 test("K320-UI-019 パスワードを見る・隠す（D-087）：2 つの欄とも既定は隠す・押すと見える・的は 24px 以上", async ({
@@ -395,7 +396,7 @@ test("K320-UI-020 「パスワードを決める」を続けて 2 回押す：�
   await fillNew(page, NEW_PW);
   await saveBtn(page).dblclick();
   await expect(root(page)).toHaveAttribute("data-state", "done");
-  expect(m.resets).toHaveLength(1);
+  await expect.poll(() => m.resets).toHaveLength(1);
 });
 
 test("K320-UI-021 ログインの画面から来た（sessionStorage kaname.reset-email）：欄に入っている・読んだら消える・URL にメールが無い", async ({

@@ -4177,6 +4177,15 @@ layer_checks:
   manual: 組織のスキル spec-sync-orchestrator の台帳をそのまま写したもの（spec-validator.py が同じフォルダから読む・K-34）
 - file: scripts/spec-sync/README.md
   manual: 直した版の説明と、組織のスキルへの差分の当て方（K-34）
+- file: scripts/ci/step_up_shape_allow.json
+  check: python3 scripts/ci/step_up_shape_gate.py
+  elsewhere: G47
+- file: ci/dup-check.json
+  check: python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml
+  elsewhere: G75
+- file: ci/dup-ledger.md
+  check: python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml
+  elsewhere: G75
 - file: scripts/ci/api_no_endpoint_acts.json
   check: python3 scripts/ci/api_gate.py --flow 05_flow/flow.json --dir 08_api
 - file: scripts/ci/body_append_grandfather.json

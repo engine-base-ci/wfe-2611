@@ -32,5 +32,5 @@ test("K264-UI-001 承認の後の実行が止まった：赤い箱（題「実�
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByRole("button", { name: "このまま完了にする", exact: true }).click();
   await expect.poll(() => m.completes.length, "完了の口は 1 回").toBe(1);
-  expect(m.completes[0]).toEqual({ conditions_confirmed: true });
+  await expect.poll(() => m.completes[0]).toEqual({ conditions_confirmed: true });
 });

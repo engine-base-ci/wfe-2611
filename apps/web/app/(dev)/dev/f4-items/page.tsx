@@ -5,7 +5,8 @@
 //   最初に種別の口・人の口・自分を同時に 1 回ずつ読む。詳細のパネルは /dev/f4-items/detail（K-1153）
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useState } from "react";
+import { GatedSuspense } from "@/components/k/hydration-gate";
 import { Button, Select } from "@/components/k";
 import { Frame } from "@/app/(dev)/dev/mock/f4/frame";
 import { checkFields, toPayload, type FieldValue } from "@/features/F4/items/field-values";
@@ -128,8 +129,8 @@ function ItemsHost() {
 
 export default function F4ItemsPage() {
   return (
-    <Suspense fallback={null}>
+    <GatedSuspense fallback={null}>
       <ItemsHost />
-    </Suspense>
+    </GatedSuspense>
   );
 }

@@ -19,6 +19,7 @@ import {
   type HMock,
   type StatusA,
 } from "./help-mock";
+import { expectArrived } from "../_lib/arrive";
 
 /** 外枠 TicketShell を使う画面（2026-11-23 の本線と段 13 の道） */
 const SHELL_PAGES = ["/tickets", "/approvals", "/settings/credentials", "/notices", "/inquiry"] as const;
@@ -178,7 +179,7 @@ test("K957-UI-007 「詳しく」でそのお知らせ 1 件（/notices/<id>）�
   await mockWith(page, withBands(maintBand()));
   await openAt(page);
   await page.locator(BAND).getByRole("button", { name: "詳しく", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/notices/${N_MAINT}$`));
+  await expectArrived(page, new RegExp(`/notices/${N_MAINT}$`));
   const title = noticesWithUpdate().find((n) => n.id === N_MAINT)!.title;
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 });
@@ -275,8 +276,24 @@ test("K957-UI-013 帯が無い間の外枠：外枠を使う全部の画面で�
     await openAt(page, path);
     await expect(page.locator("[data-ticket-shell]")).toBeVisible();
     await expect(page.locator(".k-uh-bands")).toHaveCount(0);
-    const first = await page.locator("[data-ticket-shell] > *").first().boundingBox();
-    const shell = await page.locator("[data-ticket-shell]").boundingBox();
-    expect(first!.y - shell!.y, path).toBeLessThanOrEqual(0);
+    // 外枠の中の最初の「箱を持つ」子の上端と外枠の上端の差を測る。外枠を根（ShellHost・K-1341）に置いてから、
+    // 最初の子は箱を作らない門（.k-gate・display: contents）になったので、その中をたどって箱を持つ子で測る（display: none は飛ばす・期待は同じ）
+    const gap = () =>
+      page.locator("[data-ticket-shell]").evaluate((shell) => {
+        const boxed = (el: Element): Element | null => {
+          for (const c of Array.from(el.children)) {
+            const d = getComputedStyle(c).display;
+            if (d === "none") continue;
+            if (d !== "contents") return c;
+            const inner = boxed(c);
+            if (inner) return inner;
+          }
+          return null;
+        };
+        const first = boxed(shell);
+        return first ? first.getBoundingClientRect().top - shell.getBoundingClientRect().top : null;
+      });
+    await expect.poll(gap, { message: `${path} 箱を持つ最初の子が出る` }).not.toBeNull();
+    expect(await gap(), path).toBeLessThanOrEqual(0);
   }
 });

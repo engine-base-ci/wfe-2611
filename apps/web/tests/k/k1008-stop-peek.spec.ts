@@ -7,6 +7,8 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_PAIRS, USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { err, mockHelp, statusTaka, type BandA, type HMock, type StatusA } from "./help-mock";
+import { shellOf, WS_A } from "./ops-answers";
+import { expectArrived } from "../_lib/arrive";
 
 const NOW = new Date("2025-11-22T03:00:00Z");
 const GRANT = "0193c5a0-0000-7000-8000-00000000a001";
@@ -117,7 +119,7 @@ test("K1008-UI-002 止める日が決まった帯（管理者に口が返した�
   await expect(page.locator(BAND)).toContainText("理由：お支払いの確認が取れないため");
   await expect(page.locator(BAND).getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0);
   await page.locator(BAND).getByRole("button", { name: "問い合わせる", exact: true }).click();
-  await expect(page).toHaveURL(/\/inquiry\?from=%2Ftickets$/);
+  await expectArrived(page, /\/inquiry\?from=%2Ftickets$/);
 });
 
 test("K1008-UI-003 止めた後に入る：外枠も本文も出さず「このワークスペースは止められています」・止めた日（11/20）・理由・運営の宛先（設定の値）・押せる物は「問い合わせる」だけ", async ({
@@ -148,7 +150,7 @@ test("K1008-UI-004 止めた後でも、困ったとき・お知らせと問い�
   await mockHelp(page, { status: withBands(STOPPED) });
   await openAt(page);
   await page.getByRole("button", { name: "問い合わせる", exact: true }).click();
-  await expect(page).toHaveURL(/\/inquiry(\?|$)/);
+  await expectArrived(page, /\/inquiry(\?|$)/);
   await expect(page.locator('[role="dialog"]:has(h2:text-is("問い合わせる"))')).toBeVisible();
   await page.goto("/notices");
   await expect(page.getByRole("heading", { name: "困ったとき・お知らせ", level: 1, exact: true })).toBeVisible();
@@ -169,7 +171,7 @@ test("K1008-UI-005 止める日を過ぎた瞬間：開いている間に止め�
   await expect(
     page.getByRole("heading", { name: "このワークスペースは止められています", level: 1, exact: true }),
   ).toBeVisible();
-  expect(mk.count("shellStatus")).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => mk.count("shellStatus")).toBeGreaterThanOrEqual(1);
 });
 
 // ---------------------------------------------------------------- 中を見られている間
@@ -229,9 +231,20 @@ test("K1008-UI-008 「見るのをやめる」：closePeek を 1 回（DELETE /o
   const stopBtn = page.locator(".k-uh-peek-bar").getByRole("button", { name: "見るのをやめる", exact: true });
   await stopBtn.click();
   await expect(page.locator('.k-uh-peek-bar [role="alert"][data-code="E-PAGE-003"]')).toBeVisible();
+  // 移った先の運営の場所（/ops）が読む外枠の口と一覧の口を作り物で返す（K-1376）。本物の口は会社の人のセッションに 403 を返し、
+  //   外枠と一覧がすぐ /ops/login へ移すので、/ops は約 50ms しか無く toHaveURL が取りこぼす（段 v1.0.2 の全部の CI 46285224921）
+  const ops: string[] = [];
+  await page.route(/\/api\/v1\/ops\/(shell|workspaces)(\?|$)/, (route, req) => {
+    const path = new URL(req.url()).pathname;
+    ops.push(`${req.method()} ${path}`);
+    const data = path.endsWith("/shell") ? shellOf() : WS_A;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data }) });
+  });
   await stopBtn.click();
-  await expect(page).toHaveURL(/\/ops$/);
-  expect(p.calls).toEqual([`DELETE /api/v1/ops/peeks/${GRANT}`, `DELETE /api/v1/ops/peeks/${GRANT}`]);
+  await expectArrived(page, /\/ops$/);
+  await expect.poll(() => ops, "移った先で外枠の口を読んだ").toContain("GET /api/v1/ops/shell");
+  await expectArrived(page, /\/ops$/, { message: "外枠の口が読めたので運営のログインへ移らない" });
+  await expect.poll(() => p.calls).toEqual([`DELETE /api/v1/ops/peeks/${GRANT}`, `DELETE /api/v1/ops/peeks/${GRANT}`]);
 });
 
 // ---------------------------------------------------------------- 守り・失敗・幅

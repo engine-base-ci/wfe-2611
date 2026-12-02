@@ -5,7 +5,8 @@
 //   行の変わるたびに送る値（{"specs":[文の並び]}）を字で出す（口は呼ばない・作る口に送るのは K-442）。
 //   ext=controlled|only（詳細のみ・試験の道具）：頁に「外から開く」を出す。controlled は addOpen を頁の状態につないだ SpecsItem、only は小窓だけの SpecAddOnly
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useState } from "react";
+import { GatedSuspense } from "@/components/k/hydration-gate";
 import { Button } from "@/components/k";
 import { Frame } from "@/app/(dev)/dev/mock/f4/frame";
 import { SpecAddOnly } from "@/features/F4/specs/spec-add-only";
@@ -84,8 +85,8 @@ function SpecsHost() {
 
 export default function F4SpecsPage() {
   return (
-    <Suspense fallback={null}>
+    <GatedSuspense fallback={null}>
       <SpecsHost />
-    </Suspense>
+    </GatedSuspense>
   );
 }

@@ -15,6 +15,7 @@
 //   障害・メンテの帯と画面いっぱいの形の差し込み口はここ 1 か所（K-957・D-156.10）：ServiceGate が外枠ごと包み（メンテ中・画面が止まっているなら外枠を描かない）、
 //     ServiceBands が本文の前に帯を 1 つ並べる（帯が無ければ何も描かない）
 import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Shell, Toaster, type Crumb, type Group } from "@/components/k";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
@@ -229,6 +230,7 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
   const canCreate = (data?.writable.length ?? 0) > 0;
   const pcOn = ownBridge ? bridgeConnected === true : data?.pc.connected === true;
   const theme = readTheme();
+  const router = useRouter();
   const leave = () => {
     void signOut().finally(() => window.location.assign("/login"));
   };
@@ -250,7 +252,7 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
           bridgeConnected={pcOn}
           theme={theme}
           {...(railed ? { railed } : {})}
-          {...(canCreate ? { onCreate: onCreate ?? (() => window.location.assign("/tickets?new=1")) } : {})}
+          {...(canCreate ? { onCreate: onCreate ?? (() => router.push("/tickets?new=1")) } : {})}
           onSignOut={leave}
           meMenu={
             <MeMenuBox screen={screen} fallbackName={name} bridgeConnected={pcOn} theme={theme} onSignOut={leave} />

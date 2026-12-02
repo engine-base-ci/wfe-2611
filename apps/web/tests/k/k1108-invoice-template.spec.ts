@@ -148,7 +148,7 @@ test.describe("K-1108 見る・直す", () => {
     for (const v of [TPL.company, TPL.address, TPL.reg_no, TPL.contact, TPL.payee, TPL.note])
       await expect(inMain(page, v)).toBeVisible();
     await expect(page.getByText("11/01 に 佐野 が直した", { exact: true })).toBeVisible();
-    expect([count(m, GETS), count(m, PUTS)]).toEqual([1, 0]);
+    await expect.poll(() => [count(m, GETS), count(m, PUTS)]).toEqual([1, 0]);
   });
 
   test("K1108-UI-005 直す・やめる：［直す］で 6 つの欄に今の値・［やめる］で見るに戻り、書いた字は捨てて前の値・書く口は 0", async ({
@@ -177,19 +177,21 @@ test.describe("K-1108 見る・直す", () => {
     await field(page, "会社名").fill("  合同会社カナメ運営 ");
     await btn(page, "保存する").click();
     await expect(page.getByText("合同会社カナメ運営", { exact: true })).toBeVisible();
-    expect(m.puts).toEqual([
-      {
-        company: "合同会社カナメ運営",
-        address: TPL.address,
-        reg_no: TPL.reg_no,
-        contact: TPL.contact,
-        payee: TPL.payee,
-        note: TPL.note,
-        version: 3,
-      },
-    ]);
-    expect(Object.keys(m.puts[0] as object)).toHaveLength(7);
-    expect(count(m, GETS)).toBe(2);
+    await expect
+      .poll(() => m.puts)
+      .toEqual([
+        {
+          company: "合同会社カナメ運営",
+          address: TPL.address,
+          reg_no: TPL.reg_no,
+          contact: TPL.contact,
+          payee: TPL.payee,
+          note: TPL.note,
+          version: 3,
+        },
+      ]);
+    await expect.poll(() => Object.keys((m.puts[0] ?? {}) as object)).toHaveLength(7);
+    await expect.poll(() => count(m, GETS)).toBe(2);
   });
 
   test("K1108-UI-007 先に直された：409 E-BILL-007 で「保存できませんでした」の箱・欄のまま書いた値が残る・読む口が裏で 1 回・もう一度押すと新しい版で PUT", async ({
@@ -214,7 +216,7 @@ test.describe("K-1108 見る・直す", () => {
     await expect.poll(() => count(m, GETS)).toBe(2);
     await btn(page, "保存する").click();
     await expect(page.getByText("大阪府大阪市北区梅田 2-2-2", { exact: true })).toBeVisible();
-    expect((m.puts as { version: number }[]).map((b) => b.version)).toEqual([3, 4]);
+    await expect.poll(() => (m.puts as { version: number }[]).map((b) => b.version)).toEqual([3, 4]);
   });
 
   test("K1108-UI-008 落ちた：503 と網の切れで同じ赤い箱・書いた値が残る・欄のまま", async ({ page, baseURL }) => {
@@ -230,10 +232,10 @@ test.describe("K-1108 見る・直す", () => {
       );
       await expect(field(page, "振込先")).toHaveValue("別の銀行 普通 7654321");
     }
-    expect(count(m, PUTS)).toBe(2);
+    await expect.poll(() => count(m, PUTS)).toBe(2);
   });
 
-  test("K1108-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity を 1 回・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・PUT をもう 1 回（同じ体）", async ({
+  test("K1108-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・PUT をもう 1 回（同じ体）", async ({
     page,
     baseURL,
   }) => {
@@ -248,10 +250,10 @@ test.describe("K-1108 見る・直す", () => {
     await btn(page, "保存する").click();
     await dialog(page, "本人か確かめます").getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await expect(page.getByText("billing@kaname.example", { exact: true })).toBeVisible();
-    expect([count({ calls }, "GET /api/v1/me/security"), count({ calls }, "POST /api/v1/auth/step-up"), n]).toEqual([
-      1, 1, 2,
-    ]);
-    expect(m.puts[1]).toEqual(m.puts[0]);
+    await expect
+      .poll(() => [count({ calls }, "GET /api/v1/me/security"), count({ calls }, "POST /api/v1/auth/step-up"), n])
+      .toEqual([0, 1, 2]);
+    await expect.poll(() => m.puts[1]).toEqual(m.puts[0]);
   });
 
   test("K1108-UI-010 欄の誤り：会社名が空白だけ・登録番号が T123 で［保存する］を押すと欄の字が出て PUT は 0", async ({
@@ -317,7 +319,7 @@ test.describe("K-1108 見る・直す", () => {
     await field(page, "備考").fill("手数料はご負担ください");
     await btn(page, "保存する").dblclick();
     await expect(page.getByText("手数料はご負担ください", { exact: true })).toBeVisible();
-    expect(count(m, PUTS)).toBe(1);
+    await expect.poll(() => count(m, PUTS)).toBe(1);
   });
 
   test("K1108-UI-015 幅と字の守り：320・375・768・1024・1440 で横のはみ出しが 0 以下。HTML の入った会社名は字のまま・スクリプトが動かない。取引先・業務の型・書き出しの字が無い", async ({

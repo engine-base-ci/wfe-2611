@@ -12,7 +12,7 @@ import { call, type CallErr, type CallResult } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
 import { signOut } from "@/lib/auth";
 import { clearMfaReason, mfaReason } from "@/lib/mfa-gate";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { NoShell, ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { SessionsArea } from "@/features/F10/account/sessions-area";
 import { useReloadSessions, useSessions } from "@/features/F10/account/use-sessions";
 import { usePasswordFlow } from "./change-password";
@@ -305,7 +305,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
   };
 
   const frame = (body: ReactNode) => (
-    <TicketShell screen={SCREEN} crumbs={[{ label: "自分の設定", disabled: true }, { label: "ログインと安全" }]}>
+    <ShellFrame screen={SCREEN} crumbs={[{ label: "自分の設定", disabled: true }, { label: "ログインと安全" }]}>
       <div className="k-me-wrap">
         <MeSub current="login" />
         <section className="k-page k-me-page" aria-labelledby="security-title">
@@ -313,7 +313,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
           {body}
         </section>
       </div>
-    </TicketShell>
+    </ShellFrame>
   );
 
   if (!ready) return frame(<Loading />);
@@ -377,8 +377,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
       <StepUp
         open={pending !== null}
         reason={pending ? REASON[pending.kind] : ""}
-        withCode={state.twoFactor}
-        withPasskey={!state.hasPassword}
+        known={{ withCode: state.twoFactor, withPasskey: !state.hasPassword }}
         onDone={() => {
           if (pending) void resume(pending);
         }}
@@ -388,7 +387,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
   );
   if (forced)
     return (
-      <>
+      <NoShell>
         <SecurityForced
           passkeyUnsupported={unsupported}
           notice={back ? backNotice() : null}
@@ -397,7 +396,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
           onSignOut={() => void leave()}
         />
         {dialogs}
-      </>
+      </NoShell>
     );
   return frame(
     <>

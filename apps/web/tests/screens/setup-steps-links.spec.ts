@@ -3,6 +3,7 @@
 import { expect, test } from "@playwright/test";
 import { bridgeRow, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 test("SCR-ONBOARD-DRAFT-030 SCR-ONBOARD-DRAFT-031 SCR-ONBOARD-INTERVIEW-059 SCR-ONBOARD-INTERVIEW-060 SCR-ONBOARD-TESTRUN-010 SCR-ONBOARD-TESTRUN-027 SCR-ONBOARD-GOLIVE-027 通し終えた人：どの段の画面からも「5. テスト」「6. 本番へ」がリンクで、実在ルート（200）で開く", async ({
   page,
@@ -28,7 +29,7 @@ test("SCR-ONBOARD-DRAFT-030 SCR-ONBOARD-DRAFT-031 SCR-ONBOARD-INTERVIEW-059 SCR-
       const bar = page.getByRole("list", { name: "手順" });
       await expect(bar).toBeVisible({ timeout: 20_000 });
       await bar.getByRole("link", { name: new RegExp(`^(（済）)?${label}$`) }).click();
-      await expect(page, `${from} → ${label}`).toHaveURL(re, { timeout: 15_000 });
+      await expectArrived(page, re, { message: `${from} → ${label}`, timeout: 15_000 });
       await expect(page.locator("h1").first()).toHaveText(h1, { timeout: 15_000 });
       expect((await page.request.get(page.url())).status(), "実在ルート（200）").toBe(200);
     }

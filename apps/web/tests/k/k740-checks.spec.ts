@@ -256,13 +256,15 @@ test("K740-UI-009 入力：小窓の四角を付けると確認項目の一覧�
   const box = pend(page).getByRole("checkbox", { name: "送る前に PDF を目で見る", exact: true });
   await box.check();
   await expect.poll(() => c.w.of(SPEC_RE).length).toBe(1);
-  expect(c.w.reads(SPECS)).toBe(1);
+  await expect.poll(() => c.w.reads(SPECS)).toBe(1);
   // 書いた口の控え（f5-more-kit の layer・K-730）は method も持つ（K734・K735 の行と同じ形で見る）
-  expect(c.w.of(SPEC_RE)[0]).toEqual({
-    method: "PATCH",
-    path: `/api/v1/test_specs/${ROWS[3]!.id}`,
-    body: { version: 1, checked: true },
-  });
+  await expect
+    .poll(() => c.w.of(SPEC_RE)[0])
+    .toEqual({
+      method: "PATCH",
+      path: `/api/v1/test_specs/${ROWS[3]!.id}`,
+      body: { version: 1, checked: true },
+    });
   await expect(box).toBeChecked();
   // 小窓（modal）が開いている間は外に aria-hidden が付くので、閉じてから区画を見る
   await confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click();
@@ -281,8 +283,8 @@ test("K740-UI-010 入力：付けた四角を外すと、付け外しの口に {
   await expect.poll(() => c.w.of(SPEC_RE).length).toBe(1);
   await box.uncheck();
   await expect.poll(() => c.w.of(SPEC_RE).length).toBe(2);
-  expect(c.w.of(SPEC_RE)[1]!.body).toEqual({ version: 2, checked: false });
-  expect(c.w.reads(SPECS)).toBe(1);
+  await expect.poll(() => c.w.of(SPEC_RE)[1]?.body).toEqual({ version: 2, checked: false });
+  await expect.poll(() => c.w.reads(SPECS)).toBe(1);
   await expect(box).not.toBeChecked();
 });
 
@@ -315,7 +317,7 @@ test("K740-UI-012 守り：チェックの無い行を残したまま「成果�
   await confirmOf(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).check();
   await confirmOf(page).locator(".k-dialog-actions").getByRole("button", { name: "承認して送る", exact: true }).click();
   await expect.poll(() => c.m.approves.length).toBe(1);
-  expect(c.m.approves[0]!.body).toEqual({});
+  await expect.poll(() => c.m.approves[0]?.body).toEqual({});
 });
 
 test("K740-UI-013 入口：承認待ちの一覧の行の「承認する」の小窓には「チェックの無い確認項目」の字も四角の行も無く、口も増えない", async ({
@@ -482,7 +484,7 @@ test("K740-UI-017 守り：詳細・承認待ちを開くだけでは口が増�
   const c = await mockChecks(page);
   await openTicket(page);
   await expect(area(page)).toBeVisible();
-  expect(c.w.reads(`/api/v1/approvals/${A_OPEN}`)).toBe(1);
+  await expect.poll(() => c.w.reads(`/api/v1/approvals/${A_OPEN}`)).toBe(1);
   expect(c.w.reads(SPECS)).toBe(0);
   expect(c.w.all).toEqual([]);
   expect(bridge).toEqual([]);

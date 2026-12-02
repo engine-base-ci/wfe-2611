@@ -107,7 +107,7 @@ test("K703-UI-003 ナレッジから入った行は文と「外す」が押せ�
   ).toHaveAttribute("aria-disabled", "true");
   await panelOf(page).getByRole("checkbox", { name: "『メールの書き方』を守った", exact: true }).click();
   await expect.poll(() => g.patches.length).toBe(1);
-  expect(g.patches[0]!.body).toEqual({ version: 1, checked: false });
+  await expect.poll(() => g.patches[0]?.body).toEqual({ version: 1, checked: false });
 });
 
 // ---------------------------------------------------------------- 完了を止める小窓
@@ -133,7 +133,7 @@ test("K703-UI-004 「完了にする」で、必ず守るから入った確認�
   await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText([BACK]);
   await expect(d.getByRole("button", { name: CLOSE, exact: true })).toHaveCount(1);
   expect(g.complete.api.completes).toHaveLength(0);
-  expect(g.reads).toBe(1);
+  await expect.poll(() => g.reads).toBe(1);
 });
 
 test("K703-UI-005 人が足した確認項目だけが未チェックなら止めない：小窓は段 5 の「完了にする」（止めない注意）で、「このまま完了にする」で完了の口が 1 回届く（「まだ完了にできません」は出ない）", async ({
@@ -204,7 +204,7 @@ test("K703-UI-008 一覧を読んだ後に口が止めた（出どころが生�
   await expect(
     d.getByRole("list", { name: "チェックの付いていない、必ず守る確認項目", exact: true }).locator("li"),
   ).toHaveText([/『請求書の送り方』を守った\s*ナレッジ：請求書の送り方/]);
-  expect(g.complete.api.completes).toHaveLength(1);
+  await expect.poll(() => g.complete.api.completes).toHaveLength(1);
   await expect(bandOf(page).getByRole("alert")).toHaveCount(0);
 });
 
@@ -219,7 +219,7 @@ test("K703-UI-009 409 E-KNW-240 の体が読めない（detail が無い・残�
   // 部分一致は意図：正本の文（msg）は赤い知らせの中の 1 文として出る（前後に別の字が付いてよい）
   await expect(page.getByText(msg("E-KNW-240"), { exact: false }).first()).toBeVisible();
   await expect(dialog(page).getByRole("heading", { name: TITLE, exact: true })).toHaveCount(0);
-  expect(g.complete.api.completes).toHaveLength(1);
+  await expect.poll(() => g.complete.api.completes).toHaveLength(1);
 });
 
 test("K703-UI-010 小窓の右上の ×（名前「閉じる」）・Esc：口を呼ばずに閉じ、キーボードの場所は「完了にする」に戻る。押し直すとまた最初から（確認項目の口が 1 回増える）", async ({
@@ -232,7 +232,7 @@ test("K703-UI-010 小窓の右上の ×（名前「閉じる」）・Esc：口�
   for (const how of ["x", "esc"] as const) {
     await openComplete(page);
     reads += 1;
-    expect(g.reads).toBe(reads);
+    await expect.poll(() => g.reads).toBe(reads);
     if (how === "x") await dialog(page).getByRole("button", { name: CLOSE, exact: true }).click();
     else await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
@@ -264,10 +264,12 @@ test("K703-UI-012 止められた後、確認項目にチェックを付ける�
   for (const t of ["『請求書の送り方』を守った", "『外に出す前の確かめ』を守った"])
     await panelOf(page).getByRole("checkbox", { name: t, exact: true }).click();
   await expect.poll(() => g.patches.length).toBe(2);
-  expect(g.patches.map((p) => p.body)).toEqual([
-    { version: 1, checked: true },
-    { version: 1, checked: true },
-  ]);
+  await expect
+    .poll(() => g.patches.map((p) => p.body))
+    .toEqual([
+      { version: 1, checked: true },
+      { version: 1, checked: true },
+    ]);
   await completeBtn(page).click();
   await expect.poll(() => g.complete.api.completes.length).toBe(1);
   await expect(dialog(page)).toHaveCount(0);
@@ -335,7 +337,7 @@ test("K703-UI-016 「完了にする」の二度押し（確認項目の答え�
   release();
   await expect(dialog(page).getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
   await expect(dialog(page)).toHaveCount(1);
-  expect(g.reads).toBe(1);
+  await expect.poll(() => g.reads).toBe(1);
   expect(g.complete.api.completes).toHaveLength(0);
 });
 
@@ -427,9 +429,9 @@ test("K703-UI-020 口の数が増えない：確認項目を開く 1 回・「�
   const g = await mockGuard(page, MOCK_ROWS());
   await openTicketSettled(page);
   await openSpecs(page);
-  expect(g.reads).toBe(1);
+  await expect.poll(() => g.reads).toBe(1);
   await openComplete(page);
-  expect(g.reads).toBe(2);
+  await expect.poll(() => g.reads).toBe(2);
   expect(g.complete.api.completes).toHaveLength(0);
   expect(knowledge).toEqual([]);
 });

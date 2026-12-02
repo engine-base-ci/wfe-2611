@@ -143,9 +143,9 @@ test("K446-UI-003 入力：既定のまま「複製して開く」を押すと c
   await openDup(page);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
-  expect(a.d.post.posts[0]!.body).toEqual(full());
-  expect(a.d.post.posts[0]!.key).toBeTruthy();
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
+  await expect.poll(() => a.d.post.posts[0]?.body).toEqual(full());
+  await expect.poll(() => a.d.post.posts[0]?.key).toBeTruthy();
 });
 
 test("K446-UI-004 入力：写すもののチェックを外すと copy から外れる（名前の並びは本文・担当者・項目・確認項目・つながり・子の順）。全部外すと空の並び。入れ直した確認項目と本文は決まった順で送る。添付は送らない", async ({
@@ -158,15 +158,15 @@ test("K446-UI-004 入力：写すもののチェックを外すと copy から�
   for (const name of [...LABELS, KIDS(2)]) await check(page, name).uncheck();
   await go(page).click();
   await expect(alertOf(page)).toBeVisible();
-  expect(a.d.post.posts[0]!.body["copy"]).toEqual([]);
-  expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(ME);
+  await expect.poll(() => a.d.post.posts[0]?.body["copy"]).toEqual([]);
+  await expect.poll(() => a.d.post.posts[0]?.body["assignee_member_id"]).toBe(ME);
   await check(page, "確認項目").check();
   await check(page, "本文").check();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
-  expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "specs"]);
-  expect(a.d.post.posts[1]!.body["assignee_member_id"]).toBe(ME);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
+  await expect.poll(() => a.d.post.posts[1]?.body["copy"]).toEqual(["body", "specs"]);
+  await expect.poll(() => a.d.post.posts[1]?.body["assignee_member_id"]).toBe(ME);
   expect(a.d.post.posts[1]!.body["copy"]).not.toContain("attachments");
 });
 
@@ -186,8 +186,8 @@ test("K446-UI-005 入力：題名を直した字で送る。空（空白だけ�
   await titleBox(page).fill("12 月分の請求書を送る");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
-  expect(a.d.post.posts[0]!.body["title"]).toBe("12 月分の請求書を送る");
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
+  await expect.poll(() => a.d.post.posts[0]?.body["title"]).toBe("12 月分の請求書を送る");
 });
 
 test("K446-UI-006 時間の流れ：元の期限が過去（11/01）だと、小窓を開いた時点で期限の下に正本の理由が出て、「複製して開く」は口へ送らない。期限を押して日付の小窓で 12/01 を選ぶと理由が消え、その日で送れる", async ({
@@ -209,8 +209,8 @@ test("K446-UI-006 時間の流れ：元の期限が過去（11/01）だと、小
   await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
-  expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-12-01");
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
+  await expect.poll(() => a.d.post.posts[0]?.body["due_on"]).toBe("2026-12-01");
 });
 
 test("K446-UI-027 失敗：小窓を開いたまま日が替わり、口が期限を断る（409・E-VAL-012・欄なし）と、画面が code で決めて正本の理由を期限の欄の下に出す（小窓の上の赤い箱は出ない・K-431・K-444 と同じ出し方）。欄は aria-invalid・書いた題名と外したチェックは残る。期限を選び直して押し直すと作れる", async ({
@@ -236,8 +236,8 @@ test("K446-UI-027 失敗：小窓を開いたまま日が替わり、口が期�
   await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
-  expect(a.d.post.posts[1]!.body["due_on"]).toBe("2026-12-01");
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
+  await expect.poll(() => a.d.post.posts[1]?.body["due_on"]).toBe("2026-12-01");
 });
 
 test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）と、「元のチケットが見つかりません」が小窓の上の赤い箱に出て、小窓は開いたまま・直した題名と外したチェックは残り、移らない", async ({
@@ -253,7 +253,7 @@ test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）�
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
   await expect(check(page, "確認項目")).not.toBeChecked();
   expect(page.url()).toContain(`/tickets/${TICKET}`);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
 });
 
 test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-002）と正本の文が箱に出る。「子チケット」を外して押し直すと、子を含まない copy で作れる", async ({
@@ -268,9 +268,9 @@ test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-00
   await check(page, KIDS(2)).uncheck();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
-  expect(a.d.post.posts[0]!.body["copy"]).toEqual(ALL);
-  expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "assignee", "fields", "specs", "links"]);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
+  await expect.poll(() => a.d.post.posts[0]?.body["copy"]).toEqual(ALL);
+  await expect.poll(() => a.d.post.posts[1]?.body["copy"]).toEqual(["body", "assignee", "fields", "specs", "links"]);
 });
 
 test("K446-UI-009 失敗：元に値が無い会社の必須の項目があり、項目を写して作ると口が断る（409・E-FLD-004・欄なし）と、正本の文が小窓の上の赤い箱に出る。小窓に項目の値を入れる欄は無く、直した題名は残り、押し直しても同じ文のまま移らない（作る面から書いて作るしかない）", async ({
@@ -286,8 +286,8 @@ test("K446-UI-009 失敗：元に値が無い会社の必須の項目があり�
   await expect(dlg(page).getByRole("textbox")).toHaveCount(1);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-FLD-004"));
-  expect(a.d.post.posts).toHaveLength(2);
-  expect(a.d.post.posts[1]!.body["copy"]).toEqual(ALL);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
+  await expect.poll(() => a.d.post.posts[1]?.body["copy"]).toEqual(ALL);
   expect(page.url()).toContain(`/tickets/${TICKET}`);
 });
 
@@ -306,10 +306,10 @@ test("K446-UI-010 利用者の状態：選び先（元の担当者など）が�
   await check(page, "担当者・承認する人").uncheck();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(3);
-  expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(BOSS);
-  expect(a.d.post.posts[2]!.body["copy"]).toEqual(["body", "fields", "specs", "links", "children"]);
-  expect(a.d.post.posts[2]!.body["assignee_member_id"]).toBe(ME);
+  await expect.poll(() => a.d.post.posts.length).toBe(3);
+  await expect.poll(() => a.d.post.posts[0]?.body["assignee_member_id"]).toBe(BOSS);
+  await expect.poll(() => a.d.post.posts[2]?.body["copy"]).toEqual(["body", "fields", "specs", "links", "children"]);
+  await expect.poll(() => a.d.post.posts[2]?.body["assignee_member_id"]).toBe(ME);
 });
 
 test("K446-UI-011 失敗：口が 500 だと下絵の失敗の文（「複製できませんでした。…もう一度「複製して開く」を押してください」）が小窓の上の赤い箱に出て、書いた中身は残る。押し直すと同じ Idempotency-Key で 2 回目を送り、通ると作った詳細へ移る", async ({
@@ -325,9 +325,9 @@ test("K446-UI-011 失敗：口が 500 だと下絵の失敗の文（「複製で
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
-  expect(a.d.post.posts[1]!.key).toBe(a.d.post.posts[0]!.key);
-  expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
+  await expect.poll(() => a.d.post.posts[1]?.key).toBe(a.d.post.posts[0]!.key);
+  await expect.poll(() => a.d.post.posts[1]?.body["title"]).toBe("12 月分の請求書を送る");
 });
 
 test("K446-UI-012 操作の揺れ：答えを止めた間に「複製して開く」を押し直しても口へは 1 回だけ届き（押せない形になる）、答えると作った詳細へ移る（複製は 1 つ）", async ({
@@ -340,10 +340,10 @@ test("K446-UI-012 操作の揺れ：答えを止めた間に「複製して開�
   await expect.poll(() => a.d.post.posts.length).toBe(1);
   await expectDisabled(go(page));
   await go(page).click({ force: true });
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   release();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
 });
 
 test("K446-UI-013 入口：「やめる」・Esc・頭の × で閉じ、口は呼ばず、焦点は「複製」に戻る。開き直すと入れ直した題名は元に戻っている", async ({
@@ -374,7 +374,7 @@ test("K446-UI-014 入力：子チケットが 0 件の元では「子チケッ�
   await expect(check(page, "子チケット（0 件）")).toBeChecked();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts[0]!.body["copy"]).toEqual(ALL);
+  await expect.poll(() => a.d.post.posts[0]?.body["copy"]).toEqual(ALL);
 });
 
 // ================================================================ 作る面の「過去のチケットから複製」
@@ -405,7 +405,9 @@ test("K446-UI-016 入力：打ち終わって 1 回だけ一覧の口（q・view
   await search(page).pressSequentially("請求書", { delay: 30 });
   await expect(pickItem(page, /EG-128/)).toBeVisible();
   await expect.poll(() => s.calls.length).toBe(1);
-  expect(s.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")])).toEqual([["請求書", "all", "20"]]);
+  await expect
+    .poll(() => s.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")]))
+    .toEqual([["請求書", "all", "20"]]);
   const items = pickDlg(page).getByRole("radio");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("セイコー様へ 11月分の請求書を送る");
@@ -433,7 +435,7 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
   await fromHere(page).click();
   await expect(dlg(page)).toBeVisible();
   await expect(pickDlg(page)).toHaveCount(0);
-  expect(s.reads).toBe(1);
+  await expect.poll(() => s.reads).toBe(1);
   await expect(dlg(page)).toContainText("EG-128 から新しいチケットを作る");
   await expect(titleBox(page)).toHaveValue(D128.title);
   await expect(dueBtn(page)).toContainText("11/01（日）");
@@ -446,16 +448,18 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
   await dateDlg(page).getByRole("button", { name: "11/24 にする", exact: true }).click();
   await go(page).click();
   await settledDetail(page);
-  expect(p.posts).toHaveLength(1);
-  expect(p.posts[0]!.body).toEqual({
-    scope_id: SCOPE,
-    kind_id: TASK,
-    title: D128.title,
-    assignee_member_id: BOSS,
-    due_on: "2026-11-24",
-    duplicate_of: D128.id,
-    copy: ALL,
-  });
+  await expect.poll(() => p.posts.length).toBe(1);
+  await expect
+    .poll(() => p.posts[0]?.body)
+    .toEqual({
+      scope_id: SCOPE,
+      kind_id: TASK,
+      title: D128.title,
+      assignee_member_id: BOSS,
+      due_on: "2026-11-24",
+      duplicate_of: D128.id,
+      copy: ALL,
+    });
   expect(m.draftDeletes).toBe(0);
 });
 
@@ -492,10 +496,10 @@ test("K446-UI-024 入力：元に担当者がいない詳細では、「担当�
   ).toHaveAttribute("title", "元に担当者がいません");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
-  expect(a.d.post.posts[0]!.body).toEqual(
-    full({ assignee_member_id: ME, copy: ["body", "fields", "specs", "links", "children"] }),
-  );
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
+  await expect
+    .poll(() => a.d.post.posts[0]?.body)
+    .toEqual(full({ assignee_member_id: ME, copy: ["body", "fields", "specs", "links", "children"] }));
 });
 
 test("K446-UI-025 入力：元の期限が空（null）の詳細では、期限は「日付を選ぶ」で開き、「複製して開く」を押しても口へ送らず期限の下に「期限を入れてください」。日付の小窓で 11/24 を選ぶと理由が消え、その日で送れる", async ({
@@ -514,8 +518,8 @@ test("K446-UI-025 入力：元の期限が空（null）の詳細では、期限�
   await expect(dlg(page).getByText("期限を入れてください", { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
-  expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-11-24");
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
+  await expect.poll(() => a.d.post.posts[0]?.body["due_on"]).toBe("2026-11-24");
 });
 
 test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-PAGE-001・欄なし）と、正本の E-PAGE-001 の文が箱に出る。小窓に種別を選び直す欄は無く、直した題名は残り、押し直しても送る種別は元のまま（黙って変えない）", async ({
@@ -530,9 +534,9 @@ test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-PAGE-0
   await expect(dlg(page).getByRole("combobox", { name: "種別" })).toHaveCount(0);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-PAGE-001"));
-  expect(a.d.post.posts).toHaveLength(2);
-  expect(a.d.post.posts[1]!.body["kind_id"]).toBe(TASK);
-  expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
+  await expect.poll(() => a.d.post.posts[1]?.body["kind_id"]).toBe(TASK);
+  await expect.poll(() => a.d.post.posts[1]?.body["title"]).toBe("12 月分の請求書を送る");
   expect(page.url()).toContain(`/tickets/${TICKET}`);
 });
 

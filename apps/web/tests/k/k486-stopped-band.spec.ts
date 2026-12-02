@@ -35,6 +35,7 @@ import {
   type StopOptions,
 } from "./stopped-mock";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
   errors: { id: string; message: string }[];
@@ -167,7 +168,7 @@ test("K486-UI-005 種類が無い・知らない値（古い口・K-485 より�
 test("K486-UI-006 「PC をつなぐ」を押すと PC をつなぐ画面（/setup/bridge）へ移る", async ({ page }) => {
   await open(page, { runs: stopped("bridge_outdated", "（内部の文）") });
   await setupLink(page, CONNECT).click();
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
 });
 
 test("K486-UI-007 自分で直すを押すと確認の小窓（題「自分で直しますか？」・本文・やめる／自分で直す）。開いた時点で口は 0 回。焦点は取り消しの側（やめる）", async ({
@@ -204,8 +205,8 @@ test("K486-UI-009 自分で直す（正常）：口に 1 回（体は空）。�
   await btn(page, TAKEOVER).click();
   await takeoverDialog(page).getByRole("button", { name: TAKEOVER, exact: true }).click();
   await expect.poll(() => s.takeovers.length).toBe(1);
-  expect(s.takeovers[0]!.id).toBe(RUN_ID);
-  expect(s.takeovers[0]!.body ?? {}).toEqual({});
+  await expect.poll(() => s.takeovers[0]?.id).toBe(RUN_ID);
+  await expect.poll(() => s.takeovers[0]?.body ?? {}).toEqual({});
   await expect(takeoverDialog(page)).toHaveCount(0);
   await expect(page.getByText("自分で進めることにしました")).toBeVisible();
   await expect(stopSec(page)).toHaveCount(0);
@@ -241,7 +242,7 @@ test("K486-UI-011 二度押し：答えを止めた間に「自分で直す」�
   await expect(takeoverDialog(page)).toBeVisible();
   release();
   await expect(takeoverDialog(page)).toHaveCount(0);
-  expect(s.takeovers.length).toBe(1);
+  await expect.poll(() => s.takeovers.length).toBe(1);
 });
 
 test("K486-UI-012 口の断り（担当者が替わっていた・403・E-STP-001）：小窓の上の赤い箱に正本の文・小窓は開いたまま・帯は残る。やめるで閉じられる", async ({
@@ -414,7 +415,7 @@ test("K486-UI-022 口の数（速さ）：詳細を開くと getTicket 1 回・�
   });
   const s = await open(page, { runs: stopped("unknown", FAILED) });
   expect(s.ticketReads).toBe(1);
-  expect(s.runsReads).toBe(1);
+  await expect.poll(() => s.runsReads).toBe(1);
   expect(hits.filter((h) => h.startsWith("POST"))).toEqual([]);
   await btn(page, TAKEOVER).click();
   await expect(takeoverDialog(page)).toBeVisible();

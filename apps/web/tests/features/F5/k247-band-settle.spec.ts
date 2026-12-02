@@ -280,7 +280,7 @@ test("K247-UI-010 守り（製品）：押して答えを待っている間に�
   await tickSettled(page);
   // 答えを待つ間は確かめの小窓（K-229）が開いたまま。帯は小窓の外で読み上げの木から外れるので、小窓の主ボタンで見る
   await expectDisabled(confirmButton(page));
-  expect(m.approves).toHaveLength(1);
+  await expect.poll(() => m.approves.length).toBe(1);
   m.on.ticket = () => ({
     status: 200,
     body: { data: ticketOf({ stage: "running", run: { phase: "execute", status: "queued", pc: "asleep" } }) },

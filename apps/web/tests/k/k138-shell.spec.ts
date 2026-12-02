@@ -21,6 +21,7 @@ import {
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
 import { shellData } from "./shell-answer";
 import { hydrated } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -94,6 +95,9 @@ async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
           ],
         }),
       );
+    else if (p === "/api/auth/get-session" && m.signOuts > 0)
+      // ログアウトした後はセッションが無い（印は頁を開くたびに置き直すので、口の側で切る・K-1386。ログインの画面が入口へ移し返さない）
+      r = { status: 200, body: null };
     else if (p === "/api/auth/get-session")
       r = {
         status: 200,
@@ -323,12 +327,12 @@ test("K138-SH-007 左のメニューを押す：承認待ちの画面でチケ�
   await leftNav(page)
     .getByRole("link", { name: /^チケット/ })
     .click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   await expect(page.locator(".k-shell")).toBeVisible();
   await leftNav(page)
     .getByRole("link", { name: /^承認待ち/ })
     .click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
 });
 
 test("K138-SH-008 承認待ちの口の数 2：/tickets でも /approvals でも承認待ちの項目に「2」（aria-label「2 件」）", async ({
@@ -451,8 +455,8 @@ test("K138-SH-013 自分のメニュー：名前「高本」・「準備中」�
   // 作っていない項目（自分の設定 など）も「準備中」の字を出さない（D-144.1）
   expect(await menu.innerText()).not.toContain("準備中");
   await menu.getByRole("menuitem", { name: "ログアウト" }).click();
-  await expect(page).toHaveURL(/\/login/);
-  expect(m.signOuts).toBeGreaterThan(0);
+  await expectArrived(page, /\/login/);
+  await expect.poll(() => m.signOuts).toBeGreaterThan(0);
 });
 
 test("K138-SH-014 幅 375：左のメニューは見えず、下のタブが チケット・承認（2）・＋・AI・メニュー の順で絵の線がキャンバス MobileList と同じ。＋で /tickets?new=1", async ({
@@ -482,7 +486,7 @@ test("K138-SH-014 幅 375：左のメニューは見えず、下のタブが チ
   const canvas = await canvasSigs(browser, "MobileList", 'nav[aria-label="下のタブ"] > a', 375);
   expect(await svgSigs(page, ".k-tabs > :is(a, button, span)")).toEqual(canvas);
   await tabs.getByRole("button", { name: "チケットを作る" }).click();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
 });
 
 test("K138-SH-015 幅 375：メニューを押すと全部のメニューが開き項目が左のメニューと同じ・「準備中」の字が無い。もう一度押すと閉じる", async ({
@@ -641,7 +645,7 @@ test("K138-SH-021 役が分かるまで（読み中）は左のメニューに�
   await expect(leftNav(page).locator(".k-nav-item:not(:has(.k-group-mark))")).toHaveCount(0);
   // ログインが切れた（401）：どの画面も入り直しへ（lib/api/query.tsx・D-086.4）。開いていた場所を next に持つ
   release();
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(PATHS.detail)}$`));
+  await expectArrived(page, new RegExp(`/login\\?next=${encodeURIComponent(PATHS.detail)}$`));
   // 読み中から入り直しまでのあいだに、役の項目（R1 などに倒した物）を一度も描いていない
   expect(await page.evaluate(() => (window as unknown as { __roleNavSeen?: boolean }).__roleNavSeen)).toBe(false);
   // 口は答えたが役の値が分からない（null・知らない値）：いちばん広い主ナビ（R1）に倒さず、役の項目を出さない
@@ -725,29 +729,29 @@ test("K138-SH-027 外枠の口は 1 画面で 1 回：/tickets で getShell を 
   await expect(leftNav(page).locator(".k-pc")).toHaveText("PC つながっている");
   await expect(leftNav(page).locator(".k-nav-badge")).toHaveText("2");
   const count = (prefix: string) => m.calls.filter((c) => c.startsWith(prefix)).length;
-  expect(count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
   expect(count("GET /api/v1/bridge/devices")).toBe(0);
   expect(count("GET /api/v1/scopes")).toBe(0);
   // 一覧の右の列（自分の承認を待っているもの・5 件）が承認待ちの行を 1 回読む（外枠は読まない）
-  expect(count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
   await page.clock.runFor(60_000);
-  expect(count("GET /api/v1/shell")).toBe(1);
-  expect(count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/approvals/queue?limit=5")).toBe(1);
   // 窓に戻っても読み直さない
   const meBefore = count("GET /api/auth-ext/me");
   // 入っている TanStack Query は window の visibilitychange を聞く（document の物は泡立たず届かない）
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await page.clock.runFor(10_000);
-  expect(count("GET /api/auth-ext/me")).toBe(meBefore);
-  expect(count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/auth-ext/me")).toBe(meBefore);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
 
   m.calls.length = 0;
   await open(page, PATHS.approvals);
   await expect(page.locator("#k-main h1")).toHaveText("承認待ち");
   await expect(leftNav(page).locator(".k-pc")).toHaveText("PC つながっている");
   expect(count("GET /api/v1/approvals/queue?limit=5")).toBe(0);
-  expect(count("GET /api/v1/shell")).toBe(1);
+  await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
 });
 
 test("K138-SH-028 名前が無い（display_name が null）：自分の札とメニューの名前は空（嘘の名前を出さない）・AI の項目は「あなたのAI」（下のタブは「AI」のまま）", async ({

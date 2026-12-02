@@ -138,24 +138,28 @@ test("K1153-UI-004 値を直す（文字・数・日付・選ぶ・複数選ぶ�
   await detail(page);
   await edit(page, "先方の担当者名", " 山田商事 ");
   await expect.poll(() => m.patches.length).toBe(1);
-  expect(m.patches[0]).toEqual({ fields: { [ids.memo]: "山田商事" } });
+  await expect.poll(() => m.patches[0]).toEqual({ fields: { [ids.memo]: "山田商事" } });
   await edit(page, "請求額", "1200");
   await expect.poll(() => m.patches.length).toBe(2);
-  expect(m.patches[1]).toEqual({ fields: { [ids.amt]: 1200 } });
+  await expect.poll(() => m.patches[1]).toEqual({ fields: { [ids.amt]: 1200 } });
   await edit(page, "支払期日", "2026-12-20");
   await expect.poll(() => m.patches.length).toBe(3);
-  expect(m.patches[2]).toEqual({ fields: { [ids.due]: "2026-12-20" } });
+  await expect.poll(() => m.patches[2]).toEqual({ fields: { [ids.due]: "2026-12-20" } });
   await valBtn(page, "PJコード").click();
   await choose(panel(page), page, "PJコード", "SK-2026-12 セイコー商事 追加開発");
   await expect.poll(() => m.patches.length).toBe(4);
-  expect(m.patches[3]).toEqual({ fields: { [ids.pj]: optId(pjF, "SK-2026-12 セイコー商事 追加開発") } });
+  await expect
+    .poll(() => m.patches[3])
+    .toEqual({ fields: { [ids.pj]: optId(pjF, "SK-2026-12 セイコー商事 追加開発") } });
   await valBtn(page, "送る書類").click();
   const g = panel(page).getByRole("group", { name: "送る書類", exact: true });
   await g.getByRole("checkbox", { name: "納品書", exact: true }).check();
   await g.getByRole("checkbox", { name: "請求書", exact: true }).check();
   await panel(page).getByRole("button", { name: "送る書類を決める", exact: true }).click();
   await expect.poll(() => m.patches.length).toBe(5);
-  expect(m.patches[4]).toEqual({ fields: { [docsF.id]: [optId(docsF, "請求書"), optId(docsF, "納品書")] } });
+  await expect
+    .poll(() => m.patches[4])
+    .toEqual({ fields: { [docsF.id]: [optId(docsF, "請求書"), optId(docsF, "納品書")] } });
   await expect(valBtn(page, "請求額")).toHaveText("1,200 円");
   await page.reload();
   await expect(valBtn(page, "先方の担当者名")).toHaveText("山田商事");
@@ -172,10 +176,10 @@ test("K1153-UI-005 チェックの型：箱を押すとその場で決まり、�
   await detail(page);
   await check(page, "原本を郵送する").check();
   await expect.poll(() => m.patches.length).toBe(1);
-  expect(m.patches[0]).toEqual({ fields: { [fid("原本の郵送")]: true } });
+  await expect.poll(() => m.patches[0]).toEqual({ fields: { [fid("原本の郵送")]: true } });
   await check(page, "原本を郵送する").uncheck();
   await expect.poll(() => m.patches.length).toBe(2);
-  expect(m.patches[1]).toEqual({ fields: { [fid("原本の郵送")]: false } });
+  await expect.poll(() => m.patches[1]).toEqual({ fields: { [fid("原本の郵送")]: false } });
   await page.reload();
   await expect(check(page, "原本を郵送する")).not.toBeChecked();
 });
@@ -198,17 +202,17 @@ test("K1153-UI-006 空にする（必須でない数・日付・文字・選ぶ�
   await detail(page);
   await edit(page, "請求額", "");
   await expect.poll(() => m.patches.length).toBe(1);
-  expect(m.patches[0]).toEqual({ fields: { [ids.amt]: null } });
+  await expect.poll(() => m.patches[0]).toEqual({ fields: { [ids.amt]: null } });
   await edit(page, "納品日", "");
   await expect.poll(() => m.patches.length).toBe(2);
-  expect(m.patches[1]).toEqual({ fields: { [day.id]: null } });
+  await expect.poll(() => m.patches[1]).toEqual({ fields: { [day.id]: null } });
   await edit(page, "先方の担当者名", "　 ");
   await expect.poll(() => m.patches.length).toBe(3);
-  expect(m.patches[2]).toEqual({ fields: { [ids.memo]: null } });
+  await expect.poll(() => m.patches[2]).toEqual({ fields: { [ids.memo]: null } });
   await valBtn(page, "分類").click();
   await choose(panel(page), page, "分類", "選ばない");
   await expect.poll(() => m.patches.length).toBe(4);
-  expect(m.patches[3]).toEqual({ fields: { [cls.id]: null } });
+  await expect.poll(() => m.patches[3]).toEqual({ fields: { [cls.id]: null } });
   await valBtn(page, "送る書類").click();
   await panel(page)
     .getByRole("group", { name: "送る書類", exact: true })
@@ -216,7 +220,7 @@ test("K1153-UI-006 空にする（必須でない数・日付・文字・選ぶ�
     .uncheck();
   await panel(page).getByRole("button", { name: "送る書類を決める", exact: true }).click();
   await expect.poll(() => m.patches.length).toBe(5);
-  expect(m.patches[4]).toEqual({ fields: { [docsF.id]: null } });
+  await expect.poll(() => m.patches[4]).toEqual({ fields: { [docsF.id]: null } });
   await page.reload();
   for (const n of ["請求額", "納品日", "先方の担当者名", "分類", "送る書類"])
     await expect(valBtn(page, n)).toHaveText("");
@@ -284,7 +288,7 @@ test("K1153-UI-008 数の字：「abc」は口を呼ばず欄の下に「請求�
   await box(page, "請求額").fill("１,２００");
   await box(page, "請求額").press("Enter");
   await expect.poll(() => m.patches.length).toBe(1);
-  expect(m.patches[0]).toEqual({ fields: { [ids.amt]: 1200 } });
+  await expect.poll(() => m.patches[0]).toEqual({ fields: { [ids.amt]: 1200 } });
 });
 
 test("K1153-UI-009 値を変えずに決める：口を呼ばずに入力が閉じ、元の値の字に戻る", async ({ page }) => {
@@ -309,7 +313,7 @@ test("K1153-UI-010 口が 409（E-FLD-001・002・003・004）：どれもその
     await expect.poll(() => m.patches.length).toBe(n * 2 - 1);
     await expect(rowOf(page, "先方の担当者名").locator(".k-err")).toHaveText(msg(code));
     await expect(box(page, "先方の担当者名")).toHaveValue(`x${n}`);
-    expect(m.values[ids.memo]).toBe(n === 1 ? undefined : `x${n - 1}`);
+    await expect.poll(() => m.values[ids.memo]).toBe(n === 1 ? undefined : `x${n - 1}`);
     await box(page, "先方の担当者名").press("Enter");
     await expect.poll(() => m.patches.length).toBe(n * 2);
     await expect(rowOf(page, "先方の担当者名").locator(".k-err")).toHaveCount(0);
@@ -319,7 +323,7 @@ test("K1153-UI-010 口が 409（E-FLD-001・002・003・004）：どれもその
   m.next = [conflict("E-FLD-003")];
   await check(page, "原本を郵送する").click();
   await expect.poll(() => m.patches.length).toBe(9);
-  expect(m.patches[8]).toEqual({ fields: { [fid("原本の郵送")]: true } });
+  await expect.poll(() => m.patches[8]).toEqual({ fields: { [fid("原本の郵送")]: true } });
   await expect(rowOf(page, "原本の郵送").locator(".k-err")).toHaveText(msg("E-FLD-003"));
   await expect(check(page, "原本を郵送する")).not.toBeChecked();
   await page.reload();
@@ -331,7 +335,7 @@ test("K1153-UI-011 口が 404（E-PAGE-001）：その行の欄の下に正本�
 }) => {
   const m = await mockFields(page);
   await detail(page);
-  expect(m.ticketReads).toBe(1);
+  await expect.poll(() => m.ticketReads).toBe(1);
   m.next = [notFound()];
   await edit(page, "請求額", "9");
   await expect.poll(() => m.ticketReads).toBe(2);
@@ -374,7 +378,7 @@ test("K1153-UI-012 口が 403（書けない人）：5 秒で消える小さな�
   await expect(toastOf(page, FORBIDDEN_TEXT)).toBeVisible();
   await expect(box(page, "先方の担当者名")).toHaveCount(0);
   await expect(valBtn(page, "先方の担当者名")).toHaveText("元");
-  expect(m.patches).toHaveLength(1);
+  await expect.poll(() => m.patches).toHaveLength(1);
   await expect(toastOf(page, FORBIDDEN_TEXT)).toBeHidden({ timeout: 9000 });
   await page.reload();
   await expect(valBtn(page, "先方の担当者名")).toHaveText("元");
@@ -428,7 +432,7 @@ test("K1153-UI-015 決めるを二度押し（Enter を続けて 2 回・答え�
   await expectDisabled(box(page, "先方の担当者名"));
   release();
   await expect(valBtn(page, "先方の担当者名")).toHaveText("z");
-  expect(m.patches).toHaveLength(1);
+  await expect.poll(() => m.patches).toHaveLength(1);
 });
 
 test("K1153-UI-016 別の項目を続けて直す・途中でやめる：2 つ続けて直すと口は 2 回で体の鍵はそれぞれ 1 項目だけ・Esc でやめると口は 0 回で元の値が出て打った字は捨てられる", async ({
@@ -440,12 +444,12 @@ test("K1153-UI-016 別の項目を続けて直す・途中でやめる：2 つ�
   await expect.poll(() => m.patches.length).toBe(1);
   await edit(page, "請求額", "5");
   await expect.poll(() => m.patches.length).toBe(2);
-  expect(m.patches.map((p) => Object.keys(p.fields))).toEqual([[ids.memo], [ids.amt]]);
+  await expect.poll(() => m.patches.map((p) => Object.keys(p.fields))).toEqual([[ids.memo], [ids.amt]]);
   await valBtn(page, "社内メモ").click();
   await box(page, "社内メモ").fill("消える");
   await box(page, "社内メモ").press("Escape");
   await expect(valBtn(page, "社内メモ")).toHaveText("");
-  expect(m.patches).toHaveLength(2);
+  await expect.poll(() => m.patches).toHaveLength(2);
   await valBtn(page, "社内メモ").click();
   await expect(box(page, "社内メモ")).toHaveValue("");
 });
@@ -462,7 +466,9 @@ test("K1153-UI-017 2 つの行を同時に開く（下絵 detail-item-error の�
   m.next = [conflict("E-FLD-002")];
   await choose(panel(page), page, "PJコード", "SK-2026-12 セイコー商事 追加開発");
   await expect.poll(() => m.patches.length).toBe(1);
-  expect(m.patches[0]).toEqual({ fields: { [ids.pj]: optId(pjF, "SK-2026-12 セイコー商事 追加開発") } });
+  await expect
+    .poll(() => m.patches[0])
+    .toEqual({ fields: { [ids.pj]: optId(pjF, "SK-2026-12 セイコー商事 追加開発") } });
   await expect(rowOf(page, "支払期日").locator(".k-err")).toHaveText("支払期日を選んでください");
   await expect(rowOf(page, "PJコード").locator(".k-err")).toHaveText(msg("E-FLD-002"));
   await expect(box(page, "支払期日")).toBeVisible();
@@ -618,10 +624,10 @@ test("K1153-UI-024 口の数：詳細は getTicket の 1 本のまま（listTick
   await expect(valBtn(page, "請求額")).toBeVisible();
   expect(m.reads).toEqual([]);
   expect(m.kindReads).toBe(0);
-  expect(m.ticketReads).toBe(1);
+  await expect.poll(() => m.ticketReads).toBe(1);
   await edit(page, "請求額", "3");
   await expect.poll(() => m.patches.length).toBe(1);
-  expect(m.ticketReads).toBe(1);
+  await expect.poll(() => m.ticketReads).toBe(1);
   expect(m.writes).toEqual([]);
   expect(bridge).toEqual([]);
 });
@@ -638,7 +644,7 @@ test("K1153-UI-025 長い文章（社内メモ）：Enter は改行で口を呼�
   expect(m.patches).toEqual([]);
   await panel(page).getByRole("button", { name: "社内メモを決める", exact: true }).click();
   await expect.poll(() => m.patches.length).toBe(1);
-  expect(m.patches[0]).toEqual({ fields: { [fid("社内メモ")]: "一行目\n二行目" } });
+  await expect.poll(() => m.patches[0]).toEqual({ fields: { [fid("社内メモ")]: "一行目\n二行目" } });
   await page.reload();
   await expect(valBtn(page, "社内メモ")).toHaveText("一行目\n二行目", { useInnerText: false });
 });

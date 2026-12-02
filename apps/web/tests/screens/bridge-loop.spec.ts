@@ -24,6 +24,7 @@ import {
   signupViaApi,
   toolAudit,
 } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 // 偽の Bridge で演じるので、この PC の本物は止めておく（港と「入っている」判定がぶつかる）
 // 「起こす」を試すと kaname-bridge:// で本物が立ち上がる。次のテストに持ち越さない（G-10）
@@ -221,7 +222,7 @@ test("E-CONN-002-A E-CONN-002-B E-CONN-002-C PC が閉じている間の指示�
   expect(text).toContain("溜めておいて");
   expect(INTERNAL.test(text), `C 内部語が混ざっている: ${text}`).toBe(false);
   await page.getByRole("link", { name: "PC の状態を見る" }).click(); // C 一手を押すと回復の道に出る
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
   // 行き先は K-57 の「PC をつなぐ」の画面。眠っている PC は「切れています」と起こすボタン（E-CONN-001）
   await expect(page.getByRole("region", { name: "切れています" })).toBeVisible({ timeout: 15_000 });
 });

@@ -237,11 +237,11 @@ test("K928-UI-003 名前を直す小窓：今の名前が入って開き、直�
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.locator(".k-toast").filter({ hasText: "ゲストのグループの名前を直しました" })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.patches).toEqual([{ id: GG_SEIKO, body: { name: "セイコー（ゲスト）" } }]);
+  await expect.poll(() => mk.patches).toEqual([{ id: GG_SEIKO, body: { name: "セイコー（ゲスト）" } }]);
   const g = row(page, "セイコー（ゲスト）");
   await expect(g).toContainText("2 人 ＋ 招待中 1");
   await expect(g).toContainText("依頼は 営業 に届く");
-  expect(mk.guestReads, "直した後に 1 回だけ読み直す").toBe(2);
+  await expect.poll(() => mk.guestReads, { message: "直した後に 1 回だけ読み直す" }).toBe(2);
 });
 
 test("K928-UI-004 名前を変えずに「直す」・名前が空：変えないときは口を呼ばずに閉じる／空・空白だけは口を呼ばず欄の下に「名前を入れてください」", async ({
@@ -285,7 +285,7 @@ test("K928-UI-006 二度押し：答えを止めたまま「直す」を 2 回�
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expectDisabled(page.getByRole("button", { name: "やめる", exact: true }));
   await page.getByRole("button", { name: "直す", exact: true }).click({ force: true });
-  expect(mk.patches).toHaveLength(1);
+  await expect.poll(() => mk.patches.length).toBe(1);
   release();
   await expect(page.locator(".k-toast").filter({ hasText: "名前を直しました" })).toBeVisible();
 });
@@ -336,7 +336,7 @@ test("K928-UI-009 消す：「消す」を押すと口へ DELETE（そのグル�
   await menu(page, SEIKO, "消す");
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   await expect(page.locator(".k-toast").filter({ hasText: `ゲストのグループ「${SEIKO}」を消しました` })).toBeVisible();
-  expect(mk.deletes).toEqual([GG_SEIKO]);
+  await expect.poll(() => mk.deletes).toEqual([GG_SEIKO]);
   await expect(page.locator(".k-inv-group")).toHaveCount(1);
   await expect(row(page, KYOGI)).toContainText("1 人");
   await expect(
@@ -376,7 +376,7 @@ test("K928-UI-011 二度押し：答えを止めたまま「消す」を 2 回�
   const go = page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true });
   await go.click();
   await go.click({ force: true });
-  expect(mk.deletes).toHaveLength(1);
+  await expect.poll(() => mk.deletes.length).toBe(1);
   release();
   await expect(page.locator(".k-toast").filter({ hasText: "を消しました" })).toBeVisible();
 });

@@ -227,7 +227,7 @@ test("K806-UI-002 入口：各グループの見出しに「直す」・頭に�
   await expect(d.getByRole("combobox", { name: "マネージャー", exact: true })).toContainText("佐藤 花子");
   await expect(d.getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
   await expect(d).toContainText("メンバー 4 人は、メンバーの画面で足す・外す");
-  expect(mk.count("scopes")).toBe(1);
+  await expect.poll(() => mk.count("scopes")).toBe(1);
   expect(mk.count("updateScope")).toBe(0);
 });
 
@@ -242,15 +242,15 @@ test("K806-UI-003 直して保存：名前だけ直すと体は { name }（変�
   await save(d).click();
   await expect(toast(page)).toContainText("「営業企画」を直しました");
   await expect(d).toHaveCount(0);
-  expect(mk.last("updateScope")!.id).toBe(ID.EG);
-  expect(mk.last("updateScope")!.body).toEqual({ name: "営業企画" });
-  expect(mk.count("members")).toBe(2);
+  await expect.poll(() => mk.last("updateScope")?.id).toBe(ID.EG);
+  await expect.poll(() => mk.last("updateScope")?.body).toEqual({ name: "営業企画" });
+  await expect.poll(() => mk.count("members")).toBe(2);
   await editBtn(page, "受託開発").click();
   await d.getByRole("radio", { name: "朱", exact: true }).click();
   await pick(page, d.getByRole("combobox", { name: "マネージャー", exact: true }), "高本 聖斗");
   await save(d).click();
   await expect(d).toHaveCount(0);
-  expect(mk.last("updateScope")!.body).toEqual({ color: "coral", manager_member_ids: [ID.takamoto] });
+  await expect.poll(() => mk.last("updateScope")?.body).toEqual({ color: "coral", manager_member_ids: [ID.takamoto] });
 });
 
 test("K806-UI-004 マネージャーが 2 人いるグループ：選ぶのは 1 人目だけ・2 人目は残して送る（manager_member_ids は 1 人目を新しい人に替え、2 人目はそのまま）・「ほか 1 人」の字が出る", async ({
@@ -264,7 +264,7 @@ test("K806-UI-004 マネージャーが 2 人いるグループ：選ぶのは 1
   await pick(page, dlgEdit(page).getByRole("combobox", { name: "マネージャー", exact: true }), "鈴木 一郎");
   await save(dlgEdit(page)).click();
   await expect(dlgEdit(page)).toHaveCount(0);
-  expect(mk.last("updateScope")!.body).toEqual({ manager_member_ids: [ID.suzuki, ID.tanaka] });
+  await expect.poll(() => mk.last("updateScope")?.body).toEqual({ manager_member_ids: [ID.suzuki, ID.tanaka] });
 });
 
 test("K806-UI-005 兼務（D-154.15）：2 つのグループのマネージャーを兼ねる佐藤を、経理のマネージャーに替えても、佐藤の営業・受託開発の行は変わらない（読み直したあとの並びで佐藤が 2 つのグループにマネージャーのまま）。別の部署に入っている田中をマネージャーにも選べる", async ({
@@ -275,7 +275,7 @@ test("K806-UI-005 兼務（D-154.15）：2 つのグループのマネージャ�
   await pick(page, dlgEdit(page).getByRole("combobox", { name: "マネージャー", exact: true }), "佐藤 花子");
   await save(dlgEdit(page)).click();
   await expect(toast(page)).toBeVisible();
-  expect(mk.last("updateScope")!.body).toEqual({ manager_member_ids: [ID.sato] });
+  await expect.poll(() => mk.last("updateScope")?.body).toEqual({ manager_member_ids: [ID.sato] });
   // グループは名前で 1 つに決める（hasText だと「受託開発も兼ねる」の行を持つ営業のカードにも当たる）。
   //   初めは自分の主のグループ（営業）だけが開く（K-710）ので、受託開発の行は見る前に開く
   const card = (g: string) => page.getByRole("region", { name: g, exact: true });
@@ -328,7 +328,7 @@ test("K806-UI-007 失敗の出し分け：404 E-GRP-002（もう無い）→ 小
   await expect(d).toHaveCount(0);
   await expect(page.locator(".k-callout").first()).toBeVisible();
   await expect.poll(() => mk.count("members")).toBe(2);
-  expect(mk.count("updateScope")).toBe(6);
+  await expect.poll(() => mk.count("updateScope")).toBe(6);
 });
 
 test("K806-UI-008 二度押し：答えを待つ間「保存する」は押せない・口は 1 回", async ({ page }) => {
@@ -342,7 +342,7 @@ test("K806-UI-008 二度押し：答えを待つ間「保存する」は押せ�
   await save(d).click({ force: true });
   release();
   await expect(d).toHaveCount(0);
-  expect(mk.count("updateScope")).toBe(1);
+  await expect.poll(() => mk.count("updateScope")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 並びを替える
@@ -370,19 +370,21 @@ test("K806-UI-010 並びを保存：営業を 1 つ下げると updateScope は 
   await d.getByRole("button", { name: "営業を下へ", exact: true }).click();
   await save(d).click();
   await expect(d).toHaveCount(0);
-  expect(mk.of("updateScope").map((c) => [c.id, c.body])).toEqual([[ID.JD, { position: 1 }]]);
+  await expect.poll(() => mk.of("updateScope").map((c) => [c.id, c.body])).toEqual([[ID.JD, { position: 1 }]]);
   await expect(page.locator(".k-f10m-group .k-inv-group-name")).toHaveText(["受託開発", "営業", "経理"]);
   await orderBtn(page).click();
   await d.getByRole("button", { name: "経理を上へ", exact: true }).click();
   await d.getByRole("button", { name: "経理を上へ", exact: true }).click();
   await save(d).click();
   await expect(d).toHaveCount(0);
-  expect(
-    mk
-      .of("updateScope")
-      .slice(1)
-      .map((c) => [c.id, c.body]),
-  ).toEqual([[ID.KR, { position: 1 }]]);
+  await expect
+    .poll(() =>
+      mk
+        .of("updateScope")
+        .slice(1)
+        .map((c) => [c.id, c.body]),
+    )
+    .toEqual([[ID.KR, { position: 1 }]]);
   await expect(page.locator(".k-f10m-group .k-inv-group-name")).toHaveText(["経理", "受託開発", "営業"]);
 });
 
@@ -398,7 +400,7 @@ test("K806-UI-011 並びの保存の途中で落ちた（2 つ目が 503）：�
   mk.queue("updateScope", ok({}), err(503, "E-PAGE-003"));
   await save(d).click();
   await expect(notice(d)).toBeVisible();
-  expect(mk.count("updateScope")).toBe(2);
+  await expect.poll(() => mk.count("updateScope")).toBe(2);
   await expect.poll(() => mk.count("scopes")).toBeGreaterThanOrEqual(2);
   await expect(d).toBeVisible();
 });
@@ -436,10 +438,11 @@ test("K806-UI-013 層を直して保存：名前だけ → { label }・並びだ
   await d.getByRole("button", { name: "経理を上へ", exact: true }).click();
   await save(d).click();
   await expect(d).toHaveCount(0);
-  const calls = mk.of("updateLayer").map((c) => [c.id, c.body]);
-  expect(calls).toContainEqual([LY.sales, { label: "営業部" }]);
-  expect(calls).toContainEqual([LY.acc, { order_no: 2 }]);
-  expect(calls.some(([id]) => id === LY.dev)).toBe(false);
+  await expect
+    .poll(() => mk.of("updateLayer").map((c) => [c.id, c.body]))
+    .toContainEqual([LY.sales, { label: "営業部" }]);
+  await expect.poll(() => mk.of("updateLayer").map((c) => [c.id, c.body])).toContainEqual([LY.acc, { order_no: 2 }]);
+  expect(mk.of("updateLayer").some((c) => c.id === LY.dev)).toBe(false);
   await dlgAdd(page).getByRole("combobox", { name: "層", exact: true }).click();
   await expect(page.getByRole("option")).toContainText(["営業部", "経理", "受託開発"]);
   await page.keyboard.press("Escape");
@@ -556,7 +559,7 @@ test("K806-UI-018 層の一覧が読めない（listLayers 503）：足す小窓
     "＋ 層を足す",
     "層の名前と並びを直す",
   ]);
-  expect(mk.count("layers")).toBe(2);
+  await expect.poll(() => mk.count("layers")).toBe(2);
 });
 
 test("K806-UI-019 並びの対象：listScopes に営業の下の深いグループ（上のグループが営業）が在っても、並びの小窓は営業・受託開発・経理の 3 つだけ・深いグループは出ない・保存しても深いグループに updateScope を送らない", async ({
@@ -573,7 +576,7 @@ test("K806-UI-019 並びの対象：listScopes に営業の下の深いグルー
   await save(d).click();
   await expect(d).toHaveCount(0);
   expect(mk.calls.filter((c) => c.op === "updateScope").map((c) => c.id)).not.toContain(DEEP);
-  expect(mk.count("updateScope")).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => mk.count("updateScope")).toBeGreaterThanOrEqual(1);
 });
 
 test("K806-UI-020 並びの対象は会社のいちばん上のグループの子だけ：listScopes の先頭に会社のいちばん上のグループ（上が空）が在っても、並びの小窓は営業・受託開発・経理の 3 つだけ・いちばん上は出ない（上へ・下へも無い）・保存してもいちばん上に updateScope を送らない", async ({
@@ -589,6 +592,6 @@ test("K806-UI-020 並びの対象は会社のいちばん上のグループの�
   await d.getByRole("button", { name: "経理を上へ", exact: true }).click();
   await save(d).click();
   await expect(d).toHaveCount(0);
-  expect(mk.of("updateScope").map((c) => [c.id, c.body])).toEqual([[ID.KR, { position: 2 }]]);
+  await expect.poll(() => mk.of("updateScope").map((c) => [c.id, c.body])).toEqual([[ID.KR, { position: 2 }]]);
   expect(mk.of("updateScope").map((c) => c.id)).not.toContain(ROOT);
 });

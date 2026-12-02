@@ -12,12 +12,14 @@ test.beforeEach(async ({ page }) => {
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const mainWidth = (page: Page) =>
-  page.evaluate(
+const mainWidth = async (page: Page) => {
+  await expect(page.locator(".threepane .detail, main.main .content").first()).toBeVisible(); // 測る物が出てから測る（K-1354）
+  return page.evaluate(
     () =>
       (document.querySelector(".threepane .detail, main.main .content") as HTMLElement | null)?.getBoundingClientRect()
         .width ?? 0,
   );
+};
 
 for (const screen of ["today", "goals", "clone-memory"]) {
   test(`USH-01-001 USH-02-020 /dev/shell?screen=${screen}：${WIDTHS.join("・")} で横溢れ 0`, async ({ page }) => {
@@ -49,15 +51,14 @@ test("USH-01-002 役割で主ナビの本数が変わる（R1＝6・R4＝4・R6�
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const count = async (role: string) => {
-    await page.goto(`/dev/shell?screen=today&role=${role}`);
-    return page.locator(".side-nav > .side-item, .side-nav > .side-group").count();
-  };
-  expect(await count("R1")).toBe(6);
-  expect(await count("R4")).toBe(4);
+  const navItems = () => page.locator(".side-nav > .side-item, .side-nav > .side-group");
+  await page.goto("/dev/shell?screen=today&role=R1");
+  await expect(navItems()).toHaveCount(6);
+  await page.goto("/dev/shell?screen=today&role=R4");
+  await expect(navItems()).toHaveCount(4);
   await page.goto("/dev/shell?screen=today&role=R6");
   await expect(page.locator("main.norole")).toBeVisible(); // 運営に「今日」は無い
-  expect(await page.locator(".side-nav > .side-item, .side-nav > .side-group").count()).toBe(1);
+  await expect(page.locator(".side-nav > .side-item, .side-nav > .side-group")).toHaveCount(1);
 });
 
 test("USH-02-002 USH-03-002 USH-04-002 USH-05-002 USH-06-002 役割ごとの中身（data-roles）：R1 には代表の段、R3 には担当者の段だけ", async ({

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
+import { KanameLogo } from "@/components/k/brand";
 import "./sign-up.css";
 
 // 規約の版の行き先（K-53）。画面は今の版の口（getCurrentTerms）が返す url を使う（features/F1/consent-terms/current-terms.ts）。
@@ -37,9 +38,8 @@ export function AuthFrame({
 }) {
   return (
     <div className="k-root k-auth" data-wide={wide ? "" : undefined}>
-      <div className="k-auth-logo" aria-hidden="true">
-        <span className="k-auth-mark">K</span>
-        <b>Kaname</b>
+      <div className="k-auth-logo">
+        <KanameLogo />
       </div>
       <main className="k-auth-card" data-part="auth-box">
         {children}

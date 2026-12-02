@@ -31,6 +31,9 @@ apps/web/lib/routes.ts
 # チケットの置き場（Kaname の形・文書の置き場と同じく書式の検査はしない）
 11_tickets/
 apps/web/styles/k-tokens.css
+# ロゴの形とようこその動き（作り手 04_design/logo/gen_kit.py が書く・手で直さない・K-1335）
+apps/web/components/k/brand-shapes.generated.ts
+apps/web/styles/brand-welcome.generated.css
 apps/web/lib/nav.legacy.ts
 apps/web/lib/routes.legacy.ts
 apps/bridge/src/renderer/tokens.css

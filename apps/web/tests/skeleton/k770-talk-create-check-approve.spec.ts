@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { API, admin } from "../_lib/api";
 import {
   COMPLETE_RE,
@@ -51,13 +52,14 @@ import { asPerson, pairedPc, teammate } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
 import { approveDialog, confirmApprove } from "../k/approve-modal";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 150_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 96);
 });
 /** 立てた試験の PC は筋の終わりに必ず閉じる（自分で立てた分だけ・G-10） */
@@ -70,6 +72,8 @@ test.afterEach(async () => {
 const MSG = {
   waitingMe: "あなたの承認を待っています", // K-63 の帯
   completed: /完了しました/, // K-63 の帯・K-455 と同じ
+  queued: "実行待ち ・ PC が受け取るのを待っています", // 帯の実行待ち（承認の後・PC が受け取る前・取り下げられる間）
+  completeHint: "完了の条件を確かめて完了にしてください", // K-63 の帯 ⑥（実行が済んで完了にできる形・m3-delegate-approve-complete と同じ字）
   proposalOpen: "まだ欄には入っていません", // 下絵 ProposalCard の頭（mode open）
   proposalAll: "全部の欄に入りました",
   noteAdopted: (n: string) => `このチケットを作りました（${n}）`, // K-776・下絵 FROM_CREATE の 1 行
@@ -218,7 +222,7 @@ async function openCreateWithAi(page: Page): Promise<void> {
   const how = page.locator(".k-create-how").getByRole("button", { name: "AI と話して作る", exact: true });
   await expect(how, "「AI と話して作る」は押せない形ではない").not.toHaveAttribute("aria-disabled", "true");
   await how.click();
-  await expect(page).toHaveURL(/[?&]how=ai/);
+  await expectArrived(page, /[?&]how=ai/);
 }
 /** 作る画面で言う。画面が会話を始める口（初回だけ）と言う口を呼び、言う口が 201 を答えるまで待つ */
 async function talkSay(page: Page, text: string): Promise<void> {
@@ -639,6 +643,10 @@ test("K770-M1-07 承認 → 実行 → 完了：確かめの小窓がチェッ�
   const decided = answered(page, "POST", /^\/api\/v1\/approvals\/[^/]+\/approve$/);
   await confirmApprove(page);
   expect((await decided).status(), "承認の口が受ける").toBe(201);
+  // 画面が承認の後の実行を読んだ（帯が「実行待ち」）のを待ってから PC に取らせて終えさせる（K-1376）。画面は実行が「動いている → 終わった」に
+  //   替わるのを見てチケットを読み直す（ticket-detail.tsx）。読む前に終えると、画面は走っている形を一度も見ず、読み直さないまま
+  //   止まり［完了にする］が出ない（段 v1.0.2 の全部の CI 46285224921・手元で本線でも 4 回に 1〜3 回）
+  await expect(execBand(page), "画面が承認の後の実行を読んだ").toContainText(MSG.queued);
   // 承認が実行の仕事になり、同じ PC に届く。中身は直した成果物。承認の後の実行の指示に spec_check は足さない（K-736）
   const exec = await takeSoon(r, "承認が実行の仕事になって、任せた人の PC に届く");
   expect(exec).toMatchObject({ kind: "ticket", ticket_id: t, phase: "execute", agent_session_id: r.session });
@@ -647,6 +655,8 @@ test("K770-M1-07 承認 → 実行 → 完了：確かめの小窓がチェッ�
   expect(await r.w.finish(exec.job_id, { state: "done", result: AI.sent, agent_session_id: r.session })).toMatchObject({
     status: 201,
   });
+  // 実行の仕事が済んだ答え（帯が完了の案内に替わる）を待ってから押す（K-1376）
+  await expect(execBand(page).getByText(MSG.completeHint), "実行が終わると完了の案内に替わる").toBeVisible();
   // 完了：確認項目は全部付いているので、小窓なしで完了にできる
   const done = answered(page, "POST", COMPLETE_RE);
   await completeBtn(page).click();

@@ -197,7 +197,7 @@ test("K692-UI-002 「上の棚に上げる」は口の acts に raise がある�
   await expect(d.getByText("佐藤 花子さん（営業のマネージャー）", { exact: true })).toBeVisible();
   await expect(d.getByRole("combobox", { name: "入れるフォルダ", exact: true })).toContainText("営業（いちばん上）");
   await expect(message(d)).toHaveValue("");
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   expect(x.count("similar") + r.count("raise")).toBe(0);
   await page.keyboard.press("Escape");
   await page.goto(`/knowledge/${P_INVOICE}`);
@@ -220,14 +220,14 @@ test("K692-UI-003 頼む：フォルダとひとことを選んで「上げる�
   await submit(d).click();
   await expect(page.locator(BAND)).toContainText("営業の棚に上げるのを頼んでいます");
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(x.count("similar")).toBe(1);
-  expect(x.calls[0]!.body["exclude_page_id"]).toBe(P_MINE);
-  expect(r.count("raise")).toBe(1);
-  expect(r.calls[0]!.id).toBe(P_MINE);
-  expect(r.calls[0]!.body).toEqual({ group_id: G_SALES, folder_id: F_QUOTE, message: MSG });
-  expect(r.calls[0]!.key).toBeTruthy();
-  expect(mk.count("page", P_MINE)).toBe(2);
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => x.count("similar")).toBe(1);
+  await expect.poll(() => x.calls[0]?.body["exclude_page_id"]).toBe(P_MINE);
+  await expect.poll(() => r.count("raise")).toBe(1);
+  await expect.poll(() => r.calls[0]?.id).toBe(P_MINE);
+  await expect.poll(() => r.calls[0]?.body).toEqual({ group_id: G_SALES, folder_id: F_QUOTE, message: MSG });
+  await expect.poll(() => r.calls[0]?.key).toBeTruthy();
+  await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(raiseBtn(page)).toHaveCount(0);
   await expect(page.locator(`${TREE} [data-mark="waiting"]`)).toHaveCount(1);
   await expect(page.locator(".k-toast")).toContainText("上げるのを頼みました。承認されるとページが移ります");
@@ -241,7 +241,7 @@ test("K692-UI-004 頼む体：棚の直下・ひとこと空なら folder_id と
   let d = await openRaise(page);
   await submit(d).click();
   await expect(page.locator(BAND)).toBeVisible();
-  expect(r.calls[0]!.body).toEqual({ group_id: G_SALES });
+  await expect.poll(() => r.calls[0]?.body).toEqual({ group_id: G_SALES });
   await page.goto(`/knowledge/${P_QUOTE}`);
   await expect(page.locator(CARD)).toBeVisible();
   d = await openRaise(page);
@@ -249,8 +249,8 @@ test("K692-UI-004 頼む体：棚の直下・ひとこと空なら folder_id と
   await expect(d.getByText("高本 聖斗さん（管理者）", { exact: true })).toBeVisible();
   await submit(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(r.count("raise")).toBe(2);
-  expect(r.calls[1]!.body).toEqual({});
+  await expect.poll(() => r.count("raise")).toBe(2);
+  await expect.poll(() => r.calls[1]?.body).toEqual({});
 });
 
 test("K692-UI-005 似たページがあるとき：頼む口の前に小窓「似たページがあります」（このまま頼む・戻って直す）・頼む小窓は隠れ・頼む口は 0 回。「戻って直す」で頼む小窓に戻り（ひとこと・フォルダは残る）、「このまま頼む」で頼む口 1 回", async ({
@@ -276,8 +276,8 @@ test("K692-UI-005 似たページがあるとき：頼む口の前に小窓「�
   await submit(raiseDlg(page)).click();
   await simDlg(page).getByRole("button", { name: "このまま頼む", exact: true }).click();
   await expect(page.locator(BAND)).toContainText("頼んでいます");
-  expect(r.count("raise")).toBe(1);
-  expect(x.count("similar")).toBe(2);
+  await expect.poll(() => r.count("raise")).toBe(1);
+  await expect.poll(() => x.count("similar")).toBe(2);
 });
 
 test("K692-UI-006 似たページを探す口が失敗：止めずにお知らせ「似たページを探せませんでした。このまま頼みます。」（仮）を出して頼む口 1 回へ進む", async ({
@@ -293,7 +293,7 @@ test("K692-UI-006 似たページを探す口が失敗：止めずにお知ら�
   await expect(
     page.locator(".k-toast").filter({ hasText: "似たページを探せませんでした。このまま頼みます。" }),
   ).toBeVisible();
-  expect(r.count("raise")).toBe(1);
+  await expect.poll(() => r.count("raise")).toBe(1);
 });
 
 test("K692-UI-007 ひとこと：1,001 字だと欄の下に「ひとことは 1,000 字までです」（仮）が出て口は 1 回も呼ばない・1,000 字なら通る", async ({
@@ -309,7 +309,7 @@ test("K692-UI-007 ひとこと：1,001 字だと欄の下に「ひとことは 1
   await message(d).fill("あ".repeat(1000));
   await submit(d).click();
   await expect(page.locator(BAND)).toBeVisible();
-  expect(String(r.calls[0]!.body["message"]).length).toBe(1000);
+  await expect.poll(() => String(r.calls[0]?.body["message"]).length).toBe(1000);
 });
 
 test("K692-UI-008 すぐ移ったとき（承認する人が頼んだ人・口の答えの state が approved）：小窓が閉じ、ページと木を読み直して新しい棚（「グループ：営業」）で開き直し・承認待ちの帯は出ない・お知らせ「ページを営業の棚に上げました」", async ({
@@ -324,7 +324,7 @@ test("K692-UI-008 すぐ移ったとき（承認する人が頼んだ人・口�
   await expect(page.locator(".k-f9-place")).toContainText("グループ：営業");
   await expect(page.locator(BAND)).toHaveCount(0);
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.count("page", P_MINE)).toBe(2);
+  await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
 });
 
 test("K692-UI-009 口が 409 E-KNW-103（入れるフォルダが上げる先の棚でない）：入れるフォルダの欄の下に正本の文・小窓は閉じず選びとひとことは残る・選び直して押し直すと通る（口 2 回）", async ({
@@ -342,7 +342,7 @@ test("K692-UI-009 口が 409 E-KNW-103（入れるフォルダが上げる先の
   await choose(page, d, "入れるフォルダ", "営業（いちばん上）");
   await submit(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(r.count("raise")).toBe(2);
+  await expect.poll(() => r.count("raise")).toBe(2);
 });
 
 for (const [name, reply, code] of [
@@ -368,7 +368,7 @@ for (const [name, reply, code] of [
     await expect(message(d)).toHaveValue(MSG);
     await submit(d).click();
     await expect(page.locator(DLG)).toHaveCount(0);
-    expect(r.count("raise")).toBe(2);
+    await expect.poll(() => r.count("raise")).toBe(2);
   });
 
 test("K692-UI-011 口が 409 E-KNW-011（別のタブで先に頼んでいた）：小窓を閉じ、ページを読み直して（口 2 回）お知らせ（失敗）に正本の文を出す・頼む口は 1 回だけ", async ({
@@ -381,8 +381,8 @@ test("K692-UI-011 口が 409 E-KNW-011（別のタブで先に頼んでいた）
   await submit(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(page.locator(".k-toast-error")).toContainText(first(msg("E-KNW-011")));
-  expect(mk.count("page", P_MINE)).toBe(2);
-  expect(r.count("raise")).toBe(1);
+  await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
+  await expect.poll(() => r.count("raise")).toBe(1);
 });
 
 test("K692-UI-012 二度押し：頼む口の答えを止めた間に「上げるのを頼む」を 2 回押しても、探す口も頼む口も 1 回・ボタンは押せない", async ({
@@ -397,11 +397,11 @@ test("K692-UI-012 二度押し：頼む口の答えを止めた間に「上げ�
   await submit(d)
     .click({ force: true })
     .catch(() => undefined);
-  expect(r.count("raise")).toBe(1);
+  await expect.poll(() => r.count("raise")).toBe(1);
   release();
   await expect(page.locator(BAND)).toBeVisible();
-  expect(r.count("raise")).toBe(1);
-  expect(x.count("similar")).toBe(1);
+  await expect.poll(() => r.count("raise")).toBe(1);
+  await expect.poll(() => x.count("similar")).toBe(1);
 });
 
 test("K692-UI-013 やめる・Esc・右上の×：口を呼ばず閉じ、焦点は「上の棚に上げる」に戻り、開き直すと小窓は初めの形（ひとこと空・フォルダは棚の直下）", async ({
@@ -451,13 +451,13 @@ test("K692-UI-015 取り下げる：口 1 回（DELETE /knowledge/requests/<頼�
   const release = r.hold("withdraw");
   await btn.click();
   await btn.click({ force: true }).catch(() => undefined);
-  expect(r.count("withdraw")).toBe(1);
+  await expect.poll(() => r.count("withdraw")).toBe(1);
   release();
   await expect(page.locator(BAND)).toHaveCount(0);
   await expect(raiseBtn(page)).toBeVisible();
-  expect(r.calls[0]!.id).toBe(REQ_ID);
-  expect(mk.count("page", P_MINE)).toBe(2);
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => r.calls[0]?.id).toBe(REQ_ID);
+  await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(page.locator(".k-toast")).toContainText("取り下げました");
 });
 
@@ -476,11 +476,11 @@ for (const [name, reply, code, reread] of [
     await openAt(page, P_MINE);
     await page.getByRole("button", { name: "取り下げる", exact: true }).click();
     await expect(page.locator(".k-toast-error")).toContainText(first(msg(code)));
-    expect(mk.count("page", P_MINE)).toBe(reread ? 2 : 1);
+    await expect.poll(() => mk.count("page", P_MINE)).toBe(reread ? 2 : 1);
     await expect(page.getByRole("button", { name: "取り下げる", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "取り下げる", exact: true }).click();
     await expect(page.locator(BAND)).toHaveCount(0);
-    expect(r.count("withdraw")).toBe(2);
+    await expect.poll(() => r.count("withdraw")).toBe(2);
   });
 
 // ---------------------------------------------------------------- 断られた帯
@@ -507,11 +507,11 @@ test("K692-UI-018 「このお知らせを消す」：口 1 回（POST /knowledg
   await openAt(page, P_MINE);
   await page.getByRole("button", { name: "このお知らせを消す", exact: true }).click();
   await expect(page.locator(BAND)).toHaveCount(0);
-  expect(r.count("dismiss")).toBe(1);
-  expect(r.calls[0]).toMatchObject({ id: REQ_ID, body: {} });
-  expect(r.calls[0]!.key).toBeTruthy();
-  expect(mk.count("page", P_MINE)).toBe(2);
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => r.count("dismiss")).toBe(1);
+  await expect.poll(() => r.calls[0]).toMatchObject({ id: REQ_ID, body: {} });
+  await expect.poll(() => r.calls[0]?.key).toBeTruthy();
+  await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(page.locator(".k-toast")).toContainText("お知らせを消しました");
 });
 
@@ -530,10 +530,10 @@ for (const [name, reply, code, reread] of [
     await openAt(page, P_MINE);
     await page.getByRole("button", { name: "このお知らせを消す", exact: true }).click();
     await expect(page.locator(".k-toast-error")).toContainText(first(msg(code)));
-    expect(mk.count("page", P_MINE)).toBe(reread ? 2 : 1);
+    await expect.poll(() => mk.count("page", P_MINE)).toBe(reread ? 2 : 1);
     await page.getByRole("button", { name: "このお知らせを消す", exact: true }).click();
     await expect(page.locator(BAND)).toHaveCount(0);
-    expect(r.count("dismiss")).toBe(2);
+    await expect.poll(() => r.count("dismiss")).toBe(2);
   });
 
 test("K692-UI-020 「直してもう一度頼む」：頼む小窓が開き（口 0 回）、頼むと断られた帯が承認待ちの帯に替わる（断られた帯は無くなる）", async ({
@@ -544,12 +544,12 @@ test("K692-UI-020 「直してもう一度頼む」：頼む小窓が開き（�
   await page.locator(BAND).getByRole("button", { name: "直してもう一度頼む", exact: true }).click();
   const d = raiseDlg(page);
   await expect(d).toBeVisible();
-  expect(x.count("similar") + r.count("raise")).toBe(0);
+  await expect.poll(() => x.count("similar") + r.count("raise")).toBe(0);
   await message(d).fill("理由のとおり直しました");
   await submit(d).click();
   await expect(page.locator(BAND)).toContainText("営業の棚に上げるのを頼んでいます");
   await expect(page.locator(BAND)).not.toContainText("断られました");
-  expect(r.calls[0]!.body["message"]).toBe("理由のとおり直しました");
+  await expect.poll(() => r.calls[0]?.body["message"]).toBe("理由のとおり直しました");
 });
 
 // ---------------------------------------------------------------- 守り・幅・キーボード
@@ -570,7 +570,7 @@ test("K692-UI-021 承認する人・フォルダ名・理由・相手の名前�
   await submit(d).click();
   // 送るの口が網に届くのを待ってから体を見る（ほかの行は帯が出るのを待ってから見ている）
   await expect.poll(() => r.calls.length).toBeGreaterThan(0);
-  expect(r.calls[0]!.body["message"]).toBe("<u>お願い</u>");
+  await expect.poll(() => r.calls[0]?.body["message"]).toBe("<u>お願い</u>");
   mk.pages.set(P_MINE, minePage({ request: declinedRequest({ who_name: evil, reason: "<i>理由</i>" }) }));
   await page.reload();
   await expect(page.locator(BAND)).toContainText("<i>理由</i>");
@@ -629,7 +629,7 @@ test("K692-UI-023 キーボードだけ：「上の棚に上げる」に焦点�
   await page.getByRole("button", { name: "取り下げる", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(BAND)).toHaveCount(0);
-  expect(r.count("withdraw")).toBe(1);
+  await expect.poll(() => r.count("withdraw")).toBe(1);
 });
 
 test("K692-UI-024 入れるフォルダの選び：上げる先の棚のフォルダだけ（営業へ上げるなら「営業（いちばん上）」と「見積もり」・会社へ上げるなら「会社（いちばん上）」「経理」「お客さま対応」）・別の棚のフォルダは出ない", async ({

@@ -10,12 +10,16 @@ import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { shellReply } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
+import { ticketOf } from "../features/F5/approve-complete.harness";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
 const GROUP = "セイコー株式会社（ゲスト）";
 const ID = (n: number) => `0193c5a0-0000-7000-8000-0000000f${String(n).padStart(4, "0")}`;
 const T_ID = ID(900);
+/** 引き受けた人（詳細の口の自分） */
+const ME_ID = ID(901);
 const mk = (n: number, title: string, state: "new" | "asking" | "done", route = "EG 営業") => ({
   id: ID(n),
   title,
@@ -96,7 +100,7 @@ const world = (o: Partial<World> = {}): World => ({
   msgs: {},
   ...o,
 });
-const countOf = (w: World, method: string, re: RegExp) =>
+const callCount = (w: World, method: string, re: RegExp) =>
   w.calls.filter((c) => c.method === method && re.test(c.path)).length;
 const send = (route: Route, r: Reply) =>
   route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
@@ -112,6 +116,17 @@ async function mockWorld(page: Page, w: World) {
     if (p === "/api/v1/shell") return send(route, shellReply());
     const m = /^\/api\/v1\/client_requests(?:\/([^/]+))?(?:\/(reply|accept|decline))?$/.exec(p);
     if (!m) {
+      // 引き受けた後に移るチケットの詳細（/tickets/<T_ID>）が読む口：自分・詳細・実行の一覧（K-1388・expectArrived が移った先に留まるのを見る）
+      if (p === "/api/v1/me")
+        return send(
+          route,
+          ok({ id: ME_ID, member_id: ME_ID, display_name: "高本", role_id: "owner", roles: ["member"] }),
+        );
+      if (p === `/api/v1/tickets/${T_ID}`) {
+        const d = ticketOf({ stage: "todo" });
+        return send(route, ok({ ...d, ticket: { ...d.ticket, id: T_ID, number: "EG-131" } }));
+      }
+      if (p === `/api/v1/tickets/${T_ID}/runs`) return send(route, ok([]));
       return send(route, ok([]));
     }
     w.calls.push({ method, path: p, body });
@@ -240,8 +255,8 @@ test("K898-UI-002 開く：一覧と開いた依頼の口が 1 回ずつ・「�
       .first(),
   ).toBeVisible();
   await expect(detail(page).getByRole("heading", { level: 1 })).toBeVisible();
-  expect(countOf(w, "GET", /\/client_requests$/)).toBe(1);
-  expect(countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBe(1);
+  await expect.poll(() => callCount(w, "GET", /\/client_requests$/)).toBe(1);
+  await expect.poll(() => callCount(w, "GET", /\/client_requests\/[^/]+$/)).toBe(1);
   expect(await page.locator("body").innerText()).not.toContain("取引先");
 });
 
@@ -252,11 +267,11 @@ test("K898-UI-003 スマホ：一覧だけ → 開いた依頼だけ → 「届�
   await listBox(page)
     .getByRole("link", { name: new RegExp(R1.title) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/requests/${R1.id}$`));
+  await expectArrived(page, new RegExp(`/requests/${R1.id}$`));
   await expect(detail(page)).toBeVisible();
   await expect(listBox(page)).toBeHidden();
   await detail(page).getByRole("link", { name: "届いた依頼", exact: true }).click();
-  await expect(page).toHaveURL(/\/requests$/);
+  await expectArrived(page, /\/requests$/);
   await expect(listBox(page)).toBeVisible();
   await expect(detail(page)).toBeHidden();
 });
@@ -287,7 +302,7 @@ test("K898-UI-006 読めない（503）：やり直すと口をもう 1 回呼�
   await expect(retry.first()).toBeVisible();
   await retry.first().click();
   await expect(listBox(page)).toBeVisible();
-  expect(countOf(w, "GET", /\/client_requests$/)).toBe(2);
+  await expect.poll(() => callCount(w, "GET", /\/client_requests$/)).toBe(2);
 });
 
 test("K898-UI-007 権限なし（403）：権限なしの形で、口を続けて呼ばない", async ({ page }) => {
@@ -295,7 +310,7 @@ test("K898-UI-007 権限なし（403）：権限なしの形で、口を続け�
   await open(page, w);
   await expect(page.getByText("この画面を見る権限がありません。", { exact: true })).toBeVisible();
   await expect(listBox(page)).toHaveCount(0);
-  expect(countOf(w, "GET", /\/client_requests$/)).toBe(1);
+  await expect.poll(() => callCount(w, "GET", /\/client_requests$/)).toBe(1);
 });
 
 test("K898-UI-008 読むだけの人：3 つのボタンが押せず口が呼ばれない", async ({ page }) => {
@@ -309,7 +324,7 @@ test("K898-UI-008 読むだけの人：3 つのボタンが押せず口が呼ば
   await expect(
     page.getByText("依頼をさばけるのは、この依頼が届いたグループの人です。ここでは読むだけです。", { exact: true }),
   ).toBeVisible();
-  expect(w.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  await expect.poll(() => w.calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
 
 test("K898-UI-009 聞いている・さばいた：帯が出てボタンは出ない（さばいたはチケットを開く）", async ({ page }) => {
@@ -333,7 +348,7 @@ test("K898-UI-009 聞いている・さばいた：帯が出てボタンは出�
   await expect(btn(page, "チケットを開く")).toBeVisible();
   // さばいた帯の「チケットを開く」は口が返した ticket_id の詳細へ行く（この葉で動く）
   await btn(page, "チケットを開く").click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${T_ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${T_ID}$`));
   await page.goBack();
   await expect(btn(page, "断る（理由を返す）")).toHaveCount(0);
   await expect(btn(page, "チケットを作る")).toHaveCount(0);
@@ -354,9 +369,9 @@ test("K898-UI-011 届け先を変える▾：PATCH が 1 回・一覧の行が�
   await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
   await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
   await expect(r1Row(page).getByText(new RegExp(`^${R1.from_name} ・ KR 経理に届いた ・ .+$`))).toBeVisible();
-  const patches = w.calls.filter((c) => c.method === "PATCH");
-  expect(patches).toHaveLength(1);
-  expect(patches[0]!.body).toEqual({ route_id: "g-kr" });
+  await expect.poll(() => w.calls.some((c) => c.method === "PATCH")).toBe(true);
+  await expect.poll(() => w.calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+  await expect.poll(() => w.calls.filter((c) => c.method === "PATCH")[0]?.body).toEqual({ route_id: "g-kr" });
 });
 
 test("K898-UI-011 届け先を変える▾：PC がつながっていれば案が無くても出て変えられる・PC が閉じていれば出ない", async ({
@@ -368,9 +383,9 @@ test("K898-UI-011 届け先を変える▾：PC がつながっていれば案�
   await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
   await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
   await expect(r1Row(page).getByText(new RegExp(`^${R1.from_name} ・ KR 経理に届いた ・ .+$`))).toBeVisible();
-  const patches = w.calls.filter((c) => c.method === "PATCH");
-  expect(patches).toHaveLength(1);
-  expect(patches[0]!.body).toEqual({ route_id: "g-kr" });
+  await expect.poll(() => w.calls.some((c) => c.method === "PATCH")).toBe(true);
+  await expect.poll(() => w.calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+  await expect.poll(() => w.calls.filter((c) => c.method === "PATCH")[0]?.body).toEqual({ route_id: "g-kr" });
   // PC が閉じていれば ▾ は出ない（answer=70068278fce9）
   w.pc = false;
   await page.reload();
@@ -405,7 +420,7 @@ test("K898-UI-014 返事が空：誤りが出て口は呼ばれず小窓は閉�
   await d.getByRole("textbox", { name: "先方に送る返事", exact: true }).fill("");
   await d.getByRole("button", { name: "送る", exact: true }).click();
   await expect(d.getByText("送る返事を書いてください", { exact: true })).toBeVisible();
-  expect(countOf(w, "POST", /\/reply$/)).toBe(0);
+  expect(callCount(w, "POST", /\/reply$/)).toBe(0);
 });
 
 test("K898-UI-015 返事を送る：POST 1 回・帯・札が「聞いている」", async ({ page }) => {
@@ -417,9 +432,11 @@ test("K898-UI-015 返事を送る：POST 1 回・帯・札が「聞いている�
   await d.getByRole("button", { name: "送る", exact: true }).click();
   await expect(d).toBeHidden();
   await expect(page.getByText("返事を送りました", { exact: true })).toBeVisible();
-  const posts = w.calls.filter((c) => c.method === "POST" && /\/reply$/.test(c.path));
-  expect(posts).toHaveLength(1);
-  expect(posts[0]!.body).toEqual({ body: "鈴木様 宛先は山田様でよろしいですか。" });
+  await expect.poll(() => w.calls.some((c) => c.method === "POST" && /\/reply$/.test(c.path))).toBe(true);
+  await expect.poll(() => w.calls.filter((c) => c.method === "POST" && /\/reply$/.test(c.path))).toHaveLength(1);
+  await expect
+    .poll(() => w.calls.filter((c) => c.method === "POST" && /\/reply$/.test(c.path))[0]?.body)
+    .toEqual({ body: "鈴木様 宛先は山田様でよろしいですか。" });
 });
 
 test("K898-UI-016 送るの二度押しは口 1 回・押している間は無効", async ({ page }) => {
@@ -430,10 +447,10 @@ test("K898-UI-016 送るの二度押しは口 1 回・押している間は無�
   await d.getByRole("textbox", { name: "先方に送る返事", exact: true }).fill("宛先を教えてください。");
   const send1 = d.getByRole("button", { name: "送る", exact: true });
   await send1.click();
-  await expect.poll(() => countOf(w, "POST", /\/reply$/)).toBe(1);
+  await expect.poll(() => callCount(w, "POST", /\/reply$/)).toBe(1);
   await expectDisabled(d.getByRole("button", { name: "送る", exact: true }));
   await d.getByRole("button", { name: "送る", exact: true }).click({ force: true });
-  expect(countOf(w, "POST", /\/reply$/)).toBe(1);
+  await expect.poll(() => callCount(w, "POST", /\/reply$/)).toBe(1);
 });
 
 test("K898-UI-017 送れなかった（503）：小窓は閉じず書いた返事が残る・押し直せば送れる", async ({ page }) => {
@@ -452,7 +469,7 @@ test("K898-UI-017 送れなかった（503）：小窓は閉じず書いた返�
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: "送る", exact: true }).click();
   await expect(d).toBeHidden();
-  expect(countOf(w, "POST", /\/reply$/)).toBe(2);
+  await expect.poll(() => callCount(w, "POST", /\/reply$/)).toBe(2);
 });
 
 // 権限を外された後に押したとき（403）の字は見出し「この操作をする権限がありません」だけ（後ろの文は付けない・代表の答え answer=d028c18907ee）
@@ -473,7 +490,7 @@ test("K898-UI-034 開いたときはさばけたのに、送る・断るの口�
   await expect(d).toBeVisible();
   await expect(box).toHaveValue("宛先を教えてください。");
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
-  expect(countOf(w, "POST", /\/reply$/)).toBe(1);
+  await expect.poll(() => callCount(w, "POST", /\/reply$/)).toBe(1);
   // 断るも同じ形
   const w2 = world({ once: { decline: err(403, "FORBIDDEN") } });
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -489,7 +506,7 @@ test("K898-UI-034 開いたときはさばけたのに、送る・断るの口�
   await expect(d2).toBeVisible();
   await expect(reason).toHaveValue("お断りします。");
   await expect(page.getByText("断りました", { exact: true })).toHaveCount(0);
-  expect(countOf(w2, "POST", /\/decline$/)).toBe(1);
+  await expect.poll(() => callCount(w2, "POST", /\/decline$/)).toBe(1);
 });
 
 test("K898-UI-035 送る・断るの口が 401（書きかけのままセッション切れ）：ログインの画面へ移る・帯は出ない", async ({
@@ -501,9 +518,9 @@ test("K898-UI-035 送る・断るの口が 401（書きかけのままセッシ�
   const d = dlg(page, "返事を送って詳しく聞く");
   await d.getByRole("textbox", { name: "先方に送る返事", exact: true }).fill("宛先を教えてください。");
   await d.getByRole("button", { name: "送る", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
-  expect(countOf(w, "POST", /\/reply$/)).toBe(1);
+  await expect.poll(() => callCount(w, "POST", /\/reply$/)).toBe(1);
   const w2 = world({ once: { decline: err(401, "UNAUTHORIZED") } });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await open(page, w2, 1440, `/requests/${R1.id}`);
@@ -511,8 +528,8 @@ test("K898-UI-035 送る・断るの口が 401（書きかけのままセッシ�
   const d2 = dlg(page, "この依頼を断る");
   await d2.getByRole("textbox", { name: "先方に返す理由", exact: true }).fill("お断りします。");
   await d2.getByRole("button", { name: "断る", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
-  expect(countOf(w2, "POST", /\/decline$/)).toBe(1);
+  await expectArrived(page, /\/login/);
+  await expect.poll(() => callCount(w2, "POST", /\/decline$/)).toBe(1);
 });
 
 test("K898-UI-018 断る：理由が空だと誤りが出て口は呼ばれない", async ({ page }) => {
@@ -523,7 +540,7 @@ test("K898-UI-018 断る：理由が空だと誤りが出て口は呼ばれな�
   await expect(d).toBeVisible();
   await d.getByRole("button", { name: "断る", exact: true }).click();
   await expect(d.getByText("理由を書いてください（先方に届きます）", { exact: true })).toBeVisible();
-  expect(countOf(w, "POST", /\/decline$/)).toBe(0);
+  expect(callCount(w, "POST", /\/decline$/)).toBe(0);
 });
 
 test("K898-UI-019 断る：POST 1 回・帯・さばいたものへ。もう決まっていた（409）は文と読み直し", async ({ page }) => {
@@ -534,9 +551,11 @@ test("K898-UI-019 断る：POST 1 回・帯・さばいたものへ。もう決�
   await d.getByRole("textbox", { name: "先方に返す理由", exact: true }).fill("四半期ごとにまとめてお送りしています。");
   await d.getByRole("button", { name: "断る", exact: true }).click();
   await expect(page.getByText("断りました", { exact: true })).toBeVisible();
-  const posts = w.calls.filter((c) => c.method === "POST" && /\/decline$/.test(c.path));
-  expect(posts).toHaveLength(1);
-  expect(posts[0]!.body).toEqual({ reason: "四半期ごとにまとめてお送りしています。" });
+  await expect.poll(() => w.calls.some((c) => c.method === "POST" && /\/decline$/.test(c.path))).toBe(true);
+  await expect.poll(() => w.calls.filter((c) => c.method === "POST" && /\/decline$/.test(c.path))).toHaveLength(1);
+  await expect
+    .poll(() => w.calls.filter((c) => c.method === "POST" && /\/decline$/.test(c.path))[0]?.body)
+    .toEqual({ reason: "四半期ごとにまとめてお送りしています。" });
   await expect(listBox(page).getByRole("heading", { name: "さばいたもの", exact: true })).toBeVisible();
   // もう決まっていた：別の人が先にさばいた
   const w2 = world({ once: { decline: err(409, "CONFLICT") } });
@@ -548,12 +567,12 @@ test("K898-UI-019 断る：POST 1 回・帯・さばいたものへ。もう決�
   await d2.getByRole("textbox", { name: "先方に返す理由", exact: true }).fill("お断りします。");
   await d2.getByRole("button", { name: "断る", exact: true }).click();
   await expect(d2.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
-  await expect.poll(() => countOf(w2, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => callCount(w2, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThanOrEqual(2);
 });
 
 test("K898-UI-025 セッション切れ（401）：ログインの画面へ移る", async ({ page }) => {
   await open(page, world({ once: { list: err(401, "UNAUTHORIZED") } }));
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 
 test("K898-UI-026 小窓を Esc で閉じても口は呼ばれず、戻るで一覧に戻る", async ({ page }) => {
@@ -562,9 +581,9 @@ test("K898-UI-026 小窓を Esc で閉じても口は呼ばれず、戻るで一
   await listBox(page)
     .getByRole("link", { name: new RegExp(R2.title) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/requests/${R2.id}$`));
+  await expectArrived(page, new RegExp(`/requests/${R2.id}$`));
   await page.goBack();
-  await expect(page).toHaveURL(/\/requests$/);
+  await expectArrived(page, /\/requests$/);
   await page.goto(`/requests/${R1.id}`);
   await expect(detail(page)).toBeVisible();
   await btn(page, "断る（理由を返す）").click();
@@ -628,7 +647,7 @@ test("K898-UI-031 さばける人でも「チケットを作る」は K-930 が�
   await expect(btn(page, "返事を送って詳しく聞く")).not.toHaveAttribute("aria-disabled", "true");
   await btn(page, "チケットを作る").click();
   await expect(page.getByRole("dialog", { name: "チケットを作る", exact: true })).toBeVisible();
-  expect(w.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  await expect.poll(() => w.calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
 
 test("K898-UI-032 もう決まっていた依頼（409・E-GST-110）：返事を送るは小窓に「この依頼はもう決まっています」・書いた返事は残り依頼を読み直す／届け先を変えるも同じ文", async ({
@@ -640,11 +659,11 @@ test("K898-UI-032 もう決まっていた依頼（409・E-GST-110）：返事�
   const d = dlg(page, "返事を送って詳しく聞く");
   const box = d.getByRole("textbox", { name: "先方に送る返事", exact: true });
   await box.fill("宛先を教えてください。");
-  const before = countOf(w, "GET", /\/client_requests\/[^/]+$/);
+  const before = callCount(w, "GET", /\/client_requests\/[^/]+$/);
   await d.getByRole("button", { name: "送る", exact: true }).click();
   await expect(d.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
   await expect(box).toHaveValue("宛先を教えてください。");
-  await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThan(before);
+  await expect.poll(() => callCount(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThan(before);
   await d.getByRole("button", { name: "やめる", exact: true }).click();
   w.once.patch = err(409, "E-GST-110");
   await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
@@ -657,10 +676,10 @@ test("K898-UI-033 選んだ届け先が選べない（404・E-GST-111）：文�
 }) => {
   const w = world({ once: { patch: err(404, "E-GST-111") } });
   await openFirst(page, w);
-  const before = countOf(w, "GET", /\/client_requests\/[^/]+$/);
+  const before = callCount(w, "GET", /\/client_requests\/[^/]+$/);
   await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
   await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
   await expect(page.getByText("この届け先のグループは選べません", { exact: true })).toBeVisible();
   await expect(r1Row(page).getByText(new RegExp(`^${R1.from_name} ・ EG 営業に届いた ・ .+$`))).toBeVisible();
-  await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThan(before);
+  await expect.poll(() => callCount(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThan(before);
 });

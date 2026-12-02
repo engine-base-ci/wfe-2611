@@ -266,7 +266,7 @@ test("K415-UI-001 マネージャー（佐藤・handover_kinds に distribute）
   await expect(d.getByRole("button", { name: /佐藤 花子（自分）/ })).toBeVisible();
   await expect(d.getByRole("button", { name: /^鈴木 一郎/ })).toContainText("営業 ・ 今週 4 件");
   await expect(d.getByRole("list", { name: "グループ", exact: true })).toContainText(T.groupItem);
-  expect(h.previewReads, "押したときに下見を 1 回だけ読む").toBe(1);
+  await expect.poll(() => h.previewReads, "押したときに下見を 1 回だけ読む").toBe(1);
 });
 
 test("K415-UI-002 見た目：f8-pick-manager と本番が幅 375・768・1440 で同じ", async ({ page }) => {
@@ -388,7 +388,7 @@ test("K415-UI-008 人へ配る：口 POST /tickets/:id/handovers に { kind: dis
   await dist(page).getByRole("button", { name: "配る", exact: true }).click();
   await expect(dist(page)).toHaveCount(0);
   expect(seen.creates).toEqual([{ kind: "distribute", to_member_id: SUZUKI, reason: T.reasonM, ask: T.ask }]);
-  expect(h.passes[0]!.key).toBeTruthy();
+  await expect.poll(() => h.passes[0]?.key).toBeTruthy();
   await expect(toast(page, T.toastM)).toBeVisible();
   await expect(panelAssignee(page)).toContainText("鈴木 一郎");
   await expect(bands(page)).toHaveCount(0);
@@ -432,7 +432,7 @@ test("K415-UI-010 配り中の帯の「取り消す」→ 確かめの小窓「�
   await bandOf(page, T.bandGroup).getByRole("button", { name: "取り消す", exact: true }).click();
   await c.getByRole("button", { name: "取り消す", exact: true }).click();
   await expect(bandOf(page, T.bandGroup)).toHaveCount(0);
-  expect(h.withdraws).toEqual([HND]);
+  await expect.poll(() => h.withdraws).toEqual([HND]);
 });
 
 test("K415-UI-025 手順 S3（取り消す口を呼ぶ）の失敗：配り中の「取り消す」→ 確かめ →「取り消す」で口が 503 E-PAGE-003 → 確かめが閉じ、帯の中の role=alert に errors.json の文・配り中の帯はそのまま", async ({
@@ -450,7 +450,7 @@ test("K415-UI-025 手順 S3（取り消す口を呼ぶ）の失敗：配り中�
   await expect(c).toHaveCount(0);
   await expect(page.locator(".k-detail-bands").getByRole("alert")).toContainText(msg(E.down));
   await expect(bandOf(page, T.bandGroup)).toHaveCount(1);
-  expect(h.withdraws).toEqual([HND]);
+  await expect.poll(() => h.withdraws).toEqual([HND]);
 });
 
 test("K415-UI-011 失敗：配る口が 409 E-HND-004（いま別の渡しの返事を待っている）→ 403 E-HND-002（配る権限が無い）→ 小窓の上の赤い箱に errors.json の文・書いた理由は残る・担当者は高本 聖斗のまま", async ({
@@ -499,7 +499,7 @@ test("K415-UI-013 操作の揺れ：答えを待つ間に「配る」を 2 回�
   await btn.click({ force: true });
   open();
   await expect(dist(page)).toHaveCount(0);
-  expect(h.passes).toHaveLength(1);
+  await expect.poll(() => h.passes).toHaveLength(1);
 });
 
 test("K415-UI-014 下見の blocked が ai_running（AI が動いている）→ 相手を選ぶ小窓の上に橙の箱「AI の実行（承認）が終わってから渡してください」・人もグループも押せない（D-148.6・D-148.37）", async ({
@@ -616,8 +616,8 @@ test("K415-UI-019 行の「自分が持つ」→ 答える口 PATCH /ticket_hand
   await openQueue(page);
   await groupRowOf(page).getByRole("button", { name: "自分が持つ", exact: true }).click();
   await expect(groupRowOf(page)).toHaveCount(0);
-  expect(h.answers.map((a) => [a.id, a.body])).toEqual([[HND, { decision: "accept" }]]);
-  expect(h.answers[0]!.key, "冪等キーを付ける").toBeTruthy();
+  await expect.poll(() => h.answers.map((a) => [a.id, a.body])).toEqual([[HND, { decision: "accept" }]]);
+  await expect.poll(() => h.answers[0]?.key, "冪等キーを付ける").toBeTruthy();
   expect(h.claims).toEqual([]);
   await expect(page.locator(".k-page-sub")).toContainText("1 件");
   setAssignee(ME);
@@ -647,7 +647,7 @@ test("K415-UI-020 行の「人を決める」→ 相手を選ぶ小窓（1 行�
   await expect(d.getByRole("list", { name: "グループ", exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: /^鈴木 一郎/ }).click();
   await expect(groupRowOf(page)).toHaveCount(0);
-  expect(h.claims.map((c) => [c.id, c.body])).toEqual([[HND, { member_id: SUZUKI }]]);
+  await expect.poll(() => h.claims.map((c) => [c.id, c.body])).toEqual([[HND, { member_id: SUZUKI }]]);
   expect(h.answers).toEqual([]);
   await expect(toast(page, T.toastM)).toBeVisible();
 });
@@ -681,7 +681,7 @@ test("K415-UI-022 入力：「人を決める」でグループの人でない�
     .click();
   await expect(pick(page).getByRole("alert")).toHaveText(msg(E.notInGroup));
   await expect(groupRowOf(page)).toHaveCount(1);
-  expect(h.claims).toHaveLength(1);
+  await expect.poll(() => h.claims).toHaveLength(1);
 });
 
 test("K415-UI-023 幅 375 の承認待ち：グループに来た行は 1 枚のカード（「渡された ・ 佐藤さんから」・「期限 11/30」・人を決める／自分が持つ）で表は見えない", async ({

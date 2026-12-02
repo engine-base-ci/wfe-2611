@@ -18,6 +18,8 @@ import subprocess
 import tempfile
 import time
 
+import web_infra
+
 WEB = "apps/web/"
 PART_DIR = "web-part"
 PW = ["pnpm", "--filter", "@kaname/web", "exec", "playwright"]
@@ -154,15 +156,23 @@ def env_kind(kind: str, base: dict) -> dict:
     return {**base, "PW_REPORT": "pw-reports/skeleton.json", "PLAYWRIGHT_HTML_OUTPUT_DIR": "playwright-report-skeleton"}
 
 
+def blob_path(it: dict, part: str) -> str:
+    return os.path.abspath(os.path.join(PART_DIR, f"blob-{it['kind']}", f"{it['i']}-{part}.zip"))
+
+
+def item_path(it: dict, part: str) -> str:
+    return os.path.join(PART_DIR, "items", f"{it['i']}-{part}.json")
+
+
 def run_item(it: dict, part: str, h: str, env: dict) -> int:
-    blob = os.path.abspath(os.path.join(PART_DIR, f"blob-{it['kind']}", f"{it['i']}-{part}.zip"))
+    blob = blob_path(it, part)
     os.makedirs(os.path.dirname(blob), exist_ok=True)
     cmd = [*PW, "test", file_filter(it["file"]), "--reporter=list,blob"]
     print(f"$ [{it['i']}] {it['kind']} {it['file']}（試験 {it['tests']}）: {' '.join(cmd)}", flush=True)
     t0 = time.time()
     rc = subprocess.run(cmd, env={**env_kind(it["kind"], env), "PLAYWRIGHT_BLOB_OUTPUT_FILE": blob}).returncode
     os.makedirs(os.path.join(PART_DIR, "items"), exist_ok=True)
-    with open(os.path.join(PART_DIR, "items", f"{it['i']}-{part}.json"), "w", encoding="utf-8") as f:
+    with open(item_path(it, part), "w", encoding="utf-8") as f:
         json.dump({**it, "rc": rc, "part": part, "hash": h, "sec": round(time.time() - t0, 1), "blob": os.path.exists(blob)}, f, ensure_ascii=False)
     return rc
 
@@ -173,8 +183,20 @@ def rank(part: str) -> int:
     return int(m.group(1)) - 1 if m else 0
 
 
+def mark_infra(it: dict, part: str, reason: str) -> None:
+    """台が落ちた時に流していたファイル：結果に infra（理由）と blob false・blob は消す（ERR_CONNECTION_REFUSED の赤をまとめに入れない）"""
+    p = item_path(it, part)
+    r = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {**it, "part": part}
+    blob = blob_path(it, part)
+    if os.path.exists(blob):
+        os.remove(blob)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump({**r, "infra": reason, "blob": False}, f, ensure_ascii=False)
+
+
 def pull(part: str, items: list[dict], h: str, env: dict) -> int:
-    """取り台から 1 本ずつ取って流す。どれかが赤なら 1・取り台に届かなければ 2（取っていない番号はほかの台が流す）"""
+    """取り台から 1 本ずつ取って流す。どれかが赤なら 1・取り台に届かなければ 2（取っていない番号はほかの台が流す）。
+    赤のファイルの後に画面と口に届かなければ（WEB_PROBE が "1" の回だけ見る・K-1359）、台の赤を書いて INFRA で止める（次の番号を取らない）"""
     ns = namespace(h)
     known: set[int] = set()
     red = ran = 0
@@ -193,7 +215,15 @@ def pull(part: str, items: list[dict], h: str, env: dict) -> int:
         known.add(it["i"])
         if got:
             ran += 1
-            red += run_item(it, part, h, env) != 0
+            rc = run_item(it, part, h, env)
+            red += rc != 0
+            if rc != 0 and web_infra.enabled(os.environ):
+                reason = web_infra.probe(web_infra.targets({**os.environ, **env}))
+                if reason:
+                    mark_infra(it, part, reason)
+                    web_infra.write_red(part, it["kind"], f"{it['file']} の後：{reason}")
+                    print(f"{part}：{ran} 本を流した後に台が落ちた（次の番号はほかの組の台が流す）")
+                    return web_infra.INFRA
     print(f"{part}：{ran} 本を流した（赤 {red}）")
     return 1 if red else 0
 
@@ -216,11 +246,60 @@ def check_items(items: list[dict], h: str) -> tuple[list[str], dict[int, dict]]:
             bad.append(f"[{it['i']}] {it['kind']} {it['file']} を {len(rs)} 回流した（{'・'.join(r['part'] for r in rs)}）")
         elif (rs[0]["kind"], rs[0]["file"], rs[0]["hash"]) != (it["kind"], it["file"], h):
             bad.append(f"[{it['i']}] 並びが違う：台は {rs[0]['kind']} {rs[0]['file']}（印 {rs[0]['hash']}）・ここは {it['kind']} {it['file']}（印 {h}）")
-        elif not rs[0].get("blob"):
+        elif not rs[0].get("blob") and not rs[0].get("infra"):   # 台の赤で止めたファイルは blob を消してある（infra_items が数える）
             bad.append(f"[{it['i']}] {it['kind']} {it['file']} の blob が無い（終わりの番号 {rs[0]['rc']}）")
     extra = sorted(set(got) - {it["i"] for it in items})
     bad += [f"[{i}] 並びに無い番号の結果がある" for i in extra]
     return bad, {i: rs[0] for i, rs in got.items() if len(rs) == 1}
+
+
+def infra_items(res: dict[int, dict]) -> list[str]:
+    """台の赤で止めた番号ごとの字（K-1359）"""
+    return [f"台の赤：{r['kind']} {r['file']}：{r['infra']}" for _, r in sorted(res.items()) if r.get("infra")]
+
+
+def counted(items: list[dict], h: str) -> set[tuple[str, str]]:
+    """番号ごとに数える結果をちょうど 1 つ選ぶ：(段, ファイル, 並びの印) が並びと同じで blob が在る物のうち、組の番号の小さい 1 つ。
+    (段, blob の名前 <番号>-<組>.zip) の集まり"""
+    want = {it["i"]: (it["kind"], it["file"], h) for it in items}
+    best: dict[int, dict] = {}
+    d = os.path.join(PART_DIR, "items")
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not f.endswith(".json"):
+            continue
+        with open(os.path.join(d, f), encoding="utf-8") as fh:
+            r = json.load(fh)
+        i = int(r["i"])
+        if want.get(i) != (r.get("kind"), r.get("file"), r.get("hash")):
+            continue
+        if not os.path.isfile(os.path.join(PART_DIR, f"blob-{r['kind']}", f"{i}-{r['part']}.zip")):
+            continue
+        if i not in best or rank(r["part"]) < rank(best[i]["part"]):
+            best[i] = r
+    return {(r["kind"], f"{i}-{r['part']}.zip") for i, r in best.items()}
+
+
+def set_aside(items: list[dict], h: str) -> list[str]:
+    """数える結果の blob だけを web-part/blob-<段>/ に残し、残りの zip（二重の 2 つ目以降・並びの印や段やファイルが違う・並びに無い番号・
+    結果の無い blob・名前の形が違う）は全部 web-part/aside-<段>/ へ同じ名前で移す（消さない・K-1370）。移した blob の道の一覧"""
+    keep = counted(items, h)
+    moved: list[str] = []
+    if not os.path.isdir(PART_DIR):
+        return moved
+    for name in sorted(os.listdir(PART_DIR)):
+        src_dir = os.path.join(PART_DIR, name)
+        if not (name.startswith("blob-") and os.path.isdir(src_dir)):
+            continue
+        kind = name[len("blob-"):]
+        for f in sorted(os.listdir(src_dir)):
+            if not f.endswith(".zip") or (kind, f) in keep:
+                continue
+            dst_dir = os.path.join(PART_DIR, f"aside-{kind}")
+            os.makedirs(dst_dir, exist_ok=True)
+            dst = os.path.join(dst_dir, f)
+            os.replace(os.path.join(src_dir, f), dst)
+            moved.append(dst)
+    return moved
 
 
 def merge(kind: str, json_out: str, junit_out: str, env: dict) -> int:

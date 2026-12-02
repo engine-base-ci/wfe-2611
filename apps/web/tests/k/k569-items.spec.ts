@@ -213,7 +213,7 @@ test("K569-UI-008 種別を変える：行が入れ替わるが口は増えず�
   await openHost(page, { mode: "create" });
   await expect(pairOf(page, "請求額")).toBeVisible();
   expect(m.reads, "listTicketFields は呼ばない").toEqual([]);
-  expect(m.kindReads).toBe(1);
+  await expect.poll(() => m.kindReads).toBe(1);
   await box(page, "支払期日").fill("2026-12-01");
   await box(page, "請求額").fill("100");
   await choose(page.locator("body"), page, "種別", "課題");
@@ -221,11 +221,11 @@ test("K569-UI-008 種別を変える：行が入れ替わるが口は増えず�
   await expect(pairOf(page, "請求額")).toHaveCount(0);
   await expect(box(page, "支払期日")).toHaveValue("2026-12-01");
   expect(m.reads).toEqual([]);
-  expect(m.kindReads, "種別を変えても口は増えない").toBe(1);
+  await expect.poll(() => m.kindReads, { message: "種別を変えても口は増えない" }).toBe(1);
   await choose(page.locator("body"), page, "種別", "タスク");
   await expect(box(page, "請求額")).toHaveValue("100");
   expect(m.reads).toEqual([]);
-  expect(m.kindReads).toBe(1);
+  await expect.poll(() => m.kindReads).toBe(1);
   await choose(page.locator("body"), page, "種別", "課題");
   await box(page, "問い合わせ元").fill("電話");
   await make(page).click();
@@ -256,7 +256,7 @@ test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意して
   const before = m.kindReads;
   await page.getByRole("button", { name: "読み直す", exact: true }).click();
   await expect(pairOf(page, "社内メモ")).toBeVisible();
-  expect(m.kindReads).toBe(before + 1);
+  await expect.poll(() => m.kindReads).toBe(before + 1);
   expect(m.reads).toEqual([]);
   await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
 });
@@ -486,13 +486,13 @@ test("K569-UI-029 口の数：作る面は会社の項目のための口を足�
   await openHost(page, { mode: "create" });
   await expect(pairOf(page, "請求額")).toBeVisible();
   expect(m.reads).toEqual([]);
-  expect(m.kindReads).toBe(1);
+  await expect.poll(() => m.kindReads).toBe(1);
   await choose(page.locator("body"), page, "種別", "課題");
   await box(page, "支払期日").fill("2026-12-01");
   await make(page).click();
   await expect.poll(() => sentFields(page)).not.toBeNull();
   expect(m.reads).toEqual([]);
-  expect(m.kindReads).toBe(1);
+  await expect.poll(() => m.kindReads).toBe(1);
   expect(m.ticketReads).toBe(0);
   expect(m.patches).toEqual([]);
   expect(m.writes).toEqual([]);

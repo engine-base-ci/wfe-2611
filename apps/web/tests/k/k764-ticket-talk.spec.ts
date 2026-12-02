@@ -24,6 +24,7 @@ import {
 } from "./ticket-talk-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const RUNNING = { stage: "doing", run: { phase: "make", status: "running", pc: "live" } };
 /** 題名の下の帯が何も出ない状態（下絵 tk-talk-panel・empty・working は帯なし）。本番も同じ状態で比べる（土台の既定は承認待ちの帯） */
@@ -110,7 +111,7 @@ test("K764-UI-004 言う：書いて［送る］で sendTicketAgentMessage に 1
   await send(page).click({ force: true });
   open();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(t.says[0]).toEqual({ text: "宛名は経理部 山田様です" });
+  await expect.poll(() => t.says[0]).toEqual({ text: "宛名は経理部 山田様です" });
   await expect(panelBox(page)).toHaveValue("");
   await expect.poll(() => t.reads).toBeGreaterThanOrEqual(2);
 });
@@ -301,7 +302,7 @@ test("K764-UI-019 道に残す：?ai=1 で開くと右のパネルが「高本�
   await expect(aiTab(page)).toHaveAttribute("aria-current", "page");
   await expect(bubbles(page)).toHaveCount(2);
   await expect.poll(() => t.streams.length).toBe(1);
-  expect(t.reads).toBe(1);
+  await expect.poll(() => t.reads).toBe(1);
 });
 
 test("K764-UI-020 入っていない：チケットの会話の口・言う口が 401 ならログインへ（戻り先はこのチケット）", async ({
@@ -311,7 +312,7 @@ test("K764-UI-020 入っていない：チケットの会話の口・言う口�
   t.on.session = () => ({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await openTicket(page);
   await aiTab(page).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Ftickets%2F/);
+  await expectArrived(page, /\/login\?next=%2Ftickets%2F/);
 });
 
 test("K764-UI-021 止める口の失敗（手順 S3 の失敗）：止める口が 503 なら区画の中に正本の文・会話を読み直し、［止める］は押し直せる", async ({
@@ -351,7 +352,7 @@ test("K764-UI-022 横の詳細（一覧の右に開く詳細）：帯の［AI �
   await page.goto("/tickets?open=EG-133");
   const b = page.getByRole("region", { name: "AI に任せる" }).getByRole("button", { name: "AI と話す", exact: true });
   await b.click();
-  await expect(page).toHaveURL(/\/tickets\/0193c5a0-0000-7000-8000-00000000c063\?ai=1/);
+  await expectArrived(page, /\/tickets\/0193c5a0-0000-7000-8000-00000000c063\?ai=1/);
 });
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];

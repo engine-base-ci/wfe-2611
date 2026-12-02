@@ -152,10 +152,10 @@ test("K394-UI-004 手順 S1：直す → その場の欄に今の本文。「や
   const p = postOf(page, "高本 聖斗", "11:02");
   await expect(p.locator(".k-talk-body")).toHaveText("了解です。10/19 分を外して明日送ります");
   await expect(p.locator(".k-talk-post-head")).toContainText("直した 11/01 11:05");
-  expect(t.edits).toEqual([
-    { id: MINE_ID, body: { body: "了解です。10/19 分を外して明日送ります", mention_member_ids: [] } },
-  ]);
-  expect(t.reads).toHaveLength(1);
+  await expect
+    .poll(() => t.edits)
+    .toEqual([{ id: MINE_ID, body: { body: "了解です。10/19 分を外して明日送ります", mention_member_ids: [] } }]);
+  await expect.poll(() => t.reads).toHaveLength(1);
 });
 
 test("K394-UI-005 直して新しく @：直す欄でも @ の候補（K-393 の部品・見られる人だけ）が出て、選んだ人を @ の人に入れる（新しく呼んだ人への知らせは口が出す）", async ({
@@ -173,7 +173,7 @@ test("K394-UI-005 直して新しく @：直す欄でも @ の候補（K-393 の
   await expect(editBox(page)).toHaveValue("確認してください @佐藤 ");
   await panel(page).getByRole("button", { name: "直す", exact: true }).click();
   await expect.poll(() => t.edits.length).toBe(1);
-  expect(t.edits[0]!.body["mention_member_ids"]).toEqual([SATO]);
+  await expect.poll(() => t.edits[0]?.body["mention_member_ids"]).toEqual([SATO]);
 });
 
 for (const [label, reply, text] of [
@@ -222,7 +222,7 @@ test("K394-UI-008 直すの二度押し：送っている間は押せず、口�
   await save.click();
   await expectDisabled(save);
   await save.click({ force: true });
-  expect(t.edits).toHaveLength(1);
+  await expect.poll(() => t.edits.length).toBe(1);
   open();
   await expect(postOf(page, "高本 聖斗", "11:02").locator(".k-talk-body")).toHaveText("直した字");
 });
@@ -250,7 +250,7 @@ test("K394-UI-009 手順 S2：消す… → 確かめ（題「この書き込み
   await expect(panel(page).locator(".k-talk-line")).toHaveText([/高本 が書き込みを消しました\s*11:09/]);
   await expect(feed(page).getByRole("article")).toHaveCount(0);
   await expect(panel(page)).not.toContainText("今日中に送ります");
-  expect(t.deletes).toEqual([MINE_ID]);
+  await expect.poll(() => t.deletes).toEqual([MINE_ID]);
 });
 
 test("K394-UI-010 マネージャーが人の書き込みを消す：確かめの文は「マネージャーの 高本 が 鈴木 の書き込みを消しました」の 1 行が残る。消した後の 1 行も同じ字", async ({
@@ -266,7 +266,7 @@ test("K394-UI-010 マネージャーが人の書き込みを消す：確かめ�
   await expect(panel(page).locator(".k-talk-line")).toHaveText([
     /マネージャーの 高本 が 鈴木 の書き込みを消しました\s*11:20/,
   ]);
-  expect(t.deletes).toEqual([OTHER_ID]);
+  await expect.poll(() => t.deletes).toEqual([OTHER_ID]);
 });
 
 for (const [label, reply, text] of [
@@ -300,10 +300,10 @@ test("K394-UI-012 消すの二度押し：答えを待つ間は「消す」を�
   await btn.click();
   await expectDisabled(btn);
   await btn.click({ force: true });
-  expect(t.deletes).toHaveLength(1);
+  await expect.poll(() => t.deletes.length).toBe(1);
   open();
   await expect(panel(page).locator(".k-talk-line")).toHaveText([/高本 が書き込みを消しました/]);
-  expect(t.deletes).toHaveLength(1);
+  await expect.poll(() => t.deletes).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- ☆
@@ -328,7 +328,7 @@ test("K394-UI-013 手順 S3：☆ を押すと POST /ticket_messages/:id/star・
   await star().click();
   await expect(star()).toHaveText("☆ 1");
   await expect(star()).toHaveAttribute("aria-pressed", "false");
-  expect(t.stars).toEqual([OTHER_ID, OTHER_ID]);
+  await expect.poll(() => t.stars).toEqual([OTHER_ID, OTHER_ID]);
 });
 
 test("K394-UI-014 ☆ の答えを待つ間は押せない（続けて押しても口は 1 回）", async ({ page }) => {
@@ -339,7 +339,7 @@ test("K394-UI-014 ☆ の答えを待つ間は押せない（続けて押して�
   await star.click();
   await expect(star).toHaveAttribute("aria-disabled", "true");
   await star.click({ force: true });
-  expect(t.stars).toHaveLength(1);
+  await expect.poll(() => t.stars.length).toBe(1);
   open();
   await expect(star).not.toHaveAttribute("aria-disabled", "true");
 });

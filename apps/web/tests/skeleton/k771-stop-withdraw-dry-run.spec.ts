@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Response } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { API, admin } from "../_lib/api";
 import {
   AI,
@@ -41,7 +42,7 @@ test.afterAll(() => box.close());
 // 1 本の上限：登録（画面とメール）・PC をつなぐ・任せる・PC が取る・画面を押す・開き直す、で 1 本 20〜40 秒の見込み。CI の台は VM が同時に走るので 150 秒
 test.describe.configure({ timeout: 150_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 71);
 });
 /** 立てた試験の PC は筋の終わりに必ず閉じる（自分で立てた分だけ・G-10） */

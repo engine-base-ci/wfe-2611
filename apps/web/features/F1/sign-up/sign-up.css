@@ -52,7 +52,7 @@
 }
 /* 箱の中の読み込み中（回る印と文）は、見出しと同じく真ん中（K-211・キャンバス AuthQR の待っている文）。
    部品 Loading の既定（k.css・左から）は箱の外のため変えない。文が折れたら行ごとに真ん中、印は縮ませない */
-/* 確かめ中・読み込み中（K-255・キャンバス AuthChecking・AuthVerifyLoading）：13px・灰・間 8・回る印 16px（灰の輪に紺の弧）。
+/* 確かめ中・読み込み中（K-255・キャンバス AuthChecking・AuthVerifyLoading）：13px・灰・間 8・積み石の印 24px（K-1337）。
    文が出る前（3 秒・D-144.8）も行の高さを取っておき、文が出たときに箱がずれない */
 .k-auth-card > .k-state[data-state="loading"] {
   justify-content: center;
@@ -64,29 +64,15 @@
   line-height: var(--k-lh-body);
   color: var(--k-on-surface-variant);
 }
-/* 印の箱は 16px のまま動かさず、回るのは中の輪（箱の大きさが回る角度で変わらない） */
-.k-auth-card > .k-state[data-state="loading"] .k-spin {
+/* 印は積み石の読み込み中（.k-brand-loading・K-1337）。大きさは正本の auth-spin（24・answer=a6ae3e3088ec）。
+   印の縦の真ん中を文の 1 行目の真ん中にそろえる：上下の余白を (1 行の高さ − 印の高さ) / 2 にして、印の外の高さを 1 行にする。
+   文が折れても印は 1 行目に残る（縮ませない） */
+.k-auth-card > .k-state[data-state="loading"] .k-brand-loading {
   flex: none;
-  position: relative;
+  align-self: flex-start;
   width: var(--k-c-auth-spin-width);
   height: var(--k-c-auth-spin-height);
-  border: 0;
-  animation: none;
-}
-.k-auth-card > .k-state[data-state="loading"] .k-spin::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  border: 2px solid var(--k-line);
-  border-top-color: var(--k-primary);
-  border-radius: var(--k-r-full);
-  animation: k-spin 0.8s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .k-auth-card > .k-state[data-state="loading"] .k-spin::before {
-    animation-duration: 2.4s;
-  }
+  margin: calc((var(--k-text-body) * var(--k-lh-body) - var(--k-c-auth-spin-height)) / 2) 0;
 }
 .k-auth-lead {
   margin: 0;

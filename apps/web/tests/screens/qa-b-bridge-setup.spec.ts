@@ -6,6 +6,7 @@
 // 本人の本物の Bridge は止めない（hideRealBridge）。
 import { expect, test } from "@playwright/test";
 import { hideRealBridge, loginAs, setupStep, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 // ---- 共通の枠（T-US-01）の上の帯。アプリの枠の見本（/dev/shell）で、時点（ps）ごとに出る操作を押す
 test("USH-01-055 上の帯の「高本AI」を押すと自分のAIのパネルが開き、もう一度押すと閉じる", async ({ page }) => {
@@ -42,7 +43,7 @@ test("USH-01-057 AI がまだ無い時点（PS0）の上の帯の「PC をつな
   await expect(link).toBeVisible({ timeout: 15_000 });
   await expect(link).toHaveAttribute("href", "/setup/bridge");
   await link.click();
-  await expect(page).toHaveURL(/\/setup\/bridge$/, { timeout: 15_000 });
+  await expectArrived(page, /\/setup\/bridge$/, { timeout: 15_000 });
   // /setup/bridge は K-57 の新しい画面（D-128.150）
   await expect(page.getByRole("heading", { level: 1, name: /^(PC と使った量|PC をつなぐ)$/ })).toBeVisible({
     timeout: 15_000,

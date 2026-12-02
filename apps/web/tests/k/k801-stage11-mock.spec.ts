@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { BUILT_ROUTES } from "../../lib/built-routes";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -285,7 +286,7 @@ test("K801-UI-001 索引 /dev/mock/f10 は 63 の状態の見出しを並べ、�
   const links = page.getByRole("main").getByRole("link");
   await expect(links).toHaveCount(IDS.length);
   await links.first().click();
-  await expect(page).toHaveURL(new RegExp(`/dev/mock/f10/${entries()[0]!.id}$`));
+  await expectArrived(page, new RegExp(`/dev/mock/f10/${entries()[0]!.id}$`));
   await expect(page.locator(`[data-mock="${entries()[0]!.id}"]`)).toBeVisible();
 });
 

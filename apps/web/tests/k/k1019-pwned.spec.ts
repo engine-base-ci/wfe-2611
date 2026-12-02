@@ -189,7 +189,7 @@ test.describe("K-1019 帯と小窓の動き", () => {
       "（登録はまだ確定していません）",
     ])
       await expect(dialog(page).getByText(t, { exact: true }).filter({ visible: true }).first()).toBeVisible();
-    expect(m.pwned.lists).toBe(1);
+    await expect.poll(() => m.pwned.lists).toBe(1);
   });
 
   test("K1019-UI-005 「確かめた」でその会社の口を 1 回呼び、その行が消え、帯の数が答えの remaining になる。最後の 1 社で帯が消えて小窓が閉じる", async ({
@@ -200,14 +200,14 @@ test.describe("K-1019 帯と小窓の動き", () => {
     await openDialog(page);
     await ackBtn(page, "山田工務店", "山田 健二").click();
     await expect(dialog(page).getByText("山田 健二", { exact: true })).toHaveCount(0);
-    expect(m.pwned.acks).toEqual([uid(901)]);
+    await expect.poll(() => m.pwned.acks).toEqual([uid(901)]);
     await expect(page.locator(".k-band")).toContainText(BAND_TEXT(3));
     await ackBtn(page, "佐々木 恵", "佐々木 恵").click();
     await ackBtn(page, "北村デザイン事務所", "北村 透").click();
     await dialog(page).getByRole("button", { name: "（登録はまだ確定していません） を確かめた", exact: true }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator(".k-band").filter({ hasText: "パスワードの照合" })).toHaveCount(0);
-    expect(m.pwned.acks).toEqual([uid(901), uid(902), uid(903), PENDING]);
+    await expect.poll(() => m.pwned.acks).toEqual([uid(901), uid(902), uid(903), PENDING]);
   });
 
   test("K1019-UI-012 確定前の 1 行（workspace・member が null・K-1110）：「（登録はまだ確定していません）」と人「—」・［確かめた］はまとめて確かめる口（POST /api/v1/ops/pwned/pending/ack）を 1 回・その行が消える・帯は答えの remaining", async ({
@@ -223,7 +223,7 @@ test.describe("K-1019 帯と小窓の動き", () => {
     await expect(row).toBeVisible();
     await dialog(page).getByRole("button", { name: "（登録はまだ確定していません） を確かめた", exact: true }).click();
     await expect(dialog(page).getByText("（登録はまだ確定していません）", { exact: true })).toHaveCount(0);
-    expect(m.pwned.acks).toEqual([PENDING]);
+    await expect.poll(() => m.pwned.acks).toEqual([PENDING]);
     await expect(page.locator(".k-band")).toContainText(BAND_TEXT(3));
   });
 
@@ -252,7 +252,7 @@ test.describe("K-1019 帯と小窓の動き", () => {
     m.pwned.ack = () => "abort";
     await ackBtn(page, "山田工務店", "山田 健二").click();
     await expect(dialog(page).getByRole("alert")).toBeVisible();
-    expect(m.pwned.acks).toEqual([uid(901), uid(901)]);
+    await expect.poll(() => m.pwned.acks).toEqual([uid(901), uid(901)]);
   });
 
   test("K1019-UI-008 一覧が読めない（503）：小窓の本文は読めなかった旨（E-PAGE-007）と「もう一度」。押すと読み直して 3 行が出る", async ({
@@ -268,7 +268,7 @@ test.describe("K-1019 帯と小窓の動き", () => {
     m.pwned.list = ok;
     await again.click();
     await expect(dialog(page).getByText("山田 健二", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-    expect(m.pwned.lists).toBe(2);
+    await expect.poll(() => m.pwned.lists).toBe(2);
   });
 
   test("K1019-UI-009 人が引けない行（member が null）は人の欄を「—」にし、ボタンの名前は「<ワークスペース> を確かめた」", async ({

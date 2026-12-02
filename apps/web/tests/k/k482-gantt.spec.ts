@@ -352,16 +352,18 @@ test("K482-UI-010 動かす（成功）：理由を入れて「11/09 にする�
   await dlg(page).getByRole("button", { name: "11/09 にする", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(page.getByText("期限を 11/09 に変えました", { exact: true })).toBeVisible();
-  expect(c.patches).toHaveLength(1);
-  expect(c.patches[0]!.body).toEqual({
-    due_on: "2026-11-09",
-    start_on: "2026-11-06",
-    due_reason: "先方の確認待ちで後ろへ",
-    expected_due_on: "2026-11-05",
-    expected_start_on: "2026-11-03",
-  });
+  await expect.poll(() => c.patches).toHaveLength(1);
+  await expect
+    .poll(() => c.patches[0]?.body)
+    .toEqual({
+      due_on: "2026-11-09",
+      start_on: "2026-11-06",
+      due_reason: "先方の確認待ちで後ろへ",
+      expected_due_on: "2026-11-05",
+      expected_start_on: "2026-11-03",
+    });
   await expect.poll(async () => (await left(bar(page, "EG-126"))) - x0).toBeGreaterThan(2 * DAY);
-  expect(c.list.length).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => c.list.length).toBeGreaterThanOrEqual(2);
 });
 
 test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）・409 E-DUE-006（子より前）・409 E-VAL-028（開始日と期限の前後）・409 E-VAL-012（今日より前）・403・500 は小窓の上の role=alert に正本の文（E-DUE-005・E-VAL-012・E-PAGE-002・E-PAGE-007 の 1 文目）。理由は残り、小窓は開いたまま・棒は動かない。二度押しは口に 1 回だけ（押している間は押せない形）", async ({
@@ -397,7 +399,7 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await expect.poll(() => c.patches.length).toBe(before + 1);
   await expectDisabled(go);
   await go.click({ force: true });
-  expect(c.patches).toHaveLength(before + 1);
+  await expect.poll(() => c.patches.length).toBe(before + 1);
   hold.open();
   await expect(dlg(page)).toHaveCount(0);
 });
@@ -466,12 +468,14 @@ test("K482-UI-014 日を入れる：「EG-131 に日を入れる」を押すと�
   await expect(d).toBeVisible();
   await d.getByRole("button", { name: "11/12 にする", exact: true }).click();
   await expect(d).toHaveCount(0);
-  expect(c.patches).toHaveLength(2);
-  expect(c.patches[1]!.body).toEqual({
-    due_on: "2026-11-12",
-    due_reason: "来期の提案日を決めた",
-    expected_due_on: null,
-  });
+  await expect.poll(() => c.patches).toHaveLength(2);
+  await expect
+    .poll(() => c.patches[1]?.body)
+    .toEqual({
+      due_on: "2026-11-12",
+      due_reason: "来期の提案日を決めた",
+      expected_due_on: null,
+    });
   await expect(bar(page, "EG-131")).toBeVisible();
 });
 
@@ -490,7 +494,7 @@ test("K482-UI-015 保留の出し方：保留（EG-118）の棒に指を置く�
   await expectInert(page, note.locator('[aria-disabled="true"]', { hasText: "詰まり" }), "詰まり", writes);
   await bar(page, "EG-126").hover();
   await bar(page, "EG-118").hover();
-  expect(c.tickets).toEqual([idOf(118)]);
+  await expect.poll(() => c.tickets).toEqual([idOf(118)]);
 });
 
 test("K482-UI-016 空と失敗：棒の行も期限なしも 0 件の最初の画面は「ガントに出すチケットがありません」と「開始日と期限が決まったチケットが、棒になって並びます」（チャートは出さない）。棒の口が 500 なら E-PAGE-007 の文と「もう一度」（押すと読み直して棒が出る）", async ({

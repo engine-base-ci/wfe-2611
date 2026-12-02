@@ -14,6 +14,7 @@ import { CFG, ROOT, gate, item, ok, open, rowsOf, table } from "./list-mock";
 import { COUNTS, KIND_QA, ME, STAGE_DOING, SUZUKI, mockMine, queryOf, todayJst } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 /** 押せない項目：区切りの札（Seg）は字を持つ要素に aria-disabled、四角（共通の部品 Checkbox・K-1311）は字の無い input に aria-disabled（字は包む label） */
 const pendingItem = (g: Locator, name: string) =>
@@ -33,7 +34,7 @@ const settingsBtn = (p: Page) => p.getByRole("button", { name: "表示設定", e
 const side = (p: Page) => p.locator("aside.k-list-side");
 const box = (p: Page) => p.getByRole("region", { name: "検索条件", exact: true });
 const builder = (p: Page) => p.getByRole("region", { name: "条件を組む", exact: true });
-const lastQuery = (m: { listCalls: URLSearchParams[] }) => queryOf(m.listCalls[m.listCalls.length - 1]!);
+const lastQueryCalls = (m: { listCalls: URLSearchParams[] }) => queryOf(m.listCalls[m.listCalls.length - 1]!);
 const NONE_FOUND = "条件に合うチケットはありません";
 const MINE_KEY = "kaname.f7.mine-view";
 
@@ -67,8 +68,8 @@ test("K478-UI-001 数の札：期限切れ・今日まで・自分が承認・AI
     await expect(c, label).toHaveAttribute("aria-pressed", "false");
   }
   await expect(cards(page).getByText("渡されたもの")).toHaveCount(0);
-  expect(m.listCalls).toHaveLength(1);
-  expect(queryOf(m.listCalls[0]!)["view"] ?? "mine").toBe("mine");
+  await expect.poll(() => m.listCalls).toHaveLength(1);
+  await expect.poll(() => queryOf(m.listCalls[0] ?? new URLSearchParams())["view"] ?? "mine").toBe("mine");
 });
 
 test("K478-UI-002 期限切れの札を押す：口に overdue=true（view は mine のまま）が 1 回飛び、表は答えの行に替わり、札は押した形（aria-pressed）、札の下に「期限切れで絞っています。もう一度押すと戻ります」、URL に overdue=true", async ({
@@ -86,10 +87,10 @@ test("K478-UI-002 期限切れの札を押す：口に overdue=true（view は m
   await expect(
     page.getByRole("status").filter({ hasText: "期限切れで絞っています。もう一度押すと戻ります" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/[?&]overdue=true(&|$)/);
-  expect(m.listCalls).toHaveLength(2);
-  await expect.poll(() => lastQuery(m)).toMatchObject({ overdue: "true" });
-  await expect.poll(() => lastQuery(m)["cursor"]).toBeUndefined();
+  await expectArrived(page, /[?&]overdue=true(&|$)/);
+  await expect.poll(() => m.listCalls).toHaveLength(2);
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ overdue: "true" });
+  await expect.poll(() => lastQueryCalls(m)["cursor"]).toBeUndefined();
 });
 
 test("K478-UI-003 今日まで・自分が承認・AI が動いている の札：口の問い合わせは 今日まで＝due_from と due_to が日本時間の今日・done=false／自分が承認＝approving=true・done=false／AI が動いている＝delegated=true・done=false（欄の名前は K-473 のとおり）。押した札だけが押した形", async ({
@@ -101,16 +102,16 @@ test("K478-UI-003 今日まで・自分が承認・AI が動いている の札�
   const today = todayJst();
   await card(page, "今日まで").click();
   await expect(card(page, "今日まで")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => lastQuery(m)).toMatchObject({ due_from: today, due_to: today, done: "false" });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ due_from: today, due_to: today, done: "false" });
   await card(page, "自分が承認").click();
   await expect(card(page, "自分が承認")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page, "今日まで")).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(() => lastQuery(m)).toMatchObject({ approving: "true", done: "false" });
-  await expect.poll(() => lastQuery(m)["due_from"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ approving: "true", done: "false" });
+  await expect.poll(() => lastQueryCalls(m)["due_from"]).toBeUndefined();
   await card(page, "AI が動いている").click();
   await expect(card(page, "AI が動いている")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => lastQuery(m)).toMatchObject({ delegated: "true", done: "false" });
-  await expect.poll(() => lastQuery(m)["approving"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ delegated: "true", done: "false" });
+  await expect.poll(() => lastQueryCalls(m)["approving"]).toBeUndefined();
 });
 
 test("K478-UI-004 押している札をもう一度押す：絞りが外れ、口は元の問い合わせ（絞りの欄なし）で読み直し、行は元に戻り、札の数は押す前と同じ（数は絞りで変わらない）・「絞っています」の一言は消え、URL から欄が消える", async ({
@@ -129,7 +130,7 @@ test("K478-UI-004 押している札をもう一度押す：絞りが外れ、�
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(card(page, "期限切れ")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("status").filter({ hasText: "絞っています" })).toHaveCount(0);
-  await expect.poll(() => lastQuery(m)["overdue"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)["overdue"]).toBeUndefined();
   await expect(page).not.toHaveURL(/overdue=/);
   expect(await cards(page).innerText()).toBe(before);
 });
@@ -155,7 +156,7 @@ test("K478-UI-005 絞りの札：すべて・自分が担当 11・AI に任せ�
     "渡されたもの",
     writes,
   );
-  expect(m.listCalls.length).toBe(calls);
+  await expect.poll(() => m.listCalls.length).toBe(calls);
   // 「条件を保存」は K-479 が動かすまで押せない形のボタン（button の役・aria-disabled・Tab で止まらない・title に準備中）
   const save = bar(page).getByRole("button", { name: "条件を保存", exact: true });
   await expectInert(page, save, "条件を保存", writes);
@@ -164,10 +165,10 @@ test("K478-UI-005 絞りの札：すべて・自分が担当 11・AI に任せ�
   await chip(page, "自分が担当").click();
   await expect(chip(page, "自分が担当")).toHaveAttribute("aria-pressed", "true");
   await expect(chip(page, "すべて")).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(() => lastQuery(m)).toMatchObject({ assignee_id: ME, done: "false" });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ assignee_id: ME, done: "false" });
   await chip(page, "すべて").click();
   await expect(chip(page, "すべて")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => lastQuery(m)["assignee_id"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)["assignee_id"]).toBeUndefined();
 });
 
 test("K478-UI-006 札と絞りの札は同じ絞り：期限切れの札を押すと絞りの札は「すべて」から外れ、絞りの札「自分が担当」を押すと期限切れの札が押した形でなくなる（絞りは同時に 1 つ）", async ({
@@ -180,8 +181,8 @@ test("K478-UI-006 札と絞りの札は同じ絞り：期限切れの札を押�
   await expect(chip(page, "すべて")).toHaveAttribute("aria-pressed", "false");
   await chip(page, "自分が担当").click();
   await expect(card(page, "期限切れ")).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(() => lastQuery(m)["overdue"]).toBeUndefined();
-  await expect.poll(() => lastQuery(m)).toMatchObject({ assignee_id: ME });
+  await expect.poll(() => lastQueryCalls(m)["overdue"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ assignee_id: ME });
 });
 
 test("K478-UI-007 数を返さない口（meta.counts が無い）：札と絞りの札の数は空（0 と書かない・D-144.3）で、札は押せて絞れる。数が無いのに「0」「NaN」は出ない", async ({
@@ -195,7 +196,7 @@ test("K478-UI-007 数を返さない口（meta.counts が無い）：札と絞�
   expect(await chips(page).innerText()).not.toMatch(/\d/);
   await card(page, "期限切れ").click();
   await expect(card(page, "期限切れ")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => lastQuery(m)).toMatchObject({ overdue: "true" });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ overdue: "true" });
 });
 
 test("K478-UI-008 絞って 0 件：表は空になり「条件に合うチケットはありません」が出る。札をもう一度押すと戻る。空の答えのときも札の数は変わらない", async ({
@@ -230,7 +231,7 @@ test("K478-UI-009 絞った読み直しが失敗（500）：正本のエラー�
   fail = false;
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(rowsOf(page)).toHaveCount(3);
-  await expect.poll(() => lastQuery(m)).toMatchObject({ overdue: "true" });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ overdue: "true" });
 });
 
 test("K478-UI-010 並び：「並び：期限の近い順」を押すとメニューに 4 つ（期限の近い順・更新が新しい順・作った順・開始日の近い順）。「更新が新しい順」を選ぶと口に sort=updated_at・ボタンの字が替わる・URL に sort=updated_at。Esc で閉じて焦点がボタンに戻る", async ({
@@ -248,8 +249,8 @@ test("K478-UI-010 並び：「並び：期限の近い順」を押すとメニ�
   await sortBtn(page).click();
   await page.getByRole("menuitem", { name: "更新が新しい順", exact: true }).click();
   await expect(sortBtn(page)).toHaveText(/^並び：更新が新しい順/);
-  await expect.poll(() => lastQuery(m)).toMatchObject({ sort: "updated_at" });
-  await expect(page).toHaveURL(/[?&]sort=updated_at(&|$)/);
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ sort: "updated_at" });
+  await expectArrived(page, /[?&]sort=updated_at(&|$)/);
 });
 
 test("K478-UI-011 URL が正：?overdue=true を直に開くと、最初の口の問い合わせから overdue=true で（絞りなしを先に読まない）札が押した形。再読み込みしても同じ。?sort=updated_at も同じ", async ({
@@ -258,14 +259,17 @@ test("K478-UI-011 URL が正：?overdue=true を直に開くと、最初の口�
   const m = await mockMine(page);
   await open(page, "/tickets?overdue=true&sort=updated_at");
   await expect(rowsOf(page)).toHaveCount(3);
-  expect(queryOf(m.listCalls[0]!)).toMatchObject({ overdue: "true", sort: "updated_at" });
+  await expect
+    .poll(() => queryOf(m.listCalls[0] ?? new URLSearchParams()))
+    .toMatchObject({ overdue: "true", sort: "updated_at" });
   await expect(card(page, "期限切れ")).toHaveAttribute("aria-pressed", "true");
   await expect(sortBtn(page)).toHaveText(/^並び：更新が新しい順/);
   await page.reload();
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(card(page, "期限切れ")).toHaveAttribute("aria-pressed", "true");
-  const first = m.listCalls[m.listCalls.length - 1]!;
-  expect(queryOf(first)).toMatchObject({ overdue: "true", sort: "updated_at" });
+  await expect
+    .poll(() => queryOf(m.listCalls.at(-1) ?? new URLSearchParams()))
+    .toMatchObject({ overdue: "true", sort: "updated_at" });
 });
 
 test("K478-UI-012 速く 2 つ押す：先に押した札（期限切れ）の答えが後から届いても描かない。後に押した札（今日まで）の答えの行だけが残る", async ({
@@ -304,7 +308,7 @@ test("K478-UI-013 キーボード：札に焦点を置いて Space で押せ、�
   await expect(card(page, "期限切れ")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Enter");
   await expect(card(page, "期限切れ")).toHaveAttribute("aria-pressed", "false");
-  expect(m.listCalls).toHaveLength(3);
+  await expect.poll(() => m.listCalls).toHaveLength(3);
   await settingsBtn(page).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "自分に関わるものの見え方", exact: true })).toBeVisible();
@@ -339,7 +343,7 @@ test("K478-UI-014 自分に関わるものの見え方：「上の数字」の�
   await expect(cards(page).getByRole("button")).toHaveCount(4);
   await expect(side(page).getByRole("heading", { name: "最近のお知らせ", exact: true })).toBeVisible();
   expect(writes.n).toBe(0);
-  expect(m.listCalls.length).toBeGreaterThanOrEqual(calls);
+  await expect.poll(() => m.listCalls.length).toBeGreaterThanOrEqual(calls);
   expect(await page.evaluate((k) => window.localStorage.getItem(k), MINE_KEY)).not.toBeNull();
 });
 
@@ -381,28 +385,28 @@ test("K478-UI-016 一覧のかんたん：状態の札（作業中・完了以�
     .getByRole("group", { name: "状態", exact: true })
     .getByRole("button", { name: "作業中", exact: true })
     .click();
-  await expect.poll(() => lastQuery(m)).toMatchObject({ view: "all", stage_id: STAGE_DOING });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ view: "all", stage_id: STAGE_DOING });
   await b
     .getByRole("group", { name: "状態", exact: true })
     .getByRole("button", { name: "完了以外", exact: true })
     .click();
-  await expect.poll(() => lastQuery(m)).toMatchObject({ done: "false" });
-  await expect.poll(() => lastQuery(m)["stage_id"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ done: "false" });
+  await expect.poll(() => lastQueryCalls(m)["stage_id"]).toBeUndefined();
   await b
     .getByRole("group", { name: "親子", exact: true })
     .getByRole("button", { name: "親だけ", exact: true })
     .click();
-  await expect.poll(() => lastQuery(m)).toMatchObject({ done: "false", parent: "none" });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ done: "false", parent: "none" });
   await b
     .getByRole("group", { name: "親子", exact: true })
     .getByRole("button", { name: "子だけ", exact: true })
     .click();
-  await expect.poll(() => lastQuery(m)).toMatchObject({ parent: "any" });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ parent: "any" });
   await b.getByRole("combobox", { name: "担当者", exact: true }).selectOption({ label: "鈴木" });
   await b.getByRole("combobox", { name: "種別", exact: true }).selectOption({ label: "QA" });
   await b.getByRole("combobox", { name: "AI に任せている", exact: true }).selectOption({ label: "任せている" });
   await expect
-    .poll(() => lastQuery(m))
+    .poll(() => lastQueryCalls(m))
     .toMatchObject({
       done: "false",
       parent: "any",
@@ -414,10 +418,10 @@ test("K478-UI-016 一覧のかんたん：状態の札（作業中・完了以�
     .getByRole("group", { name: "状態", exact: true })
     .getByRole("button", { name: "すべて", exact: true })
     .click();
-  await expect.poll(() => lastQuery(m)["done"]).toBeUndefined();
-  expect(m.reads.members).toBeLessThanOrEqual(1);
-  expect(m.reads.stages).toBeLessThanOrEqual(1);
-  expect(m.reads.kinds).toBeLessThanOrEqual(1);
+  await expect.poll(() => lastQueryCalls(m)["done"]).toBeUndefined();
+  await expect.poll(() => m.reads.members).toBeLessThanOrEqual(1);
+  await expect.poll(() => m.reads.stages).toBeLessThanOrEqual(1);
+  await expect.poll(() => m.reads.kinds).toBeLessThanOrEqual(1);
 });
 
 test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せない形のまま（口に絞りの欄が無い）。言葉の欄（題名か番号）は前からのとおり打ち終わってから 1 回だけ口を呼び、状態の札と重なる", async ({
@@ -441,7 +445,7 @@ test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せな�
     .getByRole("textbox", { name: "題名か番号で絞る", exact: true })
     .pressSequentially("EG-102", { delay: 30 });
   await expect.poll(() => m.listCalls.length).toBe(calls + 1);
-  await expect.poll(() => lastQuery(m)).toMatchObject({ q: "EG-102", done: "false" });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ q: "EG-102", done: "false" });
 });
 
 test("K478-UI-018 「詳しく」を押すと「条件を組む」が開き、「かんたんに戻す」で閉じる。条件を足して「この条件で見る」を押すと口に条件の欄が飛ぶ。「いま N 件」は出さない（口が総数を返さない）", async ({
@@ -461,7 +465,7 @@ test("K478-UI-018 「詳しく」を押すと「条件を組む」が開き、�
   const calls = m.listCalls.length;
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
   await expect.poll(() => m.listCalls.length).toBe(calls + 1);
-  await expect.poll(() => lastQuery(m)).toMatchObject({ view: "all", assignee_id: SUZUKI });
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ view: "all", assignee_id: SUZUKI });
   await builder(page).getByRole("button", { name: "かんたんに戻す", exact: true }).click();
   await expect(builder(page)).toHaveCount(0);
 });
@@ -486,12 +490,12 @@ test("K478-UI-019 条件の期限：「今週」を選ぶと due_from＝今週�
   await list().nth(2).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "QA" });
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
   const week = weekOf(todayJst());
-  await expect.poll(() => lastQuery(m)["kind_id"]).toBe(KIND_QA);
-  await expect.poll(() => lastQuery(m)).toMatchObject({ due_from: week.from, due_to: week.to, done: "false" });
+  await expect.poll(() => lastQueryCalls(m)["kind_id"]).toBe(KIND_QA);
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ due_from: week.from, due_to: week.to, done: "false" });
   await list().nth(2).getByRole("button", { name: "外す：種別", exact: true }).click();
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
-  await expect.poll(() => lastQuery(m)["kind_id"]).toBeUndefined();
-  await expect.poll(() => lastQuery(m)).toMatchObject({ due_from: week.from, done: "false" });
+  await expect.poll(() => lastQueryCalls(m)["kind_id"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)).toMatchObject({ due_from: week.from, done: "false" });
 });
 
 test("K478-UI-020 条件の誤り：期限を「範囲」にして始めが終わりより後なら、欄の下に「期限の始めは終わりより前にしてください」・口は呼ばない。値を選んでいない条件は「値を選んでください」で、押しても口は呼ばない", async ({
@@ -513,7 +517,7 @@ test("K478-UI-020 条件の誤り：期限を「範囲」にして始めが終�
   await row.getByLabel("まで", { exact: true }).fill("2026-12-01");
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
   await expect(row.getByText("期限の始めは終わりより前にしてください", { exact: true })).toBeVisible();
-  expect(m.listCalls.length).toBe(calls);
+  await expect.poll(() => m.listCalls.length).toBe(calls);
 });
 
 test("K478-UI-021 条件を組むの押せない物：「まとまり」を足す・「ことばで探す」の「条件にする」・項目の「分類」は押せない形（口が AND だけ・分類の欄が無い）。押しても口を呼ばず、条件の行は増えない", async ({
@@ -564,7 +568,7 @@ test("K478-UI-022 一覧の表示設定（箱の名前は前からの「一覧�
   const sel = dlg.getByRole("combobox", { name: "並べ方", exact: true });
   await expect(sel).toHaveValue("updated_at");
   await sel.selectOption({ label: "期限の近い順" });
-  await expect.poll(() => lastQuery(m)["sort"]).toBe("due_on");
+  await expect.poll(() => lastQueryCalls(m)["sort"]).toBe("due_on");
   for (const t of ["親子", "状態", "担当", "なし"]) {
     const it = dlg
       .getByRole("group", { name: "まとめる", exact: true })
@@ -587,20 +591,20 @@ test("K478-UI-026 並びの既定の字：自分に関わるものは「期限�
   await open(page, "/tickets");
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(sortBtn(page)).toHaveText(/^並び：期限の近い順/);
-  expect(queryOf(m.listCalls[0]!)["sort"]).toBeUndefined();
+  await expect.poll(() => queryOf(m.listCalls[0] ?? new URLSearchParams())["sort"]).toBeUndefined();
   await sortBtn(page).click();
   await page.getByRole("menuitem", { name: "更新が新しい順", exact: true }).click();
-  await expect.poll(() => lastQuery(m)["sort"]).toBe("updated_at");
+  await expect.poll(() => lastQueryCalls(m)["sort"]).toBe("updated_at");
   await sortBtn(page).click();
   await page.getByRole("menuitem", { name: "期限の近い順", exact: true }).click();
   await expect(sortBtn(page)).toHaveText(/^並び：期限の近い順/);
-  await expect.poll(() => lastQuery(m)["sort"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m)["sort"]).toBeUndefined();
   await expect(page).not.toHaveURL(/sort=/);
   const p2 = await page.context().newPage();
   const m2 = await mockMine(p2);
   await open(p2, "/tickets?view=all");
   await expect(rowsOf(p2)).toHaveCount(3);
-  expect(queryOf(m2.listCalls[0]!)["sort"]).toBeUndefined();
+  await expect.poll(() => queryOf(m2.listCalls[0] ?? new URLSearchParams())["sort"]).toBeUndefined();
   await settingsBtn(p2).click();
   const sel = p2.getByRole("dialog", { name: "一覧の見え方", exact: true }).getByRole("combobox", {
     name: "並べ方",
@@ -608,10 +612,10 @@ test("K478-UI-026 並びの既定の字：自分に関わるものは「期限�
   });
   await expect(sel).toHaveValue("updated_at");
   await sel.selectOption({ label: "期限の近い順" });
-  await expect.poll(() => lastQuery(m2)["sort"]).toBe("due_on");
-  await expect(p2).toHaveURL(/[?&]sort=due_on(&|$)/);
+  await expect.poll(() => lastQueryCalls(m2)["sort"]).toBe("due_on");
+  await expectArrived(p2, /[?&]sort=due_on(&|$)/);
   await sel.selectOption({ label: "更新が新しい順" });
-  await expect.poll(() => lastQuery(m2)["sort"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m2)["sort"]).toBeUndefined();
   await expect(p2).not.toHaveURL(/sort=/);
 });
 
@@ -621,14 +625,16 @@ test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの�
   const m = await mockMine(page);
   await open(page, `/tickets?view=all&assignee_id=${SUZUKI}&kind_id=${KIND_QA}&done=false&parent=none&delegated=true`);
   await expect(rowsOf(page)).toHaveCount(3);
-  expect(queryOf(m.listCalls[0]!)).toMatchObject({
-    view: "all",
-    assignee_id: SUZUKI,
-    kind_id: KIND_QA,
-    done: "false",
-    parent: "none",
-    delegated: "true",
-  });
+  await expect
+    .poll(() => queryOf(m.listCalls[0] ?? new URLSearchParams()))
+    .toMatchObject({
+      view: "all",
+      assignee_id: SUZUKI,
+      kind_id: KIND_QA,
+      done: "false",
+      parent: "none",
+      delegated: "true",
+    });
   const b = box(page);
   await expect(b.getByRole("combobox", { name: "担当者", exact: true })).toHaveValue(SUZUKI);
   await expect(b.getByRole("combobox", { name: "種別", exact: true })).toHaveValue(KIND_QA);
@@ -643,12 +649,14 @@ test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの�
   const m2 = await mockMine(p2);
   await open(p2, `/tickets?view=all&stage_id=${STAGE_DOING}`);
   await expect(rowsOf(p2)).toHaveCount(3);
-  expect(queryOf(m2.listCalls[0]!)).toMatchObject({ view: "all", stage_id: STAGE_DOING });
+  await expect
+    .poll(() => queryOf(m2.listCalls[0] ?? new URLSearchParams()))
+    .toMatchObject({ view: "all", stage_id: STAGE_DOING });
   const states = box(p2).getByRole("group", { name: "状態", exact: true });
   await expect(states.locator('[aria-pressed="true"]')).toHaveCount(0);
   expect(m2.reads.stages).toBe(0);
   await states.getByRole("button", { name: "すべて", exact: true }).click();
-  await expect.poll(() => lastQuery(m2)["stage_id"]).toBeUndefined();
+  await expect.poll(() => lastQueryCalls(m2)["stage_id"]).toBeUndefined();
   expect(m2.reads.stages).toBe(0);
 });
 
@@ -705,7 +713,7 @@ test("K478-UI-024 絞るのは読むだけ：札・絞りの札・並び・条�
   const writes = countWrites(page);
   await open(page, "/tickets");
   await expect(rowsOf(page)).toHaveCount(3);
-  expect(m.listCalls).toHaveLength(1);
+  await expect.poll(() => m.listCalls).toHaveLength(1);
   expect(m.reads.stages, "段の口は開いたときには読まない（状態の札を押したとき 1 回だけ）").toBe(0);
   await card(page, "期限切れ").click();
   await expect.poll(() => m.listCalls.length).toBe(2);
@@ -714,10 +722,12 @@ test("K478-UI-024 絞るのは読むだけ：札・絞りの札・並び・条�
   await sortBtn(page).click();
   await page.getByRole("menuitem", { name: "作った順", exact: true }).click();
   await expect.poll(() => m.listCalls.length).toBe(4);
-  const keys = m.listCalls.map((q) => q.toString());
-  expect(new Set(keys).size, "同じ問い合わせを二重に読んでいない").toBe(keys.length);
+  await expect
+    .poll(() => new Set(m.listCalls.map((q) => q.toString())).size, "同じ問い合わせを二重に読んでいない")
+    .toBe(m.listCalls.length);
+
   expect(writes.n).toBe(0);
-  expect(m.reads.members).toBeLessThanOrEqual(1);
+  await expect.poll(() => m.reads.members).toBeLessThanOrEqual(1);
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7）
@@ -841,9 +851,9 @@ test("K478-UI-028 「もっと見る」の続きの鍵が読めない（口が 4
   await more.click();
   await expect(page.getByText("一覧の続きを読めませんでした。最初から読み直してください")).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(3);
-  expect(m.listCalls).toHaveLength(3);
-  expect(queryOf(m.listCalls[1]!)["cursor"]).toBe("QUJD");
-  expect(queryOf(m.listCalls[2]!)["cursor"]).toBeUndefined();
+  await expect.poll(() => m.listCalls).toHaveLength(3);
+  await expect.poll(() => queryOf(m.listCalls[1] ?? new URLSearchParams())["cursor"]).toBe("QUJD");
+  await expect.poll(() => queryOf(m.listCalls[2] ?? new URLSearchParams())["cursor"]).toBeUndefined();
   await expect(more).toBeEnabled();
   await more.click();
   await expect(rowsOf(page)).toHaveCount(4);
