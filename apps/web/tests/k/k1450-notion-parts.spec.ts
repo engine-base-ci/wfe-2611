@@ -1,4 +1,4 @@
-// K-1450「v1.0.4 の部品：チケットの詳細を Notion の頁の作法にした下絵の部品（features/F4/doc/notion）と、下絵の置き場 /dev/mock/v104-notion（14 状態）と、
+// K-1450「v1.0.4 の部品：チケットの詳細を Notion の頁の作法にした下絵の部品（features/F4/doc/notion）と、下絵の置き場 /dev/mock/v104-notion（15 状態）と、
 //   本文の見本（features/F4/doc の views.tsx・doc.css）を本線に入れ、部品の生の値を正本のトークンに足す」の試験（実 Chrome と、ファイルを読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/v104-notion。部品は口を呼ばない。開いた形（「/」の小窓・浮く帯・ホバー・属性を開いた）は置き場が props で渡す。
 //   画面に出す字と並びは下絵が正（d/v104-detail-mock の写し .ticket-flow/out/v1.0.4/flow/shots/v104-notion-*）。
@@ -30,6 +30,7 @@ const OWNER: Readonly<Record<string, string>> = {
   "v104-notion-prop-stage": "K-1455",
   "v104-notion-prop-due": "K-1455",
   "v104-notion-create": "K-1460",
+  "v104-notion-move-children": "K-1499",
 };
 const TITLE = "セイコー商事の 11 月分の請求書を送る";
 const PROPS = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "節目", "グループ", "PJコード"];
@@ -120,7 +121,7 @@ const handleOf = (row: Locator): Locator => row.locator(":scope > .k-nblock-hand
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K1450-MK-001 状態の並びは 14 件で、持ち主は v1.0.4 の CS-E の葉（ticket と leaf は同じ K-番号・重なり 0・screen は tickets）", () => {
+test("K1450-MK-001 状態の並びは 15 件で、持ち主は v1.0.4 の CS-E の葉（ticket と leaf は同じ K-番号・重なり 0・screen は tickets）", () => {
   const src = readFileSync(join(MOCK, "mocks.tsx"), "utf8");
   const arr = /export const MOCKS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(src)?.[1] ?? "";
   const rows = [
@@ -176,7 +177,7 @@ test("K1450-MK-003 本文の見本の画像は請求書の写し：views.tsx の
 
 // ---- 描ける・はみ出さない ----
 
-test("K1450-UI-001 14 状態を幅 375・768・1440 で開く：どれも描け、横溢れ 0、口は 0 回", async ({ page }) => {
+test("K1450-UI-001 15 状態を幅 375・768・1440 で開く：どれも描け、横溢れ 0、口は 0 回", async ({ page }) => {
   test.setTimeout(150_000);
   const calls = await guard(page);
   const bad: string[] = [];

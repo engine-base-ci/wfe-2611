@@ -2,7 +2,7 @@
 //   決める人の答え（answer=2914417f515d・answer=391710f74fb2・D-128.214）：子のあるチケットの属性「グループ」でほかのグループを選ぶと小窓を出す。
 //     題「子のチケットが N 件あります。どう移しますか？」（N は詳細の child_count）・選べるもの「子も一緒に移す」「このチケットだけ移す」「やめる」。子が無ければ小窓を出さずに移す。
 //   小窓は共通の Confirm（components/k/dialog.tsx・tone primary・主ボタン「移す」）に、共通の RadioGroup（components/k/choice.tsx・見出し「移し方」・初めはどれも選ばない）を入れる。
-//     選ぶまで「移す」は押せない。下絵は描かない（字と形は答えのとおり・見た目は人が確かめる行 UI-009）。
+//     選ぶまで「移す」は押せない。正の絵は置き場 /dev/mock/v104-notion の v104-notion-move-children（見た目は人が確かめる行 UI-009）。
 //   送る体：一緒に移す { scope_id, with_children: true }・このチケットだけ { scope_id }（with_children を付けない）。断りは知らせに正本の文（E-TKT-005 は件数を出さない）。
 //   口は網の手前で差し替える（tests/k/notion-detail-mock.ts・K-1454）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
