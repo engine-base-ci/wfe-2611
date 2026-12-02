@@ -185,7 +185,7 @@ test("K1442-UI-006 「私が担当」：押すと担当者の欄が本人（高�
   await expect.poll(() => m.creates[0]?.assignee_member_id).toBe(PEOPLE[0].id);
 });
 
-test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマスタの 7 つ（本物の既定の並び：未着手・作業中・保留・確認中・承認待ち・実行中・完了）を色の札で並べ、既定はマスタの先頭（未着手）。作るときに選べない段（保留・確認中・承認待ち・実行中・完了）は押せない形（aria-disabled）。作業中を選んで作ると、作る口の stage_id は作業中の id（K-1488）", async ({
+test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマスタの 7 つ（本物の既定の並び：未着手・作業中・保留・確認中・承認待ち・実行中・完了）を色の札で並べ、既定はマスタの先頭（未着手）。作るときに選べない段（保留・確認中・承認待ち・実行中・完了）は押せない形（aria-disabled）。作業中を選んで作ると、作る口の stage_id は作業中の id（K-1488・送るのは人が選んだ段だけ。触らないときは UI-013）", async ({
   page,
 }) => {
   const m = await openV104Create(page);
@@ -229,13 +229,17 @@ test("K1442-UI-008 節目（下絵 create-milestone-open）：会社の節目 3 
   await expect.poll(() => m.creates[0]?.milestone_id).toBe(MILESTONES[1].id);
 });
 
-test("K1442-UI-013 節目を選ばずに作る・会社に節目が 0 件：節目を選ばなければ作る口の体に milestone_id は無い。節目が 0 件の会社（下絵 create-milestone-empty）では、節目の欄を開くと項目 0・空の知らせ「節目がありません」・一覧の足に「節目を作る」が出て、作るのは止まらない", async ({
+test("K1442-UI-013 状態と節目に触らずに作る・会社に節目が 0 件：状態にも節目にも触らなければ、作る口の体に stage_id も milestone_id も無い（送るのは人が選んだ段と節目だけ・D-128.213）。節目が 0 件の会社（下絵 create-milestone-empty）では、節目の欄を開くと項目 0・空の知らせ「節目がありません」・一覧の足に「節目を作る」が出て、作るのは止まらない", async ({
   page,
 }) => {
   const m = await openV104Create(page);
   await fillMin(page);
   await make(page).click();
-  await expect.poll(() => (m.creates[0] ? Object.keys(m.creates[0]).includes("milestone_id") : null)).toBe(false);
+  await expect
+    .poll(() =>
+      m.creates[0] ? Object.keys(m.creates[0]).filter((k) => k === "stage_id" || k === "milestone_id") : null,
+    )
+    .toEqual([]);
   await page.unrouteAll({ behavior: "ignoreErrors" });
   const m2 = await openV104Create(page, 1440, {}, 2, []);
   await pick(page, "節目").click();
