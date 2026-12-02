@@ -3,7 +3,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ov import *
 MAIN = open(P + "Main.dc.html", encoding="utf-8").read()
 i0 = MAIN.index("<div data-shell"); i1 = MAIN.index("</x-dc>")
-LOGO = '<div style="display: flex; align-items: center; gap: 10px; justify-content: center"><span style="width: 36px; height: 36px; border-radius: 10px; background: #22345C; color: #FFFFFF; display: grid; place-items: center; font-weight: 700; font-size: 18px">K</span><b style="font-size: 20px; letter-spacing: .02em">Kaname</b></div>'
+LOCKUP = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "logo", "kit", "lockup-horizontal.svg"), encoding="utf-8").read()  # 積み石の名前入り（K-1335 の作り手の物・形を写さず読む）
+LOGO = ('<div style="display: flex; align-items: center; justify-content: center">'
+  + re.sub(r"^\s*<\?xml[^>]*>\s*", "", LOCKUP).strip().replace("<svg ", '<svg height="28" role="img" aria-label="Kaname" style="display: block; height: 28px; width: auto" ', 1) + "</div>")  # 高さ 28（正本の brand-logo）
 def authpage(name, title, inner, w=420):
     page = ('<div data-shell style="min-height: 100vh; background: #F2F4F7; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; box-sizing: border-box; gap: 18px">'
       + LOGO + '<div style="width: 100%%; max-width: %dpx; background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 14px; padding: 26px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">' % w + inner + '</div>'
