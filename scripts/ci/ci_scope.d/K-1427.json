@@ -1,0 +1,21 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/items/items-table.tsx",
+    "apps/web/features/F4/items/field-values.ts",
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/features/F4/create-ticket/draft-shape.ts",
+    "apps/web/features/F4/create-ticket/create-errors.ts",
+    "apps/web/features/F4/create-ticket/detail-panel.tsx",
+    "apps/web/features/F4/create-ticket/detail-types.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1427-priority-pick.spec.ts",
+    "apps/web/tests/k/k569-items.spec.ts",
+    "apps/web/tests/k/k442-create-body.spec.ts",
+    "apps/web/tests/k/k226-ticket-detail.spec.ts"
+   ]
+  }
+ ]
+}

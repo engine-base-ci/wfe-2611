@@ -116,7 +116,10 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
     specs.every((s) => s.checked_at === null && s.source === "manual"),
     "チェック無し・人が足した行",
   ).toBe(true);
-  expect(await changeRowsOf(id), "作ったときは更新の行を足さない").toHaveLength(0);
+  expect(
+    await changeRowsOf(id),
+    "作ったときは作成の行（K-1465・changeRowsOf が数えない）のほかに更新の行を足さない",
+  ).toHaveLength(0);
   // 作った詳細：本文・項目・確認項目
   await expect(readBody(page)).toContainText(WRITTEN);
   await expect(editBtn(page, "先方の担当者名")).toHaveText("経理の山田さん");

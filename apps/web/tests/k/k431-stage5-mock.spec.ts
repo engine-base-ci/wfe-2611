@@ -38,6 +38,7 @@ const V2_OWNER: Record<string, string> = {
   "f4v2-specs": "K-450",
   "f4v2-spec-add": "K-450",
   "f4v2-detail-thread": "K-574",
+  "f4v2-detail-thread-auto": "K-1468", // v1.0.4：AI・自動の処理・足した欄の更新の行
   "f4v2-complete": "K-572",
   "f4v2-nospecs": "K-573",
   "f4v2-versions": "K-449",

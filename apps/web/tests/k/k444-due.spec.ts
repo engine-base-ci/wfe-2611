@@ -7,7 +7,7 @@
 //   今日は日本時間の日付で、小窓を開くたびに数える。期限は日付だけ（時刻の行は押せない形）・過去は選べない。
 //   固定の待ちは使わない（要素と答えを待つ）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ME, SCOPE, TASK, loaded, mockCreate, openCreate, overflowX, settledDetail } from "./create-mock";
+import { ME, SCOPE, TASK, loaded, mockCreate, openDraft, overflowX, settledDetail } from "./create-mock";
 import { DUE_PAIRS, errReply, msgOf } from "./due-create-mock";
 import { countWrites } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -37,18 +37,20 @@ const ok0 = (d: Locator, text: string) => d.getByRole("button", { name: text, ex
 const cancel = (d: Locator) => d.getByRole("button", { name: "やめる", exact: true });
 const makeBtn = (p: Page) => p.getByRole("button", { name: "作る", exact: true });
 
+/** 作る面を下書きから開く（K-1470：続きは /tickets?new=1&draft=<id> で開いたときだけ。期限以外の必須を下書きの値で埋めておく準備） */
+const DRAFT_ID = "0193c5a0-0000-7000-8000-00000000c4d1";
 async function createWith(page: Page, over: Record<string, unknown> = {}, o: { now?: string; width?: number } = {}) {
   await page.clock.setFixedTime(o.now ?? NOW);
   const m = await mockCreate(page, {
     drafts: [
       {
-        draft_id: "0193c5a0-0000-7000-8000-00000000c4d1",
+        draft_id: DRAFT_ID,
         body: { ...BODY, ...over },
         saved_at: "2026-11-16T01:42:00Z",
       },
     ],
   });
-  await openCreate(page, o.width ?? 1440);
+  await openDraft(page, DRAFT_ID, o.width ?? 1440);
   await loaded(page);
   return m;
 }
@@ -151,10 +153,8 @@ test("K444-UI-006 入力：12/01 を選んで「12/01 にする」を押すと�
   await ok0(d, "12/01 にする").click();
   await expect(dlgC(page)).toHaveCount(0);
   await expect(dueBox(page)).toHaveValue("2026-12-01");
-  // 決めた期限は下書きに残る（書きかけで戻っても続きから）
-  await expect
-    .poll(() => m.draftSaves.some((b) => (b["body"] as Record<string, unknown>)["due_on"] === "2026-12-01"))
-    .toBe(true);
+  // 書いている間は下書きに残さない（K-1470・D-128.180）
+  expect(m.draftSaves).toEqual([]);
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   await expect.poll(() => m.creates[0]?.["due_on"]).toBe("2026-12-01");
@@ -315,7 +315,7 @@ test("K444-UI-014 入力：期限の欄に 2026-12-01 と直に打つと口へ�
   await dueBox(page).fill("2026-12-01");
   await expect(dueBox(page)).toHaveValue("2026-12-01");
   await expect(dlgC(page)).toHaveCount(0);
-  await expect.poll(() => JSON.stringify(m.draftSaves.at(-1) ?? {})).toContain("2026-12-01");
+  expect(m.draftSaves, "書いている間は下書きに残さない（K-1470）").toEqual([]);
   await dueBox(page).fill("");
   await dueBtn(page).click();
   await day(dlgC(page), "11月24日（火）").click();

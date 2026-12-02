@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { mockPriorities } from "./priorities-mock";
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
@@ -271,6 +272,8 @@ export async function mockFields(
     } else if (method !== "GET") m.writes.push(`${method} ${p}`);
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
+  // v1.0.4 K-1427：優先度の選ぶ欄は会社の優先度のマスタ（listTicketPriorities）を読む。既定の 高・中・低 で答える（後に足した差し替えが先に効く）
+  await mockPriorities(page);
   return m;
 }
 

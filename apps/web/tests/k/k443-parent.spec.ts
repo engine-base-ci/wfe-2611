@@ -10,7 +10,7 @@
 //   固定の待ちは使わない（要素と答えを待つ・二度押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { TICKET } from "../features/F5/approve-complete.harness";
-import { ME, MATE, SCOPE, TASK, loaded, mockCreate, openCreate, overflowX, settledDetail } from "./create-mock";
+import { ME, MATE, SCOPE, TASK, loaded, mockCreate, openDraft, overflowX, settledDetail } from "./create-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
   J150,
@@ -27,6 +27,7 @@ import {
   type ListState,
 } from "./parent-mock";
 import { expectDisabled } from "../_lib/hydrated";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -73,12 +74,14 @@ const panelRow = (p: Page) =>
     .locator('aside[aria-label="チケットのパネル"] .k-detail-field')
     .filter({ has: p.locator("dt", { hasText: /^親$/ }) });
 
+/** 作る面を下書きから開く（K-1470：続きは /tickets?new=1&draft=<id> で開いたときだけ。下書きの値で開くための準備） */
+const DRAFT_ID = "0193c5a0-0000-7000-8000-00000000c4d0";
 async function createWith(page: Page, body: Record<string, unknown> = {}, width = 1440, prep?: (l: ListState) => void) {
   await page.clock.setFixedTime(NOW);
   const m = await mockCreate(page, {
     drafts: [
       {
-        draft_id: "0193c5a0-0000-7000-8000-00000000c4d0",
+        draft_id: DRAFT_ID,
         body: { ...DRAFT_BODY, ...body },
         saved_at: "2026-11-16T01:42:00Z",
       },
@@ -86,7 +89,7 @@ async function createWith(page: Page, body: Record<string, unknown> = {}, width 
   });
   const l = await routeParents(page);
   prep?.(l);
-  await openCreate(page, width);
+  await openDraft(page, DRAFT_ID, width);
   await loaded(page);
   return { m, l };
 }
@@ -351,7 +354,7 @@ test("K443-UI-012 入口：キーボードで開き（Enter）、探す欄に焦
   expect(l.calls).toEqual([]);
 });
 
-test("K443-UI-013 入口：下書きから戻した親は番号と題名の札で 2 か所に出る（候補の詳細を 1 回だけ読む）。決めた親は下書きに残り、再読み込みで札に戻る", async ({
+test("K443-UI-013 入口：下書きから戻した親は番号と題名の札で 2 か所に出る（候補の詳細を 1 回だけ読む）。決めた親は「下書きのまま閉じる」で下書きに残り、下書きから開き直すと札に戻る（K-1470 で替えた：自動では残さない）", async ({
   page,
 }) => {
   const { m, l } = await createWith(page, { parent_ticket_id: J150.id });
@@ -363,10 +366,12 @@ test("K443-UI-013 入口：下書きから戻した親は番号と題名の札�
   await pick(page, /EG-124/).click();
   await decide(page).click();
   await expect(chip(page)).toContainText(CHIP);
+  await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
+  await expectArrived(page, /\/tickets$/);
   await expect
-    .poll(() => m.draftSaves.some((b) => (b["body"] as Record<string, unknown>)["parent_ticket_id"] === R124.id))
-    .toBe(true);
-  await page.reload();
+    .poll(() => m.draftSaves.map((b) => [b["draft_id"], (b["body"] as Record<string, unknown>)["parent_ticket_id"]]))
+    .toEqual([[DRAFT_ID, R124.id]]);
+  await openDraft(page, DRAFT_ID);
   await loaded(page);
   await expect(chip(page)).toContainText(CHIP);
 });

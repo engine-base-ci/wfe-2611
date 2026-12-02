@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1470-draft.test.ts": "試験の中で features/F4/create-ticket/draft を動的 import する（vi.stubGlobal と口の差し替えの後に読むため・K-1470）。ファイルは読まない"
+ }
+}

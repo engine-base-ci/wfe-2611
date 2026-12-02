@@ -93,8 +93,8 @@ async function patchAs(page: Page, token: string, path: string, body: Record<str
   );
 }
 const messages = (ticketId: string) =>
-  admin<{ kind: string; body: string | null; mentions: string[]; author: string | null }>(
-    `select kind, body, mentions::text[] as mentions, author_member_id as author from ticket_messages
+  admin<{ kind: string; body: string | null; mentions: string[]; author: string | null; field: string | null }>(
+    `select kind, body, mentions::text[] as mentions, author_member_id as author, changes->0->>'field' as field from ticket_messages
       where ticket_id = $1 and deleted_at is null order by created_at, id`,
     [ticketId],
   );
@@ -143,7 +143,8 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     await stageItem(page, "doing").click();
     await expect(stagePart(page)).toHaveText("作業中");
     expect((await ticketState(t)).stage).toBe("doing");
-    expect((await messages(t)).filter((x) => x.kind === "change")).toHaveLength(1);
+    // K-1465：口で作ったチケットには作成の行（欄 created）が 1 つある。段の行だけを数える
+    expect((await messages(t)).filter((x) => x.kind === "change" && x.field !== "created")).toHaveLength(1);
     await openTalk(page);
     await expect(panel(page)).toContainText(MSG.stageLine);
   });

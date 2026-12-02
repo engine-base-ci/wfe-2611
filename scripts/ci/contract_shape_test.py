@@ -104,7 +104,7 @@ VALUE_RANGES: dict[str, dict[str, dict]] = {
         "title": {"pattern": "\\S", "maxLength": 200},                                  # TITLE_MAX（前後の空白を落として空は 422・生の字で 200 字まで・NFKC で整えない・K-437）
         "due_on": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date"},         # 日付の形・暦に在る日（K-437）。今日より前は 409 E-VAL-012（時刻で決まる）
         "start_on": {"anyOf": [{"maxLength": 0}, {"format": "date"}]},                    # 空は「無し」・暦に在る日（K-437・0000-00-00 を口が断るので format: date）
-        "priority": {"enum": ["", "mid", "high"]},                                       # :47〜48（空は中）
+        "priority": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9-]*$"},      # 空は既定（中）。値は会社の優先度のマスタの key（在るかは口が見る 422・v1.0.4 K-1424）
         "estimate_minutes": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 100000},
                                        {"type": "string", "pattern": "^(?:0*(?:[0-9]{1,5}|100000))?$"}], "nullable": True},   # :52〜61
         "notify_member_ids": {"maxItems": 20},                                           # :75〜81
