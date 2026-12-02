@@ -63355,7 +63355,7 @@
     "外に影響する手順": "- なし — 試験のファイルの環境の値だけ",
     "テスト仕様と確認の結果": "`scripts/ci/k1362_run_attempt_env_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1362-CI-001 | 守り | 本物の木（scripts の *_test.py・100 本以上） | GITHUB_RUN_ID を辞書で入れる行のうち、同じ行で GITHUB_RUN_ATTEMPT を入れない行が 0。読んだファイルが 100 本より少なければ赤 |\n| K1362-CI-002 | 入力 | 字の検査の 5 つの形 | 片方だけの子の env と片方だけの辞書（1・5 行目）を拾い、両方の patch.dict・os.environ.get の読み・注釈は拾わない |\n| K1362-CI-003 | 時間の流れ | 親の環境が流し直しの回（GITHUB_RUN_ID=4242・GITHUB_RUN_ATTEMPT=2） | K1304-CI-004 を子プロセスで流して終わりの値 0・OK（印は試験が固めた 9-1-） |",
     "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/g65.d/K-1362.txt scripts/ci/ci_scope.d/K-1362.json  → 0 件\n```\n\n- scripts/ci/k1304_web_shards_test.py: 替える — 上の 3 か所（K1304-CI-004 の環境の固め方だけ。期待は替えない）。carry: で運ぶ\n- scripts/ci/k1370_web_report_junit_test.py: 替える — 76・103 行に GITHUB_RUN_ATTEMPT を足す（本線の取り込みで来た K-1370 の試験。環境の固め方だけ・期待は替えない）。carry: で運ぶ",
-    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K1304-CI-004」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。直し方は followups の案のうち「env から外し 1 を渡す」の両方（外すだけだと子の既定 '1' に頼る・渡すだけだと写しの外の読みに漏れる）"
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K1304-CI-004」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。直し方は followups の案のうち「env から外し 1 を渡す」の両方（外すだけだと子の既定 '1' に頼る・渡すだけだと写しの外の読みに漏れる）\n- 2026-12-02 PM の決め（案 A）：K1362-CI-003 の頭に k1304 と同じ前の確かめ（apps/web/node_modules/.bin/playwright が在るか・K1304_PW）を 1 行足す。切る段の写しの木でも cut_check が部品を入れ、Playwright の入った木で流れる。期待は替えない"
    },
    "file": "11_tickets/K-1362.md"
   },
@@ -64180,66 +64180,6 @@
     "決定ログ": "- 2026-11-30 切る段（段 v1.0.3）：PM の依頼（番号 K-1372 は PM の割り当て）で、K-1336-R2.md の指摘 4 の中身（作り手の LOGO を積み石の 28px に・20 枚を描き直す・y_from 21 個を外す・depends_on K-1335・K-1336）を切った"
    },
    "file": "11_tickets/K-1372.md"
-  },
-  {
-   "id": "K-1373",
-   "title": "【v1.0.3・改善】切る段の範囲の検査（cut.scope_cmd＝cut_check.py scope）が、段の全部の CI まで気づかれなかった頭の欄の誤り 3 つ（画面のコードを持つのに正のモックが無い・無い画面と口と関門・repo を読む試験を CI の範囲の地図に載せる用意が無い）を見ていない。切った時点で止める",
-   "kind": "タスク",
-   "fix_kind": "改善",
-   "answer": "",
-   "stage": "未着手",
-   "parent": "K-1",
-   "milestone": "v1.0.3",
-   "area": "CI",
-   "assignee": "実装",
-   "due": "2026-12-01",
-   "estimate_hours": "0.9",
-   "estimate_basis": "実測なし・仮。head_problems を書く（canvas_field_gate の判定を 1 枚に当てる 15 分・KC5 の 3 つを 10 分・読む試験の地図の用意 15 分）・scope の終わりの値と出力 5 分・CI の結線 5 分・確かめ 5 分",
-   "decisions": [
-    "D-143.5",
-    "D-128.117",
-    "D-128.125",
-    "D-128.143"
-   ],
-   "split": "",
-   "choke_points": [],
-   "choke_none": "リポジトリの中の切る段の検査の道具と、その試験だけ。DB・外の口・秘密に触らない",
-   "tests": [
-    "scripts/ci/k1373_cut_scope_checks_test.py"
-   ],
-   "carry": [],
-   "depends_on": [
-    "K-1355"
-   ],
-   "acts": [],
-   "screens": [],
-   "apis": [],
-   "affects": [],
-   "ci_wide": [
-    "ci"
-   ],
-   "changes": [
-    "scripts/ci/cut_check.py",
-    "scripts/ci/g65.d/K-1373.txt",
-    "scripts/ci/ci_scope.d/K-1373.json"
-   ],
-   "flow": "CI を直す",
-   "sections": {
-    "目的": "ticket-flow の切る段は「頭の欄の検査を、切った時点で流す」と求める（SKILL.md「切る段」1）。Kaname の cut.scope_cmd（`python3 scripts/ci/cut_check.py scope`）は affects・ci_wide だけを出し、次の 3 つの誤りを見ていない。どれも段の全部の CI で初めて赤になり、切る段に戻った。切った時点（cut-review の前）で止める。\n\n1. 画面のコードを changes: に持つのに正のモック（canvas か mock）が無い：G68（canvas_field_gate）の赤が 4 段・5 回（K-1326・K-1316〜1319・K-1335〜1342・K-642/K-1309〜1314・K-1356）\n2. 無い画面・口・関門を screens・apis・choke_points に書く：coverage_gate の KC5\n3. repo のファイルを読む試験を CI の範囲の地図（ci_scope.json の reads_ok・data_links）に載せる用意が無い：K107-CS-032・K248-G57-002 の赤が 2 段で 7 本（v1.0.1 の 6 本・PM-choice の K-642）。touch_rules は apps/*/test/k*.test.ts だけを見るので、apps/web/tests の spec や apps/・packages/ の試験と src が repo を読む形を拾えない（CI の K107-CS-032 が見る範囲：apps/・packages/ の .ts・.tsx・.mjs）",
-    "何が起きたか": "- 不具合：上の 3 つは cut-review の機械の検査（登録先・範囲・前からの試験・試験の準備）のどれにも当たらず、作る段の後の段の全部の CI で赤になって書く段に戻る（.ticket-flow/followups.md 2026-11-29 夕方の 2 件「v1.0.2 に切る」）\n- 再現の手順\n  1. 画面のコード apps/web/features/F1/a.tsx を changes: に持ち、canvas も mock も無いチケットを切る\n  2. `python3 scripts/ci/cut_check.py scope --ticket <ID> --files apps/web/features/F1/a.tsx` → 0 で affects だけを出す（cut-review は通る）\n  3. 段の全部の CI の G68 で「正のモックが無い」の赤になり、書く段に戻る\n\n切る段の検査の口と、3 つの判定の持ち主を全部出した（K-1355 の版＝i/v1.0.2 d69e7bc80b）:\n\n```search\ngit grep -n \"def scope\\|def head_problems\" d69e7bc80b -- scripts/ci/cut_check.py  → 1 件\n```\n\n```search\ngit grep -n \"def applies\\|def has_positive\\|def canvas_problems\\|def mock_problems\" d69e7bc80b -- scripts/ci/canvas_field_gate.py  → 4 件\n```\n\n```search\ngit grep -n \"KC5\" d69e7bc80b -- scripts/tickets/coverage_gate.py  → 2 件\n```\n\n```search\ngit grep -n \"def unmapped_readers\\|READ_MARK =\" d69e7bc80b -- scripts/ci/ci_scope.py  → 2 件\n```\n\n- cut_check.py の scope は 1 つ。ここに 3 つを足す（head_problems を作り、scope が呼ぶ）\n- 正のモックの判定は canvas_field_gate.py の 4 つの関数（K-1355 の版）。写さず取り込んで 1 枚のチケットに当てる\n- KC5 は coverage_gate.py の 1 か所（説明と判定）。同じ 3 つ（v1 の画面・契約の口・C1〜C8）を同じ読み方で 1 枚に当てる（関数に分けて coverage_gate と共に使ってよい）\n- 読む印（READ_MARK）と地図の読み方は ci_scope.py の物を使う",
-    "CI が拾わなかった訳": "- 切る段の範囲の検査は「頭の欄 affects・ci_wide が足りるか」だけを見る作りで、ほかの頭の欄の誤りは段の全部の CI（G68・coverage_gate・K107-CS-032）だけが見ていた\n- 次は拾う行：**K1373-CS-001**（正のモックが無い）・**K1373-CS-004**（無い画面・口・関門）・**K1373-CS-005**（読む試験の地図の用意が無い）。正しく通す形は **K1373-CS-002・003・006**、無いチケットは **K1373-CS-007**、終わりの値と出力は **K1373-CS-008**\n- 限り：(1) 地図の用意は「changes: に scripts/ci/ci_scope.d/<ID>.json があり、それを書いた行にその試験の道が書いてある」までを見る（地図の中身は作り手が書くので、切る段では JSON の正しさまでは見ない。段の全部の CI の K107-CS-032 が見る）(2) 読む物は tests:・carry: と changes: で運ぶ物のうち、CI の K107-CS-032 と同じ範囲（apps/・packages/ の .ts・.tsx・.mjs・試験と src の両方）で、切る段の枝に在る物だけ（作る段で作るファイルは読めない）。scripts/ci の py の試験は CI と同じく見ない(3) 台帳 canvas_field_ledger.json に載ったチケットは canvas_field_gate と同じく未着手のあいだ通す",
-    "決める人に聞くこと": "- 無し — 3 つの決め（正のモック・D-143.5・K-1355／口と画面の実在・D-128.117／読む試験は地図に載せる・K-107）は替えず、見る時点を切る段に早めるだけ",
-    "完了の条件": "- [ ] 下の表の 8 行（K1373-CS-001〜008）が段の全部の CI で緑：`python3 scripts/ci/k1373_cut_scope_checks_test.py`\n- [ ] 前からの試験 scripts/ci/k330_cut_check_test.py・k376_gate_lists_test.py が段の全部の CI で緑（替えない）",
-    "前提と制約": "分類: TOOL\n\n- `cut_check.head_problems(root: Path, ticket: str, files: list[str], rules: dict) -> list[str]`：<root>/11_tickets/<ticket>.md の頭を読み、赤の文の並びを返す（無ければ []）。文は「<ticket>：…」で始める\n  - md が無い：「<ticket>：11_tickets/<ticket>.md が無い」の 1 件だけ\n  - 正のモック：canvas_field_gate の ticket_problems と同じ順で、このチケット 1 枚の赤だけを返す（取り込み済みは見ない → mock を書いていれば mock_problems → 空でない canvas（か並びでない canvas）なら canvas_problems → applies で当たり台帳（<root>/scripts/ci/canvas_field_ledger.json）に無ければ「正のモックが無い」）。台帳に載ったチケットが mock か空でない canvas を書いたら、G68 の台帳の決めと同じく「台帳から消す」の 1 件。<root>/04_design/fidelity.json の組・<root> の置き場の MOCKS・11_tickets の全部（親の見分け）を読む。文に「正のモック」と当たった道か id を書く\n  - 読む物が無い・壊れている（canvas_field_gate の Unreadable・JSON の誤り）：「<ticket>：<道> が読めない（…）」の 1 件にして返す（落ちない）\n  - KC5：screens の画面が <root>/05_flow/flow.json の release v1 の screens に無い・apis の口が <root>/08_api/endpoints.json に無い・choke_points が C1〜C8 でない。1 つずつ 1 件（id を書く）\n  - 読む物：files のうち CI の検査（ci_scope.unmapped_readers）と同じ範囲（apps/・packages/ の下の ci_scope.SCAN_EXT の物・試験と src の両方）で、<root> に在り、中身が ci_scope.READ_MARK に当たり、rules の reads_ok と data_links（tests・readers）に無い物。files に `scripts/ci/ci_scope.d/<ticket>.json` が無ければ「その試験の道」「scripts/ci/ci_scope.d/<ticket>.json を changes: に」を書いた 1 件。あっても、チケットの md の**本文**（頭の欄の外）のうち `ci_scope.d/<ticket>.json` を書いた行にその道が無ければ 1 件（頭の欄の changes: の行は数えない）\n- `scope` の命令：今の JSON（affects・ci_wide・unmapped）に `problems`（head_problems の返り値・root は repo の根・rules は ci_scope.json）を足して標準出力に出し、problems があれば 1 件ずつ標準エラーにも出して 1 で終わる（cut-review は scope_cmd が 0 でないと止める）。無ければ 0\n- 実装の前に試験を流して赤を確かめない（D-128.143）",
-    "依存の理由": "- K-1355（段 v1.0.2）：正のモックの判定（applies・has_positive）を canvas_field_gate.py の K-1355 の版から取り込む（本線の版は canvas_none を読む前の決め）",
-    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 検査 | `scripts/ci/cut_check.py` の head_problems と scope（前提と制約）・頭の説明の字 |\n| CI の結線 | `scripts/ci/g65.d/K-1373.txt` に 1 行 `python3 scripts/ci/k1373_cut_scope_checks_test.py` → `python3 scripts/tickets/regen_all.py`（生成物） |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-1373.json` を新しく作る。中身は `{\"data_links\": [{\"paths\": [\"scripts/ci/cut_check.py\", \"scripts/ci/canvas_field_gate.py\", \"scripts/tickets/coverage_gate.py\", \"scripts/ci/ci_scope.py\"], \"tests\": [\"scripts/ci/k1373_cut_scope_checks_test.py\"]}], \"reads_ok\": {\"scripts/ci/k1373_cut_scope_checks_test.py\": \"tempfile の作りものの木（11_tickets・fidelity.json・置き場の MOCKS・flow.json・endpoints.json・試験）を書いて head_problems に読ませ、本物の木で cut_check.py scope を子プロセスで流す。G65 が毎回流す・K-1373\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 目録で探した結果 | 使う：canvas_field_gate.py の applies・has_positive・canvas_problems・mock_problems・load_groups・load_mocks・load_ledger（K-1355 の版）・coverage_gate.py の KC5 の読み方・ci_scope.py の READ_MARK と地図の読み方。作る：1 枚に当てる口 head_problems（無かった） |",
-    "テストの型（分類 TOOL）": "- 要らない: TP-TOOL-01 読む道は 11_tickets と試験の英数字の名前だけ\n- TP-TOOL-02：K1373-CS-007（md が無ければ赤）\n- 要らない: TP-TOOL-03 字の読みだけで台に依らない",
-    "外に影響する手順": "- なし — リポジトリの中の切る段の検査の道具だけ",
-    "テスト仕様と確認の結果": "`scripts/ci/k1373_cut_scope_checks_test.py`（unittest・head_problems を tempfile の作りものの木で、scope の命令を本物の木で子プロセスで）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1373-CS-001 | 守り | changes: に画面のコード・canvas も mock も無い | 1 件（番号・道・「正のモック」） |\n| K1373-CS-002 | 対象の状態 | mock: [自分の状態]・canvas: [自分の組]・確認中・子を持つ親・lib だけの子 | どれも 0 件 |\n| K1373-CS-003 | 入力 | 無い状態の id（m9）・ほかの持ち主の組（g1 の持ち主は K-50）・画面のコードの無いチケットの mock: [m9]・台帳のチケット（正無し／mock を書いた） | 前の 3 つはその id を含む 1 件以上（G68 と同じ順）・台帳のチケットは 0 件／「台帳」の 1 件 |\n| K1373-CS-004 | 入力 | screens [login, ghost]・apis [signIn, noSuchOp]・choke_points [C1, C9] | 3 件（ghost・noSuchOp・C9）。在る物は出さない |\n| K1373-CS-005 | 守り | 読む試験が地図に無く、changes: に ci_scope.d/<ID>.json も無い（地図に在る試験・data_links の試験・読まない試験・scripts/ci の py の試験も並べる） | 1 件（その試験の道と ci_scope.d/K-67.json） |\n| K1373-CS-006 | 入力 | changes: に ci_scope.d/K-68.json があり、それを書いた行にその試験の道／道は別の節にだけ | 0 件／1 件 |\n| K1373-CS-007 | 失敗 | md が無い番号／fidelity.json が無い木 | 1 件（番号を含む）／「読めない」と道を書いた件（落ちない） |\n| K1373-CS-008 | 守り | 本物の木の scope の命令：K-330・K-1373／K-999999 | 0 で problems []・affects は今のまま／1 で、標準エラーに番号・JSON の problems に 1 件・ci_wide も出す |",
-    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/cut_check.py scripts/ci/g65.d/K-1373.txt scripts/ci/ci_scope.d/K-1373.json  → 3 件\n```\n\n- scripts/ci/k1373_cut_scope_checks_test.py: 替えない — この葉の tests:\n\n- scripts/ci/k330_cut_check_test.py: 替えない — scope を K-330（mock: を持つ未着手の画面のチケット・screens と apis は在る物）で流すので problems は 0 のまま。affects・ci_wide・unmapped の期待は替えない\n- scripts/ci/k376_gate_lists_test.py: 替えない — cut_check の共通の入口（_common）と CI の段の命令の並びを見るだけで、scope の出力を使わない",
-    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の 2 件（「【v1.0.2 に切る】CI の範囲の地図の登録漏れ…scope_cmd で unmapped_readers を当てて止める」「【v1.0.2 に切る・急ぐ】canvas_none と画面のコードの食い違い…cut_check.py scope に canvas_field_gate と coverage_gate KC5 を足す」）と K-1355 の申し送り 案 1 を、同じ cut_check.py の scope を替えるので 1 枚にまとめて切った（PM の依頼・葉の上限の中：行 8・見込み 0.9 時間）。K-1370・K-1371 は段 v1.0.2 が、K-1372 は PM の別の葉が使うので K-1373（PM）"
-   },
-   "file": "11_tickets/K-1373.md"
   },
   {
    "id": "K-1374",

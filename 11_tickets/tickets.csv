@@ -7725,12 +7725,6 @@ K-1372,【v1.0.3・改善】入口のキャンバス 20 枚（Auth*・Err*・Leg
 - [ ] 前からの見比べ（K238-VF-003・K221-UI-023・K255-UI-019・K256-UI-010・K1336-UI-001〜003）が、y_from を外した後も段の全部の CI で緑
 - [ ] キャンバスの色と字の検査（G70 canvas_design_gate・K-218 の design_gate）が緑（石の色は正本の primary と brand-mint）
 - [ ] 人が確かめる：描き直した AuthLogin・AuthSignup・ErrDown の絵を幅 1440 と 375 で開き、頭のロゴが画面（/login・/signup）と同じ形・高さ・真ん中寄せに見える"
-K-1373,【v1.0.3・改善】切る段の範囲の検査（cut.scope_cmd＝cut_check.py scope）が、段の全部の CI まで気づかれなかった頭の欄の誤り 3 つ（画面のコードを持つのに正のモックが無い・無い画面と口と関門・repo を読む試験を CI の範囲の地図に載せる用意が無い）を見ていない。切った時点で止める,タスク,K-1,未着手,実装,2026-12-01,v1.0.3・CI,"ticket-flow の切る段は「頭の欄の検査を、切った時点で流す」と求める（SKILL.md「切る段」1）。Kaname の cut.scope_cmd（`python3 scripts/ci/cut_check.py scope`）は affects・ci_wide だけを出し、次の 3 つの誤りを見ていない。どれも段の全部の CI で初めて赤になり、切る段に戻った。切った時点（cut-review の前）で止める。
-
-1. 画面のコードを changes: に持つのに正のモック（canvas か mock）が無い：G68（canvas_field_gate）の赤が 4 段・5 回（K-1326・K-1316〜1319・K-1335〜1342・K-642/K-1309〜1314・K-1356）
-2. 無い画面・口・関門を screens・apis・choke_points に書く：coverage_gate の KC5
-3. repo のファイルを読む試験を CI の範囲の地図（ci_scope.json の reads_ok・data_links）に載せる用意が無い：K107-CS-032・K248-G57-002 の赤が 2 段で 7 本（v1.0.1 の 6 本・PM-choice の K-642）。touch_rules は apps/*/test/k*.test.ts だけを見るので、apps/web/tests の spec や apps/・packages/ の試験と src が repo を読む形を拾えない（CI の K107-CS-032 が見る範囲：apps/・packages/ の .ts・.tsx・.mjs）","- [ ] 下の表の 8 行（K1373-CS-001〜008）が段の全部の CI で緑：`python3 scripts/ci/k1373_cut_scope_checks_test.py`
-- [ ] 前からの試験 scripts/ci/k330_cut_check_test.py・k376_gate_lists_test.py が段の全部の CI で緑（替えない）"
 K-1374,【v1.0.3・改善】文書の実施事項の tiptap の箱は、部品に包めない例外が K-1310 の試験の中の決め打ち（読むだけの形 1 つ）にしか無く、編集の形（extensions.ts の TaskItem・DocEditor）は目印も縦のずれの測りも無い。例外を受け持ちの表の noparts に訳つきで 1 か所にし、編集の形に目印 f4-doc-editor を付けて読むだけの形と一緒に幅ごとに測る（測れた数＝li の数で取りこぼしを赤）,タスク,K-1,未着手,実装,2026-12-01,v1.0.3・画面,"段 PM-choice の K-1310（丸・四角を共通の部品に替える：F4 の文書ほか）の差分の精査（R5〜R7・.ticket-flow/out/PM-choice/K-1310-R5.md〜R7.md と K-1310-R.md の末尾「直した中身（4・5 回目）」）で直した中身が、段が本線に入った（2026-11-29 22:39）後に切る段の枝 c/PM-choice にだけ入り（74aba57c17・0c620217ad・b8a9455487）、本線に届かなかった。その直しを本線の今の版に合わせて、この版の段で入れる。
 
 本線の今の形：
