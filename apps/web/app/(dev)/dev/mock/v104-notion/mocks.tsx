@@ -150,7 +150,7 @@ function MoveChildren({ theme }: { theme: Theme }) {
         onConfirm={NOOP}
         confirmDisabled
       >
-        <RadioGroup legend="移し方" name="move-children">
+        <RadioGroup legend="移し方" name="move-children" size="sm">
           <Radio value="with">子も一緒に移す</Radio>
           <Radio value="only">このチケットだけ移す</Radio>
         </RadioGroup>

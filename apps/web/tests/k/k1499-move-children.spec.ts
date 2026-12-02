@@ -160,7 +160,7 @@ test("K1499-UI-007 答えを待つ間：「移す」を押した後は「移す�
   await expect.poll(() => m.patches).toEqual([{ scope_id: SCOPE_KR, with_children: true }]);
 });
 
-test("K1499-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）・頁の横溢れ 0・2 つの丸の行と 2 つのボタンの高さが 24px 以上", async ({
+test("K1499-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）・頁の横溢れ 0・丸の行（sm）の高さは字 × 行の高さ（19.2px）以上で 2 つが重ならない・2 つのボタンの高さは 24px 以上", async ({
   page,
 }) => {
   await mockNotion(page, { detail: { child_count: 2 } });
@@ -171,10 +171,11 @@ test("K1499-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）�
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(375);
   expect(await overflowX(page)).toBe(0);
-  for (const l of [both(page), only(page)]) {
-    const label = l.locator("xpath=ancestor::label[1]");
-    expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(24);
-  }
+  // 丸の行は共通の Radio の size="sm"（字 12px × 行の高さ 1.6 ＝ 19.2px・min-height は無い）。端数の丸めで 0.5px まで許す
+  const rows = [];
+  for (const l of [both(page), only(page)]) rows.push((await l.locator("xpath=ancestor::label[1]").boundingBox())!);
+  for (const r of rows) expect(r.height).toBeGreaterThanOrEqual(19.2 - 0.5);
+  expect(rows[0]!.y + rows[0]!.height).toBeLessThanOrEqual(rows[1]!.y);
   for (const b of [move(page), cancel(page)]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(24);
 });
 
