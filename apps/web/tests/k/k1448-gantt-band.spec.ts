@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { kList, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, field, mineBtn, stageChip, wordBox } from "./band-kit";
-import { KIND_QA, ME, SALES, SUZUKI, TASK, item, mockMine, ok, queryOf } from "./f7-list-mock";
+import { KIND_QA, ME, SALES, STAGE_DOING, SUZUKI, TASK, item, mockMine, ok, queryOf } from "./f7-list-mock";
 import { WIDTHS, open, overflowX } from "./list-mock";
 import { mockPriorities } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -100,11 +100,15 @@ test("K1448-UI-002 頭の道具：担当者の選びは無い（担当者は帯�
   await expect(kList(page)).toBeHidden();
 });
 
-test("K1448-UI-003 帯で絞ると、棒の読みと開始・期限が無いものの読みの両方に同じ欄が付く：完了以外・種別 2 つ・担当者 鈴木・優先度 低 → done=false・kind_ids・assignee_ids・priority（棒は fields=start_on・期限なしは due=none のまま）", async ({
+test("K1448-UI-003 帯で絞ると、棒の読みと開始・期限が無いものの読みの両方に同じ欄が付く：作業中 → 両方に stage_id（期限なしは due=none・done=false も）。完了以外・種別 2 つ・担当者 鈴木・優先度 低 → done=false・kind_ids・assignee_ids・priority（棒は fields=start_on・期限なしは due=none のまま）", async ({
   page,
 }) => {
   const { g } = await setup(page);
   await openGantt(page);
+  // 状態の札［作業中］：棒と期限なしの両方に stage_id（期限なしは due=none・done=false も付く）
+  await stageChip(page, "作業中").click();
+  await expect.poll(() => lastOf(g.bars)["stage_id"]).toBe(STAGE_DOING);
+  await expect.poll(() => lastOf(g.none)).toMatchObject({ stage_id: STAGE_DOING, due: "none", done: "false" });
   await stageChip(page, "完了以外").click();
   await kPickMany(page, field(page, "種別"), ["タスク", "QA"]);
   await kPickMany(page, field(page, "担当者"), [/鈴木/]);
@@ -217,4 +221,32 @@ test("K1448-UI-010 幅 320・375・768・1024・1440：帯を出したガント�
     const tl = await tools(page).boundingBox();
     expect(b && tl && b.y + b.height <= tl.y, `幅 ${w} 帯が道具より上`).toBe(true);
   }
+});
+
+test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない：EG-150 に日を入れる（PATCH 成功）→［自分だけ］を押す → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「開始・期限が無い」の数は 0 件で、小窓の行にも EG-150 は出ない", async ({
+  page,
+}) => {
+  const { g } = await setup(page);
+  await page.route(/\/api\/v1\/tickets\/[^/]+$/, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { changed: true } }),
+    });
+  });
+  await openGantt(page);
+  await tools(page).getByRole("button", { name: "開始・期限が無い 1 件", exact: true }).click();
+  await page.getByRole("button", { name: "EG-150 に日を入れる", exact: true }).click();
+  const d = page.getByRole("dialog", { name: "期限を決めますか", exact: true });
+  await d.getByRole("textbox", { name: "期限", exact: true }).fill("2026-11-12");
+  await d.getByRole("textbox", { name: "理由", exact: true }).fill("来期の提案日を決めた");
+  await d.getByRole("button", { name: "11/12 にする", exact: true }).click();
+  await expect(d).toHaveCount(0);
+  const before = g.none.length;
+  await mineBtn(page).click();
+  await expect.poll(() => g.none.length).toBe(before + 1);
+  await expect.poll(() => lastOf(g.none)["assignee_ids"]).toBe(ME);
+  await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "EG-150 に日を入れる", exact: true })).toHaveCount(0);
 });

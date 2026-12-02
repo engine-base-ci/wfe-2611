@@ -39,6 +39,11 @@ const PRIORITIES: readonly KOption[] = [
 const MILESTONES: readonly KOption[] = [
   { value: "m1", label: "12 月の締め", look: { kind: "milestone", name: "12 月の締め", due: "12/25" } },
 ];
+const AI_LEFT: readonly KOption[] = [
+  { value: "any", label: "どちらも", look: { kind: "plain", name: "どちらも" } },
+  { value: "yes", label: "任せている", look: { kind: "plain", name: "任せている" } },
+  { value: "no", label: "任せていない", look: { kind: "plain", name: "任せていない" } },
+];
 const SORTS = [
   { value: "updated", label: "更新が新しい順" },
   { value: "due", label: "期限の近い順" },
@@ -60,6 +65,7 @@ export function KSelectDemo() {
   const [kinds, setKinds] = useState<string[]>(["task", "qa", "issue"]);
   const [people, setPeople] = useState<string[]>(["u-sato", "u-suzuki"]);
   const [one, setOne] = useState<string | null>(null);
+  const [ai, setAi] = useState<string | null>("any");
   const [role, setRole] = useState<string | null>("メンバー");
   const [prio, setPrio] = useState<string | null>(null);
   const [edge, setEdge] = useState<string | null>(null);
@@ -87,6 +93,7 @@ export function KSelectDemo() {
           onChange={setPeople}
         />
         <Out name="assignee" value={people} />
+        <KSelect label="AI に任せている" name="ai" size="bar" options={AI_LEFT} value={ai} onChange={setAi} />
       </section>
       <section aria-labelledby="k1435-search" data-sample="searchable">
         <h2 id="k1435-search">名前で探して 1 人を選ぶ</h2>

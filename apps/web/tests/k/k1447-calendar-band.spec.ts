@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { kList, kOptions, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, field, mineBtn, stageChip, wordBox } from "./band-kit";
-import { KIND_QA, ME, SALES, SUZUKI, TASK, item, mockMine, ok, queryOf } from "./f7-list-mock";
+import { KIND_QA, ME, SALES, STAGE_DOING, SUZUKI, TASK, item, mockMine, ok, queryOf } from "./f7-list-mock";
 import { WIDTHS, open, overflowX } from "./list-mock";
 import { mockPriorities } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -97,11 +97,15 @@ test("K1447-UI-002 頭の道具：担当者の選びは無い（担当者は帯�
   await expect(kList(page).getByRole("option", { name: "期限", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
-test("K1447-UI-003 帯で絞ると、月の読みと期限が決まっていないものの読みの両方に同じ欄が付く：完了以外・種別 2 つ・担当者 鈴木・優先度 高・任せている → done=false・kind_ids・assignee_ids・priority・delegated（期限なしは due=none・done=false のまま）", async ({
+test("K1447-UI-003 帯で絞ると、月の読みと期限が決まっていないものの読みの両方に同じ欄が付く：作業中 → 両方に stage_id（期限なしは due=none・done=false も）。完了以外・種別 2 つ・担当者 鈴木・優先度 高・任せている → done=false・kind_ids・assignee_ids・priority・delegated（期限なしは due=none・done=false のまま）", async ({
   page,
 }) => {
   const { c } = await setup(page);
   await openCal(page);
+  // 状態の札［作業中］：月と期限なしの両方に stage_id（期限なしは due=none・done=false も付く）
+  await stageChip(page, "作業中").click();
+  await expect.poll(() => lastOf(c.month)["stage_id"]).toBe(STAGE_DOING);
+  await expect.poll(() => lastOf(c.none)).toMatchObject({ stage_id: STAGE_DOING, due: "none", done: "false" });
   await stageChip(page, "完了以外").click();
   await kPickMany(page, field(page, "種別"), ["タスク", "QA"]);
   await kPickMany(page, field(page, "担当者"), [/鈴木/]);

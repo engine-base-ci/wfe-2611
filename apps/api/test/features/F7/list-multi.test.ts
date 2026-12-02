@@ -5,7 +5,7 @@
 // 試験が決める形：
 //   GET /api/v1/tickets?kind_ids=<uuid>[,<uuid>…]・assignee_ids=<uuid>[,<uuid>…]：uuid をコンマでつなぐ（1〜8 個・空白なし）。
 //     欄の中は どれか（OR）・欄どうしとほかの絞り込みは AND。1 個のときは前の kind_id・assignee_id と同じ答え。前の kind_id・assignee_id は 1 個のまま残る（一緒に付けたら AND）。
-//     uuid でない要素・空の要素は入口が 422（欄 kind_ids・理由 uuid）。9 個以上は 422（欄 kind_ids）。同じ uuid の重なりは 1 つに数える。空の値（kind_ids=）は指定なし。
+//     uuid でない要素・空の要素は入口が 422（欄 kind_ids・理由 uuid）。届いた要素が 9 個以上なら 422（重なりをまとめる前に数える）。8 個までの同じ uuid の重なり・大文字小文字の違いは 1 つにまとめる。空の値（kind_ids=）は指定なし。
 //     無い・別の会社の uuid は 422 にせず何にも当たらない。行の守り（見えるグループ）・数の札は前のまま
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -97,7 +97,7 @@ describe("種別と担当者を複数で絞る（kind_ids・assignee_ids）", ()
     expect(ids(await L(w, `view=all&kind_ids=${w.task.id}`))).toContain(a.id);
   });
 
-  it("K1449-API-005 形：9 個は 422（欄 kind_ids・assignee_ids）・8 個は 200・同じ uuid の重なりは 1 つ（答えは 1 個と同じ）・uuid でない要素と空の要素は 422（理由 uuid）・空の値は指定なし", async () => {
+  it("K1449-API-005 形：9 個は 422（欄 kind_ids・assignee_ids・届いた要素の数で数える＝同じ uuid を 9 つ並べても 422）・8 個は 200・8 個までの同じ uuid の重なりと大文字小文字の違いは 1 つ（答えは 1 個と同じ）・uuid でない要素と空の要素は 422（理由 uuid）・空の値は指定なし", async () => {
     const w = await world();
     const t = await make(w);
     const nine = Array.from({ length: 9 }, () => randomUUID()).join(",");
@@ -114,9 +114,12 @@ describe("種別と担当者を複数で絞る（kind_ids・assignee_ids）", ()
       expect(ids(await L(w, `view=all&${name}=`)), `${name}=（空）`).toEqual([t.id]);
     }
     expect(ids(await L(w, `view=all&kind_ids=${eight}`))).toEqual([t.id]);
-    expect(ids(await L(w, `view=all&assignee_ids=${w.me.id},${w.me.id}`))).toEqual(
-      ids(await L(w, `view=all&assignee_ids=${w.me.id}`)),
-    );
+    const one = ids(await L(w, `view=all&assignee_ids=${w.me.id}`));
+    expect(ids(await L(w, `view=all&assignee_ids=${w.me.id},${w.me.id}`))).toEqual(one);
+    expect(ids(await L(w, `view=all&assignee_ids=${w.me.id.toUpperCase()},${w.me.id}`))).toEqual(one);
+    const sameNine = await list(f, w.me, `view=all&assignee_ids=${Array.from({ length: 9 }, () => w.me.id).join(",")}`);
+    expect(sameNine.status, "同じ uuid を 9 つ").toBe(422);
+    expect(await fieldsOf(sameNine), "同じ uuid を 9 つ").toContain("assignee_ids");
   });
 
   it("K1449-API-006 無い uuid・別の会社の種別と人は 422 にせず 0 件（在るかを漏らさない）・その会社の人からは出る", async () => {

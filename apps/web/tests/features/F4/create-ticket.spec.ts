@@ -7,7 +7,7 @@ import type { BrowserContext, Page, Request, Route } from "@playwright/test";
 import { controlsOf, expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS } from "../../_lib/api";
 // 期限の入れ方（日付の欄でも小窓のボタンでも通る）は K-431 が create-mock.ts に 1 か所だけ持つ
-import { TEMPLATE_ISSUE, TEMPLATE_TASK, bodyBox, dueIsDialog, fillDue, writeBody } from "../../k/create-mock";
+import { TEMPLATE_ISSUE, TEMPLATE_TASK, bodyBox, fillDue, pickDate, writeBody } from "../../k/create-mock";
 import { shellData } from "../../k/shell-answer";
 import { prioritiesTaka } from "../../k/priorities-mock";
 import { expectDisabled } from "../../_lib/hydrated";
@@ -287,6 +287,11 @@ const pick = async (page: Page, label: string, option: string) => {
   await page.getByRole("option", { name: option, exact: true }).click();
 };
 const reasonOf = async (page: Page, label: string) => {
+  // v1.0.4 K-1443：開始日・期限は共通の日付の欄 DateField（引き金は button）。理由は欄の下の .k-err の字
+  const date = form(page)
+    .locator(".k-datefield")
+    .filter({ has: page.locator(".k-label", { hasText: label }) });
+  if ((await date.count()) > 0) return (await date.locator(".k-err").allInnerTexts()).join(" ");
   const el = page
     .getByRole("textbox", { name: label, exact: true })
     .or(page.getByLabel(label, { exact: true }))
@@ -483,23 +488,27 @@ row(R["K60-UI-009"], async (page) => {
   await fillAll(page, { due: "" });
   await create(page).click();
   await expect.poll(() => reasonOf(page, "期限")).toContain("期限を入れてください");
-  if (await dueIsDialog(page)) {
-    // 小窓では今日より前の日は選べない（押せない形・赤い理由）。過去の日を押しても作る口へは行かない（昨日が前の月なら今月に過去の日は無いので押さない）
-    await page.getByRole("button", { name: "期限", exact: true }).click();
-    const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-    const [yy, mo, dd] = jst(-1).split("-").map(Number) as [number, number, number];
-    const week = "日月火水木金土"[new Date(Date.UTC(yy, mo - 1, dd)).getUTCDay()];
-    const past = dlg.getByRole("button", { name: `${mo}月${dd}日（${week}）`, exact: true });
-    if (await past.count()) {
-      await past.click({ force: true });
-      await expect(dlg.getByRole("alert")).toContainText("期限は今日か、それより後の日にしてください");
-    }
-    await dlg.getByRole("button", { name: "やめる", exact: true }).click();
-  } else {
-    await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(-1));
-    await create(page).click();
-    await expect.poll(() => reasonOf(page, "期限")).toContain("期限は今日か、それより後の日にしてください");
+  // v1.0.4 K-1443：期限の日付の欄は今日より前の日を押せない形（aria-disabled）。押しても値は入らず、作る口へは行かない
+  //   （昨日が前の月なら今月の格子に昨日は無いので押さない）
+  await form(page)
+    .locator(".k-datefield")
+    .filter({ has: page.locator("#due_on-label") })
+    .locator(".k-datefield-trigger")
+    .click();
+  const pop = page.locator(".k-datefield-pop");
+  await expect(pop).toBeVisible();
+  const [yy, mo, dd] = jst(-1).split("-").map(Number) as [number, number, number];
+  const week = "日月火水木金土"[new Date(Date.UTC(yy, mo - 1, dd)).getUTCDay()];
+  const past = pop.getByRole("button", { name: `${mo}月${dd}日（${week}）`, exact: true });
+  if (await past.count()) {
+    await expect(past).toHaveAttribute("aria-disabled", "true");
+    await past.click({ force: true });
+    await expect(pop).toBeVisible();
   }
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+  await create(page).click();
+  await expect.poll(() => reasonOf(page, "期限")).toContain("期限を入れてください");
   expect(m.creates).toHaveLength(0);
 });
 
@@ -507,11 +516,12 @@ row(R["K60-UI-010"], async (page) => {
   const m = await mockApi(page);
   await open(page);
   await fillAll(page);
-  await page.getByRole("textbox", { name: "開始日", exact: true }).fill(jst(10));
+  // v1.0.4 K-1443：開始日は共通の日付の欄 DateField
+  await pickDate(page, "start_on", jst(10));
   await create(page).click();
   await expect.poll(() => reasonOf(page, "開始日")).toContain("開始は期限より前の日にしてください");
   expect(m.creates).toHaveLength(0);
-  await page.getByRole("textbox", { name: "開始日", exact: true }).fill(jst(-30));
+  await pickDate(page, "start_on", jst(-30));
   await create(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   await expect.poll(() => m.creates[0]).toMatchObject({ start_on: jst(-30) });

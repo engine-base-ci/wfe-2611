@@ -155,6 +155,35 @@ test("K1444-UI-006 表示設定の箱の中で開いた並べ方の一覧は、�
   ).toBe(true);
 });
 
+test("K1444-UI-009 表示設定の箱の中の選ぶ欄：並べ方の一覧を Esc で閉じると一覧だけが閉じ、「一覧の見え方」の箱と引き金は残り、焦点は並べ方の引き金。一覧の項目（body の下の置き場）を押しても箱は閉じず、選んだ「作った順」が引き金に出る。その後の Esc で箱が閉じ、焦点は「表示設定」に戻る", async ({
+  page,
+}) => {
+  const m = await mockMine(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/tickets?view=all");
+  await expect(rowsOf(page)).toHaveCount(3);
+  const settings = page.getByRole("button", { name: "表示設定", exact: true });
+  await settings.click();
+  const dlg = page.getByRole("dialog", { name: "一覧の見え方", exact: true });
+  const sel = dlg.getByRole("combobox", { name: "並べ方", exact: true });
+  await sel.click();
+  await expect(kList(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(kList(page)).toBeHidden();
+  await expect(dlg).toBeVisible();
+  await expect(sel).toBeFocused();
+  await sel.click();
+  await kList(page).getByRole("option", { name: "作った順", exact: true }).click();
+  await expect(kList(page)).toBeHidden();
+  await expect(dlg).toBeVisible();
+  await expect(sel).toHaveText("作った順");
+  await expect.poll(() => lastQuery(m)["sort"]).toBe("created_at");
+  await sel.focus();
+  await page.keyboard.press("Escape");
+  await expect(dlg).toHaveCount(0);
+  await expect(settings).toBeFocused();
+});
+
 test("K1444-UI-007 幅 375：条件の行に 項目・言い方・値 を入れても横溢れ 0。値の一覧の箱は左右とも画面の端から 16px 以上離れる", async ({
   page,
 }) => {

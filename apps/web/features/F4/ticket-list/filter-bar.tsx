@@ -40,6 +40,9 @@ export interface FilterChoices {
   priorities: readonly FilterPriority[];
   /** 優先度のマスタを読めなかった（選ぶ欄を押せない形にする・選んだ key は URL に残す） */
   prioritiesFailed?: boolean;
+  /** 人・種別の名前を読めなかった（選ぶ欄を押せない形にし、選んだ id があれば「指定あり」と出す・URL の id は残す） */
+  peopleFailed?: boolean;
+  kindsFailed?: boolean;
   milestones: readonly { id: string; name: string; due: string }[];
 }
 /** 開いた形で描く欄（下絵） */
@@ -58,6 +61,15 @@ export const FILTER_STAGES = [
   "完了",
   STAGE_NOT_DONE,
 ] as const;
+
+export const MISSING_KIND = "（見つからない種別）";
+export const MISSING_PERSON = "（見つからない人）";
+/** 名前を読めず選んだ物を出せないときの欄の字 */
+const CHOSEN = "指定あり";
+const missing = (chosen: readonly string[], known: readonly { id: string }[], name: string): KOption[] =>
+  chosen
+    .filter((id) => !known.some((k) => k.id === id))
+    .map((id) => ({ value: id, label: name, look: { kind: "plain", name } }));
 
 /** 選べる数を超える項目を押せない形にする（選んだ物は外せる） */
 const capped = (options: readonly KOption[], chosen: readonly string[]): KOption[] =>
@@ -82,16 +94,19 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
   const set = (patch: Partial<FilterValue>) => onChange?.({ ...value, ...patch });
   const live = useLiveQuery((q) => set({ q }), undefined, value.q);
   const mine = value.assignees.length === 1 && value.assignees[0] === choices.me.id;
-  const people: KOption[] = choices.people.map((p) => ({
-    value: p.id,
-    label: p.name,
-    look: { kind: "person", id: p.id, name: p.name, ...(p.id === choices.me.id ? { sub: "自分" } : {}) },
-  }));
-  const kinds: KOption[] = choices.kinds.map((k) => ({
-    value: k.id,
-    label: k.name,
-    look: { kind: "kind", name: k.name },
-  }));
+  // 選んだ id のうち選ぶ物に無い物（消した種別・抜けた人・前の保存した見方）は、一覧の最後に「見つからない」の顔で足す（外せる・口へはそのまま送る）
+  const people: KOption[] = [
+    ...choices.people.map((p): KOption => ({
+      value: p.id,
+      label: p.name,
+      look: { kind: "person", id: p.id, name: p.name, ...(p.id === choices.me.id ? { sub: "自分" } : {}) },
+    })),
+    ...missing(value.assignees, choices.people, MISSING_PERSON),
+  ];
+  const kinds: KOption[] = [
+    ...choices.kinds.map((k): KOption => ({ value: k.id, label: k.name, look: { kind: "kind", name: k.name } })),
+    ...missing(value.kinds, choices.kinds, MISSING_KIND),
+  ];
   const priorities: KOption[] = choices.priorities.map((p) => ({
     value: p.key,
     label: p.name,
@@ -134,10 +149,11 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
           label="種別"
           name="kind_ids"
           multiple
-          placeholder={STAGE_ALL}
           value={value.kinds}
           defaultOpen={open === "kind"}
-          options={capped(kinds, value.kinds)}
+          disabled={choices.kindsFailed ?? false}
+          placeholder={choices.kindsFailed && value.kinds.length > 0 ? CHOSEN : STAGE_ALL}
+          options={choices.kindsFailed ? [] : capped(kinds, value.kinds)}
           onChange={(next) => set({ kinds: next })}
         />
         <KSelect
@@ -175,10 +191,11 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
             name="assignee_ids"
             multiple
             searchable
-            placeholder={STAGE_ALL}
             value={value.assignees}
             defaultOpen={open === "assignee"}
-            options={capped(people, value.assignees)}
+            disabled={choices.peopleFailed ?? false}
+            placeholder={choices.peopleFailed && value.assignees.length > 0 ? CHOSEN : STAGE_ALL}
+            options={choices.peopleFailed ? [] : capped(people, value.assignees)}
             onChange={(assignees) => set({ assignees })}
           />
           <button

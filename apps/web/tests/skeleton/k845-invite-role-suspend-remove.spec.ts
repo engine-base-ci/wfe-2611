@@ -17,6 +17,7 @@ import { Mailbox, type Mail } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, bodyOf, pairedPc, pressDelegate, ticketOf, type TicketSections } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
+import { kPick } from "../_lib/kselect";
 // 足すグループ・引き継ぎ先の ▾ は部品 components/k の Select（Base UI・素の <select> は無い）。招くの小窓のグループ・役割は素の <select>
 async function pick(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -212,8 +213,8 @@ test("K845-M1-01 招く → 参加：管理者がメンバーの画面の「＋ 
     await dlg.getByLabel(MAIL_LABEL).fill(e);
     await dlg.getByRole("button", { name: "足す", exact: true }).click();
   }
-  await dlg.getByRole("combobox", { name: /^グループ/ }).selectOption({ label: G.sales });
-  await dlg.getByRole("combobox", { name: /^役割/ }).selectOption({ label: "メンバー" });
+  await kPick(page, dlg.getByRole("combobox", { name: /^グループ/ }), G.sales);
+  await kPick(page, dlg.getByRole("combobox", { name: /^役割/ }), "メンバー");
   const sent = answered(page, "POST", /^\/api\/v1\/invitations$/);
   await dlg.getByRole("button", { name: "2 人を招く", exact: true }).click();
   expect((await sent).status(), "招く口が受ける").toBe(201);
@@ -470,8 +471,8 @@ test("K845-M1-08 30 日の内に招き直す：同じメールで営業部に招
   const dlg = page.locator(".k-dialog");
   await dlg.getByLabel(MAIL_LABEL).fill(s.b.email);
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
-  await dlg.getByRole("combobox", { name: /^グループ/ }).selectOption({ label: G.sales });
-  await dlg.getByRole("combobox", { name: /^役割/ }).selectOption({ label: "メンバー" });
+  await kPick(page, dlg.getByRole("combobox", { name: /^グループ/ }), G.sales);
+  await kPick(page, dlg.getByRole("combobox", { name: /^役割/ }), "メンバー");
   const sent = answered(page, "POST", /^\/api\/v1\/invitations$/);
   await dlg.getByRole("button", { name: "招く", exact: true }).click();
   expect((await sent).status()).toBe(201);

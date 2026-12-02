@@ -51,8 +51,21 @@ const EMPTY_DRAFT = {
 
 for (const [id, drive] of [
   ["create", async (p: Page) => kPick(p, pick(p, "担当者"), /高本 聖斗/)],
-  ["create-group-open", async (p: Page) => pick(p, "グループ").click()],
-  ["create-kind-open", async (p: Page) => pick(p, "種別").click()],
+  // 下絵は担当者が本人で開く。本番の作る面は担当者が空で開くので、どの状態でも先に本人を選んでそろえる
+  [
+    "create-group-open",
+    async (p: Page) => {
+      await kPick(p, pick(p, "担当者"), /高本 聖斗/);
+      await pick(p, "グループ").click();
+    },
+  ],
+  [
+    "create-kind-open",
+    async (p: Page) => {
+      await kPick(p, pick(p, "担当者"), /高本 聖斗/);
+      await pick(p, "種別").click();
+    },
+  ],
   [
     "create-assignee-open",
     async (p: Page) => {
@@ -63,7 +76,7 @@ for (const [id, drive] of [
   ["create-errors", async (p: Page) => make(p).click()],
 ] as const) {
   for (const w of MATCH_WIDTHS) {
-    test(`K1442-UI-001 ${id} 幅 ${w}：作る面の選ぶ欄（項目名・引き金・顔・開いた一覧の行と字・選んだ行・探す欄・誤りの字と縁）が下絵と同じ（matchMock の bad が 0）`, async ({
+    test(`K1442-UI-001 ${id} 幅 ${w}：作る面の選ぶ欄（項目名・引き金・グループの顔・人の顔・種別と状態の色の札・開いた一覧の行と字と札・選んだ行・探す欄・誤りの字と縁）が下絵と同じ（matchMock の bad が 0）`, async ({
       browser,
     }) => {
       const { bad } = await matchMock(
@@ -121,15 +134,15 @@ test("K1442-UI-004 種別：顔は種別の色の札（タスク teal・課題 w
   page,
 }) => {
   const m = await openV104Create(page);
-  await expect(pick(page, "種別").locator(".k-face")).toHaveAttribute("data-f7-tone", "teal");
+  await expect(pick(page, "種別").locator(".k-chip")).toHaveAttribute("data-f7-tone", "teal");
   await pick(page, "種別").click();
   const tones = await kList(page)
-    .locator(".k-kselect-item .k-face")
+    .locator(".k-kselect-item .k-chip")
     .evaluateAll((els) => els.map((e) => `${e.textContent?.trim()}:${e.getAttribute("data-f7-tone")}`));
   expect(tones).toEqual(["タスク:teal", "課題:warning", "QA:danger", "会議:tertiary"]);
   await kList(page).getByRole("option", { name: "課題", exact: true }).click();
   await expect(kList(page)).toBeHidden();
-  await expect(pick(page, "種別").locator(".k-face")).toHaveAttribute("data-f7-tone", "warning");
+  await expect(pick(page, "種別").locator(".k-chip")).toHaveAttribute("data-f7-tone", "warning");
   await expect(page.getByRole("textbox", { name: "本文", exact: true })).toContainText("起きていること");
   await fillMin(page);
   await make(page).click();
@@ -174,10 +187,10 @@ test("K1442-UI-007 状態（下絵 create-stage-open の本番の形）：顔は
   page,
 }) => {
   const m = await openV104Create(page);
-  await expect(pick(page, "状態").locator(".k-face")).toHaveAttribute("data-f7-tone", "neutral");
+  await expect(pick(page, "状態").locator(".k-chip")).toHaveAttribute("data-f7-tone", "neutral");
   await pick(page, "状態").click();
   const rows = await kList(page)
-    .locator(".k-kselect-item .k-face")
+    .locator(".k-kselect-item .k-chip")
     .evaluateAll((els) => els.map((e) => `${e.textContent?.trim()}:${e.getAttribute("data-f7-tone")}`));
   expect(rows).toEqual(["未着手:neutral", "作業中:indigo"]);
   await kList(page).getByRole("option", { name: "作業中", exact: true }).click();
