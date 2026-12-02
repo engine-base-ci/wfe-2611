@@ -29,8 +29,16 @@ const addPrio = (key: string, name: string, o: { reason?: boolean; deleted?: boo
      values ($1, $2, $3, 'plum', 'up2', $4, 40, $5)`,
     [w.tenantId, key, name, o.reason ?? false, o.deleted ? new Date().toISOString() : null],
   );
-const setPrio = (id: string, priority: string, reason: string | null = null) =>
-  f().admin.query("update tickets set priority = $2, priority_reason = $3 where id = $1", [id, priority, reason]);
+/** チケットの優先度を直に入れる。入れる前に、その key が会社の生きた段に在ることを確かめる（優先度のマスタ〔K-1422〕が前提。
+ *  表が無い木〔実装の前〕では、この確かめが試験の本体で落ちる＝準備の誤りにしない。低などの新しい key を tickets の古い check に当てない） */
+async function setPrio(id: string, priority: string, reason: string | null = null): Promise<void> {
+  const live = await f().admin.query(
+    "select 1 from ticket_priorities p join tickets t on t.tenant_id = p.tenant_id where t.id = $1 and p.key = $2 and p.deleted_at is null",
+    [id, priority],
+  );
+  expect(live.rowCount, `会社に段 ${priority} が在る`).toBe(1);
+  await f().admin.query("update tickets set priority = $2, priority_reason = $3 where id = $1", [id, priority, reason]);
+}
 const row = async (id: string) =>
   (
     await f().admin.query<{ priority: string; priority_reason: string | null }>(
