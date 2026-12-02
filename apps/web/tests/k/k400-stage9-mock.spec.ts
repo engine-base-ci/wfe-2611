@@ -173,10 +173,11 @@ test("K400-MK-006 部品は値と動きを受ける任意の口を持つ（後�
     for (const pr of props) if (!new RegExp(`\\b${pr}\\?:`).test(body + iface)) bad.push(`${part}.${pr}`);
   }
   expect(bad, bad.join("\n")).toEqual([]);
-  expect(
-    /export function matchesQuery[\s\S]{0,400}normalize\("NFKC"\)/.test(src),
-    "探す字を NFKC でそろえていない",
-  ).toBe(true);
+  // 探す字のそろえは共通の lib/fold-for-search の matchesSearch（K-1408 が K-1407 の部品に寄せた。NFKC はその中・自前でそろえない）
+  expect(src, "探す字を lib/fold-for-search の matchesSearch でそろえていない").toMatch(
+    /import \{[^}]*\bmatchesSearch\b[^}]*\} from "@\/lib\/fold-for-search"/,
+  );
+  expect(src, "views.tsx が自前で探す字をそろえている（matchesQuery）").not.toMatch(/\bmatchesQuery\b/);
   expect(src).not.toContain("onOpenChange={() => undefined}");
   expect(src).not.toContain("onConfirm={() => undefined}");
   const blocked = /mode === "blocked" \? \{[^}]*aria-disabled/.test(src);
