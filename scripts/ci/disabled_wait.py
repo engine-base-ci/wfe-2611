@@ -109,8 +109,30 @@ def _match_close(text: str, open_: int) -> int:
     return -1
 
 
+ALIAS = "expectHydratedDisabled"
+IMPORT_NAMES = re.compile(r'import\s*\{([^}]*)\}\s*from\s*"([^"]+)"')
+
+
+def _helper_import(rel: str) -> str:
+    rel_dir = pathlib.PurePosixPath(rel).parent
+    imp = os.path.relpath(HELPER[:-3], rel_dir).replace(os.sep, "/")
+    return imp if imp.startswith(".") else f"./{imp}"
+
+
+def _other_expect_disabled(rel: str, text: str) -> bool:
+    """道具でない所（例 ./list-mock の 3 引数の物）から expectDisabled をその名前のまま取り込んでいるか"""
+    own = _helper_import(rel)
+    for m in IMPORT_NAMES.finditer(text):
+        names = [x.strip() for x in m.group(1).split(",")]
+        if "expectDisabled" in names and m.group(2) != own:
+            return True
+    return False
+
+
 def fix_text(rel: str, text: str) -> tuple[str, int]:
-    """expect(<引数>).toBeDisabled(<opts>) → expectDisabled(<引数>[, <opts>])。直した数を返す"""
+    """expect(<引数>).toBeDisabled(<opts>) → expectDisabled(<引数>[, <opts>])。直した数を返す。
+    別の所の expectDisabled を同じ名前で取り込んでいるファイルは、道具の物を別名 expectHydratedDisabled で取り込んで呼ぶ"""
+    name = ALIAS if _other_expect_disabled(rel, text) else "expectDisabled"
     n = 0
     pos = 0
     while True:
@@ -132,14 +154,16 @@ def fix_text(rel: str, text: str) -> tuple[str, int]:
         args = text[open_ + 1:close]
         oc = _match_close(text, m.end() - 1)
         opts = text[m.end():oc].strip()
-        new = "expectDisabled(" + args.rstrip().rstrip(",") + (f", {opts}" if opts else "") + ")"
+        new = name + "(" + args.rstrip().rstrip(",") + (f", {opts}" if opts else "") + ")"
         text = text[:open_ - 6] + new + text[oc + 1:]
         n += 1
-    if n and "expectDisabled }" not in text and not re.search(r"import\s*\{[^}]*\bexpectDisabled\b", text):
-        rel_dir = pathlib.PurePosixPath(rel).parent
-        imp = os.path.relpath(HELPER[:-3], rel_dir).replace(os.sep, "/")
-        imp = imp if imp.startswith(".") else f"./{imp}"
-        line = f'import {{ expectDisabled }} from "{imp}";\n'
+    if name == ALIAS:
+        has = re.search(r"\bexpectDisabled\s+as\s+" + ALIAS + r"\b", text) is not None
+        line = f'import {{ expectDisabled as {ALIAS} }} from "{_helper_import(rel)}";\n'
+    else:
+        has = "expectDisabled }" in text or re.search(r"import\s*\{[^}]*\bexpectDisabled\b", text) is not None
+        line = f'import {{ expectDisabled }} from "{_helper_import(rel)}";\n'
+    if n and not has:
         last = None
         for last in IMPORT_LINE.finditer(text):
             pass
