@@ -7,6 +7,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { Q_NEW, err, mockHelp } from "./help-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function choose(page: Page, sel: Locator, label: string): Promise<void> {
@@ -261,7 +262,7 @@ test("K953-UI-011 上げている間は「送る」を押せない（付け終�
   await openAsk(page);
   await fill(page);
   await pick(page).setInputFiles([png("a.png", 10)]);
-  await expect(send(page)).toBeDisabled();
+  await expectDisabled(send(page));
   open();
   await expect(dlg(page).locator(".k-uh-file").getByText("付いた", { exact: true })).toBeVisible();
   await expect(send(page)).toBeEnabled();
@@ -274,7 +275,7 @@ test("K953-UI-012 二度押し：答えを待つ間「送る」を押せず、�
   await openAsk(page);
   await fill(page);
   await send(page).click();
-  await expect(send(page)).toBeDisabled();
+  await expectDisabled(send(page));
   await send(page).click({ force: true });
   open();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();

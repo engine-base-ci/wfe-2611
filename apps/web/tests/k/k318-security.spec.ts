@@ -17,6 +17,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 import { shellData } from "./shell-answer";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -341,7 +342,7 @@ test("K318-UI-003 パスワードと 2 段階：札「付けている」・残�
   await expect(row(page, "認証アプリ")).toContainText("バックアップコード 残り 9 個");
   for (const name of ["外す", "コードを作り直す"]) {
     const b = row(page, "認証アプリ").getByRole("button", { name, exact: true });
-    await expect(b).toBeDisabled();
+    await expectDisabled(b);
     await b.click({ force: true });
   }
   await expect(page.locator(DIALOG)).toHaveCount(0);
@@ -453,7 +454,7 @@ test("K318-UI-010 パスキーに対応していないブラウザ：行の字�
   await expect(row(page, "パスキー").first()).toContainText(
     "このブラウザはパスキーに対応していません。別のブラウザか、2 段階認証を使ってください",
   );
-  await expect(row(page, "パスキー").first().getByRole("button", { name: "足す", exact: true })).toBeDisabled();
+  await expectDisabled(row(page, "パスキー").first().getByRole("button", { name: "足す", exact: true }));
 });
 
 test("K318-UI-011 小窓の「足す」を 2 回続けて押す：始めの口は 1 回・パスキーは 1 本だけ増える", async ({ page }) => {
@@ -496,7 +497,7 @@ test("K318-UI-013 名前の欄（足す・変える）：足すの既定は「<O
   );
   await expect(addName).toHaveAttribute("maxlength", "40");
   await addName.fill("");
-  await expect(btn(page, DIALOG, "足す")).toBeDisabled();
+  await expectDisabled(btn(page, DIALOG, "足す"));
   await addName.pressSequentially("あ".repeat(41));
   await expect(addName).toHaveValue("あ".repeat(40));
   await addName.fill("　仕事の Mac　");
@@ -509,7 +510,7 @@ test("K318-UI-013 名前の欄（足す・変える）：足すの既定は「<O
   const name = dialog(page).getByLabel("名前", { exact: true });
   await expect(name).toHaveAttribute("maxlength", "40");
   await name.fill("");
-  await expect(btn(page, DIALOG, "変える")).toBeDisabled();
+  await expectDisabled(btn(page, DIALOG, "変える"));
   await name.pressSequentially("い".repeat(41));
   await expect(name).toHaveValue("い".repeat(40));
   await name.fill("　家の Mac　");
@@ -544,7 +545,7 @@ test("K318-UI-015 最後の入り方：パスワードあり・2 段階なしは
     await openList(page);
     await row(page, "MacBook Pro（Touch ID）").getByRole("button", { name: "外す", exact: true }).click();
     await expect(dialog(page).locator(".k-dialog-caution")).toHaveText(msg(id));
-    await expect(btn(page, DIALOG, "外す")).toBeDisabled();
+    await expectDisabled(btn(page, DIALOG, "外す"));
     expect(m.deletes).toHaveLength(0);
   }
 });
@@ -556,7 +557,7 @@ test("K318-UI-016 外せる形で押したが口が 409（E-AUTH-015）：小窓
   await openList(page);
   await startRemove(page);
   await expect(dialog(page).locator(".k-dialog-caution")).toHaveText(msg("E-AUTH-015"));
-  await expect(btn(page, DIALOG, "外す")).toBeDisabled();
+  await expectDisabled(btn(page, DIALOG, "外す"));
   await expect.poll(() => m.reads).toBe(2);
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(1);
 });

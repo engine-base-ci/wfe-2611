@@ -10,6 +10,7 @@ import { local, mockOps, shellOf, signInOps, type OpsMock } from "./ops-mock";
 import { count, mockWs, type WsMock } from "./ops-ws-mock";
 import { WS_ID, WS_INQUIRIES, WS_MEMBERS, wsOf } from "./ops-ws-answers";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -147,7 +148,7 @@ test.describe("K-971 タブの中身", () => {
     const { ws } = await open(page, baseURL, "?tab=members");
     ws.on.resend = () => ({ status: 201, body: { data: { sent_at: "2026-11-23T01:00:00Z" } } });
     const btn = (n: string) => page.getByRole("button", { name: `${n} さんに本人確認のメールを送り直す`, exact: true });
-    for (const n of ["湊 さくら", "吉田 健", "小池 真理"]) await expect(btn(n)).toBeDisabled();
+    for (const n of ["湊 さくら", "吉田 健", "小池 真理"]) await expectDisabled(btn(n));
     await btn("山本 由美").click();
     await expect(page.getByText("送りました", { exact: true })).toBeVisible();
     await expect

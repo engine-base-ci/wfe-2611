@@ -38,6 +38,7 @@ import {
 } from "./handover-mock";
 import { ROOT, box, overflowX } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** K-401 の共通のエラーの番号（渡す口の断り） */
 const CODE = {
@@ -192,7 +193,7 @@ test("K411-UI-006 一緒に切り替える物の決まり：always は外せな�
   const r = await setup(page, { pv: preview({ rules: rulesWith("always") }) });
   await openPass(page, "鈴木 一郎");
   await expect(passDialog(page).getByRole("checkbox", { name: CHILDREN })).toBeChecked();
-  await expect(passDialog(page).getByRole("checkbox", { name: CHILDREN })).toBeDisabled();
+  await expectDisabled(passDialog(page).getByRole("checkbox", { name: CHILDREN }));
   await expect(passDialog(page).getByRole("checkbox", { name: /グループを/ })).toHaveCount(0);
   r.h.on.preview = () => ok(OUTSIDE(SUZUKI));
   await openPass(page, "鈴木 一郎");
@@ -358,7 +359,7 @@ test("K411-UI-015 二度押し：答えを止めた間に 2 回押しても口�
   const send = passDialog(page).getByRole("button", { name: PASS });
   await send.click();
   await expect.poll(() => h.passes.length).toBe(1);
-  await expect(send).toBeDisabled();
+  await expectDisabled(send);
   await send.click({ force: true });
   release();
   await expect(passDialog(page)).toHaveCount(0);

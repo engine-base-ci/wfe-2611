@@ -11,6 +11,7 @@ import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { shellReply } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { meta, ok as okT, panel, post, talkTab, type MessageView, type Who } from "./thread-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 /** 答えの meta（一覧の limit・書けるグループ）を付けて返す（ok の 2 つ目は状態コードなので meta を渡せない） */
@@ -317,7 +318,7 @@ test("K930-UI-004 チケットを作る：POST 1 回（二度押しも 1 回）�
   await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => callCount(w, "POST", /\/accept$/)).toBe(1);
-  await expect(d.getByRole("button", { name: "作る", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "作る", exact: true }));
   await d.getByRole("button", { name: "作る", exact: true }).click({ force: true });
   await expect.poll(() => callCount(w, "POST", /\/accept$/)).toBe(1);
   await expect.poll(() => w.calls.some((c) => /\/accept$/.test(c.path))).toBe(true);

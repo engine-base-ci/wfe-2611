@@ -10,6 +10,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { PW } from "../_lib/api";
 import { ROOT, overflowX } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -289,7 +290,7 @@ test("K423-UI-009 二度押し：答えを待つ間「参加を決める」は�
   const release = m.hold();
   await confirmBtn(page).click();
   await expect.poll(() => m.bodies.length).toBe(1);
-  await expect(confirmBtn(page)).toBeDisabled();
+  await expectDisabled(confirmBtn(page));
   await confirmBtn(page).click({ force: true });
   release();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/mfa-setup");

@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -386,7 +387,7 @@ test("K300-UI-009 キャンバスに在って機能がまだの物は隠さず�
   await openState(page, "login-pk-unsupported", 1440);
   const pk = page.locator('[data-act="passkey"]');
   await expect(pk).toBeVisible();
-  await expect(pk).toBeDisabled();
+  await expectDisabled(pk);
   expect(Number.parseFloat(await pk.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
 });
 

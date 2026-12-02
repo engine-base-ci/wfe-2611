@@ -23,6 +23,7 @@ import {
   working,
 } from "./ticket-talk-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const RUNNING = { stage: "doing", run: { phase: "make", status: "running", pc: "live" } };
@@ -179,7 +180,7 @@ test("K764-UI-008 PC がまだ：pc が none なら「まだ話していませ�
   await openAi(page);
   await expect(aiRegion(page).locator(".k-room-note")).toHaveText("まだ話していません");
   await expect(aiRegion(page)).toContainText("話すにも PC が要ります。PC をつなぐと、このチケットのことを話せます");
-  await expect(panelBox(page)).toBeDisabled();
+  await expectDisabled(panelBox(page));
 });
 
 test("K764-UI-009 会話が読めない：agent-session が 404 なら「このチケットは見られません」・503 は読めない箱と［もう一度］で読み直せる", async ({

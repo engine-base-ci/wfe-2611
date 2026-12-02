@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, API, hideRealBridge, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 let bridges: AgentBridge[] = [];
@@ -93,7 +94,7 @@ test("CHT-36-003 まだ自分のAI に答えていないと、話すの帯は押
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/onboard/interview");
   await expect(bar(page)).toBeVisible({ timeout: 20_000 });
-  await expect(go(page)).toBeDisabled();
+  await expectDisabled(go(page));
   await expect(go(page)).toContainText("次へ：3. たたき台");
   await expect(page.locator("[data-wiz-next-note]")).toHaveText("自分のAI に 1 つ答えると進めます");
 });
@@ -110,7 +111,7 @@ test("CHT-36-004 段 4 を通した人の 5 の帯は「本番に切り替える
   await expect(page.locator("body")).not.toContainText("404");
   // 5 の帯：AI社員がいないので押せず、何をすれば進めるかが書いてある。6 はまだ無いので段の帯にリンクが無い
   await expect(bar(page)).toBeVisible({ timeout: 20_000 });
-  await expect(go(page)).toBeDisabled();
+  await expectDisabled(go(page));
   await expect(page.locator("[data-wiz-next-note]")).toContainText("たたき台に AI社員がいると試せます");
   await expect(page.getByRole("link", { name: "6. 本番へ" }), "6 は届いていない段（5 を通すと開く）").toHaveCount(0);
 });

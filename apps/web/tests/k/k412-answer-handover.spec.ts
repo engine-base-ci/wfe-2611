@@ -31,6 +31,7 @@ import {
 } from "./handover-mock";
 import { ROOT, box, overflowX } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** K-401 の共通のエラーの番号（答える口の断り） */
 const CODE = { gone: "E-HND-005", reasonEmpty: "E-HND-007", aiBusy: "E-HND-003" } as const;
@@ -234,7 +235,7 @@ test("K412-UI-008 行の二度押し：答えを止めた間に 2 回押して�
   const b = passRow(page).getByRole("button", { name: "受ける" });
   await b.click();
   await expect.poll(() => h.answers.length).toBe(1);
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   await b.click({ force: true });
   release();
   await expect(passRow(page)).toHaveCount(0);

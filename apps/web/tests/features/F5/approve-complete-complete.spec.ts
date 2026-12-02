@@ -29,6 +29,7 @@ import {
   openComplete,
   type Band,
 } from "./approve-complete.harness.js";
+import { expectDisabled } from "../../_lib/hydrated";
 
 row(R["K63-UI-020"], async (page) => {
   await mockApi(page);
@@ -198,7 +199,7 @@ row(R["K63-UI-037"], async (page) => {
   const release = m.hold();
   await b.click();
   await expect.poll(() => m.completes.length).toBe(1);
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   await b.dispatchEvent("click");
   release();
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();

@@ -14,6 +14,7 @@ import {
   pending,
 } from "../features/F5/approve-complete.harness";
 import { DOWN, TICKET, layer } from "./f5-more-kit";
+import { expectDisabled } from "../_lib/hydrated";
 
 const selfBtn = (page: Page) => bandOf(page).getByRole("button", { name: "自分で直す", exact: true });
 const surface = (page: Page) => page.getByRole("region", { name: "成果物を直す", exact: true });
@@ -57,7 +58,7 @@ test("K1352-UI-001 操作の揺れ：承認の 1 件の答えが届くまで、�
   await openTicket(page);
   await expect.poll(() => d.asked()).toBeGreaterThan(0); // 答えを止めている間（届く前）を見ている
   await expect(selfBtn(page)).toBeVisible();
-  await expect(selfBtn(page)).toBeDisabled();
+  await expectDisabled(selfBtn(page));
   await expect(surface(page)).toHaveCount(0);
   d.release();
   await expect(selfBtn(page)).toBeEnabled();
@@ -76,7 +77,7 @@ test("K1352-UI-002 失敗：承認の 1 件の答えが 503 なら、［自分�
   const d = await holdDetail(page, "down");
   await openTicket(page);
   await expect.poll(() => d.asked()).toBeGreaterThan(0);
-  await expect(selfBtn(page)).toBeDisabled();
+  await expectDisabled(selfBtn(page));
   d.release();
   await expect(selfBtn(page)).toBeEnabled();
   await selfBtn(page).click();
@@ -90,7 +91,7 @@ test("K1352-UI-003 守り（変えない範囲）：承認の 1 件の答えを�
   const d = await holdDetail(page);
   await openTicket(page);
   await expect.poll(() => d.asked()).toBeGreaterThan(0);
-  await expect(selfBtn(page)).toBeDisabled();
+  await expectDisabled(selfBtn(page));
   for (const n of ["承認して送る", "差し戻す"])
     await expect(bandOf(page).getByRole("button", { name: n, exact: true })).toBeEnabled();
   d.release();

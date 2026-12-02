@@ -43,6 +43,7 @@ import {
 import { ROOT, overflowX } from "./kit";
 import { idOf, mockList, open as openList, rowsOf } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -502,7 +503,7 @@ test("K484-UI-019 二度押し：答えを止めた間に押すと口に 1 回�
   const go = send(page, "2026-11-05");
   await go.click();
   await expect.poll(() => d.patches.length).toBe(1);
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true });
   release();
   await expect(popup(page)).toHaveCount(0);

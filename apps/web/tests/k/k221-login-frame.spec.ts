@@ -22,6 +22,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectDisabled, hydrated } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -371,7 +372,7 @@ test("K221-UI-012 送っている間：「次へ」に回る印（.k-spin）と 
   const b = nextBtn(page);
   await expect(b).toHaveAttribute("aria-busy", "true");
   await expect(b.locator(".k-spin")).toBeVisible();
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   await b.evaluate((e) => (e as HTMLButtonElement).click());
   await expectArrived(page, new RegExp(`${NEXT}$`));
   await expect.poll(() => m.signIns).toHaveLength(1);
@@ -804,6 +805,7 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBe("tok-k221");
     await nextFrame(page);
     await nextFrame(page);
+    await hydrated(page);
     const b = nextBtn(page);
     // 待たずにその時の値を読む（待つ確かめだと、戻した印が一瞬残っている間に通ってしまう）
     expect(await b.getAttribute("aria-busy")).toBe("true");
@@ -832,6 +834,7 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
     await expect.poll(() => page2.evaluate(() => window.localStorage.getItem("kaname.token"))).toBe("tok-k221-2fa");
     await nextFrame(page2);
     await nextFrame(page2);
+    await hydrated(page2);
     const enter = page2.locator(BOX).getByRole("button", { name: "入る", exact: true });
     expect(await enter.getAttribute("aria-busy")).toBe("true");
     expect(await enter.isDisabled()).toBe(true);

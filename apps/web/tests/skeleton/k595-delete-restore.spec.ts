@@ -11,6 +11,7 @@ import { RESTORE_RE, TICKET_RE, answered, openTicket, ticketFacts, ticketFor, ti
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson } from "../_lib/prep";
+import { expectDisabled } from "../_lib/hydrated";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -152,7 +153,7 @@ test("K595-M5-04 別の親へ移す → 戻す：子は選んだ親の下へ移�
   await openTicket(page, old, `${w.key} 消す親`);
   const d = await openDelete(page);
   await expect(d.getByText(MSG.move, { exact: true }), "初めの選びは別の親へ移す").toBeVisible();
-  await expect(d.getByRole("button", { name: "消す", exact: true }), "移し先を選ぶまで押せない").toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "消す", exact: true }), "移し先を選ぶまで押せない");
   await d.getByRole("combobox", { name: "親のチケット" }).fill(`${w.key} 移し先`);
   await page.getByRole("option", { name: new RegExp(`${w.key} 移し先の親`) }).click();
   const res = await confirmDelete(page);

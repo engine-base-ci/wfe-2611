@@ -5,6 +5,7 @@
 //   口は網の手前で差し替える（tests/k/create-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test } from "@playwright/test";
 import { BOSS, ME, css, fillRequired, form, gate, loaded, mockCreate, openCreate, overflowX } from "./create-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
@@ -161,7 +162,7 @@ test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイ�
   await expect(drop).toHaveAttribute("aria-disabled", "true");
   expect(Number(await drop.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(DISABLED_OPACITY, 3);
   const pick = drop.getByRole("button", { name: "ファイルを選ぶ" });
-  await expect(pick).toBeDisabled();
+  await expectDisabled(pick);
   const before = m.draftSaves.length;
   const url = page.url();
   // 本物の手で落としたときと同じく dragover → drop を送り、受けない枠でもブラウザの既定の動き（ファイルを開いて画面を離れる）を止めているかを見る

@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -260,7 +261,7 @@ test("K330-UI-008 期限切れの 3 つ：inv-expired は「送り直しを頼�
     ["inv-resent-already", "今日はもう頼んであります"],
   ] as const) {
     await openState(page, id, 1440);
-    await expect(page.getByRole("button", { name: "送り直しを頼む" })).toBeDisabled();
+    await expectDisabled(page.getByRole("button", { name: "送り直しを頼む" }));
     await expect(page.getByText(text)).toBeVisible();
   }
 });

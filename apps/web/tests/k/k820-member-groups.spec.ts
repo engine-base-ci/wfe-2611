@@ -21,6 +21,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function pick(page: Page, sel: Locator, label: string): Promise<void> {
@@ -141,7 +142,7 @@ test("K820-UI-003 移す先の選び：いまの主のグループ（営業）�
   await page.reload();
   await moveBtn(page).click();
   await expect(moveDlg(page)).toContainText("移せるグループがありません");
-  await expect(moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true })).toBeDisabled();
+  await expectDisabled(moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true }));
 });
 
 // ---------------------------------------------------------------- 移す
@@ -199,7 +200,7 @@ test("K820-UI-006 兼ねる小窓：兼ねているグループの行（受託�
   await d.getByRole("combobox", { name: "足すグループ", exact: true }).click();
   await expect(page.getByRole("option")).toHaveText([/経理$/]);
   await page.keyboard.press("Escape");
-  await expect(d.getByRole("button", { name: "本人確認して保存する", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "本人確認して保存する", exact: true }));
   await page.keyboard.press("Escape");
   mk.set("getMember", () => ({ status: 200, body: detailBody() }));
   await page.reload();
@@ -302,7 +303,7 @@ test("K820-UI-011 二度押し：答えを待つ間、足のボタンは押せ�
   await moveBtn(page).click();
   const go = moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true });
   await go.click();
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true });
   release();
   await expect(moveDlg(page)).toHaveCount(0);

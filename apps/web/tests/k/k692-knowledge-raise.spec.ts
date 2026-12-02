@@ -30,6 +30,7 @@ import {
   waitingRequest,
   type RMock,
 } from "./knowledge-raise-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
@@ -392,7 +393,7 @@ test("K692-UI-012 二度押し：頼む口の答えを止めた間に「上げ�
   const d = await openRaise(page);
   const release = r.hold("raise");
   await submit(d).click();
-  await expect(submit(d)).toBeDisabled();
+  await expectDisabled(submit(d));
   await submit(d)
     .click({ force: true })
     .catch(() => undefined);

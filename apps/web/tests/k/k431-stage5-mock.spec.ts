@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { BUILT_ROUTES } from "../../lib/built-routes";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -378,7 +379,7 @@ test("K431-UI-011 複製の小窓（見本）：写す物は 本文・担当者�
   ]) {
     await expect(d.getByRole("checkbox", { name, exact: true }), name).toBeChecked();
   }
-  await expect(d.getByRole("checkbox", { name: "添付", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("checkbox", { name: "添付", exact: true }));
   await expect(d.getByText(/テスト仕様|参照するもの/)).toHaveCount(0);
 });
 
@@ -389,8 +390,8 @@ test("K431-UI-012 詳細の「…」：複製と版と差分の 2 つだけが�
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "複製する", exact: true })).toBeEnabled();
   await expect(menu.getByRole("menuitem", { name: "版と差分を見る", exact: true })).toBeEnabled();
-  await expect(menu.getByRole("menuitem", { name: "種別を変える タスク → 依頼 など" })).toBeDisabled();
-  await expect(menu.getByRole("menuitem", { name: "ひな形にする この本文の形を次から使う" })).toBeDisabled();
+  await expectDisabled(menu.getByRole("menuitem", { name: "種別を変える タスク → 依頼 など" }));
+  await expectDisabled(menu.getByRole("menuitem", { name: "ひな形にする この本文の形を次から使う" }));
 });
 
 test("K431-UI-013 つながり（見本）：子 2 件・つながり 2 件を並べ、閉じた形は件数と「開く」だけを出す", async ({

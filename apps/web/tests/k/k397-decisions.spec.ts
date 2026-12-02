@@ -24,6 +24,7 @@ import {
   type Decision,
 } from "./decisions-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -361,7 +362,7 @@ test("K397-UI-016 答えを止めたまま「決定を足す」を 2 回：口�
   const open = d.hold();
   await sendBtn(page).click();
   await sendBtn(page).click({ force: true });
-  await expect(sendBtn(page)).toBeDisabled();
+  await expectDisabled(sendBtn(page));
   open();
   await expect(addDialog(page)).toHaveCount(0);
   await expect.poll(() => d.posts).toHaveLength(1);

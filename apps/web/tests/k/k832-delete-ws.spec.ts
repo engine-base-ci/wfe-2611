@@ -7,6 +7,7 @@ import { signupViaApi } from "../_lib/api";
 import { MOCK_BASE, WS_NAME, openAt, overflowX, passStepUp, stepDlg } from "./f10-kit";
 import { DELETING, SET_PAIRS, err, jst, mockOps, settings } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/settings/company";
 const SEC = 'section[aria-labelledby="wset-title"]';
@@ -81,7 +82,7 @@ test("K832-UI-003 名前の確かめ：完全に同じになるまで主ボタ�
   await mockOps(page);
   await openAt(page, owner.token, PATH);
   await openDlg(page);
-  await expect(go(page)).toBeDisabled();
+  await expectDisabled(go(page));
   await expect(dlg(page)).toContainText("名前が合うと押せる");
   for (const typed of [
     "",
@@ -92,7 +93,7 @@ test("K832-UI-003 名前の確かめ：完全に同じになるまで主ボタ�
     "株式会社ＥＮＧＩＮＥ ＢＡＳＥ",
   ]) {
     await nameField(page).fill(typed);
-    await expect(go(page), JSON.stringify(typed)).toBeDisabled();
+    await expectDisabled(go(page), JSON.stringify(typed));
   }
   await nameField(page).fill(WS_NAME);
   await expect(go(page)).toBeEnabled();

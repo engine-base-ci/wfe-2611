@@ -27,6 +27,7 @@ import {
 } from "./duplicate-mock";
 import { countWrites } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -130,7 +131,7 @@ test("K446-UI-002 入力：小窓の中身は、題名（元のまま・「元�
   );
   const files = check(page, "添付");
   await expect(files).not.toBeChecked();
-  await expect(files).toBeDisabled();
+  await expectDisabled(files);
   await expect(dlg(page).locator(".k-f4-dup-row[aria-disabled='true']")).toHaveAttribute("title", "まだ使えません");
   await expect(dlg(page)).toContainText("やり取りと記録は写さず、元のチケットへのつながりだけ残します");
 });
@@ -337,7 +338,7 @@ test("K446-UI-012 操作の揺れ：答えを止めた間に「複製して開�
   await openDup(page);
   await go(page).click();
   await expect.poll(() => a.d.post.posts.length).toBe(1);
-  await expect(go(page)).toBeDisabled();
+  await expectDisabled(go(page));
   await go(page).click({ force: true });
   await expect.poll(() => a.d.post.posts.length).toBe(1);
   release();
@@ -390,7 +391,7 @@ test("K446-UI-015 入口：作る面の作り方は「自分で書く」（今�
   await expect(pickDlg(page)).toContainText("元にするチケットを選ぶと、その中身を写して書き始められます");
   await expect(search(page)).toHaveValue("");
   await expect(cancel(pickDlg(page))).toBeEnabled();
-  await expect(fromHere(page)).toBeDisabled();
+  await expectDisabled(fromHere(page));
   await expect(pickDlg(page).getByRole("radio")).toHaveCount(0);
   expect(s.calls).toEqual([]);
   expect(s.reads).toBe(0);
@@ -420,7 +421,7 @@ test("K446-UI-016 入力：打ち終わって 1 回だけ一覧の口（q・view
   s.status = 500;
   await search(page).fill("請求書の宛名");
   await expect(pickDlg(page).getByText("候補を読み込めませんでした", { exact: true })).toBeVisible();
-  await expect(fromHere(page)).toBeDisabled();
+  await expectDisabled(fromHere(page));
 });
 
 test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る」を押すと、元の詳細を 1 回読んで複製の小窓（対象「EG-128 から…」・題名は元の題名・期限は過去なので理由つき・子チケット（2 件））が開く。期限を選び直して「複製して開く」で作る口に元と copy が届き、作った詳細へ移る。書きかけの下書きは消さない", async ({
@@ -489,7 +490,7 @@ test("K446-UI-024 入力：元に担当者がいない詳細では、「担当�
   await openDup(page);
   const box = check(page, "担当者・承認する人");
   await expect(box).not.toBeChecked();
-  await expect(box).toBeDisabled();
+  await expectDisabled(box);
   await expect(
     dlg(page).locator(".k-f4-dup-row[aria-disabled='true']").filter({ hasText: "担当者・承認する人" }),
   ).toHaveAttribute("title", "元に担当者がいません");

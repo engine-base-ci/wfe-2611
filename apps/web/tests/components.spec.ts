@@ -1,5 +1,6 @@
 // 新しい部品の操作（K-24）：キーボードだけで使える・読み上げに名前と状態が出る・暗いテーマで色が替わる。/dev/k が的
 import { expect, test, type Page } from "@playwright/test";
+import { expectDisabled } from "./_lib/hydrated";
 
 const open = async (page: Page, width = 1024) => {
   await page.setViewportSize({ width, height: 900 });
@@ -17,9 +18,9 @@ test("KN104-001 ボタン：押すと処理中（aria-busy）で押し直せな�
   const save = page.getByRole("button", { name: "保存する" });
   await save.click();
   await expect(save).toHaveAttribute("aria-busy", "true");
-  await expect(save).toBeDisabled();
+  await expectDisabled(save);
   await expect(save).not.toHaveAttribute("aria-busy", "true", { timeout: 5000 });
-  await expect(page.getByRole("button", { name: "押せない" })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "押せない" }));
 });
 
 test("KN104-002 入力：見出しで名前が付き、理由は読み上げにつながる（aria-describedby）", async ({ page }) => {

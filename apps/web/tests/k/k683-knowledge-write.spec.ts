@@ -27,6 +27,7 @@ import {
   type KMock,
   type PageAnswer,
 } from "./knowledge-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const AUTOSAVE_MS = 800;
@@ -233,7 +234,7 @@ test("K683-UI-007 ほかの人がこのページを書いている（口が 409�
   await descF(page).fill("書いた説明");
   await expect(page.locator(BOX)).toContainText(msg("E-KNW-012"));
   await expect(descF(page)).toHaveValue("書いた説明");
-  await expect(done(page)).toBeDisabled();
+  await expectDisabled(done(page));
   await quit(page).click();
   await page.getByRole("button", { name: "捨てる", exact: true }).click();
   await expect(page.locator(READ)).toBeVisible();
@@ -397,7 +398,7 @@ test("K683-UI-016 二度押し：公開の答えを止めた間に「書き終�
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   const release = mk.hold("publish");
   await done(page).click();
-  await expect(done(page)).toBeDisabled();
+  await expectDisabled(done(page));
   await done(page).dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   await expect.poll(() => mk.count("publish")).toBe(1);
   release();

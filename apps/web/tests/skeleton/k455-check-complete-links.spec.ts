@@ -76,6 +76,7 @@ import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp } from "../_lib/newcomer";
 import { asPerson, pairedPc } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
+import { expectDisabled } from "../_lib/hydrated";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -295,7 +296,7 @@ test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼
   const posts = countRequests(page, "POST", DELEGATE_RE);
   await delegateBtn(page).click();
   await expect(page.getByRole("dialog")).toContainText("確認項目がありません");
-  await expect(reasonGo(page)).toBeDisabled();
+  await expectDisabled(reasonGo(page));
   expect(posts.n, "小窓が開いただけでは任せる口を呼ばない").toBe(0);
   const addDialog = page.getByRole("dialog", { name: "確認項目を足す", exact: true });
   await page.getByRole("dialog").getByRole("button", { name: "確認項目を足す", exact: true }).click();
@@ -435,7 +436,7 @@ test("K455-M2-09 親 × 期限：親の期限より後の期限の子は、親�
   await searchAndPickParent(page, tag, pTitle);
   const d = parentDialog(page);
   await expect(d.locator(".k-callout")).toContainText(MSG.dueAfterParent);
-  await expect(d.getByRole("button", { name: "親にする", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "親にする", exact: true }));
   expect(patches.n, "押せないので口へ届かない").toBe(0);
   expect((await ticketRow(c)).parent_ticket_id).toBeNull();
   await d.getByRole("button", { name: "やめる", exact: true }).click();
@@ -567,11 +568,11 @@ test("K455-M2-12 守り：3 段目のチケットは親に選べない・別の�
   await expect(dlg).toBeVisible();
   await dlg.getByRole("textbox", { name: "番号か題名で探す", exact: true }).fill(tag);
   const deep = dlg.getByRole("radio", { name: new RegExp(esc(gTitle)) });
-  await expect(deep).toBeDisabled(); // 親を選ぶカードは共通の部品 Radio（K-1310）：押せない候補はネイティブの disabled
+  await expectDisabled(deep); // 親を選ぶカードは共通の部品 Radio（K-1310）：押せない候補はネイティブの disabled
   await expect(deep.locator("xpath=ancestor::label[1]")).toContainText(MSG.tooDeep); // 字はカードの label
   await deep.click({ force: true });
   await expect(deep).not.toBeChecked();
-  await expect(dlg.getByRole("button", { name: "親にする", exact: true })).toBeDisabled();
+  await expectDisabled(dlg.getByRole("button", { name: "親にする", exact: true }));
   await expect(
     dlg.getByRole("radio", { name: new RegExp(esc(xTitle)) }),
     "別の会社のチケットは候補に出ない",

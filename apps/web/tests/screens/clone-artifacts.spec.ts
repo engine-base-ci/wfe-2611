@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { admin, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
+import { expectDisabled } from "../_lib/hydrated";
 
 let bridge: AgentBridge | null = null;
 test.afterEach(() => {
@@ -79,7 +80,7 @@ test("CHT-23-003 CHT-23-004 CHT-23-007 直して保存すると新しい版。�
   const ed = panel(page).locator("[data-art-text]");
   const v1 = await ed.inputValue();
   expect(v1).toContain("## 9 月の請求のまとめ");
-  await expect(panel(page).locator("[data-art-save]"), "直すまで保存は押せない").toBeDisabled();
+  await expectDisabled(panel(page).locator("[data-art-save]"), "直すまで保存は押せない");
   await ed.fill(`${v1}\n\n追記：京蟻は 10/5 に入金予定`);
   await panel(page).locator("[data-art-save]").click();
   await expect(panel(page).locator(".ah .v")).toHaveText("版 2", { timeout: 10_000 });

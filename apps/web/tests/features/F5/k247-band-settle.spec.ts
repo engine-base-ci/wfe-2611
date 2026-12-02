@@ -24,6 +24,7 @@ import {
   type Mock,
 } from "./approve-complete.harness.js";
 import { approveVia, confirmButton } from "../../k/approve-modal";
+import { expectDisabled } from "../../_lib/hydrated";
 
 /** 実装の段で土台に足す道具（今は無い。無ければ呼んだ所で赤になる） */
 type Settle = (page: Page, width?: number) => Promise<void>;
@@ -278,7 +279,7 @@ test("K247-UI-010 守り（製品）：押して答えを待っている間に�
   await tickSettled(page);
   await tickSettled(page);
   // 答えを待つ間は確かめの小窓（K-229）が開いたまま。帯は小窓の外で読み上げの木から外れるので、小窓の主ボタンで見る
-  await expect(confirmButton(page)).toBeDisabled();
+  await expectDisabled(confirmButton(page));
   await expect.poll(() => m.approves.length).toBe(1);
   m.on.ticket = () => ({
     status: 200,

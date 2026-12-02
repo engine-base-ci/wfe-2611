@@ -32,6 +32,7 @@ import {
 } from "./nospecs-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { bandOf, pending } from "../features/F5/approve-complete.harness";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -67,7 +68,7 @@ test("K573-UI-001 入口：確認項目が 0 件で「AI に任せる」を押�
     "確認項目を足す",
     "理由を書いて任せる",
   ]);
-  await expect(goBtn(page)).toBeDisabled();
+  await expectDisabled(goBtn(page));
   expect(m.delegates).toHaveLength(0);
 });
 
@@ -110,13 +111,13 @@ test("K573-UI-002 入力：「理由を書いて任せる」は理由が空・�
   await expect(goBtn(page)).toHaveAttribute("title", WHY_DISABLED);
   for (const blank of [" ", "　", "\t", "\n", " 　\t\n "]) {
     await reasonBox(page).fill(blank);
-    await expect(goBtn(page)).toBeDisabled();
+    await expectDisabled(goBtn(page));
   }
   await goBtn(page).click({ force: true });
   await reasonBox(page).fill("定");
   await expect(goBtn(page)).toBeEnabled();
   await reasonBox(page).fill("");
-  await expect(goBtn(page)).toBeDisabled();
+  await expectDisabled(goBtn(page));
   expect(m.delegates).toHaveLength(0);
 });
 
@@ -275,7 +276,7 @@ test("K573-UI-011 失敗：口が 503（E-PAGE-003）・409・E-CONN-001（PC �
   await expect(
     dlg(page).getByText("押しすぎです。60 秒たってから、もう一度押してください", { exact: true }),
   ).toBeVisible();
-  await expect(goBtn(page)).toBeDisabled();
+  await expectDisabled(goBtn(page));
   await expect(reasonBox(page)).toHaveValue(REASON);
   await expect.poll(() => m.delegates).toHaveLength(3);
   await expect.poll(() => m.started).toBe(false);
@@ -291,7 +292,7 @@ test("K573-UI-012 操作の揺れ：「理由を書いて任せる」の二度�
   const release = m.hold();
   await goBtn(page).click();
   await expect.poll(() => m.delegates.length).toBe(1);
-  await expect(goBtn(page)).toBeDisabled();
+  await expectDisabled(goBtn(page));
   await goBtn(page).dispatchEvent("click");
   await expect(dlg(page)).toBeVisible();
   release();
@@ -436,7 +437,7 @@ test("K573-UI-019 入口の置き場：「AI に任せる」は題の行（heade
   await expect(page.getByRole("region", { name: "AI に任せる" }).getByRole("button")).toHaveCount(0);
   await delegateBtn(page).click();
   await expect(dlg(page)).toBeVisible();
-  await expect(goBtn(page)).toBeDisabled();
+  await expectDisabled(goBtn(page));
 });
 
 // 承認のカードの「検査なし」の横に、確認項目を使わない理由を出す（getTicket の no_spec_reason・D-150.45）

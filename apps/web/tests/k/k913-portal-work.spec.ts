@@ -7,6 +7,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
 import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -313,7 +314,7 @@ test("K913-UI-008 空は送れず・二度押しは 1 回", async ({ page }) => 
   await sendBtn(page).click();
   await sendBtn(page).click({ force: true });
   await expect.poll(() => postCalls(w).length).toBe(1);
-  await expect(sendBtn(page)).toBeDisabled();
+  await expectDisabled(sendBtn(page));
   await expect.poll(() => postCalls(w)).toHaveLength(1);
 });
 

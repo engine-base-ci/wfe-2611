@@ -6,6 +6,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_PAIRS, USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { GONE, ME, Q_STUCK, err, mockHelp, threadTaka, type HMock } from "./help-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const ONE = `/inquiry/${Q_STUCK}`;
 const MSGS = 'ul[aria-label="やり取り"] > li';
@@ -231,14 +232,14 @@ test("K1007-UI-012 二度押し：答えを待つ間「送る」「解決した�
   await openOne(page);
   await reply(page).fill("預け直しました");
   await sendBtn(page).click();
-  await expect(sendBtn(page)).toBeDisabled();
+  await expectDisabled(sendBtn(page));
   await sendBtn(page).click({ force: true });
   open();
   await expect(page.locator(MSGS)).toHaveCount(3);
   await expect.poll(() => mk.count("post")).toBe(1);
   const openR = mk.hold("resolve");
   await page.getByRole("button", { name: "解決したので済みにする", exact: true }).click();
-  await expect(page.getByRole("button", { name: "解決したので済みにする", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "解決したので済みにする", exact: true }));
   openR();
   await expect(page.getByText("済みにしました", { exact: true })).toBeVisible();
   await expect.poll(() => mk.count("resolve")).toBe(1);

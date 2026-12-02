@@ -26,6 +26,7 @@ import {
 import { ROOT, ROOM_HEAD_PAIRS, WIDTHS_ALL, err, msg, openRoom, overflowX, tabs, todayJst } from "./room-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const chat = (p: Page) => p.getByRole("region", { name: "会話", exact: true }).or(p.locator("section.k-room-chat"));
@@ -192,7 +193,7 @@ test("K762-UI-009 書く欄：空・空白だけなら［送る］は押せな�
   const t = await mockTalk(page);
   await openRoom(page, "/ai/talk");
   await composer(page).fill("  \n ");
-  await expect(send(page)).toBeDisabled();
+  await expectDisabled(send(page));
   await composer(page).fill("1 行目");
   await composer(page).press("Enter");
   await composer(page).pressSequentially("2 行目");
@@ -247,7 +248,7 @@ test("K762-UI-011 止めている間：work.stopping が真なら［止める］
   const t = await mockTalk(page);
   t.on.view = () => ({ status: 200, body: { data: view({ running_job_id: JOB, work: working({ stopping: true }) }) } });
   await openRoom(page, "/ai/talk");
-  await expect(stop(page)).toBeDisabled();
+  await expectDisabled(stop(page));
   await stop(page).click({ force: true });
   expect(t.stops.length).toBe(0);
 });
@@ -317,7 +318,7 @@ test("K762-UI-015 止まった（PC が閉じた）：PC が閉じている（pc
   await expect(note).toContainText(
     "止まった理由：PC が閉じました。高本の MacBook を開くと、続きから話せます。送った言葉は残っています",
   );
-  await expect(composer(page)).toBeDisabled();
+  await expectDisabled(composer(page));
   await expect(composer(page)).toHaveAttribute("placeholder", "PC を開くと話せます");
 });
 
@@ -330,7 +331,7 @@ test("K762-UI-016 PC がまだ（pc none）：PC をつなぐ案内（［PC を�
   await expect(
     chat(page).locator(".k-room-pc").getByRole("link", { name: "PC をつなぐ（3 分）", exact: true }),
   ).toHaveAttribute("href", "/setup/bridge");
-  await expect(composer(page)).toBeDisabled();
+  await expectDisabled(composer(page));
   await expect(composer(page)).toHaveAttribute("placeholder", "PC をつなぐと話せます");
   await expect
     .poll(async () => (await chat(page).locator(".k-room-empty h2").textContent())?.replace(/⁠/g, ""))

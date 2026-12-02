@@ -9,6 +9,7 @@
 //     empty-wrap（幅 900px の箱に Empty「まだチケットがありません」）・loading-wrap（loading-start を押すと Loading を出す・既定の 3 秒）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 
 const INK = "rgb(19, 27, 39)";
 const MUTED = "rgb(74, 85, 99)";
@@ -48,7 +49,7 @@ test("K218-DS-008 幅 1440：主ボタン（md）は高さ 32・角丸 6px・13p
   // 使えない状態は隠さず、薄くして押せない形で出す（決める人 answer=78cb822fc1f1・値は今の実装の 0.55 を正本に写した）
   const off = page.getByTestId("btn-disabled");
   await expect(off).toBeVisible();
-  await expect(off).toBeDisabled();
+  await expectDisabled(off);
   expect(await css(off, "opacity")).toBe("0.55");
 });
 

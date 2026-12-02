@@ -21,6 +21,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function pick(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -220,9 +221,9 @@ test("K806-UI-002 入口：各グループの見出しに「直す」・頭に�
   const d = dlgEdit(page);
   await expect(d.locator('input[name="group-name"]')).toHaveValue("営業");
   await expect(d.locator('input[name="group-code"]')).toHaveValue("EG");
-  await expect(d.locator('input[name="group-code"]')).toBeDisabled();
+  await expectDisabled(d.locator('input[name="group-code"]'));
   await expect(d).toContainText("作ったあとは変えられません");
-  await expect(d.getByRole("combobox", { name: "層", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("combobox", { name: "層", exact: true }));
   await expect(d.getByRole("combobox", { name: "マネージャー", exact: true })).toContainText("佐藤 花子");
   await expect(d.getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
   await expect(d).toContainText("メンバー 4 人は、メンバーの画面で足す・外す");
@@ -236,7 +237,7 @@ test("K806-UI-003 直して保存：名前だけ直すと体は { name }（変�
   const { mk } = await openList(page);
   await editBtn(page, "営業").click();
   const d = dlgEdit(page);
-  await expect(save(d)).toBeDisabled();
+  await expectDisabled(save(d));
   await d.locator('input[name="group-name"]').fill("営業企画");
   await save(d).click();
   await expect(toast(page)).toContainText("「営業企画」を直しました");
@@ -337,7 +338,7 @@ test("K806-UI-008 二度押し：答えを待つ間「保存する」は押せ�
   await d.locator('input[name="group-name"]').fill("営業企画");
   const release = mk.hold("updateScope");
   await save(d).click();
-  await expect(save(d)).toBeDisabled();
+  await expectDisabled(save(d));
   await save(d).click({ force: true });
   release();
   await expect(d).toHaveCount(0);
@@ -352,9 +353,9 @@ test("K806-UI-009 並びの小窓：営業・受託開発・経理の順に札�
   await orderBtn(page).click();
   const d = dlgOrder(page);
   await expect(d.locator(".k-f10m-order-row")).toContainText(["営業", "受託開発", "経理"]);
-  await expect(d.getByRole("button", { name: "営業を上へ", exact: true })).toBeDisabled();
-  await expect(d.getByRole("button", { name: "経理を下へ", exact: true })).toBeDisabled();
-  await expect(save(d)).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "営業を上へ", exact: true }));
+  await expectDisabled(d.getByRole("button", { name: "経理を下へ", exact: true }));
+  await expectDisabled(save(d));
   await d.getByRole("button", { name: "営業を下へ", exact: true }).click();
   await expect(d.locator(".k-f10m-order-row")).toContainText(["受託開発", "営業", "経理"]);
   expect(mk.count("updateScope")).toBe(0);
@@ -432,7 +433,7 @@ test("K806-UI-013 層を直して保存：名前だけ → { label }・並びだ
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
   await pick(page, dlgAdd(page).getByRole("combobox", { name: "層", exact: true }), "層の名前と並びを直す");
   const d = dlgLayers(page);
-  await expect(save(d)).toBeDisabled();
+  await expectDisabled(save(d));
   await d.getByLabel("層の名前（営業）", { exact: true }).fill("営業部");
   await d.getByRole("button", { name: "経理を上へ", exact: true }).click();
   await save(d).click();

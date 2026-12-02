@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../_lib/row";
+import { expectDisabled, hydrated } from "../_lib/hydrated";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../07_qa/test-specs/k/showcase.md");
 const ROWS = rowsOf(SPEC);
@@ -87,6 +88,7 @@ row(R["KSC-01-012"], async (page) => {
 const inert = (id: string, name: string) =>
   row(R[id], async (page) => {
     await open(page);
+    await hydrated(page);
     const b = nav(page).getByRole("button", { name, disabled: true });
     await expect(b).toBeVisible();
     expect(await b.evaluate((e) => getComputedStyle(e).opacity)).toBe("0.55");
@@ -172,7 +174,7 @@ row(R["KSC-03-004"], async (page) => {
   const b = parts(page).getByRole("button", { name: "保存する" });
   await b.click();
   await expect(b).toHaveAttribute("aria-busy", "true");
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   await expect(b).not.toHaveAttribute("aria-busy", "true", { timeout: 5000 });
 });
 const plain = (id: string, name: string) =>
@@ -205,7 +207,7 @@ row(R["KSC-03-009"], async (page) => {
 });
 row(R["KSC-03-010"], async (page) => {
   await open(page);
-  await expect(parts(page).getByRole("button", { name: "押せない" })).toBeDisabled();
+  await expectDisabled(parts(page).getByRole("button", { name: "押せない" }));
 });
 row(R["KSC-03-011"], async (page) => {
   await open(page);

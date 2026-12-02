@@ -12,6 +12,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { TICKET, mockApi, ticketOf, withBand, type Band, type Mock } from "../features/F5/approve-complete.harness";
 import { idOf, item as listItem, mockList, ok, open as openList } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -865,7 +866,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   const send = holdDialog(page).getByRole("button", { name: "保留にする" });
   await send.click();
   await send.click({ force: true });
-  await expect(send).toBeDisabled();
+  await expectDisabled(send);
   open();
   await expect(holdDialog(page)).toHaveCount(0);
   await expect.poll(() => p.patches).toHaveLength(2);
@@ -885,7 +886,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   const save = panel(page).getByRole("button", { name: "保存" });
   await save.click();
   await save.click({ force: true });
-  await expect(save).toBeDisabled();
+  await expectDisabled(save);
   open();
   await expect(actual(page).locator(".k-prog-time")).toContainText("3 時間");
   await expect.poll(() => p.patches).toHaveLength(4);

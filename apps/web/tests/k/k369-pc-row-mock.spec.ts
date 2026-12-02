@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { isBuilt } from "../../lib/built-routes";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -263,7 +264,7 @@ test("K369-UI-006 Claude Code の区画（幅 1440）：入っていない／本
   await expect(entry).toHaveAttribute("target", "_blank");
   await expect(entry).toHaveAttribute("rel", /noopener/);
   await expect(part(MAC).getByLabel("ブラウザに出たコード")).toHaveValue("");
-  await expect(part(MAC).getByRole("button", { name: "決定" })).toBeDisabled();
+  await expectDisabled(part(MAC).getByRole("button", { name: "決定" }));
   await expect(part(MAC).getByRole("button", { name: "ログインする" })).toHaveCount(0);
 
   await openState(page, "pc-claude-other-device", 1440);
@@ -290,7 +291,7 @@ test("K369-UI-018 スマホで開いた画面（pc-phone・幅 375）：見出�
   const add = page.locator('[data-act="add-pc"]');
   await expect(add).toHaveCount(1);
   await expect(add).toHaveText("＋ PC をつなぐ");
-  await expect(add).toBeDisabled();
+  await expectDisabled(add);
   const reason = page.locator(".k-pc-add-reason");
   await expect(reason).toHaveCount(1);
   await expect(reason).toBeVisible();
@@ -355,7 +356,7 @@ test("K369-UI-009 Chrome とつながらないときのその場の一手（幅 
 
   await openState(page, "pc-browser-checking", 1440);
   await expect(fix().getByRole("button", { name: /確かめています/ })).toBeVisible();
-  await expect(fix().getByRole("button", { name: "Bridge 専用に切り替える" })).toBeDisabled();
+  await expectDisabled(fix().getByRole("button", { name: "Bridge 専用に切り替える" }));
   await expect(fix().getByRole("status")).toHaveText("確かめています（1 分ほどかかります）…");
 
   await openState(page, "pc-browser-still", 1440);

@@ -12,6 +12,7 @@ import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
 import { gate, item, ok, open } from "./list-mock";
 import { SALES, idOf, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -285,7 +286,7 @@ test("K482-UI-006 親の期限の確かめ：親 EG-124 の期限 11/15 に収�
   await dragBar(page, bar(page, "EG-130"), 2 * DAY);
   await expect(dlg(page)).toContainText("親 EG-124 の期限 11/15 を過ぎるので、動かせません");
   const go = dlg(page).getByRole("button", { name: /にする$/ });
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true });
   expect(c.patches).toEqual([]);
 });
@@ -301,7 +302,7 @@ test("K482-UI-007 あとに続くもの：「あとに続くものにかかる�
   const box = dlg(page).locator('[aria-disabled="true"]', { hasText: "あとに続くものにかかる" });
   await expect(box).toContainText("つながりの「続く」はまだ使えません");
   const check = dlg(page).getByRole("checkbox", { name: /あとに続くものも動かす/ });
-  await expect(check).toBeDisabled();
+  await expectDisabled(check);
   // 共通の部品（K-642・K-1311）は aria-disabled を四角の input に渡す。押せない形（aria-disabled・薄さ）は input で見る
   await expectInert(page, check, "あとに続くものも動かす", writes, 1);
   expect(c.patches).toEqual([]);
@@ -396,7 +397,7 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   const go = dlg(page).getByRole("button", { name: "11/09 にする", exact: true });
   await go.click();
   await expect.poll(() => c.patches.length).toBe(before + 1);
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true });
   await expect.poll(() => c.patches.length).toBe(before + 1);
   hold.open();

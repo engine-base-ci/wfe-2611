@@ -8,6 +8,7 @@ import { loginAs } from "../_lib/api";
 import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { shellReply } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** 答えの meta（一覧の limit・書けるグループ）を付けて返す（ok の 2 つ目は状態コードなので meta を渡せない） */
 const okMeta = (data: unknown, meta: Record<string, unknown>): Reply => ({ status: 200, body: { data, meta } });
@@ -286,7 +287,7 @@ test("K899-UI-006 案を作る：POST 1 回・作っている間は文とボタ�
   await b.click();
   await expect.poll(() => postCalls(w).length).toBe(1);
   await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
 });
 
 test("K899-UI-007 案を作るの二度押しは口 1 回", async ({ page }) => {

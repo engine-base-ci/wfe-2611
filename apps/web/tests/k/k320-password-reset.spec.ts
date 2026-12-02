@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { api, pwToggle } from "../_lib/api";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
@@ -136,7 +137,7 @@ test("K320-UI-003 正しいメール（前後の全角の空白つき）で送�
   const again = root(page).getByRole("button", { name: /もう一度送る/ });
   await expect(root(page).locator('[data-part="resend"]')).toHaveText("もう一度送る（1 分あとから）"); // 60 秒は「1 分」（キャンバス AuthReset・K-638）
   await expect(again).toHaveText("もう一度送る");
-  await expect(again).toBeDisabled();
+  await expectDisabled(again);
 });
 
 test("K320-UI-004 送ってから 59 秒では押せない（1 秒あとから）。60 秒で「もう一度送る」が押せ、押すと口に 2 回目", async ({
@@ -151,7 +152,7 @@ test("K320-UI-004 送ってから 59 秒では押せない（1 秒あとから�
   const again = root(page).getByRole("button", { name: /もう一度送る/ });
   await page.clock.fastForward(59_000);
   await expect(root(page).locator('[data-part="resend"]')).toHaveText("もう一度送る（1 秒あとから）");
-  await expect(again).toBeDisabled();
+  await expectDisabled(again);
   await page.clock.fastForward(1_000);
   await expect(again).toHaveText("もう一度送る");
   await expect(again).toBeEnabled();

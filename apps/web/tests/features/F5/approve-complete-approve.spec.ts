@@ -21,6 +21,7 @@ import {
   bandOf,
 } from "./approve-complete.harness.js";
 import { approveVia, confirmButton } from "../../k/approve-modal";
+import { expectDisabled } from "../../_lib/hydrated";
 
 row(R["K63-UI-002"], async (page) => {
   const m = await mockApi(page);
@@ -58,7 +59,7 @@ row(R["K63-UI-013"], async (page) => {
   const b = confirmButton(page);
   await b.click();
   await expect.poll(() => m.approves.length).toBe(1);
-  await expect(b).toBeDisabled(); // 答えの前は押せない
+  await expectDisabled(b); // 答えの前は押せない
   await b.dispatchEvent("click"); // 押せない間に押しても口は呼ばない
   release();
   await expect(rowOf(page, "見積を出す")).toHaveCount(0);

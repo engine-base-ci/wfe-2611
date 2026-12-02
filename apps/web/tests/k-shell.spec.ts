@@ -1,5 +1,6 @@
 // 新しい外枠の操作（K-25）：/dev/k/shell が的。?built=all で全部の画面を「作った」として見る
 import { expect, test, type Page } from "@playwright/test";
+import { hydrated } from "./_lib/hydrated";
 
 const open = async (page: Page, width: number, q = "?built=all") => {
   await page.setViewportSize({ width, height: 860 });
@@ -41,6 +42,7 @@ test("KN105-003 まだ作っていない画面は押せない（指を置くと�
 }) => {
   await open(page, 1440, "?built=none");
   const nav = page.getByRole("navigation", { name: "メニュー", exact: true });
+  await hydrated(page);
   // 押せるリンクは無い。読み上げには「使えないリンク」として届く（role=link・aria-disabled・K-138）
   await expect(nav.getByRole("link", { name: /ナレッジ/, disabled: false })).toHaveCount(0);
   const item = nav.getByRole("link", { name: /ナレッジ/, disabled: true });
