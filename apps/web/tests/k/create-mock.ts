@@ -72,6 +72,10 @@ export interface CreateMock {
   creates: Record<string, unknown>[];
   draftSaves: Record<string, unknown>[];
   draftDeletes: number;
+  /** 下書きの一覧の口（GET /me/ticket-drafts）を読んだ回数（K-1470：?new=1 では呼ばない・下書きから開いたときだけ 1 回） */
+  draftGets: number;
+  /** 作るときに使った下書きの id（本物と同じく、作った後にその id へ保存が来ても残さず、body と saved_at が null の 201 を返す・K-1470） */
+  usedDrafts: string[];
   listCalls: URLSearchParams[];
   /** 下書きの一覧の口を止めておく（開けると答える） */
   holdDrafts: Promise<void> | null;
@@ -138,6 +142,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     creates: [],
     draftSaves: [],
     draftDeletes: 0,
+    draftGets: 0,
+    usedDrafts: [],
     listCalls: [],
     holdDrafts: null,
     drafts: [],
@@ -209,35 +215,61 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
         { next_cursor: null },
       );
     } else if (p === "/api/v1/tickets" && req.method() === "POST") {
-      m.creates.push(req.postDataJSON() as Record<string, unknown>);
+      const sent = req.postDataJSON() as Record<string, unknown>;
+      m.creates.push(sent);
       await m.createGate;
       r = m.createReplies.shift() ?? { status: 201, body: { data: { id: NEW_ID, number: "EG-133", title: "作った" } } };
+      // 本物と同じく、作れたら同じ処理で、作るときに使った下書き（draft_id）を消し、その id への後の保存は残さない（K-1470）
+      if (r.status === 201 && typeof sent["draft_id"] === "string") {
+        m.drafts = m.drafts.filter((d) => d.draft_id !== sent["draft_id"]);
+        m.usedDrafts.push(sent["draft_id"]);
+      }
     } else if (p === "/api/v1/me/ticket-drafts") {
       if (req.method() === "GET") {
+        m.draftGets += 1;
         if (m.holdDrafts) await m.holdDrafts;
         r = ok(m.drafts);
       } else if (m.draftSaveStatus >= 300) {
-        r = { status: m.draftSaveStatus, body: { error: "server_error", code: "INTERNAL" } };
+        m.draftSaves.push(req.postDataJSON() as Record<string, unknown>);
+        r =
+          m.draftSaveStatus === 413
+            ? {
+                status: 413,
+                body: { error: "payload_too_large", code: "PAYLOAD_TOO_LARGE", message: "送る内容が大きすぎます" },
+              }
+            : m.draftSaveStatus === 401
+              ? { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } }
+              : { status: m.draftSaveStatus, body: { error: "server_error", code: "INTERNAL" } };
       } else {
         const b = req.postDataJSON() as Record<string, unknown>;
         if (b["discard"]) m.draftDeletes += 1;
         m.draftSaves.push(b);
-        // 本物と同じく、残した下書きは次の一覧の口の答えに出る（消す保存は消える）
+        if (!b["discard"] && m.usedDrafts.includes(String(b["draft_id"]))) {
+          await route.fulfill({
+            status: 201,
+            contentType: "application/json",
+            body: JSON.stringify({ data: { draft_id: b["draft_id"], body: null, saved_at: null } }),
+          });
+          return;
+        }
+        // 本物と同じく、残した下書きは次の一覧の口の答えの先頭に出る（一覧は新しい順）。消す保存は消え、答えは body と saved_at が null（0090 の ticket_draft_save）
         const rest = m.drafts.filter((d) => d.draft_id !== b["draft_id"]);
         m.drafts = b["discard"]
           ? rest
           : [
-              ...rest,
               {
                 draft_id: String(b["draft_id"]),
                 body: (b["body"] ?? {}) as Record<string, unknown>,
                 saved_at: "2026-11-16T01:42:00Z",
               },
+              ...rest,
             ];
-        r = {
-          status: 201,
-          body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
-        };
+        r = b["discard"]
+          ? { status: 201, body: { data: { draft_id: b["draft_id"], body: null, saved_at: null } } }
+          : {
+              status: 201,
+              body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
+            };
       }
     } else if (p === `/api/v1/tickets/${NEW_ID}/links`) {
       // 作った後の詳細のつながりのカード（K-452）が「開く」で読む口。最後に作った体の links から組む（K-580）
@@ -297,6 +329,37 @@ export async function openCreate(page: Page, width = 1440) {
   const res = await page.goto("/tickets?new=1");
   expect(res?.status()).toBe(200);
 }
+/** 下書きから開く（K-1470：続きは下書きの一覧から開いたときだけ。道は /tickets?new=1&draft=<下書きの id>） */
+export async function openDraft(page: Page, draftId: string, width = 1440) {
+  await page.setViewportSize({ width, height: 900 });
+  const res = await page.goto(`/tickets?new=1&draft=${encodeURIComponent(draftId)}`);
+  expect(res?.status()).toBe(200);
+}
+/** 下書きの一覧の口の答えの 1 件（下書きから開く試験の準備） */
+export const draftRow = (draftId: string, body: Record<string, unknown>) => ({
+  draft_id: draftId,
+  body,
+  saved_at: "2026-11-16T01:42:00Z",
+});
+/** 書きかけのまま再読み込み・別の道へ移るとき、ブラウザの決まった小窓（beforeunload・K-1471）は「離れる」で受ける。
+ *  ほかの種類の小窓はこの道具では受けない（その試験が自分で見る） */
+export function acceptLeave(page: Page): void {
+  page.on("dialog", (d) => {
+    if (d.type() === "beforeunload") void d.accept();
+  });
+}
+/** この PC に置いた作る面の写しの鍵（K-60 の頃の形：kaname.ticket-draft:〈会社〉:〈本人〉・kaname.ticket-draft-id:〈会社〉:〈本人〉）。
+ *  詳細の本文の直しの写し kaname.ticket-draft.body.〈id〉（K-447）は数えない */
+export const createCopies = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    for (const s of [window.localStorage, window.sessionStorage])
+      for (let i = 0; i < s.length; i++) {
+        const k = s.key(i) ?? "";
+        if (k.startsWith("kaname.ticket-draft:") || k.startsWith("kaname.ticket-draft-id:")) out.push(k);
+      }
+    return out;
+  });
 /** 作った後に詳細へ移り切るのを待つ（K-260）。URL が移った（toHaveURL）だけでは、詳細の画面はまだ動き出していないことがある。
  *  その間に鍵（kaname.token）を消すと、動き出した詳細の画面が鍵の無いことを見てログインへ移し、次の開き直しの goto が取り消される（ERR_ABORTED）。
  *  詳細の見出し（差し替えた詳細の口の題名「作った」）は、詳細の画面が鍵を確かめて詳細の口を読んだ後にだけ出るので、これが出たら移り切った印 */

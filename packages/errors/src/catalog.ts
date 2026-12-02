@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。512 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。513 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9146,6 +9146,23 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "mfa-setup",
       "state": "step-up-unread"
+    }
+  },
+  "E-PAGE-009": {
+    "id": "E-PAGE-009",
+    "cls": "auth",
+    "message": "ログインが切れました。入り直してください。書いていた内容は残っていません",
+    "action": "入り直す",
+    "undo": false,
+    "severity": "high",
+    "support_code": "PAGE-009",
+    "must_not": false,
+    "layers": [
+      "UI"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "create-session-expired"
     }
   }
 };

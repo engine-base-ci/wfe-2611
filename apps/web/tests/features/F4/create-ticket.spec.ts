@@ -311,6 +311,23 @@ const create = (page: Page) => page.getByRole("button", { name: "作る", exact:
 /** 続きの下書きを読み終えた（読み終えると種別に既定のタスクが入る）。空であることを確かめる前に待つ */
 const loaded = (page: Page) => expect(page.getByRole("combobox", { name: "種別" })).toContainText(/タスク|課題/);
 const titleBox = (page: Page) => page.getByRole("textbox", { name: "題名", exact: true });
+/** 「下書きのまま閉じる」（K-1470：下書きはこれを押したときだけ残す） */
+const closeKeep = (page: Page) => page.getByRole("button", { name: "下書きのまま閉じる", exact: true });
+/** 下書きから開く（K-1470：続きは /tickets?new=1&draft=<id> で開いたときだけ） */
+const openDraft = (page: Page, id: string) => open(page, `?new=1&draft=${id}`);
+/** 書きかけのまま再読み込み・移るときのブラウザの決まった小窓（beforeunload・K-1471）は「離れる」で受ける */
+const acceptLeave = (page: Page) =>
+  page.on("dialog", (d) => {
+    if (d.type() === "beforeunload") void d.accept();
+  });
+/** 下書きを残す口（POST /me/ticket-drafts）を数える */
+const draftPostsOf = (page: Page) => {
+  const posts: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /\/api\/v1\/me\/ticket-drafts$/.test(r.url())) posts.push(r.postData() ?? "");
+  });
+  return posts;
+};
 /** この PC に置いた下書きの写しと、タブの下書きの id（kaname.ticket-draft で始まる鍵） */
 const draftCopies = (page: Page) =>
   page.evaluate(() => {
@@ -562,13 +579,14 @@ row(R["K60-UI-017"], async (page) => {
   await fillAll(page, { title: "切れる前に書いた題名" });
   await create(page).click();
   await expectArrived(page, /\/login\?next=%2Ftickets%3Fnew%3D1$/);
-  // ログインが切れたら、この PC の写しとタブの下書きの id は消す（共有の PC で次の人に見せない・H1）。続きはサーバーの下書きから出す
-  await expect.poll(() => draftCopies(page)).toEqual([]);
-  // 入り直した（鍵が戻った）後、作る面を開くと書きかけが続きから出る
+  // この PC に作る面の写しは無い（K-1470：写しはもう書かない）。作る前に下書きも残さない
+  await expect.poll(async () => (await draftCopies(page)).filter((c) => !c.key.includes(".body."))).toEqual([]);
+  expect(m.draftSaves).toEqual([]);
+  // 入り直した（鍵が戻った）後、作る面を開くと空（続きは出ない・聞くこと Q2 の答えで替わりうる）
   await page.evaluate((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS_A}`);
   await page.goto("/tickets?new=1");
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("切れる前に書いた題名");
-  await expect(bodyBox(page)).toContainText("月末の請求を出す");
+  await loaded(page);
+  await expect(titleBox(page)).toHaveValue("");
 });
 
 row(R["K60-UI-018"], async (page) => {
@@ -585,14 +603,15 @@ row(R["K60-UI-018"], async (page) => {
 });
 
 row(R["K60-UI-019"], async (page) => {
+  acceptLeave(page);
   // 鍵は最初の 1 回だけ会社 A のものを置く（切り替えた後の鍵を、開き直すたびに上書きしない）
   await page.addInitScript((t) => {
     if (!window.localStorage.getItem("kaname.token")) window.localStorage.setItem("kaname.token", t);
   }, `tok-${WS_A}`);
   const m = await mockApi(page.context(), { ws: WS_A, token: false });
   await open(page);
-  await page.getByRole("textbox", { name: "題名", exact: true }).fill("会社 A の書きかけ");
-  await expect.poll(() => m.drafts.get(WS_A)?.size ?? 0).toBe(1);
+  await titleBox(page).fill("会社 A の書きかけ");
+  expect(m.draftSaves, "書いている間は残さない（K-1470）").toEqual([]);
   // 会社 B に切り替える（鍵が会社 B のもの）
   await page.evaluate((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS_B}`);
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -604,26 +623,34 @@ row(R["K60-UI-019"], async (page) => {
   });
   await page.goto("/tickets?new=1");
   await expect(form(page)).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("");
+  await expect(titleBox(page)).toHaveValue("");
 });
 
 row(R["K60-UI-020"], async (page) => {
   const context = page.context();
   const m = await mockApi(context);
-  // 前のタブで書きかけを残す（タブは閉じずに置いておく。行の道具が最後にこのタブを撮る）
+  // 前のタブで書いて「下書きのまま閉じる」で残す（タブは閉じずに置いておく。行の道具が最後にこのタブを撮る）
   await open(page);
+  await loaded(page);
   await titleBox(page).fill("前のタブの書きかけ");
-  await expect.poll(() => m.drafts.get(WS_A)?.size ?? 0).toBe(1);
-  // 新しいタブで開くと、前のタブの書きかけが続きとして出る。書き足して作る
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
+  const id = [...(m.drafts.get(WS_A)?.keys() ?? [])][0]!;
+  // 新しいタブで ?new=1 を開くと空。下書きから開くと続きが出る。書き足して作る
   const tab = await context.newPage();
   await open(tab);
+  await loaded(tab);
+  await expect(titleBox(tab)).toHaveValue("");
+  await openDraft(tab, id);
+  await loaded(tab);
   await expect(titleBox(tab)).toHaveValue("前のタブの書きかけ");
   await fillAll(tab);
   await create(tab).click();
   await expectArrived(tab, new RegExp(`/tickets/${ID}$`));
-  // 続きとして出した元の下書きも、サーバーから消えている
+  await expect.poll(() => m.creates[0]!["draft_id"]).toBe(id);
+  // 開いた下書きは、作った同じ処理でサーバーから消えている
   expect(m.drafts.get(WS_A)?.size ?? 0).toBe(0);
-  // 再読み込み・戻る：二重にできない。戻ると作る面は空
+  // 再読み込み・戻る：二重にできない。戻ると作る面は開いた下書きが無いので「見つかりませんでした」で空
   await tab.reload();
   await expect(tab.getByRole("heading", { level: 1, name: "請求書を送る" })).toBeVisible();
   await tab.goBack();
@@ -639,7 +666,7 @@ row(R["K60-UI-020"], async (page) => {
 });
 
 row(R["K60-UI-032"], async (page) => {
-  // 共有の PC：A（高本）がログアウトし、同じタブで同じワークスペースの B（山田）が入る。鍵は最初の 1 回だけ A のものを置く
+  // 共有の PC：A（高本）が下書きを残してログアウトし、同じタブで同じワークスペースの B（山田）が入る。鍵は最初の 1 回だけ A のものを置く
   //   （ログアウトで鍵が消えた後に、開き直しで A の鍵を置き直さない）
   await page.addInitScript((t) => {
     if (window.localStorage.getItem("k60.seeded")) return;
@@ -651,57 +678,56 @@ row(R["K60-UI-032"], async (page) => {
   await loaded(page);
   await titleBox(page).fill("A の書きかけ");
   await writeBody(page, "A の本文");
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
+  const aId = [...(m.drafts.get(WS_A)?.keys() ?? [])][0]!;
   await expect.poll(() => JSON.stringify([...(m.drafts.get(WS_A)?.values() ?? [])])).toContain("A の本文");
-  const copyA = (await draftCopies(page)).find((c) => c.store === "local" && c.value.includes("A の本文"));
-  expect(copyA, "A の写しがこの PC にある").toBeTruthy();
+  expect(
+    (await draftCopies(page)).filter((c) => !c.key.includes(".body.")),
+    "この PC に写しは無い",
+  ).toEqual([]);
   // A がログアウトする（鍵が消える）→ ログインへ
   await page.evaluate(() => window.localStorage.removeItem("kaname.token"));
   await page.goto("/tickets?new=1");
   await expect(page).toHaveURL(/\/login\?next=/);
-  // 同じタブで B が入る
+  // 同じタブで B が入る。作る面は空。A の下書きの id で開いても A の中身は出ない
   await page.evaluate((t) => window.localStorage.setItem("kaname.token", t), tokenOf(WS_A, MATE));
   await open(page);
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("");
+  await openDraft(page, aId);
+  await loaded(page);
+  await expect(page.getByText("この下書きは見つかりませんでした")).toBeVisible();
+  await expect(titleBox(page)).toHaveValue("");
   await expect(bodyBox(page)).not.toContainText("A の本文");
-  // B が書く。B の下書きは B のところにだけ残り、A の中身は混ざらない
+  // B が書いて閉じる。B の下書きは B のところにだけ残り、A の中身は混ざらない（新しい id で残す）
   await titleBox(page).fill("B の書きかけ");
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
   const bKey = `${WS_A}~${MATE}`;
   await expect.poll(() => JSON.stringify([...(m.drafts.get(bKey)?.values() ?? [])])).toContain("B の書きかけ");
   expect(JSON.stringify([...(m.drafts.get(bKey)?.values() ?? [])])).not.toContain("A の");
-  await expect(bodyBox(page)).not.toContainText("A の本文");
-  // A の下書きに B の中身は入らない（A のものは A のまま）
+  expect([...(m.drafts.get(bKey)?.keys() ?? [])]).not.toContain(aId);
   expect(JSON.stringify([...(m.drafts.get(WS_A)?.values() ?? [])])).not.toContain("B の");
-  // 写しの鍵は本人ごと：B の写しは A の写しと別の鍵で、1 つの写しに 2 人の中身が混ざらない
-  const copies = await draftCopies(page);
-  const copyB = copies.find((c) => c.store === "local" && c.value.includes("B の書きかけ"));
-  expect(copyB, "B の写しがこの PC にある").toBeTruthy();
-  expect(copyB!.key).not.toBe(copyA!.key);
-  expect(copies.filter((c) => c.value.includes("A の") && c.value.includes("B の"))).toEqual([]);
 });
 
 row(R["K60-UI-033"], async (page) => {
-  // 作った後に届いた保存は、下書きを残さない（サーバーの下書きが作った後にまた生えない）
+  // 作る前も作った後も下書きを残す口は呼ばない（自動の保存が無い・K-1470）
   const m = await mockApi(page.context());
   await page.clock.install();
   await open(page);
   await fillAll(page);
-  // 時計を止め、1 文字足す（下書きをサーバーに残すのを待っている間に「作る」を押す）
   await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await bodyBox(page).press("End");
   await bodyBox(page).pressSequentially("。");
   m.hold = gate();
   await create(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  const savesAtCreate = m.draftSaves.length;
-  await page.clock.runFor(10_000); // 待っていた保存の時計を進める（作る口はまだ答えていない）
+  await page.clock.runFor(10_000);
   m.hold.open();
   await page.clock.resume();
   await expectArrived(page, new RegExp(`/tickets/${ID}$`));
-  expect(
-    m.draftSaves.slice(savesAtCreate).filter((x) => !x["discard"]),
-    "作った後に残す保存は送らない",
-  ).toEqual([]);
+  expect(m.draftSaves, "下書きを残す口は 0 本").toEqual([]);
   expect(m.drafts.get(WS_A)?.size ?? 0).toBe(0);
   // 次に開くと作る面は空
   const next = await page.context().newPage();
@@ -711,70 +737,73 @@ row(R["K60-UI-033"], async (page) => {
 });
 
 row(R["K60-UI-034"], async (page) => {
-  // 下書きをサーバーに残せなかったら知らせる（何が起きたか・書いたものは消えないこと・D-128.62）。残せたら消える
+  // 「下書きのまま閉じる」で残せなかったら、作る面に留まって知らせる（何が起きたか・書いたものは消えないこと）。残せたら一覧へ移る（K-1470）
   const m = await mockApi(page);
   let fail = true;
   m.on.saveDraft = () => (fail ? { status: 500, body: { error: "internal", code: null } } : null);
   await open(page);
   await loaded(page);
   await titleBox(page).fill("残せない題名");
-  const notice = page.getByText(/下書きをサーバーに残せませんでした/);
+  await closeKeep(page).click();
+  const notice = page.getByRole("alert").filter({ hasText: "下書きを残せませんでした" });
   await expect(notice).toBeVisible();
   await expect(page.getByText(/書いたものは.*残っています/).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("残せない題名");
   fail = false;
-  await titleBox(page).fill("残せる題名");
-  await expect.poll(() => JSON.stringify([...(m.drafts.get(WS_A)?.values() ?? [])])).toContain("残せる題名");
-  await expect(notice).toHaveCount(0);
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
+  await expect.poll(() => JSON.stringify([...(m.drafts.get(WS_A)?.values() ?? [])])).toContain("残せない題名");
 });
 
 row(R["K60-UI-035"], async (page) => {
-  // この PC の写しが壊れていても（読めない JSON・形の違う中身）、作る面は開いて書ける
-  const m = await mockApi(page);
-  await open(page);
-  await loaded(page);
-  await titleBox(page).fill("写しを作る");
-  await expect.poll(async () => (await draftCopies(page)).filter((c) => c.store === "local").length).toBeGreaterThan(0);
-  m.drafts.clear(); // サーバーには無く、写しだけがある
-  for (const bad of ["{壊れた", JSON.stringify({ id: 1, body: "文字" }), "null"]) {
-    await page.evaluate((v) => {
-      for (let i = 0; i < window.localStorage.length; i++) {
-        const k = window.localStorage.key(i) ?? "";
-        if (k.startsWith("kaname.ticket-draft")) window.localStorage.setItem(k, v);
-      }
-    }, bad);
+  // この PC に前の形の写しが残っていても（読めない JSON・形の違う中身・null・題名入りの正しい形）、作る面は空で開いて書ける。写しの鍵は消える（K-1470）
+  acceptLeave(page);
+  await mockApi(page);
+  for (const bad of [
+    "{壊れた",
+    JSON.stringify({ id: 1, body: "文字" }),
+    "null",
+    JSON.stringify({ id: ID, body: { title: "写しの題名" } }),
+  ]) {
+    await open(page);
+    await page.evaluate(
+      ([v, ws, me]) => {
+        window.localStorage.setItem(`kaname.ticket-draft:${ws}:${me}`, v!);
+        window.sessionStorage.setItem(`kaname.ticket-draft-id:${ws}:${me}`, "0193c5a0-0000-7000-8000-00000000c060");
+      },
+      [bad, WS_A, ME],
+    );
     await page.reload();
     await expect(form(page), bad).toBeVisible();
     await loaded(page);
-    await titleBox(page).fill(`壊れた写しの後 ${bad.length}`);
-    await expect(titleBox(page)).toHaveValue(`壊れた写しの後 ${bad.length}`);
+    await expect(titleBox(page), bad).toHaveValue("");
+    await expect.poll(async () => (await draftCopies(page)).filter((c) => !c.key.includes(".body.")), bad).toEqual([]);
+    await titleBox(page).fill(`前の写しの後 ${bad.length}`);
+    await expect(titleBox(page)).toHaveValue(`前の写しの後 ${bad.length}`);
   }
 });
 
 row(R["K60-UI-038"], async (page) => {
-  // 作る前に送った保存が、作った後にサーバーで処理される：次に開いた作る面は空（作るときに使った id の保存は残らない）
+  // 作る前に今の中身を下書きに残す保存は無い：下書きを残す口の答えを止めてあっても、作る口だけが 1 回呼ばれて詳細へ移る（K-1470）
   const m = await mockApi(page.context());
+  const held = gate();
+  m.holdSave = held;
+  const posts = draftPostsOf(page);
   await open(page);
   await loaded(page);
-  m.holdSave = gate();
-  const held = m.holdSave;
-  await titleBox(page).fill("作る前に送った保存");
-  await expect.poll(() => m.heldSaves.arrived).toBe(1); // 保存が 1 本、サーバーの手前で止まっている
   await fillAll(page);
   await create(page).click();
   await expectArrived(page, new RegExp(`/tickets/${ID}$`));
-  held.open(); // 作った後に、止めていた保存をサーバーで処理する
-  await expect.poll(() => m.heldSaves.done).toBe(1);
-  expect(m.drafts.get(WS_A)?.size ?? 0).toBe(0);
-  const next = await page.context().newPage();
-  await open(next);
-  await loaded(next);
-  await expect(titleBox(next)).toHaveValue("");
+  await expect.poll(() => m.creates).toHaveLength(1);
+  expect(posts).toEqual([]);
+  expect(m.heldSaves.arrived).toBe(0);
+  held.open();
 });
 
 row(R["K60-UI-039"], async (page) => {
-  // 下書きを残す口が 429・500・通信の失敗（fetch が例外）・答えない、のどれでも「作る」でチケットはできる（下書きは作るのを止めない・D-128.62）。
-  //   作る口の答えを止めている間に「残せなかった」とお知らせ、開けたら詳細へ移る（作る口は 1 回）
+  // 下書きを残す口が 429・500・通信の失敗（fetch が例外）・答えない、のどれでも「作る」でチケットはでき、詳細へ移る（作る口は 1 回）。
+  //   下書きの口は呼ばないので「下書きを残せませんでした」は出ない（K-1470）
   for (const how of ["429", "500", "network", "hang"] as const) {
     const ctx = await page.context().browser()!.newContext();
     try {
@@ -790,24 +819,19 @@ row(R["K60-UI-039"], async (page) => {
         await tab.route(/\/api\/v1\/me\/ticket-drafts$/, (route) =>
           route.request().method() === "POST" ? route.abort("failed") : route.fallback(),
         );
-      if (how === "hang") {
-        // 答えない。作る前の保存を待つのは 5 秒まで（時計を進めて確かめる・実際の時間では待たない）
-        await tab.clock.install();
+      if (how === "hang")
         await tab.route(/\/api\/v1\/me\/ticket-drafts$/, (route) =>
           route.request().method() === "POST" ? new Promise<void>(() => undefined) : route.fallback(),
         );
-      }
+      const posts = draftPostsOf(tab);
       await open(tab);
       await loaded(tab);
       await fillAll(tab);
-      m.hold = gate();
       await create(tab).click();
-      if (how === "hang") await tab.clock.runFor(5_000);
-      await expect.poll(() => m.creates.length, how).toBe(1);
-      await expect(tab.getByText(/下書きをサーバーに残せませんでした/).first(), how).toBeVisible();
-      m.hold.open();
       await expectArrived(tab, new RegExp(`/tickets/${ID}$`), { message: how });
       await expect.poll(() => m.creates, how).toHaveLength(1);
+      expect(posts, how).toEqual([]);
+      await expect(tab.getByText(/下書きを.*残せませんでした/), how).toHaveCount(0);
     } finally {
       await ctx.close();
     }
@@ -815,18 +839,26 @@ row(R["K60-UI-039"], async (page) => {
 });
 
 row(R["K60-UI-040"], async (page) => {
-  // 続きの下書きの一覧の答えを止める（手で開ける・時間で待たない）
+  // 下書きから開いたとき：一覧の答えを止めている間は欄を出さない（手で開ける・時間で待たない）。?new=1 は待たない（K-1470）
   const m = await mockApi(page);
+  m.drafts.set(WS_A, new Map([[ID, { body: { title: "下書きの題名" }, saved_at: "2026-12-02T01:42:00Z" }]]));
   const slow = gate();
+  let gets = 0;
   await page.route(/\/api\/v1\/me\/ticket-drafts$/, async (route) => {
-    if (route.request().method() === "GET") await slow.wait;
+    if (route.request().method() === "GET") {
+      gets += 1;
+      await slow.wait;
+    }
     await route.fallback();
   });
   await open(page);
-  await expect(page.getByText("書きかけを読み込んでいます…")).toBeVisible();
+  await loaded(page);
+  expect(gets, "?new=1 では一覧の口を呼ばない").toBe(0);
+  await openDraft(page, ID);
   await expect(titleBox(page), "読み終えるまで欄を出さない").toHaveCount(0);
   slow.open();
   await loaded(page);
+  await expect(titleBox(page)).toHaveValue("下書きの題名");
   await fillAll(page, { title: "読み終えた後に書いた題名" });
   await expect(titleBox(page)).toHaveValue("読み終えた後に書いた題名");
   await create(page).click();
@@ -841,24 +873,24 @@ row(R["K60-UI-040"], async (page) => {
 });
 
 row(R["K60-UI-041"], async (page) => {
-  // 下書きの一覧の口が通信の失敗で落ちても、この PC の写し（本人の鍵）があれば、それを出して作る面が開く（D-128.62）
-  const m = await mockApi(page);
-  await open(page);
-  await loaded(page);
-  await titleBox(page).fill("写しにある題名");
-  await writeBody(page, "写しにある本文");
-  await expect
-    .poll(async () => (await draftCopies(page)).some((c) => c.store === "local" && c.value.includes("写しにある本文")))
-    .toBe(true);
-  m.drafts.clear(); // サーバーの分では出せないようにする
+  // 下書きから開くとき一覧の口が通信の失敗で落ちる：「下書きを読み込めませんでした」と「もう一度」。この PC の前の形の写しの中身は出さない（K-1470）
+  await mockApi(page);
+  await page.addInitScript(
+    ([ws, me, id]) =>
+      window.localStorage.setItem(
+        `kaname.ticket-draft:${ws}:${me}`,
+        JSON.stringify({ id, body: { title: "写しにある題名" } }),
+      ),
+    [WS_A, ME, ID],
+  );
   await page.route(/\/api\/v1\/me\/ticket-drafts$/, (route) =>
     route.request().method() === "GET" ? route.abort("failed") : route.fallback(),
   );
-  await page.reload();
-  await expect(form(page)).toBeVisible();
-  await loaded(page);
-  await expect(titleBox(page)).toHaveValue("写しにある題名");
-  await expect(bodyBox(page)).toContainText("写しにある本文");
+  await openDraft(page, ID);
+  await expect(page.getByText("下書きを読み込めませんでした")).toBeVisible();
+  await expect(page.getByRole("button", { name: "もう一度", exact: true })).toBeVisible();
+  await expect(page.getByText("写しにある題名")).toHaveCount(0);
+  await expect(titleBox(page)).toHaveCount(0);
 });
 
 row(R["K60-UI-021"], async (page) => {
@@ -889,18 +921,26 @@ row(R["K60-UI-022"], async (page) => {
 
 row(R["K60-UI-023"], async (page) => {
   const m = await mockApi(page);
-  await open(page);
-  await page.getByRole("textbox", { name: "題名", exact: true }).fill("読めなくても消えない題名");
-  await writeBody(page, "本文");
-  await expect.poll(() => m.drafts.get(WS_A)?.size ?? 0).toBe(1);
+  m.drafts.set(
+    WS_A,
+    new Map([
+      [
+        ID,
+        {
+          body: { title: "読めなくても消えない題名", body: { doc: P("本文"), edited: true, dismissed: false } },
+          saved_at: "2026-12-02T01:42:00Z",
+        },
+      ],
+    ]),
+  );
   let fail = true;
   m.on.kinds = () =>
     fail ? { status: 500, body: { error: "internal", code: null } } : { status: 200, body: { data: KINDS } };
-  await page.reload();
+  await openDraft(page, ID);
   await expect(page.getByText(/読み込めませんでした/)).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "もう一度" }).click();
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("読めなくても消えない題名");
+  await expect(titleBox(page)).toHaveValue("読めなくても消えない題名");
   await expect(bodyBox(page)).toContainText("本文");
 });
 
@@ -923,8 +963,11 @@ row(R["K60-UI-025"], async (page) => {
   const other = await page.context().newPage();
   await other.setViewportSize({ width: 1440, height: 1000 });
   await other.goto("/tickets?new=1");
-  await page.getByRole("textbox", { name: "題名", exact: true }).fill("タブ A");
-  await other.getByRole("textbox", { name: "題名", exact: true }).fill("タブ B");
+  await titleBox(page).fill("タブ A");
+  await titleBox(other).fill("タブ B");
+  expect(m.draftSaves, "書いている間は残さない").toEqual([]);
+  await closeKeep(page).click();
+  await closeKeep(other).click();
   await expect.poll(() => m.drafts.get(WS_A)?.size ?? 0).toBe(2);
   await expect
     .poll(() => [...(m.drafts.get(WS_A)?.values() ?? [])].map((d) => (d.body as { title: string }).title).sort())
@@ -933,12 +976,15 @@ row(R["K60-UI-025"], async (page) => {
 });
 
 row(R["K60-UI-026"], async (page) => {
+  acceptLeave(page);
   const m = await mockApi(page);
   await open(page);
-  await page.getByRole("textbox", { name: "題名", exact: true }).fill("途中の題名");
-  await expect.poll(() => m.draftSaves.length).toBeGreaterThan(0);
+  await loaded(page);
+  await titleBox(page).fill("途中の題名");
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("途中の題名");
+  await loaded(page);
+  await expect(titleBox(page)).toHaveValue("");
+  expect(m.draftSaves).toEqual([]);
 });
 
 row(R["K60-UI-027"], async (page) => {
@@ -1033,7 +1079,7 @@ row(R["K144-UI-002"], async (page) => {
 });
 
 row(R["K144-UI-003"], async (page) => {
-  // 下書きの自動保存で送る量が 1MB を超えた（D-130.5）：作るときと同じ「送る内容が大きすぎます」を出し、書いたものは残す。小さくして残せたら消える
+  // 「下書きのまま閉じる」で送る量が 1MB を超えた（D-130.5）：作るときと同じ「送る内容が大きすぎます」を出し、作る面に留まって書いたものは残す。小さくして残せたら一覧へ（K-1470）
   const m = await mockApi(page);
   let big = true;
   m.on.saveDraft = () =>
@@ -1046,14 +1092,16 @@ row(R["K144-UI-003"], async (page) => {
   await open(page);
   await loaded(page);
   await titleBox(page).fill("大きすぎる下書き");
+  await closeKeep(page).click();
   const notice = page.getByText("送る内容が大きすぎます").first();
   await expect(notice).toBeVisible();
   await expect(page.getByText(/読み込めません/)).toHaveCount(0);
   await expect(titleBox(page)).toHaveValue("大きすぎる下書き");
   big = false;
   await titleBox(page).fill("小さくした下書き");
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
   await expect.poll(() => JSON.stringify([...(m.drafts.get(WS_A)?.values() ?? [])])).toContain("小さくした下書き");
-  await expect(page.getByText("送る内容が大きすぎます")).toHaveCount(0);
 });
 
 row(R["K60-UI-030"], async (page) => {
