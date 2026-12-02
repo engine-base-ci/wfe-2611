@@ -7,22 +7,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { CHOICE_ALIGN_LIMIT_PX } from "../_lib/choice-align.mjs";
 import {
   CHOICE_FILES,
   directIn,
   filesOf,
-  guard,
   markOf,
   measurePage,
   missingFiles,
-  open,
   pageName,
   pageReaches,
   pagesOf,
-  settled,
   ROOT,
-  taskBoxAlign,
+  taskBoxWidths,
   usesChoiceParts,
 } from "../_lib/choice-leaf";
 
@@ -46,14 +42,9 @@ test(`K1310-SRC-001 受け持ちの 10 ファイル（受け持ちの表の K-13
 
 test(`K1310-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、doc-view-live.tsx（箱を tiptap が描くので部品に包めない・縦は K1310-UI-003 が測る）を除いて、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描き（消して直書きを無くしたのではない）、doc-view-live.tsx も含めて全部が自分の印の目印 data-choice="<mark>"（受け持ちの表の mark）を書く`, () => {
   expect(RENDER.length).toBeGreaterThan(0);
-  // 部品の検査から外すのは doc-view-live.tsx だけ：箱は編集の部品 tiptap の taskItem が自分で描くネイティブの四角で、React の部品に包めない
-  // （チケットの「文書の実施事項の箱」の行）。目印 data-choice は taskItem の設定で li に付けるので下の検査は残し、縦のずれは K1310-UI-003 が測る
-  const NOT_PARTS = new Set(["apps/web/features/F4/doc/editor/doc-view-live.tsx"]);
-  expect(
-    [...NOT_PARTS].filter((f) => !RENDER.includes(f)),
-    "部品の検査から外すファイルが受け持ちの表に無い",
-  ).toEqual([]);
-  const not = RENDER.filter((f) => !NOT_PARTS.has(f) && !usesChoiceParts(f));
+  // 部品の検査から外す例外の台帳は受け持ちの表 CHOICE_FILES の noparts（訳つき・K-1374 で 1 か所にした）。この葉の物は doc-view-live.tsx だけ：
+  // 箱は編集の部品 tiptap の taskItem が自分で描くネイティブの四角で、React の部品に包めない。台帳の形（訳の長さ・使われなくなった例外）は K1374-SRC-001 が見る
+  const not = RENDER.filter((f) => CHOICE_FILES[f]!.noparts === undefined && !usesChoiceParts(f));
   expect(not, `部品を使っていない：\n${not.join("\n")}`).toEqual([]);
   const noMark = RENDER.filter((f) => !hasMark(f));
   expect(noMark, `data-choice の目印が無い：\n${noMark.map((f) => `${f}（${markOf(f)}）`).join("\n")}`).toEqual([]);
@@ -70,23 +61,11 @@ test(`K1310-UI-003 編集の部品 tiptap の実施事項の箱：/dev/mock/f4v2
   page,
 }) => {
   test.setTimeout(600_000);
-  await guard(page);
-  let n = 0;
-  const bad: string[] = [];
+  // 開く・待つ・幅ごとに測るのは choice-leaf.ts の taskBoxWidths（K1374-UI-001・002 と同じ道具・K-1374）。期待は前のまま（全部の幅の合わせて 1 個以上・1px 以内）
   const st = "/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read";
-  await open(page, st, 1440);
-  await page.locator('ul[data-type="taskList"] > li').first().waitFor({ state: "visible" });
-  await settled(page, `${st}@1440`);
-  for (const w of [1440, 375]) {
-    if (w === 375) {
-      await page.setViewportSize({ width: 375, height: 812 });
-      await settled(page, `${st}@375`);
-    }
-    await page.evaluate(() => document.fonts.ready);
-    const r = await page.evaluate(taskBoxAlign, CHOICE_ALIGN_LIMIT_PX);
-    n += r.n;
-    bad.push(...r.bad.map((b) => `${st}@${w}：${b}`));
-  }
+  const r = await taskBoxWidths(page, st);
+  const bad = r.flatMap((x) => x.bad);
+  const n = r.reduce((sum, x) => sum + x.n, 0);
   expect(bad, bad.join("\n")).toEqual([]);
   expect(n, "tiptap の実施事項の箱を 1 個も測っていない").toBeGreaterThan(0);
 });
