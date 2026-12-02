@@ -48,6 +48,15 @@ export const DETAIL_MAY_APPEAR: readonly RegExp[] = [
   // 閉じた形の区画（テスト仕様・子とつながり）の「開く」（見出しの行に件数と置く・K-450・K-452）
   /^開く$/,
   /を開く$/,
+  // v1.0.4 の R15（K-1454 が足した）：題名の下の属性の値を選ぶ欄（K-1455 優先度・期限・開始日／K-1458 種別・グループ・題名・節目）
+  /^状態$/,
+  /^優先度$/,
+  /^種別$/,
+  /^グループ$/,
+  /^期限( |$)/,
+  /^開始日( |$)/,
+  /^題名$/,
+  /^節目$/,
 ];
 export const isMayAppear = (name: string): boolean => DETAIL_MAY_APPEAR.some((re) => re.test(name));
 
@@ -65,7 +74,7 @@ export function detailRows(sectionLabels: string[], me = "高本"): SpecRow[] {
     "番号をコピー",
     ...DETAIL_INERT,
     ...DETAIL_LATER,
-    "項目",
+    // K-1454：パネルのタブ「項目」は無くなった（属性は題名の下の並び）
     "やり取り", // K-392：パネルのタブ「やり取り」は押せる（読んでいない数が 0 のときの名前）
     `${me}のAI`,
     "期限を変える",
