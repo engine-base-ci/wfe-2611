@@ -259,12 +259,12 @@ test("K764-UI-014 スマホ（375）：「高本のAI」タブは詳細の下に
   await openTicket(page, 375);
   await openAi(page);
   await expect(page.locator(".k-detail")).toHaveAttribute("data-mtab", "ai");
-  await expect(page.locator("section.k-page").first()).toBeHidden();
+  await expect(page.locator("section.k-nsplit-main").first()).toBeHidden(); // K-1454：左の列は .k-nsplit-main
   await expect(page.locator(".k-room-tbar b")).toHaveText("EG-133 11 月分の請求書を送る");
   await expect(page.locator(".k-room-tbar span")).toHaveText("AI との相談");
   await page.getByRole("button", { name: "チケットの詳細へ戻る", exact: true }).click();
   await expect(aiRegion(page)).toHaveCount(0);
-  await expect(page.locator("section.k-page").first()).toBeVisible();
+  await expect(page.locator("section.k-nsplit-main").first()).toBeVisible();
 });
 
 test("K764-UI-015 幅 320・375・768・1024・1440 で、AI の区画を開いても横溢れ 0", async ({ page }) => {
@@ -401,6 +401,8 @@ const SKIP = [
   "looking:texts",
   "aside:texts",
   "ptabs:texts",
+  // K-1454：本番のタブは「やり取り」「<名>のAI」の 2 つ・下絵 f5 は前の 3 つ（項目・やり取り・AI）。今いる AI のタブは 3 つ目から 2 つ目に移るので横の位置を比べない（下絵は替えない・CS-E の決め）
+  "ptab-on:x",
   "band-acts:texts",
   "band-acts:opacity",
   "band-acts:当たった数",

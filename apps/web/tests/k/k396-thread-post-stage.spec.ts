@@ -140,7 +140,9 @@ test("K396-UI-003 手順 S1：未着手のチケットで「作業中」を選�
       quote_of_id: null,
       stage_key: "doing",
     });
-  await expect(page.locator('.k-detail-meta [data-part="stage"]')).toContainText("作業中");
+  await expect(page.locator('section.k-props .k-prop-row[data-prop="stage"] [data-part="stage"]')).toContainText(
+    "作業中",
+  ); // K-1454
   await expect(stageBtn(page)).toHaveText(/状態\s*変えない/);
 });
 /** 読み直しの答え（段が作業中になった詳細） */

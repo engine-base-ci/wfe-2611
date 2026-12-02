@@ -10959,6 +10959,67 @@
    "reason": null
   },
   {
+   "entity": "ticket_priorities",
+   "field": "<common>",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "key",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "name",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "color_key",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "dir",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "reason_required",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "position",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
    "entity": "class_axes",
    "field": "<common>",
    "consumed_by_screens": [],
@@ -11621,6 +11682,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11633,6 +11695,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11645,6 +11708,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11657,6 +11721,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11669,6 +11734,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11681,6 +11747,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11693,6 +11760,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11705,6 +11773,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11717,6 +11786,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11729,6 +11799,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11741,6 +11812,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11753,6 +11825,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11765,6 +11838,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11777,6 +11851,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],

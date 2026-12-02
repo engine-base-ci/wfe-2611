@@ -58,7 +58,7 @@ export const KN_PAIRS: FidelityPair[] = [
   pair("fields", ".k-f9-editfields .k-input", ["width", "height", "x", "font-size", "border-top-color"]),
   pair("saved", ".k-f9-saved", TEXT),
   pair("editor", ".k-f4d-editor", [...BOX]),
-  pair("bar", ".k-f4d-bar", [...BOX]),
+  // 固定の道具の帯（.k-f4d-bar）は K-1451 で無くなった（K-1461 で対を外した）
   pair("foot", ".k-f9-pfoot", ["x", ...TEXT]),
   // 空の形は部品 Empty（section.k-state[data-state="empty"]）。.k-empty は無いので当たっていなかった（PM の決め 2026-11-28：比べ方の直し）
   pair(

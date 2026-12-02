@@ -81,6 +81,8 @@ export const BUILT_ROUTES: readonly string[] = [
   "/dev/mock/v104-fold/:id",
   "/dev/mock/v104-loading",
   "/dev/mock/v104-loading/:id",
+  "/dev/mock/v104-notion",
+  "/dev/mock/v104-notion/:id",
   "/dev/mock/v104-pages",
   "/dev/mock/v104-pages/:id",
   "/dev/shell",

@@ -1998,7 +1998,8 @@
     "apps/web/app/(dev)/dev/mock/f4/"
    ],
    "tests": [
-    "apps/web/tests/k/k444-due.spec.ts"
+    "apps/web/tests/k/k1443-create-dates.spec.ts",
+    "apps/web/tests/k/k446-duplicate.spec.ts"
    ]
   },
   {
@@ -7712,6 +7713,33 @@
   },
   {
    "paths": [
+    "apps/web/features/F7/overview/overview-data.ts",
+    "apps/web/features/F7/notice/notice-text.ts",
+    "apps/web/components/k/shell.tsx",
+    "apps/web/features/F4/ticket-list/list-table.tsx",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx",
+    "apps/web/components/k/tone.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1438-person-tone.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/overview/head.tsx",
+    "apps/web/features/F7/calendar/calendar-view.tsx",
+    "apps/web/features/F4/ticket-list/list-table.tsx",
+    "apps/web/features/F4/ticket-list/ticket-list.css",
+    "apps/web/features/F4/create-ticket/detail-head.tsx",
+    "apps/web/features/F4/create-ticket/ticket-detail.css",
+    "apps/web/components/k/tone.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1439-stage-kind-tone.spec.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/web/components/k/k.css",
     "apps/web/components/k/search-field.css",
     "apps/web/components/k/shell.css",
@@ -8348,6 +8376,8 @@
   "apps/web/tests/k/k1434-chip-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-controls/mocks.tsx の状態の並びと、部品 components/k の tone.ts・chip.tsx・chip.css と、07_functional/screens.json の画面の id を読む（K-1434）",
   "apps/web/tests/k/k1435-kselect.spec.ts": "部品 components/k の kselect.tsx・kselect.css・index.ts と、正本 04_design/DESIGN-kaname.md の components の名前を読む（K-1435）",
   "apps/web/tests/k/k1436-date-field.spec.ts": "部品 components/k/date-field.tsx・date-field.css を読み、口を呼ばないこと・正本の datefield-* の名前を使うことを確かめる（K-1436）",
+  "apps/web/tests/k/k1438-person-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx を読み、人の色の別の決めが tone.ts の外に無いかと、personTone を読む所・外枠に member.id を渡す所を確かめる（K-1438）",
+  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表が tone.ts の外に無いかと、stageTone・kindTone を読む所を確かめる（K-1439）",
   "apps/web/test/k1440-write-focus.test.ts": "apps/web の全部の .css と .tsx を git ls-files で読み、書く欄の焦点の規則が縁・輪・影に色を付けないかを見る（K-1440）",
   "apps/web/tests/k/k1441-select.spec.ts": "部品 components/k/select.tsx と、apps/web の components・features・app の .tsx（<Select …> の呼び手の props の名前）を読む（K-1441）",
   "apps/web/tests/k/k1442-create-selects.spec.ts": "作る面のコード features/F4/create-ticket/create-ticket.tsx と features/F4/items/items-table.tsx を読み、前の Select が残っていないことを確かめる（K-1442）",

@@ -129,17 +129,17 @@ test("K1413-UI-005 中央の窓の「このチケットに移動する」にマ�
   expect(h.bottom - b.bottom).toBeGreaterThanOrEqual(GAP);
 });
 
-test("K1413-UI-006 詳細の頁（/tickets/<id>）：頭の段の札の行と、題名の行の操作（ボタン）の間が 2px 以上空く（くっつかない）", async ({
+test("K1413-UI-006 詳細の頁（/tickets/<id>）：題名の上の小さな行の操作（ボタン）と題名の間が 2px 以上空く（くっつかない）。K-1454（v1.0.4・R15）で頭の段の札の行と題名の行は、上の行 .k-ntop と題名 h1 に替わった", async ({
   page,
 }) => {
   await mockList(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/tickets/${idOf(1)}`);
-  const card = page.locator(".k-detail-card");
-  await expect(card.locator(".k-page-head h1")).toBeVisible();
-  const meta = await rectOf(card.locator(".k-page-head").locator("xpath=preceding-sibling::*[1]"));
-  const acts = await rectOf(card.locator(".k-page-head"));
-  expect(acts.y - meta.bottom).toBeGreaterThanOrEqual(GAP);
+  const t = page.locator("article.k-nticket");
+  await expect(t.locator("h1")).toBeVisible();
+  const acts = await rectOf(t.locator(".k-ntop-acts"));
+  const h1 = await rectOf(t.locator("h1"));
+  expect(h1.y - acts.bottom).toBeGreaterThanOrEqual(GAP);
 });
 
 test("K1413-UI-007 暗い見た目：一覧の行のホバーの面の外側（内側の影の色）は表の地の色で、明るい見た目の色と違う（白い枠にならない）", async ({
