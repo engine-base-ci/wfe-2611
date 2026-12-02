@@ -430,7 +430,7 @@ const customPairs = (n: number): FidelityPair[] => [
   pair("name", `${R(n)} .k-f4d-name`, TXT),
   pair("req", `${R(n)} .k-f4d-req-mark`, ["color", "texts"]),
   pair("input", `${R(n)} .k-input`, CTRL),
-  pair("trigger", `${R(n)} .k-select-trigger`, CTRL),
+  pair("trigger", `${R(n)} .k-kselect-trigger`, CTRL),
   pair("desc", `${R(n)} .k-desc`, ["font-size", "color", "texts"]),
   pair("multi", `${R(n)} .k-f4d-multi label`, ["font-size", "color", "texts"]),
   pair("check", `${R(n)} .k-f4d-check`, ["font-size", "color", "texts"]),

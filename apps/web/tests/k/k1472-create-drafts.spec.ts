@@ -276,7 +276,7 @@ test("K1472-UI-013 キーボード：作り方の「過去のチケットから�
   await expect(draftsBtn(page)).toBeFocused();
 });
 
-test("K1472-UI-014 幅 375・768・1440：頭の［下書き N］が見えて押せ、小窓を開いても横溢れ 0・小窓は画面の中・［開く］［消す］は高さ 44px 以上（幅 375）", async ({
+test("K1472-UI-014 幅 375・768・1440：頭の［下書き N］が見えて押せ、小窓を開いても横溢れ 0・小窓は画面の中・幅 375 で行の［開く］［消す］が画面の中に収まる（高さは下絵どおりの sm・UI-015 が下絵と比べる）", async ({
   page,
 }) => {
   await openWith(page, ROWS, 375);
@@ -289,10 +289,11 @@ test("K1472-UI-014 幅 375・768・1440：頭の［下書き N］が見えて押
     const box = await dlg(page).boundingBox();
     expect(box!.x + box!.width, `幅 ${w}`).toBeLessThanOrEqual(w);
     if (w === 375)
-      for (const n of ["開く", "消す"])
-        expect(
-          (await rows(page).nth(0).getByRole("button", { name: n, exact: true }).boundingBox())!.height,
-        ).toBeGreaterThanOrEqual(44);
+      for (const n of ["開く", "消す"]) {
+        const bb = (await rows(page).nth(0).getByRole("button", { name: n, exact: true }).boundingBox())!;
+        expect(bb.x, n).toBeGreaterThanOrEqual(0);
+        expect(bb.x + bb.width, n).toBeLessThanOrEqual(375);
+      }
     await page.keyboard.press("Escape");
     await expect(dlg(page)).toHaveCount(0);
   }
