@@ -1,7 +1,7 @@
 "use client";
 // v1.0.4 の選ぶ欄・日付・知らせる人・検索条件・役割・優先度のマスタの下絵の索引（D2・要望 R1〜R5・R8・R12・R14・R16）。
 //   部品先行（design-system §8）：本番の部品だけを並べる。置き場の登録一式は K-1434 が本線に運ぶ。1 つの id ＝ 1 つの状態。
-//   描き分けは create.tsx（チケットを作る面）・views.tsx（一覧・カレンダー・ガントの検索条件の帯）・priorities.tsx（優先度のマスタ）・
+//   描き分けは create.tsx（チケットを作る面）・views.tsx（一覧・カレンダー・ガントの検索条件の帯）・priorities.tsx（優先度のマスタ）・milestones.tsx（節目のマスタ・K-1493）・
 //   ../f10/render-members（メンバーの頁）。見方（HOW）は索引だけに書く（画面には説明の札を描かない）。
 //   状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械 scripts/ci/canvas_field_gate.py が読む）
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import { CreateMock } from "./create";
 import { ViewMock } from "./views";
 import { renderMembers } from "../f10/render-members";
 import { PrioritiesMock } from "./priorities";
+import { MilestonesMock } from "./milestones";
 import { KSelectDemo } from "../../k/kselect/demo";
 import { MockView as F7View } from "../f7/mocks";
 import { MockView as F8View } from "../f8/mocks";
@@ -44,6 +45,9 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "priorities", screen: "masters", label: "チケットの設定 › 優先度：既定の 高・中・低（高は理由が必須・中が既定）（優先度のマスタ）", ticket: "K-1426", leaf: "K-1426" },
   { id: "priorities-edit", screen: "masters", label: "優先度を直す：名前・色（赤と灰も選べる）・印・理由を必須にする（優先度のマスタ）", ticket: "K-1426", leaf: "K-1426" },
   { id: "priorities-delete", screen: "masters", label: "使っているチケットがある段を消す：移す先を選んでから消す（優先度のマスタ）", ticket: "K-1426", leaf: "K-1426" },
+  { id: "milestones", screen: "masters", label: "チケットの設定 › 節目：名前・期日・使っている件数の一覧（足す・直す・並べる・消す）（節目のマスタ）", ticket: "K-1493", leaf: "K-1493" },
+  { id: "milestones-edit", screen: "masters", label: "節目を直す：名前・期日（カレンダー）・説明（節目のマスタ）", ticket: "K-1493", leaf: "K-1493" },
+  { id: "milestones-delete", screen: "masters", label: "使っているチケットがある節目を消す：別の節目に移すか、節目を外すかを選ぶ（節目のマスタ）", ticket: "K-1493", leaf: "K-1493" },
   { id: "list-filter", screen: "tickets", label: "一覧の検索条件：状態の札は状態の色・押した札は淡い面（作業中を押した形）（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-mine", screen: "tickets", label: "一覧の検索条件：「自分だけ」を押した形（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-assignee-open", screen: "tickets", label: "一覧の検索条件：担当者を複数選ぶ（名前で探す・選んでも閉じない）（R8）", ticket: "K-1446", leaf: "K-1446" },
@@ -92,6 +96,9 @@ const RENDER: Readonly<Record<string, (theme: Theme) => ReactNode>> = {
   priorities: (t) => <PrioritiesMock theme={t} />,
   "priorities-edit": (t) => <PrioritiesMock theme={t} editing="p-high" />,
   "priorities-delete": (t) => <PrioritiesMock theme={t} deleting="p-low" />,
+  milestones: (t) => <MilestonesMock theme={t} />,
+  "milestones-edit": (t) => <MilestonesMock theme={t} editing="ms-1" />,
+  "milestones-delete": (t) => <MilestonesMock theme={t} deleting="ms-1" />,
   "list-filter": (t) => <ViewMock theme={t} view="list" value={{ stage: "作業中", kinds: ["タスク", "課題"] }} />,
   "list-filter-mine": (t) => <ViewMock theme={t} view="list" value={{ assignees: ["taka"] }} />,
   "list-filter-assignee-open": (t) => (

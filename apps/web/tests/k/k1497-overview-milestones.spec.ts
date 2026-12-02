@@ -1,0 +1,105 @@
+// v1.0.4 K-1497（D-151.21・answer=64c4dc682019）「概要の節目の進み」の画面の試験（実 Chrome・実装より先に積む）。
+//   口 getScopeOverview（K-477）の milestones は { milestone: { id, name, due_on }, total, done } の並び（K-1497 の口の行）。
+//   画面は前からの部品 MilestoneList（features/F7/overview/panels.tsx・キャンバス Overview）に、名前・「N% 完了」（切り捨て）・
+//   「MM/DD まで ・ 残り N 件」（全部完了なら「MM/DD 終了」と完了の色）・つなぎ先（一覧をその節目で絞った道）を渡す。
+//   外枠と一覧の口は f7-list-mock.ts の mockMine。概要の口は網の手前で差し替える。時計は 2026-11-02 10:00 日本時間に止める。固定の待ちは使わない。
+//   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { expectArrived } from "../_lib/arrive";
+import { SALES, mockMine } from "./f7-list-mock";
+import { open, overflowX } from "./list-mock";
+
+test.use({ timezoneId: "Asia/Tokyo" });
+
+const MS_DEC = "0193c5a0-0000-7000-8000-00000000e101";
+const MS_JAN = "0193c5a0-0000-7000-8000-00000000e102";
+const NOW = "2026-11-02T10:00:00+09:00";
+const PATH = `/tickets?view=overview&scope=${SALES}`;
+const box = (p: Page) => p.getByRole("region", { name: "節目", exact: true });
+const entry = (p: Page, name: string) => box(p).locator("li").filter({ hasText: name });
+
+const ms = (id: string, name: string, due_on: string, total: number, done: number) => ({
+  milestone: { id, name, due_on },
+  total,
+  done,
+});
+
+async function setup(page: Page, milestones: unknown[], width = 1440) {
+  const m = await mockMine(page);
+  await page.route(/\/api\/v1\/scopes\/[^/]+\/overview(\?|$)/, async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { by_stage: [], milestones, recent: [], total: 0 } }),
+    });
+  });
+  await page.clock.setFixedTime(new Date(NOW));
+  await open(page, PATH, width);
+  await expect(box(page)).toBeVisible();
+  return m;
+}
+
+test("K1497-UI-001 節目ごとに 名前・「N% 完了」・「MM/DD まで ・ 残り N 件」を口の並びのまま出す（12 月の締め 3 件中 1 件完了＝33%・残り 2 件）", async ({
+  page,
+}) => {
+  await setup(page, [ms(MS_DEC, "12 月の締め", "2026-12-25", 3, 1), ms(MS_JAN, "保守契約の更新", "2027-01-15", 4, 0)]);
+  await expect(box(page).locator("li")).toHaveCount(2);
+  await expect(box(page).locator("li").first()).toContainText("12 月の締め");
+  await expect(entry(page, "12 月の締め")).toContainText("33% 完了");
+  await expect(entry(page, "12 月の締め")).toContainText("12/25 まで ・ 残り 2 件");
+  await expect(entry(page, "保守契約の更新")).toContainText("0% 完了");
+  await expect(entry(page, "保守契約の更新")).toContainText("01/15 まで ・ 残り 4 件");
+  await expect(box(page).getByText("節目はまだありません")).toHaveCount(0);
+});
+
+test("K1497-UI-002 全部完了した節目：「100% 完了」「MM/DD 終了」・メーターは完了の色（data-f7-tone success）。途中の節目は indigo", async ({
+  page,
+}) => {
+  await setup(page, [ms(MS_DEC, "12 月の締め", "2026-12-25", 2, 2), ms(MS_JAN, "保守契約の更新", "2027-01-15", 4, 1)]);
+  await expect(entry(page, "12 月の締め")).toContainText("100% 完了");
+  await expect(entry(page, "12 月の締め")).toContainText("12/25 終了");
+  await expect(entry(page, "12 月の締め").locator(".k-f7-overview-meter")).toHaveAttribute("data-f7-tone", "success");
+  await expect(entry(page, "保守契約の更新").locator(".k-f7-overview-meter")).toHaveAttribute("data-f7-tone", "indigo");
+});
+
+test("K1497-UI-003 名前のつなぎ先は一覧をその節目で絞った道（view=all・scope・milestone_id）。押すと一覧に移り、URL に milestone_id", async ({
+  page,
+}) => {
+  await setup(page, [ms(MS_DEC, "12 月の締め", "2026-12-25", 3, 1)]);
+  const link = box(page).getByRole("link", { name: "12 月の締め" });
+  const u = new URL((await link.getAttribute("href")) ?? "", "http://x");
+  expect(u.pathname).toBe("/tickets");
+  expect(Object.fromEntries(u.searchParams.entries())).toEqual({ view: "all", scope: SALES, milestone_id: MS_DEC });
+  await link.click();
+  await expectArrived(
+    page,
+    (v) => v.searchParams.get("view") === "all" && v.searchParams.get("milestone_id") === MS_DEC,
+  );
+});
+
+test("K1497-UI-004 節目が 0 件（milestones が空）：前のとおり「節目はまだありません」", async ({ page }) => {
+  await setup(page, []);
+  await expect(box(page)).toContainText("節目はまだありません");
+  await expect(box(page).locator("li")).toHaveCount(0);
+});
+
+test("K1497-UI-005 形の外の答え（milestone が無い・total が 0・数でない）：その 1 件は出さず、ほかの節目は出す。画面は落ちない", async ({
+  page,
+}) => {
+  await setup(page, [
+    { total: 1, done: 0 },
+    ms(MS_JAN, "総数 0", "2027-01-15", 0, 0),
+    { milestone: { id: MS_DEC, name: "12 月の締め", due_on: "2026-12-25" }, total: "3", done: 1 },
+    ms(MS_DEC, "正しい節目", "2026-12-25", 1, 0),
+  ]);
+  await expect(box(page).locator("li")).toHaveCount(1);
+  await expect(entry(page, "正しい節目")).toContainText("0% 完了");
+});
+
+for (const w of [320, 375, 768]) {
+  test(`K1497-UI-006 幅 ${w}：長い節目の名前（40 字）でも横溢れ 0`, async ({ page }) => {
+    await setup(page, [ms(MS_DEC, "あ".repeat(40), "2026-12-25", 3, 1)], w);
+    await expect(box(page).locator("li")).toHaveCount(1);
+    expect(await overflowX(page)).toBe(0);
+  });
+}
