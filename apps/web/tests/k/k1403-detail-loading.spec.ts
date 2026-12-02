@@ -1,5 +1,5 @@
 // K-1403「チケットの詳細の頁を読み込んでいる間：外枠は出したまま、中身の所を詳細と同じ並びの棒（DetailSkeleton）にする」の画面の試験（実 Chrome）。
-//   正の絵：/dev/mock/v104-loading/v104-page-loading。口は detail-body-mock.ts が網の手前で差し替え、詳細の口だけここで止める。
+//   正の絵：/dev/mock/v104-loading/v104-page-loading（棒の並びは K-1482 で Notion の作法の並びに替えた・/dev/mock/v104-notion/v104-notion-loading）。口は detail-body-mock.ts が網の手前で差し替え、詳細の口だけここで止める。
 //   行 ID は 11_tickets/K-1403.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -36,8 +36,8 @@ test("K1403-UI-001 詳細の口を待つ間：外枠（左のメニュー）は�
   await goto(page);
   await expect(page.locator(".k-shell")).toBeVisible();
   await expect(skel(page)).toBeVisible();
-  await expect(skel(page).locator(".k-skel-card .k-skel-title")).toHaveCount(1);
-  await expect(skel(page).locator(".k-skel-card .k-skel-block")).toHaveCount(2);
+  await expect(skel(page).locator(".k-skel-ticket .k-skel-title")).toHaveCount(1);
+  await expect(skel(page).locator(".k-skel-ticket .k-skel-block")).toHaveCount(2);
   await expect(skel(page).locator(".k-skel-panel")).toBeVisible();
   await expect(skel(page).getByRole("status")).toHaveText("読み込んでいます…");
   await expect(page.locator(".k-brand-loading")).toHaveCount(0);
@@ -73,7 +73,7 @@ test("K1403-UI-004 組み立てた HTML（JS が動く前）にも同じ棒（.k
   expect(html).toMatch(/class="k-detail"[^>]*aria-busy="true"|aria-busy="true"[^>]*class="k-detail"/);
 });
 
-test("K1403-UI-005 画面の中で移る（一覧の題名を押す・幅 768＝右の詳細を開かない幅）：詳細の口を待つ間、外枠（左のメニュー）は出たまま、前の画面の表は消え、詳細の形の棒（横並びの .k-detail・カードの地の .k-detail-card）。答えが来たら題名", async ({
+test("K1403-UI-005 画面の中で移る（一覧の題名を押す・幅 768＝右の詳細を開かない幅）：詳細の口を待つ間、外枠（左のメニュー）は出たまま、前の画面の表は消え、詳細の形の棒（横並びの .k-detail・Notion の作法のチケット 1 枚 .k-nticket の幅の上限・K-1482 で替えた）。答えが来たら題名", async ({
   page,
 }) => {
   await mockDetail(page);
@@ -94,10 +94,11 @@ test("K1403-UI-005 画面の中で移る（一覧の題名を押す・幅 768＝
   await expect(skel(page)).toBeVisible();
   await expect(page.getByRole("table", { name: "チケットの一覧" })).toHaveCount(0);
   expect(await skel(page).evaluate((e) => getComputedStyle(e).display)).toBe("flex");
-  const card = await skel(page)
-    .locator(".k-detail-card")
-    .evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(card).not.toBe("rgba(0, 0, 0, 0)");
+  // 並べ方の CSS（notion.css）が読まれていれば、チケット 1 枚に幅の上限が付く（読まれていなければ none）
+  const maxW = await skel(page)
+    .locator("article.k-nticket")
+    .evaluate((e) => getComputedStyle(e).maxWidth);
+  expect(maxW).not.toBe("none");
   release();
   await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
   await expect(skel(page)).toHaveCount(0);
