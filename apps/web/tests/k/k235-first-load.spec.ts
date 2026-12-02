@@ -97,18 +97,23 @@ test("K235-UI-001 一覧（/tickets）：答えの前に外枠の口（getShell�
   expect(all.filter((k) => path(k) === "/api/v1/shell")).toHaveLength(1);
 });
 
-test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人・/me が出る（書きかけの一覧は読まない・K-1470）・答えの後に出た口 0・同じ口 2 回 0", async ({
+test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人・書きかけ・/me が出る・答えの後に出た口 0・同じ口 2 回 0", async ({
   page,
 }) => {
   const l = await firstLoad(
     page,
     "/tickets?new=1",
-    ["GET /api/v1/shell", "GET /api/auth-ext/me", "GET /api/v1/ticket_kinds", "GET /api/v1/members"],
+    [
+      "GET /api/v1/shell",
+      "GET /api/auth-ext/me",
+      "GET /api/v1/ticket_kinds",
+      "GET /api/v1/members",
+      "GET /api/v1/me/ticket-drafts",
+    ],
     "create",
   );
   expect(l.after).toEqual([]);
   expect(dups([...l.before, ...l.after])).toEqual([]);
-  expect([...l.before, ...l.after].filter((k) => k.includes("/me/ticket-drafts"))).toEqual([]);
 });
 
 test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧とやり取りの最初の 20 件（K-392）と /me と外枠の口（getShell）が出る・答えの後に出た口 0・同じ口 2 回 0・口は 6 本以下（K-397 の決定の一覧を含む。K-466：外枠の口 4 本が getShell 1 本になった）", async ({

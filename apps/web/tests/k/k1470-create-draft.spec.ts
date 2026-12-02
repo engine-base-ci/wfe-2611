@@ -53,16 +53,25 @@ const NOT_FOUND = "この下書きは見つかりませんでした";
 const LOAD_FAILED = "下書きを読み込めませんでした";
 const SAVE_FAILED = "下書きを残せませんでした";
 
-test("K1470-UI-001 開いた直後（?new=1）：下書きの一覧の口を呼ばず、欄がすぐ出る（「書きかけを読み込んでいます…」は出ない）。題名は空・種別はタスク・本文は種別のひな形", async ({
+test("K1470-UI-001 開いた直後（?new=1）：サーバーに下書きが在り、下書きの一覧の口（件数の先読み・K-1472）の答えを止めていても、欄はすぐ出る（「書きかけを読み込んでいます…」は 3 秒たっても出ない）。題名は空・種別はタスク・本文は種別のひな形。答えが届いても下書きの中身は出さない", async ({
   page,
 }) => {
-  const m = await mockCreate(page, { drafts: [draftRow(D1, { title: "サーバーにある下書き" })] });
+  await page.clock.install();
+  const slow = gate();
+  const m = await mockCreate(page, {
+    drafts: [draftRow(D1, { title: "サーバーにある下書き" })],
+    holdDrafts: slow.wait,
+  });
   await openCreate(page);
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("");
   await expect(bodyBox(page).locator('[data-ghost="true"]').first()).toBeVisible();
+  await page.clock.runFor(3_100);
   await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
-  expect(m.draftGets, "?new=1 では下書きの一覧の口を呼ばない").toBe(0);
+  slow.open();
+  await expect.poll(() => m.draftGets).toBeGreaterThanOrEqual(1);
+  await expect(titleBox(page)).toHaveValue("");
+  await expect(page.getByText("サーバーにある下書き")).toHaveCount(0);
 });
 
 test("K1470-UI-002 書いても残さない：題名・本文・担当者・期限を書き、時計を 10 秒進めても下書きを残す口（POST /me/ticket-drafts）は 0 本。この PC の置き場に作る面の写しの鍵（kaname.ticket-draft:・kaname.ticket-draft-id:）が無い", async ({
@@ -121,7 +130,7 @@ test("K1470-UI-004 前の写しを出さず消す：開く前にこの PC に前
   expect(await page.evaluate((id) => window.localStorage.getItem(`kaname.ticket-draft.body.${id}`), D1)).not.toBeNull();
 });
 
-test("K1470-UI-005 作るはいつも空から：サーバーに下書きが 2 件あり、前にこの画面で「下書きのまま閉じる」を押した後でも、左のメニューの［チケットを作る］で開いた作る面は題名が空・本文に下書きの字が無い・下書きの一覧の口は 0 回", async ({
+test("K1470-UI-005 作るはいつも空から：サーバーに下書きが 2 件あり、前にこの画面で「下書きのまま閉じる」を押した後でも、左のメニューの［チケットを作る］で開いた作る面は題名が空・本文に下書きの字が無い（一覧の口を読んでも中身は出さない）", async ({
   page,
 }) => {
   const m = await mockCreate(page, {
@@ -140,7 +149,8 @@ test("K1470-UI-005 作るはいつも空から：サーバーに下書きが 2 �
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("");
   await expect(bodyBox(page)).not.toContainText("続きの本文");
-  expect(m.draftGets).toBe(0);
+  await expect(titleBox(page)).not.toHaveValue("もう 1 つ");
+  await expect.poll(() => m.drafts.length).toBe(3);
 });
 
 test("K1470-UI-006 作る：作る口の体に draft_id（正式な uuid）があり source_draft_id は無い。作る前に下書きを残す口は呼ばない（作る口だけ 1 本）。作れたら詳細へ移る", async ({
@@ -407,7 +417,7 @@ test("K1470-UI-017 下書きから開いて直し「下書きのまま閉じる�
   await expect.poll(() => (m.drafts[0]!.body as { title?: string }).title).toBe("直した題名");
 });
 
-test("K1470-UI-018 下書きが見つからない（一覧の口に無い id・uuid の形でない id）：空の作る面が開き、知らせ「この下書きは見つかりませんでした」。形でない id では一覧の口を呼ばない。この面で閉じると新しい id で残す", async ({
+test("K1470-UI-018 下書きが見つからない（一覧の口に無い id・uuid の形でない id）：空の作る面が開き、知らせ「この下書きは見つかりませんでした」。形でない id でも空の作る面と同じ知らせ（openDraft は形でない id で口を呼ばない：K1470-UN-004）。この面で閉じると新しい id で残す", async ({
   page,
 }) => {
   const m = await mockCreate(page, { drafts: [draftRow(D2, { title: "別の下書き" })] });
@@ -419,7 +429,7 @@ test("K1470-UI-018 下書きが見つからない（一覧の口に無い id・u
   await openDraft(page, "前のタブ");
   await loaded(page);
   await expect(page.getByText(NOT_FOUND)).toBeVisible();
-  await expect.poll(() => m.draftGets, "形でない id では一覧の口を呼ばない").toBe(1);
+  await expect(titleBox(page)).toHaveValue("");
   await titleBox(page).fill("新しく書く");
   await closeKeep(page).click();
   await expectArrived(page, /\/tickets$/);
@@ -455,25 +465,25 @@ test("K1470-UI-019 下書きから開くとき一覧の口が読めない（500�
   await expect(page.getByText(LOAD_FAILED)).toHaveCount(0);
 });
 
-test("K1470-UI-020 下書きから開くときの読み込み：帯（h1「チケットを作る」）はすぐ出る・文は 2 秒では出ず 3 秒を過ぎると「書きかけを読み込んでいます…」（D-144.8）・読み終えるまで欄を出さず「作る」は押せない", async ({
+test("K1470-UI-020 下書きから開くときの読み込み（D-144.9・K-1401 の棒）：帯（h1「チケットを作る」）はすぐ出る・本文は時計を進めずに棒（.k-page-loading-body・data-state=loading・aria-busy）と読み上げ「書きかけを読み込んでいます…」・積み石は出ない・読み終えるまで欄を出さず「作る」は押せない・答えると欄が出て棒と読み上げが消える", async ({
   page,
 }) => {
   const slow = gate();
-  const t0 = new Date("2026-12-02T10:00:00+09:00");
-  await page.clock.install({ time: t0 });
-  await page.clock.pauseAt(t0);
   await mockCreate(page, { holdDrafts: slow.wait, drafts: [draftRow(D1, FULL)] });
   await openDraft(page, D1);
+  const wrap = page.locator(".k-create-wrap");
   await expect(page.locator("header.k-page-head h1")).toHaveText("チケットを作る");
   await expect(titleBox(page)).toHaveCount(0);
   await expectDisabled(make(page));
-  await page.clock.runFor(2000);
-  await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
-  await page.clock.runFor(1100);
-  await expect(page.getByText("書きかけを読み込んでいます…")).toBeVisible();
+  const body = wrap.locator('.k-page-loading-body[data-state="loading"]');
+  await expect(body.locator(".k-skel-bar").first()).toBeVisible();
+  await expect(body).toHaveAttribute("aria-busy", "true");
+  await expect(wrap.getByRole("status")).toHaveText("書きかけを読み込んでいます…");
+  await expect(wrap.locator(".k-brand-loading")).toHaveCount(0);
   slow.open();
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("続きの題名");
+  await expect(wrap.locator(".k-page-loading-body")).toHaveCount(0);
   await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
 });
 

@@ -35,7 +35,7 @@ test("K224-UI-004 作り方：自分で書く が今いる（aria-current）・A
   expect(await page.locator("header.k-page-head").innerText()).not.toContain("準備中");
 });
 
-test("K224-UI-005 下書きの保存の状態（K-1470・D-128.180 で替えた）：書いている間は残さないので、頭に保存の状態（status「下書きの保存」）を出さない。書いても下書きを残す口も下書きの一覧の口も呼ばない", async ({
+test("K224-UI-005 下書きの保存の状態（K-1470・D-128.180 で替えた）：書いている間は残さないので、頭に保存の状態（status「下書きの保存」）を出さない。書いても下書きを残す口は呼ばず、一覧の口は開いたときの先読み（件数・K-1472）の 1 回まで", async ({
   page,
 }) => {
   const m = await mockCreate(page);
@@ -50,7 +50,7 @@ test("K224-UI-005 下書きの保存の状態（K-1470・D-128.180 で替えた�
   await expect(page.locator('header.k-page-head [aria-label="下書きの保存"]')).toHaveCount(0);
   await expect(page.getByText(/自動で保存/)).toHaveCount(0);
   expect(m.draftSaves).toEqual([]);
-  expect(draftLists).toBe(0);
+  expect(draftLists, "書いても一覧の口を読み直さない（開いたときの先読みだけ）").toBeLessThanOrEqual(1);
 });
 
 test("K224-UI-012 本文の主ボタンは「作る」1 つだけ", async ({ page }) => {
