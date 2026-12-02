@@ -8,9 +8,11 @@
   z-index: 80;
   background: var(--k-peek-scrim);
 }
-/* 右の窓は一覧を読めるように薄く被せる（一覧の上に重なっていることだけが分かる濃さ） */
+/* 右の窓は一覧を読めるように薄く被せる（一覧の上に重なっていることだけが分かる濃さ・押しは通す） */
 .k-peek-backdrop[data-place="side"] {
   background: var(--k-peek-scrim-side);
+  /* ① は modal でない：被せは見た目だけで、背の一覧の押しを通す（answer=202d095f085f） */
+  pointer-events: none;
 }
 .k-peek {
   position: fixed;

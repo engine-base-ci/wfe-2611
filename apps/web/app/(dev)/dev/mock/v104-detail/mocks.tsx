@@ -12,6 +12,7 @@ import { Button, Shell, Toaster, type Crumb } from "@/components/k";
 import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/create-ticket.css";
 import "@/features/F4/create-ticket/ticket-detail.css";
+import { MoreMenu } from "@/features/F4/detail-more/views";
 import { ItemsPanel } from "@/features/F4/doc/detail-views";
 import { BodyView, FreeDoc, SPEC_DETAIL } from "@/features/F4/doc/views";
 import { ListSearch } from "@/features/F4/ticket-list/list-filter";
@@ -36,7 +37,7 @@ export interface MockEntry {
 // prettier-ignore
 export const MOCKS: readonly MockEntry[] = [
   { id: "v104-peek-mine", screen: "tickets", label: "① 右の窓：自分に関わるものから開いた", ticket: "K-1411", leaf: "K-1411" },
-  { id: "v104-peek-all", screen: "tickets", label: "① 右の窓：一覧から開いた", ticket: "K-1411", leaf: "K-1411" },
+  { id: "v104-peek-all", screen: "tickets", label: "① 右の窓：一覧から開いた", ticket: "K-1415", leaf: "K-1415" },
   { id: "v104-peek-calendar", screen: "tickets", label: "① 右の窓：カレンダーから開いた", ticket: "K-1412", leaf: "K-1412" },
   { id: "v104-peek-gantt", screen: "tickets", label: "① 右の窓：ガントから開いた", ticket: "K-1412", leaf: "K-1412" },
   { id: "v104-peek-center", screen: "tickets", label: "② 中央の窓（① の「中央で開く」の後）", ticket: "K-1411", leaf: "K-1411" },
@@ -195,6 +196,8 @@ function Peek({ place, closeTo }: { place: PeekPlace; closeTo: string }) {
       onExpand={() => router.push(at("v104-peek-center") as never)}
       pageHref={at("v104-page")}
       label={`${TICKET.number} ${TITLE}`}
+      // 「…」は詳細の頁と同じ並び（answer=202d095f085f）。下絵は押しても何も起きない
+      more={<MoreMenu onDuplicate={NOOP} onVersions={NOOP} />}
     >
       <PeekContent />
     </TicketPeek>

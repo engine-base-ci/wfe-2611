@@ -313,3 +313,20 @@ for (const [row, id, path] of [
       );
       expect(bad, bad.join("\n")).toEqual([]);
     });
+
+test("K1412-UI-015 ① を開いたまま背のカレンダーの別の項目（EG-106）を押す：移らずに ① の中身がチケット 6 に替わる（URL は open=EG-106・積まない：戻る 1 回でカレンダー）", async ({
+  page,
+}) => {
+  await setup(page);
+  await openCal(page);
+  await cellItem(page, 5).click();
+  await expectPeek(page, "side");
+  await expect(title(page)).toHaveText("チケット 5");
+  await cellItem(page, 6).click();
+  await expectArrived(page, new RegExp(`${esc(CAL)}&open=EG-106$`));
+  await expect(title(page)).toHaveText("チケット 6");
+  await expect(peek(page)).toHaveCount(1);
+  await page.goBack();
+  await expectArrived(page, new RegExp(`${esc(CAL)}$`));
+  await expectClosed(page);
+});

@@ -28,7 +28,7 @@ const WIDTHS = [375, 768, 1440] as const;
 /** 状態と持ち主の葉（v1.0.4 の CS-B の切り方）。読み込み中の状態（R9・R13）は別の置き場 v104-loading（CS-A の葉）にあり、ここには無い */
 const OWNER: Readonly<Record<string, string>> = {
   "v104-peek-mine": "K-1411",
-  "v104-peek-all": "K-1411",
+  "v104-peek-all": "K-1415",
   "v104-peek-calendar": "K-1412",
   "v104-peek-gantt": "K-1412",
   "v104-peek-center": "K-1411",
@@ -123,7 +123,7 @@ test("K1410-UI-001 12 状態を幅 375・768・1440 で開く：どれも描け�
 // ---- ① 右の窓 ----
 
 for (const id of SIDE)
-  test(`K1410-UI-002 ${id}：① 右の窓は画面の右端に上から下まで（1440 は幅 672・375 は全幅）。頭は左に「中央で開く」、右に「ほかの操作」（押せない）と「閉じる」、下に 1px の線。窓の名前は番号と題名。開いた時の焦点は窓そのもの`, async ({
+  test(`K1410-UI-002 ${id}：① 右の窓は画面の右端に上から下まで（1440 は幅 672・375 は全幅）。頭は左に「中央で開く」、右に「ほかの操作」（押せる・詳細の頁と同じ「…」）と「閉じる」、下に 1px の線。窓の名前は番号と題名。開いた時の焦点は窓そのもの`, async ({
     page,
   }) => {
     await guard(page);
@@ -136,7 +136,7 @@ for (const id of SIDE)
       expect(Math.round(r.bottom)).toBe(w === 375 ? 812 : 900);
       expect(Math.round(r.w)).toBe(w === 375 ? 375 : 672);
       await expect(expandBtn(page)).toBeVisible();
-      await expect(moreBtn(page)).toHaveAttribute("aria-disabled", "true");
+      await expect(moreBtn(page)).not.toHaveAttribute("aria-disabled", "true");
       await expect(closeBtn(page)).toBeVisible();
       await expect(moveLink(page)).toHaveCount(0);
       await expect(peek(page)).toHaveAttribute("aria-label", `EG-128 ${TITLE}`);
@@ -169,17 +169,44 @@ test("K1410-UI-003 窓の中だけがスクロールする：背の頁が画面�
   }
 });
 
-test("K1410-UI-004 「ほかの操作」は押しても何も起きない：URL は変わらず窓は開いたまま・tabindex -1（Tab で止まらない）・title「ほかの操作」", async ({
+test("K1410-UI-004 ① の「ほかの操作」（…）を押す：詳細の頁と同じ並びの箱が窓より上に開く（複製する・版と差分を見る・消す ほか）。Esc で箱だけが閉じ、窓は開いたまま・URL は同じ", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "v104-peek-all");
   const before = page.url();
-  await moreBtn(page).click({ force: true });
-  await expect(moreBtn(page)).toHaveAttribute("tabindex", "-1");
-  await expect(moreBtn(page)).toHaveAttribute("title", "ほかの操作");
-  expect(page.url()).toBe(before);
+  await moreBtn(page).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  for (const name of ["複製する", "版と差分を見る", "消す"])
+    await expect(menu.getByRole("menuitem", { name: new RegExp(name) })).toBeVisible();
+  // 箱の項目の真ん中でいちばん上は箱（窓の裏に隠れない）
+  const item = menu.getByRole("menuitem", { name: /複製する/ });
+  const r = await rectOf(item);
+  expect(
+    await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('[role="menu"]'),
+      [r.x + r.w / 2, r.y + r.h / 2],
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   await expectPeek(page, "side");
+  expect(page.url()).toBe(before);
+});
+
+test("K1410-UI-012 ① は modal でない：背の頁は読み上げから隠れず（aria-hidden が付かない）、被せは押しを通す（pointer-events: none）。② は modal（背に aria-hidden・被せは押しを受ける）", async ({
+  page,
+}) => {
+  await guard(page);
+  await openState(page, "v104-peek-all");
+  await expectPeek(page, "side");
+  expect(await page.locator('[aria-hidden="true"] table.k-list-table').count()).toBe(0);
+  expect(await page.locator(".k-peek-backdrop").evaluate((e) => getComputedStyle(e).pointerEvents)).toBe("none");
+  await openState(page, "v104-peek-center");
+  await expectPeek(page, "center");
+  await expect.poll(() => page.locator('[aria-hidden="true"] table.k-list-table').count()).toBeGreaterThan(0);
+  expect(await page.locator(".k-peek-backdrop").evaluate((e) => getComputedStyle(e).pointerEvents)).not.toBe("none");
 });
 
 // ---- ② 中央の窓・閉じる ----
@@ -207,15 +234,21 @@ test("K1410-UI-005 「中央で開く」を押す：② 中央の窓（上下左
 });
 
 for (const how of ["×", "Esc", "外"] as const)
-  test(`K1410-UI-006 ${how} で閉じる：① も ② も閉じて置き場が渡した行き先（一覧 v104-list）へ。窓と被せは消える`, async ({
+  test(`K1410-UI-006 ${how} で閉じる：${how === "外" ? "② は閉じて置き場が渡した行き先（一覧 v104-list）へ。① は窓の外（背の空いた所）を押しても閉じない（modal でない）" : "① も ② も閉じて置き場が渡した行き先（一覧 v104-list）へ。窓と被せは消える"}`, async ({
     page,
   }) => {
     await guard(page);
     for (const id of ["v104-peek-all", "v104-peek-center"]) {
       await openState(page, id);
+      const at = page.url();
       if (how === "×") await closeBtn(page).click();
       else if (how === "Esc") await page.keyboard.press("Escape");
-      else await page.mouse.click(10, 450);
+      else await page.mouse.click(700, 880);
+      if (how === "外" && id === "v104-peek-all") {
+        await expectPeek(page, "side");
+        expect(page.url()).toBe(at);
+        continue;
+      }
       await expect(page).toHaveURL(new RegExp(`${BASE}/v104-list$`));
       await expectClosed(page);
     }

@@ -2,7 +2,8 @@
 //   正のモック：/dev/mock/v104-detail の v104-peek-mine・v104-peek-all・v104-peek-center・v104-page・v104-list（部品は K-1410 が運ぶ features/F4/ticket-peek）。
 //   K-252 の横の詳細（幅 1024 以上で表の右に幅 400・列 5・メニュー 56・1023 以下は /tickets/<id> へ移る・D-128.165・D-128.14）を置き換える：
 //   どの幅でも行を押すと移らずに ① が一覧の上に重なり、URL は今の問い合わせに open=<番号>（push）。「中央で開く」で ② は peek=center（replace）。
-//   × と Esc と窓の外で閉じると open と peek だけが外れ、位置・絞り・選んだ列はそのまま。中身は詳細の横の形（ticket-detail.tsx の layout="side"）。
+//   ① は modal でない（answer=202d095f085f）：背の行を押すと中身が替わる（置き換え）・窓の外では閉じない。② は modal。
+//   × と Esc（② は窓の外も）で閉じると open と peek だけが外れ、位置・絞り・選んだ列はそのまま。中身は詳細の横の形（ticket-detail.tsx の layout="side"）。
 //   口は網の手前で差し替える（tests/k/list-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { idOf, item, items, mockList, ok, SALES } from "./list-mock";
@@ -173,11 +174,11 @@ for (const [row, how] of [
   ["K1411-UI-008", "Esc"],
   ["K1411-UI-009", "窓の外"],
 ] as const)
-  test(`${row} ${how} で閉じる（① と ②）：URL は open と peek だけが外れて元の問い合わせに戻り、一覧の縦の位置はそのまま・焦点は押した行の題名へ。閉じた後に戻るを押しても窓は開き直らない`, async ({
+  test(`${row} ${how} で閉じる（${how === "窓の外" ? "② だけ。① は modal でないので窓の外では閉じない・UI-026" : "① と ②"}）：URL は open と peek だけが外れて元の問い合わせに戻り、一覧の縦の位置はそのまま・焦点は押した行の題名へ。閉じた後に戻るを押しても窓は開き直らない`, async ({
     page,
   }) => {
     await mockList(page, { list: () => ok(items(50), { next_cursor: null }) });
-    for (const center of [false, true]) {
+    for (const center of how === "窓の外" ? [true] : [false, true]) {
       await open(page, ALL);
       await rowsOf(page).nth(29).scrollIntoViewIfNeeded();
       const before = await scrolls(page);
@@ -198,6 +199,38 @@ for (const [row, how] of [
       await expectClosed(page);
     }
   });
+
+test("K1411-UI-026 ① を開いたまま背の一覧の別の行（チケット 2）を押す：移らずに ① の中身がチケット 2 に替わる（URL は open=EG-102・積まない：戻る 1 回で一覧）。背の空いた所を押しても ① は閉じない。Esc で閉じる。② の間は背を押せない（被せが受ける）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await open(page, ALL);
+  await rowLink(page, 1).click();
+  await expectPeek(page, "side");
+  await expect(title(page)).toHaveText("チケット 1");
+  await rowLink(page, 2).click();
+  await expectArrived(page, new RegExp(`${esc(ALL)}&open=EG-102$`));
+  await expectPeek(page, "side");
+  await expect(title(page)).toHaveText("チケット 2");
+  await expect(peek(page)).toHaveCount(1);
+  // 背の空いた所（表の下の本文の地）を押しても閉じない
+  const t = await rectOf(tbl(page));
+  await page.mouse.click(t.x + 20, Math.min(t.bottom + 40, 880));
+  await expectPeek(page, "side");
+  await page.goBack();
+  await expectArrived(page, new RegExp(`${esc(ALL)}$`));
+  await expectClosed(page);
+  await rowLink(page, 1).click();
+  await expectPeek(page, "side");
+  await page.keyboard.press("Escape");
+  await expectClosed(page);
+  await rowLink(page, 1).click();
+  await expandBtn(page).click();
+  await expectPeek(page, "center");
+  await page.mouse.click(10, 450);
+  await expectClosed(page);
+  expect(new URL(page.url()).searchParams.get("open")).toBeNull();
+});
 
 test("K1411-UI-010 ブラウザの戻る：① を開いた後の戻るで窓が閉じて元の一覧（open なし）・進むで ① がまた開く", async ({
   page,

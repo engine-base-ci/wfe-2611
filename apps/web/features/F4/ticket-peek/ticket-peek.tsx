@@ -2,8 +2,11 @@
 // チケットを押したときの 3 段の窓（v1.0.4 の下絵・R6・R11・Backlog の見本）。
 //   ① side：一覧（自分に関わるもの・一覧・カレンダー・ガント）の上に重なり、画面の右端にきっちり出る窓。頭は 左に「↗ 中央で開く」、右に「…」「×」。
 //   ② center：画面の真ん中に大きく重なる窓。頭の右に「このチケットに移動する」（③ 全画面の頁 /tickets/<id>）と「×」。
-//   どちらも中だけがスクロールする（頭は止まったまま・画面ごとは動かない：Base UI の Dialog が背の頁のスクロールを止める）。
-//   閉じるのは × と Esc と窓の外を押す（Base UI が持つ）。閉じると押した行に戻る。
+//   どちらも中だけがスクロールする（頭は止まったまま）。
+//   ① side は modal でない（answer=202d095f085f）：背の一覧は読み上げからも隠さず押せる（押した行に中身を替えるのは呼び手）。
+//     窓の外を押しても・焦点が外へ移っても閉じない（disablePointerDismissal）。閉じるのは × と Esc。被せは見た目だけで押しを通す。
+//   ② center は modal：背は押せない・読み上げから隠れる。閉じるのは × と Esc と窓の外を押す（Base UI が持つ）。閉じると押した行に戻る。
+//   「…」は呼び手が more に渡す（詳細の頁の「…」と同じ並び・answer=202d095f085f）。渡さなければ押せない形
 //   動きは部品の中に 1 つだけ（design-system §10）：呼び手は「次の段へ」「閉じる」の行き先だけを渡す
 import { Dialog as D } from "@base-ui/react/dialog";
 import { Ellipsis, Maximize2, X } from "lucide-react";
@@ -55,7 +58,12 @@ export function TicketPeek({ place, open, onOpenChange, label, onExpand, pageHre
   // 開いたときの焦点は窓そのもの（頭のボタンに乗せない：Enter で次の段へ進まないように・Dialog と同じ考え）
   const popupRef = useRef<HTMLDivElement>(null);
   return (
-    <D.Root open={open} onOpenChange={(o) => onOpenChange(o)}>
+    <D.Root
+      open={open}
+      onOpenChange={(o) => onOpenChange(o)}
+      modal={place === "center"}
+      disablePointerDismissal={place === "side"}
+    >
       <D.Portal>
         <D.Backdrop className="k-peek-backdrop" data-place={place} />
         <D.Popup ref={popupRef} initialFocus={popupRef} className="k-root k-peek" data-place={place} aria-label={label}>
