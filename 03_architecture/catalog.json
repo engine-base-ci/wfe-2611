@@ -5,7 +5,7 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 334,
+  "api": 339,
   "api_built": 292,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
@@ -4787,6 +4787,91 @@
    "status": "作った",
    "owner_tickets": [
     "K-386"
+   ]
+  },
+  {
+   "op": "listTicketPriorities",
+   "method": "GET",
+   "path": "/api/v1/ticket_priorities",
+   "what": "取得（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_priorities"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1422"
+   ]
+  },
+  {
+   "op": "createTicketPriority",
+   "method": "POST",
+   "path": "/api/v1/ticket_priorities",
+   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_priorities"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1423"
+   ]
+  },
+  {
+   "op": "updateTicketPriority",
+   "method": "PATCH",
+   "path": "/api/v1/ticket_priorities/:id",
+   "what": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_priorities"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1423"
+   ]
+  },
+  {
+   "op": "deleteTicketPriority",
+   "method": "DELETE",
+   "path": "/api/v1/ticket_priorities/:id",
+   "what": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_priorities"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1423"
+   ]
+  },
+  {
+   "op": "reorderTicketPriorities",
+   "method": "POST",
+   "path": "/api/v1/ticket_priorities/order",
+   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_priorities"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1423"
    ]
   },
   {
