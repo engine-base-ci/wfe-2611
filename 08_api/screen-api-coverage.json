@@ -4,7 +4,7 @@
  "frozen_at": "2026-12-02",
  "summary": {
   "total_screens": 34,
-  "total_apis": 339,
+  "total_apis": 344,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -2773,6 +2773,31 @@
     {
      "role": "action",
      "endpoint": "POST /api/v1/ticket_priorities/order",
+     "act": "A118"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/ticket_milestones",
+     "act": "A118"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/ticket_milestones",
+     "act": "A118"
+    },
+    {
+     "role": "action",
+     "endpoint": "PATCH /api/v1/ticket_milestones/:id",
+     "act": "A118"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/ticket_milestones/:id",
+     "act": "A118"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/ticket_milestones/order",
      "act": "A118"
     }
    ],

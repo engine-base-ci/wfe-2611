@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:df4f12ed9970855e
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:72664579be6efdb5
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -281,6 +281,11 @@ export interface Ops {
   updateTicketMessage: { params: { id: string }; query: never; body: T.TicketMessageEditInput; data: T.TimelineItem };
   deleteTicketMessage: { params: { id: string }; query: never; body: never; data: T.TimelineItem };
   starTicketMessage: { params: { id: string }; query: never; body: T.TicketMessageStarInput; data: T.TicketMessageStar };
+  listTicketMilestones: { params: never; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketMilestoneSetting[] };
+  createTicketMilestone: { params: never; query: never; body: T.TicketMilestoneCreateInput; data: T.TicketMilestoneSetting };
+  updateTicketMilestone: { params: { id: string }; query: never; body: T.TicketMilestoneUpdateInput; data: T.TicketMilestoneSetting };
+  deleteTicketMilestone: { params: { id: string }; query: { "move_to"?: string | number; "clear"?: string | number }; body: never; data: T.TicketMilestoneDeleted };
+  reorderTicketMilestones: { params: never; query: never; body: T.TicketMilestoneOrderInput; data: T.TicketMilestoneSetting[] };
   listTicketPriorities: { params: never; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketPrioritySetting[] };
   createTicketPriority: { params: never; query: never; body: T.TicketPriorityCreateInput; data: T.TicketPrioritySetting };
   updateTicketPriority: { params: { id: string }; query: never; body: T.TicketPriorityUpdateInput; data: T.TicketPrioritySetting };
