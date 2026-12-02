@@ -48,7 +48,7 @@ for (const path of PATHS) {
     });
     await open(page, path);
     await expect(rowsOf(page)).toHaveCount(3);
-    const box = page.getByRole("textbox", { name: "題名か番号で絞る" });
+    const box = page.getByRole("searchbox", { name: "題名か番号で絞る" });
     let before = m.listCalls.length;
     await box.pressSequentially("EG-102", { delay: 30 });
     await expect(rowsOf(page)).toHaveCount(1);
@@ -103,23 +103,23 @@ test("K252-UI-006 一覧・グループの一覧・横の詳細を 320・375・7
 });
 
 for (const path of PATHS) {
-  test(`K252-UI-007 ${path} 検索条件の箱（キャンバス List）：言葉の欄・かんたん・詳しく・状態の札・親子・種別・担当者・AI に任せている は使える（K-478）・畳む・分類・節目はグレーで押せない（D-145.9）。検索条件を保存は K-479 の試験が見る`, async ({
+  test(`K252-UI-007 ${path} 検索条件の箱（キャンバス List）：言葉の欄・かんたん・詳しく・状態の札・親子・種別・優先度・担当者・AI に任せている は使える（K-478・K-1446）・畳む・分類・節目はグレーで押せない（D-145.9・分類・節目は選ぶ欄の disabled）。検索条件を保存は K-479 の試験が見る`, async ({
     page,
   }) => {
     const m = await mockList(page);
     await open(page, path);
     const box = page.getByRole("region", { name: "検索条件" });
-    await expect(box.getByRole("textbox", { name: "題名か番号で絞る" })).toBeEnabled();
+    await expect(box.getByRole("searchbox", { name: "題名か番号で絞る" })).toBeEnabled();
     for (const t of ["かんたん", "詳しく"])
       await expect(box.getByRole("button", { name: t, exact: true }), t).not.toHaveAttribute("aria-disabled", "true");
     await expect(box.getByRole("group", { name: "状態", exact: true })).toBeVisible();
     await expect(box.getByRole("group", { name: "親子", exact: true })).toBeVisible();
-    for (const t of ["種別", "担当者", "AI に任せている"])
+    for (const t of ["種別", "優先度", "担当者", "AI に任せている"])
       await expect(box.getByRole("combobox", { name: t, exact: true }), t).toBeEnabled();
-    for (const t of ["畳む", "分類", "節目"]) {
-      const it = box.locator('[aria-disabled="true"]', { hasText: t }).first();
-      await expectDisabled(page, it, t);
-    }
+    // 畳むは押せない字（aria-disabled）。分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446・D-128.191）
+    await expectDisabled(page, box.locator('[aria-disabled="true"]', { hasText: "畳む" }).first(), "畳む");
+    for (const t of ["分類", "節目"])
+      await expect(box.getByRole("combobox", { name: t, exact: true }), t).toBeDisabled();
     expect(m.otherCalls.filter((c) => !c.startsWith("GET "))).toEqual([]);
   });
 
@@ -195,7 +195,7 @@ test("K252-UI-014 言葉の欄：当たり 0 件は「条件に合うチケッ�
     },
   });
   await open(page, "/tickets?view=all");
-  const box = page.getByRole("textbox", { name: "題名か番号で絞る" });
+  const box = page.getByRole("searchbox", { name: "題名か番号で絞る" });
   await box.fill("無い言葉");
   await expect(page.getByText("条件に合うチケットはありません")).toBeVisible();
   await expect(page.getByText("まだチケットはありません")).toHaveCount(0);
@@ -311,7 +311,7 @@ test("K252-UI-020 言葉を替えた直後の「もっと見る」：読み直�
   });
   await open(page, "/tickets?view=all");
   await expect(rowsOf(page)).toHaveCount(50);
-  const box = page.getByRole("textbox", { name: "題名か番号で絞る" });
+  const box = page.getByRole("searchbox", { name: "題名か番号で絞る" });
   // 1) 読み直している間は「もっと見る」を受けない
   await box.fill("請求");
   await expect.poll(() => m.listCalls.some((q) => q.get("q") === "請求")).toBe(true);
@@ -348,7 +348,7 @@ test("K252-UI-021 言葉で絞った読み直しの口が失敗：正本のエ�
   });
   await open(page, "/tickets?view=all");
   await expect(rowsOf(page)).toHaveCount(3);
-  const box = page.getByRole("textbox", { name: "題名か番号で絞る" });
+  const box = page.getByRole("searchbox", { name: "題名か番号で絞る" });
   await box.fill("請求");
   await expect(page.getByText("読み込めませんでした")).toBeVisible();
   await expect(box).toHaveValue("請求");

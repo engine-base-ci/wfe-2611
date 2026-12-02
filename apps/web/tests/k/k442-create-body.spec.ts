@@ -627,8 +627,8 @@ const GROUP_PAIRS: FidelityPair[] = [
   {
     name: "group",
     role: "group",
-    canvas: ".k-f4d-kind .k-select-trigger",
-    app: ".k-f4d-kind .k-select-trigger",
+    canvas: ".k-f4d-kind .k-kselect-trigger",
+    app: ".k-f4d-kind .k-kselect-trigger",
     props: ["width", "height", "font-size", "border-top-color"],
   },
   {

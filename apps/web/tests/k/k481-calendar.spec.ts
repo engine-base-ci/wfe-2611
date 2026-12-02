@@ -11,6 +11,8 @@ import { gate, item, ok, open } from "./list-mock";
 import { SALES, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { kList, kPickMany } from "../_lib/kselect";
+import { band } from "./band-kit";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -451,7 +453,7 @@ test("K481-UI-012 期限が決まっていないものを日へ落とす：「EG
   await expect(cellOf(page, "11月20日（金）")).toContainText("EG-131");
 });
 
-test("K481-UI-013 押せない物：日の小窓の「この日が期限のチケットを作る」（入力と「作る」）、道具の「週」と「並べる日付：開始日〜期限」は aria-disabled・押しても口を呼ばず切り替わらない。「担当者」は人を選ぶと口に assignee_id が付く", async ({
+test("K481-UI-013 押せない物：日の小窓の「この日が期限のチケットを作る」（入力と「作る」）、道具の「週」と「並べる日付：開始日〜期限」は aria-disabled・押しても口を呼ばず切り替わらない。担当者は上の検索条件の帯で選び（v1.0.4 K-1447）、人を選ぶと口に assignee_ids が付く", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -463,16 +465,18 @@ test("K481-UI-013 押せない物：日の小窓の「この日が期限のチ�
     "週",
     writes,
   );
-  await expect(
-    page.getByRole("combobox", { name: "並べる日付", exact: true }).getByRole("option", { name: "開始日〜期限" }),
-  ).toHaveJSProperty("disabled", true); // option の disabled は toBeDisabled が見ない（Playwright 1.63）
+  // 並べる日付は共通の選ぶ欄（KSelect・v1.0.4 K-1447）：開始日〜期限 は押せない項目（aria-disabled）
+  await page.getByRole("combobox", { name: "並べる日付", exact: true }).click();
+  await expect(kList(page).getByRole("option", { name: "開始日〜期限" })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(kList(page)).toBeHidden();
   await dateBtn(page, "11月2日（月）").click();
   const d = dlg(page, "11/2（月）");
   await expectDisabled(d.getByRole("textbox", { name: "この日が期限のチケットを作る", exact: true }));
   await expectInert(page, d.getByRole("button", { name: "作る", exact: true }), "作る", writes, 1);
   await page.keyboard.press("Escape");
-  await page.getByRole("combobox", { name: "担当者", exact: true }).selectOption({ label: "鈴木" });
-  await expect.poll(() => queryOf(c.month[c.month.length - 1]!)["assignee_id"]).toBeTruthy();
+  await kPickMany(page, band(page).getByRole("combobox", { name: "担当者", exact: true }), [/鈴木/]);
+  await expect.poll(() => queryOf(c.month[c.month.length - 1]!)["assignee_ids"]).toBeTruthy();
 });
 
 test("K481-UI-014 チケットが 1 件も無いグループ（月も期限なしも空・最初に開いたとき）：「カレンダーに出すチケットがありません」と「期限が決まったチケットが、その日に並びます」の空の画面（格子は出さない）。次の月へ移った先で空のときは、格子を出したまま", async ({
@@ -597,10 +601,11 @@ const DAY_PAIRS = [
   pair("stage", ".k-f7-calendar-stage", ["height", "font-size", "color", "background-color"]),
   pair("move", ".k-f7-calendar-move", ["x", "width"]),
 ];
-const EMPTY_PAIRS = [pair("empty", ".k-f7-overview-empty", ["width", "x"])];
+// v1.0.4 K-1447：空の画面は上の検索条件の帯の下（帯と同じ本文の中）に出るので、置き場（x・幅）は前の見本 f7-view-empty と比べない。高さと面だけ
+const EMPTY_PAIRS = [pair("empty", ".k-f7-overview-empty", ["height", "background-color"])];
 
 for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
-  test(`K481-UI-019 モック f7-calendar・f7-calendar-day・f7-view-empty 幅 ${w}：月の格子（箱・曜日・セル・日の数字・項目・点・右の列）・日の小窓（箱・行・状態の札・日を動かす）・空の画面の値（位置・大きさ・色。字と見本の中身は比べない）が本番と同じ`, async ({
+  test(`K481-UI-019 モック calendar-filter（v104-controls・帯の下の月の格子）・f7-calendar-day・f7-view-empty 幅 ${w}：月の格子（箱・曜日・セル・日の数字・項目・点・右の列）・日の小窓（箱・行・状態の札・日を動かす）・空の画面の値（位置・大きさ・色。字と見本の中身は比べない）が本番と同じ`, async ({
     browser,
   }) => {
     const bad: string[] = [];
@@ -608,7 +613,15 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
       const r = await matchMock(browser, id, w, drive, { pairs, base: "/dev/mock/f7" });
       bad.push(...r.bad);
     };
-    await run("f7-calendar", CAL_PAIRS, async (p) => {
+    // v1.0.4 K-1447：月の格子の正の絵は、上に検索条件の帯を置いた /dev/mock/v104-controls/calendar-filter（帯の値の確かめは K1447-UI-001）
+    const runCal = async (drive: (p: Page) => Promise<void>) => {
+      const r = await matchMock(browser, "calendar-filter", w, drive, {
+        pairs: CAL_PAIRS,
+        base: "/dev/mock/v104-controls",
+      });
+      bad.push(...r.bad);
+    };
+    await runCal(async (p) => {
       // 見本と同じく、最初の週の日は 2 件まで（3 件目の「ほか N 件」で行の高さが変わる。中身は比べない）
       await setup(p, { rows: MONTH_ROWS.filter((r) => r.number !== "EG-103") });
       await openCal(p, w);
