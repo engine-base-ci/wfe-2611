@@ -66,6 +66,43 @@ export function classify(columns: readonly string[], tracked: readonly string[])
   };
 }
 
+/** update の的（tickets）の書き方：public. と only を許し、tickets の後ろは別名か set（tickets_x は拾わない） */
+const UPDATE_OF = (table: string) =>
+  new RegExp(
+    `\\bupdate\\s+(?:only\\s+)?(?:public\\.)?${table}\\b(?!_)(?:\\s+(?:as\\s+)?(?!set\\b)\\w+)?\\s+set\\s+`,
+    "gi",
+  );
+/** 括弧の中身を消す（関数の引数・case の中の = を代入と数えない） */
+const flat = (x: string): string => {
+  let out = x;
+  for (let prev = ""; prev !== out;) {
+    prev = out;
+    out = out.replace(/\([^()]*\)/g, "()");
+  }
+  return out;
+};
+/** 関数の中身の、tickets への update の set の句で代入する列の名前（where・from・returning・; で句が終わる） */
+export function assignedColumns(src: string, table = "tickets"): string[] {
+  const out = new Set<string>();
+  const re = UPDATE_OF(table);
+  for (let m = re.exec(src); m; m = re.exec(src)) {
+    const rest = src.slice(m.index + m[0].length);
+    const body = flat(rest);
+    const end = body.search(/\b(where|from|returning)\b|;/i);
+    const clause = end < 0 ? body : body.slice(0, end);
+    for (const part of clause.split(",")) {
+      const c = /^\s*(?:\w+\.)?(\w+)\s*=/.exec(part);
+      if (c) out.add(c[1]!.toLowerCase());
+    }
+  }
+  return [...out];
+}
+/** 更新の行を書く形：ticket_messages への insert に 'change' が在るか、app.ticket_change_log を呼ぶ */
+export const writesLine = (src: string, field: string): boolean =>
+  (/insert\s+into\s+(?:public\.)?ticket_messages\b[\s\S]*?'change'/i.test(src) ||
+    /app\.ticket_change_log\s*\(/i.test(src)) &&
+  src.includes(`'${field}'`);
+
 const ticketColumns = async (): Promise<string[]> =>
   (
     await f.admin.query<{ c: string }>(
@@ -133,11 +170,9 @@ describe("K-1467 更新の行の関門の検査", () => {
   it("K1467-GT-004 守り × 自分で行を書く列（EXPLICIT）を update する関数は 1 つ以上在り、その全部が更新の行（kind change）か app.ticket_change_log を書き、行の欄の鍵が中身に在る（書かない関数は 0）", async () => {
     const all = await fns();
     for (const [col, field] of Object.entries(EXPLICIT)) {
-      const writers = all.filter((x) => new RegExp(`update tickets[^;]*\\bset\\b[^;]*\\b${col}\\s*=`, "i").test(x.src));
+      const writers = all.filter((x) => assignedColumns(x.src).includes(col));
       expect(writers.length, `${col} を書く関数が無い`).toBeGreaterThan(0);
-      const silent = writers.filter(
-        (x) => !((/'change'/.test(x.src) || /app\.ticket_change_log\(/.test(x.src)) && x.src.includes(`'${field}'`)),
-      );
+      const silent = writers.filter((x) => !writesLine(x.src, field));
       expect(
         silent.map((x) => x.name),
         `${col} を書くのに更新の行（欄 ${field}）を書かない関数`,
@@ -145,13 +180,15 @@ describe("K-1467 更新の行の関門の検査", () => {
     }
   });
 
-  it("K1467-GT-005 守り × 履歴にしない列のうち「作った後に変えない」物を、作った後に update する関数が DB に無い", async () => {
+  it("K1467-GT-005 守り × 履歴にしない列のうち「作った後に変えない」物を、作った後に update する関数（set の句の代入だけを数える）が DB に無い。tickets を update する関数は 25 以上拾える", async () => {
     const all = await fns();
     for (const [col, v] of Object.entries(NOT_HISTORY)) {
       if (!v.after) continue;
-      const hit = all
-        .filter((x) => new RegExp(`update tickets[^;]*\\bset\\b[^;]*\\b${col}\\s*=`, "i").test(x.src))
-        .map((x) => x.name);
+      const hit = all.filter((x) => assignedColumns(x.src).includes(col)).map((x) => x.name);
+      expect(
+        all.filter((x) => assignedColumns(x.src).length > 0).length,
+        "tickets を update する関数を拾えていない",
+      ).toBeGreaterThanOrEqual(25);
       expect(hit, `${col}（${v.why}）を書き換える関数：受け持ちを EXPLICIT か引き金に移す`).toEqual([]);
     }
   });
@@ -170,9 +207,9 @@ describe("K-1467 更新の行の関門の検査", () => {
     expect(classify(["priority", "stage_id"], ["priority", "stage_id"]).twice).toEqual(["priority"]);
   });
 
-  it("K1467-GT-007 守り × PC の口（p_session を取る関数）で仕事・実行・チケットを書き換える物は、app.ticket_change_as で誰がを入れるか、名前を替えた中身（_inner）か、訳つきの外す一覧にある", async () => {
+  it("K1467-GT-007 守り × PC の口（p_session を取る関数）で仕事・実行・チケットを書き換える物（14 以上）は、app.ticket_change_as で誰がを入れるか、名前を替えた中身（_inner・9 以上）か、訳つきの外す一覧にある", async () => {
     const ALLOW: Readonly<Record<string, string>> = {
-      bridge_ask: "聞く印（action_runs の asking）だけで、段・旗・担当を変えない",
+      bridge_ask: "聞く印（bridge_jobs の asking）だけで、段・旗・担当を変えない",
       bridge_partial: "途中の字だけ",
       bridge_progress: "進みの印だけ",
       bridge_take_steers: "会話の割り込みの字だけ",
@@ -181,11 +218,15 @@ describe("K-1467 更新の行の関門の検査", () => {
       bridge_credential_check_report: "ログインの確かめの仕事だけ（チケットの仕事でない）",
       bridge_login_check_result: "ログインの確かめの仕事だけ（チケットの仕事でない）",
       device_browser_check: "ブラウザの確かめの仕事だけ（チケットの仕事でない）",
-      device_revoke: "人の操作の取引（本人の文脈で呼ぶ・誰がは本人）",
     };
     const all = await fns();
-    const bad = all
-      .filter((x) => /\bp_session\b/.test(x.args) && /update (bridge_jobs|action_runs|tickets)\b/i.test(x.src))
+    const writes = (x: { src: string }) =>
+      ["bridge_jobs", "action_runs", "tickets"].some((t) => assignedColumns(x.src, t).length > 0);
+    const mouths = all.filter((x) => /\bp_session\b/.test(x.args) && writes(x));
+    // 下限：外す前の PC の口は 14 以上・名前を替えた中身は 9（K-1463 の入口の包み）。何も拾わずに緑にしない
+    expect(mouths.length, "PC の口を拾えていない").toBeGreaterThanOrEqual(14);
+    expect(all.filter((x) => x.name.endsWith("_inner")).length).toBeGreaterThanOrEqual(9);
+    const bad = mouths
       .filter((x) => !x.name.endsWith("_inner") && !/app\.ticket_change_as\(/.test(x.src) && !(x.name in ALLOW))
       .map((x) => `${x.name}(${x.args})`);
     expect(bad).toEqual([]);
@@ -195,5 +236,30 @@ describe("K-1467 更新の行の関門の検査", () => {
         `${name}（${why}）がもう無い：外す一覧から消す`,
       ).toBe(true);
     }
+  });
+  it("K1467-GT-008 守り × 字の検査の自己試験：assignedColumns は set の句の代入だけを拾い（where の id・tenant_id・case の中の = は拾わない）、public.・only・別名・改行・空白 2 つを拾い、tickets_x は拾わない。writesLine は ticket_messages への insert と 'change'、か ticket_change_log の呼び出しと欄の鍵の両方を要る", () => {
+    expect(
+      assignedColumns("update tickets set stage_id = x, updated_by = v_me where id = t.id and tenant_id = v"),
+    ).toEqual(["stage_id", "updated_by"]);
+    expect(
+      assignedColumns(
+        "update  public.tickets t\n   set assignee_member_id = case when a = b then 1 end\n where t.id = 1",
+      ),
+    ).toEqual(["assignee_member_id"]);
+    expect(assignedColumns("update only tickets as x set title = coalesce(y, z) returning *")).toEqual(["title"]);
+    expect(assignedColumns("update tickets_x set title = 1 where id = 2")).toEqual([]);
+    expect(assignedColumns("select 1 from tickets where id = 2")).toEqual([]);
+    expect(assignedColumns("update bridge_jobs set state_id = 'done' where id = 1", "bridge_jobs")).toEqual([
+      "state_id",
+    ]);
+    expect(writesLine("insert into ticket_messages (kind) values ('change'); x := 'due_on';", "due_on")).toBe(true);
+    expect(
+      writesLine(
+        "perform app.ticket_change_log(t.id, jsonb_build_array(jsonb_build_object('field', 'due_on')))",
+        "due_on",
+      ),
+    ).toBe(true);
+    expect(writesLine("v := 'change'; y := 'due_on';", "due_on")).toBe(false);
+    expect(writesLine("insert into ticket_messages (kind) values ('change');", "due_on")).toBe(false);
   });
 });

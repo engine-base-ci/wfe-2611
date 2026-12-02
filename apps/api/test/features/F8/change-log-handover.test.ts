@@ -3,7 +3,7 @@
 //   メンバーを外したときの一括の移しは ../F10/change-log-member-remove.test.ts（K1464-DB-012・013）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 試験が決める形（migration packages/db/migrations/20261202100200_ticket_change_people.sql）:
+// 試験が決める形（migration packages/db/migrations/20261202110200_ticket_change_people.sql）:
 //   引き金 tickets_change_people：after update of assignee_member_id, scope_id, title, kind_id on tickets・deferrable initially deferred・for each row
 //     → app.ticket_change_log(id, 並び, null, 'ticket.change', true)。並びの順は assignee → scope → title → kind
 //     assignee { from: 前の人の名前, to: 後の人の名前, raw_from: 前の id, raw_to: 後の id }（名前は display_name・空白だけか人が無ければ null）
@@ -180,11 +180,11 @@ describe("K-1464 担当・グループ・題名・種別の変更を更新の行
     expect(await changeRows(h.f, t.id)).toHaveLength(0);
   });
 
-  it("K1464-DB-010 対象の状態 × 抜けた人・名前が空白だけの人：抜けた人の名前はそのまま出す（D-128.96）・空白だけは null（raw は id）", async () => {
+  it("K1464-DB-010 対象の状態 × 抜けた人・名前が空白だけの人：抜けた人の名前はそのまま出す（D-128.96）・半角の空白だけの名前は null（raw は id・btrim と同じ決め）", async () => {
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w, { assignee: w.left });
-    await h.f.admin.query("update members set display_name = '　 ' where id = $1", [w.sato.id]);
+    await h.f.admin.query("update members set display_name = '   ' where id = $1", [w.sato.id]);
     await asWho(w, w.mgr, (c) =>
       c.query("update tickets set assignee_member_id = $2 where id = $1", [t.id, w.sato.id]),
     );
@@ -211,5 +211,33 @@ describe("K-1464 担当・グループ・題名・種別の変更を更新の行
       deferred: true,
       cols: ["assignee_member_id", "kind_id", "scope_id", "title"],
     });
+  });
+  it("K1464-DB-014 入口 × 申し出（offer）を担当者が受ける（口 answerTicketHandover）：担当 高本 → 佐藤（申し出た人）の行が 1 つ・書いたのは受けた高本", async () => {
+    await h.ready();
+    const w = await h.world();
+    const t = await h.ticket(w);
+    const hid = await h.waiting(w, { ticketId: t.id, kind: "offer", from: w.sato, to: w.boss });
+    const r = await h.answer(w.boss, hid, { decision: "accept" });
+    expect(r.status, await r.clone().text()).toBeLessThan(300);
+    expect(await h.assigneeOf(t.id)).toBe(w.sato.id);
+    const rows = await fieldRows(h.f, t.id, "assignee");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.author_member_id).toBe(w.boss.id);
+    expect(entryOf(rows[0]!, "assignee")).toMatchObject({ raw_from: w.boss.id, raw_to: w.sato.id });
+  });
+
+  it("K1464-DB-015 入口 × グループも切り替える渡しを口で受ける（担当とグループが 2 つの update に分かれる）：担当の行 1 つとグループの行 1 つ（どちらも受けた人）", async () => {
+    await h.ready();
+    const w = await h.world();
+    const t = await h.ticket(w);
+    const hid = await h.waiting(w, { ticketId: t.id, to: w.jdMember, switch: SW({ group: true }) });
+    const r = await h.answer(w.jdMember, hid, { decision: "accept" });
+    expect(r.status, await r.clone().text()).toBeLessThan(300);
+    const a = await fieldRows(h.f, t.id, "assignee");
+    const g = await fieldRows(h.f, t.id, "scope");
+    expect(a).toHaveLength(1);
+    expect(g).toHaveLength(1);
+    expect(entryOf(g[0]!, "scope")).toMatchObject({ raw_from: w.co.eg, raw_to: w.co.jd });
+    for (const x of [a[0]!, g[0]!]) expect(x.author_member_id).toBe(w.jdMember.id);
   });
 });

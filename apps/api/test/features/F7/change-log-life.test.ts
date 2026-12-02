@@ -2,7 +2,7 @@
 //   行 ID（K1465-DB-…）は 11_tickets/K-1465.md の行の表に 1 対 1。土台は ../F4/change-log.harness.ts。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 試験が決める形（migration packages/db/migrations/20261202100300_ticket_change_life.sql）:
+// 試験が決める形（migration packages/db/migrations/20261202110300_ticket_change_life.sql）:
 //   tickets_change_created：after insert on tickets・deferrable initially deferred → [{ field: 'created', from: null, to: 番号 }]
 //     取引の終わりに、そのチケットから生きている派生元のリンク（ticket_links kind derived_from）があれば note「〈元の番号〉 を複製して作った」
 //   tickets_change_life：after update of deleted_at, parent_ticket_id・deferrable initially deferred → 並びの順は deleted → parent
@@ -65,7 +65,7 @@ describe("K-1465 作成・複製・削除・復元・子の親を更新の行に
     expect(await ticketAudits(f, id)).toHaveLength(1);
   });
 
-  it("K1465-DB-002 正常 × 複製で作る（同じ取引でチケットと派生元のリンクを置く＝app.ticket_duplicate_apply の形）：作成の行の note が「〈元の番号〉 を複製して作った」", async () => {
+  it("K1465-DB-002 正常 × 複製で作る（同じ取引でチケット・派生元のリンク・証跡 ticket.duplicate を置く＝app.ticket_duplicate_apply の形）：作成の行の note が「〈元の番号〉 を複製して作った」", async () => {
     const w = await world(f, "K1465-002");
     const src = await mkTicket(f, w);
     const made = await asPerson(f, w.boss, async (c) => {
@@ -79,6 +79,11 @@ describe("K-1465 作成・複製・削除・復元・子の親を更新の行に
       await c.query(
         "insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind, created_by) values ($1, $2, $3, 'derived_from', $4)",
         [w.tenantId, t, src.id, w.boss.id],
+      );
+      // 複製の口（app.ticket_duplicate_apply）が同じ取引の終わりに書く証跡（ticket.duplicate・的は新しいチケット）
+      await c.query(
+        "insert into audit_events (tenant_id, actor_member_id, actor_role, action, target_type, target_id, choke_point_id, payload, created_by) values ($1, $2, 'member', 'ticket.duplicate', 'tickets', $3, 'C2', '{}', $2)",
+        [w.tenantId, w.boss.id, t],
       );
       return t;
     });
@@ -189,5 +194,36 @@ describe("K-1465 作成・複製・削除・復元・子の親を更新の行に
         cols: ["deleted_at", "parent_ticket_id"],
       },
     ]);
+  });
+  it("K1465-DB-011 入力 × 手で作って派生元を付けただけ（作る口の links に derived_from・複製の証跡は無い）：作成の行に note は付かない（複製と言わない）", async () => {
+    const w = await world(f, "K1465-011");
+    const src = await mkTicket(f, w);
+    const made = await asPerson(f, w.boss, async (c) => {
+      const t = (
+        await c.query<{ id: string }>(
+          `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id)
+           select $1, $2, 'pending', $3, (select id from ticket_stages where tenant_id = $1 and key = 'todo'), '派生だけ', $4 returning id`,
+          [w.tenantId, w.root, w.kindId, w.boss.id],
+        )
+      ).rows[0]!.id;
+      await c.query(
+        "insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind, created_by) values ($1, $2, $3, 'derived_from', $4)",
+        [w.tenantId, t, src.id, w.boss.id],
+      );
+      return t;
+    });
+    const e = entryOf((await fieldRows(f, made, "created"))[0]!, "created");
+    expect(e).toEqual({ field: "created", from: null, to: await numberOf(made) });
+  });
+
+  it("K1465-DB-012 入力 × 値の変わらない update（文脈の在る取引）：消したチケットの deleted_at を別の時刻に・親を同じ値で書く：削除の行も親の行も 0", async () => {
+    const w = await world(f, "K1465-012");
+    const p = await mkTicket(f, w);
+    const t = await mkTicket(f, w, { parent: p.id });
+    await f.admin.query("update tickets set deleted_at = now() - interval '1 hour' where id = $1", [t.id]);
+    await asPerson(f, w.boss, (c) =>
+      c.query("update tickets set deleted_at = now(), parent_ticket_id = $2 where id = $1", [t.id, p.id]),
+    );
+    expect(await changeRows(f, t.id)).toHaveLength(0);
   });
 });

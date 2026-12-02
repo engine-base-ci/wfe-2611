@@ -2,7 +2,7 @@
 //   行 ID（K1462-DB-…）は 11_tickets/K-1462.md の行の表に 1 対 1。土台は ./change-log.harness.ts。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 試験が決める形（migration packages/db/migrations/20261202100000_ticket_change_log.sql）:
+// 試験が決める形（migration packages/db/migrations/20261202110000_ticket_change_log.sql）:
 //   ticket_messages.actor_kind text not null（member・ai・system。前からの行は author が null の change を ai、ほかを member）
 //   app.ticket_change_as(p_kind text, p_member uuid) returns text … 取引の中だけ誰が（kaname.actor）を入れ、前の値を返す。null で消す。ほかの字は 22023
 //   app.ticket_change_actor() returns jsonb { kind, member } … kaname.actor（member:<id>・ai:<id>・ai・system）＞ app.user_id()（member）＞ system
@@ -170,10 +170,10 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     expect(await changeRows(f, t.id)).toHaveLength(1);
   });
 
-  it("K1462-DB-007 入力 × changes が空の並び・物・null・文字：どれも null で何も書かない", async () => {
+  it("K1462-DB-007 入力 × changes が空の並び・物・JSON の null・文字・SQL の NULL：どれも null で何も書かない", async () => {
     const w = await world(f, "K1462-007");
     const t = await mkTicket(f, w);
-    for (const bad of [[], { field: "stage" }, null, "stage"]) {
+    for (const bad of [[], { field: "stage" }, null, "stage", undefined]) {
       expect(await asPerson(f, w.boss, (c) => log(c, t.id, bad)), JSON.stringify(bad)).toBeNull();
     }
     expect(await changeRows(f, t.id)).toHaveLength(0);
@@ -277,7 +277,7 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     expect(r).toEqual({ fresh: false, inside: true, after: false });
   });
 
-  it("K1462-DB-014 入力 × ticket_change_as：前の値を返す（初めは空）・null で消す・member／ai／system 以外は 22023", async () => {
+  it("K1462-DB-014 入力 × ticket_change_as：前の値を返す（初めは空）・null で消す・member と人で本人より先にその人・member／ai／system 以外と member で人が無いのは 22023", async () => {
     const w = await world(f, "K1462-014");
     const r = await inCtx(f, { tenantId: w.tenantId, userId: w.boss.id }, async (c) => {
       const as = async (k: string | null, m: string | null = null) =>
@@ -289,13 +289,21 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
       const a2 = await actor();
       await as(null);
       const a3 = await actor();
-      return { p0, a1, p1, a2, a3 };
+      const p3 = await as("member", w.sato.id);
+      const a4 = await actor();
+      return { p0, a1, p1, a2, a3, p3, a4 };
     });
     expect(r.p0 ?? "").toBe("");
     expect(r.a1).toEqual({ kind: "system", member: null });
     expect(r.p1).toBe("system");
     expect(r.a2).toEqual({ kind: "ai", member: w.sato.id });
     expect(r.a3).toEqual({ kind: "member", member: w.boss.id });
+    // member と人を入れると、文脈の本人（高本）より先にその人（佐藤）になる
+    expect(r.p3 ?? "").toBe("");
+    expect(r.a4).toEqual({ kind: "member", member: w.sato.id });
+    await expect(inCtx(f, {}, (c) => c.query("select app.ticket_change_as('member', null)"))).rejects.toMatchObject({
+      code: "22023",
+    });
     await expect(inCtx(f, {}, (c) => c.query("select app.ticket_change_as('admin', null)"))).rejects.toMatchObject({
       code: "22023",
     });
@@ -325,11 +333,11 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
       )
     ).rows[0]!;
     expect(col.n).toBe("NO");
-    // 前からの書き手（AI の knowledge_ticket_line・確認項目の AI の行）は actor_kind を書かない：入れる時に埋める
+    // 前からの書き手（AI の knowledge_ticket_line・確認項目の AI の行・仕組みの行 ticket_system_line）は actor_kind を書かない：入れる時に埋める（author が null でも change でなければ member）
     const filled = (
       await f.admin.query<{ k: string }>(
         `insert into ticket_messages (tenant_id, ticket_id, kind, body, changes, guest_visible)
-         values ($1, $2, 'change', 'AI の行', '[{"field":"guard_list"}]', false), ($1, $2, 'post', '人の書き込み', null, false)
+         values ($1, $2, 'change', 'AI の行', '[{"field":"guard_list"}]', false), ($1, $2, 'system', '仕組みの行', null, false)
          returning actor_kind as k`,
         [w.tenantId, t.id],
       )
@@ -405,7 +413,7 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     expect(((await itemChanges(w, t.id))["points"] as Json[]).map((p) => p["n"])).toEqual([2, 1]);
   });
 
-  it("K1462-DB-020 正常 × 版の頁：点の by_kind（member・ai・system）。by_ai は ai のときだけ true・自動の処理の by は null。作成・削除・リンク・ゲストへの共有・AI に任せる印・仕様を書かない訳の欄だけの行は点にしない", async () => {
+  it("K1462-DB-020 正常 × 版の頁：点の by_kind（member・ai・system）。by_ai は ai のときだけ true・自動の処理の by は null。作成の点 1 は作った人が無ければ ai（今までの by_ai true のまま）。作成・削除・リンク・ゲストへの共有・AI に任せる印・仕様を書かない訳の欄だけの行は点にしない", async () => {
     const w = await world(f, "K1462-020");
     const t = await mkTicket(f, w);
     await asPerson(f, w.boss, (c) => log(c, t.id, [{ field: "assignee", from: "高本", to: "佐藤" }]));
@@ -419,7 +427,8 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
       [4, "system", false],
       [3, "ai", true],
       [2, "member", false],
-      [1, "member", false],
+      // 作成の点 1：作った人（tickets.created_by）が無い（素の insert・前の版の AI の作成）は今までどおり AI（by_ai true）
+      [1, "ai", true],
     ]);
     expect(pts[0]!["by"]).toBeNull();
   });
@@ -448,12 +457,13 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     }
   });
 
-  it("K1462-DB-022 守り × 口の接続（kaname_app）からは直に呼べない：ticket_change_log・ticket_change_as・ticket_change_actor・ticket_change_logged は実行できない（関門 C2 の中の物）", async () => {
+  it("K1462-DB-022 守り × 口の接続（kaname_app）からは直に呼べない：ticket_change_log・ticket_change_as・ticket_change_actor・ticket_change_logged・ticket_change_audited の 5 つは実行できない（関門 C2 の中の物）", async () => {
     for (const sig of [
       "app.ticket_change_log(uuid, jsonb, text, text, boolean)",
       "app.ticket_change_as(text, uuid)",
       "app.ticket_change_actor()",
       "app.ticket_change_logged(uuid, text)",
+      "app.ticket_change_audited(uuid)",
     ]) {
       const r = await f.admin.query<{ ok: boolean }>(
         "select has_function_privilege('kaname_app', $1, 'execute') as ok",
@@ -472,7 +482,14 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     ]);
     const rows = await changeRows(f, t.id);
     expect(rows.map((r) => r.id)).toEqual([a, b]);
-    expect(rows[1]!.created_at.getTime()).toBeGreaterThan(rows[0]!.created_at.getTime());
+    // 時刻はマイクロ秒で DB の側で比べる（JS の Date はミリ秒までで、1 ms の中の 2 行が同じ値に見えて揺れる）
+    const us = (
+      await f.admin.query<{ us: string }>(
+        "select (extract(epoch from created_at) * 1000000)::bigint::text as us from ticket_messages where id = any($1::uuid[]) order by created_at, id",
+        [[a, b]],
+      )
+    ).rows.map((x) => BigInt(x.us));
+    expect(us[1]! > us[0]!, "後に書いた行の時刻が後").toBe(true);
   });
 
   it("K1462-DB-024 守り × 本文の指定と証跡の中身：p_body を渡せばその字を本文に。証跡の payload に本文・値（from・to）の字を入れない（欄の名前だけ）", async () => {
@@ -483,5 +500,19 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     );
     expect((await changeRows(f, t.id))[0]!.body).toBe("高本 が訳を書いた");
     expect(JSON.stringify((await ticketAudits(f, t.id))[0]!.payload)).not.toContain("秘密の訳QWE");
+  });
+  it("K1462-DB-025 操作の揺れ × 自動（p_auto）で書いた欄は控えに足さない：同じ取引で自動の状態の行の後も ticket_change_logged(stage) は false で、後から手で書く状態の行は外されずに書ける（行 2 つ）", async () => {
+    const w = await world(f, "K1462-025");
+    const t = await mkTicket(f, w);
+    const r = await asPerson(f, w.boss, async (c) => {
+      const auto = await log(c, t.id, STAGE("作業中", "実行中"), { auto: true });
+      const after = await logged(c, t.id, "stage");
+      const hand = await log(c, t.id, STAGE("実行中", "完了"));
+      return { auto, after, hand };
+    });
+    expect(r.auto).not.toBeNull();
+    expect(r.after).toBe(false);
+    expect(r.hand).not.toBeNull();
+    expect(await changeRows(f, t.id)).toHaveLength(2);
   });
 });

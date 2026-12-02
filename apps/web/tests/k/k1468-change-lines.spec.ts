@@ -22,7 +22,7 @@ const open = async (page: Page, items: TimelineItem[], w = 1440) => {
 };
 const STAGE = (from: string, to: string) => [{ field: "stage", from, to }];
 
-test("K1468-UI-001 AI の更新の行（actor に持ち主と by ai）：名前は「高本のAI」・顔は「AI」の字。持ち主の無い AI の行（actor が null）は今のまま「AI」", async ({
+test("K1468-UI-001 AI の更新の行（actor に持ち主と by ai）：名前は「高本のAI」・顔は「AI」の字で色は無し（人の色にしない）。持ち主の無い AI の行（actor が null）は今のまま「AI」", async ({
   page,
 }) => {
   await open(page, [
@@ -31,7 +31,9 @@ test("K1468-UI-001 AI の更新の行（actor に持ち主と by ai）：名前�
   ]);
   const l = lines(page);
   await expect(l.nth(0)).toContainText(/高本のAI\s?が状態を\s?実行中 → 作業中\s?に変えた/);
-  await expect(l.nth(0).locator(".k-talk-avatar").first()).toHaveAttribute("data-glyph", "AI");
+  const face = l.nth(0).locator(".k-talk-avatar").first();
+  await expect(face).toHaveAttribute("data-glyph", "AI");
+  await expect(face).not.toHaveAttribute("data-tone", /.+/);
   await expect(l.nth(1)).toContainText(/^\s*AI\s?がAI に任せる印を外しました/);
 });
 
@@ -103,6 +105,48 @@ test("K1468-UI-005 版の頁の項目の変更：点の誰がは by_kind で、�
     "AI ・ 11/21 10:05 ・ 状態を変えた",
     "高本 ・ 11/21 09:40 ・ 作成",
   ]);
+});
+
+test("K1468-UI-007 知らない形の actor（member_id も by の ai／system も無い物・by の字が違う物）：画面は落ちず、名前は「AI」（actor が null と同じ）・顔は「AI」", async ({
+  page,
+}) => {
+  await open(page, [
+    { ...change(TAKA_W, "2025-11-21 12:00", STAGE("作業中", "完了")), actor: { by: "robot" } as unknown as Who },
+    { ...change(TAKA_W, "2025-11-21 12:01", STAGE("完了", "作業中")), actor: {} as unknown as Who },
+  ]);
+  const l = lines(page);
+  await expect(l).toHaveCount(2);
+  for (const i of [0, 1]) {
+    await expect(l.nth(i)).toContainText(/^\s*AI\s?が状態を/);
+    await expect(l.nth(i).locator(".k-talk-avatar").first()).toHaveAttribute("data-glyph", "AI");
+  }
+});
+
+test("K1468-UI-008 正のモックと本番の突き合わせ：/dev/mock/f4v2/f4v2-detail-thread-auto（本番の部品で並べた状態）の行の字が、同じ答えを本番のやり取りの欄に置いたときの行の字と 1 行ずつ同じ（10 行・幅 1440）", async ({
+  page,
+}) => {
+  const res = await page.goto("/dev/mock/f4v2/f4v2-detail-thread-auto");
+  expect(res?.status() ?? 0).toBeLessThan(400);
+  const mockLines = page.locator(".k-talk-line");
+  await expect(mockLines).toHaveCount(10);
+  const fromMock = (await mockLines.allInnerTexts()).map((x) => x.replace(/\s+/g, ""));
+  await open(page, [
+    change(TAKA_W, "2025-11-21 09:00", [
+      { field: "created", from: null, to: "EG-129", note: "EG-128 を複製して作った" },
+    ]),
+    change(TAKA_W, "2025-11-21 09:05", [{ field: "scope", from: "営業", to: "受託開発" }]),
+    change(TAKA_W, "2025-11-21 09:10", [{ field: "link", from: null, to: "EG-130", note: "related" }]),
+    change(TAKA_W, "2025-11-21 09:15", [{ field: "guest_share", from: null, to: "サンプル商事の窓口" }]),
+    change(TAKA_W, "2025-11-21 09:30", [{ field: "no_spec_reason", from: null, to: "確かめる物が無い" }]),
+    asAi(change(TAKA_W, "2025-11-21 10:41", STAGE("実行中", "作業中"))),
+    asAi(change(TAKA_W, "2025-11-21 10:42", [{ field: "delegated_to_clone", from: "true", to: "false" }])),
+    asSystem(change(TAKA_W, "2025-11-21 11:00", STAGE("実行中", "承認待ち"))),
+    change(TAKA_W, "2025-11-21 11:20", [{ field: "deleted", from: "false", to: "true" }]),
+    change(TAKA_W, "2025-11-21 11:25", [{ field: "deleted", from: "true", to: "false" }]),
+  ]);
+  await expect(lines(page)).toHaveCount(10);
+  const fromApp = (await lines(page).allInnerTexts()).map((x) => x.replace(/\s+/g, ""));
+  expect(fromMock).toEqual(fromApp);
 });
 
 test("K1468-UI-006 人が確かめる：AI と自動の処理の顔の色と字の並び（「自」の顔が人の顔と見分けられ、名前と文の間の空白が人の行と同じ）・版の頁の「自動の処理」の字の大きさが人の名前と同じ", async ({

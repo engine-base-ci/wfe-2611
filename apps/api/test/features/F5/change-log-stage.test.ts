@@ -2,12 +2,13 @@
 //   行 ID（K1463-DB-…）は 11_tickets/K-1463.md の行の表に 1 対 1。土台は ./approve-complete.harness.ts（口の道）と ../F4/change-log.harness.ts（文脈を入れた取引・行の読み）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 試験が決める形（migration packages/db/migrations/20261202100100_ticket_change_stage.sql）:
+// 試験が決める形（migration packages/db/migrations/20261202110100_ticket_change_stage.sql）:
 //   引き金 tickets_change_stage：after update of stage_id, delegated_to_clone, no_spec_reason on tickets・deferrable initially deferred・for each row
 //     （値が変わった時だけ）→ app.ticket_change_log(id, 並び, null, 'ticket.change', true)
 //     並びの順は stage → delegated_to_clone → no_spec_reason。stage は { from: 前の段の名前, to: 後の段の名前, raw_from: 前の key, raw_to: 後の key }・旗は { from, to } の値のまま
-//   誰がは取引の終わりの kaname.actor（無ければ本人・無ければ system）。入口 7 つが入れて戻さない：
-//     app.bridge_finish_job → ai:<仕事の人>・app.bridge_take_job／app.bridge_sweep_orphans／app.ticket_execute_sweep_read／app.ticket_execute_expire／app.dry_run_expire／app.handover_overdue_sweep → system
+//   誰がは取引の終わりの kaname.actor（無ければ本人・無ければ system）。入口 9 つが入れて戻さない：
+//     app.bridge_finish_job → ai:<仕事の人>・app.device_revoke → member:<外す人>・app.bridge_take_job／app.bridge_sweep_orphans／app.ticket_execute_sweep／app.ticket_execute_sweep_mine／
+//     app.ticket_execute_expire／app.dry_run_expire／app.handover_overdue_sweep → system（読む口の app.ticket_execute_sweep_read は invoker のまま包まない）
 import { describe, expect, it } from "vitest";
 import type { PoolClient } from "pg";
 import {
@@ -87,16 +88,19 @@ describe("K-1463 段と旗の変更を更新の行に残す", () => {
     expect((await messagesOf(t.id)).some((m) => m.kind === "system" && m.body.includes("実行しました"))).toBe(true);
   });
 
-  it("K1463-DB-004 時間の流れ × 承認から 24 時間を過ぎた実行を、担当者が承認待ちの一覧を開いた時の片付けが止める：実行中 → 承認待ち の行は自動の処理（system・author と created_by は null・開いた高本にしない）。証跡 role system", async () => {
+  it("K1463-DB-004 時間の流れ × 承認から 24 時間を過ぎた実行を、担当者が承認待ちの一覧を開いた時の片付けが止める：仕事を止めた引き金が 実行中 → 作業中、続けて片付けが 作業中 → 承認待ち にする。段の行は最後の 2 つがこの順で、どちらも自動の処理（system・author と created_by は null・開いた高本にしない）。証跡 role system", async () => {
     const t = await ticket();
     const a = await approved(t);
     await over24h(a.approvalId);
     const r = await queue(boss);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(await stageKeyOf(t.id)).toBe("awaiting_approval");
-    const last = (await fieldRows(f, t.id, "stage")).at(-1)!;
-    expect(entryOf(last, "stage")).toMatchObject({ raw_from: "running", raw_to: "awaiting_approval" });
-    expect(last).toMatchObject({ actor_kind: "system", author_member_id: null, created_by: null });
+    const rows = (await fieldRows(f, t.id, "stage")).slice(-2);
+    expect(rows.map((x) => [entryOf(x, "stage")!.raw_from, entryOf(x, "stage")!.raw_to])).toEqual([
+      ["running", "doing"],
+      ["doing", "awaiting_approval"],
+    ]);
+    for (const x of rows) expect(x).toMatchObject({ actor_kind: "system", author_member_id: null, created_by: null });
     expect((await ticketAudits(f, t.id)).some((x) => x.actor_role === "system" && x.actor_member_id === null)).toBe(
       true,
     );
@@ -200,17 +204,19 @@ describe("K-1463 段と旗の変更を更新の行に残す", () => {
     expect(r).toEqual({ kind: "system", member: null });
   });
 
-  it("K1463-DB-013 守り × 入口 7 つ：中身に app.ticket_change_as がある（ai は bridge_finish_job だけ）。口の接続（kaname_app）が実行できるかは今と同じ", async () => {
-    const want: [string, string, boolean][] = [
-      ["app.bridge_finish_job(uuid,uuid,text,text,text,text)", "'ai'", true],
-      ["app.bridge_take_job(uuid,boolean)", "'system'", true],
-      ["app.bridge_sweep_orphans(uuid)", "'system'", true],
-      ["app.ticket_execute_sweep_read(text,uuid)", "'system'", true],
-      ["app.ticket_execute_expire(uuid)", "'system'", true],
-      ["app.dry_run_expire(uuid)", "'system'", true],
-      ["app.handover_overdue_sweep()", "'system'", true],
+  it("K1463-DB-013 守り × 入口 9 つ：中身に app.ticket_change_as がある（ai は bridge_finish_job・member は device_revoke・ほかは system）。口の接続（kaname_app）が実行できるかは今と同じ。名前を替えた中身（_inner）は口の接続に渡さない", async () => {
+    const want: [string, string][] = [
+      ["app.bridge_finish_job(uuid,uuid,text,text,text,text)", "'ai'"],
+      ["app.bridge_take_job(uuid,boolean)", "'system'"],
+      ["app.bridge_sweep_orphans(uuid)", "'system'"],
+      ["app.ticket_execute_sweep(uuid)", "'system'"],
+      ["app.ticket_execute_sweep_mine()", "'system'"],
+      ["app.ticket_execute_expire(uuid)", "'system'"],
+      ["app.dry_run_expire(uuid)", "'system'"],
+      ["app.handover_overdue_sweep()", "'system'"],
+      ["app.device_revoke(uuid,uuid)", "'member'"],
     ];
-    for (const [sig, kind, granted] of want) {
+    for (const [sig, kind] of want) {
       const r = (
         await f.admin.query<{ d: string | null; ok: boolean }>(
           "select pg_get_functiondef(to_regprocedure($1)) as d, has_function_privilege('kaname_app', $1, 'execute') as ok",
@@ -219,28 +225,24 @@ describe("K-1463 段と旗の変更を更新の行に残す", () => {
       ).rows[0]!;
       expect(r.d, `${sig} が無い`).toBeTruthy();
       expect(r.d!, sig).toMatch(new RegExp(`app\\.ticket_change_as\\(\\s*${kind}`));
-      // 口の接続の権限は本線の今と同じ（7 つとも渡している・grant は 0027〜20261127035400 の migration）
-      expect(r.ok, sig).toBe(granted);
+      // 口の接続の権限は本線の今と同じ（9 つとも渡している・grant は 0027〜20261127035400 の migration）
+      expect(r.ok, sig).toBe(true);
     }
-    // 名前を替えた中身（<名前>_inner）は口の接続に渡さない
+    // 読む口の片付けの包み app.ticket_execute_sweep_read は security invoker のまま（包まない・approvals の行の守りを外さない）
+    const inv = (
+      await f.admin.query<{ def: boolean }>(
+        "select prosecdef as def from pg_proc where oid = to_regprocedure('app.ticket_execute_sweep_read(text,uuid)')",
+      )
+    ).rows[0]!;
+    expect(inv.def).toBe(false);
+    const names = want.map((x) => x[0].replace(/^app\.|\(.*$/g, "") + "_inner");
     const inner = await f.admin.query<{ sig: string; ok: boolean }>(
       `select p.oid::regprocedure::text as sig, has_function_privilege('kaname_app', p.oid, 'execute') as ok
          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-        where n.nspname = 'app' and p.proname like '%\\_inner'
-          and p.proname in (select x || '_inner' from unnest($1::text[]) x)`,
-      [
-        [
-          "bridge_finish_job",
-          "bridge_take_job",
-          "bridge_sweep_orphans",
-          "ticket_execute_sweep_read",
-          "ticket_execute_expire",
-          "dry_run_expire",
-          "handover_overdue_sweep",
-        ],
-      ],
+        where n.nspname = 'app' and p.proname = any($1::text[])`,
+      [names],
     );
-    expect(inner.rows).toHaveLength(7);
+    expect(inner.rows).toHaveLength(9);
     for (const row of inner.rows) expect(row.ok, row.sig).toBe(false);
   });
 

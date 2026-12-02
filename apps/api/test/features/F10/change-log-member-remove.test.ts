@@ -6,6 +6,8 @@ import { setupAdmin, type P, type World } from "./admin.harness.js";
 import { changeRows, entryOf, fieldRows, ticketAudits } from "../F4/change-log.harness.js";
 
 const h = setupAdmin();
+const nameOf = async (id: string) =>
+  (await h.one<{ n: string }>("select display_name as n from members where id = $1", [id])).n;
 const remove = (p: P, id: string, body: Record<string, unknown>) =>
   h.call(p, "POST", `/members/${id}/remove`, { body, su: h.suNow() });
 let seq = 0;
@@ -37,7 +39,7 @@ async function ticket(w: World, assignee: P, o: { done?: boolean } = {}) {
 }
 
 describe("K-1464 メンバーを外したときの一括の移しを更新の行に残す", () => {
-  it("K1464-DB-012 正常 × 全部を同じ人に移して外す（transfer_to_member_id）：移った 3 件のチケットごとに担当 鈴木 → マネージャー の行が 1 つ（外した管理者・member）と証跡 ticket.change が 1 つ。完了したチケット（移らない）には行が無い", async () => {
+  it("K1464-DB-012 正常 × 全部を同じ人に移して外す（transfer_to_member_id）：移った 3 件のチケットごとに担当 鈴木 → マネージャー の行が 1 つ（名前は外した人も引く・外した管理者・member）と証跡 ticket.change が 1 つ。完了したチケット（移らない）には行が無い", async () => {
     await h.ready();
     const w = await h.world();
     const ts = [await ticket(w, w.member), await ticket(w, w.member), await ticket(w, w.member)];
@@ -48,7 +50,14 @@ describe("K-1464 メンバーを外したときの一括の移しを更新の行
       const rows = await fieldRows(h.f, id, "assignee");
       expect(rows, id).toHaveLength(1);
       expect(rows[0]).toMatchObject({ author_member_id: w.admin.id, actor_kind: "member" });
-      expect(entryOf(rows[0]!, "assignee")).toMatchObject({ raw_from: w.member.id, raw_to: w.mgr.id });
+      // 外す人は同じ取引で消した印（members.deleted_at）が付くが、名前は消した印で絞らずに引く（D-128.96）
+      expect(entryOf(rows[0]!, "assignee")).toEqual({
+        field: "assignee",
+        from: await nameOf(w.member.id),
+        to: await nameOf(w.mgr.id),
+        raw_from: w.member.id,
+        raw_to: w.mgr.id,
+      });
       const a = await ticketAudits(h.f, id);
       expect(
         a.filter((x) => (x.payload["fields"] as string[]).includes("assignee")),

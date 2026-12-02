@@ -2,11 +2,11 @@
 //   行 ID（K1466-DB-…）は 11_tickets/K-1466.md の行の表に 1 対 1。土台は ./change-log.harness.ts。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 試験が決める形（migration packages/db/migrations/20261202100400_ticket_change_links.sql）:
+// 試験が決める形（migration packages/db/migrations/20261202110400_ticket_change_links.sql）:
 //   ticket_links_change：after insert or update of deleted_at on ticket_links・deferrable initially deferred
 //     生きた（insert で deleted_at が null・update で null になった）：両方のチケットに { field: 'link', from: null, to: 相手の番号, raw_from: null, raw_to: 相手の id, note: 向き }
 //     外した（update で null でなくなった）：{ field: 'link', from: 相手の番号, to: null, raw_from: 相手の id, raw_to: null, note: 向き }
-//     向き：related は両方 'related'。derived_from は from の側が 'derived_from'（元）、to の側が 'derived_to'（派生先）
+//     向き：related は両方 'related'。derived_from は from の側（元を持つ側＝写し）が 'derived_from'、to の側（元）が 'derived_to'
 //   ticket_guest_shares_change：after insert or update of deleted_at on ticket_guest_shares・deferrable initially deferred
 //     { field: 'guest_share', from: null, to: グループの名前, raw_from: null, raw_to: グループの id }（外すと逆）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import {
   asPerson,
   changeRows,
   entryOf,
+  failInsert,
   fieldRows,
   mkTicket,
   ticketAudits,
@@ -59,7 +60,7 @@ const linkId = async (a: string, b: string) =>
   ).rows[0]!.id;
 
 describe("K-1466 リンクとゲストへの共有を更新の行に残す", () => {
-  it("K1466-DB-001 正常 × 関連のリンクを足す（app.ticket_link_add）：両方のチケットにリンクの行が 1 つずつ（相手の番号・raw は相手の id・note related・高本）と証跡", async () => {
+  it("K1466-DB-001 正常 × 関連のリンクを足す（app.ticket_link_add）：両方のチケットにリンクの行が 1 つずつ（相手の番号・raw は相手の id・note related・高本）と、チケットごとに証跡 ticket.change が 1 つ", async () => {
     const w = await world(f, "K1466-001");
     const a = await mkTicket(f, w);
     const b = await mkTicket(f, w);
@@ -79,7 +80,8 @@ describe("K-1466 リンクとゲストへの共有を更新の行に残す", () 
         note: "related",
       });
       expect(rows[0]!.author_member_id).toBe(w.boss.id);
-      expect((await ticketAudits(f, me.id)).length, me.number).toBeGreaterThan(0);
+      // リンクの口の証跡は的がリンク（ticket_links）なので、チケットごとに ticket.change が 1 つ
+      expect(await ticketAudits(f, me.id), me.number).toHaveLength(1);
     }
   });
 
@@ -216,5 +218,71 @@ describe("K-1466 リンクとゲストへの共有を更新の行に残す", () 
       { rel: "ticket_guest_shares", deferrable: true, deferred: true, ins: true, upd: true, cols: ["deleted_at"] },
       { rel: "ticket_links", deferrable: true, deferred: true, ins: true, upd: true, cols: ["deleted_at"] },
     ]);
+  });
+  it("K1466-DB-009 失敗 × 取引の終わりに更新の行が書けない（ticket_messages の insert が落ちる）× リンクを足す：口の呼び出しが例外で、リンクの行も更新の行も証跡も残らない", async () => {
+    const w = await world(f, "K1466-009");
+    const a = await mkTicket(f, w);
+    const b = await mkTicket(f, w);
+    await failInsert(f, "ticket_messages", w.tenantId, async () => {
+      await expect(linkAdd(w, a.id, b.id)).rejects.toThrow();
+    });
+    const links = await f.admin.query<{ n: string }>(
+      "select count(*) as n from ticket_links where from_ticket_id = $1 or to_ticket_id = $1",
+      [a.id],
+    );
+    expect(Number(links.rows[0]!.n)).toBe(0);
+    for (const t of [a, b]) {
+      expect(await changeRows(f, t.id)).toHaveLength(0);
+      expect(await ticketAudits(f, t.id)).toHaveLength(0);
+    }
+  });
+
+  it("K1466-DB-010 対象の状態 × 消したグループ・消したチケットの名前と番号を引く：グループを消すのと一緒に見せるのをやめた行の from はグループの名前。相手を消した後にリンクを外した行の from は相手の番号", async () => {
+    const w = await world(f, "K1466-010");
+    const t = await mkTicket(f, w);
+    const g = await group(w, "消える窓口");
+    await asPerson(f, w.boss, (c) =>
+      c.query(
+        "insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by, created_by) values ($1, $2, $3, $4, $4)",
+        [w.tenantId, t.id, g, w.boss.id],
+      ),
+    );
+    await asPerson(f, w.boss, async (c) => {
+      await c.query("update guest_groups set deleted_at = now() where id = $1", [g]);
+      await c.query("update ticket_guest_shares set deleted_at = now() where ticket_id = $1 and guest_group_id = $2", [
+        t.id,
+        g,
+      ]);
+    });
+    expect(entryOf((await fieldRows(f, t.id, "guest_share")).at(-1)!, "guest_share")).toMatchObject({
+      from: "消える窓口",
+      to: null,
+    });
+    const a = await mkTicket(f, w);
+    const b = await mkTicket(f, w);
+    await linkAdd(w, a.id, b.id);
+    const id = await linkId(a.id, b.id);
+    await f.admin.query("update tickets set deleted_at = now() where id = $1", [b.id]);
+    await asPerson(f, w.boss, (c) => c.query("update ticket_links set deleted_at = now() where id = $1", [id]));
+    expect(entryOf((await fieldRows(f, a.id, "link")).at(-1)!, "link")).toMatchObject({ from: b.number, to: null });
+  });
+
+  it("K1466-DB-011 入力 × 消えたまま入れる（insert で deleted_at が在る）リンクと共有：どちらのチケットにも行は 0", async () => {
+    const w = await world(f, "K1466-011");
+    const a = await mkTicket(f, w);
+    const b = await mkTicket(f, w);
+    const g = await group(w, "窓口");
+    await asPerson(f, w.boss, async (c) => {
+      await c.query(
+        "insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind, deleted_at) values ($1, $2, $3, 'related', now())",
+        [w.tenantId, a.id, b.id],
+      );
+      await c.query(
+        "insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, deleted_at) values ($1, $2, $3, now())",
+        [w.tenantId, a.id, g],
+      );
+    });
+    expect(await changeRows(f, a.id)).toHaveLength(0);
+    expect(await changeRows(f, b.id)).toHaveLength(0);
   });
 });
