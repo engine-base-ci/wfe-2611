@@ -133,10 +133,12 @@ test("K1499-UI-006 断り（403 E-TKT-005・409 E-HND-004）：どちらも小�
     await expect(dialog(page)).toHaveCount(0);
     await expect(combo(page)).toContainText("営業（EG）");
   }
-  expect(m.patches).toEqual([
-    { scope_id: SCOPE_KR, with_children: true },
-    { scope_id: SCOPE_KR, with_children: true },
-  ]);
+  await expect
+    .poll(() => m.patches)
+    .toEqual([
+      { scope_id: SCOPE_KR, with_children: true },
+      { scope_id: SCOPE_KR, with_children: true },
+    ]);
 });
 
 test("K1499-UI-007 答えを待つ間：「移す」を押した後は「移す」も「やめる」も押せず、Esc でも閉じない・口は 1 回。答えが来ると閉じる", async ({
@@ -155,7 +157,7 @@ test("K1499-UI-007 答えを待つ間：「移す」を押した後は「移す�
   await expect(dialog(page)).toBeVisible();
   release();
   await expect(dialog(page)).toHaveCount(0);
-  expect(m.patches).toEqual([{ scope_id: SCOPE_KR, with_children: true }]);
+  await expect.poll(() => m.patches).toEqual([{ scope_id: SCOPE_KR, with_children: true }]);
 });
 
 test("K1499-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）・頁の横溢れ 0・2 つの丸の行と 2 つのボタンの高さが 24px 以上", async ({
