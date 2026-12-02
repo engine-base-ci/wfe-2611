@@ -121,7 +121,8 @@ test("K453-UI-005 押した結果まで：おすすめの題名で担当者・�
   await suggest(page, SUGGEST[0]).click();
   await loaded(page);
   await page.getByRole("combobox", { name: "担当者" }).click();
-  await page.getByRole("option", { name: "高本", exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: "高本" }).click();
   await fillDue(page, jstNow(3));
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);

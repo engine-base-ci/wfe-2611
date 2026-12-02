@@ -128,7 +128,27 @@ const TEXT = ["font-size", "font-weight", "color", "line-height"];
 export const CREATE_PAIRS: FidelityPair[] = [
   pair("kselect-label", ".k-f4d-page .k-kselect .k-label", TEXT),
   pair("kselect-trigger", ".k-f4d-page .k-kselect-trigger", FIELD),
-  pair("kselect-face", ".k-f4d-page .k-kselect-trigger .k-face", ["height", "font-size", "color", "background-color"]),
+  // 顔は欄ごとに分けて比べる。節目は下絵が「12 月の締め」を選んだ形・本番はまだ押せない欄（値なし）で数が違うので、節目の顔は比べない
+  //   （グループは種別の段 .k-f4d-kind-row の中だけ・人は丸を持つ顔だけ・種別と状態は色の札 .k-chip）
+  pair("kselect-face", ".k-f4d-kind-row .k-kselect-trigger .k-face", [
+    "height",
+    "font-size",
+    "color",
+    "background-color",
+  ]),
+  pair("kselect-person", ".k-f4d-page .k-kselect-trigger .k-face:has(.k-person-avatar)", [
+    "height",
+    "font-size",
+    "color",
+    "texts",
+  ]),
+  pair("kselect-chip", ".k-f4d-page .k-kselect-trigger .k-chip", [
+    "height",
+    "font-size",
+    "color",
+    "background-color",
+    "texts",
+  ]),
   pair("kselect-err", ".k-f4d-page .k-kselect[data-invalid] .k-err", [...TEXT, "texts"]),
   pair("kselect-err-trigger", ".k-f4d-page .k-kselect[data-invalid] .k-kselect-trigger", [
     "border-top-color",
@@ -136,6 +156,7 @@ export const CREATE_PAIRS: FidelityPair[] = [
   ]),
   pair("popup", ".k-kselect-popup", ["background-color", "border-top-left-radius"]),
   pair("item", ".k-kselect-popup .k-kselect-item", ["height", "font-size", "color", "texts"]),
+  pair("item-chip", ".k-kselect-popup .k-kselect-item .k-chip", ["height", "color", "background-color", "texts"]),
   pair("item-selected", ".k-kselect-popup .k-kselect-item[data-selected]", ["background-color", "texts"]),
   pair("search", ".k-kselect-popup .k-kselect-search", ["height", "background-color"]),
   pair("datefield-trigger", ".k-f4d-page .k-datefield-trigger", FIELD),

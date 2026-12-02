@@ -46,6 +46,7 @@ import {
   para,
   itemsTab,
   type Node,
+  typeDue,
 } from "../_lib/f4-flow";
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp } from "../_lib/newcomer";
@@ -89,10 +90,9 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
   // 必須の項目が空だと作る口へ届かず、欄の下に赤い字（入れると通る）
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "期限", exact: true })
-    .fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  // v1.0.4 K-1442：本人の行は「自分」が付くので名前を含む行を押す。K-1443：期限は共通の日付の欄（f4-flow.ts の typeDue）
+  await page.getByRole("option").filter({ hasText: me.name }).click();
+  await typeDue(page, new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
   await makeBtn(page).click();
   await expect(pairOf(page, "先方の担当者名")).toContainText(MSG.needOwner);
   await expectArrived(page, /\/tickets\?new=1$/);
