@@ -7649,6 +7649,188 @@
   },
   {
    "paths": [
+    "apps/web/app/(dev)/dev/mock/v104-controls/mocks.tsx",
+    "apps/web/components/k/tone.ts",
+    "apps/web/components/k/chip.tsx",
+    "apps/web/components/k/chip.css",
+    "07_functional/screens.json"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1434-chip-parts.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/chip.tsx",
+    "apps/web/components/k/tone.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1434-face.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/kselect.tsx",
+    "apps/web/components/k/kselect.css",
+    "apps/web/components/k/index.ts",
+    "04_design/DESIGN-kaname.md"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1435-kselect.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/date-field.tsx",
+    "apps/web/components/k/date-field.css",
+    "apps/web/app/(dev)/dev/k/date-field/page.tsx",
+    "apps/web/app/(dev)/dev/k/date-field/demo.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1436-date-field.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/notify-picker.tsx",
+    "apps/web/features/F4/create-ticket/create-ticket.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1437-notify-people.spec.ts",
+    "apps/web/tests/k/k224-create-frame.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/_lib/choice-leaf.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1437-notify-people.spec.ts",
+    "apps/web/tests/k/k1309-choice-ai-auth-pc-list.spec.ts",
+    "apps/web/tests/k/k642-choice.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/k.css",
+    "apps/web/components/k/search-field.css",
+    "apps/web/components/k/shell.css",
+    "apps/web/features/F4/doc/editor/editor.css",
+    "apps/web/features/F10/members/groups.css",
+    "apps/web/features/F6/thread/thread.css",
+    "apps/web/components/ai/chat.css",
+    "apps/web/features/F1/login/login.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1440-write-focus.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/select.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1441-select.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/features/F4/items/items-table.tsx",
+    "apps/web/features/F4/create-ticket/tickets-page.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1442-create-selects.spec.ts",
+    "apps/web/tests/skeleton/m2-bridge-ticket.spec.ts",
+    "apps/web/tests/skeleton/k770-talk-create-check-approve.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/features/F4/items/items-table.tsx",
+    "apps/web/features/F4/create-ticket/create-slots.tsx",
+    "apps/web/features/F4/create-ticket/create-slot-types.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1443-create-dates.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/saved/condition-builder.tsx",
+    "apps/web/features/F7/saved/view-settings.tsx",
+    "apps/web/features/F7/saved/saved.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1444-saved-picks.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/invite/views.tsx",
+    "apps/web/features/F10/invite/guest-group-views.tsx",
+    "apps/web/features/F12/ops/views-list.tsx",
+    "apps/web/components/ai/settings.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1445-raw-select.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/ticket-list/filter-bar.tsx",
+    "apps/web/features/F4/ticket-list/filter-bar.css",
+    "apps/web/features/F4/ticket-list/band-params.ts",
+    "apps/web/features/F4/ticket-list/filter-band.tsx",
+    "apps/web/features/F4/ticket-list/list-filter.tsx",
+    "apps/web/features/F4/ticket-list/list-page.tsx",
+    "apps/web/features/F7/saved/filter-params.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1446-filter-bar.spec.ts",
+    "apps/web/tests/k/k252-ticket-list-all.spec.ts",
+    "apps/web/tests/k/k478-filter.spec.ts",
+    "apps/web/tests/k/k479-save-view.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/calendar/calendar-view.tsx",
+    "apps/web/features/F7/calendar/calendar-grid.tsx",
+    "apps/web/features/F7/calendar/use-calendar-data.ts",
+    "apps/web/features/F7/calendar/calendar.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1447-calendar-band.spec.ts",
+    "apps/web/tests/k/k481-calendar.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/gantt/gantt-view.tsx",
+    "apps/web/features/F7/gantt/gantt-chart.tsx",
+    "apps/web/features/F7/gantt/use-gantt-data.ts",
+    "apps/web/features/F7/gantt/gantt.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1448-gantt-band.spec.ts",
+    "apps/web/tests/k/k482-gantt.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F4/ticket-list/query.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/list-multi.test.ts",
+    "apps/api/test/features/F7/list-filters.test.ts",
+    "apps/api/test/features/F4/ticket-list.test.ts",
+    "apps/api/test/features/F7/list-ranges.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/web/features/F4/thread-lines/",
     "apps/web/features/F6/thread/to-items.ts",
     "apps/web/features/F4/versions/use-versions.ts",
@@ -8163,6 +8345,15 @@
   "apps/web/tests/k/k1410-peek-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-detail/mocks.tsx の状態の並びと、部品 features/F4/ticket-peek・features/F7/overview/pick-group の .tsx・.css を読む（K-1410）",
   "apps/web/test/k1413-hover-face.test.ts": "apps/web の全部の .css を git ls-files で読み、面を塗る :hover の規則の形（hover-face の間と角丸）を見る（K-1413）",
   "apps/api/test/features/contract/k144.d/K-1423.ts": "葉の hooks のファイルを F3/leaf-hooks.ts の動的 import で読む。読む物と使う試験は data_links で結ぶ・K-1423",
+  "apps/web/tests/k/k1434-chip-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-controls/mocks.tsx の状態の並びと、部品 components/k の tone.ts・chip.tsx・chip.css と、07_functional/screens.json の画面の id を読む（K-1434）",
+  "apps/web/tests/k/k1435-kselect.spec.ts": "部品 components/k の kselect.tsx・kselect.css・index.ts と、正本 04_design/DESIGN-kaname.md の components の名前を読む（K-1435）",
+  "apps/web/tests/k/k1436-date-field.spec.ts": "部品 components/k/date-field.tsx・date-field.css を読み、口を呼ばないこと・正本の datefield-* の名前を使うことを確かめる（K-1436）",
+  "apps/web/test/k1440-write-focus.test.ts": "apps/web の全部の .css と .tsx を git ls-files で読み、書く欄の焦点の規則が縁・輪・影に色を付けないかを見る（K-1440）",
+  "apps/web/tests/k/k1441-select.spec.ts": "部品 components/k/select.tsx と、apps/web の components・features・app の .tsx（<Select …> の呼び手の props の名前）を読む（K-1441）",
+  "apps/web/tests/k/k1442-create-selects.spec.ts": "作る面のコード features/F4/create-ticket/create-ticket.tsx と features/F4/items/items-table.tsx を読み、前の Select が残っていないことを確かめる（K-1442）",
+  "apps/web/tests/k/k1443-create-dates.spec.ts": "作る面のコード features/F4/create-ticket/create-ticket.tsx・features/F4/items/items-table.tsx を読み、前の日付の欄が残っていないこと・作る面だけの期限の欄（features/F4/due/due-field.tsx・create-slot.tsx）が消えていることを確かめる（K-1443）",
+  "apps/web/tests/k/k1444-saved-picks.spec.ts": "features/F7/saved の condition-builder.tsx・view-settings.tsx・saved.css に素の select が無いかを読む（K-1444）",
+  "apps/web/tests/k/k1445-raw-select.spec.ts": "F10 invite の views.tsx・guest-group-views.tsx、F12 ops の views-list.tsx、components/ai/settings.tsx に素の select が無いかを読む（K-1445）",
   "apps/web/test/k1470-draft.test.ts": "試験の中で features/F4/create-ticket/draft を動的 import する（vi.stubGlobal と口の差し替えの後に読むため・K-1470）。ファイルは読まない"
  },
  "web_select": {
