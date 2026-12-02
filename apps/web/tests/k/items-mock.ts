@@ -286,8 +286,9 @@ export const panel = (page: Page): Locator =>
 /** 項目の行（名前の字を持つ組）。名前の列は読み上げから外れているので字で探す */
 export const pairOf = (page: Page, name: string): Locator =>
   grid(page)
-    .locator(".k-f4d-pair")
-    .filter({ has: page.locator(".k-f4d-name", { hasText: new RegExp(`^${name}`) }) });
+    // 開発用の頁の表（.k-f4d-pair／.k-f4d-name）と属性の並びの行（K-1454 の当て所 .k-prop-row／.k-prop-name）
+    .locator(".k-f4d-pair, .k-prop-row")
+    .filter({ has: page.locator(".k-f4d-name, .k-prop-name", { hasText: new RegExp(`^${name}`) }) });
 export const sent = (page: Page): Locator => page.getByRole("status", { name: "送る値" });
 export const toastOf = (page: Page, text: string): Locator =>
   page.getByRole("region", { name: "知らせ" }).getByText(text);

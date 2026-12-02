@@ -10,6 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import {
   BOSS,
+  acceptLeave,
   ISSUE,
   ME,
   NEW_ID,
@@ -67,7 +68,11 @@ const twoGroups = (page: Page, second: { id: string; name: string; ticket_prefix
       }),
     }),
   );
-const items = (page: Page) => page.getByRole("group", { name: "項目", exact: true });
+// 属性の並び（K-1460 で替えた：題名の下の section.k-props・region「属性」・K-1454 の当て所）
+const items = (page: Page) =>
+  page.locator("section.k-props").and(page.getByRole("region", { name: "属性", exact: true }));
+// 確認項目は本文の列（属性の外・K-1460 で替えた）
+const specsSec = (page: Page) => page.locator("section.k-detail-specs");
 const open = async (page: Page, o: Parameters<typeof mockCreate>[1] = {}, width = 1440) => {
   const m = await mockCreate(page, o);
   await openCreate(page, width);
@@ -85,26 +90,24 @@ const MASTERS = (): Record<string, unknown[]> => ({
   [ISSUE]: [byName(MASTER_ALL, "支払期日"), field(21, "問い合わせ元", "short_text")],
 });
 
-test("K442-UI-001 並び：親 → 種別 → 題名 → 本文（道具の帯・Markdown の注）→ つながり → 項目の表 → ファイル → 知らせる人 → 頭の「作る」。区画の見出し・「作る前に」・足元の帯・目的の欄が無く、h1 は 1 つ", async ({
+test("K442-UI-001 並び（K-1460 で替えた：Notion の頁の作法）：親 → 題名 → 項目の表（属性の並び・種別を含む）→ 本文（固定の道具の帯は無い・K-1451）→ つながり → ファイル → 知らせる人 → 頭の「作る」。区画の見出し・「作る前に」・足元の帯・目的の欄が無く、h1 は 1 つ", async ({
   page,
 }) => {
   await open(page);
   const y = async (loc: ReturnType<Page["locator"]>) => (await loc.first().boundingBox())!.y;
   const order = [
     page.getByRole("button", { name: /^親/ }).first(),
-    page.getByRole("combobox", { name: "種別" }),
     titleBox(page),
+    items(page).getByRole("combobox", { name: "種別" }),
     bodyBox(page),
     page.getByRole("button", { name: /つながりを足す/ }),
-    items(page),
     page.getByRole("group", { name: "ファイルを置く" }),
     page.getByRole("textbox", { name: "作ったことを知らせる人" }),
   ];
   const ys: number[] = [];
   for (const l of order) ys.push(await y(l));
   expect(ys, "上から下の順").toEqual([...ys].sort((a, b) => a - b));
-  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toBeVisible();
-  await expect(page.getByText("Markdown を貼ると変換します")).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toHaveCount(0);
   for (const gone of ["目的", "完了の条件", "実施事項"])
     await expect(page.getByRole("textbox", { name: gone, exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "作る前に" })).toHaveCount(0);
@@ -288,7 +291,7 @@ test("K442-UI-010 作る：口に届く形（scope_id・kind_id・title・assign
   await expect.poll(() => lastCreate(m)?.fields).toEqual({ [byName(MASTER_ALL, "請求額").id]: 95000 });
 });
 
-test("K442-UI-011 確認項目：項目の表の中で足した文が、作るとき specs の文の並び（足した順）で届く。作る前に口は呼ばれず、チェックの箱は押せない形（title「作ったあとに付けます」）", async ({
+test("K442-UI-011 確認項目（K-1460 で替えた：本文の列の確認項目の区画）：足した文が、作るとき specs の文の並び（足した順）で届く。作る前に口は呼ばれず、チェックの箱は押せない形（title「作ったあとに付けます」）", async ({
   page,
 }) => {
   const m = await open(page);
@@ -299,7 +302,7 @@ test("K442-UI-011 確認項目：項目の表の中で足した文が、作る�
   await page.getByRole("button", { name: "＋ 確認項目を足す" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("送る前に文面を目で見る");
   await page.getByRole("dialog").getByRole("button", { name: /足す$/ }).click();
-  const box = items(page).getByRole("checkbox", { name: /請求書が宛先に届いている/ });
+  const box = specsSec(page).getByRole("checkbox", { name: /請求書が宛先に届いている/ });
   await expect(box).toHaveAttribute("aria-disabled", "true");
   await expect(box).toHaveAttribute("title", "作ったあとに付けます");
   expect(m.creates).toHaveLength(0);
@@ -374,8 +377,9 @@ test("K442-UI-014 作った → 詳細：別の GET で読み直した詳細に�
   await expect.poll(() => m.creates.length).toBe(1);
   await page.reload();
   await expect(page.getByRole("region", { name: "本文" })).toContainText("月末の請求を出す");
-  await expect(page.getByRole("complementary", { name: "チケットのパネル" })).toContainText("95,000");
-  await expect(page.getByRole("complementary", { name: "チケットのパネル" })).toContainText("1 件");
+  // K-1460 で替えた：会社の項目は詳細の属性の並び、確認項目は本文の列（K-1454 の当て所）
+  await expect(items(page)).toContainText("95,000");
+  await expect(specsSec(page)).toContainText("請求書が宛先に届いている");
 });
 
 test("K442-UI-015 下書き（K-1470 で替えた）：書いても自動では残さず、「下書きのまま閉じる」を押したときに本文の木・edited・dismissed・fields・specs を 1 回で残す（sections は送らない）。頭に保存の状態は出さない", async ({
@@ -416,7 +420,7 @@ test("K442-UI-016 下書きから続き（K-1470 で替えた：下書きから�
   await expect(bodyBox(page)).toContainText("続きの本文");
   await expect(bodyBox(page).locator('[data-ghost="true"]')).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "請求額", exact: true })).toHaveValue("777");
-  await expect(items(page)).toContainText("続きの確認項目");
+  await expect(specsSec(page)).toContainText("続きの確認項目");
   // 古い形の下書き：sections は本文に入れない・題名は戻る
   const OLD = "0193c5a0-0000-7000-8000-00000000d442";
   m.drafts.splice(
@@ -520,7 +524,7 @@ test("K442-UI-020 口の他の断り：422（題名の欄つき）は題名の�
   await expectArrived(page, /\/login\?next=%2Ftickets%3Fnew%3D1$/);
 });
 
-test("K442-UI-021 グループ：書けるグループが 1 つなら欄を出さず、そのグループで作る（scope_id）。2 つ以上なら種別の左に選ぶ欄が出る", async ({
+test("K442-UI-021 グループ：書けるグループが 1 つなら欄を出さず、そのグループで作る（scope_id）。2 つ以上なら項目の表の「グループ」の行に選ぶ欄が出る（K-1460 で替えた）", async ({
   page,
   browser,
 }) => {
@@ -543,6 +547,8 @@ test("K442-UI-022 幅 375・768・1440 のはみ出し 0：本文を長く書い
   page,
 }) => {
   await mockCreate(page, { masters: { [TASK]: [...MASTER_ALL] } });
+  // 書いたまま次の幅を開く（K-1471：書きかけで離れるときのブラウザの確かめを受ける・K-1460 で足した）
+  acceptLeave(page);
   const bad: string[] = [];
   for (const w of WIDTHS) {
     await openCreate(page, w);
@@ -558,7 +564,7 @@ test("K442-UI-022 幅 375・768・1440 のはみ出し 0：本文を長く書い
   expect(bad).toEqual([]);
 });
 
-test("K442-UI-023 キーボードと読み上げ：本文は textbox「本文」・ひな形を消すと確認項目を足すは button・Tab で 親 → 種別 → 題名 → 本文の順に回る・主ボタン（primary）は頭の「作る」の 1 つ", async ({
+test("K442-UI-023 キーボードと読み上げ：本文は textbox「本文」・ひな形を消すと確認項目を足すは button・Tab で 親 → 題名 → 種別（項目の表の中）→ 本文の順に回る（K-1460 で替えた）・主ボタン（primary）は頭の「作る」の 1 つ", async ({
   page,
 }) => {
   await open(page);
@@ -566,7 +572,7 @@ test("K442-UI-023 キーボードと読み上げ：本文は textbox「本文」
   await expect(page.getByRole("button", { name: "ひな形を消す", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^親/ }).first().focus();
   const seen: string[] = [];
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 12; i += 1) {
     await page.keyboard.press("Tab");
     seen.push(
       await page.evaluate(() => {
@@ -579,31 +585,17 @@ test("K442-UI-023 キーボードと読み上げ：本文は textbox「本文」
     );
   }
   const idx = (re: RegExp) => seen.findIndex((s) => re.test(s));
-  expect(idx(/種別|kind/), seen.join("|")).toBeGreaterThanOrEqual(0);
-  expect(idx(/題名|title/), seen.join("|")).toBeGreaterThan(idx(/種別|kind/));
+  expect(idx(/題名|title/), seen.join("|")).toBeGreaterThanOrEqual(0);
+  expect(idx(/種別|kind/), seen.join("|")).toBeGreaterThan(idx(/題名|title/));
 });
 
+// K-1460 で替えた：題名の欄（見出しの字の欄）・項目の表の名前（属性の並び）は下絵 v104-notion-create と K1460-UI-010 が比べる。固定の道具の帯は K-1451 で無くなった
 const PAIRS: FidelityPair[] = [
-  {
-    name: "title",
-    role: "title",
-    canvas: ".k-f4d-page .k-input",
-    app: ".k-f4d-page .k-input",
-    props: ["width", "height", "font-size", "border-top-color"],
-  },
   {
     name: "note",
     role: "note",
     canvas: ".k-f4d-tplnote",
     app: ".k-f4d-tplnote",
-    props: ["font-size", "color", "texts"],
-  },
-  { name: "bar", role: "bar", canvas: ".k-f4d-bar", app: ".k-f4d-bar", props: ["height", "background-color"] },
-  {
-    name: "grid-name",
-    role: "grid-name",
-    canvas: ".k-f4d-grid .k-f4d-name",
-    app: ".k-f4d-grid .k-f4d-name",
     props: ["font-size", "color", "texts"],
   },
   {
@@ -623,27 +615,11 @@ const HEAD_PAIRS: FidelityPair[] = [
     props: ["height", "font-size", "color", "background-color", "texts"],
   },
 ];
-const GROUP_PAIRS: FidelityPair[] = [
-  {
-    name: "group",
-    role: "group",
-    canvas: ".k-f4d-kind .k-kselect-trigger",
-    app: ".k-f4d-kind .k-kselect-trigger",
-    props: ["width", "height", "font-size", "border-top-color"],
-  },
-  {
-    name: "group-label",
-    role: "group-label",
-    canvas: ".k-f4d-kind .k-label",
-    app: ".k-f4d-kind .k-label",
-    props: ["font-size", "color", "texts"],
-  },
-];
 for (const [row, ids] of [
   ["K442-UI-024", ["f4v2-create-template", "f4v2-create-blank"]],
-  ["K442-UI-025", ["f4v2-create-free", "f4v2-create-long", "f4v2-create-head", "f4v2-create-group"]],
+  ["K442-UI-025", ["f4v2-create-free", "f4v2-create-long", "f4v2-create-head"]],
 ] as const) {
-  test(`${row} 下絵との突き合わせ（${ids.join("・")}）：幅 375・768・1440 で題名の欄・ひな形の注・道具の帯・項目の名前・つながりの字・頭の「作る」と「下書きのまま閉じる」（保存の状態の字は K-1470 で下絵からも画面からも外した）・グループの欄が下絵と同じ`, async ({
+  test(`${row} 下絵との突き合わせ（${ids.join("・")}）：幅 375・768・1440 でひな形の注・つながりの字・頭の「作る」と「下書きのまま閉じる」（保存の状態の字は K-1470 で下絵からも画面からも外した）が下絵と同じ（題名の欄・項目の名前・グループの欄は K-1460 で下絵 v104-notion-create に替え K1460-UI-010 が比べる・道具の帯は K-1451 で無くなった）`, async ({
     browser,
   }) => {
     for (const id of ids)
@@ -655,12 +631,6 @@ for (const [row, ids] of [
           async (page) => {
             // 試験の準備を下絵のデータに合わせる：下絵の項目の表の会社の項目は 3 つ（支払期日・PJコード・請求額＝MASTER_3）
             await mockCreate(page, { masters: { [TASK]: [...MASTER_3] } });
-            if (id === "f4v2-create-group")
-              await twoGroups(page, {
-                id: "22222222-0000-4000-8000-000000000009",
-                name: "受託開発",
-                ticket_prefix: "JD",
-              });
             await openCreate(page, w);
             await loaded(page);
             await titleBox(page).fill("セイコー商事の 11 月分の請求書を送る");
@@ -670,7 +640,7 @@ for (const [row, ids] of [
           },
           {
             base: "/dev/mock/f4v2",
-            pairs: id === "f4v2-create-head" ? HEAD_PAIRS : id === "f4v2-create-group" ? GROUP_PAIRS : PAIRS,
+            pairs: id === "f4v2-create-head" ? HEAD_PAIRS : PAIRS,
             blur: true,
           },
         );

@@ -44,7 +44,6 @@ import {
   versionsUrl,
   docOf,
   para,
-  itemsTab,
   type Node,
   typeDue,
 } from "../_lib/f4-flow";
@@ -219,7 +218,7 @@ test("K454-M1-05 本文を版 1 に戻す：戻す口が 2xx・新しい版 3（
   expect(rows[1]!.changes[0]).toMatchObject({ from: "版 2", to: "版 3", note: "版 1 に戻した" });
   const lines = await openTalk(page);
   await expect(lines).toHaveText([new RegExp(MSG.onlyBody), new RegExp(MSG.restored(1))]);
-  await itemsTab(page).click();
+  // 右のパネルのタブ「項目」は K-1454 で無くなった（属性は題名の下にいつも出る・K-1460 で押す行を消した）
 });
 
 test("K454-M1-06 別の人（別のタブ）が先に直した：タブ A（読み直さない）の「書き終える」は 409・帯「ほかの人が先に直しました」・書いた字は残り DB は先の版のまま → 帯の「比べる」で版と差分の頁が開く", async ({

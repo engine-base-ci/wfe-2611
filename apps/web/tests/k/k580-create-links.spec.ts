@@ -107,7 +107,7 @@ async function pick(page: Page, q: string, c: CatalogRow, kind: "related" | "der
 }
 const items = (page: Page) => chosen(page).getByRole("listitem");
 
-test("K580-UI-001 入口：本文の下・項目の表の上に「＋ つながりを足す」（ヒント「関連・派生元のチケットを足します」）が押せる形で出る。まだ足していないときは足した一覧は出ない", async ({
+test("K580-UI-001 入口：本文の下（項目の表は K-1460 で本文の上の属性の並びに替えた）に「＋ つながりを足す」（ヒント「関連・派生元のチケットを足します」）が押せる形で出る。まだ足していないときは足した一覧は出ない", async ({
   page,
 }) => {
   await open(page);
@@ -117,8 +117,8 @@ test("K580-UI-001 入口：本文の下・項目の表の上に「＋ つなが�
   await expect(btn).not.toHaveAttribute("aria-disabled", "true");
   await expect(btn).toContainText("関連・派生元のチケットを足します");
   const y = async (l: ReturnType<Page["locator"]>) => (await l.first().boundingBox())!.y;
+  expect(await y(page.getByRole("region", { name: "属性", exact: true }))).toBeLessThan(await y(bodyBox(page)));
   expect(await y(bodyBox(page))).toBeLessThan(await y(btn));
-  expect(await y(btn)).toBeLessThan(await y(page.getByRole("group", { name: "項目", exact: true })));
   await expect(chosen(page)).toHaveCount(0);
 });
 
