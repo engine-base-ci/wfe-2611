@@ -117,5 +117,22 @@ class IgnoreGlobTest(unittest.TestCase):
         self.assertEqual(cfg.without_ignored(files, ignore), sorted(files - hit))
 
 
+    def test_K1367_GL_006_literal_prefix_before_wildmatch(self) -> None:
+        """K1367-GL-006 git の :(glob) は wildmatch の前に型の字そのままを道の頭と照らす（型の末の / は除いて、道がそこで終わるか次が /）。
+        フォルダの道 gen・gen/ は下の全部（gen/a.ts・gen/sub/b.ts）を外し、gen.ts・gens.ts は残す。
+        逃がしていない [id] を含む道 apps/web/app/[id]/page.tsx は、字の組の当たり（i/page.tsx・d/page.tsx）に加えて [id]/page.tsx の字そのものも外す。どれも git と同じ"""
+        files = FILES + ["gen/a.ts", "gen/sub/b.ts", "gens.ts", "apps/web/app/d/page.tsx"]
+
+        def gone(patterns: list[str]) -> list[str]:
+            got = cfg.without_ignored(set(files), patterns)
+            self.assertEqual(got, git_kept(files, patterns), patterns)
+            return sorted(set(files) - set(got))
+
+        self.assertEqual(gone(["gen"]), ["gen/a.ts", "gen/sub/b.ts"])
+        self.assertEqual(gone(["gen/"]), ["gen/a.ts", "gen/sub/b.ts"])
+        self.assertEqual(gone(["apps/web/app/[id]/page.tsx"]),
+                         ["apps/web/app/[id]/page.tsx", "apps/web/app/d/page.tsx", "apps/web/app/i/page.tsx"])
+
+
 if __name__ == "__main__":
     unittest.main()
