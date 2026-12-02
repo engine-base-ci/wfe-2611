@@ -1,14 +1,14 @@
 // K-1457「updateTicket の組『種別とグループ』」の単体の試験（口と DB・本物の Postgres）。
 // テストの名前の頭の行 ID（K1457-API-…）は 11_tickets/K-1457.md の行の表に 1 対 1 で結ぶ。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-// 行 004・005・008・013・025 は決める人の答え（answer=05455cb71c77・D-128.205）の形。020（子は一緒に移さない）は切る段の決め。
+// 行 004・005・008・013・025 は決める人の答え（answer=05455cb71c77・D-128.205）の形。020 は with_children を送らない「このチケットだけ移す」の形（answer=391710f74fb2・D-128.214。子も一緒に移すのは K-1499）。
 //
 // 試験が決める口の形（口と欄ごとの処理の表は K-387。この葉が組 ticketKindScope を表の末尾＝K-1456 の題名の組の後ろに足す）:
 //   updateTicket  PATCH /api/v1/tickets/:id   body：kind_id（uuid）・scope_id（uuid）のどちらかか両方
 //     200 { data: { ticket: { id, number, updated_at, kind_id?, scope_id? }, changed, message_id: null } }（送った欄の列だけ ticket に載る）
 //     404 E-PAGE-001（チケット・種別・移す先のグループが無い・別の会社・消した・見えない）／403 FORBIDDEN（書けない・移す先が書けない）
 //     422 VALIDATION_ERROR（uuid でない・null）／503 E-PAGE-003
-//     番号・会社の項目の値・本文はそのまま。段は見ない。知らせは出さない。子は一緒に移さない
+//     番号・会社の項目の値・本文はそのまま。段は見ない。知らせは出さない。with_children を送らなければ子は一緒に移さない（K-1499）
 //   更新の行と証跡は、取引の終わりに K-1464 の引き金 tickets_change_people が書く（changes は scope → kind の順・名前と id）
 // DB の関数（packages/db/migrations/20261202120100_ticket_kind_scope_set.sql）:
 //   app.ticket_kind_scope_set(p_ticket uuid, p jsonb) returns jsonb … p は { kind_id?, scope_id? }。
@@ -555,7 +555,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
     expect(await ids(w.sales)).not.toContain(t.id);
   });
 
-  it("K1457-API-020 子のある親を移す：200・子のグループは前のまま・子の親は前のまま", async () => {
+  it("K1457-API-020 子のある親を with_children を送らずに移す（このチケットだけ移す）：200・子のグループは前のまま・子の親は前のまま", async () => {
     const w = await world();
     const parent = await mk(w, { scope: w.sales });
     const child = await mk(w, { scope: w.sales, parent: parent.id });
