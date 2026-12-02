@@ -107,13 +107,16 @@ describe("優先度で絞る（priority=）", () => {
       (await list(f, w.me, `view=all&priority=${Array.from({ length: 8 }, (_, i) => `p-${i}`).join(",")}`)).status,
     ).toBe(200);
   });
-  it("K1429-API-005 無い key・消した段の key・別の会社だけに在る key は 422 にせず 0 件（在るかを漏らさない）・段の名前（低）では絞らない（形の外で 422）", async () => {
+  it("K1429-API-005 無い key・消した段の key・別の会社だけに在る key（その会社の人からは出る）は 422 にせず 0 件（在るかを漏らさない）・段の名前（低）では絞らない（形の外で 422）", async () => {
     const w = await world();
     const o = await world("OT");
     await addPrio(w, "p-gone", "消した段", true);
     await addPrio(o, "only-o", "他社だけ");
+    const theirs = await make(o, { title: "他社の段のチケット" });
+    await prio(theirs.id, "only-o");
     const t = await make(w);
     await prio(t.id, "low");
+    expect(ids(await listOk(f, o.me, "view=all&priority=only-o"))).toEqual([theirs.id]); // その会社の人からは出る
     for (const key of ["zzz", "p-gone", "only-o"]) {
       const p = await L(w, `view=all&priority=${key}`);
       expect(ids(p), key).toEqual([]);
@@ -133,7 +136,7 @@ describe("優先度で絞る（priority=）", () => {
     expect(got.length).toBe(3);
     expect(set(got)).toEqual(set(lows.map((x) => x.id)));
   });
-  it("K1429-API-007 守り：見えないグループのチケットは優先度で絞っても出ない・自分に関わるもの（view=mine）と一緒でも自分の分だけ", async () => {
+  it("K1429-API-007 守り：見えないグループのチケットは優先度で絞っても出ない（見られる人には出る）・自分に関わるもの（view=mine）と一緒でも自分の分だけ・数の札は priority を見ない", async () => {
     const w = await world();
     const grp = await outsideGroup(f, w);
     const acct = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
@@ -143,5 +146,11 @@ describe("優先度で絞る（priority=）", () => {
     for (const x of [hidden, mine, mates]) await prio(x.id, "low");
     expect(set(ids(await L(w, "view=all&priority=low")))).toEqual(set([mine.id, mates.id]));
     expect(ids(await L(w, "view=mine&priority=low"))).toEqual([mine.id]);
+    // 見られる人（経理の人）には出る
+    expect(ids(await listOk(f, acct, "view=all&priority=low"))).toContain(hidden.id);
+    // 数の札（自分に関わるものの 1 回目）は priority を見ない：priority なしの view=mine と同じ
+    const plain = (await L(w, "view=mine")).meta.counts;
+    expect(plain).toBeTruthy();
+    expect((await L(w, "view=mine&priority=high")).meta.counts).toEqual(plain);
   });
 });
