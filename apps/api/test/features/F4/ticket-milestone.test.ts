@@ -531,8 +531,9 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
 
   it("K1492-API-019 消すと同時に選ぶ：K-1491 の消す関数（節目の行を for update で先に押さえる）の取引の中で、詳細の口（updateTicket）と作る口（createTicket）がその節目を選ぶ → どちらも消す取引の確定を待って 404 E-PAGE-001（欄なし）。消した節目を指すチケットは 0・選ぶ側の更新の行も 0", async () => {
     const w = await world();
+    // 対象の種類 ticket_milestones は K-1490 の migration が足す（無い木では grant を飛ばす・settings.harness.ts の grant と同じ）
     await f.admin.query(
-      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id, scope_id) values ($1, $2, 'ticket_milestones', 'edit', null)",
+      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id, scope_id) select $1, $2, key, 'edit', null from target_kinds where key = 'ticket_milestones'",
       [w.tenantId, w.boss.id],
     );
     const m = await addMile(w, "消える節目");
