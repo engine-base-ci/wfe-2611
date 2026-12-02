@@ -44,6 +44,8 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-specs", screen: "tickets", label: "詳細：項目の「確認項目」を開いた形", ticket: "K-450", leaf: "K-450" },
   { id: "f4v2-spec-add", screen: "tickets", label: "確認項目を足す小窓", ticket: "K-450", leaf: "K-450" },
   { id: "f4v2-detail-thread", screen: "tickets", label: "詳細：やり取りに更新の行が並ぶ", ticket: "K-574", leaf: "K-574" },
+  // K-1468（v1.0.4）：AI（「高本のAI」）・自動の処理・足した欄（作成・削除・グループ・リンク・共有・旗）の更新の行。切る段は今のやり取りの形で置き、作る段が本番の to-items で並べ直す
+  { id: "f4v2-detail-thread-auto", screen: "tickets", label: "詳細：やり取りに AI・自動の処理・足した欄の更新の行が並ぶ", ticket: "K-1468", leaf: "K-1468" },
   { id: "f4v2-complete", screen: "tickets", label: "完了にする小窓（未チェックが残っている）", ticket: "K-572", leaf: "K-572" },
   { id: "f4v2-nospecs", screen: "tickets", label: "「AI に任せる」を押したが確認項目が 0 件", ticket: "K-573", leaf: "K-573" },
   { id: "f4v2-versions", screen: "tickets", label: "版と差分（本文）", ticket: "K-449", leaf: "K-449" },
@@ -167,6 +169,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "f4v2-spec-add":
       return detail(undefined, <SpecAddDialog />, false, undefined, SPEC_DETAIL, true, "attr", SPECS_V3);
     case "f4v2-detail-thread":
+    case "f4v2-detail-thread-auto":
       return detail(undefined, undefined, false, undefined, SPEC_DETAIL, true, "talk");
     case "f4v2-complete":
       return detail(undefined, <CompleteDialog />);

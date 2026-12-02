@@ -80,7 +80,7 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
         [t.id],
       ),
     ).toBe(1);
-    expect((await messagesOf(t.id)).at(-1)!.body).toContain("高本が完了にしました");
+    expect((await messagesOf(t.id)).filter((m) => m.kind !== "change").at(-1)!.body).toContain("高本が完了にしました");
     const n = await f.admin.query<{ member_id: string; channel_id: string; sent_at: string | null }>(
       "select member_id, channel_id, sent_at from notifications where event_kind_id = 'ticket.completed' and dedupe_key like $1",
       [`%ticket.completed:${t.id}`],
