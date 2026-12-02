@@ -33,13 +33,27 @@ export interface MilestoneListMock {
   reads: number;
   /** 次の答えを替える（失敗の回） */
   fail: number | null;
+  /** 答えを止める。返した関数を呼ぶと答える（読む前の形を見る・固定の待ちの代わり） */
+  hold: () => () => void;
 }
 
 /** 節目の読む口を差し替える。rows を渡さなければ下絵の 3 つ */
 export async function mockMilestones(page: Page, rows: MilestoneA[] = milestonesTaka()): Promise<MilestoneListMock> {
-  const m: MilestoneListMock = { reads: 0, fail: null };
+  let gate: Promise<void> | null = null;
+  const m: MilestoneListMock = {
+    reads: 0,
+    fail: null,
+    hold: () => {
+      let open = (): void => undefined;
+      gate = new Promise<void>((r) => {
+        open = r;
+      });
+      return () => open();
+    },
+  };
   await page.route(/\/api\/v1\/ticket_milestones(\?|$)/, async (route: Route) => {
     m.reads += 1;
+    if (gate) await gate;
     if (m.fail !== null) {
       await route.fulfill({
         status: m.fail,

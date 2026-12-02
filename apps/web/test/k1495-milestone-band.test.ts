@@ -12,7 +12,7 @@ const M2 = "0193c5a0-0000-7000-8000-00000000e002";
 const V0 = "3fa85f64-5717-0562-b3fc-2c963f66afa6";
 
 describe("帯の節目（band-params.ts・filter-params.ts）", () => {
-  it("K1495-UN-001 帯の欄と一覧の欄に milestone_id が在り（1 つずつ）、cleanBand は uuid の 1 つだけを残す（uuid でない・版の桁が 0・コンマで 2 つ は欄ごと外す）。carryBand は milestone_id を行き先に足す", () => {
+  it("K1495-UN-001 帯の欄と一覧の欄に milestone_id が在り（1 つずつ）、cleanBand は uuid の 1 つだけを小文字にそろえて残す（uuid でない・版の桁が 0・コンマで 2 つ は欄ごと外す）。carryBand は milestone_id を行き先に足す", () => {
     expect(MILESTONE_KEY).toBe("milestone_id");
     expect(BAND_KEYS.filter((k) => k === "milestone_id")).toHaveLength(1);
     expect(FILTER_KEYS.filter((k) => k === "milestone_id")).toHaveLength(1);
@@ -20,7 +20,7 @@ describe("帯の節目（band-params.ts・filter-params.ts）", () => {
     expect(cleanBand({ milestone_id: "ms-1" })).toEqual({});
     expect(cleanBand({ milestone_id: V0, done: "false" })).toEqual({ done: "false" });
     expect(cleanBand({ milestone_id: `${M1},${M2}` })).toEqual({});
-    expect(cleanBand({ milestone_id: M1.toUpperCase() })).toEqual({ milestone_id: M1.toUpperCase() });
+    expect(cleanBand({ milestone_id: M1.toUpperCase() })).toEqual({ milestone_id: M1 });
     const to = carryBand(
       new URLSearchParams("view=gantt"),
       new URLSearchParams(`view=all&milestone_id=${M1}&sort=due_on`),
@@ -31,7 +31,7 @@ describe("帯の節目（band-params.ts・filter-params.ts）", () => {
   it("K1495-UN-002 keepMilestone：マスタを読めたときだけ、マスタに無い id を外す（読めない・読む前は残す）", () => {
     const known = [{ id: M1 }, { id: M2 }];
     expect(keepMilestone(M1, known, "ok")).toBe(M1);
-    expect(keepMilestone(M2.toUpperCase(), known, "ok")).toBe(M2.toUpperCase());
+    expect(keepMilestone(M2, known, "ok")).toBe(M2);
     expect(keepMilestone("0193c5a0-0000-7000-8000-00000000e0ff", known, "ok")).toBeNull();
     expect(keepMilestone("0193c5a0-0000-7000-8000-00000000e0ff", [], "ok")).toBeNull();
     expect(keepMilestone("0193c5a0-0000-7000-8000-00000000e0ff", [], "error")).toBe(

@@ -6,11 +6,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { kList, kPick } from "../_lib/kselect";
-import { band, field } from "./band-kit";
+import { BAND_PAIRS, band, field } from "./band-kit";
 import { SALES, item, mockMine, ok, queryOf, type MineMock } from "./f7-list-mock";
 import { open, overflowX, rowsOf } from "./list-mock";
 import { MS_DEC, MS_GONE, MS_JAN, mockMilestones, type MilestoneA } from "./milestone-list-mock";
 import { mockPriorities } from "./priorities-mock";
+import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -19,14 +20,19 @@ const NOW = "2026-11-02T10:00:00+09:00";
 const lastOf = (xs: readonly URLSearchParams[]) => queryOf(xs[xs.length - 1] ?? new URLSearchParams());
 const ms = (p: Page) => field(p, "節目");
 
-async function setup(page: Page, path = ALL, o: { rows?: MilestoneA[]; width?: number; fail?: number } = {}) {
+async function setup(
+  page: Page,
+  path = ALL,
+  o: { rows?: MilestoneA[]; width?: number; fail?: number; held?: boolean } = {},
+) {
   const m = await mockMine(page);
   await mockPriorities(page);
   const k = await mockMilestones(page, o.rows);
   if (o.fail !== undefined) k.fail = o.fail;
+  const release = o.held ? k.hold() : () => undefined;
   await open(page, path, o.width ?? 1440);
   await expect(rowsOf(page)).toHaveCount(3);
-  return { m, k };
+  return { m, k, release };
 }
 
 /** 月（カレンダー）か棒（ガント）の読みと、期限なしの読みを分けて覚える */
@@ -83,12 +89,17 @@ test("K1495-UI-002 節目を選ぶ：口と URL に milestone_id（1 つ）。�
   await expect(ms(page)).toContainText("すべて");
 });
 
-test("K1495-UI-003 URL に milestone_id を付けて直に開く：最初の一覧の口から付き（絞りなしを先に読まない）、欄はその節目の名前", async ({
+test("K1495-UI-003 URL に milestone_id を付けて直に開く：最初の一覧の口から付き（絞りなしを先に読まない）、マスタの答えを待つ間は欄が押せない形で「指定あり」、答えが来るとその節目の名前", async ({
   page,
 }) => {
-  const { m } = await setup(page, `${ALL}&milestone_id=${MS_DEC}`);
+  const { m, k, release } = await setup(page, `${ALL}&milestone_id=${MS_DEC}`, { held: true });
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
   await expect.poll(() => queryOf(m.listCalls[0]!)["milestone_id"]).toBe(MS_DEC);
+  await expect.poll(() => k.reads).toBe(1);
+  await expect(ms(page)).toBeDisabled();
+  await expect(ms(page)).toContainText("指定あり");
+  release();
+  await expect(ms(page)).toBeEnabled();
   await expect(ms(page)).toContainText("12 月の締め");
 });
 
@@ -171,5 +182,36 @@ for (const w of [320, 375]) {
     await ms(page).click();
     await expect(kList(page)).toBeVisible();
     expect(await overflowX(page)).toBe(0);
+  });
+}
+
+/** 開いた一覧の行（顔の字・高さ）を帯の組に足す */
+const OPEN_PAIRS = [
+  ...BAND_PAIRS,
+  {
+    name: "ms-item",
+    role: "ms-item",
+    canvas: ".k-kselect-popup .k-kselect-item",
+    app: ".k-kselect-popup .k-kselect-item",
+    props: ["height", "font-size", "color", "texts"],
+  },
+];
+for (const w of MATCH_WIDTHS) {
+  test(`K1495-UI-012 list-filter-milestone-open 幅 ${w}：節目を開いた形（先頭の「すべて」・旗と期日の顔・選んだ 12 月の締め）が下絵と同じ（matchMock の bad が 0）`, async ({
+    browser,
+  }) => {
+    const { bad } = await matchMock(
+      browser,
+      "list-filter-milestone-open",
+      w,
+      async (page) => {
+        await setup(page, `${ALL}&milestone_id=${MS_DEC}`, { width: w });
+        await expect(ms(page)).toContainText("12 月の締め");
+        await ms(page).click();
+        await expect(kList(page)).toBeVisible();
+      },
+      { pairs: OPEN_PAIRS, base: "/dev/mock/v104-controls", blur: false },
+    );
+    expect(bad, bad.join("\n")).toEqual([]);
   });
 }

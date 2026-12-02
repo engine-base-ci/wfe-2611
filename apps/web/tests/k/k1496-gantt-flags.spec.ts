@@ -4,12 +4,14 @@
 //   棒の口は一覧の listTickets（f7-list-mock.ts の mockMine の reply）。時計は 2026-11-02 月曜 10:00 日本時間に止める（見える範囲 2026-10-26〜2026-11-30）。
 //   固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
+import { expectArrived } from "../_lib/arrive";
 import { kPick } from "../_lib/kselect";
 import { field, stageChip } from "./band-kit";
 import { SALES, item, mockMine, ok } from "./f7-list-mock";
 import { open } from "./list-mock";
 import { MS_DEC, MS_JAN, mockMilestones, type MilestoneA } from "./milestone-list-mock";
 import { mockPriorities } from "./priorities-mock";
+import { matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -38,25 +40,31 @@ const rows = (): MilestoneA[] => [
   },
 ];
 
-async function setup(page: Page, o: { fail?: number; width?: number; ms?: MilestoneA[] } = {}) {
-  await mockMine(page, {
+async function setup(
+  page: Page,
+  o: { fail?: number; width?: number; ms?: MilestoneA[]; bars?: Record<string, unknown>[] } = {},
+) {
+  const m = await mockMine(page, {
     reply: (q) =>
-      ok(q.get("due") === "none" ? [] : [item(126, { number: "EG-126", title: "見積", due_on: "2026-11-05" })], {
-        next_cursor: null,
-      }),
+      ok(
+        q.get("due") === "none"
+          ? []
+          : (o.bars ?? [item(126, { number: "EG-126", title: "見積", due_on: "2026-11-05" })]),
+        { next_cursor: null },
+      ),
   });
   await mockPriorities(page);
   const k = await mockMilestones(page, o.ms ?? rows());
   if (o.fail !== undefined) k.fail = o.fail;
   await page.clock.setFixedTime(new Date(NOW));
   await open(page, PATH, o.width ?? 1440);
-  return k;
+  return { k, m };
 }
 
 test("K1496-UI-001 見えている期間の中の節目だけ旗が立つ：11 月の締め（11/20）と今日の打合せ（11/02）の 2 つ・旗は ⚑ と名前・期間の外（10/20・12/25・01/15）は出ない。マスタの口は 1 回", async ({
   page,
 }) => {
-  const k = await setup(page);
+  const { k } = await setup(page);
   await expect(bar(page, "EG-126")).toBeVisible();
   await expect(flags(page)).toHaveCount(2);
   await expect(flag(page, "11 月の締め")).toContainText("⚑");
@@ -83,7 +91,7 @@ test("K1496-UI-002 旗は期日の日の列に立つ：11/20 の旗の左の端�
 test("K1496-UI-003 「次へ」で期間を送ると、その期間の節目の旗に替わる（12 月の締めが立ち、今日の打合せは消える）。マスタの口は読み直さない", async ({
   page,
 }) => {
-  const k = await setup(page);
+  const { k } = await setup(page);
   await expect(flags(page)).toHaveCount(2);
   await tools(page).getByRole("button", { name: "次へ" }).click();
   await expect(flag(page, "12 月の締め")).toBeVisible();
@@ -117,10 +125,12 @@ test("K1496-UI-006 節目が 0 件の会社：旗は 0・棒はそのまま", as
   await expect(flags(page)).toHaveCount(0);
 });
 
-test("K1496-UI-007 スマホの幅（375）：ガントを出さないので、節目の口も読まない", async ({ page }) => {
-  const k = await setup(page, { width: 375 });
+test("K1496-UI-007 スマホの幅（375）：ガントを出さず案内だけ・旗は 0・棒と期限なしの口は呼ばない", async ({ page }) => {
+  const { m } = await setup(page, { width: 375 });
   await expect(page.getByText("スマホではガントを出しません。カレンダーか一覧で見てください")).toBeVisible();
-  expect(k.reads).toBe(0);
+  await expectArrived(page, (u) => u.searchParams.get("view") === "gantt");
+  await expect(flags(page)).toHaveCount(0);
+  await expect.poll(() => m.listCalls.length).toBe(0);
 });
 
 test("K1496-UI-008 旗の行は棒の後ろに期日の順（今日の打合せ → 11 月の締め）で並ぶ", async ({ page }) => {
@@ -131,3 +141,54 @@ test("K1496-UI-008 旗の行は棒の後ろに期日の順（今日の打合せ 
   const flagY = (await flags(page).first().boundingBox())?.y ?? 0;
   expect(flagY).toBeGreaterThan(barY);
 });
+
+test("K1496-UI-009 棒も期限なしも 0 件の最初の画面：節目が期間の中に 2 つあっても、前のとおり空の案内（「ガントに出すチケットがありません」）で旗は 0", async ({
+  page,
+}) => {
+  await setup(page, { bars: [] });
+  await expect(page.getByText("ガントに出すチケットがありません")).toBeVisible();
+  await expect(flags(page)).toHaveCount(0);
+});
+
+const FLAG_PAIRS = [
+  {
+    name: "flag",
+    role: "flag",
+    canvas: ".k-f7-gantt-flag",
+    app: ".k-f7-gantt-flag",
+    props: ["font-size", "color", "texts"],
+  },
+];
+for (const w of [768, 1440] as const) {
+  test(`K1496-UI-010 gantt-milestones 幅 ${w}：週の目盛り・帯で「作業中」に絞っても旗が残る形（旗の字・色・名前）が下絵と同じ（matchMock の bad が 0）`, async ({
+    browser,
+  }) => {
+    const { bad } = await matchMock(
+      browser,
+      "gantt-milestones",
+      w,
+      async (page) => {
+        await setup(page, {
+          width: w,
+          ms: [
+            { id: MS_NOV, name: "保守更新", due_on: "2026-11-15", description: null, position: 10, ticket_count: null },
+            {
+              id: MS_OCT,
+              name: "11月 締め",
+              due_on: "2026-11-30",
+              description: null,
+              position: 20,
+              ticket_count: null,
+            },
+          ],
+        });
+        await expect(bar(page, "EG-126")).toBeVisible();
+        await tools(page).getByRole("group", { name: "目盛り" }).getByRole("button", { name: "週" }).click();
+        await stageChip(page, "作業中").click();
+        await expect(flags(page)).toHaveCount(2);
+      },
+      { pairs: FLAG_PAIRS, base: "/dev/mock/v104-controls", blur: true },
+    );
+    expect(bad, bad.join("\n")).toEqual([]);
+  });
+}

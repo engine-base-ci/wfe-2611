@@ -2,7 +2,7 @@
 // v1.0.4 の検索条件の帯の下絵（D2・R1・R8）。一覧・カレンダー・ガントの 3 つの見え方の上に、同じ帯（FilterBar）を置く。
 //   見え方の中身は段 8 の下絵の見本（../f7/states/overview.tsx）をそのまま使う
 import { useState } from "react";
-import { ScopeHead, ViewTabs, type ViewKey } from "@/features/F7/overview/views";
+import { OverviewPanels, ScopeHead, ViewTabs, type ViewKey } from "@/features/F7/overview/views";
 import { CalendarGrid, NoDateTray } from "@/features/F7/calendar/views";
 import { GanttChart } from "@/features/F7/gantt/views";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
@@ -17,6 +17,7 @@ import {
   GANTT_RANGE,
   GANTT_ROWS,
   MINE_ROWS,
+  OVERVIEW,
   TODAY,
 } from "../f7/states/overview";
 import { Frame } from "../f4/frame";
@@ -24,6 +25,7 @@ import { FILTER_CHOICES, FILTER_EMPTY } from "./data";
 
 const BASE = "/dev/mock/v104-controls";
 const HREFS: Partial<Record<ViewKey, string>> = {
+  overview: `${BASE}/overview-milestones`,
   list: `${BASE}/list-filter`,
   calendar: `${BASE}/calendar-filter`,
   gantt: `${BASE}/gantt-filter`,
@@ -31,9 +33,11 @@ const HREFS: Partial<Record<ViewKey, string>> = {
 
 export interface ViewMockProps {
   theme: Theme;
-  view: "list" | "calendar" | "gantt";
+  view: "list" | "calendar" | "gantt" | "overview";
   open?: FilterOpen;
   value?: Partial<FilterValue>;
+  /** ガントの目盛り（無ければ日） */
+  ganttScale?: "day" | "week" | "month";
   /** 読んでいる間（前の並びを薄く出したまま） */
   stale?: boolean;
 }
@@ -44,9 +48,23 @@ const ROWS = MINE_ROWS.slice(0, 8).map((r) =>
   r.assignee ? { ...r, assignee: { ...r.assignee, id: WHO_ID[r.assignee.display_name] ?? r.assignee.id } } : r,
 );
 
-const WHERE = { list: "一覧", calendar: "カレンダー", gantt: "ガント" } as const;
+/** 帯で絞ったガントの行：節目（会社の節目の旗）は絞っても残す。状態の札で絞ると、その状態の行と親だけ */
+function ganttRows(v: FilterValue) {
+  if (v.stage === "すべて" || v.stage === "完了以外") return GANTT_ROWS;
+  return GANTT_ROWS.filter((r) => r.kind === "milestone" || r.kind === "parent" || r.stage === v.stage);
+}
 
-export function ViewMock({ theme, view, open = null, value = {}, stale = false }: ViewMockProps) {
+const WHERE = { list: "一覧", calendar: "カレンダー", gantt: "ガント", overview: "概要" } as const;
+
+/** 概要の節目の進み（期日の早い順。全部完了なら「MM/DD 終了」） */
+const OVERVIEW_MILESTONES = [
+  { name: "11 月の締め", percent: 100, end: "11/30 終了", done: true },
+  { name: "12 月の締め", percent: 62, end: "12/25 まで ・ 残り 13 件" },
+  { name: "保守契約の更新", percent: 40, end: "01/15 まで ・ 残り 9 件" },
+  { name: "新年度の準備", percent: 0, end: "03/31 まで ・ 残り 4 件" },
+];
+
+export function ViewMock({ theme, view, open = null, value = {}, stale = false, ganttScale = "day" }: ViewMockProps) {
   const [v, setV] = useState<FilterValue>({ ...FILTER_EMPTY, ...value });
   const crumbs = [{ label: "営業", href: "#" }, { label: WHERE[view] }];
   return (
@@ -60,12 +78,16 @@ export function ViewMock({ theme, view, open = null, value = {}, stale = false }
         />
         <div className="k-list-body">
           <section className="k-list-main" aria-label={WHERE[view]}>
-            <FilterBar where={WHERE[view]} value={v} choices={FILTER_CHOICES} onChange={setV} open={open} />
+            {view === "overview" ? null : (
+              <FilterBar where={WHERE[view]} value={v} choices={FILTER_CHOICES} onChange={setV} open={open} />
+            )}
             <div
               className={view === "list" ? "k-list-panel" : undefined}
               {...(stale ? { "data-stale": "", "aria-busy": true } : {})}
             >
-              {view === "list" ? (
+              {view === "overview" ? (
+                <OverviewPanels {...OVERVIEW} milestones={OVERVIEW_MILESTONES} />
+              ) : view === "list" ? (
                 <ListTable
                   rows={ROWS}
                   columns={COLUMNS.visible}
@@ -85,8 +107,8 @@ export function ViewMock({ theme, view, open = null, value = {}, stale = false }
                 />
               ) : (
                 <GanttChart
-                  rows={GANTT_ROWS}
-                  scale="day"
+                  rows={ganttRows(v)}
+                  scale={ganttScale}
                   range={GANTT_RANGE}
                   today={TODAY}
                   groupBy="親子"

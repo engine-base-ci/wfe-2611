@@ -8,11 +8,11 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { SALES, mockMine } from "./f7-list-mock";
 import { open, overflowX } from "./list-mock";
+import { MS_DEC, MS_JAN, mockMilestones } from "./milestone-list-mock";
+import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
-const MS_DEC = "0193c5a0-0000-7000-8000-00000000e101";
-const MS_JAN = "0193c5a0-0000-7000-8000-00000000e102";
 const NOW = "2026-11-02T10:00:00+09:00";
 const PATH = `/tickets?view=overview&scope=${SALES}`;
 const box = (p: Page) => p.getByRole("region", { name: "節目", exact: true });
@@ -66,6 +66,8 @@ test("K1497-UI-003 名前のつなぎ先は一覧をその節目で絞った道�
   page,
 }) => {
   await setup(page, [ms(MS_DEC, "12 月の締め", "2026-12-25", 3, 1)]);
+  // 移った先の一覧の帯は節目のマスタを読み、マスタに無い id を外す（K-1495）。在る節目として残ることを見るため、マスタの答えを置く
+  const k = await mockMilestones(page);
   const link = box(page).getByRole("link", { name: "12 月の締め" });
   const u = new URL((await link.getAttribute("href")) ?? "", "http://x");
   expect(u.pathname).toBe("/tickets");
@@ -75,6 +77,8 @@ test("K1497-UI-003 名前のつなぎ先は一覧をその節目で絞った道�
     page,
     (v) => v.searchParams.get("view") === "all" && v.searchParams.get("milestone_id") === MS_DEC,
   );
+  await expect.poll(() => k.reads).toBeGreaterThan(0);
+  await expectArrived(page, (v) => v.searchParams.get("milestone_id") === MS_DEC);
 });
 
 test("K1497-UI-004 節目が 0 件（milestones が空）：前のとおり「節目はまだありません」", async ({ page }) => {
@@ -101,5 +105,62 @@ for (const w of [320, 375, 768]) {
     await setup(page, [ms(MS_DEC, "あ".repeat(40), "2026-12-25", 3, 1)], w);
     await expect(box(page).locator("li")).toHaveCount(1);
     expect(await overflowX(page)).toBe(0);
+  });
+}
+
+const OV_PAIRS = [
+  {
+    name: "ms-name",
+    role: "ms-name",
+    canvas: "#k-f7-overview-milestones .k-f7-overview-milestone-head a",
+    app: "#k-f7-overview-milestones .k-f7-overview-milestone-head a",
+    props: ["font-size", "color", "texts"],
+  },
+  {
+    name: "ms-percent",
+    role: "ms-percent",
+    canvas: "#k-f7-overview-milestones .k-f7-overview-milestone-head .k-list-dim",
+    app: "#k-f7-overview-milestones .k-f7-overview-milestone-head .k-list-dim",
+    props: ["font-size", "color", "texts"],
+  },
+  {
+    name: "ms-meter",
+    role: "ms-meter",
+    canvas: "#k-f7-overview-milestones .k-f7-overview-meter",
+    app: "#k-f7-overview-milestones .k-f7-overview-meter",
+    props: ["height", "background-color"],
+  },
+  {
+    name: "ms-end",
+    role: "ms-end",
+    canvas: "#k-f7-overview-milestones li > .k-list-dim",
+    app: "#k-f7-overview-milestones li > .k-list-dim",
+    props: ["font-size", "color", "texts"],
+  },
+];
+for (const w of MATCH_WIDTHS) {
+  test(`K1497-UI-007 overview-milestones 幅 ${w}：節目の枠（名前・N% 完了・メーター・期日と残り・終了）が下絵と同じ（matchMock の bad が 0）`, async ({
+    browser,
+  }) => {
+    const { bad } = await matchMock(
+      browser,
+      "overview-milestones",
+      w,
+      async (page) => {
+        await setup(
+          page,
+          [
+            ms(MS_DEC, "11 月の締め", "2026-11-30", 8, 8),
+            ms(MS_JAN, "12 月の締め", "2026-12-25", 35, 22),
+            ms("0193c5a0-0000-7000-8000-00000000e004", "保守契約の更新", "2027-01-15", 15, 6),
+            ms("0193c5a0-0000-7000-8000-00000000e005", "新年度の準備", "2027-03-31", 4, 0),
+          ],
+          w,
+        );
+        await expect(box(page).locator("li")).toHaveCount(4);
+      },
+      { pairs: OV_PAIRS, base: "/dev/mock/v104-controls", blur: true },
+    );
+    expect(bad, bad.join("\n")).toEqual([]);
   });
 }

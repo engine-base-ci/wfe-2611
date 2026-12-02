@@ -53,13 +53,13 @@ export const GROUP_OPTIONS: KOption[] = [
   { value: "jd", label: "受託開発（JD）", look: { kind: "plain", name: "受託開発", sub: "JD" } },
 ];
 
-// 帯の選ぶ物（K-1446）。優先度は会社のマスタの既定の 3 段（K-1422）。節目は列がまだ無い（D-151.10）ので本番と同じく選ぶ物が無い＝押せない形
+// 帯の選ぶ物（K-1446）。優先度は会社のマスタの既定の 3 段（K-1422）。節目は節目のマスタの見本の 3 つ（K-1495・D-128.212）
 export const FILTER_CHOICES: FilterChoices = {
   me: ME,
   people: PEOPLE,
   kinds: KIND_NAMES.map((n) => ({ id: n, name: n })),
   priorities: PRIORITY_OPTIONS.map((o) => ({ key: o.value, name: o.label })),
-  milestones: [],
+  milestones: MILESTONES,
 };
 export const FILTER_EMPTY: FilterValue = {
   stage: "すべて",
