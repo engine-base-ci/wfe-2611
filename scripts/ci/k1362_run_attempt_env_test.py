@@ -53,6 +53,8 @@ class RunAttemptEnvTest(unittest.TestCase):
 
     def test_K1362_CI_003_k1304_ci_004_green_on_rerun_attempt(self) -> None:
         """K1362-CI-003 親の環境が流し直しの回（GITHUB_RUN_ID=4242・GITHUB_RUN_ATTEMPT=2）でも K1304-CI-004 が緑（取り台の印は試験が固めた 9-1-）"""
+        pw = pathlib.Path(os.environ.get("K1304_PW") or ROOT / "apps/web/node_modules/.bin/playwright")   # k1304 の PW と同じ置き場
+        self.assertTrue(pw.exists(), f"Playwright が入っていない（{pw}。CI の組は pnpm install で入る）")
         env = {**os.environ, "GITHUB_RUN_ID": "4242", "GITHUB_RUN_ATTEMPT": "2"}
         r = subprocess.run([sys.executable, "-m", "unittest", "-q",
                             "k1304_web_shards_test.Pull.test_K1304_CI_004_pull_parts_take_files_one_by_one"],

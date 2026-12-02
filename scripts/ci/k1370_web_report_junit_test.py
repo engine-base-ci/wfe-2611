@@ -73,7 +73,7 @@ class Report(unittest.TestCase):
         try:
             with mock.patch.object(web_pull, "PW", k1304.pw_cmd()), contextlib.redirect_stdout(io.StringIO()):
                 cls.items, cls.h, _ = web_pull.make_queue(True, [], [], cls.env)
-                web_pull.pull("pull-1", cls.items, cls.h, {**cls.env, "GITHUB_RUN_ID": "9"})
+                web_pull.pull("pull-1", cls.items, cls.h, {**cls.env, "GITHUB_RUN_ID": "9", "GITHUB_RUN_ATTEMPT": "1"})
         finally:
             os.chdir(old)
 
@@ -100,7 +100,7 @@ class Report(unittest.TestCase):
         os.chdir(d)
         try:
             with mock.patch.object(web_pull, "PW", k1304.pw_cmd()), \
-                    mock.patch.dict(os.environ, {**self.env, "GITHUB_RUN_ID": "9", "CI_FULL": "true",
+                    mock.patch.dict(os.environ, {**self.env, "GITHUB_RUN_ID": "9", "GITHUB_RUN_ATTEMPT": "1", "CI_FULL": "true",
                                                  "PLAYWRIGHT_JUNIT_OUTPUT_NAME": str(d / "junit/web.xml")}, clear=True), \
                     mock.patch.object(web_run, "run_all", return_value=0) as ra, contextlib.redirect_stdout(out):
                 rc = web_run.report(True, [], {})
