@@ -24,6 +24,7 @@ import { err, msg, overflowX, WIDTHS_ALL } from "./room-mock";
 import { at, msgOf } from "./talk-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const titleBox = (p: Page) => p.getByRole("textbox", { name: /^題名/ });
@@ -203,7 +204,7 @@ test("K767-UI-007 言う口の断り：503 は「答えを返せませんでし�
   t.on.say = () => err(409, "E-TALK-060");
   await chatSend(page).click();
   await expect(chatSide(page).locator(".k-room-pc")).toContainText("PC がまだつながっていません");
-  await expect(chatBox(page)).toBeDisabled();
+  await expectDisabled(chatBox(page));
   await expect(titleBox(page)).toHaveValue("来週の定例の議事録をまとめる");
 });
 
@@ -239,10 +240,10 @@ test("K767-UI-009 PC がまだ：pc が none なら「PC をつなぐと、AI �
     .poll(async () => (await chatSide(page).locator(".k-room-empty h2").textContent())?.replace(/⁠/g, ""))
     .toBe("PC をつなぐと、AI と話して作れます");
   await expect(chatSide(page)).toContainText("それまでは、左の欄に自分で書いて作れます");
-  await expect(
+  await expectDisabled(
     chatSide(page).getByRole("list", { name: "話しかける例", exact: true }).getByRole("button").first(),
-  ).toBeDisabled();
-  await expect(chatBox(page)).toBeDisabled();
+  );
+  await expectDisabled(chatBox(page));
   await titleBox(page).fill("自分で書く");
   await expect(titleBox(page)).toHaveValue("自分で書く");
 });
@@ -358,7 +359,7 @@ test("K767-UI-022 言う口の 403（作る権限を外された直後・D-153.3
   await chatBox(page).fill(CT_SAY);
   await chatSend(page).click();
   await expect(chatSide(page)).toContainText(msg("E-TALK-062"));
-  await expect(chatBox(page)).toBeDisabled();
+  await expectDisabled(chatBox(page));
   await titleBox(page).fill("自分で書く");
   await expect(titleBox(page)).toHaveValue("自分で書く");
 });

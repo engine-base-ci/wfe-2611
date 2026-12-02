@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { BUILT_ROUTES } from "../../lib/built-routes";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -391,7 +392,7 @@ test("K801-UI-008 ワークスペースを消す小窓（st-delete）：「先�
   const d = page.getByRole("dialog", { name: "ワークスペースを消す", exact: true });
   await expect(d).toBeVisible();
   await expect(d.getByText(/書き出/)).toHaveCount(0);
-  await expect(d.getByRole("button", { name: "本人確認して消す手続きをする", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "本人確認して消す手続きをする", exact: true }));
   await openState(page, "st-delete-ready", 1440);
   await expect(
     page.getByRole("dialog").getByRole("button", { name: "本人確認して消す手続きをする", exact: true }),

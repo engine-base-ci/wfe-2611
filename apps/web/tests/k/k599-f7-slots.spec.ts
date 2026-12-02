@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi, openTicket, runView, ticketOf, withBand, type Band } from "../features/F5/approve-complete.harness";
 import { items, mockList, open } from "./list-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -212,7 +213,7 @@ test("K599-UI-001 外枠（/tickets・幅 1440）は区画が本物になるま�
   await expect(bell).toHaveCount(1);
   await expect(search).toHaveCount(1);
   if (!ready("notice/notice-slot")) await expect(bell).toHaveAttribute("aria-disabled", "true");
-  if (!ready("search/search-slot")) await expect(search).toBeDisabled();
+  if (!ready("search/search-slot")) await expectDisabled(search);
   expect(hits, hits.join("\n")).toEqual([]);
 });
 

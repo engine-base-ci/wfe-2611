@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -181,11 +182,11 @@ test("K316-UI-005 ロック中（429・E-AUTH-002・retry_after_sec 900）：新
   await open(page);
   await signIn(page);
   await expect(alertBox(page)).toHaveText(MSG.lock);
-  await expect(nextBtn(page)).toBeDisabled();
+  await expectDisabled(nextBtn(page));
   await pass(page).press("Enter");
   await expect.poll(() => m.signIns.length).toBe(1);
   await page.clock.runFor(899_000);
-  await expect(nextBtn(page)).toBeDisabled();
+  await expectDisabled(nextBtn(page));
   await page.clock.runFor(2_000);
   await expect(nextBtn(page)).toBeEnabled();
   await expect(alertBox(page)).toHaveCount(0);
@@ -200,7 +201,7 @@ test("K316-UI-006 送りすぎ（429・回数の守り・retry_after_sec 42）�
   await open(page);
   await signIn(page);
   await expect(alertBox(page)).toHaveText("送りすぎです。42秒たってから、もう一度お試しください");
-  await expect(nextBtn(page)).toBeDisabled();
+  await expectDisabled(nextBtn(page));
   await page.clock.runFor(43_000);
   await expect(nextBtn(page)).toBeEnabled();
   await expect.poll(() => m.signIns).toHaveLength(1);
@@ -232,7 +233,7 @@ test("K316-UI-008 確認のコードを 5 回違えて止め（429・E-AUTH-014�
   await toCode(page);
   await typeCode(page, "111111");
   await expect(alertBox(page)).toHaveText(MSG.codeLock);
-  await expect(enter(page)).toBeDisabled();
+  await expectDisabled(enter(page));
   await typeCode(page, "222222");
   await expect.poll(() => m.verifies.length).toBe(1);
 });

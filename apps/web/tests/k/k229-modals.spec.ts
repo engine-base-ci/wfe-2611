@@ -30,6 +30,7 @@ import {
 import { approveDialog, approveVia, confirmApprove, confirmButton, seenBox } from "./approve-modal";
 import { LINE, ROOT, WHITE, WIDTHS, box, cssOf, fidelityCompareTests, fidelityConfigTest, overflowX } from "./kit";
 import { controlsOf } from "../_lib/row";
+import { expectDisabled } from "../_lib/hydrated";
 
 const NAVY = "rgb(34, 52, 92)";
 const INK = "rgb(19, 27, 39)";
@@ -119,7 +120,7 @@ test("K229-UI-004 「成果物を目で見た」：印を付けるまで「承�
   await openTicketSettled(page);
   await sendBtn(page).click();
   await expect(seenBox(page)).not.toBeChecked();
-  await expect(confirmButton(page)).toBeDisabled();
+  await expectDisabled(confirmButton(page));
   await confirmButton(page).dispatchEvent("click");
   expect(m.approves).toHaveLength(0);
   await seenBox(page).check();
@@ -173,10 +174,10 @@ test("K229-UI-008 2 回押し：答えを待つ間は小窓の主ボタンと帯
   await seenBox(page).check();
   await confirmButton(page).click();
   await expect.poll(() => m.approves.length).toBe(1);
-  await expect(confirmButton(page)).toBeDisabled();
+  await expectDisabled(confirmButton(page));
   await confirmButton(page).dispatchEvent("click");
   // 帯は小窓の外で読み上げの木から外れる（modal）ので、CSS で探して押せないことを見る
-  await expect(page.locator('section[aria-label="承認と実行"] button', { hasText: "承認して送る" })).toBeDisabled();
+  await expectDisabled(page.locator('section[aria-label="承認と実行"] button', { hasText: "承認して送る" }));
   m.on.ticket = runningAfter;
   release();
   await expect(approveDialog(page)).toHaveCount(0);
@@ -448,7 +449,7 @@ test("K229-UI-028 答えを待つ間：小窓の「やめる」は押せず、Es
   await seenBox(page).check();
   await confirmButton(page).click();
   await expect.poll(() => m.approves.length).toBe(1);
-  await expect(approveDialog(page).getByRole("button", { name: "やめる" })).toBeDisabled();
+  await expectDisabled(approveDialog(page).getByRole("button", { name: "やめる" }));
   await page.keyboard.press("Escape");
   await expect(approveDialog(page)).toBeVisible();
   m.on.ticket = runningAfter;
@@ -467,7 +468,7 @@ test("K229-UI-029 目で見たに印を付けて「やめる」で閉じ、開�
   await approveDialog(page).getByRole("button", { name: "やめる" }).click();
   await sendBtn(page).click();
   await expect(seenBox(page)).not.toBeChecked();
-  await expect(confirmButton(page)).toBeDisabled();
+  await expectDisabled(confirmButton(page));
   expect(m.approves).toHaveLength(0);
 });
 

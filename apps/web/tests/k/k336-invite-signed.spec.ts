@@ -15,6 +15,7 @@ import { API, PW, admin, loginAs, sha256, signupViaApi } from "../_lib/api";
 import { ownIp } from "../_lib/newcomer";
 import { K336_EXPIRED_SESSION_TOKEN } from "../../test/_fake/secrets";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 type Owner = Awaited<ReturnType<typeof signupViaApi>>;
@@ -481,7 +482,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       await open(page, inv.token);
       const button = page.getByRole("button", { name });
       await button.dblclick();
-      await expect(button).toBeDisabled();
+      await expectDisabled(button);
       await expect.poll(() => calls[key]).toBe(1);
       release();
       await expect(page.getByRole("alert").filter({ hasText: DOWN_AGAIN })).toBeVisible();

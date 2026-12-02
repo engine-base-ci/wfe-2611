@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { ID, WS_NAME, err, mockApi, ok, openAt, passStepUp, stepDlg, toast, type Api } from "./f10-kit";
+import { expectDisabled } from "../_lib/hydrated";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const ERRORS = (
@@ -105,7 +106,7 @@ test.describe("K-1318 メンバーの画面の本人確認の取り直し", () =
     await go(page, mk);
     await expect(stepDlg(page)).toContainText("確かめ方を読んでいます");
     await expect(stepDlg(page).getByLabel("パスワード", { exact: true })).toHaveCount(0);
-    await expect(stepDlg(page).getByRole("button", { name: "確かめる", exact: true })).toBeDisabled();
+    await expectDisabled(stepDlg(page).getByRole("button", { name: "確かめる", exact: true }));
     release();
     await expect(stepDlg(page).getByLabel("パスワード", { exact: true })).toBeVisible();
     await expect(stepDlg(page).getByRole("button", { name: "確かめる", exact: true })).toBeEnabled();

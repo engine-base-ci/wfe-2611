@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { admin, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
-
+import { expectDisabled } from "../_lib/hydrated";
 let bridge: AgentBridge | null = null;
 test.afterEach(() => {
   bridge?.stop();
@@ -513,7 +513,7 @@ test("USH-08-005 USH-08-006 USH-08-013 Shift+Enter は改行、変換を確定�
   await expect(page.locator(".ccount")).toContainText("残り 1,000 字");
   await box(page).fill("字".repeat(20_100));
   await expect(page.locator(".ccount")).toContainText("100 字多い");
-  await expect(page.locator("[data-send]")).toBeDisabled();
+  await expectDisabled(page.locator("[data-send]"));
 });
 
 test("USH-08-009 文脈はチップで見え、外すと自分のAI に渡らない。よく頼むことは押すとそのまま送る。引用して続ける・直して送り直す（新しい会話）・タスクにする", async ({

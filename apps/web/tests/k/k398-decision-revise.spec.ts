@@ -27,6 +27,7 @@ import {
 } from "./decisions-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { SUZU_W, TAKA_W, change, deleted, meta, post as postItem, system, type TimelineItem } from "./thread-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -541,7 +542,7 @@ test("K398-UI-014 答えを止めたまま「決定にする」「改める」�
   const send = fromDialog(page).getByRole("button", { name: "決定にする" });
   await send.click();
   await send.click({ force: true });
-  await expect(send).toBeDisabled();
+  await expectDisabled(send);
   open();
   await expect(fromDialog(page)).toHaveCount(0);
   await expect.poll(() => d.posts).toHaveLength(1);
@@ -554,7 +555,7 @@ test("K398-UI-014 答えを止めたまま「決定にする」「改める」�
   const rev = reviseDialog(page).getByRole("button", { name: "改める" });
   await rev.click();
   await rev.click({ force: true });
-  await expect(rev).toBeDisabled();
+  await expectDisabled(rev);
   open();
   await expect(reviseDialog(page)).toHaveCount(0);
   // 取り消す

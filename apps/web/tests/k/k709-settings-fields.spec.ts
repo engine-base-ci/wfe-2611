@@ -21,6 +21,7 @@ import {
   uid,
   type SMock,
 } from "./settings-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
@@ -254,13 +255,13 @@ test("K709-UI-010 何も変えていないと「保存する」は押せない�
   page,
 }) => {
   const mk = await open(page);
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
   await save(page).click({ force: true });
   expect(mk.count("updateField")).toBe(0);
   await required(page, "請求額").check();
   await expect(save(page)).toBeEnabled();
   await required(page, "請求額").uncheck();
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
 });
 
 test("K709-UI-011 入力の確かめ（JS が先に働く・口を呼ばない）：名前が空 →「名前を入れてください」・41 字・選ぶ物の欄の下に「同じ名前の選ぶ物があります」「選ぶ物の名前を入れてください」「選ぶ物を 1 つ以上入れてください」・種別の欄の下に「出す種別を 1 つ以上選んでください」。直すと消える", async ({
@@ -300,7 +301,7 @@ test("K709-UI-012 値が入っている項目（PJコード）は型の欄が押
   page,
 }) => {
   const mk = await open(page, F_PJ, "PJコード");
-  await expect(typeSel(page, "PJコード")).toBeDisabled();
+  await expectDisabled(typeSel(page, "PJコード"));
   await expect(page.locator(FORM("PJコード"))).toContainText("値が入っている項目は、型を変えられません");
   await page.goto(`${PATH}?tab=fields&id=${F_AMOUNT}`);
   await expect(page.locator(FORM("請求額"))).toBeVisible();
@@ -392,7 +393,7 @@ test("K709-UI-016 二度押し：答えを待つ間「保存する」は押せ�
   await nameBox(page, "請求額").fill("請求の額");
   const release = mk.hold("updateField");
   await save(page).click();
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
   await save(page).click({ force: true });
   release();
   await expect(page.locator(".k-toast")).toContainText("保存しました");

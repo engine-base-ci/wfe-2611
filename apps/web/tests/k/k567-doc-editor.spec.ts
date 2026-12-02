@@ -11,6 +11,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { matchMock } from "./stage2-match";
+import { hydrated } from "../_lib/hydrated";
 
 type Node = {
   type: string;
@@ -65,8 +66,10 @@ async function open(page: Page, doc: string, width = 1440) {
 const body = (page: Page) => page.getByRole("textbox", { name: "本文", exact: true });
 const tool = (page: Page, name: ToolName) =>
   page.getByRole("toolbar", { name: "本文の道具", exact: true }).getByRole("button", { name, exact: true });
-const isOff = async (l: ReturnType<typeof tool>) =>
-  (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+const isOff = async (l: ReturnType<typeof tool>) => {
+  await hydrated(l.page());
+  return (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+};
 const outDoc = async (page: Page): Promise<Node> => JSON.parse(await page.getByTestId("doc-json").innerText()) as Node;
 const outText = (page: Page) => page.getByTestId("doc-text").innerText();
 

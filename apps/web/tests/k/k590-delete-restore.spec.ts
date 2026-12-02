@@ -40,6 +40,7 @@ import {
 import { ROOT, countWrites, overflowX } from "./kit";
 import { table } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
@@ -508,7 +509,7 @@ test("K590-UI-021 二度押し：答えを止めた間に「消す」を押す�
   const release = d.hold();
   await goBtn(page).click();
   await expect.poll(() => d.deletes.length).toBe(1);
-  await expect(goBtn(page)).toBeDisabled();
+  await expectDisabled(goBtn(page));
   await goBtn(page).click({ force: true });
   await page.keyboard.press("Escape");
   await expect(dlg(page)).toBeVisible();

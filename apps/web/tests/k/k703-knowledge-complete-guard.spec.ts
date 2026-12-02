@@ -26,6 +26,7 @@ import {
   uid,
   type KRow,
 } from "./knowledge-guard-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -332,7 +333,7 @@ test("K703-UI-016 「完了にする」の二度押し（確認項目の答え�
   const release = g.hold();
   await completeBtn(page).click();
   // 答えを待つ間は「完了にする」を押せない形（K-572 のまま）：二度目を押す代わりに、押せない形であることを確かめる
-  await expect(completeBtn(page)).toBeDisabled();
+  await expectDisabled(completeBtn(page));
   release();
   await expect(dialog(page).getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
   await expect(dialog(page)).toHaveCount(1);

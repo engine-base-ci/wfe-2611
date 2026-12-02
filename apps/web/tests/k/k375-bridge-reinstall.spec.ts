@@ -14,6 +14,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K375_WEB_TOKEN } from "../../test/_fake/secrets";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -246,8 +247,8 @@ test("K375-UI-009 2 回押し：答えを待つ間（口を止めている）は
   await open(page);
   await btn(page, "mac").click();
   await expect.poll(() => m.downloads.length).toBe(1);
-  await expect(btn(page, "mac")).toBeDisabled();
-  await expect(btn(page, "win")).toBeDisabled();
+  await expectDisabled(btn(page, "mac"));
+  await expectDisabled(btn(page, "win"));
   await btn(page, "win").click({ force: true });
   m.hold.release();
   await expect(part(page).getByRole("status").filter({ hasText: TAKEN })).toBeVisible();

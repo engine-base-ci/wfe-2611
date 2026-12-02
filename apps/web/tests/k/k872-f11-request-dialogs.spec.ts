@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -177,7 +178,7 @@ test("K872-UI-008 チケットを作る・誤りと途中（rq-create-bad・rq-s
   await expect(page.getByText("担当の人を選んでください", { exact: true })).toBeVisible();
   await expect(page.getByText("期限を入れてください", { exact: true })).toBeVisible();
   await openState(page, "rq-saving", 1440);
-  await expect(page.getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "やめる", exact: true }));
   await openState(page, "rq-accept-failed", 1440);
   await expect(page.getByText("チケットを作れませんでした", { exact: true })).toBeVisible();
 });

@@ -51,6 +51,7 @@ import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc, teammate } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
 import { approveDialog, confirmApprove } from "../k/approve-modal";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
@@ -469,8 +470,8 @@ test("K770-M1-03 PC がまだ：PC をつなぐまで作る画面では話せず
       .filter({ hasText: loose(MSG.noPc) }),
   ).toBeVisible();
   await expect(chat(page).getByRole("heading", { level: 2 })).toHaveText(loose("PC をつなぐと、AI と話して作れます"));
-  await expect(sayBox(page), "書く欄は止まっている").toBeDisabled();
-  await expect(sendBtn(page)).toBeDisabled();
+  await expectDisabled(sayBox(page), "書く欄は止まっている");
+  await expectDisabled(sendBtn(page));
   // 左の欄に自分で書いて作る：会話は始まらず、移しの口も呼ばれない
   const adopts = countRequests(page, "POST", ADOPT_RE);
   const t = await fillAndCreate(page, me, `自分で書いた 段6M1 ${tagOf("m1-03")}`, {

@@ -27,6 +27,7 @@ import {
   views,
 } from "./list-mock";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled as expectHydratedDisabled } from "../_lib/hydrated";
 
 const PATHS = ["/tickets?view=all", `/tickets?scope=${SALES}`] as const;
 const side = (page: Page) => page.getByRole("complementary", { name: "チケットの詳細" });
@@ -193,7 +194,7 @@ for (const path of PATHS) {
     const picks = table(page).getByRole("checkbox");
     await expect.poll(() => picks.count()).toBeGreaterThan(0);
     for (const c of await picks.all()) {
-      await expect(c).toBeDisabled();
+      await expectHydratedDisabled(c);
       await expect(c).not.toBeChecked();
     }
   });
@@ -368,7 +369,7 @@ for (const path of PATHS) {
     await tools.getByRole("button", { name: "表示設定" }).click();
     const cols = page.getByRole("dialog", { name: "一覧の見え方" }).getByRole("group", { name: "表に出す列" });
     for (const name of ["番号", "題名"])
-      await expect(cols.getByRole("checkbox", { name, exact: true }), name).toBeDisabled();
+      await expectHydratedDisabled(cols.getByRole("checkbox", { name, exact: true }), name);
     await cols.getByRole("checkbox", { name: "期限", exact: true }).uncheck();
     await cols.getByRole("checkbox", { name: "更新", exact: true }).uncheck();
     const left = COLUMNS.filter((c) => c !== "期限" && c !== "更新");

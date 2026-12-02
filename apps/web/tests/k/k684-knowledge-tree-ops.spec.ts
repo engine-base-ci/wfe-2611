@@ -26,6 +26,7 @@ import {
   uid,
   type KMock,
 } from "./knowledge-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const TREE = 'aside[aria-label="ナレッジの木"]';
@@ -317,7 +318,7 @@ test("K684-UI-009 二度押し：足す口の答えを止めた間に「書き�
   const release = mk.hold("createPage");
   const go = dlg.getByRole("button", { name: "書き始める", exact: true });
   await go.click();
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   await expect.poll(() => mk.count("createPage")).toBe(1);
   release();
@@ -453,7 +454,7 @@ test("K684-UI-016 動かす：今の場所と同じ先は「動かす」が押�
   await openAt(page, P_INVOICE);
   await pickMore(page, "別のフォルダへ動かす");
   const dlg = dlgOf(page, "別のフォルダへ動かす");
-  await expect(dlg.getByRole("button", { name: "動かす", exact: true })).toBeDisabled();
+  await expectDisabled(dlg.getByRole("button", { name: "動かす", exact: true }));
   await dlg.getByRole("combobox", { name: "動かす先", exact: true }).click();
   // 今の場所の選択肢には印 ✓ が中に出る（Base UI の ItemIndicator）ので、字は終わりで見る
   await expect(page.getByRole("option")).toHaveText([/（会社の棚の直下）$/, /経理$/, /お客さま対応$/]);

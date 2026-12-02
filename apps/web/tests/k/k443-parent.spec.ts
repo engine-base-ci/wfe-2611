@@ -26,6 +26,7 @@ import {
   type DetailOptions,
   type ListState,
 } from "./parent-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -125,7 +126,7 @@ test("K443-UI-001 入口：作る面の「親チケットを決める」は見�
   await expect(dlg(page)).toContainText("この子の親になるチケットを選びます");
   await expect(search(page)).toHaveValue("");
   await expect(cancel(page)).toBeEnabled();
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   await expect(dlg(page).getByRole("radio")).toHaveCount(0);
   expect(l.calls).toEqual([]);
   // 項目の表の「親」の行の入口も、同じ小窓（空の探す欄）を開く
@@ -180,7 +181,7 @@ test("K443-UI-004 対象の状態：合うチケットが無いと案内の文�
     "「請求書 12月」に合うチケットがありません。番号か題名の一部で探してください。親を決めずに作ることもできます",
   );
   await expect(dlg(page).getByRole("radio")).toHaveCount(0);
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   await cancel(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(chip(page)).toHaveCount(0);
@@ -196,12 +197,12 @@ test("K443-UI-005 守り：3 段目のチケットは選べない（押せない
   await createWith(page);
   await openDlg(page, "請求");
   const deep = pick(page, /EG-141/);
-  await expect(deep).toBeDisabled(); // 親を選ぶカードは共通の部品 Radio（K-1310）：押せない候補はネイティブの disabled
+  await expectDisabled(deep); // 親を選ぶカードは共通の部品 Radio（K-1310）：押せない候補はネイティブの disabled
   await expect(deep.locator("xpath=ancestor::label[1]")).toContainText("3 段目のチケットの下には作れません"); // 字はカードの label（丸の input は字を持たない）
   await expect(pick(page, /EG-131/).locator("xpath=ancestor::label[1]")).toContainText("2 段目");
   await deep.click({ force: true });
   await expect(deep).not.toBeChecked();
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   await pick(page, /EG-131/).click();
   await expect(pick(page, /EG-131/)).toBeChecked();
   await expect(dlg(page)).toContainText(NOTE("12/10（木）"));
@@ -297,7 +298,7 @@ test("K443-UI-010 失敗：候補を読む口が落ちると小窓の中に「�
   await openDlg(page, "保守");
   await expect(dlg(page).getByText("候補を読み込めませんでした", { exact: true })).toBeVisible();
   await expect(dlg(page).getByRole("radio")).toHaveCount(0);
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   l.status = 200;
   await search(page).fill("保守契約");
   await expect(pick(page, /EG-124/)).toBeVisible();
@@ -444,7 +445,7 @@ test("K443-UI-019 守り：詳細で、この子の期限（11/27）が親の期
   await expect(dlg(page).locator(".k-callout")).toHaveText(
     "この子の期限（11/27（金））が親の期限（10/31（土））より後です。先に期限を 10/31 までに直してから、親にしてください",
   );
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   expect(a.p.patches).toEqual([]);
   await pick(page, /EG-124/).click();
   await expect(dlg(page).locator(".k-callout")).toHaveCount(0);
@@ -511,7 +512,7 @@ test("K443-UI-023 操作の揺れ：答えを止めた間に「親にする」�
   await detailPick(page, "保守", /EG-124/);
   await decide(page).click();
   await expect.poll(() => a.p.patches.length).toBe(1);
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   await decide(page).click({ force: true });
   await expect.poll(() => a.p.patches.length).toBe(1);
   release();
@@ -607,7 +608,7 @@ test("K443-UI-029 操作の揺れ：答えを止めた間に「親を外す」�
   const release = a.p.hold();
   await out.click();
   await expect.poll(() => a.p.patches.length).toBe(1);
-  await expect(out).toBeDisabled();
+  await expectDisabled(out);
   await out.click({ force: true });
   await expect.poll(() => a.p.patches.length).toBe(1);
   release();

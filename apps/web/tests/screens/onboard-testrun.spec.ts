@@ -3,6 +3,7 @@
 //   前提（AI社員・担当業務・テストの実行）は DB に直接置く（作るのは自分のAI＝T-I-01）
 import { expect, test, type Page } from "@playwright/test";
 import { admin, api, loginAs, noOverflow, setupStep, signupViaApi } from "../_lib/api";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 type U = Awaited<ReturnType<typeof signupViaApi>>;
@@ -69,7 +70,7 @@ test("SCR-ONBOARD-TESTRUN-002 SCR-ONBOARD-TESTRUN-004 SCR-ONBOARD-TESTRUN-005 SC
   const z = page.locator("[data-state='0']");
   await expect(z).toContainText("まだ何も動かしていません", { timeout: 15_000 });
   await expect(z).toContainText("たたき台に AI社員がまだいません");
-  await expect(band(page).locator("[data-wiz-next-go]")).toBeDisabled();
+  await expectDisabled(band(page).locator("[data-wiz-next-go]"));
   await expect(band(page).locator("[data-wiz-next-note]")).toContainText("たたき台に AI社員がいると試せます");
   await z.getByRole("link", { name: "たたき台を確かめる" }).click();
   await expectArrived(page, /\/onboard\/draft/);
@@ -78,8 +79,8 @@ test("SCR-ONBOARD-TESTRUN-002 SCR-ONBOARD-TESTRUN-004 SCR-ONBOARD-TESTRUN-005 SC
   await employee(u, "経理社員", "納品済み案件の請求書を下書きする");
   await page.goto("/onboard/testrun");
   await expect(page.locator("[data-state='0']")).toContainText("AI社員を1体選んで", { timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "営業社員を動かす" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "経理社員を動かす" })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "営業社員を動かす" }));
+  await expectDisabled(page.getByRole("button", { name: "経理社員を動かす" }));
   await expect(page.locator("[data-not-yet]")).toContainText("AI社員を動かす仕組みは作っています");
   await expect(band(page).locator("[data-wiz-next-note]")).toContainText(
     "AI社員を全員 1 回ずつテストで動かすと切り替えられます",
@@ -130,7 +131,7 @@ test("SCR-ONBOARD-TESTRUN-001 SCR-ONBOARD-TESTRUN-028 SCR-ONBOARD-TESTRUN-006 SC
   await expect(outs.first(), "新しい順").toContainText("請求書 下書き · 株式会社セイコー");
   await expect(outs.first()).toContainText("経理社員");
   await expect(n.locator("[data-ai-note]")).toContainText("2体を動かしました");
-  await expect(page.getByRole("button", { name: "もう少し試す" })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "もう少し試す" }));
   // 見る → 成果物が横に開く（会話の横と同じ部品）
   await outs.first().locator("[data-art-open]").click();
   const panel = page.locator("[data-artifact]");
@@ -176,8 +177,8 @@ test("SCR-ONBOARD-TESTRUN-003 SCR-ONBOARD-TESTRUN-034 止まった：止まっ�
   await expect(reason).toContainText("営業社員");
   await expect(reason).toContainText("画像認証（CAPTCHA）が出ました");
   await expect(reason).toContainText("Kaname は CAPTCHA を突破しません");
-  await expect(reason.getByRole("button", { name: "ブラウザで開く" })).toBeDisabled();
-  await expect(band(page).locator("[data-wiz-next-go]")).toBeDisabled();
+  await expectDisabled(reason.getByRole("button", { name: "ブラウザで開く" }));
+  await expectDisabled(band(page).locator("[data-wiz-next-go]"));
   await expect(band(page).locator("[data-wiz-next-note]")).toContainText(
     "止まった AI社員を通すか「この仕事はやめる」を選ぶと",
   );

@@ -6,6 +6,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { F10_PAIRS, ID, MOCK_BASE, WS_NAME, err, mockApi, ok, openAt, overflowX, toast, type Api } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/members";
 const L = {
@@ -438,7 +439,7 @@ test("K805-UI-016 二度押し：答えを待つ間「足す」は押せない�
   await open(page);
   await fill(page, "営業企画", "EP");
   await submit(page).click();
-  await expect(submit(page)).toBeDisabled();
+  await expectDisabled(submit(page));
   await submit(page).click({ force: true });
   release();
   await expect(dlg(page)).toHaveCount(0);

@@ -42,6 +42,7 @@ import {
   openTicket,
   openTicketSettled,
 } from "../features/F5/approve-complete.harness";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -220,7 +221,7 @@ test("K572-UI-009 操作の揺れ：「このまま完了にする」の二度�
   const release = m.api.hold();
   await go(page).click();
   await expect.poll(() => m.api.completes.length).toBe(1);
-  await expect(go(page)).toBeDisabled();
+  await expectDisabled(go(page));
   await go(page).dispatchEvent("click");
   await expect(dialog(page)).toBeVisible();
   release();

@@ -8,6 +8,7 @@ import { loginAs, signupViaApi } from "../_lib/api";
 import { A1, A2, A3, mockApprovals, type AMock } from "./knowledge-approvals-mock";
 import { F9_WIDTHS, matchF9 } from "./f9-match";
 import { err, mockKnowledge, msg, pageInvoice, type KMock } from "./knowledge-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
@@ -332,7 +333,7 @@ test("K694-UI-012 二度押し：承認する・断るの答えを止めた間�
   const release = ap.hold("approve");
   const approve = c.getByRole("button", { name: "承認する", exact: true });
   await approve.click();
-  await expect(approve).toBeDisabled();
+  await expectDisabled(approve);
   await approve.click({ force: true }).catch(() => undefined);
   await expect(card(page, T2).getByRole("button", { name: "承認する", exact: true })).toBeEnabled();
   await expect.poll(() => ap.count("approve")).toBe(1);
@@ -343,7 +344,7 @@ test("K694-UI-012 二度押し：承認する・断るの答えを止めた間�
   await reason(c3).fill("理由");
   const release2 = ap.hold("decline");
   await c3.getByRole("button", { name: "断る", exact: true }).click();
-  await expect(c3.getByRole("button", { name: "断る", exact: true })).toBeDisabled();
+  await expectDisabled(c3.getByRole("button", { name: "断る", exact: true }));
   await c3
     .getByRole("button", { name: "断る", exact: true })
     .click({ force: true })

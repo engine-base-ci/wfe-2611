@@ -25,6 +25,7 @@ import {
   post,
   postOf,
 } from "./thread-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -201,7 +202,7 @@ test("K394-UI-007 直す欄が空白だけなら「直す」を押せない・Es
   await more(page, "高本 聖斗", "11:02").click();
   await page.getByRole("menuitem", { name: "直す" }).click();
   await editBox(page).fill("   ");
-  await expect(panel(page).getByRole("button", { name: "直す", exact: true })).toBeDisabled();
+  await expectDisabled(panel(page).getByRole("button", { name: "直す", exact: true }));
   await editBox(page).press("Escape");
   await expect(editBox(page)).toHaveCount(0);
   await expect(postOf(page, "高本 聖斗", "11:02").locator(".k-talk-body")).toHaveText(
@@ -219,7 +220,7 @@ test("K394-UI-008 直すの二度押し：送っている間は押せず、口�
   const open = t.hold();
   const save = panel(page).getByRole("button", { name: "直す", exact: true });
   await save.click();
-  await expect(save).toBeDisabled();
+  await expectDisabled(save);
   await save.click({ force: true });
   await expect.poll(() => t.edits.length).toBe(1);
   open();
@@ -297,7 +298,7 @@ test("K394-UI-012 消すの二度押し：答えを待つ間は「消す」を�
   const open = t.hold();
   const btn = dialog(page).getByRole("button", { name: /^消す/ });
   await btn.click();
-  await expect(btn).toBeDisabled();
+  await expectDisabled(btn);
   await btn.click({ force: true });
   await expect.poll(() => t.deletes.length).toBe(1);
   open();

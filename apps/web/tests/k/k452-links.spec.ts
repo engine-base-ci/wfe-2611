@@ -45,6 +45,7 @@ import {
   variantLinks,
 } from "./links-mock";
 import { toastOf } from "./test-spec-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** モック f4-links-collapsed の「つながり 3」（見える 2 つ＋関連 1 つ） */
 const twoLinksPlus = (): LinkApi[] => [...twoLinks(), link("related", KR31)];
@@ -227,7 +228,7 @@ test("K452-UI-011 入口：「つながりを足す」を押すと小窓「つ�
   await expect(d).toContainText("このチケットは、選んだチケットから生まれた");
   await expect(d.getByRole("radio", { name: /^派生元/ })).not.toBeChecked();
   await expect(d.getByPlaceholder("番号か題名で探す")).toHaveValue("");
-  await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "つなぐ", exact: true }));
   await expect(d.getByRole("button", { name: "やめる", exact: true })).toBeEnabled();
   expect(l.searches.length + l.adds.length).toBe(0);
 });
@@ -266,7 +267,7 @@ test("K452-UI-013 守り：選べない候補。いまの種類（関連）で�
   await expect(linked).toHaveAttribute("aria-disabled", "true");
   await linked.click({ force: true });
   await expect(linked).not.toHaveAttribute("aria-pressed", "true");
-  await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "つなぐ", exact: true }));
   await candidate(d, "EG-097").click();
   await expect(candidate(d, "EG-097")).toHaveAttribute("aria-pressed", "true");
   await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeEnabled();
@@ -286,7 +287,7 @@ test("K452-UI-014 入力：合う候補が無い字で探すと role=status「�
   const d = await openAdd(page);
   await search(d, "存在しない題名");
   await expect(d.getByRole("status")).toContainText("合うチケットがありません。番号か題名の一部で探してください。");
-  await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "つなぐ", exact: true }));
   await search(d, "");
   await expect(d.getByRole("status")).toHaveCount(0);
   await expect(d.getByRole("list", { name: "候補" })).toHaveCount(0);
@@ -300,7 +301,7 @@ test("K452-UI-015 失敗：候補を探す口が 503 → 小窓の中に「候�
   const d = await openAdd(page);
   await search(d, "保守");
   await expect(d.getByText("候補を読み込めませんでした", { exact: true })).toBeVisible();
-  await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "つなぐ", exact: true }));
   await expect(d.getByLabel("チケットを探す", { exact: true })).toHaveValue("保守");
   await expect(d.getByRole("radio", { name: /^派生元/ })).toBeEnabled();
   l.searchStatus = 200;
@@ -396,7 +397,7 @@ test("K452-UI-019 操作の揺れ：二度押し。答えを止めた間に「�
   const release = l.hold();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect.poll(() => l.adds.length).toBe(1);
-  await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "つなぐ", exact: true }));
   await d.getByRole("button", { name: "つなぐ", exact: true }).click({ force: true });
   await expect.poll(() => l.adds.length).toBe(1);
   release();

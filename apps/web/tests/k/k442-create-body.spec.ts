@@ -33,6 +33,7 @@ import {
 import { MASTER_3, MASTER_ALL, byName, conflict, field, notFound, optId } from "./items-mock";
 import { matchMock } from "./stage2-match";
 import { shellData } from "./shell-answer";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -349,7 +350,7 @@ test("K442-UI-013 二度押し：答えを待つ間は「作る」が押せな�
   const release = holdCreate(m);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  await expect(make(page)).toBeDisabled();
+  await expectDisabled(make(page));
   await make(page).click({ force: true });
   await page.keyboard.press("Enter");
   release();

@@ -8,6 +8,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { matchMock } from "./stage2-match";
+import { hydrated } from "../_lib/hydrated";
 
 type Node = {
   type: string;
@@ -78,8 +79,10 @@ async function table(page: Page, item: string) {
   await tool(page, "表").click();
   await titem(page, item).click();
 }
-const isOff = async (l: ReturnType<typeof titem>) =>
-  (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+const isOff = async (l: ReturnType<typeof titem>) => {
+  await hydrated(l.page());
+  return (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+};
 const cdialog = (page: Page, name: "文字の色" | "背景の色") => page.getByRole("dialog", { name, exact: true });
 const outDoc = async (page: Page): Promise<Node> => JSON.parse(await page.getByTestId("doc-json").innerText()) as Node;
 const outText = (page: Page) => page.getByTestId("doc-text").innerText();

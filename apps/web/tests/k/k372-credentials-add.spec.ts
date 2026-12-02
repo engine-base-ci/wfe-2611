@@ -42,6 +42,7 @@ import {
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K372_WRONG_STEP_PW } from "../../test/_fake/secrets";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -396,7 +397,7 @@ test("K372-UI-013 二度押し：答えを止めた間に「本人確認して�
   await save(page).click();
   await sent;
   await save(page).click({ force: true });
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
   await expect.poll(() => m.creates.length).toBe(1);
 });
 

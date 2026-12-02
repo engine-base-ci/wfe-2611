@@ -19,6 +19,7 @@ import {
   ticketOf,
   type Band,
 } from "../features/F5/approve-complete.harness";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -333,7 +334,7 @@ test("K730-UI-012 画面：承認の確かめの小窓（取り消せない・�
   await expect(d.getByRole("checkbox")).toHaveCount(1);
   await expect(d.getByRole("checkbox", { name: "成果物を目で見た", exact: true })).toBeVisible();
   await expect(d.getByText(/チェックの無い確認項目/)).toHaveCount(0);
-  await expect(d.getByRole("button", { name: "承認して送る", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "承認して送る", exact: true }));
 });
 
 test("K730-UI-013 画面：右のパネルのタブに「項目」「やり取り」「高本のAI」が順に在り、開いたときは「項目」が今いるタブ（字は K-571 が「属性」から替えた・D-150.36）", async ({

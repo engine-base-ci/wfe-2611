@@ -29,6 +29,7 @@ import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc, pressDelegate, teammate, ticketOf } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
+import { expectDisabled } from "../_lib/hydrated";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -205,10 +206,7 @@ test("K591-M1-03 すべて既読にする：承認待ちのお知らせ 1 つと
   await noticeBox(page).getByRole("button", { name: "すべて既読にする" }).click();
   expect((await all).status(), "全部既読の口が受ける（K462-API-008：201・POST の成功は契約で 201）").toBe(201);
   await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ");
-  await expect(
-    noticeBox(page).getByRole("button", { name: "すべて既読にする" }),
-    "未読が 0 なら押せない",
-  ).toBeDisabled();
+  await expectDisabled(noticeBox(page).getByRole("button", { name: "すべて既読にする" }), "未読が 0 なら押せない");
   expect(
     (await notesOf(r.me.memberId)).filter((n) => n.read_at === null),
     "DB の未読は 0",

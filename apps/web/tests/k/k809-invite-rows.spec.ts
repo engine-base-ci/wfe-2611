@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { F10_PAIRS, ID, MOCK_BASE, WS_NAME, err, mockApi, ok, openAt, overflowX, toast, type Api } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/members";
 const MAIL = "kimura@engine-base.example";
@@ -241,7 +242,7 @@ test("K809-UI-012 取り消すの二度押し：答えを待つ間「招待を�
   await revokeBtn(page).click();
   const go = revokeDlg(page).getByRole("button", { name: "招待を取り消す", exact: true });
   await go.click();
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true });
   release();
   await expect(revokeDlg(page)).toHaveCount(0);

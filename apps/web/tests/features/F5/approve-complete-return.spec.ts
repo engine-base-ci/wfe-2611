@@ -23,6 +23,7 @@ import {
   openReturn,
 } from "./approve-complete.harness.js";
 import { approveVia } from "../../k/approve-modal";
+import { expectDisabled } from "../../_lib/hydrated";
 import { expectArrived } from "../../_lib/arrive";
 
 // ---- 承認待ち（/approvals）----
@@ -248,7 +249,7 @@ row(R["K63-UI-055"], async (page) => {
   const release = m.hold();
   await b.click();
   await expect.poll(() => m.returns.length).toBe(1);
-  await expect(b).toBeDisabled(); // 答えの前は押せない
+  await expectDisabled(b); // 答えの前は押せない
   await b.dispatchEvent("click"); // 押せない間に押しても口は呼ばない
   release();
   await expect(dialog(page)).toHaveCount(0);

@@ -7,6 +7,7 @@
 //   画面に出す字と並びは下絵（features/F4/doc の FreeDoc・Checks・BillTable・Img）が正。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 
 const BASE = "/dev/mock/f4v2-editor/f4v2-editor-tools";
 const WIDTHS = [375, 768, 1440] as const;
@@ -87,7 +88,7 @@ test("K577-UI-004 読む形のチェックの箱：押したときの取り扱�
 }) => {
   await open(page, "calm", 1440, "read");
   const view = page.getByTestId("doc-read");
-  await expect(view.getByRole("checkbox").first()).toBeDisabled();
+  await expectDisabled(view.getByRole("checkbox").first());
   await page.getByRole("button", { name: "箱を押せる読む形にする", exact: true }).click();
   const box = view.getByRole("checkbox", { name: "控える", exact: true });
   await expect(box).toBeEnabled();
@@ -231,7 +232,7 @@ test("K577-UI-011 色のある文書のチェックの箱：取り扱いを渡�
   await expect(view.getByRole("checkbox")).toHaveCount(2);
   await expect(view.getByRole("checkbox", { name: "送った", exact: true })).toBeChecked();
   await expect(view.getByRole("img", { name: "色のある文書の画像.png", exact: true })).toBeVisible();
-  await expect(view.getByRole("checkbox").first()).toBeDisabled();
+  await expectDisabled(view.getByRole("checkbox").first());
   await page.getByRole("button", { name: "箱を押せる読む形にする", exact: true }).click();
   const box = view.getByRole("checkbox", { name: "控える", exact: true });
   await expect(box).toBeEnabled();

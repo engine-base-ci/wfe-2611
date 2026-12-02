@@ -11,6 +11,7 @@ import { ME, SCOPE, TASK, loaded, mockCreate, openCreate, overflowX, settledDeta
 import { DUE_PAIRS, errReply, msgOf } from "./due-create-mock";
 import { countWrites } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -69,7 +70,7 @@ test("K444-UI-001 入口：作る面の期限の欄は日付の入力（必須�
   const time = d.locator(".k-f4-due-time");
   await expect(time).toHaveAttribute("aria-disabled", "true");
   await expect(time).toHaveAttribute("title", "まだ使えません");
-  await expect(ok0(d, "決める")).toBeDisabled();
+  await expectDisabled(ok0(d, "決める"));
   await expect(cancel(d)).toBeEnabled();
   expect(writes.n).toBe(0);
   expect(m.creates).toEqual([]);
@@ -133,7 +134,7 @@ test("K444-UI-005 守り：今日より前の日（11/20）は押せない形（
   await past.click({ force: true });
   await expect(d.getByRole("alert")).toHaveText(msgOf("E-VAL-012"));
   await expect(past).toHaveAttribute("aria-pressed", "false");
-  await expect(ok0(d, "決める")).toBeDisabled();
+  await expectDisabled(ok0(d, "決める"));
   await day(d, "11月24日（火）").click();
   await expect(d.getByRole("alert")).toHaveCount(0);
   await expect(ok0(d, "11/24 にする")).toBeEnabled();
@@ -229,7 +230,7 @@ test("K444-UI-010 入口：下書きから戻した過去の期限（11/20）は
   const d = dlgC(page);
   await expect(d.getByText("2026年 11月", { exact: true })).toBeVisible();
   await expect(d.getByRole("alert")).toHaveText(msgOf("E-VAL-012"));
-  await expect(ok0(d, "決める")).toBeDisabled();
+  await expectDisabled(ok0(d, "決める"));
   await day(d, "11月24日（火）").click();
   await ok0(d, "11/24 にする").click();
   await expect(dlgC(page)).toHaveCount(0);

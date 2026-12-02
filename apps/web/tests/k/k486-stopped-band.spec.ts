@@ -34,6 +34,7 @@ import {
   type ReasonKind,
   type StopOptions,
 } from "./stopped-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
@@ -235,7 +236,7 @@ test("K486-UI-011 二度押し：答えを止めた間に「自分で直す」�
   const release = s.hold();
   await go.click();
   await expect.poll(() => s.takeovers.length).toBe(1);
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true });
   await page.keyboard.press("Escape");
   await expect(takeoverDialog(page)).toBeVisible();

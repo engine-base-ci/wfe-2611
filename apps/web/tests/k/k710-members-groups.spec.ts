@@ -8,6 +8,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { BUILT_ROUTES } from "../../lib/built-routes";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { mockSettings } from "./settings-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/members";
@@ -354,7 +355,7 @@ test("K710-UI-014 口が 503 のときは K-420 のまま「メンバーを読�
   await loginAs(page, owner.token);
   await page.goto(PATH);
   await expect(page.getByText("メンバーを読み込めませんでした", { exact: false })).toBeVisible();
-  await expect(page.locator(SEC).getByRole("button", { name: "＋ 招く", exact: true })).toBeDisabled();
+  await expectDisabled(page.locator(SEC).getByRole("button", { name: "＋ 招く", exact: true }));
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(".k-f10m-toggle")).toHaveCount(3);
   await expect.poll(() => n).toBe(2);

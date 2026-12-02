@@ -26,6 +26,7 @@ import {
 } from "./create-mock";
 import { FORBIDDEN_TEXT, notFound } from "./items-mock";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [375, 768, 1440] as const;
@@ -202,7 +203,7 @@ test("K580-UI-006 選べない候補：足した相手は同じ種類では「�
   await expect(confirm(page)).toBeEnabled();
   await d.getByRole("radio", { name: /^関連/ }).check();
   await expect(cand(page, "EG-097")).toHaveAttribute("aria-disabled", "true");
-  await expect(confirm(page)).toBeDisabled();
+  await expectDisabled(confirm(page));
   await d.getByRole("radio", { name: /^派生元/ }).check();
   await cand(page, "EG-097").click();
   await confirm(page).click();
@@ -377,7 +378,7 @@ test("K580-UI-014 失敗（探す口が落ちる）：探す欄の下に「候�
   await addBtn(page).click();
   await queryBox(page).fill("保守");
   await expect(dlg(page).getByText("候補を読み込めませんでした")).toBeVisible();
-  await expect(confirm(page)).toBeDisabled();
+  await expectDisabled(confirm(page));
   m.listStatus = 200;
   await queryBox(page).fill("保守運用");
   await expect(cand(page, "JD-150")).toBeVisible();
@@ -394,8 +395,8 @@ test("K580-UI-015 二度押し：答えを待つ間は「作る」も「外す�
   const release = holdCreate(m);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  await expect(make(page)).toBeDisabled();
-  await expect(unlink(page, "EG-097")).toBeDisabled();
+  await expectDisabled(make(page));
+  await expectDisabled(unlink(page, "EG-097"));
   await page.keyboard.press("Enter");
   release();
   await settledDetail(page);
@@ -447,7 +448,7 @@ test("K580-UI-018 やめる・Esc：何も足さずに閉じ、焦点は「＋ �
   await expect(addBtn(page)).toBeFocused();
   await addBtn(page).click();
   await expect(queryBox(page)).toHaveValue("");
-  await expect(confirm(page)).toBeDisabled();
+  await expectDisabled(confirm(page));
   await page.keyboard.press("Escape");
   await expect(dlg(page)).toHaveCount(0);
   await expect(addBtn(page)).toBeFocused();

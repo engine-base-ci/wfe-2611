@@ -46,6 +46,7 @@ import {
   typeAtEnd,
 } from "./body-edit-mock";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 // 画面の赤い箱。Next の読み上げの部品（next-route-announcer）も role=alert なので外す（k217・k417・k1003 と同じ）
@@ -166,7 +167,7 @@ test("K447-UI-005 道具で書いた木：太字とチェックの箱を足し�
   await expect.poll(() => JSON.stringify(s.calls[0]?.doc)).toContain('"type":"taskList"');
 
   await expect(readBody(page).locator("b", { hasText: "太い字" })).toBeVisible(); // 読む形の太字は b（K-577）
-  await expect(readBody(page).getByRole("checkbox", { name: "控えを残す" })).toBeDisabled();
+  await expectDisabled(readBody(page).getByRole("checkbox", { name: "控えを残す" }));
 });
 
 test("K447-UI-006 本文の行がまだ無いチケット（空の本文）：入口が出て、書き終えると version 0 で最初の版を送り、読む形に出る", async ({
@@ -560,7 +561,7 @@ test("K447-UI-027 二度押し：答えを止めた間に書き終えるを 2 �
   const release = s.hold();
   await finishBtn(page).click();
   await expect.poll(() => s.calls.length).toBe(1);
-  await expect(finishBtn(page)).toBeDisabled();
+  await expectDisabled(finishBtn(page));
   await finishBtn(page)
     .click({ force: true })
     .catch(() => undefined);
