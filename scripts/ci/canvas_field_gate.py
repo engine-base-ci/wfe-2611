@@ -35,7 +35,7 @@ CI のチケットの回（--ticket と --ledger-base-ref）：正の無いチ�
 from __future__ import annotations
 
 import argparse
-import fnmatch
+import functools
 import json
 import os
 import re
@@ -360,7 +360,7 @@ def diff_problems(root: Path, ref: str, tid: str, tickets: dict[str, dict]) -> l
 
 
 def load_ignore(root: Path) -> list[str]:
-    """ticket-flow.yaml の changes_ignore（生成物の fnmatch の型）。無い・並びでないは Unreadable"""
+    """ticket-flow.yaml の changes_ignore（生成物の git の glob の型）。無い・並びでないは Unreadable"""
     msg = f"{FLOW_YAML} の changes_ignore が読めない（生成物を外せない）"
     try:
         import yaml  # CI の容れ物と手元に在る（ほかの検査と同じ）
@@ -400,8 +400,85 @@ def leaf_files(root: Path, ref: str, tid: str, ignore: list[str]) -> list[str]:
     return without_ignored(leaf_commits(commit_log(root, ref)).get(tid, set()), ignore)
 
 
+def _glob_class(pat: str, i: int) -> tuple[str, int] | None:
+    """[…] の字の組（p[i] は [）を正規の式に移す。/ には当てない。閉じが無ければ None（[ は字のまま）"""
+    j = i + 1
+    neg = j < len(pat) and pat[j] in "!^"
+    j += neg
+    items: list[str] = []
+    first = True
+    while j < len(pat) and (pat[j] != "]" or first):
+        first = False
+        c = pat[j]
+        if c == "\\" and j + 1 < len(pat):
+            j += 1
+            c = pat[j]
+        if j + 2 < len(pat) and pat[j + 1] == "-" and pat[j + 2] != "]":
+            hi = pat[j + 2]
+            if hi == "\\" and j + 3 < len(pat):
+                j += 1
+                hi = pat[j + 2]
+            items.append(f"{re.escape(c)}-{re.escape(hi)}")
+            j += 3
+            continue
+        items.append(re.escape(c))
+        j += 1
+    if j >= len(pat):
+        return None
+    body = "".join(items)
+    return (f"[^/{body}]" if neg else f"(?:(?!/)[{body}])"), j + 1
+
+
+@functools.lru_cache(maxsize=None)
+def _glob_re(pat: str) -> re.Pattern[str]:
+    """git の :(glob) の当て方（wildmatch の WM_PATHNAME）を正規の式に移す。
+    * と ? は / をまたがない・[…] は字の組（/ に当てない）・頭か / の後で / か末に続く ** は 0 段以上のフォルダ（それ以外の ** は * と同じ）・\\ は次の字をそのまま"""
+    out: list[str] = []
+    i, n = 0, len(pat)
+    while i < n:
+        c = pat[i]
+        if c == "*":
+            j = i
+            while j < n and pat[j] == "*":
+                j += 1
+            if j - i >= 2 and (i == 0 or pat[i - 1] == "/") and (j == n or pat[j] == "/"):
+                if j == n:
+                    out.append(".*")
+                    i = j
+                else:
+                    out.append("(?:.*/)?")
+                    i = j + 1
+                continue
+            out.append("[^/]*")
+            i = j
+        elif c == "?":
+            out.append("[^/]")
+            i += 1
+        elif c == "[" and (cls := _glob_class(pat, i)) is not None:
+            out.append(cls[0])
+            i = cls[1]
+        elif c == "\\" and i + 1 < n:
+            out.append(re.escape(pat[i + 1]))
+            i += 2
+        else:
+            out.append(re.escape(c))
+            i += 1
+    return re.compile("".join(out), re.DOTALL)
+
+
+def _literal_hit(f: str, g: str) -> bool:
+    """git の :(glob) が wildmatch の前にする型の字そのままの照らし（match_pathspec_item）：
+    型の末の / を除いた字が道と同じか、道がその字と / で始まる（フォルダの下の全部）。型が / で終わるときは同じ名前のファイルには当てない"""
+    base = g.rstrip("/")
+    if not base:
+        return False
+    return (f == base and base == g) or f.startswith(base + "/")
+
+
 def without_ignored(files: set[str], ignore: list[str]) -> list[str]:
-    return sorted(f for f in files if not any(fnmatch.fnmatch(f, g) for g in ignore))
+    """生成物の型（git の :(glob) の当て方：字そのままの照らし、次に wildmatch）のどれにも当たらない物を並べて返す"""
+    pats = [(g, _glob_re(g)) for g in ignore]
+    return sorted(f for f in files if not any(_literal_hit(f, g) or r.fullmatch(f) for g, r in pats))
 
 
 def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, dict]) -> tuple[list[str], list[str]]:
