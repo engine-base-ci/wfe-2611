@@ -9,7 +9,10 @@ export default function MockV104LoadingIndex() {
       <header className="k-page-head">
         <h1 id="mock-v104-loading-title">v1.0.4 打ちながら絞る・読み込み中</h1>
       </header>
-      <p>どの状態も幅 1440 と 375、明るい見た目と暗い見た目で見ます。読み込み中の棒は透けの明滅だけで動きます（動きを減らす設定では止まる）。</p>
+      <p>
+        どの状態も幅 1440 と
+        375、明るい見た目と暗い見た目で見ます。読み込み中の棒は透けの明滅だけで動きます（動きを減らす設定では止まる）。
+      </p>
       <ul>
         {MOCKS.map((m) => (
           <li key={m.id}>

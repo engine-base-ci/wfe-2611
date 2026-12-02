@@ -200,7 +200,9 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     const m = await open(page, baseURL);
     let fail = true;
     m.on.list = (q) =>
-      q.get("q") === "ハル" && fail ? { status: 500, body: { code: "E-COMMON-001" } } : { status: 200, body: { data: WS_A } };
+      q.get("q") === "ハル" && fail
+        ? { status: 500, body: { code: "E-COMMON-001" } }
+        : { status: 200, body: { data: WS_A } };
     await box(page).pressSequentially("ハル", { delay: 0 });
     await page.clock.runFor(300);
     const retry = page.getByRole("button", { name: "もう一度", exact: false }).first();

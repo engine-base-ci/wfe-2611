@@ -3,7 +3,7 @@
 //   本物にするのは features/F7/search/ の差し込み口の先（K-599 の useSearchSlot・SearchSlot）。口は search（K-468〜K-470・GET /api/v1/search・
 //   答えは { data: SearchHit[] }・SearchHit は kind・id・title・snippet・url の 5 つ・問い合わせ q・kinds・limit）。口は網の手前で差し替える
 //   （土台 tests/k/list-mock.ts の上に tests/k/f7-shell-mock.ts の mockShell・mockSearch）。
-//   広い幅：上の帯の探す欄に焦点（または ⌘K）で、探す箱が画面の中央（上から 144・後ろに薄い幕）に重なって開き、箱の入力に焦点が移る。打つと 200 ミリ秒の間をおいて口を 1 回呼ぶ
+//   広い幅：上の帯の探す欄に焦点（または ⌘K）で、探す箱が画面の中央（上から 144・後ろに薄い幕）に重なって開き、箱の入力に焦点が移る。打つと 300 ミリ秒の間（K-1400）をおいて口を 1 回呼ぶ
 //   （打つたびには呼ばない）。結果は種類ごと（チケット・決定・会話・ナレッジ）に上位 5 件。札は件数を出さず、クライアントで種類を絞る（口は呼び直さない）。
 //   ↑↓ で選び Enter で開く。Esc・外を押すで閉じ、閉じたら打った字を捨てる。スマホ（767 以下）：虫眼鏡で帯の欄が開き、打った字は帯の欄に入る。
 //   固定の待ちは使わない（要素と口の数を待つ）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -70,7 +70,7 @@ async function setup(
   rows: Hit[] = ROWS,
   o: { width?: number; search?: Partial<SearchMock>; pause?: boolean } = {},
 ) {
-  // 時計を止めてから開く（実時間で流れると、遅い台では 200 ミリ秒の間や 3 秒の境目の前に時間が進んで揺れる・K-251 の UI-013 と同じ）。時間は runFor だけで進める
+  // 時計を止めてから開く（実時間で流れると、遅い台では 300 ミリ秒の間や 3 秒の境目の前に時間が進んで揺れる・K-251 の UI-013 と同じ）。時間は runFor だけで進める
   if (o.pause) {
     await page.clock.install({ time: T0 });
     await page.clock.pauseAt(new Date(T0.getTime() + 1000));
@@ -126,10 +126,10 @@ test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打っ
   const m = await setup(page, ROWS, { pause: true });
   await page.keyboard.press("Control+k");
   await expect(panelInput(page)).toBeFocused();
-  // 1 字ずつ打っても、時計は止まっているので「打つのをやめた」間（200 ミリ秒）は来ない。時間は runFor だけで進める
+  // 1 字ずつ打っても、時計は止まっているので「打つのをやめた」間（300 ミリ秒・K-1400 で 200 からそろえた）は来ない。時間は runFor だけで進める
   await panelInput(page).pressSequentially(QUERY, { delay: 0 });
   expect(m.calls, "打つたびには呼ばない").toEqual([]);
-  await page.clock.runFor(200);
+  await page.clock.runFor(300);
   await expect.poll(() => m.calls.length).toBe(1);
   await stepUntil(page, async () => (await hits(panel(page)).count()) === 4);
   await expect.poll(() => m.calls[0]?.get("q")).toBe(QUERY);
@@ -151,7 +151,7 @@ test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打っ
   // 同じ字を打ち直しても、口は呼び直さない（同じ問い合わせの答えを使う）
   await panelInput(page).fill("");
   await panelInput(page).fill(QUERY);
-  await page.clock.runFor(200);
+  await page.clock.runFor(300);
   await expect(hits(panel(page))).toHaveCount(4);
   await expect.poll(() => m.calls).toHaveLength(1);
 });
@@ -256,7 +256,7 @@ test("K471-UI-008 探している間（時計を止めて runFor だけで進め
   await page.keyboard.press("Control+k");
   await expect(panelInput(page)).toBeFocused();
   await panelInput(page).fill(QUERY);
-  await page.clock.runFor(200); // 打つのをやめて 200 ミリ秒＝ここで口を呼ぶ
+  await page.clock.runFor(300); // 打つのをやめて 300 ミリ秒（LIVE_QUERY_WAIT_MS・K-1400）＝ここで口を呼ぶ
   await expect.poll(() => m.calls.length).toBe(1);
   await expect(panel(page)).toBeVisible();
   await page.clock.runFor(2_900);

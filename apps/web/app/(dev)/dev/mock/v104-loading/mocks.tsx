@@ -118,7 +118,12 @@ function MembersLoading({ theme, first = false }: { theme: Theme; first?: boolea
 }
 
 const LOG: readonly LogEntry[] = [
-  { id: "a", when: "11/20 10:12", who: "高本 聖斗", text: "鈴木 一郎さんの役割を「メンバー」から「マネージャー」に変えた" },
+  {
+    id: "a",
+    when: "11/20 10:12",
+    who: "高本 聖斗",
+    text: "鈴木 一郎さんの役割を「メンバー」から「マネージャー」に変えた",
+  },
   { id: "b", when: "11/18 09:40", who: "鈴木 一郎", text: "グループ「営業」に佐藤 花子さんを足した" },
 ];
 
@@ -138,7 +143,11 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       );
     case "v104-audit-live":
       return (
-        <Frame theme={theme} screen="audit" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "記録" }]}>
+        <Frame
+          theme={theme}
+          screen="audit"
+          crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "記録" }]}
+        >
           <LogPage entries={LOG} query="鈴木" stale />
         </Frame>
       );
@@ -197,7 +206,13 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Frame theme={theme} screen="knowledge" crumbs={[{ label: "ナレッジ" }]}>
           <KnowledgeLayout
             tree={{
-              data: { company: "", companyNodes: [], groups: [], myNodes: [], canWrite: { company: false, group: [], me: false } },
+              data: {
+                company: "",
+                companyNodes: [],
+                groups: [],
+                myNodes: [],
+                canWrite: { company: false, group: [], me: false },
+              },
               state: "loading",
             }}
             place="ナレッジ"
