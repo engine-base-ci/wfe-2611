@@ -92,17 +92,21 @@ test("K1427-UI-004 マスタで高の「理由を必須にする」を外した�
   await expect(grid(page).getByRole("textbox", { name: /にする理由$/ })).toHaveCount(0);
 });
 
-test("K1427-UI-005 優先度の口が読めない（503）：選ぶ欄は押せない形で「優先度を読めませんでした」と「もう一度読む」・押すと読み直して選べる（口 2 回）", async ({
+test("K1427-UI-005 優先度の口が読めない（503）：選ぶ欄は押せない形（disabled）で「優先度を読めませんでした」と「もう一度読む」・押すと読み直して選べる（口 2 回）／読んでいる間（答えを止めた間）も押せない形・答えると押せる", async ({
   page,
 }) => {
   await mockFields(page, { masters: { [KIND_A]: [] } });
   const mk = await mockPriorities(page);
   mk.script("list", { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } });
   await openHost(page, { mode: "create" });
-  await expect(pick(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(pick(page)).toBeDisabled();
   await expect(pairOf(page, "優先度")).toContainText("優先度を読めませんでした");
+  const go = mk.hold("list");
   await pairOf(page, "優先度").getByRole("button", { name: "もう一度読む", exact: true }).click();
-  await expect(pick(page)).not.toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => mk.count("list")).toBe(2);
+  await expect(pick(page)).toBeDisabled();
+  go();
+  await expect(pick(page)).toBeEnabled();
   await pick(page).click();
   await expect(page.getByRole("option")).toHaveText(["高", "中", "低"]);
   expect(mk.count("list")).toBe(2);
@@ -141,6 +145,53 @@ test.describe("本物の作る画面", () => {
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(2);
     expect(m.creates[1]).toMatchObject({ priority: "p-must", priority_reason: "先方の確認が要る" });
+    // 必須の段で理由を書いてから、必須でない段に替えて作る → 理由は送らない（K-1424 の 422 に当てない）
+    await page.goto("/tickets?new=1");
+    await loaded(page);
+    await fillRequired(page, "替えて作る");
+    await page.getByRole("combobox", { name: "優先度" }).click();
+    await page.getByRole("option", { name: "要確認" }).click();
+    await page.getByRole("textbox", { name: "要確認にする理由", exact: true }).fill("書いた理由");
+    await page.getByRole("combobox", { name: "優先度" }).click();
+    await page.getByRole("option", { name: "最優先" }).click();
+    await make(page).click();
+    await expect.poll(() => m.creates.length).toBe(3);
+    expect(m.creates[2]).toMatchObject({ priority: "p-top" });
+    expect("priority_reason" in m.creates[2]!).toBe(false);
+  });
+  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の 422（欄 priority）は優先度の欄の下に文が出る", async ({
+    page,
+  }) => {
+    const m = await mockCreate(page, {
+      drafts: [
+        {
+          draft_id: "0193c5a0-0000-7000-8000-00000000d427",
+          saved_at: "2026-11-16T01:42:00Z",
+          body: { title: "下書きの題名", priority: "low", notify_member_ids: [] },
+        },
+      ],
+    });
+    await mockPriorities(page, { rows: prioritiesTaka().filter((r) => r.key !== "low") });
+    await loginAs(page, owner.token);
+    await openCreate(page);
+    await loaded(page);
+    await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きの題名");
+    await expect(page.getByRole("combobox", { name: "優先度" })).toContainText("中");
+    await fillRequired(page, "下書きから作る");
+    m.createReplies.push({
+      status: 422,
+      body: {
+        error: "validation_failed",
+        code: "VALIDATION_ERROR",
+        details: [{ field: "priority", message: "優先度は、チケットの設定にある段から選んでください" }],
+      },
+    });
+    await make(page).click();
+    await expect.poll(() => m.creates.length).toBe(1);
+    expect(m.creates[0]).toMatchObject({ priority: "mid" });
+    await expect(grid(page).locator(".k-f4d-pair", { hasText: "優先度" }).first()).toContainText(
+      "優先度は、チケットの設定にある段から選んでください",
+    );
   });
   test("K1427-UI-007 作った後の詳細の右のパネル「優先度」は、作った段の顔（名前「最優先」・色 plum・二重の上向きの印）", async ({
     page,
@@ -157,10 +208,33 @@ test.describe("本物の作る画面", () => {
     await expect(face).toBeVisible();
     await expect(face).toHaveAttribute("data-f7-tone", "plum");
   });
+  test("K1427-UI-010 詳細でマスタを読めない（503）：既定の 3 段の key（low）は既定の名前「低」、会社が足した key（p-top）は空（推した名前を出さない）", async ({
+    page,
+  }) => {
+    for (const [key, want] of [
+      ["low", "低"],
+      ["p-top", ""],
+    ] as const) {
+      await openReal(page, [...prioritiesTaka(), TOP]);
+      await fillRequired(page, "詳細で読めない");
+      await page.getByRole("combobox", { name: "優先度" }).click();
+      await page.getByRole("option", { name: key === "low" ? "低" : "最優先" }).click();
+      await make(page).click();
+      await settledDetail(page);
+      const mk = await mockPriorities(page, { rows: [...prioritiesTaka(), TOP] });
+      mk.script("list", { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } });
+      await page.reload();
+      await settledDetail(page);
+      await expect.poll(() => mk.count("list")).toBeGreaterThan(0);
+      const panel = page.getByRole("complementary", { name: "チケットのパネル" });
+      if (want) await expect(panel.locator(".k-face", { hasText: want })).toBeVisible();
+      else await expect(panel.locator(".k-face", { hasText: "最優先" })).toHaveCount(0);
+    }
+  });
 });
 
 for (const w of [375, 768, 1440] as const) {
-  test(`K1427-UI-008 幅 ${w}：優先度の選ぶ欄を開いた形がモック create-priority-open と同じ（欄と一覧の位置・大きさ・顔の字と色）・横のはみ出し 0`, async ({
+  test(`K1427-UI-008 幅 ${w}：優先度の選ぶ欄を開いた形の字と先頭の顔の色がモック create-priority-open と同じ（位置と大きさは CS-D の K-1435 の KSelect の突き合わせが見る）・横のはみ出し 0`, async ({
     page,
     browser,
   }) => {
@@ -170,13 +244,15 @@ for (const w of [375, 768, 1440] as const) {
       reducedMotion: "reduce",
     });
     await mock.goto("/dev/mock/v104-controls/create-priority-open");
+    await expect(mock.getByRole("option")).toHaveCount(3);
     const want = await mock.getByRole("option").allTextContents();
+    expect(want).toEqual(["高", "中", "低"]);
     const wantTone = await mock.getByRole("option").first().locator(".k-face").getAttribute("data-f7-tone");
     await mock.close();
     await page.setViewportSize({ width: w, height: 900 });
     await host(page);
     await pick(page).click();
-    expect(await page.getByRole("option").allTextContents()).toEqual(want);
+    await expect(page.getByRole("option")).toHaveText(want);
     expect(await page.getByRole("option").first().locator(".k-face").getAttribute("data-f7-tone")).toBe(wantTone);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
       0,

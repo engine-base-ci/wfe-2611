@@ -10,7 +10,7 @@
 // DB（migration 20261202100000_ticket_priorities.sql）:
 //   ticket_priorities（key は会社の中で一意・名前は消していない中で一意・color_key 10 色・dir 4 つ・名前 1〜20 字）。
 //   会社ができると 高（high・danger・up・理由が必須）・中（mid・amber・flat）・低（low・neutral・down）が入る（今の会社にも入る）。
-//   tickets.priority は (tenant_id, priority) → ticket_priorities (tenant_id, key) の外部キー。前の check（mid・high だけ・高は理由）は外し、
+//   tickets.priority は外部キーにせず（汎用の種が落ちるため）、前の check（mid・high だけ・高は理由）を外して
 //   引き金 tickets_priority_guard（優先度か理由を書いたとき）：消していない段でなければ 23503・理由が必須の段で理由が空なら 23514
 // 準備の行は DB に直に入れる（admin）。表の行は beforeAll で触らない（切る段の準備の検査で、表が無い木でもフックを落とさない）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -142,13 +142,16 @@ describe("DB の守り", () => {
       ),
     ).toBe(0);
   });
-  it("K1422-DB-002 表の守り：色は 10 色（danger・neutral と見分けの 8 色）の外を・印は up2・up・flat・down の外を・名前は空白だけと 21 字を・既定の段（mid）の理由の必須を 23514 で断る・消していない同じ名前と同じ key は 23505・消した名前は使い回せる", async () => {
+  it("K1422-DB-002 表の守り：段の行を直に消すのは 22023・色は 10 色（danger・neutral と見分けの 8 色）の外を・印は up2・up・flat・down の外を・名前は空白だけと 21 字を・既定の段（mid）の理由の必須を 23514 で断る・消していない同じ名前と同じ key は 23505・消した名前は使い回せる", async () => {
     const w = await fresh();
     const ins = (vals: { key: string; name: string; color?: string; dir?: string }) =>
       s.f.admin.query(
         "insert into ticket_priorities (tenant_id, key, name, color_key, dir, reason_required, position) values ($1, $2, $3, $4, $5, false, 40)",
         [w.tenantId, vals.key, vals.name, vals.color ?? "teal", vals.dir ?? "flat"],
       );
+    await expect(
+      s.f.admin.query("delete from ticket_priorities where tenant_id = $1 and key = 'low'", [w.tenantId]),
+    ).rejects.toMatchObject({ code: "22023" });
     await expect(ins({ key: "k1", name: "赤い", color: "red" })).rejects.toMatchObject({ code: "23514" });
     await expect(ins({ key: "k2", name: "斜め", dir: "left" })).rejects.toMatchObject({ code: "23514" });
     await expect(ins({ key: "k3", name: "　 \t" })).rejects.toMatchObject({ code: "23514" });

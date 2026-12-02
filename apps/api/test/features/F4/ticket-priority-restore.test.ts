@@ -56,7 +56,7 @@ const brief = async (id: string): Promise<string[]> =>
   (await f().admin.query<{ v: string }>("select app.ticket_brief_items($1) as v", [id])).rows[0]!.v.split("\n");
 
 describe("戻す（restoreTicketItems）", () => {
-  it("K1425-API-001 足した段へ戻す：低 → 最優先 → 低 の後、点 2 に戻すと最優先（key）に戻る・理由は空", async () => {
+  it("K1425-API-001 足した段へ戻す：低 → 最優先 → 低 の後、点 3 に戻すと最優先（key）に戻る・理由は空", async () => {
     const t = await fresh();
     await addPrio("p-top", "最優先");
     await setPrio(t.id, "low");
@@ -75,13 +75,29 @@ describe("戻す（restoreTicketItems）", () => {
     expect(out.restored.map((x) => x.field)).toEqual(["priority"]);
     expect(await row(t.id)).toEqual({ priority: "high", priority_reason: "先方が急いでいる" });
   });
-  it("K1425-API-003 戻す段が消されている：優先度だけ戻さず訳「その優先度は消されたので戻せません」・ほかの項目は戻る", async () => {
+  it("K1425-API-003 戻す段が消されている：優先度だけ戻さず訳「その優先度は消されたので戻せません」・同じ行の期限は戻る", async () => {
     const t = await fresh();
     await addPrio("p-gone", "消した段", { deleted: true });
-    await line(t.id, [{ field: "priority", from: "消した段", to: "中", from_key: "p-gone", to_key: "mid" }]);
+    await f().admin.query("update tickets set due_on = (now() at time zone 'Asia/Tokyo')::date + 40 where id = $1", [
+      t.id,
+    ]);
+    const due30 = (
+      await f().admin.query<{ d: string }>("select ((now() at time zone 'Asia/Tokyo')::date + 30)::text as d")
+    ).rows[0]!.d;
+    const due40 = (
+      await f().admin.query<{ d: string }>("select ((now() at time zone 'Asia/Tokyo')::date + 40)::text as d")
+    ).rows[0]!.d;
+    await line(t.id, [
+      { field: "priority", from: "消した段", to: "中", from_key: "p-gone", to_key: "mid" },
+      { field: "due_on", from: due30, to: due40, note: "延ばす" },
+    ]);
     const out = await restore(t.id, 1, 2);
     expect(out.skipped).toEqual([{ field: "priority", name: "優先度", why: GONE }]);
+    expect(out.restored.map((x) => x.field)).toEqual(["due_on"]);
     expect(await row(t.id)).toEqual({ priority: "mid", priority_reason: null });
+    expect(
+      (await f().admin.query<{ d: string }>("select due_on::text as d from tickets where id = $1", [t.id])).rows[0]!.d,
+    ).toBe(due30);
   });
   it("K1425-API-004 理由の必須な足した段へ戻す：その段へ変えた行の理由が在れば理由つきで戻り、無ければ訳「優先度を<名前>に戻す理由が残っていないので戻せません」", async () => {
     const t = await fresh();

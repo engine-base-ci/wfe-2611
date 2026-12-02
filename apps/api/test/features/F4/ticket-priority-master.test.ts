@@ -84,7 +84,7 @@ describe("作る（createTicket）", () => {
     ]);
     expect((await row(await madeId(await create(w, { priority: "" })))).priority).toBe("mid");
   });
-  it("K1424-API-002 無い・消した・別の会社の key は 422（欄 priority・文は設定にある段から）・チケットは増えない", async () => {
+  it("K1424-API-002 無い・消した・別の会社の key・形の外（大文字）は 422（欄 priority・文は設定にある段から）・チケットは増えない・題名も空なら形の 422 だけ（段は引かない）", async () => {
     const w = await fresh();
     await addPrio(w, "p-gone", "消した段", { deleted: true });
     await addPrio(B, "only-b", "B だけ");
@@ -94,6 +94,10 @@ describe("作る（createTicket）", () => {
       expect(r.status, priority).toBe(422);
       expect(await details(r), priority).toContainEqual({ field: "priority", message: NOT_FOUND_MSG });
     }
+    // 形の誤り（題名が空）があるときは段を引かず、形の 422 だけを返す（直して送り直すと段の 422）
+    const both = await create(w, { title: "", priority: "urgent" });
+    expect(both.status).toBe(422);
+    expect((await details(both)).map((d) => d.field)).toEqual(["title"]);
     expect(await s.n("select count(*) n from tickets where tenant_id = $1", [w.tenantId])).toBe(n0);
   });
   it("K1424-API-003 理由：必須の段（高・足した必須の段）で理由が無い・空白だけは 422（欄 priority_reason・段の名前の文）・理由つきは 201・必須でない段（中・低）に理由を送ると 422（欄 priority_reason）", async () => {
@@ -203,6 +207,49 @@ describe("変える（updateTicket の組 ticketSort）", () => {
     const r = await patch(w, id2, { priority_reason: "要らない" });
     expect(r.status).toBe(422);
     expect(await details(r)).toContainEqual({ field: "priority_reason", message: ONLY_MSG });
+  });
+});
+
+describe("理由を送ったかと複製", () => {
+  it("K1424-API-011 理由を「送った」は前後の空白と制御文字を落として字が残るときだけ：中で priority_reason が null・空・空白だけなら 201（理由は空）", async () => {
+    const w = await fresh();
+    for (const priority_reason of [null, "", "　 \t"]) {
+      const r = await create(w, { priority: "mid", priority_reason });
+      expect(await row(await madeId(r)), JSON.stringify(priority_reason)).toEqual({
+        priority: "mid",
+        priority_reason: null,
+      });
+    }
+  });
+  it("K1424-API-012 複製（項目を写す）：段が今は理由の必須でなければ理由は写さず 201（高の必須を外した会社の高の元）・段が後から理由の必須になり元の理由が空なら 422（欄 priority_reason）", async () => {
+    const w = await fresh();
+    const src = await madeId(await create(w, { priority: "high", priority_reason: "元の理由" }));
+    await s.f.admin.query(
+      "update ticket_priorities set reason_required = false where tenant_id = $1 and key = 'high'",
+      [w.tenantId],
+    );
+    const dup = await create(w, { duplicate_of: src, copy: ["fields"] });
+    expect(await row(await madeId(dup))).toEqual({ priority: "high", priority_reason: null });
+    const low = await madeId(await create(w, { priority: "low" }));
+    await s.f.admin.query("update ticket_priorities set reason_required = true where tenant_id = $1 and key = 'low'", [
+      w.tenantId,
+    ]);
+    const bad = await create(w, { duplicate_of: low, copy: ["fields"] });
+    expect(bad.status).toBe(422);
+    expect(await details(bad)).toContainEqual({ field: "priority_reason", message: missing("低") });
+  });
+  it("K1424-API-013 変える：今と同じ必須の段を理由なしで送ると今の理由のまま（200・changed false・行は増えない）／必須の段から別の必須の段へ理由なしは 422（欄 priority_reason）", async () => {
+    const w = await fresh();
+    await addPrio(w, "p-must", "要確認", { reason: true });
+    const id = await madeId(await create(w, { priority: "high", priority_reason: "最初の理由" }));
+    const same = await patch(w, id, { priority: "high" });
+    expect(same.status).toBe(200);
+    expect(((await s.json(same))["data"] as Json)["changed"]).toBe(false);
+    expect(await row(id)).toEqual({ priority: "high", priority_reason: "最初の理由" });
+    const other = await patch(w, id, { priority: "p-must" });
+    expect(other.status).toBe(422);
+    expect(await details(other)).toContainEqual({ field: "priority_reason", message: missing("要確認") });
+    expect((await lines(id)).length).toBe(0);
   });
 });
 

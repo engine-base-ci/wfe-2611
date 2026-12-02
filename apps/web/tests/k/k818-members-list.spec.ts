@@ -1,4 +1,4 @@
-// K-818「メンバーの画面（/members）の役割の ▾・行の「⋯」・最後に使った日・権限が無い人の画面」の画面の試験（実 Chrome・実装より先に積む）。
+// K-818「メンバーの画面（/members）の役割の選ぶ欄・行の「⋯」・最後に使った日・権限が無い人の画面」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の mb-list・mb-role-menu・mb-role-stepup・mb-role-last-admin・mb-more・mb-no-access（本番と同じ部品 features/F10/members・代表 OK 2026-11-22）。
 //   ログイン・外枠・役は本物。メンバーの並び（getWorkspaceMembers・K-419・K-808）・役割を変える（updateMemberRole・K-811）・本人確認の取り直しだけを網の手前で差し替える（f10-kit.ts）。
 //   招く小窓（K-420）・招待中の行の送り直す・取り消す・このグループに招く（K-809）・＋ グループ（K-805・K-806）はこの葉の外。
@@ -83,7 +83,7 @@ const STATES: Record<string, (page: Page, mk: Api) => Promise<void>> = {
 };
 for (const [id, drive] of Object.entries(STATES)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K818-UI-001 ${id} 幅 ${w}：頭・第 2 ナビ・見出し・上の 1 行・グループのカード・人の行・役割の ▾・最後に使った日・メニュー・小窓の位置と大きさと字がモックと同じ`, async ({
+    test(`K818-UI-001 ${id} 幅 ${w}：頭・第 2 ナビ・見出し・上の 1 行・グループのカード・人の行・役割の選ぶ欄・最後に使った日・メニュー・小窓の位置と大きさと字がモックと同じ`, async ({
       browser,
     }) => {
       const { bad, rows } = await matchMock(
@@ -192,7 +192,7 @@ test("K818-UI-005 兼務（D-154.15）：佐藤は営業と受託開発のマネ
   await expect(group(page, "受託開発").locator(".k-inv-sub").first()).toContainText("2 人");
 });
 
-// ---------------------------------------------------------------- 役割の ▾
+// ---------------------------------------------------------------- 役割の選ぶ欄
 test("K818-UI-006 役割の選ぶ欄：押すと 管理者・マネージャー・メンバー・閲覧のみ の 4 つ・いまのが選ばれている・ゲストは無い。自分の行は選ぶ欄でなく役割の色の札と鍵の印と「自分では変えられません」（v1.0.4 K-1428）", async ({
   page,
 }) => {
@@ -357,7 +357,7 @@ test("K818-UI-014 失敗の出し分け：404 E-MEM-002（もう居ない）→ 
   await expect(toast(page)).toContainText("マネージャー にしました");
 });
 
-test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んでも updateMemberRole は 1 回（▾ は押せない）", async ({
+test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んでも updateMemberRole は 1 回（選ぶ欄は押せない）", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -373,7 +373,7 @@ test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んで�
 });
 
 // ---------------------------------------------------------------- 行の「⋯」
-test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼ねるグループを足す・担当しているチケットを見る・一時的に止める・ワークスペースから外す の 6 つ。「役割を変える」は役割の ▾ と同じメニューを開く。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
+test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼ねるグループを足す・担当しているチケットを見る・一時的に止める・ワークスペースから外す の 6 つ。「役割を変える」は役割の選ぶ欄 と同じメニューを開く。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -388,7 +388,7 @@ test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼�
     "ワークスペースから外す",
   ]);
   await pick(page, /^役割を変える/);
-  await expect(page.getByRole("menuitem")).toHaveCount(4);
+  await expect(page.getByRole("option")).toHaveCount(4); // v1.0.4 K-1428：役割は選ぶ欄（option）
   await page.keyboard.press("Escape");
   await moreBtn(page, "営業", "高本 聖斗").click();
   await expect(page.getByRole("menuitem", { name: /一時的に止める/ })).toHaveAttribute("aria-disabled", "true");
@@ -493,7 +493,7 @@ test("K818-UI-021 幅 320・375・768・1024・1440：横のはみ出し 0（数
   }
 });
 
-test("K818-UI-022 キーボード：役割の ▾ に Tab で入って Enter で開き、矢印で選んで Enter で変えられる。Esc で閉じて焦点は ▾ に戻る", async ({
+test("K818-UI-022 キーボード：役割の選ぶ欄に Tab で入って Enter で開き、矢印で選んで Enter で変えられる。Esc で閉じて焦点は選ぶ欄に戻る", async ({
   page,
 }) => {
   const mk = await openList(page);

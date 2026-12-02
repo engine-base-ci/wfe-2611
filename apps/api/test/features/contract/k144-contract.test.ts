@@ -1082,8 +1082,8 @@ describe("K-144 ㉑ 長さの数え方（精査 R1 回 10 追加-2・D-130.1）�
         "body",
         true,
       ],
-      ["自由に書く欄 10001 字（😀）", { priority_reason: E.repeat(10001) }, "priority_reason", true],
-      ["自由に書く欄 50000 字", { priority_reason: "あ".repeat(50000) }, "priority_reason", true],
+      ["自由に書く欄 10001 字（😀）", { priority: "high", priority_reason: E.repeat(10001) }, "priority_reason", true], // v1.0.4 K-1424：理由は理由の必須の段（高）のときだけ送れる
+      ["自由に書く欄 50000 字", { priority: "high", priority_reason: "あ".repeat(50000) }, "priority_reason", true], // v1.0.4 K-1424
       ["題名 200 字", { title: E.repeat(200) }, "title", true],
       ["題名 201 字", { title: E.repeat(201) }, "title", false],
     ] as const) {

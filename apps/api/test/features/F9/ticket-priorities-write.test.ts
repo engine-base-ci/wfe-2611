@@ -256,17 +256,17 @@ describe("優先度を並べる", () => {
 });
 
 describe("優先度を消す", () => {
-  it("K1423-API-011 使っていない段は消せる：200 { id, moved: 0 }・読みから消え・並びが振り直る・既定の段（中）は 409 E-PRI-003 で消えない", async () => {
+  it("K1423-API-011 使っていない段は消せる：200 { id, moved: 0 }・読みから消え・並びが振り直る（先頭の高を消すと中 10・低 20）・既定の段（中）は 409 E-PRI-003 で消えない", async () => {
     const w = await fresh();
-    const low = await idOf(w, "low");
-    const r = await del(w, low);
+    const high = await idOf(w, "high");
+    const r = await del(w, high);
     expect(r.status).toBe(200);
-    expect((await s.json(r)).data).toEqual({ id: low, moved: 0 });
+    expect((await s.json(r)).data).toEqual({ id: high, moved: 0 });
     expect((await list(w)).map((x) => [x.key, x.position])).toEqual([
-      ["high", 10],
-      ["mid", 20],
+      ["mid", 10],
+      ["low", 20],
     ]);
-    const r2 = await del(w, await idOf(w, "mid"), await idOf(w, "high"));
+    const r2 = await del(w, await idOf(w, "mid"), await idOf(w, "low"));
     expect(r2.status).toBe(409);
     expect(await code(r2)).toBe("E-PRI-003");
     expect((await list(w)).some((x) => x.key === "mid")).toBe(true);
@@ -289,16 +289,18 @@ describe("優先度を消す", () => {
     expect(r2.status).toBe(409);
     expect((await s.json(r2))["detail"]).toEqual({ ticket_count: 0 });
   });
-  it("K1423-API-013 移す先へ移して消す：200 { id, moved: 消していないチケットの数 }・消したチケットも移る・理由が必須でない先なら理由は空・消した段は読みから消える", async () => {
+  it("K1423-API-013 移す先へ移して消す：200 { id, moved: 消していないチケットの数 }・消したチケットも移る・理由が必須でない先なら理由は空（理由の在ったチケットも空になる）・消した段は読みから消える", async () => {
     const w = await fresh();
     const [low, mid] = [await idOf(w, "low"), await idOf(w, "mid")];
     const a = await ticket(w, { priority: "low" });
+    const withReason = await ticket(w, { priority: "low", reason: "前の理由" });
     const b = await ticket(w, { priority: "low", deleted: true });
     const keep = await ticket(w, { priority: "high", reason: "先方の締め" });
     const r = await del(w, low, mid);
     expect(r.status).toBe(200);
-    expect((await s.json(r)).data).toEqual({ id: low, moved: 1 });
+    expect((await s.json(r)).data).toEqual({ id: low, moved: 2 });
     expect(await prioOf(a)).toEqual({ priority: "mid", priority_reason: null });
+    expect(await prioOf(withReason)).toEqual({ priority: "mid", priority_reason: null });
     expect((await prioOf(b)).priority).toBe("mid");
     expect(await prioOf(keep)).toEqual({ priority: "high", priority_reason: "先方の締め" });
     expect((await list(w)).map((x) => x.key)).toEqual(["high", "mid"]);
@@ -332,7 +334,7 @@ describe("優先度を消す", () => {
     expect(lines.some((l) => l.ticket_id === gone)).toBe(false);
     expect(await s.n("select count(*) n from notifications where tenant_id = $1", [w.tenantId])).toBe(n0);
   });
-  it("K1423-API-016 移す先が使えない（自分・消した段・別の会社の段・無い段）は 409 E-PRI-006・何も変わらない・uuid でない move_to は 422", async () => {
+  it("K1423-API-016 移す先が使えない（自分・消した段・別の会社の段・無い段）は 409 E-PRI-006・何も変わらない・使っていない段に使えない move_to を付けても 409 E-PRI-006（送った値は確かめる）・uuid でない move_to は 422", async () => {
     const w = await fresh();
     const low = await idOf(w, "low");
     const t = await ticket(w, { priority: "low" });
@@ -346,6 +348,11 @@ describe("優先度を消す", () => {
     expect((await del(w, low, "x")).status).toBe(422);
     expect((await prioOf(t)).priority).toBe("low");
     expect((await list(w)).some((x) => x.id === low)).toBe(true);
+    const high = await idOf(w, "high");
+    const unused = await del(w, high, gone.id);
+    expect(unused.status).toBe(409);
+    expect(await code(unused)).toBe("E-PRI-006");
+    expect((await list(w)).some((x) => x.id === high)).toBe(true);
   });
 });
 
@@ -422,6 +429,7 @@ describe("守りと失敗", () => {
       const w = await fresh();
       const [low, mid] = [await idOf(w, "low"), await idOf(w, "mid")];
       const t = await ticket(w, { priority: "low" });
+      const a0 = await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]);
       const fix = await s.breakWrites(table);
       try {
         const r = await del(w, low, mid);
@@ -432,6 +440,7 @@ describe("守りと失敗", () => {
       }
       expect((await prioOf(t)).priority, table).toBe("low");
       expect((await list(w)).some((x) => x.id === low)).toBe(true);
+      expect(await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]), table).toBe(a0);
       expect(
         await s.n("select count(*) n from ticket_messages where tenant_id = $1 and kind = 'change'", [w.tenantId]),
       ).toBe(0);

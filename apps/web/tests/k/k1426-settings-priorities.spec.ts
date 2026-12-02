@@ -26,7 +26,9 @@ const editBtn = (page: Page, name: string) => page.getByRole("button", { name: `
 const delBtn = (page: Page, name: string) => page.getByRole("button", { name: `${name}を消す`, exact: true });
 const grip = (page: Page, name: string) => page.getByRole("button", { name: `${name}を並べ替える`, exact: true });
 const edit = (page: Page, name: string) => row(page, name).locator(".k-f9s-stage-edit");
-const names = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-face-text`).allTextContents();
+/** 一覧の段の名前（待つ形で見る：toHaveText は読み直しが終わるまで待つ） */
+const faces = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-face-text`);
+const names = (page: Page) => faces(page).allTextContents();
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
@@ -85,7 +87,12 @@ test("K1426-UI-002 タブ「優先度」が種別・状態の次・項目の前�
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAs(page, owner.token);
   await page.goto(PATH);
-  expect(await page.getByRole("tab").allTextContents()).toEqual(["種別", "状態", "優先度", "項目"]);
+  await expect(page.getByRole("tablist", { name: "チケットの設定の中" }).getByRole("tab")).toHaveText([
+    "種別",
+    "状態",
+    "優先度",
+    "項目",
+  ]);
   await expect(page.getByText("チケットの種別・状態・優先度・項目を、会社のやり方に合わせます")).toBeVisible();
   await page.getByRole("tab", { name: "優先度", exact: true }).click();
   await expectArrived(page, /tab=priorities/);
@@ -100,7 +107,7 @@ test("K1426-UI-003 一覧：上から 高・中・低・顔は色と印（高＝
   page,
 }) => {
   await open(page);
-  expect(await names(page)).toEqual(["高", "中", "低"]);
+  await expect(faces(page)).toHaveText(["高", "中", "低"]);
   await expect(row(page, "高").locator(".k-face")).toHaveAttribute("data-f7-tone", "danger");
   await expect(row(page, "中").locator(".k-face")).toHaveAttribute("data-f7-tone", "amber");
   await expect(row(page, "低").locator(".k-face")).toHaveAttribute("data-f7-tone", "neutral");
@@ -139,7 +146,7 @@ test("K1426-UI-005 「直す」で行が開き、名前（今の名前）・色 
   await expect(e.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("高");
   await expect(e.locator(".k-f9s-swatch")).toHaveCount(10);
   await expect(e.getByRole("radio", { name: "赤", exact: true })).toBeChecked();
-  await expect(e.getByRole("radiogroup", { name: "印" }).getByRole("radio")).toHaveCount(4);
+  await expect(e.getByRole("group", { name: "印", exact: true }).getByRole("radio")).toHaveCount(4);
   await expect(e.getByRole("radio", { name: "上向き", exact: true })).toBeChecked();
   await expect(e.getByRole("checkbox", { name: "理由を必須にする" })).toBeChecked();
   await editBtn(page, "低").click();
@@ -209,7 +216,7 @@ test("K1426-UI-008 既定の段（中）の直す欄：「理由を必須にす�
   expect(mk.last("update")!.body).toEqual({ name: "普通" });
 });
 
-test("K1426-UI-009 口が 409 E-PRI-001（同じ名前）：名前の欄の下に正本の文・欄は閉じず中身が残る／503・網の切れは赤い箱（role=alert）に正本の文で中身は残り押し直せる／二度押しでも口は 1 回", async ({
+test("K1426-UI-009 口が 409 E-PRI-001（同じ名前）：名前の欄の下に正本の文・欄は閉じず中身が残る／503・網の切れは赤い箱（role=alert）に正本の文で中身は残り押し直せる／二度押しでも口は 1 回／E-PRI-007 は理由の欄の所に正本の文・404 は赤い箱と読み直し", async ({
   page,
 }) => {
   const mk = await open(page);
@@ -232,28 +239,48 @@ test("K1426-UI-009 口が 409 E-PRI-001（同じ名前）：名前の欄の下�
   go();
   await expect(page.locator(`${LIST} .k-f9s-stage-edit`)).toHaveCount(0);
   expect(mk.count("update")).toBe(4);
+  // 画面からは起こせないが口が返しうる 2 つ：E-PRI-007 は理由の欄の下（欄は閉じない）・404（開いている間に消された）は赤い箱と読み直し
+  mk.script("update", err(409, "E-PRI-007"), err(404, "E-PAGE-001"));
+  await editBtn(page, "高").click();
+  const e2 = edit(page, "高");
+  await e2.getByRole("textbox", { name: "名前", exact: true }).fill("急ぎ");
+  await e2.getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(e2.getByText(msg("E-PRI-007"))).toBeVisible();
+  await expect(page.locator(`${LIST} .k-f9s-stage-edit`)).toHaveCount(1);
+  const lists = mk.count("list");
+  await e2.getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-001"));
+  await expect.poll(() => mk.count("list")).toBeGreaterThan(lists);
 });
 
 // ---------------------------------------------------------------- 足す
-test("K1426-UI-010 「優先度を足す」の小窓（名前・色・印・理由を必須にする）で足す：口 1 回（体は name・color_key・dir・reason_required）・閉じる・一覧の最後に出る・お知らせ「優先度「最優先」を足しました」／空の名前は口を呼ばない", async ({
+test("K1426-UI-010 「優先度を足す」の小窓（名前・色〔初めは藍〕・印〔初めは横〕・理由を必須にする〔初めは外れ〕）で足す：409 E-PRI-001 は小窓の名前の欄の下で閉じない・口 1 回（体は name・color_key・dir・reason_required）・閉じる・一覧の最後に出る・お知らせ「優先度「最優先」を足しました」／空の名前は口を呼ばない", async ({
   page,
 }) => {
   const mk = await open(page);
   await page.getByRole("button", { name: "優先度を足す", exact: true }).click();
   const d = page.locator(DLG);
   await expect(d.getByRole("heading", { name: "優先度を足す" })).toBeVisible();
+  await expect(d.getByRole("radio", { name: "藍", exact: true })).toBeChecked();
+  await expect(d.getByRole("radio", { name: "横", exact: true })).toBeChecked();
+  await expect(d.getByRole("checkbox", { name: "理由を必須にする" })).not.toBeChecked();
   await d.getByRole("button", { name: "足す", exact: true }).click();
   await expect(d.getByText("名前を入れてください")).toBeVisible();
   expect(mk.count("create")).toBe(0);
+  mk.script("create", err(409, "E-PRI-001"));
+  await d.getByRole("textbox", { name: "名前", exact: true }).fill("高");
+  await d.getByRole("button", { name: "足す", exact: true }).click();
+  await expect(d.getByText(msg("E-PRI-001"))).toBeVisible();
+  await expect(page.locator(DLG)).toHaveCount(1);
   await d.getByRole("textbox", { name: "名前", exact: true }).fill("最優先");
   await d.getByRole("radio", { name: "赤", exact: true }).check();
   await d.getByRole("radio", { name: "二重の上向き", exact: true }).check();
   await d.getByRole("checkbox", { name: "理由を必須にする" }).check();
   await d.getByRole("button", { name: "足す", exact: true }).click();
-  await expect.poll(() => mk.count("create")).toBe(1);
+  await expect.poll(() => mk.count("create")).toBe(2);
   expect(mk.last("create")!.body).toEqual({ name: "最優先", color_key: "danger", dir: "up2", reason_required: true });
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(await names(page)).toEqual(["高", "中", "低", "最優先"]);
+  await expect(faces(page)).toHaveText(["高", "中", "低", "最優先"]);
   await expect(page.getByRole("status").filter({ hasText: "優先度「最優先」を足しました" })).toBeVisible();
 });
 
@@ -284,6 +311,7 @@ test("K1426-UI-011 8 段のときは「優先度を足す」が押せない形�
   await expect(page.locator(DLG).getByText(msg("E-PRI-002"))).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(1);
   expect(mk.count("create")).toBe(0);
+  expect(mk2.count("create")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 消す
@@ -312,7 +340,7 @@ test("K1426-UI-012 使っていない段を消す：確かめの小窓（「優�
   await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
   await expect.poll(() => mk.count("remove")).toBe(1);
   expect(mk.last("remove")!.moveTo).toBeNull();
-  expect(await names(page)).toEqual(["高", "中", "低"]);
+  await expect(faces(page)).toHaveText(["高", "中", "低"]);
   await expect(page.getByRole("status").filter({ hasText: "優先度「最優先」を消しました" })).toBeVisible();
 });
 
@@ -331,7 +359,7 @@ test("K1426-UI-013 使っている段を消す：小窓に「「低」は 12 件
   await d.getByRole("button", { name: "12 件を移して消す", exact: true }).click();
   await expect.poll(() => mk.count("remove")).toBe(1);
   expect(mk.last("remove")).toMatchObject({ id: P_LOW, moveTo: P_MID });
-  expect(await names(page)).toEqual(["高", "中"]);
+  await expect(faces(page)).toHaveText(["高", "中"]);
   await expect(row(page, "中").locator(".k-f9s-lock")).toHaveText("53 件で使用中");
 });
 
@@ -352,6 +380,8 @@ test("K1426-UI-014 消す口の失敗：409 E-PRI-005（その間に使われた
   const mk = await open(page, rows);
   mk.script("remove", err(409, "E-PRI-005", { ticket_count: 3 }));
   await delBtn(page, "最優先").click();
+  // その間に 3 件で使われた（読み直すと 3 件と答える・口の答えと読み直しをそろえる）
+  mk.rows = mk.rows.map((r) => (r.key === "p-top" ? { ...r, ticket_count: 3 } : r));
   await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
   const d = page.locator(DLG);
   await expect(d).toContainText(msg("E-PRI-005"));
@@ -364,7 +394,7 @@ test("K1426-UI-014 消す口の失敗：409 E-PRI-005（その間に使われた
   mk.script("remove", err(503, "E-PAGE-003"));
   await d.getByRole("button", { name: "3 件を移して消す", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  expect(await names(page)).toContain("最優先");
+  await expect(row(page, "最優先")).toHaveCount(1);
 });
 
 // ---------------------------------------------------------------- 並べ替え
@@ -377,7 +407,7 @@ test("K1426-UI-015 キーボードで並べ替え：低のつまみで Enter（�
   await expect(grip(page, "低")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Escape");
-  expect(await names(page)).toEqual(["高", "中", "低"]);
+  await expect(faces(page)).toHaveText(["高", "中", "低"]);
   expect(mk.count("reorder")).toBe(0);
   await grip(page, "低").focus();
   await page.keyboard.press("Enter");
@@ -386,7 +416,7 @@ test("K1426-UI-015 キーボードで並べ替え：低のつまみで Enter（�
   await page.keyboard.press("Enter");
   await expect.poll(() => mk.count("reorder")).toBe(1);
   expect(mk.last("reorder")!.body).toEqual({ priority_ids: [P_LOW, P_HIGH, P_MID] });
-  expect(await names(page)).toEqual(["低", "高", "中"]);
+  await expect(faces(page)).toHaveText(["低", "高", "中"]);
 });
 
 test("K1426-UI-016 つまみを掴んで落とす（マウス）で書く口 1 回・並べ替えの 409 E-PRI-004 は帯に正本の文・並びを元に戻して読み直す", async ({
@@ -395,7 +425,7 @@ test("K1426-UI-016 つまみを掴んで落とす（マウス）で書く口 1 �
   const mk = await open(page);
   await grip(page, "低").dragTo(grip(page, "高"));
   await expect.poll(() => mk.count("reorder")).toBe(1);
-  expect(await names(page)).toEqual(["低", "高", "中"]);
+  await expect(faces(page)).toHaveText(["低", "高", "中"]);
   mk.script("reorder", err(409, "E-PRI-004"));
   await grip(page, "中").dragTo(grip(page, "低"));
   await expect(page.getByText(msg("E-PRI-004"))).toBeVisible();
