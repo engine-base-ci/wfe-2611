@@ -1,0 +1,102 @@
+// 色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・節目・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。
+//   色は正本の色の段（data-f7-tone → --k-f7-tone・--k-f7-tone-soft・--k-f7-tone-ink）だけ。字を必ず持ち、色だけで伝えない。
+//   大きさ・余白は正本の部品 chip・chip-dot・avatar・avatar-sm・person-tag・person-tag-x（chip.css）。口を呼ばない
+import { ArrowDown, ArrowUp, ChevronsUp, Flag, Minus } from "lucide-react";
+import type { ReactNode } from "react";
+import "@/features/F7/overview/tones.css";
+import "./chip.css";
+import { PRIORITY_LOOK, initialOf, kindTone, personTone, roleTone, stageTone, type Tone } from "./tone";
+
+/** 色の札（淡い面＋濃い字・左に濃い色の小さな丸） */
+export function Chip({ tone, children, dot = true }: { tone: Tone; children: ReactNode; dot?: boolean }) {
+  return (
+    <span className="k-chip" data-f7-tone={tone}>
+      {dot ? <span className="k-chip-dot" aria-hidden="true" /> : null}
+      <span className="k-chip-text">{children}</span>
+    </span>
+  );
+}
+
+/** 人の丸（頭文字・人の色の塗り・白い字） */
+export function Avatar({ id, name, size = "md" }: { id: string; name: string; size?: "sm" | "md" }) {
+  return (
+    <span className="k-person-avatar" data-size={size} data-f7-tone={personTone(id)} aria-hidden="true">
+      {initialOf(name)}
+    </span>
+  );
+}
+
+/** 選ぶ物の見え方 */
+export type Look =
+  | { kind: "stage"; name: string }
+  | { kind: "person"; id: string; name: string; sub?: string }
+  | { kind: "kind"; name: string }
+  | { kind: "role"; name: string }
+  /** 優先度：tone・dir を渡すとマスタの色と印（無ければ既定の高・中・低の決め） */
+  | { kind: "priority"; key: string; name: string; tone?: Tone; dir?: PriorityDir }
+  | { kind: "milestone"; name: string; due?: string }
+  | { kind: "plain"; name: string; sub?: string };
+
+export type PriorityDir = "up2" | "up" | "flat" | "down";
+const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as const;
+
+/** 選ぶ物 1 つの顔（選ぶ欄の行・選んだ形・札で同じ物を使う） */
+export function Face({ look }: { look: Look }) {
+  switch (look.kind) {
+    case "stage":
+      return <Chip tone={stageTone(look.name)}>{look.name}</Chip>;
+    case "kind":
+      return <Chip tone={kindTone(look.name)}>{look.name}</Chip>;
+    case "role":
+      return <Chip tone={roleTone(look.name)}>{look.name}</Chip>;
+    case "priority": {
+      const base = PRIORITY_LOOK[look.key] ?? { tone: "neutral" as const, dir: "flat" as const };
+      const tone = look.tone ?? base.tone;
+      const Icon = ARROW[look.dir ?? base.dir];
+      return (
+        <span className="k-face" data-f7-tone={tone}>
+          <Icon className="k-face-icon" size={14} aria-hidden="true" />
+          <span className="k-face-text">{look.name}</span>
+        </span>
+      );
+    }
+    case "milestone":
+      return (
+        <span className="k-face" data-f7-tone="indigo">
+          <Flag className="k-face-icon" size={14} aria-hidden="true" />
+          <span className="k-face-text">{look.name}</span>
+          {look.due ? <span className="k-face-sub">{look.due}</span> : null}
+        </span>
+      );
+    case "person":
+      return (
+        <span className="k-face">
+          <Avatar id={look.id} name={look.name} size="sm" />
+          <span className="k-face-text">{look.name}</span>
+          {look.sub ? <span className="k-face-sub">{look.sub}</span> : null}
+        </span>
+      );
+    default:
+      return (
+        <span className="k-face">
+          <span className="k-face-text">{look.name}</span>
+          {look.sub ? <span className="k-face-sub">{look.sub}</span> : null}
+        </span>
+      );
+  }
+}
+
+/** 人の札（選んだ人・外す「×」つき。地は人の色の淡い面） */
+export function PersonTag({ id, name, onRemove }: { id: string; name: string; onRemove?: () => void }) {
+  return (
+    <span className="k-person-tag" data-f7-tone={personTone(id)}>
+      <Avatar id={id} name={name} size="sm" />
+      <span className="k-face-text">{name}</span>
+      {onRemove ? (
+        <button type="button" className="k-person-tag-x" aria-label={`${name} を外す`} onClick={onRemove}>
+          <span aria-hidden="true">×</span>
+        </button>
+      ) : null}
+    </span>
+  );
+}
