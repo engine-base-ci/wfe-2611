@@ -8,7 +8,7 @@
 //     （手で状態を移す口 updateTicket の組 progress の決まり〔20261120130500_ticket_reopen.sql：仕組みの段と完了は移せない・保留は理由と条件が要る〕に合わせ、
 //      作る口は保留の理由と条件を受けないので保留も選べない）。選べない段は 409 E-CONF-040（欄なし・何も作らない）
 //   無い・消した・別の会社の段は 404 E-PAGE-001（欄なし・在るかを漏らさない・選べない選び先と同じ）。形の外（uuid でない・null・空の字）は入口の 422（欄 stage_id）
-//   DB の関数 app.ticket_create（20261202120000_ticket_create_stage.sql で作り直す）も同じ決まり（言葉 STAGE_GONE・STAGE_NOT_CREATABLE）
+//   DB の関数 app.ticket_create（20261202125000_ticket_create_stage.sql で作り直す）も同じ決まり（言葉 STAGE_GONE・STAGE_NOT_CREATABLE）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
 import { jstDay } from "../../jst-clock.js";
