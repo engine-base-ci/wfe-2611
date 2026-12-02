@@ -35,7 +35,7 @@ async function openPeek(page: Page): Promise<void> {
   await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
 }
 
-test("K1415-UI-001 ① の「…」を押す：詳細の頁と同じ並び（複製する・ほかのグループへ移す・種別を変える・ひな形にする・リンクをコピー・版と差分を見る・実行の記録を見る・消す）の箱が、窓の頭の「…」の下に窓より上で開く。「…」は窓の頭に 1 つだけ（中身の側に 2 つ目を出さない）", async ({
+test("K1415-UI-001 ① の「…」を押す：詳細の頁と同じ並び（複製する・ひな形にする・リンクをコピー・版と差分を見る・実行の記録を見る・消す）の箱が、窓の頭の「…」の下に窓より上で開く。「…」は窓の頭に 1 つだけ（中身の側に 2 つ目を出さない）", async ({
   page,
 }) => {
   await openPeek(page);
@@ -45,9 +45,8 @@ test("K1415-UI-001 ① の「…」を押す：詳細の頁と同じ並び（複
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem")).toHaveText([
+    // 「ほかのグループへ移す」「種別を変える」は v1.0.4 の K-1458 で詳細の属性の欄へ移したので外した【答え待ち・D-128.205】
     /複製する/,
-    /ほかのグループへ移す/,
-    /種別を変える/,
     /ひな形にする/,
     /リンクをコピー/,
     /版と差分を見る/,
