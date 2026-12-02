@@ -279,9 +279,18 @@ const PAIRS: FidelityPair[] = [
     app: ".k-props .k-prop-row:first-child .k-prop-name",
     props: ["font-size", "color", "texts"],
   },
+  // グループの欄（K-1441 の k442 の GROUP_PAIRS を K-1460 で外したので、選ぶ欄 KSelect の見た目の比べをここで持つ）。
+  //   行は印 lucide-users で当てる（下絵の PropRow は data-prop を持たない）。本番は書けるグループ 2 つで選ぶ欄が出る形
+  {
+    name: "group-trigger",
+    role: "group-trigger",
+    canvas: ".k-props .k-prop-row:has(.lucide-users) .k-kselect-trigger",
+    app: '.k-props .k-prop-row[data-prop="group"] .k-kselect-trigger',
+    props: ["height", "font-size", "color", "background-color", "border-top-color", "border-top-left-radius"],
+  },
 ];
 
-test("K1460-UI-010 下絵との突き合わせ（v104-notion-create）：幅 375・768・1440 で題名の字（大きさ・太さ・行の高さ）と属性の 1 行目の名前（大きさ・色・字「状態」）が下絵と同じ。人が確かめる：属性の値の札・本文の空の案内・並びの間隔が下絵と同じ", async ({
+test("K1460-UI-010 下絵との突き合わせ（v104-notion-create）：幅 375・768・1440 で題名の字（大きさ・太さ・行の高さ）と属性の 1 行目の名前（大きさ・色・字「状態」）と、グループの選ぶ欄 KSelect の引き金（.k-kselect-trigger の高さ・字・色・面・縁・角丸・書けるグループ 2 つの形）が下絵と同じ。人が確かめる：属性の値の札・本文の空の案内・並びの間隔が下絵と同じ", async ({
   browser,
 }) => {
   for (const w of WIDTHS) {
@@ -291,6 +300,7 @@ test("K1460-UI-010 下絵との突き合わせ（v104-notion-create）：幅 375
       w,
       async (page) => {
         await mockCreate(page);
+        await twoGroups(page);
         await openCreate(page, w);
         await loaded(page);
       },
