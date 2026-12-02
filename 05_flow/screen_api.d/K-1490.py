@@ -15,7 +15,7 @@ PERMS = {
 _MILESTONE = {
     "id": "uuid",
     "name": "string",
-    "due_on": "date",
+    "due_on": "string",
     "description": "string?",
     "position": "integer",
     "ticket_count": "integer?",
