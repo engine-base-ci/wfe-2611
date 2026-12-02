@@ -899,7 +899,7 @@ export const RANGE_CASES: RangeCase[] = [
   ["createTicket", "priority", "", true],
   ["createTicket", "priority", "mid", true],
   ["createTicket", "priority", "high", true],
-  ["createTicket", "priority", "low", false],
+  ["createTicket", "priority", "low", true], // v1.0.4 K-1424：低は会社の優先度のマスタの既定の段（key low）
   ["createTicket", "estimate_minutes", 0, true],
   ["createTicket", "estimate_minutes", 100000, true],
   ["createTicket", "estimate_minutes", 100001, false],
