@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { setupCloneRoom, type RunRow, type World } from "./clone-room.harness.js";
+import { clockNow } from "../../jst-clock.js";
 
 const h = setupCloneRoom();
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
@@ -32,7 +33,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const jstDate = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 /** 今週（日本時間の月曜 0 時）の始まり（ミリ秒） */
 const weekStart = (): number => {
-  const j = new Date(Date.now() + 9 * 3600_000);
+  const j = new Date(clockNow() + 9 * 3600_000);
   const day = (j.getUTCDay() + 6) % 7; // 月曜＝0
   return Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate() - day) - 9 * 3600_000;
 };
@@ -251,15 +252,15 @@ describe("K-754 やったことと育ち具合を読む", () => {
     const today = await made(w, { title: "今日", min: 5 });
     expect(old.t.id && edge.t.id && today.t.id).toBeTruthy();
     expect((await list(w)).data.map((r) => r.title)).toEqual(["今日", "6 日前"]);
-    const day6 = jstDate(Date.now() - 6 * 24 * 3600_000);
+    const day6 = jstDate(clockNow() - 6 * 24 * 3600_000);
     expect((await list(w, `?from=${day6}&to=${day6}`)).data.map((r) => r.title)).toEqual(["6 日前"]);
-    const day8 = jstDate(Date.now() - 8 * 24 * 3600_000);
+    const day8 = jstDate(clockNow() - 8 * 24 * 3600_000);
     expect((await list(w, `?from=${day8}&to=${day8}`)).data.map((r) => r.title)).toEqual(["8 日前"]);
   });
 
   it("K754-API-011 日付の境目（G-12）：日本時間の 23:59:59 は前の日・0:00:00 は次の日に入る", async () => {
     const w = await h.world("k754-011");
-    const day = jstDate(Date.now() - 2 * 24 * 3600_000);
+    const day = jstDate(clockNow() - 2 * 24 * 3600_000);
     const startUtc = Date.parse(`${day}T00:00:00+09:00`);
     for (const [title, ms] of [
       ["前の日の終わり", startUtc - 1000],

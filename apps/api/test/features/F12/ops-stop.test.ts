@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { startOpsAct, STEP, type OpsAct } from "./ops-act.harness.js";
 import { isFlat, OPS_TENANT, WS_KEYS, type Json, type Ws } from "./ops-ws.harness.js";
 import type { Person } from "../fixture.js";
+import { jstDay as clockDay } from "../../jst-clock.js";
 
 let t: OpsAct;
 let opsAll: Person;
@@ -26,8 +27,7 @@ afterAll(async () => {
 });
 
 /** 日本の暦の日（YYYY-MM-DD）。offsetDays だけずらす */
-const jstDay = (offsetDays = 0): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(Date.now() + offsetDays * 86_400_000));
+const jstDay = (offsetDays = 0): string => clockDay(offsetDays);
 const NOTICE =
   "10 月分の請求書のお支払いが確かめられていません。止める日までに確かめられない場合、ワークスペースを止めます。";
 const later = (o: Json = {}): Json => ({

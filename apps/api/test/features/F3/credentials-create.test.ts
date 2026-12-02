@@ -33,6 +33,7 @@ import { RateLimited } from "@kaname/secrets";
 import { setupCredentials, type Person } from "./credentials.harness.js";
 // 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K352_KEY_VALUE, K352_PASSWORD, K352_TOTP_SECRET, K352_TOTP_SECRET_SPACED } from "../../_fake/secrets.js";
+import { jstDay as clockDay } from "../../jst-clock.js";
 
 const h = setupCredentials();
 const KEYS = [
@@ -53,8 +54,7 @@ const KEYS = [
 ];
 const PASSWORD = K352_PASSWORD;
 const KEY_VALUE = K352_KEY_VALUE;
-const jstDay = (offsetDays = 0) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(Date.now() + offsetDays * 86_400_000));
+const jstDay = (offsetDays = 0) => clockDay(offsetDays);
 
 let A: { tenantId: string; rootScope: string };
 let staff: Person;

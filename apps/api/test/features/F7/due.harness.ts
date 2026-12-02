@@ -12,6 +12,7 @@ import { withTenant, type TenantContext } from "@kaname/db/context";
 import type { Hook } from "../../../src/contract/deps.js";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { clockNow } from "../../jst-clock.js";
 
 // ---- 決めた番号と文（11_tickets/K-483.md の表・errors.d/K-483.json）----
 export const DUE_NO_REASON = "E-DUE-001"; // 期限を変える理由を書いてください（422）
@@ -87,7 +88,7 @@ export async function captureLogs(run: () => Promise<void>): Promise<string> {
 }
 
 /** 日本時間の今日から days 日ずれた日（YYYY-MM-DD）。口は日本時間の今日で過去かを決める */
-export const jst = (days = 0, base = Date.now()) =>
+export const jst = (days = 0, base = clockNow()) =>
   new Date(base + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 /** やり取りの 1 行に出る日の形（MM/DD） */
 export const mmdd = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}`;

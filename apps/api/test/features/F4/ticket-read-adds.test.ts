@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant } from "@kaname/db/context";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 let f: Fixture;
 
@@ -29,7 +30,7 @@ interface Made {
   number: string;
 }
 
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const asJson = async (r: Response) => (await r.json()) as Row & { data?: unknown };
 const keysOf = (o: unknown) => Object.keys(o as object).sort();
 const ids = (rows: Row[]) => rows.map((x) => String(x["id"]));

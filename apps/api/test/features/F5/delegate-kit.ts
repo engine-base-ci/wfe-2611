@@ -21,6 +21,7 @@ import { expect } from "vitest";
 import { joinOnCreate, makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 import { delegateHooks } from "../../../src/hooks/delegate.js";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
+import { jstDay } from "../../jst-clock.js";
 
 /** Bridge の約束の版。K-62 で 1 つ上げる（4 → 5）。古い Bridge には仕事を渡さない（E-CONN-012） */
 export const PROTOCOL = 5;
@@ -96,7 +97,7 @@ export interface Kit {
   close: () => Promise<void>;
 }
 
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 
 export async function makeKit(): Promise<Kit> {
   const f = await makeFixture();

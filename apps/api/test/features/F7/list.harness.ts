@@ -8,6 +8,7 @@
 import { expect } from "vitest";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { clockNow } from "../../jst-clock.js";
 
 export type { Fixture, Person } from "../fixture.js";
 
@@ -57,7 +58,7 @@ export async function setupList(): Promise<Fixture> {
 const asJson = async (r: Response) => (await r.json()) as Record<string, unknown>;
 
 /** 日本時間の日付（base は時刻 ms）。days 日ずらす */
-export const jst = (days = 0, base = Date.now()) =>
+export const jst = (days = 0, base = clockNow()) =>
   new Date(base + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 
 /** 会社を 1 つ作り、チケットを書ける人を 2 人（高本・山田）置く。prefix は番号の頭 */

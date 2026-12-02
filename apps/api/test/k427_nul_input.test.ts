@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbInputFailure } from "../src/contract/op.js";
 import { ticketHooks } from "../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "./features/fixture.js";
+import { jstDay } from "./jst-clock.js";
 
 let f: Fixture;
 interface World {
@@ -17,7 +18,7 @@ interface World {
 }
 const SECRET_TEXT = "でたらめな字ZQX";
 const NUL = "\u0000";
-const dueOn = () => new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
+const dueOn = () => jstDay(3);
 
 const json = async (r: Response) => (await r.json()) as Record<string, unknown>;
 const detailsOf = (b: Record<string, unknown>) => (b["details"] ?? []) as { field: string; message: string }[];
