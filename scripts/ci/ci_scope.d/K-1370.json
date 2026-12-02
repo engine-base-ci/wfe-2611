@@ -1,0 +1,17 @@
+{
+  "data_links": [
+    {
+      "paths": [
+        "scripts/ci/web_run.py",
+        "scripts/ci/web_pull.py",
+        "scripts/ci/g65.d/K-1370.txt"
+      ],
+      "tests": [
+        "scripts/ci/k1370_web_report_junit_test.py"
+      ]
+    }
+  ],
+  "reads_ok": {
+    "scripts/ci/k1370_web_report_junit_test.py": "K-1304 の試験の部品（project・pw_cmd・put_items）を読み、本物の Playwright で tempfile の置き場を流す・K-1370"
+  }
+}
