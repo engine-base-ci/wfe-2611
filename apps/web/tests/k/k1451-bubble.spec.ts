@@ -2,7 +2,7 @@
 //   的：開発用の置き場 /dev/mock/f4v2-editor/f4v2-editor-tools（本物の編集の部品・doc-json に onChange に渡った文書の木）。
 //   見ること：固定の帯が無い・字を選ぶと浮く帯が出て道具の並びが決めたとおり・押すと印が付いて onChange に渡る・Esc／外／選びを外すと消える・
 //     キーボード（Alt+F10）で届く・寄せ・リンク・色の小さな画面は帯の中・表の中は『表』が付く・幅 375 で画面の中。
-//   正の絵は v104-notion-bubble・v104-notion-center-bubble（下絵の道具 7 つに、D-150.61 で絞らない残りを足した形・決める人に聞くこと 1）。
+//   正の絵は v104-notion-bubble・v104-notion-center-bubble（今の道具を全部残した 13 個。下絵も同じ並び・D-128.207・answer=05455cb71c77）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

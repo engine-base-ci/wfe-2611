@@ -45,7 +45,7 @@ test("K1415-UI-001 ① の「…」を押す：詳細の頁と同じ並び（複
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem")).toHaveText([
-    // 「ほかのグループへ移す」「種別を変える」は v1.0.4 の K-1458 で詳細の属性の欄へ移したので外した【答え待ち・D-128.205】
+    // 「ほかのグループへ移す」「種別を変える」は v1.0.4 の K-1458 で詳細の属性の欄へ移したので外した（決める人の答え answer=05455cb71c77・D-128.205）
     /複製する/,
     /ひな形にする/,
     /リンクをコピー/,

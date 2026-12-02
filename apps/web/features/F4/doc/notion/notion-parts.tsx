@@ -17,26 +17,36 @@ import {
   Copy,
   Flag,
   GripVertical,
+  Heading1,
   Heading2,
   Heading3,
+  Highlighter,
   Image as ImageIcon,
   Italic,
   Link as LinkIcon,
   List,
   ListChecks,
+  ListOrdered,
   Milestone,
+  Minus,
   PanelRight,
+  Pilcrow,
   Plus,
   Quote,
+  Redo2,
   Strikethrough,
+  Subscript,
+  Superscript,
   Table,
   Tag,
+  TextAlignStart,
   Underline,
+  Undo2,
   User,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Button, Checkbox, DateField, KSelect, type KOption } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { BillTable, Img } from "../views";
@@ -247,15 +257,20 @@ export function BlockRow({
   );
 }
 
-const SLASH_ITEMS: readonly { icon: LucideIcon; name: string; hint: string }[] = [
-  { icon: Heading2, name: "見出し", hint: "大きな見出し" },
-  { icon: Heading3, name: "小見出し", hint: "小さな見出し" },
-  { icon: List, name: "箇条", hint: "点の並び" },
+// 項目の並びと名前は本物の小窓（bar-tools.tsx の SLASH_ITEMS・K-1452）と同じ 12 個（D-128.207・answer=05455cb71c77：今の道具を全部残す）
+const SLASH_ITEMS: readonly { icon: LucideIcon; name: string; hint: string; off?: boolean }[] = [
+  { icon: Heading1, name: "見出し 1", hint: "大きな見出し" },
+  { icon: Heading2, name: "見出し 2", hint: "中くらいの見出し" },
+  { icon: Heading3, name: "見出し 3", hint: "小さな見出し" },
+  { icon: Pilcrow, name: "本文", hint: "普通の段落に戻す" },
+  { icon: List, name: "箇条書き", hint: "点の並び" },
+  { icon: ListOrdered, name: "番号つき", hint: "番号の並び" },
   { icon: ListChecks, name: "チェック", hint: "確認項目・やること" },
-  { icon: Table, name: "表", hint: "行と列" },
+  { icon: Table, name: "表", hint: "行と列・3 行 × 3 列" },
   { icon: Quote, name: "引用", hint: "人の言葉・メール" },
-  { icon: Code, name: "コード", hint: "等幅の囲み" },
-  { icon: ImageIcon, name: "画像", hint: "画像・ファイルを付ける" },
+  { icon: Code, name: "コードの囲み", hint: "等幅の囲み" },
+  { icon: Minus, name: "区切りの線", hint: "横の線" },
+  { icon: ImageIcon, name: "画像", hint: "まだ使えません", off: true },
 ];
 
 /** 「/」の小窓：行の頭で「/」を打つと行の下に開く。打った字で絞る・↑↓ と Enter で選ぶ・Esc で閉じる */
@@ -264,7 +279,13 @@ export function SlashMenu({ query = "" }: { query?: string }) {
     <div className="k-slash" role="listbox" aria-label="部品を入れる">
       <p className="k-slash-head">部品{query ? `（「${query}」で絞る）` : ""}</p>
       {SLASH_ITEMS.map((it, i) => (
-        <div key={it.name} className="k-slash-item" role="option" aria-selected={i === 0}>
+        <div
+          key={it.name}
+          className="k-slash-item"
+          role="option"
+          aria-selected={i === 0}
+          aria-disabled={it.off ? true : undefined}
+        >
           <span className="k-slash-icon">
             <it.icon size={16} aria-hidden="true" />
           </span>
@@ -278,37 +299,75 @@ export function SlashMenu({ query = "" }: { query?: string }) {
   );
 }
 
-/** 字を選んだときに上に浮く小さな帯（太字・斜体・下線・取り消し・コード・リンク・色） */
-export function BubbleBar() {
-  const tools: readonly { icon: LucideIcon; name: string; on?: boolean }[] = [
+interface BubbleTool {
+  /** 印（「A」の字の印の道具は持たない） */
+  icon?: LucideIcon;
+  name: string;
+  on?: boolean;
+  /** 押すと開く物（▾ を付ける）：文字の色・背景の色・寄せ */
+  pop?: boolean;
+  /** 「A」の字の印（文字の色） */
+  ink?: boolean;
+}
+// 並びは本物の浮く帯（bar-tools.tsx の BUBBLE_GROUPS・K-1451）と同じ 13 個・4 つの組（D-128.207・answer=05455cb71c77：今の道具を全部残す）
+const BUBBLE_GROUPS: readonly (readonly BubbleTool[])[] = [
+  [
     { icon: Bold, name: "太字", on: true },
     { icon: Italic, name: "斜体" },
     { icon: Underline, name: "下線" },
     { icon: Strikethrough, name: "取り消し線" },
     { icon: Code, name: "行の中のコード" },
     { icon: LinkIcon, name: "リンク" },
-  ];
+  ],
+  [
+    { name: "文字の色", pop: true, ink: true },
+    { icon: Highlighter, name: "背景の色", pop: true },
+  ],
+  [
+    { icon: Superscript, name: "上付き" },
+    { icon: Subscript, name: "下付き" },
+    { icon: TextAlignStart, name: "寄せ", pop: true },
+  ],
+  [
+    { icon: Undo2, name: "戻す" },
+    { icon: Redo2, name: "やり直す" },
+  ],
+];
+
+function BubbleButton({ t }: { t: BubbleTool }) {
   return (
-    <div className="k-bubble" role="toolbar" aria-label="選んだ字の道具">
-      {tools.map((t) => (
-        <button
-          key={t.name}
-          type="button"
-          className="k-bubble-btn"
-          aria-label={t.name}
-          title={t.name}
-          aria-pressed={t.on ?? false}
-        >
-          <t.icon size={15} aria-hidden="true" />
-        </button>
-      ))}
-      <span className="k-bubble-sep" aria-hidden="true" />
-      <button type="button" className="k-bubble-btn k-bubble-color" aria-label="文字の色" title="文字の色">
+    <button
+      type="button"
+      className={t.ink ? "k-bubble-btn k-bubble-color" : "k-bubble-btn"}
+      aria-label={t.name}
+      title={t.name}
+      aria-pressed={t.pop ? undefined : (t.on ?? false)}
+      aria-haspopup={t.pop ? "menu" : undefined}
+    >
+      {t.icon ? (
+        <t.icon size={15} aria-hidden="true" />
+      ) : (
         <span className="k-bubble-a" aria-hidden="true">
           A
         </span>
-        <ChevronDown size={12} aria-hidden="true" />
-      </button>
+      )}
+      {t.pop ? <ChevronDown size={12} aria-hidden="true" /> : null}
+    </button>
+  );
+}
+
+/** 字を選んだときに上に浮く小さな帯（字の飾り・色・上下付きと寄せ・戻す／やり直す）。狭い幅では折り返す */
+export function BubbleBar() {
+  return (
+    <div className="k-bubble" role="toolbar" aria-label="選んだ字の道具">
+      {BUBBLE_GROUPS.map((g, i) => (
+        <Fragment key={g[0]?.name}>
+          {i > 0 ? <span className="k-bubble-sep" aria-hidden="true" /> : null}
+          {g.map((t) => (
+            <BubbleButton key={t.name} t={t} />
+          ))}
+        </Fragment>
+      ))}
     </div>
   );
 }

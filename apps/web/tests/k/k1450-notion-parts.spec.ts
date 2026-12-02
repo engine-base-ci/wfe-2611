@@ -33,8 +33,36 @@ const OWNER: Readonly<Record<string, string>> = {
 };
 const TITLE = "セイコー商事の 11 月分の請求書を送る";
 const PROPS = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "節目", "グループ", "PJコード"];
-const SLASH = ["見出し", "小見出し", "箇条", "チェック", "表", "引用", "コード", "画像"];
-const BUBBLE = ["太字", "斜体", "下線", "取り消し線", "行の中のコード", "リンク", "文字の色"];
+/** 「/」の小窓と浮く帯の道具は今の道具を全部残す（D-128.207・answer=05455cb71c77）。下絵は本物の並び（K-1452 の 12・K-1451 の 13）に合わせた */
+const SLASH = [
+  "見出し 1",
+  "見出し 2",
+  "見出し 3",
+  "本文",
+  "箇条書き",
+  "番号つき",
+  "チェック",
+  "表",
+  "引用",
+  "コードの囲み",
+  "区切りの線",
+  "画像",
+];
+const BUBBLE = [
+  "太字",
+  "斜体",
+  "下線",
+  "取り消し線",
+  "行の中のコード",
+  "リンク",
+  "文字の色",
+  "背景の色",
+  "上付き",
+  "下付き",
+  "寄せ",
+  "戻す",
+  "やり直す",
+];
 /** 正本に足すトークン（K-1450 の表） */
 const TOKENS = [
   "--k-c-notion-caret-width",
@@ -255,7 +283,7 @@ test("K1450-UI-005 作る画面（v104-notion-create）：番号の行・やり�
 // ---- 開いた形（「/」の小窓・浮く帯・ホバー・属性） ----
 
 for (const id of ["v104-notion-slash", "v104-notion-side-slash"] as const)
-  test(`K1450-UI-006 ${id}：「部品を入れる」の小窓に 8 つの部品がこの順・1 つ目だけ選ばれている・小窓は「/」の行の下`, async ({
+  test(`K1450-UI-006 ${id}：「部品を入れる」の小窓に 12 の部品がこの順・1 つ目だけ選ばれている・小窓は「/」の行の下`, async ({
     page,
   }) => {
     await guard(page);
@@ -271,7 +299,7 @@ for (const id of ["v104-notion-slash", "v104-notion-side-slash"] as const)
   });
 
 for (const id of ["v104-notion-bubble", "v104-notion-center-bubble"] as const)
-  test(`K1450-UI-007 ${id}：「選んだ字の道具」の帯に 7 つ（太字は押された形）・帯は選んだ字の上に浮く・選んだ字に輪がある`, async ({
+  test(`K1450-UI-007 ${id}：「選んだ字の道具」の帯に 13 個（太字は押された形）・帯は選んだ字の上に浮く・選んだ字に輪がある`, async ({
     page,
   }) => {
     await guard(page);
@@ -341,7 +369,7 @@ test("K1450-UI-010 足したトークンが明・暗の両方で値を持つ：�
     expect(await styleOf(caret, "width"), `${theme} 入力の印の幅`).toBe("1px");
     expect(parseFloat(await styleOf(caret, "height")), `${theme} 入力の印の高さ`).toBeGreaterThan(0);
     await openState(page, "v104-notion-bubble", 1440);
-    expect(await styleOf(page.locator(".k-bubble-sep"), "width"), `${theme} 帯の区切り`).toBe("1px");
+    expect(await styleOf(page.locator(".k-bubble-sep").first(), "width"), `${theme} 帯の区切り`).toBe("1px");
     expect(await styleOf(page.locator(".k-bubble-a"), "text-decoration-thickness"), `${theme} A の下線`).toBe("2px");
     const sh = await styleOf(page.locator(".k-nsel"), "box-shadow");
     expect(sh, `${theme} 選んだ字の輪`).not.toBe("none");

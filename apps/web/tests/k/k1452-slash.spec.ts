@@ -2,7 +2,7 @@
 //   的：開発用の置き場 /dev/mock/f4v2-editor/f4v2-editor-tools（本物の編集の部品・doc-json に onChange に渡った文書の木）。
 //   見ること：行の頭の「/」だけで開く・項目の並び・打った字で絞る・↑↓ Enter・押す・Esc／外で閉じる・字のある行の種類を変える・
 //     置けない場所では押せない形・コードの囲みの中は開かない・画像は押せない形・幅 375・足した部品の版（3.32.2 にそろえる）。
-//   正の絵は v104-notion-slash・v104-notion-side-slash（下絵の項目 8 つに、D-150.61 で絞らない残りを足した並び・決める人に聞くこと 1）。
+//   正の絵は v104-notion-slash・v104-notion-side-slash（今の道具を全部残した 12 項目。下絵も同じ並び・D-128.207・answer=05455cb71c77）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
