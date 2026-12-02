@@ -172,7 +172,7 @@ test("K1454-UI-008 期限の行は日付の欄（段 8 の差し込み口・can.
   await box.click();
   const cal = page.getByRole("dialog", { name: "期限を選ぶ" });
   // 早見の「今日」で選ぶ（今の期限 2026-12-01 より後の今日はいつも選べる。固定の日を押すと日がたつと押せなくなる）
-  await cal.getByRole("group", { name: "すぐ決める" }).getByRole("button", { name: "今日", exact: true }).click();
+  await cal.getByRole("group", { name: "すぐ決める" }).getByRole("button", { name: /^今日/ }).click();
   await expect(cal).toHaveCount(0);
   const pop = page.getByRole("dialog", { name: "期限を変える", exact: true });
   await expect(pop).toBeVisible();
