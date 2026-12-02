@@ -485,5 +485,5 @@ test("K751-UI-017 守り：承認待ちを開くだけでは決めた履歴を�
   await undoRow(page).getByRole("button", { name: "取り消す", exact: true }).click();
   await confirmBtn(page).click();
   await expect.poll(() => h.w.all.length).toBe(1);
-  expect(WITHDRAW.test(h.w.all[0]!.path)).toBe(true);
+  await expect.poll(() => WITHDRAW.test(h.w.all[0]?.path ?? "")).toBe(true);
 });
