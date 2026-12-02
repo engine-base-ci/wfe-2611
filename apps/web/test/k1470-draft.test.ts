@@ -83,15 +83,31 @@ describe("K-1470 作る面の下書きの道具", () => {
     clearOldCreateCopies();
     expect(local.keys().sort()).toEqual([`kaname.ticket-draft.body.${ID}`, "kaname.theme", "kaname.token"].sort());
     expect(session.keys()).toEqual([]);
-    // 置き場が読めない環境（非公開の窓）でも投げない
-    vi.stubGlobal("window", {
-      get localStorage(): Storage {
+    // 置き場が読めない環境（非公開の窓）でも投げない（window からも大域からも、読むと投げる）
+    const blocked = {
+      get length(): number {
         throw new Error("blocked");
       },
-      get sessionStorage(): Storage {
+      key(): string | null {
         throw new Error("blocked");
+      },
+      getItem(): string | null {
+        throw new Error("blocked");
+      },
+      removeItem(): void {
+        throw new Error("blocked");
+      },
+    };
+    vi.stubGlobal("window", {
+      get localStorage(): unknown {
+        throw new Error("blocked");
+      },
+      get sessionStorage(): unknown {
+        return blocked;
       },
     });
+    vi.stubGlobal("localStorage", blocked);
+    vi.stubGlobal("sessionStorage", blocked);
     expect(() => clearOldCreateCopies()).not.toThrow();
   });
 

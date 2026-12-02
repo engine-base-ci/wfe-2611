@@ -1,8 +1,10 @@
 // K-1471「書きかけのまま離れるときに確かめる」の画面の試験（実 Chrome・口は網の手前で差し替え・tests/k/create-mock.ts）。
-//   決め（D-128.181・answer=a5f380fed8c8）：書きかけ（開いたときから欄を変えた）のまま、頁の中で別の頁に移る（左のメニュー・パンくず・戻る・リンク）ときは
-//   Kaname の確かめの小窓「書いた内容は全て失われます。よろしいですか？」（共通の部品 components/k/dialog の Confirm・［やめる］［離れる］）。
-//   再読み込み・タブを閉じるときはブラウザの決まった小窓（beforeunload）。書きかけでなければ聞かない。作れたあと・下書きのまま閉じたあとも聞かない。
-//   正の絵：/dev/mock/v104-controls/create-leave-confirm（写し .ticket-flow/out/v1.0.4/controls/shots/create-leave-confirm-1440-light.png・-375-light.png）。
+//   決め（D-128.181・answer=a5f380fed8c8）：書きかけ（開いたときから欄を変えた・AI と話した）のまま、頁の中で別の頁に移る（左のメニュー・パンくず・戻る・リンク・
+//   探す欄の候補・ログアウト・過去のチケットから複製）ときは Kaname の確かめの小窓。再読み込み・タブを閉じるときはブラウザの決まった小窓（beforeunload）。
+//   書きかけでなければ聞かない。作れたあと・下書きのまま閉じたあと・ログイン切れ・同意し直しの門では聞かない。
+//   正の絵：/dev/mock/v104-controls/create-leave-confirm（D2 の下絵・題「この頁から移りますか」・説明「書いた内容は全て失われます。よろしいですか？」・
+//   左に線の［移る（書いた内容を捨てる）］・右に主の［戻って書き続ける］。写し .ticket-flow/out/v1.0.4/controls/shots/create-leave-confirm-1440-light.png・-375-light.png）。
+//   Chrome は頁が一度も押されていないと beforeunload の小窓を出さないので、書く前に欄を押す（openWriting）。
 //   固定の待ちは使わない。行 ID は 11_tickets/K-1471.md の表。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Dialog, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
@@ -11,6 +13,7 @@ import {
   draftRow,
   fillRequired,
   form,
+  holdCreate,
   loaded,
   mockCreate,
   openCreate,
@@ -18,28 +21,36 @@ import {
   overflowX,
   settledDetail,
 } from "./create-mock";
-import { DCONV, CT_SAY, chatBox, chatSend, chatSide, howAi, mockCreateTalk } from "./create-talk-mock";
+import { CT_SAY, DCONV, chatBox, chatSend, chatSide, howAi, mockCreateTalk } from "./create-talk-mock";
+import { mockSearch } from "./f7-shell-mock";
 import { matchMock } from "./stage2-match";
 
-const TITLE = "書いた内容は全て失われます。よろしいですか？";
+const TITLE = "この頁から移りますか";
+const DESC = "書いた内容は全て失われます。よろしいですか？";
+const LEAVE = "移る（書いた内容を捨てる）";
+const STAY = "戻って書き続ける";
 const D1 = "0193c5a0-0000-7000-8000-00000000e472";
+const P1 = "0193c5a0-0000-7000-8000-00000000e473";
 const titleBox = (page: Page) => page.getByRole("textbox", { name: "題名", exact: true });
 const leaveDlg = (page: Page) => page.getByRole("alertdialog", { name: TITLE });
-const stay = (page: Page) => leaveDlg(page).getByRole("button", { name: "やめる", exact: true });
-const leave = (page: Page) => leaveDlg(page).getByRole("button", { name: "離れる", exact: true });
+const stay = (page: Page) => leaveDlg(page).getByRole("button", { name: STAY, exact: true });
+const leave = (page: Page) => leaveDlg(page).getByRole("button", { name: LEAVE, exact: true });
 const menu = (page: Page) => page.getByRole("navigation", { name: "メニュー", exact: true });
 const toApprovals = (page: Page) =>
   menu(page)
     .getByRole("link", { name: /^承認待ち/ })
     .first();
+const createBtn = (page: Page) => menu(page).getByRole("button", { name: "チケットを作る" });
+const dupBtn = (page: Page) =>
+  page.locator(".k-create-how").getByRole("button", { name: "過去のチケットから複製", exact: true });
+const pickDlg = (page: Page) => page.getByRole("dialog", { name: /複製/ });
 /** ブラウザの決まった小窓（beforeunload）を数える。受け方（accept / dismiss）は試験ごとに渡す */
-function watchUnload(page: Page, answer: "accept" | "dismiss" | "none" = "accept"): Dialog[] {
+function watchUnload(page: Page, answer: "accept" | "dismiss" = "accept"): Dialog[] {
   const seen: Dialog[] = [];
   page.on("dialog", (d) => {
     if (d.type() !== "beforeunload") return;
     seen.push(d);
-    if (answer === "accept") void d.accept();
-    if (answer === "dismiss") void d.dismiss();
+    void (answer === "accept" ? d.accept() : d.dismiss());
   });
   return seen;
 }
@@ -53,27 +64,43 @@ async function drawerApprovals(page: Page) {
     .first()
     .click();
 }
+/** 作る面を開いて題名を書く（Chrome が beforeunload を出すよう、書く前に欄を押す） */
 async function openWriting(page: Page, width = 1440) {
   const m = await mockCreate(page);
   await openCreate(page, width);
   await loaded(page);
+  await titleBox(page).click();
   await titleBox(page).fill("書きかけの題名");
   return m;
 }
+/** /approvals から左のメニューの［チケットを作る］で作る面へ（router.push で前の履歴が積まれる） */
+async function createFromApprovals(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/approvals");
+  await createBtn(page).click();
+  await expect(form(page)).toBeVisible();
+  await loaded(page);
+  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+}
 
-test("K1471-UI-001 書きかけで左のメニューの［承認待ち］を押す：確かめの小窓（role=alertdialog・題「書いた内容は全て失われます。よろしいですか？」・［やめる］［離れる］・主は［離れる］）が出て、まだ移らない（道は /tickets?new=1 のまま・書いた題名もそのまま）", async ({
+test("K1471-UI-001 書きかけで左のメニューの［承認待ち］を押す：確かめの小窓（role=alertdialog・題「この頁から移りますか」・説明「書いた内容は全て失われます。よろしいですか？」・左に線の［移る（書いた内容を捨てる）］・右に主の［戻って書き続ける］）が出て、まだ移らない（道は /tickets?new=1 のまま・書いた題名もそのまま）", async ({
   page,
 }) => {
   await openWriting(page);
   await toApprovals(page).click();
   await expect(leaveDlg(page)).toBeVisible();
-  await expect(stay(page)).toBeVisible();
-  await expect(leave(page)).toBeVisible();
+  await expect(leaveDlg(page)).toContainText(DESC);
+  await expect(leave(page)).toHaveAttribute("data-variant", "outlined");
+  await expect(stay(page)).toHaveAttribute("data-variant", "primary");
+  const order = await leaveDlg(page)
+    .locator(".k-dialog-actions button")
+    .evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
+  expect(order).toEqual([LEAVE, STAY]);
   await expect(page).toHaveURL(/\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
 });
 
-test("K1471-UI-002 ［やめる］・Esc：小窓が閉じ、移らない。書いた題名はそのまま。焦点は押した［承認待ち］に戻る", async ({
+test("K1471-UI-002 ［戻って書き続ける］・Esc：小窓が閉じ、移らない。書いた題名はそのまま。焦点は押した［承認待ち］に戻る", async ({
   page,
 }) => {
   await openWriting(page);
@@ -90,7 +117,7 @@ test("K1471-UI-002 ［やめる］・Esc：小窓が閉じ、移らない。書�
   await expect(toApprovals(page)).toBeFocused();
 });
 
-test("K1471-UI-003 ［離れる］：押した先（/approvals）へ移る。頁を読み直さず（外枠の左のメニューは同じ要素のまま）、ブラウザの決まった小窓は出ない", async ({
+test("K1471-UI-003 ［移る（書いた内容を捨てる）］：押した先（/approvals）へ移る。頁を読み直さず（外枠の左のメニューは同じ要素のまま）、ブラウザの決まった小窓は出ない", async ({
   page,
 }) => {
   const unload = watchUnload(page);
@@ -103,31 +130,35 @@ test("K1471-UI-003 ［離れる］：押した先（/approvals）へ移る。頁
   expect(unload).toHaveLength(0);
 });
 
-test("K1471-UI-004 書きかけでない：開いただけ・道の印（?title=・?parent=）で入った値のままでは、左のメニューで聞かずに移る（小窓 0・ブラウザの小窓 0）。書いてから元に戻した（題名を空に）ときも聞かない", async ({
+test("K1471-UI-004 書きかけでない：開いただけ・道の印（?title=・?parent=）で入った値のままでは、左のメニューで聞かずに移る。書いてから空に戻したときも聞かず、ブラウザの［戻る］は 1 回で前の頁（/approvals）に戻る（積んだ履歴が残らない）", async ({
   page,
 }) => {
   const unload = watchUnload(page);
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
+  await titleBox(page).click();
   await toApprovals(page).click();
   await expectArrived(page, /\/approvals$/);
-  await page.goto("/tickets?new=1&title=" + encodeURIComponent("道の印の題名"));
+  for (const q of [`title=${encodeURIComponent("道の印の題名")}`, `parent=${P1}`]) {
+    await page.goto(`/tickets?new=1&${q}`);
+    await loaded(page);
+    await titleBox(page).click();
+    await toApprovals(page).click();
+    await expectArrived(page, /\/approvals$/, { message: q });
+  }
+  await createBtn(page).click();
   await loaded(page);
-  await expect(titleBox(page)).toHaveValue("道の印の題名");
-  await toApprovals(page).click();
-  await expectArrived(page, /\/approvals$/);
-  await openCreate(page);
-  await loaded(page);
+  await titleBox(page).click();
   await titleBox(page).fill("一度書いた");
   await titleBox(page).fill("");
-  await toApprovals(page).click();
+  await page.goBack();
   await expectArrived(page, /\/approvals$/);
   await expect(leaveDlg(page)).toHaveCount(0);
   expect(unload).toHaveLength(0);
 });
 
-test("K1471-UI-005 上の帯のいまの場所（パンくず）の「チケット」：書きかけなら同じ小窓。［離れる］で /tickets（作る面が消えて一覧）", async ({
+test("K1471-UI-005 上の帯のいまの場所（パンくず）の「チケット」：書きかけなら同じ小窓。［移る］で /tickets（作る面が消えて一覧）", async ({
   page,
 }) => {
   await openWriting(page);
@@ -141,15 +172,12 @@ test("K1471-UI-005 上の帯のいまの場所（パンくず）の「チケッ�
   await expect(form(page)).toHaveCount(0);
 });
 
-test("K1471-UI-006 ブラウザの［戻る］：/tickets → 左のメニューの［チケットを作る］→ 書く → 戻る で小窓。道は /tickets?new=1 のまま（［やめる］で書いたまま）。もう一度［戻る］→［離れる］で /tickets に戻る（2 回目の［戻る］も聞く）", async ({
+test("K1471-UI-006 ブラウザの［戻る］：/approvals → 左のメニューの［チケットを作る］→ 書く → 戻る で小窓。道は /tickets?new=1 のまま（［戻って書き続ける］で書いたまま）。もう一度［戻る］も聞き、［移る］で /approvals に戻る", async ({
   page,
 }) => {
   await mockCreate(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/tickets");
-  await menu(page).getByRole("button", { name: "チケットを作る" }).click();
-  await expect(form(page)).toBeVisible();
-  await loaded(page);
+  await createFromApprovals(page);
+  await titleBox(page).click();
   await titleBox(page).fill("戻る前の題名");
   await page.goBack();
   await expect(leaveDlg(page)).toBeVisible();
@@ -159,7 +187,7 @@ test("K1471-UI-006 ブラウザの［戻る］：/tickets → 左のメニュー
   await page.goBack();
   await expect(leaveDlg(page)).toBeVisible();
   await leave(page).click();
-  await expectArrived(page, /\/tickets$/);
+  await expectArrived(page, /\/approvals$/);
   await expect(form(page)).toHaveCount(0);
 });
 
@@ -181,18 +209,22 @@ test("K1471-UI-007 再読み込み（書きかけ）：ブラウザの決まっ�
   expect(unload).toHaveLength(1);
 });
 
-test("K1471-UI-008 書きかけでなければ、再読み込み・別の道へ goto でブラウザの小窓は出ない", async ({ page }) => {
+test("K1471-UI-008 書きかけでなければ（欄を押しただけ）、再読み込み・別の道へ goto でブラウザの小窓は出ない", async ({
+  page,
+}) => {
   const unload = watchUnload(page);
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
+  await titleBox(page).click();
   await page.reload();
   await loaded(page);
+  await titleBox(page).click();
   await page.goto("/approvals");
   expect(unload).toHaveLength(0);
 });
 
-test("K1471-UI-009 「作る」で作れたあとは聞かない：書いて作る → 詳細へ移る間に Kaname の小窓もブラウザの小窓も出ない。作る口が断った（422）ときは書きかけのまま（左のメニューで聞く）", async ({
+test("K1471-UI-009 「作る」で作れたあとは聞かない：作る口が断った（422）ときは書きかけのまま（左のメニューで聞く）。直して作る → 詳細へ移る間に Kaname の小窓もブラウザの小窓も出ない", async ({
   page,
 }) => {
   const unload = watchUnload(page);
@@ -207,6 +239,7 @@ test("K1471-UI-009 「作る」で作れたあとは聞かない：書いて作�
       details: [{ field: "title", message: "題名を直してください" }],
     },
   });
+  await titleBox(page).click();
   await fillRequired(page, "作る前の題名", "本文");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => m.creates.length).toBe(1);
@@ -219,11 +252,14 @@ test("K1471-UI-009 「作る」で作れたあとは聞かない：書いて作�
   expect(unload).toHaveLength(0);
 });
 
-test("K1471-UI-010 「下書きのまま閉じる」のあとは聞かない：書いて閉じる → 一覧へ移る間も、その後に左のメニューで移っても、小窓は出ない。残せなかった（500）ときは作る面に留まり、書きかけのまま（左のメニューで聞く）", async ({
+test("K1471-UI-010 「下書きのまま閉じる」のあとは聞かない：残せなかった（500）ときは作る面に留まり書きかけのまま（左のメニューで聞く）。直って閉じると一覧へ移り、その後に左のメニューで移っても小窓は出ない。閉じた後の［戻る］で空の作る面が開き直さない（前の /approvals へ戻る）", async ({
   page,
 }) => {
   const unload = watchUnload(page);
-  const m = await openWriting(page);
+  const m = await mockCreate(page);
+  await createFromApprovals(page);
+  await titleBox(page).click();
+  await titleBox(page).fill("書きかけの題名");
   m.draftSaveStatus = 500;
   await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
   await expect.poll(() => m.draftSaves.length).toBe(1);
@@ -233,6 +269,11 @@ test("K1471-UI-010 「下書きのまま閉じる」のあとは聞かない：�
   m.draftSaveStatus = 201;
   await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
   await expectArrived(page, /\/tickets$/);
+  await page.goBack();
+  await expectArrived(page, /\/approvals$/);
+  await expect(form(page)).toHaveCount(0);
+  await createBtn(page).click();
+  await loaded(page);
   await toApprovals(page).click();
   await expectArrived(page, /\/approvals$/);
   await expect(leaveDlg(page)).toHaveCount(0);
@@ -254,7 +295,7 @@ test("K1471-UI-011 作り方の切り替え（自分で書く ↔ AI と話し�
   await expect(titleBox(page)).toHaveValue("切り替えても残る");
 });
 
-test("K1471-UI-012 AI と話した（会話を始めた）だけでも書きかけ：欄を変えていなくても、AI に 1 回言った後に左のメニューを押すと小窓。言う前（書く欄に字を打っただけ）は聞かない", async ({
+test("K1471-UI-012 AI と話した（言う口が 201）だけでも書きかけ：欄を変えていなくても、AI に 1 回言った後に左のメニューを押すと小窓。言う前（書く欄に字を打っただけ）は聞かない。話した後に複製で［移る］と会話も始める前に戻り、その後は聞かない", async ({
   page,
 }) => {
   const t = await mockCreateTalk(page);
@@ -270,34 +311,44 @@ test("K1471-UI-012 AI と話した（会話を始めた）だけでも書きか�
   await chatBox(page).fill(CT_SAY);
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(1);
-  await expect.poll(() => t.says[0]!.id).toBe(DCONV);
+  await expect.poll(() => t.says[0]?.id).toBe(DCONV);
+  await toApprovals(page).click();
+  await expect(leaveDlg(page)).toBeVisible();
+  await stay(page).click();
+  await dupBtn(page).click();
+  await leave(page).click();
+  await expect(pickDlg(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pickDlg(page)).toHaveCount(0);
+  await toApprovals(page).click();
+  await expectArrived(page, /\/approvals$/);
+});
+
+test("K1471-UI-013 過去のチケットから複製（書きかけ）：元を選ぶ小窓を開く前に同じ確かめの小窓。［戻って書き続ける］なら元を選ぶ小窓は開かず書いたまま。［移る］なら作る面が開いたときの中身（空）に戻り、元を選ぶ小窓が開く。閉じてまた書くと、左のメニューでまた聞く。書きかけでなければ聞かずに開く", async ({
+  page,
+}) => {
+  await openWriting(page);
+  await dupBtn(page).click();
+  await expect(leaveDlg(page)).toBeVisible();
+  await stay(page).click();
+  await expect(pickDlg(page)).toHaveCount(0);
+  await expect(titleBox(page)).toHaveValue("書きかけの題名");
+  await dupBtn(page).click();
+  await leave(page).click();
+  await expect(pickDlg(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pickDlg(page)).toHaveCount(0);
+  await expect(titleBox(page)).toHaveValue("");
+  await dupBtn(page).click();
+  await expect(leaveDlg(page)).toHaveCount(0);
+  await expect(pickDlg(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await titleBox(page).fill("また書いた");
   await toApprovals(page).click();
   await expect(leaveDlg(page)).toBeVisible();
 });
 
-test("K1471-UI-013 過去のチケットから複製（書きかけ）：元を選ぶ小窓を開く前に同じ確かめの小窓。［やめる］なら元を選ぶ小窓は開かず書いたまま。［離れる］なら作る面が空に戻り、元を選ぶ小窓が開く。書きかけでなければ聞かずに開く", async ({
-  page,
-}) => {
-  await openWriting(page);
-  const dup = page.locator(".k-create-how").getByRole("button", { name: "過去のチケットから複製", exact: true });
-  const pickDlg = page.getByRole("dialog", { name: /複製/ });
-  await dup.click();
-  await expect(leaveDlg(page)).toBeVisible();
-  await stay(page).click();
-  await expect(pickDlg).toHaveCount(0);
-  await expect(titleBox(page)).toHaveValue("書きかけの題名");
-  await dup.click();
-  await leave(page).click();
-  await expect(pickDlg).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(pickDlg).toHaveCount(0);
-  await expect(titleBox(page)).toHaveValue("");
-  await dup.click();
-  await expect(leaveDlg(page)).toHaveCount(0);
-  await expect(pickDlg).toBeVisible();
-});
-
-test("K1471-UI-014 ログアウト（自分のメニュー）を書きかけで押す：同じ小窓。［やめる］ならログアウトの口を呼ばず作る面のまま。［離れる］ならログアウトの口を 1 回呼んで /login へ（ブラウザの小窓は出ない）", async ({
+test("K1471-UI-014 ログアウト（自分のメニュー）を書きかけで押す：同じ小窓。［戻って書き続ける］ならログアウトの口を呼ばず作る面のまま。［移る］ならログアウトの口を 1 回呼んで /login へ（ブラウザの小窓は出ない）", async ({
   page,
 }) => {
   const unload = watchUnload(page);
@@ -316,11 +367,11 @@ test("K1471-UI-014 ログアウト（自分のメニュー）を書きかけで�
   await page.getByRole("menuitem", { name: "ログアウト" }).click();
   await leave(page).click();
   await expectArrived(page, /\/login/);
-  expect(outs).toHaveLength(1);
+  await expect.poll(() => outs.length).toBe(1);
   expect(unload).toHaveLength(0);
 });
 
-test("K1471-UI-015 キーボード：小窓が開くと［やめる］に焦点・Tab は小窓の中を回る（外の要素に出ない）・Enter で［やめる］を押すと閉じる", async ({
+test("K1471-UI-015 キーボード：小窓が開くと［戻って書き続ける］に焦点・Tab は小窓の中を回る（外の要素に出ない）・Enter で［戻って書き続ける］を押すと閉じる", async ({
   page,
 }) => {
   await openWriting(page);
@@ -343,7 +394,7 @@ test("K1471-UI-016 今と同じ道（左のメニューの［チケットを作�
   context,
 }) => {
   await openWriting(page);
-  await menu(page).getByRole("button", { name: "チケットを作る" }).click();
+  await createBtn(page).click();
   await expect(leaveDlg(page)).toHaveCount(0);
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
   await page.evaluate(() => (document.querySelector("a.k-skip") as HTMLAnchorElement | null)?.click());
@@ -373,7 +424,7 @@ test("K1471-UI-017 下書きから開いた面：開いたときから欄を変�
   await expect(leaveDlg(page)).toBeVisible();
 });
 
-test("K1471-UI-018 幅 375：下のタブの［メニュー］の引き出しの［承認待ち］を押すと同じ小窓。小窓は画面の中に収まり横溢れ 0・［やめる］［離れる］は高さ 44px 以上", async ({
+test("K1471-UI-018 幅 375：下のタブの［メニュー］の引き出しの［承認待ち］を押すと同じ小窓。小窓は画面の中に収まり横溢れ 0・2 つのボタンは高さ 44px 以上。［移る］で /approvals へ移った後、引き出しは閉じている（リンクの持ち主の動きも走る）", async ({
   page,
 }) => {
   await openWriting(page, 375);
@@ -384,21 +435,9 @@ test("K1471-UI-018 幅 375：下のタブの［メニュー］の引き出しの
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(375);
   for (const b of [stay(page), leave(page)]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-});
-
-test("K1471-UI-020 ログインが切れた（作る口が 401）：書きかけでも聞かずに入り直しの画面（/login?next=）へ移る。Kaname の小窓もブラウザの小窓も出ない（入り直しは利用者が選んで離れるのではない）", async ({
-  page,
-}) => {
-  const unload = watchUnload(page, "dismiss");
-  const m = await mockCreate(page);
-  await openCreate(page);
-  await loaded(page);
-  m.createReplies.push({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
-  await fillRequired(page, "切れる前の題名");
-  await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expectArrived(page, /\/login\?next=%2Ftickets%3Fnew%3D1$/);
-  await expect(leaveDlg(page)).toHaveCount(0);
-  expect(unload).toHaveLength(0);
+  await leave(page).click();
+  await expectArrived(page, /\/approvals$/);
+  await expect(page.locator("#k-sheet")).toHaveCount(0);
 });
 
 const LEAVE_PAIRS: FidelityPair[] = [
@@ -417,6 +456,13 @@ const LEAVE_PAIRS: FidelityPair[] = [
     props: ["font-size", "font-weight", "color", "texts"],
   },
   {
+    name: "desc",
+    role: "desc",
+    canvas: ".k-dialog .k-dialog-desc",
+    app: ".k-dialog .k-dialog-desc",
+    props: ["font-size", "color", "texts"],
+  },
+  {
     name: "acts",
     role: "acts",
     canvas: ".k-dialog .k-dialog-actions button",
@@ -425,7 +471,7 @@ const LEAVE_PAIRS: FidelityPair[] = [
   },
 ];
 for (const w of [375, 1440] as const)
-  test(`K1471-UI-019 下絵との突き合わせ（幅 ${w}）：確かめの小窓の箱・題・［やめる］［離れる］の値が下絵 /dev/mock/v104-controls/create-leave-confirm と同じ（写し create-leave-confirm-${w}-light.png）`, async ({
+  test(`K1471-UI-019 下絵との突き合わせ（幅 ${w}）：確かめの小窓の箱・題・説明・2 つのボタンの値が下絵 /dev/mock/v104-controls/create-leave-confirm と同じ（写し create-leave-confirm-${w}-light.png）`, async ({
     browser,
   }) => {
     const { rows, bad } = await matchMock(
@@ -434,9 +480,8 @@ for (const w of [375, 1440] as const)
       w,
       async (page) => {
         await openWriting(page, w);
-        if (w === 375) {
-          await drawerApprovals(page);
-        } else await toApprovals(page).click();
+        if (w === 375) await drawerApprovals(page);
+        else await toApprovals(page).click();
         await expect(leaveDlg(page)).toBeVisible();
       },
       { base: "/dev/mock/v104-controls", pairs: LEAVE_PAIRS, blur: true },
@@ -444,3 +489,69 @@ for (const w of [375, 1440] as const)
     expect(rows.length, `幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
     expect(bad, bad.join("\n")).toEqual([]);
   });
+
+test("K1471-UI-020 同意し直しの門（作る口が 403・E-AUTH-010）：書きかけでも聞かずに同意し直しの画面（/login?step=terms）へ移る。Kaname の小窓もブラウザの小窓も出ない（利用者が選んで離れるのではない）", async ({
+  page,
+}) => {
+  const unload = watchUnload(page, "dismiss");
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  m.createReplies.push({
+    status: 403,
+    body: {
+      error: "terms_required",
+      code: "E-AUTH-010",
+      message: "規約が新しくなりました。同意してから続けてください",
+    },
+  });
+  await titleBox(page).click();
+  await fillRequired(page, "門の前の題名");
+  await page.getByRole("button", { name: "作る", exact: true }).click();
+  await expectArrived(page, /\/login\?step=terms/);
+  await expect(leaveDlg(page)).toHaveCount(0);
+  expect(unload).toHaveLength(0);
+});
+
+test("K1471-UI-021 上の帯の探す欄の候補を書きかけで押す：同じ小窓。［戻って書き続ける］なら移らず書いたまま。［移る］で候補の行き先（/approvals）へ", async ({
+  page,
+}) => {
+  await openWriting(page);
+  const sm = await mockSearch(page, [
+    { kind: "knowledge", id: "k1471-hit", title: "承認の決まり", snippet: "承認待ちの見方", url: "/approvals" },
+  ]);
+  await page.locator("header.k-bar").locator('input[name="q"]').fill("承認");
+  await expect.poll(() => sm.calls.length).toBeGreaterThanOrEqual(1);
+  const hit = page.locator("section.k-f7-search .k-f7-hit");
+  await expect(hit).toHaveCount(1);
+  await hit.click();
+  await expect(leaveDlg(page)).toBeVisible();
+  await stay(page).click();
+  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expect(titleBox(page)).toHaveValue("書きかけの題名");
+  await page.locator("header.k-bar").locator('input[name="q"]').fill("承認 ");
+  await expect(hit).toHaveCount(1);
+  await hit.click();
+  await leave(page).click();
+  await expectArrived(page, /\/approvals$/);
+});
+
+test("K1471-UI-022 作る口の答えを待つ間に左のメニューを押す：書きかけなので小窓。小窓を開いている間に作る口が 201 を返すと、小窓は閉じて詳細へ移る（作れたので聞かない）。ブラウザの小窓は出ない", async ({
+  page,
+}) => {
+  const unload = watchUnload(page);
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  await titleBox(page).click();
+  await fillRequired(page, "待つ間の題名");
+  const open = holdCreate(m);
+  await page.getByRole("button", { name: "作る", exact: true }).click();
+  await expect.poll(() => m.creates.length).toBe(1);
+  await toApprovals(page).click();
+  await expect(leaveDlg(page)).toBeVisible();
+  open();
+  await settledDetail(page);
+  await expect(leaveDlg(page)).toHaveCount(0);
+  expect(unload).toHaveLength(0);
+});

@@ -18,6 +18,7 @@ import {
   fillRequired,
   form,
   gate,
+  holdCreate,
   loaded,
   mockCreate,
   openCreate,
@@ -204,10 +205,10 @@ test("K1470-UI-008 下書きのまま閉じる（正常）：題名・本文・�
   expect(m.draftDeletes).toBe(0);
 });
 
-test("K1470-UI-009 下書きのまま閉じるの二度押し：残す口の答えを止めて 2 回押す → 残す口は 1 本・答えを待つ間ボタンは押せない・「作る」も押せない。答えが届くと一覧へ移る", async ({
+test("K1470-UI-009 下書きのまま閉じるの二度押し：残す口の答えを止めて 2 回押す → 残す口は 1 本・答えを待つ間ボタンは押せない・「作る」も押せない。答えが届くと一覧へ移る。逆に「作る」の答えを待つ間は「下書きのまま閉じる」を押せず、押しても残す口は呼ばない", async ({
   page,
 }) => {
-  await mockCreate(page);
+  const m = await mockCreate(page);
   const hold = gate();
   let posts = 0;
   await page.route(/\/api\/v1\/me\/ticket-drafts$/, async (route) => {
@@ -227,6 +228,18 @@ test("K1470-UI-009 下書きのまま閉じるの二度押し：残す口の答�
   hold.open();
   await expectArrived(page, /\/tickets$/);
   await expect.poll(() => posts).toBe(1);
+  // 作る口の答えを待つ間は「下書きのまま閉じる」を押せない（同じ下書きの id で残す口と作る口が競らない）
+  await openCreate(page);
+  await loaded(page);
+  await fillRequired(page, "作る間に閉じない");
+  const open = holdCreate(m);
+  await make(page).click();
+  await expect.poll(() => m.creates.length).toBe(1);
+  await expectDisabled(closeKeep(page));
+  await closeKeep(page).click({ force: true });
+  await expect.poll(() => posts, "作る間に押しても残す口は呼ばない").toBe(1);
+  open();
+  await settledDetail(page);
 });
 
 test("K1470-UI-010 下書きのまま閉じるが残せない（500・429・通信の失敗・5 秒答えない）：作る面に留まり、赤い箱「下書きを残せませんでした」と「書いたものはこの画面に残っています」。書いたものはそのまま。もう一度押して残せたら一覧へ移り、2 回の draft_id は同じ", async ({
@@ -274,7 +287,7 @@ test("K1470-UI-010 下書きのまま閉じるが残せない（500・429・通�
   }
 });
 
-test("K1470-UI-011 下書きのまま閉じるが 413（送る内容が 1MB を超えた）：作る面に留まり「送る内容が大きすぎます」の箱。書いたものは残り、画面の読み込みの誤り（読み込めませんでした）は出ない", async ({
+test("K1470-UI-011 下書きのまま閉じるが 413（送る内容が 1MB を超えた）：作る面に留まり「送る内容が大きすぎます」の箱。書いたものは残り、画面の読み込みの誤り（読み込めませんでした）は出ない。もう一度押して 500 なら、前の知らせは消えて「下書きを残せませんでした」だけになる", async ({
   page,
 }) => {
   const m = await mockCreate(page, { draftSaveStatus: 413 });
@@ -287,6 +300,12 @@ test("K1470-UI-011 下書きのまま閉じるが 413（送る内容が 1MB を�
   await expect(page.getByText(/読み込めません/)).toHaveCount(0);
   await expect(page).toHaveURL(/\/tickets\?new=1$/);
   await expect(titleBox(page)).toHaveValue("大きすぎる下書き");
+  // もう一度押したら前の知らせは消え、今の答えの知らせだけが出る（500 なら「下書きを残せませんでした」に替わる）
+  m.draftSaveStatus = 500;
+  await closeKeep(page).click();
+  await expect.poll(() => m.draftSaves.length).toBe(2);
+  await expect(page.getByRole("alert").filter({ hasText: SAVE_FAILED })).toBeVisible();
+  await expect(page.getByText("送る内容が大きすぎます")).toHaveCount(0);
 });
 
 test("K1470-UI-012 下書きのまま閉じるでログインが切れていた（401）：入り直しへ（/login?next= に今の道 /tickets?new=1）。この PC に作る面の写しは残さない", async ({
@@ -329,11 +348,16 @@ test("K1470-UI-014 何も書かずに「下書きのまま閉じる」（開い�
   page,
 }) => {
   const m = await mockCreate(page);
+  const posts: string[] = [];
+  draftPosts(page, posts);
   await openCreate(page);
   await loaded(page);
   await closeKeep(page).click();
   await expectArrived(page, /\/tickets$/);
-  expect(m.draftSaves).toEqual([]);
+  await expect(
+    page.getByRole("table", { name: "チケットの一覧" }).or(page.getByText("まだチケットはありません")),
+  ).toBeVisible();
+  expect(posts, "一覧が出た後も残す口は 0 本").toEqual([]);
   expect(m.drafts).toEqual([]);
 });
 
@@ -403,12 +427,14 @@ test("K1470-UI-018 下書きが見つからない（一覧の口に無い id・u
   expect([D1, D2]).not.toContain(m.draftSaves.at(-1)?.["draft_id"]);
 });
 
-test("K1470-UI-019 下書きから開くとき一覧の口が読めない（500・通信の失敗）：「下書きを読み込めませんでした」と［もう一度］。欄は出さない（空の作る面で上書きしない）。［もう一度］で読めたら下書きの中身が出る", async ({
+test("K1470-UI-019 下書きから開くとき一覧の口が読めない（500・通信の失敗）：「下書きを読み込めませんでした」と［もう一度］。欄は出さない（空の作る面で上書きしない）。［もう一度］は一覧の口を毎回読み直し（先に読んだ答えを使い回さない）、読めたら下書きの中身が出る", async ({
   page,
 }) => {
-  const m = await mockCreate(page, { drafts: [draftRow(D1, FULL)] });
+  await mockCreate(page, { drafts: [draftRow(D1, FULL)] });
   let how: "500" | "network" | null = "500";
+  let gets = 0;
   await page.route(/\/api\/v1\/me\/ticket-drafts$/, async (route) => {
+    if (route.request().method() === "GET") gets += 1;
     if (route.request().method() !== "GET" || how === null) return route.fallback();
     if (how === "network") return route.abort("failed");
     return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "x" }) });
@@ -416,15 +442,17 @@ test("K1470-UI-019 下書きから開くとき一覧の口が読めない（500�
   await openDraft(page, D1);
   await expect(page.getByText(LOAD_FAILED)).toBeVisible();
   await expect(titleBox(page)).toHaveCount(0);
+  await expect.poll(() => gets).toBe(1);
   how = "network";
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
+  await expect.poll(() => gets, "［もう一度］は一覧の口を読み直す（先の答えを使い回さない）").toBe(2);
   await expect(page.getByText(LOAD_FAILED)).toBeVisible();
   how = null;
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
+  await expect.poll(() => gets).toBe(3);
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("続きの題名");
   await expect(page.getByText(LOAD_FAILED)).toHaveCount(0);
-  await expect.poll(() => m.draftGets).toBeGreaterThanOrEqual(1);
 });
 
 test("K1470-UI-020 下書きから開くときの読み込み：帯（h1「チケットを作る」）はすぐ出る・文は 2 秒では出ず 3 秒を過ぎると「書きかけを読み込んでいます…」（D-144.8）・読み終えるまで欄を出さず「作る」は押せない", async ({
@@ -483,11 +511,27 @@ test("K1470-UI-022 再読み込み：書いた後に再読み込みして（ブ�
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("続きの題名");
   expect(m.draftSaves).toEqual([]);
-  for (const w of [375, 1440]) {
+  for (const [i, w] of [375, 1440].entries()) {
     await page.setViewportSize({ width: w, height: 900 });
     await titleBox(page).fill(`幅 ${w}`);
     await closeKeep(page).click();
+    await expect.poll(() => m.draftSaves.length, `幅 ${w}`).toBe(i + 1);
     await expect(page.getByRole("alert").filter({ hasText: SAVE_FAILED })).toBeVisible();
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
   }
+});
+
+test("K1470-UI-023 下書きから開いて何も変えずに「下書きのまま閉じる」：残す口を呼ばずに一覧へ移り、サーバーの下書きは 1 件のまま（中身もそのまま）", async ({
+  page,
+}) => {
+  const m = await mockCreate(page, { drafts: [draftRow(D1, FULL)] });
+  const posts: string[] = [];
+  draftPosts(page, posts);
+  await openDraft(page, D1);
+  await loaded(page);
+  await expect(titleBox(page)).toHaveValue("続きの題名");
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
+  expect(posts).toEqual([]);
+  await expect.poll(() => m.drafts.map((d) => (d.body as { title?: string }).title)).toEqual(["続きの題名"]);
 });
