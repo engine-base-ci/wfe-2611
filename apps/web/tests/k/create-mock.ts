@@ -243,22 +243,24 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
           });
           return;
         }
-        // 本物と同じく、残した下書きは次の一覧の口の答えに出る（消す保存は消える）
+        // 本物と同じく、残した下書きは次の一覧の口の答えの先頭に出る（一覧は新しい順）。消す保存は消え、答えは body と saved_at が null（0090 の ticket_draft_save）
         const rest = m.drafts.filter((d) => d.draft_id !== b["draft_id"]);
         m.drafts = b["discard"]
           ? rest
           : [
-              ...rest,
               {
                 draft_id: String(b["draft_id"]),
                 body: (b["body"] ?? {}) as Record<string, unknown>,
                 saved_at: "2026-11-16T01:42:00Z",
               },
+              ...rest,
             ];
-        r = {
-          status: 201,
-          body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
-        };
+        r = b["discard"]
+          ? { status: 201, body: { data: { draft_id: b["draft_id"], body: null, saved_at: null } } }
+          : {
+              status: 201,
+              body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
+            };
       }
     } else if (p === `/api/v1/tickets/${NEW_ID}/links`) {
       // 作った後の詳細のつながりのカード（K-452）が「開く」で読む口。最後に作った体の links から組む（K-580）

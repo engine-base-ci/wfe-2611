@@ -67,7 +67,7 @@ test("K1473-UI-003 「下書きのまま閉じる」でログインが切れた�
   await expectArrived(page, /\/login\?next=/);
 });
 
-test("K1473-UI-004 作る画面を開くときにログインが切れていた（本人の口 /api/auth-ext/me が 401）：作る画面の読み込みの所に E-PAGE-009 の字。E-PAGE-005 の字は出ない", async ({
+test("K1473-UI-004 作る画面を開くときにログインが切れていた（本人の口 /api/auth-ext/me が 401）：作る画面の読み込みの所に E-PAGE-009 の字。E-PAGE-005 の字も、読み込めなかった E-PAGE-007 の字も出ない", async ({
   page,
 }) => {
   await mockCreate(page);
@@ -79,5 +79,6 @@ test("K1473-UI-004 作る画面を開くときにログインが切れていた�
   await page.goto("/tickets?new=1");
   await expect(main(page).getByText(TEXT)).toBeVisible();
   await expect(page.getByText(OLD)).toHaveCount(0);
+  await expect(page.getByText(msgOf("E-PAGE-007").split("。")[0]!)).toHaveCount(0);
   open();
 });

@@ -68,8 +68,13 @@ test("K1470-UI-001 開いた直後（?new=1）：サーバーに下書きが在�
   await expect(bodyBox(page).locator('[data-ghost="true"]').first()).toBeVisible();
   await page.clock.runFor(3_100);
   await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === "GET" && /\/api\/v1\/me\/ticket-drafts$/.test(r.url()),
+  );
   slow.open();
+  await answered;
   await expect.poll(() => m.draftGets).toBeGreaterThanOrEqual(1);
+  await expect(page.getByRole("button", { name: "作る", exact: true })).toBeEnabled();
   await expect(titleBox(page)).toHaveValue("");
   await expect(page.getByText("サーバーにある下書き")).toHaveCount(0);
 });
@@ -542,6 +547,9 @@ test("K1470-UI-023 下書きから開いて何も変えずに「下書きのま�
   await expect(titleBox(page)).toHaveValue("続きの題名");
   await closeKeep(page).click();
   await expectArrived(page, /\/tickets$/);
-  expect(posts).toEqual([]);
+  await expect(
+    page.getByRole("table", { name: "チケットの一覧" }).or(page.getByText("まだチケットはありません")),
+  ).toBeVisible();
+  expect(posts, "一覧が出た後も残す口は 0 本（頼みの知らせで数える）").toEqual([]);
   await expect.poll(() => m.drafts.map((d) => (d.body as { title?: string }).title)).toEqual(["続きの題名"]);
 });

@@ -23,6 +23,9 @@ import {
 } from "./create-mock";
 import { CT_SAY, DCONV, chatBox, chatSend, chatSide, howAi, mockCreateTalk } from "./create-talk-mock";
 import { mockSearch } from "./f7-shell-mock";
+import { KYOTO_ID, me as meAnswer } from "./f10-ops-kit";
+import { incidentBand, noticesTaka, statusTaka } from "./help-mock";
+import { shellData } from "./shell-answer";
 import { matchMock } from "./stage2-match";
 
 const TITLE = "この頁から移りますか";
@@ -490,27 +493,34 @@ for (const w of [375, 1440] as const)
     expect(bad, bad.join("\n")).toEqual([]);
   });
 
-test("K1471-UI-020 同意し直しの門（作る口が 403・E-AUTH-010）：書きかけでも聞かずに同意し直しの画面（/login?step=terms）へ移る。Kaname の小窓もブラウザの小窓も出ない（利用者が選んで離れるのではない）", async ({
-  page,
+test("K1471-UI-020 同意し直しの門（作る口が 403・E-AUTH-010）と 2 段階の確認の門（作る口が 403・MFA_REQUIRED）：書きかけでも聞かずに門の画面（/login?step=terms・/mfa-setup）へ移る。Kaname の小窓もブラウザの小窓も出ない（利用者が選んで離れるのではない・欄を押した後なので、外していなければブラウザの小窓が数えられる）", async ({
+  browser,
 }) => {
-  const unload = watchUnload(page, "dismiss");
-  const m = await mockCreate(page);
-  await openCreate(page);
-  await loaded(page);
-  m.createReplies.push({
-    status: 403,
-    body: {
-      error: "terms_required",
-      code: "E-AUTH-010",
-      message: "規約が新しくなりました。同意してから続けてください",
-    },
-  });
-  await titleBox(page).click();
-  await fillRequired(page, "門の前の題名");
-  await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expectArrived(page, /\/login\?step=terms/);
-  await expect(leaveDlg(page)).toHaveCount(0);
-  expect(unload).toHaveLength(0);
+  for (const [code, to] of [
+    ["E-AUTH-010", /\/login\?step=terms/],
+    ["MFA_REQUIRED", /\/mfa-setup/],
+  ] as const) {
+    const ctx = await browser.newContext();
+    try {
+      const page = await ctx.newPage();
+      const unload = watchUnload(page, "dismiss");
+      const m = await mockCreate(page);
+      await openCreate(page);
+      await loaded(page);
+      m.createReplies.push({
+        status: 403,
+        body: { error: "forbidden", code, message: "続ける前に確かめてください" },
+      });
+      await titleBox(page).click();
+      await fillRequired(page, "門の前の題名");
+      await page.getByRole("button", { name: "作る", exact: true }).click();
+      await expectArrived(page, to, { message: code });
+      await expect(leaveDlg(page), code).toHaveCount(0);
+      expect(unload, code).toHaveLength(0);
+    } finally {
+      await ctx.close();
+    }
+  }
 });
 
 test("K1471-UI-021 上の帯の探す欄の候補を書きかけで押す：同じ小窓。［戻って書き続ける］なら移らず書いたまま。［移る］で候補の行き先（/approvals）へ", async ({
@@ -554,4 +564,86 @@ test("K1471-UI-022 作る口の答えを待つ間に左のメニューを押す�
   await settledDetail(page);
   await expect(leaveDlg(page)).toHaveCount(0);
   expect(unload).toHaveLength(0);
+});
+
+test("K1471-UI-023 会社の ▾ から別のワークスペースを書きかけで選ぶ：切り替えの口を呼ぶ前に同じ小窓。［戻って書き続ける］なら切り替えの口を呼ばず今の会社の作る面のまま。［移る］なら切り替えの口を 1 回呼んで /tickets を開き直す", async ({
+  page,
+}) => {
+  const unload = watchUnload(page);
+  await openWriting(page);
+  const switches: string[] = [];
+  await page.route(/\/api\/v1\/me(\?|$)/, (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: meAnswer() }) })
+      : route.fallback(),
+  );
+  await page.route(/\/api\/v1\/me\/(invitations$|workspaces\/[^/]+\/switch$)/, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/invitations"))
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { invitations: [], total: 0 }, meta: { total: 0 } }),
+      });
+    switches.push(path.split("/").at(-2)!);
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { tenant_id: KYOTO_ID, switched: true } }),
+    });
+  });
+  const pick = async () => {
+    await page.getByRole("button", { name: "ワークスペースを切り替える", exact: true }).first().click();
+    await page
+      .getByRole("menu", { name: "ワークスペースを切り替える", exact: true })
+      .getByRole("menuitem", { name: /^京蟻システム株式会社/ })
+      .click();
+  };
+  await pick();
+  await expect(leaveDlg(page)).toBeVisible();
+  await stay(page).click();
+  expect(switches, "とどまったら切り替えの口を呼ばない").toEqual([]);
+  await expect(titleBox(page)).toHaveValue("書きかけの題名");
+  await pick();
+  await leave(page).click();
+  await expect.poll(() => switches).toEqual([KYOTO_ID]);
+  await expectArrived(page, /\/tickets$/);
+  expect(unload).toHaveLength(0);
+});
+
+test("K1471-UI-024 障害の帯の［詳しく］を書きかけで押す：同じ小窓。［戻って書き続ける］なら移らない。［移る］で帯の行き先（/notices/<お知らせの id>）へ", async ({
+  page,
+}) => {
+  await mockCreate(page);
+  const band = incidentBand();
+  await page.route(/\/api\/v1\/shell(\?|$)/, (route) => {
+    const data = shellData({
+      groups: [
+        {
+          id: "22222222-0000-4000-8000-000000000001",
+          name: "営業",
+          ticket_prefix: "EG",
+          writable: true,
+          open_count: 0,
+        },
+      ],
+    }) as Record<string, unknown>;
+    data["service_status"] = { ...statusTaka(), bands: [band] };
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data, meta: {} }) });
+  });
+  await page.route(/\/api\/v1\/notices(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: noticesTaka() }) }),
+  );
+  await openCreate(page);
+  await loaded(page);
+  await titleBox(page).click();
+  await titleBox(page).fill("書きかけの題名");
+  const more = page.getByRole("button", { name: "詳しく", exact: true }).first();
+  await more.click();
+  await expect(leaveDlg(page)).toBeVisible();
+  await stay(page).click();
+  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await more.click();
+  await leave(page).click();
+  await expectArrived(page, new RegExp(`/notices/${band.notice_id}$`));
 });

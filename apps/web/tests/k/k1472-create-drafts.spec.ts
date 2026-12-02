@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { expectArrived } from "../_lib/arrive";
 import { expectDisabled } from "../_lib/hydrated";
-import { draftRow, gate, loaded, mockCreate, openCreate, overflowX } from "./create-mock";
+import { gate, loaded, mockCreate, openCreate, overflowX } from "./create-mock";
 import { matchMock } from "./stage2-match";
 
 const D1 = "0193c5a0-0000-7000-8000-00000000e481";
@@ -28,7 +28,8 @@ const ROWS = [
   },
 ];
 const head = (page: Page) => page.locator("header.k-page-head");
-const draftsBtn = (page: Page) => head(page).getByRole("button", { name: /^下書き/ });
+/** 頭の［下書き N］（data-part="drafts-open"・「下書きのまま閉じる」には当たらない） */
+const draftsBtn = (page: Page) => head(page).locator("[data-part='drafts-open']");
 const dlg = (page: Page) => page.getByRole("dialog", { name: "下書き", exact: true });
 const rows = (page: Page) => dlg(page).getByRole("list", { name: "下書きの一覧" }).getByRole("listitem");
 const titleBox = (page: Page) => page.getByRole("textbox", { name: "題名", exact: true });
@@ -260,11 +261,13 @@ test("K1472-UI-012 閉じて残した後に開き直すと件数が増える：0
   await expect(rows(page).nth(0)).toContainText("閉じて残した題名");
 });
 
-test("K1472-UI-013 キーボード：Tab で［下書き 2］に届き Enter で小窓が開き、焦点は小窓の中。Esc で閉じて焦点は［下書き 2］に戻る", async ({
+test("K1472-UI-013 キーボード：作り方の「過去のチケットから複製」から Tab 1 回で［下書き 2］に届き Enter で小窓が開き、焦点は小窓の中。Esc で閉じて焦点は［下書き 2］に戻る", async ({
   page,
 }) => {
   await openWith(page);
-  await draftsBtn(page).focus();
+  await page.locator(".k-create-how").getByRole("button", { name: "過去のチケットから複製", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(draftsBtn(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dlg(page)).toBeVisible();
   expect(await dlg(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
@@ -350,3 +353,50 @@ for (const w of [375, 1440] as const)
     expect(got.length, `幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
     expect(bad, bad.join("\n")).toEqual([]);
   });
+
+test("K1472-UI-016 ［消す］でログインが切れていた（残す口が 401）：確かめの小窓は閉じ、入り直しへ（/login?next=）。行は消さない", async ({
+  page,
+}) => {
+  const m = await openWith(page);
+  await draftsBtn(page).click();
+  m.draftSaveStatus = 401;
+  await rows(page).nth(0).getByRole("button", { name: "消す", exact: true }).click();
+  await delConfirm(page).getByRole("button", { name: "消す", exact: true }).click();
+  await expect.poll(() => m.draftSaves.length).toBe(1);
+  await expectArrived(page, /\/login\?next=/);
+});
+
+test("K1472-UI-017 消した後に別の下書きを［開く］：作る面を作り直しても、消した下書きは一覧に戻らない（作り直すときは一覧の口を読み直す）。頭は「下書き 1」", async ({
+  page,
+}) => {
+  const m = await openWith(page);
+  await draftsBtn(page).click();
+  await rows(page).nth(1).getByRole("button", { name: "消す", exact: true }).click();
+  await delConfirm(page).getByRole("button", { name: "消す", exact: true }).click();
+  await expect(rows(page)).toHaveCount(1);
+  const before = m.draftGets;
+  await rows(page).nth(0).getByRole("button", { name: "開く", exact: true }).click();
+  await expectArrived(page, new RegExp(`/tickets\\?new=1&draft=${D1}$`));
+  await loaded(page);
+  await expect.poll(() => m.draftGets).toBeGreaterThan(before);
+  await expect(draftsBtn(page)).toHaveText("下書き 1");
+  await draftsBtn(page).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).nth(0)).toContainText("請求書を送る");
+});
+
+test("K1472-UI-018 いま開いている下書きの行：［開く］は押せない形（aria-disabled）で、押しても移らず小窓も閉じない。ほかの行の［開く］は押せる", async ({
+  page,
+}) => {
+  await mockCreate(page, { drafts: ROWS.map((d) => ({ ...d })) });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/tickets?new=1&draft=${D1}`);
+  await loaded(page);
+  await draftsBtn(page).click();
+  const own = rows(page).nth(0).getByRole("button", { name: "開く", exact: true });
+  await expectDisabled(own);
+  await own.click({ force: true });
+  await expect(dlg(page)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/tickets\\?new=1&draft=${D1}$`));
+  await expect(rows(page).nth(1).getByRole("button", { name: "開く", exact: true })).toBeEnabled();
+});
