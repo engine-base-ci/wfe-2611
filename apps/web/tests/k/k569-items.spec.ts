@@ -342,11 +342,7 @@ test("K569-UI-013 用意してある行の既定の中身：状態は選ぶ欄�
   await expect(pairOf(page, "親").getByRole("button")).toHaveCount(1);
   // v1.0.4 K-1442：節目は押せない KSelect を title「まだ使えません」の囲みに入れる
   await expect(
-    pairOf(page, "節目")
-      .locator('[title="まだ使えません"]')
-      .filter({
-        has: grid(page).getByRole("combobox", { name: "節目", exact: true }),
-      }),
+    pairOf(page, "節目").locator('[title="まだ使えません"]').getByRole("combobox", { name: "節目", exact: true }),
   ).toHaveCount(1);
   // v1.0.4 K-1443：開始日は日付の欄の早見「明日」を 1 回押して決める
   await pairOf(page, "開始日").locator(".k-datefield-trigger").click();
