@@ -23,8 +23,10 @@ import {
   holdCreate,
   jstDay,
   loaded,
+  draftRow,
   mockCreate,
   openCreate,
+  openDraft,
   overflowX,
   pickParent,
   settledDetail,
@@ -125,14 +127,14 @@ test("K442-UI-002 開いた直後：種別はタスク・本文に薄いひな�
   expect(JSON.stringify(lastCreate(m).body ?? {}), "薄い節は送らない").not.toContain("ghost");
 });
 
-test("K442-UI-003 本文を書く：薄い説明に打つと打った字が普通の字になり、作る口の body.doc に入る（text と sections は送らない）。下書きにも本文の木が残る", async ({
+test("K442-UI-003 本文を書く：薄い説明に打つと打った字が普通の字になり、作る口の body.doc に入る（text と sections は送らない）。書いている間は下書きに残さない（K-1470・D-128.180 で替えた）", async ({
   page,
 }) => {
   const m = await open(page);
   await writeBody(page, "月末の請求を出す");
   await expect(bodyBox(page).locator('p:not([data-ghost="true"])', { hasText: "月末の請求を出す" })).toBeVisible();
-  await expect.poll(() => JSON.stringify(m.draftSaves.at(-1) ?? {})).toContain("月末の請求を出す");
   await fillRequired(page);
+  expect(m.draftSaves, "書いている間は下書きに残さない").toEqual([]);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   await expect.poll(() => JSON.stringify(lastCreate(m)?.body?.doc)).toContain("月末の請求を出す");
@@ -376,27 +378,25 @@ test("K442-UI-014 作った → 詳細：別の GET で読み直した詳細に�
   await expect(page.getByRole("complementary", { name: "チケットのパネル" })).toContainText("1 件");
 });
 
-test("K442-UI-015 下書き：書くと自動で残り（本文の木・edited・dismissed・fields・specs）、帯に「下書きを自動で保存しました（10:42）」。残せないと帯は「下書きを残せませんでした」・知らせの箱は 1 つ", async ({
+test("K442-UI-015 下書き（K-1470 で替えた）：書いても自動では残さず、「下書きのまま閉じる」を押したときに本文の木・edited・dismissed・fields・specs を 1 回で残す（sections は送らない）。頭に保存の状態は出さない", async ({
   page,
 }) => {
   const m = await open(page, { masters: { [TASK]: [...MASTER_ALL.slice(2, 4)] } });
-  const status = page.locator('header.k-page-head [role="status"][aria-label="下書きの保存"]');
-  await expect(status).toHaveText("");
+  await expect(page.locator('header.k-page-head [aria-label="下書きの保存"]')).toHaveCount(0);
   await writeBody(page, "書きかけの本文");
   await page.getByRole("textbox", { name: "請求額", exact: true }).fill("100");
-  await expect.poll(() => JSON.stringify(m.draftSaves.at(-1) ?? {})).toContain("100");
-  const lastDraft = () => (m.draftSaves.at(-1) as { body: Record<string, unknown> } | undefined)?.body;
-  await expect.poll(() => JSON.stringify(lastDraft()?.["body"])).toContain("書きかけの本文");
-  await expect.poll(() => lastDraft()?.["body"]).toMatchObject({ edited: true, dismissed: false });
-  expect(lastDraft()).not.toHaveProperty("sections");
-  await expect(status).toHaveText("下書きを自動で保存しました（10:42）");
-  m.draftSaveStatus = 500;
-  await titleBox(page).fill("請求書を送る 2");
-  await expect(status).toHaveText("下書きを残せませんでした");
-  await expect(page.getByText("下書きをサーバーに残せませんでした", { exact: true })).toHaveCount(1);
+  expect(m.draftSaves).toEqual([]);
+  await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
+  await expectArrived(page, /\/tickets$/);
+  await expect.poll(() => m.draftSaves).toHaveLength(1);
+  const sent = () => ((m.draftSaves[0] ?? {}) as { body?: Record<string, unknown> }).body ?? {};
+  await expect.poll(() => JSON.stringify(sent()["body"])).toContain("書きかけの本文");
+  await expect.poll(() => sent()["body"]).toMatchObject({ edited: true, dismissed: false });
+  await expect.poll(() => JSON.stringify(sent()["fields"])).toContain("100");
+  expect(sent()).not.toHaveProperty("sections");
 });
 
-test("K442-UI-016 下書きから続き：開き直すと題名・本文・項目の値・確認項目が戻る。ひな形を消していたら消したまま。古い形（sections）の下書きは本文に入れず、ほかの欄は戻る。作ると下書きは消える", async ({
+test("K442-UI-016 下書きから続き（K-1470 で替えた：下書きから開いたとき /tickets?new=1&draft=<id> だけ）：閉じた下書きを開くと題名・本文・項目の値・確認項目が戻る。ひな形を消していたら消したまま。古い形（sections）の下書きは本文に入れず、ほかの欄は戻る。作ると下書きは消える", async ({
   page,
 }) => {
   const m = await open(page, { masters: { [TASK]: [...MASTER_ALL.slice(2, 4)] } });
@@ -407,9 +407,10 @@ test("K442-UI-016 下書きから続き：開き直すと題名・本文・項�
   await page.getByRole("button", { name: "＋ 確認項目を足す" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("続きの確認項目");
   await page.getByRole("dialog").getByRole("button", { name: /足す$/ }).click();
-  await expect.poll(() => JSON.stringify(m.draftSaves.at(-1) ?? {})).toContain("続きの確認項目");
-  await page.evaluate(() => window.localStorage.removeItem("kaname.ticket-draft"));
-  await page.reload();
+  await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
+  await expectArrived(page, /\/tickets$/);
+  const id = String(m.draftSaves.at(-1)?.["draft_id"]);
+  await openDraft(page, id);
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("続きの題名");
   await expect(bodyBox(page)).toContainText("続きの本文");
@@ -417,24 +418,22 @@ test("K442-UI-016 下書きから続き：開き直すと題名・本文・項�
   await expect(page.getByRole("textbox", { name: "請求額", exact: true })).toHaveValue("777");
   await expect(items(page)).toContainText("続きの確認項目");
   // 古い形の下書き：sections は本文に入れない・題名は戻る
-  m.drafts.splice(0, m.drafts.length, {
-    draft_id: "0193c5a0-0000-7000-8000-00000000d442",
-    saved_at: "2026-11-16T01:42:00Z",
-    body: { title: "前の形の題名", sections: { purpose: "前の目的" }, notify_member_ids: [] },
-  });
-  await page.evaluate(() => {
-    window.localStorage.clear();
-    window.sessionStorage.clear();
-  });
-  await page.reload();
+  const OLD = "0193c5a0-0000-7000-8000-00000000d442";
+  m.drafts.splice(
+    0,
+    m.drafts.length,
+    draftRow(OLD, { title: "前の形の題名", sections: { purpose: "前の目的" }, notify_member_ids: [] }),
+  );
+  await openDraft(page, OLD);
   await loaded(page);
   await expect(titleBox(page)).toHaveValue("前の形の題名");
   await expect(bodyBox(page)).not.toContainText("前の目的");
   await fillRequired(page, "前の形の題名");
   await make(page).click();
   await settledDetail(page);
-  await expect.poll(() => m.draftDeletes + m.drafts.length).toBeGreaterThanOrEqual(0);
   await expect.poll(() => m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates[0]!["draft_id"]).toBe(OLD);
+  expect(m.drafts).toEqual([]);
 });
 
 test("K442-UI-017 409 E-VAL-012・E-VAL-028：期限の欄の下に正本の文。書いた物は残り、期限を直して押すと次へ進み、最後に作れる", async ({
@@ -494,7 +493,7 @@ test("K442-UI-019 409 E-FLD-002・004：画面が番号とマスタから決め�
   await expect(titleBox(page)).toHaveValue("請求書を送る");
 });
 
-test("K442-UI-020 口の他の断り：422（題名の欄つき）は題名の欄の下・401 はログインへ（下書きはサーバーに残る）・429 は「少し待ってください」・413 は「送る内容が大きすぎます」・5xx は読み込めませんでした。どれも書いた物は残る", async ({
+test("K442-UI-020 口の他の断り：422（題名の欄つき）は題名の欄の下・401 はログインへ（K-1470 の後は作る前に下書きを残さないので、書いた物は残らない・聞くこと Q2）・429 は「少し待ってください」・413 は「送る内容が大きすぎます」・5xx は読み込めませんでした。どれも書いた物は残る", async ({
   page,
 }) => {
   const m = await open(page);
@@ -616,7 +615,6 @@ const PAIRS: FidelityPair[] = [
   },
 ];
 const HEAD_PAIRS: FidelityPair[] = [
-  { name: "saved", role: "saved", canvas: ".k-create-saved", app: ".k-create-saved", props: ["font-size", "color"] },
   {
     name: "acts",
     role: "acts",
@@ -645,7 +643,7 @@ for (const [row, ids] of [
   ["K442-UI-024", ["f4v2-create-template", "f4v2-create-blank"]],
   ["K442-UI-025", ["f4v2-create-free", "f4v2-create-long", "f4v2-create-head", "f4v2-create-group"]],
 ] as const) {
-  test(`${row} 下絵との突き合わせ（${ids.join("・")}）：幅 375・768・1440 で題名の欄・ひな形の注・道具の帯・項目の名前・つながりの字・頭の「作る」と「下書きのまま閉じる」と保存の状態・グループの欄が下絵と同じ`, async ({
+  test(`${row} 下絵との突き合わせ（${ids.join("・")}）：幅 375・768・1440 で題名の欄・ひな形の注・道具の帯・項目の名前・つながりの字・頭の「作る」と「下書きのまま閉じる」（保存の状態の字は K-1470 で下絵からも画面からも外した）・グループの欄が下絵と同じ`, async ({
     browser,
   }) => {
     for (const id of ids)
@@ -669,9 +667,6 @@ for (const [row, ids] of [
             if (id === "f4v2-create-blank")
               await page.getByRole("button", { name: "ひな形を消す", exact: true }).click();
             await fillDue(page, jstDay(3));
-            // 下絵 f4v2-create-head は保存の状態の字が出た形。書いた後の自動の保存の答えが届くまで待つ（固定の待ちは使わない）
-            if (id === "f4v2-create-head")
-              await expect(page.locator(".k-create-saved")).toContainText("下書きを自動で保存しました");
           },
           {
             base: "/dev/mock/f4v2",

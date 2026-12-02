@@ -126,8 +126,7 @@
         "GET /api/v1/shell",
         "GET /api/auth-ext/me",
         "GET /api/v1/ticket_kinds",
-        "GET /api/v1/members",
-        "GET /api/v1/me/ticket-drafts"
+        "GET /api/v1/members"
       ],
       "calls": [
         "/api/v1/shell",
@@ -136,10 +135,9 @@
         "/api/v1/tickets",
         "/api/v1/me/setup-tasks",
         "/api/v1/ticket_kinds",
-        "/api/v1/members",
-        "/api/v1/me/ticket-drafts"
+        "/api/v1/members"
       ],
-      "max_calls": 8,
+      "max_calls": 7,
       "max_stages": 1
     },
     {
