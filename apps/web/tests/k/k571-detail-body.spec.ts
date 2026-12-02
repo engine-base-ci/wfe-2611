@@ -554,6 +554,8 @@ const PAIRS: FidelityPair[] = [
     props: ["font-size", "color", "texts"],
   },
 ];
+/** 下絵（f4v2 の詳細）の今日。作り物の期限 2026-12-01 より前に時計を止め、本物の日付が進んでも「N 日過ぎ」が出ない形で比べる（K-1397・下絵の期限は「12/01（火）」の字） */
+const MOCK_TODAY = new Date("2026-11-21T09:00:00+09:00");
 for (const [row, id, results] of [
   ["K571-UI-023", "f4v2-detail-new", {}],
   ["K571-UI-024", "f4v2-detail-worked", RESULTS],
@@ -567,6 +569,7 @@ for (const [row, id, results] of [
         id,
         w,
         async (page) => {
+          await page.clock.setFixedTime(MOCK_TODAY);
           // 本文は下絵の本文と同じ見出しと段落の並び（MOCK_BODY）にして比べる
           await mockDetail(page, { results, body: { doc: MOCK_BODY, text: "目的", version: 3 } });
           await openDetail(page, w);
@@ -636,6 +639,7 @@ for (const [row, id, pairs, body] of [
         id,
         w,
         async (page) => {
+          await page.clock.setFixedTime(MOCK_TODAY);
           // 会社の項目の選ぶ値は下絵と同じ（PJコード「SK-2026-11」・分類「請求」）。既定の作り物は空のまま（K571-UI-011 が空の行を見る）
           await mockDetail(page, body ? { body } : { fields: COMPANY.map(picked) });
           await openDetail(page, w);
