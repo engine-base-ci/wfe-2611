@@ -163,7 +163,7 @@ test("K1454-UI-007 「確認項目を足す」の合図（kaname:f4:open-spec-ad
   await expect(tabs(page).getByRole("button", { name: "やり取り" })).toHaveAttribute("aria-current", "page");
 });
 
-test("K1454-UI-008 期限の行は日付の欄（段 8 の差し込み口・can.due・K-1455 の形）：欄を開いて次の月の 15 日を選ぶと、小窓「期限を変える」が属性の並びの中に重なって開き、Esc で閉じて焦点は日付の欄に戻る", async ({
+test("K1454-UI-008 期限の行は日付の欄（段 8 の差し込み口・can.due・K-1455 の形）：欄を開いて早見の「今日」を選ぶと、小窓「期限を変える」が属性の並びの中に重なって開き、Esc で閉じて焦点は日付の欄に戻る", async ({
   page,
 }) => {
   await mockNotion(page);
@@ -171,8 +171,8 @@ test("K1454-UI-008 期限の行は日付の欄（段 8 の差し込み口・can.
   const box = propValue(page, "期限").locator(".k-datefield-trigger");
   await box.click();
   const cal = page.getByRole("dialog", { name: "期限を選ぶ" });
-  await cal.getByRole("button", { name: "次の月" }).click();
-  await cal.getByRole("group", { name: "カレンダー" }).locator(".k-datefield-day").filter({ hasText: /^15$/ }).click();
+  // 早見の「今日」で選ぶ（今の期限 2026-12-01 より後の今日はいつも選べる。固定の日を押すと日がたつと押せなくなる）
+  await cal.getByRole("group", { name: "すぐ決める" }).getByRole("button", { name: "今日", exact: true }).click();
   await expect(cal).toHaveCount(0);
   const pop = page.getByRole("dialog", { name: "期限を変える", exact: true });
   await expect(pop).toBeVisible();

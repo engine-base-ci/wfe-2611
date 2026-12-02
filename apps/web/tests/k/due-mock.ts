@@ -211,7 +211,7 @@ const SECTION_ROWS: Record<string, readonly string[]> = {
   日付と時間: ["開始日", "期限", "予定時間", "実績時間"],
   関連: ["グループ", "節目", "親"],
 };
-/** 属性の並びの「行の名前 → 値」（前の区 section に在った行だけ・値の字だけ。aria-hidden の飾りと必須の印は除く。期限の値のボタン「期限を変える」〔K-1455〕と日付の欄の字は日付なので残す） */
+/** 属性の並びの「行の名前 → 値」（前の区 section に在った行だけ・値の字だけ。aria-hidden の飾りと必須の印は除く。日付の欄〔K-1455〕の隠した項目名 `.k-datefield > .k-label` と値が無いときの字 `.k-datefield-placeholder` も除く。日付の字は残す） */
 export async function fieldsOf(page: Page, section: string): Promise<Record<string, string>> {
   const want = SECTION_ROWS[section] ?? [];
   const all = await dateSec(page).evaluate((sec) => {
@@ -219,7 +219,9 @@ export async function fieldsOf(page: Page, section: string): Promise<Record<stri
     sec.querySelectorAll(".k-prop-row").forEach((row) => {
       const name = row.querySelector(".k-prop-name")?.textContent?.replace("*", "").trim() ?? "";
       const v = row.querySelector(".k-prop-value")?.cloneNode(true) as Element | undefined;
-      v?.querySelectorAll('[aria-hidden="true"], .k-prop-req').forEach((x) => x.remove());
+      v?.querySelectorAll(
+        '[aria-hidden="true"], .k-prop-req, .k-datefield > .k-label, .k-datefield-placeholder',
+      ).forEach((x) => x.remove());
       out[name] = (v?.textContent ?? "").trim();
     });
     return out;
