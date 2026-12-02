@@ -82,3 +82,24 @@ test("K1473-UI-004 作る画面を開くときにログインが切れていた�
   await expect(page.getByText(msgOf("E-PAGE-007").split("。")[0]!)).toHaveCount(0);
   open();
 });
+
+test("K1473-UI-005 一覧の頁から作る画面を開くときに、本人の答えは前に読んであり（口を呼ばない）、種別の口（/api/v1/ticket_kinds）と人の口（/api/v1/members）だけが 401：作る画面に E-PAGE-009 の字。E-PAGE-005・E-PAGE-007 の字は出ない", async ({
+  page,
+}) => {
+  await mockCreate(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tickets");
+  await expect(page.getByRole("navigation", { name: "メニュー", exact: true })).toBeVisible();
+  const open = await holdLogin(page);
+  await page.route(/\/api\/v1\/(ticket_kinds|members)(\?|$)/, (route) =>
+    route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify(UNAUTH.body) }),
+  );
+  await page
+    .getByRole("navigation", { name: "メニュー", exact: true })
+    .getByRole("button", { name: "チケットを作る" })
+    .click();
+  await expect(main(page).getByText(TEXT)).toBeVisible();
+  await expect(page.getByText(OLD)).toHaveCount(0);
+  await expect(page.getByText(msgOf("E-PAGE-007").split("。")[0]!)).toHaveCount(0);
+  open();
+});
