@@ -71,6 +71,8 @@ export const BUILT_ROUTES: readonly string[] = [
   "/dev/mock/f9/:id",
   "/dev/mock/k190",
   "/dev/mock/k190/:id",
+  "/dev/mock/v104-detail",
+  "/dev/mock/v104-detail/:id",
   "/dev/shell",
   "/dev/ui",
   "/dev/views",
