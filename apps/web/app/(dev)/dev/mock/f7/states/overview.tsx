@@ -366,7 +366,7 @@ function MinePhone({ theme }: { theme: Theme }) {
 }
 
 // ---------------------------------------------------------------- 概要（#14）
-const OVERVIEW: OverviewPanelsProps = {
+export const OVERVIEW: OverviewPanelsProps = {
   feed: {
     filters: [{ label: "すべて", current: true }, { label: "人" }, { label: "AI の実行" }, { label: "決定" }],
     days: [

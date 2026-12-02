@@ -79,7 +79,7 @@ for (const w of WS_WIDTHS) {
 }
 
 // ---------------------------------------------------------------- 開く・読む
-test("K1426-UI-002 タブ「優先度」が種別・状態の次・項目の前に在り、押すと ?tab=priorities に移って優先度の口を 1 回読む・再読み込みでも同じタブ・見出しの説明は「種別・状態・優先度・項目」", async ({
+test("K1426-UI-002 タブ「優先度」が種別・状態の次に在り（項目の前に節目〔K-1493〕）、押すと ?tab=priorities に移って優先度の口を 1 回読む・再読み込みでも同じタブ・見出しの説明は「種別・状態・優先度・節目・項目」（節目は K-1493 が足す）", async ({
   page,
 }) => {
   await mockSettings(page);
@@ -91,9 +91,10 @@ test("K1426-UI-002 タブ「優先度」が種別・状態の次・項目の前�
     "種別",
     "状態",
     "優先度",
+    "節目",
     "項目",
   ]);
-  await expect(page.getByText("チケットの種別・状態・優先度・項目を、会社のやり方に合わせます")).toBeVisible();
+  await expect(page.getByText("チケットの種別・状態・優先度・節目・項目を、会社のやり方に合わせます")).toBeVisible();
   await page.getByRole("tab", { name: "優先度", exact: true }).click();
   await expectArrived(page, /tab=priorities/);
   await expect(page.locator(LIST)).toBeVisible();
