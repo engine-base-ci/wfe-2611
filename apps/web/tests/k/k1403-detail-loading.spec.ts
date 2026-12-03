@@ -66,13 +66,15 @@ test("K1403-UI-003 詳細が見つからない（404）：棒は残らず、今�
   await expect(skel(page)).toHaveCount(0);
 });
 
-test("K1403-UI-004 組み立てた HTML（JS が動く前）にも同じ棒（.k-detail[aria-busy]）が在る（まっさらにしない）", async ({
+test("K1403-UI-004 組み立てた HTML（JS が動く前）にも同じ棒（.k-detail[aria-busy]）が在る（まっさらにしない）。class の並びに依らない（K-1482 で根が k-detail k-nsplit になった）", async ({
   page,
 }) => {
   await mockDetail(page);
   const res = await page.request.get(`/tickets/${TID}`);
   const html = await res.text();
-  expect(html).toMatch(/class="k-detail"[^>]*aria-busy="true"|aria-busy="true"[^>]*class="k-detail"/);
+  // class の中に語 k-detail（k-detail-card などは数えない）を持ち、aria-busy="true" を持つ要素
+  const word = String.raw`class="(?:[^"]*\s)?k-detail(?:\s[^"]*)?"`;
+  expect(html).toMatch(new RegExp(`<[a-z]+[^>]*${word}[^>]*aria-busy="true"|<[a-z]+[^>]*aria-busy="true"[^>]*${word}`));
 });
 
 test("K1403-UI-005 画面の中で移る（一覧の題名を押す・幅 768＝右の詳細を開かない幅）：詳細の口を待つ間、外枠（左のメニュー）は出たまま、前の画面の表は消え、詳細の形の棒（横並びの .k-detail・Notion の作法のチケット 1 枚 .k-nticket の幅の上限・K-1482 で替えた）。答えが来たら題名", async ({
