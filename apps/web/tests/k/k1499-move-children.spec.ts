@@ -179,6 +179,23 @@ test("K1499-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）�
   for (const b of [move(page), cancel(page)]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(24);
 });
 
+for (const w of [375, 768, 1440]) {
+  test(`K1499-UI-010 幅 ${w} で小窓を開く：document.documentElement.scrollWidth - clientWidth が 0（頁の横溢れ 0）・小窓の右の端が幅の中`, async ({
+    page,
+  }) => {
+    await mockNotion(page, { detail: { child_count: 2 } });
+    await openNotion(page, w);
+    await pickKr(page);
+    await expect(dialog(page)).toBeVisible();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over).toBe(0);
+    const box = await dialog(page).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(w);
+  });
+}
+
 test("K1499-UI-009 人が確かめる：小窓の見た目（題・2 つの丸の字の並び・「やめる」「移す」の置き場）が答えの字どおりで、前からの Confirm の小窓と同じ形。ここでは題の字と丸の字の並びだけを見る", async ({
   page,
 }) => {
