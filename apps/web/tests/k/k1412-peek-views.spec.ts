@@ -7,7 +7,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { idOf, item, mockMine, ok, SALES, SUZUKI, type ListMock } from "./f7-list-mock";
-import { closeBtn, expandBtn, expectClosed, expectPeek, moveLink, overflowX, peek, queryOf, rectOf } from "./peek-kit";
+import { closeBtn, expandBtn, expectClosed, expectPeek, moveLink, peek, queryOf, rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
 import { kPickMany } from "../_lib/kselect";
@@ -280,7 +280,7 @@ test("K1412-UI-012 幅 375・768・1440 でカレンダーとガントに ?open=
       await open(page, path, w);
       await expectPeek(page, "side");
       await expect(title(page)).toHaveText("チケット 5");
-      const o = await overflowX(page);
+      const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (o > 0) bad.push(`${path} 幅 ${w}：${o}px`);
     }
   expect(bad, bad.join("\n")).toEqual([]);
