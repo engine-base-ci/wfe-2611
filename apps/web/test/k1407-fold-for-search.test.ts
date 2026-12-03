@@ -61,12 +61,16 @@ describe("K-1407 探す字のそろえ（foldForSearch）", () => {
     expect(foldForSearch("データ")).toBe("データ");
   });
 
-  it("K1407-FS-005 長音：英数字にはさまれた「ー」（半角の「ｰ」も）だけ「-」。端の・カナの隣の「ー」は替えない", async () => {
+  it("K1407-FS-005 長音：英数字にはさまれた「ー」（半角の「ｰ」・全角の英数字の間も）は「-」", async () => {
     const { foldForSearch } = await import("@/lib/fold-for-search");
     expect(foldForSearch("ABCー123")).toBe("abc-123");
     expect(foldForSearch("ABCｰ123")).toBe("abc-123");
     expect(foldForSearch("ＡＢＣー１２３")).toBe("abc-123");
     expect(foldForSearch("1ー2ー3")).toBe("1-2-3");
+  });
+
+  it("K1407-FS-012 長音：端の「ー」・カナの隣の「ー」は替えない", async () => {
+    const { foldForSearch } = await import("@/lib/fold-for-search");
     expect(foldForSearch("ーA")).toBe("ーa");
     expect(foldForSearch("Aー")).toBe("aー");
     expect(foldForSearch("アーA")).toBe("アーa");
