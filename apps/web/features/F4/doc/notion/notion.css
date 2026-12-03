@@ -81,7 +81,7 @@
   flex-direction: column;
   gap: var(--k-s-xs);
   padding-bottom: var(--k-s-md);
-  border-bottom: var(--k-c-list-detail-side-border);
+  border-bottom: var(--k-c-detail-rule-border);
   border-bottom-color: var(--k-line-soft);
 }
 .k-prop-row {
@@ -287,7 +287,7 @@
   place-items: center;
   width: calc(var(--k-s-xl) - var(--k-s-sm));
   height: calc(var(--k-s-xl) - var(--k-s-md));
-  border: var(--k-c-list-detail-side-border);
+  border: var(--k-c-detail-rule-border);
   border-radius: var(--k-r-md);
   color: var(--k-on-surface-variant);
   background: var(--k-card);
@@ -362,7 +362,7 @@
 .k-nactivity {
   margin-top: var(--k-s-lg);
   padding-top: var(--k-s-md);
-  border-top: var(--k-c-list-detail-side-border);
+  border-top: var(--k-c-detail-rule-border);
 }
 .k-nactivity-title {
   margin: 0 0 var(--k-s-sm);

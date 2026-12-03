@@ -139,7 +139,7 @@ test("K1450-MK-001 状態の並びは 15 件で、持ち主は v1.0.4 の CS-E �
   }
 });
 
-test("K1450-MK-002 部品は口を呼ばず値はトークンだけ：notion-parts.tsx・notion-skeleton.tsx は call(・fetch(・useQuery を持たない。notion.css・doc.css の宣言に 0・100% のほかの生の長さと生の z-index が無く、足したトークンを読む", () => {
+test("K1450-MK-002 部品は口を呼ばず値はトークンだけ：notion-parts.tsx・notion-skeleton.tsx は call(・fetch(・useQuery を持たない。notion.css・doc.css の宣言に 0・100% のほかの生の長さと生の z-index が無く、足したトークンを読む。K-1411 が消す --k-c-list-detail-side-* は読まず、区切りの線 3 か所は --k-c-detail-rule-border", () => {
   for (const f of ["notion-parts.tsx", "notion-skeleton.tsx"])
     expect(strip(readFileSync(join(NOTION, f), "utf8")), f).not.toMatch(/\bcall\(|\bfetch\(|useQuery\(/);
   const LEN = /(?<![\w#.-])(\d+\.?\d*|\.\d+)(px|em|rem|%|vw|vh)(?![\w-])/g;
@@ -160,6 +160,9 @@ test("K1450-MK-002 部品は口を呼ばず値はトークンだけ：notion-par
   const css = strip(readFileSync(join(NOTION, "notion.css"), "utf8"));
   for (const t of TOKENS) expect(css, t).toContain(`var(${t})`);
   expect(strip(readFileSync(join(DOC, "doc.css"), "utf8"))).toContain("var(--k-c-f4d-mark-band-top)");
+  // K-1411 が消す前の横の詳細のトークンは読まない。区切りの線は詳細の線 detail-rule（同じ 1px solid line）
+  expect(css).not.toContain("--k-c-list-detail-side-");
+  expect(css.split("var(--k-c-detail-rule-border)").length - 1, "detail-rule-border を読む所").toBe(3);
 });
 
 test("K1450-MK-003 本文の見本の画像は請求書の写し：views.tsx の InvoiceThumb の fill は var(--k-…) だけ（#色・rgb( が無い）で、画像の箱に字「画像」は無い", () => {
