@@ -192,3 +192,22 @@ for (const w of [768, 1440] as const) {
     expect(bad, bad.join("\n")).toEqual([]);
   });
 }
+
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+for (const w of [375, 768, 1440] as const) {
+  test(`K1496-UI-011 幅 ${w}：旗（長い名前 40 字）を出しても頁の横溢れ 0（scrollWidth − clientWidth が 0。375 はガントの案内だけ）`, async ({
+    page,
+  }) => {
+    await setup(page, {
+      width: w,
+      ms: [{ id: MS_NOV, name: "あ".repeat(40), due_on: "2026-11-20", description: null, position: 10, ticket_count: null }],
+    });
+    if (w === 375) {
+      await expect(page.getByText("スマホではガントを出しません。カレンダーか一覧で見てください")).toBeVisible();
+    } else {
+      await expect(flags(page)).toHaveCount(1);
+    }
+    expect(await overflowX(page)).toBe(0);
+  });
+}
