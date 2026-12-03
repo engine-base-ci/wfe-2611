@@ -146,3 +146,22 @@ test("K1438-UI-003 外枠の member に id が無い（下絵・getShell が id 
   await expect(av).toHaveText("高");
   await expect(av).not.toHaveAttribute("data-f7-tone", /.*/);
 });
+
+for (const w of [375, 768, 1440] as const)
+  test(`K1438-UI-004 横の溢れを数で測る（本番の一覧 /tickets?view=all・人の丸つきの 3 行・幅 ${w}）：外枠の自分の丸が人の色になった後で、頁の document.documentElement.scrollWidth − clientWidth が 0`, async ({
+    page,
+  }) => {
+    await mockList(page, {
+      list: () =>
+        ok([item(1), item(2, { assignee: { id: SATO, display_name: "佐藤" } }), item(3, { assignee: null })], {
+          next_cursor: null,
+        }),
+    });
+    await open(page, "/tickets?view=all", w);
+    await expect(rowsOf(page)).toHaveCount(3);
+    await expect(page.locator(".k-bar .k-me .k-avatar").first()).toHaveAttribute("data-f7-tone", personTone(ME));
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(over, `幅 ${w} の横の溢れ（px）`).toBe(0);
+  });
