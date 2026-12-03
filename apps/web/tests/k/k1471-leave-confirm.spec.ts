@@ -448,6 +448,25 @@ test("K1471-UI-018 幅 375：下のタブの［メニュー］の引き出しの
   await expect(page.locator("#k-sheet")).toHaveCount(0);
 });
 
+test("K1471-UI-026 幅 375・768・1440：書きかけで［過去のチケットから複製］を押して確かめの小窓を開いた状態で、頁の横の溢れ（document.documentElement.scrollWidth − clientWidth）を数で測ると、どの幅でも 0。小窓は画面の幅の中に収まる", async ({
+  page,
+}) => {
+  // 2 つ目からの幅は書きかけの頁から goto するので、ブラウザの決まった小窓を受けて移る
+  watchUnload(page, "accept");
+  for (const w of [375, 768, 1440]) {
+    await openWriting(page, w);
+    await dupBtn(page).click();
+    await expect(leaveDlg(page)).toBeVisible();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over, `幅 ${w}`).toBe(0);
+    const box = (await leaveDlg(page).boundingBox())!;
+    expect(box.x, `幅 ${w}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `幅 ${w}`).toBeLessThanOrEqual(w);
+    await stay(page).click();
+    await expect(leaveDlg(page)).toHaveCount(0);
+  }
+});
+
 const LEAVE_PAIRS: FidelityPair[] = [
   {
     name: "dialog",
