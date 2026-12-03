@@ -13,6 +13,9 @@ const listCalls = (m: OpsMock) => m.calls.filter((c) => c.startsWith(`GET ${LIST
 const box = (page: Page) => page.getByLabel(/^探す\*?$/);
 const rows = (page: Page) => page.locator(".k-f12-rt-table tbody tr");
 const table = (page: Page) => page.locator(".k-f12-rt-table");
+const WIDTHS = [375, 768, 1440] as const;
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
 
 /** 一覧が出るまで開き、そこで時計を止める（以後の時間は runFor だけ） */
@@ -261,5 +264,30 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     await page.clock.runFor(1_000);
     await expect.poll(() => listCalls(m).length, { message: "変換中は待ちも始めない" }).toBe(before);
     expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+  });
+
+  test("K1398-UI-015 待つ間（前の並びを薄く）も答えの後も、幅 375・768・1440 で横に溢れない（scrollWidth − clientWidth が 0）", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await open(page, baseURL);
+    const release = await hold(page, (q) => q.get("q") === "ハル");
+    m.on.list = (q) => ({ status: 200, body: { data: q.get("q") === "ハル" ? WS_A.slice(0, 2) : WS_A } });
+    await box(page).pressSequentially("ハル", { delay: 0 });
+    await page.clock.runFor(300);
+    await stepUntil(page, async () => (await table(page).getAttribute("aria-busy")) === "true");
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => overflow(page), { message: `待つ間・幅 ${width}` }).toBe(0);
+    }
+    release();
+    await stepUntil(
+      page,
+      async () => (await rows(page).count()) === 2 && (await table(page).getAttribute("aria-busy")) === null,
+    );
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => overflow(page), { message: `答えの後・幅 ${width}` }).toBe(0);
+    }
   });
 });

@@ -13,6 +13,9 @@ const SEC = 'section[aria-labelledby="log-title"]';
 const box = (page: Page) => page.getByLabel("記録をことばで探す", { exact: true });
 const rows = (page: Page) => page.locator(`${SEC} .k-f10w-entry`);
 const list = (page: Page) => page.locator(`${SEC} .k-f10w-entries`);
+const WIDTHS = [375, 768, 1440] as const;
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const found = (page: Page) => page.locator(SEC).getByText("件見つかりました", { exact: false });
 
 /** ことばの記録の口の答えを、返す関数を呼ぶまで止める（ほかは作り物に渡す） */
@@ -186,4 +189,25 @@ test("K1399-UI-009 前の答えが 0 件のときに打つ：待つ間は「見�
   await stepUntil(page, async () => (await rows(page).count()) === ENTRIES.length);
   await expect(page.locator(`${SEC} [data-stale]`)).toHaveCount(0);
   await expect(page.locator(`${SEC} [aria-busy="true"]`)).toHaveCount(0);
+});
+
+test("K1399-UI-010 待つ間（前の記録を薄く）も答えの後も、幅 375・768・1440 で横に溢れない（scrollWidth − clientWidth が 0）", async ({
+  page,
+}) => {
+  const mk = await open(page);
+  const release = await holdWord(page, "鈴木");
+  mk.set("audit", (c) => ({ status: 200, body: auditBody(c.query["q"] === "鈴木" ? ENTRIES : MORE) }));
+  await box(page).pressSequentially("鈴木", { delay: 0 });
+  await page.clock.runFor(300);
+  await stepUntil(page, async () => (await list(page).getAttribute("aria-busy")) === "true");
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => overflow(page), { message: `待つ間・幅 ${width}` }).toBe(0);
+  }
+  release();
+  await stepUntil(page, async () => (await rows(page).count()) === ENTRIES.length);
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => overflow(page), { message: `答えの後・幅 ${width}` }).toBe(0);
+  }
 });
