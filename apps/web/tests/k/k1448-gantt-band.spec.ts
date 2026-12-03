@@ -250,3 +250,17 @@ test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替�
   await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "EG-150 に日を入れる", exact: true })).toHaveCount(0);
 });
+
+for (const w of [375, 768, 1440] as const)
+  test(`K1448-UI-012 横の溢れを数で測る（幅 ${w}・帯で［自分だけ］を選んだ形）：頁の document.documentElement.scrollWidth − clientWidth が 0`, async ({
+    page,
+  }) => {
+    await setup(page);
+    await open(page, PATH, w);
+    await expect(band(page)).toBeVisible();
+    await mineBtn(page).click();
+    await expectArrived(page, (u) => u.searchParams.get("assignee_ids") === ME);
+    if (w >= 768) await expect(bar(page, "EG-126")).toBeVisible();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over, `幅 ${w} の横の溢れ（px）`).toBe(0);
+  });
