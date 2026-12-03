@@ -182,3 +182,16 @@ test("K1413-UI-008 共通の表（.k-table・開発の頁 /dev/k/parts の表）
   expect(td["box-shadow"]).toContain(card);
   expect(td["background-color"]).not.toBe(card);
 });
+
+test("K1413-UI-009 幅 375・768・1440 で一覧の行にマウスを乗せる：内側の影だけで面を離すので、横の溢れ（scrollWidth − clientWidth）は 0 のまま", async ({
+  page,
+}) => {
+  const bad: string[] = [];
+  for (const w of [375, 768, 1440] as const) {
+    await listPage(page, w);
+    await rowsOf(page).nth(2).hover();
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (o > 0) bad.push(`幅 ${w}：${o}px`);
+  }
+  expect(bad, bad.join("\n")).toEqual([]);
+});
