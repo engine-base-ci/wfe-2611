@@ -261,8 +261,6 @@ for (const w of [375, 768, 1440] as const)
     await mineBtn(page).click();
     await expectArrived(page, (u) => u.searchParams.get("assignee_ids") === ME);
     if (w >= 768) await expect(bar(page, "EG-126")).toBeVisible();
-    const over = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, `幅 ${w} の横の溢れ（px）`).toBe(0);
   });
