@@ -110,12 +110,14 @@ test.describe("K-1404 メンバー", () => {
     await expect(headActs(page)).toHaveText(["＋ グループ", "並びを替える", "＋ 招く"]);
   });
 
-  test("K1404-UI-003 幅 375：読み込み中も横溢れ 0", async ({ page }) => {
+  test("K1404-UI-003 幅 375・768・1440：メンバーの読み込み中も横溢れ 0（scrollWidth − clientWidth）", async ({ page }) => {
     const mk = await mockApi(page);
     mk.hold("members");
-    await openAt(page, owner.token, "/members", 375);
-    await expect(loadingBody(page)).toBeVisible();
-    expect(await overflow(page)).toBe(0);
+    for (const width of [375, 768, 1440]) {
+      await openAt(page, owner.token, "/members", width);
+      await expect(loadingBody(page), `/members 幅 ${width}`).toBeVisible();
+      expect(await overflow(page), `/members 幅 ${width}`).toBe(0);
+    }
   });
 
   test("K1404-UI-006 ゲストのタブ（/members?tab=guests）でメンバーの口を待つ間：見出し「ゲスト」・タブ「ゲスト」が今（aria-current=page）・タブに数なし・棒の箱 1。答えの後も見出しは「ゲスト」のまま・棒は消える", async ({

@@ -360,7 +360,7 @@ test.describe("K-1405 自分の設定", () => {
     await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
   });
 
-  test("K1405-UI-015 幅 375 で記録・設定・メンバーの 1 人・お知らせの口を待つ間：見出しが見え、横溢れ 0", async ({
+  test("K1405-UI-015 幅 375・768・1440 で記録・設定・メンバーの 1 人・お知らせの口を待つ間：見出しが見え、横溢れ 0（scrollWidth − clientWidth）", async ({
     page,
   }) => {
     const ops = await mockOps(page);
@@ -375,10 +375,16 @@ test.describe("K-1405 自分の設定", () => {
       [MEMBER_PATH, `${MEMBER} h1`],
       ["/notifications", `${NOTIFY} h1`],
     ] as const) {
-      await openAt(page, owner.token, path, 375);
-      await expect(page.locator(h1), path).toBeVisible();
-      await expect(loadingBody(page), path).toBeVisible();
-      expect(await overflowX(page), path).toBeLessThanOrEqual(0);
+      for (const width of [375, 768, 1440]) {
+        const at = `${path} 幅 ${width}`;
+        await openAt(page, owner.token, path, width);
+        await expect(page.locator(h1), at).toBeVisible();
+        await expect(loadingBody(page), at).toBeVisible();
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(over, at).toBe(0);
+      }
     }
   });
 });
