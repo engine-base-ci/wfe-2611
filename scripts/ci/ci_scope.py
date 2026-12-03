@@ -28,6 +28,7 @@
     範囲の確かめ（差分・件名の番号・affects・ci_wide・止める理由）は今までどおり base で。選ぶ差分は since と先頭の木の差分（取り込んだ本線の分も入る）。
     チケットの試験（tests: と中間・統合の試験）は rerun の行 ID（- か _ の形）を中身に持つファイルだけ。scope=full は全部。片方だけ・どちらも無ければ今と同じ。
     形の違う入力（since が 40 桁のコミットでない・rerun に行 ID でない字）は止める（全部に倒さない）
+  段の範囲の回（K-1500・2026-12-03 代表の決め）：--scope stage と --leaves（段の葉の番号）で、段の葉が変えた所に関わる試験だけ。選び方は ci_scope_stage.py
   依存の地図：パッケージは pnpm のワークスペース（package.json の workspace:）、試験の import は vitest の Node の口（vitest_related.mjs）
 """
 from __future__ import annotations
@@ -808,6 +809,8 @@ def with_web_selection(p: dict, sel: dict) -> dict:
 def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: str,
          list_tests: Callable[[list[str]], dict], db_tests: Callable[[], list], ticket: str = "", leaves: str | None = None,
          rerun: str = "", since: str = "", _pick: dict | None = None) -> dict:
+    if scope == "stage":   # 段の範囲の回（K-1500）：段の葉が変えた所に関わる試験だけ・選べない物は全部
+        return __import__("ci_scope_stage").plan(sys.modules[__name__], repo, base, head, rules, tickets_dir, list_tests, leaves)
     if scope == "ticket":
         scope = "auto"   # K-172：ticket-flow の入口の名前。絞り方は auto と同じ
     if _pick is None and scope != "full" and (rerun or "").split() and since:

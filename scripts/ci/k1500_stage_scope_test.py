@@ -51,9 +51,9 @@ class StageScopeTest(Base):
     def leaves_two(self, k1: dict | None = None, k2: dict | None = None) -> None:
         """葉 K-1（x の main.ts を変える・tests: main.test.ts）と葉 K-2（b の index.ts を変える・tests: なし）を別のコミットで"""
         self.r.commit("K-1 feat: x", apps__x__src__main_ts="export const x = 5;\n",
-                      **{"11_tickets__K-1.md": ticket("K-1", ["x"], [], tests="[apps/x/test/main.test.ts]", **(k1 or {}))})
+                      **{"11_tickets__K-1.md": ticket("K-1", ["x"], [], **{"tests": "[apps/x/test/main.test.ts]", **(k1 or {})})})
         self.r.commit("K-2 feat: b", packages__b__src__index_ts="export const b = 9;\n",
-                      **{"11_tickets__K-2.md": ticket("K-2", ["b"], [], tests="[]", **(k2 or {}))})
+                      **{"11_tickets__K-2.md": ticket("K-2", ["b"], [], **{"tests": "[]", **(k2 or {})})})
 
     def assert_stop(self, p: dict, needle: str) -> None:
         self.assertEqual(p["mode"], "scoped", p["reasons"])          # 全部に倒さない
