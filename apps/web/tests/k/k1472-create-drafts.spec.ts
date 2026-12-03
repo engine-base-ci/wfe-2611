@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { expectArrived } from "../_lib/arrive";
 import { expectDisabled } from "../_lib/hydrated";
-import { gate, loaded, mockCreate, openCreate, overflowX } from "./create-mock";
+import { gate, loaded, mockCreate, openCreate } from "./create-mock";
 import { matchMock } from "./stage2-match";
 
 const D1 = "0193c5a0-0000-7000-8000-00000000e481";
@@ -285,7 +285,10 @@ test("K1472-UI-014 幅 375・768・1440：頭の［下書き N］が見えて押
     await expect(draftsBtn(page), `幅 ${w}`).toBeVisible();
     await draftsBtn(page).click();
     await expect(dlg(page)).toBeVisible();
-    expect(await overflowX(page), `幅 ${w}`).toBe(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      `幅 ${w}`,
+    ).toBe(0);
     const box = await dlg(page).boundingBox();
     expect(box!.x + box!.width, `幅 ${w}`).toBeLessThanOrEqual(w);
     if (w === 375)
