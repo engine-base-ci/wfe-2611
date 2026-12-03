@@ -182,7 +182,7 @@ for (const [row, how] of [
   ["K1411-UI-007", "Esc"],
   ["K1411-UI-009", "窓の外"],
 ] as const)
-  test(`${row} ${how} で閉じる（${how === "窓の外" ? "② だけ。① は modal でないので窓の外では閉じない・UI-026" : "① と ②"}）：URL は open と peek だけが外れて元の問い合わせに戻り、一覧の縦の位置はそのまま・焦点は押した行の題名へ。閉じた後に戻るを押しても窓は開き直らない`, async ({
+  test(`${row} ${how} で閉じる（${how === "窓の外" ? "② だけ。① は modal でないので窓の外では閉じない・下の別の UI-009" : "① と ②"}）：URL は open と peek だけが外れて元の問い合わせに戻り、一覧の縦の位置はそのまま・焦点は押した行の題名へ。閉じた後に戻るを押しても窓は開き直らない`, async ({
     page,
   }) => {
     await mockList(page, { list: () => ok(items(50), { next_cursor: null }) });
@@ -237,7 +237,7 @@ test("K1411-UI-008 ① を開いたまま背の「題名か番号で絞る」に
   await expectClosed(page);
 });
 
-test("K1411-UI-026 ① を開いたまま背の一覧の別の行（チケット 2）を押す：移らずに ① の中身がチケット 2 に替わる（URL は open=EG-102・積まない：戻る 1 回で一覧）。背の空いた所を押しても ① は閉じない。Esc で閉じる。② の間は背を押せない（被せが受ける）", async ({
+test("K1411-UI-026 ① を開いたまま背の一覧の別の行（チケット 2）を押す：移らずに ① の中身がチケット 2 に替わる（URL は open=EG-102・積まない：戻る 1 回で一覧）", async ({
   page,
 }) => {
   await mockList(page);
@@ -250,23 +250,22 @@ test("K1411-UI-026 ① を開いたまま背の一覧の別の行（チケット
   await expectPeek(page, "side");
   await expect(title(page)).toHaveText("チケット 2");
   await expect(peek(page)).toHaveCount(1);
-  // 背の空いた所（表の下の本文の地）を押しても閉じない
-  const t = await rectOf(tbl(page));
-  await page.mouse.click(t.x + 20, Math.min(t.bottom + 40, 880));
-  await expectPeek(page, "side");
   await page.goBack();
   await expectArrived(page, new RegExp(`${esc(ALL)}$`));
   await expectClosed(page);
+});
+
+test("K1411-UI-009 ① は窓の外（背の空いた所・表の下の本文の地）を押しても閉じない（modal でない・② は窓の外で閉じる）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await open(page, ALL);
   await rowLink(page, 1).click();
   await expectPeek(page, "side");
-  await page.keyboard.press("Escape");
-  await expectClosed(page);
-  await rowLink(page, 1).click();
-  await expandBtn(page).click();
-  await expectPeek(page, "center");
-  await page.mouse.click(10, 450);
-  await expectClosed(page);
-  expect(new URL(page.url()).searchParams.get("open")).toBeNull();
+  const t = await rectOf(tbl(page));
+  await page.mouse.click(t.x + 20, Math.min(t.bottom + 40, 880));
+  await expectPeek(page, "side");
+  await expectArrived(page, new RegExp(`${esc(ALL)}&open=EG-101$`));
 });
 
 test("K1411-UI-010 ブラウザの戻る：① を開いた後の戻るで窓が閉じて元の一覧（open なし）・進むで ① がまた開く", async ({
