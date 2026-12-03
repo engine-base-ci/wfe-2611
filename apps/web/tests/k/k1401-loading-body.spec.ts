@@ -46,18 +46,20 @@ test("K1401-UI-002 動きを減らす設定：棒の明滅が止まる（animati
   expect(await bar.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
 });
 
-test("K1401-UI-003 幅 375：棒は行の中で縮み、横溢れ 0。積み石の見本（[data-sample=loading]）は今のまま（積み石 1 つ・字は待ってから）", async ({
-  page,
-}) => {
-  await open(page, 375);
-  await expect(body(page)).toBeVisible();
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(over).toBe(0);
-  const brand = page.locator('[data-sample="loading"]');
-  await expect(brand.getByText("読み込んでいます…", { exact: true })).toBeVisible();
-  await expect(brand.locator(".k-brand-loading")).toHaveCount(1);
-  await expect(brand.locator(".k-skel-bar")).toHaveCount(0);
-});
+for (const w of [375, 768, 1440] as const) {
+  test(`K1401-UI-003 幅 ${w}：棒は行の中で縮み、横溢れ 0（scrollWidth - clientWidth）。積み石の見本（[data-sample=loading]）は今のまま（積み石 1 つ・字は待ってから）`, async ({
+    page,
+  }) => {
+    await open(page, w);
+    await expect(body(page)).toBeVisible();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over).toBe(0);
+    const brand = page.locator('[data-sample="loading"]');
+    await expect(brand.getByText("読み込んでいます…", { exact: true })).toBeVisible();
+    await expect(brand.locator(".k-brand-loading")).toHaveCount(1);
+    await expect(brand.locator(".k-skel-bar")).toHaveCount(0);
+  });
+}
 
 // ---------------------------------------------------------------- 正の絵 v104-loading-knowledge と本番の突き合わせ
 const pair = (name: string, sel: string, props: string[]): FidelityPair => ({

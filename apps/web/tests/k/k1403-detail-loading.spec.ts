@@ -46,14 +46,16 @@ test("K1403-UI-001 詳細の口を待つ間：外枠（左のメニュー）は�
   await expect(skel(page)).toHaveCount(0);
 });
 
-test("K1403-UI-002 幅 375：棒は画面の中に収まり横溢れ 0（右のパネルの棒は詳細と同じく本文の下）", async ({ page }) => {
-  await mockDetail(page);
-  await holdDetail(page);
-  await goto(page, 375);
-  await expect(skel(page)).toBeVisible();
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(over).toBe(0);
-});
+for (const w of [375, 768, 1440] as const) {
+  test(`K1403-UI-002 幅 ${w}：棒は画面の中に収まり横溢れ 0（scrollWidth - clientWidth・375 は右のパネルの棒が詳細と同じく本文の下）`, async ({ page }) => {
+    await mockDetail(page);
+    await holdDetail(page);
+    await goto(page, w);
+    await expect(skel(page)).toBeVisible();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over).toBe(0);
+  });
+}
 
 test("K1403-UI-003 詳細が見つからない（404）：棒は残らず、今の「見つからない」の箱（見出し h1）と［一覧へ］", async ({
   page,
