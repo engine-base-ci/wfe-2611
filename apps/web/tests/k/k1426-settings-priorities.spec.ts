@@ -478,7 +478,7 @@ test("K1426-UI-019 管理者の束を外された直後（口が 403 E-PAGE-002�
   await e.getByRole("button", { name: "保存する", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-002").split("。")[0]! })).toBeVisible();
   await expect(e.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("最低");
-  expect(mk.count("update")).toBe(1);
+  await expect.poll(() => mk.count("update")).toBe(1);
   const page2 = await page.context().newPage();
   await mockSettings(page2);
   const mk2 = await mockPriorities(page2);
