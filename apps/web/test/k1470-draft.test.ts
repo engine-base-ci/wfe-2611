@@ -111,7 +111,7 @@ describe("K-1470 作る面の下書きの道具", () => {
     expect(() => clearOldCreateCopies()).not.toThrow();
   });
 
-  it("K1470-UN-002 saveDraft：保存の口（saveMyTicketDraft）を 1 回、体 { draft_id: 渡した id, body: 渡した中身 } で呼ぶ。201 で saved_at があれば saved（savedAt はその時刻）・body と saved_at が null の 201 は used（もうチケットになった下書き）・401 は expired・413 は too_large（答えの文）・429 と 500 と例外は failed", async () => {
+  it("K1470-UN-002 saveDraft：保存の口（saveMyTicketDraft）を 1 回、体 { draft_id: 渡した id, body: 渡した中身 } で呼ぶ。201 で saved_at があれば saved（savedAt はその時刻）・body と saved_at が null の 201 は used（もうチケットになった下書き）。置き場には書かない", async () => {
     const { saveDraft } = await import("../features/F4/create-ticket/draft");
     const body = { title: "残す題名", priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
     callMock.mockResolvedValueOnce(ok({ draft_id: ID, body, saved_at: "2026-12-02T01:42:00Z" }));
@@ -122,6 +122,14 @@ describe("K-1470 作る面の下書きの道具", () => {
 
     callMock.mockResolvedValueOnce(ok({ draft_id: ID, body: null, saved_at: null }));
     expect(await saveDraft(ID, body)).toEqual({ kind: "used" });
+    expect(callMock).toHaveBeenCalledTimes(2);
+    // 置き場には何も書かない（写しは持たない）
+    expect([...local.keys(), ...session.keys()]).toEqual([]);
+  });
+
+  it("K1470-UN-005 saveDraft の断り・落ち：401 は expired・413 は too_large（答えの文）・429 と 500 と例外は failed。どれも口は 1 回ずつ", async () => {
+    const { saveDraft } = await import("../features/F4/create-ticket/draft");
+    const body = { title: "残す題名", priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
     callMock.mockResolvedValueOnce(err(401, "unauthenticated"));
     expect(await saveDraft(ID, body)).toEqual({ kind: "expired" });
     callMock.mockResolvedValueOnce(err(413, "too_large", "送る内容が大きすぎます"));
@@ -132,8 +140,7 @@ describe("K-1470 作る面の下書きの道具", () => {
     expect(await saveDraft(ID, body)).toEqual({ kind: "failed" });
     callMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     expect(await saveDraft(ID, body)).toEqual({ kind: "failed" });
-    // 置き場には何も書かない（写しは持たない）
-    expect([...local.keys(), ...session.keys()]).toEqual([]);
+    expect(callMock).toHaveBeenCalledTimes(5);
   });
 
   it("K1470-UN-003 saveDraft：口が答えないときは、渡した待ちの上限（既定 5 秒）で打ち切って failed。打ち切りは setTimeout で数え（時計を進めて確かめる）、口に渡した signal が止まる", async () => {
