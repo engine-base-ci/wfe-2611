@@ -466,6 +466,30 @@ test("K1426-UI-017 優先度の口が 503 のときは読めなかった旨と�
   await expect(page.locator(`${LIST} img`)).toHaveCount(0);
 });
 
+// ---------------------------------------------------------------- 権限を外された直後
+test("K1426-UI-019 管理者の束を外された直後（口が 403 E-PAGE-002）：開いていた直す欄で保存すると赤い箱（role=alert）に正本の文で中身は残り口は 1 回／優先度の読みが 403 なら「この画面を見る権限がありません」（K-707 と同じ）で一覧は出ない", async ({
+  page,
+}) => {
+  const mk = await open(page);
+  mk.script("update", err(403, "E-PAGE-002"));
+  await editBtn(page, "低").click();
+  const e = edit(page, "低");
+  await e.getByRole("textbox", { name: "名前", exact: true }).fill("最低");
+  await e.getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-002").split("。")[0]! })).toBeVisible();
+  await expect(e.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("最低");
+  expect(mk.count("update")).toBe(1);
+  const page2 = await page.context().newPage();
+  await mockSettings(page2);
+  const mk2 = await mockPriorities(page2);
+  mk2.script("list", err(403, "E-PAGE-002"));
+  await page2.setViewportSize({ width: 1440, height: 900 });
+  await loginAs(page2, owner.token);
+  await page2.goto(`${PATH}?tab=priorities`);
+  await expect(page2.locator('[data-code="E-PAGE-002"]')).toBeVisible();
+  await expect(page2.locator(LIST)).toHaveCount(0);
+});
+
 for (const w of WIDTHS) {
   test(`K1426-UI-018 幅 ${w}：横のはみ出し 0（数値）・直す欄・消す小窓を開いても 0`, async ({ page }) => {
     await mockSettings(page);
