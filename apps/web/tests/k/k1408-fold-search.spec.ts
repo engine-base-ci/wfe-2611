@@ -1,4 +1,4 @@
-// K-1408「画面の中で名前を絞る 4 か所（グループの札・知らせる人・@ で呼ぶ・担当者を選ぶ）を共通の lib/fold-for-search（K-1407）に寄せ、
+// K-1408「画面の中で名前を絞る 4 か所（グループの札・知らせる人・@ で呼ぶ・担当者を選ぶ）と選ぶ欄 KSelect の打ちながら絞るを共通の lib/fold-for-search（K-1407）に寄せ、
 //   グループの札の変換中の Enter で先頭の候補を足さない」の画面の試験（実 Chrome）。行 ID は 11_tickets/K-1408.md の表と 1 対 1。
 //   正の絵：/dev/mock/v104-fold の v104-fold-group（グループを足す小窓：半角で打っても候補が出る）・v104-fold-pick（担当者を選ぶ小窓：空白なしで打っても 1 行）。
 //   口は網の手前で差し替える（f10-kit.ts・thread-mock.ts・handover-mock.ts）。絞りは画面の中だけで、時計も口の数も使わない（候補・行の数は toHaveCount で待つ）。
@@ -192,6 +192,21 @@ test("K1408-SRC-001 そろえは 1 つ：5 つのファイル（AI と話す欄�
     bad.push("components/ai/composer.tsx：mentionCandidates( の呼び出しが無い");
   if (composer.includes(".toLowerCase(") || composer.includes(".normalize("))
     bad.push("components/ai/composer.tsx：.toLowerCase( か .normalize( がある");
+  expect(bad, bad.join("\n")).toEqual([]);
+});
+
+test("K1408-SRC-002 選ぶ欄も 1 つにそろえる：components/k/kselect.tsx（K-1435 の選ぶ欄 KSelect）は lib/fold-for-search の matchesSearch を import して打ちながら絞る filter で呼び、自前の fold（const／function fold）・normalize・toLowerCase を持たない（answer=ba5d8cb827a5）", () => {
+  const f = "components/k/kselect.tsx";
+  const src = readFileSync(join(WEB, f), "utf8");
+  const lines = src.split("\n");
+  const bad: string[] = [];
+  if (!/import \{[^}]*\bmatchesSearch\b[^}]*\} from "@\/lib\/fold-for-search"/.test(src))
+    bad.push(`${f}：matchesSearch を import していない`);
+  if (!lines.some((l) => !/^\s*import\b/.test(l) && l.includes("matchesSearch(")))
+    bad.push(`${f}：matchesSearch( の呼び出しが無い（import だけ）`);
+  if (/\b(const|function)\s+fold\b/.test(src)) bad.push(`${f}：自前の fold がある`);
+  if (src.includes(".normalize(")) bad.push(`${f}：.normalize( がある`);
+  if (src.includes(".toLowerCase(")) bad.push(`${f}：.toLowerCase( がある`);
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
