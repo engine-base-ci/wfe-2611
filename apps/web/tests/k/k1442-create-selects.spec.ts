@@ -515,7 +515,7 @@ test("K1442-UI-010 誤りの後に選ぶと消える・焦点は担当者の引�
   await expect(err).toHaveCount(0);
 });
 
-test("K1442-UI-011 キーボード：種別の引き金に焦点を置き Enter で開く → ↓ → Enter で課題が選ばれ一覧が閉じる。Esc は選ばずに閉じる", async ({
+test("K1442-UI-011 キーボードで選ぶ：種別の一覧を Enter で開いた後、↓ と Enter で課題が選ばれ一覧が閉じる", async ({
   page,
 }) => {
   await openV104Create(page);
@@ -526,6 +526,12 @@ test("K1442-UI-011 キーボード：種別の引き金に焦点を置き Enter 
   await page.keyboard.press("Enter");
   await expect(kList(page)).toBeHidden();
   await expect(pick(page, "種別")).toContainText("課題");
+});
+
+test("K1442-UI-022 キーボードで閉じる：グループの一覧を Enter で開いた後、Esc は選ばずに閉じ、営業のまま", async ({
+  page,
+}) => {
+  await openV104Create(page);
   await pick(page, "グループ").focus();
   await page.keyboard.press("Enter");
   await expect(kList(page)).toBeVisible();
