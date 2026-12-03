@@ -83,6 +83,26 @@ test("K1473-UI-004 作る画面を開くときにログインが切れていた�
   open();
 });
 
+for (const width of [375, 768, 1440]) {
+  test(`K1473-UI-006 幅 ${width}：作る画面を開くときにログインが切れていた（本人の口が 401）とき、E-PAGE-009 の字が出た作る画面の横の溢れ（document.documentElement.scrollWidth − clientWidth）が 0`, async ({
+    page,
+  }) => {
+    await mockCreate(page);
+    const open = await holdLogin(page);
+    await page.route(/\/api\/auth-ext\/me$/, (route) =>
+      route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify(UNAUTH.body) }),
+    );
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/tickets?new=1");
+    await expect(main(page).getByText(TEXT)).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    open();
+  });
+}
+
 test("K1473-UI-005 一覧の頁から作る画面を開くときに、本人の答えは前に読んであり（口を呼ばない）、種別の口（/api/v1/ticket_kinds）と人の口（/api/v1/members）だけが 401：作る画面に E-PAGE-009 の字。E-PAGE-005・E-PAGE-007 の字は出ない", async ({
   page,
 }) => {
