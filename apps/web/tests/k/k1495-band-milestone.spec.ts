@@ -176,12 +176,18 @@ test("K1495-UI-010 形の外の milestone_id（uuid でない・2 つ）：最�
   await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
 });
 
-for (const w of [320, 375]) {
-  test(`K1495-UI-011 幅 ${w}：節目の欄を開いても横溢れ 0`, async ({ page }) => {
+/** 頁の横の溢れ（document の scrollWidth − clientWidth）を数で測る */
+const docOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const w of [320, 375, 768, 1440]) {
+  test(`K1495-UI-011 幅 ${w}：節目の欄を開いても横溢れ 0（scrollWidth − clientWidth が 0）`, async ({ page }) => {
     await setup(page, ALL, { width: w });
+    expect(await docOverflow(page)).toBe(0);
     await ms(page).click();
     await expect(kList(page)).toBeVisible();
     expect(await overflowX(page)).toBe(0);
+    expect(await docOverflow(page)).toBe(0);
   });
 }
 
