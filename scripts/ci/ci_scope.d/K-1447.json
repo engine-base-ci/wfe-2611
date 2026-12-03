@@ -9,7 +9,8 @@
    ],
    "tests": [
     "apps/web/tests/k/k1447-calendar-band.spec.ts",
-    "apps/web/tests/k/k481-calendar.spec.ts"
+    "apps/web/tests/k/k481-calendar.spec.ts",
+    "apps/web/tests/k/k1406-pages-loading.spec.ts"
    ]
   }
  ]

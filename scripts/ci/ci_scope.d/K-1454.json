@@ -8,7 +8,8 @@
     "apps/web/features/F6/thread/panel.tsx"
    ],
    "tests": [
-    "apps/web/tests/k/k1454-notion-detail.spec.ts"
+    "apps/web/tests/k/k1454-notion-detail.spec.ts",
+    "apps/web/tests/k/k730-stage6-mock.spec.ts"
    ]
   },
   {
