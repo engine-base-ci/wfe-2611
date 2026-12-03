@@ -242,19 +242,23 @@ test("K1450-UI-003 詳細の頁の列の並び（1440）：番号 EG-128 → 題
 });
 
 for (const id of ["v104-notion-side", "v104-notion-center"] as const)
-  test(`K1450-UI-004 ${id}：窓の中は 題名の h1 → 属性 → 本文 → 見出し「やり取り・更新の記録」の 1 列。「複製」「完了にする」は窓の中に無い`, async ({
+  test(`K1450-UI-004 ${id}：窓の中は 題名の h2（.k-ntitle）→ 属性 → 本文 → region「やり取り」の 1 列。窓の中の h1 は 0 件。「複製」「完了にする」は窓の中に無い`, async ({
     page,
   }) => {
     await guard(page);
     await openState(page, id, 1440);
     const win = page.locator('[role="dialog"].k-peek');
     await expect(win).toBeVisible();
-    const h1 = win.getByRole("heading", { level: 1 });
-    await expect(h1).toHaveText(TITLE);
+    // 頁の h1 は一覧の 1 つ。窓の題名は h2（K-1411 の窓の h2・K-1454 の h2.k-ntitle と同じ・2026-12-03 PM の決め）
+    const h2 = win.locator("h2.k-ntitle");
+    await expect(h2).toHaveCount(1);
+    await expect(h2).toHaveText(TITLE);
+    await expect(win.getByRole("heading", { level: 1 })).toHaveCount(0);
     const pr = win.getByRole("region", { name: "属性" });
     const goal = win.getByRole("heading", { level: 2, name: "目的" });
-    const act = win.getByRole("heading", { level: 2, name: "やり取り・更新の記録" });
-    const ys = [await rectOf(h1), await rectOf(pr), await rectOf(goal), await rectOf(act)].map((r) => r.y);
+    // やり取りの区画は K-1454 の本番の窓と同じ region「やり取り」
+    const act = win.getByRole("region", { name: "やり取り", exact: true });
+    const ys = [await rectOf(h2), await rectOf(pr), await rectOf(goal), await rectOf(act)].map((r) => r.y);
     expect(
       [...ys].sort((a, b) => a - b),
       `上からの順 ${ys.join(",")}`,
