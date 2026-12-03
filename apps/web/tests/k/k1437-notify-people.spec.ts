@@ -188,6 +188,21 @@ test("K1437-UI-005 列の幅は名前の長さで動かない（本番・幅 144
   }
 });
 
+for (const w of [375, 768, 1440] as const)
+  test(`K1437-UI-009 横の溢れを数で測る（本番・長い名前の 7 人・札 2 つ・幅 ${w}）：長い名前の 2 人の四角を入れて札を 2 つ出した形で、頁の document.documentElement.scrollWidth − clientWidth が 0`, async ({
+    page,
+  }) => {
+    await openWith(page, SEVEN_LONG, w);
+    const boxes = people(page).getByRole("checkbox");
+    await boxes.nth(1).check();
+    await boxes.nth(3).check();
+    await expect(tags(page).getByRole("listitem")).toHaveCount(2);
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(over, `幅 ${w} の横の溢れ（px）`).toBe(0);
+  });
+
 test('K1437-UI-006 四角は字の 1 行目の真ん中（本番・長い名前の 7 人・幅 375 と 1440）：候補の四角（data-choice="f4-notify-picker"）だけを残して測り（ほかの四角は見えなくする）、印の縦の真ん中・同じ並びの左端・印と字の間の 1px 超えが 0。測った四角は 7 個（字が 2 行に折れた行も 1 行目にそろう）', async ({
   page,
 }) => {
