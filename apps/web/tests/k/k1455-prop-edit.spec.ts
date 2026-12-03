@@ -417,3 +417,39 @@ test("K1455-UI-019 右の窓の中でも期限と優先度を直せる：窓の�
   await expect(combo(w, "優先度")).toBeVisible();
   expect(sent).toEqual([]);
 });
+
+/** 頁の横の溢れ（document の scrollWidth − clientWidth・0 なら溢れていない） */
+const overflowX = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const width of [375, 768, 1440]) {
+  test(`K1455-UI-024 幅 ${width}：状態の選ぶ欄・優先度の選ぶ欄・期限の日付の欄と選んだ日で開いた小窓「期限を変える」を開いた間も、頁は横に溢れない（scrollWidth − clientWidth が 0）`, async ({
+    page,
+  }) => {
+    await mockPriorities(page);
+    const due = addDays(todayJst(), 3);
+    const m = await mockNotion(page, { t: { ticket: { ...ticketPart().ticket, due_on: due } } });
+    await openNotion(page, width);
+    expect(await overflowX(page), "開いた形").toBe(0);
+    await openStage(page);
+    expect(await overflowX(page), "状態の一覧").toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(kList(page)).toBeHidden();
+    await combo(page, "優先度").click();
+    await expect(kList(page)).toBeVisible();
+    expect(await overflowX(page), "優先度の一覧").toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(kList(page)).toBeHidden();
+    await dateBox(page, "期限").click();
+    await expect(calOf(page, "期限")).toBeVisible();
+    expect(await overflowX(page), "期限の暦").toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(calOf(page, "期限")).toHaveCount(0);
+    await pickNext15(page, page, "期限");
+    await expect(duePop(page)).toBeVisible();
+    expect(await overflowX(page), "期限を変える小窓").toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(duePop(page)).toHaveCount(0);
+    expect(m.patches).toEqual([]);
+  });
+}
