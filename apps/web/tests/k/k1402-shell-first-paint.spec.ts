@@ -207,3 +207,28 @@ test("K1402-UI-009 印が切れたまま閉じた PC（前の人がログアウ�
   await expect.poll(() => keys(page)).toEqual([]);
   await expect(page.getByText("ENGINE BASE", { exact: true })).toHaveCount(0);
 });
+
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const width of [375, 768, 1440]) {
+  test(`K1402-UI-010 幅 ${width}：外枠の棒の間（値が無く答えを待つ）・残した値で描く間（再読み込みで答えを待つ）・答えの後のどれでも、頁が横に溢れない（document の scrollWidth − clientWidth が 0）`, async ({
+    page,
+  }) => {
+    await mockList(page, { list: () => ok(items(1), { next_cursor: null }) });
+    const first = await holdShell(page);
+    await open(page, "/tickets", width);
+    await expect(page.locator(".k-shell")).toBeVisible();
+    await expect(company(page).locator(".k-skel-bar")).toHaveCount(1);
+    expect(await overflowX(page), "棒の間").toBe(0);
+    first();
+    await expect.poll(() => keys(page)).toContain(`${KEY}.${WS}`);
+    expect(await overflowX(page), "答えの後").toBe(0);
+    const kept = await holdShell(page);
+    await page.reload();
+    await expect(page.locator(".k-shell")).toBeVisible();
+    await expect(company(page).locator(".k-skel-bar")).toHaveCount(0);
+    expect(await overflowX(page), "残した値で描く間").toBe(0);
+    kept();
+  });
+}
