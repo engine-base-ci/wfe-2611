@@ -16,7 +16,7 @@
 //         既定の段（中）を理由の必須にする 409 E-PRI-007（理由なしで作る道〔先方の依頼から作る・複製〕が既定の中を使うため）／
 //         権限なし 403／ログインなし 401／上限 429／DB の失敗 503 E-PAGE-003
 // DB（migration 20261202100100_ticket_priority_write.sql）: app.ticket_priority_create / update / delete / reorder（security definer・答えは jsonb。断りは { error: <言葉> }）
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
 import { isFlat, startSettings, type Settings, type World } from "./settings.harness.js";
 
@@ -476,5 +476,50 @@ describe("守りと失敗", () => {
     expect((await list(w)).length).toBe(3);
     expect((await call(w.admin)).error).toBeUndefined();
     expect((await list(w)).length).toBe(4);
+  });
+
+  it("K1423-DB-002 消す × 同じ段でチケットを書く（同時）：消す取引が終わる前に同じ段の key でチケットを書く取引はロックを待ち、消した後は 23503 で断られる・消した段の key の消していないチケットは 0", async () => {
+    const w = await fresh();
+    const low = await idOf(w, "low");
+    const mid = await idOf(w, "mid");
+    await ticket(w, { priority: "low" });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let deleted!: () => void;
+    const didDelete = new Promise<void>((r) => (deleted = r));
+    const a = withTenant(s.f.pool, ctxOf(w), async (c) => {
+      const r = (await c.query("select app.ticket_priority_delete($1, $2) r", [low, mid])).rows[0]!.r as {
+        data?: { moved: number };
+      };
+      deleted();
+      await gate;
+      return r;
+    });
+    await didDelete;
+    const b = ticket(w, { priority: "low" }).then(
+      () => "inserted",
+      (e: { code?: string }) => e.code,
+    );
+    try {
+      await vi.waitFor(
+        async () => {
+          const n = await s.n(
+            "select count(*) as n from pg_stat_activity where wait_event_type = 'Lock' and query ilike $1",
+            ["%insert into tickets%"],
+          );
+          expect(n, "チケットを書く取引が段の行のロックを待つ").toBeGreaterThan(0);
+        },
+        { timeout: 10_000, interval: 25 },
+      );
+    } finally {
+      release();
+    }
+    expect((await a).data?.moved).toBe(1);
+    expect(await b).toBe("23503");
+    expect(
+      await s.n("select count(*) as n from tickets where tenant_id = $1 and priority = 'low' and deleted_at is null", [
+        w.tenantId,
+      ]),
+    ).toBe(0);
   });
 });
