@@ -7,7 +7,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { SALES, mockMine } from "./f7-list-mock";
-import { open, overflowX } from "./list-mock";
+import { open } from "./list-mock";
 import { MS_DEC, MS_JAN, mockMilestones } from "./milestone-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
@@ -100,8 +100,10 @@ test("K1497-UI-005 形の外の答え（milestone が無い・total が 0・数�
   await expect(entry(page, "正しい節目")).toContainText("0% 完了");
 });
 
-for (const w of [320, 375, 768]) {
-  test(`K1497-UI-006 幅 ${w}：長い節目の名前（40 字）でも横溢れ 0`, async ({ page }) => {
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+for (const w of [320, 375, 768, 1440]) {
+  test(`K1497-UI-006 幅 ${w}：長い節目の名前（40 字）でも横溢れ 0（scrollWidth − clientWidth が 0）`, async ({ page }) => {
     await setup(page, [ms(MS_DEC, "あ".repeat(40), "2026-12-25", 3, 1)], w);
     await expect(box(page).locator("li")).toHaveCount(1);
     expect(await overflowX(page)).toBe(0);
