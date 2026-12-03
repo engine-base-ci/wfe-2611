@@ -168,3 +168,19 @@ test("K1439-UI-003 本番の一覧 /tickets?view=all（幅 1440）：種別 タ�
     }
   }
 });
+
+for (const w of [375, 768, 1440]) {
+  test(`K1439-UI-004 幅 ${w}：本番の一覧 /tickets?view=all に色の札の行を並べても頁が横にはみ出さない（scrollWidth − clientWidth が 0）`, async ({
+    page,
+  }) => {
+    const rows = [
+      item(1, { kind: { id: "k-QA", name: "QA" }, stage: { id: "s-done", name: "完了", key: "done" } }),
+      item(2, { kind: { id: "k-own", name: "自作の種別" }, stage: { id: "s-own", name: "自作の段", key: null } }),
+    ];
+    await mockList(page, { list: () => ok(rows, { next_cursor: null }) });
+    await open(page, "/tickets?view=all", w);
+    await expect(rowsOf(page)).toHaveCount(2);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over).toBe(0);
+  });
+}
