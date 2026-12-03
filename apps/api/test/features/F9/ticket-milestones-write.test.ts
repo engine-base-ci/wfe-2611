@@ -439,7 +439,7 @@ describe("守り・記録・失敗", () => {
     expect((await fn(w.admin, calls[0]![0], calls[0]![1])).error).toBeUndefined();
     expect((await list(w)).length).toBe(2);
   });
-  it("K1491-API-021 同時に書く（会社ごとの錠）：A を B へ・B を A へ移して消すを同時に → 片方は 200・もう片方は 409 E-MIL-005 か 404 で、チケットはどれも生きた節目を指す／同じ名前を同時に 2 回足す → 201 と 409 E-MIL-001（503 でない）／199 個の会社で同時に 2 つ足す → 201 と 409 E-MIL-002（200 を超えない）", async () => {
+  it("K1491-API-021 同時に書く（会社ごとの錠）：A を B へ・B を A へ移して消すを同時に流すと、片方は 200・もう片方は 409 E-MIL-005 か 404 で、チケットはどれも生きた節目を指す", async () => {
     const w = await fresh();
     const [a, b] = [await add(w, "一"), await add(w, "二")];
     const ta = await ticket(w, { milestone: a });
@@ -453,10 +453,15 @@ describe("守り・記録・失敗", () => {
       [[ta, tb]],
     );
     expect(alive).toBe(2);
+  });
+  it("K1491-API-022 同時に書く（会社ごとの錠）：同じ名前を同時に 2 回足すと 201 と 409 E-MIL-001（503 でない）", async () => {
+    const w = await fresh();
     const [n1, n2] = await Promise.all([create(w, { ...ok, name: "同時の名前" }), create(w, { ...ok, name: "同時の名前" })]);
     expect([n1.status, n2.status].sort()).toEqual([201, 409]);
     const loser = n1.status === 409 ? n1 : n2;
     expect(await code(loser)).toBe("E-MIL-001");
+  });
+  it("K1491-API-023 同時に書く（会社ごとの錠）：節目が 199 個の会社で同時に 2 つ足すと 201 と 409 E-MIL-002・生きた節目は 200（200 を超えない）", async () => {
     const v = await fresh();
     await s.f.admin.query(
       `insert into ticket_milestones (tenant_id, name, due_on, position)
