@@ -196,7 +196,7 @@ test("K1435-UI-008 人をいくつも選ぶ（担当者）：2 人の形は 人�
   await expect(out(page, "assignee")).toHaveText("u-sato");
 });
 
-test("K1435-UI-009 打ちながら絞る（依頼する人）：一覧の上の探す欄に「kaname」→ Ｋａｎａｍｅ 太郎 だけ／「佐藤花子」→ 佐藤 花子／「ai bot」と「ＡＩ　ＢＯＴ」→ AI Bot（全角半角・空白・大小を同じとみなす）／「山田」→ 0 件で「合う物がありません」。絞った Ｋａｎａｍｅ 太郎 を押すと出力 u-kaname", async ({
+test("K1435-UI-009 打ちながら絞る（依頼する人）：一覧の上の探す欄に「kaname」で Ｋａｎａｍｅ 太郎 だけ・「佐藤花子」で 佐藤 花子・「ai bot」と「ＡＩ　ＢＯＴ」で AI Bot（全角半角・空白・大小を同じとみなす）", async ({
   page,
 }) => {
   await open(page);
@@ -214,10 +214,30 @@ test("K1435-UI-009 打ちながら絞る（依頼する人）：一覧の上の�
     await q.fill(text);
     await expect(opts).toHaveText(names);
   }
+});
+
+test("K1435-UI-017 打ちながら絞る（合う物が 0）：探す欄に「山田」で option 0 と「合う物がありません」", async ({
+  page,
+}) => {
+  await open(page);
+  await box(page, "依頼する人").click();
+  const q = kList(page).locator(".k-kselect-search-input");
+  await expect(q).toBeVisible();
   await q.fill("山田");
-  await expect(opts).toHaveCount(0);
+  await expect(kList(page).getByRole("option")).toHaveCount(0);
   await expect(kList(page).locator(".k-kselect-empty")).toHaveText("合う物がありません");
+});
+
+test("K1435-UI-018 絞った物を押す：探す欄に「kaname」で絞った Ｋａｎａｍｅ 太郎 を押すと一覧が閉じ、出力 u-kaname", async ({
+  page,
+}) => {
+  await open(page);
+  await box(page, "依頼する人").click();
+  const q = kList(page).locator(".k-kselect-search-input");
+  await expect(q).toBeVisible();
   await q.fill("kaname");
+  const opts = kList(page).getByRole("option");
+  await expect(opts).toHaveText(["Ｋａｎａｍｅ 太郎"]);
   await opts.first().click();
   await expect(kList(page)).toBeHidden();
   await expect(out(page, "requester")).toHaveText("u-kaname");
