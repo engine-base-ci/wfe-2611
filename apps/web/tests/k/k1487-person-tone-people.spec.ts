@@ -143,6 +143,23 @@ test("K1487-UI-003 下絵 op-team（運営の人・見本は id を持たない�
   await expect(page.locator(".k-avatar").first()).not.toHaveAttribute("data-f7-tone", /.*/);
 });
 
+test("K1487-UI-008 横の溢れ：下絵 people-account・inv-members・op-team を幅 375・768・1440 で開くと、document.documentElement の scrollWidth − clientWidth が 0", async ({
+  page,
+}) => {
+  const screens: Array<[string, string]> = [
+    ["/dev/mock/v104-controls/people-account", "people-account"],
+    ["/dev/mock/f8/inv-members", "inv-members"],
+    ["/dev/mock/f12-ops/op-team", "op-team"],
+  ];
+  for (const [path, mock] of screens) {
+    for (const w of [375, 768, 1440]) {
+      await open(page, path, mock, w);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(over, `${mock} 幅 ${w}`).toBe(0);
+    }
+  }
+});
+
 // ---- 本番 ----
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
