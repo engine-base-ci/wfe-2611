@@ -224,6 +224,31 @@ test("K1415-UI-008 窓から「消す」を確定する：窓は閉じ、URL は
   await expectClosed(page);
 });
 
+for (const w of [375, 768, 1440] as const)
+  test(`K1415-UI-010 幅 ${w}：?open=EG-101 を直に開き、頭の「…」の箱を開いた形で横溢れ 0（document の scrollWidth − clientWidth）・「…」と箱の項目は画面の中`, async ({
+    page,
+  }) => {
+    await mockList(page, {
+      list: (q) =>
+        q.get("q") === "EG-101" ? ok(items(1), { next_cursor: null }) : ok(items(3), { next_cursor: null }),
+    });
+    await open(page, `${ALL}&open=EG-101`, w);
+    await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+    const overflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow(), `幅 ${w}：窓を開いた形`).toBe(0);
+    await moreBtn(page).click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    expect(await overflow(), `幅 ${w}：箱を開いた形`).toBe(0);
+    const bad: string[] = [];
+    for (const l of [moreBtn(page), ...(await menu.getByRole("menuitem").all())]) {
+      const r = await rectOf(l);
+      if (r.x < 0 || r.right > w) bad.push(`幅 ${w}：${await l.innerText()} ${JSON.stringify(r)}`);
+    }
+    expect(bad, bad.join("\n")).toEqual([]);
+  });
+
 const PAIRS: FidelityPair[] = [
   [
     "more",
