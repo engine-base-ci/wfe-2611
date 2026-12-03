@@ -141,3 +141,31 @@ test("K1486-UI-003 本番の詳細で口の担当者に id が無い（前の形
   await expect(av).toHaveText("佐");
   await expect(av).not.toHaveAttribute("data-f7-tone", /.*/);
 });
+
+// ---- 横の溢れ（幅 375・768・1440） ----
+
+const overflowX = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("K1486-UI-004 下絵 people-handover と本番の詳細 /tickets/<id>（担当者 { id: 佐藤の id }）を幅 375・768・1440 で開くと、どちらも横の溢れ（scrollWidth − clientWidth）が 0（下絵は小窓の丸が見え、本番は幅 1440 で担当者の丸が personTone(佐藤の id)）", async ({
+  page,
+}) => {
+  await guard(page);
+  for (const w of [375, 768, 1440]) {
+    await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
+    expect((await page.goto("/dev/mock/v104-controls/people-handover"))?.status()).toBe(200);
+    await expect(page.locator(".k-hnd-pick-item .k-detail-avatar").first()).toBeVisible();
+    await expect.poll(() => overflowX(page), `下絵 幅 ${w} の横溢れ`).toBe(0);
+  }
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await openDetail(page, { id: SATO, display_name: "佐藤" });
+  const id = idOf(1);
+  for (const w of [375, 768, 1440]) {
+    await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
+    expect((await page.goto(`/tickets/${id}`))?.status()).toBe(200);
+    if (w === 1440) {
+      await expect(page.locator(".k-detail-who .k-detail-avatar").first()).toHaveAttribute("data-f7-tone", personTone(SATO));
+    }
+    await expect.poll(() => overflowX(page), `本番の詳細 幅 ${w} の横溢れ`).toBe(0);
+  }
+});
