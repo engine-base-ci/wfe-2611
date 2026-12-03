@@ -7,7 +7,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { mockMine, ok, SALES } from "./f7-list-mock";
 import { gate, open } from "./list-mock";
 import { shellData } from "./shell-answer";
-import { overflowX, rectOf } from "./peek-kit";
+import { rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
 import { signupViaApi } from "../_lib/api";
@@ -195,7 +195,8 @@ test("K1414-UI-008 幅 320・375・768・1440・札 8 つ（40 字の名前を 1
   for (const w of [320, 375, 768, 1440] as const) {
     await open(page, PATH, w);
     await expect(cards(page)).toHaveCount(8);
-    const o = await overflowX(page);
+    // 横の溢れは数で測る（document の scrollWidth − clientWidth・0 が正）
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (o > 0) bad.push(`幅 ${w}：溢れ ${o}px`);
     for (const l of [...(await cards(page).all()), createLink(page)]) {
       const r = await rectOf(l);
