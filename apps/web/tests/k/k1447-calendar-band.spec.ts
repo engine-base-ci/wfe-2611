@@ -9,7 +9,7 @@ import { expectArrived } from "../_lib/arrive";
 import { kList, kOptions, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, field, mineBtn, stageChip, wordBox } from "./band-kit";
 import { KIND_QA, ME, SALES, STAGE_DOING, SUZUKI, TASK, item, mockMine, ok, queryOf } from "./f7-list-mock";
-import { WIDTHS, open, overflowX } from "./list-mock";
+import { WIDTHS, open } from "./list-mock";
 import { mockPriorities } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
@@ -202,7 +202,9 @@ test("K1447-UI-009 幅 320・375・768・1024・1440：帯を出したカレン�
   await setup(page);
   for (const w of WIDTHS) {
     await openCal(page, PATH, w);
-    expect(await overflowX(page), `幅 ${w}`).toBe(0);
+    // 横の溢れを数で測る（document の scrollWidth − clientWidth）
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over, `幅 ${w}`).toBe(0);
     const b = await band(page).boundingBox();
     const g = await grid(page).boundingBox();
     expect(b && g && b.y + b.height <= g.y, `幅 ${w} 帯が格子より上`).toBe(true);
