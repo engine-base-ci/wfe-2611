@@ -360,6 +360,30 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
     await expect(loadingBody(page).first()).toBeVisible();
     expect(await overflowX(page), "カレンダー").toBeLessThanOrEqual(0);
   });
+
+  for (const width of [375, 768, 1440]) {
+    test(`K1406-UI-016 幅 ${width} で請求書・預けたログイン情報・承認待ち・カレンダーの口を待つ間：棒の箱が見え、横の溢れ（scrollWidth − clientWidth）が 0`, async ({
+      page,
+    }) => {
+      /** 頁の横の溢れ（px）。0 なら横に揺れない */
+      const spill = () =>
+        page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      await mockBilling(page);
+      await mockMine(page);
+      await holdApi(page, /\/api\/v1\/workspace\/billing$/);
+      await holdApi(page, /\/api\/v1\/credentials(\?|$)/);
+      await holdApi(page, /\/api\/v1\/approvals\/queue/);
+      await holdApi(page, LIST_RE);
+      for (const path of ["/billing", "/settings/credentials", "/approvals"]) {
+        await openAt(page, owner.token, path, width);
+        await expect(loadingBody(page).first(), path).toBeVisible();
+        expect(await spill(), `${path} 幅 ${width}`).toBe(0);
+      }
+      await openList(page, `/tickets?view=calendar&scope=${SALES}`, width);
+      await expect(loadingBody(page).first()).toBeVisible();
+      expect(await spill(), `カレンダー 幅 ${width}`).toBe(0);
+    });
+  }
 });
 
 test.describe("K-1406 下絵の置き場", () => {
