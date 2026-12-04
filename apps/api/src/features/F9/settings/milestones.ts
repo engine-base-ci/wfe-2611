@@ -7,12 +7,8 @@
 //   想定外の例外（取引の終わりの引き金の失敗を含む）は 503 E-PAGE-003（1 つの取引なので何も残らない）。
 //   ログに節目の名前と説明を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
-import { withTenant } from "@kaname/db/context";
 import { isUuid } from "@kaname/contracts";
-import { kanameError } from "@kaname/errors";
-import type { HookArgs, HookReply } from "../../../contract/deps.js";
-
-type Outcome = { data: unknown } | { error: string; field?: string; ticket_count?: number };
+import { fnCaller, invalid, settlers } from "./fn-reply.js";
 
 const CONFLICT: Record<string, string> = {
   name_taken: "E-MIL-001",
@@ -30,28 +26,6 @@ const DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const len = (s: string): number => [...s].length;
 const trimEdges = (s: string): string => s.replace(EDGE_SPACE, "");
-
-function invalid(field: string): HookReply {
-  const details = [{ field, message: "入力内容を確認してください" }];
-  return { status: 422, body: { error: "validation_failed", code: "VALIDATION_ERROR", details } };
-}
-function notFound(): HookReply {
-  return { status: 404, body: { error: "not_found", code: "E-PAGE-001" } };
-}
-function forbidden(): HookReply {
-  return { status: 403, body: { error: "forbidden", code: "FORBIDDEN" } };
-}
-function unavailable(): HookReply {
-  return { status: 503, body: kanameError("E-PAGE-003").toJSON() };
-}
-function conflict(code: string, detail?: Record<string, unknown>): HookReply {
-  const e = kanameError(code);
-  return { status: e.status, body: { error: e.entry.cls, code: e.code, ...(detail ? { detail } : {}) } };
-}
-function kindOf(e: unknown): string {
-  const x = e as { code?: unknown; name?: unknown } | null;
-  return typeof x?.code === "string" ? x.code : typeof x?.name === "string" ? x.name : "Error";
-}
 
 /** 名前：字で、NUL が無く、送った字のまま 40 字まで、前後の空白を落として空でない。落とした名前か null */
 function cleanName(v: unknown): string | null {
@@ -76,42 +50,9 @@ function cleanDescription(v: unknown): string | null | undefined {
   return t === "" ? null : t;
 }
 
-/** 関数の答え → 口の答え（ok は okStatus）。対象を指さない口（足す・並べる）用：404 は返さない */
-function settle(v: Outcome | undefined, okStatus: number): HookReply {
-  if (!v) return unavailable();
-  if ("data" in v) return { status: okStatus, body: { data: v.data } };
-  if (v.error === "forbidden") return forbidden();
-  if (v.error === "invalid") return invalid(v.field ?? "body");
-  const code = CONFLICT[v.error];
-  if (!code) return unavailable();
-  return v.error === "in_use" ? conflict(code, { ticket_count: v.ticket_count ?? 0 }) : conflict(code);
-}
-/** 対象（:id）を指す口（直す・消す）用：無い・消した・別の会社の節目は 404 */
-function settleTarget(v: Outcome | undefined, okStatus: number): HookReply {
-  if (v && "error" in v && v.error === "not_found") return notFound();
-  return settle(v, okStatus);
-}
+const { settle, settleTarget } = settlers(CONFLICT);
 
-/** 関数を 1 つの取引で呼ぶ。例外（commit の例外も）は 503（何も残らない）。答えの形は口ごとに answer が決める */
-function callFn(
-  appPool: pg.Pool,
-  where: string,
-  sql: string,
-  params: (a: HookArgs) => unknown[] | HookReply,
-  answer: (v: Outcome | undefined) => HookReply,
-): (a: HookArgs) => Promise<HookReply> {
-  return async (a: HookArgs): Promise<HookReply> => {
-    const p = params(a);
-    if (!Array.isArray(p)) return p;
-    try {
-      const v = await withTenant(appPool, a.ctx, async (cl) => (await cl.query<{ v: Outcome }>(sql, p)).rows[0]?.v);
-      return answer(v);
-    } catch (e) {
-      console.error(`[ticket-milestones] ${where}できなかった（${kindOf(e)}）`);
-      return unavailable();
-    }
-  };
-}
+const callFn = fnCaller("ticket-milestones");
 
 export const createCreateTicketMilestone = (appPool: pg.Pool) =>
   callFn(

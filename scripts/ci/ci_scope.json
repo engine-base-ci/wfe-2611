@@ -7546,6 +7546,19 @@
     "apps/api/test/features/F9/ticket-milestones-write.test.ts",
     "apps/api/test/features/contract/k144-contract.test.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F9/ticket-milestones-write.test.ts",
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/delete_ticket_milestones_id.test.ts",
+    "apps/api/test/generated/patch_ticket_milestones_id.test.ts",
+    "apps/api/test/generated/post_ticket_milestones.test.ts",
+    "apps/api/test/generated/post_ticket_milestones_order.test.ts"
+   ]
   }
  ],
  "reads_ok": {
