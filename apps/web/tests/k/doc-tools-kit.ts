@@ -99,9 +99,11 @@ export const topTexts = (n: Node): string[] =>
       .join(""),
   );
 
-/** 押せない形か（native の disabled か aria-disabled） */
-export const isOff = async (l: Locator): Promise<boolean> =>
-  (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+/** 押せない形か（native の disabled か aria-disabled）。手当て（hydration）が付いてから読む（K-1363） */
+export const isOff = async (l: Locator): Promise<boolean> => {
+  await hydrated(l.page());
+  return (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+};
 
 /** 本文の頭から n 字を選ぶ（キーボードで・Home → Shift+→ を n 回）。浮く帯が出るまで待つ */
 export async function selectHead(page: Page, n: number) {
