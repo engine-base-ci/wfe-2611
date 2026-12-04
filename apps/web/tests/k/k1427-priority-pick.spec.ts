@@ -159,7 +159,7 @@ test.describe("本物の作る画面", () => {
     await expect.poll(() => m.creates[2]).toMatchObject({ priority: "p-top" });
     await expect.poll(() => "priority_reason" in (m.creates[2] ?? {})).toBe(false);
   });
-  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：下書きから開くと（K-1470 の道 ?draft=）作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の断り 404 E-PAGE-001（送った段が消された）と 409 E-CONF-041（理由の必須にされた）は欄なしで赤い箱に番号（K-1424・answer=7089daddfb52 の F1）・優先度の欄の下に文は出ず、書いた題名は残る", async ({
+  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：下書きから開くと（K-1470 の道 ?draft=）作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の断り 404 E-PAGE-001（送った段が消された）・409 E-CONF-041（理由の必須にされた）・409 E-CONF-042（開いた後に必須を外された段に理由）は欄なしで赤い箱に番号（K-1424・answer=7089daddfb52 の F1）・優先度と理由の欄の下に文は出ず、書いた題名は残る／形の外の 422（欄 priority）だけは優先度の欄の下に文が出て赤い箱は出ない", async ({
     page,
   }) => {
     const DRAFT = "0193c5a0-0000-7000-8000-00000000d427";
@@ -178,6 +178,16 @@ test.describe("本物の作る画面", () => {
     m.createReplies.push(
       { status: 404, body: { error: "not_found", code: "E-PAGE-001" } },
       { status: 409, body: { error: "conflict", code: "E-CONF-041" } },
+      { status: 409, body: { error: "conflict", code: "E-CONF-042" } },
+      // 形の外の 422 は欄つき（K-1424.md:93・:102・K1424-API-002 の大文字）。画面はマスタの key しか送らないが、口が返しうるので欄の下に出す
+      {
+        status: 422,
+        body: {
+          error: "validation_failed",
+          code: "VALIDATION_ERROR",
+          details: [{ field: "priority", message: "優先度は、チケットの設定にある段から選んでください" }],
+        },
+      },
     );
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(1);
@@ -193,6 +203,23 @@ test.describe("本物の作る画面", () => {
     // 409 E-CONF-041 も欄なしで赤い箱（画面は古いマスタで理由の欄を出していないことがある）
     await expect(page.locator('[data-state="error"][data-code="E-CONF-041"]')).toBeVisible();
     await expect(row).not.toContainText("この優先度にするときは、理由を書いてください");
+    // 409 E-CONF-042 も欄なしで赤い箱（開いた後に高の必須を外された。画面は古いマスタで理由の欄を出し、理由を送った）
+    await page.getByRole("combobox", { name: "優先度" }).click();
+    await page.getByRole("option", { name: "高", exact: true }).click();
+    await page.getByRole("textbox", { name: "高にする理由", exact: true }).fill("急ぎの理由");
+    await make(page).click();
+    await expect.poll(() => m.creates.length).toBe(3);
+    await expect.poll(() => m.creates[2]).toMatchObject({ priority: "high", priority_reason: "急ぎの理由" });
+    await expect(page.locator('[data-state="error"][data-code="E-CONF-042"]')).toBeVisible();
+    // 優先度の欄の下にも理由の欄の下にも 042 の文を置かない（項目の並び section.k-props の中に文が無い）
+    await expect(page.locator("section.k-props")).not.toContainText("この優先度には理由を書けません");
+    await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きから作る");
+    // 形の外の 422（欄 priority）だけは FIELD_KEYS の priority で優先度の欄の下に出し、赤い箱は出さない
+    await make(page).click();
+    await expect.poll(() => m.creates.length).toBe(4);
+    await expect(row).toContainText("優先度は、チケットの設定にある段から選んでください");
+    await expect(page.locator('[data-state="error"]')).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きから作る");
   });
   test("K1427-UI-007 作った後の詳細の右のパネル「優先度」は、作った段の顔（名前「最優先」・色 plum・二重の上向きの印）", async ({
     page,
