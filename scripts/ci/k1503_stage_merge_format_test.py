@@ -3,7 +3,8 @@
 段の CI 47318625513 の G1 lint で、段の枝 i/v1.0.4 の木が prettier・eslint の決まりを外れていた（どの葉の木でも緑）。
   CI-001 試験でない 3 本（段の枝で合わせた行が長い 1 行になった）に prettier --check が緑
   CI-002 試験のファイル 21 本（prettier の整形だけが外れていた）に prettier --check が緑
-  CI-003 試験のファイル 6 本（eslint の 7 件：使わない名前・import() の型注釈）に eslint が緑
+  CI-003 試験のファイル 5 本（eslint の 6 件：使わない名前・import() の型注釈）に eslint が緑
+  （k478-filter.spec.ts:16 の使っていない expectDisabled は後に入る K-1505 が使うので外す・PM の決め）
   CI-004 見分け：使い捨ての置き場で、整っていない 1 本を prettier --check が赤にし、整った 1 本を緑にする（道具が無い・何も見ずに緑にしない）
 道具は木の node_modules/.bin の prettier・eslint（CI の spec の組は pnpm install の後）。無ければ FileNotFoundError で赤（流さずに緑にしない）。
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）"""
@@ -51,7 +52,6 @@ ESLINT_TESTS = [
     "apps/web/tests/k/k1428-members-role.spec.ts",
     "apps/web/tests/k/k1454-notion-detail.spec.ts",
     "apps/web/tests/k/k1458-title-kind-group.spec.ts",
-    "apps/web/tests/k/k478-filter.spec.ts",
 ]
 
 
@@ -82,7 +82,7 @@ class StageMergeFormatTest(unittest.TestCase):
         self.assertEqual(prettier_bad(ROOT, PRETTIER_TESTS), "", "試験のファイルが prettier の決まりを外れている")
 
     def test_K1503_CI_003_test_files_pass_eslint(self) -> None:
-        """K1503-CI-003 試験のファイル 6 本に eslint が緑（7 件が 0 件）"""
+        """K1503-CI-003 試験のファイル 5 本に eslint が緑（6 件が 0 件）"""
         r = run(ROOT, "eslint", "--max-warnings", "0", *ESLINT_TESTS)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
