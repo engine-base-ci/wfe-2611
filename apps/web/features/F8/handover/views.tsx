@@ -21,6 +21,8 @@ import {
   SearchField,
   TextField,
 } from "@/components/k";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import "./handover.css";
 
 /** 相手を選ぶ小窓の 1 人 */
@@ -84,14 +86,17 @@ function Foot({
   );
 }
 
-const Avatar = ({ name }: { name: string }) => (
-  <span className="k-detail-avatar" aria-hidden="true">
+/** 人の丸。id があれば人の色（personTone・K-1486）。id が無ければ色を当て推量しない */
+const Avatar = ({ name, id }: { name: string; id?: string | undefined }) => (
+  <span className="k-detail-avatar" aria-hidden="true" data-f7-tone={id ? personTone(id) : undefined}>
     {name.slice(0, 1)}
   </span>
 );
 
 export interface AssigneeValueProps {
   name: string;
+  /** 担当者の id（人の色を決める・無ければ色を付けない） */
+  id?: string;
   mode: "can" | "plain" | "blocked";
   /** 渡し中の相手（「→ 佐藤（返事待ち）」を名前の下に出す） */
   waitingFor?: string;
@@ -101,10 +106,10 @@ export interface AssigneeValueProps {
 }
 
 /** パネルの「担当者」の値。can＝押せる（▾）・plain＝読むだけ（閲覧のみ・取引先・申し出だけの人）・blocked＝AI が動いている（押せる形のまま・名前の下に訳を出す） */
-export function AssigneeValue({ name, mode, waitingFor, reason, onOpen }: AssigneeValueProps) {
+export function AssigneeValue({ name, id, mode, waitingFor, reason, onOpen }: AssigneeValueProps) {
   const who = (
     <span className="k-detail-who">
-      <Avatar name={name} />
+      <Avatar name={name} id={id} />
       {name}
     </span>
   );
@@ -157,7 +162,7 @@ function MemberItem({
         aria-current={m.current || undefined}
         {...(off ? { "aria-disabled": true, tabIndex: -1 } : onPick ? { onClick: () => onPick(m.id) } : {})}
       >
-        <Avatar name={m.name} />
+        <Avatar name={m.name} id={m.id} />
         <span className="k-hnd-pick-main">
           <span className="k-hnd-pick-name">{`${m.name}${mark}`}</span>
           <span className="k-hnd-pick-sub">{m.unavailable ? m.unavailable : `${m.sub} ・ 今週 ${m.week} 件`}</span>
@@ -365,11 +370,14 @@ function LineBox({
 function ToRow({
   label,
   value,
+  toId,
   error,
   onChange,
 }: {
   label: string;
   value: string;
+  /** 相手が人のときの id（人の色）。グループのときは渡さない */
+  toId?: string | undefined;
   error?: string | undefined;
   onChange?: (() => void) | undefined;
 }) {
@@ -378,7 +386,7 @@ function ToRow({
       <span className="k-label">{label}</span>
       <div className="k-hnd-to">
         <span className="k-detail-who">
-          <Avatar name={value} />
+          <Avatar name={value} id={toId} />
           {value}
         </span>
         <Button variant="ghost" size="sm" {...(onChange ? { onClick: onChange } : {})}>
@@ -393,6 +401,8 @@ function ToRow({
 export interface HandoverDialogProps {
   open: boolean;
   to: string;
+  /** 渡す相手の id（丸の人の色） */
+  toId?: string;
   values: HandoverValues;
   errors?: HandoverErrors;
   carry: readonly CarryItem[];
@@ -422,6 +432,7 @@ export interface HandoverDialogProps {
 export function HandoverDialog({
   open,
   to,
+  toId,
   values,
   errors = {},
   carry,
@@ -451,7 +462,7 @@ export function HandoverDialog({
       <div className="k-dialog-stack">
         {callout ? <Callout tone="warn">{callout}</Callout> : null}
         {notice ? <NoticeBox>{notice}</NoticeBox> : null}
-        <ToRow label="渡す相手" value={to} error={errors.to} onChange={onChangeTo} />
+        <ToRow label="渡す相手" value={to} toId={toId} error={errors.to} onChange={onChangeTo} />
         <TextBox label="理由" required value={values.reason} error={errors.reason} onChange={edit("reason")} />
         <TextBox label="お願い" value={values.ask} onChange={edit("ask")} />
         <LineBox label="返事の期限" value={values.due} error={errors.due} type={dueType} onChange={edit("due")} />
@@ -491,6 +502,8 @@ export function HandoverDialog({
 export interface DistributeDialogProps {
   open: boolean;
   to: string;
+  /** 配る相手が人のときの id（丸の人の色）。グループに配るときは渡さない */
+  toId?: string;
   toGroup?: boolean;
   reason: string;
   /** お願い（既定は空） */
@@ -514,6 +527,7 @@ export interface DistributeDialogProps {
 export function DistributeDialog({
   open,
   to,
+  toId,
   toGroup = false,
   reason,
   ask = "",
@@ -536,7 +550,12 @@ export function DistributeDialog({
     >
       <div className="k-dialog-stack">
         {notice ? <NoticeBox>{notice}</NoticeBox> : null}
-        <ToRow label={toGroup ? "配るグループ" : "配る相手"} value={to} onChange={onChangeTo} />
+        <ToRow
+          label={toGroup ? "配るグループ" : "配る相手"}
+          value={to}
+          toId={toGroup ? undefined : toId}
+          onChange={onChangeTo}
+        />
         <TextBox
           label="理由"
           required

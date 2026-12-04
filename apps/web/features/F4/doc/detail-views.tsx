@@ -3,12 +3,14 @@
 import { Bot, PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Callout, Dialog, Button, Select, TextArea } from "@/components/k";
+import { personTone } from "@/components/k/tone";
 import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { SpecsItem, type SpecLine } from "./views";
 import { TalkBody } from "./thread-views";
 import { Frame, KIND, ME, STAGE, TICKET } from "@/app/(dev)/dev/mock/f4/frame";
 import "@/features/F4/create-ticket/ticket-detail.css";
+import "@/features/F7/overview/tones.css";
 import "@/features/F4/create-ticket/create-ticket.css";
 import type { Theme } from "@/lib/theme";
 import "./doc.css";
@@ -74,7 +76,7 @@ export function ItemsPanel({
                 v={V(
                   "担当者",
                   <span className="k-detail-who">
-                    <span className="k-detail-avatar" aria-hidden="true">
+                    <span className="k-detail-avatar" aria-hidden="true" data-f7-tone={personTone(ME.id)}>
                       {ME.initial}
                     </span>
                     {ME.name}

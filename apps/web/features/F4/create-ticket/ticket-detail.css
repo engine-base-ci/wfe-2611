@@ -420,6 +420,11 @@
   font-size: var(--k-c-detail-avatar-text);
   font-weight: var(--k-c-detail-avatar-fw);
 }
+/* 人の丸の色（K-1486・D-128.189）：id があれば人の色の段（tones.css の data-f7-tone → --k-f7-tone） */
+.k-detail-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
+}
 .k-detail-panel .k62-runlog {
   font-size: var(--k-text-body-sm);
 }
