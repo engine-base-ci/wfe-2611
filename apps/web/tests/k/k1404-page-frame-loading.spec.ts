@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { WS_NAME, mockApi, openAt } from "./f10-kit";
 import { SALES, gate, items, mockList, ok, open as openList, rowsOf } from "./list-mock";
+import { expectDisabled, hydrated } from "../_lib/hydrated";
 
 const tabs = (page: Page) => page.getByRole("navigation", { name: "メンバーとゲスト", exact: true });
 const sub = (page: Page) => page.getByRole("complementary", { name: "ワークスペースの管理の中", exact: true });
@@ -46,16 +47,19 @@ async function holdMe(page: Page): Promise<(role?: string) => void> {
 }
 
 /** 読み込み中のメンバーの頁の形（絵と本番で比べる物） */
-const membersShape = async (page: Page) => ({
-  sub: await sub(page).locator(".k-inv-sub-trigger").innerText(),
-  tabs: await tabs(page).getByRole("link").allInnerTexts(),
-  h1: await page.locator("header.k-page-head h1").innerText(),
-  acts: await headActs(page).allInnerTexts(),
-  inviteDisabled: await page.getByRole("button", { name: "＋ 招く", exact: true }).isDisabled(),
-  boxes: await loadingBody(page).locator(".k-skel-box").count(),
-  rows: await loadingBody(page).locator(".k-skel-box .k-skel-row").count(),
-  subCount: await sub(page).locator(".k-inv-sub-count").count(),
-});
+const membersShape = async (page: Page) => {
+  await hydrated(page);
+  return {
+    sub: await sub(page).locator(".k-inv-sub-trigger").innerText(),
+    tabs: await tabs(page).getByRole("link").allInnerTexts(),
+    h1: await page.locator("header.k-page-head h1").innerText(),
+    acts: await headActs(page).allInnerTexts(),
+    inviteDisabled: await page.getByRole("button", { name: "＋ 招く", exact: true }).isDisabled(),
+    boxes: await loadingBody(page).locator(".k-skel-box").count(),
+    rows: await loadingBody(page).locator(".k-skel-box .k-skel-row").count(),
+    subCount: await sub(page).locator(".k-inv-sub-count").count(),
+  };
+};
 /** 読み込み中のチケットの一覧の形 */
 const ticketsShape = async (page: Page) => ({
   h1: await page.locator("header.k-page-head h1").innerText(),
@@ -101,16 +105,18 @@ test.describe("K-1404 メンバー", () => {
     await expect(headActs(page)).toHaveText(["＋ グループ", "並びを替える", "＋ 招く"]);
     const invite = page.getByRole("button", { name: "＋ 招く", exact: true });
     await expect(invite).toBeVisible();
-    await expect(invite).toBeDisabled();
-    await expect(page.getByRole("button", { name: "＋ グループ", exact: true })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "並びを替える", exact: true })).toBeDisabled();
+    await expectDisabled(invite);
+    await expectDisabled(page.getByRole("button", { name: "＋ グループ", exact: true }));
+    await expectDisabled(page.getByRole("button", { name: "並びを替える", exact: true }));
     await expect(page.getByRole("dialog")).toHaveCount(0);
     release();
     await expect(loadingBody(page)).toHaveCount(0);
     await expect(headActs(page)).toHaveText(["＋ グループ", "並びを替える", "＋ 招く"]);
   });
 
-  test("K1404-UI-003 幅 375・768・1440：メンバーの読み込み中も横溢れ 0（scrollWidth − clientWidth）", async ({ page }) => {
+  test("K1404-UI-003 幅 375・768・1440：メンバーの読み込み中も横溢れ 0（scrollWidth − clientWidth）", async ({
+    page,
+  }) => {
     const mk = await mockApi(page);
     mk.hold("members");
     for (const width of [375, 768, 1440]) {
