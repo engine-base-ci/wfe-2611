@@ -37,8 +37,19 @@
 .k-root .k-input:not(select):focus {
   outline: 0;
 }
-/* 誤りの出ている欄は外す（外さないと誤りの赤い縁が焦点とポインタで消える） */
-.k-input:not([data-invalid]):not([aria-invalid="true"]):focus,
+/* 書く欄の輪の幅は焦点の前から 0（焦点の前の既定 medium＝3px が焦点で 0 に替わると、焦点で輪の値が替わる・K1440-UI-001・006）。選び方は上の焦点の規則と同じ */
+.k-root
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not(
+        [type="file"]
+      ):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+    textarea,
+    [contenteditable="true"]
+  ),
+.k-root .k-input:not(select) {
+  outline: 0;
+}
+/* 焦点の間にポインタを置いても縁は焦点の前の線の色のまま（焦点だけでは縁に触らない・K1440-UI-006）。誤りの出ている欄は外す（赤い縁を消さない） */
 .k-input:not([data-invalid]):not([aria-invalid="true"]):focus:hover {
   border-color: var(--k-line-strong);
 }
