@@ -14,7 +14,8 @@ export interface DraftBody {
   assignee_member_id?: string | null;
   due_on?: string;
   start_on?: string;
-  priority?: "mid" | "high";
+  /** 優先度の段の key（会社の優先度のマスタ・K-1427。今のマスタに在るかは値を使う所で照らす） */
+  priority?: string;
   priority_reason?: string;
   parent_ticket_id?: string | null;
   /** 予定時間（時間の字のまま。作るとき分に直す） */
@@ -38,6 +39,8 @@ const isFieldValue = (v: unknown): v is DraftFieldValue =>
 const ID_KEYS = ["scope_id", "kind_id", "assignee_member_id", "parent_ticket_id"] as const;
 /** 文字の欄 */
 const TEXT_KEYS = ["title", "due_on", "start_on", "priority_reason", "estimate"] as const;
+/** 優先度の段の key の形（K-1422 の ticket_priorities.key） */
+const PRIORITY_KEY_RE = /^[a-z0-9-]{1,40}$/;
 
 function readBodyPart(v: unknown): DraftBody["body"] | undefined {
   if (!isObj(v) || !isDoc(v["doc"])) return undefined;
@@ -58,7 +61,7 @@ export function readDraftBody(raw: unknown): DraftBody {
     if (typeof v === "string" || v === null) out[k] = v;
   }
   for (const k of TEXT_KEYS) if (typeof raw[k] === "string") out[k] = raw[k];
-  if (raw["priority"] === "mid" || raw["priority"] === "high") out["priority"] = raw["priority"];
+  if (typeof raw["priority"] === "string" && PRIORITY_KEY_RE.test(raw["priority"])) out["priority"] = raw["priority"];
   const body = readBodyPart(raw["body"]);
   if (body) out["body"] = body;
   const fields = readFields(raw["fields"]);

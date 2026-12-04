@@ -37,6 +37,7 @@ import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./d
 import { SCOPES_KEY, readScopes, type ScopeRow } from "./ticket-shell";
 import { ShellFrame } from "./shell-host";
 import { usePanelTab } from "@/features/F6/scope";
+import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
 import {
   OPEN_AI_TAB_EVENT,
   TicketBandCopyProvider,
@@ -86,6 +87,8 @@ function DetailBody({
   // 見ている人の名前（AI と話す・AI のタブ）とグループ（パネルの分類）。外枠と同じ鍵で分け合う
   const who = useQuery({ queryKey: ["me"], queryFn: me, enabled: signedIn, ...ONCE });
   const scopes = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes("tickets"), enabled: signedIn, ...ONCE });
+  // 優先度のマスタ（右のパネルの段の顔・K-1427）も詳細と同時に読み始める（答えの後に口を作らない・K235-UI-003）
+  const priorities = useTicketPriorities("tickets");
   // 実行の一覧は道の id で引けるので、詳細の答えを待たずに詳細と同時に読む（段を 1 にする・K-235）
   const runs = useRuns(id, signedIn && isUuid(id));
   // 段 7 の口を詳細と同時に先読みする差し込み口（この葉では何もしない・K-392）。一覧の右の詳細はパネルを描かないので読まない
@@ -298,6 +301,7 @@ function DetailView({
               <DetailPanel
                 ticketId={id}
                 ticket={t}
+                priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
                 assignee={d.assignee?.display_name ?? null}
                 approver={d.approval?.approver_name ?? null}
                 scopes={scopes}

@@ -2,13 +2,25 @@
 // 項目の表（K-569・作る面の 2 列の表）。並びと部品は下絵 features/F4/doc/views.tsx の ItemsTable と同じ：
 //   用意してある 9 行（状態・担当者・優先度・節目・開始日・期限・予定時間・実績時間・親）→ 会社の項目（見出しで分けない）→ 全幅の確認項目。
 //   行ごとの差し込み口（slots）があれば中身をそれに替え、無ければ作る面の既定の中身を出す（K-442 が作る面に組む）。
-//   詳細の右のパネルは別の部品（K-1153 の ItemsPanel）
+//   詳細の右のパネルは別の部品（K-1153 の ItemsPanel）。
+//   優先度は会社の優先度のマスタの段（K-1427・D-150.62）：共通の選ぶ欄 KSelect（K-1435）で顔（K-1434 の Face）・既定は is_default の段・
+//   理由が必須の段で「<名前>にする理由」の欄。マスタを読み中・読めないときは押せない形（読めなければ「もう一度読む」）
 import type { ReactNode } from "react";
 import { Button, Callout, Select, TextField } from "@/components/k";
+import type { PriorityDir } from "@/components/k/chip";
+import { KSelect, type KOption } from "@/components/k/kselect";
+import type { Tone } from "@/components/k/tone";
 import { Pair } from "@/features/F4/doc/views";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { CustomRows } from "./custom-rows";
-import type { FieldValue, TicketField } from "./field-values";
+import {
+  priorityKeyOf,
+  reasonLabelOf,
+  reasonStageOf,
+  type FieldValue,
+  type PriorityChoice,
+  type TicketField,
+} from "./field-values";
 import type { FieldsState } from "./use-ticket-fields";
 
 /** 既定の行の値の鍵（values の中で会社の項目の id と並ぶ） */
@@ -37,15 +49,30 @@ export interface ItemsTableProps {
   /** 会社の項目の読みの状態（読み中は行を出さない・読めなければ赤い箱と「読み直す」） */
   customState?: FieldsState;
   onRetry?: () => void;
+  /** 会社の優先度の段（口の答えの並びのまま・読めていなければ null） */
+  priorities?: readonly PriorityChoice[] | null;
+  /** 優先度のマスタの読みの状態（読み中・読めないときは選ぶ欄を押せない形） */
+  prioritiesState?: PriorityState;
+  onRetryPriorities?: () => void;
 }
+
+/** 優先度のマスタの読みの状態 */
+export type PriorityState = "loading" | "ok" | "error";
+
+/** 問い合わせの状態 → 優先度の欄の状態（読み直している間は読み中・前に読めた答えがあれば ok） */
+export const priorityStateOf = (q: { isSuccess: boolean; isFetching: boolean; isPending: boolean }): PriorityState =>
+  q.isSuccess ? "ok" : q.isFetching || q.isPending ? "loading" : "error";
+
+/** 段 → 選ぶ欄の 1 行（顔はマスタの色と印） */
+const optionOf = (p: PriorityChoice): KOption => ({
+  value: p.key,
+  label: p.name,
+  look: { kind: "priority", key: p.key, name: p.name, tone: p.color_key as Tone, dir: p.dir as PriorityDir },
+});
 
 const STAGES = [
   { value: "todo", label: "未着手" },
   { value: "doing", label: "作業中" },
-];
-const PRIORITIES = [
-  { value: "mid", label: "中" },
-  { value: "high", label: "高" },
 ];
 const SPECS_EMPTY = "確認項目はまだありません。足すと、終わったときに機械と人が確かめます";
 const text = (v: FieldValue | undefined): string =>
@@ -61,9 +88,14 @@ export function ItemsTable({
   me = null,
   customState = "ok",
   onRetry,
+  priorities = null,
+  prioritiesState = "ok",
+  onRetryPriorities,
 }: ItemsTableProps) {
   const assignee = typeof values.assignee === "string" ? values.assignee : me;
-  const priority = values.priority === "high" ? "high" : "mid";
+  const rows = prioritiesState === "ok" ? priorities : null;
+  const priority = priorityKeyOf(values.priority, rows);
+  const reason = reasonStageOf(priority, rows);
   return (
     <div className="k-f4d-grid" role="group" aria-label="項目" aria-busy={customState === "loading"}>
       <Pair name="状態">
@@ -88,19 +120,31 @@ export function ItemsTable({
       </Pair>
       <Pair name="優先度">
         {slots.priority ?? (
-          <Select
-            label="優先度"
-            name="c_priority"
-            value={priority}
-            options={PRIORITIES}
-            onValueChange={(v) => onChange("priority", v ?? "mid")}
-          />
+          <>
+            <KSelect
+              label="優先度"
+              name="c_priority"
+              value={priority}
+              options={(rows ?? []).map(optionOf)}
+              disabled={prioritiesState !== "ok"}
+              error={errors.priority ?? null}
+              onChange={(v) => onChange("priority", v ?? priority)}
+            />
+            {prioritiesState === "error" ? (
+              <Callout tone="danger">
+                優先度を読めませんでした
+                <Button variant="outlined" size="sm" type="button" onClick={onRetryPriorities}>
+                  もう一度読む
+                </Button>
+              </Callout>
+            ) : null}
+          </>
         )}
       </Pair>
-      {!slots.priority && priority === "high" ? (
-        <Pair name="高にする理由" required>
+      {!slots.priority && reason ? (
+        <Pair name={reasonLabelOf(reason)} required>
           <TextField
-            label="高にする理由"
+            label={reasonLabelOf(reason)}
             name="c_priority_reason"
             required
             value={text(values.priority_reason)}
@@ -177,10 +221,14 @@ export function ItemsTable({
   );
 }
 
-/** 表の行の名前の並び（誤りの最初の欄にキーボードの場所を移すため・既定の行と会社の項目） */
-export const rowNameOf = (fields: readonly TicketField[], key: string): string | null =>
+/** 表の行の名前の並び（誤りの最初の欄にキーボードの場所を移すため・既定の行と会社の項目）。reasonRow は今の理由の欄の名前 */
+export const rowNameOf = (
+  fields: readonly TicketField[],
+  key: string,
+  reasonRow: string | null = null,
+): string | null =>
   key === "priority_reason"
-    ? "高にする理由"
+    ? reasonRow
     : key === "estimate"
       ? "予定時間"
       : (fields.find((f) => f.id === key)?.name ?? null);

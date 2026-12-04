@@ -16,6 +16,7 @@ import { me } from "@/lib/auth/ext";
 import { TicketListPage } from "../ticket-list/list-page";
 import type { ListView } from "../ticket-list/use-ticket-list";
 import { TICKET_KINDS_KEY } from "../items/use-ticket-fields";
+import { PRIORITIES_KEY } from "@/features/F9/settings/use-priorities";
 import { CreateHead } from "./create-head";
 import { CreateTicket, seedParent, type Choices, type CreateSeed, type KindChoice } from "./create-ticket";
 import { readDraftList } from "./draft";
@@ -29,6 +30,18 @@ const settle = <T,>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false
     (error: unknown) => ({ ok: false as const, error }),
   );
 
+/** 優先度のマスタを読む（K-1426 の useTicketPriorities と同じ口・同じ答えの形。作る面の入口で先に読み始める・K-1427） */
+async function readPriorities(): Promise<unknown[]> {
+  let r;
+  try {
+    r = await call("listTicketPriorities", { screenId: "tickets" });
+  } catch {
+    throw Object.assign(new Error("network"), { result: null });
+  }
+  if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
+  return (r.data ?? []) as unknown as unknown[];
+}
+
 type Load =
   { state: "loading" } | { state: "error"; code: string } | { state: "ok"; choices: Choices; writable: boolean };
 
@@ -36,11 +49,15 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   // 最初の読み込みの口は全部同時に呼ぶ（前の答えを待たない・K-235）：本人（外枠と同じ鍵 ["me"]・口を 2 回呼ばない）・
   //   グループ（外枠と同じ問い合わせ・K-138）・種別・人・書きかけの一覧（本人が分かる前に呼んでおき、作る面が続きを選ぶ）
   const drafts = readDraftList();
+  // 優先度のマスタ（K-1427）：失敗したキャッシュを欄が自分から読み直さない（読み直すのは「もう一度読む」を押したときだけ）
+  qc.setQueryDefaults(PRIORITIES_KEY, { retry: false, retryOnMount: false, refetchOnMount: false });
   const [who, scopes, kinds, members] = await Promise.all([
     settle(qc.fetchQuery({ queryKey: ["me"], queryFn: me, ...ONCE })),
     settle(fetchScopes(qc, "tickets")),
     call("listTicketKinds", { screenId: "tickets" }),
     call("listMembers", { query: { limit: 200 }, screenId: "tickets" }),
+    // 優先度の失敗で作る面ごと止めない（prefetchQuery は投げない・欄ごとの読めない形にする）
+    qc.prefetchQuery({ queryKey: PRIORITIES_KEY, queryFn: readPriorities, retry: false, staleTime: Infinity }),
   ]);
   // 本人と本人の会社（下書きの写しの鍵・H1）。分からないうちは作る面を出さない（写しを読まない・書かない）
   if (!who.ok) {
