@@ -1,5 +1,9 @@
 /* 検索条件の帯（filter-bar.tsx・v1.0.4 K-1446）。枠は今の .k-list-search。値は正本のトークン（components の list-search-chip・filter-*）と色の段だけ。
    読み込み中の薄さは共通の印 [data-stale]（components/k/k.css・K-1398）に任せ、ここでは持たない */
+/* 帯の器の印（試験 band-kit.ts の的）。箱は同じ要素の .k-list-search のまま（同じ display を置くだけ） */
+.k-filter-bar {
+  display: flex;
+}
 .k-filter-stages {
   display: flex;
   flex-wrap: wrap;
