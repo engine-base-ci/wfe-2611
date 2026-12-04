@@ -10,7 +10,18 @@
 import Link from "next/link";
 import type { ReactNode, SyntheticEvent } from "react";
 import { ClipboardList, Settings, SlidersHorizontal, Users, X, type LucideIcon } from "lucide-react";
-import { Badge, Button, Callout, Dialog, Menu, MenuItem, MenuPopup, MenuTrigger, NoticeBox } from "@/components/k";
+import {
+  Badge,
+  Button,
+  Callout,
+  Dialog,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+  NoticeBox,
+  SkelBar,
+} from "@/components/k";
 import "@/components/k/me-sub.css";
 import { routeOf } from "@/components/k/route-of";
 import { BUILT_ROUTES } from "@/lib/built-routes";
@@ -24,16 +35,19 @@ import "./invite.css";
 const inert = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
 
 // ---------------------------------------------------------------- ワークスペースの管理の頭と第 2 ナビ
-/** ワークスペースの管理の頭（キャンバス WsPeople の上の帯：会社の印・名前・あなたの役割） */
-export function WsHead({ name, initial }: { name: string; initial: string }) {
+/** ワークスペースの管理の頭（キャンバス WsPeople の上の帯：会社の印・名前・あなたの役割）。
+ *  会社名がまだ分からない読み込み中は名前の所を棒。known＝false（役がまだ分からない）は「あなたは管理者」を付けない（K-1404・R13） */
+export function WsHead({ name, initial, known = true }: { name: string; initial: string; known?: boolean }) {
   return (
     <div className="k-inv-ws">
       <span className="k-inv-ws-mark" aria-hidden="true">
         {initial}
       </span>
       <div className="k-inv-ws-main">
-        <p className="k-inv-ws-name">{name}</p>
-        <p className="k-inv-sub">ワークスペースの管理 ・ あなたは管理者（権限のある人だけに出る）</p>
+        <p className="k-inv-ws-name">{name || <SkelBar w="short" />}</p>
+        <p className="k-inv-sub">
+          {known ? "ワークスペースの管理 ・ あなたは管理者（権限のある人だけに出る）" : "ワークスペースの管理"}
+        </p>
       </div>
     </div>
   );

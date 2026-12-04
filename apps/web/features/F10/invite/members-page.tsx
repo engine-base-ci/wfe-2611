@@ -20,7 +20,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import type { Ops } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Band, Callout, Confirm, Loading, NoAccess, useNotify } from "@/components/k";
+import { Band, Callout, Confirm, Loading, LoadingBody, NoAccess, useNotify } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
@@ -67,8 +67,8 @@ const GUEST_GROUP_GONE = () => msgOr("E-GST-001", "このゲストのグルー�
 const GUEST_GROUP_DUP = () => msgOr("E-GST-002", "同じ名前のゲストのグループがあります。別の名前にしてください");
 const INBOX_GONE = () => msgOr("E-GST-003", "このグループは見つかりません");
 const CREATE_FORBIDDEN = "ゲストのグループを作る権限がありません";
-const GUEST_TITLE = "ゲスト";
-const GUEST_SUB =
+export const GUEST_TITLE = "ゲスト";
+export const GUEST_SUB =
   "ゲストのグループごとに並ぶ。グループのゲストは誰でも依頼を出せ、グループの依頼と見せたチケットをグループ全員が見る（チケットは直せない）";
 const created = (name: string): string => `ゲストのグループ「${name}」を作りました`;
 const newKey = (): string =>
@@ -183,17 +183,37 @@ const withCompany = (f: InviteValues, company: string, companyId?: string, inbox
   ...(inbox ? { inbox } : {}),
 });
 
-/** メンバー／ゲストのタブ（URL を状態にする。押しても読み直さない） */
-function Tabs({ guest, members, guests }: { guest: boolean; members: number; guests: number }) {
+/** メンバー／ゲストのタブ（URL を状態にする。押しても読み直さない）。数がまだ分からない読み込み中は数を出さない（R13・K-1404） */
+export function Tabs({ guest, members, guests }: { guest: boolean; members?: number; guests?: number }) {
   return (
     <nav className="k-inv-tabs" aria-label="メンバーとゲスト">
       <Link className="k-inv-tab" href="/members" scroll={false} aria-current={guest ? undefined : "page"}>
-        {`メンバー ${members}`}
+        {members === undefined ? "メンバー" : `メンバー ${members}`}
       </Link>
       <Link className="k-inv-tab" href="/members?tab=guests" scroll={false} aria-current={guest ? "page" : undefined}>
-        {`ゲスト ${guests}`}
+        {guests === undefined ? "ゲスト" : `ゲスト ${guests}`}
       </Link>
     </nav>
+  );
+}
+
+/** 読み込み中の形（R13・K-1404）：会社の帯・見出し・頭のボタン（どれも押せない）・タブ（数なし）は出したまま、並びの所だけ表の形の棒。
+ *  known＝false（役がまだ分からない）は「あなたは管理者」と第 2 ナビを出さない。会社名が空なら名前の所は棒 */
+function MembersLoading({ company, known, guestTab }: { company: string; known: boolean; guestTab: boolean }) {
+  const tabs = <Tabs guest={guestTab} />;
+  const body = <LoadingBody shape="table" />;
+  return (
+    <>
+      <WsHead name={company} initial={company.slice(0, 1)} known={known} />
+      <div className="k-me-wrap">
+        {known ? <WsSub /> : null}
+        {guestTab ? (
+          <GuestsBody groups={[]} guest title={GUEST_TITLE} sub={GUEST_SUB} tabs={tabs} inviteDisabled content={body} />
+        ) : (
+          <MembersBody groups={[]} open={[]} tabs={tabs} inviteDisabled content={body} />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -204,13 +224,15 @@ const GUEST_GATE = <RequireRole screen="members">{null}</RequireRole>;
 export function MembersPage() {
   const router = useRouter();
   const { roles, isGuest } = useMyRoles();
+  const guestTab = useSearchParams().get("tab") === "guests";
   // ゲスト（requester）は社内の外枠に入れず「いまの権限では開けません」と戻る先 /portal（K-877・RequireRole の形）
   // 外枠なしを頁が NoShell で伝える（ShellHost は役を見ない・K-1341）。RequireRole の <main> が 1 つだけになる
   if (isGuest) return <NoShell>{GUEST_GATE}</NoShell>;
   if (roles === undefined)
     return (
       <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
-        <Loading />
+        {/* 役が分からない間：会社名は棒・役の項目は出さない（K138-SH-021）・メンバーの口は呼ばない */}
+        <MembersLoading company="" known={false} guestTab={guestTab} />
       </ShellFrame>
     );
   if (!roles.some((r) => CAN_SEE.includes(r)))
@@ -584,7 +606,7 @@ function MembersScreen() {
   return (
     <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
       {members.isPending || who.isPending ? (
-        <Loading />
+        <MembersLoading company={company} known guestTab={guestTab} />
       ) : (
         <>
           <WsHead name={company} initial={company.slice(0, 1)} />

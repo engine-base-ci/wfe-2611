@@ -16,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isUuid } from "@kaname/contracts";
-import { ErrorState, Loading } from "@/components/k";
+import { ErrorState, Loading, SkelBar } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
 import { getToken } from "@/lib/api/client";
@@ -168,7 +168,14 @@ function ListHead({ view, scope }: { view: ListView; scope: ScopeState }) {
             {code}
           </span>
         ) : null}
-        <h1 id="tickets-title">{group ? group.name : "チケット"}</h1>
+        {scope.state === "pending" ? (
+          // グループの答えを待つ間は名前の所を棒（「チケット」と出して後で「営業」に替えない・R13・K-1404）
+          <h1 id="tickets-title" aria-label="読み込んでいます">
+            <SkelBar w="short" />
+          </h1>
+        ) : (
+          <h1 id="tickets-title">{group ? group.name : "チケット"}</h1>
+        )}
         {group ? (
           <span className="k-list-dim">（{code}）</span>
         ) : scope.state === "none" ? (
@@ -233,13 +240,13 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
   if (mine && list.state !== "ok")
     return (
       <div className="k-list-body">
-        {list.state === "loading" ? <Loading /> : <ErrorState code={list.code} acts={[data.reload]} />}
+        {list.state === "loading" ? <Loading shape="table" /> : <ErrorState code={list.code} acts={[data.reload]} />}
       </div>
     );
   // 一覧・グループの一覧は、読み込み中・失敗の間も言葉の欄を出したまま（打った字を残す・K252-UI-021）
   const content =
     list.state === "loading" ? (
-      <Loading />
+      <Loading shape="table" />
     ) : list.state === "error" ? (
       <ErrorState code={list.code} acts={[data.reload]} />
     ) : (
@@ -379,9 +386,19 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
             <ErrorState code={group.code} acts={[group.retry]} />
           </div>
         ) : group.state === "pending" ? (
-          <div className="k-list-body">
-            <Loading />
-          </div>
+          // 一覧はグループの答えを待つ間も言葉の欄と表の形の棒（R13）。見え方のタブ（概要・カレンダー・ガント）は答えの後に替わるので既定の棒だけ
+          isViewTab(listView) ? (
+            <div className="k-list-body">
+              <Loading />
+            </div>
+          ) : (
+            <div className="k-list-body">
+              <section className="k-list-main" aria-labelledby="tickets-title">
+                <ListSearch onQuery={onQuery} extra={extra} onExtra={setExtra} />
+                <Loading shape="table" />
+              </section>
+            </div>
+          )
         ) : listView === "overview" ? (
           <F7.OverviewSlot scopeId={scopeId} />
         ) : listView === "calendar" ? (
