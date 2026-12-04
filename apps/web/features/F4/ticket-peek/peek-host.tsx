@@ -58,7 +58,7 @@ export function TicketPeekHost({ peek, reload }: TicketPeekHostProps) {
         label={label}
         onExpand={peek.expand}
         {...(liveId !== null
-          ? { pageHref: `/tickets/${encodeURIComponent(liveId)}`, more: <span className="k-peek-more" ref={setMoreAt} /> }
+          ? { pageHref: `/tickets/${encodeURIComponent(liveId)}`, more: <span ref={setMoreAt} /> }
           : {})}
       >
         <PeekBody lookup={lookup} moreAt={live ? moreAt : null} />
