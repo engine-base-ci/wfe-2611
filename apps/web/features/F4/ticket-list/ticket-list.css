@@ -636,42 +636,6 @@ button.k-list-tool:hover {
   width: auto;
   max-width: var(--k-c-list-side-main-max-width);
 }
-/* ---- Main の右の列の箱 ---- */
-.k-list-box {
-  background: var(--k-c-list-box-bg);
-  border: var(--k-c-list-box-border);
-  border-radius: var(--k-c-list-box-radius);
-}
-.k-list-box-title {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: var(--k-c-list-box-title-pad);
-  border-bottom: var(--k-c-list-box-title-border-bottom);
-  font-size: var(--k-c-list-box-title-text);
-  font-weight: var(--k-c-list-box-title-fw);
-  line-height: var(--k-c-list-box-title-lh);
-}
-.k-list-box-more {
-  margin-left: auto;
-  font-size: var(--k-text-body-sm);
-  font-weight: var(--k-fw-body);
-  color: var(--k-primary);
-}
-.k-list-box-row {
-  margin: 0;
-  padding: var(--k-c-list-box-row-pad);
-  border-bottom: var(--k-c-list-box-row-border-bottom);
-}
-.k-list-box-row:last-child {
-  border-bottom: 0;
-}
-.k-list-box-row .k-list-dim {
-  font-size: var(--k-text-body-sm);
-}
-.k-list-box-link {
-  font-weight: var(--k-c-list-th-fw);
-}
 
 /* ---- 一覧（全部）・グループの一覧（K-252・キャンバス List） ---- */
 /* グループの一覧の見出しの頭の札（地は左のメニューの札と同じグループの色） */
