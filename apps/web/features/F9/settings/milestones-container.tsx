@@ -54,6 +54,8 @@ const EMPTY: MilestoneDraft = { name: "", due: "", description: "" };
 const msgOf = (code: string): string => CATALOG[code]?.message ?? "";
 const failureText = (err: CallErr | null): string => msgOf(failureCode(err));
 const todayJst = (): string => new Date(Date.now() + JST_MS).toISOString().slice(0, 10);
+/** 節目の並べ替えはどこへでも動かせる */
+const anyWhere = (to: number, size: number): boolean => to >= 0 && to < size;
 const usedOf = (err: CallErr | null): number | undefined => {
   const n = (err?.body["detail"] as { ticket_count?: unknown } | undefined)?.ticket_count;
   return typeof n === "number" ? n : undefined;
@@ -105,16 +107,26 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
   const [delBusy, setDelBusy] = useState(false);
   const deleting = useRef(false);
 
+  const [gripBusy, setGripBusy] = useState(false);
+  const ordering = useRef(false);
+
+  // ---------------------------------------------------------------- 並べ替え
+  const runReorder = async (id: string, toIndex: number) => {
+    const all = moveRow(ids, ids, id, toIndex);
+    if (!all || ordering.current) return;
+    ordering.current = true;
+    setGripBusy(true);
+    setBand(undefined);
+    const r = await reorder(all);
+    ordering.current = false;
+    setGripBusy(false);
+    if (!r.ok) setBand(failureText(r.err));
+  };
   const grip = useGripOrder({
     ids,
-    canMove: () => true,
-    onDrop: async (id: string, toIndex: number) => {
-      const all = moveRow(ids, ids, id, toIndex);
-      if (!all) return;
-      setBand(undefined);
-      const r = await reorder(all);
-      if (!r.ok) setBand(failureText(r.err));
-    },
+    canMove: anyWhere,
+    onDrop: (id, toIndex) => void runReorder(id, toIndex),
+    busy: gripBusy,
   });
 
   const forbidden = list.error?.result?.status === 403;
@@ -285,10 +297,19 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
     },
     onAdd: openAdd,
     full: rows.length >= MILESTONE_LIMIT,
-    grip,
+    grip: {
+      grabbed: grip.grabbed,
+      gripBusy,
+      onGrab: grip.onGrab,
+      onMove: grip.onMove,
+      onDrop: grip.onDrop,
+      onRelease: grip.onRelease,
+      onDragStart: grip.onDragStart,
+      onDropOn: grip.onDropOn,
+    },
   };
 
-  const shown = grip.order.map((id) => rows.find((r) => r.id === id)).filter((r) => r !== undefined);
+  const shown = (grip.order ?? ids).map((id) => rows.find((r) => r.id === id)).filter((r) => r !== undefined);
   const panel = (
     <MilestonesPanel
       rows={shown.length === rows.length ? shown : rows}

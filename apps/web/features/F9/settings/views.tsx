@@ -16,7 +16,7 @@ import {
   typeKey,
   type FieldOption,
 } from "./fields-shape";
-import { dropProps, gripProps, type GripLive } from "./grip-props";
+import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 import "./settings.css";
 
 const noop = (): void => undefined;

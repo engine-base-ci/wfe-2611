@@ -24,7 +24,7 @@ import {
   type MilestoneProblems,
   type MilestoneRow,
 } from "./milestones-shape";
-import { dropProps, gripProps, type GripLive } from "./grip-props";
+import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 
 const DESC_PLACEHOLDER = "例：この日までに 12 月分の請求をすべて送る";
 const LIMIT_TITLE = "節目は 200 までです";
