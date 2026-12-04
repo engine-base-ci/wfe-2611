@@ -341,6 +341,10 @@
     "test_post_tickets_conflict_8": {
      "file": "apps/api/test/features/F4/ticket-duplicate-children.test.ts",
      "mark": "K438-API-015"
+    },
+    "test_post_tickets_conflict_11": {
+     "file": "apps/api/test/features/F4/create-stage.test.ts",
+     "mark": "K1488-API-004"
     }
    }
   },

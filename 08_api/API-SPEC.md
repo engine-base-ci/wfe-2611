@@ -1,4 +1,4 @@
-# Kaname API 設計書 v1.0（2026-11-28 凍結）
+# Kaname API 設計書 v1.0（2026-12-04 凍結）
 
 > 信頼源は `08_api/endpoints.json` と `openapi.yaml`（05_flow/build_api.py が機械生成）。
 
@@ -297,7 +297,7 @@
 | EP-282 | DELETE | `/api/v1/ticket_stages/:id` | 削除（ticket_stages）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 429 403 403 503 |
 | EP-283 | POST | `/api/v1/ticket_stages/order` | 作成・実行（ticket_stages）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
 | EP-284 | GET | `/api/v1/tickets` | 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて | A113 A58 A99 | 1 | member |  | 401 403 422 409 429 403 403 503 |
-| EP-285 | POST | `/api/v1/tickets` | 作成・実行（tickets）— 過去のチケットを複製して作る／見本のチケ | A129 A98 A99 | 1 | member | C2 | 401 403 409 422 404 409 409 409 409 409 409 404 409 413 429 403 403 503 |
+| EP-285 | POST | `/api/v1/tickets` | 作成・実行（tickets）— 過去のチケットを複製して作る／見本のチケ | A129 A98 A99 | 1 | member | C2 | 401 403 409 422 404 409 409 409 409 409 409 404 409 409 413 429 403 403 503 |
 | EP-286 | GET | `/api/v1/tickets/:id` | 取得（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member |  | 401 403 404 422 429 403 403 503 |
 | EP-287 | PATCH | `/api/v1/tickets/:id` | 更新（tickets）— 振り分ける（責任者・期限・分類・親）。AI と | A103 A113 A115 A17 | 1 | member | C2 | 401 403 404 422 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 422 422 422 503 503 413 429 403 403 503 |
 | EP-288 | DELETE | `/api/v1/tickets/:id` | 削除（tickets）— チケットを消す・アーカイブする（子孫の扱いを決 | A116 | 1 | member | C2 | 401 403 404 422 409 503 429 403 403 503 |
@@ -355,7 +355,17 @@
 
 ## 4. 逆カバレッジ（フィールド → 画面）
 
-- 検査したフィールド 1197 ／ 内部専用 336 ／ どの画面にも出ない 0
+- 検査したフィールド 1210 ／ 内部専用 338 ／ どの画面にも出ない 10
+  - ★ ticket_priorities.key
+  - ★ ticket_priorities.name
+  - ★ ticket_priorities.color_key
+  - ★ ticket_priorities.dir
+  - ★ ticket_priorities.reason_required
+  - ★ ticket_priorities.position
+  - ★ ticket_milestones.name
+  - ★ ticket_milestones.due_on
+  - ★ ticket_milestones.description
+  - ★ ticket_milestones.position
 
 ## 5. 共通仕様
 
@@ -365,4 +375,4 @@
 
 ## 6. 変更履歴
 
-- v1.0 2026-11-28 凍結（endpoints 334）
+- v1.0 2026-12-04 凍結（endpoints 334）

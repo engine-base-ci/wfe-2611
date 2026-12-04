@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。512 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。513 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9146,6 +9146,25 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "mfa-setup",
       "state": "step-up-unread"
+    }
+  },
+  "E-CONF-040": {
+    "id": "E-CONF-040",
+    "cls": "conflict",
+    "message": "作るときは、この状態を選べません",
+    "action": "状態を選び直す",
+    "undo": false,
+    "severity": "medium",
+    "support_code": "CONF-040",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "create"
     }
   }
 };
