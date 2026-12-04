@@ -3,7 +3,7 @@
 #   この断片の行を K-473（QUERIES・LIST_DETAILS の sort・QUERY_RANGES の行）・K-474（META と meta）が直す。
 #   絞り込みの欄は apps/api/src/features/F4/ticket-list/query.ts の FILTERS（K-472：kind_id・stage_id・assignee_id・done／K-473：due_from・due_to・start_from・start_to・overdue・fire・parent・fields・due・delegated・approving と並び sort）。*_id は契約で uuid（入口が uuid でない値を口の前に断る）
 QUERIES = {
-    "listTickets": ["view", "q", "scope_id", "kind_id", "stage_id", "assignee_id", "done",
+    "listTickets": ["view", "q", "scope_id", "kind_id", "stage_id", "assignee_id", "kind_ids", "assignee_ids", "done",
                     "due", "delegated", "approving", "due_from", "due_to", "start_from", "start_to", "overdue", "fire", "parent", "fields"],
 }
 META = {
