@@ -2,9 +2,9 @@
 // ワークスペースの管理 › 記録（キャンバス WsLog）。記録は追記だけ（消せない・直せない）。値を受け取って描くだけ（口は呼ばない）。
 //   書き出し（持ち出し）は作らない（D-154.4）。記録を開けるのは管理者と、自分のグループの分を見るマネージャーだけ（D-154.2・.11）。
 //   「運営がしたこと」「消した」の行の「戻す」は後のフェーズなので、出すが押せない形（D-145.9）。キャンバスに無い状態の字は仮
-//   本番の画面（K-825）は任意の props（onTab・onSearch・searchLabel・filterNote・more・onRetry・emptyHint）を渡す。渡さない呼び方（下絵）は今の見た目のまま
-import { useEffect, useState } from "react";
-import { Button, Empty, ErrorState, PAGE_ERROR, SearchField } from "@/components/k";
+//   本番の画面（K-825）は任意の props（onTab・onSearch・searchLabel・filterNote・more・onRetry・emptyHint・stale）を渡す。渡さない呼び方（下絵）は今の見た目のまま
+//   ことばの欄は打ちながら絞る（K-1399・部品 useLiveQuery）。新しい答えを待つ間（stale）は前の記録・0 件の文・件数の字を出したまま薄くする（D-128.216）
+import { Button, Empty, ErrorState, LIVE_QUERY_WAIT_MS, PAGE_ERROR, SearchField, useLiveQuery } from "@/components/k";
 import "@/features/F10/invite/invite.css";
 import "./ws.css";
 
@@ -43,10 +43,12 @@ export interface LogPageProps {
   manager?: boolean;
   /** 札を押したとき（押した札をもう一度押すと null）。無ければ札は描くだけ */
   onTab?: (t: LogTab | null) => void;
-  /** ことばの欄で Enter を押したとき。無ければ欄は読むだけ */
+  /** ことばを打ち終わったとき（部品 useLiveQuery が渡す）。無ければ欄は読むだけ */
   onSearch?: (q: string) => void;
-  /** 探したときの件数の字（無ければ「N 件見つかりました」） */
+  /** 探したときの件数の字（無ければ「N 件見つかりました」。stale の間は渡ったときだけ出す） */
   searchLabel?: string;
+  /** 新しい答えを待つ間（前の答えを出したまま薄くする・印 data-stale と aria-busy） */
+  stale?: boolean;
   /** URL で 1 人（とチケット）に絞っている札と、外す関数 */
   filterNote?: { text: string; clearLabel: string; onClear: () => void };
   /** 続きを読む（無ければ出さない） */
@@ -64,26 +66,21 @@ const EMPTY_HINT = "ことばを変えるか、札をはずして探してみて
 const MORE_FAILED = "続きを読めませんでした。もう一度押してください";
 const noop = (): void => undefined;
 
-/** ことばの欄：onSearch があれば入力できる（Enter で送る・打つたびには送らない）。外から query が変われば欄も合わせる */
-function SearchBox({ query, onSearch }: { query: string; onSearch?: (q: string) => void }) {
-  const [text, setText] = useState(query);
-  useEffect(() => setText(query), [query]);
-  if (!onSearch) return <SearchField label={SEARCH_LABEL} placeholder={SEARCH_HINT} value={query} readOnly />;
-  return (
-    <SearchField
-      label={SEARCH_LABEL}
-      placeholder={SEARCH_HINT}
-      value={text}
-      maxLength={Q_MAX}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-        e.preventDefault();
-        onSearch(text);
-      }}
-    />
-  );
+/** 打ちながら絞る欄（打ち終わって待ってから渡す・変換中は渡さない・Enter はすぐ。外から query が変われば部品が欄を合わせる） */
+function LiveSearchBox({ query, onSearch }: { query: string; onSearch: (q: string) => void }) {
+  const live = useLiveQuery(onSearch, LIVE_QUERY_WAIT_MS, query);
+  return <SearchField label={SEARCH_LABEL} placeholder={SEARCH_HINT} maxLength={Q_MAX} {...live.input} />;
 }
+
+/** ことばの欄：onSearch があれば入力できる。無ければ読むだけ */
+function SearchBox({ query, onSearch }: { query: string; onSearch?: (q: string) => void }) {
+  if (!onSearch) return <SearchField label={SEARCH_LABEL} placeholder={SEARCH_HINT} value={query} readOnly />;
+  return <LiveSearchBox query={query} onSearch={onSearch} />;
+}
+
+/** 待つ間の印（偽なら属性ごと出さない。"false" の字で残すと [data-stale] が当たる） */
+const staleMark = (stale: boolean) =>
+  stale ? ({ "data-stale": "", "aria-busy": true } as const) : ({} as Record<string, never>);
 
 function Entry({ e }: { e: LogEntry }) {
   const sub = [e.reason ? `理由：${e.reason}` : null, e.device ?? null, e.stepUp ? "本人確認を取り直した" : null]
@@ -120,8 +117,12 @@ export function LogPage({
   more,
   onRetry,
   emptyHint,
+  stale = false,
 }: LogPageProps) {
   const searching = query !== "" || tab !== null || filterNote !== undefined;
+  // 待つ間は前の答えの件数の字（渡った searchLabel）だけ出す。今の字から新しい数に見える字を作らない
+  const count = stale ? searchLabel : searching ? (searchLabel ?? `${entries.length} 件見つかりました`) : undefined;
+  const empty = <Empty title="見つかりませんでした">{emptyHint ?? EMPTY_HINT}</Empty>;
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="log-title">
       <header className="k-page-head">
@@ -168,11 +169,19 @@ export function LogPage({
           ) : null}
         </>
       ) : status === "empty" ? (
-        <Empty title="見つかりませんでした">{emptyHint ?? EMPTY_HINT}</Empty>
+        stale ? (
+          <div {...staleMark(true)}>{empty}</div>
+        ) : (
+          empty
+        )
       ) : (
         <div className="k-inv-body">
-          {searching ? <p className="k-inv-sub">{searchLabel ?? `${entries.length} 件見つかりました`}</p> : null}
-          <ul className="k-f10w-entries">
+          {count !== undefined ? (
+            <p className="k-inv-sub" {...staleMark(stale)}>
+              {count}
+            </p>
+          ) : null}
+          <ul className="k-f10w-entries" {...staleMark(stale)}>
             {entries.map((e) => (
               <Entry key={e.id} e={e} />
             ))}
