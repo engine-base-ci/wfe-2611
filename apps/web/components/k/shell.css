@@ -435,10 +435,7 @@ button.k-ws-switch {
 .k-search[data-disabled] input {
   opacity: 1;
 }
-.k-search label:focus-within {
-  outline: 2px solid var(--k-primary);
-  outline-offset: 1px;
-}
+/* 頭の探す欄：焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
 .k-bell {
   position: relative;
   border-radius: var(--k-r-full);

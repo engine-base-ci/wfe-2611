@@ -6,10 +6,7 @@
   outline: none;
   overflow-wrap: anywhere;
 }
-.k-f4d-ed2 .k-f4d-editor:focus-within {
-  outline: var(--k-c-f4d-ring-border);
-  outline-offset: var(--k-c-f4d-ring-in-width);
-}
+/* 焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
 .k-f4d-pm > * + * {
   margin-top: var(--k-s-sm);
 }

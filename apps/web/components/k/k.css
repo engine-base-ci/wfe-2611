@@ -23,6 +23,29 @@
   outline: 2px solid var(--k-primary);
   outline-offset: 2px;
 }
+/* 書く欄は焦点で縁に色を付けない（v1.0.4 の要望 R2・D-128.193）。書いている場所は点滅する縦棒（カーソル）と、
+   項目名が濃い字になることで示す（キーボードで来た人にも同じ）。押す物（ボタン・四角・丸・字を打たない input・選ぶ欄・札）は
+   キーボードのときだけ上の輪のまま（:not で外す型は画面の試験の WRITE と同じ 10 個） */
+.k-root
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not(
+        [type="file"]
+      ):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+    textarea,
+    [contenteditable="true"]
+  ):focus-visible,
+.k-root .k-input:not(select):focus {
+  outline: 0;
+}
+/* 誤りの出ている欄は外す（外さないと誤りの赤い縁が焦点とポインタで消える） */
+.k-input:not([data-invalid]):not([aria-invalid="true"]):focus,
+.k-input:not([data-invalid]):not([aria-invalid="true"]):focus:hover {
+  border-color: var(--k-line-strong);
+}
+.k-field:focus-within > .k-label,
+.k-field:focus-within > .k-label-row > .k-label {
+  color: var(--k-on-surface);
+}
 /* クラスの無い見出しを本文（13px・400）に戻さない（K-217）。強さ 0 なので、クラスつきの決まり（.k-section h2 など）に必ず負ける。
    tailwind の土台（preflight）は @layer base の中で、ここは層の外なので勝つ。入口の枠（.k-auth）は外す（規約の文面の見出しを変えない） */
 :where(.k-root:not(.k-auth)) :where(h1, h2, h3) {
@@ -897,40 +920,6 @@ textarea.k-input {
   border: 1px solid var(--k-line);
   border-radius: var(--k-r-lg);
   box-sizing: border-box;
-}
-
-/* ---- 本文の道具の帯（K-226・正本 components.doc-toolbar・doc-tool・キャンバス TicketDetail・Create） ----
-   道具はどれもまだ使えない（押せない形・正本の使えない状態の薄さ）。最小の幅（doc-tool-min）は字の短い道具の幅（「見出し」などは字に合わせて広がる） */
-.k-doc-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-c-doc-toolbar-gap);
-  padding: var(--k-c-doc-toolbar-pad);
-  background: var(--k-c-doc-toolbar-bg);
-  border-bottom: var(--k-c-doc-toolbar-border-bottom);
-}
-.k-doc-tools button {
-  min-width: var(--k-c-doc-tool-min-width);
-  height: var(--k-c-doc-tool-height);
-  padding: var(--k-c-doc-tool-pad);
-  border: 0;
-  border-radius: var(--k-r-sm);
-  background: transparent;
-  color: var(--k-on-surface-variant);
-  font: inherit;
-  font-size: var(--k-text-body-sm);
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-.k-doc-tools button[aria-disabled="true"] {
-  opacity: var(--k-c-button-disabled-opacity);
-  cursor: not-allowed;
-}
-.k-doc-tools-note {
-  margin-left: auto;
-  font-size: var(--k-text-body-sm);
-  color: var(--k-on-surface-variant);
 }
 
 /* ---- 詳細の帯（正本 components.band-*・キャンバス TicketDetail の main article [role="status"]・K-227）。
