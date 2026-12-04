@@ -1,6 +1,6 @@
 // 検索条件の帯の URL の欄（純粋な関数・K-1446 が作る。K-1495 が節目 milestone_id を足す）。
 //   この葉（K-1495）の版は、節目に要る所（BAND_KEYS・cleanBand・carryBand と MILESTONE_KEY・keepMilestone）と、運んだ試験 k1446-band.test.ts が読む
-//   listOf・withList を K-1446 の md の名前どおりに持つ。K-1446 の版（stageOf・keepKnown ほか）と段の枝で合わせるときは両方を残す（K-1495.md「入れる順」）
+//   listOf・withList と、容れ物 FilterBand が読む keepKnown を K-1446 の版の名前どおりに持つ。K-1446 の版と段の枝で合わせるときは両方を残す（K-1495.md「入れる順」）
 import { isUuid } from "@kaname/contracts";
 
 type Extra = Readonly<Record<string, string>>;
@@ -68,6 +68,11 @@ export function listOf(extra: Extra, many: string, one: string): string[] {
 export function withList(extra: Extra, many: string, one: string, values: readonly string[]): Record<string, string> {
   const rest = Object.fromEntries(Object.entries(extra).filter(([k]) => k !== many && k !== one));
   return values.length ? { ...rest, [many]: values.join(",") } : rest;
+}
+
+/** マスタに在る key だけを、並びを保って返す */
+export function keepKnown(keys: readonly string[], master: readonly { key: string }[]): string[] {
+  return keys.filter((k) => master.some((m) => m.key === k));
 }
 
 /** 手で打った URL の形の外を、口に送る前に落とした新しい組（入口と同じ isUuid で確かめる） */
