@@ -589,11 +589,6 @@ button.k-list-tool:hover {
   font-size: var(--k-c-list-avatar-text);
   font-weight: var(--k-c-list-avatar-fw);
 }
-/* 人の色（K-1438・D-128.189）：担当者の id から personTone の段で塗る */
-.k-list-avatar[data-f7-tone] {
-  background: var(--k-f7-tone);
-  color: var(--k-on-primary);
-}
 .k-list-ai {
   gap: var(--k-c-list-ai-gap);
   font-weight: var(--k-c-list-ai-fw);
