@@ -17,6 +17,7 @@ import { sanitizePastedHtml } from "./sanitize-html";
 import { DocBarLive } from "./doc-bar-live";
 import { PasteMarkdown } from "./paste-markdown";
 import { LinkDialog } from "./link-dialog";
+import { BlockHandle } from "./block-handle";
 import { useLinkPopover } from "./bar/use-link-popover";
 import "../doc.css";
 import "../extra.css";
@@ -164,6 +165,8 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
           ) : null}
         </div>
         <EditorContent editor={editor} className="k-f4d-doc k-f4d-big" />
+        {/* 行の左の「＋」「⋮⋮」（K-1453）。置き場は本文の部品の箱（.k-f4d-ed2） */}
+        <BlockHandle editor={editor} />
         <p className="k-f4d-md-note">{MD_NOTE}</p>
         {pasteFailed > 0 ? (
           <p role="status" className="k-f4d-editnote">

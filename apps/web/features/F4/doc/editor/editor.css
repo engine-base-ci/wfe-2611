@@ -161,3 +161,46 @@
   color: var(--k-on-surface-variant);
   text-decoration: line-through;
 }
+
+/* ---- 行の左の「＋」「⋮⋮」（K-1453・正の絵 v104-notion-hover）：行の溝・乗せた段の淡い面・空の行の案内（トークンだけ） ---- */
+/* 本文の箱の左に溝（--k-ngutter は notion.css の根と 767 以下の細い溝）。印は溝に入り、本文の箱・頁の中に収まる */
+.k-f4d-ed2 .k-f4d-pm {
+  padding-left: var(--k-ngutter);
+}
+/* 乗せた段の面が塗られる段の素の規則：4 つの角を丸める（下絵の .k-nblock-body と同じ） */
+.k-f4d-pm > * {
+  border-radius: var(--k-r-md);
+}
+/* 乗せた段の淡い面（飾りの class・字の位置は変えない） */
+.k-f4d-pm > .k-f4d-hover {
+  background: var(--k-select);
+}
+/* DragHandle の箱（置き方は DragHandle が書く）と、狭い幅の⋮⋮（カーソルの段の左・縦は部品が書く） */
+.k-f4d-handle {
+  z-index: var(--k-c-notion-float-z);
+}
+.k-f4d-handle .k-f4d-handle-in {
+  position: static;
+  opacity: 1;
+}
+.k-f4d-ed2 .k-f4d-handle-narrow {
+  position: absolute;
+  left: 0;
+  opacity: 1;
+  z-index: var(--k-c-notion-float-z);
+}
+.k-f4d-grip {
+  cursor: grab;
+}
+.k-nblock-btn > svg {
+  width: var(--k-s-md);
+  height: var(--k-s-md);
+}
+/* 空の行の案内：薄い字・文書には入らない（data-placeholder と ::before だけ） */
+.k-f4d-pm .is-empty[data-placeholder]::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--k-neutral);
+  pointer-events: none;
+}
