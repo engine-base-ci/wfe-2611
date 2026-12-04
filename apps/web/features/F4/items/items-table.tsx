@@ -6,7 +6,7 @@
 //   優先度は会社の優先度のマスタの段（K-1427・D-150.62）：共通の選ぶ欄 KSelect（K-1435）で顔（K-1434 の Face）・既定は is_default の段・
 //   理由が必須の段で「<名前>にする理由」の欄。マスタを読み中・読めないときは押せない形（読めなければ「もう一度読む」）
 import { useState, type ReactNode } from "react";
-import { Button, Callout, KSelect, TextField, type KOption } from "@/components/k";
+import { Button, Callout, DateField, KSelect, TextField, type KOption } from "@/components/k";
 import type { PriorityDir } from "@/components/k/chip";
 import type { Tone } from "@/components/k/tone";
 import { Pair } from "@/features/F4/doc/views";
@@ -82,6 +82,8 @@ const optionOf = (p: PriorityChoice): KOption => ({
   label: p.name,
   look: { kind: "priority", key: p.key, name: p.name, tone: p.color_key as Tone, dir: p.dir as PriorityDir },
 });
+/** 今日（日本時間 YYYY-MM-DD・作る面の todayJst と同じ決め）。期限は今日より前を選べない */
+const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const SPECS_EMPTY = "確認項目はまだありません。足すと、終わったときに機械と人が確かめます";
 const text = (v: FieldValue | undefined): string =>
   typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
@@ -105,6 +107,10 @@ export function ItemsTable({
   const priority = priorityKeyOf(values.priority, rows);
   const reason = reasonStageOf(priority, rows);
   const [stage, setStage] = useState<string | null>("todo");
+  // 既定の期限は values に鍵が無い（前のまま）ので表の中で持つ。差し込み口の無い呼び手（段 5 の下絵）だけが使う
+  const [due, setDue] = useState<string | null>(null);
+  const start = text(values.start) || null;
+  const today = todayJst();
   return (
     <div className="k-f4d-grid" role="group" aria-label="項目" aria-busy={customState === "loading"}>
       <Pair name="状態">
@@ -175,17 +181,30 @@ export function ItemsTable({
       </Pair>
       <Pair name="開始日">
         {slots.start ?? (
-          <TextField
+          <DateField
             label="開始日"
             name="c_start"
-            type="date"
-            value={text(values.start)}
-            onChange={(e) => onChange("start", e.target.value)}
+            value={start}
+            today={today}
+            clearable
+            {...(due ? { other: { ymd: due, role: "due" as const } } : {})}
+            onChange={(ymd) => onChange("start", ymd ?? "")}
           />
         )}
       </Pair>
       <Pair name="期限" required>
-        {slots.due ?? <TextField label="期限" name="c_due" type="date" required defaultValue="" />}
+        {slots.due ?? (
+          <DateField
+            label="期限"
+            name="c_due"
+            required
+            value={due}
+            today={today}
+            min={today}
+            {...(start ? { other: { ymd: start, role: "start" as const } } : {})}
+            onChange={setDue}
+          />
+        )}
       </Pair>
       <Pair name="予定時間">
         {slots.estimate ?? (

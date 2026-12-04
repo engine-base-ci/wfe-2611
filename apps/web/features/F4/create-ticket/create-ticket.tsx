@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { useRouter, useSearchParams } from "next/navigation";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Badge, Button, Callout, ErrorState, KSelect, Loading, TextField, type KOption } from "@/components/k";
+import { Badge, Button, Callout, DateField, ErrorState, KSelect, Loading, TextField, type KOption } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { requestLeave } from "@/lib/leave-guard-state";
@@ -50,7 +50,7 @@ import {
 import { STAGE_NOT_CREATABLE, placeCreateError } from "./create-errors";
 import { monthDay, notCreatable, useCreateMilestones, useCreateStages } from "./create-masters";
 import { CreateHead } from "./create-head";
-import { DueSlot, LinksSlot, ParentSlot } from "./create-slots";
+import { LinksSlot, ParentSlot } from "./create-slots";
 import {
   clearOldCreateCopies,
   newDraftId,
@@ -795,26 +795,36 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                     </>
                   ),
                   start: (
-                    <TextField
+                    <DateField
+                      key={ready ? "ready" : "loading"}
                       label="開始日"
                       name="start_on"
-                      type="date"
-                      value={d.start_on ?? ""}
-                      onChange={(e) => {
+                      value={d.start_on || null}
+                      today={todayJst()}
+                      clearable
+                      {...(d.due_on ? { other: { ymd: d.due_on, role: "due" as const } } : {})}
+                      {...(errors["start_on"] ? { error: errors["start_on"] } : {})}
+                      onChange={(ymd) => {
                         clearError("start_on");
-                        set({ start_on: e.target.value });
+                        set({ start_on: ymd ?? "" });
                       }}
-                      error={errors["start_on"]}
                     />
                   ),
                   due: (
-                    <DueSlot
-                      value={d.due_on ?? ""}
-                      onChange={(v) => {
-                        clearError("due_on");
-                        set({ due_on: v });
-                      }}
+                    <DateField
+                      key={ready ? "ready" : "loading"}
+                      label="期限"
+                      name="due_on"
+                      required
+                      value={d.due_on || null}
+                      today={todayJst()}
+                      min={todayJst()}
+                      {...(d.start_on ? { other: { ymd: d.start_on, role: "start" as const } } : {})}
                       {...(errors["due_on"] ? { error: errors["due_on"] } : {})}
+                      onChange={(ymd) => {
+                        clearError("due_on");
+                        set({ due_on: ymd ?? "" });
+                      }}
                     />
                   ),
                   parent: <ParentSlot place="row" {...parentProps} />,
