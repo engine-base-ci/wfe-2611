@@ -22,6 +22,7 @@
 - apps/api/src/features/F9/knowledge/folder-create.ts, apps/api/src/features/F9/knowledge/folder-update.ts — わざと分ける：同じなのは ./folder-shape から取る名前の import の並びだけ
 - apps/web/components/ai/composer.tsx, apps/web/features/F5/queue-tools/queue-tools.tsx, apps/web/features/F7/search/search-slot.tsx — わざと分ける：同じなのは react から取る hook の名前の import の並び（useCallback〜useState）だけ
 - apps/web/features/F1/security/views.tsx, apps/web/features/F3/credentials/views.tsx — わざと分ける：同じなのは共通の部品 Confirm を同じ props（open・onOpenChange・onConfirm・busy）で呼ぶ並びだけ
+- apps/web/features/F4/doc/bar-tools.tsx, apps/web/features/F4/doc/notion/notion-parts.tsx — わざと分ける：同じなのは lucide-react から取る印の名前の import の並び（Heading1〜Table）だけ。道具の並びと名前は bar-tools.tsx の 1 か所、notion-parts.tsx は下絵の帯と小窓で同じ印を描くだけ
 
 ## 猶予（v1.0.2 の段で部品にまとめる葉が消す）
 
@@ -114,7 +115,6 @@
 - apps/web/features/F5/approve-complete/use-complete.ts, apps/web/features/F5/delegate/use-delegate.ts — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/checks/checks-section.tsx, apps/web/features/F5/more/checks.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/stop/stop-approval.tsx, apps/web/features/F5/stop/stop-run.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
-- apps/web/features/F4/create-ticket/detail-head.tsx, apps/web/features/F4/doc/detail-views.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F4/doc/create-views.tsx, apps/web/features/F4/doc/views.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/approve-complete/queue.tsx, apps/web/features/F5/history/history-sheet.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/approve-complete/return-dialog.tsx, apps/web/features/F5/more/dialogs.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
