@@ -73394,7 +73394,9 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "affects": [],
+   "affects": [
+    "@kaname/web"
+   ],
    "ci_wide": [
     "ci"
    ],
