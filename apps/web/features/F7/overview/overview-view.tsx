@@ -3,16 +3,15 @@
 //   口は getScopeOverview を 1 回だけ（一覧の口は呼ばない）。更新の種類の札は手元で絞る（口を呼び直さない）。書かない
 //   グループを選んでいないとき（K-1414・R7）：外枠の問い合わせ（SHELL_KEY・口を足さない）のグループを札で並べる。
 //     作れる役（外枠の答えの役が owner・admin）にだけ「グループを作る」（/members?add=group）。役が分からない・ops には出さない
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
-import { ONCE, SHELL_KEY, readShell, scopeTone } from "@/features/F4/create-ticket/ticket-shell";
-import { getToken } from "@/lib/api/client";
+import { scopeTone } from "@/features/F4/create-ticket/ticket-shell";
 import { feedDaysOf, filtersOf, statusOf, type FeedFilter } from "./overview-data";
 import { OverviewPanels } from "./panels";
 import { OverviewPickGroup } from "./pick-group";
 import { useScopeOverview } from "./use-scope-overview";
+import { useShellGroups } from "./use-shell-groups";
 
 /** グループを作れる役（メンバーの頁が見られる役と同じ R1・R2） */
 const CAN_CREATE: readonly string[] = ["owner", "admin"];
@@ -21,13 +20,7 @@ const overviewHref = (id: string): string => `/tickets?view=overview&scope=${id}
 
 /** グループを選んでいない形：外枠の答えのグループを札に・読めなければ失敗の箱・読んでいる間は読み込み中 */
 function PickGroup() {
-  const signedIn = typeof window !== "undefined" && Boolean(getToken());
-  const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: SHELL_KEY,
-    queryFn: () => readShell("tickets"),
-    enabled: signedIn,
-    ...ONCE,
-  });
+  const { data, isPending, isError, error, refetch } = useShellGroups();
   if (isError) {
     const r = (error as { result?: Parameters<typeof errorCodeOf>[0] }).result;
     const code = r ? errorCodeOf(r) : PAGE_ERROR.loadFailed;
