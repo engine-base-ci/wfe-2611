@@ -112,7 +112,7 @@ describe("節目を足す", () => {
     expect((await create(w, { ...ok, name: "並び付き", position: 1 })).status).toBe(422);
     expect((await create(w, { ...ok, name: "数付き", ticket_count: 1 })).status).toBe(422);
   });
-  it("K1491-API-004 同じ名前は 409 E-MIL-001（体に欄も details も無い）・消した節目の名前は使い回せる・別の会社の同じ名前は混ざらない", async () => {
+  it("K1491-API-004 同じ名前は 409 E-MIL-001（体に欄も details も無い）・前後に空白を付けた同じ名前も 409 E-MIL-001（503 でない）・消した節目の名前は使い回せる・別の会社の同じ名前は混ざらない", async () => {
     const w = await fresh();
     const id = await add(w, "12 月の締め");
     const r = await create(w, ok);
@@ -120,6 +120,9 @@ describe("節目を足す", () => {
     const b = await s.json(r);
     expect(b["code"]).toBe("E-MIL-001");
     expect(isFlat(b)).toBe(true);
+    const padded = await create(w, { ...ok, name: "　12 月の締め\t" });
+    expect(padded.status).toBe(409);
+    expect(await code(padded)).toBe("E-MIL-001");
     expect((await create(B, ok)).status).toBe(201);
     expect((await del(w, id)).status).toBe(200);
     expect((await create(w, ok)).status).toBe(201);
@@ -439,14 +442,16 @@ describe("守り・記録・失敗", () => {
     expect((await fn(w.admin, calls[0]![0], calls[0]![1])).error).toBeUndefined();
     expect((await list(w)).length).toBe(2);
   });
-  it("K1491-API-021 同時に書く（会社ごとの錠）：A を B へ・B を A へ移して消すを同時に流すと、片方は 200・もう片方は 409 E-MIL-005 か 404 で、チケットはどれも生きた節目を指す", async () => {
+  it("K1491-API-021 同時に書く（会社ごとの錠）：A を B へ・B を A へ移して消すを同時に流すと、片方は 200・もう片方は 409 E-MIL-005 で、チケットはどれも生きた節目を指す", async () => {
     const w = await fresh();
     const [a, b] = [await add(w, "一"), await add(w, "二")];
     const ta = await ticket(w, { milestone: a });
     const tb = await ticket(w, { milestone: b });
     const [r1, r2] = await Promise.all([del(w, a, `move_to=${b}`), del(w, b, `move_to=${a}`)]);
     expect([r1.status, r2.status].filter((x) => x === 200).length).toBe(1);
-    expect([r1.status, r2.status].every((x) => [200, 404, 409].includes(x))).toBe(true);
+    const loser = r1.status === 200 ? r2 : r1;
+    expect(loser.status).toBe(409);
+    expect(await code(loser)).toBe("E-MIL-005");
     const alive = await s.n(
       `select count(*) n from tickets t join ticket_milestones m on m.id = t.milestone_id
         where t.id = any($1::uuid[]) and m.deleted_at is null`,
