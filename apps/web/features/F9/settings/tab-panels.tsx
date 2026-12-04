@@ -3,11 +3,13 @@
 import type { ComponentType } from "react";
 import { FieldsContainer } from "./fields-container";
 import { KindsContainer, type SettingsPanelProps } from "./kinds-container";
+import { MilestonesContainer } from "./milestones-container";
 import type { SettingsTabKey } from "./settings-tabs";
 import { StagesContainer } from "./stages-container";
 
 export const TAB_PANELS: Partial<Record<SettingsTabKey, ComponentType<SettingsPanelProps>>> = {
   kinds: KindsContainer,
   stages: StagesContainer,
+  milestones: MilestonesContainer,
   fields: FieldsContainer,
 };
