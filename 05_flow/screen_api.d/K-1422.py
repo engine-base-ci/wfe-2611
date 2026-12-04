@@ -7,7 +7,7 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "listTicketPriorities": ("member", "会社のメンバー全員が読む（作る面・詳細の選ぶ欄と顔）。使っている数は ticket_priorities の edit を持つ人にだけ返す", False),
+    "listTicketPriorities": ("read", "会社のメンバー全員が読む（作る面・詳細の選ぶ欄と顔）。使っている数は ticket_priorities の edit を持つ人にだけ返す", False),
 }
 
 # 優先度の 1 段（鍵ちょうど 9）。is_default は key が mid の段だけ true（既定の段は中で固定・D-150.62）

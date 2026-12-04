@@ -109,6 +109,8 @@ export const TABLES = [
   "ticket_section_versions",
   "ticket_class_values",
   "handover_rules",
+  // 優先度のマスタ（K-1422・v1.0.4）。口は hooks が持つ。入口の一覧の sort の列名の確かめ（op.ts の hasColumn）が列を読めるように足す
+  "ticket_priorities",
   // チケットのまわり（K-4・0072）
   "test_specs",
   "checks",
