@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { PAGE_ERROR, errorText, useNotify } from "@/components/k";
 import { MEMBERS_KEY } from "@/features/F10/invite/use-members";
 import { call, type CallErr } from "@/lib/api/call";
+import { matchesSearch } from "@/lib/fold-for-search";
 import type { GroupFormErrors, GroupFormValues, GroupPerson, GroupTone } from "./group-dialogs";
 import { useLayers } from "./use-layers";
 
@@ -89,9 +90,9 @@ export function useGroupAdd({ people }: { people: readonly GroupPerson[] }) {
 
   const visibleLayers = layers.failed ? [] : layers.layers;
   const candidates = useMemo(() => {
-    const q = values.query.trim().replace(/\s+/g, "");
-    if (!q) return [];
-    return people.filter((p) => !memberIds.includes(p.id) && p.name.replace(/\s+/g, "").includes(q));
+    // 探す字が空白だけなら出さない。比べ方は探す字のそろえの部品 1 つ（全角半角・大小・空白・ハイフンの種類・長音・NFD・K-1408）
+    if (!values.query.trim()) return [];
+    return people.filter((p) => !memberIds.includes(p.id) && matchesSearch([p.name], values.query));
   }, [people, memberIds, values.query]);
 
   const reset = () => {
