@@ -385,9 +385,9 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
         ) : listView === "overview" ? (
           <F7.OverviewSlot scopeId={scopeId} />
         ) : listView === "calendar" ? (
-          <F7.CalendarSlot scopeId={scopeId} />
+          <F7.CalendarSlot scopeId={scopeId} onOpen={peek.open} />
         ) : listView === "gantt" ? (
-          <F7.GanttSlot scopeId={scopeId} />
+          <F7.GanttSlot scopeId={scopeId} onOpen={peek.open} />
         ) : (
           <ListBody
             view={listView}

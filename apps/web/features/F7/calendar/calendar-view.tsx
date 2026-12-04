@@ -4,8 +4,9 @@
 //   日を動かすのは 2 つの道：日の小窓の「日を動かす」（キーボード・スマホも同じ道）と、項目をつかんで日のセルへ落とす。どちらも同じ editor が開く。
 //   落とした時点では口に何も送らない（理由を入れて「動かす」を押すと送る）
 import { useMemo, useState } from "react";
-import { ErrorState, Loading, errorText, PAGE_ERROR } from "@/components/k";
+import { ErrorState, LoadingBody, errorText, PAGE_ERROR } from "@/components/k";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
+import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { useListNames } from "../saved/use-list-names";
 import { jstToday, monthOf, shiftMonth, type MonthView } from "../due/due-dates";
 import { KIND_TONE, STAGE_TONE } from "../overview/head";
@@ -19,6 +20,8 @@ import { useMoveDue } from "./use-move-due";
 
 export interface CalendarViewProps {
   scopeId: string | null;
+  /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412）。無ければ項目は href で移る */
+  onOpen?: (t: PeekTarget) => void;
 }
 
 const hrefOf = (r: ListItem) => `/tickets/${encodeURIComponent(r.id)}`;
@@ -53,7 +56,7 @@ function byDayOf(rows: readonly ListItem[], m: MonthView): Record<number, CalIte
   return out;
 }
 
-export function CalendarView({ scopeId }: CalendarViewProps) {
+export function CalendarView({ scopeId, onOpen }: CalendarViewProps) {
   const today = jstToday(new Date());
   const [month, setMonth] = useState<MonthView>(() => monthOf(today));
   // 一度格子を出したら、空になっても格子を出したまま（空の画面は最初に開いたときだけ。
@@ -114,6 +117,31 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
     move.open({ id: r.id, number: r.number, due: r.due_on }, to);
   };
 
+  // 項目を押したら、番号から読んだ行を引いて窓で開く。日の小窓から開くときは先に日の小窓を閉じる（小窓を 2 つ重ねない・K-1412）
+  const openItem = onOpen
+    ? (number: string) => {
+        const r = find(number);
+        if (!r) return;
+        closeDay();
+        onOpen({ id: r.id, number: r.number, title: r.title });
+      }
+    : undefined;
+
+  // 道具の帯の props（読み込み中も読み終わった後も同じ物を渡す・K-1406）
+  const tools = {
+    monthLabel: `${month.year}年 ${month.month}月`,
+    span: "月",
+    basis: "期限",
+    assignee: "すべて",
+    onPrev: () => go(shiftMonth(month, -1)),
+    onNext: () => go(shiftMonth(month, 1)),
+    onToday: () => go(monthOf(today)),
+    people,
+    assigneeId: assignee,
+    onAssignee: setAssignee,
+    ...(openItem ? { onOpenItem: openItem } : {}),
+  } as const;
+
   if (data.month.state === "error") {
     return (
       <div className="k-list-body">
@@ -122,11 +150,7 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
     );
   }
   if (data.month.state === "loading" || (!gridShown && monthRows.length === 0 && data.none.state === "loading")) {
-    return (
-      <div className="k-list-body">
-        <Loading />
-      </div>
-    );
+    return <CalendarGrid {...tools} cells={[]} content={<LoadingBody shape="table" />} />;
   }
   if (!gridShown && monthRows.length === 0 && data.none.state === "ok" && noneRows.length === 0) {
     return <ViewEmpty view="calendar" />;
@@ -147,20 +171,11 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
   return (
     <>
       <CalendarGrid
-        monthLabel={`${month.year}年 ${month.month}月`}
-        span="月"
-        basis="期限"
-        assignee="すべて"
+        {...tools}
         cells={cells}
         onOpenDay={(c) => openDay(ymdOfKey(c.key))}
-        onPrev={() => go(shiftMonth(month, -1))}
-        onNext={() => go(shiftMonth(month, 1))}
-        onToday={() => go(monthOf(today))}
         onDragItem={onDragItem}
         onDropOn={onDropOn}
-        people={people}
-        assigneeId={assignee}
-        onAssignee={setAssignee}
         tray={
           <NoDateTray
             variant="calendar"
@@ -181,6 +196,7 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
           onOpenChange={(o) => (o ? null : closeDay())}
           title={dayTitle(day)}
           items={items}
+          {...(openItem ? { onOpenItem: openItem } : {})}
           {...(d
             ? {
                 moving: {

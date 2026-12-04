@@ -4,7 +4,8 @@
 //   スマホ（767 以下）は口を読まず、部品の案内だけ（GanttChart を空の行で出し、部品の CSS が案内だけを見せる）。
 //   最初に開いたとき棒も期限なしも 0 件なら、チャートを出さず空の案内。棒の口が落ちたら E-PAGE-007 と「もう一度」
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ErrorState, Loading } from "@/components/k";
+import { ErrorState, LoadingBody } from "@/components/k";
+import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { call } from "@/lib/api/call";
 import { jstToday } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
@@ -97,7 +98,13 @@ interface HoldInfo {
   at: string | null;
 }
 
-export function GanttView({ scopeId }: { scopeId: string | null }) {
+export interface GanttViewProps {
+  scopeId: string | null;
+  /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412） */
+  onOpen?: (t: PeekTarget) => void;
+}
+
+export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const phone = usePhone();
   const today = jstToday(new Date());
   const [scale, setScale] = useState<GanttScale>("day");
@@ -190,6 +197,13 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
   );
 
   if (phone === null) return null;
+  const onScale = (s: GanttScale) => {
+    setScale(s);
+    setOffset(0);
+  };
+  const onPrev = () => setOffset((n) => n - 1);
+  const onNext = () => setOffset((n) => n + 1);
+  const onToday = () => setOffset(0);
   const chartProps = {
     scale,
     range: { start: localDate(range.from), end: localDate(range.to) },
@@ -199,6 +213,10 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
     people,
     noDateCount: data.none.rows.length,
     noDateMore: data.none.more,
+    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（棒の字の「番号 題名」「【親】題名」でなく）
+    ...(onOpen
+      ? { onOpen: (t: PeekTarget) => onOpen({ ...t, title: str(byId.get(t.id)?.["title"]) || t.title }) }
+      : {}),
   };
   if (phone) return <GanttChart {...chartProps} rows={[]} />;
   if (data.state === "error")
@@ -207,11 +225,19 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
         <ErrorState code={data.code} acts={[data.retry]} />
       </div>
     );
+  // 読み込み中も道具の帯を出したまま（押せない形は GanttChart が content のあいだ作る・K-1406）
   if (data.state === "loading" || data.none.state === "loading")
     return (
-      <div className="k-list-body">
-        <Loading />
-      </div>
+      <GanttChart
+        {...chartProps}
+        rows={[]}
+        content={<LoadingBody shape="table" />}
+        onScale={onScale}
+        onPrev={onPrev}
+        onNext={onNext}
+        onToday={onToday}
+        onAssignee={setAssignee}
+      />
     );
   if (!everHad.current)
     return (
@@ -249,13 +275,10 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
             }
           : {})}
         onMove={onMove}
-        onScale={(s) => {
-          setScale(s);
-          setOffset(0);
-        }}
-        onPrev={() => setOffset((n) => n - 1)}
-        onNext={() => setOffset((n) => n + 1)}
-        onToday={() => setOffset(0)}
+        onScale={onScale}
+        onPrev={onPrev}
+        onNext={onNext}
+        onToday={onToday}
         onAssignee={setAssignee}
         onNoDateToggle={() => setTrayOpen((o) => !o)}
         onNoDateEscape={() => {
