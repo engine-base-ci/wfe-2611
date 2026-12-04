@@ -24,7 +24,7 @@ const CONFLICT: Record<string, string> = {
 const NAME_MAX = 40;
 const DESCRIPTION_MAX = 500;
 /** 前後で落とす空白（半角・全角・タブ・改行）。DB の check と関数の btrim と同じ字 */
-const EDGE_SPACE = /^[ \t\r\n\f\v　]+|[ \t\r\n\f\v　]+$/g;
+const EDGE_SPACE = /^[ \t\r\n\f\v\u3000]+|[ \t\r\n\f\v\u3000]+$/g;
 const DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const len = (s: string): number => [...s].length;
