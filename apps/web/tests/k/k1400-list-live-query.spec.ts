@@ -1,7 +1,8 @@
 // K-1400「打つ欄の待ちを 1 つの数（LIVE_QUERY_WAIT_MS＝300）にそろえ、チケットの一覧の言葉の欄を部品 useLiveQuery に寄せる」の画面の試験（実 Chrome）。
 //   正の絵：/dev/mock/v104-loading/v104-list-live。口は list-mock.ts が網の手前で差し替える。行 ID は 11_tickets/K-1400.md の表と 1 対 1。
 //   時計は一覧が出た後に止め、時間は runFor だけで進める。「呼ばない」「1 回だけ」は、時計を止めたまま実時間で SETTLE_MS 待ってから
-//   1 回で比べる（時計は止まっているので待ちの setTimeout は進まず、もう始まった描きと要求だけが届く。poll の最初の読みで通さない）。
+//   比べる（時計は止まっているので待ちの setTimeout は進まず、もう始まった描きと要求だけが届く。待つ前の poll の最初の読みで通さない）。
+//   「呼ばない」は 1 回で空を見て、「1 回だけ」は送った q の並び全部を poll で見る（K-1379：記録の中身は poll で読む）。
 //   「薄くしない」は opacity が子に受け継がれないので、要素だけの opacity でなく「自分と祖先のどれにも [data-stale] が無い」で見る
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -52,11 +53,11 @@ test("K1400-UI-001 言葉の欄：299 ミリ秒では一覧の口を呼ばず、
   await box(page).pressSequentially("EG-102", { delay: 0 });
   await page.clock.runFor(299);
   await settle(page);
-  expect(m.listCalls.length, "300 ミリ秒の前には呼ばない").toBe(before);
+  expect(m.listCalls.slice(before), "300 ミリ秒の前には呼ばない").toEqual([]);
   await page.clock.runFor(1);
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(before);
   await settle(page);
-  expect(qsAfter(m, before), "300 ミリ秒で 1 回だけ").toEqual(["EG-102"]);
+  await expect.poll(() => qsAfter(m, before), { message: "300 ミリ秒で 1 回だけ" }).toEqual(["EG-102"]);
   await expect(rowsOf(page)).toHaveCount(1);
 });
 
@@ -69,7 +70,7 @@ test("K1400-UI-002 言葉の欄：日本語の変換中は呼ばない。確定�
   await box(page).pressSequentially("せいきゅう", { delay: 0 });
   await page.clock.runFor(1_000);
   await settle(page);
-  expect(m.listCalls.length, "変換中は呼ばない").toBe(before);
+  expect(m.listCalls.slice(before), "変換中は呼ばない").toEqual([]);
   await box(page).fill("請求");
   await box(page).evaluate((el) =>
     el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "請求" })),
@@ -77,7 +78,7 @@ test("K1400-UI-002 言葉の欄：日本語の変換中は呼ばない。確定�
   await page.clock.runFor(300);
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(before);
   await settle(page);
-  expect(qsAfter(m, before), "確定した字で 1 回だけ（変換中の字では呼ばない）").toEqual(["請求"]);
+  await expect.poll(() => qsAfter(m, before), { message: "確定した字で 1 回だけ（変換中の字では呼ばない）" }).toEqual(["請求"]);
 });
 
 test("K1400-UI-003 言葉の欄：Enter は待ちを飛ばしてすぐ 1 回。空にしたら待たずに q なしで 1 回", async ({ page }) => {
@@ -88,11 +89,11 @@ test("K1400-UI-003 言葉の欄：Enter は待ちを飛ばしてすぐ 1 回。�
   await box(page).press("Enter");
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(before);
   await settle(page);
-  expect(qsAfter(m, before), "Enter で時計を進めずに 1 回だけ").toEqual(["請求"]);
+  await expect.poll(() => qsAfter(m, before), { message: "Enter で時計を進めずに 1 回だけ" }).toEqual(["請求"]);
   await box(page).fill("");
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(before + 1);
   await settle(page);
-  expect(qsAfter(m, before), "空にしたら待たずに q なしで 1 回だけ").toEqual(["請求", ""]);
+  await expect.poll(() => qsAfter(m, before), { message: "空にしたら待たずに q なしで 1 回だけ" }).toEqual(["請求", ""]);
   await expect(rowsOf(page)).toHaveCount(3);
 });
 

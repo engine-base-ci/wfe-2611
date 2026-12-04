@@ -6,8 +6,8 @@
 //   広い幅：上の帯の探す欄に焦点（または ⌘K）で、探す箱が画面の中央（上から 144・後ろに薄い幕）に重なって開き、箱の入力に焦点が移る。打つと 300 ミリ秒の間（K-1400）をおいて口を 1 回呼ぶ
 //   （打つたびには呼ばない）。結果は種類ごと（チケット・決定・会話・ナレッジ）に上位 5 件。札は件数を出さず、クライアントで種類を絞る（口は呼び直さない）。
 //   ↑↓ で選び Enter で開く。Esc・外を押すで閉じ、閉じたら打った字を捨てる。スマホ（767 以下）：虫眼鏡で帯の欄が開き、打った字は帯の欄に入る。
-//   固定の待ちは使わない（要素と口の数を待つ）。ただし UI-002 の「呼ばない」「1 回だけ」は、時計を止めたまま実時間で 300 ミリ秒待ってから 1 回で比べる
-//   （K-1400。待ちの setTimeout は進まず、もう始まった描きと要求だけが届く。poll の最初の読みで通さない）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+//   固定の待ちは使わない（要素と口の数を待つ）。ただし UI-002 の「呼ばない」「1 回だけ」は、時計を止めたまま実時間で 300 ミリ秒待ってから比べる
+//   （K-1400。「呼ばない」は 1 回で 0 件、「1 回だけ」は待った後に poll で並び全部を見る（K-1379）。待ちの setTimeout は進まず、もう始まった描きと要求だけが届く。poll の最初の読みで通さない）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { TICKET_A, mockSearch, mockShell, type Hit, type SearchMock } from "./f7-shell-mock";
@@ -137,10 +137,7 @@ test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打っ
   await page.clock.runFor(1);
   await expect.poll(() => m.calls.length).toBeGreaterThan(0);
   await page.waitForTimeout(300);
-  expect(
-    m.calls.map((q) => q.get("q")),
-    "300 ミリ秒で 1 回だけ",
-  ).toEqual([QUERY]);
+  await expect.poll(() => m.calls.map((q) => q.get("q")), { message: "300 ミリ秒で 1 回だけ" }).toEqual([QUERY]);
   await stepUntil(page, async () => (await hits(panel(page)).count()) === 4);
   await expect.poll(() => m.calls[0]?.get("q")).toBe(QUERY);
   await expect.poll(() => m.calls[0]?.get("limit")).toBe("5");
@@ -164,7 +161,7 @@ test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打っ
   await page.clock.runFor(300);
   await expect(hits(panel(page))).toHaveCount(4);
   await page.waitForTimeout(300);
-  expect(m.calls, "同じ字の打ち直しでは呼び直さない").toHaveLength(1);
+  await expect.poll(() => m.calls, { message: "同じ字の打ち直しでは呼び直さない" }).toHaveLength(1);
 });
 
 test("K471-UI-003 ↑↓ で選び Enter で開く：最初は先頭の行が選ばれている（aria-current）・↓ で次・↑ で前（端で止まる）・Enter で選んだ行の道（/tickets/<id>）へ移り箱は閉じる。選んだ行が決定なら詳細の決定ログの区画（#sec-decisions）へ", async ({
