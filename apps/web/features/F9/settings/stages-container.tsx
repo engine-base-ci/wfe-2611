@@ -3,10 +3,11 @@
 //   見た目は views.tsx の StagesPanel（モック /dev/mock/f9/set-stages と同じ部品）に値と動きを渡すだけ。
 //   出し分け：入力の確かめ（空・21 字以上）と 409 E-STG-001 は名前の欄の下／保存・消す・並べ替えの断りと失敗は一覧の上の帯（赤い箱）／
 //   足すの断り（E-STG-001・002）は小窓の中の赤字・そのほかの失敗は小窓の上の赤い箱。どれも書いた中身は残し、押し直せる
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, ErrorState, NoticeBox, useNotify } from "@/components/k";
+import { ErrorState, useNotify } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
+import { BandStack, LoadFailedBox, useOneAtATime } from "./container-parts";
 import { failureCode, type SettingsPanelProps } from "./kinds-container";
 import { trimName, type ToneKey } from "./kinds-shape";
 import { DeleteConfirm, NameColorDialog } from "./settings-dialogs";
@@ -20,7 +21,7 @@ import {
   type StageDraft,
 } from "./stages-shape";
 import { useUnsaved } from "./unsaved-guard";
-import { useGripOrder } from "./use-grip-order";
+import { gripLive, useGripOrder } from "./use-grip-order";
 import { useCreateStage, useDeleteStage, useReorderStages, useSaveStage, useStages } from "./use-stages";
 import { SettingsLoading, StagesPanel, type StagesLive } from "./views";
 
@@ -64,7 +65,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const [nameError, setNameError] = useState<string | undefined>();
   const [band, setBand] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const saving = useRef(false);
+  const runSave = useOneAtATime(setBusy, setBand);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState("");
@@ -77,7 +78,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const [delBusy, setDelBusy] = useState(false);
 
   const [gripBusy, setGripBusy] = useState(false);
-  const ordering = useRef(false);
+  const runOrder = useOneAtATime(setGripBusy, setBand);
 
   const forbidden = stages.error?.result?.status === 403;
   useEffect(() => {
@@ -95,14 +96,9 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   // ---------------------------------------------------------------- 並べ替え
   const runReorder = async (id: string, toIndex: number) => {
     const ids = moveStage(answer, id, toIndex);
-    if (!ids || ordering.current) return;
-    ordering.current = true;
-    setGripBusy(true);
-    setBand(undefined);
-    const r = await reorder(ids);
-    ordering.current = false;
-    setGripBusy(false);
-    if (!r.ok) setBand(failureText(r.err));
+    if (!ids) return;
+    const r = await runOrder(() => reorder(ids));
+    if (r && !r.ok) setBand(failureText(r.err));
   };
   const listIds = rows.map((s) => s.id);
   const grip = useGripOrder({
@@ -115,12 +111,9 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   if (stages.isPending || forbidden) return <SettingsLoading />;
   if (stages.isError && !stages.data) {
     return (
-      <div className="k-f9s-stack">
+      <LoadFailedBox retry={RETRY} onRetry={() => void stages.refetch()}>
         <ErrorState code={failureCode(stages.error.result ?? null)} />
-        <div>
-          <Button onClick={() => void stages.refetch()}>{RETRY}</Button>
-        </div>
-      </div>
+      </LoadFailedBox>
     );
   }
 
@@ -141,16 +134,12 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const change = (p: Partial<StageDraft>) => setEdit((e) => (e ? { ...e, draft: { ...e.draft, ...p } } : e));
 
   const onSave = async () => {
-    if (saving.current || !edit || !base || !dirty) return;
+    if (!edit || !base || !dirty) return;
+    const name = trimName(edit.draft.name) || base.name;
     const problem = stageProblem(edit.draft.name);
     if (problem) return setNameError(problem);
-    saving.current = true;
-    setBusy(true);
-    setBand(undefined);
-    const name = trimName(edit.draft.name) || base.name;
-    const r = await save(edit.id, patch);
-    saving.current = false;
-    setBusy(false);
+    const r = await runSave(() => save(edit.id, patch));
+    if (!r) return;
     if (r.ok) {
       setEdit(null);
       notify(`状態「${name}」を保存しました`);
@@ -210,6 +199,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   };
 
   const live: StagesLive = {
+    ...gripLive(grip, gripBusy),
     ...(edit && base
       ? {
           draft: {
@@ -230,14 +220,6 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
     onSave: () => void onSave(),
     onDelete: openDelete,
     onAdd: openAdd,
-    grabbed: grip.grabbed,
-    gripBusy,
-    onGrab: grip.onGrab,
-    onMove: grip.onMove,
-    onDrop: grip.onDrop,
-    onRelease: grip.onRelease,
-    onDragStart: grip.onDragStart,
-    onDropOn: grip.onDropOn,
   };
 
   const shown = grip.order ? grip.order.map((id) => rows.find((s) => s.id === id)!).filter(Boolean) : rows;
@@ -246,14 +228,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const panel = <StagesPanel stages={shown} editing={editingId} live={live} />;
   return (
     <>
-      {band ? (
-        <div className="k-f9s-stack">
-          <NoticeBox>{band}</NoticeBox>
-          {panel}
-        </div>
-      ) : (
-        panel
-      )}
+      <BandStack band={band}>{panel}</BandStack>
       <NameColorDialog
         open={addOpen}
         title="状態を足す"
