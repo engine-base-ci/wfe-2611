@@ -1,6 +1,5 @@
 // 概要の口の答え → 部品の値（K-480）。時計は引数で受ける純関数（試験は page.clock で今を固定する）。日付と時刻は日本時間
-import { personTone } from "@/components/k/tone";
-import { STAGE_TONE, type Tone } from "./head";
+import { personTone, stageTone, type Tone } from "@/components/k/tone";
 import type { MilestoneRow, StatusBarProps, UpdateDay, UpdateFilter, UpdateItem } from "./panels";
 
 export interface OverviewStage {
@@ -108,7 +107,7 @@ export function statusOf(stages: readonly OverviewStage[], total: number): Statu
     total > 0 ? `${Math.floor((done / total) * 100)}% 完了（${total} 件中 ${done}）` : "チケットはまだありません";
   return {
     summary,
-    counts: stages.map((s) => ({ label: s.name, count: s.count, tone: STAGE_TONE[s.name] ?? "neutral" })),
+    counts: stages.map((s) => ({ label: s.name, count: s.count, tone: stageTone(s.name, s.key) })),
   };
 }
 

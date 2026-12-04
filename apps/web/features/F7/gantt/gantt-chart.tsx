@@ -10,7 +10,7 @@ import type { ITask } from "@svar-ui/react-gantt";
 import { useEffect, useMemo, useRef, type ReactNode, type SyntheticEvent } from "react";
 import { KSelect, type KOption } from "@/components/k";
 import "../../F4/ticket-list/ticket-list.css";
-import { STAGE_TONE } from "../overview/head";
+import { stageTone } from "@/components/k/tone";
 import "../overview/tones.css";
 import "./gantt.css";
 import type { GanttMove, GanttScale } from "./gantt-inner";
@@ -29,8 +29,10 @@ export interface GanttRow {
   /** 件名の字（「EG-126 更新の見積を作る」「【親】…」） */
   title: string;
   owner: string;
-  /** 状態の名前（STAGE_TONE の鍵） */
+  /** 状態の名前（stageTone の 1 つ目） */
   stage: string;
+  /** 状態の鍵（ticket_stages.key・stageTone の 2 つ目。名前を替えた既定の段も鍵の色・v1.0.4 K-1439） */
+  stageKey?: string;
   kind: "task" | "parent" | "milestone";
   parentId?: string;
   /** 開始（節目はその日） */
@@ -42,7 +44,16 @@ export interface GanttRow {
 }
 
 const DAY = 86_400_000;
-const STAGES = ["未着手", "作業中", "確認中", "承認待ち", "実行中", "完了", "保留"] as const;
+/** 凡例の既定の段（[鍵, 名前]・色は stageTone(名前, 鍵)） */
+const STAGES = [
+  ["todo", "未着手"],
+  ["doing", "作業中"],
+  ["checking", "確認中"],
+  ["awaiting_approval", "承認待ち"],
+  ["running", "実行中"],
+  ["done", "完了"],
+  ["hold", "保留"],
+] as const;
 const SCALE_LABEL: Readonly<Record<GanttScale, string>> = { day: "日", week: "週", month: "月" };
 /** まとめ方の項目（担当者・節目は準備中で押せない） */
 const GROUPS: readonly KOption[] = [
@@ -60,6 +71,7 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
       text: r.title,
       owner: r.owner,
       stage: r.stage,
+      stageKey: r.stageKey ?? "",
       number: r.number ?? "",
       late: Boolean(r.late),
       parent: r.parentId ? (num.get(r.parentId) ?? 0) : 0,
@@ -205,10 +217,10 @@ export function GanttChart(p: GanttChartProps) {
           ) : (
             <>
               <ul className="k-f7-gantt-legend" aria-label="状態の色">
-                {STAGES.map((s) => (
-                  <li key={s}>
-                    <span className="k-f7-gantt-swatch" data-f7-tone={STAGE_TONE[s] ?? "neutral"} aria-hidden="true" />
-                    {s}
+                {STAGES.map(([key, name]) => (
+                  <li key={key}>
+                    <span className="k-f7-gantt-swatch" data-f7-tone={stageTone(name, key)} aria-hidden="true" />
+                    {name}
                   </li>
                 ))}
                 <li>

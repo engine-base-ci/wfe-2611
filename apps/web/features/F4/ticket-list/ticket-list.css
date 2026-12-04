@@ -574,26 +574,9 @@ button.k-list-tool:hover {
   text-align: center;
   background: var(--k-neutral-strong);
 }
-.k-list-tag[data-tone="secondary"] {
-  background: var(--k-secondary);
-}
-.k-list-tag[data-tone="error"] {
-  background: var(--k-error);
-}
-.k-list-tag[data-tone="warning"] {
-  background: var(--k-st-warning);
-}
-.k-list-tag[data-tone="tertiary"] {
-  background: var(--k-tertiary);
-}
-.k-list-tag[data-tone="progress"] {
-  background: var(--k-st-progress);
-}
-.k-list-tag[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-list-tag[data-tone="success"] {
-  background: var(--k-st-success);
+/* 種別・状態の札の色は components/k/tone.ts の kindTone・stageTone の答え（data-f7-tone → tones.css の --k-f7-tone・v1.0.4 K-1439） */
+.k-list-tag[data-f7-tone] {
+  background: var(--k-f7-tone);
 }
 .k-list-who {
   display: inline-flex;
