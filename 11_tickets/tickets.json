@@ -70113,10 +70113,7 @@
     "v104-notion-side",
     "v104-notion-center"
    ],
-   "apis": [
-    "getTicket",
-    "listTicketTimeline"
-   ],
+   "apis": [],
    "flow": "チケットを開いて中身を見る",
    "affects": [
     "@kaname/web"
@@ -70214,10 +70211,7 @@
     "v104-notion-prop-stage",
     "v104-notion-prop-due"
    ],
-   "apis": [
-    "updateTicket",
-    "getTicket"
-   ],
+   "apis": [],
    "flow": "チケットを開いて中身を決める",
    "affects": [
     "@kaname/web"
@@ -70499,13 +70493,7 @@
    "mock": [
     "v104-notion-title-edit"
    ],
-   "apis": [
-    "updateTicket",
-    "listTicketKinds",
-    "listTicketMilestones",
-    "getShell",
-    "getTicket"
-   ],
+   "apis": [],
    "flow": "チケットを開いて中身を決める",
    "affects": [
     "@kaname/web"
@@ -70590,11 +70578,7 @@
    "mock": [
     "v104-notion-specs"
    ],
-   "apis": [
-    "listTestSpecs",
-    "createTestSpec",
-    "updateTestSpec"
-   ],
+   "apis": [],
    "flow": "チケットの確認項目を確かめる",
    "affects": [
     "@kaname/web"
@@ -70686,9 +70670,7 @@
    "screens": [
     "tickets"
    ],
-   "apis": [
-    "createTicket"
-   ],
+   "apis": [],
    "mock": [
     "v104-notion-create"
    ],
@@ -71384,11 +71366,7 @@
    "screens": [
     "tickets"
    ],
-   "apis": [
-    "listMyTicketDrafts",
-    "saveMyTicketDraft",
-    "createTicket"
-   ],
+   "apis": [],
    "mock": [
     "f4v2-create-head"
    ],
@@ -71552,10 +71530,7 @@
    "screens": [
     "tickets"
    ],
-   "apis": [
-    "listMyTicketDrafts",
-    "saveMyTicketDraft"
-   ],
+   "apis": [],
    "mock": [
     "f4v2-create-head",
     "create-drafts-open"
