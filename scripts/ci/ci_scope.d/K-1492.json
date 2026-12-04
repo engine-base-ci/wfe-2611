@@ -9,7 +9,7 @@
     "packages/db/migrations/20261202130200_ticket_milestone_set.sql",
     "packages/contracts/src/schemas.ts",
     "05_flow/screen_api.py",
-    "05_flow/screen_api.d/K-387.py"
+    "05_flow/screen_api.d/**"
    ],
    "tests": [
     "apps/api/test/features/F4/ticket-milestone.test.ts"
