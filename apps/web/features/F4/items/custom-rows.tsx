@@ -1,12 +1,10 @@
 "use client";
 // 会社の項目の行（K-569）。用意してある項目と同じ Pair（名前と入力の 1 組）に包み、マスタの並びの順に出す。
 //   包む要素を作らない（表の直の子が 用意してある 9 行 → 会社の項目 → 確認項目 の並びになる）。長い文章の行は全幅
-//   look="props"（K-1460・作る面の属性の並び）は K-1454 の行の部品 PropRow（data-prop="field:<項目の id>"・必須は required・長い文章は full）
-import { Building2 } from "lucide-react";
-import type { ReactNode } from "react";
+//   look="props"（K-1460・作る面の属性の並び）は共通の行の部品 FieldPropRow（field-prop-row.tsx）に包む
 import { Pair } from "@/features/F4/doc/views";
-import { PropRow } from "@/features/F4/doc/notion/notion-parts";
 import { CustomInput } from "./custom-input";
+import { FieldPropRow } from "./field-prop-row";
 import type { FieldValue, TicketField } from "./field-values";
 
 export interface CustomRowsProps {
@@ -16,22 +14,6 @@ export interface CustomRowsProps {
   values: Readonly<Record<string, FieldValue>>;
   errors?: Readonly<Record<string, string>>;
   onChange: (id: string, value: FieldValue) => void;
-}
-
-/** 会社の項目 1 つを属性の並びの行（PropRow）に包む：data-prop="field:<項目の id>"・必須は印・長い文章は全幅。
- *  作る面（CustomRows の look="props"）と詳細の並び（items-panel.tsx）が読む 1 か所 */
-export function FieldPropRow({ field, children }: { field: TicketField; children: ReactNode }) {
-  return (
-    <PropRow
-      icon={Building2}
-      name={field.name}
-      propKey={`field:${field.id}`}
-      required={field.required}
-      full={field.field_type === "long_text"}
-    >
-      {children}
-    </PropRow>
-  );
 }
 
 export function CustomRows({ look = "grid", fields, values, errors = {}, onChange }: CustomRowsProps) {
