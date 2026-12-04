@@ -53,7 +53,7 @@ begin
       return jsonb_build_object('error', 'bad_input', 'field', 'with_children');
     end if;
     v_with := (v_p ->> 'with_children')::boolean;
-    v_extra := jsonb_build_object('children_moved', 0);
+    if v_with then v_extra := jsonb_build_object('children_moved', 0); end if;
   end if;
 
   -- 種別：同じ会社の・消していない種別だけ（作る口の KIND_GONE と同じ）。今と同じなら確かめない
