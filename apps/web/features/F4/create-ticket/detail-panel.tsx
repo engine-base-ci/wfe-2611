@@ -7,7 +7,11 @@
 //   グループは外枠と同じ問い合わせ（SCOPES_KEY）の答えから引く（口を 2 回呼ばない・G-16）。読めなければグループの行は出さない
 //   差し込み口（K-380）：タブと中身は段 7 の F6.PanelTabsSlot、予定時間・実績時間は F6.EstimateSlot・F6.ActualTimeSlot、
 //   担当者は段 9 の F8.AssigneeSlot、親の行は ParentRowSlot（K-443）、確認項目は K-450 の SpecsItem、期限の ▾ は段 8 の F7.DueSlot（K-599）
+//   優先度は会社の優先度のマスタの段の顔（名前・色・印・K-1427）。マスタを読む前・読めないときは既定の 3 段の key だけ既定の名前、ほかは空
 import { Bot, PanelRight } from "lucide-react";
+import { Face, type PriorityDir } from "@/components/k/chip";
+import type { Tone } from "@/components/k/tone";
+import type { PriorityChoice } from "@/features/F4/items/field-values";
 import type { ComponentProps, RefObject } from "react";
 import * as F6 from "@/features/F6/detail-slots";
 import * as F7 from "@/features/F7/detail-slots";
@@ -19,7 +23,7 @@ import { SpecsItem } from "@/features/F4/specs/specs-item";
 import { InertButton, daysOver, mmddWeek } from "./detail-head";
 import { ParentRowSlot } from "./detail-entry-slots";
 import type { SlotTicket } from "./detail-slots";
-import type { DetailField } from "./detail-types";
+import { DEFAULT_PRIORITY_NAMES, type DetailField } from "./detail-types";
 import type { ScopeRow } from "./ticket-shell";
 import { GuestShareSection } from "@/features/F11/share/share-section";
 
@@ -35,6 +39,8 @@ type PanelFields = ComponentProps<typeof ItemsPanel>["fields"];
 export interface DetailPanelProps {
   ticketId: string;
   ticket: PanelTicket;
+  /** 会社の優先度の段（読めていなければ null） */
+  priorities?: readonly PriorityChoice[] | null;
   assignee: string | null;
   approver: string | null;
   scopes: ScopeRow[] | null;
@@ -65,6 +71,25 @@ const groupOf = (scopes: ScopeRow[] | null, id: string | null | undefined): stri
   return s.ticket_prefix ? `${s.name}（${s.ticket_prefix}）` : s.name;
 };
 
+/** 優先度の顔：マスタに在る段はその名前・色・印、無ければ既定の 3 段の key だけ既定の名前（推した名前を出さない） */
+function PriorityFace({ value, rows }: { value: string; rows: readonly PriorityChoice[] | null }) {
+  const row = rows?.find((r) => r.key === value);
+  if (row)
+    return (
+      <Face
+        look={{
+          kind: "priority",
+          key: row.key,
+          name: row.name,
+          tone: row.color_key as Tone,
+          dir: row.dir as PriorityDir,
+        }}
+      />
+    );
+  const name = DEFAULT_PRIORITY_NAMES[value];
+  return name ? <Face look={{ kind: "priority", key: value, name }} /> : "";
+}
+
 export function DetailPanel(p: DetailPanelProps) {
   const t = p.ticket;
   const over = daysOver(t.due_on);
@@ -92,7 +117,7 @@ export function DetailPanel(p: DetailPanelProps) {
             </F8.AssigneeSlot>
           ),
           approver: p.approver ?? "",
-          priority: t.priority === "high" ? "高" : "中",
+          priority: <PriorityFace value={t.priority} rows={p.priorities ?? null} />,
           start: t.start_on ? mmddWeek(t.start_on) : "",
           due: (
             <span data-over={over > 0 || undefined}>

@@ -16,6 +16,7 @@ import { me } from "@/lib/auth/ext";
 import { TicketListPage } from "../ticket-list/list-page";
 import type { ListView } from "../ticket-list/use-ticket-list";
 import { TICKET_KINDS_KEY } from "../items/use-ticket-fields";
+import { PRIORITIES_KEY } from "@/features/F9/settings/use-priorities";
 import { CreateHead } from "./create-head";
 import { prefetchCreateMasters } from "./create-masters";
 import { CreateTicket, seedParent, type Choices, type CreateSeed, type KindChoice } from "./create-ticket";
@@ -34,6 +35,18 @@ const settle = <T,>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false
  *  E-PAGE-005（書きかけは残っている）は使わない。作る画面の外のログイン切れは PAGE_ERROR.sessionExpired のまま（K-1473） */
 export const CREATE_EXPIRED = "E-PAGE-009";
 
+/** 優先度のマスタを読む（K-1426 の useTicketPriorities と同じ口・同じ答えの形。作る面の入口で先に読み始める・K-1427） */
+async function readPriorities(): Promise<unknown[]> {
+  let r;
+  try {
+    r = await call("listTicketPriorities", { screenId: "tickets" });
+  } catch {
+    throw Object.assign(new Error("network"), { result: null });
+  }
+  if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
+  return (r.data ?? []) as unknown as unknown[];
+}
+
 type Load =
   { state: "loading" } | { state: "error"; code: string } | { state: "ok"; choices: Choices; writable: boolean };
 
@@ -42,12 +55,16 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   //   グループ（外枠と同じ問い合わせ・K-138）・種別・人・書きかけの一覧（本人が分かる前に呼んでおき、作る面が続きを選ぶ）
   const drafts = readDraftList();
   //   状態のマスタと節目（K-1442）も同じ段で先読みする。失敗を投げない（作る面ごと止めず、欄ごとに読めない形にする）
+  // 優先度のマスタ（K-1427）：失敗したキャッシュを欄が自分から読み直さない（読み直すのは「もう一度読む」を押したときだけ）
+  qc.setQueryDefaults(PRIORITIES_KEY, { retry: false, retryOnMount: false, refetchOnMount: false });
   const [who, scopes, kinds, members] = await Promise.all([
     settle(qc.fetchQuery({ queryKey: ["me"], queryFn: me, ...ONCE })),
     settle(fetchScopes(qc, "tickets")),
     call("listTicketKinds", { screenId: "tickets" }),
     call("listMembers", { query: { limit: 200 }, screenId: "tickets" }),
     prefetchCreateMasters(qc),
+    // 優先度の失敗で作る面ごと止めない（prefetchQuery は投げない・欄ごとの読めない形にする）
+    qc.prefetchQuery({ queryKey: PRIORITIES_KEY, queryFn: readPriorities, retry: false, staleTime: Infinity }),
   ]);
   // 4 つの口のどれかが落ちて鍵が捨てられていれば（401 で notifyUnauthorized が鍵を捨てた）、落ちた物の status や番号より先に
   //   ログイン切れにする（401 で読み込み中の問い合わせが消されると status の無い CancelledError で落ちるため・K-1473）

@@ -1,7 +1,7 @@
 "use client";
 // チケットを作る面（K-60 → K-442 で下絵 v2 の並びに作り直した）。並び：親 → 種別 → 題名 → 本文 1 枚（種別のひな形）→ つながり →
 //   項目の表（K-569・確認項目 K-450 を含む）→ ファイルを置く枠（押せない）→ 知らせる人。頭（create-head）の右に「下書きのまま閉じる」と「作る」。
-//   必須は 題名・種別・担当者・期限 と会社が必須にした項目・優先度「高」の理由。本文は空でも作れる（D-150.49）。期限は今日より前は不可。
+//   必須は 題名・種別・担当者・期限 と会社が必須にした項目・理由が必須の優先度の段の理由（K-1427：段は会社の優先度のマスタ）。本文は空でも作れる（D-150.49）。期限は今日より前は不可。
 //   ブラウザ標準の検証は使わない（noValidate・G-01）。断りは create-errors の決めで欄の下か赤い箱に出し、書いた物は残す。
 //   本文の持ち方は create-body、下書きの形は draft-shape、親・期限・つながりは差し込み口（create-slots・中身は K-443・K-444・K-580）
 //   作り方「AI と話して作る」（道 how=ai）のときは、欄の右に AI との会話（features/F5/room/create-talk-aside・K-767）。作ったら会話をチケットへ移して詳細の AI のタブへ
@@ -22,8 +22,18 @@ import { DocEditor } from "@/features/F4/doc/editor";
 import { ItemsTable, personOptions } from "@/features/F4/items/items-table";
 import { useMyRoles } from "@/lib/auth/role";
 import { toLinksPayload } from "@/features/F4/links/create-links-model";
-import { checkFields, parseNumber, toPayload, type FieldValue } from "@/features/F4/items/field-values";
+import {
+  checkFields,
+  parseNumber,
+  priorityKeyOf,
+  reasonStageOf,
+  toPayload,
+  type FieldValue,
+  type PriorityChoice,
+} from "@/features/F4/items/field-values";
+import { priorityStateOf } from "@/features/F4/items/items-table";
 import { useTicketFields, useTicketKinds } from "@/features/F4/items/use-ticket-fields";
+import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
 import { SpecsItem } from "@/features/F4/specs/specs-item";
 import {
   bodyOnKindChange,
@@ -101,7 +111,7 @@ const GONE_NOTE = {
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const BASE: DraftBody = { priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
 
-/** 入口と同じ形の確かめ（画面でも先に止める。サーバーが最後の砦）。高の理由・予定時間・会社の項目は K-569 の checkFields が見る */
+/** 入口と同じ形の確かめ（画面でも先に止める。サーバーが最後の砦）。優先度の理由・予定時間・会社の項目は K-569 の checkFields が見る */
 export function checkForm(d: DraftBody, today = todayJst()): Fields {
   const f: Fields = {};
   const title = (d.title ?? "").normalize("NFKC").trim();
@@ -245,6 +255,12 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   /** 下書きに残した状態・節目が開くまでに消されていた（既定に戻した知らせ。欄を選び直すと消える） */
   const [gone, setGone] = useState<{ stage: boolean; milestone: boolean }>({ stage: false, milestone: false });
   const { fields: master, state: customState, retry } = useTicketFields(d.kind_id ?? null);
+  // 優先度のマスタ（作る面の入口 loadChoices が先に読み始めたキャッシュを読む・K-1427）。読めていなければ段は null
+  const prios = useTicketPriorities("tickets");
+  const prioState = priorityStateOf(prios);
+  const prioRows: readonly PriorityChoice[] | null = prioState === "ok" ? (prios.data ?? null) : null;
+  /** 使う段の key（下書きに残った段が今のマスタに無ければ既定・読めていなければ mid） */
+  const priority = priorityKeyOf(d.priority, prioRows);
   const kindOf = useCallback(
     (id: string | null | undefined) => choices.kinds.find((k) => k.id === id),
     [choices.kinds],
@@ -366,13 +382,13 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   /** 項目の表の値（既定の行の優先度・理由・予定時間と、会社の項目） */
   const values: Record<string, FieldValue> = {
     ...(d.fields ?? {}),
-    priority: d.priority ?? "mid",
+    priority,
     priority_reason: d.priority_reason ?? "",
     estimate: d.estimate ?? "",
   };
   const onItem = (key: string, v: FieldValue) => {
     clearError(key);
-    if (key === "priority") return set({ priority: v === "high" ? "high" : "mid" });
+    if (key === "priority") return set({ priority: typeof v === "string" ? v : priority });
     if (key === "priority_reason" || key === "estimate") return set({ [key]: typeof v === "string" ? v : "" });
     update((cur) => ({ ...cur, fields: { ...(cur.fields ?? {}), [key]: v } }));
   };
@@ -409,9 +425,10 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     const f = {
       ...checkForm(d),
       ...checkFields(master, d.fields ?? {}, {
-        priority: d.priority ?? "mid",
+        priority,
         priority_reason: d.priority_reason ?? "",
         estimate: d.estimate ?? "",
+        priorities: prioRows,
       }),
     };
     setErrors(f);
@@ -432,8 +449,9 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
           assignee_member_id: d.assignee_member_id!,
           due_on: d.due_on!,
           ...(d.start_on ? { start_on: d.start_on } : {}),
-          priority: d.priority ?? "mid",
-          ...(d.priority === "high" ? { priority_reason: d.priority_reason ?? "" } : {}),
+          priority,
+          // 理由は選んだ段が必須のときだけ（必須でない段に理由を送らない・K-1424 の 409 E-CONF-042）
+          ...(reasonStageOf(priority, prioRows) ? { priority_reason: d.priority_reason ?? "" } : {}),
           ...(d.parent_ticket_id ? { parent_ticket_id: d.parent_ticket_id } : {}),
           // 状態・節目は人が選んだ物だけ（読めない間・マスタに無い値は送らない＝口の既定・K-1488・K-1492）
           ...(sendStage ? { stage_id: sendStage } : {}),
@@ -672,6 +690,9 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                 me={choices.member}
                 customState={customState}
                 onRetry={retry}
+                priorities={prioRows}
+                prioritiesState={prioState}
+                onRetryPriorities={() => void prios.refetch()}
                 slots={{
                   assignee: (
                     <div className="k-f4d-inline">
