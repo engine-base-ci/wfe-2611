@@ -165,16 +165,18 @@
   text-decoration: line-through;
 }
 
-/* 行の頭の「/」の小窓（K-1452・見た目は notion.css の k-slash-*）。下絵の置き方（行の下に固定）を浮く置き方に戻す（左上は slash-menu.tsx が決める）。
-   縦は小窓の箱自身を送る（高さの上限は slash-menu.tsx が行の下の画面の残りで書く） */
-.k-f4d-editor .k-slash {
-  top: auto;
-  left: auto;
-  overflow-y: auto;
+/* 行の頭の「/」の小窓（K-1452・見た目は notion.css の k-slash-*）。置くのは Popover の Positioner（slash-menu.tsx・k-popup-layer k-slash-layer）。
+   重なりは .k-popup-layer の 70 でなく notion-float のまま（浮く帯 .k-bubble と同じ層・詳しさ 0,2,0 が .k-popup-layer の 0,1,0 に勝つ） */
+.k-f4d-editor .k-slash-layer {
+  z-index: var(--k-c-notion-float-z);
 }
-/* 置き場所を測り終えるまでは小窓を見せない（左上の 0,0 に一瞬出さない・slash-menu.tsx の data-hidden） */
-.k-f4d-editor .k-slash[data-hidden] {
-  visibility: hidden;
+/* 下絵の置き方（行の下に固定）を Positioner の中の形に戻す。幅は下絵の上限のまま画面の残りに収め、
+   高さは行の下の画面の残りまで（Positioner の CSS 変数）・縦は小窓の箱自身を送る */
+.k-f4d-editor .k-slash {
+  position: static;
+  width: min(calc(var(--k-s-2xl) * 3), var(--available-width));
+  max-height: var(--available-height);
+  overflow-y: auto;
 }
 .k-slash-empty {
   margin: 0;

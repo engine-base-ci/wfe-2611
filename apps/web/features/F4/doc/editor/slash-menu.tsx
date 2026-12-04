@@ -2,19 +2,24 @@
 // 行の頭の「/」の小窓の描き（K-1452）。動き（絞る・↑↓ Enter・押せない形・入れる命令）は slash.ts の置き場を読むだけ。
 //   DOM は下絵の SlashMenu（notion-parts.tsx・K-1450）と同じ形：.k-slash（listbox）の直の子は p.k-slash-head と .k-slash-item（option）の並び。
 //   0 件のときは頭の次に p.k-slash-empty。見た目は notion.css の k-slash-*（editor.css で浮く置き方に戻す）。
-//   置き方：打っている行を基に bottom-start（行の上へは回さない）・左右は画面に収める・高さは行の下の画面の残りまで（.k-slash 自身を縦に送る）。
+//   置き方：@base-ui/react の Popover（Portal・Positioner・Popup）。打っている行の箱を仮の anchor にして下・左揃え（行の上へは回さない）・
+//   左右は画面に収める・高さは行の下の画面の残り（Positioner の --available-height を editor.css が使う・.k-slash 自身を縦に送る）。
+//   置き場所の style は Positioner が書き、この部品は DOM の style を書かない。開く・閉じるは slash.ts の状態だけで決める。
 //   項目を押しても焦点は本文に残す（押す前に焦点を動かさない）。本文と小窓の外を押すと閉じる
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { Editor } from "@tiptap/react";
-import { autoUpdate, computePosition, shift, size, type VirtualElement } from "@floating-ui/dom";
+import { Popover } from "@base-ui/react/popover";
 import { SLASH_QUERY_CLASS, closeSlash, pickSlash, slashStore, type SlashSnapshot } from "./slash";
 
 const HEAD = "部品";
 const NO_HIT = "当てはまる部品はありません";
 const OFF_TITLE = "まだ使えません";
+const EDITOR_BOX = ".k-f4d-editor";
 
 const noop = () => () => {};
 const none = (): SlashSnapshot | null => null;
+/** 行の上へは回さない（K1452-UI-013）・左右は画面に収める */
+const AVOID = { side: "none", align: "shift", fallbackAxisSide: "none" } as const;
 
 /** 打っている行の箱（横は「/」の左・縦は段の 1 行目の行の箱。「/」は段の字の始まりにしか無いので、打っている行は段の 1 行目） */
 function lineRect(editor: Editor): DOMRect {
@@ -39,39 +44,13 @@ export function SlashMenu({ editor }: SlashMenuProps) {
   const store = editor ? slashStore(editor) : null;
   const snap = useSyncExternalStore(store?.subscribe ?? noop, store?.get ?? none, none);
   const ref = useRef<HTMLDivElement>(null);
-  const [placed, setPlaced] = useState(false);
   const open = !!editor && !!snap;
 
-  // 置き方：打っている行の下（flip なし）・shift で左右を画面に収める・size で高さを行の下の残りに
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!open || !editor || !el) {
-      setPlaced(false);
-      return;
-    }
-    const reference: VirtualElement = {
-      getBoundingClientRect: () => lineRect(editor),
-      contextElement: editor.view.dom,
-    };
-    const update = () => {
-      void computePosition(reference, el, {
-        placement: "bottom-start",
-        middleware: [
-          shift(),
-          size({
-            apply: ({ availableHeight, elements }) => {
-              elements.floating.style.maxHeight = `${Math.max(0, Math.floor(availableHeight))}px`;
-            },
-          }),
-        ],
-      }).then(({ x, y }) => {
-        el.style.left = `${x}px`;
-        el.style.top = `${y}px`;
-        setPlaced(true);
-      });
-    };
-    return autoUpdate(reference, el, update);
-  }, [open, editor]);
+  // 仮の anchor：打っている行の箱（Suggestion の clientRect は字の高さしか無いので使わない）
+  const anchor = useMemo(
+    () => (editor ? { getBoundingClientRect: () => lineRect(editor), contextElement: editor.view.dom } : null),
+    [editor],
+  );
 
   // ↑↓ で選んだ項目を見える所へ送る
   useEffect(() => {
@@ -94,35 +73,55 @@ export function SlashMenu({ editor }: SlashMenuProps) {
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [open, editor]);
 
-  if (!open || !editor || !snap) return null;
+  if (!open || !editor || !snap || !anchor) return null;
   return (
-    <div ref={ref} className="k-slash" role="listbox" aria-label="部品を入れる" data-hidden={placed ? undefined : ""}>
-      <p className="k-slash-head">{HEAD}</p>
-      {snap.entries.length === 0 ? <p className="k-slash-empty">{NO_HIT}</p> : null}
-      {snap.entries.map(({ item, off }, i) => (
-        // 焦点は本文に置いたまま（キーは本文が受けて slash.ts が動かす）。押すのはマウス・指だけ
-        <div
-          key={item.kind}
-          className="k-slash-item"
-          role="option"
-          aria-label={item.name}
-          aria-selected={i === snap.selected}
-          aria-disabled={off ? true : undefined}
-          title={item.off ? OFF_TITLE : undefined}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            if (!off) pickSlash(editor, item.kind);
-          }}
+    // 開く・閉じるは slash.ts の状態だけ（Root の閉じる知らせでは閉じない＝本文の中を押しても閉じない）
+    <Popover.Root open modal={false}>
+      <Popover.Portal container={editor.view.dom.closest<HTMLElement>(EDITOR_BOX)}>
+        <Popover.Positioner
+          className="k-popup-layer k-slash-layer"
+          anchor={anchor}
+          side="bottom"
+          align="start"
+          collisionAvoidance={AVOID}
         >
-          <span className="k-slash-icon">
-            <item.icon size={16} aria-hidden="true" />
-          </span>
-          <span className="k-slash-text">
-            <b>{item.name}</b>
-            <span>{item.hint}</span>
-          </span>
-        </div>
-      ))}
-    </div>
+          <Popover.Popup
+            ref={ref}
+            className="k-slash"
+            role="listbox"
+            aria-label="部品を入れる"
+            initialFocus={false}
+            finalFocus={false}
+          >
+            <p className="k-slash-head">{HEAD}</p>
+            {snap.entries.length === 0 ? <p className="k-slash-empty">{NO_HIT}</p> : null}
+            {snap.entries.map(({ item, off }, i) => (
+              // 焦点は本文に置いたまま（キーは本文が受けて slash.ts が動かす）。押すのはマウス・指だけ
+              <div
+                key={item.kind}
+                className="k-slash-item"
+                role="option"
+                aria-label={item.name}
+                aria-selected={i === snap.selected}
+                aria-disabled={off ? true : undefined}
+                title={item.off ? OFF_TITLE : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  if (!off) pickSlash(editor, item.kind);
+                }}
+              >
+                <span className="k-slash-icon">
+                  <item.icon size={16} aria-hidden="true" />
+                </span>
+                <span className="k-slash-text">
+                  <b>{item.name}</b>
+                  <span>{item.hint}</span>
+                </span>
+              </div>
+            ))}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
