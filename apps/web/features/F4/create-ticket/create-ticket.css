@@ -269,6 +269,10 @@
 .k-create-marked {
   font: inherit;
 }
+/* つながりの区画の器（確認項目の下・試験 create-ticket.spec.ts の的）。並びは中の LinksSlot が持つ */
+.k-f4d-links {
+  display: block;
+}
 
 /* ---- Notion の頁の作法の並び（K-1460・下絵 v104-notion-create）。字と属性の並びの値は notion.css（K-1450）の正本のトークン ---- */
 /* 題名：見出しの字（.k-ntitle）の欄。縁と面を出さず、項目名の字は読み上げだけに残す。AI の案の印（K-777）は欄の右 */
