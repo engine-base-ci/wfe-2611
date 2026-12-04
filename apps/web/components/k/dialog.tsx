@@ -161,6 +161,10 @@ export interface ConfirmProps {
   children?: ReactNode;
   /** 主ボタンを押せない（目で見たに印が無い など） */
   confirmDisabled?: boolean;
+  /** 取り消しの側の字（無ければ「やめる」） */
+  cancelLabel?: string;
+  /** 取り消しの側をおすすめとして主に置く（右・塗り）。確かめの側は線のボタンで左（v1.0.4 R16：書きかけを捨てて移る） */
+  cancelPrimary?: boolean;
 }
 export function Confirm({
   title,
@@ -174,9 +178,23 @@ export function Confirm({
   caution,
   children,
   confirmDisabled = false,
+  cancelLabel = "やめる",
+  cancelPrimary = false,
 }: ConfirmProps) {
   // 開いたときは取り消しの側（やめる）に動く
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmButton = (
+    <Button
+      variant={cancelPrimary ? "outlined" : tone}
+      loading={busy}
+      disabled={confirmDisabled}
+      onClick={() => {
+        if (!busy && !confirmDisabled) onConfirm();
+      }}
+    >
+      {confirmLabel}
+    </Button>
+  );
   const hasBody = Boolean(description || children || caution?.length);
   return (
     <AlertDialog.Root
@@ -211,24 +229,16 @@ export function Confirm({
             </div>
           ) : null}
           <div className="k-dialog-actions">
+            {cancelPrimary ? confirmButton : null}
             <AlertDialog.Close
               disabled={busy}
               render={
-                <Button ref={cancelRef} variant="outlined" disabled={busy}>
-                  やめる
+                <Button ref={cancelRef} variant={cancelPrimary ? "primary" : "outlined"} disabled={busy}>
+                  {cancelLabel}
                 </Button>
               }
             />
-            <Button
-              variant={tone}
-              loading={busy}
-              disabled={confirmDisabled}
-              onClick={() => {
-                if (!busy && !confirmDisabled) onConfirm();
-              }}
-            >
-              {confirmLabel}
-            </Button>
+            {cancelPrimary ? null : confirmButton}
           </div>
         </AlertDialog.Popup>
       </AlertDialog.Portal>

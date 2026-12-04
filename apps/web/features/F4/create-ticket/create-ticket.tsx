@@ -7,11 +7,12 @@
 //   作り方「AI と話して作る」（道 how=ai）のときは、欄の右に AI との会話（features/F5/room/create-talk-aside・K-767）。作ったら会話をチケットへ移して詳細の AI のタブへ
 //   会話の AI の案（K-777）：［全部使う］［選んで使う］で題名・本文・確認項目に入れる（題名・本文は案の字に替え・本文のひな形の薄い節は消す・確認項目は後ろに足す）。
 //   入れた欄の名前の横に「AI の案」、その後に人が直すと「直しました」（印は画面の中だけ・作る口に送らない）
+//   書きかけ（開いたときから欄を変えた・AI と話した）のまま離れるときは確かめる（K-1471・D-128.181・useLeaveGuard）。作れた後・閉じた後は外してから移る
 import "./create-ticket.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Badge, Button, Callout, ErrorState, Loading, Select, TextField } from "@/components/k";
+import { Badge, Button, Callout, ErrorState, Loading, Select, TextField, useLeaveGuard } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { DocEditor } from "@/features/F4/doc/editor";
@@ -69,6 +70,9 @@ const FORM_ID = "k-create-form";
 const FOCUS_ORDER = ["scope_id", "kind_id", "title", "assignee_member_id", "start_on", "due_on", "priority_reason"];
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const BASE: DraftBody = { priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
+/** 書きかけかを比べる鍵：空の字・null は無いのと同じ（書いて空に戻したら書きかけでない・K1471-UI-004） */
+const draftKey = (v: DraftBody): string =>
+  JSON.stringify(v, (_k, x: unknown) => (x === "" || x === null ? undefined : x));
 
 /** 入口と同じ形の確かめ（画面でも先に止める。サーバーが最後の砦）。高の理由・予定時間・会社の項目は K-569 の checkFields が見る */
 export function checkForm(d: DraftBody, today = todayJst()): Fields {
@@ -146,7 +150,10 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const [save, setSave] = useState<SaveView>({ kind: "none" });
   const alive = useRef(true);
   /** まだサーバーに残していない書きかけがある（閉じる前に残す） */
-  const dirty = useRef(false);
+  const unsent = useRef(false);
+  /** 開いたとき（読み終えた後）の中身。今の中身と違えば書きかけ（K-1470・離れるときの確かめに使う・K-1471） */
+  const [base, setBase] = useState<DraftBody | null>(null);
+  const dirty = base !== null && draftKey(d) !== draftKey(base);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -158,7 +165,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     setSaveState(st);
     if (st === "failed" || st === "too_large") return setSave({ kind: "failed" });
     if (st !== "saved") return;
-    dirty.current = false;
+    unsent.current = false;
     // 時刻は保存の口の答えの saved_at（サーバーが残した時刻）。答えに無ければ時刻を出さない
     const at = savedAt ? jstClock(savedAt) : null;
     if (at) setSave({ kind: "saved", at });
@@ -188,6 +195,8 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const body: BodyState = d.body ?? initialBody(kind);
   /** 右の AI との会話（K-767）。言うたびに渡すのは、その時の欄の中身 */
   const talk = useDraftTalk();
+  /** 書きかけ（欄を変えた・AI と話した）のまま離れるときの確かめ（K-1471） */
+  const guard = useLeaveGuard(dirty || talk.started);
   const now = useRef(d);
   now.current = d;
   // AI に渡す本文は作る口と同じく薄い節（種別のひな形の注）を落とした中身（何も書いていなければ空・K767-UI-002）
@@ -220,6 +229,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
         if (seed?.parent) next.parent_ticket_id = seed.parent;
         next.body = next.body ?? initialBody(choices.kinds.find((k) => k.id === next.kind_id));
         setD(next);
+        setBase(next);
         loaded.current = true;
         setReady(true);
       });
@@ -232,7 +242,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     setD((cur) => {
       const next = fn(cur);
       if (loaded.current) {
-        dirty.current = true;
+        unsent.current = true;
         store.save(next);
       }
       return next;
@@ -346,8 +356,11 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       const id = String((r.data as { id: string }).id);
       // 作る時の会話があれば、このチケットへ移して右のパネルの AI のタブで開く（無ければ今までどおり・K-767・D-153.36）
       const adopted = await talk.adopt(id);
-      if (adopted.kind === "none") return onCreated(id);
-      window.location.assign(`/tickets/${id}?ai=1${adopted.kind === "failed" ? "&adopt=failed" : ""}`);
+      // 作れたので確かめを外してから移る（開いていた確かめの小窓も閉じる・K1471-UI-022）
+      guard.release(() => {
+        if (adopted.kind === "none") return onCreated(id);
+        window.location.assign(`/tickets/${id}?ai=1${adopted.kind === "failed" ? "&adopt=failed" : ""}`);
+      });
     } finally {
       sending.current = false;
       setBusy(false);
@@ -356,8 +369,8 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
 
   /** 下書きのまま閉じる：まだ残していない書きかけをサーバーへ送ってから閉じる（下書きは消さない） */
   const closeKeep = () => {
-    if (store.pending || dirty.current) void store.flush(d);
-    onClose();
+    if (store.pending || unsent.current) void store.flush(d);
+    guard.release(onClose);
   };
 
   /** AI の案を欄に入れる（K-777）：題名・本文は案の字に替え（本文のひな形の薄い節も消す）・確認項目は案が足した後の並び。口は呼ばない */
@@ -386,6 +399,18 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     talk.rebase(patch);
     setApplied((m) => ({ ...m, ...marks }));
   };
+  /** 「過去のチケットから複製」の前：書きかけなら確かめ、［移る］で欄と会話を開いたときに戻してから元を選ぶ小窓を開く（K1471-UI-012・013） */
+  const beforeDuplicate = (open: () => void) =>
+    guard.confirmLeave(() => {
+      if (base) {
+        setD(base);
+        now.current = base;
+      }
+      setApplied({});
+      setErrors({});
+      talk.reset();
+      open();
+    });
   const nowDraft = draftOf(d as unknown as Parameters<typeof draftOf>[0]);
 
   const people = choices.members;
@@ -413,8 +438,10 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
 
   return (
     <>
+      {guard.dialog}
       <CreateHead
         save={save}
+        beforeDuplicate={beforeDuplicate}
         action={
           <>
             <Button variant="outlined" type="button" onClick={closeKeep}>

@@ -4,11 +4,13 @@
 //   切り替え：switchWorkspace → 200 は /tickets を開き直す（読みの鍵を全部捨てる・D-154.81）／404 は断りと自分の読み直し／
 //     ほか（503・網の切れ）は E-PAGE-003 の文。答えを待つ間はどの行も押せない。401 は call が入り直しへ送る
 //   届いた招待は数だけ出し、押せない形（押した先は代表の答え待ち・D-154.81）
+//   書きかけの作る面では、切り替えの口を呼ぶ前に確かめる（onPick を requestLeave で包む・とどまれば口を呼ばない・K-1471）
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { applyTheme } from "@/components/k/theme";
 import { call } from "@/lib/api/call";
+import { requestLeave } from "@/lib/leave-guard-state";
 import type { Theme } from "@/lib/theme";
 import {
   ORG_GONE,
@@ -131,7 +133,7 @@ export function OrgMenuBox({ screen, workspaceName }: OrgMenuBoxProps) {
     <OrgPanel
       rows={rows}
       busy={busy}
-      onPick={(id) => void pick(id)}
+      onPick={(id) => requestLeave(() => void pick(id))}
       invites={inviteLine(inv.isSuccess ? inv.data : null)}
       notice={
         unread ? (

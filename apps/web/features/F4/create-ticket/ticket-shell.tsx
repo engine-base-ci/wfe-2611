@@ -17,7 +17,7 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Shell, Toaster, type Crumb, type Group } from "@/components/k";
+import { Shell, Toaster, requestLeave, type Crumb, type Group } from "@/components/k";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
 import * as F7 from "@/features/F7/shell-slots";
 import { MeMenuBox, OrgMenuBox } from "@/features/F10/account/me-menu";
@@ -231,8 +231,9 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
   const pcOn = ownBridge ? bridgeConnected === true : data?.pc.connected === true;
   const theme = readTheme();
   const router = useRouter();
+  // 書きかけの作る面では確かめてからログアウトする（K-1471・効いている確かめが無ければすぐ）
   const leave = () => {
-    void signOut().finally(() => window.location.assign("/login"));
+    requestLeave(() => void signOut().finally(() => window.location.assign("/login")));
   };
   return (
     <ServiceGate status={data?.service_status} retry={() => void shell.refetch()}>
