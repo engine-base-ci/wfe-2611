@@ -537,6 +537,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                   ),
                   start: (
                     <DateField
+                      key={ready ? "ready" : "loading"}
                       label="開始日"
                       name="start_on"
                       value={d.start_on || null}
@@ -552,6 +553,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                   ),
                   due: (
                     <DateField
+                      key={ready ? "ready" : "loading"}
                       label="期限"
                       name="due_on"
                       required
