@@ -1,7 +1,9 @@
 // K-1399「記録（/audit）の『ことばで探す』を打ちながら絞る（部品 useLiveQuery）」の画面の試験（実 Chrome）。
 //   正の絵：/dev/mock/v104-loading/v104-audit-live。ログイン・外枠・役は本物（signupViaApi）、記録の口は f10-ops-kit が網の手前で差し替える。
 //   時計は記録が出た後に止め、時間は runFor だけで進める。口の答えの描きは TanStack Query の知らせ（止めた時計の setTimeout 0）の上に出るので、
-//   答えを待つ所は stepUntil（kit.ts）で時計を 16 ミリ秒ずつ進めて待つ。作り物の口の記録の数は expect.poll で読む。行 ID は 11_tickets/K-1399.md の表と 1 対 1。
+//   答えを待つ所は stepUntil（kit.ts）で時計を 16 ミリ秒ずつ進めて待つ。「呼ばない」「1 回だけ」は poll で読まない（要求は描き → 読み → 網と遅れて
+//   記録され、最初の読みで通ってしまう）。settle で時計を止めたまま実の時間を待ち、「呼ばない」は 1 回で空（[]）と比べる。1 回だけの所は操作の前の数 b より後の q の並び全部を settle の後に
+//   expect.poll で読む（K-1379 の類 ①：記録の中身を期待する文は poll。settle の後なので余計な 1 回も拾う）。行 ID は 11_tickets/K-1399.md の表と 1 対 1。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
@@ -16,6 +18,14 @@ const list = (page: Page) => page.locator(`${SEC} .k-f10w-entries`);
 const WIDTHS = [375, 768, 1440] as const;
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** 時計は止めたまま実の時間で 300 ミリ秒待つ（待ちの setTimeout は進めない。もう始まった描きと口への要求だけを届かせる） */
+const settle = (page: Page) => page.waitForTimeout(300);
+/** 数 b より後に記録の口へ送った q の並び */
+const qsSince = (mk: OpApi, b: number) =>
+  mk
+    .of("audit")
+    .slice(b)
+    .map((c) => c.query["q"]);
 const found = (page: Page) => page.locator(SEC).getByText("件見つかりました", { exact: false });
 
 /** ことばの記録の口の答えを、返す関数を呼ぶまで止める（ほかは作り物に渡す） */
@@ -50,14 +60,20 @@ test("K1399-UI-001 Enter を押さずに打つ：299 ミリ秒では呼ばず、
   const before = mk.count("audit");
   await box(page).pressSequentially("鈴木", { delay: 0 });
   await page.clock.runFor(299);
-  await expect.poll(() => mk.count("audit"), { message: "300 ミリ秒の前には呼ばない" }).toBe(before);
+  await settle(page);
+  expect(qsSince(mk, before), "300 ミリ秒の前には呼ばない").toEqual([]);
+  expect(
+    await page.evaluate(() => new URLSearchParams(location.search).has("q")),
+    "300 ミリ秒の前は URL に q が無い",
+  ).toBe(false);
   await page.clock.runFor(1);
-  await expect.poll(() => mk.count("audit")).toBe(before + 1);
-  await expect.poll(() => mk.last("audit")?.query["q"]).toBe("鈴木");
+  await expect.poll(() => mk.count("audit")).toBeGreaterThan(before);
+  await settle(page);
+  await expect.poll(() => qsSince(mk, before), "300 ミリ秒で 1 回だけ").toEqual(["鈴木"]);
   await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("鈴木");
 });
 
-test("K1399-UI-002 新しい字の答えを待つ間：前の 4 件は出したまま・並びは aria-busy=true と data-stale で薄い・欄の字は残る・件数の字は出さない。答えが来たら 2 件と「2 件見つかりました」・印は属性ごと消える", async ({
+test("K1399-UI-002 新しい字の答えを待つ間：前の並びと前の答えの件数の字は出したまま印（aria-busy=true と data-stale）の中で薄い（前の答えに件数の字が無ければ出さない）・欄の字は残る。答えが来たら新しい数の字と並び・印は属性ごと消える", async ({
   page,
 }) => {
   const mk = await open(page);
@@ -69,7 +85,7 @@ test("K1399-UI-002 新しい字の答えを待つ間：前の 4 件は出した�
   await expect(list(page)).toHaveAttribute("data-stale", "");
   await expect(rows(page)).toHaveCount(MORE.length);
   await expect(box(page)).toHaveValue("鈴木");
-  await expect(found(page), "前の答えの数を新しい字の数のように出さない").toHaveCount(0);
+  await expect(found(page), "① 前の答え（絞っていない）に件数の字は無いので、待つ間も出さない").toHaveCount(0);
   const op = await list(page).evaluate((el) => Number(getComputedStyle(el).opacity));
   expect(op, "待つ間は薄い").toBeLessThan(1);
   release();
@@ -78,6 +94,33 @@ test("K1399-UI-002 新しい字の答えを待つ間：前の 4 件は出した�
   await expect(list(page)).not.toHaveAttribute("aria-busy");
   await expect(list(page)).not.toHaveAttribute("data-stale");
   await expect.poll(() => list(page).evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+
+  // ② 前の答え「鈴木」2 件から「鈴」に直す：待つ間は前の答えの件数の字を出したまま印の中で薄く、新しい数は答えが来てから
+  const release2 = await holdWord(page, "鈴");
+  await box(page).fill("鈴");
+  await page.clock.runFor(300);
+  await stepUntil(page, async () => (await list(page).getAttribute("aria-busy")) === "true");
+  // 印は件数の字の要素そのものか、それを包む要素に付く（どちらでも「印の中」）
+  const staleCount = page.locator(`${SEC} [data-stale][aria-busy="true"]`, { hasText: "2 件見つかりました" }).first();
+  await expect(staleCount, "前の答えの件数の字は印の中に出したまま").toBeVisible();
+  await expect(
+    page.locator(SEC).getByText("4 件見つかりました", { exact: true }),
+    "新しい数は答えの前に出さない",
+  ).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(ENTRIES.length);
+  await expect(box(page)).toHaveValue("鈴");
+  const opCount = await staleCount.evaluate((el) => {
+    let o = 1;
+    for (let n: Element | null = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+    return o;
+  });
+  expect(opCount, "件数の字も待つ間は薄い").toBeLessThan(1);
+  release2();
+  await stepUntil(page, async () => (await rows(page).count()) === MORE.length);
+  await expect(page.locator(SEC).getByText("4 件見つかりました", { exact: true })).toBeVisible();
+  await expect(page.locator(SEC).getByText("2 件見つかりました", { exact: true })).toHaveCount(0);
+  await expect(page.locator(`${SEC} [data-stale]`)).toHaveCount(0);
+  await expect(page.locator(`${SEC} [aria-busy="true"]`)).toHaveCount(0);
 });
 
 test("K1399-UI-003 日本語の変換中は呼ばない。確定してから 300 ミリ秒で 1 回", async ({ page }) => {
@@ -87,17 +130,19 @@ test("K1399-UI-003 日本語の変換中は呼ばない。確定してから 300
   await box(page).evaluate((el) => el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
   await box(page).pressSequentially("すずき", { delay: 0 });
   await page.clock.runFor(1_000);
-  await expect.poll(() => mk.count("audit"), { message: "変換中は呼ばない" }).toBe(before);
+  await settle(page);
+  expect(qsSince(mk, before), "変換中は呼ばない").toEqual([]);
   await box(page).fill("鈴木");
   await box(page).evaluate((el) =>
     el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "鈴木" })),
   );
   await page.clock.runFor(300);
-  await expect.poll(() => mk.count("audit")).toBe(before + 1);
-  await expect.poll(() => mk.last("audit")?.query["q"]).toBe("鈴木");
+  await expect.poll(() => mk.count("audit")).toBeGreaterThan(before);
+  await settle(page);
+  await expect.poll(() => qsSince(mk, before), "確定した字で 1 回だけ（変換中の字で呼ばない）").toEqual(["鈴木"]);
 });
 
-test("K1399-UI-004 ?q=鈴木 で開いて欄を空にする：待たずにすぐ q なしで呼び、URL から q が消え「件見つかりました」も消える", async ({
+test("K1399-UI-004 ?q=鈴木 で開いて欄を空にする：待たずにすぐ q なしで呼び、URL から q が消え、答えが来たら「件見つかりました」も印も消える", async ({
   page,
 }) => {
   const mk = await open(page, `/audit?q=${encodeURIComponent("鈴木")}`);
@@ -105,7 +150,8 @@ test("K1399-UI-004 ?q=鈴木 で開いて欄を空にする：待たずにすぐ
   await box(page).fill("");
   await expect.poll(() => mk.last("audit")?.query["q"]).toBeUndefined();
   await expect.poll(() => new URL(page.url()).searchParams.has("q")).toBe(false);
-  await expect(found(page)).toHaveCount(0);
+  await stepUntil(page, async () => (await found(page).count()) === 0);
+  await expect(page.locator(`${SEC} [data-stale]`)).toHaveCount(0);
 });
 
 test("K1399-UI-005 打って絞っても「戻る」の履歴は増えない（ことばは置き換え）。焦点は欄に残り続けて打てる", async ({
@@ -128,8 +174,9 @@ test("K1399-UI-006 Enter は待ちを飛ばしてすぐ 1 回。前後の空白�
   const before = mk.count("audit");
   await box(page).pressSequentially("  鈴木 ", { delay: 0 });
   await box(page).press("Enter");
-  await expect.poll(() => mk.count("audit")).toBe(before + 1);
-  await expect.poll(() => mk.last("audit")?.query["q"]).toBe("鈴木");
+  await expect.poll(() => mk.count("audit")).toBeGreaterThan(before);
+  await settle(page);
+  await expect.poll(() => qsSince(mk, before), "Enter ですぐ 1 回だけ・前後の空白は落とす").toEqual(["鈴木"]);
   await expect(box(page)).toHaveAttribute("maxlength", "100");
 });
 

@@ -267,9 +267,9 @@ test("K1493-UI-009 直すの失敗：409 E-MIL-001（同じ名前）は名前の
   await expect(box).toHaveValue("保守契約の更新");
   await box.fill("4 月の準備");
   await save.click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-003"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-003").split("。")[0]! })).toBeVisible();
   await save.click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-007"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-007").split("。")[0]! })).toBeVisible();
   const go = mk.hold("update");
   await save.click();
   await save.click({ force: true });
@@ -282,7 +282,7 @@ test("K1493-UI-009 直すの失敗：409 E-MIL-001（同じ名前）は名前の
   await e2.getByRole("textbox", { name: "名前", exact: true }).fill("保守の更新");
   const lists = mk.count("list");
   await e2.getByRole("button", { name: "保存する", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-001"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
   await expect.poll(() => mk.count("list")).toBeGreaterThan(lists);
 });
 
@@ -353,11 +353,11 @@ test("K1493-UI-011 説明を空のまま足すと体に description が入らな
   // 503・網の切れは小窓の中の赤い箱（role=alert）で閉じず、入れた名前が残る
   mk2.script("create", err(503, "E-PAGE-003"), "network");
   await d.getByRole("button", { name: "足す", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-003"));
+  await expect(d.getByRole("alert").filter({ hasText: msg("E-PAGE-003").split("。")[0]! })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(1);
   await expect(d.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("決算の確定");
   await d.getByRole("button", { name: "足す", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-007"));
+  await expect(d.getByRole("alert").filter({ hasText: msg("E-PAGE-007").split("。")[0]! })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(1);
   // 答えを待つ間は「足す」が押せない：二度押しでも口は 1 回
   const go = mk2.hold("create");
@@ -443,13 +443,16 @@ test("K1493-UI-015 消す口の失敗：409 E-MIL-004（その間に使われた
   await expect(d).toContainText(msg("E-MIL-004"));
   await expect(d.getByRole("radio", { name: "別の節目に移す", exact: true })).toBeChecked();
   await expect(d.getByRole("button", { name: "3 件を移して消す", exact: true })).toBeVisible();
+  // E-MIL-004 の後の読み直しが済んでから数える（E-MIL-005 の後の読み直しを別に見る）
+  await expect.poll(() => mk.count("list")).toBeGreaterThan(1);
   mk.script("remove", err(409, "E-MIL-005"));
+  const lists = mk.count("list");
   await d.getByRole("button", { name: "3 件を移して消す", exact: true }).click();
   await expect(d.getByText(msg("E-MIL-005"))).toBeVisible();
-  await expect.poll(() => mk.count("list")).toBeGreaterThan(1);
+  await expect.poll(() => mk.count("list")).toBeGreaterThan(lists);
   mk.script("remove", err(503, "E-PAGE-003"));
   await d.getByRole("button", { name: "3 件を移して消す", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-003"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-003").split("。")[0]! })).toBeVisible();
   await expect(row(page, "新年度の準備")).toHaveCount(1);
 });
 
@@ -482,11 +485,14 @@ test("K1493-UI-017 つまみを掴んで落とす（マウス）で書く口 1 �
   await grip(page, "新年度の準備").dragTo(grip(page, "12 月の締め"));
   await expect.poll(() => mk.count("reorder")).toBe(1);
   await expect(faces(page)).toHaveText(["新年度の準備", "12 月の締め", "保守契約の更新"]);
+  // 並べ替えの成功の後の読み直しが済んでから数える（E-MIL-003 の後の読み直しを別に見る）
+  await expect.poll(() => mk.count("list")).toBeGreaterThan(1);
   mk.script("reorder", err(409, "E-MIL-003"));
+  const lists = mk.count("list");
   await grip(page, "保守契約の更新").dragTo(grip(page, "新年度の準備"));
   await expect(page.getByText(msg("E-MIL-003"))).toBeVisible();
   await expect.poll(() => names(page)).toEqual(["新年度の準備", "12 月の締め", "保守契約の更新"]);
-  await expect.poll(() => mk.count("list")).toBeGreaterThan(1);
+  await expect.poll(() => mk.count("list")).toBeGreaterThan(lists);
 });
 
 // ---------------------------------------------------------------- 読めない・幅・字

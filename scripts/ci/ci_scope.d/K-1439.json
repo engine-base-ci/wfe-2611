@@ -1,8 +1,30 @@
 {
  "data_links": [
-  {"paths": ["apps/web/features/F7/overview/head.tsx", "apps/web/features/F7/calendar/calendar-view.tsx", "apps/web/features/F4/ticket-list/list-table.tsx", "apps/web/features/F4/ticket-list/ticket-list.css", "apps/web/features/F4/create-ticket/detail-head.tsx", "apps/web/features/F4/create-ticket/ticket-detail.css", "apps/web/components/k/tone.ts"], "tests": ["apps/web/tests/k/k1439-stage-kind-tone.spec.ts"]}
+  {
+   "paths": [
+    "apps/web/features/F7/overview/head.tsx",
+    "apps/web/features/F7/calendar/calendar-view.tsx",
+    "apps/web/features/F4/ticket-list/list-table.tsx",
+    "apps/web/features/F4/ticket-list/ticket-list.css",
+    "apps/web/features/F4/create-ticket/detail-head.tsx",
+    "apps/web/features/F4/create-ticket/ticket-detail.css",
+    "apps/web/components/k/tone.ts",
+    "apps/web/features/F7/overview/overview-data.ts",
+    "apps/web/features/F7/overview/mine-parts.tsx",
+    "apps/web/features/F7/due/mine-chips-slot.tsx",
+    "apps/web/features/F6/progress/views.tsx",
+    "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
+    "apps/web/features/F7/gantt/gantt-view.tsx",
+    "apps/web/features/F7/gantt/gantt-chart.tsx",
+    "apps/web/features/F7/gantt/gantt-bar.tsx",
+    "apps/web/features/F7/gantt/gantt-inner.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1439-stage-kind-tone.spec.ts"
+   ]
+  }
  ],
  "reads_ok": {
-  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表が tone.ts の外に無いかと、stageTone・kindTone を読む所を確かめる（K-1439）"
+  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表と表を直に引く所が tone.ts の外に無いかと、stageTone(名前, 鍵)・kindTone を読む所（一覧・詳細・カレンダー・概要・スマホの行・F6 の段の札・ガント）を確かめる（K-1439）"
  }
 }

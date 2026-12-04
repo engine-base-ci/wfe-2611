@@ -29,8 +29,10 @@ export const milestonesTaka = (): MilestoneA[] => [
 ];
 
 export interface MilestoneListMock {
-  /** 読んだ数 */
+  /** 読んだ数（頼みが届いた数） */
   reads: number;
+  /** 答えを返し終えた数（route.fulfill の後で +1・答えが届いて処理された後の形を見る） */
+  answered: number;
   /** 次の答えを替える（失敗の回） */
   fail: number | null;
   /** 答えを止める。返した関数を呼ぶと答える（読む前の形を見る・固定の待ちの代わり） */
@@ -42,6 +44,7 @@ export async function mockMilestones(page: Page, rows: MilestoneA[] = milestones
   let gate: Promise<void> | null = null;
   const m: MilestoneListMock = {
     reads: 0,
+    answered: 0,
     fail: null,
     hold: () => {
       let open = (): void => undefined;
@@ -60,6 +63,7 @@ export async function mockMilestones(page: Page, rows: MilestoneA[] = milestones
         contentType: "application/json",
         body: JSON.stringify({ error: "unavailable", code: "E-PAGE-003" }),
       });
+      m.answered += 1;
       return;
     }
     await route.fulfill({
@@ -67,6 +71,7 @@ export async function mockMilestones(page: Page, rows: MilestoneA[] = milestones
       contentType: "application/json",
       body: JSON.stringify({ data: rows, meta: { limit: 200 } }),
     });
+    m.answered += 1;
   });
   return m;
 }

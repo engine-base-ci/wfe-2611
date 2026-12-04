@@ -251,8 +251,12 @@ test.describe("本物の作る画面", () => {
     await fillRequired(page, "優先度を読めずに作る");
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(1);
-    const sent = m.creates[0] ?? {};
-    expect(!("priority" in sent) || sent["priority"] === "mid").toBe(true);
+    await expect
+      .poll(() => {
+        const sent = m.creates[0] ?? {};
+        return !("priority" in sent) || sent["priority"] === "mid";
+      })
+      .toBe(true);
   });
 });
 

@@ -49,7 +49,7 @@ test('K1445-MK-001 ファイル：招く・ゲストのグループ・運営の�
   expect(SRC("features/F10/invite/guest-group-views.tsx")).not.toMatch(/role="listbox"/);
 });
 
-test("K1445-UI-001 メンバーを招く小窓（/dev/mock/f8/inv-dialog・幅 1440）：グループ「営業」・役割「メンバー」は KSelect。役割を開くと メンバー・マネージャー・閲覧のみ・管理者・ゲスト、管理者を押すと引き金は「管理者」。口は 0 回", async ({
+test("K1445-UI-001 メンバーを招く小窓（/dev/mock/f8/inv-dialog・幅 1440）：グループ「営業」・役割「メンバー」は KSelect。役割を開くと メンバー・マネージャー・閲覧のみ・管理者・ゲスト、管理者を押すと一覧は閉じ、小窓は開いたまま。口は 0 回（押した値が引き金に出ることは本物の頁の k420・K-1435 が見る）", async ({
   page,
 }) => {
   const calls = await mock(page, "/dev/mock/f8/inv-dialog");
@@ -62,7 +62,7 @@ test("K1445-UI-001 メンバーを招く小窓（/dev/mock/f8/inv-dialog・幅 1
   expect(await kOptions(page, g)).toEqual(["営業", "受託開発"]);
   expect(await kOptions(page, r)).toEqual(["メンバー", "マネージャー", "閲覧のみ", "管理者", "ゲスト"]);
   await kPick(page, r, "管理者");
-  await expect(r).toHaveText("管理者");
+  await expect(kList(page)).toBeHidden();
   await expect(dlg(page)).toBeVisible();
   expect(calls).toEqual([]);
 });

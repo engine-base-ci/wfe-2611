@@ -372,7 +372,7 @@ test('K1460-UI-013 会社の項目（種別の項目が 3 つ：支払期日・P
 
 // 節目の行（answer=64c4dc682019・D-128.211）：欄の中身（候補の読み方・選択肢・0 件の形・送り方）は CS-D の K-1442 の持ち物で、K-1442 の試験が見る。
 //   この葉は行の殻だけ（data-prop="milestone"・順・行の中の欄は labelHidden／size="row"）を見る
-test('K1460-UI-014 節目の行の殻：属性の並びに data-prop="milestone" の行が 1 つあり、名前は「節目」・中に combobox「節目」が 1 つ（欄の名前の字 .k-label は出さない）', async ({
+test('K1460-UI-014 節目の行の殻：属性の並びに data-prop="milestone" の行が 1 つあり、名前は「節目」・中に combobox「節目」が 1 つ（欄の名前の字 .k-label は読み上げだけに残り幅 1px 以下）', async ({
   page,
 }) => {
   await open(page);
@@ -380,5 +380,7 @@ test('K1460-UI-014 節目の行の殻：属性の並びに data-prop="milestone"
   await expect(row).toHaveCount(1);
   await expect(row.locator(".k-prop-name")).toHaveText(/^節目/);
   await expect(row.getByRole("combobox", { name: "節目" })).toHaveCount(1);
-  await expect(row.locator(".k-label:visible")).toHaveCount(0);
+  // KSelect の labelHidden は .k-label を消さず .k-kselect-sr（1px の箱）で残すので、:visible の数ではなく幅で見る（K1435-UI-012 と同じ）
+  const widths = await row.locator(".k-label").evaluateAll((es) => es.map((e) => e.getBoundingClientRect().width));
+  expect(widths.filter((w) => w > 1)).toEqual([]);
 });

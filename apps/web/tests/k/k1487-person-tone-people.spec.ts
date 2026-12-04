@@ -55,7 +55,7 @@ async function open(page: Page, path: string, mock: string, width = 1440): Promi
 
 // ---- ファイルの突き合わせ ----
 
-test("K1487-ST-001 id を渡す所：自分の設定（me-menu-shape.ts の whoOf が member.id・menu.tsx の顔・me-shape.ts の toProfileState が memberId・profile.tsx の顔 2 つ）、招く画面の人の行（invite/views.tsx）、運営（components/k/ops-shell.tsx の operator.id?・ops-frame.tsx がログインの人の id・ops-parts.tsx の Person の id?・tenant-tabs.tsx と views-team.tsx が行の id）が personTone を読む", () => {
+test("K1487-ST-001 id を渡す所：自分の設定（me-menu-shape.ts の whoOf が member.id・menu.tsx の顔・me-shape.ts の toProfileState が memberId・profile.tsx の顔 2 つ）、招く画面の人の行（invite/views.tsx）、運営（components/k/ops-shell.tsx の operator.id?・ops-frame.tsx が外枠の口の operator.member_id・ops-parts.tsx の Person の id?・tenant-tabs.tsx と views-team.tsx が行の id）が personTone を読む", () => {
   expect(src("features/F10/account/me-menu-shape.ts")).toMatch(/\bid:\s*m\.id\b/);
   expect(src("features/F10/account/me-shape.ts")).toMatch(/memberId:\s*(a\.member|m)\.id\b/);
   expect(src("features/F10/invite/views.tsx")).toMatch(/personTone\(r\.id\)/);
@@ -71,7 +71,9 @@ test("K1487-ST-001 id を渡す所：自分の設定（me-menu-shape.ts の whoO
     expect(c, f).toMatch(/personTone\(/);
   }
   expect(src("components/k/ops-shell.tsx")).toMatch(/operator:\s*\{[^}]*\bid\?:\s*string/);
-  expect(src("features/F12/ops/ops-frame.tsx")).toMatch(/session\?\.user\.id/);
+  const frame = src("features/F12/ops/ops-frame.tsx");
+  expect(frame).toMatch(/\boperator\b[\s\S]{0,80}\bmember_id\b/);
+  expect(frame).not.toMatch(/\bid:\s*session\?\.user\.id/);
   expect(src("features/F12/ops/ops-parts.tsx")).toMatch(/\bid\?:\s*string/);
   expect(src("features/F12/ops/tenant-tabs.tsx")).toMatch(/<Person[^>]*(\bid=|\{\s*id:\s*m\.id)/);
   expect(src("features/F12/ops/views-team.tsx")).toMatch(/<Person[^>]*(\bid=|\{\s*id:\s*t\.id)/);
@@ -195,7 +197,7 @@ test.describe("本番の自分の設定", () => {
   });
 });
 
-test("K1487-UI-006 本番の運営の人 /ops/team（幅 1440）：ログインの人（session の user.id＝u-k965）の外枠の運営の丸は personTone(u-k965)、運営の人の 1 行目の丸は personTone(その行の member_id)。どちらも答えが映るのを待ち、塗りは --k-f7-tone・字は on-primary", async ({
+test("K1487-UI-006 本番の運営の人 /ops/team（幅 1440）：外枠の運営の丸は外枠の口の operator.member_id（＝運営の人の 1 行目 TEAM_A[0] の member_id）の personTone、運営の人の 1 行目の丸も personTone(その行の member_id) で、同じ人なので両方の data-f7-tone が等しい（ログインの id u-k965 ではない）。どちらも答えが映るのを待ち、塗りは --k-f7-tone・字は on-primary", async ({
   page,
   baseURL,
 }) => {
@@ -207,7 +209,7 @@ test("K1487-UI-006 本番の運営の人 /ops/team（幅 1440）：ログイン�
   await mockTeam(page);
   await signInOps(page, local(baseURL), "/ops/team");
   const op = page.locator(".k-avatar").first();
-  await expect(op).toHaveAttribute("data-f7-tone", personTone("u-k965"));
+  await expect(op).toHaveAttribute("data-f7-tone", personTone(TEAM_A[0]!.member_id));
   const o = await look(op);
   expect(o.bg).toBe(o.want);
   expect(o.fg).toBe(o.white);
@@ -216,6 +218,7 @@ test("K1487-UI-006 本番の運営の人 /ops/team（幅 1440）：ログイン�
   const r = await look(row);
   expect(r.bg).toBe(r.want);
   expect(r.fg).toBe(r.white);
+  expect(o.tone).toBe(r.tone);
 });
 
 test("K1487-UI-007 本番のワークスペースの人 /ops/tenants/<id>?tab=members（幅 1440）：1 行目の人の丸は答えが映るのを待つと personTone(その行の member_id)・塗りは --k-f7-tone", async ({

@@ -57,7 +57,8 @@ const row = async (id: string) =>
 const lines = async (id: string) =>
   (
     await s.f.admin.query<{ body: string; changes: Json[] }>(
-      "select body, changes from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
+      // K-1465：作る口で作ると作成の行（欄 created）が足るので、作成・リンク・ゲストへの共有の自動の行を除いて読む（create-ticket-defaults と同じ数え方）
+      "select body, changes from ticket_messages where ticket_id = $1 and kind = 'change' and coalesce(changes->0->>'field', '') not in ('created', 'link', 'guest_share') order by created_at, id",
       [id],
     )
   ).rows;

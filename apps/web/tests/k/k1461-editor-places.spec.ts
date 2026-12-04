@@ -95,7 +95,8 @@ test('K1461-MK-001 4 つの所は本文の編集を 1 つの部品（features/F4
   ];
   const bad: string[] = [];
   for (const f of files) {
-    const src = readFileSync(join(ROOT, f), "utf8");
+    // 注（// …）は読まない（page-views.tsx の Tab の順の注などは帯の有無と関係が無い・k571-detail-body.spec.ts の src() と同じ）
+    const src = readFileSync(join(ROOT, f), "utf8").replace(/\/\/[^\n]*/g, "");
     if (!/from "@\/features\/F4\/doc\/editor"/.test(src)) bad.push(`${f}：DocEditor を読まない`);
     for (const word of ["DocBar", "BAR_GROUPS", "TOOL_NAMES", "本文の道具", 'role="toolbar"'])
       if (src.includes(word)) bad.push(`${f}：${word}`);

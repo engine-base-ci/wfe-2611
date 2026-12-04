@@ -6,6 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
+import { expectArrived } from "../_lib/arrive";
+import { expandBtn, moveLink } from "../k/peek-kit";
 import { admin } from "../_lib/api";
 import { TICKET_RE, answered, jst, openTicket, scopeOf, setDueDays, ticketFor, ticketRow } from "../_lib/f7-flow";
 import { Mailbox } from "../_lib/mailbox";
@@ -148,7 +150,7 @@ test("K594-M4-03 札が減る：期限を変えた後、一覧の札「期限切
   ).toHaveCount(0);
 });
 
-test("K594-M4-04 カレンダー：期限を変えたチケットが、新しい日のセルにリンクで出て、押すと詳細へ移る。期限が決まっていないものの列は変わらない", async ({
+test("K594-M4-04 カレンダー：期限を変えたチケットが、新しい日のセルにリンクで出て、押すと右の窓・そこから詳細へ（v1.0.4 K-1412）。期限が決まっていないものの列は変わらない", async ({
   page,
 }) => {
   const w = await world(page, "月");
@@ -162,8 +164,14 @@ test("K594-M4-04 カレンダー：期限を変えたチケットが、新しい
   const item = page.getByRole("link").filter({ hasText: `${w.key} 期限切れの一つ目` });
   await expect(item, "新しい日のセルに 1 つ").toHaveCount(1);
   await expect(item).toHaveAttribute("href", `/tickets/${w.late}`);
+  // v1.0.4 K-1412：ふつうに押すと移らずに ① 右の窓が開く（URL は /tickets のまま open が付く）。「中央で開く」→「このチケットに移動する」で詳細へ
   await item.click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe(`/tickets/${w.late}`);
+  await expectArrived(page, (u) => u.pathname === "/tickets" && (u.searchParams.get("open") ?? "") !== "", {
+    message: "押すと移らずに open が付く",
+  });
+  await expandBtn(page).click();
+  await moveLink(page).click();
+  await expectArrived(page, (u) => u.pathname === `/tickets/${w.late}`, { message: "窓から詳細へ移る" });
 });
 
 test("K594-M4-05 ガント：期限を変えたチケットの行が、新しい期限の棒つきで出る。期限が決まっていない 1 枚は「開始・期限が無い」の小窓に出る", async ({
