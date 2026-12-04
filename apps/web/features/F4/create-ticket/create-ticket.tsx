@@ -7,13 +7,17 @@
 //   作り方「AI と話して作る」（道 how=ai）のときは、欄の右に AI との会話（features/F5/room/create-talk-aside・K-767）。作ったら会話をチケットへ移して詳細の AI のタブへ
 //   会話の AI の案（K-777）：［全部使う］［選んで使う］で題名・本文・確認項目に入れる（題名・本文は案の字に替え・本文のひな形の薄い節は消す・確認項目は後ろに足す）。
 //   入れた欄の名前の横に「AI の案」、その後に人が直すと「直しました」（印は画面の中だけ・作る口に送らない）
+//   頭の［下書き N］（K-1472・drafts-button）：一覧は最初は先読みの答え（choices.drafts）、作り直したとき（tickets-page が drafts を渡さない）は読み直す。
+//   ［開く］は K-1471 の requestLeave を通して /tickets?new=1&draft=<id> へ。いま開いている下書きを消したら下書きの id を newDraftId() に替える（欄はそのまま・消した下書きを生き返らせない）
 import "./create-ticket.css";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
 import { Badge, Button, Callout, ErrorState, Loading, Select, TextField } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
+import { requestLeave } from "@/lib/leave-guard-state";
 import { DocEditor } from "@/features/F4/doc/editor";
 import { ItemsTable } from "@/features/F4/items/items-table";
 import { toLinksPayload } from "@/features/F4/links/create-links-model";
@@ -32,7 +36,17 @@ import {
 import { placeCreateError } from "./create-errors";
 import { CreateHead, jstClock, type SaveView } from "./create-head";
 import { DueSlot, LinksSlot, ParentSlot } from "./create-slots";
-import { DraftStore, loadDraft, tabDraftId, type DraftBody, type DraftList, type SaveState } from "./draft";
+import {
+  DraftStore,
+  loadDraft,
+  newDraftId,
+  readDraftList,
+  tabDraftId,
+  type DraftBody,
+  type DraftList,
+  type SaveState,
+} from "./draft";
+import { DraftsButton } from "./drafts-button";
 import { NotifyPicker } from "./notify-picker";
 import { CreateTalkFrame, type ApplyProposal } from "@/features/F5/room/create-talk-aside";
 import { draftOf, type DraftKey, type DraftNow } from "@/features/F5/room/draft-words";
@@ -196,6 +210,11 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     const form = cur.body ? { ...cur, body: toCreateBody(cur.body).doc } : cur;
     return draftOf(form as unknown as Parameters<typeof draftOf>[0]);
   }, []);
+  const router = useRouter();
+  /** 今の下書きの id（K-1470 の持ち方：下書きから開いたらその id・ほかは newDraftId()。作る口と閉じるに使う） */
+  const [draftId, setDraftId] = useState<string>(() => newDraftId());
+  /** 頭の［下書き N］の一覧（K-1472）：最初に開いたときは先読みの答え、作り直したとき（drafts が無い）は読み直す */
+  const draftsList = useMemo(() => choices.drafts ?? readDraftList(), [choices.drafts]);
   /** AI の案を入れた欄と、入れたときの中身（K-777・印を出す元。画面の中だけ） */
   const [applied, setApplied] = useState<Partial<Record<DraftKey, string>>>({});
 
@@ -415,6 +434,15 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     <>
       <CreateHead
         save={save}
+        drafts={
+          <DraftsButton
+            list={draftsList}
+            currentId={draftId}
+            onOpen={(id) => requestLeave(() => router.push(`/tickets?new=1&draft=${encodeURIComponent(id)}`))}
+            onDeletedCurrent={() => setDraftId(newDraftId())}
+            onExpired={onExpired}
+          />
+        }
         action={
           <>
             <Button variant="outlined" type="button" onClick={closeKeep}>

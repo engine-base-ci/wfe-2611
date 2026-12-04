@@ -7,6 +7,7 @@ import { AiHowButton, SelfHowButton } from "@/features/F5/room/create-talk-aside
 //   保存の状態は、開いた直後（まだ残していない）は空。サーバーに残したら答えの saved_at を日本時間で、残せなかったら短く「下書きを残せませんでした」
 //     （詳しい知らせは本文の箱「下書きをサーバーに残せませんでした」。同じ文を 2 か所に出さない・answer=d4790d24d5e2・D-128.62）
 //   知らせの鈴は外枠の上の帯にある（どの幅でも・D-147）。この帯には置かない
+//   作り方の並びの右に差し込み口 drafts（［下書き N］と下書きの一覧の小窓・K-1472・下絵 create-drafts-open。Tab の順も「過去のチケットから複製」の次）
 //   右に「下書きのまま閉じる」と「作る」（action・K-442・下絵 v2 の f4v2-create-head と同じ div.k-f4d-head-acts）。読み込み中は action なし
 
 export type SaveView = { kind: "none" } | { kind: "saved"; at: string } | { kind: "failed" };
@@ -18,7 +19,7 @@ export function jstClock(iso: string): string | null {
   return new Date(t + 9 * 3600_000).toISOString().slice(11, 16);
 }
 
-export function CreateHead({ save, action }: { save: SaveView; action?: ReactNode }) {
+export function CreateHead({ save, drafts, action }: { save: SaveView; drafts?: ReactNode; action?: ReactNode }) {
   const text =
     save.kind === "saved"
       ? `下書きを自動で保存しました（${save.at}）`
@@ -38,6 +39,7 @@ export function CreateHead({ save, action }: { save: SaveView; action?: ReactNod
           </>
         }
       />
+      {drafts}
       <span className="k-create-saved" role="status" aria-label="下書きの保存">
         {text}
       </span>

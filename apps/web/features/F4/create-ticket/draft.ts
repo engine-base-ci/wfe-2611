@@ -195,3 +195,28 @@ export class DraftStore {
     return state;
   }
 }
+
+/** 下書きを消すのを待つ上限（ミリ秒・残すのと同じ 5 秒・K-1472） */
+const DISCARD_WAIT_MS = 5_000;
+
+/** 下書きを消す（K-1472・D-128.183）。残す口を体 { draft_id, discard: true } で 1 回呼ぶ。
+ *  本物の消す答えは 201 で body と saved_at が null なので、残すときの「used」の決めは使わない：
+ *  201 なら ok・401 は expired・ほか（429・5xx・例外・打ち切り）は failed */
+export async function discardDraft(id: string): Promise<"ok" | "failed" | "expired"> {
+  // 打ち切りは setTimeout で数える（画面の時計で進められる・AbortSignal.timeout は使わない）
+  const ac = new AbortController();
+  const stop = setTimeout(() => ac.abort(), DISCARD_WAIT_MS);
+  try {
+    const r = await call("saveMyTicketDraft", {
+      body: { draft_id: id, discard: true },
+      screenId: "tickets",
+      signal: ac.signal,
+    });
+    if (r.ok) return "ok";
+    return r.kind === "unauthenticated" ? "expired" : "failed";
+  } catch {
+    return "failed";
+  } finally {
+    clearTimeout(stop);
+  }
+}

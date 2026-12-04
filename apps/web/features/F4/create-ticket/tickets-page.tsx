@@ -3,10 +3,12 @@
 //   作るの入口：左のメニューの「チケットを作る」（外枠・K-138）・空の箱の「＋ チケットを作る」・URL の印 ?new=1（再読み込みでも開いたまま）。
 //   書けるグループが 1 つも無い人（閲覧のみ）には「作る」を出さない（口も 403）。PC をつないでいなくても作れる（D-127.8）
 //   一覧の口の答えは作る面の選択肢に使わない（親の候補は作る面が一覧の口の q で引く・K-224）
+//   作る面は道の ?draft=<id>（下書きから開く・K-1470）ごとに作り直す（key）。作り直したときは先読みの下書きの一覧を渡さず読み直させる（K-1472）。
+//   作るの入口と閉じるは道の draft を消す（［チケットを作る］はいつも空から・閉じた道は /tickets・D-128.180・D-128.183）
 //   一覧には URL の印 ?scope=<グループ>（グループの一覧）と ?open=<番号>（右に開く詳細）を渡す（K-252）
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
@@ -87,10 +89,18 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   };
 }
 
+/** 先読みの下書きの一覧を外した選択肢（作り直した作る面は一覧の口を読み直す・K-1472） */
+const withoutDrafts = (c: Choices): Choices => {
+  const rest = { ...c };
+  delete rest.drafts;
+  return rest;
+};
+
 const withNew = (open: boolean) => {
   const u = new URL(window.location.href);
   if (open) u.searchParams.set("new", "1");
   else u.searchParams.delete("new");
+  u.searchParams.delete("draft");
   window.history.replaceState(null, "", `${u.pathname}${u.search}`);
 };
 
@@ -135,12 +145,12 @@ export function TicketsPage({ openNew }: { openNew: boolean }) {
       crumbs={[{ label: "チケット", href: "/tickets" }, { label: "作る" }]}
       onCreate={() => show(true)}
     >
-      <CreateBody show={show} seed={seed} />
+      <CreateBody show={show} seed={seed} draft={params.get("draft")} />
     </ShellFrame>
   );
 }
 
-function CreateBody({ show, seed }: { show: (v: boolean) => void; seed: CreateSeed }) {
+function CreateBody({ show, seed, draft }: { show: (v: boolean) => void; seed: CreateSeed; draft: string | null }) {
   const [ready, setReady] = useState(false);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [expired, setExpired] = useState(false);
@@ -166,6 +176,11 @@ function CreateBody({ show, seed }: { show: (v: boolean) => void; seed: CreateSe
     if (load.state === "ok" && !load.writable) show(false);
   }, [load, show]);
 
+  /** 読み込んだときの作る面の鍵。替わったら（別の下書きを開いた）先読みの一覧の答えを使わない（K1472-UI-017） */
+  const key = draft ?? "new";
+  const firstKey = useRef<string | null>(null);
+  if (load.state === "ok" && firstKey.current === null) firstKey.current = key;
+
   if (!ready) return <Loading />;
   if (expired)
     return (
@@ -176,7 +191,8 @@ function CreateBody({ show, seed }: { show: (v: boolean) => void; seed: CreateSe
     <div className="k-root k-create-page">
       {load.state === "ok" ? (
         <CreateTicket
-          choices={load.choices}
+          key={key}
+          choices={key === firstKey.current ? load.choices : withoutDrafts(load.choices)}
           seed={seed}
           onCreated={(id) => window.location.assign(`/tickets/${id}`)}
           onClose={() => show(false)}
