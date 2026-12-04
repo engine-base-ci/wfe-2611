@@ -344,4 +344,5 @@ export const MIGRATIONS = [
   "20261128180000_agent_usage_window.sql",
   "20261128213000_ticket_delete_withdraw_stage.sql",
   "20261128213100_job_context_approved_artifact.sql",
+  "20261202100100_ticket_priority_write.sql",
 ] as const;
