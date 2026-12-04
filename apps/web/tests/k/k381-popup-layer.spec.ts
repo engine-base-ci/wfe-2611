@@ -105,6 +105,9 @@ test('K381-SRC-001 apps/web の Base UI の置き場（Menu・Select の Positio
       // 段 5 の文書の編集の道具の帯と表の「…」（K-587・2026-11-27）も同じ置き場の決まりで Menu の Positioner を持つ
       "apps/web/features/F4/doc/editor/bar-menu.tsx",
       "apps/web/features/F4/doc/editor/table-menu.tsx",
+      // v1.0.4：本文の行の頭の「/」の小窓（K-1452）も Popover の Positioner を同じ置き場の決まりで持つ。
+      //   className は "k-popup-layer k-slash-layer"。重なりは editor.css の .k-f4d-editor .k-slash-layer で notion-float（20）に戻す
+      "apps/web/features/F4/doc/editor/slash-menu.tsx",
     ].sort(),
   );
   expect(bad, bad.join("\n")).toEqual([]);
