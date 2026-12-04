@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 334（作った 292・後のフェーズの行為だけ 20）・前の道すじ 16・表 161・画面の部品 20・共通の処理 13・エラー 512・部品 72・設定 48
+API 338（作った 292・後のフェーズの行為だけ 20）・前の道すじ 16・表 161・画面の部品 20・共通の処理 13・エラー 517・部品 72・設定 48
 
 ## 共通の処理
 
@@ -457,6 +457,10 @@ API 334（作った 292・後のフェーズの行為だけ 20）・前の道す
 | `reorderTicketKinds` | POST /api/v1/ticket_kinds/order | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-704 |
 | `listKindTemplateUpdates` | GET /api/v1/ticket_kinds/template-updates | 取得（tenant_distributions）— 会社に届いていて、まだ選んでいないひな形の新しい版と、手を付けていない所の差を見る | F9 | 契約だけ（501） | K-993 |
 | `applyKindTemplateUpdate` | POST /api/v1/ticket_kinds/template-updates/:id/apply | 作成・実行（ticket_kinds）— ひな形の新しい版を取り込む | F9 | 契約だけ（501） | K-993 |
+| `createTicketMilestone` | POST /api/v1/ticket_milestones | 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-1491 |
+| `updateTicketMilestone` | PATCH /api/v1/ticket_milestones/:id | 更新（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-1491 |
+| `deleteTicketMilestone` | DELETE /api/v1/ticket_milestones/:id | 削除（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-1491 |
+| `reorderTicketMilestones` | POST /api/v1/ticket_milestones/order | 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-1491 |
 | `createTicketStage` | POST /api/v1/ticket_stages | 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-705 |
 | `updateTicketStage` | PATCH /api/v1/ticket_stages/:id | 更新（ticket_stages）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-705 |
 | `deleteTicketStage` | DELETE /api/v1/ticket_stages/:id | 削除（ticket_stages）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-705 |

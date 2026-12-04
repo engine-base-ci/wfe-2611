@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 334,
+  "api": 338,
   "api_built": 292,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 161,
   "ui": 20,
   "packages": 13,
-  "errors": 512,
+  "errors": 517,
   "stack": 72,
   "env": 48
  },
@@ -4790,6 +4790,74 @@
    "status": "作った",
    "owner_tickets": [
     "K-386"
+   ]
+  },
+  {
+   "op": "createTicketMilestone",
+   "method": "POST",
+   "path": "/api/v1/ticket_milestones",
+   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_milestones"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1491"
+   ]
+  },
+  {
+   "op": "updateTicketMilestone",
+   "method": "PATCH",
+   "path": "/api/v1/ticket_milestones/:id",
+   "what": "更新（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_milestones"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1491"
+   ]
+  },
+  {
+   "op": "deleteTicketMilestone",
+   "method": "DELETE",
+   "path": "/api/v1/ticket_milestones/:id",
+   "what": "削除（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_milestones"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1491"
+   ]
+  },
+  {
+   "op": "reorderTicketMilestones",
+   "method": "POST",
+   "path": "/api/v1/ticket_milestones/order",
+   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_milestones"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1491"
    ]
   },
   {

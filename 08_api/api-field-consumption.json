@@ -10440,6 +10440,25 @@
   },
   {
    "entity": "tickets",
+   "field": "milestone_id",
+   "consumed_by_screens": [
+    "bridge-setup",
+    "approvals",
+    "clone-chat",
+    "ai-activity",
+    "audit",
+    "account",
+    "member-detail",
+    "tickets",
+    "masters",
+    "requests",
+    "portal"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "tickets",
    "field": "estimate_minutes",
    "consumed_by_screens": [
     "bridge-setup",
@@ -10953,6 +10972,98 @@
    "field": "is_fixed",
    "consumed_by_screens": [
     "tickets",
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "<common>",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "key",
+   "consumed_by_screens": [],
+   "internal": false,
+   "reason": "★ どの画面にも出ない"
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "name",
+   "consumed_by_screens": [],
+   "internal": false,
+   "reason": "★ どの画面にも出ない"
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "color_key",
+   "consumed_by_screens": [],
+   "internal": false,
+   "reason": "★ どの画面にも出ない"
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "dir",
+   "consumed_by_screens": [],
+   "internal": false,
+   "reason": "★ どの画面にも出ない"
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "reason_required",
+   "consumed_by_screens": [],
+   "internal": false,
+   "reason": "★ どの画面にも出ない"
+  },
+  {
+   "entity": "ticket_priorities",
+   "field": "position",
+   "consumed_by_screens": [],
+   "internal": false,
+   "reason": "★ どの画面にも出ない"
+  },
+  {
+   "entity": "ticket_milestones",
+   "field": "<common>",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "ticket_milestones",
+   "field": "name",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_milestones",
+   "field": "due_on",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_milestones",
+   "field": "description",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ticket_milestones",
+   "field": "position",
+   "consumed_by_screens": [
     "masters"
    ],
    "internal": false,
@@ -11621,6 +11732,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11633,6 +11745,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11645,6 +11758,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11657,6 +11771,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11669,6 +11784,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11681,6 +11797,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11693,6 +11810,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11705,6 +11823,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11717,6 +11836,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11729,6 +11849,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11741,6 +11862,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11753,6 +11875,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11765,6 +11888,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -11777,6 +11901,7 @@
    "consumed_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -14612,5 +14737,12 @@
    "reason": "マスタ。label は各画面の札・選択肢として出る"
   }
  ],
- "unconsumed": []
+ "unconsumed": [
+  "ticket_priorities.key",
+  "ticket_priorities.name",
+  "ticket_priorities.color_key",
+  "ticket_priorities.dir",
+  "ticket_priorities.reason_required",
+  "ticket_priorities.position"
+ ]
 }

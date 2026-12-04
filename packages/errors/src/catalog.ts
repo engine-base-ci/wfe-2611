@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。512 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。517 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9146,6 +9146,91 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "mfa-setup",
       "state": "step-up-unread"
+    }
+  },
+  "E-MIL-001": {
+    "id": "E-MIL-001",
+    "cls": "conflict",
+    "message": "同じ名前の節目があります。別の名前にしてください",
+    "action": "別の名前にする",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-MIL-001",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "masters"
+    }
+  },
+  "E-MIL-002": {
+    "id": "E-MIL-002",
+    "cls": "conflict",
+    "message": "節目は 200 までです",
+    "action": "使い終わった節目を消してから足す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-MIL-002",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "masters"
+    }
+  },
+  "E-MIL-003": {
+    "id": "E-MIL-003",
+    "cls": "conflict",
+    "message": "ほかの人が先に節目を変えました。読み直してから並べてください",
+    "action": "読み直してから並べ直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-MIL-003",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "masters"
+    }
+  },
+  "E-MIL-004": {
+    "id": "E-MIL-004",
+    "cls": "conflict",
+    "message": "この節目を使っているチケットがあります。別の節目に移すか、節目を外すかを選んでください",
+    "action": "移す先を選ぶか、節目を外すを選んで消す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-MIL-004",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "masters"
+    }
+  },
+  "E-MIL-005": {
+    "id": "E-MIL-005",
+    "cls": "conflict",
+    "message": "移す先の節目が見つかりません。読み直してから選んでください",
+    "action": "読み直して移す先を選び直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-MIL-005",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "masters"
     }
   }
 };
