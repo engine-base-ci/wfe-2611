@@ -13,7 +13,6 @@ VALUE_RANGES = {
     "updateTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}},
     "reorderTicketMilestones": {"milestone_ids": {"minItems": 1}},
 }
-UNEXPRESSIBLE_422 = {
-    "deleteTicketMilestone": ["move_to と clear を両方送った（問い合わせの組み合わせは契約の値域で書けない）"],
-}
+# 消す口の問い合わせの値は screen_api.d/K-1491.py の QUERY_RANGES で契約に書く（値域の表を持つ口は UNEXPRESSIBLE_422 を持たない・K-468・K144-SHAPE-028）
+UNEXPRESSIBLE_422 = {}
 AGENT_ANSWERS = {}

@@ -51127,13 +51127,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: VALIDATION_ERROR（契約に書けない値の決まり：move_to と clear を両方送った（問い合わせの組み合わせは契約の値域で書けない））
+          description: VALIDATION_ERROR
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-unexpressible-422:
-          - move_to と clear を両方送った（問い合わせの組み合わせは契約の値域で書けない）
         '409':
           description: E-MIL-004／E-MIL-005
           content:

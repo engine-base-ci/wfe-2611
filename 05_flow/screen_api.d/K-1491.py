@@ -40,15 +40,13 @@ INPUT_RULES = {
 }
 
 # 消すの問い合わせ：移す先の節目（uuid）か、節目を外す（clear=true）。どちらも無くてよい（使っていれば片方が要る＝409 E-MIL-004）。両方は 422
+#   値の決まりは問い合わせの値域の表（QUERY_RANGES）で契約に書く。値域の表を持つ口は契約に書けない決まりの表（UNEXPRESSIBLE_422・x-unexpressible-422）を持たない（K-468・K144-SHAPE-028）。
+#   両方を送ったときの 422 は口の振る舞いのまま（ERRORS_4XX の 422 の trigger に書く）
 QUERIES = {
     "deleteTicketMilestone": ["move_to", "clear"],
 }
 QUERY_RANGES = {
     "deleteTicketMilestone": {"move_to": {"format": "uuid"}, "clear": {"enum": ["true"]}},
-}
-
-UNEXPRESSIBLE_422 = {
-    "deleteTicketMilestone": ["move_to と clear を両方送った（問い合わせの組み合わせは契約の値域で書けない）"],
 }
 
 _MILESTONE = {
