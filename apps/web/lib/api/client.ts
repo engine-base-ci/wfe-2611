@@ -3,6 +3,7 @@
 import type { ApiError, ApiResponse } from "@kaname/contracts";
 import { WEB_ENV } from "@/lib/env";
 import { clearShellView } from "@/lib/shell-view";
+import { releaseLeaveGuards } from "@/lib/leave-guard-state";
 import { noticeMfaRequired } from "@/lib/mfa-gate";
 import { noticeTermsRequired } from "@/lib/terms-gate";
 import { ENDPOINTS, type EndpointDef, type EndpointKind } from "@kaname/contracts";
@@ -63,8 +64,9 @@ export const clearDraftCopies = (): void => {
   }
 };
 /** 「入っていない」と分かった（API が 401）。手元の鍵と書きかけの写しを捨てて入り直しへ（auth-ext の口も同じ扱い・D-086.4）。
- *  書きかけはサーバーの下書きに残してある（作る前にすぐ残す・K-60） */
+ *  作る面は自動の下書きを持たない（D-128.180）。離れる前の確かめは外す（D-128.181） */
 export const notifyUnauthorized = (): void => {
+  releaseLeaveGuards();
   setToken(null);
   clearDraftCopies();
   onUnauthorized?.();

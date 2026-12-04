@@ -12,13 +12,25 @@
 //   「作る」はいつも空から始め、続きは下書きから開いたとき（?new=1&draft=<id>）だけ出す
 //   頭の［下書き N］（K-1472・drafts-button）：一覧は最初は先読みの答え（choices.drafts）、作り直したとき（tickets-page が drafts を渡さない）は読み直す。
 //   ［開く］は K-1471 の requestLeave を通して /tickets?new=1&draft=<id> へ。下書きの id は K-1470 の draftId（作る口・閉じると同じ 1 つの ref）を描くたびに読んで currentId に渡し、いま開いている下書きを消したらその同じ id を newDraftId() に替える（欄はそのまま・消した下書きを生き返らせない・別の state は持たない）
+//   書きかけ（開いたときから欄を変えた・AI と話した）のまま離れるときは確かめる（K-1471・D-128.181・useLeaveGuard）。作れた後・閉じた後は外してから移る
 import "./create-ticket.css";
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Badge, Button, Callout, DateField, ErrorState, KSelect, Loading, TextField, type KOption } from "@/components/k";
+import {
+  Badge,
+  Button,
+  Callout,
+  DateField,
+  ErrorState,
+  KSelect,
+  Loading,
+  TextField,
+  useLeaveGuard,
+  type KOption,
+} from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { requestLeave } from "@/lib/leave-guard-state";
@@ -117,6 +129,9 @@ const GONE_NOTE = {
 } as const;
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const BASE: DraftBody = { priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
+/** 書きかけかを比べる鍵：空の字・null は無いのと同じ（書いて空に戻したら書きかけでない・K1471-UI-004） */
+const draftKey = (v: DraftBody): string =>
+  JSON.stringify(v, (_k, x: unknown) => (x === "" || x === null ? undefined : x));
 
 /** 入口と同じ形の確かめ（画面でも先に止める。サーバーが最後の砦）。優先度の理由・予定時間・会社の項目は K-569 の checkFields が見る */
 export function checkForm(d: DraftBody, today = todayJst()): Fields {
@@ -227,7 +242,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const [d, setD] = useState<DraftBody>(BASE);
   const [opened, setOpened] = useState<Opened>(draftParam ? { kind: "loading" } : { kind: "ready", missing: false });
   /** 開いたとき（読み終えた後）の中身。今の中身と違えば書きかけ（閉じるで残す・K-1471 が離れるときの確かめに使う） */
-  const [base, setBase] = useState<string | null>(null);
+  const [base, setBase] = useState<DraftBody | null>(null);
   /** この作る面の下書きの id（作る口と残す口の両方に使う）。下書きから開いて読めたらその id */
   const draftId = useRef<string>("");
   if (!draftId.current) draftId.current = newDraftId();
@@ -252,7 +267,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const [tooLarge, setTooLarge] = useState<string | null>(null);
   /** 開き終えたか。下書きから開くときは読み終えるまで欄を出さない（読み終えた中身で、先に書いた欄を上書きしない・K-60） */
   const ready = opened.kind === "ready";
-  const dirty = base !== null && JSON.stringify(d) !== base;
+  const dirty = base !== null && draftKey(d) !== draftKey(base);
   const { kinds: kindFields } = useTicketKinds();
   // 状態のマスタと節目（作る面の最初の段で先読みしたキャッシュ・K-1442）。読めなければ欄ごとに押せない形
   const { stages, state: stageState, retry: retryStages } = useCreateStages();
@@ -276,6 +291,8 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const body: BodyState = d.body ?? initialBody(kind);
   /** 右の AI との会話（K-767）。言うたびに渡すのは、その時の欄の中身 */
   const talk = useDraftTalk();
+  /** 書きかけ（欄を変えた・AI と話した）のまま離れるときの確かめ（K-1471） */
+  const guard = useLeaveGuard(dirty || talk.started);
   const now = useRef(d);
   now.current = d;
   // AI に渡す本文は作る口と同じく薄い節（種別のひな形の注）を落とした中身（何も書いていなければ空・K767-UI-002）
@@ -308,7 +325,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
         body: parented.body ?? initialBody(choices.kinds.find((k) => k.id === parented.kind_id)),
       };
       setD(next);
-      setBase(JSON.stringify(next));
+      setBase(next);
     },
     [choices.kinds, choices.scopes, seed?.title, seed?.parent],
   );
@@ -481,8 +498,11 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       const id = String((r.data as { id: string }).id);
       // 作る時の会話があれば、このチケットへ移して右のパネルの AI のタブで開く（無ければ今までどおり・K-767・D-153.36）
       const adopted = await talk.adopt(id);
-      if (adopted.kind === "none") return onCreated(id);
-      window.location.assign(`/tickets/${id}?ai=1${adopted.kind === "failed" ? "&adopt=failed" : ""}`);
+      // 作れたので確かめを外してから移る（開いていた確かめの小窓も閉じる・K1471-UI-022）
+      guard.release(() => {
+        if (adopted.kind === "none") return onCreated(id);
+        window.location.assign(`/tickets/${id}?ai=1${adopted.kind === "failed" ? "&adopt=failed" : ""}`);
+      });
     } finally {
       sending.current = false;
       setBusy(false);
@@ -492,7 +512,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   /** 下書きのまま閉じる：書きかけなら 1 回残して答えを待ち、残せたら閉じる。残せなければ留まって知らせる（書いたものは画面に残す） */
   const closeKeep = async () => {
     if (keeping.current || sending.current) return;
-    if (!dirty) return onClose();
+    if (!dirty) return guard.release(onClose);
     keeping.current = true;
     setClosing(true);
     setKeepNote(null);
@@ -502,7 +522,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     try {
       const r = await saveDraft(draftId.current, d);
       if (!alive.current) return;
-      if (r.kind === "saved") return onClose();
+      if (r.kind === "saved") return guard.release(onClose);
       if (r.kind === "expired") return onExpired();
       if (r.kind === "too_large") return setTooLarge(r.message ?? TOO_LARGE);
       // もうチケットになった下書き（別のタブで作った・D-129.13）：次に押したら新しい id で残す
@@ -540,6 +560,18 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     talk.rebase(patch);
     setApplied((m) => ({ ...m, ...marks }));
   };
+  /** 「過去のチケットから複製」の前：書きかけなら確かめ、［移る］で欄と会話を開いたときに戻してから元を選ぶ小窓を開く（K1471-UI-012・013） */
+  const beforeDuplicate = (open: () => void) =>
+    guard.confirmLeave(() => {
+      if (base) {
+        setD(base);
+        now.current = base;
+      }
+      setApplied({});
+      setErrors({});
+      talk.reset();
+      open();
+    });
   const nowDraft = draftOf(d as unknown as Parameters<typeof draftOf>[0]);
 
   const people = choices.members;
@@ -615,7 +647,9 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
 
   return (
     <>
+      {guard.dialog}
       <CreateHead
+        beforeDuplicate={beforeDuplicate}
         drafts={
           <DraftsButton
             list={draftsList}
