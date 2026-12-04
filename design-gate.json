@@ -326,7 +326,10 @@
     "backup-codes": ".k-backup-codes",
     "backup-code": ".k-backup-code",
     "sec-summary": ".k-sec-summary",
-    "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]"
+    "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]",
+    "datefield-dot": ".k-datefield-dot",
+    "datefield-nav": ".k-datefield-nav",
+    "datefield-pop": ".k-datefield-pop"
   },
   "component_exempt": [
     {
@@ -672,6 +675,38 @@
     {
       "part": "f9s-pill",
       "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。札の行の高さ 1.8 を .k-f9s-pill が var(--k-c-f9s-pill-lh) で読む。値は行の高さ（line-height）だけで、D5 が比べる性質に無い（比べた値 0 個のまま緑にしない・K218-DS-025）"
+    },
+    {
+      "part": "datefield-day",
+      "reason": "日付の欄（K-1436）：升の 44 角は .k-datefield-grid の grid-template-columns・grid-auto-rows の値で当てる（767 以下は 1fr に替わるので升の規則に幅を書かない）"
+    },
+    {
+      "part": "datefield-quick",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。格子の列（早見の列の幅 .k-datefield-quick）の規則の値で当てる（var(--k-c-datefield-quick-*) で読む）"
+    },
+    {
+      "part": "datefield-q",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。767 以下の早見のボタンの flex-basis の規則の値で当てる（var(--k-c-datefield-q-*) で読む）"
+    },
+    {
+      "part": "datefield-rule",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。早見と格子の区切り・足の上の線（border-right・border-top）の規則の値で当てる（var(--k-c-datefield-rule-*) で読む）"
+    },
+    {
+      "part": "datefield-other",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。範囲のもう片方の丸（[data-other] の box-shadow）の規則の値で当てる（var(--k-c-datefield-other-*) で読む）"
+    },
+    {
+      "part": "datefield-today",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。今日の点（::after）の規則の値で当てる（var(--k-c-datefield-today-*) で読む）"
+    },
+    {
+      "part": "datefield-focus",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。引き金の :focus-visible の box-shadow の規則の値で当てる（var(--k-c-datefield-focus-*) で読む）"
+    },
+    {
+      "part": "datefield-ring",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。日の丸の :focus-visible の outline・outline-offset の規則の値で当てる（var(--k-c-datefield-ring-*) で読む）"
     }
   ],
   "max_type_sizes": 10,
