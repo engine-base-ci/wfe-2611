@@ -1,0 +1,15 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/tests/k/k392-thread-read.spec.ts",
+    "apps/web/tests/k/k703-knowledge-complete-guard.spec.ts",
+    "apps/web/tests/k/k764-ticket-talk.spec.ts",
+    "apps/web/tests/k/thread-mock.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1481-old-anchors.spec.ts"
+   ]
+  }
+ ]
+}
