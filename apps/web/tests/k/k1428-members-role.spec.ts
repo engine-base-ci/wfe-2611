@@ -3,7 +3,7 @@
 //   前は自分の行を押せない ▾（aria-disabled）で描いていて、globals.css の薄さ 0.55 と灰の字が重なり、紺の札が灰に褪せて押せない物に見えた（代表の指摘）。
 //   ログイン・外枠・役は本物。メンバーの口は f10-kit.ts の mockApi で網の手前で差し替える。選ぶ欄（KSelect）と札（Face・roleTone）は K-1435・K-1434 の物。
 //   固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { F10_PAIRS, WS_NAME, mockApi, openAt, overflowX } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -19,9 +19,9 @@ const TONE: Record<string, string> = {
   メンバー: "lavender",
   閲覧のみ: "neutral",
 };
-const opacity = (page: Page, sel: string) =>
-  page
-    .locator(sel)
+/** 札そのもの（.k-face・役割は .k-chip）から祖先までの不透明度の積（札・札の包み・行のどこに薄さを掛けても 1 未満になる） */
+const opacity = (face: Locator) =>
+  face
     .first()
     .evaluate((el) => {
       let o = 1;
@@ -84,7 +84,7 @@ test("K1428-UI-002 ほかの人の行の役割は共通の選ぶ欄で、顔は�
     await expect(face, who).toContainText(role);
     await expect(face, who).toHaveAttribute("data-f7-tone", TONE[role]!);
   }
-  expect(await opacity(page, ".k-inv-role-cell .k-kselect-trigger")).toBe(1);
+  expect(await opacity(roleSel(page, "営業", "佐藤 花子").locator(".k-face, .k-chip"))).toBe(1);
 });
 
 test("K1428-UI-003 自分の行：選ぶ欄は出さず、役割の色の札「管理者」（indigo）＋鍵の印＋「自分では変えられません」（title に「ほかの管理者が変えられます」）・不透明度 1・押しても何も開かない", async ({
@@ -103,7 +103,7 @@ test("K1428-UI-003 自分の行：選ぶ欄は出さず、役割の色の札「�
     "title",
     "自分の役割は、自分では変えられません（ほかの管理者が変えられます）",
   );
-  expect(await opacity(page, ".k-f10m-role-fixed")).toBe(1);
+  expect(await opacity(face)).toBe(1);
   await face.click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
 });
@@ -127,10 +127,17 @@ test("K1428-UI-005 幅 1440：同じグループの中で役割の札の左端�
   page,
 }) => {
   await openList(page);
+  // 列の箱でなく札そのものの左端（選ぶ欄の引き金の内の余白で札がずれる形も拾う。下絵 members-roles の幅 1440 では 4 行とも同じ x）
   const xs = await group(page, "営業")
     .locator(".k-inv-role-cell")
-    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x)));
+    .evaluateAll((els) =>
+      els.map((e) => {
+        const face = e.querySelector(".k-face, .k-chip");
+        return face ? Math.round(face.getBoundingClientRect().x) : Number.NaN;
+      }),
+    );
   expect(xs.length).toBeGreaterThan(2);
+  expect(xs.filter((x) => Number.isNaN(x)), "札の無い役割の列").toEqual([]);
   expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(1);
   const sub = row(page, "営業", "鈴木 一郎").locator(".k-inv-sub");
   expect(await sub.evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
