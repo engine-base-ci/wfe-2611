@@ -1,0 +1,22 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/components/k/brand-welcome.tsx",
+    "apps/web/components/k/brand-welcome.css",
+    "apps/web/styles/brand-welcome.generated.css",
+    "apps/web/components/providers.tsx",
+    "apps/web/features/F4/create-ticket/shell-frames.ts",
+    "apps/web/tests/_lib/welcome-seen.ts",
+    "apps/web/playwright.config.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1338-welcome.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1338-welcome.spec.ts": "list-mock.ts・f7-shell-mock.ts・claude-code-mock.ts・ops-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1338",
+  "scripts/ci/k1338_welcome_sites_test.py": "画面のコードと試験の設定を字で読む・K-1338"
+ }
+}
