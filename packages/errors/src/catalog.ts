@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。512 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。513 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9146,6 +9146,25 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "mfa-setup",
       "state": "step-up-unread"
+    }
+  },
+  "E-TKT-005": {
+    "id": "E-TKT-005",
+    "cls": "permission",
+    "message": "一緒に移す子・孫に、あなたが直せないチケットがあります。このチケットだけ移すか、その子のグループの人に頼んでください",
+    "action": "「このチケットだけ移す」を選ぶか、その子のグループの人に頼む",
+    "undo": false,
+    "severity": "low",
+    "support_code": "TKT-005",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "detail"
     }
   }
 };

@@ -1,7 +1,7 @@
 {
  "meta": {
   "version": "v3.1",
-  "created_at": "2026-11-29",
+  "created_at": "2026-12-04",
   "_doc": "05_flow/build_functional.py が flow.json・ER図・モック・errors.json から生成。手で直さない。",
   "source": [
    "D-053.1",
@@ -199,7 +199,8 @@
     "E-TALK-082",
     "E-TALK-062",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -578,7 +579,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-001",
     "D-001.5",
@@ -718,7 +719,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-026",
     "D-037",
@@ -808,7 +809,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-042",
     "D-053.3",
@@ -1070,7 +1071,8 @@
     "E-ME-051",
     "E-GST-040",
     "E-GST-041",
-    "E-AUTH-022"
+    "E-AUTH-022",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -2082,7 +2084,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-002",
     "D-003.1",
@@ -2338,7 +2340,8 @@
     "E-TALK-062",
     "E-GST-040",
     "E-GST-041",
-    "E-GST-150"
+    "E-GST-150",
+    "E-TKT-005"
    ],
    "policies": [
     "C1",
@@ -2760,7 +2763,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.7",
     "D-004",
@@ -3034,7 +3037,8 @@
     "E-AUD-002",
     "E-AUD-010",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-TKT-005"
    ],
    "policies": [
     "C1",
@@ -3554,7 +3558,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.7",
     "D-008.2",
@@ -3814,7 +3818,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-006.2",
     "D-010",
@@ -4132,7 +4136,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003",
     "D-003.1",
@@ -4325,7 +4329,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.1",
     "D-003.3",
@@ -4575,7 +4579,8 @@
     "E-GST-003",
     "E-GST-040",
     "E-GST-041",
-    "E-PLAN-003"
+    "E-PLAN-003",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -5270,7 +5275,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.1",
     "D-004.10",
@@ -5975,7 +5980,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003",
     "D-003.1",
@@ -6452,7 +6457,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-010.7",
     "D-015",
@@ -6705,7 +6710,8 @@
     "E-TALK-082",
     "E-TALK-062",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -7312,7 +7318,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.7",
     "D-010",
@@ -7467,7 +7473,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-030",
     "D-030.10",
@@ -7679,7 +7685,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-002",
     "D-002.2",
@@ -8241,7 +8247,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-002",
     "D-002.2",
@@ -8647,7 +8653,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-006.5",
     "D-013.1",
@@ -8809,7 +8815,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-030.6",
     "D-037",
@@ -8940,7 +8946,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-010.7",
     "D-019.3",
@@ -9133,7 +9139,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-026",
     "D-026.2",
@@ -9324,7 +9330,8 @@
     "E-GST-130",
     "E-GST-140",
     "E-GST-141",
-    "E-GST-142"
+    "E-GST-142",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -9483,7 +9490,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.121",
     "D-125.123",
@@ -9623,7 +9630,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.121",
     "D-125.122",
@@ -9792,7 +9799,8 @@
     "E-AUD-002",
     "E-AUD-010",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-TKT-005"
    ],
    "policies": [
     "C2"
@@ -10021,7 +10029,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-007",
     "D-012",
@@ -10220,7 +10228,8 @@
     "E-TALK-082",
     "E-TALK-062",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -10554,7 +10563,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.9",
     "D-007",
@@ -10678,7 +10687,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-013",
     "D-014",
@@ -10924,7 +10933,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-010",
     "D-038",
@@ -11036,7 +11045,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-004",
     "D-007",
@@ -11117,7 +11126,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-029",
     "D-025",
@@ -11183,7 +11192,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-015",
     "D-044",
@@ -11280,7 +11289,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-012",
     "D-043",
@@ -11348,7 +11357,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-002",
     "D-004",
@@ -11415,7 +11424,7 @@
    "checklist": [],
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-11-29",
+   "decided_at": "2026-12-04",
    "source": [
     "D-017",
     "D-042",

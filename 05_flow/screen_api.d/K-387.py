@@ -11,12 +11,15 @@
 # K-483：期限・開始日の組を足す（features/F7/due/・DB の関数 app.ticket_due_set・20261123085800）。due_on・start_on は暦にある YYYY-MM-DD か null。
 #   due_on を送るときは due_reason が要る（なくすときも初めて決めるときも）。理由だけ・expected だけは送れない。
 #   今日より前の期限（409 E-VAL-012）・開始日が期限より後（409 E-VAL-028）は契約に書けないので 409（番号の定義は K-437）
+# K-1499：種別とグループの組（K-1457）に with_children（真偽）を足す（DB の関数 app.ticket_kind_scope_set を 20261202120200 で作り直す）。
+#   真でグループが変わるときだけ子・孫も同じ取引で同じグループへ移す。直せない子・孫が 1 件でもあれば 403 E-TKT-005 で何も移さない（D-128.214）
 INPUTS = {
     "updateTicket": ("TicketUpdateInput", {"stage_id": "uuid", "stage_key": "string", "actual_minutes": "integer?", "hold_reason": "string", "resume_condition": "string",
                                            "priority": "string", "priority_reason": "string", "parent_ticket_id": "uuid?",
                                            "fields": "object", "estimate_minutes": "integer?",
                                            "due_on": "string?", "start_on": "string?", "due_reason": "string",
-                                           "expected_due_on": "string?", "expected_start_on": "string?"}),
+                                           "expected_due_on": "string?", "expected_start_on": "string?",
+                                           "with_children": "boolean"}),
 }
 
 RESPONSES = {
@@ -44,6 +47,9 @@ VALUE_RANGES = {
 
 ERRORS_4XX = {
     "updateTicket": [
+        {"status": 403, "code": "E-TKT-005", "body": {"error": "forbidden", "code": "E-TKT-005"}, "errors": ["E-TKT-005"],
+         "trigger": "子も一緒に移すとき、押した人が直せない子・孫がある（K-1499）",
+         "ears_form": "UNWANTED: IF 子も一緒に移すときに押した人が直せない子・孫があるなら、Kaname は 403 と E-TKT-005 を返し、何も移さない"},
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
          "trigger": "チケットが無い・別の会社・消した（入口の行の守り）か、段の id（stage_id）が指す段が無い・別の会社の段・消した段（欄 stage_id）か、親（parent_ticket_id）が指すチケットが無い・別の会社・消した・自分に見えない、会社の項目（fields）の鍵が指す項目が無い・別の会社・消した（欄・明細なし）",
          "ears_form": "UNWANTED: IF チケットか指した段・親が無いか見えないなら、Kaname は 404 を返し、在るかを漏らさず何も書かない"},
@@ -129,7 +135,7 @@ ERRORS_4XX = {
 #   1 段は stage_id か stage_key の片方だけ／空の体は断る（どれか 1 欄は要る）／stage_key hold は理由と条件が要る／stage_key todo・doing は理由と条件を付けない
 #   優先度が高は priority_reason が要る・priority_reason は優先度が高のときだけ（K-440）
 #   「ほかの欄（題名・期限など）」は入力の形に無い欄＝知らない欄なので、形が断る（E-VAL-018 の前処理と同じ 422）
-_FIELDS = ["stage_id", "stage_key", "actual_minutes", "hold_reason", "resume_condition", "priority", "priority_reason", "parent_ticket_id", "fields", "estimate_minutes", "due_on", "start_on"]
+_FIELDS = ["stage_id", "stage_key", "actual_minutes", "hold_reason", "resume_condition", "priority", "priority_reason", "parent_ticket_id", "fields", "estimate_minutes", "due_on", "start_on", "with_children"]
 INPUT_RULES = {
     "updateTicket": {"allOf": [
         {"not": {"required": ["stage_id", "stage_key"]}},
