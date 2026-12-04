@@ -151,7 +151,7 @@ test("K1453-UI-007 端の行：一番上の段では『上へ動かす』、一�
   expect(await isOff(gitem(page, "下へ動かす"))).toBe(true);
   expect(await isOff(gitem(page, "本文に戻す")), "段落では本文に戻すも押せない").toBe(true);
   await gitem(page, "上へ動かす").click({ force: true });
-  expect(topTexts(await outDoc(page))).toEqual(["先月の請求書の見本を見て書式をそろえる。"]);
+  await expect.poll(async () => topTexts(await outDoc(page))).toEqual(["先月の請求書の見本を見て書式をそろえる。"]);
 });
 
 test("K1453-UI-008 幅 375 は⋮⋮だけ：幅 375 で 2 つ目の段を押す（カーソルを置く）と、その段の左に⋮⋮が出て、＋は描かれない（要素が 0 個）。⋮⋮→『上へ動かす』で 小さい見出し が一番上になる。頁の横のはみ出しは 0", async ({
