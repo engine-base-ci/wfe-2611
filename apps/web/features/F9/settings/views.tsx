@@ -51,7 +51,7 @@ const KIND_TEMPLATE: Doc = {
 
 /** 選べる色（正本の見分けの色 8 つ） */
 export type Tone = "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
-const TONES: readonly { tone: Tone; name: string }[] = [
+export const TONES: readonly { tone: Tone; name: string }[] = [
   { tone: "indigo", name: "藍" },
   { tone: "teal", name: "青緑" },
   { tone: "amber", name: "黄土" },
@@ -63,12 +63,23 @@ const TONES: readonly { tone: Tone; name: string }[] = [
 ];
 
 /** 色を選ぶ（onChange を渡すと value で制御する。渡さない呼び方（モック）は既定の印だけ） */
-export function ColorPick({ value, name, onChange }: { value: Tone; name: string; onChange?: (t: Tone) => void }) {
+export function ColorPick<T extends string = Tone>({
+  value,
+  name,
+  onChange,
+  tones = TONES as unknown as readonly { tone: T; name: string }[],
+}: {
+  value: T;
+  name: string;
+  onChange?: (t: T) => void;
+  /** 選べる色（無ければ見分けの色 8 つ。優先度は赤・灰も選べる） */
+  tones?: readonly { tone: T; name: string }[];
+}) {
   return (
     <fieldset className="k-f9s-colors">
       <legend className="k-label">色</legend>
       <div className="k-f9s-swatches">
-        {TONES.map((t) => (
+        {tones.map((t) => (
           <label key={t.tone} className="k-f9s-swatch" data-tone={t.tone} title={t.name}>
             <Radio
               name={name}
@@ -96,7 +107,7 @@ export function SettingsLoading() {
 }
 
 // ---------------------------------------------------------------- 画面の骨組み（見出しとタブ）
-export type SettingsTab = "kinds" | "stages" | "fields";
+export type SettingsTab = "kinds" | "stages" | "priorities" | "fields";
 
 export function TicketSettings({
   tab,
@@ -116,7 +127,7 @@ export function TicketSettings({
     <section className="k-root k-page k-me-page k-f9s-page" aria-labelledby="tset-title">
       <header className="k-page-head">
         <h1 id="tset-title">チケットの設定</h1>
-        <p className="k-page-sub">チケットの種別・状態・項目を、会社のやり方に合わせます</p>
+        <p className="k-page-sub">チケットの種別・状態・優先度・項目を、会社のやり方に合わせます</p>
       </header>
       <Tabs
         label="チケットの設定の中"
@@ -126,6 +137,7 @@ export function TicketSettings({
           [
             { value: "kinds", label: "種別" },
             { value: "stages", label: "状態" },
+            { value: "priorities", label: "優先度" },
             { value: "fields", label: "項目" },
           ] as const
         ).map((i) => ({
@@ -292,14 +304,8 @@ export interface StageDraftLive {
   onTone: (t: Tone) => void;
 }
 
-/** 状態の欄の動き（K-708 が渡す。渡さない呼び方（モック）は今の見た目のまま） */
-export interface StagesLive {
-  draft?: StageDraftLive | undefined;
-  onEdit: (id: string) => void;
-  onCancel: () => void;
-  onSave: () => void;
-  onDelete: (id: string) => void;
-  onAdd: () => void;
+/** つまみで並べ替える動き（状態 K-708・優先度 K-1426 で同じ物。値は use-grip-order.ts） */
+export interface GripLive {
   /** キーボードでつかんでいる行 */
   grabbed?: string | undefined;
   /** 並べ替えの答えを待つ間（つまみは押せない） */
@@ -314,14 +320,25 @@ export interface StagesLive {
   onDropOn: (targetId: string, after: boolean) => void;
 }
 
+/** 状態の欄の動き（K-708 が渡す。渡さない呼び方（モック）は今の見た目のまま） */
+export interface StagesLive extends GripLive {
+  draft?: StageDraftLive | undefined;
+  onEdit: (id: string) => void;
+  onCancel: () => void;
+  onSave: () => void;
+  onDelete: (id: string) => void;
+  onAdd: () => void;
+}
+
 const GRIP_KEYS = new Set(["Enter", " ", "ArrowUp", "ArrowDown", "Escape"]);
 
-function gripProps(s: StageRow, live: StagesLive | undefined) {
+/** つまみの button に渡す物（locked はつかめない訳） */
+export function gripProps(s: { id: string; locked?: string | undefined }, live: GripLive | undefined) {
   if (!live) return {};
   if (s.locked) return { "aria-disabled": true as const, title: s.locked, draggable: false };
   const held = live.grabbed === s.id;
   return {
-    "data-stage-grip": s.id,
+    "data-grip-id": s.id,
     "aria-pressed": held,
     disabled: live.gripBusy,
     draggable: !live.gripBusy,
@@ -342,7 +359,8 @@ function gripProps(s: StageRow, live: StagesLive | undefined) {
   };
 }
 
-function dropProps(id: string, live: StagesLive | undefined) {
+/** 行（li）に渡す物：マウスで落とされたとき */
+export function dropProps(id: string, live: GripLive | undefined) {
   if (!live) return {};
   return {
     onDragOver: (e: DragEvent<HTMLLIElement>) => e.preventDefault(),
