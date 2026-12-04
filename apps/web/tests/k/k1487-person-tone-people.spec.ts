@@ -156,7 +156,9 @@ test("K1487-UI-008 横の溢れ：下絵 people-account・inv-members・op-team 
   for (const [path, mock] of screens) {
     for (const w of [375, 768, 1440]) {
       await open(page, path, mock, w);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
       expect(over, `${mock} 幅 ${w}`).toBe(0);
     }
   }

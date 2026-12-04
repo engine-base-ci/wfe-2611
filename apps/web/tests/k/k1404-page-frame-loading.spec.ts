@@ -110,7 +110,9 @@ test.describe("K-1404 メンバー", () => {
     await expect(headActs(page)).toHaveText(["＋ グループ", "並びを替える", "＋ 招く"]);
   });
 
-  test("K1404-UI-003 幅 375・768・1440：メンバーの読み込み中も横溢れ 0（scrollWidth − clientWidth）", async ({ page }) => {
+  test("K1404-UI-003 幅 375・768・1440：メンバーの読み込み中も横溢れ 0（scrollWidth − clientWidth）", async ({
+    page,
+  }) => {
     const mk = await mockApi(page);
     mk.hold("members");
     for (const width of [375, 768, 1440]) {

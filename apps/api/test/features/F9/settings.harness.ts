@@ -56,7 +56,13 @@ export async function startSettings(hookFiles: readonly string[]): Promise<Setti
   const world: Settings["world"] = async (label) => {
     const c = await f.company(`${label} ${Math.random().toString(36).slice(2, 7)}`, "EG");
     const admin = await f.person(c.tenantId, c.rootScope, { name: "管理者", ticketAbility: "edit" });
-    await grant(c, admin.id, ["ticket_kinds", "ticket_stages", "custom_fields", "ticket_priorities", "ticket_milestones"]); // ticket_priorities は v1.0.4 K-1422・ticket_milestones は K-1490（表が無い木では grant が飛ばす）
+    await grant(c, admin.id, [
+      "ticket_kinds",
+      "ticket_stages",
+      "custom_fields",
+      "ticket_priorities",
+      "ticket_milestones",
+    ]); // ticket_priorities は v1.0.4 K-1422・ticket_milestones は K-1490（表が無い木では grant が飛ばす）
     const member = await f.person(c.tenantId, c.rootScope, { name: "メンバー", ticketAbility: "edit" });
     return { ...c, admin, member };
   };

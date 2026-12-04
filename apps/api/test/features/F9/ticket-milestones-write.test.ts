@@ -81,7 +81,9 @@ describe("節目を足す", () => {
     const d = await made(r);
     expect(Object.keys(d).sort()).toEqual(KEYS);
     expect(d).toMatchObject({ name: "12 月の締め", due_on: "2026-12-25", description: null, ticket_count: 0 });
-    const d2 = await made(await create(w, { name: "保守契約の更新", due_on: "2027-01-15", description: "更新の連絡を送る" }));
+    const d2 = await made(
+      await create(w, { name: "保守契約の更新", due_on: "2027-01-15", description: "更新の連絡を送る" }),
+    );
     expect(d2.description).toBe("更新の連絡を送る");
     const rows = await list(w);
     expect(rows.map((x) => x.name)).toEqual(["12 月の締め", "保守契約の更新"]);
@@ -152,7 +154,12 @@ describe("節目を直す・並べる", () => {
     await add(w, "保守契約の更新");
     const r = await update(w, id, { due_on: "2026-12-26" });
     expect(r.status).toBe(200);
-    expect(await made(r)).toMatchObject({ name: "12 月の締め", due_on: "2026-12-26", description: "前の説明", position: 10 });
+    expect(await made(r)).toMatchObject({
+      name: "12 月の締め",
+      due_on: "2026-12-26",
+      description: "前の説明",
+      position: 10,
+    });
     expect((await made(await update(w, id, { description: null }))).description).toBeNull();
     expect((await update(w, id, {})).status).toBe(422);
     expect((await update(w, id, { position: 5 })).status).toBe(422);
@@ -168,7 +175,11 @@ describe("節目を直す・並べる", () => {
       expect(r422.status, field).toBe(422);
       expect(JSON.stringify(await s.json(r422)), field).toContain(field);
     }
-    expect((await list(w)).find((x) => x.id === id)).toMatchObject({ name: "12 月の締め", due_on: "2026-12-26", description: null });
+    expect((await list(w)).find((x) => x.id === id)).toMatchObject({
+      name: "12 月の締め",
+      due_on: "2026-12-26",
+      description: null,
+    });
     expect((await made(await update(w, id, { name: "　\t締め 改\t　" }))).name).toBe("締め 改");
     await update(w, id, { name: "12 月の締め" });
     const dup = await update(w, id, { name: "保守契約の更新" });
@@ -269,7 +280,9 @@ describe("節目を消す", () => {
         [t1],
       )
     ).rows[0]!;
-    expect(line.changes).toEqual([{ field: "milestone", from: "12 月の締め", to: "保守契約の更新", raw_from: a, raw_to: b }]);
+    expect(line.changes).toEqual([
+      { field: "milestone", from: "12 月の締め", to: "保守契約の更新", raw_from: a, raw_to: b },
+    ]);
     expect(await s.n("select count(*) n from notifications where tenant_id = $1", [w.tenantId])).toBe(inbox0);
   });
   it("K1491-API-013 節目を外して消す（clear=true）：200 { id, moved }・チケットの節目は null（消したチケットも）・更新の行の to は null", async () => {
@@ -401,7 +414,10 @@ describe("守り・記録・失敗", () => {
         await fix();
       }
       expect(await mileOf(t), table).toBe(a);
-      expect((await list(w)).some((x) => x.id === a), table).toBe(true);
+      expect(
+        (await list(w)).some((x) => x.id === a),
+        table,
+      ).toBe(true);
       expect(await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]), table).toBe(a0);
       expect(await changeRows(t), table).toBe(0);
     }
@@ -418,7 +434,9 @@ describe("守り・記録・失敗", () => {
       await fix();
     }
     expect(
-      await s.n("select count(*) n from ticket_milestones where id = $1 and name = '一' and due_on = '2026-12-25'", [a]),
+      await s.n("select count(*) n from ticket_milestones where id = $1 and name = '一' and due_on = '2026-12-25'", [
+        a,
+      ]),
     ).toBe(1);
   });
   it("K1491-DB-001 関数は 4 本とも edit の権限が無い人には { error: forbidden } で何も書かない（足す・直す・消す・並べる）・持つ人は書ける", async () => {
@@ -461,7 +479,10 @@ describe("守り・記録・失敗", () => {
   });
   it("K1491-API-022 同時に書く（会社ごとの錠）：同じ名前を同時に 2 回足すと 201 と 409 E-MIL-001（503 でない）", async () => {
     const w = await fresh();
-    const [n1, n2] = await Promise.all([create(w, { ...ok, name: "同時の名前" }), create(w, { ...ok, name: "同時の名前" })]);
+    const [n1, n2] = await Promise.all([
+      create(w, { ...ok, name: "同時の名前" }),
+      create(w, { ...ok, name: "同時の名前" }),
+    ]);
     expect([n1.status, n2.status].sort()).toEqual([201, 409]);
     const loser = n1.status === 409 ? n1 : n2;
     expect(await code(loser)).toBe("E-MIL-001");
@@ -479,6 +500,8 @@ describe("守り・記録・失敗", () => {
     ]);
     expect([c1.status, c2.status].sort()).toEqual([201, 409]);
     expect(await code(c1.status === 409 ? c1 : c2)).toBe("E-MIL-002");
-    expect(await s.n("select count(*) n from ticket_milestones where tenant_id = $1 and deleted_at is null", [v.tenantId])).toBe(200);
+    expect(
+      await s.n("select count(*) n from ticket_milestones where tenant_id = $1 and deleted_at is null", [v.tenantId]),
+    ).toBe(200);
   });
 });

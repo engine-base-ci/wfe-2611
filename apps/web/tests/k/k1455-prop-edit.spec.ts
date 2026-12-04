@@ -537,8 +537,7 @@ test("K1455-UI-030 開始日の口の断り：403 は知らせ「この操作を
     await openNotion(page, 1440);
     await pickNext15(page, page, "開始日");
     if (r.status === 403) await expect(page.getByText(/この操作をする権限がありません/)).toBeVisible();
-    else
-      await expect(propValue(page, "開始日").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
+    else await expect(propValue(page, "開始日").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
     await expect(dateBox(page, "開始日")).toContainText(md(start));
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }

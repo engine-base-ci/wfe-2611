@@ -5,7 +5,16 @@
 //   本番の画面（K-825）は任意の props（onTab・onSearch・searchLabel・filterNote・more・onRetry・emptyHint・stale・content）を渡す。渡さない呼び方（下絵）は今の見た目のまま
 //   ことばの欄は打ちながら絞る（K-1399・部品 useLiveQuery）。新しい答えを待つ間（stale）は前の記録・0 件の文・件数の字を出したまま薄くする（D-128.216）
 import type { ReactNode } from "react";
-import { Button, Empty, ErrorState, LIVE_QUERY_WAIT_MS, PAGE_ERROR, SearchField, SkelBar, useLiveQuery } from "@/components/k";
+import {
+  Button,
+  Empty,
+  ErrorState,
+  LIVE_QUERY_WAIT_MS,
+  PAGE_ERROR,
+  SearchField,
+  SkelBar,
+  useLiveQuery,
+} from "@/components/k";
 import "@/features/F10/invite/invite.css";
 import "./ws.css";
 

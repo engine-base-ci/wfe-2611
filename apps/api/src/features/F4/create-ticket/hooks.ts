@@ -39,7 +39,15 @@ const withoutFrozen = (t: Row): Row =>
 /** DB の答えの言葉 → 404 E-PAGE-001 になるもの（選べない・見えない選び先・欄なし・在るかを漏らさない） */
 //   LINK_GONE（K-581）：つなぐ相手が無い・消した・見えない・別の会社／MILESTONE_GONE（K-1492）：節目が無い・消した・別の会社／
 //   STAGE_GONE（K-1488）：選んだ状態の段が無い・消した・別の会社
-const GONE = new Set(["KIND_GONE", "ASSIGNEE_GONE", "NOTIFY_GONE", "PARENT_NOT_FOUND", "LINK_GONE", "MILESTONE_GONE", "STAGE_GONE"]);
+const GONE = new Set([
+  "KIND_GONE",
+  "ASSIGNEE_GONE",
+  "NOTIFY_GONE",
+  "PARENT_NOT_FOUND",
+  "LINK_GONE",
+  "MILESTONE_GONE",
+  "STAGE_GONE",
+]);
 
 /** 画面が送ったままの題名・本文・確認項目の文（入口の NFKC・前後の空白の揃えを当てない）。読めなければ入口が揃えた値を使う */
 async function sentParts(a: HookArgs): Promise<{ title?: unknown; raw: RawParts }> {

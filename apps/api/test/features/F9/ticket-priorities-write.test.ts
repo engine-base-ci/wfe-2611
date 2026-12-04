@@ -35,11 +35,10 @@ interface Prio {
   ticket_count: number | null;
 }
 let s: Settings;
-let A: World;
 let B: World;
 beforeAll(async () => {
   s = await startSettings(["ticket-priorities"]);
-  A = await s.world("設定 優先度を書く A");
+  await s.world("設定 優先度を書く A");
   B = await s.world("設定 優先度を書く B");
 });
 afterAll(async () => {
@@ -342,7 +341,13 @@ describe("優先度を消す", () => {
       ),
     ).toBe(2);
     const lines = (
-      await s.f.admin.query<{ ticket_id: string; kind: string; body: string; changes: unknown; author_member_id: string }>(
+      await s.f.admin.query<{
+        ticket_id: string;
+        kind: string;
+        body: string;
+        changes: unknown;
+        author_member_id: string;
+      }>(
         "select ticket_id, kind, body, changes, author_member_id from ticket_messages where tenant_id = $1 and kind = 'change'",
         [w.tenantId],
       )

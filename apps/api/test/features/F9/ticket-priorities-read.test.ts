@@ -166,7 +166,9 @@ describe("DB の守り", () => {
       ]),
     ).rejects.toMatchObject({ code: "23514" });
     await expect(
-      s.f.admin.query("update ticket_priorities set deleted_at = now() where tenant_id = $1 and key = 'mid'", [w.tenantId]),
+      s.f.admin.query("update ticket_priorities set deleted_at = now() where tenant_id = $1 and key = 'mid'", [
+        w.tenantId,
+      ]),
     ).rejects.toMatchObject({ code: "23514" });
     await expect(
       s.f.admin.query("update ticket_priorities set key = 'low-x' where tenant_id = $1 and key = 'low'", [w.tenantId]),
