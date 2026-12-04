@@ -353,7 +353,7 @@ test("K1442-UI-016 作る口が 409 E-CONF-040（書いている間に選んだ�
   await expect(
     form(page)
       .locator(".k-kselect")
-      .filter({ has: pick(page, "状態") })
+      .filter({ has: page.getByRole("combobox", { name: "状態", exact: true }) })
       .locator(".k-err"),
   ).toHaveText("作るときは、この状態を選べません");
   await expect(form(page).getByRole("textbox", { name: "題名", exact: true })).toHaveValue("請求書を送る");
@@ -482,7 +482,7 @@ test("K1442-UI-009 必須が空のまま「作る」（下絵 create-errors）�
     await expect(
       form(page)
         .locator(".k-kselect")
-        .filter({ has: pick(page, name) })
+        .filter({ has: page.getByRole("combobox", { name, exact: true }) })
         .locator(".k-err"),
     ).toHaveText(msg);
   const err = await page.evaluate(() => {
@@ -508,7 +508,7 @@ test("K1442-UI-010 誤りの後に選ぶと消える・焦点は担当者の引�
   await expect(pick(page, "担当者")).toBeFocused();
   const err = form(page)
     .locator(".k-kselect")
-    .filter({ has: pick(page, "担当者") })
+    .filter({ has: page.getByRole("combobox", { name: "担当者", exact: true }) })
     .locator(".k-err");
   await expect(err).toHaveText("担当者を選んでください");
   await kPick(page, pick(page, "担当者"), /鈴木 一郎/);
