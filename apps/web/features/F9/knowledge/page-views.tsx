@@ -196,7 +196,9 @@ export function PageView({
         </p>
       ) : null}
       {bands ? <div className="k-f9-bands">{bands}</div> : null}
-      <DocView doc={doc} />
+      <section aria-label="本文">
+        <DocView doc={doc} />
+      </section>
       <footer className="k-f9-pfoot">{foot}</footer>
     </article>
   );
