@@ -70754,12 +70754,20 @@
     "ops-skills"
    ],
    "apis": [],
+   "mock": [
+    "kn-tree",
+    "kn-write",
+    "set-kinds"
+   ],
    "flow": "チケットの本文を直す",
    "affects": [
     "@kaname/web"
    ],
    "ci_wide": [],
    "changes": [
+    "apps/web/features/F9/knowledge/page-views.tsx",
+    "apps/web/features/F9/settings/settings.css",
+    "apps/web/app/(dev)/dev/mock/f9/mocks.tsx",
     "scripts/ci/ci_scope.d/K-1461.json"
    ],
    "sections": {
@@ -70777,7 +70785,7 @@
     "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/features/F4/body-edit/body-edit.css apps/web/features/F9/knowledge/knowledge.css apps/web/features/F9/settings/settings.css  → 1 件\ngit grep -n -E \"getByRole\\(\\\"toolbar\\\", \\{ name: \\\"本文の道具\\\"|\\\"\\.k-f4d-bar\\\"\" ad73716a97 -- apps/web/tests  → 17 件\n```\n\n- apps/web/test/k1413-hover-face.test.ts: 替えない — ホバーの規則を足さない（`.k-f4d-bar button:hover` の行を消すのは帯の CSS を消す K-1451）\n- apps/web/tests/k/k447-body-edit.spec.ts: 替える — UI-002（編集の形に固定の帯が 0）・UI-005（チェックは「/」の小窓から入れる）・見た目の対から帯（.k-f4d-bar）を外した\n- apps/web/tests/k/k670-f9-parts-1.spec.ts: 替える — UI-011（kn-write に固定の帯が 0・字を選ぶと浮く帯）\n- apps/web/tests/k/k683-knowledge-write.spec.ts: 替える — 下絵との対から帯を外した・UI-024 の名前の Tab の順の字（確かめは説明の欄だけで、中身は同じ）\n- apps/web/tests/k/f9-match.ts: 替える — F9 の下絵との対から帯（bar）を外した\n- apps/web/tests/k/k442-create-body.spec.ts: 替えない（この葉では）— 作る画面は K-1460 が替えた\n- apps/web/tests/k/k567-doc-editor.spec.ts・k568-doc-editor-more.spec.ts・k587-doc-editor-format.spec.ts: 替えない（この葉では）— 編集の部品の中の試験で K-1451〜K-1453 が替える\n- apps/web/tests/k/k571-detail-body.spec.ts: 替えない — 詳細の読む形に帯が 0 を確かめる行で、帯が無くなっても通る\n- apps/web/tests/k/k707-settings-kinds.spec.ts・k1111-template-edit.spec.ts・k672-f9-parts-3.spec.ts: 替えない — textbox「本文のひな形」と「本文のひな形」の字を見るだけで、帯を見ない",
     "速さ（今の値と目標の値）": "| 何               | 今       | 目標                                |\n| ---------------- | -------- | ----------------------------------- |\n| 4 つの所の口の数 | 今のまま | 同じ（浮く帯と「/」は口を呼ばない） |",
     "成果物": "- 試験 1 本（10 行）・範囲の地図 1 つ・前からの試験 4 本の替え",
-    "決定ログ": "- 2026-12-02 切る段（CS-E の書き手 E5）：所は 4 つ（本番で DocEditor を置く画面）。下絵の置き場の DocTools（凍った見本）は替えない",
+    "決定ログ": "- 2026-12-02 切る段（CS-E の書き手 E5）：所は 4 つ（本番で DocEditor を置く画面）。下絵の置き場の DocTools（凍った見本）は替えない\n- 2026-12-04 切る段（段の CI 47318625513 の G68 の赤・v104-g68）：作る段で changes-add した画面のコード 2 本（page-views.tsx・UI-009／settings.css・UI-007）を changes: に書き、正のモックとして今の画面の状態 mock: [kn-tree（K-682）, kn-write（K-683）, set-kinds（K-707）]（試験が開く置き場 /dev/mock/f9 の状態）を書いた。置き場 apps/web/app/(dev)/dev/mock/f9/mocks.tsx は changes: に足して運ぶ形にした（中身は変えない・前例 K-1339・K-1471 と同じ）。見た目・振る舞いは作る段の直しのまま変えない",
     "精査で直した中身": "- 精査 R（.ticket-flow/out/v1.0.4/review/K-1461-R.md・差し戻し 3 件）を全部直した：\n  1. reach() の Esc の後に Backspace で残った「/」を消す（K-1452 は Esc で打った字を残し、小窓は行の頭だけで開く。UI-001〜004 の 2 回目の「/」が開かなかった）\n  2. 置き場 set-kinds のひな形の欄は live を渡さないので名前は「本文」。UI-003・005・007 の当て所と md の行・見出しを直した\n  3. carry に scripts/ci/ci_scope.d/K-1461.json を足した（changes にも残す）\n- 精査 R（.ticket-flow/out/v1.0.4/review2/K-1460_K-1461-R.md・F4）を直した：K1461-MK-001 は注（// …）を除いて字を探す（k571-detail-body.spec.ts の src() と同じ）。page-views.tsx:257 の Tab の順の注の「本文の道具」で作る段が赤になるため。page-views.tsx は changes に入れない（作る段で触るのは 3 つの CSS のまま）"
    },
    "file": "11_tickets/K-1461.md"
@@ -73484,6 +73492,8 @@
     "apps/api/src/features/F4/create-ticket/hooks.ts",
     "apps/web/features/F10/ws/log.tsx",
     "apps/web/features/F4/ticket-peek/peek-host.tsx",
+    "apps/web/app/(dev)/dev/mock/v104-loading/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v104-detail/mocks.tsx",
     "apps/api/test/features/F4/ticket-milestone.test.ts",
     "apps/api/test/features/F5/change-log-stage.test.ts",
     "apps/api/test/features/F9/settings.harness.ts",
@@ -73525,7 +73535,7 @@
     "外に影響する手順": "- なし — 木のファイルの整形だけ",
     "テスト仕様と確認の結果": "`scripts/ci/k1503_stage_merge_format_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1503-CI-001 | 対象の状態 | 試験でない 3 本（hooks.ts・log.tsx・peek-host.tsx） | `prettier --check` が緑（出力が空） |\n| K1503-CI-002 | 対象の状態 | 試験のファイル 21 本 | `prettier --check` が緑（出力が空） |\n| K1503-CI-003 | 対象の状態 | 試験のファイル 6 本（eslint の 7 件の在りか） | `eslint --max-warnings 0` の終わりの値が 0 |\n| K1503-CI-004 | 入力 | 使い捨ての置き場（整っていない 1 本・整った 1 本・無いファイル） | 整っていない物は赤（名が出る）・整った物は緑・無いファイルは赤 |",
     "前からの試験を替えた所": "```search\ngit grep -l \"k1503\\|K-1503\" -- apps scripts ':!scripts/ci/k1503_stage_merge_format_test.py'  → 0 件\n```\n\n- apps/api/test/features/F11/ticket-detail-guest-share.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F4/create-stage.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F4/ticket-priority-master.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/flow-ticket-settings.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-fields-edit.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-fields-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-kinds-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-milestones-read.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-stages-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/web/tests/k/k825-audit.spec.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- scripts/ci/contract_shape_test.py: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- 試験のファイル 24 本：整形だけを替える — 空白・改行・使わない名前・型の import の書き方。中身・行 ID・期待・試験の名前は変えない（段の CI の G1 lint の赤・PM の決め）\n  - apps/api/test/features/F4/ticket-milestone.test.ts（K-1492）・apps/api/test/features/F5/change-log-stage.test.ts（K-1463）・apps/api/test/features/F9/settings.harness.ts（K-1422 ほか）・apps/api/test/features/F9/ticket-milestones-write.test.ts（K-1491）・apps/api/test/features/F9/ticket-priorities-read.test.ts（K-1422）・apps/api/test/features/F9/ticket-priorities-write.test.ts（K-1423）\n  - apps/web/tests/k/ の k1400・k1403・k1404・k1426・k1428・k1439・k1441・k1454・k1455・k1458・k1483・k1486・k1487・k1495・k1496・k1497・k478・k571 の spec.ts",
-    "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM の決め）：ci-fix-v104-m225.md の「合わせで生まれた整形」（試験でない 3 本）と「整形（試験のファイル）」（24 本）を 1 枚に切った。CI のログの G1 lint で数え直し、no-irregular-whitespace の 4 件は K-1423・K-1491 が受け持つので外した\n- 2026-12-04 切る段（cut-review --check の指摘）：変えるファイルが同じ切る段の 29 枚の葉と重なるので、その 29 枚を depends_on にした（段の枝に入れる順を依存で守る）。画面のコード 2 本の今の状態として mock: に v104-audit-live（log.tsx・K-1399）と v104-peek-all（peek-host.tsx・K-1415）を書いた（見た目を変えない）。前からの試験 11 本を「替えない」で並べた。CI のログの数え直しは木の外なので ```search から外して手で流した命令に書いた"
+    "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM の決め）：ci-fix-v104-m225.md の「合わせで生まれた整形」（試験でない 3 本）と「整形（試験のファイル）」（24 本）を 1 枚に切った。CI のログの G1 lint で数え直し、no-irregular-whitespace の 4 件は K-1423・K-1491 が受け持つので外した\n- 2026-12-04 切る段（cut-review --check の指摘）：変えるファイルが同じ切る段の 29 枚の葉と重なるので、その 29 枚を depends_on にした（段の枝に入れる順を依存で守る）。画面のコード 2 本の今の状態として mock: に v104-audit-live（log.tsx・K-1399）と v104-peek-all（peek-host.tsx・K-1415）を書いた（見た目を変えない）。前からの試験 11 本を「替えない」で並べた。CI のログの数え直しは木の外なので ```search から外して手で流した命令に書いた\n- 2026-12-04 切る段（G68 の止まり・v104-g68）：mock: の状態 v104-audit-live（持ち主 K-1399）・v104-peek-all（持ち主 K-1415）の置き場 apps/web/app/(dev)/dev/mock/v104-loading/mocks.tsx・v104-detail/mocks.tsx を changes: に足し、運ぶ形にした（中身は変えない）。前例 K-1339・K-1341・K-1342・K-1356・K-1374・K-1471 と同じ形（置き場を changes: に持ち、mocks.tsx を変えずに取り込んだ）。画面のコードを別の葉に分ける道・G68 の門を直す道は取らない（門は変えない・整形だけの直しを 2 枚に割らない）"
    },
    "file": "11_tickets/K-1503.md"
   }
