@@ -735,8 +735,7 @@ button.k-list-tool:hover {
   color: var(--k-on-primary);
 }
 .k-list-search-seg-item[aria-disabled="true"],
-.k-list-search-group[aria-disabled="true"],
-.k-list-search-field[aria-disabled="true"] {
+.k-list-search-group[aria-disabled="true"] {
   opacity: var(--k-c-button-disabled-opacity);
   cursor: not-allowed;
 }
@@ -784,41 +783,6 @@ button.k-list-tool:hover {
   border-color: var(--k-primary);
   color: var(--k-on-primary);
 }
-.k-list-search-fields {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--k-c-list-search-fields-gap);
-}
-.k-list-search-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-c-list-search-field-gap);
-  min-width: 0;
-  color: var(--k-c-list-search-field-fg);
-  font-size: var(--k-c-list-search-field-text);
-  line-height: var(--k-c-list-search-field-lh);
-  font-weight: var(--k-c-list-search-field-fw);
-  white-space: nowrap;
-}
-.k-list-search-input {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: var(--k-c-list-search-input-height);
-  padding: var(--k-c-list-search-input-pad);
-  border: var(--k-c-list-search-input-border);
-  border-radius: var(--k-c-list-search-input-radius);
-  background: var(--k-c-list-search-input-bg);
-  color: var(--k-c-list-search-input-fg);
-  font: inherit;
-  font-size: var(--k-c-list-search-input-text);
-  line-height: var(--k-c-list-search-input-lh);
-  font-weight: var(--k-c-list-search-input-fw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* 表の行の頭の選ぶ印（まだ使えない） */
 .k-list-table .k-list-pick {
   width: var(--k-c-list-pick-width);
@@ -840,9 +804,6 @@ button.k-list-tool:hover {
 }
 .k-list-body[data-split] > .k-list-main {
   flex: 1 1 0;
-}
-.k-list-body[data-split] .k-list-search-fields {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .k-list-detail {
   flex: none;
@@ -874,12 +835,6 @@ button.k-list-tool:hover {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 1023px) {
-  .k-list-search-fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 /* 767 以下：ガントは出さないので、見え方のタブからも外す（K-482） */
 @media (max-width: 767px) {
   .k-list-view[data-view="gantt"] {
@@ -904,12 +859,5 @@ button.k-list-tool:hover {
   }
   .k-list-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .k-list-search-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  /* 767 以下の入力欄は 16px（打つときに画面が拡大しない・K-254） */
-  input.k-list-search-input {
-    font-size: var(--k-text-input);
   }
 }
