@@ -1,4 +1,4 @@
-# Kaname API 設計書 v1.0（2026-11-28 凍結）
+# Kaname API 設計書 v1.0（2026-12-04 凍結）
 
 > 信頼源は `08_api/endpoints.json` と `openapi.yaml`（05_flow/build_api.py が機械生成）。
 
@@ -355,7 +355,17 @@
 
 ## 4. 逆カバレッジ（フィールド → 画面）
 
-- 検査したフィールド 1197 ／ 内部専用 336 ／ どの画面にも出ない 0
+- 検査したフィールド 1210 ／ 内部専用 338 ／ どの画面にも出ない 10
+  - ★ ticket_priorities.key
+  - ★ ticket_priorities.name
+  - ★ ticket_priorities.color_key
+  - ★ ticket_priorities.dir
+  - ★ ticket_priorities.reason_required
+  - ★ ticket_priorities.position
+  - ★ ticket_milestones.name
+  - ★ ticket_milestones.due_on
+  - ★ ticket_milestones.description
+  - ★ ticket_milestones.position
 
 ## 5. 共通仕様
 
@@ -365,4 +375,4 @@
 
 ## 6. 変更履歴
 
-- v1.0 2026-11-28 凍結（endpoints 334）
+- v1.0 2026-12-04 凍結（endpoints 334）

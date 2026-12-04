@@ -17,6 +17,7 @@ VALUE_RANGES = {
                      "priority": {"enum": ["mid", "high"]}, "priority_reason": {"pattern": _NOT_BLANK},   # priority・priority_reason は K-440
                      "estimate_minutes": {"minimum": 0, "maximum": 100000},   # estimate_minutes は K-583
                      "due_on": _date(), "start_on": _date(), "expected_due_on": _date(), "expected_start_on": _date(), "due_reason": _reason(),   # K-483
+                     "title": {"pattern": "\\S", "maxLength": 200},   # K-1456
                      "fields": {"minProperties": 1, "propertyNames": {"format": "uuid"},
                   "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "array", "items": {"type": "string"}}], "nullable": True}}},   # fields は K-564
 }
