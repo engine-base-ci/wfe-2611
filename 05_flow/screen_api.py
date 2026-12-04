@@ -774,7 +774,6 @@ ERRORS_4XX = {
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
          "trigger": "選んだ種別・担当者・知らせる人・親のチケット・会社の項目・節目・状態が無い・消えた・抜けた・別の会社（書いている間に選べなくなったも同じ）",
          "ears_form": "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目・節目・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"},
-        {"status": 409, "code": "E-CONF-040", "body": {"error": "conflict", "code": "E-CONF-040"}, "errors": ["E-CONF-040"], "trigger": "作るときに選べない状態（仕組みの段・完了・保留）を選んだ", "ears_form": "UNWANTED: IF 作るときに選べない状態を選んだなら、Kaname は 409 と E-CONF-040 を返し、チケットを作らない"},   # K-1488（D-128.198・D-128.213）
         {"status": 409, "code": "E-VAL-015", "body": {"error": "conflict", "code": "E-VAL-015"}, "errors": ["E-VAL-015"],
          "trigger": "親に選んだチケットの下に入れると親子が 3 段を超える",
          "ears_form": "UNWANTED: IF 親子が 3 段を超えるなら、Kaname は 409 と E-VAL-015 を返し、チケットを作らない"},
@@ -802,7 +801,8 @@ ERRORS_4XX = {
         {"status": 409, "code": "E-DUP-002", "body": {"error": "conflict", "code": "E-DUP-002"}, "errors": ["E-DUP-002"],
          "trigger": "子チケットを写すと親子が 3 段を超える",
          "ears_form": "UNWANTED: IF 子チケットを写すと親子が 3 段を超えるなら、Kaname は 409 と E-DUP-002 を返し、チケットを作らない"},
-        {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"], "trigger": "優先度（priority）に、会社の優先度のマスタに無い・消した・別の会社の段の key を送った（欄・明細なし）", "ears_form": "UNWANTED: IF 会社の優先度のマスタに無い段を選んだなら、Kaname は 404 と E-PAGE-001 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-041", "body": {"error": "conflict", "code": "E-CONF-041"}, "errors": ["E-CONF-041"], "trigger": "理由を必須にする段を選んだのに理由（priority_reason）を送っていない（null・空・空白だけも）", "ears_form": "UNWANTED: IF 理由を必須にする優先度を理由なしで選んだなら、Kaname は 409 と E-CONF-041 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-042", "body": {"error": "conflict", "code": "E-CONF-042"}, "errors": ["E-CONF-042"], "trigger": "理由を必須にしない段（優先度を送らない＝中も・理由だけなら今の段）に理由を付けた", "ears_form": "UNWANTED: IF 理由を必須にしない優先度に理由を付けたなら、Kaname は 409 と E-CONF-042 を返し、何も書かない"}],   # K-1424：優先度は会社の優先度のマスタで決まる（段が無い 404・理由の断り 409・欄なし）
+        {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"], "trigger": "優先度（priority）に、会社の優先度のマスタに無い・消した・別の会社の段の key を送った（欄・明細なし）", "ears_form": "UNWANTED: IF 会社の優先度のマスタに無い段を選んだなら、Kaname は 404 と E-PAGE-001 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-041", "body": {"error": "conflict", "code": "E-CONF-041"}, "errors": ["E-CONF-041"], "trigger": "理由を必須にする段を選んだのに理由（priority_reason）を送っていない（null・空・空白だけも）", "ears_form": "UNWANTED: IF 理由を必須にする優先度を理由なしで選んだなら、Kaname は 409 と E-CONF-041 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-042", "body": {"error": "conflict", "code": "E-CONF-042"}, "errors": ["E-CONF-042"], "trigger": "理由を必須にしない段（優先度を送らない＝中も・理由だけなら今の段）に理由を付けた", "ears_form": "UNWANTED: IF 理由を必須にしない優先度に理由を付けたなら、Kaname は 409 と E-CONF-042 を返し、何も書かない"},   # K-1424：優先度は会社の優先度のマスタで決まる（段が無い 404・理由の断り 409・欄なし）
+        {"status": 409, "code": "E-CONF-040", "body": {"error": "conflict", "code": "E-CONF-040"}, "errors": ["E-CONF-040"], "trigger": "作るときに選べない状態（仕組みの段・完了・保留）を選んだ", "ears_form": "UNWANTED: IF 作るときに選べない状態を選んだなら、Kaname は 409 と E-CONF-040 を返し、チケットを作らない"}],   # K-1488（D-128.198・D-128.213）：作るときに選べない状態。並びの最後に置く（前の 409 の生成の試験の名前 conflict_N をずらさない）
 }
 # 2xx の EARS を口ごとに上書きする（operationId → 文）。無い口は行為の裏側の文（flow.json の blueprint）になる。
 #   行為の裏側の文が別の口の振る舞いを書いているとき（A31 の「全部のセッションを失効」は決める口 resetPassword の振る舞い）に使う
