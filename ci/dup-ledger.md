@@ -144,7 +144,6 @@
 
 - apps/web/features/F9/settings/kinds-container.tsx, apps/web/features/F9/settings/stages-container.tsx — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F9/knowledge/use-raise.ts, apps/web/features/F9/knowledge/use-share.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
-- apps/web/features/F9/settings/use-kinds.ts, apps/web/features/F9/settings/use-stages.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F6/decisions/use-decisions.ts, apps/web/features/F6/decisions/use-revise.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F8/handover/distribute-dialog.tsx, apps/web/features/F8/handover/offer-dialog.tsx — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/api/src/features/F9/knowledge/draft-shape.ts, apps/api/src/features/F9/knowledge/page-parts/types.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す

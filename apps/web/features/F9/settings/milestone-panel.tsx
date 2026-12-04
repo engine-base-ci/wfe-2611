@@ -3,12 +3,11 @@
 //   並びと形は状態・優先度のタブと同じ：左のつまみで並べ替え・直す・消す。節目の見え方は選ぶ欄の顔（Face・milestone：旗の印と期日）と同じ。
 //   消す：使っているチケットがある節目は「別の節目に移す」か「節目を外す」を選んでから消す（Confirm の中）。
 //   値を受け取って描くだけ（口は呼ばない）。live を渡すと値と動きを持つ（入れ物 milestones-container.tsx）・渡さない呼び方（下絵）は見た目だけ
-import { GripVertical, Plus } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import {
   Button,
   Confirm,
   DateField,
-  Dialog,
   Face,
   KSelect,
   NoticeBox,
@@ -24,6 +23,8 @@ import {
   type MilestoneProblems,
   type MilestoneRow,
 } from "./milestones-shape";
+import { AddRowButton } from "./row-parts";
+import { AddDialog } from "./settings-dialogs";
 import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 
 const DESC_PLACEHOLDER = "例：この日までに 12 月分の請求をすべて送る";
@@ -189,17 +190,7 @@ export function MilestonesPanel({
           ))}
         </ol>
       )}
-      <div>
-        <Button
-          variant="outlined"
-          size="sm"
-          icon={<Plus size={14} />}
-          {...(live?.full ? { "aria-disabled": true, title: LIMIT_TITLE } : {})}
-          {...(live ? { onClick: () => (live.full ? undefined : live.onAdd()) } : {})}
-        >
-          節目を足す
-        </Button>
-      </div>
+      <AddRowButton label="節目を足す" full={Boolean(live?.full)} fullTitle={LIMIT_TITLE} onAdd={live?.onAdd} />
     </div>
   );
 }
@@ -305,36 +296,17 @@ export interface MilestoneAddLive extends MilestoneDraftLive {
 
 /** 節目を足す小窓（名前・期日〔初めは空〕・説明） */
 export function MilestoneAddDialog({ today, live }: { today: string; live: MilestoneAddLive }) {
-  const close = () => (live.busy ? undefined : live.onClose());
-  const submit = () => (live.busy ? undefined : live.onSubmit());
   return (
-    <Dialog
+    <AddDialog
       open={live.open}
-      onOpenChange={(o) => (o ? undefined : close())}
       title="節目を足す"
-      actions={
-        <>
-          <Button variant="outlined" onClick={close} disabled={live.busy}>
-            やめる
-          </Button>
-          <Button onClick={submit} loading={live.busy}>
-            足す
-          </Button>
-        </>
-      }
+      notice={live.notice}
+      busy={live.busy}
+      onSubmit={live.onSubmit}
+      onClose={live.onClose}
     >
-      <form
-        className="k-dialog-stack"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        {live.notice ? <NoticeBox>{live.notice}</NoticeBox> : null}
-        {live.error ? <p className="k-err">{live.error}</p> : null}
-        <MilestoneFields d={live} today={today} prefix="new_milestone" />
-      </form>
-    </Dialog>
+      {live.error ? <p className="k-err">{live.error}</p> : null}
+      <MilestoneFields d={live} today={today} prefix="new_milestone" />
+    </AddDialog>
   );
 }

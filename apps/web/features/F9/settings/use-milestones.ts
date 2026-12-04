@@ -7,7 +7,7 @@ import { useCallback } from "react";
 import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
 import type { MilestoneAnswer, MilestonePatch } from "./milestones-shape";
-import { SCREEN, type KindsLoadError, type WriteOutcome } from "./use-kinds";
+import { SCREEN, readList, useWriteThen, type KindsLoadError, type WriteOutcome } from "./use-kinds";
 
 export const MILESTONES_KEY = ["milestones"] as const;
 
@@ -18,44 +18,12 @@ export function useTicketMilestones(screenId: string) {
     retry: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    queryFn: async (): Promise<MilestoneAnswer[]> => {
-      let r;
-      try {
-        r = await call("listTicketMilestones", { screenId });
-      } catch {
-        throw Object.assign(new Error("network"), { result: null });
-      }
-      if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
-      return (r.data ?? []) as unknown as MilestoneAnswer[];
-    },
+    queryFn: () => readList<MilestoneAnswer>(() => call("listTicketMilestones", { screenId })),
   });
 }
 
 /** 読み直す断り（もう無い・並びが古い・使われた・移す先が消された）：404・409 */
 const rereadAfter = (err: CallErr | null): boolean => err !== null && (err.status === 404 || err.status === 409);
-
-/** 書く口を呼び、通ったら節目を読み直す（404・409 は断られても読み直す：開いている間に替わった） */
-function useWrite<A extends unknown[], T>(run: (...a: A) => Promise<{ ok: true; data: T } | CallErr>) {
-  const qc = useQueryClient();
-  return useCallback(
-    async (...a: A): Promise<WriteOutcome<T>> => {
-      let r;
-      try {
-        r = await run(...a);
-      } catch {
-        return { ok: false, err: null };
-      }
-      if (!r.ok) {
-        if (rereadAfter(r)) await qc.invalidateQueries({ queryKey: MILESTONES_KEY });
-        return { ok: false, err: r };
-      }
-      await qc.invalidateQueries({ queryKey: MILESTONES_KEY });
-      return { ok: true, data: r.data };
-    },
-    // run は下の決まった関数（呼ぶたびに作り直さない）
-    [qc],
-  );
-}
 
 export interface MilestoneCreate {
   name: string;
@@ -64,7 +32,7 @@ export interface MilestoneCreate {
 }
 
 export const useCreateMilestone = () =>
-  useWrite(async (body: MilestoneCreate) =>
+  useWriteThen(MILESTONES_KEY, rereadAfter, async (body: MilestoneCreate) =>
     call("createTicketMilestone", {
       body: body as Ops["createTicketMilestone"]["body"],
       screenId: SCREEN,
@@ -72,7 +40,7 @@ export const useCreateMilestone = () =>
   );
 
 export const useSaveMilestone = () =>
-  useWrite(async (id: string, body: MilestonePatch) =>
+  useWriteThen(MILESTONES_KEY, rereadAfter, async (id: string, body: MilestonePatch) =>
     call("updateTicketMilestone", {
       params: { id },
       body: body as Ops["updateTicketMilestone"]["body"],
@@ -84,7 +52,7 @@ export const useSaveMilestone = () =>
 export type MilestoneRemoval = { moveTo: string } | { clear: true } | null;
 
 export const useDeleteMilestone = () =>
-  useWrite(async (id: string, how: MilestoneRemoval) =>
+  useWriteThen(MILESTONES_KEY, rereadAfter, async (id: string, how: MilestoneRemoval) =>
     call("deleteTicketMilestone", {
       params: { id },
       ...(how
