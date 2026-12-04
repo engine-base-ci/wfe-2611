@@ -6,6 +6,7 @@
 //     断り：選べない選び先（種別・担当者・知らせる人・親・項目の id）は 404 E-PAGE-001／親子が 3 段を超える 409 E-VAL-015／期限が今日より前 409 E-VAL-012／
 //     開始が期限より後 409 E-VAL-028／会社の項目の 409 E-FLD-001〜004（どれも欄・details・detail を付けない＝在るかを漏らさない）。422 は契約に書ける形の誤りだけ（欄つき）。
 //     区画の入力（sections）は契約に無い欄で、入口が 422 にする（K-578）。DB が落ちたら口の中で 503 E-PAGE-003（何も残らない・D-136.1）
+//     状態 stage_id（K-1488・D-128.198）：無い・消した・別の会社の段は 404 E-PAGE-001／作るときに選べない段（仕組みの段・完了・保留）は 409 E-CONF-040（どちらも欄なし）
 //   複製（K-438・A129）：duplicate_of があれば同じ取引で ①app.ticket_duplicate_read（元を止めて材料を読む）→ ②app.ticket_create（材料から組んだ体）→
 //     ③app.ticket_duplicate_apply（確認項目・つながり・子・派生元の線・知らせ・証跡）。元が見えない 404 E-DUP-001・子を写すと 3 段を超える 409 E-DUP-002（欄なし）。
 //     ② の断りは K-437 の振り分けのまま（何も書かれていない）。③ の途中で落ちたら取引ごと戻して 503 E-PAGE-003
@@ -32,8 +33,8 @@ const withoutFrozen = (t: Row): Row =>
   Object.fromEntries(Object.entries(t).filter(([k]) => !k.startsWith(FROZEN_PREFIX)));
 
 /** DB の答えの言葉 → 404 E-PAGE-001 になるもの（選べない・見えない選び先・欄なし・在るかを漏らさない） */
-//   LINK_GONE（K-581）：つなぐ相手が無い・消した・見えない・別の会社
-const GONE = new Set(["KIND_GONE", "ASSIGNEE_GONE", "NOTIFY_GONE", "PARENT_NOT_FOUND", "LINK_GONE"]);
+//   LINK_GONE（K-581）：つなぐ相手が無い・消した・見えない・別の会社／STAGE_GONE（K-1488）：選んだ状態の段が無い・消した・別の会社
+const GONE = new Set(["KIND_GONE", "ASSIGNEE_GONE", "NOTIFY_GONE", "PARENT_NOT_FOUND", "LINK_GONE", "STAGE_GONE"]);
 
 /** 画面が送ったままの題名・本文・確認項目の文（入口の NFKC・前後の空白の揃えを当てない）。読めなければ入口が揃えた値を使う */
 async function sentParts(a: HookArgs): Promise<{ title?: unknown; raw: RawParts }> {
@@ -57,6 +58,8 @@ function refusal(r: Record<string, unknown>): HookReply {
   if (code === "FORBIDDEN" || code === "LINK_FORBIDDEN") return fail(403, "forbidden", "FORBIDDEN");
   if (GONE.has(code)) return bare("E-PAGE-001", 404);
   if (code === "PARENT_DEPTH") return bare("E-VAL-015", 409);
+  // STAGE_NOT_CREATABLE（K-1488）：作るときに選べない状態（仕組みの段・完了・保留）
+  if (code === "STAGE_NOT_CREATABLE") return bare("E-CONF-040", 409);
   if (code === "FIELD") {
     const word = String(r["detail"]);
     if (word === "field_not_found") return bare("E-PAGE-001", 404);

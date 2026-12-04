@@ -5,6 +5,8 @@
 //   複製（K-438）：duplicate_of（元の id・uuid）と copy（写す物の名前 6 つの並び・重複なし）を形だけ確かめて value に載せる。
 //     空文字・null・uuid でない字・知らない名前・重複は入口が先に 422 にするので、ここは二重の守り。duplicate_of が無いのに copy があれば 422（欄 copy）
 //   本文は body だけ（送らなければ空の本文）。区画の入力 sections は契約に無い欄で、入口が先に 422 にする（K-578）
+//   状態 stage_id（K-1488・D-128.198）：会社の状態のマスタの段の id（uuid）。形だけ確かめて value に載せる（送らなければ鍵ごと載せない＝マスタの先頭の段）。
+//     uuid でない字・空の字・null・数は 422（欄 stage_id・入口が先に断るので二重の守り）。段が在るか・作るときに選べるかは DB の app.ticket_create
 import { isUuid } from "@kaname/contracts";
 import { isCopyName } from "./duplicate.js";
 import { checkBody, checkFields, checkLinks, checkSpecs } from "./payload.js";
@@ -105,6 +107,10 @@ export function checkCreate(
   if (!specsPart.ok) d.push(...specsPart.details);
   const linksPart = checkLinks(input["links"]);
   if (!linksPart.ok) d.push(...linksPart.details);
+  const stage = input["stage_id"];
+  const hasStage = stage !== undefined;
+  if (hasStage && (typeof stage !== "string" || !UUID.test(stage)))
+    d.push({ field: "stage_id", message: "状態を選び直してください" });
   const dup = input["duplicate_of"];
   if (dup !== undefined && (typeof dup !== "string" || !UUID.test(dup)))
     d.push({ field: "duplicate_of", message: "複製の元を選び直してください" });
@@ -138,6 +144,7 @@ export function checkCreate(
       notify_member_ids: notify,
       draft_id: draft || null,
       source_draft_id: source || null,
+      ...(hasStage ? { stage_id: stage } : {}),
       ...(typeof dup === "string" ? { duplicate_of: dup, copy: Array.isArray(copy) ? copy : [] } : {}),
     },
   };
