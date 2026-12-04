@@ -6,9 +6,6 @@
 //     この試験の差し替えで受ける（後から足した差し替えが先に当たる。GET は土台へ回す）。
 //   期待は代表の答え（① ② ③ ④ ⑤ ⑥ ㉒ ㉓・answer=eaa451436670・f5cd1647389f・56812da22008）とモックから書く。固定の待ちは使わない。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（土台と matchMock が網の手前で止める）。
-//   K-1454・K-1455（v1.0.4・R15）：段の札と実績は題名の下の属性の行（.k-prop-row[data-prop="stage"]・[data-prop="actual"]）。窓（一覧から開く）でも頁と同じに段を変えられる（K395-UI-026）。
-//     段は下絵 v104-notion-prop-stage どおり選ぶ欄 KSelect（combobox「状態」・K-1435）で選ぶ。前のメニューの訳の字（理由を書く・確かめて完了にする…・作業中にしてから・開き直す）は無く、
-//     保留と完了は選んだ後に開く今の小窓が受ける（押せない完了は aria-disabled・K-1455 の表）。選ぶ欄の道具は K-1435 の tests/_lib/kselect.ts
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
@@ -17,7 +14,6 @@ import { idOf, item as listItem, mockList, ok, open as openList } from "./list-m
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
-import { kList, kPick } from "../_lib/kselect";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -196,36 +192,42 @@ const openDetail = async (page: Page, width = 1440) => {
   expect(res?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 };
-// K-1454（v1.0.4）：段の札は頭の行（.k-detail-meta）から題名の下の属性の「状態」の行へ移った。
-//   K-1455（v1.0.4・下絵 v104-notion-prop-stage）：書ける人の段は選ぶ欄 KSelect（combobox「状態」）。鍵の札と字の札は前のまま [data-part="stage"]
-const meta = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="stage"]');
-const stageBtn = (page: Page) => meta(page).getByRole("combobox", { name: "状態", exact: true });
-/** 段の字：選ぶ欄の引き金か、鍵の札・字の札 */
-const stagePart = (page: Page) => meta(page).locator('.k-kselect-trigger, [data-part="stage"]');
-/** 開いている選ぶ欄の一覧 */
-const menu = (page: Page) => kList(page);
-const STAGE_NAME: Record<string, string> = { todo: "未着手", doing: "作業中", hold: "保留", done: "完了" };
-/** 段の鍵で選び肢を引く */
+const meta = (page: Page) => page.locator(".k-detail-meta");
+const stageBtn = (page: Page) => meta(page).getByRole("button", { name: /^状態：/ });
+const stagePart = (page: Page) => meta(page).locator('[data-part="stage"]');
+const menu = (page: Page) => page.getByRole("menu");
+/** 訳の字（確かめて完了にする…・作業中にしてから・開き直す・理由を書く）で項目を引く */
+const item = (page: Page, text: string) => page.getByRole("menuitem").filter({ hasText: text });
+/** 色つきの札の段の鍵で項目を引く（「作業中」の字は「作業中にしてから」にも入るので字では引かない） */
 const stageItem = (page: Page, key: string) =>
-  kList(page).getByRole("option", { name: STAGE_NAME[key] ?? key, exact: true });
+  page.getByRole("menuitem").filter({ has: page.locator(`.k-detail-stage[data-stage="${key}"]`) });
 const holdDialog = (page: Page) => page.getByRole("dialog", { name: "保留にします" });
 const band = (page: Page) => page.locator(".k-detail-bands .k-band").filter({ hasText: "保留中です" });
-// K-1454（v1.0.4）：実績時間を直す欄と知らせは右のパネルから題名の下の属性の並びへ移った。名前は前からの呼び方のまま
-const panel = (page: Page) => page.locator("section.k-props");
-// K-1454（v1.0.4）：予定時間・実績時間は右のパネルの「項目」タブから題名の下の属性の並びへ移った
-const actual = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="actual"] .k-prop-value');
-const estimate = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="estimate"] .k-prop-value');
+const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
+const actual = (page: Page) =>
+  panel(page)
+    .getByRole("region", { name: "日付と時間" })
+    .locator(".k-detail-field")
+    .filter({ hasText: "実績" })
+    .locator("dd");
+const estimate = (page: Page) =>
+  panel(page)
+    .getByRole("region", { name: "日付と時間" })
+    .locator(".k-detail-field")
+    .filter({ hasText: "予定" })
+    .locator("dd");
 const notice = (page: Page) => page.locator('.k-detail-bands [role="alert"]');
-/** 開いた選ぶ欄の選び肢の名前（上から） */
 const itemTexts = async (page: Page) =>
-  (await kList(page).getByRole("option").allInnerTexts()).map((t) => t.replace(/\s+/g, ""));
-/** 属性の並びの実績時間が見えるまで待つ（K-1454：タブを押さずにいつも見える） */
+  (await page.getByRole("menuitem").allTextContents()).map((t) => t.replace(/\s+/g, ""));
 const openAttr = async (page: Page) => {
+  await panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name: "項目" }).click();
   await expect(actual(page)).toBeVisible();
 };
-/** 段の選ぶ欄を開いて、段の鍵（todo・doing・hold・done）の選び肢を選ぶ */
+/** 段のメニューを開いて選ぶ。todo・doing・hold は札の鍵で、ほかは訳の字で引く */
 const pickStage = async (page: Page, target: string) => {
-  await kPick(page, stageBtn(page), STAGE_NAME[target] ?? target);
+  await stageBtn(page).click();
+  await expect(menu(page)).toBeVisible();
+  await (["todo", "doing", "hold"].includes(target) ? stageItem(page, target) : item(page, target)).click();
 };
 /** 保留の小窓を開く（作業中から） */
 const openHold = async (page: Page) => {
@@ -240,27 +242,6 @@ const BOX = ["width", "height", "x", "y", "background-color", "border-top-color"
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const FLOW = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"]; // 流れの中の物は y を比べない
 /** 段 7 の進める所の役（モックと本番は同じ部品なので、セレクタは両方で同じ） */
-// K-1454（v1.0.4・R15）：本番の段の札は頭の行（.k-detail-meta）から題名の下の属性の「状態」の行へ、実績は右のパネルから属性の「実績時間」の行へ移った。
-//   下絵 /dev/mock/f6 は前の並びのまま（替えない）なので、本番の側の探し方だけを替える（APP_SEL）。
-//   形が変わる値は比べない（PROPS_NOW）：札のボタンは K-1455 で行の値の形（縁と地を出さない）になるので地・線・幅を、帯は列の幅と置き場が変わるので幅と x を
-const STAGE_ROW = '.k-prop-row[data-prop="stage"]';
-const ACTUAL_ROW = '.k-prop-row[data-prop="actual"]';
-//   K-1455（下絵 v104-notion-prop-stage）：書ける人の段は選ぶ欄 KSelect になったので、段の字は引き金の字だけを比べ（stage は texts）、
-//   前のメニューの役（stage-btn・menu・menu-item・menu-tag・menu-note）は比べない（GONE）。選ぶ欄の見た目の正は K-1435 の部品と K1455-UI-018 の人の確かめ
-const GONE = new Set(["stage-btn", "menu", "menu-item", "menu-tag", "menu-note"]);
-const APP_SEL: Record<string, string> = {
-  stage: `${STAGE_ROW} .k-kselect-trigger, ${STAGE_ROW} [data-part="stage"]`,
-  "stage-lock": `${STAGE_ROW} .k-prog-stage-locked`,
-  "reason-btn": `${STAGE_ROW} .k-prog-reason-btn`,
-  time: `${ACTUAL_ROW} .k-prog-time`,
-  "time-sub": `${ACTUAL_ROW} .k-prog-time-sub`,
-  "time-input": `${ACTUAL_ROW} .k-prog-time-edit .k-input`,
-  "time-btn": `${ACTUAL_ROW} .k-prog-time-edit button, ${ACTUAL_ROW} .k-prog-time button`,
-};
-const PROPS_NOW: Record<string, string[]> = {
-  stage: ["texts"],
-  band: ["background-color", "border-top-color", "border-top-left-radius"],
-};
 const PROG_PAIRS: FidelityPair[] = (
   [
     ["stage", '.k-detail-meta [data-part="stage"]', [...FLOW.filter((p) => p !== "width"), ...TEXT]],
@@ -295,15 +276,7 @@ const PROG_PAIRS: FidelityPair[] = (
       [...FLOW, "font-size", "color", "texts"],
     ],
   ] as [string, string, string[]][]
-)
-  .filter(([role]) => !GONE.has(role))
-  .map(([role, sel, props]) => ({
-    name: role,
-    role,
-    canvas: sel,
-    app: APP_SEL[role] ?? sel,
-    props: (PROPS_NOW[role] ?? props) as string[],
-  }));
+).map(([role, sel, props]) => ({ name: role, role, canvas: sel, app: sel, props }));
 
 /** 状態ごとの本番の手順（モックと同じ値にする）。also：既定で比べない役のうち、その状態で比べる物
  *  （帯 band・実績 time は既定で比べない：モックの多くの状態はパネルがやり取りのタブで実績が無く、作業中の状態に今の完了の案内の帯（F5）を描いていない） */
@@ -392,19 +365,21 @@ for (const [id, d] of Object.entries(DRIVE)) {
 
 // ---------------------------------------------------------------- 段のメニュー
 
-test("K395-UI-002 未着手・書ける人が段の選ぶ欄を押す（マウス）／Esc で焦点が欄に戻り、そこから Enter・↓・Esc（キーボード）：選び肢は 未着手（選んだ印）・作業中・保留・完了（押せない）の順で、中は色つきの札。Esc で閉じて焦点は欄。開くだけでは口を呼ばない", async ({
+test("K395-UI-002 未着手・書ける人が札を押す（マウス）／Esc で焦点が札に戻り、そこから Enter・↓・Esc（キーボード）：メニューの項目は 未着手 ✓・作業中・保留 理由を書く・完了 作業中にしてから の順で、中は色つきの札。Esc で閉じて焦点は札。開くだけでは口を呼ばない", async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "todo" });
   await openDetail(page);
   await stageBtn(page).click();
   await expect(menu(page)).toBeVisible();
-  expect(await itemTexts(page)).toEqual(["未着手", "作業中", "保留", "完了"]);
-  await expect(stageItem(page, "todo")).toHaveAttribute("aria-selected", "true");
-  await expect(stageItem(page, "done")).toHaveAttribute("aria-disabled", "true");
-  await expect(menu(page).getByRole("option").locator(".k-chip")).toHaveCount(4);
-  for (const c of await menu(page).getByRole("option").locator(".k-chip").all())
-    await expect(c).toHaveAttribute("data-f7-tone", /.+/);
+  expect(await itemTexts(page)).toEqual(["未着手✓", "作業中", "保留理由を書く", "完了作業中にしてから"]);
+  const tags = menu(page).locator(".k-detail-stage");
+  expect(await tags.evaluateAll((els) => els.map((e) => e.getAttribute("data-stage")))).toEqual([
+    "todo",
+    "doing",
+    "hold",
+    "done",
+  ]);
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
   await expect(stageBtn(page)).toBeFocused();
@@ -431,27 +406,26 @@ test('K395-UI-003 未着手で「作業中」を選ぶ：updateTicket が { stag
   await expect(notice(page)).toHaveCount(0);
 });
 
-test('K395-UI-004 作業中で段の選ぶ欄を押す：選び肢は 未着手・作業中（選んだ印）・保留・完了（押せる）。「未着手」を選ぶと { stage_key: "todo" } が 1 回・札は「未着手」', async ({
+test('K395-UI-004 作業中で札を押す：項目は 未着手・作業中 ✓・保留 理由を書く・完了 確かめて完了にする…。「未着手」を選ぶと { stage_key: "todo" } が 1 回・札は「未着手」', async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "doing" });
   await openDetail(page);
   await stageBtn(page).click();
   await expect(menu(page)).toBeVisible();
-  expect(await itemTexts(page)).toEqual(["未着手", "作業中", "保留", "完了"]);
-  await expect(stageItem(page, "doing")).toHaveAttribute("aria-selected", "true");
-  await expect(stageItem(page, "done")).not.toHaveAttribute("aria-disabled", "true");
+  expect(await itemTexts(page)).toEqual(["未着手", "作業中✓", "保留理由を書く", "完了確かめて完了にする…"]);
+  await expect(item(page, "確かめて完了にする")).not.toHaveAttribute("aria-disabled", "true");
   await stageItem(page, "todo").click();
   await expect(stagePart(page)).toHaveText("未着手");
   await expect.poll(() => p.patches).toEqual([{ stage_key: "todo" }]);
 });
 
-test("K395-UI-005 作業中で「完了」を選ぶ → 選んだ後に完了の流れ（K-572）：本文に未チェックが残るので小窓「完了にする」（対象の行つき・未チェックの注意）が開き、「このまま完了にする」で完了：updateTicket は呼ばず completeTicket が 1 回、札は「完了」・題名の下に「完了しました（…）」", async ({
+test("K395-UI-005 作業中で「完了 確かめて完了にする…」→ 完了の流れ（K-572）：本文に未チェックが残るので小窓「完了にする」（対象の行つき・未チェックの注意）が開き、「このまま完了にする」で完了：updateTicket は呼ばず completeTicket が 1 回、札は「完了」・題名の下に「完了しました（…）」", async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "doing" });
   await openDetail(page);
-  await pickStage(page, "done");
+  await pickStage(page, "確かめて完了にする");
   const dlg = page.getByRole("dialog", { name: "完了にする" });
   await expect(dlg).toBeVisible();
   await expect(dlg.locator(".k-dialog-target")).toHaveText("EG-133 11 月分の請求書を送る");
@@ -463,7 +437,7 @@ test("K395-UI-005 作業中で「完了」を選ぶ → 選んだ後に完了の
   expect(p.patches).toEqual([]);
 });
 
-test("K395-UI-006 未着手・保留で選び肢「完了」は押せない（前の訳の字「作業中にしてから」の代わり）：aria-disabled・押しても小窓は開かず口は 0 回", async ({
+test("K395-UI-006 未着手・保留で「完了 作業中にしてから」は押せない：aria-disabled・押しても小窓は開かず口は 0 回", async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "todo" });
@@ -472,7 +446,7 @@ test("K395-UI-006 未着手・保留で選び肢「完了」は押せない（�
     p.s = { stage: st };
     await page.reload();
     await stageBtn(page).click();
-    const done = stageItem(page, "done");
+    const done = item(page, "作業中にしてから");
     await expect(done).toHaveAttribute("aria-disabled", "true");
     await done.click({ force: true });
     await expect(page.getByRole("dialog", { name: "完了にする" })).toHaveCount(0);
@@ -647,7 +621,7 @@ test("K395-UI-013 閲覧のみ（can.progress・can.actual false）× 作業中�
   expect(p.patches).toEqual([]);
 });
 
-test('K395-UI-014 完了のチケットの段の選ぶ欄：選び肢は「完了」（選んだ印）と「作業中」の 2 つだけ（前の「開き直す」）。作業中を選ぶと開き直して { stage_key: "doing" } が 1 回・札は「作業中」・完了の帯は消える', async ({
+test('K395-UI-014 完了のチケットの札：項目は「完了 ✓」と線の下の「作業中 開き直す」の 2 つだけ。開き直すと { stage_key: "doing" } が 1 回・札は「作業中」・完了の帯は消える', async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "done" });
@@ -655,9 +629,9 @@ test('K395-UI-014 完了のチケットの段の選ぶ欄：選び肢は「完�
   await expect(page.locator(".k-detail-bands")).toContainText("完了しました（");
   await stageBtn(page).click();
   await expect(menu(page)).toBeVisible();
-  expect(await itemTexts(page)).toEqual(["完了", "作業中"]);
-  await expect(stageItem(page, "done")).toHaveAttribute("aria-selected", "true");
-  await stageItem(page, "doing").click();
+  expect(await itemTexts(page)).toEqual(["完了✓", "作業中開き直す"]);
+  await expect(menu(page).locator(".k-prog-sep")).toHaveCount(1);
+  await item(page, "開き直す").click();
   await expect(stagePart(page)).toHaveText("作業中");
   await expect(page.locator(".k-detail-bands")).not.toContainText("完了しました（");
   await expect.poll(() => p.patches).toEqual([{ stage_key: "doing" }]);
@@ -857,7 +831,7 @@ test("K395-UI-023 手順 S4 の失敗：完了の小窓（K-572 の流れ）の�
 }) => {
   const p = await progressApi(page, { stage: "doing" });
   await openDetail(page);
-  await pickStage(page, "done");
+  await pickStage(page, "確かめて完了にする");
   const dlg = page.getByRole("dialog", { name: "完了にする" });
   await expect(dlg).toBeVisible();
   p.m.on.complete = () => ({ status: 409, body: { error: "conflict", code: "E-CONF-019", message: MSG.onlyDoing } });
@@ -878,7 +852,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   // 段の項目
   let open = p.hold();
   await pickStage(page, "doing");
-  await expectDisabled(stageBtn(page));
+  await expect(stageBtn(page)).toHaveAttribute("aria-disabled", "true");
   await stageBtn(page).click({ force: true });
   await expect(menu(page)).toHaveCount(0);
   open();
@@ -918,7 +892,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   await expect.poll(() => p.patches).toHaveLength(4);
 });
 
-test('K395-UI-025 会社が足した段（鍵が null・名前「見積中」）：欄は「見積中」・選び肢は 見積中（先頭・選んだ印）と 4 つの段・完了は押せない。「作業中」で { stage_key: "doing" }', async ({
+test('K395-UI-025 会社が足した段（鍵が null・名前「見積中」）：札は「見積中」・メニューは 4 つの段でどれにも ✓ なし・完了は押せない。「作業中」で { stage_key: "doing" }', async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "custom", key: null, name: "見積中" });
@@ -926,19 +900,17 @@ test('K395-UI-025 会社が足した段（鍵が null・名前「見積中」）
   await expect(stagePart(page)).toHaveText("見積中");
   await stageBtn(page).click();
   await expect(menu(page)).toBeVisible();
-  expect(await itemTexts(page)).toEqual(["見積中", "未着手", "作業中", "保留", "完了"]);
-  await expect(stageItem(page, "見積中")).toHaveAttribute("aria-selected", "true");
-  await expect(stageItem(page, "done")).toHaveAttribute("aria-disabled", "true");
+  expect(await itemTexts(page)).toEqual(["未着手", "作業中", "保留理由を書く", "完了作業中にしてから"]);
+  await expect(item(page, "作業中にしてから")).toHaveAttribute("aria-disabled", "true");
   await stageItem(page, "doing").click();
   await expect(stagePart(page)).toHaveText("作業中");
   await expect.poll(() => p.patches).toEqual([{ stage_key: "doing" }]);
 });
 
-test("K395-UI-026 一覧から開いた窓（幅 1440・K-1411）× 保留・書ける人：K-1455（v1.0.4・CS-E の決め 案 A）から窓でも頁と同じに、属性の「状態」は選ぶ欄（combobox「状態」・字「保留」）・保留の帯「保留中です」が出て、「理由を見る」は出ない（帯が出ているので）。開くだけでは口を呼ばない", async ({
+test("K395-UI-026 一覧の右に開く詳細（幅 1440・K-252）× 保留・書ける人：段の札は字の札・保留の帯も「理由を見る」も出ない", async ({
   page,
 }) => {
-  // 一覧の画面の差し替えは K-251・K-252 の道具（list-mock.ts）。窓（K-1411）の中の詳細の答えだけを、この試験の詳細（保留・書ける人）に替える。
-  //   K-1455（v1.0.4）から窓の中の詳細も頁と同じに段を変えられ、保留の帯も出る（前の「横の詳細は字の札のまま・帯と理由を見るは出さない」は改めた）
+  // 一覧の画面の差し替えは K-251・K-252 の道具（list-mock.ts）。右の詳細の答えだけを、この試験の詳細（保留・書ける人）に替える
   await mockList(page, {
     list: () => ok([listItem(1, { stage: { id: "st", name: "保留", key: "hold" } })], { next_cursor: null }),
   });
@@ -953,16 +925,15 @@ test("K395-UI-026 一覧から開いた窓（幅 1440・K-1411）× 保留・書
     });
   });
   await openList(page, "/tickets?view=all&open=EG-101");
-  const side = page.locator('[role="dialog"].k-peek');
-  // K-1455：窓の中の詳細も段を変えられる（slot.tsx の窓の分かれ道を外した・K1455-UI-016 と同じ決め）
-  await expect(side.locator('.k-prop-row[data-prop="stage"] .k-kselect-trigger')).toHaveText("保留");
-  await expect(side.getByRole("combobox", { name: "状態", exact: true })).toHaveCount(1);
-  await expect(side.locator(".k-band").filter({ hasText: "保留中です" })).toHaveCount(1);
+  const side = page.getByRole("complementary", { name: "チケットの詳細" });
+  await expect(side.locator('[data-part="stage"]')).toHaveText("保留");
+  await expect(side.getByRole("button", { name: /^状態：/ })).toHaveCount(0);
+  await expect(side.locator(".k-band").filter({ hasText: "保留中です" })).toHaveCount(0);
   await expect(side.getByRole("button", { name: "理由を見る" })).toHaveCount(0);
   expect(patches).toBe(0);
 });
 
-test("K395-UI-027 幅 320・375・768・1024・1440 で段の選ぶ欄の一覧・保留の小窓・帯・実績の入力：横溢れ 0。一覧の選び肢の真ん中は本文の道具の帯の下に潜らない", async ({
+test("K395-UI-027 幅 320・375・768・1024・1440 でメニュー・保留の小窓・帯・実績の入力：横溢れ 0。メニューの項目の真ん中は本文の道具の帯の下に潜らない", async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "doing" });
@@ -973,10 +944,10 @@ test("K395-UI-027 幅 320・375・768・1024・1440 で段の選ぶ欄の一覧�
     await stageBtn(page).click();
     await expect(menu(page)).toBeVisible();
     expect(await over(), `メニュー 幅 ${w}`).toBe(0);
-    for (const it of await menu(page).getByRole("option").all()) {
+    for (const it of await page.getByRole("menuitem").all()) {
       const b = (await it.boundingBox())!;
       const top = await page.evaluate(
-        ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="option"]') !== null,
+        ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="menuitem"]') !== null,
         [b.x + b.width / 2, b.y + b.height / 2],
       );
       expect(top, `幅 ${w} の項目が上の帯の下に潜らない`).toBe(true);
