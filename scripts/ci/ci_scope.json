@@ -6893,7 +6893,8 @@
     "apps/api/test/features/contract/k144-contract.test.ts",
     "apps/api/test/k262_edge.test.ts",
     "apps/api/test/k427_nul_input.test.ts",
-    "scripts/ci/contract_shape_test.py"
+    "scripts/ci/contract_shape_test.py",
+    "scripts/ci/contract_shape_rules_test.py"
    ]
   },
   {
