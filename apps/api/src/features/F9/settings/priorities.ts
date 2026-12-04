@@ -56,7 +56,7 @@ function settlePriority(v: Outcome | undefined, okStatus: number): HookReply {
 function badName(v: unknown): boolean {
   if (typeof v !== "string") return true;
   if (v.length > NAME_MAX || v.includes("\u0000")) return true;
-  return v.replace(/^[\s　]+|[\s　]+$/g, "") === "";
+  return v.replace(/^[\s\u3000]+|[\s\u3000]+$/g, "") === "";
 }
 
 /** 関数を 1 つの取引で呼ぶ。例外は 503（何も残らない） */
