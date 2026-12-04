@@ -81,17 +81,12 @@ export function DateField(p: DateFieldProps) {
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger className="k-datefield-trigger" aria-labelledby={`${p.name}-label ${p.name}-value`}>
           <CalendarDays size={16} aria-hidden="true" className="k-datefield-icon" />
-          <span id={`${p.name}-value`} className={p.value ? "k-datefield-value" : "k-datefield-placeholder"}>
+          <span id={`${p.name}-value`} className={p.value ? undefined : "k-datefield-placeholder"}>
             {p.value ? mmddWeek(p.value) : "日付を選ぶ"}
           </span>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner
-            className="k-popup-layer k-datefield-layer"
-            sideOffset={6}
-            collisionPadding={EDGE}
-            align="start"
-          >
+          <Popover.Positioner className="k-popup-layer" sideOffset={6} collisionPadding={EDGE} align="start">
             <Popover.Popup
               className="k-datefield-pop k-select-field"
               aria-label={`${p.label}を選ぶ`}
