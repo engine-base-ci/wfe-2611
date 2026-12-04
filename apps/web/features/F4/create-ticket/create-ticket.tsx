@@ -8,14 +8,16 @@
 //   会話の AI の案（K-777）：［全部使う］［選んで使う］で題名・本文・確認項目に入れる（題名・本文は案の字に替え・本文のひな形の薄い節は消す・確認項目は後ろに足す）。
 //   入れた欄の名前の横に「AI の案」、その後に人が直すと「直しました」（印は画面の中だけ・作る口に送らない）
 import "./create-ticket.css";
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Badge, Button, Callout, ErrorState, Loading, Select, TextField } from "@/components/k";
+import { Badge, Button, Callout, ErrorState, KSelect, Loading, TextField, type KOption } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { DocEditor } from "@/features/F4/doc/editor";
-import { ItemsTable } from "@/features/F4/items/items-table";
+import { ItemsTable, personOptions } from "@/features/F4/items/items-table";
+import { useMyRoles } from "@/lib/auth/role";
 import { toLinksPayload } from "@/features/F4/links/create-links-model";
 import { checkFields, parseNumber, toPayload, type FieldValue } from "@/features/F4/items/field-values";
 import { useTicketFields, useTicketKinds } from "@/features/F4/items/use-ticket-fields";
@@ -29,7 +31,8 @@ import {
   toCreateBody,
   type BodyState,
 } from "./create-body";
-import { placeCreateError } from "./create-errors";
+import { STAGE_NOT_CREATABLE, placeCreateError } from "./create-errors";
+import { monthDay, notCreatable, useCreateMilestones, useCreateStages } from "./create-masters";
 import { CreateHead, jstClock, type SaveView } from "./create-head";
 import { DueSlot, LinksSlot, ParentSlot } from "./create-slots";
 import { DraftStore, loadDraft, tabDraftId, type DraftBody, type DraftList, type SaveState } from "./draft";
@@ -51,7 +54,8 @@ export interface Choices {
   member: string;
   /** 最初の読み込みで先に呼んでおいた書きかけの一覧の口（無ければ作る面が呼ぶ・K-235） */
   drafts?: Promise<DraftList>;
-  scopes: { id: string; name: string }[];
+  /** 書けるグループ（略号 ticket_prefix は選ぶ欄の顔の補足・K-1442） */
+  scopes: { id: string; name: string; ticket_prefix: string | null }[];
   kinds: KindChoice[];
   members: { id: string; display_name: string }[];
 }
@@ -67,6 +71,22 @@ const TOO_LARGE = "送る内容が大きすぎます";
 const FORM_ID = "k-create-form";
 /** 誤りの欄にキーボードの場所を移す順（上から） */
 const FOCUS_ORDER = ["scope_id", "kind_id", "title", "assignee_member_id", "start_on", "due_on", "priority_reason"];
+/** 共通の選ぶ欄（KSelect）の欄の鍵 → 項目名（誤りの欄の引き金を label の id と aria-labelledby で探す・K-1442） */
+const KSELECT_LABEL: Readonly<Record<string, string>> = {
+  scope_id: "グループ",
+  kind_id: "種別",
+  assignee_member_id: "担当者",
+  stage_id: "状態",
+  milestone_id: "節目",
+};
+/** 節目を作る所（チケットの設定の節目のタブ・K-1493） */
+const MILESTONE_SETTINGS = "/workspace/ticket-settings?tab=milestones";
+/** 節目を作れる役（チケットの設定を開ける管理者・K-1493 の設定の頁と同じ見分け・D-128.213） */
+const ADMIN_ROLES = ["R1", "R2"];
+const GONE_NOTE = {
+  stage: "選んでいた状態は消されたため、既定に戻しました",
+  milestone: "選んでいた節目は消されたため、既定に戻しました",
+} as const;
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const BASE: DraftBody = { priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
 
@@ -99,6 +119,38 @@ function docOfText(text: string): Doc {
       .split("\n")
       .map((line) => (line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" })),
   } as unknown as Doc;
+}
+
+/** 誤りの欄の、キーボードの場所を移す先。KSelect は項目名の label の id を aria-labelledby に持つ引き金、
+ *  日付は DateField の引き金（K-1443）、どちらも無い鍵だけ名前の付いた入力 */
+function focusTargetOf(key: string): HTMLElement | null {
+  const form = document.getElementById(FORM_ID);
+  if (!form) return null;
+  const label = KSELECT_LABEL[key];
+  if (label) {
+    for (const box of form.querySelectorAll<HTMLElement>(".k-kselect")) {
+      const l = box.querySelector<HTMLElement>(".k-label");
+      if (!l?.id || !(l.textContent ?? "").trim().startsWith(label)) continue;
+      const hit = [...box.querySelectorAll<HTMLElement>('[role="combobox"], .k-kselect-trigger')].find((el) =>
+        (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).includes(l.id),
+      );
+      if (hit) return hit;
+    }
+  }
+  const date = form.querySelector<HTMLElement>(`.k-datefield:has(#${key}-label) .k-datefield-trigger`);
+  return date ?? form.querySelector<HTMLElement>(`[name="${key}"]:not([aria-hidden="true"])`);
+}
+
+/** 状態・節目の口が読めなかったときの欄の下の知らせ（作る面は止めない・K-1442） */
+function MasterRetry({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <Callout tone="danger">
+      {what}を読めませんでした
+      <Button variant="outlined" size="sm" type="button" onClick={onRetry}>
+        もう一度読む
+      </Button>
+    </Callout>
+  );
 }
 
 /** AI の案を入れた欄の印：入れたときの中身と今の中身が同じなら「AI の案」・違えば「直しました」（K-777） */
@@ -179,6 +231,13 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   /** 続きの下書きを読み終えたか。読み終えるまで欄を出さない（読み終えた中身で、先に書いた欄を上書きしない・K-60） */
   const [ready, setReady] = useState(false);
   const { kinds: kindFields } = useTicketKinds();
+  // 状態のマスタと節目（作る面の最初の段で先読みしたキャッシュ・K-1442）。読めなければ欄ごとに押せない形
+  const { stages, state: stageState, retry: retryStages } = useCreateStages();
+  const { milestones, state: milestoneState, retry: retryMilestones } = useCreateMilestones();
+  const { roles } = useMyRoles();
+  const canMakeMilestone = roles?.some((r) => ADMIN_ROLES.includes(r)) ?? false;
+  /** 下書きに残した状態・節目が開くまでに消されていた（既定に戻した知らせ。欄を選び直すと消える） */
+  const [gone, setGone] = useState<{ stage: boolean; milestone: boolean }>({ stage: false, milestone: false });
   const { fields: master, state: customState, retry } = useTicketFields(d.kind_id ?? null);
   const kindOf = useCallback(
     (id: string | null | undefined) => choices.kinds.find((k) => k.id === id),
@@ -227,6 +286,22 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       on = false;
     };
   }, [owner, choices.drafts, choices.kinds, choices.scopes, seed?.title, seed?.parent]);
+
+  // 下書きから戻した状態・節目を、読めたマスタと照らす。無ければ既定（状態は先頭の段・節目なし）に戻して知らせる。
+  //   読めない間は照らさず値を持ったまま（送らない）。読み直して読めたらここで照らす
+  useEffect(() => {
+    if (!ready) return;
+    const lostStage = stageState === "ok" && !!d.stage_id && !stages.some((s) => s.id === d.stage_id);
+    const lostMilestone =
+      milestoneState === "ok" && !!d.milestone_id && !milestones.some((m) => m.id === d.milestone_id);
+    if (!lostStage && !lostMilestone) return;
+    setGone((g) => ({ stage: g.stage || lostStage, milestone: g.milestone || lostMilestone }));
+    setD((cur) => ({
+      ...cur,
+      ...(lostStage ? { stage_id: null } : {}),
+      ...(lostMilestone ? { milestone_id: null } : {}),
+    }));
+  }, [ready, stageState, stages, d.stage_id, milestoneState, milestones, d.milestone_id]);
 
   const update = (fn: (cur: DraftBody) => DraftBody) => {
     setD((cur) => {
@@ -278,6 +353,8 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     if (r.status === 409 || r.status === 404 || r.status === 422) {
       const placed = placeCreateError(r, { master, values: d.fields ?? {} });
       setErrors(placed.fields);
+      // 選んだ状態が作るときに選べない段になった：状態のマスタを読み直す（K-1442・K-1488）
+      if (r.code === STAGE_NOT_CREATABLE) retryStages();
       return setBox(placed.box && placed.box in CATALOG ? placed.box : placed.box ? PAGE_ERROR.loadFailed : null);
     }
     setBox(PAGE_ERROR.loadFailed);
@@ -286,7 +363,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const focusFirst = (f: Fields) => {
     const key = FOCUS_ORDER.find((k) => f[k]) ?? Object.keys(f)[0];
     if (!key) return;
-    document.querySelector<HTMLElement>(`#${FORM_ID} [name="${key}"]:not([aria-hidden="true"])`)?.focus();
+    focusTargetOf(key)?.focus();
   };
 
   const submit = async (e: FormEvent) => {
@@ -314,6 +391,9 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       // ここから先の保存は送らない（作った後に届く保存で下書きが生えない・H2）
       store.seal();
       const minutes = toMinutes(d.estimate);
+      const sendStage = stageState === "ok" && stages.some((s) => s.id === d.stage_id) ? d.stage_id : null;
+      const sendMilestone =
+        milestoneState === "ok" && milestones.some((m) => m.id === d.milestone_id) ? d.milestone_id : null;
       const links = toLinksPayload(d.links ?? []);
       const r = await call("createTicket", {
         body: {
@@ -326,6 +406,9 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
           priority: d.priority ?? "mid",
           ...(d.priority === "high" ? { priority_reason: d.priority_reason ?? "" } : {}),
           ...(d.parent_ticket_id ? { parent_ticket_id: d.parent_ticket_id } : {}),
+          // 状態・節目は人が選んだ物だけ（読めない間・マスタに無い値は送らない＝口の既定・K-1488・K-1492）
+          ...(sendStage ? { stage_id: sendStage } : {}),
+          ...(sendMilestone ? { milestone_id: sendMilestone } : {}),
           ...(minutes !== null ? { estimate_minutes: minutes } : {}),
           body: toCreateBody(body) as unknown as Record<string, unknown>,
           fields: toPayload(master, d.fields ?? {}),
@@ -397,15 +480,39 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     due: d.due_on ?? null,
     ...(errors["parent_ticket_id"] ? { error: errors["parent_ticket_id"] } : {}),
   };
+  const scopeOptions: KOption[] = choices.scopes.map((s) => ({
+    value: s.id,
+    label: s.ticket_prefix ? `${s.name}（${s.ticket_prefix}）` : s.name,
+    look: { kind: "plain", name: s.name, ...(s.ticket_prefix ? { sub: s.ticket_prefix } : {}) },
+  }));
+  const kindOptions: KOption[] = choices.kinds.map((k) => ({
+    value: k.id,
+    label: k.name,
+    look: { kind: "kind", name: k.name },
+  }));
+  const stageOptions: KOption[] = stages.map((s) => ({
+    value: s.id,
+    label: s.name,
+    look: { kind: "stage", name: s.name, ...(s.key ? { key: s.key } : {}) },
+    ...(notCreatable(s) ? { disabled: true } : {}),
+  }));
+  const milestoneOptions: KOption[] = milestones.map((m) => ({
+    value: m.id,
+    label: m.name,
+    look: { kind: "milestone", name: m.name, due: monthDay(m.due_on) },
+  }));
   const kindSelect = (
     <div className="k-f4d-kind">
-      <Select
+      <KSelect
         label="種別"
         name="kind_id"
         required
         value={d.kind_id ?? null}
-        options={choices.kinds.map((k) => ({ value: k.id, label: k.name }))}
-        onValueChange={(v) => changeKind(v)}
+        options={kindOptions}
+        onChange={(v) => {
+          clearError("kind_id");
+          changeKind(v);
+        }}
         error={errors["kind_id"]}
       />
     </div>
@@ -436,13 +543,16 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
             {choices.scopes.length >= 2 ? (
               <div className="k-f4d-kind-row">
                 <div className="k-f4d-kind">
-                  <Select
+                  <KSelect
                     label="グループ"
                     name="scope_id"
                     required
                     value={d.scope_id ?? null}
-                    options={choices.scopes.map((s) => ({ value: s.id, label: s.name }))}
-                    onValueChange={(v) => set({ scope_id: v })}
+                    options={scopeOptions}
+                    onChange={(v) => {
+                      clearError("scope_id");
+                      set({ scope_id: v });
+                    }}
                     error={errors["scope_id"]}
                   />
                 </div>
@@ -505,13 +615,14 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                 slots={{
                   assignee: (
                     <div className="k-f4d-inline">
-                      <Select
+                      <KSelect
                         label="担当者"
                         name="assignee_member_id"
                         required
+                        searchable
                         value={d.assignee_member_id ?? null}
-                        options={people.map((p) => ({ value: p.id, label: p.display_name }))}
-                        onValueChange={(v) => {
+                        options={personOptions(people, choices.member)}
+                        onChange={(v) => {
                           clearError("assignee_member_id");
                           set({ assignee_member_id: v });
                         }}
@@ -529,6 +640,59 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                         私が担当
                       </Button>
                     </div>
+                  ),
+                  stage: (
+                    <>
+                      <KSelect
+                        label="状態"
+                        name="stage_id"
+                        value={d.stage_id ?? stages[0]?.id ?? null}
+                        options={stageOptions}
+                        disabled={stageState !== "ok"}
+                        onChange={(v) => {
+                          clearError("stage_id");
+                          setGone((g) => ({ ...g, stage: false }));
+                          set({ stage_id: v });
+                        }}
+                        error={errors["stage_id"]}
+                        {...(gone.stage ? { description: GONE_NOTE.stage } : {})}
+                      />
+                      {stageState === "error" ? <MasterRetry what="状態" onRetry={retryStages} /> : null}
+                    </>
+                  ),
+                  milestone: (
+                    <>
+                      <KSelect
+                        label="節目"
+                        name="milestone_id"
+                        placeholder="選ぶ"
+                        value={d.milestone_id ?? null}
+                        options={milestoneOptions}
+                        empty="節目がありません"
+                        disabled={milestoneState !== "ok"}
+                        {...(canMakeMilestone
+                          ? {
+                              foot: (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  type="button"
+                                  icon={<Plus size={14} />}
+                                  onClick={() => window.location.assign(MILESTONE_SETTINGS)}
+                                >
+                                  節目を作る
+                                </Button>
+                              ),
+                            }
+                          : {})}
+                        onChange={(v) => {
+                          setGone((g) => ({ ...g, milestone: false }));
+                          set({ milestone_id: v });
+                        }}
+                        {...(gone.milestone ? { description: GONE_NOTE.milestone } : {})}
+                      />
+                      {milestoneState === "error" ? <MasterRetry what="節目" onRetry={retryMilestones} /> : null}
+                    </>
                   ),
                   start: (
                     <TextField

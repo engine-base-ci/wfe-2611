@@ -17,6 +17,7 @@ import { TicketListPage } from "../ticket-list/list-page";
 import type { ListView } from "../ticket-list/use-ticket-list";
 import { TICKET_KINDS_KEY } from "../items/use-ticket-fields";
 import { CreateHead } from "./create-head";
+import { prefetchCreateMasters } from "./create-masters";
 import { CreateTicket, seedParent, type Choices, type CreateSeed, type KindChoice } from "./create-ticket";
 import { readDraftList } from "./draft";
 import { ONCE, fetchScopes } from "./ticket-shell";
@@ -36,11 +37,13 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   // 最初の読み込みの口は全部同時に呼ぶ（前の答えを待たない・K-235）：本人（外枠と同じ鍵 ["me"]・口を 2 回呼ばない）・
   //   グループ（外枠と同じ問い合わせ・K-138）・種別・人・書きかけの一覧（本人が分かる前に呼んでおき、作る面が続きを選ぶ）
   const drafts = readDraftList();
+  //   状態のマスタと節目（K-1442）も同じ段で先読みする。失敗を投げない（作る面ごと止めず、欄ごとに読めない形にする）
   const [who, scopes, kinds, members] = await Promise.all([
     settle(qc.fetchQuery({ queryKey: ["me"], queryFn: me, ...ONCE })),
     settle(fetchScopes(qc, "tickets")),
     call("listTicketKinds", { screenId: "tickets" }),
     call("listMembers", { query: { limit: 200 }, screenId: "tickets" }),
+    prefetchCreateMasters(qc),
   ]);
   // 本人と本人の会社（下書きの写しの鍵・H1）。分からないうちは作る面を出さない（写しを読まない・書かない）
   if (!who.ok) {
@@ -69,7 +72,9 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
       workspace: String(who.value.tenant_id),
       member: String(who.value.member_id),
       drafts,
-      scopes: all.filter((s) => writableIds.has(s.id)).map((s) => ({ id: s.id, name: s.name })),
+      scopes: all
+        .filter((s) => writableIds.has(s.id))
+        .map((s) => ({ id: s.id, name: s.name, ticket_prefix: s.ticket_prefix ?? null })),
       kinds: kindRows.map((k) => ({ id: k.id, name: k.name, body_template: k.body_template ?? null })),
       // 担当者に選べるのは、抜けていない・止められていない人だけ
       members: (
