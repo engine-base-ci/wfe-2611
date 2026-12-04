@@ -328,7 +328,8 @@ export function BlockHandle({ editor }: BlockHandleProps) {
 /** 狭い幅の⋮⋮：カーソルの在る一番上の段の左（本文の部品の箱の中の縦の位置）に置く */
 function NarrowGrip({ editor, children }: { editor: Editor; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [top, setTop] = useState<number | null>(null);
+  const [placed, setPlaced] = useState(false);
+  // 縦の位置は段ごとに測る値なので、DragHandle と同じく部品が要素に直に書く（JSX の style 属性は使わない・G67）。隠すのは CSS の data-hidden
   const place = useCallback(() => {
     const el = ref.current;
     const base = el?.offsetParent;
@@ -336,10 +337,11 @@ function NarrowGrip({ editor, children }: { editor: Editor; children: ReactNode 
     const t = topAt(editor.state.doc, cursorIndex(editor.state));
     const dom = t ? editor.view.nodeDOM(t.pos) : null;
     if (!(dom instanceof Element)) {
-      setTop(null);
+      setPlaced(false);
       return;
     }
-    setTop(dom.getBoundingClientRect().top - base.getBoundingClientRect().top);
+    el.style.top = `${dom.getBoundingClientRect().top - base.getBoundingClientRect().top}px`;
+    setPlaced(true);
   }, [editor]);
   useLayoutEffect(() => {
     place();
@@ -351,7 +353,7 @@ function NarrowGrip({ editor, children }: { editor: Editor; children: ReactNode 
     };
   }, [editor, place]);
   return (
-    <span ref={ref} className="k-f4d-handle-narrow" style={top == null ? { visibility: "hidden" } : { top }}>
+    <span ref={ref} className="k-f4d-handle-narrow" data-hidden={placed ? undefined : ""}>
       {children}
     </span>
   );

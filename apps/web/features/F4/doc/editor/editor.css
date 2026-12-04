@@ -192,6 +192,10 @@
   opacity: 1;
   z-index: var(--k-c-notion-float-z);
 }
+/* カーソルの段がまだ測れない間（段の無い・部品の外）は⋮⋮を出さない（場所は取ったまま） */
+.k-f4d-ed2 .k-f4d-handle-narrow[data-hidden] {
+  visibility: hidden;
+}
 .k-f4d-grip {
   cursor: grab;
 }
