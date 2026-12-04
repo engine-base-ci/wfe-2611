@@ -191,6 +191,8 @@ test("K819-UI-006 自分を開いたとき：「一時的に止める」「ワ�
 }) => {
   const mk = await mockApi(page, { detail: SELF });
   await openAt(page, owner.token, `/members/${ID.takamoto}`);
+  // 読み込み中の頭（d=null）も 2 つとも aria-disabled なので、答えが描かれてから見る（K-1405）
+  await expect(page.locator(READY)).toBeVisible();
   const stop = page.getByRole("button", { name: "一時的に止める", exact: true });
   const out = page.getByRole("button", { name: "ワークスペースから外す", exact: true });
   await expect(stop).toHaveAttribute("aria-disabled", "true");
