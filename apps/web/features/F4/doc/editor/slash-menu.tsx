@@ -96,13 +96,7 @@ export function SlashMenu({ editor }: SlashMenuProps) {
 
   if (!open || !editor || !snap) return null;
   return (
-    <div
-      ref={ref}
-      className="k-slash"
-      role="listbox"
-      aria-label="部品を入れる"
-      style={placed ? undefined : { visibility: "hidden" }}
-    >
+    <div ref={ref} className="k-slash" role="listbox" aria-label="部品を入れる" data-hidden={placed ? undefined : ""}>
       <p className="k-slash-head">{HEAD}</p>
       {snap.entries.length === 0 ? <p className="k-slash-empty">{NO_HIT}</p> : null}
       {snap.entries.map(({ item, off }, i) => (
