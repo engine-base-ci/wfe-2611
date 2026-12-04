@@ -3,21 +3,9 @@
 //     422＝形の誤り（契約に書ける物だけ）／404＝指した物が無い・見えない（在るかを漏らさない）／403＝変えられない人
 //   選べない節目（無い・消した・別の会社）は、前からの「選べない選び先」と同じ 404 E-PAGE-001（欄・明細なし）。
 //   404・503 の body は error と code などの正本の文だけ（field・details・detail を付けない）。ログに節目の名前を出さない（ログは場所と言葉の種類だけ）
-import { kanameError } from "@kaname/errors";
 import type { HookReply } from "../../../contract/deps.js";
-
-/** 入力の形違い（422・欄ごとの文）。入口（op.ts）と同じ形 */
-export const invalid = (details: { field: string; message: string }[]): HookReply => ({
-  status: 422,
-  body: { error: "validation_failed", code: "VALIDATION_ERROR", details },
-});
-
-/** 正本のエラー（field・details・detail を付けない：在るかを漏らさない） */
-export const bare = (code: string, status: number): HookReply => {
-  const body: Record<string, unknown> = { ...kanameError(code).toJSON() };
-  delete body["detail"];
-  return { status, body };
-};
+// 422 の形（invalid）と正本の文だけの答え（bare）は、先に作った予定時間の組（K-583）の部品を使う（写さない・段の CI の G75）
+import { bare, invalid } from "../ticket-estimate/errors.js";
 
 /** 止める側に倒す（fail-closed・503・E-PAGE-003）。ログには場所と言葉の種類だけ */
 export const down = (where: string, word: string): HookReply => {
