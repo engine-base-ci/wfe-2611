@@ -107,22 +107,31 @@ const resolved = (page: Page, sel: string, v: string): Promise<string> =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K1434-MK-001 状態の並びは 42 件で（v1.0.4 の節目の 6 状態を足した・K-1442 が運ぶ）、持ち主は切る段の表のとおり（ticket と leaf は同じ K-番号・重なり 0・screen は tickets／members／masters／account）", () => {
+const mockRows = () => {
   const src = readFileSync(join(MOCK, "mocks.tsx"), "utf8");
   const arr = /export const MOCKS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(src)?.[1] ?? "";
-  const rows = [
+  return [
     ...arr.matchAll(
       /\{\s*id:\s*"([^"]+)",\s*screen:\s*"([^"]+)",\s*label:\s*"([^"]*)",\s*ticket:\s*"([^"]*)",\s*leaf:\s*"([^"]*)",?\s*\}/g,
     ),
   ].map((m) => ({ id: m[1]!, screen: m[2]!, ticket: m[4]!, leaf: m[5]! }));
+};
+
+test("K1434-MK-001 状態の並びは 42 件で（v1.0.4 の節目の 6 状態を足した・K-1442 が運ぶ）、持ち主は切る段の表のとおり（ticket と leaf は同じ K-番号・重なり 0）", () => {
+  const rows = mockRows();
   const ids = rows.map((r) => r.id);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual(Object.keys(OWNER).sort());
   for (const r of rows) {
     expect(r.ticket, `${r.id} の持ち主`).toBe(OWNER[r.id]);
     expect(r.leaf, `${r.id} の leaf は ticket と同じ`).toBe(r.ticket);
-    expect(r.screen, `${r.id} の画面`).toBe(screenOf(r.id));
   }
+});
+
+test("K1434-MK-003 状態の画面は切る段の割り当てのとおり（tickets／members／masters／account）で、どれも screens.json に在る", () => {
+  const rows = mockRows();
+  expect(rows.length, "状態を読めない").toBeGreaterThan(0);
+  for (const r of rows) expect(r.screen, `${r.id} の画面`).toBe(screenOf(r.id));
   const screens = JSON.parse(readFileSync(join(ROOT, "07_functional/screens.json"), "utf8")) as {
     items: { id: string }[];
   };
