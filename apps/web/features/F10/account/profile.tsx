@@ -3,7 +3,7 @@
 //   値を受け取って描くだけ（口は呼ばない）。画面の字のうち、キャンバスに無い物（入力の誤り・写真の誤り・確かめ待ち）は仮
 //   本番（K-839）は任意の props（ProfileActions）で操作を受け取る。渡さない呼び方（モック）は今の見た目のまま
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button, Callout, Radio, Select, TextField } from "@/components/k";
+import { Button, Callout, LoadingBody, Radio, Select, TextField } from "@/components/k";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import {
   NAME_EMPTY,
@@ -425,14 +425,31 @@ function WorkspacesCard({ a }: { a: ProfileActions }) {
   );
 }
 
+/** プロフィールの頭（読み込み中も読み終わった後も同じ・K-1405） */
+export function ProfileHead() {
+  return (
+    <header className="k-page-head">
+      <h1 id="profile-title">プロフィール</h1>
+      <p className="k-desc">アカウント全体に効く</p>
+    </header>
+  );
+}
+
+/** プロフィールの読み込み中（頭は出したまま、区画の所だけ棒・K-1405） */
+export function ProfileLoading() {
+  return (
+    <section className="k-page k-me-page" aria-labelledby="profile-title">
+      <ProfileHead />
+      <LoadingBody shape="list" />
+    </section>
+  );
+}
+
 /** プロフィールの本文（自分の設定の外枠の中） */
 export function ProfileBody({ p, ...a }: { p: ProfileState } & ProfileActions) {
   return (
     <section className="k-page k-me-page" aria-labelledby="profile-title">
-      <header className="k-page-head">
-        <h1 id="profile-title">プロフィール</h1>
-        <p className="k-desc">アカウント全体に効く</p>
-      </header>
+      <ProfileHead />
       <SelfCard p={p} a={a} />
       {p.showPreview ? <Preview p={p} /> : null}
       <ViewCard a={a} />

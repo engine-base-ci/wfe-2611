@@ -1,20 +1,20 @@
 "use client";
 // 記録（K-825・画面 audit・道 /audit）。外枠（TicketShell）の中に、口の答えの scope で 2 つの形：
 //   all（管理者）＝ワークスペースの管理の頭（WsHead）・第 2 ナビ（WsSub「記録」）・本文（LogPage・札 6 つ）
-//   groups（マネージャー）＝本文だけ（札なし・頭と第 2 ナビなし・パンくずは「記録」だけ）。答えが来るまでは Loading（形を決めない）
+//   groups（マネージャー）＝本文だけ（札なし・頭と第 2 ナビなし・パンくずは「記録」だけ）。
+//   読み込み中も同じ組み立てで、並びの所だけ棒（K-1405）：役が分からない間は見出しだけ（会社の帯・第 2 ナビ・道具なし）、
+//   最初の答えの前は役から形を決める（R1 があれば管理者の形）。答えの scope が違えば答えの形に替える
 //   閲覧のみ（R4）は口を呼ばずに「この画面を見る権限がありません」。R3 は口を呼び、403 か scope で決まる。続きの 403 も同じ画面に替える
 //   絞りは URL が状態（?kind・q・member・ticket）。札は push（戻るで 1 つ前の絞り）・ことばと 1 人の絞りを外すのは replace。
 //   書き出し・消す・直すは作らない（D-154.4・D-154.25）。消した行の「戻す」は押せない形（D-145.9）
 import type { Route } from "next";
-import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, type ReactNode } from "react";
-import { Loading, NoAccess, type Crumb } from "@/components/k";
-import { me } from "@/lib/auth/ext";
+import { LoadingBody, NoAccess, type Crumb } from "@/components/k";
 import { useMyRoles } from "@/lib/auth/role";
-import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
-import { WsHead, WsSub } from "@/features/F10/invite/views";
+import { WsSub } from "@/features/F10/invite/views";
+import { AdminHead } from "./admin-head";
 import {
   cleanQ,
   countText,
@@ -30,6 +30,8 @@ import { SCREEN, isForbidden, useAudit } from "./use-audit";
 
 /** 閲覧のみ（依頼する側）の役。記録を読めないので口を呼ばずに止める（D-154.11） */
 const NO_AUDIT_ROLE = "R4";
+/** 管理者の役（ワークスペース全体の記録を読む）。最初の答えの前の形を決める */
+const ADMIN_ROLE = "R1";
 const SECTION_LABEL = "記録";
 const SCAN_CAPPED = "ここまでしか探していません。ことばか札を変えてみてください";
 const MEMBER_NOTE = "1 人に絞っています";
@@ -73,11 +75,20 @@ export function AuditScreen() {
   const navigate = useNavigate();
   const fetchingMore = useRef(false);
 
-  if (roles === undefined) return <Frame crumbs={CRUMBS_ONE}>{<Loading />}</Frame>;
+  const loading = <LoadingBody shape="table" />;
+  if (roles === undefined)
+    return (
+      <Frame crumbs={CRUMBS_ONE}>
+        <LogPage entries={[]} manager={null} content={loading} />
+      </Frame>
+    );
   if (blocked || isForbidden(q.error)) return <Denied />;
   const pages = q.data?.pages ?? [];
   const first = pages[0];
-  if (!first && !q.isError) return <Frame crumbs={CRUMBS_ONE}>{<Loading />}</Frame>;
+  if (!first && !q.isError) {
+    const byRole = !roles.includes(ADMIN_ROLE); // 答えの前は役から形を決める（答えの scope が違えば下で替わる）
+    return <Assembled manager={byRole} page={<LogPage entries={[]} manager={byRole} content={loading} />} />;
+  }
 
   const scope: AuditScope = first?.scope ?? "all";
   const manager = scope === "groups";
@@ -121,6 +132,11 @@ export function AuditScreen() {
         : {})}
     />
   );
+  return <Assembled manager={manager} page={page} />;
+}
+
+/** 頁の組み立て（読み込み中も読み終わった後も同じ）：マネージャー＝本文だけ／管理者＝会社の帯・第 2 ナビ「記録」・本文 */
+function Assembled({ manager, page }: { manager: boolean; page: ReactNode }) {
   if (manager) return <Frame crumbs={CRUMBS_ONE}>{page}</Frame>;
   return (
     <Frame crumbs={CRUMBS_ALL}>
@@ -131,11 +147,4 @@ export function AuditScreen() {
       </div>
     </Frame>
   );
-}
-
-/** 会社の頭（外枠と同じ「自分の情報」の答えを使う・二重に読まない） */
-function AdminHead() {
-  const who = useQuery({ queryKey: ["me"], queryFn: me, ...ONCE });
-  const company = (who.data as { workspace_name?: string | null } | undefined)?.workspace_name?.trim() ?? "";
-  return <WsHead name={company} initial={company.slice(0, 1)} />;
 }
