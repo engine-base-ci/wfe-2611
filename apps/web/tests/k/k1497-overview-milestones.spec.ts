@@ -87,13 +87,18 @@ test("K1497-UI-004 節目が 0 件（milestones が空）：前のとおり「�
   await expect(box(page).locator("li")).toHaveCount(0);
 });
 
-test("K1497-UI-005 形の外の答え（milestone が無い・total が 0・数でない）：その 1 件は出さず、ほかの節目は出す。画面は落ちない", async ({
+test("K1497-UI-005 形の外の答え（milestone が無い・total が 0・数でない・done が total を超える／負／小数・due_on が無い・id が字でない）：その 1 件は出さず、ほかの節目は出す。画面は落ちない", async ({
   page,
 }) => {
   await setup(page, [
     { total: 1, done: 0 },
     ms(MS_JAN, "総数 0", "2027-01-15", 0, 0),
     { milestone: { id: MS_DEC, name: "12 月の締め", due_on: "2026-12-25" }, total: "3", done: 1 },
+    ms(MS_DEC, "完了が多い", "2026-12-25", 2, 3),
+    ms(MS_DEC, "完了が負", "2026-12-25", 2, -1),
+    ms(MS_DEC, "完了が小数", "2026-12-25", 2, 1.5),
+    { milestone: { id: MS_JAN, name: "期日なし" }, total: 1, done: 0 },
+    { milestone: { id: 5, name: "id が数", due_on: "2026-12-25" }, total: 1, done: 0 },
     ms(MS_DEC, "正しい節目", "2026-12-25", 1, 0),
   ]);
   await expect(box(page).locator("li")).toHaveCount(1);

@@ -57,8 +57,10 @@ async function setup(
   const k = await mockMilestones(page, o.ms ?? rows());
   if (o.fail !== undefined) k.fail = o.fail;
   await page.clock.setFixedTime(new Date(NOW));
+  // 節目の口の答えが届いたこと（棒の口と並んで読むので、棒が見えた時点ではまだのことがある）
+  const settled = page.waitForResponse(/\/api\/v1\/ticket_milestones(\?|$)/);
   await open(page, PATH, o.width ?? 1440);
-  return { k, m };
+  return { k, m, settled };
 }
 
 test("K1496-UI-001 見えている期間の中の節目だけ旗が立つ：11 月の締め（11/20）と今日の打合せ（11/02）の 2 つ・旗は ⚑ と名前・期間の外（10/20・12/25・01/15）は出ない。マスタの口は 1 回", async ({
@@ -102,10 +104,14 @@ test("K1496-UI-003 「次へ」で期間を送ると、その期間の節目の�
 test("K1496-UI-004 帯で絞っても旗は消えない：状態「完了以外」と節目「12 月の締め」を選んでも、期間の中の 2 つの旗は立ったまま", async ({
   page,
 }) => {
-  await setup(page);
+  const { m } = await setup(page);
   await expect(flags(page)).toHaveCount(2);
   await stageChip(page, "完了以外").click();
   await kPick(page, field(page, "節目"), "12 月の締め");
+  // 棒の口が節目つきで読み直された（帯の絞りが効いた）後で確かめる
+  await expect
+    .poll(() => m.listCalls.some((q) => q.get("due") !== "none" && q.get("milestone_id") === MS_DEC))
+    .toBe(true);
   await expect(bar(page, "EG-126")).toBeVisible();
   await expect(flags(page)).toHaveCount(2);
 });
@@ -113,7 +119,8 @@ test("K1496-UI-004 帯で絞っても旗は消えない：状態「完了以外�
 test("K1496-UI-005 マスタの口が 503：棒は出て旗は 0・ガントの画面に失敗の字（E-PAGE-…・読み込めませんでした）を出さない", async ({
   page,
 }) => {
-  await setup(page, { fail: 503 });
+  const { settled } = await setup(page, { fail: 503 });
+  await settled;
   await expect(bar(page, "EG-126")).toBeVisible();
   await expect(flags(page)).toHaveCount(0);
   await expect(page.getByText("読み込めませんでした")).toHaveCount(0);
@@ -133,19 +140,20 @@ test("K1496-UI-007 スマホの幅（375）：ガントを出さず案内だけ�
   await expect.poll(() => m.listCalls.length).toBe(0);
 });
 
-test("K1496-UI-008 旗の行は棒の後ろに期日の順（今日の打合せ → 11 月の締め）で並ぶ", async ({ page }) => {
+test("K1496-UI-008 旗の行は棒の前（上）に期日の順（今日の打合せ → 11 月の締め）で並ぶ", async ({ page }) => {
   await setup(page);
   await expect(flags(page)).toHaveCount(2);
   await expect(flags(page)).toHaveText([/今日の打合せ/, /11 月の締め/]);
   const barY = (await bar(page, "EG-126").boundingBox())?.y ?? 0;
   const flagY = (await flags(page).first().boundingBox())?.y ?? 0;
-  expect(flagY).toBeGreaterThan(barY);
+  expect(flagY).toBeLessThan(barY);
 });
 
 test("K1496-UI-009 棒も期限なしも 0 件の最初の画面：節目が期間の中に 2 つあっても、前のとおり空の案内（「ガントに出すチケットがありません」）で旗は 0", async ({
   page,
 }) => {
-  await setup(page, { bars: [] });
+  const { settled } = await setup(page, { bars: [] });
+  await settled;
   await expect(page.getByText("ガントに出すチケットがありません")).toBeVisible();
   await expect(flags(page)).toHaveCount(0);
 });
