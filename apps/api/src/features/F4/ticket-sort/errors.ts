@@ -35,6 +35,8 @@ export const PRIORITY_CODES: Readonly<Record<string, { code: string; status: num
   reason_required: { code: "E-CONF-041", status: 409 },
   reason_not_allowed: { code: "E-CONF-042", status: 409 },
 };
+/** 理由の字の形の誤り（422・欄 priority_reason）：空・空白と制御文字だけ。契約の形（空白と制御文字だけでない字・K-387 の VALUE_RANGES）と同じ */
+export const REASON_BLANK_MESSAGE = "理由は、空白だけでない字で書いてください";
 /** 親の id の形の誤り（422） */
 export const PARENT_MESSAGE = "チケットの id（uuid）か null で送ってください";
 
