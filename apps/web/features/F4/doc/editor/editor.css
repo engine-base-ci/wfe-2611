@@ -14,10 +14,12 @@
 .k-f4d-pm [data-ghost="true"] {
   color: var(--k-neutral-strong);
 }
-/* 押された道具 */
-.k-f4d-bar button[aria-pressed="true"] {
-  background: var(--k-select);
-  color: var(--k-primary);
+/* 浮く帯（K-1451・BubbleMenu の浮く div そのものに .k-bubble が付く）：置き方は floating-ui が top・left を書く。
+   下絵の置き方（bottom・left）を浮く形に戻し、狭い幅では画面の幅の中で折り返す（部品が width: max-content を書くので幅の上限で折る） */
+.k-f4d-ed2 .k-bubble {
+  bottom: auto;
+  left: auto;
+  max-width: calc(100vw - 2 * var(--k-s-sm));
 }
 /* 広い表・長いコードは本文の中で横に送る（頁は横に溢れない） */
 .k-f4d-pm table {
