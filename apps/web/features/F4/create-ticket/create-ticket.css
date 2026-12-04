@@ -244,9 +244,10 @@
   background: var(--k-surface-variant);
   color: var(--k-on-surface);
 }
+/* 候補は固定の格子（列の幅は名前の長さで動かさない・同じ列の四角は左端がそろう・D-128.194） */
 .k-create-people {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--k-s-xl) * 3), 1fr));
   gap: var(--k-s-xs) var(--k-s-md);
 }
 /* 知らせる人の行（並べ方と印は共通の部品 .k-choice・K-642。ここは押せる高さだけ） */
@@ -268,4 +269,10 @@
 /* AI の案を当てた項目名（後ろに印 FieldMark が付く・K-777）。字は項目名の決まりのまま */
 .k-create-marked {
   font: inherit;
+}
+
+/* v1.0.4（R5）：知らせる人の札・候補は人の丸で背が高くなったので、絞る欄との間を空ける */
+.k-create-chips,
+.k-create-people {
+  margin-top: var(--k-s-xs);
 }
