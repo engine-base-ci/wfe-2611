@@ -55,7 +55,8 @@ function settlePriority(v: Outcome | undefined, okStatus: number): HookReply {
 /** 名前の形（送った字のまま 20 字まで・NUL なし・前後の空白を落として空でない）。外れは欄 name の 422 */
 function badName(v: unknown): boolean {
   if (typeof v !== "string") return true;
-  if (v.length > NAME_MAX || v.includes("\u0000")) return true;
+  // 字数は字（コードポイント）で数える（契約の maxLength・DB の char_length と同じ。サロゲートの対は 1 字）
+  if ([...v].length > NAME_MAX || v.includes("\u0000")) return true;
   return v.replace(/^[\s\u3000]+|[\s\u3000]+$/g, "") === "";
 }
 
@@ -125,7 +126,8 @@ export const createDeleteTicketPriority = (appPool: pg.Pool) =>
     "消す",
     "select app.ticket_priority_delete($1, $2::uuid) as v",
     (a) => {
-      const moveTo = a.c.req.query("move_to");
+      // 空の値（?move_to=）は指定なしと同じ（契約は allowEmptyValue・入口 op.ts と同じ・K-35）
+      const moveTo = a.c.req.query("move_to") || undefined;
       if (moveTo !== undefined && !UUID_RE.test(moveTo)) return priorityInvalid("move_to");
       return [a.id, moveTo ?? null];
     },
