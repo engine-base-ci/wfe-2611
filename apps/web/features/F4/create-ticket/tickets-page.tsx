@@ -29,6 +29,10 @@ const settle = <T,>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false
     (error: unknown) => ({ ok: false as const, error }),
   );
 
+/** 作る画面のログイン切れ（正本 E-PAGE-009・D-128.184 の ⑦）。作る画面は書きかけを自動で残さないので、全画面共通の
+ *  E-PAGE-005（書きかけは残っている）は使わない。作る画面の外のログイン切れは PAGE_ERROR.sessionExpired のまま（K-1473） */
+export const CREATE_EXPIRED = "E-PAGE-009";
+
 type Load =
   { state: "loading" } | { state: "error"; code: string } | { state: "ok"; choices: Choices; writable: boolean };
 
@@ -42,11 +46,15 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
     call("listTicketKinds", { screenId: "tickets" }),
     call("listMembers", { query: { limit: 200 }, screenId: "tickets" }),
   ]);
+  // 4 つの口のどれかが落ちて鍵が捨てられていれば（401 で notifyUnauthorized が鍵を捨てた）、落ちた物の status や番号より先に
+  //   ログイン切れにする（401 で読み込み中の問い合わせが消されると status の無い CancelledError で落ちるため・K-1473）
+  if ([who, scopes, kinds, members].some((r) => !r.ok) && getToken() === null)
+    return { state: "error", code: CREATE_EXPIRED };
   // 本人と本人の会社（下書きの写しの鍵・H1）。分からないうちは作る面を出さない（写しを読まない・書かない）
   if (!who.ok) {
     // 入っていない（401）は入り直しへ（lib/auth/ext が鍵と写しを捨てる）。ほかは「読み込めませんでした」
     const status = (who.error as { status?: number }).status;
-    return { state: "error", code: status === 401 ? PAGE_ERROR.sessionExpired : PAGE_ERROR.loadFailed };
+    return { state: "error", code: status === 401 ? CREATE_EXPIRED : PAGE_ERROR.loadFailed };
   }
   if (!scopes.ok) {
     const r = (scopes.error as { result?: Parameters<typeof errorCodeOf>[0] }).result;
@@ -154,7 +162,7 @@ function CreateBody({ show, seed }: { show: (v: boolean) => void; seed: CreateSe
   const reload = useCallback(() => {
     setLoad({ state: "loading" });
     void loadChoices(qc).then((l) => {
-      if (l.state === "error" && l.code === PAGE_ERROR.sessionExpired) setExpired(true);
+      if (l.state === "error" && (l.code === CREATE_EXPIRED || l.code === PAGE_ERROR.sessionExpired)) setExpired(true);
       setLoad(l);
     });
   }, [qc]);
@@ -168,9 +176,7 @@ function CreateBody({ show, seed }: { show: (v: boolean) => void; seed: CreateSe
 
   if (!ready) return <Loading />;
   if (expired)
-    return (
-      <ErrorState code={PAGE_ERROR.sessionExpired} heading={1} acts={[`/login?next=${encodeURIComponent(here)}`]} />
-    );
+    return <ErrorState code={CREATE_EXPIRED} heading={1} acts={[`/login?next=${encodeURIComponent(here)}`]} />;
   // 作る面：読み込み中と読めなかったときは空の保存の状態の帯を先に出し、読めたら作る面が帯ごと描く（K-224・D-144.8・K-442）
   return (
     <div className="k-root k-create-page">
