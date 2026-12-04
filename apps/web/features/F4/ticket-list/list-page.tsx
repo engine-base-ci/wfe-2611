@@ -159,8 +159,8 @@ function ListHead({ view, scope }: { view: ListView; scope: ScopeState }) {
 }
 
 interface SideState {
-  /** 窓に開いている行の id（押して分かっていて、番号が合うときだけ） */
-  openId: string | null;
+  /** 窓に開いている番号（閉じていれば null）。行の印（data-open）は一覧の行から番号の合う行の id を引く（直に開いた・再読み込みでも付く） */
+  openNumber: string | null;
   onOpen: OpenRow;
 }
 
@@ -192,6 +192,10 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
   // 右の列（承認待ちの行）は自分に関わるものだけ（一覧はキャンバス List に右の列が無い）
   const approvals = useApprovals(mine);
   const columns = useColumns();
+  const openId =
+    side.openNumber !== null && list.state === "ok"
+      ? (list.rows.find((r) => r.number === side.openNumber)?.id ?? null)
+      : null;
   if (first)
     return (
       <div className="k-list-body" data-first>
@@ -233,7 +237,7 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
           sections={mine}
           selectable={!mine}
           onOpen={side.onOpen}
-          openId={side.openId}
+          openId={openId}
           hasMore={list.next !== null && !data.reloading}
           loadingMore={data.loadingMore}
           moreError={data.moreError}
@@ -273,8 +277,7 @@ function useSide(peek: Peek): SideState {
     },
     [open],
   );
-  const openId = peek.known !== null && peek.known.number === peek.number ? peek.known.id : null;
-  return { openId, onOpen };
+  return { openNumber: peek.number, onOpen };
 }
 
 export interface TicketListPageProps {
