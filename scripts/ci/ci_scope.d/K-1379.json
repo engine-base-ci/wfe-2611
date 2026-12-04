@@ -1,0 +1,6 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1379-wait-class.test.ts": "字の検査（K1379-WT-001・003・005・006）が apps/web/test/_lib/wait-class.ts で apps/web/tests の *.spec.ts の全部と、そこから import をたどった apps/web の .ts と、apps/web の features・app・components・lib の .ts/.tsx を readFileSync で字として読み、作り物の口の記録を poll せずに読む所と、自分で移す頁を印なしで URL で待つ所を数える。WT-009 は一時の木を作って scripts/ci/cut_check.py wait を spawnSync で流す。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1379",
+  "apps/web/test/_lib/wait-class.ts": "K-1379 の字の検査の道具（K-1380〜K-1384 の受け持ちの検査も使う）。apps/web/tests の *.spec.ts の全部と、そこから import をたどった apps/web の .ts と、apps/web の features・app・components・lib の .ts/.tsx を readdirSync・readFileSync で字として読む・K-1379"
+ }
+}
