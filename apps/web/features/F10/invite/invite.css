@@ -139,6 +139,11 @@
 .k-inv-sub-menu {
   min-width: calc(var(--k-s-2xl) * 2);
 }
+/* 人の色（personTone の段・メンバーの頁の行と同じ値・K-1487） */
+.k-inv-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
+}
 .k-inv-avatar[data-invited] {
   background: var(--k-neutral);
 }

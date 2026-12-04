@@ -655,7 +655,7 @@ const PASS_ROW2: HandoverQueueRow = {
 // ---- メンバー（招く）。キャンバス WsPeople の並び
 const SALES: MemberRow[] = [
   {
-    id: "p2",
+    id: "sato",
     name: "佐藤 花子",
     email: "sato@engine-base.example",
     role: "マネージャー",
@@ -664,7 +664,7 @@ const SALES: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p1",
+    id: "taka",
     name: "高本 聖斗",
     email: "takamoto@engine-base.example",
     role: "管理者",
@@ -673,7 +673,7 @@ const SALES: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p3",
+    id: "suzuki",
     name: "鈴木 一郎",
     email: "suzuki@engine-base.example",
     role: "メンバー",
@@ -681,7 +681,7 @@ const SALES: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p4",
+    id: "tanaka",
     name: "田中 美咲",
     email: "tanaka@engine-base.example",
     role: "メンバー",
@@ -692,7 +692,7 @@ const SALES: MemberRow[] = [
 ];
 const DEV: MemberRow[] = [
   {
-    id: "p5",
+    id: "sato",
     name: "佐藤 花子",
     email: "sato@engine-base.example",
     role: "マネージャー",
@@ -701,7 +701,7 @@ const DEV: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p7",
+    id: "tanaka",
     name: "田中 美咲",
     email: "tanaka@engine-base.example",
     role: "メンバー",
@@ -710,7 +710,7 @@ const DEV: MemberRow[] = [
     stateTone: "warn",
   },
   {
-    id: "p6",
+    id: "yamaguchi",
     name: "山口 健",
     email: "yamaguchi@engine-base.example",
     role: "閲覧のみ",

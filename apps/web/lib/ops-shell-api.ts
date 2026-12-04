@@ -17,7 +17,7 @@ export interface OpsShellCounts {
 /** 外枠の答えのうち、各画面が押せない形を決めるのに使う欄（K-1006 の data.operator.caps・PM の決め 2026-11-27）。
  *  caps が読めなければ operator を持たない（分からない＝各画面は口の 403 で見分ける） */
 export interface OpsShellData {
-  operator?: { caps: string[] };
+  operator?: { caps: string[]; member_id?: string };
   /** 答えの data のほかの欄（一覧の上の数 workspaces・runs_month・invoices）は頁が答えのまま読む（K-965）。外枠は数だけを読む */
   [key: string]: unknown;
 }
@@ -41,11 +41,19 @@ export function countsOf(body: unknown): OpsShellCounts {
   return { ...(support === undefined ? {} : { support }), ...(billing === undefined ? {} : { billing }) };
 }
 
-/** 答えの体から operator.caps だけを拾う（文字の物だけ・配列でなければ持たない）。K-1108・K-971 がお金や問い合わせの権限を見分ける */
+/** 答えの体から operator.caps（文字の物だけ・配列でなければ operator を持たない）と operator.member_id（文字のときだけ）を拾う。
+ *  caps は K-1108・K-971 がお金や問い合わせの権限を見分ける。member_id（members.id）は外枠の運営の丸の人の色を決める（K-1487） */
 export function dataOf(body: unknown): OpsShellData {
-  const caps = obj(obj(obj(body)?.["data"])?.["operator"])?.["caps"];
+  const op = obj(obj(obj(body)?.["data"])?.["operator"]);
+  const caps = op?.["caps"];
   if (!Array.isArray(caps)) return {};
-  return { operator: { caps: caps.filter((c): c is string => typeof c === "string") } };
+  const memberId = op?.["member_id"];
+  return {
+    operator: {
+      caps: caps.filter((c): c is string => typeof c === "string"),
+      ...(typeof memberId === "string" ? { member_id: memberId } : {}),
+    },
+  };
 }
 
 /** 失敗の答えの code（読めなければ空） */

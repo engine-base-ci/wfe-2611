@@ -13,6 +13,8 @@ import { ClipboardList, Settings, SlidersHorizontal, Users, X, type LucideIcon }
 import { Badge, Button, Callout, Dialog, Menu, MenuItem, MenuPopup, MenuTrigger, NoticeBox } from "@/components/k";
 import "@/components/k/me-sub.css";
 import { routeOf } from "@/components/k/route-of";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import { GuestGroupField, type GuestGroupOption } from "./guest-group-views";
 import "./invite.css";
@@ -181,7 +183,12 @@ export function Person({
   const invited = Boolean(r.invitedLeft);
   return (
     <li className="k-inv-row" data-guest={(guest && !invited) || undefined}>
-      <span className="k-inv-avatar" data-invited={invited || undefined} aria-hidden="true">
+      <span
+        className="k-inv-avatar"
+        data-invited={invited || undefined}
+        data-f7-tone={invited ? undefined : personTone(r.id)}
+        aria-hidden="true"
+      >
         {invited ? "？" : r.name.slice(0, 1)}
       </span>
       <span className="k-inv-who">
