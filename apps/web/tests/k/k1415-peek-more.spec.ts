@@ -3,7 +3,7 @@
 //   窓の中の詳細（TicketDetailSide）が、窓の頭の「…」の置き場（peek-host が渡す）に差し込む。② 中央の窓には「…」を出さない（下絵どおり）。
 //   口は網の手前で差し替える（tests/k/list-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { idOf, items, mockList, ok, open } from "./list-mock";
+import { idOf, item, items, mockList, ok, open } from "./list-mock";
 import { PLAIN } from "./delete-mock";
 import { expandBtn, expectClosed, expectPeek, moreBtn, peek, rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -281,6 +281,52 @@ for (const w of MATCH_WIDTHS)
         await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
       },
       { base: "/dev/mock/v104-detail", pairs: PAIRS },
+    );
+    expect(bad, bad.join("\n")).toEqual([]);
+  });
+
+// 一覧から開いた ① の窓の全体（窓・被せ・頭・「中央で開く」・× ・「…」の置き場と大きさ・題名・中のカード）を下絵 v104-peek-all と突き合わせる。
+//   K-1411 の K1411-UI-019 から移した（2026-12-04 PM の決め：下絵の持ち主の葉が持つ・K-1411 の行の上限 30）。中身は移す前と同じ。
+//   「…」は置き場と大きさだけ（押せる見た目は UI-009）。中のカードは窓の中で縁と地を描かない：K-1454 の後の本番は article.k-nticket なので、
+//   下絵の .k-peek .k-detail-card と本番の .k-peek .k-nticket の地と縁の線だけを比べる
+const PEEK_PAIRS: FidelityPair[] = [
+  ["peek", ".k-peek", ["width", "height", "x", "y", "background-color", "border-top-left-radius"]],
+  ["backdrop", ".k-peek-backdrop", ["width", "height", "background-color"]],
+  ["head", ".k-peek-head", ["width", "height", "x", "y", "border-bottom-color"]],
+  ["act", ".k-peek-head .k-peek-act", ["x", "y", "height", "font-size", "color", "texts"]],
+  ["close", '.k-peek-head .k-peek-icon[aria-label="閉じる"]', ["x", "y", "width", "height", "color"]],
+  ["more", '.k-peek-head [aria-label="ほかの操作"]', ["x", "y", "width", "height"]],
+  ["title", ".k-peek .k-list-detail-title", ["x", "font-size", "font-weight", "line-height"]],
+].map(([role, sel, props]) => ({
+  name: String(role),
+  role: String(role),
+  canvas: String(sel),
+  app: String(sel),
+  props: props as string[],
+}));
+PEEK_PAIRS.push({
+  name: "card",
+  role: "card",
+  canvas: ".k-peek .k-detail-card",
+  app: ".k-peek .k-nticket",
+  props: ["background-color", "border-top-width"],
+});
+
+for (const w of MATCH_WIDTHS)
+  test(`K1415-UI-011 v104-peek-all とモックが同じ（窓・被せ・頭・題名・幅 ${w}）`, async ({ browser }) => {
+    const { bad } = await matchMock(
+      browser,
+      "v104-peek-all",
+      w,
+      async (page) => {
+        await mockList(page, {
+          list: (q) =>
+            q.get("q") === "EG-101" ? ok([item(1)], { next_cursor: null }) : ok(items(3), { next_cursor: null }),
+        });
+        expect((await page.goto("/tickets?view=all&sort=-due_on&open=EG-101"))?.status()).toBe(200);
+        await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+      },
+      { base: "/dev/mock/v104-detail", pairs: PEEK_PAIRS },
     );
     expect(bad, bad.join("\n")).toEqual([]);
   });
