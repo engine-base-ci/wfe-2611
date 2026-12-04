@@ -216,9 +216,7 @@
     "list-search-seg": ".k-list-search-seg",
     "list-search-seg-item": ".k-list-search-seg-item",
     "filter-fields": ".k-filter-fields",
-    "filter-fields-column": ".k-filter-fields",
     "filter-mine": ".k-filter-mine",
-    "filter-label-narrow": ".k-filter-fields .k-kselect[data-size=\"bar\"]",
     "list-pick": ".k-list-table .k-list-pick",
     "list-detail-side": ".k-list-detail",
     "list-detail-side-title": ".k-list-detail-title",
@@ -513,6 +511,14 @@
     {
       "part": "pc-usage-col",
       "reason": "PC と使った量の部品（K-230・features/F3/connect-pc/connect-pc.css）。値は grid の列の最小の幅（grid-template-columns の minmax） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "filter-fields-column",
+      "reason": "一覧の検索条件の帯（K-1446・features/F4/ticket-list/filter-bar.css の .k-filter-fields）。値は grid の列の最小の幅（grid-template-columns の minmax） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "filter-label-narrow",
+      "reason": "一覧の検索条件の帯（K-1446・features/F4/ticket-list/filter-bar.css の .k-filter-fields .k-kselect[data-size=\"bar\"]）。値は幅 767 以下の @media の中の規則の grid の列の幅（grid-template-columns） で使い、素の規則に無い（D5 は @media の中と grid の列を比べない）。CSS はこのトークンだけを読む"
     },
     {
       "part": "pc-set-label",
