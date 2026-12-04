@@ -39,10 +39,10 @@
   font-weight: var(--k-fw-h2);
   overflow-wrap: anywhere;
 }
-/* 会社名がまだ分からない読み込み中の棒は字の高さだけ（下の行にくっつけない・R13・K-1404） */
+/* 会社名がまだ分からない読み込み中の棒は字の高さだけ（下の行にくっつけない・R13・K-1404）。高さは本文の字の大きさのトークン（生の em を書かない・G72 D8） */
 .k-inv-ws-name > .k-skel-bar {
   display: inline-block;
-  height: 0.75em;
+  height: var(--k-text-body);
   vertical-align: middle;
 }
 .k-inv-sub-count {
