@@ -154,10 +154,10 @@ test("K1455-UI-004 仕組みの段（承認待ち）：状態は選ぶ欄でな�
 test("K1455-UI-017 書けない人（can.progress・can.actual・can.due が偽）：状態・優先度は選ぶ欄でなく字（未着手・中）。押しても口は呼ばない", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page, {
     t: { can: { delegate: false, complete: false, progress: false, actual: false, due: false } },
   });
+  await mockPriorities(page);
   await openNotion(page, 1440);
   await expect(stageBox(page)).toHaveCount(0);
   await expect(combo(page, "優先度")).toHaveCount(0);
@@ -184,8 +184,8 @@ test("K1455-UI-005 状態の口が 409（E-CONF-030・ほかの人が AI に任�
 test("K1455-UI-006 優先度：マスタの並びの顔（高・中・低）で選ぶ。理由の要らない「低」を選ぶと { priority: low } だけを送る（priority_reason を送らない）", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   await openNotion(page, 1440);
   await combo(page, "優先度").click();
   await expect(kList(page)).toBeVisible();
@@ -199,8 +199,8 @@ test("K1455-UI-006 優先度：マスタの並びの顔（高・中・低）で�
 test("K1455-UI-007 理由の要る「高」：口は呼ばずに小窓「高にする理由」が開き、理由が空（空白だけ）の間は「高にする」を押せない。書いて押すと { priority: high, priority_reason } を 1 回", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   await openNotion(page, 1440);
   await kPick(page, combo(page, "優先度"), "高");
   const dlg = page.getByRole("dialog", { name: "高にする理由" });
@@ -214,8 +214,8 @@ test("K1455-UI-007 理由の要る「高」：口は呼ばずに小窓「高に�
 });
 
 test("K1455-UI-008 理由の小窓を「やめる」か Esc で閉じる：口は呼ばず、優先度は「中」のまま", async ({ page }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   await openNotion(page, 1440);
   for (const close of ["button", "esc"] as const) {
     await kPick(page, combo(page, "優先度"), "高");
@@ -232,8 +232,8 @@ test("K1455-UI-008 理由の小窓を「やめる」か Esc で閉じる：口�
 test("K1455-UI-009 優先度の口が 403：知らせ「この操作をする権限がありません…」が出て、値は「中」に戻る", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   m.reply = () => err(403, "FORBIDDEN");
   await openNotion(page, 1440);
   await kPick(page, combo(page, "優先度"), "低");
@@ -430,9 +430,10 @@ test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（5
     ["mid", "中"],
     ["p-top", null],
   ] as const) {
+    // 優先度の口の差し替えは mockNotion の後に足す（後に足した route が先に当たる・mockDetail の受け皿は知らない道を 404 で取る）
+    const m = await mockNotion(page, { t: { ticket: { ...ticketPart().ticket, priority: key } } });
     const mk = await mockPriorities(page);
     mk.script("list", DOWN, DOWN, DOWN);
-    const m = await mockNotion(page, { t: { ticket: { ...ticketPart().ticket, priority: key } } });
     await openNotion(page, 1440);
     const box = combo(page, "優先度");
     await expect(box).toBeDisabled();
@@ -447,9 +448,9 @@ test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（5
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
   // 読み中（答えを止めた間）
-  const mk = await mockPriorities(page);
   const open = mk.hold("list");
   await mockNotion(page);
+  const mk = await mockPriorities(page);
   await openNotion(page, 1440);
   const box = combo(page, "優先度");
   await expect(box).toBeDisabled();
@@ -501,8 +502,8 @@ test("K1455-UI-029 優先度の口の断り：422 は優先度の欄の下に正
   page,
 }) => {
   for (const r of [err(422, "E-FLD-003", [{ field: "priority", message: "bad" }]), err(503, "E-PAGE-003")]) {
-    await mockPriorities(page);
     const m = await mockNotion(page);
+    await mockPriorities(page);
     m.reply = () => r;
     await openNotion(page, 1440);
     await kPick(page, combo(page, "優先度"), "低");
@@ -540,9 +541,9 @@ for (const width of [375, 768, 1440]) {
   test(`K1455-UI-024 幅 ${width}：状態の選ぶ欄・優先度の選ぶ欄・期限の日付の欄と選んだ日で開いた小窓「期限を変える」を開いた間も、頁は横に溢れない（scrollWidth − clientWidth が 0）`, async ({
     page,
   }) => {
-    await mockPriorities(page);
     const due = addDays(todayJst(), 3);
     const m = await mockNotion(page, { t: { ticket: { ...ticketPart().ticket, due_on: due } } });
+    await mockPriorities(page);
     await openNotion(page, width);
     expect(await overflowX(page), "開いた形").toBe(0);
     await openStage(page);
