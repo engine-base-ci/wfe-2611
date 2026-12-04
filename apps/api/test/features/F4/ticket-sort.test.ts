@@ -7,7 +7,8 @@
 //   updateTicket  PATCH /api/v1/tickets/:id   body：priority・priority_reason・parent_ticket_id（送った欄だけ変える）
 //     200 { data: { ticket: { id, number, updated_at, + 送った組の列 }, changed, message_id } }（stage は段・実績・保留の組の鍵が送られたときだけ付く）
 //     断る：404 E-PAGE-001（無い・見えない・消した・別の会社・親が見つからない）／403 FORBIDDEN／409 E-TKT-001（自分自身）・002（子孫）・003（3 段超）・004（親を決めるとき親の期限より後）／
-//          422 理由の欠け・知らない優先度・E-VAL-018（組に無い欄）／503 E-PAGE-003（書く所の DB の失敗）
+//          422 形の誤り・E-VAL-018（組に無い欄）／503 E-PAGE-003（書く所の DB の失敗）
+//          v1.0.4 K-1424：優先度の段はマスタで決まるので、無い段は 404 E-PAGE-001・理由の必須の段で理由なしは 409 E-CONF-041・必須でない段に理由は 409 E-CONF-042（欄なし・D-150.34・answer=7089daddfb52）
 //   やり取りの変更の 1 行：ticket_messages の kind change。優先度＝「<名前> が優先度を 中 → 高 に変えた（理由：…）」・
 //     親＝「<名前> が親を LA-1 に決めた」「親を LA-1 → LA-2 に変えた」「親を外した（LA-1）」。2 つは「・」
 //     changes は [{field: "priority"|"parent", from, to, note?}]（この順・v1.0.4 K-1424 から優先度は from_key・to_key も）。証跡 audit_events の action は ticket.sort（payload は { fields: […] }）
@@ -275,16 +276,28 @@ describe("K-440 優先度・親", () => {
     ]); // v1.0.4 K-1424：key を足した
   });
 
-  it("K440-API-002 優先度の理由の組み合わせ：高で理由なし・空白だけ・中で理由つき・理由だけ → 422・欄 priority_reason・何も変わらない", async () => {
+  it("K440-API-002 優先度の理由の組み合わせ：高で理由なし → 409 E-CONF-041・中で理由つき・理由だけ → 409 E-CONF-042（欄なし）・空白だけは形の 422（欄 priority_reason）・何も変わらない", async () => {
     const w = await world();
     const t = await mk(w, w.g1);
-    const cases: [string, unknown][] = [
-      ["高で理由なし", { priority: "high" }],
-      ["高で空白だけ", { priority: "high", priority_reason: "　" }],
-      ["中で理由つき", { priority: "mid", priority_reason: "急ぎ" }],
-      ["理由だけ", { priority_reason: "理由だけ" }],
+    // v1.0.4 K-1424：理由が要るか・書けるかは会社の優先度のマスタ（DB）で決まるので 409（欄なし・D-150.34・answer=7089daddfb52）
+    const cases: [string, unknown, string][] = [
+      ["高で理由なし", { priority: "high" }, "E-CONF-041"],
+      ["中で理由つき", { priority: "mid", priority_reason: "急ぎ" }, "E-CONF-042"],
+      ["理由だけ", { priority_reason: "理由だけ" }, "E-CONF-042"],
     ];
-    for (const [label, body] of cases) await field422(await patch(w.boss, t.id, body), "priority_reason", label);
+    for (const [label, body, code] of cases) {
+      const r = await patch(w.boss, t.id, body);
+      expect(r.status, label).toBe(409);
+      const b = await asJson(r);
+      expect(b["code"], label).toBe(code);
+      bare(b);
+    }
+    // 理由の字の形（空白と制御文字だけでない）は契約に書ける形なので 422 のまま
+    await field422(
+      await patch(w.boss, t.id, { priority: "high", priority_reason: "　" }),
+      "priority_reason",
+      "高で空白だけ",
+    );
     expect(await row(t.id)).toMatchObject({ priority: "mid", priority_reason: null });
     expect((await lines(t.id)).length).toBe(0);
     // v1.0.4 K-1424：理由が要るかは会社の優先度のマスタ（理由を必須にする）で決まるので、契約は組み合わせを決めない（口と DB が決める）。
@@ -296,10 +309,18 @@ describe("K-440 優先度・親", () => {
     );
   });
 
-  it("K440-API-003 高 → 中は理由の列が空・知らない値は 422・高のまま理由だけ直すと 1 行", async () => {
+  it("K440-API-003 高 → 中は理由の列が空・形の外の値は 422・無い段は 404・高のまま理由だけ直すと 1 行", async () => {
     const w = await world();
     const t = await mk(w, w.g1, { priority: "high", priorityReason: "最初の理由" });
-    for (const bad of ["urgent", "HIGH", "", null, 1]) {
+    // v1.0.4 K-1424：段に無い key（urgent）はマスタで決まるので 404 E-PAGE-001（欄なし）。大文字・空・null・数は形の 422（欄 priority）
+    {
+      const r = await patch(w.boss, t.id, { priority: "urgent", priority_reason: "x" });
+      expect(r.status).toBe(404);
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-PAGE-001");
+      bare(b);
+    }
+    for (const bad of ["HIGH", "", null, 1]) {
       const r = await patch(w.boss, t.id, { priority: bad, priority_reason: "x" });
       const j = (await asJson(r)) as { details?: { field: string }[] };
       expect(r.status, String(bad)).toBe(422);

@@ -11,7 +11,8 @@
    "tests": [
     "apps/api/test/features/F4/ticket-priority-master.test.ts",
     "apps/api/test/features/F4/ticket-sort.test.ts",
-    "apps/api/test/features/F4/create-ticket.test.ts"
+    "apps/api/test/features/F4/create-ticket.test.ts",
+    "apps/api/test/features/F4/ticket-duplicate-children.test.ts"
    ]
   }
  ]
