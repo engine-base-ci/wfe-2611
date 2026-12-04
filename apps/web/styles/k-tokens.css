@@ -1228,6 +1228,34 @@
   --k-c-saved-nav-mark-height: 18px;
   --k-c-notice-sheet-back-width: 36px;
   --k-c-notice-sheet-back-height: 36px;
+  --k-c-chip-radius: var(--k-r-full);
+  --k-c-chip-pad: 4px 10px 4px 8px;
+  --k-c-chip-gap: 6px;
+  --k-c-chip-text: var(--k-text-body-sm);
+  --k-c-chip-lh: var(--k-lh-body-sm);
+  --k-c-chip-fw: 500;
+  --k-c-chip-dot-width: 6px;
+  --k-c-chip-dot-height: 6px;
+  --k-c-chip-dot-radius: var(--k-r-full);
+  --k-c-avatar-width: 20px;
+  --k-c-avatar-height: 20px;
+  --k-c-avatar-radius: var(--k-r-full);
+  --k-c-avatar-text: var(--k-text-label-xs);
+  --k-c-avatar-fw: var(--k-fw-label-xs);
+  --k-c-avatar-lh: 1;
+  --k-c-avatar-fg: var(--k-on-primary);
+  --k-c-avatar-sm-width: 18px;
+  --k-c-avatar-sm-height: 18px;
+  --k-c-person-tag-pad: 4px;
+  --k-c-person-tag-gap: 6px;
+  --k-c-person-tag-radius: var(--k-r-full);
+  --k-c-person-tag-text: var(--k-text-body-sm);
+  --k-c-person-tag-fw: var(--k-fw-body-sm);
+  --k-c-person-tag-lh: 1;
+  --k-c-person-tag-x-width: 24px;
+  --k-c-person-tag-x-height: 24px;
+  --k-c-person-tag-x-radius: var(--k-r-full);
+  --k-c-person-tag-x-hover-opacity: 0.16;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
