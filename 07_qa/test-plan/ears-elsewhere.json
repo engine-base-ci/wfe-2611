@@ -341,6 +341,18 @@
     "test_post_tickets_conflict_8": {
      "file": "apps/api/test/features/F4/ticket-duplicate-children.test.ts",
      "mark": "K438-API-015"
+    },
+    "test_post_tickets_not_found_3": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-002"
+    },
+    "test_post_tickets_conflict_9": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-003"
+    },
+    "test_post_tickets_conflict_10": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-003"
     }
    }
   },
@@ -1834,6 +1846,18 @@
     "test_patch_tickets_id_conflict_13": {
      "file": "apps/api/test/features/F4/ticket-field-values.test.ts",
      "mark": "K564-API-005"
+    },
+    "test_patch_tickets_id_not_found_2": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-008"
+    },
+    "test_patch_tickets_id_conflict_20": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-006"
+    },
+    "test_patch_tickets_id_conflict_21": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-007"
     }
    }
   },

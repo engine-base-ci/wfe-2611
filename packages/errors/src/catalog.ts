@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。512 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。514 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9146,6 +9146,44 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "mfa-setup",
       "state": "step-up-unread"
+    }
+  },
+  "E-CONF-041": {
+    "id": "E-CONF-041",
+    "cls": "conflict",
+    "message": "この優先度にするときは、理由を書いてください",
+    "action": "理由を書く",
+    "undo": false,
+    "severity": "low",
+    "support_code": "CONF-041",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "create"
+    }
+  },
+  "E-CONF-042": {
+    "id": "E-CONF-042",
+    "cls": "conflict",
+    "message": "この優先度には理由を書けません。理由を消すか、理由が必須の優先度を選んでください",
+    "action": "理由を消す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "CONF-042",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "create"
     }
   }
 };
