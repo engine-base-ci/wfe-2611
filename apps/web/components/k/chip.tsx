@@ -42,8 +42,12 @@ export type Look =
 export type PriorityDir = "up2" | "up" | "flat" | "down";
 const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as const;
 
-/** 選ぶ物 1 つの顔（選ぶ欄の行・選んだ形・札で同じ物を使う） */
-export function Face({ look }: { look: Look }) {
+/**
+ * 選ぶ物 1 つの顔（選ぶ欄の行・選んだ形・札で同じ物を使う）。
+ * inPick：選ぶ欄の一覧の行の中（KSelect の Row が渡す）。節目の期日を目に見せるだけにし、項目の読み上げの名前を節目の名前だけにする
+ *   （KOption.label＝読み上げの名前・K-1442「顔の字だけの名前」）。ほかの所（マスタの表 K-1493 ほか）では期日も読み上げる
+ */
+export function Face({ look, inPick = false }: { look: Look; inPick?: boolean }) {
   switch (look.kind) {
     case "stage":
       return <Chip tone={stageTone(look.name, look.key)}>{look.name}</Chip>;
@@ -63,13 +67,13 @@ export function Face({ look }: { look: Look }) {
       );
     }
     case "milestone":
-      // 期日は目に見せるだけ（aria-hidden）。選ぶ欄の項目の読み上げの名前は節目の名前だけ（KOption.label・K-1442「顔の字だけの名前」）
+      // 期日を読み上げから外すのは選ぶ欄の行の中だけ（inPick）。ほかでは今までどおり読み上げる
       return (
         <span className="k-face" data-f7-tone="indigo">
           <Flag className="k-face-icon" size={14} aria-hidden="true" />
           <span className="k-face-text">{look.name}</span>
           {look.due ? (
-            <span className="k-face-sub" aria-hidden="true">
+            <span className="k-face-sub" aria-hidden={inPick ? "true" : undefined}>
               {look.due}
             </span>
           ) : null}
