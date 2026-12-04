@@ -71679,7 +71679,9 @@
     "apps/web/tests/skeleton/k455-check-complete-links.spec.ts"
    ],
    "carry": [
-    "scripts/ci/ci_scope.d/K-1480.json"
+    "scripts/ci/ci_scope.d/K-1480.json",
+    "apps/web/tests/_lib/f8-flow.ts",
+    "apps/web/tests/k/handover-mock.ts"
    ],
    "depends_on": [
     "K-1411",
@@ -71698,9 +71700,7 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1480.json",
-    "apps/web/tests/_lib/f8-flow.ts",
-    "apps/web/tests/k/handover-mock.ts"
+    "scripts/ci/ci_scope.d/K-1480.json"
    ],
    "sections": {
     "何が起きたか": "- K-1454（R15・answer=995d11b3a16a）で、担当者・期限・予定と実績は右のパネルの区（担当・日付と時間）から題名の下の属性の並び（.k-prop-row[data-prop]）へ、ゲストに見せる・実行の記録は左の列へ、確認項目は本文の下の区画へ移り、白いカード（article.k-detail-card）は article.k-nticket になる。K-1455 で期限の値は「期限を変える」のボタンになる。前からの試験のうち、これらを右のパネルと白いカードの中で探す物が、K-1454 の後に赤になる\n\n再現の手順：\n\n1. K-1454 の後の段の枝で apps/web/tests/k/k414-offer.spec.ts の K414-UI-001 を流す\n2. `aside[aria-label=\"チケットのパネル\"] .k-hnd-assignee` が見つからずに止まる\n\n同じ形の所（担当者・期限・帯・ゲストに見せるを右のパネルと白いカードで探す試験と道具）を全部出した：\n\n```search\ngit grep -l -E \"aside\\[aria-label=\\\"チケットのパネル\\\"\\] \\.k-(hnd-assignee|detail-field)|article\\.k-detail-card|region\\\", \\{ name: \\\"日付と時間\\\" \\}\" HEAD -- apps/web/tests  → 2 件\ngit grep -l -E \"チケットのパネル\\\", exact: true \\}\\)\\)\\.not\\.toContainText\\(\\\"取引先\\\"\\)|パネルも開く\" HEAD -- apps/web/tests  → 0 件\ngit grep -n \"HND_PAIRS\" -- apps/web/tests  → 14 件（6 ファイル：k411・k412・k413・k414・k415 と handover-mock の定め）\ngit grep -l -E \"k-detail-card|k-detail-field|name: \\\"日付と時間\\\"\" HEAD -- apps/web/tests  → 10 件（取り込みで k1415-peek-more が増えた・下の内訳）\ngit grep -l -E \"panelAssignee|assigneeOf|HND_PAIRS\" HEAD -- apps/web/tests  → 11 件\n```\n\n今の数（2026-12-03・切る段の枝 c/v1.0.4 の上・替えの後）：1 つ目は 2 件（k1480-old-anchors は守りの行の注と名前・k226 は K-1454 の「白いカードが 0 件」の行で、どちらも前の当て所を探さない）、2 つ目は 0 件（替え済み）。4 つ目（言い回しの違う形：組み合わせの無い `.k-detail-card`・`.k-detail-field`・区「日付と時間」）は 10 件で、k1480・k1484 の守りの試験、k1454・k226 の「0 件」の行、k1411 の窓の下絵の対（K-1411 が持つ）、k443 の注（K-1460 で替えた）、k1403 の注（K-1403 の物・前の当て所を探さない・替えない）、k1397・k382 の前の段の下絵の頁（K-1454 が「替えない」とした）、k1415-peek-more の窓の下絵の対「card」（2026-12-04 の取り込みで増えた・K-1415 の精査の直し beba6830b2 が足した・下絵の .k-peek .k-detail-card と本番の .k-peek .k-nticket を比べる・前の当て所を本番で探さないので K-1415 の持ち物のまま替えない）。5 つ目（担当者の道具 panelAssignee・assigneeOf・HND_PAIRS を使う物）は 11 件で、f8-flow・handover-mock（この葉が替えた道具）・k414・k415（この葉が替える）・k400・k411・k412・k413・skeleton/k416・k417・k845（道具を替えたので本体を替えない）。この葉の外で替える物は無い。\n\n替える前の内訳（替える前の木で数えた 14 件と 2 件）：1 つ目の 14 件のうちこの葉は 8（f8-flow・handover-mock・k414・k415 の担当者・due-mock の日付と時間の区〔K-1498 に移した〕・k227・k228・k620 の白いカード）、K-1454 が 3（k226・k380・k571）、K-1483 が 2（k395・skeleton/k399）、K-1460 が 1（k443）。2 つ目の 2 件（k905 の取引先・skeleton/k455 の合図でパネルも開く）はこの葉。ほかに k905 の区画の並び（右のパネルの h2）もこの葉。",
@@ -71753,7 +71753,8 @@
     "apps/web/tests/k/k1481-old-anchors.spec.ts"
    ],
    "carry": [
-    "scripts/ci/ci_scope.d/K-1481.json"
+    "scripts/ci/ci_scope.d/K-1481.json",
+    "apps/web/tests/k/thread-mock.ts"
    ],
    "depends_on": [
     "K-1411",
@@ -71770,8 +71771,7 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1481.json",
-    "apps/web/tests/k/thread-mock.ts"
+    "scripts/ci/ci_scope.d/K-1481.json"
    ],
    "sections": {
     "何が起きたか": "- K-1454（R15・answer=995d11b3a16a）で、詳細の右のパネルのタブは「やり取り」「<名>のAI」の 2 つになり（「項目」タブは無い）、項目は題名の下の属性の並び、確認項目は本文の下の区画（section.k-detail-specs）へ移る。前からの試験のうち、タブ「項目」を押してから項目・確認項目を見る物と、下絵 f6・f5（前の 3 つのタブ）とタブの字を比べる物が、K-1454 の後に赤になる\n\n再現の手順：\n\n1. K-1454 の後の段の枝で apps/web/tests/k/k392-thread-read.spec.ts の K392-UI-003 を流す\n2. `tabs(page).getByRole(\"button\", { name: \"項目\" })` が見つからずに止まる\n\n同じ形の所（タブ「項目」を押す・数える試験と道具）を全部出した：\n\n```search\ngit grep -l -E \"name: \\\"項目\\\", exact: true \\}\\)\\.click|/\\^項目/|getByRole\\(\\\"button\\\", \\{ name: \\\"項目\\\" \\}\\)|setTab\\(\\\"attr\\\"\\)|talk-tabs|\\\"ptabs\\\"\" HEAD -- apps/web/tests  → 5 件\ngit grep -n -E \"(tab|button)\\\", \\{ name: \\\"項目\\\"|tabs?\\(page[^)]*\\\"項目\\\"|itemsTab|openAttr\" HEAD -- apps/web/tests  → 22 件\n```\n\n（2026-12-03 直し手が数え直した。切る段で替えを済ませた後の木なので、前の 8 件から k703・thread-mock・k395・skeleton/k399・f4-flow が外れ、この葉の試験 k1481-old-anchors（前の当て所の形を字で持つ）と k478 が入った。2 つ目は言い回しの違う形（role tab・button の名前「項目」・itemsTab・openAttr））\n\n今の木の内訳（1 つ目の 5 件）：k1481-old-anchors はこの葉の試験（前の当て所の形を字で持つ）・k392 は 86 行の注の字だけ・k478 は絞り込みの行の選ぶ欄「項目」（combobox・詳細のタブでない）・k709 は設定の頁のタブ・k764 は 380 行の ptabs の組（字は前から SKIP・横の位置は SKIP ptab-on:x）。2 つ目の 22 件：f4-flow の注・k1450・k392 の「項目」が 0 件かを見る行・k395 の openAttr（K-1454 の後の形に替え済み・属性の並びを待つだけ）・k431 は下絵 f4v2 のタブ（下絵は替えない）・k709 は設定の頁・k730 の UI-013（K-1454 が運んで替えた・下の「リスクと懸念」）。\n\n切る段の前の内訳（前の 8 件）：k709 は設定の頁のタブ「項目」で別物（替えない）。k392（UI-003・004 のタブ「項目」・UI-001 の talk-tabs の組の確かめ）・k395（223 行の openAttr）・k703（openSpecs）・k764（ptabs の組と UI-014 の section.k-page）・thread-mock（talk-tabs の組）・skeleton/k399（204・215 行）・f4-flow（itemsTab）・ticket-talk-mock は無い（aiTab だけ）。このうち k395 と skeleton/k399 は段の札・実績時間の替えと同じファイルなので K-1483・K-1484 が持ち（k399 は K-1483・k395 は K-1484）、f4-flow は E5（K-1460）が持つ（CS-E の決め）。この葉は k392・k703・k764・thread-mock の 4 つ。k393・k394・k398・skeleton/k770・ticket-talk-mock はタブ「やり取り」「<名>のAI」を押すだけで、K-1454 の後も同じ名前で在るので替えない。",
@@ -71908,7 +71908,8 @@
     "apps/web/tests/k/k1483-old-anchors.spec.ts"
    ],
    "carry": [
-    "scripts/ci/ci_scope.d/K-1483.json"
+    "scripts/ci/ci_scope.d/K-1483.json",
+    "apps/web/tests/_lib/fidelity-states.ts"
    ],
    "depends_on": [
     "K-1454",
@@ -71927,8 +71928,7 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1483.json",
-    "apps/web/tests/_lib/fidelity-states.ts"
+    "scripts/ci/ci_scope.d/K-1483.json"
    ],
    "sections": {
     "何が起きたか": "- K-1454（R15・answer=995d11b3a16a）で、段の札は頭の行（.k-detail-meta）から題名の下の属性の「状態」の行へ、期限は属性の「期限」の行へ、実績時間は右のパネルの「項目」タブから属性の「実績時間」の行へ移る（K-1455：下絵 v104-notion-prop-stage どおり、段は選ぶ欄 KSelect〔combobox「状態」〕で選び、前のメニューの訳の字は無くなる・PM の決め 2026-12-02）。前からの試験のうち、これらを頭の行と右のパネルで探す物が、K-1454 の後に赤になる\n\n再現の手順：\n\n1. K-1454 の後の段の枝で apps/web/tests/k/k1100-stage-locked.spec.ts の K1100-UI-001 を流す\n2. `.k-detail-meta-side` が見つからずに止まる\n\n同じ形の所（段の札を頭の行で、実績をパネルの区で探す試験と道具）を全部出した：\n\n```search\ngit grep -l -E \"\\.k-detail-meta|tab\\(page, /\\^項目/\\)\" HEAD -- apps/web/tests  → 8 件\ngit grep -l -E 'name: /\\^状態：/|hasText: \"確かめて完了にする\"' HEAD -- apps/web/tests  → 1 件\n```\n\n内訳（切る段で替えた後の版で数え直した・2026-12-03）：1 つ目の 8 件は、k1454-notion-detail（K-1454 の新しい試験）・k226・k380（K-1454）・k395（K-1484）・k400・k382（前の下絵 f8・f6〔DetailMeta を使う下絵の頁〕で替えない）・k1483-old-anchors と k1484-old-anchors（前の当て所を 0 件と数える守りの試験で、前の形を探す字として持つ）。この葉の 4 本（k396 の 143 行・skeleton/k399 の meta と 204・215 行・k1100 の頭の行の右・fidelity-states の ticket-detail の準備）は切る段で替え済みなので 0 件（替える前は 4 件で、前の版の数は 10 件）。2 つ目は言い回しの違う前の当て所（段の札のメニューの button「状態：…」・訳の字「確かめて完了にする」）で、1 件は k1483-old-anchors（守りの字）だけ。",
@@ -73145,7 +73145,8 @@
     "apps/web/tests/skeleton/k594-overdue-change-due.spec.ts"
    ],
    "carry": [
-    "scripts/ci/ci_scope.d/K-1498.json"
+    "scripts/ci/ci_scope.d/K-1498.json",
+    "apps/web/tests/k/due-mock.ts"
    ],
    "depends_on": [
     "K-1454",
@@ -73163,8 +73164,7 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1498.json",
-    "apps/web/tests/k/due-mock.ts"
+    "scripts/ci/ci_scope.d/K-1498.json"
    ],
    "sections": {
     "何が起きたか": "- PM の決め（D-128.206・K-1455 を下絵どおりの形に）で、詳細の期限の入口は ▾ と値のボタン（button「期限を変える」）から、属性の「期限」の行の日付の欄（DateField・`.k-datefield-trigger`）に替わる。欄を開くと暦 dialog「期限を選ぶ」、日を選ぶと口は呼ばずに今の小窓 dialog「期限を変える」がその日を選んだ形で開く（今の期限と同じ日なら開かない・K1455-UI-023）。前からの試験のうち、button「期限を変える」を押して小窓を開く物が K-1455 の後に赤になる\n\n再現の手順：\n\n1. K-1455 の後の段の枝で apps/web/tests/k/k484-due-change.spec.ts の K484-UI-001 を流す\n2. `getByRole(\"button\", { name: \"期限を変える\" })` が見つからずに止まる\n\n同じ形の所（期限の小窓を button「期限を変える」から開く試験と道具）を全部出した：\n\n```search\ngit grep -l -E '\"期限を変える\"' claude/modest-lamport-77ue02 -- apps/web/tests apps/web/test  → 6 件\ngit grep -n -E \"dueBtn|openPop\" claude/modest-lamport-77ue02 -- apps/web/tests/k/due-mock.ts apps/web/tests/k/k484-due-change.spec.ts  → 42 件\n```\n\n内訳（本線の版で数えた）：1 つ目の 6 件のうち、入口を押すのはこの葉の 3（due-mock・k484・skeleton/k594）と K-1454 が運んで替えた k599（K599-UI-002）。k226 は「入口が 1 つ（▾ か日付の欄）」で両方に当たる・detail-kit は操作要素の一覧の名前（在っても漏れと数えない）で、替えない。K1454-UI-008 の k1454 と新しい形の k1455・この葉の形の試験 k1498 は本線に無い新しい試験なので数えに入らない。2 つ目の 42 件は道具の dueBtn・openPop とそれを使う k484 の行（k446 の同じ名前は複製の小窓の別物で数えない）。",
@@ -73616,7 +73616,7 @@
    "assignee": "実装",
    "due": "2026-12-05",
    "estimate_hours": "0.3",
-   "estimate_basis": "実測なし・仮。K-1503（試験のファイルの片付けの葉・0.3 時間）と同じ形：--fix を 1 回 1 分・手の hydrated 2 か所 5 分・prettier --write 1 分・CI の結線 2 ファイル 5 分・試験を流す 3 分。試験は切る段で書き済み",
+   "estimate_basis": "実測なし・仮。K-1503（試験のファイルの片付けの葉・0.3 時間）にならう：--fix を 1 回 1 分・手の hydrated 2 か所 5 分・prettier --write 1 分・CI の結線 2 ファイル 5 分・試験を流す 3 分。試験は切る段で書き済み",
    "decisions": [
     "D-128.125",
     "D-128.143"
@@ -73636,7 +73636,9 @@
     "K-1453",
     "K-1454",
     "K-1458",
+    "K-1484",
     "K-1493",
+    "K-1501",
     "K-1503"
    ],
    "acts": [],
@@ -73672,19 +73674,19 @@
    ],
    "flow": "CI を直す",
    "sections": {
-    "目的": "段の枝 i/v1.0.4 の木で、K-1363 の字の検査 `python3 scripts/ci/disabled_wait.py` が赤 35 件（段の CI では K1363-DW-001 が赤になる）。切る段 v1.0.4 で書いた試験と、前からの試験に v1.0.4 の葉が足した行が、押せないことを手当て（hydration）の前に読む形（直の toBeDisabled・待たない isDisabled）で書かれていた。葉ごとに戻さず、この片付けの葉 1 本で 34 件を直す（PM の決め・.ticket-flow/out/v1.0.4/test-fix-v104-t11.md の「PM への注意」・K-1503 と同じ形）。残りの 1 件（apps/web/tests/k/doc-tools-kit.ts:104）は K-1452 の直し（t/K-1452 2189a8214d）で済んでいるので、この葉に入れない（depends_on に K-1452）。",
+    "目的": "段の枝 i/v1.0.4 の木で、K-1363 の字の検査 `python3 scripts/ci/disabled_wait.py` が赤 35 件（段の CI では K1363-DW-001 が赤になる）。切る段 v1.0.4 で書いた試験と、前からの試験に v1.0.4 の葉が足した行が、押せないことを手当て（hydration）の前に読む形（直の toBeDisabled・待たない isDisabled）で書かれていた。葉ごとに戻さず、この片付けの葉 1 本で 34 件を直す（PM の決め・.ticket-flow/out/v1.0.4/test-fix-v104-t11.md の「PM への注意」・片付けの葉の前例は K-1503）。残りの 1 件（apps/web/tests/k/doc-tools-kit.ts:104）は K-1452 の直し（t/K-1452 2189a8214d）で済んでいるので、この葉に入れない（depends_on に K-1452）。",
     "何が起きたか": "- 不具合：K-1356 の門は手当てが付くまで中身を aria-disabled=\"true\" で包む（apps/web/app/layout.tsx の HydrationGate・全部の頁）。Playwright の toBeDisabled と isDisabled は祖先の aria-disabled もたどるので、開いた直後に読むと門の分も「押せない」と読み、手当ての後に押せてしまう誤りを見落とす。K-1363 の決め（11_tickets/K-1363.md 61〜66 行）で、押せないことは `expectDisabled`（apps/web/tests/_lib/hydrated.ts）か `await hydrated(page)` の後に読む形にそろえたが、その後に書いた試験 34 か所が古い形\n  - 再現の手順：段の枝 i/v1.0.4（e0a3bf27ae）の木で `python3 scripts/ci/disabled_wait.py` → `disabled_wait: 赤 35 件（読んだファイル 482）`。切る段の枝 c/v1.0.4（68fbcec536）の木でも同じ 35 件（18 本の中身は c/v1.0.4 と i/v1.0.4 で差が無い）\n\n同じ形の所を全部出した（段の枝の先頭 e0a3bf27ae）:\n\n```search\ngit grep -n \"toBeDisabled(\" i/v1.0.4 -- 'apps/web/tests/k/k1404-page-frame-loading.spec.ts' 'apps/web/tests/k/k1426-settings-priorities.spec.ts' 'apps/web/tests/k/k1427-priority-pick.spec.ts' 'apps/web/tests/k/k1435-kselect.spec.ts' 'apps/web/tests/k/k1441-select.spec.ts' 'apps/web/tests/k/k1442-create-selects.spec.ts' 'apps/web/tests/k/k1446-filter-bar.spec.ts' 'apps/web/tests/k/k1455-prop-edit.spec.ts' 'apps/web/tests/k/k1458-title-kind-group.spec.ts' 'apps/web/tests/k/k1493-settings-milestones.spec.ts' 'apps/web/tests/k/k1495-band-milestone.spec.ts' 'apps/web/tests/k/k1501-move-children.spec.ts' 'apps/web/tests/k/k252-ticket-list-all.spec.ts' 'apps/web/tests/k/k395-progress.spec.ts' 'apps/web/tests/k/k478-filter.spec.ts' 'apps/web/tests/k/k569-items.spec.ts' 'apps/web/tests/k/k818-members-list.spec.ts'  → 32 件\n```\n\n- DW1 は 17 本 32 か所（k1435・k1441 の試験の名前に在る字「（toBeDisabled）」は `(` が続かないので数えない）\n- DW2（待たずに 1 回読む isDisabled）は 2 か所：k1404-page-frame-loading.spec.ts:54（手伝い membersShape の中）・k587-doc-editor-format.spec.ts:82（手伝い slashOff の中）。どちらも test( の外の手伝いの関数なので、検査はファイルの頭から hydrated( を探す\n- 段の木で `disabled_wait.py` が出す 35 件 ＝ DW1 32 ＋ DW2 2 ＋ doc-tools-kit.ts の DW2 1（K-1452 が受け持つ）",
     "CI が拾わなかった訳": "| 赤 | なぜ前に拾わなかったか | 次に拾う物 |\n|---|---|---|\n| 切る段 v1.0.4 で書いた試験の直の toBeDisabled・待たない isDisabled | 葉の CI は流さない。字の検査は段の全部の CI の K1363-DW-001 で初めて流れる。切る段の --check は字の検査を流さない | 段の全部の CI の **K1363-DW-001**（今回拾った）と **K1505-CI-001〜002** |\n| 直した後に的・説明の字が替わる誤り（期待の意味が変わる） | --fix は字を写すだけだが、手で直すと替わりうる | **K1505-CI-001**（的と説明の字と数）・**K1505-CI-002**（読む式の字） |\n\n- 限り（試験が見ない物・精査が読む）：(1) 見るのはこの 18 本だけ。木の全部は K1363-DW-001 が見る (2) 試験の動き（画面で本当に押せない）は 18 本の spec を段の全部の CI の Playwright の組が流して見る。この葉の試験は字だけを見る",
     "決める人に聞くこと": "- 無し — 直し方は K-1363 の決め（K-1363.md 61〜66 行の DW の形）のとおり。的・説明・期待（押せない）・行 ID・試験の名前は替えない",
     "完了の条件": "- [ ] 下の表の 4 行（K1505-CI-001〜004）が段の全部の CI で緑：`python3 scripts/ci/k1505_disabled_wait_sweep_test.py`\n- [ ] 前からの K1363-DW-001〜006 の 6 行が段の全部の CI で緑：`python3 scripts/ci/k1363_disabled_wait_test.py`（DW-001 ＝ 段の木で `python3 scripts/ci/disabled_wait.py` が 0 件。doc-tools-kit.ts の 1 件は K-1452 が段の枝に入った後に消える）\n- [ ] 直した 18 本の spec が段の全部の CI の Playwright の組で前と同じく緑（期待を替えていない）",
     "前提と制約": "分類: TOOL\n\n- 直すのは押せないことを読む時（手当ての後）だけ。的（Locator の式）・説明の字・期待（押せない）・行 ID・試験の名前・操作の順は替えない\n- DW1 は手で書き替えない。`python3 scripts/ci/disabled_wait.py --fix` だけ（K-1363 の道具。`expect(<的>[, <説明>]).toBeDisabled()` → `expectDisabled(<的>[, <説明>])`・取り込みの行を最後の取り込みの後に 1 行。k252 は ./list-mock の expectDisabled も取り込むので道具の物を別名 expectHydratedDisabled で呼ぶ・取り込みはもう在る）\n- `--fix` は apps/web/tests の全部を見る。流した後に `git status --short` が changes: の 18 本の外を変えていたら、その葉の版が段の枝に入っていない（depends_on の葉を待つ）。外の物は戻して PM に書く\n- 作る木は depends_on の葉（とくに K-1503）が段の枝 i/v1.0.4 に入った後の版。K-1503 は k478-filter.spec.ts:16 の使っていない `expectDisabled` の取り込みを消す。この葉の --fix は k478:439 でその名を使うので、K-1503 の後に --fix を流せば取り込みを 1 行足し直す（K1505-CI-003 が見る）。K-1503 の前の木で直して後から合わせると、取り込みが消えて名だけが残る\n- 直した後に 18 本へ `pnpm exec prettier --write` を当てる（K-1503 の K1503-CI-002 が同じファイルの整形を見る）\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では使い捨ての置き場の行（CI-004）と、直した写し（段の木の写しに --fix と手の 2 か所と prettier を当てた物）に CI-001〜003 を流して試験そのものを確かめた",
-    "依存の理由": "- K-1426・K-1442・K-1453・K-1454・K-1458・K-1493：この葉が直す spec を tests:／carry: に持つ同じ段の葉で、まだ段の枝に入っていない（state.json の stage が merge でない）。段の枝に入れる順を依存で守る（入っている葉 K-1404・K-1427・K-1435・K-1441・K-1446・K-1455・K-1484・K-1495・K-1501・K-1411・K-1428 は依存にしない）\n  - k1426 ← K-1426（tests）・K-1493（carry）／k1427 ← K-1454（carry）／k1442 ← K-1442（tests）／k1458 ← K-1458（tests）／k1493 ← K-1493（tests）／k587 ← K-1453（tests）\n- K-1503：k1404・k1426・k1441・k1455・k1458・k1495・k478 の整形を changes: に持つ（上の「前提と制約」の k478 の取り込みの順）\n- K-1452：完了の条件の「disabled_wait.py が 0 件」は doc-tools-kit.ts:104 の直し（t/K-1452）が段の枝に入った後に成り立つ",
+    "依存の理由": "- K-1426・K-1442・K-1453・K-1454・K-1458・K-1493：この葉が直す spec を tests:／carry: に持つ同じ段の葉で、まだ段の枝に入っていない（state.json の stage が merge でない）。段の枝に入れる順を依存で守る（入っている葉のうち K-1404・K-1427・K-1435・K-1441・K-1446・K-1455・K-1495・K-1411・K-1428 は、依存の葉を通して結ばれているので足さない）\n  - k1426 ← K-1426（tests）・K-1493（carry）／k1427 ← K-1454（carry）／k1442 ← K-1442（tests）／k1458 ← K-1458（tests）／k1493 ← K-1493（tests）／k587 ← K-1453（tests）\n- K-1484・K-1501：k395-progress.spec.ts（K-1484 の tests）・k1501-move-children.spec.ts（K-1501 の tests）を持つ。どちらも段の枝に入っている（merge）が、同じ切る段で変えるファイルが重なるので依存で結ぶ（cut-review --check の指摘）\n- K-1503：k1404・k1426・k1441・k1455・k1458・k1495・k478 の整形を changes: に持つ（上の「前提と制約」の k478 の取り込みの順）\n- K-1452：完了の条件の「disabled_wait.py が 0 件」は doc-tools-kit.ts:104 の直し（t/K-1452）が段の枝に入った後に成り立つ",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| DW1 32 か所（道具で） | `python3 scripts/ci/disabled_wait.py --fix` を 1 回。直る所：k1404:104・105・106／k1426:214／k1427:102・107・278／k1435:160／k1441:204／k1442:290・320／k1446:198・209・396／k1455:79・210・441・458／k1458:444／k1493:420・428／k1495:112・134・145／k1501:34・81・154／k252:123（expectHydratedDisabled）／k395:881／k478:439／k569:275／k818:368（行は i/v1.0.4 e0a3bf27ae の版。K-1503 の整形の後は前後する） |\n| DW2 k1404-page-frame-loading.spec.ts:54 | 手で。手伝い `membersShape`（49〜58 行）を `async (page: Page) => { await hydrated(page); return { …今の 8 つの欄をそのまま… }; }` の形にする（読む式 `inviteDisabled: await page.getByRole(\"button\", { name: \"＋ 招く\", exact: true }).isDisabled(),` は字を替えない）。--fix が足した取り込み行を `import { expectDisabled, hydrated } from \"../_lib/hydrated\";` にする |\n| DW2 k587-doc-editor-format.spec.ts:82 | 手で。手伝い `slashOff`（77 行 `async function slashOff(page: Page, name: string) {`）の 1 行目に `await hydrated(page);` を置く（読む式 82 行は字を替えない。`hydrated` の取り込みは 13 行に在る） |\n| 整える | 直した 18 本に `pnpm exec prettier --write` |\n| 確かめ（作る人） | `python3 scripts/ci/disabled_wait.py` → 出るのは doc-tools-kit.ts:104 の 1 件だけ（K-1452 が入った木なら OK）。`git status --short` が changes: の中だけ |\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1505.txt` に 1 行 `python3 scripts/ci/k1505_disabled_wait_sweep_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物） |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1505.json` を新しく作る：`{\"reads_ok\": {\"scripts/ci/k1505_disabled_wait_sweep_test.py\": \"apps/web/tests/k の 18 本の spec を字で読み、押せないことを手当ての後に読む形かを見る。使い捨ての置き場を作る。G65 が毎回流す・K-1505\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 試験（切る段で済み） | `scripts/ci/k1505_disabled_wait_sweep_test.py` |\n| 目録で探した結果 | 使う：`scripts/ci/disabled_wait.py --fix`（K-1363）・`apps/web/tests/_lib/hydrated.ts` の `expectDisabled`・`hydrated`。似た物：K-1503（段の枝の試験のファイルを片付ける葉）・K-1363（全部の toBeDisabled を書き替えた葉）。決まった spec の的と字を数える試験は無かった（下の検索） |\n\n```search\ngit grep -l \"expectDisabled(\" -- 'scripts/ci/*_test.py' ':!scripts/ci/k1505_disabled_wait_sweep_test.py'  → 1 件\n```\n\n- 当たる 1 件は scripts/ci/k1363_disabled_wait_test.py（--fix の道具の試験・使い捨ての置き場の字）。決まった spec を見る物ではない",
     "テストの型（分類 TOOL）": "- TP-TOOL-01：K1505-CI-004（使い捨ての置き場で、前の形と直した形）\n- TP-TOOL-02：K1505-CI-001〜003（ファイルが無ければ FileNotFoundError で赤・数が合わなければ赤。何も見ずに緑にしない：CI-001 は 32 か所の数をまず確かめる）\n- 要らない: TP-TOOL-03 外の環境の値を読まない\n\n分かれ道（8 観点）：入力＝前の形・直した形・字を替えた形（CI-004）／対象の状態＝18 本の今の版（CI-001〜003）／時間・入口・利用者の状態＝無し（ファイルの字を読むだけ）／失敗＝ファイルが無い（FileNotFoundError で赤）・数が違う（赤）／操作の揺れ＝同じ的が 2〜3 回出る形（k1427・k1455・k1495・k1501 は数で見る）／守り＝直の toBeDisabled が 1 つでも残れば赤\n\nG-11〜G-16 の判定（行 ID は下の表）:\n\n- G-11 外の資源の実在：N/A — バケット・キュー・秘密・DNS・外の API に触らない。読むファイルが在ることは CI-001〜003 が FileNotFoundError で見る\n- G-12 切り替わりの瞬間：N/A — この葉が直すのはまさに手当ての前後の読み違いだが、試験そのものは字を見るだけで状態を持たない。手当ての瞬間は前からの K1363-UI-001（k1363-hydrated.spec.ts）が見る\n- G-13 機能の組み合わせ：N/A — ほかの機能と組まない。試験の確かめ方だけ\n- G-14 口座状態の波及：N/A — 口座・セッション・トークンに触らない\n- G-15 信号なし終了：該当 K1505-CI-004 — 直の toBeDisabled が残る・hydrated が無い・読む式の字が替わった形をどれも赤にする\n- G-16 有限資源の枯渇：N/A — DB 接続・メモリ・外の API の回数を使わない",
     "外に影響する手順": "- なし — 木の試験のファイルの字だけ",
     "テスト仕様と確認の結果": "`scripts/ci/k1505_disabled_wait_sweep_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1505-CI-001 | 対象の状態 | DW1 の 17 本 32 か所 | 前の `expect(<的>[, <説明>]).toBeDisabled()` と同じ的・同じ説明の `expectDisabled(<的>[, <説明>])`（k252 は `expectHydratedDisabled`）がファイルごとに決まった数だけ在り（合わせて 32）、17 本に `.toBeDisabled(` が 0 |\n| K1505-CI-002 | 対象の状態 | DW2 の 2 か所（k1404 の membersShape・k587 の slashOff） | 手伝いの頭から読む式までの間に `await hydrated(page);` が在り、読む式は前と同じ字 |\n| K1505-CI-003 | 対象の状態 | 直した 18 本の取り込み | `../_lib/hydrated` から使う名前を取り込む（17 本 expectDisabled・k1404 は hydrated も・k252 は `expectDisabled as expectHydratedDisabled`・k587 は hydrated） |\n| K1505-CI-004 | 入力 | 使い捨ての置き場（直の toBeDisabled・hydrated の無い slashOff・読む式の字を替えた slashOff・直した形） | 前の 3 つの形は赤、直した形は緑 |\n| K1363-DW-001（前から） | 対象の状態 | 段の木の apps/web/tests の全部 | `disabled_wait.py` の赤が 0（K-1452 が段の枝に入った後） |\n| K1363-DW-002〜006（前から） | 入力 | 字の検査と --fix の見分け | 前と同じく緑（この葉は道具を替えない） |",
     "前からの試験を替えた所": "```search\ngit grep -l \"k1505\\|K-1505\" -- apps scripts ':!scripts/ci/k1505_disabled_wait_sweep_test.py'  → 0 件\n```\n\n替えるのは押せないことを読む時だけで、的・説明の字・期待（押せない）・行 ID・試験の名前・操作の順は替えない（K-1363.md 61〜66 行の DW の形：toBeDisabled は `python3 scripts/ci/disabled_wait.py --fix` で `await expectDisabled(<的>[, <説明>])` に、待たずに読む isDisabled は前に `await hydrated(page)` を手で 1 行）。\n\n- apps/web/tests/k/k1404-page-frame-loading.spec.ts: 替える — K1404-UI-002（104・105・106 の 3 か所・DW1）と、K1404 の絵と本番の形を比べる行（292・297 で呼ぶ手伝い membersShape・54 の DW2）。membersShape は読む前に手当てを待つ（比べる 8 つの欄と字は同じ）\n- apps/web/tests/k/k1426-settings-priorities.spec.ts: 替える — K1426-UI-008（214・DW1）\n- apps/web/tests/k/k1427-priority-pick.spec.ts: 替える — K1427-UI-005（102・107）・K1427-UI-011（278）（DW1）\n- apps/web/tests/k/k1435-kselect.spec.ts: 替える — K1435-UI-006（160・DW1）\n- apps/web/tests/k/k1441-select.spec.ts: 替える — K1441-UI-006（204・DW1）\n- apps/web/tests/k/k1442-create-selects.spec.ts: 替える — K1442-UI-014（290）・K1442-UI-015（320）（DW1）\n- apps/web/tests/k/k1446-filter-bar.spec.ts: 替える — K1446-UI-009（198）・K1446-UI-010（209）・K1446-UI-020（396）（DW1）\n- apps/web/tests/k/k1455-prop-edit.spec.ts: 替える — K1455-UI-002（79）・K1455-UI-007（210）・K1455-UI-025（441・458）（DW1）。答えを止めている間に読むので、手当ての後も押せないままの期待は同じ\n- apps/web/tests/k/k1458-title-kind-group.spec.ts: 替える — K1458-UI-024（444・DW1）\n- apps/web/tests/k/k1493-settings-milestones.spec.ts: 替える — K1493-UI-014（420・428・DW1）\n- apps/web/tests/k/k1495-band-milestone.spec.ts: 替える — K1495-UI-003（112）・K1495-UI-005（134）・K1495-UI-006（145）（DW1）\n- apps/web/tests/k/k1501-move-children.spec.ts: 替える — K1501-UI-001（34）・K1501-UI-004（81）・K1501-UI-007（154）（DW1）\n- apps/web/tests/k/k252-ticket-list-all.spec.ts: 替える — K252-UI-007（123・DW1・別名 expectHydratedDisabled）\n- apps/web/tests/k/k395-progress.spec.ts: 替える — K395-UI-024（881・DW1）\n- apps/web/tests/k/k478-filter.spec.ts: 替える — K478-UI-017（439・DW1）\n- apps/web/tests/k/k569-items.spec.ts: 替える — K569-UI-010（275・DW1）\n- apps/web/tests/k/k587-doc-editor-format.spec.ts: 替える — 手伝い slashOff（82 の DW2・押せない形かを読む行を使う K587 の行）。読む前に手当てを待つ（読む式は同じ）\n- apps/web/tests/k/k818-members-list.spec.ts: 替える — K818-UI-015（368・DW1）\n- scripts/ci/k1363_disabled_wait_test.py: 替えない — 字の検査の道具と行（K1363-DW-001〜006）はそのまま。この葉の後に DW-001 が緑になる\n- apps/web/tests/k/k1363-hydrated.spec.ts: 替えない — 道具 expectDisabled・hydrated の動きを見る行（K1363-UI-001・002）。道具は替えない",
-    "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM の決め 21:2x）：test-fix-v104-t11.md の「PM への注意」の 35 件のうち、K-1452 で直した doc-tools-kit.ts の 1 件を外した 34 件（DW1 32・DW2 2・18 本）を、葉ごとに戻さず片付けの葉 1 本に切った（K-1503 と同じ形）。段の木の写しに --fix・手の 2 か所・prettier を当てた写しで、disabled_wait.py の赤は doc-tools-kit.ts:104 の 1 件だけになることを確かめた\n- 2026-12-04 切る段：depends_on は、直す spec を tests:／carry: に持ち state.json の stage が merge でない葉（K-1426・K-1442・K-1453・K-1454・K-1458・K-1493）と、同じ spec の整形を持つ K-1503（k478 の取り込みの順）と、0 件の条件を受け持つ K-1452"
+    "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM の決め 21:2x）：test-fix-v104-t11.md の「PM への注意」の 35 件のうち、K-1452 で直した doc-tools-kit.ts の 1 件を外した 34 件（DW1 32・DW2 2・18 本）を、葉ごとに戻さず片付けの葉 1 本に切った（前例は K-1503）。段の木の写しに --fix・手の 2 か所・prettier を当てた写しで、disabled_wait.py の赤は doc-tools-kit.ts:104 の 1 件だけになることを確かめた\n- 2026-12-04 切る段：depends_on は、直す spec を tests:／carry: に持ち state.json の stage が merge でない葉（K-1426・K-1442・K-1453・K-1454・K-1458・K-1493）と、同じ spec の整形を持つ K-1503（k478 の取り込みの順）と、0 件の条件を受け持つ K-1452\n- 2026-12-04 切る段（cut-review --check の指摘）：変えるファイルが重なり依存で結ばれていない K-1484（k395）・K-1501（k1501）を depends_on に足した。前例を言う字を「写しの言い回し」に当たらない形に替えた"
    },
    "file": "11_tickets/K-1505.md"
   }
