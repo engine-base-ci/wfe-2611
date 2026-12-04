@@ -3,7 +3,8 @@
 //   再読み込み・タブを閉じるはブラウザの決まった小窓（beforeunload・字はブラウザが決める）。
 //   効く間：dirty が真で、外していない間。外した後、dirty が偽に戻ってからまた真になったら、また効く。
 //   (a) リンク：document の capture の click で a[href] の押下を止め、［移る］で外してから押された a 要素をもう一度押す（持ち主の動きがそのまま走る）
-//   (b) 戻る・進む：効き始めに今の道の上に同じ道の履歴を 1 つ積み、popstate を window の capture で受けて（Next より先）積み直して聞く
+//   (b) 戻る・進む：効き始めに今の履歴に元の印を付け、その上に同じ道の履歴（台の印つき）を 1 つ積む。popstate を window の capture で受け（Next より先）、
+//       台から下（元の印・別の道）へ移ったときだけ積み直して聞く。頁の中の # の移り（同じ道で印の無い履歴）と、その後に台へ戻るのは聞かない
 //   (c) beforeunload：効く間だけ止める
 //   積んだ履歴は残さない：外したとき・dirty が偽に戻ったときに history.back() で取り除き、その popstate は読み捨てる。
 //   外さずに消える（unmount）ときは見張りを外すだけで、積んだ履歴には触らない（移った先の頁から 1 つ戻してしまうため）
@@ -40,8 +41,22 @@ function leavingLink(e: MouseEvent): { a: HTMLAnchorElement; to: URL } | null {
   return { a, to };
 }
 
-/** 同じ道の履歴を 1 つ積む（戻るを受ける台） */
-const pushSame = () => window.history.pushState(window.history.state, "", window.location.href);
+/** 履歴に付ける印（効き始めごとに替える） */
+const BASE = "__kLeaveBase";
+const TOP = "__kLeaveTop";
+let marks = 0;
+
+type HistoryState = Record<string, unknown> | null;
+const stateOf = (): HistoryState => {
+  const st: unknown = window.history.state;
+  return st && typeof st === "object" ? (st as Record<string, unknown>) : null;
+};
+const hasMark = (key: string, mark: string) => stateOf()?.[key] === mark;
+const withMark = (key: string, mark: string) => ({ ...(stateOf() ?? {}), [key]: mark });
+const samePath = (href: string) => {
+  const u = new URL(href, window.location.href);
+  return u.pathname + u.search === window.location.pathname + window.location.search;
+};
 
 export function useLeaveGuard(dirty: boolean): LeaveGuard {
   const router = useRouter();
@@ -58,11 +73,16 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
   /** 今付いている見張りを外す */
   const unwatch = useRef<() => void>(() => undefined);
   const handle = useRef<LeaveHandle | null>(null);
+  /** 積んだ台の印と、台の道（積み直すときに使う） */
+  const mark = useRef("");
+  const topHref = useRef("");
 
   /** 積んだ 1 つを取り除き、その popstate を読み捨ててから then */
   const dropPushed = useCallback((then?: () => void) => {
     if (!pushed.current) return then?.();
     pushed.current = false;
+    // 台の上（頁の中の # の移りの後）にいるときは取り除けない：back() は台へ戻るだけなので触らない
+    if (!hasMark(TOP, mark.current)) return then?.();
     dropping.current += 1;
     const swallow = (e: PopStateEvent) => {
       e.stopImmediatePropagation();
@@ -116,9 +136,17 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
   const on = dirty && !released;
   useEffect(() => {
     if (!on) return;
-    if (!pushed.current) {
-      pushSame();
+    /** 台を積む（元の履歴に元の印を付けてから、同じ道に台の印を付けて積む） */
+    const pushTop = () => {
+      window.history.pushState(withMark(TOP, mark.current), "", topHref.current);
       pushed.current = true;
+    };
+    if (!pushed.current) {
+      marks += 1;
+      mark.current = `k${marks}`;
+      topHref.current = window.location.href;
+      window.history.replaceState(withMark(BASE, mark.current), "", window.location.href);
+      pushTop();
     }
     const follow = (a: HTMLAnchorElement, to: URL) => {
       if (a.isConnected) a.click();
@@ -133,9 +161,11 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
     };
     const onPop = (e: PopStateEvent) => {
       if (dropping.current > 0) return;
+      // 台へ戻った・頁の中の # の移り（同じ道で元の印が無い）は離れていない：聞かずに通す
+      if (hasMark(TOP, mark.current)) return;
+      if (!hasMark(BASE, mark.current) && samePath(topHref.current)) return;
       e.stopImmediatePropagation();
-      pushSame();
-      pushed.current = true;
+      pushTop();
       ask(() => release(() => window.history.back()));
     };
     const onUnload = (e: BeforeUnloadEvent) => {
