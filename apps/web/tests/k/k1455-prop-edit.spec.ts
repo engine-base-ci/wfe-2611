@@ -423,7 +423,7 @@ test("K1455-UI-019 右の窓の中でも期限と優先度を直せる：窓の�
 
 const DOWN = { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } };
 
-test("K1455-UI-025 優先度のマスタが読めない（503）：combobox「優先度」は押せない形（disabled）で開かず口 0。顔は K-1427 の詳細の決め（既定の 3 段の key mid は既定の名前「中」と顔・会社が足した key は空で「高・中・低」の字を出さない）", async ({
+test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（503）間：combobox「優先度」は押せない形（disabled）で開かず口 0。顔は K-1427 の詳細の決め（既定の 3 段の key mid は既定の名前「中」と顔・会社が足した key は空で「高・中・低」の字を出さない）。読み中の答えが来れば押せ、開くと 高・中・低", async ({
   page,
 }) => {
   for (const [key, want] of [
@@ -446,11 +446,7 @@ test("K1455-UI-025 優先度のマスタが読めない（503）：combobox「�
     expect(m.patches).toEqual([]);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
-});
-
-test("K1455-UI-026 優先度のマスタを読んでいる間（答えを止めた間）：combobox「優先度」は押せない形（disabled）で字は「中」。答えると押せる形に戻り、開くと 高・中・低", async ({
-  page,
-}) => {
+  // 読み中（答えを止めた間）
   const mk = await mockPriorities(page);
   const open = mk.hold("list");
   await mockNotion(page);
@@ -465,7 +461,7 @@ test("K1455-UI-026 優先度のマスタを読んでいる間（答えを止め�
   expect((await kList(page).getByRole("option").allInnerTexts()).map((x) => x.trim())).toEqual(["高", "中", "低"]);
 });
 
-test("K1455-UI-027 会社が足した段（鍵が null）：欄の字は今の段の名前。開くと 今の段（先頭・選んだ印）・未着手・作業中・保留・完了（押せない）。作業中を選ぶと { stage_key: doing } を 1 回", async ({
+test("K1455-UI-026 会社が足した段（鍵が null）：欄の字は今の段の名前。開くと 今の段（先頭・選んだ印）・未着手・作業中・保留・完了（押せない）。作業中を選ぶと { stage_key: doing } を 1 回", async ({
   page,
 }) => {
   const m = await mockNotion(page, { t: { stage: { key: null, name: "先方確認" } } });
@@ -478,7 +474,7 @@ test("K1455-UI-027 会社が足した段（鍵が null）：欄の字は今の�
   await expect.poll(() => m.patches).toEqual([{ stage_key: "doing" }]);
 });
 
-test("K1455-UI-028 今の段と同じ項目（未着手で「未着手」）を選ぶ：一覧は閉じ、口は呼ばず詳細も読み直さない・欄は「未着手」のまま", async ({
+test("K1455-UI-027 今の段と同じ項目（未着手で「未着手」）を選ぶ：一覧は閉じ、口は呼ばず詳細も読み直さない・欄は「未着手」のまま", async ({
   page,
 }) => {
   const m = await mockNotion(page);
@@ -490,7 +486,7 @@ test("K1455-UI-028 今の段と同じ項目（未着手で「未着手」）を�
   await expect(stageBox(page)).toContainText("未着手");
 });
 
-test("K1455-UI-029 今の段が保留：欄の字は「保留」。開くと 未着手・作業中・保留（選んだ印）・完了（押せない）", async ({
+test("K1455-UI-028 今の段が保留：欄の字は「保留」。開くと 未着手・作業中・保留（選んだ印）・完了（押せない）", async ({
   page,
 }) => {
   await mockNotion(page, { t: { stage: { key: "hold", name: "保留" } } });
@@ -501,50 +497,39 @@ test("K1455-UI-029 今の段が保留：欄の字は「保留」。開くと 未
   await expect(option(page, "完了")).toHaveAttribute("aria-disabled", "true");
 });
 
-test("K1455-UI-030 優先度の口が 422：優先度の欄の下に正本の文（E-FLD-003）が出る", async ({ page }) => {
-  await mockPriorities(page);
-  const m = await mockNotion(page);
-  m.reply = () => err(422, "E-FLD-003", [{ field: "priority", message: "bad" }]);
-  await openNotion(page, 1440);
-  await kPick(page, combo(page, "優先度"), "低");
-  await expect(propValue(page, "優先度").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
+test("K1455-UI-029 優先度の口の断り：422 は優先度の欄の下に正本の文（E-FLD-003）・503 は知らせに正本の文（E-PAGE-003）", async ({
+  page,
+}) => {
+  for (const r of [err(422, "E-FLD-003", [{ field: "priority", message: "bad" }]), err(503, "E-PAGE-003")]) {
+    await mockPriorities(page);
+    const m = await mockNotion(page);
+    m.reply = () => r;
+    await openNotion(page, 1440);
+    await kPick(page, combo(page, "優先度"), "低");
+    if (r.status === 422)
+      await expect(propValue(page, "優先度").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
+    else await expect(page.getByText(errorText("E-PAGE-003").entry.message)).toBeVisible();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
 });
 
-test("K1455-UI-031 優先度の口が 503：知らせに正本の文（E-PAGE-003）が出る", async ({ page }) => {
-  await mockPriorities(page);
-  const m = await mockNotion(page);
-  m.reply = () => err(503, "E-PAGE-003");
-  await openNotion(page, 1440);
-  await kPick(page, combo(page, "優先度"), "低");
-  await expect(page.getByText(errorText("E-PAGE-003").entry.message)).toBeVisible();
-});
-
-test("K1455-UI-032 開始日の口が 403：知らせ「この操作をする権限がありません…」が出て、開始日は元の日に戻る", async ({
+test("K1455-UI-030 開始日の口の断り：403 は知らせ「この操作をする権限がありません…」・E-VAL-028 でない 422 は開始日の欄の下に正本の文（E-FLD-003）。どちらも値は元の日", async ({
   page,
 }) => {
   const start = addDays(todayJst(), 1);
-  const m = await mockNotion(page, {
-    t: { ticket: { ...ticketPart().ticket, due_on: addDays(todayJst(), 60), start_on: start } },
-  });
-  m.reply = () => err(403, "FORBIDDEN");
-  await openNotion(page, 1440);
-  await pickNext15(page, page, "開始日");
-  await expect(page.getByText(/この操作をする権限がありません/)).toBeVisible();
-  await expect(dateBox(page, "開始日")).toContainText(md(start));
-});
-
-test("K1455-UI-033 開始日の口が E-VAL-028 でない 422：開始日の欄の下に正本の文（E-FLD-003）が出て、値は元の日", async ({
-  page,
-}) => {
-  const start = addDays(todayJst(), 1);
-  const m = await mockNotion(page, {
-    t: { ticket: { ...ticketPart().ticket, due_on: addDays(todayJst(), 60), start_on: start } },
-  });
-  m.reply = () => err(422, "E-VAL-012", [{ field: "start_on", message: "bad" }]);
-  await openNotion(page, 1440);
-  await pickNext15(page, page, "開始日");
-  await expect(propValue(page, "開始日").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
-  await expect(dateBox(page, "開始日")).toContainText(md(start));
+  for (const r of [err(403, "FORBIDDEN"), err(422, "E-VAL-012", [{ field: "start_on", message: "bad" }])]) {
+    const m = await mockNotion(page, {
+      t: { ticket: { ...ticketPart().ticket, due_on: addDays(todayJst(), 60), start_on: start } },
+    });
+    m.reply = () => r;
+    await openNotion(page, 1440);
+    await pickNext15(page, page, "開始日");
+    if (r.status === 403) await expect(page.getByText(/この操作をする権限がありません/)).toBeVisible();
+    else
+      await expect(propValue(page, "開始日").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
+    await expect(dateBox(page, "開始日")).toContainText(md(start));
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
 });
 
 /** 頁の横の溢れ（document の scrollWidth − clientWidth・0 なら溢れていない） */
