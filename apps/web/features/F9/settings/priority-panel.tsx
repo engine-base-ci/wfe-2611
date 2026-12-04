@@ -25,7 +25,8 @@ import {
   type PriorityRow,
   type PriorityTone,
 } from "./priorities-shape";
-import { ColorPick, TONES, dropProps, gripProps, type GripLive } from "./views";
+import { dropProps, gripProps, type GripLive } from "./use-grip-order";
+import { ColorPick, TONES } from "./views";
 
 export type { PriorityRow, PriorityTone } from "./priorities-shape";
 
