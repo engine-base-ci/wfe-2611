@@ -110,6 +110,10 @@
   opacity: var(--k-c-input-disabled-opacity);
   cursor: not-allowed;
 }
+/* カレンダーの区画（月の送りと日の升を縦に置く器・試験の的）。並びは中の .k-datefield-month と .k-datefield-grid が持つ */
+.k-datefield-cal {
+  display: block;
+}
 .k-datefield-month {
   display: flex;
   align-items: center;
@@ -234,6 +238,10 @@
   border-top: var(--k-c-datefield-rule-border);
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
+}
+/* 足の左：もう片方の日（開始日・期限）。字の色と大きさは .k-datefield-foot のまま */
+.k-datefield-other {
+  color: inherit;
 }
 .k-datefield-acts {
   display: inline-flex;
