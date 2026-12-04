@@ -1,5 +1,6 @@
 // K-1411「一覧・自分に関わるもの・グループの一覧でチケットを押すと ① 右の窓 → ② 中央の窓 → ③ 詳細の頁（R6・R11）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/v104-detail の v104-peek-mine・v104-peek-all・v104-peek-center・v104-page・v104-list（部品は K-1410 が運ぶ features/F4/ticket-peek）。
+//   正のモック：/dev/mock/v104-detail の v104-peek-mine・v104-peek-center・v104-list（部品は K-1410 が運ぶ features/F4/ticket-peek）。v104-peek-all の突き合わせは持ち主の K-1415（K1415-UI-013）。
+//   ③ の頁の正は /dev/mock/v104-notion の v104-notion-page（K-1454 が突き合わせる）。v104-page（白いカードの ③）は古い形で、ここでは見た目を比べない（2026-12-03 PM の決め）。
 //   K-252 の横の詳細（幅 1024 以上で表の右に幅 400・列 5・メニュー 56・1023 以下は /tickets/<id> へ移る・D-128.165・D-128.14）を置き換える：
 //   どの幅でも行を押すと移らずに ① が一覧の上に重なり、URL は今の問い合わせに open=<番号>（push）。「中央で開く」で ② は peek=center（replace）。
 //   ① は modal でない（answer=202d095f085f）：背の行を押すと中身が替わる（置き換え）・窓の外では閉じない。② は modal。
@@ -511,7 +512,6 @@ test("K1411-UI-018 前の横の詳細の形は残っていない：幅 1200 で�
 // ---- 見た目（モックと同じ） ----
 
 for (const [row, id, path] of [
-  ["K1411-UI-019", "v104-peek-all", `${ALL}&open=EG-101`],
   ["K1411-UI-020", "v104-peek-center", `${ALL}&open=EG-101&peek=center`],
   ["K1411-UI-021", "v104-peek-mine", "/tickets?open=EG-101"],
 ] as const)
@@ -533,3 +533,48 @@ for (const [row, id, path] of [
       );
       expect(bad, bad.join("\n")).toEqual([]);
     });
+
+// 閉じた後の一覧（v104-list）：窓を閉じると一覧が分かれず全幅に戻る形を、見た目の機械で下絵と突き合わせる（2026-12-03 PM の決め・F3）。
+//   行の中身（見本の行と口の差し替えの行）は違うので、字は道具の札だけを比べ、表は列の頭と行の高さを比べる。各役は両側ちょうど 1 つ（道具の札は同じ数）
+const LIST_PAIRS: FidelityPair[] = [
+  ["main", ".k-list-main", ["x", "width"]],
+  ["filter", '.k-list-filter[aria-label="一覧の道具"]', ["x", "width", "height"]],
+  ["tools", '.k-list-filter[aria-label="一覧の道具"] .k-list-tool', ["font-size", "color", "texts"]],
+  [
+    "th",
+    "table.k-list-table thead th:first-child",
+    ["height", "font-size", "font-weight", "color", "background-color"],
+  ],
+  ["row", "table.k-list-table tbody tr[data-ticket]:first-of-type", ["height"]],
+].map(([role, sel, props]) => ({
+  name: String(role),
+  role: String(role),
+  canvas: String(sel),
+  app: String(sel),
+  props: props as string[],
+}));
+
+for (const w of MATCH_WIDTHS)
+  test(`K1411-UI-027 ① を × で閉じた後の一覧と v104-list が同じ（一覧の列・道具の札・表の頭・行の高さ・幅 ${w}）`, async ({
+    browser,
+  }) => {
+    const { bad } = await matchMock(
+      browser,
+      "v104-list",
+      w,
+      async (page) => {
+        await mockList(page, {
+          list: (q) =>
+            q.get("q") === "EG-101" ? ok([item(1)], { next_cursor: null }) : ok(items(3), { next_cursor: null }),
+        });
+        await goTo(page, `${ALL}&open=EG-101`);
+        await expect(title(page)).toHaveText("チケット 1");
+        await closeBtn(page).click();
+        await expectClosed(page);
+        await expectArrived(page, new RegExp(`${esc(ALL)}$`));
+        await page.mouse.move(0, 0);
+      },
+      { base: "/dev/mock/v104-detail", pairs: LIST_PAIRS },
+    );
+    expect(bad, bad.join("\n")).toEqual([]);
+  });

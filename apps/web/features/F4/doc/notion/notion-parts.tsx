@@ -57,20 +57,25 @@ import "../thread.css";
 import "./notion.css";
 
 // ---------------------------------------------------------------- 題名
-/** 題名：見出しの大きさの字のまま押して直す（欄の箱・縁を出さない）。h1 は見出しの役のまま（名前は題名の字）、
- *  中に「題名」の欄（span role="textbox"）を置く（K-1458 が本物の部品にする形と同じ）。空のときは欄に薄い字の案内（data-placeholder） */
+/** 題名：見出しの大きさの字のまま押して直す（欄の箱・縁を出さない）。見出しの役のまま（名前は題名の字）、
+ *  中に「題名」の欄（span role="textbox"）を置く（K-1458 が本物の部品にする形と同じ）。空のときは欄に薄い字の案内（data-placeholder）。
+ *  見出しの段は頁で h1・窓（compact）の中で h2（頁の h1 は 1 つ・K-1411 の窓の h2・K-1454 の h2.k-ntitle と同じ）。字の大きさは段に依らず .k-ntitle */
 export function InlineTitle({
   value,
   placeholder = "題名",
   editing = false,
+  level = 1,
 }: {
   value: string;
   placeholder?: string;
   /** 下絵：直している最中の形（欄に面と入力の印・K-1458 の v104-notion-title-edit） */
   editing?: boolean;
+  /** 見出しの段（既定 1＝頁。窓の中は 2） */
+  level?: 1 | 2;
 }) {
+  const Heading = level === 2 ? "h2" : "h1";
   return (
-    <h1 className="k-ntitle">
+    <Heading className="k-ntitle">
       <span
         className="k-ntitle-input"
         contentEditable
@@ -84,7 +89,7 @@ export function InlineTitle({
         {value}
         {editing ? <span className="k-ncaret" aria-hidden="true" /> : null}
       </span>
-    </h1>
+    </Heading>
   );
 }
 
@@ -559,7 +564,8 @@ export const TITLE = "セイコー商事の 11 月分の請求書を送る";
 /** 下絵：題名を直している最中の字（v104-notion-title-edit） */
 const EDITING_TITLE = "セイコー商事の 11 月分と 12 月分の請求書を送る";
 
-/** チケット 1 枚（頁・右の窓・中央の窓で同じ物）。compact は窓の中（頭の操作は窓の頭が持つ） */
+/** チケット 1 枚（頁・右の窓・中央の窓で同じ物）。compact は窓の中（頭の操作は窓の頭が持つ・題名は h2）。
+ *  やり取りの区画は region「やり取り」（K-1454 の本番の窓の TalkSection と同じ名前）で、見出しは「やり取り・更新の記録」 */
 export function NotionTicket({
   mode = "read",
   open = null,
@@ -585,14 +591,12 @@ export function NotionTicket({
   return (
     <article className="k-nticket" data-compact={compact || undefined}>
       {creating ? null : <PageTop compact={compact} />}
-      <InlineTitle value={titleEditing ? EDITING_TITLE : title} editing={titleEditing} />
+      <InlineTitle value={titleEditing ? EDITING_TITLE : title} editing={titleEditing} level={compact ? 2 : 1} />
       <PropList open={open} />
       <NotionDoc mode={mode} />
       {activity ? (
-        <section className="k-nactivity" aria-labelledby="nact-title">
-          <h2 id="nact-title" className="k-nactivity-title">
-            やり取り・更新の記録
-          </h2>
+        <section className="k-nactivity" aria-label="やり取り">
+          <h2 className="k-nactivity-title">やり取り・更新の記録</h2>
           <TalkBody />
         </section>
       ) : null}

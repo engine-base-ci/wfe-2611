@@ -41,7 +41,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v104-peek-calendar", screen: "tickets", label: "① 右の窓：カレンダーから開いた", ticket: "K-1412", leaf: "K-1412" },
   { id: "v104-peek-gantt", screen: "tickets", label: "① 右の窓：ガントから開いた", ticket: "K-1412", leaf: "K-1412" },
   { id: "v104-peek-center", screen: "tickets", label: "② 中央の窓（① の「中央で開く」の後）", ticket: "K-1411", leaf: "K-1411" },
-  { id: "v104-page", screen: "tickets", label: "③ 全画面の詳細（② の「このチケットに移動する」の後）", ticket: "K-1411", leaf: "K-1411" },
+  { id: "v104-page", screen: "tickets", label: "③ 全画面の詳細（② の「このチケットに移動する」の後）", ticket: "K-1410", leaf: "K-1410" },
   { id: "v104-list", screen: "tickets", label: "一覧（右の窓を閉じた後）", ticket: "K-1411", leaf: "K-1411" },
   { id: "v104-hover-list", screen: "tickets", label: "ホバー：一覧の行（面を行の線と端から離す）", ticket: "K-1413", leaf: "K-1413" },
   { id: "v104-hover-peek", screen: "tickets", label: "ホバー：右の窓の頭の ×", ticket: "K-1413", leaf: "K-1413" },

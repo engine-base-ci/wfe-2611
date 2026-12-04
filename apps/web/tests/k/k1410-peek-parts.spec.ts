@@ -33,7 +33,7 @@ const OWNER: Readonly<Record<string, string>> = {
   "v104-peek-calendar": "K-1412",
   "v104-peek-gantt": "K-1412",
   "v104-peek-center": "K-1411",
-  "v104-page": "K-1411",
+  "v104-page": "K-1410",
   "v104-list": "K-1411",
   "v104-hover-list": "K-1413",
   "v104-hover-peek": "K-1413",

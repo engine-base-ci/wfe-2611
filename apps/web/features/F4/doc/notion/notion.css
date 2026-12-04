@@ -58,7 +58,7 @@
   font-weight: var(--k-fw-h1);
   overflow-wrap: anywhere;
 }
-/* 題名の欄（h1 の中の span role="textbox"）：見出しの字のまま・縁と地を出さない */
+/* 題名の欄（見出し〔頁は h1・窓の中は h2〕の中の span role="textbox"）：見出しの字のまま・縁と地を出さない */
 .k-ntitle-input {
   display: block;
   outline: 0;
