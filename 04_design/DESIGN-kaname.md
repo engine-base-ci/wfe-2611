@@ -1436,13 +1436,7 @@ components:
     height: "30px"
   list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
     width: "32px"
-  list-detail-side:     # 一覧の右に開く詳細（白・線・角丸 field・幅 400・余白 16・D-128.14・D-128.165）
-    backgroundColor: "{colors.card}"
-    border: "1px solid {colors.line}"
-    rounded: "{rounded.field}"
-    padding: "{spacing.md}"
-    width: "400px"
-  list-detail-side-title: # 右に開く詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
+  list-detail-side-title: # 窓（K-1411）の中の詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
     typography: "{typography.h2}"
     fontWeight: 700
   # 段 5 の下絵 v2（features/F4/doc の doc.css・extra.css・thread.css・K-431）の線・輪郭・目に見えない名前・入力の印の値。CSS は var(--k-c-f4d-…) だけを読む
