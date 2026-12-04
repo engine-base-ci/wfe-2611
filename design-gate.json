@@ -33,6 +33,9 @@
     },
     "popup-layer": ".k-popup-layer",
     "popup-layer-field": ".k-popup-layer:has(> .k-select-field)",
+    "popup-layer-peek": "body:has(.k-peek) .k-popup-layer",
+    "peek-side": ".k-peek[data-place=\"side\"]",
+    "peek-center": ".k-peek[data-place=\"center\"]",
     "dialog": ".k-dialog",
     "dialog-title": ".k-dialog-title",
     "state-empty": ".k-state[data-state=\"empty\"]",
@@ -329,6 +332,10 @@
     "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]"
   },
   "component_exempt": [
+    {
+      "part": "peek-head",
+      "reason": "チケットの窓の頭の下の線の値だけの部品（K-1410・features/F4/ticket-peek の ticket-peek.css）。.k-peek-head の border-bottom が var(--k-c-peek-head-border) で読む。D5 が比べる性質 border を持つ規則は無く（線は下だけ）、比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
     {
       "part": "f9s-swatch-ring",
       "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。選んだ色の見本の輪郭とその離しを、.k-f9s-swatch:has(input:checked) の outline・outline-offset が var(--k-c-f9s-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"

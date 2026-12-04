@@ -39,6 +39,8 @@
   --k-primary-soft: #EEF3FD;
   --k-primary-line: #C7D7F5;
   --k-overlay-shadow: #131B274D;
+  --k-peek-scrim: #131B2766;
+  --k-peek-scrim-side: #131B271F;
   --k-syn-keyword: #22345C;
   --k-syn-string: #186F69;
   --k-syn-number: #7E570D;
@@ -245,6 +247,11 @@
   --k-c-popup-layer-z: 70;
   --k-c-popup-layer-max-width: calc(100vw - 2 * var(--k-s-lg));
   --k-c-popup-layer-field-z: 82;
+  --k-c-popup-layer-peek-z: 83;
+  --k-c-peek-side-width: 672px;
+  --k-c-peek-center-max-width: 960px;
+  --k-c-peek-center-radius: var(--k-r-lg);
+  --k-c-peek-head-border: 1px solid var(--k-line);
   --k-c-dialog-bg: var(--k-card);
   --k-c-dialog-radius: var(--k-r-lg);
   --k-c-dialog-shadow: 0 0 0 1px var(--k-line), 0 24px 60px var(--k-overlay-shadow);
@@ -1269,6 +1276,8 @@
     --k-primary-soft: #1B2638;
     --k-primary-line: #34476B;
     --k-overlay-shadow: #00000000;
+    --k-peek-scrim: #0F141CB3;
+    --k-peek-scrim-side: #0F141C73;
     --k-syn-keyword: #9DB5E8;
     --k-syn-string: #6CC4BC;
     --k-syn-number: #E0B25A;
@@ -1341,6 +1350,8 @@
   --k-primary-soft: #1B2638;
   --k-primary-line: #34476B;
   --k-overlay-shadow: #00000000;
+  --k-peek-scrim: #0F141CB3;
+  --k-peek-scrim-side: #0F141C73;
   --k-syn-keyword: #9DB5E8;
   --k-syn-string: #6CC4BC;
   --k-syn-number: #E0B25A;
@@ -1411,6 +1422,8 @@
   --color-k-primary-soft: var(--k-primary-soft);
   --color-k-primary-line: var(--k-primary-line);
   --color-k-overlay-shadow: var(--k-overlay-shadow);
+  --color-k-peek-scrim: var(--k-peek-scrim);
+  --color-k-peek-scrim-side: var(--k-peek-scrim-side);
   --color-k-syn-keyword: var(--k-syn-keyword);
   --color-k-syn-string: var(--k-syn-string);
   --color-k-syn-number: var(--k-syn-number);
