@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { kList } from "../_lib/kselect";
+import { expectDisabled } from "../_lib/hydrated";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = (p: string) => readFileSync(join(WEB, p), "utf8");
@@ -157,7 +158,7 @@ test("K1435-UI-006 押せない欄：「節目」の引き金はネイティブ�
 }) => {
   await open(page);
   const b = box(page, "節目");
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   expect(await b.evaluate((e) => e.hasAttribute("disabled"))).toBe(true);
   await expect(b).toContainText("12 月の締め");
   await b.click({ force: true });

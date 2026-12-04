@@ -19,6 +19,7 @@ import {
 } from "./milestone-list-mock";
 import { mockPriorities } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -109,7 +110,7 @@ test("K1495-UI-003 URL に milestone_id を付けて直に開く：最初の一�
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
   await expect.poll(() => queryOf(m.listCalls[0]!)["milestone_id"]).toBe(MS_DEC);
   await expect.poll(() => k.reads).toBe(1);
-  await expect(ms(page)).toBeDisabled();
+  await expectDisabled(ms(page));
   await expect(ms(page)).toContainText("指定あり");
   release();
   await expect(ms(page)).toBeEnabled();
@@ -131,7 +132,7 @@ test("K1495-UI-005 マスタの口が 503：答えが届いた後も、節目の
   const { m, k } = await setup(page, `${ALL}&milestone_id=${MS_JAN}`, { fail: 503 });
   await afterAnswer(page, k);
   await expectArrived(page, (u) => u.searchParams.get("milestone_id") === MS_JAN);
-  await expect(ms(page)).toBeDisabled();
+  await expectDisabled(ms(page));
   await expect(ms(page)).toContainText("指定あり");
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
   await expect.poll(() => m.listCalls.every((q) => q.get("milestone_id") === MS_JAN)).toBe(true);
@@ -142,7 +143,7 @@ test("K1495-UI-006 節目が 0 件の会社：答え（0 件）が届いた後�
 }) => {
   const { k } = await setup(page, ALL, { rows: [] });
   await afterAnswer(page, k);
-  await expect(ms(page)).toBeDisabled();
+  await expectDisabled(ms(page));
   await expect(ms(page)).toContainText("すべて");
   await ms(page).click({ force: true });
   await expect(kList(page)).toBeHidden();

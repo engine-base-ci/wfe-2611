@@ -27,6 +27,7 @@ import {
   type FieldApi,
 } from "./items-mock";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const CORE = ["状態", "担当者", "優先度", "節目", "開始日", "期限", "予定時間", "実績時間", "親"];
 const CUSTOM = MASTER_ALL.map((f) => f.name);
@@ -272,7 +273,7 @@ test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限�
   // v1.0.4 K-1442：節目は共通の選ぶ欄 KSelect の押せない形（引き金はネイティブの disabled・焦点が来ないので Enter は押せない）
   for (const n of ["節目"]) {
     const c = pairOf(page, n).getByRole("combobox", { name: n, exact: true });
-    await expect(c).toBeDisabled();
+    await expectDisabled(c);
     await c.click({ force: true });
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);

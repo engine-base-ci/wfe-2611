@@ -7,6 +7,7 @@
 //   口は網の手前で差し替える（tests/k/notion-detail-mock.ts・K-1454）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { SCOPE_KR, mockNotion, openNotion, overflowX, props, toastOf } from "./notion-detail-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const TITLE2 = "子のチケットが 2 件あります。どう移しますか？";
 const combo = (page: Page) => props(page).getByRole("combobox", { name: "グループ", exact: true });
@@ -31,7 +32,7 @@ test("K1501-UI-001 子 2 件のチケットで経理を選ぶ：小窓「子の�
   await expect(dialog(page).getByRole("group", { name: "移し方", exact: true })).toBeVisible();
   await expect(both(page)).not.toBeChecked();
   await expect(only(page)).not.toBeChecked();
-  await expect(move(page)).toBeDisabled();
+  await expectDisabled(move(page));
   await expect(cancel(page)).toBeFocused();
   expect(m.patches).toEqual([]);
 });
@@ -78,7 +79,7 @@ test("K1501-UI-004 「やめる」と Esc：どちらも口は呼ばず、小窓
   // 開き直すと、前に選んだ「子も一緒に移す」は残らず、どちらも選ばれていない形から始まる
   await expect(both(page)).not.toBeChecked();
   await expect(only(page)).not.toBeChecked();
-  await expect(move(page)).toBeDisabled();
+  await expectDisabled(move(page));
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
   await expect(combo(page)).toContainText("営業（EG）");
@@ -151,7 +152,7 @@ test("K1501-UI-007 答えを待つ間：「移す」を押した後は「移す�
   await both(page).check();
   await move(page).click();
   await expect.poll(() => m.patches.length).toBe(1);
-  await expect(cancel(page)).toBeDisabled();
+  await expectDisabled(cancel(page));
   await move(page).click({ force: true });
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeVisible();

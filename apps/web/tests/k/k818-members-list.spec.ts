@@ -365,7 +365,7 @@ test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んで�
   const release = mk.hold("role");
   await roleBtn(page, "営業", "鈴木 一郎").click();
   await pickRole(page, /マネージャー/);
-  await expect(roleBtn(page, "営業", "鈴木 一郎")).toBeDisabled(); // v1.0.4 K-1428：選ぶ欄は答えを待つ間 disabled
+  await expectDisabled(roleBtn(page, "営業", "鈴木 一郎")); // v1.0.4 K-1428：選ぶ欄は答えを待つ間 disabled
   await roleBtn(page, "営業", "鈴木 一郎").click({ force: true });
   release();
   await expect(toast(page)).toBeVisible();

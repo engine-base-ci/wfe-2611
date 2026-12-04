@@ -11,6 +11,7 @@ import { KIND_QA, ME, SALES, STAGE_DOING, STAGE_DONE, SUZUKI, TASK, mockMine, qu
 import { WIDTHS, item, open, overflowX, rowsOf } from "./list-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const ALL = "/tickets?view=all";
 const last = (m: { listCalls: URLSearchParams[] }) =>
@@ -195,7 +196,7 @@ test("K1446-UI-009 優先度のマスタが読めない（503）：優先度の�
   p.script("list", { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } });
   await open(page, `${ALL}&priority=low`);
   await expect(rowsOf(page)).toHaveCount(3);
-  await expect(field(page, "優先度")).toBeDisabled();
+  await expectDisabled(field(page, "優先度"));
   await expect.poll(() => last(m)["priority"]).toBe("low");
   await expectArrived(page, (u) => u.searchParams.get("priority") === "low");
 });
@@ -206,7 +207,7 @@ test("K1446-UI-010 分類と節目は押せない形（ネイティブの disabl
   const { m } = await setup(page);
   const calls = m.listCalls.length;
   for (const name of ["分類", "節目"]) {
-    await expect(field(page, name), name).toBeDisabled();
+    await expectDisabled(field(page, name), name);
     await field(page, name).click({ force: true });
     await expect(kList(page), name).toBeHidden();
   }
@@ -393,7 +394,7 @@ test("K1446-UI-020 人の名前が読めない（members が 503）：担当者�
   );
   await open(page, `${ALL}&assignee_ids=${SUZUKI}`);
   await expect(rowsOf(page)).toHaveCount(3);
-  await expect(field(page, "担当者")).toBeDisabled();
+  await expectDisabled(field(page, "担当者"));
   await expect(field(page, "担当者")).toContainText("指定あり");
   await expect.poll(() => last(m)["assignee_ids"]).toBe(SUZUKI);
   await expect(mineBtn(page)).toBeEnabled();

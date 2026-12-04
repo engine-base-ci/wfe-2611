@@ -22,6 +22,7 @@ import {
   ticketPart,
   titleBox,
 } from "./notion-detail-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const box = (page: Page) => titleBox(page).getByRole("textbox", { name: "題名", exact: true });
 const note = (page: Page) => page.locator(".k-ntitle-err");
@@ -440,7 +441,7 @@ test("K1458-UI-024 グループを選んで答え待ち：答えが来るまで�
   await combo(page, "グループ").click();
   await option(page, "経理（KR）").click();
   await expect.poll(() => m.patches.length).toBe(1);
-  await expect(combo(page, "グループ")).toBeDisabled();
+  await expectDisabled(combo(page, "グループ"));
   open();
   await expect(combo(page, "グループ")).toBeEnabled();
   await expect(combo(page, "グループ")).toContainText("経理（KR）");

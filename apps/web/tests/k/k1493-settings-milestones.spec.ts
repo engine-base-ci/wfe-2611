@@ -10,6 +10,7 @@ import { expectArrived } from "../_lib/arrive";
 import { WS_WIDTHS, matchWs } from "./f9-ws-match";
 import { M_DEC, M_HOSHU, M_NENDO, milestonesTaka, mockMilestones, type MileA, type MMock } from "./milestones-mock";
 import { err, mockSettings, msg } from "./settings-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ol[aria-label="節目"]';
@@ -417,7 +418,7 @@ test("K1493-UI-014 使っている節目を、節目を外して消す：「節�
   await delBtn(page, "12 月の締め").click();
   const d = page.locator(DLG);
   await d.getByRole("radio", { name: "節目を外す（節目なしにする）", exact: true }).check();
-  await expect(d.getByRole("combobox", { name: "移す先の節目" })).toBeDisabled();
+  await expectDisabled(d.getByRole("combobox", { name: "移す先の節目" }));
   await d.getByRole("button", { name: "14 件の節目を外して消す", exact: true }).click();
   await expect.poll(() => mk.count("remove")).toBe(1);
   await expect.poll(() => mk.last("remove")).toMatchObject({ id: M_DEC, moveTo: null, clear: "true" });
@@ -425,7 +426,7 @@ test("K1493-UI-014 使っている節目を、節目を外して消す：「節�
   await open(page, [milestonesTaka()[0]!]);
   await delBtn(page, "12 月の締め").click();
   const d2 = page.locator(DLG);
-  await expect(d2.getByRole("radio", { name: "別の節目に移す", exact: true })).toBeDisabled();
+  await expectDisabled(d2.getByRole("radio", { name: "別の節目に移す", exact: true }));
   await expect(d2.getByRole("radio", { name: "節目を外す（節目なしにする）", exact: true })).toBeChecked();
   await expect(d2.getByRole("button", { name: "14 件の節目を外して消す", exact: true })).toBeVisible();
 });
