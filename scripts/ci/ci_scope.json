@@ -8247,8 +8247,7 @@
     "apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx",
     "apps/web/features/F9/settings/settings-tabs.ts",
     "apps/web/features/F9/settings/views.tsx",
-    "apps/web/features/F9/settings/tab-panels.tsx",
-    "apps/web/features/F9/settings/grip-props.ts"
+    "apps/web/features/F9/settings/tab-panels.tsx"
    ],
    "tests": [
     "apps/web/tests/k/k1493-settings-milestones.spec.ts",
@@ -8874,7 +8873,8 @@
   "apps/web/tests/k/k1487-person-tone-people.spec.ts": "自分の設定（F10 account）・招く画面（F10 invite）・運営（components/k/ops-shell.tsx・F12 ops）の .ts・.tsx・.css を読み、人の丸に id を渡して personTone で塗る所を確かめる（K-1487）",
   "apps/api/test/features/contract/k144.d/K-1491.ts": "葉の hooks のファイルを F3/leaf-hooks.ts の動的 import で読む。読む物と使う試験は data_links で結ぶ・K-1491",
   "apps/api/test/features/F7/overview-milestones.test.ts": "口の hooks のファイル（apps/api/src/hooks/scope-overview.ts）を最初の要求の前に動的 import で読む（data_links で結ぶ・K-1497）",
-  "apps/api/test/features/F4/ticket-scope-children.test.ts": "口 updateTicket の hooks のファイル apps/api/src/hooks/ticket-update.ts（K-387）と組の断りの言葉 apps/api/src/features/F4/ticket-kind-scope/errors.ts を試験の本体で動的 import で読む。packages/contracts/src/schemas.ts・05_flow/screen_api.d/K-387.py・07_qa/test-specs/errors.json を readFileSync で読む（K1499-API-013）・K-1499"
+  "apps/api/test/features/F4/ticket-scope-children.test.ts": "口 updateTicket の hooks のファイル apps/api/src/hooks/ticket-update.ts（K-387）と組の断りの言葉 apps/api/src/features/F4/ticket-kind-scope/errors.ts を試験の本体で動的 import で読む。packages/contracts/src/schemas.ts・05_flow/screen_api.d/K-387.py・07_qa/test-specs/errors.json を readFileSync で読む（K1499-API-013）・K-1499",
+  "scripts/ci/k1502_stage_cut_sync_test.py": "git で切る段の枝 c/v1.0.4 と木を比べる（消した物・md 4 枚の blob）。使い捨ての git の木を作る。G65 が毎回流す・K-1502・段 v1.0.4 の締めのための物で次の版の段の初めに外す"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
