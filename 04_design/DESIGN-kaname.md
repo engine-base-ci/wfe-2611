@@ -348,6 +348,24 @@ components:
     gap: "12px"
   dialog-select:        # 小窓の中の選ぶ欄の高さ（StReturnModal「どこを直すか」35）
     height: "35px"
+  # 共通の選ぶ欄 KSelect（K-1435・components/k/kselect.tsx・kselect.css・下絵 answer=0101138836de・D-128.191）
+  kselect:              # 作る面の形の引き金の高さの下限（小窓の中の選ぶ欄 dialog-select と同じ 35）。札の入った形は 上下の余白 4＋札 26＋縁 2 で 36 に伸びる（下絵の写し create-1440）
+    height: "35px"
+  kselect-bar:          # 帯の形・表の行の形の引き金の高さの下限（lg＋sm）。札の入った形は 36（下絵の写し list-filter-1440）
+    height: "32px"
+  kselect-popup:        # 開いた一覧の箱
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.xs}"
+  kselect-popup-size:   # 一覧の箱の幅の下限（min-width・xl×5）と高さの上限（max-height・xl×7）
+    width: "240px"
+    height: "336px"
+  kselect-item:         # 一覧の行（札 26 の上下に 8）
+    height: "42px"
+    padding: "0 {spacing.sm}"
+    rounded: "{rounded.md}"
+  kselect-foot:         # 一覧の下の足の線
+    borderTop: "1px solid {colors.line-soft}"
   search-focus:         # 探す欄の型（components/k/search-field・段 9）：焦点が中に入ったら枠全体（虫眼鏡ごと）に紺の輪 2px（入力だけに輪を付けない・代表の直し 2026-11-20）
     border: "2px solid {colors.primary}"
   dialog-textarea:      # 小窓の中の複数行の欄の高さ（StReturnModal「理由」64）

@@ -90,6 +90,11 @@
     "dialog-check": ".k-choice[data-size=\"sm\"]",
     "dialog-stack": ".k-dialog-stack",
     "dialog-select": ".k-dialog-stack select.k-input",
+    "kselect": ".k-kselect-trigger",
+    "kselect-bar": ".k-kselect-trigger[data-size=\"bar\"]",
+    "kselect-popup": ".k-kselect-popup",
+    "kselect-item": ".k-kselect-item",
+    "kselect-foot": ".k-kselect-foot",
     "dialog-textarea": ".k-dialog-stack textarea.k-input",
     "field-required": ".k-field-required",
     "page-head-button": ".k-page-head .k-btn:not([data-size=\"sm\"])",
@@ -672,6 +677,10 @@
     {
       "part": "f9s-pill",
       "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。札の行の高さ 1.8 を .k-f9s-pill が var(--k-c-f9s-pill-lh) で読む。値は行の高さ（line-height）だけで、D5 が比べる性質に無い（比べた値 0 個のまま緑にしない・K218-DS-025）"
+    },
+    {
+      "part": "kselect-popup-size",
+      "reason": "共通の選ぶ欄 KSelect の一覧の箱（K-1435・components/k/kselect.css の .k-kselect-popup）。幅の下限と高さの上限だけ・min-width と max-height で当てる（D5 は width・height を比べるので外す）"
     }
   ],
   "max_type_sizes": 10,
