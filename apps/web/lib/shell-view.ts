@@ -60,8 +60,17 @@ function isView(v: unknown, id: string): v is ShellView {
   );
 }
 
-/** 前に読んだ字と物（置き場の字が替わらない間は同じ物を返す：useSyncExternalStore の getSnapshot にそのまま渡すため） */
-let last: { raw: string; view: ShellView } | null = null;
+/** 前に読んだ字と物を鍵ごとに持つ（置き場の字が替わらない間は同じ物を返す：useSyncExternalStore の getSnapshot にそのまま渡すため）。
+ *  利用者の外枠（kaname.shell-view）と運営の外枠（kaname.shell-view-ops・K-1409）が同じ仕組みを使う */
+const lastByKey = new Map<string, { raw: string; view: unknown }>();
+function remembered<T>(key: string, raw: string): T | undefined {
+  const hit = lastByKey.get(key);
+  return hit?.raw === raw ? (hit.view as T) : undefined;
+}
+function remember<T>(key: string, raw: string, view: T): T {
+  lastByKey.set(key, { raw, view });
+  return view;
+}
 
 /** この PC に残した表示の値を読む。無い・壊れた（消す）・形が違う・指す id と値の id が違う → null */
 export function readShellView(): ShellView | null {
@@ -73,7 +82,8 @@ export function readShellView(): ShellView | null {
     const raw = s.getItem(valueKey(id));
     if (raw === null) return null;
     const both = `${id}\n${raw}`;
-    if (last?.raw === both) return last.view;
+    const hit = remembered<ShellView>(SHELL_VIEW_KEY, both);
+    if (hit) return hit;
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
@@ -82,8 +92,7 @@ export function readShellView(): ShellView | null {
       return null;
     }
     if (!isView(parsed, id)) return null;
-    last = { raw: both, view: parsed };
-    return parsed;
+    return remember(SHELL_VIEW_KEY, both, parsed);
   } catch {
     return null;
   }
@@ -112,9 +121,9 @@ export function writeShellView(answer: ShellViewSource, asked: string | null, no
   }
 }
 
-/** kaname.shell-view で始まる鍵を全部消す */
+/** kaname.shell-view で始まる鍵を全部消す（運営の鍵 kaname.shell-view-ops も入る） */
 export function clearShellView(): void {
-  last = null;
+  lastByKey.clear();
   const s = store();
   if (!s) return;
   try {
@@ -124,6 +133,71 @@ export function clearShellView(): void {
       if (k?.startsWith(SHELL_VIEW_KEY)) keys.push(k);
     }
     for (const k of keys) s.removeItem(k);
+  } catch {
+    /* 読めない置き場には値も無い */
+  }
+}
+
+// ── 運営の外枠（K-1409・D-144.9）。運営のメニューの項目は役で替わらない（OPS_NAV の決まった 6 つ）ので、
+//   置くのは「この PC のこの印で運営の外枠の口が通った」ことだけ（member_id）。数・caps・ほかの欄は置かない（答えを待つ）。
+//   鍵は kaname.shell-view で始まる名前にして、clearShellView（setToken が印を替えるとき）で一緒に消える
+
+export const OPS_VIEW_KEY = "kaname.shell-view-ops";
+
+export interface OpsView {
+  v: 1;
+  member_id: string;
+}
+
+const isOpsView = (v: unknown): v is OpsView =>
+  isObj(v) && v["v"] === VERSION && typeof v["member_id"] === "string" && v["member_id"] !== "";
+
+/** この PC に残した運営の印を読む。無い・壊れた（消す）・v が 1 でない・member_id が字でない → null */
+export function readOpsView(): OpsView | null {
+  const s = store();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(OPS_VIEW_KEY);
+    if (raw === null) return null;
+    const hit = remembered<OpsView>(OPS_VIEW_KEY, raw);
+    if (hit) return hit;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      s.removeItem(OPS_VIEW_KEY);
+      return null;
+    }
+    if (!isOpsView(parsed)) return null;
+    return remember(OPS_VIEW_KEY, raw, { v: VERSION, member_id: parsed.member_id });
+  } catch {
+    return null;
+  }
+}
+
+/** 運営の外枠の答えの data から member_id だけを置く。読み始めの印（asked）と書く時の印（now）が同じで null でないときだけ */
+export function writeOpsView(data: unknown, asked: string | null, now: string | null): void {
+  if (!asked || asked !== now) return;
+  const operator = isObj(data) ? data["operator"] : undefined;
+  const memberId = isObj(operator) ? operator["member_id"] : undefined;
+  if (typeof memberId !== "string" || memberId === "") return;
+  const s = store();
+  if (!s) return;
+  const view: OpsView = { v: VERSION, member_id: memberId };
+  try {
+    s.setItem(OPS_VIEW_KEY, JSON.stringify(view));
+  } catch {
+    /* 置けない置き場：次の開き方は答えを待つ（棒） */
+  }
+}
+
+/** 運営の鍵だけを消す（利用者の鍵 kaname.shell-view は残す） */
+export function clearOpsView(): void {
+  lastByKey.delete(OPS_VIEW_KEY);
+  const s = store();
+  if (!s) return;
+  try {
+    s.removeItem(OPS_VIEW_KEY);
   } catch {
     /* 読めない置き場には値も無い */
   }
