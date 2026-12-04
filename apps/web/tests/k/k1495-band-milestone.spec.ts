@@ -133,8 +133,8 @@ test("K1495-UI-005 マスタの口が 503：答えが届いた後も、節目の
   await expectArrived(page, (u) => u.searchParams.get("milestone_id") === MS_JAN);
   await expect(ms(page)).toBeDisabled();
   await expect(ms(page)).toContainText("指定あり");
-  expect(m.listCalls.length).toBeGreaterThan(0);
-  expect(m.listCalls.map((q) => q.get("milestone_id"))).toEqual(m.listCalls.map(() => MS_JAN));
+  await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
+  await expect.poll(() => m.listCalls.every((q) => q.get("milestone_id") === MS_JAN)).toBe(true);
 });
 
 test("K1495-UI-006 節目が 0 件の会社：答え（0 件）が届いた後も、節目の欄は押せない形で「すべて」・押しても一覧が開かない", async ({
@@ -232,7 +232,7 @@ test("K1495-UI-013 保存した見方：グループの一覧で節目を絞っ�
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect.poll(() => bodies.length).toBe(1);
-  expect(bodies[0]).toMatchObject({
+  await expect.poll(() => bodies[0]).toMatchObject({
     name: "12 月の締めの分",
     scope_id: SALES,
     filters: { v: 1, view: "all", params: { milestone_id: MS_DEC } },
