@@ -1,0 +1,1 @@
+python3 scripts/ci/k1336_logo_sites_test.py
