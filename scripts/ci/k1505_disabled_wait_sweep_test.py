@@ -18,66 +18,65 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-K = "apps/web/tests/k"
 RAW = re.compile(r"\.toBeDisabled\(")
 HELPER_IMPORT = re.compile(r'import\s*\{([^}]*)\}\s*from\s*"\.\./_lib/hydrated";')
 
 # ファイル → {直した後の呼び: 数}（前の expect(<的>[, <説明>]).toBeDisabled() の数と同じ）
 CALLS: dict[str, dict[str, int]] = {
-    "k1404-page-frame-loading": {
+    "apps/web/tests/k/k1404-page-frame-loading.spec.ts": {
         "expectDisabled(invite)": 1,
         'expectDisabled(page.getByRole("button", { name: "＋ グループ", exact: true }))': 1,
         'expectDisabled(page.getByRole("button", { name: "並びを替える", exact: true }))': 1,
     },
-    "k1426-settings-priorities": {"expectDisabled(box)": 1},
-    "k1427-priority-pick": {
+    "apps/web/tests/k/k1426-settings-priorities.spec.ts": {"expectDisabled(box)": 1},
+    "apps/web/tests/k/k1427-priority-pick.spec.ts": {
         "expectDisabled(pick(page))": 2,
         'expectDisabled(page.getByRole("combobox", { name: "優先度" }))': 1,
     },
-    "k1435-kselect": {"expectDisabled(b)": 1},
-    "k1441-select": {"expectDisabled(b)": 1},
-    "k1442-create-selects": {
+    "apps/web/tests/k/k1435-kselect.spec.ts": {"expectDisabled(b)": 1},
+    "apps/web/tests/k/k1441-select.spec.ts": {"expectDisabled(b)": 1},
+    "apps/web/tests/k/k1442-create-selects.spec.ts": {
         'expectDisabled(pick(page, "状態"))': 1,
         'expectDisabled(pick(page, "節目"))': 1,
     },
-    "k1446-filter-bar": {
+    "apps/web/tests/k/k1446-filter-bar.spec.ts": {
         'expectDisabled(field(page, "優先度"))': 1,
         "expectDisabled(field(page, name), name)": 1,
         'expectDisabled(field(page, "担当者"))': 1,
     },
-    "k1455-prop-edit": {
+    "apps/web/tests/k/k1455-prop-edit.spec.ts": {
         "expectDisabled(stageBox(page))": 1,
         "expectDisabled(go)": 1,
         "expectDisabled(box)": 2,
     },
-    "k1458-title-kind-group": {'expectDisabled(combo(page, "グループ"))': 1},
-    "k1493-settings-milestones": {
+    "apps/web/tests/k/k1458-title-kind-group.spec.ts": {'expectDisabled(combo(page, "グループ"))': 1},
+    "apps/web/tests/k/k1493-settings-milestones.spec.ts": {
         'expectDisabled(d.getByRole("combobox", { name: "移す先の節目" }))': 1,
         'expectDisabled(d2.getByRole("radio", { name: "別の節目に移す", exact: true }))': 1,
     },
-    "k1495-band-milestone": {"expectDisabled(ms(page))": 3},
-    "k1501-move-children": {
+    "apps/web/tests/k/k1495-band-milestone.spec.ts": {"expectDisabled(ms(page))": 3},
+    "apps/web/tests/k/k1501-move-children.spec.ts": {
         "expectDisabled(move(page))": 2,
         "expectDisabled(cancel(page))": 1,
     },
-    "k252-ticket-list-all": {
+    "apps/web/tests/k/k252-ticket-list-all.spec.ts": {
         'expectHydratedDisabled(box.getByRole("combobox", { name: t, exact: true }), t)': 1,
     },
-    "k395-progress": {"expectDisabled(stageBtn(page))": 1},
-    "k478-filter": {"expectDisabled(it, t)": 1},
-    "k569-items": {"expectDisabled(c)": 1},
-    "k818-members-list": {'expectDisabled(roleBtn(page, "営業", "鈴木 一郎"))': 1},
+    "apps/web/tests/k/k395-progress.spec.ts": {"expectDisabled(stageBtn(page))": 1},
+    "apps/web/tests/k/k478-filter.spec.ts": {"expectDisabled(it, t)": 1},
+    "apps/web/tests/k/k569-items.spec.ts": {"expectDisabled(c)": 1},
+    "apps/web/tests/k/k818-members-list.spec.ts": {'expectDisabled(roleBtn(page, "営業", "鈴木 一郎"))': 1},
 }
 
 # DW2：(ファイル, 手伝いの関数の頭, 読む式)
 WAITS = [
     (
-        "k1404-page-frame-loading",
+        "apps/web/tests/k/k1404-page-frame-loading.spec.ts",
         "const membersShape = async (page: Page) =>",
         'inviteDisabled: await page.getByRole("button", { name: "＋ 招く", exact: true }).isDisabled(),',
     ),
     (
-        "k587-doc-editor-format",
+        "apps/web/tests/k/k587-doc-editor-format.spec.ts",
         "async function slashOff(page: Page, name: string) {",
         'const off = (await item.isDisabled()) || (await item.getAttribute("aria-disabled")) === "true";',
     ),
@@ -85,9 +84,9 @@ WAITS = [
 
 # 取り込む名前（ファイル → 道具から取り込む名前の集まり）
 IMPORTS: dict[str, set[str]] = {f: {"expectDisabled"} for f in CALLS}
-IMPORTS["k1404-page-frame-loading"] = {"expectDisabled", "hydrated"}
-IMPORTS["k252-ticket-list-all"] = {"expectDisabled as expectHydratedDisabled"}
-IMPORTS["k587-doc-editor-format"] = {"hydrated"}
+IMPORTS["apps/web/tests/k/k1404-page-frame-loading.spec.ts"] = {"expectDisabled", "hydrated"}
+IMPORTS["apps/web/tests/k/k252-ticket-list-all.spec.ts"] = {"expectDisabled as expectHydratedDisabled"}
+IMPORTS["apps/web/tests/k/k587-doc-editor-format.spec.ts"] = {"hydrated"}
 
 
 def calls_red(text: str, want: dict[str, int]) -> list[str]:
@@ -114,8 +113,8 @@ def imported(text: str) -> set[str]:
     return out
 
 
-def read(name: str) -> str:
-    return (ROOT / K / f"{name}.spec.ts").read_text(encoding="utf-8")
+def read(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
 
 
 class K1505DisabledWaitSweep(unittest.TestCase):
