@@ -35,6 +35,7 @@ import { DetailMeta, DetailTitle, StagePill } from "./detail-head";
 import { DetailPanel } from "./detail-panel";
 import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./detail-slots";
 import { SCOPES_KEY, readScopes, type ScopeRow } from "./ticket-shell";
+import { TitleEdit } from "./title-edit";
 import { ShellFrame } from "./shell-host";
 import { usePanelTab } from "@/features/F6/scope";
 import {
@@ -231,6 +232,19 @@ function DetailView({
     onRun: runs.follow,
   };
   const bandProps = { id, d, runs, st, bands, onTicket, onChanged: changed };
+  // 題名はその場で直す（K-1458・書けるのは can.actual が真の人）。頁は h1・窓は h2
+  const canWrite = (d.can as { actual?: boolean } | null | undefined)?.actual === true;
+  const title = (
+    <TitleEdit
+      ticketId={id}
+      title={t.title}
+      canEdit={canWrite}
+      reload={reload}
+      level={side ? 2 : 1}
+      id={titleId}
+      {...(side ? { className: "k-list-detail-title" } : {})}
+    />
+  );
   return (
     <F6.DetailScope ticket={st}>
       <F8.DetailScope ticket={st}>
@@ -257,12 +271,11 @@ function DetailView({
                   }
                 />
                 {side ? (
-                  <h2 id={titleId} className="k-list-detail-title" title={t.title}>
-                    {t.title}
-                  </h2>
+                  title
                 ) : (
                   <DetailTitle
                     title={t.title}
+                    heading={title}
                     me={myName}
                     slot={st}
                     acts={

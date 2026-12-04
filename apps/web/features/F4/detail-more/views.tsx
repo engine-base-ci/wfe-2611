@@ -3,6 +3,7 @@
 //   代表に聞くことのおすすめ：使えるのは「複製する」と「版と差分を見る」だけ。ほかの項目（ほかのグループへ移す・種別を変える・ひな形にする・
 //   リンクをコピー・実行の記録を見る・消す）は隠さず、押せない形（薄く・まだ使えません）で出す（キャンバス UiDisabled）。
 //   ⌘D・⌘L のキーの字は、動かないので出さない。
+//   K-1458（D-128.205 ⑤）：「ほかのグループへ移す」「種別を変える」は属性の「グループ」「種別」の選ぶ欄へ移したので、ここから外した。
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
 import "./more.css";
 
@@ -18,8 +19,6 @@ interface Item {
 /** 項目の並び（キャンバスの順）。"—" は区切り線 */
 const ITEMS: readonly (Item | "—")[] = [
   { key: "duplicate", label: "複製する", usable: true },
-  { key: "move", label: "ほかのグループへ移す" },
-  { key: "kind", label: "種別を変える", sub: "タスク → 依頼 など" },
   { key: "template", label: "ひな形にする", sub: "この本文の形を次から使う" },
   "—",
   { key: "link", label: "リンクをコピー" },
