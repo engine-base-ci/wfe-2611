@@ -3080,6 +3080,17 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/ticket_priorities",
+   "implementation_path": "apps/api/src/routes/ticket_priorities.ts::listTicketPriorities",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/ticket_stages",
    "implementation_path": "apps/api/src/routes/ticket_stages.ts::listTicketStages",
    "screen_ids_referencing": [
