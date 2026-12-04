@@ -38,6 +38,7 @@ import { SCOPES_KEY, readScopes, type ScopeRow } from "./ticket-shell";
 import { ShellFrame } from "./shell-host";
 import { usePanelTab } from "@/features/F6/scope";
 import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
+import type { PriorityChoice } from "@/features/F4/items/field-values";
 import {
   OPEN_AI_TAB_EVENT,
   TicketBandCopyProvider,
@@ -150,6 +151,7 @@ function DetailBody({
       me={name}
       scopesSettled={!scopes.isPending}
       scopes={scopes.isSuccess ? scopes.data.rows : null}
+      priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
       reload={load}
       onTicket={setD}
     />
@@ -164,6 +166,7 @@ function DetailView({
   me: myName,
   scopes,
   scopesSettled,
+  priorities,
   reload,
   onTicket,
 }: {
@@ -175,6 +178,8 @@ function DetailView({
   scopes: ScopeRow[] | null;
   /** グループの答え（失敗も含む）が届いたか。届く前の空のグループでパネルを描いてから描き替えない */
   scopesSettled: boolean;
+  /** 会社の優先度の段（右のパネルの顔・読めていなければ null・K-1427） */
+  priorities: readonly PriorityChoice[] | null;
   reload: () => Promise<void>;
   onTicket: (d: Detail) => void;
 }) {
@@ -301,7 +306,7 @@ function DetailView({
               <DetailPanel
                 ticketId={id}
                 ticket={t}
-                priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
+                priorities={priorities}
                 assignee={d.assignee?.display_name ?? null}
                 approver={d.approval?.approver_name ?? null}
                 scopes={scopes}
