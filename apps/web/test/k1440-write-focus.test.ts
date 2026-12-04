@@ -64,6 +64,35 @@ function neutral(prop: string, value: string): boolean {
     return /var\(--k-line(-strong)?\)/.test(v) && !/primary|focus|ring|chip-on/.test(v);
   return true;
 }
+/** 字を打たない input の型（押す物か見えない物）。画面の試験 k1440-write-focus.spec.ts の WRITE が外す型と同じ */
+const PRESS_INPUT_TYPES = [
+  "checkbox",
+  "radio",
+  "hidden",
+  "range",
+  "color",
+  "file",
+  "button",
+  "submit",
+  "reset",
+  "image",
+];
+/** 選び方を一番外の「,」だけで分ける（:is(…, …)・:not(…) の中の「,」では分けない） */
+function topLevel(sel: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of sel) {
+    if (ch === "(") depth += 1;
+    if (ch === ")") depth -= 1;
+    if (ch === "," && depth === 0) {
+      out.push(cur.trim());
+      cur = "";
+    } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
 const decls = (body: string): [string, string][] =>
   body
     .split(";")
@@ -90,7 +119,7 @@ describe("K-1440 書く欄の焦点", () => {
     expect(n, "書く欄の焦点の規則を 1 つも見ていない").toBeGreaterThanOrEqual(3);
   });
 
-  it('K1440-CS-002 components/k/k.css：押す物の輪 .k-root :focus-visible（outline 2px solid var(--k-primary)）は残り、字を打つ欄（input の四角・丸を除く物・textarea・contenteditable）の :focus-visible の輪を 0 にする規則が在る。その規則の選び方は四角（checkbox）と丸（radio）を外す（:not で checkbox と radio を外す）。項目名を濃くする .k-field:focus-within の規則が --k-on-surface を読む。焦点の .k-input の縁を --k-line-strong に保つ規則は、選び方のどれもが :not([data-invalid]) と :not([aria-invalid="true"]) を持つ（誤りの赤い縁を焦点とポインタで消さない）', () => {
+  it('K1440-CS-002 components/k/k.css：押す物の輪 .k-root :focus-visible（outline 2px solid var(--k-primary)）は残り、字を打つ欄（input の四角・丸を除く物・textarea・contenteditable）の :focus-visible の輪を 0 にする規則が在る。その規則の選び方は四角（checkbox）・丸（radio）と、字を打たない input の型（color・range・file・hidden・button・submit・reset・image）を :not で外す。.k-input の焦点で輪を 0 にする選び方は選ぶ欄（select）を外す（:not(select) か input・textarea に絞る）。項目名を濃くする .k-field:focus-within の規則が --k-on-surface を読む。焦点の .k-input の縁を --k-line-strong に保つ規則は、選び方のどれもが :not([data-invalid]) と :not([aria-invalid="true"]) を持つ（誤りの赤い縁を焦点とポインタで消さない）', () => {
     const k = all.filter((r) => r.file === "apps/web/components/k/k.css");
     const ring = k.find((r) => r.sel === ".k-root :focus-visible");
     expect(ring?.body.replace(/\s+/g, " ")).toMatch(/outline: 2px solid var\(--k-primary\)/);
@@ -104,7 +133,26 @@ describe("K-1440 書く欄の焦点", () => {
       const sel = r.sel.replace(/\s+/g, "");
       const excludes = /:not\([^)]*checkbox/.test(sel) && /:not\([^)]*radio/.test(sel);
       expect(excludes, `四角・丸の輪まで消す（:not で checkbox と radio を外していない）：${r.sel}`).toBe(true);
+      // 字を打たない input の型（色の選び方・つまみ・ファイル・ボタンの型ほか）は押す物：画面の試験の WRITE と同じ型を :not で外す
+      for (const t of PRESS_INPUT_TYPES)
+        expect(
+          new RegExp(`:not\\(\\[type=["']?${t}["']?\\]\\)`).test(sel),
+          `字を打たない input（type="${t}"）の輪まで消す（:not([type="${t}"]) が無い）：${r.sel}`,
+        ).toBe(true);
     }
+    // .k-input の焦点で輪を 0 にする選び方は、選ぶ欄（select.k-input）を外す（選ぶ欄は押す物・キーボードで来たら輪）
+    const inputOff = k.filter(
+      (r) => /\.k-input/.test(r.sel) && /:focus/.test(r.sel) && /outline:\s*(0|none)/.test(r.body),
+    );
+    for (const r of inputOff)
+      for (const one of topLevel(r.sel).map((x) => x.replace(/\s+/g, "")))
+        if (/\.k-input/.test(one) && /:focus/.test(one))
+          expect(
+            /\.k-input:not\(select\)/.test(one) ||
+              /(^|[\s>(,]|\.k-root)(input|textarea)\.k-input/.test(one) ||
+              /:is\(input,textarea\)\.k-input/.test(one),
+            `選ぶ欄（select.k-input）の輪まで消す（:not(select) か input・textarea に絞っていない）：${one}`,
+          ).toBe(true);
     const keep = k.filter((r) => /\.k-input/.test(r.sel) && /:focus/.test(r.sel) && /border-color/.test(r.body));
     expect(keep.length, "焦点の .k-input の縁の規則が無い").toBeGreaterThan(0);
     for (const r of keep)

@@ -3,7 +3,7 @@
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 // 行 004・005・008・013・025 は決める人の答え（answer=05455cb71c77・D-128.205）の形。020 は with_children を送らない「このチケットだけ移す」の形（answer=391710f74fb2・D-128.214。子も一緒に移すのは K-1499）。
 //
-// 試験が決める口の形（口と欄ごとの処理の表は K-387。この葉が組 ticketKindScope を表の末尾＝K-1456 の題名の組の後ろに足す）:
+// 試験が決める口の形（口と欄ごとの処理の表は K-387。この葉が組 ticketKindScope を表の会社の項目の値の組 ticketFieldsFields（K-564）の前に足す（並びは [progress, sort, kindScope, fields, estimate, due, title]））:
 //   updateTicket  PATCH /api/v1/tickets/:id   body：kind_id（uuid）・scope_id（uuid）のどちらかか両方
 //     200 { data: { ticket: { id, number, updated_at, kind_id?, scope_id? }, changed, message_id: null } }（送った欄の列だけ ticket に載る）
 //     404 E-PAGE-001（チケット・種別・移す先のグループが無い・別の会社・消した・見えない）／403 FORBIDDEN（書けない・移す先が書けない）
@@ -368,6 +368,7 @@ describe("K-1457 種別とグループの組（updateTicket・本物の DB）", 
         const text = await r.text();
         expect(r.status, `${key} ${JSON.stringify(bad)}`).toBe(422);
         expect(text, `${key} ${JSON.stringify(bad)}`).toContain(key);
+        expect((JSON.parse(text) as Json)["code"], `${key} ${JSON.stringify(bad)}`).toBe("VALIDATION_ERROR");
       }
     const now = await cols(t.id);
     expect(now.kind_id).toBe(w.kindId);

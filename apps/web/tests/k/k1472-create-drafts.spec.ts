@@ -197,7 +197,7 @@ test("K1472-UI-009 ［消す］の二度押し：確かめの［消す］を続�
   await expect.poll(() => discards(m).length).toBe(1);
 });
 
-test("K1472-UI-010 いま開いている下書きを消す：下書きから開いた面で、その下書きを［消す］→ 欄の中身はそのまま。その後に直して「下書きのまま閉じる」と、消した id でなく新しい id で残す（消した下書きが生き返らない）", async ({
+test("K1472-UI-010 いま開いている下書きを消す：下書きから開いた面で、その下書きを［消す］→ 欄の中身はそのまま。その後に直して「下書きのまま閉じる」と、消した id でなく新しい id で残す（消した下書きが生き返らない）。閉じた道に draft は残らず（/tickets）、左のメニューの［チケットを作る］は空の作る面（/tickets?new=1・題名が空・「下書き 2」＝新しい id の 1 件と D2）", async ({
   page,
 }) => {
   const m = await mockCreate(page, { drafts: ROWS.map((d) => ({ ...d })) });
@@ -215,6 +215,14 @@ test("K1472-UI-010 いま開いている下書きを消す：下書きから開�
   await expectArrived(page, /\/tickets$/);
   await expect.poll(() => String(m.draftSaves.filter((b) => !b["discard"]).at(-1)?.["draft_id"])).toMatch(UUID);
   expect(m.draftSaves.filter((b) => !b["discard"]).map((b) => b["draft_id"])).not.toContain(D1);
+  await page
+    .getByRole("navigation", { name: "メニュー", exact: true })
+    .getByRole("button", { name: "チケットを作る" })
+    .click();
+  await expectArrived(page, /\/tickets\?new=1$/);
+  await loaded(page);
+  await expect(titleBox(page)).toHaveValue("");
+  await expect(draftsBtn(page)).toHaveText("下書き 2");
 });
 
 test("K1472-UI-011 一覧の口が読めない（500）：頭は「下書き」（数なし・押せる）。押すと小窓に「下書きを読み込めませんでした」と［もう一度］。［もう一度］で読めたら行が出て頭は「下書き 2」", async ({

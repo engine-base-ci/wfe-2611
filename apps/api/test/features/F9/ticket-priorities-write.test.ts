@@ -11,6 +11,8 @@
 //   消す：既定の段（key mid）は消せない。使っているチケットが在る段は move_to が要り、チケット（消したチケットも）を移してから消す。
 //     移した消していないチケットに 1 枚ずつやり取りの変更の 1 行（「優先度を 低 → 中 に変えた（「低」を消したため）」・changes に名前と key）。
 //     移す先が理由の必須の段なら、理由が空のチケットに「「低」を消したため移した」を入れる。移す先が必須でなければ理由は空にする。受け箱の知らせは出さない
+//     移したチケット（消したチケットも）は updated_by を操作した人に替え、更新時刻も替える。
+//   足す・直す（名前を変えるとき）・並べるは会社の消していない段の行を全部 for update で取ってから確かめる（同時でも 8 を超えない・同じ名前は 409）
 //   断る：形の誤り 422／無い・見えない 404 E-PAGE-001／同じ名前 409 E-PRI-001／9 段目 409 E-PRI-002／既定の段を消す 409 E-PRI-003／
 //         並びが今と合わない 409 E-PRI-004／使っていて移す先が無い 409 E-PRI-005（detail.ticket_count）／移す先が使えない 409 E-PRI-006／
 //         既定の段（中）を理由の必須にする 409 E-PRI-007（理由なしで作る道〔先方の依頼から作る・複製〕が既定の中を使うため）／
@@ -139,7 +141,7 @@ describe("優先度を足す", () => {
       expect((await create(w, { ...ok, name: `色 ${color_key}`, color_key })).status).toBe(201);
     }
   });
-  it("K1423-API-004 同じ名前は 409 E-PRI-001（既定の 高・中・低 も・欄なし）・消した名前は使い回せる・別の会社の同じ名前は混ざらない", async () => {
+  it("K1423-API-004 同じ名前は 409 E-PRI-001（既定の 高・中・低 も・欄なし）・消した名前は使い回せる・別の会社の同じ名前は混ざらない（自分の会社で先に作った名前を別の会社でも作れる）", async () => {
     const w = await fresh();
     for (const name of ["高", "中", "低"]) {
       const r = await create(w, { ...ok, name });
@@ -150,8 +152,10 @@ describe("優先度を足す", () => {
     }
     expect((await del(w, await idOf(w, "low"))).status).toBe(200);
     expect((await create(w, { ...ok, name: "低" })).status).toBe(201);
-    expect((await create(B, { ...ok, name: "最優先" })).status).toBe(201);
-    expect((await create(B, { ...ok, name: "最優先" })).status).toBe(409);
+    const other = await fresh();
+    expect((await create(w, { ...ok, name: "最優先" })).status).toBe(201);
+    expect((await create(other, { ...ok, name: "最優先" })).status).toBe(201);
+    expect((await create(other, { ...ok, name: "最優先" })).status).toBe(409);
   });
   it("K1423-API-005 段は 8 まで：9 段目は 409 E-PRI-002・足されない・消した段は数えない", async () => {
     const w = await fresh();
@@ -315,22 +319,38 @@ describe("優先度を消す", () => {
     expect(await prioOf(a)).toEqual({ priority: "high", priority_reason: "「低」を消したため移した" });
     expect(await prioOf(c)).toEqual({ priority: "high", priority_reason: "前からの理由" });
   });
-  it("K1423-API-015 移したチケットのやり取り：消していないチケットに 1 枚 1 行（kind change・「優先度を 低 → 中 に変えた（「低」を消したため）」・changes に from 低・to 中・from_key low・to_key mid）・消したチケットには書かない・受け箱の知らせは増えない", async () => {
+  it("K1423-API-015 移したチケットのやり取り：消していないチケットに 1 枚 1 行（kind change・author は操作した人・「優先度を 低 → 中 に変えた（「低」を消したため）」・changes に from 低・to 中・from_key low・to_key mid）・消したチケットには書かない・移したチケット（消したチケットも）の updated_by は操作した人で updated_at は消す前より後・受け箱の知らせは増えない", async () => {
     const w = await fresh();
     const [low, mid] = [await idOf(w, "low"), await idOf(w, "mid")];
     const a = await ticket(w, { priority: "low" });
     const gone = await ticket(w, { priority: "low", deleted: true });
+    const stamp = async () =>
+      (
+        await s.f.admin.query<{ id: string; updated_by: string | null; at: string }>(
+          "select id, updated_by, updated_at::text at from tickets where id = any($1::uuid[]) order by id",
+          [[a, gone]],
+        )
+      ).rows;
+    const before = await stamp();
     const n0 = await s.n("select count(*) n from notifications where tenant_id = $1", [w.tenantId]);
     expect((await del(w, low, mid)).status).toBe(200);
+    expect((await stamp()).map((t) => t.updated_by)).toEqual([w.admin.id, w.admin.id]);
+    expect(
+      await s.n(
+        "select count(*) n from tickets t join unnest($1::uuid[], $2::timestamptz[]) b(id, at) on b.id = t.id where t.updated_at > b.at",
+        [before.map((t) => t.id), before.map((t) => t.at)],
+      ),
+    ).toBe(2);
     const lines = (
-      await s.f.admin.query<{ ticket_id: string; kind: string; body: string; changes: unknown }>(
-        "select ticket_id, kind, body, changes from ticket_messages where tenant_id = $1 and kind = 'change'",
+      await s.f.admin.query<{ ticket_id: string; kind: string; body: string; changes: unknown; author_member_id: string }>(
+        "select ticket_id, kind, body, changes, author_member_id from ticket_messages where tenant_id = $1 and kind = 'change'",
         [w.tenantId],
       )
     ).rows;
     expect(lines.map((l) => l.ticket_id)).toEqual([a]);
     expect(lines[0]!.body).toContain("優先度を 低 → 中 に変えた（「低」を消したため）");
     expect(lines[0]!.changes).toEqual([{ field: "priority", from: "低", to: "中", from_key: "low", to_key: "mid" }]);
+    expect(lines[0]!.author_member_id).toBe(w.admin.id);
     expect(lines.some((l) => l.ticket_id === gone)).toBe(false);
     expect(await s.n("select count(*) n from notifications where tenant_id = $1", [w.tenantId])).toBe(n0);
   });
@@ -410,18 +430,22 @@ describe("守りと失敗", () => {
     expect(rows.every((r) => r.actor_member_id === w.admin.id && r.choke_point_id === "C2")).toBe(true);
     expect(rows[3]!.payload).toMatchObject({ moved: 1, move_to: mid });
   });
-  it("K1423-API-020 失敗（手順 1）：段の行を書く所で DB が落ちる → 503 E-PAGE-003・段も証跡も増えない", async () => {
+  it("K1423-API-020 失敗（手順 1）：段の行を書く所で DB が落ちる → 足す・並べるとも 503 E-PAGE-003・段も証跡も増えない・並びは前のまま", async () => {
     const w = await fresh();
     const a0 = await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]);
+    const before = (await list(w)).map((x) => [x.id, x.position]);
     const fix = await s.breakWrites("ticket_priorities");
     try {
       const r = await create(w, ok);
       expect(r.status).toBe(503);
       expect(await code(r)).toBe("E-PAGE-003");
+      const ro = await order(w, before.map((x) => x[0] as string).reverse());
+      expect(ro.status, "並べる").toBe(503);
+      expect(await code(ro)).toBe("E-PAGE-003");
     } finally {
       await fix();
     }
-    expect((await list(w)).length).toBe(3);
+    expect((await list(w)).map((x) => [x.id, x.position])).toEqual(before);
     expect(await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId])).toBe(a0);
   });
   it("K1423-API-021 失敗（手順 2・3）：チケットを移す所・変更の行を書く所で DB が落ちる → 503 E-PAGE-003・チケットは元の段・段も消えない・変更の行も証跡も増えない", async () => {
@@ -461,6 +485,19 @@ describe("守りと失敗", () => {
         low,
       ]),
     ).toBe(1);
+  });
+  it("K1423-API-023 同時に足す：段が 7 の会社で違う名前を 2 つ同時に足すと 201 と 409 E-PRI-002 が 1 つずつで段は 8・同じ名前を 2 つ同時に足すと 201 と 409 E-PRI-001 が 1 つずつ（503 は無い）・その名前の段は 1 つ", async () => {
+    const w = await fresh();
+    for (let i = 0; i < 4; i += 1) expect((await create(w, { ...ok, name: `段${i}` })).status).toBe(201);
+    const pair = await Promise.all([create(w, { ...ok, name: "同時 1" }), create(w, { ...ok, name: "同時 2" })]);
+    expect(pair.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await code(pair.find((r) => r.status === 409)!)).toBe("E-PRI-002");
+    expect((await list(w)).length).toBe(8);
+    const v = await fresh();
+    const same = await Promise.all([create(v, { ...ok, name: "同じ名前" }), create(v, { ...ok, name: "同じ名前" })]);
+    expect(same.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await code(same.find((r) => r.status === 409)!)).toBe("E-PRI-001");
+    expect((await list(v)).filter((x) => x.name === "同じ名前").length).toBe(1);
   });
   it("K1423-DB-001 関数は edit の権限が無い人には { error: forbidden } で何も書かない・持つ人は書ける", async () => {
     const w = await fresh();

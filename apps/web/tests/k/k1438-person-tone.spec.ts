@@ -109,6 +109,31 @@ test("K1438-UI-001 下絵 people-colors（幅 1440・375）：外枠の自分の
   }
 });
 
+test("K1438-UI-005 下絵の外枠 f9・f10（幅 1440）：見る人の id は PERSON_ID の表（suzu→suzuki・taka→taka）で、外枠の自分の丸は personTone(その id) で塗りは --k-f7-tone。メンバーの頁（f10 mb-list）の同じ人の行の丸と同じ色", async ({
+  page,
+}) => {
+  await guard(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const meOf = async (path: string) => {
+    expect((await page.goto(path))?.status(), path).toBe(200);
+    const m = await look(page.locator(".k-bar .k-me .k-avatar").first());
+    expect(m.bg, `${path} 外枠の塗り`).toBe(m.want);
+    return m;
+  };
+  // 鈴木さんが見る形（f9 は自分の棚・f10 は権限の無い頁）：suzu ではなくメンバーの行の id suzuki の色
+  for (const path of ["/dev/mock/f9/kn-raise-waiting", "/dev/mock/f10/mb-no-access"]) {
+    const m = await meOf(path);
+    expect([m.tone, m.text], path).toEqual([personTone("suzuki"), "鈴"]);
+  }
+  // 高本さんが見るメンバーの頁：外枠の丸と、行の丸（高本・鈴木）が同じ id の色
+  const taka = await meOf("/dev/mock/f10/mb-list");
+  expect(taka.tone).toBe(personTone("taka"));
+  const rowTone = (name: string) =>
+    page.locator(".k-f10m-row").filter({ hasText: name }).first().locator(".k-inv-avatar").getAttribute("data-f7-tone");
+  expect(await rowTone("高本 聖斗")).toBe(taka.tone);
+  expect(await rowTone("鈴木 一郎")).toBe(personTone("suzuki"));
+});
+
 // ---- 本番 ----
 
 test("K1438-UI-002 本番の一覧 /tickets?view=all（幅 1440）：外枠の自分の丸は personTone(getShell の member.id)、担当者が自分の行の丸も同じ色、佐藤の行の丸は personTone(佐藤の id)。担当者の無い行は丸を出さない", async ({
@@ -160,8 +185,6 @@ for (const w of [375, 768, 1440] as const)
     await open(page, "/tickets?view=all", w);
     await expect(rowsOf(page)).toHaveCount(3);
     await expect(page.locator(".k-bar .k-me .k-avatar").first()).toHaveAttribute("data-f7-tone", personTone(ME));
-    const over = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, `幅 ${w} の横の溢れ（px）`).toBe(0);
   });
