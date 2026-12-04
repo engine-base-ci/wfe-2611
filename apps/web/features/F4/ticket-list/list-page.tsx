@@ -15,16 +15,17 @@
 // K-1415：窓（K-1411 の TicketPeekHost）に今の見え方の読み直しを渡す（窓から消した後・元に戻した後に呼ぶ・D-128.187・answer=7089daddfb52）。
 //   一覧の見え方は一覧の読み直し、カレンダー・ガントはその区画の問い合わせ（鍵の頭 f7-calendar・f7-gantt）を読み直す。区画の部品は触らない
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isUuid } from "@kaname/contracts";
 import { ErrorState, Loading, SkelBar } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
+import { FILTER_KEYS } from "@/features/F7/saved/filter-params";
 import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
 import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
 import { ShellFrame } from "../create-ticket/shell-host";
+import { useUrlExtra } from "./filter-band";
 import { ListEmpty } from "./list-empty";
 import { TicketPeekHost } from "../ticket-peek/peek-host";
 import { usePeek, type Peek } from "../ticket-peek/use-peek";
@@ -47,27 +48,6 @@ import "./ticket-list.css";
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
 
-/** 一覧の口にそのまま足す URL の欄（K-472・K-473 の欄の表の名前と sort）。画面の鍵（view・scope・open・new）は入れない */
-const EXTRA_KEYS = [
-  "assignee_id",
-  "stage_id",
-  "kind_id",
-  "client_id",
-  "done",
-  "due_from",
-  "due_to",
-  "start_from",
-  "start_to",
-  "overdue",
-  "fire",
-  "parent",
-  "sort",
-  "fields",
-  "due",
-  "delegated",
-  "approving",
-] as const;
-
 /** 概要・カレンダー・ガント（F7 の区画が描く見え方） */
 type ViewTab = "overview" | "calendar" | "gantt";
 const isViewTab = (v: ListView): v is ViewTab => v === "overview" || v === "calendar" || v === "gantt";
@@ -78,23 +58,6 @@ const VIEW_LABEL: Record<ListView, string> = {
   calendar: "カレンダー",
   gantt: "ガント",
 };
-
-/** URL の問い合わせから絞りの組を読む（値は文字のまま・画面で確かめて捨てない）。替えるときは URL を replaceState で替える */
-function useExtra(): [ListExtra, (next: ListExtra) => void] {
-  const params = useSearchParams();
-  const sig = EXTRA_KEYS.map((k) => `${k}=${params.get(k) ?? ""}`).join("&");
-  const extra = useMemo<ListExtra>(() => {
-    const now = new URLSearchParams(sig);
-    return Object.fromEntries(EXTRA_KEYS.flatMap((k) => (now.get(k) ? [[k, now.get(k)!]] : [])));
-  }, [sig]);
-  const setExtra = useCallback((next: ListExtra) => {
-    const u = new URL(window.location.href);
-    for (const k of EXTRA_KEYS) u.searchParams.delete(k);
-    for (const k of EXTRA_KEYS) if (next[k]) u.searchParams.set(k, next[k]);
-    window.history.replaceState(null, "", `${u.pathname}${u.search}`);
-  }, []);
-  return [extra, setExtra];
-}
 
 /** カレンダー・ガントの区画の問い合わせの鍵の頭（use-calendar-data.ts・use-gantt-data.ts と同じ） */
 const CALENDAR_KEY = ["f7-calendar"] as const;
@@ -152,7 +115,7 @@ function useScope(scope: string | null, enabled: boolean): ScopeState {
   return row ? { state: "ok", row, tone: scopeTone(scopes.data.rows, row.id) } : { state: "bad" };
 }
 
-function ListHead({ view, scope }: { view: ListView; scope: ScopeState }) {
+function ListHead({ view, scope, extra }: { view: ListView; scope: ScopeState; extra: ListExtra }) {
   const group = scope.state === "ok" ? scope.row : null;
   const code = group ? group.ticket_prefix || group.name.slice(0, 1) : "";
   return (
@@ -177,7 +140,7 @@ function ListHead({ view, scope }: { view: ListView; scope: ScopeState }) {
           <span className="k-list-dim">すべてのグループ</span>
         ) : null}
       </div>
-      <ListViews view={view} scope={group ? group.id : null} />
+      <ListViews view={view} scope={group ? group.id : null} extra={extra} />
     </header>
   );
 }
@@ -331,7 +294,7 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const q = query.place === place ? query.q : "";
   const onQuery = useCallback((next: string) => setQuery({ place, q: next }), [place]);
   const scopeId = group.state === "ok" ? group.row.id : null;
-  const [extra, setExtra] = useExtra();
+  const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
   const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
   const data = useTicketList(listView, enabled, { q, scopeId, extra });
@@ -349,7 +312,7 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   return (
     <ShellFrame screen="tickets" crumbs={crumbs} onCreate={onCreate}>
       <div className="k-root k-list-page">
-        <ListHead view={listView} scope={group} />
+        <ListHead view={listView} scope={group} extra={extra} />
         {!ready ? null : group.state === "bad" ? (
           <div className="k-list-body">
             <ErrorState code={PAGE_ERROR.notFound} acts={["/tickets?view=all"]} />

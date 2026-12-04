@@ -90,7 +90,7 @@
 - apps/api/src/features/F12/ops/invoice-template.ts, apps/web/features/F12/ops2/invoice-template-shape.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F12/ops/templates/release.ts, apps/api/src/features/F4/ticket-fields/shape.ts, apps/web/features/F9/settings/fields-shape.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F3/credentials/update.ts, apps/web/features/F3/credentials/add-form.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
-- apps/api/src/features/F4/ticket-list/query.ts, apps/web/features/F4/ticket-list/list-page.tsx, apps/web/features/F7/saved/filter-params.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
+- apps/api/src/features/F4/ticket-list/query.ts, apps/web/features/F7/saved/filter-params.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/auth/artifacts.ts, apps/web/lib/auth/ext.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F1/consent-terms/index.ts, apps/web/features/F1/consent-terms/current-terms.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F12/billing/issuer.ts, apps/api/src/features/F12/ops/invoice-template.ts, apps/web/features/F12/ops2/invoice-template-shape.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
@@ -164,7 +164,6 @@
 
 - apps/web/app/(wizard)/onboard/draft/page.tsx, apps/web/app/(wizard)/onboard/testrun/page.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/components/ai/artifact.tsx, apps/web/components/ai/markdown.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
-- apps/web/features/F4/ticket-list/list-page.tsx, apps/web/features/F7/saved/filter-params.ts — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/features/F1/sign-up/signup-form.tsx, apps/web/features/F2/invite/views.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/features/F1/security/next.ts, apps/web/features/F3/connect-pc/safe-from.ts — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/components/k/ops-shell.tsx, apps/web/components/k/shell.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す

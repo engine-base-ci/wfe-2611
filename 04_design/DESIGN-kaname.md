@@ -1459,20 +1459,17 @@ components:
     padding: "0 10px"
     typography: "{typography.body-sm}"
     height: "26px"
-  list-search-fields:   # 種別〜言葉の格子（間 10）
-    gap: "10px"
-  list-search-field:    # 格子の 1 つ（名前と欄の間 3・12px・灰）
-    textColor: "{colors.on-surface-variant}"
-    typography: "{typography.body-sm}"
-    gap: "3px"
-  list-search-input:    # 格子の欄（白・線・角丸 md・高さ 30・左右 8・12px）
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.on-surface}"
-    border: "1px solid {colors.line-strong}"
-    rounded: "{rounded.md}"
-    padding: "0 {spacing.sm}"
-    typography: "{typography.body-sm}"
-    height: "30px"
+  filter-fields:        # 検索条件の帯の選ぶ欄の格子（縦 8・横 16・K-1446）
+    gap: "8px 16px"
+  filter-fields-column: # 帯の格子の 1 列の最小（240）
+    width: "240px"
+  filter-mine:          # 担当者の右の「自分だけ」（高さ 32・左右 8・線・角丸 field）
+    height: "32px"
+    padding: "0 8px"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+  filter-label-narrow:  # 767 以下の帯の項目名の列（96）
+    width: "96px"
   list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
     width: "32px"
   list-detail-side-title: # 窓（K-1411）の中の詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
