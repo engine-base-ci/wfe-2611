@@ -1238,6 +1238,13 @@ describe("K-62 AI に任せる：記録の要約の大きさ（G-16・D-129.46�
       expect((await k.takeJob(pc)).job_id).toBe(d.job_id);
       await k.finish(pc, d.job_id, { state: "stopped", reason: `実行-${nn(i)} ${"う".repeat(250)}末尾実行-${nn(i)}` });
     }
+    // 12 回の任せると止まりで、引き金 tickets_change_stage が段と任せる印の更新の行を今の時刻で書く（K-1463・answer=dfc2e6da006c）。
+    //   この試験が見るのは書き込みの上限なので、その行を書き込み 25 件より前（1 時間前）に置く（新しい 10 件を更新の行で埋めない）
+    const changed = await k.f.admin.query(
+      "update ticket_messages set created_at = now() - interval '1 hour' where ticket_id = $1 and kind = 'change'",
+      [t],
+    );
+    expect(changed.rowCount, "任せる・止まるたびに段と印の行が残る").toBeGreaterThan(0);
     // 書き込み 25 件（古い順に 1 秒ずつ）。どれも 600 字：頭に印、400 字を越えた所に末尾の印
     for (let i = 1; i <= 25; i++)
       await k.f.admin.query(
