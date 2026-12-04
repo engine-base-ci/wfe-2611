@@ -306,6 +306,7 @@
   --k-c-button-disabled-opacity: 0.55;
   --k-c-input-disabled-opacity: 0.55;
   --k-c-tab-disabled-opacity: 0.55;
+  --k-c-live-stale-opacity: 0.55;
   --k-c-state-empty-bg: var(--k-card);
   --k-c-state-empty-border: 1px dashed var(--k-line-strong);
   --k-c-state-empty-radius: var(--k-r-lg);

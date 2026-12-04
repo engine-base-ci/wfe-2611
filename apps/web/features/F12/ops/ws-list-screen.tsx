@@ -1,11 +1,13 @@
 "use client";
 // 運営のワークスペースの一覧の画面（/ops・K-965）。URL の絞り込みを読み → 外枠の答え（上の数）と一覧の口を読み → 部品に値と押したときの関数を渡す。
-//   絞り込み・探す・並びは URL に持つ（router.push で戻るが効く）。どちらかが読めなければ本文は読めなかった旨（E-PAGE-007）
+//   絞り込み・並びは URL に持つ（router.push で戻るが効く）。どちらかが読めなければ本文は読めなかった旨（E-PAGE-007）
+//   探すは打ちながら（部品 useLiveQuery・K-1398）：URL の q は replaceState で置き換える（戻るを増やさない・頁を読み直さない）。
+//   新しい答えを待つ間は前の答えを薄く出したまま（stale）。0 件の文の字と出し分けは最後に読めた答えの絞り（shownLq）から作る
 //   照合が使えなかった登録の帯と小窓（K-1019）：帯の数は外枠の pwned.unchecked・小窓を開いたときだけ一覧を読む・「確かめた」で 1 行ずつ
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dialog, ErrorState, PageBody, PageHeader } from "@/components/k";
+import { Dialog, ErrorState, LoadingBody, PageBody, PageHeader } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { PwnedError, useAckOpsPwned, useOpsPwned } from "./use-ops-pwned";
 import { pwnedCountOf, pwnedRowView } from "./pwned-shape";
@@ -107,6 +109,16 @@ function PwnedBox({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** 一覧の初めての読み込み（見出しを先に出し、本文は棒・K-1401 の部品） */
+function FirstLoading() {
+  return (
+    <PageBody labelledBy="op-list-title">
+      <PageHeader id="op-list-title" title="ワークスペース" />
+      <LoadingBody />
+    </PageBody>
+  );
+}
+
 function Failed({ onRetry }: { onRetry: () => void }) {
   return (
     <PageBody labelledBy="op-list-title">
@@ -124,6 +136,12 @@ export function WsListScreen() {
   const shell = useOpsShellData();
   const list = useOpsWorkspaces(lq);
   const [pwnedOpen, setPwnedOpen] = useState(false);
+  // 最後に placeholder でない答えを読んだときの絞り（待つ間の 0 件の文は出している答えの字のまま・D-128.216）
+  const [shownLq, setShownLq] = useState(lq);
+  const settled = list.isSuccess && !list.isPlaceholderData;
+  if (settled && shownLq !== lq) setShownLq(lq);
+  const stale = list.isPlaceholderData && list.isFetching;
+  const viewLq = stale ? shownLq : lq;
 
   const go = (next: ListQuery) => router.push(`${HOME}${toSearch(next)}` as Route);
   const relogin = list.data?.kind === "login";
@@ -131,7 +149,8 @@ export function WsListScreen() {
     if (relogin) router.replace(`/ops/login?next=${encodeURIComponent(pathname + window.location.search)}`);
   }, [relogin, router, pathname]);
 
-  if (shell.isPending || list.isPending || relogin) return null;
+  if (shell.isPending || relogin) return null;
+  if (list.isPending) return <FirstLoading />;
   const shellData = shell.data?.kind === "ok" ? shellOfData(shell.data.data) : null;
   const rows = list.data?.kind === "ok" ? rowsOf(list.data.data) : null;
   if (!shellData || !rows) return <Failed onRetry={() => void Promise.all([shell.refetch(), list.refetch()])} />;
@@ -157,17 +176,18 @@ export function WsListScreen() {
         pwned={pwnedCountOf(shell.data?.kind === "ok" ? shell.data.data : null)}
         onPwned={() => setPwnedOpen(true)}
         rows={rows.map((r) => wsRowView(r, now, money))}
-        query={lq.q}
+        query={viewLq.q}
         total={s.total}
         stats={s}
         chips={chips}
         plans={plans}
-        onQuery={(q) => go({ ...lq, q: cleanQ(q) })}
+        onQuery={(q) => window.history.replaceState(null, "", `${HOME}${toSearch({ ...lq, q: cleanQ(q) })}`)}
+        stale={stale}
         sort={TO_WS_SORT[lq.sort]}
         onSort={(v) => go({ ...lq, sort: TO_API_SORT[v] })}
         rowHref={(r) => `${HOME}/tenants/${encodeURIComponent(r.id)}`}
         onClear={() => go({ ...lq, q: "" })}
-        empty={emptyKind(lq)}
+        empty={emptyKind(viewLq)}
         onResetFilter={() => go({ ...lq, view: "all", plan: null })}
       />
       {pwnedOpen ? <PwnedBox onClose={() => setPwnedOpen(false)} /> : null}

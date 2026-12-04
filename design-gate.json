@@ -70,6 +70,7 @@
     "button-disabled": ".k-btn:disabled",
     "input-disabled": ".k-input:disabled",
     "tab-disabled": ".k-tab[data-disabled]",
+    "live-stale": "[data-stale]",
     "field": ".k-field",
     "field-lg": {
       "selector": ".k-field[data-size=\"lg\"]",

@@ -44,3 +44,4 @@ export { MeSub, type MeSubKey } from "./me-sub";
 export { Band, BandCaution, BandLine, NoticeBox, type BandProps, type BandTone } from "./band";
 export { DocTools, DOC_TOOL_ITEMS, type DocToolsProps } from "./doc-tools";
 export { SearchField, type SearchFieldProps } from "./search-field";
+export { useLiveQuery, LIVE_QUERY_WAIT_MS, type LiveQuery } from "./use-live-query";

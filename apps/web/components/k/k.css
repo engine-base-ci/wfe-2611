@@ -1096,3 +1096,7 @@ textarea.k-input {
   font-size: var(--k-c-check-empty-text);
   line-height: var(--k-c-check-empty-lh);
 }
+/* 新しい答えを待つ間の前の並び（K-1398・正本 components.live-stale）。透けだけ（合成だけで動く）。属性 data-stale は部品・画面が付け外す */
+[data-stale] {
+  opacity: var(--k-c-live-stale-opacity);
+}
