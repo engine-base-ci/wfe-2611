@@ -9,6 +9,7 @@
 //   積んだ履歴は残さない：外したとき・dirty が偽に戻ったときに history.back() で取り除き、その popstate は読み捨てる。
 //   外さずに消える（unmount）ときは見張りを外すだけで、積んだ履歴には触らない（移った先の頁から 1 つ戻してしまうため）
 //   効いている物は lib/leave-guard-state に置き、外枠の移りは requestLeave で、門とログイン切れは releaseLeaveGuards で通る
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { activeLeave, setActiveLeave, type LeaveHandle } from "@/lib/leave-guard-state";
@@ -150,7 +151,7 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
     }
     const follow = (a: HTMLAnchorElement, to: URL) => {
       if (a.isConnected) a.click();
-      else router.push(`${to.pathname}${to.search}${to.hash}`);
+      else router.push(`${to.pathname}${to.search}${to.hash}` as Route);
     };
     const onClick = (e: MouseEvent) => {
       const hit = leavingLink(e);
