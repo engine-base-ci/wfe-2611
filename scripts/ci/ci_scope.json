@@ -8028,7 +8028,8 @@
   "apps/web/test/k1395-record-poll.test.ts": "受け持ちの検査（K1395-WA-001）が受け持ちの spec 21 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1395",
   "apps/web/test/k1396-read-now-kit.test.ts": "字の検査（K1396-RK-001・002）が apps/web/test/_lib/wait-class.ts で apps/web/tests の *.spec.ts の全部と、そこから import をたどった apps/web の .ts を readFileSync で字として読み、import の先の閉じた記録・読む関数を返す関数を拾えた spec の数と、受け持ちの 4 本の poll せずに読む所を数える。RK-003 は apps/web の下に一時の置き場（.k1396-）を作って kit と spec を書き、import をたどって当てる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1396",
   "scripts/ci/k1397_due_clock_test.py": "字の検査 scripts/ci/due_clock.py で apps/web/tests の .ts を読み、まだ来ていない日の due_on を時計を止めずに書いた所を数える。G65 が毎回流す・K-1397",
-  "scripts/ci/due_clock.py": "K-1397 の字の検査の道具。apps/web/tests の .ts を読む・K-1397"
+  "scripts/ci/due_clock.py": "K-1397 の字の検査の道具。apps/web/tests の .ts を読む・K-1397",
+  "scripts/ci/k1503_stage_merge_format_test.py": "木の node_modules/.bin の prettier・eslint を 26 本に流す。使い捨ての置き場を作る。G65 が毎回流す・K-1503"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
