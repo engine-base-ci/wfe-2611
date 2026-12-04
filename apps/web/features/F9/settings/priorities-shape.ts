@@ -1,6 +1,7 @@
 // チケットの設定「優先度」の形（K-1426・口は K-1422 の listTicketPriorities と K-1423 の書く口 4 本）：
 //   口の答え → 部品の値（PriorityRow）・保存の差分・名前の確かめ。並べ替えの全部の id は共通の moveRow（stages-shape.ts）。
 //   画面の外の純粋な関数（@/ を読まない・元の値を変えない）
+import type { TicketPrioritySetting } from "@kaname/contracts";
 import { TONE_KEYS, nameProblem, trimName, type ToneKey } from "./kinds-shape";
 
 /** 名前の上限（口 K-1423 と同じ 20 字） */
@@ -16,19 +17,8 @@ export type PriorityDir = "up2" | "up" | "flat" | "down";
 const PRIORITY_TONE_KEYS: readonly string[] = ["danger", ...TONE_KEYS, "neutral"];
 const DIR_KEYS: readonly string[] = ["up2", "up", "flat", "down"];
 
-/** 口の答えの 1 件（契約 TicketPrioritySetting・鍵 9） */
-export interface PriorityAnswer {
-  id: string;
-  key: string;
-  name: string;
-  color_key: string;
-  dir: string;
-  reason_required: boolean;
-  is_default: boolean;
-  position: number;
-  /** 使っているチケットの数（edit の権限の人だけ・無ければ null） */
-  ticket_count: number | null;
-}
+/** 口の答えの 1 件（契約の生成型 TicketPrioritySetting・鍵 9・口 K-1422 と同じ型）。ticket_count は edit の権限の人だけ数・無ければ null */
+export type PriorityAnswer = Required<TicketPrioritySetting>;
 
 export interface PriorityRow {
   id: string;
