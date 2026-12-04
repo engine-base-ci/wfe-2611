@@ -19,7 +19,7 @@
 //     200 { data: { points, from, to, diff }, meta: { limit: 200, truncated } }
 //     diff の各行に生の値 raw_from・raw_to（変更の行に書かれていればそのまま・無ければ null）を通す（戻す葉 K-576 が戻すのに使う）
 //     points = [{ n, at, by: { id, name } | null, by_ai, by_kind, summary }]（鍵はちょうど 6・by_kind は K-1462・新しい順）。n=1 は「作成」、n=k+1 は k 番目の項目の更新の行の後
-//       項目の更新の行 ＝ ticket_messages の kind change のうち、changes に body・test_spec・item_restore（項目を戻したまとめの行・K-576）以外の欄が 1 つでもある行。by が null（機械・AI）は by_ai true
+//       項目の更新の行 ＝ ticket_messages の kind change のうち、changes に body・test_spec・item_restore（項目を戻したまとめの行・K-576）以外の欄が 1 つでもある行。by が null（機械・持ち主の無い AI）は by_ai true。AI の行に持ち主（created_by）が在れば by はその人で by_ai true（K-1462・answer=ca6e30bdb31e）
 //       summary は項目の名前を「・」でつないで「を変えた」（期限・開始日・優先度・担当者・状態・親・会社の項目の名前）
 //     diff = [{ field, name, from, to, raw_from, raw_to, restorable, why }]（from から to までの間の正味の変わり。同じ項目の最初の from と最後の to を比べ、同じなら出さない・最初に現れた順）
 //       restorable は 開始日（start_on）・期限（due_on）・優先度（priority）・予定時間（estimate_minutes・書く組は K-583）・会社が足した項目（field:<id>）だけ true（D-150.52）。戻せない項目の why は固定の文：
