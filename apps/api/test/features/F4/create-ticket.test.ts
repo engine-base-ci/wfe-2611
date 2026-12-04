@@ -372,8 +372,9 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     await createOk(writer, body({ start_on: jst(-30), due_on: jst(2) }));
   });
 
-  it("K60-API-024 入力：優先度「高」で理由が空：422（D-125.33）", async () => {
-    expect(fields(await json(await create(writer, body({ priority: "high" }))))).toContain("priority_reason");
+  it("K60-API-024 入力：優先度「高」で理由が空：409 E-CONF-041（欄なし・D-125.33。v1.0.4 K-1424 から理由が要るかは会社の優先度のマスタで決まる・D-150.34・answer=7089daddfb52）", async () => {
+    const r = await create(writer, body({ priority: "high" }));
+    expectConflict(r.status, await json(r), "E-CONF-041");
     const t = await createOk(writer, body({ priority: "high", priority_reason: "先方の締めが早い" }));
     expect(t["priority"]).toBe("high");
     expect((await createOk(writer))["priority"]).toBe("mid"); // 既定は中

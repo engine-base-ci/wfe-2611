@@ -9,6 +9,8 @@
 //      作る口は保留の理由と条件を受けないので保留も選べない）。選べない段は 409 E-CONF-040（欄なし・何も作らない）
 //   無い・消した・別の会社の段は 404 E-PAGE-001（欄なし・在るかを漏らさない・選べない選び先と同じ）。形の外（uuid でない・null・空の字）は入口の 422（欄 stage_id）
 //   DB の関数 app.ticket_create（20261202125000_ticket_create_stage.sql で作り直す）も同じ決まり（言葉 STAGE_GONE・STAGE_NOT_CREATABLE）
+//   複製で写す子（app.ticket_duplicate_apply を同じ migration で作り直す・決める人の答え answer=7089daddfb52 の F2・answer=2f87b365b4b7 で K-1424 から移した）：
+//     子の段が今は理由の必須で理由が空なら既定の中（mid・理由 null）で写す・必須でない段の子は理由を写さない（複製は止めない）。子の状態は前のまま未着手（todo）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
 import { jstDay } from "../../jst-clock.js";
@@ -138,6 +140,38 @@ describe("作る（createTicket）の状態", () => {
     const src = await madeId(await create(w, { stage_id: doing }));
     expect(await stageOf(await madeId(await create(w, { duplicate_of: src })))).toBe(await s.stageId(w, "todo"));
     expect(await stageOf(await madeId(await create(w, { duplicate_of: src, stage_id: doing })))).toBe(doing);
+  });
+  it("K1488-API-010 複製で子を写す（app.ticket_duplicate_apply）：子の段が後から理由の必須になり子の理由が空なら、その子は既定の中（mid・理由なし）で写す（複製は止めず 201・503 にしない）／子の段が理由の必須でなくなったら子の理由は写さない・元の子は変わらない", async () => {
+    const w = await fresh();
+    const prio = async (id: string) =>
+      (
+        await s.f.admin.query<{ priority: string; priority_reason: string | null }>(
+          "select priority, priority_reason from tickets where id = $1",
+          [id],
+        )
+      ).rows[0]!;
+    const parent = await madeId(await create(w, { title: "親" }));
+    const lowKid = await madeId(await create(w, { title: "低の子", priority: "low", parent_ticket_id: parent }));
+    const highKid = await madeId(
+      await create(w, { title: "高の子", priority: "high", priority_reason: "子の理由", parent_ticket_id: parent }),
+    );
+    await s.f.admin.query(
+      "update ticket_priorities set reason_required = (key = 'low') where tenant_id = $1 and key in ('low', 'high')",
+      [w.tenantId],
+    );
+    const dup = await madeId(await create(w, { duplicate_of: parent, copy: ["children"] }));
+    const kids = (
+      await s.f.admin.query<{ title: string; priority: string; priority_reason: string | null }>(
+        "select title, priority, priority_reason from tickets where parent_ticket_id = $1 and deleted_at is null order by priority",
+        [dup],
+      )
+    ).rows;
+    expect(kids).toEqual([
+      { title: "高の子", priority: "high", priority_reason: null },
+      { title: "低の子", priority: "mid", priority_reason: null },
+    ]);
+    expect(await prio(lowKid)).toEqual({ priority: "low", priority_reason: null });
+    expect(await prio(highKid)).toEqual({ priority: "high", priority_reason: "子の理由" });
   });
 });
 
