@@ -9,17 +9,20 @@ const LONG_MARK_BETWEEN_ALNUM = /([0-9A-Za-z])ー(?=[0-9A-Za-z])/g;
 /** 空白の続き（全角の空白・タブ・改行も） */
 const SPACE_RUN = /\s+/g;
 
+/** そろえの手順（サーバーの app.search_norm の入れ子と同じ順・components/ai/list.tsx の searchNorm と同じ形に写さない） */
+const FOLD_STEPS: readonly ((s: string) => string)[] = [
+  (s) => s.normalize("NFKC"),
+  (s) => s.replace(DASH_KINDS, "-"),
+  (s) => s.replace(LONG_MARK_BETWEEN_ALNUM, "$1-"),
+  (s) => s.replace(SPACE_RUN, " "),
+  (s) => s.toLowerCase(),
+];
+
 /**
  * 探す字をそろえる。サーバーの app.search_norm（0062）と同じ：
  * ① NFKC ② ハイフンの種類を「-」 ③ 英数字にはさまれた長音を「-」 ④ 空白の続きを半角の空白 1 つ ⑤ 小文字。前後の空白は落とさない
  */
-export const foldForSearch = (s: string): string =>
-  s
-    .normalize("NFKC")
-    .replace(DASH_KINDS, "-")
-    .replace(LONG_MARK_BETWEEN_ALNUM, "$1-")
-    .replace(SPACE_RUN, " ")
-    .toLowerCase();
+export const foldForSearch = (s: string): string => FOLD_STEPS.reduce((acc, step) => step(acc), s);
 
 /** そろえた後に空白を全部除く（画面の中で絞るときだけ・「鈴木一郎」でも「鈴木 一郎」に当たる） */
 const squeezed = (s: string): string => foldForSearch(s).replace(SPACE_RUN, "");
