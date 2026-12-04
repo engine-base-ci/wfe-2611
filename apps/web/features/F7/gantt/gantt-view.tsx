@@ -6,6 +6,7 @@
 //   棒の口が落ちたら E-PAGE-007 と「もう一度」。
 //   全部の形の上に、一覧と同じ検索条件の帯（FilterBand・K-1446）を置く。帯の欄は URL（useUrlExtra）、言葉はこの見え方の状態（URL に載せない）。
 //   帯の欄と言葉は棒の読みと期限なしの読みの両方に付く（K-1448・D-128.195）
+//   節目の旗（K-1496）：節目のマスタ（帯と同じ鍵）のうち見えている期間の中の物を、棒の前（上）に期日の順で出す。帯の絞りでは消さない・読めなければ旗 0
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorState, LoadingBody } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
@@ -13,6 +14,7 @@ import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
 import { call } from "@/lib/api/call";
 import { jstToday } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
+import { useTicketMilestones } from "../../F9/settings/use-milestones";
 import { GanttChart, type GanttMove, type GanttRow, type GanttScale } from "./gantt-chart";
 import { HoldHint } from "./hold-hint";
 import { MoveImpactDialog } from "./move-impact-dialog";
@@ -96,6 +98,31 @@ export function rowsOf(items: readonly Row[]): GanttRow[] {
   return out;
 }
 
+/** 旗にする節目（読む口 listTicketMilestones の答えの 1 行のうち使う鍵） */
+export interface FlagSource {
+  id: string;
+  name: string;
+  due_on: string;
+  position: number;
+}
+
+/** 節目 → 旗の行。見えている期間の中（from 以上 to 以下）だけを期日・並び・id の順に。行の id は頭に「ms:」（チケットの id と重ねない） */
+export function flagRowsOf(ms: readonly FlagSource[], range: Range): GanttRow[] {
+  return [...ms]
+    .filter((m) => m.due_on >= range.from && m.due_on <= range.to)
+    .sort(
+      (a, b) => a.due_on.localeCompare(b.due_on) || a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    .map((m) => ({
+      id: `ms:${m.id}`,
+      title: m.name,
+      owner: "",
+      stage: "",
+      kind: "milestone" as const,
+      start: localDate(m.due_on),
+    }));
+}
+
 interface HoldInfo {
   reason: string;
   resume: string;
@@ -127,6 +154,7 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
   const range = useMemo(() => rangeOf(scale, today, offset), [scale, today, offset]);
   const data = useGanttData({ scopeId, range, band: extra, q, enabled: phone === false });
   const moves = useMoveBars({ onMoved: data.reload });
+  const milestones = useTicketMilestones("tickets");
 
   const items = useMemo(() => {
     const got = new Set(data.rows.map((r) => str(r["id"])));
@@ -136,7 +164,11 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
     () => new Map(data.rows.concat([...placed.values()]).map((r) => [str(r["id"]), r])),
     [data.rows, placed],
   );
-  const rows = useMemo(() => rowsOf(items), [items]);
+  const flagSrc = milestones.data;
+  const rows = useMemo(
+    () => [...flagRowsOf((flagSrc ?? []) as readonly FlagSource[], range), ...rowsOf(items)],
+    [flagSrc, range, items],
+  );
   if (data.rows.length > 0 || data.none.rows.length > 0) everHad.current = true;
 
   const parentDue = useCallback(
