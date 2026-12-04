@@ -18,11 +18,12 @@
   color: var(--k-neutral-strong);
 }
 /* 浮く帯（K-1451・BubbleMenu の浮く div そのものに .k-bubble が付く）：置き方は floating-ui が top・left を書く。
-   下絵の置き方（bottom・left）を浮く形に戻し、狭い幅では画面の幅の中で折り返す（部品が width: max-content を書くので幅の上限で折る） */
+   下絵の置き方（bottom・left）を浮く形に戻し、狭い幅では画面の幅の中で折り返す（部品が width: max-content を書くので幅の上限で折る）。
+   幅の上限はほかの浮く箱（メニュー・選ぶ欄）と同じトークン（生の 100vw を書かない・G72 D8） */
 .k-f4d-ed2 .k-bubble {
   bottom: auto;
   left: auto;
-  max-width: calc(100vw - 2 * var(--k-s-sm));
+  max-width: var(--k-c-popup-layer-max-width);
 }
 /* 文字の色の道具の印（下絵 notion-parts.tsx の BubbleBar と同じ DOM）。箱の形は .k-bubble-btn のまま（同じ display を置くだけ） */
 .k-bubble-color {
