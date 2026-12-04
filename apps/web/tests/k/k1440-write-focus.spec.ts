@@ -226,6 +226,48 @@ test("K1440-UI-005 書く欄に Tab で来ても輪は出ない（本番・幅 1
   expect(found, "Tab で題名のほかの字の欄に来なかった").toBe(true);
 });
 
+test("K1440-UI-009 字を打たない欄は押す物（本番の作る画面・幅 1440）：題名の欄の後ろに選ぶ欄（select.k-input・F12 の並べ替え・F10 の招く小窓の役割と同じ形）と色の選び方（input type=color・本文の「ほかの色」と同じ形）を置き、題名から Tab で来ると、どちらも輪（outline solid・2px・--k-primary の色）が出る（字の欄の輪を 0 にする規則に当たらない）", async ({
+  page,
+}) => {
+  // 本番で select.k-input（F12 の並べ替え・本番の /ops だけ）と input[type=color]（本文の色の小窓・頁の外の層）が .k-root の中に描かれる置き場が無いので、
+  // 作る画面（.k-root の中）の題名の欄の後ろに同じ形の欄を置き、k.css の規則が当たるかを測る
+  await openCreatePage(page);
+  await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important}" });
+  const primary = await colorOf(page, "var(--k-primary)");
+  await title(page).evaluate((el) => {
+    const field = el.closest(".k-field");
+    if (!field) throw new Error("題名の .k-field が無い");
+    const box = document.createElement("label");
+    box.className = "k-field";
+    box.dataset.k1440 = "press";
+    box.innerHTML =
+      '<span class="k-label">並び</span><select class="k-input" name="k1440_sort"><option>新しい順</option><option>古い順</option></select>' +
+      '<input type="color" aria-label="k1440 ほかの色" value="#22345c">';
+    field.after(box);
+  });
+  await expect(page.locator('[data-k1440="press"] select')).toBeVisible();
+  await title(page).focus();
+  const seen: Record<string, { style: string; width: string; color: string }> = {};
+  for (let i = 0; i < 6 && Object.keys(seen).length < 2; i++) {
+    await page.keyboard.press("Tab");
+    const a = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || !el.closest('[data-k1440="press"]')) return null;
+      const c = getComputedStyle(el);
+      return {
+        kind: el.tagName === "SELECT" ? "select" : "color",
+        style: c.outlineStyle,
+        width: c.outlineWidth,
+        color: c.outlineColor,
+      };
+    });
+    if (a) seen[a.kind] = { style: a.style, width: a.width, color: a.color };
+  }
+  expect(Object.keys(seen).sort(), "Tab で 選ぶ欄 と 色の選び方 に来なかった").toEqual(["color", "select"]);
+  for (const [kind, o] of Object.entries(seen))
+    expect(o, kind).toEqual({ style: "solid", width: "2px", color: primary });
+});
+
 test("K1440-UI-008 誤りの出ている欄に焦点（本番・幅 1440）：題名が空のまま「作る」を押すと題名の下に「題名を入れてください」が出て、題名の欄に焦点が移る。焦点の間に欄の上にポインタを置いても、縁の色は --k-error のまま（線の色に戻さない）・輪なし", async ({
   page,
 }) => {
