@@ -6,25 +6,14 @@
 //     bad_input の欄は答えの field のまま（with_children は真偽の文）
 import { kanameError } from "@kaname/errors";
 import type { HookReply } from "../../../contract/deps.js";
+// 422 の形（invalid）と正本の文だけの答え（bare）は、先に作った予定時間の組（K-583）の部品を使う（写さない・段の CI の G75）
+import { bare, invalid } from "../ticket-estimate/errors.js";
 
 /** uuid の形でない欄の文 */
 export const UUID_MESSAGE = "uuid で送ってください";
 
 /** 真偽の形でない欄（with_children）の文 */
 export const BOOLEAN_MESSAGE = "true か false で送ってください";
-
-/** 入力の形違い（422・欄ごとの文）。入口（op.ts）と同じ形 */
-export const invalid = (details: { field: string; message: string }[]): HookReply => ({
-  status: 422,
-  body: { error: "validation_failed", code: "VALIDATION_ERROR", details },
-});
-
-/** 正本のエラー（field・details・detail を付けない：在るかを漏らさない） */
-export const bare = (code: string, status: number): HookReply => {
-  const body: Record<string, unknown> = { ...kanameError(code).toJSON() };
-  delete body["detail"];
-  return { status, body };
-};
 
 /** 止める側に倒す（fail-closed・503・E-PAGE-003）。ログには場所と言葉の種類だけ */
 export const down = (where: string, word: string): HookReply => {
