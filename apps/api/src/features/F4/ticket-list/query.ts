@@ -171,9 +171,7 @@ export const FILTERS: readonly FilterDef[] = [
     // K-1429：会社の優先度の key をコンマで 8 つまで・どれか（OR）。在るかは確かめない（無い key は何にも当たらず 0 件・段の在る無しを漏らさない）
     name: "priority",
     parse: (raw) =>
-      PRIORITY_FORM.test(raw)
-        ? { ok: true, value: raw.split(",") }
-        : { ok: false, message: "key をコンマで 8 つまで" },
+      PRIORITY_FORM.test(raw) ? { ok: true, value: raw.split(",") } : { ok: false, message: "key をコンマで 8 つまで" },
     sql: (value, add) => `t.priority = any(${add(value)}::text[])`,
   },
 ];
