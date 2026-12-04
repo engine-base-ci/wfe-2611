@@ -8358,6 +8358,10 @@
    }
   },
   "ticket_messages": {
+   "actor_kind": {
+    "type": "text",
+    "nullable": false
+   },
    "author_member_id": {
     "type": "uuid",
     "nullable": true
