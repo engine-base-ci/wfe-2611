@@ -422,6 +422,8 @@ test("K1455-UI-019 右の窓の中でも期限と優先度を直せる：窓の�
 });
 
 const DOWN = { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } };
+// 読めない間の答えは十分な数を積む（決めは自動で読み直さない＝K-1427 の retry: false で 1 回だが、読み直しが数を超えても既定の 200 が返って欄が押せる形にならないように）
+const DOWNS = Array.from({ length: 10 }, () => DOWN);
 
 test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（503）間：combobox「優先度」は押せない形（disabled）で開かず口 0。顔は K-1427 の詳細の決め（既定の 3 段の key mid は既定の名前「中」と顔・会社が足した key は空で「高・中・低」の字を出さない）。読み中の答えが来れば押せ、開くと 高・中・低", async ({
   page,
@@ -433,7 +435,7 @@ test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（5
     // 優先度の口の差し替えは mockNotion の後に足す（後に足した route が先に当たる・mockDetail の受け皿は知らない道を 404 で取る）
     const m = await mockNotion(page, { t: { ticket: { ...ticketPart().ticket, priority: key } } });
     const mk = await mockPriorities(page);
-    mk.script("list", DOWN, DOWN, DOWN);
+    mk.script("list", ...DOWNS);
     await openNotion(page, 1440);
     const box = combo(page, "優先度");
     await expect(box).toBeDisabled();
@@ -448,9 +450,9 @@ test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（5
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
   // 読み中（答えを止めた間）
-  const open = mk.hold("list");
   await mockNotion(page);
   const mk = await mockPriorities(page);
+  const open = mk.hold("list");
   await openNotion(page, 1440);
   const box = combo(page, "優先度");
   await expect(box).toBeDisabled();
