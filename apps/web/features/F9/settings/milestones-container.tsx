@@ -6,8 +6,9 @@
 //   どれも書いた中身は残し、押し直せる
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, ErrorState, NoticeBox, useNotify } from "@/components/k";
+import { ErrorState, useNotify } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
+import { BandStack, LoadFailedBox, useOneAtATime } from "./container-parts";
 import { failureCode, type SettingsPanelProps } from "./kinds-container";
 import { trimName } from "./kinds-shape";
 import {
@@ -31,7 +32,7 @@ import {
 } from "./milestones-shape";
 import { moveRow } from "./stages-shape";
 import { useUnsaved } from "./unsaved-guard";
-import { useGripOrder } from "./use-grip-order";
+import { gripLive, useGripOrder } from "./use-grip-order";
 import { SCREEN } from "./use-kinds";
 import {
   useCreateMilestone,
@@ -93,7 +94,7 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
   const [editProblems, setEditProblems] = useState<MilestoneProblems>({});
   const [band, setBand] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const saving = useRef(false);
+  const runSave = useOneAtATime(setBusy, setBand);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addDraft, setAddDraft] = useState<MilestoneDraft>(EMPTY);
@@ -108,19 +109,14 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
   const deleting = useRef(false);
 
   const [gripBusy, setGripBusy] = useState(false);
-  const ordering = useRef(false);
+  const runOrder = useOneAtATime(setGripBusy, setBand);
 
   // ---------------------------------------------------------------- 並べ替え
   const runReorder = async (id: string, toIndex: number) => {
     const all = moveRow(ids, ids, id, toIndex);
-    if (!all || ordering.current) return;
-    ordering.current = true;
-    setGripBusy(true);
-    setBand(undefined);
-    const r = await reorder(all);
-    ordering.current = false;
-    setGripBusy(false);
-    if (!r.ok) setBand(failureText(r.err));
+    if (!all) return;
+    const r = await runOrder(() => reorder(all));
+    if (r && !r.ok) setBand(failureText(r.err));
   };
   const grip = useGripOrder({
     ids,
@@ -145,13 +141,10 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
   if (list.isPending || forbidden) return <SettingsLoading />;
   if (list.isError && !list.data) {
     return (
-      <div className="k-f9s-stack">
+      <LoadFailedBox retry={RETRY} onRetry={() => void list.refetch()}>
         <p className="k-f9s-hint">{LOAD_FAILED}</p>
         <ErrorState code={failureCode(list.error.result ?? null)} />
-        <div>
-          <Button onClick={() => void list.refetch()}>{RETRY}</Button>
-        </div>
-      </div>
+      </LoadFailedBox>
     );
   }
 
@@ -170,16 +163,12 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
     setEditProblems({});
   };
   const onSave = async () => {
-    if (saving.current || !edit || !baseRow || !dirty) return;
+    if (!edit || !baseRow || !dirty) return;
     const problems = milestoneProblems(edit.draft);
     if (Object.keys(problems).length > 0) return setEditProblems(problems);
-    saving.current = true;
-    setBusy(true);
-    setBand(undefined);
     const name = trimName(edit.draft.name);
-    const r = await save(edit.id, patch);
-    saving.current = false;
-    setBusy(false);
+    const r = await runSave(() => save(edit.id, patch));
+    if (!r) return;
     if (r.ok) {
       setEdit(null);
       notify(`節目「${name}」を保存しました`);
@@ -297,16 +286,7 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
     },
     onAdd: openAdd,
     full: rows.length >= MILESTONE_LIMIT,
-    grip: {
-      grabbed: grip.grabbed,
-      gripBusy,
-      onGrab: grip.onGrab,
-      onMove: grip.onMove,
-      onDrop: grip.onDrop,
-      onRelease: grip.onRelease,
-      onDragStart: grip.onDragStart,
-      onDropOn: grip.onDropOn,
-    },
+    grip: gripLive(grip, gripBusy),
   };
 
   const shown = (grip.order ?? ids).map((id) => rows.find((r) => r.id === id)).filter((r) => r !== undefined);
@@ -320,14 +300,7 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
   );
   return (
     <>
-      {band ? (
-        <div className="k-f9s-stack">
-          <NoticeBox>{band}</NoticeBox>
-          {panel}
-        </div>
-      ) : (
-        panel
-      )}
+      <BandStack band={band}>{panel}</BandStack>
       <MilestoneAddDialog
         today={today}
         live={{
