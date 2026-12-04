@@ -1,6 +1,7 @@
 // 会社の項目の値の整えと確かめ（K-569・純粋な関数）。値の形は更新の口 K-564・作る口 K-437 と同じ：
 //   文字＝前後の空白を落とした文字／数＝数／日付＝YYYY-MM-DD／1 つ選ぶ＝選択肢の id／複数選ぶ＝選択肢の並びの id の並び／チェック＝真偽
 //   必須のチェックは付いていないと必須を満たさない（D-150.51）。口が最後の砦で、ここは口に届く前に止められる物を止める
+import type { TicketPrioritySetting } from "@kaname/contracts";
 
 /** 項目の種類。money は金額（円の整数・「95,000 円」と出す・代表の答え answer=6280a4739b6e） */
 export type FieldType = "short_text" | "long_text" | "number" | "money" | "date" | "select" | "multi_select" | "check";
@@ -25,15 +26,11 @@ export interface TicketField {
 /** 画面が持つ値（文字の欄は打った字のまま持ち、送るときに整える） */
 export type FieldValue = string | number | boolean | string[] | null;
 
-/** 会社の優先度の段（K-1422 の読む口 listTicketPriorities の 1 行のうち、画面が使う鍵・D-150.62） */
-export interface PriorityChoice {
-  key: string;
-  name: string;
-  color_key: string;
-  dir: string;
-  reason_required: boolean;
-  is_default: boolean;
-}
+/** 会社の優先度の段（K-1422 の読む口 listTicketPriorities の 1 行〔契約の生成型 TicketPrioritySetting〕のうち、画面が使う鍵・D-150.62） */
+export type PriorityChoice = Pick<
+  Required<TicketPrioritySetting>,
+  "key" | "name" | "color_key" | "dir" | "reason_required" | "is_default"
+>;
 
 /** マスタを読み中・読めないときに使う段の key（送らないのと同じ既定の中） */
 export const DEFAULT_PRIORITY = "mid";
