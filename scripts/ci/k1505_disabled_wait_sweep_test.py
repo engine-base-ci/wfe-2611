@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """K-1505：段 v1.0.4 の枝で k1363 の字の検査（scripts/ci/disabled_wait.py）が赤 35 件だった試験のファイルを、
 押せないことを手当て（hydration）の後に読む形に直す。直すのは確かめ方だけで、的（どの物か）・説明の字・期待（押せない）は替えない。
-  CI-001 DW1 の 30 か所：前の `expect(<的>[, <説明>]).toBeDisabled()` が、同じ的・同じ説明の
+  CI-001 DW1 の 32 か所：前の `expect(<的>[, <説明>]).toBeDisabled()` が、同じ的・同じ説明の
          `expectDisabled(<的>[, <説明>])`（k252 は別名 expectHydratedDisabled）として、ファイルごとに決まった数だけ在る。
-         15 本のどれにも直の `.toBeDisabled(` が 0
+         17 本のどれにも直の `.toBeDisabled(` が 0
   CI-002 DW2 の 2 か所：k1404 の membersShape・k587 の slashOff は、読む前に `await hydrated(page)` を待ち、
          読む式（isDisabled・aria-disabled）は前と同じ字のまま
-  CI-003 取り込み：直した 16 本は道具（../_lib/hydrated）から使う名前を取り込む（k252 は別名で 1 行）
+  CI-003 取り込み：直した 18 本は道具（../_lib/hydrated）から使う名前を取り込む（k252 は別名で 1 行）
   CI-004 見分け：前の形（直の toBeDisabled・hydrated の無い slashOff）を使い捨ての置き場に書くと CI-001・CI-002 の見方が赤にする
 段の木で disabled_wait.py が 0 件になることは前からの K1363-DW-001（scripts/ci/k1363_disabled_wait_test.py）が見る。
-800 行を超えた k395-progress.spec.ts・k478-filter.spec.ts の DW1 2 か所は、分ける葉 K-1507 が分けた後のファイルで見る（answer=52b776e169cf）。
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）"""
 from __future__ import annotations
 
@@ -63,6 +62,8 @@ CALLS: dict[str, dict[str, int]] = {
     "apps/web/tests/k/k252-ticket-list-all.spec.ts": {
         'expectHydratedDisabled(box.getByRole("combobox", { name: t, exact: true }), t)': 1,
     },
+    "apps/web/tests/k/k395-progress.spec.ts": {"expectDisabled(stageBtn(page))": 1},
+    "apps/web/tests/k/k478-filter.spec.ts": {"expectDisabled(it, t)": 1},
     "apps/web/tests/k/k569-items.spec.ts": {"expectDisabled(c)": 1},
     "apps/web/tests/k/k818-members-list.spec.ts": {'expectDisabled(roleBtn(page, "営業", "鈴木 一郎"))': 1},
 }
@@ -118,8 +119,8 @@ def read(rel: str) -> str:
 
 class K1505DisabledWaitSweep(unittest.TestCase):
     def test_K1505_CI_001_dw1_same_target_and_message(self) -> None:
-        """K1505-CI-001 DW1 の 30 か所が同じ的・同じ説明の expectDisabled になり、15 本に直の .toBeDisabled( が 0"""
-        self.assertEqual(sum(sum(v.values()) for v in CALLS.values()), 30)
+        """K1505-CI-001 DW1 の 32 か所が同じ的・同じ説明の expectDisabled になり、17 本に直の .toBeDisabled( が 0"""
+        self.assertEqual(sum(sum(v.values()) for v in CALLS.values()), 32)
         reds = {f: r for f in CALLS if (r := calls_red(read(f), CALLS[f]))}
         self.assertEqual(reds, {})
 
@@ -129,7 +130,7 @@ class K1505DisabledWaitSweep(unittest.TestCase):
         self.assertEqual(reds, {})
 
     def test_K1505_CI_003_helper_imported(self) -> None:
-        """K1505-CI-003 直した 16 本は道具 ../_lib/hydrated から使う名前を取り込む"""
+        """K1505-CI-003 直した 18 本は道具 ../_lib/hydrated から使う名前を取り込む"""
         missing = {f: sorted(names - imported(read(f))) for f, names in IMPORTS.items() if names - imported(read(f))}
         self.assertEqual(missing, {})
 
