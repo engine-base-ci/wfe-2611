@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
- "created_at": "2026-11-28",
+ "created_at": "2026-12-04",
  "summary": {
   "screens_count": 73,
   "features_count": 32,
-  "entities_count": 156,
+  "entities_count": 158,
   "uncovered_screens": [],
   "static_screens": [
    {
@@ -3027,7 +3027,8 @@
     "E-065 distributions",
     "E-067 tenant_distributions",
     "E-052 audit_events",
-    "E-106 tickets"
+    "E-106 tickets",
+    "E-159 ticket_milestones"
    ],
    "related_apis": [
     "GET /api/ticket_kinds/template-updates",
@@ -3044,7 +3045,8 @@
     "POST /api/ticket-fields",
     "PATCH /api/ticket-fields/:id",
     "DELETE /api/ticket-fields/:id",
-    "POST /api/ticket-fields/order"
+    "POST /api/ticket-fields/order",
+    "GET /api/ticket_milestones"
    ],
    "access_roles": [
     "R1",
@@ -11139,6 +11141,12 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/ticket-fields/order"
+    },
+    {
+     "act": "A118",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ticket_milestones"
     }
    ]
   },
@@ -13627,6 +13635,22 @@
    ]
   },
   {
+   "entity_id": "E-158",
+   "entity_name": "ticket_priorities",
+   "used_by_screens": [],
+   "used_by_features": []
+  },
+  {
+   "entity_id": "E-159",
+   "entity_name": "ticket_milestones",
+   "used_by_screens": [
+    "masters"
+   ],
+   "used_by_features": [
+    "F-011"
+   ]
+  },
+  {
    "entity_id": "E-112",
    "entity_name": "class_axes",
    "used_by_screens": [],
@@ -15126,7 +15150,8 @@
     "E-151",
     "E-152",
     "E-153",
-    "E-154"
+    "E-154",
+    "E-159"
    ],
    "api_endpoints_draft": [
     "GET /api/conversations",

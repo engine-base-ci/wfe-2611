@@ -5,7 +5,7 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 334,
+  "api": 335,
   "api_built": 292,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
@@ -4790,6 +4790,24 @@
    "status": "作った",
    "owner_tickets": [
     "K-386"
+   ]
+  },
+  {
+   "op": "listTicketMilestones",
+   "method": "GET",
+   "path": "/api/v1/ticket_milestones",
+   "what": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "flows": [
+    "F9"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_milestones"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1458",
+    "K-1490"
    ]
   },
   {
