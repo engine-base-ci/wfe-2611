@@ -4,7 +4,7 @@
 //   丸は「子も一緒に移す」（with）・「このチケットだけ移す」（only）。開くたびにどちらも選ばない形から始め、選ぶまで「移す」は押せない。
 //   「やめる」・Esc は onCancel（答えを待つ間は Confirm が閉じさせない）。送るのは呼び手（kind-group-fields.tsx の GroupField）
 import { useState, type ReactNode } from "react";
-import { Confirm, Radio, RadioGroup } from "@/components/k";
+import { Confirm, Radio, RadioGroup, type ConfirmProps } from "@/components/k";
 
 export type MoveMode = "with" | "only";
 
@@ -18,9 +18,18 @@ export interface MoveChildrenConfirmProps {
   busy: boolean;
   onPick: (mode: MoveMode) => void;
   onCancel: () => void;
+  /** 閉じた後に焦点を戻す所（グループの欄。開く前の焦点は選ぶ欄の項目で、閉じた時には無い） */
+  finalFocus?: ConfirmProps["finalFocus"];
 }
 
-export function MoveChildrenConfirm({ open, count, busy, onPick, onCancel }: MoveChildrenConfirmProps): ReactNode {
+export function MoveChildrenConfirm({
+  open,
+  count,
+  busy,
+  onPick,
+  onCancel,
+  finalFocus,
+}: MoveChildrenConfirmProps): ReactNode {
   const [mode, setMode] = useState<MoveMode | null>(null);
   const [wasOpen, setWasOpen] = useState(open);
   // 開き直したら前に選んだ物を残さない（描く途中で前の値から直す）
@@ -42,6 +51,7 @@ export function MoveChildrenConfirm({ open, count, busy, onPick, onCancel }: Mov
       }}
       busy={busy}
       confirmDisabled={mode === null}
+      {...(finalFocus === undefined ? {} : { finalFocus })}
     >
       <RadioGroup
         legend="移し方"
