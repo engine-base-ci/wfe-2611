@@ -6045,16 +6045,8 @@
    "file": "apps/web/components/ai/settings.tsx",
    "selector": "className",
    "prop": "任意値",
-   "value": "md:text-[14px]",
-   "count": 1,
-   "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
-  },
-  {
-   "file": "apps/web/components/ai/settings.tsx",
-   "selector": "className",
-   "prop": "任意値",
    "value": "text-[12px]",
-   "count": 4,
+   "count": 3,
    "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
   },
   {
@@ -6070,15 +6062,7 @@
    "selector": "className",
    "prop": "任意値",
    "value": "text-[14px]",
-   "count": 4,
-   "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
-  },
-  {
-   "file": "apps/web/components/ai/settings.tsx",
-   "selector": "className",
-   "prop": "任意値",
-   "value": "text-[16px]",
-   "count": 1,
+   "count": 3,
    "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
   },
   {
