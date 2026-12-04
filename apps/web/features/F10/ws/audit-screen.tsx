@@ -3,12 +3,13 @@
 //   all（管理者）＝ワークスペースの管理の頭（WsHead）・第 2 ナビ（WsSub「記録」）・本文（LogPage・札 6 つ）
 //   groups（マネージャー）＝本文だけ（札なし・頭と第 2 ナビなし・パンくずは「記録」だけ）。答えが来るまでは Loading（形を決めない）
 //   閲覧のみ（R4）は口を呼ばずに「この画面を見る権限がありません」。R3 は口を呼び、403 か scope で決まる。続きの 403 も同じ画面に替える
-//   絞りは URL が状態（?kind・q・member・ticket）。札は push（戻るで 1 つ前の絞り）・ことばと 1 人の絞りを外すのは replace。
+//   絞りは URL が状態（?kind・q・member・ticket）。札は push（戻るで 1 つ前の絞り）・1 人の絞りを外すのは replace。
+//   ことばは打ちながら絞り（K-1399）、URL は history.replaceState で置き換える（頁を読み直さない）。新しい答えを待つ間は前の答えを薄く出す
 //   書き出し・消す・直すは作らない（D-154.4・D-154.25）。消した行の「戻す」は押せない形（D-145.9）
 import type { Route } from "next";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Loading, NoAccess, type Crumb } from "@/components/k";
 import { me } from "@/lib/auth/ext";
 import { useMyRoles } from "@/lib/auth/role";
@@ -57,12 +58,18 @@ function Denied() {
   );
 }
 
-/** 絞りを変えて URL に書く（push は戻るで 1 つ前の絞りに戻れる） */
-function useNavigate(): (next: AuditFilters, how: "push" | "replace") => void {
+/** 絞りを変えて URL に書く（push は戻るで 1 つ前の絞りに戻れる・swap は頁を読み直さずに置き換える＝Next の useSearchParams も替わる） */
+function useNavigate(): (next: AuditFilters, how: "push" | "replace" | "swap") => void {
   const router = useRouter();
   const path = usePathname();
-  return (next, how) => router[how](`${path}${searchOf(next)}` as Route, { scroll: false });
+  return (next, how) => {
+    const to = `${path}${searchOf(next)}`;
+    if (how === "swap") window.history.replaceState(null, "", to);
+    else router[how](to as Route, { scroll: false });
+  };
 }
+
+const sameFilters = (a: AuditFilters, b: AuditFilters): boolean => searchOf(a) === searchOf(b);
 
 export function AuditScreen() {
   const params = useSearchParams();
@@ -72,6 +79,9 @@ export function AuditScreen() {
   const q = useAudit(f, roles !== undefined && !blocked);
   const navigate = useNavigate();
   const fetchingMore = useRef(false);
+  // 最後に placeholder でない答えを読んだときの絞り（待つ間の件数の字は、出している前の答えの絞りで決める）
+  const [shownF, setShownF] = useState(f);
+  if (q.data && !q.isPlaceholderData && !sameFilters(shownF, f)) setShownF(f);
 
   if (roles === undefined) return <Frame crumbs={CRUMBS_ONE}>{<Loading />}</Frame>;
   if (blocked || isForbidden(q.error)) return <Denied />;
@@ -93,7 +103,9 @@ export function AuditScreen() {
     });
   };
   const pickTab = (t: LogTab | null) => navigate({ ...f, kind: t }, "push");
-  const search = (text: string) => navigate({ ...f, q: cleanQ(text) }, "replace");
+  const search = (text: string) => navigate({ ...f, q: cleanQ(text) }, "swap");
+  const stale = q.isPlaceholderData && q.isFetching;
+  const labelF = stale ? shownF : f;
   const note =
     f.member !== null || f.ticket !== null
       ? {
@@ -113,7 +125,8 @@ export function AuditScreen() {
       onSearch={search}
       onRetry={() => void q.refetch()}
       {...(manager ? {} : { onTab: pickTab })}
-      {...(isFiltered(f) ? { searchLabel: countText(entries.length, hasMore) } : {})}
+      stale={stale}
+      {...(isFiltered(labelF) ? { searchLabel: countText(entries.length, hasMore) } : {})}
       {...(note ? { filterNote: note } : {})}
       {...(first?.scan_capped ? { emptyHint: SCAN_CAPPED } : {})}
       {...(hasMore || q.isFetchNextPageError
