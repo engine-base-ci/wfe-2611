@@ -445,5 +445,5 @@ test("K1458-UI-024 グループを選んで答え待ち：答えが来るまで�
   open();
   await expect(combo(page, "グループ")).toBeEnabled();
   await expect(combo(page, "グループ")).toContainText("経理（KR）");
-  expect(m.patches).toEqual([{ scope_id: SCOPE_KR }]);
+  await expect.poll(() => m.patches).toEqual([{ scope_id: SCOPE_KR }]);
 });
