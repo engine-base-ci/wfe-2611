@@ -2,7 +2,7 @@
 //   決め：候補の四角と付けた札を、その人の色（D-128.189・components/k/tone.ts の personTone）の人の丸（Avatar）と淡い面（PersonTag）で出す。
 //   候補は固定の格子（列の幅を名前の長さで動かさない）・同じ列の四角の左端がそろう・四角は字の 1 行目の真ん中（design-system §9・1px 以内）。
 //   正の絵：/dev/mock/v104-controls/create-notify（D2 の下絵・写し .ticket-flow/out/v1.0.4/controls/shots/create-notify-1440-light.png・-375-light.png）。
-//   v1.0.4 の下絵の置き場 5 つ（v104-controls・v104-detail・v104-fold・v104-loading・v104-pages）の丸・四角はこの葉が測る（tests/_lib/choice-leaf.ts の MOCK_OWNERS と、notify-picker.tsx の受け持ち・CS-D の決め）。
+//   v1.0.4 の下絵の置き場 7 つ（v104-controls・v104-detail・v104-fold・v104-loading・v104-notion・v104-notion-bands・v104-pages）の丸・四角はこの葉が測る（tests/_lib/choice-leaf.ts の MOCK_OWNERS と、notify-picker.tsx・notion-parts.tsx の受け持ち・CS-D の決めと PM の決め 2026-12-03）。
 //   本番の画面の口は網の手前で差し替える（tests/k/create-mock.ts）。人の一覧の口だけ、下絵と同じ 7 人の答えに替える（後から足した route が先に当たる）。
 //   固定の待ちは使わない。行 ID は 11_tickets/K-1437.md の表。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { existsSync, readFileSync } from "node:fs";
@@ -33,7 +33,16 @@ import { matchMock } from "./stage2-match";
 const ME_LEAF = "K-1437" as const;
 const PICKER = "apps/web/features/F4/create-ticket/notify-picker.tsx";
 /** v1.0.4 の下絵の置き場（この葉が測る） */
-const V104 = ["v104-controls", "v104-detail", "v104-fold", "v104-loading", "v104-pages"] as const;
+const NOTION = "apps/web/features/F4/doc/notion/notion-parts.tsx";
+const V104 = [
+  "v104-controls",
+  "v104-detail",
+  "v104-fold",
+  "v104-loading",
+  "v104-notion",
+  "v104-notion-bands",
+  "v104-pages",
+] as const;
 const people = (page: Page) => page.getByRole("group", { name: "知らせる人の候補" });
 const tags = (page: Page) => page.getByRole("list", { name: "知らせる人" });
 
@@ -197,9 +206,7 @@ for (const w of [375, 768, 1440] as const)
     await boxes.nth(1).check();
     await boxes.nth(3).check();
     await expect(tags(page).getByRole("listitem")).toHaveCount(2);
-    const over = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, `幅 ${w} の横の溢れ（px）`).toBe(0);
   });
 
@@ -280,7 +287,7 @@ for (const w of [375, 1440] as const)
 
 // ---------------------------------------------------------------- 受け持ちの表（tests/_lib/choice-leaf.ts）と字の検査
 
-test("K1437-SRC-001 受け持ちの表：LEAVES に K-1437 が在り、v1.0.4 の下絵の置き場 5 つ（v104-controls・v104-detail・v104-fold・v104-loading・v104-pages）の受け持ちは K-1437 で、どれもフォルダ（page.tsx）が在る。notify-picker.tsx の受け持ちは K-1437（mark f4-notify-picker・数える頁は /dev/mock/v104-controls）で、K-1437 のファイルはこの 1 つ", () => {
+test("K1437-SRC-001 受け持ちの表：LEAVES に K-1437 が在り、v1.0.4 の下絵の置き場 7 つ（v104-controls・v104-detail・v104-fold・v104-loading・v104-notion・v104-notion-bands・v104-pages）の受け持ちは K-1437 で、どれもフォルダ（page.tsx）が在る。K-1437 のファイルは notify-picker.tsx（mark f4-notify-picker・数える頁は /dev/mock/v104-controls）と notion-parts.tsx（mark notion-check・数える頁は /dev/mock/v104-notion）の 2 つ", () => {
   expect(LEAVES).toContain(ME_LEAF);
   for (const flow of V104) {
     expect(MOCK_OWNERS[flow], flow).toBe(ME_LEAF);
@@ -290,14 +297,20 @@ test("K1437-SRC-001 受け持ちの表：LEAVES に K-1437 が在り、v1.0.4 �
     Object.keys(MOCK_OWNERS)
       .filter((f) => f.startsWith("v104-"))
       .sort(),
-    "v104 の置き場はこの 5 つだけ",
+    "v104 の置き場はこの 7 つだけ",
   ).toEqual([...V104].sort());
-  expect(filesOf(ME_LEAF)).toEqual([PICKER]);
+  expect(filesOf(ME_LEAF)).toEqual([NOTION, PICKER].sort());
   const e = CHOICE_FILES[PICKER]!;
   expect(e.leaf).toBe(ME_LEAF);
   expect(markOf(PICKER)).toBe("f4-notify-picker");
   expect(e.pages[0]).toEqual({ kind: "mock", flow: "v104-controls" });
   expect(existsSync(join(ROOT, "apps/web/app/(dev)/dev/mock/v104-controls/page.tsx"))).toBe(true);
+  const n = CHOICE_FILES[NOTION]!;
+  expect(n.leaf).toBe(ME_LEAF);
+  expect(markOf(NOTION)).toBe("notion-check");
+  expect(n.pages[0]).toEqual({ kind: "mock", flow: "v104-notion" });
+  expect(readFileSync(join(ROOT, NOTION), "utf8")).toMatch(/data-choice=["']notion-check["']/);
+  expect(pageReaches({ kind: "mock", flow: "v104-notion" }, NOTION)).toBe(true);
 });
 
 test('K1437-SRC-002 notify-picker.tsx：丸・四角の直書きが 0 か所・共通の部品 Checkbox で描き data-choice="f4-notify-picker" を持つ。人の丸と札は @/components/k の部品（Avatar か Face、PersonTag）を import して使い、色の段（data-f7-tone）と色の名前（teal・indigo など）を自分で書かない。前の札の class k-create-chip を使わない。測る頁 /dev/mock/v104-controls からこのファイルに届く', () => {
@@ -332,7 +345,7 @@ test("K1437-SRC-003 create-ticket.css の .k-create-people は固定の格子：
 });
 
 for (const { page: cp, files, why } of pagesOf(ME_LEAF))
-  test(`K1437-UI-008 ${pageName(cp)}（${why}）：${cp.kind === "mock" ? "索引のリンクの先の全部の状態を" : "頁を"}幅 1440 と 375 で、この葉の印（v104 の置き場 5 つの mark の無い印と、知らせる人の四角）だけを測り、印の縦の真ん中・同じ並びの左端・印と字の間の 1px 超えが 0。数えるファイルの印（data-choice の mark）が幅 1440 で 1 個以上`, async ({
+  test(`K1437-UI-008 ${pageName(cp)}（${why}）：${cp.kind === "mock" ? "索引のリンクの先の全部の状態を" : "頁を"}幅 1440 と 375 で、この葉の印（v104 の置き場 7 つの mark の無い印と、知らせる人の四角・Notion の本文の確認項目の四角）だけを測り、印の縦の真ん中・同じ並びの左端・印と字の間の 1px 超えが 0。数えるファイルの印（data-choice の mark）が幅 1440 で 1 個以上`, async ({
     page,
   }) => {
     test.setTimeout(600_000);
