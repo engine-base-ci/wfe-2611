@@ -9,11 +9,14 @@
 //   本文は文字として出す（HTML やスクリプトを動かさない）。戻る道は外枠の上の帯のいまの場所（チケット › 番号・K-138）
 //   layout="side"（K-252）：一覧の右に開く詳細。題名の行（帯と h1）・右のパネル・パネルを開く／閉じるを描かず、題名は h2。
 //     ログインの確かめと入り直しは一覧の画面が持つ（ここでは移らない）。エラーの見出しも h2（頁の h1 は一覧の 1 つ）
+//     窓（K-1411・K-1415）の中では、窓の頭の置き場（moreAt）へ詳細の頁と同じ「…」（F7.MoreMenuSlot）を createPortal で差し込む。
+//     読み中・失敗・見つからない間は押せない「…」。中身の側に 2 つ目の「…」は出さない
 //   差し込み口（K-380）：段 7（features/F6/detail-slots.tsx）と段 9（features/F8/handover/detail-slots.tsx）が後から中身を足す所。
 //     今はどれも中身をそのまま返すか何も出さない。題名の下の帯の順は detail-slots.ts の BAND_ORDER 1 か所（承認・実行 → 渡し → 保留）
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { isUuid } from "@kaname/contracts";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -25,13 +28,14 @@ import { ACTIVE, useRuns } from "@/features/F5/delegate/use-run";
 import "@/features/F5/delegate/delegate.css";
 import * as F6 from "@/features/F6/detail-slots";
 import * as F8 from "@/features/F8/handover/detail-slots";
+import * as F7 from "@/features/F7/detail-slots";
 import { SpecAddOnly } from "@/features/F4/specs/spec-add-only";
 import { useOpenAddSignal } from "@/features/F4/specs/use-open-add-signal";
 import { BodyBlock, ResultBlocks } from "./detail-body";
 import { watchRun, type RunSeen } from "./run-watch";
 import { CompleteActSlot, DelegateActSlot, LinksEntry, type ActsProps } from "./detail-entry-slots";
 import type { Detail } from "./detail-types";
-import { DetailMeta, DetailTitle, StagePill } from "./detail-head";
+import { DetailMeta, DetailTitle, InertButton, StagePill } from "./detail-head";
 import { DetailPanel } from "./detail-panel";
 import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./detail-slots";
 import { SCOPES_KEY, readScopes, type ScopeRow } from "./ticket-shell";
@@ -65,19 +69,34 @@ export function TicketDetail({ id }: { id: string }) {
 
 export type DetailLayout = "page" | "side";
 
-/** 一覧の右に開く詳細（K-252・D-128.165）。外枠は一覧の画面のもの */
-export function TicketDetailSide({ id }: { id: string }) {
-  return <DetailBody id={id} layout="side" />;
+/** 窓の中の詳細（K-252・K-1411）。外枠は一覧の画面のもの。moreAt は窓の頭の「…」の置き場（K-1415・無ければ差し込まない） */
+export function TicketDetailSide({ id, moreAt = null }: { id: string; moreAt?: HTMLElement | null }) {
+  return <DetailBody id={id} layout="side" moreAt={moreAt} />;
+}
+
+/** 窓の頭の「…」（K-1415）。ticket が無い間（読み中・失敗・見つからない）は押せない形、読めたら詳細の頁と同じ差し込み口 */
+function PeekMore({ at, ticket }: { at: HTMLElement | null; ticket?: SlotTicket }) {
+  if (!at) return null;
+  return createPortal(
+    <F7.MoreMenuSlot {...(ticket ? { ticket } : {})}>
+      <InertButton label="ほかの操作" className="k-detail-more">
+        …
+      </InertButton>
+    </F7.MoreMenuSlot>,
+    at,
+  );
 }
 
 function DetailBody({
   id,
   onNumber,
   layout = "page",
+  moreAt = null,
 }: {
   id: string;
   onNumber?: (n: string) => void;
   layout?: DetailLayout;
+  moreAt?: HTMLElement | null;
 }) {
   const [d, setD] = useState<Detail | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -123,19 +142,28 @@ function DetailBody({
   }, [here, id, load, layout]);
   if (code)
     return (
-      <ErrorState
-        code={code}
-        heading={layout === "side" ? 2 : 1}
-        acts={
-          layout === "side"
-            ? []
-            : code === PAGE_ERROR.sessionExpired
-              ? [`/login?next=${encodeURIComponent(here)}`]
-              : ["/tickets"]
-        }
-      />
+      <>
+        <PeekMore at={moreAt} />
+        <ErrorState
+          code={code}
+          heading={layout === "side" ? 2 : 1}
+          acts={
+            layout === "side"
+              ? []
+              : code === PAGE_ERROR.sessionExpired
+                ? [`/login?next=${encodeURIComponent(here)}`]
+                : ["/tickets"]
+          }
+        />
+      </>
     );
-  if (!d) return <Loading />;
+  if (!d)
+    return (
+      <>
+        <PeekMore at={moreAt} />
+        <Loading />
+      </>
+    );
   // 名前は読めてから AI と話す・AI のタブを出す（読み中・失敗の間も本文は出す・K138-SH-021）
   const name = who.isSuccess ? (who.data.display_name ?? "") : "";
   return (
@@ -149,6 +177,7 @@ function DetailBody({
       scopes={scopes.isSuccess ? scopes.data.rows : null}
       reload={load}
       onTicket={setD}
+      moreAt={moreAt}
     />
   );
 }
@@ -163,6 +192,7 @@ function DetailView({
   scopesSettled,
   reload,
   onTicket,
+  moreAt,
 }: {
   id: string;
   d: Detail;
@@ -174,6 +204,8 @@ function DetailView({
   scopesSettled: boolean;
   reload: () => Promise<void>;
   onTicket: (d: Detail) => void;
+  /** 窓の頭の「…」の置き場（窓の中の横の形だけ） */
+  moreAt: HTMLElement | null;
 }) {
   const [panelOpen, setPanelOpen] = useState(true);
   const openPanel = useCallback(() => setPanelOpen(true), []);
@@ -315,6 +347,7 @@ function DetailView({
               />
             ) : null}
             {side ? <SpecAddOnly ticketId={id} open={addOpen} onOpenChange={setAddOpen} /> : null}
+            {side ? <PeekMore at={moreAt} ticket={st} /> : null}
           </AiTabFrame>
         </TicketBandCopyProvider>
       </F8.DetailScope>
