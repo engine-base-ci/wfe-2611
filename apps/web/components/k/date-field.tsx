@@ -93,7 +93,8 @@ export function DateField(p: DateFieldProps) {
               initialFocus={focusDay}
             >
               <header className="k-datefield-head">
-                <Popover.Title className="k-datefield-title">{p.label}</Popover.Title>
+                {/* 頭の字は Popover.Title にしない：Title は小窓に aria-labelledby を付け、名前「〇〇を選ぶ」（aria-label）を「〇〇」で上書きする */}
+                <span className="k-datefield-title">{p.label}</span>
                 <span className="k-datefield-big">{p.value ? spoken(p.value) : "まだ決めていません"}</span>
               </header>
               <div className="k-datefield-body">
