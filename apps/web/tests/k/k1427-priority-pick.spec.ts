@@ -145,7 +145,7 @@ test.describe("本物の作る画面", () => {
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(2);
     await expect.poll(() => m.creates[1]).toMatchObject({ priority: "p-must", priority_reason: "先方の確認が要る" });
-    // 必須の段で理由を書いてから、必須でない段に替えて作る → 理由は送らない（K-1424 の 422 に当てない）
+    // 必須の段で理由を書いてから、必須でない段に替えて作る → 理由は送らない（K-1424 の 409 E-CONF-042 に当てない）
     await page.goto("/tickets?new=1");
     await loaded(page);
     await fillRequired(page, "替えて作る");
@@ -159,7 +159,7 @@ test.describe("本物の作る画面", () => {
     await expect.poll(() => m.creates[2]).toMatchObject({ priority: "p-top" });
     await expect.poll(() => "priority_reason" in (m.creates[2] ?? {})).toBe(false);
   });
-  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：下書きから開くと（K-1470 の道 ?draft=）作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の 422（欄 priority）は優先度の欄の下に文が出る", async ({
+  test("K1427-UI-009 下書きに残った段が今のマスタに無い（消された段 low）：下書きから開くと（K-1470 の道 ?draft=）作る画面は既定の中で始まり、作る口の体の priority は mid／作る口の断り 404 E-PAGE-001（送った段が消された）と 409 E-CONF-041（理由の必須にされた）は欄なしで赤い箱に番号（K-1424・answer=7089daddfb52 の F1）・優先度の欄の下に文は出ず、書いた題名は残る", async ({
     page,
   }) => {
     const DRAFT = "0193c5a0-0000-7000-8000-00000000d427";
@@ -174,21 +174,25 @@ test.describe("本物の作る画面", () => {
     await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きの題名");
     await expect(page.getByRole("combobox", { name: "優先度" })).toContainText("中");
     await fillRequired(page, "下書きから作る");
-    m.createReplies.push({
-      status: 422,
-      body: {
-        error: "validation_failed",
-        code: "VALIDATION_ERROR",
-        details: [{ field: "priority", message: "優先度は、チケットの設定にある段から選んでください" }],
-      },
-    });
+    // K-1424（answer=7089daddfb52 の F1）：段の在る・理由の要る要らないの断りは 404・409 で、体は {error, code} だけ（欄・details なし）
+    m.createReplies.push(
+      { status: 404, body: { error: "not_found", code: "E-PAGE-001" } },
+      { status: 409, body: { error: "conflict", code: "E-CONF-041" } },
+    );
     await make(page).click();
     await expect.poll(() => m.creates.length).toBe(1);
     await expect.poll(() => m.creates[0]).toMatchObject({ priority: "mid" });
+    // 404 は「選べない選び先」と同じ赤い箱に番号（K442-UI-018 と同じ決まり・E-PAGE-001 は種別・担当者・親・節目と同じ番号で欄を決められない）
+    await expect(page.locator('[data-state="error"][data-code="E-PAGE-001"]')).toBeVisible();
     // K-1460（v1.0.4・R15）：作る画面の項目は属性の並び（section.k-props の .k-prop-row[data-prop]）。K-1454 が当て所を替えた
-    await expect(page.locator('section.k-props .k-prop-row[data-prop="priority"]')).toContainText(
-      "優先度は、チケットの設定にある段から選んでください",
-    );
+    const row = page.locator('section.k-props .k-prop-row[data-prop="priority"]');
+    await expect(row).not.toContainText("見つかりませんでした");
+    await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きから作る");
+    await make(page).click();
+    await expect.poll(() => m.creates.length).toBe(2);
+    // 409 E-CONF-041 も欄なしで赤い箱（画面は古いマスタで理由の欄を出していないことがある）
+    await expect(page.locator('[data-state="error"][data-code="E-CONF-041"]')).toBeVisible();
+    await expect(row).not.toContainText("この優先度にするときは、理由を書いてください");
   });
   test("K1427-UI-007 作った後の詳細の右のパネル「優先度」は、作った段の顔（名前「最優先」・色 plum・二重の上向きの印）", async ({
     page,
