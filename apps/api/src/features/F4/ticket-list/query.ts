@@ -1,6 +1,6 @@
 // チケットの一覧の口（K-92）の問い合わせの確かめと、次の分の鍵（keyset のカーソル）。DB に触らない純粋な関数だけ。
 //   問い合わせ：view（mine／all・既定 mine）・q（100 文字まで）・scope_id（uuid）・limit（1〜100・既定 50）・cursor（この口が出した鍵）。
-//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473）：kind_id・stage_id・assignee_id・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving。
+//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473・K-1429）：kind_id・stage_id・assignee_id・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving・priority。
 //   並びの表（SORTS）と見せる欄（FIELD_KEYS）の値の確かめもここ（sort・fields は where に足さない欄）。K-474 は数の札を足す。
 //   表に無い欄（LIST_FIELDS のうち FILTERS に無い物＝NOT_YET）は「まだ使えない」で 422・E-VAL-018（黙って無視しない・D-128.152）。sort の列名の形は入口（op.ts）が先に確かめる
 //   確かめる順：①まだの欄（422・E-VAL-018）→ ②形の誤り（422・VALIDATION_ERROR）→ ③q の長さ（422・E-VAL-017）→ ④鍵の中身（409・E-LST-001）
@@ -111,6 +111,8 @@ export const DELEGATED_SQL = "(t.assignee_member_id = app.user_id() and t.delega
 /** 自分が承認する決めていないもの（取り下げ・行を消したものは除く）。K-474 の数 approve と同じ集まり */
 export const APPROVING_SQL =
   "exists (select 1 from approvals a where a.ticket_id = t.id and a.tenant_id = t.tenant_id and a.approver_member_id = app.user_id() and a.decision is null and a.withdrawn_at is null and a.deleted_at is null)";
+/** 優先度の絞り込み（K-1429）：key（小文字・数字・-・40 字まで）をコンマで 8 つまで（契約の QUERY_RANGES の pattern と同じ） */
+const PRIORITY_FORM = /^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$/;
 /** 絞り込みの欄の表（where に使う欄と、sort・fields のように値だけ確かめる欄）。付けた欄は全部 AND */
 export const FILTERS: readonly FilterDef[] = [
   uuidFilter("kind_id", "kind_id"),
@@ -165,6 +167,15 @@ export const FILTERS: readonly FilterDef[] = [
   },
   boolFilter("delegated", DELEGATED_SQL),
   boolFilter("approving", APPROVING_SQL),
+  {
+    // K-1429：会社の優先度の key をコンマで 8 つまで・どれか（OR）。在るかは確かめない（無い key は何にも当たらず 0 件・段の在る無しを漏らさない）
+    name: "priority",
+    parse: (raw) =>
+      PRIORITY_FORM.test(raw)
+        ? { ok: true, value: raw.split(",") }
+        : { ok: false, message: "key をコンマで 8 つまで" },
+    sql: (value, add) => `t.priority = any(${add(value)}::text[])`,
+  },
 ];
 /** 契約が 12 欄として持つ絞り込みの名前（done は入れない） */
 export const LIST_FIELDS = [

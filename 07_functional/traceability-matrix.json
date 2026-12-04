@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
- "created_at": "2026-11-28",
+ "created_at": "2026-12-04",
  "summary": {
   "screens_count": 73,
   "features_count": 32,
-  "entities_count": 156,
+  "entities_count": 158,
   "uncovered_screens": [],
   "static_screens": [
    {
@@ -13625,6 +13625,18 @@
     "F-023",
     "F-024"
    ]
+  },
+  {
+   "entity_id": "E-158",
+   "entity_name": "ticket_priorities",
+   "used_by_screens": [],
+   "used_by_features": []
+  },
+  {
+   "entity_id": "E-159",
+   "entity_name": "ticket_milestones",
+   "used_by_screens": [],
+   "used_by_features": []
   },
   {
    "entity_id": "E-112",
