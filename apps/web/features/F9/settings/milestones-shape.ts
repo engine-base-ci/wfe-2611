@@ -1,5 +1,6 @@
 // チケットの設定「節目」の形（K-1493・読む口 K-1490・書く口 K-1491）：口 listTicketMilestones の答え → 部品の値（MilestoneRow）・保存の差分・
 //   入れた値の誤り・使っている節目を消すときの出し分け。画面の外の純粋な関数（@/ を読まない・元の値を変えない・単体の試験 k1493-milestones-shape.test.ts が見る）
+import type { TicketMilestoneSetting } from "@kaname/contracts";
 import { nameProblem, trimName } from "./kinds-shape";
 
 /** 名前の上限（口 K-1491 と同じ 40 字） */
@@ -9,15 +10,8 @@ export const MILESTONE_DESC_MAX = 500;
 /** 1 社の節目の上限（D-128.210） */
 export const MILESTONE_LIMIT = 200;
 
-/** 口の答えの 1 件（契約 TicketMilestoneSetting・K-1490） */
-export interface MilestoneAnswer {
-  id: string;
-  name: string;
-  due_on: string;
-  description: string | null;
-  position: number;
-  ticket_count: number | null;
-}
+/** 口の答えの 1 件（契約の生成型 TicketMilestoneSetting・鍵 6・口 K-1490 と同じ型） */
+export type MilestoneAnswer = Required<TicketMilestoneSetting>;
 
 export interface MilestoneRow {
   id: string;
