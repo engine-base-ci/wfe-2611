@@ -7,6 +7,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 import { kList } from "../_lib/kselect";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -201,7 +202,7 @@ test("K1441-UI-006 押せない（disabled）：「押せない種類」の引�
 }) => {
   await open(page);
   const b = box(sample(page), "押せない種類");
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   expect(await b.evaluate((e) => e.hasAttribute("disabled"))).toBe(true);
   await expect(b).toHaveText("タスク");
   await b.click({ force: true });

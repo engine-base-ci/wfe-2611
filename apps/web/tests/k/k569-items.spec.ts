@@ -6,6 +6,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 import {
   KIND_A,
   KIND_B,
@@ -272,7 +273,7 @@ test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限�
   // v1.0.4 K-1442：節目は共通の選ぶ欄 KSelect の押せない形（引き金はネイティブの disabled・焦点が来ないので Enter は押せない）
   for (const n of ["節目"]) {
     const c = pairOf(page, n).getByRole("combobox", { name: n, exact: true });
-    await expect(c).toBeDisabled();
+    await expectDisabled(c);
     await c.click({ force: true });
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
