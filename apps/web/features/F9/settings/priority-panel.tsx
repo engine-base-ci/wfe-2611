@@ -4,13 +4,12 @@
 //   段の見え方は選ぶ欄の顔（components/k の Face・priority）と同じ物を出す（作る面・詳細・一覧の検索条件で同じ札になる）。
 //   消す：使っているチケットがある段は、移す先の段を選んでから消す（Confirm の中に KSelect）。最後の 1 段と「既定」の段は消せない。
 //   値を受け取って描くだけ（口は呼ばない）。live を渡すと値と動きを持つ（priorities-container.tsx）・渡さない呼び方（下絵）は見た目だけ
-import { GripVertical, Plus } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import {
   Badge,
   Button,
   Checkbox,
   Confirm,
-  Dialog,
   Face,
   KSelect,
   NoticeBox,
@@ -25,6 +24,8 @@ import {
   type PriorityRow,
   type PriorityTone,
 } from "./priorities-shape";
+import { AddRowButton, EditRowForm, MockEditRow } from "./row-parts";
+import { AddDialog } from "./settings-dialogs";
 import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 import { ColorPick, TONES } from "./views";
 
@@ -128,7 +129,7 @@ function PriorityEdit({ p, live }: { p: PriorityRow; live: PrioritiesLive | unde
   const d = live?.draft;
   if (!live || !d) {
     return (
-      <div className="k-f9s-stage-edit">
+      <MockEditRow>
         <TextField label="名前" name="priority_name" defaultValue={p.name} required />
         <ColorPick value={p.tone} name="priority_tone" tones={PRIORITY_TONES} />
         <RadioGroup legend="印" name="priority_dir" defaultValue={p.dir}>
@@ -141,23 +142,11 @@ function PriorityEdit({ p, live }: { p: PriorityRow; live: PrioritiesLive | unde
         <Checkbox defaultChecked={p.reasonRequired} data-choice="f9-priority" description={REASON_HINT}>
           理由を必須にする
         </Checkbox>
-        <div className="k-f9s-acts">
-          <Button variant="outlined">やめる</Button>
-          <Button>保存する</Button>
-        </div>
-      </div>
+      </MockEditRow>
     );
   }
   return (
-    <form
-      className="k-f9s-stage-edit"
-      aria-label={`優先度「${p.name}」を直す`}
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (d.canSave) live.onSave();
-      }}
-    >
+    <EditRowForm label={`優先度「${p.name}」を直す`} canSave={d.canSave} onSave={live.onSave}>
       <PriorityFields d={d} fieldKey="priority" isDefault={Boolean(p.isDefault)} />
       <div className="k-f9s-acts">
         <Button variant="outlined" onClick={live.onCancel}>
@@ -167,7 +156,7 @@ function PriorityEdit({ p, live }: { p: PriorityRow; live: PrioritiesLive | unde
           保存する
         </Button>
       </div>
-    </form>
+    </EditRowForm>
   );
 }
 
@@ -242,16 +231,7 @@ export function PrioritiesPanel({
           );
         })}
       </ol>
-      <div>
-        <Button
-          variant="outlined"
-          size="sm"
-          icon={<Plus size={14} />}
-          {...(full ? { "aria-disabled": true, title: ADD_FULL } : live ? { onClick: live.onAdd } : {})}
-        >
-          優先度を足す
-        </Button>
-      </div>
+      <AddRowButton label="優先度を足す" full={full} fullTitle={ADD_FULL} onAdd={live?.onAdd} />
     </div>
   );
 }
@@ -273,37 +253,10 @@ export function PriorityAddDialog({
   onSubmit: () => void;
   onClose: () => void;
 }) {
-  const close = () => {
-    if (!busy) onClose();
-  };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => (o ? undefined : close())}
-      title="優先度を足す"
-      actions={
-        <>
-          <Button variant="outlined" onClick={close} disabled={busy}>
-            やめる
-          </Button>
-          <Button onClick={() => (busy ? undefined : onSubmit())} loading={busy}>
-            足す
-          </Button>
-        </>
-      }
-    >
-      <form
-        className="k-dialog-stack"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!busy) onSubmit();
-        }}
-      >
-        {notice ? <NoticeBox>{notice}</NoticeBox> : null}
-        <PriorityFields d={d} fieldKey="new_priority" isDefault={false} />
-      </form>
-    </Dialog>
+    <AddDialog open={open} title="優先度を足す" notice={notice} busy={busy} onSubmit={onSubmit} onClose={onClose}>
+      <PriorityFields d={d} fieldKey="new_priority" isDefault={false} />
+    </AddDialog>
   );
 }
 

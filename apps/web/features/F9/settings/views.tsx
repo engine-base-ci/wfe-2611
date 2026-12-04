@@ -16,6 +16,7 @@ import {
   typeKey,
   type FieldOption,
 } from "./fields-shape";
+import { EditRowForm, MockEditRow } from "./row-parts";
 import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 import "./settings.css";
 
@@ -312,26 +313,14 @@ function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
   const d = live?.draft;
   if (!live || !d) {
     return (
-      <div className="k-f9s-stage-edit">
+      <MockEditRow>
         <TextField label="名前" name="stage_name" value={s.name} readOnly required />
         <ColorPick value={s.tone} name="stage_tone" />
-        <div className="k-f9s-acts">
-          <Button variant="outlined">やめる</Button>
-          <Button>保存する</Button>
-        </div>
-      </div>
+      </MockEditRow>
     );
   }
   return (
-    <form
-      className="k-f9s-stage-edit"
-      aria-label={`状態「${s.name}」を直す`}
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (d.canSave) live.onSave();
-      }}
-    >
+    <EditRowForm label={`状態「${s.name}」を直す`} canSave={d.canSave} onSave={live.onSave}>
       <TextField
         label="名前"
         name="stage_name"
@@ -349,7 +338,7 @@ function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
           保存する
         </Button>
       </div>
-    </form>
+    </EditRowForm>
   );
 }
 

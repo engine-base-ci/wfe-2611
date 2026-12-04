@@ -105,6 +105,20 @@ export interface GripLive {
 
 const GRIP_KEYS = new Set(["Enter", " ", "ArrowUp", "ArrowDown", "Escape"]);
 
+/** 入れ物が描く側（GripLive）へ渡すつまみの値と動き（状態・優先度・節目の入れ物で 1 か所） */
+export function gripLive(grip: GripOrder, gripBusy: boolean): GripLive {
+  return {
+    grabbed: grip.grabbed,
+    gripBusy,
+    onGrab: grip.onGrab,
+    onMove: grip.onMove,
+    onDrop: grip.onDrop,
+    onRelease: grip.onRelease,
+    onDragStart: grip.onDragStart,
+    onDropOn: grip.onDropOn,
+  };
+}
+
 /** つまみの button に渡す物（locked はつかめない訳） */
 export function gripProps(s: { id: string; locked?: string | undefined }, live: GripLive | undefined) {
   if (!live) return {};

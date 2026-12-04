@@ -5,10 +5,11 @@
 //   出し分け：入力の確かめ（空・21 字以上）と 409 E-PRI-001 は名前の欄の下・E-PRI-007 は理由の欄の所／保存・並べ替えの断りと失敗は一覧の上の帯（赤い箱）／
 //   足すの断り（E-PRI-001・002）は小窓の名前の欄の下・そのほかの失敗は小窓の上の赤い箱／消すの E-PRI-005・006 は小窓の中の赤字と読み直し・
 //   そのほかの失敗は小窓の中の赤い箱。どれも書いた中身は残し、押し直せる。読む口が 403 なら入れ物の onForbidden（権限が無い画面）
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, NoticeBox, useNotify } from "@/components/k";
+import { NoticeBox, useNotify } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
+import { BandStack, LoadFailedBox, useOneAtATime } from "./container-parts";
 import { failureCode, type SettingsPanelProps } from "./kinds-container";
 import { trimName } from "./kinds-shape";
 import {
@@ -31,7 +32,7 @@ import {
 } from "./priority-panel";
 import { moveRow } from "./stages-shape";
 import { useUnsaved } from "./unsaved-guard";
-import { useGripOrder } from "./use-grip-order";
+import { gripLive, useGripOrder } from "./use-grip-order";
 import {
   useCreatePriority,
   useDeletePriority,
@@ -83,7 +84,7 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
   const [reasonError, setReasonError] = useState<string | undefined>();
   const [band, setBand] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const saving = useRef(false);
+  const runSave = useOneAtATime(setBusy, setBand);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addDraft, setAddDraft] = useState<PriorityDraft>(NEW_PRIORITY);
@@ -97,7 +98,7 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
   const [delBusy, setDelBusy] = useState(false);
 
   const [gripBusy, setGripBusy] = useState(false);
-  const ordering = useRef(false);
+  const runOrder = useOneAtATime(setGripBusy, setBand);
 
   const forbidden = list.error?.result?.status === 403;
   useEffect(() => {
@@ -124,14 +125,9 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
   const listIds = rows.map((p) => p.id);
   const runReorder = async (id: string, toIndex: number) => {
     const ids = moveRow(listIds, listIds, id, toIndex);
-    if (!ids || ordering.current) return;
-    ordering.current = true;
-    setGripBusy(true);
-    setBand(undefined);
-    const r = await reorder(ids);
-    ordering.current = false;
-    setGripBusy(false);
-    if (!r.ok) setBand(failureText(r.err));
+    if (!ids) return;
+    const r = await runOrder(() => reorder(ids));
+    if (r && !r.ok) setBand(failureText(r.err));
   };
   const grip = useGripOrder({
     ids: listIds,
@@ -143,12 +139,9 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
   if (list.isPending || forbidden) return <SettingsLoading />;
   if (list.isError && !list.data) {
     return (
-      <div className="k-f9s-stack">
+      <LoadFailedBox retry={RETRY} onRetry={() => void list.refetch()}>
         <NoticeBox>{LOAD_FAILED}</NoticeBox>
-        <div>
-          <Button onClick={() => void list.refetch()}>{RETRY}</Button>
-        </div>
-      </div>
+      </LoadFailedBox>
     );
   }
 
@@ -169,16 +162,12 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
     setReasonError(undefined);
   };
   const onSave = async () => {
-    if (saving.current || !edit || !base || !dirty) return;
+    if (!edit || !base || !dirty) return;
+    const name = trimName(edit.draft.name) || base.name;
     const problem = priorityProblem(edit.draft.name);
     if (problem) return setNameError(problem);
-    saving.current = true;
-    setBusy(true);
-    setBand(undefined);
-    const name = trimName(edit.draft.name) || base.name;
-    const r = await save(edit.id, patch);
-    saving.current = false;
-    setBusy(false);
+    const r = await runSave(() => save(edit.id, patch));
+    if (!r) return;
     if (r.ok) {
       setEdit(null);
       notify(`優先度「${name}」を保存しました`);
@@ -273,6 +262,7 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
     onChange,
   });
   const live: PrioritiesLive = {
+    ...gripLive(grip, gripBusy),
     ...(edit && base
       ? {
           draft: draftLive(edit.draft, { name: nameError, reason: reasonError }, dirty && !busy, (p) => {
@@ -287,14 +277,6 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
     onSave: () => void onSave(),
     onDelete: openDelete,
     onAdd: openAdd,
-    grabbed: grip.grabbed,
-    gripBusy,
-    onGrab: grip.onGrab,
-    onMove: grip.onMove,
-    onDrop: grip.onDrop,
-    onRelease: grip.onRelease,
-    onDragStart: grip.onDragStart,
-    onDropOn: grip.onDropOn,
   };
 
   const shown = grip.order ? grip.order.map((id) => rows.find((p) => p.id === id)!).filter(Boolean) : rows;
@@ -308,14 +290,7 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
       : undefined);
   return (
     <>
-      {band ? (
-        <div className="k-f9s-stack">
-          <NoticeBox>{band}</NoticeBox>
-          {panel}
-        </div>
-      ) : (
-        panel
-      )}
+      <BandStack band={band}>{panel}</BandStack>
       <PriorityAddDialog
         open={addOpen}
         d={draftLive(addDraft, { name: addError }, !addBusy, (p) => {
