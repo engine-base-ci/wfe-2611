@@ -92,10 +92,9 @@ interface InlineTitleProps {
  *  本物（onCommit あり・K-1458）：焦点がある間だけ欄に data-editing。Enter・外で送る・Esc で戻す・変換の Enter と Shift+Enter は何もしない・貼り付けは字だけ */
 export function InlineTitle(p: InlineTitleProps) {
   const Heading = p.level === 2 ? "h2" : "h1";
-  const cls = p.className ? `k-ntitle ${p.className}` : "k-ntitle";
   if (p.editable === false) {
     return (
-      <Heading id={p.id} className={cls}>
+      <Heading id={p.id} className={p.className ? `k-ntitle ${p.className}` : "k-ntitle"}>
         {p.value}
       </Heading>
     );
@@ -103,7 +102,7 @@ export function InlineTitle(p: InlineTitleProps) {
   if (!p.onCommit) {
     const editing = p.editing ?? false;
     return (
-      <Heading id={p.id} className={cls}>
+      <Heading id={p.id} className={p.className ? `k-ntitle ${p.className}` : "k-ntitle"}>
         <span
           className="k-ntitle-input"
           contentEditable
@@ -120,7 +119,7 @@ export function InlineTitle(p: InlineTitleProps) {
       </Heading>
     );
   }
-  return <LiveTitle {...p} onCommit={p.onCommit} Heading={Heading} cls={cls} />;
+  return <LiveTitle {...p} onCommit={p.onCommit} Heading={Heading} />;
 }
 
 /** 欄の字（書式・改行を持たない） */
@@ -151,8 +150,8 @@ function LiveTitle({
   onCommit,
   id,
   Heading,
-  cls,
-}: InlineTitleProps & { onCommit: (text: string) => Promise<CommitResult>; Heading: "h1" | "h2"; cls: string }) {
+  className,
+}: InlineTitleProps & { onCommit: (text: string) => Promise<CommitResult>; Heading: "h1" | "h2" }) {
   const box = useRef<HTMLSpanElement>(null);
   const sending = useRef(false);
   const [focused, setFocused] = useState(false);
@@ -225,7 +224,7 @@ function LiveTitle({
   };
   return (
     <>
-      <Heading id={id} className={cls}>
+      <Heading id={id} className={className ? `k-ntitle ${className}` : "k-ntitle"}>
         <span
           ref={box}
           className="k-ntitle-input"
