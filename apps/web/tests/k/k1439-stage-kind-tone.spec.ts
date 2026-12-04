@@ -81,7 +81,7 @@ test("K1439-ST-002 読む所：F7 overview/head.tsx は STAGE_TONE・KIND_TONE�
   expect(cal).not.toMatch(/\?\?\s*"teal"/);
 });
 
-test("K1439-ST-003 札の CSS：ticket-list.css に .k-list-tag[data-tone=…] の規則が 0 で .k-list-tag[data-f7-tone] が var(--k-f7-tone) を塗る。ticket-detail.css に .k-detail-kind[data-tone=…] が 0 で .k-detail-kind[data-f7-tone] が var(--k-f7-tone) を塗る。詳細の頭・F6 の段の札も .k-detail-stage[data-stage=…] の鍵の規則が 0 で .k-detail-stage[data-f7-tone] が var(--k-f7-tone) を塗る", () => {
+test("K1439-ST-003 札の CSS：ticket-list.css に .k-list-tag[data-tone=…] の規則が 0 で .k-list-tag[data-f7-tone] が var(--k-f7-tone) を塗る。ticket-detail.css に .k-detail-kind[data-tone=…] が 0 で .k-detail-kind[data-f7-tone] が var(--k-f7-tone) を塗る。詳細の頭・F6 の段の札も .k-detail-stage[data-stage=…] の鍵の規則が 0 で .k-detail-stage[data-f7-tone] が var(--k-f7-tone) を塗る。種別の札を字の値 data-tone で塗る所（下絵 6 か所）も 0 で kindTone(名前) で塗る", () => {
   const list = src("features/F4/ticket-list/ticket-list.css");
   expect(list).not.toMatch(/\.k-list-tag\[data-tone=/);
   expect(list).toMatch(/\.k-list-tag\[data-f7-tone\]\s*\{[^}]*background:\s*var\(--k-f7-tone\)/);
@@ -91,9 +91,26 @@ test("K1439-ST-003 札の CSS：ticket-list.css に .k-list-tag[data-tone=…] �
   // 詳細の頭・F6 の段の札（.k-detail-stage）も鍵の CSS（data-stage）で塗らず、stageTone の答え（data-f7-tone）で塗る
   expect(det).not.toMatch(/\.k-detail-stage\[data-stage=/);
   expect(det).toMatch(/\.k-detail-stage\[data-f7-tone\]\s*\{[^}]*background:\s*var\(--k-f7-tone\)/);
+  // 種別の札を字の値（data-tone="primary" ほか）で塗る所も 0（.k-detail-kind[data-tone=…] を消すと地が既定に倒れる）。
+  //   下絵の 6 か所（F11 share/frame.tsx・mock f5 core-page・room-pages・f6 mocks・f7 saved・f9 ticket-mocks）は kindTone("名前") の答えで塗る
+  const bad: string[] = [];
+  for (const root of ["features", "components", "app"])
+    for (const f of walk(join(WEB, root)))
+      if (/className="k-(detail-kind|list-tag)"[^>]*data-tone=/.test(strip(readFileSync(f, "utf8"))))
+        bad.push(relative(WEB, f));
+  expect(bad).toEqual([]);
+  for (const f of [
+    "features/F11/share/frame.tsx",
+    "app/(dev)/dev/mock/f5/states/core-page.tsx",
+    "app/(dev)/dev/mock/f5/states/room-pages.tsx",
+    "app/(dev)/dev/mock/f6/mocks.tsx",
+    "app/(dev)/dev/mock/f7/states/saved.tsx",
+    "app/(dev)/dev/mock/f9/ticket-mocks.tsx",
+  ])
+    expect(src(f), f).toMatch(/className="k-detail-kind"\s+data-f7-tone=\{\s*kindTone\(\s*"[^"]+"\s*\)\s*\}/);
 });
 
-test("K1439-ST-004 状態の札を塗るほかの所も stageTone(名前, 鍵) を呼ぶ：概要の内訳（overview-data.ts の statusOf）・スマホの自分に関わるものの行（mine-parts.tsx の MobileTicketRow は鍵を受け、mine-chips-slot.tsx が r.stage?.key を渡す）・詳細の頭の段の札（detail-head.tsx の StagePill）・F6 の段の札（progress/views.tsx の StageTag・鍵の札・字の札の 3 か所）・下絵 f7/states/saved.tsx・ガント（gantt-view.tsx が鍵を運び、gantt-bar.tsx・gantt-inner.tsx が鍵つきで呼び、完了の薄い棒も鍵で決める。凡例 gantt-chart.tsx も stageTone）", () => {
+test("K1439-ST-004 状態の札を塗るほかの所も stageTone(名前, 鍵) を呼ぶ：概要の内訳（overview-data.ts の statusOf）・スマホの自分に関わるものの行（mine-parts.tsx の MobileTicketRow は鍵を受け、mine-chips-slot.tsx が r.stage?.key を渡す）・詳細の頭の段の札（detail-head.tsx の StagePill）・F6 の段の札（progress/views.tsx の StageTag・鍵の札・字の札の 3 か所）・下絵 f7/states/saved.tsx・会社の側の詳細の下絵の枠 F11 share/frame.tsx（字の鍵 awaiting_approval）・ガント（gantt-view.tsx が鍵を運び、gantt-bar.tsx・gantt-inner.tsx が鍵つきで呼び、完了の薄い棒も鍵で決める。凡例 gantt-chart.tsx も stageTone）", () => {
   const withKey = /stageTone\(\s*[\w.?]+\s*,\s*[\w.?]*[kK]ey\b[^)]*\)/;
   expect(src("features/F7/overview/overview-data.ts")).toMatch(/stageTone\(\s*s\.name\s*,\s*s\.key\s*\)/);
   const mine = src("features/F7/overview/mine-parts.tsx");
@@ -109,6 +126,10 @@ test("K1439-ST-004 状態の札を塗るほかの所も stageTone(名前, 鍵) �
   ).toBeGreaterThanOrEqual(3);
   expect(src("app/(dev)/dev/mock/f7/states/saved.tsx")).toMatch(
     /data-f7-tone=\{\s*stageTone\(\s*stage\.name\s*,\s*stage\.key\s*\)\s*\}/,
+  );
+  // 会社の側のチケットの詳細の下絵の枠（F11 share/frame.tsx）は鍵を字の値で持つ（承認待ち）ので、名前と同じ鍵で stageTone を呼ぶ
+  expect(src("features/F11/share/frame.tsx")).toMatch(
+    /data-f7-tone=\{\s*stageTone\(\s*stage\s*,\s*"awaiting_approval"\s*\)\s*\}/,
   );
   const view = src("features/F7/gantt/gantt-view.tsx");
   expect(view).toMatch(/stageKey:\s*keyOf\(\s*r\["stage"\]\s*\)/);
