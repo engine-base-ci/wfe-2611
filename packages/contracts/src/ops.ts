@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:aa52add8f4c06d53
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:3b76e1eb43a4f7b9
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -281,6 +281,10 @@ export interface Ops {
   updateTicketMessage: { params: { id: string }; query: never; body: T.TicketMessageEditInput; data: T.TimelineItem };
   deleteTicketMessage: { params: { id: string }; query: never; body: never; data: T.TimelineItem };
   starTicketMessage: { params: { id: string }; query: never; body: T.TicketMessageStarInput; data: T.TicketMessageStar };
+  createTicketPriority: { params: never; query: never; body: T.TicketPriorityCreateInput; data: T.TicketPrioritySetting };
+  updateTicketPriority: { params: { id: string }; query: never; body: T.TicketPriorityUpdateInput; data: T.TicketPrioritySetting };
+  deleteTicketPriority: { params: { id: string }; query: { "move_to"?: string | number }; body: never; data: T.TicketPriorityDeleted };
+  reorderTicketPriorities: { params: never; query: never; body: T.TicketPriorityOrderInput; data: T.TicketPrioritySetting[] };
   listTicketStages: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketStageSetting[] };
   createTicketStage: { params: never; query: never; body: T.TicketStageCreateInput; data: T.TicketStageSetting };
   updateTicketStage: { params: { id: string }; query: never; body: T.TicketStageUpdateInput; data: T.TicketStageSetting };
