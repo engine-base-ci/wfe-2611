@@ -15,6 +15,8 @@
 #   移す先は見えて書けるグループ・種別は同じ会社の消していない物。番号・会社の項目の値・本文はそのまま。待っている渡しがある間はグループを移せない（409 E-HND-004・D-128.205）
 # K-1492：節目の組（features/F4/ticket-milestone/・DB の関数 app.ticket_milestone_set・20261202130200）。milestone_id は節目の id（外すときは null）。
 #   選べない節目（無い・消した・別の会社）は 404 E-PAGE-001（欄・明細なし）。更新の行は引き金（K-1490）
+# K-1456：題名の組（features/F4/ticket-title/・DB の関数 app.ticket_title_set・20261202120000）。作るときと同じ決まり（前後の空白だけ落とす・NFKC で整えない・送った字で 1〜200 字・D-150.34）。
+#   更新の行と証跡は取引の終わりの引き金 tickets_change_people（K-1464）が残す
 INPUTS = {
     "updateTicket": ("TicketUpdateInput", {"stage_id": "uuid", "stage_key": "string", "actual_minutes": "integer?", "hold_reason": "string", "resume_condition": "string",
                                            "priority": "string", "priority_reason": "string", "parent_ticket_id": "uuid?",
@@ -22,7 +24,8 @@ INPUTS = {
                                            "due_on": "string?", "start_on": "string?", "due_reason": "string",
                                            "expected_due_on": "string?", "expected_start_on": "string?",
                                            "kind_id": "uuid", "scope_id": "uuid",
-                                           "milestone_id": "uuid?"}),
+                                           "milestone_id": "uuid?",
+                                           "title": "string"}),
 }
 
 RESPONSES = {
@@ -44,6 +47,7 @@ VALUE_RANGES = {
                      "priority": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9-]+$"}, "priority_reason": {"pattern": _NOT_BLANK},
                      "estimate_minutes": {"minimum": 0, "maximum": 100000},
                      "due_on": _date(), "start_on": _date(), "expected_due_on": _date(), "expected_start_on": _date(), "due_reason": _reason(),
+                     "title": {"pattern": "\\S", "maxLength": 200},   # K-1456（作る口の値域と同じ字）
                      "fields": {"minProperties": 1, "propertyNames": {"format": "uuid"},
                   "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "array", "items": {"type": "string"}}], "nullable": True}}},
 }
@@ -114,10 +118,10 @@ ERRORS_4XX = {
          "trigger": "待っている渡しがあるチケットのグループを移そうとした（種別だけは変えられる・K-1457）",
          "ears_form": "UNWANTED: IF 待っている渡しがあるチケットのグループを移そうとしたなら、Kaname は 409 と E-HND-004 を返し、何も書かない"},
         {"status": 422, "code": "E-VAL-018", "body": {"error": "validation", "code": "E-VAL-018", "details": []}, "errors": ["E-VAL-018"],
-         "trigger": "まだ変えられない欄（題名・担当者・知らない欄）を送った（前処理・欄ごとに「この欄はまだ変えられません」・段を一緒に送っても何も書かない）",
+         "trigger": "まだ変えられない欄（担当者・知らない欄）を送った（前処理・欄ごとに「この欄はまだ変えられません」・段を一緒に送っても何も書かない）",
          "ears_form": "UNWANTED: IF まだ変えられない欄を送ったなら、Kaname は 422 と E-VAL-018 と欄ごとの理由を返し、何も書かない"},
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-041", "E-VAL-047"],
-         "trigger": "形の誤り：優先度が文字でない・空・41 字以上・英小文字・数字・- の外・理由が空白と制御文字だけ・親の id が uuid か null でない（欄 priority・priority_reason・parent_ticket_id）・会社の項目の欄 fields が object でない・空・鍵が uuid でない（大文字小文字違いで重なるも）・値が文字・数・真偽・文字の並び・null のどれでもない・NUL を含む（欄 fields）。保留の理由（E-VAL-041）か再開の条件（E-VAL-047）が空・空白だけ・制御文字だけ、stage_key hold で理由か条件が無い。ほかに stage_id と stage_key の両方・stage_key が todo・doing・hold でない・stage_key todo・doing に理由か条件を付けた・実績が 0〜100000 の整数でない・予定時間（estimate_minutes）が 0〜100000 の整数か null でない・期限・開始日・expected_due_on・expected_start_on が暦にある YYYY-MM-DD か null でない（時刻つきも）・期限なしで理由を送った・expected_due_on を due_on なしで・expected_start_on を start_on なしで送った（K-483）・空の体・本文の形違い（欄ごとの理由）",
+         "trigger": "形の誤り：優先度が文字でない・空・41 字以上・英小文字・数字・- の外・理由が空白と制御文字だけ・親の id が uuid か null でない（欄 priority・priority_reason・parent_ticket_id）・会社の項目の欄 fields が object でない・空・鍵が uuid でない（大文字小文字違いで重なるも）・値が文字・数・真偽・文字の並び・null のどれでもない・NUL を含む（欄 fields）。保留の理由（E-VAL-041）か再開の条件（E-VAL-047）が空・空白だけ・制御文字だけ、stage_key hold で理由か条件が無い。ほかに stage_id と stage_key の両方・stage_key が todo・doing・hold でない・stage_key todo・doing に理由か条件を付けた・実績が 0〜100000 の整数でない・予定時間（estimate_minutes）が 0〜100000 の整数か null でない・期限・開始日・expected_due_on・expected_start_on が暦にある YYYY-MM-DD か null でない（時刻つきも）・期限なしで理由を送った・expected_due_on を due_on なしで・expected_start_on を start_on なしで送った（K-483）・題名が字でない・前後の空白を落とすと空・201 字以上（欄 title・K-1456）・空の体・本文の形違い（欄ごとの理由）",
          "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由（E-VAL-041・E-VAL-047 を含む）を返し、何も書かない"},
         {"status": 422, "code": "E-DUE-001", "body": {"error": "validation", "code": "E-DUE-001", "details": []}, "errors": ["E-DUE-001"],
          "trigger": "期限（due_on）を送ったのに理由（due_reason）が無い・null・空・空白だけ・制御文字だけ（欄 due_reason・K-483）",
@@ -145,8 +149,8 @@ ERRORS_4XX = {
 
 # 形全体の決まり（欄をまたぐ決まり・K-355 の INPUT_RULES の書き方・代表の答え answer=f0f290e785a9：検査の例外は足さない）。口の振る舞いと同じ 422
 #   1 段は stage_id か stage_key の片方だけ／空の体は断る（どれか 1 欄は要る）／stage_key hold は理由と条件が要る／stage_key todo・doing は理由と条件を付けない
-#   「ほかの欄（題名・期限など）」は入力の形に無い欄＝知らない欄なので、形が断る（E-VAL-018 の前処理と同じ 422）
-_FIELDS = ["stage_id", "stage_key", "actual_minutes", "hold_reason", "resume_condition", "priority", "priority_reason", "parent_ticket_id", "fields", "estimate_minutes", "due_on", "start_on", "kind_id", "scope_id", "milestone_id"]
+#   「ほかの欄（担当者など・題名は K-1456 で足した）」は入力の形に無い欄＝知らない欄なので、形が断る（E-VAL-018 の前処理と同じ 422）
+_FIELDS = ["stage_id", "stage_key", "actual_minutes", "hold_reason", "resume_condition", "priority", "priority_reason", "parent_ticket_id", "fields", "estimate_minutes", "due_on", "start_on", "kind_id", "scope_id", "milestone_id", "title"]
 INPUT_RULES = {
     "updateTicket": {"allOf": [
         {"not": {"required": ["stage_id", "stage_key"]}},
