@@ -2,9 +2,10 @@
 // ワークスペースの管理 › 記録（キャンバス WsLog）。記録は追記だけ（消せない・直せない）。値を受け取って描くだけ（口は呼ばない）。
 //   書き出し（持ち出し）は作らない（D-154.4）。記録を開けるのは管理者と、自分のグループの分を見るマネージャーだけ（D-154.2・.11）。
 //   「運営がしたこと」「消した」の行の「戻す」は後のフェーズなので、出すが押せない形（D-145.9）。キャンバスに無い状態の字は仮
-//   本番の画面（K-825）は任意の props（onTab・onSearch・searchLabel・filterNote・more・onRetry・emptyHint・stale）を渡す。渡さない呼び方（下絵）は今の見た目のまま
+//   本番の画面（K-825）は任意の props（onTab・onSearch・searchLabel・filterNote・more・onRetry・emptyHint・stale・content）を渡す。渡さない呼び方（下絵）は今の見た目のまま
 //   ことばの欄は打ちながら絞る（K-1399・部品 useLiveQuery）。新しい答えを待つ間（stale）は前の記録・0 件の文・件数の字を出したまま薄くする（D-128.216）
-import { Button, Empty, ErrorState, LIVE_QUERY_WAIT_MS, PAGE_ERROR, SearchField, useLiveQuery } from "@/components/k";
+import type { ReactNode } from "react";
+import { Button, Empty, ErrorState, LIVE_QUERY_WAIT_MS, PAGE_ERROR, SearchField, SkelBar, useLiveQuery } from "@/components/k";
 import "@/features/F10/invite/invite.css";
 import "./ws.css";
 
@@ -39,8 +40,9 @@ export interface LogPageProps {
   tab?: LogTab | null;
   /** ok＝並びを出す・empty＝見つからない・failed＝読めない */
   status?: "ok" | "empty" | "failed";
-  /** マネージャー：自分のグループの分（自分のグループのチケットと、その人たちの操作の記録）だけ（D-154.11） */
-  manager?: boolean;
+  /** マネージャー：自分のグループの分（自分のグループのチケットと、その人たちの操作の記録）だけ（D-154.11）。
+   *  null＝役がまだ分からない（読み込み中）：補足は棒・道具（言葉の欄と札）は出さない（K-1405） */
+  manager?: boolean | null;
   /** 札を押したとき（押した札をもう一度押すと null）。無ければ札は描くだけ */
   onTab?: (t: LogTab | null) => void;
   /** ことばを打ち終わったとき（部品 useLiveQuery が渡す）。無ければ欄は読むだけ */
@@ -57,6 +59,8 @@ export interface LogPageProps {
   onRetry?: () => void;
   /** 見つからないときの下の字（無ければ「ことばを変えるか…」） */
   emptyHint?: string;
+  /** 渡したら見出しの帯と道具の下はこれだけ（読み込み中の棒。並び・空・失敗・続き・知らせは出さない・K-1405） */
+  content?: ReactNode;
 }
 
 const Q_MAX = 100;
@@ -118,6 +122,7 @@ export function LogPage({
   onRetry,
   emptyHint,
   stale = false,
+  content,
 }: LogPageProps) {
   const searching = query !== "" || tab !== null || filterNote !== undefined;
   // 待つ間は前の答えの件数の字（渡った searchLabel）だけ出す。今の字から新しい数に見える字を作らない
@@ -128,38 +133,46 @@ export function LogPage({
       <header className="k-page-head">
         <h1 id="log-title">記録</h1>
         <p className="k-page-sub">
-          {manager
-            ? "自分のグループのチケットと、その人たちの操作の記録（仮）"
-            : "ワークスペースで起きた大事なこと。消せない・直せない"}
+          {manager === null ? (
+            <SkelBar w="half" />
+          ) : manager ? (
+            "自分のグループのチケットと、その人たちの操作の記録（仮）"
+          ) : (
+            "ワークスペースで起きた大事なこと。消せない・直せない"
+          )}
         </p>
       </header>
-      <div className="k-f10w-tools">
-        <SearchBox query={query} {...(onSearch ? { onSearch } : {})} />
-        {manager ? null : (
-          <div className="k-f10w-chips" role="group" aria-label="札で絞る">
-            {LOG_TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                className="k-f10w-chip"
-                aria-pressed={tab === t.key}
-                {...(t.inert ? inert : onTab ? { onClick: () => onTab(tab === t.key ? null : t.key) } : {})}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {filterNote ? (
-          <p className="k-inv-sub">
-            {filterNote.text}{" "}
-            <Button variant="outlined" size="sm" onClick={filterNote.onClear} aria-label={filterNote.clearLabel}>
-              外す
-            </Button>
-          </p>
-        ) : null}
-      </div>
-      {status === "failed" ? (
+      {manager === null ? null : (
+        <div className="k-f10w-tools">
+          <SearchBox query={query} {...(onSearch ? { onSearch } : {})} />
+          {manager ? null : (
+            <div className="k-f10w-chips" role="group" aria-label="札で絞る">
+              {LOG_TABS.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  className="k-f10w-chip"
+                  aria-pressed={tab === t.key}
+                  {...(t.inert ? inert : onTab ? { onClick: () => onTab(tab === t.key ? null : t.key) } : {})}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {filterNote ? (
+            <p className="k-inv-sub">
+              {filterNote.text}{" "}
+              <Button variant="outlined" size="sm" onClick={filterNote.onClear} aria-label={filterNote.clearLabel}>
+                外す
+              </Button>
+            </p>
+          ) : null}
+        </div>
+      )}
+      {content !== undefined ? (
+        content
+      ) : status === "failed" ? (
         <>
           <ErrorState code={PAGE_ERROR.loadFailed} acts={[onRetry ?? noop]} />
           {onRetry ? (
