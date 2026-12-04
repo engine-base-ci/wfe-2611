@@ -422,7 +422,7 @@ test("K1446-UI-021 形の外の URL（手で打った）：kind_ids の uuid で
   await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
 });
 
-test("K1446-UI-022 見え方を切り替えても帯の条件を引き継ぐ：グループの一覧で絞ると、タブ「カレンダー」「ガント」「一覧」の道に帯の欄（stage_id・done・kind_ids・assignee_ids・priority・delegated）と scope が付き（sort・parent は付かない）、押すと同じ欄で開く。「自分に関わるもの」「概要」の道には付かない", async ({
+test("K1446-UI-022 見え方を切り替えても帯の条件を引き継ぐ：グループの一覧で絞ると、タブ「カレンダー」「ガント」「一覧」の道に帯の欄（stage_id・done・kind_ids・assignee_ids・priority・delegated）と scope が付き（sort・parent は付かない）、押すと同じ欄の URL で開く（開いた先の帯の値は K1447-UI-010）。「自分に関わるもの」「概要」の道には付かない", async ({
   page,
 }) => {
   await setup(page, `/tickets?view=all&scope=${SALES}&parent=none`);
@@ -453,5 +453,4 @@ test("K1446-UI-022 見え方を切り替えても帯の条件を引き継ぐ：�
       u.searchParams.get("assignee_ids") === ME &&
       u.searchParams.get("kind_ids") === KIND_QA,
   );
-  await expect(stageChip(page, "完了以外")).toHaveAttribute("aria-pressed", "true");
 });
