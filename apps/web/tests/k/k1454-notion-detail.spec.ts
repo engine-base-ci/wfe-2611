@@ -108,10 +108,10 @@ test("K1454-UI-003 幅 1440 の右のパネル：左の列の右に在り、タ�
   await expect(p.locator("#ticket-talk")).toBeVisible();
   await expect(p.getByText("担当者", { exact: true })).toHaveCount(0);
   await expect(p.getByText("期限", { exact: true })).toHaveCount(0);
-  // poll は 1 に届いた時点で通るので、落ち着いてから（やり取りの区画が見えた後・網が静まった後）poll でなく見る（後の 2 回目を落とす）
+  // 1 つ目の poll は 1 に届いた時点で通るので、落ち着いてから（やり取りの区画が見えた後・網が静まった後）もう一度見る（後の 2 回目なら 2 のまま落ちる・読むのは K-1379 の決まりで poll）
   await expect.poll(() => m.timelineReads).toBe(1);
   await page.waitForLoadState("networkidle");
-  expect(m.timelineReads).toBe(1);
+  await expect.poll(() => m.timelineReads).toBe(1);
 });
 
 test("K1454-UI-004 幅 1023・768・375 は 1 列：題名 → 属性 → 本文 → パネル（やり取り）の順に縦に並び、横溢れ 0。375 は上の行の操作が番号の下に回る", async ({
@@ -246,9 +246,9 @@ test("K1454-UI-011 右の窓（① 一覧から開く）：1 列で h2 の題名
   await expect(w.getByRole("heading", { level: 1 })).toHaveCount(0);
   await expect.poll(() => timeline).toBe(1);
   await expect.poll(() => detailReads).toBe(1);
-  // 落ち着いた後（やり取りの区画が見えた後・網が静まった後）に poll でなく見る（後の 2 回目を落とす）
+  // 落ち着いた後（やり取りの区画が見えた後・網が静まった後）にもう一度見る（後の 2 回目なら落ちる・読むのは K-1379 の決まりで poll）
   await page.waitForLoadState("networkidle");
-  expect(timeline).toBe(1);
+  await expect.poll(() => timeline).toBe(1);
   expect(detailReads).toBe(1);
 });
 
@@ -278,18 +278,18 @@ test("K1454-PF-001 頁の口：詳細・やり取り（timeline）・実行（ru
   const once = (path: string) => m.d.seen.filter((x) => x === `GET /api/v1/tickets/${TID}/${path}`).length;
   await expect.poll(() => once("runs")).toBe(1);
   await expect.poll(() => once("decisions")).toBe(1);
-  // poll は 1 に届いた時点で通るので、落ち着いた後（やり取りの区画が見えた後・網が静まった後）に poll でなく見る
+  // 1 つ目の poll は 1 に届いた時点で通るので、落ち着いた後（やり取りの区画が見えた後・網が静まった後）にもう一度見る（後の 2 回目なら落ちる・読むのは K-1379 の決まりで poll）
   await expect(panel(page).locator("#ticket-talk")).toBeVisible();
   await page.waitForLoadState("networkidle");
-  expect(m.timelineReads).toBe(1);
-  expect(m.reads).toBe(1);
-  expect(once("runs")).toBe(1);
-  expect(once("decisions")).toBe(1);
+  await expect.poll(() => m.timelineReads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
+  await expect.poll(() => once("runs")).toBe(1);
+  await expect.poll(() => once("decisions")).toBe(1);
   await tabs(page).getByRole("button", { name: "高本のAI" }).click();
   await expect(page.getByRole("region", { name: "AI と話す" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  expect(m.reads).toBe(1);
-  expect(m.timelineReads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
+  await expect.poll(() => m.timelineReads).toBe(1);
 });
 
 test("K1454-MK-001 形：右のパネル（detail-panel.tsx）は会社の項目の部品（ItemsPanel）を読まない。本物の詳細のタブは「項目」を出さない（thread/panel.tsx が TalkTabs に withAttr={false} を渡し、tab === attr の分かれ道が無い）。属性の行は notion-parts の PropRow を items-panel.tsx が使い、行の作りを写さない（items-panel.tsx・detail-props.tsx に k-prop-row の字が無い）", () => {

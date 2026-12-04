@@ -79,10 +79,10 @@ test("K1455-UI-002 二度押し：答えが来るまで状態の欄は押せず�
   await expect(stageBox(page)).toBeDisabled();
   open();
   await expect(stageBox(page)).toBeEnabled();
-  // 落ち着いた後（欄が戻り・網が静まった後）に poll でなく見る（答えの後の 2 回目を落とす）
+  // 落ち着いた後（欄が戻り・網が静まった後）にもう一度見る（答えの後の 2 回目なら落ちる・読むのは K-1379 の決まりで poll）
   await expect(stageBox(page)).toContainText("作業中");
   await page.waitForLoadState("networkidle");
-  expect(m.patches.length).toBe(1);
+  await expect.poll(() => m.patches.length).toBe(1);
 });
 
 test("K1455-UI-003 保留を選ぶ：口は呼ばずに今の小窓「保留にします」が開き、欄は「未着手」のまま。理由と再開の条件を書いて送ると { stage_key: hold, hold_reason, resume_condition } を 1 回", async ({
@@ -482,7 +482,7 @@ test("K1455-UI-027 今の段と同じ項目（未着手で「未着手」）を�
   await kPick(page, stageBox(page), "未着手");
   await page.waitForLoadState("networkidle");
   expect(m.patches).toEqual([]);
-  expect(m.reads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
   await expect(stageBox(page)).toContainText("未着手");
 });
 
