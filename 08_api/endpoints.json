@@ -51951,7 +51951,7 @@
    "description": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::listTicketMilestones",
    "permission": {
-    "who": "member",
+    "who": "read",
     "scope": "会社のメンバー全員が読む（作る面・詳細・検索条件の帯・ガントの選ぶ欄と旗）。使っている数は ticket_milestones の edit を持つ人にだけ返す",
     "step_up": false
    },
