@@ -9,7 +9,8 @@ import type { HookArgs, HookReply } from "../../../contract/deps.js";
 
 export type Outcome = { data: unknown } | { error: string; field?: string; ticket_count?: number };
 
-export function invalid(field: string): HookReply {
+// 名前は invalidField（同じフォルダの fields.ts の invalid と別の名前にする。契約の形の検査 K144-SHAPE-010 は同じ名前の定義を 1 つに寄せて読む）
+export function invalidField(field: string): HookReply {
   const details = [{ field, message: "入力内容を確認してください" }];
   return { status: 422, body: { error: "validation_failed", code: "VALIDATION_ERROR", details } };
 }
@@ -44,7 +45,7 @@ export function settlers(conflicts: Readonly<Record<string, string>>): Settlers 
     if (!v) return unavailable();
     if ("data" in v) return { status: okStatus, body: { data: v.data } };
     if (v.error === "forbidden") return forbidden();
-    if (v.error === "invalid") return invalid(v.field ?? "body");
+    if (v.error === "invalid") return invalidField(v.field ?? "body");
     const code = conflicts[v.error];
     if (!code) return unavailable();
     return v.error === "in_use" ? conflict(code, { ticket_count: v.ticket_count ?? 0 }) : conflict(code);

@@ -7,7 +7,7 @@
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
-import { fnCaller, invalid, kindOf, settlers, unavailable } from "./fn-reply.js";
+import { fnCaller, invalidField, kindOf, settlers, unavailable } from "./fn-reply.js";
 
 /** 答えの 1 行（鍵ちょうど 6）。lock は start（key が todo）・end（key が done）・system（仕組みの段）・null */
 export interface TicketStageSetting {
@@ -76,8 +76,8 @@ export const createCreateTicketStage = (appPool: pg.Pool) =>
     "足す",
     "select app.ticket_stage_create($1, $2) as v",
     (a) => {
-      if (typeof a.input["name"] !== "string") return invalid("name");
-      if (typeof a.input["color_key"] !== "string") return invalid("color_key");
+      if (typeof a.input["name"] !== "string") return invalidField("name");
+      if (typeof a.input["color_key"] !== "string") return invalidField("color_key");
       return [a.input["name"], a.input["color_key"]];
     },
     (v) => settle(v, 201),
@@ -92,7 +92,7 @@ export const createUpdateTicketStage = (appPool: pg.Pool) =>
       const patch: Record<string, unknown> = {};
       if (a.input["name"] !== undefined) patch["name"] = a.input["name"];
       if (a.input["color_key"] !== undefined) patch["color_key"] = a.input["color_key"];
-      if (!Object.keys(patch).length) return invalid("body");
+      if (!Object.keys(patch).length) return invalidField("body");
       return [a.id, JSON.stringify(patch)];
     },
     (v) => settleTarget(v, 200),
@@ -114,7 +114,7 @@ export const createReorderTicketStages = (appPool: pg.Pool) =>
     "select app.ticket_stage_reorder($1::uuid[]) as v",
     (a) => {
       const ids = a.input["stage_ids"];
-      if (!Array.isArray(ids) || !ids.length) return invalid("stage_ids");
+      if (!Array.isArray(ids) || !ids.length) return invalidField("stage_ids");
       return [ids];
     },
     (v) => settle(v, 200),

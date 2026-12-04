@@ -8,7 +8,7 @@
 //   ログに節目の名前と説明を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
 import { isUuid } from "@kaname/contracts";
-import { fnCaller, invalid, settlers } from "./fn-reply.js";
+import { fnCaller, invalidField, settlers } from "./fn-reply.js";
 
 const CONFLICT: Record<string, string> = {
   name_taken: "E-MIL-001",
@@ -61,11 +61,11 @@ export const createCreateTicketMilestone = (appPool: pg.Pool) =>
     "select app.ticket_milestone_create($1, $2::date, $3) as v",
     (a) => {
       const name = cleanName(a.input["name"]);
-      if (name === null) return invalid("name");
+      if (name === null) return invalidField("name");
       const due = a.input["due_on"];
-      if (!isRealDate(due)) return invalid("due_on");
+      if (!isRealDate(due)) return invalidField("due_on");
       const description = a.input["description"] === undefined ? null : cleanDescription(a.input["description"]);
-      if (description === undefined) return invalid("description");
+      if (description === undefined) return invalidField("description");
       return [name, due, description];
     },
     (v) => settle(v, 201),
@@ -80,19 +80,19 @@ export const createUpdateTicketMilestone = (appPool: pg.Pool) =>
       const patch: Record<string, unknown> = {};
       if (a.input["name"] !== undefined) {
         const name = cleanName(a.input["name"]);
-        if (name === null) return invalid("name");
+        if (name === null) return invalidField("name");
         patch["name"] = name;
       }
       if (a.input["due_on"] !== undefined) {
-        if (!isRealDate(a.input["due_on"])) return invalid("due_on");
+        if (!isRealDate(a.input["due_on"])) return invalidField("due_on");
         patch["due_on"] = a.input["due_on"];
       }
       if (a.input["description"] !== undefined) {
         const description = cleanDescription(a.input["description"]);
-        if (description === undefined) return invalid("description");
+        if (description === undefined) return invalidField("description");
         patch["description"] = description;
       }
-      if (!Object.keys(patch).length) return invalid("body");
+      if (!Object.keys(patch).length) return invalidField("body");
       return [a.id, JSON.stringify(patch)];
     },
     (v) => settleTarget(v, 200),
@@ -107,9 +107,9 @@ export const createDeleteTicketMilestone = (appPool: pg.Pool) =>
       // 空の値（?clear=・?move_to=）は指定なしと同じ（契約は allowEmptyValue・入口 op.ts と同じ・K-35）
       const moveTo = a.c.req.query("move_to") || undefined;
       const clear = a.c.req.query("clear") || undefined;
-      if (clear !== undefined && clear !== "true") return invalid("clear");
-      if (moveTo !== undefined && !isUuid(moveTo)) return invalid("move_to");
-      if (moveTo !== undefined && clear !== undefined) return invalid("move_to");
+      if (clear !== undefined && clear !== "true") return invalidField("clear");
+      if (moveTo !== undefined && !isUuid(moveTo)) return invalidField("move_to");
+      if (moveTo !== undefined && clear !== undefined) return invalidField("move_to");
       return [a.id, moveTo ?? null, clear === "true"];
     },
     (v) => settleTarget(v, 200),
@@ -122,7 +122,7 @@ export const createReorderTicketMilestones = (appPool: pg.Pool) =>
     "select app.ticket_milestone_reorder($1::uuid[]) as v",
     (a) => {
       const ids = a.input["milestone_ids"];
-      if (!Array.isArray(ids) || !ids.length) return invalid("milestone_ids");
+      if (!Array.isArray(ids) || !ids.length) return invalidField("milestone_ids");
       return [ids];
     },
     (v) => settle(v, 200),
