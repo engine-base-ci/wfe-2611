@@ -5,15 +5,21 @@
 //     優先度のマスタで決まる断り 404 E-PAGE-001（段が消された）・409 E-CONF-041（理由の必須にされた）・409 E-CONF-042（理由を書けない段）は
 //     欄が無いので、知らせにその番号の正本の文を出して元の値に戻す（K-1424・answer=7089daddfb52 の F1）。
 //     開始日の 422 E-VAL-028（期限より後）は欄の下にその番号の正本の文（口の details の字は使わない）
+//   K-1458：題名・種別・グループ・節目も同じ道具で送る。断りは呼び手が reject（items/prop-reject.ts の rejectOf）で振り分ける（渡さなければ上の振り分け）
 import { useCallback, useRef, useState } from "react";
 import { errorText } from "@/components/k/error-of";
-import { call } from "@/lib/api/call";
+import { call, type CallErr } from "@/lib/api/call";
 import type { TicketUpdateInput } from "@kaname/contracts";
 import { sort, type SaveResult } from "./use-field-save";
 
-/** 優先度の組か開始日の組（ほかの欄は今の道具が送る） */
+/** 優先度の組か開始日の組か、題名・種別・グループ・節目の 1 つ（K-1458。ほかの欄は今の道具が送る） */
 export type PropBody =
-  Pick<TicketUpdateInput, "priority" | "priority_reason"> | Pick<TicketUpdateInput, "start_on" | "expected_start_on">;
+  | Pick<TicketUpdateInput, "priority" | "priority_reason">
+  | Pick<TicketUpdateInput, "start_on" | "expected_start_on">
+  | Pick<TicketUpdateInput, "title">
+  | Pick<TicketUpdateInput, "kind_id">
+  | Pick<TicketUpdateInput, "scope_id">
+  | Pick<TicketUpdateInput, "milestone_id">;
 
 /** 欄が無いので知らせで出す優先度の断り */
 const PRIORITY_REFUSALS = new Set(["E-PAGE-001", "E-CONF-041", "E-CONF-042"]);
@@ -32,6 +38,8 @@ function sortProp(body: PropBody, r: { status: number; code: string }): SaveResu
 export function usePropSave(
   ticketId: string,
   reload: () => Promise<void>,
+  /** 断りを振り分ける関数（K-1458・渡さなければ優先度・開始日の振り分け） */
+  reject?: (r: CallErr) => SaveResult,
 ): { save: (body: PropBody) => Promise<SaveResult>; busy: boolean } {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -42,7 +50,7 @@ export function usePropSave(
       setBusy(true);
       try {
         const r = await call("updateTicket", { params: { id: ticketId }, body, screenId: "tickets" });
-        if (!r.ok) return sortProp(body, r);
+        if (!r.ok) return reject ? reject(r) : sortProp(body, r);
         await reload();
         return { kind: "ok" };
       } catch {
@@ -52,7 +60,7 @@ export function usePropSave(
         setBusy(false);
       }
     },
-    [ticketId, reload],
+    [ticketId, reload, reject],
   );
   return { save, busy };
 }

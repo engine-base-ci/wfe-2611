@@ -168,9 +168,12 @@ export function DetailTitle({
   me,
   slot,
   acts,
+  heading,
 }: {
   title: string;
   me: string;
+  /** 題名の見出し（本物の詳細はその場で直せる h1・K-1458 の TitleEdit）。無ければ字だけの h1 */
+  heading?: ReactNode;
   /** 差し込み口に渡す値（K-380）。本物の詳細は必ず渡す */
   slot?: SlotTicket;
   /** 題の行の「AI に任せる」「完了にする」の差し込み口（K-573・K-572） */
@@ -179,9 +182,11 @@ export function DetailTitle({
   return (
     <header className="k-page-head">
       <div className="k-detail-title">
-        <h1 id="ticket-title" title={title}>
-          {title}
-        </h1>
+        {heading ?? (
+          <h1 id="ticket-title" title={title}>
+            {title}
+          </h1>
+        )}
       </div>
       <div className="k-page-acts">
         {slot ? (
