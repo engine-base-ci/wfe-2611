@@ -66173,10 +66173,11 @@
    "choke_points": [],
    "choke_none": "画面だけ。読む口（listTickets・search）を呼ぶ時が替わるだけで、DB・外への送り出し・秘密に触らない",
    "tests": [
-    "apps/web/tests/k/k1400-list-live-query.spec.ts",
+    "apps/web/tests/k/k1400-list-live-query.spec.ts"
+   ],
+   "carry": [
     "apps/web/tests/k/k471-search-panel.spec.ts"
    ],
-   "carry": [],
    "depends_on": [
     "K-1398"
    ],
@@ -66250,18 +66251,18 @@
    "choke_none": "画面の部品だけ。口・DB・外への送り出し・秘密に触らない",
    "tests": [
     "apps/web/test/k1401-skeleton-shape.test.ts",
-    "apps/web/tests/k/k1401-loading-body.spec.ts",
-    "apps/web/tests/k/k220-bridge-shell.spec.ts",
-    "apps/web/tests/k/k251-ticket-list-mine.spec.ts",
-    "apps/web/tests/k/k318-security.spec.ts",
-    "apps/web/tests/k/k218-design-parts.spec.ts",
-    "apps/web/tests/k/k1338-welcome.spec.ts"
+    "apps/web/tests/k/k1401-loading-body.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1401.json",
     "01_hearing/決定ログ_進行中.md",
     "scripts/ci/k1337_loading_sites_test.py",
-    "scripts/ci/k245_g27_reach_test.py"
+    "scripts/ci/k245_g27_reach_test.py",
+    "apps/web/tests/k/k220-bridge-shell.spec.ts",
+    "apps/web/tests/k/k251-ticket-list-mine.spec.ts",
+    "apps/web/tests/k/k318-security.spec.ts",
+    "apps/web/tests/k/k218-design-parts.spec.ts",
+    "apps/web/tests/k/k1338-welcome.spec.ts"
    ],
    "depends_on": [],
    "acts": [],
@@ -66590,7 +66591,9 @@
    "choke_points": [],
    "choke_none": "画面だけ。口・DB・外への送り出し・秘密に触らない（口を呼ぶ数と時は替えない）",
    "tests": [
-    "apps/web/tests/k/k1405-ws-me-loading.spec.ts",
+    "apps/web/tests/k/k1405-ws-me-loading.spec.ts"
+   ],
+   "carry": [
     "apps/web/tests/k/k819-member-detail.spec.ts",
     "apps/web/tests/k/k825-audit.spec.ts",
     "apps/web/tests/k/k831-settings.spec.ts",
@@ -66602,7 +66605,6 @@
     "apps/web/tests/k/k840-email-change.spec.ts",
     "apps/web/tests/k/k843-notify.spec.ts"
    ],
-   "carry": [],
    "depends_on": [
     "K-1401",
     "K-1404"
@@ -66689,11 +66691,12 @@
    "choke_points": [],
    "choke_none": "画面だけ。口・DB・外への送り出し・秘密に触らない（口を呼ぶ数と時は替えない）",
    "tests": [
-    "apps/web/tests/k/k1406-pages-loading.spec.ts",
+    "apps/web/tests/k/k1406-pages-loading.spec.ts"
+   ],
+   "carry": [
     "apps/web/tests/k/k960-billing.spec.ts",
     "apps/web/tests/k/k962-plan-change.spec.ts"
    ],
-   "carry": [],
    "depends_on": [
     "K-1401"
    ],
@@ -66843,14 +66846,14 @@
    "choke_none": "画面の中で絞る字の比べ方と、Enter の扱いだけ。口・DB・外への送り出し・秘密に触らない（グループを足す口 createScope に送る中身も替えない）",
    "tests": [
     "apps/web/tests/k/k1408-fold-search.spec.ts",
-    "apps/web/tests/k/k400-stage9-mock.spec.ts",
     "apps/web/test/k1408-mention-pick.test.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1408.json",
     "apps/web/app/(dev)/dev/mock/v104-fold/page.tsx",
     "apps/web/app/(dev)/dev/mock/v104-fold/[id]/page.tsx",
-    "apps/web/app/(dev)/dev/mock/v104-fold/mocks.tsx"
+    "apps/web/app/(dev)/dev/mock/v104-fold/mocks.tsx",
+    "apps/web/tests/k/k400-stage9-mock.spec.ts"
    ],
    "depends_on": [
     "K-1407",
@@ -66930,14 +66933,14 @@
    "choke_none": "画面とこの PC の置き場（localStorage）だけ。口・DB・外への送り出しは替えない。置くのは運営の外枠の口が返した member_id だけで、印（トークン）・数・できること（caps）は置かない",
    "tests": [
     "apps/web/test/k1409-ops-view.test.ts",
-    "apps/web/tests/k/k1409-ops-first-paint.spec.ts",
-    "apps/web/tests/k/k946-ops-shell.spec.ts"
+    "apps/web/tests/k/k1409-ops-first-paint.spec.ts"
    ],
    "carry": [
     "apps/web/app/(dev)/dev/mock/v104-pages/page.tsx",
     "apps/web/app/(dev)/dev/mock/v104-pages/[id]/page.tsx",
     "apps/web/app/(dev)/dev/mock/v104-pages/mocks.tsx",
-    "scripts/ci/ci_scope.d/K-1409.json"
+    "scripts/ci/ci_scope.d/K-1409.json",
+    "apps/web/tests/k/k946-ops-shell.spec.ts"
    ],
    "depends_on": [
     "K-1401",
@@ -69009,7 +69012,8 @@
    ],
    "flow": "チケットを作る",
    "affects": [
-    "@kaname/web"
+    "@kaname/web",
+    "@kaname/api"
    ],
    "ci_wide": [],
    "changes": [
@@ -69823,11 +69827,11 @@
    "choke_points": [],
    "choke_none": "画面の部品だけ。口・DB・外への送り出し・秘密に触らない（部品は口を呼ばず、文書の木を受けて返すだけ・置き場の試験が口を 599 で止める）",
    "tests": [
-    "apps/web/tests/k/k1451-bubble.spec.ts",
-    "apps/web/tests/k/k567-doc-editor.spec.ts"
+    "apps/web/tests/k/k1451-bubble.spec.ts"
    ],
    "carry": [
-    "scripts/ci/ci_scope.d/K-1451.json"
+    "scripts/ci/ci_scope.d/K-1451.json",
+    "apps/web/tests/k/k567-doc-editor.spec.ts"
    ],
    "depends_on": [
     "K-1450",
@@ -69995,12 +69999,12 @@
    "choke_points": [],
    "choke_none": "画面の部品だけ。口・DB・外への送り出し・秘密に触らない（部品は口を呼ばず、文書の木を受けて返すだけ・置き場の試験が口を 599 で止める）",
    "tests": [
-    "apps/web/tests/k/k1453-block-handle.spec.ts",
-    "apps/web/tests/k/k568-doc-editor-more.spec.ts",
-    "apps/web/tests/k/k587-doc-editor-format.spec.ts"
+    "apps/web/tests/k/k1453-block-handle.spec.ts"
    ],
    "carry": [
-    "scripts/ci/ci_scope.d/K-1453.json"
+    "scripts/ci/ci_scope.d/K-1453.json",
+    "apps/web/tests/k/k568-doc-editor-more.spec.ts",
+    "apps/web/tests/k/k587-doc-editor-format.spec.ts"
    ],
    "depends_on": [
     "K-1450",
@@ -71268,14 +71272,16 @@
     "apps/web/tests/skeleton/k399-own-ticket-talk-decide.spec.ts",
     "apps/web/tests/skeleton/k454-compose-edit-versions.spec.ts",
     "\"apps/web/app/(dev)/dev/mock/f4v2/mocks.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f4v2/auto-thread.tsx\""
+    "\"apps/web/app/(dev)/dev/mock/f4v2/auto-thread.tsx\"",
+    "scripts/ci/k430_decision_log_test.py"
    ],
    "depends_on": [
     "K-1462",
     "K-1463",
     "K-1464",
     "K-1465",
-    "K-1466"
+    "K-1466",
+    "K-1422"
    ],
    "acts": [
     "A101"
@@ -71305,12 +71311,12 @@
     "目的": "やり取りの欄と版の頁で、「誰が（人・〈名前〉のAI・自動の処理）・何を・何から何に」を字で読めるようにする。",
     "完了の条件": "- [ ] 下の表の 14 行（K1468-UN-001〜006・K1468-UI-001〜008。UI-006 は人が確かめる）が段の全部の CI の記録で全部 pass（UI-006 は judge-skip）\n- [ ] 前からの試験（K-574・K-392・K-449・K-579・K-702 のやり取りと版の頁）が段の全部の CI で緑",
     "前提と制約": "分類: LIST\n\n- 規則の表 `apps/web/features/F4/thread-lines/rules.ts`（K-574 の表）に足す。並びは上から最初に当たった規則が文を作る（今の並びを崩さない・足す規則は既存の規則より後ろでよい：欄の鍵が重ならない）\n  - 固定の欄 `FIXED_FIELDS` に `scope: \"グループ\"`・`title: \"題名\"`・`kind: \"種別\"`・`milestone: \"節目\"` を足す（「〈名前〉を a → b に変えました」。節目の行は K-1490 の引き金が残す `{field:\"milestone\", from: 前の節目の名前, to: 今の節目の名前}`・空は（空））\n  - `created`：note が「〈元〉 を複製して作った」なら「〈元〉 を複製して作りました」、ほかは「チケットを作りました」\n  - `deleted`：to が true（字の \"true\" も）なら「チケットを削除しました」・false なら「チケットを元に戻しました」・ほかは当たらない\n  - `link`：from が空 → note derived_from「派生元を 〈to〉 にしました」・derived_to「〈to〉 の派生元になりました」・ほか「〈to〉 とリンクしました」。to が空 →「〈from〉 とのリンクを外しました」\n  - `guest_share`：from が空「ゲストの「〈to〉」に見せました」・to が空「ゲストの「〈from〉」に見せるのをやめました」\n  - `delegated_to_clone`：to が true（字の \"true\" も）なら「AI に任せる印を付けました」・false（字の \"false\" も）なら「AI に任せる印を外しました」・ほかは当たらない（null）。真偽と字は rules.ts の今の `boolOf` で読む（`deleted` も同じ）\n  - `no_spec_reason`：to が字「仕様を書かない訳を「〈to〉」にしました」・空「仕様を書かない訳を消しました」\n  - 値は今の `show`（空は（空）・40 字で切る）を通す\n- 誰が：新しいファイル `apps/web/features/F6/thread/actor.ts` に、名前の定数 `AUTO_NAME = \"自動の処理\"` と、actor を人・AI・自動の処理・知らない形に分ける 1 つの関数（`actorView`：名前・顔の字・色の有無を返す）を置く。`to-items.ts` の personOf と頭の名前、版の頁の nameOf はこの 1 つを読む（写さない）\n  - 型：`Who`（member_id・display_name・call_name）は変えない（composer・mention・message-menu が読む）。actor の型を別に `Actor = Who | (Who & { by: \"ai\" }) | { by: \"system\" } | null` として置き、TimelineItem の actor だけをそれにする\n  - 人（by が無い・member_id が在る）：今のまま\n  - AI（by \"ai\"）：名前「〈呼ばれ方〉のAI」・顔の字「AI」・色は無し。actor が null の AI は今のまま「AI」\n  - 自動の処理（by \"system\"）：名前「自動の処理」・顔の字「自」・色は無し（member_id を読まない）\n  - 知らない形（member_id も by の ai／system も無い・by の字が違う）：actor が null と同じ（名前「AI」・顔「AI」）。落ちない\n  - 書き込み（post）・仕組み（system）・実行（run）の行の出し方は変えない\n- 版の頁（`apps/web/features/F4/versions/use-versions.ts`）：点の誰がを by_kind で決める。system →「自動の処理」・ai → by（持ち主・K-1462 が返す）が在れば「〈by.name〉のAI」、無ければ「AI」（answer=ca6e30bdb31e・D-150.64）・member と by_kind が無い前の答え → 今のまま（by_ai が true なら AI・ほかは by.name）\n- 名前「自動の処理」は K-1462 の決める人に聞くこと（A／B／C）の答えに合わせる（答えが変われば actor.ts の AUTO_NAME の 1 か所と試験の字を替える）\n- 生の色・大きさ・余白を書かない（顔は今の k-talk-avatar のまま）\n- テストは切る段がコードまで書いた（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
-    "依存の理由": "- K-1462：やり取りの actor の形（by ai・by system）と版の頁の by_kind。K-1463〜K-1466：画面が字にする欄（stage・旗・assignee・scope・title・kind・created・deleted・parent・link・guest_share）と値の形。K-1490：節目の行の欄 milestone（鍵の字だけ使う・依存にしない）。どれも依存では待たない（チケットに書いた形どおりに書く・画面の試験は口の答えを差し替えて見る）",
+    "依存の理由": "- K-1462：やり取りの actor の形（by ai・by system）と版の頁の by_kind。K-1463〜K-1466：画面が字にする欄（stage・旗・assignee・scope・title・kind・created・deleted・parent・link・guest_share）と値の形。K-1490：節目の行の欄 milestone（鍵の字だけ使う・依存にしない）。どれも依存では待たない（チケットに書いた形どおりに書く・画面の試験は口の答えを差し替えて見る）\n- K-1422：前からの試験 scripts/ci/k430_decision_log_test.py の同じ所（§150 の数 COUNT と REP_1202）を K-1422 が 62 に替え、この葉が 65 に替える。K-1422 の版の上に重ねる（段の枝でぶつけない）",
     "目録で探した結果": "- 使う：K-574 の規則の表と `show`（`apps/web/features/F4/thread-lines/change-text.ts`）・段 7 の流れの部品（`apps/web/features/F6/thread/views.tsx` の k-talk-line・k-talk-avatar の data-glyph）・試験の道具 `apps/web/tests/k/thread-mock.ts`・`apps/web/tests/k/versions-mock.ts`\n- 探したが無かった：actor の by を読む所（`git grep -n \"\\.by\\b\\|\\\"by\\\"\" ad73716a97 -- apps/web/features/F6/thread` → 4 件。どれも消した書き込みの d.by〔消した人〕と決定の add.by で、actor の by ではない）",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 規則 | `apps/web/features/F4/thread-lines/rules.ts`：固定の欄 4 つ（scope・title・kind・milestone）と規則 6 つ |\n| 誰が | `apps/web/features/F6/thread/actor.ts`（新しい）：AUTO_NAME と actorView・型 Actor。`apps/web/features/F6/thread/to-items.ts`：personOf と頭の名前が actorView を読む・TimelineItem の actor を Actor に（Who は変えない） |\n| 版の頁 | `apps/web/features/F4/versions/use-versions.ts`：nameOf が by_kind を読む |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1468.json`（切る段で書いた）：data_links に 3 つの道と 2 つの試験 |\n| 正のモック | `apps/web/app/(dev)/dev/mock/f4v2/mocks.tsx` の状態 `f4v2-detail-thread-auto`（持ち主 K-1468）と中身 `auto-thread.tsx`（切る段で書いた＝carry:）。本番の部品（features/F6/thread の toItems と ThreadList）で 10 行の答えを並べる（design-system §8）。字は本番の規則と to-items が作るので、この葉の実装が入ると下絵も同じ字になる（K1468-UI-008 が突き合わせる）。作る段はモックを変えない |\n\n```judge-skip\n- K1468-UI-006: 人が確かめる（AI と自動の処理の顔の見分けと字の並び・版の頁の字の大きさは見た目の細部。段 v1.0.4 の人の確認の表で代表が見る）\n```",
     "外に影響する手順": "- なし — 読んだ答えを字にするだけ（書く口を呼ばない）",
     "テスト仕様と確認の結果": "`apps/web/test/k1468-change-text.test.ts`（vitest・純粋な文）・`apps/web/tests/k/k1468-change-lines.spec.ts`（実 Chrome・口の答えを差し替える）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1468-UN-001 | 入力 | 作成・複製の note・形の違う note | 「チケットを作りました」・「EG-128 を複製して作りました」 |\n| K1468-UN-002 | 入力 | 削除（真偽と字）・復元・形の違う値 | 削除しました・元に戻しました・当たらない（null） |\n| K1468-UN-003 | 入力 | グループ・題名・種別・節目・長い題名 | 「〈名前〉を a → b に変えました」・40 字で切る |\n| K1468-UN-004 | 入力 | リンク（関連・派生元・派生先・外す） | 4 つの文 |\n| K1468-UN-005 | 入力 | ゲストへの共有（見せる・やめる） | 2 つの文 |\n| K1468-UN-006 | 入力 | 任せる印・仕様を書かない訳 | 付けた・外した・「…」にした・消した・40 字で切る |\n| K1468-UI-001 | 利用者の状態 | AI の行（持ち主あり・なし） | 「高本のAI」と顔「AI」・色なし・持ち主なしは「AI」 |\n| K1468-UI-002 | 利用者の状態 | 自動の処理の行 | 「自動の処理」・顔「自」・色なし・落ちない |\n| K1468-UI-003 | 入口 | 足した欄が流れに並ぶ | 7 行の名前・文・時刻 |\n| K1468-UI-004 | 入口 | 幅 375・768・1440 | 横にはみ出さない |\n| K1468-UI-005 | 入口 | 版の頁の点の誰が（AI 持ち主あり・なし） | 点の字が「自動の処理 ・ 11/21 10:50 ・ 状態を変えた」「AI ・ 11/21 10:42 ・ …」「高本のAI ・ 11/21 10:05 ・ …」「高本 ・ …」と画面に出る |\n| K1468-UI-006 | 守り | 人が確かめる：AI と自動の処理の顔と字の並び・版の頁の字の大きさ | 人が確かめる：「自」の顔が人の顔と見分けられ、名前と文の間の空白・字の大きさが人の行と同じに画面に出る（judge-skip・人の確認の表で代表が見る） |\n| K1468-UI-007 | 入力 | 知らない形の actor | 落ちず、名前「AI」・顔「AI」 |\n| K1468-UI-008 | 入口 | 正のモックと本番の突き合わせ | モックの 10 行の字が本番のやり取りの欄の字と 1 行ずつ同じ |\n\n### 状態 × 入口 × 利用者の状態\n\n状態の候補（口の答えの形から出した）：actor（人・AI 持ち主あり・AI 持ち主なし null・自動の処理）・changes の欄（12 種：K-1490 の milestone を含む）・版の頁の点の by_kind（member・ai 持ち主あり・ai 持ち主なし・system・無し）\n\n| 対象の状態 | 入口 | 利用者の状態 | 結果 | 受け持ち | テスト |\n|---|---|---|---|---|---|\n| AI の行 | 詳細のやり取り | 見る人 | 「〈名前〉のAI」 | このチケット | K1468-UI-001 |\n| 自動の処理の行 | 詳細のやり取り | 見る人 | 「自動の処理」 | このチケット | K1468-UI-002 |\n| 新しい欄の行 | 詳細のやり取り | 見る人 | 欄ごとの文 | このチケット | K1468-UI-003・UN-001〜006 |\n| 狭い幅 | 詳細のやり取り | 見る人 | はみ出さない | このチケット | K1468-UI-004 |\n| 点の誰が | 版の頁 | 見る人 | by_kind の名前（ai は持ち主が在れば「〈名前〉のAI」・無ければ「AI」） | このチケット | K1468-UI-005 |\n| 前の答え（by_kind が無い） | 版の頁 | 見る人 | 今のまま（by_ai が true なら「AI」・ほかは by.name の「高本」） | K-449（前からの試験）・このチケット | K449-UI-007（替えない・点の字「高本 ・ 11/21 10:42 ・ …」）・K1468-UI-005（by_kind の無い点） |\n\n### G 観点（G-11〜G-16）\n\n| 観点 | 判定 | 理由・受ける行 |\n|---|---|---|\n| G-11 外部リソースの実在 | N/A | 外のリソースを使わない |\n| G-12 切り替わりの瞬間 | N/A | 時間で変わる物を扱わない |\n| G-13 機能の組み合わせ | 該当 | 知識の行（K-702）・確認項目（K-574）と同じ流れに並ぶ（K1468-UI-003） |\n| G-14 口座状態の波及 | N/A | 外れた人の名前は口がそのまま出す（K-1464） |\n| G-15 信号なし終了 | 該当 | 知らない形の actor・値でも落ちず、当たらない欄は今の字に落とす（K1468-UI-002・UN-002） |\n| G-16 有限資源の枯渇 | N/A | 読む口の数を変えない |\n\n### テストの型の受け\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-LIST-01〜04 | 要らない（並び・絞り込み・ページ送り・空の一覧は変えない。字だけ） |\n\n要らない: TP-LIST-01 並び — 口の並びのまま\n要らない: TP-LIST-02 絞り込み — 変えない\n要らない: TP-LIST-03 ページ送り — 変えない\n要らない: TP-LIST-04 空の一覧 — 変えない",
-    "前からの試験を替えた所": "```search\ngit grep -l -E \"versions-mock|thread-mock\" ad73716a97 -- apps/web/tests  → 14 件\n```\n\n- apps/web/tests/k/versions-mock.ts: 替える（点に by_kind を出せるよう PointRow に kind を足す。無ければ鍵を出さない＝前の試験の答えの形は変わらない）\n- apps/web/tests/k/k431-stage5-mock.spec.ts: 替える（下絵の状態の持ち主の表 V2_OWNER に f4v2-detail-thread-auto → K-1468 を足す・K431-MK-001）\n- apps/web/tests/_lib/f4-flow.ts: 替える（K-1465・K-1466 の作成・リンク・共有の行のため：changeRowsOf はその行を数えない・openTalk の並びは作成とリンクの行の字を除く。重さの組を 1 つにするため画面の葉が運ぶ）\n- apps/web/tests/skeleton/k399-own-ticket-talk-decide.spec.ts: 替える（K-1465 の作成の行：段を変えた後の kind change の数から作成の行を除く）\n- apps/web/tests/skeleton/k454-compose-edit-versions.spec.ts: 替える（K-1465：「作ったときは更新の行を足さない」の字を合わせた）\n- apps/web/tests/k/thread-mock.ts: 替えない — 試験の中で actor を差し替えて置く（型の外の形は試験の側で as で渡す）\n- apps/web/tests/k/k574-change-lines.spec.ts・k392 系・k702 系・k449-versions.spec.ts・k579-item-restore.spec.ts ほか thread-mock・versions-mock を読む試験: 替えない — 人の行・actor null の AI の行・by_kind の無い点の出し方は変えない\n- apps/web/tests/k/k702-knowledge-thread-rows.spec.ts: 替えない — K702-MK-002 は to-items.ts が knowledgeRowOf を呼び guard_list 等の字を持たないことだけを見る（actorView を読むのは personOf と頭の名前で、知識の行の出し方は変えない）。K702-UI-011 の actor が null の行は今のまま「AI」（前提と制約）\n- scripts/ci/k1325_dup_check_test.py: 替えない — 写しの台帳の猶予の組（to-items.ts を含む既存の 1 組）を広げない。actor.ts は 1 つの関数を to-items と use-versions が読む形で写しを作らない（台帳に行を足さない）\n- apps/web/test/k574-change-text.test.ts: 替えない — 既存の規則の並びと文は変えない（足す規則は欄の鍵が重ならない）",
+    "前からの試験を替えた所": "```search\ngit grep -l -E \"versions-mock|thread-mock\" ad73716a97 -- apps/web/tests  → 14 件\n```\n\n- apps/web/tests/k/versions-mock.ts: 替える（点に by_kind を出せるよう PointRow に kind を足す。無ければ鍵を出さない＝前の試験の答えの形は変わらない）\n- apps/web/tests/k/k431-stage5-mock.spec.ts: 替える（下絵の状態の持ち主の表 V2_OWNER に f4v2-detail-thread-auto → K-1468 を足す・K431-MK-001）\n- apps/web/tests/_lib/f4-flow.ts: 替える（K-1465・K-1466 の作成・リンク・共有の行のため：changeRowsOf はその行を数えない・openTalk の並びは作成とリンクの行の字を除く。重さの組を 1 つにするため画面の葉が運ぶ）\n- apps/web/tests/skeleton/k399-own-ticket-talk-decide.spec.ts: 替える（K-1465 の作成の行：段を変えた後の kind change の数から作成の行を除く）\n- apps/web/tests/skeleton/k454-compose-edit-versions.spec.ts: 替える（K-1465：「作ったときは更新の行を足さない」の字を合わせた）\n- scripts/ci/k430_decision_log_test.py: 替える — K430-DC-001：§150 の表の数を 62 → 65 に（D-150.63 は 2026-12-02 の代表の決め・高本さん・answer=dfc2e6da006c を REP_1202 に足して見る／D-150.64・65 は 2026-12-04 の代表の決め・高本さん・answer=ca6e30bdb31e・77d94a995eb1 を新しい REP_1204 で見る。行の形を見る規則＝期待の意味は変えない）。K430-DC-003：D-150.63〜65 を運ぶのは K-1468（decisions: を見る）を足した。訳：切る段で決定ログ §150 に D-150.63〜65 を足したのに §150 の数を持つ k430 を carry に入れていなかった（段の CI 47318625513 の赤・D-150.62 の K-1422 のときも同じ漏れ）\n- apps/web/tests/k/thread-mock.ts: 替えない — 試験の中で actor を差し替えて置く（型の外の形は試験の側で as で渡す）\n- apps/web/tests/k/k574-change-lines.spec.ts・k392 系・k702 系・k449-versions.spec.ts・k579-item-restore.spec.ts ほか thread-mock・versions-mock を読む試験: 替えない — 人の行・actor null の AI の行・by_kind の無い点の出し方は変えない\n- apps/web/tests/k/k702-knowledge-thread-rows.spec.ts: 替えない — K702-MK-002 は to-items.ts が knowledgeRowOf を呼び guard_list 等の字を持たないことだけを見る（actorView を読むのは personOf と頭の名前で、知識の行の出し方は変えない）。K702-UI-011 の actor が null の行は今のまま「AI」（前提と制約）\n- scripts/ci/k1325_dup_check_test.py: 替えない — 写しの台帳の猶予の組（to-items.ts を含む既存の 1 組）を広げない。actor.ts は 1 つの関数を to-items と use-versions が読む形で写しを作らない（台帳に行を足さない）\n- apps/web/test/k574-change-text.test.ts: 替えない — 既存の規則の並びと文は変えない（足す規則は欄の鍵が重ならない）",
     "速さ（今の値と目標の値）": "| 項目 | 今 | 目標 |\n|---|---|---|\n| 画面の口の数・直列の段 | 詳細のやり取り：今のまま | 変えない |\n| 字を作る | 規則の表を上から | 規則が 6 つ増えるだけ |",
     "成果物": "- 画面のコード 4 ファイル（actor.ts を足す）・範囲の地図 1・試験 2 ファイル・切る段で書いた正のモック 2 ファイル・試験の道具 1 と前からの試験 1 の替え",
     "決定ログ": "- 2026-12-02 決める人の答え（answer=dfc2e6da006c）：5 つとも案 A。裏の処理の名前は「自動の処理」・作成の行を足す（K437-API-014「作るときは更新の行を足さない」を改める）・仕組みの行と更新の行は 2 行のまま・新しい行の字は K-1468 の案のまま・AI の行の名前は「高本のAI」\n- 2026-12-02 PM の決め：やり取りの欄（features/F6/thread・features/F4/thread-lines/change-ctx）で新しい種類の行が字で読めるようにする。版の頁にも出す\n- 2026-12-02 切る段の決め（CS-F）：文の字は下の案。名前「自動の処理」は K-1462 の聞くことの答えに合わせる\n- 2026-12-04 決める人の答え（answer=ca6e30bdb31e・D-150.64）：版の頁の「項目の変更」の点も、AI の点の誰がは「高本のAI」（〈名前〉のAI・持ち主が無ければ「AI」）。K-1462 の点の口が AI の点に持ち主を by で返し、この葉の nameOf がそれを読む（UI-005 の期待を替えた）\n- 2026-12-04 決める人の答え（answer=77d94a995eb1・D-150.65）：節目の欄が空のときの字は「（空）」（今の show のまま・UN-003 の期待のまま）。K-1492 の申し送りの字も「（空）」に合わせた",
@@ -71671,7 +71677,12 @@
    "choke_points": [],
    "choke_none": "試験と試験の道具の替えだけ。口・DB・外への送り出しに触らない",
    "tests": [
-    "apps/web/tests/k/k1480-old-anchors.spec.ts",
+    "apps/web/tests/k/k1480-old-anchors.spec.ts"
+   ],
+   "carry": [
+    "scripts/ci/ci_scope.d/K-1480.json",
+    "apps/web/tests/_lib/f8-flow.ts",
+    "apps/web/tests/k/handover-mock.ts",
     "apps/web/tests/k/k414-offer.spec.ts",
     "apps/web/tests/k/k415-distribute.spec.ts",
     "apps/web/tests/k/k905-ticket-guest-share.spec.ts",
@@ -71679,11 +71690,6 @@
     "apps/web/tests/k/k228-bands.spec.ts",
     "apps/web/tests/k/k620-band-busy.spec.ts",
     "apps/web/tests/skeleton/k455-check-complete-links.spec.ts"
-   ],
-   "carry": [
-    "scripts/ci/ci_scope.d/K-1480.json",
-    "apps/web/tests/_lib/f8-flow.ts",
-    "apps/web/tests/k/handover-mock.ts"
    ],
    "depends_on": [
     "K-1411",
@@ -71749,14 +71755,14 @@
    "choke_points": [],
    "choke_none": "試験と試験の道具の替えだけ。口・DB・外への送り出しに触らない",
    "tests": [
-    "apps/web/tests/k/k392-thread-read.spec.ts",
-    "apps/web/tests/k/k703-knowledge-complete-guard.spec.ts",
-    "apps/web/tests/k/k764-ticket-talk.spec.ts",
     "apps/web/tests/k/k1481-old-anchors.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1481.json",
-    "apps/web/tests/k/thread-mock.ts"
+    "apps/web/tests/k/thread-mock.ts",
+    "apps/web/tests/k/k392-thread-read.spec.ts",
+    "apps/web/tests/k/k703-knowledge-complete-guard.spec.ts",
+    "apps/web/tests/k/k764-ticket-talk.spec.ts"
    ],
    "depends_on": [
     "K-1411",
@@ -71904,14 +71910,14 @@
    "choke_points": [],
    "choke_none": "試験と試験の道具の替えだけ。口・DB・外への送り出しに触らない",
    "tests": [
-    "apps/web/tests/k/k396-thread-post-stage.spec.ts",
-    "apps/web/tests/skeleton/k399-own-ticket-talk-decide.spec.ts",
-    "apps/web/tests/k/k1100-stage-locked.spec.ts",
     "apps/web/tests/k/k1483-old-anchors.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1483.json",
-    "apps/web/tests/_lib/fidelity-states.ts"
+    "apps/web/tests/_lib/fidelity-states.ts",
+    "apps/web/tests/k/k396-thread-post-stage.spec.ts",
+    "apps/web/tests/skeleton/k399-own-ticket-talk-decide.spec.ts",
+    "apps/web/tests/k/k1100-stage-locked.spec.ts"
    ],
    "depends_on": [
     "K-1454",
@@ -71977,11 +71983,11 @@
    "choke_points": [],
    "choke_none": "試験と試験の道具の替えだけ。口・DB・外への送り出しに触らない",
    "tests": [
-    "apps/web/tests/k/k395-progress.spec.ts",
     "apps/web/tests/k/k1484-old-anchors.spec.ts"
    ],
    "carry": [
-    "scripts/ci/ci_scope.d/K-1484.json"
+    "scripts/ci/ci_scope.d/K-1484.json",
+    "apps/web/tests/k/k395-progress.spec.ts"
    ],
    "depends_on": [
     "K-1411",
@@ -72047,14 +72053,7 @@
    "choke_points": [],
    "choke_none": "開発用の下絵の置き場・見た目の突き合わせの設定・試験の替えだけ。下絵の置き場は口を呼ばない（置き場の中だけ fetch を差し替え、網に 1 本も出ないことを K1485-UI-001 が 599 で数える）。本番の部品・口・DB・外への送り出しに触らない",
    "tests": [
-    "apps/web/tests/k/k1485-band-place.spec.ts",
-    "apps/web/tests/k/k411-pass-detail.spec.ts",
-    "apps/web/tests/k/k412-answer-handover.spec.ts",
-    "apps/web/tests/k/k413-sender-actions.spec.ts",
-    "apps/web/tests/k/k219-canvas-boards.spec.ts",
-    "apps/web/tests/k/k227-band-approval.spec.ts",
-    "apps/web/tests/k/k228-bands.spec.ts",
-    "apps/web/tests/k/k1377-finished-unseen.spec.ts"
+    "apps/web/tests/k/k1485-band-place.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1485.json",
@@ -72069,7 +72068,13 @@
     "11_tickets/K-1377.md",
     "apps/web/tests/k/kit.ts",
     "apps/web/tests/k/k219-canvas-boards.spec.ts",
-    "scripts/ci/k219_canvas_states_test.py"
+    "scripts/ci/k219_canvas_states_test.py",
+    "apps/web/tests/k/k411-pass-detail.spec.ts",
+    "apps/web/tests/k/k412-answer-handover.spec.ts",
+    "apps/web/tests/k/k413-sender-actions.spec.ts",
+    "apps/web/tests/k/k227-band-approval.spec.ts",
+    "apps/web/tests/k/k228-bands.spec.ts",
+    "apps/web/tests/k/k1377-finished-unseen.spec.ts"
    ],
    "depends_on": [
     "K-1454",
@@ -73142,13 +73147,13 @@
    "choke_points": [],
    "choke_none": "試験と試験の道具の替えだけ。口・DB・外への送り出しに触らない",
    "tests": [
-    "apps/web/tests/k/k1498-old-anchors.spec.ts",
-    "apps/web/tests/k/k484-due-change.spec.ts",
-    "apps/web/tests/skeleton/k594-overdue-change-due.spec.ts"
+    "apps/web/tests/k/k1498-old-anchors.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1498.json",
-    "apps/web/tests/k/due-mock.ts"
+    "apps/web/tests/k/due-mock.ts",
+    "apps/web/tests/k/k484-due-change.spec.ts",
+    "apps/web/tests/skeleton/k594-overdue-change-due.spec.ts"
    ],
    "depends_on": [
     "K-1454",
@@ -73423,7 +73428,7 @@
   },
   {
    "id": "K-1503",
-   "title": "【v1.0.4・バグ】段 v1.0.4 の枝で合わせたときにできた整形の赤を直す（試験でない 3 本の prettier と、試験のファイル 24 本の prettier・eslint の整形）",
+   "title": "【v1.0.4・バグ】段 v1.0.4 の枝で合わせたときにできた整形の赤を直す（試験でない 3 本の prettier と、試験のファイル 23 本の prettier・eslint の整形）",
    "kind": "タスク",
    "fix_kind": "バグ",
    "answer": "",
@@ -73434,7 +73439,7 @@
    "assignee": "実装",
    "due": "2026-12-05",
    "estimate_hours": "0.3",
-   "estimate_basis": "実測なし・仮。K-1502（試験だけの葉・CI の結線 2 ファイル・0.2 時間）と同じ形：prettier --write を 24 本に 1 分・eslint の 7 件を手で 5 分・CI の結線 2 ファイル 5 分・試験 4 行を流す 3 分。試験は切る段で書き済み",
+   "estimate_basis": "実測なし・仮。K-1502（試験だけの葉・CI の結線 2 ファイル・0.2 時間）と同じ形：段の枝の版を置く 1 分・prettier --write を 24 本に 1 分・eslint の 4 件を手で 5 分・CI の結線 2 ファイル 5 分・試験 4 行を流す 3 分。試験は切る段で書き済み",
    "decisions": [
     "D-128.125",
     "D-128.143"
@@ -73519,26 +73524,25 @@
     "apps/web/tests/k/k1495-band-milestone.spec.ts",
     "apps/web/tests/k/k1496-gantt-flags.spec.ts",
     "apps/web/tests/k/k1497-overview-milestones.spec.ts",
-    "apps/web/tests/k/k478-filter.spec.ts",
     "apps/web/tests/k/k571-detail-body.spec.ts",
     "scripts/ci/g65.d/K-1503.txt",
     "scripts/ci/ci_scope.d/K-1503.json"
    ],
    "flow": "CI を直す",
    "sections": {
-    "目的": "段 v1.0.4 の全部の CI（47318625513）の G1 lint の赤のうち、整形だけの物を直す。どの葉の木でも緑だったが、段の枝 i/v1.0.4 で葉を合わせたときのぶつかりの直しが長い 1 行を作った物（試験でない 3 本）と、切る段で書いた試験のファイルが prettier・eslint の決まりを外れていた物（試験のファイル 24 本）を、段の枝で整える（PM の決め・.ticket-flow/out/v1.0.4/ci-fix-v104-m225.md の「合わせで生まれた整形」「整形（試験のファイル）」）。",
-    "何が起きたか": "- 不具合 1：段の CI の G1 lint（`eslint . && prettier --check`）が赤。段の枝で葉を合わせたときのぶつかりの直しで、次の 3 本に prettier の決まり（printWidth 120）を外れた長い 1 行ができた。葉の木ではどれも緑\n  - `apps/api/src/features/F4/create-ticket/hooks.ts`（GONE の Set・K-1488 の入れで K-1492 の MILESTONE_GONE と合わせた行）\n  - `apps/web/features/F10/ws/log.tsx`（import・K-1405 の入れで K-1399 の import と合わせた行）\n  - `apps/web/features/F4/ticket-peek/peek-host.tsx`（pageHref・more の物・K-1411 の入れで K-1415 と合わせた行）\n  - 再現の手順：段の枝 i/v1.0.4（3b8d8ec658）の木で `pnpm exec prettier --check apps/api/src/features/F4/create-ticket/hooks.ts apps/web/features/F10/ws/log.tsx apps/web/features/F4/ticket-peek/peek-host.tsx` → 3 本とも `[warn]`\n- 不具合 2：同じ G1 lint の eslint が試験のファイル 6 本で 7 件の赤（使わない名前 5 件・`import()` の型注釈 2 件）。eslint で止まったので prettier は CI では流れていないが、段の木で流すと試験のファイル 21 本が prettier の決まりを外れる。切る段の枝 c/v1.0.4 の版も同じ中身（24 本とも c/v1.0.4 と i/v1.0.4 で差が無い）\n  - 再現の手順：段の枝の木で `pnpm exec eslint apps/api/test/features/F9/ticket-priorities-write.test.ts apps/web/tests/k/k1426-settings-priorities.spec.ts apps/web/tests/k/k1428-members-role.spec.ts apps/web/tests/k/k1454-notion-detail.spec.ts apps/web/tests/k/k1458-title-kind-group.spec.ts apps/web/tests/k/k478-filter.spec.ts` → 7 件。`pnpm exec prettier --check \"**/*.{ts,tsx,mjs,json,yml,yaml,md}\"` → 24 本（不具合 1 の 3 本＋試験のファイル 21 本）\n\nCI のログ（.ticket-flow/out/v1.0.4/ci-run2-47318625513.log の G1 lint の行）で数え直した：eslint の赤は 11 件。そのうち 4 件（`apps/api/src/features/F9/settings/milestones.ts:73`・`priorities.ts:147` の no-irregular-whitespace）は葉 K-1423・K-1491 の直しで受け持つので、この葉に入れない。残りの 7 件（試験のファイル 6 本）がこの葉。prettier は CI で流れていないので、段の枝の木の写しで `prettier --check` を全部に流した数（24 本）を使う。\n\n同じ形の所を全部出した（段の枝の先頭 3b8d8ec658・切る段の枝の先頭 8908eb2e25）:\n\nCI のログは段の外の置き場（.ticket-flow/out/v1.0.4/・木に無い）に在るので ```search の機械では数え直せない。手で流した命令と件数：\n\n```sh\ngrep -c \"error  \" .ticket-flow/out/v1.0.4/ci-run2-47318625513.log  # → 11 件\ngrep -c \"no-irregular-whitespace\" .ticket-flow/out/v1.0.4/ci-run2-47318625513.log  # → 4 件（受け持ちの外・K-1423・K-1491）\ngrep -c \"no-unused-vars\\|consistent-type-imports\" .ticket-flow/out/v1.0.4/ci-run2-47318625513.log  # → 7 件（この葉）\n```\n\n木の中の数え直し（試験のファイルの在りか）：\n\n```search\ngit ls-files -- 'apps/api/test/features/F4/ticket-milestone.test.ts' 'apps/api/test/features/F5/change-log-stage.test.ts' 'apps/api/test/features/F9/settings.harness.ts' 'apps/api/test/features/F9/ticket-milestones-write.test.ts' 'apps/api/test/features/F9/ticket-priorities-read.test.ts' 'apps/api/test/features/F9/ticket-priorities-write.test.ts'  → 6 件\n```\n\n- 段の枝の木の写しで流した prettier（```search の機械では数え直せないので手で流した命令と件数・数え直しは試験の行 K1503-CI-001・CI-002 が段の CI で受け持つ）：`prettier --check \"**/*.{ts,tsx,mjs,json,yml,yaml,md}\"` → 24 本（試験でない 3 本・試験のファイル 21 本。上の changes: の 24 本＋eslint だけの 3 本〔k1426・k1454・k478〕で 27 本）",
-    "CI が拾わなかった訳": "| 赤 | なぜ前に拾わなかったか | 次に拾う物 |\n|---|---|---|\n| 試験でない 3 本の長い 1 行 | 葉の CI は流さず、葉の木ではどれも緑。段の枝で合わせたぶつかりの直しの行は、段の全部の CI まで誰も整形を見ない | 段の全部の CI の G1 lint（今回拾った）と **K1503-CI-001** |\n| 試験のファイル 21 本の prettier | 切る段の精査は試験の中身を読むが整形の機械を流さない。葉の作る人は試験を変えない（凍結）ので、葉の側でも整えない | **K1503-CI-002** |\n| 試験のファイル 6 本の eslint 7 件 | 同上（切る段で eslint を流さない・作る段で試験は凍結） | **K1503-CI-003** |\n\n- 限り（試験が見ない物・精査が読む）：(1) 見るのはこの 27 本だけ。木の全部は段の CI の G1 lint が見る (2) 道具は木の `node_modules/.bin`。無ければ CI-001〜003 は FileNotFoundError で赤（流さずに緑にしない）。道具の見分けが正しいかは **K1503-CI-004**",
+    "目的": "段 v1.0.4 の全部の CI（47318625513）の G1 lint の赤のうち、整形だけの物を直す。どの葉の木でも緑だったが、段の枝 i/v1.0.4 で葉を合わせたときのぶつかりの直しが長い 1 行を作った物（試験でない 3 本）と、切る段で書いた試験のファイルが prettier・eslint の決まりを外れていた物（試験のファイル 23 本）を、段の枝で整える（PM の決め・.ticket-flow/out/v1.0.4/ci-fix-v104-m225.md の「合わせで生まれた整形」「整形（試験のファイル）」）。",
+    "何が起きたか": "- 不具合 1：段の CI の G1 lint（`eslint . && prettier --check`）が赤。段の枝で葉を合わせたときのぶつかりの直しで、次の 3 本に prettier の決まり（printWidth 120）を外れた長い 1 行ができた。葉の木ではどれも緑\n  - `apps/api/src/features/F4/create-ticket/hooks.ts`（GONE の Set・K-1488 の入れで K-1492 の MILESTONE_GONE と合わせた行）\n  - `apps/web/features/F10/ws/log.tsx`（import・K-1405 の入れで K-1399 の import と合わせた行）\n  - `apps/web/features/F4/ticket-peek/peek-host.tsx`（pageHref・more の物・K-1411 の入れで K-1415 と合わせた行）\n  - 再現の手順：段の枝 i/v1.0.4（a1b154ddca）の木で `pnpm exec prettier --check apps/api/src/features/F4/create-ticket/hooks.ts apps/web/features/F10/ws/log.tsx apps/web/features/F4/ticket-peek/peek-host.tsx` → hooks.ts・log.tsx の 2 本が `[warn]`。peek-host.tsx は今の段の枝では整っている（緑）が、後の合わせで崩れないよう CI-001 の守りに残し、prettier --write も当てる（変わらなければ差分は出ない）\n- 不具合 2：同じ G1 lint の eslint が試験のファイル 6 本で 7 件の赤（使わない名前 5 件・`import()` の型注釈 2 件）。うち `apps/web/tests/k/k478-filter.spec.ts:16` の使っていない取り込み `expectDisabled` の 1 件はこの葉で直さない（後に入る K-1505 が k478:439 でその名を使う・PM の決め）。CI の時、この葉は 5 本の 6 件（今の段の枝では k1454 の 2 件が消えて 4 本の 4 件・下の再現の手順）。eslint で止まったので prettier は CI では流れていないが、段の木で流すと試験のファイル 21 本が prettier の決まりを外れる。切る段の枝 c/v1.0.4 と段の枝 i/v1.0.4（a1b154ddca）の版を比べた（2026-12-04）：試験のファイル 23 本と mocks.tsx 2 本のうち 24 本は差が無い。k1454-notion-detail.spec.ts だけは違う：段の枝では K-1454 の入れ（a1b154ddca）で `import { expect, test, type Page }`・`(page: Page)` にもう直っていて（`import()` の型注釈は無い）、c/v1.0.4 の版は直る前のまま。試験でない hooks.ts・log.tsx も段の枝の版（ぶつかりの直しの行がある版）だけが正で、peek-host.tsx は c/v1.0.4 に無い。**正はどれも段の枝の版**（作る人は c/v1.0.4・本線の版を元にしない。下の「前提と制約」の手順）\n  - 再現の手順：段の枝の木で `pnpm exec eslint apps/api/test/features/F9/ticket-priorities-write.test.ts apps/web/tests/k/k1426-settings-priorities.spec.ts apps/web/tests/k/k1428-members-role.spec.ts apps/web/tests/k/k1454-notion-detail.spec.ts apps/web/tests/k/k1458-title-kind-group.spec.ts apps/web/tests/k/k478-filter.spec.ts` → CI の時は 7 件。今の段の枝（a1b154ddca）では 5 件（k1454 の 2 件は K-1454 の入れで消えた。この葉が直すのは 4 件・k478:16 の 1 件は外）。`pnpm exec prettier --check \"**/*.{ts,tsx,mjs,json,yml,yaml,md}\"` → CI の時は 24 本（不具合 1 の 3 本＋試験のファイル 21 本）。今の段の枝では 23 本（hooks.ts・log.tsx＋試験のファイル 21 本・peek-host.tsx は緑）\n\nCI のログ（.ticket-flow/out/v1.0.4/ci-run2-47318625513.log の G1 lint の行）で数え直した：eslint の赤は 11 件。そのうち 4 件（`apps/api/src/features/F9/settings/milestones.ts:73`・`priorities.ts:147` の no-irregular-whitespace）は葉 K-1423・K-1491 の直しで受け持つので、この葉に入れない。残りの 7 件（試験のファイル 6 本）のうち、k478:16 の `expectDisabled` の 1 件は K-1505 が使うので外し、6 件（試験のファイル 5 本）がこの葉。prettier は CI で流れていないので、段の枝の木の写しで `prettier --check` を全部に流した数（24 本）を使う。\n\n同じ形の所を全部出した（段の枝の先頭 a1b154ddca・切る段の枝の先頭 7b9bd59d6c で測り直した）:\n\nCI のログは段の外の置き場（.ticket-flow/out/v1.0.4/・木に無い）に在るので ```search の機械では数え直せない。手で流した命令と件数：\n\n```sh\ngrep -c \"error  \" .ticket-flow/out/v1.0.4/ci-run2-47318625513.log  # → 11 件\ngrep -c \"no-irregular-whitespace\" .ticket-flow/out/v1.0.4/ci-run2-47318625513.log  # → 4 件（受け持ちの外・K-1423・K-1491）\ngrep -c \"no-unused-vars\\|consistent-type-imports\" .ticket-flow/out/v1.0.4/ci-run2-47318625513.log  # → 7 件（うち 6 件がこの葉・k478:16 の 1 件は K-1505 が使うので外す）\n```\n\n木の中の数え直し（試験のファイルの在りか）：\n\n```search\ngit ls-files -- 'apps/api/test/features/F4/ticket-milestone.test.ts' 'apps/api/test/features/F5/change-log-stage.test.ts' 'apps/api/test/features/F9/settings.harness.ts' 'apps/api/test/features/F9/ticket-milestones-write.test.ts' 'apps/api/test/features/F9/ticket-priorities-read.test.ts' 'apps/api/test/features/F9/ticket-priorities-write.test.ts'  → 6 件\n```\n\n- 段の枝の木の写しで流した prettier（```search の機械では数え直せないので手で流した命令と件数・数え直しは試験の行 K1503-CI-001・CI-002 が段の CI で受け持つ）：`prettier --check \"**/*.{ts,tsx,mjs,json,yml,yaml,md}\"` → CI の時の木で 24 本（試験でない 3 本・試験のファイル 21 本）・今の段の枝（a1b154ddca）で 23 本（peek-host.tsx が緑になった・ほかは同じ）。上の changes: の 24 本＋eslint だけの 2 本〔k1426・k1454〕で 26 本。k478 は prettier が緑で、eslint の 1 件は K-1505 が使うのでこの葉の外）",
+    "CI が拾わなかった訳": "| 赤 | なぜ前に拾わなかったか | 次に拾う物 |\n|---|---|---|\n| 試験でない 3 本の長い 1 行 | 葉の CI は流さず、葉の木ではどれも緑。段の枝で合わせたぶつかりの直しの行は、段の全部の CI まで誰も整形を見ない | 段の全部の CI の G1 lint（今回拾った）と **K1503-CI-001** |\n| 試験のファイル 21 本の prettier | 切る段の精査は試験の中身を読むが整形の機械を流さない。葉の作る人は試験を変えない（凍結）ので、葉の側でも整えない | **K1503-CI-002** |\n| 試験のファイル 5 本の eslint 6 件 | 同上（切る段で eslint を流さない・作る段で試験は凍結） | **K1503-CI-003** |\n\n- 限り（試験が見ない物・精査が読む）：(1) 見るのはこの 26 本だけ。木の全部は段の CI の G1 lint が見る (2) 道具は木の `node_modules/.bin`。無ければ CI-001〜003 は FileNotFoundError で赤（流さずに緑にしない）。道具の見分けが正しいかは **K1503-CI-004**",
     "決める人に聞くこと": "- 無し — 整形の決まり（.prettierrc・eslint.config.mjs）は前から決まっている。中身・行 ID・期待は変えない",
-    "完了の条件": "- [ ] 下の表の 4 行（K1503-CI-001〜004）が段の全部の CI で緑：`python3 scripts/ci/k1503_stage_merge_format_test.py`\n- [ ] 段の全部の CI の G1 lint に、この 27 本の行が出ない",
-    "前提と制約": "分類: TOOL\n\n- 整形だけを直す。中身・行 ID・期待（expect・assert の値）・試験の名前は変えない\n- 試験でない 3 本は `prettier --write` だけ（手で字を直さない）\n- 試験のファイル 21 本は `prettier --write` だけ\n- eslint の 7 件は動きを変えない形で直す：使わない名前は消す（`A`・`SCOPE`・`expectDisabled`）か、使わない引数 `_p` を引数から外す。`import()` の型注釈 2 件は先頭の `import type` に移す。直した後に `prettier --write` を同じファイルに当てる\n- この葉は段の枝の木を直す。depends_on の葉を段の枝に合わせた後（ぶつかりの直しの行がある版）に入れる。先に入れると後の合わせで長い行に戻る見込みがある\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では使い捨ての置き場の行（CI-004）だけを準備の確かめとして流した",
-    "依存の理由": "- depends_on の 29 枚：この葉が変える 27 本を、同じ切る段のその葉たちも変える（段の枝でぶつかる元）。整形はその葉たちの版が段の枝で合わさった後に当てないと、後の合わせで崩れた行に戻るので、その葉たちの後に入れる（作る段は待たずに同時に作り、段の枝に入れる順だけを依存で決める）",
-    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 整える（試験でない） | `apps/api/src/features/F4/create-ticket/hooks.ts`・`apps/web/features/F10/ws/log.tsx`・`apps/web/features/F4/ticket-peek/peek-host.tsx` に `pnpm exec prettier --write` |\n| 整える（試験の prettier） | 試験のファイル 21 本（試験の表の CI-002 の 21 本）に `pnpm exec prettier --write` |\n| 整える（試験の eslint） | `apps/api/test/features/F9/ticket-priorities-write.test.ts:38`（`A`）・`apps/web/tests/k/k1426-settings-priorities.spec.ts:54`（`_p`）・`apps/web/tests/k/k1428-members-role.spec.ts:48`（`_p`）・`apps/web/tests/k/k1454-notion-detail.spec.ts:48・49`（`import()` の型注釈）・`apps/web/tests/k/k1458-title-kind-group.spec.ts:14`（`SCOPE`）・`apps/web/tests/k/k478-filter.spec.ts:16`（`expectDisabled`）→ その後 `prettier --write` |\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1503.txt` に 1 行 `python3 scripts/ci/k1503_stage_merge_format_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物） |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1503.json` を新しく作る：`{\"reads_ok\": {\"scripts/ci/k1503_stage_merge_format_test.py\": \"木の node_modules/.bin の prettier・eslint を 27 本に流す。使い捨ての置き場を作る。G65 が毎回流す・K-1503\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 試験（切る段で済み） | `scripts/ci/k1503_stage_merge_format_test.py` |\n| 目録で探した結果 | 使う：`node_modules/.bin/prettier`・`eslint`（.prettierrc・eslint.config.mjs）。似た物：K-1502（段の締めの前に段の枝を直す・試験だけの葉）。決まったファイルに prettier --check を流す試験は無かった（下の検索） |\n\n```search\ngit grep -l \"prettier.*--check\" -- 'scripts/ci/*_test.py' ':!scripts/ci/k1503_stage_merge_format_test.py'  → 0 件\n```",
+    "完了の条件": "- [ ] 下の表の 4 行（K1503-CI-001〜004）が段の全部の CI で緑：`python3 scripts/ci/k1503_stage_merge_format_test.py`\n- [ ] 段の全部の CI の G1 lint に、この 26 本の行が出ない",
+    "前提と制約": "分類: TOOL\n\n- 整形だけを直す。中身・行 ID・期待（expect・assert の値）・試験の名前は変えない\n- **作業場所に段の枝の今の版を置いてから直す**（作る人の作業場所は本線から作られ、持ち込まれるのは md・tests:・carry: だけ。changes: のうち 24 本〔新しく作る scripts/ci/ の 2 本を除く〕は本線に無く、hooks.ts・log.tsx は本線の古い版でぶつかりの直しの行が無い。そのまま prettier をかけても何も直らない）。手順は 1 つ：作業場所の根で `git fetch` の後（段の枝が手元に無ければ）、`git checkout i/v1.0.4 -- <changes: のうち scripts/ci/ の 2 本を除く 28 本>` で段の枝の今の版を置き、その上で下の prettier・eslint をかける。carry: は使わない（carry: は切る段の版で、段の枝と違う hooks.ts・log.tsx・peek-host.tsx・k1454 には使えない）。依存の葉がまだ段の枝に入っていなくても待たない（その時の段の枝の版を置く）\n- 試験でない 3 本は `prettier --write` だけ（手で字を直さない）\n- 試験のファイル 21 本は `prettier --write` だけ\n- eslint の 4 件は動きを変えない形で直す。直した後に `prettier --write` を同じファイルに当てる\n  - `apps/api/test/features/F9/ticket-priorities-write.test.ts`：38 行 `let A: World;` を消し、42 行 `A = await s.world(\"設定 優先度を書く A\");` は `await s.world(\"設定 優先度を書く A\");` として呼びを残す（もう 1 つの会社を作る準備は変えない。42 行ごと消さない）\n  - `apps/web/tests/k/k1458-title-kind-group.spec.ts:14` の `SCOPE`：取り込みの名前だけなので消してよい（`SCOPE_KR` は残す）\n  - `apps/web/tests/k/k1426-settings-priorities.spec.ts:54`・`k1428-members-role.spec.ts:48` の使わない引数 `_p`：引数から外す\n  - `apps/web/tests/k/k1454-notion-detail.spec.ts`：段の枝ではもう直っている（`import { expect, test, type Page }`・`(page: Page)`）。段の枝の版を置き、`import()` の直しは当てない（CI-003 は守りとして 5 本のまま残る）。c/v1.0.4 の版を元に直さない\n- `apps/web/tests/k/k478-filter.spec.ts:16` の使っていない取り込み `expectDisabled` は消さない・k478 に触らない（後に入る K-1505 が k478:439 でその名を使う。消すと K-1505 の呼びだけが残り型の赤になる・PM の決め）\n- この葉は段の枝の木を直す。depends_on の葉を段の枝に合わせた後（ぶつかりの直しの行がある版）に入れる。先に入れると後の合わせで長い行に戻る見込みがある\n- 段の枝に入れるときのぶつかりの見込み：本線に無い 24 本（試験のファイル 23 本のうち k571・settings.harness.ts を除く 21 本・peek-host.tsx・mocks.tsx 2 本）は葉と段の枝の両方で足した形になり、中身が違えばぶつかる（作った後に段の枝へ入った依存の葉が同じファイルを変えた時）。hooks.ts・log.tsx・peek-host.tsx は整えた行そのものがぶつかる。解き方は 1 つ：段の側の作業場所（flow.py lane に出る所）で、ぶつかったファイルを段の枝の版のまま取り、上の eslint の 4 件の直しを当て、`prettier --write` をかけ直す（-X は使わない・コミットしない）→ `flow.py fixed K-1503 --by <名前>`。k1454 と k478 は段の枝の版のまま\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では使い捨ての置き場の行（CI-004）だけを準備の確かめとして流した",
+    "依存の理由": "- depends_on の 29 枚：この葉が変える 26 本を、同じ切る段のその葉たちも変える（段の枝でぶつかる元）。整形はその葉たちの版が段の枝で合わさった後に当てないと、後の合わせで崩れた行に戻るので、その葉たちの後に入れる（作る段は待たずに同時に作り、段の枝に入れる順だけを依存で決める）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 段の枝の版を置く（最初に） | 作業場所の根で `git checkout i/v1.0.4 -- <changes: のうち scripts/ci/ の 2 本を除く 28 本>`（「前提と制約」の手順。本線の版・c/v1.0.4 の版を元にしない） |\n| 整える（試験でない） | `apps/api/src/features/F4/create-ticket/hooks.ts`・`apps/web/features/F10/ws/log.tsx`・`apps/web/features/F4/ticket-peek/peek-host.tsx` に `pnpm exec prettier --write` |\n| 整える（試験の prettier） | 試験のファイル 21 本（試験の表の CI-002 の 21 本）に `pnpm exec prettier --write` |\n| 整える（試験の eslint） | `apps/api/test/features/F9/ticket-priorities-write.test.ts:38`（`A`）・`apps/web/tests/k/k1426-settings-priorities.spec.ts:54`（`_p`）・`apps/web/tests/k/k1428-members-role.spec.ts:48`（`_p`）・`apps/web/tests/k/k1458-title-kind-group.spec.ts:14`（`SCOPE`）の 4 件（`A` は宣言だけ消し 42 行の `s.world` の呼びは残す） → その後 `prettier --write`。k1454 は段の枝で直っているので当てない |\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1503.txt` に 1 行 `python3 scripts/ci/k1503_stage_merge_format_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物） |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1503.json` を新しく作る：`{\"reads_ok\": {\"scripts/ci/k1503_stage_merge_format_test.py\": \"木の node_modules/.bin の prettier・eslint を 26 本に流す。使い捨ての置き場を作る。G65 が毎回流す・K-1503\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 試験（切る段で済み） | `scripts/ci/k1503_stage_merge_format_test.py` |\n| 目録で探した結果 | 使う：`node_modules/.bin/prettier`・`eslint`（.prettierrc・eslint.config.mjs）。似た物：K-1502（段の締めの前に段の枝を直す・試験だけの葉）。決まったファイルに prettier --check を流す試験は無かった（下の検索） |\n\n```search\ngit grep -l \"prettier.*--check\" -- 'scripts/ci/*_test.py' ':!scripts/ci/k1503_stage_merge_format_test.py'  → 0 件\n```",
     "テストの型（分類 TOOL）": "- TP-TOOL-01：K1503-CI-004（使い捨ての置き場で、整っていない・整った・無いファイル）\n- TP-TOOL-02：K1503-CI-001〜003（道具が無ければ赤・何も見ずに緑にしない）\n- 要らない: TP-TOOL-03 外の環境の値を読まない\n\nG-11〜G-16 の判定（行 ID は下の表）:\n\n- G-11 外の資源の実在：N/A — バケット・キュー・秘密・DNS・外の API に触らない。道具（node_modules/.bin）が在ることは CI-001〜003 が FileNotFoundError で見る\n- G-12 切り替わりの瞬間：N/A — 状態の移り変わりを持たない。ファイルの整形だけ\n- G-13 機能の組み合わせ：N/A — ほかの機能と組まない。整形だけで動きを変えない\n- G-14 口座状態の波及：N/A — 口座・セッション・トークンに触らない\n- G-15 信号なし終了：該当 K1503-CI-004 — 無いファイルを prettier が赤にすることを見る。CI-001〜003 は道具が無ければ赤\n- G-16 有限資源の枯渇：N/A — DB 接続・メモリ・外の API の回数を使わない。prettier・eslint を 1 回ずつ流すだけ",
     "外に影響する手順": "- なし — 木のファイルの整形だけ",
-    "テスト仕様と確認の結果": "`scripts/ci/k1503_stage_merge_format_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1503-CI-001 | 対象の状態 | 試験でない 3 本（hooks.ts・log.tsx・peek-host.tsx） | `prettier --check` が緑（出力が空） |\n| K1503-CI-002 | 対象の状態 | 試験のファイル 21 本 | `prettier --check` が緑（出力が空） |\n| K1503-CI-003 | 対象の状態 | 試験のファイル 6 本（eslint の 7 件の在りか） | `eslint --max-warnings 0` の終わりの値が 0 |\n| K1503-CI-004 | 入力 | 使い捨ての置き場（整っていない 1 本・整った 1 本・無いファイル） | 整っていない物は赤（名が出る）・整った物は緑・無いファイルは赤 |",
-    "前からの試験を替えた所": "```search\ngit grep -l \"k1503\\|K-1503\" -- apps scripts ':!scripts/ci/k1503_stage_merge_format_test.py'  → 0 件\n```\n\n- apps/api/test/features/F11/ticket-detail-guest-share.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F4/create-stage.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F4/ticket-priority-master.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/flow-ticket-settings.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-fields-edit.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-fields-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-kinds-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-milestones-read.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-stages-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/web/tests/k/k825-audit.spec.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- scripts/ci/contract_shape_test.py: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- 試験のファイル 24 本：整形だけを替える — 空白・改行・使わない名前・型の import の書き方。中身・行 ID・期待・試験の名前は変えない（段の CI の G1 lint の赤・PM の決め）\n  - apps/api/test/features/F4/ticket-milestone.test.ts（K-1492）・apps/api/test/features/F5/change-log-stage.test.ts（K-1463）・apps/api/test/features/F9/settings.harness.ts（K-1422 ほか）・apps/api/test/features/F9/ticket-milestones-write.test.ts（K-1491）・apps/api/test/features/F9/ticket-priorities-read.test.ts（K-1422）・apps/api/test/features/F9/ticket-priorities-write.test.ts（K-1423）\n  - apps/web/tests/k/ の k1400・k1403・k1404・k1426・k1428・k1439・k1441・k1454・k1455・k1458・k1483・k1486・k1487・k1495・k1496・k1497・k478・k571 の spec.ts",
-    "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM の決め）：ci-fix-v104-m225.md の「合わせで生まれた整形」（試験でない 3 本）と「整形（試験のファイル）」（24 本）を 1 枚に切った。CI のログの G1 lint で数え直し、no-irregular-whitespace の 4 件は K-1423・K-1491 が受け持つので外した\n- 2026-12-04 切る段（cut-review --check の指摘）：変えるファイルが同じ切る段の 29 枚の葉と重なるので、その 29 枚を depends_on にした（段の枝に入れる順を依存で守る）。画面のコード 2 本の今の状態として mock: に v104-audit-live（log.tsx・K-1399）と v104-peek-all（peek-host.tsx・K-1415）を書いた（見た目を変えない）。前からの試験 11 本を「替えない」で並べた。CI のログの数え直しは木の外なので ```search から外して手で流した命令に書いた\n- 2026-12-04 切る段（G68 の止まり・v104-g68）：mock: の状態 v104-audit-live（持ち主 K-1399）・v104-peek-all（持ち主 K-1415）の置き場 apps/web/app/(dev)/dev/mock/v104-loading/mocks.tsx・v104-detail/mocks.tsx を changes: に足し、運ぶ形にした（中身は変えない）。前例は K-1339・K-1341・K-1342・K-1356・K-1374・K-1471（どれも置き場を changes: に持ち、mocks.tsx を変えずに取り込んだ）。画面のコードを別の葉に分ける道・G68 の門を直す道は取らない（門は変えない・整形だけの直しを 2 枚に割らない）\n- 2026-12-04 切る段（範囲の回 47331448498 の static・v104-x10）：range-fix-v104-n1.md の表の、葉の流れでは直らない段の側の物（prettier：hooks.ts:42・log.tsx:8・試験のファイル 21 本、eslint：k1428-members-role.spec.ts:48 の `_p`）と突き合わせた。どれももう changes:・実施事項・試験の表・「前からの試験を替えた所」に在るので足した物は無い。決定ログの言い回し（写しの検出に当たった 1 行）だけを直した"
+    "テスト仕様と確認の結果": "`scripts/ci/k1503_stage_merge_format_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1503-CI-001 | 対象の状態 | 試験でない 3 本（hooks.ts・log.tsx・peek-host.tsx） | `prettier --check` が緑（出力が空） |\n| K1503-CI-002 | 対象の状態 | 試験のファイル 21 本 | `prettier --check` が緑（出力が空） |\n| K1503-CI-003 | 対象の状態 | 試験のファイル 5 本（eslint の 6 件の在りか） | `eslint --max-warnings 0` の終わりの値が 0 |\n| K1503-CI-004 | 入力 | 使い捨ての置き場（整っていない 1 本・整った 1 本・無いファイル） | 整っていない物は赤（名が出る）・整った物は緑・無いファイルは赤 |",
+    "前からの試験を替えた所": "```search\ngit grep -l \"k1503\\|K-1503\" -- apps scripts ':!scripts/ci/k1503_stage_merge_format_test.py'  → 0 件\n```\n\n- apps/api/test/features/F11/ticket-detail-guest-share.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F4/create-stage.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F4/ticket-priority-master.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/flow-ticket-settings.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-fields-edit.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-fields-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-kinds-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-milestones-read.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/api/test/features/F9/ticket-stages-write.test.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- apps/web/tests/k/k825-audit.spec.ts: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- scripts/ci/contract_shape_test.py: 替えない — この葉が整える物（hooks.ts・log.tsx・peek-host.tsx・settings.harness.ts ほか）を使うが、整形（空白・改行・型の import の書き方）だけで動き・出す値・名前を変えないので期待は同じ\n- scripts/ci/k1505_disabled_wait_sweep_test.py: 替えない — この葉が整える試験のファイル（k1404・k1426・k1441・k1455・k1458・k1495 ほか）の字を読むが、見るのは K-1505 が直した後の `expectDisabled(…)` の呼びと取り込みの形。K-1505 は depends_on でこの葉の後に入り、この葉は空白・改行・使わない名前・型の import の書き方だけを替えるので期待は同じ\n- 試験のファイル 23 本：整形だけを替える — 空白・改行・使わない名前・型の import の書き方。中身・行 ID・期待・試験の名前は変えない（段の CI の G1 lint の赤・PM の決め）\n  - apps/api/test/features/F4/ticket-milestone.test.ts（K-1492）・apps/api/test/features/F5/change-log-stage.test.ts（K-1463）・apps/api/test/features/F9/settings.harness.ts（K-1422 ほか）・apps/api/test/features/F9/ticket-milestones-write.test.ts（K-1491）・apps/api/test/features/F9/ticket-priorities-read.test.ts（K-1422）・apps/api/test/features/F9/ticket-priorities-write.test.ts（K-1423）\n  - apps/web/tests/k/ の k1400・k1403・k1404・k1426・k1428・k1439・k1441・k1454・k1455・k1458・k1483・k1486・k1487・k1495・k1496・k1497・k571 の spec.ts",
+    "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM の決め）：ci-fix-v104-m225.md の「合わせで生まれた整形」（試験でない 3 本）と「整形（試験のファイル）」（24 本）を 1 枚に切った。CI のログの G1 lint で数え直し、no-irregular-whitespace の 4 件は K-1423・K-1491 が受け持つので外した\n- 2026-12-04 切る段（cut-review --check の指摘）：変えるファイルが同じ切る段の 29 枚の葉と重なるので、その 29 枚を depends_on にした（段の枝に入れる順を依存で守る）。画面のコード 2 本の今の状態として mock: に v104-audit-live（log.tsx・K-1399）と v104-peek-all（peek-host.tsx・K-1415）を書いた（見た目を変えない）。前からの試験 11 本を「替えない」で並べた。CI のログの数え直しは木の外なので ```search から外して手で流した命令に書いた\n- 2026-12-04 切る段（G68 の止まり・v104-g68）：mock: の状態 v104-audit-live（持ち主 K-1399）・v104-peek-all（持ち主 K-1415）の置き場 apps/web/app/(dev)/dev/mock/v104-loading/mocks.tsx・v104-detail/mocks.tsx を changes: に足し、運ぶ形にした（中身は変えない）。前例は K-1339・K-1341・K-1342・K-1356・K-1374・K-1471（どれも置き場を changes: に持ち、mocks.tsx を変えずに取り込んだ）。画面のコードを別の葉に分ける道・G68 の門を直す道は取らない（門は変えない・整形だけの直しを 2 枚に割らない）\n- 2026-12-04 切る段（範囲の回 47331448498 の static・v104-x10）：range-fix-v104-n1.md の表の、葉の流れでは直らない段の側の物（prettier：hooks.ts:42・log.tsx:8・試験のファイル 21 本、eslint：k1428-members-role.spec.ts:48 の `_p`）と突き合わせた。どれももう changes:・実施事項・試験の表・「前からの試験を替えた所」に在るので足した物は無い。決定ログの言い回し（写しの検出に当たった 1 行）だけを直した\n- 2026-12-04 切る段（PM の決め・v104-x13）：k478-filter.spec.ts:16 の使っていない取り込み `expectDisabled` は、後に入る K-1505 が k478:439 で使うので消さない。k478 はこの葉の直しがその 1 件だけ（prettier は緑）なので、changes:・実施事項・行の表・前からの試験の節と、試験の ESLINT_TESTS から外した（26 本・eslint は 5 本の 6 件）\n- 2026-12-04 切る段（精査 v104-r1503 の F1〜F3・v104-x15）：作る人の作業場所は本線から作られ、changes: の 24 本が本線に無く hooks.ts・log.tsx は古い版なので、最初に `git checkout i/v1.0.4 -- <28 本>` で段の枝の今の版を置く手順を 1 つに決め、段の枝に入れるときのぶつかりの見込みと解き方を書いた（carry: は切る段の版なので使わない）。段の枝 a1b154ddca と比べ直し、k1454 は K-1454 の入れで `import()` の型注釈がもう直っているので当てない（CI-003 の守りは 5 本のまま）・eslint の直しは 4 件・prettier は今 23 本と書いた。ticket-priorities-write の `A` は宣言だけ消し 42 行の `s.world` の呼びは残す（会社を作る準備を変えない）"
    },
    "file": "11_tickets/K-1503.md"
   },
@@ -73686,10 +73690,103 @@
     "テストの型（分類 TOOL）": "- TP-TOOL-01：K1505-CI-004（使い捨ての置き場で、前の形と直した形）\n- TP-TOOL-02：K1505-CI-001〜003（ファイルが無ければ FileNotFoundError で赤・数が合わなければ赤。何も見ずに緑にしない：CI-001 は 32 か所の数をまず確かめる）\n- 要らない: TP-TOOL-03 外の環境の値を読まない\n\n分かれ道（8 観点）：入力＝前の形・直した形・字を替えた形（CI-004）／対象の状態＝18 本の今の版（CI-001〜003）／時間・入口・利用者の状態＝無し（ファイルの字を読むだけ）／失敗＝ファイルが無い（FileNotFoundError で赤）・数が違う（赤）／操作の揺れ＝同じ的が 2〜3 回出る形（k1427・k1455・k1495・k1501 は数で見る）／守り＝直の toBeDisabled が 1 つでも残れば赤\n\nG-11〜G-16 の判定（行 ID は下の表）:\n\n- G-11 外の資源の実在：N/A — バケット・キュー・秘密・DNS・外の API に触らない。読むファイルが在ることは CI-001〜003 が FileNotFoundError で見る\n- G-12 切り替わりの瞬間：N/A — この葉が直すのはまさに手当ての前後の読み違いだが、試験そのものは字を見るだけで状態を持たない。手当ての瞬間は前からの K1363-UI-001（k1363-hydrated.spec.ts）が見る\n- G-13 機能の組み合わせ：N/A — ほかの機能と組まない。試験の確かめ方だけ\n- G-14 口座状態の波及：N/A — 口座・セッション・トークンに触らない\n- G-15 信号なし終了：該当 K1505-CI-004 — 直の toBeDisabled が残る・hydrated が無い・読む式の字が替わった形をどれも赤にする\n- G-16 有限資源の枯渇：N/A — DB 接続・メモリ・外の API の回数を使わない",
     "外に影響する手順": "- なし — 木の試験のファイルの字だけ",
     "テスト仕様と確認の結果": "`scripts/ci/k1505_disabled_wait_sweep_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1505-CI-001 | 対象の状態 | DW1 の 17 本 32 か所 | 前の `expect(<的>[, <説明>]).toBeDisabled()` と同じ的・同じ説明の `expectDisabled(<的>[, <説明>])`（k252 は `expectHydratedDisabled`）がファイルごとに決まった数だけ在り（合わせて 32）、17 本に `.toBeDisabled(` が 0 |\n| K1505-CI-002 | 対象の状態 | DW2 の 2 か所（k1404 の membersShape・k587 の slashOff） | 手伝いの頭から読む式までの間に `await hydrated(page);` が在り、読む式は前と同じ字 |\n| K1505-CI-003 | 対象の状態 | 直した 18 本の取り込み | `../_lib/hydrated` から使う名前を取り込む（17 本 expectDisabled・k1404 は hydrated も・k252 は `expectDisabled as expectHydratedDisabled`・k587 は hydrated） |\n| K1505-CI-004 | 入力 | 使い捨ての置き場（直の toBeDisabled・hydrated の無い slashOff・読む式の字を替えた slashOff・直した形） | 前の 3 つの形は赤、直した形は緑 |\n| K1363-DW-001（前から） | 対象の状態 | 段の木の apps/web/tests の全部 | `disabled_wait.py` の赤が 0（K-1452 が段の枝に入った後） |\n| K1363-DW-002〜006（前から） | 入力 | 字の検査と --fix の見分け | 前と同じく緑（この葉は道具を替えない） |",
-    "前からの試験を替えた所": "```search\ngit grep -l \"k1505\\|K-1505\" -- apps scripts ':!scripts/ci/k1505_disabled_wait_sweep_test.py'  → 0 件\n```\n\n替えるのは押せないことを読む時だけで、的・説明の字・期待（押せない）・行 ID・試験の名前・操作の順は替えない（K-1363.md 61〜66 行の DW の形：toBeDisabled は `python3 scripts/ci/disabled_wait.py --fix` で `await expectDisabled(<的>[, <説明>])` に、待たずに読む isDisabled は前に `await hydrated(page)` を手で 1 行）。\n\n- apps/web/tests/k/k1404-page-frame-loading.spec.ts: 替える — K1404-UI-002（104・105・106 の 3 か所・DW1）と、K1404 の絵と本番の形を比べる行（292・297 で呼ぶ手伝い membersShape・54 の DW2）。membersShape は読む前に手当てを待つ（比べる 8 つの欄と字は同じ）\n- apps/web/tests/k/k1426-settings-priorities.spec.ts: 替える — K1426-UI-008（214・DW1）\n- apps/web/tests/k/k1427-priority-pick.spec.ts: 替える — K1427-UI-005（102・107）・K1427-UI-011（278）（DW1）\n- apps/web/tests/k/k1435-kselect.spec.ts: 替える — K1435-UI-006（160・DW1）\n- apps/web/tests/k/k1441-select.spec.ts: 替える — K1441-UI-006（204・DW1）\n- apps/web/tests/k/k1442-create-selects.spec.ts: 替える — K1442-UI-014（290）・K1442-UI-015（320）（DW1）\n- apps/web/tests/k/k1446-filter-bar.spec.ts: 替える — K1446-UI-009（198）・K1446-UI-010（209）・K1446-UI-020（396）（DW1）\n- apps/web/tests/k/k1455-prop-edit.spec.ts: 替える — K1455-UI-002（79）・K1455-UI-007（210）・K1455-UI-025（441・458）（DW1）。答えを止めている間に読むので、手当ての後も押せないままの期待は同じ\n- apps/web/tests/k/k1458-title-kind-group.spec.ts: 替える — K1458-UI-024（444・DW1）\n- apps/web/tests/k/k1493-settings-milestones.spec.ts: 替える — K1493-UI-014（420・428・DW1）\n- apps/web/tests/k/k1495-band-milestone.spec.ts: 替える — K1495-UI-003（112）・K1495-UI-005（134）・K1495-UI-006（145）（DW1）\n- apps/web/tests/k/k1501-move-children.spec.ts: 替える — K1501-UI-001（34）・K1501-UI-004（81）・K1501-UI-007（154）（DW1）\n- apps/web/tests/k/k252-ticket-list-all.spec.ts: 替える — K252-UI-007（123・DW1・別名 expectHydratedDisabled）\n- apps/web/tests/k/k395-progress.spec.ts: 替える — K395-UI-024（881・DW1）\n- apps/web/tests/k/k478-filter.spec.ts: 替える — K478-UI-017（439・DW1）\n- apps/web/tests/k/k569-items.spec.ts: 替える — K569-UI-010（275・DW1）\n- apps/web/tests/k/k587-doc-editor-format.spec.ts: 替える — 手伝い slashOff（82 の DW2・押せない形かを読む行を使う K587 の行）。読む前に手当てを待つ（読む式は同じ）\n- apps/web/tests/k/k818-members-list.spec.ts: 替える — K818-UI-015（368・DW1）\n- scripts/ci/k1363_disabled_wait_test.py: 替えない — 字の検査の道具と行（K1363-DW-001〜006）はそのまま。この葉の後に DW-001 が緑になる（tests: には書かない：木の全部を読む試験で changes: の道を字で持たないので、切る段の字の検査が「直す道が無い」で止める。段の全部の CI では g65.d/K-1363.txt で毎回流れる）\n- scripts/ci/k1503_stage_merge_format_test.py: 替えない — 同じ spec（k1404・k1426・k1441・k1455・k1458・k1495・k478）の prettier・eslint を見る。この葉は直した後に prettier --write を当て、使う名前を足すだけ（使わない名前を作らない）なので期待は同じ\n- apps/web/tests/k/k1363-hydrated.spec.ts: 替えない — 道具 expectDisabled・hydrated の動きを見る行（K1363-UI-001・002）。道具は替えない",
+    "前からの試験を替えた所": "```search\ngit grep -l \"k1505\\|K-1505\" -- apps scripts ':!scripts/ci/k1505_disabled_wait_sweep_test.py'  → 1 件（scripts/ci の k1503_stage_merge_format_test.py:7 ＝ K-1503 の試験の説明の字「後に入る K-1505 が使うので外す」。この葉の試験の呼びでは無い・下の節の「替えない」の行）\n```\n\n替えるのは押せないことを読む時だけで、的・説明の字・期待（押せない）・行 ID・試験の名前・操作の順は替えない（K-1363.md 61〜66 行の DW の形：toBeDisabled は `python3 scripts/ci/disabled_wait.py --fix` で `await expectDisabled(<的>[, <説明>])` に、待たずに読む isDisabled は前に `await hydrated(page)` を手で 1 行）。\n\n- apps/web/tests/k/k1404-page-frame-loading.spec.ts: 替える — K1404-UI-002（104・105・106 の 3 か所・DW1）・K1404-UI-012（292・297 で呼ぶ手伝い membersShape・54 の DW2）。membersShape は読む前に手当てを待つ（比べる 8 つの欄と字は同じ）\n- apps/web/tests/k/k1426-settings-priorities.spec.ts: 替える — K1426-UI-008（214・DW1）\n- apps/web/tests/k/k1427-priority-pick.spec.ts: 替える — K1427-UI-005（102・107）・K1427-UI-011（278）（DW1）\n- apps/web/tests/k/k1435-kselect.spec.ts: 替える — K1435-UI-006（160・DW1）\n- apps/web/tests/k/k1441-select.spec.ts: 替える — K1441-UI-006（204・DW1）\n- apps/web/tests/k/k1442-create-selects.spec.ts: 替える — K1442-UI-014（290）・K1442-UI-015（320）（DW1）\n- apps/web/tests/k/k1446-filter-bar.spec.ts: 替える — K1446-UI-009（198）・K1446-UI-010（209）・K1446-UI-020（396）（DW1）\n- apps/web/tests/k/k1455-prop-edit.spec.ts: 替える — K1455-UI-002（79）・K1455-UI-007（210）・K1455-UI-025（441・458）（DW1）。答えを止めている間に読むので、手当ての後も押せないままの期待は同じ\n- apps/web/tests/k/k1458-title-kind-group.spec.ts: 替える — K1458-UI-024（444・DW1）\n- apps/web/tests/k/k1493-settings-milestones.spec.ts: 替える — K1493-UI-014（420・428・DW1）\n- apps/web/tests/k/k1495-band-milestone.spec.ts: 替える — K1495-UI-003（112）・K1495-UI-005（134）・K1495-UI-006（145）（DW1）\n- apps/web/tests/k/k1501-move-children.spec.ts: 替える — K1501-UI-001（34）・K1501-UI-004（81）・K1501-UI-007（154）（DW1）\n- apps/web/tests/k/k252-ticket-list-all.spec.ts: 替える — K252-UI-007（123・DW1・別名 expectHydratedDisabled）\n- apps/web/tests/k/k395-progress.spec.ts: 替える — K395-UI-024（881・DW1）\n- apps/web/tests/k/k478-filter.spec.ts: 替える — K478-UI-017（439・DW1）\n- apps/web/tests/k/k569-items.spec.ts: 替える — K569-UI-010（275・DW1）\n- apps/web/tests/k/k587-doc-editor-format.spec.ts: 替える — K587-UI-010・K587-UI-011（手伝い slashOff を呼ぶ・82 の DW2）。読む前に手当てを待つ（読む式は同じ）\n- apps/web/tests/k/k818-members-list.spec.ts: 替える — K818-UI-015（368・DW1）\n- scripts/ci/k1363_disabled_wait_test.py: 替えない — 字の検査の道具と行（K1363-DW-001〜006）はそのまま。この葉の後に DW-001 が緑になる（tests: には書かない：木の全部を読む試験で changes: の道を字で持たないので、切る段の字の検査が「直す道が無い」で止める。段の全部の CI では g65.d/K-1363.txt で毎回流れる）\n- scripts/ci/k1503_stage_merge_format_test.py: 替えない — 同じ spec（k1404・k1426・k1441・k1455・k1458・k1495・k478）の prettier・eslint を見る。この葉は直した後に prettier --write を当て、使う名前を足すだけ（使わない名前を作らない）なので期待は同じ\n- apps/web/tests/k/k1363-hydrated.spec.ts: 替えない — 道具 expectDisabled・hydrated の動きを見る行（K1363-UI-001・002）。道具は替えない",
     "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM の決め 21:2x）：test-fix-v104-t11.md の「PM への注意」の 35 件のうち、K-1452 で直した doc-tools-kit.ts の 1 件を外した 34 件（DW1 32・DW2 2・18 本）を、葉ごとに戻さず片付けの葉 1 本に切った（前例は K-1503）。段の木の写しに --fix・手の 2 か所・prettier を当てた写しで、disabled_wait.py の赤は doc-tools-kit.ts:104 の 1 件だけになることを確かめた\n- 2026-12-04 切る段：depends_on は、直す spec を tests:／carry: に持ち state.json の stage が merge でない葉（K-1426・K-1442・K-1453・K-1454・K-1458・K-1493）と、同じ spec の整形を持つ K-1503（k478 の取り込みの順）と、0 件の条件を受け持つ K-1452\n- 2026-12-04 切る段（cut-review --check の指摘）：変えるファイルが重なり依存で結ばれていない K-1484（k395）・K-1501（k1501）を depends_on に足した。前例を言う字を「写しの言い回し」に当たらない形に替えた\n- 2026-12-04 切る段（cut-review --check の指摘）：tests: から scripts/ci/k1363_disabled_wait_test.py を外した（木の全部を読み changes: の道を字で持たないので「直す道が無い」で止まる）。完了の条件と表には前からの行として残す。新しい試験は 18 本の道を字で持つ形にした。前からの試験に k1503_stage_merge_format_test.py を「替えない」で足した"
    },
    "file": "11_tickets/K-1505.md"
+  },
+  {
+   "id": "K-1506",
+   "title": "【v1.0.4・バグ】段 v1.0.4 の締めの前に、段の枝 i/v1.0.4 に残る古いチケットの md を切る段 c/v1.0.4 の版にそろえる（G53 TO2・TO3 の赤）",
+   "kind": "タスク",
+   "fix_kind": "バグ",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.4",
+   "area": "試験",
+   "assignee": "実装",
+   "due": "2026-12-05",
+   "estimate_hours": "0.2",
+   "estimate_basis": "実測なし・仮。K-1502（md を切る段の枝から置く・CI の結線 2 ファイル・0.2 時間）と同じ形：md 29 枚を git checkout で置く 2 分・build_index.py 1 分・CI の結線 2 ファイル 5 分・試験 3 行を流す 3 分。試験は切る段で書き済み",
+   "decisions": [
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "チケットの md を切る段の版に置き、索引を作り直すだけ。製品のコード・DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1506_stage_md_sync_test.py"
+   ],
+   "carry": [],
+   "depends_on": [
+    "K-1405",
+    "K-1408",
+    "K-1409",
+    "K-1442",
+    "K-1502"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "11_tickets/K-444.md",
+    "11_tickets/K-1400.md",
+    "11_tickets/K-1401.md",
+    "11_tickets/K-1405.md",
+    "11_tickets/K-1406.md",
+    "11_tickets/K-1408.md",
+    "11_tickets/K-1409.md",
+    "11_tickets/K-1410.md",
+    "11_tickets/K-1423.md",
+    "11_tickets/K-1435.md",
+    "11_tickets/K-1442.md",
+    "11_tickets/K-1443.md",
+    "11_tickets/K-1446.md",
+    "11_tickets/K-1451.md",
+    "11_tickets/K-1453.md",
+    "11_tickets/K-1458.md",
+    "11_tickets/K-1461.md",
+    "11_tickets/K-1462.md",
+    "11_tickets/K-1463.md",
+    "11_tickets/K-1467.md",
+    "11_tickets/K-1480.md",
+    "11_tickets/K-1481.md",
+    "11_tickets/K-1483.md",
+    "11_tickets/K-1484.md",
+    "11_tickets/K-1485.md",
+    "11_tickets/K-1493.md",
+    "11_tickets/K-1494.md",
+    "11_tickets/K-1495.md",
+    "11_tickets/K-1498.md",
+    "11_tickets/README.md",
+    "11_tickets/tickets.csv",
+    "11_tickets/tickets.json",
+    "scripts/ci/g65.d/K-1506.txt",
+    "scripts/ci/ci_scope.d/K-1506.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "段 v1.0.4 の全部の CI の前に、段の枝 i/v1.0.4 のチケットの md を切る段の枝 c/v1.0.4 の版にそろえ、G53（試験はどれも 1 つのチケットに属する）の TO2・TO3 の赤を消す。切る段で直し手（x5・x8）が tests: → carry: に直した md は、既に段の枝に入った葉が入り直さないので、段の枝の側が古いまま残る。この葉がその持ち主になり、段の葉が全部入った後に入れる（前例 K-1502 と同じ形）。",
+    "何が起きたか": "- 不具合：範囲の回 47339539644 の G53 が赤（TO2 44 件・TO3 19 件。ログ .ticket-flow/out/v1.0.4/range-47339539644.log・`gh run view 47339539644 -R engine-base-ci/wfe-2611 --log-failed`）\n  - TO2 の形：`apps/web/tests/k/k228-bands.spec.ts が 2 つ以上のチケットに属する：K-228, K-1480, K-1485`（前のチケットの試験を、段の枝の古い md の tests: が持ったまま）\n  - TO3 の形：`K-1410 の tests: apps/web/tests/k/peek-kit.ts がどのファイルにも当たらない`（試験でない部品を tests: に書いたまま）\n  - 再現の手順：段の枝 i/v1.0.4 の木で `python3 scripts/ci/test_owner_gate.py`\n\n同じ形の所を全部出した（段の枝の先頭 45b3ebcb81・切る段の枝の先頭 59ab00803e・分かれ目は本線の ad73716a97）。git diff は ```search の機械（git grep・git ls-files・grep・rg・find だけ）では数え直せないので、手で流した命令と件数を下に書く（数え直しは試験の行 K1506-CI-001・CI-002 が段の CI で受け持つ）:\n\n```sh\ngit diff --name-only i/v1.0.4 c/v1.0.4 -- 11_tickets/\n# → 38 件（md 35 枚と生成物 3 つ）\n```\n\n- 35 枚の内訳（.ticket-flow/state.json の staged と stage で分けた）:\n  - 段の枝に入った葉の md（この葉が持つ・28 枚）：K-1400 K-1401 K-1405 K-1406 K-1408 K-1409 K-1410 K-1423 K-1435 K-1442 K-1443 K-1446 K-1451 K-1453 K-1458 K-1461 K-1462 K-1463 K-1467 K-1480 K-1481 K-1483 K-1484 K-1485 K-1493 K-1494 K-1495 K-1498\n    - うち K-1405・K-1408・K-1409（verify）と K-1442（build）は作る段に戻っていて後で入り直す。葉の枝 t/K-… の md も c/v1.0.4 と違う（`git diff --quiet c/v1.0.4 t/K-<n> -- 11_tickets/K-<n>.md` が 4 枚とも違う）ので、入り直しで古い版が段の枝に戻る見込みがある。外さずにこの葉が持ち、4 本を依存にして後に入れる\n  - 前の版のチケットの md で、持ち主の葉が段の枝に入った物：K-444（K-1443）・K-252（K-1411）・K-437（K-1465）・K-480（K-1414）\n    - K-444 はこの葉が持つ：段の枝で tests: に消した試験 k444-due.spec.ts が残り TO3 になる（下の数え）\n    - K-252・K-437・K-480 は持たない：G53 に当たらない（下の数え）。設計図の行の外なので PM へ出す\n  - まだ段の枝に無い葉の md（持たない・3 枚）：K-1503・K-1504・K-1505（葉が入るときに自分の md を運ぶ）\n\n- G53 を使い捨ての木で数えた（段の枝 45b3ebcb81 に md を `git checkout c/v1.0.4 -- …` で置いて流した）:\n  - そのまま：★ 62 件（TO2 45・TO3 16・TO1 1）\n  - 28 枚を置く：★ 4 件（TO3 K-444・TO3 K-1491・TO1 delegate-bridge-more.test.ts・TO2 k381-popup-layer.spec.ts）\n  - 28 枚＋K-444 を置く：★ 3 件。残るのはこの葉の外（下の限り）。K-252・K-437・K-480 を足しても 3 件のまま",
+    "CI が拾わなかった訳": "- 葉の CI は流さず（段の CI だけ）、段の CI は段の枝の木だけを見る。切る段で直し手が直した md が段の枝に届いたかを、切る段の枝と比べる試験が無かった（K-1502 は 4 枚だけを比べる）。持ち物の md は葉の版が入るので、葉が入った後に切る段で直した md は持ち主が居なかった\n- 次は拾う試験の行：**K1506-CI-001**（29 枚の md が c/v1.0.4 と同じ）・**K1506-CI-002**（G53 の TO2・TO3 のうち 29 枚のチケットに当たる物が 0）。比べ方が正しいかは **K1506-CI-003**\n- 限り（試験が見ない物・精査が読む）:\n  1. G53 の残る赤 3 件はこの葉の外：TO3 K-1491（葉が write に戻っていて k144.d/K-1491.ts がまだ段の枝に無い・葉が入るときに運ぶ）・TO1 delegate-bridge-more.test.ts（持ち主の無い試験・段の枝だけ）・TO2 k381-popup-layer.spec.ts（K-381 と K-1452 の両方の tests:・切る段の枝 c/v1.0.4 でも赤）。CI-002 は 29 枚のチケットに当たる行だけを見るので、この 3 件では赤にならない\n  2. 比べる相手は枝 c/v1.0.4（手元か origin）。段の全部の CI の台の写しに c/v1.0.4 が無いと CI-001 は LookupError で赤（比べずに緑にしない）\n  3. この葉が入った後に切る段で 29 枚の md をまた直すと、CI-001 が赤になる（この葉をもう一度入れて置き直す）\n  4. 試験の寿命：K-1502 と同じ。次の版の段（c/v1.0.5）の初めに PM が切る直しのチケット（K-1502 の試験を外すのと同じ回）で、試験 scripts/ci/k1506_stage_md_sync_test.py と結線 scripts/ci/g65.d/K-1506.txt・scripts/ci/ci_scope.d/K-1506.json を外す。この試験は K-1502 の試験の関数（cut_ref・md_drift・git）を使うので、K-1502 の試験より先に外すか一緒に外す",
+    "決める人に聞くこと": "- 無し — 切る段で直した md の版を段の枝に届けるだけ。期待（md の版）は切る段で決まっている",
+    "完了の条件": "- [ ] 下の表の 3 行（K1506-CI-001〜003）が段の全部の CI で緑：`python3 scripts/ci/k1506_stage_md_sync_test.py`\n- [ ] 段の全部の CI の G53 に、29 枚のチケットに当たる TO2・TO3 が出ない",
+    "前提と制約": "分類: TOOL\n\n- 試験だけの葉に近い。製品のコードは替えない。作る段でする事は 3 つ：\n  1. 29 枚の md を切る段の枝の版にする：`git checkout c/v1.0.4 -- 11_tickets/K-444.md 11_tickets/K-1400.md 11_tickets/K-1401.md 11_tickets/K-1405.md 11_tickets/K-1406.md 11_tickets/K-1408.md 11_tickets/K-1409.md 11_tickets/K-1410.md 11_tickets/K-1423.md 11_tickets/K-1435.md 11_tickets/K-1442.md 11_tickets/K-1443.md 11_tickets/K-1446.md 11_tickets/K-1451.md 11_tickets/K-1453.md 11_tickets/K-1458.md 11_tickets/K-1461.md 11_tickets/K-1462.md 11_tickets/K-1463.md 11_tickets/K-1467.md 11_tickets/K-1480.md 11_tickets/K-1481.md 11_tickets/K-1483.md 11_tickets/K-1484.md 11_tickets/K-1485.md 11_tickets/K-1493.md 11_tickets/K-1494.md 11_tickets/K-1495.md 11_tickets/K-1498.md`（手で書き写さない・字を直さない）\n  2. 生成物を作り直す：`python3 scripts/tickets/build_index.py`（11_tickets/README.md・tickets.csv・tickets.json）\n  3. CI の結線 2 ファイル（実施事項）\n- この葉は段の葉が全部入った後に段の枝に入れる（K-1502 と同じ。入れる順は PM が決める）。依存の 4 本（K-1405・K-1408・K-1409・K-1442）が先に入り直してから入れると、その古い md をこの葉が切る段の版に戻す\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では使い捨ての木の行（CI-003）だけを準備の確かめとして流した",
+    "依存の理由": "- K-1405・K-1408・K-1409・K-1442：作る段に戻っていて、入り直すと葉の枝の古い md が段の枝に戻る。changes: の md が重なるので、この葉はその後に入れる\n- K-1502：changes: の K-1442.md・K-1458.md・11_tickets/README.md が重なる。試験は K-1502 の試験の関数（cut_ref・md_drift・git）を使う",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| md を置く | 上の 29 枚を `git checkout c/v1.0.4 -- …` で置く |\n| 生成物 | `python3 scripts/tickets/build_index.py`（11_tickets/README.md・tickets.csv・tickets.json） |\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1506.txt` に 1 行 `python3 scripts/ci/k1506_stage_md_sync_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物） |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1506.json` を新しく作る：`{\"reads_ok\": {\"scripts/ci/k1506_stage_md_sync_test.py\": \"git で切る段の枝 c/v1.0.4 と md 29 枚の blob を比べ、G53（test_owner_gate.py）を子プロセスで流して TO2・TO3 を読む。使い捨ての git の木を作る。G65 が毎回流す・K-1506・段 v1.0.4 の締めのための物で次の版の段の初めに外す\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 試験（切る段で済み） | `scripts/ci/k1506_stage_md_sync_test.py` |\n| 目録で探した結果 | 使う：K-1502 の試験の cut_ref・md_drift・git（切る段の枝の在りかと blob の比べ）・G53 の scripts/ci/test_owner_gate.py。似た物：K-1502（4 枚だけを比べる）。G53 の行を読む試験は無かった（下の検索） |\n\n```search\ngit grep -l \"test_owner_gate\" -- 'scripts/ci/k1*_test.py' ':!scripts/ci/k1506_stage_md_sync_test.py'  → 0 件\n```",
+    "テストの型（分類 TOOL）": "- TP-TOOL-01：K1506-CI-003（使い捨ての木で、切る段の枝が無い形・違う形・置いた後。作った G53 の行で当たる・当たらない）\n- TP-TOOL-02：K1506-CI-002（G53 が終わりの数えの行まで流れたことを先に見て、流れずに緑にしない）\n- 要らない: TP-TOOL-03 外の環境の値を読まない\n\nG-11〜G-16 の判定（行 ID は下の表）:\n\n- G-11 外の資源の実在：N/A — バケット・キュー・秘密・DNS・外の API に触らない。比べる相手の枝 c/v1.0.4 が在ることは K1506-CI-003（枝が無ければ LookupError）で見る\n- G-12 切り替わりの瞬間：N/A — 状態の移り変わりを持たない。木の md を置くだけ\n- G-13 機能の組み合わせ：N/A — ほかの機能と組まない。md の版と G53 の出力を見るだけ\n- G-14 口座状態の波及：N/A — 口座・セッション・トークンに触らない\n- G-15 信号なし終了：該当 K1506-CI-002 — G53 がほかの赤で終わりの番号 1 を返しても、終わりの数えの行（試験のファイル N 本）が無ければ RuntimeError にする（K1506-CI-003 が空の木で見る）\n- G-16 有限資源の枯渇：N/A — DB 接続・メモリ・外の API の回数を使わない。G53 を 1 回流し、使い捨ての git の木を作るだけ",
+    "外に影響する手順": "- なし — 木の md を置くだけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1506_stage_md_sync_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1506-CI-001 | 対象の状態 | md 29 枚（K-444 と段の枝に入った葉 28 枚） | 木の版の blob の印が c/v1.0.4 の版の印と 29 枚とも同じ（違う md の一覧が空） |\n| K1506-CI-002 | 守り | G53 を木で流した ★ の行 | 終わりの数えの行が在り、29 枚のチケットに当たる TO2・TO3 の行が 0 件 |\n| K1506-CI-003 | 入力 | 作った G53 の行（当たる TO3・当たる TO2・当たらない TO3・TO2・TO1・緑の行）と使い捨ての木（切る段の枝が無い・md が違う・置いた後）・空の木 | 当たる TO3 と TO2 の 2 行だけを拾う・知らない ID では 0 件・枝が無ければ LookupError・違う 1 枚を拾い置いた後は 0 件・空の木の G53 は RuntimeError |",
+    "前からの試験を替えた所": "```search\ngit grep -l \"k1502_stage_cut_sync_test\" -- scripts  → 2 件（scripts/ci/k1502_stage_cut_sync_test.py 自身と、関数を使うこの葉の試験 scripts/ci/k1506_stage_md_sync_test.py。K-1502 の試験は替えない）\n```\n\n- scripts/ci/k1502_stage_cut_sync_test.py: 替えない — 関数を import して使うだけ。CI-003（K-1458・K-1442 ほか 4 枚）はこの葉の後も同じ版で緑\n- scripts/ci/test_owner_gate.py: 替えない — 子プロセスで流して出力を読むだけ",
+    "決定ログ": "- 2026-12-04 切る段（段 v1.0.4・PM8 の設計図の行）：範囲の回 47339539644 の G53 TO2・TO3 を 1 枚に切った。直し手 x5・x8 が c/v1.0.4 で直した md を、段の枝に入った葉の分だけこの葉が持つ（K-1502 と同じ形）\n- 2026-12-04 書き手（v104-w1506）：今の数で測り直し、作る段に戻った 4 本（K-1405・K-1408・K-1409・K-1442）は葉の枝の md も古いので外さず持ち、依存にした。K-444.md は設計図の 28 枚の外だが、TO3 K-444 を消すのに要るので持った（PM へ出す）。K-252・K-437・K-480 は G53 に当たらないので持たない（PM へ出す）"
+   },
+   "file": "11_tickets/K-1506.md"
   }
  ]
 }
