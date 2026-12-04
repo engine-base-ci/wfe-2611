@@ -1,4 +1,4 @@
-// 節目のマスタの口（v1.0.4）の契約の口。振る舞いの本体は apps/api/src/features/F9/settings/milestones.ts。
+// 節目を読む・足す・直す・消す・並べる口（v1.0.4 K-1490・K-1491）の契約の口。振る舞いの本体は apps/api/src/features/F9/settings/milestones.ts。
 //   読む口 listTicketMilestones は K-1490（D-128.210）。書く 4 本（K-1491）は契約の形の確かめを入口に任せる（問い合わせ move_to・clear の形も入口が 422）
 import type { Hook } from "../contract/deps.js";
 import {
