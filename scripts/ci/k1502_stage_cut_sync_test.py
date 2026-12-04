@@ -5,6 +5,8 @@
   CI-002 切る段の枝が分かれ目から消したファイルのうち、木に在る物が 0（消した物の中に k444 が在ること＝何も見ずに緑にしない）
   CI-003 11_tickets の K-1458・K-1471・K-1442・K-1450 の md が、切る段の枝の版と中身の印（git の blob）で同じ
   CI-004 CI-002・CI-003 の見分け（使い捨ての木）：残った消し物と違う md を拾い、同じ物は拾わない・切る段の枝が無ければ止まる
+  CI-005 木に apps/web/features/F4/create-ticket/detail-skeleton.css が無い（葉 K-1482 が消す決めなのに段の枝のぶつかりの直しで残った。
+         K-1482 の行 K1482-MK-001 の「detail-skeleton.css のファイルは無い」と同じ物を見る。切る段の枝には初めから無いので CI-002 では拾えない）
 切る段の版の中身は写さない：比べる相手は git の枝 c/v1.0.4（手元の枝か、CI の取り込み〔fetch-depth 0〕の origin/c/v1.0.4）。
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）"""
 from __future__ import annotations
@@ -17,6 +19,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CUT = "c/v1.0.4"
 STALE_TEST = "apps/web/tests/k/k444-due.spec.ts"
+LEAF_DROPPED = "apps/web/features/F4/create-ticket/detail-skeleton.css"
 MDS = ["11_tickets/K-1458.md", "11_tickets/K-1471.md", "11_tickets/K-1442.md", "11_tickets/K-1450.md"]
 
 
@@ -68,6 +71,10 @@ class StageCutSyncTest(unittest.TestCase):
     def test_K1502_CI_003_four_md_match_cut(self) -> None:
         """K1502-CI-003 K-1458・K-1471・K-1442・K-1450 の md が切る段の枝の版と同じ（blob の印）"""
         self.assertEqual(md_drift(ROOT, cut_ref(ROOT), MDS), [], "切る段で直した md が古い版のまま")
+
+    def test_K1502_CI_005_leaf_dropped_css_is_gone(self) -> None:
+        """K1502-CI-005 木に apps/web/features/F4/create-ticket/detail-skeleton.css が無い（K1482-MK-001 と同じ物）"""
+        self.assertFalse((ROOT / LEAF_DROPPED).exists(), f"{LEAF_DROPPED} は葉 K-1482 が消す決め（K1482-MK-001 が赤になる）")
 
     def test_K1502_CI_004_checks_on_throwaway_repo(self) -> None:
         """K1502-CI-004 使い捨ての木：残った消し物・違う md・片方に無い md を拾い、同じ物は拾わない・切る段の枝が無ければ LookupError"""
