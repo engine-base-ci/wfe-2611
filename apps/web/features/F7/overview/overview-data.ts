@@ -1,4 +1,5 @@
 // 概要の口の答え → 部品の値（K-480）。時計は引数で受ける純関数（試験は page.clock で今を固定する）。日付と時刻は日本時間
+import { personTone } from "@/components/k/tone";
 import { STAGE_TONE, type Tone } from "./head";
 import type { StatusBarProps, UpdateDay, UpdateFilter, UpdateItem } from "./panels";
 
@@ -108,11 +109,6 @@ const KIND_VIEW: Readonly<Record<OverviewEvent["kind"], { verb: string; tag: str
   system: { verb: "チケットで", tag: "仕組み", tone: "hold" },
 };
 
-/** 書いた人の丸い印の色（人の id から決まる・口に色が無いので id で散らす） */
-const PEOPLE_TONES: readonly Tone[] = ["teal", "indigo", "lavender", "amber", "coral", "sage"];
-const toneOfPerson = (id: string): Tone =>
-  PEOPLE_TONES[Array.from(id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % PEOPLE_TONES.length] ?? "indigo";
-
 const pass = (e: OverviewEvent, f: FeedFilter): boolean =>
   f === "all" ? true : f === "human" ? e.by !== null : e.by === null;
 
@@ -121,7 +117,7 @@ function itemOf(e: OverviewEvent, now: number): UpdateItem {
   const who = e.by?.display_name || "仕組み";
   return {
     initial: e.by ? (Array.from(who)[0] ?? "") : "仕",
-    avatarTone: e.by ? toneOfPerson(e.by.id) : "hold",
+    avatarTone: e.by ? personTone(e.by.id) : "hold",
     who,
     verb: k.verb,
     tag: k.tag,
