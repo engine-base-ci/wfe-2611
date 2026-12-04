@@ -5,10 +5,10 @@
 //   落とした時点では口に何も送らない（理由を入れて「動かす」を押すと送る）
 import { useMemo, useState } from "react";
 import { ErrorState, Loading, errorText, PAGE_ERROR } from "@/components/k";
+import { kindTone, stageTone } from "@/components/k/tone";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { useListNames } from "../saved/use-list-names";
 import { jstToday, monthOf, shiftMonth, type MonthView } from "../due/due-dates";
-import { KIND_TONE, STAGE_TONE } from "../overview/head";
 import { ViewEmpty } from "../overview/view-empty";
 import { CalendarGrid } from "./calendar-grid";
 import { DayDialog, type DayItem } from "./day-dialog";
@@ -25,16 +25,16 @@ const hrefOf = (r: ListItem) => `/tickets/${encodeURIComponent(r.id)}`;
 const calItem = (r: ListItem): CalItem => ({
   number: r.number,
   title: r.title,
-  kindTone: KIND_TONE[r.kind?.name ?? ""] ?? "teal",
+  kindTone: kindTone(r.kind?.name ?? ""),
   late: r.overdue,
   href: hrefOf(r),
 });
 const dayItem = (r: ListItem): DayItem => ({
   number: r.number,
   title: r.title,
-  kindTone: KIND_TONE[r.kind?.name ?? ""] ?? "teal",
+  kindTone: kindTone(r.kind?.name ?? ""),
   stage: r.stage?.name ?? "",
-  stageTone: STAGE_TONE[r.stage?.name ?? ""] ?? "neutral",
+  stageTone: stageTone(r.stage?.name ?? "", r.stage?.key),
   owner: r.assignee?.display_name ?? "",
   href: hrefOf(r),
 });

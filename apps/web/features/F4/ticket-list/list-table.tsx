@@ -11,20 +11,12 @@ import Link from "next/link";
 import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { Button, Checkbox } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
+import { kindTone, stageTone } from "@/components/k/tone";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
 import { LIST_RESTART, type ListItem } from "./use-ticket-list";
+import "@/features/F7/overview/tones.css";
 
-/** 種別の札の色（キャンバス Main：タスク teal・QA 赤・課題 橙・会議 紫。ほかは中立） */
-const KIND_TONE: Record<string, string> = { タスク: "secondary", QA: "error", 課題: "warning", 会議: "tertiary" };
-/** 状態の札の色（作業の段の key・キャンバス Main と同じ組） */
-const STAGE_TONE: Record<string, string> = {
-  awaiting_approval: "warning",
-  running: "progress",
-  checking: "tertiary",
-  doing: "indigo",
-  done: "success",
-};
 const DAY = 86_400_000;
 const JST = 9 * 3_600_000;
 
@@ -105,7 +97,7 @@ function cellOf(
     case "kind":
       return {
         body: row.kind ? (
-          <span className="k-list-tag" data-tone={KIND_TONE[row.kind.name] ?? "neutral"}>
+          <span className="k-list-tag" data-f7-tone={kindTone(row.kind.name)}>
             {row.kind.name}
           </span>
         ) : null,
@@ -130,7 +122,7 @@ function cellOf(
     case "stage":
       return {
         body: row.stage ? (
-          <span className="k-list-tag" data-tone={STAGE_TONE[row.stage.key ?? ""] ?? "neutral"}>
+          <span className="k-list-tag" data-f7-tone={stageTone(row.stage.name, row.stage.key)}>
             {row.stage.name}
           </span>
         ) : null,

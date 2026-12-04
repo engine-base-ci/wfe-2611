@@ -9,6 +9,7 @@
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Band, DocTools, Prose, Shell, Toaster } from "@/components/k";
+import { kindTone } from "@/components/k/tone";
 import { DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { completedLine } from "@/features/F5/approve-complete/complete-model";
@@ -369,7 +370,7 @@ const THREAD_PS0: ThreadItem[] = [{ kind: "day", label: "10/30（木）" }, CREA
 function MockMeta({ stage }: { stage: ReactNode }) {
   return (
     <div className="k-detail-meta">
-      <span data-part="kind" className="k-detail-kind" data-tone="primary">
+      <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
         タスク
       </span>
       <span data-part="number" className="k-detail-number">

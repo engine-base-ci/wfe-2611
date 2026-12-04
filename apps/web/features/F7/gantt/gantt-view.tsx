@@ -79,6 +79,7 @@ export function rowsOf(items: readonly Row[]): GanttRow[] {
       title: parent ? `【親】${str(r["title"])}` : `${str(r["number"])} ${str(r["title"])}`,
       owner: ownerOf(r),
       stage: nameOf(r["stage"]),
+      stageKey: keyOf(r["stage"]),
       kind: parent ? "parent" : "task",
       ...(p ? { parentId: p } : {}),
       start: localDate(start),
