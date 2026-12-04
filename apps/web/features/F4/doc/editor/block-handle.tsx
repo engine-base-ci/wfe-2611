@@ -14,6 +14,8 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Menu as M } from "@base-ui/react/menu";
 import { GripVertical, Plus } from "lucide-react";
+import { syncCaretFromDom } from "./extensions";
+import { kdbg } from "./kdbg";
 
 const PLUS = "下に部品を足す";
 const GRIP = "動かす・ほかの操作";
@@ -175,13 +177,19 @@ export function BlockHandle({ editor }: BlockHandleProps) {
       // DragHandle の知らせの中で取引を流さない（次の手番で）
       queueMicrotask(() => {
         if (editor.isDestroyed) return;
+        const before = editor.state.selection.from;
+        syncCaretFromDom(editor.view);
+        kdbg({ t: "hov", index, before, after: editor.state.selection.from });
         editor.view.dispatch(editor.state.tr.setMeta(hoverKey, index).setMeta("addToHistory", false));
       });
     },
     [editor],
   );
 
-  const open = useCallback((index: number, anchor: Element) => setOpened({ index, anchor }), []);
+  const open = useCallback((index: number, anchor: Element) => {
+    kdbg({ t: "open", index });
+    setOpened({ index, anchor });
+  }, []);
 
   // 本文で Ctrl／⌘+/ ：カーソルの段のメニューを開く
   useEffect(() => {
@@ -190,6 +198,15 @@ export function BlockHandle({ editor }: BlockHandleProps) {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key !== "/" || e.altKey || e.shiftKey) return;
       const index = cursorIndex(editor.state);
+      const ds = document.getSelection();
+      let dpos = -1;
+      try {
+        if (ds?.anchorNode && editor.view.dom.contains(ds.anchorNode))
+          dpos = editor.view.posAtDOM(ds.anchorNode, ds.anchorOffset);
+      } catch {
+        dpos = -2;
+      }
+      kdbg({ t: "key", index, from: editor.state.selection.from, dpos, def: e.defaultPrevented });
       const top = topAt(editor.state.doc, index);
       const el = top ? editor.view.nodeDOM(top.pos) : null;
       if (!(el instanceof Element)) return;
@@ -200,7 +217,63 @@ export function BlockHandle({ editor }: BlockHandleProps) {
     return () => dom.removeEventListener("keydown", onKey);
   }, [editor, open]);
 
+  // 一時の調べ（台の回だけ）
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const v = editor.view;
+    const rec = (e: Event) => {
+      const de = e as DragEvent;
+      const tg =
+        e.target instanceof Element ? `${e.target.tagName}.${e.target.className}`.slice(0, 60) : String(e.target);
+      let pos: unknown = null;
+      try {
+        pos = v.posAtCoords({ left: de.clientX, top: de.clientY });
+      } catch {
+        pos = "err";
+      }
+      kdbg({
+        t: e.type,
+        ph: e.eventPhase,
+        tg,
+        x: de.clientX,
+        y: de.clientY,
+        dr: !!v.dragging,
+        sel: `${v.state.selection.constructor.name}:${v.state.selection.from}-${v.state.selection.to}`,
+        dp: e.defaultPrevented,
+        pos,
+        dt: de.dataTransfer ? Array.from(de.dataTransfer.types).join(",") : null,
+      });
+    };
+    const late = (e: Event) => kdbg({ t: `${e.type}-late`, dp: e.defaultPrevented, dr: !!v.dragging });
+    let overs = 0;
+    const over = (e: Event) => {
+      if (overs++ % 5 === 0) rec(e);
+    };
+    document.addEventListener("dragstart", rec, true);
+    document.addEventListener("drop", rec, true);
+    document.addEventListener("dragend", rec, true);
+    document.addEventListener("dragover", over, true);
+    window.addEventListener("drop", late);
+    const onUpd = () => kdbg({ t: "upd", tops: [0, 1].map((i) => editor.state.doc.maybeChild(i)?.textContent ?? "") });
+    editor.on("update", onUpd);
+    const onTr = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.docChanged || transaction.getMeta("uiEvent"))
+        kdbg({ t: "tr", dc: transaction.docChanged, ui: transaction.getMeta("uiEvent") ?? null });
+    };
+    editor.on("transaction", onTr);
+    return () => {
+      document.removeEventListener("dragstart", rec, true);
+      document.removeEventListener("drop", rec, true);
+      document.removeEventListener("dragend", rec, true);
+      document.removeEventListener("dragover", over, true);
+      window.removeEventListener("drop", late);
+      editor.off("update", onUpd);
+      editor.off("transaction", onTr);
+    };
+  }, [editor]);
+
   const close = useCallback(() => {
+    kdbg({ t: "close" });
     setOpened(null);
     if (editor && !editor.isDestroyed) window.setTimeout(() => editor.view.focus(), 0);
   }, [editor]);
@@ -293,6 +366,7 @@ export function BlockHandle({ editor }: BlockHandleProps) {
           if (!next) close();
         }}
         onOpenChangeComplete={(isOpen) => {
+          kdbg({ t: "openDone", isOpen, act: document.activeElement?.textContent?.slice(0, 12) ?? null });
           if (!isOpen) return;
           popupRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
         }}
