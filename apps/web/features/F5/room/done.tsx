@@ -230,5 +230,5 @@ export function DoneFailed({ onRetry }: { onRetry?: () => void } = {}) {
   return <ErrorState code={PAGE_ERROR.loadFailed} acts={[onRetry ?? NOOP]} />;
 }
 export function DoneLoading() {
-  return <Loading delayMs={0} label="やったことを読んでいます…" />;
+  return <Loading label="やったことを読んでいます…" />;
 }

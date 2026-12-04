@@ -226,7 +226,7 @@ export function RoomFirst({ name = "高本のAI", createHref }: { name?: string;
 }
 
 export function RoomLoading() {
-  return <Loading delayMs={0} />;
+  return <Loading />;
 }
 /** 読めない箱。［もう一度］はいつも出す（onRetry が無い下絵では押しても何もしない） */
 export function RoomFailed({ onRetry }: { onRetry?: () => void } = {}) {
