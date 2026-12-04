@@ -111,7 +111,7 @@ export function InlineTitle(p: InlineTitleProps) {
           aria-label="題名"
           data-placeholder={p.placeholder ?? "題名"}
           data-empty={p.value ? undefined : ""}
-          data-editing={editing || undefined}
+          data-editing={editing ? "" : undefined}
         >
           {p.value}
           {editing ? <span className="k-ncaret" aria-hidden="true" /> : null}
