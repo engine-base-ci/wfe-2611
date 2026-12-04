@@ -1,13 +1,15 @@
 "use client";
 // 一覧（全部）とグループの一覧の、検索条件の箱と表の上の道具（K-252・キャンバス List・D-145.9）。K-478 で絞りを口の欄につないだ。
-//   言葉の欄（題名か番号で絞る）：100 字まで・打ち終わってから 300ms で 1 回だけ口を呼ぶ（G-16）・打った字はそのまま渡す（そろえるのは口・K-92）。
+//   言葉の欄（題名か番号で絞る）：部品 useLiveQuery（K-1398・K-1400）で打ちながら絞る。100 字まで・打ち終わってから LIVE_QUERY_WAIT_MS（300ms）で
+//     1 回だけ口を呼ぶ（G-16）・変換中は呼ばない・空と Enter はすぐ・前後の空白を落として渡す（ほかのそろえは口・K-92）。
 //   かんたん：状態の札・親子・担当者・種別・AI に任せている を URL の絞りの組（extra）に出す（全部 AND・欄の名前は features/F7/saved/filter-params.ts）。
 //     状態の札は押したとき段の口を 1 回だけ読み、名前から段の id を引く（開いたときは読まない・URL の stage_id は口にそのまま送り、札は押した形にしない）。
 //   詳しく：条件を組む（features/F7/saved/condition-builder.tsx）。分類・節目・畳む はまだなので押せない（aria-disabled・グレー）。
 //   検索条件を保存：K-479 の SaveViewButton を検索条件の箱と、条件を組むの足（saveAction）の 2 か所に置く（グループの一覧 ?scope= でだけ押せる）。
 //   表の上の道具：件数は総数を返さない口なので空。まとめて操作・CSV で取り込むは押せない。表示設定は一覧の共通の部品（list-columns.tsx）に
 //     1 行の高さ・並べ方（sort。既定の「更新が新しい順」と同じなら欄を付けない）を差し込む
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { LIVE_QUERY_WAIT_MS, useLiveQuery } from "@/components/k";
 import { ConditionBuilder, ViewSettings } from "@/features/F7/saved/views";
 import { COND_KEYS, without, withParams } from "@/features/F7/saved/filter-params";
 import { SaveViewButton } from "@/features/F7/saved/save-view-dialog";
@@ -21,8 +23,6 @@ type ExtraProps = { extra?: ListExtra; onExtra?: (next: ListExtra) => void };
 
 /** 言葉の欄に入る字の上限（D-128.157） */
 export const QUERY_MAX = 100;
-/** 打ち終わってから口を呼ぶまで */
-const QUERY_WAIT_MS = 300;
 
 const ALL = "すべて";
 const NOT_DONE = "完了以外";
@@ -83,27 +83,6 @@ function ChipGroup({
   );
 }
 
-/** 字を 100 字（コードポイント）までに切る */
-const clip = (v: string): string => {
-  const chars = [...v];
-  return chars.length > QUERY_MAX ? chars.slice(0, QUERY_MAX).join("") : v;
-};
-
-/** 言葉の欄の字（打ち終わってから 1 回だけ渡す） */
-function useQueryText(onQuery: (q: string) => void): [string, (v: string) => void] {
-  const [text, setText] = useState("");
-  const sent = useRef("");
-  useEffect(() => {
-    if (text === sent.current) return;
-    const t = window.setTimeout(() => {
-      sent.current = text;
-      onQuery(text);
-    }, QUERY_WAIT_MS);
-    return () => window.clearTimeout(t);
-  }, [text, onQuery]);
-  return [text, (v) => setText(clip(v))];
-}
-
 /** 状態の札：押している札（URL の stage_id は段の名前が分かったときだけ押した形） */
 function stateOf(extra: ListExtra, stages: readonly { id: string; name: string }[] | null): string | null {
   const id = extra["stage_id"];
@@ -160,10 +139,16 @@ function PickField({ name, value, options, onChange }: PickFieldProps) {
   );
 }
 
-export function ListSearch({ onQuery, extra = NONE_EXTRA, onExtra }: { onQuery: (q: string) => void } & ExtraProps) {
+/** 検索条件の箱。query は欄の初めの字（下絵が打った字を見せる・本番の一覧は言葉を URL に載せないので渡さない） */
+export function ListSearch({
+  onQuery,
+  query = "",
+  extra = NONE_EXTRA,
+  onExtra,
+}: { onQuery: (q: string) => void; query?: string } & ExtraProps) {
   const live = onExtra !== undefined;
   const set = (next: ListExtra) => onExtra?.(next);
-  const [text, setText] = useQueryText(onQuery);
+  const { text, input } = useLiveQuery(onQuery, LIVE_QUERY_WAIT_MS, query);
   const [advanced, setAdvanced] = useState(false);
   const { people, kinds } = useListNames(live);
   const states = useStatePick(extra, set, live);
@@ -244,8 +229,7 @@ export function ListSearch({ onQuery, extra = NONE_EXTRA, onExtra }: { onQuery: 
               aria-label="題名か番号で絞る"
               placeholder="題名・番号"
               maxLength={QUERY_MAX}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
+              {...input}
             />
           </label>
         </div>

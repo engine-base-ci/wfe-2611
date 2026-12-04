@@ -209,6 +209,8 @@ export interface ListTableProps {
   onOpen?: OpenRow;
   /** 右に開いている行の id */
   openId?: string | null;
+  /** 前の並びを残して読み直している間（表の箱だけを薄く・K-1398 の共通の印 data-stale・K-1400） */
+  stale?: boolean;
 }
 
 type BodyProps = Pick<ListTableProps, "rows" | "columns" | "sections" | "onOpen" | "openId"> & { selectable: boolean };
@@ -244,10 +246,11 @@ export function ListTable({
   selectable = false,
   onOpen,
   openId = null,
+  stale = false,
 }: ListTableProps) {
   return (
     <>
-      <div className="k-list-scroll">
+      <div className="k-list-scroll" data-stale={stale ? "" : undefined} aria-busy={stale ? "true" : undefined}>
         <table className="k-list-table" aria-label="チケットの一覧">
           <thead>
             <tr>
