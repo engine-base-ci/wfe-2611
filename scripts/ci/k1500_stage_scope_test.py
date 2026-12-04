@@ -14,6 +14,8 @@ import re
 import sys
 import unittest
 
+import yaml
+
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ci_scope  # noqa: E402
@@ -22,6 +24,13 @@ from ci_scope_test import ROOT, RULES, Base, git, parse_gh_output, ticket, write
 # 作り手の目録（本物の scripts/ci/generated.json と同じ形）：作り手の台本 05_flow/gen.py・生成物 .github/workflows/gen.yml と 07_qa/out.json
 GENERATED = {"generators": [{"name": "試し", "run": "python3 05_flow/gen.py", "outputs": [".github/workflows/gen.yml", "07_qa/out.json"]}]}
 STOPPED = {"unit": False, "database": False, "web": False}
+# 画面の組の写し（K1500-SS-010・015〜018）：G48＝apps/web/package.json の e2e:k の tests/k・G59＝apps/web/tests/skeleton
+WEB_G48 = ["apps/web/tests/k/k1.spec.ts", "apps/web/tests/k/k3.spec.ts", "apps/web/tests/k/k9.spec.ts", "apps/web/tests/k/other.spec.ts"]
+WEB_G59 = ["apps/web/tests/skeleton/s2.spec.ts", "apps/web/tests/skeleton/s9.spec.ts"]
+WEB_SELECT = {"registry": ["11_tickets/**", "07_qa/**", "scripts/ci/ci_scope.json", ".github/**"], "all_on": ["apps/web/playwright.config.ts", "apps/web/package.json"],
+              "web_own": ["apps/web/app/**"], "web_tests": ["apps/web/tests/**"],
+              "gates": {"70": {"tests": ["apps/web/tests/fidelity/fidelity.spec.ts"], "on": ["04_design/fidelity.json"], "always_when_enrolled": True}}}
+WEB_RULES = {**RULES, "jobs": {**RULES["jobs"], "web": {"packages": ["w", "web"], "paths": ["07_qa/specs/web/**"]}}, "web_select": WEB_SELECT}
 
 
 class StageScopeTest(Base):
@@ -193,17 +202,63 @@ class StageScopeTest(Base):
         cfg = (ROOT / "ticket-flow.yaml").read_text(encoding="utf-8")
         self.assertRegex(cfg, r"\n  stage_range_scope: stage\n")
         self.assertRegex(cfg, r"\n    leaves: leaves\n")                    # stageq が leaves を渡す名前
+        # 範囲の回でも画面の組み立ては飛ばさない・組み立てが赤なら回は赤（代表の決め：画面の組み立てが落ちたら緑と見なさない）
+        jobs = yaml.safe_load(wf)["jobs"]
+        build, web = jobs["web-build"], jobs["web"]
+        self.assertNotIn("inputs.scope", json.dumps(build, ensure_ascii=False))          # web-build の if・段に scope の条件が無い
+        self.assertNotIn(build.get("continue-on-error"), (True, "true"))
+        self.assertIn("web-build", web.get("needs") or [])
+        self.assertIn("needs.web-build.result == 'success'", str(web.get("if")))        # web の組は組み立てが緑のときだけ
+        self.assertNotIn("always()", str(web.get("if")))
+        self.assertTrue({"web_g48", "web_g59", "web_gates"} <= set(jobs["static"]["outputs"]))   # 範囲の回の画面の試験の出力
         lines = (HERE / "ci_scope_stage.py").read_text(encoding="utf-8").count("\n")
         self.assertLessEqual(lines, 800)
 
-    def test_K1500_SS_010_web_tests_of_leaf(self) -> None:
-        write(self.r.dir, "apps/web/tests/k1.spec.ts", "// 画面の試験\n")
-        self.leaves_two(k1={"tests": "[apps/x/test/main.test.ts, apps/web/tests/k1.spec.ts]"})
-        p = self.go()
+    def web_base(self, enrolled: bool = False) -> None:
+        """画面の組の写し：apps/web（e2e:k は tests/k＝G48）・apps/web/tests/skeleton（G59）・専用の段 70（突き合わせ・always_when_enrolled）と
+        それを流す CI の定義の段。enrolled なら 04_design/fidelity.json に入れた組。全部を比べる元に入れる（変えた物に数えない）"""
+        files = {"apps/web/package.json": json.dumps({"name": "web", "version": "0.0.0", "scripts": {"e2e:k": "playwright test tests/k"}}),
+                 "apps/web/app/k3/page.tsx": "export default function P() { return null; }\n",
+                 "apps/web/components/k/Button.tsx": "export const B = 1;\n",
+                 "apps/web/tests/fidelity/fidelity.spec.ts": "// 突き合わせ\n",
+                 "apps/web/tests/screens/x.spec.ts": "// どの一覧にも無い画面の試験\n",
+                 ".github/workflows/v3-gate.yml": "jobs:\n  web:\n    steps:\n      - run: python3 scripts/ci/web_run.py gate 70\n",
+                 "11_tickets/K-3.md": ticket("K-3", ["web"], [], changes="[apps/web/app/k3/page.tsx]", tests="[apps/web/tests/k/k3.spec.ts]")}
+        files.update({s: "// 画面の試験\n" for s in WEB_G48 + WEB_G59})
+        if enrolled:
+            files["04_design/fidelity.json"] = json.dumps({"groups": [{"id": "g", "enrolled": True}]})
+        for rel, text in files.items():
+            write(self.r.dir, rel, text)
+        self.r.base = self.r.commit("K-0 chore: 画面の組の写し")
+
+    def go_web(self, leaves: str = "K-1 K-2") -> dict:
+        return ci_scope.plan(str(self.r.dir), self.r.base, "HEAD", "stage", rules=WEB_RULES, tickets_dir=str(self.r.dir / "11_tickets"),
+                             list_tests=lambda fs: {f: list(self.LT.get(f, [])) for f in fs}, db_tests=lambda: [], leaves=leaves)
+
+    def main_web(self, leaves: str = "K-1 K-2") -> tuple[int, dict]:
+        rules = self.r.dir / "rules_web.json"
+        rules.write_text(json.dumps(WEB_RULES), encoding="utf-8")
+        out = self.r.dir / "gh_output_web.txt"
+        rc = ci_scope.main(["--repo", str(self.r.dir), "--base", self.r.base, "--scope", "stage", "--leaves", leaves, "--rules", str(rules),
+                            "--tickets", str(self.r.dir / "11_tickets"), "--no-vitest", "--github-output", str(out)])
+        return rc, parse_gh_output(out.read_text(encoding="utf-8"))
+
+    def test_K1500_SS_010_web_tests_of_leaf_to_g48_g59(self) -> None:
+        self.web_base()
+        self.leaves_two(k1={"tests": "[apps/x/test/main.test.ts, apps/web/tests/k/k1.spec.ts]"},
+                        k2={"tests": "[apps/web/tests/skeleton/s2.spec.ts]"})
+        p = self.go_web()
         self.assertEqual(p["mode"], "scoped", p["reasons"])
+        self.assertEqual(p["errors"], [])
         self.assertTrue(p["jobs"]["web"])
-        self.assertIn("apps/web/tests/k1.spec.ts", p["ticket_web_tests"])
-        self.assertNotIn("apps/web/tests/k1.spec.ts", p["unit_files"])
+        self.assertEqual(p["web_g48"], ["apps/web/tests/k/k1.spec.ts"])           # ちょうどそれ（k/other.spec.ts・k3.spec.ts は流さない）
+        self.assertEqual(p["web_g59"], ["apps/web/tests/skeleton/s2.spec.ts"])
+        self.assertNotIn("apps/web/tests/k/k1.spec.ts", p["unit_files"])
+        rc, kv = self.main_web()                                                   # CI の定義が読む出力（static の outputs の web_g48・web_g59）
+        self.assertEqual(rc, 0, kv)
+        self.assertEqual((kv["web"], kv["full"]), ("true", "false"))
+        self.assertEqual(json.loads(kv["web_g48"]), ["apps/web/tests/k/k1.spec.ts"])
+        self.assertEqual(json.loads(kv["web_g59"]), ["apps/web/tests/skeleton/s2.spec.ts"])
 
     def test_K1500_SS_011_tool_failure_stops(self) -> None:
         self.leaves_two()
@@ -229,6 +284,61 @@ class StageScopeTest(Base):
         p = self.go()
         self.assertIn("apps/w/test/flow.test.ts", p["unit_files"])       # 葉で依存がそろう中間・統合の試験
         self.assertIn("K-9", p["integration"])
+
+    def test_K1500_SS_015_web_tests_outside_lists_stop(self) -> None:
+        self.web_base()
+        self.leaves_two(k1={"tests": "[apps/x/test/main.test.ts, apps/web/tests/screens/x.spec.ts]"})
+        p = self.go_web()
+        self.assertEqual(p["mode"], "scoped", p["reasons"])                       # 全部に倒さない
+        self.assertTrue(any(e.startswith("web の組を流すはずの変更なのに") for e in p["errors"]), p["errors"])
+        self.assertEqual(p["jobs"], STOPPED)                                       # 黙って飛ばさず止める
+        self.assertEqual((p["web_g48"], p["web_g59"]), ([], []))
+        rc, kv = self.main_web()
+        self.assertEqual(rc, 1)
+        self.assertEqual(kv["web"], "false")
+
+    def test_K1500_SS_016_web_code_changed_by_leaf(self) -> None:
+        self.web_base()
+        self.leaves_two()
+        self.r.commit("K-2 feat: 画面", **{"apps__web__app__k3__page.tsx": "export default function P() { return 1; }\n"})
+        p = self.go_web()
+        self.assertEqual(p["mode"], "scoped", p["reasons"])
+        self.assertEqual(p["errors"], [])
+        self.assertTrue(p["jobs"]["web"])
+        self.assertEqual(p["web_g48"], ["apps/web/tests/k/k3.spec.ts"])           # その道を changes: に持つチケット（K-3）の試験だけ
+        self.assertEqual(p["web_g59"], [])
+        # 画面の共通の道（app/・tests/ の外）を変える：どの画面が使うか決められないので G48・G59 を全部
+        self.r.commit("K-2 feat: 部品", **{"apps__web__components__k__Button.tsx": "export const B = 2;\n"})
+        p2 = self.go_web()
+        self.assertEqual(p2["mode"], "scoped", p2["reasons"])
+        self.assertEqual(p2["errors"], [])
+        self.assertEqual((p2["web_g48"], p2["web_g59"]), (sorted(WEB_G48), sorted(WEB_G59)))
+
+    def test_K1500_SS_017_fidelity_gate_when_web_runs(self) -> None:
+        self.web_base(enrolled=True)
+        self.leaves_two(k1={"tests": "[apps/x/test/main.test.ts, apps/web/tests/k/k1.spec.ts]"})
+        p = self.go_web()
+        self.assertEqual(p["errors"], [])
+        self.assertTrue(p["jobs"]["web"])
+        self.assertEqual(p["web_gates"], {"70": ["apps/web/tests/fidelity/fidelity.spec.ts"]})   # 見た目の突き合わせは web の組が起きる回に必ず
+        rc, kv = self.main_web()
+        self.assertEqual(rc, 0, kv)
+        self.assertEqual(json.loads(kv["web_gates"]), {"70": ["apps/web/tests/fidelity/fidelity.spec.ts"]})
+
+    def test_K1500_SS_018_integration_and_link_web_tests(self) -> None:
+        self.web_base()
+        self.leaves_two(k1={"tests": "[apps/x/test/main.test.ts, apps/web/tests/k/k1.spec.ts]"})
+        link = {"data_links": [{"paths": ["07_qa/nothing.json"], "tests": ["apps/web/tests/skeleton/s9.spec.ts"]}]}
+        self.r.commit("K-9 test: 中間", **{"11_tickets__K-9.md": ticket("K-9", [], kind="QA", depends_on="[K-1]", tests="[apps/web/tests/k/k9.spec.ts]"),
+                                         "scripts__ci__ci_scope.d__K-2.json": json.dumps(link)})
+        p = self.go_web()
+        self.assertEqual(p["errors"], [])
+        self.assertIn("K-9", p["integration"])
+        self.assertEqual(p["web_g48"], ["apps/web/tests/k/k1.spec.ts", "apps/web/tests/k/k9.spec.ts"])   # 中間・統合の画面の試験も（葉でなくても）
+        self.assertEqual(p["web_g59"], ["apps/web/tests/skeleton/s9.spec.ts"])   # 葉の ci_scope.d の data_links の画面の試験
+        rc, kv = self.main_web()
+        self.assertEqual(rc, 0, kv)
+        self.assertIn("apps/web/tests/k/k9.spec.ts", json.loads(kv["web_g48"]))
 
 
 if __name__ == "__main__":

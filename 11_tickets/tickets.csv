@@ -7784,6 +7784,6 @@ K-1500,CI に段の範囲の回 scope=stage を足す（段の葉が変えた所
 
 代表の決め（2026-12-03）：段の CI は「範囲の回（段の葉が変えた所に関わる試験だけ）→ 赤を直して範囲の回をもう 1 回 → 範囲が緑なら全部を 1 回」。ticket-flow の側は直した（設定 `ci.stage_range_scope: stage` があると、stageq の settle が先に workflow を `scope=stage`・`leaves=<段の葉の番号を空白区切り>`・`base=<本線>` で流し、緑のときだけ `scope=full` を流す。references/ci-contract.md「段の CI は範囲の回 → 全部 1 回」）。
 
-Kaname の側で要る直し：今の範囲の形（scope=ticket→auto）はコミットの件名の番号が 1 本でないと止まるので、段の枝では使えない。範囲の台本に scope=stage を足し、CI の定義が入力 scope の stage を受け、設定に `stage_range_scope: stage` を書く。","- [ ] 下の表の行（K1500-SS-001〜014）が緑：`python3 scripts/ci/k1500_stage_scope_test.py`（G65 の並びに scripts/ci/g65.d/K-1500.txt で足す）
+Kaname の側で要る直し：今の範囲の形（scope=ticket→auto）はコミットの件名の番号が 1 本でないと止まるので、段の枝では使えない。範囲の台本に scope=stage を足し、CI の定義が入力 scope の stage を受け、設定に `stage_range_scope: stage` を書く。","- [ ] 下の表の行（K1500-SS-001〜018）が緑：`python3 scripts/ci/k1500_stage_scope_test.py`（G65 の並びに scripts/ci/g65.d/K-1500.txt で足す）
 - [ ] 前からの試験（下の「前からの試験を替えた所」の節）が緑のまま
 - [ ] 段の CI が緑"
