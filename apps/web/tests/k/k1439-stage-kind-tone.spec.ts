@@ -99,15 +99,15 @@ test("K1439-ST-003 札の CSS：ticket-list.css に .k-list-tag[data-tone=…] �
       if (/className="k-(detail-kind|list-tag)"[^>]*data-tone=/.test(strip(readFileSync(f, "utf8"))))
         bad.push(relative(WEB, f));
   expect(bad).toEqual([]);
-  for (const f of [
-    "features/F11/share/frame.tsx",
-    "app/(dev)/dev/mock/f5/states/core-page.tsx",
-    "app/(dev)/dev/mock/f5/states/room-pages.tsx",
-    "app/(dev)/dev/mock/f6/mocks.tsx",
-    "app/(dev)/dev/mock/f7/states/saved.tsx",
-    "app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-  ])
-    expect(src(f), f).toMatch(/className="k-detail-kind"\s+data-f7-tone=\{\s*kindTone\(\s*"[^"]+"\s*\)\s*\}/);
+  for (const [f, name] of [
+    ["features/F11/share/frame.tsx", "タスク"],
+    ["app/(dev)/dev/mock/f5/states/core-page.tsx", "タスク"],
+    ["app/(dev)/dev/mock/f5/states/room-pages.tsx", "タスク"],
+    ["app/(dev)/dev/mock/f6/mocks.tsx", "タスク"],
+    ["app/(dev)/dev/mock/f7/states/saved.tsx", "タスク"],
+    ["app/(dev)/dev/mock/f9/ticket-mocks.tsx", "請求"],
+  ] as const)
+    expect(src(f), f).toMatch(new RegExp(`className="k-detail-kind"\\s+data-f7-tone=\\{\\s*kindTone\\(\\s*"${name}"\\s*\\)\\s*\\}`));
 });
 
 test("K1439-ST-004 状態の札を塗るほかの所も stageTone(名前, 鍵) を呼ぶ：概要の内訳（overview-data.ts の statusOf）・スマホの自分に関わるものの行（mine-parts.tsx の MobileTicketRow は鍵を受け、mine-chips-slot.tsx が r.stage?.key を渡す）・詳細の頭の段の札（detail-head.tsx の StagePill）・F6 の段の札（progress/views.tsx の StageTag・鍵の札・字の札の 3 か所）・下絵 f7/states/saved.tsx・会社の側の詳細の下絵の枠 F11 share/frame.tsx（字の鍵 awaiting_approval）・ガント（gantt-view.tsx が鍵を運び、gantt-bar.tsx・gantt-inner.tsx が鍵つきで呼び、完了の薄い棒も鍵で決める。凡例 gantt-chart.tsx も stageTone）", () => {
