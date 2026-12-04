@@ -2,9 +2,10 @@
 // 作ったことを知らせる人（K-224・キャンバス Create・D-128.138）。名前で絞り込む欄と、候補のチェック。
 //   欄が空のあいだは全員をチェックで出し、打った字に合う人だけに絞る。選んだ人は札（「〈名前〉 を外す」つき）で上に残す（絞っても消えない）
 //   作る口に送るのは今のまま notify_member_ids（選んだ人の id）
+//   v1.0.4（R5・D-128.194）：候補の行と選んだ札を、その人の色（人の丸・淡い面）で出す。色は components/k の部品が決める（どの画面でも同じ人は同じ色）
 //   label・placeholder：絞る欄の見出しと案内の字（K-393 のやり取りの小窓が渡す。無ければ作る画面の今の字）
 import { useState } from "react";
-import { Checkbox, TextField } from "@/components/k";
+import { Checkbox, Face, PersonTag, TextField } from "@/components/k";
 
 export interface Person {
   id: string;
@@ -61,11 +62,8 @@ export function NotifyPicker({
           {people
             .filter((p) => picked.has(p.id))
             .map((p) => (
-              <li key={p.id} className="k-create-chip">
-                {p.display_name}
-                <button type="button" aria-label={`${p.display_name} を外す`} onClick={() => set(p.id, false)}>
-                  <span aria-hidden="true">×</span>
-                </button>
+              <li key={p.id}>
+                <PersonTag id={p.id} name={p.display_name} onRemove={() => set(p.id, false)} />
               </li>
             ))}
         </ul>
@@ -79,7 +77,7 @@ export function NotifyPicker({
             onChange={(e) => set(p.id, e.target.checked)}
             data-choice="f4-notify-picker"
           >
-            {p.display_name}
+            <Face look={{ kind: "person", id: p.id, name: p.display_name }} />
           </Checkbox>
         ))}
         {q && shown.length === 0 ? <span className="k-desc">合う人がいません</span> : null}
