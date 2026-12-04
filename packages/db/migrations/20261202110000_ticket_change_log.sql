@@ -295,6 +295,7 @@ revoke all on function app.ticket_item_point_field(text) from public;
 
 -- ⑦ 項目の更新の行（kind change と、書き込み post の changes。post は消した書き込みも数える）を作った日時・id の順に 1 から数える。
 --   返す列が変わる（by_kind を足す）ので消してから作る。呼ぶ側（ticket_item_changes・ticket_item_restore）は plpgsql の中で名前で呼ぶ
+-- squawk-ignore ban-drop-function
 drop function if exists app.ticket_item_rows(uuid);
 create function app.ticket_item_rows(p_ticket uuid)
 returns table (k int, made_at timestamptz, who uuid, changes jsonb, by_kind text)
