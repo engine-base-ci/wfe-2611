@@ -24946,9 +24946,7 @@
    "split": "",
    "choke_points": [],
    "choke_none": "画面だけ。書くのは作る口（K-60・createTicket の due_on・関門 C2）で、画面は期限の日付を渡すだけ。DB・外・セッション・錠に直に触らない",
-   "tests": [
-    "apps/web/tests/k/k444-due.spec.ts"
-   ],
+   "tests": [],
    "carry": [],
    "depends_on": [
     "K-431",
@@ -67016,8 +67014,7 @@
    "choke_points": [],
    "choke_none": "画面の見た目の部品と開発用の下絵の置き場・正本のトークンだけ。口・DB・外への送り出し・秘密に触らない（部品は口を呼ばない・K1410-MK-002 と UI-001 が見る）",
    "tests": [
-    "apps/web/tests/k/k1410-peek-parts.spec.ts",
-    "apps/web/tests/k/peek-kit.ts"
+    "apps/web/tests/k/k1410-peek-parts.spec.ts"
    ],
    "carry": [
     "apps/web/features/F4/ticket-peek/ticket-peek.tsx",
@@ -67027,7 +67024,8 @@
     "apps/web/app/(dev)/dev/mock/v104-detail/page.tsx",
     "apps/web/app/(dev)/dev/mock/v104-detail/[id]/page.tsx",
     "apps/web/app/(dev)/dev/mock/v104-detail/mocks.tsx",
-    "scripts/ci/ci_scope.d/K-1410.json"
+    "scripts/ci/ci_scope.d/K-1410.json",
+    "apps/web/tests/k/peek-kit.ts"
    ],
    "depends_on": [],
    "acts": [],
@@ -67620,14 +67618,14 @@
    ],
    "tests": [
     "apps/api/test/features/F9/ticket-priorities-write.test.ts",
-    "apps/api/test/features/contract/k144.d/K-1423.ts",
     "apps/api/test/generated/post_ticket_priorities.test.ts",
     "apps/api/test/generated/patch_ticket_priorities_id.test.ts",
     "apps/api/test/generated/delete_ticket_priorities_id.test.ts",
     "apps/api/test/generated/post_ticket_priorities_order.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F9/settings.harness.ts"
+    "apps/api/test/features/F9/settings.harness.ts",
+    "apps/api/test/features/contract/k144.d/K-1423.ts"
    ],
    "depends_on": [
     "K-1422"
@@ -67882,12 +67880,12 @@
    "choke_points": [],
    "choke_none": "画面だけ。書くのは口の葉 K-1423（関門 C2）で、画面は契約の口を呼ぶだけ。DB・外への送り出し・秘密に触らない",
    "tests": [
-    "apps/web/tests/k/k1426-settings-priorities.spec.ts",
-    "apps/web/tests/k/priorities-mock.ts"
+    "apps/web/tests/k/k1426-settings-priorities.spec.ts"
    ],
    "carry": [
     "apps/web/tests/k/f9-ws-match.ts",
-    "apps/web/tests/k/k672-f9-parts-3.spec.ts"
+    "apps/web/tests/k/k672-f9-parts-3.spec.ts",
+    "apps/web/tests/k/priorities-mock.ts"
    ],
    "depends_on": [
     "K-1422",
@@ -68361,8 +68359,7 @@
    "choke_points": [],
    "choke_none": "画面の見た目の部品と開発用の見本の頁・正本のトークンだけ。口・DB・外への送り出し・秘密に触らない（部品は口を呼ばない・K1435-MK-001 と UI-001 が見る）",
    "tests": [
-    "apps/web/tests/k/k1435-kselect.spec.ts",
-    "apps/web/tests/_lib/kselect.ts"
+    "apps/web/tests/k/k1435-kselect.spec.ts"
    ],
    "carry": [
     "apps/web/components/k/kselect.tsx",
@@ -68370,7 +68367,8 @@
     "apps/web/app/(dev)/dev/k/kselect/page.tsx",
     "apps/web/app/(dev)/dev/k/kselect/demo.tsx",
     "apps/web/tests/k/k381-popup-layer.spec.ts",
-    "scripts/ci/ci_scope.d/K-1435.json"
+    "scripts/ci/ci_scope.d/K-1435.json",
+    "apps/web/tests/_lib/kselect.ts"
    ],
    "depends_on": [
     "K-1434",
@@ -68964,8 +68962,7 @@
    "choke_points": [],
    "choke_none": "画面だけ。作る口（createTicket）に送る欄は stage_id（K-1488）と milestone_id（K-1492）で、口と DB はそれぞれの葉。読む口（listTicketStages・listTicketMilestones）は前からと CS-H の物を呼ぶだけ。DB・外への送り出し・秘密に触らない",
    "tests": [
-    "apps/web/tests/k/k1442-create-selects.spec.ts",
-    "apps/web/tests/k/v104-create-kit.ts"
+    "apps/web/tests/k/k1442-create-selects.spec.ts"
    ],
    "carry": [
     "apps/web/tests/skeleton/m2-bridge-ticket.spec.ts",
@@ -68978,7 +68975,8 @@
     "\"apps/web/app/(dev)/dev/mock/v104-controls/mocks.tsx\"",
     "apps/web/tests/k/k1434-chip-parts.spec.ts",
     "scripts/ci/k237_perf_ledger_test.py",
-    "apps/web/tests/k/k466-shell-badges.spec.ts"
+    "apps/web/tests/k/k466-shell-badges.spec.ts",
+    "apps/web/tests/k/v104-create-kit.ts"
    ],
    "depends_on": [
     "K-1427",
@@ -69126,7 +69124,7 @@
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 開始日・期限 | `apps/web/features/F4/create-ticket/create-ticket.tsx`：差し込み口 `start`（TextField type=\"date\"）と `due`（DueSlot）を `DateField` に。`DueSlot` の import を外す |\n| 誤りの欄へ焦点 | `apps/web/features/F4/create-ticket/create-ticket.tsx` の `focusFirst`：日付の鍵（`start_on`・`due_on`）は `#k-create-form .k-datefield:has(#<鍵>-label) .k-datefield-trigger` に焦点を移し、無ければ前の `[name=\"<鍵>\"]` を探す |\n| 項目の表の既定 | `apps/web/features/F4/items/items-table.tsx`：既定の開始日・期限を `DateField` に（TextField type=\"date\" を外す） |\n| 作る面だけの期限の欄を外す | `apps/web/features/F4/due/due-field.tsx`・`apps/web/features/F4/due/create-slot.tsx` を消す。`create-slots.tsx` の `DueSlot`・`create-slot-types.ts` の `DueSlotProps` を外す |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1443.json`（切る段で作った・carry）：create-ticket.tsx・items-table.tsx・create-slots.tsx → k1443 |",
     "外に影響する手順": "- なし — 画面だけ（作る口に送る体 start_on・due_on の形は前のまま）",
     "テスト仕様と確認の結果": "`apps/web/tests/k/k1443-create-dates.spec.ts`（実 Chrome・時計は 2026-12-02 12:00 日本時間に止める・口は create-mock.ts の mockCreate と v104-create-kit.ts の下絵の選択肢）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1443-UI-001 | 対象の状態 | 下絵 create-start-open・create-due-open × 幅 375・768・1440 | 開始日 12/02・期限 12/04 で欄を開いた形が matchMock（CREATE_PAIRS：小窓の幅と地・頭・早見 6 つ・日の升・選んだ丸・間の帯・月・足）で bad 0。位置 x・y は比べない |\n| K1443-UI-002 | 入力 | 早見「今日」と格子の 12/04 を 1 回ずつ | 欄の字「12/02（水）」「12/04（金）」・作る口の体 start_on 2026-12-02・due_on 2026-12-04 |\n| K1443-UI-003 | 時間の流れ | 期限で今日より前 | 12月1日（火）は aria-disabled・押しても欄は「日付を選ぶ」のまま。開始日では 12/01 を選べ「12/01（火）」 |\n| K1443-UI-004 | 対象の状態 | 開始日をなくして作る | 欄は「日付を選ぶ」・作る口の体に start_on が無い・due_on は 2026-12-04。期限の小窓に「日付をなくす」は無い |\n| K1443-UI-005 | 対象の状態 | 開始日 12/03・期限 12/08 | 期限の小窓の data-range は 12/04〜12/07・12/03 は data-other。開始日の小窓は 12/08 が data-other・足は「期限 12/08（火）」 |\n| K1443-UI-006 | 入力 | 期限が空で「作る」 | 「期限を入れてください」・焦点は期限の引き金・作る口 0 回。期限を決めると誤りが消える |\n| K1443-UI-007 | 入力 | 開始日 12/10・期限 12/04 で「作る」 | 開始日の下に「開始は期限より前の日にしてください」・焦点は開始日の引き金・作る口 0 回 |\n| K1443-UI-008 | 時間の流れ | 下書きに過去の期限 11/30 | 欄は「11/30（月）」。「作る」で「期限は今日か、それより後の日にしてください」・作る口 0 回。小窓は 2026年 11月で 11/30 は aria-disabled |\n| K1443-UI-009 | 失敗 | 作る口が 409 E-VAL-012 | 作る口 1 回・期限の下に「期限は今日か、それより後の日にしてください」・題名は残る |\n| K1443-UI-010 | 守り | 前の形 | 作る面に input[type=date] 0・「期限の早見」0・期限の欄を押しても小窓「期限を決める」0 |\n| K1443-UI-011 | 入口 | 幅 375・768・1440（3 行） | 開始日・期限の小窓を開いても scrollWidth − clientWidth が 0 |\n| K1443-MK-001 | 守り | 作る面のコード | create-ticket.tsx・items-table.tsx に type=\"date\" と DueSlot が無く `<DateField` がある・due-field.tsx と create-slot.tsx は無い・due/views.tsx は在る |\n\n### 状態 × 入口 × 利用者の状態\n\n| 対象の状態 | 入口 | 利用者の状態 | 結果 | 受け持ち | テスト |\n|---|---|---|---|---|---|\n| 期限が空 | 「作る」 | 書ける人 | 期限の下に誤り・焦点 | このチケット | 006 |\n| 期限が過去（下書きから） | 下書きから開く | 書ける人 | 欄に出し「作る」で止める | このチケット | 008 |\n| 期限が過去（作る間に日が替わった） | 作る口 | 書ける人 | 409 の文を期限の下 | このチケット（口は K-437） | 009 |\n| 開始が期限より後 | 「作る」 | 書ける人 | 開始日の下に誤り | このチケット | 007 |\n| 書けるグループが無い | 作る面 | 書けない人 | 前のまま（作る面を出さない） | K-235 | 前からの行 |\n\n### テストの型の受け\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-UI-* | UI-001（下絵との突き合わせ）・UI-002〜005（押した結果まで：欄の字・作る口の体）・UI-006〜009（誤りの出方・焦点・口の断り）・UI-011（幅・溢れ） |\n\n### G 観点（G-11〜G-16）\n\n| 観点 | 判定 | 理由・受ける行 |\n|---|---|---|\n| G-11 外部リソースの実在 | N/A | 外のリソースを使わない（日付の部品は口を呼ばない） |\n| G-12 切り替わりの瞬間 | 該当 | 今日の境（期限は今日から・K1443-UI-003）・下書きに残った過去の期限（008）・作る間に日が替わった 409 E-VAL-012（009） |\n| G-13 機能の組み合わせ | 該当 | 開始日と期限が互いの帯と輪を出す（K1443-UI-005）・開始が期限より後（007）・開始日をなくして作る（004） |\n| G-14 口座状態の波及 | N/A | 役や口座の状態で日付の欄は替わらない（書けない人に作る面を出さないのは K-235 の前からの行） |\n| G-15 信号なし終了 | 該当 | 作る口の断りを黙って飲まず期限の下に出す（K1443-UI-009）・必須が空なら焦点と誤りの字で止める（006） |\n| G-16 有限資源の枯渇 | N/A | 口も保存も増やさない（速さの表のとおり・日付の部品は口を呼ばない） |",
-    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/features/F4/create-ticket/create-ticket.tsx apps/web/features/F4/items/items-table.tsx apps/web/features/F4/create-ticket/create-slots.tsx apps/web/features/F4/create-ticket/create-slot-types.ts apps/web/features/F4/due/due-field.tsx apps/web/features/F4/due/create-slot.tsx  → 0 件\ngit grep -n -l -E 'fillDue|dueIsDialog|期限の早見|期限を決める|name: \"開始日\"|name: \"期限\"|c_start|c_due|start_on\"\\]|due_on\"\\]' -- apps/web/tests apps/web/test  → 27 件\n```\n\n- apps/web/tests/k/create-mock.ts: 替える — この葉の carry で運ぶ（PM の決め・案 A・元の葉 K-1427・K-1470 は depends_on。K-1442 の本人の行の替えもここにまとめた）。dueIsDialog を消し、日付の欄を選ぶ道具 `pickDate(page, \"start_on\" | \"due_on\", ymd)`（引き金を押し、月の見出しとの差だけ「次の月」か「前の月」・日を 1 回押して小窓が消えるのを待つ）を足し、fillDue はそれを呼ぶ。fillRequired の本人の行は `filter({ hasText: \"高本\" })`（切る段で替えた）。あわせて K-1442 の分：mockCreate の口の差し替えに `/api/v1/ticket_stages`（本物の既定の 7 つ `DEFAULT_STAGES`）と `/api/v1/ticket_milestones`（0 件）の 2 行（作る面が状態と節目を読む・K-1442 の精査 R3 の 1）\n- apps/web/tests/features/F4/create-ticket.spec.ts: 替える — この葉の carry で運ぶ（元の葉 K-1427・K-1470）。K60-UI-009 の dueIsDialog の分け道を外し「昨日は aria-disabled・押しても入らない → 期限を入れてください」に・K60-UI-010 の開始日を pickDate に・理由を読む reasonOf は日付の欄なら欄の下の .k-err を読む（切る段で替えた。行の期待は 07_qa/test-specs/k/create-ticket.md で替えた）\n- apps/web/tests/k/k444-due.spec.ts: 消す — 切る段の枝でファイルを消した（頭の欄の tests:・carry: には書かない・元の葉 K-1470）。作る面の「期限の早見」と小窓「期限を決める」の試験の全部で、作る面から無くなる（受けは K1443-UI-002〜011・切る段で消した）\n- apps/web/test/k1395-record-poll.test.ts: 替える — この葉の carry で運ぶ（元の葉 K-1395 は v1.0.2 で本線に入っているので depends_on に書かない）。K1395-WA-001 の受け持ち MINE から消した k444-due.spec.ts を外し、本数を 21 から 20、expect.poll の下限を 266 から 258（k444 の 8 か所を引く）に（切る段で替え、実装が要らない字の検査なので 1 回流して緑：20 本・poll 260）\n- scripts/ci/ci_scope.d/K-444.json: 替える — この葉の carry と changes で運ぶ。data_links の tests が消した k444-due.spec.ts を指していたので、features/F4/due/ と (dev)/dev/mock/f4/ の受けを k1443-create-dates.spec.ts（作る面の日付）と k446-duplicate.spec.ts（複製の期限の小窓 DueDialog）に替えた\n- 07_qa/test-specs/k/create-ticket.md: 替える — この葉の carry で運ぶ（元の葉 K-1470・depends_on に在る）。K60-UI-009 を「空で「作る」→「期限を入れてください」・期限の欄の昨日は押せない（aria-disabled）・押しても値は入らない・過去の期限の断り E-VAL-012 は K1443-UI-008」に、K60-UI-010 の「（textbox）「開始日」」を日付の欄に替え、結果を「未（K-1443 で替えた）」・タスクに K-1443\n- apps/web/tests/k/due-create-mock.ts: 替えない — k1473-create-expired.spec.ts が msgOf を読むので残す（作る面の前の形を押す道具は持たない）\n- apps/web/tests/_lib/f4-flow.ts: 替える — この葉の carry で運ぶ（元の葉 K-1468・K-1442 の本人の行の替えもここにまとめた）。typeDue は create-mock.ts の pickDate を呼ぶ・quickDue は日付の欄を開いて早見のボタンを 1 回押す・fillRequired と fillAndCreate の本人の行は `filter({ hasText: me.name })`（切る段で替えた）\n- apps/web/tests/skeleton/k454-compose-edit-versions.spec.ts: 替える — この葉の carry で運ぶ（元の葉 K-1468）。:91〜95 の本人の行を `filter({ hasText })`・期限を f4-flow.ts の typeDue に（切る段で替えた）\n- apps/web/tests/k/k569-items.spec.ts: 替える — K-1441 の carry の版に、この葉の分を切る段で足した（CS-D の決め）。K569-UI-010 の差し込み口の無い期限の行は DateField の引き金「期限 日付を選ぶ」・K569-UI-013 の開始日は DateField（素の日付の欄 0・早見「明日」で決める）\n- apps/web/tests/k/k442-create-body.spec.ts・k453-home-suggest.spec.ts・k580-create-links.spec.ts・apps/web/tests/skeleton/m2-bridge-ticket.spec.ts・apps/web/test/k442-create-body.test.ts: 替えない — 期限は create-mock.ts の fillDue を通して入れる（fillDue の替えで通る）か、作る面の期限を見ない\n- apps/web/tests/skeleton/k455-check-complete-links.spec.ts: 替えない — 期限は f4-flow.ts の fillAndCreate（quick）を通す（f4-flow.ts の替えで通る）\n- apps/web/tests/k/k446-duplicate.spec.ts: 替えない — 複製の小窓の「期限を決める」（DueDialog は複製が使い続ける）\n- apps/web/tests/k/k1436-date-field.spec.ts・k1443-create-dates.spec.ts: 替えない — 日付の部品の葉 K-1436（depends_on）とこの葉の試験\n- apps/web/tests/k/k1460-create-notion.spec.ts: 替えない — v1.0.4 の CS-E の葉（K-1460 は depends_on に K-1443 を持つ）。期限は create-mock.ts の fillDue を通す（fillDue の替えで通る）\n- apps/web/tests/k/k1447-calendar-band.spec.ts・k1448-gantt-band.spec.ts・milestones-mock.ts: 替えない — カレンダーとガントの帯の「期限」・ガントの小窓の期限・節目の口の作り物の due_on で、作る面の外\n- apps/web/tests/k/k1111-template-edit.spec.ts・k252-ticket-list-all.spec.ts・k481-calendar.spec.ts・k482-gantt.spec.ts・k899-guest-avatar-draft.spec.ts・k912-portal-request.spec.ts・k930-request-to-ticket.spec.ts・apps/web/tests/_lib/f11-flow.ts・apps/web/tests/k/versions-mock.ts: 替えない — 項目の型の名前「期限」・一覧の列・カレンダー・ガント・ゲストの依頼の欄など、作る面の外の「期限」",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/features/F4/create-ticket/create-ticket.tsx apps/web/features/F4/items/items-table.tsx apps/web/features/F4/create-ticket/create-slots.tsx apps/web/features/F4/create-ticket/create-slot-types.ts apps/web/features/F4/due/due-field.tsx apps/web/features/F4/due/create-slot.tsx  → 0 件\ngit grep -n -l -E 'fillDue|dueIsDialog|期限の早見|期限を決める|name: \"開始日\"|name: \"期限\"|c_start|c_due|start_on\"\\]|due_on\"\\]' -- apps/web/tests apps/web/test  → 27 件\n```\n\n- apps/web/tests/k/create-mock.ts: 替える — この葉の carry で運ぶ（PM の決め・案 A・元の葉 K-1427・K-1470 は depends_on。K-1442 の本人の行の替えもここにまとめた）。dueIsDialog を消し、日付の欄を選ぶ道具 `pickDate(page, \"start_on\" | \"due_on\", ymd)`（引き金を押し、月の見出しとの差だけ「次の月」か「前の月」・日を 1 回押して小窓が消えるのを待つ）を足し、fillDue はそれを呼ぶ。fillRequired の本人の行は `filter({ hasText: \"高本\" })`（切る段で替えた）。あわせて K-1442 の分：mockCreate の口の差し替えに `/api/v1/ticket_stages`（本物の既定の 7 つ `DEFAULT_STAGES`）と `/api/v1/ticket_milestones`（0 件）の 2 行（作る面が状態と節目を読む・K-1442 の精査 R3 の 1）\n- apps/web/tests/features/F4/create-ticket.spec.ts: 替える — この葉の carry で運ぶ（元の葉 K-1427・K-1470）。K60-UI-009 の dueIsDialog の分け道を外し「昨日は aria-disabled・押しても入らない → 期限を入れてください」に・K60-UI-010 の開始日を pickDate に・理由を読む reasonOf は日付の欄なら欄の下の .k-err を読む（切る段で替えた。行の期待は 07_qa/test-specs/k/create-ticket.md で替えた）\n- apps/web/tests/k/k444-due.spec.ts: 消す — 切る段の枝でファイルを消した（頭の欄の tests:・carry: には書かない・元の葉 K-1470）。元の葉 K-444 の 11_tickets/K-444.md の tests: からも外した（空になる。段の CI 47318625513 の G53 TO3 の直し）。作る面の「期限の早見」と小窓「期限を決める」の試験の全部で、作る面から無くなる（受けは K1443-UI-002〜011・切る段で消した）\n- apps/web/test/k1395-record-poll.test.ts: 替える — この葉の carry で運ぶ（元の葉 K-1395 は v1.0.2 で本線に入っているので depends_on に書かない）。K1395-WA-001 の受け持ち MINE から消した k444-due.spec.ts を外し、本数を 21 から 20、expect.poll の下限を 266 から 258（k444 の 8 か所を引く）に（切る段で替え、実装が要らない字の検査なので 1 回流して緑：20 本・poll 260）\n- scripts/ci/ci_scope.d/K-444.json: 替える — この葉の carry と changes で運ぶ。data_links の tests が消した k444-due.spec.ts を指していたので、features/F4/due/ と (dev)/dev/mock/f4/ の受けを k1443-create-dates.spec.ts（作る面の日付）と k446-duplicate.spec.ts（複製の期限の小窓 DueDialog）に替えた\n- 07_qa/test-specs/k/create-ticket.md: 替える — この葉の carry で運ぶ（元の葉 K-1470・depends_on に在る）。K60-UI-009 を「空で「作る」→「期限を入れてください」・期限の欄の昨日は押せない（aria-disabled）・押しても値は入らない・過去の期限の断り E-VAL-012 は K1443-UI-008」に、K60-UI-010 の「（textbox）「開始日」」を日付の欄に替え、結果を「未（K-1443 で替えた）」・タスクに K-1443\n- apps/web/tests/k/due-create-mock.ts: 替えない — k1473-create-expired.spec.ts が msgOf を読むので残す（作る面の前の形を押す道具は持たない）\n- apps/web/tests/_lib/f4-flow.ts: 替える — この葉の carry で運ぶ（元の葉 K-1468・K-1442 の本人の行の替えもここにまとめた）。typeDue は create-mock.ts の pickDate を呼ぶ・quickDue は日付の欄を開いて早見のボタンを 1 回押す・fillRequired と fillAndCreate の本人の行は `filter({ hasText: me.name })`（切る段で替えた）\n- apps/web/tests/skeleton/k454-compose-edit-versions.spec.ts: 替える — この葉の carry で運ぶ（元の葉 K-1468）。:91〜95 の本人の行を `filter({ hasText })`・期限を f4-flow.ts の typeDue に（切る段で替えた）\n- apps/web/tests/k/k569-items.spec.ts: 替える — K-1441 の carry の版に、この葉の分を切る段で足した（CS-D の決め）。K569-UI-010 の差し込み口の無い期限の行は DateField の引き金「期限 日付を選ぶ」・K569-UI-013 の開始日は DateField（素の日付の欄 0・早見「明日」で決める）\n- apps/web/tests/k/k442-create-body.spec.ts・k453-home-suggest.spec.ts・k580-create-links.spec.ts・apps/web/tests/skeleton/m2-bridge-ticket.spec.ts・apps/web/test/k442-create-body.test.ts: 替えない — 期限は create-mock.ts の fillDue を通して入れる（fillDue の替えで通る）か、作る面の期限を見ない\n- apps/web/tests/skeleton/k455-check-complete-links.spec.ts: 替えない — 期限は f4-flow.ts の fillAndCreate（quick）を通す（f4-flow.ts の替えで通る）\n- apps/web/tests/k/k446-duplicate.spec.ts: 替えない — 複製の小窓の「期限を決める」（DueDialog は複製が使い続ける）\n- apps/web/tests/k/k1436-date-field.spec.ts・k1443-create-dates.spec.ts: 替えない — 日付の部品の葉 K-1436（depends_on）とこの葉の試験\n- apps/web/tests/k/k1460-create-notion.spec.ts: 替えない — v1.0.4 の CS-E の葉（K-1460 は depends_on に K-1443 を持つ）。期限は create-mock.ts の fillDue を通す（fillDue の替えで通る）\n- apps/web/tests/k/k1447-calendar-band.spec.ts・k1448-gantt-band.spec.ts・milestones-mock.ts: 替えない — カレンダーとガントの帯の「期限」・ガントの小窓の期限・節目の口の作り物の due_on で、作る面の外\n- apps/web/tests/k/k1111-template-edit.spec.ts・k252-ticket-list-all.spec.ts・k481-calendar.spec.ts・k482-gantt.spec.ts・k899-guest-avatar-draft.spec.ts・k912-portal-request.spec.ts・k930-request-to-ticket.spec.ts・apps/web/tests/_lib/f11-flow.ts・apps/web/tests/k/versions-mock.ts: 替えない — 項目の型の名前「期限」・一覧の列・カレンダー・ガント・ゲストの依頼の欄など、作る面の外の「期限」",
     "速さ（今の値と目標の値）": "| 何 | 今 | 目標 |\n|---|---|---|\n| 作る面を開いたときの口 | 変わらない | 変わらない（日付の部品は口を呼ばない） |",
     "成果物": "- 作る面の開始日・期限の替え・作る面だけの期限の欄 2 ファイルを消す・試験 1 本",
     "決定ログ": "- 2026-12-02 切る段（CS-D・W3）：作る面の期限の小窓（K-444 の DueField と早見）を外し、DateField 1 つにした。期限の小窓 DueDialog は複製が使うので残す\n- 2026-12-02 切る段（CS-D・W3）：下絵の create-due-range-open（間の帯が同時に出る形）は部品の葉 K-1436 が持つ形を CS-D に頼んだ。この葉は create-start-open・create-due-open を持つ",
@@ -69321,7 +69319,6 @@
    "choke_none": "画面だけ。読む口（listTickets・listMembers・listTicketKinds・listTicketStages・listTicketPriorities・/me）を呼ぶだけで、DB・外への送り出し・秘密に触らない",
    "tests": [
     "apps/web/tests/k/k1446-filter-bar.spec.ts",
-    "apps/web/tests/k/band-kit.ts",
     "apps/web/test/k1446-band.test.ts"
    ],
    "carry": [
@@ -69333,7 +69330,8 @@
     "apps/web/tests/k/k1400-list-live-query.spec.ts",
     "apps/web/tests/k/k1404-page-frame-loading.spec.ts",
     "apps/web/tests/k/k1411-peek-list.spec.ts",
-    "scripts/ci/ci_scope.d/K-1446.json"
+    "scripts/ci/ci_scope.d/K-1446.json",
+    "apps/web/tests/k/band-kit.ts"
    ],
    "depends_on": [
     "K-1434",
@@ -69950,10 +69948,10 @@
     "CI が拾わなかった訳": "決め（D-150.48）が「「/」を作らない」だったので、試験は「/」が字のまま入ることを前提にしていた。要望が変わったのは決めの側（D-128.201）で、試験の漏れではない。依存の追加は stack_gate（S1・S6）が package.json と記録の突き合わせで拾うが、peer の依存（drag-handle の collaboration・y-tiptap・yjs）は書かないと pnpm が自動で入れて記録に残らない。\n\n### 次は拾う試験の行\n\n- K1452-UI-001：行の頭の「/」で小窓が開き、項目は決めた 12 個\n- K1452-PKG-001：足した部品と peer の版が package.json・selected-stack・lockfile にそろう",
     "目的": "部品（見出し・並び・表・引用・コード・区切りの線・画像）を、行の頭の「/」の小窓から入れられるようにする。打った字で絞り、↑↓ と Enter で選び、Esc で閉じる。置けない場所では押せない形にする（K-584 の置ける親）。本文の編集の部品が使う依存は、この葉で全部足す（K-1451・K-1453 は package.json を触らない）。",
     "完了の条件": "- [ ] 下の表の 19 行（K1452-PKG-001・SRC-001・UI-001〜017。UI-014 は 2 つの状態で 2 本の試験）が段の全部の CI の記録で全部 pass\n- [ ] 前からの試験の替え（K-1453 が持つ k568・k587）が、この葉の「/」の小窓で緑になる形\n- [ ] stack_gate（S1〜S8）が緑：足した部品が selected-stack.json の packages に在り、lockfile の出た日の記録 lock_dates.json が lockfile に合う",
-    "前提と制約": "分類: UI\n\n- 小窓は `@tiptap/suggestion` 3.32.2 の拡張で組む（`editor/slash.ts`）：`char: \"/\"`・`startOfLine: true`（行の頭だけ・行の途中の「/」は字のまま）・`allow` でコードの囲みの中は開かない（「/」はコードの字として入る）。日本語の変換中は絞り直さず、確定した字で絞る\n- 項目の並びと名前は `bar-tools.tsx` に `SLASH_ITEMS`（名前・説明・印・押せない形）として 1 か所に置く（K-1451 の浮く帯の `BUBBLE_GROUPS` と同じファイル）：見出し 1（大きな見出し）・見出し 2（中くらいの見出し）・見出し 3（小さな見出し）・本文（普通の段落に戻す）・箇条書き（点の並び）・番号つき（番号の並び）・チェック（確認項目・やること）・表（行と列・3 行 × 3 列）・引用（人の言葉・メール）・コードの囲み（等幅の囲み）・区切りの線（横の線）・画像（押せない形・title「まだ使えません」・D-145.9）\n- 小窓の部品（`editor/slash-menu.tsx`）：名前 `部品を入れる` の `role=\"listbox\"`。項目は `role=\"option\"`・`aria-label` は項目の名前（説明は字で出す）・選んでいる項目は `aria-selected=\"true\"`。見た目は下絵の部品の class（`.k-slash`・`.k-slash-head`（字「部品」）・`.k-slash-item`・`.k-slash-icon`・`.k-slash-text`。notion.css・K-1450）を使う。\n  - DOM の形（notion-parts.tsx の `SlashMenu` と同じ）：`.k-slash`（listbox）の直の子は `p.k-slash-head`（字「部品」）と、`.k-slash-item`（option）の並び。項目を包む要素（送るための箱・group）は挟まない（K1452-UI-014 の `.k-slash-head + .k-slash-item .k-slash-icon` が頭と項目の隣り合いに頼る）。項目の中は `span.k-slash-icon`（印）と `span.k-slash-text`（`b` に名前・`span` に説明）。0 件のときは `.k-slash-head` の次に `p.k-slash-empty`「当てはまる部品はありません」を置き、option は 0 個\n  - 置き方：Suggestion の clientRect を基に `@floating-ui/dom` の `computePosition` で `placement: \"bottom-start\"`・flip は使わない（行の上へ回さない・K1452-UI-013）・左右は `shift`（画面からはみ出さない）・`size` で `.k-slash` の max-height を行の下の画面の残りの高さにする（12 項目の 2 段の字で 600px ほどになり、幅 1440・高さ 900 の置き場でも行の下に入りきらないため）。縦に送るのは `.k-slash` 自身（`overflow-y: auto`）で、↑↓ で選んだ項目を `scrollIntoView({ block: \"nearest\" })` で見える所へ送る。画面の下へははみ出さない\n  - `editor.css` に足す規則はこれだけ（値はトークンだけ・max-height は `size` が書く）：下絵の置き方（`top: 100%`・`left: var(--k-ngutter)`）を浮く置き方に戻す（`top: auto; left: auto`）・`.k-slash` の `overflow-y: auto`・`.k-slash-empty`（`margin: 0`・余白と字の大きさと色は `.k-slash-head` と同じトークン）\n- 見た目の CSS：編集の部品（`doc-editor-live.tsx`）が下絵の部品の CSS `../notion/notion.css` を import する（3 葉で最初に組むこの葉が持つ。K-1451 の `.k-bubble`・K-1453 の `.k-nblock-btn` と溝の `--k-ngutter`〔根と 767 以下の細い溝〕も同じ CSS から読む）。notion.css の中身は替えない（K-1450 が運ぶ）。下絵だけの置き方（`.k-slash` の `top: 100%`・`left`）は `editor.css` で浮く形に戻す\n- 打った字で絞る：項目の名前か説明に打った字を含む物だけ。0 件なら「当てはまる部品はありません」（上の `p.k-slash-empty`）を出し、Enter で小窓を閉じて打った字（「/zz」）は残す（改行は入らず段は 1 つのまま）。日本語の変換中は絞り直さない（変換中の字は数えない）。確定した字で絞り、確定の Enter では項目を選ばず小窓も閉じない\n- 選んだとき：「/」と打った字を消してから、その行に部品を入れる。\n  - 空の行で選ぶと、その空の行が部品に替わる（部品の前に空の段落を残さない）。表・区切りの線・コードの囲みも同じ。区切りの線と表は、下に打てる段落が無ければ 1 つ置く\n  - 字のある行の頭で選ぶと、見出し 1〜3・本文・並び・チェック・引用・コードの囲みはその行の種類を変える（字はそのまま）。表・区切りの線は行の種類を変えられないので、行の字はそのまま残し、その行の下に入れる\n  - 見出し 1・2・3 は level 2・3・4（前の帯の見出しのメニューと同じ）。並びの中で別の並びを選ぶと並びの種類が変わる（チェックの項目の中の番号つきは付け替え）。いまと同じ種類を選ぶと何も変わらず「/」と打った字だけが消える。『本文』は引用・並び・見出しの中から出して段落にし、段落・表のセルの中では何も変わらない（「/」だけ消える）\n  - 表は 3 行 × 3 列（1 行目は見出しの行）で、カーソルは 1 つ目のセル\n- 置けない場所（K-584 の置ける親）では、置けない項目を `aria-disabled=\"true\"` にする（前の帯の can() を使う・押しても文書は変わらず小窓は開いたまま）。場所ごとの押せる（○）・押せない（×）：\n\n| いまの行の場所 | 見出し 1〜3 | 本文 | 箇条書き・番号つき・チェック | 表 | 引用 | コードの囲み | 区切りの線 | 画像 | 受ける行 |\n|---|---|---|---|---|---|---|---|---|---|\n| 一番上の段落・見出し | ○ | ○ | ○ | ○ | ○ | ○ | ○ | × | K1452-UI-001・005・007・015 |\n| 箇条書き・番号つきの項目 | × | ○ | ○（付け替え） | × | × | × | × | × | K587-UI-010（見出し・区切りの線・本文・番号つき） |\n| チェックの項目 | × | ○ | ○（付け替え） | × | × | × | × | × | K587-UI-010（同上・番号つきへの付け替えも） |\n| 表のセル・引用 | × | ○ | × | × | × | × | × | × | K1452-UI-009（引用の全部の列）・K587-UI-010（表のセルと引用の 見出し・区切りの線・本文・番号つき） |\n\n- 選ばれた形（aria-selected）は最初の押せる項目に置き、↑↓ は押せない項目を飛ばす（引用の中では『本文』のまま）。Enter は選ばれた形の項目を選ぶ（押せない項目は選ばれないので Enter で選ばれることはない）\n- 閉じる：Esc（打った字は残す）・本文の外を押す・項目を選ぶ\n- 依存（どれも出てから 21 日を過ぎた版・D-128.124。npm の登録所で確かめた 2026-12-02）。`apps/web/package.json` の dependencies に版の固定で足し、作る段で `pnpm install` を流して `pnpm-lock.yaml` を作り直す（lock を手で書かない）：\n\n| 包み | 版 | 出た日 | 足す訳 |\n|---|---|---|---|\n| `@tiptap/suggestion` | 3.32.2 | 2026-10-30 | 「/」の小窓（この葉）。peer：@tiptap/core・@tiptap/pm 3.32.2・@floating-ui/dom ^1.0.0 |\n| `@tiptap/extension-bubble-menu` | 3.32.2 | 2026-10-30 | 浮く帯（K-1451 の `@tiptap/react/menus`）。今は @tiptap/react の optional で入っているだけなので明に書く |\n| `@tiptap/extension-drag-handle-react` | 3.32.2 | 2026-10-30 | 行の左の印（K-1453）。peer：react・react-dom・@tiptap/pm・@tiptap/react・@tiptap/extension-drag-handle |\n| `@tiptap/extension-drag-handle` | 3.32.2 | 2026-10-30 | 上の peer。peer：@tiptap/core・@tiptap/pm・@tiptap/y-tiptap ^3.0.7・@tiptap/extension-node-range・@tiptap/extension-collaboration（dist が静的に import する） |\n| `@tiptap/extension-node-range` | 3.32.2 | 2026-10-30 | drag-handle の peer |\n| `@tiptap/extension-collaboration` | 3.32.2 | 2026-10-30 | drag-handle の peer（使わないが import される）。peer：yjs ^13・@tiptap/y-tiptap |\n| `@tiptap/y-tiptap` | 3.0.12 | 2026-10-30 | drag-handle・collaboration の peer（3.32.2 と同じ日の版）。peer：yjs ^13.6.13・y-protocols ^1.0.1・prosemirror-model・prosemirror-state・prosemirror-view（@tiptap/pm が持つ版に pnpm が合わせる） |\n| `yjs` | 13.6.33 | 2026-09-23 | y-tiptap・collaboration の peer |\n| `y-protocols` | 1.0.7 | 2025-12-16 | y-tiptap の peer |\n| `@floating-ui/dom` | 1.8.0 | 2026-07-11 | suggestion の peer（今の lockfile の版） |\n| `@tiptap/extensions` | 3.32.2 | 2026-10-30 | 空の行の案内 Placeholder（K-1453）。今は starter-kit の中で入っているだけなので明に書く |\n\n- 記録：`02_tech_stack/selected-stack.json` の packages に上の 11 個を足す（`register` は `stack.frontend.rich_text`）。rich_text の `why` に「/」の小窓と行の左の印（D-128.201）を足し、`alternatives_rejected` の BlockNote の行の「「/」のメニューが前提（作らない D-150.48）・Yjs の peer」を「保存の形が合わない・MPL-2.0」に直す（「/」は作る・Yjs は drag-handle の peer として入る）。`source` に D-128.201。作る段で `python3 scripts/ci/stack_gate.py` を流して `scripts/ci/lock_dates.json` を書き直す（S6・S7）。lockfile に非推奨の部品が入ったら `scripts/ci/deprecated_baseline.json` に足す（S4）（lockfile に非推奨の部品が入らなかったら deprecated_baseline.json は触らない）\n- `extensions.ts` の頭の注：「「/」「#」「@」・注意の枠…は組まない（D-150.48）」を「「#」「@」・注意の枠・文字の大きさ・書体・メンション・絵文字は組まない（D-150.48）。「/」の小窓は組む（D-128.201・slash.ts）」に改める\n- 同じファイルを触る葉：`doc-editor-live.tsx` は K-1451（浮く帯）・K-1453（行の左の印）も触る。この葉は拡張の並び（`buildExtensions()` に Slash を足す）と小窓の描き（`SlashMenu` を本文の箱の中に置く）だけ。`extensions.ts` は K-1453 も触る（Placeholder を足す・この葉は Slash と頭の注）。`bar-tools.tsx` は K-1451 も触る（この葉は `SLASH_ITEMS` を足すだけ）。`editor.css` は K-1451・K-1453 も触る（この葉は `.k-slash` の置き方・送り・`.k-slash-empty` の規則だけ）\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
+    "前提と制約": "分類: UI\n\n- 小窓は `@tiptap/suggestion` 3.32.2 の拡張で組む（`editor/slash.ts`）：`char: \"/\"`・`startOfLine: true`（行の頭だけ・行の途中の「/」は字のまま）・`allow` でコードの囲みの中は開かない（「/」はコードの字として入る）。日本語の変換中は絞り直さず、確定した字で絞る\n- 項目の並びと名前は `bar-tools.tsx` に `SLASH_ITEMS`（名前・説明・印・押せない形）として 1 か所に置く（K-1451 の浮く帯の `BUBBLE_GROUPS` と同じファイル）：見出し 1（大きな見出し）・見出し 2（中くらいの見出し）・見出し 3（小さな見出し）・本文（普通の段落に戻す）・箇条書き（点の並び）・番号つき（番号の並び）・チェック（確認項目・やること）・表（行と列・3 行 × 3 列）・引用（人の言葉・メール）・コードの囲み（等幅の囲み）・区切りの線（横の線）・画像（押せない形・title「まだ使えません」・D-145.9）\n- 小窓の部品（`editor/slash-menu.tsx`）：名前 `部品を入れる` の `role=\"listbox\"`。項目は `role=\"option\"`・`aria-label` は項目の名前（説明は字で出す）・選んでいる項目は `aria-selected=\"true\"`。見た目は下絵の部品の class（`.k-slash`・`.k-slash-head`（字「部品」）・`.k-slash-item`・`.k-slash-icon`・`.k-slash-text`。notion.css・K-1450）を使う。\n  - DOM の形（notion-parts.tsx の `SlashMenu` と同じ）：`.k-slash`（listbox）の直の子は `p.k-slash-head`（字「部品」）と、`.k-slash-item`（option）の並び。項目を包む要素（送るための箱・group）は挟まない（K1452-UI-014 の `.k-slash-head + .k-slash-item .k-slash-icon` が頭と項目の隣り合いに頼る）。項目の中は `span.k-slash-icon`（印）と `span.k-slash-text`（`b` に名前・`span` に説明）。0 件のときは `.k-slash-head` の次に `p.k-slash-empty`「当てはまる部品はありません」を置き、option は 0 個\n  - 置き方：置き方を持つ部品 `@base-ui/react` 1.9.0（apps/web に在る・新しい依存は足さない）の `Popover` で置く。`Popover.Root` は `open` を slash.ts の状態（小窓が開いているか）で操り、`modal={false}`。開く・閉じるは slash.ts の状態だけで決める（Root の `onOpenChange` の閉じる知らせでは閉じない＝本文の中を押しても閉じない・外を押すと閉じるのは下の「閉じる」のまま）。`Popover.Portal` の `container` は本文の箱 `.k-f4d-editor`（今の置き場。editor.css の `.k-f4d-editor .k-slash` がそのまま当たる）。`Popover.Positioner`（`className=\"k-popup-layer\"`・`components/k/menu.tsx`・`table-menu.tsx` と同じ）の `anchor` に、Suggestion の clientRect（打っている行の箱）を返す `getBoundingClientRect` を持つ仮の anchor（`contextElement` は本文の DOM）を渡し、`side=\"bottom\"`・`align=\"start\"`・`collisionAvoidance={{ side: \"none\", align: \"shift\", fallbackAxisSide: \"none\" }}`（行の上へ回さない・K1452-UI-013。左右は画面からはみ出さない）。置き場所の style（top・left など）は Positioner が部品の中で書く（K-1451 の BubbleMenu と同じ）。slash-menu.tsx は測った値を DOM の style に書かない（JSX の style 属性も `el.style` も無し・G67 class_gate と G72 design_gate D8）。`Popover.Popup` が `.k-slash`（listbox）そのもので、上の DOM の形（直の子は頭と項目だけ）は替えない（Positioner は `.k-slash` の外を包む）。焦点は本文に残す：Popup は `initialFocus={false}`・`finalFocus={false}`、項目は押す前に焦点を動かさない（mousedown を止める）。高さの上限は Positioner が出す使える高さの CSS 変数 `var(--available-height)`（行の下の画面の残りの高さ）を editor.css で max-height に使う（12 項目の 2 段の字で 600px ほどになり、幅 1440・高さ 900 の置き場でも行の下に入りきらないため）。縦に送るのは `.k-slash` 自身（`overflow-y: auto`）で、↑↓ で選んだ項目を `scrollIntoView({ block: \"nearest\" })` で見える所へ送る。画面の下へははみ出さない\n  - `editor.css` に足す規則はこれだけ（値はトークンと Positioner が出す CSS 変数だけ）：`.k-f4d-editor .k-slash` で下絵の置き方（`position: absolute`・`top: 100%`・`left: var(--k-ngutter)`）を Positioner の中の置き方に戻す（`position: static`。置くのは Positioner）・幅は下絵の上限のまま画面の残りに収める（`width: min(calc(var(--k-s-2xl) * 3), var(--available-width))`。下絵の `100%` は Positioner の中では本文の幅を指さないため）・`max-height: var(--available-height)`・`overflow-y: auto`・`.k-slash-empty`（`margin: 0`・余白と字の大きさと色は `.k-slash-head` と同じトークン）\n- 見た目の CSS：編集の部品（`doc-editor-live.tsx`）が下絵の部品の CSS `../notion/notion.css` を import する（3 葉で最初に組むこの葉が持つ。K-1451 の `.k-bubble`・K-1453 の `.k-nblock-btn` と溝の `--k-ngutter`〔根と 767 以下の細い溝〕も同じ CSS から読む）。notion.css の中身は替えない（K-1450 が運ぶ）。下絵だけの置き方（`.k-slash` の `top: 100%`・`left`）は `editor.css` で浮く形に戻す\n- 打った字で絞る：項目の名前か説明に打った字を含む物だけ。0 件なら「当てはまる部品はありません」（上の `p.k-slash-empty`）を出し、Enter で小窓を閉じて打った字（「/zz」）は残す（改行は入らず段は 1 つのまま）。日本語の変換中は絞り直さない（変換中の字は数えない）。確定した字で絞り、確定の Enter では項目を選ばず小窓も閉じない\n- 選んだとき：「/」と打った字を消してから、その行に部品を入れる。\n  - 空の行で選ぶと、その空の行が部品に替わる（部品の前に空の段落を残さない）。表・区切りの線・コードの囲みも同じ。区切りの線と表は、下に打てる段落が無ければ 1 つ置く\n  - 字のある行の頭で選ぶと、見出し 1〜3・本文・並び・チェック・引用・コードの囲みはその行の種類を変える（字はそのまま）。表・区切りの線は行の種類を変えられないので、行の字はそのまま残し、その行の下に入れる\n  - 見出し 1・2・3 は level 2・3・4（前の帯の見出しのメニューと同じ）。並びの中で別の並びを選ぶと並びの種類が変わる（チェックの項目の中の番号つきは付け替え）。いまと同じ種類を選ぶと何も変わらず「/」と打った字だけが消える。『本文』は引用・並び・見出しの中から出して段落にし、段落・表のセルの中では何も変わらない（「/」だけ消える）\n  - 表は 3 行 × 3 列（1 行目は見出しの行）で、カーソルは 1 つ目のセル\n- 置けない場所（K-584 の置ける親）では、置けない項目を `aria-disabled=\"true\"` にする（前の帯の can() を使う・押しても文書は変わらず小窓は開いたまま）。場所ごとの押せる（○）・押せない（×）：\n\n| いまの行の場所 | 見出し 1〜3 | 本文 | 箇条書き・番号つき・チェック | 表 | 引用 | コードの囲み | 区切りの線 | 画像 | 受ける行 |\n|---|---|---|---|---|---|---|---|---|---|\n| 一番上の段落・見出し | ○ | ○ | ○ | ○ | ○ | ○ | ○ | × | K1452-UI-001・005・007・015 |\n| 箇条書き・番号つきの項目 | × | ○ | ○（付け替え） | × | × | × | × | × | K587-UI-010（見出し・区切りの線・本文・番号つき） |\n| チェックの項目 | × | ○ | ○（付け替え） | × | × | × | × | × | K587-UI-010（同上・番号つきへの付け替えも） |\n| 表のセル・引用 | × | ○ | × | × | × | × | × | × | K1452-UI-009（引用の全部の列）・K587-UI-010（表のセルと引用の 見出し・区切りの線・本文・番号つき） |\n\n- 選ばれた形（aria-selected）は最初の押せる項目に置き、↑↓ は押せない項目を飛ばす（引用の中では『本文』のまま）。Enter は選ばれた形の項目を選ぶ（押せない項目は選ばれないので Enter で選ばれることはない）\n- 閉じる：Esc（打った字は残す）・本文の外を押す・項目を選ぶ\n- 依存（どれも出てから 21 日を過ぎた版・D-128.124。npm の登録所で確かめた 2026-12-02）。`apps/web/package.json` の dependencies に版の固定で足し、作る段で `pnpm install` を流して `pnpm-lock.yaml` を作り直す（lock を手で書かない）：\n\n| 包み | 版 | 出た日 | 足す訳 |\n|---|---|---|---|\n| `@tiptap/suggestion` | 3.32.2 | 2026-10-30 | 「/」の小窓（この葉）。peer：@tiptap/core・@tiptap/pm 3.32.2・@floating-ui/dom ^1.0.0 |\n| `@tiptap/extension-bubble-menu` | 3.32.2 | 2026-10-30 | 浮く帯（K-1451 の `@tiptap/react/menus`）。今は @tiptap/react の optional で入っているだけなので明に書く |\n| `@tiptap/extension-drag-handle-react` | 3.32.2 | 2026-10-30 | 行の左の印（K-1453）。peer：react・react-dom・@tiptap/pm・@tiptap/react・@tiptap/extension-drag-handle |\n| `@tiptap/extension-drag-handle` | 3.32.2 | 2026-10-30 | 上の peer。peer：@tiptap/core・@tiptap/pm・@tiptap/y-tiptap ^3.0.7・@tiptap/extension-node-range・@tiptap/extension-collaboration（dist が静的に import する） |\n| `@tiptap/extension-node-range` | 3.32.2 | 2026-10-30 | drag-handle の peer |\n| `@tiptap/extension-collaboration` | 3.32.2 | 2026-10-30 | drag-handle の peer（使わないが import される）。peer：yjs ^13・@tiptap/y-tiptap |\n| `@tiptap/y-tiptap` | 3.0.12 | 2026-10-30 | drag-handle・collaboration の peer（3.32.2 と同じ日の版）。peer：yjs ^13.6.13・y-protocols ^1.0.1・prosemirror-model・prosemirror-state・prosemirror-view（@tiptap/pm が持つ版に pnpm が合わせる） |\n| `yjs` | 13.6.33 | 2026-09-23 | y-tiptap・collaboration の peer |\n| `y-protocols` | 1.0.7 | 2025-12-16 | y-tiptap の peer |\n| `@floating-ui/dom` | 1.8.0 | 2026-07-11 | suggestion の peer（今の lockfile の版） |\n| `@tiptap/extensions` | 3.32.2 | 2026-10-30 | 空の行の案内 Placeholder（K-1453）。今は starter-kit の中で入っているだけなので明に書く |\n\n- 記録：`02_tech_stack/selected-stack.json` の packages に上の 11 個を足す（`register` は `stack.frontend.rich_text`）。rich_text の `why` に「/」の小窓と行の左の印（D-128.201）を足し、`alternatives_rejected` の BlockNote の行の「「/」のメニューが前提（作らない D-150.48）・Yjs の peer」を「保存の形が合わない・MPL-2.0」に直す（「/」は作る・Yjs は drag-handle の peer として入る）。`source` に D-128.201。作る段で `python3 scripts/ci/stack_gate.py` を流して `scripts/ci/lock_dates.json` を書き直す（S6・S7）。lockfile に非推奨の部品が入ったら `scripts/ci/deprecated_baseline.json` に足す（S4）（lockfile に非推奨の部品が入らなかったら deprecated_baseline.json は触らない）\n- `extensions.ts` の頭の注：「「/」「#」「@」・注意の枠…は組まない（D-150.48）」を「「#」「@」・注意の枠・文字の大きさ・書体・メンション・絵文字は組まない（D-150.48）。「/」の小窓は組む（D-128.201・slash.ts）」に改める\n- 同じファイルを触る葉：`doc-editor-live.tsx` は K-1451（浮く帯）・K-1453（行の左の印）も触る。この葉は拡張の並び（`buildExtensions()` に Slash を足す）と小窓の描き（`SlashMenu` を本文の箱の中に置く）だけ。`extensions.ts` は K-1453 も触る（Placeholder を足す・この葉は Slash と頭の注）。`bar-tools.tsx` は K-1451 も触る（この葉は `SLASH_ITEMS` を足すだけ）。`editor.css` は K-1451・K-1453 も触る（この葉は `.k-slash` の置き方・送り・`.k-slash-empty` の規則だけ）\n- 試験は書いた後は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）",
     "依存の理由": "- K-1440（CS-D・書く欄の縁に色を付けない）：同じ `apps/web/features/F4/doc/editor/editor.css` を触る。K-1440 は欄の縁（focus の輪の色）の規則、この葉は帯・小窓・行の溝の規則で、触る所が別。入れる順は K-1440 → この葉（依存では待たない）\n\n- K-1450：小窓の見た目の class（`.k-slash`）を持つ notion.css（この葉の doc-editor-live.tsx が import する）と、突き合わせる下絵の置き場 `/dev/mock/v104-notion`",
-    "目録で探した結果": "- 使う：前の帯の動き（`bar/use-heading.ts`・`use-list.ts`・`use-block-button.ts`・`table-menu.tsx` の表を入れる命令・K-584 の置ける親による can()）・下絵の小窓の class（K-1450）\n- 探したが無かった：行の頭の「/」の小窓（`git grep -n -E \"@tiptap/suggestion|role=\\\"listbox\\\".*部品\" -- apps/web` → 0 件。K-1450 の下絵の SlashMenu は見た目だけで動きは無い）",
-    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 依存 | `apps/web/package.json` に上の表の 11 個（版の固定）。`pnpm install` で `pnpm-lock.yaml` を作り直す |\n| 記録 | `02_tech_stack/selected-stack.json`（packages と rich_text）・`scripts/ci/lock_dates.json`（stack_gate.py を流して書き直す） |\n| 項目の並び | `features/F4/doc/bar-tools.tsx` に `SLASH_ITEMS` |\n| 拡張 | `features/F4/doc/editor/slash.ts`（Suggestion の設定・項目ごとの命令・置けない場所の判定）・`extensions.ts` に足す・頭の注を改める |\n| 小窓 | `features/F4/doc/editor/slash-menu.tsx`（listbox の直の子は頭と項目だけ・↑↓ Enter Esc と scrollIntoView・0 件の字・bottom-start で flip なし・shift・size）。`doc-editor-live.tsx` で本文の箱に置く |\n| 見た目 | `doc-editor-live.tsx` で `../notion/notion.css` を import。`editor.css` に `.k-slash` の置き方を浮く形に戻す規則・`overflow-y: auto`・`.k-slash-empty`（トークンだけ） |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1452.json`（切る段で作った・carry） |",
+    "目録で探した結果": "- 使う：置き方を持つ部品 `@base-ui/react` 1.9.0 の Popover の Portal・Positioner（`components/k/menu.tsx`・`features/F4/doc/editor/table-menu.tsx` が同じ Portal・Positioner と `k-popup-layer` を使う）・前の帯の動き（`bar/use-heading.ts`・`use-list.ts`・`use-block-button.ts`・`table-menu.tsx` の表を入れる命令・K-584 の置ける親による can()）・下絵の小窓の class（K-1450）\n- 探したが無かった：行の頭の「/」の小窓（`git grep -n -E \"@tiptap/suggestion|role=\\\"listbox\\\".*部品\" -- apps/web` → 0 件。K-1450 の下絵の SlashMenu は見た目だけで動きは無い）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 依存 | `apps/web/package.json` に上の表の 11 個（版の固定）。`pnpm install` で `pnpm-lock.yaml` を作り直す |\n| 記録 | `02_tech_stack/selected-stack.json`（packages と rich_text）・`scripts/ci/lock_dates.json`（stack_gate.py を流して書き直す） |\n| 項目の並び | `features/F4/doc/bar-tools.tsx` に `SLASH_ITEMS` |\n| 拡張 | `features/F4/doc/editor/slash.ts`（Suggestion の設定・項目ごとの命令・置けない場所の判定）・`extensions.ts` に足す・頭の注を改める |\n| 小窓 | `features/F4/doc/editor/slash-menu.tsx`（listbox の直の子は頭と項目だけ・↑↓ Enter Esc と scrollIntoView・0 件の字・`@base-ui/react` の Popover の Positioner に仮の anchor・side bottom・align start・行の上へ回さない・左右は shift・DOM の style を書かない）。`doc-editor-live.tsx` で本文の箱に置く |\n| 見た目 | `doc-editor-live.tsx` で `../notion/notion.css` を import。`editor.css` に `.k-slash` の置き方を Positioner の中の形に戻す規則（`position: static`・幅・`max-height: var(--available-height)`）・`overflow-y: auto`・`.k-slash-empty`（トークンと Positioner の CSS 変数だけ） |\n| 範囲の地図 | `scripts/ci/ci_scope.d/K-1452.json`（切る段で作った・carry） |",
     "外に影響する手順": "- なし — 画面の部品と部品の依存だけ（口・DB・外への送り出しは無い。依存は作る段の pnpm install で入る）",
     "テスト仕様と確認の結果": "`apps/web/tests/k/k1452-slash.spec.ts`（Playwright・置き場 /dev/mock/f4v2-editor/f4v2-editor-tools を開く・口は 599 で止める）。道具 `apps/web/tests/k/doc-tools-kit.ts`（K-1451・K-1453 と前からの k567・k568・k587 も使う）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1452-PKG-001 | 守り | 足した部品の版 | apps/web/package.json に上の表の 11 個が版の固定で在り、@tiptap/*（y-tiptap を除く）は全部 3.32.2。どれも selected-stack.json の packages に在り、lockfile に同じ名前@版の行が在る |\n| K1452-SRC-001 | 守り | 決めの改め | extensions.ts の頭の注に「「/」「#」「@」」の並びが無く、D-128.201 と「「#」「@」」を組まないことが在る |\n| K1452-UI-001 | 入口 | 空の行の頭で「/」 | 名前『部品を入れる』の小窓が開き、項目は 見出し 1〜画像 の 12 個（この順）・1 つ目だけ aria-selected・文書の字は「/」 |\n| K1452-UI-002 | 入力 | 行の途中の「/」 | 「a/b」と打っても小窓は出ず、文書の字は「a/b」 |\n| K1452-UI-003 | 入力 | 打った字で絞る | 「/見」で 見出し 1・2・3 の 3 つ・「/表」で 表 だけ・「/zz」で項目 0 と「当てはまる部品はありません」・Enter で閉じて字「/zz」が残り、改行は入らず一番上の段は paragraph 1 つ |\n| K1452-UI-004 | 操作の揺れ | ↑↓ と Enter | ↓ 2 回で『見出し 3』・↑ で『見出し 2』が選ばれた形。Enter で閉じ、行は見出し（level 3）・「/」は残らない |\n| K1452-UI-005 | 対象の状態 | 項目を押す（8 種） | 見出し 1〜3（level 2・3・4）・箇条書き・番号つき・チェック・引用・コードの囲み で一番上の段がその種類・「/」は残らず validateDoc が ok |\n| K1452-UI-006 | 対象の状態 | 表と区切りの線 | 表は 3 行 × 3 列（1 行目は tableHeader・ほかは tableCell）で、続けて打った「項目」が 1 つ目の見出しのセルに入る。区切りの線は horizontalRule で、下に打った字が入る |\n| K1452-UI-007 | 対象の状態 | 字のある行の種類を変える | 段落の頭で『見出し 1』→ 字はそのまま heading。見出しの頭で『本文』→ paragraph に戻る |\n| K1452-UI-008 | 操作の揺れ | Esc と外を押す | Esc で閉じ、字「/」は残り段の種類は paragraph のまま。外を押しても閉じる |\n| K1452-UI-009 | 守り | 引用の中（置けない場所） | 本文のほかの 11 項目が aria-disabled・選ばれた形は『本文』で ↓ でも『本文』のまま。押せない『見出し 1』を押しても文書は押す前と同じ・小窓は開いたまま・validateDoc が ok |\n| K1452-UI-010 | 守り | コードの囲みの中 | 行の頭の「/」で小窓は出ず、コードの字のどれかの行の頭が「/」になる |\n| K1452-UI-011 | 守り | 画像 | aria-disabled・title「まだ使えません」。押しても小窓は開いたまま文書は変わらず、ファイルの選びは出ない |\n| K1452-UI-012 | 入力 | 幅 375 | 小窓の左端 0 以上・右端 375 以下・項目の高さ 24px 以上・頁の横のはみ出し 0。『チェック』を押すと閉じて taskList |\n| K1452-UI-013 | 対象の状態 | 置き場 | 人が確かめる：小窓の見た目（白い面・影・項目の印と説明の 2 段）が正の絵 v104-notion-slash・v104-notion-side-slash（1440・375）と同じ作法。機械は小窓の上端が打っている行の下端より下にあることを見る |\n| K1452-UI-014 | 対象の状態 | 下絵との突き合わせ（v104-notion-slash・v104-notion-side-slash × 幅 375・1440） | 小窓の面の色・角丸・影・内側の余白・頭の字の大きさと色・1 つ目の項目の印の幅と高さと角丸が下絵と同じ値（比べた値が 0 件なら赤） |\n| K1452-UI-015 | 対象の状態 | 字のある行の頭で『区切りの線』『表』 | 一番上の段は 段落（字はそのまま・「/」は消える）→ horizontalRule、表も 段落 → table。validateDoc が ok |\n| K1452-UI-016 | 入力 | 日本語の変換中 | 「/」の後に「みだし」を変換中の間は項目 12 個のまま。確定で「見出し」が入ると 見出し 1・2・3 に絞られ、小窓は開いたまま・一番上の段は paragraph のまま |\n| K1452-UI-017 | 対象の状態 | 空の行を置き換える | 段落「上」の下の空の行で『コードの囲み』『区切りの線』『表』を選ぶと、一番上の段は 段落「上」→ 部品（間に空の段落が無い） |\n\n### テストの型の受け\n\n| 型 | どこで受けるか |\n|---|---|\n| UI（分類の型は無い） | 押した結果まで：UI-004〜007（onChange に渡った文書の木）・UI-008・009・011（変わらないこと）。幅：UI-012。正の絵：UI-013・014 |\n\n### G 観点（G-11〜G-16）\n\n| 観点 | 判定 | 理由・受ける行 |\n|---|---|---|\n| G-11 外部リソースの実在 | N/A | 環境の外部リソース（バケット・キュー・秘密・DNS・外の API）を使わない。足す npm の包みが在り版がそろうことは K1452-PKG-001 と stack_gate（S1・S6）が受ける |\n| G-12 切り替わりの瞬間 | 該当 | 日本語の変換中 → 確定の直後に絞り直す（K1452-UI-016）・Esc で閉じた直後に字「/」が残り段は変わらない（K1452-UI-008） |\n| G-13 機能の組み合わせ | 該当 | 小窓 × 置けない場所（引用 K1452-UI-009・コードの囲み K1452-UI-010・並びと表のセル K587-UI-010）・× 日本語の変換（K1452-UI-016）・× 字のある行（K1452-UI-007・015） |\n| G-14 口座状態の波及 | N/A | 口座・権限・セッションに触らない（部品は口を呼ばず、文書の木を受けて返すだけ） |\n| G-15 信号なし終了 | N/A | 外のプロセス・外の API・ジョブを呼ばない（口 0・置き場の試験が口を 599 で止める） |\n| G-16 有限資源の枯渇 | 該当 | 消費するのは画面の JS の束（予算 300kb gzip）だけ。足した部品の分を作る段で `next build` の chunk の gzip で前後を測る（速さの表）。DB 接続・外の API の回数は 0 |",
     "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files apps/web/package.json pnpm-lock.yaml 02_tech_stack/selected-stack.json scripts/ci/lock_dates.json apps/web/features/F4/doc/bar-tools.tsx apps/web/features/F4/doc/editor/extensions.ts apps/web/features/F4/doc/editor/doc-editor-live.tsx apps/web/features/F4/doc/editor/slash-menu.tsx  → 9 件\ngit grep -n -l -E \"\\\"本文の道具\\\"|k-f4d-bar\" HEAD -- apps/web/tests apps/web/test  → 11 件（K-1451 が出した物と同じ。k1413-hover-face.test.ts の CSS の字の行も含む。この葉の受け持ちは無い）\n```\n\n- apps/web/tests/k/k1374-choice-tiptap-box.spec.ts: 替えない — extensions.ts の TaskItem の目印（data-choice）と測る頁を見る。この葉は Slash を足すだけで TaskItem の設定は変えない\n- apps/web/test/k1413-hover-face.test.ts: 替えない — 全部の CSS のホバーの面の規則を読む（HV-003）。この葉が editor.css に足すのは `.k-slash` の置き方（top・left）だけで、面を塗るホバーの規則は足さない（小窓の項目のホバーは K-1450 の notion.css）\n- apps/web/tests/k/k1451-bubble.spec.ts: 替えない — K-1451 の試験。doc-editor-live.tsx が @tiptap/react/menus の BubbleMenu を使い、editor の .tsx に名前『本文の道具』が無いこと、package.json の @tiptap/extensions 3.32.2 を見る。この葉が足す小窓の名前は『部品を入れる』で、BubbleMenu は触らず、足す版は同じ 3.32.2\n- apps/web/tests/k/k460-stage8-mock.spec.ts: 替えない — package.json にカレンダーの部品が無いこと・selected-stack の task_views を読む（足すのは tiptap の部品と rich_text だけ）\n- scripts/ci/ci_lean_test.py: 替えない — package.json・lockfile の道の名前を作り物の木で使うだけ（中身を読まない）\n- scripts/ci/ci_scope_test.py: 替えない — package.json・lockfile の道の名前を作り物の木で使うだけ（中身を読まない）\n- scripts/ci/k177_web_scope_test.py: 替えない — package.json・lockfile の道の名前を作り物の木で使うだけ（中身を読まない）\n- scripts/ci/k238_fidelity_ci_test.py: 替えない — package.json・lockfile の道の名前を作り物の木で使うだけ（中身を読まない）\n- scripts/ci/k248_scope_reach_test.py: 替えない — package.json・lockfile の道の名前を作り物の木で使うだけ（中身を読まない）\n- scripts/ci/k1335_logo_kit_test.py: 替えない — lockfile の @fontsource-variable/noto-sans-jp@5.3.1 の行だけを読む（その行は変わらない）\n- scripts/ci/k625_layer_ledgers_test.py: 替えない — lock_dates.json が台帳の層に在ることだけを見る（層は増えない）\n- 前の固定の帯の「見出し」「並び」「引用」…を使う k587・k568 の替えは K-1453 が持つ（浮く帯と小窓の両方を使うため・依存の輪を作らない）",
@@ -69963,7 +69961,7 @@
     "リスクと懸念": "- drag-handle（K-1453）の peer で yjs が編集の部品の束に入る。速さの表のとおり作る段で大きさを測る。予算を超えたら K-1453 の作る段で止めて聞く",
     "申し送り": "- K-1450 へ：答え（answer=05455cb71c77・全部残す）で、下絵の小窓（notion-parts.tsx の SLASH_ITEMS）を本物の 12 項目（名前と説明も同じ）に合わせ、K1450-UI-006 を直した（K-1450 の「答えで直した中身」）\n- K-1460・K-1461 へ：小窓は部品の中で組むので、作る画面・本文を直す・ナレッジ・ひな形でも同じに効く。前からの試験で固定の帯の「見出し」などを押している所は doc-tools-kit.ts の `pickBlock` に替える",
     "決める人に聞くこと": "- 無し（answer=05455cb71c77 で決まった：「/」の小窓と浮く帯の道具は今の物を全部残す。小窓は 12・浮く帯は 13〔寄せは ▾ にまとめる・表の中では「表」〕・D-150.61 のまま。下絵の方を本物に合わせる〔K-1450〕・D-128.207）",
-    "精査で直した中身": "- 精査 R（.ticket-flow/out/v1.0.4/review/K-1452-R.md・差し戻し 10 件）を全部直した：\n  1. 編集の部品が notion.css を読む道が無かった → doc-editor-live.tsx が import する（この葉が持つ）と前提・依存の理由・実施事項に書いた（K-1451・K-1453 の依存の理由にも）\n  2. changes: に scripts/ci/deprecated_baseline.json を足した（入らなければ触らない）\n  3. 置けない場所を、場所 4 つ × 項目の表にし、受ける行を書いた\n  4. 選ばれた形は最初の押せる項目・↑↓ は押せない項目を飛ばす、と決め、UI-009 に ↓ の手を足した\n  5. UI-009：押す前と後の文書が同じことを見る形にした\n  6. UI-010：期待を「どれかの行の頭が「/」」にした\n  7. 空の行は部品に替わる（空の段落を残さない）・字のある行の頭の表と区切りの線は行の下、と決め、UI-015・UI-017 を足した\n  8. 日本語の変換中の行 UI-016 を足した（CDP の imeSetComposition）\n  9. 0 件の Enter で改行が入らないことを前提と UI-003 に書いた（tops も見る）\n  10. UI-004：選ばれた形を expect.poll で待つ形にした\n- 精査 R2（.ticket-flow/out/v1.0.4/review2/K-1451_K-1452-R.md・差し戻しの K-1452 の 2 件）を直した：\n  1. F4：小窓の置き方を bottom-start・flip なし・shift・size の max-height と決め、`.k-slash` 自身を送る（↑↓ で scrollIntoView）と書いた（UI-013・画面からはみ出さない）\n  2. F5：`.k-slash` の直の子は `p.k-slash-head` と `.k-slash-item` だけ（包む要素なし）・0 件の字は `p.k-slash-empty` と DOM の形を書いた（UI-014）"
+    "精査で直した中身": "- 精査 R（.ticket-flow/out/v1.0.4/review/K-1452-R.md・差し戻し 10 件）を全部直した：\n  1. 編集の部品が notion.css を読む道が無かった → doc-editor-live.tsx が import する（この葉が持つ）と前提・依存の理由・実施事項に書いた（K-1451・K-1453 の依存の理由にも）\n  2. changes: に scripts/ci/deprecated_baseline.json を足した（入らなければ触らない）\n  3. 置けない場所を、場所 4 つ × 項目の表にし、受ける行を書いた\n  4. 選ばれた形は最初の押せる項目・↑↓ は押せない項目を飛ばす、と決め、UI-009 に ↓ の手を足した\n  5. UI-009：押す前と後の文書が同じことを見る形にした\n  6. UI-010：期待を「どれかの行の頭が「/」」にした\n  7. 空の行は部品に替わる（空の段落を残さない）・字のある行の頭の表と区切りの線は行の下、と決め、UI-015・UI-017 を足した\n  8. 日本語の変換中の行 UI-016 を足した（CDP の imeSetComposition）\n  9. 0 件の Enter で改行が入らないことを前提と UI-003 に書いた（tops も見る）\n  10. UI-004：選ばれた形を expect.poll で待つ形にした\n- 精査 R2（.ticket-flow/out/v1.0.4/review2/K-1451_K-1452-R.md・差し戻しの K-1452 の 2 件）を直した：\n  1. F4：小窓の置き方を bottom-start・flip なし・shift・size の max-height と決め、`.k-slash` 自身を送る（↑↓ で scrollIntoView）と書いた（UI-013・画面からはみ出さない）\n  2. F5：`.k-slash` の直の子は `p.k-slash-head` と `.k-slash-item` だけ（包む要素なし）・0 件の字は `p.k-slash-empty` と DOM の形を書いた（UI-014）\n- 段 v1.0.4 の CI の G72 design_gate D8（slash-menu.tsx の DOM の style の maxHeight・left・top・.ticket-flow/out/v1.0.4/ci-fix-v104-m233.md の「PM へ」1）を受けた PM の決め（道 (c)）：置き方を `@floating-ui/dom` の computePosition・shift・size（測った px を DOM の style に書く）から、置き方を持つ部品 `@base-ui/react` の Popover の Positioner（仮の anchor・side bottom・align start・行の上へ回さない・左右は shift・max-height は `var(--available-height)` を editor.css で）に替えた。見た目の振る舞い（行の下・はみ出さない・`.k-slash` 自身を送る・焦点は本文）と DOM の形は替えない。試験は替えていない。`@floating-ui/dom` は suggestion の peer として依存の表に残す"
    },
    "file": "11_tickets/K-1452.md"
   },
@@ -70079,8 +70077,7 @@
    "choke_points": [],
    "choke_none": "画面の組み立てだけ。口・DB・外への送り出しは増やさない（窓のやり取りは前からの口 listTicketTimeline を詳細と同時に読むだけ・K1454-PF-001）",
    "tests": [
-    "apps/web/tests/k/k1454-notion-detail.spec.ts",
-    "apps/web/tests/k/notion-detail-mock.ts"
+    "apps/web/tests/k/k1454-notion-detail.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1454.json",
@@ -70093,7 +70090,8 @@
     "apps/web/tests/k/k1411-peek-list.spec.ts",
     "apps/web/tests/k/k1413-hover-face.spec.ts",
     "apps/web/tests/k/k1427-priority-pick.spec.ts",
-    "apps/web/tests/k/k730-stage6-mock.spec.ts"
+    "apps/web/tests/k/k730-stage6-mock.spec.ts",
+    "apps/web/tests/k/notion-detail-mock.ts"
    ],
    "depends_on": [
     "K-1450",
@@ -70819,11 +70817,11 @@
    ],
    "choke_none": "",
    "tests": [
-    "apps/api/test/features/F4/change-log.test.ts",
-    "apps/api/test/features/F4/change-log.harness.ts"
+    "apps/api/test/features/F4/change-log.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F4/ticket-versions.test.ts"
+    "apps/api/test/features/F4/ticket-versions.test.ts",
+    "apps/api/test/features/F4/change-log.harness.ts"
    ],
    "depends_on": [],
    "acts": [],
@@ -71676,9 +71674,7 @@
     "apps/web/tests/k/k227-band-approval.spec.ts",
     "apps/web/tests/k/k228-bands.spec.ts",
     "apps/web/tests/k/k620-band-busy.spec.ts",
-    "apps/web/tests/skeleton/k455-check-complete-links.spec.ts",
-    "apps/web/tests/_lib/f8-flow.ts",
-    "apps/web/tests/k/handover-mock.ts"
+    "apps/web/tests/skeleton/k455-check-complete-links.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1480.json"
@@ -71700,7 +71696,9 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1480.json"
+    "scripts/ci/ci_scope.d/K-1480.json",
+    "apps/web/tests/_lib/f8-flow.ts",
+    "apps/web/tests/k/handover-mock.ts"
    ],
    "sections": {
     "何が起きたか": "- K-1454（R15・answer=995d11b3a16a）で、担当者・期限・予定と実績は右のパネルの区（担当・日付と時間）から題名の下の属性の並び（.k-prop-row[data-prop]）へ、ゲストに見せる・実行の記録は左の列へ、確認項目は本文の下の区画へ移り、白いカード（article.k-detail-card）は article.k-nticket になる。K-1455 で期限の値は「期限を変える」のボタンになる。前からの試験のうち、これらを右のパネルと白いカードの中で探す物が、K-1454 の後に赤になる\n\n再現の手順：\n\n1. K-1454 の後の段の枝で apps/web/tests/k/k414-offer.spec.ts の K414-UI-001 を流す\n2. `aside[aria-label=\"チケットのパネル\"] .k-hnd-assignee` が見つからずに止まる\n\n同じ形の所（担当者・期限・帯・ゲストに見せるを右のパネルと白いカードで探す試験と道具）を全部出した：\n\n```search\ngit grep -l -E \"aside\\[aria-label=\\\"チケットのパネル\\\"\\] \\.k-(hnd-assignee|detail-field)|article\\.k-detail-card|region\\\", \\{ name: \\\"日付と時間\\\" \\}\" HEAD -- apps/web/tests  → 2 件\ngit grep -l -E \"チケットのパネル\\\", exact: true \\}\\)\\)\\.not\\.toContainText\\(\\\"取引先\\\"\\)|パネルも開く\" HEAD -- apps/web/tests  → 0 件\ngit grep -n \"HND_PAIRS\" -- apps/web/tests  → 14 件（6 ファイル：k411・k412・k413・k414・k415 と handover-mock の定め）\ngit grep -l -E \"k-detail-card|k-detail-field|name: \\\"日付と時間\\\"\" HEAD -- apps/web/tests  → 10 件（取り込みで k1415-peek-more が増えた・下の内訳）\ngit grep -l -E \"panelAssignee|assigneeOf|HND_PAIRS\" HEAD -- apps/web/tests  → 11 件\n```\n\n今の数（2026-12-03・切る段の枝 c/v1.0.4 の上・替えの後）：1 つ目は 2 件（k1480-old-anchors は守りの行の注と名前・k226 は K-1454 の「白いカードが 0 件」の行で、どちらも前の当て所を探さない）、2 つ目は 0 件（替え済み）。4 つ目（言い回しの違う形：組み合わせの無い `.k-detail-card`・`.k-detail-field`・区「日付と時間」）は 10 件で、k1480・k1484 の守りの試験、k1454・k226 の「0 件」の行、k1411 の窓の下絵の対（K-1411 が持つ）、k443 の注（K-1460 で替えた）、k1403 の注（K-1403 の物・前の当て所を探さない・替えない）、k1397・k382 の前の段の下絵の頁（K-1454 が「替えない」とした）、k1415-peek-more の窓の下絵の対「card」（2026-12-04 の取り込みで増えた・K-1415 の精査の直し beba6830b2 が足した・下絵の .k-peek .k-detail-card と本番の .k-peek .k-nticket を比べる・前の当て所を本番で探さないので K-1415 の持ち物のまま替えない）。5 つ目（担当者の道具 panelAssignee・assigneeOf・HND_PAIRS を使う物）は 11 件で、f8-flow・handover-mock（この葉が替えた道具）・k414・k415（この葉が替える）・k400・k411・k412・k413・skeleton/k416・k417・k845（道具を替えたので本体を替えない）。この葉の外で替える物は無い。\n\n替える前の内訳（替える前の木で数えた 14 件と 2 件）：1 つ目の 14 件のうちこの葉は 8（f8-flow・handover-mock・k414・k415 の担当者・due-mock の日付と時間の区〔K-1498 に移した〕・k227・k228・k620 の白いカード）、K-1454 が 3（k226・k380・k571）、K-1483 が 2（k395・skeleton/k399）、K-1460 が 1（k443）。2 つ目の 2 件（k905 の取引先・skeleton/k455 の合図でパネルも開く）はこの葉。ほかに k905 の区画の並び（右のパネルの h2）もこの葉。",
@@ -71750,7 +71748,6 @@
     "apps/web/tests/k/k392-thread-read.spec.ts",
     "apps/web/tests/k/k703-knowledge-complete-guard.spec.ts",
     "apps/web/tests/k/k764-ticket-talk.spec.ts",
-    "apps/web/tests/k/thread-mock.ts",
     "apps/web/tests/k/k1481-old-anchors.spec.ts"
    ],
    "carry": [
@@ -71771,7 +71768,8 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1481.json"
+    "scripts/ci/ci_scope.d/K-1481.json",
+    "apps/web/tests/k/thread-mock.ts"
    ],
    "sections": {
     "何が起きたか": "- K-1454（R15・answer=995d11b3a16a）で、詳細の右のパネルのタブは「やり取り」「<名>のAI」の 2 つになり（「項目」タブは無い）、項目は題名の下の属性の並び、確認項目は本文の下の区画（section.k-detail-specs）へ移る。前からの試験のうち、タブ「項目」を押してから項目・確認項目を見る物と、下絵 f6・f5（前の 3 つのタブ）とタブの字を比べる物が、K-1454 の後に赤になる\n\n再現の手順：\n\n1. K-1454 の後の段の枝で apps/web/tests/k/k392-thread-read.spec.ts の K392-UI-003 を流す\n2. `tabs(page).getByRole(\"button\", { name: \"項目\" })` が見つからずに止まる\n\n同じ形の所（タブ「項目」を押す・数える試験と道具）を全部出した：\n\n```search\ngit grep -l -E \"name: \\\"項目\\\", exact: true \\}\\)\\.click|/\\^項目/|getByRole\\(\\\"button\\\", \\{ name: \\\"項目\\\" \\}\\)|setTab\\(\\\"attr\\\"\\)|talk-tabs|\\\"ptabs\\\"\" HEAD -- apps/web/tests  → 5 件\ngit grep -n -E \"(tab|button)\\\", \\{ name: \\\"項目\\\"|tabs?\\(page[^)]*\\\"項目\\\"|itemsTab|openAttr\" HEAD -- apps/web/tests  → 22 件\n```\n\n（2026-12-03 直し手が数え直した。切る段で替えを済ませた後の木なので、前の 8 件から k703・thread-mock・k395・skeleton/k399・f4-flow が外れ、この葉の試験 k1481-old-anchors（前の当て所の形を字で持つ）と k478 が入った。2 つ目は言い回しの違う形（role tab・button の名前「項目」・itemsTab・openAttr））\n\n今の木の内訳（1 つ目の 5 件）：k1481-old-anchors はこの葉の試験（前の当て所の形を字で持つ）・k392 は 86 行の注の字だけ・k478 は絞り込みの行の選ぶ欄「項目」（combobox・詳細のタブでない）・k709 は設定の頁のタブ・k764 は 380 行の ptabs の組（字は前から SKIP・横の位置は SKIP ptab-on:x）。2 つ目の 22 件：f4-flow の注・k1450・k392 の「項目」が 0 件かを見る行・k395 の openAttr（K-1454 の後の形に替え済み・属性の並びを待つだけ）・k431 は下絵 f4v2 のタブ（下絵は替えない）・k709 は設定の頁・k730 の UI-013（K-1454 が運んで替えた・下の「リスクと懸念」）。\n\n切る段の前の内訳（前の 8 件）：k709 は設定の頁のタブ「項目」で別物（替えない）。k392（UI-003・004 のタブ「項目」・UI-001 の talk-tabs の組の確かめ）・k395（223 行の openAttr）・k703（openSpecs）・k764（ptabs の組と UI-014 の section.k-page）・thread-mock（talk-tabs の組）・skeleton/k399（204・215 行）・f4-flow（itemsTab）・ticket-talk-mock は無い（aiTab だけ）。このうち k395 と skeleton/k399 は段の札・実績時間の替えと同じファイルなので K-1483・K-1484 が持ち（k399 は K-1483・k395 は K-1484）、f4-flow は E5（K-1460）が持つ（CS-E の決め）。この葉は k392・k703・k764・thread-mock の 4 つ。k393・k394・k398・skeleton/k770・ticket-talk-mock はタブ「やり取り」「<名>のAI」を押すだけで、K-1454 の後も同じ名前で在るので替えない。",
@@ -71905,7 +71903,6 @@
     "apps/web/tests/k/k396-thread-post-stage.spec.ts",
     "apps/web/tests/skeleton/k399-own-ticket-talk-decide.spec.ts",
     "apps/web/tests/k/k1100-stage-locked.spec.ts",
-    "apps/web/tests/_lib/fidelity-states.ts",
     "apps/web/tests/k/k1483-old-anchors.spec.ts"
    ],
    "carry": [
@@ -71928,7 +71925,8 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1483.json"
+    "scripts/ci/ci_scope.d/K-1483.json",
+    "apps/web/tests/_lib/fidelity-states.ts"
    ],
    "sections": {
     "何が起きたか": "- K-1454（R15・answer=995d11b3a16a）で、段の札は頭の行（.k-detail-meta）から題名の下の属性の「状態」の行へ、期限は属性の「期限」の行へ、実績時間は右のパネルの「項目」タブから属性の「実績時間」の行へ移る（K-1455：下絵 v104-notion-prop-stage どおり、段は選ぶ欄 KSelect〔combobox「状態」〕で選び、前のメニューの訳の字は無くなる・PM の決め 2026-12-02）。前からの試験のうち、これらを頭の行と右のパネルで探す物が、K-1454 の後に赤になる\n\n再現の手順：\n\n1. K-1454 の後の段の枝で apps/web/tests/k/k1100-stage-locked.spec.ts の K1100-UI-001 を流す\n2. `.k-detail-meta-side` が見つからずに止まる\n\n同じ形の所（段の札を頭の行で、実績をパネルの区で探す試験と道具）を全部出した：\n\n```search\ngit grep -l -E \"\\.k-detail-meta|tab\\(page, /\\^項目/\\)\" HEAD -- apps/web/tests  → 8 件\ngit grep -l -E 'name: /\\^状態：/|hasText: \"確かめて完了にする\"' HEAD -- apps/web/tests  → 1 件\n```\n\n内訳（切る段で替えた後の版で数え直した・2026-12-03）：1 つ目の 8 件は、k1454-notion-detail（K-1454 の新しい試験）・k226・k380（K-1454）・k395（K-1484）・k400・k382（前の下絵 f8・f6〔DetailMeta を使う下絵の頁〕で替えない）・k1483-old-anchors と k1484-old-anchors（前の当て所を 0 件と数える守りの試験で、前の形を探す字として持つ）。この葉の 4 本（k396 の 143 行・skeleton/k399 の meta と 204・215 行・k1100 の頭の行の右・fidelity-states の ticket-detail の準備）は切る段で替え済みなので 0 件（替える前は 4 件で、前の版の数は 10 件）。2 つ目は言い回しの違う前の当て所（段の札のメニューの button「状態：…」・訳の字「確かめて完了にする」）で、1 件は k1483-old-anchors（守りの字）だけ。",
@@ -72705,14 +72703,14 @@
    "choke_none": "画面だけ。書くのは口の葉 K-1491（関門 C2）で、画面は契約の口を呼ぶだけ。DB・外への送り出し・秘密に触らない",
    "tests": [
     "apps/web/tests/k/k1493-settings-milestones.spec.ts",
-    "apps/web/tests/k/milestones-mock.ts",
     "apps/web/test/k1493-milestones-shape.test.ts"
    ],
    "carry": [
     "\"apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx\"",
     "apps/web/features/F9/settings/milestone-panel.tsx",
     "apps/web/tests/k/k672-f9-parts-3.spec.ts",
-    "apps/web/tests/k/k1426-settings-priorities.spec.ts"
+    "apps/web/tests/k/k1426-settings-priorities.spec.ts",
+    "apps/web/tests/k/milestones-mock.ts"
    ],
    "depends_on": [
     "K-1490",
@@ -72803,10 +72801,11 @@
    "choke_points": [],
    "choke_none": "読む口の絞り込みの 1 条件だけ。DB に書かない・外へ出ない・秘密に触らない（読むのは行の守りの中）",
    "tests": [
-    "apps/api/test/features/F7/list-milestone.test.ts",
+    "apps/api/test/features/F7/list-milestone.test.ts"
+   ],
+   "carry": [
     "apps/api/test/features/contract/k144.d/K-1494.ts"
    ],
-   "carry": [],
    "depends_on": [
     "K-1490",
     "K-1429",
@@ -72884,11 +72883,11 @@
    "choke_none": "画面だけ。読む口（listTicketMilestones・listTickets）を呼ぶだけで、DB・外への送り出し・秘密に触らない",
    "tests": [
     "apps/web/tests/k/k1495-band-milestone.spec.ts",
-    "apps/web/tests/k/milestone-list-mock.ts",
     "apps/web/test/k1495-milestone-band.test.ts"
    ],
    "carry": [
-    "apps/web/test/k1446-band.test.ts"
+    "apps/web/test/k1446-band.test.ts",
+    "apps/web/tests/k/milestone-list-mock.ts"
    ],
    "depends_on": [
     "K-1446",
@@ -73141,8 +73140,7 @@
    "tests": [
     "apps/web/tests/k/k1498-old-anchors.spec.ts",
     "apps/web/tests/k/k484-due-change.spec.ts",
-    "apps/web/tests/skeleton/k594-overdue-change-due.spec.ts",
-    "apps/web/tests/k/due-mock.ts"
+    "apps/web/tests/skeleton/k594-overdue-change-due.spec.ts"
    ],
    "carry": [
     "scripts/ci/ci_scope.d/K-1498.json"
@@ -73163,7 +73161,8 @@
    ],
    "ci_wide": [],
    "changes": [
-    "scripts/ci/ci_scope.d/K-1498.json"
+    "scripts/ci/ci_scope.d/K-1498.json",
+    "apps/web/tests/k/due-mock.ts"
    ],
    "sections": {
     "何が起きたか": "- PM の決め（D-128.206・K-1455 を下絵どおりの形に）で、詳細の期限の入口は ▾ と値のボタン（button「期限を変える」）から、属性の「期限」の行の日付の欄（DateField・`.k-datefield-trigger`）に替わる。欄を開くと暦 dialog「期限を選ぶ」、日を選ぶと口は呼ばずに今の小窓 dialog「期限を変える」がその日を選んだ形で開く（今の期限と同じ日なら開かない・K1455-UI-023）。前からの試験のうち、button「期限を変える」を押して小窓を開く物が K-1455 の後に赤になる\n\n再現の手順：\n\n1. K-1455 の後の段の枝で apps/web/tests/k/k484-due-change.spec.ts の K484-UI-001 を流す\n2. `getByRole(\"button\", { name: \"期限を変える\" })` が見つからずに止まる\n\n同じ形の所（期限の小窓を button「期限を変える」から開く試験と道具）を全部出した：\n\n```search\ngit grep -l -E '\"期限を変える\"' claude/modest-lamport-77ue02 -- apps/web/tests apps/web/test  → 6 件\ngit grep -n -E \"dueBtn|openPop\" claude/modest-lamport-77ue02 -- apps/web/tests/k/due-mock.ts apps/web/tests/k/k484-due-change.spec.ts  → 42 件\n```\n\n内訳（本線の版で数えた）：1 つ目の 6 件のうち、入口を押すのはこの葉の 3（due-mock・k484・skeleton/k594）と K-1454 が運んで替えた k599（K599-UI-002）。k226 は「入口が 1 つ（▾ か日付の欄）」で両方に当たる・detail-kit は操作要素の一覧の名前（在っても漏れと数えない）で、替えない。K1454-UI-008 の k1454 と新しい形の k1455・この葉の形の試験 k1498 は本線に無い新しい試験なので数えに入らない。2 つ目の 42 件は道具の dueBtn・openPop とそれを使う k484 の行（k446 の同じ名前は複製の小窓の別物で数えない）。",
