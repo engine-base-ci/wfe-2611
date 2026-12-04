@@ -2,7 +2,9 @@
 //   正の絵：/dev/mock/v104-loading/v104-ops-live（打って新しい答えを待つ間・前の並びを薄く。部品先行・本番の部品 components/k/use-live-query）。
 //   呼ぶ口：getOpsShell・listOpsWorkspaces（ops-mock.ts が網の手前で差し替える）。行 ID は 11_tickets/K-1398.md の表と 1 対 1。
 //   時計は一覧が出た後に止め、時間は runFor だけで進める（打つのをやめた間 300 ミリ秒を数える）。口の答えの描きは TanStack Query の知らせ
-//   （止めた時計の setTimeout 0）の上に出るので、答えを待つ所は stepUntil（kit.ts）で時計を 16 ミリ秒ずつ進めて待つ。作り物の口の記録の数は expect.poll で読む。
+//   （止めた時計の setTimeout 0）の上に出るので、答えを待つ所は stepUntil（kit.ts）で時計を 16 ミリ秒ずつ進めて待つ。
+//   「呼ばない」「1 回だけ」は poll で読まない（要求は描き → 読み → 網と遅れて記録され、最初の読みで通ってしまう）。settle で時計を止めたまま
+//   実の時間を待ち（待ちの setTimeout は進まず、もう始まった描き・要求だけが届く）、1 回で比べる。1 回だけの所はその操作の前の数 b より後の q の並び全部を見る。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
 import { stepUntil } from "./kit";
@@ -16,6 +18,10 @@ const table = (page: Page) => page.locator(".k-f12-rt-table");
 const WIDTHS = [375, 768, 1440] as const;
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** 時計は止めたまま実の時間で 300 ミリ秒待つ（待ちの setTimeout は進めない。もう始まった描きと口への要求だけを届かせる） */
+const settle = (page: Page) => page.waitForTimeout(300);
+/** 数 b より後に一覧の口へ送った q の並び */
+const qsSince = (m: OpsMock, b: number) => m.listQueries.slice(b).map((q) => q.get("q"));
 const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
 
 /** 一覧が出るまで開き、そこで時計を止める（以後の時間は runFor だけ） */
@@ -47,12 +53,19 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
   }) => {
     const m = await open(page, baseURL);
     const before = listCalls(m).length;
+    const b = m.listQueries.length;
     await box(page).pressSequentially("ミナト", { delay: 0 });
     await page.clock.runFor(299);
-    await expect.poll(() => listCalls(m).length, { message: "300 ミリ秒の前には呼ばない" }).toBe(before);
+    await settle(page);
+    expect(listCalls(m).length, "300 ミリ秒の前には呼ばない").toBe(before);
+    expect(
+      await page.evaluate(() => new URLSearchParams(location.search).has("q")),
+      "300 ミリ秒の前は URL に q が無い",
+    ).toBe(false);
     await page.clock.runFor(1);
-    await expect.poll(() => listCalls(m).length).toBe(before + 1);
-    await expect.poll(() => m.listQueries.at(-1)?.get("q")).toBe("ミナト");
+    await expect.poll(() => listCalls(m).length).toBeGreaterThan(before);
+    await settle(page);
+    expect(qsSince(m, b), "300 ミリ秒で 1 回だけ").toEqual(["ミナト"]);
     await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("ミナト");
   });
 
@@ -62,15 +75,18 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
   }) => {
     const m = await open(page, baseURL);
     const before = listCalls(m).length;
+    const b = m.listQueries.length;
     for (const ch of ["ミ", "ナ", "ト"]) {
       await box(page).press("End");
       await box(page).pressSequentially(ch, { delay: 0 });
       await page.clock.runFor(200);
     }
-    await expect.poll(() => listCalls(m).length).toBe(before);
+    await settle(page);
+    expect(listCalls(m).length, "打つたびには呼ばない").toBe(before);
     await page.clock.runFor(100);
-    await expect.poll(() => listCalls(m).length).toBe(before + 1);
-    await expect.poll(() => m.listQueries.at(-1)?.get("q")).toBe("ミナト");
+    await expect.poll(() => listCalls(m).length).toBeGreaterThan(before);
+    await settle(page);
+    expect(qsSince(m, b), "最後の字で 1 回だけ").toEqual(["ミナト"]);
   });
 
   test("K1398-UI-003 新しい字の答えを待つ間：前の 8 行は出したまま・表は aria-busy=true で薄く・見出しも欄も消えない。答えが来たら行が替わり aria-busy が消える", async ({
@@ -105,18 +121,21 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
   }) => {
     const m = await open(page, baseURL);
     const before = listCalls(m).length;
+    const b = m.listQueries.length;
     await box(page).focus();
     await box(page).evaluate((el) => el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
     await box(page).pressSequentially("すずき", { delay: 0 });
     await page.clock.runFor(1_000);
-    await expect.poll(() => listCalls(m).length, { message: "変換中は呼ばない" }).toBe(before);
+    await settle(page);
+    expect(listCalls(m).length, "変換中は呼ばない").toBe(before);
     await box(page).fill("鈴木");
     await box(page).evaluate((el) =>
       el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "鈴木" })),
     );
     await page.clock.runFor(300);
-    await expect.poll(() => listCalls(m).length).toBe(before + 1);
-    await expect.poll(() => m.listQueries.at(-1)?.get("q")).toBe("鈴木");
+    await expect.poll(() => listCalls(m).length).toBeGreaterThan(before);
+    await settle(page);
+    expect(qsSince(m, b), "確定した字で 1 回だけ（変換中の字で呼ばない）").toEqual(["鈴木"]);
   });
 
   test("K1398-UI-005 欄を空にする：待たずにすぐ q なしで呼び、URL から q が消える", async ({ page, baseURL }) => {
@@ -133,12 +152,14 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
   }) => {
     const m = await open(page, baseURL);
     const before = listCalls(m).length;
+    const b = m.listQueries.length;
     await box(page).pressSequentially("ミナト", { delay: 0 });
     await box(page).press("Enter");
-    await expect.poll(() => listCalls(m).length).toBe(before + 1);
+    await expect.poll(() => listCalls(m).length).toBeGreaterThan(before);
     await box(page).press("Enter");
     await page.clock.runFor(1_000);
-    await expect.poll(() => listCalls(m).length).toBe(before + 1);
+    await settle(page);
+    expect(qsSince(m, b), "Enter ですぐ 1 回・同じ字の Enter では呼び直さない").toEqual(["ミナト"]);
   });
 
   test("K1398-UI-007 URL が替わっても欄は作り直さない：焦点は欄に残り、続けて打てる（ミナ → 300ms → ト で「ミナト」）", async ({
@@ -260,9 +281,11 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     await box(page).evaluate((el) =>
       el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true })),
     );
-    await expect.poll(() => listCalls(m).length, { message: "変換中の Enter で渡さない" }).toBe(before);
+    await settle(page);
+    expect(listCalls(m).length, "変換中の Enter で渡さない").toBe(before);
     await page.clock.runFor(1_000);
-    await expect.poll(() => listCalls(m).length, { message: "変換中は待ちも始めない" }).toBe(before);
+    await settle(page);
+    expect(listCalls(m).length, "変換中は待ちも始めない").toBe(before);
     expect(new URL(page.url()).searchParams.has("q")).toBe(false);
   });
 
@@ -279,6 +302,22 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => overflow(page), { message: `待つ間・幅 ${width}` }).toBe(0);
+      if (width < 1024) {
+        // 幅 1024 未満は表が消えて組（カード）が出る（resp-table.css の stack="wide"）。見えている組が全部、印を持って薄い
+        const marks = await page.locator(".k-f12-rt-card").evaluateAll((els) =>
+          els
+            .filter((e) => e.getClientRects().length > 0)
+            .map((e) => ({
+              stale: e.getAttribute("data-stale"),
+              busy: e.getAttribute("aria-busy"),
+              faded: Number(getComputedStyle(e).opacity) < 1,
+            })),
+        );
+        expect(marks.length, `待つ間・幅 ${width} で組が見える`).toBeGreaterThan(0);
+        expect(marks, `待つ間・幅 ${width} の組の印と薄さ`).toEqual(
+          marks.map(() => ({ stale: "", busy: "true", faded: true })),
+        );
+      }
     }
     release();
     await stepUntil(
@@ -289,5 +328,45 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => overflow(page), { message: `答えの後・幅 ${width}` }).toBe(0);
     }
+    await expect(page.locator(".k-f12-rt-cards [data-stale]"), "答えの後は組に印を残さない").toHaveCount(0);
+    await expect(page.locator(".k-f12-rt-cards [aria-busy]"), "答えの後は組に印を残さない").toHaveCount(0);
+  });
+
+  test("K1398-UI-016 前の答えが 0 件（?q=ほしの）のときに「ミナト」と打つ：待つ間は 0 件の箱を包む要素が data-stale と aria-busy=true で薄く、文は前の字（ほしの）のまま。答えで 2 行・印は残らない", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await mockOps(page);
+    m.on.list = (q) => ({
+      status: 200,
+      body: { data: q.get("q") === "ミナト" ? WS_A.slice(0, 2) : q.get("q") ? [] : WS_A },
+    });
+    await page.clock.install();
+    await signInOps(page, local(baseURL), `/ops?q=${encodeURIComponent("ほしの")}`);
+    const before = page.getByText("「ほしの」に合うワークスペースはありません", { exact: true });
+    await expect(before).toBeVisible();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const release = await hold(page, (q) => q.get("q") === "ミナト");
+    await box(page).fill("ミナト");
+    await page.clock.runFor(300);
+    const waiting = page.locator('[data-stale][aria-busy="true"]:has([data-state="empty"])');
+    await stepUntil(page, async () => (await waiting.count()) === 1);
+    await expect(waiting).toHaveAttribute("data-stale", "");
+    await expect(waiting.locator('[data-state="empty"]'), "0 件の箱は出したまま").toBeVisible();
+    await expect(
+      waiting.getByText("「ほしの」に合うワークスペースはありません", { exact: true }),
+      "文は出している答えの字のまま",
+    ).toBeVisible();
+    await expect(
+      page.getByText("「ミナト」に合うワークスペースはありません", { exact: true }),
+      "答えの無い新しい字の文は出さない",
+    ).toHaveCount(0);
+    await expect(box(page)).toHaveValue("ミナト");
+    const op = await waiting.evaluate((el) => Number(getComputedStyle(el).opacity));
+    expect(op, "待つ間は薄い").toBeLessThan(1);
+    release();
+    await stepUntil(page, async () => (await rows(page).count()) === 2);
+    await expect(page.locator("[data-stale]")).toHaveCount(0);
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   });
 });
