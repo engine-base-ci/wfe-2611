@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import type { EditorView } from "@tiptap/pm/view";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { AllSelection, PluginKey, TextSelection, type EditorState, type Selection } from "@tiptap/pm/state";
 import { validateDoc, type Doc } from "@kaname/contracts";
 import { buildExtensions } from "./extensions";
@@ -37,6 +38,12 @@ const LINK_TOOL = 'button[data-tool="リンク"]';
 /** 帯から開いたメニューの置き場（bar-menu.tsx・table-menu.tsx） */
 const POPUP_LAYER = ".k-popup-layer";
 
+/** 印：立てた時の選びと文書。選びか文書が変わったら古い印（その選びの間だけ効く） */
+interface BubbleMark {
+  readonly sel: Selection;
+  readonly doc: PmNode;
+}
+
 type BubbleShouldShow = (p: { editor: Editor; element: HTMLElement; view: EditorView; state: EditorState }) => boolean;
 
 /** 字を選んでいるか（TextSelection か ⌘A の AllSelection で、選んだ中に字が在る） */
@@ -50,6 +57,21 @@ function hasText(state: EditorState): boolean {
 function focusNear(view: EditorView, element: HTMLElement): boolean {
   const active = document.activeElement;
   return view.hasFocus() || element.contains(active) || !!active?.closest(POPUP_LAYER);
+}
+
+/** 焦点が帯の中か帯から開いたメニューの中に在るか（本文は含めない） */
+function focusInBubble(element: HTMLElement | null, to: EventTarget | null = document.activeElement): boolean {
+  if (!(to instanceof Element)) return false;
+  return !!element?.contains(to) || !!to.closest(POPUP_LAYER);
+}
+
+function markOf(state: EditorState): BubbleMark {
+  return { sel: state.selection, doc: state.doc };
+}
+
+/** 印が今の選びと文書のときに立てた物か */
+function markHolds(mark: BubbleMark | null, state: EditorState): boolean {
+  return !!mark && mark.doc === state.doc && mark.sel.eq(state.selection);
 }
 
 export interface DocEditorLiveProps {
@@ -90,8 +112,8 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
   // 浮く帯：部品ごとの鍵・浮く div・閉じる印（Esc・変換を始めた時の選び）・Alt+F10 で呼んだ印（呼んだ時の選び）
   const [bubbleKey] = useState(() => new PluginKey("kBubble"));
   const menuRef = useRef<HTMLDivElement>(null);
-  const closedAt = useRef<Selection | null>(null);
-  const calledAt = useRef<Selection | null>(null);
+  const closedAt = useRef<BubbleMark | null>(null);
+  const calledAt = useRef<BubbleMark | null>(null);
   const tellBubble = useCallback(
     (view: EditorView, what: "show" | "hide" | "updatePosition") =>
       view.dispatch(view.state.tr.setMeta(bubbleKey, what)),
@@ -100,7 +122,7 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
   /** 帯を閉じる印を立てて消す（選んだ字はそのまま） */
   const closeBubble = useCallback(
     (view: EditorView) => {
-      closedAt.current = view.state.selection;
+      closedAt.current = markOf(view.state);
       calledAt.current = null;
       tellBubble(view, "hide");
     },
@@ -110,7 +132,7 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
   const callBubble = useCallback(
     (view: EditorView) => {
       closedAt.current = null;
-      calledAt.current = view.state.selection;
+      calledAt.current = markOf(view.state);
       tellBubble(view, "show");
       tellBubble(view, "updatePosition");
       focusBubbleStop(menuRef.current);
@@ -159,6 +181,11 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
         return false;
       },
       handleDOMEvents: {
+        // 本文と帯の外から本文へ戻ったら、前に Alt+F10 で呼んだ印は古い（同じ所にカーソルを置いても帯は出さない）
+        focus: (_view, event) => {
+          if (!focusInBubble(menuRef.current, event.relatedTarget)) calledAt.current = null;
+          return false;
+        },
         compositionstart: (view) => {
           closeBubble(view);
           return false;
@@ -218,12 +245,13 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
   }, [removeLink, closeLink]);
 
   // 出す決め（閉じる印・呼んだ印は ref で見る。props の形が変わると部品が取引を出し直すので、一度だけ作る）
+  //   印はその選びの間だけ効く：選びか文書が変わったら閉じる印を外す。呼んだ印は、焦点が帯の中（メニューを含む）に無ければ同じく外す
   const shouldShow = useCallback<BubbleShouldShow>(({ editor: e, element, view, state }) => {
+    if (!markHolds(closedAt.current, state)) closedAt.current = null;
+    if (!markHolds(calledAt.current, state) && !focusInBubble(element)) calledAt.current = null;
     if (!e.isEditable || view.composing || !focusNear(view, element)) return false;
-    const sel = state.selection;
-    if (closedAt.current?.eq(sel)) return false;
-    const called = calledAt.current;
-    if (called && (called.eq(sel) || element.contains(document.activeElement))) return true;
+    if (closedAt.current) return false;
+    if (calledAt.current) return true;
     return hasText(state) || inTable(state);
   }, []);
   // 帯の上のキー：← → Home End で道具を移る・Esc で本文へ（小さな画面の中の Esc は小さな画面が閉じる）
