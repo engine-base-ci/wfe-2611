@@ -1,4 +1,4 @@
-# Kaname API 設計書 v1.0（2026-11-28 凍結）
+# Kaname API 設計書 v1.0（2026-12-04 凍結）
 
 > 信頼源は `08_api/endpoints.json` と `openapi.yaml`（05_flow/build_api.py が機械生成）。
 
@@ -365,4 +365,4 @@
 
 ## 6. 変更履歴
 
-- v1.0 2026-11-28 凍結（endpoints 334）
+- v1.0 2026-12-04 凍結（endpoints 334）

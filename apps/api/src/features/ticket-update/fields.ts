@@ -10,6 +10,7 @@ import { ticketEstimateFields } from "../F4/ticket-estimate/fields.js";
 import { ticketFieldsFields } from "../F4/ticket-fields/fields.js";
 import { ticketSortFields } from "../F4/ticket-sort/fields.js";
 import { progressFields } from "../F6/progress/fields.js";
+import { ticketMilestoneFields } from "../F4/ticket-milestone/fields.js";
 
 /** 組の答え：書けた（答えの data に足す鍵）か、断った（その答えをそのまま返し、同じ処理で書いた物は全部戻す） */
 export type GroupResult = { ok: true; data: Row } | { ok: false; reply: HookReply };
@@ -23,11 +24,12 @@ export interface TicketFieldGroup {
   apply: (cl: pg.PoolClient, ticketId: string, input: Row) => Promise<GroupResult>;
 }
 
-/** 欄の組の並び（この順に apply を呼ぶ）。K-387：段・実績・保留（F6/progress）／K-440：優先度・親（F4/ticket-sort）／K-564：会社の項目の値（F4/ticket-fields）／K-583：予定時間（F4/ticket-estimate）／K-483：期限・開始日（F7/due） */
+/** 欄の組の並び（この順に apply を呼ぶ）。K-387：段・実績・保留（F6/progress）／K-440：優先度・親（F4/ticket-sort）／K-564：会社の項目の値（F4/ticket-fields）／K-583：予定時間（F4/ticket-estimate）／K-483：期限・開始日（F7/due）／K-1492：節目（F4/ticket-milestone） */
 export const TICKET_FIELD_GROUPS: readonly TicketFieldGroup[] = [
   progressFields,
   ticketSortFields,
   ticketFieldsFields,
   ticketEstimateFields,
   dueFields,
+  ticketMilestoneFields,
 ];

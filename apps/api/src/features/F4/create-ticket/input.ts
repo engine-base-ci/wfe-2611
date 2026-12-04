@@ -4,6 +4,7 @@
 //   つなぐ相手 links（K-581）は形だけを確かめて value に載せる（無い・空なら鍵ごと載せない）。相手が選べるかは DB の app.ticket_link_add（K-441）
 //   複製（K-438）：duplicate_of（元の id・uuid）と copy（写す物の名前 6 つの並び・重複なし）を形だけ確かめて value に載せる。
 //     空文字・null・uuid でない字・知らない名前・重複は入口が先に 422 にするので、ここは二重の守り。duplicate_of が無いのに copy があれば 422（欄 copy）
+//   節目 milestone_id（K-1492）は uuid か null（形は入口が見る）。選べるか（同じ会社の消していない節目）は DB の app.ticket_create
 //   本文は body だけ（送らなければ空の本文）。区画の入力 sections は契約に無い欄で、入口が先に 422 にする（K-578）
 import { isUuid } from "@kaname/contracts";
 import { isCopyName } from "./duplicate.js";
@@ -131,6 +132,7 @@ export function checkCreate(
       priority_reason: reason || null,
       estimate_minutes: estimate,
       parent_ticket_id: parent || null,
+      milestone_id: input["milestone_id"] || null,
       body: bodyPart.value,
       fields: fieldsPart.value,
       specs: specsPart.value,
