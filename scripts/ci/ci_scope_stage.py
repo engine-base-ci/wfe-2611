@@ -21,7 +21,6 @@ import re
 from types import ModuleType
 from typing import Callable
 
-LEAF = re.compile(r"K-\d+")
 DESIGN = ["04_design/**", "**/styles/**", "**/*.css"]             # 共通のトークン・CSS
 CI_SETTINGS = [".github/**", "scripts/ci/**"]                     # CI の設定
 TICKET_TOOLS = ["scripts/tickets/**"]                             # チケットの目録の作り手
@@ -41,12 +40,12 @@ def _stop(cs: ModuleType, p: dict, kind: str, why: str) -> dict:
     return cs._stop_plan(p)
 
 
-def _leaf_list(leaves: str | None, tickets_dir: str) -> tuple[list[str], str]:
+def _leaf_list(cs: ModuleType, leaves: str | None, tickets_dir: str) -> tuple[list[str], str]:
     words = (leaves or "").split()
     if not words:
         return [], "入力 leaves（段の葉の番号）が無い（ticket-flow の stageq が渡す）"
     for w in words:
-        if not LEAF.fullmatch(w):
+        if not cs.LEAF.fullmatch(w):
             return [], f"入力 leaves の「{w}」が葉の番号（K-<数字>）でない"
         if not os.path.isfile(os.path.join(tickets_dir, f"{w}.md")):
             return [], f"入力 leaves の葉 {w} のチケットの md が無い"
@@ -151,7 +150,7 @@ def plan(cs: ModuleType, repo: str, base: str, head: str, rules: dict, tickets_d
          list_tests: Callable[[list[str]], dict], leaves: str | None) -> dict:
     """段の範囲の回の答え（ci_scope.plan と同じ形）。cs は呼んだ ci_scope の module（例外の類を同じにする）"""
     p = _blank(base)
-    ids, why = _leaf_list(leaves, tickets_dir)
+    ids, why = _leaf_list(cs, leaves, tickets_dir)
     if why:
         return _stop(cs, p, "leaves", why)
     p["tickets"] = ids
@@ -180,6 +179,35 @@ def plan(cs: ModuleType, repo: str, base: str, head: str, rules: dict, tickets_d
 def _scoped(cs: ModuleType, p: dict, repo: str, head: str, rules: dict, tickets_dir: str, list_tests: Callable[[list[str]], dict],
             ids: list[str], paths: list[str], gone: set[str], ws: dict, gen_out: set[str]) -> dict:
     """全部に倒さない回：import の使い手の選び方 ＋ data_links ＋ 葉の試験の和"""
+    code_pk, whole_pk, vin, direct, readers, web_direct = _path_sets(cs, p, repo, rules, ids, paths, gone, ws, gen_out)
+    tdirect, tweb, py = _pick_tests(cs, repo, tickets_dir, head, ids, p)
+    direct |= tdirect
+    try:
+        vlist = sorted(vin | readers)
+        rel = cs.check_answer(list_tests(vlist), vlist) if vlist else {}
+    except cs.ToolError as e:
+        return _stop(cs, p, "tool", str(e))
+    files = {f for f in direct if cs.match(f, cs.TEST_GLOBS)} | {t for v in rel.values() for t in v}
+    for pk in cs.affected(whole_pk, ws):
+        files.update(cs.test_files(repo, ws[pk]["dir"]))
+    p["changed_packages"] = sorted(code_pk)
+    aff = cs.affected(code_pk, ws)
+    p["affected"] = sorted(aff)
+    p["spec_only"] = sorted(set(p["spec_only"]))
+    p["unit_files"] = sorted(files)
+    p["unit_shards"] = cs._shards(len(files), rules["files_per_shard"])
+    p["coverage_args"] = ["--coverage.enabled=false"]   # 試験の無いコードと coverage はチケットの回と全部の回が見る
+    p["py_tests"] = py
+    p["ticket_web_tests"] = sorted(tweb)
+    p["gates"] = cs.gates_for(paths, rules, full=False)
+    p = _jobs_and_web(cs, p, repo, rules, tickets_dir, ids, paths, gen_out, aff | cs.affected(whole_pk, ws), bool(files), tweb, web_direct)
+    p["reasons"] = [f"段の範囲の回：葉 {' '.join(ids)}（試験 {len(p['unit_files'])} 本）"] + p["reasons"] + [f"static と spec だけ：{x}" for x in p["spec_only"]]
+    return cs._stop_plan(p) if p["errors"] else p
+
+
+def _path_sets(cs: ModuleType, p: dict, repo: str, rules: dict, ids: list[str], paths: list[str], gone: set[str], ws: dict,
+               gen_out: set[str]) -> tuple[set[str], set[str], set[str], set[str], set[str], set[str]]:
+    """道 → (変えたパッケージ・丸ごと流すパッケージ・import を辿る道・直に選ぶ試験・読み手・画面の試験)。data_links と葉の地図を含む"""
     code_pk, whole_pk, vin, direct, readers, web_direct = set(), set(), set(), set(), set(), set()
     links = list(rules.get("data_links") or [])
     for x in paths:
@@ -208,31 +236,16 @@ def _scoped(cs: ModuleType, p: dict, repo: str, head: str, rules: dict, tickets_
         direct.update(t for t in lt if not t.startswith(cs.WEB_E2E_PREFIX))
         web_direct.update(t for t in lt if t.startswith(cs.WEB_E2E_PREFIX))
         readers.update(l.get("readers", []))
-    tdirect, tweb, py = _pick_tests(cs, repo, tickets_dir, head, ids, p)
-    direct |= tdirect
-    try:
-        vlist = sorted(vin | readers)
-        rel = cs.check_answer(list_tests(vlist), vlist) if vlist else {}
-    except cs.ToolError as e:
-        return _stop(cs, p, "tool", str(e))
-    files = {f for f in direct if cs.match(f, cs.TEST_GLOBS)} | {t for v in rel.values() for t in v}
-    for pk in cs.affected(whole_pk, ws):
-        files.update(cs.test_files(repo, ws[pk]["dir"]))
-    p["changed_packages"] = sorted(code_pk)
-    aff = cs.affected(code_pk, ws)
-    p["affected"] = sorted(aff)
-    p["spec_only"] = sorted(set(p["spec_only"]))
-    p["unit_files"] = sorted(files)
-    p["unit_shards"] = cs._shards(len(files), rules["files_per_shard"])
-    p["coverage_args"] = ["--coverage.enabled=false"]   # 試験の無いコードと coverage はチケットの回と全部の回が見る
-    p["py_tests"] = py
-    p["ticket_web_tests"] = sorted(tweb)
-    p["gates"] = cs.gates_for(paths, rules, full=False)
+    return code_pk, whole_pk, vin, direct, readers, web_direct
+
+
+def _jobs_and_web(cs: ModuleType, p: dict, repo: str, rules: dict, tickets_dir: str, ids: list[str], paths: list[str], gen_out: set[str],
+                  jaff: set[str], unit: bool, tweb: set[str], web_direct: set[str]) -> dict:
+    """jobs（unit・database・web）と画面の組の選び（_web_pick・with_web_selection・check_gates）"""
     jd, jw = rules["jobs"].get("database", {}), rules["jobs"].get("web", {})
-    jaff = aff | cs.affected(whole_pk, ws)
     web_dom = set(cs.web_select.domain_g48(repo)) | set(cs.web_select.domain_g59(repo))
     web_direct = (web_direct & web_dom) if web_dom else set()
-    p["jobs"] = {"unit": bool(files),
+    p["jobs"] = {"unit": unit,
                  "database": bool(jaff & set(jd.get("packages", []))) or any(cs.match(x, jd.get("paths", [])) for x in paths if x not in gen_out),
                  "web": bool(jaff & set(jw.get("packages", []))) or any(cs.match(x, jw.get("paths", [])) for x in paths if x not in gen_out)
                  or bool(tweb) or bool(web_direct)}
@@ -244,5 +257,4 @@ def _scoped(cs: ModuleType, p: dict, repo: str, head: str, rules: dict, tickets_
             sel = {**sel, "g48": sorted(set(sel["g48"]) | (mine & g48)), "g59": sorted(set(sel["g59"]) | (mine & g59))}
             p = cs.with_web_selection(p, sel)
         p["errors"] = list(p.get("errors") or []) + cs.web_select.check_gates(repo, rules.get("web_select") or {})
-    p["reasons"] = [f"段の範囲の回：葉 {' '.join(ids)}（試験 {len(p['unit_files'])} 本）"] + p["reasons"] + [f"static と spec だけ：{x}" for x in p["spec_only"]]
-    return cs._stop_plan(p) if p["errors"] else p
+    return p
