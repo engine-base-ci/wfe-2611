@@ -8,12 +8,14 @@
 //   app.ticket_change_actor() returns jsonb { kind, member } … kaname.actor（member:<id>・ai:<id>・ai・system）＞ app.user_id()（member）＞ system
 //   app.ticket_change_log(p_ticket uuid, p_changes jsonb, p_body text default null, p_action text default 'ticket.change', p_auto boolean default false) returns uuid
 //     文脈（app.tenant_id か kaname.actor）が無い・チケットが無い・別の会社・changes が空か並びでない → null（何も書かない）
-//     要素に field が無い → 22023（何も書かない）
+//     ただし kaname.actor が member:<id> で、その人か同じログインの人（app.account_members）がチケットの会社に居れば、その会社の人で書く（PC を外す口が別の会社の文脈で呼ぶ道）
+//     要素に field が無い・空・字でない → 22023（何も書かない）
 //     更新の行（kind change・changes はそのまま・actor_kind・作った時刻は clock_timestamp()）と証跡（action・target tickets・C2・payload { number, fields, by }）を同じ取引で
 //     p_auto true：同じ取引で別の書き手が残した欄を外す（全部外れたら null）。同じ取引にそのチケットを的にした証跡が在れば証跡は書かない
 //   app.ticket_change_logged(p_ticket uuid, p_field text) returns boolean … 同じ取引でその欄の更新の行（kind change・post の changes）が在るか
 //   やり取り（app.ticket_timeline_item）：人の更新の行の actor は今のまま。ai は { member_id, display_name, call_name, by: 'ai' }（持ち主が無ければ null）・system は { by: 'system' }
 //   版の頁（app.ticket_item_changes）：書き込み（post）の changes も項目の変更に数える（消した書き込みも）。点に by_kind。by_ai は ai のときだけ true
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PoolClient } from "pg";
 import { makeFixture, type Fixture } from "../fixture.js";
@@ -154,20 +156,47 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     expect(await ticketAudits(f, t.id, null)).toHaveLength(0);
   });
 
-  it("K1462-DB-006 守り × 別の会社の文脈・無いチケット：どちらも null で何も書かない。消したチケット（deleted_at あり）には書く（削除の行を残すため）", async () => {
+  it("K1462-DB-006 守り × 別の会社の文脈・無いチケット：本人だけ・つながらない人・無いチケットは null で何も書かない。kaname.actor がチケットの会社の人ならその人で、同じログインの別の会社の人ならチケットの会社の人に寄せて書く（PC を外す口が別の会社の文脈で呼ぶ道）。消したチケット（deleted_at あり）には書く（削除の行を残すため）", async () => {
     const w = await world(f, "K1462-006");
     const o = await world(f, "K1462-006-別");
     const t = await mkTicket(f, w);
     expect(await asPerson(f, o.boss, (c) => log(c, t.id, STAGE("作業中", "完了")))).toBeNull();
+    // つながらない人（別の会社の人を kaname.actor に入れても、同じログインの人がチケットの会社に居ない）
+    expect(
+      await inCtx(f, { tenantId: o.tenantId, userId: o.boss.id, actor: { kind: "member", member: o.boss.id } }, (c) =>
+        log(c, t.id, STAGE("作業中", "完了")),
+      ),
+    ).toBeNull();
     expect(
       await asPerson(f, w.boss, (c) => log(c, "00000000-0000-4000-8000-000000000000", STAGE("a", "b"))),
     ).toBeNull();
     expect(await changeRows(f, t.id)).toHaveLength(0);
+    expect(await ticketAudits(f, t.id, null)).toHaveLength(0);
+    // kaname.actor がチケットの会社の人（別の会社の文脈の中で、PC を外す包みが PC の持ち主を入れた形）：その人で書く
+    expect(
+      await inCtx(f, { tenantId: o.tenantId, userId: o.boss.id, actor: { kind: "member", member: w.boss.id } }, (c) =>
+        log(c, t.id, STAGE("作業中", "完了")),
+      ),
+    ).not.toBeNull();
+    // 同じログインの別の会社の人（1 つの取引で別の会社の PC を何台も外し、kaname.actor が最後の PC の持ち主になった形）：チケットの会社の佐藤に寄せる
+    await f.admin.query("update members set auth_user_id = $2 where id = $1", [w.sato.id, `k1462-${randomUUID()}`]);
+    const there = await f.alsoIn(w.sato, o.tenantId, o.root);
+    expect(
+      await inCtx(f, { tenantId: o.tenantId, userId: there.id, actor: { kind: "member", member: there.id } }, (c) =>
+        log(c, t.id, STAGE("完了", "作業中")),
+      ),
+    ).not.toBeNull();
+    const rows = await changeRows(f, t.id);
+    expect(rows.map((r) => [r.author_member_id, r.created_by, r.actor_kind])).toEqual([
+      [w.boss.id, w.boss.id, "member"],
+      [w.sato.id, w.sato.id, "member"],
+    ]);
+    expect((await ticketAudits(f, t.id)).map((a) => a.actor_member_id)).toEqual([w.boss.id, w.sato.id]);
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [t.id]);
     expect(
       await asPerson(f, w.boss, (c) => log(c, t.id, [{ field: "deleted", from: false, to: true }])),
     ).not.toBeNull();
-    expect(await changeRows(f, t.id)).toHaveLength(1);
+    expect(await changeRows(f, t.id)).toHaveLength(3);
   });
 
   it("K1462-DB-007 入力 × changes が空の並び・物・JSON の null・文字・SQL の NULL：どれも null で何も書かない", async () => {
@@ -180,12 +209,13 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     expect(await ticketAudits(f, t.id, null)).toHaveLength(0);
   });
 
-  it("K1462-DB-008 入力 × 要素に field が無い・空の字：22023 で断り、取引ごと戻る（更新の行も証跡も 0）", async () => {
+  it("K1462-DB-008 入力 × 要素に field が無い・空の字・字でない（数）・並びに数：22023 で断り、取引ごと戻る（更新の行も証跡も 0）", async () => {
     const w = await world(f, "K1462-008");
     const t = await mkTicket(f, w);
     for (const bad of [
       [{ from: "a", to: "b" }],
       [{ field: "", from: "a", to: "b" }],
+      [{ field: 1, from: "a", to: "b" }],
       [{ field: "stage", from: "a", to: "b" }, 1],
     ]) {
       await expect(
@@ -431,6 +461,9 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
       [1, "ai", true],
     ]);
     expect(pts[0]!["by"]).toBeNull();
+    // AI の行は created_by に持ち主が入るが、点の by は member の行だけ（AI の点は null）
+    expect(pts[1]!["by"]).toBeNull();
+    expect((pts[2]!["by"] as Json)["id"]).toBe(w.boss.id);
   });
 
   it("K1462-DB-021 正常 × 項目の名前（ticket_item_name）：scope グループ・title 題名・kind 種別・created 作成・deleted 削除・link リンク・guest_share ゲストへの共有・delegated_to_clone AI に任せる印・no_spec_reason 仕様を書かない訳。どれも戻せない（ticket_item_restorable が訳を返す）", async () => {
