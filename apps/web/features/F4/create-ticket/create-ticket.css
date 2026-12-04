@@ -276,3 +276,35 @@
 .k-create-people {
   margin-top: var(--k-s-xs);
 }
+/* 下書きの一覧の小窓（K-1472・下絵 v104-controls の create.css の .k-v104-draft* と同じ値） */
+.k-create-drafts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-create-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--k-s-sm) var(--k-s-md);
+  padding: var(--k-c-create-assign-row-pad);
+  border-bottom: var(--k-c-create-assign-row-border-bottom);
+  font-size: var(--k-text-body);
+}
+.k-create-draft-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-create-draft-at {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+}
+.k-create-draft-acts {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+}
