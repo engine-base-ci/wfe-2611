@@ -6,9 +6,9 @@
 //   帯に作るボタンは置かない（作る入口は外枠と空の箱・主は 1 つ）。
 // K-252（キャンバス List）：一覧（?view=all）とグループの一覧（?scope=<id>）に検索条件の箱と表の上の道具・行の頭の選ぶ印。
 //   グループの一覧は帯の h1 がグループの名前と「（頭字）」・口に scope_id と view=all。見えない・無い・uuid でないグループは h1「チケット」と「見つかりませんでした」。
-//   行を押すと、幅 1024 以上は移らずに右に詳細を開き（URL に open=<番号> を足す・push）、1023 以下は /tickets/<id> へ移る（D-128.165）。
-//   1024〜1279 で開いている間は、列を選んだ列のうち 種別・番号・題名・状態・担当者 にし、左のメニューを 56 に畳む（D-128.14）。
-//   自分に関わるものの右の列は、詳細を開いている間は出さない
+// K-1411（D-128.185・D-128.186）：行を押すと、どの幅でも移らずに一覧の上に 3 段の窓（① 右 → ② 中央 → ③ 詳細の頁）が重なる。
+//   窓の状態は URL（?open=<番号>・&peek=center）が持ち（usePeek）、窓の置き場（TicketPeekHost）は外枠の中に 1 つ。
+//   列の数・左のメニュー・自分に関わるものの右の列は、窓を開いても替えない（前の横の詳細と幅の段は外した）
 // K-600（段 8 の差し込み口）：概要・カレンダー・ガントの本体・数の札・絞りの行を F7 の差し込み口で包む（入れた時点では今のまま）。
 //   URL の絞りの組（K-472・K-473 の欄の名前と sort）を extra として一覧の口にそのまま足し、答えの meta.counts を札に渡す。
 //   概要・カレンダー・ガントのときは一覧の口を読まない。グループを選んでも、その見え方（区画が本物のとき）を残す
@@ -25,11 +25,10 @@ import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
 import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
 import { ShellFrame } from "../create-ticket/shell-host";
-import { TicketPeekHost } from "../ticket-peek/peek-host";
-import { usePeek } from "../ticket-peek/use-peek";
-import { ListDetailSide } from "./list-detail-side";
 import { ListEmpty } from "./list-empty";
-import { useColumns, type ColumnKey } from "./list-columns";
+import { TicketPeekHost } from "../ticket-peek/peek-host";
+import { usePeek, type Peek } from "../ticket-peek/use-peek";
+import { useColumns } from "./list-columns";
 import { ListSearch, ListTools } from "./list-filter";
 import { MineCards, MineFilter } from "./list-mine-parts";
 import { FirstSide, MainSide } from "./list-side";
@@ -37,20 +36,16 @@ import { ListTable, type OpenRow } from "./list-table";
 import { ListViews } from "./list-views";
 import {
   useApprovals,
-  useOpenLookup,
   useSetupTasks,
   useTicketList,
   type Counts,
   type ListExtra,
   type ListView,
-  type OpenLookup,
   type TicketList,
 } from "./use-ticket-list";
 import "./ticket-list.css";
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
-/** 横に開いた間に残す列（D-128.14）。並びは 9 列と同じ */
-const SIDE_COLUMNS = new Set<ColumnKey>(["kind", "number", "title", "stage", "assignee"]);
 
 /** 一覧の口にそのまま足す URL の欄（K-472・K-473 の欄の表の名前と sort）。画面の鍵（view・scope・open・new）は入れない */
 const EXTRA_KEYS = [
@@ -114,25 +109,6 @@ function useViewReload(view: ListView, listReload: () => void): (() => void) | u
     if (view === "overview") return undefined;
     return listReload;
   }, [qc, view, listReload]);
-}
-
-/** 幅の段：narrow（1023 以下・移る）／mid（1024〜1279・横で列 5・メニュー 56）／wide（1280 以上） */
-type Band = "narrow" | "mid" | "wide";
-const SIDE_MIN = "(min-width: 1024px)";
-const WIDE_MIN = "(min-width: 1280px)";
-const bandNow = (): Band =>
-  window.matchMedia(WIDE_MIN).matches ? "wide" : window.matchMedia(SIDE_MIN).matches ? "mid" : "narrow";
-
-function useBand(): Band | null {
-  const [band, setBand] = useState<Band | null>(null);
-  useEffect(() => {
-    const on = () => setBand(bandNow());
-    on();
-    const qs = [window.matchMedia(SIDE_MIN), window.matchMedia(WIDE_MIN)];
-    qs.forEach((q) => q.addEventListener("change", on));
-    return () => qs.forEach((q) => q.removeEventListener("change", on));
-  }, []);
-  return band;
 }
 
 /** 本人の名前と、書けるグループがあるか（外枠と同じ問い合わせを分け合う。口を 2 回呼ばない） */
@@ -207,12 +183,8 @@ function ListHead({ view, scope }: { view: ListView; scope: ScopeState }) {
 }
 
 interface SideState {
-  /** 右に開いている（幅 1024 以上で open が在る） */
-  lookup: OpenLookup | null;
-  /** 開いている行の id（分かっていれば） */
-  openId: string | null;
-  /** 1024〜1279 で開いている（列 5・メニュー 56） */
-  squeezed: boolean;
+  /** 窓に開いている番号（閉じていれば null）。行の印（data-open）は一覧の行から番号の合う行の id を引く（直に開いた・再読み込みでも付く） */
+  openNumber: string | null;
   onOpen: OpenRow;
 }
 
@@ -244,11 +216,10 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
   // 右の列（承認待ちの行）は自分に関わるものだけ（一覧はキャンバス List に右の列が無い）
   const approvals = useApprovals(mine);
   const columns = useColumns();
-  const shown = useMemo(
-    () => (side.squeezed ? columns.visible.filter((k) => SIDE_COLUMNS.has(k)) : columns.visible),
-    [columns.visible, side.squeezed],
-  );
-  const open = side.lookup !== null;
+  const openId =
+    side.openNumber !== null && list.state === "ok"
+      ? (list.rows.find((r) => r.number === side.openNumber)?.id ?? null)
+      : null;
   if (first)
     return (
       <div className="k-list-body" data-first>
@@ -286,11 +257,11 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
         )}
         <ListTable
           rows={list.rows}
-          columns={shown}
+          columns={columns.visible}
           sections={mine}
           selectable={!mine}
           onOpen={side.onOpen}
-          openId={side.openId}
+          openId={openId}
           stale={data.reloading}
           hasMore={list.next !== null && !data.reloading}
           loadingMore={data.loadingMore}
@@ -305,7 +276,7 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
       </div>
     );
   return (
-    <div className="k-list-body" data-split={open || undefined}>
+    <div className="k-list-body">
       <section className="k-list-main" aria-labelledby="tickets-title">
         {mine ? (
           <F7.NumberCardsSlot extra={extra} onExtra={onExtra} counts={counts}>
@@ -316,54 +287,35 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
         )}
         {content}
       </section>
-      {mine && !open ? <MainSide name={viewer.name} approvals={approvals} /> : null}
-      {side.lookup ? <ListDetailSide open={side.lookup} /> : null}
+      {mine ? <MainSide name={viewer.name} approvals={approvals} /> : null}
     </div>
   );
 }
 
-/** 今の URL に open=<番号> を足して（替えて）積む。ほかの問い合わせ（view・scope）は残す */
-function pushOpen(number: string): void {
-  const u = new URL(window.location.href);
-  u.searchParams.set("open", number);
-  window.history.pushState(null, "", `${u.pathname}${u.search}`);
-}
-
-/** 行を押したとき・?open= を直に開いたときの右の詳細 */
-function useSide(open: string | null, band: Band | null): SideState {
-  const [known, setKnown] = useState<{ number: string; id: string } | null>(null);
-  const lookup = useOpenLookup(band === null ? null : open, known);
-  // 1023 以下で ?open= を直に開いたら、そのチケットの頁へ移す
-  useEffect(() => {
-    if (band === "narrow" && lookup?.state === "found")
-      window.location.replace(`/tickets/${encodeURIComponent(lookup.id)}`);
-  }, [band, lookup]);
-  const onOpen = useCallback<OpenRow>((row) => {
-    if (!window.matchMedia(SIDE_MIN).matches) return false;
-    setKnown({ number: row.number, id: row.id });
-    pushOpen(row.number);
-    return true;
-  }, []);
-  const shown = band !== null && band !== "narrow" ? lookup : null;
-  return {
-    lookup: shown,
-    openId: shown?.state === "found" ? shown.id : null,
-    squeezed: shown !== null && band === "mid",
-    onOpen,
-  };
+/** 行を押したら、どの幅でも移らずに窓を開く（修飾キーつきは list-table.tsx の openClick が移す） */
+function useSide(peek: Peek): SideState {
+  const { open } = peek;
+  const onOpen = useCallback<OpenRow>(
+    (row) => {
+      open({ id: row.id, number: row.number, title: row.title });
+      return true;
+    },
+    [open],
+  );
+  return { openNumber: peek.number, onOpen };
 }
 
 export interface TicketListPageProps {
   view: ListView;
   /** グループの一覧（?scope=<id>）。無ければ null */
   scope?: string | null;
-  /** 右に開く詳細の番号（?open=<番号>）。無ければ null */
+  /** 窓に開く番号（?open=<番号>）。型は残すが受けない（窓は usePeek が URL を直に読む・K-1411） */
   open?: string | null;
   /** 作る面を開く（外枠の作るボタンと空の箱の主ボタン） */
   onCreate: () => void;
 }
 
-export function TicketListPage({ view, scope = null, open = null, onCreate }: TicketListPageProps) {
+export function TicketListPage({ view, scope = null, onCreate }: TicketListPageProps) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const here = `${window.location.pathname}${window.location.search}`;
@@ -383,9 +335,8 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
   const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
   const data = useTicketList(listView, enabled, { q, scopeId, extra });
-  const band = useBand();
-  const side = useSide(open, band);
   const peek = usePeek();
+  const side = useSide(peek);
   const viewReload = useViewReload(listView, data.reload);
   // いまの場所：グループは「営業 › <見え方の名前>」（キャンバス List）、ほかは「チケット › <見え方の名前>」
   const crumbs =
@@ -396,7 +347,7 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
         ]
       : [{ label: "チケット", href: "/tickets" }, { label: VIEW_LABEL[listView] }];
   return (
-    <ShellFrame screen="tickets" crumbs={crumbs} onCreate={onCreate} railed={side.squeezed}>
+    <ShellFrame screen="tickets" crumbs={crumbs} onCreate={onCreate}>
       <div className="k-root k-list-page">
         <ListHead view={listView} scope={group} />
         {!ready ? null : group.state === "bad" ? (

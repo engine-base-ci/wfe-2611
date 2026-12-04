@@ -818,27 +818,7 @@ button.k-list-tool:hover {
   border-bottom: var(--k-c-list-th-border-bottom);
 }
 
-/* ---- 右に開く詳細（D-128.165・D-128.14）：本文の行を折り返さず、表の列の右に幅 400 ---- */
-.k-list-body[data-split] {
-  flex-wrap: nowrap;
-}
-.k-list-body[data-split] > .k-list-main {
-  flex: 1 1 0;
-}
-.k-list-body[data-split] .k-list-search-fields {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.k-list-detail {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--k-c-list-detail-side-width);
-  max-width: 100%;
-  min-width: 0;
-  padding: var(--k-c-list-detail-side-pad);
-  background: var(--k-c-list-detail-side-bg);
-  border: var(--k-c-list-detail-side-border);
-  border-radius: var(--k-c-list-detail-side-radius);
-}
+/* ---- 窓（K-1411・features/F4/ticket-peek）の中の詳細の横の形：題名は h2 ---- */
 .k-detail.k-detail-side {
   display: block;
   min-height: 0;

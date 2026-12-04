@@ -230,7 +230,6 @@
     "list-search-field": ".k-list-search-field",
     "list-search-input": ".k-list-search-input",
     "list-pick": ".k-list-table .k-list-pick",
-    "list-detail-side": ".k-list-detail",
     "list-detail-side-title": ".k-list-detail-title",
     "shell-bar": ".k-bar",
     "detail-body": ".k-detail > .k-page",
