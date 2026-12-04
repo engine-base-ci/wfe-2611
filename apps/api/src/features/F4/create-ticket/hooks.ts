@@ -10,6 +10,9 @@
 //   複製（K-438・A129）：duplicate_of があれば同じ取引で ①app.ticket_duplicate_read（元を止めて材料を読む）→ ②app.ticket_create（材料から組んだ体）→
 //     ③app.ticket_duplicate_apply（確認項目・つながり・子・派生元の線・知らせ・証跡）。元が見えない 404 E-DUP-001・子を写すと 3 段を超える 409 E-DUP-002（欄なし）。
 //     ② の断りは K-437 の振り分けのまま（何も書かれていない）。③ の途中で落ちたら取引ごと戻して 503 E-PAGE-003
+//   優先度（K-1424・D-150.62）：同じ取引で app.ticket_create の前に会社の優先度のマスタ（ticket_priorities）の段を 1 行引く（複製は ① と写しの組み立ての後に写した体で）。
+//     段が無い・消した・別の会社 404 E-PAGE-001／理由を必須にする段で理由なし 409 E-CONF-041／必須でない段に理由 409 E-CONF-042（欄なし・何も書かない）。
+//     複製で写した理由は、写した段が今も理由の必須のときだけ残す。確かめと書くの間に段が消された・必須にされたら、K-1422 の引き金の 23503・23514 を文で見分けて 404・409
 //   listTicketKinds：種別と、種別のひな形・会社の項目のマスタを返す（区画は返さない・K-578） ／ listScopes：グループの一覧と、チケットを書けるグループ（meta.writable）
 //   getTicket：読むだけの詳細（属性・種別・段・担当者。区画は返さない・K-578。K-560 で本文 body・会社の項目 fields・確認項目の数・親・子とつながりの数・結果の場所） ／ listMyTicketDrafts・saveMyTicketDraft：書きかけの下書き（サーバーに残す・D-128.138）
 // ログに題名と本文を出さない（共通の決まり）
@@ -20,7 +23,8 @@ import type { Row } from "@kaname/db/repository";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import { bare, FIELD_CODES } from "../ticket-fields/errors.js";
 import { buildDuplicate, type CopyName, type DuplicateRead } from "./duplicate.js";
-import { checkCreate, todayJst, type RawParts } from "./input.js";
+import { PRIORITY_CODES } from "../ticket-sort/errors.js";
+import { checkCreate, cleanReason, todayJst, type RawParts } from "./input.js";
 
 const fail = (status: number, error: string, code: string, extra: Record<string, unknown> = {}): HookReply => ({
   status,
@@ -203,6 +207,40 @@ function detailExtras(x: DetailExtras | undefined, t: Row): Row {
   };
 }
 
+/** K-1422 の引き金（tickets_priority_guard）の断りの errcode と文 → 言葉。ほかの 23503・23514 は null（前のまま 503） */
+const GUARD_WORDS: readonly { errcode: string; message: string; word: string }[] = [
+  { errcode: "23503", message: "優先度の段が無い", word: "bad_priority" },
+  { errcode: "23514", message: "優先度の理由が要る（理由を必須にする段）", word: "reason_required" },
+];
+function guardWord(e: unknown): string | null {
+  const x = e as { code?: unknown; message?: unknown } | null;
+  return GUARD_WORDS.find((g) => x?.code === g.errcode && x?.message === g.message)?.word ?? null;
+}
+
+/** 優先度の段を会社のマスタで確かめる（取引の中・作る前に 1 文）。断りは { prio: 言葉 }、通れば作る体（写した理由は段が必須のときだけ残す） */
+async function checkPriority(
+  cl: pg.PoolClient,
+  v: Record<string, unknown>,
+  copied: boolean,
+): Promise<{ prio: string } | { value: Record<string, unknown> }> {
+  const sent = v["priority"];
+  const key = typeof sent === "string" && sent ? sent : "mid";
+  const level = (
+    await cl.query<{ reason_required: boolean }>(
+      "select key, reason_required from ticket_priorities where tenant_id = app.tenant_id() and key = $1 and deleted_at is null",
+      [key],
+    )
+  ).rows[0];
+  if (!level) return { prio: "bad_priority" };
+  const reason = cleanReason(v["priority_reason"]);
+  if (level.reason_required && !reason) return { prio: "reason_required" };
+  if (!level.reason_required && reason) {
+    if (!copied) return { prio: "reason_not_allowed" };
+    return { value: { ...v, priority_reason: null } };
+  }
+  return { value: v };
+}
+
 /** 作る（duplicate_of が無ければ K-437 の道のまま 1 文）か、複製の 3 文（①→②→③）を同じ取引で。
  *  ① の断りは { dup: 言葉 }・② の断りはその答えのまま（どちらも何も書いていないので取引を閉じて返す）。③ の断りは例外（取引ごと戻る） */
 async function createOrDuplicate(cl: pg.PoolClient, value: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -210,7 +248,10 @@ async function createOrDuplicate(cl: pg.PoolClient, value: Record<string, unknow
   const create = async (v: Record<string, unknown>) =>
     (await cl.query<{ v: Record<string, unknown> }>("select app.ticket_create($1::jsonb) as v", [JSON.stringify(v)]))
       .rows[0]!.v;
-  if (typeof source !== "string") return create(input);
+  if (typeof source !== "string") {
+    const checked = await checkPriority(cl, input, false);
+    return "prio" in checked ? checked : create(checked.value);
+  }
   const names = (copy as CopyName[] | undefined) ?? [];
   const read = (
     await cl.query<{ v: Record<string, unknown> }>(
@@ -224,7 +265,9 @@ async function createOrDuplicate(cl: pg.PoolClient, value: Record<string, unknow
     throw new Error(`app.ticket_duplicate_read の知らない答え（${word}）`);
   }
   const plan = buildDuplicate(input, source, names, read as unknown as DuplicateRead);
-  const r = await create(plan.create);
+  const checked = await checkPriority(cl, plan.create, names.includes("fields"));
+  if ("prio" in checked) return checked;
+  const r = await create(checked.value);
   if (r["ok"] !== true) return r;
   await cl.query("select app.ticket_duplicate_apply($1::uuid, $2::jsonb)", [r["id"], JSON.stringify(plan.apply)]);
   return r;
@@ -250,11 +293,16 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
           if (r["dup"] === "gone") return bare("E-DUP-001", 404);
           if (r["dup"] === "depth") return bare("E-DUP-002", 409);
           if (r["dup"] === "not_member") return fail(403, "forbidden", "FORBIDDEN");
+          const prio = PRIORITY_CODES[String(r["prio"])];
+          if (prio) return bare(prio.code, prio.status);
           if (r["ok"] !== true) return refusal(r);
         } catch (ex) {
           // 節目の守りの引き金（K-1490 の tickets_milestone_guard・23503・文「節目が無い」）：確かめと書くの間に節目が消えた（app.ticket_create が
           //   for share で押さえるので普段は出ない最後の砦・K-1492）。ほかの 23503（優先度の段など）の見分けより前に見て、取り違えない
           if (milestoneGone(ex)) return bare("E-PAGE-001", 404);
+          // 確かめと書くの間に段が消された・理由の必須にされた（K-1422 の引き金・何も書かれていない）
+          const raced = PRIORITY_CODES[guardWord(ex) ?? ""];
+          if (raced) return bare(raced.code, raced.status);
           // 取引の途中で落ちた（1 つの取引なので何も残らない）。ログは場所と例外の種類だけ（題名・本文・値を出さない）
           console.error(`[create-ticket] 作れなかった（${kindOf(ex)}）`);
           return bare("E-PAGE-003", 503);

@@ -426,9 +426,9 @@ INPUTS = {
     "createPairingCode": ("PairingCodeInput", {}),
     "claimPairingCode": ("BridgeClaimInput", {"code": "string", "device_label": "string", "machine_id": "uuid?"}),   # machine_id：この PC の印（UUID・D-128.174）。古い Bridge は送らない（null も受ける）
     "sendHeartbeat": ("BridgeHeartbeatInput", {"health": "any", "protocol": "any", "version": "string"}),
-    # K-60：チケットを作る。番号・消した人・取り込みの下書きは入れさせない。区画は鍵 → 本文。知らせる人は最初から選べる（D-128.138）
+    # K-60：チケットを作る。番号・消した人・取り込みの下書きは入れさせない。区画は鍵 → 本文。知らせる人は最初から選べる（D-128.138）。priority_reason は文字か null（K-1424）
     "createTicket": ("TicketCreateInput", {"scope_id": "uuid", "kind_id": "uuid", "title": "string", "assignee_member_id": "uuid",
-                                           "due_on": "string", "start_on": "string", "priority": "string", "priority_reason": "string",
+                                           "due_on": "string", "start_on": "string", "priority": "string", "priority_reason": "string?",
                                            "parent_ticket_id": "uuid", "estimate_minutes": "any",
                                            "notify_member_ids": "uuid[]", "draft_id": "uuid", "source_draft_id": "uuid",
                                            "body": "object", "fields": "object", "specs": "string[]", "links": "array",
@@ -802,7 +802,7 @@ ERRORS_4XX = {
         {"status": 409, "code": "E-DUP-002", "body": {"error": "conflict", "code": "E-DUP-002"}, "errors": ["E-DUP-002"],
          "trigger": "子チケットを写すと親子が 3 段を超える",
          "ears_form": "UNWANTED: IF 子チケットを写すと親子が 3 段を超えるなら、Kaname は 409 と E-DUP-002 を返し、チケットを作らない"},
-    ],
+        {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"], "trigger": "優先度（priority）に、会社の優先度のマスタに無い・消した・別の会社の段の key を送った（欄・明細なし）", "ears_form": "UNWANTED: IF 会社の優先度のマスタに無い段を選んだなら、Kaname は 404 と E-PAGE-001 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-041", "body": {"error": "conflict", "code": "E-CONF-041"}, "errors": ["E-CONF-041"], "trigger": "理由を必須にする段を選んだのに理由（priority_reason）を送っていない（null・空・空白だけも）", "ears_form": "UNWANTED: IF 理由を必須にする優先度を理由なしで選んだなら、Kaname は 409 と E-CONF-041 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-042", "body": {"error": "conflict", "code": "E-CONF-042"}, "errors": ["E-CONF-042"], "trigger": "理由を必須にしない段（優先度を送らない＝中も・理由だけなら今の段）に理由を付けた", "ears_form": "UNWANTED: IF 理由を必須にしない優先度に理由を付けたなら、Kaname は 409 と E-CONF-042 を返し、何も書かない"}],   # K-1424：優先度は会社の優先度のマスタで決まる（段が無い 404・理由の断り 409・欄なし）
 }
 # 2xx の EARS を口ごとに上書きする（operationId → 文）。無い口は行為の裏側の文（flow.json の blueprint）になる。
 #   行為の裏側の文が別の口の振る舞いを書いているとき（A31 の「全部のセッションを失効」は決める口 resetPassword の振る舞い）に使う
@@ -839,7 +839,7 @@ NOT_NULL_ANSWERS = {
 }
 # 類 E（K-144 ⑯・回 9）：口が「無い」ことで 422 にする入力の欄（必須の欄）。契約の入力の形の required と x-required-by: hooks になる
 #   入口の zod はその欄を .optional() のままにし、無いときの答え（エラー ID と文言）は口の振る舞いが持つ（scripts/ci/contract.mjs）。
-#   条件つきで要る欄（stepUp の code・種別ごとの必須の区画・優先度「高」の理由）は載せない
+#   条件つきで要る欄（stepUp の code・種別ごとの必須の区画）は載せない
 REQUIRED_INPUTS = {
     "completeTicket": ["conditions_confirmed"],   # apps/api/src/features/F5/approve-complete/complete.ts（conditions_confirmed だけ必須・無ければ 422・K-578）
     "returnApproval": ["note"],                                          # apps/api/src/features/F5/approve-complete/decide.ts（無い・空・空白だけは 422 E-VAL-020・K-163）
@@ -889,7 +889,7 @@ VALUE_RANGES = {
         "title": {"pattern": "\\S", "maxLength": 200},   # 口の TITLE_MAX（生の字で数える・NFKC で整えない・D-150.34）
         "due_on": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date"},   # 暦に在る日（K-437）。今日より前は 409 E-VAL-012（時刻で決まるので契約に書かない）
         "start_on": {"anyOf": [{"maxLength": 0}, {"format": "date"}]},   # 空か暦に在る日（K-437・K-1116 の調べ：0000-00-00 を口が 422 で断るので format: date で書く）
-        "priority": {"enum": ["", "mid", "high"]},
+        "priority": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9-]*$"},   # 空は既定（中）。段が在るか・理由が要るかは口が会社の優先度のマスタで見る（404・409・K-1424）
         "estimate_minutes": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 100000},
                                        {"type": "string", "pattern": "^(?:0*(?:[0-9]{1,5}|100000))?$"}], "nullable": True},
         "notify_member_ids": {"maxItems": 20},
