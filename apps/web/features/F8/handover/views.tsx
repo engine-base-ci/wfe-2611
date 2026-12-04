@@ -9,20 +9,11 @@
 //   （ボタンは押しても何もしない・欄は読むだけ）。本物の画面の葉はこのファイルを触らず、props を渡して口とつなぐ
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  Band,
-  BandLine,
-  Button,
-  Callout,
-  Checkbox,
-  Confirm,
-  Dialog,
-  NoticeBox,
-  SearchField,
-  TextField,
-} from "@/components/k";
+import { Button, Callout, Checkbox, Confirm, Dialog, NoticeBox, SearchField, TextField } from "@/components/k";
 import { personTone } from "@/components/k/tone";
 import "@/features/F7/overview/tones.css";
+// 帯の種類ごとの中身（BandOf）は band-of.tsx（ファイルの大きさの上限で分けた・K-1486）
+import { BandOf } from "./band-of";
 import "./handover.css";
 
 /** 相手を選ぶ小窓の 1 人 */
@@ -720,12 +711,6 @@ export type HandoverBandKind =
   | "group"
   | "read-failed";
 
-const btn = (label: string, variant: "primary" | "outlined" = "outlined"): ReactNode => (
-  <Button key={label} size="sm" variant={variant}>
-    {label}
-  </Button>
-);
-
 export interface HandoverBandProps {
   kind: HandoverBandKind;
   /** 相手（渡した人から見た相手・渡された人から見た渡した人・配った人・申し出た人） */
@@ -751,119 +736,163 @@ export function HandoverBand({ notice, ...rest }: HandoverBandProps) {
   );
 }
 
-function BandOf({ kind, who, at, reason, ask, due, carry, acts }: Omit<HandoverBandProps, "notice">) {
-  switch (kind) {
-    case "sending":
-      return (
-        <Band
-          tone="wait"
-          title={`${who}さんの返事を待っています（渡し中）`}
-          sub={`返事の期限 ${due ?? ""} ・ 担当者は返事が来るまであなたのまま`}
-          acts={acts ?? [btn("催促する"), btn("取り消す"), btn("別の人にする")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-          <BandLine>完了にする・消すと、この渡しは取り消され、相手にお知らせが届きます</BandLine>
-        </Band>
-      );
-    case "receiving":
-      return (
-        <Band
-          tone="approval"
-          title={`${who}さんから、引き継いでほしいと頼まれています`}
-          sub={`返事の期限 ${due ?? ""}${carry ? ` ・ ${carry}` : ""}`}
-          acts={acts ?? [btn("断る"), btn("受ける", "primary")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-          {ask ? <BandLine>{`お願い：${ask}`}</BandLine> : null}
-        </Band>
-      );
-    case "declined":
-      return (
-        <Band
-          tone="danger"
-          title={`${who}さんに断られました`}
-          sub={at}
-          acts={acts ?? [btn("閉じる"), btn("別の人にする", "primary")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "overdue":
-      return (
-        <Band
-          tone="wait"
-          title={`${who}さんの返事がまだありません`}
-          sub={`返事の期限 ${due ?? ""} を過ぎました。${who}さんは今からでも受ける・断るを押せます`}
-          acts={acts ?? [btn("取り消す"), btn("別の人にする"), btn("催促する", "primary")]}
-        />
-      );
-    case "accepted":
-    case "offer-accepted":
-      return (
-        <Band tone="ok" title="担当者になりました" sub={`${who}さんから引き継ぎ ・ ${at ?? ""}`}>
-          {carry ? <BandLine>{carry}</BandLine> : null}
-        </Band>
-      );
-    case "taken":
-      return <Band tone="ok" title={`${who}さんが引き継ぎました`} sub={`${at ?? ""} ・ 担当者は${who}さんです`} />;
-    case "gone":
-      return (
-        <Band tone="plain" title="この渡しは取り消されました" sub={`${who}さんが ${at ?? ""} に取り消し`}>
-          <BandLine>あなたが答える必要はなくなりました</BandLine>
-        </Band>
-      );
-    case "offered":
-      return (
-        <Band
-          tone="approval"
-          title={`${who}さんが、引き継ぎを申し出ています`}
-          sub={at}
-          acts={acts ?? [btn("断る"), btn("渡す", "primary")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "offering":
-      return (
-        <Band
-          tone="wait"
-          title={`${who}さんに引き継ぎを申し出ています`}
-          sub={`担当者は返事が来るまで${who}さんのまま ・ ${at ?? ""}`}
-          acts={acts ?? [btn("取り消す")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "offer-declined":
-      return (
-        <Band tone="danger" title={`${who}さんに断られました`} sub={at}>
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "distributed":
-      return (
-        <Band tone="info" title={`${who}さんから配られました`} sub={at}>
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "group":
-      return (
-        <Band
-          tone="wait"
-          title={`グループ「${who}」に配り中`}
-          sub={`そのグループの人が担当を決めるまで、担当者はあなたのまま ・ ${at ?? ""}`}
-          acts={acts ?? [btn("取り消す")]}
-        />
-      );
-    case "read-failed":
-      return (
-        <Band tone="danger" role="alert" title="渡しの様子を読み込めませんでした" acts={acts ?? [btn("もう一度読む")]}>
-          <BandLine>本文はそのまま読めます</BandLine>
-        </Band>
-      );
-  }
+/** 承認待ちの「渡された」の行（行の部品に種類を足す・本番は queue-table.tsx の Row が種類で出し分ける） */
+export interface HandoverQueueRow {
+  id: string;
+  number: string;
+  title: string;
+  sub: string;
+  from: string;
+  due: string;
+  late?: boolean;
+  /** 左の従・右の主のボタン（受ける／断る・渡す／断る・人を決める／自分が持つ） */
+  acts: readonly [string, string];
+  highlight?: boolean;
 }
 
-// 承認待ちの行とスマホのカードは queue-views.tsx（ファイルの大きさの上限で分けた・K-1486）。呼ぶ側はこれまでどおりここから読む
-export { HandoverRow, QueueCardMobile } from "./queue-views";
-export type { HandoverQueueRow, HandoverRowProps, QueueCardMobileProps, QueueCardView } from "./queue-views";
+export interface HandoverRowProps {
+  row: HandoverQueueRow;
+  /** 押したボタンの字（row.acts の左右どちらか）を知らせる。無ければ押しても何もしない */
+  onAct?: (label: string) => void;
+  /** 答えを待っている間（ボタンは押せない） */
+  busy?: boolean;
+  /** 題名と番号の行き先（既定は # のまま） */
+  href?: string;
+  /** 右のボタンの並び（渡すと既定の 2 つを置き換える。AI の成果物の行の「中身を見る」のリンクなど） */
+  acts?: ReactNode;
+  /** 行の中の赤い字（role=alert） */
+  error?: string;
+}
+
+export function HandoverRow({ row, onAct, busy = false, href = "#ticket", acts, error }: HandoverRowProps) {
+  return (
+    <tr className="k-hnd-row" data-highlight={row.highlight || undefined}>
+      <td>
+        <span className="k-ap-dash" title="1 件ずつ決める">
+          —
+        </span>
+      </td>
+      <td>
+        <span className="k-ap-kind">渡された</span>
+      </td>
+      <td />
+      <td>
+        <a className="k-link k-ap-num" href={href}>
+          {row.number}
+        </a>
+      </td>
+      <td className="k-ap-title">
+        <a href={href}>{row.title}</a>
+        <span className="k-ap-sub">{row.sub}</span>
+        {error ? (
+          <span className="k-err" role="alert">
+            {error}
+          </span>
+        ) : null}
+      </td>
+      <td>
+        <span className="k-ap-from">
+          <span className="k-ap-avatar" aria-hidden="true">
+            {row.from.slice(0, 1)}
+          </span>
+          {row.from}
+        </span>
+      </td>
+      <td className="k-ap-check" />
+      <td data-late={row.late || undefined}>{row.due}</td>
+      <td className="k-ap-end">
+        <span className="k-ap-acts">
+          {acts ?? (
+            <>
+              <Button
+                size="sm"
+                variant="outlined"
+                disabled={busy}
+                {...(onAct ? { onClick: () => onAct(row.acts[0]) } : {})}
+              >
+                {row.acts[0]}
+              </Button>
+              <Button size="sm" disabled={busy} {...(onAct ? { onClick: () => onAct(row.acts[1]) } : {})}>
+                {row.acts[1]}
+              </Button>
+            </>
+          )}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** 承認待ちのスマホの 1 枚（キャンバス MbApprovals のカード：番号の札と誰から・題名・中身の 1 行・2 つのボタン）。
+ *  幅 767 以下は表の代わりにこのカードを縦に並べる（表を横に送らない・代表の直し 2026-11-20） */
+export interface QueueCardView {
+  id: string;
+  number: string;
+  /** 番号の札の右の 1 行（「高本さんから ・ 渡された」「佐藤のAI ・ 確認 通過 3」） */
+  meta: ReactNode;
+  title: string;
+  sub?: string;
+  /** 返事の期限など（橙の字） */
+  note?: string;
+  acts: readonly [string, string];
+}
+
+export interface QueueCardMobileProps {
+  card: QueueCardView;
+  /** 押したボタンの字（card.acts の左右どちらか）を知らせる。無ければ押しても何もしない */
+  onAct?: (label: string) => void;
+  busy?: boolean;
+  /** 題名の行き先（既定は # のまま） */
+  href?: string;
+  /** ボタンの並び（渡すと既定の 2 つを置き換える。AI の成果物の「中身を見る」のリンクなど） */
+  acts?: ReactNode;
+  /** カードの中の赤い字（role=alert） */
+  error?: string;
+  /** 題名・中身の 1 行の後に出す 1 行（承認待ちのカードの「確認 …」・K-730） */
+  extra?: ReactNode;
+  /** 番号の所（渡すと既定の番号を置き換える。承認待ちのカードは差し込み口が四角と番号を描く・番号は 1 回だけ・K-730） */
+  num?: ReactNode;
+}
+
+export function QueueCardMobile({
+  card,
+  onAct,
+  busy = false,
+  href = "#ticket",
+  acts,
+  error,
+  extra,
+  num,
+}: QueueCardMobileProps) {
+  return (
+    <li className="k-hnd-mcard">
+      <div className="k-hnd-mcard-meta">
+        {num ?? <span className="k-hnd-mcard-num">{card.number}</span>}
+        <span className="k-hnd-mcard-from">{card.meta}</span>
+      </div>
+      <a className="k-hnd-mcard-title" href={href}>
+        {card.title}
+      </a>
+      {card.sub ? <p className="k-hnd-mcard-sub">{card.sub}</p> : null}
+      {extra}
+      {card.note ? <p className="k-hnd-mcard-note">{card.note}</p> : null}
+      {error ? (
+        <p className="k-err" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="k-hnd-mcard-acts">
+        {acts ?? (
+          <>
+            <Button variant="outlined" disabled={busy} {...(onAct ? { onClick: () => onAct(card.acts[0]) } : {})}>
+              {card.acts[0]}
+            </Button>
+            <Button disabled={busy} {...(onAct ? { onClick: () => onAct(card.acts[1]) } : {})}>
+              {card.acts[1]}
+            </Button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
