@@ -105,6 +105,8 @@ export interface CalendarGridProps {
   people?: readonly { id: string; name: string }[];
   assigneeId?: string;
   onAssignee?: (id: string) => void;
+  /** 渡したら道具の帯は出したまま押す物を全部押せない形（ネイティブの disabled）にし、表と期限の無い物の箱の代わりにこれ（読み込み中・K-1406） */
+  content?: ReactNode;
 }
 
 export function CalendarGrid({
@@ -123,7 +125,11 @@ export function CalendarGrid({
   people,
   assigneeId,
   onAssignee,
+  content,
 }: CalendarGridProps) {
+  // 読み込み中（content）は押す物を全部押せない形にし、動きを渡さない（案 B・answer=d467f54b07d4）
+  const off = content !== undefined;
+  const act = (fn?: () => void) => (off ? { disabled: true } : fn ? { onClick: fn } : {});
   const cellActs = {
     ...(onOpenDay ? { onOpenDay } : {}),
     ...(onDragItem ? { onDragItem } : {}),
@@ -137,25 +143,15 @@ export function CalendarGrid({
         <div className="k-f7-calendar-card">
           <div className="k-f7-calendar-tools" role="group" aria-label="カレンダーの道具">
             <span className="k-f7-calendar-nav">
-              <button
-                type="button"
-                className="k-list-tool"
-                aria-label="前の月"
-                {...(onPrev ? { onClick: onPrev } : {})}
-              >
+              <button type="button" className="k-list-tool" aria-label="前の月" {...act(onPrev)}>
                 ‹
               </button>
               <b>{monthLabel}</b>
-              <button
-                type="button"
-                className="k-list-tool"
-                aria-label="次の月"
-                {...(onNext ? { onClick: onNext } : {})}
-              >
+              <button type="button" className="k-list-tool" aria-label="次の月" {...act(onNext)}>
                 ›
               </button>
             </span>
-            <button type="button" className="k-list-tool" {...(onToday ? { onClick: onToday } : {})}>
+            <button type="button" className="k-list-tool" {...act(onToday)}>
               今日
             </button>
             <span className="k-f7-calendar-seg" role="group" aria-label="月か週か">
@@ -165,7 +161,7 @@ export function CalendarGrid({
                   key={s}
                   type="button"
                   aria-pressed={s === span}
-                  {...(s === "週" ? { className: "k-list-off", "aria-disabled": true } : {})}
+                  {...(s === "週" ? { className: "k-list-off", "aria-disabled": true } : off ? { disabled: true } : {})}
                 >
                   {s}
                 </button>
@@ -174,7 +170,7 @@ export function CalendarGrid({
             <span className="k-f7-calendar-pickers">
               <label>
                 並べる日付
-                <select className="k-f7-calendar-select" defaultValue={basis}>
+                <select className="k-f7-calendar-select" defaultValue={basis} disabled={off}>
                   <option>期限</option>
                   {/* 開始日の棒はまだ出さない（選べない形） */}
                   <option disabled>開始日〜期限</option>
@@ -186,6 +182,7 @@ export function CalendarGrid({
                   <select
                     className="k-f7-calendar-select"
                     value={assigneeId ?? ""}
+                    disabled={off}
                     onChange={(e) => onAssignee(e.target.value)}
                   >
                     <option value="">すべて</option>
@@ -196,36 +193,40 @@ export function CalendarGrid({
                     ))}
                   </select>
                 ) : (
-                  <select className="k-f7-calendar-select" defaultValue={assignee}>
+                  <select className="k-f7-calendar-select" defaultValue={assignee} disabled={off}>
                     <option>すべて</option>
                   </select>
                 )}
               </label>
             </span>
           </div>
-          <table className="k-f7-calendar-table" aria-label={monthLabel}>
-            <thead>
-              <tr>
-                {WEEKDAYS.map((w, i) => (
-                  <th key={w} scope="col" data-dow={i}>
-                    {w}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {weeks.map((w) => (
-                <tr key={w[0]?.key}>
-                  {w.map((c) => (
-                    <CalendarCell key={c.key} cell={c} {...cellActs} />
+          {off ? (
+            content
+          ) : (
+            <table className="k-f7-calendar-table" aria-label={monthLabel}>
+              <thead>
+                <tr>
+                  {WEEKDAYS.map((w, i) => (
+                    <th key={w} scope="col" data-dow={i}>
+                      {w}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {weeks.map((w) => (
+                  <tr key={w[0]?.key}>
+                    {w.map((c) => (
+                      <CalendarCell key={c.key} cell={c} {...cellActs} />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </section>
-      {tray}
+      {off ? null : tray}
     </div>
   );
 }

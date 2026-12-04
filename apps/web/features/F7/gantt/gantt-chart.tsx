@@ -103,6 +103,8 @@ export interface GanttChartProps {
   onNoDateEscape?: () => boolean;
   /** 棒に指・焦点を置いた（行の id。棒の外へ出たら null） */
   onHoverBar?: (id: string | null) => void;
+  /** 渡したら道具の帯は出したまま押す物を押せない形（ネイティブの disabled）にし、凡例・表・案内の代わりにこれ（読み込み中・K-1406） */
+  content?: ReactNode;
 }
 
 /** 指・焦点を置いた棒の svar の id（棒の外なら null） */
@@ -145,32 +147,35 @@ export function GanttChart(p: GanttChartProps) {
     if (id === null) return;
     p.onHoverBar(back.get(id) ?? null);
   };
+  // 読み込み中（content）は押す物を押せない形にし、動きを呼ばない（案 B・answer=d467f54b07d4）
+  const off = p.content !== undefined;
+  const act = (fn?: () => void) => (off ? { disabled: true } : { onClick: fn });
   return (
     <div className="k-list-body">
       <section className="k-list-main" aria-labelledby="tickets-title">
         <div className="k-f7-gantt-card">
           <div className="k-f7-gantt-tools" role="group" aria-label="ガントの道具">
-            <button type="button" className="k-list-tool" onClick={p.onToday}>
+            <button type="button" className="k-list-tool" {...act(p.onToday)}>
               今日
             </button>
             <span className="k-f7-gantt-nav">
-              <button type="button" className="k-list-tool" aria-label="前へ" onClick={p.onPrev}>
+              <button type="button" className="k-list-tool" aria-label="前へ" {...act(p.onPrev)}>
                 ‹
               </button>
-              <button type="button" className="k-list-tool" aria-label="次へ" onClick={p.onNext}>
+              <button type="button" className="k-list-tool" aria-label="次へ" {...act(p.onNext)}>
                 ›
               </button>
             </span>
             <span className="k-f7-gantt-seg" role="group" aria-label="目盛り">
               {(Object.keys(SCALE_LABEL) as GanttScale[]).map((s) => (
-                <button key={s} type="button" aria-pressed={s === p.scale} onClick={() => p.onScale?.(s)}>
+                <button key={s} type="button" aria-pressed={s === p.scale} {...act(() => p.onScale?.(s))}>
                   {SCALE_LABEL[s]}
                 </button>
               ))}
             </span>
             <label className="k-f7-gantt-pick">
               まとめ方
-              <select className="k-f7-gantt-select" value={p.groupBy} onChange={() => undefined}>
+              <select className="k-f7-gantt-select" value={p.groupBy} disabled={off} onChange={() => undefined}>
                 <option value="親子">親子</option>
                 <option value="担当者" disabled title="担当者でまとめる（準備中）">
                   担当者
@@ -185,6 +190,7 @@ export function GanttChart(p: GanttChartProps) {
               <select
                 className="k-f7-gantt-select"
                 value={p.people ? p.assignee : "すべて"}
+                disabled={off}
                 onChange={(e) => p.onAssignee?.(e.target.value)}
               >
                 {p.people ? <option value="">すべて</option> : <option>すべて</option>}
@@ -202,9 +208,9 @@ export function GanttChart(p: GanttChartProps) {
                 className="k-list-tool"
                 aria-expanded={p.noDateOpen ?? false}
                 aria-haspopup="dialog"
-                onClick={p.onNoDateToggle}
+                {...act(p.onNoDateToggle)}
               >
-                開始・期限が無い {p.noDateCount} 件{p.noDateMore ? "以上" : ""}
+                {off ? "開始・期限が無い" : `開始・期限が無い ${p.noDateCount} 件${p.noDateMore ? "以上" : ""}`}
               </button>
               <button
                 type="button"
@@ -215,34 +221,40 @@ export function GanttChart(p: GanttChartProps) {
               >
                 表示設定
               </button>
-              {p.noDateOpen ? p.tray : null}
+              {p.noDateOpen && !off ? p.tray : null}
             </span>
           </div>
-          <ul className="k-f7-gantt-legend" aria-label="状態の色">
-            {STAGES.map((s) => (
-              <li key={s}>
-                <span className="k-f7-gantt-swatch" data-f7-tone={STAGE_TONE[s] ?? "neutral"} aria-hidden="true" />
-                {s}
-              </li>
-            ))}
-            <li>
-              <span className="k-f7-gantt-swatch" data-late="true" aria-hidden="true" />
-              期限切れ
-            </li>
-          </ul>
-          <div className="k-f7-gantt-body" onMouseOver={hover} onFocus={hover}>
-            <GanttInner
-              tasks={tasks}
-              scale={p.scale}
-              start={p.range.start}
-              end={end}
-              today={p.today}
-              readonly={p.readonly ?? true}
-              {...(moved ? { onMove: moved } : {})}
-            />
-          </div>
+          {off ? (
+            p.content
+          ) : (
+            <>
+              <ul className="k-f7-gantt-legend" aria-label="状態の色">
+                {STAGES.map((s) => (
+                  <li key={s}>
+                    <span className="k-f7-gantt-swatch" data-f7-tone={STAGE_TONE[s] ?? "neutral"} aria-hidden="true" />
+                    {s}
+                  </li>
+                ))}
+                <li>
+                  <span className="k-f7-gantt-swatch" data-late="true" aria-hidden="true" />
+                  期限切れ
+                </li>
+              </ul>
+              <div className="k-f7-gantt-body" onMouseOver={hover} onFocus={hover}>
+                <GanttInner
+                  tasks={tasks}
+                  scale={p.scale}
+                  start={p.range.start}
+                  end={end}
+                  today={p.today}
+                  readonly={p.readonly ?? true}
+                  {...(moved ? { onMove: moved } : {})}
+                />
+              </div>
+            </>
+          )}
           <p className="k-f7-gantt-phone-note">スマホではガントを出しません。カレンダーか一覧で見てください</p>
-          {p.hint ? <div className="k-f7-gantt-hint">{p.hint}</div> : null}
+          {p.hint && !off ? <div className="k-f7-gantt-hint">{p.hint}</div> : null}
         </div>
       </section>
     </div>

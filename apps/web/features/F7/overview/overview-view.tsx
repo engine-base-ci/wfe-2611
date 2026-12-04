@@ -21,7 +21,7 @@ export function OverviewView({ scopeId }: { scopeId: string | null }) {
   if (read.state === "loading")
     return (
       <div className="k-list-body">
-        <Loading />
+        <Loading shape="list" />
       </div>
     );
   if (read.state === "error")
