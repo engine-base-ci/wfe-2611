@@ -4,7 +4,7 @@
 //   日を動かすのは 2 つの道：日の小窓の「日を動かす」（キーボード・スマホも同じ道）と、項目をつかんで日のセルへ落とす。どちらも同じ editor が開く。
 //   落とした時点では口に何も送らない（理由を入れて「動かす」を押すと送る）
 import { useMemo, useState } from "react";
-import { ErrorState, Loading, errorText, PAGE_ERROR } from "@/components/k";
+import { ErrorState, LoadingBody, errorText, PAGE_ERROR } from "@/components/k";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { useListNames } from "../saved/use-list-names";
 import { jstToday, monthOf, shiftMonth, type MonthView } from "../due/due-dates";
@@ -114,6 +114,20 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
     move.open({ id: r.id, number: r.number, due: r.due_on }, to);
   };
 
+  // 道具の帯の props（読み込み中も読み終わった後も同じ物を渡す・K-1406）
+  const tools = {
+    monthLabel: `${month.year}年 ${month.month}月`,
+    span: "月",
+    basis: "期限",
+    assignee: "すべて",
+    onPrev: () => go(shiftMonth(month, -1)),
+    onNext: () => go(shiftMonth(month, 1)),
+    onToday: () => go(monthOf(today)),
+    people,
+    assigneeId: assignee,
+    onAssignee: setAssignee,
+  } as const;
+
   if (data.month.state === "error") {
     return (
       <div className="k-list-body">
@@ -122,11 +136,7 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
     );
   }
   if (data.month.state === "loading" || (!gridShown && monthRows.length === 0 && data.none.state === "loading")) {
-    return (
-      <div className="k-list-body">
-        <Loading />
-      </div>
-    );
+    return <CalendarGrid {...tools} cells={[]} content={<LoadingBody shape="table" />} />;
   }
   if (!gridShown && monthRows.length === 0 && data.none.state === "ok" && noneRows.length === 0) {
     return <ViewEmpty view="calendar" />;
@@ -147,20 +157,11 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
   return (
     <>
       <CalendarGrid
-        monthLabel={`${month.year}年 ${month.month}月`}
-        span="月"
-        basis="期限"
-        assignee="すべて"
+        {...tools}
         cells={cells}
         onOpenDay={(c) => openDay(ymdOfKey(c.key))}
-        onPrev={() => go(shiftMonth(month, -1))}
-        onNext={() => go(shiftMonth(month, 1))}
-        onToday={() => go(monthOf(today))}
         onDragItem={onDragItem}
         onDropOn={onDropOn}
-        people={people}
-        assigneeId={assignee}
-        onAssignee={setAssignee}
         tray={
           <NoDateTray
             variant="calendar"
