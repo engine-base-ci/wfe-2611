@@ -51037,7 +51037,7 @@ paths:
       - D-152.31
       - D-152.32
       - D-152.36
-      x-permission: member
+      x-permission: read
       x-permission-scope: 会社のメンバー全員が読む（作る面・詳細・検索条件の帯・ガントの選ぶ欄と旗）。使っている数は ticket_milestones の edit を持つ人にだけ返す
       x-step-up: false
       security:
@@ -51520,7 +51520,7 @@ paths:
       - D-152.31
       - D-152.32
       - D-152.36
-      x-permission: member
+      x-permission: read
       x-permission-scope: 会社のメンバー全員が読む（作る面・詳細の選ぶ欄と顔）。使っている数は ticket_priorities の edit を持つ人にだけ返す
       x-step-up: false
       security:
