@@ -1834,6 +1834,10 @@
     "test_patch_tickets_id_conflict_13": {
      "file": "apps/api/test/features/F4/ticket-field-values.test.ts",
      "mark": "K564-API-005"
+    },
+    "test_patch_tickets_id_conflict_20": {
+     "file": "apps/api/test/features/F4/ticket-kind-scope.test.ts",
+     "mark": "K1457-API-025"
     }
    }
   },

@@ -139,6 +139,11 @@ describe("PATCH /api/v1/tickets/:id", () => {
     // 本物の試験：apps/api/test/features/F7/due-change.test.ts の「K483-API-007」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F7/due-change.test.ts", "utf8")).toContain("K483-API-007");
   });
+  it("test_patch_tickets_id_conflict_20", () => {
+    // UNWANTED: IF 待っている渡しがあるチケットのグループを移そうとしたなら、Kaname は 409 と E-HND-004 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-kind-scope.test.ts の「K1457-API-025」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-kind-scope.test.ts", "utf8")).toContain("K1457-API-025");
+  });
   it("test_patch_tickets_id_rejected_422_2", () => {
     // UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由（E-VAL-041・E-VAL-047 を含む）を返し、何も書かない
     // 本物の試験：apps/api/test/features/F6/progress.test.ts の「K387-API-028」（同じ CI の G3 で流れる）
