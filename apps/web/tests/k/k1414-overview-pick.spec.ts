@@ -245,7 +245,7 @@ test.describe("K-1414 作る入口の先", () => {
     await expect(page.getByRole("dialog", { name: "グループを足す", exact: true })).toHaveCount(0);
   });
 
-  test("K1414-UI-011 作れない役（staff）で /members?add=group を直に開く：「見られない」の形（この権限では開けない）で、「グループを足す」の小窓は出ない", async ({
+  test("K1414-UI-011 作れない役（staff）で /members?add=group を直に開く：「見られない」の形（この画面を見る権限がありません・E-PAGE-002 の箱）で、「グループを足す」の小窓は出ない", async ({
     page,
   }) => {
     await mockApi(page);
@@ -259,7 +259,7 @@ test.describe("K-1414 作る入口の先", () => {
       }),
     );
     await openAt(page, owner.token, "/members?add=group");
-    await expect(page.locator('[data-state="forbidden"]')).toBeVisible();
+    await expect(page.locator('.k-state[data-state="error"][data-code="E-PAGE-002"]')).toBeVisible();
     await expect(page.getByRole("dialog", { name: "グループを足す", exact: true, includeHidden: true })).toHaveCount(0);
   });
 });

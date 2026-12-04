@@ -166,6 +166,26 @@ test("K1447-UI-006 帯の欄つきの URL を直に開く：最初の月の読�
   await expect(field(page, "優先度")).toContainText("低");
 });
 
+test("K1447-UI-010 一覧で帯を絞ってタブ「カレンダー」を押すと、カレンダーの帯が同じ値を指す（完了以外の押した形・種別 QA・自分だけ）。タブの道と開いた URL は K1446-UI-022", async ({
+  page,
+}) => {
+  await setup(page);
+  await open(page, `/tickets?view=all&scope=${SALES}&parent=none`);
+  await stageChip(page, "完了以外").click();
+  await kPickMany(page, field(page, "種別"), ["QA"]);
+  await mineBtn(page).click();
+  await expectArrived(page, (u) => u.searchParams.get("assignee_ids") === ME && u.searchParams.has("kind_ids"));
+  await page
+    .getByRole("navigation", { name: "チケットの見え方" })
+    .getByRole("link", { name: "カレンダー", exact: true })
+    .click();
+  await expectArrived(page, (u) => u.searchParams.get("view") === "calendar");
+  await expect(grid(page)).toBeVisible();
+  await expect(stageChip(page, "完了以外")).toHaveAttribute("aria-pressed", "true");
+  await expect(field(page, "種別")).toContainText("QA");
+  await expect(mineBtn(page)).toHaveAttribute("aria-pressed", "true");
+});
+
 test("K1447-UI-007 帯で絞って 0 件：空の画面にせず、帯と月の格子と右の列（0 件）を出したまま。絞りなしで 0 件なら空の画面「カレンダーに出すチケットがありません」で、その上に帯を出す", async ({
   page,
 }) => {

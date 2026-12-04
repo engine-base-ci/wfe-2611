@@ -191,7 +191,7 @@ test("K1441-UI-004 値を外で持たない形（defaultValue）：「種類」�
 
 test("K1441-UI-005 説明（description）：「種類」の欄の下に「あとで直せます」（.k-desc）が見える", async ({ page }) => {
   await open(page);
-  const field = sample(page).locator(".k-field", { has: box(sample(page), "種類") });
+  const field = sample(page).locator(".k-field", { has: page.getByRole("combobox", { name: "種類", exact: true }) });
   await expect(field.locator(".k-desc")).toHaveText("あとで直せます");
   await expect(field.locator(".k-desc")).toBeVisible();
 });
@@ -213,7 +213,7 @@ test("K1441-UI-007 誤り（error）：「誤りのある種類」の欄は data
 }) => {
   await open(page);
   const b = box(sample(page), "誤りのある種類");
-  const field = sample(page).locator(".k-field", { has: b });
+  const field = sample(page).locator(".k-field", { has: page.getByRole("combobox", { name: "誤りのある種類", exact: true }) });
   await expect(field).toHaveAttribute("data-invalid", "");
   await expect(field.locator(".k-err")).toHaveText("種類を選んでください");
   await expect(b).toHaveText("選ぶ");

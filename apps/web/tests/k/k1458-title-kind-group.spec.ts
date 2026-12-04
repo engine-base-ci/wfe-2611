@@ -149,12 +149,18 @@ test("K1458-UI-009 書けない人（can.actual が偽）：題名に直す欄�
   await expect(propValue(page, "グループ")).toContainText("営業（EG）");
 });
 
-test("K1458-UI-010 種別：頁を開いた時は種別の一覧を読まず、欄を開いたときに 1 回だけ読む。選び肢はタスク・依頼・問い合わせ。依頼を選ぶと { kind_id } を 1 回送り、読み直した値は「依頼」", async ({
+test("K1458-UI-010 種別：頁を開いた時は種別の一覧を読まず（先に節目の欄を開いて節目の一覧が届いた後でも 0）、欄を開いたときに 1 回だけ読む。選び肢はタスク・依頼・問い合わせ。依頼を選ぶと { kind_id } を 1 回送り、読み直した値は「依頼」", async ({
   page,
 }) => {
   const m = await mockNotion(page);
   await openNotion(page, 1440);
   await expect.poll(() => m.reads).toBe(1);
+  // 印：後から起きる口（節目の一覧）が届いた後でも、種別の一覧は読んでいない
+  await combo(page, "節目").click();
+  await expect(msOption(page, "12月 締め")).toBeVisible();
+  await expect.poll(() => m.milestoneReads).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   expect(m.kindReads).toBe(0);
   await combo(page, "種別").click();
   await expect(option(page, "問い合わせ")).toBeVisible();
@@ -224,12 +230,18 @@ test("K1458-UI-013 種別の口が 404 E-PAGE-001（消された種別）・グ�
   await expect.poll(() => m.patches).toEqual([{ kind_id: KIND_REQ }, { scope_id: SCOPE_KR }]);
 });
 
-test("K1458-UI-014 節目（answer=64c4dc682019・K-1490・K-1492）：頁を開いたときは節目の一覧を読まず、属性の「節目」の選ぶ欄を開いたときに 1 回だけ読む。選び肢は 節目なし・11月 締め・12月 締め。「12月 締め」を選ぶと updateTicket に { milestone_id } を 1 回送り、読み直した値が「12月 締め」", async ({
+test("K1458-UI-014 節目（answer=64c4dc682019・K-1490・K-1492）：頁を開いたときは節目の一覧を読まず（先に種別の欄を開いて種別の一覧が届いた後でも 0）、属性の「節目」の選ぶ欄を開いたときに 1 回だけ読む。選び肢は 節目なし・11月 締め・12月 締め。「12月 締め」を選ぶと updateTicket に { milestone_id } を 1 回送り、読み直した値が「12月 締め」", async ({
   page,
 }) => {
   const m = await mockNotion(page);
   await openNotion(page, 1440);
   await expect.poll(() => m.reads).toBe(1);
+  // 印：後から起きる口（種別の一覧）が届いた後でも、節目の一覧は読んでいない
+  await combo(page, "種別").click();
+  await expect(option(page, "問い合わせ")).toBeVisible();
+  await expect.poll(() => m.kindReads).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   expect(m.milestoneReads).toBe(0);
   await combo(page, "節目").click();
   await expect(msOption(page, "12月 締め")).toBeVisible();
@@ -340,4 +352,98 @@ test("K1458-UI-019 節目が 0 件の会社：選び肢は「節目なし」だ�
   await combo(page, "種別").click();
   await option(page, "依頼").click();
   await expect.poll(() => m.patches).toEqual([{ kind_id: KIND_REQ }]);
+});
+
+/** トークンの色を、同じ値を地に塗った見本の計算済みの色にして返す（rgb の字で比べる） */
+const tokenColor = (page: Page, name: string): Promise<string> =>
+  page.evaluate((n) => {
+    const el = document.createElement("div");
+    el.style.backgroundColor = `var(${n})`;
+    document.body.append(el);
+    const c = getComputedStyle(el).backgroundColor;
+    el.remove();
+    return c;
+  }, name);
+
+test("K1458-UI-020 題名の欄に焦点がある間（下絵 v104-notion-title-edit の面）：欄に data-editing が付き、地が --k-surface-variant の色。外（本文）を押して焦点が外れると data-editing は無い", async ({
+  page,
+}) => {
+  await mockNotion(page);
+  await openNotion(page, 1440);
+  await expect(box(page)).not.toHaveAttribute("data-editing", /.*/);
+  await box(page).click();
+  await expect(box(page)).toBeFocused();
+  await expect(box(page)).toHaveAttribute("data-editing", /.*/);
+  const want = await tokenColor(page, "--k-surface-variant");
+  await expect.poll(() => box(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(want);
+  await page.getByRole("region", { name: "本文", exact: true }).click();
+  await expect(box(page)).not.toBeFocused();
+  await expect(box(page)).not.toHaveAttribute("data-editing", /.*/);
+});
+
+test("K1458-UI-021 変換を確定する Enter（isComposing 真・keyCode 229）：保存せず欄は開いたまま（印の送り：その後に別の題名で Enter した 1 回だけが届く）", async ({
+  page,
+}) => {
+  const m = await mockNotion(page);
+  await openNotion(page, 1440);
+  await box(page).fill("変換中の題名 1");
+  await box(page).dispatchEvent("keydown", { key: "Enter", code: "Enter", isComposing: true });
+  await expect(box(page)).toBeFocused();
+  await box(page).fill("変換中の題名 2");
+  await box(page).dispatchEvent("keydown", { key: "Enter", code: "Enter", keyCode: 229 });
+  await expect(box(page)).toBeFocused();
+  await expect(box(page)).toHaveText("変換中の題名 2");
+  // 印の送り：ここで送る 1 回だけが届いていれば、前の 2 つの変換の Enter は送っていない
+  await box(page).fill("確定した題名");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => m.patches).toEqual([{ title: "確定した題名" }]);
+});
+
+test("K1458-UI-022 Shift+Enter：改行は入らず（br 0・innerText に改行 0）、保存もせず欄は開いたまま（印の送り：その後の Enter の 1 回だけが届く）", async ({
+  page,
+}) => {
+  const m = await mockNotion(page);
+  await openNotion(page, 1440);
+  await box(page).fill("一行の題名");
+  await page.keyboard.press("Shift+Enter");
+  await expect(box(page)).toBeFocused();
+  await expect(box(page).locator("br, div, p")).toHaveCount(0);
+  expect(await box(page).evaluate((el) => (el as HTMLElement).innerText)).not.toMatch(/\n/);
+  await box(page).fill("印の題名");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => m.patches).toEqual([{ title: "印の題名" }]);
+});
+
+test("K1458-UI-023 書式つきの貼り付け（text/html と text/plain）：欄に要素は入らず字だけ「太字の題名」。Enter で { title: \"太字の題名\" } を 1 回", async ({
+  page,
+}) => {
+  const m = await mockNotion(page);
+  await openNotion(page, 1440);
+  await box(page).fill("");
+  await box(page).evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData("text/html", '<b>太字</b>の<a href="https://example.com">題名</a>');
+    dt.setData("text/plain", "太字の題名");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(box(page)).toHaveText("太字の題名");
+  await expect(box(page).locator("*")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => m.patches).toEqual([{ title: "太字の題名" }]);
+});
+
+test("K1458-UI-024 グループを選んで答え待ち：答えが来るまでグループの欄は disabled。答えの後は押せる形に戻り値は「経理（KR）」・口は 1 回", async ({
+  page,
+}) => {
+  const m = await mockNotion(page);
+  await openNotion(page, 1440);
+  const open = m.hold();
+  await combo(page, "グループ").click();
+  await option(page, "経理（KR）").click();
+  await expect.poll(() => m.patches.length).toBe(1);
+  await expect(combo(page, "グループ")).toBeDisabled();
+  open();
+  await expect(combo(page, "グループ")).toBeEnabled();
+  await expect(combo(page, "グループ")).toContainText("経理（KR）");
+  expect(m.patches).toEqual([{ scope_id: SCOPE_KR }]);
 });

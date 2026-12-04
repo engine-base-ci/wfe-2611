@@ -138,7 +138,7 @@ describe("K-1466 リンクとゲストへの共有を更新の行に残す", () 
     ]);
   });
 
-  it("K1466-DB-005 正常 × ゲストのグループに見せる・見せるのをやめる：チケットにゲストへの共有の行（グループの名前・raw は id）が足すと外すの 2 つ", async () => {
+  it("K1466-DB-005 正常 × ゲストのグループに見せる・見せるのをやめる：チケットにゲストへの共有の行（グループの名前・raw は id）が足すと外すの 2 つ・証跡 ticket.change が 2", async () => {
     const w = await world(f, "K1466-005");
     const t = await mkTicket(f, w);
     const g = await group(w, "サンプル商事の窓口");
@@ -159,9 +159,10 @@ describe("K-1466 リンクとゲストへの共有を更新の行に残す", () 
       { field: "guest_share", from: null, to: "サンプル商事の窓口", raw_from: null, raw_to: g },
       { field: "guest_share", from: "サンプル商事の窓口", to: null, raw_from: g, raw_to: null },
     ]);
+    expect(await ticketAudits(f, t.id)).toHaveLength(2);
   });
 
-  it("K1466-DB-006 正常 × 見せる口（app.ticket_guest_shares_update）で 2 つのグループに見せる：グループごとに 1 行（2 行）", async () => {
+  it("K1466-DB-006 正常 × 見せる口（app.ticket_guest_shares_update）で 2 つのグループに見せる：グループごとに 1 行（2 行）・ticket.change は 0・ticket.guest_share_added は 2", async () => {
     const w = await world(f, "K1466-006");
     const t = await mkTicket(f, w);
     const g1 = await group(w, "窓口 1");
@@ -180,6 +181,8 @@ describe("K-1466 リンクとゲストへの共有を更新の行に残す", () 
     expect(v, JSON.stringify(v)).toBeTruthy();
     const rows = await fieldRows(f, t.id, "guest_share");
     expect(rows.map((r) => entryOf(r, "guest_share")!.raw_to).sort()).toEqual([g1, g2].sort());
+    expect(await ticketAudits(f, t.id)).toHaveLength(0);
+    expect(await ticketAudits(f, t.id, "ticket.guest_share_added")).toHaveLength(2);
   });
 
   it("K1466-DB-007 入口 × 文脈の無い素の insert（試験の準備）：リンクも共有も行は 0", async () => {

@@ -1,15 +1,22 @@
 // v1.0.4 K-1495（D-128.212・answer=64c4dc682019）「検索条件の帯の節目を押せる形にする（一覧・カレンダー・ガント）」の画面の試験（実 Chrome・実装より先に積む）。
 //   帯（K-1446 の FilterBar・FilterBand）の節目は 1 つを選ぶ。選ぶ物は節目のマスタの読む口 listTicketMilestones（K-1490・milestone-list-mock.ts）。
 //   選んだ id は頁の URL の milestone_id に置き、口 listTickets（K-1494）にそのまま送る。マスタに無い id は読んだ後に外す。
-//   口は網の手前で差し替える（f7-list-mock.ts の mockMine・priorities-mock.ts・milestone-list-mock.ts）。固定の待ちは使わない。
+//   口は網の手前で差し替える（f7-list-mock.ts の mockMine・priorities-mock.ts・milestone-list-mock.ts・保存の口 saved_views はこの中の mockSaveView）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { kList, kPick } from "../_lib/kselect";
 import { BAND_PAIRS, band, field } from "./band-kit";
-import { SALES, item, mockMine, ok, queryOf, type MineMock } from "./f7-list-mock";
+import { ME, SALES, idOf, item, mockMine, ok, queryOf, type MineMock } from "./f7-list-mock";
 import { open, overflowX, rowsOf } from "./list-mock";
-import { MS_DEC, MS_GONE, MS_JAN, mockMilestones, type MilestoneA } from "./milestone-list-mock";
+import {
+  MS_DEC,
+  MS_GONE,
+  MS_JAN,
+  mockMilestones,
+  type MilestoneA,
+  type MilestoneListMock,
+} from "./milestone-list-mock";
 import { mockPriorities } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
@@ -19,6 +26,12 @@ const ALL = "/tickets?view=all";
 const NOW = "2026-11-02T10:00:00+09:00";
 const lastOf = (xs: readonly URLSearchParams[]) => queryOf(xs[xs.length - 1] ?? new URLSearchParams());
 const ms = (p: Page) => field(p, "節目");
+
+/** マスタの答えが届き（route.fulfill の後）、その答えを受けた描画を 2 コマ待つ（読む前と同じ形の確かめを、答えの後に見るため） */
+async function afterAnswer(page: Page, k: MilestoneListMock) {
+  await expect.poll(() => k.answered).toBeGreaterThan(0);
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
 
 async function setup(
   page: Page,
@@ -112,18 +125,23 @@ test("K1495-UI-004 マスタに無い節目の id（消した・別の会社）�
   await expect(ms(page)).toContainText("すべて");
 });
 
-test("K1495-UI-005 マスタの口が 503：節目の欄は押せない形（disabled）で「指定あり」・URL の milestone_id は消さずに口へ送る", async ({
+test("K1495-UI-005 マスタの口が 503：答えが届いた後も、節目の欄は押せない形（disabled）で「指定あり」・URL の milestone_id は消さず、一覧の口の全部の呼びに付く（外した 2 回目が無い）", async ({
   page,
 }) => {
-  const { m } = await setup(page, `${ALL}&milestone_id=${MS_JAN}`, { fail: 503 });
+  const { m, k } = await setup(page, `${ALL}&milestone_id=${MS_JAN}`, { fail: 503 });
+  await afterAnswer(page, k);
+  await expectArrived(page, (u) => u.searchParams.get("milestone_id") === MS_JAN);
   await expect(ms(page)).toBeDisabled();
   await expect(ms(page)).toContainText("指定あり");
-  await expect.poll(() => lastOf(m.listCalls)["milestone_id"]).toBe(MS_JAN);
-  await expectArrived(page, (u) => u.searchParams.get("milestone_id") === MS_JAN);
+  expect(m.listCalls.length).toBeGreaterThan(0);
+  expect(m.listCalls.map((q) => q.get("milestone_id"))).toEqual(m.listCalls.map(() => MS_JAN));
 });
 
-test("K1495-UI-006 節目が 0 件の会社：節目の欄は押せない形で「すべて」・押しても一覧が開かない", async ({ page }) => {
-  await setup(page, ALL, { rows: [] });
+test("K1495-UI-006 節目が 0 件の会社：答え（0 件）が届いた後も、節目の欄は押せない形で「すべて」・押しても一覧が開かない", async ({
+  page,
+}) => {
+  const { k } = await setup(page, ALL, { rows: [] });
+  await afterAnswer(page, k);
   await expect(ms(page)).toBeDisabled();
   await expect(ms(page)).toContainText("すべて");
   await ms(page).click({ force: true });
@@ -174,6 +192,51 @@ test("K1495-UI-010 形の外の milestone_id（uuid でない・2 つ）：最�
   await expect.poll(() => queryOf(m.listCalls[0]!)["milestone_id"]).toBeUndefined();
   await expectArrived(page, (u) => !u.searchParams.has("milestone_id"));
   await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
+});
+
+/** 保存の口（POST /api/v1/saved_views）を差し替え、届いた体を覚える（K-479 の k479-save-view.spec.ts の mockSaved と同じ答えの形） */
+async function mockSaveView(page: Page) {
+  const bodies: Record<string, unknown>[] = [];
+  await page.route(/\/api\/v1\/saved_views(\?|$)/, async (route: Route) => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.fallback();
+    const body = (req.postDataJSON() as Record<string, unknown> | null) ?? {};
+    bodies.push(body);
+    const at = "2026-11-20T00:00:00Z";
+    const data = {
+      id: idOf(901),
+      ...body,
+      member_id: ME,
+      member_name: "高本",
+      mine: true,
+      can_edit: true,
+      created_at: at,
+      updated_at: at,
+    };
+    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ data }) });
+  });
+  return bodies;
+}
+const saveBtn = (p: Page) => band(p).getByRole("button", { name: "検索条件を保存", exact: true });
+const dlg = (p: Page) => p.getByRole("dialog", { name: "検索条件を保存", exact: true });
+
+test("K1495-UI-013 保存した見方：グループの一覧で節目を絞って「検索条件を保存」→ 小窓の要約に「節目：12 月の締め」・保存の体の filters.params.milestone_id が その id", async ({
+  page,
+}) => {
+  await setup(page, `${ALL}&scope=${SALES}&milestone_id=${MS_DEC}`);
+  const bodies = await mockSaveView(page);
+  await expect(ms(page)).toContainText("12 月の締め");
+  await saveBtn(page).click();
+  await expect(dlg(page).getByRole("list", { name: "条件", exact: true })).toContainText("節目：12 月の締め");
+  await dlg(page).getByRole("textbox", { name: "名前", exact: true }).fill("12 月の締めの分");
+  await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(dlg(page)).toHaveCount(0);
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0]).toMatchObject({
+    name: "12 月の締めの分",
+    scope_id: SALES,
+    filters: { v: 1, view: "all", params: { milestone_id: MS_DEC } },
+  });
 });
 
 /** 頁の横の溢れ（document の scrollWidth − clientWidth）を数で測る */

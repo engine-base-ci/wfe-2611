@@ -208,11 +208,14 @@ export async function openNotion(page: Page, width = 1440, title = TITLE): Promi
 
 /** 題名の下の属性の並び（section.k-props・region「属性」） */
 export const props = (scope: Page | Locator): Locator => scope.getByRole("region", { name: "属性", exact: true });
+/** scope が窓（Locator）でも頁（Page）を返す。filter の has の的は外の的の中で相対に探されるので、頁から作る（窓から作ると 0 件になる） */
+const pageOf = (scope: Page | Locator): Page =>
+  "page" in scope && typeof (scope as Locator).page === "function" ? (scope as Locator).page() : (scope as Page);
 /** 属性の 1 行（名前で引く。必須の印 `<span class="k-prop-req" aria-hidden="true">*</span>` の有無は問わない・K-1454 の決め） */
 export const propRow = (scope: Page | Locator, name: string): Locator =>
   props(scope)
     .locator(".k-prop-row")
-    .filter({ has: scope.locator(".k-prop-name", { hasText: new RegExp(`^${name}\\*?$`) }) });
+    .filter({ has: pageOf(scope).locator(".k-prop-name", { hasText: new RegExp(`^${name}\\*?$`) }) });
 /** 属性の行の値の所 */
 export const propValue = (scope: Page | Locator, name: string): Locator =>
   propRow(scope, name).locator(".k-prop-value");
