@@ -7534,6 +7534,23 @@
    "tests": [
     "scripts/ci/k1372_auth_canvas_logo_test.py"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/ticket-list/filter-bar.tsx",
+    "apps/web/features/F4/ticket-list/filter-bar.css",
+    "apps/web/features/F4/ticket-list/band-params.ts",
+    "apps/web/features/F4/ticket-list/filter-band.tsx",
+    "apps/web/features/F4/ticket-list/list-filter.tsx",
+    "apps/web/features/F4/ticket-list/list-page.tsx",
+    "apps/web/features/F7/saved/filter-params.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1446-filter-bar.spec.ts",
+    "apps/web/tests/k/k252-ticket-list-all.spec.ts",
+    "apps/web/tests/k/k478-filter.spec.ts",
+    "apps/web/tests/k/k479-save-view.spec.ts"
+   ]
   }
  ],
  "reads_ok": {
