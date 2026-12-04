@@ -32,7 +32,13 @@ const D1 = "0193c5a0-0000-7000-8000-00000000e442";
 const TONES = ["teal", "indigo", "lavender", "amber", "coral", "sage"];
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const jst = (days: number) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+// 下絵の今日は 2026-12-02（水）。節目の期日（v104-create-kit.ts の MILESTONES：12/25・01/15・03/31）は下絵と同じ字の日付なので、
+//   頁の時計を 2026-12-02 の日本時間の昼に止めて開く（K-1443 と同じ・K-1397 の DC1：まだ来ていない字の期限は時計を止めた頁で使う）。期限の「N 日後」もその日から数える
+const NOON_JST = new Date("2026-12-02T03:00:00Z");
+const jst = (days: number) => new Date(NOON_JST.getTime() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(NOON_JST);
+});
 const make = (page: Page) => page.getByRole("button", { name: "作る", exact: true });
 
 /** 必須の欄（題名・担当者・期限）を埋める。グループと種別は開いたときの既定のまま */
@@ -86,6 +92,7 @@ for (const [id, drive] of [
         id,
         w,
         async (page) => {
+          await page.clock.setFixedTime(NOON_JST);
           if (id === "create-errors") {
             await mockCreate(page, { drafts: [draftRow(D1, EMPTY_DRAFT)] });
             await useV104Choices(page);
