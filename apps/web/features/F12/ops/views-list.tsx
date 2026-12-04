@@ -7,11 +7,12 @@ import {
   Callout,
   Dialog,
   Empty,
+  KSelect,
   PageBody,
   PageHeader,
-  Select,
   TextField,
   type CalloutTone,
+  type KOption,
 } from "@/components/k";
 import { Chip, Note, Stat, StatGrid, StatusBadge } from "./ops-parts";
 import { PWNED_ROWS, WS_ROWS, type PwnedRow, type WsRow } from "./ops-sample";
@@ -78,11 +79,13 @@ export interface ListStatsView {
 }
 /** 部品の並びの値（入れ物が口の値に読み替える） */
 export type WsSort = "care" | "people" | "runs";
-const SORT_OPTIONS: { value: WsSort; label: string }[] = [
-  { value: "care", label: "気にかけるを上に" },
-  { value: "people", label: "人数" },
-  { value: "runs", label: "今月の実行" },
-];
+const SORT_OPTIONS: readonly KOption[] = (
+  [
+    { value: "care", label: "気にかけるを上に" },
+    { value: "people", label: "人数" },
+    { value: "runs", label: "今月の実行" },
+  ] as const
+).map((o): KOption => ({ value: o.value, label: o.label, look: { kind: "plain", name: o.label } }));
 const SAMPLE_STATS: ListStatsView = {
   active: { value: "46", sub: "止めている 1 ・ やめる手続き中 1" },
   attention: "3",
@@ -165,19 +168,23 @@ function NoRows({
   );
 }
 
+/** 並び（R3・K-1445）：押せる形も見本の形も共通の選ぶ欄 1 つ。onSort が無ければ選んでも何もしない（下絵） */
 function SortField({ sort, onSort }: { sort: WsSort; onSort?: ((s: WsSort) => void) | undefined }) {
-  if (!onSort) return <Select label="並び" name="sort" defaultValue={sort} options={SORT_OPTIONS} />;
   return (
-    <label className="k-field">
-      <span className="k-label">並び</span>
-      <select className="k-input" name="sort" value={sort} onChange={(e) => onSort(e.target.value as WsSort)}>
-        {SORT_OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <KSelect
+      size="field"
+      label="並び"
+      name="sort"
+      value={sort}
+      options={SORT_OPTIONS}
+      {...(onSort
+        ? {
+            onChange: (v: string | null) => {
+              if (v !== null) onSort(v as WsSort);
+            },
+          }
+        : {})}
+    />
   );
 }
 
