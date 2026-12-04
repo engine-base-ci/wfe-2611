@@ -268,7 +268,7 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
           screen={screen}
           crumbs={crumbs}
           workspace={{ name: company, initial: company.slice(0, 1) }}
-          member={{ name, initial: name.slice(0, 1) }}
+          member={{ name, initial: name.slice(0, 1), ...(data?.member.id ? { id: data.member.id } : {}) }}
           groups={groups}
           badges={badges}
           {...(notices !== undefined ? { notices } : {})}

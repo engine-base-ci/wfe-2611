@@ -11,6 +11,9 @@ import Link from "next/link";
 import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { Button, Checkbox } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
+import "./list-avatar-tone.css";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
 import { LIST_RESTART, type ListItem } from "./use-ticket-list";
@@ -69,7 +72,7 @@ function Assignee({ row }: { row: ListItem }) {
   return (
     <span className="k-list-who">
       {name ? (
-        <span className="k-list-avatar" aria-hidden="true">
+        <span className="k-list-avatar" aria-hidden="true" data-f7-tone={personTone(row.assignee?.id ?? name)}>
           {name.slice(0, 1)}
         </span>
       ) : null}

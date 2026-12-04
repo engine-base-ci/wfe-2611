@@ -49,7 +49,7 @@ export function Frame({
         screen="tickets"
         crumbs={crumbs}
         workspace={{ name: "ENGINE BASE", initial: "E" }}
-        member={{ name: ME.name, initial: ME.initial }}
+        member={{ name: ME.name, initial: ME.initial, id: "taka" }}
         groups={GROUPS}
         badges={{}}
         bridgeConnected={false}

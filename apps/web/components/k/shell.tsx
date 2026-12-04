@@ -29,6 +29,8 @@ import { KanameSymbol } from "./brand";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
+import { personTone } from "./tone";
+import "@/features/F7/overview/tones.css";
 
 /** キャンバス（Main・MobileList）の絵の線をそのまま描く（flow の icon の名前と同じ鍵・K-138） */
 const CANVAS_ICON: Record<string, ReactNode> = {
@@ -145,7 +147,7 @@ export interface ShellProps {
   screen: string;
   crumbs: Crumb[];
   workspace: { name: string; initial: string };
-  member: { name: string; initial: string };
+  member: { name: string; initial: string; id?: string };
   groups?: Group[];
   badges?: Partial<Record<string, number>>;
   notices?: number;
@@ -305,7 +307,7 @@ function MeMenu({
   slot,
 }: {
   me: NavItem[];
-  member: { name: string; initial: string };
+  member: { name: string; initial: string; id?: string };
   theme: Theme;
   onSignOut?: (() => void) | undefined;
   slot?: ReactNode;
@@ -313,7 +315,7 @@ function MeMenu({
   const path = usePathname();
   const face = (
     <>
-      <span className="k-avatar" aria-hidden="true">
+      <span className="k-avatar" aria-hidden="true" data-f7-tone={member.id ? personTone(member.id) : undefined}>
         {member.initial}
       </span>
       ▾
