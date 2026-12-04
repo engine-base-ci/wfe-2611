@@ -48,6 +48,8 @@ colors:
   primary-soft: "#EEF3FD"  # 紺の淡い地（選んだ札・案内）
   primary-line: "#C7D7F5"  # 紺の淡い線
   overlay-shadow: "#131B274D"  # 迫り出す面（小窓）の影：on-surface の 30%（StModal の 0 24px 60px）。暗いテーマは影を使わない（透明）
+  peek-scrim: "#131B2766"       # チケットの窓 ②（中央）の被せ：on-surface の 40%（小窓の被せ .k-backdrop と同じ濃さ・K-1410）
+  peek-scrim-side: "#131B271F"  # チケットの窓 ①（右）の被せ：on-surface の 12%（背の一覧が読める薄さ・K-1410）
 syntax:
   # コードの色分け（D-104.4）。新しい色は作らず、既存の値を字の色としてだけ使う（面に使わない）
   keyword: "#22345C"
@@ -306,6 +308,16 @@ components:
     maxWidth: "calc(100vw - 2 * {spacing.lg})"   # 開いた箱の幅の上限：画面の幅から両側の余白 lg を引いた長さ（引き金の端にそろえて返しても画面に収まる）（K-844：外枠のメニューの中身は字の幅で広がり、長い名前でも画面を越えない）
   popup-layer-field:    # 選ぶ欄の開いた一覧の置き場の重なりの順（K-381・K-372 の値を正本へ）。小窓（81）の中の選ぶ欄が小窓の裏に隠れないよう、小窓より上
     zIndex: "82"
+  popup-layer-peek:     # チケットの窓（① ②）が在る間のメニュー・選ぶ欄の置き場の重なりの順（K-1410）。窓 81・選ぶ欄 82 より上（ticket-peek.css の body:has(.k-peek) .k-popup-layer）
+    zIndex: "83"
+  # チケットを押して開く窓（K-1410：① 右・② 中央）
+  peek-side:            # ① 右端に上から下までの窓の幅（2xl×7）。狭い画面は全幅
+    width: "672px"
+  peek-center:          # ② 中央の大きな窓の幅の上限（2xl×10）と角丸
+    maxWidth: "960px"
+    rounded: "{rounded.lg}"
+  peek-head:            # 窓の頭の下の線（.k-peek-head の border-bottom で当てる）
+    border: "1px solid {colors.line}"
   # 小窓（StModal：頭は題と右上の ×・下に線、足は上に線とボタン）
   dialog:
     backgroundColor: "{colors.card}"
@@ -1600,6 +1612,8 @@ dark:
     primary-soft: "#1B2638"
     primary-line: "#34476B"
     overlay-shadow: "#00000000"  # 暗いテーマは影が見えないので出さない。迫り出す面は輪（dialog-ring＝line）と地の段で表す
+    peek-scrim: "#0F141CB3"       # 窓 ② の被せ：page の 70%（K-1410）
+    peek-scrim-side: "#0F141C73"  # 窓 ① の被せ：page の 45%（K-1410）
   syntax:
     keyword: "#9DB5E8"
     string: "#6CC4BC"
