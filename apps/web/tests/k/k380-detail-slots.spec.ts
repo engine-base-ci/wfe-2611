@@ -107,7 +107,7 @@ test("K380-SL-001 題名の下の帯の順は 1 か所（detail-slots.ts の BAN
   expect(bandYieldTo("approve", set("handover", "hold"))).toBeNull();
 });
 
-test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・EstimateSlot・usePrefetchDetail の 9 つ、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出す（export { … } from でもよい）。ファイルの中に定義が在れば、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
+test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・EstimateSlot・usePrefetchDetail・TalkSection・usePrefetchTalk の 11（後の 2 つは K-1454 の窓のやり取りの区画と先読み）、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出す（export { … } from でもよい）。ファイルの中に定義が在れば、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
   const f6 = src(F6_SLOTS);
   const f8 = src(F8_SLOTS);
   expect(exportsOf(f6)).toEqual(
@@ -119,8 +119,10 @@ test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailS
       "PanelTabsSlot",
       "SectionSlot",
       "StageSlot",
+      "TalkSection", // K-1454：窓の本文の下のやり取りの区画（K-1454.md 実施事項「F6」の detail-slots.tsx）
       "TitleSlot",
       "usePrefetchDetail",
+      "usePrefetchTalk", // K-1454：窓を開くとき詳細と同時にやり取りを先読みする（thread/prefetch の usePrefetchThread）
     ].sort(),
   );
   expect(exportsOf(f8)).toEqual(["AssigneeSlot", "DetailScope", "HandoverBandSlot", "QueueRowSlot"].sort());
@@ -215,7 +217,7 @@ test("K380-CV-001 キャンバスの詳細の形の絵 7 枚と作り手 k257.py
 
 // ---- 実ブラウザ：差し込み口を入れても詳細と承認待ちは今のまま ----
 
-test("K380-UI-001 幅 1440・作業中（帯なし）：上の行・題名・属性の並び・パネルのタブが K-1454 の形（属性の状態「作業中」・開始日・タブ やり取り／高本のAI・担当者「高本」・予定と実績は空）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
+test("K380-UI-001 幅 1440・作業中（帯なし）：上の行・題名・属性の並び・パネルのタブが K-1454 の形（属性の状態「作業中」・開始日・タブ やり取り／高本のAI・担当者「高本」・予定は空・実績時間の行は無い〔値があるときだけ出す・K-1454.md 置き場所を移す表・K1454-UI-002〕）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
   page,
 }) => {
   const { errors } = await openWith(page, { stage: "doing" }, 1440, {}, "作業中");
@@ -225,7 +227,8 @@ test("K380-UI-001 幅 1440・作業中（帯なし）：上の行・題名・属
   await expect(tabs.getByRole("button")).toHaveText(["やり取り", "高本のAI"]);
   await expect(prop(page, "assignee").locator(".k-prop-value")).toContainText("高本");
   await expect(prop(page, "estimate").locator(".k-prop-value")).toHaveText("");
-  await expect(prop(page, "actual").locator(".k-prop-value")).toHaveText("");
+  // K-1454：実績時間の行は値を渡したときだけ出す（K-1454.md 置き場所を移す表「実績時間は今と同じく値を渡したときだけ行を出す」・K1454-UI-002「実績時間の行は出ない」）
+  await expect(prop(page, "actual")).toHaveCount(0);
   // 本文は 1 枚の読む形（K-571・K-577）：区画（section.k-section）の並びではなく、本文の字がそのまま出る
   await expect(page.locator("article.k-nticket .k-detail-doc")).toContainText("月末の請求を出す");
   await expect(page.locator("article.k-nticket .k-detail-doc > section.k-section")).toHaveCount(0);

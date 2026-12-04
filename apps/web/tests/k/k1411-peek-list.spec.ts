@@ -35,7 +35,8 @@ async function goTo(page: Page, path: string): Promise<void> {
   expect(res?.status()).toBe(200);
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const title = (page: Page) => peek(page).getByRole("heading", { level: 2 });
+// K-1454（v1.0.4）：窓の中に題名の h2 のほか本文の区画・確認項目・やり取りの h2 が入った。題名は h2#ticket-side-title.k-ntitle（K-1454.md 当て所の表）
+const title = (page: Page) => peek(page).locator("h2#ticket-side-title");
 // ② は modal（Base UI の Dialog）なので、開いている間は背の一覧と外枠に aria-hidden が付き getByRole で取れない（① は付かない）。背を数える所はどちらでも通る CSS の的か includeHidden
 const tbl = (page: Page) => page.locator('table.k-list-table[aria-label="チケットの一覧"]');
 const rowsOf = (page: Page) => tbl(page).locator("tbody tr[data-ticket]");

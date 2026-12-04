@@ -61,7 +61,8 @@ type Ready = "list" | "create" | "detail" | "approvals";
 const READY: Record<Ready, (page: Page) => Locator> = {
   list: (page) => page.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket]").first(),
   create: (page) => page.locator("header.k-page-head h1", { hasText: "チケットを作る" }),
-  detail: (page) => page.locator("header.k-page-head h1", { hasText: "チケット 7" }),
+  // K-1454（v1.0.4）：詳細の題名は題の行（header.k-page-head）を出て h1#ticket-title.k-ntitle に（K-1454.md 当て所の表）
+  detail: (page) => page.locator("h1#ticket-title", { hasText: "チケット 7" }),
   approvals: (page) => page.locator("header.k-page-head h1", { hasText: "承認待ち" }),
 };
 async function firstLoad(
@@ -161,7 +162,7 @@ test("K235-UI-005 幅 768 で一覧の行の題名を押して詳細へ移る：
     .getByRole("link", { name: "チケット 1" })
     .click();
   await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
-  await expect(page.locator("header.k-page-head h1", { hasText: "チケット 1" })).toBeVisible();
+  await expect(page.locator("h1#ticket-title", { hasText: "チケット 1" })).toBeVisible(); // K-1454：詳細の題名
   await page.waitForLoadState("networkidle");
   const later = [...l.before, ...l.after].slice(seen);
   expect(later.filter((k) => ["/api/auth-ext/me", "/api/v1/shell", "/api/v1/scopes"].includes(path(k)))).toEqual([]);

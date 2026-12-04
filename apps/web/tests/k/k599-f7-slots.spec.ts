@@ -53,7 +53,8 @@ const COLLECTORS: Record<string, readonly string[]> = {
     "useNoticeSlot",
     "useSearchSlot",
   ],
-  [`${F7}/detail-slots.tsx`]: ["DueSlot", "MoreMenuSlot", "StoppedHandSlot"],
+  // K-1455：開始日の欄 StartSlot（due/start-field.tsx）を足した（K-1455.md 実施事項「開始日」）
+  [`${F7}/detail-slots.tsx`]: ["DueSlot", "MoreMenuSlot", "StartSlot", "StoppedHandSlot"],
 };
 /** 区画のファイル（後ろの葉が自分のファイルだけを直す）。入口の書き出し元 */
 const SECTIONS = [
@@ -68,7 +69,7 @@ const SECTIONS = [
 
 // ---- ファイルを読む（ブラウザ不要） ----
 
-test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（6）・detail-slots.tsx（3）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
+test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（6）・detail-slots.tsx（4）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
   for (const [file, names] of Object.entries(COLLECTORS)) {
     const s = src(file);
     expect(exportsOf(s), file).toEqual([...names].sort());
@@ -224,7 +225,12 @@ test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の日
   page,
 }) => {
   const hits = watch(page);
-  await mockApi(page, doing);
+  const m = await mockApi(page, doing);
+  // K-1455：日付の欄は getTicket の can.due が真のときだけ（偽・無しは字だけ・K1455-UI-014・K484-UI-016）。書ける人の形で開く
+  m.on.ticket = () => {
+    const t = ticketOf(doing) as unknown as Record<string, Record<string, unknown>>;
+    return { status: 200, body: { data: withBand(doing, { ...t, can: { ...t["can"], due: true } }) } };
+  };
   await openTicket(page, 1440);
   // K-1455（v1.0.4）：期限の入口は button「期限を変える」から属性の「期限」の行の日付の欄（.k-datefield-trigger）に替わった
   const due = page.locator('section.k-props .k-prop-row[data-prop="due"] .k-datefield-trigger');
