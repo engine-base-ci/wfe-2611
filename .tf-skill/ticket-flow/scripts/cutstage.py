@@ -13,8 +13,10 @@
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import re
+import subprocess
 
 from common import FlowError, git, now
 
@@ -253,7 +255,7 @@ def report_problems(c, tid: str, cut: str, reports: list[pathlib.Path], confirms
     if v != "合格":
         conf = pick(confirms, tid) if confirms else None
         if not conf:
-            probs.append("精査が差し戻し。新しい直し手が全部直し、同じ精査の担当が確かめた報告を --confirm に渡す")
+            probs.append("精査が差し戻し。赤の元ごと（葉ごと）に新しい直し手を同時に起こして直し、同じ精査の担当が確かめた報告を --confirm に渡す")
         else:
             probs += confirm_problems(first, _read(conf))
     if probs:
@@ -275,7 +277,7 @@ def cmd_cut_review(c, a) -> None:
     for tid in ids:
         msgs = []
         try:
-            blobs, skipped, checks = red_of(c, tid, a.cut)      # 機械の検査を先に（赤は報告の形の赤と一緒に出す）
+            blobs, skipped, checks = (ci_red_of if on_ci(c) else red_of)(c, tid, a.cut)      # 機械の検査を先に（check_on: ci なら台の結果）（赤は報告の形の赤と一緒に出す）
         except FlowError as e:
             msgs.append(str(e))
         try:
@@ -296,8 +298,77 @@ def cmd_cut_review(c, a) -> None:
         raise FlowError(f"{len(reds)} 本は記録していない（{len(ids) - len(reds)} 本は記録した）：\n" + "\n".join(f"  {k}: {v}" for k, v in reds.items()))
 
 
+def on_ci(c) -> bool:
+    """設定 cut.check_on: ci で、CI の台の外（手元）にいる"""
+    return (c.cfg.get("cut") or {}).get("check_on") == "ci" and not os.environ.get("GITHUB_ACTIONS")
+
+
+def ci_place(c) -> dict:
+    """--check を出す置き場：設定 ci.targets のうち容量（capacity）の一番大きい物（R-223）"""
+    return max(c.ci_targets, key=lambda t: t["capacity"])
+
+
+def check_on_ci(c, ids: list[str], cut: str) -> None:
+    """手元では流さず CI の台へ出す。組の数＝min(置き場の容量, 本数)・1 組の本数＝本数 ÷ 組の数の切り上げ（R-223）。
+    少なく絞るのも細かく割るのもここだけで決まる（2026-12-04 実測：14 組×6 本 3 分 04 秒・84 組×1 本 8 分 13 秒・1 組の 97 秒のうち検査 9 秒）"""
+    import concurrent.futures as cf  # noqa: PLC0415
+    import shlex  # noqa: PLC0415
+    cmd = str((c.cfg.get("cut") or {}).get("check_cmd") or "")
+    if "{ids}" not in cmd:
+        raise FlowError("cut.check_on: ci には cut.check_cmd（1 組を CI の台で流す命令・{ids}・{cut}・{repo}）が要る。ticket-flow.yaml か local.yaml に書く")
+    t = ci_place(c)
+    n = min(t["capacity"], len(ids))
+    per = -(-len(ids) // n)
+    groups = [ids[i:i + per] for i in range(0, len(ids), per)]
+    print(f"置き場 {t['name']}（容量 {t['capacity']}）へ {len(groups)} 組・1 組 {per} 本")
+
+    def one(g):
+        r = subprocess.run(cmd.format(ids=shlex.quote(" ".join(g)), cut=shlex.quote(cut), repo=shlex.quote(str(t["repo"] or ""))),
+                           shell=True, cwd=c.root, capture_output=True, text=True)
+        return " ".join(g), r.returncode, (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
+    with cf.ThreadPoolExecutor(max_workers=len(groups)) as ex:
+        res = list(ex.map(one, groups))
+    for g, rc, last in res:
+        print(f"{'CI に出した' if rc == 0 else '出せなかった'} {g}: {last[0]}")
+    bad = [g for g, rc, _ in res if rc]
+    if bad:
+        raise FlowError(f"{len(bad)}/{len(groups)} 組を CI に出せなかった：{' / '.join(bad)}（cut.check_cmd の出力を見て直し、その組だけ出し直す）")
+
+
+def ci_red_of(c, tid: str, cut: str) -> tuple[dict, list[str], dict]:
+    """記録（--report）を台の回の結果で書く：同じ版（sha）で OK の出力が無ければ止める。手元では検査を流し直さない（R-225）"""
+    import io  # noqa: PLC0415
+    import json  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
+    import cutcheck  # noqa: PLC0415
+    check_frozen(c, c.load(), tid, cut)
+    blobs, skipped = cutcheck.cut_blobs(c, tid, cut)
+    cr = (c.cfg.get("cut") or {}).get("check_result") or {}
+    repo, name = ci_place(c)["repo"], str(cr.get("artifact") or "cutcheck-{id}").format(id=tid)
+    gh = lambda *x: subprocess.run(["gh", "api", *x], cwd=c.root, capture_output=True)  # noqa: E731
+    r = gh(f"repos/{repo}/actions/artifacts?name={name}&per_page=1")
+    arts = json.loads(r.stdout or b"{}").get("artifacts") or [] if r.returncode == 0 else []
+    if not arts:
+        raise FlowError(f"{tid}：台の回の結果（{repo} の artifact {name}）が無い。flow.py cut-review {tid} --cut {cut} --check で台に出し、緑を待って記録し直す")
+    z = gh(f"repos/{repo}/actions/artifacts/{arts[0]['id']}/zip")
+    try:
+        text = zipfile.ZipFile(io.BytesIO(z.stdout)).read(str(cr.get("file") or "cutcheck-{id}.txt").format(id=tid)).decode("utf-8", "replace")
+    except (zipfile.BadZipFile, KeyError) as e:
+        raise FlowError(f"{tid}：台の回の結果を読めない（{e}）。cut.check_result の artifact・file を確かめる") from e
+    sha = git(c.root, "rev-parse", cut)
+    if f"版 {cut} {sha}" not in text:
+        raise FlowError(f"{tid}：台の回の結果が今の版（{cut} {sha[:10]}）の物ではない。--check で台に出し直し、緑を待って記録し直す")
+    if not re.search(rf"^OK  {re.escape(tid)}$", text, re.M):
+        raise FlowError(f"{tid}：台の回の結果が赤（または {tid} の行が無い）。赤を直して --check で台に出し直す")
+    return blobs, skipped, {"ci": f"{repo} {name} {arts[0]['id']}"}
+
+
 def check_only(c, ids: list[str], cut: str) -> None:
-    """記録せずに cut-review と同じ機械の検査だけを流す。赤は全部まとめて出す"""
+    """記録せずに cut-review と同じ機械の検査だけを流す。赤は全部まとめて出す。
+    設定 cut.check_on: ci なら手元では流さず CI の台へ出す（CI の台の中＝GITHUB_ACTIONS では流す）。記録（--report）は台の結果で書く"""
+    if on_ci(c):
+        return check_on_ci(c, ids, cut)
+    print(f"版 {cut} {git(c.root, 'rev-parse', cut)}")   # 台の回の出力に残し、記録が同じ版かを見る（ci_red_of）
     reds = {}
     for tid in ids:
         try:

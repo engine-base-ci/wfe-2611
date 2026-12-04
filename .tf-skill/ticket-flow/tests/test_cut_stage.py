@@ -43,6 +43,32 @@ class CutStage(test_returns.Returns):
         sf = self.repo / ".ticket-flow" / "state.json"
         self.assertFalse(sf.is_file() and json.loads(sf.read_text()).get("cut_reviews"))   # 記録しない
 
+    def test_c1b_check_on_ci_groups_by_capacity_and_records_from_ci_result(self):
+        import os, zipfile  # noqa: E401, PLC0415
+        self.two("S", bad=True)
+        sent, gh = self.tmp / "sent.txt", self.tmp / "ghbin"
+        gh.mkdir()
+        (gh / "gh").write_text("#!/usr/bin/env python3\nimport sys,os,re\nu=sys.argv[-1]\nm=re.search(r'name=cutcheck-([\\w-]+)',u)\n"
+                               "if m:\n  print('{\"artifacts\":[{\"id\":\"'+m.group(1)+'\"}]}' if os.path.exists(os.environ['Z']+'/'+m.group(1)) else '{}')\n"
+                               "else:\n  sys.stdout.buffer.write(open(os.environ['Z']+'/'+u.split('/')[-2],'rb').read())\n")
+        (gh / "gh").chmod(0o755)
+        self.env = {**self.env, "PATH": f"{gh}:{self.env['PATH']}", "Z": str(self.tmp)}
+        (self.repo / ".ticket-flow").mkdir(exist_ok=True)
+        (self.repo / ".ticket-flow" / "local.yaml").write_text(
+            "ci: {targets: [{name: small, remote: origin, repo: o/small, capacity: 1}, {name: big, remote: origin, repo: o/big, capacity: 1}]}\n"
+            f"cut: {{check_on: ci, check_cmd: 'echo {{repo}} {{ids}} >> {sent}'}}\n")
+        out = self.flow("cut-review", "K-301", "K-302", "--cut", "c/S", "--check")   # 手元では流さない（K-302 の赤は出ない）
+        self.assertEqual(sent.read_text(), "o/small K-301 K-302\n")   # 容量 1 → 1 組に 2 本（R-223）
+        self.assertIn("1 組・1 組 2 本", out.stdout)
+        sha = os.popen(f"git -C {self.repo} rev-parse c/S").read().strip()
+        for tid, body in (("K-301", f"版 c/S {sha}\nOK  K-301\n"), ("K-302", "版 c/S 0000\nOK  K-302\n")):
+            with zipfile.ZipFile(self.tmp / tid, "w") as z:
+                z.writestr(f"cutcheck-{tid}.txt", body)
+        r = self.rep("R.md", "x")
+        out = self.flow("cut-review", "K-301", "K-302", "--cut", "c/S", "--report", r, ok=False)   # 記録は台の結果で（R-225）
+        self.assertIn("今の版", out.stderr)            # K-302 は版がずれている
+        self.assertNotIn("台の回の結果が無い", out.stderr)
+
     def test_c2_report_must_list_every_row_seen(self):
         self.two("S")
         short = self.rep("R.md", "判定: 合格\n対象: K-301\n\n## 見た行\n- K301-API-001\n")

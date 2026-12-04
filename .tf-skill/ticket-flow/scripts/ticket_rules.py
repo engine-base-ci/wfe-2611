@@ -331,10 +331,15 @@ def search_lines(md: str) -> list[str]:
     return [ln for blk in re.findall(r"^```search[ \t]*\n(.*?)^```", md, re.M | re.S) for ln in blk.splitlines() if ln.strip()]
 
 
+ERE_ONLY_GNU = re.compile(r"\\[wWbBsSdD<>]")   # Mac の git grep -E（POSIX の ERE）は黙って 0 件にする（Linux では当たる・2026-12-04 K-1457）
+
+
 def search_static(md: str) -> list[str]:
     if re.search(SEARCH_WORDS, re.sub(r"^```.*?^```", "", md, flags=re.M | re.S)) and not search_lines(md):
         return ["R-107 「全文検索」「同じ類」などを書いたのに ```search の囲み（命令と件数）が無い"]
-    return []
+    return [f"R-107 ```search の grep -E に {m.group(0)} がある（Mac の git grep -E は黙って 0 件・台によって件数が変わる）。"
+            f"[[:alnum:]_]・[[:space:]]・[0-9] で書く：{ln[:70]}"
+            for ln in search_lines(md) if re.search(r"\bgrep\b.*\s-[A-Za-z]*E", ln) for m in [ERE_ONLY_GNU.search(ln.partition("→")[0])] if m]
 
 
 def _pipeline(cmd: str) -> list[list[str]] | str:

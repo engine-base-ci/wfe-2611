@@ -28,6 +28,7 @@ GONE = ("preflight", "preflight_jobs", "preflight_skip", "recheck_jobs")   # 無
 GONE_FLOW = ("start_overlap", "ci.web_defer", "ci.queue_depth", "ci.stage_branches", "ci.stage_ci_each", "ci.early_reserve",
              "ci.idle_call_jobs", "ci.foreign_red_jobs",
              "stage.human")   # チケットごとの CI・依存の待ち・段の枝を使わない形・人の確認を飛ばす設定（2026-11-24 に無くなった）
+USER_SETTINGS = lambda: pathlib.Path(os.environ.get("TICKET_FLOW_USER_SETTINGS") or pathlib.Path.home() / ".claude" / "settings.json")  # noqa: E731
 HOOK_DIR = '"$HOME/.claude/skills/ticket-flow/hooks"'
 
 
@@ -63,6 +64,9 @@ def workflow_problems(root: pathlib.Path, cfg: dict) -> list[str]:
         if name not in inputs:
             probs.append(f"workflow {wf.name} の入力に {name}（{k}）が無い（ci.inputs の入力は全部 dispatch で渡すので、渡すと回が落ちる）："
                          f"on.workflow_dispatch.inputs に {name} を足すか、ci.inputs から {k} を外す（references/ci-contract.md「入口」）")
+    for w in sorted((root / ".github" / "workflows").glob("*.y*ml")):   # 同時の数を勝手に絞らない（R-223）
+        if "max-parallel" in w.read_text(encoding="utf-8"):
+            probs.append(f"workflow {w.name} に max-parallel がある（R-223）。外して、同時の数は台の空きに任せる")
     if "self-hosted" not in text:
         probs.append(f"workflow {wf.name} が self-hosted の台を使っていない（runs-on: [self-hosted, …]）")
     if cfg["ci"]["artifact"] not in text:
@@ -156,6 +160,8 @@ def cmd_check(a) -> int:
         st_text = settings.read_text() if settings.is_file() else ""
         if not ("ticket-flow/hooks" in st_text and "tests_lock.py" in st_text and "decider_log.py" in st_text):
             bad.append("試験を変えさせないフックが入っていない（setup.py install-hooks）")
+        if "pm_guard.py" not in (USER_SETTINGS().read_text() if USER_SETTINGS().is_file() else ""):
+            bad.append(f"PM の進め方を止めるフック（pm_guard.py）が {USER_SETTINGS()} に入っていない（setup.py install-hooks）")
         lists = (c.cfg.get("catch_up") or {}).get("lists") or []
         if lists and "merge_lists.py" not in git(c.root, "config", "--get", "merge.ticketflow-lists.driver", check=False):
             bad.append("並びの行の merge driver（catch_up.lists）が入っていない（setup.py install-hooks）")
@@ -254,7 +260,15 @@ def cmd_install_hooks(a) -> int:
     put("PreToolUse", "Edit|Write|MultiEdit|NotebookEdit", "tests_lock.py")
     put("PostToolUse", "AskUserQuestion", "decider_log.py")
     sp.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"フックを入れた：{dst}・{sp}")
+    # Claude Code（利用者の設定）：PM の進め方を止める（pm_guard.py・ticket-flow のプロジェクトの中だけで働く・版に入った設定を触らない）
+    up = USER_SETTINGS()
+    up.parent.mkdir(parents=True, exist_ok=True)
+    d = json.loads(up.read_text(encoding="utf-8")) if up.is_file() else {}
+    hooks = d.setdefault("hooks", {})
+    put("PreToolUse", "Agent|Task|SendMessage|Edit|Write|MultiEdit", "pm_guard.py")
+    put("SubagentStop", "", "pm_guard.py")
+    up.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"フックを入れた：{dst}・{sp}・{up}")
     return 0
 
 

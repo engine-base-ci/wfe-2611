@@ -84,6 +84,7 @@ class E2E(unittest.TestCase):
                     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
                     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
                     "TICKET_FLOW_CI_POLL": "0", "TICKET_FLOW_MAX_LOAD": "100000",
+                    "TICKET_FLOW_USER_SETTINGS": str(self.tmp / "user-settings.json"),   # 本物の ~/.claude/settings.json を触らない
                     # HOME を仮の場所に替える試験でも、ユーザーの場所に入れた部品（PyYAML など）が見えるように固定する
                     "PYTHONUSERBASE": os.environ.get("PYTHONUSERBASE") or site.getuserbase()}
         self.env.pop("TICKET_FLOW_MERGE", None)
@@ -521,6 +522,9 @@ class E2E(unittest.TestCase):
         self.assertFalse(any("ai-team-delivery" in c for c in cmds), cmds)
         self.assertEqual(sum("tests_lock.py" in c for c in cmds), 1)
         self.assertEqual(sum("decider_log.py" in c for c in cmds), 1)
+        u = json.loads((self.tmp / "user-settings.json").read_text())   # PM を止めるフックは利用者の設定に 1 つずつ（R-222）
+        ucmds = [(ev, x["command"]) for ev, arr in u["hooks"].items() for h in arr for x in h["hooks"]]
+        self.assertEqual(sorted(ev for ev, c in ucmds if "pm_guard.py" in c), ["PreToolUse", "SubagentStop"])
 
     def test_25_notices_get_non_ascii_and_spaced_names_as_is(self):
         wt = self.new_ticket("K-25")

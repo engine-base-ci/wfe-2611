@@ -45,6 +45,9 @@ weight:                        # 重さ：1 本が触ってよい重い組の数
 changes_ignore: []             # changes: に書かなくてよい物（作り手が作り直す生成物など）
 cut:
   take: ""                     # 切る段の枝から 1 本の分を持ち込む台本（{ticket}・{ref}）。空ならチケットと tests:・carry: のファイルを写す
+  check_on: local               # ci なら cut-review --check を手元で流さず CI の台へ出す（組の数＝min(ci.targets の容量の一番大きい物, 本数)・1 組の本数は切り上げ）。記録（--report）は台の結果で書く
+  check_cmd: ""                 # check_on: ci のとき 1 組を出す命令（{ids}・{cut}・{repo}）。例 "gh workflow run cutcheck.yml -R {repo} -f ids={ids}"
+  check_result: {artifact: "cutcheck-{id}", file: "cutcheck-{id}.txt"}   # 記録が読む台の結果（1 本ごとの artifact と中のファイル。出力に「版 <枝> <sha>」と「OK  <ID>」）
   carry_field: carry           # チケットと一緒に運ぶ物の頭の欄（親のチケットの直した版・共有の台帳など）
   # 次の 3 つは cut-review の前に、切る段の枝の写しで流す（空なら流さない）
   scope_cmd: ""                # チケットが運ぶ物（changes:・tests:・carry:）を仮の差分にして範囲を出す命令（{files}）。JSON {"affects": […], "ci_wide": […]} を出す。例 "python3 scripts/ci/ci_scope.py --files {files} --json"
@@ -109,3 +112,7 @@ vm:                            # CI の台：組ごとの Linux の VM（scripts
   account: ""                  # runner の登録に使う gh のアカウント（リポジトリの管理の権限）
   tools: {python: [], node: []}   # 像の道具の置き場に入れる版。例 {python: ["3.14"], node: ["22"]}
   warm: []                     # 本線の中身で流す温める命令（部品の置き場・venv）。例 ["pnpm install --frozen-lockfile"]
+pm:                            # PM の進め方を止めるフック（hooks/pm_guard.py）の数。書かなければこの値（ほかの数の上限は足さない・R-223）
+  agents_max: 50               # 同時の担当（R-194）
+  context_cap: 40              # PM の文脈の割合。超えたら新しい担当を起こさず HANDOFF の一番上を書き直して交代（R-222）
+  context_window: 1000000      # PM のモデルの文脈の窓
