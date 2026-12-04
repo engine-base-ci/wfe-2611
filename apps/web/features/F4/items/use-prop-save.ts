@@ -6,6 +6,8 @@
 //     欄が無いので、知らせにその番号の正本の文を出して元の値に戻す（K-1424・answer=7089daddfb52 の F1）。
 //     開始日の 422 E-VAL-028（期限より後）は欄の下にその番号の正本の文（口の details の字は使わない）
 //   K-1458：題名・種別・グループ・節目も同じ道具で送る。断りは呼び手が reject（items/prop-reject.ts の rejectOf）で振り分ける（渡さなければ上の振り分け）
+//   K-1501：グループを子・孫も一緒に移す組 { scope_id, with_children }。403 E-TKT-005（直せない子・孫がある）は reject より先に
+//     その番号の正本の文を知らせて元の値に戻す（rejectOf は 403 を全部 FORBIDDEN_TEXT にするため）
 import { useCallback, useRef, useState } from "react";
 import { errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
@@ -19,12 +21,14 @@ export type PropBody =
   | Pick<TicketUpdateInput, "title">
   | Pick<TicketUpdateInput, "kind_id">
   | Pick<TicketUpdateInput, "scope_id">
+  | Pick<TicketUpdateInput, "scope_id" | "with_children">
   | Pick<TicketUpdateInput, "milestone_id">;
 
 /** 欄が無いので知らせで出す優先度の断り */
 const PRIORITY_REFUSALS = new Set(["E-PAGE-001", "E-CONF-041", "E-CONF-042"]);
 const START_AFTER_DUE = "E-VAL-028";
 const DOWN = "E-PAGE-003";
+const CHILDREN_FORBIDDEN = "E-TKT-005";
 
 const textOf = (code: string): string => errorText(code).entry.message;
 
@@ -50,6 +54,8 @@ export function usePropSave(
       setBusy(true);
       try {
         const r = await call("updateTicket", { params: { id: ticketId }, body, screenId: "tickets" });
+        if (!r.ok && r.status === 403 && r.code === CHILDREN_FORBIDDEN)
+          return { kind: "toast", text: textOf(CHILDREN_FORBIDDEN), revert: true };
         if (!r.ok) return reject ? reject(r) : sortProp(body, r);
         await reload();
         return { kind: "ok" };

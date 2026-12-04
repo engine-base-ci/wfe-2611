@@ -4,6 +4,7 @@
 //   期限＝炎（F7.DueSlot の中）→ 日付の欄 → 過ぎた日数「N 日過ぎ」（[data-over]）／開始日＝F7.StartSlot（日付の欄・なくせる）。
 //   どれも頁と右の窓で同じ（layout で分けない）。担当者は F8.AssigneeSlot のまま（この葉は触らない・D-128.202・D-148.3）
 //   K-1458：種別・グループ・節目の行の値を選ぶ欄に（items/kind-group-fields.tsx・書ける人だけ欄・ほかは顔の字）
+//   K-1501：グループの欄に詳細の child_count（見える直接の子の数）を渡す（1 以上なら移し方の小窓を開く）
 import type { ReactNode } from "react";
 import * as F6 from "@/features/F6/detail-slots";
 import * as F7 from "@/features/F7/detail-slots";
@@ -79,6 +80,11 @@ export function StartPropValue({ slot, start }: { slot: SlotTicket; start: strin
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+/** 詳細の child_count（数でなければ 0） */
+const childCountOf = (slot: SlotTicket): number => {
+  const n = Number(slot.detail["child_count"] ?? 0);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+};
 /** 書けるか（getTicket の can.actual・app.ticket_writable と同じ） */
 const canWrite = (slot: SlotTicket): boolean => {
   const can = slot.detail["can"];
@@ -118,6 +124,7 @@ export function GroupPropValue({ slot }: { slot: SlotTicket }): ReactNode {
     <GroupField
       ticketId={slot.id}
       scopeId={str(ticketOf(slot)["scope_id"])}
+      childCount={childCountOf(slot)}
       canEdit={canWrite(slot)}
       reload={slot.reload}
     />

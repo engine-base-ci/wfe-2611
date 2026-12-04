@@ -6,6 +6,7 @@
 //     404（無い・消した節目）は知らせ「節目を選び直してください」で元に戻し、持っている一覧を捨てる（次に開くと読み直す）
 //   一覧の口が失敗したときは選び肢は今の値のまま（知らせは出さない）・次に開くと読み直す。
 //   送るのと断りの振り分けは use-prop-save.ts と prop-reject.ts。送っている間は欄が disabled。前と同じ値は送らない
+//   K-1501：グループは子（詳細の child_count）が 1 以上なら送らずに確かめの小窓（move-children-confirm.tsx）を開き、移し方を選んでから 1 回送る
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { KSelect, notify, type KOption } from "@/components/k";
@@ -13,6 +14,7 @@ import { Face, type Look } from "@/components/k/chip";
 import { call, type CallErr } from "@/lib/api/call";
 import { ONCE, SCOPES_KEY, readScopes } from "@/features/F4/create-ticket/ticket-shell";
 import { rejectOf } from "./prop-reject";
+import { MoveChildrenConfirm, type MoveMode } from "./move-children-confirm";
 import { usePropSave, type PropBody } from "./use-prop-save";
 
 /** 「節目なし」の選び肢の値（KSelect の値は字なので、null の代わり） */
@@ -101,6 +103,8 @@ interface PickProps extends Common {
   bodyOf: (v: string) => PropBody | null;
   reject: (r: CallErr) => ReturnType<typeof rejectOf>;
   onOpen?: () => void;
+  /** 送る前に止める（真を返すと送らない・K-1501 の小窓を開く） */
+  hold?: (v: string) => boolean;
 }
 
 /** 選ぶ欄 1 つ：選ぶと 1 回送り、断りは知らせを出す（値は詳細の答えのまま＝断れば元の値） */
@@ -109,7 +113,7 @@ function PickField(p: PickProps): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const pick = async (v: string | null) => {
     const body = v === null || v === p.value ? null : p.bodyOf(v);
-    if (busy || !body) return;
+    if (busy || !body || !v || p.hold?.(v)) return;
     setError(null);
     const r = await save(body);
     if (r.kind === "field") setError(r.text);
@@ -162,9 +166,34 @@ export function KindField({ kind, ...c }: Common & { kind: KindNow | null }): Re
 const groupLabel = (g: { name: string; ticket_prefix?: string | null }): string =>
   g.ticket_prefix ? `${g.name}（${g.ticket_prefix}）` : g.name;
 
+/** 移し方の小窓で 1 回送る：with は { scope_id, with_children: true }・only は { scope_id }。答えが来たら閉じ、断りは知らせ */
+function useMoveChildren(c: Common): {
+  target: string | null;
+  setTarget: (v: string | null) => void;
+  busy: boolean;
+  pick: (mode: MoveMode) => Promise<void>;
+} {
+  const { save, busy } = usePropSave(c.ticketId, c.reload, rejectScope);
+  const [target, setTarget] = useState<string | null>(null);
+  const pick = async (mode: MoveMode) => {
+    if (!target) return;
+    const body: PropBody = mode === "with" ? { scope_id: target, with_children: true } : { scope_id: target };
+    const r = await save(body);
+    if (r.kind === "busy") return;
+    setTarget(null);
+    if (r.kind !== "ok") notify(r.text, { type: "error" });
+  };
+  return { target, setTarget, busy, pick };
+}
+
 /** 属性「グループ」 */
-export function GroupField({ scopeId, ...c }: Common & { scopeId: string | null }): ReactNode {
+export function GroupField({
+  scopeId,
+  childCount,
+  ...c
+}: Common & { scopeId: string | null; childCount: number }): ReactNode {
   const shell = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes("tickets"), ...ONCE });
+  const move = useMoveChildren(c);
   const scopes = shell.data;
   const now = scopes?.rows.find((g) => g.id === scopeId) ?? null;
   if (!now) return null;
@@ -178,16 +207,33 @@ export function GroupField({ scopeId, ...c }: Common & { scopeId: string | null 
   const all = options.some((o) => o.value === now.id)
     ? options
     : [{ value: now.id, label: groupLabel(now), look: look(now), disabled: true }, ...options];
+  const hold =
+    childCount > 0
+      ? (v: string) => {
+          move.setTarget(v);
+          return true;
+        }
+      : undefined;
   return (
-    <PickField
-      {...c}
-      label="グループ"
-      name="prop-group"
-      options={all}
-      value={now.id}
-      bodyOf={(v) => ({ scope_id: v })}
-      reject={rejectScope}
-    />
+    <>
+      <PickField
+        {...c}
+        label="グループ"
+        name="prop-group"
+        options={all}
+        value={now.id}
+        bodyOf={(v) => ({ scope_id: v })}
+        reject={rejectScope}
+        hold={hold}
+      />
+      <MoveChildrenConfirm
+        open={move.target !== null}
+        count={childCount}
+        busy={move.busy}
+        onPick={(mode) => void move.pick(mode)}
+        onCancel={() => move.setTarget(null)}
+      />
+    </>
   );
 }
 
