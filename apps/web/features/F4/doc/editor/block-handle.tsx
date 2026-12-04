@@ -5,7 +5,7 @@
 //   ⋮⋮を押すとメニュー（上へ動かす・下へ動かす・複製する・本文に戻す・消す）。本文で Ctrl／⌘+/ でもカーソルの段のメニューを開く（マウスを使わない道）。
 //   メニューの各項目は 1 つの取引で、取引の前に戻しの段を閉じる（closeHistory）＝⌘Z 1 回でその項目 1 つだけが戻る。
 //   ＋と⋮⋮は Tab の順に入れない（本文の外の要素で、段ごとに Tab が増えるのを避ける）。読む形（DocView）には置かない（編集のときだけ）
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import { closeHistory } from "@tiptap/pm/history";
@@ -325,34 +325,34 @@ export function BlockHandle({ editor }: BlockHandleProps) {
   );
 }
 
-/** 狭い幅の⋮⋮：カーソルの在る一番上の段の左（本文の部品の箱の中の縦の位置）に置く */
+/** 狭い幅：カーソルの在る一番上の段に飾りの class（k-f4d-cur）を付ける。⋮⋮の縦の位置は CSS がその段に合わせる（文書には入らない） */
+const curKey = new PluginKey("kBlockCursor");
+function cursorPlugin(): Plugin {
+  return new Plugin({
+    key: curKey,
+    props: {
+      decorations: (state) => {
+        const top = topAt(state.doc, cursorIndex(state));
+        return top
+          ? DecorationSet.create(state.doc, [
+              Decoration.node(top.pos, top.pos + top.node.nodeSize, { class: "k-f4d-cur" }),
+            ])
+          : DecorationSet.empty;
+      },
+    },
+  });
+}
+
+/** 狭い幅の⋮⋮：カーソルの在る一番上の段の左に置く。
+ *  縦の位置は測った値を要素に書かず（JSX の style 属性も DOM の style も使わない・G67・G72 D8）、
+ *  段に付けた飾りの class を CSS の anchor で指して合わせる（editor.css） */
 function NarrowGrip({ editor, children }: { editor: Editor; children: ReactNode }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const [top, setTop] = useState<number | null>(null);
-  const place = useCallback(() => {
-    const el = ref.current;
-    const base = el?.offsetParent;
-    if (!el || !base || editor.isDestroyed) return;
-    const t = topAt(editor.state.doc, cursorIndex(editor.state));
-    const dom = t ? editor.view.nodeDOM(t.pos) : null;
-    if (!(dom instanceof Element)) {
-      setTop(null);
-      return;
-    }
-    setTop(dom.getBoundingClientRect().top - base.getBoundingClientRect().top);
-  }, [editor]);
-  useLayoutEffect(() => {
-    place();
-    editor.on("transaction", place);
-    window.addEventListener("resize", place);
+  useEffect(() => {
+    if (editor.isDestroyed) return;
+    editor.registerPlugin(cursorPlugin());
     return () => {
-      editor.off("transaction", place);
-      window.removeEventListener("resize", place);
+      if (!editor.isDestroyed) editor.unregisterPlugin(curKey);
     };
-  }, [editor, place]);
-  return (
-    <span ref={ref} className="k-f4d-handle-narrow" style={top == null ? { visibility: "hidden" } : { top }}>
-      {children}
-    </span>
-  );
+  }, [editor]);
+  return <span className="k-f4d-handle-narrow">{children}</span>;
 }

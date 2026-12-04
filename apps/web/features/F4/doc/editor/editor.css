@@ -182,7 +182,7 @@
 .k-f4d-pm > .k-f4d-hover {
   background: var(--k-select);
 }
-/* DragHandle の箱（置き方は DragHandle が書く）と、狭い幅の⋮⋮（カーソルの段の左・縦は部品が書く） */
+/* DragHandle の箱（置き方は DragHandle が書く）と、狭い幅の⋮⋮（カーソルの段の左・縦はその段に合わせる） */
 .k-f4d-handle {
   z-index: var(--k-c-notion-float-z);
 }
@@ -190,8 +190,14 @@
   position: static;
   opacity: 1;
 }
+/* 狭い幅：カーソルの在る段（飾りの class k-f4d-cur・block-handle.tsx）を⋮⋮の縦の位置の基準にする */
+.k-f4d-pm > .k-f4d-cur {
+  anchor-name: --f4d-cur-block;
+}
 .k-f4d-ed2 .k-f4d-handle-narrow {
   position: absolute;
+  position-anchor: --f4d-cur-block;
+  top: anchor(top);
   left: 0;
   opacity: 1;
   z-index: var(--k-c-notion-float-z);
