@@ -305,5 +305,5 @@
 
 /* K-1461 UI-007：小窓（.k-dialog）の中の浮く帯は小窓の幅（.k-dialog の max-width と同じ式）まで。部品の既定（100vw − 2·sm）のままだと幅 375 で小窓の右へはみ出て切れる */
 .k-dialog .k-f4d-ed2 .k-bubble {
-  max-width: calc(100vw - 2 * var(--k-s-lg));
+  max-width: var(--k-c-popup-layer-max-width);
 }
