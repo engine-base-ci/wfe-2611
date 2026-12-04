@@ -258,6 +258,17 @@
   margin-left: auto;
 }
 
+/* ---- 確認項目の区画（K-1454・左の列の本文の下・結果の場所の上）：見出し（h2「確認項目」）と中身の間は本文の箱の間 ---- */
+.k-detail-specs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-c-detail-body-gap);
+  min-width: 0;
+}
+.k-detail-specs > h2 {
+  margin: 0;
+}
+
 /* ---- 字のリンクの形（キャンバスでは 版と差分・子を足す・つながりを足す・目次・実行の記録をすべて見る は字のリンク） ---- */
 .k-detail-link,
 .k-detail-card .k-doc-tools .k-detail-versions,

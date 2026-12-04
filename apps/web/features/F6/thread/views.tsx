@@ -50,18 +50,23 @@ export function TalkTabs({
   count,
   me,
   onTab,
+  withAttr = true,
 }: {
   active: "attr" | "talk" | "ai";
   count?: number;
   me: string;
   /** タブを押したとき（無ければ見た目だけ） */
   onTab?: (tab: "attr" | "talk" | "ai") => void;
+  /** 「項目」のタブを出すか（既定 true＝前の段の下絵のまま。本物の詳細は属性を題名の下に置くので false・K-1454） */
+  withAttr?: boolean;
 }) {
   return (
     <nav aria-label="パネルのタブ" className="k-detail-tabs">
-      <button type="button" aria-current={active === "attr" ? "page" : undefined} onClick={() => onTab?.("attr")}>
-        項目
-      </button>
+      {withAttr ? (
+        <button type="button" aria-current={active === "attr" ? "page" : undefined} onClick={() => onTab?.("attr")}>
+          項目
+        </button>
+      ) : null}
       <button type="button" aria-current={active === "talk" ? "page" : undefined} onClick={() => onTab?.("talk")}>
         やり取り
         {count ? (
