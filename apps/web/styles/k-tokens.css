@@ -1204,6 +1204,8 @@
   --k-c-f9s-pill-lh: 1.8;
   --k-c-f9s-swatch-ring-border: 2px solid var(--k-primary);
   --k-c-f9s-swatch-ring-gap-width: 2px;
+  --k-c-hover-face-gap: 2px;
+  --k-c-hover-face-radius: var(--k-r-md);
   --k-c-notice-panel-width: 420px;
   --k-c-search-panel-width: 580px;
   --k-c-search-panel-top: 144px;

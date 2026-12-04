@@ -330,6 +330,10 @@
   },
   "component_exempt": [
     {
+      "part": "hover-face",
+      "reason": "値だけの部品（K-1413・R10）。表の行（.k-table・一覧の表の行と開いている行）の td と容器の端まで届く 1 行（つなぐ候補・お知らせ・探す結果・渡す相手・設定の項目）のホバーの規則が、内側の影（box-shadow）で面を離す間 var(--k-c-hover-face-gap) と 1 行の角丸 var(--k-c-hover-face-radius) を読む。D5 が比べる素の性質を持つ 1 つの規則が無いので比べる規則を持たない"
+    },
+    {
       "part": "f9s-swatch-ring",
       "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。選んだ色の見本の輪郭とその離しを、.k-f9s-swatch:has(input:checked) の outline・outline-offset が var(--k-c-f9s-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"
     },

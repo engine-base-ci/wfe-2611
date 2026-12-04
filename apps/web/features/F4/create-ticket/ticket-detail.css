@@ -162,6 +162,8 @@
   align-items: flex-start;
   gap: var(--k-c-detail-head-gap);
   padding: var(--k-c-detail-head-pad);
+  /* 上の段の札の行とボタンの面をくっつけない（R10・K-1413） */
+  margin-top: var(--k-c-hover-face-gap);
   background: transparent;
   border-bottom: 0;
 }
