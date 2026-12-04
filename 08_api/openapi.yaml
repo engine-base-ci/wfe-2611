@@ -7700,9 +7700,9 @@ components:
         dir: &id722
           type: string
         reason_required: &id723
-          type: string
+          type: boolean
         position: &id724
-          type: string
+          type: integer
         id:
           type: string
           format: uuid
@@ -7715,6 +7715,18 @@ components:
         updated_at:
           type: string
           format: date-time
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          nullable: true
       required:
       - id
       x-table: ticket_priorities
@@ -50827,12 +50839,6 @@ paths:
       security:
       - session: []
       parameters:
-      - name: scope_id
-        in: query
-        allowEmptyValue: true
-        schema:
-          type: string
-          format: uuid
       - name: cursor
         in: query
         allowEmptyValue: true
@@ -50851,7 +50857,20 @@ paths:
         allowEmptyValue: true
         schema:
           type: string
-          pattern: ^[a-z_][a-z0-9_]{0,62}$
+          enum:
+          - color_key
+          - created_at
+          - created_by
+          - deleted_at
+          - dir
+          - id
+          - key
+          - name
+          - position
+          - reason_required
+          - tenant_id
+          - updated_at
+          - updated_by
       responses:
         '200':
           description: 成功

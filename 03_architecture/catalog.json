@@ -6,10 +6,10 @@
  ],
  "counts": {
   "api": 335,
-  "api_built": 292,
+  "api_built": 293,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
-  "db": 161,
+  "db": 162,
   "ui": 20,
   "packages": 13,
   "errors": 512,
@@ -4804,7 +4804,7 @@
    "tables": [
     "ticket_priorities"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1422"
    ]
@@ -7189,6 +7189,16 @@
    ],
    "reads": [],
    "boundary": true
+  },
+  {
+   "table": "ticket_priorities",
+   "class": "skeleton",
+   "why": "第1フェーズの口が使う（08_api/endpoints.json・優先度のマスタ K-1422）",
+   "writes": [],
+   "reads": [
+    "F9"
+   ],
+   "boundary": false
   },
   {
    "table": "ticket_section_versions",

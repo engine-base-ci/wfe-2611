@@ -18395,9 +18395,7 @@
    "expected": "OK",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid",
    "source": [
-    "D-026.1",
-    "D-058.5",
-    "D-073.1"
+    "D-125.67"
    ]
   },
   {
@@ -18411,9 +18409,7 @@
    "expected": "NG（0 行）",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid",
    "source": [
-    "D-026.1",
-    "D-058.5",
-    "D-073.1"
+    "D-125.67"
    ]
   },
   {
@@ -18427,9 +18423,7 @@
    "expected": "NG（0 行）",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid",
    "source": [
-    "D-026.1",
-    "D-058.5",
-    "D-073.1"
+    "D-125.67"
    ]
   },
   {
@@ -18443,9 +18437,7 @@
    "expected": "NG（0 行・エラー）",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid",
    "source": [
-    "D-026.1",
-    "D-058.5",
-    "D-073.1"
+    "D-125.67"
    ]
   },
   {
@@ -18459,9 +18451,8 @@
    "expected": "OK",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND has_permission(current_setting('app.user_id', true)::uuid, 'ticket_priorities', NULL, 'edit')",
    "source": [
-    "D-073.1",
-    "D-073.2",
-    "D-073.3"
+    "D-125.66",
+    "D-128.97"
    ]
   },
   {
@@ -18475,9 +18466,8 @@
    "expected": "NG（403・副作用なし）",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND has_permission(current_setting('app.user_id', true)::uuid, 'ticket_priorities', NULL, 'edit')",
    "source": [
-    "D-073.1",
-    "D-073.2",
-    "D-073.3"
+    "D-125.66",
+    "D-128.97"
    ]
   },
   {
@@ -18491,9 +18481,8 @@
    "expected": "NG（0 行・副作用なし）",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND has_permission(current_setting('app.user_id', true)::uuid, 'ticket_priorities', NULL, 'edit')",
    "source": [
-    "D-073.1",
-    "D-073.2",
-    "D-073.3"
+    "D-125.66",
+    "D-128.97"
    ]
   },
   {
@@ -18507,9 +18496,8 @@
    "expected": "NG（エラー）",
    "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND has_permission(current_setting('app.user_id', true)::uuid, 'ticket_priorities', NULL, 'edit')",
    "source": [
-    "D-073.1",
-    "D-073.2",
-    "D-073.3"
+    "D-125.66",
+    "D-128.97"
    ]
   },
   {
@@ -18523,11 +18511,7 @@
    "expected": "OK",
    "predicate": "current_setting('app.role', true) = 'ops' AND EXISTS (SELECT 1 FROM support_access_grants g WHERE g.tenant_id = ticket_priorities.tenant_id AND g.expires_at > n",
    "source": [
-    "D-074.5",
-    "D-125.128",
-    "D-128.68",
-    "D-128.108",
-    "D-077.7"
+    "D-128.68"
    ]
   },
   {
@@ -18541,11 +18525,7 @@
    "expected": "NG（0 行）",
    "predicate": "current_setting('app.role', true) = 'ops' AND EXISTS (SELECT 1 FROM support_access_grants g WHERE g.tenant_id = ticket_priorities.tenant_id AND g.expires_at > n",
    "source": [
-    "D-074.5",
-    "D-125.128",
-    "D-128.68",
-    "D-128.108",
-    "D-077.7"
+    "D-128.68"
    ]
   },
   {
@@ -18559,11 +18539,7 @@
    "expected": "NG（顧客が許可した範囲・期限の中だけ OK）",
    "predicate": "current_setting('app.role', true) = 'ops' AND EXISTS (SELECT 1 FROM support_access_grants g WHERE g.tenant_id = ticket_priorities.tenant_id AND g.expires_at > n",
    "source": [
-    "D-074.5",
-    "D-125.128",
-    "D-128.68",
-    "D-128.108",
-    "D-077.7"
+    "D-128.68"
    ]
   },
   {
@@ -18577,11 +18553,7 @@
    "expected": "NG（0 行・エラー）",
    "predicate": "current_setting('app.role', true) = 'ops' AND EXISTS (SELECT 1 FROM support_access_grants g WHERE g.tenant_id = ticket_priorities.tenant_id AND g.expires_at > n",
    "source": [
-    "D-074.5",
-    "D-125.128",
-    "D-128.68",
-    "D-128.108",
-    "D-077.7"
+    "D-128.68"
    ]
   },
   {

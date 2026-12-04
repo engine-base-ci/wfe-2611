@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:0de31ef6d4004ce3
+// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:be8cf70f3c32dbc1
 export type ApiResponse<T> = { data: T; meta?: { cursor?: string; limit?: number; total?: number } };
 export type ApiError = { error: string; code?: string; message?: string; details?: Array<{ field: string; message: string }>; retry_after_sec?: number };
 
@@ -226,8 +226,8 @@ export type KindSections = { kind_id?: string; section_key?: string; label?: str
 export type KindSectionsInput = { kind_id?: string; section_key?: string; label?: string; mode?: string; position?: number; default_test_specs?: unknown | null };
 export type TicketStages = { key?: string | null; name?: string; color_key?: string; position?: number; is_fixed?: boolean; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; template_hash?: string | null; template_key?: string | null; updated_by?: string | null };
 export type TicketStagesInput = { key?: string | null; name?: string; color_key?: string; position?: number; is_fixed?: boolean };
-export type TicketPriorities = { key?: string; name?: string; color_key?: string; dir?: string; reason_required?: string; position?: string; id: string; tenant_id?: string; created_at?: string; updated_at?: string };
-export type TicketPrioritiesInput = { key?: string; name?: string; color_key?: string; dir?: string; reason_required?: string; position?: string };
+export type TicketPriorities = { key?: string; name?: string; color_key?: string; dir?: string; reason_required?: boolean; position?: number; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; updated_by?: string | null };
+export type TicketPrioritiesInput = { key?: string; name?: string; color_key?: string; dir?: string; reason_required?: boolean; position?: number };
 export type TicketMilestones = { name?: string; due_on?: string; description?: string; position?: string; id: string; tenant_id?: string; created_at?: string; updated_at?: string };
 export type TicketMilestonesInput = { name?: string; due_on?: string; description?: string; position?: string };
 export type ClassAxes = { key?: string; name?: string; is_builtin?: boolean; position?: number; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; updated_by?: string | null };
