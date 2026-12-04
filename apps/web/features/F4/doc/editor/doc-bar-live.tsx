@@ -32,7 +32,6 @@ import { useTextColor } from "./bar/use-text-color";
 import { useUndoRedo, type UndoRedoAction } from "./bar/use-undo-redo";
 
 const WHY = "まだ使えません";
-const BTN = "k-bubble-btn";
 const MARKS: Record<string, MarkType> = {
   太字: "bold",
   斜体: "italic",
@@ -124,7 +123,7 @@ function ToolButton({
   return (
     <button
       type="button"
-      className={tool.name === COLOR_TOOL.text ? `${BTN} k-bubble-color` : BTN}
+      className={tool.name === COLOR_TOOL.text ? "k-bubble-btn k-bubble-color" : "k-bubble-btn"}
       aria-label={tool.name}
       title={off && !onAct ? WHY : tool.name}
       tabIndex={tool.name === stop ? 0 : -1}
@@ -178,7 +177,7 @@ function AlignTool({ tool, stop, onFocusTool, editor }: ToolProps & { editor: Ed
   return (
     <BarMenu
       label={tool.name}
-      className={BTN}
+      className="k-bubble-btn"
       items={items}
       disabled={ALIGN_ITEMS.every(({ align }) => !canSetTextAlign(editor, align))}
       tabIndex={tool.name === stop ? 0 : -1}
@@ -201,7 +200,7 @@ function TableTool({ tool, stop, onFocusTool, editor }: ToolProps & { editor: Ed
   return (
     <TableMenu
       label={tool.name}
-      className={BTN}
+      className="k-bubble-btn"
       editor={editor}
       tabIndex={tool.name === stop ? 0 : -1}
       onFocusTool={() => onFocusTool(tool.name)}
