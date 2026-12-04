@@ -427,6 +427,10 @@
 }
 
 /* ---- 詳細の頁の 2 列（広い画面・今の詳細と同じ幅で切り替え）：左の列は本文の列、右は今の右のパネル ---- */
+/* 2 列の器の印（.k-detail と同じ要素・並べ方は .k-detail の flex のまま） */
+.k-nsplit {
+  display: flex;
+}
 .k-nsplit-main {
   flex: 1 1 0;
   min-width: 0;
@@ -434,6 +438,13 @@
 
 /* ---- 詳細の読み込み中（notion-skeleton.tsx・K-1482）：読み終えた形と同じ箱に棒を置き、題名と属性の上端を動かさない ---- */
 /* 上の行は読み終えた形の「番号をコピー」（行の印のボタン）と同じ高さ */
+/* 棒のチケット 1 枚と属性の並びの印（試験の的）。箱は .k-nticket・.k-props のまま（同じ値を置くだけ） */
+.k-skel-ticket {
+  box-sizing: border-box;
+}
+.k-skel-props {
+  display: flex;
+}
 .k-skel-top {
   min-height: var(--k-c-dialog-close-height);
 }
