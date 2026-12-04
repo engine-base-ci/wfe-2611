@@ -201,4 +201,47 @@ describe("DB の関数 app.ticket_create", () => {
       b.release();
     }
   });
+
+  it("K1488-DB-003 消すのが先で作るのが重なる：消す取引が会社の段を消した（data・未確定）間に作る関数を投げると、作る側は段の行で待ち、消す取引の確定の後に {ok:false, status:404, code:'STAGE_GONE'} を返す。作る取引を確定してもチケットは増えない（消した段にチケットができない）", async () => {
+    const w = await fresh();
+    const mine = await addStage(w, "見積り中");
+    const base = await body(w, { stage_id: mine });
+    const setCtx =
+      "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.role', $3, true)";
+    const before = await count(w);
+    const a = await s.f.pool.connect();
+    const b = await s.f.pool.connect();
+    try {
+      await b.query("begin");
+      await b.query(setCtx, [w.tenantId, w.admin.id, "admin"]);
+      const del = (await b.query<{ v: Json }>("select app.ticket_stage_delete($1) as v", [mine])).rows[0]!.v;
+      expect(del).toMatchObject({ data: { id: mine } });
+      const pid = (await a.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      await a.query("begin");
+      await a.query(setCtx, [w.tenantId, w.member.id, "member"]);
+      const pending = a.query<{ v: Json }>("select app.ticket_create($1::jsonb) as v", [JSON.stringify(base)]);
+      // 作る側が段の行の錠で待っているのを見てから消す取引を確定する（待たずに確定すると順が試せない）
+      let waiting = false;
+      for (let i = 0; i < 100 && !waiting; i += 1) {
+        const r = await s.f.pool.query<{ w: string | null }>(
+          "select wait_event_type as w from pg_stat_activity where pid = $1",
+          [pid],
+        );
+        waiting = r.rows[0]?.w === "Lock";
+        if (!waiting) await new Promise((res) => setTimeout(res, 50));
+      }
+      expect(waiting).toBe(true);
+      await b.query("commit");
+      const made = (await pending).rows[0]!.v;
+      expect([made["ok"], made["status"], made["code"]]).toEqual([false, 404, "STAGE_GONE"]);
+      await a.query("commit");
+      expect(await count(w)).toBe(before);
+      expect(await s.n("select count(*) as n from tickets where stage_id = $1", [mine])).toBe(0);
+    } finally {
+      await a.query("rollback").catch(() => undefined);
+      await b.query("rollback").catch(() => undefined);
+      a.release();
+      b.release();
+    }
+  });
 });
