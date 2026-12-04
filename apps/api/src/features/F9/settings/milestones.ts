@@ -3,27 +3,17 @@
 //   数は行の守りの外で会社の全部を数える security definer の app.ticket_milestone_counts()）。edit を持たない人の ticket_count は null。
 //   cursor・limit・sort は形だけ受けて動きを変えない（全部で 200 まで＝K-1491 の上限）。ログに節目の名前を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
+import type { TicketMilestoneSetting as MilestoneSettingContract } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 
-/** 答えの 1 行（鍵ちょうど 6）。due_on は YYYY-MM-DD の字・description は字か null・ticket_count は edit の人にだけ数 */
-export interface TicketMilestoneSetting {
-  id: string;
-  name: string;
-  due_on: string;
-  description: string | null;
-  position: number;
-  ticket_count: number | null;
-}
+/** 答えの 1 行（鍵ちょうど 6）。形は契約の生成型 TicketMilestoneSetting を 1 か所の正本にし、web の形（milestones-shape.ts）も同じ型を使う。
+ *  due_on は YYYY-MM-DD の字・description は字か null・ticket_count は edit の人にだけ数 */
+export type TicketMilestoneSetting = Required<MilestoneSettingContract>;
 
-export interface MilestoneRow {
-  id: string;
-  name: string;
-  due_on: string;
-  description: string | null;
-  position: number;
-}
+/** 表の 1 行（答えの形から、行に無い ticket_count を除いた 5 鍵） */
+export type MilestoneRow = Omit<TicketMilestoneSetting, "ticket_count">;
 
 /** 行 → 答えの形。counts が null（edit を持たない人）なら数は null、在れば無い節目は 0 */
 export const toMilestoneSetting = (
