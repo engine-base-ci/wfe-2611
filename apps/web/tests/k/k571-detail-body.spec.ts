@@ -251,8 +251,10 @@ test("K571-UI-010 項目の並び：題名の下の属性の並び（region「�
 }) => {
   await mockDetail(page);
   await openDetail(page);
-  const names = (await page.locator("section.k-props .k-prop-row .k-prop-name").allInnerTexts()).map((x) => x.trim());
-  expect(names).toEqual([
+  // グループの行は外枠の口の答えの後に出る（題名より遅れ得る）ので、1 回読みでなく揃うまで待つ
+  const names = async (): Promise<string[]> =>
+    (await page.locator("section.k-props .k-prop-row .k-prop-name").allInnerTexts()).map((x) => x.trim());
+  await expect.poll(names).toEqual([
     "状態",
     "担当者",
     "承認する人",
