@@ -1,4 +1,4 @@
-// K-1499「子のあるチケットをほかのグループへ移すとき、確かめの小窓で移し方を選ぶ」の画面の試験（実 Chrome・実装より先に積む）。
+// K-1501「子のあるチケットをほかのグループへ移すとき、確かめの小窓で移し方を選ぶ」の画面の試験（実 Chrome・実装より先に積む）。口と DB（updateTicket の子も一緒に移す欄・E-TKT-005）は K-1499。
 //   決める人の答え（answer=2914417f515d・answer=391710f74fb2・D-128.214）：子のあるチケットの属性「グループ」でほかのグループを選ぶと小窓を出す。
 //     題「子のチケットが N 件あります。どう移しますか？」（N は詳細の child_count）・選べるもの「子も一緒に移す」「このチケットだけ移す」「やめる」。子が無ければ小窓を出さずに移す。
 //   小窓は共通の Confirm（components/k/dialog.tsx・tone primary・主ボタン「移す」）に、共通の RadioGroup（components/k/choice.tsx・見出し「移し方」・初めはどれも選ばない）を入れる。
@@ -20,7 +20,7 @@ async function pickKr(page: Page): Promise<void> {
   await page.getByRole("option", { name: "経理（KR）", exact: true }).click();
 }
 
-test("K1499-UI-001 子 2 件のチケットで経理を選ぶ：小窓「子のチケットが 2 件あります。どう移しますか？」が開き、見出し「移し方」の 2 つの丸はどちらも選ばれていない・「移す」は押せない・焦点は「やめる」・口は呼ばない", async ({
+test("K1501-UI-001 子 2 件のチケットで経理を選ぶ：小窓「子のチケットが 2 件あります。どう移しますか？」が開き、見出し「移し方」の 2 つの丸はどちらも選ばれていない・「移す」は押せない・焦点は「やめる」・口は呼ばない", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
@@ -36,7 +36,7 @@ test("K1499-UI-001 子 2 件のチケットで経理を選ぶ：小窓「子の�
   expect(m.patches).toEqual([]);
 });
 
-test("K1499-UI-002 「子も一緒に移す」→「移す」：{ scope_id, with_children: true } を 1 回送り、小窓が閉じ、詳細を読み直して値は「経理（KR）」", async ({
+test("K1501-UI-002 「子も一緒に移す」→「移す」：{ scope_id, with_children: true } を 1 回送り、小窓が閉じ、詳細を読み直して値は「経理（KR）」", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
@@ -50,7 +50,7 @@ test("K1499-UI-002 「子も一緒に移す」→「移す」：{ scope_id, with
   await expect(combo(page)).toContainText("経理（KR）");
 });
 
-test("K1499-UI-003 「このチケットだけ移す」→「移す」：{ scope_id } だけを 1 回送る（with_children の鍵は付けない）・値は「経理（KR）」", async ({
+test("K1501-UI-003 「このチケットだけ移す」→「移す」：{ scope_id } だけを 1 回送る（with_children の鍵は付けない）・値は「経理（KR）」", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
@@ -62,7 +62,7 @@ test("K1499-UI-003 「このチケットだけ移す」→「移す」：{ scope
   await expect(combo(page)).toContainText("経理（KR）");
 });
 
-test("K1499-UI-004 「やめる」と Esc：どちらも口は呼ばず、小窓が閉じて値は「営業（EG）」のまま・焦点はグループの欄に戻る。開き直すとどちらも選ばれていない形から始まる", async ({
+test("K1501-UI-004 「やめる」と Esc：どちらも口は呼ばず、小窓が閉じて値は「営業（EG）」のまま・焦点はグループの欄に戻る。開き直すとどちらも選ばれていない形から始まる", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
@@ -89,7 +89,7 @@ test("K1499-UI-004 「やめる」と Esc：どちらも口は呼ばず、小窓
   await expect.poll(() => m.patches).toEqual([{ scope_id: SCOPE_KR }]);
 });
 
-test("K1499-UI-005 子が無いチケット（child_count 0）：小窓を出さずに { scope_id } を 1 回送る", async ({ page }) => {
+test("K1501-UI-005 子が無いチケット（child_count 0）：小窓を出さずに { scope_id } を 1 回送る", async ({ page }) => {
   const m = await mockNotion(page, { detail: { child_count: 0 } });
   await openNotion(page, 1440);
   await pickKr(page);
@@ -97,7 +97,7 @@ test("K1499-UI-005 子が無いチケット（child_count 0）：小窓を出さ
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("K1499-UI-006 断り（403 E-TKT-005・409 E-HND-004）：どちらも小窓が閉じ、知らせに正本の文・値は「営業（EG）」に戻る", async ({
+test("K1501-UI-006 断り（403 E-TKT-005・409 E-HND-004）：どちらも小窓が閉じ、知らせに正本の文・値は「営業（EG）」に戻る", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
@@ -141,7 +141,7 @@ test("K1499-UI-006 断り（403 E-TKT-005・409 E-HND-004）：どちらも小�
     ]);
 });
 
-test("K1499-UI-007 答えを待つ間：「移す」を押した後は「移す」も「やめる」も押せず、Esc でも閉じない・口は 1 回。答えが来ると閉じる", async ({
+test("K1501-UI-007 答えを待つ間：「移す」を押した後は「移す」も「やめる」も押せず、Esc でも閉じない・口は 1 回。答えが来ると閉じる", async ({
   page,
 }) => {
   const m = await mockNotion(page, { detail: { child_count: 2 } });
@@ -160,7 +160,7 @@ test("K1499-UI-007 答えを待つ間：「移す」を押した後は「移す�
   await expect.poll(() => m.patches).toEqual([{ scope_id: SCOPE_KR, with_children: true }]);
 });
 
-test("K1499-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）・頁の横溢れ 0・丸の行（sm）の高さは字 × 行の高さ（19.2px）以上で 2 つが重ならない・2 つのボタンの高さは 24px 以上", async ({
+test("K1501-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）・頁の横溢れ 0・丸の行（sm）の高さは字 × 行の高さ（19.2px）以上で 2 つが重ならない・2 つのボタンの高さは 24px 以上", async ({
   page,
 }) => {
   await mockNotion(page, { detail: { child_count: 2 } });
@@ -180,7 +180,7 @@ test("K1499-UI-008 幅 375：小窓は画面の中（左右の端が 0〜375）�
 });
 
 for (const w of [375, 768, 1440]) {
-  test(`K1499-UI-010 幅 ${w} で小窓を開く：document.documentElement.scrollWidth - clientWidth が 0（頁の横溢れ 0）・小窓の右の端が幅の中`, async ({
+  test(`K1501-UI-010 幅 ${w} で小窓を開く：document.documentElement.scrollWidth - clientWidth が 0（頁の横溢れ 0）・小窓の右の端が幅の中`, async ({
     page,
   }) => {
     await mockNotion(page, { detail: { child_count: 2 } });
@@ -196,7 +196,7 @@ for (const w of [375, 768, 1440]) {
   });
 }
 
-test("K1499-UI-009 人が確かめる：小窓の見た目（題・2 つの丸の字の並び・「やめる」「移す」の置き場）が答えの字どおりで、前からの Confirm の小窓と同じ形。ここでは題の字と丸の字の並びだけを見る", async ({
+test("K1501-UI-009 人が確かめる：小窓の見た目（題・2 つの丸の字の並び・「やめる」「移す」の置き場）が答えの字どおりで、前からの Confirm の小窓と同じ形。ここでは題の字と丸の字の並びだけを見る", async ({
   page,
 }) => {
   await mockNotion(page, { detail: { child_count: 2 } });

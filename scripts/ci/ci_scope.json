@@ -1972,7 +1972,6 @@
    "paths": [
     "apps/web/features/F4/create-ticket/",
     "apps/web/features/F4/parent/create-slot.tsx",
-    "apps/web/features/F4/due/create-slot.tsx",
     "apps/web/features/F4/links/create-slot.tsx"
    ],
    "tests": [
@@ -7602,16 +7601,24 @@
     "apps/web/features/F9/settings/priorities-shape.ts",
     "apps/web/features/F9/settings/use-grip-order.ts",
     "apps/web/features/F9/settings/stages-container.tsx",
-    "apps/web/features/F9/settings/stages-shape.ts"
+    "apps/web/features/F9/settings/stages-shape.ts",
+    "apps/web/features/F9/settings/tab-panels.tsx",
+    "apps/web/features/F9/settings/settings-tabs.ts",
+    "apps/web/features/F9/settings/views.tsx",
+    "apps/web/features/F9/settings/settings.css"
    ],
    "tests": [
     "apps/web/tests/k/k1426-settings-priorities.spec.ts",
     "apps/web/tests/k/k708-settings-stages.spec.ts",
-    "apps/web/test/k708-settings-stages-shape.test.ts"
+    "apps/web/test/k708-settings-stages-shape.test.ts",
+    "apps/web/tests/k/k672-f9-parts-3.spec.ts"
    ]
   },
   {
    "paths": [
+    "apps/web/app/(dev)/dev/f4-items/page.tsx",
+    "apps/web/features/F4/create-ticket/ticket-detail.tsx",
+    "apps/web/features/F4/create-ticket/tickets-page.tsx",
     "apps/web/features/F4/items/items-table.tsx",
     "apps/web/features/F4/items/field-values.ts",
     "apps/web/features/F4/create-ticket/create-ticket.tsx",
@@ -7624,7 +7631,12 @@
     "apps/web/tests/k/k1427-priority-pick.spec.ts",
     "apps/web/tests/k/k569-items.spec.ts",
     "apps/web/tests/k/k442-create-body.spec.ts",
-    "apps/web/tests/k/k226-ticket-detail.spec.ts"
+    "apps/web/tests/k/k446-duplicate.spec.ts",
+    "apps/web/tests/features/F4/create-ticket.spec.ts",
+    "apps/web/tests/k/k226-ticket-detail.spec.ts",
+    "apps/web/tests/k/k1153-item-edit.spec.ts",
+    "apps/web/tests/k/k571-detail-body.spec.ts",
+    "apps/web/tests/k/k235-first-load.spec.ts"
    ]
   },
   {
@@ -7635,7 +7647,8 @@
    "tests": [
     "apps/web/tests/k/k1428-members-role.spec.ts",
     "apps/web/tests/k/k818-members-list.spec.ts",
-    "apps/web/tests/k/k801-stage11-mock.spec.ts"
+    "apps/web/tests/k/k801-stage11-mock.spec.ts",
+    "apps/web/tests/skeleton/k845-invite-role-suspend-remove.spec.ts"
    ]
   },
   {
@@ -7694,7 +7707,8 @@
   {
    "paths": [
     "apps/web/features/F4/create-ticket/notify-picker.tsx",
-    "apps/web/features/F4/create-ticket/create-ticket.css"
+    "apps/web/features/F4/create-ticket/create-ticket.css",
+    "apps/web/features/F4/doc/notion/notion-parts.tsx"
    ],
    "tests": [
     "apps/web/tests/k/k1437-notify-people.spec.ts",
@@ -7718,7 +7732,10 @@
     "apps/web/components/k/shell.tsx",
     "apps/web/features/F4/ticket-list/list-table.tsx",
     "apps/web/features/F4/create-ticket/ticket-shell.tsx",
-    "apps/web/components/k/tone.ts"
+    "apps/web/components/k/tone.ts",
+    "apps/web/app/(dev)/dev/mock/f4/frame.tsx",
+    "apps/web/app/(dev)/dev/mock/f9/frame.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/frame.tsx"
    ],
    "tests": [
     "apps/web/tests/k/k1438-person-tone.spec.ts"
@@ -7732,7 +7749,21 @@
     "apps/web/features/F4/ticket-list/ticket-list.css",
     "apps/web/features/F4/create-ticket/detail-head.tsx",
     "apps/web/features/F4/create-ticket/ticket-detail.css",
-    "apps/web/components/k/tone.ts"
+    "apps/web/components/k/tone.ts",
+    "apps/web/features/F7/overview/overview-data.ts",
+    "apps/web/features/F7/overview/mine-parts.tsx",
+    "apps/web/features/F7/due/mine-chips-slot.tsx",
+    "apps/web/features/F6/progress/views.tsx",
+    "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
+    "apps/web/features/F7/gantt/gantt-view.tsx",
+    "apps/web/features/F7/gantt/gantt-chart.tsx",
+    "apps/web/features/F7/gantt/gantt-bar.tsx",
+    "apps/web/features/F7/gantt/gantt-inner.tsx",
+    "apps/web/features/F11/share/frame.tsx",
+    "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
+    "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
+    "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx"
    ],
    "tests": [
     "apps/web/tests/k/k1439-stage-kind-tone.spec.ts"
@@ -7831,7 +7862,9 @@
    ],
    "tests": [
     "apps/web/tests/k/k1447-calendar-band.spec.ts",
-    "apps/web/tests/k/k481-calendar.spec.ts"
+    "apps/web/tests/k/k481-calendar.spec.ts",
+    "apps/web/tests/k/k1406-pages-loading.spec.ts",
+    "apps/web/tests/k/k1404-page-frame-loading.spec.ts"
    ]
   },
   {
@@ -7843,7 +7876,8 @@
    ],
    "tests": [
     "apps/web/tests/k/k1448-gantt-band.spec.ts",
-    "apps/web/tests/k/k482-gantt.spec.ts"
+    "apps/web/tests/k/k482-gantt.spec.ts",
+    "apps/web/tests/k/k1406-pages-loading.spec.ts"
    ]
   },
   {
@@ -7920,7 +7954,8 @@
     "apps/web/features/F6/thread/panel.tsx"
    ],
    "tests": [
-    "apps/web/tests/k/k1454-notion-detail.spec.ts"
+    "apps/web/tests/k/k1454-notion-detail.spec.ts",
+    "apps/web/tests/k/k730-stage6-mock.spec.ts"
    ]
   },
   {
@@ -7931,6 +7966,14 @@
     "apps/web/tests/k/k571-detail-body.spec.ts",
     "apps/web/tests/k/k380-detail-slots.spec.ts",
     "apps/web/tests/k/k599-f7-slots.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F5/room/room.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1454-notion-detail.spec.ts"
    ]
   },
   {
@@ -7979,10 +8022,20 @@
     "apps/web/features/F4/doc/notion/notion-parts.tsx",
     "apps/web/features/F4/create-ticket/title-edit.tsx",
     "apps/web/features/F4/create-ticket/detail-props.tsx",
-    "apps/web/features/F4/items/kind-group-fields.tsx"
+    "apps/web/features/F4/items/kind-group-fields.tsx",
+    "apps/web/features/F4/items/prop-reject.ts",
+    "apps/web/features/F4/items/use-prop-save.ts"
    ],
    "tests": [
     "apps/web/tests/k/k1458-title-kind-group.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/detail-more/views.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k590-delete-restore.spec.ts"
    ]
   },
   {
@@ -8139,7 +8192,8 @@
     "packages/db/migrations/20261202125000_ticket_create_stage.sql"
    ],
    "tests": [
-    "apps/api/test/features/F4/create-stage.test.ts"
+    "apps/api/test/features/F4/create-stage.test.ts",
+    "apps/api/test/features/F4/ticket-duplicate-children.test.ts"
    ]
   },
   {
@@ -8186,11 +8240,16 @@
     "apps/web/features/F9/settings/milestones-container.tsx",
     "apps/web/features/F9/settings/use-milestones.ts",
     "apps/web/features/F9/settings/milestones-shape.ts",
-    "apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx"
+    "apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx",
+    "apps/web/features/F9/settings/settings-tabs.ts",
+    "apps/web/features/F9/settings/views.tsx",
+    "apps/web/features/F9/settings/tab-panels.tsx"
    ],
    "tests": [
     "apps/web/tests/k/k1493-settings-milestones.spec.ts",
-    "apps/web/test/k1493-milestones-shape.test.ts"
+    "apps/web/test/k1493-milestones-shape.test.ts",
+    "apps/web/tests/k/k672-f9-parts-3.spec.ts",
+    "apps/web/tests/k/k1426-settings-priorities.spec.ts"
    ]
   },
   {
@@ -8275,10 +8334,10 @@
     "apps/web/features/F4/items/kind-group-fields.tsx",
     "apps/web/features/F4/items/move-children-confirm.tsx",
     "apps/web/features/F4/create-ticket/detail-props.tsx",
-    "apps/web/features/F4/create-ticket/use-prop-save.ts"
+    "apps/web/features/F4/items/use-prop-save.ts"
    ],
    "tests": [
-    "apps/web/tests/k/k1499-move-children.spec.ts"
+    "apps/web/tests/k/k1501-move-children.spec.ts"
    ]
   }
  ],
@@ -8779,7 +8838,7 @@
   "apps/web/test/k1402-shell-view.test.ts": "ワークスペースの切り替えの成功の道で外枠の表示の値を消すかを features/F10/account/me-menu.tsx と features/F10/account/use-leave.ts の字で確かめる・K-1402",
   "apps/web/tests/k/k1403-detail-loading.spec.ts": "頁の道の読み込み（app/(work)/tickets/[id]/loading.tsx）が DetailSkeleton を返すことと、features/F4/create-ticket/detail-skeleton.tsx が ./ticket-detail.css を読むことを字で確かめる・K-1403",
   "apps/web/test/k1407-fold-for-search.test.ts": "サーバーの app.search_norm の最後の定義を packages/db/migrations の *.sql から読み、foldForSearch と同じ規則かを字で確かめる・K-1407",
-  "apps/web/tests/k/k1408-fold-search.spec.ts": "画面の中で名前を絞る 5 つのファイル（features/F4/create-ticket/notify-picker.tsx・features/F6/thread/mention.ts・features/F8/handover/views.tsx・features/F10/members/use-group-add.ts・components/ai/mention-pick.ts）と components/ai/composer.tsx（mentionCandidates を呼ぶ）が lib/fold-for-search の matchesSearch を使い、自前のそろえを持たないかを字で確かめる・K-1408",
+  "apps/web/tests/k/k1408-fold-search.spec.ts": "画面の中で名前を絞る 5 つのファイル（features/F4/create-ticket/notify-picker.tsx・features/F6/thread/mention.ts・features/F8/handover/views.tsx・features/F10/members/use-group-add.ts・components/ai/mention-pick.ts）と components/ai/composer.tsx（mentionCandidates を呼ぶ）と選ぶ欄 components/k/kselect.tsx が lib/fold-for-search の matchesSearch を使い、自前のそろえを持たないかを字で確かめる・K-1408",
   "apps/web/test/k1409-ops-view.test.ts": "試験ごとに作り物の置き場（window.localStorage）を入れ替えてから lib/shell-view・lib/ops-shell-api・lib/api/client を動的 import で読む（ファイルは読まない）・K-1409",
   "apps/web/tests/k/k1410-peek-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-detail/mocks.tsx の状態の並びと、部品 features/F4/ticket-peek・features/F7/overview/pick-group の .tsx・.css を読む（K-1410）",
   "apps/web/test/k1413-hover-face.test.ts": "apps/web の全部の .css を git ls-files で読み、面を塗る :hover の規則の形（hover-face の間と角丸）を見る（K-1413）",
@@ -8788,7 +8847,7 @@
   "apps/web/tests/k/k1435-kselect.spec.ts": "部品 components/k の kselect.tsx・kselect.css・index.ts と、正本 04_design/DESIGN-kaname.md の components の名前を読む（K-1435）",
   "apps/web/tests/k/k1436-date-field.spec.ts": "部品 components/k/date-field.tsx・date-field.css を読み、口を呼ばないこと・正本の datefield-* の名前を使うことを確かめる（K-1436）",
   "apps/web/tests/k/k1438-person-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx を読み、人の色の別の決めが tone.ts の外に無いかと、personTone を読む所・外枠に member.id を渡す所を確かめる（K-1438）",
-  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表が tone.ts の外に無いかと、stageTone・kindTone を読む所を確かめる（K-1439）",
+  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表と表を直に引く所が tone.ts の外に無いかと、stageTone(名前, 鍵)・kindTone を読む所（一覧・詳細・カレンダー・概要・スマホの行・F6 の段の札・ガント・F11 share/frame.tsx の段の札）と、種別の札を字の値 data-tone で塗る所が無く下絵 6 か所が kindTone で塗るかを確かめる（K-1439）",
   "apps/web/test/k1440-write-focus.test.ts": "apps/web の全部の .css と .tsx を git ls-files で読み、書く欄の焦点の規則が縁・輪・影に色を付けないかを見る（K-1440）",
   "apps/web/tests/k/k1441-select.spec.ts": "部品 components/k/select.tsx と、apps/web の components・features・app の .tsx（<Select …> の呼び手の props の名前）を読む（K-1441）",
   "apps/web/tests/k/k1442-create-selects.spec.ts": "作る面のコード features/F4/create-ticket/create-ticket.tsx と features/F4/items/items-table.tsx を読み、前の Select が残っていないことを確かめる（K-1442）",
