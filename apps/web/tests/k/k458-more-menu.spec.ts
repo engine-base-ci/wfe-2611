@@ -91,7 +91,7 @@ test("K458-UI-002 対象の状態：使えるのは「複製する」「版と�
     await expect(it, String(re)).toHaveAttribute("aria-disabled", "true");
     expect(await opacityOf(it), `${re} の薄さ`).toBeCloseTo(0.55, 3);
   }
-  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(5);
+  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(INERT.length); // K-1458 で押せない物は 3 つ（INERT と同じ数）
   await expect(menu(page)).not.toContainText("⌘");
   await expect(menu(page)).not.toContainText("準備中");
 });

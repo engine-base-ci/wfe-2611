@@ -225,25 +225,59 @@ export const CREATE_PAIRS: FidelityPair[] = [
     app: 'section.k-props .k-prop-row:is([data-prop="group"], [data-prop="kind"]) .k-kselect-trigger .k-face',
     props: ["height", "font-size", "color", "background-color"],
   },
-  pair("kselect-faces", ".k-f4d-page .k-kselect-trigger .k-face:not(:has(.lucide-flag))", [
-    "height",
-    "font-size",
-    "texts",
-  ]),
+  // 下絵はグループ・種別が題名の上の種別の段、本番（K-1460）は属性の並びの 状態→担当者→優先度→種別→…→グループ の順で、字の一覧の並びが替わる。
+  //   グループの顔は上の kselect-face が比べるので、ここは両側ともグループの顔を除いた並び（担当者・優先度）を比べる
+  {
+    name: "kselect-faces",
+    role: "kselect-faces",
+    canvas: ".k-f4d-page .k-kselect-trigger .k-face:not(:has(.lucide-flag)):not(.k-f4d-kind-row *)",
+    app: '.k-f4d-page .k-kselect-trigger .k-face:not(:has(.lucide-flag)):not(.k-prop-row[data-prop="group"] *)',
+    props: ["height", "font-size", "texts"],
+  },
   pair("kselect-person", ".k-f4d-page .k-kselect-trigger .k-face:has(.k-person-avatar)", [
     "height",
     "font-size",
     "color",
     "texts",
   ]),
-  pair("kselect-chip", ".k-f4d-page .k-kselect-trigger .k-chip", [
-    "height",
-    "font-size",
-    "color",
-    "background-color",
-    "texts",
-  ]),
-  pair("kselect-err", ".k-f4d-page .k-kselect[data-invalid] .k-err", [...TEXT, "texts"]),
+  // 色の札は欄ごとに比べる（最初の 1 つの値を比べるので、並びが違うと種別の札と状態の札を比べてしまう・K-1460 の並び）。
+  //   種別：下絵は種別の段の中・本番は data-prop="kind" の行。状態：下絵は種別の段の外・本番は data-prop="stage" の行
+  {
+    name: "kselect-chip-kind",
+    role: "kselect-chip-kind",
+    canvas: ".k-f4d-kind-row .k-kselect-trigger .k-chip",
+    app: 'section.k-props .k-prop-row[data-prop="kind"] .k-kselect-trigger .k-chip',
+    props: ["height", "font-size", "color", "background-color", "texts"],
+  },
+  {
+    name: "kselect-chip-stage",
+    role: "kselect-chip-stage",
+    canvas: ".k-f4d-page .k-kselect-trigger .k-chip:not(.k-f4d-kind-row *)",
+    app: 'section.k-props .k-prop-row[data-prop="stage"] .k-kselect-trigger .k-chip',
+    props: ["height", "font-size", "color", "background-color", "texts"],
+  },
+  // 誤りの字も欄ごとに比べる（並びが下絵 グループ→種別→担当者・本番 担当者→種別→グループ と違う）。下絵の種別の段は 1 つ目がグループ・2 つ目が種別
+  {
+    name: "kselect-err-group",
+    role: "kselect-err-group",
+    canvas: ".k-f4d-kind-row > .k-f4d-kind:nth-child(1) .k-kselect[data-invalid] .k-err",
+    app: 'section.k-props .k-prop-row[data-prop="group"] .k-kselect[data-invalid] .k-err',
+    props: [...TEXT, "texts"],
+  },
+  {
+    name: "kselect-err-kind",
+    role: "kselect-err-kind",
+    canvas: ".k-f4d-kind-row > .k-f4d-kind:nth-child(2) .k-kselect[data-invalid] .k-err",
+    app: 'section.k-props .k-prop-row[data-prop="kind"] .k-kselect[data-invalid] .k-err',
+    props: [...TEXT, "texts"],
+  },
+  {
+    name: "kselect-err-assignee",
+    role: "kselect-err-assignee",
+    canvas: ".k-f4d-page .k-kselect[data-invalid]:not(.k-f4d-kind-row *) .k-err",
+    app: 'section.k-props .k-prop-row[data-prop="assignee"] .k-kselect[data-invalid] .k-err',
+    props: [...TEXT, "texts"],
+  },
   pair("kselect-err-trigger", ".k-f4d-page .k-kselect[data-invalid] .k-kselect-trigger", ["border-top-color"]),
   pair("popup", ".k-kselect-popup", ["background-color", "border-top-left-radius"]),
   pair("item", ".k-kselect-popup .k-kselect-item", ["height", "font-size", "color", "texts"]),
