@@ -535,7 +535,6 @@ function CalendarBody({ selectedKey }: { selectedKey?: string } = {}) {
         monthLabel="2026年 11月"
         span="月"
         basis="期限"
-        assignee="すべて"
         cells={selectedKey ? CAL_CELLS.map((c) => (c.key === selectedKey ? { ...c, selected: true } : c)) : CAL_CELLS}
         tray={<NoDateTray variant="calendar" items={CAL_NO_DATE} />}
       />
