@@ -96,7 +96,7 @@ export function SettingsLoading() {
 }
 
 // ---------------------------------------------------------------- 画面の骨組み（見出しとタブ）
-export type SettingsTab = "kinds" | "stages" | "fields";
+export type SettingsTab = "kinds" | "stages" | "priorities" | "milestones" | "fields";
 
 export function TicketSettings({
   tab,
@@ -116,7 +116,7 @@ export function TicketSettings({
     <section className="k-root k-page k-me-page k-f9s-page" aria-labelledby="tset-title">
       <header className="k-page-head">
         <h1 id="tset-title">チケットの設定</h1>
-        <p className="k-page-sub">チケットの種別・状態・項目を、会社のやり方に合わせます</p>
+        <p className="k-page-sub">チケットの種別・状態・優先度・節目・項目を、会社のやり方に合わせます</p>
       </header>
       <Tabs
         label="チケットの設定の中"
@@ -126,6 +126,8 @@ export function TicketSettings({
           [
             { value: "kinds", label: "種別" },
             { value: "stages", label: "状態" },
+            { value: "priorities", label: "優先度" },
+            { value: "milestones", label: "節目" },
             { value: "fields", label: "項目" },
           ] as const
         ).map((i) => ({
@@ -292,14 +294,8 @@ export interface StageDraftLive {
   onTone: (t: Tone) => void;
 }
 
-/** 状態の欄の動き（K-708 が渡す。渡さない呼び方（モック）は今の見た目のまま） */
-export interface StagesLive {
-  draft?: StageDraftLive | undefined;
-  onEdit: (id: string) => void;
-  onCancel: () => void;
-  onSave: () => void;
-  onDelete: (id: string) => void;
-  onAdd: () => void;
+/** つまみの動き（状態 K-708・節目 K-1493 が同じ物を渡す） */
+export interface GripLive {
   /** キーボードでつかんでいる行 */
   grabbed?: string | undefined;
   /** 並べ替えの答えを待つ間（つまみは押せない） */
@@ -314,9 +310,20 @@ export interface StagesLive {
   onDropOn: (targetId: string, after: boolean) => void;
 }
 
+/** 状態の欄の動き（K-708 が渡す。渡さない呼び方（モック）は今の見た目のまま） */
+export interface StagesLive extends GripLive {
+  draft?: StageDraftLive | undefined;
+  onEdit: (id: string) => void;
+  onCancel: () => void;
+  onSave: () => void;
+  onDelete: (id: string) => void;
+  onAdd: () => void;
+}
+
 const GRIP_KEYS = new Set(["Enter", " ", "ArrowUp", "ArrowDown", "Escape"]);
 
-function gripProps(s: StageRow, live: StagesLive | undefined) {
+/** つまみの button に付ける動き（消せない・動かせない行は locked に訳） */
+export function gripProps(s: { id: string; locked?: string | undefined }, live: GripLive | undefined) {
   if (!live) return {};
   if (s.locked) return { "aria-disabled": true as const, title: s.locked, draggable: false };
   const held = live.grabbed === s.id;
@@ -342,7 +349,8 @@ function gripProps(s: StageRow, live: StagesLive | undefined) {
   };
 }
 
-function dropProps(id: string, live: StagesLive | undefined) {
+/** 落とす先の行（li）に付ける動き */
+export function dropProps(id: string, live: GripLive | undefined) {
   if (!live) return {};
   return {
     onDragOver: (e: DragEvent<HTMLLIElement>) => e.preventDefault(),
