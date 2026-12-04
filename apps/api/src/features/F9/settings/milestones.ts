@@ -33,13 +33,16 @@ function cleanName(v: unknown): string | null {
   const t = trimEdges(v);
   return t === "" ? null : t;
 }
-/** 期日：YYYY-MM-DD の実在の日付（2026-02-30 は外れ） */
+/** 期日：YYYY-MM-DD の実在の日付（2026-02-30 は外れ）。0001〜0099 年も契約の date のとおり通す
+ *  （Date.UTC は 0〜99 年を 1900 年代と読むので、年は setUTCFullYear で置く・G36 ST202） */
 function isRealDate(v: unknown): v is string {
   if (typeof v !== "string") return false;
   const m = DATE_SHAPE.exec(v);
   if (!m) return false;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const t = new Date(Date.UTC(y, mo - 1, d));
+  if (y < 1) return false; // 0000 年は暦に無い（DB の date も断る）
+  const t = new Date(0);
+  t.setUTCFullYear(y, mo - 1, d);
   return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
 }
 /** 説明：null か字（NUL なし・500 字まで）。前後の空白を落として空なら null。外れは undefined */
