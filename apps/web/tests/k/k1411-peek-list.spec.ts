@@ -1,5 +1,5 @@
 // K-1411「一覧・自分に関わるもの・グループの一覧でチケットを押すと ① 右の窓 → ② 中央の窓 → ③ 詳細の頁（R6・R11）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/v104-detail の v104-peek-mine・v104-peek-center・v104-list（部品は K-1410 が運ぶ features/F4/ticket-peek）。v104-peek-all の突き合わせは持ち主の K-1415（K1415-UI-011）。
+//   正のモック：/dev/mock/v104-detail の v104-peek-mine・v104-peek-center・v104-list（部品は K-1410 が運ぶ features/F4/ticket-peek）。v104-peek-all の突き合わせは持ち主の K-1415（K1415-UI-013）。
 //   ③ の頁の正は /dev/mock/v104-notion の v104-notion-page（K-1454 が突き合わせる）。v104-page（白いカードの ③）は古い形で、ここでは見た目を比べない（2026-12-03 PM の決め）。
 //   K-252 の横の詳細（幅 1024 以上で表の右に幅 400・列 5・メニュー 56・1023 以下は /tickets/<id> へ移る・D-128.165・D-128.14）を置き換える：
 //   どの幅でも行を押すと移らずに ① が一覧の上に重なり、URL は今の問い合わせに open=<番号>（push）。「中央で開く」で ② は peek=center（replace）。

@@ -4,7 +4,8 @@
 //   口は網の手前で差し替える（tests/k/list-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { idOf, item, items, mockList, ok, open } from "./list-mock";
-import { PLAIN } from "./delete-mock";
+import { PLAIN, undoBtn } from "./delete-mock";
+import { mockMine, SALES } from "./f7-list-mock";
 import { expandBtn, expectClosed, expectPeek, moreBtn, peek, rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
@@ -224,6 +225,143 @@ test("K1415-UI-008 窓から「消す」を確定する：窓は閉じ、URL は
   await expectClosed(page);
 });
 
+/** 窓から消す口（消す前の下見・DELETE）と元に戻す口（POST restore）を i の行に差し替える。消した・戻したを on で知らせる */
+async function routeDelete(
+  page: Page,
+  i: number,
+  on: { deleted: () => void; restored?: () => void },
+): Promise<{ restores: () => number }> {
+  let restores = 0;
+  await page.route(new RegExp(`/api/v1/tickets/${idOf(i)}/delete-preview$`), (route: Route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: PLAIN, meta: {} }) }),
+  );
+  await page.route(new RegExp(`/api/v1/tickets/${idOf(i)}/restore$`), (route: Route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    restores += 1;
+    on.restored?.();
+    return route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { id: idOf(i), restored_count: 1 } }),
+    });
+  });
+  await page.route(new RegExp(`/api/v1/tickets/${idOf(i)}(\\?.*)?$`), (route: Route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    on.deleted();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          id: idOf(i),
+          deleted_count: 1,
+          withdrawn_approvals: 0,
+          stopped_runs: 0,
+          restorable_until: "2026-12-31T00:00:00Z",
+        },
+      }),
+    });
+  });
+  return { restores: () => restores };
+}
+
+/** 窓の頭の「…」→「消す」→ 確かめの小窓の「消す」 */
+async function deleteFromPeek(page: Page): Promise<void> {
+  await moreBtn(page).click();
+  await page.getByRole("menuitem", { name: "消す", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "このチケットを消しますか", exact: true });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole("button", { name: "消す", exact: true }).click();
+}
+
+// カレンダー・ガントの行（K-1412 の試験と同じ形・時計は 2026-11-02 10:00 日本時間）
+const NOW = "2026-11-02T10:00:00+09:00";
+const VIEW_ROWS = (gone: boolean) =>
+  [
+    item(5, { number: "EG-105", title: "チケット 5", due_on: "2026-11-05", start_on: "2026-11-03" }),
+    item(9, { number: "EG-109", title: "チケット 9", due_on: "2026-11-20", start_on: "2026-11-16" }),
+  ].filter((r) => !(gone && r.number === "EG-105"));
+const VIEWS = [
+  {
+    view: "calendar",
+    ready: (p: Page) => p.getByRole("table", { name: "2026年 11月", exact: true, includeHidden: true }),
+    target: (p: Page) =>
+      p
+        .getByRole("table", { name: "2026年 11月", exact: true, includeHidden: true })
+        .getByRole("link", { name: /EG-105/, includeHidden: true }),
+  },
+  {
+    view: "gantt",
+    ready: (p: Page) => p.locator(".wx-bar").filter({ hasText: "EG-109" }),
+    target: (p: Page) => p.locator(".wx-bar").filter({ hasText: "EG-105" }),
+  },
+] as const;
+
+test.describe("カレンダー・ガントの窓から消す", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+  for (const v of VIEWS)
+    test(`K1415-UI-011 ${v.view} の ① の窓から「消す」を確定する：窓は閉じ、URL は元の見え方（view=${v.view}・scope のまま・open なし）、今の見え方を読み直して消した EG-105 は無い・「EG-105 を消しました」（決める人の答え answer=7089daddfb52 F4-1・D-128.187）`, async ({
+      page,
+    }) => {
+      let gone = false;
+      const m = await mockMine(page, {
+        reply: (q) => ok(q.get("due") === "none" ? [] : VIEW_ROWS(gone), { next_cursor: null }),
+      });
+      await page.clock.setFixedTime(new Date(NOW));
+      await routeDelete(page, 5, { deleted: () => (gone = true) });
+      await open(page, `/tickets?view=${v.view}&scope=${SALES}`);
+      await expect(v.ready(page)).toBeVisible();
+      await v.target(page).click();
+      await expectPeek(page, "side");
+      await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 5");
+      const lists = m.listCalls.length;
+      await deleteFromPeek(page);
+      await expectClosed(page);
+      await expectArrived(
+        page,
+        (u) =>
+          u.pathname === "/tickets" &&
+          u.searchParams.get("view") === v.view &&
+          u.searchParams.get("scope") === SALES &&
+          !u.searchParams.has("open"),
+      );
+      await expect(page.getByText("EG-105 を消しました")).toBeVisible();
+      await expect.poll(() => m.listCalls.length).toBeGreaterThan(lists);
+      await expect(v.ready(page)).toBeVisible();
+      await expect(v.target(page)).toHaveCount(0);
+    });
+});
+
+test("K1415-UI-012 窓から消した後の知らせの「元に戻す」：戻す口を 1 回呼び、詳細の頁へは移らず元の一覧（view=all・open なし）に居たまま一覧を読み直し、EG-101 がまた出る・「EG-101 を元に戻しました」（決める人の答え answer=7089daddfb52 F4-2）", async ({
+  page,
+}) => {
+  let gone = false;
+  const m = await mockList(page, {
+    list: () => ok(gone ? items(2, 2) : items(3), { next_cursor: null }),
+  });
+  const d = await routeDelete(page, 1, { deleted: () => (gone = true), restored: () => (gone = false) });
+  await open(page, ALL);
+  await rowLink(page, 1).click();
+  await expectPeek(page, "side");
+  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  await deleteFromPeek(page);
+  await expectClosed(page);
+  await expect(page.getByText("EG-101 を消しました")).toBeVisible();
+  const row1 = page.locator("table.k-list-table tbody tr[data-ticket]").filter({ hasText: "チケット 1" });
+  await expect(row1).toHaveCount(0);
+  const lists = m.listCalls.length;
+  await undoBtn(page).click();
+  await expect.poll(() => d.restores()).toBe(1);
+  await expect(page.getByText("EG-101 を元に戻しました")).toBeVisible();
+  await expectArrived(
+    page,
+    (u) => u.pathname === "/tickets" && u.searchParams.get("view") === "all" && !u.searchParams.has("open"),
+  );
+  await expect.poll(() => m.listCalls.length).toBeGreaterThan(lists);
+  await expect(row1).toHaveCount(1);
+  await expectClosed(page);
+});
+
 for (const w of [375, 768, 1440] as const)
   test(`K1415-UI-010 幅 ${w}：?open=EG-101 を直に開き、頭の「…」の箱を開いた形で横溢れ 0（document の scrollWidth − clientWidth）・「…」と箱の項目は画面の中`, async ({
     page,
@@ -287,6 +425,7 @@ for (const w of MATCH_WIDTHS)
 
 // 一覧から開いた ① の窓の全体（窓・被せ・頭・「中央で開く」・× ・「…」の置き場と大きさ・題名・中のカード）を下絵 v104-peek-all と突き合わせる。
 //   K-1411 の K1411-UI-019 から移した（2026-12-04 PM の決め：下絵の持ち主の葉が持つ・K-1411 の行の上限 30）。中身は移す前と同じ。
+//   行 ID は取り込みで UI-011 から UI-013 に付け直した（UI-011・012 は K-1414 K-1415 の精査 R2 の直しが先に使った）。
 //   「…」は置き場と大きさだけ（押せる見た目は UI-009）。中のカードは窓の中で縁と地を描かない：K-1454 の後の本番は article.k-nticket なので、
 //   下絵の .k-peek .k-detail-card と本番の .k-peek .k-nticket の地と縁の線だけを比べる
 const PEEK_PAIRS: FidelityPair[] = [
@@ -313,7 +452,7 @@ PEEK_PAIRS.push({
 });
 
 for (const w of MATCH_WIDTHS)
-  test(`K1415-UI-011 v104-peek-all とモックが同じ（窓・被せ・頭・題名・幅 ${w}）`, async ({ browser }) => {
+  test(`K1415-UI-013 v104-peek-all とモックが同じ（窓・被せ・頭・題名・幅 ${w}）`, async ({ browser }) => {
     const { bad } = await matchMock(
       browser,
       "v104-peek-all",

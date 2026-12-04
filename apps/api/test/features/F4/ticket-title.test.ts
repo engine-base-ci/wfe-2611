@@ -231,6 +231,7 @@ describe("K-1456 題名の組（updateTicket・本物の DB）", () => {
       const text = await r.text();
       expect(r.status, JSON.stringify(bad)).toBe(422);
       expect(text, JSON.stringify(bad)).toContain("title");
+      expect((JSON.parse(text) as Json)["code"], JSON.stringify(bad)).toBe("VALIDATION_ERROR");
     }
     expect((await titleOf(t.id)).title).toBe("前の題名");
   });

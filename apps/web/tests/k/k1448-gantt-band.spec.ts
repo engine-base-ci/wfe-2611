@@ -168,11 +168,14 @@ test("K1448-UI-006 帯の欄つきの URL を直に開く：最初の棒の読�
 test("K1448-UI-007 帯で絞って 0 件：空の画面にせず、帯とガント（棒 0 本）を出したまま。絞りなしで 0 件なら空の画面で、その上に帯を出す", async ({
   page,
 }) => {
-  await setup(page, { rows: () => [], noneRows: () => [] });
+  const { g } = await setup(page, { rows: () => [], noneRows: () => [] });
   await open(page, `${PATH}&assignee_ids=${SUZUKI}`);
-  await expect(band(page)).toBeVisible();
-  await expect(tools(page)).toBeVisible();
+  // 答えの後の印を先に待つ（読み込み中も道具は押せない形で出る・K-1406。読み込み中のボタンに数は無い）
+  await expect.poll(() => g.bars.length).toBeGreaterThan(0);
+  await expect.poll(() => g.none.length).toBeGreaterThan(0);
+  await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
   await expect(page.locator(".k-f7-overview-empty")).toHaveCount(0);
+  await expect(band(page)).toBeVisible();
   const p2 = await page.context().newPage();
   await setup(p2, { rows: () => [], noneRows: () => [] });
   await open(p2, PATH);
@@ -214,16 +217,16 @@ test("K1448-UI-010 幅 320・375・768・1024・1440：帯を出したガント�
   for (const w of WIDTHS) {
     await open(page, PATH, w);
     await expect(band(page)).toBeVisible();
+    if (w >= 768) await expect(bar(page, "EG-126")).toBeVisible();
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
     if (w < 768) continue;
-    await expect(bar(page, "EG-126")).toBeVisible();
     const b = await band(page).boundingBox();
     const tl = await tools(page).boundingBox();
     expect(b && tl && b.y + b.height <= tl.y, `幅 ${w} 帯が道具より上`).toBe(true);
   }
 });
 
-test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない：EG-150 に日を入れる（PATCH 成功）→［自分だけ］を押す → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「開始・期限が無い」の数は 0 件で、小窓の行にも EG-150 は出ない", async ({
+test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない。日を入れた棒（placed）は帯を替えたら消し、棒は新しい答えだけ：EG-150 に日を入れる（PATCH 成功・EG-150 の棒が出る）→ 帯の担当者で［鈴木］を選ぶ → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「開始・期限が無い」の数は 0 件で、小窓の行にも EG-150 は出ない。棒の口も assignee_ids＝鈴木で読み直し、その答え（EG-128 が出る）に無い EG-150 の棒は 0 件", async ({
   page,
 }) => {
   const { g } = await setup(page);
@@ -243,12 +246,18 @@ test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替�
   await d.getByRole("textbox", { name: "理由", exact: true }).fill("来期の提案日を決めた");
   await d.getByRole("button", { name: "11/12 にする", exact: true }).click();
   await expect(d).toHaveCount(0);
+  await expect(bar(page, "EG-150")).toBeVisible();
   const before = g.none.length;
-  await mineBtn(page).click();
+  // 鈴木の答え：EG-150（担当 高本）は無く、前の答えに無い EG-128 が在る（答えが来た印）
+  g.rows = () => [t(126, "2026-11-05", "2026-11-02"), t(128, "2026-11-06")];
+  await kPickMany(page, field(page, "担当者"), [/鈴木/]);
   await expect.poll(() => g.none.length).toBe(before + 1);
-  await expect.poll(() => lastOf(g.none)["assignee_ids"]).toBe(ME);
+  await expect.poll(() => lastOf(g.none)["assignee_ids"]).toBe(SUZUKI);
+  await expect.poll(() => lastOf(g.bars)["assignee_ids"]).toBe(SUZUKI);
   await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "EG-150 に日を入れる", exact: true })).toHaveCount(0);
+  await expect(bar(page, "EG-128")).toBeVisible();
+  await expect(bar(page, "EG-150")).toHaveCount(0);
 });
 
 for (const w of [375, 768, 1440] as const)

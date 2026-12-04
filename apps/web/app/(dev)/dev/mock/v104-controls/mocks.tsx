@@ -11,7 +11,6 @@ import { ViewMock } from "./views";
 import { renderMembers } from "../f10/render-members";
 import { MilestonesMock } from "./milestones";
 import { PrioritiesMock } from "./priorities";
-import { MilestonesMock } from "./milestones";
 import { KSelectDemo } from "../../k/kselect/demo";
 import { MockView as F7View } from "../f7/mocks";
 import { MockView as F8View } from "../f8/mocks";

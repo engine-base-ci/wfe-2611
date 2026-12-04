@@ -3,7 +3,8 @@
   {
    "paths": [
     "apps/web/features/F4/create-ticket/notify-picker.tsx",
-    "apps/web/features/F4/create-ticket/create-ticket.css"
+    "apps/web/features/F4/create-ticket/create-ticket.css",
+    "apps/web/features/F4/doc/notion/notion-parts.tsx"
    ],
    "tests": [
     "apps/web/tests/k/k1437-notify-people.spec.ts",

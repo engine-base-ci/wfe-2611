@@ -79,6 +79,9 @@ test("K1455-UI-002 二度押し：答えが来るまで状態の欄は押せず�
   await expect(stageBox(page)).toBeDisabled();
   open();
   await expect(stageBox(page)).toBeEnabled();
+  // 落ち着いた後（欄が戻り・網が静まった後）にもう一度見る（答えの後の 2 回目なら落ちる・読むのは K-1379 の決まりで poll）
+  await expect(stageBox(page)).toContainText("作業中");
+  await page.waitForLoadState("networkidle");
   await expect.poll(() => m.patches.length).toBe(1);
 });
 
@@ -92,9 +95,9 @@ test("K1455-UI-003 保留を選ぶ：口は呼ばずに今の小窓「保留に�
   await expect(dlg).toBeVisible();
   expect(m.patches).toEqual([]);
   await expect(stageBox(page)).toContainText("未着手");
-  const boxes = dlg.locator("textarea");
-  await boxes.nth(0).fill("先方の返事待ち");
-  await boxes.nth(1).fill("返事が来たら");
+  // 今の HoldDialog は「保留の理由」が TextArea・「再開の条件」が TextField（k395 と同じ当て方）
+  await dlg.getByRole("textbox", { name: /保留の理由/ }).fill("先方の返事待ち");
+  await dlg.getByRole("textbox", { name: /再開の条件/ }).fill("返事が来たら");
   await dlg.getByRole("button", { name: "保留にする" }).click();
   await expect
     .poll(() => m.patches)
@@ -151,10 +154,10 @@ test("K1455-UI-004 仕組みの段（承認待ち）：状態は選ぶ欄でな�
 test("K1455-UI-017 書けない人（can.progress・can.actual・can.due が偽）：状態・優先度は選ぶ欄でなく字（未着手・中）。押しても口は呼ばない", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page, {
     t: { can: { delegate: false, complete: false, progress: false, actual: false, due: false } },
   });
+  await mockPriorities(page);
   await openNotion(page, 1440);
   await expect(stageBox(page)).toHaveCount(0);
   await expect(combo(page, "優先度")).toHaveCount(0);
@@ -181,8 +184,8 @@ test("K1455-UI-005 状態の口が 409（E-CONF-030・ほかの人が AI に任�
 test("K1455-UI-006 優先度：マスタの並びの顔（高・中・低）で選ぶ。理由の要らない「低」を選ぶと { priority: low } だけを送る（priority_reason を送らない）", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   await openNotion(page, 1440);
   await combo(page, "優先度").click();
   await expect(kList(page)).toBeVisible();
@@ -196,8 +199,8 @@ test("K1455-UI-006 優先度：マスタの並びの顔（高・中・低）で�
 test("K1455-UI-007 理由の要る「高」：口は呼ばずに小窓「高にする理由」が開き、理由が空（空白だけ）の間は「高にする」を押せない。書いて押すと { priority: high, priority_reason } を 1 回", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   await openNotion(page, 1440);
   await kPick(page, combo(page, "優先度"), "高");
   const dlg = page.getByRole("dialog", { name: "高にする理由" });
@@ -211,8 +214,8 @@ test("K1455-UI-007 理由の要る「高」：口は呼ばずに小窓「高に�
 });
 
 test("K1455-UI-008 理由の小窓を「やめる」か Esc で閉じる：口は呼ばず、優先度は「中」のまま", async ({ page }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   await openNotion(page, 1440);
   for (const close of ["button", "esc"] as const) {
     await kPick(page, combo(page, "優先度"), "高");
@@ -229,8 +232,8 @@ test("K1455-UI-008 理由の小窓を「やめる」か Esc で閉じる：口�
 test("K1455-UI-009 優先度の口が 403：知らせ「この操作をする権限がありません…」が出て、値は「中」に戻る", async ({
   page,
 }) => {
-  await mockPriorities(page);
   const m = await mockNotion(page);
+  await mockPriorities(page);
   m.reply = () => err(403, "FORBIDDEN");
   await openNotion(page, 1440);
   await kPick(page, combo(page, "優先度"), "低");
@@ -418,6 +421,118 @@ test("K1455-UI-019 右の窓の中でも期限と優先度を直せる：窓の�
   expect(sent).toEqual([]);
 });
 
+const DOWN = { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } };
+
+test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（503）間：combobox「優先度」は押せない形（disabled）で開かず口 0。顔は K-1427 の詳細の決め（既定の 3 段の key mid は既定の名前「中」と顔・会社が足した key は空で「高・中・低」の字を出さない）。読み中の答えが来れば押せ、開くと 高・中・低", async ({
+  page,
+}) => {
+  for (const [key, want] of [
+    ["mid", "中"],
+    ["p-top", null],
+  ] as const) {
+    // 優先度の口の差し替えは mockNotion の後に足す（後に足した route が先に当たる・mockDetail の受け皿は知らない道を 404 で取る）
+    const m = await mockNotion(page, { t: { ticket: { ...ticketPart().ticket, priority: key } } });
+    const mk = await mockPriorities(page);
+    mk.script("list", DOWN, DOWN, DOWN);
+    await openNotion(page, 1440);
+    const box = combo(page, "優先度");
+    await expect(box).toBeDisabled();
+    if (want) await expect(box.locator(".k-face", { hasText: want })).toBeVisible();
+    else {
+      await expect(box.locator(".k-face")).toHaveCount(0);
+      await expect(box).not.toContainText(/高|中|低/);
+    }
+    await box.click({ force: true });
+    await expect(kList(page)).toHaveCount(0);
+    expect(m.patches).toEqual([]);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+  // 読み中（答えを止めた間）
+  const open = mk.hold("list");
+  await mockNotion(page);
+  const mk = await mockPriorities(page);
+  await openNotion(page, 1440);
+  const box = combo(page, "優先度");
+  await expect(box).toBeDisabled();
+  await expect(box).toContainText("中");
+  open();
+  await expect(box).toBeEnabled();
+  await box.click();
+  await expect(kList(page)).toBeVisible();
+  expect((await kList(page).getByRole("option").allInnerTexts()).map((x) => x.trim())).toEqual(["高", "中", "低"]);
+});
+
+test("K1455-UI-026 会社が足した段（鍵が null）：欄の字は今の段の名前。開くと 今の段（先頭・選んだ印）・未着手・作業中・保留・完了（押せない）。作業中を選ぶと { stage_key: doing } を 1 回", async ({
+  page,
+}) => {
+  const m = await mockNotion(page, { t: { stage: { key: null, name: "先方確認" } } });
+  await openNotion(page, 1440);
+  await expect(stageBox(page)).toContainText("先方確認");
+  expect(await openStage(page)).toEqual(["先方確認", "未着手", "作業中", "保留", "完了"]);
+  await expect(option(page, "先方確認")).toHaveAttribute("aria-selected", "true");
+  await expect(option(page, "完了")).toHaveAttribute("aria-disabled", "true");
+  await option(page, "作業中").click();
+  await expect.poll(() => m.patches).toEqual([{ stage_key: "doing" }]);
+});
+
+test("K1455-UI-027 今の段と同じ項目（未着手で「未着手」）を選ぶ：一覧は閉じ、口は呼ばず詳細も読み直さない・欄は「未着手」のまま", async ({
+  page,
+}) => {
+  const m = await mockNotion(page);
+  await openNotion(page, 1440);
+  await kPick(page, stageBox(page), "未着手");
+  await page.waitForLoadState("networkidle");
+  expect(m.patches).toEqual([]);
+  await expect.poll(() => m.reads).toBe(1);
+  await expect(stageBox(page)).toContainText("未着手");
+});
+
+test("K1455-UI-028 今の段が保留：欄の字は「保留」。開くと 未着手・作業中・保留（選んだ印）・完了（押せない）", async ({
+  page,
+}) => {
+  await mockNotion(page, { t: { stage: { key: "hold", name: "保留" } } });
+  await openNotion(page, 1440);
+  await expect(stageBox(page)).toContainText("保留");
+  expect(await openStage(page)).toEqual(["未着手", "作業中", "保留", "完了"]);
+  await expect(option(page, "保留")).toHaveAttribute("aria-selected", "true");
+  await expect(option(page, "完了")).toHaveAttribute("aria-disabled", "true");
+});
+
+test("K1455-UI-029 優先度の口の断り：422 は優先度の欄の下に正本の文（E-FLD-003）・503 は知らせに正本の文（E-PAGE-003）", async ({
+  page,
+}) => {
+  for (const r of [err(422, "E-FLD-003", [{ field: "priority", message: "bad" }]), err(503, "E-PAGE-003")]) {
+    const m = await mockNotion(page);
+    await mockPriorities(page);
+    m.reply = () => r;
+    await openNotion(page, 1440);
+    await kPick(page, combo(page, "優先度"), "低");
+    if (r.status === 422)
+      await expect(propValue(page, "優先度").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
+    else await expect(page.getByText(errorText("E-PAGE-003").entry.message)).toBeVisible();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});
+
+test("K1455-UI-030 開始日の口の断り：403 は知らせ「この操作をする権限がありません…」・E-VAL-028 でない 422 は開始日の欄の下に正本の文（E-FLD-003）。どちらも値は元の日", async ({
+  page,
+}) => {
+  const start = addDays(todayJst(), 1);
+  for (const r of [err(403, "FORBIDDEN"), err(422, "E-VAL-012", [{ field: "start_on", message: "bad" }])]) {
+    const m = await mockNotion(page, {
+      t: { ticket: { ...ticketPart().ticket, due_on: addDays(todayJst(), 60), start_on: start } },
+    });
+    m.reply = () => r;
+    await openNotion(page, 1440);
+    await pickNext15(page, page, "開始日");
+    if (r.status === 403) await expect(page.getByText(/この操作をする権限がありません/)).toBeVisible();
+    else
+      await expect(propValue(page, "開始日").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
+    await expect(dateBox(page, "開始日")).toContainText(md(start));
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});
+
 /** 頁の横の溢れ（document の scrollWidth − clientWidth・0 なら溢れていない） */
 const overflowX = (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -426,9 +541,9 @@ for (const width of [375, 768, 1440]) {
   test(`K1455-UI-024 幅 ${width}：状態の選ぶ欄・優先度の選ぶ欄・期限の日付の欄と選んだ日で開いた小窓「期限を変える」を開いた間も、頁は横に溢れない（scrollWidth − clientWidth が 0）`, async ({
     page,
   }) => {
-    await mockPriorities(page);
     const due = addDays(todayJst(), 3);
     const m = await mockNotion(page, { t: { ticket: { ...ticketPart().ticket, due_on: due } } });
+    await mockPriorities(page);
     await openNotion(page, width);
     expect(await overflowX(page), "開いた形").toBe(0);
     await openStage(page);

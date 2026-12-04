@@ -12,6 +12,8 @@
 //   会社ができると 高（high・danger・up・理由が必須）・中（mid・amber・flat）・低（low・neutral・down）が入る（今の会社にも入る）。
 //   tickets.priority は外部キーにせず（汎用の種が落ちるため）、前の check（mid・high だけ・高は理由）を外して
 //   引き金 tickets_priority_guard（優先度か理由を書いたとき）：消していない段でなければ 23503・理由が必須の段で理由が空なら 23514
+//   外部キーの代わりに、段の行は消せず key も変えられない（ticket_priorities_no_delete・before delete or update of key・22023）。
+//   既定の段（mid）は理由の必須にも消した印にもできない（表の check・23514）
 // 準備の行は DB に直に入れる（admin）。表の行は beforeAll で触らない（切る段の準備の検査で、表が無い木でもフックを落とさない）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
@@ -102,13 +104,15 @@ describe("優先度を読む", () => {
     expect(asMember.map((x) => x.key)).toEqual(["high", "mid", "low"]);
     expect(asMember.every((x) => x.ticket_count === null)).toBe(true);
   });
-  it("K1422-API-003 消した段と別の会社の段は出ない・足した段は position・id の順に混ざる（position 5 の段は高より前）", async () => {
+  it("K1422-API-003 消した段と別の会社の段は出ない・足した段は position・id の順に混ざる（position 5 の段は高より前・position が同じ生きた段 2 つは id の小さい順）", async () => {
     const w = await fresh();
     await addPrio(w, "p-gone", "消した段", { deleted: true });
-    const id = await addPrio(w, "p-top", "最優先", { position: 5 });
+    const id1 = await addPrio(w, "p-top", "最優先", { position: 5 });
+    const id2 = await addPrio(w, "p-top2", "最優先 2", { position: 5 });
+    const [first, second] = [id1, id2].sort();
     const rows = await list(w);
-    expect(rows.map((x) => x.key)).toEqual(["p-top", "high", "mid", "low"]);
-    expect(rows[0]!.id).toBe(id);
+    expect(rows.map((x) => x.id).slice(0, 2)).toEqual([first, second]);
+    expect(rows.slice(2).map((x) => x.key)).toEqual(["high", "mid", "low"]);
     const other = new Set((await list(B)).map((x) => x.id));
     expect(rows.some((x) => other.has(x.id))).toBe(false);
   });
@@ -142,7 +146,7 @@ describe("DB の守り", () => {
       ),
     ).toBe(0);
   });
-  it("K1422-DB-002 表の守り：段の行を直に消すのは 22023・色は 10 色（danger・neutral と見分けの 8 色）の外を・印は up2・up・flat・down の外を・名前は空白だけと 21 字を・既定の段（mid）の理由の必須を 23514 で断る・消していない同じ名前と同じ key は 23505・消した名前は使い回せる", async () => {
+  it("K1422-DB-002 表の守り：段の行を直に消すのと key を変えるのは 22023・色は 10 色（danger・neutral と見分けの 8 色）の外を・印は up2・up・flat・down の外を・名前は空白だけと 21 字を・既定の段（mid）の理由の必須と消した印を 23514 で断る・読み直しで中と低が残る・消していない同じ名前と同じ key は 23505・消した段の key も 23505（key は使い回さない）・消した名前は使い回せる", async () => {
     const w = await fresh();
     const ins = (vals: { key: string; name: string; color?: string; dir?: string }) =>
       s.f.admin.query(
@@ -161,6 +165,18 @@ describe("DB の守り", () => {
         w.tenantId,
       ]),
     ).rejects.toMatchObject({ code: "23514" });
+    await expect(
+      s.f.admin.query("update ticket_priorities set deleted_at = now() where tenant_id = $1 and key = 'mid'", [w.tenantId]),
+    ).rejects.toMatchObject({ code: "23514" });
+    await expect(
+      s.f.admin.query("update ticket_priorities set key = 'low-x' where tenant_id = $1 and key = 'low'", [w.tenantId]),
+    ).rejects.toMatchObject({ code: "22023" });
+    expect(
+      await s.n(
+        "select count(*) n from ticket_priorities where tenant_id = $1 and deleted_at is null and key in ('mid', 'low')",
+        [w.tenantId],
+      ),
+    ).toBe(2);
     await expect(ins({ key: "k5", name: "中" })).rejects.toMatchObject({ code: "23505" });
     await expect(ins({ key: "mid", name: "別の名前" })).rejects.toMatchObject({ code: "23505" });
     for (const color of ["danger", "neutral", "indigo", "teal-light"]) {
@@ -169,6 +185,7 @@ describe("DB の守り", () => {
     await s.f.admin.query("update ticket_priorities set deleted_at = now() where tenant_id = $1 and key = 'low'", [
       w.tenantId,
     ]);
+    await expect(ins({ key: "low", name: "低 2" })).rejects.toMatchObject({ code: "23505" });
     await expect(ins({ key: "low2", name: "低" })).resolves.toBeTruthy();
   });
   it("K1422-DB-003 チケットの優先度は会社の段の key だけ：無い key・別の会社だけに在る key・消した段の key は断る（23503）・低（low）は入る（前の mid・high だけの check は無い）", async () => {
@@ -202,7 +219,7 @@ describe("DB の守り", () => {
       s.f.admin.query("update tickets set priority_reason = null, priority = 'low' where id = $1", [low]),
     ).rejects.toMatchObject({ code: "23514" });
   });
-  it("K1422-DB-005 行の守り：メンバーは自分の会社の段だけ読める（別の会社の段は 0 行）・edit を持たないメンバーはアプリの接続で直に足せない・直せない", async () => {
+  it("K1422-DB-005 行の守り：メンバーは自分の会社の段だけ読める（別の会社の段は 0 行）・edit を持たないメンバーはアプリの接続で直に足せない（42501）・直せない", async () => {
     const w = await fresh();
     const read = await withTenant(
       s.f.pool,
@@ -218,7 +235,7 @@ describe("DB の守り", () => {
           [w.tenantId],
         ),
       ),
-    ).rejects.toBeTruthy();
+    ).rejects.toMatchObject({ code: "42501" });
     const changed = await withTenant(
       s.f.pool,
       ctxOf(w, w.member),

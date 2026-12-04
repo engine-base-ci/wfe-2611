@@ -7,8 +7,9 @@
 //     （値が変わった時だけ）→ app.ticket_change_log(id, 並び, null, 'ticket.change', true)
 //     並びの順は stage → delegated_to_clone → no_spec_reason。stage は { from: 前の段の名前, to: 後の段の名前, raw_from: 前の key, raw_to: 後の key }・旗は { from, to } の値のまま
 //   誰がは取引の終わりの kaname.actor（無ければ本人・無ければ system）。入口 9 つが入れて戻さない：
-//     app.bridge_finish_job → ai:<仕事の人>・app.device_revoke → member:<外す人>・app.bridge_take_job／app.bridge_sweep_orphans／app.ticket_execute_sweep／app.ticket_execute_sweep_mine／
+//     app.bridge_finish_job → ai:<仕事の人>・app.device_revoke → member:<外す PC の持ち主>（別の会社の文脈から切っても、K-1462 の人の寄せでチケットの会社の人）・app.bridge_take_job／app.bridge_sweep_orphans／app.ticket_execute_sweep／app.ticket_execute_sweep_mine／
 //     app.ticket_execute_expire／app.dry_run_expire／app.handover_overdue_sweep → system（読む口の app.ticket_execute_sweep_read は invoker のまま包まない）
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { PoolClient } from "pg";
 import {
@@ -279,5 +280,37 @@ describe("K-1463 段と旗の変更を更新の行に残す", () => {
     ]);
     expect(v.rows[0]!.v).toBeNull();
     expect(await changeRows(f, t2.id)).toHaveLength(0);
+  });
+  it("K1463-DB-016 入口 × 端末を切る口 app.me_session_revoke（口 sessions.ts が withTenant で会社の文脈を入れて呼ぶ）：同じ会社の PC も、同じログインの別の会社の文脈から切る PC も、止まった実行の段の行（実行中 → 作業中）は member で author・created_by・証跡の actor が PC の持ち主（チケットの会社の人）", async () => {
+    // 同じ会社の PC：持ち主が自分の会社の文脈で自分の PC を切る
+    const t = await ticket();
+    const a = await approved(t);
+    await lastSeen(a.pc.sid, 1);
+    expect((await take(a.pc))?.id).toBe(a.execJobId);
+    const same = await inCtx(f, { tenantId: T.tenantId, userId: a.by.id }, async (c) =>
+      (await c.query<{ v: Record<string, unknown> }>("select app.me_session_revoke($1, '') as v", [a.pc.sid])).rows[0]!.v,
+    );
+    expect(same).toMatchObject({ ok: true });
+    const last = (await fieldRows(f, t.id, "stage")).at(-1)!;
+    expect(entryOf(last, "stage")).toMatchObject({ raw_from: "running", raw_to: "doing" });
+    expect(last).toMatchObject({ actor_kind: "member", author_member_id: a.by.id, created_by: a.by.id });
+    expect((await ticketAudits(f, t.id)).at(-1)).toMatchObject({ actor_member_id: a.by.id, actor_role: "member" });
+
+    // 別の会社の文脈：同じログインの人が別の会社（co）に居て、そこの文脈から T の会社に結んだ PC を切る
+    const t2 = await ticket();
+    const a2 = await approved(t2);
+    await lastSeen(a2.pc.sid, 1);
+    expect((await take(a2.pc))?.id).toBe(a2.execJobId);
+    await f.admin.query("update members set auth_user_id = $2 where id = $1", [a2.by.id, `k1463-${randomUUID()}`]);
+    const co = await f.company(`K1463-016 の別の会社 ${randomUUID().slice(0, 4)}`, "ZZ");
+    const there = await f.alsoIn(a2.by, co.tenantId, co.rootScope);
+    const other = await inCtx(f, { tenantId: co.tenantId, userId: there.id }, async (c) =>
+      (await c.query<{ v: Record<string, unknown> }>("select app.me_session_revoke($1, '') as v", [a2.pc.sid])).rows[0]!.v,
+    );
+    expect(other).toMatchObject({ ok: true });
+    const last2 = (await fieldRows(f, t2.id, "stage")).at(-1)!;
+    expect(entryOf(last2, "stage")).toMatchObject({ raw_from: "running", raw_to: "doing" });
+    expect(last2).toMatchObject({ actor_kind: "member", author_member_id: a2.by.id, created_by: a2.by.id });
+    expect((await ticketAudits(f, t2.id)).at(-1)).toMatchObject({ actor_member_id: a2.by.id, actor_role: "member" });
   });
 });

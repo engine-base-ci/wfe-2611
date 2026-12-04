@@ -240,6 +240,30 @@ test.describe("K-1404 チケットの一覧", () => {
     await expect(rowsOf(page)).toHaveCount(2);
     await expect(loadingBody(page)).toHaveCount(0);
   });
+
+  test("K1404-UI-014 グループの見え方のタブ（/tickets?scope=<id>&view=calendar）でグループの口を待つ間：見出しの名前の所は棒（「チケット」と出さない）・言葉の欄は出さない・本文は既定の棒（表の形の箱 0）。答えで見出し「営業」・カレンダーの道具・帯（検索条件）の言葉の欄 1（K-1447 の後はカレンダーの上に帯）", async ({
+    page,
+  }) => {
+    const g = gate();
+    await mockList(page, { list: () => ok(items(2), { next_cursor: null }) });
+    await page.route(/\/api\/v1\/shell$/, async (route) => {
+      await g.wait;
+      await route.fallback();
+    });
+    await openList(page, `/tickets?scope=${SALES}&view=calendar`);
+    const search = page.getByRole("searchbox", { name: "題名か番号で絞る" });
+    await expect(page.locator("header.k-page-head h1 .k-skel-bar")).toBeVisible();
+    await expect(page.locator("header.k-page-head h1")).not.toContainText("チケット");
+    await expect(loadingBody(page)).toHaveCount(1);
+    await expect(loadingBody(page).locator(".k-skel-box")).toHaveCount(0);
+    await expect(search).toHaveCount(0);
+    g.open();
+    await expect(page.locator("header.k-page-head h1")).toHaveText("営業");
+    await expect(page.getByRole("group", { name: "カレンダーの道具", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "検索条件", exact: true }).getByRole("searchbox", { name: "題名か番号で絞る" }),
+    ).toHaveCount(1);
+  });
 });
 
 test.describe("K-1404 下絵の置き場", () => {

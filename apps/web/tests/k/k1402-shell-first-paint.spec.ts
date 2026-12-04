@@ -100,7 +100,7 @@ test("K1402-UI-003 再読み込みで外枠の答えを待つ間：残した値�
   await expect(nav(page).locator(".k-nav-skel")).toHaveCount(0);
 });
 
-test("K1402-UI-004 別のタブで開く（同じ PC・同じログイン）：外枠の答えを待つ間も、残した値ですぐ会社名を出す", async ({
+test("K1402-UI-004 別のタブで開く（同じ PC・同じログイン）：外枠の答えを待つ間も、残した値ですぐ会社名と役の項目を出す（会社名の棒 0・項目の棒 0・.k-nav-skel は PC の所の 1 つだけ）", async ({
   page,
   context,
 }) => {
@@ -112,7 +112,10 @@ test("K1402-UI-004 別のタブで開く（同じ PC・同じログイン）：�
   await holdShell(tab);
   await open(tab);
   await expect(company(tab)).toHaveText("ENGINE BASE");
-  await expect(tab.locator(".k-nav-skel")).toHaveCount(0);
+  // 再読み込み（UI-003）と同じ状態：会社名と項目の所に棒は無く、PC の印の所だけ棒 1（PC の状態は答えまで分からない）
+  await expect(company(tab).locator(".k-skel-bar")).toHaveCount(0);
+  await expect(nav(tab).locator(".k-nav-skel")).toHaveCount(1);
+  await expect(roleItems(tab).first()).toBeVisible();
 });
 
 test("K1402-UI-005 ログインが切れた（一覧の口が 401）：この PC の kaname.shell-view の値を全部消して入り直しへ。入り直しへ移った後に外枠の口の答え（200）が遅れて届いても書き戻さない（読み始めの印と今の印が違う）", async ({

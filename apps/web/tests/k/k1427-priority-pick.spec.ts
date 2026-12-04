@@ -225,8 +225,38 @@ test.describe("本物の作る画面", () => {
       // K-1454：優先度は題名の下の属性の並びの行
       const panel = page.locator('section.k-props .k-prop-row[data-prop="priority"]');
       if (want) await expect(panel.locator(".k-face", { hasText: want })).toBeVisible();
-      else await expect(panel.locator(".k-face", { hasText: "最優先" })).toHaveCount(0);
+      else {
+        // 足した key は空：顔そのものが 0 個で、推した名前（最優先・既定の 3 段の名前）の字も無い
+        await expect(panel).toBeVisible();
+        await expect(panel.locator(".k-face")).toHaveCount(0);
+        for (const guess of ["最優先", "高", "中", "低"]) await expect(panel).not.toContainText(guess);
+      }
     }
+  });
+  test("K1427-UI-011 本物の作る画面で優先度の口が読めない（503）：作る面は出る（種別の欄が読める）・優先度の欄は押せない形と「優先度を読めませんでした」・ほかの欄を埋めて作ると作る口は 1 回で、priority は送らないか既定の mid", async ({
+    page,
+  }) => {
+    const m = await mockCreate(page);
+    const mk = await mockPriorities(page);
+    const down = { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } };
+    mk.script("list", down, down, down);
+    await loginAs(page, owner.token);
+    await openCreate(page);
+    await loaded(page);
+    await expect.poll(() => mk.count("list")).toBeGreaterThan(0);
+    await expect(page.getByRole("combobox", { name: "優先度" })).toBeDisabled();
+    await expect(page.locator('section.k-props .k-prop-row[data-prop="priority"]')).toContainText(
+      "優先度を読めませんでした",
+    );
+    await fillRequired(page, "優先度を読めずに作る");
+    await make(page).click();
+    await expect.poll(() => m.creates.length).toBe(1);
+    await expect
+      .poll(() => {
+        const sent = m.creates[0] ?? {};
+        return !("priority" in sent) || sent["priority"] === "mid";
+      })
+      .toBe(true);
   });
 });
 

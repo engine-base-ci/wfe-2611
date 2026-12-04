@@ -163,13 +163,13 @@ test("K1413-UI-007 暗い見た目：一覧の行のホバーの面の外側（�
   expect(dark).toContain(bg);
 });
 
-test("K1413-UI-008 共通の表（.k-table・開発の頁 /dev/k/parts の表）の行にマウスを乗せる：td の面は色つき・上下に 2px の内側の影で、影の色は表の箱の地（card）", async ({
+test("K1413-UI-008 共通の表（.k-table・開発の頁 /dev/k の表）の行にマウスを乗せる：td の面は色つき・上下に 2px の内側の影で、影の色は表の箱の地（card）", async ({
   page,
 }) => {
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\//, (route) => route.fulfill({ status: 599, body: "" }));
   await page.setViewportSize({ width: 1440, height: 900 });
-  expect((await page.goto("/dev/k/parts"))?.status()).toBe(200);
+  expect((await page.goto("/dev/k"))?.status()).toBe(200);
   const row = page.locator(".k-table tbody tr").first();
   await expect(row).toBeVisible();
   await row.hover();
