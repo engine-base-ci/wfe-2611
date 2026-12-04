@@ -4,6 +4,7 @@
 //   タブ（キャンバス Main の header nav）：自分に関わるもの・概要・一覧・カレンダー・ガント。今いるものに aria-current="page"。
 //   スマホ（767 以下）はガントのタブを出さない（キャンバス MobileList のとおり）
 import type { ReactNode } from "react";
+import type { Tone } from "@/components/k/tone";
 import "../../F4/ticket-list/ticket-list.css";
 import "./tones.css";
 import "./overview.css";
