@@ -3,8 +3,8 @@
 //   用意してある 9 行（状態・担当者・優先度・節目・開始日・期限・予定時間・実績時間・親）→ 会社の項目（見出しで分けない）→ 全幅の確認項目。
 //   行ごとの差し込み口（slots）があれば中身をそれに替え、無ければ作る面の既定の中身を出す（K-442 が作る面に組む）。
 //   詳細の右のパネルは別の部品（K-1153 の ItemsPanel）
-import type { ReactNode } from "react";
-import { Button, Callout, Select, TextField } from "@/components/k";
+import { useState, type ReactNode } from "react";
+import { Button, Callout, KSelect, Select, TextField, type KOption } from "@/components/k";
 import { Pair } from "@/features/F4/doc/views";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { CustomRows } from "./custom-rows";
@@ -39,10 +39,19 @@ export interface ItemsTableProps {
   onRetry?: () => void;
 }
 
-const STAGES = [
-  { value: "todo", label: "未着手" },
-  { value: "doing", label: "作業中" },
+/** 既定の状態の 2 つ（差し込み口の無い呼び手＝下絵の置き場だけ。本番の作る面は会社の状態のマスタ・K-1442） */
+const STAGES: KOption[] = [
+  { value: "todo", label: "未着手", look: { kind: "stage", name: "未着手", key: "todo" } },
+  { value: "doing", label: "作業中", look: { kind: "stage", name: "作業中", key: "doing" } },
 ];
+
+/** 担当者に選べる人の選択肢（人の色の丸と名前・本人だけ「自分」・K-1442）。作る面の担当者の欄も同じ形 */
+export const personOptions = (people: readonly Person[], me: string | null): KOption[] =>
+  people.map((p) => ({
+    value: p.id,
+    label: p.display_name,
+    look: { kind: "person", id: p.id, name: p.display_name, ...(p.id === me ? { sub: "自分" } : {}) },
+  }));
 const PRIORITIES = [
   { value: "mid", label: "中" },
   { value: "high", label: "高" },
@@ -64,21 +73,25 @@ export function ItemsTable({
 }: ItemsTableProps) {
   const assignee = typeof values.assignee === "string" ? values.assignee : me;
   const priority = values.priority === "high" ? "high" : "mid";
+  const [stage, setStage] = useState<string | null>("todo");
   return (
     <div className="k-f4d-grid" role="group" aria-label="項目" aria-busy={customState === "loading"}>
       <Pair name="状態">
-        {slots.stage ?? <Select label="状態" name="c_stage" defaultValue="todo" options={STAGES} />}
+        {slots.stage ?? (
+          <KSelect label="状態" name="c_stage" value={stage} options={STAGES} onChange={(v) => setStage(v ?? "todo")} />
+        )}
       </Pair>
       <Pair name="担当者" required>
         {slots.assignee ?? (
           <div className="k-f4d-inline">
-            <Select
+            <KSelect
               label="担当者"
               name="c_assignee"
               required
+              searchable
               value={assignee}
-              options={people.map((p) => ({ value: p.id, label: p.display_name }))}
-              onValueChange={(v) => onChange("assignee", v)}
+              options={personOptions(people, me)}
+              onChange={(v) => onChange("assignee", v)}
             />
             <Button variant="outlined" size="sm" type="button" onClick={() => onChange("assignee", me)}>
               私が担当
@@ -111,20 +124,10 @@ export function ItemsTable({
       ) : null}
       <Pair name="節目">
         {slots.milestone ?? (
-          <button
-            type="button"
-            role="combobox"
-            aria-expanded="false"
-            aria-label="節目"
-            aria-disabled="true"
-            title="まだ使えません"
-            className="k-select-trigger"
-            onClick={(e) => e.preventDefault()}
-            onKeyDown={(e) => e.preventDefault()}
-          >
-            <span>選ぶ</span>
-            <span aria-hidden="true">▾</span>
-          </button>
+          // 差し込み口の無い呼び手（下絵の置き場だけ）は押せない欄。本番の作る面は会社の節目から選ぶ（K-1442）
+          <span title="まだ使えません">
+            <KSelect label="節目" name="c_milestone" value={null} options={[]} disabled onChange={() => undefined} />
+          </span>
         )}
       </Pair>
       <Pair name="開始日">

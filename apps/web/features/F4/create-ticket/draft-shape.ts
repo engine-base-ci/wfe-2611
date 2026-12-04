@@ -17,6 +17,10 @@ export interface DraftBody {
   priority?: "mid" | "high";
   priority_reason?: string;
   parent_ticket_id?: string | null;
+  /** 人が選んだ状態（会社の状態のマスタの段の id・K-1442・D-128.213）。無ければ口の既定（マスタの先頭の段） */
+  stage_id?: string | null;
+  /** 人が選んだ節目（会社の節目の id・K-1442・D-128.213）。無ければ節目なし */
+  milestone_id?: string | null;
   /** 予定時間（時間の字のまま。作るとき分に直す） */
   estimate?: string;
   body?: { doc: Doc; edited: boolean; dismissed: boolean };
@@ -35,7 +39,7 @@ const isFieldValue = (v: unknown): v is DraftFieldValue =>
   v === null || ["string", "number", "boolean"].includes(typeof v) || isStrList(v);
 
 /** 文字か null の欄 */
-const ID_KEYS = ["scope_id", "kind_id", "assignee_member_id", "parent_ticket_id"] as const;
+const ID_KEYS = ["scope_id", "kind_id", "assignee_member_id", "parent_ticket_id", "stage_id", "milestone_id"] as const;
 /** 文字の欄 */
 const TEXT_KEYS = ["title", "due_on", "start_on", "priority_reason", "estimate"] as const;
 
