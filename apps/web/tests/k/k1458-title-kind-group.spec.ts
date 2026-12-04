@@ -6,6 +6,7 @@
 //   口は網の手前で差し替える（tests/k/notion-detail-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { mockList } from "./list-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectPeek, peek } from "./peek-kit";
 import {
   KIND_REQ,
@@ -441,7 +442,7 @@ test("K1458-UI-024 グループを選んで答え待ち：答えが来るまで�
   await combo(page, "グループ").click();
   await option(page, "経理（KR）").click();
   await expect.poll(() => m.patches.length).toBe(1);
-  await expect(combo(page, "グループ")).toBeDisabled();
+  await expectDisabled(combo(page, "グループ"));
   open();
   await expect(combo(page, "グループ")).toBeEnabled();
   await expect(combo(page, "グループ")).toContainText("経理（KR）");
