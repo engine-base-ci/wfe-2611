@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/app/(dev)/dev/mock/v104-notion/mocks.tsx", "apps/web/features/F4/doc/notion/notion-parts.tsx", "apps/web/features/F4/doc/notion/notion-skeleton.tsx", "apps/web/features/F4/doc/notion/notion.css", "apps/web/features/F4/doc/doc.css", "apps/web/features/F4/doc/views.tsx"], "tests": ["apps/web/tests/k/k1450-notion-parts.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1450-notion-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-notion/mocks.tsx の状態の並びと、部品 features/F4/doc/notion の .tsx・.css と本文の見本 features/F4/doc/doc.css・views.tsx を読む（K-1450）"
+ }
+}
