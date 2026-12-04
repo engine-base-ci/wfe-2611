@@ -213,6 +213,10 @@
   left: auto;
   overflow-y: auto;
 }
+/* 置き場所を測り終えるまでは小窓を見せない（左上の 0,0 に一瞬出さない・slash-menu.tsx の data-hidden） */
+.k-f4d-editor .k-slash[data-hidden] {
+  visibility: hidden;
+}
 .k-slash-empty {
   margin: 0;
   padding: var(--k-s-xs) var(--k-s-sm);
