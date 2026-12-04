@@ -8,7 +8,7 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "listTicketMilestones": ("member", "会社のメンバー全員が読む（作る面・詳細・検索条件の帯・ガントの選ぶ欄と旗）。使っている数は ticket_milestones の edit を持つ人にだけ返す", False),
+    "listTicketMilestones": ("read", "会社のメンバー全員が読む（作る面・詳細・検索条件の帯・ガントの選ぶ欄と旗）。使っている数は ticket_milestones の edit を持つ人にだけ返す", False),
 }
 
 # 節目の 1 つ（鍵ちょうど 6）。due_on は YYYY-MM-DD の字・description は字か null
