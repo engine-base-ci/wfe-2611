@@ -8,6 +8,7 @@
 //   ログに節目の名前と説明を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
+import { isUuid } from "@kaname/contracts";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 
@@ -162,9 +163,11 @@ export const createDeleteTicketMilestone = (appPool: pg.Pool) =>
     "消す",
     "select app.ticket_milestone_delete($1, $2::uuid, $3) as v",
     (a) => {
-      const moveTo = a.c.req.query("move_to");
-      const clear = a.c.req.query("clear");
+      // 空の値（?clear=・?move_to=）は指定なしと同じ（契約は allowEmptyValue・入口 op.ts と同じ・K-35）
+      const moveTo = a.c.req.query("move_to") || undefined;
+      const clear = a.c.req.query("clear") || undefined;
       if (clear !== undefined && clear !== "true") return invalid("clear");
+      if (moveTo !== undefined && !isUuid(moveTo)) return invalid("move_to");
       if (moveTo !== undefined && clear !== undefined) return invalid("move_to");
       return [a.id, moveTo ?? null, clear === "true"];
     },
