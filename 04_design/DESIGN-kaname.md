@@ -1510,6 +1510,21 @@ components:
     textColor: "{state.progress}"
   f4d-sample-mark:      # 下絵の本文の見本の背景の色（同上。正本の注意の淡い面から選ぶ）
     backgroundColor: "{state.warning-container}"
+  f4d-mark-band:        # 本文の蛍光ペンの塗りの上下の空き（字の高さの中だけ塗る・上 12%・下は calc(100% − 上)・K-1450）
+    top: "12%"
+  # v1.0.4 の Notion の頁の作法の部品（features/F4/doc/notion の notion.css・K-1450）の値。CSS は var(--k-c-notion-…) だけを読む
+  notion-caret:         # 「/」を打った行の入力の印（幅 1・高さは字と同じ 1em・左 1）。f4d-caret（幅 2）と別
+    width: "1px"
+    height: "1em"
+    margin: "0 0 0 1px"
+  notion-sel:           # 選んだ字の輪（1px・primary-line。暗い見た目は暗い側の primary-line）
+    shadow: "0 0 0 1px {colors.primary-line}"
+  notion-bubble-sep:    # 字を選んで浮く帯の組の区切りの幅（1px）
+    width: "1px"
+  notion-ink:           # 浮く帯の「文字の色」の A の下線の太さ（2px）
+    width: "2px"
+  notion-float:         # 「/」の小窓と浮く帯の重なりの順（作る面・一覧の浮く物と同じ段 20）
+    zIndex: "20"
   # 段 10 の下絵 v2（features/F9/settings の settings.css・K-672）の値。CSS は var(--k-c-f9s-…) だけを読む
   f9s-pill:             # 種別・状態の札の行の高さ（本文の 1.6 より 0.2 広い 1.8）
     lineHeight: 1.8
