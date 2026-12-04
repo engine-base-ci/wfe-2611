@@ -13,6 +13,7 @@
 import type pg from "pg";
 import type { TicketPrioritySetting as PrioritySettingContract } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
+import { isUuid } from "@kaname/contracts";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 
@@ -73,7 +74,6 @@ const PRIORITY_CONFLICT: Readonly<Record<string, string>> = {
   default_reason: "E-PRI-007",
 };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME_MAX = 20;
 
 function priorityInvalid(field: string): HookReply {
@@ -113,43 +113,60 @@ export function createListTicketPriorities(appPool: pg.Pool): (a: HookArgs) => P
   };
 }
 
-/** 関数の答え → 口の答え。:id を指す口は not_found を 404 にする */
+/** 関数の答え → 口の答え（足す・並べる。:id を指さないので 404 は無い） */
 function settlePriority(v: Outcome | undefined, okStatus: number): HookReply {
   if (!v) return unavailable();
   if ("data" in v) return { status: okStatus, body: { data: v.data } };
-  if (v.error === "not_found") return { status: 404, body: { error: "not_found", code: "E-PAGE-001" } };
   if (v.error === "forbidden") return { status: 403, body: { error: "forbidden", code: "FORBIDDEN" } };
   if (v.error === "invalid") return priorityInvalid(v.field ?? "body");
   const code = PRIORITY_CONFLICT[v.error];
   if (!code) return unavailable();
   return v.error === "in_use" ? priorityConflict(code, { ticket_count: v.ticket_count ?? 0 }) : priorityConflict(code);
 }
+/** :id を指す口（直す・消す）用：無い・見えない段は 404（欄・details なし） */
+function settlePriorityTarget(v: Outcome | undefined, okStatus: number): HookReply {
+  if (v && "error" in v && v.error === "not_found")
+    return { status: 404, body: { error: "not_found", code: "E-PAGE-001" } };
+  return settlePriority(v, okStatus);
+}
 
 /** 名前の形（送った字のまま 20 字まで・NUL なし・前後の空白を落として空でない）。外れは欄 name の 422 */
 function badName(v: unknown): boolean {
   if (typeof v !== "string") return true;
-  if (v.length > NAME_MAX || v.includes("\u0000")) return true;
-  return v.replace(/^[\s　]+|[\s　]+$/g, "") === "";
+  // 字数は字（コードポイント）で数える（契約の maxLength・DB の char_length と同じ。サロゲートの対は 1 字）
+  if ([...v].length > NAME_MAX || v.includes("\u0000")) return true;
+  return v.replace(/^[\s\u3000]+|[\s\u3000]+$/g, "") === "";
 }
 
-/** 関数を 1 つの取引で呼ぶ。例外は 503（何も残らない） */
+/** 確かめた値で関数を 1 つの取引で呼び、答えの形にする。例外は 503（何も残らない） */
+async function runPriorityFn(
+  appPool: pg.Pool,
+  ctx: HookArgs["ctx"],
+  where: string,
+  sql: string,
+  values: unknown[],
+  settle: (v: Outcome | undefined) => HookReply,
+): Promise<HookReply> {
+  try {
+    const res = await withTenant(appPool, ctx, (cl) => cl.query<{ v: Outcome }>(sql, values));
+    return settle(res.rows[0]?.v);
+  } catch (e) {
+    console.error(`[ticket-priorities] ${where}できなかった（${kindOf(e)}）`);
+    return unavailable();
+  }
+}
+
+/** 口の形：入力を確かめ（外れは 422 の答えをそのまま返す）、通れば関数を呼ぶ */
 function callPriorityFn(
   appPool: pg.Pool,
   where: string,
   sql: string,
   params: (a: HookArgs) => unknown[] | HookReply,
-  okStatus: number,
+  settle: (v: Outcome | undefined) => HookReply,
 ): (a: HookArgs) => Promise<HookReply> {
   return async (a: HookArgs): Promise<HookReply> => {
-    const p = params(a);
-    if (!Array.isArray(p)) return p;
-    try {
-      const v = await withTenant(appPool, a.ctx, async (cl) => (await cl.query<{ v: Outcome }>(sql, p)).rows[0]?.v);
-      return settlePriority(v, okStatus);
-    } catch (e) {
-      console.error(`[ticket-priorities] ${where}できなかった（${kindOf(e)}）`);
-      return unavailable();
-    }
+    const values = params(a);
+    return Array.isArray(values) ? runPriorityFn(appPool, a.ctx, where, sql, values, settle) : values;
   };
 }
 
@@ -168,7 +185,7 @@ export const createCreateTicketPriority = (appPool: pg.Pool) =>
       }
       return [i["name"], i["color_key"], i["dir"], i["reason_required"] ?? false];
     },
-    201,
+    (v) => settlePriority(v, 201),
   );
 
 const PATCH_KEYS = ["name", "color_key", "dir", "reason_required"] as const;
@@ -189,7 +206,7 @@ export const createUpdateTicketPriority = (appPool: pg.Pool) =>
       }
       return [a.id, JSON.stringify(patch)];
     },
-    200,
+    (v) => settlePriorityTarget(v, 200),
   );
 
 export const createDeleteTicketPriority = (appPool: pg.Pool) =>
@@ -199,10 +216,10 @@ export const createDeleteTicketPriority = (appPool: pg.Pool) =>
     "select app.ticket_priority_delete($1, $2::uuid) as v",
     (a) => {
       const moveTo = a.c.req.query("move_to");
-      if (moveTo !== undefined && !UUID_RE.test(moveTo)) return priorityInvalid("move_to");
+      if (moveTo !== undefined && !isUuid(moveTo)) return priorityInvalid("move_to");
       return [a.id, moveTo ?? null];
     },
-    200,
+    (v) => settlePriorityTarget(v, 200),
   );
 
 export const createReorderTicketPriorities = (appPool: pg.Pool) =>
@@ -212,10 +229,10 @@ export const createReorderTicketPriorities = (appPool: pg.Pool) =>
     "select app.ticket_priority_reorder($1::uuid[]) as v",
     (a) => {
       const ids = a.input["priority_ids"];
-      if (!Array.isArray(ids) || !ids.length || ids.some((x) => typeof x !== "string" || !UUID_RE.test(x))) {
+      if (!Array.isArray(ids) || !ids.length || ids.some((x) => typeof x !== "string" || !isUuid(x))) {
         return priorityInvalid("priority_ids");
       }
       return [ids];
     },
-    200,
+    (v) => settlePriority(v, 200),
   );
