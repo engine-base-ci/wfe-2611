@@ -38,7 +38,7 @@ export interface ViewMockProps {
   value?: Partial<FilterValue>;
   /** ガントの目盛り（無ければ日） */
   ganttScale?: "day" | "week" | "month";
-  /** 読んでいる間（前の並びを薄く出したまま） */
+  /** 読んでいる間（前の並びを薄く出したまま）。一覧だけ：印は答えの表の箱（ListTable の stale → .k-list-scroll）だけに付け、面の箱・道具・帯は薄くしない（K-1400） */
   stale?: boolean;
 }
 
@@ -81,10 +81,7 @@ export function ViewMock({ theme, view, open = null, value = {}, stale = false, 
             {view === "overview" ? null : (
               <FilterBar where={WHERE[view]} value={v} choices={FILTER_CHOICES} onChange={setV} open={open} />
             )}
-            <div
-              className={view === "list" ? "k-list-panel" : undefined}
-              {...(stale ? { "data-stale": "", "aria-busy": true } : {})}
-            >
+            <div className={view === "list" ? "k-list-panel" : undefined}>
               {view === "overview" ? (
                 <OverviewPanels {...OVERVIEW} milestones={OVERVIEW_MILESTONES} />
               ) : view === "list" ? (
@@ -96,6 +93,7 @@ export function ViewMock({ theme, view, open = null, value = {}, stale = false, 
                   loadingMore={false}
                   moreError={null}
                   onMore={() => undefined}
+                  stale={stale}
                 />
               ) : view === "calendar" ? (
                 <CalendarGrid
