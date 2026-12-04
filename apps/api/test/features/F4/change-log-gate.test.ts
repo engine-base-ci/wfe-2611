@@ -212,7 +212,7 @@ describe("K-1467 更新の行の関門の検査", () => {
     expect(classify(["priority", "stage_id"], ["priority", "stage_id"]).twice).toEqual(["priority"]);
   });
 
-  it("K1467-GT-007 守り × PC の口（p_session を取る関数）で仕事・実行・チケットを書き換える物（14 以上）は、app.ticket_change_as で誰がを入れるか、名前を替えた中身（_inner・9 以上）か、訳つきの外す一覧にある", async () => {
+  it("K1467-GT-007 守り × PC の口（p_session を取る関数）で仕事・実行・チケットを書き換える物は、app.ticket_change_as で誰がを入れるか、名前を替えた中身（_inner・元の名前の包みが誰がを入れる）か、訳つきの外す一覧にある。外す一覧の名前は全部 PC の口として拾え、名前を替えた中身の口も 1 つ以上拾う", async () => {
     const ALLOW: Readonly<Record<string, string>> = {
       bridge_ask: "聞く印（bridge_jobs の asking）だけで、段・旗・担当を変えない",
       bridge_partial: "途中の字だけ",
@@ -221,16 +221,29 @@ describe("K-1467 更新の行の関門の検査", () => {
       bridge_tool_token: "道具の鍵だけ",
       bridge_client_request_draft_result: "依頼の下書きだけ（チケットを作らない）",
       bridge_credential_check_report: "ログインの確かめの仕事だけ（チケットの仕事でない）",
-      bridge_login_check_result: "ログインの確かめの仕事だけ（チケットの仕事でない）",
       device_browser_check: "ブラウザの確かめの仕事だけ（チケットの仕事でない）",
     };
     const all = await fns();
     const writes = (x: { src: string }) =>
       ["bridge_jobs", "action_runs", "tickets"].some((t) => assignedColumns(x.src, t).length > 0);
     const mouths = all.filter((x) => /\bp_session\b/.test(x.args) && writes(x));
-    // 下限：外す前の PC の口は 14 以上・名前を替えた中身は 9（K-1463 の入口の包み）。何も拾わずに緑にしない
-    expect(mouths.length, "PC の口を拾えていない").toBeGreaterThanOrEqual(14);
-    expect(all.filter((x) => x.name.endsWith("_inner")).length).toBeGreaterThanOrEqual(9);
+    // 下限（数を数えて書かない）：外す一覧の名前は全部 PC の口として拾え、名前を替えた中身の口も 1 つ以上拾う。何も拾わずに緑にしない
+    const names = new Set(mouths.map((x) => x.name));
+    expect(
+      Object.keys(ALLOW).filter((n) => !names.has(n)),
+      "外す一覧の名前を PC の口として拾えていない",
+    ).toEqual([]);
+    expect(
+      mouths.some((x) => x.name.endsWith("_inner")),
+      "名前を替えた中身（_inner）の PC の口を拾えていない",
+    ).toBe(true);
+    // 名前を替えた中身（_inner・K-1463 の入口の包み）は全部、元の名前の包みが在り、包みが app.ticket_change_as で誰がを入れる
+    const inners = all.filter((x) => x.name.endsWith("_inner"));
+    expect(inners.length, "名前を替えた中身を拾えていない").toBeGreaterThan(0);
+    const unwrapped = inners
+      .map((x) => x.name.slice(0, -"_inner".length))
+      .filter((outer) => !all.some((y) => y.name === outer && /app\.ticket_change_as\(/.test(y.src)));
+    expect(unwrapped, "誰がを入れる包みの無い名前を替えた中身").toEqual([]);
     const bad = mouths
       .filter((x) => !x.name.endsWith("_inner") && !/app\.ticket_change_as\(/.test(x.src) && !(x.name in ALLOW))
       .map((x) => `${x.name}(${x.args})`);
