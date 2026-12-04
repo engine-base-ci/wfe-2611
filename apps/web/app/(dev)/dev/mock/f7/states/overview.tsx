@@ -694,7 +694,6 @@ function GanttBody({ open = false, hint }: { open?: boolean; hint?: ReactNode })
         range={GANTT_RANGE}
         today={TODAY}
         groupBy="親子"
-        assignee="すべて"
         noDateCount={GANTT_NO_DATE.length}
         noDateOpen={open}
         tray={<NoDateTray variant="gantt" items={GANTT_NO_DATE} />}
