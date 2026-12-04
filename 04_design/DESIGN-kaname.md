@@ -1603,6 +1603,34 @@ components:
     rounded: "{rounded.full}"
   person-tag-x-hover:   # 人の札の × のホバーで敷く人の色の濃さ（v1.0.4・K-1434・下絵の 16%）
     opacity: 0.16
+  datefield-day:        # 日付の欄（components/k/date-field・K-1436）：日の升 44 角（押す的を大きく。.k-datefield-grid の列と行で当てる）
+    width: "44px"
+    height: "44px"
+  datefield-dot:        # 日付の欄：升の中の丸 36 角（K-1436）
+    width: "36px"
+    height: "36px"
+  datefield-quick:      # 日付の欄：早見の列の幅（768 以上・K-1436）
+    width: "136px"
+  datefield-q:          # 日付の欄：767 以下の早見のボタンの幅の元（flex-basis・K-1436）
+    width: "96px"
+  datefield-nav:        # 日付の欄：前の月・次の月のボタン 32 角（K-1436）
+    width: "32px"
+    height: "32px"
+  datefield-pop:        # 日付の欄：小窓の縁（K-1436）
+    border: "1px solid {colors.line}"
+  datefield-rule:       # 日付の欄：早見と格子の区切り・足の上の線（K-1436）
+    border: "1px solid {colors.line-soft}"
+  datefield-other:      # 日付の欄：範囲のもう片方（開始日の輪・K-1436）
+    shadow: "inset 0 0 0 2px {colors.primary}"
+  datefield-today:      # 日付の欄：今日の点（丸 36 の下から 2・K-1436）
+    width: "4px"
+    height: "4px"
+    top: "30px"
+  datefield-focus:      # 日付の欄：引き金のキーボードの焦点（下の線・D-128.193 の押す物の形・K-1436）
+    shadow: "inset 0 -2px 0 {colors.primary}"
+  datefield-ring:       # 日付の欄：日の丸の外のキーボードの焦点の輪（outline と outline-offset・K-1436）
+    border: "2px solid {colors.primary}"
+    margin: "1px"
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:

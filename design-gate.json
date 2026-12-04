@@ -343,7 +343,10 @@
     "avatar": ".k-person-avatar",
     "avatar-sm": { "selector": ".k-person-avatar[data-size=\"sm\"]", "shape": ".k-person-avatar" },
     "person-tag": ".k-person-tag",
-    "person-tag-x": ".k-person-tag-x"
+    "person-tag-x": ".k-person-tag-x",
+    "datefield-dot": ".k-datefield-dot",
+    "datefield-nav": ".k-datefield-nav",
+    "datefield-pop": ".k-datefield-pop"
   },
   "component_exempt": [
     {
@@ -705,6 +708,38 @@
     {
       "part": "person-tag-x-hover",
       "reason": "濃さの値だけ・.k-person-tag-x:hover::before の opacity で当てる（v1.0.4・K-1434・components/k/chip.css が var(--k-c-person-tag-x-hover-opacity) で読む）。値は不透明度だけで、D5 が比べる面・角丸・余白の規則を持たない"
+    },
+    {
+      "part": "datefield-day",
+      "reason": "日付の欄（K-1436）：升の 44 角は .k-datefield-grid の grid-template-columns・grid-auto-rows の値で当てる（767 以下は 1fr に替わるので升の規則に幅を書かない）"
+    },
+    {
+      "part": "datefield-quick",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。格子の列（早見の列の幅 .k-datefield-quick）の規則の値で当てる（var(--k-c-datefield-quick-*) で読む）"
+    },
+    {
+      "part": "datefield-q",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。767 以下の早見のボタンの flex-basis の規則の値で当てる（var(--k-c-datefield-q-*) で読む）"
+    },
+    {
+      "part": "datefield-rule",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。早見と格子の区切り・足の上の線（border-right・border-top）の規則の値で当てる（var(--k-c-datefield-rule-*) で読む）"
+    },
+    {
+      "part": "datefield-other",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。範囲のもう片方の丸（[data-other] の box-shadow）の規則の値で当てる（var(--k-c-datefield-other-*) で読む）"
+    },
+    {
+      "part": "datefield-today",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。今日の点（::after）の規則の値で当てる（var(--k-c-datefield-today-*) で読む）"
+    },
+    {
+      "part": "datefield-focus",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。引き金の :focus-visible の box-shadow の規則の値で当てる（var(--k-c-datefield-focus-*) で読む）"
+    },
+    {
+      "part": "datefield-ring",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。日の丸の :focus-visible の outline・outline-offset の規則の値で当てる（var(--k-c-datefield-ring-*) で読む）"
     }
   ],
   "max_type_sizes": 10,
