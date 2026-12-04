@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""K-1509：段 v1.0.4 の全部の CI の前に、段の枝 i/v1.0.4 の設計図（チケットの md 21 枚・決定ログ・API の本体 01_チケット.md）を
+"""K-1509：段 v1.0.4 の全部の CI の前に、段の枝 i/v1.0.4 の設計図（チケットの md・決定ログ・API の本体 01_チケット.md）を
 切る段 c/v1.0.4 の今の版にそろえ、要件一覧と spec-sync の記録を作り直す（範囲の回 47369269539 の spec の赤）。
-  CI-001 FILES（md 21 枚・01_hearing/決定ログ_進行中.md・08_api/phase1/01_チケット.md）が、切る段の枝の版と中身の印（git の blob）で同じ
+  CI-001 木と切る段の枝の差（`git diff --name-only <c/v1.0.4> -- 11_tickets 01_hearing/決定ログ_進行中.md 08_api/phase1/01_チケット.md`
+         から build_index.py の生成物 3 つを除いた物）が 0 件。一覧は決まった字で持たない（c が進むたびに古くなるため・チケットの手順 1 と同じ命令）
   CI-002 API の本体 08_api/phase1/01_チケット.md に、G74 の本体への直の足し 5 行（K-1423 の優先度の段の口 4 行・K-1488 の作るの行）が無く、
          分かれ目の字の作るの行が在る（squash が「分かれ目の版に戻した物」を落とすと、ここで赤になる）
   CI-003 spec-sync の直近の記録（.qa/spec-sync/*/result.json の並びの最後）が PASS で、決定ログの印が木の版とも切る段の枝の版とも同じ
@@ -23,13 +24,13 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
-from k1502_stage_cut_sync_test import CUT, cut_ref, git, md_drift  # noqa: E402
+from k1502_stage_cut_sync_test import CUT, cut_ref, git  # noqa: E402
 
-IDS = ["K-1400", "K-1401", "K-1406", "K-1410", "K-1423", "K-1435", "K-1443", "K-1446", "K-1453", "K-1461", "K-1462",
-       "K-1463", "K-1480", "K-1481", "K-1483", "K-1484", "K-1485", "K-1493", "K-1494", "K-1495", "K-1498"]
 LOG = "01_hearing/決定ログ_進行中.md"
 BODY = "08_api/phase1/01_チケット.md"
-FILES = [f"11_tickets/{k}.md" for k in IDS] + [LOG, BODY]
+# 置く物の在りか（チケットの手順 1 の L と同じ）と、置かずに build_index.py で作る生成物（c の版は切る段で作り直さず古い）
+PATHS = ["11_tickets", LOG, BODY]
+GENERATED = ("11_tickets/README.md", "11_tickets/tickets.csv", "11_tickets/tickets.json")
 # G74（body_append_gate）が範囲の回 47369269539 で本体への直の足しと出した 5 行の字（中身は断片 01_チケット.d/K-1423.md・K-437.md に在る）
 GONE = [
     "| `POST /ticket_priorities` |",
@@ -42,6 +43,14 @@ GONE = [
 KEEP = "| 作る（画面で・下書き）・スマホの作る・はじめての見本 | 作る | `POST /tickets` | A99・A98 |"
 RECORDS = pathlib.Path(".qa") / "spec-sync"
 STAMP_KEY = "sources_sha256"
+
+
+def stage_drift(root: pathlib.Path, ref: str, base: str | None = None,
+                paths: list[str] = PATHS, generated: tuple[str, ...] = GENERATED) -> list[str]:
+    """base（無ければ木の中身）と切る段の枝 ref の差のファイル（片方にだけ在るも出る）から生成物を除いた物。空ならそろっている。
+    チケットの手順 1 の `git diff --name-only i/v1.0.4 c/v1.0.4 -- …` と同じ命令（git が失敗すれば CalledProcessError）"""
+    out = git(root, "diff", "--name-only", "-z", *([base] if base else []), ref, "--", *paths)
+    return sorted(f for f in out.split("\0") if f and f not in generated)
 
 
 def body_hits(text: str) -> list[str]:
@@ -79,9 +88,10 @@ def stamp_problems(record: pathlib.Path, path: str, want: dict[str, str]) -> lis
 
 class StageSpecCatchupTest(unittest.TestCase):
     def test_K1509_CI_001_files_match_cut(self) -> None:
-        """K1509-CI-001 FILES の 23 枚が切る段の枝の版と同じ（blob の印）"""
-        self.assertEqual(len(FILES), 23)
-        self.assertEqual(md_drift(ROOT, cut_ref(ROOT), FILES), [], "切る段で直した設計図が段の枝で古い版のまま")
+        """K1509-CI-001 木と切る段の枝の差（11_tickets・決定ログ・本体。生成物 3 つを除く）が 0 件"""
+        for f in (LOG, BODY, *GENERATED):   # 在りかの字が違って空の差になり、比べずに緑にならないように
+            self.assertTrue((ROOT / f).is_file(), f"{f} が木に無い")
+        self.assertEqual(stage_drift(ROOT, cut_ref(ROOT)), [], "切る段で直した設計図が段の枝で古い版のまま（手順 1・2 の命令で置き直す）")
 
     def test_K1509_CI_002_body_back_to_fork(self) -> None:
         """K1509-CI-002 本体 01_チケット.md に G74 の 5 行が無く、分かれ目の字の作るの行が在る"""
@@ -125,19 +135,32 @@ class StageSpecCatchupTest(unittest.TestCase):
             git(r, "config", "user.email", "t@example.invalid")
             git(r, "config", "user.name", "t")
             (r / "log.md").write_text("D-1\r\n", encoding="utf-8", newline="")
+            (r / "t").mkdir()
+            for f in ("t/K-1.md", "t/K-9.md", "t/README.md", "other.md"):
+                (r / f).write_text("old\n", encoding="utf-8")
             git(r, "add", "-A")
             git(r, "commit", "-qm", "base")
             git(r, "checkout", "-q", "-b", CUT)
             (r / "log.md").write_text("D-1\nD-2\n", encoding="utf-8")
-            git(r, "commit", "-qam", "cut")
+            for f in ("t/K-1.md", "t/K-2.md", "t/README.md", "other.md"):   # c で直した md・c で足した md・生成物・在りかの外
+                (r / f).write_text("cut\n", encoding="utf-8")
+            git(r, "add", "-A")
+            git(r, "commit", "-qm", "cut")
             git(r, "checkout", "-q", "main")
             ref = cut_ref(r)
             self.assertEqual(blob_sha(r, "main", "log.md"), sha_text(b"D-1\n"))
             self.assertNotEqual(blob_sha(r, ref, "log.md"), sha_text((r / "log.md").read_bytes()))
-            self.assertEqual(md_drift(r, ref, ["log.md"]), ["log.md"])
-            git(r, "checkout", ref, "--", "log.md")
+            paths, gen = ["t", "log.md"], ("t/README.md",)
+            want = ["log.md", "t/K-1.md", "t/K-2.md"]   # 生成物と在りかの外は出さず、c にだけ在る md は出す・同じ t/K-9.md は出さない
+            self.assertEqual(stage_drift(r, ref, paths=paths, generated=gen), want)
+            self.assertEqual(stage_drift(r, ref, base="main", paths=paths, generated=gen), want)   # 手順 1 の枝と枝の形
+            git(r, "checkout", ref, "--", *want)   # 手順 2 の形（一覧をそのまま置く）
             self.assertEqual(blob_sha(r, ref, "log.md"), sha_text((r / "log.md").read_bytes()))
-            self.assertEqual(md_drift(r, ref, ["log.md"]), [])
+            self.assertEqual(stage_drift(r, ref, paths=paths, generated=gen), [])
+            (r / "t" / "K-9.md").unlink()   # 木にだけ無くなった md も差に出る
+            self.assertEqual(stage_drift(r, ref, paths=paths, generated=gen), ["t/K-9.md"])
+            with self.assertRaises(subprocess.CalledProcessError):
+                stage_drift(r, "refs/heads/no-such", paths=paths, generated=gen)
             with self.assertRaises(subprocess.CalledProcessError):
                 blob_sha(r, ref, "no-such.md")
 
