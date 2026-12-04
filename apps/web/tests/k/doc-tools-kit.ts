@@ -4,6 +4,7 @@
 //   的は開発用の置き場 /dev/mock/f4v2-editor/<状態>（本物の部品を 1 つ置いた頁・doc-json に onChange に渡った文書の木が出る）。
 //   前からの試験（k567・k568・k587）もこの道を使う。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Locator, type Page } from "@playwright/test";
+import { hydrated } from "../_lib/hydrated";
 
 export const BUBBLE = "選んだ字の道具";
 /** 浮く帯の道具の名前と並び（表の外）。表の中にカーソルが在るときは最後に『表』が付く */
@@ -99,9 +100,11 @@ export const topTexts = (n: Node): string[] =>
       .join(""),
   );
 
-/** 押せない形か（native の disabled か aria-disabled） */
-export const isOff = async (l: Locator): Promise<boolean> =>
-  (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+/** 押せない形か（native の disabled か aria-disabled）。手当て（K-1356 の門）を待ってから読む（K-1363 の DW2） */
+export const isOff = async (l: Locator): Promise<boolean> => {
+  await hydrated(l.page());
+  return (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
+};
 
 /** 本文の頭から n 字を選ぶ（キーボードで・Home → Shift+→ を n 回）。浮く帯が出るまで待つ */
 export async function selectHead(page: Page, n: number) {
