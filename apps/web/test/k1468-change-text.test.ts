@@ -23,10 +23,11 @@ describe("K-1468 足した欄の更新の行の文", () => {
     expect(t({ field: "deleted", from: null, to: "x" })).toBeNull();
   });
 
-  it("K1468-UN-003 グループ・題名・種別：担当者と同じ形「〈名前〉を a → b に変えました」・空は（空）・40 字で切る", () => {
+  it("K1468-UN-003 グループ・題名・種別・節目（K-1490 の milestone）：担当者と同じ形「〈名前〉を a → b に変えました」・空は（空）・40 字で切る", () => {
     expect(t({ field: "scope", from: "営業", to: "受託開発" })).toBe("グループを 営業 → 受託開発 に変えました");
     expect(t({ field: "title", from: "前の題名", to: "後の題名" })).toBe("題名を 前の題名 → 後の題名 に変えました");
     expect(t({ field: "kind", from: "タスク", to: "課題" })).toBe("種別を タスク → 課題 に変えました");
+    expect(t({ field: "milestone", from: null, to: "12月 締め" })).toBe("節目を （空） → 12月 締め に変えました");
     expect(t({ field: "title", from: null, to: "あ".repeat(41) })).toBe(
       `題名を （空） → ${"あ".repeat(40)}… に変えました`,
     );

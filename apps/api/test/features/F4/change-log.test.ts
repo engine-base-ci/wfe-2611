@@ -443,7 +443,7 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
     expect(((await itemChanges(w, t.id))["points"] as Json[]).map((p) => p["n"])).toEqual([2, 1]);
   });
 
-  it("K1462-DB-020 正常 × 版の頁：点の by_kind（member・ai・system）。by_ai は ai のときだけ true・自動の処理の by は null。作成の点 1 は作った人が無ければ ai（今までの by_ai true のまま）。作成・削除・リンク・ゲストへの共有・AI に任せる印・仕様を書かない訳の欄だけの行は点にしない", async () => {
+  it("K1462-DB-020 正常 × 版の頁：点の by_kind（member・ai・system）。by_ai は ai のときだけ true・AI の点の by は持ち主（answer=ca6e30bdb31e）・自動の処理の by は null。作成の点 1 は作った人が無ければ ai（今までの by_ai true のまま）。作成・削除・リンク・ゲストへの共有・AI に任せる印・仕様を書かない訳の欄だけの行は点にしない", async () => {
     const w = await world(f, "K1462-020");
     const t = await mkTicket(f, w);
     await asPerson(f, w.boss, (c) => log(c, t.id, [{ field: "assignee", from: "高本", to: "佐藤" }]));
@@ -461,8 +461,8 @@ describe("K-1462 更新の行を書く 1 つの口", () => {
       [1, "ai", true],
     ]);
     expect(pts[0]!["by"]).toBeNull();
-    // AI の行は created_by に持ち主が入るが、点の by は member の行だけ（AI の点は null）
-    expect(pts[1]!["by"]).toBeNull();
+    // AI の行は created_by に持ち主が入り、点の by はその持ち主（画面は「高本のAI」と出す・answer=ca6e30bdb31e・D-150.64）
+    expect((pts[1]!["by"] as Json)["id"]).toBe(w.boss.id);
     expect((pts[2]!["by"] as Json)["id"]).toBe(w.boss.id);
   });
 

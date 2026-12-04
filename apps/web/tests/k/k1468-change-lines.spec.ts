@@ -88,21 +88,23 @@ test("K1468-UI-004 幅 375・768・1440：AI・自動の処理・長い題名の
   }
 });
 
-test("K1468-UI-005 版の頁の項目の変更：点の誰がは by_kind で、自動の処理は「自動の処理」・AI は「AI」・人は名前（by_kind の無い前の答えは今のまま）", async ({
+test("K1468-UI-005 版の頁の項目の変更：点の誰がは by_kind で、自動の処理は「自動の処理」・AI は持ち主が在れば「高本のAI」・無ければ「AI」（answer=ca6e30bdb31e）・人は名前（by_kind の無い前の答えは今のまま）", async ({
   page,
 }) => {
   await mockVersions(page, {
     points: [
       { n: 1, at: "2026-11-21T00:40:00Z", by: "高本", summary: "作成" },
-      { n: 2, at: "2026-11-21T01:05:00Z", by: null, ai: true, kind: "ai", summary: "状態を変えた" },
-      { n: 3, at: "2026-11-21T01:42:00Z", by: null, kind: "system", summary: "状態を変えた" },
+      { n: 2, at: "2026-11-21T01:05:00Z", by: "高本", ai: true, kind: "ai", summary: "状態を変えた" },
+      { n: 3, at: "2026-11-21T01:42:00Z", by: null, ai: true, kind: "ai", summary: "状態を変えた" },
+      { n: 4, at: "2026-11-21T01:50:00Z", by: null, kind: "system", summary: "状態を変えた" },
     ],
-    diffs: { "2-3": [] },
+    diffs: { "3-4": [] },
   });
   await openVersions(page, "?of=items");
   await expect(verItems(page).locator("small")).toHaveText([
-    "自動の処理 ・ 11/21 10:42 ・ 状態を変えた",
-    "AI ・ 11/21 10:05 ・ 状態を変えた",
+    "自動の処理 ・ 11/21 10:50 ・ 状態を変えた",
+    "AI ・ 11/21 10:42 ・ 状態を変えた",
+    "高本のAI ・ 11/21 10:05 ・ 状態を変えた",
     "高本 ・ 11/21 09:40 ・ 作成",
   ]);
 });
