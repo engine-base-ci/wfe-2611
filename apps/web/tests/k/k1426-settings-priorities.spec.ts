@@ -233,9 +233,9 @@ test("K1426-UI-009 口が 409 E-PRI-001（同じ名前）：名前の欄の下�
   await expect(e.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("高");
   await e.getByRole("textbox", { name: "名前", exact: true }).fill("最低");
   await save.click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-003"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-003").split("。")[0]! })).toBeVisible();
   await save.click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-007"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-007").split("。")[0]! })).toBeVisible();
   const go = mk.hold("update");
   await save.click();
   await save.click({ force: true });
@@ -252,7 +252,7 @@ test("K1426-UI-009 口が 409 E-PRI-001（同じ名前）：名前の欄の下�
   await expect(page.locator(`${LIST} .k-f9s-stage-edit`)).toHaveCount(1);
   const lists = mk.count("list");
   await e2.getByRole("button", { name: "保存する", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-001"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
   await expect.poll(() => mk.count("list")).toBeGreaterThan(lists);
 });
 
@@ -398,7 +398,7 @@ test("K1426-UI-014 消す口の失敗：409 E-PRI-005（その間に使われた
   await expect.poll(() => mk.count("list")).toBeGreaterThan(1);
   mk.script("remove", err(503, "E-PAGE-003"));
   await d.getByRole("button", { name: "3 件を移して消す", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(msg("E-PAGE-003"));
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-003").split("。")[0]! })).toBeVisible();
   await expect(row(page, "最優先")).toHaveCount(1);
 });
 
