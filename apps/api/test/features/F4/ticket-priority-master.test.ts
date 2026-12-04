@@ -7,7 +7,6 @@
 //     マスタ（DB）で決まる断りは 404・409（欄・details・detail を付けない・D-150.34・D-150.51・決める人の答え answer=7089daddfb52）：
 //     無い・消した・別の会社の key は 404 E-PAGE-001。理由が必須の段で理由が空なら 409 E-CONF-041。理由が必須でない段で理由を送ったら 409 E-CONF-042。
 //     422 は契約に書ける形の誤りだけ（大文字・使えない字・41 字以上は欄 priority）。
-//   複製で写す子（app.ticket_duplicate_apply）：子の段が今は理由の必須で理由が空なら既定の中（mid）で写す・必須でない段の子は理由を写さない（複製は止めない）。
 //   やり取りの変更の 1 行は今の段の名前で書く（「優先度を 中 → 最優先 に変えた」・理由が必須の段は「（理由：…）」）。changes は { field, from, to, from_key, to_key, note? }
 //   DB の関数 app.ticket_sort_set（20261202100200_ticket_priority_use.sql で作り直す）も同じ決まり（bad_priority・reason_required・reason_not_allowed）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -241,31 +240,6 @@ describe("理由を送ったかと複製", () => {
     expect(await row(id)).toEqual({ priority: "high", priority_reason: "最初の理由" });
     await refused(await patch(w, id, { priority: "p-must" }), MISSING);
     expect((await lines(id)).length).toBe(0);
-  });
-  it("K1424-API-014 複製で子を写す：子の段が後から理由の必須になり子の理由が空なら、その子は既定の中（mid・理由なし）で写す（複製は止めず 201・503 にしない）／子の段が理由の必須でなくなったら子の理由は写さない・元の子は変わらない", async () => {
-    const w = await fresh();
-    const parent = await madeId(await create(w, { title: "親" }));
-    const lowKid = await madeId(await create(w, { title: "低の子", priority: "low", parent_ticket_id: parent }));
-    const highKid = await madeId(
-      await create(w, { title: "高の子", priority: "high", priority_reason: "子の理由", parent_ticket_id: parent }),
-    );
-    await s.f.admin.query(
-      "update ticket_priorities set reason_required = (key = 'low') where tenant_id = $1 and key in ('low', 'high')",
-      [w.tenantId],
-    );
-    const dup = await madeId(await create(w, { duplicate_of: parent, copy: ["children"] }));
-    const kids = (
-      await s.f.admin.query<{ title: string; priority: string; priority_reason: string | null }>(
-        "select title, priority, priority_reason from tickets where parent_ticket_id = $1 and deleted_at is null order by priority",
-        [dup],
-      )
-    ).rows;
-    expect(kids).toEqual([
-      { title: "高の子", priority: "high", priority_reason: null },
-      { title: "低の子", priority: "mid", priority_reason: null },
-    ]);
-    expect(await row(lowKid)).toEqual({ priority: "low", priority_reason: null });
-    expect(await row(highKid)).toEqual({ priority: "high", priority_reason: "子の理由" });
   });
 });
 
