@@ -7278,6 +7278,7 @@ components:
         milestone_id: &id681
           type: string
           format: uuid
+          nullable: true
         estimate_minutes: &id682
           type: integer
           nullable: true
@@ -7742,8 +7743,9 @@ components:
           format: date
         description: &id727
           type: string
+          nullable: true
         position: &id728
-          type: string
+          type: integer
         id:
           type: string
           format: uuid
@@ -7756,6 +7758,18 @@ components:
         updated_at:
           type: string
           format: date-time
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          nullable: true
       required:
       - id
       x-table: ticket_milestones
@@ -50822,12 +50836,6 @@ paths:
       security:
       - session: []
       parameters:
-      - name: scope_id
-        in: query
-        allowEmptyValue: true
-        schema:
-          type: string
-          format: uuid
       - name: cursor
         in: query
         allowEmptyValue: true
@@ -50846,7 +50854,18 @@ paths:
         allowEmptyValue: true
         schema:
           type: string
-          pattern: ^[a-z_][a-z0-9_]{0,62}$
+          enum:
+          - created_at
+          - created_by
+          - deleted_at
+          - description
+          - due_on
+          - id
+          - name
+          - position
+          - tenant_id
+          - updated_at
+          - updated_by
       responses:
         '200':
           description: 成功
