@@ -1,7 +1,9 @@
 // 色の段の決め（v1.0.4・K-1434・D-128.189・D-128.190）。状態・種別・優先度・役割・人の色を 1 か所で決める（design-system §10）。
 //   画面ごとの別の決め（F7 overview/head.tsx・F4 ticket-list/list-table.tsx・F4 create-ticket/detail-head.tsx の表・
 //   F7 overview-data.ts と F7 notice-text.ts の人の色）は K-1438・K-1439 がここを読む形に替える。
-//   色の値は正本の色の段（features/F7/overview/tones.css の data-f7-tone）だけを使い、ここは「何に・どの段」を決めるだけ。口を呼ばない
+//   色の値は正本の色の段（data-f7-tone → トークン --k-f7-tone*）だけを使い、ここは「何に・どの段」を決めるだけ。口を呼ばない
+import { KIND_COLOR_KEY } from "../../lib/api/kind-color";
+
 export type Tone =
   | "neutral"
   | "indigo"
@@ -51,20 +53,9 @@ export const KIND_TONE: Readonly<Record<string, Tone>> = {
   課題: "warning",
   会議: "tertiary",
 };
-/** 種別の色の値（口が返す #RRGGBB・マスタで作った種別の色）→ 色の段。既定の 4 つは名前の決めが勝つ（どの画面でも同じ顔） */
-export const KIND_COLOR_TONE: Readonly<Record<string, Tone>> = {
-  "#186F69": "teal",
-  "#B45309": "warning",
-  "#6B5B99": "lavender",
-  "#22345C": "indigo",
-  "#2F4B7C": "indigo",
-  "#7E570D": "amber",
-  "#A34A3E": "coral",
-  "#516F46": "sage",
-  "#6B3F5E": "plum",
-  "#537E7B": "teal-light",
-  "#6D4AA6": "tertiary",
-};
+/** 種別の色の値（口が返す #RRGGBB・マスタで作った種別の色）→ 色の段。既定の 4 つは名前の決めが勝つ（どの画面でも同じ顔）。
+ *  鍵の表は口の側 lib/api/kind-color.ts（components/k に生の色を書かない・K-24）。ここは段の型に合わせて書き出すだけ */
+export const KIND_COLOR_TONE: Readonly<Record<string, Tone>> = KIND_COLOR_KEY;
 /** 種別の段：名前の決め → 色の値の決め → 中立 */
 export const kindTone = (name: string, color?: string | null): Tone =>
   KIND_TONE[name] ?? (color ? KIND_COLOR_TONE[color.toUpperCase()] : undefined) ?? "neutral";

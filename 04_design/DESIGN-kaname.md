@@ -87,6 +87,25 @@ data:
   # 人の顔の色・層の札に使う 2 色（D-128.75）
   lavender: "#6B5B99"
   teal-light: "#537E7B"  # 白い字で 4.5:1（もとの #5E8F8B は 3.63:1 で AA に届かなかった・K-24 の確かめで見つけた）
+tones:
+  # 段 8（F7）の見え方が共有する色の組（本文 Colors の F7 の節の表と同じ）。新しい色は足さず、既存の色を 3 つずつ組にする。
+  # gen_tokens.py --web が k-tokens.css に [data-f7-tone="<段>"] { --k-f7-tone・--k-f7-tone-soft・--k-f7-tone-ink } として出す（v1.0.4・K-1434）
+  # tone＝濃い色・soft＝淡い面・ink＝淡い面の上の字。色は参照なので、暗いテーマでは暗い側の値に替わる
+  neutral: { tone: "{colors.neutral-strong}", soft: "{colors.surface-variant}", ink: "{colors.on-surface-variant}" }
+  indigo: { tone: "{data.indigo}", soft: "{colors.primary-container}", ink: "{colors.on-primary-container}" }
+  tertiary: { tone: "{colors.tertiary}", soft: "{colors.tertiary-container}", ink: "{colors.on-tertiary-container}" }
+  warning: { tone: "{state.warning}", soft: "{state.warning-container}", ink: "{state.on-warning-container}" }
+  progress: { tone: "{state.progress}", soft: "{state.progress-container}", ink: "{state.on-progress-container}" }
+  amber: { tone: "{data.amber}", soft: "{state.warning-container}", ink: "{state.on-warning-container}" }
+  success: { tone: "{state.success}", soft: "{state.success-container}", ink: "{state.on-success-container}" }
+  danger: { tone: "{state.danger}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
+  hold: { tone: "{colors.on-surface-variant}", soft: "{colors.surface-variant}", ink: "{colors.on-surface-variant}" }
+  teal: { tone: "{data.teal}", soft: "{colors.secondary-container}", ink: "{colors.on-secondary-container}" }
+  teal-light: { tone: "{data.teal-light}", soft: "{colors.secondary-container}", ink: "{colors.on-secondary-container}" }
+  lavender: { tone: "{data.lavender}", soft: "{colors.ai-container}", ink: "{colors.on-tertiary-container}" }
+  plum: { tone: "{data.plum}", soft: "{colors.ai-container}", ink: "{colors.on-tertiary-container}" }
+  coral: { tone: "{data.coral}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
+  sage: { tone: "{data.sage}", soft: "{state.success-container}", ink: "{state.on-success-container}" }
 typography:
   # 書体は Noto Sans JP 1 つ（D-128.3）。密度は 1 行 36px・本文 13px（D-128.13）
   h1:
@@ -1714,7 +1733,7 @@ Material Design 3 の役割ベース命名を採用する。加えて Kaname 固
 
 ### 見え方の色の段（F7）
 
-段 8 の見え方（概要・カレンダー・ガント）と期限の印が共有する色の段。新しい色は足さず、既存の色トークンを 3 つずつ組にする。部品は `data-f7-tone="<段>"` を付け、`apps/web/features/F7/overview/tones.css`（この表のとおりの CSS）が `--k-f7-tone`（濃い色）・`--k-f7-tone-soft`（淡い面）・`--k-f7-tone-ink`（淡い面の上の字）を与える。
+段 8 の見え方（概要・カレンダー・ガント）と期限の印が共有する色の段。新しい色は足さず、既存の色トークンを 3 つずつ組にする。部品は `data-f7-tone="<段>"` を付け、`--k-f7-tone`（濃い色）・`--k-f7-tone-soft`（淡い面）・`--k-f7-tone-ink`（淡い面の上の字）を読む。値の正本は上の `tones:`（この表と同じ組）で、`gen_tokens.py --web` がトークン `apps/web/styles/k-tokens.css` に `[data-f7-tone="<段>"]` の規則として出す（v1.0.4・K-1434：components/k の部品も正本のトークンだけを読む）。`apps/web/features/F7/overview/tones.css` は段 8 の部品が読む同じ規則の写しで、`gen_tokens.py --web`（--check を含む）が正本と同じ宣言かを毎回確かめる。
 
 | 段 | 濃い色 | 淡い面 | 淡い面の上の字 |
 |---|---|---|---|
