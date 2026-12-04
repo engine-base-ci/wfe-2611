@@ -16,7 +16,7 @@ import {
   typeKey,
   type FieldOption,
 } from "./fields-shape";
-import { dropProps, gripProps, type GripLive } from "./grip-props";
+import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 import "./settings.css";
 
 const noop = (): void => undefined;
@@ -44,7 +44,7 @@ const KIND_TEMPLATE: Doc = {
 
 /** 選べる色（正本の見分けの色 8 つ） */
 export type Tone = "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
-const TONES: readonly { tone: Tone; name: string }[] = [
+export const TONES: readonly { tone: Tone; name: string }[] = [
   { tone: "indigo", name: "藍" },
   { tone: "teal", name: "青緑" },
   { tone: "amber", name: "黄土" },
@@ -56,12 +56,23 @@ const TONES: readonly { tone: Tone; name: string }[] = [
 ];
 
 /** 色を選ぶ（onChange を渡すと value で制御する。渡さない呼び方（モック）は既定の印だけ） */
-export function ColorPick({ value, name, onChange }: { value: Tone; name: string; onChange?: (t: Tone) => void }) {
+export function ColorPick<T extends string = Tone>({
+  value,
+  name,
+  onChange,
+  tones = TONES as unknown as readonly { tone: T; name: string }[],
+}: {
+  value: T;
+  name: string;
+  onChange?: (t: T) => void;
+  /** 選べる色（無ければ見分けの色 8 つ。優先度は赤・灰も選べる） */
+  tones?: readonly { tone: T; name: string }[];
+}) {
   return (
     <fieldset className="k-f9s-colors">
       <legend className="k-label">色</legend>
       <div className="k-f9s-swatches">
-        {TONES.map((t) => (
+        {tones.map((t) => (
           <label key={t.tone} className="k-f9s-swatch" data-tone={t.tone} title={t.name}>
             <Radio
               name={name}

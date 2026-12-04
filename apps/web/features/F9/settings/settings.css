@@ -305,3 +305,11 @@
     padding: var(--k-s-md);
   }
 }
+
+/* v1.0.4（優先度のマスタ・K-1426）：優先度は赤・灰も選べる */
+.k-f9s-swatch[data-tone="danger"] {
+  background: var(--k-st-danger);
+}
+.k-f9s-swatch[data-tone="neutral"] {
+  background: var(--k-neutral-strong);
+}
