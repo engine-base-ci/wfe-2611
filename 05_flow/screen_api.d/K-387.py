@@ -17,6 +17,8 @@
 #   選べない節目（無い・消した・別の会社）は 404 E-PAGE-001（欄・明細なし）。更新の行は引き金（K-1490）
 # K-1456：題名の組（features/F4/ticket-title/・DB の関数 app.ticket_title_set・20261202120000）。作るときと同じ決まり（前後の空白だけ落とす・NFKC で整えない・送った字で 1〜200 字・D-150.34）。
 #   更新の行と証跡は取引の終わりの引き金 tickets_change_people（K-1464）が残す
+# K-1499：種別とグループの組（K-1457）に with_children（真偽）を足す（DB の関数 app.ticket_kind_scope_set を 20261202120200 で作り直す）。
+#   真でグループが変わるときだけ子・孫も同じ取引で同じグループへ移す。直せない子・孫が 1 件でもあれば 403 E-TKT-005 で何も移さない（D-128.214）
 INPUTS = {
     "updateTicket": ("TicketUpdateInput", {"stage_id": "uuid", "stage_key": "string", "actual_minutes": "integer?", "hold_reason": "string", "resume_condition": "string",
                                            "priority": "string", "priority_reason": "string", "parent_ticket_id": "uuid?",
@@ -25,7 +27,8 @@ INPUTS = {
                                            "expected_due_on": "string?", "expected_start_on": "string?",
                                            "kind_id": "uuid", "scope_id": "uuid",
                                            "milestone_id": "uuid?",
-                                           "title": "string"}),
+                                           "title": "string",
+                                           "with_children": "boolean"}),
 }
 
 RESPONSES = {
@@ -54,6 +57,9 @@ VALUE_RANGES = {
 
 ERRORS_4XX = {
     "updateTicket": [
+        {"status": 403, "code": "E-TKT-005", "body": {"error": "forbidden", "code": "E-TKT-005"}, "errors": ["E-TKT-005"],
+         "trigger": "子も一緒に移すとき、押した人が直せない子・孫がある（K-1499）",
+         "ears_form": "UNWANTED: IF 子も一緒に移すときに押した人が直せない子・孫があるなら、Kaname は 403 と E-TKT-005 を返し、何も移さない"},
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
          "trigger": "チケットが無い・別の会社・消した（入口の行の守り）か、段の id（stage_id）が指す段が無い・別の会社の段・消した段（欄 stage_id）か、親（parent_ticket_id）が指すチケットが無い・別の会社・消した・自分に見えない、会社の項目（fields）の鍵が指す項目が無い・別の会社・消した（欄・明細なし）か、種別（kind_id）が無い・別の会社・消した、移す先のグループ（scope_id）が無い・別の会社・消した・自分に見えない（K-1457）か、節目（milestone_id）が指す節目が無い・消した・別の会社（欄・明細なし・K-1492）",
          "ears_form": "UNWANTED: IF チケットか指した段・親が無いか見えないなら、Kaname は 404 を返し、在るかを漏らさず何も書かない"},
@@ -150,7 +156,7 @@ ERRORS_4XX = {
 # 形全体の決まり（欄をまたぐ決まり・K-355 の INPUT_RULES の書き方・代表の答え answer=f0f290e785a9：検査の例外は足さない）。口の振る舞いと同じ 422
 #   1 段は stage_id か stage_key の片方だけ／空の体は断る（どれか 1 欄は要る）／stage_key hold は理由と条件が要る／stage_key todo・doing は理由と条件を付けない
 #   「ほかの欄（担当者など・題名は K-1456 で足した）」は入力の形に無い欄＝知らない欄なので、形が断る（E-VAL-018 の前処理と同じ 422）
-_FIELDS = ["stage_id", "stage_key", "actual_minutes", "hold_reason", "resume_condition", "priority", "priority_reason", "parent_ticket_id", "fields", "estimate_minutes", "due_on", "start_on", "kind_id", "scope_id", "milestone_id", "title"]
+_FIELDS = ["stage_id", "stage_key", "actual_minutes", "hold_reason", "resume_condition", "priority", "priority_reason", "parent_ticket_id", "fields", "estimate_minutes", "due_on", "start_on", "kind_id", "scope_id", "milestone_id", "title", "with_children"]
 INPUT_RULES = {
     "updateTicket": {"allOf": [
         {"not": {"required": ["stage_id", "stage_key"]}},
