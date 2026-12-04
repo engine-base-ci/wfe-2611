@@ -63,11 +63,16 @@ export function Face({ look }: { look: Look }) {
       );
     }
     case "milestone":
+      // 期日は目に見せるだけ（aria-hidden）。選ぶ欄の項目の読み上げの名前は節目の名前だけ（KOption.label・K-1442「顔の字だけの名前」）
       return (
         <span className="k-face" data-f7-tone="indigo">
           <Flag className="k-face-icon" size={14} aria-hidden="true" />
           <span className="k-face-text">{look.name}</span>
-          {look.due ? <span className="k-face-sub">{look.due}</span> : null}
+          {look.due ? (
+            <span className="k-face-sub" aria-hidden="true">
+              {look.due}
+            </span>
+          ) : null}
         </span>
       );
     case "person":
