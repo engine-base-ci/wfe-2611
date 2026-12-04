@@ -4,6 +4,7 @@
 //   本番（K-839）は任意の props（ProfileActions）で操作を受け取る。渡さない呼び方（モック）は今の見た目のまま
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, Callout, LoadingBody, Radio, Select, TextField } from "@/components/k";
+import { personTone } from "@/components/k/tone";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import {
   NAME_EMPTY,
@@ -18,9 +19,15 @@ import {
   type MeWeek,
   type MeZone,
 } from "./me-shape";
+import "@/features/F7/overview/tones.css";
 import "./account.css";
 
+/** 顔の丸の人の色（id が無ければ付けない・K-1487） */
+const toneOf = (p: ProfileState): string | undefined => (p.memberId ? personTone(p.memberId) : undefined);
+
 export interface ProfileState {
+  /** 人の id（getMe の member.id）。顔の丸の人の色（personTone）を決める。無ければ色を付けない */
+  memberId?: string;
   name: string;
   nick: string;
   email: string;
@@ -98,7 +105,7 @@ function Face({ p, a }: { p: ProfileState; a: ProfileActions }) {
           写
         </span>
       ) : (
-        <span className="k-f10a-avatar" aria-hidden="true">
+        <span className="k-f10a-avatar" aria-hidden="true" data-f7-tone={toneOf(p)}>
           {first}
         </span>
       )}
@@ -137,7 +144,7 @@ function Preview({ p }: { p: ProfileState }) {
       <li className="k-f10a-preview">
         <div>
           <span>右上の顔・アバター</span>
-          <span className="k-f10a-avatar" aria-hidden="true">
+          <span className="k-f10a-avatar" aria-hidden="true" data-f7-tone={toneOf(p)}>
             {first}
           </span>
           <span className="k-f10a-note">呼ばれ方の 1 文字目</span>

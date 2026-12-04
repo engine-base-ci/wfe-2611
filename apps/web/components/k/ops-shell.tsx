@@ -21,6 +21,8 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import { KanameSymbol } from "./brand";
 import { routeOf } from "./route-of";
 import { NavSkel } from "./skeleton";
@@ -75,7 +77,8 @@ export interface OpsShellProps {
   /** 左のバーの数の印（問い合わせ・請求）。0 や無しなら出さない */
   badges?: { support?: number; billing?: number };
   /** 操作している運営の人（右上の丸に頭の 1 字） */
-  operator: { name: string; initial: string };
+  /** id は人の id（members.id）。人の色（personTone）を決める。無ければ色を付けない */
+  operator: { name: string; initial: string; id?: string };
   /** 鈴の数（無ければ数の印なし） */
   notices?: number;
   /** 帯の上に置く帯（中を見ている間の帯など）。無ければ何も出さない */
@@ -275,7 +278,11 @@ export function OpsShell(p: OpsShellProps) {
               tabIndex={-1}
               title="まだ使えません"
             >
-              <span className="k-avatar" aria-hidden="true">
+              <span
+                className="k-avatar"
+                aria-hidden="true"
+                data-f7-tone={p.operator.id ? personTone(p.operator.id) : undefined}
+              >
                 {p.operator.initial}
               </span>
               ▾

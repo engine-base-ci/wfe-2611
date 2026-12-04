@@ -99,13 +99,15 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
       </OpsShell>
     );
   const counts = r?.kind === "ok" ? r.counts : {};
+  // 人の色の id は外枠の口の operator.member_id（members.id＝/ops/team の行の id と同じ）。ログインの id は渡さない（K-1487）
+  const me = r?.kind === "ok" ? (r.data.operator as { member_id?: unknown } | undefined)?.member_id : undefined;
   return (
     <CrumbsContext.Provider value={setCrumbs}>
       <OpsShell
         screen={screen}
         crumbs={crumbs ?? [{ label: navOf(screen).label }]}
         badges={counts}
-        operator={operator}
+        operator={{ ...operator, ...(typeof me === "string" ? { id: me } : {}) }}
         hrefs={OPS_HREFS}
       >
         {children}
