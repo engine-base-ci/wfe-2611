@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { applyTheme } from "@/components/k/theme";
 import { call } from "@/lib/api/call";
+import { clearShellView } from "@/lib/shell-view";
 import type { Theme } from "@/lib/theme";
 import {
   ORG_GONE,
@@ -28,6 +29,8 @@ import { ME_KEY } from "./use-me";
 
 const INVITES_KEY = ["k844", "invitations"] as const;
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+/** 外枠の答えの前の PC の行 */
+const PC_CHECKING = { title: "PC の状態を確かめています", hint: "" } as const;
 const DOWN = CATALOG["E-PAGE-003"]?.message ?? "E-PAGE-003";
 
 function useMeOnOpen(screen: string): UseQueryResult<MeAnswer> {
@@ -48,7 +51,8 @@ export interface MeMenuBoxProps {
   screen: string;
   /** 読み中・読めないときの名前（外枠の名前） */
   fallbackName: string;
-  bridgeConnected: boolean;
+  /** PC の状態。null は外枠の答えの前（分からない：嘘の「つないでいない」を出さない・K-1402） */
+  bridgeConnected: boolean | null;
   theme: Theme;
   onSignOut: () => void;
 }
@@ -61,7 +65,7 @@ export function MeMenuBox({ screen, fallbackName, bridgeConnected, theme, onSign
     <MeMenuPanel
       who={whoOf(answer, fallbackName)}
       aiHint={aiHintOf(answer, fallbackName)}
-      pc={pcLine(bridgeConnected)}
+      pc={bridgeConnected === null ? PC_CHECKING : pcLine(bridgeConnected)}
       theme={t}
       onTheme={(next) => {
         setT(next);
@@ -113,6 +117,7 @@ export function OrgMenuBox({ screen, workspaceName }: OrgMenuBoxProps) {
       return;
     }
     if (r.ok) {
+      clearShellView(); // 前の会社の外枠の表示の値を残さない（K-1402）
       window.location.assign("/tickets");
       return;
     }
