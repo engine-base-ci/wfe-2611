@@ -105,6 +105,23 @@ begin
   if not exists (select 1 from ticket_kinds k where k.id = v_kind and k.tenant_id = v_tenant and k.deleted_at is null) then
     return jsonb_build_object('ok', false, 'status', 404, 'code', 'KIND_GONE', 'field', 'kind_id');
   end if;
+  -- 段（K-1488）：stage_id が無ければ会社の消していない段の先頭（position・id の順）。在れば段の行を for share で押さえ
+  --   （段を消す app.ticket_stage_delete は段の行を for update で押さえてから数えるので、どちらの順でも消した段にチケットができない）、
+  --   無い・別の会社・消した段は STAGE_GONE（404）、仕組みの段・完了・保留は STAGE_NOT_CREATABLE（409）
+  if nullif(p->>'stage_id', '') is null then
+    select s.id into v_stage from ticket_stages s
+      where s.tenant_id = v_tenant and s.deleted_at is null order by s.position, s.id limit 1;
+  else
+    select s.id, s.key, s.is_fixed into v_stage_row from ticket_stages s
+      where s.id = (p->>'stage_id')::uuid and s.tenant_id = v_tenant and s.deleted_at is null for share;
+    if not found then
+      return jsonb_build_object('ok', false, 'status', 404, 'code', 'STAGE_GONE', 'field', 'stage_id');
+    end if;
+    if v_stage_row.is_fixed or v_stage_row.key in ('done', 'hold') then
+      return jsonb_build_object('ok', false, 'status', 409, 'code', 'STAGE_NOT_CREATABLE', 'field', 'stage_id');
+    end if;
+    v_stage := v_stage_row.id;
+  end if;
   if not app.ticket_member_ok(v_tenant, v_assignee) then
     return jsonb_build_object('ok', false, 'status', 404, 'code', 'ASSIGNEE_GONE', 'field', 'assignee_member_id');
   end if;
@@ -148,23 +165,6 @@ begin
       return jsonb_build_object('ok', false, 'status', 422, 'code', 'SPEC_INVALID', 'field', 'specs.' || (v_spec.n - 1));
     end if;
   end loop;
-  -- 段（K-1488）：stage_id が無ければ会社の消していない段の先頭（position・id の順）。在れば段の行を for share で押さえ
-  --   （段を消す app.ticket_stage_delete は段の行を for update で押さえてから数えるので、どちらの順でも消した段にチケットができない）、
-  --   無い・別の会社・消した段は STAGE_GONE（404）、仕組みの段・完了・保留は STAGE_NOT_CREATABLE（409）
-  if nullif(p->>'stage_id', '') is null then
-    select s.id into v_stage from ticket_stages s
-      where s.tenant_id = v_tenant and s.deleted_at is null order by s.position, s.id limit 1;
-  else
-    select s.id, s.key, s.is_fixed into v_stage_row from ticket_stages s
-      where s.id = (p->>'stage_id')::uuid and s.tenant_id = v_tenant and s.deleted_at is null for share;
-    if not found then
-      return jsonb_build_object('ok', false, 'status', 404, 'code', 'STAGE_GONE', 'field', 'stage_id');
-    end if;
-    if v_stage_row.is_fixed or v_stage_row.key in ('done', 'hold') then
-      return jsonb_build_object('ok', false, 'status', 409, 'code', 'STAGE_NOT_CREATABLE', 'field', 'stage_id');
-    end if;
-    v_stage := v_stage_row.id;
-  end if;
   begin   -- 断り（会社の項目）でこの塊を丸ごと戻すための入れ子（下の exception when sqlstate 'KF437'）
   begin
     insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, parent_ticket_id,
