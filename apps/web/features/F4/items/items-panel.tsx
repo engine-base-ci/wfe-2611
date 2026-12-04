@@ -3,10 +3,9 @@
 //   section.k-props（region「属性」）の中に notion-parts の PropRow を並べる（行の作りは写さない）。区（担当・日付と時間・関連）の見出しは無い。
 //   並び：状態・担当者・承認する人・優先度・種別・期限・開始日・予定時間・実績時間・節目・グループ・親・会社の項目（並びの順 position・型で分けない・D-150.36・D-150.37）。
 //   用意してある項目の中身は差し込み口（slots）で受ける。無ければ値は空。状態・種別・実績時間・グループは渡したときだけ行を出す
-//   （開発用の頁は渡さない・本物の詳細は detail-props.tsx が全部渡す）。会社の項目は必須なら印、長い文章なら全幅の行。
+//   （開発用の頁は渡さない・本物の詳細は detail-props.tsx が全部渡す）。会社の項目の行は K-1460 の共通の行の部品 FieldPropRow（field-prop-row.tsx）が組む（必須なら印・長い文章なら全幅）。
 //   確認項目は詳細の本文の下へ移った（K-1454・ここでは出さない）
 import {
-  Building2,
   CalendarDays,
   CircleDot,
   Clock,
@@ -21,6 +20,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { PropRow } from "@/features/F4/doc/notion/notion-parts";
+import { FieldPropRow } from "./field-prop-row";
 import "@/features/F4/doc/doc.css";
 import "@/features/F4/doc/extra.css";
 import { PanelValue, type PanelField } from "./panel-value";
@@ -84,16 +84,9 @@ export function ItemsPanel({ ticketId, fields, slots = {}, className, onReload }
         </PropRow>
       ))}
       {sorted.map((f) => (
-        <PropRow
-          key={f.id}
-          icon={Building2}
-          name={f.name}
-          propKey={`field:${f.id}`}
-          required={f.required}
-          full={f.field_type === "long_text"}
-        >
+        <FieldPropRow key={f.id} field={f}>
           <PanelValue field={f} saver={saver} onReload={onReload} />
-        </PropRow>
+        </FieldPropRow>
       ))}
     </section>
   );
