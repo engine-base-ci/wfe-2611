@@ -6,6 +6,7 @@
 //   外から渡された doc が変わったときだけ中身を入れ替える（自分の onChange で戻ってきた同じ物では入れ替えない）。口は呼ばない。
 //   K-568：text/plain だけの Markdown を貼ると変換する（paste-markdown.ts）。貼れなかったときは本文の箱の下に role="status" で知らせ、
 //   次に何かを打つか 5 秒で消す。本文の箱の下の右に案内『Markdown を貼ると変換します』を出す。貼った HTML の中の Markdown の記号は字のまま残す
+//   K-1452：行の頭の「/」の小窓（slash.ts・slash-menu.tsx）を本文の箱に置く。見た目は下絵の部品の CSS（notion.css）を読む
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import type { EditorView } from "@tiptap/pm/view";
@@ -18,8 +19,10 @@ import { DocBarLive } from "./doc-bar-live";
 import { PasteMarkdown } from "./paste-markdown";
 import { LinkDialog } from "./link-dialog";
 import { useLinkPopover } from "./bar/use-link-popover";
+import { SlashMenu } from "./slash-menu";
 import "../doc.css";
 import "../extra.css";
+import "../notion/notion.css";
 import "./editor.css";
 
 const MD_NOTE = "Markdown を貼ると変換します";
@@ -164,6 +167,7 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
           ) : null}
         </div>
         <EditorContent editor={editor} className="k-f4d-doc k-f4d-big" />
+        <SlashMenu editor={editor} />
         <p className="k-f4d-md-note">{MD_NOTE}</p>
         {pasteFailed > 0 ? (
           <p role="status" className="k-f4d-editnote">

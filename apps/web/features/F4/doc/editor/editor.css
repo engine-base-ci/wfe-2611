@@ -164,3 +164,17 @@
   color: var(--k-on-surface-variant);
   text-decoration: line-through;
 }
+
+/* 行の頭の「/」の小窓（K-1452・見た目は notion.css の k-slash-*）。下絵の置き方（行の下に固定）を浮く置き方に戻す（左上は slash-menu.tsx が決める）。
+   縦は小窓の箱自身を送る（高さの上限は slash-menu.tsx が行の下の画面の残りで書く） */
+.k-f4d-editor .k-slash {
+  top: auto;
+  left: auto;
+  overflow-y: auto;
+}
+.k-slash-empty {
+  margin: 0;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  font-size: var(--k-text-label-xs);
+  color: var(--k-on-surface-variant);
+}
