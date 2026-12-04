@@ -4,7 +4,8 @@
 //   時計は一覧が出た後に止め、時間は runFor だけで進める（打つのをやめた間 300 ミリ秒を数える）。口の答えの描きは TanStack Query の知らせ
 //   （止めた時計の setTimeout 0）の上に出るので、答えを待つ所は stepUntil（kit.ts）で時計を 16 ミリ秒ずつ進めて待つ。
 //   「呼ばない」「1 回だけ」は poll で読まない（要求は描き → 読み → 網と遅れて記録され、最初の読みで通ってしまう）。settle で時計を止めたまま
-//   実の時間を待ち（待ちの setTimeout は進まず、もう始まった描き・要求だけが届く）、1 回で比べる。1 回だけの所はその操作の前の数 b より後の q の並び全部を見る。
+//   実の時間を待ち（待ちの setTimeout は進まず、もう始まった描き・要求だけが届く）、「呼ばない」はその後に 1 回で空（[]）と比べる。1 回だけの所は
+//   その操作の前の数 b より後の q の並び全部を、settle の後に expect.poll で読む（K-1379 の類 ①：記録の中身を期待する文は poll。settle の後なので余計な 1 回も拾う）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
 import { stepUntil } from "./kit";
@@ -57,7 +58,7 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     await box(page).pressSequentially("ミナト", { delay: 0 });
     await page.clock.runFor(299);
     await settle(page);
-    expect(listCalls(m).length, "300 ミリ秒の前には呼ばない").toBe(before);
+    expect(listCalls(m).slice(before), "300 ミリ秒の前には呼ばない").toEqual([]);
     expect(
       await page.evaluate(() => new URLSearchParams(location.search).has("q")),
       "300 ミリ秒の前は URL に q が無い",
@@ -65,7 +66,7 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     await page.clock.runFor(1);
     await expect.poll(() => listCalls(m).length).toBeGreaterThan(before);
     await settle(page);
-    expect(qsSince(m, b), "300 ミリ秒で 1 回だけ").toEqual(["ミナト"]);
+    await expect.poll(() => qsSince(m, b), "300 ミリ秒で 1 回だけ").toEqual(["ミナト"]);
     await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("ミナト");
   });
 
@@ -82,11 +83,11 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
       await page.clock.runFor(200);
     }
     await settle(page);
-    expect(listCalls(m).length, "打つたびには呼ばない").toBe(before);
+    expect(listCalls(m).slice(before), "打つたびには呼ばない").toEqual([]);
     await page.clock.runFor(100);
     await expect.poll(() => listCalls(m).length).toBeGreaterThan(before);
     await settle(page);
-    expect(qsSince(m, b), "最後の字で 1 回だけ").toEqual(["ミナト"]);
+    await expect.poll(() => qsSince(m, b), "最後の字で 1 回だけ").toEqual(["ミナト"]);
   });
 
   test("K1398-UI-003 新しい字の答えを待つ間：前の 8 行は出したまま・表は aria-busy=true で薄く・見出しも欄も消えない。答えが来たら行が替わり aria-busy が消える", async ({
@@ -127,7 +128,7 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     await box(page).pressSequentially("すずき", { delay: 0 });
     await page.clock.runFor(1_000);
     await settle(page);
-    expect(listCalls(m).length, "変換中は呼ばない").toBe(before);
+    expect(listCalls(m).slice(before), "変換中は呼ばない").toEqual([]);
     await box(page).fill("鈴木");
     await box(page).evaluate((el) =>
       el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "鈴木" })),
@@ -135,7 +136,7 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     await page.clock.runFor(300);
     await expect.poll(() => listCalls(m).length).toBeGreaterThan(before);
     await settle(page);
-    expect(qsSince(m, b), "確定した字で 1 回だけ（変換中の字で呼ばない）").toEqual(["鈴木"]);
+    await expect.poll(() => qsSince(m, b), "確定した字で 1 回だけ（変換中の字で呼ばない）").toEqual(["鈴木"]);
   });
 
   test("K1398-UI-005 欄を空にする：待たずにすぐ q なしで呼び、URL から q が消える", async ({ page, baseURL }) => {
@@ -159,7 +160,7 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
     await box(page).press("Enter");
     await page.clock.runFor(1_000);
     await settle(page);
-    expect(qsSince(m, b), "Enter ですぐ 1 回・同じ字の Enter では呼び直さない").toEqual(["ミナト"]);
+    await expect.poll(() => qsSince(m, b), "Enter ですぐ 1 回・同じ字の Enter では呼び直さない").toEqual(["ミナト"]);
   });
 
   test("K1398-UI-007 URL が替わっても欄は作り直さない：焦点は欄に残り、続けて打てる（ミナ → 300ms → ト で「ミナト」）", async ({
@@ -282,10 +283,10 @@ test.describe("K-1398 打ちながら絞る（/ops）", () => {
       el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true })),
     );
     await settle(page);
-    expect(listCalls(m).length, "変換中の Enter で渡さない").toBe(before);
+    expect(listCalls(m).slice(before), "変換中の Enter で渡さない").toEqual([]);
     await page.clock.runFor(1_000);
     await settle(page);
-    expect(listCalls(m).length, "変換中は待ちも始めない").toBe(before);
+    expect(listCalls(m).slice(before), "変換中は待ちも始めない").toEqual([]);
     expect(new URL(page.url()).searchParams.has("q")).toBe(false);
   });
 
