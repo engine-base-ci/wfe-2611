@@ -145,7 +145,7 @@ export function DraftsButton({ list, currentId, onOpen, onDeletedCurrent, onExpi
               </Button>
             </>
           ) : rows === null ? (
-            <Loading delayMs={0} />
+            <Loading />
           ) : (
             <>
               {delFailed ? <Callout tone="danger">{DELETE_FAILED}</Callout> : null}
