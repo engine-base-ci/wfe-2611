@@ -22,6 +22,8 @@ export const FILTER_KEYS = [
   "due",
   "delegated",
   "approving",
+  // 帯の節目（1 つ・K-1495）。K-1446 が足す kind_ids・assignee_ids・priority の後ろ（並びの頭を崩さない）
+  "milestone_id",
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
