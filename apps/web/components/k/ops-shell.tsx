@@ -23,6 +23,7 @@ import { usePathname } from "next/navigation";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { KanameSymbol } from "./brand";
 import { routeOf } from "./route-of";
+import { NavSkel } from "./skeleton";
 import type { Crumb } from "./shell";
 
 export type OpsScreen =
@@ -83,6 +84,8 @@ export interface OpsShellProps {
   drawerOpen?: boolean;
   /** 左のバーの行き先（本番の入れ物が /ops の道を渡す・K-946）。無い項目は OPS_NAV の下絵の道のまま */
   hrefs?: Partial<Record<OpsNavItem["key"], string>>;
+  /** 外枠の答えを一度も持っていない読み中（K-1409）：メニューの項目の所を棒にし、リンク・数の印・下の注記は出さない */
+  pending?: boolean;
   children: ReactNode;
 }
 
@@ -116,7 +119,22 @@ function NavItem({
   );
 }
 
+/** 読み中のメニュー：上の 5 つの項目の所に棒・下の 1 つ（運営の人）の所に棒 */
+function NavPending() {
+  return (
+    <>
+      <div className="k-op-gap" />
+      {(["wide", "half", "half", "half", "half"] as const).map((w, i) => (
+        <NavSkel key={i} w={w} />
+      ))}
+      <div className="k-nav-fill" />
+      <NavSkel w="half" />
+    </>
+  );
+}
+
 function NavList({ p }: { p: OpsShellProps }) {
+  if (p.pending) return <NavPending />;
   const badgeOf = (k: OpsNavItem["key"]) =>
     k === "support" ? p.badges?.support : k === "billing" ? p.badges?.billing : undefined;
   return (

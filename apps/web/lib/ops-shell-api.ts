@@ -3,6 +3,7 @@
 //   403・E-AUTH-010 で顧客の同意し直しの画面へ移す（運営の場所はどちらにも乗らない・D-128.172）。
 //   生の fetch は関門 C1 の決まりで apps/web/lib の中だけに置く。印は顧客の画面と同じ Bearer（lib/api/client の getToken）
 import { apiBase, getToken } from "@/lib/api/client";
+import { clearOpsView, writeOpsView } from "@/lib/shell-view";
 
 export const OPS_SHELL_PATH = "/api/v1/ops/shell";
 
@@ -55,8 +56,20 @@ async function codeOf(res: Response): Promise<string> {
   return typeof c === "string" ? c : "";
 }
 
+/** 外枠の口の結果でこの PC の運営の印を書く・消す（K-1409）。同じ鍵を読む useQuery のどれが読み直しても通る 1 か所。
+ *  ok は読み始めの印と今の印が同じときだけ書く・入り直し（401・403 FORBIDDEN・MFA_REQUIRED）は消す・failed は触らない */
+function keepOpsView(result: OpsShellResult, asked: string | null): OpsShellResult {
+  if (result.kind === "ok") writeOpsView(result.data, asked, getToken());
+  else if (result.kind === "login" || result.kind === "setup") clearOpsView();
+  return result;
+}
+
 export async function fetchOpsShell(): Promise<OpsShellResult> {
   const token = getToken();
+  return keepOpsView(await askOpsShell(token), token);
+}
+
+async function askOpsShell(token: string | null): Promise<OpsShellResult> {
   let res: Response;
   try {
     res = await fetch(`${apiBase()}${OPS_SHELL_PATH}`, {
