@@ -21,6 +21,7 @@ import {
   SearchField,
   TextField,
 } from "@/components/k";
+import { matchesSearch } from "@/lib/fold-for-search";
 import "./handover.css";
 
 /** 相手を選ぶ小窓の 1 人 */
@@ -131,13 +132,6 @@ export function AssigneeValue({ name, mode, waitingFor, reason, onOpen }: Assign
   );
 }
 
-/** 探す字で絞る（名前・メール・グループ名。全角・半角のゆらぎ（NFKC）・前後の空白・大文字小文字は見ない） */
-export function matchesQuery(text: readonly string[], query: string): boolean {
-  const fold = (s: string) => s.normalize("NFKC").trim().toLowerCase();
-  const q = fold(query);
-  return q === "" || text.some((t) => fold(t).includes(q));
-}
-
 function MemberItem({
   m,
   blocked,
@@ -212,8 +206,8 @@ export function PickDialog({
   notice,
   onRetry,
 }: PickDialogProps) {
-  const people = members.filter((m) => matchesQuery([m.name, m.email], query));
-  const teams = (groups ?? []).filter((g) => matchesQuery([g.name, g.code], query));
+  const people = members.filter((m) => matchesSearch([m.name, m.email], query));
+  const teams = (groups ?? []).filter((g) => matchesSearch([g.name, g.code], query));
   const none = people.length === 0 && teams.length === 0;
   return (
     <Dialog

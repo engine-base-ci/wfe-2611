@@ -5,14 +5,12 @@
 //   label・placeholder：絞る欄の見出しと案内の字（K-393 のやり取りの小窓が渡す。無ければ作る画面の今の字）
 import { useState } from "react";
 import { Checkbox, TextField } from "@/components/k";
+import { matchesSearch } from "@/lib/fold-for-search";
 
 export interface Person {
   id: string;
   display_name: string;
 }
-
-/** 名前の比べ方：全角半角・大小をそろえ、前後の空白を除く（表記ゆらぎ） */
-const fold = (s: string): string => s.normalize("NFKC").toLowerCase().trim();
 
 const LABEL = "作ったことを知らせる人";
 const PLACEHOLDER = "名前で絞り込む（担当者と承認する人には自動で届く）";
@@ -33,8 +31,8 @@ export function NotifyPicker({
   placeholder?: string;
 }) {
   const [query, setQuery] = useState("");
-  const q = fold(query);
-  const shown = q ? people.filter((p) => fold(p.display_name).includes(q)) : people;
+  // 名前の比べ方は探す字のそろえの部品 1 つ（全角半角・大小・空白・ハイフンの種類・長音・NFD・K-1408）
+  const shown = people.filter((p) => matchesSearch([p.display_name], query));
   const picked = new Set(chosen);
   const set = (id: string, on: boolean) => {
     const next = new Set(picked);
@@ -82,7 +80,7 @@ export function NotifyPicker({
             {p.display_name}
           </Checkbox>
         ))}
-        {q && shown.length === 0 ? <span className="k-desc">合う人がいません</span> : null}
+        {query.trim() && shown.length === 0 ? <span className="k-desc">合う人がいません</span> : null}
       </div>
     </div>
   );
