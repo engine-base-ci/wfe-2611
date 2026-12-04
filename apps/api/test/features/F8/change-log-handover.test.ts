@@ -114,7 +114,7 @@ describe("K-1464 担当・グループ・題名・種別の変更を更新の行
     ]);
   });
 
-  it("K1464-DB-006 入力 × 題名と種別を 1 つの update で変える：1 行に title（字のまま）と kind（種別の名前・raw は id）がこの順", async () => {
+  it("K1464-DB-006 入力 × 題名と種別を 1 つの update で変える（前の種別は消した物）：1 行に title（字のまま）と kind（消した種別も名前を引く・raw は id）がこの順", async () => {
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w, { title: "前の題名" });
@@ -128,6 +128,8 @@ describe("K-1464 担当・グループ・題名・種別の変更を更新の行
     );
     const before = prev.id;
     const prevName = prev.name;
+    // 前の種別を消す：引き金は ticket_kinds.deleted_at で絞らず、消した種別の名前も引く
+    await h.f.admin.query("update ticket_kinds set deleted_at = now() where id = $1", [prev.id]);
     await asWho(w, w.boss, (c) =>
       c.query("update tickets set title = '後の題名', kind_id = $2 where id = $1", [t.id, next.id]),
     );
@@ -180,7 +182,7 @@ describe("K-1464 担当・グループ・題名・種別の変更を更新の行
     expect(await changeRows(h.f, t.id)).toHaveLength(0);
   });
 
-  it("K1464-DB-010 対象の状態 × 抜けた人・名前が空白だけの人：抜けた人の名前はそのまま出す（D-128.96）・半角の空白だけの名前は null（raw は id・btrim と同じ決め）", async () => {
+  it("K1464-DB-010 対象の状態 × 抜けた人・止めた人・名前が空白だけの人：抜けた人と止めた人の名前はそのまま出す（deleted_at・suspended_at で絞らない・D-128.96）・半角の空白だけの名前は null（raw は id・btrim と同じ決め）", async () => {
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w, { assignee: w.left });
@@ -194,6 +196,18 @@ describe("K-1464 担当・グループ・題名・種別の変更を更新の行
       to: null,
       raw_from: w.left.id,
       raw_to: w.sato.id,
+    });
+    // 止めた人（田中 美咲・suspended_at あり）が担当のチケットを鈴木へ移す：from は止めた人の名前のまま
+    const t2 = await h.ticket(w, { assignee: w.stopped });
+    await asWho(w, w.mgr, (c) =>
+      c.query("update tickets set assignee_member_id = $2 where id = $1", [t2.id, w.suzuki.id]),
+    );
+    expect(entryOf((await fieldRows(h.f, t2.id, "assignee"))[0]!, "assignee")).toEqual({
+      field: "assignee",
+      from: await nameOf(w.stopped.id),
+      to: await nameOf(w.suzuki.id),
+      raw_from: w.stopped.id,
+      raw_to: w.suzuki.id,
     });
   });
 
