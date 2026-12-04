@@ -337,7 +337,13 @@
     "backup-codes": ".k-backup-codes",
     "backup-code": ".k-backup-code",
     "sec-summary": ".k-sec-summary",
-    "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]"
+    "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]",
+    "chip": ".k-chip",
+    "chip-dot": ".k-chip-dot",
+    "avatar": ".k-person-avatar",
+    "avatar-sm": { "selector": ".k-person-avatar[data-size=\"sm\"]", "shape": ".k-person-avatar" },
+    "person-tag": ".k-person-tag",
+    "person-tag-x": ".k-person-tag-x"
   },
   "component_exempt": [
     {
@@ -695,6 +701,10 @@
     {
       "part": "kselect-popup-size",
       "reason": "共通の選ぶ欄 KSelect の一覧の箱（K-1435・components/k/kselect.css の .k-kselect-popup）。幅の下限と高さの上限だけ・min-width と max-height で当てる（D5 は width・height を比べるので外す）"
+    },
+    {
+      "part": "person-tag-x-hover",
+      "reason": "濃さの値だけ・.k-person-tag-x:hover::before の opacity で当てる（v1.0.4・K-1434・components/k/chip.css が var(--k-c-person-tag-x-hover-opacity) で読む）。値は不透明度だけで、D5 が比べる面・角丸・余白の規則を持たない"
     }
   ],
   "max_type_sizes": 10,

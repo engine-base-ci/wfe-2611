@@ -1571,6 +1571,38 @@ components:
   notice-sheet-back:    # スマホのお知らせの頁の「戻る」（段 8・外枠の帯のボタンと同じ 36 の四角）
     width: "36px"
     height: "36px"
+  chip:                 # 色の札（v1.0.4・K-1434・components/k/chip.css）：状態・種別・役割の淡い面＋濃い字。余白は xs・sm＋xs/2・xs・sm、間は xs×1.5
+    rounded: "{rounded.full}"
+    padding: "4px 10px 4px 8px"
+    gap: "6px"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+  chip-dot:             # 色の札の左の丸（v1.0.4・K-1434・6）
+    width: "6px"
+    height: "6px"
+    rounded: "{rounded.full}"
+  avatar:               # 人の丸（v1.0.4・K-1434・md＋xs＝20）。塗りは人の色の段（tones.css）で、ここに持たない
+    width: "20px"
+    height: "20px"
+    rounded: "{rounded.full}"
+    typography: "{typography.label-xs}"
+    lineHeight: "1"
+    textColor: "{colors.on-primary}"
+  avatar-sm:            # 小さい人の丸（v1.0.4・K-1434・md＋xs/2＝18）：選ぶ欄の行・人の札の中
+    width: "18px"
+    height: "18px"
+  person-tag:           # 人の札（v1.0.4・K-1434）：人の色の淡い面・小さい丸・名前・×
+    padding: "4px"
+    gap: "6px"
+    rounded: "{rounded.full}"
+    typography: "{typography.body-sm}"
+    lineHeight: "1"
+  person-tag-x:         # 人の札の ×（v1.0.4・K-1434）：押す的 24×24（全体の button の最小 24・WCAG 2.5.8）
+    width: "24px"
+    height: "24px"
+    rounded: "{rounded.full}"
+  person-tag-x-hover:   # 人の札の × のホバーで敷く人の色の濃さ（v1.0.4・K-1434・下絵の 16%）
+    opacity: 0.16
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:

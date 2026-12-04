@@ -57,3 +57,4 @@ export { Band, BandCaution, BandLine, NoticeBox, type BandProps, type BandTone }
 export { DocTools, DOC_TOOL_ITEMS, type DocToolsProps } from "./doc-tools";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { useLiveQuery, LIVE_QUERY_WAIT_MS, type LiveQuery } from "./use-live-query";
+export { Chip, Avatar, Face, PersonTag, type Look } from "./chip";
