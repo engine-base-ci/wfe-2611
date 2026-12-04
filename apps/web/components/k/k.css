@@ -352,8 +352,24 @@ textarea.k-input {
   padding: 0 var(--k-s-md);
   border-top: 1px solid var(--k-line-soft);
 }
+/* 行のホバーの面（R10・K-1413）：行の線と箱 .k-table-wrap の左右の端から正本の hover-face の間だけ離す。外側は箱の地（card）の内側の影で塗り残す */
 .k-table tbody tr:hover > td {
   background: var(--k-select);
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-card),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-card);
+}
+.k-table tbody tr:hover > td:first-child {
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-card),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-card),
+    inset var(--k-c-hover-face-gap) 0 0 0 var(--k-card);
+}
+.k-table tbody tr:hover > td:last-child {
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-card),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-card),
+    inset calc(var(--k-c-hover-face-gap) * -1) 0 0 0 var(--k-card);
 }
 .k-table td[data-num],
 .k-table th[data-num] {
@@ -1063,36 +1079,4 @@ textarea.k-input {
   border-top: var(--k-c-run-step-now-border-top);
   color: var(--k-c-run-step-now-fg);
   font-weight: var(--k-c-run-step-now-fw);
-}
-/* 止まった（作る段）の確認の結果の表（キャンバス StFailed）：器は帯の箱と同じ左右。狭い幅では器の中で横に送る */
-.k-check-stack {
-  display: grid;
-  gap: var(--k-c-check-stack-gap);
-  min-width: 0;
-}
-.k-check-table {
-  min-width: 0;
-  overflow-x: auto;
-}
-.k-check-table table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.k-check-table th {
-  padding: var(--k-c-check-table-head-pad);
-  border-top: var(--k-c-check-table-head-border-top);
-  border-bottom: var(--k-c-check-table-head-border-bottom);
-  background: var(--k-c-check-table-head-bg);
-  color: var(--k-c-check-table-head-fg);
-  font-size: var(--k-c-check-table-head-text);
-  line-height: var(--k-c-check-table-head-lh);
-  font-weight: var(--k-c-check-table-head-fw);
-  text-align: left;
-  white-space: nowrap;
-}
-.k-check-empty {
-  padding: var(--k-c-check-empty-pad);
-  color: var(--k-c-check-empty-fg);
-  font-size: var(--k-c-check-empty-text);
-  line-height: var(--k-c-check-empty-lh);
 }

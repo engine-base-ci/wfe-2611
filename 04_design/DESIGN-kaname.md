@@ -1505,6 +1505,9 @@ components:
     border: "2px solid {colors.primary}"
   f9s-swatch-ring-gap:  # 選んだ色の見本の輪郭の離し（outline-offset 2px）
     width: "2px"
+  hover-face:           # ホバーの面を行の線・容器の端から離す間（xs の半分 2px）と 1 行の面の角丸（K-1413・R10）。表の行の td と容器の端まで届く 1 行のホバーが、内側の影（box-shadow）と border-radius で読む
+    gap: "2px"
+    rounded: "{rounded.md}"
   notice-panel:         # ベルから重なって開くお知らせの箱の幅（段 8・f7-bell-*・420）
     width: "420px"
   search-panel:         # 探す箱の幅と上端（段 8・f7-search-*・幅 580・帯の下に重ねる上端 144）
