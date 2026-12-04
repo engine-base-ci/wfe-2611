@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ErrorState, LoadingBody } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
 import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
+import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { call } from "@/lib/api/call";
 import { jstToday } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
@@ -130,7 +131,13 @@ interface HoldInfo {
   at: string | null;
 }
 
-export function GanttView({ scopeId }: { scopeId: string | null }) {
+export interface GanttViewProps {
+  scopeId: string | null;
+  /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412） */
+  onOpen?: (t: PeekTarget) => void;
+}
+
+export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const phone = usePhone();
   const today = jstToday(new Date());
   const [scale, setScale] = useState<GanttScale>("day");
@@ -258,6 +265,10 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
     groupBy: "親子" as const,
     noDateCount: data.none.rows.length,
     noDateMore: data.none.more,
+    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（棒の字の「番号 題名」「【親】題名」でなく）
+    ...(onOpen
+      ? { onOpen: (t: PeekTarget) => onOpen({ ...t, title: str(byId.get(t.id)?.["title"]) || t.title }) }
+      : {}),
   };
   if (phone) return wrap(<GanttChart {...chartProps} rows={[]} />);
   if (data.state === "error")

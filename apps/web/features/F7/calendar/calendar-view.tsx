@@ -10,6 +10,7 @@ import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
 import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
 import { kindTone, stageTone } from "@/components/k/tone";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
+import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { jstToday, monthOf, shiftMonth, type MonthView } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
 import { CalendarGrid } from "./calendar-grid";
@@ -21,6 +22,8 @@ import { useMoveDue } from "./use-move-due";
 
 export interface CalendarViewProps {
   scopeId: string | null;
+  /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412）。無ければ項目は href で移る */
+  onOpen?: (t: PeekTarget) => void;
 }
 
 const hrefOf = (r: ListItem) => `/tickets/${encodeURIComponent(r.id)}`;
@@ -55,7 +58,7 @@ function byDayOf(rows: readonly ListItem[], m: MonthView): Record<number, CalIte
   return out;
 }
 
-export function CalendarView({ scopeId }: CalendarViewProps) {
+export function CalendarView({ scopeId, onOpen }: CalendarViewProps) {
   const today = jstToday(new Date());
   const [month, setMonth] = useState<MonthView>(() => monthOf(today));
   // 一度格子を出したら、空になっても格子を出したまま（空の画面は最初に開いたときだけ。
@@ -120,6 +123,16 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
     move.open({ id: r.id, number: r.number, due: r.due_on }, to);
   };
 
+  // 項目を押したら、番号から読んだ行を引いて窓で開く。日の小窓から開くときは先に日の小窓を閉じる（小窓を 2 つ重ねない・K-1412）
+  const openItem = onOpen
+    ? (number: string) => {
+        const r = find(number);
+        if (!r) return;
+        closeDay();
+        onOpen({ id: r.id, number: r.number, title: r.title });
+      }
+    : undefined;
+
   // 道具の帯の props（読み込み中も読み終わった後も同じ物を渡す・K-1406）
   const tools = {
     monthLabel: `${month.year}年 ${month.month}月`,
@@ -128,6 +141,7 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
     onPrev: () => go(shiftMonth(month, -1)),
     onNext: () => go(shiftMonth(month, 1)),
     onToday: () => go(monthOf(today)),
+    ...(openItem ? { onOpenItem: openItem } : {}),
   } as const;
 
   // 全部の形（読み込み中・失敗・空・格子）を同じ包みに入れ、帯を上に出したままにする（下絵 calendar-filter の入れ子）。
@@ -193,6 +207,7 @@ export function CalendarView({ scopeId }: CalendarViewProps) {
         onOpenChange={(o) => (o ? null : closeDay())}
         title={dayTitle(day)}
         items={items}
+        {...(openItem ? { onOpenItem: openItem } : {})}
         {...(d
           ? {
               moving: {

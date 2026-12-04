@@ -5,10 +5,21 @@
 //   スマホ（767 以下）はガントを出さない（キャンバス MobileList のとおり）。直接開いたときは一言（案）を出し、横に溢れさせない。
 //   頭の道具のまとめ方は共通の選ぶ欄（KSelect）。担当者などの絞りは上の検索条件の帯（FilterBand・K-1448）が持つ。
 //   道具・棒を動かす・指を置く・小窓の開け閉めは口（on…）で画面（gantt-view.tsx・K-482）に渡す。口が無ければ押しても何も起きない（下絵のまま）
+//   棒（親の細い帯も）・左の表の行を押すか、棒に焦点を置いて Enter で、チケットを窓で開く（onOpen・K-1412）。つかんで動かした押しは開かない
 import dynamic from "next/dynamic";
 import type { ITask } from "@svar-ui/react-gantt";
-import { useEffect, useMemo, useRef, type ReactNode, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import { KSelect, type KOption } from "@/components/k";
+import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import "../../F4/ticket-list/ticket-list.css";
 import { stageTone } from "@/components/k/tone";
 import "../overview/tones.css";
@@ -118,6 +129,8 @@ export interface GanttChartProps {
   onNoDateEscape?: () => boolean;
   /** 棒に指・焦点を置いた（行の id。棒の外へ出たら null） */
   onHoverBar?: (id: string | null) => void;
+  /** 棒・左の表の行を押した（番号のある行だけ・窓で開く・K-1412） */
+  onOpen?: (t: PeekTarget) => void;
   /** 渡したら道具の帯は出したまま押す物を押せない形（ネイティブの disabled）にし、凡例・表・案内の代わりにこれ（読み込み中・K-1406） */
   content?: ReactNode;
 }
@@ -128,6 +141,19 @@ function barIdOf(e: SyntheticEvent): number | null {
   const raw = el?.getAttribute("data-task-id");
   return raw ? Number(raw) : null;
 }
+
+/** 押した所の svar の id（棒か左の表の行。どちらでもなければ null。svar の行の中の動きの印（開け閉めの印など data-action）の押しは開かないので null） */
+function openIdOf(target: EventTarget | null): number | null {
+  const el = target as HTMLElement | null;
+  if (el?.closest?.("[data-action]")) return null;
+  const raw =
+    el?.closest?.(".wx-bar[data-task-id]")?.getAttribute("data-task-id") ??
+    el?.closest?.(".wx-grid .wx-row[data-id]")?.getAttribute("data-id");
+  return raw ? Number(raw) : null;
+}
+
+/** この距離（px）より動いた押しは、つかんで動かした物として開かない */
+const DRAG_SLOP = 4;
 
 export function GanttChart(p: GanttChartProps) {
   const tasks = useMemo(() => toTasks(p.rows), [p.rows]);
@@ -162,6 +188,35 @@ export function GanttChart(p: GanttChartProps) {
     if (id === null) return;
     p.onHoverBar(back.get(id) ?? null);
   };
+  // 押して開く（svar の select-task は mousedown で走り、動かす押しと分けられないので使わない）
+  const byRow = useMemo(() => new Map(p.rows.map((r) => [r.id, r] as const)), [p.rows]);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const openRow = (svarId: number | null): boolean => {
+    if (svarId === null || !p.onOpen) return false;
+    const row = byRow.get(back.get(svarId) ?? "");
+    if (!row?.number) return false;
+    p.onOpen({ id: row.id, number: row.number, title: row.title });
+    return true;
+  };
+  const opens = p.onOpen
+    ? {
+        onPointerDownCapture: (e: ReactPointerEvent) => {
+          downAt.current = { x: e.clientX, y: e.clientY };
+        },
+        onClickCapture: (e: ReactMouseEvent) => {
+          const at = downAt.current;
+          downAt.current = null;
+          if (e.button !== 0) return;
+          if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > DRAG_SLOP) return;
+          openRow(openIdOf(e.target));
+        },
+        onKeyDownCapture: (e: ReactKeyboardEvent) => {
+          if (e.key !== "Enter") return;
+          const el = (e.target as HTMLElement | null)?.closest?.(".wx-bar[data-task-id]");
+          if (el && openRow(Number(el.getAttribute("data-task-id")))) e.preventDefault();
+        },
+      }
+    : {};
   // 読み込み中（content）は押す物を押せない形にし、動きを呼ばない（案 B・answer=d467f54b07d4）
   const off = p.content !== undefined;
   const act = (fn?: () => void) => (off ? { disabled: true } : { onClick: fn });
@@ -228,7 +283,7 @@ export function GanttChart(p: GanttChartProps) {
                   期限切れ
                 </li>
               </ul>
-              <div className="k-f7-gantt-body" onMouseOver={hover} onFocus={hover}>
+              <div className="k-f7-gantt-body" onMouseOver={hover} onFocus={hover} {...opens}>
                 <GanttInner
                   tasks={tasks}
                   scale={p.scale}
