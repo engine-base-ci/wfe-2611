@@ -82,7 +82,7 @@ const layerOf = (item: Locator) =>
 
 // ---- ファイルを読む（ブラウザ不要） ----
 
-test('K381-SRC-001 apps/web の Base UI の置き場（Menu・Select の Positioner）はどれも className="k-popup-layer" を持つ（menu.tsx・select.tsx・shell.tsx・me-sub.tsx の 4 か所）。使う側の CSS は置き場（[role="presentation"]）を狙わない', () => {
+test('K381-SRC-001 apps/web の Base UI の置き場（Menu・Select の Positioner）はどれも className="k-popup-layer" を持つ（menu.tsx・shell.tsx・me-sub.tsx・kselect.tsx・date-field.tsx と文書の編集の帯）。使う側の CSS は置き場（[role="presentation"]）を狙わない', () => {
   const files = ["components", "features", "app"].flatMap((d) => walk(join(WEB, d), /\.tsx$/));
   const seen: string[] = [];
   const bad: string[] = [];
@@ -90,18 +90,24 @@ test('K381-SRC-001 apps/web の Base UI の置き場（Menu・Select の Positio
     const s = noComments(readFileSync(f, "utf8"));
     for (const m of s.matchAll(/<(\w+)\.Positioner\b([^>]*)>/g)) {
       seen.push(rel(f));
-      if (!/className="k-popup-layer"/.test(m[2]!)) bad.push(`${rel(f)}：${m[0]}`);
+      if (!/className="k-popup-layer(?: [\w-]+)*"/.test(m[2]!)) bad.push(`${rel(f)}：${m[0]}`);
     }
   }
   expect([...new Set(seen)].sort()).toEqual(
     [
       "apps/web/components/k/me-sub.tsx",
       "apps/web/components/k/menu.tsx",
-      "apps/web/components/k/select.tsx",
       "apps/web/components/k/shell.tsx",
+      // v1.0.4：選ぶ欄は共通の KSelect（K-1435）1 つ。前の Select（select.tsx）は KSelect を使う形になり Positioner を持たない（K-1441）。
+      //   日付の欄 DateField（K-1436）も Popover の Positioner を同じ置き場の決まりで持つ（D-128.191・D-128.192）
+      "apps/web/components/k/kselect.tsx",
+      "apps/web/components/k/date-field.tsx",
       // 段 5 の文書の編集の道具の帯と表の「…」（K-587・2026-11-27）も同じ置き場の決まりで Menu の Positioner を持つ
       "apps/web/features/F4/doc/editor/bar-menu.tsx",
       "apps/web/features/F4/doc/editor/table-menu.tsx",
+      // v1.0.4：本文の行の頭の「/」の小窓（K-1452）も Popover の Positioner を同じ置き場の決まりで持つ。
+      //   className は "k-popup-layer k-slash-layer"。重なりは editor.css の .k-f4d-editor .k-slash-layer で notion-float（20）に戻す
+      "apps/web/features/F4/doc/editor/slash-menu.tsx",
     ].sort(),
   );
   expect(bad, bad.join("\n")).toEqual([]);
