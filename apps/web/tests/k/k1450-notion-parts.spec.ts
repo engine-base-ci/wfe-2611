@@ -30,7 +30,7 @@ const OWNER: Readonly<Record<string, string>> = {
   "v104-notion-prop-stage": "K-1455",
   "v104-notion-prop-due": "K-1455",
   "v104-notion-create": "K-1460",
-  "v104-notion-move-children": "K-1499",
+  "v104-notion-move-children": "K-1501",
 };
 const TITLE = "セイコー商事の 11 月分の請求書を送る";
 const PROPS = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "節目", "グループ", "PJコード"];
