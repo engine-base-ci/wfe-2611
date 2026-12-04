@@ -3,6 +3,7 @@
 //   どの見本も、選んだ値を [data-value] の出力に出す（試験が onChange の結果を読む）。口は呼ばない
 import { useState } from "react";
 import { KSelect, Select, type KOption } from "@/components/k";
+import "./demo.css";
 
 const STAGES: readonly KOption[] = [
   { value: "todo", label: "未着手", look: { kind: "stage", name: "未着手" } },
@@ -132,7 +133,7 @@ export function KSelectDemo() {
         />
         <Out name="role" value={role} />
       </section>
-      <section aria-labelledby="k1435-edge" data-sample="edge" style={{ display: "flex", justifyContent: "flex-end" }}>
+      <section aria-labelledby="k1435-edge" data-sample="edge" className="k-kselect-demo-edge">
         <h2 id="k1435-edge" className="k-kselect-sr">
           画面の右端の選ぶ欄
         </h2>
