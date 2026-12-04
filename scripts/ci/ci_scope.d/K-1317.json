@@ -1,0 +1,16 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F12/ops/**",
+    "apps/web/features/F12/ops2/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1317-ops-step-up.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1317-ops-step-up.spec.ts": "ops-mock.ts・ops-team-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1317"
+ }
+}
