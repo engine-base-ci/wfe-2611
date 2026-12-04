@@ -330,6 +330,30 @@
   },
   "component_exempt": [
     {
+      "part": "notion-caret",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-sel",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-bubble-sep",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-ink",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-float",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "f4d-mark-band",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
       "part": "f9s-swatch-ring",
       "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。選んだ色の見本の輪郭とその離しを、.k-f9s-swatch:has(input:checked) の outline・outline-offset が var(--k-c-f9s-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"
     },
