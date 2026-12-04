@@ -3,7 +3,7 @@
 //     グループに書けるか・種別・担当者・親・知らせる人が同じ会社か・会社の項目の値（K-564 の app.ticket_fields_set）・確認項目の文を確かめ、
 //     チケット・本文の行と版 1・項目の値・確認項目・つながり（K-581・K-441 の app.ticket_link_add）・受け箱の知らせ・下書きの片付けを 1 つの処理で書く（K-437）。
 //     つなぐ相手が無い・見えないは 404 E-PAGE-001・相手に書けないは 403（欄なし）。
-//     断り：選べない選び先（種別・担当者・知らせる人・親・項目の id）は 404 E-PAGE-001／親子が 3 段を超える 409 E-VAL-015／期限が今日より前 409 E-VAL-012／
+//     断り：選べない選び先（種別・担当者・知らせる人・親・項目の id・節目〔K-1492〕）は 404 E-PAGE-001／親子が 3 段を超える 409 E-VAL-015／期限が今日より前 409 E-VAL-012／
 //     開始が期限より後 409 E-VAL-028／会社の項目の 409 E-FLD-001〜004（どれも欄・details・detail を付けない＝在るかを漏らさない）。422 は契約に書ける形の誤りだけ（欄つき）。
 //     区画の入力（sections）は契約に無い欄で、入口が 422 にする（K-578）。DB が落ちたら口の中で 503 E-PAGE-003（何も残らない・D-136.1）
 //   複製（K-438・A129）：duplicate_of があれば同じ取引で ①app.ticket_duplicate_read（元を止めて材料を読む）→ ②app.ticket_create（材料から組んだ体）→
@@ -32,8 +32,8 @@ const withoutFrozen = (t: Row): Row =>
   Object.fromEntries(Object.entries(t).filter(([k]) => !k.startsWith(FROZEN_PREFIX)));
 
 /** DB の答えの言葉 → 404 E-PAGE-001 になるもの（選べない・見えない選び先・欄なし・在るかを漏らさない） */
-//   LINK_GONE（K-581）：つなぐ相手が無い・消した・見えない・別の会社
-const GONE = new Set(["KIND_GONE", "ASSIGNEE_GONE", "NOTIFY_GONE", "PARENT_NOT_FOUND", "LINK_GONE"]);
+//   LINK_GONE（K-581）：つなぐ相手が無い・消した・見えない・別の会社／MILESTONE_GONE（K-1492）：節目が無い・消した・別の会社
+const GONE = new Set(["KIND_GONE", "ASSIGNEE_GONE", "NOTIFY_GONE", "PARENT_NOT_FOUND", "LINK_GONE", "MILESTONE_GONE"]);
 
 /** 画面が送ったままの題名・本文・確認項目の文（入口の NFKC・前後の空白の揃えを当てない）。読めなければ入口が揃えた値を使う */
 async function sentParts(a: HookArgs): Promise<{ title?: unknown; raw: RawParts }> {
@@ -73,6 +73,10 @@ function refusal(r: Record<string, unknown>): HookReply {
 }
 
 const kindOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
+/** 節目の守りの引き金の断り（errcode 23503 と文「節目が無い」の両方で見分ける） */
+const milestoneGone = (e: unknown): boolean =>
+  (e as { code?: unknown })?.code === "23503" &&
+  String((e as { message?: unknown })?.message ?? "").includes("節目が無い");
 const LIST_MAX = 200;
 /** グループの一覧（listScopes）：元の行に 10 の鍵（K-804・app.scope_list_json）を重ね、その並びで返す。並びに無い行は後ろに元のまま */
 //   元の列は契約（ScopeListItem）に在る物だけを残す（tenant_id・監査の列などは出さない・K-144 の契約の形は strict）
@@ -105,7 +109,7 @@ interface TicketProgressInfo {
 /** 詳細に足す欄を読む 1 文（文の数を増やさない・K234-API-004）。列は関数ごとに 1 つ。
  *  欄を足す葉は、この文に列を 1 つ足し（例 app.ticket_handover_now($1) as h）、DetailExtras と detailExtras に鍵を 1 つ足す */
 const DETAIL_EXTRAS_SQL =
-  "select app.ticket_band($1) as v, app.ticket_progress_info($1) as p, app.ticket_guest_share_state($1) as g, app.ticket_handover_current($1) as h, app.ticket_handover_kinds($1) as k, app.ticket_read_adds($1) as f";
+  "select app.ticket_band($1) as v, app.ticket_progress_info($1) as p, app.ticket_guest_share_state($1) as g, app.ticket_handover_current($1) as h, app.ticket_handover_kinds($1) as k, app.ticket_read_adds($1) as f, app.ticket_milestone_of($1) as m";
 /** 見せる相手（DB の app.ticket_guest_share_state の答え・K-881）。詳細に載せるのは shared の id と名前と can_change だけ（K-905） */
 interface TicketGuestShareState {
   shared?: { guest_group_id?: unknown; name?: unknown }[];
@@ -121,6 +125,8 @@ interface DetailExtras {
   k: string[] | null;
   /** 本文・会社の項目・確認項目の数・親・子とつながりの数・結果の場所（K-560・app.ticket_read_adds。見えなければ null） */
   f: TicketReadAdds | null;
+  /** 今の節目（K-1492・app.ticket_milestone_of。名前と期日はいつも今の値・due_on は YYYY-MM-DD。無い・見えなければ null） */
+  m: { id: string; name: string; due_on: string } | null;
 }
 /** 詳細に足す読み（DB の app.ticket_read_adds の答え・K-560） */
 interface TicketReadAdds {
@@ -187,6 +193,8 @@ function detailExtras(x: DetailExtras | undefined, t: Row): Row {
     // 渡しの今（帯の「→ 〇〇（返事待ち）」）と入口の出し分け（K-405）
     handover: x?.h ?? null,
     handover_kinds: x?.k ?? [],
+    // 今の節目（K-1492）
+    milestone: x?.m ?? null,
     ...readAdds(x?.f),
   };
 }
@@ -240,6 +248,9 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
           if (r["dup"] === "not_member") return fail(403, "forbidden", "FORBIDDEN");
           if (r["ok"] !== true) return refusal(r);
         } catch (ex) {
+          // 節目の守りの引き金（K-1490 の tickets_milestone_guard・23503・文「節目が無い」）：確かめと書くの間に節目が消えた（app.ticket_create が
+          //   for share で押さえるので普段は出ない最後の砦・K-1492）。ほかの 23503（優先度の段など）の見分けより前に見て、取り違えない
+          if (milestoneGone(ex)) return bare("E-PAGE-001", 404);
           // 取引の途中で落ちた（1 つの取引なので何も残らない）。ログは場所と例外の種類だけ（題名・本文・値を出さない）
           console.error(`[create-ticket] 作れなかった（${kindOf(ex)}）`);
           return bare("E-PAGE-003", 503);
