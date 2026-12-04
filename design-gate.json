@@ -55,6 +55,8 @@
     "auth-spin": ".k-auth-card > .k-state[data-state=\"loading\"] .k-brand-loading",
     "brand-logo": ".k-brand-logo",
     "brand-loading": ".k-brand-loading",
+    "skel-bar-wide": ".k-skel-bar[data-w=\"wide\"]",
+    "skel-bar-half": ".k-skel-bar[data-w=\"half\"]",
     "brand-welcome": {
       "selector": ".k-brand-welcome",
       "shape": ".k-brand-welcome-art"

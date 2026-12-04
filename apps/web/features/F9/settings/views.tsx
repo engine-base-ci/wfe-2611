@@ -90,7 +90,7 @@ export function ColorPick({ value, name, onChange }: { value: Tone; name: string
 export function SettingsLoading() {
   return (
     <div role="status" aria-label="読み込んでいます…">
-      <Loading delayMs={0} />
+      <Loading />
     </div>
   );
 }

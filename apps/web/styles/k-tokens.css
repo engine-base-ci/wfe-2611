@@ -299,6 +299,8 @@
   --k-c-brand-loading-width: 24px;
   --k-c-brand-loading-height: 24px;
   --k-c-brand-loading-translate-y: -6.76%;
+  --k-c-skel-bar-wide-width: 70%;
+  --k-c-skel-bar-half-width: 45%;
   --k-c-brand-welcome-height: 230px;
   --k-c-brand-welcome-cycle: var(--k-brand-welcome-cycle);
   --k-c-brand-welcome-unit: 1px;

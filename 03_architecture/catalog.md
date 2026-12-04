@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 334（作った 292・後のフェーズの行為だけ 20）・前の道すじ 16・表 161・画面の部品 20・共通の処理 13・エラー 512・部品 72・設定 48
+API 334（作った 292・後のフェーズの行為だけ 20）・前の道すじ 16・表 161・画面の部品 21・共通の処理 13・エラー 512・部品 72・設定 48
 
 ## 共通の処理
 
@@ -39,7 +39,8 @@ API 334（作った 292・後のフェーズの行為だけ 20）・前の道す
 | `apps/web/components/k/theme` | ThemeSwitch, applyTheme | 見た目の切り替え（D-128.55）。押すとその場で <html data-theme> を替え、cookie に残す（次に開いたときもサーバーが同じ見た目で出す） |
 | `apps/web/components/k/shell` | Shell | 外枠（K-25・キャンバスの左のバー・上の帯・右のパネル・スマホの下のタブ）。新しい画面は全部この中に置く |
 | `apps/web/components/k/nav-model` | navFor | 外枠の並べ方（K-25）。中身は全部 flow.json から生成した lib/nav.ts（G27 が最新かを見る）。画面ごとに手で並べない（screen-derivation §6） |
-| `apps/web/components/k/states` | Empty, Loading, ErrorState, NoAccess, ErrorPage, OfflineBanner, useOnline | 4 つの状態（空・読み込み中・失敗・権限が無い）とエラーの 1 件（K-26・D-069）。どの画面でも同じ形で出す |
+| `apps/web/components/k/states` | Empty, Loading, BrandLoading, ErrorState, NoAccess, ErrorPage, OfflineBanner, useOnline | 4 つの状態（空・読み込み中・失敗・権限が無い）とエラーの 1 件（K-26・D-069）。どの画面でも同じ形で出す |
+| `apps/web/components/k/skeleton` | LoadingBody, NavSkel, PageLoading, SkelBar | 読み込み中の形（v1.0.4 の下絵・R9・R13）。どの頁でも同じ 1 つの仕組みで、まっさらな画面にしない： |
 | `apps/web/components/k/error-of` | PAGE_ERROR, errorCodeOf, errorText | どのエラーを出すか（K-26・D-069）。文言は正本（07_qa/test-specs/errors.json → @kaname/errors/catalog）の 1 件だけ。画面で文言を作らない |
 | `apps/web/components/k/page` | PageBody, PageHeader, Section, Prose, TextLink, Row | ページの型（K-217・D-143.3）。見た目は page.css（キャンバスの実測）。どれもクラスの名前を出すだけの薄い部品。 |
 | `apps/web/components/k/me-sub` | MeSub | 自分の設定の第 2 ナビ（K-220・キャンバス MePC の aside.kn-sub）。自分の設定の画面の本文の中に、本文の箱の左に置く。 |

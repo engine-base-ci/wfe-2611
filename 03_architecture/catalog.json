@@ -10,7 +10,7 @@
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 161,
-  "ui": 20,
+  "ui": 21,
   "packages": 13,
   "errors": 512,
   "stack": 72,
@@ -7373,6 +7373,7 @@
    "exports": [
     "Empty",
     "Loading",
+    "BrandLoading",
     "ErrorState",
     "NoAccess",
     "ErrorPage",
@@ -7380,6 +7381,16 @@
     "useOnline"
    ],
    "what": "4 つの状態（空・読み込み中・失敗・権限が無い）とエラーの 1 件（K-26・D-069）。どの画面でも同じ形で出す"
+  },
+  {
+   "file": "apps/web/components/k/skeleton",
+   "exports": [
+    "LoadingBody",
+    "NavSkel",
+    "PageLoading",
+    "SkelBar"
+   ],
+   "what": "読み込み中の形（v1.0.4 の下絵・R9・R13）。どの頁でも同じ 1 つの仕組みで、まっさらな画面にしない："
   },
   {
    "file": "apps/web/components/k/error-of",
