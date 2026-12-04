@@ -10,7 +10,7 @@
 //   下書き（K-1470・D-128.180）：書いている間は残さない。「下書きのまま閉じる」を押したときだけ書きかけを 1 回残す（残せなければ留まって知らせる）。
 //   「作る」はいつも空から始め、続きは下書きから開いたとき（?new=1&draft=<id>）だけ出す
 import "./create-ticket.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
