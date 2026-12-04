@@ -3,7 +3,8 @@
 //   前は右のパネル（detail-panel.tsx）の「項目」タブにあった差し込み口を、そのまま ItemsPanel に渡すだけ（行を描くのは items-panel.tsx）。
 //   値と差し込み口の動きは今のまま：状態は段 7 の F6.StageSlot（段の札・詳細の本体が包んで渡す）・担当者は段 9 の F8.AssigneeSlot・期限の ▾ は段 8 の F7.DueSlot
 //   （小窓の重ね先 k-f7-due-anchor は属性の並びに付ける・K-599）・予定時間と実績時間は F6.EstimateSlot・F6.ActualTimeSlot・親は ParentRowSlot。
-//   口が返さない値（節目）は空（嘘の値を書かない・選ぶ欄は K-1458）。グループは外枠と同じ問い合わせの答えから引き、読めなければ行を出さない（G-16）
+//   口が返さない値（節目）は空（嘘の値を書かない・選ぶ欄は K-1458）。グループは外枠と同じ問い合わせの答えから引き、読めなければ行を出さない（G-16）。
+//   答えが届くまでは行を空の値で置いて場所を取る（届いてから行を差し込むと帯・本文・確認項目が 1 行ぶん下へずれる）
 import type { ComponentProps, ReactNode } from "react";
 import * as F6 from "@/features/F6/detail-slots";
 import * as F7 from "@/features/F7/detail-slots";
@@ -33,6 +34,8 @@ export interface DetailPropsProps {
   assignee: string | null;
   approver: string | null;
   scopes: ScopeRow[] | null;
+  /** グループの答えがまだ届いていない（チケットにグループがあれば行を空で置いておく） */
+  scopesPending: boolean;
   /** 会社の項目（getTicket の fields・並びの順） */
   fields: DetailField[];
   /** 詳細を読み直す（会社の項目が消されたとき・K-1153） */
@@ -51,6 +54,8 @@ export function DetailProps(p: DetailPropsProps) {
   const t = p.ticket;
   const over = daysOver(t.due_on);
   const group = groupOf(p.scopes, t.scope_id);
+  // 届く前は空の値で行を置く（グループの無いチケットは置かない）。届いて読めない・合うグループが無いと分かったら行を外す
+  const groupRow = p.scopesPending ? (t.scope_id ? "" : undefined) : group || undefined;
   return (
     <ItemsPanel
       ticketId={p.ticketId}
@@ -92,7 +97,7 @@ export function DetailProps(p: DetailPropsProps) {
         // 実績時間は詳細の答えに時間（time）があるときだけ行を出す（無ければ行ごと出さない・K1454-UI-002）
         ...(p.slot.detail["time"] ? { actual: <F6.ActualTimeSlot ticket={p.slot}>{""}</F6.ActualTimeSlot> } : {}),
         milestone: "",
-        ...(group ? { group } : {}),
+        ...(groupRow !== undefined ? { group: groupRow } : {}),
         parent: <ParentRowSlot ticket={p.slot} />,
       }}
     />

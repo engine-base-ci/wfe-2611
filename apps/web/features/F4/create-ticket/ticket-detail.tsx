@@ -152,6 +152,7 @@ function DetailBody({
       layout={layout}
       me={name}
       scopes={scopes.isSuccess ? scopes.data.rows : null}
+      scopesPending={scopes.isPending}
       reload={load}
       onTicket={setD}
     />
@@ -165,6 +166,7 @@ function DetailView({
   layout,
   me: myName,
   scopes,
+  scopesPending,
   reload,
   onTicket,
 }: {
@@ -173,8 +175,10 @@ function DetailView({
   runs: ReturnType<typeof useRuns>;
   layout: DetailLayout;
   me: string;
-  /** グループ（外枠と同じ問い合わせ）。読めるまでと読めないときは null（グループの行は読めてから出る） */
+  /** グループ（外枠と同じ問い合わせ）。読めるまでと読めないときは null */
   scopes: ScopeRow[] | null;
+  /** グループの答え（失敗も含む）がまだ届いていない。届くまでグループの行の場所を空で取っておく（届いて本文が動かない） */
+  scopesPending: boolean;
   reload: () => Promise<void>;
   onTicket: (d: Detail) => void;
 }) {
@@ -284,6 +288,7 @@ function DetailView({
                   assignee={d.assignee?.display_name ?? null}
                   approver={d.approval?.approver_name ?? null}
                   scopes={scopes}
+                  scopesPending={scopesPending}
                   fields={d.fields ?? []}
                   onReload={() => void reload()}
                   slot={st}

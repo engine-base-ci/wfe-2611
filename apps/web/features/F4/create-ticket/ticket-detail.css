@@ -269,6 +269,24 @@
   margin: 0;
 }
 
+/* ---- 子チケット・つながりのカード（K-1454）：左の列（頁 .k-nsplit-main・窓 .k-root）の中で article.k-nticket の本文の列と
+   同じ幅・同じ左右の端にそろえる（.k-nticket の max-width から左右の余白を引いた幅で中央に。列の下は .k-nticket の下の余白と同じ） ---- */
+.k-detail > .k-root > .k-detail-links {
+  box-sizing: border-box;
+  width: calc(100% - (var(--k-ngutter) + var(--k-s-md)) * 2);
+  max-width: calc(var(--k-s-2xl) * 8 - var(--k-s-md) * 2);
+  margin: 0 auto var(--k-s-xl);
+}
+@media (max-width: 767px) {
+  /* 狭い幅は .k-nticket の左右の余白（左は溝＋xs・右は md＋xs）と同じ */
+  .k-detail > .k-root > .k-detail-links {
+    width: auto;
+    max-width: none;
+    margin-left: calc(var(--k-ngutter) + var(--k-s-xs));
+    margin-right: calc(var(--k-s-md) + var(--k-s-xs));
+  }
+}
+
 /* ---- 字のリンクの形（キャンバスでは 版と差分・子を足す・つながりを足す・目次・実行の記録をすべて見る は字のリンク） ---- */
 .k-detail-link,
 .k-detail-card .k-doc-tools .k-detail-versions,

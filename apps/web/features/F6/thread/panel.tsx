@@ -29,6 +29,8 @@ function PagePanel({ ticket }: { ticket: SlotTicket }): ReactNode {
   const tab = scope?.tab ?? "talk";
   const tl = useTimeline(ticket.id, true);
   const count = tl.meta?.new_count;
+  // 引用はタブの外に持つ（「〈名〉のAI」へ替えて戻っても付けた引用が残る・前と同じ）
+  const [quote, setQuote] = useState<QuoteRef | null>(null);
   return (
     <>
       <TalkTabs
@@ -41,7 +43,7 @@ function PagePanel({ ticket }: { ticket: SlotTicket }): ReactNode {
       {tab === "ai" ? (
         <TicketAiTabSlot ticketId={ticket.id} me={ticket.me} />
       ) : (
-        <TalkThread ticket={ticket} tl={tl} active />
+        <TalkThread ticket={ticket} tl={tl} quote={quote} onQuote={setQuote} active />
       )}
     </>
   );
@@ -51,28 +53,32 @@ function PagePanel({ ticket }: { ticket: SlotTicket }): ReactNode {
  *  口は詳細と同時に先読みした答え（usePrefetchTalk）を同じ鍵で使う（二重に読まない） */
 export function TalkSection({ ticket }: { ticket: SlotTicket }): ReactNode {
   const tl = useTimeline(ticket.id, true);
+  const [quote, setQuote] = useState<QuoteRef | null>(null);
   return (
     <section className="k-nactivity" aria-label="やり取り">
       <h2 className="k-nactivity-title">やり取り・更新の記録</h2>
-      <TalkThread ticket={ticket} tl={tl} active />
+      <TalkThread ticket={ticket} tl={tl} quote={quote} onQuote={setQuote} active />
     </section>
   );
 }
 
 /** やり取りの中身（絞り込み・並び・一覧・書く欄・実行の記録の小窓）。頁のパネルと窓の区画の両方から呼ぶ。
- *  active の間に読めたら最後に開いた時刻を書く（1 回開いた画面で 1 回） */
+ *  active の間に読めたら最後に開いた時刻を書く（1 回開いた画面で 1 回）。引用（quote）は呼ぶ側が持つ（タブを替えても残す） */
 function TalkThread({
   ticket,
   tl,
+  quote,
+  onQuote: setQuote,
   active,
 }: {
   ticket: SlotTicket;
   tl: ReturnType<typeof useTimeline>;
+  quote: QuoteRef | null;
+  onQuote: (q: QuoteRef | null) => void;
   active: boolean;
 }): ReactNode {
   const runs = useRunList(ticket.id);
   const [order, setOrder] = useState<Order>(readOrder);
-  const [quote, setQuote] = useState<QuoteRef | null>(null);
   const [runLogOpen, setRunLogOpen] = useState(false);
   const openRun = useCallback(() => setRunLogOpen(true), []);
   // 会社の項目の名前は詳細の答え（K-560）の fields から引く（文のために口を足さない・K-574）
