@@ -127,9 +127,10 @@ function barIdOf(e: SyntheticEvent): number | null {
   return raw ? Number(raw) : null;
 }
 
-/** 押した所の svar の id（棒か左の表の行。どちらでもなければ null） */
+/** 押した所の svar の id（棒か左の表の行。どちらでもなければ null。svar の行の中の動きの印（開け閉めの印など data-action）の押しは開かないので null） */
 function openIdOf(target: EventTarget | null): number | null {
   const el = target as HTMLElement | null;
+  if (el?.closest?.("[data-action]")) return null;
   const raw =
     el?.closest?.(".wx-bar[data-task-id]")?.getAttribute("data-task-id") ??
     el?.closest?.(".wx-grid .wx-row[data-id]")?.getAttribute("data-id");
