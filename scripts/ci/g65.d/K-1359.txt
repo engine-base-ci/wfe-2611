@@ -1,0 +1,1 @@
+python3 scripts/ci/k1359_infra_red_test.py
