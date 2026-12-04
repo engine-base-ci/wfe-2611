@@ -7544,7 +7544,8 @@
     "apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx",
     "apps/web/features/F9/settings/settings-tabs.ts",
     "apps/web/features/F9/settings/views.tsx",
-    "apps/web/features/F9/settings/tab-panels.tsx"
+    "apps/web/features/F9/settings/tab-panels.tsx",
+    "apps/web/features/F9/settings/grip-props.ts"
    ],
    "tests": [
     "apps/web/tests/k/k1493-settings-milestones.spec.ts",
