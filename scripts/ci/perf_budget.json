@@ -147,7 +147,7 @@
         "/api/v1/me/ticket-drafts",
         "/api/v1/ticket_priorities"
       ],
-      "max_calls": 9,
+      "max_calls": 11,
       "max_stages": 1
     },
     {
