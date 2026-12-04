@@ -11,7 +11,7 @@ import "./create-ticket.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Badge, Button, Callout, ErrorState, Loading, Select, TextField } from "@/components/k";
+import { Badge, Button, Callout, DateField, ErrorState, Loading, Select, TextField } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { DocEditor } from "@/features/F4/doc/editor";
@@ -31,7 +31,7 @@ import {
 } from "./create-body";
 import { placeCreateError } from "./create-errors";
 import { CreateHead, jstClock, type SaveView } from "./create-head";
-import { DueSlot, LinksSlot, ParentSlot } from "./create-slots";
+import { LinksSlot, ParentSlot } from "./create-slots";
 import { DraftStore, loadDraft, tabDraftId, type DraftBody, type DraftList, type SaveState } from "./draft";
 import { NotifyPicker } from "./notify-picker";
 import { CreateTalkFrame, type ApplyProposal } from "@/features/F5/room/create-talk-aside";
@@ -67,6 +67,7 @@ const TOO_LARGE = "送る内容が大きすぎます";
 const FORM_ID = "k-create-form";
 /** 誤りの欄にキーボードの場所を移す順（上から） */
 const FOCUS_ORDER = ["scope_id", "kind_id", "title", "assignee_member_id", "start_on", "due_on", "priority_reason"];
+const DATE_KEYS = ["start_on", "due_on"];
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const BASE: DraftBody = { priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
 
@@ -286,7 +287,11 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const focusFirst = (f: Fields) => {
     const key = FOCUS_ORDER.find((k) => f[k]) ?? Object.keys(f)[0];
     if (!key) return;
-    document.querySelector<HTMLElement>(`#${FORM_ID} [name="${key}"]:not([aria-hidden="true"])`)?.focus();
+    // 日付の欄（DateField）は name の付いた要素を置かないので、鍵の label の id から引き金を探す
+    const date = DATE_KEYS.includes(key)
+      ? document.querySelector<HTMLElement>(`#${FORM_ID} .k-datefield:has(#${key}-label) .k-datefield-trigger`)
+      : null;
+    (date ?? document.querySelector<HTMLElement>(`#${FORM_ID} [name="${key}"]:not([aria-hidden="true"])`))?.focus();
   };
 
   const submit = async (e: FormEvent) => {
@@ -531,26 +536,34 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                     </div>
                   ),
                   start: (
-                    <TextField
+                    <DateField
                       label="開始日"
                       name="start_on"
-                      type="date"
-                      value={d.start_on ?? ""}
-                      onChange={(e) => {
+                      value={d.start_on || null}
+                      today={todayJst()}
+                      clearable
+                      {...(d.due_on ? { other: { ymd: d.due_on, role: "due" as const } } : {})}
+                      {...(errors["start_on"] ? { error: errors["start_on"] } : {})}
+                      onChange={(ymd) => {
                         clearError("start_on");
-                        set({ start_on: e.target.value });
+                        set({ start_on: ymd ?? "" });
                       }}
-                      error={errors["start_on"]}
                     />
                   ),
                   due: (
-                    <DueSlot
-                      value={d.due_on ?? ""}
-                      onChange={(v) => {
-                        clearError("due_on");
-                        set({ due_on: v });
-                      }}
+                    <DateField
+                      label="期限"
+                      name="due_on"
+                      required
+                      value={d.due_on || null}
+                      today={todayJst()}
+                      min={todayJst()}
+                      {...(d.start_on ? { other: { ymd: d.start_on, role: "start" as const } } : {})}
                       {...(errors["due_on"] ? { error: errors["due_on"] } : {})}
+                      onChange={(ymd) => {
+                        clearError("due_on");
+                        set({ due_on: ymd ?? "" });
+                      }}
                     />
                   ),
                   parent: <ParentSlot place="row" {...parentProps} />,
