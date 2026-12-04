@@ -774,10 +774,7 @@ ERRORS_4XX = {
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
          "trigger": "選んだ種別・担当者・知らせる人・親のチケット・会社の項目・状態が無い・消えた・抜けた・別の会社（書いている間に選べなくなったも同じ）",
          "ears_form": "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"},
-        # K-1488：作るときに選べない状態（D-128.198・D-128.213）
-        {"status": 409, "code": "E-CONF-040", "body": {"error": "conflict", "code": "E-CONF-040"}, "errors": ["E-CONF-040"],
-         "trigger": "作るときに選べない状態（仕組みの段・完了・保留）を選んだ",
-         "ears_form": "UNWANTED: IF 作るときに選べない状態を選んだなら、Kaname は 409 と E-CONF-040 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-CONF-040", "body": {"error": "conflict", "code": "E-CONF-040"}, "errors": ["E-CONF-040"], "trigger": "作るときに選べない状態（仕組みの段・完了・保留）を選んだ", "ears_form": "UNWANTED: IF 作るときに選べない状態を選んだなら、Kaname は 409 と E-CONF-040 を返し、チケットを作らない"},   # K-1488（D-128.198・D-128.213）
         {"status": 409, "code": "E-VAL-015", "body": {"error": "conflict", "code": "E-VAL-015"}, "errors": ["E-VAL-015"],
          "trigger": "親に選んだチケットの下に入れると親子が 3 段を超える",
          "ears_form": "UNWANTED: IF 親子が 3 段を超えるなら、Kaname は 409 と E-VAL-015 を返し、チケットを作らない"},
@@ -799,8 +796,7 @@ ERRORS_4XX = {
         {"status": 409, "code": "E-FLD-004", "body": {"error": "conflict", "code": "E-FLD-004"}, "errors": ["E-FLD-004"],
          "trigger": "会社が必須にした項目が空（渡さない・空の文字・空の並び・null・必須のチェックが付いていない）",
          "ears_form": "UNWANTED: IF 会社が必須にした項目が空なら、Kaname は 409 と E-FLD-004 を返し、チケットを作らない"},
-        # K-438：複製（duplicate_of・copy）
-        {"status": 404, "code": "E-DUP-001", "body": {"error": "not_found", "code": "E-DUP-001"}, "errors": ["E-DUP-001"],
+        {"status": 404, "code": "E-DUP-001", "body": {"error": "not_found", "code": "E-DUP-001"}, "errors": ["E-DUP-001"],   # K-438：複製（duplicate_of・copy）
          "trigger": "複製の元のチケットが無い・消えた・見えない（別の会社・他の人の取り込み中の下書き・見えないグループ）",
          "ears_form": "UNWANTED: IF 複製の元のチケットが無いか見えないなら、Kaname は 404 と E-DUP-001 を返し、チケットを作らない"},
         {"status": 409, "code": "E-DUP-002", "body": {"error": "conflict", "code": "E-DUP-002"}, "errors": ["E-DUP-002"],
