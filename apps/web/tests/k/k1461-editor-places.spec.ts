@@ -15,11 +15,14 @@ const BUBBLE_MIN = ["太字", "斜体", "下線", "取り消し線", "行の中�
 const SLASH_MIN = ["見出し", "チェック", "表", "引用", "コード"];
 
 interface Place {
+  /** 行の表の行 ID（字で持つ・F1） */
+  id: string;
   name: string;
   open: (page: Page, width?: number) => Promise<Locator>;
 }
 const PLACES: readonly Place[] = [
   {
+    id: "K1461-UI-001",
     name: "詳細の本文を直す",
     open: async (page, width = 1440) => {
       await mockBodyEdit(page, bodyServer());
@@ -28,6 +31,7 @@ const PLACES: readonly Place[] = [
     },
   },
   {
+    id: "K1461-UI-002",
     name: "ナレッジを書く",
     open: async (page, width = 1440) => {
       await guard(page);
@@ -36,6 +40,7 @@ const PLACES: readonly Place[] = [
     },
   },
   {
+    id: "K1461-UI-003",
     name: "種別の本文のひな形",
     open: async (page, width = 1440) => {
       await guard(page);
@@ -45,6 +50,7 @@ const PLACES: readonly Place[] = [
     },
   },
   {
+    id: "K1461-UI-004",
     name: "運営のひな形の項目の小窓",
     open: async (page, width = 1440) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
@@ -104,9 +110,8 @@ test('K1461-MK-001 4 つの所は本文の編集を 1 つの部品（features/F4
   expect(bad).toEqual([]);
 });
 
-for (const [i, place] of PLACES.entries()) {
-  const row = `K1461-UI-00${i + 1}`;
-  test(`${row} ${place.name}：固定の道具の帯（toolbar「本文の道具」）は 0。字を選ぶと浮く帯に ${BUBBLE_MIN.join("・")}、空の行の頭で「/」を打つと小窓に ${SLASH_MIN.join("・")} が出る。小窓で「チェック」を選ぶとチェックの並びが入る`, async ({
+for (const place of PLACES) {
+  test(`${place.id} ${place.name}：固定の道具の帯（toolbar「本文の道具」）は 0。字を選ぶと浮く帯に ${BUBBLE_MIN.join("・")}、空の行の頭で「/」を打つと小窓に ${SLASH_MIN.join("・")} が出る。小窓で「チェック」を選ぶとチェックの並びが入る`, async ({
     page,
   }) => {
     const box = await place.open(page);
