@@ -33,6 +33,7 @@ import { CompleteActSlot, DelegateActSlot, LinksEntry, type ActsProps } from "./
 import type { Detail } from "./detail-types";
 import { DetailMeta, DetailTitle, StagePill } from "./detail-head";
 import { DetailPanel } from "./detail-panel";
+import { DetailSkeleton } from "./detail-skeleton";
 import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./detail-slots";
 import { SCOPES_KEY, readScopes, type ScopeRow } from "./ticket-shell";
 import { ShellFrame } from "./shell-host";
@@ -135,7 +136,7 @@ function DetailBody({
         }
       />
     );
-  if (!d) return <Loading />;
+  if (!d) return layout === "side" ? <Loading /> : <DetailSkeleton />;
   // 名前は読めてから AI と話す・AI のタブを出す（読み中・失敗の間も本文は出す・K138-SH-021）
   const name = who.isSuccess ? (who.data.display_name ?? "") : "";
   return (

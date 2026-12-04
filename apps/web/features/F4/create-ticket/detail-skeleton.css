@@ -1,0 +1,23 @@
+/* 詳細の読み込み中の棒（detail-skeleton.tsx）。値はトークンだけ */
+.k-skel-card {
+  box-sizing: border-box;
+  padding: var(--k-s-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-lg);
+}
+/* 行と棒の形（.k-skel-row・.k-skel-push・.k-skel-bar）は components/k/skeleton.css（頁の読み込み中と同じ物） */
+.k-skel-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+}
+.k-skel-title .k-skel-bar {
+  height: calc(var(--k-text-h1) * var(--k-lh-h1));
+}
+.k-skel-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md);
+}
