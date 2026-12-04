@@ -199,7 +199,12 @@
     "E-TALK-082",
     "E-TALK-062",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -1070,7 +1075,12 @@
     "E-ME-051",
     "E-GST-040",
     "E-GST-041",
-    "E-AUTH-022"
+    "E-AUTH-022",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -2338,7 +2348,12 @@
     "E-TALK-062",
     "E-GST-040",
     "E-GST-041",
-    "E-GST-150"
+    "E-GST-150",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C1",
@@ -3034,7 +3049,12 @@
     "E-AUD-002",
     "E-AUD-010",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C1",
@@ -4575,7 +4595,12 @@
     "E-GST-003",
     "E-GST-040",
     "E-GST-041",
-    "E-PLAN-003"
+    "E-PLAN-003",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -5457,7 +5482,19 @@
     "E-WS-033",
     "E-PLAN-001",
     "E-PLAN-002",
-    "E-OPS-025"
+    "E-OPS-025",
+    "E-PRI-001",
+    "E-PRI-002",
+    "E-PRI-003",
+    "E-PRI-004",
+    "E-PRI-005",
+    "E-PRI-006",
+    "E-PRI-007",
+    "E-MIL-001",
+    "E-MIL-002",
+    "E-MIL-003",
+    "E-MIL-004",
+    "E-MIL-005"
    ],
    "policies": [
     "C2",
@@ -5540,6 +5577,7 @@
     "E-110",
     "E-111",
     "E-114",
+    "E-119",
     "E-120",
     "E-121",
     "E-122",
@@ -5561,7 +5599,8 @@
     "E-152",
     "E-153",
     "E-154",
-    "E-158"
+    "E-158",
+    "E-159"
    ],
    "api_endpoints": [
     {
@@ -6706,7 +6745,12 @@
     "E-TALK-082",
     "E-TALK-062",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -9325,7 +9369,12 @@
     "E-GST-130",
     "E-GST-140",
     "E-GST-141",
-    "E-GST-142"
+    "E-GST-142",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",
@@ -9793,7 +9842,12 @@
     "E-AUD-002",
     "E-AUD-010",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C2"
@@ -10221,7 +10275,12 @@
     "E-TALK-082",
     "E-TALK-062",
     "E-GST-040",
-    "E-GST-041"
+    "E-GST-041",
+    "E-CONF-041",
+    "E-CONF-042",
+    "E-PAGE-009",
+    "E-CONF-040",
+    "E-TKT-005"
    ],
    "policies": [
     "C2",

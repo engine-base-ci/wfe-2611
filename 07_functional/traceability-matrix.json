@@ -3028,7 +3028,9 @@
     "E-067 tenant_distributions",
     "E-052 audit_events",
     "E-106 tickets",
-    "E-158 ticket_priorities"
+    "E-158 ticket_priorities",
+    "E-119 ticket_messages",
+    "E-159 ticket_milestones"
    ],
    "related_apis": [
     "GET /api/ticket_kinds/template-updates",
@@ -3046,7 +3048,16 @@
     "PATCH /api/ticket-fields/:id",
     "DELETE /api/ticket-fields/:id",
     "POST /api/ticket-fields/order",
-    "GET /api/ticket_priorities"
+    "GET /api/ticket_priorities",
+    "POST /api/ticket_priorities",
+    "PATCH /api/ticket_priorities/:id",
+    "DELETE /api/ticket_priorities/:id",
+    "POST /api/ticket_priorities/order",
+    "GET /api/ticket_milestones",
+    "POST /api/ticket_milestones",
+    "PATCH /api/ticket_milestones/:id",
+    "DELETE /api/ticket_milestones/:id",
+    "POST /api/ticket_milestones/order"
    ],
    "access_roles": [
     "R1",
@@ -11147,6 +11158,60 @@
      "role": "data_fetch",
      "method": "GET",
      "path_draft": "/api/ticket_priorities"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_priorities"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "PATCH",
+     "path_draft": "/api/ticket_priorities/:id"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/ticket_priorities/:id"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_priorities/order"
+    },
+    {
+     "act": "A118",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ticket_milestones"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "PATCH",
+     "path_draft": "/api/ticket_milestones/:id"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/ticket_milestones/:id"
+    },
+    {
+     "act": "A118",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ticket_milestones/order"
     }
    ]
   },
@@ -13647,8 +13712,12 @@
   {
    "entity_id": "E-159",
    "entity_name": "ticket_milestones",
-   "used_by_screens": [],
-   "used_by_features": []
+   "used_by_screens": [
+    "masters"
+   ],
+   "used_by_features": [
+    "F-011"
+   ]
   },
   {
    "entity_id": "E-112",
@@ -13829,6 +13898,7 @@
    "used_by_screens": [
     "approvals",
     "tickets",
+    "masters",
     "requests",
     "portal"
    ],
@@ -13838,6 +13908,7 @@
     "F-005",
     "F-006",
     "F-010",
+    "F-011",
     "F-013",
     "F-021",
     "F-022",
@@ -15130,6 +15201,7 @@
     "E-110",
     "E-111",
     "E-114",
+    "E-119",
     "E-120",
     "E-121",
     "E-122",
@@ -15151,7 +15223,8 @@
     "E-152",
     "E-153",
     "E-154",
-    "E-158"
+    "E-158",
+    "E-159"
    ],
    "api_endpoints_draft": [
     "GET /api/conversations",

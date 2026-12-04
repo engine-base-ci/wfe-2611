@@ -15,6 +15,7 @@ import { COUNTS, KIND_QA, ME, STAGE_DOING, SUZUKI, mockMine, queryOf, todayJst }
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
+import { kList, kPick, kPickMany } from "../_lib/kselect";
 
 /** 押せない項目：区切りの札（Seg）は字を持つ要素に aria-disabled、四角（共通の部品 Checkbox・K-1311）は字の無い input に aria-disabled（字は包む label） */
 const pendingItem = (g: Locator, name: string) =>
@@ -402,16 +403,17 @@ test("K478-UI-016 一覧のかんたん：状態の札（作業中・完了以�
     .getByRole("button", { name: "子だけ", exact: true })
     .click();
   await expect.poll(() => lastQueryCalls(m)).toMatchObject({ parent: "any" });
-  await b.getByRole("combobox", { name: "担当者", exact: true }).selectOption({ label: "鈴木" });
-  await b.getByRole("combobox", { name: "種別", exact: true }).selectOption({ label: "QA" });
-  await b.getByRole("combobox", { name: "AI に任せている", exact: true }).selectOption({ label: "任せている" });
+  // 担当者・種別は複数選べる帯（v1.0.4 K-1446）：口の欄は assignee_ids・kind_ids（K-1449）
+  await kPickMany(page, b.getByRole("combobox", { name: "担当者", exact: true }), [/鈴木/]);
+  await kPickMany(page, b.getByRole("combobox", { name: "種別", exact: true }), ["QA"]);
+  await kPick(page, b.getByRole("combobox", { name: "AI に任せている", exact: true }), "任せている");
   await expect
     .poll(() => lastQueryCalls(m))
     .toMatchObject({
       done: "false",
       parent: "any",
-      assignee_id: SUZUKI,
-      kind_id: KIND_QA,
+      assignee_ids: SUZUKI,
+      kind_ids: KIND_QA,
       delegated: "true",
     });
   await b
@@ -431,9 +433,14 @@ test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せな�
   const writes = countWrites(page);
   await open(page, "/tickets?view=all");
   await expect(rowsOf(page)).toHaveCount(3);
+  // 分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446）。押しても口を呼ばず書く口も 0
   for (const t of ["分類", "節目"]) {
-    const it = box(page).locator('[aria-disabled="true"]', { hasText: t }).first();
-    await expectInert(page, it, t, writes);
+    const it = box(page).getByRole("combobox", { name: t, exact: true });
+    await expect(it, t).toBeDisabled();
+    const before = m.listCalls.length;
+    await it.click({ force: true });
+    await expect.poll(() => m.listCalls.length, t).toBe(before);
+    expect(writes.n, t).toBe(0);
   }
   // 「検索条件を保存」（scope の無い一覧で押せない形）は K-479 の SaveViewButton の物で、K479-UI-024 が見る（持ち主を 1 つに）
   await box(page)
@@ -442,7 +449,7 @@ test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せな�
     .click();
   const calls = m.listCalls.length;
   await box(page)
-    .getByRole("textbox", { name: "題名か番号で絞る", exact: true })
+    .getByRole("searchbox", { name: "題名か番号で絞る", exact: true })
     .pressSequentially("EG-102", { delay: 30 });
   await expect.poll(() => m.listCalls.length).toBe(calls + 1);
   await expect.poll(() => lastQueryCalls(m)).toMatchObject({ q: "EG-102", done: "false" });
@@ -460,8 +467,8 @@ test("K478-UI-018 「詳しく」を押すと「条件を組む」が開き、�
   await expect(builder(page)).not.toContainText("いま");
   await builder(page).getByRole("button", { name: "＋ 条件", exact: true }).click();
   const row = builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem").first();
-  await row.getByRole("combobox", { name: "項目", exact: true }).selectOption("担当者");
-  await row.getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "鈴木" });
+  await kPick(page, row.getByRole("combobox", { name: "項目", exact: true }), "担当者");
+  await kPick(page, row.getByRole("combobox", { name: "値", exact: true }), "鈴木");
   const calls = m.listCalls.length;
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
   await expect.poll(() => m.listCalls.length).toBe(calls + 1);
@@ -479,15 +486,15 @@ test("K478-UI-019 条件の期限：「今週」を選ぶと due_from＝今週�
   await box(page).getByRole("button", { name: "詳しく", exact: true }).click();
   const list = () => builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem");
   await builder(page).getByRole("button", { name: "＋ 条件", exact: true }).click();
-  await list().nth(0).getByRole("combobox", { name: "項目", exact: true }).selectOption("期限");
-  await list().nth(0).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "今週" });
+  await kPick(page, list().nth(0).getByRole("combobox", { name: "項目", exact: true }), "期限");
+  await kPick(page, list().nth(0).getByRole("combobox", { name: "値", exact: true }), "今週");
   await builder(page).getByRole("button", { name: "＋ 条件", exact: true }).click();
-  await list().nth(1).getByRole("combobox", { name: "項目", exact: true }).selectOption("状態");
-  await list().nth(1).getByRole("combobox", { name: "言い方", exact: true }).selectOption("でない");
-  await list().nth(1).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "完了" });
+  await kPick(page, list().nth(1).getByRole("combobox", { name: "項目", exact: true }), "状態");
+  await kPick(page, list().nth(1).getByRole("combobox", { name: "言い方", exact: true }), "でない");
+  await kPick(page, list().nth(1).getByRole("combobox", { name: "値", exact: true }), "完了");
   await builder(page).getByRole("button", { name: "＋ 条件", exact: true }).click();
-  await list().nth(2).getByRole("combobox", { name: "項目", exact: true }).selectOption("種別");
-  await list().nth(2).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "QA" });
+  await kPick(page, list().nth(2).getByRole("combobox", { name: "項目", exact: true }), "種別");
+  await kPick(page, list().nth(2).getByRole("combobox", { name: "値", exact: true }), "QA");
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
   const week = weekOf(todayJst());
   await expect.poll(() => lastQueryCalls(m)["kind_id"]).toBe(KIND_QA);
@@ -508,11 +515,11 @@ test("K478-UI-020 条件の誤り：期限を「範囲」にして始めが終�
   const calls = m.listCalls.length;
   await builder(page).getByRole("button", { name: "＋ 条件", exact: true }).click();
   const row = builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem").first();
-  await row.getByRole("combobox", { name: "項目", exact: true }).selectOption("担当者");
+  await kPick(page, row.getByRole("combobox", { name: "項目", exact: true }), "担当者");
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
   await expect(row.getByText("値を選んでください", { exact: true })).toBeVisible();
-  await row.getByRole("combobox", { name: "項目", exact: true }).selectOption("期限");
-  await row.getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "範囲を決める" });
+  await kPick(page, row.getByRole("combobox", { name: "項目", exact: true }), "期限");
+  await kPick(page, row.getByRole("combobox", { name: "値", exact: true }), "範囲を決める");
   await row.getByLabel("から", { exact: true }).fill("2026-12-05");
   await row.getByLabel("まで", { exact: true }).fill("2026-12-01");
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
@@ -537,7 +544,11 @@ test("K478-UI-021 条件を組むの押せない物：「まとまり」を足�
   await expectInert(page, builder(page).getByRole("button", { name: "条件にする", exact: true }), "条件にする", writes);
   await builder(page).getByRole("button", { name: "＋ 条件", exact: true }).click();
   const row = builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem").first();
-  await expectDisabled(row.getByRole("combobox", { name: "項目", exact: true }).getByRole("option", { name: "分類" }));
+  // 項目の選ぶ欄は共通の KSelect（K-1444）：開いた一覧（portal）の「分類」は押せない項目（aria-disabled）
+  await row.getByRole("combobox", { name: "項目", exact: true }).click();
+  await expect(kList(page).getByRole("option", { name: "分類", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(kList(page)).toBeHidden();
   await expect(builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem")).toHaveCount(1);
 });
 
@@ -566,8 +577,8 @@ test("K478-UI-022 一覧の表示設定（箱の名前は前からの「一覧�
   expect(await h()).toBeLessThan(before);
   await settingsBtn(page).click();
   const sel = dlg.getByRole("combobox", { name: "並べ方", exact: true });
-  await expect(sel).toHaveValue("updated_at");
-  await sel.selectOption({ label: "期限の近い順" });
+  await expect(sel).toHaveText("更新が新しい順");
+  await kPick(page, sel, "期限の近い順");
   await expect.poll(() => lastQueryCalls(m)["sort"]).toBe("due_on");
   for (const t of ["親子", "状態", "担当", "なし"]) {
     const it = dlg
@@ -610,11 +621,11 @@ test("K478-UI-026 並びの既定の字：自分に関わるものは「期限�
     name: "並べ方",
     exact: true,
   });
-  await expect(sel).toHaveValue("updated_at");
-  await sel.selectOption({ label: "期限の近い順" });
+  await expect(sel).toHaveText("更新が新しい順");
+  await kPick(p2, sel, "期限の近い順");
   await expect.poll(() => lastQueryCalls(m2)["sort"]).toBe("due_on");
   await expectArrived(p2, /[?&]sort=due_on(&|$)/);
-  await sel.selectOption({ label: "更新が新しい順" });
+  await kPick(p2, sel, "更新が新しい順");
   await expect.poll(() => lastQueryCalls(m2)["sort"]).toBeUndefined();
   await expect(p2).not.toHaveURL(/sort=/);
 });
@@ -623,22 +634,26 @@ test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの�
   page,
 }) => {
   const m = await mockMine(page);
-  await open(page, `/tickets?view=all&assignee_id=${SUZUKI}&kind_id=${KIND_QA}&done=false&parent=none&delegated=true`);
+  await open(
+    page,
+    `/tickets?view=all&assignee_ids=${SUZUKI}&kind_ids=${KIND_QA}&done=false&parent=none&delegated=true`,
+  );
   await expect(rowsOf(page)).toHaveCount(3);
   await expect
     .poll(() => queryOf(m.listCalls[0] ?? new URLSearchParams()))
     .toMatchObject({
       view: "all",
-      assignee_id: SUZUKI,
-      kind_id: KIND_QA,
+      assignee_ids: SUZUKI,
+      kind_ids: KIND_QA,
       done: "false",
       parent: "none",
       delegated: "true",
     });
   const b = box(page);
-  await expect(b.getByRole("combobox", { name: "担当者", exact: true })).toHaveValue(SUZUKI);
-  await expect(b.getByRole("combobox", { name: "種別", exact: true })).toHaveValue(KIND_QA);
-  await expect(b.getByRole("combobox", { name: "AI に任せている", exact: true })).toHaveValue("true");
+  // 選ぶ欄（KSelect）は選んだ物の顔を欄の中に出す（v1.0.4 K-1446）
+  await expect(b.getByRole("combobox", { name: "担当者", exact: true })).toContainText("鈴木");
+  await expect(b.getByRole("combobox", { name: "種別", exact: true })).toContainText("QA");
+  await expect(b.getByRole("combobox", { name: "AI に任せている", exact: true })).toContainText("任せている");
   await expect(
     b.getByRole("group", { name: "状態", exact: true }).getByRole("button", { name: "完了以外", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -762,15 +777,15 @@ async function addSampleRows(p: Page): Promise<void> {
   const list = () => builder(p).getByRole("list", { name: "条件", exact: true }).getByRole("listitem");
   const add = () => builder(p).getByRole("button", { name: "＋ 条件", exact: true }).click();
   await add();
-  await list().nth(0).getByRole("combobox", { name: "項目", exact: true }).selectOption("担当者");
-  await list().nth(0).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "鈴木" });
+  await kPick(p, list().nth(0).getByRole("combobox", { name: "項目", exact: true }), "担当者");
+  await kPick(p, list().nth(0).getByRole("combobox", { name: "値", exact: true }), "鈴木");
   await add();
-  await list().nth(1).getByRole("combobox", { name: "項目", exact: true }).selectOption("期限");
-  await list().nth(1).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "今週" });
+  await kPick(p, list().nth(1).getByRole("combobox", { name: "項目", exact: true }), "期限");
+  await kPick(p, list().nth(1).getByRole("combobox", { name: "値", exact: true }), "今週");
   await add();
-  await list().nth(2).getByRole("combobox", { name: "項目", exact: true }).selectOption("状態");
-  await list().nth(2).getByRole("combobox", { name: "言い方", exact: true }).selectOption("でない");
-  await list().nth(2).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "完了" });
+  await kPick(p, list().nth(2).getByRole("combobox", { name: "項目", exact: true }), "状態");
+  await kPick(p, list().nth(2).getByRole("combobox", { name: "言い方", exact: true }), "でない");
+  await kPick(p, list().nth(2).getByRole("combobox", { name: "値", exact: true }), "完了");
   await expect(list()).toHaveCount(3);
 }
 

@@ -32,7 +32,6 @@ import {
 } from "@/features/F4/doc/detail-extra";
 
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
-const SAVED = "下書きを自動で保存しました（10:42）";
 const CRUMBS = [{ label: "チケット", href: "/tickets" }, { label: "チケットを作る" }];
 const EDITORS: Record<string, EditorPiece> = {
   "f4v2-editor-image-off": "base",
@@ -47,13 +46,7 @@ function create(theme: Theme, props: Partial<Parameters<typeof CreateForm>[0]> =
   return (
     <Frame theme={theme} crumbs={CRUMBS} dialog={dialog}>
       <div className="k-root">
-        <CreateForm
-          titleValue={FILLED}
-          body="free"
-          specs={SPEC_LINES}
-          head={<CreateHeadFull saved={SAVED} />}
-          {...props}
-        />
+        <CreateForm titleValue={FILLED} body="free" specs={SPEC_LINES} head={<CreateHeadFull />} {...props} />
       </div>
     </Frame>
   );

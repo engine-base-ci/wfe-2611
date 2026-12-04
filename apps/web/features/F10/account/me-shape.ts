@@ -118,6 +118,7 @@ export function toProfileState(a: MeAnswer): ProfileState {
   const m = a.member;
   const photo = m.avatar.kind === "image" && m.avatar.url !== null;
   return {
+    memberId: m.id,
     name: m.name,
     nick: m.call_name ?? "",
     email: m.email,

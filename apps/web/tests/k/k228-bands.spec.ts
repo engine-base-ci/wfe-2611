@@ -72,7 +72,8 @@ const STATES: Record<string, Band> = {
 };
 const boxIn = (page: Page, region: string) =>
   page.getByRole("region", { name: region }).locator(':is([role="status"], [role="alert"]).k-band');
-const card = (page: Page) => page.locator("article.k-detail-card");
+// K-1454（v1.0.4）：白いカードは無くなり、チケット 1 枚は article.k-nticket
+const card = (page: Page) => page.locator("article.k-nticket");
 async function open(page: Page, b: Band, width = 1440) {
   await page.unrouteAll({ behavior: "ignoreErrors" });
   const m = await mockApi(page, b);

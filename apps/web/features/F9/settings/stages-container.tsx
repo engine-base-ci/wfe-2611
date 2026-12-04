@@ -20,6 +20,7 @@ import {
   type StageDraft,
 } from "./stages-shape";
 import { useUnsaved } from "./unsaved-guard";
+import { useGripOrder } from "./use-grip-order";
 import { useCreateStage, useDeleteStage, useReorderStages, useSaveStage, useStages } from "./use-stages";
 import { SettingsLoading, StagesPanel, type StagesLive } from "./views";
 
@@ -43,17 +44,9 @@ interface Edit {
   id: string;
   draft: StageDraft;
 }
-/** キーボードでつかんでいる間の並び（一覧の id） */
-interface Grab {
-  id: string;
-  order: readonly string[];
-}
 
-/** つかんでいる行のつまみに焦点を戻す（並びが替わって作り直されても） */
-function focusGrip(id: string): void {
-  const el = document.querySelector<HTMLButtonElement>(`button[data-stage-grip="${CSS.escape(id)}"]`);
-  if (el && document.activeElement !== el) el.focus();
-}
+/** 状態は始め（先頭）の上・終わり（最後）の下へは動かさない */
+const stageCanMove = (to: number, size: number): boolean => to > 0 && to < size - 1;
 
 export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const stages = useStages();
@@ -83,9 +76,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const [del, setDel] = useState<{ id: string; name: string } | null>(null);
   const [delBusy, setDelBusy] = useState(false);
 
-  const [grab, setGrab] = useState<Grab | null>(null);
   const [gripBusy, setGripBusy] = useState(false);
-  const dragging = useRef<string | null>(null);
   const ordering = useRef(false);
 
   const forbidden = stages.error?.result?.status === 403;
@@ -101,10 +92,25 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   }, [dirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
 
-  // キーボードで動かしたら、作り直されたつまみに焦点を戻す
-  useEffect(() => {
-    if (grab) focusGrip(grab.id);
-  }, [grab]);
+  // ---------------------------------------------------------------- 並べ替え
+  const runReorder = async (id: string, toIndex: number) => {
+    const ids = moveStage(answer, id, toIndex);
+    if (!ids || ordering.current) return;
+    ordering.current = true;
+    setGripBusy(true);
+    setBand(undefined);
+    const r = await reorder(ids);
+    ordering.current = false;
+    setGripBusy(false);
+    if (!r.ok) setBand(failureText(r.err));
+  };
+  const listIds = rows.map((s) => s.id);
+  const grip = useGripOrder({
+    ids: listIds,
+    canMove: stageCanMove,
+    onDrop: (id, toIndex) => void runReorder(id, toIndex),
+    busy: gripBusy,
+  });
 
   if (stages.isPending || forbidden) return <SettingsLoading />;
   if (stages.isError && !stages.data) {
@@ -203,19 +209,6 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
     setBand(deleteFailureText(r.err));
   };
 
-  // ---------------------------------------------------------------- 並べ替え
-  const runReorder = async (id: string, toIndex: number) => {
-    const ids = moveStage(answer, id, toIndex);
-    if (!ids || ordering.current) return;
-    ordering.current = true;
-    setGripBusy(true);
-    setBand(undefined);
-    const r = await reorder(ids);
-    ordering.current = false;
-    setGripBusy(false);
-    if (!r.ok) setBand(failureText(r.err));
-  };
-  const listIds = rows.map((s) => s.id);
   const live: StagesLive = {
     ...(edit && base
       ? {
@@ -237,43 +230,17 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
     onSave: () => void onSave(),
     onDelete: openDelete,
     onAdd: openAdd,
-    grabbed: grab?.id,
+    grabbed: grip.grabbed,
     gripBusy,
-    onGrab: (id) => {
-      if (!gripBusy) setGrab({ id, order: listIds });
-    },
-    onMove: (id, by) =>
-      setGrab((g) => {
-        if (!g || g.id !== id) return g;
-        const from = g.order.indexOf(id);
-        const to = from + by;
-        // 始め（先頭）の上・終わり（最後）の下へは動かさない
-        if (to <= 0 || to >= g.order.length - 1) return g;
-        const rest = g.order.filter((x) => x !== id);
-        return { id, order: [...rest.slice(0, to), id, ...rest.slice(to)] };
-      }),
-    onDrop: (id) => {
-      const g = grab;
-      setGrab(null);
-      if (g && g.id === id) void runReorder(id, g.order.indexOf(id));
-    },
-    onRelease: () => setGrab(null),
-    onDragStart: (id) => {
-      dragging.current = id;
-    },
-    onDropOn: (targetId, after) => {
-      const id = dragging.current;
-      dragging.current = null;
-      if (!id || id === targetId) return;
-      const from = listIds.indexOf(id);
-      const t = listIds.indexOf(targetId);
-      if (from < 0 || t < 0) return;
-      const at = after ? t + 1 : t;
-      void runReorder(id, from < at ? at - 1 : at);
-    },
+    onGrab: grip.onGrab,
+    onMove: grip.onMove,
+    onDrop: grip.onDrop,
+    onRelease: grip.onRelease,
+    onDragStart: grip.onDragStart,
+    onDropOn: grip.onDropOn,
   };
 
-  const shown = grab ? grab.order.map((id) => rows.find((s) => s.id === id)!).filter(Boolean) : rows;
+  const shown = grip.order ? grip.order.map((id) => rows.find((s) => s.id === id)!).filter(Boolean) : rows;
   const editingId = edit && base ? edit.id : "";
 
   const panel = <StagesPanel stages={shown} editing={editingId} live={live} />;

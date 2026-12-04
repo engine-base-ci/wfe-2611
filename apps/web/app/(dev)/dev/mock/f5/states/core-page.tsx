@@ -4,6 +4,7 @@
 import { Bot, PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, DocTools, Shell, Toaster } from "@/components/k";
+import { kindTone } from "@/components/k/tone";
 import { BodyText, TICKET_BODY } from "./room-pages";
 import { NextBottom } from "@/features/F5/more/queue";
 import { DetailTitle, InertButton, StagePill } from "@/features/F4/create-ticket/detail-head";
@@ -22,7 +23,7 @@ const STAGES: Record<StageKey, string> = { doing: "作業中", awaiting_approval
 function Meta({ stage }: { stage: StageKey }) {
   return (
     <div className="k-detail-meta k-f5-meta">
-      <span data-part="kind" className="k-detail-kind" data-tone="primary">
+      <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
         タスク
       </span>
       <span data-part="number" className="k-detail-number">
