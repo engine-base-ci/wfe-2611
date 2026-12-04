@@ -402,7 +402,8 @@ test("K395-UI-002 未着手・書ける人が段の選ぶ欄を押す（マウ�
   expect(await itemTexts(page)).toEqual(["未着手", "作業中", "保留", "完了"]);
   await expect(stageItem(page, "todo")).toHaveAttribute("aria-selected", "true");
   await expect(stageItem(page, "done")).toHaveAttribute("aria-disabled", "true");
-  await expect(menu(page).getByRole("option").locator(".k-face")).toHaveCount(4);
+  await expect(menu(page).getByRole("option").locator(".k-chip")).toHaveCount(4);
+  for (const c of await menu(page).getByRole("option").locator(".k-chip").all()) await expect(c).toHaveAttribute("data-f7-tone", /.+/);
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
   await expect(stageBtn(page)).toBeFocused();
