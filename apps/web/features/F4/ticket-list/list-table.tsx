@@ -13,6 +13,7 @@ import { Button, Checkbox } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import { personTone } from "@/components/k/tone";
 import "@/features/F7/overview/tones.css";
+import "./list-avatar-tone.css";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
 import { LIST_RESTART, type ListItem } from "./use-ticket-list";
