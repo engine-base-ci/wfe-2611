@@ -90,6 +90,47 @@ export function StagePill({ stage }: { stage: HeadStage }) {
   );
 }
 
+/** 番号をコピーする（クリップボードだけ）と読み上げの字。頭の行（DetailMeta）と上の行（DetailTop）が同じ物を使う */
+function useCopyNumber(number: string): { copied: string; copy: () => void } {
+  const [copied, setCopied] = useState("");
+  const copy = () => {
+    if (!navigator.clipboard?.writeText) {
+      setCopied("番号をコピーできませんでした");
+      return;
+    }
+    navigator.clipboard.writeText(number).then(
+      () => setCopied("番号をコピーしました"),
+      () => setCopied("番号をコピーできませんでした"),
+    );
+  };
+  return { copied, copy };
+}
+
+/** 番号をコピーのボタンと読み上げ（role=status） */
+function CopyNumber({ number, className }: { number: string; className: string }) {
+  const { copied, copy } = useCopyNumber(number);
+  return (
+    <>
+      <button type="button" className={className} aria-label="番号をコピー" title="番号をコピー" onClick={copy}>
+        <Copy size={12} aria-hidden="true" />
+      </button>
+      <span role="status" className="sr-only">
+        {copied}
+      </span>
+    </>
+  );
+}
+
+/** 種別の札（色は正本の段の名前・生の色を書かない） */
+export function KindPill({ kind }: { kind: { name: string; color?: string | null } | null }) {
+  if (!kind) return null;
+  return (
+    <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone(kind.name, kind.color)}>
+      {kind.name}
+    </span>
+  );
+}
+
 export function DetailMeta({
   ticket,
   kind,
@@ -102,35 +143,14 @@ export function DetailMeta({
   /** 段の札の差し込み口（K-380・渡されれば札の代わりに置く。無ければ StagePill） */
   stageSlot?: ReactNode;
 }) {
-  const [copied, setCopied] = useState("");
   const over = daysOver(ticket.due_on);
-  const copy = () => {
-    const done = (msg: string) => setCopied(msg);
-    if (!navigator.clipboard?.writeText) {
-      done("番号をコピーできませんでした");
-      return;
-    }
-    navigator.clipboard.writeText(ticket.number).then(
-      () => done("番号をコピーしました"),
-      () => done("番号をコピーできませんでした"),
-    );
-  };
   return (
     <div className="k-detail-meta">
-      {kind ? (
-        <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone(kind.name, kind.color)}>
-          {kind.name}
-        </span>
-      ) : null}
+      <KindPill kind={kind} />
       <span data-part="number" className="k-detail-number">
         {ticket.number}
       </span>
-      <button type="button" className="k-detail-copy" aria-label="番号をコピー" title="番号をコピー" onClick={copy}>
-        <Copy size={12} aria-hidden="true" />
-      </button>
-      <span role="status" className="sr-only">
-        {copied}
-      </span>
+      <CopyNumber number={ticket.number} className="k-detail-copy" />
       <span data-part="created" className="k-detail-created">
         作成 {mmddTime(ticket.created_at ?? null)}
       </span>
@@ -147,6 +167,45 @@ export function DetailMeta({
         {stageSlot ?? <StagePill stage={stage} />}
       </span>
     </div>
+  );
+}
+
+/** 題名の上の小さな行（K-1454・Notion の頁の作法）：番号・番号をコピー・「作成 MM/DD HH:MM」・右に操作（頁だけ。窓は窓の頭が持つ） */
+export function DetailTop({
+  number,
+  createdAt,
+  acts,
+}: {
+  number: string;
+  createdAt: string | null | undefined;
+  /** 操作（複製・版と差分・AI に任せる・完了にする・ほかの操作）。無ければ出さない（窓の中） */
+  acts?: ReactNode;
+}) {
+  return (
+    <div className="k-ntop">
+      <span className="k-ntop-id">
+        <span className="k-ntop-number">{number}</span>
+        <CopyNumber number={number} className="k-nblock-btn" />
+        <span className="k-ntop-dim">作成 {mmddTime(createdAt ?? null)}</span>
+      </span>
+      {acts ? <span className="k-ntop-acts">{acts}</span> : null}
+    </div>
+  );
+}
+
+/** 上の行の操作（頁だけ）：複製・版と差分（入口の差し込み口）・acts（AI に任せる・完了にする）・ほかの操作（段 8 の F7.MoreMenuSlot） */
+export function TopActs({ slot, acts }: { slot: SlotTicket; acts?: ReactNode }) {
+  return (
+    <>
+      <DuplicateEntry ticket={slot} />
+      <VersionsEntry ticket={slot} />
+      {acts}
+      <F7.MoreMenuSlot ticket={slot}>
+        <InertButton label="ほかの操作" size="sm" className="k-detail-more">
+          …
+        </InertButton>
+      </F7.MoreMenuSlot>
+    </>
   );
 }
 

@@ -1,6 +1,8 @@
 "use client";
 // 詳細のパネルの項目の置き場（K-1153・開発用）。下絵の詳細の頁（features/F4/doc/detail-views.tsx の DetailPage）と同じ外枠と並び
 //   （Frame の中の div.k-detail・左に本文の区・右に aside.k-detail-panel > div.k-detail-panel-body）の中に ItemsPanel を出す。
+//   ItemsPanel は K-1454 で 1 本の属性の並び（region「属性」）になった。置き場は今の右の aside のまま（下絵 f4v2 の編集の欄との突き合わせを保つ）。
+//   状態・種別・実績時間・グループは渡したときだけ行が出る（この頁は slots= で頼んだ物だけ渡す）
 //   クエリ ticket=<uuid>（読むチケット）・slots=approver,group,actual（差し込み口が使えることの確かめ）。
 //   getTicket の fields を 1 回読み、直した値は ItemsPanel が 1 項目ずつ updateTicket で送る（404 のときだけ読み直す）
 import { useQuery } from "@tanstack/react-query";

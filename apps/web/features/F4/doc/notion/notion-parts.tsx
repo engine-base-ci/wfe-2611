@@ -262,14 +262,25 @@ export interface PropRowProps {
   icon: LucideIcon;
   name: string;
   children: ReactNode;
+  /** 必須の項目：名前の字の後に印「*」（読み上げない・K-1454） */
+  required?: boolean;
+  /** 全幅の行：名前を上・値を下（長い字の会社の項目・K-1454） */
+  full?: boolean;
+  /** 行の鍵（data-prop。試験とほかの葉の当て所・K-1454） */
+  propKey?: string;
 }
 /** 属性の 1 行：左に印と名前・右に値（値の部品が押して開く） */
-export function PropRow({ icon: Icon, name, children }: PropRowProps) {
+export function PropRow({ icon: Icon, name, children, required = false, full = false, propKey }: PropRowProps) {
   return (
-    <div className="k-prop-row">
+    <div className="k-prop-row" data-prop={propKey} data-required={required || undefined} data-full={full || undefined}>
       <span className="k-prop-name">
         <Icon size={14} aria-hidden="true" />
         {name}
+        {required ? (
+          <span className="k-prop-req" aria-hidden="true">
+            *
+          </span>
+        ) : null}
       </span>
       <span className="k-prop-value">{children}</span>
     </div>

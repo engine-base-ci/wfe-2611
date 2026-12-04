@@ -111,6 +111,23 @@
 }
 .k-prop-value {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* 必須の印（名前の字の後・読み上げない・K-1454） */
+.k-prop-req {
+  margin-left: calc(var(--k-s-xs) * -1);
+  color: var(--k-st-danger);
+}
+/* 全幅の行（長い字の会社の項目）：名前を上・値を下（K-1454） */
+.k-prop-row[data-full] {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--k-s-xs);
+}
+/* 過ぎた期限の字（「N 日過ぎ」）は赤（前の右のパネルと同じ・K-1454） */
+.k-prop-value [data-over] {
+  color: var(--k-st-danger);
+  font-weight: var(--k-fw-label-md);
 }
 /* 値の欄は字の幅だけ（行いっぱいに伸ばさない・開いても伸ばさない・▾ は乗せたときだけ） */
 .k-props .k-prop-value > .k-kselect,
