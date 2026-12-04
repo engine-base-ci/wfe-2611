@@ -291,6 +291,7 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
           selectable={!mine}
           onOpen={side.onOpen}
           openId={side.openId}
+          stale={data.reloading}
           hasMore={list.next !== null && !data.reloading}
           loadingMore={data.loadingMore}
           moreError={data.moreError}
