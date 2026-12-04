@@ -517,10 +517,17 @@ class ContractShapeTest(unittest.TestCase):
     def test_K144_SHAPE_016_registry_carries_uuid_params_for_the_entrance(self) -> None:
         """入口（apps/api/src/contract/op.ts）が道の値と問い合わせの uuid を確かめられるよう、作り手（scripts/ci/contract.mjs）が
         registry の口ごとに uuidParams（契約で format: uuid の道の値と問い合わせの名前）を出している。契約と 1 対 1"""
+        # K-1491：want は名前（*_id・*_ids）で絞る _id_params でなく、契約の全部の道の値と問い合わせのうち uuid（か uuid の並び）の物から作る。
+        #   作り手（contract.mjs）は名前を見ずに format: uuid で拾う。*_id でない uuid の問い合わせ（deleteTicketMilestone の move_to）が初めて出た
         want: dict[str, set[str]] = {}
-        for o, _i, n, sc in self._id_params():
-            if is_uuid(sc) or is_uuid(sc.get("items") or {}):
-                want.setdefault(o, set()).add(n)
+        for _path, methods in OA["paths"].items():
+            for _m, op in methods.items():
+                if not isinstance(op, dict):
+                    continue
+                for x in op.get("parameters", []):
+                    sc = x.get("schema") or {}
+                    if x["in"] in ("path", "query") and (is_uuid(sc) or is_uuid(sc.get("items") or {})):
+                        want.setdefault(op["operationId"], set()).add(x["name"])
         blocks = re.split(r'\n  \{\n', REGISTRY)
         got: dict[str, set[str]] = {}
         for b in blocks:
