@@ -1,6 +1,7 @@
 "use client";
-// チケットを作る面（K-60 → K-442 で下絵 v2 の並びに作り直した）。並び：親 → 種別 → 題名 → 本文 1 枚（種別のひな形）→ つながり →
-//   項目の表（K-569・確認項目 K-450 を含む）→ ファイルを置く枠（押せない）→ 知らせる人。頭（create-head）の右に「下書きのまま閉じる」と「作る」。
+// チケットを作る面（K-60 → K-442 → K-1460 で Notion の頁の作法に・下絵 v104-notion-create）。1 列の並び：親の入口 → 題名（見出しの字の欄・縁なし）→
+//   属性の並び（項目の表 look="props"・K-1454 の行・種別とグループも行に）→ ひな形の注 → 本文（編集の部品だけ）→ 確認項目（本文の列・K-450）→
+//   つながり → ファイルを置く枠（押せない）→ 知らせる人。やり取りは出さない。頭（create-head）の右に「下書きのまま閉じる」と「作る」。
 //   必須は 題名・種別・担当者・期限 と会社が必須にした項目・優先度「高」の理由。本文は空でも作れる（D-150.49）。期限は今日より前は不可。
 //   ブラウザ標準の検証は使わない（noValidate・G-01）。断りは create-errors の決めで欄の下か赤い箱に出し、書いた物は残す。
 //   本文の持ち方は create-body、下書きの形は draft-shape、親・期限・つながりは差し込み口（create-slots・中身は K-443・K-444・K-580）
@@ -11,7 +12,7 @@ import "./create-ticket.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Badge, Button, Callout, ErrorState, Loading, Select, TextField } from "@/components/k";
+import { Badge, Button, Callout, ErrorState, KSelect, Loading, TextField, type KOption } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { DocEditor } from "@/features/F4/doc/editor";
@@ -65,8 +66,9 @@ const TITLE_MAX = 200;
 /** 送る内容が 1MB を超えたときの文（入口の 413 の message と同じ・D-130.1・D-130.5） */
 const TOO_LARGE = "送る内容が大きすぎます";
 const FORM_ID = "k-create-form";
-/** 誤りの欄にキーボードの場所を移す順（上から） */
-const FOCUS_ORDER = ["scope_id", "kind_id", "title", "assignee_member_id", "start_on", "due_on", "priority_reason"];
+/** 誤りの欄にキーボードの場所を移す順（画面の上から：題名 → 属性の並びの行の順・K-1460） */
+const FOCUS_ORDER = ["title", "assignee_member_id", "priority_reason", "kind_id", "due_on", "start_on", "scope_id"];
+const SPECS_HEAD_ID = "k-create-specs-head";
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const BASE: DraftBody = { priority: "mid", notify_member_ids: [], fields: {}, specs: [] };
 
@@ -397,19 +399,61 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     due: d.due_on ?? null,
     ...(errors["parent_ticket_id"] ? { error: errors["parent_ticket_id"] } : {}),
   };
+  const kindOptions: KOption[] = choices.kinds.map((k) => ({
+    value: k.id,
+    label: k.name,
+    look: { kind: "kind", name: k.name },
+  }));
+  const scopeOptions: KOption[] = choices.scopes.map((s) => ({
+    value: s.id,
+    label: s.name,
+    look: { kind: "plain", name: s.name },
+  }));
+  const personOptions: KOption[] = people.map((p) => ({
+    value: p.id,
+    label: p.display_name,
+    look: { kind: "person", id: p.id, name: p.display_name, ...(p.id === choices.member ? { sub: "自分" } : {}) },
+  }));
+  // 属性の行の中の選ぶ欄は項目名を読み上げだけに残し（labelHidden）、行の形（size="row"）で置く（名前は行の名前の列が持つ・K-1460）
   const kindSelect = (
-    <div className="k-f4d-kind">
-      <Select
-        label="種別"
-        name="kind_id"
-        required
-        value={d.kind_id ?? null}
-        options={choices.kinds.map((k) => ({ value: k.id, label: k.name }))}
-        onValueChange={(v) => changeKind(v)}
-        error={errors["kind_id"]}
-      />
-    </div>
+    <KSelect
+      label="種別"
+      name="kind_id"
+      required
+      labelHidden
+      size="row"
+      value={d.kind_id ?? null}
+      options={kindOptions}
+      onChange={(v) => {
+        clearError("kind_id");
+        changeKind(v);
+      }}
+      error={errors["kind_id"] ?? null}
+    />
   );
+  // グループ：書けるグループが 2 つ以上なら選ぶ欄、1 つならその名前の字だけ（作る口の scope_id はそのグループ・K442-UI-021）
+  const groupSlot =
+    choices.scopes.length >= 2 ? (
+      <KSelect
+        label="グループ"
+        name="scope_id"
+        required
+        labelHidden
+        size="row"
+        value={d.scope_id ?? null}
+        options={scopeOptions}
+        onChange={(v) => {
+          clearError("scope_id");
+          set({ scope_id: v });
+        }}
+        error={errors["scope_id"] ?? null}
+      />
+    ) : (
+      <>
+        <span>{choices.scopes[0]?.name ?? ""}</span>
+        {errors["scope_id"] ? <p className="k-err">{errors["scope_id"]}</p> : null}
+      </>
+    );
 
   return (
     <>
@@ -433,141 +477,120 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
             <div className="k-f4d-parent">
               <ParentSlot place="top" {...parentProps} />
             </div>
-            {choices.scopes.length >= 2 ? (
-              <div className="k-f4d-kind-row">
-                <div className="k-f4d-kind">
-                  <Select
-                    label="グループ"
-                    name="scope_id"
-                    required
-                    value={d.scope_id ?? null}
-                    options={choices.scopes.map((s) => ({ value: s.id, label: s.name }))}
-                    onValueChange={(v) => set({ scope_id: v })}
-                    error={errors["scope_id"]}
+            <div className="k-create-title">
+              <TextField
+                label="題名"
+                name="title"
+                required
+                className="k-ntitle"
+                placeholder="題名"
+                value={d.title ?? ""}
+                onChange={(e) => {
+                  clearError("title");
+                  set({ title: e.target.value });
+                }}
+                error={errors["title"]}
+              />
+              <FieldMark applied={applied.title} now={markKey(nowDraft, "title")} />
+            </div>
+            <ItemsTable
+              mode="create"
+              look="props"
+              fields={master}
+              values={values}
+              errors={errors}
+              onChange={onItem}
+              people={people}
+              me={choices.member}
+              customState={customState}
+              onRetry={retry}
+              slots={{
+                assignee: (
+                  <div className="k-f4d-inline">
+                    <KSelect
+                      label="担当者"
+                      name="assignee_member_id"
+                      required
+                      searchable
+                      labelHidden
+                      size="row"
+                      value={d.assignee_member_id ?? null}
+                      options={personOptions}
+                      onChange={(v) => {
+                        clearError("assignee_member_id");
+                        set({ assignee_member_id: v });
+                      }}
+                      error={errors["assignee_member_id"] ?? null}
+                    />
+                    <Button
+                      variant="outlined"
+                      size="sm"
+                      type="button"
+                      onClick={() => {
+                        clearError("assignee_member_id");
+                        set({ assignee_member_id: choices.member });
+                      }}
+                    >
+                      私が担当
+                    </Button>
+                  </div>
+                ),
+                kind: kindSelect,
+                start: (
+                  <TextField
+                    label="開始日"
+                    name="start_on"
+                    type="date"
+                    value={d.start_on ?? ""}
+                    onChange={(e) => {
+                      clearError("start_on");
+                      set({ start_on: e.target.value });
+                    }}
+                    error={errors["start_on"]}
                   />
-                </div>
-                {kindSelect}
-              </div>
-            ) : (
-              kindSelect
-            )}
-            <TextField
-              label={
-                applied.title === undefined ? (
-                  "題名"
-                ) : (
-                  <span className="k-create-marked">
-                    題名
-                    <FieldMark applied={applied.title} now={markKey(nowDraft, "title")} />
-                  </span>
-                )
-              }
-              name="title"
-              required
-              placeholder="題名"
-              value={d.title ?? ""}
-              onChange={(e) => {
-                clearError("title");
-                set({ title: e.target.value });
+                ),
+                due: (
+                  <DueSlot
+                    value={d.due_on ?? ""}
+                    onChange={(v) => {
+                      clearError("due_on");
+                      set({ due_on: v });
+                    }}
+                    {...(errors["due_on"] ? { error: errors["due_on"] } : {})}
+                  />
+                ),
+                group: groupSlot,
+                parent: <ParentSlot place="row" {...parentProps} />,
               }}
-              error={errors["title"]}
             />
+            {showNote ? (
+              <div className="k-f4d-tplnote">
+                <span>{`種別「${kind?.name ?? ""}」のひな形が入っています。消しても、自由に書き換えても構いません`}</span>
+                <Button variant="ghost" size="sm" type="button" onClick={() => set({ body: dismissTemplate(body) })}>
+                  ひな形を消す
+                </Button>
+              </div>
+            ) : null}
+            {applied.body !== undefined ? (
+              <p className="k-create-marked">
+                本文
+                <FieldMark applied={applied.body} now={markKey(nowDraft, "body")} />
+              </p>
+            ) : null}
             <section className="k-f4d-box" aria-label="本文">
-              {showNote ? (
-                <div className="k-f4d-tplnote">
-                  <span>{`種別「${kind?.name ?? ""}」のひな形が入っています。消しても、自由に書き換えても構いません`}</span>
-                  <Button variant="ghost" size="sm" type="button" onClick={() => set({ body: dismissTemplate(body) })}>
-                    ひな形を消す
-                  </Button>
-                </div>
-              ) : null}
-              {applied.body !== undefined ? (
-                <p className="k-create-marked">
-                  本文
-                  <FieldMark applied={applied.body} now={markKey(nowDraft, "body")} />
-                </p>
-              ) : null}
               <DocEditor
                 doc={body.doc}
                 onChange={(doc) => update((cur) => ({ ...cur, body: onBodyEdit(cur.body ?? body, doc) }))}
               />
-              <LinksSlot value={d.links ?? []} onChange={(links) => set({ links })} busy={busy} title={d.title ?? ""} />
-              <ItemsTable
-                mode="create"
-                fields={master}
-                values={values}
-                errors={errors}
-                onChange={onItem}
-                people={people}
-                me={choices.member}
-                customState={customState}
-                onRetry={retry}
-                slots={{
-                  assignee: (
-                    <div className="k-f4d-inline">
-                      <Select
-                        label="担当者"
-                        name="assignee_member_id"
-                        required
-                        value={d.assignee_member_id ?? null}
-                        options={people.map((p) => ({ value: p.id, label: p.display_name }))}
-                        onValueChange={(v) => {
-                          clearError("assignee_member_id");
-                          set({ assignee_member_id: v });
-                        }}
-                        error={errors["assignee_member_id"]}
-                      />
-                      <Button
-                        variant="outlined"
-                        size="sm"
-                        type="button"
-                        onClick={() => {
-                          clearError("assignee_member_id");
-                          set({ assignee_member_id: choices.member });
-                        }}
-                      >
-                        私が担当
-                      </Button>
-                    </div>
-                  ),
-                  start: (
-                    <TextField
-                      label="開始日"
-                      name="start_on"
-                      type="date"
-                      value={d.start_on ?? ""}
-                      onChange={(e) => {
-                        clearError("start_on");
-                        set({ start_on: e.target.value });
-                      }}
-                      error={errors["start_on"]}
-                    />
-                  ),
-                  due: (
-                    <DueSlot
-                      value={d.due_on ?? ""}
-                      onChange={(v) => {
-                        clearError("due_on");
-                        set({ due_on: v });
-                      }}
-                      {...(errors["due_on"] ? { error: errors["due_on"] } : {})}
-                    />
-                  ),
-                  parent: <ParentSlot place="row" {...parentProps} />,
-                  specs: (
-                    <>
-                      {applied.checks !== undefined ? (
-                        <p className="k-create-marked">
-                          確認項目
-                          <FieldMark applied={applied.checks} now={markKey(nowDraft, "checks")} />
-                        </p>
-                      ) : null}
-                      <SpecsItem mode="create" lines={d.specs ?? []} onChange={(specs) => set({ specs })} />
-                    </>
-                  ),
-                }}
-              />
             </section>
+            <section className="k-detail-specs" aria-labelledby={SPECS_HEAD_ID}>
+              <h2 id={SPECS_HEAD_ID}>確認項目</h2>
+              <FieldMark applied={applied.checks} now={markKey(nowDraft, "checks")} />
+              <SpecsItem mode="create" lines={d.specs ?? []} onChange={(specs) => set({ specs })} />
+            </section>
+            <div className="k-f4d-links">
+              <LinksSlot value={d.links ?? []} onChange={(links) => set({ links })} busy={busy} title={d.title ?? ""} />
+            </div>
             <DropOff />
             <NotifyPicker
               people={people}
