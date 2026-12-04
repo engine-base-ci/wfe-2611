@@ -1,6 +1,7 @@
 "use client";
-// チケットを作る面（K-60 → K-442 で下絵 v2 の並びに作り直した）。並び：親 → 種別 → 題名 → 本文 1 枚（種別のひな形）→ つながり →
-//   項目の表（K-569・確認項目 K-450 を含む）→ ファイルを置く枠（押せない）→ 知らせる人。頭（create-head）の右に「下書きのまま閉じる」と「作る」。
+// チケットを作る面（K-60 → K-442 → K-1460 で Notion の頁の作法に・下絵 v104-notion-create）。1 列の並び：親の入口 → 題名（見出しの字の欄・縁なし）→
+//   属性の並び（項目の表 look="props"・K-1454 の行・種別とグループも行に）→ ひな形の注 → 本文（編集の部品だけ）→ 確認項目（本文の列・K-450）→
+//   つながり → ファイルを置く枠（押せない）→ 知らせる人。やり取りは出さない。頭（create-head）の右に「下書きのまま閉じる」と「作る」。
 //   必須は 題名・種別・担当者・期限 と会社が必須にした項目・理由が必須の優先度の段の理由（K-1427：段は会社の優先度のマスタ）。本文は空でも作れる（D-150.49）。期限は今日より前は不可。
 //   ブラウザ標準の検証は使わない（noValidate・G-01）。断りは create-errors の決めで欄の下か赤い箱に出し、書いた物は残す。
 //   本文の持ち方は create-body、下書きの形は draft-shape、親・期限・つながりは差し込み口（create-slots・中身は K-443・K-444・K-580）
@@ -95,8 +96,9 @@ const TITLE_MAX = 200;
 /** 送る内容が 1MB を超えたときの文（入口の 413 の message と同じ・D-130.1・D-130.5） */
 const TOO_LARGE = "送る内容が大きすぎます";
 const FORM_ID = "k-create-form";
-/** 誤りの欄にキーボードの場所を移す順（上から） */
-const FOCUS_ORDER = ["scope_id", "kind_id", "title", "assignee_member_id", "start_on", "due_on", "priority_reason"];
+/** 誤りの欄にキーボードの場所を移す順（画面の上から：題名 → 属性の並びの行の順・K-1460） */
+const FOCUS_ORDER = ["title", "assignee_member_id", "priority_reason", "kind_id", "due_on", "start_on", "scope_id"];
+const SPECS_HEAD_ID = "k-create-specs-head";
 /** 共通の選ぶ欄（KSelect）の欄の鍵 → 項目名（誤りの欄の引き金を label の id と aria-labelledby で探す・K-1442） */
 const KSELECT_LABEL: Readonly<Record<string, string>> = {
   scope_id: "グループ",
@@ -570,22 +572,46 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     label: m.name,
     look: { kind: "milestone", name: m.name, due: monthDay(m.due_on) },
   }));
+  // 属性の行の中の選ぶ欄は項目名を読み上げだけに残し（labelHidden）、行の形（size="row"）で置く（名前は行の名前の列が持つ・K-1460）
   const kindSelect = (
-    <div className="k-f4d-kind">
-      <KSelect
-        label="種別"
-        name="kind_id"
-        required
-        value={d.kind_id ?? null}
-        options={kindOptions}
-        onChange={(v) => {
-          clearError("kind_id");
-          changeKind(v);
-        }}
-        error={errors["kind_id"]}
-      />
-    </div>
+    <KSelect
+      label="種別"
+      name="kind_id"
+      required
+      labelHidden
+      size="row"
+      value={d.kind_id ?? null}
+      options={kindOptions}
+      onChange={(v) => {
+        clearError("kind_id");
+        changeKind(v);
+      }}
+      error={errors["kind_id"] ?? null}
+    />
   );
+  // グループ：書けるグループが 2 つ以上なら選ぶ欄、1 つならその名前の字だけ（作る口の scope_id はそのグループ・K442-UI-021）
+  const groupSlot =
+    choices.scopes.length >= 2 ? (
+      <KSelect
+        label="グループ"
+        name="scope_id"
+        required
+        labelHidden
+        size="row"
+        value={d.scope_id ?? null}
+        options={scopeOptions}
+        onChange={(v) => {
+          clearError("scope_id");
+          set({ scope_id: v });
+        }}
+        error={errors["scope_id"] ?? null}
+      />
+    ) : (
+      <>
+        <span>{choices.scopes[0]?.name ?? ""}</span>
+        {errors["scope_id"] ? <p className="k-err">{errors["scope_id"]}</p> : null}
+      </>
+    );
 
   return (
     <>
@@ -637,211 +663,190 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
             <div className="k-f4d-parent">
               <ParentSlot place="top" {...parentProps} />
             </div>
-            {choices.scopes.length >= 2 ? (
-              <div className="k-f4d-kind-row">
-                <div className="k-f4d-kind">
-                  <KSelect
-                    label="グループ"
-                    name="scope_id"
-                    required
-                    value={d.scope_id ?? null}
-                    options={scopeOptions}
-                    onChange={(v) => {
-                      clearError("scope_id");
-                      set({ scope_id: v });
+            <div className="k-create-title">
+              <TextField
+                label="題名"
+                name="title"
+                required
+                className="k-ntitle"
+                placeholder="題名"
+                value={d.title ?? ""}
+                onChange={(e) => {
+                  clearError("title");
+                  set({ title: e.target.value });
+                }}
+                error={errors["title"]}
+              />
+              <FieldMark applied={applied.title} now={markKey(nowDraft, "title")} />
+            </div>
+            <ItemsTable
+              mode="create"
+              look="props"
+              fields={master}
+              values={values}
+              errors={errors}
+              onChange={onItem}
+              people={people}
+              me={choices.member}
+              customState={customState}
+              onRetry={retry}
+              priorities={prioRows}
+              prioritiesState={prioState}
+              onRetryPriorities={() => void prios.refetch()}
+              slots={{
+                assignee: (
+                  <div className="k-f4d-inline">
+                    <KSelect
+                      label="担当者"
+                      name="assignee_member_id"
+                      required
+                      searchable
+                      labelHidden
+                      size="row"
+                      value={d.assignee_member_id ?? null}
+                      options={personOptions(people, choices.member)}
+                      onChange={(v) => {
+                        clearError("assignee_member_id");
+                        set({ assignee_member_id: v });
+                      }}
+                      error={errors["assignee_member_id"] ?? null}
+                    />
+                    <Button
+                      variant="outlined"
+                      size="sm"
+                      type="button"
+                      onClick={() => {
+                        clearError("assignee_member_id");
+                        set({ assignee_member_id: choices.member });
+                      }}
+                    >
+                      私が担当
+                    </Button>
+                  </div>
+                ),
+                stage: (
+                  <>
+                    <KSelect
+                      label="状態"
+                      labelHidden
+                      size="row"
+                      name="stage_id"
+                      value={d.stage_id ?? stages[0]?.id ?? null}
+                      options={stageOptions}
+                      disabled={stageState !== "ok"}
+                      onChange={(v) => {
+                        clearError("stage_id");
+                        setGone((g) => ({ ...g, stage: false }));
+                        set({ stage_id: v });
+                      }}
+                      error={errors["stage_id"]}
+                      {...(gone.stage ? { description: GONE_NOTE.stage } : {})}
+                    />
+                    {stageState === "error" ? <MasterRetry what="状態" onRetry={retryStages} /> : null}
+                  </>
+                ),
+                milestone: (
+                  <>
+                    <KSelect
+                      label="節目"
+                      labelHidden
+                      size="row"
+                      name="milestone_id"
+                      placeholder="選ぶ"
+                      value={d.milestone_id ?? null}
+                      options={milestoneOptions}
+                      empty="節目がありません"
+                      disabled={milestoneState !== "ok"}
+                      {...(canMakeMilestone
+                        ? {
+                            foot: (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                type="button"
+                                icon={<Plus size={14} />}
+                                onClick={() => window.location.assign(MILESTONE_SETTINGS)}
+                              >
+                                節目を作る
+                              </Button>
+                            ),
+                          }
+                        : {})}
+                      onChange={(v) => {
+                        setGone((g) => ({ ...g, milestone: false }));
+                        set({ milestone_id: v });
+                      }}
+                      {...(gone.milestone ? { description: GONE_NOTE.milestone } : {})}
+                    />
+                    {milestoneState === "error" ? <MasterRetry what="節目" onRetry={retryMilestones} /> : null}
+                  </>
+                ),
+                kind: kindSelect,
+                start: (
+                  <DateField
+                    key={ready ? "ready" : "loading"}
+                    label="開始日"
+                    name="start_on"
+                    value={d.start_on || null}
+                    today={todayJst()}
+                    clearable
+                    {...(d.due_on ? { other: { ymd: d.due_on, role: "due" as const } } : {})}
+                    {...(errors["start_on"] ? { error: errors["start_on"] } : {})}
+                    onChange={(ymd) => {
+                      clearError("start_on");
+                      set({ start_on: ymd ?? "" });
                     }}
-                    error={errors["scope_id"]}
                   />
-                </div>
-                {kindSelect}
-              </div>
-            ) : (
-              kindSelect
-            )}
-            <TextField
-              label={
-                applied.title === undefined ? (
-                  "題名"
-                ) : (
-                  <span className="k-create-marked">
-                    題名
-                    <FieldMark applied={applied.title} now={markKey(nowDraft, "title")} />
-                  </span>
-                )
-              }
-              name="title"
-              required
-              placeholder="題名"
-              value={d.title ?? ""}
-              onChange={(e) => {
-                clearError("title");
-                set({ title: e.target.value });
+                ),
+                due: (
+                  <DateField
+                    key={ready ? "ready" : "loading"}
+                    label="期限"
+                    name="due_on"
+                    required
+                    value={d.due_on || null}
+                    today={todayJst()}
+                    min={todayJst()}
+                    {...(d.start_on ? { other: { ymd: d.start_on, role: "start" as const } } : {})}
+                    {...(errors["due_on"] ? { error: errors["due_on"] } : {})}
+                    onChange={(ymd) => {
+                      clearError("due_on");
+                      set({ due_on: ymd ?? "" });
+                    }}
+                  />
+                ),
+                group: groupSlot,
+                parent: <ParentSlot place="row" {...parentProps} />,
               }}
-              error={errors["title"]}
             />
+            {showNote ? (
+              <div className="k-f4d-tplnote">
+                <span>{`種別「${kind?.name ?? ""}」のひな形が入っています。消しても、自由に書き換えても構いません`}</span>
+                <Button variant="ghost" size="sm" type="button" onClick={() => set({ body: dismissTemplate(body) })}>
+                  ひな形を消す
+                </Button>
+              </div>
+            ) : null}
+            {applied.body !== undefined ? (
+              <p className="k-create-marked">
+                本文
+                <FieldMark applied={applied.body} now={markKey(nowDraft, "body")} />
+              </p>
+            ) : null}
             <section className="k-f4d-box" aria-label="本文">
-              {showNote ? (
-                <div className="k-f4d-tplnote">
-                  <span>{`種別「${kind?.name ?? ""}」のひな形が入っています。消しても、自由に書き換えても構いません`}</span>
-                  <Button variant="ghost" size="sm" type="button" onClick={() => set({ body: dismissTemplate(body) })}>
-                    ひな形を消す
-                  </Button>
-                </div>
-              ) : null}
-              {applied.body !== undefined ? (
-                <p className="k-create-marked">
-                  本文
-                  <FieldMark applied={applied.body} now={markKey(nowDraft, "body")} />
-                </p>
-              ) : null}
               <DocEditor
                 doc={body.doc}
                 onChange={(doc) => update((cur) => ({ ...cur, body: onBodyEdit(cur.body ?? body, doc) }))}
               />
-              <LinksSlot value={d.links ?? []} onChange={(links) => set({ links })} busy={busy} title={d.title ?? ""} />
-              <ItemsTable
-                mode="create"
-                fields={master}
-                values={values}
-                errors={errors}
-                onChange={onItem}
-                people={people}
-                me={choices.member}
-                customState={customState}
-                onRetry={retry}
-                priorities={prioRows}
-                prioritiesState={prioState}
-                onRetryPriorities={() => void prios.refetch()}
-                slots={{
-                  assignee: (
-                    <div className="k-f4d-inline">
-                      <KSelect
-                        label="担当者"
-                        name="assignee_member_id"
-                        required
-                        searchable
-                        value={d.assignee_member_id ?? null}
-                        options={personOptions(people, choices.member)}
-                        onChange={(v) => {
-                          clearError("assignee_member_id");
-                          set({ assignee_member_id: v });
-                        }}
-                        error={errors["assignee_member_id"]}
-                      />
-                      <Button
-                        variant="outlined"
-                        size="sm"
-                        type="button"
-                        onClick={() => {
-                          clearError("assignee_member_id");
-                          set({ assignee_member_id: choices.member });
-                        }}
-                      >
-                        私が担当
-                      </Button>
-                    </div>
-                  ),
-                  stage: (
-                    <>
-                      <KSelect
-                        label="状態"
-                        name="stage_id"
-                        value={d.stage_id ?? stages[0]?.id ?? null}
-                        options={stageOptions}
-                        disabled={stageState !== "ok"}
-                        onChange={(v) => {
-                          clearError("stage_id");
-                          setGone((g) => ({ ...g, stage: false }));
-                          set({ stage_id: v });
-                        }}
-                        error={errors["stage_id"]}
-                        {...(gone.stage ? { description: GONE_NOTE.stage } : {})}
-                      />
-                      {stageState === "error" ? <MasterRetry what="状態" onRetry={retryStages} /> : null}
-                    </>
-                  ),
-                  milestone: (
-                    <>
-                      <KSelect
-                        label="節目"
-                        name="milestone_id"
-                        placeholder="選ぶ"
-                        value={d.milestone_id ?? null}
-                        options={milestoneOptions}
-                        empty="節目がありません"
-                        disabled={milestoneState !== "ok"}
-                        {...(canMakeMilestone
-                          ? {
-                              foot: (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  type="button"
-                                  icon={<Plus size={14} />}
-                                  onClick={() => window.location.assign(MILESTONE_SETTINGS)}
-                                >
-                                  節目を作る
-                                </Button>
-                              ),
-                            }
-                          : {})}
-                        onChange={(v) => {
-                          setGone((g) => ({ ...g, milestone: false }));
-                          set({ milestone_id: v });
-                        }}
-                        {...(gone.milestone ? { description: GONE_NOTE.milestone } : {})}
-                      />
-                      {milestoneState === "error" ? <MasterRetry what="節目" onRetry={retryMilestones} /> : null}
-                    </>
-                  ),
-                  start: (
-                    <DateField
-                      key={ready ? "ready" : "loading"}
-                      label="開始日"
-                      name="start_on"
-                      value={d.start_on || null}
-                      today={todayJst()}
-                      clearable
-                      {...(d.due_on ? { other: { ymd: d.due_on, role: "due" as const } } : {})}
-                      {...(errors["start_on"] ? { error: errors["start_on"] } : {})}
-                      onChange={(ymd) => {
-                        clearError("start_on");
-                        set({ start_on: ymd ?? "" });
-                      }}
-                    />
-                  ),
-                  due: (
-                    <DateField
-                      key={ready ? "ready" : "loading"}
-                      label="期限"
-                      name="due_on"
-                      required
-                      value={d.due_on || null}
-                      today={todayJst()}
-                      min={todayJst()}
-                      {...(d.start_on ? { other: { ymd: d.start_on, role: "start" as const } } : {})}
-                      {...(errors["due_on"] ? { error: errors["due_on"] } : {})}
-                      onChange={(ymd) => {
-                        clearError("due_on");
-                        set({ due_on: ymd ?? "" });
-                      }}
-                    />
-                  ),
-                  parent: <ParentSlot place="row" {...parentProps} />,
-                  specs: (
-                    <>
-                      {applied.checks !== undefined ? (
-                        <p className="k-create-marked">
-                          確認項目
-                          <FieldMark applied={applied.checks} now={markKey(nowDraft, "checks")} />
-                        </p>
-                      ) : null}
-                      <SpecsItem mode="create" lines={d.specs ?? []} onChange={(specs) => set({ specs })} />
-                    </>
-                  ),
-                }}
-              />
             </section>
+            <section className="k-detail-specs" aria-labelledby={SPECS_HEAD_ID}>
+              <h2 id={SPECS_HEAD_ID}>確認項目</h2>
+              <FieldMark applied={applied.checks} now={markKey(nowDraft, "checks")} />
+              <SpecsItem mode="create" lines={d.specs ?? []} onChange={(specs) => set({ specs })} />
+            </section>
+            <div className="k-f4d-links">
+              <LinksSlot value={d.links ?? []} onChange={(links) => set({ links })} busy={busy} title={d.title ?? ""} />
+            </div>
             <DropOff />
             <NotifyPicker
               people={people}
