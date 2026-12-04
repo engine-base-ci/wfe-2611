@@ -12,7 +12,9 @@
 // K-600（段 8 の差し込み口）：概要・カレンダー・ガントの本体・数の札・絞りの行を F7 の差し込み口で包む（入れた時点では今のまま）。
 //   URL の絞りの組（K-472・K-473 の欄の名前と sort）を extra として一覧の口にそのまま足し、答えの meta.counts を札に渡す。
 //   概要・カレンダー・ガントのときは一覧の口を読まない。グループを選んでも、その見え方（区画が本物のとき）を残す
-import { useQuery } from "@tanstack/react-query";
+// K-1415：窓（K-1411 の TicketPeekHost）に今の見え方の読み直しを渡す（窓から消した後・元に戻した後に呼ぶ・D-128.187・answer=7089daddfb52）。
+//   一覧の見え方は一覧の読み直し、カレンダー・ガントはその区画の問い合わせ（鍵の頭 f7-calendar・f7-gantt）を読み直す。区画の部品は触らない
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isUuid } from "@kaname/contracts";
@@ -23,6 +25,8 @@ import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
 import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
 import { ShellFrame } from "../create-ticket/shell-host";
+import { TicketPeekHost } from "../ticket-peek/peek-host";
+import { usePeek } from "../ticket-peek/use-peek";
 import { ListDetailSide } from "./list-detail-side";
 import { ListEmpty } from "./list-empty";
 import { useColumns, type ColumnKey } from "./list-columns";
@@ -95,6 +99,21 @@ function useExtra(): [ListExtra, (next: ListExtra) => void] {
     window.history.replaceState(null, "", `${u.pathname}${u.search}`);
   }, []);
   return [extra, setExtra];
+}
+
+/** カレンダー・ガントの区画の問い合わせの鍵の頭（use-calendar-data.ts・use-gantt-data.ts と同じ） */
+const CALENDAR_KEY = ["f7-calendar"] as const;
+const GANTT_KEY = ["f7-gantt"] as const;
+
+/** 窓から消した後・元に戻した後に読み直す、今の見え方の読み（概要は持たない） */
+function useViewReload(view: ListView, listReload: () => void): (() => void) | undefined {
+  const qc = useQueryClient();
+  return useMemo(() => {
+    if (view === "calendar") return () => void qc.invalidateQueries({ queryKey: CALENDAR_KEY });
+    if (view === "gantt") return () => void qc.invalidateQueries({ queryKey: GANTT_KEY });
+    if (view === "overview") return undefined;
+    return listReload;
+  }, [qc, view, listReload]);
 }
 
 /** 幅の段：narrow（1023 以下・移る）／mid（1024〜1279・横で列 5・メニュー 56）／wide（1280 以上） */
@@ -365,6 +384,8 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
   const data = useTicketList(listView, enabled, { q, scopeId, extra });
   const band = useBand();
   const side = useSide(open, band);
+  const peek = usePeek();
+  const viewReload = useViewReload(listView, data.reload);
   // いまの場所：グループは「営業 › <見え方の名前>」（キャンバス List）、ほかは「チケット › <見え方の名前>」
   const crumbs =
     group.state === "ok"
@@ -419,6 +440,7 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
           />
         )}
       </div>
+      <TicketPeekHost peek={peek} {...(viewReload ? { reload: viewReload } : {})} />
     </ShellFrame>
   );
 }

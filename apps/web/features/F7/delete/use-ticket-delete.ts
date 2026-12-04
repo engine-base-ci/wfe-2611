@@ -4,12 +4,15 @@
 //   断りの置き場（D-148.31）：移す先の断り（E-DEL-011・012・014）は親を探す欄の下の赤い字／ほかの断り（E-DEL-001・013・010）は小窓の上の橙の箱／
 //   送れない（5xx・つながらない）は赤い箱で E-PAGE-007 の 1 文目。どれも書いた理由・選んだ扱いを消さない。404（もう無い）は小窓を閉じて詳細を読み直す。
 //   消せたら「元に戻す」つきのお知らせを先に出してから一覧へ移る（お知らせは頁の外の Toaster・K-466）。戻す関数は番号と id を閉じ込め、消えた画面の状態に頼らない
+//   窓（K-1411）の中から消したとき（文脈 PeekActions がある・K-1415・D-128.187・answer=7089daddfb52）は移らずに窓を閉じ、今の見え方を読み直す。
+//   その「元に戻す」も詳細の頁へ移らず、今の見え方を読み直す（消した時の文脈の reload を閉じ込める）
 import type { Ops } from "@kaname/contracts";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf, errorText, notify } from "@/components/k";
 import type { SlotTicket } from "@/features/F4/create-ticket/detail-slots";
+import { usePeekActions, type PeekActions } from "@/features/F4/ticket-peek/peek-actions";
 import { call, type CallErr } from "@/lib/api/call";
 import { REASON_MAX, type ChildChoice, type DeletePreviewData } from "./delete-body";
 import { showUndoToast } from "./undo-toast";
@@ -102,14 +105,16 @@ function focusMore(): void {
   requestAnimationFrame(() => requestAnimationFrame(go));
 }
 
-/** お知らせの「元に戻す」。消えた画面に頼らず、番号と id だけで戻す口を 1 回呼ぶ */
-function undoOf(info: Info, router: Router): () => void {
+/** お知らせの「元に戻す」。消えた画面に頼らず、番号と id だけで戻す口を 1 回呼ぶ。
+ *  peek（窓から消した時の文脈）があれば詳細の頁へ移らず、今の見え方を読み直す */
+function undoOf(info: Info, router: Router, peek: PeekActions | null): () => void {
   return () => {
     void call("restoreTicket", { params: { id: info.id }, body: {}, screenId: SCREEN })
       .catch(() => null)
       .then((r) => {
         if (r?.ok) {
-          router.push(`/tickets/${info.id}` as Route);
+          if (peek) peek.reload?.();
+          else router.push(`/tickets/${info.id}` as Route);
           notify(`${info.number} を元に戻しました`);
           return;
         }
@@ -130,6 +135,7 @@ function queryOf(hasChildren: boolean, f: DeleteForm): Ops["deleteTicket"]["quer
 
 export function useTicketDelete(ticket: SlotTicket | undefined) {
   const router = useRouter();
+  const peek = usePeekActions();
   const [view, setView] = useState<DeleteView>({ kind: "closed" });
   const [form, setForm] = useState<DeleteForm>(EMPTY);
   const preview = useRef<Preview | null>(null);
@@ -202,10 +208,13 @@ export function useTicketDelete(ticket: SlotTicket | undefined) {
     const r = await call("deleteTicket", { params: { id: ticket.id }, query, screenId: SCREEN }).catch(() => null);
     sending.current = false;
     if (r?.ok) {
-      showUndoToast(`${info.number} を消しました`, undoOf(info, router));
+      showUndoToast(`${info.number} を消しました`, undoOf(info, router, peek));
       setView({ kind: "closed" });
       setForm(EMPTY);
-      router.push("/tickets" as Route);
+      if (peek) {
+        peek.close();
+        peek.reload?.();
+      } else router.push("/tickets" as Route);
       return;
     }
     await refused(r);
