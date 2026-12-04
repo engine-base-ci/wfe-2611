@@ -660,14 +660,21 @@ export function NotionDoc({ mode = "read" }: { mode?: DocMode }) {
 }
 
 // ---------------------------------------------------------------- 右のパネル（広い画面の詳細の頁だけ）
+/** 右のパネルの頭の「パネルを閉じる」（下絵の詳細 detail-views.tsx の ItemsPanel もこれを読む・1 か所） */
+export function PanelClose() {
+  return (
+    <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
+      <PanelRight size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** 右のパネル：今の詳細の右のパネルの形のまま、やり取りと AI だけを持つ（属性は題名の下へ移した・answer=995d11b3a16a）。
  *  1023 以下は今の詳細と同じく本文の下に回る（ticket-detail.css の .k-detail の決まり） */
 export function NotionPanel() {
   return (
     <aside aria-label="チケットのパネル" className="k-detail-panel">
-      <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
-        <PanelRight size={16} aria-hidden="true" />
-      </button>
+      <PanelClose />
       <nav aria-label="パネルのタブ" className="k-detail-tabs">
         <button type="button" aria-current="page">
           やり取り
