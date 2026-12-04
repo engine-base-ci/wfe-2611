@@ -142,6 +142,21 @@ test("K1454-UI-005 「高本のAI」タブを押すと AI と話す区画が開�
   await expect(tabs(page).getByRole("button", { name: "やり取り" })).toHaveAttribute("aria-current", "page");
 });
 
+test("K1454-UI-014 375 で「高本のAI」タブの全画面：押す前は左の列（section.k-nsplit-main）が見え、押すと左の列は隠れて AI と話す区画だけになる。「チケットの詳細へ戻る」で左の列が見える（room.css の 375 の AI の全画面の規則に的 .k-nsplit-main を足す・K-1481 から移した）", async ({
+  page,
+}) => {
+  await mockNotion(page);
+  await openNotion(page, 375);
+  const main = page.locator(".k-detail > section.k-nsplit-main");
+  await expect(main).toBeVisible();
+  await tabs(page).getByRole("button", { name: "高本のAI" }).click();
+  await expect(page.locator(".k-detail")).toHaveAttribute("data-mtab", "ai");
+  await expect(page.getByRole("region", { name: "AI と話す" })).toBeVisible();
+  await expect(main).toBeHidden();
+  await page.getByRole("button", { name: "チケットの詳細へ戻る" }).click();
+  await expect(main).toBeVisible();
+});
+
 test("K1454-UI-006 確認項目：本文の下・結果の場所の上に区画「確認項目」（h2）が在り、閉じた形は「3 件 ・ 開く」。右のパネルの中には無い", async ({
   page,
 }) => {

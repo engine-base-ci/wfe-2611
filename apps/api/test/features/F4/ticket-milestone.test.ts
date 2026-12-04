@@ -568,7 +568,7 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     expect(Number(n)).toBe(0);
   });
 
-  it("K1492-API-020 作る口の最後の砦：insert で守りの引き金と同じ 23503（文「節目が無い」）が出たら、K-1424 の優先度の 422 に取り違えず 404 E-PAGE-001（欄・明細なし）・503 にしない・チケットは増えない", async () => {
+  it("K1492-API-020 作る口の最後の砦：insert で守りの引き金と同じ 23503（文「節目が無い」）が出たら、K-1424 の優先度の段の見分け（文「優先度の段が無い」）に取り違えず 404 E-PAGE-001（欄・明細なし）・503 にしない・チケットは増えない", async () => {
     const w = await world();
     const m = await addMile(w, "12 月の締め");
     const name = `k1492_gone_${Math.random().toString(36).slice(2, 8)}`;
