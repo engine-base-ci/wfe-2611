@@ -24,6 +24,10 @@
   left: auto;
   max-width: calc(100vw - 2 * var(--k-s-sm));
 }
+/* 文字の色の道具の印（下絵 notion-parts.tsx の BubbleBar と同じ DOM）。箱の形は .k-bubble-btn のまま（同じ display を置くだけ） */
+.k-bubble-color {
+  display: inline-flex;
+}
 /* 広い表・長いコードは本文の中で横に送る（頁は横に溢れない） */
 .k-f4d-pm table {
   display: block;
