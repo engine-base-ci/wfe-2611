@@ -498,18 +498,27 @@ test("K1455-UI-028 今の段が保留：欄の字は「保留」。開くと 未
   await expect(option(page, "完了")).toHaveAttribute("aria-disabled", "true");
 });
 
-test("K1455-UI-029 優先度の口の断り：422 は優先度の欄の下に正本の文（E-FLD-003）・503 は知らせに正本の文（E-PAGE-003）", async ({
+test("K1455-UI-029 優先度の口の断り（K-1424・answer=7089daddfb52 の F1）：404 E-PAGE-001（段が消された）・409 E-CONF-041（理由の必須にされた）・409 E-CONF-042（理由を書けない段）は欄なしで、知らせにその番号の正本の文が出て、優先度の欄の下に文は出ず値は「中」に戻る。503 は知らせに正本の文（E-PAGE-003）", async ({
   page,
 }) => {
-  for (const r of [err(422, "E-FLD-003", [{ field: "priority", message: "bad" }]), err(503, "E-PAGE-003")]) {
+  // マスタで決まる断りは体が {error, code} だけ（欄・details なし）。画面は番号で振り分け、欄を決めない（K-1427 の作る面の「赤い箱に番号」と同じ決め）
+  const cases = [
+    { status: 404, code: "E-PAGE-001", body: { error: "not_found", code: "E-PAGE-001" } },
+    { status: 409, code: "E-CONF-041", body: { error: "conflict", code: "E-CONF-041" } },
+    { status: 409, code: "E-CONF-042", body: { error: "conflict", code: "E-CONF-042" } },
+    { status: 503, code: "E-PAGE-003", body: err(503, "E-PAGE-003").body },
+  ];
+  for (const c of cases) {
     const m = await mockNotion(page);
     await mockPriorities(page);
-    m.reply = () => r;
+    m.reply = () => ({ status: c.status, body: c.body });
     await openNotion(page, 1440);
     await kPick(page, combo(page, "優先度"), "低");
-    if (r.status === 422)
-      await expect(propValue(page, "優先度").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
-    else await expect(page.getByText(errorText("E-PAGE-003").entry.message)).toBeVisible();
+    await expect(page.getByText(errorText(c.code).entry.message)).toBeVisible();
+    if (c.status !== 503) {
+      await expect(propValue(page, "優先度").locator(".k-err"), c.code).toHaveCount(0);
+      await expect(combo(page, "優先度"), c.code).toContainText("中");
+    }
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
 });

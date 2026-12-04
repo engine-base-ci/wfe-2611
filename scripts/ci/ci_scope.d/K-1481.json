@@ -10,14 +10,6 @@
    "tests": [
     "apps/web/tests/k/k1481-old-anchors.spec.ts"
    ]
-  },
-  {
-   "paths": [
-    "apps/web/features/F5/room/room.css"
-   ],
-   "tests": [
-    "apps/web/tests/k/k764-ticket-talk.spec.ts"
-   ]
   }
  ]
 }

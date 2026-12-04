@@ -21,6 +21,14 @@
     "apps/web/tests/k/k380-detail-slots.spec.ts",
     "apps/web/tests/k/k599-f7-slots.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F5/room/room.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1454-notion-detail.spec.ts"
+   ]
   }
  ],
  "reads_ok": {
