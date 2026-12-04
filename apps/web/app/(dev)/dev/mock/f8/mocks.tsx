@@ -26,7 +26,6 @@ import {
   WithdrawConfirm,
   type CarryItem,
   type HandoverQueueRow,
-  type PickMember,
   type QueueCardView,
   QueueCardMobile,
 } from "@/features/F8/handover/views";
@@ -41,6 +40,7 @@ import {
 import { StepUpDialog } from "@/features/F1/security/views";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
+import { MEMBERS } from "./people";
 
 export interface MockEntry {
   id: string;
@@ -221,35 +221,6 @@ const SECTIONS = [
 const GROUPS: Group[] = [
   { code: "EG", name: "営業", href: "/tickets?scope=eg", pending: true, tone: "teal" },
   { code: "JD", name: "受託開発", href: "/tickets?scope=jd", pending: true, tone: "plum" },
-];
-const MEMBERS: PickMember[] = [
-  {
-    id: "taka",
-    name: "高本 聖斗",
-    sub: "営業",
-    week: 7,
-    email: "takamoto@engine-base.example",
-    self: true,
-    current: true,
-  },
-  { id: "suzuki", name: "鈴木 一郎", sub: "営業", week: 4, email: "suzuki@engine-base.example" },
-  { id: "sato", name: "佐藤 花子", sub: "営業 マネージャー", week: 9, email: "sato@engine-base.example" },
-  {
-    id: "tanaka",
-    name: "田中 美咲",
-    sub: "営業",
-    week: 0,
-    email: "tanaka@engine-base.example",
-    unavailable: "選べません（止まっています）",
-  },
-  {
-    id: "kimura",
-    name: "木村 誠",
-    sub: "営業",
-    week: 0,
-    email: "kimura@engine-base.example",
-    unavailable: "選べません（招待中）",
-  },
 ];
 // 相手の佐藤 花子は営業（チケットのグループ）にいるので、グループを移す選び方は出さない（D-148.11・受けた帯の「グループは営業のまま」と合う）
 const CARRY: CarryItem[] = [{ label: "子チケット 2 件も渡す（ほかの人の 1 件はそのまま）", checked: true }];
