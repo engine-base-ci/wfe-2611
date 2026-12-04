@@ -1,5 +1,5 @@
 /* 色の札と人の丸（chip.tsx・v1.0.4・K-1434）。値は正本 04_design/DESIGN-kaname.md の部品
-   chip・chip-dot・avatar・avatar-sm・person-tag・person-tag-x・person-tag-x-hover と、色の段（features/F7/overview/tones.css）だけ。
+   chip・chip-dot・avatar・avatar-sm・person-tag・person-tag-x・person-tag-x-hover と、色の段（正本の tones: → k-tokens.css の --k-f7-tone*）だけ。
    生の長さ・生の色・色の混ぜ（color-mix）を書かない */
 .k-chip {
   display: inline-flex;
