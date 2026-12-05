@@ -115,8 +115,10 @@ export interface HandoverHarness {
   /** 試験ごとに新しい会社と人を作る（試験どうしで人を使い回さない・順番に頼らない） */
   world: () => Promise<World>;
   req: (method: string, path: string, o?: { body?: unknown; headers?: Record<string, string> }) => Promise<Response>;
-  /** MCP の口（POST /mcp・JSON-RPC 2.0 の 1 通）を同じ app（同じ hooks・limits）で呼ぶ。p が null ならログインの頭を付けない（K-1531） */
-  mcp: (p: Person | null, method: string, params?: unknown) => Promise<Response>;
+  /** 口の入口のアプリ（MCP の口を試験で結ぶため・K-1531）。最初の要求の前に結ぶ（Hono は最初の要求の後に道を足せない） */
+  app: () => ReturnType<typeof createApp>;
+  /** ログインの解き方を包み直す（MCP の中の呼び出しの人を解く withMcpCall を被せるため・K-1531）。包みは次の要求から効く */
+  wrapResolve: (wrap: (base: (hd: Headers) => Promise<unknown>) => (hd: Headers) => Promise<unknown>) => void;
   /** 足す口の振る舞い（apps/api/src/hooks/<名前>.ts の register）を読み込む。handovers.ts は ready が読む。2 回目からは何もしない（K-1531） */
   use: (names: string[]) => Promise<void>;
   json: (r: Response) => Promise<J>;
@@ -202,6 +204,8 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
   const mails: SentMail[] = [];
   const failMailTo = new Set<string>();
   let app: ReturnType<typeof createApp>;
+  let resolveBase: (hd: Headers) => Promise<unknown> = async () => null;
+  let resolveNow: (hd: Headers) => Promise<unknown> = async () => null;
   let loading: Promise<void> | null = null;
   let seq = 0;
 
@@ -220,10 +224,13 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
       return { ctx, termsPending: false, sessionId: "", authUserId: "" };
     };
     Object.assign(hooks, f.hooks);
+    const base = withDevice(web, createDeviceResolver(f.pool)) as (hd: Headers) => Promise<unknown>;
+    resolveNow = base;
+    resolveBase = base;
     app = createApp({
       version: "test",
       repo: await createRepository(f.pool),
-      resolve: withDevice(web, createDeviceResolver(f.pool)) as never,
+      resolve: ((hd: Headers) => resolveNow(hd)) as never,
       contract: { hooks, limits },
     });
     // この試験は 1 人で何度も呼ぶ。上限は上限の行だけで確かめ、ほかでは上げておく
@@ -350,20 +357,10 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
         ...(o.body === undefined ? {} : { body: typeof o.body === "string" ? o.body : JSON.stringify(o.body) }),
       }),
     );
-  let rpcSeq = 0;
-  h.mcp = (p, method, params) =>
-    Promise.resolve(
-      app.request("http://localhost/mcp", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "x-forwarded-for": nextIp(),
-          ...(p ? p.auth : {}),
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcSeq, method, ...(params === undefined ? {} : { params }) }),
-      }),
-    );
+  h.app = () => app;
+  h.wrapResolve = (wrap) => {
+    resolveNow = wrap(resolveBase);
+  };
   h.json = async (r) => (await r.clone().json()) as J;
   const keyed = (p: Person, key?: string) => ({ ...p.auth, ...(key ? { "idempotency-key": key } : {}) });
   h.preview = (p, t) => h.req("GET", `/tickets/${t}/handover-preview`, { headers: p.auth });

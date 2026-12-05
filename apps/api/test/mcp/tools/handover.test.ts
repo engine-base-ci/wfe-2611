@@ -1,27 +1,33 @@
 // K-1531「MCP の道具（M6・9 個）：渡す（渡し・決まり・ゲストに見せる）」の試験。行 ID（K1531-API-…）は 11_tickets/K-1531.md の表の行と 1 対 1。
-//   本物の Postgres・本物の口の入口（createApp と契約の op）・本物の口の振る舞い（hooks）。MCP の口 /mcp は同じ app を JSON-RPC 2.0 で呼ぶ（土台は K-1516）。
-//   ログインは段 9 の土台と同じ偽（Bearer fake:<役>:<会社>:<人>）。メールの送出（関門 C6）だけは試験の偽。
-// 試験が前提にする形（11_tickets/K-1531.md「依存の理由」の K-1516 の決め）:
-//   tools/list → result.tools[]（name・title・description・inputSchema・annotations.readOnlyHint／destructiveHint・確かめのカードを持つ物は _meta.ui.resourceUri）
-//   tools/call（Claude から）→ result（isError・structuredContent）。成功の structuredContent は中で呼んだ口の答えの体（{ data, meta }）、
-//     断りは isError: true と structuredContent { status, code, message }（中で呼んだ口の状態と番号のまま）
-//   確かめのカードを持つ道具（card "confirm"）は、Claude からの呼びでは書かず structuredContent.draft { draft_id, tool, input, … } を返す。
-//     direct: true のときだけ直に書く。カードの「押す」は K-1516 の app だけの道具 CONFIRM_TOOL（apps/api/src/mcp/types.ts）を { draft_id } で呼ぶ
+//   本物の Postgres・本物の口の入口（createApp と契約の op）・本物の口の振る舞い（段 9 とゲストに見せるの hooks）・段 9 の土台 handover.harness.ts。
+//   MCP の口は K-1516 の registerMcp を同じアプリに結ぶ。鍵の確かめ（K-1514）とプランの可否（K-1517）は K-1516 の港の形の偽（mcp-core.test.ts と同じ差し方）。
+// 試験が前提にする形（K-1516 の md「前提と制約」「実施事項」）:
+//   tools/list の 1 つ ＝ { name, title, description, inputSchema, annotations: { title, readOnlyHint, destructiveHint, openWorldHint }, _meta?: { ui: { resourceUri, visibility } } }
+//   tools/call の答え ＝ toResult：2xx は isError false・structuredContent ＝口の体／2xx でない は isError true・structuredContent { status, code }・本文は口の message（400・409・422）
+//   入力の形の誤り（inputSchema の確かめ）は isError true・本文「入力を直してください：…」・口は呼ばない
+//   確かめの 3 つ（card "confirm"）は direct が真でない呼びでは書かず structuredContent.draft { tool, input, preview | handovers | current } を返す。カードの押すは同じ道具を direct: true で呼ぶ
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //   まだ無いファイル（道具・土台）は試験の本体（it の中）で読む（切る段の smoke で準備ごと落とさない・answer=8f745003d023）
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { msg, setupHandover, type P, type World } from "../../features/F8/handover.harness.js";
+import { msg, setupHandover, WEB, type P, type World } from "../../features/F8/handover.harness.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = join(HERE, "..", "..", "..", "src");
+const SRC = join(HERE, "..", "..", "..", "src", "mcp");
 const NO_SUCH = "00000000-0000-4000-8000-0000000000cc";
+const PRM = "https://api.kaname.test/.well-known/oauth-protected-resource/mcp";
 
 const h = setupHandover("K1531");
 
 type Json = Record<string, unknown>;
-type CallResult = { isError?: boolean; structuredContent?: Json; content?: unknown[]; _meta?: Json };
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type CallResult = {
+  isError?: boolean;
+  structuredContent?: Json;
+  content?: { type: string; text: string }[];
+  _meta?: Json;
+};
 type ToolInfo = {
   name: string;
   title?: string;
@@ -30,7 +36,6 @@ type ToolInfo = {
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
   _meta?: { ui?: { resourceUri?: string } };
 };
-type ToolDef = { name: string; op: string; group: string; card: string | null; reads?: readonly string[] };
 
 const NAMES = [
   "list_ticket_handovers",
@@ -45,48 +50,87 @@ const NAMES = [
 ] as const;
 const CONFIRM = ["create_ticket_handover", "answer_ticket_handover", "update_ticket_guest_shares"];
 
-/** 足す口の振る舞い（段 9 の残りの口とゲストに見せる口）を読み込む */
-const ready = () => h.use(["handovers-read", "handovers-sender", "handover-claim", "ticket-guest-shares"]);
+/** プランで閉じたまとまり（K-1517 の偽） */
+const closed = new Set<string>();
+let wired: Promise<void> | null = null;
+/** 足す口の振る舞いを読み込み、MCP の口を 1 回だけ結ぶ（どの試験も最初の要求の前に呼ぶ） */
+const ready = async (): Promise<void> => {
+  await h.use(["handovers-read", "handovers-sender", "handover-claim", "ticket-guest-shares"]);
+  await (wired ??= (async () => {
+    const route = (await import(join(SRC, "route.ts"))) as Any;
+    const gate = (await import(join(SRC, "gate.ts"))) as Any;
+    const mine = (await import(join(SRC, "tools", "handover.ts"))) as Any;
+    h.wrapResolve((base) => route.withMcpCall(base));
+    route.registerMcp(h.app(), {
+      tools: gate.buildRegistry([mine.tools]),
+      implemented: () => true,
+      planAllows: async (_tenantId: string, group: string) => !closed.has(group),
+      audit: gate.recordAudit(h.f.pool),
+      verifyToken: async (token: string) => {
+        const m = /^k1531\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(token);
+        if (!m) return null;
+        return {
+          resolved: {
+            ctx: { tenantId: m[1]!, userId: m[2]!, role: "member", stepUpAt: null },
+            sessionId: "",
+            authUserId: "",
+            termsPending: false,
+            mfaPending: false,
+          },
+          clientId: "https://claude.ai/oauth/claude-code-client-metadata",
+          clientName: "Claude",
+        };
+      },
+      loadCard: async () => null,
+      webBaseUrl: WEB,
+      resourceMetadataUrl: PRM,
+      allowedOrigins: ["https://claude.ai", WEB],
+      version: "test",
+    });
+  })());
+};
 
-/** JSON か SSE（data: の行）の答えから JSON-RPC の 1 通を取り出す */
-async function rpcBody(r: Response): Promise<Json> {
-  const text = await r.text();
-  if ((r.headers.get("content-type") ?? "").includes("text/event-stream")) {
-    const line = text
-      .split("\n")
-      .filter((l) => l.startsWith("data:"))
-      .pop();
-    return JSON.parse(line?.slice(5) ?? "{}") as Json;
-  }
-  return JSON.parse(text) as Json;
-}
-async function call(p: P, name: string, args: Json): Promise<CallResult> {
-  const r = await h.mcp(p, "tools/call", { name, arguments: args });
+let rpcSeq = 0;
+async function rpc(p: P, method: string, params: unknown): Promise<Json> {
+  const r = await h.app().request("http://localhost/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer k1531.${p.tenantId}.${p.id}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcSeq, method, params }),
+  });
   expect(r.status).toBe(200);
-  const b = await rpcBody(r);
+  const b = (await r.json()) as Json;
   expect(b["error"]).toBeUndefined();
-  return b["result"] as CallResult;
+  return b["result"] as Json;
 }
-async function press(p: P, draftId: string): Promise<CallResult> {
-  const { CONFIRM_TOOL } = (await import(join(SRC, "mcp", "types.ts"))) as { CONFIRM_TOOL: string };
-  return call(p, CONFIRM_TOOL, { draft_id: draftId });
-}
-async function listTools(p: P): Promise<ToolInfo[]> {
-  const r = await h.mcp(p, "tools/list", {});
-  expect(r.status).toBe(200);
-  return ((await rpcBody(r))["result"] as { tools: ToolInfo[] }).tools;
-}
+const call = async (p: P, name: string, args: Json): Promise<CallResult> =>
+  (await rpc(p, "tools/call", { name, arguments: args })) as CallResult;
+const listTools = async (p: P): Promise<ToolInfo[]> =>
+  ((await rpc(p, "tools/list", {})) as { tools: ToolInfo[] }).tools;
 const sc = (r: CallResult): Json => r.structuredContent ?? {};
 const data = (r: CallResult): Json => (sc(r)["data"] ?? {}) as Json;
 const draftOf = (r: CallResult): Json => (sc(r)["draft"] ?? {}) as Json;
-/** 断りの形：isError・中で呼んだ口の状態と番号・errors.json の文 */
+const text = (r: CallResult): string => (r.content ?? []).map((c) => c.text).join("\n");
+/** 断りの形：isError・中で呼んだ口の状態と番号。400・409・422 は本文に errors.json の文 */
 function refused(r: CallResult, status: number, code?: string): void {
   expect(r.isError).toBe(true);
   expect(sc(r)["status"]).toBe(status);
   if (code) {
     expect(sc(r)["code"]).toBe(code);
-    if (code.startsWith("E-")) expect(String(sc(r)["message"])).toContain(msg(code).split("{")[0]!);
+    if ([400, 409, 422].includes(status) && code.startsWith("E-")) expect(text(r)).toContain(msg(code).split("{")[0]!);
   }
+}
+/** カードの「押す」：下書きの道具を下書きの入力と direct: true で呼ぶ */
+const press = (p: P, d: Json): Promise<CallResult> =>
+  call(p, String(d["tool"]), { ...(d["input"] as Json), direct: true });
+/** 入力の形の誤り（道具の inputSchema の確かめ・口は呼ばない） */
+function badInput(r: CallResult): void {
+  expect(r.isError).toBe(true);
+  expect(r.structuredContent).toBeUndefined();
+  expect(text(r)).toContain("入力を直してください");
 }
 const REASON = "12/9 から休みに入るので、先方と面識のある佐藤さんにお願いしたい";
 const passArgs = (ticketId: string, to: P, o: Json = {}): Json => ({
@@ -132,36 +176,33 @@ describe("K-1531 MCP の道具：渡す", () => {
       const destructive = ["answer_ticket_handover", "update_ticket_guest_shares"].includes(t.name);
       expect(t.annotations?.destructiveHint === true).toBe(destructive);
       const uri = t._meta?.ui?.resourceUri;
-      if (CONFIRM.includes(t.name)) expect(String(uri)).toMatch(/^ui:\/\//);
+      if (CONFIRM.includes(t.name)) expect(uri).toBe("ui://kaname/card/confirm");
       else expect(uri).toBeUndefined();
     }
-    const uris = new Set(mine.filter((t) => CONFIRM.includes(t.name)).map((t) => t._meta?.ui?.resourceUri));
-    expect(uris.size).toBe(1);
   });
 
-  it("K1531-API-002 道具の定義：呼ぶ口・トグルのまとまり・カード・下書きで読む口が一覧（mcp-tools.md の M6）のとおり", async () => {
-    const { tools } = (await import(join(SRC, "mcp", "tools", "handover.ts"))) as { tools: readonly ToolDef[] };
-    const by = Object.fromEntries(tools.map((t) => [t.name, t]));
-    expect(Object.keys(by).sort()).toEqual([...NAMES].sort());
-    const want: Record<string, [string, string, string | null]> = {
-      list_ticket_handovers: ["listTicketHandovers", "見る", null],
-      create_ticket_handover: ["createTicketHandover", "渡す", "confirm"],
-      answer_ticket_handover: ["answerTicketHandover", "渡す", "confirm"],
-      claim_ticket_handover: ["claimTicketHandover", "渡す", null],
-      remind_ticket_handover: ["remindTicketHandover", "渡す", null],
-      withdraw_ticket_handover: ["withdrawTicketHandover", "渡す", null],
-      list_handover_rules: ["listHandoverRules", "設定の読み", null],
-      list_ticket_guest_shares: ["listTicketGuestShares", "見る", null],
-      update_ticket_guest_shares: ["updateTicketGuestShares", "渡す", "confirm"],
+  it("K1531-API-002 道具の定義：呼ぶ口（先頭が主・下書きで読む口が続く）・トグルのまとまり・カードが一覧（mcp-tools.md の M6）のとおり", async () => {
+    const mine = (await import(join(SRC, "tools", "handover.ts"))) as {
+      tools: readonly { name: string; operationIds: readonly string[]; group: string; card: string | null }[];
     };
-    for (const [name, [op, group, card]] of Object.entries(want)) {
-      expect(by[name]?.op).toBe(op);
+    const by = Object.fromEntries(mine.tools.map((t) => [t.name, t]));
+    expect(Object.keys(by).sort()).toEqual([...NAMES].sort());
+    const want: Record<string, [string[], string, string | null]> = {
+      list_ticket_handovers: [["listTicketHandovers"], "view", null],
+      create_ticket_handover: [["createTicketHandover", "previewTicketHandover"], "handover", "confirm"],
+      answer_ticket_handover: [["answerTicketHandover", "listTicketHandovers"], "handover", "confirm"],
+      claim_ticket_handover: [["claimTicketHandover"], "handover", null],
+      remind_ticket_handover: [["remindTicketHandover"], "handover", null],
+      withdraw_ticket_handover: [["withdrawTicketHandover"], "handover", null],
+      list_handover_rules: [["listHandoverRules"], "settings_read", null],
+      list_ticket_guest_shares: [["listTicketGuestShares"], "view", null],
+      update_ticket_guest_shares: [["updateTicketGuestShares", "listTicketGuestShares"], "handover", "confirm"],
+    };
+    for (const [name, [ops, group, card]] of Object.entries(want)) {
+      expect([...(by[name]?.operationIds ?? [])]).toEqual(ops);
       expect(by[name]?.group).toBe(group);
       expect(by[name]?.card ?? null).toBe(card);
     }
-    expect([...(by["create_ticket_handover"]?.reads ?? [])]).toEqual(["previewTicketHandover"]);
-    expect([...(by["update_ticket_guest_shares"]?.reads ?? [])]).toEqual(["listTicketGuestShares"]);
-    expect([...(by["answer_ticket_handover"]?.reads ?? [])]).toEqual(["listTicketHandovers"]);
   });
 
   it("K1531-API-003 渡しを読む：新しい順に今の渡しと前の渡し（状態・渡した人・相手・できること）・口の答えと同じ中身", async () => {
@@ -196,7 +237,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     refused(await call(w.boss, "list_ticket_handovers", { ticket_id: "abc" }), 422);
   });
 
-  it("K1531-API-005 渡す（Claude から）：下書きを返すだけで書かない（下書きの合言葉・入力・下見の中身）・知らせもメールも出ない", async () => {
+  it("K1531-API-005 渡す（Claude から）：下書きを返すだけで書かない（道具の名前・入力・下見の中身）・知らせもメールも出ない", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
@@ -204,9 +245,9 @@ describe("K-1531 MCP の道具：渡す", () => {
     const r = await call(w.boss, "create_ticket_handover", passArgs(t.id, w.sato));
     expect(r.isError ?? false).toBe(false);
     const d = draftOf(r);
-    expect(String(d["draft_id"]).length).toBeGreaterThan(0);
     expect(d["tool"]).toBe("create_ticket_handover");
     expect(d["input"]).toEqual(passArgs(t.id, w.sato));
+    expect(r._meta?.["ui"]).toBeUndefined();
     const preview = d["preview"] as Json;
     expect(preview["kinds"]).toContain("pass");
     expect((preview["candidates"] as Json[]).map((c) => c["id"])).toContain(w.sato.id);
@@ -221,7 +262,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     const w = await h.world();
     const t = await h.ticket(w);
     const d = draftOf(await call(w.boss, "create_ticket_handover", passArgs(t.id, w.sato)));
-    const r = await press(w.boss, String(d["draft_id"]));
+    const r = await press(w.boss, d);
     expect(r.isError ?? false).toBe(false);
     const made = data(r);
     expect(made["state"]).toBe("waiting");
@@ -235,18 +276,27 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect((await h.notes(w.sato.id, "handover.requested")).length).toBe(1);
     expect(h.mails.some((m) => m.to === w.sato.email)).toBe(true);
     expect(await h.assigneeOf(t.id)).toBe(w.boss.id);
+    const rec = await h.one<{ n: string }>(
+      `select count(*) as n from audit_events where tenant_id = $1 and action = 'mcp.tool_call' and target_id = 'create_ticket_handover'
+         and payload->>'via' = 'claude' and payload->'operations' @> '[{"operation_id":"createTicketHandover","status":201}]'::jsonb`,
+      [w.co.tenantId],
+    );
+    expect(Number(rec.n)).toBe(1);
   });
 
-  it("K1531-API-007 渡す（押すの二度押し）：同じ下書きを 2 回押しても渡しは 1 つ・2 回目の答えも同じ渡しの id", async () => {
+  it("K1531-API-007 渡す（押すの二度押し・同時）：渡しは 1 つ・片方は 201 の体、もう片方は 409 E-HND-004・相手の知らせは 1", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
     const d = draftOf(await call(w.boss, "create_ticket_handover", passArgs(t.id, w.sato)));
-    const [a, b] = await Promise.all([press(w.boss, String(d["draft_id"])), press(w.boss, String(d["draft_id"]))]);
-    expect(a.isError ?? false).toBe(false);
-    expect(b.isError ?? false).toBe(false);
-    expect(data(a)["id"]).toBe(data(b)["id"]);
+    const both = await Promise.all([press(w.boss, d), press(w.boss, d)]);
+    const ok = both.filter((r) => !(r.isError ?? false));
+    const ng = both.filter((r) => r.isError === true);
+    expect(ok.length).toBe(1);
+    expect(ng.length).toBe(1);
+    refused(ng[0]!, 409, "E-HND-004");
     expect((await h.handoversOf(t.id)).length).toBe(1);
+    expect((await h.handoversOf(t.id))[0]!["id"]).toBe(data(ok[0]!)["id"]);
     expect((await h.notes(w.sato.id, "handover.requested")).length).toBe(1);
   });
 
@@ -308,19 +358,21 @@ describe("K-1531 MCP の道具：渡す", () => {
     ).toBe(0);
   });
 
-  it("K1531-API-012 渡す：入力の誤り（理由が空白だけ・知らない種類・知らない欄）は 422・下書きも作らない", async () => {
+  it("K1531-API-012 渡す：知らない種類・知らない欄は入力の形の誤り（口を呼ばず下書きも無い）・理由が空白だけは口の 422（欄 reason）", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    for (const bad of [
-      passArgs(t.id, w.sato, { reason: "　 \n" }),
-      passArgs(t.id, w.sato, { kind: "escalate_now" }),
-      passArgs(t.id, w.sato, { color: "red" }),
-    ]) {
-      const r = await call(w.boss, "create_ticket_handover", bad);
-      refused(r, 422);
-      expect(sc(r)["draft"]).toBeUndefined();
+    for (const bad of [passArgs(t.id, w.sato, { kind: "escalate_now" }), passArgs(t.id, w.sato, { color: "red" })]) {
+      badInput(await call(w.boss, "create_ticket_handover", bad));
+      badInput(await call(w.boss, "create_ticket_handover", { ...bad, direct: true }));
     }
+    const blank = await call(
+      w.boss,
+      "create_ticket_handover",
+      passArgs(t.id, w.sato, { reason: "　 \n", direct: true }),
+    );
+    refused(blank, 422);
+    expect(text(blank)).toContain("reason");
     expect((await h.handoversOf(t.id)).length).toBe(0);
   });
 
@@ -333,7 +385,7 @@ describe("K-1531 MCP の道具：渡す", () => {
       "update tickets set completed_at = now(), completed_by = assignee_member_id where id = $1 returning id",
       [t.id],
     );
-    refused(await press(w.boss, String(d["draft_id"])), 409, "E-HND-009");
+    refused(await press(w.boss, d), 409, "E-HND-009");
     expect((await h.handoversOf(t.id)).length).toBe(0);
   });
 
@@ -345,7 +397,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     let r: CallResult = {};
     const logs = await h.captureLogs(() =>
       h.breakOn("ticket_handovers", w.co.tenantId, "insert", async () => {
-        r = await press(w.boss, String(d["draft_id"]));
+        r = await press(w.boss, d);
       }),
     );
     refused(r, 503, "E-PAGE-003");
@@ -360,12 +412,12 @@ describe("K-1531 MCP の道具：渡す", () => {
     const w = await h.world();
     const t = await h.ticket(w);
     const id = await h.waiting(w, { ticketId: t.id });
-    const r = await call(w.sato, "answer_ticket_handover", { handover_id: id, decision: "accept" });
+    const r = await call(w.sato, "answer_ticket_handover", { ticket_id: t.id, handover_id: id, decision: "accept" });
     const d = draftOf(r);
     expect(d["tool"]).toBe("answer_ticket_handover");
     expect(((d["handovers"] as Json[]) ?? []).map((x) => x["id"])).toContain(id);
     expect((await h.handover(id))?.["state"]).toBe("waiting");
-    const done = await press(w.sato, String(d["draft_id"]));
+    const done = await press(w.sato, d);
     expect(done.isError ?? false).toBe(false);
     expect((await h.handover(id))?.["state"]).toBe("accepted");
     expect(await h.assigneeOf(t.id)).toBe(w.sato.id);
@@ -378,6 +430,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     const id = await h.waiting(w, { ticketId: t.id });
     const why = "今週は月次の締めで手が空きません";
     const r = await call(w.sato, "answer_ticket_handover", {
+      ticket_id: t.id,
       handover_id: id,
       decision: "decline",
       decline_reason: why,
@@ -396,9 +449,22 @@ describe("K-1531 MCP の道具：渡す", () => {
     const w = await h.world();
     const t = await h.ticket(w);
     const id = await h.waiting(w, { ticketId: t.id });
-    refused(await call(w.sato, "answer_ticket_handover", { handover_id: id, decision: "decline", direct: true }), 422);
     refused(
-      await call(w.suzuki, "answer_ticket_handover", { handover_id: id, decision: "accept", direct: true }),
+      await call(w.sato, "answer_ticket_handover", {
+        ticket_id: t.id,
+        handover_id: id,
+        decision: "decline",
+        direct: true,
+      }),
+      422,
+    );
+    refused(
+      await call(w.suzuki, "answer_ticket_handover", {
+        ticket_id: t.id,
+        handover_id: id,
+        decision: "accept",
+        direct: true,
+      }),
       403,
       "E-HND-002",
     );
@@ -406,12 +472,22 @@ describe("K-1531 MCP の道具：渡す", () => {
     const t2 = await h.ticket(w);
     const gone = await h.waiting(w, { ticketId: t2.id, state: "withdrawn" });
     refused(
-      await call(w.sato, "answer_ticket_handover", { handover_id: gone, decision: "accept", direct: true }),
+      await call(w.sato, "answer_ticket_handover", {
+        ticket_id: t2.id,
+        handover_id: gone,
+        decision: "accept",
+        direct: true,
+      }),
       409,
       "E-HND-005",
     );
     refused(
-      await call(w.sato, "answer_ticket_handover", { handover_id: NO_SUCH, decision: "accept", direct: true }),
+      await call(w.sato, "answer_ticket_handover", {
+        ticket_id: t.id,
+        handover_id: NO_SUCH,
+        decision: "accept",
+        direct: true,
+      }),
       404,
     );
   });
@@ -523,7 +599,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect(d["tool"]).toBe("update_ticket_guest_shares");
     expect(((d["current"] as Json)["shared"] as Json[]).length).toBe(0);
     expect(await sharesOf(t.id)).toBe(0);
-    const done = await press(w.boss, String(d["draft_id"]));
+    const done = await press(w.boss, d);
     expect(done.isError ?? false).toBe(false);
     expect((data(done)["shared"] as Json[]).map((x) => x["guest_group_id"])).toEqual([a.id]);
     expect(await sharesOf(t.id)).toBe(1);
@@ -572,12 +648,20 @@ describe("K-1531 MCP の道具：渡す", () => {
     }
   });
 
-  it("K1531-API-028 守り（下書きの持ち主）：ほかの人が他人の下書きを押しても 404 で渡しはできない", async () => {
+  it("K1531-API-028 守り（プラン）：「渡す」のまとまりが閉じると、渡す道具は口を呼ばず断り・「見る」の道具は読める", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    const d = draftOf(await call(w.boss, "create_ticket_handover", passArgs(t.id, w.sato)));
-    refused(await press(w.suzuki, String(d["draft_id"])), 404);
-    expect((await h.handoversOf(t.id)).length).toBe(0);
+    closed.add("handover");
+    try {
+      const r = await call(w.boss, "create_ticket_handover", passArgs(t.id, w.sato, { direct: true }));
+      expect(r.isError).toBe(true);
+      expect(text(r)).toContain("いまのプランでは使えません（渡す）");
+      expect((await h.handoversOf(t.id)).length).toBe(0);
+      const v = await call(w.boss, "list_ticket_handovers", { ticket_id: t.id });
+      expect(v.isError ?? false).toBe(false);
+    } finally {
+      closed.delete("handover");
+    }
   });
 });
