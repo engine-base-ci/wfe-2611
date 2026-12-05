@@ -5,7 +5,7 @@
 //                        ブラウザの確かめ（K-368 の BrowserFix の checking）と同じ「進みの行」なので共通の部品にする〔R-156〕
 //     StatePill        … PC の札。今の 3 つ（つながっている・切れている・返事を待っています）に「確かめています」「使える」「使えない」を足す
 //     ThisPcBridge     … この PC の Bridge のカード（今の ThisPcCard を版の比べで分ける：同じ／古い／置き換え中／置き換え失敗／壊れた／開いていない／開発用）
-//     InstallerPick    … つなぐ小窓の 1 段目の受け取る（OS と Mac のチップを見て 1 つを選ぶ・見分けられなければ両方）
+//     InstallerPick    … つなぐ小窓の 1 段目の受け取る（OS を見て 1 つを選ぶ・Mac は Universal 1 本・OS が分からなければ両方）
 //     WinGuide         … 署名の無い Windows 用を開くときの警告の越え方（今の OsWarning から Mac の分を外した形・Mac は署名と公証で警告が出ない）
 //     ConnectDialogV105 … 今の ConnectDialog の 1 段目と 3 段目の中身を替えた形（題・幅・足・2 段目は今のまま）
 import type { ReactNode } from "react";
@@ -239,36 +239,29 @@ export function ThisPcBridge({ kind, version, os = "mac", steps }: ThisPcBridgeP
 
 /* ---------------- 受け取る（1 段目） ---------------- */
 
-/** 見分けた端末。mac-unknown＝Mac だがチップが分からない（Safari・Firefox は返さない） */
-export type Device = "mac-arm" | "mac-intel" | "mac-unknown" | "win";
+/** 見分けた端末。Mac は Universal 1 本（Apple シリコンも Intel も同じ 1 本・D-191.4）なのでチップは見ない。unknown＝OS が分からない（Linux など） */
+export type Device = "mac" | "win" | "unknown";
 
 export function InstallerPick({ device, busy = false }: { device: Device; busy?: boolean }) {
-  if (device === "mac-unknown")
+  if (device === "unknown")
     return (
       <>
         <div className="k-v105-take">
-          <Button variant="outlined" className="k-pc-btn" data-take="mac-arm">
-            Mac（Apple シリコン）用
+          <Button variant="outlined" className="k-pc-btn" data-take="mac">
+            Mac 用
           </Button>
-          <Button variant="outlined" className="k-pc-btn" data-take="mac-intel">
-            Mac（Intel）用
+          <Button variant="outlined" className="k-pc-btn" data-take="win">
+            Windows 用
           </Button>
         </div>
-        <p className="k-v105-take-meta">
-          どちらか分からないときは、アップルメニュー →「この Mac について」の「チップ」を見る ・{" "}
-          <button type="button" className="k-v105-link">
-            Windows 用
-          </button>
-        </p>
+        <p className="k-v105-take-meta">この PC の種類が分からないので、使う PC に合う方を選んでください</p>
       </>
     );
   const label = device === "win" ? "Windows 用を受け取る" : "Mac 用を受け取る";
   const meta =
-    device === "mac-arm"
-      ? "Apple シリコン（M1 以降）の Mac 用を選びました"
-      : device === "mac-intel"
-        ? "Intel の Mac 用を選びました"
-        : "Windows 10・11（64 ビット）用を選びました";
+    device === "mac"
+      ? "Apple シリコンと Intel のどちらの Mac でも動きます"
+      : "Windows 10・11（64 ビット）用を選びました";
   return (
     <>
       <div className="k-v105-take">

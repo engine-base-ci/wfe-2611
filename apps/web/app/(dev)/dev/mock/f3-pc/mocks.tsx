@@ -196,8 +196,8 @@ export const MOCKS: readonly MockEntry[] = [
  *   前の行と分けて持つ：K-369 の試験が前の 31 の数と索引のリンクを数えるので、索引（page.tsx）は前の 31 のまま。leaf は v1.0.5 の葉 */
 // prettier-ignore
 export const MOCKS_V105: readonly MockEntry[] = [
-  { id: "v105-web-first-mac", screen: "bridge-setup", label: "はじめて・Mac（Apple シリコンと見分けた）：受け取るボタン 1 つ", ticket: "K-1512", leaf: "T3" },
-  { id: "v105-web-first-unknown", screen: "bridge-setup", label: "はじめて・Mac（チップが分からない：Safari など）：2 つから選ぶ", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-first-mac", screen: "bridge-setup", label: "はじめて・Mac：受け取るボタン 1 つ（Apple シリコンも Intel も同じ 1 本）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-first-unknown", screen: "bridge-setup", label: "はじめて・PC の種類が分からない（Linux など）：Mac 用と Windows 用から選ぶ", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-first-win", screen: "bridge-setup", label: "はじめて・Windows：受け取るボタン 1 つ", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-taken-mac", screen: "bridge-setup", label: "受け取った・Mac（署名と公証済み：警告の案内は出さない）", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-taken-win", screen: "bridge-setup", label: "受け取った・Windows（署名なし：警告の越え方を開いて出す）", ticket: "K-1512", leaf: "T3" },

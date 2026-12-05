@@ -67,25 +67,25 @@ export function V105View({ id, theme, Page }: { id: string; theme: Theme; Page: 
   );
   switch (id) {
     case "v105-web-first-mac":
-      return blank(<ConnectDialogV105 device="mac-arm" />);
+      return blank(<ConnectDialogV105 device="mac" />);
     case "v105-web-first-unknown":
-      return blank(<ConnectDialogV105 device="mac-unknown" />);
+      return blank(<ConnectDialogV105 device="unknown" />);
     case "v105-web-first-win":
       return blank(<ConnectDialogV105 device="win" />);
     case "v105-web-taken-mac":
-      return blank(<ConnectDialogV105 device="mac-arm" taken="mac" />);
+      return blank(<ConnectDialogV105 device="mac" taken="mac" />);
     case "v105-web-taken-win":
       return blank(<ConnectDialogV105 device="win" taken="win" />);
     case "v105-web-take-error":
-      return blank(<ConnectDialogV105 device="mac-arm" takeError={errorText("E-CONN-014").entry.message} />);
+      return blank(<ConnectDialogV105 device="mac" takeError={errorText("E-CONN-014").entry.message} />);
     case "v105-web-verifying":
       return blank(
-        <ConnectDialogV105 device="mac-arm" taken="mac" paired check={roundTrip(1, false, ["2 秒", "8 秒"])} />,
+        <ConnectDialogV105 device="mac" taken="mac" paired check={roundTrip(1, false, ["2 秒", "8 秒"])} />,
       );
     case "v105-web-verify-failed":
       return blank(
         <ConnectDialogV105
-          device="mac-arm"
+          device="mac"
           taken="mac"
           paired
           check={roundTrip(1, true)}
