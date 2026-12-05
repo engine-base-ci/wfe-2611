@@ -96,7 +96,9 @@ test("K1455-UI-003 保留を選ぶ：口は呼ばずに今の小窓「保留に�
   await expect(dlg).toBeVisible();
   expect(m.patches).toEqual([]);
   // 保留の小窓は modal で、開いている間は背の頁が読み上げの木から外れる（role では当たらない）。同じ「状態」の行の選ぶ欄を data-prop と role の属性で当てる
-  await expect(page.locator('section.k-props .k-prop-row[data-prop="stage"] [role="combobox"]')).toContainText("未着手");
+  await expect(page.locator('section.k-props .k-prop-row[data-prop="stage"] [role="combobox"]')).toContainText(
+    "未着手",
+  );
   // 今の HoldDialog は「保留の理由」が TextArea・「再開の条件」が TextField（k395 と同じ当て方）
   await dlg.getByRole("textbox", { name: /保留の理由/ }).fill("先方の返事待ち");
   await dlg.getByRole("textbox", { name: /再開の条件/ }).fill("返事が来たら");
