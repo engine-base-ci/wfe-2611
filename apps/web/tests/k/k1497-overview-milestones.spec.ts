@@ -108,7 +108,9 @@ test("K1497-UI-005 形の外の答え（milestone が無い・total が 0・数�
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 for (const w of [320, 375, 768, 1440]) {
-  test(`K1497-UI-006 幅 ${w}：長い節目の名前（40 字）でも横溢れ 0（scrollWidth − clientWidth が 0）`, async ({ page }) => {
+  test(`K1497-UI-006 幅 ${w}：長い節目の名前（40 字）でも横溢れ 0（scrollWidth − clientWidth が 0）`, async ({
+    page,
+  }) => {
     await setup(page, [ms(MS_DEC, "あ".repeat(40), "2026-12-25", 3, 1)], w);
     await expect(box(page).locator("li")).toHaveCount(1);
     expect(await overflowX(page)).toBe(0);
