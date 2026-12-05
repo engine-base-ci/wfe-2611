@@ -4,7 +4,7 @@
 //   この試験も時間で待たない（時間を使うのは「上限で赤になる」ことを見る timeout と、quietFor そのものの行だけ）。
 //   行 ID は 11_tickets/K-1525.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
-import { BUSY_MARKS, gate, quietFor, settledOn, throughBusy } from "./kit";
+import { BUSY_MARKS, gate, overflowX, quietFor, settledOn, throughBusy } from "./kit";
 
 const ORIGIN = "http://k1525.test";
 /** 上限で赤になることを見る行の上限（既定の 15 秒を待たない） */
@@ -55,7 +55,7 @@ const setAttr = (page: Page, sel: string, name: string, value: string | null) =>
     [sel, name, value] as const,
   );
 
-test('K1525-UI-001 BUSY_MARKS は aria-busy="true"・data-stale・data-state="loading" の 3 つに当たり、aria-busy="false" と data-state="ready" には当たらない', async ({
+test('K1525-UI-001 BUSY_MARKS は aria-busy="true"・data-stale・data-state="loading" の 3 つに当たり、aria-busy="false" と data-state="ready" には当たらない。試験の頁は幅 320・1440 で横に溢れない（scrollWidth − clientWidth が 0）', async ({
   page,
 }) => {
   await open(page, {
@@ -64,6 +64,10 @@ test('K1525-UI-001 BUSY_MARKS は aria-busy="true"・data-stale・data-state="lo
   await expect(page.locator(BUSY_MARKS)).toHaveCount(3);
   await expect(page.locator(BUSY_MARKS).and(page.locator("#m1, #m2, #m3"))).toHaveCount(3);
   await expect(page.locator(BUSY_MARKS).and(page.locator("#n1, #n2"))).toHaveCount(0);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await overflowX(page), `試験の頁の横の溢れ（幅 ${width}）`).toBe(0);
+  }
 });
 
 test("K1525-UI-002 settledOn(範囲)：範囲の中に待ちの印がある間は通らず（上限で赤・文に「待ちの印」）、印が外れたら通る", async ({
