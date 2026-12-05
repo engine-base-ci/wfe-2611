@@ -776,11 +776,19 @@ button.k-list-tool:hover {
   gap: var(--k-c-detail-body-gap);
   min-width: 0;
 }
-/* 字の大きさ・行の高さ・太さ（list-detail-side-title）は notion.css の .k-ntitle.k-list-detail-title（.k-ntitle より強く当てる・answer=15c84a69a962） */
 .k-list-detail-title {
   margin: 0;
   padding: var(--k-c-detail-head-pad);
   overflow-wrap: anywhere;
+}
+/* 窓（K-1411 ①）の題名 h2 の字：正本の部品 list-detail-side-title（h2 の段 18px・700・answer=15c84a69a962）。
+   部品の規則 .k-list-detail-title に置き（design_gate の D5 が読む）、同じ宣言を .k-ntitle.k-list-detail-title（0,2,0）にも当てて
+   notion.css の .k-ntitle（h1）に CSS を読む順で負けないようにする。② 中央の窓は ticket-peek.css の [data-place="center"]（0,3,0）が h1 に戻す */
+.k-list-detail-title,
+.k-ntitle.k-list-detail-title {
+  font-size: var(--k-c-list-detail-side-title-text);
+  line-height: var(--k-c-list-detail-side-title-lh);
+  font-weight: var(--k-c-list-detail-side-title-fw);
 }
 
 /* 767 以下：ガントは出さないので、見え方のタブからも外す（K-482） */
