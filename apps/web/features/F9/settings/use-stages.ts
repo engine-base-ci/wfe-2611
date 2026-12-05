@@ -8,7 +8,9 @@ import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
 import type { ToneKey } from "./kinds-shape";
 import { reorderedAnswer, type StageAnswer, type StagePatch } from "./stages-shape";
-import { SCREEN, type KindsLoadError, type WriteOutcome } from "./use-kinds";
+import { SCREEN, readList, useWriteThen, type KindsLoadError, type WriteOutcome } from "./use-kinds";
+
+const notFound = (e: CallErr): boolean => e.status === 404;
 
 export const STAGES_KEY = ["k708", "stages"] as const;
 
@@ -32,54 +34,24 @@ export function useStages() {
     retry: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    queryFn: async (): Promise<StageAnswer[]> => {
-      let r;
-      try {
-        r = await call("listTicketStages", { screenId: SCREEN });
-      } catch {
-        throw Object.assign(new Error("network"), { result: null });
-      }
-      if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
-      return (r.data ?? []) as unknown as StageAnswer[];
-    },
+    queryFn: () => readList<StageAnswer>(() => call("listTicketStages", { screenId: SCREEN })),
   });
 }
 
-/** 書く口を呼び、通ったら状態を読み直す（404 は断られても読み直す：開いている間に消された） */
-function useWrite<A extends unknown[], T>(run: (...a: A) => Promise<{ ok: true; data: T } | CallErr>) {
-  const qc = useQueryClient();
-  return useCallback(
-    async (...a: A): Promise<WriteOutcome<T>> => {
-      let r;
-      try {
-        r = await run(...a);
-      } catch {
-        return { ok: false, err: null };
-      }
-      if (!r.ok) {
-        if (r.status === 404) await qc.invalidateQueries({ queryKey: STAGES_KEY });
-        return { ok: false, err: r };
-      }
-      await qc.invalidateQueries({ queryKey: STAGES_KEY });
-      return { ok: true, data: r.data };
-    },
-    // run は下の決まった関数（呼ぶたびに作り直さない）
-    [qc],
-  );
-}
-
 export const useSaveStage = () =>
-  useWrite(async (id: string, body: StagePatch) =>
+  useWriteThen(STAGES_KEY, notFound, async (id: string, body: StagePatch) =>
     call("updateTicketStage", { params: { id }, body: body as Ops["updateTicketStage"]["body"], screenId: SCREEN }),
   );
 
 export const useCreateStage = () =>
-  useWrite(async (name: string, colorKey: ToneKey) =>
+  useWriteThen(STAGES_KEY, notFound, async (name: string, colorKey: ToneKey) =>
     call("createTicketStage", { body: { name, color_key: colorKey }, screenId: SCREEN }),
   );
 
 export const useDeleteStage = () =>
-  useWrite(async (id: string) => call("deleteTicketStage", { params: { id }, screenId: SCREEN }));
+  useWriteThen(STAGES_KEY, notFound, async (id: string) =>
+    call("deleteTicketStage", { params: { id }, screenId: SCREEN }),
+  );
 
 /** 読み直す断り（並びが古い・止まっている・もう無い）：409・503・404。網の切れ・403 は戻すだけ */
 const rereadAfter = (err: CallErr | null): boolean =>

@@ -390,8 +390,11 @@ describe("K-699 「このチケットで守る物」をやり取りに置く", (
     await pub(w.co.rootScope, w.boss, "会社の決まり", "x", { must: true });
     for (let i = 0; i < 4; i++) {
       expect((await delegate(w.mem1, t)).ok).toBe(true);
+      // K-1463：段と旗（状態・AI に任せる印・仕様を書かない訳）の更新の行は取引の終わりに引き金が足す（同じ並びの比べから外す）
       const rows = await q<{ body: string; field: string | null }>(
-        "select body, changes->0->>'field' as field from ticket_messages where ticket_id = $1 order by created_at, id",
+        `select body, changes->0->>'field' as field from ticket_messages where ticket_id = $1
+            and not (kind = 'change' and changes->0->>'field' in ('stage', 'delegated_to_clone', 'no_spec_reason'))
+          order by created_at, id`,
         [t],
       );
       expect(rows[rows.length - 1]!.field).toBe("guard_list");
