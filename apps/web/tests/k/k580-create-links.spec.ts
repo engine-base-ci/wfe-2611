@@ -558,10 +558,6 @@ const PAIRS: FidelityPair[] = [
     props: ["height", "font-size", "color", "background-color", "texts"],
   },
 ];
-// K-1460（v1.0.4・answer=f5333bdd04b5・D-128.219）：つながりの区画は本文の箱（section.k-f4d-box）の外の本文の下（.k-f4d-links）へ移り、
-// 幅 375 では本文の箱の内の余白が無くなって箱の幅が下絵 f4v2（前の作る面・凍った見本）より広い（下絵 293・本番 327）。
-// 列の幅は K-1460 の受け持ち（K1460-UI-009・010）なので、幅 375 の箱の幅だけ比べない（字・高さ・色は比べる）
-const SKIP_375 = ["addlink:width", "chosen-row:width"] as const;
 for (const [row_, id] of [
   ["K580-UI-021", "f4v2-create-links"],
   ["K580-UI-022", "f4v2-create-link-add"],
@@ -589,7 +585,7 @@ for (const [row_, id] of [
             await cand(page, "EG-097").click();
           }
         },
-        { base: "/dev/mock/f4v2", pairs: PAIRS, blur: true, skip: w === 375 ? SKIP_375 : [] },
+        { base: "/dev/mock/f4v2", pairs: PAIRS, blur: true },
       );
       expect(rows.length, `${id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
