@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/ticket-detail.css",
+    "apps/web/features/F8/handover/views.tsx",
+    "apps/web/features/F8/handover/assignee-action.tsx",
+    "apps/web/features/F8/handover/pass-dialog.tsx",
+    "apps/web/features/F8/handover/distribute-dialog.tsx",
+    "apps/web/components/k/tone.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1486-person-tone-ticket.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1486-person-tone-ticket.spec.ts": "詳細の担当者の丸の色の規則（F4 create-ticket の ticket-detail.css）と引き継ぎ（F8 handover の views.tsx・assignee-action.tsx・pass-dialog.tsx・distribute-dialog.tsx）の .tsx・.css を読み、人の丸に id を渡して personTone で塗る所を確かめる（K-1486）"
+ }
+}
