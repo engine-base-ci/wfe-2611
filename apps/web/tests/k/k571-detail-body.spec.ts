@@ -254,23 +254,25 @@ test("K571-UI-010 項目の並び：題名の下の属性の並び（region「�
   // グループの行は外枠の口の答えの後に出る（題名より遅れ得る）ので、1 回読みでなく揃うまで待つ
   const names = async (): Promise<string[]> =>
     (await page.locator("section.k-props .k-prop-row .k-prop-name").allInnerTexts()).map((x) => x.trim());
-  await expect.poll(names).toEqual([
-    "状態",
-    "担当者",
-    "承認する人",
-    "優先度",
-    "種別",
-    "期限",
-    "開始日",
-    "予定時間",
-    "節目",
-    "グループ",
-    "親",
-    "支払期日",
-    "PJコード",
-    "請求額",
-    "分類",
-  ]);
+  await expect
+    .poll(names)
+    .toEqual([
+      "状態",
+      "担当者",
+      "承認する人",
+      "優先度",
+      "種別",
+      "期限",
+      "開始日",
+      "予定時間",
+      "節目",
+      "グループ",
+      "親",
+      "支払期日",
+      "PJコード",
+      "請求額",
+      "分類",
+    ]);
   await expect(panel(page).locator("h2")).toHaveCount(0);
   await expect(valueOf(page, "担当者")).toContainText("高本");
   await expect(valueOf(page, "グループ")).toContainText("営業（EG）");
@@ -743,9 +745,11 @@ test("K571-UI-025 口の数：詳細を開いたときの口は台帳の 6 本�
     .toEqual(
       // 外枠の 3 本（approvals/queue・bridge/devices・scopes）は getShell 1 本に（K-466）。障害の帯の稼働状況は getShell の答え service_status に入った（K-957 fix 0631a39f82・口を増やさない PM の決め 2026-11-28）。
       // 決定ログの区画の decisions（K-397）・やり取りの timeline（K-392）は、それぞれの葉が足した口。本文・項目のための口は 0 のまま
+      // 会社の優先度のマスタ ticket_priorities は K-1427 が詳細の入口で詳細と同じ段に読む（K-1427.md 実施事項・速さ「/tickets/:id 6 → 7」・D-150.62）
       [
         "GET /api/auth-ext/me",
         "GET /api/v1/shell",
+        "GET /api/v1/ticket_priorities",
         "GET /api/v1/tickets/:id",
         "GET /api/v1/tickets/:id/decisions",
         "GET /api/v1/tickets/:id/runs",
