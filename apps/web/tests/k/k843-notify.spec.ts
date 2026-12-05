@@ -169,6 +169,8 @@ async function start(page: Page, o: { me?: Me } = {}, width = 1440) {
   const nt = await mockNotify(page);
   await openAt(page, owner.token, PATH, width);
   await expect(page.locator(SEC)).toBeVisible();
+  // 読み込み中も見出しと本文の区画は出る（K-1405）。区画の中の棒が消えて答えが描かれてから進む
+  await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
   return { mk, nt };
 }
 

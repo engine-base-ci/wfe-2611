@@ -14,15 +14,18 @@
 //   右上の自分のメニューと左上のワークスペースの切り替えの中身は F10 の部品（K-844）。口 getMe は箱を開いたときだけ読む（外枠の口を増やさない）
 //   障害・メンテの帯と画面いっぱいの形の差し込み口はここ 1 か所（K-957・D-156.10）：ServiceGate が外枠ごと包み（メンテ中・画面が止まっているなら外枠を描かない）、
 //     ServiceBands が本文の前に帯を 1 つ並べる（帯が無ければ何も描かない）
+//   外枠をすぐ出す（K-1402・R13）：答えを読んだら表示の値（会社名・名前・役・グループ）をこの PC に残し（lib/shell-view・書くのは readShell の 1 か所）、
+//     答えの前は残した値で描く（数・作るボタン・PC の印・帯は答えが来てから）。残した値も無ければ Shell の pending（棒）。失敗のときは残した値を使わない
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Shell, Toaster, type Crumb, type Group } from "@/components/k";
+import { Shell, Toaster, requestLeave, type Crumb, type Group } from "@/components/k";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
 import * as F7 from "@/features/F7/shell-slots";
 import { MeMenuBox, OrgMenuBox } from "@/features/F10/account/me-menu";
 import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
+import { readShellView, writeShellView, type ShellView } from "@/lib/shell-view";
 import { signOut } from "@/lib/auth";
 import type { RoleId } from "@/lib/nav";
 import { THEME_COOKIE, parseTheme, type Theme } from "@/lib/theme";
@@ -102,10 +105,13 @@ export function isShell(data: unknown): data is ShellAnswer {
 }
 
 export async function readShell(screen: string): Promise<ShellData> {
+  const asked = getToken();
   const r = await call("getShell", { screenId: screen });
   if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
   const data: unknown = r.data;
   if (!isShell(data)) throw new Error("shell-shape");
+  // 読み始めと同じ印のときだけ置く（401 の後・別の人のログインの後に遅れて届いた答えで書き戻さない）
+  writeShellView(data, asked, getToken());
   const rows: ScopeRow[] = data.groups.map((g) => ({ id: g.id, name: g.name, ticket_prefix: g.ticket_prefix }));
   const writable = data.groups.filter((g) => g.writable).map((g) => g.id);
   return { ...data, rows, writable };
@@ -181,6 +187,15 @@ function useSignedIn(): boolean {
   );
 }
 
+/** この PC に残した外枠の表示の値（印があるときだけ・サーバーでは null。readShellView は字が替わらない間は同じ物を返す） */
+function useKeptView(): ShellView | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => (getToken() !== null ? readShellView() : null),
+    () => null,
+  );
+}
+
 /** 外枠の口を 1 本だけ読む。ログイン前は呼ばない */
 function useShellData(screen: string) {
   const signedIn = useSignedIn();
@@ -196,6 +211,9 @@ export const scopeTone = (rows: ScopeRow[], id: string): Group["tone"] =>
       rows.findIndex((s) => s.id === id),
     ) % TONES.length
   ]!;
+
+/** 残した値のグループ → getShell のグループの形（件数は出さない・書けるかは答えが来てから） */
+const keptGroup = (g: ShellView["groups"][number]): ShellGroup => ({ ...g, writable: false, open_count: 0 });
 
 /** getShell のグループ → 左のメニューの行（件数 0 は数を出さない・行き先は差し込み口 groupHref） */
 function toGroup(g: ShellGroup, i: number): Group {
@@ -215,15 +233,19 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
   const ownBridge = bridgeConnected !== undefined;
   const { signedIn, shell } = useShellData(screen);
   const data = shell.isSuccess ? shell.data : null;
+  const keptView = useKeptView();
+  // 答えの前（読み中）。残した値は読み中だけ使う（失敗のときは使わない・今の決めに戻る）
+  const pending = signedIn && shell.isPending;
+  const kept = pending ? keptView : null;
   // 段 8 の差し込み口（K-599）。ベルの数は getShell の値（押し方は K-467）
   const notice = F7.useNoticeSlot({ unread: data?.notifications_unread, enabled: signedIn });
   const search = F7.useSearchSlot({ enabled: signedIn });
   // 役は口が答え、値が分かるときだけ（読み中・失敗・知らない値は役なし＝役の項目を出さない）
-  const roleId = data?.member.role_id;
+  const roleId = data ? data.member.role_id : kept?.member.role_id;
   const role = roleId ? ROLE_OF[roleId] : undefined;
-  const name = data?.member.name ?? "";
-  const company = data?.workspace.name?.trim() ?? "";
-  const groups: Group[] = (data?.groups ?? []).map(toGroup);
+  const name = (data ?? kept)?.member.name ?? "";
+  const company = (data ?? kept)?.workspace.name?.trim() ?? "";
+  const groups: Group[] = (data?.groups ?? kept?.groups.map(keptGroup) ?? []).map(toGroup);
   const approvals = ownCount ? counts?.["approvals"] : data?.approvals_waiting;
   const notices = data && data.notifications_unread > 0 ? data.notifications_unread : undefined;
   const badges = { ...counts, ...(approvals !== undefined ? { approvals } : {}) };
@@ -231,8 +253,9 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
   const pcOn = ownBridge ? bridgeConnected === true : data?.pc.connected === true;
   const theme = readTheme();
   const router = useRouter();
+  // 書きかけの作る面では確かめてからログアウトする（K-1471・効いている確かめが無ければすぐ）
   const leave = () => {
-    void signOut().finally(() => window.location.assign("/login"));
+    requestLeave(() => void signOut().finally(() => window.location.assign("/login")));
   };
   return (
     <ServiceGate status={data?.service_status} retry={() => void shell.refetch()}>
@@ -241,11 +264,12 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
           {...notice.shellProps}
           {...search.shellProps}
           belowGroups={<F7.SavedViewSlot enabled={signedIn} />}
+          {...(pending ? { pending } : {})}
           {...(role ? { role } : {})}
           screen={screen}
           crumbs={crumbs}
           workspace={{ name: company, initial: company.slice(0, 1) }}
-          member={{ name, initial: name.slice(0, 1) }}
+          member={{ name, initial: name.slice(0, 1), ...(data?.member.id ? { id: data.member.id } : {}) }}
           groups={groups}
           badges={badges}
           {...(notices !== undefined ? { notices } : {})}
@@ -255,7 +279,13 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
           {...(canCreate ? { onCreate: onCreate ?? (() => router.push("/tickets?new=1")) } : {})}
           onSignOut={leave}
           meMenu={
-            <MeMenuBox screen={screen} fallbackName={name} bridgeConnected={pcOn} theme={theme} onSignOut={leave} />
+            <MeMenuBox
+              screen={screen}
+              fallbackName={name}
+              bridgeConnected={pending ? null : pcOn}
+              theme={theme}
+              onSignOut={leave}
+            />
           }
           orgMenu={<OrgMenuBox screen={screen} workspaceName={company} />}
         >

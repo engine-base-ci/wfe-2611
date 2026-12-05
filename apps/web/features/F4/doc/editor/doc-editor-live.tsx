@@ -11,6 +11,7 @@
 //   消す：本文の外への移り（3.32.2 の既定の blurHandler）・本文での Esc・選びが 1 点・打って置き換え・変換を始める（Esc と変換は閉じる印を立てる）。
 //   キーボード：本文で Alt+F10 → 帯の停止点。帯で ← → Home End → 道具を移る。帯で Esc → 本文へ（字を選んでいなければ帯は消える）。
 //   リンクの小さな入力と色の小さな画面は帯の中（帯の下）に出し、閉じたら焦点を帯の道具に戻す
+//   K-1452：行の頭の「/」の小窓（slash.ts・slash-menu.tsx）を本文の箱に置く。見た目は下絵の部品の CSS（notion.css）を読む
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -24,9 +25,12 @@ import { sanitizePastedHtml } from "./sanitize-html";
 import { DocBarLive, focusBubbleStop, inTable, moveInBubble } from "./doc-bar-live";
 import { PasteMarkdown } from "./paste-markdown";
 import { LinkDialog } from "./link-dialog";
+import { BlockHandle } from "./block-handle";
 import { useLinkPopover } from "./bar/use-link-popover";
+import { SlashMenu } from "./slash-menu";
 import "../doc.css";
 import "../extra.css";
+import "../notion/notion.css";
 import "./editor.css";
 
 const MD_NOTE = "Markdown を貼ると変換します";
@@ -275,6 +279,8 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
     <div className="k-f4d-ed2">
       <div className="k-f4d-editor" data-writing="true">
         <EditorContent editor={editor} className="k-f4d-doc k-f4d-big" />
+        {/* 行の左の「＋」「⋮⋮」（K-1453）。置き場は本文の部品の箱（.k-f4d-ed2） */}
+        <BlockHandle editor={editor} />
         {editor ? (
           <BubbleMenu editor={editor} pluginKey={bubbleKey} shouldShow={shouldShow} ref={menuRef} {...bubbleProps}>
             <DocBarLive
@@ -299,6 +305,7 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
             ) : null}
           </BubbleMenu>
         ) : null}
+        <SlashMenu editor={editor} />
         <p className="k-f4d-md-note">{MD_NOTE}</p>
         {pasteFailed > 0 ? (
           <p role="status" className="k-f4d-editnote">

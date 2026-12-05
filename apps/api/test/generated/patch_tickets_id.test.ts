@@ -30,9 +30,9 @@ describe("PATCH /api/v1/tickets/:id", () => {
     expect(readFileSync("apps/api/test/features/F6/progress.test.ts", "utf8")).toContain("K387-API-020");
   });
   it("test_patch_tickets_id_rejected_403", () => {
-    // UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）
-    // 本物の試験：apps/api/test/features/F6/progress.test.ts の「K387-API-020」（同じ CI の G3 で流れる）
-    expect(readFileSync("apps/api/test/features/F6/progress.test.ts", "utf8")).toContain("K387-API-020");
+    // UNWANTED: IF 子も一緒に移すときに押した人が直せない子・孫があるなら、Kaname は 403 と E-TKT-005 を返し、何も移さない
+    // 本物の試験：apps/api/test/features/F4/ticket-scope-children.test.ts の「K1499-API-004」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-scope-children.test.ts", "utf8")).toContain("K1499-API-004");
   });
   it("test_patch_tickets_id_not_found", () => {
     // UNWANTED: IF チケットか指した段・親が無いか見えないなら、Kaname は 404 を返し、在るかを漏らさず何も書かない
@@ -139,6 +139,11 @@ describe("PATCH /api/v1/tickets/:id", () => {
     // 本物の試験：apps/api/test/features/F7/due-change.test.ts の「K483-API-007」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F7/due-change.test.ts", "utf8")).toContain("K483-API-007");
   });
+  it("test_patch_tickets_id_conflict_20", () => {
+    // UNWANTED: IF 待っている渡しがあるチケットのグループを移そうとしたなら、Kaname は 409 と E-HND-004 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-kind-scope.test.ts の「K1457-API-025」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-kind-scope.test.ts", "utf8")).toContain("K1457-API-025");
+  });
   it("test_patch_tickets_id_rejected_422_2", () => {
     // UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由（E-VAL-041・E-VAL-047 を含む）を返し、何も書かない
     // 本物の試験：apps/api/test/features/F6/progress.test.ts の「K387-API-028」（同じ CI の G3 で流れる）
@@ -163,6 +168,21 @@ describe("PATCH /api/v1/tickets/:id", () => {
     // UNWANTED: IF 守りの判定ができなかったなら、Kaname は 503 を返し、止める側に倒して何も書かない（守りの判定の例外）
     // 本物の試験：apps/api/test/features/F6/progress.test.ts の「K387-API-024」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F6/progress.test.ts", "utf8")).toContain("K387-API-024");
+  });
+  it("test_patch_tickets_id_not_found_2", () => {
+    // UNWANTED: IF 会社の優先度のマスタに無い段を選んだなら、Kaname は 404 と E-PAGE-001 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-priority-master.test.ts の「K1424-API-008」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-priority-master.test.ts", "utf8")).toContain("K1424-API-008");
+  });
+  it("test_patch_tickets_id_conflict_21", () => {
+    // UNWANTED: IF 理由を必須にする優先度を理由なしで選んだなら、Kaname は 409 と E-CONF-041 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-priority-master.test.ts の「K1424-API-006」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-priority-master.test.ts", "utf8")).toContain("K1424-API-006");
+  });
+  it("test_patch_tickets_id_conflict_22", () => {
+    // UNWANTED: IF 理由を必須にしない優先度に理由を付けたなら、Kaname は 409 と E-CONF-042 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-priority-master.test.ts の「K1424-API-007」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-priority-master.test.ts", "utf8")).toContain("K1424-API-007");
   });
   it("test_patch_tickets_id_too_large", () => {
     // UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない
