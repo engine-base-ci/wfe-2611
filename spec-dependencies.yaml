@@ -4180,6 +4180,9 @@ layer_checks:
 - file: scripts/ci/step_up_shape_allow.json
   check: python3 scripts/ci/step_up_shape_gate.py
   elsewhere: G47
+- file: choice-gate.json
+  check: python3 scripts/ci/choice_direct_gate.py --root .
+  elsewhere: G47
 - file: ci/dup-check.json
   check: python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml
   elsewhere: G75
