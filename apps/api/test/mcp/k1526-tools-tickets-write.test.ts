@@ -6,6 +6,7 @@ import { failInsert, mkTicket, world } from "../features/F4/change-log.harness.j
 import {
   UUID,
   createInput,
+  draftOf,
   errOf,
   fx,
   hiddenScope,
@@ -39,9 +40,9 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
       seen,
     );
     expect(seen).toEqual(["getTicket"]);
-    expect(sc(r)["state"]).toBe("draft");
-    expect(sc(r)["changes"]).toEqual([{ field: "due_on", before: nextDay(3), after: nextDay(7) }]);
-    expect(sc(r)["can_apply"]).toBe(true);
+    expect(sc(r)["draft"]).toBeDefined();
+    expect(draftOf(r)["changes"]).toEqual([{ field: "due_on", before: nextDay(3), after: nextDay(7) }]);
+    expect(draftOf(r)["can_apply"]).toBe(true);
     expect(tokenOf(r)).toMatch(UUID);
     const due = (await fx().admin.query<{ d: string }>("select due_on::text as d from tickets where id = $1", [t.id]))
       .rows[0]!.d;
@@ -54,9 +55,9 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     const t = await mkTicket(fx(), w, { title: "変わらないチケット" });
     await setDue(t.id, nextDay(3));
     const r = await run(tool("update_ticket"), w.boss, { ticket_id: t.id, due_on: nextDay(3), due_reason: "同じ" });
-    expect(sc(r)["changes"]).toEqual([]);
-    expect(sc(r)["can_apply"]).toBe(false);
-    expect(String(sc(r)["reason"] ?? "")).toBe("変わる所がありません");
+    expect(draftOf(r)["changes"]).toEqual([]);
+    expect(draftOf(r)["can_apply"]).toBe(false);
+    expect(String(draftOf(r)["reason"] ?? "")).toBe("変わる所がありません");
   });
 
   it("K1526-API-042 合言葉と読んだ期限を添えて押すと updateTicket だけを呼び、期限が変わる（書いたのは押した人）", async () => {
@@ -70,12 +71,12 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     const r = await run(
       tool("update_ticket"),
       w.boss,
-      { ...input, draft_token: token, expected_due_on: nextDay(3) },
+      { ...input, direct: true, draft_token: token, expected_due_on: nextDay(3) },
       seen,
     );
     expect(r.isError ?? false).toBe(false);
     expect(seen).toEqual(["updateTicket"]);
-    expect(sc(r)["state"]).toBe("done");
+    expect(sc(r)["draft"]).toBeUndefined();
     const row = (
       await fx().admin.query<{ d: string; by: string }>(
         "select due_on::text as d, updated_by as by from tickets where id = $1",
@@ -93,7 +94,12 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     const input = { ticket_id: t.id, due_on: nextDay(7), due_reason: "先方の都合" };
     const token = tokenOf(await run(tool("update_ticket"), w.boss, input));
     await setDue(t.id, nextDay(5));
-    const r = await run(tool("update_ticket"), w.boss, { ...input, draft_token: token, expected_due_on: nextDay(3) });
+    const r = await run(tool("update_ticket"), w.boss, {
+      ...input,
+      direct: true,
+      draft_token: token,
+      expected_due_on: nextDay(3),
+    });
     expect(r.isError).toBe(true);
     expect(errOf(r)).toMatchObject({ status: 409, code: "E-DUE-008" });
     const due = (await fx().admin.query<{ d: string }>("select due_on::text as d from tickets where id = $1", [t.id]))
@@ -101,13 +107,14 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     expect(due).toBe(nextDay(5));
   });
 
-  it("K1526-API-044 担当（assignee_member_id）と知らない欄は道具の形で断る（担当は渡す道具で）", async () => {
+  it("K1526-API-044 入力の形：担当（assignee_member_id）の欄は無い（担当は渡す道具で）・知らない欄を受けない・ticket_id が要る", async () => {
     await ready();
     const t = tool("update_ticket");
-    const id = "11111111-1111-4111-8111-111111111111";
-    expect(t.input.safeParse({ ticket_id: id, assignee_member_id: id }).success).toBe(false);
-    expect(t.input.safeParse({ ticket_id: id, color: "red" }).success).toBe(false);
-    expect(t.input.safeParse({ ticket_id: id, title: "題名" }).success).toBe(true);
+    expect(t.inputSchema.properties["assignee_member_id"]).toBeUndefined();
+    expect(t.inputSchema.properties["title"]?.type).toBe("string");
+    expect(t.inputSchema.properties["due_on"]?.type).toBe("string");
+    expect(t.inputSchema.additionalProperties).toBe(false);
+    expect(t.inputSchema.required).toEqual(["ticket_id"]);
   });
 
   it("K1526-API-045 見るだけの人：下書きは押せない（理由つき）・押しても 403 で変わらない", async () => {
@@ -118,10 +125,11 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     await setDue(t.id, nextDay(3));
     const input = { ticket_id: t.id, due_on: nextDay(7), due_reason: "理由" };
     const d = await run(tool("update_ticket"), v, input);
-    expect(sc(d)["can_apply"]).toBe(false);
-    expect(String(sc(d)["reason"] ?? "")).toBe("このチケットを直す権限がありません");
+    expect(draftOf(d)["can_apply"]).toBe(false);
+    expect(String(draftOf(d)["reason"] ?? "")).toBe("このチケットを直す権限がありません");
     const r = await run(tool("update_ticket"), v, {
       ...input,
+      direct: true,
       draft_token: tokenOf(d) || "22222222-2222-4222-8222-222222222222",
     });
     expect(r.isError).toBe(true);
@@ -146,11 +154,11 @@ describe("K-1526 update_ticket_body", () => {
     const version = Number((before["body"] as Json)["version"]);
     const input = { ticket_id: t.id, version, doc: DOC("Claude が書いた本文") };
     const d = await run(tool("update_ticket_body"), w.boss, input);
-    expect(sc(d)["state"]).toBe("draft");
+    expect(sc(d)["draft"]).toBeDefined();
     const mid = sc(await run(tool("get_ticket"), w.boss, { ticket_id: t.id }))["data"] as Json;
     expect((mid["body"] as Json)["version"]).toBe(version);
-    const r = await run(tool("update_ticket_body"), w.boss, { ...input, draft_token: tokenOf(d) });
-    expect(sc(r)["state"]).toBe("done");
+    const r = await run(tool("update_ticket_body"), w.boss, { ...input, direct: true, draft_token: tokenOf(d) });
+    expect(sc(r)["draft"]).toBeUndefined();
     const after = sc(await run(tool("get_ticket"), w.boss, { ticket_id: t.id }))["data"] as Json;
     expect((after["body"] as Json)["version"]).toBe(version + 1);
     expect(String((after["body"] as Json)["text"])).toContain("Claude が書いた本文");
@@ -186,11 +194,11 @@ describe("K-1526 complete_ticket", () => {
     const w = await world(fx(), "K1526-060");
     const t = await mkTicket(fx(), w, { title: "完了にするチケット" });
     const d = await run(tool("complete_ticket"), w.boss, { ticket_id: t.id });
-    expect(sc(d)["state"]).toBe("draft");
-    expect(sc(d)["can_apply"]).toBe(true);
+    expect(sc(d)["draft"]).toBeDefined();
+    expect(draftOf(d)["can_apply"]).toBe(true);
     expect((await rowOf(t.id))?.["completed_at"]).toBeNull();
-    const r = await run(tool("complete_ticket"), w.boss, { ticket_id: t.id, draft_token: tokenOf(d) });
-    expect(sc(r)["state"]).toBe("done");
+    const r = await run(tool("complete_ticket"), w.boss, { ticket_id: t.id, direct: true, draft_token: tokenOf(d) });
+    expect(sc(r)["draft"]).toBeUndefined();
     expect((await rowOf(t.id))?.["completed_at"]).not.toBeNull();
   });
 
@@ -201,8 +209,8 @@ describe("K-1526 complete_ticket", () => {
     await run(tool("complete_ticket"), w.boss, { ticket_id: t.id, direct: true });
     const doneAt = (await rowOf(t.id))?.["completed_at"];
     const d = await run(tool("complete_ticket"), w.boss, { ticket_id: t.id });
-    expect(sc(d)["can_apply"]).toBe(false);
-    expect(String(sc(d)["reason"] ?? "")).toBe("このチケットは完了にできません");
+    expect(draftOf(d)["can_apply"]).toBe(false);
+    expect(String(draftOf(d)["reason"] ?? "")).toBe("このチケットは完了にできません");
     const direct = await fx().req("POST", `/tickets/${t.id}/complete`, {
       body: { conditions_confirmed: true },
       headers: w.boss.auth,
@@ -225,8 +233,8 @@ describe("K-1526 delete_ticket（戻せない・いつも押して消す）", ()
     const seen: string[] = [];
     const d = await run(tool("delete_ticket"), w.boss, { ticket_id: parent.id, children: "cascade" }, seen);
     expect(seen).toEqual(["previewTicketDelete"]);
-    expect(sc(d)["state"]).toBe("draft");
-    const impact = sc(d)["impact"] as Json;
+    expect(sc(d)["draft"]).toBeDefined();
+    const impact = draftOf(d)["impact"] as Json;
     expect(impact["children"]).toBe(2);
     expect(typeof impact["restorable_until"]).toBe("string");
     expect((await rowOf(parent.id))?.["deleted_at"]).toBeNull();
@@ -242,23 +250,24 @@ describe("K-1526 delete_ticket（戻せない・いつも押して消す）", ()
     const r = await run(
       tool("delete_ticket"),
       w.boss,
-      { ticket_id: parent.id, children: "cascade", draft_token: tokenOf(d) },
+      { ticket_id: parent.id, children: "cascade", direct: true, draft_token: tokenOf(d) },
       seen,
     );
     expect(seen).toEqual(["deleteTicket"]);
-    expect(sc(r)["state"]).toBe("done");
+    expect(sc(r)["draft"]).toBeUndefined();
     expect(typeof (sc(r)["data"] as Json)["restorable_until"]).toBe("string");
     expect((await rowOf(parent.id))?.["deleted_at"]).not.toBeNull();
     expect((await rowOf(child.id))?.["deleted_at"]).not.toBeNull();
   });
 
-  it("K1526-API-072 direct は受けない・children の知らない値は断る（消すのはいつもカードで押す）", async () => {
+  it("K1526-API-072 入力の形：direct（押す・「そのまま消して」の時だけ）と draft_token・children は move・cascade・detach だけ", async () => {
     await ready();
     const t = tool("delete_ticket");
-    const id = "11111111-1111-4111-8111-111111111111";
-    expect(t.input.safeParse({ ticket_id: id, direct: true }).success).toBe(false);
-    expect(t.input.safeParse({ ticket_id: id, children: "all" }).success).toBe(false);
-    expect(t.input.safeParse({ ticket_id: id, children: "detach" }).success).toBe(true);
+    expect(t.inputSchema.properties["direct"]?.type).toBe("boolean");
+    expect(t.inputSchema.properties["children"]?.enum).toEqual(["move", "cascade", "detach"]);
+    expect(t.inputSchema.properties["draft_token"]?.type).toBe("string");
+    expect(t.inputSchema.additionalProperties).toBe(false);
+    expect(t.inputSchema.required).toEqual(["ticket_id"]);
   });
 
   it("K1526-API-073 作っていない見るだけの人は下書きの所で口の 403 をそのまま返し、何も消えない", async () => {
@@ -280,6 +289,7 @@ describe("K-1526 restore_ticket", () => {
     const t = await mkTicket(fx(), w, { title: "戻すチケット" });
     await run(tool("delete_ticket"), w.boss, {
       ticket_id: t.id,
+      direct: true,
       draft_token: tokenOf(await run(tool("delete_ticket"), w.boss, { ticket_id: t.id })),
     });
     const r = await run(tool("restore_ticket"), w.boss, { ticket_id: t.id });
@@ -344,7 +354,7 @@ describe("K-1526 つながり", () => {
     expect(sc(await run(tool("list_ticket_links"), w.boss, { ticket_id: a.id }))["data"]).toEqual([]);
   });
 
-  it("K1526-API-093 見えないチケットへはつなげない（404・つながりは増えない）・種類の知らない値は形で断る", async () => {
+  it("K1526-API-093 見えないチケットへはつなげない（404・つながりは増えない）・種類は related と derived_from だけ", async () => {
     await ready();
     const w = await world(fx(), "K1526-093");
     const secret = await hiddenScope(w);
@@ -364,15 +374,12 @@ describe("K-1526 つながり", () => {
       )
     ).rows[0]!.n;
     expect(n).toBe(0);
-    expect(
-      tool("create_ticket_link").input.safeParse({ ticket_id: a.id, other_ticket_id: hidden.id, kind: "child" })
-        .success,
-    ).toBe(false);
+    expect(tool("create_ticket_link").inputSchema.properties["kind"]?.enum).toEqual(["related", "derived_from"]);
   });
 });
 
 describe("K-1526 共通の断り", () => {
-  it("K1526-API-100 口の上限（429）は status・code と待つ秒をそのまま返す", async () => {
+  it("K1526-API-100 口の上限（429）は status と code をそのまま返す", async () => {
     await ready();
     const w = await world(fx(), "K1526-100");
     fx().limits["listTickets"] = 1;
@@ -380,8 +387,7 @@ describe("K-1526 共通の断り", () => {
       await run(tool("list_tickets"), w.boss, {});
       const r = await run(tool("list_tickets"), w.boss, {});
       expect(r.isError).toBe(true);
-      expect(errOf(r)["status"]).toBe(429);
-      expect(typeof errOf(r)["retry_after_sec"]).toBe("number");
+      expect(errOf(r)).toMatchObject({ status: 429, code: "RATE_LIMITED" });
     } finally {
       delete fx().limits["listTickets"];
     }

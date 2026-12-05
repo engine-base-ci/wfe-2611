@@ -4,14 +4,14 @@
 //   「そのまま作って」と言われた時だけ直接）・mcp-tools.md の M1 の表（answer=ce184b1a0f0d）。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 試験が決める道具の形（apps/api/src/mcp/tools/tickets.ts が `export const tools` で 13 個を並べる・型は K-1516 の apps/api/src/mcp/types.ts）:
-//   { name, title, description, input（zod の形・strict）, readOnly, destructive, group（D-191.7 の 12 のまとまりの名前そのまま）,
-//     card（"ui://kaname/list"｜"ui://kaname/one"｜"ui://kaname/confirm"｜null）, ops（呼ぶ口の operationId・主の口が先頭・まとめた口が後）,
-//     run(ctx, input) → CallToolResult { isError, structuredContent, content, _meta? } }
-//   ctx.call(operationId, { params?, query?, body?, headers? }) → { status, body } は K-1516 が作る「API を中で呼ぶ形」。この試験は同じ形を
-//   本物の口（createApp と契約の op・fixture の req）で作って渡す（OAuth・プランの判定・「本人（Claude から）」の印は K-1516 の試験が受ける）
-//   答えの形：読む・押した後 { data, meta }（口の答えのまま）／下書き { state: "draft", draft, changes?, impact?, can_apply, reason? }＋_meta["kaname/draft_token"]
-//     ／押した後 { state: "done", data }／断り isError true・{ error: { status, code, message? , retry_after_sec? } }（口の答えの status・code のまま）
+// 試験が決める道具の形（apps/api/src/mcp/tools/tickets.ts が `export const tools: readonly McpTool[]` で 13 個を並べる・型は K-1516 の apps/api/src/mcp/types.ts）:
+//   McpTool { name, title, description, operationIds（主の口が先頭・まとめた口が後）, readOnly, destructive, group（TOGGLE_GROUPS の鍵 view・create・update）,
+//     card（CARD_NAMES の list・ticket・confirm か null）, inputSchema（JSON Schema・additionalProperties false）, run(input, api, ctx) → ToolResult }
+//   api(operationId, { params?, query?, body?, headers? }) → { status, body } は K-1516 の callApi（headers は冪等の鍵だけ・この葉が K-1516 に足しを頼んだ欄）。
+//   この試験は同じ形を本物の口（createApp と契約の op・fixture の req）で作って渡す（OAuth・入力の形の確かめ・プランの判定・記録は K-1516 の試験が受ける）
+//   答えの形：読む・押した後は K-1516 の toResult のまま（2xx は口の体＝{ data, meta }・下書きの欄 draft は無い）
+//     ／下書き structuredContent { draft: { tool, input, changes?, impact?, can_apply, reason?, draft_token } }（K-1531 の渡すの確かめと同じ形の上に足す）
+//     ／押す＝同じ道具を draft.input と direct: true と draft_token（冪等の鍵）で呼ぶ／断り isError true・structuredContent { status, code }（toResult のまま）
 //
 // 道具のファイル・口の hooks は、試験の本体（it の中）の ready() で 1 回だけ読む（answer=8f745003d023）。
 // 土台は ./k1526.kit.ts（800 行の上限で書く道具の行 040〜101 は k1526-tools-tickets-write.test.ts に分けた・行 ID と中身は同じ）。
@@ -25,6 +25,7 @@ import {
   UUID,
   countTitle,
   createInput,
+  draftOf,
   errOf,
   fx,
   hiddenScope,
@@ -56,10 +57,10 @@ describe("K-1526 道具の形と並び", () => {
         destructive: t.destructive,
         group: t.group,
         card: t.card,
-        ops: [...t.ops],
+        operationIds: [...t.operationIds],
       }).toEqual({
         ...want,
-        ops: [...want.ops],
+        operationIds: [...want.operationIds],
       });
     }
   });
@@ -72,7 +73,7 @@ describe("K-1526 道具の形と並び", () => {
       expect(t.name).toMatch(/^[a-z][a-z0-9_]*$/);
       expect(t.title.trim().length).toBeGreaterThan(0);
       expect(t.description.trim().length).toBeGreaterThan(0);
-      for (const op of t.ops) expect(ENDPOINTS.some((e) => e.operationId === op)).toBe(true);
+      for (const op of t.operationIds) expect(ENDPOINTS.some((e) => e.operationId === op)).toBe(true);
     }
   });
 
@@ -93,7 +94,7 @@ describe("K-1526 道具の形と並び", () => {
       }
     }
     const missing = tools()
-      .filter((t) => !have.has(t.ops[0]!))
+      .filter((t) => !have.has(t.operationIds[0]!))
       .map((t) => t.name);
     expect(missing).toEqual(["list_ticket_references", "add_ticket_attachment"]);
   });
@@ -153,12 +154,18 @@ describe("K-1526 list_tickets", () => {
     expect((sc(r)["data"] as Json[]).map((x) => x["id"])).toContain(t.id);
   });
 
-  it("K1526-API-014 形の外（limit 0・101・view の知らない値・知らない欄）は道具の形で断る", async () => {
+  it("K1526-API-014 入力の形：知らない欄を受けない・view は mine と all・limit は整数・limit 0 は口の 422 をそのまま返す", async () => {
     await ready();
     const t = tool("list_tickets");
-    for (const bad of [{ limit: 0 }, { limit: 101 }, { view: "everyone" }, { foo: "bar" }])
-      expect(t.input.safeParse(bad).success).toBe(false);
-    expect(t.input.safeParse({}).success).toBe(true);
+    expect(t.inputSchema.additionalProperties).toBe(false);
+    expect(t.inputSchema.required ?? []).toEqual([]);
+    expect(t.inputSchema.properties["view"]?.enum).toEqual(["mine", "all"]);
+    expect(t.inputSchema.properties["limit"]?.type).toBe("integer");
+    expect(t.inputSchema.properties["foo"]).toBeUndefined();
+    const w = await world(fx(), "K1526-014");
+    const r = await run(t, w.boss, { limit: 0 });
+    expect(r.isError).toBe(true);
+    expect(errOf(r)).toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
   });
 
   it("K1526-API-015 0 件は断りでなく空の並び", async () => {
@@ -207,15 +214,18 @@ describe("K-1526 get_ticket", () => {
     expect(JSON.stringify(results[0]!.content)).toBe(JSON.stringify(results[1]!.content));
   });
 
-  it("K1526-API-022 id の形：uuid でなければ断り・全角の uuid と前後の空白は正規化して読める", async () => {
+  it("K1526-API-022 id が要る・uuid でない id は口の断りの status と code をそのまま返す", async () => {
     await ready();
     const w = await world(fx(), "K1526-022");
-    const t = await mkTicket(fx(), w, { title: "全角の id" });
     const g = tool("get_ticket");
-    expect(g.input.safeParse({ ticket_id: "EG-119" }).success).toBe(false);
-    expect(g.input.safeParse({}).success).toBe(false);
-    const r = await run(g, w.boss, { ticket_id: ` ${toWide(t.id)} ` });
-    expect(((sc(r)["data"] as Json)["ticket"] as Json)["id"]).toBe(t.id);
+    expect(g.inputSchema.required).toEqual(["ticket_id"]);
+    expect(g.inputSchema.additionalProperties).toBe(false);
+    const direct = await fx().req("GET", "/tickets/EG-119", { headers: w.boss.auth });
+    const api = (await direct.json()) as Json;
+    expect(direct.status).toBeGreaterThanOrEqual(400);
+    const r = await run(g, w.boss, { ticket_id: "EG-119" });
+    expect(r.isError).toBe(true);
+    expect(errOf(r)).toMatchObject({ status: direct.status, code: api["code"] });
   });
 });
 
@@ -229,9 +239,10 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     expect(r.isError ?? false).toBe(false);
     expect(seen).toEqual([]);
     expect(await countTitle(w.tenantId, "下書きのチケット")).toBe(0);
-    expect(sc(r)["state"]).toBe("draft");
-    expect(sc(r)["draft"]).toEqual(input);
-    expect(sc(r)["can_apply"]).toBe(true);
+    expect(sc(r)["draft"]).toBeDefined();
+    expect(draftOf(r)["tool"]).toBe("create_ticket");
+    expect(draftOf(r)["input"]).toEqual(input);
+    expect(draftOf(r)["can_apply"]).toBe(true);
     expect(tokenOf(r)).toMatch(UUID);
   });
 
@@ -240,9 +251,9 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     const w = await world(fx(), "K1526-031");
     const input = createInput(w, "押して作るチケット");
     const token = tokenOf(await run(tool("create_ticket"), w.boss, input));
-    const r = await run(tool("create_ticket"), w.boss, { ...input, draft_token: token });
+    const r = await run(tool("create_ticket"), w.boss, { ...input, direct: true, draft_token: token });
     expect(r.isError ?? false).toBe(false);
-    expect(sc(r)["state"]).toBe("done");
+    expect(sc(r)["draft"]).toBeUndefined();
     const made = sc(r)["data"] as Json;
     expect(made["title"]).toBe("押して作るチケット");
     const row = await rowOf(String(made["id"]));
@@ -256,8 +267,8 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     const input = createInput(w, "二度押しのチケット");
     const token = tokenOf(await run(tool("create_ticket"), w.boss, input));
     const [a, b] = await Promise.all([
-      run(tool("create_ticket"), w.boss, { ...input, draft_token: token }),
-      run(tool("create_ticket"), w.boss, { ...input, draft_token: token }),
+      run(tool("create_ticket"), w.boss, { ...input, direct: true, draft_token: token }),
+      run(tool("create_ticket"), w.boss, { ...input, direct: true, draft_token: token }),
     ]);
     expect((sc(a)["data"] as Json)["id"]).toBe((sc(b)["data"] as Json)["id"]);
     expect(await countTitle(w.tenantId, "二度押しのチケット")).toBe(1);
@@ -268,8 +279,13 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     const w = await world(fx(), "K1526-033");
     const input = createInput(w, "中身を変えるチケット");
     const token = tokenOf(await run(tool("create_ticket"), w.boss, input));
-    await run(tool("create_ticket"), w.boss, { ...input, draft_token: token });
-    const r = await run(tool("create_ticket"), w.boss, { ...input, title: "変えた題名", draft_token: token });
+    await run(tool("create_ticket"), w.boss, { ...input, direct: true, draft_token: token });
+    const r = await run(tool("create_ticket"), w.boss, {
+      ...input,
+      title: "変えた題名",
+      direct: true,
+      draft_token: token,
+    });
     expect(r.isError).toBe(true);
     expect(errOf(r)["status"]).toBe(409);
     expect(errOf(r)["code"]).toBe("CONFLICT");
@@ -280,8 +296,9 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     await ready();
     const w = await world(fx(), "K1526-034");
     const r = await run(tool("create_ticket"), w.boss, { ...createInput(w, "そのまま作るチケット"), direct: true });
-    expect(sc(r)["state"]).toBe("done");
-    expect(r._meta?.["kaname/draft_token"]).toBeUndefined();
+    expect(sc(r)["draft"]).toBeUndefined();
+    expect(sc(r)["draft"]).toBeUndefined();
+    expect((sc(r)["data"] as Json)["title"]).toBe("そのまま作るチケット");
     expect(await countTitle(w.tenantId, "そのまま作るチケット")).toBe(1);
   });
 
@@ -291,27 +308,44 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     const v = await viewer(w);
     const input = { ...createInput(w, "見るだけの人のチケット"), assignee_member_id: v.id };
     const token = tokenOf(await run(tool("create_ticket"), v, input));
-    const r = await run(tool("create_ticket"), v, { ...input, draft_token: token });
+    const r = await run(tool("create_ticket"), v, { ...input, direct: true, draft_token: token });
     expect(r.isError).toBe(true);
     expect(errOf(r)["status"]).toBe(403);
     expect(await countTitle(w.tenantId, "見るだけの人のチケット")).toBe(0);
   });
 
-  it("K1526-API-036 形の外（題名なし・空白だけ・期限の形・知らない欄・direct と合言葉の両方）は道具の形で断る", async () => {
+  it("K1526-API-036 入力の形と中身：要る欄・知らない欄・空白だけの題名と期限の形は口の 422・direct の無い合言葉・uuid でない合言葉は道具の 422（どれも作らない）", async () => {
     await ready();
     const w = await world(fx(), "K1526-036");
     const t = tool("create_ticket");
+    expect([...(t.inputSchema.required ?? [])].sort()).toEqual(
+      ["assignee_member_id", "due_on", "kind_id", "scope_id", "title"].sort(),
+    );
+    expect(t.inputSchema.additionalProperties).toBe(false);
+    expect(t.inputSchema.properties["assignee_name"]).toBeUndefined();
+    expect(t.inputSchema.properties["direct"]?.type).toBe("boolean");
+    expect(t.inputSchema.properties["draft_token"]?.type).toBe("string");
     const base = createInput(w, "形を見るチケット");
-    const noTitle = Object.fromEntries(Object.entries(base).filter(([k]) => k !== "title"));
     for (const bad of [
-      noTitle,
-      { ...base, title: "　 " },
-      { ...base, due_on: "2026/12/10" },
-      { ...base, assignee_name: "佐藤" },
-      { ...base, direct: true, draft_token: "11111111-1111-4111-8111-111111111111" },
-      { ...base, draft_token: "合言葉" },
-    ])
-      expect(t.input.safeParse(bad).success).toBe(false);
+      { ...base, title: "　 ", direct: true },
+      { ...base, due_on: "2026/12/10", direct: true },
+    ]) {
+      const r = await run(t, w.boss, bad);
+      expect(r.isError).toBe(true);
+      expect(errOf(r)).toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
+    }
+    for (const bad of [
+      { ...base, draft_token: "11111111-1111-4111-8111-111111111111" },
+      { ...base, direct: true, draft_token: "合言葉" },
+    ]) {
+      const seen: string[] = [];
+      const r = await run(t, w.boss, bad, seen);
+      expect(r.isError).toBe(true);
+      expect(errOf(r)).toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
+      expect(seen).toEqual([]);
+    }
+    expect(await countTitle(w.tenantId, "形を見るチケット")).toBe(0);
+    expect(await countTitle(w.tenantId, "　 ")).toBe(0);
   });
 
   it("K1526-API-037 押した所で DB が落ちると 503 で何も残らず、同じ合言葉で押し直すと 1 本できる", async () => {
@@ -321,13 +355,13 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     const token = tokenOf(await run(tool("create_ticket"), w.boss, input));
     let failed: Result | undefined;
     await failInsert(fx(), "tickets", w.tenantId, async () => {
-      failed = await run(tool("create_ticket"), w.boss, { ...input, draft_token: token });
+      failed = await run(tool("create_ticket"), w.boss, { ...input, direct: true, draft_token: token });
     });
     expect(failed?.isError).toBe(true);
     expect(errOf(failed!)["status"]).toBe(503);
     expect(await countTitle(w.tenantId, "落ちてから作るチケット")).toBe(0);
-    const again = await run(tool("create_ticket"), w.boss, { ...input, draft_token: token });
-    expect(sc(again)["state"]).toBe("done");
+    const again = await run(tool("create_ticket"), w.boss, { ...input, direct: true, draft_token: token });
+    expect(sc(again)["draft"]).toBeUndefined();
     expect(await countTitle(w.tenantId, "落ちてから作るチケット")).toBe(1);
   });
 });
