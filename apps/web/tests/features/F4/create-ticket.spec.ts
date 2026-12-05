@@ -49,6 +49,8 @@ row(R["K60-UI-000"], async (page) => {
   //   ひな形の注（.k-f4d-tplnote・ひな形を消す・K-442）とつながり（.k-f4d-links・K-580）も本文の箱の外へ出た
   //   頭の［下書き N］（data-part="drafts-open"）は K-1472 が受け持つ（K1472-UI-001〜003）。件数が出てから集める（読み込み中は「下書き」）
   await expect(page.locator("[data-part='drafts-open']")).toHaveText(/^下書き \d+$/);
+  //   本文の欄（textbox「本文」）は遅く読む（DocEditor・next/dynamic）。欄ができるまで本文の部品の箱は aria-busy。印が外れてから集める
+  await expect(page.locator("section.k-f4d-box .k-f4d-ed2:not([aria-busy='true'])")).toHaveCount(1);
   for (const sel of [
     "[data-part='drafts-open']",
     ".k-create-how",
