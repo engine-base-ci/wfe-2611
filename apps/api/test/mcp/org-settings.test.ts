@@ -119,10 +119,17 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect(props("list_scopes")).toEqual(["cursor", "layer_id", "limit"]);
     expect(props("list_layers")).toEqual(["cursor", "limit"]);
     expect(props("list_guest_groups")).toEqual(["cursor", "limit", "scope_id"]);
-    for (const n of ["invite_members", "send_invitations"]) {
-      expect(props(n), n).toEqual(["emails", "guest_group_id", "message", "role_key", "scope_id"]);
-      expect(req(n), n).toEqual(["emails", "role_key"]);
-    }
+    expect(props("invite_members")).toEqual(["emails", "guest_group_id", "message", "role_key", "scope_id"]);
+    expect(req("invite_members")).toEqual(["emails", "role_key"]);
+    expect(props("send_invitations")).toEqual([
+      "emails",
+      "guest_group_id",
+      "message",
+      "request_id",
+      "role_key",
+      "scope_id",
+    ]);
+    expect(req("send_invitations")).toEqual(["emails", "request_id", "role_key"]);
     expect(props("create_invitation_link")).toEqual(["role_key", "scope_id"]);
     for (const n of ["resend_invitation", "revoke_invitation", "get_member", "delete_guest_group"])
       expect([props(n), req(n)], n).toEqual([["id"], ["id"]]);
@@ -452,7 +459,12 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
       update_guest_group: { id: gid, name: "閉" },
       delete_guest_group: { id: gid },
       invite_members: { emails: ["closed-k1538@engine-base.example"], role_key: "member", scope_id: w.eg },
-      send_invitations: { emails: ["closed-k1538@engine-base.example"], role_key: "member", scope_id: w.eg },
+      send_invitations: {
+        emails: ["closed-k1538@engine-base.example"],
+        role_key: "member",
+        scope_id: w.eg,
+        request_id: "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f",
+      },
       create_invitation_link: { scope_id: w.eg, role_key: "member" },
       resend_invitation: { id: "00000000-0000-4000-8000-0000000000dd" },
       revoke_invitation: { id: "00000000-0000-4000-8000-0000000000dd" },

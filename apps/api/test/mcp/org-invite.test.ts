@@ -2,8 +2,9 @@
 //   行 ID（K1538-API-040〜059）は 11_tickets/K-1538.md の表と 1 対 1。土台は tools.harness.ts（org-settings.test.ts の頭を見る）。
 //   決め：Claude から招くのは許す・確かめのカードで本人が押して送る・管理者として招くのは断って Kaname で開く（D-191.13・answer=ce184b1a0f0d）。
 //     invite_members（Claude が呼ぶ・読むだけ）は下書きだけを返し、招待の行もメールも作らない（口は listScopes・listGuestGroups で名前を引くだけ）。
-//     send_invitations（visibility app＝確かめのカードのボタンだけが呼ぶ）が口 POST /invitations を 1 回呼ぶ。「そのまま送って」の直の道は無い。
+//     send_invitations（visibility app＝確かめのカードのボタンだけが呼ぶ）が口 POST /invitations を 1 回呼ぶ。下書きの request_id を idempotency-key に渡す（二度押しは 1 回）。「そのまま送って」の直の道は無い。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { World } from "../features/F10/admin.harness.js";
 import { setupMcpTools, WEB, type ToolReply } from "./tools.harness.js";
@@ -27,6 +28,8 @@ const live = (email: string) =>
 const mailsTo = (to: string) => h.mails.filter((m) => m.to === to).length;
 const addr = (k: string) => `${k}-${Math.random().toString(36).slice(2, 8)}@engine-base.example`;
 const ask = (w: World, emails: string[], o: J = {}): J => ({ emails, role_key: "member", scope_id: w.eg, ...o });
+/** 送る道具の引数（カードが下書きから作る形・request_id は下書きごとに 1 つ） */
+const sendArgs = (w: World, emails: string[], o: J = {}): J => ({ ...ask(w, emails, o), request_id: randomUUID() });
 /** 下書きの答えの draft をそのまま送る形に（カードがする事） */
 const fromDraft = (t: ToolReply): J => {
   const x = d(t)["draft"] as J;
@@ -36,6 +39,7 @@ const fromDraft = (t: ToolReply): J => {
     ...(x["scope"] ? { scope_id: (x["scope"] as J)["id"] } : {}),
     ...(x["guest_group"] ? { guest_group_id: (x["guest_group"] as J)["id"] } : {}),
     ...(x["message"] ? { message: x["message"] } : {}),
+    request_id: x["request_id"],
   };
 };
 /** 管理者が口に直に送って招待を 1 つ作る（resend・revoke の前提） */
@@ -46,7 +50,7 @@ const invited = async (w: World, email: string): Promise<string> => {
 };
 
 describe("K-1538 MCP の道具（M13）：招く", () => {
-  it("K1538-API-040 invite_members（Claude から）→ 下書きだけ：{ sent false, draft { emails・role_key・scope { id, name 営業 }・guest_group null・message } }・招待の行もメールも 0・mcp.tool_call も口の証跡も増えない", async () => {
+  it("K1538-API-040 invite_members（Claude から）→ 下書きだけ：{ sent false, draft { emails・role_key・scope { id, name 営業 }・guest_group null・message・request_id（uuid・下書きごとに別）} }・招待の行もメールも 0・mcp.tool_call も口の証跡も増えない", async () => {
     await h.ready();
     const w = await h.world();
     const to = [addr("a"), addr("b")];
@@ -62,8 +66,11 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
         scope: { id: w.eg, name: "営業" },
         guest_group: null,
         message: "よろしくお願いします",
+        request_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
       },
     });
+    const again = await h.tool(w.admin, "invite_members", ask(w, to));
+    expect((d(again)["draft"] as J)["request_id"]).not.toBe((d(t)["draft"] as J)["request_id"]);
     expect([await invites(w), h.mails.length]).toEqual([i0, m0]);
     expect(await h.num("select count(*) as n from audit_events where tenant_id = $1", [w.tenantId])).toBe(a0);
   });
@@ -84,14 +91,22 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     for (const a of to) expect(mailsTo(a), a).toBe(1);
   });
 
-  it("K1538-API-042 揺れ：同じ宛てを 2 回送る（カードの二度押し）→ 口と同じ：生きている招待は 1 つ（前のは取り消し）・答えは 2 回とも 201", async () => {
+  it("K1538-API-042 揺れ：同じ下書き（同じ request_id）を 2 回送る（カードの二度押し・同時も）→ 2 回とも同じ招待の id・メールは 1 通・招待は 1 つ／別の下書きで同じ宛ては口と同じ（前のを取り消して新しく・生きているのは 1 つ）", async () => {
     await h.ready();
     const w = await h.world();
     const to = addr("e");
     const args = fromDraft(await h.tool(w.admin, "invite_members", ask(w, [to])));
-    const a = await h.tool(w.admin, "send_invitations", args);
-    const b = await h.tool(w.admin, "send_invitations", args);
-    expect([a.isError, b.isError]).toEqual([false, false]);
+    const [a, b] = await Promise.all([
+      h.tool(w.admin, "send_invitations", args),
+      h.tool(w.admin, "send_invitations", args),
+    ]);
+    const c = await h.tool(w.admin, "send_invitations", args);
+    const ids = [a, b, c].map((t) => (d(t)["invitations"] as J[] | undefined)?.[0]?.["id"]);
+    expect(new Set(ids).size, JSON.stringify([a, b, c].map((t) => t.text))).toBe(1);
+    expect(mailsTo(to)).toBe(1);
+    expect(await h.num("select count(*) as n from invitations where email = $1", [to])).toBe(1);
+    const other = fromDraft(await h.tool(w.admin, "invite_members", ask(w, [to])));
+    expect((await h.tool(w.admin, "send_invitations", other)).isError).toBe(false);
     expect(await live(to)).toBe(1);
   });
 
@@ -110,7 +125,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     const w = await h.world();
     const to = addr("g");
     for (const n of ["invite_members", "send_invitations"]) {
-      const t = await h.tool(w.admin, n, ask(w, [to], { role_key: "admin" }));
+      const t = await h.tool(w.admin, n, sendArgs(w, [to], { role_key: "admin" }));
       expect(t.isError, n).toBe(true);
       expect(t.text, n).toContain(ADMIN_NO);
       expect(t.text, n).toContain(OPEN);
@@ -155,7 +170,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
       ask(w, many),
       ask(w, [addr("i")], { guest_group_id: "00000000-0000-4000-8000-0000000000dd" }),
     ]) {
-      const t = await h.tool(w.admin, "send_invitations", body);
+      const t = await h.tool(w.admin, "send_invitations", { ...body, request_id: randomUUID() });
       const api = await h.api(w.admin, "POST", "/invitations", body);
       expect(api.status).toBe(422);
       expect(t.isError).toBe(true);
@@ -167,7 +182,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
   it("K1538-API-047 対象の状態：送った時に口が断る（もう入っている人 409 E-INV-010・下書きの後にグループを消した 404 E-INV-011）→ isError・{ status, code }・本文・メール 0", async () => {
     await h.ready();
     const w = await h.world();
-    const r1 = await h.tool(w.admin, "send_invitations", ask(w, [w.member.email]));
+    const r1 = await h.tool(w.admin, "send_invitations", sendArgs(w, [w.member.email]));
     expect(d(r1)).toEqual({ status: 409, code: "E-INV-010" });
     expect(r1.text).toContain("もうこのワークスペースに入っています");
     expect(mailsTo(w.member.email)).toBe(0);
@@ -185,7 +200,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     const w = await h.world();
     const to = addr("k");
     for (const p of [w.mgr, w.member, w.viewer]) {
-      const t = await h.tool(p, "send_invitations", ask(w, [to]));
+      const t = await h.tool(p, "send_invitations", sendArgs(w, [to]));
       expect(d(t), p.name).toEqual({ status: 403, code: "FORBIDDEN" });
       expect(t.text, p.name).toBe("この操作をする権限がありません");
     }
@@ -228,7 +243,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     const ng = addr("o");
     h.failMailTo.add(ng);
     try {
-      const t = await h.tool(w.admin, "send_invitations", ask(w, [ok, ng]));
+      const t = await h.tool(w.admin, "send_invitations", sendArgs(w, [ok, ng]));
       expect(t.isError, t.text).toBe(false);
       const list = d(t)["invitations"] as J[];
       expect(list.find((x) => x["email"] === ng)?.["mail"]).toBe("failed");
@@ -333,7 +348,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     const w = await h.world();
     await h.tool(w.admin, "invite_members", ask(w, [addr("u")]));
     expect(await h.mcpAudits(w.tenantId, "invite_members")).toEqual([]);
-    await h.tool(w.admin, "send_invitations", ask(w, [addr("v")]));
+    await h.tool(w.admin, "send_invitations", sendArgs(w, [addr("v")]));
     const id = await invited(w, addr("w"));
     await h.tool(w.admin, "resend_invitation", { id });
     await h.tool(w.admin, "revoke_invitation", { id });

@@ -90,8 +90,9 @@ export function setupMcpTools(o: { toolFiles: readonly string[]; hooks: readonly
       resolve: route["withMcpCall"]!(web) as never,
       contract: { hooks, limits: a.limits },
     });
-    const verifyToken = async (token: string) => {
-      const m = /^mcp-test-([0-9a-f-]{36})-([0-9a-f-]{36})$/.exec(token);
+    // K-1516 の港 McpTokenVerifier＝(headers) → McpPrincipal | null。試験の鍵は「mcp-test-<会社>-<人>」
+    const verifyToken = async (hd: Headers) => {
+      const m = /^Bearer mcp-test-([0-9a-f-]{36})-([0-9a-f-]{36})$/.exec(hd.get("authorization") ?? "");
       if (!m) return null;
       const ctx: TenantContext = { tenantId: m[1]!, userId: m[2]!, role: "member", stepUpAt: null };
       return {
@@ -103,7 +104,8 @@ export function setupMcpTools(o: { toolFiles: readonly string[]; hooks: readonly
     route["registerMcp"]!(built, {
       tools: gate["buildRegistry"]!(modules),
       implemented: gate["implementedBy"]!(hooks, repo),
-      planAllows: async (tenantId: string, group: string) => !closed.has(`${tenantId}:${group}`),
+      planAllows: async (p: { resolved: { ctx: TenantContext } }, group: string) =>
+        !closed.has(`${p.resolved.ctx.tenantId}:${group}`),
       audit: gate["recordAudit"]!(a.f.pool),
       verifyToken,
       loadCard: async () => "<!doctype html><p>カード</p>",
