@@ -6,6 +6,7 @@
 //   口は網の手前で差し替える（tests/k/notion-detail-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { mockList } from "./list-mock";
+import { expectDisabled } from "../_lib/hydrated";
 import { expectPeek, peek } from "./peek-kit";
 import {
   KIND_REQ,
@@ -22,7 +23,6 @@ import {
   ticketPart,
   titleBox,
 } from "./notion-detail-mock";
-import { expectDisabled } from "../_lib/hydrated";
 
 const box = (page: Page) => titleBox(page).getByRole("textbox", { name: "題名", exact: true });
 const note = (page: Page) => page.locator(".k-ntitle-err");
