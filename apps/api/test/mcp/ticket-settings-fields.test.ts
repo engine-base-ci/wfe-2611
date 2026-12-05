@@ -4,7 +4,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import type { Json, Settings, World } from "../F9/settings.harness.js";
+import type { Json, Settings, World } from "../features/F9/settings.harness.js";
 import {
   apiAs,
   call,
@@ -17,7 +17,7 @@ import {
   ok,
   queryOf,
   record,
-  reply,
+  MSG,
   startMcpSettings,
   type Called,
 } from "./mcp-settings.harness.js";
@@ -44,7 +44,7 @@ describe("ひな形の新しい版（list_kind_template_updates・apply_kind_tem
   };
 
   it("K1539-API-018 届いた版を読む：listKindTemplateUpdates を 1 回呼び、口の data をそのまま返す", async () => {
-    const r = record(reply(200, { data: [row], meta: {} }));
+    const r = record(200, { data: [row], meta: {} });
     expect(ok(await call("list_kind_template_updates", {}, r.api))).toEqual([row]);
     expect(r.calls.map((c) => c.op)).toEqual(["listKindTemplateUpdates"]);
     expect(queryOf(r.calls[0]!)).toEqual({});
@@ -55,7 +55,7 @@ describe("ひな形の新しい版（list_kind_template_updates・apply_kind_tem
   });
 
   it("K1539-API-020 版を取り込む：applyKindTemplateUpdate に道の id と体 { choice } だけを渡し、口の data をそのまま返す", async () => {
-    const r = record(reply(200, { data: row, meta: {} }));
+    const r = record(200, { data: row, meta: {} });
     expect(ok(await call("apply_kind_template_update", { id: row.id, choice: "keep" }, r.api))).toEqual(row);
     expect(r.calls).toHaveLength(1);
     expect(r.calls[0]!.op).toBe("applyKindTemplateUpdate");
@@ -64,13 +64,11 @@ describe("ひな形の新しい版（list_kind_template_updates・apply_kind_tem
   });
 
   it("K1539-API-021 もう選んだ版を取り込む：口の 409 E-OPS-025 を isError で返し、文「この版はもう選んであります。別の版を選んでください」", async () => {
-    const r = record(
-      reply(409, {
-        error: "conflict",
-        code: "E-OPS-025",
-        message: "この版はもう選んであります。別の版を選んでください",
-      }),
-    );
+    const r = record(409, {
+      error: "conflict",
+      code: "E-OPS-025",
+      message: "この版はもう選んであります。別の版を選んでください",
+    });
     const text = failed(
       await call("apply_kind_template_update", { id: row.id, choice: "change" }, r.api),
       409,
@@ -301,14 +299,12 @@ describe("項目（list・create・update・delete・reorder）", () => {
 });
 
 describe("失敗・ログイン・操作の揺れ", () => {
-  it("K1539-API-038 種別の行を書く所で DB が落ちる：isError・503 E-PAGE-003・文は正本の字・行は増えない", async () => {
+  it("K1539-API-038 種別の行を書く所で DB が落ちる：isError・503 E-PAGE-003・文は K-1516 の写しの字（E-PAGE-003 つき）・行は増えない", async () => {
     const w = await fresh("落ちる");
     const n0 = (await liveKinds(w)).length;
     const fix = await s.breakWrites("ticket_kinds");
     const r = await call("create_ticket_kind", { name: "落ちる", color_key: "teal" }, apiAs(w.admin)).finally(fix);
-    expect(failed(r, 503, "E-PAGE-003")).toBe(
-      "Kaname の調子が悪くなっています。運営が直しています。あなたの操作や PC の問題ではありません",
-    );
+    expect(failed(r, 503, "E-PAGE-003")).toBe(MSG.down);
     expect((await liveKinds(w)).length).toBe(n0);
   });
 
@@ -316,17 +312,25 @@ describe("失敗・ログイン・操作の揺れ", () => {
     const w = await fresh("ログインなし");
     const n0 = (await liveKinds(w)).length;
     const r = await call("list_ticket_kinds", {}, apiAs(null));
-    failed(r, 401);
+    expect(failed(r, 401)).toBe(MSG.unauthorized);
     expect(r.structuredContent?.["data"]).toBeUndefined();
     failed(await call("create_ticket_kind", { name: "誰か", color_key: "teal" }, apiAs(null)), 401);
     expect((await liveKinds(w)).length).toBe(n0);
   });
 
   it("K1539-API-040 口が 429（上限）：isError・429・道具は自分で呼び直さない（口を呼ぶのは 1 回）", async () => {
-    const r = record(
-      reply(429, { error: "rate_limited", code: "RATE_LIMITED", message: "少し待ってから", retry_after_sec: 30 }),
+    const r = record(429, {
+      error: "rate_limited",
+      code: "RATE_LIMITED",
+      message: "少し待ってから",
+      retry_after_sec: 30,
+    });
+    const text = failed(
+      await call("create_ticket_kind", { name: "上限", color_key: "teal" }, r.api),
+      429,
+      "RATE_LIMITED",
     );
-    failed(await call("create_ticket_kind", { name: "上限", color_key: "teal" }, r.api), 429, "RATE_LIMITED");
+    expect(text).toBe(MSG.busy);
     expect(r.calls).toHaveLength(1);
   });
 

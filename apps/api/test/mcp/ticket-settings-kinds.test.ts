@@ -3,9 +3,10 @@
 //   試験が決める道具の形と ApiCall の渡し方は mcp-settings.harness.ts の頭の書き。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
 import { ENDPOINTS } from "@kaname/contracts";
-import type { Json, Settings, World } from "../F9/settings.harness.js";
+import { COLOR_KEYS } from "../../src/features/F9/settings/kinds.js";
+import { FIELD_TYPES } from "../../src/features/F4/ticket-fields/shape.js";
+import type { Json, Settings, World } from "../features/F9/settings.harness.js";
 import {
   apiAs,
   call,
@@ -14,11 +15,11 @@ import {
   fresh,
   ids,
   liveKinds,
+  MSG,
   NAMES,
   ok,
   queryOf,
   record,
-  reply,
   startMcpSettings,
   tool,
   tools,
@@ -48,9 +49,7 @@ describe("道具の形", () => {
   });
 
   it("K1539-TOOL-002 読むだけ・戻せないの印：読むだけは一覧 3 つ・戻せないは種別を消す・ひな形を取り込む・項目を消すの 3 つ", async () => {
-    const hints = Object.fromEntries(
-      (await tools()).map((t) => [t.name, [t.annotations.readOnlyHint, t.annotations.destructiveHint]]),
-    );
+    const hints = Object.fromEntries((await tools()).map((t) => [t.name, [t.readOnly, t.destructive]]));
     expect(hints).toEqual({
       list_ticket_kinds: [true, false],
       create_ticket_kind: [false, false],
@@ -74,7 +73,7 @@ describe("道具の形", () => {
   });
 
   it("K1539-TOOL-004 呼ぶ口：道具ごとの operationId がこの通り・全部が契約に在り・13 口がちょうど 1 回ずつ", async () => {
-    const ops = Object.fromEntries((await tools()).map((t) => [t.name, [...t.ops]]));
+    const ops = Object.fromEntries((await tools()).map((t) => [t.name, [...t.operationIds]]));
     expect(ops).toEqual({
       list_ticket_kinds: ["listTicketKinds"],
       create_ticket_kind: ["createTicketKind"],
@@ -99,47 +98,52 @@ describe("道具の形", () => {
       ).toBe(true);
   });
 
-  it("K1539-TOOL-005 入力の形：uuid でない id・欠けた id・空の並び・8 つの外の色と型・選び方の外・知らない欄・上限の外の limit は断り、正しい形は通す", async () => {
-    const bad: [Name, unknown][] = [
-      ["update_ticket_kind", { id: "abc", name: "x" }],
-      ["delete_ticket_kind", {}],
-      ["reorder_ticket_kinds", { kind_ids: [] }],
-      ["reorder_ticket_kinds", { kind_ids: ["x"] }],
-      ["create_ticket_kind", { name: "x", color_key: "red" }],
-      ["create_ticket_kind", { name: "x", color_key: "teal", tenant_id: randomUUID() }],
-      ["apply_kind_template_update", { id: randomUUID(), choice: "maybe" }],
-      ["apply_kind_template_update", { choice: "keep" }],
-      ["list_ticket_fields", { kind_id: "x" }],
-      ["list_ticket_kinds", { limit: 0 }],
-      ["list_ticket_kinds", { limit: 201 }],
-      ["create_ticket_field", { name: "x", field_type: "text", kind_ids: [randomUUID()] }],
-      ["update_ticket_field", { id: randomUUID(), field_type: "text" }],
-      ["delete_ticket_field", { id: 1 }],
-      ["reorder_ticket_fields", { field_ids: [] }],
-    ];
-    for (const [n, v] of bad)
-      expect((await tool(n)).input.safeParse(v).success, `${n} ${JSON.stringify(v)}`).toBe(false);
-    const good: [Name, unknown][] = [
-      ["list_ticket_kinds", {}],
-      ["list_ticket_kinds", { cursor: "20", limit: 200 }],
-      ["create_ticket_kind", { name: "見積", color_key: "teal-light", body_template: null }],
-      ["update_ticket_kind", { id: randomUUID(), color_key: "plum" }],
-      ["delete_ticket_kind", { id: randomUUID() }],
-      ["reorder_ticket_kinds", { kind_ids: [randomUUID()] }],
-      ["list_kind_template_updates", {}],
-      ["apply_kind_template_update", { id: randomUUID(), choice: "change" }],
-      ["list_ticket_fields", {}],
-      ["list_ticket_fields", { kind_id: randomUUID() }],
-      [
-        "create_ticket_field",
-        { name: "重さ", field_type: "multi_select", kind_ids: [randomUUID()], options: [{ name: "軽い" }] },
+  it("K1539-TOOL-005 入力の形（inputSchema）：物・知らない欄は断る・欄と必須がちょうど・色と型と選び方は enum・limit は整数・欄ごとに説明", async () => {
+    const want: Record<Name, [string[], string[]]> = {
+      list_ticket_kinds: [["cursor", "limit"], []],
+      create_ticket_kind: [
+        ["body_template", "color_key", "name"],
+        ["color_key", "name"],
       ],
-      ["update_ticket_field", { id: randomUUID(), name: "重み", required: true }],
-      ["delete_ticket_field", { id: randomUUID() }],
-      ["reorder_ticket_fields", { field_ids: [randomUUID()] }],
-    ];
-    for (const [n, v] of good)
-      expect((await tool(n)).input.safeParse(v).success, `${n} ${JSON.stringify(v)}`).toBe(true);
+      update_ticket_kind: [["body_template", "color_key", "id", "name"], ["id"]],
+      delete_ticket_kind: [["id"], ["id"]],
+      reorder_ticket_kinds: [["kind_ids"], ["kind_ids"]],
+      list_kind_template_updates: [["cursor", "limit"], []],
+      apply_kind_template_update: [
+        ["choice", "id"],
+        ["choice", "id"],
+      ],
+      list_ticket_fields: [["cursor", "kind_id", "limit"], []],
+      create_ticket_field: [
+        ["description", "field_type", "kind_ids", "name", "options", "required"],
+        ["field_type", "kind_ids", "name"],
+      ],
+      update_ticket_field: [["description", "field_type", "id", "kind_ids", "name", "options", "required"], ["id"]],
+      delete_ticket_field: [["id"], ["id"]],
+      reorder_ticket_fields: [["field_ids"], ["field_ids"]],
+    };
+    for (const n of NAMES) {
+      const sc = (await tool(n)).inputSchema;
+      expect([sc.type, sc.additionalProperties], n).toEqual(["object", false]);
+      expect(Object.keys(sc.properties).sort(), n).toEqual(want[n][0]);
+      expect([...(sc.required ?? [])].sort(), n).toEqual(want[n][1]);
+      for (const [k, v] of Object.entries(sc.properties))
+        expect((v.description ?? "").trim().length, `${n}.${k}`).toBeGreaterThan(0);
+    }
+    const prop = async (n: Name, k: string) => (await tool(n)).inputSchema.properties[k]!;
+    expect((await prop("create_ticket_kind", "color_key")).enum).toEqual([...COLOR_KEYS]);
+    expect((await prop("update_ticket_kind", "color_key")).enum).toEqual([...COLOR_KEYS]);
+    expect((await prop("create_ticket_field", "field_type")).enum).toEqual([...FIELD_TYPES]);
+    expect((await prop("update_ticket_field", "field_type")).enum).toEqual([...FIELD_TYPES]);
+    expect((await prop("apply_kind_template_update", "choice")).enum).toEqual(["change", "keep"]);
+    for (const n of ["list_ticket_kinds", "list_kind_template_updates", "list_ticket_fields"] as const)
+      expect([(await prop(n, "limit")).type, (await prop(n, "cursor")).type], n).toEqual(["integer", "string"]);
+    for (const [n, k] of [
+      ["reorder_ticket_kinds", "kind_ids"],
+      ["reorder_ticket_fields", "field_ids"],
+      ["create_ticket_field", "kind_ids"],
+    ] as const)
+      expect([(await prop(n, k)).type, (await prop(n, k)).items?.type], `${n}.${k}`).toEqual(["array", "string"]);
   });
 });
 
@@ -155,7 +159,7 @@ describe("種別（list・create・update・delete・reorder）", () => {
   });
 
   it("K1539-API-002 種別を読む・続き：cursor と limit はそのまま問い合わせに渡し、渡さない物は付けない", async () => {
-    const r = record(reply(200, { data: [], meta: {} }));
+    const r = record(200, { data: [], meta: {} });
     ok(await call("list_ticket_kinds", { cursor: "2", limit: 2 }, r.api));
     ok(await call("list_ticket_kinds", {}, r.api));
     expect(r.calls.map((c) => c.op)).toEqual(["listTicketKinds", "listTicketKinds"]);
@@ -242,14 +246,14 @@ describe("種別（list・create・update・delete・reorder）", () => {
     ).toBe(before);
   });
 
-  it("K1539-API-009 別の会社の種別を直す：isError・404 E-PAGE-001・文「見つかりませんでした。消されたか、見る権限が無いかもしれません」・相手の行は変わらない", async () => {
+  it("K1539-API-009 別の会社の種別を直す：isError・404 E-PAGE-001・文「見つかりません（消されたか、見る権限がありません）」・相手の行は変わらない", async () => {
     const theirs = await s.kindId(A, "会議");
     const text = failed(
       await call("update_ticket_kind", { id: theirs, name: "のっとり" }, apiAs(B.admin)),
       404,
       "E-PAGE-001",
     );
-    expect(text).toBe("見つかりませんでした。消されたか、見る権限が無いかもしれません");
+    expect(text).toBe(MSG.notFound);
     expect((await liveKinds(A)).find((k) => k.id === theirs)?.name).toBe("会議");
   });
 
