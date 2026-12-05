@@ -41,6 +41,8 @@ export interface DevicesCardProps {
   devices?: readonly Device[];
   /** 「この端末以外をすべて切る」を押せない形にする（ほかの端末が無い） */
   allDisabled?: boolean;
+  /** 押せない形のときの title（既定「ほかの端末はありません」。空なら title を付けない＝読み込み中に訳を言わない・K-1405） */
+  allTitle?: string;
   /** 行の代わりに出す物（読めなかったときの形など） */
   notice?: ReactNode;
   /** 押すと確かめの小窓（端末の id・all はこの端末以外をすべて） */
@@ -48,7 +50,15 @@ export interface DevicesCardProps {
 }
 
 /** 入っている端末の区画 */
-export function DevicesCard({ devices = DEVICES, allDisabled = false, notice, onRevoke }: DevicesCardProps) {
+const ALL_NONE = "ほかの端末はありません";
+
+export function DevicesCard({
+  devices = DEVICES,
+  allDisabled = false,
+  allTitle = ALL_NONE,
+  notice,
+  onRevoke,
+}: DevicesCardProps) {
   return (
     <SettingCard
       title="入っている端末"
@@ -56,7 +66,7 @@ export function DevicesCard({ devices = DEVICES, allDisabled = false, notice, on
       aside={
         <RowButton
           aria-disabled={allDisabled || undefined}
-          title={allDisabled ? "ほかの端末はありません" : undefined}
+          title={allDisabled && allTitle ? allTitle : undefined}
           onClick={allDisabled ? undefined : () => onRevoke?.("all")}
         >
           この端末以外をすべて切る
@@ -88,14 +98,17 @@ export interface EventsCardProps {
   events?: readonly [string, string][];
   /** 記録が 0 件のときの字 */
   empty?: string;
+  /** 行の代わりに出す物（読み込み中の棒など。渡したら行と空の字は出さない・K-1405） */
+  notice?: ReactNode;
 }
 
 /** 最近の安全の記録の区画（記録の画面へのリンクは置かない・D-154.2） */
-export function EventsCard({ events = EVENTS, empty }: EventsCardProps) {
+export function EventsCard({ events = EVENTS, empty, notice }: EventsCardProps) {
   return (
     <SettingCard title="最近の安全の記録" labelledBy="lg-events">
-      {events.length === 0 && empty ? <SettingRow name={empty} /> : null}
-      {events.map(([when, what], i) => (
+      {notice ? <li>{notice}</li> : null}
+      {!notice && events.length === 0 && empty ? <SettingRow name={empty} /> : null}
+      {(notice ? [] : events).map(([when, what], i) => (
         <SettingRow key={`${i}-${when}`} name={what} detail={when} />
       ))}
     </SettingCard>
