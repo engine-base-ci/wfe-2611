@@ -287,8 +287,12 @@ describe("K-1463 段と旗の変更を更新の行に残す", () => {
     const a = await approved(t);
     await lastSeen(a.pc.sid, 1);
     expect((await take(a.pc))?.id).toBe(a.execJobId);
-    const same = await inCtx(f, { tenantId: T.tenantId, userId: a.by.id }, async (c) =>
-      (await c.query<{ v: Record<string, unknown> }>("select app.me_session_revoke($1, '') as v", [a.pc.sid])).rows[0]!.v,
+    const same = await inCtx(
+      f,
+      { tenantId: T.tenantId, userId: a.by.id },
+      async (c) =>
+        (await c.query<{ v: Record<string, unknown> }>("select app.me_session_revoke($1, '') as v", [a.pc.sid]))
+          .rows[0]!.v,
     );
     expect(same).toMatchObject({ ok: true });
     const last = (await fieldRows(f, t.id, "stage")).at(-1)!;
@@ -304,8 +308,12 @@ describe("K-1463 段と旗の変更を更新の行に残す", () => {
     await f.admin.query("update members set auth_user_id = $2 where id = $1", [a2.by.id, `k1463-${randomUUID()}`]);
     const co = await f.company(`K1463-016 の別の会社 ${randomUUID().slice(0, 4)}`, "ZZ");
     const there = await f.alsoIn(a2.by, co.tenantId, co.rootScope);
-    const other = await inCtx(f, { tenantId: co.tenantId, userId: there.id }, async (c) =>
-      (await c.query<{ v: Record<string, unknown> }>("select app.me_session_revoke($1, '') as v", [a2.pc.sid])).rows[0]!.v,
+    const other = await inCtx(
+      f,
+      { tenantId: co.tenantId, userId: there.id },
+      async (c) =>
+        (await c.query<{ v: Record<string, unknown> }>("select app.me_session_revoke($1, '') as v", [a2.pc.sid]))
+          .rows[0]!.v,
     );
     expect(other).toMatchObject({ ok: true });
     const last2 = (await fieldRows(f, t2.id, "stage")).at(-1)!;

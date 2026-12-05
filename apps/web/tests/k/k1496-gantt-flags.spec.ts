@@ -209,7 +209,16 @@ for (const w of [375, 768, 1440] as const) {
   }) => {
     await setup(page, {
       width: w,
-      ms: [{ id: MS_NOV, name: "あ".repeat(40), due_on: "2026-11-20", description: null, position: 10, ticket_count: null }],
+      ms: [
+        {
+          id: MS_NOV,
+          name: "あ".repeat(40),
+          due_on: "2026-11-20",
+          description: null,
+          position: 10,
+          ticket_count: null,
+        },
+      ],
     });
     if (w === 375) {
       await expect(page.getByText("スマホではガントを出しません。カレンダーか一覧で見てください")).toBeVisible();
