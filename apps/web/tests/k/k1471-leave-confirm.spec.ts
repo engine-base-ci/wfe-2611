@@ -100,7 +100,10 @@ test("K1471-UI-001 書きかけで左のメニューの［承認待ち］を押�
     .evaluateAll((bs) => bs.map((b) => b.textContent?.trim()));
   expect(order).toEqual([LEAVE, STAY]);
   await expectArrived(page, /\/tickets\?new=1$/);
-  await expect(titleBox(page)).toHaveValue("書きかけの題名");
+  // 確かめの小窓は模態（role=alertdialog）で、開いている間は背の欄が読み上げから隠れる。隠れた欄も含めて引き、書いた題名が残るかを見る
+  await expect(page.getByRole("textbox", { name: "題名", exact: true, includeHidden: true })).toHaveValue(
+    "書きかけの題名",
+  );
 });
 
 test("K1471-UI-002 ［戻って書き続ける］・Esc：小窓が閉じ、移らない。書いた題名はそのまま。焦点は押した［承認待ち］に戻る", async ({
