@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1313-choice-f10.spec.ts": "受け持ちのファイル（F10 の menu・notify・profile・dialog-remove・group-dialogs と groups.css）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて印と字のずれを測る（K-1313）"
+ }
+}
