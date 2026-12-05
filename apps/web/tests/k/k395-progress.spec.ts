@@ -113,7 +113,7 @@ const PROG_PAIRS: FidelityPair[] = (
 
 /** 状態ごとの本番の手順（モックと同じ値にする）。also：既定で比べない役のうち、その状態で比べる物
  *  （帯 band・実績 time は既定で比べない：モックの多くの状態はパネルがやり取りのタブで実績が無く、作業中の状態に今の完了の案内の帯（F5）を描いていない） */
-const DRIVE: Record<string, { s: S; go: (page: Page) => Promise<void>; also?: "band" | "time" }> = {
+const DRIVE: Record<string, { s: S; go: (page: Page) => Promise<void>; also?: "band" | "time"; blur?: boolean }> = {
   "prog-menu": {
     s: { stage: "todo", asMock: true },
     go: async (page) => {
@@ -129,6 +129,8 @@ const DRIVE: Record<string, { s: S; go: (page: Page) => Promise<void>; also?: "b
       await holdDialog(page).getByRole("button", { name: "保留にする" }).click();
       await expect(holdDialog(page)).toContainText(MSG.resumeReq);
     },
+    // 小窓は開くと最初の欄に焦点を置き（K-229）、焦点のある欄は項目名が濃い（D-128.193）。手順が押す・字を入れるで焦点を動かすので、両方の焦点を外して休んだ形を比べる（K-1440）
+    blur: true,
   },
   "prog-hold-band": {
     s: { stage: "hold", asMock: true },
@@ -188,7 +190,7 @@ for (const [id, d] of Object.entries(DRIVE)) {
           await openDetail(page, w);
           await d.go(page);
         },
-        { pairs: pairsOf(d.also), base: "/dev/mock/f6" },
+        { pairs: pairsOf(d.also), base: "/dev/mock/f6", blur: d.blur },
       );
       expect(new Set(rows.map((r) => r.part)), "段の札の役で比べた").toContain("stage");
       expect(bad, bad.join("\n")).toEqual([]);
