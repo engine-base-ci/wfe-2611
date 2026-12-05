@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F7/calendar/calendar-view.tsx",
+    "apps/web/features/F7/calendar/calendar-grid.tsx",
+    "apps/web/features/F7/calendar/use-calendar-data.ts",
+    "apps/web/features/F7/calendar/calendar.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1447-calendar-band.spec.ts",
+    "apps/web/tests/k/k481-calendar.spec.ts",
+    "apps/web/tests/k/k1406-pages-loading.spec.ts",
+    "apps/web/tests/k/k1404-page-frame-loading.spec.ts"
+   ]
+  }
+ ]
+}
