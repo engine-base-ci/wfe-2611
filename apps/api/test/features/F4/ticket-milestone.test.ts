@@ -577,7 +577,9 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
       `create function public.${name}() returns trigger language plpgsql as $$
        begin if new.tenant_id = '${w.tenantId}'::uuid then raise exception '節目が無い' using errcode = '23503'; end if; return new; end $$`,
     );
-    await f.admin.query(`create trigger ${name} before insert on tickets for each row execute function public.${name}()`);
+    await f.admin.query(
+      `create trigger ${name} before insert on tickets for each row execute function public.${name}()`,
+    );
     try {
       const before = await ticketCount(w);
       const r = await create(w, { milestone_id: m });

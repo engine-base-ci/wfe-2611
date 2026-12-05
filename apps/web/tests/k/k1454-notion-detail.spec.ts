@@ -5,8 +5,9 @@
 //   窓（右・中央）は 1 列で、題名（h2）→ 属性 → 本文 → やり取り。属性の値をその場で直すのは K-1455・題名と種別とグループは K-1458。
 //   口は網の手前で差し替える（tests/k/notion-detail-mock.ts・窓は tests/k/list-mock.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
 import {
   NUMBER,
   TID,
@@ -25,7 +26,7 @@ import {
 import { idOf, mockList } from "./list-mock";
 import { expandBtn, expectPeek, peek } from "./peek-kit";
 
-const ROOT = join(__dirname, "..", "..");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const src = (p: string): string => readFileSync(join(ROOT, p), "utf8");
 const ORDER = [
   "状態",
@@ -45,8 +46,8 @@ const ORDER = [
   "請求額",
   "分類",
 ];
-const body = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "本文", exact: true });
-const specs = (page: import("@playwright/test").Page) =>
+const body = (page: Page) => page.getByRole("region", { name: "本文", exact: true });
+const specs = (page: Page) =>
   page.locator("section.k-detail-specs").filter({ has: page.getByRole("heading", { name: "確認項目" }) });
 
 test("K1454-UI-001 幅 1440 の頁：左の列は 上の行（番号・番号をコピー・作成）→ h1 の題名 → 属性の並び → 本文 の順。白いカード（.k-detail-card）と前の頭の行（.k-detail-meta）は無い。題名の字は正本の h1（--k-text-h1）", async ({
