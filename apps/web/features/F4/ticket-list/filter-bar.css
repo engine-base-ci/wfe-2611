@@ -88,6 +88,10 @@
 .k-filter-q {
   min-height: var(--k-c-filter-mine-height);
 }
+/* 中の入力は枠の高さいっぱい（押せる所＝見える枠。字の高さだけだと 24px 未満・K252-UI-009） */
+.k-filter-q .k-search-field-input {
+  align-self: stretch;
+}
 @media (max-width: 767px) {
   .k-filter-fields {
     grid-template-columns: minmax(0, 1fr);
