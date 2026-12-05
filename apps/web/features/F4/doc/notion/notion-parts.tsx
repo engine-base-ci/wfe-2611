@@ -81,7 +81,7 @@ interface InlineTitleProps {
 
 /** 題名：見出しの大きさの字のまま押して直す（欄の箱・縁を出さない）。見出しの役のまま（名前は題名の字）、
  *  中に「題名」の欄（span role="textbox"）を置く。空のときは欄に薄い字の案内（data-placeholder）。
- *  見出しの段は頁で h1・窓（compact）の中で h2（頁の h1 は 1 つ・K-1411 の窓の h2・K-1454 の h2.k-ntitle と同じ）。字の大きさは .k-ntitle（h1）、窓の h2 は k-list-detail-title で正本 list-detail-side-title（notion.css・answer=15c84a69a962）。
+ *  見出しの段は頁で h1・窓（compact）の中で h2（頁の h1 は 1 つ・K-1411 の窓の h2・K-1454 の h2.k-ntitle と同じ）。字の大きさは .k-ntitle（h1）、窓の h2 は k-list-detail-title で正本 list-detail-side-title（ticket-list.css・answer=15c84a69a962）。
  *  本物（onCommit あり・K-1458）：焦点がある間だけ欄に data-editing。Enter・外で送る・Esc で戻す・変換の Enter と Shift+Enter は何もしない・貼り付けは字だけ */
 export function InlineTitle(p: InlineTitleProps) {
   const Heading = p.level === 2 ? "h2" : "h1";
@@ -545,8 +545,8 @@ export interface NotionSlots {
   acts?: ReactNode;
   /** 属性の値の差し替え（担当者・期限などの行の値） */
   values?: PropValues;
-  /** 属性の並びに足す class（期限の小窓の重ね先 k-f7-due-anchor・K-599） */
-  propsClass?: string;
+  /** 属性の並びを期限の小窓の重ね先（k-f7-due-anchor・K-599）にする。クラス名は字で決め、変数で渡さない（class_gate） */
+  dueAnchor?: boolean;
   /** 属性の並びの終わりに置く物（重ね先に開いた期限の小窓） */
   propsAfter?: ReactNode;
   /** 属性の並びの下・本文の上の帯（本番の .k-detail-bands。null は空の帯の場所） */
@@ -680,7 +680,7 @@ export function NotionTicket({
       <PropList
         open={open}
         {...(slots.values ? { values: slots.values } : {})}
-        className={slots.propsClass}
+        className={slots.dueAnchor ? "k-f7-due-anchor" : undefined}
         after={slots.propsAfter}
       />
       {slots.band !== undefined ? <div className="k-detail-bands">{slots.band}</div> : null}
