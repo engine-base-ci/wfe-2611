@@ -462,10 +462,10 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     expect((await h.json(r)).meta).toMatchObject({ limit: 200, truncated: false });
   });
 
-  it("K433-API-022 機械・AI の更新：書いた人が無い行は by が null で by_ai が true（画面は「AI」と出す）", async () => {
+  it("K433-API-022 機械・AI の更新：書いた人が無い行は by_ai が true・by_kind ai。AI の行の by は持ち主（created_by＝土台ではチケットを作った鈴木・画面は「鈴木のAI」と出す・K-1462 answer=ca6e30bdb31e・D-150.64）", async () => {
     const { id } = await changed();
     const d = await readItems(await items(w.writer, id));
-    expect(d.points[0]).toMatchObject({ n: 4, by: null, by_ai: true });
+    expect(d.points[0]).toMatchObject({ n: 4, by: { id: w.writer.id, name: "鈴木" }, by_ai: true, by_kind: "ai" });
   });
 
   it("K433-API-023 比べる 2 つを省く：to は今の n（4）・from はその 1 つ前（3）。その間の更新の最初の from と最後の to が出る", async () => {
