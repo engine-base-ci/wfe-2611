@@ -1,0 +1,40 @@
+{
+  "gen": "392191add6134d72633406e5600bf6813a5c3f383f5a8106c36db736d658b735",
+  "outputs": {
+    "icon.svg": {
+      "from": "favicon.svg",
+      "src": "43e47eba829065cf4ca9a24eed552c2bda96aebc341415aee1e9b6f87686dda3",
+      "out": "43e47eba829065cf4ca9a24eed552c2bda96aebc341415aee1e9b6f87686dda3"
+    },
+    "favicon.ico": {
+      "from": "favicon.svg",
+      "src": "43e47eba829065cf4ca9a24eed552c2bda96aebc341415aee1e9b6f87686dda3",
+      "out": "4bcdb4ec8f57974ded07a34acd9bb597128b9cfdff2d11268aed651ce8cb6ce0"
+    },
+    "apple-icon.png": {
+      "from": "app-icon-square.svg",
+      "src": "426eb15d11d7c7f0707b3e739fb836ac9b205e603ee11ecf1f9f73a4f4c7da85",
+      "out": "7f44cbafb730c70913b29fd81919b9c52c133126a480db083baedb1b279142c0"
+    },
+    "opengraph-image.png": {
+      "from": "eyecatch-1200x630.svg",
+      "src": "8785df4ac8326d6afebb0c355cbc63a8ef5994f7d96f3d87cbc42e131df56541",
+      "out": "409a1c10587f38caf46a9ea7c50a699e9faf191d527e3e6d41d05cabaf4aa9b3"
+    },
+    "twitter-image.png": {
+      "from": "eyecatch-1200x630.svg",
+      "src": "8785df4ac8326d6afebb0c355cbc63a8ef5994f7d96f3d87cbc42e131df56541",
+      "out": "409a1c10587f38caf46a9ea7c50a699e9faf191d527e3e6d41d05cabaf4aa9b3"
+    },
+    "opengraph-image.alt.txt": {
+      "from": null,
+      "src": null,
+      "out": "d74706a95f16a6704726e1a8be23a5a25c4db822cd2143127c408f387fd3951b"
+    },
+    "twitter-image.alt.txt": {
+      "from": null,
+      "src": null,
+      "out": "d74706a95f16a6704726e1a8be23a5a25c4db822cd2143127c408f387fd3951b"
+    }
+  }
+}
