@@ -1,54 +1,85 @@
 // v1.0.5 K-1540 の試験（ticket_settings_lists.test.ts・ticket_settings_lists-guard.test.ts）が共にする手助け（K-1540 が持ち込む）。
-//   道具の形と土台（K-1516 の mcp.harness.ts）の約束は ticket_settings_lists.test.ts の頭の注。
-//   土台のファイルと道具のファイルは準備（beforeAll）で読まない（実装の前の smoke で準備ごと落とさない・F3/leaf-hooks.ts と同じ訳）。
+//   DB と人は段 10 の手助け startSettings（hooks 3 枚：ticket-stages-write・ticket-priorities・ticket-milestones）。
+//   MCP の口は K-1516 の土台（apps/api/src/mcp/ の route.ts・gate.ts）で、試験の中に 2 つ目のアプリを作って付ける（K-1516 の mcp-core.test.ts と同じ組み方）：
+//     createApp（同じ pool・同じ hooks 3 枚・resolve は route.withMcpCall）＋ registerMcp（道具はこの葉の tools だけ・鍵の確かめとプランの可否は偽を差す・記録は gate.recordAudit）。
+//   鍵は「k1540.<会社>.<人>」の字（形 ^[A-Za-z0-9._~+/=-]{16,512}$ に合う）。確かめの偽がそのまま本人（role member）にする。
+//   src のモジュールと hooks のファイルは試験の本体で動的 import で読む（準備で読まない・F3/leaf-hooks.ts と同じ訳：実装の前の smoke で準備ごと落とさない）。
 //   s・A・B は useKit の準備が入れる（ES のモジュールの生きた束ね。vitest はファイルごとにモジュールを分ける）
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll } from "vitest";
-import type { Fixture, Person } from "../features/fixture.js";
+import { createApp } from "../../src/app.js";
+import { createRepository } from "@kaname/db/repository";
+import type { Hook } from "../../src/contract/deps.js";
+import type { HookModule } from "../../src/hooks/registry.js";
+import type { Person } from "../features/fixture.js";
 import { startSettings, type Settings, type World } from "../features/F9/settings.harness.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TOOLS_FILE = join(HERE, "..", "..", "src", "mcp", "tools", "ticket_settings_lists.ts");
-const HARNESS_FILE = join(HERE, "mcp.harness.ts");
-export const OPENAPI = join(HERE, "..", "..", "..", "..", "08_api", "openapi.yaml");
+const SRC = join(HERE, "..", "..", "src");
+export const TOOLS_FILE = join(SRC, "mcp", "tools", "ticket_settings_lists.ts");
+export const WEB = "https://app.kaname.test";
+const HOOK_FILES = ["ticket-stages-write", "ticket-priorities", "ticket-milestones"];
 
+type Json = Record<string, unknown>;
+/** 道具の答えを読みやすくした物（sc は structuredContent・data は sc.data・status と code は 2xx でない時の sc の値） */
 export interface McpReply {
   isError: boolean;
-  status: number;
-  code: string | null;
-  data: unknown;
-  body: Record<string, unknown>;
   text: string;
+  sc: Json;
+  data: unknown;
+  status: number | null;
+  code: string | null;
+  meta: Json | undefined;
 }
-export interface McpToolInfo {
+export interface ToolInfo {
   name: string;
-  description?: string;
-  inputSchema: Record<string, unknown>;
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
-  _meta?: Record<string, unknown>;
-}
-export interface Mcp {
-  call: (who: Person | null, name: string, args: Record<string, unknown>) => Promise<McpReply>;
-  list: (who: Person) => Promise<McpToolInfo[]>;
-  setGroup: (tenantId: string, group: string, open: boolean) => Promise<void>;
-  audits: (
-    tenantId: string,
-    targetType: string,
-  ) => Promise<{ action: string; actor_member_id: string; by_claude: boolean }[]>;
-}
-export type Req =
-  { params?: Record<string, string>; query?: Record<string, string>; body?: unknown } | { invalid: string };
-export interface ToolDef {
-  name: string;
+  title: string;
   description: string;
-  group: string;
+  inputSchema: Json & { properties: Record<string, Json>; required?: string[] };
+  annotations: { title: string; readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean };
+  _meta?: Json;
+}
+/** 道具の型（K-1516 の types.ts の McpTool の、試験が見る欄） */
+export interface ToolDef extends Omit<ToolInfo, "annotations" | "_meta"> {
+  operationIds: readonly string[];
   readOnly: boolean;
   destructive: boolean;
-  card: unknown;
-  op: string;
-  inputSchema: Record<string, unknown> & { properties?: Record<string, Record<string, unknown>>; required?: string[] };
-  request: (args: Record<string, unknown>) => Req;
+  group: string;
+  card: string | null;
+  run: (
+    input: Json,
+    api: (op: string, call?: ApiCall) => Promise<{ status: number; body: unknown }>,
+    ctx: { tenantId: string; memberId: string; clientName: string; openLink: (p: string) => string },
+  ) => Promise<{ content: { type: string; text: string }[]; structuredContent?: Json; isError?: boolean }>;
+}
+export interface ApiCall {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: unknown;
+}
+export interface Row {
+  id: string;
+  key?: string | null;
+  name: string;
+  position: number;
+  ticket_count?: number | null;
+  color_key?: string;
+  dir?: string;
+  reason_required?: boolean;
+  due_on?: string;
+  description?: string | null;
+  lock?: string | null;
+}
+interface Kit {
+  call: (who: Person, name: string, args?: Json) => Promise<McpReply>;
+  list: (who: Person) => Promise<ToolInfo[]>;
+  /** 鍵なしで /mcp を叩く（HTTP の答え） */
+  noToken: (name: string, args: Json) => Promise<Response>;
+  /** その会社のプランのまとまり（鍵 settings_read・settings_write）を閉じる・開ける */
+  setGroup: (tenantId: string, group: string, open: boolean) => void;
+  /** 道具のアプリの 1 分あたりの上限（operationId → 数） */
+  limits: Record<string, number>;
 }
 
 export const READS = ["list_ticket_stages", "list_ticket_priorities", "list_ticket_milestones"];
@@ -71,58 +102,169 @@ export const NAMES: Record<string, string> = {
   reorder_ticket_milestones: "reorderTicketMilestones",
 };
 export const WRITES = Object.keys(NAMES).filter((n) => !READS.includes(n));
-export const READ_GROUP = "設定の読み";
-export const WRITE_GROUP = "設定の変更";
-export const PLAN_TEXT = "いまのプランでは使えません";
+export const NOWHERE = "00000000-0000-4000-8000-000000000000";
 
 export let s: Settings;
 export let A: World;
 export let B: World;
-let mcpP: Promise<Mcp> | null = null;
+let kitP: Promise<Kit> | null = null;
 let toolsP: Promise<ToolDef[]> | null = null;
+
 /** 試験のファイルの頭で 1 回呼ぶ（準備と後片付けを登録する） */
 export function useKit(): void {
   beforeAll(async () => {
-    s = await startSettings(["ticket-stages-write", "ticket-priorities", "ticket-milestones"]);
+    s = await startSettings(HOOK_FILES);
     A = await s.world("MCP 設定 A");
     B = await s.world("MCP 設定 B");
-  });
+  }, 60_000);
   afterAll(async () => {
     await s.close();
   });
 }
-/** 土台を最初に使う試験の本体で 1 回だけ読む */
-export const mcp = (): Promise<Mcp> =>
-  (mcpP ??= (async () => ((await import(HARNESS_FILE)) as { mcpOn: (f: Fixture) => Mcp | Promise<Mcp> }).mcpOn(s.f))());
+
 export const toolDefs = (): Promise<ToolDef[]> =>
   (toolsP ??= (async () => [...((await import(TOOLS_FILE)) as { tools: readonly ToolDef[] }).tools])());
 export const def = async (name: string): Promise<ToolDef> => (await toolDefs()).find((t) => t.name === name)!;
-export const fresh = (): Promise<World> => s.world("MCP 設定 一時");
-export const call = async (who: Person | null, name: string, args: Record<string, unknown> = {}): Promise<McpReply> =>
-  (await mcp()).call(who, name, args);
-export const field = (r: McpReply): unknown => (r.body["details"] as { field: string }[] | undefined)?.[0]?.field;
 
-export interface Row {
-  id: string;
-  key?: string | null;
-  name: string;
-  position: number;
-  ticket_count?: number | null;
-  color_key?: string;
-  dir?: string;
-  reason_required?: boolean;
-  due_on?: string;
-  description?: string | null;
-  lock?: string | null;
+/** 道具の run を偽の api で直に流し、呼んだ口と要求を返す（口の答えは ok） */
+export async function runDirect(
+  name: string,
+  input: Json,
+  ok: { status: number; body: unknown } = { status: 200, body: { data: {} } },
+): Promise<{ calls: [string, ApiCall | undefined][]; result: Awaited<ReturnType<ToolDef["run"]>> }> {
+  const calls: [string, ApiCall | undefined][] = [];
+  const api = async (op: string, c?: ApiCall) => {
+    calls.push([op, c]);
+    return ok;
+  };
+  const ctx = { tenantId: NOWHERE, memberId: NOWHERE, clientName: "Claude", openLink: (p: string) => `${WEB}${p}` };
+  const result = await (await def(name)).run(input, api, ctx);
+  return { calls, result };
 }
+
+const tokenOf = (p: Person): string => `k1540.${p.tenantId}.${p.id}`;
+
+async function build(): Promise<Kit> {
+  const route = (await import(join(SRC, "mcp", "route.ts"))) as Record<string, (...a: unknown[]) => unknown>;
+  const gate = (await import(join(SRC, "mcp", "gate.ts"))) as Record<string, (...a: unknown[]) => unknown>;
+  const hooks: Record<string, Hook> = {};
+  for (const file of HOOK_FILES) {
+    const m = (await import(join(SRC, "hooks", `${file}.ts`))) as { register: HookModule };
+    Object.assign(hooks, m.register.make({ appPool: s.f.pool } as never));
+  }
+  const repo = await createRepository(s.f.pool);
+  const limits: Record<string, number> = {};
+  const app = createApp({
+    version: "test",
+    repo,
+    resolve: route["withMcpCall"]!(async () => null) as never,
+    contract: { hooks, limits },
+  });
+  const closed = new Set<string>();
+  const verifyToken = async (token: string) => {
+    const m = /^k1540\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(token);
+    if (!m) return null;
+    return {
+      resolved: {
+        ctx: { tenantId: m[1]!, userId: m[2]!, role: "member", stepUpAt: null },
+        sessionId: "",
+        authUserId: "",
+        termsPending: false,
+        mfaPending: false,
+      },
+      clientId: "https://claude.ai/oauth/claude-code-client-metadata",
+      clientName: "Claude",
+    };
+  };
+  route["registerMcp"]!(app, {
+    tools: gate["buildRegistry"]!([(await toolDefs()) as unknown]),
+    implemented: gate["implementedBy"]!(hooks, repo),
+    planAllows: async (tenantId: string, group: string) => !closed.has(`${tenantId}|${group}`),
+    audit: gate["recordAudit"]!(s.f.pool),
+    verifyToken,
+    loadCard: async () => null,
+    webBaseUrl: WEB,
+    resourceMetadataUrl: "https://api.kaname.test/.well-known/oauth-protected-resource/mcp",
+    allowedOrigins: ["https://claude.ai", WEB],
+    version: "test",
+  });
+  let n = 0;
+  const post = (body: unknown, auth: string | null): Promise<Response> =>
+    Promise.resolve(
+      app.request("http://localhost/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          ...(auth ? { authorization: auth } : {}),
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  const rpc = async (who: Person, method: string, params: Json): Promise<Json> => {
+    const r = await post({ jsonrpc: "2.0", id: ++n, method, params }, `Bearer ${tokenOf(who)}`);
+    if (r.status !== 200) throw new Error(`/mcp の HTTP が ${r.status}`);
+    return (await r.json()) as Json;
+  };
+  const call: Kit["call"] = async (who, name, args = {}) => {
+    const j = await rpc(who, "tools/call", { name, arguments: args });
+    const res = (j["result"] ?? {}) as Json;
+    const sc = (res["structuredContent"] ?? {}) as Json;
+    const isError = res["isError"] === true;
+    return {
+      isError,
+      text: ((res["content"] as Json[] | undefined)?.[0]?.["text"] as string | undefined) ?? "",
+      sc,
+      data: sc["data"],
+      status: isError ? ((sc["status"] as number | undefined) ?? null) : null,
+      code: isError ? ((sc["code"] as string | undefined) ?? null) : null,
+      meta: res["_meta"] as Json | undefined,
+    };
+  };
+  const list: Kit["list"] = async (who) =>
+    (((await rpc(who, "tools/list", {}))["result"] as Json)["tools"] ?? []) as ToolInfo[];
+  const noToken: Kit["noToken"] = (name, args) =>
+    post({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } }, null);
+  const setGroup: Kit["setGroup"] = (tenantId, group, open) => {
+    if (open) closed.delete(`${tenantId}|${group}`);
+    else closed.add(`${tenantId}|${group}`);
+  };
+  return { call, list, noToken, setGroup, limits };
+}
+/** MCP の口を付けたアプリ（最初に使う試験の本体で 1 回だけ作る） */
+export const kit = (): Promise<Kit> => (kitP ??= build());
+export const call = async (who: Person, name: string, args: Json = {}): Promise<McpReply> =>
+  (await kit()).call(who, name, args);
+
+export const fresh = (): Promise<World> => s.world("MCP 設定 一時");
 export const apiList = async (w: World, path: string, who: Person = w.admin): Promise<Row[]> =>
   ((await s.json(await s.call(who, "GET", path))).data ?? []) as Row[];
-export const stages = (w: World) => apiList(w, "/ticket_stages");
-export const prios = (w: World) => apiList(w, "/ticket_priorities");
-export const miles = (w: World) => apiList(w, "/ticket_milestones");
+export const stages = (w: World): Promise<Row[]> => apiList(w, "/ticket_stages");
+export const prios = (w: World): Promise<Row[]> => apiList(w, "/ticket_priorities");
+export const miles = (w: World): Promise<Row[]> => apiList(w, "/ticket_milestones");
 export const idOf = (rows: Row[], key: string): string => rows.find((r) => r.key === key)!.id;
-export const auditCount = (w: World) => s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]);
-export const ticketWith = (w: World, o: { stage?: string; priority?: string; milestone?: string | null }) =>
+export const auditCount = (w: World): Promise<number> =>
+  s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]);
+/** 口が書いた証跡（action・操作した人） */
+export const auditsOf = async (w: World, targetType: string): Promise<{ action: string; actor_member_id: string }[]> =>
+  (
+    await s.f.admin.query<{ action: string; actor_member_id: string }>(
+      "select action, actor_member_id from audit_events where tenant_id = $1 and target_type = $2 order by occurred_at, id",
+      [w.tenantId, targetType],
+    )
+  ).rows;
+/** 道具の記録（K-1516 の mcp.tool_call・本人（Claude から）） */
+export const toolCalls = async (w: World): Promise<{ actor_member_id: string; target_id: string; payload: Json }[]> =>
+  (
+    await s.f.admin.query<{ actor_member_id: string; target_id: string; payload: Json }>(
+      "select actor_member_id, target_id::text as target_id, payload from audit_events where tenant_id = $1 and action = 'mcp.tool_call' order by occurred_at, id",
+      [w.tenantId],
+    )
+  ).rows;
+export const ticketWith = (
+  w: World,
+  o: { stage?: string; priority?: string; milestone?: string | null },
+): Promise<string> =>
   s.one(
     `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, updated_by, priority, milestone_id)
      values ($1, $2, '', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null limit 1),
@@ -131,4 +273,4 @@ export const ticketWith = (w: World, o: { stage?: string; priority?: string; mil
     [w.tenantId, w.rootScope, w.member.id, o.stage ?? null, o.priority ?? null, o.milestone ?? null],
   );
 export const addMile = async (w: World, name: string): Promise<string> =>
-  ((await call(w.admin, "create_ticket_milestone", { name, due_on: "2026-12-25" })).data as Row).id;
+  ((await s.json(await s.call(w.admin, "POST", "/ticket_milestones", { name, due_on: "2026-12-25" }))).data as Row).id;
