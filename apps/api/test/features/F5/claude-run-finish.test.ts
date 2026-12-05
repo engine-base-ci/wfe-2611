@@ -189,6 +189,29 @@ describe("K-1532 結果を残す（finishClaudeRun）", () => {
     expect((await h.finish(owner, id, { outcome: "done", artifact: "下書き" })).status).toBe(201);
   });
 
+  it("K1532-API-039 失敗：手順 S4（成果物の版を書く所で DB が落ちる）→ 503・E-PAGE-003。版・承認は 0・段は承認待ちでない・実行は running のまま", async () => {
+    const t = await h.ticket(owner);
+    const id = await h.started(owner, t);
+    await h.k.f.admin.query(
+      `create or replace function public.k1532_fail_version() returns trigger language plpgsql as $$
+       begin raise exception 'K-1532 試験：成果物の版が書けない'; end $$`,
+    );
+    await h.k.f.admin.query(
+      "create trigger k1532_fail_version before insert on ticket_section_versions for each row execute function public.k1532_fail_version()",
+    );
+    try {
+      const r = await h.finish(owner, id, { outcome: "done", artifact: "版が落ちる" });
+      expect(r.status).toBe(503);
+      expect((await json(r)).code).toBe("E-PAGE-003");
+    } finally {
+      await h.k.f.admin.query("drop trigger if exists k1532_fail_version on ticket_section_versions");
+    }
+    expect(await artifactVersions(t)).toHaveLength(0);
+    expect(await approvals(t)).toHaveLength(0);
+    expect(await h.k.stageOf(t)).not.toBe("awaiting_approval");
+    expect(await h.runRow(id)).toMatchObject({ status_id: "running" });
+  });
+
   it("K1532-API-038 入力：成果物は送った字のまま（NFKC を当てない・途中の改行と空白を残す・前後も落とさない）", async () => {
     const t = await h.ticket(owner);
     const id = await h.started(owner, t);
