@@ -74,9 +74,12 @@ export const ticketPart = (o: Partial<TicketPart> = {}): TicketPart => ({
 
 export const MS_11 = "44444444-0000-4000-8000-000000000011";
 export const MS_12 = "44444444-0000-4000-8000-000000000012";
+/** 日本時間の今日から days 日後（YYYY-MM-DD）。まだ来ていない期限は字の日付で書かない（時計を止めない頁で日が過ぎると字が替わる・K-1397 の DC1） */
+const daysFromToday = (days: number): string =>
+  new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 export const MILESTONES = [
   { id: MS_11, name: "11月 締め", due_on: "2026-11-30", description: null, position: 1, ticket_count: null },
-  { id: MS_12, name: "12月 締め", due_on: "2026-12-31", description: null, position: 2, ticket_count: null },
+  { id: MS_12, name: "12月 締め", due_on: daysFromToday(27), description: null, position: 2, ticket_count: null },
 ];
 
 export interface NotionMock {

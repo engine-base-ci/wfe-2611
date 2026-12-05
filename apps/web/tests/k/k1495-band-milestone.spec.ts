@@ -233,11 +233,13 @@ test("K1495-UI-013 保存した見方：グループの一覧で節目を絞っ�
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect.poll(() => bodies.length).toBe(1);
-  await expect.poll(() => bodies[0]).toMatchObject({
-    name: "12 月の締めの分",
-    scope_id: SALES,
-    filters: { v: 1, view: "all", params: { milestone_id: MS_DEC } },
-  });
+  await expect
+    .poll(() => bodies[0])
+    .toMatchObject({
+      name: "12 月の締めの分",
+      scope_id: SALES,
+      filters: { v: 1, view: "all", params: { milestone_id: MS_DEC } },
+    });
 });
 
 /** 頁の横の溢れ（document の scrollWidth − clientWidth）を数で測る */
