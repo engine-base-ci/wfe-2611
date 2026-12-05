@@ -1,0 +1,62 @@
+{
+ "status": "PASS（A・B・C・D・F・G・H・T・P・L すべて緑）",
+ "written_by": "spec_sync_record.py write",
+ "executed_at": "2026-12-05T08:49:15",
+ "change": "段 v1.0.4 の範囲の回の木（a3c37cda52）で台が流した spec-validator.py --json-output の出力をそのまま payload にした",
+ "audit_executed_at": "2026-12-05T08:49:14Z",
+ "checks": [
+  {
+   "tier": "A",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.A"
+  },
+  {
+   "tier": "B",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.B"
+  },
+  {
+   "tier": "C",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.C"
+  },
+  {
+   "tier": "D",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.D"
+  },
+  {
+   "tier": "F",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・tier_f_downstream_coverage"
+  },
+  {
+   "tier": "G",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.G"
+  },
+  {
+   "tier": "H",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.H"
+  },
+  {
+   "tier": "T",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.T"
+  },
+  {
+   "tier": "P",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.P"
+  },
+  {
+   "tier": "L",
+   "status": "pass",
+   "detail": "--payload spec-validator.json・external_tiers.L"
+  }
+ ],
+ "sources_sha256": {
+  "01_hearing/決定ログ_進行中.md": "9dc77680c54eb1808391e3fe3625702eb63e0c8bd6c2d93609ea2e9d81ac8b5c"
+ }
+}
