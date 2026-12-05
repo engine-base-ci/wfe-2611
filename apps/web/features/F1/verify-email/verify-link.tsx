@@ -8,7 +8,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button, Callout, Loading, PAGE_ERROR, errorText } from "@/components/k";
+import { Button, Callout, BrandLoading, PAGE_ERROR, errorText } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
 import { verifySignup } from "@/lib/auth/ext";
@@ -124,7 +124,7 @@ function body(v: View, next: () => void) {
       <>
         <h1>確認しています</h1>
         {/* 枠と見出しを先に出し、文は 3 秒たっても終わらないときだけ（D-144.8・キャンバス AuthVerifying） */}
-        <Loading label="登録を確定しています…" />
+        <BrandLoading label="登録を確定しています…" />
       </>
     );
   if (v.kind === "ok")

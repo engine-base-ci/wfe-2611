@@ -15,7 +15,6 @@ import {
   RoomOverview,
   TalkEntry,
 } from "@/features/F5/room/overview";
-import { CreateForm, DocEditor } from "@/features/F4/doc/views";
 import { CreateTalk, EMPTY_VALUES, type CreateValues } from "@/features/F5/room/create-talk";
 import { TalkBody, TalkNotice } from "@/features/F5/room/talk";
 import { AiPanel, RunningBandTalk } from "@/features/F5/room/ticket-talk";
@@ -54,6 +53,7 @@ import {
   TALK_WRITING,
 } from "./room-data";
 import { CreatePage, ME, RoomPage, TicketFrame } from "./room-pages";
+import { NotionCreateForm } from "../../f4v2/notion-create";
 
 // prettier-ignore
 
@@ -78,30 +78,12 @@ function ct(
   rest: CtRest = {},
   ps: "PS0" | "PS2" = "PS2",
 ): ReactNode {
-  // 左は K-442 の作る面 v2（本番と同じ並び・PM の決め 2026-11-28）。欄の字は下絵の値（題名・確認項目）、本文は書いてあれば自由な 1 枚・無ければ種別のひな形
-  // 人が直した本文（marks.body = edited）は、ひな形を消して書いた形：本物の書く欄と同じ枠（DocEditor）に、書いた字を段落ごとに描く
-  const typed = values.marks?.body === "edited" && values.body !== "";
+  // 左は K-1460 の作る面（Notion の頁の作法・本番と同じ並びと部品・answer=f5333bdd04b5）。欄の字は下絵の値（題名・本文・確認項目・印）。
+  //   本文が空なら種別のひな形（薄い節と注）、字があれば書いた段落（ひな形を消した後）。並びは ../../f4v2/notion-create.tsx
+  //   create-talk-edited は人が自分で打った欄（K767-UI-019 の手順も案を使わずに打つ）なので、欄の印（AI の案・直しました）は出さない
+  const marks = values === EDITED ? undefined : values.marks;
   const form = (
-    <CreateForm
-      head={<></>}
-      titleValue={values.title}
-      body={typed ? "blank" : values.body ? "free" : "template"}
-      {...(typed
-        ? {
-            editor: (
-              <DocEditor note="Markdown を貼ると変換します">
-                <div className="k-f4d-big">
-                  {values.body.split("\n").map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
-                </div>
-              </DocEditor>
-            ),
-          }
-        : {})}
-      specs={values.checks.map((text) => ({ text }))}
-      customSlot={<></>} // 会社の項目は持たない種別（K-767 の会話の状態は会社の項目を使わない）
-    />
+    <NotionCreateForm title={values.title} body={values.body} checks={values.checks} {...(marks ? { marks } : {})} />
   );
   return (
     <CreatePage theme={theme} ps={ps}>

@@ -6,19 +6,15 @@ import type { ReactNode } from "react";
 import type { Theme } from "@/lib/theme";
 import { Button } from "@/components/k";
 import { Frame, Toast } from "../f4/frame";
+import { NotionDetailPage } from "@/features/F4/doc/notion/notion-parts";
+import "@/features/F4/body-edit/body-edit.css";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { MoreMenu } from "@/features/F4/detail-more/views";
 import { BodyView, CreateForm, FreeDoc, SPEC_DETAIL, SPEC_LINES } from "@/features/F4/doc/views";
 import { DetailPage, VersionsHead, VersionsView } from "@/features/F4/doc/detail-views";
 import { EditorDemo, type EditorPiece } from "@/features/F4/doc/editor-views";
-import {
-  CHOSEN,
-  ChosenLinks,
-  CreateHeadFull,
-  CreateLinkAddDialog,
-  GroupField,
-  RequiredTypes,
-} from "@/features/F4/doc/create-views";
+import { CreateHeadFull, GroupField, RequiredTypes } from "@/features/F4/doc/create-views";
+import { CHOSEN_LINKS, LinksView, NotionCreateForm } from "./notion-create";
 import {
   ConflictBand,
   DiscardDialog,
@@ -32,7 +28,6 @@ import {
 } from "@/features/F4/doc/detail-extra";
 
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
-const SAVED = "下書きを自動で保存しました（10:42）";
 const CRUMBS = [{ label: "チケット", href: "/tickets" }, { label: "チケットを作る" }];
 const EDITORS: Record<string, EditorPiece> = {
   "f4v2-editor-image-off": "base",
@@ -47,13 +42,21 @@ function create(theme: Theme, props: Partial<Parameters<typeof CreateForm>[0]> =
   return (
     <Frame theme={theme} crumbs={CRUMBS} dialog={dialog}>
       <div className="k-root">
-        <CreateForm
-          titleValue={FILLED}
-          body="free"
-          specs={SPEC_LINES}
-          head={<CreateHeadFull saved={SAVED} />}
-          {...props}
-        />
+        <CreateForm titleValue={FILLED} body="free" specs={SPEC_LINES} head={<CreateHeadFull />} {...props} />
+      </div>
+    </Frame>
+  );
+}
+
+/** K-1460 の作る面（頭・会話の無い器・欄）。器の並びは本番の作る面と同じ（.k-create-page の中に頭と section.k-create-wrap） */
+function notionCreate(theme: Theme, links: ReactNode): ReactNode {
+  return (
+    <Frame theme={theme} crumbs={CRUMBS}>
+      <div className="k-root k-create-page">
+        <CreateHeadFull />
+        <section className="k-create-wrap" aria-label="チケットを作る">
+          <NotionCreateForm title={FILLED} links={links} />
+        </section>
       </div>
     </Frame>
   );
@@ -104,6 +107,35 @@ function detail(o: DetailOpts): ReactNode {
   );
 }
 
+/** 本文を直す形（K-447）：本番と同じ K-1454 の詳細の器（NotionDetailPage・帯・確かめの箱は列の中・本文の上）に、本文の場所だけ差し込む
+ *  （K-1454 の範囲の回 4 回目・PM の決め：下絵の詳細の枠を本番の形に）。直している間は上の行の操作を引っ込める（本番の body-edit.css） */
+export function editDetail(o: {
+  theme: Theme;
+  dialog?: ReactNode;
+  above?: ReactNode;
+  writing?: boolean;
+  enter?: ReactNode;
+}): ReactNode {
+  const { theme, dialog, above, writing = false, enter } = o;
+  return (
+    <Frame theme={theme} crumbs={[{ label: "チケット", href: "/tickets" }, { label: "EG-119" }]} dialog={dialog}>
+      <NotionDetailPage
+        slots={{
+          ...(writing ? { acts: <></> } : {}),
+          doc: (
+            <div className="k-f4d-bodyedit">
+              {above}
+              <BodyView writing={writing} {...(enter ? { enter } : {})}>
+                <FreeDoc writing={writing} />
+              </BodyView>
+            </div>
+          ),
+        }}
+      />
+    </Frame>
+  );
+}
+
 const SPEC_EDIT_PANEL = {
   specsSlot: (
     <SpecsItemV3
@@ -134,15 +166,12 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
         customSlot: <RequiredTypes />,
         errors: { title: "題名を書いてください" },
       });
+    // つながりの 2 つは K-1460 の作る面（Notion の形・answer=f5333bdd04b5）で描く：つながりは本文の箱の外の .k-f4d-links（./notion-create.tsx）
     case "f4v2-create-links":
-      return create(theme, { links: <ChosenLinks rows={CHOSEN} /> });
+      return notionCreate(theme, <LinksView rows={CHOSEN_LINKS} />);
     case "f4v2-create-link-add":
-      return create(
-        theme,
-        // 足した行は無し・候補は「保守」に当たる 2 件（2026-11-28 決める人 answer=13cf83d4f60d）
-        { links: <ChosenLinks rows={[]} /> },
-        <CreateLinkAddDialog title={FILLED} />,
-      );
+      // 足した行は無し・候補は「保守」に当たる 2 件（2026-11-28 決める人 answer=13cf83d4f60d）
+      return notionCreate(theme, <LinksView rows={[]} adding={FILLED} />);
     case "f4v2-detail-item-edit":
       return detail({ theme, panel: { overrides: itemOverrides("edit") } });
     case "f4v2-detail-item-error":
@@ -172,14 +201,13 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
     case "f4v2-detail-empty":
       return detail({ theme, empty: true, enter: <EnterButton /> });
     case "f4v2-detail-edit-enter":
-      return detail({ theme, enter: <EnterButton /> });
+      return editDetail({ theme, enter: <EnterButton /> });
     case "f4v2-detail-edit-discard":
-      return detail({ theme, writing: true, acts: <></>, above: <EditBandMark />, dialog: <DiscardDialog /> });
+      return editDetail({ theme, writing: true, above: <EditBandMark />, dialog: <DiscardDialog /> });
     case "f4v2-detail-edit-conflict":
-      return detail({
+      return editDetail({
         theme,
         writing: true,
-        acts: <></>,
         above: (
           <>
             <EditBandMark />
@@ -188,10 +216,9 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
         ),
       });
     case "f4v2-detail-edit-session":
-      return detail({
+      return editDetail({
         theme,
         writing: true,
-        acts: <></>,
         above: (
           <>
             <EditBandMark />
@@ -200,10 +227,9 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
         ),
       });
     case "f4v2-detail-edit-failed":
-      return detail({
+      return editDetail({
         theme,
         writing: true,
-        acts: <></>,
         above: (
           <>
             <EditBandMark failed />

@@ -44,12 +44,12 @@ const cautionNote = (n: number): string =>
 const KEEP_LINE = "メールを送るなど、外に出る操作は、チェックとは別に人の承認が要ります。";
 
 const completeBtn = (page: Page) => page.getByRole("button", { name: "完了にする", exact: true });
-const panelOf = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル", exact: true });
+// K-1454（v1.0.4）：確認項目の行は右のパネルから本文の下の区画（section.k-detail-specs）へ移った。名前は前からの呼び方のまま
+const panelOf = (page: Page) => page.locator("section.k-detail-specs");
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-/** 右のパネルの「項目」を開き、確認項目の「開く」を押して行を出す（口は 1 回） */
+/** 確認項目の区画（K-1454 で右のパネルの「項目」タブから本文の下の section.k-detail-specs へ移った）の「開く」を押して行を出す（口は 1 回） */
 const openSpecs = async (page: Page): Promise<void> => {
-  await panelOf(page).getByRole("button", { name: "項目", exact: true }).click();
   await panelOf(page).getByRole("button", { name: "開く", exact: true }).click();
   await expect(panelOf(page).getByRole("checkbox").first()).toBeVisible();
 };
@@ -62,7 +62,7 @@ const TWO = (): KRow[] => [
 
 // ---------------------------------------------------------------- 確認項目の印
 
-test("K703-UI-001 右のパネルの確認項目（開いた形）：ナレッジから入った行に「ナレッジ：ページの名前」の印が付き（4 つ）、人が足した行（先月と同じ書式）には付かない", async ({
+test("K703-UI-001 確認項目の区画（本文の下・K-1454）の開いた形：ナレッジから入った行に「ナレッジ：ページの名前」の印が付き（4 つ）、人が足した行（先月と同じ書式）には付かない", async ({
   page,
 }) => {
   await mockGuard(page, MOCK_ROWS());

@@ -4,11 +4,14 @@
 //   切り替え：switchWorkspace → 200 は /tickets を開き直す（読みの鍵を全部捨てる・D-154.81）／404 は断りと自分の読み直し／
 //     ほか（503・網の切れ）は E-PAGE-003 の文。答えを待つ間はどの行も押せない。401 は call が入り直しへ送る
 //   届いた招待は数だけ出し、押せない形（押した先は代表の答え待ち・D-154.81）
+//   書きかけの作る面では、切り替えの口を呼ぶ前に確かめる（onPick を requestLeave で包む・とどまれば口を呼ばない・K-1471）
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { applyTheme } from "@/components/k/theme";
 import { call } from "@/lib/api/call";
+import { clearShellView } from "@/lib/shell-view";
+import { requestLeave } from "@/lib/leave-guard-state";
 import type { Theme } from "@/lib/theme";
 import {
   ORG_GONE,
@@ -28,6 +31,8 @@ import { ME_KEY } from "./use-me";
 
 const INVITES_KEY = ["k844", "invitations"] as const;
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+/** 外枠の答えの前の PC の行 */
+const PC_CHECKING = { title: "PC の状態を確かめています", hint: "" } as const;
 const DOWN = CATALOG["E-PAGE-003"]?.message ?? "E-PAGE-003";
 
 function useMeOnOpen(screen: string): UseQueryResult<MeAnswer> {
@@ -48,7 +53,8 @@ export interface MeMenuBoxProps {
   screen: string;
   /** 読み中・読めないときの名前（外枠の名前） */
   fallbackName: string;
-  bridgeConnected: boolean;
+  /** PC の状態。null は外枠の答えの前（分からない：嘘の「つないでいない」を出さない・K-1402） */
+  bridgeConnected: boolean | null;
   theme: Theme;
   onSignOut: () => void;
 }
@@ -61,7 +67,7 @@ export function MeMenuBox({ screen, fallbackName, bridgeConnected, theme, onSign
     <MeMenuPanel
       who={whoOf(answer, fallbackName)}
       aiHint={aiHintOf(answer, fallbackName)}
-      pc={pcLine(bridgeConnected)}
+      pc={bridgeConnected === null ? PC_CHECKING : pcLine(bridgeConnected)}
       theme={t}
       onTheme={(next) => {
         setT(next);
@@ -113,6 +119,7 @@ export function OrgMenuBox({ screen, workspaceName }: OrgMenuBoxProps) {
       return;
     }
     if (r.ok) {
+      clearShellView(); // 前の会社の外枠の表示の値を残さない（K-1402）
       window.location.assign("/tickets");
       return;
     }
@@ -131,7 +138,7 @@ export function OrgMenuBox({ screen, workspaceName }: OrgMenuBoxProps) {
     <OrgPanel
       rows={rows}
       busy={busy}
-      onPick={(id) => void pick(id)}
+      onPick={(id) => requestLeave(() => void pick(id))}
       invites={inviteLine(inv.isSuccess ? inv.data : null)}
       notice={
         unread ? (
