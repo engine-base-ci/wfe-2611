@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "scripts/ci/k1503_stage_merge_format_test.py": "木の node_modules/.bin の prettier・eslint を 26 本に流す。使い捨ての置き場を作る。G65 が毎回流す・K-1503"
+ }
+}
