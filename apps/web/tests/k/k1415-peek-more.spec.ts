@@ -12,6 +12,8 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { expectArrived } from "../_lib/arrive";
 
 const ALL = "/tickets?view=all";
+// K-1454（v1.0.4）：窓の中に題名の h2 のほか本文の区画・確認項目・やり取りの h2 が入った。題名は h2#ticket-side-title.k-ntitle（K-1454.md 当て所の表）
+const peekTitle = (page: Page) => peek(page).locator("h2#ticket-side-title");
 const rowLink = (page: Page, i: number) =>
   page
     .locator('table.k-list-table[aria-label="チケットの一覧"] tbody tr[data-ticket]')
@@ -33,7 +35,7 @@ async function openPeek(page: Page): Promise<void> {
   await open(page, ALL);
   await rowLink(page, 1).click();
   await expectPeek(page, "side");
-  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  await expect(peekTitle(page)).toHaveText("チケット 1");
 }
 
 test("K1415-UI-001 ① の「…」を押す：詳細の頁と同じ並び（複製する・ひな形にする・リンクをコピー・版と差分を見る・実行の記録を見る・消す）の箱が、窓の頭の「…」の下に窓より上で開く。「…」は窓の頭に 1 つだけ（中身の側に 2 つ目を出さない）", async ({
@@ -120,7 +122,7 @@ test("K1415-UI-005 ② 中央の窓には「…」を出さない（下絵 v104-
   await expect(peek(page).getByRole("button", { name: "ほかの操作" })).toHaveCount(0);
   await open(page, `${ALL}&open=EG-101`);
   await expectPeek(page, "side");
-  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  await expect(peekTitle(page)).toHaveText("チケット 1");
   await expect(moreBtn(page)).not.toHaveAttribute("aria-disabled", "true");
 });
 
@@ -153,7 +155,7 @@ test("K1415-UI-006 中身がまだ使えない間は「…」は押せない形�
   await expectPeek(page, "side");
   await expect(moreBtn(page)).toHaveAttribute("aria-disabled", "true");
   release();
-  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  await expect(peekTitle(page)).toHaveText("チケット 1");
   await expect(moreBtn(page)).not.toHaveAttribute("aria-disabled", "true");
   // 詳細の口が 500
   fail = true;
@@ -168,7 +170,7 @@ test("K1415-UI-007 ① を開いたまま背の 2 行目を押して中身を替
 }) => {
   await openPeek(page);
   await rowLink(page, 2).click();
-  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 2");
+  await expect(peekTitle(page)).toHaveText("チケット 2");
   await moreBtn(page).click();
   await page.getByRole("menuitem", { name: /版と差分を見る/ }).click();
   await expectArrived(page, new RegExp(`/tickets/${idOf(2)}/versions$`));
@@ -204,7 +206,7 @@ test("K1415-UI-008 窓から「消す」を確定する：窓は閉じ、URL は
   });
   await rowLink(page, 1).click();
   await expectPeek(page, "side");
-  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  await expect(peekTitle(page)).toHaveText("チケット 1");
   const lists = m.listCalls.length;
   await moreBtn(page).click();
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
@@ -313,7 +315,7 @@ test.describe("カレンダー・ガントの窓から消す", () => {
       await expect(v.ready(page)).toBeVisible();
       await v.target(page).click();
       await expectPeek(page, "side");
-      await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 5");
+      await expect(peekTitle(page)).toHaveText("チケット 5");
       const lists = m.listCalls.length;
       await deleteFromPeek(page);
       await expectClosed(page);
@@ -343,7 +345,7 @@ test("K1415-UI-012 窓から消した後の知らせの「元に戻す」：戻�
   await open(page, ALL);
   await rowLink(page, 1).click();
   await expectPeek(page, "side");
-  await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+  await expect(peekTitle(page)).toHaveText("チケット 1");
   await deleteFromPeek(page);
   await expectClosed(page);
   await expect(page.getByText("EG-101 を消しました")).toBeVisible();
@@ -371,7 +373,7 @@ for (const w of [375, 768, 1440] as const)
         q.get("q") === "EG-101" ? ok(items(1), { next_cursor: null }) : ok(items(3), { next_cursor: null }),
     });
     await open(page, `${ALL}&open=EG-101`, w);
-    await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+    await expect(peekTitle(page)).toHaveText("チケット 1");
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await overflow(), `幅 ${w}：窓を開いた形`).toBe(0);
@@ -416,7 +418,7 @@ for (const w of MATCH_WIDTHS)
             q.get("q") === "EG-101" ? ok(items(1), { next_cursor: null }) : ok(items(3), { next_cursor: null }),
         });
         expect((await page.goto(`${ALL}&open=EG-101`))?.status()).toBe(200);
-        await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+        await expect(peekTitle(page)).toHaveText("チケット 1");
       },
       { base: "/dev/mock/v104-detail", pairs: PAIRS },
     );
@@ -463,7 +465,7 @@ for (const w of MATCH_WIDTHS)
             q.get("q") === "EG-101" ? ok([item(1)], { next_cursor: null }) : ok(items(3), { next_cursor: null }),
         });
         expect((await page.goto("/tickets?view=all&sort=-due_on&open=EG-101"))?.status()).toBe(200);
-        await expect(peek(page).getByRole("heading", { level: 2 })).toHaveText("チケット 1");
+        await expect(peekTitle(page)).toHaveText("チケット 1");
       },
       { base: "/dev/mock/v104-detail", pairs: PEEK_PAIRS },
     );

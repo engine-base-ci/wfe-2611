@@ -91,7 +91,7 @@ test("K458-UI-002 対象の状態：使えるのは「複製する」「版と�
     await expect(it, String(re)).toHaveAttribute("aria-disabled", "true");
     expect(await opacityOf(it), `${re} の薄さ`).toBeCloseTo(0.55, 3);
   }
-  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(5);
+  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(INERT.length); // K-1458 で押せない物は 3 つ（INERT と同じ数）
   await expect(menu(page)).not.toContainText("⌘");
   await expect(menu(page)).not.toContainText("準備中");
 });
@@ -375,8 +375,9 @@ async function driveMenu(page: Page, width: number): Promise<void> {
   await setupMore(page);
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   expect((await page.goto(`/tickets/${TICKET}`))?.status()).toBe(200);
-  // 描き終わりの目印は頭の題（本文の区画は空のとき箱が隠れる・K-571 の後の詳細）
-  await expect(page.locator("header.k-page-head h1")).toBeVisible();
+  // 描き終わりの目印は頭の題（本文の区画は空のとき箱が隠れる・K-571 の後の詳細）。
+  //   K-1454（v1.0.4）：詳細の題名は題の行（header.k-page-head）を出て h1#ticket-title.k-ntitle に（K-1454.md 当て所の表）
+  await expect(page.locator("h1#ticket-title")).toBeVisible();
   await expect(page.locator('#k-main [aria-busy="true"]')).toHaveCount(0);
   await openMenu(page);
 }
