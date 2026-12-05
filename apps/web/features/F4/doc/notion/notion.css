@@ -418,7 +418,7 @@
   display: flex;
 }
 .k-skel-top {
-  min-height: var(--k-c-dialog-close-height);
+  min-height: var(--k-c-button-outlined-height);
 }
 /* 題名の棒は h1 の 1 行と同じ高さ（.k-ntitle の余白はそのまま）。行の箱を作らないよう横並びの箱にする */
 .k-skel-title {
