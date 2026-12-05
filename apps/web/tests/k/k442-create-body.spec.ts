@@ -29,6 +29,7 @@ import {
   openCreate,
   openDraft,
   overflowX,
+  pickDate,
   pickParent,
   settledDetail,
   writeBody,
@@ -215,17 +216,16 @@ test("K442-UI-007 作る前の確かめ：題名・担当者・期限が空だ�
   expect(m.creates).toHaveLength(0);
 });
 
-test("K442-UI-008 期限と開始と優先度：期限が今日より前は期限の欄の下に正本の文・開始が期限より後は開始日の欄の下・優先度「高」で理由が空は理由の欄の下。どれも口は呼ばれない", async ({
+test("K442-UI-008 期限と開始と優先度：開始が期限より後は開始日の欄の下・優先度「高」で理由が空は理由の欄の下。どれも口は呼ばれない（期限が今日より前は v1.0.4 K-1443 の DateField で選べない〔D-128.192〕ので、下書きに残った過去の期限で止める形は K1443-UI-003・008 が見る）", async ({
   page,
 }) => {
   const m = await open(page);
   await fillRequired(page);
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(jstDay(-1));
-  await page.getByRole("textbox", { name: "開始日", exact: true }).fill(jstDay(5));
+  // 期限は fillRequired の 3 日後。開始日は共通の日付の欄（K-1443）で 5 日後を選ぶ
+  await pickDate(page, "start_on", jstDay(5));
   await page.getByRole("combobox", { name: "優先度" }).click();
   await page.getByRole("option", { name: "高", exact: true }).click();
   await make(page).click();
-  await expect(page.getByText(msg("E-VAL-012"))).toBeVisible();
   await expect(page.getByText("開始は期限より前の日にしてください")).toBeVisible();
   await expect(page.getByText("優先度を高にする理由を書いてください")).toBeVisible();
   expect(m.creates).toHaveLength(0);
@@ -252,7 +252,7 @@ test("K442-UI-010 作る：口に届く形（scope_id・kind_id・title・assign
 }) => {
   const m = await open(page, { masters: { [TASK]: [...MASTER_ALL.slice(2, 4)] } });
   await fillRequired(page, "請求書を送る", "本文です");
-  await page.getByRole("textbox", { name: "開始日", exact: true }).fill(jstDay(1));
+  await pickDate(page, "start_on", jstDay(1)); // v1.0.4 K-1443：開始日は共通の日付の欄（打つ欄は無い）
   await page.getByRole("textbox", { name: "請求額", exact: true }).fill("95000");
   await page.getByRole("checkbox", { name: "佐藤" }).check();
   await make(page).click();
@@ -379,7 +379,8 @@ test("K442-UI-014 作った → 詳細：別の GET で読み直した詳細に�
   await expect(page.getByRole("region", { name: "本文" })).toContainText("月末の請求を出す");
   // K-1460 で替えた：会社の項目は詳細の属性の並び、確認項目は本文の列（K-1454 の当て所）
   await expect(items(page)).toContainText("95,000");
-  await expect(specsSec(page)).toContainText("請求書が宛先に届いている");
+  // 詳細の確認項目は閉じた形「N 件 ・ 開く」（specs-item.tsx の mode="detail"）。この行が見るのは件数
+  await expect(specsSec(page)).toContainText("1 件");
 });
 
 test("K442-UI-015 下書き（K-1470 で替えた）：書いても自動では残さず、「下書きのまま閉じる」を押したときに本文の木・edited・dismissed・fields・specs を 1 回で残す（sections は送らない）。頭に保存の状態は出さない", async ({
@@ -446,13 +447,14 @@ test("K442-UI-017 409 E-VAL-012・E-VAL-028：期限の欄の下に正本の文�
   const m = await open(page);
   await fillRequired(page, "請求書を送る", "残る本文");
   m.createReplies.push(conflict("E-VAL-012"), conflict("E-VAL-028"));
-  const due = page.getByRole("textbox", { name: "期限", exact: true });
+  // v1.0.4 K-1443：期限は共通の日付の欄（DateField）。誤りの字は欄の下の .k-err（打つ欄は無いので、直すのは日を選び直す）
+  const dueErr = form(page).locator(".k-datefield").filter({ has: page.locator("#due_on-label") }).locator(".k-err");
   for (const code of ["E-VAL-012", "E-VAL-028"]) {
     await make(page).click();
-    await expect(due).toHaveAccessibleDescription(new RegExp(msg(code)));
+    await expect(dueErr).toHaveText(msg(code));
     await expect(titleBox(page)).toHaveValue("請求書を送る");
     await expect(bodyBox(page)).toContainText("残る本文");
-    await due.fill(jstDay(5));
+    await pickDate(page, "due_on", jstDay(5));
   }
   await make(page).click();
   await settledDetail(page);

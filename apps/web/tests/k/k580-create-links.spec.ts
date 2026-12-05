@@ -477,7 +477,8 @@ test("K580-UI-019 幅 375・768・1440 のはみ出し 0：長い題名の相手
   const drafts = [draftOf([asDraft(LONG, "related"), asDraft(A, "derived_from")])];
   await mockCreate(page, { catalog: CATALOG, drafts });
   for (const w of WIDTHS) {
-    await openCreate(page, w);
+    // 下書きを渡したら下書きから開く（K-1470：続きは /tickets?new=1&draft=<id> で開いたときだけ・上の open と同じ）
+    await openDraft(page, D580, w);
     await loaded(page);
     await expect(items(page)).toHaveCount(2);
     const o = await overflowX(page);
