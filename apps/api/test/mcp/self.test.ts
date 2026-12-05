@@ -2,17 +2,60 @@
 // テストの名前の頭の行 ID（K1536-API-…）は 11_tickets/K-1536.md の表の行に 1 対 1 で結ぶ。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 土台は段 11 の me.harness.ts（K-833・本物の DB・本物の createApp と契約の入口・偽の画面のログイン Bearer fake:member:<会社>:<人>）。
-//   この葉の道具が中で呼ぶ口の振る舞い（hooks のファイル 8 枚）を extraHooks で読む。
-// 試験が前提にする形（K-1516 の土台・11_tickets/K-1536.md「前提と制約」）:
-//   /mcp は createApp に結ばれ、人の解決は createApp の resolve を通る（本番は OAuth の鍵・試験は土台の偽のログイン）。
-//   住所は apps/api/src/mcp/route.ts の MCP_PATH（文字の定数）。JSON-RPC 2.0・状態を持たない（initialize なしで tools/list・tools/call が通る）。
-//   道具は中で同じ口（同じ hooks・上限・入口 op.ts）を呼ぶ。口が 2xx なら structuredContent＝口の体そのまま・content[0].text＝その JSON。
-//   口が 2xx 以外なら isError: true・structuredContent＝{ status: <口の状態コード>, ...口の体（code・message・field） }。
-//   道具の入力の形が合わない（知らない欄・足りない・型が違う）は、口を呼ばずに断る（JSON-RPC の error か isError: true）。
-//   この葉のファイル apps/api/src/mcp/tools/self.ts は `export const tools`（K-1516 の McpTool の並び）を持ち、各道具の group は "self"。
+// 人と会社は段 11 の me.harness.ts（K-833）の setupMe が作る（本物の DB・kaname_auth.user と tenant_memberships つきの人・同じログインで別の会社）。
+//   比べる正の「口を直に呼んだ答え」も setupMe の call（本物の createApp・偽の画面のログイン）で取る。
+// /mcp は K-1516 の土台（11_tickets/K-1516.md）の形で、この試験が本物の createApp に registerMcp で付ける（K-1516 の mcp-core.test.ts と同じ組み方）：
+//   route.ts registerMcp(app, McpRouteOptions)・withMcpCall(resolver)／gate.ts buildRegistry・implementedBy・recordAudit／tools/self.ts の tools（この葉）。
+//   口の振る舞いは本物の hooks のファイル 8 枚（下の HOOK_FILES）。OAuth の鍵の確かめ（K-1514）とプランの可否（K-1517）は形だけ使い偽を差す。
+//   道具の答え：口が 2xx → isError false・structuredContent＝口の体・本文はその JSON／2xx でない → isError true・structuredContent { status, code }。
+//   入力の誤りは口を呼ばず isError（K-1516 の checkInput か、この葉の run の片方だけの確かめ）。
+// src のモジュールは it の中で動的 import で読む（まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023）。
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ObjectStore } from "@kaname/storage";
+import { localDriver } from "@kaname/storage/local";
+import { createRepository } from "@kaname/db/repository";
 import { afterAll, describe, expect, it } from "vitest";
+import { createApp } from "../../src/app.js";
+import type { Hook } from "../../src/contract/deps.js";
+import type { HookDeps, HookModule } from "../../src/hooks/registry.js";
 import { setupMe, type MeWorld, type P } from "../features/F10/me.harness.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SRC = join(HERE, "..", "..", "src");
+const WEB = "https://app.kaname.test";
+const PRM = "https://api.kaname.test/.well-known/oauth-protected-resource/mcp";
+/** 道具が中で呼ぶ口の振る舞い（apps/api/src/hooks の register・K-326） */
+const HOOK_FILES = [
+  "me-profile.ts",
+  "me-notify.ts",
+  "notifications-list.ts",
+  "notifications-read.ts",
+  "notices-read.ts",
+  "service-status-member.ts",
+  "saved-views.ts",
+  "saved-views-edit.ts",
+] as const;
+/** 道具が呼ぶ口 15 本（上限は上げておく。上限そのものは口の試験と K1516-API-022 が見る） */
+const OPS = [
+  "listNotifications",
+  "readNotification",
+  "readAllNotifications",
+  "listNotices",
+  "markNoticeRead",
+  "getServiceStatusForMember",
+  "listSavedViews",
+  "createSavedView",
+  "updateSavedView",
+  "deleteSavedView",
+  "getMe",
+  "updateMe",
+  "getNotificationSettings",
+  "updateNotificationSettings",
+  "copyNotificationSettings",
+] as const;
 
 const h = setupMe("me-profile.ts", {
   extraHooks: [
@@ -74,31 +117,87 @@ afterAll(async () => {
   }
 });
 
-/** /mcp の住所（K-1516 の定数）を、土台の call（/api/v1 からの道）の道に直す */
-async function mcpRel(): Promise<string> {
-  const { MCP_PATH } = (await import("../../src/mcp/route.js")) as { MCP_PATH: string };
-  return MCP_PATH.startsWith("/api/v1/") ? MCP_PATH.slice("/api/v1".length) : `/../..${MCP_PATH}`;
+/** プランで閉じた（会社|まとまり）。K-1517 の判定の偽 */
+const closed = new Set<string>();
+/** OAuth の鍵（K-1514）の偽：鍵の字から人を引く。形は K-1516 の鍵の形（16〜512 字）に入る */
+const tokenOf = (p: P) => `k1536-mcp-${p.tenantId}-${p.id}`;
+type McpApp = { request: (url: string, init: RequestInit) => Response | Promise<Response> };
+let mcpApp: Promise<McpApp> | null = null;
+
+/** 本物の createApp に K-1516 の /mcp を付けたアプリ（1 回だけ作る）。道具はこの葉の tools だけ */
+function mcp(): Promise<McpApp> {
+  mcpApp ??= (async () => {
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    const route = (await import(join(SRC, "mcp", "route.ts"))) as any;
+    const gate = (await import(join(SRC, "mcp", "gate.ts"))) as any;
+    const self = (await import(join(SRC, "mcp", "tools", "self.ts"))) as any;
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+    const repo = await createRepository(h.f.pool);
+    const objects = new ObjectStore(repo, localDriver(mkdtempSync(join(tmpdir(), "k1536-obj-"))), {
+      signingSecret: "k1536-files",
+    });
+    const d = {
+      appPool: h.f.pool,
+      authPool: h.f.admin,
+      repo,
+      objects,
+      config: { env: "test", baseUrl: "https://api.kaname.test", webBaseUrl: WEB, opsEmail: "ops@example.com" },
+    } as unknown as HookDeps;
+    const hooks: Record<string, Hook> = {};
+    for (const file of HOOK_FILES)
+      Object.assign(hooks, ((await import(join(SRC, "hooks", file))) as { register: HookModule }).register.make(d));
+    const limits: Record<string, number> = Object.fromEntries(OPS.map((op) => [op, 10_000]));
+    const app = createApp({
+      version: "test",
+      repo,
+      resolve: route.withMcpCall(async () => null),
+      contract: { hooks, limits },
+    });
+    route.registerMcp(app, {
+      tools: gate.buildRegistry([self.tools]),
+      implemented: gate.implementedBy(hooks, repo),
+      planAllows: async (tenantId: string, group: string) => !closed.has(`${tenantId}|${group}`),
+      audit: gate.recordAudit(h.f.pool),
+      verifyToken: async (token: string) => {
+        const m = /^k1536-mcp-([0-9a-f-]{36})-([0-9a-f-]{36})$/.exec(token);
+        if (!m) return null;
+        return {
+          resolved: {
+            ctx: { tenantId: m[1]!, userId: m[2]!, role: "member", stepUpAt: null },
+            sessionId: "",
+            authUserId: "",
+            termsPending: false,
+            mfaPending: false,
+          },
+          clientId: "https://claude.ai/oauth/claude-code-client-metadata",
+          clientName: "Claude",
+        };
+      },
+      loadCard: async () => null,
+      webBaseUrl: WEB,
+      resourceMetadataUrl: PRM,
+      allowedOrigins: ["https://claude.ai", WEB],
+      version: "test",
+    });
+    return app as McpApp;
+  })();
+  return mcpApp;
 }
 
-/** JSON-RPC を 1 つ送り、答え（JSON か SSE の最後の data）を返す */
+/** JSON-RPC を 1 つ /mcp に送り、答えを返す */
 async function rpc(p: P, method: string, params: Obj): Promise<{ http: number; body: Obj }> {
-  const r = await h.call(p, "POST", await mcpRel(), {
-    body: { jsonrpc: "2.0", id: ++rpcSeq, method, params },
-    headers: { accept: "application/json, text/event-stream" },
+  const app = await mcp();
+  const r = await app.request("http://localhost/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer ${tokenOf(p)}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcSeq, method, params }),
   });
   const raw = await r.text();
-  const ct = r.headers.get("content-type") ?? "";
-  let body: Obj = {};
-  if (ct.includes("text/event-stream")) {
-    const last = raw
-      .split("\n")
-      .filter((l) => l.startsWith("data:"))
-      .pop();
-    body = last ? (JSON.parse(last.slice(5).trim()) as Obj) : {};
-  } else if (raw.trim()) {
-    body = JSON.parse(raw) as Obj;
-  }
-  return { http: r.status, body };
+  return { http: r.status, body: raw.trim() ? (JSON.parse(raw) as Obj) : {} };
 }
 
 async function tool(p: P, name: string, args: Obj = {}): Promise<ToolOut> {
@@ -114,7 +213,6 @@ async function tool(p: P, name: string, args: Obj = {}): Promise<ToolOut> {
     text: content.find((c) => c.type === "text")?.text ?? null,
   };
 }
-
 /** 道具が成功した：HTTP 200・isError でない・text は structuredContent の JSON */
 function ok(o: ToolOut): Obj {
   expect(o.http, JSON.stringify(o)).toBe(200);
@@ -534,15 +632,45 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
     expect((await settingsOf(w.member))["email_digest"]).toBe(true);
   });
 
-  it("K1536-API-022 止めた人：get_me・list_notifications を呼んでも中身を返さない（HTTP か道具の答えの状態が 401／403）", async () => {
+  it("K1536-API-022 プランで「自分」を閉じた会社：13 個のどれを呼んでも口を呼ばず isError「いまのプランでは使えません（自分）」・知らせは未読のまま・見方は増えない。開け直すと呼べる", async () => {
     await h.ready();
     const w = await h.world();
-    await bell(w.stopped);
-    for (const name of ["get_me", "list_notifications"]) {
-      const o = await tool(w.stopped, name, {});
-      expect(o.sc?.["data"], name).toBeUndefined();
-      const status = o.http === 200 ? o.sc?.["status"] : o.http;
-      expect([401, 403], `${name} ${JSON.stringify(o)}`).toContain(status);
+    const n = await bell(w.member);
+    const view = await seedView(w.member, "K1536 閉じた会社の見方");
+    const notice = await opsNotice(w.tenantId);
+    const before = await h.num("select count(*) as n from saved_views where member_id = $1", [w.member.id]);
+    const args: Record<(typeof TOOLS)[number], Obj> = {
+      list_notifications: {},
+      mark_notifications_read: { notification_id: n },
+      list_notices: {},
+      mark_notice_read: { notice_id: notice },
+      get_service_status: {},
+      list_saved_views: {},
+      create_saved_view: { name: "K1536 閉じていて作れない", share: "self" },
+      update_saved_view: { saved_view_id: view, name: "K1536 閉じていて直せない" },
+      delete_saved_view: { saved_view_id: view },
+      get_me: {},
+      update_my_profile: { call_name: "とじた" },
+      get_notification_settings: {},
+      update_notification_settings: { email_digest: false },
+    };
+    closed.add(`${w.tenantId}|self`);
+    try {
+      for (const name of TOOLS) {
+        const o = await tool(w.member, name, args[name]);
+        expect(o.isError, name).toBe(true);
+        expect(o.text ?? "", name).toContain("いまのプランでは使えません（自分）");
+        expect(o.sc?.["data"], name).toBeUndefined();
+      }
+    } finally {
+      closed.delete(`${w.tenantId}|self`);
     }
+    expect(await readAtOf(n)).toBeNull();
+    expect(await h.num("select count(*) as n from notice_deliveries where notice_id = $1", [notice])).toBe(0);
+    expect(await h.num("select count(*) as n from saved_views where member_id = $1", [w.member.id])).toBe(before);
+    expect((await viewRow(view))["name"]).toBe("K1536 閉じた会社の見方");
+    expect((await viewRow(view))["deleted_at"]).toBeNull();
+    expect((await settingsOf(w.member))["email_digest"]).toBe(true);
+    ok(await tool(w.member, "get_me", {}));
   });
 });
