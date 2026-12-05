@@ -12,7 +12,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog as D } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import { useCallback, useRef, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { useCallback, useRef, type ComponentProps, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { Button } from "./button";
 
 const CLOSE_LABEL = "閉じる";
@@ -146,6 +146,8 @@ export function Dialog({
 
 export interface ConfirmProps {
   title: ReactNode;
+  /** 閉じた後に焦点を戻す所（無ければ Base UI の既定＝開く前に焦点があった所）。開く前の要素が消える呼び手（選ぶ欄の項目から開く・K-1501）が渡す */
+  finalFocus?: ComponentProps<typeof AlertDialog.Popup>["finalFocus"];
   description?: ReactNode;
   confirmLabel: string;
   open: boolean;
@@ -168,6 +170,7 @@ export interface ConfirmProps {
 }
 export function Confirm({
   title,
+  finalFocus,
   description,
   confirmLabel,
   open,
@@ -206,7 +209,13 @@ export function Confirm({
     >
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="k-backdrop" />
-        <AlertDialog.Popup className="k-dialog" data-size="confirm" initialFocus={cancelRef} onKeyDown={keepTabInside}>
+        <AlertDialog.Popup
+          className="k-dialog"
+          data-size="confirm"
+          initialFocus={cancelRef}
+          {...(finalFocus === undefined ? {} : { finalFocus })}
+          onKeyDown={keepTabInside}
+        >
           <div className="k-dialog-head">
             <AlertDialog.Title className="k-dialog-title">{title}</AlertDialog.Title>
           </div>

@@ -194,6 +194,13 @@ export function GroupField({
 }: Common & { scopeId: string | null; childCount: number }): ReactNode {
   const shell = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes("tickets"), ...ONCE });
   const move = useMoveChildren(c);
+  // 移し方の小窓を閉じたら焦点をグループの欄に戻す（開く前の焦点は選ぶ欄の項目で、閉じた時には消えている・K1501-UI-004）。
+  //   欄の箱を属性の値の直下に保つため包まず、直前の目印から同じ値の所の欄を引く
+  const mark = useRef<HTMLSpanElement>(null);
+  const backToField = useCallback(
+    () => mark.current?.parentElement?.querySelector<HTMLElement>('[role="combobox"]') ?? true,
+    [],
+  );
   const scopes = shell.data;
   const now = scopes?.rows.find((g) => g.id === scopeId) ?? null;
   if (!now) return null;
@@ -216,6 +223,7 @@ export function GroupField({
       : undefined;
   return (
     <>
+      <span ref={mark} hidden />
       <PickField
         {...c}
         label="グループ"
@@ -232,6 +240,7 @@ export function GroupField({
         busy={move.busy}
         onPick={(mode) => void move.pick(mode)}
         onCancel={() => move.setTarget(null)}
+        finalFocus={backToField}
       />
     </>
   );
