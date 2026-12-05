@@ -671,7 +671,7 @@ export function PanelClose() {
 
 /** 右のパネル：今の詳細の右のパネルの形のまま、やり取りと AI だけを持つ（属性は題名の下へ移した・answer=995d11b3a16a）。
  *  1023 以下は今の詳細と同じく本文の下に回る（ticket-detail.css の .k-detail の決まり） */
-export function NotionPanel() {
+export function NotionPanel({ children }: { children?: ReactNode } = {}) {
   return (
     <aside aria-label="チケットのパネル" className="k-detail-panel">
       <PanelClose />
@@ -684,7 +684,7 @@ export function NotionPanel() {
           高本のAI
         </button>
       </nav>
-      <TalkBody />
+      {children ?? <TalkBody />}
     </aside>
   );
 }
@@ -694,17 +694,23 @@ export function NotionDetailPage({
   mode = "read",
   open = null,
   titleEditing = false,
+  extra,
+  talk,
 }: {
   mode?: DocMode;
   open?: OpenProp;
   titleEditing?: boolean;
+  /** 左の列の本文の後に足す区画（下絵 f11 の「ゲストに見せる」・本番の詳細の確認項目の後と同じ置き場） */
+  extra?: ReactNode;
+  /** 右のパネルのやり取りの中身（既定は TalkBody） */
+  talk?: ReactNode;
 }) {
   return (
     <div className="k-detail k-nsplit">
       <section className="k-root k-nsplit-main" aria-label="チケットの本文">
-        <NotionTicket mode={mode} open={open} activity={false} titleEditing={titleEditing} />
+        <NotionTicket mode={mode} open={open} activity={false} titleEditing={titleEditing} extra={extra} />
       </section>
-      <NotionPanel />
+      <NotionPanel>{talk}</NotionPanel>
     </div>
   );
 }
@@ -756,6 +762,7 @@ export function NotionTicket({
   creating = false,
   titleEditing = false,
   foot,
+  extra,
 }: {
   mode?: DocMode;
   open?: OpenProp;
@@ -768,6 +775,8 @@ export function NotionTicket({
   foot?: ReactNode;
   /** 下絵：題名を直している最中の形 */
   titleEditing?: boolean;
+  /** 本文の後に足す区画（頁だけ・本番の詳細の「ゲストに見せる」の置き場） */
+  extra?: ReactNode;
 }) {
   return (
     <article className="k-nticket" data-compact={compact || undefined}>
@@ -775,6 +784,7 @@ export function NotionTicket({
       <InlineTitle value={titleEditing ? EDITING_TITLE : title} editing={titleEditing} level={compact ? 2 : 1} />
       <PropList open={open} />
       <NotionDoc mode={mode} />
+      {extra}
       {activity ? (
         <section className="k-nactivity" aria-label="やり取り">
           <h2 className="k-nactivity-title">やり取り・更新の記録</h2>
