@@ -5,7 +5,7 @@ import { MOCKS } from "./mocks";
 
 // 段 2（F1 の残り）の詳細のモックの索引（部品先行・枝 c/段2）。1 行 ＝ 1 つの状態。押すとその状態だけを開く
 export default function MockF1Index() {
-  const screens = ["login", "password-reset", "mfa-setup", "help"] as const;
+  const screens = ["login", "password-reset", "mfa-setup", "help", "connect-ai"] as const;
   return (
     <main className="k-root k-page" aria-labelledby="mock-f1-title">
       <header className="k-page-head">
