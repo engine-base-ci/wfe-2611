@@ -296,8 +296,10 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
     return () => el.removeEventListener("keydown", onBubbleKey);
   }, [editor, onBubbleKey]);
 
+  // 編集の部品ができる前（immediatelyRender: false の最初の描画）は本文の欄（role=textbox）がまだ無い。
+  //   遅く読む間の枠（doc-editor.tsx の Loading）と同じ印 aria-busy を付け、欄が出たら外す（待つ側は時間でなくこの印を見る）
   return (
-    <div className="k-f4d-ed2">
+    <div className="k-f4d-ed2" aria-busy={editor ? undefined : "true"}>
       <div className="k-f4d-editor" data-writing="true">
         <EditorContent editor={editor} className="k-f4d-doc k-f4d-big" />
         {/* 行の左の「＋」「⋮⋮」（K-1453）。置き場は本文の部品の箱（.k-f4d-ed2） */}
