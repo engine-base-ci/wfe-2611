@@ -74,11 +74,12 @@ const PAIRS: FidelityPair[] = [
   props: props as string[],
 }));
 // 窓の中の詳細のチケット 1 枚は縁と地を描かない（箱の中に箱を作らない）。K-1454（v1.0.4・R15）で本番は白いカード .k-detail-card から
-//   Notion の作法の article.k-nticket に替わった（下絵 v104-detail はカードのまま）。地と縁の線だけを比べる（幅と位置は K-1454 の列の決まり）
+//   Notion の作法の article.k-nticket に替わった（2026-12-05 範囲の回 4 回目の直しで下絵 v104-detail の窓の中身も同じ article.k-nticket に替えた）。
+//   地と縁の線だけを比べる（幅と位置は K-1454 の列の決まり）
 PAIRS.push({
   name: "card",
   role: "card",
-  canvas: ".k-peek .k-detail-card",
+  canvas: ".k-peek .k-nticket",
   app: ".k-peek .k-nticket",
   props: ["background-color", "border-top-width"],
 });
@@ -391,13 +392,30 @@ test("K1411-UI-025 Control を押しながら題名を押す：窓は開かず�
   page,
   context,
 }) => {
-  await mockList(page);
+  // 別のタブは page.route の外：口の差し替えを context に置く（頁にだけ置くと別のタブは /login?next=… へ移る・範囲の回 #182）。
+  //   見るのは「ブラウザが別のタブで /tickets/<id> を開く」ことだけで、別のタブの中身（詳細の頁）は見ない。
+  //   別のタブで本物の詳細の頁を立ち上げると、文書 200 の後に load が来ないことがある（範囲の回 5 回目 wfe 47501254287・K1412-UI-003 と同じ形）。
+  //   別のタブの文書（/tickets/<id> の頁の移り）だけを小さな HTML で答え、ほかの要求は差し替えずに通す
+  await mockList(context);
+  await context.route(
+    (u) => u.pathname === `/tickets/${idOf(1)}`,
+    (route, req) =>
+      req.isNavigationRequest() && req.resourceType() === "document"
+        ? route.fulfill({
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: "<!doctype html><title>別のタブ</title>",
+          })
+        : route.fallback(),
+  );
   await open(page, ALL);
   const before = page.url();
   const opened = context.waitForEvent("page");
   await rowLink(page, 1).click({ modifiers: ["Control"] });
   const tab = await opened;
   await expect.poll(() => tab.url()).toContain(`/tickets/${idOf(1)}`);
+  // 読み込みの途中で閉じない（K1412-UI-003）。文書は小さな HTML なのですぐ load になる
+  await tab.waitForLoadState();
   await tab.close();
   await expectClosed(page);
   expect(page.url()).toBe(before);

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { kList, kOptions, kPick } from "../_lib/kselect";
 import { expectArrived } from "../_lib/arrive";
-import { draftRow, form, loaded, mockCreate, openCreate, openDraft } from "./create-mock";
+import { NEW_ID, draftRow, form, loaded, mockCreate, openCreate, openDraft } from "./create-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
   CREATE_PAIRS,
@@ -146,6 +146,8 @@ test("K1442-UI-004 種別：顔は種別の色の札（タスク teal・課題 w
   const m = await openV104Create(page);
   await expect(pick(page, "種別").locator(".k-chip")).toHaveAttribute("data-f7-tone", "teal");
   await pick(page, "種別").click();
+  await expect(kList(page)).toBeVisible();
+  await expect(kList(page).getByRole("option")).toHaveCount(4);
   const tones = await kList(page)
     .locator(".k-kselect-item .k-chip")
     .evaluateAll((els) => els.map((e) => `${e.textContent?.trim()}:${e.getAttribute("data-f7-tone")}`));
@@ -199,6 +201,8 @@ test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマ�
   const m = await openV104Create(page);
   await expect(pick(page, "状態").locator(".k-chip")).toHaveText("未着手");
   await pick(page, "状態").click();
+  await expect(kList(page)).toBeVisible();
+  await expect(kList(page).getByRole("option")).toHaveCount(STAGES.length);
   const rows = await kList(page)
     .getByRole("option")
     .evaluateAll((els) =>
@@ -221,6 +225,8 @@ test("K1442-UI-008 節目（下絵 create-milestone-open）：会社の節目 3 
   const m = await openV104Create(page);
   await expect(pick(page, "節目")).toContainText("選ぶ");
   await pick(page, "節目").click();
+  await expect(kList(page)).toBeVisible();
+  await expect(kList(page).getByRole("option")).toHaveCount(MILESTONES.length);
   const rows = await kList(page)
     .getByRole("option")
     .evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, "")));
@@ -241,6 +247,21 @@ test("K1442-UI-013 状態と節目に触らずに作る・会社に節目が 0 �
   page,
 }) => {
   const m = await openV104Create(page);
+  // 作れたら作る面は作ったチケットの詳細へ文書で移る（window.location.assign）。見るのは作る口の体だけで、詳細の頁の中身は見ない。
+  //   本物の詳細の頁の文書は答えが来ないことがあり、その移りの最中に口の差し替えを外す unrouteAll が答えずに時間切れになった
+  //   （wfe 47501254287 pull-10 の trace：作る口 201 の直後に GET /tickets/<id> が始まり、答えの無いまま unrouteAll が 58 秒）。
+  //   移った先の文書だけを小さな HTML で答え（K1412-UI-003 の guardContext と同じ形）、着いてから差し替えを外す
+  await page.route(
+    (u) => u.pathname === `/tickets/${NEW_ID}`,
+    (route, req) =>
+      req.isNavigationRequest() && req.resourceType() === "document"
+        ? route.fulfill({
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: "<!doctype html><title>作った</title>",
+          })
+        : route.fallback(),
+  );
   await fillMin(page);
   await make(page).click();
   await expect
@@ -248,6 +269,7 @@ test("K1442-UI-013 状態と節目に触らずに作る・会社に節目が 0 �
       m.creates[0] ? Object.keys(m.creates[0]).filter((k) => k === "stage_id" || k === "milestone_id") : null,
     )
     .toEqual([]);
+  await expectArrived(page, (u) => u.pathname === `/tickets/${NEW_ID}`);
   await page.unrouteAll({ behavior: "ignoreErrors" });
   const m2 = await openV104Create(page, 1440, {}, 2, []);
   await pick(page, "節目").click();
@@ -531,7 +553,11 @@ test("K1442-UI-011 キーボードで選ぶ：種別の一覧を Enter で開い
   await pick(page, "種別").focus();
   await page.keyboard.press("Enter");
   await expect(kList(page)).toBeVisible();
+  // 開きの動きが済み、選んだ行（タスク）に焦点が置かれてから ↓ を押す（K1435-UI-004・K1441-UI-003 と同じ待ち）
+  const hi = kList(page).locator('[role="option"][data-highlighted]');
+  await expect(hi).toHaveText(/タスク/);
   await page.keyboard.press("ArrowDown");
+  await expect(hi).toHaveText(/課題/);
   await page.keyboard.press("Enter");
   await expect(kList(page)).toBeHidden();
   await expect(pick(page, "種別")).toContainText("課題");
