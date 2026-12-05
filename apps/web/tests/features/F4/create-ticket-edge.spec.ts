@@ -7,7 +7,24 @@ import { bodyBox } from "../../k/create-mock";
 import { shellData } from "../../k/shell-answer";
 import { expectDisabled } from "../../_lib/hydrated";
 import { expectArrived } from "../../_lib/arrive";
-import { R, WS_A, ID, KINDS, P, gate, mockApi, open, form, fillAll, create, loaded, titleBox, closeKeep, openDraft, acceptLeave } from "./create-ticket-setup";
+import {
+  R,
+  WS_A,
+  ID,
+  KINDS,
+  P,
+  gate,
+  mockApi,
+  open,
+  form,
+  fillAll,
+  create,
+  loaded,
+  titleBox,
+  closeKeep,
+  openDraft,
+  acceptLeave,
+} from "./create-ticket-setup";
 
 row(R["K60-UI-021"], async (page) => {
   const m = await mockApi(page);
