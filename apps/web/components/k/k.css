@@ -25,8 +25,9 @@
 }
 /* 書く欄は焦点で縁に色を付けない（v1.0.4 の要望 R2・D-128.193）。書いている場所は点滅する縦棒（カーソル）と、
    項目名が濃い字になることで示す（キーボードで来た人にも同じ）。押す物（ボタン・四角・丸・字を打たない input・選ぶ欄・札）は
-   キーボードのときだけ上の輪のまま（:not で外す型は画面の試験の WRITE と同じ 10 個） */
-.k-root
+   キーボードのときだけ上の輪のまま（:not で外す型は画面の試験の WRITE と同じ 10 個）。
+   小窓（.k-dialog）は body の直下に描かれ .k-root の外なので、同じ規則を小窓にも当てる（K1440-UI-006 gr-add の名前・短い名前） */
+:is(.k-root, .k-dialog)
   :is(
     input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not(
         [type="file"]
@@ -34,11 +35,11 @@
     textarea,
     [contenteditable="true"]
   ):focus-visible,
-.k-root .k-input:not(select):focus {
+:is(.k-root, .k-dialog) .k-input:not(select):focus {
   outline: 0;
 }
 /* 書く欄の輪の幅は焦点の前から 0（焦点の前の既定 medium＝3px が焦点で 0 に替わると、焦点で輪の値が替わる・K1440-UI-001・006）。選び方は上の焦点の規則と同じ */
-.k-root
+:is(.k-root, .k-dialog)
   :is(
     input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not(
         [type="file"]
@@ -46,7 +47,7 @@
     textarea,
     [contenteditable="true"]
   ),
-.k-root .k-input:not(select) {
+:is(.k-root, .k-dialog) .k-input:not(select) {
   outline: 0;
 }
 /* 焦点の間にポインタを置いても縁は焦点の前の線の色のまま（焦点だけでは縁に触らない・K1440-UI-006）。誤りの出ている欄は外す（赤い縁を消さない） */
