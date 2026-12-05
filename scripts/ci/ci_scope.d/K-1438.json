@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F7/overview/overview-data.ts", "apps/web/features/F7/notice/notice-text.ts", "apps/web/components/k/shell.tsx", "apps/web/features/F4/ticket-list/list-table.tsx", "apps/web/features/F4/create-ticket/ticket-shell.tsx", "apps/web/components/k/tone.ts", "apps/web/app/(dev)/dev/mock/f4/frame.tsx", "apps/web/app/(dev)/dev/mock/f9/frame.tsx", "apps/web/app/(dev)/dev/mock/f10/frame.tsx"], "tests": ["apps/web/tests/k/k1438-person-tone.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1438-person-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx を読み、人の色の別の決めが tone.ts の外に無いかと、personTone を読む所・外枠に member.id を渡す所を確かめる（K-1438）"
+ }
+}
