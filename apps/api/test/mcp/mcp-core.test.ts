@@ -59,7 +59,7 @@ interface World {
   raw: (init: RequestInit & { path?: string }) => Promise<Response>;
   rpc: (method: string, params?: unknown, who?: Person) => Promise<Json>;
   call: (name: string, args?: unknown, who?: Person) => Promise<Json>;
-  seen: { op: string; ctx: TenantContext; input: unknown }[];
+  seen: { op: string; ctx: TenantContext; input: unknown; headers: Record<string, string | undefined> }[];
   plan: { calls: [string, string][]; closed: Set<string>; down: boolean };
   verify: ReturnType<typeof vi.fn>;
   reply: { current: HookReply };
@@ -75,7 +75,12 @@ async function world(o: { tools?: (m: Any) => Any[]; audit?: Any; terms?: boolea
   const reply = { current: { status: 200, body: { data: [{ id: "n1", title: "知らせ" }], next_cursor: null } } as HookReply };
   const record = (op: string, r: () => HookReply): Hook => ({
     before: async (a) => {
-      seen.push({ op, ctx: a.ctx, input: a.input });
+      seen.push({
+        op,
+        ctx: a.ctx,
+        input: a.input,
+        headers: { "idempotency-key": a.c.req.header("idempotency-key"), "x-evil": a.c.req.header("x-evil") },
+      });
       return r();
     },
   });
@@ -109,10 +114,12 @@ async function world(o: { tools?: (m: Any) => Any[]; audit?: Any; terms?: boolea
       clientId: "https://claude.ai/oauth/claude-code-client-metadata",
       clientName: "Claude",
     });
-  const verify = vi.fn(async (token: string) => principals.get(token) ?? null);
+  // K-1514 の createOAuthTokenCheck と同じ形：頭を受けて人か null
+  const verify = vi.fn(async (h: Headers) => principals.get((h.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null);
   const plan = { calls: [] as [string, string][], closed: new Set<string>(), down: false };
-  const planAllows = async (tenantId: string, group: string) => {
-    plan.calls.push([tenantId, group]);
+  // K-1517 の mcpPlanGate を本物のサーバーが包む形：人とまとまりを受けて真偽
+  const planAllows = async (p: Any, group: string) => {
+    plan.calls.push([p.resolved.ctx.tenantId, group]);
     if (plan.down) throw new Error("プランの表を読めない");
     return !plan.closed.has(group);
   };
@@ -191,6 +198,19 @@ function defaultTools(m: Any): Any[] {
       run: async (input: Json, api: Any) => toResult(await api("updateMe", { body: { call_name: input.call_name } }), WEB),
     },
     {
+      name: "update_with_key",
+      title: "冪等の鍵つきで直す",
+      description: "idempotency-key を付けて呼ぶ",
+      operationIds: ["updateMe"],
+      readOnly: false,
+      destructive: false,
+      group: "self",
+      card: null,
+      inputSchema: { type: "object", properties: {} },
+      run: async (_i: Json, api: Any) =>
+        toResult(await api("updateMe", { body: { call_name: "x" }, headers: { "idempotency-key": "draft-0001", "x-evil": "1" } }), WEB),
+    },
+    {
       name: "create_stage_for_test",
       title: "段を作る",
       description: "段を作る（管理者）",
@@ -256,15 +276,23 @@ describe("K-1516 /mcp の入口（HTTP と鍵）", () => {
     expect(w.verify).not.toHaveBeenCalled();
   });
 
-  it("K1516-API-002 知らない鍵・Basic・短すぎる鍵・空の Bearer：どれも 401 と同じ頭。形の違う鍵では確かめを呼ばない", async () => {
+  it("K1516-API-002 知らない鍵・短すぎる鍵・空の Bearer は 401 と error=\"invalid_token\" つきの頭・Basic は鍵なしと同じ頭。形の違う鍵では確かめを呼ばない", async () => {
     const w = await world();
-    for (const h of ["Bearer mcp-test-token-unknown-0000", "Basic dXNlcjpwYXNz", "Bearer short", "Bearer "]) {
+    const bad = `Bearer error="invalid_token", resource_metadata="${PRM}"`;
+    const cases: [string, string][] = [
+      ["Bearer mcp-test-token-unknown-0000", bad],
+      ["Bearer short", bad],
+      ["Bearer ", bad],
+      ["Basic dXNlcjpwYXNz", `Bearer resource_metadata="${PRM}"`],
+    ];
+    for (const [h, want] of cases) {
       const r = await w.post({ jsonrpc: "2.0", id: 1, method: "ping" }, { authorization: h });
       expect(r.status, h).toBe(401);
-      expect(r.headers.get("www-authenticate"), h).toBe(`Bearer resource_metadata="${PRM}"`);
+      expect(r.headers.get("www-authenticate"), h).toBe(want);
+      expect(await r.json(), h).toEqual({ error: "invalid_token" });
     }
     expect(w.verify).toHaveBeenCalledTimes(1);
-    expect(w.verify).toHaveBeenCalledWith("mcp-test-token-unknown-0000");
+    expect((w.verify.mock.calls[0]![0] as Headers).get("authorization")).toBe("Bearer mcp-test-token-unknown-0000");
   });
 
   it("K1516-API-003 鍵の確かめが落ちる：503・本文 temporarily_unavailable・WWW-Authenticate なし・ログに鍵の字を出さない", async () => {
@@ -345,9 +373,9 @@ describe("K-1516 /mcp の入口（HTTP と鍵）", () => {
     expect((await w.post(body)).status).toBe(200);
   });
 
-  it("K1516-API-010 体が 1MB を超える：413・道具は動かない", async () => {
+  it("K1516-API-010 体が 4.5MB（4,718,592 バイト）を超える：413・道具は動かない（3MB の添付を base64 にした 4MB は通る大きさ）", async () => {
     const w = await world();
-    const big = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "update_my_call_name", arguments: { call_name: "あ".repeat(400_000) } } });
+    const big = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "update_my_call_name", arguments: { call_name: "あ".repeat(1_700_000) } } });
     const r = await w.post(big);
     expect(r.status).toBe(413);
     expect(w.seen).toEqual([]);
@@ -624,18 +652,21 @@ describe("K-1516 道具の型と集め", () => {
     expect("ab".match(m.types.TOOL_NAME_RE)).toBeNull();
   });
 
-  it("K1516-API-030 トグルの 12 のまとまり（鍵と名前と並び）", async () => {
+  it("K1516-API-030 トグルの 12 のまとまり（鍵と名前と並び）は K-1517 の MCP_GROUPS・MCP_GROUP_INFO から作る（2 か所に持たない）", async () => {
     const m = await mods();
+    const billing = (await import("@kaname/billing")) as Any;
+    expect(m.types.TOGGLE_GROUPS.map((g: Any) => g.key)).toEqual([...billing.MCP_GROUPS]);
+    expect(m.types.TOGGLE_GROUPS.map((g: Any) => g.label)).toEqual(billing.MCP_GROUPS.map((k: string) => billing.MCP_GROUP_INFO[k].label));
     expect(m.types.TOGGLE_GROUPS).toEqual([
       { key: "view", label: "見る" },
       { key: "create", label: "作る" },
       { key: "update", label: "更新" },
       { key: "talk", label: "話す" },
-      { key: "records", label: "記録" },
+      { key: "record", label: "記録" },
       { key: "handover", label: "渡す" },
       { key: "run", label: "実行" },
       { key: "knowledge", label: "知識" },
-      { key: "conversations", label: "会話" },
+      { key: "conversation", label: "会話" },
       { key: "self", label: "自分" },
       { key: "settings_read", label: "設定の読み" },
       { key: "settings_write", label: "設定の変更" },
@@ -676,5 +707,12 @@ describe("K-1516 道具の型と集め", () => {
     expect(server).toMatch(/registerMcp\(/);
     expect(server).toMatch(/MCP_TOOL_MODULES/);
     expect(server).toMatch(/withMcpCall\(/);
+  });
+  it("K1516-API-034 中の呼び出しの頭：道具が渡した idempotency-key だけを口に渡す（ほかの頭は落とす）", async () => {
+    const w = await world();
+    const r = resultOf(await w.call("update_with_key"));
+    expect(r["isError"]).toBe(false);
+    expect(w.seen).toHaveLength(1);
+    expect(w.seen[0]!.headers).toEqual({ "idempotency-key": "draft-0001", "x-evil": undefined });
   });
 });
