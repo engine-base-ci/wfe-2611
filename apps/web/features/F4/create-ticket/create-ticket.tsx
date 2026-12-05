@@ -490,7 +490,8 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                 )
               }
               name="title"
-              required
+              /* 項目名は読み上げだけ（見えない）なので必須の印 * は付けず aria-required で必須を伝える：隠れた物も読む名前でも「題名」のまま（K-1471 UI-001） */
+              aria-required
               placeholder="題名"
               value={d.title ?? ""}
               onChange={(e) => {
