@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["scripts/ci/canvas_field_gate.py", "scripts/ci/g65.d/K-1355.txt", "05_flow/build_testplan.py", ".github/workflows/v3-gate.yml", "ticket-flow.yaml"], "tests": ["scripts/ci/k1355_canvas_derive_test.py"]}
+ ],
+ "reads_ok": {
+  "scripts/ci/k1355_canvas_derive_test.py": "検査 scripts/ci/canvas_field_gate.py のソース（説明の字を除く字の定数に canvas_none が無いか・K1355-CG-011）・G65 の置き場 scripts/ci/g65.d/K-1355.txt・CI の定義 .github/workflows/v3-gate.yml とその作り手 05_flow/build_testplan.py の G68 の行（K1355-CG-020）を読み、検査を tempfile の作りものの木と git で子プロセスで流す（K1355-CG-001〜023 のうち 011・013・020 を除く。作りものの木に ticket-flow.yaml の changes_ignore も置く）。G65 が毎回流す（K-1355）"
+ }
+}
