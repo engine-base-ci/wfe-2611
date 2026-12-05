@@ -1,0 +1,1 @@
+python3 scripts/ci/k1338_welcome_sites_test.py
