@@ -1,0 +1,5 @@
+{
+  "data_links": [
+    {"paths": ["ci/**"], "tests": ["scripts/ci/k1325_dup_check_test.py"]}
+  ]
+}
