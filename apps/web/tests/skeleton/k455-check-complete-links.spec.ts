@@ -307,7 +307,7 @@ test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼
   expect(posts.n).toBe(0);
   await addDialog.getByRole("button", { name: "やめる", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // パネルを閉じていても、足す小窓が開き、パネルも開く
+  // パネルを閉じていても、足す小窓が開く（K-1454：確認項目は本文の下なのでパネルは閉じたまま）
   const panel = page.getByRole("complementary", { name: "チケットのパネル" });
   await panel.getByRole("button", { name: "パネルを閉じる" }).click();
   await expect(panel).toBeHidden();
@@ -315,7 +315,7 @@ test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼
   await page.getByRole("dialog").getByRole("button", { name: "確認項目を足す", exact: true }).click();
   await expect(addDialog).toBeVisible();
   // 小窓（modal）が開いている間は、ほかの所が読み上げから外れる（aria-hidden）。パネルは読み上げから外れた物も含めて探す
-  await expect(page.getByRole("complementary", { name: "チケットのパネル", includeHidden: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "チケットのパネル", includeHidden: true })).toBeHidden();
   expect(posts.n).toBe(0);
   await addDialog.getByRole("button", { name: "やめる", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
