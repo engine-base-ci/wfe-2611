@@ -1,0 +1,6 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F4/doc/notion/notion-parts.tsx", "apps/web/features/F4/create-ticket/title-edit.tsx", "apps/web/features/F4/create-ticket/detail-props.tsx", "apps/web/features/F4/items/kind-group-fields.tsx", "apps/web/features/F4/items/prop-reject.ts", "apps/web/features/F4/items/use-prop-save.ts"], "tests": ["apps/web/tests/k/k1458-title-kind-group.spec.ts"]},
+  {"paths": ["apps/web/features/F4/detail-more/views.tsx"], "tests": ["apps/web/tests/k/k590-delete-restore.spec.ts"]}
+ ]
+}
