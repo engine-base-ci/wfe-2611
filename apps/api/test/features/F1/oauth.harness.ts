@@ -262,3 +262,32 @@ export function setupOAuth(prefix: string): OAuthWorld {
     count,
   };
 }
+
+/** 試験のファイルが共に使う短い道具（form の取り替え・更新・答えの体・人とログインの印） */
+export function oauthHelpers(w: OAuthWorld) {
+  const { h } = w;
+  const requests = (clientId: string) =>
+    w.count("select count(*) from kaname_auth.oauth_requests where client_id = $1", [clientId]);
+  const grantsOf = (memberId: string) =>
+    w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1", [memberId]);
+  const tokenForm = (f: Record<string, string>, o: { ip?: string; contentType?: string } = {}) =>
+    w.form("/oauth/token", f, o);
+  const exchange = (c: { code: string; verifier: string; clientId: string }, over: Record<string, string> = {}) =>
+    tokenForm({
+      grant_type: "authorization_code",
+      code: c.code,
+      redirect_uri: CALLBACK,
+      client_id: c.clientId,
+      code_verifier: c.verifier,
+      resource: RESOURCE,
+      ...over,
+    });
+  const refresh = (clientId: string, token: string, over: Record<string, string> = {}) =>
+    tokenForm({ grant_type: "refresh_token", refresh_token: token, client_id: clientId, ...over });
+  const json = async (r: Response) => (await r.json()) as Record<string, unknown>;
+  const person = async (tag: string) => {
+    const u = await h.makeUser(tag);
+    return { u, token: await w.webToken(u) };
+  };
+  return { requests, grantsOf, tokenForm, exchange, refresh, json, person };
+}
