@@ -5,6 +5,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
+import { expectDisabled } from "../_lib/hydrated";
 import { draftRow, fillRequired, loaded, mockCreate, openCreate, openDraft, settledDetail } from "./create-mock";
 import { KIND_A, choose, grid, mockFields, openHost, pairOf, sentFields } from "./items-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
@@ -99,12 +100,12 @@ test("K1427-UI-005 優先度の口が読めない（503）：選ぶ欄は押せ�
   const mk = await mockPriorities(page);
   mk.script("list", { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } });
   await openHost(page, { mode: "create" });
-  await expect(pick(page)).toBeDisabled();
+  await expectDisabled(pick(page));
   await expect(pairOf(page, "優先度")).toContainText("優先度を読めませんでした");
   const go = mk.hold("list");
   await pairOf(page, "優先度").getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect.poll(() => mk.count("list")).toBe(2);
-  await expect(pick(page)).toBeDisabled();
+  await expectDisabled(pick(page));
   go();
   await expect(pick(page)).toBeEnabled();
   await pick(page).click();
@@ -275,7 +276,7 @@ test.describe("本物の作る画面", () => {
     await openCreate(page);
     await loaded(page);
     await expect.poll(() => mk.count("list")).toBeGreaterThan(0);
-    await expect(page.getByRole("combobox", { name: "優先度" })).toBeDisabled();
+    await expectDisabled(page.getByRole("combobox", { name: "優先度" }));
     await expect(page.locator('section.k-props .k-prop-row[data-prop="priority"]')).toContainText(
       "優先度を読めませんでした",
     );
