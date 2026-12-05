@@ -378,6 +378,16 @@ const CTRL = [
   "opacity",
   "texts",
 ];
+// K-1460（v1.0.4・answer=f5333bdd04b5・D-128.219）：作る画面が Notion の頁の作法（題名 → 属性の並び → 本文）になり、左の欄の高さが下絵 f5（前の作る面・凍った見本）と違う。
+// 768〜1023 は会話の区画が欄の下に回るので、y は会話の区画（.k-room-cc）の上端から読む（K-764 の Y_FROM と同じ形）。
+// 1440 は横に並ぶので頁の上端から比べる。767 以下（スマホ）は会話か欄の片方だけを出す全画面で、欄の高さに依らないので今のまま頁の上端から比べる
+const CC = ".k-room-cc";
+const Y_FROM = {
+  max_width: 1023,
+  canvas: CC,
+  app: CC,
+  why: "会話の区画の上の作る画面の欄（K-1460 の Notion の形）が下絵 f5 と本番で高さが違うので、会話の区画の中の上下だけを比べる（K-1460・D-128.219）",
+};
 const p = (role: string, sel: string, props: string[]): FidelityPair => ({
   name: role,
   role,
@@ -385,6 +395,11 @@ const p = (role: string, sel: string, props: string[]): FidelityPair => ({
   app: sel,
   props,
 });
+/** 幅ごとの組：768〜1023 だけ y を会話の区画の上端から読む */
+const pairsAt = (pairs: FidelityPair[], w: number): FidelityPair[] =>
+  w >= 768 && w <= 1023
+    ? pairs.map((x) => (x.props.includes("y") ? ({ ...x, y_from: Y_FROM } as FidelityPair) : x))
+    : pairs;
 const CC_PAIRS: FidelityPair[] = [
   p("cc", ".k-room-cc", ["x", "y", "width", "background-color"]),
   p("cc-bar", ".k-room-cc-bar", ["x", "y", "width", "height", "texts"]),
@@ -426,7 +441,7 @@ async function match(
         await pg.setViewportSize({ width: w, height: vh });
       },
       {
-        pairs: CC_PAIRS,
+        pairs: pairsAt(CC_PAIRS, w),
         base: "/dev/mock/f5",
         skip: SKIP,
       },
