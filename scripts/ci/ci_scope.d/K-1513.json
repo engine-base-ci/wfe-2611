@@ -1,0 +1,17 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/bridge/scripts/**",
+    "apps/bridge/electron-builder.yml"
+   ],
+   "tests": [
+    "apps/bridge/test/k1513-release-sign.test.ts",
+    "apps/bridge/test/k1513-release-manifest.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/bridge/test/k1513-fakes.ts": "K-1513 の試験の偽の deps。作る段で足す配る台本（apps/bridge/scripts/release-lib.mjs）を試験の中で動的 import で読む。リポジトリのほかのファイルは読まない（K-1513）"
+ }
+}
