@@ -5,7 +5,7 @@ import Link from "next/link";
 import { KeyRound, Lock, Mail, Smartphone } from "lucide-react";
 import { ChoiceCard, NoteBox, type ServiceIncident } from "@/components/k/auth-parts";
 import { Pill } from "@/components/k/setting-parts";
-import { Loading } from "@/components/k/states";
+import { BrandLoading } from "@/components/k/states";
 import { AuthFrame } from "../sign-up/frame";
 import "../login/views.css";
 import "./help.css";
@@ -57,7 +57,7 @@ export function HelpView({ status, opsEmail }: HelpViewProps) {
         <section aria-labelledby="help-status" className="k-help-sec" id="status">
           <h2 id="help-status">いまの稼働状況</h2>
           {status === "loading" ? (
-            <Loading />
+            <BrandLoading />
           ) : status === null ? (
             <NoteBox>いまは稼働状況を読めません。少したってから開き直してください</NoteBox>
           ) : status.length === 0 ? (

@@ -2,6 +2,7 @@
 // 401 は「入り直し」に落とす。入力途中の内容は draft（sessionStorage）に残して失わない
 import type { ApiError, ApiResponse } from "@kaname/contracts";
 import { WEB_ENV } from "@/lib/env";
+import { clearShellView } from "@/lib/shell-view";
 import { releaseLeaveGuards } from "@/lib/leave-guard-state";
 import { noticeMfaRequired } from "@/lib/mfa-gate";
 import { noticeTermsRequired } from "@/lib/terms-gate";
@@ -16,7 +17,10 @@ export const getToken = (): string | null => {
     return null;
   }
 };
+/** 印を入れる・捨てる。今の印と違う値（null を含む）のときだけ、先にこの PC に残した外枠の表示の値を消す
+ *  （ログアウト・401・別の人のログイン・招待の入り直しが全部ここを通る・K-1402）。同じ印の入れ直しでは消さない */
 export const setToken = (t: string | null): void => {
+  if ((t || null) !== getToken()) clearShellView();
   try {
     if (t) window.localStorage.setItem(TOKEN_KEY, t);
     else window.localStorage.removeItem(TOKEN_KEY);

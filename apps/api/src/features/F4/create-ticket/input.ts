@@ -4,8 +4,14 @@
 //   つなぐ相手 links（K-581）は形だけを確かめて value に載せる（無い・空なら鍵ごと載せない）。相手が選べるかは DB の app.ticket_link_add（K-441）
 //   複製（K-438）：duplicate_of（元の id・uuid）と copy（写す物の名前 6 つの並び・重複なし）を形だけ確かめて value に載せる。
 //     空文字・null・uuid でない字・知らない名前・重複は入口が先に 422 にするので、ここは二重の守り。duplicate_of が無いのに copy があれば 422（欄 copy）
+//   節目 milestone_id（K-1492）は uuid か null（形は入口が見る）。選べるか（同じ会社の消していない節目）は DB の app.ticket_create
 //   本文は body だけ（送らなければ空の本文）。区画の入力 sections は契約に無い欄で、入口が先に 422 にする（K-578）
+//   状態 stage_id（K-1488・D-128.198）：会社の状態のマスタの段の id（uuid）。形だけ確かめて value に載せる（送らなければ鍵ごと載せない＝マスタの先頭の段）。
+//     uuid でない字・空の字・null・数は 422（欄 stage_id・入口が先に断るので二重の守り）。段が在るか・作るときに選べるかは DB の app.ticket_create
+//   優先度（K-1424）：ここは形だけ（文字・英小文字・数字・- の 40 字まで・空と送らないは既定の mid）。段が在るか・理由が要るか・書けるかは
+//     hooks.ts が取引の中で会社の優先度のマスタ（ticket_priorities）を引いて決める（404・409）。理由は制御文字と前後の空白を落として字が残るときだけ「送った」
 import { isUuid } from "@kaname/contracts";
+import { PRIORITY_KEY, PRIORITY_MESSAGE } from "../ticket-sort/errors.js";
 import { isCopyName } from "./duplicate.js";
 import { checkBody, checkFields, checkLinks, checkSpecs } from "./payload.js";
 export const TITLE_MAX = 200;
@@ -13,6 +19,11 @@ export const NOTIFY_MAX = 20;
 /** 正式な uuid の形（契約の入口と同じ isUuid＝z.uuid()・版と variant の桁まで見る・K-145） */
 const UUID = { test: (v: string): boolean => isUuid(v) };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** 制御文字（タブ・改行・復帰は残す。前後の空白と一緒に trim で落ちる）。DB の app.ticket_sort_set と同じ決まり */
+// eslint-disable-next-line no-control-regex
+const CTRL = /[\u0001-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+/** 優先度の理由を「送った」ときの字（制御文字を除き前後の空白を落とす）。null・空・空白だけは送っていない（""） */
+export const cleanReason = (v: unknown): string => (typeof v === "string" ? v.replace(CTRL, "").trim() : "");
 
 export interface Detail {
   field: string;
@@ -67,10 +78,9 @@ export function checkCreate(
   else if (isDate(start) && isDate(due) && start > due)
     d.push({ field: "start_on", message: "開始は期限より前の日にしてください", code: "E-VAL-028" });
   const priority = input["priority"] === undefined || input["priority"] === "" ? "mid" : input["priority"];
-  if (priority !== "mid" && priority !== "high") d.push({ field: "priority", message: "優先度は 中 か 高 です" });
-  const reason = typeof input["priority_reason"] === "string" ? input["priority_reason"].trim() : "";
-  if (priority === "high" && !reason)
-    d.push({ field: "priority_reason", message: "優先度を高にする理由を書いてください" });
+  if (typeof priority !== "string" || !PRIORITY_KEY.test(priority))
+    d.push({ field: "priority", message: PRIORITY_MESSAGE });
+  const reason = cleanReason(input["priority_reason"]);
   let estimate: number | null = null;
   const est = input["estimate_minutes"];
   if (est !== undefined && est !== null && est !== "") {
@@ -105,6 +115,10 @@ export function checkCreate(
   if (!specsPart.ok) d.push(...specsPart.details);
   const linksPart = checkLinks(input["links"]);
   if (!linksPart.ok) d.push(...linksPart.details);
+  const stage = input["stage_id"];
+  const hasStage = stage !== undefined;
+  if (hasStage && (typeof stage !== "string" || !UUID.test(stage)))
+    d.push({ field: "stage_id", message: "状態を選び直してください" });
   const dup = input["duplicate_of"];
   if (dup !== undefined && (typeof dup !== "string" || !UUID.test(dup)))
     d.push({ field: "duplicate_of", message: "複製の元を選び直してください" });
@@ -131,6 +145,7 @@ export function checkCreate(
       priority_reason: reason || null,
       estimate_minutes: estimate,
       parent_ticket_id: parent || null,
+      milestone_id: input["milestone_id"] || null,
       body: bodyPart.value,
       fields: fieldsPart.value,
       specs: specsPart.value,
@@ -138,6 +153,7 @@ export function checkCreate(
       notify_member_ids: notify,
       draft_id: draft || null,
       source_draft_id: source || null,
+      ...(hasStage ? { stage_id: stage } : {}),
       ...(typeof dup === "string" ? { duplicate_of: dup, copy: Array.isArray(copy) ? copy : [] } : {}),
     },
   };
