@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/components/k/select.tsx"], "tests": ["apps/web/tests/k/k1441-select.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1441-select.spec.ts": "部品 components/k/select.tsx と、apps/web の components・features・app の .tsx（<Select …> の呼び手の props の名前）を読む（K-1441）"
+ }
+}
