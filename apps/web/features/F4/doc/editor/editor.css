@@ -20,13 +20,15 @@
    幅は初めから max-content にしておく：部品は置き場を測った後で width: max-content を書くので、測る時の幅（置き場に縮めた幅）より
    出した後の幅が広くなり、画面の端での押し戻し（shift）が効かずに右へはみ出していた（k568 UI-018・幅 375 で 59px）。
    外の余白は 0：帯は本文の箱（.k-f4d-doc）の子に足されるので、doc.css の「.k-f4d-doc > * + *」の上の余白（--k-s-sm）を受け、
-   floating-ui が置いた top より下にずれて、間（offset 8）が消え帯の下端が選んだ字に重なっていた（K1451-UI-002） */
+   floating-ui が置いた top より下にずれて、間（offset 8）が消え帯の下端が選んだ字に重なっていた（K1451-UI-002）。
+   幅の上限は本文の部品の箱（.k-f4d-ed2・帯の置き場の親）の幅まで：帯の中のリンクの小さな入力（.k-f4d-pop-link の max-width は帯の幅 − md）が
+   下絵 f4v2-editor-link と同じく本文の箱の幅に収まる（幅 375 で箱より広い帯 327px の中だと 311px になり、下絵の 275px と違っていた・K567-UI-016） */
 .k-f4d-ed2 .k-bubble {
   bottom: auto;
   left: auto;
   margin: 0;
   width: max-content;
-  max-width: var(--k-c-popup-layer-max-width);
+  max-width: min(var(--k-c-popup-layer-max-width), 100%);
 }
 /* 文字の色の道具の印（下絵 notion-parts.tsx の BubbleBar と同じ DOM）。箱の形は .k-bubble-btn のまま（同じ display を置くだけ） */
 .k-bubble-color {
@@ -147,9 +149,20 @@
   font-size: var(--k-text-body-md);
   font-weight: 700;
 }
+/* 区切りの線の段（K-1453 UI-014）：線だけの箱（高さ 1px）だと、行の左の⋮⋮（DragHandle は段の上端に合わせる left-start）の縦の真ん中が
+   段の箱の外に出る。段の箱に上下の余白（sm）を持たせて線はその真ん中に引き、段の外の間は 0 にする（線の上下の間は前と同じ sm） */
 .k-f4d-pm hr {
+  margin-block: 0;
+  padding-block: var(--k-s-sm);
   border: 0;
+}
+.k-f4d-pm hr::before {
+  content: "";
+  display: block;
   border-top: var(--k-c-f4d-rule-border);
+}
+.k-f4d-pm > hr + * {
+  margin-top: 0;
 }
 
 /* ---- 色のある文書の読むだけの形（K-577・doc-view-live）：箱と済みの字を DocView の読む形にそろえる（トークンだけ） ---- */
