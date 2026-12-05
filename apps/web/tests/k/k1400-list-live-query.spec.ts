@@ -78,7 +78,9 @@ test("K1400-UI-002 言葉の欄：日本語の変換中は呼ばない。確定�
   await page.clock.runFor(300);
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(before);
   await settle(page);
-  await expect.poll(() => qsAfter(m, before), { message: "確定した字で 1 回だけ（変換中の字では呼ばない）" }).toEqual(["請求"]);
+  await expect
+    .poll(() => qsAfter(m, before), { message: "確定した字で 1 回だけ（変換中の字では呼ばない）" })
+    .toEqual(["請求"]);
 });
 
 test("K1400-UI-003 言葉の欄：Enter は待ちを飛ばしてすぐ 1 回。空にしたら待たずに q なしで 1 回", async ({ page }) => {
@@ -93,7 +95,9 @@ test("K1400-UI-003 言葉の欄：Enter は待ちを飛ばしてすぐ 1 回。�
   await box(page).fill("");
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(before + 1);
   await settle(page);
-  await expect.poll(() => qsAfter(m, before), { message: "空にしたら待たずに q なしで 1 回だけ" }).toEqual(["請求", ""]);
+  await expect
+    .poll(() => qsAfter(m, before), { message: "空にしたら待たずに q なしで 1 回だけ" })
+    .toEqual(["請求", ""]);
   await expect(rowsOf(page)).toHaveCount(3);
 });
 
