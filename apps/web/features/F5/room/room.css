@@ -1036,8 +1036,8 @@
     border-radius: 0;
   }
 
-  /* ---- チケットの右のパネル：「高本のAI」タブを開いた全画面（高さは上の頁の側の規則 1 つ・K-755） ---- */
-  .k-detail[data-mtab="ai"] > .k-page,
+  /* ---- チケットの右のパネル：「高本のAI」タブを開いた全画面（高さは上の頁の側の規則 1 つ・K-755）。左の列は前の下絵の .k-page と本物の詳細の .k-nsplit-main（K-1454） ---- */
+  .k-detail[data-mtab="ai"] > :is(.k-page, .k-nsplit-main),
   .k-detail[data-mtab="ai"] .k-detail-panel-close {
     display: none;
   }

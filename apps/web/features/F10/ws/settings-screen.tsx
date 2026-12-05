@@ -6,7 +6,7 @@
 //   K-832：消す手続きの小窓（SETTINGS_DIALOGS の delete）に読み直しと権限なしを渡し、手続き中の帯（読みの deletion）と取り消し（cancelWorkspaceDeletion）をつなぐ
 import { useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, ErrorState, Loading, NoAccess } from "@/components/k";
+import { Button, ErrorState, NoAccess } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { useMyRoles } from "@/lib/auth/role";
@@ -15,7 +15,8 @@ import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { PlanRow } from "@/features/F12/billing/plan-row";
 import { usePlans } from "@/features/F12/billing/use-plans";
-import { SettingsPage } from "./settings";
+import { AdminHead } from "./admin-head";
+import { SettingsLoading, SettingsPage } from "./settings";
 import { useCancelDeletion } from "./delete-flow";
 import { SETTINGS_DIALOGS, openable, useOpenDialog } from "./settings-dialogs";
 import {
@@ -42,6 +43,10 @@ const DOWN = CATALOG[PAGE_ERROR.down]?.message ?? "";
 const CRUMBS = [{ label: "ワークスペースの管理", disabled: true }, { label: "設定" }];
 /** 閲覧のみ（依頼する側）の役。会社の設定を持たない役なので口を呼ばずに止める */
 const NO_SETTINGS_ROLE = "R4";
+/** 管理者の役。設定の答えの前に「あなたは管理者」と管理者の第 2 ナビを出してよい役（K-1405） */
+const ADMIN_ROLE = "R1";
+/** 第 2 ナビの項目（読み込み中も読み終わった後も同じ） */
+const SUB_ITEMS = { members: { href: "/members" } };
 const noop = () => undefined;
 
 type PermBody = Partial<Record<PermKey, PermValue>>;
@@ -72,6 +77,19 @@ function Denied() {
   );
 }
 
+/** 読み込み中：会社の帯と見出しは出したまま、区画の所だけ棒。管理者と分かるまで「あなたは管理者」と第 2 ナビは出さない（K-1405） */
+function LoadingFrame({ admin }: { admin: boolean }) {
+  return (
+    <Frame>
+      <AdminHead known={admin} />
+      <div className="k-me-wrap">
+        {admin ? <WsSub active="settings" items={SUB_ITEMS} /> : null}
+        <SettingsLoading />
+      </div>
+    </Frame>
+  );
+}
+
 export function SettingsScreen() {
   const { roles } = useMyRoles();
   const blocked = roles?.includes(NO_SETTINGS_ROLE) ?? false;
@@ -96,7 +114,7 @@ export function SettingsScreen() {
 
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
   const needStepUp = useRef(false);
-  if (roles === undefined) return <Frame>{<Loading />}</Frame>;
+  if (roles === undefined) return <LoadingFrame admin={false} />;
   const loadErr = q.error instanceof SettingsLoadError ? q.error.result : null;
   if (blocked || denied || loadErr?.kind === "forbidden") return <Denied />;
   if (q.isError) {
@@ -111,7 +129,7 @@ export function SettingsScreen() {
       </Frame>
     );
   }
-  if (!data) return <Frame>{<Loading />}</Frame>;
+  if (!data) return <LoadingFrame admin={roles.includes(ADMIN_ROLE)} />;
 
   // ---- 名前：欄を離れた・Enter。誤り・同じ名前・送っている間は送らない
   const saveName = async (text: string) => {
@@ -204,7 +222,7 @@ export function SettingsScreen() {
     <Frame>
       <WsHead name={company} initial={initialOf(company)} />
       <div className="k-me-wrap">
-        <WsSub active="settings" items={{ members: { href: "/members" } }} />
+        <WsSub active="settings" items={SUB_ITEMS} />
         <SettingsPage
           s={{
             name: company,
