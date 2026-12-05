@@ -9,6 +9,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { errorText } from "../../components/k/error-of";
+import { expectDisabled } from "../_lib/hydrated";
 import { kList, kPick } from "../_lib/kselect";
 import { mockPriorities } from "./priorities-mock";
 import { mockList } from "./list-mock";
@@ -76,7 +77,7 @@ test("K1455-UI-002 二度押し：答えが来るまで状態の欄は押せず�
   const open = m.hold();
   await kPick(page, stageBox(page), "作業中");
   await expect.poll(() => m.patches.length).toBe(1);
-  await expect(stageBox(page)).toBeDisabled();
+  await expectDisabled(stageBox(page));
   open();
   await expect(stageBox(page)).toBeEnabled();
   // 落ち着いた後（欄が戻り・網が静まった後）にもう一度見る（答えの後の 2 回目なら落ちる・読むのは K-1379 の決まりで poll）
@@ -207,7 +208,7 @@ test("K1455-UI-007 理由の要る「高」：口は呼ばずに小窓「高に�
   await expect(dlg).toBeVisible();
   const go = dlg.getByRole("button", { name: "高にする" });
   await dlg.locator("textarea").fill("　 ");
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await dlg.locator("textarea").fill("先方の締めが早まった");
   await go.click();
   await expect.poll(() => m.patches).toEqual([{ priority: "high", priority_reason: "先方の締めが早まった" }]);
@@ -438,7 +439,7 @@ test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（5
     mk.script("list", ...DOWNS);
     await openNotion(page, 1440);
     const box = combo(page, "優先度");
-    await expect(box).toBeDisabled();
+    await expectDisabled(box);
     if (want) await expect(box.locator(".k-face", { hasText: want })).toBeVisible();
     else {
       await expect(box.locator(".k-face")).toHaveCount(0);
@@ -455,7 +456,7 @@ test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（5
   const open = mk.hold("list");
   await openNotion(page, 1440);
   const box = combo(page, "優先度");
-  await expect(box).toBeDisabled();
+  await expectDisabled(box);
   await expect(box).toContainText("中");
   open();
   await expect(box).toBeEnabled();
@@ -537,8 +538,7 @@ test("K1455-UI-030 開始日の口の断り：403 は知らせ「この操作を
     await openNotion(page, 1440);
     await pickNext15(page, page, "開始日");
     if (r.status === 403) await expect(page.getByText(/この操作をする権限がありません/)).toBeVisible();
-    else
-      await expect(propValue(page, "開始日").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
+    else await expect(propValue(page, "開始日").locator(".k-err")).toHaveText(errorText("E-FLD-003").entry.message);
     await expect(dateBox(page, "開始日")).toContainText(md(start));
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
