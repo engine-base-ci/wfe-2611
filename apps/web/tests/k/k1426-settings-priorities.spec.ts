@@ -7,6 +7,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { WS_WIDTHS, matchWs } from "./f9-ws-match";
 import { P_HIGH, P_LOW, P_MID, mockPriorities, prioritiesTaka, type PMock } from "./priorities-mock";
 import { err, mockSettings, msg } from "./settings-mock";
@@ -211,7 +212,7 @@ test("K1426-UI-008 既定の段（中）の直す欄：「理由を必須にす�
   await editBtn(page, "中").click();
   const e = edit(page, "中");
   const box = e.getByRole("checkbox", { name: "理由を必須にする" });
-  await expect(box).toBeDisabled();
+  await expectDisabled(box);
   await expect(e.getByText("既定の段は理由を必須にできません")).toBeVisible();
   await e.getByRole("textbox", { name: "名前", exact: true }).fill("普通");
   await e.getByRole("button", { name: "保存する", exact: true }).click();
