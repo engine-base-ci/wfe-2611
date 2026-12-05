@@ -27,6 +27,17 @@
    "tests": [
     "apps/web/tests/k/k1439-stage-kind-tone.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/app/(dev)/dev/mock/f6/decisions-data.ts",
+    "apps/web/app/(dev)/dev/mock/f6/thread-data.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1439-stage-kind-tone.spec.ts",
+    "apps/web/tests/k/k382-stage7-mock.spec.ts",
+    "apps/web/tests/k/k395-progress.spec.ts"
+   ]
   }
  ],
  "reads_ok": {
