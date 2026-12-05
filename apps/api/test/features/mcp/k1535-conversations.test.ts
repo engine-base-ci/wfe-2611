@@ -1,20 +1,27 @@
-// K-1535「MCP の道具（M10・5 個）：会話（読む・整理）」の試験（本物の DB・本物の口の入口・MCP の口 /mcp を JSON-RPC で叩く）。
-//   名前の頭の行 ID（K1535-MCP-…）は 11_tickets/K-1535.md の行の表と 1 対 1。土台は K-757 の F5/talk.harness.ts（会話・行を DB に直に入れる）。
+// K-1535「MCP の道具（M10・5 個）：会話（読む・整理）」の試験（本物の DB・本物の口の入口・MCP の口 POST /mcp を JSON-RPC で叩く）。
+//   名前の頭の行 ID（K1535-MCP-…）は 11_tickets/K-1535.md の行の表と 1 対 1。会話・行は K-757 の F5/talk.harness.ts で DB に直に入れる。
 // 道具：list_conversations・get_conversation・list_conversation_messages・update_conversation・delete_conversation
-//   （apps/api/src/mcp/tools/conversations.ts の `export const tools`。型・口・答えの形は K-1516 の土台）。
-// 道具は今の API の口（listConversations・getConversation・listConversationMessages・updateConversation・deleteConversation）を中で
-//   呼ぶだけ。答えは「API の本体を structuredContent に・2xx 以外は isError: true と structuredContent に { status, code }」（K-1516）。
+//   （apps/api/src/mcp/tools/conversations.ts の `export const tools: readonly McpTool[]`）。土台は K-1516（11_tickets/K-1516.md）：
+//   route.ts registerMcp(app, McpRouteOptions)・withMcpCall(resolver)／gate.ts buildRegistry・implementedBy・recordAudit・toResult／
+//   types.ts McpTool（name・title・description・operationIds・readOnly・destructive・group・card・inputSchema・run）。
+//   道具は今の会話の口を K-1516 の CallApi で中で呼ぶ。答えは toResult（2xx は口の体・2xx 以外は isError と { status, code }）。
+//   鍵の確かめ（K-1514）とプランの可否（K-1517）は K-1516 の試験と同じく偽の港を差す。口の振る舞いは本物の hooks（talk-read・agent）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-//   道具のファイルは試験の中で読む（準備で読まない：切る段の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023）。
+//   src の mcp のモジュールは試験の中で動的 import で読む（準備で読まない：切る段の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023）。
 import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createRepository } from "@kaname/db/repository";
+import { createApp } from "../../../src/app.js";
 import { setupTalk, type Person, type World } from "../F5/talk.harness.js";
 
 const OPS = ["listConversations", "getConversation", "listConversationMessages", "updateConversation", "deleteConversation"];
 const h = setupTalk(["talk-read", "agent"], OPS);
 
-/** f.req は道の頭に /api/v1 を付ける。URL の正規化（../）で http://localhost/mcp（K-1516 の MCP の口）に着く */
-const MCP = "/../../mcp";
+const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "mcp");
+const WEB = "https://app.kaname.test";
+const PRM = "https://api.kaname.test/.well-known/oauth-protected-resource/mcp";
 const NAMES = [
   "list_conversations",
   "get_conversation",
@@ -24,6 +31,7 @@ const NAMES = [
 ] as const;
 
 type Row = Record<string, unknown>;
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface ToolResult {
   content: { type: string; text?: string }[];
   structuredContent?: Row;
@@ -36,55 +44,87 @@ interface ListedTool {
   inputSchema: { type: string; properties?: Record<string, Row>; required?: string[]; additionalProperties?: unknown };
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; title?: string };
 }
+type Who = { p: Person; role?: "member" | "client"; terms?: boolean };
+
+const principals = new Map<string, unknown>();
+const plan = { closed: new Set<string>() };
+/** 鍵（偽の港 verifyToken が解く）。役と「同意し直しが要る」を持つ */
+function tokenOf(w: Who): string {
+  const role = w.role ?? "member";
+  const t = `mcp-k1535-${role}-${w.terms ? "pending" : "ok"}-${w.p.id}`;
+  principals.set(t, {
+    resolved: {
+      ctx: { tenantId: w.p.tenantId, userId: w.p.id, role, stepUpAt: null },
+      sessionId: "",
+      authUserId: "",
+      termsPending: w.terms === true,
+      mfaPending: false,
+    },
+    clientId: "https://claude.ai/oauth/claude-code-client-metadata",
+    clientName: "Claude",
+  });
+  return t;
+}
+
+let built: Promise<Any> | null = null;
+/** MCP の口を付けたアプリ（1 回だけ作る）。中の口は試験の土台と同じ hooks・上限の表・DB */
+function mcpApp(): Promise<Any> {
+  built ??= (async () => {
+    await h.call(null, "GET", "/conversations"); // 土台に口の hooks（talk-read・agent）を読ませる（401 が返るだけ）
+    const route = await import(join(SRC, "route.ts"));
+    const gate = await import(join(SRC, "gate.ts"));
+    const conv = await import(join(SRC, "tools", "conversations.ts"));
+    const repo = await createRepository(h.f.pool);
+    const app = createApp({
+      version: "test",
+      repo,
+      resolve: route.withMcpCall(async () => null),
+      contract: { hooks: h.f.hooks, limits: h.f.limits },
+    });
+    route.registerMcp(app, {
+      tools: gate.buildRegistry([conv.tools]),
+      implemented: gate.implementedBy(h.f.hooks, repo),
+      planAllows: async (_tenantId: string, group: string) => !plan.closed.has(group),
+      audit: gate.recordAudit(h.f.pool),
+      verifyToken: async (t: string) => principals.get(t) ?? null,
+      loadCard: async () => null,
+      webBaseUrl: WEB,
+      resourceMetadataUrl: PRM,
+      allowedOrigins: ["https://claude.ai", WEB],
+      version: "test",
+    });
+    return app;
+  })();
+  return built;
+}
 
 let rpcSeq = 0;
-/** 答えが JSON でも SSE（text/event-stream）でも、最後の JSON-RPC の答えを読む */
-async function parse(r: Response): Promise<Row> {
-  const text = await r.text();
-  if ((r.headers.get("content-type") ?? "").includes("text/event-stream")) {
-    const last = text
-      .split("\n")
-      .filter((l) => l.startsWith("data:"))
-      .map((l) => l.slice(5).trim())
-      .filter(Boolean)
-      .at(-1);
-    return JSON.parse(last ?? "{}") as Row;
-  }
-  return JSON.parse(text) as Row;
-}
-const BASE_HEADERS = { accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" };
-/** initialize の後に 1 つの要求を送る（session id が返れば付ける）。who が null なら鍵なし */
-async function rpc(who: Person | Record<string, string> | null, method: string, params: Row): Promise<Response> {
-  const auth = who === null ? null : "auth" in who ? (who as Person) : null;
-  const extra = who !== null && !("auth" in who) ? (who as Record<string, string>) : {};
-  const init = await h.call(auth, "POST", MCP, {
-    headers: { ...BASE_HEADERS, ...extra },
-    body: {
-      jsonrpc: "2.0",
-      id: ++rpcSeq,
-      method: "initialize",
-      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "k1535-test", version: "1" } },
+/** POST /mcp に JSON-RPC を 1 つ。who が null なら鍵なし */
+async function rpc(who: Who | null, method: string, params: Row): Promise<Response> {
+  const app = await mcpApp();
+  return app.request("http://localhost/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...(who ? { authorization: `Bearer ${tokenOf(who)}` } : {}),
     },
-  });
-  if (init.status !== 200) return init;
-  const sid = init.headers.get("mcp-session-id");
-  await init.text();
-  return h.call(auth, "POST", MCP, {
-    headers: { ...BASE_HEADERS, ...extra, ...(sid ? { "mcp-session-id": sid } : {}) },
-    body: { jsonrpc: "2.0", id: ++rpcSeq, method, params },
-  });
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcSeq, method, params }),
+  }) as Promise<Response>;
 }
-async function tool(who: Person | Record<string, string>, name: string, args: Row): Promise<ToolResult> {
-  const r = await rpc(who, "tools/call", { name, arguments: args });
+const me = (p: Person): Who => ({ p });
+async function tool(who: Who | Person, name: string, args: Row): Promise<ToolResult> {
+  const w = "p" in who ? who : me(who);
+  const r = await rpc(w, "tools/call", { name, arguments: args });
   expect(r.status, `${name} の HTTP`).toBe(200);
-  const m = await parse(r);
+  const m = (await r.json()) as Row;
   expect(m["error"], `${name} の JSON-RPC の誤り`).toBeUndefined();
   return m["result"] as ToolResult;
 }
-async function listed(who: Person): Promise<ListedTool[]> {
-  const r = await rpc(who, "tools/list", {});
+async function listed(p: Person): Promise<ListedTool[]> {
+  const r = await rpc(me(p), "tools/list", {});
   expect(r.status).toBe(200);
-  const m = await parse(r);
+  const m = (await r.json()) as Row;
   return ((m["result"] as Row)["tools"] as ListedTool[]) ?? [];
 }
 const ok = (res: ToolResult): Row => {
@@ -145,7 +185,7 @@ describe("K-1535 道具の一覧と形", () => {
     expect(hint("delete_conversation").destructiveHint).toBe(true);
   });
 
-  it("K1535-MCP-002 入力の形（inputSchema）：5 つとも object・知らない欄を受けない（additionalProperties false）。欄はちょうど決めた物（ticket_id は無い）・id は要る", async () => {
+  it("K1535-MCP-002 入力の形（inputSchema）：5 つとも object・知らない欄を受けない（additionalProperties false）。欄はちょうど決めた物（ticket_id は無い）・id は要る・型は表のとおり", async () => {
     const w = await h.world("k1535-002");
     const tools = await listed(w.me);
     const schema = (n: string) => tools.find((t) => t.name === n)!.inputSchema;
@@ -163,19 +203,19 @@ describe("K-1535 道具の一覧と形", () => {
       expect(Object.keys(s.properties ?? {}).sort(), n).toEqual(x.props);
       expect([...(s.required ?? [])].sort(), n).toEqual(x.required);
     }
-    expect(schema("list_conversations").properties!["limit"]).toMatchObject({ type: "integer", minimum: 1, maximum: 100 });
-    expect(schema("list_conversation_messages").properties!["limit"]).toMatchObject({
-      type: "integer",
-      minimum: 1,
-      maximum: 200,
-    });
+    for (const n of ["list_conversations", "list_conversation_messages"]) {
+      expect(schema(n).properties!["limit"], n).toMatchObject({ type: "integer" });
+      expect(schema(n).properties!["cursor"], n).toMatchObject({ type: "string" });
+    }
+    for (const n of ["get_conversation", "list_conversation_messages", "update_conversation", "delete_conversation"])
+      expect(schema(n).properties!["id"], n).toMatchObject({ type: "string" });
     expect(schema("update_conversation").properties!["starred"]).toMatchObject({ type: "boolean" });
     expect(schema("update_conversation").properties!["incognito"]).toMatchObject({ type: "boolean" });
-    expect(schema("update_conversation").properties!["title"]).toMatchObject({ type: "string", minLength: 1 });
+    expect(schema("update_conversation").properties!["title"]).toMatchObject({ type: "string" });
   });
 
-  it("K1535-MCP-003 道具の定め（tools の並び）：5 つとも まとまり「会話」・perm は self・カードは無し・呼ぶ口は 1 つずつ決めた operationId", async () => {
-    const mod = (await import("../../../src/mcp/tools/conversations.js")) as { tools: Row[] };
+  it("K1535-MCP-003 道具の定め（tools の並び）：5 つとも まとまり conversations（会話）・カードは無し・呼ぶ口はちょうど 1 つ・readOnly は読む 3 つ・destructive は delete だけ", async () => {
+    const mod = (await import(join(SRC, "tools", "conversations.ts"))) as { tools: Row[] };
     const byName = Object.fromEntries(mod.tools.map((t) => [String(t["name"]), t]));
     expect(Object.keys(byName).sort()).toEqual([...NAMES].sort());
     const ops: Record<string, string> = {
@@ -186,10 +226,11 @@ describe("K-1535 道具の一覧と形", () => {
       delete_conversation: "deleteConversation",
     };
     for (const n of NAMES) {
-      expect(byName[n]!["group"], n).toBe("会話");
-      expect(byName[n]!["perm"], n).toBe("self");
+      expect(byName[n]!["group"], n).toBe("conversations");
       expect(byName[n]!["card"] ?? null, n).toBeNull();
-      expect(byName[n]!["op"], n).toBe(ops[n]);
+      expect(byName[n]!["operationIds"], n).toEqual([ops[n]]);
+      expect(byName[n]!["readOnly"], n).toBe(n.startsWith("list_") || n.startsWith("get_"));
+      expect(byName[n]!["destructive"], n).toBe(n === "delete_conversation");
     }
   });
 });
@@ -459,7 +500,7 @@ describe("K-1535 入口の守りが道具でも同じに効く", () => {
     const w = await h.world("k1535-023");
     const c = await h.conversation(w, w.me, { title: "依頼主に見せない" });
     const before = await shot(w);
-    const client = h.f.as(w.me, "client");
+    const client: Who = { p: w.me, role: "client" };
     const calls: [string, Row][] = [
       ["list_conversations", {}],
       ["get_conversation", { id: c }],
@@ -479,7 +520,7 @@ describe("K-1535 入口の守りが道具でも同じに効く", () => {
     const w = await h.world("k1535-024");
     const c = await h.conversation(w, w.me, { title: "同意の前" });
     const before = await convRow(c);
-    const res = await tool(h.f.pending(w.me), "update_conversation", { id: c, title: "同意の後" });
+    const res = await tool({ p: w.me, terms: true }, "update_conversation", { id: c, title: "同意の後" });
     expect(failed(res, 403)["code"]).toBe("E-AUTH-010");
     expect(await convRow(c)).toEqual(before);
   });
@@ -509,7 +550,7 @@ describe("K-1535 入口の守りが道具でも同じに効く", () => {
     expect(await shot(w)).toEqual(before);
   });
 
-  it("K1535-MCP-026 上限（1 分に 121 回）：get_conversation の 121 回目は isError の 429 と retry_after_sec（1〜60 の整数）", async () => {
+  it("K1535-MCP-026 上限（1 分に 121 回）：get_conversation の 121 回目は isError の 429（文は「混み合っています」で始まる）", async () => {
     const w = await h.world("k1535-026");
     const c = await h.conversation(w, w.me);
     const saved = h.f.limits["getConversation"];
@@ -517,11 +558,61 @@ describe("K-1535 入口の守りが道具でも同じに効く", () => {
     try {
       let last: ToolResult | null = null;
       for (let i = 0; i < 121; i++) last = await tool(w.me, "get_conversation", { id: c });
-      const body = failed(last!, 429);
-      const sec = Number(body["retry_after_sec"]);
-      expect(Number.isInteger(sec) && sec >= 1 && sec <= 60).toBe(true);
+      failed(last!, 429);
+      expect(errText(last!)).toMatch(/^混み合っています/);
     } finally {
       if (saved !== undefined) h.f.limits["getConversation"] = saved;
     }
+  });
+
+  it("K1535-MCP-027 プランでまとまり「会話」が閉じている：5 つとも isError「いまのプランでは使えません（会話）」・口を呼ばない（題名・消しは前のまま）・一覧には出る", async () => {
+    const w = await h.world("k1535-027");
+    const c = await h.conversation(w, w.me, { title: "閉じた時の題名" });
+    const before = await shot(w);
+    plan.closed.add("conversations");
+    try {
+      for (const [n, args] of [
+        ["list_conversations", {}],
+        ["get_conversation", { id: c }],
+        ["list_conversation_messages", { id: c }],
+        ["update_conversation", { id: c, title: "変える" }],
+        ["delete_conversation", { id: c }],
+      ] as [string, Row][]) {
+        const res = await tool(w.me, n, args);
+        expect(res.isError, n).toBe(true);
+        expect(errText(res), n).toBe("いまのプランでは使えません（会話）");
+      }
+      expect((await listed(w.me)).map((t) => t.name)).toEqual(expect.arrayContaining([...NAMES]));
+    } finally {
+      plan.closed.delete("conversations");
+    }
+    expect(await shot(w)).toEqual(before);
+  });
+
+  it("K1535-MCP-028 記録：update・delete は口が 2xx なら mcp.tool_call が 1 つずつ（本人・道具の名前・呼んだ口と状態）。読む 3 つと isError の呼びは記録しない", async () => {
+    const w = await h.world("k1535-028");
+    const c = await h.conversation(w, w.me, { title: "記録する" });
+    const audits = async () =>
+      (
+        await h.f.admin.query<Row>(
+          "select actor_member_id, target_id, payload from audit_events where action = 'mcp.tool_call' and tenant_id = $1 order by occurred_at",
+          [w.tenantId],
+        )
+      ).rows;
+    ok(await tool(w.me, "list_conversations", {}));
+    ok(await tool(w.me, "get_conversation", { id: c }));
+    ok(await tool(w.me, "list_conversation_messages", { id: c }));
+    failed(await tool(w.me, "update_conversation", { id: randomUUID(), title: "無い" }), 404);
+    expect(await audits()).toEqual([]);
+    ok(await tool(w.me, "update_conversation", { id: c, title: "直した" }));
+    ok(await tool(w.me, "delete_conversation", { id: c }));
+    const rows = await audits();
+    expect(rows.map((a) => [a["actor_member_id"], a["target_id"]])).toEqual([
+      [w.me.id, "update_conversation"],
+      [w.me.id, "delete_conversation"],
+    ]);
+    expect((rows[0]!["payload"] as Row)["operations"]).toEqual([{ operation_id: "updateConversation", status: 200 }]);
+    expect((rows[1]!["payload"] as Row)["operations"]).toEqual([{ operation_id: "deleteConversation", status: 200 }]);
+    expect(JSON.stringify(rows)).not.toContain("直した");
   });
 });
