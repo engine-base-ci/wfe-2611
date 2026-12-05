@@ -6,7 +6,6 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
-import { expectDisabled } from "../_lib/hydrated";
 import {
   KIND_A,
   KIND_B,
@@ -28,6 +27,7 @@ import {
   type FieldApi,
 } from "./items-mock";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const CORE = ["状態", "担当者", "優先度", "節目", "開始日", "期限", "予定時間", "実績時間", "親"];
 const CUSTOM = MASTER_ALL.map((f) => f.name);

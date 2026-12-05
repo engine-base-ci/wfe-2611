@@ -41,9 +41,9 @@ for (const w of [375, 768, 1440]) {
     const page = await browser.newPage({ viewport: { width: w, height: w === 375 ? 812 : 900 } });
     await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
     await FIDELITY_STATES["ticket-detail"]!(page, "/tickets/{ticket}");
-    await expect(
-      page.locator('section.k-props .k-prop-row[data-prop="stage"] .k-prog-stage-locked'),
-    ).toContainText("承認待ち");
+    await expect(page.locator('section.k-props .k-prop-row[data-prop="stage"] .k-prog-stage-locked')).toContainText(
+      "承認待ち",
+    );
     await expect
       .poll(
         () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),

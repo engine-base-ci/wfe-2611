@@ -7,8 +7,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectDisabled } from "../_lib/hydrated";
 import { kList } from "../_lib/kselect";
+import { expectDisabled } from "../_lib/hydrated";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = (p: string) => readFileSync(join(WEB, p), "utf8");
@@ -214,7 +214,9 @@ test("K1441-UI-007 誤り（error）：「誤りのある種類」の欄は data
 }) => {
   await open(page);
   const b = box(sample(page), "誤りのある種類");
-  const field = sample(page).locator(".k-field", { has: page.getByRole("combobox", { name: "誤りのある種類", exact: true }) });
+  const field = sample(page).locator(".k-field", {
+    has: page.getByRole("combobox", { name: "誤りのある種類", exact: true }),
+  });
   await expect(field).toHaveAttribute("data-invalid", "");
   await expect(field.locator(".k-err")).toHaveText("種類を選んでください");
   await expect(b).toHaveText("選ぶ");
