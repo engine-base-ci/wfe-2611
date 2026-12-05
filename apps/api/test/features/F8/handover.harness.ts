@@ -115,6 +115,10 @@ export interface HandoverHarness {
   /** 試験ごとに新しい会社と人を作る（試験どうしで人を使い回さない・順番に頼らない） */
   world: () => Promise<World>;
   req: (method: string, path: string, o?: { body?: unknown; headers?: Record<string, string> }) => Promise<Response>;
+  /** MCP の口（POST /mcp・JSON-RPC 2.0 の 1 通）を同じ app（同じ hooks・limits）で呼ぶ。p が null ならログインの頭を付けない（K-1531） */
+  mcp: (p: Person | null, method: string, params?: unknown) => Promise<Response>;
+  /** 足す口の振る舞い（apps/api/src/hooks/<名前>.ts の register）を読み込む。handovers.ts は ready が読む。2 回目からは何もしない（K-1531） */
+  use: (names: string[]) => Promise<void>;
   json: (r: Response) => Promise<J>;
   /** 渡す前の下見 */
   preview: (p: Person, ticketId: string) => Promise<Response>;
@@ -281,19 +285,30 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
     );
   };
 
+  const hookDeps = () =>
+    ({
+      appPool: h.f.pool,
+      mailer: async (m: SentMail) => {
+        if (failMailTo.has(m.to)) throw new Error("送れない（試験）");
+        mails.push(m);
+      },
+      config: { webBaseUrl: WEB, env: "test" },
+    }) as unknown as HookDeps;
   h.ready = async () => {
     await (loading ??= (async () => {
-      const d = {
-        appPool: h.f.pool,
-        mailer: async (m: SentMail) => {
-          if (failMailTo.has(m.to)) throw new Error("送れない（試験）");
-          mails.push(m);
-        },
-        config: { webBaseUrl: WEB, env: "test" },
-      } as unknown as HookDeps;
       const m = (await import(HOOKS_FILE)) as { register: HookModule };
-      Object.assign(hooks, m.register.make(d));
+      Object.assign(hooks, m.register.make(hookDeps()));
     })());
+  };
+  const used = new Set<string>();
+  h.use = async (names) => {
+    await h.ready();
+    for (const n of names) {
+      if (used.has(n)) continue;
+      used.add(n);
+      const m = (await import(join(HERE, "..", "..", "..", "src", "hooks", `${n}.ts`))) as { register: HookModule };
+      Object.assign(hooks, m.register.make(hookDeps()));
+    }
   };
   h.limits = limits;
   h.mails = mails;
@@ -333,6 +348,20 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
         method,
         headers: { "content-type": "application/json", "x-forwarded-for": nextIp(), ...(o.headers ?? {}) },
         ...(o.body === undefined ? {} : { body: typeof o.body === "string" ? o.body : JSON.stringify(o.body) }),
+      }),
+    );
+  let rpcSeq = 0;
+  h.mcp = (p, method, params) =>
+    Promise.resolve(
+      app.request("http://localhost/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "x-forwarded-for": nextIp(),
+          ...(p ? p.auth : {}),
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcSeq, method, ...(params === undefined ? {} : { params }) }),
       }),
     );
   h.json = async (r) => (await r.clone().json()) as J;
