@@ -83,11 +83,58 @@ export function Checks({ items }: { items: readonly { text: string; done: boolea
     </ul>
   );
 }
+/** 本文の画像の見本：請求書の 1 ページ目の小さな写し（下絵の値。色はトークンだけで描く・灰色の置き物の箱にしない） */
+function InvoiceThumb() {
+  const line = (y: number, w: number) => <rect x="24" y={y} width={w} height="4" rx="2" fill="var(--k-line)" />;
+  return (
+    <svg className="k-f4d-img-svg" viewBox="0 0 320 180" aria-hidden="true">
+      <rect x="0" y="0" width="320" height="180" fill="var(--k-card)" />
+      <text x="24" y="30" fontSize="14" fontWeight="700" fill="var(--k-on-surface)">
+        請求書
+      </text>
+      <text x="296" y="30" fontSize="8" textAnchor="end" fill="var(--k-on-surface-variant)">
+        No.2026-1001
+      </text>
+      <text x="24" y="50" fontSize="9" fill="var(--k-on-surface)">
+        セイコー商事 株式会社 御中
+      </text>
+      {line(58, 120)}
+      <rect x="24" y="72" width="272" height="14" fill="var(--k-table-head)" />
+      <text x="30" y="82" fontSize="7" fill="var(--k-on-surface-variant)">
+        項目
+      </text>
+      <text x="290" y="82" fontSize="7" textAnchor="end" fill="var(--k-on-surface-variant)">
+        金額
+      </text>
+      <text x="30" y="98" fontSize="7" fill="var(--k-on-surface)">
+        保守費用（10 月分）
+      </text>
+      <text x="290" y="98" fontSize="7" textAnchor="end" fill="var(--k-on-surface)">
+        80,000 円
+      </text>
+      <text x="30" y="112" fontSize="7" fill="var(--k-on-surface)">
+        追加対応 3 件
+      </text>
+      <text x="290" y="112" fontSize="7" textAnchor="end" fill="var(--k-on-surface)">
+        45,000 円
+      </text>
+      <rect x="24" y="118" width="272" height="1" fill="var(--k-line)" />
+      <text x="212" y="134" fontSize="8" fill="var(--k-on-surface-variant)">
+        合計
+      </text>
+      <text x="290" y="134" fontSize="9" fontWeight="700" textAnchor="end" fill="var(--k-on-surface)">
+        137,500 円
+      </text>
+      {line(152, 180)}
+      {line(162, 140)}
+    </svg>
+  );
+}
 export function Img({ caption }: { caption: string }) {
   return (
     <figure className="k-f4d-img">
       <div className="k-f4d-img-box" role="img" aria-label={caption}>
-        画像
+        <InvoiceThumb />
       </div>
       <figcaption>{caption}</figcaption>
     </figure>

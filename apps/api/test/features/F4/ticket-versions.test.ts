@@ -18,8 +18,8 @@
 //   listTicketItemChanges  GET /api/v1/tickets/:id/item-changes?from=&to=
 //     200 { data: { points, from, to, diff }, meta: { limit: 200, truncated } }
 //     diff の各行に生の値 raw_from・raw_to（変更の行に書かれていればそのまま・無ければ null）を通す（戻す葉 K-576 が戻すのに使う）
-//     points = [{ n, at, by: { id, name } | null, by_ai, summary }]（鍵はちょうど 5・新しい順）。n=1 は「作成」、n=k+1 は k 番目の項目の更新の行の後
-//       項目の更新の行 ＝ ticket_messages の kind change のうち、changes に body・test_spec・item_restore（項目を戻したまとめの行・K-576）以外の欄が 1 つでもある行。by が null（機械・AI）は by_ai true
+//     points = [{ n, at, by: { id, name } | null, by_ai, by_kind, summary }]（鍵はちょうど 6・by_kind は K-1462・新しい順）。n=1 は「作成」、n=k+1 は k 番目の項目の更新の行の後
+//       項目の更新の行 ＝ ticket_messages の kind change のうち、changes に body・test_spec・item_restore（項目を戻したまとめの行・K-576）以外の欄が 1 つでもある行。by が null（機械・持ち主の無い AI）は by_ai true。AI の行に持ち主（created_by）が在れば by はその人で by_ai true（K-1462・answer=ca6e30bdb31e）
 //       summary は項目の名前を「・」でつないで「を変えた」（期限・開始日・優先度・担当者・状態・親・会社の項目の名前）
 //     diff = [{ field, name, from, to, raw_from, raw_to, restorable, why }]（from から to までの間の正味の変わり。同じ項目の最初の from と最後の to を比べ、同じなら出さない・最初に現れた順）
 //       restorable は 開始日（start_on）・期限（due_on）・優先度（priority）・予定時間（estimate_minutes・書く組は K-583）・会社が足した項目（field:<id>）だけ true（D-150.52）。戻せない項目の why は固定の文：
@@ -443,13 +443,14 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     return (await h.json(r)).data as unknown as Item;
   };
 
-  it("K433-API-021 点の一覧：作成と項目の更新の行だけ（本文・確認項目の行は数えない）・新しい順・番号は作成が 1・説明は項目の名前をつないで「を変えた」・鍵はちょうど 5・貯めない", async () => {
+  it("K433-API-021 点の一覧：作成と項目の更新の行だけ（本文・確認項目の行は数えない）・新しい順・番号は作成が 1・説明は項目の名前をつないで「を変えた」・鍵はちょうど 6（by_kind を足した・K-1462）・貯めない", async () => {
     const { id } = await changed();
     const r = await items(w.writer, id);
     expect(r.headers.get("cache-control") ?? "").toMatch(/no-store/);
     const d = await readItems(r.clone());
     expect(d.points.map((p) => p.n)).toEqual([4, 3, 2, 1]);
-    expect(Object.keys(d.points[0]!).sort()).toEqual(["at", "by", "by_ai", "n", "summary"]);
+    // K-1462：点に by_kind（member・ai・system）を足した
+    expect(Object.keys(d.points[0]!).sort()).toEqual(["at", "by", "by_ai", "by_kind", "n", "summary"]);
     expect(d.points.map((p) => p.summary)).toEqual([
       "優先度・期限を変えた",
       "担当者・支払期日を変えた",
@@ -461,10 +462,10 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     expect((await h.json(r)).meta).toMatchObject({ limit: 200, truncated: false });
   });
 
-  it("K433-API-022 機械・AI の更新：書いた人が無い行は by が null で by_ai が true（画面は「AI」と出す）", async () => {
+  it("K433-API-022 機械・AI の更新：書いた人が無い行は by_ai が true・by_kind ai。AI の行の by は持ち主（created_by＝土台ではチケットを作った鈴木・画面は「鈴木のAI」と出す・K-1462 answer=ca6e30bdb31e・D-150.64）", async () => {
     const { id } = await changed();
     const d = await readItems(await items(w.writer, id));
-    expect(d.points[0]).toMatchObject({ n: 4, by: null, by_ai: true });
+    expect(d.points[0]).toMatchObject({ n: 4, by: { id: w.writer.id, name: "鈴木" }, by_ai: true, by_kind: "ai" });
   });
 
   it("K433-API-023 比べる 2 つを省く：to は今の n（4）・from はその 1 つ前（3）。その間の更新の最初の from と最後の to が出る", async () => {

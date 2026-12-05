@@ -19,16 +19,46 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import type { Ops } from "@kaname/contracts";
-import { CATALOG } from "@kaname/errors/catalog";
-import { Band, Callout, Confirm, Loading, NoAccess, useNotify } from "@/components/k";
-import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
+import { Band, Callout, Confirm, Loading, LoadingBody, NoAccess, useNotify } from "@/components/k";
+import { PAGE_ERROR } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
 import { RequireRole, useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
 import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import { NoShell, ShellFrame } from "@/features/F4/create-ticket/shell-host";
-import { isEmail, MEMBERS_KEY, SCREEN, splitEmails, useMembers } from "./use-members";
+import { MEMBERS_KEY, SCREEN, useMembers } from "./use-members";
+import {
+  CLOSED,
+  COPIED,
+  COPY_FAILED,
+  CREATE_FORBIDDEN,
+  EMPTY,
+  EMPTY_GROUP,
+  GUEST_GROUP_DUP,
+  GUEST_GROUP_GONE,
+  INBOX_GONE,
+  LOAD_FAILED,
+  MESSAGE_MAX,
+  NEED_NAME,
+  NEED_ONE,
+  NOTE_TOO_LONG,
+  PICK_GUEST_GROUP,
+  STEP_UP_REASON,
+  absorb,
+  baseOf,
+  created,
+  detailText,
+  failedText,
+  msgOf,
+  noticeOf,
+  sentText,
+  withCompany,
+  withInvitedId,
+  type Create,
+  type Req,
+  type Sent,
+} from "./invite-shape";
 import { GuestGroupDialog } from "./guest-group-views";
 import { GuestTabContent, useGuestGroupEditing } from "./guest-tab";
 import { createGuestGroup, GUEST_GROUPS_KEY, GuestGroupsError, useGuestGroups } from "./use-guest-groups";
@@ -50,30 +80,11 @@ import { peopleOf, useGroupAdd } from "@/features/F10/members/use-group-add"; //
 import { useGroupEdit } from "@/features/F10/members/use-group-edit"; // K-806
 import { MembersPage as MembersBody, groupKey, type GroupData, type PendingButton } from "@/features/F10/members/views";
 
-const LOAD_FAILED = "メンバーを読み込めませんでした";
-const NEED_ONE = "メールを 1 つ以上入れてください";
-const STEP_UP_REASON = "管理者として招く前に、本人か確かめます";
-const COPIED = "招待のリンクをコピーしました";
-const COPY_FAILED = "コピーできませんでした。リンクを選んでコピーしてください";
-const NOTE_TOO_LONG = "ひとことは 500 字までです";
-/** ひとことの上限（口 createInvitations と invitations_message_len と同じ 500・数え方も口と同じく字ごと） */
-const MESSAGE_MAX = 500;
-const msgOf = (code: string): string => CATALOG[code]?.message ?? "";
-// ゲスト（K-874）の文。番号は正本（errors.json・K-876 が足す E-GST-*）から引き、無いときだけ下絵の字
-const msgOr = (code: string, fallback: string): string => msgOf(code) || fallback;
-const PICK_GUEST_GROUP = "ゲストのグループを選んでください";
-const NEED_NAME = "名前を入れてください";
-const GUEST_GROUP_GONE = () => msgOr("E-GST-001", "このゲストのグループは見つかりません");
-const GUEST_GROUP_DUP = () => msgOr("E-GST-002", "同じ名前のゲストのグループがあります。別の名前にしてください");
-const INBOX_GONE = () => msgOr("E-GST-003", "このグループは見つかりません");
-const CREATE_FORBIDDEN = "ゲストのグループを作る権限がありません";
-const GUEST_TITLE = "ゲスト";
-const GUEST_SUB =
+export const GUEST_TITLE = "ゲスト";
+export const GUEST_SUB =
   "ゲストのグループごとに並ぶ。グループのゲストは誰でも依頼を出せ、グループの依頼と見せたチケットをグループ全員が見る（チケットは直せない）";
-const created = (name: string): string => `ゲストのグループ「${name}」を作りました`;
 const newKey = (): string =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-const EMPTY_GROUP = "このグループにはまだ人がいません";
 /** まだ押せない入口（無い。「＋ グループ」は K-805・「並びを替える」「直す」は K-806・「＋ このグループに招く」は K-809 でつないだ） */
 const PENDING: readonly PendingButton[] = [];
 /** 見られる役（管理者・R1・R2） */
@@ -90,110 +101,37 @@ const DO_OF: Record<Exclude<MoreAction, "role">, string> = {
 /** 赤い箱と並びの読み直しが要る断り方（相手かグループがもう変わった） */
 const STALE = ["E-MEM-002", "E-MEM-006", "E-MEM-007"];
 
-const EMPTY: InviteValues = { typing: "", emails: [], group: "", role: "member", message: "" };
-
-/** 招待中の行に招待の id を持たせる（送り直す・取り消すが指す・K-809） */
-const withInvitedId = (g: GroupData): GroupData => ({
-  ...g,
-  rows: g.rows.map((r) => (r.invitedLeft ? { ...r, invitedId: r.id } : r)),
-});
-
-/** 欄に打った字を足す。形の違う字は並びに入れず、欄に残して理由を返す（同じ宛ては 1 つ） */
-function absorb(v: InviteValues): { values: InviteValues; error: string | null } {
-  const parts = splitEmails(v.typing);
-  if (parts.length === 0) return { values: v, error: null };
-  const good = parts.filter(isEmail);
-  const bad = parts.filter((p) => !isEmail(p));
-  const emails = [...v.emails, ...good.filter((e, i) => !v.emails.includes(e) && good.indexOf(e) === i)];
-  if (bad.length === 0) return { values: { ...v, emails, typing: "" }, error: null };
-  const typing = good.length === 0 ? v.typing : bad.join(", ");
-  return { values: { ...v, emails, typing }, error: bad.map((b) => `${b} はメールの形ではありません`).join("。") };
-}
-
-/** 口が断ったときの宛てごとの文を「。」でつなぐ。E-INV-010 は detail.already の宛て（details は付かない・K-419）、E-INV-009 は details の email と message */
-function detailText(r: CallErr): string {
-  if (r.code === "E-INV-010") {
-    const raw = (r.body["detail"] as { already?: unknown } | undefined)?.already;
-    const already = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
-    return already.map((email) => `${email} は${msgOf("E-INV-010")}`).join("。");
-  }
-  const d = Array.isArray(r.body["details"]) ? (r.body["details"] as { email?: string; message?: string }[]) : [];
-  return d
-    .filter((x) => x.email && x.message)
-    .map((x) => `${x.email} は${x.message}`)
-    .join("。");
-}
-
-/** 小窓の上の赤い箱に出す文（401 はログイン切れ・正本の文・口の文の順） */
-function noticeOf(r: CallErr): string {
-  if (r.status === 401) return msgOf(PAGE_ERROR.sessionExpired);
-  return msgOf(r.code) || r.message || msgOf(errorCodeOf(r));
-}
-
-interface Sent {
-  email: string;
-  mail: string;
-}
-const sentText = (sent: Sent[], n: number): string =>
-  n > 1 ? `${n} 人に招待を送りました` : `${sent[0]?.email ?? ""} に招待を送りました`;
-const failedText = (sent: Sent[]): string | undefined => {
-  const failed = sent.filter((s) => s.mail === "failed").map((s) => s.email);
-  return failed.length ? `${failed.join("・")} にはメールが届きませんでした。もう一度招いてください` : undefined;
-};
-
-/** 止まった操作を取り直しのあとで 1 回だけ送り直すために、送る中身ごと持つ */
-type Req =
-  | { kind: "invite"; body: Ops["createInvitations"]["body"]; guest: boolean }
-  | { kind: "link"; body: Ops["createInvitationLink"]["body"] };
-
-/** ゲストのグループを作る小窓の中身 */
-interface Create {
-  open: boolean;
-  /** 招くの小窓から開いた（作ると招くに戻り、作ったグループが選ばれる） */
-  fromInvite: boolean;
-  name: string;
-  inbox: string;
-  error: string | null;
-  inboxError: string | null;
-  busy: boolean;
-}
-const CLOSED: Create = {
-  open: false,
-  fromInvite: false,
-  name: "",
-  inbox: "",
-  error: null,
-  inboxError: null,
-  busy: false,
-};
-
-/** ゲストの欄を除いた中身（役割を移るとき・選び直すときに前の選びを残さない） */
-const baseOf = (f: InviteValues): InviteValues => ({
-  typing: f.typing,
-  emails: f.emails,
-  group: f.group,
-  role: f.role,
-  message: f.message,
-});
-/** ゲストのグループを選んだ形。選びは id で持つ（送るときに名前から探さない）。届け先が無ければ届け先の字は出さない（K874-UI-024） */
-const withCompany = (f: InviteValues, company: string, companyId?: string, inbox?: string): InviteValues => ({
-  ...baseOf(f),
-  company,
-  ...(companyId ? { companyId } : {}),
-  ...(inbox ? { inbox } : {}),
-});
-
-/** メンバー／ゲストのタブ（URL を状態にする。押しても読み直さない） */
-function Tabs({ guest, members, guests }: { guest: boolean; members: number; guests: number }) {
+/** メンバー／ゲストのタブ（URL を状態にする。押しても読み直さない）。数がまだ分からない読み込み中は数を出さない（R13・K-1404） */
+export function Tabs({ guest, members, guests }: { guest: boolean; members?: number; guests?: number }) {
   return (
     <nav className="k-inv-tabs" aria-label="メンバーとゲスト">
       <Link className="k-inv-tab" href="/members" scroll={false} aria-current={guest ? undefined : "page"}>
-        {`メンバー ${members}`}
+        {members === undefined ? "メンバー" : `メンバー ${members}`}
       </Link>
       <Link className="k-inv-tab" href="/members?tab=guests" scroll={false} aria-current={guest ? "page" : undefined}>
-        {`ゲスト ${guests}`}
+        {guests === undefined ? "ゲスト" : `ゲスト ${guests}`}
       </Link>
     </nav>
+  );
+}
+
+/** 読み込み中の形（R13・K-1404）：会社の帯・見出し・頭のボタン（どれも押せない）・タブ（数なし）は出したまま、並びの所だけ表の形の棒。
+ *  known＝false（役がまだ分からない）は「あなたは管理者」と第 2 ナビを出さない。会社名が空なら名前の所は棒 */
+function MembersLoading({ company, known, guestTab }: { company: string; known: boolean; guestTab: boolean }) {
+  const tabs = <Tabs guest={guestTab} />;
+  const body = <LoadingBody shape="table" />;
+  return (
+    <>
+      <WsHead name={company} initial={company.slice(0, 1)} known={known} />
+      <div className="k-me-wrap">
+        {known ? <WsSub /> : null}
+        {guestTab ? (
+          <GuestsBody groups={[]} guest title={GUEST_TITLE} sub={GUEST_SUB} tabs={tabs} inviteDisabled content={body} />
+        ) : (
+          <MembersBody groups={[]} open={[]} tabs={tabs} inviteDisabled content={body} />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -204,13 +142,15 @@ const GUEST_GATE = <RequireRole screen="members">{null}</RequireRole>;
 export function MembersPage() {
   const router = useRouter();
   const { roles, isGuest } = useMyRoles();
+  const guestTab = useSearchParams().get("tab") === "guests";
   // ゲスト（requester）は社内の外枠に入れず「いまの権限では開けません」と戻る先 /portal（K-877・RequireRole の形）
   // 外枠なしを頁が NoShell で伝える（ShellHost は役を見ない・K-1341）。RequireRole の <main> が 1 つだけになる
   if (isGuest) return <NoShell>{GUEST_GATE}</NoShell>;
   if (roles === undefined)
     return (
       <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
-        <Loading />
+        {/* 役が分からない間：会社名は棒・役の項目は出さない（K138-SH-021）・メンバーの口は呼ばない */}
+        <MembersLoading company="" known={false} guestTab={guestTab} />
       </ShellFrame>
     );
   if (!roles.some((r) => CAN_SEE.includes(r)))
@@ -584,7 +524,7 @@ function MembersScreen() {
   return (
     <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
       {members.isPending || who.isPending ? (
-        <Loading />
+        <MembersLoading company={company} known guestTab={guestTab} />
       ) : (
         <>
           <WsHead name={company} initial={company.slice(0, 1)} />
