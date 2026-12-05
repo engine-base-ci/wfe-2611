@@ -52,7 +52,7 @@ async function open(page: Page, rows = prioritiesTaka()): Promise<PMock> {
 // ---------------------------------------------------------------- モックと本番の突き合わせ
 for (const w of WS_WIDTHS) {
   for (const [id, drive] of [
-    ["priorities", async (_p: Page) => undefined],
+    ["priorities", async () => undefined],
     ["priorities-edit", async (p: Page) => editBtn(p, "高").click()],
     ["priorities-delete", async (p: Page) => delBtn(p, "低").click()],
   ] as const) {
