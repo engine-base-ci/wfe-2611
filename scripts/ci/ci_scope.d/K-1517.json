@@ -32,14 +32,6 @@
     "apps/api/test/generated/post_ops_mcp_plan_caps_impact.test.ts",
     "apps/api/test/generated/put_ops_mcp_plan_caps.test.ts"
    ]
-  },
-  {
-   "paths": [
-    "apps/web/features/F7/notice/notice-text.ts"
-   ],
-   "tests": [
-    "apps/web/test/k1517-notice-text.test.ts"
-   ]
   }
  ]
 }
