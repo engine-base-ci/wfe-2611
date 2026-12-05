@@ -5,10 +5,10 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
+import { expectDisabled } from "../_lib/hydrated";
 import { draftRow, fillRequired, loaded, mockCreate, openCreate, openDraft, settledDetail } from "./create-mock";
 import { KIND_A, choose, grid, mockFields, openHost, pairOf, sentFields } from "./items-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
-import { expectDisabled } from "../_lib/hydrated";
 
 const make = (page: Page) => page.getByRole("button", { name: "作る", exact: true });
 const pick = (page: Page) => grid(page).getByRole("combobox", { name: "優先度", exact: true });
