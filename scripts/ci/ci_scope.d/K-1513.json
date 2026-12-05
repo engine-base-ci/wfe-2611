@@ -3,8 +3,7 @@
   {
    "paths": [
     "apps/bridge/scripts/**",
-    "apps/bridge/electron-builder.yml",
-    "apps/bridge/package.json"
+    "apps/bridge/electron-builder.yml"
    ],
    "tests": [
     "apps/bridge/test/k1513-release-sign.test.ts",

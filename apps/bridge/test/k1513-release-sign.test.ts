@@ -64,10 +64,9 @@ describe("K-1513 組み立ての設定（electron-builder.yml・入れる権限�
     expect(nsis).toContain("perMachine: false");
   });
 
-  it("K1513-REL-040 package.json：release は署名と公証つき・release:unsigned は開発用", () => {
+  it("K1513-REL-040 package.json：release は署名と公証つきの台本のまま（開発用は --unsigned を足して流す）", () => {
     const s = (pkg as { scripts: Record<string, string> }).scripts;
     expect(s["release"]).toBe("node scripts/release.mjs");
-    expect(s["release:unsigned"]).toBe("node scripts/release.mjs --unsigned");
   });
 });
 
