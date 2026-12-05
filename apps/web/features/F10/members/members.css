@@ -44,6 +44,12 @@
   color: var(--k-st-on-danger-container);
 }
 
+/* メンバーの行の人の丸は人の色の段（v1.0.4・K-1434・tones.css の data-f7-tone）。招待中の丸は色を持たない */
+.k-f10m-row .k-inv-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
+}
+
 /* ---- 名前のリンク（メンバーの 1 人の画面へ・K-818）：字の色は行のまま・指したときと焦点で下線 ---- */
 .k-f10m-row .k-inv-name a {
   color: inherit;

@@ -10,6 +10,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { Badge, Button, Face, KSelect, Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import "@/features/F10/invite/invite.css";
 import "./members.css";
 
@@ -202,7 +204,13 @@ export function PersonRow({
   const more = onMore ? (a: MoreAction) => (a === "role" ? setRoleOpen((n) => n + 1) : onMore(a)) : undefined;
   return (
     <li className="k-inv-row k-f10m-row" data-invited={invited || undefined}>
-      <span className="k-inv-avatar" data-invited={invited || undefined} aria-hidden="true">
+      {/* 人の丸は人の色（tone.ts の personTone・v1.0.4・K-1434）。招待中は「？」のまま色を持たない */}
+      <span
+        className="k-inv-avatar"
+        data-invited={invited || undefined}
+        data-f7-tone={invited ? undefined : personTone(r.id)}
+        aria-hidden="true"
+      >
         {invited ? "？" : r.name.slice(0, 1)}
       </span>
       <span className="k-inv-who">

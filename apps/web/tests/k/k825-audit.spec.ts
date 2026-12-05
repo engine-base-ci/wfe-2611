@@ -10,6 +10,8 @@ import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
 
 const SEC = 'section[aria-labelledby="log-title"]';
+/** 答えが来た本文の区画（読み込み中も同じ区画に見出しと棒が出る・K-1405。棒の無い区画を待つ） */
+const READY = `${SEC}:not(:has(.k-page-loading-body))`;
 const SEARCH = "記録をことばで探す";
 const box = (page: Page) => page.getByLabel(SEARCH, { exact: true });
 const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -47,7 +49,7 @@ for (const [id, st] of Object.entries(STATES)) {
           await openAt(page, owner.token, st.path, w);
           // 読み込み中の箱（.k-state[data-state="loading"]）で比べ始めない（答えが来て本文か誤りの箱が出てから読む）
           await expect(
-            page.locator(`${SEC}, [data-state="error"], .k-state:not([data-state="loading"])`).first(),
+            page.locator(`${READY}, [data-state="error"], .k-state:not([data-state="loading"])`).first(),
           ).toBeVisible();
         },
         { pairs: LOG_PAIRS, base: MOCK_BASE, blur: true },
@@ -327,7 +329,7 @@ test("K825-UI-021 幅 320・375・768・1024・1440：横のはみ出し 0（数
   const mk = await mockOps(page, { entries: [long, ...MORE] });
   for (const w of [320, 375, 768, 1024, 1440]) {
     await openAt(page, owner.token, "/audit", w);
-    await expect(page.locator(SEC)).toBeVisible();
+    await expect(page.locator(READY)).toBeVisible();
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
   }
   mk.state.scope = "groups";

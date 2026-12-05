@@ -518,8 +518,14 @@ export const ME_PAIRS: FidelityPair[] = [
     ].includes(p.name),
   ),
   ...ME_CARDS.map((c) => fpair(c, `section[aria-labelledby="${c}"]`, [...BOX, "texts"])),
-  // 顔は「自分」の区画の顔だけ（下絵 me-saved の「ほかの画面での見え方」の見本の顔は本番に出さない・K-839 の作らない物）
-  fpair("face", ".k-f10a-face .k-f10a-avatar, .k-f10a-photo", BOX),
+  // 顔は「自分」の区画の顔だけ（下絵 me-saved の「ほかの画面での見え方」の見本の顔は本番に出さない・K-839 の作らない物）。
+  //   地の色は比べない（K-1487：顔の丸の地は人の色＝人の id で決まり、下絵の見本の id（taka）と本番の試験の me() の id は別。人の色の段は K1487-UI-001・004 が見る）
+  fpair("face", ".k-f10a-face .k-f10a-avatar, .k-f10a-photo", [
+    "width",
+    "height",
+    "border-top-color",
+    "border-top-left-radius",
+  ]),
   fpair("fieldrow", ".k-f10a-fieldrow", ["x", "width", "height"]),
   fpair("meta", ".k-f10a-meta", TEXT),
   fpair("row", ".k-set-row", ["height", "texts"]),
