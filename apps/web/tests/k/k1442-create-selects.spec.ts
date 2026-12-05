@@ -501,7 +501,8 @@ test("K1442-UI-009 必須が空のまま「作る」（下絵 create-errors）�
     p.remove();
     return v;
   });
-  expect(await pick(page, "グループ").evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(err);
+  // 縁の色は全部品共通の移ろい（globals.css の transition・--dur）で透明から替わるので、落ち着くまで待って読む
+  await expect.poll(() => pick(page, "グループ").evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(err);
   await expect(form(page).getByRole("textbox", { name: "題名", exact: true })).toBeFocused();
   expect(m.creates).toHaveLength(0);
 });
