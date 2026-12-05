@@ -87,7 +87,7 @@ function Row({ o }: { o: KOption }) {
   return (
     <>
       <span className="k-kselect-face">
-        <Face look={o.look} />
+        <Face look={o.look} inPick />
       </span>
       <Check className="k-kselect-check" size={16} aria-hidden="true" />
     </>
