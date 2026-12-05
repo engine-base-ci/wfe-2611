@@ -18,16 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useRouter, useSearchParams } from "next/navigation";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import {
-  Button,
-  Callout,
-  DateField,
-  KSelect,
-  Loading,
-  TextField,
-  useLeaveGuard,
-  type KOption,
-} from "@/components/k";
+import { Button, Callout, DateField, KSelect, Loading, TextField, useLeaveGuard, type KOption } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { requestLeave } from "@/lib/leave-guard-state";
