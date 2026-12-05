@@ -54,7 +54,7 @@ export const CONFIRM_LOG_MOCKS: readonly ConfirmLogMockRow[] = [
   { id: "lg-ticket", card: "log", label: "記録：1 本のチケットの記録", ticket: "K-1523", note: "log_get（チケット）。ticket_get で題名を読む。範囲の切り替えは出さない（1 本の中）。", user: LT_ASK, reply: LT_REPLY, tool: "log_get" },
   { id: "lg-member", card: "log", label: "記録：メンバー（自分の操作と見られるチケットだけ・会社全体は灰）", ticket: "K-1523", note: "log_get が役割で範囲を絞る（メンバーは自分の操作と見られるチケット）。会社全体は灰＋理由。", user: L_ASK, reply: L_REPLY, tool: "log_get" },
   { id: "lg-loading", card: "log", label: "記録：読み込み中", ticket: "K-1523", note: "log_get を待つ間。行と同じ並びの棒。", user: L_ASK, reply: "記録を読んでいます。", tool: "log_get" },
-  { id: "lg-empty", card: "log", label: "記録：空（まだ記録が無い）", ticket: "K-1523", note: "log_get が 0 件。", user: L_ASK, reply: "今日の記録はまだありません。", tool: "log_get" },
+  { id: "lg-nothing", card: "log", label: "記録：空（まだ記録が無い）", ticket: "K-1523", note: "log_get が 0 件。", user: L_ASK, reply: "今日の記録はまだありません。", tool: "log_get" },
   { id: "lg-error", card: "log", label: "記録：エラー（読み込めない）", ticket: "K-1523", note: "log_get が失敗。「もう一度読む」＝log_get。", user: L_ASK, reply: "記録を読めませんでした。", tool: "log_get" },
   { id: "lg-off-plan", card: "log", label: "記録：押せない（プラン）", ticket: "K-1523", note: "log_get がプランで不可と返す（判定は T8 の 1 か所）。中身は出さない。", user: L_ASK, reply: "記録を開けませんでした。", tool: "log_get" },
   { id: "lg-auth", card: "log", label: "記録：ログインが切れた", ticket: "K-1523", note: "log_get が 401。「Kaname にログインする」＝ui/open-link。ほかのカードと同じ形。", user: L_ASK, reply: "Kaname へのログインが切れています。", tool: "log_get" },

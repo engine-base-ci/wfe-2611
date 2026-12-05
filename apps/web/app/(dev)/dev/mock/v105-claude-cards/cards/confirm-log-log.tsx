@@ -13,7 +13,7 @@ export type LogState =
   | "lg-ticket"
   | "lg-member"
   | "lg-loading"
-  | "lg-empty"
+  | "lg-nothing"
   | "lg-error"
   | "lg-off-plan"
   | "lg-auth"
@@ -168,7 +168,7 @@ export function LogCard({ state }: { state: LogState }) {
           <Acts acts={[{ ...OPEN, off: true }, more(0, true)]} />
         </Card>
       );
-    case "lg-empty":
+    case "lg-nothing":
       return (
         <Card state={state}>
           <CardHead title="今日の記録" sub={SUB_ALL} />

@@ -109,7 +109,7 @@ export const MOCKS = [
   { id: "lg-ticket", label: "記録：1 本のチケットの記録", ticket: "K-1523" },
   { id: "lg-member", label: "記録：メンバー（自分の操作と見られるチケットだけ・会社全体は灰）", ticket: "K-1523" },
   { id: "lg-loading", label: "記録：読み込み中", ticket: "K-1523" },
-  { id: "lg-empty", label: "記録：空（まだ記録が無い）", ticket: "K-1523" },
+  { id: "lg-nothing", label: "記録：空（まだ記録が無い）", ticket: "K-1523" },
   { id: "lg-error", label: "記録：エラー（読み込めない）", ticket: "K-1523" },
   { id: "lg-off-plan", label: "記録：押せない（プラン）", ticket: "K-1523" },
   { id: "lg-auth", label: "記録：ログインが切れた", ticket: "K-1523" },
