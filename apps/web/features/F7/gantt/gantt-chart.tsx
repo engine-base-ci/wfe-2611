@@ -3,6 +3,7 @@
 //   本体（svar-gantt）はブラウザ専用なので next/dynamic で読む。棒の並びは親の下に子（行の parentId）。節目の旗は 1 行として並べる。
 //   「開始・期限が無い N 件」のボタンを押すと、すぐ下に小窓（NoDateTray の gantt 型）が開く。
 //   スマホ（767 以下）はガントを出さない（キャンバス MobileList のとおり）。直接開いたときは一言（案）を出し、横に溢れさせない。
+//   頭の道具のまとめ方は共通の選ぶ欄（KSelect）。担当者などの絞りは上の検索条件の帯（FilterBand・K-1448）が持つ。
 //   道具・棒を動かす・指を置く・小窓の開け閉めは口（on…）で画面（gantt-view.tsx・K-482）に渡す。口が無ければ押しても何も起きない（下絵のまま）
 //   棒（親の細い帯も）・左の表の行を押すか、棒に焦点を置いて Enter で、チケットを窓で開く（onOpen・K-1412）。つかんで動かした押しは開かない
 import dynamic from "next/dynamic";
@@ -17,9 +18,10 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
+import { KSelect, type KOption } from "@/components/k";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import "../../F4/ticket-list/ticket-list.css";
-import { STAGE_TONE } from "../overview/head";
+import { stageTone } from "@/components/k/tone";
 import "../overview/tones.css";
 import "./gantt.css";
 import type { GanttMove, GanttScale } from "./gantt-inner";
@@ -38,8 +40,10 @@ export interface GanttRow {
   /** 件名の字（「EG-126 更新の見積を作る」「【親】…」） */
   title: string;
   owner: string;
-  /** 状態の名前（STAGE_TONE の鍵） */
+  /** 状態の名前（stageTone の 1 つ目） */
   stage: string;
+  /** 状態の鍵（ticket_stages.key・stageTone の 2 つ目。名前を替えた既定の段も鍵の色・v1.0.4 K-1439） */
+  stageKey?: string;
   kind: "task" | "parent" | "milestone";
   parentId?: string;
   /** 開始（節目はその日） */
@@ -51,8 +55,23 @@ export interface GanttRow {
 }
 
 const DAY = 86_400_000;
-const STAGES = ["未着手", "作業中", "確認中", "承認待ち", "実行中", "完了", "保留"] as const;
+/** 凡例の既定の段（[鍵, 名前]・色は stageTone(名前, 鍵)） */
+const STAGES = [
+  ["todo", "未着手"],
+  ["doing", "作業中"],
+  ["checking", "確認中"],
+  ["awaiting_approval", "承認待ち"],
+  ["running", "実行中"],
+  ["done", "完了"],
+  ["hold", "保留"],
+] as const;
 const SCALE_LABEL: Readonly<Record<GanttScale, string>> = { day: "日", week: "週", month: "月" };
+/** まとめ方の項目（担当者・節目は準備中で押せない） */
+const GROUPS: readonly KOption[] = [
+  { value: "親子", label: "親子", look: { kind: "plain", name: "親子" } },
+  { value: "担当者", label: "担当者", look: { kind: "plain", name: "担当者" }, disabled: true },
+  { value: "節目", label: "節目", look: { kind: "plain", name: "節目" }, disabled: true },
+];
 
 /** 行 → svar の行（id は数値・最上位の parent は 0・子を持つ行だけ open） */
 export function toTasks(rows: readonly GanttRow[]): ITask[] {
@@ -63,6 +82,7 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
       text: r.title,
       owner: r.owner,
       stage: r.stage,
+      stageKey: r.stageKey ?? "",
       number: r.number ?? "",
       late: Boolean(r.late),
       parent: r.parentId ? (num.get(r.parentId) ?? 0) : 0,
@@ -89,7 +109,6 @@ export interface GanttChartProps {
   today: Date;
   /** まとめ方（親子・担当者・節目） */
   groupBy: "親子" | "担当者" | "節目";
-  assignee: string;
   /** 開始・期限が無い件数 */
   noDateCount: number;
   /** 読んだ行のほかにもまだある（「N 件以上」） */
@@ -100,15 +119,11 @@ export interface GanttChartProps {
   /** 表の下に出す案内（保留を指したときの出し方など） */
   hint?: ReactNode;
   readonly?: boolean;
-  /** 担当者の選び（id と名前）。無ければ「すべて」だけ */
-  people?: readonly { id: string; name: string }[];
   onMove?: (id: string, move: GanttMove) => void;
   onScale?: (scale: GanttScale) => void;
   onPrev?: () => void;
   onNext?: () => void;
   onToday?: () => void;
-  /** 担当者を選んだ（空は「すべて」） */
-  onAssignee?: (id: string) => void;
   onNoDateToggle?: () => void;
   /** Esc で小窓を閉じる。偽を返したら閉じない（上に別の小窓が開いているとき） */
   onNoDateEscape?: () => boolean;
@@ -230,34 +245,7 @@ export function GanttChart(p: GanttChartProps) {
                 </button>
               ))}
             </span>
-            <label className="k-f7-gantt-pick">
-              まとめ方
-              <select className="k-f7-gantt-select" value={p.groupBy} disabled={off} onChange={() => undefined}>
-                <option value="親子">親子</option>
-                <option value="担当者" disabled title="担当者でまとめる（準備中）">
-                  担当者
-                </option>
-                <option value="節目" disabled title="節目でまとめる（準備中）">
-                  節目
-                </option>
-              </select>
-            </label>
-            <label className="k-f7-gantt-pick">
-              担当者
-              <select
-                className="k-f7-gantt-select"
-                value={p.people ? p.assignee : "すべて"}
-                disabled={off}
-                onChange={(e) => p.onAssignee?.(e.target.value)}
-              >
-                {p.people ? <option value="">すべて</option> : <option>すべて</option>}
-                {(p.people ?? []).map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <KSelect size="bar" label="まとめ方" name="gantt_group" options={GROUPS} value={p.groupBy} disabled={off} />
             <span className="k-f7-gantt-anchor">
               <button
                 ref={noDateBtn}
@@ -286,10 +274,10 @@ export function GanttChart(p: GanttChartProps) {
           ) : (
             <>
               <ul className="k-f7-gantt-legend" aria-label="状態の色">
-                {STAGES.map((s) => (
-                  <li key={s}>
-                    <span className="k-f7-gantt-swatch" data-f7-tone={STAGE_TONE[s] ?? "neutral"} aria-hidden="true" />
-                    {s}
+                {STAGES.map(([key, name]) => (
+                  <li key={key}>
+                    <span className="k-f7-gantt-swatch" data-f7-tone={stageTone(name, key)} aria-hidden="true" />
+                    {name}
                   </li>
                 ))}
                 <li>

@@ -10,8 +10,9 @@ import { ProfileBody, type ProfileState } from "@/features/F10/account/profile";
 import type { Theme } from "@/lib/theme";
 import { Frame, MeFrame } from "./frame";
 
-const ME: ProfileState = { name: "高本 聖斗", nick: "高本", email: "takamoto@engine-base.example" };
+const ME: ProfileState = { memberId: "taka", name: "高本 聖斗", nick: "高本", email: "takamoto@engine-base.example" };
 const LONG: ProfileState = {
+  memberId: "taka",
   name: "ヴィクトリア・アレクサンドラ・ファン・デル・ベルク・高本",
   nick: "ヴィクトリア",
   email: "victoria@engine-base.example",

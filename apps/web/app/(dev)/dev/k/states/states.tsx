@@ -5,7 +5,8 @@ import {
   Empty,
   ErrorPage,
   ErrorState,
-  Loading,
+  BrandLoading,
+  LoadingBody,
   NoAccess,
   OfflineBanner,
   PAGE_ERROR,
@@ -44,7 +45,10 @@ export function States({ page, bare = false }: { page: string | null; bare?: boo
           {n ? <p role="status">作る（見本 {n}）</p> : null}
         </section>
         <section aria-label="読み込み中の見本" data-sample="loading">
-          <Loading delayMs={300} />
+          <BrandLoading delayMs={300} />
+        </section>
+        <section aria-label="読み込み中の棒の見本" data-sample="loading-body">
+          <LoadingBody />
         </section>
         <section aria-label="失敗の見本" data-sample="error">
           <ErrorState

@@ -6,6 +6,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { item, mockList, ok, open } from "./list-mock";
 import { expectArrived } from "../_lib/arrive";
+import { expandBtn, expectPeek, moveLink } from "./peek-kit";
 
 /** 正式な uuid（最後の組が 12 桁）。list-mock の idOf は最後の組が 11 桁で、詳細の入口の確かめ（isUuid・D-129.42）に落ちて口を呼ばない */
 const idOf = (i: number) => `0193c5a0-0000-7000-8000-${String(1_000_000_000_000 + i).slice(1)}`;
@@ -61,7 +62,8 @@ type Ready = "list" | "create" | "detail" | "approvals";
 const READY: Record<Ready, (page: Page) => Locator> = {
   list: (page) => page.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket]").first(),
   create: (page) => page.locator("header.k-page-head h1", { hasText: "チケットを作る" }),
-  detail: (page) => page.locator("header.k-page-head h1", { hasText: "チケット 7" }),
+  // K-1454（v1.0.4）：詳細の題名は題の行（header.k-page-head）を出て h1#ticket-title.k-ntitle に（K-1454.md 当て所の表）
+  detail: (page) => page.locator("h1#ticket-title", { hasText: "チケット 7" }),
   approvals: (page) => page.locator("header.k-page-head h1", { hasText: "承認待ち" }),
 };
 async function firstLoad(
@@ -116,7 +118,7 @@ test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人
   expect(dups([...l.before, ...l.after])).toEqual([]);
 });
 
-test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧とやり取りの最初の 20 件（K-392）と /me と外枠の口（getShell）が出る・答えの後に出た口 0・同じ口 2 回 0・口は 6 本以下（K-397 の決定の一覧を含む。K-466：外枠の口 4 本が getShell 1 本になった）", async ({
+test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧とやり取りの最初の 20 件（K-392）と /me と外枠の口（getShell）が出る・答えの後に出た口 0・同じ口 2 回 0・口は 7 本以下（K-397 の決定の一覧と v1.0.4 K-1427 の優先度のマスタを含む。K-466：外枠の口 4 本が getShell 1 本になった）", async ({
   page,
 }) => {
   const l = await firstLoad(
@@ -134,9 +136,9 @@ test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の�
   const all = [...l.before, ...l.after];
   expect(l.after).toEqual([]);
   expect(dups(all)).toEqual([]);
-  // 6 ＝ getShell・/me・詳細・実行の一覧・やり取り（K-392）・決定の一覧（K-397）。台帳 perf_budget.json の /tickets/:id も 6。
-  // 決定の一覧は K-397 の後だけ出るので目印には入れない（本線の形）。同じ試験を 2 つの葉の版で持たないため、上限は K-397 の分も含めて 6
-  expect(all.length, all.join("\n")).toBeLessThanOrEqual(6);
+  // 7 ＝ getShell・/me・詳細・実行の一覧・やり取り（K-392）・決定の一覧（K-397）・優先度のマスタ（v1.0.4 K-1427：右のパネルの優先度の顔・詳細と同時に読む）。台帳 perf_budget.json の /tickets/:id も 7。
+  // 決定の一覧は K-397 の後だけ出るので目印には入れない（本線の形）。同じ試験を 2 つの葉の版で持たないため、上限は K-397 の分も含めて 7
+  expect(all.length, all.join("\n")).toBeLessThanOrEqual(7);
 });
 
 test("K235-UI-004 承認待ち（/approvals）：答えの前に承認待ちと getShell が出る・答えの後に出た口 0・同じ口 2 回 0・口は 2 本以下（getShell と承認待ち。K-466：自分の口と外枠の 3 つの口が getShell 1 本になった）", async ({
@@ -149,7 +151,9 @@ test("K235-UI-004 承認待ち（/approvals）：答えの前に承認待ちと 
   expect(all.length, all.join("\n")).toBeLessThanOrEqual(2);
 });
 
-test("K235-UI-005 幅 768 で一覧の行の題名を押して詳細へ移る：URL が /tickets/<id>・/me とグループの口を呼び直さない（画面の中で移る）", async ({
+// D-128.185（どの幅でも 3 段の窓・K-1411）の後は、一覧の題名を押すと ① 右の窓が開き、詳細の頁へは ② 中央の窓の「このチケットに移動する」で画面の中で移る
+//   （2026-12-05 範囲の回 4 回目の直し：前の「幅 768 は題名で詳細の頁へ移る」の道を ① → ② → ③ に替えた。見る物は同じ）
+test("K235-UI-005 幅 768 で一覧の行の題名 → ① 右の窓 → ②「中央で開く」→「このチケットに移動する」で詳細へ移る（D-128.185）：URL が /tickets/<id>・/me とグループの口を呼び直さない（画面の中で移る）", async ({
   page,
 }) => {
   const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], "list", { width: 768 });
@@ -160,8 +164,12 @@ test("K235-UI-005 幅 768 で一覧の行の題名を押して詳細へ移る：
     .first()
     .getByRole("link", { name: "チケット 1" })
     .click();
+  await expectPeek(page, "side");
+  await expandBtn(page).click();
+  await expectPeek(page, "center");
+  await moveLink(page).click();
   await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
-  await expect(page.locator("header.k-page-head h1", { hasText: "チケット 1" })).toBeVisible();
+  await expect(page.locator("h1#ticket-title", { hasText: "チケット 1" })).toBeVisible(); // K-1454：詳細の題名
   await page.waitForLoadState("networkidle");
   const later = [...l.before, ...l.after].slice(seen);
   expect(later.filter((k) => ["/api/auth-ext/me", "/api/v1/shell", "/api/v1/scopes"].includes(path(k)))).toEqual([]);
