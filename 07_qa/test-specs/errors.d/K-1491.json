@@ -1,0 +1,144 @@
+{
+ "errors": [
+  {
+   "id": "E-MIL-001",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "節目を足す・名前を直すとき、同じ会社に同じ名前の節目（消していない節目）が在る",
+   "false_when": "消した節目の名前・別の会社の同じ名前",
+   "message": "同じ名前の節目があります。別の名前にしてください",
+   "action": "別の名前にする",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 節目を開く",
+    "steps": [
+     "節目を足す・名前を直すとき、同じ名前にする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.210"
+   ]
+  },
+  {
+   "id": "E-MIL-002",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "節目を足すとき、節目がもう 200 ある",
+   "false_when": "消した節目は数えない",
+   "message": "節目は 200 までです",
+   "action": "使い終わった節目を消してから足す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 節目を開く",
+    "steps": [
+     "節目が 200 ある会社で節目を足す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.210"
+   ]
+  },
+  {
+   "id": "E-MIL-003",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "節目を並べるとき、渡した並びが今の生きている節目の全部と合わない（ほかの人が先に足した・消した・並べた）",
+   "false_when": "今の全部の節目を過不足なく渡した",
+   "message": "ほかの人が先に節目を変えました。読み直してから並べてください",
+   "action": "読み直してから並べ直す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 節目を開く",
+    "steps": [
+     "2 つの画面で同じ会社の節目を開き、片方で節目を足してから、もう片方で並べる"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.210"
+   ]
+  },
+  {
+   "id": "E-MIL-004",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "節目を消すとき、その節目を使っているチケット（消したチケットも）が在るのに、移す先も外すも選んでいない",
+   "false_when": "使っているチケットが無い",
+   "message": "この節目を使っているチケットがあります。別の節目に移すか、節目を外すかを選んでください",
+   "action": "移す先を選ぶか、節目を外すを選んで消す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 節目を開く",
+    "steps": [
+     "チケットで使っている節目を、移す先も外すも選ばずに消す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.210"
+   ]
+  },
+  {
+   "id": "E-MIL-005",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "節目を消すとき、移す先の節目が使えない（消す節目自身・消した節目・別の会社の節目・無い節目）",
+   "false_when": "同じ会社の生きた別の節目",
+   "message": "移す先の節目が見つかりません。読み直してから選んでください",
+   "action": "読み直して移す先を選び直す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 節目を開く",
+    "steps": [
+     "2 つの画面で移す先の節目を先に消してから、もう片方で移して消す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.210"
+   ]
+  }
+ ]
+}
