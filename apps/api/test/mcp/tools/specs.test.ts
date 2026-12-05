@@ -4,30 +4,89 @@
 //
 // 土台は確認項目の口の試験の土台（apps/api/test/features/F4/test-spec.harness.ts の setupSpecs・K-434・K-435）をそのまま使う：
 //   会社・人（書く人・読むだけの人・見えない人）・チケット・確認項目の行を DB に直に入れ、口の振る舞いは hooks の test-specs-create・test-specs-edit。
-//   /mcp の口は土台の葉 K-1516 が app に結ぶ（routes の登録）。人の決めは API と同じ入口（試験は偽のログイン Bearer fake:…）。
+//   直に口を呼ぶ比べ（K1530-API-005）だけ土台の call（偽のログイン Bearer fake:…）を使う。
 //   道具は口（API）を中で呼ぶだけで判定を別に持たない（mcp-tools.md の前提）ので、断り・状態・行の変わりは口の答えと同じ。
 //
-// /mcp の口の形（K-1516 から受ける形。MCP の Streamable HTTP・JSON-RPC 2.0）:
-//   POST /mcp に { jsonrpc, id, method, params }。答えは JSON か SSE（data: の行）のどちらでも読む（この試験の rpc が両方を読む）
-//   initialize → notifications/initialized → tools/list・tools/call（mcp-session-id が返ればそれを付ける）
-//   tools/call の答え：口が 2xx なら isError は無いか false・structuredContent は口の体そのまま（{ data, meta }）
-//                      口が 2xx でなければ isError: true・structuredContent は { status: <口の状態>, ...口の体（error・code・details） }
+// /mcp の口の形（K-1516 の md「前提と制約」「実施事項」・c/v1.0.5-wr7 の名前どおり）:
+//   MCP の口は K-1516 の registerMcp を、確認項目の口の振る舞い（hooks の test-specs-create・test-specs-edit）を持つアプリに結ぶ。
+//   中の呼び出しは withMcpCall が確かめた人で本物の入口（op.ts）を通す。鍵の確かめ（K-1514）とプランの可否（K-1517）は港の形の偽（mcp-core.test.ts と同じ差し方）。
+//   501 の判定は本物の implementedBy(hooks, repo)（点検・成果物 4 は hooks に無い＝一覧に出ず、呼ぶと -32602）
+//   tools/call の答え（toResult）：2xx は isError false・structuredContent ＝口の体／2xx でない は isError true・structuredContent { status, code }
+//   入力の形の誤り（inputSchema の確かめ）は isError true・structuredContent なし・本文「入力を直してください：…」・口は呼ばない
 //   道具の定義は apps/api/src/mcp/tools/specs.ts の export const tools（K-1516 の型 McpTool の並び）。この試験が読む欄は
-//   name・operationId・readOnly・destructive・group・card だけ
+//   name・operationIds・readOnly・destructive・group・card
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { createRepository } from "@kaname/db/repository";
+import { createApp } from "../../../src/app.js";
+import type { Hook } from "../../../src/contract/deps.js";
+import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { setupSpecs, type Person, type World } from "../../features/F4/test-spec.harness.js";
 
 const h = setupSpecs(["test-specs-create", "test-specs-edit"]);
 
-/** 道具のファイル（この葉が書く）。準備で読まない（実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023） */
-const SPECS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "mcp", "tools", "specs.ts");
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const HERE = dirname(fileURLToPath(import.meta.url));
+/** MCP の土台と道具の置き場。準備で読まない（実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023） */
+const SRC = join(HERE, "..", "..", "..", "src", "mcp");
+const HOOKS = join(HERE, "..", "..", "..", "src", "hooks");
+const WEB = "https://app.kaname.test";
+const PRM = "https://api.kaname.test/.well-known/oauth-protected-resource/mcp";
+/** この試験の MCP のアプリの 1 分あたりの上限（口の名前 → 数）。既定は試験が混ざらない大きさ */
+const LIMITS: Record<string, number> = {
+  listTestSpecs: 100_000,
+  createTestSpec: 100_000,
+  updateTestSpec: 100_000,
+  deleteTestSpec: 100_000,
+};
 
-/** /mcp の口。土台の call は道の頭に /api/v1 を付けるので、2 段上がって /mcp に届く（URL の .. は送る前にほどける） */
-const MCP = "/../../mcp";
-const ACCEPT = "application/json, text/event-stream";
+let mcpApp: Any = null;
+let wiring: Promise<void> | null = null;
+/** 確認項目の口の振る舞いと MCP の口を結んだアプリを 1 回だけ作る（最初の要求の前に呼ぶ） */
+const ready = (): Promise<void> =>
+  (wiring ??= (async () => {
+    const route = (await import(join(SRC, "route.ts"))) as Any;
+    const gate = (await import(join(SRC, "gate.ts"))) as Any;
+    const mine = (await import(join(SRC, "tools", "specs.ts"))) as Any;
+    const hooks: Record<string, Hook> = {};
+    for (const file of ["test-specs-create", "test-specs-edit"]) {
+      const m = (await import(join(HOOKS, `${file}.ts`))) as { register: HookModule };
+      Object.assign(hooks, m.register.make({ appPool: h.f.pool } as unknown as HookDeps));
+    }
+    const repo = await createRepository(h.f.pool);
+    // 画面のログイン（偽）は使わない。中の呼び出しは withMcpCall が確かめた人を返す
+    const app = createApp({ version: "test", repo, resolve: route.withMcpCall(async () => null), contract: { hooks, limits: LIMITS } });
+    route.registerMcp(app, {
+      tools: gate.buildRegistry([mine.tools]),
+      implemented: gate.implementedBy(hooks, repo),
+      planAllows: async () => true,
+      audit: gate.recordAudit(h.f.pool),
+      // K-1514 の createOAuthTokenCheck と同じ形：頭を受けて人か null。鍵は「k1530.<会社>.<人>」
+      verifyToken: async (head: Headers) => {
+        const m = /^Bearer k1530\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(head.get("authorization") ?? "");
+        if (!m) return null;
+        return {
+          resolved: {
+            ctx: { tenantId: m[1]!, userId: m[2]!, role: "member", stepUpAt: null },
+            sessionId: "",
+            authUserId: "",
+            termsPending: false,
+            mfaPending: false,
+          },
+          clientId: "https://claude.ai/oauth/claude-code-client-metadata",
+          clientName: "Claude",
+        };
+      },
+      loadCard: async () => null,
+      webBaseUrl: WEB,
+      resourceMetadataUrl: PRM,
+      allowedOrigins: ["https://claude.ai", WEB],
+      version: "test",
+    });
+    mcpApp = app;
+  })());
 
 /** 出す道具（口が在る 4 つ） */
 const SHOWN = ["create_test_spec", "delete_test_spec", "list_test_specs", "update_test_spec"];
@@ -40,13 +99,14 @@ const HIDDEN = [
   "update_artifact",
 ];
 
-/** 道具の表（mcp-tools.md の M5 の 9 行）：口・読むだけ・戻せない・まとまり。カードはどれも無し */
+/** 道具の表（mcp-tools.md の M5 の 9 行）：口・読むだけ・戻せない・まとまり。カードはどれも無し。
+ *  lint_test_specs は書かない点検だが口が POST なので readOnly にしない（K-1516 の buildRegistry は GET でない口の readOnly を止める） */
 const TABLE: Record<string, { op: string; readOnly: boolean; destructive: boolean; group: string }> = {
   list_test_specs: { op: "listTestSpecs", readOnly: true, destructive: false, group: "view" },
   create_test_spec: { op: "createTestSpec", readOnly: false, destructive: false, group: "create" },
   update_test_spec: { op: "updateTestSpec", readOnly: false, destructive: false, group: "update" },
   delete_test_spec: { op: "deleteTestSpec", readOnly: false, destructive: true, group: "update" },
-  lint_test_specs: { op: "lintTestSpecs", readOnly: true, destructive: false, group: "view" },
+  lint_test_specs: { op: "lintTestSpecs", readOnly: false, destructive: false, group: "view" },
   list_ticket_artifacts: { op: "listTicketArtifacts", readOnly: true, destructive: false, group: "view" },
   get_artifact_version: { op: "getArtifactVersion", readOnly: true, destructive: false, group: "view" },
   update_artifact: { op: "updateArtifact", readOnly: false, destructive: false, group: "update" },
@@ -82,47 +142,22 @@ interface Item {
   source_page: unknown;
 }
 
-/** 答えを読む：JSON でも SSE（data: の行の JSON）でも、id が合う 1 通を返す */
-async function readMsg(r: Response, id: number): Promise<RpcMsg> {
-  const text = await r.text();
-  const type = r.headers.get("content-type") ?? "";
-  if (!type.includes("text/event-stream")) return JSON.parse(text) as RpcMsg;
-  const msgs = text
-    .split("\n")
-    .filter((l) => l.startsWith("data:"))
-    .map((l) => JSON.parse(l.slice(5).trim()) as RpcMsg);
-  const m = msgs.find((x) => x.id === id);
-  if (!m) throw new Error(`SSE に id ${id} の答えが無い：${text.slice(0, 300)}`);
-  return m;
-}
-
 let seq = 0;
-/** /mcp に 1 通送る。initialize と initialized を先に送り、返った mcp-session-id を付ける。HTTP の状態と答えを返す */
+/** /mcp に 1 通送る（鍵は人ごと・null は鍵なし）。HTTP の状態と JSON-RPC の答えを返す */
 async function rpc(who: Person | null, method: string, params: unknown): Promise<{ status: number; msg: RpcMsg | null }> {
-  const head = { accept: ACCEPT };
-  const initId = ++seq;
-  const init = await h.call(who, "POST", MCP, {
-    headers: head,
-    body: {
-      jsonrpc: "2.0",
-      id: initId,
-      method: "initialize",
-      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "k1530-test", version: "1" } },
-    },
-  });
-  if (init.status !== 200) return { status: init.status, msg: null };
-  await readMsg(init, initId);
-  const session = init.headers.get("mcp-session-id");
-  const withSession = { ...head, ...(session ? { "mcp-session-id": session } : {}) };
-  const note = await h.call(who, "POST", MCP, {
-    headers: withSession,
-    body: { jsonrpc: "2.0", method: "notifications/initialized" },
-  });
-  expect([200, 202, 204], "initialized の知らせは受けられる").toContain(note.status);
+  await ready();
   const id = ++seq;
-  const r = await h.call(who, "POST", MCP, { headers: withSession, body: { jsonrpc: "2.0", id, method, params } });
+  const r = (await mcpApp.request("http://localhost/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...(who ? { authorization: `Bearer k1530.${who.tenantId}.${who.id}` } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+  })) as Response;
   if (r.status !== 200) return { status: r.status, msg: null };
-  return { status: r.status, msg: await readMsg(r, id) };
+  return { status: r.status, msg: (await r.json()) as RpcMsg };
 }
 
 /** 道具を呼ぶ */
@@ -163,16 +198,17 @@ beforeAll(async () => {
 
 describe("K-1530 道具の定義と見せ方", () => {
   it("K1530-API-001 道具の表：specs.ts の tools は 9 つ・名前ごとに口（operationId）・読むだけ・戻せない・まとまりが表のとおり・カードはどれも無し", async () => {
-    const mod = (await import(SPECS)) as { tools: Record<string, unknown>[] };
+    const mod = (await import(join(SRC, "tools", "specs.ts"))) as { tools: Record<string, unknown>[] };
     const got = Object.fromEntries(
       mod.tools.map((t) => [
         t["name"] as string,
-        { op: t["operationId"], readOnly: t["readOnly"], destructive: t["destructive"], group: t["group"], card: t["card"] ?? null },
+        { ops: t["operationIds"], readOnly: t["readOnly"], destructive: t["destructive"], group: t["group"], card: t["card"] ?? null },
       ]),
     );
     expect(Object.keys(got).sort()).toEqual(Object.keys(TABLE).sort());
     for (const [name, want] of Object.entries(TABLE)) {
-      expect(got[name], name).toEqual({ ...want, card: null });
+      const { op, ...rest } = want;
+      expect(got[name], name).toEqual({ ops: [op], ...rest, card: null });
     }
   });
 
@@ -483,7 +519,7 @@ describe("K-1530 失敗・上限・ログイン", () => {
 
   it("K1530-API-018 1 分あたりの上限を超えた「足す」：isError・status 429・RATE_LIMITED・行は上限の分だけ", async () => {
     const t = await h.ticket(w);
-    h.limit("createTestSpec", 1);
+    LIMITS["createTestSpec"] = 1;
     try {
       const first = await tool(w.writer, "create_test_spec", { ticket_id: t.id, title: "1 つ目" });
       expect(failed(first)).toBe(false);
@@ -492,7 +528,7 @@ describe("K-1530 失敗・上限・ログイン", () => {
       expect(second.sc["status"]).toBe(429);
       expect(second.sc["code"]).toBe("RATE_LIMITED");
     } finally {
-      h.limit("createTestSpec", 100_000);
+      LIMITS["createTestSpec"] = 100_000;
     }
     expect((await h.rows(t.id)).map((r) => r.title)).toEqual(["1 つ目"]);
   });
