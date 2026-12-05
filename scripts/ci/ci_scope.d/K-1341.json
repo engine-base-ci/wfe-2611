@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/shell-host.tsx",
+    "apps/web/features/F4/create-ticket/shell-frames.ts",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx",
+    "apps/web/app/layout.tsx",
+    "apps/web/components/wizard/require-setup.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1341-shell-host.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1341-shell-host.spec.ts": "list-mock.ts・f7-shell-mock.ts・room-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1341",
+  "scripts/ci/k1341_shell_host_test.py": "画面のコードを字で読む・K-1341"
+ }
+}
