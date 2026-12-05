@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 338,
-  "api_built": 296,
+  "api": 334,
+  "api_built": 292,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 161,
   "ui": 20,
   "packages": 13,
-  "errors": 519,
+  "errors": 512,
   "stack": 72,
   "env": 48
  },
@@ -2683,9 +2683,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1470",
-    "K-1472"
+    "K-60"
    ]
   },
   {
@@ -2702,9 +2700,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1470",
-    "K-1472"
+    "K-60"
    ]
   },
   {
@@ -4269,8 +4265,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-465",
-    "K-1458"
+    "K-465"
    ]
   },
   {
@@ -4287,8 +4282,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-435",
-    "K-1459"
+    "K-435"
    ]
   },
   {
@@ -4617,8 +4611,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1458"
+    "K-60"
    ]
   },
   {
@@ -4793,74 +4786,6 @@
    ]
   },
   {
-   "op": "createTicketPriority",
-   "method": "POST",
-   "path": "/api/v1/ticket_priorities",
-   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
-   "flows": [
-    "F9"
-   ],
-   "only_later_phase": false,
-   "tables": [
-    "ticket_priorities"
-   ],
-   "status": "作った",
-   "owner_tickets": [
-    "K-1423"
-   ]
-  },
-  {
-   "op": "updateTicketPriority",
-   "method": "PATCH",
-   "path": "/api/v1/ticket_priorities/:id",
-   "what": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
-   "flows": [
-    "F9"
-   ],
-   "only_later_phase": false,
-   "tables": [
-    "ticket_priorities"
-   ],
-   "status": "作った",
-   "owner_tickets": [
-    "K-1423"
-   ]
-  },
-  {
-   "op": "deleteTicketPriority",
-   "method": "DELETE",
-   "path": "/api/v1/ticket_priorities/:id",
-   "what": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
-   "flows": [
-    "F9"
-   ],
-   "only_later_phase": false,
-   "tables": [
-    "ticket_priorities"
-   ],
-   "status": "作った",
-   "owner_tickets": [
-    "K-1423"
-   ]
-  },
-  {
-   "op": "reorderTicketPriorities",
-   "method": "POST",
-   "path": "/api/v1/ticket_priorities/order",
-   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
-   "flows": [
-    "F9"
-   ],
-   "only_later_phase": false,
-   "tables": [
-    "ticket_priorities"
-   ],
-   "status": "作った",
-   "owner_tickets": [
-    "K-1423"
-   ]
-  },
-  {
    "op": "listTicketStages",
    "method": "GET",
    "path": "/api/v1/ticket_stages",
@@ -4978,9 +4903,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1460",
-    "K-1470"
+    "K-60"
    ]
   },
   {
@@ -4997,10 +4920,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1454",
-    "K-1455",
-    "K-1458"
+    "K-60"
    ]
   },
   {
@@ -5019,9 +4939,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-387",
-    "K-1455",
-    "K-1458"
+    "K-387"
    ]
   },
   {
@@ -5508,8 +5426,7 @@
    "status": "作った",
    "owner_tickets": [
     "K-59",
-    "K-434",
-    "K-1459"
+    "K-434"
    ]
   },
   {
@@ -5527,8 +5444,7 @@
    "status": "作った",
    "owner_tickets": [
     "K-59",
-    "K-434",
-    "K-1459"
+    "K-434"
    ]
   },
   {
@@ -5579,8 +5495,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-383",
-    "K-1454"
+    "K-383"
    ]
   },
   {
