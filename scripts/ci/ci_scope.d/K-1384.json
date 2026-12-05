@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1384-count-poll.test.ts": "受け持ちの検査（K1378-CP-005）が apps/web/tests/k の受け持ちの spec 11 本（k841・k842・k843・k844・k931・k953・k956・k960・k962・k1007・k1008）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口を数える文を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1384"
+ }
+}
