@@ -448,7 +448,10 @@ test("K442-UI-017 409 E-VAL-012・E-VAL-028：期限の欄の下に正本の文�
   await fillRequired(page, "請求書を送る", "残る本文");
   m.createReplies.push(conflict("E-VAL-012"), conflict("E-VAL-028"));
   // v1.0.4 K-1443：期限は共通の日付の欄（DateField）。誤りの字は欄の下の .k-err（打つ欄は無いので、直すのは日を選び直す）
-  const dueErr = form(page).locator(".k-datefield").filter({ has: page.locator("#due_on-label") }).locator(".k-err");
+  const dueErr = form(page)
+    .locator(".k-datefield")
+    .filter({ has: page.locator("#due_on-label") })
+    .locator(".k-err");
   for (const code of ["E-VAL-012", "E-VAL-028"]) {
     await make(page).click();
     await expect(dueErr).toHaveText(msg(code));
