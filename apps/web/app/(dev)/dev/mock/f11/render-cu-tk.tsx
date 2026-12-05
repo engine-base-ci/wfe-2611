@@ -72,13 +72,7 @@ export function renderTk(id: string, theme: Theme): ReactNode | null {
     case "tk-unshare":
       return shown(true, <UnshareConfirm />);
     case "tk-from-request":
-      return (
-        <Frame
-          theme={theme}
-          share={<SharePanel shown={[SEIKO]} />}
-          talk={<ChatPanel shared fromRequest />}
-        />
-      );
+      return <Frame theme={theme} share={<SharePanel shown={[SEIKO]} />} talk={<ChatPanel shared fromRequest />} />;
     default:
       return null;
   }
