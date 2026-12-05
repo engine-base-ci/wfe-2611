@@ -21,13 +21,11 @@ const TONE: Record<string, string> = {
 };
 /** 札そのもの（.k-face・役割は .k-chip）から祖先までの不透明度の積（札・札の包み・行のどこに薄さを掛けても 1 未満になる） */
 const opacity = (face: Locator) =>
-  face
-    .first()
-    .evaluate((el) => {
-      let o = 1;
-      for (let e: Element | null = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
-      return o;
-    });
+  face.first().evaluate((el) => {
+    let o = 1;
+    for (let e: Element | null = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+    return o;
+  });
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
@@ -45,7 +43,7 @@ async function openGroup(page: Page, name: string): Promise<void> {
 }
 
 for (const [id, drive] of [
-  ["members-roles", async (_p: Page) => undefined],
+  ["members-roles", async () => undefined],
   ["members-role-open", async (p: Page) => roleSel(p, "営業", "鈴木 一郎").click()],
 ] as const) {
   for (const w of MATCH_WIDTHS) {
@@ -137,7 +135,10 @@ test("K1428-UI-005 幅 1440：同じグループの中で役割の札の左端�
       }),
     );
   expect(xs.length).toBeGreaterThan(2);
-  expect(xs.filter((x) => Number.isNaN(x)), "札の無い役割の列").toEqual([]);
+  expect(
+    xs.filter((x) => Number.isNaN(x)),
+    "札の無い役割の列",
+  ).toEqual([]);
   expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(1);
   const sub = row(page, "営業", "鈴木 一郎").locator(".k-inv-sub");
   expect(await sub.evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
