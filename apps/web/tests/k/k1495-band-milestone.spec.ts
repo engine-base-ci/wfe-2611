@@ -5,6 +5,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { kList, kPick } from "../_lib/kselect";
 import { BAND_PAIRS, band, field } from "./band-kit";
 import { ME, SALES, idOf, item, mockMine, ok, queryOf, type MineMock } from "./f7-list-mock";
@@ -19,7 +20,6 @@ import {
 } from "./milestone-list-mock";
 import { mockPriorities } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
-import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
