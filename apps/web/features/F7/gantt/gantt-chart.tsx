@@ -190,7 +190,9 @@ export function GanttChart(p: GanttChartProps) {
   };
   // 押して開く（svar の select-task は mousedown で走り、動かす押しと分けられないので使わない）
   const byRow = useMemo(() => new Map(p.rows.map((r) => [r.id, r] as const)), [p.rows]);
-  const downAt = useRef<{ x: number; y: number } | null>(null);
+  // 押した所の svar の id は押し下げの時に覚える。左の表の行は押し下げで svar の表が焦点を取り頁が巻かれることがあり、
+  // そのとき click の的は押した行でなく行の外（共通の祖先）になる（段の CI 47369269539 の K1412-UI-009）
+  const downAt = useRef<{ x: number; y: number; id: number | null } | null>(null);
   const openRow = (svarId: number | null): boolean => {
     if (svarId === null || !p.onOpen) return false;
     const row = byRow.get(back.get(svarId) ?? "");
@@ -201,14 +203,14 @@ export function GanttChart(p: GanttChartProps) {
   const opens = p.onOpen
     ? {
         onPointerDownCapture: (e: ReactPointerEvent) => {
-          downAt.current = { x: e.clientX, y: e.clientY };
+          downAt.current = { x: e.clientX, y: e.clientY, id: openIdOf(e.target) };
         },
         onClickCapture: (e: ReactMouseEvent) => {
           const at = downAt.current;
           downAt.current = null;
           if (e.button !== 0) return;
           if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > DRAG_SLOP) return;
-          openRow(openIdOf(e.target));
+          openRow(at ? at.id : openIdOf(e.target));
         },
         onKeyDownCapture: (e: ReactKeyboardEvent) => {
           if (e.key !== "Enter") return;
