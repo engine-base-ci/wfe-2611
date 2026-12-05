@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/tests/k/k414-offer.spec.ts",
+    "apps/web/tests/k/k415-distribute.spec.ts",
+    "apps/web/tests/k/k905-ticket-guest-share.spec.ts",
+    "apps/web/tests/k/k227-band-approval.spec.ts",
+    "apps/web/tests/k/k228-bands.spec.ts",
+    "apps/web/tests/k/k620-band-busy.spec.ts",
+    "apps/web/tests/skeleton/k455-check-complete-links.spec.ts",
+    "apps/web/tests/_lib/f8-flow.ts",
+    "apps/web/tests/k/handover-mock.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1480-old-anchors.spec.ts"
+   ]
+  }
+ ]
+}
