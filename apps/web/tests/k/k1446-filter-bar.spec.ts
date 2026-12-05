@@ -5,13 +5,13 @@
 //   口は網の手前で差し替える（f7-list-mock.ts の mockMine・priorities-mock.ts の mockPriorities）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { kList, kOptions, kPick, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, expectStageTones, field, mineBtn, opacityOf, stageChip, stages } from "./band-kit";
 import { KIND_QA, ME, SALES, STAGE_DOING, STAGE_DONE, SUZUKI, TASK, mockMine, queryOf } from "./f7-list-mock";
 import { WIDTHS, item, open, overflowX, rowsOf } from "./list-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
-import { expectDisabled } from "../_lib/hydrated";
 
 const ALL = "/tickets?view=all";
 const last = (m: { listCalls: URLSearchParams[] }) =>
