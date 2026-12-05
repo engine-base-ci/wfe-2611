@@ -1,0 +1,116 @@
+/* v1.0.5 の Bridge の下絵で足す部品（parts-v105.tsx）。値は正本のトークン（--k-*）だけ。生の色・大きさを書かない。
+   本番に入れるときは features/F3/connect-pc/pc-row-parts.css に移す（共通の部品の候補・result.md の印） */
+
+/* ---- 札の 2 つの色（確かめている・使えない）。今の札（.k-pc-pill）に足す ---- */
+.k-pc-pill[data-tone="progress"] {
+  background: var(--k-st-progress-container);
+  color: var(--k-st-on-progress-container);
+}
+.k-pc-pill[data-tone="danger"] {
+  background: var(--k-st-danger-container);
+  color: var(--k-st-on-danger-container);
+}
+
+/* ---- 確かめの進み（共通の部品の候補：進みの行。Claude Code を入れる途中・ブラウザの確かめにも使える） ---- */
+.k-v105-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  margin: var(--k-s-xs) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+.k-v105-steps > li {
+  display: flex;
+  gap: var(--k-s-sm);
+  align-items: flex-start;
+  color: var(--k-on-surface-variant);
+}
+.k-v105-steps > li[data-state="done"] {
+  color: var(--k-on-surface);
+}
+.k-v105-steps > li[data-state="now"] {
+  color: var(--k-on-surface);
+  font-weight: var(--k-fw-label-md);
+}
+.k-v105-steps > li[data-state="fail"] {
+  color: var(--k-st-danger);
+}
+.k-v105-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--k-text-body-sm) * var(--k-lh-body-sm));
+  height: calc(var(--k-text-body-sm) * var(--k-lh-body-sm));
+  border-radius: var(--k-r-full);
+  font-size: var(--k-text-label-xs);
+  font-weight: var(--k-fw-label-md);
+}
+.k-v105-steps > li[data-state="done"] .k-v105-mark {
+  background: var(--k-st-success);
+  color: var(--k-on-primary);
+}
+.k-v105-steps > li[data-state="todo"] .k-v105-mark {
+  background: var(--k-side-bg);
+}
+.k-v105-steps > li[data-state="now"] .k-v105-mark {
+  color: var(--k-st-progress);
+}
+.k-v105-steps > li[data-state="fail"] .k-v105-mark {
+  background: var(--k-st-danger);
+  color: var(--k-on-error);
+}
+.k-v105-step-meta {
+  margin-left: var(--k-s-sm);
+  font-weight: var(--k-fw-body-sm);
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- 受け取る（OS を選んだ形） ---- */
+.k-v105-take {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+  align-items: center;
+  margin: var(--k-s-sm) 0 0;
+}
+.k-v105-take-meta {
+  margin: var(--k-s-xs) 0 0;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v105-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-primary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ---- この PC の Bridge のカードの中の札（開発用）と補足 ---- */
+.k-v105-tag {
+  margin-left: var(--k-s-sm);
+  vertical-align: middle;
+}
+.k-v105-meta {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v105-howto {
+  margin: 0;
+  padding-left: var(--k-s-lg);
+  list-style: decimal;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- 進みやボタンを差した行も上に揃える（PC の絵と「…」が行の真ん中に下がらない・pc-row-parts.css と同じ考え） ---- */
+.k-pc-row:has(.k-v105-steps, .k-pc-part-acts) {
+  align-items: flex-start;
+}
