@@ -7,7 +7,6 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { idOf, item, mockMine, ok, SALES, SUZUKI, type ListMock } from "./f7-list-mock";
-import { mockList } from "./list-mock";
 import { closeBtn, expandBtn, expectClosed, expectPeek, moveLink, peek, queryOf, rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
@@ -53,11 +52,24 @@ async function setup(page: Page): Promise<ListMock> {
   await page.clock.setFixedTime(new Date(NOW));
   return m;
 }
-/** 別のタブ（修飾キー・中ボタン）は page.route の外なので、口と本人の Bridge を context で差し替える。
- *  口を止める（599）だけだと別のタブはセッションの口が答えず /login?next=… へ移り、URL を見る時が移る前か後かで揺れる（範囲の回 #180・#182）。
- *  一覧の口の差し替え（list-mock）を context に置き、別のタブもログインしたまま /tickets/<id> に留まらせる（今の頁は page の差し替えが先に当たる） */
+/** 別のタブ（修飾キー・中ボタン）は page.route の外なので、本人の Bridge と別のタブの文書を context で差し替える。
+ *  見るのは「ブラウザが別のページで /tickets/<id> を開く」ことだけで、別のタブの中身（詳細の頁）は見ない。
+ *  別のタブで本物の詳細の頁を立ち上げると、口を止める（599）なら /login?next=… へ移り（範囲の回 #180・#182）、
+ *  口を差し替えても 2 つ目の別のタブが文書 200 の後に CSS・JS を 1 本も取らず load が来ない（範囲の回 5 回目の葉の CI 47498332242 の trace）。
+ *  別のタブの文書（/tickets/<id> の頁の移り）だけを小さな HTML で答え、ほかの要求（今の頁の先読み等）は差し替えずに通す */
 async function guardContext(context: BrowserContext): Promise<void> {
-  await mockList(context);
+  await context.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+  await context.route(
+    (u) => u.pathname === `/tickets/${idOf(5)}`,
+    (route, req) =>
+      req.isNavigationRequest() && req.resourceType() === "document"
+        ? route.fulfill({
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: "<!doctype html><title>別のタブ</title>",
+          })
+        : route.fallback(),
+  );
 }
 const month = (p: Page, label: string) => p.getByRole("table", { name: label, exact: true, includeHidden: true });
 const cellItem = (p: Page, n: number): Locator =>
@@ -131,7 +143,7 @@ test("K1412-UI-003 別のタブで開く押し（ControlOrMeta・中ボタン・
     const tab = await opened;
     await expect.poll(() => tab.url(), how).toContain(`/tickets/${idOf(5)}`);
     // 読み込みの途中で閉じない：読み込み中のタブを閉じた直後に中ボタンで開いた別のタブが、文書は 200 で届いたのに
-    //   立ち上がりの知らせ（page）が来なかった（範囲の回 #180 の trace・閉じたタブの読み込みは途中で切れていた）
+    //   立ち上がりの知らせ（page）が来なかった（範囲の回 #180 の trace）。文書は小さな HTML なのですぐ load になる
     await tab.waitForLoadState();
     await tab.close();
     await expectClosed(page);
