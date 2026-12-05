@@ -9,9 +9,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import type { Editor } from "@tiptap/react";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import { closeHistory } from "@tiptap/pm/history";
-import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
-import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Fragment, type Node as PmNode, type Schema, type Slice } from "@tiptap/pm/model";
+import { Plugin, PluginKey, TextSelection, type EditorState, type Selection, type Transaction } from "@tiptap/pm/state";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Menu as M } from "@base-ui/react/menu";
 import { GripVertical, Plus } from "lucide-react";
 
@@ -136,6 +136,72 @@ function hoverPlugin(): Plugin<number | null> {
   });
 }
 
+/** ブラウザが置いた本文の選び（ProseMirror がまだ読んでいない物）。状態の選びと違うときだけ返す。
+ *  押して離した直後（selectionchange を ProseMirror が読む前）に取引を流すと、状態の古い選び（初めは文書の頭）が DOM に書き戻され、
+ *  押した所のカーソルが消える（範囲の回 47369269539 の K442-UI-003・K1453-UI-015）。飾りの取引の前にこれを状態に入れる。
+ *  焦点が無いとき（取引は DOM の選びに触らない）と、字の選び以外（段の範囲・表の升・段そのもの）は読まない */
+function unreadDomSelection(view: EditorView): Selection | null {
+  if (!view.hasFocus() || !(view.state.selection instanceof TextSelection)) return null;
+  const sel = view.dom.ownerDocument.getSelection();
+  const { anchorNode, focusNode } = sel ?? {};
+  if (!sel || !anchorNode || !focusNode || !view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return null;
+  const doc = view.state.doc;
+  const read = TextSelection.between(
+    doc.resolve(view.posAtDOM(anchorNode, sel.anchorOffset)),
+    doc.resolve(view.posAtDOM(focusNode, sel.focusOffset)),
+  );
+  return read.eq(view.state.selection) ? null : read;
+}
+
+/** ⋮⋮でつかんだ段を落とす位置：指の高さより真ん中が下に在る最初の一番上の段の前（無ければ文書の終わり）。
+ *  段の上半分に落とせばその段の前、下半分なら後ろ（ProseMirror の既定は段の中の字の横の位置で前後を決めるので、行の右で落とすと後ろになる） */
+function dropAt(view: EditorView, y: number): number {
+  const doc = view.state.doc;
+  let pos = 0;
+  for (let i = 0; i < doc.childCount; i++) {
+    const el = view.nodeDOM(pos);
+    if (el instanceof HTMLElement) {
+      const r = el.getBoundingClientRect();
+      if (y < r.top + r.height / 2) return pos;
+    }
+    pos += doc.child(i).nodeSize;
+  }
+  return pos;
+}
+
+/** 落とした取引。動かす段は DragHandle が dragstart で選びにした範囲（一番上の段の並び）。そうでなければ null（ProseMirror の既定に任せる）。
+ *  自分の範囲の中に落としたときは順が替わらないので、何もしない取引（文書は同じ） */
+function moveTransaction(state: EditorState, slice: Slice, at: number): Transaction | null {
+  const { $from, $to, from, to } = state.selection;
+  if ($from.depth !== 0 || $to.depth !== 0 || from === to || slice.openStart !== 0 || slice.openEnd !== 0) return null;
+  const tr = closeHistory(state.tr);
+  if (at >= from && at <= to) return tr;
+  tr.delete(from, to);
+  const pos = tr.mapping.map(at);
+  tr.insert(pos, slice.content);
+  return tr.setSelection(TextSelection.between(tr.doc.resolve(pos), tr.doc.resolve(pos + slice.content.size)));
+}
+
+/** ⋮⋮でつかんで落とす（DragHandle がつかんでいる間だけ受ける） */
+const dropKey = new PluginKey("kBlockDrop");
+function dropPlugin(fromHandle: () => boolean): Plugin {
+  return new Plugin({
+    key: dropKey,
+    props: {
+      handleDrop: (view, event, slice, moved) => {
+        if (!fromHandle() || !moved) return false;
+        const tr = moveTransaction(view.state, slice, dropAt(view, event.clientY));
+        if (!tr) return false;
+        if (tr.docChanged) {
+          view.focus();
+          view.dispatch(tr.setMeta("uiEvent", "drop"));
+        }
+        return true;
+      },
+    },
+  });
+}
+
 function subscribeNarrow(cb: () => void): () => void {
   const q = window.matchMedia(NARROW);
   q.addEventListener("change", cb);
@@ -157,13 +223,20 @@ export function BlockHandle({ editor }: BlockHandleProps) {
   const hovered = useRef<number | null>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
+  const dragging = useRef(false);
 
-  // 乗せた段の面の飾りを組む
+  // 乗せた段の面の飾りと、⋮⋮でつかんで落とす所を組む（落とすのはほかの drop の受け手より先に見る）
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.registerPlugin(hoverPlugin());
+    editor.registerPlugin(
+      dropPlugin(() => dragging.current),
+      (plugin, plugins) => [plugin, ...plugins],
+    );
     return () => {
-      if (!editor.isDestroyed) editor.unregisterPlugin(hoverKey);
+      if (editor.isDestroyed) return;
+      editor.unregisterPlugin(hoverKey);
+      editor.unregisterPlugin(dropKey);
     };
   }, [editor]);
 
@@ -172,10 +245,13 @@ export function BlockHandle({ editor }: BlockHandleProps) {
       hovered.current = index;
       if (!editor || editor.isDestroyed) return;
       if (hoverKey.getState(editor.state) === index) return;
-      // DragHandle の知らせの中で取引を流さない（次の手番で）
+      // DragHandle の知らせの中で取引を流さない（次の手番で）。ブラウザが置いてまだ読まれていない選びを先に入れる（古い選びを書き戻さない）
       queueMicrotask(() => {
         if (editor.isDestroyed) return;
-        editor.view.dispatch(editor.state.tr.setMeta(hoverKey, index).setMeta("addToHistory", false));
+        const tr = editor.state.tr;
+        const unread = unreadDomSelection(editor.view);
+        if (unread) tr.setSelection(unread);
+        editor.view.dispatch(tr.setMeta(hoverKey, index).setMeta("addToHistory", false));
       });
     },
     [editor],
@@ -269,6 +345,12 @@ export function BlockHandle({ editor }: BlockHandleProps) {
           editor={editor}
           nested={false}
           className="k-f4d-handle"
+          onElementDragStart={() => {
+            dragging.current = true;
+          }}
+          onElementDragEnd={() => {
+            dragging.current = false;
+          }}
           onNodeChange={({ node, pos }) => setHover(node && pos >= 0 ? editor.state.doc.resolve(pos).index(0) : null)}
         >
           <span className="k-nblock-handle k-f4d-handle-in">
