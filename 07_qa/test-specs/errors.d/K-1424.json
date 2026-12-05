@@ -1,0 +1,70 @@
+{
+ "errors": [
+  {
+   "id": "E-CONF-041",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "create"
+   },
+   "when": "チケットを作る口（createTicket・複製も）か優先度を変える口（updateTicket の組 ticketSort）で、会社の優先度のマスタで「理由を必須にする」段を選んだのに、理由（priority_reason）を送っていない（null・空・空白と制御文字だけも。マスタで決まるので 409・欄なし・D-150.34・D-150.51・K-1424）",
+   "false_when": "理由が必須の段で理由を書いて送る・理由が必須でない段を選ぶ",
+   "message": "この優先度にするときは、理由を書いてください",
+   "action": "理由を書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "ログイン済みの書ける人（会社の優先度のマスタの高は既定で理由が必須）",
+    "steps": [
+     "POST /api/v1/tickets に priority として high を入れ、priority_reason を入れずに送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62",
+    "D-150.34",
+    "D-150.51"
+   ],
+   "support_code": "CONF-041"
+  },
+  {
+   "id": "E-CONF-042",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "create"
+   },
+   "when": "チケットを作る口（createTicket・複製も）か優先度を変える口（updateTicket の組 ticketSort）で、会社の優先度のマスタで「理由を必須にする」でない段（優先度を送らない＝中も・理由だけを送ったときは今の段）に、理由（priority_reason）を付けた（マスタで決まるので 409・欄なし・D-150.34・D-150.51・K-1424）",
+   "false_when": "理由が必須の段に理由を付ける・理由が必須でない段で理由を送らない",
+   "message": "この優先度には理由を書けません。理由を消すか、理由が必須の優先度を選んでください",
+   "action": "理由を消す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "ログイン済みの書ける人",
+    "steps": [
+     "POST /api/v1/tickets に priority として low、priority_reason として「急ぎ」を入れて送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62",
+    "D-150.34",
+    "D-150.51"
+   ],
+   "support_code": "CONF-042"
+  }
+ ]
+}
