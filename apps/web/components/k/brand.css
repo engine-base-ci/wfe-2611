@@ -1,0 +1,43 @@
+/* Kaname のロゴの部品（K-1336・正本 components.brand-logo）。値は全部トークン（--k-*）。
+   石：下と中は primary・上は brand-mint（明と暗のどちらのテーマでも読める）。名前の線は primary */
+.k-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-c-brand-logo-gap);
+  height: var(--k-c-brand-logo-height);
+  color: var(--k-primary);
+}
+.k-brand-logo svg {
+  flex: none;
+  display: block;
+}
+.k-brand-logo .k-brand-symbol:not([width]),
+.k-brand-wordmark {
+  height: var(--k-c-brand-logo-height);
+  width: auto;
+}
+.k-brand-symbol {
+  flex: none;
+  display: block;
+}
+.k-brand-stone {
+  fill: var(--k-primary);
+}
+.k-brand-stone[data-top] {
+  fill: var(--k-brand-mint);
+}
+.k-brand-word {
+  fill: var(--k-primary);
+}
+/* 社内の左のメニューのいちばん下の印（印だけ 20・押せない・answer=ff1a11bffa68）。PC の印と同じ左の寄せ、レールでは真ん中 */
+.k-nav-brand {
+  margin: var(--k-s-xs) var(--k-s-sm) var(--k-s-sm);
+}
+.k-shell[data-railed] .k-nav .k-nav-brand {
+  margin-inline: auto;
+}
+@media (max-width: 1023px) {
+  .k-nav .k-nav-brand {
+    margin-inline: auto;
+  }
+}
