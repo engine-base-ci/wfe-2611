@@ -7,6 +7,7 @@ import "../../F4/ticket-list/ticket-list.css";
 import "../overview/tones.css";
 import "./calendar.css";
 import type { Tone } from "../overview/head";
+import { openItemClick } from "./calendar-grid";
 
 export interface DayItem {
   number: string;
@@ -57,6 +58,8 @@ export interface DayDialogProps {
   moving?: DayMove;
   /** 日を動かす editor の動き（本番の画面が渡す） */
   acts?: DayMoveActs;
+  /** 項目を押した（番号・窓で開く・修飾キーつきは href のまま・K-1412） */
+  onOpenItem?: (number: string) => void;
 }
 
 function MoveEditor({ item, move, acts }: { item: DayItem; move: DayMove; acts?: DayMoveActs | undefined }) {
@@ -99,7 +102,7 @@ function MoveEditor({ item, move, acts }: { item: DayItem; move: DayMove; acts?:
   );
 }
 
-export function DayDialog({ open, onOpenChange, title, note, items, moving, acts }: DayDialogProps) {
+export function DayDialog({ open, onOpenChange, title, note, items, moving, acts, onOpenItem }: DayDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(o) => onOpenChange?.(o)} title={title} {...(note ? { subtitle: note } : {})}>
       <ul className="k-f7-calendar-day-list">
@@ -107,7 +110,7 @@ export function DayDialog({ open, onOpenChange, title, note, items, moving, acts
           <li key={i.number}>
             <div className="k-f7-calendar-day-row">
               <span className="k-f7-calendar-dot" data-f7-tone={i.kindTone} aria-hidden="true" />
-              <a className="k-f7-calendar-day-main" href={i.href ?? "#"}>
+              <a className="k-f7-calendar-day-main" href={i.href ?? "#"} {...openItemClick(i.number, onOpenItem)}>
                 <span className="k-list-dim">{i.number}</span> {i.title}
               </a>
               <span className="k-f7-calendar-stage" data-f7-tone={i.stageTone}>

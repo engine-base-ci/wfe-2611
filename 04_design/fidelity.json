@@ -44,6 +44,48 @@
    "ticket": "K-571",
    "decision": "D-150.35",
    "why": "正の絵がキャンバス TicketDetail から下絵 v2（/dev/mock/f4v2）に替わり、区画をやめた新しい並びの画面をキャンバスと比べなくなった"
+  },
+  {
+   "group": "band-approval",
+   "ticket": "K-1485",
+   "decision": "D-128.200",
+   "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
+  },
+  {
+   "group": "band-running",
+   "ticket": "K-1485",
+   "decision": "D-128.200",
+   "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
+  },
+  {
+   "group": "band-failed",
+   "ticket": "K-1485",
+   "decision": "D-128.200",
+   "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
+  },
+  {
+   "group": "band-before",
+   "ticket": "K-1485",
+   "decision": "D-128.200",
+   "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
+  },
+  {
+   "group": "band-confirm-done",
+   "ticket": "K-1485",
+   "decision": "D-128.200",
+   "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
+  },
+  {
+   "group": "band-done",
+   "ticket": "K-1485",
+   "decision": "D-128.200",
+   "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
+  },
+  {
+   "group": "band-delegated",
+   "ticket": "K-1485",
+   "decision": "D-128.200",
+   "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
   }
  ],
  "groups": [
@@ -567,132 +609,6 @@
       "width",
       "x",
       "y"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "band-approval",
-   "kind": "band",
-   "canvas": "TicketDetail",
-   "app": "/tickets/{ticket}",
-   "state": "band-approval",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-227",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "帯",
-     "role": "band",
-     "canvas": "main article [role=\"status\"]",
-     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "帯の題",
-     "role": "band-title",
-     "canvas": "main article [role=\"status\"] b",
-     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band h3",
-     "props": [
-      "font-size",
-      "font-weight"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "band-running",
-   "kind": "band",
-   "canvas": "StRunning",
-   "app": "/tickets/{ticket}",
-   "state": "band-running",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-228",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "帯",
-     "role": "band",
-     "canvas": "main article [role=\"status\"]",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "帯の題",
-     "role": "band-title",
-     "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band h3",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "band-failed",
-   "kind": "band",
-   "canvas": "StFailed",
-   "app": "/tickets/{ticket}",
-   "state": "band-failed",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-228",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "帯",
-     "role": "band",
-     "canvas": "main article [role=\"alert\"]",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"alert\"].k-band",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "帯の題",
-     "role": "band-title",
-     "canvas": "main article [role=\"alert\"] b",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"alert\"].k-band h3",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color"
      ]
     }
    ]
@@ -1487,178 +1403,6 @@
       "color",
       "x",
       "y"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "band-before",
-   "kind": "band",
-   "canvas": "StBefore",
-   "app": "/tickets/{ticket}",
-   "state": "band-before",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-228",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "帯",
-     "role": "band",
-     "canvas": "main article [role=\"status\"]",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "帯の題",
-     "role": "band-title",
-     "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band h3",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "band-confirm-done",
-   "kind": "band",
-   "canvas": "StConfirmDone",
-   "app": "/tickets/{ticket}",
-   "state": "band-confirm-done",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-1377",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "帯",
-     "role": "band",
-     "canvas": "main article [role=\"status\"]",
-     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "帯の題",
-     "role": "band-title",
-     "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band h3",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "band-done",
-   "kind": "band",
-   "canvas": "StDone",
-   "app": "/tickets/{ticket}",
-   "state": "band-done",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-228",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "帯",
-     "role": "band",
-     "canvas": "main article [role=\"status\"]",
-     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "帯の題",
-     "role": "band-title",
-     "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band h3",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "band-delegated",
-   "kind": "band",
-   "canvas": "StDelegated",
-   "app": "/tickets/{ticket}",
-   "state": "band-delegated",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-228",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "帯",
-     "role": "band",
-     "canvas": "main article [role=\"status\"]",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "帯の題",
-     "role": "band-title",
-     "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band h3",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color"
      ]
     }
    ]

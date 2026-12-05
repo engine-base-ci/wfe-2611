@@ -21,8 +21,11 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import { KanameSymbol } from "./brand";
 import { routeOf } from "./route-of";
+import { NavSkel } from "./skeleton";
 import type { Crumb } from "./shell";
 
 export type OpsScreen =
@@ -74,7 +77,8 @@ export interface OpsShellProps {
   /** 左のバーの数の印（問い合わせ・請求）。0 や無しなら出さない */
   badges?: { support?: number; billing?: number };
   /** 操作している運営の人（右上の丸に頭の 1 字） */
-  operator: { name: string; initial: string };
+  /** id は人の id（members.id）。人の色（personTone）を決める。無ければ色を付けない */
+  operator: { name: string; initial: string; id?: string };
   /** 鈴の数（無ければ数の印なし） */
   notices?: number;
   /** 帯の上に置く帯（中を見ている間の帯など）。無ければ何も出さない */
@@ -83,6 +87,8 @@ export interface OpsShellProps {
   drawerOpen?: boolean;
   /** 左のバーの行き先（本番の入れ物が /ops の道を渡す・K-946）。無い項目は OPS_NAV の下絵の道のまま */
   hrefs?: Partial<Record<OpsNavItem["key"], string>>;
+  /** 外枠の答えを一度も持っていない読み中（K-1409）：メニューの項目の所を棒にし、リンク・数の印・下の注記は出さない */
+  pending?: boolean;
   children: ReactNode;
 }
 
@@ -116,7 +122,22 @@ function NavItem({
   );
 }
 
+/** 読み中のメニュー：上の 5 つの項目の所に棒・下の 1 つ（運営の人）の所に棒 */
+function NavPending() {
+  return (
+    <>
+      <div className="k-op-gap" />
+      {(["wide", "half", "half", "half", "half"] as const).map((w, i) => (
+        <NavSkel key={i} w={w} />
+      ))}
+      <div className="k-nav-fill" />
+      <NavSkel w="half" />
+    </>
+  );
+}
+
 function NavList({ p }: { p: OpsShellProps }) {
+  if (p.pending) return <NavPending />;
   const badgeOf = (k: OpsNavItem["key"]) =>
     k === "support" ? p.badges?.support : k === "billing" ? p.badges?.billing : undefined;
   return (
@@ -257,7 +278,11 @@ export function OpsShell(p: OpsShellProps) {
               tabIndex={-1}
               title="まだ使えません"
             >
-              <span className="k-avatar" aria-hidden="true">
+              <span
+                className="k-avatar"
+                aria-hidden="true"
+                data-f7-tone={p.operator.id ? personTone(p.operator.id) : undefined}
+              >
                 {p.operator.initial}
               </span>
               ▾

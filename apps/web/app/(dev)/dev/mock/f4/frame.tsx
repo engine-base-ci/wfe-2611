@@ -10,7 +10,7 @@ import "@/features/F4/create-ticket/ticket-detail.css";
 import type { Theme } from "@/lib/theme";
 
 // ---------------------------------------------------------------- 見本の値（全部の状態で同じ人・同じチケットにそろえる）
-export const ME = { name: "高本", full: "高本 聖斗", initial: "高" } as const;
+export const ME = { id: "taka", name: "高本", full: "高本 聖斗", initial: "高" } as const;
 export const TICKET = {
   number: "EG-119",
   title: "問い合わせ（山田様）に一次返信する",
@@ -49,7 +49,7 @@ export function Frame({
         screen="tickets"
         crumbs={crumbs}
         workspace={{ name: "ENGINE BASE", initial: "E" }}
-        member={{ name: ME.name, initial: ME.initial }}
+        member={{ name: ME.name, initial: ME.initial, id: "taka" }}
         groups={GROUPS}
         badges={{}}
         bridgeConnected={false}
