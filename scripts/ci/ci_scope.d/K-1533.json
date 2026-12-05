@@ -1,0 +1,9 @@
+{
+ "data_links": [
+  {"paths": ["apps/api/src/mcp/tools/client_requests.ts", "apps/api/src/mcp/**", "apps/api/src/features/F11/requests/**", "apps/api/src/hooks/client-requests-*.ts", "apps/api/test/mcp/mcp-world.ts", "apps/api/test/features/F11/requests-world.ts", "07_qa/test-specs/errors.json"],
+   "tests": ["apps/api/test/mcp/tools/client_requests.test.ts"]}
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/tools/client_requests.test.ts": "K-1516 の試験の土台 apps/api/test/mcp/mcp-world.ts を試験の本体で動的 import で読み（/mcp・カードの押す・プランの閉じ・Claude からの印）、届いた依頼の口の hooks（apps/api/src/hooks/client-requests-*.ts）を requests-world.ts の useHooks で動的 import で読む。07_qa/test-specs/errors.json を readFileSync で読む・K-1533"
+ }
+}
