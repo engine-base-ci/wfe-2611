@@ -21,14 +21,14 @@ const TOOL = "ticket_get";
 
 // prettier-ignore
 export const ONE_MOCKS: readonly OneMockRow[] = [
-  { id: "one-normal", card: "one", label: "1 本：普通（作業中）", ticket: "T11", note: "Claude が ticket_get を呼んだ答え。値は 状態・担当・期限・確認項目・最後の更新 の 5 つ。「Claude に頼む」＝ui/message で「EG-119「問い合わせ（山田様）に一次返信する」を進めて」を送る（Kaname には書かない・頼む前の確かめは「実行の進み」のカード）。「Kaname で開く」＝ui/open-link。", user: ASK, reply: READY, tool: TOOL },
-  { id: "one-sent", card: "one", label: "1 本：送った後（会話に送った）", ticket: "T11", note: "「Claude に頼む」を押した後。同じ頼みを二重に送らないよう灰にし、送った字を出す。続きは Claude が run_get で「実行の進み」のカードを出す。", user: ASK, reply: READY, tool: TOOL },
-  { id: "one-loading", card: "one", label: "1 本：読み込み中", ticket: "T11", note: "ticket_get の答えを待つ間。最後の形と同じ並びの棒。", user: ASK, reply: "EG-119 を読んでいます。", tool: TOOL },
-  { id: "one-notfound", card: "one", label: "1 本：空（開けない：消された・見る権限が無い）", ticket: "T11", note: "ticket_get が「無い」と返す。消された物と見る権限の無い物は同じ字（あるかどうかを漏らさない）。「Kaname で開く」はチケットの一覧を開く。", user: "EG-099 を確かめて", reply: "EG-099 は開けませんでした。", tool: TOOL },
-  { id: "one-error", card: "one", label: "1 本：エラー（読み込めない）", ticket: "T11", note: "ticket_get が失敗。「もう一度読む」＝画面から ticket_get を呼び直す（app.callServerTool）。", user: ASK, reply: "EG-119 を読めませんでした。", tool: TOOL },
-  { id: "one-viewer", card: "one", label: "1 本：押せない（役割・閲覧のみ）", ticket: "T11", note: "ticket_get の答えに「頼めない：役割」。見るのはできる。「Claude に頼む」は灰と理由。run_start も Kaname が断る（T8 の判定）。", user: ASK, reply: READY, tool: TOOL },
-  { id: "one-plan", card: "one", label: "1 本：押せない（プラン）", ticket: "T11", note: "ticket_get の答えに「頼めない：プラン」（判定は T8 の 1 か所）。「Claude に頼む」は灰と理由。", user: ASK, reply: READY, tool: TOOL },
-  { id: "one-busy", card: "one", label: "1 本：押せない（もう Claude が進めている）", ticket: "T11", note: "1 チケット 1 実行。ticket_get の答えに今の実行がある。「Claude に頼む」は灰と理由（進みは「実行の進み」のカードか Kaname で）。", user: ASK, reply: "EG-119 は Claude が 10:42 から進めています。", tool: TOOL },
-  { id: "one-done", card: "one", label: "1 本：押せない（完了）", ticket: "T11", note: "完了したチケット。頼む物が無いので「Claude に頼む」は灰と理由。", user: "JD-112 を確かめて", reply: "JD-112 は 10/30 に完了しています。", tool: TOOL },
-  { id: "one-auth", card: "one", label: "1 本：ログインが切れた", ticket: "T11", note: "ticket_get が 401。「Kaname にログインする」＝ui/open-link。ほかのカードと同じ形（run-auth と同じ）。", user: ASK, reply: "Kaname へのログインが切れています。", tool: TOOL },
+  { id: "one-normal", card: "one", label: "1 本：普通（作業中）", ticket: "K-1520", note: "Claude が ticket_get を呼んだ答え。値は 状態・担当・期限・確認項目・最後の更新 の 5 つ。「Claude に頼む」＝ui/message で「EG-119「問い合わせ（山田様）に一次返信する」を進めて」を送る（Kaname には書かない・頼む前の確かめは「実行の進み」のカード）。「Kaname で開く」＝ui/open-link。", user: ASK, reply: READY, tool: TOOL },
+  { id: "one-sent", card: "one", label: "1 本：送った後（会話に送った）", ticket: "K-1520", note: "「Claude に頼む」を押した後。同じ頼みを二重に送らないよう灰にし、送った字を出す。続きは Claude が run_get で「実行の進み」のカードを出す。", user: ASK, reply: READY, tool: TOOL },
+  { id: "one-loading", card: "one", label: "1 本：読み込み中", ticket: "K-1520", note: "ticket_get の答えを待つ間。最後の形と同じ並びの棒。", user: ASK, reply: "EG-119 を読んでいます。", tool: TOOL },
+  { id: "one-notfound", card: "one", label: "1 本：空（開けない：消された・見る権限が無い）", ticket: "K-1520", note: "ticket_get が「無い」と返す。消された物と見る権限の無い物は同じ字（あるかどうかを漏らさない）。「Kaname で開く」はチケットの一覧を開く。", user: "EG-099 を確かめて", reply: "EG-099 は開けませんでした。", tool: TOOL },
+  { id: "one-error", card: "one", label: "1 本：エラー（読み込めない）", ticket: "K-1520", note: "ticket_get が失敗。「もう一度読む」＝画面から ticket_get を呼び直す（app.callServerTool）。", user: ASK, reply: "EG-119 を読めませんでした。", tool: TOOL },
+  { id: "one-viewer", card: "one", label: "1 本：押せない（役割・閲覧のみ）", ticket: "K-1520", note: "ticket_get の答えに「頼めない：役割」。見るのはできる。「Claude に頼む」は灰と理由。run_start も Kaname が断る（T8 の判定）。", user: ASK, reply: READY, tool: TOOL },
+  { id: "one-plan", card: "one", label: "1 本：押せない（プラン）", ticket: "K-1520", note: "ticket_get の答えに「頼めない：プラン」（判定は T8 の 1 か所）。「Claude に頼む」は灰と理由。", user: ASK, reply: READY, tool: TOOL },
+  { id: "one-busy", card: "one", label: "1 本：押せない（もう Claude が進めている）", ticket: "K-1520", note: "1 チケット 1 実行。ticket_get の答えに今の実行がある。「Claude に頼む」は灰と理由（進みは「実行の進み」のカードか Kaname で）。", user: ASK, reply: "EG-119 は Claude が 10:42 から進めています。", tool: TOOL },
+  { id: "one-done", card: "one", label: "1 本：押せない（完了）", ticket: "K-1520", note: "完了したチケット。頼む物が無いので「Claude に頼む」は灰と理由。", user: "JD-112 を確かめて", reply: "JD-112 は 10/30 に完了しています。", tool: TOOL },
+  { id: "one-auth", card: "one", label: "1 本：ログインが切れた", ticket: "K-1520", note: "ticket_get が 401。「Kaname にログインする」＝ui/open-link。ほかのカードと同じ形（run-auth と同じ）。", user: ASK, reply: "Kaname へのログインが切れています。", tool: TOOL },
 ];

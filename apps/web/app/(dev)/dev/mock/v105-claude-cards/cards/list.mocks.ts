@@ -22,13 +22,13 @@ const TOOL = "ticket_list";
 
 // prettier-ignore
 export const LIST_MOCKS: readonly ListMockRow[] = [
-  { id: "list-normal", card: "list", label: "一覧：普通（自分が担当・7 件のうち 5 件）", ticket: "T10", note: "Claude が ticket_list（担当＝自分・終わっていない）を呼んだ答え。行を選ぶ＝ui/message で「<番号> を確かめて」を会話に送る。「全画面で見る」＝ui/request-display-mode（375 には出さない）。「Kaname で開く」＝ui/open-link で同じ条件の一覧。", user: ASK, reply: READY, tool: TOOL },
-  { id: "list-picked", card: "list", label: "一覧：行を選んだ後（会話に送った）", ticket: "T10", note: "行を選んだ後。ui/message で「EG-119 を確かめて」を送った。選んだ行に面を付け、送った字を出す。続きは Claude が ticket_get で「1 本」のカードを出す。", user: ASK, reply: READY, tool: TOOL },
-  { id: "list-loading", card: "list", label: "一覧：読み込み中", ticket: "T10", note: "ticket_list の答えを待つ間。最後の形と同じ並びの棒（回る印は使わない）。", user: ASK, reply: "Kaname のチケットを読んでいます。", tool: TOOL },
-  { id: "list-empty", card: "list", label: "一覧：空（チケットがまだ無い）", ticket: "T10", note: "ticket_list の答えが 0 件で、ワークスペースにチケットが 1 件も無い。作るのは会話で頼む（「作る」のカード）か Kaname で。", user: ASK, reply: "このワークスペースにはまだチケットがありません。", tool: TOOL },
-  { id: "list-nohit", card: "list", label: "一覧：空（条件に合う物が 0 件）", ticket: "T10", note: "ticket_list の答えが 0 件（条件で絞った結果）。条件を変えるのは会話で頼む（カードに絞りの欄は置かない）。", user: "期限を過ぎた経理のチケットはある？", reply: "経理で期限を過ぎたチケットはありません。", tool: TOOL },
-  { id: "list-error", card: "list", label: "一覧：エラー（読み込めない）", ticket: "T10", note: "ticket_list が失敗。「もう一度読む」＝画面から ticket_list を呼び直す（app.callServerTool）。", user: ASK, reply: "Kaname のチケットを読めませんでした。", tool: TOOL },
-  { id: "list-plan", card: "list", label: "一覧：押せない（プラン）", ticket: "T10", note: "ticket_list がプランで不可と返す（判定は T8 の 1 か所）。中身は出さず理由だけ。「全画面で見る」は灰。「Kaname で開く」は押せる。", user: ASK, reply: "このワークスペースのプランでは、Claude から一覧を見られません。", tool: TOOL },
-  { id: "list-auth", card: "list", label: "一覧：ログインが切れた", ticket: "T10", note: "ticket_list が 401。「Kaname にログインする」＝ui/open-link。ほかのカードと同じ形（run-auth と同じ）。", user: ASK, reply: "Kaname へのログインが切れています。", tool: TOOL },
-  { id: "list-full", card: "list", label: "一覧：全画面の形（web・デスクトップ）", ticket: "T10", note: "「全画面で見る」で開く広い形。表の列は 番号・題名・状態・担当・期限。絞りは見えるボタン（自分が担当／グループ全部・状態）で、画面から ticket_list を呼び直す。題名を押す＝ui/message。モバイルは出さない（Kaname で開く）。", user: ASK, reply: READY, tool: TOOL, mode: "fullscreen" },
+  { id: "list-normal", card: "list", label: "一覧：普通（自分が担当・7 件のうち 5 件）", ticket: "K-1519", note: "Claude が ticket_list（担当＝自分・終わっていない）を呼んだ答え。行を選ぶ＝ui/message で「<番号> を確かめて」を会話に送る。「全画面で見る」＝ui/request-display-mode（375 には出さない）。「Kaname で開く」＝ui/open-link で同じ条件の一覧。", user: ASK, reply: READY, tool: TOOL },
+  { id: "list-picked", card: "list", label: "一覧：行を選んだ後（会話に送った）", ticket: "K-1519", note: "行を選んだ後。ui/message で「EG-119 を確かめて」を送った。選んだ行に面を付け、送った字を出す。続きは Claude が ticket_get で「1 本」のカードを出す。", user: ASK, reply: READY, tool: TOOL },
+  { id: "list-loading", card: "list", label: "一覧：読み込み中", ticket: "K-1519", note: "ticket_list の答えを待つ間。最後の形と同じ並びの棒（回る印は使わない）。", user: ASK, reply: "Kaname のチケットを読んでいます。", tool: TOOL },
+  { id: "list-empty", card: "list", label: "一覧：空（チケットがまだ無い）", ticket: "K-1519", note: "ticket_list の答えが 0 件で、ワークスペースにチケットが 1 件も無い。作るのは会話で頼む（「作る」のカード）か Kaname で。", user: ASK, reply: "このワークスペースにはまだチケットがありません。", tool: TOOL },
+  { id: "list-nohit", card: "list", label: "一覧：空（条件に合う物が 0 件）", ticket: "K-1519", note: "ticket_list の答えが 0 件（条件で絞った結果）。条件を変えるのは会話で頼む（カードに絞りの欄は置かない）。", user: "期限を過ぎた経理のチケットはある？", reply: "経理で期限を過ぎたチケットはありません。", tool: TOOL },
+  { id: "list-error", card: "list", label: "一覧：エラー（読み込めない）", ticket: "K-1519", note: "ticket_list が失敗。「もう一度読む」＝画面から ticket_list を呼び直す（app.callServerTool）。", user: ASK, reply: "Kaname のチケットを読めませんでした。", tool: TOOL },
+  { id: "list-plan", card: "list", label: "一覧：押せない（プラン）", ticket: "K-1519", note: "ticket_list がプランで不可と返す（判定は T8 の 1 か所）。中身は出さず理由だけ。「全画面で見る」は灰。「Kaname で開く」は押せる。", user: ASK, reply: "このワークスペースのプランでは、Claude から一覧を見られません。", tool: TOOL },
+  { id: "list-auth", card: "list", label: "一覧：ログインが切れた", ticket: "K-1519", note: "ticket_list が 401。「Kaname にログインする」＝ui/open-link。ほかのカードと同じ形（run-auth と同じ）。", user: ASK, reply: "Kaname へのログインが切れています。", tool: TOOL },
+  { id: "list-full", card: "list", label: "一覧：全画面の形（web・デスクトップ）", ticket: "K-1519", note: "「全画面で見る」で開く広い形。表の列は 番号・題名・状態・担当・期限。絞りは見えるボタン（自分が担当／グループ全部・状態）で、画面から ticket_list を呼び直す。題名を押す＝ui/message。モバイルは出さない（Kaname で開く）。", user: ASK, reply: READY, tool: TOOL, mode: "fullscreen" },
 ];

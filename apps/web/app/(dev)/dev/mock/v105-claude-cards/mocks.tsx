@@ -77,12 +77,88 @@ const CARDS: readonly CardModule[] = rowsCtx
     return { card, rows: rowsOf(rowsCtx(key), key), view: viewOf(card) };
   });
 
-export const MOCKS: readonly MockRow[] = CARDS.flatMap((c) => c.rows);
+export const MOCK_ROWS: readonly MockRow[] = CARDS.flatMap((c) => c.rows);
 
-const dup = MOCKS.map((m) => m.id).find((id, i, all) => all.indexOf(id) !== i);
+const dup = MOCK_ROWS.map((m) => m.id).find((id, i, all) => all.indexOf(id) !== i);
 if (dup) throw new Error(`id が重なっています：${dup}（id は全部のカードで 1 つだけ）`);
 
 /** カードの名前 → 状態の並び（索引の頁の見出しに使う） */
+
+// 機械が字で読む状態の一覧（canvas_field_gate・mockshot）。cards/*.mocks.ts の行と同じ id・ticket（下で食い違いを止める）
+// prettier-ignore
+export const MOCKS = [
+  { id: "cf-create", label: "作るの確かめ：普通（Claude の下書き）", ticket: "K-1521" },
+  { id: "cf-redrafted", label: "作るの確かめ：会話で直した後（直した所に印）", ticket: "K-1521" },
+  { id: "cf-update", label: "更新の確かめ：普通（前 → 後）", ticket: "K-1521" },
+  { id: "cf-handoff", label: "渡すの確かめ：普通（相手・一言）", ticket: "K-1521" },
+  { id: "cf-loading", label: "確かめ：読み込み中", ticket: "K-1521" },
+  { id: "cf-sending", label: "確かめ：押した後・送っている間", ticket: "K-1521" },
+  { id: "cf-created", label: "作った後（送った後）", ticket: "K-1521" },
+  { id: "cf-updated", label: "直した後（送った後）", ticket: "K-1521" },
+  { id: "cf-handed", label: "渡した後（返事待ち）", ticket: "K-1521" },
+  { id: "cf-nochange", label: "更新の確かめ：空（変わる所が無い）", ticket: "K-1521" },
+  { id: "cf-invalid", label: "作るの確かめ：エラー（期限が過ぎた日・題名が空）", ticket: "K-1521" },
+  { id: "cf-conflict", label: "更新の確かめ：エラー（先に別の人が直した）", ticket: "K-1521" },
+  { id: "cf-send-error", label: "確かめ：エラー（送れなかった）", ticket: "K-1521" },
+  { id: "cf-notfound", label: "渡すの確かめ：エラー（チケットが開けない）", ticket: "K-1521" },
+  { id: "cf-off-target", label: "渡すの確かめ：押せない（相手が受け取れない）", ticket: "K-1521" },
+  { id: "cf-off-role", label: "確かめ：押せない（役割・閲覧のみ）", ticket: "K-1521" },
+  { id: "cf-off-plan", label: "確かめ：押せない（プラン）", ticket: "K-1521" },
+  { id: "cf-auth", label: "確かめ：ログインが切れた", ticket: "K-1521" },
+  { id: "lg-recent", label: "記録：普通（管理者・会社全体・今日）", ticket: "K-1523" },
+  { id: "lg-ticket", label: "記録：1 本のチケットの記録", ticket: "K-1523" },
+  { id: "lg-member", label: "記録：メンバー（自分の操作と見られるチケットだけ・会社全体は灰）", ticket: "K-1523" },
+  { id: "lg-loading", label: "記録：読み込み中", ticket: "K-1523" },
+  { id: "lg-empty", label: "記録：空（まだ記録が無い）", ticket: "K-1523" },
+  { id: "lg-error", label: "記録：エラー（読み込めない）", ticket: "K-1523" },
+  { id: "lg-off-plan", label: "記録：押せない（プラン）", ticket: "K-1523" },
+  { id: "lg-auth", label: "記録：ログインが切れた", ticket: "K-1523" },
+  { id: "lg-full", label: "記録：横の面・全画面の形（変わった中身つき）", ticket: "K-1523" },
+  { id: "list-normal", label: "一覧：普通（自分が担当・7 件のうち 5 件）", ticket: "K-1519" },
+  { id: "list-picked", label: "一覧：行を選んだ後（会話に送った）", ticket: "K-1519" },
+  { id: "list-loading", label: "一覧：読み込み中", ticket: "K-1519" },
+  { id: "list-empty", label: "一覧：空（チケットがまだ無い）", ticket: "K-1519" },
+  { id: "list-nohit", label: "一覧：空（条件に合う物が 0 件）", ticket: "K-1519" },
+  { id: "list-error", label: "一覧：エラー（読み込めない）", ticket: "K-1519" },
+  { id: "list-plan", label: "一覧：押せない（プラン）", ticket: "K-1519" },
+  { id: "list-auth", label: "一覧：ログインが切れた", ticket: "K-1519" },
+  { id: "list-full", label: "一覧：全画面の形（web・デスクトップ）", ticket: "K-1519" },
+  { id: "one-normal", label: "1 本：普通（作業中）", ticket: "K-1520" },
+  { id: "one-sent", label: "1 本：送った後（会話に送った）", ticket: "K-1520" },
+  { id: "one-loading", label: "1 本：読み込み中", ticket: "K-1520" },
+  { id: "one-notfound", label: "1 本：空（開けない：消された・見る権限が無い）", ticket: "K-1520" },
+  { id: "one-error", label: "1 本：エラー（読み込めない）", ticket: "K-1520" },
+  { id: "one-viewer", label: "1 本：押せない（役割・閲覧のみ）", ticket: "K-1520" },
+  { id: "one-plan", label: "1 本：押せない（プラン）", ticket: "K-1520" },
+  { id: "one-busy", label: "1 本：押せない（もう Claude が進めている）", ticket: "K-1520" },
+  { id: "one-done", label: "1 本：押せない（完了）", ticket: "K-1520" },
+  { id: "one-auth", label: "1 本：ログインが切れた", ticket: "K-1520" },
+  { id: "run-loading", label: "実行の進み：読み込み中", ticket: "K-1522" },
+  { id: "run-before", label: "実行の進み：普通（始める前）", ticket: "K-1522" },
+  { id: "run-sent", label: "実行の進み：送った後（始まるのを待つ）", ticket: "K-1522" },
+  { id: "run-running", label: "実行の進み：進んでいる", ticket: "K-1522" },
+  { id: "run-asking", label: "実行の進み：Claude が会話で聞いている", ticket: "K-1522" },
+  { id: "run-stop-confirm", label: "実行の進み：止めるの確かめ", ticket: "K-1522" },
+  { id: "run-stopped", label: "実行の進み：止めた（送った後）", ticket: "K-1522" },
+  { id: "run-failed", label: "実行の進み：エラー（10 分記録が届かない）", ticket: "K-1522" },
+  { id: "run-done", label: "実行の進み：結果（承認待ち）", ticket: "K-1522" },
+  { id: "run-records", label: "実行の進み：記録（横の面・全画面の形）", ticket: "K-1522" },
+  { id: "run-empty", label: "実行の進み：空（実施事項が無い）", ticket: "K-1522" },
+  { id: "run-off-plan", label: "実行の進み：押せない（プラン）", ticket: "K-1522" },
+  { id: "run-off-role", label: "実行の進み：押せない（役割・閲覧のみ）", ticket: "K-1522" },
+  { id: "run-off-busy", label: "実行の進み：押せない（PC の AI が動いている）", ticket: "K-1522" },
+  { id: "run-off-stop", label: "実行の進み：押せない（止めるは頼んだ人と管理者だけ）", ticket: "K-1522" },
+  { id: "run-error-read", label: "実行の進み：エラー（読み込めない）", ticket: "K-1522" },
+  { id: "run-error-send", label: "実行の進み：エラー（会話に送れなかった）", ticket: "K-1522" },
+  { id: "run-error-stop", label: "実行の進み：エラー（止めた印を付けられなかった）", ticket: "K-1522" },
+  { id: "run-auth", label: "実行の進み：ログインが切れた", ticket: "K-1522" },
+];
+if (process.env.NODE_ENV !== "production") {
+  const a = MOCKS.map((m) => `${m.id}:${m.ticket}`).join("|");
+  const b = MOCK_ROWS.map((m) => `${m.id}:${m.ticket}`).join("|");
+  if (a !== b) throw new Error("v105-claude-cards の MOCKS と cards/*.mocks.ts の行が食い違う");
+}
+
 export const CARD_GROUPS: readonly { card: string; rows: readonly MockRow[]; hasView: boolean }[] = CARDS.map((c) => ({
   card: c.card,
   rows: c.rows,

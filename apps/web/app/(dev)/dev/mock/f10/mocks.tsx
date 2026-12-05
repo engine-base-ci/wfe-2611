@@ -527,7 +527,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "10-1",
     screen: "account",
     label: "自分の設定 › つないだ AI：普通（2 件・仕事中の札）（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -535,7 +535,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "10-2",
     screen: "account",
     label: "自分の設定 › つないだ AI：まだ無い（つなぎ方）（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -543,7 +543,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "10-3",
     screen: "account",
     label: "自分の設定 › つないだ AI：読み込み中（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -551,7 +551,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "10-4",
     screen: "account",
     label: "自分の設定 › つないだ AI：読めなかった（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -559,7 +559,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "10-5",
     screen: "account",
     label: "自分の設定 › つないだ AI：取り消しの確かめ（仕事中は止まる注意）（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -567,7 +567,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "10-6",
     screen: "account",
     label: "自分の設定 › つないだ AI：取り消した後（行が消え、知らせ）（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -575,7 +575,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "10-7",
     screen: "account",
     label: "自分の設定 › つないだ AI：取り消せなかった（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -583,7 +583,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "11-1",
     screen: "ai-connections",
     label: "ワークスペースの管理 › つないだ AI：会社の全員（管理者）（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -591,7 +591,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "11-2",
     screen: "ai-connections",
     label: "ワークスペースの管理 › つないだ AI：名前で絞った（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -599,7 +599,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "11-3",
     screen: "ai-connections",
     label: "ワークスペースの管理 › つないだ AI：ほかの人の分を取り消す確かめ（本人に知らせる）（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -607,7 +607,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "11-4",
     screen: "ai-connections",
     label: "ワークスペースの管理 › つないだ AI：まだ誰もつないでいない（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
   {
@@ -615,7 +615,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "11-5",
     screen: "ai-connections",
     label: "ワークスペースの管理 › つないだ AI：管理者でない人が道を開いた（v1.0.5・T15）",
-    ticket: "K-0",
+    ticket: "K-1524",
     leaf: "T15",
   },
 ];

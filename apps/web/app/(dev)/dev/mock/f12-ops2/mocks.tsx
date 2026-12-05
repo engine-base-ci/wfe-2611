@@ -195,7 +195,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-11",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：普通：既定（全プランで全部できる・トグルは全部入り）・保存は押せない（変えたところがありません）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -203,7 +203,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-12",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：読み込み中（表の形の棒）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -211,7 +211,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-13",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：空：まだどの会社も Claude につないでいない",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -219,7 +219,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-14",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：変えた直後（トグルを 1 つ押した・その場で「できない」に替わり帯が出る）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -227,7 +227,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-15",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：変えている途中（3 つを切った・下に保存していない帯）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -235,7 +235,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-16",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：保存の確かめ（変わること・使っている会社への影響・起きること・知らせ・理由・本人確認）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -243,7 +243,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-17",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：保存の確かめ：理由が空（保存を押せない）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -251,7 +251,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-18",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：保存中（本人確認の後・答えを待つ間は閉じず、トグルも押せない）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -259,7 +259,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-19",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：保存した後（いまから効く・知らせた・記録した）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -267,7 +267,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-20",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：エラー：ほかの人が先に変えた（保存できない）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -275,7 +275,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-21",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：エラー：読み込めない",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -283,7 +283,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-22",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：押せない理由つき：「配るもの」ができない運営の人は見るだけ",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
   {
@@ -291,7 +291,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-23",
     screen: "ops-skills",
     label: "【v1.0.5】配るもの › プラン › Claude から使う：プランの記録（Claude から使える物の変えも並ぶ・種類で絞る）",
-    ticket: "T9",
+    ticket: "K-1518",
     leaf: "T9",
   },
 ];

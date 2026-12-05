@@ -156,18 +156,18 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "help-unknown", screen: "help", label: "困ったとき：稼働状況を読めない", ticket: "K-315" },
   // v1.0.5 で足した行（T6 Claude を Kaname につなぐ許可の画面・前の v105-connect-ai から移した）。ticket は設計図で番号が決まるまで仮の K-0。
   //   ログインしていない時は login-n、止められた人・ワークスペースは login-suspended-member・login-suspended-ws をそのまま使う
-  { id: "ai-consent-checking", screen: "connect-ai", label: "許可：つなぐ頼みとログインを確かめている間（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent", screen: "connect-ai", label: "許可：普通（管理者・チームプラン・全部できる）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-pick-ws", screen: "connect-ai", label: "許可：2 つのワークスペースに入っている（どれで使うかを選ぶ）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-viewer", screen: "connect-ai", label: "許可：閲覧のみの役割（見る以外は灰と鍵と訳）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-plan-off", screen: "connect-ai", label: "許可：運営がプランで閉じた物がある（灰と鍵と訳）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-again", screen: "connect-ai", label: "許可：前にも同じ AI を許している（置き換わる知らせ）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-busy", screen: "connect-ai", label: "許可：許すを押して答えを待つ間（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-failed", screen: "connect-ai", label: "許可：許すが失敗した（もう一度押せる）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-allowed", screen: "connect-ai", label: "許可：許した後（Claude に戻る）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-denied", screen: "connect-ai", label: "許可：断った後（Claude に戻る・何も渡さない）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-bad", screen: "connect-ai", label: "許可：使えない頼み（知らない AI・戻り先が違う。戻らない）（v1.0.5・T6）", ticket: "K-0" },
-  { id: "ai-consent-expired", screen: "connect-ai", label: "許可：頼みの時間が過ぎた（v1.0.5・T6）", ticket: "K-0" },
+  { id: "ai-consent-checking", screen: "connect-ai", label: "許可：つなぐ頼みとログインを確かめている間（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent", screen: "connect-ai", label: "許可：普通（管理者・チームプラン・全部できる）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-pick-ws", screen: "connect-ai", label: "許可：2 つのワークスペースに入っている（どれで使うかを選ぶ）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-viewer", screen: "connect-ai", label: "許可：閲覧のみの役割（見る以外は灰と鍵と訳）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-plan-off", screen: "connect-ai", label: "許可：運営がプランで閉じた物がある（灰と鍵と訳）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-again", screen: "connect-ai", label: "許可：前にも同じ AI を許している（置き換わる知らせ）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-busy", screen: "connect-ai", label: "許可：許すを押して答えを待つ間（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-failed", screen: "connect-ai", label: "許可：許すが失敗した（もう一度押せる）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-allowed", screen: "connect-ai", label: "許可：許した後（Claude に戻る）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-denied", screen: "connect-ai", label: "許可：断った後（Claude に戻る・何も渡さない）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-bad", screen: "connect-ai", label: "許可：使えない頼み（知らない AI・戻り先が違う。戻らない）（v1.0.5・T6）", ticket: "K-1515" },
+  { id: "ai-consent-expired", screen: "connect-ai", label: "許可：頼みの時間が過ぎた（v1.0.5・T6）", ticket: "K-1515" },
 ];
 
 /** 外枠の中のログインと安全（モックの外枠は決めた値の Shell。本番は TicketShell） */
