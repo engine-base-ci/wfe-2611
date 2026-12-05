@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1353-answer-swap.test.ts": "字の検査（K1353-SWAP-005）が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、口の答えを替える前に前の頼みが着いたかを確かめる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1353"
+ }
+}
