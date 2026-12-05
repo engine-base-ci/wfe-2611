@@ -1,0 +1,17 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/thread-lines/",
+    "apps/web/features/F6/thread/to-items.ts",
+    "apps/web/features/F4/versions/use-versions.ts",
+    "apps/web/features/F6/thread/actor.ts",
+    "apps/web/app/(dev)/dev/mock/f4v2/auto-thread.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1468-change-text.test.ts",
+    "apps/web/tests/k/k1468-change-lines.spec.ts"
+   ]
+  }
+ ]
+}
