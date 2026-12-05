@@ -193,8 +193,9 @@
     grid-template-columns: 1fr;
     gap: 2px;
   }
+  /* 狭い幅は 2 つの押す所を縦に並べる（横に 2 つ並べると字がはみ出す・12-06 PM13 が写しで見た） */
   .cr .k-btn {
-    flex: 1 1 0;
+    flex: 1 1 100%;
     min-height: 44px;
   }
   .cr-wide {
