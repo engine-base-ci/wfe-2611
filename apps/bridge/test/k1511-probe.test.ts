@@ -282,7 +282,7 @@ describe("K-1511 確かめの中身（runProbe を直に呼ぶ）", () => {
   const load = async () => await import("../src/probe");
   const probe = { id: PID(20), challenge: CH };
 
-  it("K1511-BRG-026 渡す仕事の形：自分の AI には道具・ブラウザ・会話・道具の鍵・付けた資料・前の会話を渡さない（tools [] ・allowed_tools [] ・browser off・conversation_id／tool_token／attachments／agent_session_id null）。指示文は PROBE_PROMPT(challenge)（1 行目に challenge）・job_id は probe-<id>・kind probe。許可や問い合わせには許さないで答える", async () => {
+  it("K1511-BRG-026 渡す仕事の形：自分の AI には道具・ブラウザ・会話・道具の鍵・付けた資料・前の会話を渡さない（tools [] ・allowed_tools [] ・browser off・conversation_id／tool_token／attachments／agent_session_id null）。指示文は PROBE_PROMPT(challenge)（1 行目に challenge）・job_id は probe-<id>。許可や問い合わせには許さないで答える", async () => {
     const { runProbe, PROBE_PROMPT } = await load();
     const got: Record<string, unknown>[] = [];
     let answer: unknown = null;
@@ -304,7 +304,6 @@ describe("K-1511 確かめの中身（runProbe を直に呼ぶ）", () => {
     expect(got).toHaveLength(1);
     expect(got[0]).toEqual({
       job_id: `probe-${PID(20)}`,
-      kind: "probe",
       prompt: PROBE_PROMPT(CH),
       agent_session_id: null,
       conversation_id: null,
