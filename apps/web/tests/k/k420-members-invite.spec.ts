@@ -277,6 +277,8 @@ const STATES: Record<string, (page: Page, mk: MMock) => Promise<void>> = {
     await kPick(page, page.locator(DLG).getByLabel("役割"), "管理者");
     await sendBtn(page).click();
     await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();
+    // 確かめ方は口で読む（K-1316・読み中は「確かめ方を読んでいます」と押せない［確かめる］）。下絵 inv-stepup は読み終えた形（パスワードの欄あり）なので、欄が出てから比べる
+    await expect(page.locator(DLG).getByLabel("パスワード", { exact: true })).toBeVisible();
   },
   "inv-sent": async (page) => {
     await openDialog(page);
