@@ -33,6 +33,8 @@
 }
 .k-root .k-kselect-trigger:focus-visible {
   outline: 0;
+  /* 焦点が入った時点で地を --k-select にする（globals.css の地の移りを焦点では掛けない） */
+  transition-property: box-shadow;
   background: var(--k-select);
   box-shadow: inset 0 calc(var(--k-s-xs) / -2) 0 var(--k-primary);
 }
@@ -138,6 +140,10 @@
 /* ホバーとキーボードで選んでいる行：面は行の中だけ（一覧の縁から 4px 離す・R10） */
 .k-kselect-item[data-highlighted] {
   background: var(--k-select);
+}
+/* 探す欄つきの一覧が開いた瞬間の自動の焦点（選んだ行）は地を塗らない（kselect.tsx の data-quiet・下絵は ✓ だけ・K-1442） */
+.k-kselect-popup[data-quiet] .k-kselect-item[data-highlighted] {
+  background: none;
 }
 .k-kselect-check {
   flex: none;

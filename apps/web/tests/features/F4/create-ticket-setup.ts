@@ -42,7 +42,10 @@ export const MEMBERS = [
   },
 ];
 /** 段落 1 つの文書の木（K-561 の形） */
-export const P = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+export const P = (text: string) => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+});
 export const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 
 export type Reply = { status: number; body: unknown };
@@ -86,7 +89,10 @@ export const whoOf = (authorization: string | undefined, ws: string) => {
   return { ws: w || ws, member: member || ME, key: member && member !== ME ? `${w}~${member}` : w || ws };
 };
 export const tokenOf = (ws: string, member = ME) => (member === ME ? `tok-${ws}` : `tok-${ws}~${member}`);
-export async function mockApi(page: Page | BrowserContext, o: { ws?: string; token?: boolean; m?: Mock } = {}): Promise<Mock> {
+export async function mockApi(
+  page: Page | BrowserContext,
+  o: { ws?: string; token?: boolean; m?: Mock } = {},
+): Promise<Mock> {
   const ws = o.ws ?? WS_A;
   const m: Mock = o.m ?? {
     creates: [],

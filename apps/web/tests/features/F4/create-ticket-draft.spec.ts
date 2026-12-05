@@ -4,7 +4,28 @@
 import { expect, row } from "../../_lib/row";
 import { bodyBox, writeBody } from "../../k/create-mock";
 import { expectArrived } from "../../_lib/arrive";
-import { R, WS_A, ID, ME, MATE, jst, gate, tokenOf, mockApi, open, form, fillAll, create, loaded, titleBox, closeKeep, openDraft, acceptLeave, draftPostsOf, draftCopies } from "./create-ticket-setup";
+import {
+  R,
+  WS_A,
+  ID,
+  ME,
+  MATE,
+  jst,
+  gate,
+  tokenOf,
+  mockApi,
+  open,
+  form,
+  fillAll,
+  create,
+  loaded,
+  titleBox,
+  closeKeep,
+  openDraft,
+  acceptLeave,
+  draftPostsOf,
+  draftCopies,
+} from "./create-ticket-setup";
 
 row(R["K60-UI-032"], async (page) => {
   // 共有の PC：A（高本）が下書きを残してログアウトし、同じタブで同じワークスペースの B（山田）が入る。鍵は最初の 1 回だけ A のものを置く

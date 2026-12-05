@@ -6,6 +6,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { idOf, mockList, open as openList, rowsOf } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { cloneMe } from "./room-mock";
+import { EMPTY_SESSION } from "./ticket-talk-mock";
 import {
   CREATED,
   KEN_W,
@@ -161,7 +163,16 @@ test("K392-UI-004 新しい印：最後に開いた時刻より後のほかの�
   await expect(postOf(page, "佐藤 花子", "10:41").locator(".k-talk-new")).toHaveText("新しい");
   await expect(postOf(page, "鈴木 一郎", "10:20").locator(".k-talk-new")).toHaveCount(0);
   await expect(talkTab(page).locator(".k-talk-count")).toHaveText("1");
-  // K-1454：ほかのタブ（「項目」は無くなったので AI のタブ）へ替えて戻っても、最後に開いた時刻は書き直さない
+  // K-1454：ほかのタブ（「項目」は無くなったので AI のタブ）へ替えて戻っても、最後に開いた時刻は書き直さない。
+  //   AI のタブが読む口（会話・自分の分身）を会話なしの答えで置く（置かないと土台の受け口の配列が返り、タブが落ちて詳細を読み直す）
+  await page.route(new RegExp(`/api/v1/tickets/${TICKET}/agent-session$`), (route, req) =>
+    req.method() === "GET"
+      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: EMPTY_SESSION }) })
+      : route.fallback(),
+  );
+  await page.route(/\/api\/v1\/clones\/me$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: cloneMe("live") }) }),
+  );
   await tabs(page).getByRole("button", { name: /のAI$/ }).click();
   await talkTab(page).click();
   await expect(feed(page)).toBeVisible();
@@ -437,17 +448,22 @@ test("K392-UI-017 幅 1440 と書き込みが 0 件：飛び先は出ない", as
 
 // ---------------------------------------------------------------- 一覧の右に開く詳細・溢れ・キーボード・時刻
 
-test("K392-UI-018 一覧の右に開く詳細（幅 1440・K-252）はパネルを描かないので、読む口を呼ばない", async ({ page }) => {
+// K-1454（D-128.200・K1454-UI-011）の後は、窓の中の詳細も本文の下にやり取りを出し、詳細と同時に GET やり取りを 1 回だけ先読みする。
+//   窓はパネル（タブ「やり取り」）を描かないので、最後に開いた時刻を書く口（POST …/timeline/seen）は呼ばない（2026-12-05 範囲の回 4 回目の直し）
+test("K392-UI-018 一覧の右に開く詳細（幅 1440・K-252）はパネルを描かない：やり取りの口は K-1454 の先読みの GET 1 回だけで、最後に開いた時刻を書く口（seen）は呼ばない", async ({
+  page,
+}) => {
   const asked: string[] = [];
   page.on("request", (r) => {
-    if (/\/timeline(\/|\?|$)/.test(new URL(r.url()).pathname)) asked.push(r.url());
+    const u = new URL(r.url());
+    if (/\/timeline(\/|\?|$)/.test(u.pathname)) asked.push(`${r.method()} ${u.pathname}`);
   });
   await mockList(page);
   await openList(page, "/tickets");
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
   await expect(page.locator('[role="dialog"].k-peek')).toContainText("チケット 1");
   await page.waitForLoadState("networkidle");
-  expect(asked, `一覧の右の詳細 ${idOf(1)}`).toEqual([]);
+  expect(asked, `一覧の右の詳細 ${idOf(1)}`).toEqual([`GET /api/v1/tickets/${idOf(1)}/timeline`]);
 });
 
 for (const w of [320, 375, 768, 1024, 1440]) {
