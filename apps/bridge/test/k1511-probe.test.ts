@@ -1,166 +1,289 @@
-// K-1511「Bridge が確かめの仕事（kind probe）に答える」の試験。行 ID（K1511-BRG-…）は 11_tickets/K-1511.md の表の行と 1 対 1。
-//   輪の行（025・027〜029・031〜035）は本物の startLoop を偽の Kaname（fake-kaname.ts）と偽の CLI（fake-claude.mjs：「答え:」＋指示文の 1 行目を返す・
-//   SILENT＝返事を出さずに終わる・SLOW＝居座る）で通す。runProbe を直に呼ぶ行（026・030・036）は、新しいファイル apps/bridge/src/probe.ts を
-//   試験の中で読む（実装の前の切る段の確かめで、ファイルが無いことをファイルの外の赤にしない）。
+// K-1511「Bridge が 1 往復の確かめ（K-1510 の probe）に自分の AI で答える」の試験。行 ID（K1511-BRG-…）は 11_tickets/K-1511.md の表の行と 1 対 1。
+//   確かめの渡し方と答えの口は K-1510 の形：生きている知らせ（POST /api/v1/bridge/heartbeat）の答えの data.probe に { id（uuid）, challenge（英数字 8 けた）}、
+//   答えは POST /api/v1/bridge/probes/{id}/result に { ok, answer, code?, detail? }（冪等キーの頭が要る）・答えは 200 { data: { state: ready|failed } }／404 E-CONN-020。
+//   輪の行は本物の startLoop を、この試験の中の偽の Kaname（node:http・頭も貯める）と偽の CLI（fake-claude.mjs：「答え:」＋指示文の 1 行目を返す・
+//   SILENT＝返事なしで終わる・SLOW＝居座る・ゆっくり＝0.9 秒かけて返す）で通す。runProbe を直に呼ぶ行（026・030・033・036）は、
+//   新しいファイル apps/bridge/src/probe.ts を試験の中で読む（実装の前の切る段の確かめで、ファイルが無いことをファイルの外の赤にしない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+import { createServer, type Server } from "node:http";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BRIDGE_PROTOCOL, startLoop, type LoopState } from "../src/loop";
-import { restoreClaude, startFakeKaname, useFakeClaude, type Handler, type Seen } from "./fake-kaname";
+import { forgetClaude } from "../src/runner";
 
-const NONCE = "nonce_Ab12Cd34Ef56Gh78";
 const MINE = "kpc_k1511probe_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const JOB_ID = (n: number) => `00000000-0000-4000-8000-0000000015${String(n).padStart(2, "0")}`;
+const PID = (n: number) => `00000000-0000-4000-8000-0000000015${String(n).padStart(2, "0")}`;
+const CH = "Ab3dE5gH";
 type Verify = { state: "checking" | "ready" | "failed"; at: string; reason: string | null } | null;
+interface Hit {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | null;
+  key: string | null;
+  at: number;
+}
 
 const PROBE_MISMATCH = "自分の AI の返事が確かめの合図と合いませんでした";
 const PROBE_TIMEOUT = "確かめが 2 分で終わりませんでした";
-const PROBE_SHAPE = "確かめの仕事の形が違います";
 const PROBE_NOT_RUN = "自分の AI が動きませんでした";
 const PROBE_REJECTED = "Kaname が確かめの結果を受け取りませんでした";
 
-const probeJob = (n: number, prompt: string, over: Record<string, unknown> = {}) => ({
-  job_id: JOB_ID(n),
-  kind: "probe",
-  prompt,
-  probe_nonce: NONCE,
-  agent_session_id: null,
-  conversation_id: null,
-  tools: [],
-  ...over,
+beforeAll(() => {
+  process.env["KANAME_CLAUDE_BIN"] = join(__dirname, "fake-claude.mjs");
+  forgetClaude();
+});
+afterAll(() => {
+  delete process.env["KANAME_CLAUDE_BIN"];
+  forgetClaude();
 });
 
-beforeAll(() => useFakeClaude());
-afterAll(() => restoreClaude());
+interface Kaname {
+  /** 生きている知らせに付ける確かめ（呼ばれるたびに 1 つ取り出す。空なら null） */
+  probes: ({ id: string; challenge: string } | null)[];
+  /** 仕事を取る口が返す仕事（1 つずつ取り出す） */
+  jobs: Record<string, unknown>[];
+  /** 答えの口の状態コードと state（既定 200・ready）。関数なら呼ばれるたびに決める */
+  result: { status: number; state: string } | (() => { status: number; state: string });
+  /** 生きている知らせの答えを遅らせる ms */
+  beatDelay: number;
+}
+async function fakeKaname(k: Kaname): Promise<{ base: string; hits: Hit[]; close: () => Promise<void> }> {
+  const hits: Hit[] = [];
+  const server: Server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const path = req.url ?? "";
+      const key = typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"] : null;
+      hits.push({
+        method: req.method ?? "",
+        path,
+        body: raw ? (JSON.parse(raw) as Record<string, unknown>) : null,
+        key,
+        at: Date.now(),
+      });
+      const send = (data: unknown, status = 200) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(status < 300 ? { data } : { error: "x", code: "E-CONN-020" }));
+      };
+      if (path === "/api/v1/bridge/heartbeat")
+        return void setTimeout(
+          () => send({ ok: true, browser: null, device_id: "d1", probe: k.probes.shift() ?? null }, 201),
+          k.beatDelay,
+        );
+      if (path === "/api/v1/bridge/jobs/take")
+        return send({ job: k.jobs.shift() ?? null, forbidden_domains: [], next_ms: 50, outdated: false }, 201);
+      if (path === "/api/v1/bridge/mirror-targets") return send([]);
+      if (/\/control$/.test(path)) return send({ stop: false });
+      if (/^\/api\/v1\/bridge\/probes\/[^/]+\/result$/.test(path)) {
+        const rr = typeof k.result === "function" ? k.result() : k.result;
+        return send({ state: rr.state }, rr.status);
+      }
+      return send({ ok: true }, req.method === "POST" ? 201 : 200);
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const a = server.address();
+  const base = `http://127.0.0.1:${typeof a === "object" && a ? a.port : 0}`;
+  return { base, hits, close: () => new Promise<void>((r) => server.close(() => r())) };
+}
+const isResult = (h: Hit, n?: number) =>
+  h.method === "POST" &&
+  (n === undefined
+    ? /\/bridge\/probes\/[^/]+\/result$/.test(h.path)
+    : h.path === `/api/v1/bridge/probes/${PID(n)}/result`);
 
-/** 確かめの仕事を 1 つ渡して輪を回す。finish が届く（か until が真）まで最大 10 秒待つ。見た呼び出しと、輪の状態の verify の並びを返す */
-async function runProbeJob(
-  job: Record<string, unknown>,
-  o: { handler?: Handler; until?: (s: Seen[]) => boolean; probeWaitMs?: number; gone?: () => void } = {},
-): Promise<{ seen: Seen[]; verifies: Verify[]; states: LoopState[]; ms: number }> {
-  const k = await startFakeKaname({ job: () => job, mine: () => MINE, ...(o.handler ? { handler: o.handler } : {}) });
+/** 輪を回し、until が真（既定：答えの口が呼ばれた）になるまで最大 10 秒待って止める。見た呼び出しと verify の並びを返す */
+async function run(
+  k: Partial<Kaname>,
+  o: {
+    until?: (h: Hit[]) => boolean;
+    probeWaitMs?: number;
+    heartbeatMs?: number;
+    gone?: () => void;
+    settle?: number;
+  } = {},
+) {
+  const kk: Kaname = { probes: [], jobs: [], result: { status: 200, state: "ready" }, beatDelay: 0, ...k };
+  const f = await fakeKaname(kk);
   const states: LoopState[] = [];
   const t0 = Date.now();
   const stop = startLoop({
-    apiBase: k.base,
+    apiBase: f.base,
     sessionId: () => MINE,
     health: async () => ({}),
     onChange: (s) => states.push(s),
     onGone: o.gone ?? (() => undefined),
+    ...(o.heartbeatMs ? { heartbeatMs: o.heartbeatMs } : {}),
     ...(o.probeWaitMs ? { probeWaitMs: o.probeWaitMs } : {}),
   } as Parameters<typeof startLoop>[0]);
-  const done = o.until ?? ((s: Seen[]) => s.some((x) => x.path.endsWith(`/jobs/${String(job["job_id"])}/finish`)));
-  while (!done(k.seen) && Date.now() - t0 < 10_000) await new Promise((r) => setTimeout(r, 50));
+  const done = o.until ?? ((h: Hit[]) => h.some((x) => isResult(x)));
+  while (!done(f.hits) && Date.now() - t0 < 10_000) await new Promise((r) => setTimeout(r, 30));
   const ms = Date.now() - t0;
-  // 結末の後の状態の知らせ（verify と working）が届くまで少し待つ
-  await new Promise((r) => setTimeout(r, 200));
+  await new Promise((r) => setTimeout(r, o.settle ?? 200));
   stop();
-  await k.close();
+  await f.close();
   const verifies = states.map((s) => ((s as unknown as { verify?: Verify }).verify ?? null) as Verify);
-  return { seen: k.seen, verifies, states, ms };
+  return { hits: f.hits, verifies, states, ms, stop };
 }
-const finishOf = (seen: Seen[], n: number) => seen.find((s) => s.path === `/api/v1/bridge/jobs/${JOB_ID(n)}/finish`);
-const lastVerify = (v: Verify[]) => v[v.length - 1] ?? null;
+const last = (v: Verify[]) => v[v.length - 1] ?? null;
 
-describe("K-1511 確かめの仕事に答える（輪の中）", () => {
-  it("K1511-BRG-025 正常：合図を含む指示の確かめの仕事を取ると、自分の AI を 1 回動かし、finish に state done と合図を含む返事を返す。輪の verify は checking の後に ready になり、途中経過・書きかけ・会話の写しは送らない", async () => {
-    const r = await runProbeJob(probeJob(1, `合図 ${NONCE} をそのまま返してください`));
-    const f = finishOf(r.seen, 1);
-    expect(f, "finish が届く").toBeTruthy();
-    expect(f!.body).toMatchObject({ state: "done" });
-    expect(String(f!.body!["result"])).toContain(NONCE);
-    const states = r.verifies.filter((v): v is NonNullable<Verify> => v !== null).map((v) => v.state);
-    expect(states[0]).toBe("checking");
-    expect(states.at(-1)).toBe("ready");
-    expect(lastVerify(r.verifies)).toMatchObject({ state: "ready", reason: null });
-    expect(Number.isNaN(Date.parse(lastVerify(r.verifies)!.at))).toBe(false);
-    const own = r.seen.filter((s) => s.path.includes(JOB_ID(1)));
-    expect(own.map((s) => s.path)).toEqual([`/api/v1/bridge/jobs/${JOB_ID(1)}/finish`]);
-    expect(r.seen.some((s) => s.path === "/api/auth-ext/bridge/partial")).toBe(false);
+describe("K-1511 1 往復の確かめに答える（輪の中）", () => {
+  it("K1511-BRG-025 正常：知らせの答えに確かめが来たら、自分の AI を 1 回動かし、答えの口に {ok: true, answer: <challenge>} を冪等キー probe-<id> で 1 回送る。Kaname が ready と返すと verify は checking の後に ready。仕事の口（/jobs/…）は呼ばない", async () => {
+    const r = await run({ probes: [{ id: PID(1), challenge: CH }] });
+    const res = r.hits.filter((h) => isResult(h, 1));
+    expect(res).toHaveLength(1);
+    expect(res[0]!.body).toEqual({ ok: true, answer: CH });
+    expect(res[0]!.key).toBe(`probe-${PID(1)}`);
+    const seq = r.verifies.filter((v): v is NonNullable<Verify> => v !== null).map((v) => v.state);
+    expect(seq[0]).toBe("checking");
+    expect(last(r.verifies)).toMatchObject({ state: "ready", reason: null });
+    expect(Number.isNaN(Date.parse(last(r.verifies)!.at))).toBe(false);
+    expect(r.hits.some((h) => /\/bridge\/jobs\/[^/]+\//.test(h.path))).toBe(false);
   });
 
-  it("K1511-BRG-027 返事が合図と合わない：finish には state done と AI の返事をそのまま返し（判定は Kaname）、輪の verify は failed・理由「自分の AI の返事が確かめの合図と合いませんでした」", async () => {
-    const r = await runProbeJob(probeJob(2, `合図を書かずに答えてください\n合図は ${NONCE}`));
-    const f = finishOf(r.seen, 2);
-    expect(f!.body).toMatchObject({ state: "done", result: "答え:合図を書かずに答えてください" });
-    expect(lastVerify(r.verifies)).toMatchObject({ state: "failed", reason: PROBE_MISMATCH });
+  it("K1511-BRG-027 Kaname が通さない（答えの口が {state: failed}）：verify は failed・理由「自分の AI の返事が確かめの合図と合いませんでした」", async () => {
+    const r = await run({ probes: [{ id: PID(2), challenge: CH }], result: { status: 200, state: "failed" } });
+    expect(last(r.verifies)).toMatchObject({ state: "failed", reason: PROBE_MISMATCH });
   });
 
-  it("K1511-BRG-028 失敗（自分の AI が返事を出さずに終わる）：finish は state stopped・理由は「自分の AI が動きませんでした（」で始まり、輪の verify も failed で同じ理由", async () => {
-    const r = await runProbeJob(probeJob(3, `SILENT ${NONCE}`));
-    const f = finishOf(r.seen, 3);
-    expect(f!.body!["state"]).toBe("stopped");
-    expect(String(f!.body!["reason"]).startsWith(`${PROBE_NOT_RUN}（`)).toBe(true);
-    expect(f!.body).not.toHaveProperty("result");
-    expect(lastVerify(r.verifies)).toMatchObject({ state: "failed", reason: f!.body!["reason"] });
+  it("K1511-BRG-034 約束の版：BRIDGE_PROTOCOL は 6（確かめに答えられる版）で、生きている知らせと仕事を取る口の体の protocol も 6", async () => {
+    expect(BRIDGE_PROTOCOL).toBe(6);
+    const r = await run(
+      {},
+      {
+        until: (h) =>
+          h.some((x) => x.path === "/api/v1/bridge/jobs/take") && h.some((x) => x.path === "/api/v1/bridge/heartbeat"),
+      },
+    );
+    expect(r.hits.find((h) => h.path === "/api/v1/bridge/heartbeat")?.body?.["protocol"]).toBe(6);
+    expect(r.hits.find((h) => h.path === "/api/v1/bridge/jobs/take")?.body?.["protocol"]).toBe(6);
   });
 
-  it("K1511-BRG-029 時間（自分の AI が居座る）：待つ上限（試験は 300ms）で AI を止め、finish は state stopped・理由「確かめが 2 分で終わりませんでした」、verify も failed で同じ理由。上限から 5 秒以内に返る", async () => {
-    const r = await runProbeJob(probeJob(4, `SLOW ${NONCE}`), { probeWaitMs: 300 });
-    const f = finishOf(r.seen, 4);
-    expect(f!.body).toMatchObject({ state: "stopped", reason: PROBE_TIMEOUT });
-    expect(lastVerify(r.verifies)).toMatchObject({ state: "failed", reason: PROBE_TIMEOUT });
-    expect(r.ms).toBeLessThan(5_300);
-  });
-
-  it("K1511-BRG-031 失敗（Kaname が結果を受け取らない：finish が 404）：verify は failed・理由「Kaname が確かめの結果を受け取りませんでした」。鍵は捨てない（onGone を呼ばない）", async () => {
+  it("K1511-BRG-031 失敗（手順 2 答えが 404 E-CONN-020＝もう終わった確かめ）：verify は failed にせず null（次の知らせの確かめを待つ）。鍵は捨てない", async () => {
     let gone = 0;
-    const r = await runProbeJob(probeJob(5, `合図 ${NONCE}`), {
-      handler: (s) => (s.path.endsWith(`/jobs/${JOB_ID(5)}/finish`) ? { status: 404, data: null } : undefined),
-      gone: () => gone++,
-    });
-    expect(lastVerify(r.verifies)).toMatchObject({ state: "failed", reason: PROBE_REJECTED });
+    const r = await run(
+      { probes: [{ id: PID(5), challenge: CH }], result: { status: 404, state: "" } },
+      { gone: () => gone++ },
+    );
+    expect(r.hits.filter((h) => isResult(h, 5))).toHaveLength(1);
+    expect(last(r.verifies)).toBeNull();
     expect(gone).toBe(0);
   });
 
-  it("K1511-BRG-032 守り（finish が 410＝この PC の鍵がもう通らない）：onGone を呼び、verify は failed にせず null（確かめていない）に戻す", async () => {
+  it("K1511-BRG-032 守り（手順 2 答えが 410 で拒まれる＝この PC の鍵がもう通らない）：onGone を 1 回呼び、verify は failed にせず null", async () => {
     let gone = 0;
-    const r = await runProbeJob(probeJob(6, `合図 ${NONCE}`), {
-      handler: (s) => (s.path.endsWith(`/jobs/${JOB_ID(6)}/finish`) ? { status: 410, data: null } : undefined),
-      gone: () => gone++,
-    });
+    const r = await run(
+      { probes: [{ id: PID(6), challenge: CH }], result: { status: 410, state: "" } },
+      { gone: () => gone++ },
+    );
     expect(gone).toBe(1);
-    expect(lastVerify(r.verifies)).toBeNull();
+    expect(last(r.verifies)).toBeNull();
     expect(r.verifies.some((v) => v?.state === "failed")).toBe(false);
   });
 
-  it("K1511-BRG-033 長さ：AI の返事が 5000 字（合図は頭）でも、finish の result は頭から 2000 字（文字＝コードポイントで数える）。verify は ready", async () => {
-    const long = `${NONCE}${"字".repeat(5000)}`;
-    const r = await runProbeJob(probeJob(7, long));
-    const result = String(finishOf(r.seen, 7)!.body!["result"]);
-    expect([...result].length).toBe(2000);
-    expect(result.startsWith(`答え:${NONCE}`)).toBe(true);
-    expect(lastVerify(r.verifies)).toMatchObject({ state: "ready" });
+  it("K1511-BRG-037 失敗（手順 2 答えの形を断られる：422）：送り直さず（1 回だけ）、verify は failed・理由「Kaname が確かめの結果を受け取りませんでした」", async () => {
+    const r = await run({ probes: [{ id: PID(7), challenge: CH }], result: { status: 422, state: "" } });
+    expect(r.hits.filter((h) => isResult(h, 7))).toHaveLength(1);
+    expect(last(r.verifies)).toMatchObject({ state: "failed", reason: PROBE_REJECTED });
   });
 
-  it("K1511-BRG-034 約束の版：Bridge は確かめの仕事に答えられる版 6 を名乗る（BRIDGE_PROTOCOL が 6・生きている知らせと仕事の取りに行く体の protocol が 6）", async () => {
-    expect(BRIDGE_PROTOCOL).toBe(6);
-    const r = await runProbeJob(probeJob(8, `合図 ${NONCE}`));
-    const beat = r.seen.find((s) => s.path === "/api/v1/bridge/heartbeat");
-    const take = r.seen.find((s) => s.path === "/api/v1/bridge/jobs/take");
-    expect(beat?.body?.["protocol"]).toBe(6);
-    expect(take?.body?.["protocol"]).toBe(6);
-  });
-
-  it("K1511-BRG-035 時間の流れ：確かめが済んだら輪は止まらず次の仕事を取りに行き（finish の後に take がもう 1 回）、working は null に戻る", async () => {
-    const r = await runProbeJob(probeJob(9, `合図 ${NONCE}`), {
-      until: (s) => {
-        const i = s.findIndex((x) => x.path.endsWith(`/jobs/${JOB_ID(9)}/finish`));
-        return i >= 0 && s.slice(i + 1).some((x) => x.path === "/api/v1/bridge/jobs/take");
+  it("K1511-BRG-038 失敗（手順 2 Kaname が一時的に落ちている：503）：同じ冪等キーで送り直し、2 回目が 200 ready なら verify は ready", async () => {
+    let n = 0;
+    const r = await run(
+      {
+        probes: [{ id: PID(8), challenge: CH }],
+        result: () => (++n === 1 ? { status: 503, state: "" } : { status: 200, state: "ready" }),
       },
-    });
-    const i = r.seen.findIndex((x) => x.path.endsWith(`/jobs/${JOB_ID(9)}/finish`));
-    expect(i).toBeGreaterThanOrEqual(0);
-    expect(r.seen.slice(i + 1).some((x) => x.path === "/api/v1/bridge/jobs/take")).toBe(true);
-    expect(r.states.at(-1)?.working).toBeNull();
+      { until: (h) => h.filter((x) => isResult(x, 8)).length >= 2 },
+    );
+    const res = r.hits.filter((h) => isResult(h, 8));
+    expect(res.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(res.map((h) => h.key))).toEqual(new Set([`probe-${PID(8)}`]));
+    expect(last(r.verifies)).toMatchObject({ state: "ready" });
+  });
+
+  it("K1511-BRG-035 二重に入らない：答える前の知らせで同じ id の確かめがもう 1 回来ても AI は 1 回・答えも 1 回。違う id が来たらもう 1 回答える", async () => {
+    const r = await run(
+      {
+        probes: [
+          { id: PID(9), challenge: CH },
+          { id: PID(9), challenge: CH },
+          { id: PID(9), challenge: CH },
+          { id: PID(10), challenge: "Zz9yX8wV" },
+        ],
+      },
+      { heartbeatMs: 150, until: (h) => h.some((x) => isResult(x, 10)) },
+    );
+    expect(r.hits.filter((h) => isResult(h, 9))).toHaveLength(1);
+    expect(r.hits.filter((h) => isResult(h, 10))).toHaveLength(1);
+    expect(r.hits.find((h) => isResult(h, 10))!.body).toEqual({ ok: true, answer: "Zz9yX8wV" });
+  });
+
+  it("K1511-BRG-039 時間（仕事の最中に確かめが来た）：AI は同時に 2 つ動かさない。いまの仕事の結末（finish）を送ってから確かめに答える", async () => {
+    const job = {
+      job_id: "00000000-0000-4000-8000-000000001599",
+      prompt: "ゆっくり 答えて",
+      agent_session_id: null,
+      conversation_id: null,
+    };
+    const r = await run(
+      { probes: [{ id: PID(11), challenge: CH }], jobs: [job], beatDelay: 150 },
+      { until: (h) => h.some((x) => isResult(x, 11)) },
+    );
+    const fin = r.hits.findIndex((h) => h.path === `/api/v1/bridge/jobs/${job.job_id}/finish`);
+    const res = r.hits.findIndex((h) => isResult(h, 11));
+    expect(fin).toBeGreaterThanOrEqual(0);
+    expect(res).toBeGreaterThan(fin);
+    expect(r.hits[res]!.body).toEqual({ ok: true, answer: CH });
+  });
+
+  it("K1511-BRG-040 入力（確かめの形が違う）：id が uuid でない・challenge が英数字 6〜40 字でない確かめは、AI を起こさず答えの口も呼ばず、verify は変えない（null のまま）", async () => {
+    const r = await run(
+      {
+        probes: [
+          { id: "not-a-uuid", challenge: CH },
+          { id: PID(12), challenge: "ab" },
+          { id: PID(12), challenge: "Ab3dE5gH!" },
+          { id: PID(12), challenge: "a".repeat(41) },
+        ],
+      },
+      { heartbeatMs: 100, until: () => false, settle: 0 },
+    );
+    expect(r.hits.filter((h) => isResult(h))).toEqual([]);
+    expect(r.verifies.every((v) => v === null)).toBe(true);
+  }, 15_000);
+
+  it("K1511-BRG-042 時間（つないだ直後）：startLoop が返す止める関数の beatNow() を呼ぶと、60 秒を待たずに生きている知らせを 1 回送る（つないだ直後の確かめを早く受け取る）", async () => {
+    const f = await fakeKaname({ probes: [], jobs: [], result: { status: 200, state: "ready" }, beatDelay: 0 });
+    const stop = startLoop({
+      apiBase: f.base,
+      sessionId: () => MINE,
+      health: async () => ({}),
+      onChange: () => undefined,
+      onGone: () => undefined,
+    }) as ReturnType<typeof startLoop> & { beatNow: () => void };
+    const beats = () => f.hits.filter((h) => h.path === "/api/v1/bridge/heartbeat").length;
+    const t0 = Date.now();
+    while (beats() < 1 && Date.now() - t0 < 3_000) await new Promise((r) => setTimeout(r, 20));
+    expect(beats()).toBe(1);
+    stop.beatNow();
+    const t1 = Date.now();
+    while (beats() < 2 && Date.now() - t1 < 3_000) await new Promise((r) => setTimeout(r, 20));
+    expect(beats()).toBe(2);
+    expect(Date.now() - t1).toBeLessThan(3_000);
+    stop();
+    await f.close();
   });
 });
 
-describe("K-1511 確かめの仕事の中身（runProbe を直に呼ぶ）", () => {
-  type Rep = "ok" | "rejected" | "gone" | "unreachable";
+describe("K-1511 確かめの中身（runProbe を直に呼ぶ）", () => {
+  type Rep = "ready" | "failed" | "stale" | "rejected" | "gone" | "unreachable";
   const load = async () => await import("../src/probe");
+  const probe = { id: PID(20), challenge: CH };
 
-  it("K1511-BRG-026 渡す仕事の形：自分の AI には道具・ブラウザ・会話・道具の鍵・付けた資料・前の会話を渡さず（tools [] ・allowed_tools [] ・browser off・conversation_id null・tool_token null・attachments null・agent_session_id null）、指示文とモデルはそのまま。許可や問い合わせには許さないで答える", async () => {
-    const { runProbe } = await load();
+  it("K1511-BRG-026 渡す仕事の形：自分の AI には道具・ブラウザ・会話・道具の鍵・付けた資料・前の会話を渡さない（tools [] ・allowed_tools [] ・browser off・conversation_id／tool_token／attachments／agent_session_id null）。指示文は PROBE_PROMPT(challenge)（1 行目に challenge）・job_id は probe-<id>・kind probe。許可や問い合わせには許さないで答える", async () => {
+    const { runProbe, PROBE_PROMPT } = await load();
     const got: Record<string, unknown>[] = [];
     let answer: unknown = null;
     const reports: Record<string, unknown>[] = [];
@@ -169,63 +292,123 @@ describe("K-1511 確かめの仕事の中身（runProbe を直に呼ぶ）", () 
         run: (async (job: Record<string, unknown>, hooks: { ask: (q: unknown) => Promise<unknown> }) => {
           got.push(job);
           answer = await hooks.ask({ requestId: "r1", tool: "Bash", input: {}, summary: "ls" });
-          return { state: "done", result: `ok ${NONCE}`, agent_session_id: null };
+          return { state: "done", result: `ok ${CH}`, agent_session_id: null };
         }) as never,
         stop: () => undefined,
-        report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "ok"),
+        report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "ready"),
         onVerify: () => undefined,
       },
-      {
-        ...probeJob(20, `合図 ${NONCE}`, {
-          model: "haiku",
-          allowed_tools: ["Read"],
-          browser: "chrome",
-          conversation_id: "c-1",
-          tool_token: "tt",
-          attachments: [{ id: "a", name: "x", mime: "text/plain", size: 1 }],
-          agent_session_id: "s-1",
-          tools: ["Read"],
-        }),
-      } as never,
+      probe,
     );
+    expect(PROBE_PROMPT(CH).split("\n")[0]).toContain(CH);
     expect(got).toHaveLength(1);
-    expect(got[0]).toMatchObject({
-      prompt: `合図 ${NONCE}`,
-      model: "haiku",
+    expect(got[0]).toEqual({
+      job_id: `probe-${PID(20)}`,
+      kind: "probe",
+      prompt: PROBE_PROMPT(CH),
+      agent_session_id: null,
+      conversation_id: null,
       tools: [],
       allowed_tools: [],
       browser: "off",
-      conversation_id: null,
       tool_token: null,
       attachments: null,
-      agent_session_id: null,
     });
     expect(answer).toMatchObject({ allow: false });
-    expect(reports).toEqual([{ state: "done", result: `ok ${NONCE}` }]);
+    expect(reports).toEqual([{ ok: true, answer: CH }]);
   });
 
-  it("K1511-BRG-030 入力（合図が無い・形が違う）：probe_nonce が無い／15 字以下／使えない字を含むなら、AI を起こさず finish に state stopped・理由「確かめの仕事の形が違います」を返し、verify は failed で同じ理由", async () => {
+  it("K1511-BRG-033 返事に合図が無い：answer は返事の前後の空白を落とした頭から 40 字（コードポイント）。合図があれば合図だけ（前後の字は送らない）", async () => {
     const { runProbe } = await load();
-    for (const nonce of [undefined, null, "short_15_chars_", "nonce with space 0000", `${"a".repeat(65)}`]) {
-      let runs = 0;
+    for (const [result, want] of [
+      [`  ${"字".repeat(60)}  `, "字".repeat(40)],
+      [`はい。合図は ${CH} です`, CH],
+    ] as const) {
       const reports: Record<string, unknown>[] = [];
-      const verifies: { state: string; reason: string | null }[] = [];
       await runProbe(
         {
-          run: (async () => (runs++, { state: "done", result: "x", agent_session_id: null })) as never,
+          run: (async () => ({ state: "done", result, agent_session_id: null })) as never,
           stop: () => undefined,
-          report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "ok"),
-          onVerify: (v: { state: string; reason: string | null }) => verifies.push(v),
+          report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "failed"),
+          onVerify: () => undefined,
         },
-        probeJob(21, "合図を返して", { probe_nonce: nonce }) as never,
+        probe,
       );
-      expect(runs, String(nonce)).toBe(0);
-      expect(reports, String(nonce)).toEqual([{ state: "stopped", reason: PROBE_SHAPE }]);
-      expect(verifies.at(-1), String(nonce)).toMatchObject({ state: "failed", reason: PROBE_SHAPE });
+      expect(reports).toEqual([{ ok: true, answer: want }]);
     }
   });
 
-  it("K1511-BRG-036 失敗（自分の AI を起こす所で投げる）：輪は止めず、finish に state stopped・理由「自分の AI が動きませんでした」（投げた字は入れない）、verify は failed で同じ理由", async () => {
+  it("K1511-BRG-030 入力（確かめの形）：isProbe は id が uuid で challenge が英数字 6〜40 字の物だけ真（null・欄が無い・数・記号入り・41 字は偽）", async () => {
+    const { isProbe } = await load();
+    expect(isProbe({ id: PID(21), challenge: CH })).toBe(true);
+    expect(isProbe({ id: PID(21), challenge: "a".repeat(40) })).toBe(true);
+    for (const x of [
+      null,
+      undefined,
+      "x",
+      { id: PID(21) },
+      { id: 1, challenge: CH },
+      { id: "x", challenge: CH },
+      { id: PID(21), challenge: "abcde" },
+      { id: PID(21), challenge: "ab-cd-ef" },
+      { id: PID(21), challenge: "a".repeat(41) },
+    ])
+      expect(isProbe(x), JSON.stringify(x)).toBe(false);
+  });
+
+  it('K1511-BRG-028 失敗（手順 1 自分の AI が返事なしで終わる：runClaude が stopped）：{ok: false, answer: "", code: "E-CONN-021", detail: 「自分の AI が動きませんでした（<runClaude の理由>）」}。verify は failed で reason は detail と同じ', async () => {
+    const { runProbe } = await load();
+    const reports: Record<string, unknown>[] = [];
+    const verifies: { state: string; reason: string | null }[] = [];
+    await runProbe(
+      {
+        run: (async () => ({
+          state: "stopped",
+          reason: "Claude Code が何も返さずに終わりました",
+          agent_session_id: null,
+        })) as never,
+        stop: () => undefined,
+        report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "failed"),
+        onVerify: (v: { state: string; reason: string | null }) => verifies.push(v),
+      },
+      probe,
+    );
+    const detail = `${PROBE_NOT_RUN}（Claude Code が何も返さずに終わりました）`;
+    expect(reports).toEqual([{ ok: false, answer: "", code: "E-CONN-021", detail }]);
+    expect(verifies.map((v) => v.state)).toEqual(["checking", "failed"]);
+    expect(verifies.at(-1)).toMatchObject({ reason: detail });
+  });
+
+  it('K1511-BRG-029 時間（手順 1 が時間切れ）：待つ上限（waitMs 300）で stop を 1 回呼び、{ok: false, answer: "", code: "E-CONN-021", detail: 「確かめが 2 分で終わりませんでした」}。verify も failed で同じ理由。5 秒以内に返る', async () => {
+    const { runProbe } = await load();
+    const reports: Record<string, unknown>[] = [];
+    const verifies: { state: string; reason: string | null }[] = [];
+    let release: (() => void) | null = null;
+    const stops: string[] = [];
+    const t0 = Date.now();
+    await runProbe(
+      {
+        run: (() =>
+          new Promise((res) => {
+            release = () => res({ state: "stopped", reason: "止めました", agent_session_id: null });
+          })) as never,
+        stop: (why: string) => {
+          stops.push(why);
+          release?.();
+        },
+        report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "failed"),
+        onVerify: (v: { state: string; reason: string | null }) => verifies.push(v),
+        waitMs: 300,
+      },
+      probe,
+    );
+    expect(Date.now() - t0).toBeLessThan(5_000);
+    expect(stops).toEqual([PROBE_TIMEOUT]);
+    expect(reports).toEqual([{ ok: false, answer: "", code: "E-CONN-021", detail: PROBE_TIMEOUT }]);
+    expect(verifies.at(-1)).toMatchObject({ state: "failed", reason: PROBE_TIMEOUT });
+  });
+
+  it('K1511-BRG-036 失敗（手順 1 起こす所で投げる）：投げずに返り、{ok: false, answer: "", code: "E-CONN-021", detail: 「自分の AI が動きませんでした」}（投げた字は入れない）。verify は failed で同じ理由', async () => {
     const { runProbe } = await load();
     const reports: Record<string, unknown>[] = [];
     const verifies: { state: string; reason: string | null }[] = [];
@@ -236,14 +419,29 @@ describe("K-1511 確かめの仕事の中身（runProbe を直に呼ぶ）", () 
             throw new Error("秘密の道 /Users/someone/.claude");
           }) as never,
           stop: () => undefined,
-          report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "ok"),
+          report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "failed"),
           onVerify: (v: { state: string; reason: string | null }) => verifies.push(v),
         },
-        probeJob(22, `合図 ${NONCE}`) as never,
+        probe,
       ),
     ).resolves.toBeUndefined();
-    expect(reports).toEqual([{ state: "stopped", reason: PROBE_NOT_RUN }]);
+    expect(reports).toEqual([{ ok: false, answer: "", code: "E-CONN-021", detail: PROBE_NOT_RUN }]);
     expect(verifies.at(-1)).toMatchObject({ state: "failed", reason: PROBE_NOT_RUN });
     expect(JSON.stringify(reports)).not.toContain("/Users/");
+  });
+
+  it("K1511-BRG-041 届けられない（手順 2 を送り直し切った）：report が unreachable なら verify は failed・理由「Kaname に確かめの結果を届けられませんでした」", async () => {
+    const { runProbe } = await load();
+    const verifies: { state: string; reason: string | null }[] = [];
+    await runProbe(
+      {
+        run: (async () => ({ state: "done", result: CH, agent_session_id: null })) as never,
+        stop: () => undefined,
+        report: async (): Promise<Rep> => "unreachable",
+        onVerify: (v: { state: string; reason: string | null }) => verifies.push(v),
+      },
+      probe,
+    );
+    expect(verifies.at(-1)).toMatchObject({ state: "failed", reason: "Kaname に確かめの結果を届けられませんでした" });
   });
 });

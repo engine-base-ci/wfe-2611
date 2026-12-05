@@ -105,7 +105,7 @@ const PROD: State = {
 };
 
 describe("K-1511 Bridge の窓", () => {
-  it("K1511-BRG-069 開いたとき：bridge.state() の status を #msg に class「msg <kind>」で出す（wait・ok・ng の 3 つとも）。前の「つながっています」は出さない", async () => {
+  it("K1511-BRG-076 開いたとき：bridge.state() の status を #msg に class「msg <kind>」で出す（wait・ok・ng の 3 つとも）。前の「つながっています」は出さない", async () => {
     for (const s of [
       DEV.status,
       PROD.status,
@@ -117,7 +117,7 @@ describe("K-1511 Bridge の窓", () => {
     }
   });
 
-  it("K1511-BRG-070 状態が変わったとき：onStatus で届いた status に #msg を描き直す（確かめています → 使えます → 切れた）", async () => {
+  it("K1511-BRG-077 状態が変わったとき：onStatus で届いた status に #msg を描き直す（確かめています → 使えます → 切れた）", async () => {
     const w = await openWindow(DEV);
     w.push({ kind: "ok", text: "使えます（自分の AI で 1 往復を確かめました）" });
     expect(w.el("msg").innerHTML).toBe('<div class="msg ok">使えます（自分の AI で 1 往復を確かめました）</div>');
@@ -125,7 +125,7 @@ describe("K-1511 Bridge の窓", () => {
     expect(w.el("msg").innerHTML).toBe('<div class="msg ng">この端末の接続は切れています。つなぎ直してください</div>');
   });
 
-  it("K1511-BRG-071 開発用：#channel を出して「開発用」、窓の題（document.title）は「Kaname Bridge（開発用）」、足の行は「<PC の名前> ／ つなぎ先 <つなぎ先> ／ 口 38618」", async () => {
+  it("K1511-BRG-078 開発用：#channel を出して「開発用」、窓の題（document.title）は「Kaname Bridge（開発用）」、足の行は「<PC の名前> ／ つなぎ先 <つなぎ先> ／ 口 38618」", async () => {
     const w = await openWindow(DEV);
     expect(w.el("channel").hidden).toBe(false);
     expect(w.el("channel").textContent).toBe("開発用");
@@ -133,14 +133,14 @@ describe("K-1511 Bridge の窓", () => {
     expect(w.el("foot").textContent).toBe("高本の MacBook ／ つなぎ先 http://127.0.0.1:3011 ／ 口 38618");
   });
 
-  it("K1511-BRG-072 本番：#channel は隠し（hidden true）、題は「Kaname Bridge」、足の行の口は 38617", async () => {
+  it("K1511-BRG-079 本番：#channel は隠し（hidden true）、題は「Kaname Bridge」、足の行の口は 38617", async () => {
     const w = await openWindow(PROD);
     expect(w.el("channel").hidden).toBe(true);
     expect(w.doc.title).toBe("Kaname Bridge");
     expect(w.el("foot").textContent).toBe("高本の MacBook ／ つなぎ先 https://api.kaname.example ／ 口 38617");
   });
 
-  it("K1511-BRG-073 接続コードでつないだ直後：「つながりました」とは言わず、wait で「つなぎました。使えるか確かめています（自分の AI で 1 往復）…」。通らなければ ng で claim の文", async () => {
+  it("K1511-BRG-080 接続コードでつないだ直後：「つながりました」とは言わず、wait で「つなぎました。使えるか確かめています（自分の AI で 1 往復）…」。通らなければ ng で claim の文", async () => {
     const w = await openWindow({ ...DEV, connected: false });
     w.el("code").value = "knm-ab12";
     await w.el("go").on["click"]![0]!();
@@ -155,7 +155,7 @@ describe("K-1511 Bridge の窓", () => {
     expect(n.el("msg").innerHTML).toBe('<div class="msg ng">その接続コードは使えません</div>');
   });
 
-  it("K1511-BRG-068 守り（字をそのまま HTML にしない）：status・claim の文に < > & \" ' があれば &lt; &gt; &amp; &quot; &#39; にして #msg に入れる", async () => {
+  it("K1511-BRG-075 守り（字をそのまま HTML にしない）：status・claim の文に < > & \" ' があれば &lt; &gt; &amp; &quot; &#39; にして #msg に入れる", async () => {
     const w = await openWindow({ ...DEV, status: { kind: "ng", text: `<img src=x onerror="a('b')">&` } });
     expect(w.el("msg").innerHTML).toBe(
       '<div class="msg ng">&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;</div>',
@@ -166,7 +166,7 @@ describe("K-1511 Bridge の窓", () => {
     expect(n.el("msg").innerHTML).toBe('<div class="msg ng">&lt;b&gt;x&lt;/b&gt;</div>');
   });
 
-  it("K1511-BRG-074 見た目の土台：index.html に札 #channel（既定で hidden・字「開発用」）があり、.msg.wait は正本のトークン var(--st-progress-container) と var(--st-on-progress-container) で塗る", () => {
+  it("K1511-BRG-081 見た目の土台：index.html に札 #channel（既定で hidden・字「開発用」）があり、.msg.wait は正本のトークン var(--st-progress-container) と var(--st-on-progress-container) で塗る", () => {
     expect(HTML).toMatch(/<span id="channel"[^>]*\shidden[^>]*>開発用<\/span>/);
     const wait = /\.msg\.wait\s*\{([^}]*)\}/.exec(HTML)?.[1] ?? "";
     expect(wait).toContain("var(--st-progress-container)");

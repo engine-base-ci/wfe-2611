@@ -44,7 +44,7 @@ const post = async (url: string, path: string, body: string | null, origin = DEV
 };
 
 describe("K-1511 /ping（画面がこの PC の Bridge を見分ける）", () => {
-  it("K1511-BRG-037 /ping は前の欄（app・version・device_label・connected・device_id）に、channel・api_base・port・verify（確かめの状態）・verify_reason を足して返す", async () => {
+  it("K1511-BRG-043 /ping は前の欄（app・version・device_label・connected・device_id）に、channel・api_base・port・verify（確かめの状態）・verify_reason を足して返す", async () => {
     const { url } = await open({
       channel: "dev",
       apiBase: "http://127.0.0.1:3011",
@@ -68,7 +68,7 @@ describe("K-1511 /ping（画面がこの PC の Bridge を見分ける）", () =
     });
   });
 
-  it("K1511-BRG-038 前からの呼び手（新しい依存を渡さない）：channel・api_base・port・verify・verify_reason は null で返り、前の欄は今のまま", async () => {
+  it("K1511-BRG-044 前からの呼び手（新しい依存を渡さない）：channel・api_base・port・verify・verify_reason は null で返り、前の欄は今のまま", async () => {
     const { url } = await open();
     const r = await get(url, "/ping");
     expect(r.body).toMatchObject({
@@ -85,14 +85,14 @@ describe("K-1511 /ping（画面がこの PC の Bridge を見分ける）", () =
 });
 
 describe("K-1511 受ける画面の出どころ（開発用と本番が触れ合わない）", () => {
-  it("K1511-BRG-039 守り（本番の Bridge）：origins に本番の画面だけを渡すと、本番の画面からは 200、開発用の画面（127.0.0.1:3124）からは 403 {error: forbidden}", async () => {
+  it("K1511-BRG-045 守り（本番の Bridge）：origins に本番の画面だけを渡すと、本番の画面からは 200、開発用の画面（127.0.0.1:3124）からは 403 {error: forbidden}", async () => {
     const { url } = await open({ origins: [PROD_ORIGIN], channel: "prod" });
     expect((await get(url, "/ping", PROD_ORIGIN)).status).toBe(200);
     const ng = await get(url, "/ping", DEV_ORIGIN);
     expect(ng).toEqual({ status: 403, body: { error: "forbidden" } });
   });
 
-  it("K1511-BRG-040 守り（開発用の Bridge・origins を渡さない＝前からの既定）：開発用の画面からは 200、本番の画面からは 403 {error: forbidden}", async () => {
+  it("K1511-BRG-046 守り（開発用の Bridge・origins を渡さない＝前からの既定）：開発用の画面からは 200、本番の画面からは 403 {error: forbidden}", async () => {
     const { url } = await open({ channel: "dev" });
     expect((await get(url, "/ping", DEV_ORIGIN)).status).toBe(200);
     expect(await get(url, "/ping", PROD_ORIGIN)).toEqual({ status: 403, body: { error: "forbidden" } });
@@ -104,7 +104,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
     update: async (code?: string) => (calls.push(code), r),
   });
 
-  it("K1511-BRG-041 入口（本文なし）：update を接続コードなしで 1 回呼び、置き換えを始めたら 202 {state: updating, version}", async () => {
+  it("K1511-BRG-047 入口（本文なし）：update を接続コードなしで 1 回呼び、置き換えを始めたら 202 {state: updating, version}", async () => {
     const calls: (string | undefined)[] = [];
     const { url } = await open(withUpdate({ ok: true, state: "updating", version: "0.261206.1300" }, calls));
     const r = await post(url, "/update", null);
@@ -112,7 +112,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
     expect(calls).toEqual([undefined]);
   });
 
-  it("K1511-BRG-042 表記ゆらぎ（接続コード）：前後の空白・小文字・全角（ＫＮＭ－ＡＢ１２）は、NFKC でそろえて前後の空白を落とし大文字にしてから update に渡す", async () => {
+  it("K1511-BRG-048 表記ゆらぎ（接続コード）：前後の空白・小文字・全角（ＫＮＭ－ＡＢ１２）は、NFKC でそろえて前後の空白を落とし大文字にしてから update に渡す", async () => {
     const calls: (string | undefined)[] = [];
     const { url } = await open(withUpdate({ ok: true, state: "updating", version: "0.261206.1300" }, calls));
     await post(url, "/update", JSON.stringify({ code: " knm-ab12 " }));
@@ -120,7 +120,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
     expect(calls).toEqual(["KNM-AB12", "KNM-AB12"]);
   });
 
-  it("K1511-BRG-043 状態の分け：最新なら 200 {state: latest}・別のアカウント／置き換えられない／つないでいないは 409 {reason, message}・接続コードが通らないは 400・Kaname に届かないは 502", async () => {
+  it("K1511-BRG-049 状態の分け：最新なら 200 {state: latest}・別のアカウント／置き換えられない／つないでいないは 409 {reason, message}・接続コードが通らないは 400・Kaname に届かないは 502", async () => {
     const cases: [unknown, number, Record<string, unknown>][] = [
       [{ ok: true, state: "latest" }, 200, { state: "latest" }],
       [{ ok: false, reason: "other_account", message: "別" }, 409, { reason: "other_account", message: "別" }],
@@ -139,7 +139,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
     }
   });
 
-  it("K1511-BRG-044 入力（本文が読めない）：JSON でない・配列・null の本文は 400 {error: bad_request} で、update を呼ばない", async () => {
+  it("K1511-BRG-050 入力（本文が読めない）：JSON でない・配列・null の本文は 400 {error: bad_request} で、update を呼ばない", async () => {
     const calls: (string | undefined)[] = [];
     const { url } = await open(withUpdate({ ok: true, state: "latest" }, calls));
     for (const b of ["{", "[1]", "null", '"KNM-AB12"']) {
@@ -148,7 +148,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
     expect(calls).toEqual([]);
   });
 
-  it("K1511-BRG-045 守り（総当たり）：接続コードを付けた POST /update は /pair と同じ数え（1 分に 5 回）で、6 回目は 429 {message: 試しすぎです。1 分おいてください}。コードを付けない呼び出しは数えない", async () => {
+  it("K1511-BRG-051 守り（総当たり）：接続コードを付けた POST /update は /pair と同じ数え（1 分に 5 回）で、6 回目は 429 {message: 試しすぎです。1 分おいてください}。コードを付けない呼び出しは数えない", async () => {
     const { url } = await open(withUpdate({ ok: false, reason: "bad_code", message: "x" }, []));
     for (let i = 0; i < 3; i++) expect((await post(url, "/update", null)).status).toBe(400);
     for (let i = 0; i < 5; i++)
@@ -159,7 +159,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
     });
   });
 
-  it("K1511-BRG-046 進み：GET /update-progress は updateProgress の値をそのまま返し、渡されていなければ {running: false, version: null, steps: [], message: null}", async () => {
+  it("K1511-BRG-052 進み：GET /update-progress は updateProgress の値をそのまま返し、渡されていなければ {running: false, version: null, steps: [], message: null}", async () => {
     const p = {
       running: true,
       version: "0.261206.1300",
@@ -178,7 +178,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
     });
   });
 
-  it("K1511-BRG-049 入口（向きの違い）：GET /update と POST /update-progress は 404 {error: not_found}", async () => {
+  it("K1511-BRG-055 入口（向きの違い）：GET /update と POST /update-progress は 404 {error: not_found}", async () => {
     const { url } = await open(withUpdate({ ok: true, state: "latest" }, []));
     expect(await get(url, "/update")).toEqual({ status: 404, body: { error: "not_found" } });
     expect(await post(url, "/update-progress", null)).toEqual({ status: 404, body: { error: "not_found" } });
@@ -186,7 +186,7 @@ describe("K-1511 置き換えの口（POST /update・GET /update-progress）", (
 });
 
 describe("K-1511 /pair の接続コードと、口がふさがったとき", () => {
-  it("K1511-BRG-047 表記ゆらぎ（/pair の接続コード）：全角・小文字・前後の空白のコードは、/update と同じそろえ方で claim に渡る（ＫＮＭ－ａｂ１２ → KNM-AB12）", async () => {
+  it("K1511-BRG-053 表記ゆらぎ（/pair の接続コード）：全角・小文字・前後の空白のコードは、/update と同じそろえ方で claim に渡る（ＫＮＭ－ａｂ１２ → KNM-AB12）", async () => {
     const codes: string[] = [];
     const { url } = await open({ claim: async (c: string) => (codes.push(c), { ok: true }) });
     const r = await post(url, "/pair", JSON.stringify({ code: " ＫＮＭ－ａｂ１２ " }));
@@ -194,7 +194,7 @@ describe("K-1511 /pair の接続コードと、口がふさがったとき", () 
     expect(codes).toEqual(["KNM-AB12"]);
   });
 
-  it('K1511-BRG-048 失敗（口の番号を別のアプリが使っている）：同じ番号で 2 つ目を開くと onListenError が "EADDRINUSE" で 1 回だけ呼ばれ、先に開いた口は答え続ける', async () => {
+  it('K1511-BRG-054 失敗（口の番号を別のアプリが使っている）：同じ番号で 2 つ目を開くと onListenError が "EADDRINUSE" で 1 回だけ呼ばれ、先に開いた口は答え続ける', async () => {
     const first = await open();
     const port = Number(new URL(first.url).port);
     const errs: string[] = [];

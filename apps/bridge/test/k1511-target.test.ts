@@ -362,7 +362,7 @@ describe("K-1511 窓に出す状態の文（status.ts）", () => {
 describe("K-1511 起動の結線（main.ts の字を読む）", () => {
   const main = readFileSync(join(SRC, "main.ts"), "utf8");
 
-  it('K1511-BRG-066 守り（開発用と本番が混ざらない起動の順）：main.ts は channelOf と targetOf でつなぎ先を決め、app.setName と app.setPath("userData" を requestSingleInstanceLock より前に呼ぶ（二重に立てない鍵は保存場所ごと）。127.0.0.1・localhost の字と KANAME_API_BASE を直に読む行を持たない', () => {
+  it('K1511-BRG-073 守り（開発用と本番が混ざらない起動の順）：main.ts は channelOf と targetOf でつなぎ先を決め、app.setName と app.setPath("userData" を requestSingleInstanceLock より前に呼ぶ（二重に立てない鍵は保存場所ごと）。127.0.0.1・localhost の字と KANAME_API_BASE を直に読む行を持たない', () => {
     expect(main).toContain("channelOf(");
     expect(main).toContain("targetOf(");
     const lock = main.indexOf("requestSingleInstanceLock(");
@@ -378,7 +378,7 @@ describe("K-1511 起動の結線（main.ts の字を読む）", () => {
     expect(main).not.toContain('bridgeEnv("KANAME_WEB_BASE")');
   });
 
-  it("K1511-BRG-067 結線：この PC の口は target の番号と出どころで開き（startLocalServer に target.port・origins: target.webOrigins）、窓の UA は ua.ts の windowUa で付ける（2 つの窓とも）", () => {
+  it("K1511-BRG-074 結線：この PC の口は target の番号と出どころで開き（startLocalServer に target.port・origins: target.webOrigins）、窓の UA は ua.ts の windowUa で付ける（2 つの窓とも）", () => {
     expect(main).toMatch(/startLocalServer\([\s\S]*origins:\s*target\.webOrigins[\s\S]*target\.port/);
     expect((main.match(/windowUa\(/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });

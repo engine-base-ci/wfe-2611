@@ -111,7 +111,7 @@ async function updater(over: Record<string, unknown> = {}) {
 }
 
 describe("K-1511 今すぐ置き換える（updateNow）", () => {
-  it("K1511-BRG-050 対象の状態（もう最新）：{ok: true, state: latest} を返し、中身を受け取りに行かない", async () => {
+  it("K1511-BRG-056 対象の状態（もう最新）：{ok: true, state: latest} を返し、中身を受け取りに行かない", async () => {
     reset();
     const { u } = await updater();
     publish(CURRENT);
@@ -120,7 +120,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     u.stop();
   });
 
-  it("K1511-BRG-051 利用者の状態（まだつないでいない）：PC の印が無ければ Kaname に聞きに行かず {ok: false, reason: not_connected, message}", async () => {
+  it("K1511-BRG-057 利用者の状態（まだつないでいない）：PC の印が無ければ Kaname に聞きに行かず {ok: false, reason: not_connected, message}", async () => {
     reset();
     const { u } = await updater({ deviceToken: () => null });
     publish(NEW);
@@ -135,7 +135,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     u.stop();
   });
 
-  it("K1511-BRG-052 失敗（Kaname に届かない）：{ok: false, reason: unreachable, message: Kaname に届かないので…}", async () => {
+  it("K1511-BRG-058 失敗（Kaname に届かない）：{ok: false, reason: unreachable, message: Kaname に届かないので…}", async () => {
     reset();
     const { u } = await updater({ apiBase: "http://127.0.0.1:9" });
     expect(await u.updateNow()).toEqual({
@@ -146,7 +146,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     u.stop();
   });
 
-  it("K1511-BRG-053 利用者の状態（PC の印がもう通らない：401）：not_connected と同じ答え", async () => {
+  it("K1511-BRG-059 利用者の状態（PC の印がもう通らない：401）：not_connected と同じ答え", async () => {
     reset();
     const { u } = await updater();
     latestStatus = 401;
@@ -154,7 +154,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     u.stop();
   });
 
-  it("K1511-BRG-054 入口（開発用の起動）：新しい版があっても置き換えず {ok: false, reason: blocked, message: 新しい版（…）があります。開発中の起動なので入れ替えません}・中身を受け取らない", async () => {
+  it("K1511-BRG-060 入口（開発用の起動）：新しい版があっても置き換えず {ok: false, reason: blocked, message: 新しい版（…）があります。開発中の起動なので入れ替えません}・中身を受け取らない", async () => {
     reset();
     const { u } = await updater({ isPackaged: false });
     publish(NEW);
@@ -167,7 +167,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     u.stop();
   });
 
-  it("K1511-BRG-055 時間（仕事を動かしている間）：{ok: true, state: updating, version} をすぐ返し、受け取りが済むと進みは [受け取る done・置き換えて開き直す now]・message「いまの仕事が終わってから置き換えます」で、まだ入れ替えない", async () => {
+  it("K1511-BRG-061 時間（仕事を動かしている間）：{ok: true, state: updating, version} をすぐ返し、受け取りが済むと進みは [受け取る done・置き換えて開き直す now]・message「いまの仕事が終わってから置き換えます」で、まだ入れ替えない", async () => {
     reset();
     let busy = true;
     const r = await updater({ isBusy: () => busy });
@@ -190,7 +190,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     r.u.stop();
   }, 25_000);
 
-  it("K1511-BRG-056 置き換え（仕事が無い）：受け取って確かめたインストーラを /S --force-run で 1 回だけ起こし、自分を 1 回だけ終える", async () => {
+  it("K1511-BRG-062 置き換え（仕事が無い）：受け取って確かめたインストーラを /S --force-run で 1 回だけ起こし、自分を 1 回だけ終える", async () => {
     reset();
     const r = await updater();
     publish(NEW);
@@ -203,7 +203,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     r.u.stop();
   });
 
-  it("K1511-BRG-057 二重に入らない：続けて 2 回押しても同じ版の updating を返し、中身の受け取りもインストーラの起動も 1 回だけ", async () => {
+  it("K1511-BRG-063 二重に入らない：続けて 2 回押しても同じ版の updating を返し、中身の受け取りもインストーラの起動も 1 回だけ", async () => {
     reset();
     const r = await updater();
     publish(NEW);
@@ -217,7 +217,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     r.u.stop();
   });
 
-  it("K1511-BRG-058 失敗（指紋が目録と合わない）：進みの 1 段目が failed・message「受け取った中身を確かめられなかったので使いませんでした（指紋が目録と合いません）」・running false。インストーラは起こさず、いまの版のまま動く", async () => {
+  it("K1511-BRG-064 失敗（指紋が目録と合わない）：進みの 1 段目が failed・message「受け取った中身を確かめられなかったので使いませんでした（指紋が目録と合いません）」・running false。インストーラは起こさず、いまの版のまま動く", async () => {
     reset();
     const r = await updater();
     publish(NEW, { sha256: "0".repeat(64) });
@@ -237,7 +237,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     r.u.stop();
   });
 
-  it("K1511-BRG-059 失敗（受け取りが途中で止まる）：1 段目が failed・message は「受け取りが途中で止まりました。もう一度押してください（」で始まる。もう一度押すと受け取りに行き直す（止まったままにならない）", async () => {
+  it("K1511-BRG-065 失敗（受け取りが途中で止まる）：1 段目が failed・message は「受け取りが途中で止まりました。もう一度押してください（」で始まる。もう一度押すと受け取りに行き直す（止まったままにならない）", async () => {
     reset();
     const r = await updater();
     publish(NEW);
@@ -254,7 +254,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     r.u.stop();
   });
 
-  it("K1511-BRG-075 失敗（手順 4 インストーラを起こすのが失敗：launch が投げる）：2 段目が failed・message「置き換えを始められませんでした。Kaname の画面から入れ直してください」・running false。自分を終えない（いまの版のまま動く）", async () => {
+  it("K1511-BRG-072 失敗（手順 4 インストーラを起こすのが失敗：launch が投げる）：2 段目が failed・message「置き換えを始められませんでした。Kaname の画面から入れ直してください」・running false。自分を終えない（いまの版のまま動く）", async () => {
     reset();
     const r = await updater({
       launch: () => {
@@ -277,7 +277,7 @@ describe("K-1511 今すぐ置き換える（updateNow）", () => {
     r.u.stop();
   });
 
-  it("K1511-BRG-065 進みの既定：まだ何もしていなければ progress は {running: false, version: null, steps: [], message: null}", async () => {
+  it("K1511-BRG-071 進みの既定：まだ何もしていなければ progress は {running: false, version: null, steps: [], message: null}", async () => {
     reset();
     const { u } = await updater();
     expect(u.progress()).toEqual({ running: false, version: null, steps: [], message: null });
@@ -299,7 +299,7 @@ describe("K-1511 置き換えてつなぐ（replaceAndConnect）", () => {
     };
   };
 
-  it("K1511-BRG-060 利用者の状態（つないでいない・接続コードなし）：claim も updateNow も呼ばず {ok: false, reason: not_connected, message}", async () => {
+  it("K1511-BRG-066 利用者の状態（つないでいない・接続コードなし）：claim も updateNow も呼ばず {ok: false, reason: not_connected, message}", async () => {
     const { replaceAndConnect } = await load();
     const f = fakes(false);
     expect(await replaceAndConnect(f.deps as never, undefined)).toEqual({
@@ -311,14 +311,14 @@ describe("K-1511 置き換えてつなぐ（replaceAndConnect）", () => {
     expect(f.calls).toEqual([]);
   });
 
-  it("K1511-BRG-061 つないでいない・接続コードあり：先にそのコードでつなぎ（claim 1 回）、通ったら updateNow の答えをそのまま返す", async () => {
+  it("K1511-BRG-067 つないでいない・接続コードあり：先にそのコードでつなぎ（claim 1 回）、通ったら updateNow の答えをそのまま返す", async () => {
     const { replaceAndConnect } = await load();
     const f = fakes(false);
     expect(await replaceAndConnect(f.deps as never, "KNM-AB12")).toEqual({ ok: true, state: "updating", version: NEW });
     expect(f.calls).toEqual(["claim:KNM-AB12", "updateNow"]);
   });
 
-  it("K1511-BRG-062 別のアカウント：claim が other_account なら置き換えず {ok: false, reason: other_account, message: claim の文}", async () => {
+  it("K1511-BRG-068 別のアカウント：claim が other_account なら置き換えず {ok: false, reason: other_account, message: claim の文}", async () => {
     const { replaceAndConnect } = await load();
     const f = fakes(false, {
       ok: false,
@@ -333,7 +333,7 @@ describe("K-1511 置き換えてつなぐ（replaceAndConnect）", () => {
     expect(f.calls).toEqual(["claim:KNM-AB12"]);
   });
 
-  it("K1511-BRG-063 失敗（接続コードが通らない）：claim のほかの失敗は置き換えず {ok: false, reason: bad_code, message: claim の文}", async () => {
+  it("K1511-BRG-069 失敗（接続コードが通らない）：claim のほかの失敗は置き換えず {ok: false, reason: bad_code, message: claim の文}", async () => {
     const { replaceAndConnect } = await load();
     const f = fakes(false, { ok: false, message: "その接続コードは使えません" });
     expect(await replaceAndConnect(f.deps as never, "KNM-AB12")).toEqual({
@@ -344,7 +344,7 @@ describe("K-1511 置き換えてつなぐ（replaceAndConnect）", () => {
     expect(f.calls).toEqual(["claim:KNM-AB12"]);
   });
 
-  it("K1511-BRG-064 もうつないでいる：接続コードがあっても claim せず（コードを使い切らない）、updateNow だけ", async () => {
+  it("K1511-BRG-070 もうつないでいる：接続コードがあっても claim せず（コードを使い切らない）、updateNow だけ", async () => {
     const { replaceAndConnect } = await load();
     const f = fakes(true);
     expect(await replaceAndConnect(f.deps as never, "KNM-AB12")).toEqual({ ok: true, state: "updating", version: NEW });
