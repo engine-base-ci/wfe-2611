@@ -47,7 +47,8 @@ const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const FLOW = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"]; // 流れの中の物は y を比べない
 /** 段 7 の進める所の役（モックと本番は同じ部品なので、セレクタは両方で同じ） */
 // K-1454（v1.0.4・R15）：本番の段の札は頭の行（.k-detail-meta）から題名の下の属性の「状態」の行へ、実績は右のパネルから属性の「実績時間」の行へ移った。
-//   下絵 /dev/mock/f6 は前の並びのまま（替えない）なので、本番の側の探し方だけを替える（APP_SEL）。
+//   下絵 /dev/mock/f6 も K-1454 の詳細の列（f5/states/notion-frame.tsx・D-128.220）に描き直したので、段の札・鍵の札・「理由を見る」は両方を状態の行で探す（APP_SEL を両方に使う）。
+//   実績の値（time-*）は下絵では前のまま右のパネル（.k-detail-panel）に在るので、本番の側の探し方だけを替える（APP_SEL）。
 //   形が変わる値は比べない（PROPS_NOW）：札のボタンは K-1455 で行の値の形（縁と地を出さない）になるので地・線・幅を、帯は列の幅と置き場が変わるので幅と x を
 const STAGE_ROW = '.k-prop-row[data-prop="stage"]';
 const ACTUAL_ROW = '.k-prop-row[data-prop="actual"]';
@@ -69,14 +70,14 @@ const PROPS_NOW: Record<string, string[]> = {
 };
 const PROG_PAIRS: FidelityPair[] = (
   [
-    ["stage", '.k-detail-meta [data-part="stage"]', [...FLOW.filter((p) => p !== "width"), ...TEXT]],
-    ["stage-btn", ".k-detail-meta .k-prog-stage-btn", [...FLOW, "font-size", "color"]],
-    ["stage-lock", ".k-detail-meta .k-prog-stage-locked", [...FLOW, ...TEXT]],
+    ["stage", APP_SEL.stage!, [...FLOW.filter((p) => p !== "width"), ...TEXT]],
+    ["stage-btn", `${STAGE_ROW} .k-prog-stage-btn`, [...FLOW, "font-size", "color"]],
+    ["stage-lock", APP_SEL["stage-lock"]!, [...FLOW, ...TEXT]],
     ["menu", ".k-prog-menu", ["width", "background-color", "border-top-color", "border-top-left-radius"]],
     ["menu-item", ".k-prog-menu .k-prog-item", ["height", ...TEXT]],
     ["menu-tag", ".k-prog-menu .k-detail-stage", ["height", "background-color", ...TEXT]],
     ["menu-note", ".k-prog-menu .k-prog-item-note", TEXT],
-    ["reason-btn", ".k-detail-meta .k-prog-reason-btn", [...FLOW, "font-size", "color", "texts"]],
+    ["reason-btn", APP_SEL["reason-btn"]!, [...FLOW, "font-size", "color", "texts"]],
     ["reason-box", ".k-prog-reason", ["width", "background-color", "border-top-color", "border-top-left-radius"]],
     ["reason-line", ".k-prog-reason p", TEXT],
     ["dialog", '[role="dialog"] .k-dialog-head', BOX],
