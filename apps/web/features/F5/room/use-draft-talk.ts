@@ -50,6 +50,10 @@ export interface DraftTalk {
   adopt: (ticketId: string) => Promise<AdoptResult>;
   /** 前に AI に渡した中身を、渡した欄だけ替える（AI の案を欄に入れたとき・K-777。edited に入れないため）。まだ何も渡していなければ何もしない */
   rebase: (patch: Partial<DraftNow>) => void;
+  /** AI と話した（言う口が 201 を返した）。作る面の書きかけの印（K-1471）。始める口だけ・断りでは偽のまま */
+  started: boolean;
+  /** 会話を始める前に戻す（会話の id・並び・started を捨てる。道 how=ai は替えない・K-1471 の複製の［移る］） */
+  reset: () => void;
 }
 
 function blockOf(r: CallErr): TalkBlock {
@@ -125,6 +129,7 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
   const [sending, setSending] = useState(false);
   const [stopAsked, setStopAsked] = useState(false);
   const [block, setBlock] = useState<TalkBlock | null>(null);
+  const [started, setStarted] = useState(false);
   const idRef = useRef<string | null>(null);
   const busy = useRef(false);
   const prev = useRef<DraftNow | null>(null);
@@ -180,6 +185,7 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
         });
         if (!r.ok) return setBlock(blockOf(r));
         prev.current = now;
+        setStarted(true);
         setText("");
         setStopAsked(false);
         await read(id);
@@ -205,6 +211,17 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
     setConvId(null);
     setView(null);
     setBlock(null);
+  }, []);
+
+  const reset = useCallback(() => {
+    idRef.current = null;
+    prev.current = null;
+    setConvId(null);
+    setView(null);
+    setBlock(null);
+    setText("");
+    setStopAsked(false);
+    setStarted(false);
   }, []);
 
   const adopt = useCallback(async (ticketId: string): Promise<AdoptResult> => {
@@ -238,6 +255,8 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
     restart,
     adopt,
     rebase,
+    started,
+    reset,
   };
 }
 

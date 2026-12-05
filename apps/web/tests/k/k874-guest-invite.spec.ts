@@ -202,6 +202,13 @@ async function openMembers(page: Page, token: string, width = 1440, path = "/mem
   await loginAs(page, token);
   await page.goto(path);
   await expect(page.locator(SEC).getByRole("heading", { level: 1 })).toBeVisible();
+  // K-1404（R13）の後は、口の答えの前から見出し・タブ（数なし）を出す。見出しが出ただけでは読み終わっていないので、並びの棒が消えるまで待つ
+  await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
+}
+/** 既定の口の答え（メンバー 3・ゲスト 4）を両方読み終えた（タブに両方の数が出た）まで待つ。ゲストの数はゲストの口の答えの後に出る */
+async function countsShown(page: Page): Promise<void> {
+  await expect(tabs(page).getByRole("link", { name: "メンバー 3", exact: true })).toBeVisible();
+  await expect(tabs(page).getByRole("link", { name: "ゲスト 4", exact: true })).toBeVisible();
 }
 const tabs = (page: Page) => page.getByRole("navigation", { name: "メンバーとゲスト", exact: true });
 async function openGuests(page: Page, token: string, width = 1440): Promise<void> {
@@ -345,6 +352,7 @@ for (const [id, drive] of Object.entries(STATES)) {
         async (page) => {
           const mk = await mockGuests(page);
           await openMembers(page, owner.token, w);
+          await countsShown(page);
           await drive(page, mk);
           // グループの行のボタンを押すと頁が下へ送られる。y は頁の上からの位置で読むので、下絵と同じく頁の頭に戻してから比べる（K930 と同じ）
           await page.evaluate(() => window.scrollTo(0, 0));
@@ -363,6 +371,7 @@ test("K874-UI-002 開くと口を 1 回ずつ並べて読む（直列にしな�
 }) => {
   const mk = await mockGuests(page);
   await openMembers(page, owner.token);
+  await countsShown(page);
   expect(mk.reads).toEqual({ members: 1, guests: 1 });
   await expect(tabs(page).getByRole("link", { name: "メンバー 3", exact: true })).toHaveAttribute(
     "aria-current",

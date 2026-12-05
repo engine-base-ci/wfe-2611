@@ -19,23 +19,33 @@ export function useKinds() {
     retry: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    queryFn: async (): Promise<KindAnswer[]> => {
-      let r;
-      try {
-        r = await call("listTicketKinds", { screenId: SCREEN });
-      } catch {
-        throw Object.assign(new Error("network"), { result: null });
-      }
-      if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
-      return (r.data ?? []) as unknown as KindAnswer[];
-    },
+    queryFn: () => readList<KindAnswer>(() => call("listTicketKinds", { screenId: SCREEN })),
   });
 }
 
+/** 一覧を読む口を呼ぶ：断りは result に口の答え・網の切れは result null の KindsLoadError を投げる（種別・状態・節目の読む口で 1 か所） */
+export async function readList<T>(run: () => Promise<{ ok: true; data: unknown } | CallErr>): Promise<T[]> {
+  let r;
+  try {
+    r = await run();
+  } catch {
+    throw Object.assign(new Error("network"), { result: null });
+  }
+  if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
+  return (r.data ?? []) as unknown as T[];
+}
+
+const notFound = (e: CallErr): boolean => e.status === 404;
+
 export type WriteOutcome<T> = { ok: true; data: T } | { ok: false; err: CallErr | null };
 
-/** 書く口を呼び、通ったら種別を読み直す */
-function useWrite<A extends unknown[], T>(run: (...a: A) => Promise<{ ok: true; data: T } | CallErr>) {
+/** 書く口を呼び、通ったら key の一覧を読み直す（断られても rereadOn に当たれば読み直す：開いている間に替わった）。
+ *  答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つ（種別・状態・節目の書く口で 1 か所） */
+export function useWriteThen<A extends unknown[], T>(
+  key: readonly unknown[],
+  rereadOn: (err: CallErr) => boolean,
+  run: (...a: A) => Promise<{ ok: true; data: T } | CallErr>,
+) {
   const qc = useQueryClient();
   return useCallback(
     async (...a: A): Promise<WriteOutcome<T>> => {
@@ -46,26 +56,28 @@ function useWrite<A extends unknown[], T>(run: (...a: A) => Promise<{ ok: true; 
         return { ok: false, err: null };
       }
       if (!r.ok) {
-        if (r.status === 404) void qc.invalidateQueries({ queryKey: KINDS_KEY });
+        if (rereadOn(r)) await qc.invalidateQueries({ queryKey: key });
         return { ok: false, err: r };
       }
-      await qc.invalidateQueries({ queryKey: KINDS_KEY });
+      await qc.invalidateQueries({ queryKey: key });
       return { ok: true, data: r.data };
     },
-    // run は下の 3 つの決まった関数（呼ぶたびに作り直さない）
-    [qc],
+    // run は呼び手の決まった関数（呼ぶたびに作り直さない）・key は決まった鍵
+    [qc, key],
   );
 }
 
 export const useSaveKind = () =>
-  useWrite(async (id: string, body: KindPatch) =>
+  useWriteThen(KINDS_KEY, notFound, async (id: string, body: KindPatch) =>
     call("updateTicketKind", { params: { id }, body: body as Ops["updateTicketKind"]["body"], screenId: SCREEN }),
   );
 
 export const useCreateKind = () =>
-  useWrite(async (name: string, colorKey: ToneKey) =>
+  useWriteThen(KINDS_KEY, notFound, async (name: string, colorKey: ToneKey) =>
     call("createTicketKind", { body: { name, color_key: colorKey }, screenId: SCREEN }),
   );
 
 export const useDeleteKind = () =>
-  useWrite(async (id: string) => call("deleteTicketKind", { params: { id }, screenId: SCREEN }));
+  useWriteThen(KINDS_KEY, notFound, async (id: string) =>
+    call("deleteTicketKind", { params: { id }, screenId: SCREEN }),
+  );

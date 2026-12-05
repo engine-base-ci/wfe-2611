@@ -1,6 +1,6 @@
 "use client";
 // メンバーの 1 人 1 行（段 11）：段 9 の Person と同じ並び（丸いアイコン・名前とメール・役割・状態・操作）に、
-//   役割の ▾（押すと役割の一覧）・行の「⋯」（メンバーの操作）・招待中の行の「送り直す」「取り消す」を押せる形にした版。
+//   役割の選ぶ欄（v1.0.4 R12：共通の KSelect・自分の行は札と鍵の印と訳）・行の「⋯」（メンバーの操作）・招待中の行の「送り直す」「取り消す」を押せる形にした版。
 //   値は props で受け取って描くだけ（口は呼ばない）。メニューの開き方（menu）で、開いた形も描ける。
 //   招待中の行の「送り直す」「取り消す」は、関数を渡したときだけ押して動く（K-809・渡さない呼び方＝モックは今の見た目のまま）
 //   画面が口につながったあと（K-818）：押したときの関数（onRole・onMore）・名前のリンク（href）・止めている人（suspended）を任意の props で受ける。
@@ -8,7 +8,10 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Button, Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
+import { Lock } from "lucide-react";
+import { Badge, Button, Face, KSelect, Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
+import { personTone, roleTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import "@/features/F10/invite/invite.css";
 import "./members.css";
 
@@ -53,42 +56,35 @@ function RoleCell({
   onRole?: ((role: RoleName) => void) | undefined;
   busy?: boolean;
 }) {
-  const admin = r.role === "管理者";
-  const label = `${r.name}の役割を変える（いま ${r.role}）`;
+  // v1.0.4（R12・下絵 D2）：前は自分の行を「押せない ▾ のボタン」（aria-disabled）で描いていたため、globals.css の
+  //   [aria-disabled="true"]（薄さ 0.55）と .k-f10m-role[aria-disabled]（灰の字）が重なり、紺の札が灰に褪せて押せない選ぶ欄に見えた。
+  //   替えられない行は「役割の色の札 ＋ 鍵の印 ＋ 訳」、替えられる行は共通の選ぶ欄（KSelect・役割の色の札）にする
   if (r.self) {
     return (
-      <button
-        type="button"
-        className={admin ? "k-inv-role k-f10m-role k-f10m-admin" : "k-inv-role k-f10m-role"}
-        aria-label={label}
-        aria-disabled="true"
-        title="自分の役割は、自分では変えられません"
-      >
-        {`${r.role} ▾`}
-      </button>
+      <span className="k-f10m-role-fixed">
+        {/* 役割の Face は札（.k-chip）だけを返すので、選ぶ欄の行と同じ「顔」（.k-face・役割の色の段）で包む（K818-UI-006・K1428-UI-003） */}
+        <span className="k-face" data-f7-tone={roleTone(r.role)}>
+          <Face look={{ kind: "role", name: r.role }} />
+        </span>
+        <span className="k-f10m-role-why" title="自分の役割は、自分では変えられません（ほかの管理者が変えられます）">
+          <Lock size={12} aria-hidden="true" />
+          <span className="k-f10m-role-why-text">自分では変えられません</span>
+        </span>
+      </span>
     );
   }
   return (
-    <Menu defaultOpen={open}>
-      <MenuTrigger
-        className={admin ? "k-inv-role k-f10m-role k-f10m-admin" : "k-inv-role k-f10m-role"}
-        label={label}
-        disabled={busy}
-      >
-        {`${r.role} ▾`}
-      </MenuTrigger>
-      <MenuPopup align="start" className="k-f10m-menu">
-        <div className="k-f10m-menu-title">{`${r.name}の役割`}</div>
-        {ROLES.map((x) => (
-          <MenuItem key={x} {...(onRole ? { onSelect: () => onRole(x) } : {})}>
-            <span className="k-f10m-check" aria-hidden="true">
-              {x === r.role ? "✓" : ""}
-            </span>
-            {x}
-          </MenuItem>
-        ))}
-      </MenuPopup>
-    </Menu>
+    <KSelect
+      size="row"
+      labelHidden
+      label={`${r.name}の役割`}
+      name={`role-${r.id}`}
+      value={r.role}
+      defaultOpen={open}
+      disabled={busy}
+      options={ROLES.map((x) => ({ value: x, label: x, look: { kind: "role", name: x } }))}
+      onChange={(v) => (v && v !== r.role && onRole ? onRole(v as RoleName) : undefined)}
+    />
   );
 }
 
@@ -211,7 +207,13 @@ export function PersonRow({
   const more = onMore ? (a: MoreAction) => (a === "role" ? setRoleOpen((n) => n + 1) : onMore(a)) : undefined;
   return (
     <li className="k-inv-row k-f10m-row" data-invited={invited || undefined}>
-      <span className="k-inv-avatar" data-invited={invited || undefined} aria-hidden="true">
+      {/* 人の丸は人の色（tone.ts の personTone・v1.0.4・K-1434）。招待中は「？」のまま色を持たない */}
+      <span
+        className="k-inv-avatar"
+        data-invited={invited || undefined}
+        data-f7-tone={invited ? undefined : personTone(r.id)}
+        aria-hidden="true"
+      >
         {invited ? "？" : r.name.slice(0, 1)}
       </span>
       <span className="k-inv-who">

@@ -1,4 +1,4 @@
-// 段 10「チケットの設定」の口（K-704 種別・K-705 状態・K-706 項目のマスタ）の単体の試験が使う手助け（K-704 が持ち込む。K-705・K-706・K-717 も carry で運ぶ）。
+// 段 10「チケットの設定」の口（K-704 種別・K-705 状態・K-706 項目のマスタ・v1.0.4 K-1422〜K-1425 優先度のマスタ・K-1490〜K-1491 節目のマスタ）の単体の試験が使う手助け（K-704 が持ち込む。K-705・K-706・K-717・K-1422〜K-1425・K-1490・K-1491 も carry で運ぶ）。
 //   設計は 07_functional/段10-F9/土台-settings.md。口の登録は葉ごとの hooks のファイル（K-326）で、最初の要求のときに 1 回だけ読む（準備で読まない）。
 //   準備の行は DB に直に入れる（行の守りの外・admin）。口を叩く人は「edit の権限を持つ人（管理者の束）」「持たない人」「別の会社の人」。
 import { randomUUID } from "node:crypto";
@@ -9,7 +9,7 @@ import { ticketHooks } from "../../../src/hooks/tickets.js";
 export interface World {
   tenantId: string;
   rootScope: string;
-  /** 設定の edit を持つ人（管理者の束と同じ：ticket_kinds・ticket_stages・custom_fields の edit） */
+  /** 設定の edit を持つ人（管理者の束と同じ：ticket_kinds・ticket_stages・custom_fields・ticket_priorities・ticket_milestones の edit） */
   admin: Person;
   /** チケットの設定の edit を持たない人（チケットは書ける） */
   member: Person;
@@ -56,7 +56,13 @@ export async function startSettings(hookFiles: readonly string[]): Promise<Setti
   const world: Settings["world"] = async (label) => {
     const c = await f.company(`${label} ${Math.random().toString(36).slice(2, 7)}`, "EG");
     const admin = await f.person(c.tenantId, c.rootScope, { name: "管理者", ticketAbility: "edit" });
-    await grant(c, admin.id, ["ticket_kinds", "ticket_stages", "custom_fields"]);
+    await grant(c, admin.id, [
+      "ticket_kinds",
+      "ticket_stages",
+      "custom_fields",
+      "ticket_priorities",
+      "ticket_milestones",
+    ]); // ticket_priorities は v1.0.4 K-1422・ticket_milestones は K-1490（表が無い木では grant が飛ばす）
     const member = await f.person(c.tenantId, c.rootScope, { name: "メンバー", ticketAbility: "edit" });
     return { ...c, admin, member };
   };

@@ -90,7 +90,7 @@ test("K447-UI-001 入口：読む形の本文の右に「本文を直す」が�
   expect(s.calls).toHaveLength(0);
 });
 
-test("K447-UI-002 押す：本文が太線の枠・道具の帯つきの編集の形になり、上の帯に空の印・「やめる」「書き終える」。題の行のボタン（複製・版と差分）が引っ込み、本文に焦点。口 0 回", async ({
+test("K447-UI-002 押す：本文が太線の枠の編集の形（固定の道具の帯は出さない・K-1461 で替えた：道具は字を選ぶと浮く帯と「/」の小窓・K-1451・K-1452）になり、上の帯に空の印・「やめる」「書き終える」。題の行のボタン（複製・版と差分）が引っ込み、本文に焦点。口 0 回", async ({
   page,
 }) => {
   const s = bodyServer();
@@ -100,7 +100,7 @@ test("K447-UI-002 押す：本文が太線の枠・道具の帯つきの編集�
   await enterBtn(page).click();
   await expect(editor(page)).toBeFocused();
   await expect(frame(page)).toBeVisible();
-  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toHaveCount(0);
   await expect(statusOf(page)).toHaveText("");
   await expect(cancelBtn(page)).toBeVisible();
   await expect(finishBtn(page)).toBeVisible();
@@ -142,7 +142,7 @@ test("K447-UI-004 何も直さず書き終える：口 0 回・編集の形が�
   expect(await copyOf(page)).toBeNull();
 });
 
-test("K447-UI-005 道具で書いた木：太字とチェックの箱を足して書き終えると、doc に bold の印と taskList が木のまま入り、読む形で太字・チェックの箱（押せない）に出る", async ({
+test("K447-UI-005 道具で書いた木（K-1461 で替えた：チェックは「/」の小窓から）：太字とチェックの箱を足して書き終えると、doc に bold の印と taskList が木のまま入り、読む形で太字・チェックの箱（押せない）に出る", async ({
   page,
 }) => {
   const s = bodyServer();
@@ -154,11 +154,10 @@ test("K447-UI-005 道具で書いた木：太字とチェックの箱を足し�
   await page.keyboard.type("太い字");
   await page.keyboard.press("ControlOrMeta+b");
   await page.keyboard.press("Enter");
-  await page
-    .getByRole("toolbar", { name: "本文の道具", exact: true })
-    .getByRole("button", { name: "並び", exact: true })
-    .click();
-  await page.getByRole("menuitemcheckbox", { name: "チェック", exact: true }).click();
+  await page.keyboard.type("/");
+  const slash = page.getByRole("listbox", { name: "部品を入れる", exact: true });
+  await slash.getByRole("option", { name: /チェック/ }).click();
+  await expect(slash).toHaveCount(0);
   await page.keyboard.type("控えを残す");
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
@@ -638,7 +637,7 @@ const PAIRS: FidelityPair[] = [
     app: ".k-f4d-editor",
     props: ["border-top-color", "border-top-left-radius", "background-color"],
   },
-  { name: "bar", role: "bar", canvas: ".k-f4d-bar", app: ".k-f4d-bar", props: ["height", "background-color"] },
+  // 固定の道具の帯（.k-f4d-bar）は K-1451 で無くなった（K-1461 で対を外した）
 ];
 void [OTHER_DOC, BASE_DOC, BAND_TITLE, LOST_TITLE];
 const NOTICE_PAIRS: FidelityPair[] = [

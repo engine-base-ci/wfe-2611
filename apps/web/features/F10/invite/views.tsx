@@ -21,10 +21,13 @@ import {
   MenuPopup,
   MenuTrigger,
   NoticeBox,
+  SkelBar,
   type KOption,
 } from "@/components/k";
 import "@/components/k/me-sub.css";
 import { routeOf } from "@/components/k/route-of";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import { GuestGroupField, type GuestGroupOption } from "./guest-group-views";
 import "./invite.css";
@@ -36,16 +39,19 @@ import "./invite.css";
 const inert = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
 
 // ---------------------------------------------------------------- ワークスペースの管理の頭と第 2 ナビ
-/** ワークスペースの管理の頭（キャンバス WsPeople の上の帯：会社の印・名前・あなたの役割） */
-export function WsHead({ name, initial }: { name: string; initial: string }) {
+/** ワークスペースの管理の頭（キャンバス WsPeople の上の帯：会社の印・名前・あなたの役割）。
+ *  会社名がまだ分からない読み込み中は名前の所を棒。known＝false（役がまだ分からない）は「あなたは管理者」を付けない（K-1404・R13） */
+export function WsHead({ name, initial, known = true }: { name: string; initial: string; known?: boolean }) {
   return (
     <div className="k-inv-ws">
       <span className="k-inv-ws-mark" aria-hidden="true">
         {initial}
       </span>
       <div className="k-inv-ws-main">
-        <p className="k-inv-ws-name">{name}</p>
-        <p className="k-inv-sub">ワークスペースの管理 ・ あなたは管理者（権限のある人だけに出る）</p>
+        <p className="k-inv-ws-name">{name || <SkelBar w="short" />}</p>
+        <p className="k-inv-sub">
+          {known ? "ワークスペースの管理 ・ あなたは管理者（権限のある人だけに出る）" : "ワークスペースの管理"}
+        </p>
       </div>
     </div>
   );
@@ -193,7 +199,12 @@ export function Person({
   const invited = Boolean(r.invitedLeft);
   return (
     <li className="k-inv-row" data-guest={(guest && !invited) || undefined}>
-      <span className="k-inv-avatar" data-invited={invited || undefined} aria-hidden="true">
+      <span
+        className="k-inv-avatar"
+        data-invited={invited || undefined}
+        data-f7-tone={invited ? undefined : personTone(r.id)}
+        aria-hidden="true"
+      >
         {invited ? "？" : r.name.slice(0, 1)}
       </span>
       <span className="k-inv-who">

@@ -435,10 +435,7 @@ button.k-ws-switch {
 .k-search[data-disabled] input {
   opacity: 1;
 }
-.k-search label:focus-within {
-  outline: 2px solid var(--k-primary);
-  outline-offset: 1px;
-}
+/* 頭の探す欄：焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
 .k-bell {
   position: relative;
   border-radius: var(--k-r-full);
@@ -490,6 +487,11 @@ button.k-ws-switch {
   background: var(--k-d-lavender);
   color: var(--k-card);
   font-size: var(--k-text-body-sm);
+}
+/* 人の色（K-1438・D-128.189）：人の id から personTone の段で塗る。外枠の自分の丸（id があるときだけ）。一覧の担当者の丸は features/F4/ticket-list/list-avatar-tone.css */
+.k-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
 }
 .k-menu {
   min-width: 220px;
