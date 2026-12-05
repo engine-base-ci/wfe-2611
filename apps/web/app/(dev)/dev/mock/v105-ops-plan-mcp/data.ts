@@ -1,0 +1,123 @@
+// v1.0.5 T9 の下絵の値（運営：プランごとに Claude から使える Kaname の道具のできる・できないを変える）。
+//   値は仮。道具の並びは scope-v105.md の T7（作る・更新・記録・渡す・全体・1 本・実行）。既定は全プランで全部できる（answer=f2c71ff2f154）
+import type { FeedItem } from "@/features/F12/ops/ops-parts";
+
+export type ToolKey = "create" | "update" | "record" | "handoff" | "overview" | "inspect" | "run";
+export type PlanKey = "free" | "team" | "business";
+
+export interface McpTool {
+  key: ToolKey;
+  name: string;
+  /** 読む＝中身を変えない・書く＝チケットや記録が変わる */
+  kind: "読む" | "書く";
+  desc: string;
+}
+export const TOOLS: readonly McpTool[] = [
+  { key: "create", name: "チケットを作る", kind: "書く", desc: "新しいチケットを作る" },
+  { key: "update", name: "チケットを更新する", kind: "書く", desc: "題・状態・担当・期日・本文を変える" },
+  { key: "record", name: "記録を書く", kind: "書く", desc: "ログ・操作した物をチケットに残す" },
+  { key: "handoff", name: "渡す", kind: "書く", desc: "担当を替えて、渡した相手に知らせる" },
+  { key: "overview", name: "全体を見る", kind: "読む", desc: "チケットの一覧・絞り込み・数" },
+  { key: "inspect", name: "1 本を確かめる", kind: "読む", desc: "1 本の中身・記録・つながり" },
+  { key: "run", name: "実行（Claude が仕事をする）", kind: "書く", desc: "Claude が道具を使って仕事をし、結果と記録を書く" },
+];
+
+export interface McpPlan {
+  key: PlanKey;
+  name: string;
+  /** そのプランのワークスペースの数 */
+  places: number;
+  /** そのうち Claude につないでいる数 */
+  connected: number;
+}
+export const PLANS: readonly McpPlan[] = [
+  { key: "free", name: "無料", places: 21, connected: 4 },
+  { key: "team", name: "チーム", places: 19, connected: 7 },
+  { key: "business", name: "ビジネス", places: 8, connected: 5 },
+];
+export const PLANS_NONE: readonly McpPlan[] = PLANS.map((p) => ({ ...p, connected: 0 }));
+
+/** 1 つのマス（プラン × 道具）。on＝できる。was があれば保存前の値（変えている途中） */
+export interface McpCell {
+  on: boolean;
+  was?: boolean;
+}
+export type McpGrid = Record<PlanKey, Record<ToolKey, McpCell>>;
+
+const all = (on: boolean): Record<ToolKey, McpCell> =>
+  Object.fromEntries(TOOLS.map((t) => [t.key, { on }])) as Record<ToolKey, McpCell>;
+
+/** 既定：全プランで全部できる */
+export const GRID_DEFAULT: McpGrid = { free: all(true), team: all(true), business: all(true) };
+
+/** 変えている途中：無料の「渡す」「実行」とチームの「実行」を外した */
+export const GRID_DIRTY: McpGrid = {
+  free: { ...all(true), handoff: { on: false, was: true }, run: { on: false, was: true } },
+  team: { ...all(true), run: { on: false, was: true } },
+  business: all(true),
+};
+
+/** 変えた直後：チームの「実行」を 1 つだけ押した（その場で「できない」に替わり、帯が出る） */
+export const GRID_TOGGLED: McpGrid = {
+  free: all(true),
+  team: { ...all(true), run: { on: false, was: true } },
+  business: all(true),
+};
+
+/** 保存した後：上の 3 つが「できない」になった */
+export const GRID_SAVED: McpGrid = {
+  free: { ...all(true), handoff: { on: false }, run: { on: false } },
+  team: { ...all(true), run: { on: false } },
+  business: all(true),
+};
+
+export interface McpChange {
+  plan: string;
+  tool: string;
+  from: string;
+  to: string;
+}
+export const CHANGES: readonly McpChange[] = [
+  { plan: "無料", tool: "渡す", from: "できる", to: "できない" },
+  { plan: "無料", tool: "実行（Claude が仕事をする）", from: "できる", to: "できない" },
+  { plan: "チーム", tool: "実行（Claude が仕事をする）", from: "できる", to: "できない" },
+];
+
+/** 閉じる道具をこの 30 日に使った会社（影響の表） */
+export interface McpImpactRow {
+  ws: string;
+  plan: string;
+  tools: string;
+  uses: string;
+}
+export const IMPACT_ROWS: readonly McpImpactRow[] = [
+  { ws: "ミナト企画", plan: "チーム", tools: "実行", uses: "61 回" },
+  { ws: "ENGINE BASE", plan: "チーム", tools: "実行", uses: "44 回" },
+  { ws: "北村デザイン", plan: "チーム", tools: "実行", uses: "19 回" },
+  { ws: "そら工房", plan: "無料", tools: "渡す・実行", uses: "12 回" },
+];
+export const IMPACT_REST = "ほか 4 か所（すべて見る）";
+export const IMPACT_STATS = [
+  { label: "閉じる道具を使っている会社", value: "8 か所", sub: "この 30 日に使った（無料 3・チーム 5）" },
+  { label: "その会社の人", value: "23 人", sub: "Claude につないでいる人" },
+  { label: "この 30 日に使った回数", value: "158 回", sub: "閉じる道具だけ" },
+] as const;
+
+/** 会社の管理者への知らせ（鈴）の文 */
+export const NOTICE_TEXT =
+  "12/06 から、いまのプラン（チーム）では Claude から「実行」が使えなくなりました。ほかの道具（チケットを作る・更新・記録・渡す・全体を見る・1 本を確かめる）はこれまでどおり使えます。プランを変えると使えます。";
+
+export const REASON_TEXT = "実行は Claude の使う量が大きいため、ビジネスだけに分ける（値段を決めるまでの仮）";
+
+/** プランの記録（値段の記録と同じ並び。Claude から使う の行が混ざる） */
+export const LOG_ITEMS: readonly FeedItem[] = [
+  {
+    at: "12/06 10:12",
+    who: "高本",
+    text: "が Claude から使える物を変えた",
+    detail: "無料：渡す・実行 できる → できない ／ チーム：実行 できる → できない ・ 理由：" + REASON_TEXT,
+  },
+  { at: "12/05 18:00", who: "（Kaname）", text: "が Claude から使える物を足した", detail: "7 つの道具・全プランでできる（既定）" },
+  { at: "11/04 16:40", who: "佐野", text: "が チーム v2 の案を直して、決める人に回した", detail: "値段 ¥20,000 → ¥18,000 ・ 人数 10 → 12 人" },
+  { at: "04/01 10:00", who: "高本", text: "が 無料・チーム・ビジネス v1 を決めた" },
+];
