@@ -275,6 +275,18 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
   //     role・aria-label が付かず、帯が名前『選んだ字の道具』の toolbar にならない（範囲の回 47477324012）
   //   - onKeyDown は Object.create(native の事件) で作った偽の事件で呼ぶので、key・defaultPrevented を読むと Illegal invocation で落ち、
   //     ← → Home End・Esc が効かない（葉の CI 47486547608 の K1451-UI-007・017 の trace の pageerror）
+  // 帯の大きさが替わったら置き直す：部品は取引の中（帯の中身を描き直す前）に置き場を測るので、表に入って最後に『表』が足されると
+  //   測った後で帯が広がり、画面の端での押し戻し（shift）が効かずに右へはみ出す（幅 768 で 46px。描き直しと測りのどちらが先かで揺れる・k568 UI-018 の範囲の回 #182）。
+  //   中の小さな画面（.k-f4d-pop）は position: absolute なので帯の大きさを変えず、開いても置き直さない
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!editor || !el) return;
+    const sized = new ResizeObserver(() => {
+      if (!editor.isDestroyed && el.isConnected) tellBubble(editor.view, "updatePosition");
+    });
+    sized.observe(el);
+    return () => sized.disconnect();
+  }, [editor, tellBubble]);
   useLayoutEffect(() => {
     const el = menuRef.current;
     if (!editor || !el) return;
