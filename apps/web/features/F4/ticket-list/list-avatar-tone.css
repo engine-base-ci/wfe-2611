@@ -1,0 +1,6 @@
+/* 人の色（K-1438・D-128.189）：一覧の担当者の丸を人の id から personTone の段で塗る。
+   ticket-list.css は 800 行を越えているので、同じ一覧の下のこの小さい CSS に置く（外枠の shell.css には置かない） */
+.k-list-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
+}
