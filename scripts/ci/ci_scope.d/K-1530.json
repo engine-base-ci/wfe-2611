@@ -1,0 +1,12 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/specs.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/tools/specs.test.ts"
+   ]
+  }
+ ]
+}
