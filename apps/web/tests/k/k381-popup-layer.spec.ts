@@ -69,10 +69,15 @@ const topmostInside = (item: Locator) =>
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return hit !== null && e.contains(hit);
   });
-/** 箱を入れる置き場（Positioner）の z-index と、正本のトークンの値 */
+/** 箱を入れる置き場（Positioner）の z-index と、正本のトークンの値。
+ *  置き場は項目の上の [role="presentation"] のうち置き場のクラスを持つ物（v1.0.4 の KSelect〔K-1435・K-1441〕は Popup も role=presentation を持つので、
+ *  いちばん近い物は Popup になる）。どれも置き場のクラスを持たなければ、いちばん近い物を返して赤にする */
 const layerOf = (item: Locator) =>
   item.first().evaluate((e) => {
-    const pos = e.closest('[role="presentation"]') as HTMLElement | null;
+    const all: HTMLElement[] = [];
+    for (let at = e.closest('[role="presentation"]'); at; at = at.parentElement?.closest('[role="presentation"]') ?? null)
+      all.push(at as HTMLElement);
+    const pos = all.find((x) => x.classList.contains("k-popup-layer")) ?? all[0] ?? null;
     return {
       cls: pos?.className ?? "",
       z: pos ? getComputedStyle(pos).zIndex : "",
@@ -105,6 +110,11 @@ test('K381-SRC-001 apps/web の Base UI の置き場（Menu・Select の Positio
       // 段 5 の文書の編集の道具の帯と表の「…」（K-587・2026-11-27）も同じ置き場の決まりで Menu の Positioner を持つ
       "apps/web/features/F4/doc/editor/bar-menu.tsx",
       "apps/web/features/F4/doc/editor/table-menu.tsx",
+      // v1.0.4：本文の行の頭の「/」の小窓（K-1452）も Popover の Positioner を同じ置き場の決まりで持つ。
+      //   className は "k-popup-layer k-slash-layer"。重なりは editor.css の .k-f4d-editor .k-slash-layer で notion-float（20）に戻す
+      "apps/web/features/F4/doc/editor/slash-menu.tsx",
+      // v1.0.4：行の左の「⋮⋮」のメニュー（K-1453）も Menu の Positioner を同じ置き場の決まり（className="k-popup-layer"）で持つ
+      "apps/web/features/F4/doc/editor/block-handle.tsx",
     ].sort(),
   );
   expect(bad, bad.join("\n")).toEqual([]);
