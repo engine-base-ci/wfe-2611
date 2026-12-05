@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1408-fold-search.spec.ts": "画面の中で名前を絞る 5 つのファイル（features/F4/create-ticket/notify-picker.tsx・features/F6/thread/mention.ts・features/F8/handover/views.tsx・features/F10/members/use-group-add.ts・components/ai/mention-pick.ts）と components/ai/composer.tsx（mentionCandidates を呼ぶ）と選ぶ欄 components/k/kselect.tsx が lib/fold-for-search の matchesSearch を使い、自前のそろえを持たないかを字で確かめる・K-1408"
+ }
+}
