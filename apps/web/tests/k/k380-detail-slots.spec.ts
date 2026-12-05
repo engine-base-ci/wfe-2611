@@ -60,9 +60,10 @@ async function openWith(page: Page, b: Band, width = 1440, ticket: Record<string
   return { m, errors };
 }
 
-const meta = (page: Page) => page.locator("article.k-detail-card .k-detail-meta");
-const part = (page: Page, name: string) => meta(page).locator(`[data-part="${name}"]`);
-const bands = (page: Page) => page.locator("article.k-detail-card .k-detail-bands");
+// K-1454（v1.0.4・R15）：頭の行と白いカードは無くなり、段・開始日・期限は題名の下の属性の並び（.k-prop-row[data-prop]）へ
+const top = (page: Page) => page.locator("article.k-nticket .k-ntop");
+const prop = (page: Page, key: string) => page.locator(`section.k-props .k-prop-row[data-prop="${key}"]`);
+const bands = (page: Page) => page.locator("article.k-nticket .k-detail-bands");
 const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
 const rect = (loc: Locator) =>
   loc.first().evaluate((e) => {
@@ -106,7 +107,7 @@ test("K380-SL-001 題名の下の帯の順は 1 か所（detail-slots.ts の BAN
   expect(bandYieldTo("approve", set("handover", "hold"))).toBeNull();
 });
 
-test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・EstimateSlot・usePrefetchDetail の 9 つ、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出す（export { … } from でもよい）。ファイルの中に定義が在れば、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
+test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・EstimateSlot・usePrefetchDetail・TalkSection・usePrefetchTalk の 11（後の 2 つは K-1454 の窓のやり取りの区画と先読み）、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出す（export { … } from でもよい）。ファイルの中に定義が在れば、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
   const f6 = src(F6_SLOTS);
   const f8 = src(F8_SLOTS);
   expect(exportsOf(f6)).toEqual(
@@ -118,8 +119,10 @@ test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailS
       "PanelTabsSlot",
       "SectionSlot",
       "StageSlot",
+      "TalkSection", // K-1454：窓の本文の下のやり取りの区画（K-1454.md 実施事項「F6」の detail-slots.tsx）
       "TitleSlot",
       "usePrefetchDetail",
+      "usePrefetchTalk", // K-1454：窓を開くとき詳細と同時にやり取りを先読みする（thread/prefetch の usePrefetchThread）
     ].sort(),
   );
   expect(exportsOf(f8)).toEqual(["AssigneeSlot", "DetailScope", "HandoverBandSlot", "QueueRowSlot"].sort());
@@ -138,7 +141,7 @@ test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailS
   }
 });
 
-test("K380-SL-003 差し込み口は前からのファイルに入っている：ticket-detail.tsx の DetailBody に先読みの F6.usePrefetchDetail、ticket-detail.tsx に F6.DetailScope・F8.DetailScope・F6.StageSlot・F6.TitleSlot・F8.HandoverBandSlot・F6.HoldBandSlot・F6.SectionSlot、detail-panel.tsx に F6.PanelTabsSlot・F6.EstimateSlot・F6.ActualTimeSlot・F8.AssigneeSlot、queue-table.tsx に F8.QueueRowSlot、detail-head.tsx の頭の行は段の札の差し込み口 stageSlot を受ける", () => {
+test("K380-SL-003 差し込み口は前からのファイルに入っている：ticket-detail.tsx の DetailBody に先読みの F6.usePrefetchDetail、ticket-detail.tsx に F6.DetailScope・F8.DetailScope・F6.StageSlot・F6.TitleSlot・F8.HandoverBandSlot・F6.HoldBandSlot・F6.SectionSlot、detail-panel.tsx に F6.PanelTabsSlot・detail-props.tsx に F6.EstimateSlot・F6.ActualTimeSlot・F8.AssigneeSlot（K-1454）、queue-table.tsx に F8.QueueRowSlot、detail-head.tsx の頭の行は段の札の差し込み口 stageSlot を受ける", () => {
   const want: [string, string[]][] = [
     [
       `${F4}/ticket-detail.tsx`,
@@ -146,7 +149,9 @@ test("K380-SL-003 差し込み口は前からのファイルに入っている�
     ],
     // 本文の場所と区画は K-571 が detail-body.tsx に切り出した（ticket-detail.tsx が DetailBodyArea で呼ぶ）
     [`${F4}/detail-body.tsx`, ["F6.SectionSlot"]],
-    [`${F4}/detail-panel.tsx`, ["F6.PanelTabsSlot", "F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]],
+    // K-1454：右のパネルはタブだけ。予定・実績・担当者は属性の並び（detail-props.tsx）
+    [`${F4}/detail-panel.tsx`, ["F6.PanelTabsSlot"]],
+    [`${F4}/detail-props.tsx`, ["F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]],
     ["features/F5/approve-complete/queue-table.tsx", ["F8.QueueRowSlot"]],
   ];
   const bad: string[] = [];
@@ -212,25 +217,21 @@ test("K380-CV-001 キャンバスの詳細の形の絵 7 枚と作り手 k257.py
 
 // ---- 実ブラウザ：差し込み口を入れても詳細と承認待ちは今のまま ----
 
-test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パネルのタブ・属性・区画が今のまま（段の札「作業中」・タブ 属性／やり取り／高本のAI・担当者「高本」・予定と実績は空・区画 3 つ）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
+test("K380-UI-001 幅 1440・作業中（帯なし）：上の行・題名・属性の並び・パネルのタブが K-1454 の形（属性の状態「作業中」・開始日・タブ やり取り／高本のAI・担当者「高本」・予定は空・実績時間の行は無い〔値があるときだけ出す・K-1454.md 置き場所を移す表・K1454-UI-002〕）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
   page,
 }) => {
   const { errors } = await openWith(page, { stage: "doing" }, 1440, {}, "作業中");
-  await expect(part(page, "stage")).toHaveText("作業中");
-  await expect(part(page, "start")).toContainText("開始日 10/30");
+  await expect(prop(page, "stage")).toContainText("作業中");
+  await expect(prop(page, "start")).toContainText("10/30");
   const tabs = panel(page).getByRole("navigation", { name: "パネルのタブ" });
-  await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
-  // やり取りが押せるかは見ない（K-392 で押せる形になった。押せることは K226-UI-008 が見る）
-  const field = (k: string) =>
-    panel(page)
-      .locator(".k-detail-field")
-      .filter({ has: page.locator(`dt:text-is("${k}")`) });
-  await expect(field("担当者").locator("dd .k-detail-who")).toContainText("高本");
-  await expect(field("予定時間").locator("dd")).toHaveText("");
-  await expect(field("実績時間").locator("dd")).toHaveText("");
+  await expect(tabs.getByRole("button")).toHaveText(["やり取り", "高本のAI"]);
+  await expect(prop(page, "assignee").locator(".k-prop-value")).toContainText("高本");
+  await expect(prop(page, "estimate").locator(".k-prop-value")).toHaveText("");
+  // K-1454：実績時間の行は値を渡したときだけ出す（K-1454.md 置き場所を移す表「実績時間は今と同じく値を渡したときだけ行を出す」・K1454-UI-002「実績時間の行は出ない」）
+  await expect(prop(page, "actual")).toHaveCount(0);
   // 本文は 1 枚の読む形（K-571・K-577）：区画（section.k-section）の並びではなく、本文の字がそのまま出る
-  await expect(page.locator("article.k-detail-card .k-detail-doc")).toContainText("月末の請求を出す");
-  await expect(page.locator("article.k-detail-card .k-detail-doc > section.k-section")).toHaveCount(0);
+  await expect(page.locator("article.k-nticket .k-detail-doc")).toContainText("月末の請求を出す");
+  await expect(page.locator("article.k-nticket .k-detail-doc > section.k-section")).toHaveCount(0);
   await expect(bands(page)).toHaveCount(1);
   expect(await bands(page).evaluate((e) => e.childElementCount)).toBe(0);
   await expect(bands(page)).not.toHaveAttribute("data-shown", /.*/);
@@ -271,56 +272,54 @@ test("K380-UI-004 承認待ちの一覧（幅 1440）：行は今のまま（3 �
     await expect(rowOf(page, t).getByRole("button", { name: "差し戻す", exact: true })).toBeVisible();
 });
 
-test("K380-UI-005 幅 375：頭の行は 2 行まで。1 行目に種別・番号・作成、2 行目に開始日・期限・段の札が横に並び（上の端がそろう）、2 行目は左に寄る。横溢れ 0", async ({
+test("K380-UI-005 幅 375：題名の上の行は 1 行目に番号・作成（上の端がそろう）、操作はその下。属性の行は名前が左・値が右の 1 行（名前と値の上の端がそろう）。横溢れ 0（K-1454）", async ({
   page,
 }) => {
   await openWith(page, { stage: "doing" }, 375, {}, "作業中");
-  const side = meta(page).locator(".k-detail-meta-side");
-  expect(await side.evaluate((e) => getComputedStyle(e).display)).toBe("flex");
-  expect(await side.evaluate((e) => getComputedStyle(e).flexWrap)).toBe("wrap");
-  const [kind, start, due, stage] = await Promise.all(
-    ["kind", "start", "due", "stage"].map((n) => rect(part(page, n))),
+  const [num, made, acts] = await Promise.all(
+    [".k-ntop-number", ".k-ntop-dim", ".k-ntop-acts"].map((c) => rect(top(page).locator(c))),
   );
-  expect(Math.abs(start!.top - due!.top), "開始日と期限の上の端").toBeLessThanOrEqual(2);
-  expect(Math.abs(due!.top - stage!.top), "期限と段の札の上の端").toBeLessThanOrEqual(4);
-  expect(start!.top, "2 行目は 1 行目の下").toBeGreaterThanOrEqual(kind!.bottom - 1);
-  expect(Math.abs(start!.left - kind!.left), "2 行目は左に寄る").toBeLessThanOrEqual(1);
+  expect(Math.abs(num!.top - made!.top), "番号と作成の上の端").toBeLessThanOrEqual(4);
+  expect(acts!.top, "操作は番号の下").toBeGreaterThanOrEqual(num!.bottom - 1);
+  for (const k of ["stage", "start", "due"]) {
+    const [n, v] = await Promise.all([
+      rect(prop(page, k).locator(".k-prop-name")),
+      rect(prop(page, k).locator(".k-prop-value")),
+    ]);
+    expect(v!.left, `${k}：値は名前の右`).toBeGreaterThan(n!.left);
+    expect(Math.abs(n!.top + n!.bottom - v!.top - v!.bottom) / 2, `${k}：名前と値の縦の真ん中`).toBeLessThanOrEqual(6);
+  }
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K380-UI-006 幅 375 で長い字（段の札「承認待ち」・期限「（12 日過ぎ）」）でも 2 行目の 3 つは横に並ぶ。幅 320 は折り返してよいが横溢れ 0 で、頭の行の右は頭の行の箱の中", async ({
+test("K380-UI-006 幅 375 で長い字（状態「承認待ち」・期限「12 日過ぎ」）でも、属性の値は行の中に収まる。幅 320 も横溢れ 0 で、値の右の端は属性の並びの箱の中（K-1454）", async ({
   page,
 }) => {
   const b: Band = { stage: "awaiting_approval", approval: pending() };
   await openWith(page, b, 375, { due_on: jst(-12) }, "承認待ち");
-  await expect(part(page, "due")).toContainText("（12 日過ぎ）");
-  const [start, due, stage] = await Promise.all(["start", "due", "stage"].map((n) => rect(part(page, n))));
-  expect(Math.abs(start!.top - due!.top)).toBeLessThanOrEqual(2);
-  expect(Math.abs(due!.top - stage!.top)).toBeLessThanOrEqual(4);
+  await expect(prop(page, "due")).toContainText("12 日過ぎ");
   expect(await overflowX(page)).toBe(0);
   await page.setViewportSize({ width: 320, height: 1000 });
-  await expect(part(page, "stage")).toBeVisible();
+  await expect(prop(page, "stage")).toBeVisible();
   expect(await overflowX(page)).toBe(0);
-  const box = await rect(meta(page));
-  const side = await rect(meta(page).locator(".k-detail-meta-side"));
-  expect(side.right).toBeLessThanOrEqual(box.right + 1);
+  const box = await rect(page.locator("section.k-props"));
+  for (const k of ["stage", "due", "start"]) {
+    const v = await rect(prop(page, k).locator(".k-prop-value"));
+    expect(v.right, k).toBeLessThanOrEqual(box.right + 1);
+  }
 });
 
-test("K380-UI-007 幅 768・1440：頭の行は今のまま（開始日・期限・段の札は 1 行で右に寄る＝段の札の右の端が頭の行の中身の右の端）", async ({
+test("K380-UI-007 幅 768・1440：属性の値の左の端が全部の行でそろう（名前の幅は決まった幅・K-1454）", async ({
   page,
 }) => {
   await openWith(page, { stage: "doing" }, 1440, {}, "作業中");
   for (const w of [1440, 768]) {
     await page.setViewportSize({ width: w, height: 1000 });
-    await expect(part(page, "stage")).toBeVisible();
-    const m = meta(page);
-    const inner = await m.evaluate((e) => {
-      const r = e.getBoundingClientRect();
-      return r.right - Number.parseFloat(getComputedStyle(e).paddingRight);
-    });
-    const [start, stage] = await Promise.all(["start", "stage"].map((n) => rect(part(page, n))));
-    expect(Math.abs(stage!.right - inner), `幅 ${w}：段の札が右に寄らない`).toBeLessThanOrEqual(1);
-    expect(Math.abs(start!.top - stage!.top), `幅 ${w}：1 行でない`).toBeLessThanOrEqual(4);
+    await expect(prop(page, "stage")).toBeVisible();
+    const lefts = await page
+      .locator("section.k-props .k-prop-row:not([data-full]) .k-prop-value")
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `幅 ${w}：値の左の端 ${lefts.join(",")}`).toBe(1);
     expect(await overflowX(page)).toBe(0);
   }
 });

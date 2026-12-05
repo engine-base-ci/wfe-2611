@@ -2,7 +2,7 @@
   "data_links": [
     {
       "paths": ["apps/web/features/F4/due/", "apps/web/app/(dev)/dev/mock/f4/"],
-      "tests": ["apps/web/tests/k/k444-due.spec.ts"]
+      "tests": ["apps/web/tests/k/k1443-create-dates.spec.ts", "apps/web/tests/k/k446-duplicate.spec.ts"]
     }
   ],
   "reads_ok": {
