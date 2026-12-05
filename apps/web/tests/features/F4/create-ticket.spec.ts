@@ -5,6 +5,7 @@ import { controlsOf, expect, missingRows, row } from "../../_lib/row";
 import { bodyBox, fillDue, pickDate } from "../../k/create-mock";
 import { expectArrived } from "../../_lib/arrive";
 import {
+  MEMBERS,
   ROWS,
   R,
   WS_A,
