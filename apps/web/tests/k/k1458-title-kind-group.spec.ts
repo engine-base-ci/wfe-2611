@@ -12,7 +12,6 @@ import {
   KIND_REQ,
   MS_11,
   MS_12,
-  SCOPE,
   SCOPE_KR,
   TITLE,
   err,
@@ -415,7 +414,7 @@ test("K1458-UI-022 Shift+Enter：改行は入らず（br 0・innerText に改行
   await expect.poll(() => m.patches).toEqual([{ title: "印の題名" }]);
 });
 
-test("K1458-UI-023 書式つきの貼り付け（text/html と text/plain）：欄に要素は入らず字だけ「太字の題名」。Enter で { title: \"太字の題名\" } を 1 回", async ({
+test('K1458-UI-023 書式つきの貼り付け（text/html と text/plain）：欄に要素は入らず字だけ「太字の題名」。Enter で { title: "太字の題名" } を 1 回', async ({
   page,
 }) => {
   const m = await mockNotion(page);
