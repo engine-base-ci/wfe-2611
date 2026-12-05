@@ -84,7 +84,7 @@ function mcpApp(): Promise<Any> {
     route.registerMcp(app, {
       tools: gate.buildRegistry([conv.tools]),
       implemented: gate.implementedBy(h.f.hooks, repo),
-      planAllows: async (_tenantId: string, group: string) => !plan.closed.has(group),
+      planAllows: async (_principal: unknown, group: string) => !plan.closed.has(group),
       audit: gate.recordAudit(h.f.pool),
       verifyToken: async (t: string) => principals.get(t) ?? null,
       loadCard: async () => null,
@@ -226,7 +226,7 @@ describe("K-1535 道具の一覧と形", () => {
       delete_conversation: "deleteConversation",
     };
     for (const n of NAMES) {
-      expect(byName[n]!["group"], n).toBe("conversations");
+      expect(byName[n]!["group"], n).toBe("conversation");
       expect(byName[n]!["card"] ?? null, n).toBeNull();
       expect(byName[n]!["operationIds"], n).toEqual([ops[n]]);
       expect(byName[n]!["readOnly"], n).toBe(n.startsWith("list_") || n.startsWith("get_"));
@@ -569,7 +569,7 @@ describe("K-1535 入口の守りが道具でも同じに効く", () => {
     const w = await h.world("k1535-027");
     const c = await h.conversation(w, w.me, { title: "閉じた時の題名" });
     const before = await shot(w);
-    plan.closed.add("conversations");
+    plan.closed.add("conversation");
     try {
       for (const [n, args] of [
         ["list_conversations", {}],
@@ -584,7 +584,7 @@ describe("K-1535 入口の守りが道具でも同じに効く", () => {
       }
       expect((await listed(w.me)).map((t) => t.name)).toEqual(expect.arrayContaining([...NAMES]));
     } finally {
-      plan.closed.delete("conversations");
+      plan.closed.delete("conversation");
     }
     expect(await shot(w)).toEqual(before);
   });
