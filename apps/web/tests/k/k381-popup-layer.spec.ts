@@ -75,7 +75,11 @@ const topmostInside = (item: Locator) =>
 const layerOf = (item: Locator) =>
   item.first().evaluate((e) => {
     const all: HTMLElement[] = [];
-    for (let at = e.closest('[role="presentation"]'); at; at = at.parentElement?.closest('[role="presentation"]') ?? null)
+    for (
+      let at = e.closest('[role="presentation"]');
+      at;
+      at = at.parentElement?.closest('[role="presentation"]') ?? null
+    )
       all.push(at as HTMLElement);
     const pos = all.find((x) => x.classList.contains("k-popup-layer")) ?? all[0] ?? null;
     return {
