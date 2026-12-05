@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1390-wait.test.ts": "受け持ちの検査（K1390-WA-001）が受け持ちの spec 17 本を arrive-shape.ts と wait-class.ts で readFileSync して字として読む。@kaname/web の中（apps/web）・K-1390"
+ }
+}
