@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/bridge/src/renderer/index.html"], "tests": ["apps/web/tests/k/k1315-choice-bridge.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1315-choice-bridge.spec.ts": "Bridge の窓の HTML（apps/bridge/src/renderer/index.html）を読み、素の HTML を file: で開いて印と字のずれを測る・scripts/ci/choice_direct_gate.py を子プロセスで流す（K-1315）"
+ }
+}
