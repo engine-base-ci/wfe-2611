@@ -84,7 +84,7 @@ export function InlineTitle({
         aria-label="題名"
         data-placeholder={placeholder}
         data-empty={value ? undefined : ""}
-        data-editing={editing || undefined}
+        data-editing={editing ? "" : undefined}
       >
         {value}
         {editing ? <span className="k-ncaret" aria-hidden="true" /> : null}
