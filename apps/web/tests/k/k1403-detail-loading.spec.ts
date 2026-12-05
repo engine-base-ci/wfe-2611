@@ -47,7 +47,9 @@ test("K1403-UI-001 詳細の口を待つ間：外枠（左のメニュー）は�
 });
 
 for (const w of [375, 768, 1440] as const) {
-  test(`K1403-UI-002 幅 ${w}：棒は画面の中に収まり横溢れ 0（scrollWidth - clientWidth・375 は右のパネルの棒が詳細と同じく本文の下）`, async ({ page }) => {
+  test(`K1403-UI-002 幅 ${w}：棒は画面の中に収まり横溢れ 0（scrollWidth - clientWidth・375 は右のパネルの棒が詳細と同じく本文の下）`, async ({
+    page,
+  }) => {
     await mockDetail(page);
     await holdDetail(page);
     await goto(page, w);
