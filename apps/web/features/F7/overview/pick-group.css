@@ -1,0 +1,48 @@
+/* 概要のグループを選ぶ札（pick-group.tsx）。値はトークンだけ。ホバーの面は札の中に角を丸めて出す */
+.k-pick-group {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--k-s-sm);
+}
+.k-pick-group-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-height: var(--k-c-button-primary-lg-height);
+  padding: 0 var(--k-s-md) 0 var(--k-s-sm);
+  border: var(--k-c-button-outlined-border);
+  border-radius: var(--k-r-field);
+  background: var(--k-card);
+  color: var(--k-on-surface);
+  text-decoration: none;
+}
+.k-pick-group-item:hover,
+.k-pick-group-item[data-hover] {
+  background: var(--k-surface-variant);
+}
+.k-pick-group-name {
+  font-weight: var(--k-fw-label-md);
+}
+.k-pick-group-count {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-label-md);
+}
+/* 札の並びの下に「＋ グループを作る」（作れる役だけ）。札と縦に並べ、真ん中にそろえる */
+.k-pick-group-acts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--k-s-md);
+}
+.k-pick-group-create {
+  gap: var(--k-s-xs);
+  text-decoration: none;
+}
+/* 空の箱は本文の幅いっぱい（一覧の本文は横並びの箱なので、伸ばさないと字の幅で止まる） */
+.k-pick-group-body > .k-state {
+  flex: 1 1 auto;
+}
