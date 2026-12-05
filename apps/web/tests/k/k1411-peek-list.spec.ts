@@ -392,16 +392,29 @@ test("K1411-UI-025 Control を押しながら題名を押す：窓は開かず�
   page,
   context,
 }) => {
-  // 別のタブは page.route の外：口の差し替えを context に置き、別のタブもログインしたまま /tickets/<id> に留まらせる
-  //   （頁にだけ置くと別のタブはセッションの口が答えず /login?next=… へ移り、URL を見る時が移る前か後かで揺れる・範囲の回 #182）
+  // 別のタブは page.route の外：口の差し替えを context に置く（頁にだけ置くと別のタブは /login?next=… へ移る・範囲の回 #182）。
+  //   見るのは「ブラウザが別のタブで /tickets/<id> を開く」ことだけで、別のタブの中身（詳細の頁）は見ない。
+  //   別のタブで本物の詳細の頁を立ち上げると、文書 200 の後に load が来ないことがある（範囲の回 5 回目 wfe 47501254287・K1412-UI-003 と同じ形）。
+  //   別のタブの文書（/tickets/<id> の頁の移り）だけを小さな HTML で答え、ほかの要求は差し替えずに通す
   await mockList(context);
+  await context.route(
+    (u) => u.pathname === `/tickets/${idOf(1)}`,
+    (route, req) =>
+      req.isNavigationRequest() && req.resourceType() === "document"
+        ? route.fulfill({
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: "<!doctype html><title>別のタブ</title>",
+          })
+        : route.fallback(),
+  );
   await open(page, ALL);
   const before = page.url();
   const opened = context.waitForEvent("page");
   await rowLink(page, 1).click({ modifiers: ["Control"] });
   const tab = await opened;
   await expect.poll(() => tab.url()).toContain(`/tickets/${idOf(1)}`);
-  // 読み込みの途中で閉じない（読み込み中のタブを閉じると、同じ描き手の次の別のタブの立ち上がりが届かないことがある・K1412-UI-003）
+  // 読み込みの途中で閉じない（K1412-UI-003）。文書は小さな HTML なのですぐ load になる
   await tab.waitForLoadState();
   await tab.close();
   await expectClosed(page);
