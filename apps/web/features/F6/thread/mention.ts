@@ -1,6 +1,7 @@
 // @ で人を呼ぶ字の扱い（K-393・純粋な関数）。書く欄と、K-394 の直す欄が使う。
 //   候補はそのチケットを見られる人（読む口の meta.people）だけ。自分は出さない（⑮7）。
-//   名前は NFKC と大小をそろえて比べる（全角の「＠」・半角カナでも同じに扱う・表記ゆらぎ）
+//   名前は探す字のそろえの部品 matchesSearch で比べる（全角の「＠」・半角カナ・大小・空白・ハイフンの種類でも同じに扱う・表記ゆらぎ・K-1408）
+import { matchesSearch } from "@/lib/fold-for-search";
 import type { PersonRow } from "./to-items";
 
 const AT = /[@＠]/;
@@ -9,9 +10,6 @@ const SPACE = /\s/;
 const AFTER = /[\s、。，．！？!?]/;
 /** 引用の頭に出す行の数 */
 const QUOTE_LINES = 2;
-
-/** 名前の比べ方：全角半角・大小をそろえ、前後の空白を除く */
-export const fold = (s: string): string => s.normalize("NFKC").toLowerCase().trim();
 
 /** 書く欄で呼ぶときの名前（呼ばれ方が無ければ正式な名前） */
 export const callNameOf = (p: Pick<PersonRow, "call_name" | "display_name">): string => p.call_name ?? p.display_name;
@@ -36,10 +34,7 @@ export function mentionQuery(text: string, caret: number): MentionQuery | null {
 
 /** 自分を除き、呼ばれ方か正式な名前に q を含む人（q が空なら全員）。並びは people の順 */
 export function filterPeople(people: readonly PersonRow[], q: string, me: string | null): PersonRow[] {
-  const f = fold(q);
-  return people.filter(
-    (p) => p.member_id !== me && (!f || fold(p.display_name).includes(f) || fold(p.call_name ?? "").includes(f)),
-  );
+  return people.filter((p) => p.member_id !== me && matchesSearch([p.display_name, p.call_name ?? ""], q));
 }
 
 export interface Inserted {

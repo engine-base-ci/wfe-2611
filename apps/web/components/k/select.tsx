@@ -1,8 +1,8 @@
 "use client";
-// 選ぶ（K-24・Base UI Select）。キーボード（↑↓・Enter・文字で飛ぶ）と読み上げは Base UI に任せる
-import { Field } from "@base-ui/react/field";
-import { Select as S } from "@base-ui/react/select";
-import type { ReactNode } from "react";
+// 選ぶ（K-24 の前の名前のまま・K-1441）。中は共通の選ぶ欄 KSelect（K-1435・字だけの顔 plain）を 1 つ描く（D-128.191・要望 R3）。
+//   呼び手（約 30 ファイル）は変えない：props の名前は前のまま。キーボードと読み上げ・見た目は KSelect に任せる
+import { useState, type ReactNode } from "react";
+import { KSelect, type KOption } from "./kselect";
 
 export interface SelectOption {
   value: string;
@@ -23,6 +23,13 @@ export interface SelectProps {
   disabled?: boolean;
 }
 
+const toKOption = (o: SelectOption): KOption => ({
+  value: o.value,
+  label: o.label,
+  look: { kind: "plain", name: o.label },
+  ...(o.disabled !== undefined ? { disabled: o.disabled } : {}),
+});
+
 export function Select({
   label,
   name,
@@ -36,44 +43,27 @@ export function Select({
   required,
   disabled,
 }: SelectProps) {
-  const labelOf = (v: string | null) => options.find((o) => o.value === v)?.label ?? placeholder;
+  // value を渡されたら呼び手が値を持つ。渡されなければ defaultValue を内に持つ
+  const [inner, setInner] = useState<string | null>(defaultValue ?? null);
+  const controlled = value !== undefined;
+  const current = controlled ? value : inner;
+  const change = (v: string | null) => {
+    if (!controlled) setInner(v);
+    onValueChange?.(v);
+  };
   return (
-    <Field.Root className="k-field" name={name} invalid={Boolean(error)} disabled={disabled}>
-      <Field.Label className="k-label">{label}</Field.Label>
-      <S.Root
-        name={name}
-        {...(value !== undefined ? { value } : {})}
-        {...(defaultValue !== undefined ? { defaultValue } : {})}
-        onValueChange={(v) => onValueChange?.(v as string | null)}
-        required={required}
-        disabled={disabled}
-      >
-        <S.Trigger className="k-select-trigger">
-          <S.Value>{(v: string | null) => labelOf(v)}</S.Value>
-          <S.Icon aria-hidden="true">▾</S.Icon>
-        </S.Trigger>
-        <S.Portal>
-          <S.Positioner className="k-popup-layer" sideOffset={4} alignItemWithTrigger={false}>
-            <S.Popup className="k-select-popup k-select-field">
-              {options.map((o) => (
-                <S.Item key={o.value} value={o.value} disabled={o.disabled} className="k-select-item">
-                  {/* 選んだ印は字に入れない（選択肢の字・読み上げの名前に「✓」を混ぜない）。印は .k-select-check::before が描く */}
-                  <S.ItemIndicator className="k-select-check" keepMounted={false} aria-hidden="true">
-                    <span />
-                  </S.ItemIndicator>
-                  <S.ItemText>{o.label}</S.ItemText>
-                </S.Item>
-              ))}
-            </S.Popup>
-          </S.Positioner>
-        </S.Portal>
-      </S.Root>
-      {description ? <Field.Description className="k-desc">{description}</Field.Description> : null}
-      {error ? (
-        <Field.Error className="k-err" match>
-          {error}
-        </Field.Error>
-      ) : null}
-    </Field.Root>
+    <KSelect
+      label={label}
+      name={name}
+      options={options.map(toKOption)}
+      value={current}
+      onChange={change}
+      placeholder={placeholder}
+      size="field"
+      {...(description !== undefined ? { description } : {})}
+      {...(error !== undefined ? { error } : {})}
+      {...(required !== undefined ? { required } : {})}
+      {...(disabled !== undefined ? { disabled } : {})}
+    />
   );
 }

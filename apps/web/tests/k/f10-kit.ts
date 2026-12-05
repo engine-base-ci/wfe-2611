@@ -349,7 +349,7 @@ export const F10_PAIRS: FidelityPair[] = [
   pair("group-name", ".k-inv-group-name", TEXT),
   pair("row", ".k-f10m-row", ["height", "texts"]),
   pair("name", ".k-inv-name", TEXT),
-  pair("role", ".k-f10m-role, .k-inv-role-cell .k-badge", CTRL),
+  pair("role", ".k-inv-role-cell .k-kselect-trigger, .k-f10m-role-fixed, .k-inv-role-cell .k-badge", CTRL), // v1.0.4 K-1428：役割は選ぶ欄か札
   pair("last", ".k-f10m-last", TEXT),
   pair("more", ".k-f10m-more", CTRL),
   pair("band", ".k-band", [...BOX, "texts"]),

@@ -18,6 +18,7 @@ import {
   loaded,
   mockCreate,
   openCreate,
+  openDraft,
   overflowX,
   settledDetail,
   type CatalogRow,
@@ -64,11 +65,14 @@ const queryBox = (page: Page) => dlg(page).getByRole("textbox", { name: "チケ�
 const cand = (page: Page, number: string) => dlg(page).getByRole("button", { name: new RegExp(number) });
 type Sent = { links?: { kind: string; other_ticket_id: string }[] } & Record<string, unknown>;
 const lastCreate = (m: CreateMock): Sent => m.creates[m.creates.length - 1] as Sent;
+/** 「下書きのまま閉じる」で残した中身の links（K-1470：書いている間は残さず、閉じるときだけ 1 回残す） */
 const draftLinks = (m: CreateMock): { kind: string; id: string; number: string }[] =>
   (m.draftSaves.at(-1) as { body?: { links?: { kind: string; id: string; number: string }[] } } | undefined)?.body
     ?.links ?? [];
+const closeKeep = (page: Page) => page.getByRole("button", { name: "下書きのまま閉じる", exact: true });
+const D580 = "0193c5a0-0000-7000-8000-00000000d580";
 const draftOf = (links: unknown): CreateMock["drafts"][number] => ({
-  draft_id: "0193c5a0-0000-7000-8000-00000000d580",
+  draft_id: D580,
   saved_at: "2026-11-16T01:42:00Z",
   body: { title: "下書きの題名", links, notify_member_ids: [] },
 });
@@ -82,7 +86,10 @@ const asDraft = (c: CatalogRow, kind: "related" | "derived_from") => ({
 
 async function open(page: Page, o: Partial<CreateMock> = {}, width = 1440): Promise<CreateMock> {
   const m = await mockCreate(page, { catalog: CATALOG, ...o });
-  await openCreate(page, width);
+  // 下書きを渡したら下書きから開く（K-1470：続きは /tickets?new=1&draft=<id> で開いたときだけ）
+  const first = o.drafts?.[0]?.draft_id;
+  if (first) await openDraft(page, first, width);
+  else await openCreate(page, width);
   await loaded(page);
   await expect(bodyBox(page)).toBeVisible();
   return m;
@@ -100,7 +107,7 @@ async function pick(page: Page, q: string, c: CatalogRow, kind: "related" | "der
 }
 const items = (page: Page) => chosen(page).getByRole("listitem");
 
-test("K580-UI-001 入口：本文の下・項目の表の上に「＋ つながりを足す」（ヒント「関連・派生元のチケットを足します」）が押せる形で出る。まだ足していないときは足した一覧は出ない", async ({
+test("K580-UI-001 入口：本文の下（項目の表は K-1460 で本文の上の属性の並びに替えた）に「＋ つながりを足す」（ヒント「関連・派生元のチケットを足します」）が押せる形で出る。まだ足していないときは足した一覧は出ない", async ({
   page,
 }) => {
   await open(page);
@@ -110,8 +117,8 @@ test("K580-UI-001 入口：本文の下・項目の表の上に「＋ つなが�
   await expect(btn).not.toHaveAttribute("aria-disabled", "true");
   await expect(btn).toContainText("関連・派生元のチケットを足します");
   const y = async (l: ReturnType<Page["locator"]>) => (await l.first().boundingBox())!.y;
+  expect(await y(page.getByRole("region", { name: "属性", exact: true }))).toBeLessThan(await y(bodyBox(page)));
   expect(await y(bodyBox(page))).toBeLessThan(await y(btn));
-  expect(await y(btn)).toBeLessThan(await y(page.getByRole("group", { name: "項目", exact: true })));
   await expect(chosen(page)).toHaveCount(0);
 });
 
@@ -159,7 +166,7 @@ test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（vi
   await expect.poll(() => m.listCalls.length).toBe(after);
 });
 
-test("K580-UI-004 足す（関連）：候補を選んで「足す」を押すと小窓が閉じ、作る面に「関連・EG-097・題名」の行と「外す」が出る。作る口もつながりの口も呼ばれず、下書きに links（種類・id・番号）が残る", async ({
+test("K580-UI-004 足す（関連）：候補を選んで「足す」を押すと小窓が閉じ、作る面に「関連・EG-097・題名」の行と「外す」が出る。作る口もつながりの口も呼ばれず、「下書きのまま閉じる」で残す下書きに links（種類・id・番号）が入る（K-1470 で替えた：書いている間は残さない）", async ({
   page,
 }) => {
   const m = await open(page);
@@ -170,6 +177,9 @@ test("K580-UI-004 足す（関連）：候補を選んで「足す」を押す�
   await expect(items(page).first()).toContainText("セイコー様 保守契約の見積");
   await expect(unlink(page, "EG-097")).toBeVisible();
   expect(m.creates).toHaveLength(0);
+  expect(m.draftSaves, "書いている間は残さない").toEqual([]);
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
   await expect.poll(() => draftLinks(m).map((x) => [x.kind, x.id, x.number])).toEqual([["related", A.id, "EG-097"]]);
 });
 
@@ -210,7 +220,7 @@ test("K580-UI-006 選べない候補：足した相手は同じ種類では「�
   await expect(items(page)).toHaveCount(2);
 });
 
-test("K580-UI-007 外す：「外す」で行が消え、下書きからも消え、その相手はまた選べる。口は呼ばれない", async ({
+test("K580-UI-007 外す：「外す」で行が消え、その相手はまた選べる。口は呼ばれない（下書きにも残さない・K-1470）。閉じて残す下書きにも外した相手は入らない", async ({
   page,
 }) => {
   const m = await open(page);
@@ -220,12 +230,17 @@ test("K580-UI-007 外す：「外す」で行が消え、下書きからも消�
   await unlink(page, "EG-097").click();
   await expect(items(page)).toHaveCount(1);
   await expect(items(page).first()).toContainText("EG-110");
-  await expect.poll(() => draftLinks(m).map((x) => x.number)).toEqual(["EG-110"]);
+  expect(m.draftSaves).toEqual([]);
   await addBtn(page).click();
   await queryBox(page).fill("保守契約");
   await expect(cand(page, "EG-097")).not.toHaveAttribute("aria-disabled", "true");
   expect(m.creates).toHaveLength(0);
   await expect.poll(() => m.listCalls.length).toBe(before + 1);
+  await page.keyboard.press("Escape");
+  await expect(dlg(page)).toHaveCount(0);
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
+  await expect.poll(() => draftLinks(m).map((x) => x.number)).toEqual(["EG-110"]);
 });
 
 test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, other_ticket_id }] だけで届く（派生元 → 関連の順）。足していなければ links の鍵が無い（体の鍵は前のまま）", async ({
@@ -276,14 +291,15 @@ test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細の�
   await expect.poll(() => m.creates).toHaveLength(1);
 });
 
-test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行が戻る（作ると links が届く）。links の無い古い下書き・形の違う行は捨てて、題名などは戻る", async ({
+test("K580-UI-010 下書き：足して「下書きのまま閉じる」で残し、下書きから開き直すと行が戻る（作ると links が届く・K-1470 で替えた）。links の無い古い下書き・形の違う行は捨てて、題名などは戻る", async ({
   page,
 }) => {
   const m = await open(page);
   await pick(page, "保守契約", A, "derived_from");
-  await expect.poll(() => draftLinks(m).length).toBe(1);
-  await page.evaluate(() => window.localStorage.removeItem("kaname.ticket-draft"));
-  await page.reload();
+  await closeKeep(page).click();
+  await expectArrived(page, /\/tickets$/);
+  await expect.poll(() => draftLinks(m)).toHaveLength(1);
+  await openDraft(page, String(m.draftSaves.at(-1)?.["draft_id"]));
   await loaded(page);
   await expect(items(page)).toHaveCount(1);
   await expect(items(page).first()).toContainText("派生元");
@@ -302,14 +318,14 @@ test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行�
       ]),
     ],
   });
-  await openCreate(p2);
+  await openDraft(p2, D580);
   await loaded(p2);
   await expect(p2.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きの題名");
   await expect(chosen(p2).getByRole("listitem")).toHaveCount(1);
   await expect(chosen(p2)).toContainText("KR-031");
   const p3 = await page.context().newPage();
   await mockCreate(p3, { catalog: CATALOG, drafts: [draftOf("x")] });
-  await openCreate(p3);
+  await openDraft(p3, D580);
   await loaded(p3);
   await expect(p3.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("下書きの題名");
   await expect(chosen(p3)).toHaveCount(0);
@@ -461,7 +477,8 @@ test("K580-UI-019 幅 375・768・1440 のはみ出し 0：長い題名の相手
   const drafts = [draftOf([asDraft(LONG, "related"), asDraft(A, "derived_from")])];
   await mockCreate(page, { catalog: CATALOG, drafts });
   for (const w of WIDTHS) {
-    await openCreate(page, w);
+    // 下書きを渡したら下書きから開く（K-1470：続きは /tickets?new=1&draft=<id> で開いたときだけ・上の open と同じ）
+    await openDraft(page, D580, w);
     await loaded(page);
     await expect(items(page)).toHaveCount(2);
     const o = await overflowX(page);
