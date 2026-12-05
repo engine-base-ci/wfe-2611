@@ -2,6 +2,7 @@
 // 一覧（全部）とグループの一覧の、検索条件の箱と表の上の道具（K-252・キャンバス List・D-145.9）。K-478 で絞りを口の欄につないだ。
 //   K-1446（D-128.195）：検索条件は一覧・カレンダー・ガントで同じ帯（filter-band.tsx・filter-bar.tsx）。状態は色の札・種別・優先度・担当者は複数・自分だけ。
 //     欄の名前は features/F7/saved/filter-params.ts（全部 AND）。言葉は帯の中で打ちながら絞る（URL に載せない）。
+//     言葉の欄は部品 useLiveQuery（K-1398・K-1400）：100 字まで・打ち終わってから LIVE_QUERY_WAIT_MS（300ms）で 1 回だけ・変換中は呼ばない・空と Enter はすぐ・前後の空白を落とす（filter-bar.tsx）。
 //   一覧だけ、帯の頭の行（検索条件・かんたん／詳しく・検索条件を保存・畳む）と親子の札を帯の差し込み口（head・groups）に入れる（answer=64c4dc682019 の案 A）。
 //   詳しく：条件を組む（features/F7/saved/condition-builder.tsx）。当てると帯の欄（COND_KEYS）を全部替える。畳む はまだなので押せない（aria-disabled・グレー）。
 //   検索条件を保存：K-479 の SaveViewButton を帯の頭と、条件を組むの足（saveAction）の 2 か所に置く（グループの一覧 ?scope= でだけ押せる）。
@@ -113,6 +114,7 @@ function SearchHead({ advanced, onAdvanced, q }: { advanced: boolean; onAdvanced
   );
 }
 
+/** 検索条件の箱。query は欄の初めの字（下絵が打った字を見せる・本番の一覧は言葉を URL に載せないので渡さない） */
 export function ListSearch({
   onQuery,
   query = "",

@@ -2,7 +2,7 @@
 // 検索条件の帯（v1.0.4・K-1446・D-128.195・要望 R8）。一覧・カレンダー・ガントの 3 つの見え方で同じ帯を使う（同じ条件で探せる）。
 //   状態の札は状態の色（components/k/tone.ts の stageTone）。押した札は淡い面に濃い字。「すべて」「完了以外」は色なし
 //   種別・優先度・担当者は複数選べる選ぶ欄（components/k の KSelect・色の札と人の丸）。担当者は名前で探せ、右に「自分だけ」
-//   節目は 1 つ（節目の列がまだ無い間は選ぶ物が無く押せない形・D-151.10）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
+//   節目は 1 つ（節目のマスタの並び・先頭の「すべて」で外す・K-1495・D-128.212。マスタが 0 件か読めない間は押せない形）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
 //   言葉の欄は打ちながら絞る（useLiveQuery・K-1398・K-1400）。値を受けて描くだけで、口は呼ばない（URL と口は容れ物 filter-band.tsx）
 //   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
 import type { ReactNode } from "react";
@@ -44,6 +44,8 @@ export interface FilterChoices {
   peopleFailed?: boolean;
   kindsFailed?: boolean;
   milestones: readonly { id: string; name: string; due: string }[];
+  /** 節目のマスタの読めた答えが無い（読む前と失敗・K-1495） */
+  milestonesFailed?: boolean;
 }
 /** 開いた形で描く欄（下絵） */
 export type FilterOpen = "kind" | "priority" | "milestone" | "assignee" | "delegated" | null;
@@ -66,6 +68,8 @@ export const MISSING_KIND = "（見つからない種別）";
 export const MISSING_PERSON = "（見つからない人）";
 /** 名前を読めず選んだ物を出せないときの欄の字 */
 const CHOSEN = "指定あり";
+/** 節目の「すべて」（選ぶと欄を外す・K-1495） */
+export const MILESTONE_ALL = "__all";
 const missing = (chosen: readonly string[], known: readonly { id: string }[], name: string): KOption[] =>
   chosen
     .filter((id) => !known.some((k) => k.id === id))
@@ -118,7 +122,16 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
       ...(p.dir ? { dir: p.dir } : {}),
     },
   }));
-  const noMilestones = choices.milestones.length === 0;
+  const milestonesFailed = choices.milestonesFailed ?? false;
+  const noMilestones = milestonesFailed || choices.milestones.length === 0;
+  const milestones: KOption[] = [
+    { value: MILESTONE_ALL, label: STAGE_ALL, look: { kind: "plain", name: STAGE_ALL } },
+    ...choices.milestones.map((m): KOption => ({
+      value: m.id,
+      label: m.name,
+      look: { kind: "milestone", name: m.name, due: m.due },
+    })),
+  ];
   return (
     <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where}>
       {head}
@@ -173,16 +186,12 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
           size="bar"
           label="節目"
           name="milestone"
-          placeholder={STAGE_ALL}
-          value={value.milestone}
+          placeholder={milestonesFailed && value.milestone !== null ? CHOSEN : STAGE_ALL}
+          value={milestonesFailed ? null : (value.milestone ?? MILESTONE_ALL)}
           defaultOpen={open === "milestone"}
           disabled={noMilestones}
-          options={choices.milestones.map((m) => ({
-            value: m.id,
-            label: m.name,
-            look: { kind: "milestone", name: m.name, due: m.due },
-          }))}
-          onChange={(milestone) => set({ milestone })}
+          options={milestonesFailed ? [] : milestones}
+          onChange={(m) => set({ milestone: m === null || m === MILESTONE_ALL ? null : m })}
         />
         <div className="k-filter-assignee">
           <KSelect

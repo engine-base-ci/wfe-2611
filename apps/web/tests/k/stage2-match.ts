@@ -85,7 +85,8 @@ export interface MatchOptions {
   pairs?: FidelityPair[];
   /** 比べない「役・値」（例："primary:opacity"）。訳は呼ぶ側の試験の名前と注に書く */
   skip?: readonly string[];
-  /** 本番の側の入力欄の値を読む前にそろえる（モックの値と同じにする）・フォーカスを外す */
+  /** 本番の側の入力欄の値を読む前にそろえる（モックの値と同じにする）・フォーカスを外す。
+   *  モックの側も同じに外す（小窓は開くと最初の欄に焦点を置き、焦点のある欄は項目名が濃い・D-128.193。片方だけ外すと焦点の在り処が食い違う・K-1440） */
   blur?: boolean;
   /** モックの置き場（既定 /dev/mock/f1・段 3 の画面の葉は /dev/mock/f2・K-335 が足した） */
   base?: string;
@@ -114,6 +115,7 @@ export async function matchMock(
   await expect(mock.locator(`[data-mock="${id}"] :is(h1, h2, h3, aside):visible`).first()).toBeVisible();
   await opts.mockReady?.(mock);
   await mock.evaluate(() => document.fonts.ready);
+  if (opts.blur) await mock.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await mock.mouse.move(0, 0);
   await settle(mock);
   const mockVals = await readVals(mock, pairs, "canvas");

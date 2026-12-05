@@ -5,15 +5,19 @@
 //   マスタに無くなった優先度の key は、マスタを読み終えたとき URL から外す（読めなかったときは外さない）。
 //   選ぶ物に無い種別・人の id は外さない（口は 0 件で返す・帯は「見つからない」の顔）。名前を読めないときは押せない形と「指定あり」（URL の id は口へ送る）
 //   useUrlExtra：URL の問い合わせから組を読み（形の外は cleanBand で落とす・落としたら URL も置き換える）、替えるときは history.replaceState
+//   節目（K-1495・D-128.212）：useMilestoneBand が節目のマスタ（useTicketMilestones・K-1493・鍵 MILESTONES_KEY＝作る面・詳細と同じ鍵で口を増やさない）を読み、
+//   FilterBar の choices.milestones・milestonesFailed と value.milestone・onChange の節目に渡す。選んだ id は URL の milestone_id（1 つ）。
+//   マスタを読めたとき、マスタに無い id は URL から外す（読めないときは外さず口へそのまま送る）
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Tone } from "@/components/k/tone";
 import { withParams, without } from "@/features/F7/saved/filter-params";
 import { KINDS_KEY, MEMBERS_KEY, useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
+import { useTicketMilestones } from "@/features/F9/settings/use-milestones";
 import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
 import { me } from "@/lib/auth/ext";
-import { cleanBand, keepKnown, listOf, withList } from "./band-params";
+import { MILESTONE_KEY, cleanBand, keepKnown, keepMilestone, listOf, withList } from "./band-params";
 import {
   FilterBar,
   STAGE_ALL,
@@ -25,7 +29,6 @@ import {
 import type { ListExtra } from "./use-ticket-list";
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
-const NO_MILESTONES: FilterChoices["milestones"] = [];
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 const split = (v: string | undefined): string[] => (v ?? "").split(",").filter((s) => s !== "");
@@ -116,6 +119,47 @@ function usePriorityChoices(extra: ListExtra, onExtra: (next: ListExtra) => void
   return { master, failed: q.isError, chosen: known };
 }
 
+export interface MilestoneChoice {
+  id: string;
+  name: string;
+  /** 期日の「MM/DD」 */
+  due: string;
+}
+
+export interface MilestoneBand {
+  /** FilterChoices の節目の所 */
+  choices: { milestones: MilestoneChoice[]; milestonesFailed: boolean };
+  /** FilterValue.milestone */
+  value: string | null;
+  /** 選んだ節目（null＝すべて）を URL に置く */
+  onChange: (id: string | null) => void;
+}
+
+const mmdd = (ymd: string): string => `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
+
+/** 節目のマスタ（作る面・詳細と同じ鍵）・URL の milestone_id・マスタに無くなった id を URL から外す（K-1495） */
+export function useMilestoneBand(extra: ListExtra, onExtra: (next: ListExtra) => void): MilestoneBand {
+  const q = useTicketMilestones("tickets");
+  const rows = q.data;
+  const state = q.isSuccess ? "ok" : q.isError ? "error" : "loading";
+  const value = extra[MILESTONE_KEY] ?? null;
+  const kept = keepMilestone(value, rows ?? [], state);
+  // マスタを読み終えて、選んだ id がマスタに無ければ URL から外す（優先度の無い key を外す所と同じ時点）
+  useEffect(() => {
+    if (value !== null && kept === null) onExtra(without(extra, [MILESTONE_KEY]));
+  }, [value, kept, extra, onExtra]);
+  return {
+    choices: {
+      // 答えの並び（position・id の順）のまま
+      milestones: (rows ?? []).map((m) => ({ id: m.id, name: m.name, due: mmdd(m.due_on) })),
+      // 読めた答えが無い（読む前と失敗の両方）
+      milestonesFailed: !q.isSuccess,
+    },
+    value,
+    onChange: (id) => onExtra(withParams(extra, { [MILESTONE_KEY]: id })),
+  };
+}
+
 export interface FilterBandProps {
   where: "一覧" | "カレンダー" | "ガント";
   extra: ListExtra;
@@ -139,11 +183,12 @@ export function FilterBand({ where, extra, onExtra, query = "", onQuery, head, g
   const who = useQuery({ queryKey: ["me"], queryFn: me, enabled: live, ...ONCE, retryOnMount: false });
   const stage = useStagePick(extra, set, live);
   const prio = usePriorityChoices(extra, set, live);
+  const ms = useMilestoneBand(extra, set);
   const value: FilterValue = {
     stage: stageOf(extra, stage.stages),
     kinds: listOf(extra, "kind_ids", "kind_id"),
     priorities: prio.chosen,
-    milestone: null,
+    milestone: ms.value,
     assignees: listOf(extra, "assignee_ids", "assignee_id"),
     delegated: extra["delegated"] ?? null,
     q,
@@ -157,7 +202,8 @@ export function FilterBand({ where, extra, onExtra, query = "", onQuery, head, g
     prioritiesFailed: prio.failed,
     peopleFailed: live && qc.getQueryData(MEMBERS_KEY) === undefined,
     kindsFailed: live && qc.getQueryData(KINDS_KEY) === undefined,
-    milestones: NO_MILESTONES,
+    milestones: ms.choices.milestones,
+    milestonesFailed: ms.choices.milestonesFailed,
   };
   const onChange = (next: FilterValue) => {
     if (next.q !== value.q) {
@@ -173,6 +219,7 @@ export function FilterBand({ where, extra, onExtra, query = "", onQuery, head, g
     if (!sameList(next.priorities, value.priorities))
       return set(withParams(extra, { priority: next.priorities.join(",") || null }));
     if (next.delegated !== value.delegated) return set(withParams(extra, { delegated: next.delegated }));
+    if (next.milestone !== value.milestone) return ms.onChange(next.milestone);
   };
   return <FilterBar where={where} value={value} choices={choices} onChange={onChange} head={head} groups={groups} />;
 }

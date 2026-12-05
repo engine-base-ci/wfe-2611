@@ -12,6 +12,7 @@ import { filtersOf, lookNow, paramsOfSearch } from "./open-view";
 import { Seg, SwitchRow } from "./parts";
 import { summaryOf, type NamedItem } from "./summary";
 import { useListNames, useStageNames } from "./use-list-names";
+import { useTicketMilestones } from "@/features/F9/settings/use-milestones";
 import { useSavedViewWrites, useSavedViews, useUrlSearch } from "./use-saved-views";
 
 /** 名前の上限（K-475 の入口と同じ） */
@@ -223,6 +224,8 @@ function SaveFlow({
   const names = useListNames() as { people?: unknown; kinds?: unknown };
   const stageNames = useStageNames(true) as { stages?: unknown };
   const priorityNames = useTicketPriorities("tickets") as { data?: unknown };
+  // 節目のマスタ（帯と同じ鍵 MILESTONES_KEY＝口を増やさない・K-1495）。読めていなければ要約は「節目：指定あり」
+  const milestoneRows = useTicketMilestones("tickets").data;
   const { createView } = useSavedViewWrites();
   const [name, setName] = useState("");
   const [share, setShare] = useState<"self" | "group">("self");
@@ -249,8 +252,9 @@ function SaveFlow({
         columns: snap.columns,
         density: snap.density,
         priorities: keyed(priorityNames.data),
+        ...(milestoneRows ? { milestones: milestoneRows } : {}),
       }),
-    [snap, q, names.people, names.kinds, stages, priorityNames.data],
+    [snap, q, names.people, names.kinds, stages, priorityNames.data, milestoneRows],
   );
   const submit = async () => {
     if (sending.current) return;

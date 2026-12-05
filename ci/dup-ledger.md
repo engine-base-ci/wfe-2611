@@ -11,8 +11,8 @@
 
 - apps/web/features/F4/doc/editor/bar/use-block-button.ts, apps/web/features/F4/doc/editor/bar/use-color-highlight.ts, apps/web/features/F4/doc/editor/bar/use-heading.ts, apps/web/features/F4/doc/editor/bar/use-link-popover.ts, apps/web/features/F4/doc/editor/bar/use-list.ts, apps/web/features/F4/doc/editor/bar/use-mark-button.ts, apps/web/features/F4/doc/editor/bar/use-text-align.ts, apps/web/features/F4/doc/editor/bar/use-undo-redo.ts — わざと分ける：第三者のコード（Tiptap・MIT）の使用許諾の頭書き。使用許諾がファイルごとに置くよう求めている
 - apps/web/features/F8/handover/band-offer.tsx, apps/web/features/F8/handover/band-recipient.tsx — わざと分ける：同じなのは共通の部品 DeclineFlow を同じ props（handoverId・target・from・onClose・onDone・onStale）で呼ぶ並びと閉じタグだけ。断りの動きは DeclineFlow の 1 か所
-- apps/web/features/F10/members/group-dialogs.tsx, apps/web/features/F9/settings/settings-dialogs.tsx — わざと分ける：同じなのは小窓の閉じタグと form の頭（className・noValidate・preventDefault）の並びだけ。送る動きは各小窓に別々
 - apps/api/src/features/F10/admin/members/groups.ts, apps/api/src/features/F10/admin/members/role.ts — わざと分ける：同じなのは import の名前の並び（withTenant・kanameError・HookReply・replyOf・AdminOp・dataReply）と ready の印だけ。動きは各ファイルの run に別々に書く
+- apps/web/features/F4/items/items-panel.tsx, apps/web/features/F4/items/items-table.tsx — わざと分ける：同じなのは lucide-react から取る印の名前の import の並び（CalendarDays〜User）だけ。行の印は各ファイルの行の表（ROWS）に別々
 - apps/web/features/F11/requests/views.tsx, apps/web/features/F6/progress/views.tsx — わざと分ける：同じなのは components/k から取る部品の名前の import の並び（Menu〜TextField）だけ
 - apps/web/features/F12/ops2/views-bills.tsx, apps/web/features/F12/ops2/views-notices.tsx — わざと分ける：同じなのは共通の部品 Confirm を同じ props（open・onOpenChange・onConfirm・busy・tone）で呼ぶ並びだけ。確かめの動きは Confirm の 1 か所
 - apps/web/features/F4/duplicate/views.tsx, apps/web/features/F4/parent/views.tsx — わざと分ける：同じなのは共通の部品 Dialog を同じ props（open・onOpenChange・actions の［やめる］）で呼ぶ並びだけ
@@ -22,6 +22,7 @@
 - apps/api/src/features/F9/knowledge/folder-create.ts, apps/api/src/features/F9/knowledge/folder-update.ts — わざと分ける：同じなのは ./folder-shape から取る名前の import の並びだけ
 - apps/web/components/ai/composer.tsx, apps/web/features/F5/queue-tools/queue-tools.tsx, apps/web/features/F7/search/search-slot.tsx — わざと分ける：同じなのは react から取る hook の名前の import の並び（useCallback〜useState）だけ
 - apps/web/features/F1/security/views.tsx, apps/web/features/F3/credentials/views.tsx — わざと分ける：同じなのは共通の部品 Confirm を同じ props（open・onOpenChange・onConfirm・busy）で呼ぶ並びだけ
+- apps/web/features/F4/doc/bar-tools.tsx, apps/web/features/F4/doc/notion/notion-parts.tsx — わざと分ける：同じなのは lucide-react から取る印の名前の import の並び（Heading1〜Table）だけ。道具の並びと名前は bar-tools.tsx の 1 か所、notion-parts.tsx は下絵の帯と小窓で同じ印を描くだけ
 
 ## 猶予（v1.0.2 の段で部品にまとめる葉が消す）
 
@@ -114,7 +115,6 @@
 - apps/web/features/F5/approve-complete/use-complete.ts, apps/web/features/F5/delegate/use-delegate.ts — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/checks/checks-section.tsx, apps/web/features/F5/more/checks.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/stop/stop-approval.tsx, apps/web/features/F5/stop/stop-run.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
-- apps/web/features/F4/create-ticket/detail-head.tsx, apps/web/features/F4/doc/detail-views.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F4/doc/create-views.tsx, apps/web/features/F4/doc/views.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/approve-complete/queue.tsx, apps/web/features/F5/history/history-sheet.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/approve-complete/return-dialog.tsx, apps/web/features/F5/more/dialogs.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
@@ -144,7 +144,6 @@
 
 - apps/web/features/F9/settings/kinds-container.tsx, apps/web/features/F9/settings/stages-container.tsx — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F9/knowledge/use-raise.ts, apps/web/features/F9/knowledge/use-share.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
-- apps/web/features/F9/settings/use-kinds.ts, apps/web/features/F9/settings/use-stages.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F6/decisions/use-decisions.ts, apps/web/features/F6/decisions/use-revise.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F8/handover/distribute-dialog.tsx, apps/web/features/F8/handover/offer-dialog.tsx — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/api/src/features/F9/knowledge/draft-shape.ts, apps/api/src/features/F9/knowledge/page-parts/types.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す

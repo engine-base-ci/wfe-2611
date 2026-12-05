@@ -2,10 +2,11 @@
 // グループを足す小窓の入れ物（K-805）：入力の整え・確かめ・口の順（必要なら createLayer → createScope）・途中で落ちた回の続き・失敗の出し分け。
 //   口は契約の口だけを呼ぶ（createScope・K-802／createLayer・listLayers・K-803）。上のグループ parent_id は送らない（D-154.31）
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_ERROR, errorText, useNotify } from "@/components/k";
 import { MEMBERS_KEY } from "@/features/F10/invite/use-members";
 import { call, type CallErr } from "@/lib/api/call";
+import { matchesSearch } from "@/lib/fold-for-search";
 import type { GroupFormErrors, GroupFormValues, GroupPerson, GroupTone } from "./group-dialogs";
 import { useLayers } from "./use-layers";
 
@@ -89,9 +90,9 @@ export function useGroupAdd({ people }: { people: readonly GroupPerson[] }) {
 
   const visibleLayers = layers.failed ? [] : layers.layers;
   const candidates = useMemo(() => {
-    const q = values.query.trim().replace(/\s+/g, "");
-    if (!q) return [];
-    return people.filter((p) => !memberIds.includes(p.id) && p.name.replace(/\s+/g, "").includes(q));
+    // 探す字が空白だけなら出さない。比べ方は探す字のそろえの部品 1 つ（全角半角・大小・空白・ハイフンの種類・長音・NFD・K-1408）
+    if (!values.query.trim()) return [];
+    return people.filter((p) => !memberIds.includes(p.id) && matchesSearch([p.name], values.query));
   }, [people, memberIds, values.query]);
 
   const reset = () => {
@@ -191,12 +192,24 @@ export function useGroupAdd({ people }: { people: readonly GroupPerson[] }) {
     }
   }
 
+  const openDialog = () => {
+    reset();
+    setOpen(true);
+    void layers.reload();
+  };
+
+  // 付いた時に URL の add=group を 1 回だけ読み、小窓を開いて add だけを外す（読み直し・戻るで開き直さない・K-1414）
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get("add") !== "group") return;
+    u.searchParams.delete("add");
+    window.history.replaceState(window.history.state, "", `${u.pathname}${u.search}${u.hash}`);
+    openDialog();
+    // 付いた時の 1 回だけ（openDialog は描くたびに作り直すので見ない）
+  }, []);
+
   return {
-    open: () => {
-      reset();
-      setOpen(true);
-      void layers.reload();
-    },
+    open: openDialog,
     dialog: {
       mode: "add" as const,
       open,

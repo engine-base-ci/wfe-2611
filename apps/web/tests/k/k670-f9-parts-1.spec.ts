@@ -241,16 +241,18 @@ test("K670-UI-010 kn-write：題名・1 行の説明・本文の欄と、自動�
   await expect(page.getByRole("button", { name: "書き終える", exact: true })).toBeVisible();
 });
 
-test("K670-UI-011 kn-write：本文は段 5 の DocEditor（道具の帯『本文の道具』が在り、本文の欄に打てる）", async ({
+test("K670-UI-011 kn-write：本文は段 5 の DocEditor（固定の道具の帯は出さず、字を選ぶと浮く帯が出る・K-1461 で替えた。本文の欄に打てる）", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "kn-write", 1440);
-  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toHaveCount(0);
   const body = page.getByRole("textbox", { name: "本文", exact: true });
   await body.click();
   await page.keyboard.type("追記の確かめ");
   await expect(body).toContainText("追記の確かめ");
+  await page.keyboard.press("Shift+Home");
+  await expect(page.getByRole("toolbar", { name: "選んだ字の道具", exact: true })).toBeVisible();
 });
 
 test("K670-UI-012 kn-tree：読む形の本文は DocView（aria-label『本文』の領域に、見出しと文が出る）", async ({

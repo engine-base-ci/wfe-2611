@@ -177,7 +177,7 @@ function stateOnly(theme: Theme, kind: "empty" | "loading" | "failed" | "noacces
       ) : (
         <div className="k-f9-card">
           {kind === "loading" ? (
-            <Loading delayMs={0} />
+            <Loading />
           ) : kind === "failed" ? (
             <ErrorState code={PAGE_ERROR.loadFailed} acts={[noop]} />
           ) : (
