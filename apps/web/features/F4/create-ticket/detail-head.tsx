@@ -7,31 +7,15 @@
 import { Bot, Copy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/k";
+import { kindTone, stageTone } from "@/components/k/tone";
 import * as F7 from "@/features/F7/detail-slots";
 import { DuplicateEntry, VersionsEntry } from "./detail-entry-slots";
 import type { SlotTicket } from "./detail-slots";
+import "@/features/F7/overview/tones.css";
 
 const DAY_MS = 86_400_000;
 const JST_MS = 9 * 3_600_000;
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"] as const;
-/** 種別の色（口が返す #RRGGBB）→ 正本の色の段の名前。塗りは CSS の段の色だけ（生の色を画面に書かない）。
- *  段に無い色は既定の塗り（secondary）。既定の種別の色は packages/db/migrations/0071_tickets.sql */
-const KIND_TONE: Record<string, string> = {
-  "#186F69": "teal",
-  "#B45309": "warning",
-  "#6B5B99": "lavender",
-  "#22345C": "primary",
-  "#2F4B7C": "indigo",
-  "#7E570D": "amber",
-  "#A34A3E": "coral",
-  "#516F46": "sage",
-  "#6B3F5E": "plum",
-  "#537E7B": "teal-light",
-  "#6D4AA6": "tertiary",
-};
-const toneOf = (color: string | null | undefined): string | undefined =>
-  color ? KIND_TONE[color.toUpperCase()] : undefined;
-
 /** 日本時間の今日（YYYY-MM-DD） */
 export const todayJst = (): string => new Date(Date.now() + JST_MS).toISOString().slice(0, 10);
 /** YYYY-MM-DD → 「MM/DD」（キャンバスどおり 2 桁） */
@@ -95,7 +79,12 @@ export type HeadStage = { key?: string | null; name: string } | null;
 export function StagePill({ stage }: { stage: HeadStage }) {
   if (!stage) return null;
   return (
-    <span data-part="stage" className="k-detail-stage" data-stage={stage.key ?? undefined}>
+    <span
+      data-part="stage"
+      className="k-detail-stage"
+      data-stage={stage.key ?? undefined}
+      data-f7-tone={stageTone(stage.name, stage.key)}
+    >
       {stage.name}
     </span>
   );
@@ -136,7 +125,7 @@ function CopyNumber({ number, className }: { number: string; className: string }
 export function KindPill({ kind }: { kind: { name: string; color?: string | null } | null }) {
   if (!kind) return null;
   return (
-    <span data-part="kind" className="k-detail-kind" data-tone={toneOf(kind.color)}>
+    <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone(kind.name, kind.color)}>
       {kind.name}
     </span>
   );
@@ -227,9 +216,12 @@ export function DetailTitle({
   me,
   slot,
   acts,
+  heading,
 }: {
   title: string;
   me: string;
+  /** 題名の見出し（本物の詳細はその場で直せる h1・K-1458 の TitleEdit）。無ければ字だけの h1 */
+  heading?: ReactNode;
   /** 差し込み口に渡す値（K-380）。本物の詳細は必ず渡す */
   slot?: SlotTicket;
   /** 題の行の「AI に任せる」「完了にする」の差し込み口（K-573・K-572） */
@@ -238,9 +230,11 @@ export function DetailTitle({
   return (
     <header className="k-page-head">
       <div className="k-detail-title">
-        <h1 id="ticket-title" title={title}>
-          {title}
-        </h1>
+        {heading ?? (
+          <h1 id="ticket-title" title={title}>
+            {title}
+          </h1>
+        )}
       </div>
       <div className="k-page-acts">
         {slot ? (

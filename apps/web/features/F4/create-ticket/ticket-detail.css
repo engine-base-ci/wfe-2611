@@ -56,36 +56,9 @@
   font-weight: var(--k-c-detail-kind-fw);
   white-space: nowrap;
 }
-/* 種別の塗り（口が返す種別の色を正本の色の段に寄せた名前） */
-.k-detail-kind[data-tone="warning"] {
-  background: var(--k-st-warning);
-}
-.k-detail-kind[data-tone="lavender"] {
-  background: var(--k-d-lavender);
-}
-.k-detail-kind[data-tone="primary"] {
-  background: var(--k-primary);
-}
-.k-detail-kind[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-detail-kind[data-tone="amber"] {
-  background: var(--k-d-amber);
-}
-.k-detail-kind[data-tone="coral"] {
-  background: var(--k-d-coral);
-}
-.k-detail-kind[data-tone="sage"] {
-  background: var(--k-d-sage);
-}
-.k-detail-kind[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-detail-kind[data-tone="teal-light"] {
-  background: var(--k-d-teal-light);
-}
-.k-detail-kind[data-tone="tertiary"] {
-  background: var(--k-tertiary);
+/* 種別の塗り：components/k/tone.ts の kindTone(名前, 色の値) の答え（data-f7-tone → tones.css の --k-f7-tone・v1.0.4 K-1439） */
+.k-detail-kind[data-f7-tone] {
+  background: var(--k-f7-tone);
 }
 .k-detail-number {
   color: var(--k-on-surface-variant);
@@ -138,23 +111,9 @@
   font-weight: var(--k-c-detail-stage-fw);
   white-space: nowrap;
 }
-.k-detail-stage[data-stage="doing"] {
-  background: var(--k-d-indigo);
-}
-.k-detail-stage[data-stage="hold"] {
-  background: var(--k-on-surface-variant);
-}
-.k-detail-stage[data-stage="checking"] {
-  background: var(--k-tertiary);
-}
-.k-detail-stage[data-stage="awaiting_approval"] {
-  background: var(--k-st-warning);
-}
-.k-detail-stage[data-stage="running"] {
-  background: var(--k-st-progress);
-}
-.k-detail-stage[data-stage="done"] {
-  background: var(--k-st-success);
+/* 段の塗り：components/k/tone.ts の stageTone(名前, 鍵) の答え（鍵 → 名前 → 中立・v1.0.4 K-1439） */
+.k-detail-stage[data-f7-tone] {
+  background: var(--k-f7-tone);
 }
 
 /* ---- 題名の行（ページの型の帯の線と地を外す） ---- */
@@ -162,6 +121,8 @@
   align-items: flex-start;
   gap: var(--k-c-detail-head-gap);
   padding: var(--k-c-detail-head-pad);
+  /* 上の段の札の行とボタンの面をくっつけない（R10・K-1413） */
+  margin-top: var(--k-c-hover-face-gap);
   background: transparent;
   border-bottom: 0;
 }
@@ -448,6 +409,11 @@
   color: var(--k-c-detail-avatar-fg);
   font-size: var(--k-c-detail-avatar-text);
   font-weight: var(--k-c-detail-avatar-fw);
+}
+/* 人の丸の色（K-1486・D-128.189）：id があれば人の色の段（tones.css の data-f7-tone → --k-f7-tone） */
+.k-detail-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
 }
 .k-detail-panel .k62-runlog {
   font-size: var(--k-text-body-sm);

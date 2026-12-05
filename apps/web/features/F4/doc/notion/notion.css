@@ -74,6 +74,17 @@
   content: attr(data-placeholder);
   color: var(--k-neutral);
 }
+/* 属性の選ぶ欄を包む印（開いたときに一覧を読み始める手前で拾うだけ・K-1458）：並びには出ない */
+.k-prop-pick {
+  display: contents;
+}
+/* 題名の誤りの字（空・200 字超え・口の 422 の文・K-1458）：題名のすぐ下に小さく赤で */
+.k-ntitle-err {
+  margin: 0 0 var(--k-s-xs);
+  color: var(--k-error);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
 
 /* ---- 属性の並び：左に名前（固定の幅）・右に値。値の部品は枠を出さず、乗せると面 ---- */
 .k-props {
@@ -425,6 +436,10 @@
 }
 
 /* ---- 詳細の頁の 2 列（広い画面・今の詳細と同じ幅で切り替え）：左の列は本文の列、右は今の右のパネル ---- */
+/* 2 列の器の印（.k-detail と同じ要素・並べ方は .k-detail の flex のまま） */
+.k-nsplit {
+  display: flex;
+}
 .k-nsplit-main {
   flex: 1 1 0;
   min-width: 0;
@@ -432,8 +447,15 @@
 
 /* ---- 詳細の読み込み中（notion-skeleton.tsx・K-1482）：読み終えた形と同じ箱に棒を置き、題名と属性の上端を動かさない ---- */
 /* 上の行は読み終えた形の「番号をコピー」（行の印のボタン）と同じ高さ */
+/* 棒のチケット 1 枚と属性の並びの印（試験の的）。箱は .k-nticket・.k-props のまま（同じ値を置くだけ） */
+.k-skel-ticket {
+  box-sizing: border-box;
+}
+.k-skel-props {
+  display: flex;
+}
 .k-skel-top {
-  min-height: var(--k-c-dialog-close-height);
+  min-height: var(--k-c-button-outlined-height);
 }
 /* 題名の棒は h1 の 1 行と同じ高さ（.k-ntitle の余白はそのまま）。行の箱を作らないよう横並びの箱にする */
 .k-skel-title {

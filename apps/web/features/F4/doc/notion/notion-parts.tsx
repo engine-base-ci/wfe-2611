@@ -46,7 +46,16 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import {
+  Fragment,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Button, Checkbox, DateField, KSelect, type KOption } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { BillTable, Img } from "../views";
@@ -57,39 +66,193 @@ import "../thread.css";
 import "./notion.css";
 
 // ---------------------------------------------------------------- 題名
-/** 題名：見出しの大きさの字のまま押して直す（欄の箱・縁を出さない）。見出しの役のまま（名前は題名の字）、
- *  中に「題名」の欄（span role="textbox"）を置く（K-1458 が本物の部品にする形と同じ）。空のときは欄に薄い字の案内（data-placeholder）。
- *  見出しの段は頁で h1・窓（compact）の中で h2（頁の h1 は 1 つ・K-1411 の窓の h2・K-1454 の h2.k-ntitle と同じ）。字の大きさは段に依らず .k-ntitle */
-export function InlineTitle({
-  value,
-  placeholder = "題名",
-  editing = false,
-  level = 1,
-}: {
+/** 題名を確かめて送った結果（K-1458）。ok＝閉じる（text があれば欄の字をそれにする）・field＝欄は書いた字のまま開いて下に文・revert＝元の字に戻す */
+export type CommitResult = { kind: "ok"; text?: string } | { kind: "field"; text: string } | { kind: "revert" };
+
+interface InlineTitleProps {
   value: string;
   placeholder?: string;
   /** 下絵：直している最中の形（欄に面と入力の印・K-1458 の v104-notion-title-edit） */
   editing?: boolean;
   /** 見出しの段（既定 1＝頁。窓の中は 2） */
   level?: 1 | 2;
-}) {
-  const Heading = level === 2 ? "h2" : "h1";
+  /** 直せるか（偽なら欄を出さず字だけ・既定 真） */
+  editable?: boolean;
+  /** Enter か外へ焦点が移ったときに書いた字を渡す（無ければ下絵の形：押しても送らない） */
+  onCommit?: (text: string) => Promise<CommitResult>;
+  /** 見出しの id（区画の aria-labelledby が指す） */
+  id?: string;
+  /** 見出しに足すクラス（窓の h2 の k-list-detail-title など） */
+  className?: string;
+}
+
+/** 題名：見出しの大きさの字のまま押して直す（欄の箱・縁を出さない）。見出しの役のまま（名前は題名の字）、
+ *  中に「題名」の欄（span role="textbox"）を置く。空のときは欄に薄い字の案内（data-placeholder）。
+ *  見出しの段は頁で h1・窓（compact）の中で h2（頁の h1 は 1 つ・K-1411 の窓の h2・K-1454 の h2.k-ntitle と同じ）。字の大きさは段に依らず .k-ntitle。
+ *  本物（onCommit あり・K-1458）：焦点がある間だけ欄に data-editing。Enter・外で送る・Esc で戻す・変換の Enter と Shift+Enter は何もしない・貼り付けは字だけ */
+export function InlineTitle(p: InlineTitleProps) {
+  const Heading = p.level === 2 ? "h2" : "h1";
+  if (p.editable === false) {
+    return (
+      <Heading id={p.id} className={p.className ? `k-ntitle ${p.className}` : "k-ntitle"}>
+        {p.value}
+      </Heading>
+    );
+  }
+  if (!p.onCommit) {
+    const editing = p.editing ?? false;
+    return (
+      <Heading id={p.id} className={p.className ? `k-ntitle ${p.className}` : "k-ntitle"}>
+        <span
+          className="k-ntitle-input"
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-label="題名"
+          data-placeholder={p.placeholder ?? "題名"}
+          data-empty={p.value ? undefined : ""}
+          data-editing={editing ? "" : undefined}
+        >
+          {p.value}
+          {editing ? <span className="k-ncaret" aria-hidden="true" /> : null}
+        </span>
+      </Heading>
+    );
+  }
+  return <LiveTitle {...p} onCommit={p.onCommit} Heading={Heading} />;
+}
+
+/** 欄の字（書式・改行を持たない） */
+const textOfBox = (el: HTMLElement): string => (el.textContent ?? "").replace(/[\r\n]+/g, " ");
+
+/** 今の選びの場所に字だけを入れる（選びが欄の外なら終わりに足す） */
+function insertPlain(el: HTMLElement, text: string): void {
+  const sel = window.getSelection();
+  const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+  const node = document.createTextNode(text);
+  if (range && el.contains(range.commonAncestorContainer)) {
+    range.deleteContents();
+    range.insertNode(node);
+  } else {
+    el.append(node);
+  }
+  el.normalize();
+  const after = document.createRange();
+  after.setStartAfter(node.isConnected ? node : el);
+  after.collapse(true);
+  sel?.removeAllRanges();
+  sel?.addRange(after);
+}
+
+function LiveTitle({
+  value,
+  placeholder = "題名",
+  onCommit,
+  id,
+  Heading,
+  className,
+}: InlineTitleProps & { onCommit: (text: string) => Promise<CommitResult>; Heading: "h1" | "h2" }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const sending = useRef(false);
+  const [focused, setFocused] = useState(false);
+  const [empty, setEmpty] = useState(value === "");
+  const [error, setError] = useState<string | null>(null);
+  const errId = useId();
+  const put = (text: string) => {
+    if (box.current) box.current.textContent = text;
+    setEmpty(text === "");
+  };
+  // 欄の字は React に描かせない（打った字の上に描き直さない）。値が替わったら、直していない間だけ入れ直す
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && document.activeElement !== el) {
+      el.textContent = value;
+      setEmpty(value === "");
+    }
+  }, [value]);
+  const commit = async (how: "enter" | "blur") => {
+    const el = box.current;
+    if (!el || sending.current) return;
+    sending.current = true;
+    try {
+      const r = await onCommit(textOfBox(el));
+      if (r.kind === "field") {
+        setError(r.text);
+        return;
+      }
+      setError(null);
+      put(r.kind === "ok" ? (r.text ?? textOfBox(el)) : value);
+      if (how === "enter") el.blur();
+    } finally {
+      sending.current = false;
+    }
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (sending.current) return;
+      setError(null);
+      put(value);
+      box.current?.blur();
+      return;
+    }
+    if (e.key !== "Enter") return;
+    // 変換を確定する Enter は捨てる（保存せず開いたまま・components/ai/composer.tsx と同じ形）
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    if (e.shiftKey) return; // 題名は 1 行：改行を入れず保存もしない
+    void commit("enter");
+  };
+  const onPaste = (e: ClipboardEvent<HTMLSpanElement>) => {
+    e.preventDefault();
+    const el = box.current;
+    if (!el) return;
+    insertPlain(el, e.clipboardData.getData("text/plain").replace(/\r\n|\r|\n/g, " "));
+    setEmpty(textOfBox(el) === "");
+  };
+  const onInput = () => {
+    const el = box.current;
+    if (!el) return;
+    // 欄の中に要素（改行の br など）が入ったら字だけに戻す
+    if (el.querySelector("*")) {
+      el.textContent = textOfBox(el);
+      const sel = window.getSelection();
+      sel?.selectAllChildren(el);
+      sel?.collapseToEnd();
+    }
+    setEmpty(textOfBox(el) === "");
+  };
   return (
-    <Heading className="k-ntitle">
-      <span
-        className="k-ntitle-input"
-        contentEditable
-        suppressContentEditableWarning
-        role="textbox"
-        aria-label="題名"
-        data-placeholder={placeholder}
-        data-empty={value ? undefined : ""}
-        data-editing={editing || undefined}
-      >
-        {value}
-        {editing ? <span className="k-ncaret" aria-hidden="true" /> : null}
-      </span>
-    </Heading>
+    <>
+      <Heading id={id} className={className ? `k-ntitle ${className}` : "k-ntitle"}>
+        <span
+          ref={box}
+          className="k-ntitle-input"
+          contentEditable="plaintext-only"
+          suppressContentEditableWarning
+          role="textbox"
+          aria-label="題名"
+          aria-describedby={error ? errId : undefined}
+          aria-invalid={error ? true : undefined}
+          data-placeholder={placeholder}
+          data-empty={empty ? "" : undefined}
+          data-editing={focused || undefined}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            void commit("blur");
+          }}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          onInput={onInput}
+        />
+      </Heading>
+      {error ? (
+        <p id={errId} className="k-ntitle-err" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -497,14 +660,21 @@ export function NotionDoc({ mode = "read" }: { mode?: DocMode }) {
 }
 
 // ---------------------------------------------------------------- 右のパネル（広い画面の詳細の頁だけ）
+/** 右のパネルの頭の「パネルを閉じる」（下絵の詳細 detail-views.tsx の ItemsPanel もこれを読む・1 か所） */
+export function PanelClose() {
+  return (
+    <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
+      <PanelRight size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** 右のパネル：今の詳細の右のパネルの形のまま、やり取りと AI だけを持つ（属性は題名の下へ移した・answer=995d11b3a16a）。
  *  1023 以下は今の詳細と同じく本文の下に回る（ticket-detail.css の .k-detail の決まり） */
 export function NotionPanel() {
   return (
     <aside aria-label="チケットのパネル" className="k-detail-panel">
-      <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
-        <PanelRight size={16} aria-hidden="true" />
-      </button>
+      <PanelClose />
       <nav aria-label="パネルのタブ" className="k-detail-tabs">
         <button type="button" aria-current="page">
           やり取り

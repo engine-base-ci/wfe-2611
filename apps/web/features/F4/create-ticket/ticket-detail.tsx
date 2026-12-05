@@ -10,11 +10,14 @@
 //   layout="side"（K-252・窓 K-1411）：一覧から開く窓の中の詳細。1 列で、上の行の操作・右のパネル・パネルを開く／閉じるを描かず、題名は h2。
 //     やり取りは本文の下の区画（F6.TalkSection）で、詳細と同時に先読みする（F6.usePrefetchTalk）。
 //     ログインの確かめと入り直しは一覧の画面が持つ（ここでは移らない）。エラーの見出しも h2（頁の h1 は一覧の 1 つ）
+//     窓（K-1411・K-1415）の中では、窓の頭の置き場（moreAt）へ詳細の頁と同じ「…」（F7.MoreMenuSlot）を createPortal で差し込む。
+//     読み中・失敗・見つからない間は押せない「…」。中身の側に 2 つ目の「…」は出さない
 //   差し込み口（K-380）：段 7（features/F6/detail-slots.tsx）と段 9（features/F8/handover/detail-slots.tsx）が後から中身を足す所。
 //     今はどれも中身をそのまま返すか何も出さない。題名の下の帯の順は detail-slots.ts の BAND_ORDER 1 か所（承認・実行 → 渡し → 保留）
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { isUuid } from "@kaname/contracts";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -26,6 +29,7 @@ import { ACTIVE, useRuns } from "@/features/F5/delegate/use-run";
 import "@/features/F5/delegate/delegate.css";
 import * as F6 from "@/features/F6/detail-slots";
 import * as F8 from "@/features/F8/handover/detail-slots";
+import * as F7 from "@/features/F7/detail-slots";
 import { SpecsItem } from "@/features/F4/specs/specs-item";
 import { useOpenAddSignal } from "@/features/F4/specs/use-open-add-signal";
 import { RunLatest } from "@/features/F5/delegate/run-log";
@@ -34,13 +38,17 @@ import { BodyBlock, ResultBlocks } from "./detail-body";
 import { watchRun, type RunSeen } from "./run-watch";
 import { CompleteActSlot, DelegateActSlot, LinksEntry, type ActsProps } from "./detail-entry-slots";
 import type { Detail } from "./detail-types";
-import { DetailTop, StagePill, TopActs } from "./detail-head";
+import { DetailTop, InertButton, StagePill, TopActs } from "./detail-head";
 import { DetailPanel } from "./detail-panel";
 import { DetailProps } from "./detail-props";
+import { DetailSkeleton } from "./detail-skeleton";
 import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./detail-slots";
 import { SCOPES_KEY, readScopes, type ScopeRow } from "./ticket-shell";
+import { TitleEdit } from "./title-edit";
 import { ShellFrame } from "./shell-host";
 import { usePanelTab } from "@/features/F6/scope";
+import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
+import type { PriorityChoice } from "@/features/F4/items/field-values";
 import {
   OPEN_AI_TAB_EVENT,
   TicketBandCopyProvider,
@@ -69,19 +77,34 @@ export function TicketDetail({ id }: { id: string }) {
 
 export type DetailLayout = "page" | "side";
 
-/** 一覧の右に開く詳細（K-252・D-128.165）。外枠は一覧の画面のもの */
-export function TicketDetailSide({ id }: { id: string }) {
-  return <DetailBody id={id} layout="side" />;
+/** 窓の中の詳細（K-252・K-1411）。外枠は一覧の画面のもの。moreAt は窓の頭の「…」の置き場（K-1415・無ければ差し込まない） */
+export function TicketDetailSide({ id, moreAt = null }: { id: string; moreAt?: HTMLElement | null }) {
+  return <DetailBody id={id} layout="side" moreAt={moreAt} />;
+}
+
+/** 窓の頭の「…」（K-1415）。ticket が無い間（読み中・失敗・見つからない）は押せない形、読めたら詳細の頁と同じ差し込み口 */
+function PeekMore({ at, ticket }: { at: HTMLElement | null; ticket?: SlotTicket }) {
+  if (!at) return null;
+  return createPortal(
+    <F7.MoreMenuSlot {...(ticket ? { ticket } : {})}>
+      <InertButton label="ほかの操作" className="k-detail-more">
+        …
+      </InertButton>
+    </F7.MoreMenuSlot>,
+    at,
+  );
 }
 
 function DetailBody({
   id,
   onNumber,
   layout = "page",
+  moreAt = null,
 }: {
   id: string;
   onNumber?: (n: string) => void;
   layout?: DetailLayout;
+  moreAt?: HTMLElement | null;
 }) {
   const [d, setD] = useState<Detail | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -90,6 +113,8 @@ function DetailBody({
   // 見ている人の名前（AI と話す・AI のタブ）とグループ（パネルの分類）。外枠と同じ鍵で分け合う
   const who = useQuery({ queryKey: ["me"], queryFn: me, enabled: signedIn, ...ONCE });
   const scopes = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes("tickets"), enabled: signedIn, ...ONCE });
+  // 優先度のマスタ（属性の並びの優先度の顔・K-1427）も詳細と同時に読み始める（答えの後に口を作らない・K235-UI-003）
+  const priorities = useTicketPriorities("tickets");
   // 実行の一覧は道の id で引けるので、詳細の答えを待たずに詳細と同時に読む（段を 1 にする・K-235）
   const runs = useRuns(id, signedIn && isUuid(id));
   // 段 7 の口を詳細と同時に先読みする差し込み口（この葉では何もしない・K-392）。一覧の右の詳細はパネルを描かないので読まない
@@ -129,19 +154,28 @@ function DetailBody({
   }, [here, id, load, layout]);
   if (code)
     return (
-      <ErrorState
-        code={code}
-        heading={layout === "side" ? 2 : 1}
-        acts={
-          layout === "side"
-            ? []
-            : code === PAGE_ERROR.sessionExpired
-              ? [`/login?next=${encodeURIComponent(here)}`]
-              : ["/tickets"]
-        }
-      />
+      <>
+        <PeekMore at={moreAt} />
+        <ErrorState
+          code={code}
+          heading={layout === "side" ? 2 : 1}
+          acts={
+            layout === "side"
+              ? []
+              : code === PAGE_ERROR.sessionExpired
+                ? [`/login?next=${encodeURIComponent(here)}`]
+                : ["/tickets"]
+          }
+        />
+      </>
     );
-  if (!d) return <Loading />;
+  if (!d)
+    return (
+      <>
+        <PeekMore at={moreAt} />
+        {layout === "side" ? <Loading /> : <DetailSkeleton />}
+      </>
+    );
   // 名前は読めてから AI と話す・AI のタブを出す（読み中・失敗の間も本文は出す・K138-SH-021）
   const name = who.isSuccess ? (who.data.display_name ?? "") : "";
   return (
@@ -152,9 +186,11 @@ function DetailBody({
       layout={layout}
       me={name}
       scopes={scopes.isSuccess ? scopes.data.rows : null}
+      priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
       scopesPending={scopes.isPending}
       reload={load}
       onTicket={setD}
+      moreAt={moreAt}
     />
   );
 }
@@ -167,8 +203,10 @@ function DetailView({
   me: myName,
   scopes,
   scopesPending,
+  priorities,
   reload,
   onTicket,
+  moreAt,
 }: {
   id: string;
   d: Detail;
@@ -179,8 +217,12 @@ function DetailView({
   scopes: ScopeRow[] | null;
   /** グループの答え（失敗も含む）がまだ届いていない。届くまでグループの行の場所を空で取っておく（届いて本文が動かない） */
   scopesPending: boolean;
+  /** 会社の優先度の段（属性の並びの優先度の顔・読めていなければ null・K-1427） */
+  priorities: readonly PriorityChoice[] | null;
   reload: () => Promise<void>;
   onTicket: (d: Detail) => void;
+  /** 窓の頭の「…」の置き場（窓の中の横の形だけ） */
+  moreAt: HTMLElement | null;
 }) {
   const [panelOpen, setPanelOpen] = useState(true);
   const openPanel = useCallback(() => setPanelOpen(true), []);
@@ -239,6 +281,19 @@ function DetailView({
     onRun: runs.follow,
   };
   const bandProps = { id, d, runs, st, bands, onTicket, onChanged: changed };
+  // 題名はその場で直す（K-1458・書けるのは can.actual が真の人）。頁は h1・窓は h2
+  const canWrite = (d.can as { actual?: boolean } | null | undefined)?.actual === true;
+  const title = (
+    <TitleEdit
+      ticketId={id}
+      title={t.title}
+      canEdit={canWrite}
+      reload={reload}
+      level={side ? 2 : 1}
+      id={titleId}
+      {...(side ? { className: "k-list-detail-title" } : {})}
+    />
+  );
   return (
     <F6.DetailScope ticket={st}>
       <F8.DetailScope ticket={st}>
@@ -266,26 +321,18 @@ function DetailView({
                         ),
                       })}
                 />
-                {side ? (
-                  <h2 id={titleId} className="k-ntitle k-list-detail-title" title={t.title}>
-                    {t.title}
-                  </h2>
-                ) : (
-                  <h1 id={titleId} className="k-ntitle" title={t.title}>
-                    {t.title}
-                  </h1>
-                )}
+                {title}
                 <F6.TitleSlot ticket={st} />
                 <DetailProps
                   ticketId={id}
                   ticket={t}
-                  kind={d.kind}
                   stageSlot={
                     <F6.StageSlot ticket={st}>
                       <StagePill stage={d.stage} />
                     </F6.StageSlot>
                   }
                   assignee={d.assignee?.display_name ?? null}
+                  priorities={priorities}
                   approver={d.approval?.approver_name ?? null}
                   scopes={scopes}
                   scopesPending={scopesPending}
@@ -341,6 +388,7 @@ function DetailView({
                 slot={st}
               />
             )}
+            {side ? <PeekMore at={moreAt} ticket={st} /> : null}
           </AiTabFrame>
         </TicketBandCopyProvider>
       </F8.DetailScope>

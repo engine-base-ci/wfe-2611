@@ -11,14 +11,8 @@ import { MoreMenu } from "@/features/F4/detail-more/views";
 import { BodyView, CreateForm, FreeDoc, SPEC_DETAIL, SPEC_LINES } from "@/features/F4/doc/views";
 import { DetailPage, VersionsHead, VersionsView } from "@/features/F4/doc/detail-views";
 import { EditorDemo, type EditorPiece } from "@/features/F4/doc/editor-views";
-import {
-  CHOSEN,
-  ChosenLinks,
-  CreateHeadFull,
-  CreateLinkAddDialog,
-  GroupField,
-  RequiredTypes,
-} from "@/features/F4/doc/create-views";
+import { CreateHeadFull, GroupField, RequiredTypes } from "@/features/F4/doc/create-views";
+import { CHOSEN_LINKS, LinksView, NotionCreateForm } from "./notion-create";
 import {
   ConflictBand,
   DiscardDialog,
@@ -32,7 +26,6 @@ import {
 } from "@/features/F4/doc/detail-extra";
 
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
-const SAVED = "下書きを自動で保存しました（10:42）";
 const CRUMBS = [{ label: "チケット", href: "/tickets" }, { label: "チケットを作る" }];
 const EDITORS: Record<string, EditorPiece> = {
   "f4v2-editor-image-off": "base",
@@ -47,13 +40,21 @@ function create(theme: Theme, props: Partial<Parameters<typeof CreateForm>[0]> =
   return (
     <Frame theme={theme} crumbs={CRUMBS} dialog={dialog}>
       <div className="k-root">
-        <CreateForm
-          titleValue={FILLED}
-          body="free"
-          specs={SPEC_LINES}
-          head={<CreateHeadFull saved={SAVED} />}
-          {...props}
-        />
+        <CreateForm titleValue={FILLED} body="free" specs={SPEC_LINES} head={<CreateHeadFull />} {...props} />
+      </div>
+    </Frame>
+  );
+}
+
+/** K-1460 の作る面（頭・会話の無い器・欄）。器の並びは本番の作る面と同じ（.k-create-page の中に頭と section.k-create-wrap） */
+function notionCreate(theme: Theme, links: ReactNode): ReactNode {
+  return (
+    <Frame theme={theme} crumbs={CRUMBS}>
+      <div className="k-root k-create-page">
+        <CreateHeadFull />
+        <section className="k-create-wrap" aria-label="チケットを作る">
+          <NotionCreateForm title={FILLED} links={links} />
+        </section>
       </div>
     </Frame>
   );
@@ -134,15 +135,12 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
         customSlot: <RequiredTypes />,
         errors: { title: "題名を書いてください" },
       });
+    // つながりの 2 つは K-1460 の作る面（Notion の形・answer=f5333bdd04b5）で描く：つながりは本文の箱の外の .k-f4d-links（./notion-create.tsx）
     case "f4v2-create-links":
-      return create(theme, { links: <ChosenLinks rows={CHOSEN} /> });
+      return notionCreate(theme, <LinksView rows={CHOSEN_LINKS} />);
     case "f4v2-create-link-add":
-      return create(
-        theme,
-        // 足した行は無し・候補は「保守」に当たる 2 件（2026-11-28 決める人 answer=13cf83d4f60d）
-        { links: <ChosenLinks rows={[]} /> },
-        <CreateLinkAddDialog title={FILLED} />,
-      );
+      // 足した行は無し・候補は「保守」に当たる 2 件（2026-11-28 決める人 answer=13cf83d4f60d）
+      return notionCreate(theme, <LinksView rows={[]} adding={FILLED} />);
     case "f4v2-detail-item-edit":
       return detail({ theme, panel: { overrides: itemOverrides("edit") } });
     case "f4v2-detail-item-error":
