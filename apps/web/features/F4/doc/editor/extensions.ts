@@ -106,7 +106,7 @@ const ImageNode = Node.create({
 /** 押した直後のキーは、ブラウザの選びの知らせ（selectionchange）より先に届くことがあり、そのときの編集欄の選びは押す前の所のまま
  *  （続けて ⌘A・Backspace・Tab を押すと、押した所でなく前の所に効く）。画面の選びが編集欄の中の 1 点（字を選んでいない）で、
  *  編集欄の選び（字の選び・全部の選び）と違うなら、キーを見る前にそこへ合わせる（部品が知らせを受けてからする読み直しを先にするだけ） */
-function syncCaretFromDom(view: EditorView): void {
+export function syncCaretFromDom(view: EditorView): void {
   const dom = (view.root as Document).getSelection?.();
   if (view.composing || !dom || !dom.isCollapsed || !dom.anchorNode || !view.dom.contains(dom.anchorNode)) return;
   const { selection } = view.state;

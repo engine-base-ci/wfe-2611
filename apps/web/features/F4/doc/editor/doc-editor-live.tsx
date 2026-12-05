@@ -12,7 +12,8 @@
 //   キーボード：本文で Alt+F10 → 帯の停止点。帯で ← → Home End → 道具を移る。帯で Esc → 本文へ（字を選んでいなければ帯は消える）。
 //   リンクの小さな入力と色の小さな画面は帯の中（帯の下）に出し、閉じたら焦点を帯の道具に戻す
 //   K-1452：行の頭の「/」の小窓（slash.ts・slash-menu.tsx）を本文の箱に置く。見た目は下絵の部品の CSS（notion.css）を読む
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { kdbg, stack } from "./kdbg";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import type { EditorView } from "@tiptap/pm/view";
@@ -274,6 +275,28 @@ export default function DocEditorLive({ doc, onChange, ariaLabel = "本文" }: D
     () => ({ role: "toolbar", "aria-label": BUBBLE_NAME, className: "k-bubble", onKeyDown: onBubbleKey }),
     [onBubbleKey],
   );
+  // 一時の調べ（台の回だけ）
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    kdbg({ t: "bub-layout", has: !!el, role: el?.getAttribute("role") ?? null, cls: el?.className ?? null });
+  });
+  useEffect(() => {
+    const el = menuRef.current;
+    if (!el) return;
+    kdbg({ t: "bub-eff", role: el.getAttribute("role"), al: el.getAttribute("aria-label"), cls: el.className });
+    const mo = new MutationObserver((ms) => {
+      for (const m of ms)
+        kdbg({
+          t: "bub-mut",
+          a: m.attributeName,
+          old: m.oldValue,
+          now: el.getAttribute(m.attributeName ?? ""),
+          s: stack(),
+        });
+    });
+    mo.observe(el, { attributes: true, attributeOldValue: true, attributeFilter: ["role", "aria-label", "class"] });
+    return () => mo.disconnect();
+  }, [editor]);
 
   return (
     <div className="k-f4d-ed2">
