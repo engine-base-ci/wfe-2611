@@ -8054,6 +8054,56 @@ K-1509,【v1.0.4・バグ】段 v1.0.4 の全部の CI の前に、段の枝 i/v
 - [ ] G27 の頭 `spec_sync_record.py check --project-root .` が `OK — .qa/spec-sync/2026-12-05-v104-s2/result.json`・K629・K621 の試験が OK
 - [ ] G68 canvas_field_gate に K-1461 の赤が無い
 - [ ] 本体 01_チケット.md が squash で落ちて K1509-CI-002・G74 が赤なら、段の側で解いて `flow.py fixed` で入れ、上の行が全部緑になってから完了（PM が段の枝へ直にコミットする道は使わない・限り 1）"
+K-1514,【v1.0.5・改修】Kaname を OAuth 2.1 の認可の側にする：/.well-known の 2 つの文書・/oauth/authorize（許可の画面へ渡す）・/oauth/token（PKCE S256・更新の鍵は回す）・/oauth/revoke・/oauth/register（DCR は予備）と CIMD の身元の確かめ・許可の画面が呼ぶ口 2 本（getOAuthConsent・decideOAuthConsent）・MCP の口が鍵を引く関数。各人の Kaname のアカウントで、ワークスペースを 1 つ選んでつなぐ,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・守り,"Claude（claude.ai・デスクトップ・Claude Code）が、各人の Kaname のアカウントで Kaname につながれるようにする（D-191.6）。Kaname は OAuth 2.1 の認可の側（Authorization Server）になり、MCP の口（K-1516）が受け取る鍵（アクセストークン）を出す・引く・取り消す。
+この葉は **認可の側の口と DB と、鍵を引く関数まで**。許可の画面（ログイン → 何ができるかを見せて許す・断る）は K-1515、MCP の口 `/mcp` と 401 の頭は K-1516、つないだ AI の一覧と取り消しの画面は K-1524。","- [ ] 下の表の 47 行（K1514-API-001〜036・K1514-UNIT-001〜011）が段の全部の CI の記録で全部 pass
+- [ ] 生成の試験 2 本（get_auth_oauth_consent・post_auth_oauth_consent）が段の全部の CI で緑
+- [ ] migration の lint（Squawk・G58）と関門の検査（ci:choke・ci:net-boundary）が緑"
 K-1516,【v1.0.5・改修】Kaname の MCP の口の土台（POST /mcp）：道具の型（名前・説明・読むだけ／戻せない・トグルの 12 のまとまり・カード）・API を中で呼ぶ形（今の入口 op.ts をその人の文脈で通す）・プランの可否を見る 1 か所・「本人（Claude から）」の記録・カードの ui:// の名前・道具の集め（まとまりごとのファイルを作り手で all.generated.ts に）・契約の口と道具を照らす検査（範囲の中の operationId に道具が欠ける・決めていない口があれば赤）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・口,Claude（MCP の客）が、各人の Kaname のアカウント（OAuth・K-1514）で `/mcp` につなぎ、その人の役割と権限のまま Kaname の操作を道具で呼べる土台を作る。道具の葉は自分のファイルの中身だけを書けば、一覧・入口・プランの可否・記録・カードの名前・照らしの検査に乗る。,"- [ ] 下の表の 46 行（K1516-API-001〜034・K1516-CI-001〜012）が段の全部の CI の記録で全部 pass
 - [ ] G65 に `python3 scripts/ci/mcp_tools_cover.py check` が入り、緑（範囲の中で道具がまだ無い口は数だけ出す）
 - [ ] 生成物の検査（generated_gate・G 生成物）が緑（`apps/api/src/mcp/tools/all.generated.ts` が目録に在る）"
+K-1526,【v1.0.5・改修】MCP の道具（M1・13 個）：チケット本体（一覧・1 本・作る・直す・本文・完了・消す・戻す・つながり 3・参照・添付）を apps/api/src/mcp/tools/tickets.ts に書く。中は契約の口を呼ぶだけ・作る・直す・本文・完了・消すは既定で下書き（カード）を返し、カードで押した時（direct＋合言葉 draft_token＝冪等の鍵）か「そのまま」と言われた時（direct）だけ書く・参照と添付は口が 501 なので出さない,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP,Kaname の利用者が Claude（claude.ai・デスクトップ・Claude Code）から、自分の Kaname のアカウントの権限のまま、チケット本体を読む・作る・直す・完了にする・消す・戻す・つなぐ（D-191.5）。この葉は道具の表 M1（.ticket-flow/out/v1.0.5/mcp-tools.md・answer=ce184b1a0f0d）の 13 個を 1 つのファイル `apps/api/src/mcp/tools/tickets.ts` に書く。/mcp の口・道具の型・集め・プランの判定・記録の印・カードの画面は別の葉。,"- [ ] 下の表の 42 行（K1526-API-001〜101）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らしの検査（`python3 scripts/ci/mcp_tools_cover.py check`）が緑で、M1 の口 19（主 13・まとめた 6）を覆う"
+K-1528,【v1.0.5】MCP の道具（M3・8 個）：スレッドと決定（やり取りを読む・書く・直す・消す・☆・決定を読む・足す・改める／取り消す）を apps/api/src/mcp/tools/thread.ts に置き、今の口を中で呼ぶ,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・API,Claude の中から、チケットのやり取り（スレッド）と決定を、その人の Kaname のアカウントの役割と権限のまま読み書きできるようにする（D-191.5・D-191.6）。今の API の利用者の操作を 1 つずつ道具にする葉のうち、M3（スレッドと決定・8 個・.ticket-flow/out/v1.0.5/mcp-tools.md の表の 39〜46 行）。新しい振る舞いは作らない：道具は今の口を中で呼び、答えを写すだけ。,"- [ ] 下の表の 44 行（K1528-UNIT-001〜010・K1528-API-001〜034）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らす検査（scripts/ci/mcp_tools_cover.py）で、下の 8 つの operationId に道具の欠けが無い"
+K-1529,【v1.0.5・改修】MCP の道具（M4・6 個）：記録。本文の版を読む・戻す（list_ticket_versions・restore_ticket_version）／項目の変わりを読む・戻す（list_ticket_item_changes・restore_ticket_items）／実行の記録（list_ticket_runs）／操作の記録（list_audit_events）。今の口を中で呼ぶだけ。記録の範囲をメンバー・閲覧のみに広げる（自分の操作と見られるチケットの行・scope self・D-191.12）と、1 行に Claude からの印 via を足す,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・チケット,Claude の中から、チケットの本文の版・項目の変わり・実行の記録・会社の操作の記録を読み、本文と項目を前の形に戻せる。操作はその人の名前（本人・Claude から）で記録に残り、記録のカード（K-1523）が Claude からの操作に札を付けられる。メンバー・閲覧のみも、自分の操作と見られるチケットの記録を見られる（D-191.12）。,"- [ ] 下の表の 30 行（K1529-API-001〜030）が段の全部の CI の記録で全部 pass
+- [ ] 前からの試験で替えた 3 行（K823-API-020・021・K850-API-017）が pass
+- [ ] migration の lint（Squawk・G58）が緑"
+K-1531,【v1.0.5・改修】MCP の道具（M6・9 個）：渡す（渡しを読む・渡す・受ける／断る・引き取る・促す・取り下げる・渡しの決まりを読む・ゲストに見せる相手を読む・変える）を apps/api/src/mcp/tools/handover.ts に書く（渡す・答える・ゲストに見せるは確かめのカードの下書きを本人が押す）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP の口,"Claude の会話の中から、Kaname のチケットの「渡す」の操作を全部できるようにする（代表の答え answer=ce184b1a0f0d・D-191.5）。道具の一覧の M6（`.ticket-flow/out/v1.0.5/mcp-tools.md`）の 9 つを、土台（K-1516）の道具の型で `apps/api/src/mcp/tools/handover.ts` に書く。道具は今の口（契約の operationId）を中で呼ぶだけで、役割・権限・行の守り・上限・記録・メールは今の口がそのまま決める（新しい判定を持たない）。
+
+渡す・受ける／断る・ゲストに見せる相手を変えるの 3 つは、Claude が呼ぶと下書き（確かめのカード）を返すだけで書かず、本人がカードで押して初めて書く（D-191.11）。「そのまま渡して」と言われた時だけ Claude が `direct: true` で直に呼ぶ。","- [ ] 下の表の 28 行（K1531-API-001〜028）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らす検査（mcp_tools_cover.py）で、M6 の 10 口（listTicketHandovers・createTicketHandover・previewTicketHandover〔まとめた〕・answerTicketHandover・claimTicketHandover・remindTicketHandover・withdrawTicketHandover・listHandoverRules・listTicketGuestShares・updateTicketGuestShares）が欠けにならない"
+K-1532,【v1.0.5・改修】MCP の道具 M7（実行・5 個）：Claude 自身がチケットの仕事をする新しい口 4 本（読む＝実施事項＋今の実行・始める・進み・結果）と、止める口（stopActionRun）を Claude の実行に広げる。契約（openapi.yaml）と DB の移行を触るのはこの葉だけ,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・AI,Claude の会話の中から頼まれた仕事を、Claude 自身が Kaname の道具で進められるようにする（PC の AI には投げない）。始めた・進んだ・聞いている・結果・止めたが Kaname の実行の 1 行と記録に残り、カード「実行の進み」は 1 回の読みで描ける。止めれば Kaname が以後の書き込みを断る。,"- [ ] 下の表の 49 行（K1532-API-001〜052・欠番 009・048・049）が段の全部の CI の記録で全部 pass
+- [ ] 生成の試験 4 本（新しい 4 口）が段の全部の CI で緑（覆いは ears-elsewhere.d/K-1532.json）
+- [ ] 前からの止める口の試験（K731-API-001〜027・run-stop.test.ts・run-stop-execute.test.ts）が段の全部の CI で緑（PC の実行の止め方は変えない）
+- [ ] migration の lint（Squawk・G58）が緑"
+K-1533,【v1.0.5】MCP の道具（M8・6 個）：届いた依頼。Claude から届いた依頼を読む（list・get）・届け先を変える（route）・受けてチケットにする（accept）・断る（decline）・返事を書く（reply）。道具は今の口（listClientRequests ほか 5 つ）を中で呼ぶだけで判定を持たない。受ける・断る・返事は確かめのカードを出し本人が押して送る（「そのまま」の時だけ直接）,タスク,K-71,未着手,実装,2026-12-12,v1.0.5・届いた依頼,"Claude の会話の中から、届いた依頼（取引先から社内に届いた依頼・K-892〜K-895）を読んで、振り分け・受ける・断る・返事ができる。
+操作はその人の Kaname のアカウントの役割と権限で今の口をそのまま通り、記録には「本人（Claude から）」で残る（D-191.5・D-191.6）。
+受ける・断る・返事は、Claude が呼ぶと下書きの確かめのカードを出し、本人が押して送る。「そのまま送って」と言われた時だけ直接（D-191.11）。","- [ ] 下の表の 25 行（K1533-MCP-001〜025）が段の全部の CI の記録で全部 pass
+- [ ] `python3 scripts/ci/mcp_tools_cover.py check` が緑で、届いた依頼の範囲の中の operationId 6 つ（listClientRequests・getClientRequest・updateClientRequest・acceptClientRequest・declineClientRequest・replyToClientRequest）を道具が覆う"
+K-1534,【v1.0.5・改修】MCP の道具（M9・21 個）：ナレッジ（棚の木・ページと版を読む・似たページ・見直す・ページを作る・下書き・捨てる・書き終える・動かす・写す・消す・必ず守る・フォルダ 3・共有を読む・置き換える・上げる頼み・取り下げ）を apps/api/src/mcp/tools/knowledge.ts に書く。どれも今の契約の口を 1 つ中で呼ぶだけ・トグルのまとまりは「知識」・カード無し。ナレッジの承認（承認待ち・承認・断り）と帯を消す口は道具にしない,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・ナレッジ,"Claude の中から、その人の Kaname のアカウントでナレッジを読み書きできるように、今のナレッジの口 21 本を MCP の道具 21 個にする（D-191.5「今の API の利用者の操作を全部 1 つずつ道具に・新しい機能は作らない」・mcp-tools.md の M9）。
+道具は口を中で 1 回呼ぶだけで、見える・書ける・断りの判定は今の口（契約の op・葉の hooks・行の守り）のまま。ログイン（OAuth）・プランの可否（12 のまとまりの「知識」）・「本人（Claude から）」の記録は土台 K-1516 の 1 か所が受ける。","- [ ] 下の表の 49 行（K1534-API-001〜006・010〜023・030〜046・050〜061）が段の全部の CI の記録で全部 pass
+- [ ] 前からのナレッジの試験（`apps/api/test/features/F9/knowledge-*.test.ts`）と土台 K-1516 の試験・照らす検査が段の全部の CI で緑"
+K-1535,【v1.0.5・新規】MCP の道具（M10・5 個）：会話（読む・整理）— list_conversations・get_conversation・list_conversation_messages・update_conversation・delete_conversation を、今の会話の口を中で呼ぶ道具として mcp/tools/conversations.ts に書く,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP,"Claude（MCP のクライアント）から、自分の AI との会話を読む・題名や星を直す・消すを、Kaname の MCP の口の道具 5 つで出す（D-191.5「今の API の利用者の操作を全部 1 つずつ道具に」・mcp-tools.md の M10・answer=ce184b1a0f0d）。
+新しい機能は作らない：5 つの道具は今の契約の口（listConversations・getConversation・listConversationMessages・updateConversation・deleteConversation）を K-1516 の「API を中で呼ぶ形」で 1 回ずつ呼び、その答えをそのまま道具の答えにする。判定（認証・役・上限・行の守り・本人かどうか）は口の入口と DB の関数のまま持ち、道具の側に別の判定を持たない。
+
+外す物（mcp-tools.md の「外した物」・D-191.5・answer=f2c71ff2f154）：会話を作る・話す・止める・添付・流れ（createConversation・sendConversationMessage・stopConversation・answerAgentPermission・createConversationAttachment・streamConversation・createArtifactFromMessage）は自分の AI（Bridge）に仕事を投げる口なので道具にしない。","- [ ] 下の表の 28 行（K1535-MCP-001〜028）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らしの検査 `scripts/ci/mcp_tools_cover.py`（範囲の中の operationId に道具が欠けたら赤）で、listConversations・getConversation・listConversationMessages・updateConversation・deleteConversation の 5 つが欠けていない"
+K-1536,【v1.0.5・改修】MCP の道具（M11・13 個）：自分（知らせ・お知らせ・障害・見方・自分の設定）を apps/api/src/mcp/tools/self.ts に書く（今の口 15 本を中で呼ぶだけ・新しい口は作らない）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・API,"Kaname を MCP の口にする（D-191.5）うち、まとまり M11「自分」の道具 13 個を書く（`.ticket-flow/out/v1.0.5/mcp-tools.md` の道具の表の `list_notifications`〜`update_notification_settings`・切り方の表の M11）。
+Claude から、自分宛ての知らせ（鈴）を読む・読んだにする、運営のお知らせと障害・保守の今を読む、保存した見方（検索の条件）を読む・作る・直す・消す、自分の名前などと知らせの設定を読む・直す、ができるようにする。
+新しい口・新しい機能は作らない。道具は今の口（契約の operationId）を、K-1516 の土台の「API を中で呼ぶ形」でそのまま呼ぶ。判定（役割・行の守り・上限）は口の入口がそのまま持ち、道具は別に持たない。","- [ ] 下の表の 22 行（K1536-API-001〜022）が段の全部の CI の記録で全部 pass
+- [ ] `apps/api/src/mcp/tools/self.ts` の `tools` が 13 個ちょうどで、K-1516 の「契約の操作と道具を照らす検査」（`scripts/ci/mcp_tools_cover.py`）で M11 の 15 口（まとめた 2 口を含む）が全部道具に結ばれている"
+K-1537,MCP の道具（M12・5 個）：運営への問い合わせ（list_my_inquiries・get_my_inquiry・create_inquiry〔添付は base64〕・post_inquiry_message・resolve_my_inquiry）。今の問い合わせの口を中で呼ぶだけ・トグルのまとまりは「自分」,タスク,K-72,未着手,実装,2026-12-09,v1.0.5・MCP,"Claude（claude.ai・デスクトップ）の中から、本人の Kaname のアカウントで運営への問い合わせを読む・送る・続きを書く・済みにする（D-191.5・mcp-tools.md の M12）。
+道具は 5 つ。どれも今の問い合わせの口（K-949〜K-952・K-950 の上げ終わりの受け口）を K-1516 の「API を中で呼ぶ形」で呼ぶだけで、判定（認証・役・権限の言葉・行の守り・上限・入力の形）を別に持たない。
+トグルのまとまりは全部「自分」（`self`・D-191.7）。カードは持たない（mcp-tools.md のカードの欄が「無し」）。
+
+| 道具 | 呼ぶ口 | 読むだけ | 戻せない | 入力 |
+|---|---|---|---|---|
+| `list_my_inquiries` | GET /inquiries `listMyInquiries` | ○ | — | `limit?`（1〜100 の整数）・`cursor?`（字） |
+| `get_my_inquiry` | GET /inquiries/:id `getMyInquiry` | ○ | — | `inquiry_id`（uuid） |
+| `create_inquiry` | `uploadInquiryAttachment`（添付ごと）→ 上げ先へ PUT → 上げ終わり → POST /inquiries `createInquiry` | — | ○（運営に届く） | `topic`（usage・trouble・billing・other）・`title`・`body`・`attachments?` |
+| `post_inquiry_message` | （添付があれば同じ上げ）→ POST /inquiries/:id/messages `postInquiryMessage` | — | ○（運営に届く） | `inquiry_id`・`body`・`attachments?` |
+| `resolve_my_inquiry` | POST /inquiries/:id/resolve `resolveMyInquiry` | — | — | `inquiry_id` |
+
+`attachments` は `[{ name, content_type, content_base64 }]`（5 つまで・解いた中身の合計 3MB まで）。`attachment_ids` と `context` は道具の入力に持たない（他人の添付の id を Claude が直に渡す道を作らない・画面の情報は web の画面だけの物）。","- [ ] 下の表の 25 行（K1537-API-001〜025）が緑：`apps/api/test/features/mcp/inquiries.test.ts`（土台：K-949 の `inquiry.harness.ts`・K-1516 の `mcp.harness.ts`）
+- [ ] K-1516 の照らす検査（範囲の中の operationId に道具が欠けたら赤）で、listMyInquiries・getMyInquiry・createInquiry・uploadInquiryAttachment・postInquiryMessage・resolveMyInquiry の 6 口が欠けにならない
+- [ ] 手元の CI（このチケットの範囲）が緑"
