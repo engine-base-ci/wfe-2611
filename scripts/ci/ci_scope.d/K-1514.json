@@ -13,6 +13,7 @@
    "tests": [
     "apps/api/test/features/F1/oauth-protocol.test.ts",
     "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/oauth-guard.test.ts",
     "packages/auth/test/oauth.test.ts"
    ]
   },
@@ -23,7 +24,8 @@
    ],
    "tests": [
     "apps/api/test/features/F1/oauth-protocol.test.ts",
-    "apps/api/test/features/F1/oauth-consent.test.ts"
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/oauth-guard.test.ts"
    ]
   }
  ]
