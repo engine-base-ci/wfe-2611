@@ -15,6 +15,9 @@ export const VIEWER: Record<Viewer, { name: string; full: string; initial: strin
   suzu: { name: "鈴木", full: "鈴木 一郎", initial: "鈴", role: "R3" },
   tana: { name: "田中", full: "田中 美咲", initial: "田", role: "R3" },
 };
+
+/** 見る人 → 見本の人の id（メンバーの頁の行の id と同じ・外枠の丸を personTone で塗る・K-1438） */
+const PERSON_ID: Record<Viewer, string> = { taka: "taka", sato: "sato", suzu: "suzuki", tana: "tanaka" };
 const GROUPS: Group[] = [
   { code: "EG", name: "営業", href: "/tickets?scope=eg", pending: true, tone: "teal" },
   { code: "JD", name: "受託開発", href: "/tickets?scope=jd", pending: true, tone: "plum" },
@@ -40,7 +43,7 @@ export function Frame({ theme, viewer, screen, crumbs, children, dialog }: Frame
         screen={screen}
         crumbs={crumbs}
         workspace={{ name: "ENGINE BASE", initial: "E" }}
-        member={{ name: v.name, initial: v.initial }}
+        member={{ name: v.name, initial: v.initial, id: PERSON_ID[viewer] }}
         groups={GROUPS}
         bridgeConnected
         theme={theme}
