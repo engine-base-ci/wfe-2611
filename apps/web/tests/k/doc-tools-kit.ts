@@ -100,7 +100,7 @@ export const topTexts = (n: Node): string[] =>
       .join(""),
   );
 
-/** 押せない形か（native の disabled か aria-disabled）。手当て（K-1356 の門）を待ってから読む（K-1363 の DW2） */
+/** 押せない形か（native の disabled か aria-disabled）。手当て（hydration）が付いてから読む（K-1363） */
 export const isOff = async (l: Locator): Promise<boolean> => {
   await hydrated(l.page());
   return (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
