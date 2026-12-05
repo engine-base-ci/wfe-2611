@@ -36,14 +36,18 @@ const atLeast350 = (v: string): boolean => {
   return a > 3 || (a === 3 && b >= 5);
 };
 
-/** 空の頁に、mermaid が使う DOMPurify を読み込む */
+/** 空の頁に、mermaid が使う DOMPurify を読み込む。
+ *  DOMPurify 3 の UMD は関数（root を受けて作り直す）に sanitize を生やした物を window.DOMPurify に置くので、
+ *  読み込めたことは「sanitize が関数として在る」で待つ */
 async function loadPurify(page: Page): Promise<void> {
   const { dir } = purifyOfMermaid();
   await page.setContent("<!doctype html><html><body></body></html>");
   await page.addScriptTag({ content: readFileSync(join(dir, "dist/purify.min.js"), "utf8") });
   await expect
-    .poll(() => page.evaluate(() => typeof (window as unknown as { DOMPurify?: unknown }).DOMPurify))
-    .toBe("object");
+    .poll(() =>
+      page.evaluate(() => typeof (window as unknown as { DOMPurify?: { sanitize?: unknown } }).DOMPurify?.sanitize),
+    )
+    .toBe("function");
 }
 
 test("K1504-WEB-001 mermaid が解く dompurify は 3.5.0 以上で、lockfile の dompurify はどれも 3.5.0 以上", () => {
