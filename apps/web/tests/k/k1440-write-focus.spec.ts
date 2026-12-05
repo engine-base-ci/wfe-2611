@@ -134,6 +134,8 @@ test("K1440-UI-001 本番の作る画面（幅 1440）：見えている書く�
   page,
 }) => {
   await openCreatePage(page);
+  // 本文の箱は遅く読む部品（DocEditor・next/dynamic）なので、出てから書く欄を数える
+  await expect(page.locator('[contenteditable="true"]').first(), "本文の箱（contenteditable）が出ない").toBeVisible();
   const r = await focusDiff(page);
   test.info().annotations.push({ type: "測った書く欄", description: r.names.join("・") });
   expect(r.n, r.names.join("・")).toBeGreaterThanOrEqual(5);
