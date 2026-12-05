@@ -27,6 +27,8 @@ export interface BarMenuProps {
   disabled?: boolean;
   /** 帯の Tab の停止点（roving tabindex） */
   tabIndex: number;
+  /** 道具のボタンの class（浮く帯の k-bubble-btn・K-1451） */
+  className?: string;
   onFocusTool: () => void;
   /** 道具の中身（字と ▾） */
   children: ReactNode;
@@ -36,7 +38,7 @@ function stopBase(event: { preventBaseUIHandler: () => void }) {
   event.preventBaseUIHandler();
 }
 
-export function BarMenu({ label, items, disabled = false, tabIndex, onFocusTool, children }: BarMenuProps) {
+export function BarMenu({ label, items, disabled = false, tabIndex, className, onFocusTool, children }: BarMenuProps) {
   const [open, setOpen] = useState(false);
   // native の disabled は渡さない（焦点が道具から落ちる）。開く手は Base UI の手前で止める（components/k/menu.tsx と同じ）
   const stop = disabled
@@ -79,6 +81,7 @@ export function BarMenu({ label, items, disabled = false, tabIndex, onFocusTool,
         aria-label={label}
         title={label}
         tabIndex={tabIndex}
+        className={className}
         data-tool={label}
         aria-expanded={open}
         aria-disabled={disabled ? true : undefined}
