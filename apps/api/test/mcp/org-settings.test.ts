@@ -1,21 +1,15 @@
 // K-1538「MCP の道具（M13）：会社の組み立て」の試験・その 1（グループ・層・ゲストのグループ・人の並び・会社の設定・まとまりの守り）。
-//   行 ID（K1538-API-001〜037）は 11_tickets/K-1538.md の表と 1 対 1。招く 4 つは org-invite.test.ts（K1538-API-040〜060）。
-//   本物の Postgres・本物の口の入口（createApp と契約の op）・本物の口の振る舞い（hooks）。Claude の呼び出しは MCP の口（K-1516 の /mcp）を通す。
-//   土台は K-1516 の apps/api/test/features/mcp/mcp.harness.ts（setupMcp）。K-1516 の文に書いた名前だけを使う：
-//     setupMcp({ hooks })        → AdminHarness（K-800 の admin.harness.ts：world・make・call・json・num・rows・one・audits・breakOn・mails・failMailTo・limits）に下を足した物
-//     h.tool(p, name, args, o?)  → Claude（モデル）から tools/call。答え ToolReply { isError, data, text, meta }
-//                                   data：通れば口の答えの体そのまま／口が断れば { status, ...口の断りの体 }
-//     h.press(p, draft, o?)      → 確かめのカードのボタンから同じ道具を呼ぶ（下書きの答えの合言葉を添える・visibility app）
-//     h.tools(p)                 → tools/list の道具（name・title・description・inputSchema・annotations・_meta）
-//     h.closeGroup(tenantId, g)  → その会社のプランでトグルのまとまり g（D-191.7 の名前）を閉じる／h.openGroup で開け直す
-//     h.claudeAudits(tenantId, action) → 証跡のうち「本人（Claude から）」の印が付いた行の数
-//     CARD_URIS.confirm（apps/api/src/mcp/cards/uris.ts）
+//   行 ID（K1538-API-001〜037）は 11_tickets/K-1538.md の表と 1 対 1。招く 5 つは org-invite.test.ts（K1538-API-040〜059）。
+//   土台は tools.harness.ts（K-1516 の registerMcp・buildRegistry・recordAudit に、道具のファイル apps/api/src/mcp/tools/org.ts を載せたアプリ）。
+//   道具の答えの写し（toResult）は K-1516 の決め：通れば structuredContent が口の体／口が断れば isError・structuredContent { status, code }・本文は決めた文。
+//   入力の確かめ（checkInput）で落ちれば isError・本文「入力を直してください：<欄>…」で口を呼ばない。プランで閉じていれば「いまのプランでは使えません（<まとまり>）」。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { describe, expect, it } from "vitest";
-import type { World } from "../F10/admin.harness.js";
-import { setupMcp, type ToolReply } from "./mcp.harness.js";
+import type { World } from "../features/F10/admin.harness.js";
+import { setupMcpTools, type ToolReply } from "./tools.harness.js";
 
-const h = setupMcp({
+const h = setupMcpTools({
+  toolFiles: ["org"],
   hooks: [
     "f10-admin",
     "f10-layers",
@@ -28,6 +22,7 @@ const h = setupMcp({
   ],
 });
 
+/** まとまり settings_read（設定の読み）の 6 つ・readOnly */
 const READS = [
   "list_scopes",
   "list_layers",
@@ -36,6 +31,7 @@ const READS = [
   "list_workspace_members",
   "get_workspace_settings",
 ];
+/** まとまり settings_write（設定の変更）の 13 つ。invite_members は下書きだけ（readOnly）・send_invitations はカードだけが呼ぶ */
 const WRITES = [
   "create_scope",
   "update_scope",
@@ -45,12 +41,15 @@ const WRITES = [
   "update_guest_group",
   "delete_guest_group",
   "invite_members",
+  "send_invitations",
   "create_invitation_link",
   "resend_invitation",
   "revoke_invitation",
   "update_workspace_settings",
 ];
-const DESTRUCTIVE = ["delete_guest_group", "invite_members", "resend_invitation", "revoke_invitation"];
+const READ_ONLY = [...READS, "invite_members"];
+const DESTRUCTIVE = ["delete_guest_group", "send_invitations", "resend_invitation", "revoke_invitation"];
+const CARDED = ["invite_members", "send_invitations"];
 const PLAN_OFF = "いまのプランでは使えません";
 
 type J = Record<string, unknown>;
@@ -62,11 +61,8 @@ const layers = (w: World) => h.num("select count(*) as n from layers where tenan
 const guestGroups = (w: World) =>
   h.num("select count(*) as n from guest_groups where tenant_id = $1 and deleted_at is null", [w.tenantId]);
 const audits = (w: World) => h.num("select count(*) as n from audit_events where tenant_id = $1", [w.tenantId]);
-/** 口に直に送った答え（status と体） */
-const direct = async (p: World["admin"], method: string, path: string, body?: unknown) => {
-  const r = await h.call(p, method, path, body === undefined ? {} : { body });
-  return { status: r.status, body: (await h.json(r)) as J };
-};
+/** 口に直に送った答え（同じアプリ・画面のログイン） */
+const direct = (p: World["admin"], method: string, path: string, body?: unknown) => h.api(p, method, path, body);
 const sameAsApi = (t: ToolReply, a: { status: number; body: J }) => {
   if (a.status >= 400) {
     expect(t.isError).toBe(true);
@@ -85,10 +81,10 @@ const guestGroup = async (w: World, name: string) =>
   ).id;
 
 describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人の並び・会社の設定", () => {
-  it("K1538-API-001 tools/list：18 の名前・title・読むだけ 6 つ・戻せない 4 つ・確かめのカードは invite_members だけ", async () => {
+  it("K1538-API-001 tools/list：19 の名前・title・日本語の説明・読むだけ 7 つ・戻せない 4 つ・確かめのカードは invite_members（model と app）と send_invitations（app だけ）", async () => {
     await h.ready();
     const w = await h.world();
-    const { CARD_URIS } = (await import("../../../src/mcp/cards/uris.js")) as { CARD_URIS: Record<string, string> };
+    const { CARD_URIS } = (await import("../../src/mcp/cards/uris.ts")) as { CARD_URIS: Record<string, string> };
     const all = await h.tools(w.admin);
     const mine = all.filter((t) => [...READS, ...WRITES].includes(String(t["name"])));
     expect(mine.map((t) => t["name"]).sort()).toEqual([...READS, ...WRITES].sort());
@@ -97,31 +93,43 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
       const a = (t["annotations"] ?? {}) as J;
       expect(String(t["title"] ?? "").length, name).toBeGreaterThan(0);
       expect(String(t["description"] ?? ""), name).toMatch(/[ぁ-んァ-ン一-龥]/);
-      expect(a["readOnlyHint"] === true, name).toBe(READS.includes(name));
+      expect(a["readOnlyHint"] === true, name).toBe(READ_ONLY.includes(name));
       expect(a["destructiveHint"] === true, name).toBe(DESTRUCTIVE.includes(name));
-      const uri = ((t["_meta"] as J | undefined)?.["ui"] as J | undefined)?.["resourceUri"];
-      expect(uri ?? null, name).toBe(name === "invite_members" ? CARD_URIS["confirm"] : null);
+      const ui = (t["_meta"] as J | undefined)?.["ui"] as J | undefined;
+      expect(ui?.["resourceUri"] ?? null, name).toBe(CARDED.includes(name) ? CARD_URIS["confirm"] : null);
     }
+    const vis = (n: string) => ((mine.find((t) => t["name"] === n)?.["_meta"] as J)["ui"] as J)["visibility"];
+    expect(vis("send_invitations")).toEqual(["app"]);
+    expect(vis("invite_members")).toEqual(["model", "app"]);
   });
 
   it("K1538-API-002 入力の形：契約の体の欄と道の id・一覧は絞りの欄と cursor・limit だけ（sort は出さない）・知らない欄は持たない", async () => {
     await h.ready();
     const w = await h.world();
     const byName = Object.fromEntries((await h.tools(w.admin)).map((t) => [String(t["name"]), t]));
-    const props = (n: string) => Object.keys(((byName[n]?.["inputSchema"] as J)?.["properties"] ?? {}) as J).sort();
-    const req = (n: string) => ((((byName[n]?.["inputSchema"] as J)?.["required"] ?? []) as string[]) ?? []).sort();
+    const schema = (n: string) => (byName[n]?.["inputSchema"] ?? {}) as J;
+    const props = (n: string) => Object.keys((schema(n)["properties"] ?? {}) as J).sort();
+    const req = (n: string) => [...((schema(n)["required"] ?? []) as string[])].sort();
     expect(props("create_scope")).toEqual(
       ["color", "layer_id", "manager_member_ids", "member_ids", "name", "parent_id", "ticket_prefix"].sort(),
     );
-    expect(props("update_scope")).toEqual(["color", "id", "manager_member_ids", "name", "position"].sort());
-    expect(req("update_scope")).toContain("id");
+    expect(req("create_scope")).toEqual(["name", "ticket_prefix"]);
+    expect(props("update_scope")).toEqual(["color", "id", "manager_member_ids", "name", "position"]);
+    expect(req("update_scope")).toEqual(["id"]);
     expect(props("list_scopes")).toEqual(["cursor", "layer_id", "limit"]);
+    expect(props("list_layers")).toEqual(["cursor", "limit"]);
     expect(props("list_guest_groups")).toEqual(["cursor", "limit", "scope_id"]);
-    expect(props("invite_members")).toEqual(["emails", "guest_group_id", "message", "role_key", "scope_id"]);
+    for (const n of ["invite_members", "send_invitations"]) {
+      expect(props(n), n).toEqual(["emails", "guest_group_id", "message", "role_key", "scope_id"]);
+      expect(req(n), n).toEqual(["emails", "role_key"]);
+    }
+    expect(props("create_invitation_link")).toEqual(["role_key", "scope_id"]);
+    for (const n of ["resend_invitation", "revoke_invitation", "get_member", "delete_guest_group"])
+      expect([props(n), req(n)], n).toEqual([["id"], ["id"]]);
     expect(props("update_workspace_settings")).toEqual(["name"]);
     expect(props("get_workspace_settings")).toEqual([]);
-    for (const n of ["create_scope", "update_layer", "delete_guest_group", "resend_invitation"])
-      expect((byName[n]?.["inputSchema"] as J)["additionalProperties"], n).toBe(false);
+    expect(props("list_workspace_members")).toEqual([]);
+    for (const n of [...READS, ...WRITES]) expect(schema(n)["additionalProperties"], n).toBe(false);
   });
 
   it("K1538-API-003 list_scopes：メンバーが読める・営業・受託開発・経理の 3 つ・口 GET /scopes と同じ並び", async () => {
@@ -166,7 +174,7 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect((d(again)["data"] as J[]).map((s) => s["id"])).toContain(id);
   });
 
-  it("K1538-API-006 create_scope 入力の誤り：番号の頭「T」・色が 6 つの外 → isError・422・code と欄は口に直に送った答えと同じ・行は増えない", async () => {
+  it("K1538-API-006 create_scope 入力の誤り：番号の頭「T」・色が 6 つの外 → isError・422・code は口に直に送った答えと同じ・本文に口の欄の名前・行は増えない", async () => {
     await h.ready();
     const w = await h.world();
     const before = await scopes(w);
@@ -178,19 +186,21 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
       const api = await direct(w.admin, "POST", "/scopes", body);
       expect(api.status).toBe(422);
       sameAsApi(t, api);
-      expect(d(t)["details"] ?? d(t)["field"]).toEqual(api.body["details"] ?? api.body["field"]);
+      const fields = ((api.body["details"] as { field: string }[] | undefined) ?? []).map((x) => x.field);
+      for (const fl of fields.length ? fields : [String(api.body["field"])]) expect(t.text, fl).toContain(fl);
     }
     expect(await scopes(w)).toBe(before);
   });
 
-  it("K1538-API-007 create_scope 同じ番号の頭 → 409 E-GRP-010・口の文と同じ・行は 1 つのまま", async () => {
+  it("K1538-API-007 create_scope 同じ番号の頭 → structuredContent はちょうど { status 409, code E-GRP-010 }・本文は口の message・行は 1 つのまま", async () => {
     await h.ready();
     const w = await h.world();
     const before = await scopes(w);
     const t = await h.tool(w.admin, "create_scope", { name: "別の営業", ticket_prefix: "EG" });
     expect(t.isError).toBe(true);
-    expect(d(t)).toMatchObject({ status: 409, code: "E-GRP-010" });
-    expect(t.text).toContain(String(d(t)["message"]));
+    expect(d(t)).toEqual({ status: 409, code: "E-GRP-010" });
+    const api = await direct(w.admin, "POST", "/scopes", { name: "別の営業", ticket_prefix: "EG" });
+    expect(t.text).toContain(String(api.body["message"]));
     expect(await scopes(w)).toBe(before);
   });
 
@@ -303,8 +313,8 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect(await guestGroups(w)).toBe(before + 1);
     expect(JSON.stringify(d(t))).toContain("ABC 商事");
     const dup = await h.tool(w.admin, "create_guest_group", { name: " ＡＢＣ 商事 ", request_scope_id: w.eg });
-    expect(d(dup)).toMatchObject({ status: 409, code: "E-GST-002" });
-    for (const k of ["field", "details"]) expect(Object.keys(d(dup))).not.toContain(k);
+    expect(d(dup)).toEqual({ status: 409, code: "E-GST-002" });
+    expect(dup.text).toContain("同じ名前のゲストのグループがあります");
     expect(await guestGroups(w)).toBe(before + 1);
   });
 
@@ -363,7 +373,8 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     await h.ready();
     const w = await h.world();
     const o = await h.tool(w.admin, "get_member", { id: w.outsider.id });
-    expect(d(o)).toMatchObject({ status: 404, code: "E-MEM-002" });
+    expect(d(o)).toEqual({ status: 404, code: "E-MEM-002" });
+    expect(o.text).toBe("見つかりません（消されたか、見る権限がありません）");
     expect(JSON.stringify(d(o)) + o.text).not.toContain("別の会社の管理者");
     for (const p of [w.member, w.mgr])
       expect(d(await h.tool(p, "get_member", { id: w.admin.id })), p.name).toMatchObject({ status: 403 });
@@ -372,8 +383,10 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
   it("K1538-API-022 list_workspace_members：管理者 → グループごとの人と招待中の人（口と同じ）／メンバー → 403", async () => {
     await h.ready();
     const w = await h.world();
-    await h.call(w.admin, "POST", "/invitations", {
-      body: { emails: ["wait-k1538@engine-base.example"], role_key: "member", scope_id: w.eg },
+    await h.api(w.admin, "POST", "/invitations", {
+      emails: ["wait-k1538@engine-base.example"],
+      role_key: "member",
+      scope_id: w.eg,
     });
     const t = await h.tool(w.admin, "list_workspace_members", {});
     expect(t.isError, t.text).toBe(false);
@@ -418,11 +431,11 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect((await h.one<J>("select name from tenants where id = $1", [w.tenantId]))["name"]).toBe(name0);
   });
 
-  it("K1538-API-026 プラン：設定の変更を閉じる → 書く 12 が全部「いまのプランでは使えません」・行・証跡・メールが増えない・読む 6 は通る", async () => {
+  it("K1538-API-026 プラン：設定の変更（settings_write）を閉じる → 13 が全部「いまのプランでは使えません（設定の変更）」・行・証跡・メールが増えない・読む 6 は通る", async () => {
     await h.ready();
     const w = await h.world();
     const gid = await guestGroup(w, "閉じる会社");
-    await h.closeGroup(w.tenantId, "設定の変更");
+    h.closeGroup(w.tenantId, "settings_write");
     const [s0, l0, g0, a0, m0] = [
       await scopes(w),
       await layers(w),
@@ -439,6 +452,7 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
       update_guest_group: { id: gid, name: "閉" },
       delete_guest_group: { id: gid },
       invite_members: { emails: ["closed-k1538@engine-base.example"], role_key: "member", scope_id: w.eg },
+      send_invitations: { emails: ["closed-k1538@engine-base.example"], role_key: "member", scope_id: w.eg },
       create_invitation_link: { scope_id: w.eg, role_key: "member" },
       resend_invitation: { id: "00000000-0000-4000-8000-0000000000dd" },
       revoke_invitation: { id: "00000000-0000-4000-8000-0000000000dd" },
@@ -447,7 +461,7 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     for (const n of WRITES) {
       const t = await h.tool(w.admin, n, args[n]!);
       expect(t.isError, n).toBe(true);
-      expect(t.text, n).toContain(PLAN_OFF);
+      expect(t.text, n).toContain(`${PLAN_OFF}（設定の変更）`);
     }
     expect([await scopes(w), await layers(w), await guestGroups(w), await audits(w), h.mails.length]).toEqual([
       s0,
@@ -467,15 +481,15 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect((await h.tool(w.admin, "get_member", { id: w.mgr.id })).isError).toBe(false);
   });
 
-  it("K1538-API-027 プラン：設定の読みを閉じる → 読む 6 が「いまのプランでは使えません」（中身を出さない）・書く物（create_layer）は通る", async () => {
+  it("K1538-API-027 プラン：設定の読み（settings_read）を閉じる → 読む 6 が「いまのプランでは使えません（設定の読み）」（中身を出さない）・書く物（create_layer）は通る", async () => {
     await h.ready();
     const w = await h.world();
-    await h.closeGroup(w.tenantId, "設定の読み");
+    h.closeGroup(w.tenantId, "settings_read");
     for (const n of READS) {
       const t = await h.tool(w.admin, n, n === "get_member" ? { id: w.mgr.id } : {});
       expect(t.isError, n).toBe(true);
-      expect(t.text, n).toContain(PLAN_OFF);
-      expect(JSON.stringify(d(t)), n).not.toContain("佐藤 花子");
+      expect(t.text, n).toContain(`${PLAN_OFF}（設定の読み）`);
+      expect(JSON.stringify(d(t)) + t.text, n).not.toContain("佐藤 花子");
     }
     expect((await h.tool(w.admin, "create_layer", { label: "通る", order_no: 5 })).isError).toBe(false);
   });
@@ -483,9 +497,9 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
   it("K1538-API-028 プラン：閉じた後に開け直す → 次の呼びから通る（前の断りを覚えていない）", async () => {
     await h.ready();
     const w = await h.world();
-    await h.closeGroup(w.tenantId, "設定の変更");
+    h.closeGroup(w.tenantId, "settings_write");
     expect((await h.tool(w.admin, "create_layer", { label: "後で", order_no: 6 })).isError).toBe(true);
-    await h.openGroup(w.tenantId, "設定の変更");
+    h.openGroup(w.tenantId, "settings_write");
     const t = await h.tool(w.admin, "create_layer", { label: "後で", order_no: 6 });
     expect(t.isError, t.text).toBe(false);
   });
@@ -493,11 +507,11 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
   it("K1538-API-029 別の会社のプラン：ほかの会社で閉じても、この会社の道具は通る（会社ごと）", async () => {
     await h.ready();
     const w = await h.world();
-    await h.closeGroup(w.other.tenantId, "設定の変更");
+    h.closeGroup(w.other.tenantId, "settings_write");
     expect((await h.tool(w.admin, "create_layer", { label: "通る", order_no: 7 })).isError).toBe(false);
   });
 
-  it("K1538-API-030 記録：書く道具の証跡は呼んだ人で「本人（Claude から）」の印（scope.create・layer.update・guest_group.created・workspace.renamed）・読むだけは証跡を増やさない", async () => {
+  it("K1538-API-030 記録：書く道具は口の証跡（呼んだ人）と mcp.tool_call 1 行（payload via claude・operations に口と状態）・読むだけは mcp.tool_call を書かない", async () => {
     await h.ready();
     const w = await h.world();
     const lay = String(inner(await h.tool(w.admin, "create_layer", { label: "記録", order_no: 2 }))["id"]);
@@ -505,36 +519,45 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     await h.tool(w.admin, "update_layer", { id: lay, label: "記録 2" });
     await h.tool(w.admin, "create_guest_group", { name: "記録の会社", request_scope_id: w.eg });
     await h.tool(w.admin, "update_workspace_settings", { name: "記録の会社名" });
-    for (const a of ["scope.create", "layer.update", "guest_group.created", "workspace.renamed"]) {
-      expect(await h.claudeAudits(w.tenantId, a), a).toBe(1);
+    const pairs: [string, string, string, number][] = [
+      ["create_scope", "scope.create", "createScope", 201],
+      ["update_layer", "layer.update", "updateLayer", 200],
+      ["create_guest_group", "guest_group.created", "createGuestGroup", 201],
+      ["update_workspace_settings", "workspace.renamed", "updateWorkspace", 200],
+    ];
+    for (const [tool, action, op, status] of pairs) {
       expect(
         await h.num(
           "select count(*) as n from audit_events where tenant_id = $1 and action = $2 and actor_member_id = $3",
-          [w.tenantId, a, w.admin.id],
+          [w.tenantId, action, w.admin.id],
         ),
-        a,
+        action,
       ).toBe(1);
+      const rows = await h.mcpAudits(w.tenantId, tool);
+      expect(rows.length, tool).toBe(1);
+      expect(rows[0]!["actor_member_id"], tool).toBe(w.admin.id);
+      expect(rows[0]!["payload"], tool).toMatchObject({ via: "claude", operations: [{ operation_id: op, status }] });
     }
-    const a0 = await audits(w);
-    for (const n of ["list_scopes", "list_layers", "list_guest_groups", "get_workspace_settings"])
+    for (const n of ["list_scopes", "list_layers", "list_guest_groups", "get_workspace_settings"]) {
       await h.tool(w.admin, n, {});
-    expect(await audits(w)).toBe(a0);
+      expect(await h.mcpAudits(w.tenantId, n), n).toEqual([]);
+    }
   });
 
-  it("K1538-API-031 失敗：DB が落ちる（scopes の insert）→ isError・503 E-PAGE-003 の文・scopes も証跡も増えない", async () => {
+  it("K1538-API-031 失敗：DB が落ちる（scopes の insert）→ isError・{ status 503, code E-PAGE-003 }・本文「Kaname で問題が起きました」・scopes も証跡も増えない", async () => {
     await h.ready();
     const w = await h.world();
     const [s0, a0] = [await scopes(w), await audits(w)];
     await h.breakOn("scopes", w.tenantId, "insert", async () => {
       const t = await h.tool(w.admin, "create_scope", { name: "落ちる", ticket_prefix: "FL" });
       expect(t.isError).toBe(true);
-      expect(d(t)).toMatchObject({ status: 503, code: "E-PAGE-003" });
-      expect(t.text).toContain("Kaname の調子が悪くなっています");
+      expect(d(t)).toEqual({ status: 503, code: "E-PAGE-003" });
+      expect(t.text).toContain("Kaname で問題が起きました");
     });
     expect([await scopes(w), await audits(w)]).toEqual([s0, a0]);
   });
 
-  it("K1538-API-032 上限：create_scope の上限 1/分 → 2 回目は isError・429 と retry_after_sec（数）・行は 1 つだけ増える", async () => {
+  it("K1538-API-032 上限：create_scope の上限 1/分 → 2 回目は isError・{ status 429, code RATE_LIMITED }・本文「混み合っています」・行は 1 つだけ増える", async () => {
     await h.ready();
     const w = await h.world();
     const saved = h.limits["createScope"];
@@ -543,8 +566,8 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
       const s0 = await scopes(w);
       expect((await h.tool(w.admin, "create_scope", { name: "上限 1", ticket_prefix: "RA" })).isError).toBe(false);
       const t = await h.tool(w.admin, "create_scope", { name: "上限 2", ticket_prefix: "RB" });
-      expect(d(t)["status"]).toBe(429);
-      expect(typeof d(t)["retry_after_sec"]).toBe("number");
+      expect(d(t)).toEqual({ status: 429, code: "RATE_LIMITED" });
+      expect(t.text).toContain("混み合っています");
       expect(await scopes(w)).toBe(s0 + 1);
     } finally {
       if (saved === undefined) delete h.limits["createScope"];
@@ -603,16 +626,18 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect(await layers(w)).toBe(l0);
   });
 
-  it("K1538-API-037 入力：知らない引数・uuid でない id → isError・422（欄つき）・口を呼んでも行は増えない", async () => {
+  it("K1538-API-037 入力：知らない引数 → isError・本文「入力を直してください」と欄の名前・口を呼ばない／uuid でない id → 口の 422・行は増えない", async () => {
     await h.ready();
     const w = await h.world();
     const l0 = await layers(w);
+    const a0 = await audits(w);
     const u = await h.tool(w.admin, "create_layer", { label: "余計", order_no: 2, key: "x" });
     expect(u.isError).toBe(true);
-    expect(d(u)["status"]).toBe(422);
+    expect(u.text).toContain("入力を直してください");
+    expect(u.text).toContain("key");
     const bad = await h.tool(w.admin, "update_layer", { id: "abc", label: "x" });
+    expect(bad.isError).toBe(true);
     expect(d(bad)["status"]).toBe(422);
-    expect(JSON.stringify(d(bad))).toContain("id");
-    expect(await layers(w)).toBe(l0);
+    expect([await layers(w), await audits(w)]).toEqual([l0, a0]);
   });
 });
