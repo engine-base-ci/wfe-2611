@@ -1,6 +1,6 @@
 # チケットを作る（/tickets の作る面・/tickets/[id] の読むだけの詳細）の テスト仕様（L1・K-60）
 
-> 操作要素 1 つ＝1 行（D-128.113・G28）。ID を名前に持つ Playwright（apps/web/tests/features/F4/create-ticket.spec.ts）が実 Chrome で通れば PASS。
+> 操作要素 1 つ＝1 行（D-128.113・G28）。ID を名前に持つ Playwright（apps/web/tests/features/F4/create-ticket.spec.ts・create-ticket-draft.spec.ts・create-ticket-edge.spec.ts。共通の準備は create-ticket-setup.ts）が実 Chrome で通れば PASS。
 > 口（API）は画面の試験の中では網の手前で差し替える（口の振る舞いは apps/api/test/features/F4/create-ticket.test.ts が本物の DB で持つ）。
 > テスト項目の「（役割）「名前」」は、画面の操作要素と突き合わせる鍵（K60-UI-000 が、作る面を開いた状態で行の無い要素を赤にする）。
 
