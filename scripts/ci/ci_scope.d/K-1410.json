@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/app/(dev)/dev/mock/v104-detail/mocks.tsx", "apps/web/features/F4/ticket-peek/ticket-peek.tsx", "apps/web/features/F4/ticket-peek/ticket-peek.css", "apps/web/features/F7/overview/pick-group.tsx", "apps/web/features/F7/overview/pick-group.css"], "tests": ["apps/web/tests/k/k1410-peek-parts.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1410-peek-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-detail/mocks.tsx の状態の並びと、部品 features/F4/ticket-peek・features/F7/overview/pick-group の .tsx・.css を読む（K-1410）"
+ }
+}
