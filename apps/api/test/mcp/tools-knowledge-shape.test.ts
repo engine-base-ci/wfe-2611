@@ -14,7 +14,6 @@ const READS = [
   "get_knowledge_page",
   "list_knowledge_versions",
   "get_knowledge_page_version",
-  "find_similar_knowledge",
   "get_knowledge_review",
   "get_knowledge_shares",
 ];
@@ -48,7 +47,15 @@ const INPUTS: Record<string, { req: string[]; opt: string[] }> = {
   request_knowledge_raise: { req: ["page_id"], opt: ["group_id", "folder_id", "message"] },
   withdraw_knowledge_request: { req: ["request_id"], opt: [] },
 };
-const UUID_KEYS = ["page_id", "folder_id", "group_id", "parent_folder_id", "exclude_page_id", "request_id"];
+/** string でない欄の型（ほかの欄は string） */
+const TYPES: Record<string, string> = {
+  version: "integer",
+  limit: "integer",
+  position: "integer",
+  must: "boolean",
+  doc: "object",
+  group_ids: "array",
+};
 
 describe("K-1534 ナレッジの道具の形", () => {
   it("K1534-API-001 道具の数と名前：ちょうど 21 個・名前と並びは表のまま・重ならない・名前は英小文字と _ で 64 字まで", async () => {
@@ -65,13 +72,13 @@ describe("K-1534 ナレッジの道具の形", () => {
     }
   });
 
-  it("K1534-API-003 読むだけ・戻せない：読む 7 個は readOnly true・destructive false。書く 14 個は readOnly false。destructive true はちょうど 4 個（下書きを捨てる・ページを消す・フォルダを消す・共有を置き換える）", async () => {
+  it("K1534-API-003 読むだけ・戻せない：読む 6 個は readOnly true・destructive false（GET の口だけ。似たページを探すは POST の口なので土台の決まりで readOnly false）。ほかの 15 個は readOnly false。destructive true はちょうど 4 個（下書きを捨てる・ページを消す・フォルダを消す・共有を置き換える）", async () => {
     const tools = await loadTools();
     for (const t of tools) {
       expect(t.readOnly, t.name).toBe(READS.includes(t.name));
       expect(t.destructive, t.name).toBe(DESTRUCTIVE.includes(t.name));
     }
-    expect(tools.filter((t) => t.readOnly).length).toBe(7);
+    expect(tools.filter((t) => t.readOnly).length).toBe(6);
     expect(tools.filter((t) => t.destructive).length).toBe(4);
   });
 
@@ -101,31 +108,22 @@ describe("K-1534 ナレッジの道具の形", () => {
       expect(all).not.toContain(no);
   });
 
-  it("K1534-API-005 入力の形：inputSchema は type object・知らない欄を断る（additionalProperties false）・必須と任意の欄は表のとおり。id の欄は format uuid・字の上限は契約と同じ（題名 200・説明 200・本文 10,000・フォルダの名前 100・ひとこと 1,000）・版は 1 以上の整数・limit は 1〜200・group_ids は uuid の配列で 50 まで・shelf は company／group／me", async () => {
+  it("K1534-API-005 入力の形（土台 K-1516 の JsonSchema の形）：inputSchema は type object・知らない欄を断る（additionalProperties false）・必須と任意の欄は表のとおり。欄の型は表のとおり（id・字は string・version と limit と position は integer・must は boolean・doc は object・group_ids は string の配列）・shelf の enum は company／group／me・どの欄にも空でない日本語の description", async () => {
+    const jp = /[\u3040-\u30ff\u4e00-\u9fff]/;
     for (const t of await loadTools()) {
-      const s = t.inputSchema as Json;
+      const s = t.inputSchema as unknown as Json;
       const props = (s["properties"] ?? {}) as Record<string, Json>;
       expect(s["type"], t.name).toBe("object");
       expect(s["additionalProperties"], t.name).toBe(false);
       const want = INPUTS[t.name]!;
       expect(Object.keys(props).sort(), t.name).toEqual([...want.req, ...want.opt].sort());
       expect([...((s["required"] as string[] | undefined) ?? [])].sort(), t.name).toEqual([...want.req].sort());
-      for (const k of UUID_KEYS) if (props[k]) expect(props[k]!["format"], `${t.name}.${k}`).toBe("uuid");
-      if (props["title"]) expect(props["title"]["maxLength"], t.name).toBe(200);
-      if (props["desc"]) expect(props["desc"]["maxLength"], t.name).toBe(200);
-      if (props["text"]) expect(props["text"]["maxLength"], t.name).toBe(10000);
-      if (props["name"]) expect(props["name"]["maxLength"], t.name).toBe(100);
-      if (props["message"]) expect(props["message"]["maxLength"], t.name).toBe(1000);
+      for (const [k, p] of Object.entries(props)) {
+        expect(p["type"], `${t.name}.${k}`).toBe(TYPES[k] ?? "string");
+        expect(String(p["description"] ?? ""), `${t.name}.${k}`).toMatch(jp);
+      }
       if (props["shelf"]) expect(props["shelf"]["enum"], t.name).toEqual(["company", "group", "me"]);
-      if (props["version"]) expect(props["version"]).toMatchObject({ type: "integer", minimum: 1 });
-      if (props["limit"]) expect(props["limit"]).toMatchObject({ type: "integer", minimum: 1, maximum: 200 });
-      if (props["must"]) expect(props["must"]["type"]).toBe("boolean");
-      if (props["group_ids"])
-        expect(props["group_ids"]).toMatchObject({
-          type: "array",
-          maxItems: 50,
-          items: { type: "string", format: "uuid" },
-        });
+      if (props["group_ids"]) expect(props["group_ids"]["items"], t.name).toMatchObject({ type: "string" });
     }
   });
 

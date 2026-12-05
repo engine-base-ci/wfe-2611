@@ -1,6 +1,6 @@
 // K-1534「MCP の道具（M9・21 個）：ナレッジ」の試験が共有する小さな道具（行は tools-knowledge-*.test.ts）。
 //   道具の定義は apps/api/src/mcp/tools/knowledge.ts（この葉が書く・export const tools）。道具の型（McpTool）と、道具が口を呼ぶ形
-//   （run(input, api)・api(operationId, { params, query, body }) が口の答え { status, body } を返す・道具は土台の toResult で道具の答えに変える）は
+//   （run(input, api, ctx)・api(operationId, { params, query, body }) が口の答え { status, body } を返す・道具は土台の toResult で道具の答えに変える・ctx は tenantId・memberId・clientName・openLink）は
 //   土台 K-1516（apps/api/src/mcp/types.ts・gate.ts）。
 //   道具の中身は「契約の口を 1 つ中で呼ぶ」だけ（判定を別に持たない・mcp-tools.md の前提）。だから試験は、土台の api を
 //   本物の口の入口（createApp・契約の op・葉の hooks・本物の Postgres）につないだ差し込み口で置き換え、
@@ -13,6 +13,8 @@ import type { McpTool } from "../../src/mcp/types.js";
 import type { KnowledgeHarness, Person } from "../features/F9/knowledge.harness.js";
 
 export type Json = Record<string, unknown>;
+/** 試験の Kaname の画面の住所（土台の ctx.openLink の頭） */
+const WEB = "https://app.kaname.test";
 
 /** 道具が api に渡す要求（params の鍵は契約の道の :id・:v） */
 export interface ApiReq {
@@ -109,7 +111,14 @@ export const runTool = async (
 ): Promise<{ res: ToolOut; calls: Call[]; reply: ApiReply }> => {
   const t = await toolOf(name);
   const { api, calls, replies } = apiFor(h, p);
-  const res = (await (t.run as (i: Json, a: typeof api) => Promise<ToolOut>)(args, api)) as ToolOut;
+  const ctx = {
+    tenantId: p.tenantId,
+    memberId: p.id,
+    clientName: "Claude",
+    openLink: (path: string): string => `${WEB}${path}`,
+  };
+  const run = t.run as unknown as (i: Json, a: typeof api, c: typeof ctx) => Promise<ToolOut>;
+  const res = await run(args, api, ctx);
   return { res, calls, reply: replies[replies.length - 1]! };
 };
 
