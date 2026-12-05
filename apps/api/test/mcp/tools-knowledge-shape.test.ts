@@ -58,11 +58,10 @@ describe("K-1534 ナレッジの道具の形", () => {
     for (const t of tools) expect(t.name).toMatch(/^[a-z_]{1,64}$/);
   });
 
-  it("K1534-API-002 まとまりとカード：21 個とも運営のトグルのまとまり knowledge（知識）・カードは無し（null）・Claude から呼べる（visibility は model だけ。画面だけの道具は無い）", async () => {
+  it("K1534-API-002 まとまりとカード：21 個とも運営のトグルのまとまり knowledge（知識）・カードは無し（null）（カードの _meta.ui を付けない＝画面だけの道具は無い）", async () => {
     for (const t of await loadTools()) {
       expect(t.group, t.name).toBe("knowledge");
       expect(t.card, t.name).toBeNull();
-      expect(t.visibility, t.name).toEqual(["model"]);
     }
   });
 
@@ -76,7 +75,7 @@ describe("K-1534 ナレッジの道具の形", () => {
     expect(tools.filter((t) => t.destructive).length).toBe(4);
   });
 
-  it("K1534-API-004 呼ぶ口：各道具の operations は表の 1 口ちょうど・21 口は重ならない・全部が契約に在り hooks の振る舞いを持つ（501 でない）。ナレッジの承認 3 口と帯を消す口（listKnowledgeApprovals・approveKnowledgeRequest・declineKnowledgeRequest・dismissKnowledgeRequest）はどの道具にも無い", async () => {
+  it("K1534-API-004 呼ぶ口：各道具の operationIds は表の 1 口ちょうど・21 口は重ならない・全部が契約に在り hooks の振る舞いを持つ（501 でない）。ナレッジの承認 3 口と帯を消す口（listKnowledgeApprovals・approveKnowledgeRequest・declineKnowledgeRequest・dismissKnowledgeRequest）はどの道具にも無い", async () => {
     const tools = await loadTools();
     const hookText = readdirSync(HOOKS)
       .filter((n) => n.endsWith(".ts"))
@@ -84,14 +83,14 @@ describe("K-1534 ナレッジの道具の形", () => {
       .join("\n");
     for (const [name, op] of TOOL_OPS) {
       const t = tools.find((x) => x.name === name)!;
-      expect(t.operations, name).toEqual([op]);
+      expect(t.operationIds, name).toEqual([op]);
       expect(
         ENDPOINTS.some((e) => e.operationId === op),
         op,
       ).toBe(true);
       expect(hookText.includes(`${op}:`), op).toBe(true);
     }
-    const all = tools.flatMap((t) => [...t.operations]);
+    const all = tools.flatMap((t) => [...t.operationIds]);
     expect(new Set(all).size).toBe(21);
     for (const no of [
       "listKnowledgeApprovals",
