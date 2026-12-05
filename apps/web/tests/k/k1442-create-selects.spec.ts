@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { kList, kOptions, kPick } from "../_lib/kselect";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { draftRow, form, loaded, mockCreate, openCreate, openDraft } from "./create-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
@@ -294,7 +295,7 @@ test("K1442-UI-014 状態のマスタの口（listTicketStages）が 503：状�
   await loaded(page);
   // K-1460 の後の作る面の属性の行（data-prop）
   const row = form(page).locator('.k-prop-row[data-prop="stage"]');
-  await expect(pick(page, "状態")).toBeDisabled();
+  await expectDisabled(pick(page, "状態"));
   await expect(row).toContainText("状態を読めませんでした");
   await fillMin(page);
   await make(page).click();
@@ -324,7 +325,7 @@ test("K1442-UI-015 節目の口（listTicketMilestones）が 503：節目の欄�
   await openCreate(page);
   await loaded(page);
   const row = form(page).locator('.k-prop-row[data-prop="milestone"]');
-  await expect(pick(page, "節目")).toBeDisabled();
+  await expectDisabled(pick(page, "節目"));
   await expect(row).toContainText("節目を読めませんでした");
   await row.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect.poll(() => reads).toBe(2);
@@ -500,7 +501,8 @@ test("K1442-UI-009 必須が空のまま「作る」（下絵 create-errors）�
     p.remove();
     return v;
   });
-  expect(await pick(page, "グループ").evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(err);
+  // 縁の色は全部品共通の移ろい（globals.css の transition・--dur）で透明から替わるので、落ち着くまで待って読む
+  await expect.poll(() => pick(page, "グループ").evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(err);
   await expect(form(page).getByRole("textbox", { name: "題名", exact: true })).toBeFocused();
   expect(m.creates).toHaveLength(0);
 });
