@@ -18,7 +18,9 @@ import {
   TextArea,
   TextField,
 } from "@/components/k";
+import { stageTone } from "@/components/k/tone";
 import { checkHold, type HoldErrors } from "./hold-fields";
+import "@/features/F7/overview/tones.css";
 import "./progress.css";
 
 export interface StageView {
@@ -26,7 +28,7 @@ export interface StageView {
   name: string;
 }
 
-/** 人が動かせる作業の段（札の色は詳細の .k-detail-stage[data-stage]） */
+/** 人が動かせる作業の段（札の色は components/k/tone.ts の stageTone(名前, 鍵) → .k-detail-stage[data-f7-tone]） */
 export const STAGES = {
   todo: { key: "todo", name: "未着手" },
   doing: { key: "doing", name: "作業中" },
@@ -37,7 +39,7 @@ export const STAGES = {
 /** 段の札（頭の行の札と同じ形と色・押せない字の札） */
 export function StageTag({ stage }: { stage: StageView }) {
   return (
-    <span className="k-detail-stage" data-stage={stage.key}>
+    <span className="k-detail-stage" data-stage={stage.key} data-f7-tone={stageTone(stage.name, stage.key)}>
       {stage.name}
     </span>
   );
@@ -72,6 +74,7 @@ export function StageMenu({ stage, canChange, locked, open, onPick, busy, canCom
       <span
         className="k-detail-stage k-prog-stage-locked"
         data-stage={stage.key}
+        data-f7-tone={stageTone(stage.name, stage.key)}
         data-part="stage"
         title={LOCKED_TEXT}
         aria-label={`${stage.name}（${LOCKED_TEXT}）`}
@@ -82,7 +85,12 @@ export function StageMenu({ stage, canChange, locked, open, onPick, busy, canCom
     );
   if (!canChange)
     return (
-      <span className="k-detail-stage" data-stage={stage.key} data-part="stage">
+      <span
+        className="k-detail-stage"
+        data-stage={stage.key}
+        data-f7-tone={stageTone(stage.name, stage.key)}
+        data-part="stage"
+      >
         {stage.name}
       </span>
     );

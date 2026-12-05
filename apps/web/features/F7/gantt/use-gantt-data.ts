@@ -1,9 +1,11 @@
 "use client";
 // ガントの棒と「開始・期限が無いもの」の読み（K-482）。口は一覧の listTickets だけ（K-473 の欄）。
 //   読みは react-query（開発の二重の描きでも 1 回・同じ問い合わせを二重にしない）。
-//   棒：view=all・scope_id・assignee_id・due_from＝見える範囲の最初の日・fields=start_on・sort=due_on・limit=100 を next_cursor が無くなるまで。
-//     範囲・目盛り・担当者が替わったら読み直す。呼び出しごとの印で、遅れて届いた前の答えでは描かない。
-//   期限なし：view=all・scope_id・due=none・done=false・limit=50 を 1 回（範囲を替えても読み直さない。「もう一度」と日を入れた後だけ）。
+//   棒と期限なしの両方に、上の検索条件の帯の欄（band・URL の欄そのまま）と言葉（q・空でなければ）を足す（K-1448・D-128.195）。
+//   棒：view=all・scope_id・帯の欄・q・due_from＝見える範囲の最初の日・fields=start_on・sort=due_on・limit=100 を next_cursor が無くなるまで。
+//     範囲・目盛り・帯・言葉が替わったら読み直す。呼び出しごとの印で、遅れて届いた前の答えでは描かない。
+//   期限なし：view=all・scope_id・帯の欄・q・due=none・done=false・limit=50 を 1 回（範囲を替えても読み直さない。帯・言葉を替えたとき・「もう一度」・日を入れた後だけ）。
+//     日を入れて外した印（dropped）は帯を替えても残す（読み直しが追いつく前の答えに、日を入れた行を戻さない）。
 //   見える範囲（日本時間の暦）：日＝今日の週の月曜の 1 週前から 36 日・週＝今日の月曜の 4 週前から 20 週・月＝今月の 2 か月前から 12 か月。
 //     「前へ」「次へ」は 日＝28 日・週＝8 週・月＝6 か月ずつ。enabled が偽（スマホ）なら何も読まない
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -53,8 +55,10 @@ const cursorOf = (meta: Record<string, unknown>): string | null =>
 export interface GanttDataArgs {
   scopeId: string | null;
   range: Range;
-  /** 担当者の id（空は「すべて」） */
-  assignee: string;
+  /** 検索条件の帯の欄（URL の欄の名前と値そのまま・空の欄は入れない） */
+  band: Readonly<Record<string, string>>;
+  /** 言葉（空は付けない） */
+  q: string;
   enabled: boolean;
 }
 
@@ -73,7 +77,21 @@ export interface GanttData {
 
 const ONCE = { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: Infinity } as const;
 
-async function readBars(scopeId: string | null, assignee: string, from: string): Promise<Row[]> {
+/** 帯の欄と言葉を問い合わせの形に（空の値は落とす） */
+function filterOf(band: Readonly<Record<string, string>>, q: string): Record<string, string> {
+  const out = Object.fromEntries(Object.entries(band).filter(([, v]) => v !== ""));
+  return q ? { ...out, q } : out;
+}
+
+/** 鍵に入れる帯の欄の字（欄の名前の順に並べる） */
+const bandSig = (band: Readonly<Record<string, string>>): string =>
+  Object.keys(band)
+    .filter((k) => band[k] !== "")
+    .sort()
+    .map((k) => `${k}=${band[k]}`)
+    .join("&");
+
+async function readBars(scopeId: string | null, filter: Record<string, string>, from: string): Promise<Row[]> {
   const out: Row[] = [];
   let cursor: string | null = null;
   do {
@@ -81,7 +99,7 @@ async function readBars(scopeId: string | null, assignee: string, from: string):
       query: {
         view: "all",
         ...(scopeId ? { scope_id: scopeId } : {}),
-        ...(assignee ? { assignee_id: assignee } : {}),
+        ...filter,
         due_from: from,
         fields: "start_on",
         sort: "due_on",
@@ -97,9 +115,19 @@ async function readBars(scopeId: string | null, assignee: string, from: string):
   return out;
 }
 
-async function readNone(scopeId: string | null): Promise<{ rows: Row[]; more: boolean }> {
+async function readNone(
+  scopeId: string | null,
+  filter: Record<string, string>,
+): Promise<{ rows: Row[]; more: boolean }> {
   const res = await call("listTickets", {
-    query: { view: "all", ...(scopeId ? { scope_id: scopeId } : {}), due: "none", done: "false", limit: NONE_LIMIT },
+    query: {
+      view: "all",
+      ...(scopeId ? { scope_id: scopeId } : {}),
+      ...filter,
+      due: "none",
+      done: "false",
+      limit: NONE_LIMIT,
+    },
     screenId: "tickets",
   });
   if (!res.ok) throw new BarsError(errorCodeOf(res));
@@ -112,11 +140,13 @@ class BarsError extends Error {
   }
 }
 
-export function useGanttData({ scopeId, range, assignee, enabled }: GanttDataArgs): GanttData {
+export function useGanttData({ scopeId, range, band, q, enabled }: GanttDataArgs): GanttData {
+  const sig = bandSig(band);
+  const filter = filterOf(band, q);
   // 鍵ごとに答えを持つので、遅れて届いた前の範囲の答えは今の範囲に描かれない。読んでいる間は前の範囲の行を残す（範囲の外は画面が落とす）
   const bars = useQuery({
-    queryKey: ["f7-gantt", "bars", scopeId, assignee, range.from],
-    queryFn: () => readBars(scopeId, assignee, range.from),
+    queryKey: ["f7-gantt", "bars", scopeId, sig, q, range.from],
+    queryFn: () => readBars(scopeId, filter, range.from),
     enabled,
     placeholderData: keepPreviousData,
     ...ONCE,
@@ -124,9 +154,11 @@ export function useGanttData({ scopeId, range, assignee, enabled }: GanttDataArg
     staleTime: 0,
   });
   const none = useQuery({
-    queryKey: ["f7-gantt", "none", scopeId],
-    queryFn: () => readNone(scopeId),
+    queryKey: ["f7-gantt", "none", scopeId, sig, q],
+    queryFn: () => readNone(scopeId, filter),
     enabled,
+    // 帯・言葉を替えて読み直す間は前の答えを残す（ガント全体を読み込み中に戻さない。日を入れて外した行は dropped が落とす）
+    placeholderData: keepPreviousData,
     ...ONCE,
   });
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());

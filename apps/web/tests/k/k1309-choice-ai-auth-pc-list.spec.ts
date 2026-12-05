@@ -38,8 +38,8 @@ const PAGES = pagesOf(ME);
 const hasMark = (f: string) =>
   new RegExp(`data-choice["']?\\s*[=:]\\s*\\{?\\s*["'\`]${markOf(f)}["'\`]`).test(readFileSync(join(ROOT, f), "utf8"));
 
-test(`K1309-SRC-001 受け持ちの 7 ファイル（受け持ちの表の K-1309 の物）に、丸・四角の直書き（choice_direct_gate.py の当たり）が 0 か所で、どのファイルも在る`, () => {
-  expect(FILES, "受け持ちの表の K-1309 のファイルの数").toHaveLength(7);
+test(`K1309-SRC-001 受け持ちの 6 ファイル（受け持ちの表の K-1309 の物・知らせる人の notify-picker.tsx は v1.0.4 で K-1437 に移した）に、丸・四角の直書き（choice_direct_gate.py の当たり）が 0 か所で、どのファイルも在る`, () => {
+  expect(FILES, "受け持ちの表の K-1309 のファイルの数").toHaveLength(6);
   for (const f of FILES) expect(existsSync(join(ROOT, f)), f).toBe(true);
   const hits = directIn(FILES.filter((f) => !f.endsWith(".html")));
   expect(hits, `部品を使わずに直に書いている：\n${hits.join("\n")}`).toEqual([]);
