@@ -65,8 +65,8 @@ const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as 
 
 /**
  * 選ぶ物 1 つの顔（選ぶ欄の行・選んだ形・札で同じ物を使う）。
- * inPick：選ぶ欄の一覧の行の中（KSelect の Row が渡す）。節目の期日・人の添え字（「自分」）を目に見せるだけにし、項目の読み上げの名前を
- *   節目・人の名前だけにする（KOption.label＝読み上げの名前・K-1442「顔の字だけの名前」）。人の丸の頭文字は行の字に入れない（Avatar の inPick）。
+ * inPick：選ぶ欄の一覧の行の中（KSelect の Row が渡す）。節目の期日・人の添え字（「自分」）・plain の添え字（グループの接頭辞）を目に見せるだけにし、
+ *   項目の読み上げの名前を節目・人・グループの名前だけにする（KOption.label＝読み上げの名前・K-1442「顔の字だけの名前」）。人の丸の頭文字は行の字に入れない（Avatar の inPick）。
  *   ほかの所（マスタの表 K-1493・選んだ形ほか）では今までどおり
  */
 export function Face({ look, inPick = false }: { look: Look; inPick?: boolean }) {
@@ -117,7 +117,11 @@ export function Face({ look, inPick = false }: { look: Look; inPick?: boolean })
       return (
         <span className="k-face">
           <span className="k-face-text">{look.name}</span>
-          {look.sub ? <span className="k-face-sub">{look.sub}</span> : null}
+          {look.sub ? (
+            <span className="k-face-sub" aria-hidden={inPick ? "true" : undefined}>
+              {look.sub}
+            </span>
+          ) : null}
         </span>
       );
   }
