@@ -37,7 +37,7 @@ SPECS = [f for s in SPLIT.values() for k, f in s.items() if k != "kit"]
 
 # 塊の指紋（空白を除いた字の sha256 の頭 16 字）。前の版＝段の枝 i/v1.0.4（45b3ebcb81）の 2 本に DW1 の直しを当てた物
 # （k395:881 `await expectDisabled(stageBtn(page));`・k478:439 `await expectDisabled(it, t);`・前の葉の枝 t/K-1505 c651550d3a と同じ字）
-# K395-UI-001 だけは、分けた後に K-1484 の取り込み 59cbd3a2e4 が足した `blur: d.blur` を受けた字（段の枝 i/v1.0.4 2bbd4f401d の版）
+# K395-UI-001 だけは、K-1440 の足し（ac5f344ff7・K-1440.md:236）を K-1484 の取り込み 59cbd3a2e4 が段の枝へ運んだ `blur: d.blur` を受けた字（段の枝 i/v1.0.4 2bbd4f401d の版）
 BLOCKS: dict[str, dict[str, str]] = {
     SPLIT["k395"]["main"]: {
         "K395-UI-001": "f9f1d2f9013c92ab", "K395-UI-002": "061b7bce4f83724a", "K395-UI-003": "4841cabf5bbc19b0",
