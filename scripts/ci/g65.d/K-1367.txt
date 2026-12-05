@@ -1,0 +1,1 @@
+python3 scripts/ci/k1367_ignore_glob_test.py
