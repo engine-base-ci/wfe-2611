@@ -5,6 +5,7 @@
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { DocTools, PageBody, Prose, Shell, Toaster } from "@/components/k";
+import { kindTone } from "@/components/k/tone";
 import { DetailTitle, InertButton, StagePill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "@/features/F4/create-ticket/create-ticket.css";
@@ -126,7 +127,7 @@ export function TicketFrame({
           <section className="k-root k-page" aria-labelledby="ticket-title">
             <article className="k-detail-card">
               <div className="k-detail-meta k-f5-meta">
-                <span data-part="kind" className="k-detail-kind" data-tone="primary">
+                <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
                   タスク
                 </span>
                 <span data-part="number" className="k-detail-number">

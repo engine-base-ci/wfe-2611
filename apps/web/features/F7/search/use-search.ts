@@ -1,15 +1,15 @@
 "use client";
-// 探す口（search）の読み（K-471）。打つのをやめて 200 ミリ秒たった字で口を 1 回呼ぶ（打つたびには呼ばない）。
+// 探す口（search）の読み（K-471）。打つのをやめて LIVE_QUERY_WAIT_MS（300 ミリ秒・K-1400）たった字で口を 1 回呼ぶ（打つたびには呼ばない）。
+//   Enter は「選んでいる行を開く」で部品 useLiveQuery の Enter と意味が違い、字は差し込み口が持つので、値を間をおいて渡す形のまま。
 //   同じ字の答えは 60 秒使い回す。鍵は字ごとなので、遅れて届いた前の字の答えは別の鍵に入るだけで、いまの字の結果を書き換えない。
 //   探した字は保存しない・ログに出さない
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { LIVE_QUERY_WAIT_MS } from "@/components/k";
 import { errorCodeOf } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
 import { isHit, type ApiHit } from "./search-hit-view";
 
-/** 打つのをやめてから口を呼ぶまでの間 */
-export const SEARCH_DELAY_MS = 200;
 /** 同じ字の答えを使い回す長さ */
 export const SEARCH_STALE_MS = 60_000;
 /** 口に送る字の上限（口の q の上限と同じ） */
@@ -46,7 +46,7 @@ export interface SearchRead {
 
 /** q は打った字のまま（間をおくのはここ） */
 export function useSearch(query: string): SearchRead {
-  const q = queryOf(useDebounced(query, SEARCH_DELAY_MS));
+  const q = queryOf(useDebounced(query, LIVE_QUERY_WAIT_MS));
   const r = useQuery({
     queryKey: ["f7-search", q],
     queryFn: () => readSearch(q),
