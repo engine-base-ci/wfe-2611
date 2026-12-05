@@ -9,12 +9,12 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { errorText } from "../../components/k/error-of";
+import { expectDisabled } from "../_lib/hydrated";
 import { kList, kPick } from "../_lib/kselect";
 import { mockPriorities } from "./priorities-mock";
 import { mockList } from "./list-mock";
 import { expectPeek, peek } from "./peek-kit";
 import { ME, err, mockNotion, ok, openNotion, propValue, props, ticketPart } from "./notion-detail-mock";
-import { expectDisabled } from "../_lib/hydrated";
 
 const JST = 9 * 3_600_000;
 const todayJst = (): string => new Date(Date.now() + JST).toISOString().slice(0, 10);
