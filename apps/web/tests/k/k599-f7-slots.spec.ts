@@ -53,7 +53,8 @@ const COLLECTORS: Record<string, readonly string[]> = {
     "useNoticeSlot",
     "useSearchSlot",
   ],
-  [`${F7}/detail-slots.tsx`]: ["DueSlot", "MoreMenuSlot", "StoppedHandSlot"],
+  // K-1455：開始日の欄 StartSlot（due/start-field.tsx）を足した（K-1455.md 実施事項「開始日」）
+  [`${F7}/detail-slots.tsx`]: ["DueSlot", "MoreMenuSlot", "StartSlot", "StoppedHandSlot"],
 };
 /** 区画のファイル（後ろの葉が自分のファイルだけを直す）。入口の書き出し元 */
 const SECTIONS = [
@@ -68,7 +69,7 @@ const SECTIONS = [
 
 // ---- ファイルを読む（ブラウザ不要） ----
 
-test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（6）・detail-slots.tsx（3）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
+test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（6）・detail-slots.tsx（4）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
   for (const [file, names] of Object.entries(COLLECTORS)) {
     const s = src(file);
     expect(exportsOf(s), file).toEqual([...names].sort());
@@ -93,13 +94,14 @@ test("K599-SL-002 区画のファイル 7 個が在り、2 つの入口のどれ
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-panel.tsx（DueSlot・「日付と時間」の区画に k-f7-due-anchor）・detail-head.tsx（MoreMenuSlot）・ticket-detail.tsx（DelegateBand に slot）・delegate-band.tsx（止まった箱ぜんたい＝RunBox と確認の結果の表を入れた k-check-stack を StoppedHandSlot が包み、ticket・run・delegate・onChanged を渡す）", () => {
+test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-props.tsx（DueSlot・属性の並びに k-f7-due-anchor・K-1454）・detail-head.tsx（MoreMenuSlot）・ticket-detail.tsx（DelegateBand に slot）・delegate-band.tsx（止まった箱ぜんたい＝RunBox と確認の結果の表を入れた k-check-stack を StoppedHandSlot が包み、ticket・run・delegate・onChanged を渡す）", () => {
   const want: [string, string[]][] = [
     [
       "features/F4/create-ticket/ticket-shell.tsx",
       ["useNoticeSlot(", "useSearchSlot(", "<F7.NoticeSlot", "<F7.SearchSlot", "belowGroups={", "<F7.SavedViewSlot"],
     ],
-    ["features/F4/create-ticket/detail-panel.tsx", ["<F7.DueSlot", "k-f7-due-anchor"]],
+    // K-1454：期限の行と小窓の重ね先の印は、題名の下の属性の並び（detail-props.tsx）へ移った
+    ["features/F4/create-ticket/detail-props.tsx", ["<F7.DueSlot", "k-f7-due-anchor"]],
     ["features/F4/create-ticket/detail-head.tsx", ["<F7.MoreMenuSlot"]],
     ["features/F4/create-ticket/ticket-detail.tsx", ["slot={st}"]],
     ["features/F5/delegate/delegate-band.tsx", ["<F7.StoppedHandSlot", "ticket={slot}", "run={run}", "delegate={{"]],
@@ -219,13 +221,19 @@ test("K599-UI-001 外枠（/tickets・幅 1440）は区画が本物になるま�
 
 const doing: Band = { stage: "doing", approval: null, can_delegate: true };
 
-test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の「期限を変える」と題名の行の「ほかの操作」が在る。それぞれの区画の READY が false のあいだは押せない形（aria-disabled）・押しても小窓もメニューも開かない。F7 の新しい口を呼ばない", async ({
+test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の日付の欄（K-1455 の DateField）と題名の行の「ほかの操作」が在る。それぞれの区画の READY が false のあいだは押せない形（aria-disabled）・押しても小窓もメニューも開かない。F7 の新しい口を呼ばない", async ({
   page,
 }) => {
   const hits = watch(page);
-  await mockApi(page, doing);
+  const m = await mockApi(page, doing);
+  // K-1455：日付の欄は getTicket の can.due が真のときだけ（偽・無しは字だけ・K1455-UI-014・K484-UI-016）。書ける人の形で開く
+  m.on.ticket = () => {
+    const t = ticketOf(doing) as unknown as Record<string, Record<string, unknown>>;
+    return { status: 200, body: { data: withBand(doing, { ...t, can: { ...t["can"], due: true } }) } };
+  };
   await openTicket(page, 1440);
-  const due = page.getByRole("button", { name: "期限を変える", exact: true });
+  // K-1455（v1.0.4）：期限の入口は button「期限を変える」から属性の「期限」の行の日付の欄（.k-datefield-trigger）に替わった
+  const due = page.locator('section.k-props .k-prop-row[data-prop="due"] .k-datefield-trigger');
   const more = page.getByRole("button", { name: "ほかの操作", exact: true });
   await expect(due).toBeVisible();
   await expect(more).toBeVisible();
@@ -239,7 +247,7 @@ test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の「
   }
   if (!ready("due/due-slot") && !ready("delete/more-menu-slot"))
     await expect(page.locator('[role="dialog"], [role="alertdialog"], [role="menu"]')).toHaveCount(0);
-  await expect(page.locator("section.k-detail-panel-sec.k-f7-due-anchor")).toHaveAccessibleName("日付と時間");
+  await expect(page.locator("section.k-props.k-f7-due-anchor")).toHaveAccessibleName("属性"); // K-1454
   expect(hits, hits.join("\n")).toEqual([]);
 });
 

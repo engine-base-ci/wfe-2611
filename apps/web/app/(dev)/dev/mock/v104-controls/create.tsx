@@ -3,6 +3,7 @@
 //   選ぶ欄を KSelect（K-1435）、日付を DateField（K-1436）、知らせる人を人の色の形（K-1437）に替えた物。動く（選ぶと値が替わる）が口は呼ばない。
 //   頭：保存の状態は出さない（CreateHead に save を渡さない・K-1470）。［下書き N］は CreateHead の差し込み口 drafts（K-1472・Button outlined sm・
 //   data-part="drafts-open"）、一覧の小窓は ul[aria-label="下書きの一覧"]。離れるときの確かめは Confirm の cancelLabel・cancelPrimary（K-1471）
+//   題名の欄は K-1460 の Notion の形（.k-create-title の中の input.k-ntitle・縁なし・地は透明・誤りは題名の下の赤い字）（answer=f5333bdd04b5・D-128.219）
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Confirm, DateField, Dialog, KSelect, TextField } from "@/components/k";
@@ -10,6 +11,7 @@ import "./create.css";
 import { CreateHead } from "@/features/F4/create-ticket/create-head";
 import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
 import "@/features/F4/create-ticket/create-ticket.css";
+import "@/features/F4/doc/notion/notion.css";
 import { DocEditor, FreeDoc, SpecsItem, SPEC_LINES } from "@/features/F4/doc/views";
 import { ItemsTable } from "@/features/F4/items/items-table";
 import type { Theme } from "@/lib/theme";
@@ -246,16 +248,19 @@ export function CreateMock({
                 />
               </div>
             </div>
-            <TextField
-              label="題名"
-              name="title"
-              required
-              placeholder="題名"
-              autoFocus={focusTitle}
-              value={v.title}
-              onChange={(e) => set({ title: e.target.value })}
-              {...err("題名を入れてください")}
-            />
+            <div className="k-create-title">
+              <TextField
+                label="題名"
+                name="title"
+                required
+                className="k-ntitle"
+                placeholder="題名"
+                autoFocus={focusTitle}
+                value={v.title}
+                onChange={(e) => set({ title: e.target.value })}
+                {...err("題名を入れてください")}
+              />
+            </div>
             <section className="k-f4d-box" aria-label="本文">
               <DocEditor note="Markdown を貼ると変換します">
                 <div className="k-f4d-big">

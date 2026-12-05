@@ -39,6 +39,12 @@
   font-weight: var(--k-fw-h2);
   overflow-wrap: anywhere;
 }
+/* 会社名がまだ分からない読み込み中の棒は字の高さだけ（下の行にくっつけない・R13・K-1404）。高さは本文の字の大きさのトークン（生の em を書かない・G72 D8） */
+.k-inv-ws-name > .k-skel-bar {
+  display: inline-block;
+  height: var(--k-text-body);
+  vertical-align: middle;
+}
 .k-inv-sub-count {
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
@@ -138,6 +144,11 @@
 }
 .k-inv-sub-menu {
   min-width: calc(var(--k-s-2xl) * 2);
+}
+/* 人の色（personTone の段・メンバーの頁の行と同じ値・K-1487） */
+.k-inv-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
 }
 .k-inv-avatar[data-invited] {
   background: var(--k-neutral);

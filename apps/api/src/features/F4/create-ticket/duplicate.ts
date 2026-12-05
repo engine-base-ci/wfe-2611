@@ -18,6 +18,8 @@ export interface DuplicateRead {
     priority: string;
     priority_reason: string | null;
     estimate_minutes: number | null;
+    /** 元の節目（K-1492・無ければ null） */
+    milestone_id: string | null;
   };
   body: { doc: unknown } | null;
   fields: Record<string, unknown>;
@@ -71,6 +73,8 @@ export function buildDuplicate(
     create["priority"] = read.src.priority;
     create["priority_reason"] = read.src.priority_reason;
     create["estimate_minutes"] = read.src.estimate_minutes;
+    // 節目も項目と一緒に元から写す（K-1492・元が節目なしなら送った節目も使わない）
+    create["milestone_id"] = read.src.milestone_id;
     const own = (input["fields"] as Record<string, unknown> | undefined) ?? {};
     create["fields"] = { ...own, ...read.fields };
   }
