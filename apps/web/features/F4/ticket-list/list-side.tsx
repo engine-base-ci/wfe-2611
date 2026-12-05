@@ -8,6 +8,7 @@
 import { errorText, PAGE_ERROR } from "@/components/k/error-of";
 import { useMineView, type SideKey } from "@/features/F7/overview/use-mine-view";
 import type { Approvals, SetupTask, SetupTasks } from "./use-ticket-list";
+import "./list-box.css";
 
 /** はじめにやることの行の右の操作（まだの項目だけ） */
 function TaskAct({ task, setup, first }: { task: SetupTask; setup: SetupTasks; first: boolean }) {

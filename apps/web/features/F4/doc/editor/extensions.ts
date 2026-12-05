@@ -13,6 +13,7 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import { TextAlign } from "@tiptap/extension-text-align";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Placeholder } from "@tiptap/extensions";
 import { AllSelection, Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { DOC_ALIGNS } from "@kaname/contracts";
@@ -20,6 +21,8 @@ import { isAllowedHref } from "./link-policy";
 import { Slash } from "./slash";
 
 const PARAS = "paragraph+";
+/** 空の行の案内（K-1453）。カーソルの在る空の段落だけに data-placeholder で出し、文書には入らない */
+export const EMPTY_LINE_HINT = "「/」で見出し・チェック・表などを入れる。そのまま書いてもよい";
 
 /** 薄い字（ひな形・ghost）の attr。真のときだけ data-ghost="true" と薄い見た目の class を描く */
 const Ghost = Extension.create({
@@ -196,6 +199,7 @@ export function buildExtensions(): AnyExtension[] {
     Superscript,
     Subscript,
     ImageNode,
+    Placeholder.configure({ placeholder: EMPTY_LINE_HINT, showOnlyCurrent: true }),
     Slash,
   ];
 }

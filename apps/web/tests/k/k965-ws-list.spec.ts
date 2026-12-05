@@ -8,6 +8,7 @@ import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, signInOps, shellOf, WS_A, type OpsMock } from "./ops-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { kPick } from "../_lib/kselect";
 // 必須の欄の見出しは「会社名*」の形（印 * は読み上げない）。getByLabel の exact は印を含む字で比べて当たらないので、印のある・無いの両方に当てる
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
@@ -149,7 +150,7 @@ test.describe("K-965 一覧の動き", () => {
 
   test("K965-UI-008 並びを「人数」に：?sort=members で一覧の口に sort=members", async ({ page, baseURL }) => {
     const m = await open(page, baseURL);
-    await page.getByRole("combobox", { name: "並び", exact: true }).selectOption({ label: "人数" });
+    await kPick(page, page.getByRole("combobox", { name: "並び", exact: true }), "人数");
     await page.waitForURL(/\/ops\?sort=members$/);
     await expect.poll(() => m.listQueries.at(-1)?.get("sort")).toBe("members");
   });

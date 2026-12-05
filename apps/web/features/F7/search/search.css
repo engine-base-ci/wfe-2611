@@ -151,9 +151,12 @@
   text-decoration: none;
   cursor: pointer;
 }
+/* ホバーの面は容器の端から正本の hover-face の間だけ離し、角を丸める（R10・K-1413）。外側は容器の地（card）の内側の影 */
 .k-f7-hit:hover,
 .k-f7-hit[data-active] {
   background: var(--k-select);
+  border-radius: var(--k-c-hover-face-radius);
+  box-shadow: inset 0 0 0 var(--k-c-hover-face-gap) var(--k-card);
 }
 .k-f7-hit[aria-disabled="true"] {
   opacity: var(--k-c-button-disabled-opacity);
