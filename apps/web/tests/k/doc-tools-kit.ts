@@ -4,6 +4,7 @@
 //   的は開発用の置き場 /dev/mock/f4v2-editor/<状態>（本物の部品を 1 つ置いた頁・doc-json に onChange に渡った文書の木が出る）。
 //   前からの試験（k567・k568・k587）もこの道を使う。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Locator, type Page } from "@playwright/test";
+import { hydrated } from "../_lib/hydrated";
 
 export const BUBBLE = "選んだ字の道具";
 /** 浮く帯の道具の名前と並び（表の外）。表の中にカーソルが在るときは最後に『表』が付く */
