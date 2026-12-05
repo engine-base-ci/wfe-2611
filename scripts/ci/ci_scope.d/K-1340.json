@@ -1,0 +1,9 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/components/k/shell.tsx", "apps/web/components/k/ops-shell.tsx", "apps/web/components/k/me-sub.tsx", "apps/web/features/F10/invite/views.tsx", "apps/web/features/F10/account/menu.tsx", "apps/web/features/F12/ops/ops-frame.tsx", "apps/web/features/F4/create-ticket/ticket-shell.tsx"], "tests": ["apps/web/tests/k/k1340-shell-links.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1340-shell-links.spec.ts": "list-mock.ts・f7-shell-mock.ts・ops-mock.ts を読む。実ブラウザの試験は web の組が流す（K-1340）",
+  "scripts/ci/k1340_shell_links_test.py": "外枠のコードを字で読む（K-1340）"
+ }
+}
