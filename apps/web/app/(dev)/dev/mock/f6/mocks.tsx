@@ -8,9 +8,9 @@
 //   製品の時点（ps）：PS0 登録直後（PC なし）／PS2 使っている（AI の実行・承認待ちが在る）
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { Band, DocTools, Prose, Shell, Toaster } from "@/components/k";
+import { Band, Prose, Shell, Toaster } from "@/components/k";
 import { kindTone } from "@/components/k/tone";
-import { DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
+import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { completedLine } from "@/features/F5/approve-complete/complete-model";
 import {
@@ -38,6 +38,7 @@ import {
 } from "@/features/F6/thread/views";
 import { CancelDecisionConfirm, DecisionDialog, DecisionLog, ReviseDialog } from "@/features/F6/decisions/views";
 import { DECISION_PEOPLE, DECISIONS } from "./decisions-data";
+import { NotionBody, NotionColumn } from "../f5/states/notion-frame";
 import { SATO, TAKA, THREAD_FULL, THREAD_PS0 } from "./thread-data";
 import type { Theme } from "@/lib/theme";
 
@@ -239,31 +240,6 @@ const ST: Record<string, StageView> = {
 const DEFAULT_NOTIFY = ["鈴木", "佐藤"] as const; // 担当者と承認する人（自分は除く）
 
 // ---- 詳細の並び（本番の DetailView と同じクラス） ----
-function MockMeta({ stage }: { stage: ReactNode }) {
-  return (
-    <div className="k-detail-meta">
-      <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
-        タスク
-      </span>
-      <span data-part="number" className="k-detail-number">
-        EG-128
-      </span>
-      <span data-part="created" className="k-detail-created">
-        作成 10/30 17:44
-      </span>
-      <span className="k-detail-meta-side">
-        <span data-part="start">
-          開始日 <b>10/30</b>
-        </span>
-        <span data-part="due">
-          期限 <b>11/05</b>
-        </span>
-        {stage}
-      </span>
-    </div>
-  );
-}
-
 function Fields({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="k-detail-fields">
@@ -354,39 +330,44 @@ function Page({ theme, ps, stage, band, tab = "talk", count, panel, decisions, d
         bridgeConnected={ps !== "PS0"}
         theme={theme}
       >
-        <div className="k-detail">
-          <section className="k-root k-page" aria-labelledby="ticket-title">
-            <article className="k-detail-card">
-              <MockMeta stage={stage} />
-              <DetailTitle title={TITLE} me={ME} />
-              {jump ? <TalkJump count={jump} /> : null}
-              <div className="k-detail-bands">{band}</div>
-              <DocTools label="本文の道具" note="「/」で部品を入れる ・ 本文の版 3">
-                <InertButton size="sm" className="k-detail-versions">
-                  版と差分
-                </InertButton>
-              </DocTools>
-              <div className="k-detail-doc">
-                <section className="k-section" aria-label="目的">
-                  <h2 id="sec-goal">目的</h2>
-                  <Prose>セイコー様に 11 月分の請求書を、期日までに PDF で送る。</Prose>
-                </section>
-                <section className="k-section" aria-label="完了の条件">
-                  <h2 id="sec-done">完了の条件</h2>
-                  <Prose>請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。</Prose>
-                </section>
-              </div>
-              {/* 決定ログは本文の下の結果の場所（K-571 の後の詳細・D-150.41：出来たときだけ）。本番の ResultBlocks と同じく本文の外・カードの中 */}
-              {decisions ?? <DecisionLog items={DECISIONS.slice(0, 2)} canWrite />}
-            </article>
-            <section className="k-detail-links" aria-label="子チケット・つながり">
-              <div className="k-detail-links-head">
-                <h2>子チケット・つながり</h2>
-                <InertButton size="sm">子を足す</InertButton>
-                <InertButton size="sm">つながりを足す</InertButton>
-              </div>
-            </section>
-          </section>
+        {/* K-1454 の詳細の列（Notion の頁の作法・../f5/states/notion-frame.tsx）：題名の下の属性の並びに状態（段のメニュー）、その下に帯・本文・決定ログ */}
+        <div className="k-detail k-nsplit">
+          <NotionColumn
+            title={TITLE}
+            stage={stage}
+            kind={
+              <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
+                タスク
+              </span>
+            }
+            assignee="高本 聖斗"
+            start="10/30（金）"
+            due="11/05（木）"
+            afterTitle={jump ? <TalkJump count={jump} /> : null}
+            below={
+              <section className="k-detail-links" aria-label="子チケット・つながり">
+                <div className="k-detail-links-head">
+                  <h2>子チケット・つながり</h2>
+                  <InertButton size="sm">子を足す</InertButton>
+                  <InertButton size="sm">つながりを足す</InertButton>
+                </div>
+              </section>
+            }
+          >
+            <div className="k-detail-bands">{band}</div>
+            <NotionBody>
+              <section className="k-section" aria-label="目的">
+                <h2 id="sec-goal">目的</h2>
+                <Prose>セイコー様に 11 月分の請求書を、期日までに PDF で送る。</Prose>
+              </section>
+              <section className="k-section" aria-label="完了の条件">
+                <h2 id="sec-done">完了の条件</h2>
+                <Prose>請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。</Prose>
+              </section>
+            </NotionBody>
+            {/* 決定ログは本文の下の結果の場所（K-571 の後の詳細・D-150.41：出来たときだけ）。本番の ResultBlocks と同じく本文の外・チケット 1 枚の中 */}
+            {decisions ?? <DecisionLog items={DECISIONS.slice(0, 2)} canWrite />}
+          </NotionColumn>
           <aside aria-label="チケットのパネル" className="k-detail-panel" id="ticket-talk">
             <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
               <PanelRight size={16} aria-hidden="true" />

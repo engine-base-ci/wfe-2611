@@ -414,12 +414,13 @@ export const verList = (page: Page): Locator =>
 export const diffList = (page: Page): Locator => page.getByRole("list", { name: "差分", exact: true });
 export const restoreBtn = (page: Page, n: number): Locator =>
   page.getByRole("button", { name: `本文を版 ${n} に戻す`, exact: true });
-/** 詳細の題の行の「版と差分」から頁へ移る（頁の見出しが出るまで待つ） */
+/** 詳細の題名の上の行の「版と差分」から頁へ移る（頁の見出しが出るまで待つ）。
+ *  K-1454（v1.0.4）：題の行（header.k-page-head）の操作は題名の上の行の右 .k-ntop-acts に移った（K-1454.md 置き場所を移す表） */
 export async function goVersionsFromDetail(page: Page, ticketId: string): Promise<void> {
   await page
-    .locator("header.k-page-head")
+    .locator(".k-ntop-acts")
     .getByRole("button", { name: "版と差分", exact: true })
-    .or(page.locator("header.k-page-head").getByRole("link", { name: "版と差分", exact: true }))
+    .or(page.locator(".k-ntop-acts").getByRole("link", { name: "版と差分", exact: true }))
     .click();
   await expect(page).toHaveURL(new RegExp(`/tickets/${ticketId}/versions$`));
   await expect(page.getByRole("heading", { level: 1, name: "版と差分", exact: true })).toBeVisible();

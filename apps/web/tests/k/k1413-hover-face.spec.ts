@@ -103,7 +103,8 @@ test("K1413-UI-004 右の窓の頭の × にマウスを乗せる：面は角丸
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
   await expectPeek(page, "side");
   await closeBtn(page).hover();
-  expect(await styleOf(closeBtn(page))).toEqual(want);
+  // 本番は全部品共通の移ろい（globals.css の transition・--dur）が効くので、乗せた直後の 1 回読みは動きの始めの色になる。落ち着くまで待って読む
+  await expect.poll(() => styleOf(closeBtn(page))).toEqual(want);
   const h = await rectOf(head(page));
   const b = await rectOf(closeBtn(page));
   expect(b.y - h.y).toBeGreaterThanOrEqual(GAP);
@@ -122,7 +123,8 @@ test("K1413-UI-005 中央の窓の「このチケットに移動する」にマ�
   await expandBtn(page).click();
   await expectPeek(page, "center");
   await moveLink(page).hover();
-  expect(await styleOf(moveLink(page))).toEqual(want);
+  // 本番は全部品共通の移ろい（globals.css の transition・--dur）が効くので、乗せた直後の 1 回読みは動きの始めの色になる。落ち着くまで待って読む
+  await expect.poll(() => styleOf(moveLink(page))).toEqual(want);
   const h = await rectOf(head(page));
   const b = await rectOf(moveLink(page));
   expect(b.y - h.y).toBeGreaterThanOrEqual(GAP);

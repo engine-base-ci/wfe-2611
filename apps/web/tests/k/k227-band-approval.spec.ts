@@ -270,7 +270,9 @@ test("K227-UI-014 作業中で AI に任せられて完了にもできる：本�
   await mockApi(page, { stage: "doing", can_delegate: true, can_complete: true });
   await openTicketSettled(page);
   await expect(page.getByRole("button", { name: "完了にする", exact: true })).toBeVisible();
-  const primaries = page.locator('#k-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
+  // K-1454（v1.0.4）：右のパネルの既定のタブが「やり取り」になり（answer=995d11b3a16a）、書く欄の「書き込む」（primary・空の間は disabled）がパネルに出る。
+  //   本文の主ボタンは左の列（section.k-nsplit-main：上の行の操作・帯・本文）で数える
+  const primaries = page.locator('#k-main .k-nsplit-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
   await expect(primaries).toHaveCount(1);
   await expect(primaries).toHaveText("完了にする");
   await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveAttribute(

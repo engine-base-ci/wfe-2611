@@ -349,7 +349,10 @@ test("K226-UI-014 担当：属性の担当者は名前・承認する人は承�
 test("K226-UI-015 日付と時間：属性の開始日と期限は「MM/DD（曜）」・過ぎた期限は「N 日過ぎ」を赤・予定時間は空。期限の行には期限を変える入口が 1 つ（▾ か日付の欄・K-1455）（K-1454）", async ({
   page,
 }) => {
-  await open(page, { stage: "doing" }, { due_on: jst(-2) });
+  // K-1455：期限の日付の欄は getTicket の can.due が真のときだけ（偽・無しは字だけ・K1455-UI-014・K484-UI-016）。書ける人の形で開く
+  await open(page, { stage: "doing" }, { due_on: jst(-2) }, 1440, undefined, {
+    can: { delegate: false, complete: false, due: true },
+  });
   const f = await fieldsOf(page, ["開始日", "期限", "予定時間"]);
   expect(f["開始日"]).toContain(mdw("2026-10-30"));
   expect(f["期限"]).toContain(mdw(jst(-2)));
