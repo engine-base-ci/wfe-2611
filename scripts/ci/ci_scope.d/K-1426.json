@@ -1,0 +1,28 @@
+{
+  "data_links": [
+    {
+      "paths": [
+        "apps/web/features/F9/settings/priority-panel.tsx",
+        "apps/web/features/F9/settings/priorities-container.tsx",
+        "apps/web/features/F9/settings/use-priorities.ts",
+        "apps/web/features/F9/settings/priorities-shape.ts",
+        "apps/web/features/F9/settings/use-grip-order.ts",
+        "apps/web/features/F9/settings/stages-container.tsx",
+        "apps/web/features/F9/settings/stages-shape.ts",
+        "apps/web/features/F9/settings/tab-panels.tsx",
+        "apps/web/features/F9/settings/settings-tabs.ts",
+        "apps/web/features/F9/settings/views.tsx",
+        "apps/web/features/F9/settings/settings.css"
+      ],
+      "tests": [
+        "apps/web/tests/k/k1426-settings-priorities.spec.ts",
+        "apps/web/tests/k/k708-settings-stages.spec.ts",
+        "apps/web/test/k708-settings-stages-shape.test.ts",
+        "apps/web/tests/k/k672-f9-parts-3.spec.ts"
+      ]
+    }
+  ],
+  "reads_ok": {
+    "apps/web/tests/k/k1426-settings-priorities.spec.ts": "settings-mock.ts を通して正本 07_qa/test-specs/errors.json の文を読み（エラーの文を比べる）、f9-ws-match.ts を通して scripts/ci/fidelity_compare.mjs を読む（下絵と本番を比べる・ファイルは書かない）・K-1426"
+  }
+}
