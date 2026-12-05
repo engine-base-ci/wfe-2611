@@ -7,10 +7,10 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { WS_WIDTHS, matchWs } from "./f9-ws-match";
 import { P_HIGH, P_LOW, P_MID, mockPriorities, prioritiesTaka, type PMock } from "./priorities-mock";
 import { err, mockSettings, msg } from "./settings-mock";
-import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ol[aria-label="優先度"]';
@@ -52,7 +52,7 @@ async function open(page: Page, rows = prioritiesTaka()): Promise<PMock> {
 // ---------------------------------------------------------------- モックと本番の突き合わせ
 for (const w of WS_WIDTHS) {
   for (const [id, drive] of [
-    ["priorities", async () => undefined],
+    ["priorities", async (_p: Page) => undefined],
     ["priorities-edit", async (p: Page) => editBtn(p, "高").click()],
     ["priorities-delete", async (p: Page) => delBtn(p, "低").click()],
   ] as const) {

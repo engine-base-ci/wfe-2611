@@ -7,10 +7,10 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { WS_WIDTHS, matchWs } from "./f9-ws-match";
 import { M_DEC, M_HOSHU, M_NENDO, milestonesTaka, mockMilestones, type MileA, type MMock } from "./milestones-mock";
 import { err, mockSettings, msg } from "./settings-mock";
-import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ol[aria-label="節目"]';
