@@ -6,8 +6,8 @@
 //   送る体：一緒に移す { scope_id, with_children: true }・このチケットだけ { scope_id }（with_children を付けない）。断りは知らせに正本の文（E-TKT-005 は件数を出さない）。
 //   口は網の手前で差し替える（tests/k/notion-detail-mock.ts・K-1454）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
-import { SCOPE_KR, mockNotion, openNotion, overflowX, props, toastOf } from "./notion-detail-mock";
 import { expectDisabled } from "../_lib/hydrated";
+import { SCOPE_KR, mockNotion, openNotion, overflowX, props, toastOf } from "./notion-detail-mock";
 
 const TITLE2 = "子のチケットが 2 件あります。どう移しますか？";
 const combo = (page: Page) => props(page).getByRole("combobox", { name: "グループ", exact: true });
