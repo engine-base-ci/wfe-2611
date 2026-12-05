@@ -3,6 +3,7 @@
 //   書いている場所は点滅するカーソルと、項目名が濃い字（--k-on-surface）になることで示す（キーボードで来た人にも同じ）。
 //   押す物（ボタン・四角・丸・札）はキーボードで来たときだけ今の輪（2px・--k-primary）を出す。
 //   正の絵：/dev/mock/v104-controls/create-typing（D2 の下絵・写し .ticket-flow/out/v1.0.4/controls/shots/create-typing-1440-light.png・-375-light.png）。
+//   作る画面の題名の欄は K-1460 の Notion の形（input.k-ntitle・縁なし・地は透明）が正で、誤りは題名の下に赤い字で出す（answer=f5333bdd04b5・D-128.219）。
 //   本番の作る画面の口は網の手前で差し替える（tests/k/create-mock.ts）。ほかの書く欄は本番の部品で描いた置き場で見る。
 //   測る前に動き（transition）を止める（焦点の前と後の色を、切り替わりの途中で読まない）。固定の待ちは使わない。
 //   行 ID は 11_tickets/K-1440.md の表。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -125,21 +126,29 @@ test("K1440-UI-001 本番の作る画面（幅 1440）：見えている書く�
   expect(r.bad, r.bad.join("\n")).toEqual([]);
 });
 
-test("K1440-UI-002 題名に焦点（本番・幅 1440）：題名の項目名の字の色が --k-on-surface になり、焦点を外すと --k-c-label-fg に戻る。焦点の間に欄の上にポインタを置いても、縁の色は焦点の前（--k-line-strong）のまま", async ({
+/** 題名の欄が Notion の形（縁なし・地は透明・影なし・輪なし）のまま（K-1460・answer=f5333bdd04b5） */
+async function expectBareTitle(page: Page) {
+  for (const side of ["top", "right", "bottom", "left"] as const)
+    await expect(title(page)).toHaveCSS(`border-${side}-width`, "0px");
+  await expect(title(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(title(page)).toHaveCSS("box-shadow", "none");
+  await expect(title(page)).toHaveCSS("outline-style", "none");
+}
+
+test("K1440-UI-002 題名に焦点（本番・幅 1440）：題名の項目名の字の色が --k-on-surface になり、焦点を外すと --k-c-label-fg に戻る。焦点の間に欄の上にポインタを置いても、題名の欄は縁なし・地は透明・影なし・輪なし（K-1460 の Notion の形）のまま", async ({
   page,
 }) => {
   await openCreatePage(page);
   await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important}" });
   const strong = await colorOf(page, "var(--k-on-surface)");
   const normal = await colorOf(page, "var(--k-c-label-fg)");
-  const line = await colorOf(page, "var(--k-line-strong)");
   expect(strong).not.toBe(normal);
   await expect(titleLabel(page)).toHaveCSS("color", normal);
   await title(page).focus();
   await expect(titleLabel(page)).toHaveCSS("color", strong);
-  await expect(title(page)).toHaveCSS("outline-style", "none");
+  await expectBareTitle(page);
   await title(page).hover();
-  await expect(title(page)).toHaveCSS("border-top-color", line);
+  await expectBareTitle(page);
   await title(page).blur();
   await page.mouse.move(0, 0);
   await expect(titleLabel(page)).toHaveCSS("color", normal);
@@ -268,20 +277,26 @@ test("K1440-UI-009 字を打たない欄は押す物（本番の作る画面・�
     expect(o, kind).toEqual({ style: "solid", width: "2px", color: primary });
 });
 
-test("K1440-UI-008 誤りの出ている欄に焦点（本番・幅 1440）：題名が空のまま「作る」を押すと題名の下に「題名を入れてください」が出て、題名の欄に焦点が移る。焦点の間に欄の上にポインタを置いても、縁の色は --k-error のまま（線の色に戻さない）・輪なし", async ({
+test("K1440-UI-008 誤りの出ている欄に焦点（本番・幅 1440）：題名が空のまま「作る」を押すと題名の下に赤い字（--k-error）で「題名を入れてください」が出て、題名の欄に焦点が移る。焦点の間に欄の上にポインタを置いても、題名の欄は縁なし・地は透明・輪なし（K-1460 の Notion の形）のままで、赤い字は題名の下に残る", async ({
   page,
 }) => {
   await openCreatePage(page);
   await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important}" });
   const error = await colorOf(page, "var(--k-error)");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page.getByText("題名を入れてください")).toBeVisible();
+  const note = page.locator(".k-field:has(input[name='title']) > .k-err");
+  await expect(note).toHaveText("題名を入れてください");
+  await expect(note).toBeVisible();
+  await expect(note).toHaveCSS("color", error);
   await expect(title(page)).toBeFocused();
   await expect(title(page)).toHaveAttribute("aria-invalid", "true");
-  await expect(title(page)).toHaveCSS("border-top-color", error);
+  await expectBareTitle(page);
+  const t = (await title(page).boundingBox())!;
+  const n = (await note.boundingBox())!;
+  expect(n.y, "赤い字が題名の欄の下に無い").toBeGreaterThanOrEqual(t.y + t.height - 1);
   await title(page).hover();
-  await expect(title(page)).toHaveCSS("border-top-color", error);
-  await expect(title(page)).toHaveCSS("outline-style", "none");
+  await expectBareTitle(page);
+  await expect(note).toBeVisible();
 });
 
 /** 本番の部品で描いた置き場の書く欄（探す欄・グループの人を探す欄・やり取りの書く欄・確認のコードの箱） */
@@ -313,7 +328,16 @@ const TYPING_PAIRS: FidelityPair[] = [
     role: "title",
     canvas: "input[name='title']",
     app: "input[name='title']",
-    props: ["border-top-color", "border-bottom-color", "outline-style", "box-shadow", "background-color"],
+    // K-1460 の Notion の形（縁なし・地は透明・見出しの字）。縁の色は縁が無いので比べない（answer=f5333bdd04b5）
+    props: [
+      "border-top-width",
+      "border-bottom-width",
+      "outline-style",
+      "box-shadow",
+      "background-color",
+      "font-size",
+      "font-weight",
+    ],
   },
   {
     name: "title-label",
@@ -331,7 +355,7 @@ const TYPING_PAIRS: FidelityPair[] = [
   },
 ];
 for (const w of [375, 1440] as const)
-  test(`K1440-UI-007 下絵との突き合わせ（幅 ${w}）：題名に焦点がある形で、題名の欄（縁・輪・影・地）・題名の項目名（色・太さ・大きさ）・ほかの書く欄の縁の値が下絵 /dev/mock/v104-controls/create-typing と同じ（写し create-typing-${w}-light.png）`, async ({
+  test(`K1440-UI-007 下絵との突き合わせ（幅 ${w}）：題名に焦点がある形で、題名の欄（縁の太さ・輪・影・地・字の大きさと太さ）・題名の項目名（色・太さ・大きさ）・ほかの書く欄の縁の値が下絵 /dev/mock/v104-controls/create-typing と同じ（写し create-typing-${w}-light.png）`, async ({
     browser,
   }) => {
     const { rows, bad } = await matchMock(
