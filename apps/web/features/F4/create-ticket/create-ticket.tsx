@@ -36,6 +36,7 @@ import { call, type CallErr } from "@/lib/api/call";
 import { requestLeave } from "@/lib/leave-guard-state";
 import { DocEditor } from "@/features/F4/doc/editor";
 import { ItemsTable, personOptions } from "@/features/F4/items/items-table";
+import { useMyRoles } from "@/lib/auth/role";
 import { toLinksPayload } from "@/features/F4/links/create-links-model";
 import {
   checkFields,
@@ -60,7 +61,7 @@ import {
   type BodyState,
 } from "./create-body";
 import { STAGE_NOT_CREATABLE, placeCreateError } from "./create-errors";
-import { monthDay, notCreatable, useCanMakeMilestone, useCreateMilestones, useCreateStages } from "./create-masters";
+import { monthDay, notCreatable, useCreateMilestones, useCreateStages } from "./create-masters";
 import { CreateHead } from "./create-head";
 import { LinksSlot, ParentSlot } from "./create-slots";
 import {
@@ -120,6 +121,8 @@ const KSELECT_LABEL: Readonly<Record<string, string>> = {
 };
 /** 節目を作る所（チケットの設定の節目のタブ・K-1493） */
 const MILESTONE_SETTINGS = "/workspace/ticket-settings?tab=milestones";
+/** 節目を作れる役（チケットの設定を開ける管理者・K-1493 の設定の頁と同じ見分け・D-128.213） */
+const ADMIN_ROLES = ["R1", "R2"];
 const GONE_NOTE = {
   stage: "選んでいた状態は消されたため、既定に戻しました",
   milestone: "選んでいた節目は消されたため、既定に戻しました",
@@ -269,7 +272,8 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   // 状態のマスタと節目（作る面の最初の段で先読みしたキャッシュ・K-1442）。読めなければ欄ごとに押せない形
   const { stages, state: stageState, retry: retryStages } = useCreateStages();
   const { milestones, state: milestoneState, retry: retryMilestones } = useCreateMilestones();
-  const canMakeMilestone = useCanMakeMilestone();
+  const { roles } = useMyRoles();
+  const canMakeMilestone = roles?.some((r) => ADMIN_ROLES.includes(r)) ?? false;
   /** 下書きに残した状態・節目が開くまでに消されていた（既定に戻した知らせ。欄を選び直すと消える） */
   const [gone, setGone] = useState<{ stage: boolean; milestone: boolean }>({ stage: false, milestone: false });
   const { fields: master, state: customState, retry } = useTicketFields(d.kind_id ?? null);
