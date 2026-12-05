@@ -35,7 +35,8 @@ const ROWS = [
   t(15, "2026-11-03", "2026-11-02"),
 ];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const title = (page: Page) => peek(page).getByRole("heading", { level: 2 });
+// K-1454（v1.0.4）：窓の中に題名の h2 のほか本文の区画・確認項目・やり取りの h2 が入った。題名は h2#ticket-side-title.k-ntitle（K-1454.md 当て所の表）
+const title = (page: Page) => peek(page).locator("h2#ticket-side-title");
 const detailCalls = (m: ListMock, i: number) =>
   m.otherCalls.filter((c) => c === `GET /api/v1/tickets/${idOf(i)}`).length;
 
