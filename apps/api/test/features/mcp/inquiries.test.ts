@@ -1,0 +1,472 @@
+// K-1537 MCP の道具（M12・5 個）：運営への問い合わせ（apps/api/src/mcp/tools/inquiries.ts）。
+//   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+//   道具は今の口（K-949〜K-952 の listMyInquiries・getMyInquiry・createInquiry・uploadInquiryAttachment・postInquiryMessage・
+//   resolveMyInquiry と、上げ終わりの受け口 /api/uploads/inquiry/:token/done）を中で呼ぶだけ。判定を別に持たない（mcp-tools.md の前提・D-191.5）。
+//   つなぎ・tools/list・tools/call・プランのまとまりの開け閉め・「本人（Claude から）」の記録の見分けは K-1516 の土台（mcp.harness.ts・carry）。
+//   問い合わせの会社・人・添付・運営の返事の置き方は K-949 の土台（inquiry.harness.ts）
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import { startInquiries, MY_INQUIRY, MY_MESSAGE, type Inquiries, type World } from "../F12/inquiry.harness.js";
+import { mcpOn, type McpClient, type McpOn, type McpReply } from "./mcp.harness.js";
+
+let t: Inquiries;
+let m: McpOn;
+let w: World;
+let far: World;
+let me: McpClient;
+
+beforeAll(async () => {
+  t = await startInquiries("k1537", ["inquiry-create", "inquiry-read", "inquiry-reply", "inquiry-upload"]);
+  w = await t.world("山口商事");
+  far = await t.world("遠くの会社");
+  // 土台の hooks は最初の要求で 1 回だけ読まれる（inquiry.harness.ts）。MCP の中の呼び出しより先に 1 回読ませる
+  await t.call(w.asker, "GET", "/inquiries");
+  // 上げ先（ローカルの受け口 /api/uploads/local）と上げ終わり（/api/uploads/inquiry/:token/done）を、道具の中の呼び出しが届く所に差す
+  m = await mcpOn(t.f, { mounts: { "/api/uploads": await t.upload() } });
+  me = await m.connect(w.asker);
+});
+afterAll(async () => {
+  await t.close();
+});
+
+const NAMES = ["list_my_inquiries", "get_my_inquiry", "create_inquiry", "post_inquiry_message", "resolve_my_inquiry"];
+const MB = 1024 * 1024;
+const HEAD: Record<string, number[]> = {
+  "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  "application/pdf": [...Buffer.from("%PDF-1.7")],
+};
+/** 名乗った種類の頭で始まる size バイトの中身を base64 で */
+const b64 = (type: string, size: number): string => {
+  const b = Buffer.alloc(size, 0x20);
+  Buffer.from(HEAD[type] ?? []).copy(b);
+  return b.toString("base64");
+};
+const png = (name = "画面の写し.png", size = 2048) => ({
+  name,
+  content_type: "image/png",
+  content_base64: b64("image/png", size),
+});
+
+type Row = Record<string, unknown>;
+const data = (r: McpReply): Row => ((r.structured ?? {}) as Row)["data"] as Row;
+const list = (r: McpReply): Row[] => ((r.structured ?? {}) as Row)["data"] as Row[];
+const failed = (r: McpReply, status: number, code?: string) => {
+  expect(r.isError).toBe(true);
+  expect((r.structured ?? {})["status"]).toBe(status);
+  if (code) expect((r.structured ?? {})["code"]).toBe(code);
+};
+const create = (args: Row = {}, c: McpClient = me) =>
+  c.call("create_inquiry", {
+    topic: "trouble",
+    title: "PC をつけているのに実行待ちのまま",
+    body: "朝から実行待ちのままです",
+    ...args,
+  });
+const asked = (tenantId: string) => t.n("select count(*) as n from inquiries where tenant_id = $1", [tenantId]);
+const files = (who: { id: string }) => t.n("select count(*) as n from attachments where uploaded_by = $1", [who.id]);
+const msgs = (id: string) =>
+  t.n(
+    "select count(*) as n from messages m join inquiries i on i.conversation_id = m.conversation_id where i.id = $1",
+    [id],
+  );
+const stateOf = async (id: string) =>
+  (await t.row<{ s: string }>("select state as s from inquiries where id = $1", [id]))?.s;
+const auditOf = (id: string, action: string) =>
+  t.row<{ id: string; actor: string }>(
+    "select id::text as id, actor_member_id::text as actor from audit_events where target_id = $1 and action = $2 order by created_at desc limit 1",
+    [id, action],
+  );
+
+describe("K-1537 道具の一覧", () => {
+  it("K1537-API-001 tools/list に 5 つが名前・題つきで出る。読むだけ 2 つ・外に届く 2 つ・済みは戻せる。カードは持たない", async () => {
+    const all = await me.list();
+    const mine = all.filter((x) => NAMES.includes(x.name));
+    expect(mine.map((x) => x.name).sort()).toEqual([...NAMES].sort());
+    for (const x of mine) {
+      expect(typeof x.title === "string" && x.title.trim().length > 0).toBe(true);
+      expect(typeof x.description === "string" && (x.description ?? "").trim().length > 0).toBe(true);
+      expect((x._meta ?? {})["ui"]).toBeUndefined();
+    }
+    const hint = (n: string) => mine.find((x) => x.name === n)!.annotations ?? {};
+    for (const n of ["list_my_inquiries", "get_my_inquiry"])
+      expect(hint(n)).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    for (const n of ["create_inquiry", "post_inquiry_message"])
+      expect(hint(n)).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(hint("resolve_my_inquiry")).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+  });
+});
+
+describe("K-1537 読む", () => {
+  it("K1537-API-002 list_my_inquiries は本人の問い合わせだけを 7 欄で新しい順に返す。同じ会社の管理者の一覧には出ない", async () => {
+    const v = await t.world("一覧の会社");
+    const c = await m.connect(v.asker);
+    const a = String((await t.ask(v.asker, { title: "前の問い合わせ" }))["id"]);
+    const b = String((await t.ask(v.asker, { title: "後の問い合わせ" }))["id"]);
+    await t.ask(v.admin, { title: "管理者の問い合わせ" });
+    const r = await c.call("list_my_inquiries", {});
+    expect(r.isError).toBe(false);
+    const rows = list(r);
+    expect(rows.map((x) => x["id"])).toEqual([b, a]);
+    for (const x of rows) expect(Object.keys(x).sort()).toEqual(MY_INQUIRY);
+    const adm = list(await (await m.connect(v.admin)).call("list_my_inquiries", {}));
+    expect(adm.map((x) => x["title"])).toEqual(["管理者の問い合わせ"]);
+  });
+
+  it("K1537-API-003 limit 1 で 1 件と続きの鍵・続きの鍵で残り 1 件。limit 0 と 101 は道具の失敗（422）", async () => {
+    const v = await t.world("続きの会社");
+    const c = await m.connect(v.asker);
+    await t.ask(v.asker, { title: "1 つ目" });
+    await t.ask(v.asker, { title: "2 つ目" });
+    const p1 = await c.call("list_my_inquiries", { limit: 1 });
+    expect(list(p1)).toHaveLength(1);
+    const cursor = (p1.structured ?? {})["cursor"];
+    expect(typeof cursor).toBe("string");
+    const p2 = await c.call("list_my_inquiries", { limit: 1, cursor });
+    expect(list(p2)).toHaveLength(1);
+    expect(list(p2)[0]!["id"]).not.toBe(list(p1)[0]!["id"]);
+    expect((p2.structured ?? {})["cursor"]).toBeUndefined();
+    for (const limit of [0, 101]) expect((await c.call("list_my_inquiries", { limit })).isError).toBe(true);
+  });
+
+  it("K1537-API-004 get_my_inquiry は 7 欄と messages と context。運営の返事は ops・社内メモは出ない。読むと返事の印が消える（Claude で読んだ＝本人が読んだ）", async () => {
+    const id = String((await t.ask(w.asker))["id"]);
+    await t.opsReply(id, "PC を再起動してください", { afterSec: -5 });
+    await t.opsReply(id, "社内だけのメモ", { note: true, afterSec: -4 });
+    const before = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
+    expect(before["has_unread_reply"]).toBe(true);
+    const r = await me.call("get_my_inquiry", { inquiry_id: id });
+    expect(r.isError).toBe(false);
+    const d = data(r);
+    expect(Object.keys(d).sort()).toEqual([...MY_INQUIRY, "context", "messages"].sort());
+    const ms = d["messages"] as Row[];
+    expect(ms.map((x) => x["from"])).toEqual(["me", "ops"]);
+    expect(ms.map((x) => x["body"])).not.toContain("社内だけのメモ");
+    for (const x of ms) expect(Object.keys(x).sort()).toEqual(MY_MESSAGE);
+    const after = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
+    expect(after["has_unread_reply"]).toBe(false);
+  });
+
+  it("K1537-API-005 他人の・別の会社の・無い・消した問い合わせは get が 404 E-PAGE-001 で、どれも同じ文。他人の問い合わせに読んだ印は入らない", async () => {
+    const others = String((await t.ask(w.admin))["id"]);
+    await t.opsReply(others, "管理者への返事", { afterSec: -5 });
+    const farId = String((await t.ask(far.asker))["id"]);
+    const gone = String((await t.ask(w.asker))["id"]);
+    await t.f.admin.query("update inquiries set deleted_at = now() where id = $1", [gone]);
+    const texts: string[] = [];
+    for (const id of [others, farId, randomUUID(), gone]) {
+      const r = await me.call("get_my_inquiry", { inquiry_id: id });
+      failed(r, 404, "E-PAGE-001");
+      texts.push(r.text);
+    }
+    expect(new Set(texts).size).toBe(1);
+    expect(
+      (await t.row<{ r: Date | null }>("select asker_read_at as r from inquiries where id = $1", [others]))?.r,
+    ).toBeNull();
+    expect((await me.call("get_my_inquiry", { inquiry_id: "not-a-uuid" })).isError).toBe(true);
+  });
+});
+
+describe("K-1537 問い合わせる", () => {
+  it("K1537-API-006 create_inquiry（添付なし）：返事を待っている・題は前後の空白を落とす。DB の行は本人の物で、記録は本人（Claude から）。運営への知らせは作らない", async () => {
+    const n0 = await asked(w.tenantId);
+    const notes = await t.n("select count(*) as n from notifications where tenant_id = $1", [w.tenantId]);
+    const r = await create({ title: "  使い方を知りたい  ", topic: "usage" });
+    expect(r.isError).toBe(false);
+    const d = data(r);
+    expect(Object.keys(d).sort()).toEqual(MY_INQUIRY);
+    expect(d).toMatchObject({ title: "使い方を知りたい", topic: "usage", state: "waiting", has_unread_reply: false });
+    expect(await asked(w.tenantId)).toBe(n0 + 1);
+    const row = await t.row<{ by: string }>("select opened_by_member_id::text as by from inquiries where id = $1", [
+      d["id"],
+    ]);
+    expect(row?.by).toBe(w.asker.id);
+    const a = await auditOf(String(d["id"]), "inquiry.create");
+    expect(a?.actor).toBe(w.asker.id);
+    expect(await m.fromClaude(a!.id)).toBe(true);
+    expect(await t.n("select count(*) as n from notifications where tenant_id = $1", [w.tenantId])).toBe(notes);
+  });
+
+  it("K1537-API-007 添付 2 つ（PNG・PDF）を base64 で渡すと、検査の済んだ添付が最初の書き込みに付いて読める", async () => {
+    const r = await create({
+      attachments: [
+        png("写し.png", 4096),
+        { name: "見積.pdf", content_type: "application/pdf", content_base64: b64("application/pdf", 3000) },
+      ],
+    });
+    expect(r.isError).toBe(false);
+    const id = String(data(r)["id"]);
+    const g = data(await me.call("get_my_inquiry", { inquiry_id: id }));
+    const att = ((g["messages"] as Row[])[0]!["attachments"] ?? []) as Row[];
+    expect(att.map((x) => [x["name"], x["size"]])).toEqual([
+      ["写し.png", 4096],
+      ["見積.pdf", 3000],
+    ]);
+    expect(
+      await t.n(
+        "select count(*) as n from attachments a join messages ms on ms.id = a.owner_id join inquiries i on i.conversation_id = ms.conversation_id where i.id = $1 and a.scanned_at is not null",
+        [id],
+      ),
+    ).toBe(2);
+  });
+
+  it("K1537-API-008 名乗った種類と中身の頭が違う添付は 415 E-INQ-003 で、問い合わせを作らない", async () => {
+    const n0 = await asked(w.tenantId);
+    const r = await create({
+      attachments: [{ name: "写し.png", content_type: "image/png", content_base64: b64("application/pdf", 2048) }],
+    });
+    failed(r, 415, "E-INQ-003");
+    expect(r.text).toContain("画像・PDF・zip");
+    expect(await asked(w.tenantId)).toBe(n0);
+  });
+
+  it("K1537-API-009 付けられない種類（text/plain）は上げる前に 422 で、添付の行も問い合わせも作らない", async () => {
+    const [n0, f0] = [await asked(w.tenantId), await files(w.asker)];
+    const r = await create({
+      attachments: [
+        { name: "メモ.txt", content_type: "text/plain", content_base64: Buffer.from("hello").toString("base64") },
+      ],
+    });
+    failed(r, 422);
+    expect([await asked(w.tenantId), await files(w.asker)]).toEqual([n0, f0]);
+  });
+
+  it("K1537-API-010 base64 でない中身・空の中身は「添付 1 つ目」を名指す失敗で、口を呼ばない（添付の行も問い合わせも増えない）", async () => {
+    const [n0, f0] = [await asked(w.tenantId), await files(w.asker)];
+    for (const content_base64 of ["これは base64 ではない!!", ""]) {
+      const r = await create({ attachments: [{ name: "写し.png", content_type: "image/png", content_base64 }] });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain("添付 1 つ目");
+    }
+    expect([await asked(w.tenantId), await files(w.asker)]).toEqual([n0, f0]);
+  });
+
+  it("K1537-API-011 添付は合わせて 3MB まで・5 つまで。超えると口を呼ばずに失敗し、文に「3MB」「5 つ」が出る", async () => {
+    const [n0, f0] = [await asked(w.tenantId), await files(w.asker)];
+    const big = await create({ attachments: [png("a.png", 2 * MB), png("b.png", MB + 1)] });
+    expect(big.isError).toBe(true);
+    expect(big.text).toContain("3MB");
+    const six = await create({ attachments: Array.from({ length: 6 }, (_, i) => png(`p${i}.png`, 100)) });
+    expect(six.isError).toBe(true);
+    expect(six.text).toContain("5 つ");
+    expect([await asked(w.tenantId), await files(w.asker)]).toEqual([n0, f0]);
+  });
+
+  it("K1537-API-012 入力の誤り（知らない topic・空白だけの題・題 101 字・内容 4001 字・内容なし・attachment_ids や context を直に渡す）はどれも失敗で、何も作らない", async () => {
+    const n0 = await asked(w.tenantId);
+    const other = await t.attachment(w.admin);
+    const bad: Row[] = [
+      { topic: "money" },
+      { title: "   " },
+      { title: "あ".repeat(101) },
+      { body: "い".repeat(4001) },
+      { body: undefined },
+      { attachment_ids: [other] },
+      { context: { path: "/x" } },
+    ];
+    for (const x of bad) {
+      const args: Row = { topic: "trouble", title: "題", body: "内容", ...x };
+      if (x["body"] === undefined && "body" in x) delete args["body"];
+      expect((await me.call("create_inquiry", args)).isError).toBe(true);
+    }
+    expect(await asked(w.tenantId)).toBe(n0);
+    expect(
+      (await t.row<{ o: string | null }>("select owner_id as o from attachments where id = $1", [other]))?.o,
+    ).toBeNull();
+  });
+});
+
+describe("K-1537 続きを書く・済みにする", () => {
+  it("K1537-API-013 post_inquiry_message は済みの問い合わせにも書け、6 欄（from me）で答え、問い合わせは開き直る。記録は本人（Claude から）", async () => {
+    const id = String(data(await create())["id"]);
+    await t.setState(id, "done");
+    const r = await me.call("post_inquiry_message", { inquiry_id: id, body: "  まだ直りません  " });
+    expect(r.isError).toBe(false);
+    const d = data(r);
+    expect(Object.keys(d).sort()).toEqual(MY_MESSAGE);
+    expect(d).toMatchObject({ from: "me", body: "まだ直りません" });
+    expect(await stateOf(id)).toBe("open");
+    const a = await auditOf(id, "inquiry.message");
+    expect(a?.actor).toBe(w.asker.id);
+    expect(await m.fromClaude(a!.id)).toBe(true);
+  });
+
+  it("K1537-API-014 post_inquiry_message に添付を 1 つ付けると、その書き込みの attachments に 1 つ出る", async () => {
+    const id = String(data(await create())["id"]);
+    const r = await me.call("post_inquiry_message", {
+      inquiry_id: id,
+      body: "画面の写しです",
+      attachments: [png("続き.png", 1500)],
+    });
+    expect(r.isError).toBe(false);
+    expect(((data(r)["attachments"] ?? []) as Row[]).map((x) => x["name"])).toEqual(["続き.png"]);
+  });
+
+  it("K1537-API-015 他人の・別の会社の・無い問い合わせに書くと 404 E-PAGE-001 で、書き込みは増えない", async () => {
+    const others = String((await t.ask(w.admin))["id"]);
+    const farId = String((await t.ask(far.asker))["id"]);
+    const [m1, m2] = [await msgs(others), await msgs(farId)];
+    for (const id of [others, farId, randomUUID()])
+      failed(await me.call("post_inquiry_message", { inquiry_id: id, body: "横から書く" }), 404, "E-PAGE-001");
+    expect([await msgs(others), await msgs(farId)]).toEqual([m1, m2]);
+  });
+
+  it("K1537-API-016 resolve_my_inquiry は済み（done）にし、2 回目も done で記録は増えない。記録は本人（Claude から）", async () => {
+    const id = String(data(await create())["id"]);
+    const r1 = await me.call("resolve_my_inquiry", { inquiry_id: id });
+    expect(r1.isError).toBe(false);
+    expect(Object.keys(data(r1)).sort()).toEqual(MY_INQUIRY);
+    expect(data(r1)["state"]).toBe("done");
+    const r2 = await me.call("resolve_my_inquiry", { inquiry_id: id });
+    expect(data(r2)["state"]).toBe("done");
+    expect(
+      await t.n("select count(*) as n from audit_events where target_id = $1 and action = 'inquiry.resolve'", [id]),
+    ).toBe(1);
+    const a = await auditOf(id, "inquiry.resolve");
+    expect(await m.fromClaude(a!.id)).toBe(true);
+  });
+
+  it("K1537-API-017 他人の問い合わせを済みにすると 404 E-PAGE-001 で、状態は変わらない", async () => {
+    const others = String((await t.ask(w.admin))["id"]);
+    failed(await me.call("resolve_my_inquiry", { inquiry_id: others }), 404, "E-PAGE-001");
+    expect(await stateOf(others)).toBe("open");
+  });
+
+  it("K1537-API-018 運営が返すと一覧の返事の印が立ち、済みにした後に書くと「返事を待っている」に戻る", async () => {
+    const id = String(data(await create())["id"]);
+    await t.opsReply(id, "確認しました", { afterSec: -5 });
+    const row = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
+    expect(row).toMatchObject({ state: "replied", has_unread_reply: true });
+    await me.call("resolve_my_inquiry", { inquiry_id: id });
+    await me.call("post_inquiry_message", { inquiry_id: id, body: "また起きました" });
+    const again = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
+    expect(again["state"]).toBe("waiting");
+  });
+});
+
+describe("K-1537 プラン・役割で断る", () => {
+  it("K1537-API-019 プランのまとまり「自分」を閉じると 5 つとも「いまのプランでは使えません」で、口を呼ばない（何も変わらない）。開けると戻る", async () => {
+    const v = await t.world("閉じた会社");
+    const c = await m.connect(v.asker);
+    const id = String((await t.ask(v.asker))["id"]);
+    await m.setGroup(v.tenantId, "self", false);
+    try {
+      const [n0, k0] = [await asked(v.tenantId), await msgs(id)];
+      const calls: [string, Row][] = [
+        ["list_my_inquiries", {}],
+        ["get_my_inquiry", { inquiry_id: id }],
+        ["create_inquiry", { topic: "other", title: "題", body: "内容" }],
+        ["post_inquiry_message", { inquiry_id: id, body: "続き" }],
+        ["resolve_my_inquiry", { inquiry_id: id }],
+      ];
+      for (const [name, args] of calls) {
+        const r = await c.call(name, args);
+        expect(r.isError).toBe(true);
+        expect(r.text).toContain("いまのプランでは使えません");
+      }
+      expect([await asked(v.tenantId), await msgs(id), await stateOf(id)]).toEqual([n0, k0, "open"]);
+    } finally {
+      await m.setGroup(v.tenantId, "self", true);
+    }
+    expect((await c.call("list_my_inquiries", {})).isError).toBe(false);
+  });
+
+  it("K1537-API-020 先方の権限の人の鍵で呼ぶと 403（入口）で、問い合わせを作らない", async () => {
+    const n0 = await asked(w.tenantId);
+    const g = await m.connect(w.guest);
+    failed(await create({}, g), 403);
+    failed(await g.call("list_my_inquiries", {}), 403);
+    expect(await asked(w.tenantId)).toBe(n0);
+  });
+});
+
+describe("K-1537 失敗・揺れ・守り", () => {
+  it("K1537-API-021 問い合わせを書く所が落ちると 503 E-PAGE-003 で問い合わせは残らない。先に上げた添付は付かないまま残る（[残る]）", async () => {
+    const v = await t.world("落ちる会社");
+    const c = await m.connect(v.asker);
+    const fix = await t.breakWrites("inquiries", { tenant_id: v.tenantId });
+    try {
+      const r = await create({ attachments: [png("落ちる.png", 1024)] }, c);
+      failed(r, 503, "E-PAGE-003");
+      expect(r.text).toContain("Kaname の調子が悪くなっています");
+    } finally {
+      await fix();
+    }
+    expect(await asked(v.tenantId)).toBe(0);
+    expect(
+      await t.n(
+        "select count(*) as n from attachments where uploaded_by = $1 and owner_id is null and scanned_at is not null",
+        [v.asker.id],
+      ),
+    ).toBe(1);
+  });
+
+  it("K1537-API-022 上げ終わりの記録が落ちると 503 E-PAGE-003 で、問い合わせを作らない", async () => {
+    const v = await t.world("上げ終わりで落ちる会社");
+    const c = await m.connect(v.asker);
+    const fix = await t.breakWrites(
+      "attachments",
+      `new.uploaded_by::text = '${v.asker.id}' and new.scanned_at is not null`,
+    );
+    try {
+      failed(await create({ attachments: [png()] }, c), 503, "E-PAGE-003");
+    } finally {
+      await fix();
+    }
+    expect(await asked(v.tenantId)).toBe(0);
+  });
+
+  it("K1537-API-023 同じ create_inquiry を 2 回呼ぶと 2 件になる（まとめない）。同じ問い合わせへ同時に 2 つ書くと 2 つとも残る", async () => {
+    const v = await t.world("揺れの会社");
+    const c = await m.connect(v.asker);
+    const args = { topic: "other", title: "同じ題", body: "同じ内容" };
+    expect((await c.call("create_inquiry", args)).isError).toBe(false);
+    expect((await c.call("create_inquiry", args)).isError).toBe(false);
+    expect(await asked(v.tenantId)).toBe(2);
+    const id = String(list(await c.call("list_my_inquiries", {}))[0]!["id"]);
+    const k0 = await msgs(id);
+    const both = await Promise.all([
+      c.call("post_inquiry_message", { inquiry_id: id, body: "1 つ目" }),
+      c.call("post_inquiry_message", { inquiry_id: id, body: "2 つ目" }),
+    ]);
+    expect(both.map((x) => x.isError)).toEqual([false, false]);
+    expect(await msgs(id)).toBe(k0 + 2);
+  });
+
+  it("K1537-API-024 口の上限（1 人 1 分）を超えると 429 の失敗で、2 件目は作らない", async () => {
+    const v = await t.world("上限の会社");
+    const c = await m.connect(v.asker);
+    t.f.limits["createInquiry"] = 1;
+    try {
+      expect((await c.call("create_inquiry", { topic: "other", title: "1", body: "1" })).isError).toBe(false);
+      failed(await c.call("create_inquiry", { topic: "other", title: "2", body: "2" }), 429);
+    } finally {
+      delete t.f.limits["createInquiry"];
+    }
+    expect(await asked(v.tenantId)).toBe(1);
+  });
+
+  it("K1537-API-025 失敗のときもログと道具の答えの文に題・内容・ファイルの名前・SQL を出さない", async () => {
+    const v = await t.world("ログの会社");
+    const c = await m.connect(v.asker);
+    const spies = (["log", "info", "warn", "error"] as const).map((k) =>
+      vi.spyOn(console, k).mockImplementation(() => {}),
+    );
+    const fix = await t.breakWrites("inquiries", { tenant_id: v.tenantId });
+    let r: McpReply;
+    try {
+      r = await create(
+        { title: "ひみつの題XYZ", body: "ひみつの内容XYZ", attachments: [png("ひみつのファイルXYZ.png", 512)] },
+        c,
+      );
+    } finally {
+      await fix();
+    }
+    const logged = spies.flatMap((s) => s.mock.calls.map((a) => a.map(String).join(" "))).join("\n");
+    spies.forEach((s) => s.mockRestore());
+    expect(r!.isError).toBe(true);
+    for (const s of [logged, r!.text, JSON.stringify(r!.structured ?? {})]) {
+      expect(s).not.toContain("XYZ");
+      expect(s).not.toMatch(/insert into|select .* from|試験で壊した/i);
+    }
+  });
+});
