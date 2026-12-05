@@ -1,5 +1,7 @@
-// 保存の小窓の「条件」の札の字（K-479）。順は 担当者・期限・状態・種別・親子・AI に任せている・言葉・列。
+// 保存の小窓の「条件」の札の字（K-479）。順は 担当者・期限・状態・種別・優先度（K-1446）・節目（K-1495）・親子・AI に任せている・言葉・列。
+//   担当者・種別は帯の並びの欄と前の 1 個の欄（listOf）の名前を「・」でつなぐ。優先度はマスタの名前（K-1446）
 //   名前は K-478 の useListNames（人・種別）と useStageNames（段・小窓を開いたとき 1 回）の答えから引く。引けなければ「指定あり」
+import { listOf } from "@/features/F4/ticket-list/band-params";
 import type { Density } from "./open-view";
 
 export interface NamedItem {
@@ -15,6 +17,10 @@ export interface SummaryInput {
   stages: readonly NamedItem[] | null;
   columns: readonly string[];
   density: Density;
+  /** 優先度のマスタ（key と名前）。引けない key は「指定あり」 */
+  priorities?: readonly { key: string; name: string }[];
+  /** 節目のマスタ（K-1493 の useTicketMilestones の答え。読めていなければ無し＝「指定あり」） */
+  milestones?: readonly NamedItem[];
 }
 
 const DAY_MS = 86_400_000;
@@ -45,18 +51,31 @@ function dueText(from: string | undefined, to: string | undefined, now: Date): s
   return `${from ?? ""}〜${to ?? ""}`;
 }
 
+const namesOf = (list: readonly NamedItem[] | null, ids: readonly string[]): string =>
+  ids.map((id) => nameOf(list, id)).join("・");
+
+const prioritiesText = (list: readonly { key: string; name: string }[], keys: readonly string[]): string =>
+  keys.map((k) => list.find((p) => p.key === k)?.name ?? "指定あり").join("・");
+
 export function summaryOf(input: SummaryInput, now: Date = new Date()): string[] {
-  const { extra, q, people, kinds, stages, columns, density } = input;
+  const { extra, q, people, kinds, stages, columns, density, priorities = [], milestones } = input;
   const out: string[] = [];
-  if (extra["assignee_id"]) out.push(`担当者：${nameOf(people, extra["assignee_id"])}`);
+  const assignees = listOf(extra, "assignee_ids", "assignee_id");
+  if (assignees.length > 0) out.push(`担当者：${namesOf(people, assignees)}`);
   const due = dueText(extra["due_from"], extra["due_to"], now);
   if (due) out.push(`期限：${due}`);
   if (extra["stage_id"]) out.push(`状態：${nameOf(stages, extra["stage_id"])}`);
   else if (extra["done"] === "false") out.push("状態：完了でない");
-  if (extra["kind_id"]) out.push(`種別：${nameOf(kinds, extra["kind_id"])}`);
+  const kindIds = listOf(extra, "kind_ids", "kind_id");
+  if (kindIds.length > 0) out.push(`種別：${namesOf(kinds, kindIds)}`);
+  const prio = (extra["priority"] ?? "").split(",").filter((k) => k !== "");
+  if (prio.length > 0) out.push(`優先度：${prioritiesText(priorities, prio)}`);
+  // 節目は優先度（K-1446）の後ろ
+  if (extra["milestone_id"]) out.push(`節目：${nameOf(milestones ?? null, extra["milestone_id"])}`);
   if (extra["parent"] === "none") out.push("親子：親だけ");
   else if (extra["parent"] === "any") out.push("親子：子だけ");
   if (extra["delegated"] === "true") out.push("AI に任せている");
+  else if (extra["delegated"] === "false") out.push("AI に任せていない");
   const text = q.trim();
   if (text) out.push(`言葉：「${text}」`);
   out.push(`列：${columns.length}${density === "compact" ? "（行を詰める）" : ""}`);

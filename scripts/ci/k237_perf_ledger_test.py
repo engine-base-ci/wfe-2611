@@ -32,8 +32,8 @@ API_TARGETS = {  # 道 → (文, begin)
 }
 SCREEN_TARGETS = {  # 画面の道 → 口の数の上限（直列の段はどれも 1）
     "/tickets": 7,  # K-466：外枠の口 4 本（me・scopes・approvals・devices）が getShell 1 本になった（me は本文が読み、承認待ちは右の列が読む）
-    "/tickets?new=1": 8,
-    "/tickets/:id": 6,  # K-466：外枠の口が getShell 1 本になる（−4＋1）に、K-392 のやり取りの最初の 20 件（timeline）と K-397 の決定の一覧（decisions）を足した 6（shell・/me・詳細・実行・やり取り・決定。K-466 は K-392・K-397 の後に入る）
+    "/tickets?new=1": 11,  # v1.0.4 K-1427：優先度のマスタ（/api/v1/ticket_priorities）を同じ段で読む 1 本を足した 9。K-1442：状態のマスタ・節目（ticket_stages・ticket_milestones）を同じ段で読む 2 本を足した 11（決める人の答え answer=ba5d8cb827a5）
+    "/tickets/:id": 7,  # v1.0.4 K-1427：同上（下の 6 に優先度のマスタ 1 本）。K-466：外枠の口が getShell 1 本になる（−4＋1）に、K-392 のやり取りの最初の 20 件（timeline）と K-397 の決定の一覧（decisions）を足した 6（shell・/me・詳細・実行・やり取り・決定。K-466 は K-392・K-397 の後に入る）
     "/approvals": 2,
 }
 STAGING_TARGETS = {  # (住所の名前, 方法, 道) → 答えまでの時間の中央値の上限（ms）
@@ -43,7 +43,8 @@ STAGING_TARGETS = {  # (住所の名前, 方法, 道) → 答えまでの時間�
     ("STAGING_API_BASE", "OPTIONS", "/api/v1/scopes"): 400,
 }
 # 目標の表に無い項目（後から足した口・画面・道）にも掛ける天井（台帳に緩い値で足して通さない）
-CAP_STATEMENTS, CAP_BEGINS, CAP_CALLS, CAP_MS = 15, 2, 9, 800
+# 口の天井は 9 → 11（v1.0.4 K-1442 の作る面 11 を決める人が認めた・answer=ba5d8cb827a5）
+CAP_STATEMENTS, CAP_BEGINS, CAP_CALLS, CAP_MS = 15, 2, 11, 800
 # ログインの要らない画面（台帳の screens の外。キャンバスの組の app の道で、外枠の外にある物）
 PUBLIC_SCREENS = {"/login", "/login?step=terms", "/signup", "/verify-email", "/legal/terms"}
 TS_READERS = ["apps/api/test/k237_perf_budget.test.ts", "apps/web/tests/k/k237-screen-budget.spec.ts"]
@@ -96,7 +97,7 @@ class PerfLedger(unittest.TestCase):
 
     def test_K237_LG_002_not_looser_than_targets(self) -> None:
         """K237-LG-002 目標より緩くない：目標の口・画面・staging の道が全部台帳に在り、どの上限も目標以下。
-        目標の表に無い項目も天井（文 15・begin 2・口 9・800ms）以下"""
+        目標の表に無い項目も天井（文 15・begin 2・口 11・800ms）以下"""
         d = load()
         api = {a["path"]: (a["max_statements"], a["max_begins"]) for a in d["api"]}
         for path, (st, bg) in API_TARGETS.items():

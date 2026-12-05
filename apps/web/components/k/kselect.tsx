@@ -9,6 +9,7 @@ import { Field } from "@base-ui/react/field";
 import { Select as S } from "@base-ui/react/select";
 import { Check, ChevronDown, Search } from "lucide-react";
 import type { ReactNode } from "react";
+import { matchesSearch } from "@/lib/fold-for-search";
 import { Avatar, Face, type Look } from "./chip";
 import "./kselect.css";
 
@@ -54,7 +55,6 @@ export type KSelectProps = Base &
   );
 
 const MAX_FACES = 2;
-const fold = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
 function Shown({ chosen, placeholder }: { chosen: readonly KOption[]; placeholder: string }) {
   if (chosen.length === 0) return <span className="k-kselect-placeholder">{placeholder}</span>;
@@ -87,7 +87,7 @@ function Row({ o }: { o: KOption }) {
   return (
     <>
       <span className="k-kselect-face">
-        <Face look={o.look} />
+        <Face look={o.look} inPick />
       </span>
       <Check className="k-kselect-check" size={16} aria-hidden="true" />
     </>
@@ -120,7 +120,7 @@ export function KSelect(p: KSelectProps) {
       onValueChange={(v) => emit(v)}
       itemToStringLabel={(o: KOption) => o.label}
       isItemEqualToValue={(a: KOption, b: KOption) => a.value === b.value}
-      filter={(o: KOption, q: string) => fold(o.label).includes(fold(q))}
+      filter={(o: KOption, q: string) => matchesSearch([o.label], q)}
       defaultOpen={p.defaultOpen ?? false}
       disabled={p.disabled ?? false}
     >

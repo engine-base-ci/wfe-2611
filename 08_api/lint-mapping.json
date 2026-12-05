@@ -3080,6 +3080,116 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/ticket_milestones",
+   "implementation_path": "apps/api/src/routes/ticket_milestones.ts::listTicketMilestones",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ticket_milestones",
+   "implementation_path": "apps/api/src/routes/ticket_milestones.ts::createTicketMilestone",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/ticket_milestones/:id",
+   "implementation_path": "apps/api/src/routes/ticket_milestones.ts::updateTicketMilestone",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/ticket_milestones/:id",
+   "implementation_path": "apps/api/src/routes/ticket_milestones.ts::deleteTicketMilestone",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ticket_milestones/order",
+   "implementation_path": "apps/api/src/routes/ticket_milestones.ts::reorderTicketMilestones",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/ticket_priorities",
+   "implementation_path": "apps/api/src/routes/ticket_priorities.ts::listTicketPriorities",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ticket_priorities",
+   "implementation_path": "apps/api/src/routes/ticket_priorities.ts::createTicketPriority",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/ticket_priorities/:id",
+   "implementation_path": "apps/api/src/routes/ticket_priorities.ts::updateTicketPriority",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/ticket_priorities/:id",
+   "implementation_path": "apps/api/src/routes/ticket_priorities.ts::deleteTicketPriority",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ticket_priorities/order",
+   "implementation_path": "apps/api/src/routes/ticket_priorities.ts::reorderTicketPriorities",
+   "screen_ids_referencing": [
+    "masters"
+   ],
+   "acts": [
+    "A118"
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/ticket_stages",
    "implementation_path": "apps/api/src/routes/ticket_stages.ts::listTicketStages",
    "screen_ids_referencing": [

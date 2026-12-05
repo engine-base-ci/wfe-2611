@@ -25,13 +25,18 @@ export const down = (where: string, word: string): HookReply => {
   return bare("E-PAGE-003", 503);
 };
 
-/** 優先度に使える値 */
-export const PRIORITIES = ["mid", "high"] as const;
-export const PRIORITY_MESSAGE = "mid か high のどちらかにしてください";
-/** 高にするのに理由が無い・空・空白と制御文字だけ（形の誤り・422） */
-export const REASON_MISSING_MESSAGE = "優先度を高にするときは、理由を書いてください";
-/** 高でないのに理由を付けた・理由だけを送った（形の誤り・422） */
-export const REASON_ONLY_HIGH_MESSAGE = "優先度を高にするときだけ書けます";
+/** 優先度の形の誤り（422・欄 priority）。作る口（create-ticket/input.ts）も同じ文を読む。段が在るか・理由が要るかは DB の表（ticket_priorities・K-1424） */
+export const PRIORITY_MESSAGE = "優先度は、チケットの設定にある段から選んでください";
+/** 優先度の key の形（会社の段の key と同じ・英小文字・数字・-・40 字まで。空は作る口だけが既定の mid とみなす） */
+export const PRIORITY_KEY = /^[a-z0-9-]{1,40}$/;
+/** マスタ（DB）で決まる優先度の断り：段が無い・消した・別の会社 404／理由が要る・理由を書けない 409（欄なし・D-150.34・D-150.51） */
+export const PRIORITY_CODES: Readonly<Record<string, { code: string; status: number }>> = {
+  bad_priority: { code: "E-PAGE-001", status: 404 },
+  reason_required: { code: "E-CONF-041", status: 409 },
+  reason_not_allowed: { code: "E-CONF-042", status: 409 },
+};
+/** 理由の字の形の誤り（422・欄 priority_reason）：空・空白と制御文字だけ。契約の形（空白と制御文字だけでない字・K-387 の VALUE_RANGES）と同じ */
+export const REASON_BLANK_MESSAGE = "理由は、空白だけでない字で書いてください";
 /** 親の id の形の誤り（422） */
 export const PARENT_MESSAGE = "チケットの id（uuid）か null で送ってください";
 
@@ -52,9 +57,9 @@ export function replyOf(r: { error?: unknown }, where: string): HookReply {
     return { status: 403, body: { error: "forbidden", code: "FORBIDDEN" } };
   const parentCode = PARENT_CODES[word];
   if (parentCode) return bare(parentCode, 409);
-  // 守りの二重の層（口の前処理と同じ決まり。口を通れば起きない）
-  if (word === "reason_required") return invalid([{ field: "priority_reason", message: REASON_MISSING_MESSAGE }]);
-  if (word === "bad_priority") return invalid([{ field: "priority", message: PRIORITY_MESSAGE }]);
+  // 優先度の段が無い 404・理由の断り 409（欄なし・関数の答えの field は出さない・K-1424）
+  const prio = PRIORITY_CODES[word];
+  if (prio) return bare(prio.code, prio.status);
   // 守りの判定で例外（guard_failed・D-136.1）。知らない言葉も止める側
   return down(where, word);
 }
