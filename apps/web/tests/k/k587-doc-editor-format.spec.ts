@@ -75,6 +75,7 @@ async function selectLine(page: Page) {
 }
 /** 小窓の項目が押せない形か（いまの行の頭で「/」を打って読み、Esc で閉じて「/」を消す） */
 async function slashOff(page: Page, name: string) {
+  await hydrated(page);
   await page.keyboard.press("Home");
   await page.keyboard.type("/");
   await expect(slashBox(page)).toBeVisible();
