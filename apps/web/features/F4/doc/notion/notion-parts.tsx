@@ -545,8 +545,8 @@ export interface NotionSlots {
   acts?: ReactNode;
   /** 属性の値の差し替え（担当者・期限などの行の値） */
   values?: PropValues;
-  /** 属性の並びに足す class（期限の小窓の重ね先 k-f7-due-anchor・K-599） */
-  propsClass?: string;
+  /** 属性の並びを期限の小窓の重ね先（k-f7-due-anchor・K-599）にする。クラス名は字で決め、変数で渡さない（class_gate） */
+  dueAnchor?: boolean;
   /** 属性の並びの終わりに置く物（重ね先に開いた期限の小窓） */
   propsAfter?: ReactNode;
   /** 属性の並びの下・本文の上の帯（本番の .k-detail-bands。null は空の帯の場所） */
@@ -680,7 +680,7 @@ export function NotionTicket({
       <PropList
         open={open}
         {...(slots.values ? { values: slots.values } : {})}
-        className={slots.propsClass}
+        className={slots.dueAnchor ? "k-f7-due-anchor" : undefined}
         after={slots.propsAfter}
       />
       {slots.band !== undefined ? <div className="k-detail-bands">{slots.band}</div> : null}
