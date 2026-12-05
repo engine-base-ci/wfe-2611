@@ -254,7 +254,8 @@ test("K905-UI-002 詳細を開いても見せる相手の口は呼ばない（�
   await expect(sec(page).locator(".k-badge")).toHaveText("社内だけ");
   await expect(sec(page)).toContainText("ゲストには見えません");
   await expect(sec(page).getByRole("button")).toHaveCount(1);
-  await expect(page.getByRole("complementary", { name: "チケットのパネル", exact: true })).not.toContainText("取引先");
+  // K-1454：項目は題名の下の属性の並びへ移った（取引先の行は出さない・answer=4961f0280e9a）
+  await expect(page.getByRole("region", { name: "属性", exact: true })).not.toContainText("取引先");
 });
 
 test("K905-UI-003 見せる相手を選ぶ小窓：開いたときに見せる相手の口を 1 回読む・題に番号とチケットの題・グループは全部の候補（3 つ）が箱で並び 1 つずつの概要・何も選んでいない・「見えるもの」「見せない」の説明が小窓の中にある・「決める」は選ぶまで押せない", async ({
@@ -478,7 +479,7 @@ test("K905-UI-013 キーボード：「ゲストに見せる」を Enter で開�
   await expect(b).toBeFocused();
 });
 
-test("K905-UI-014 幅 1024・1440：区画と小窓で横のはみ出し 0・小窓の足は画面の中・右のパネルの中で区画は ItemsPanel の区（最後の「確認項目」）の後・実行の記録（最新）の前に出る（代表の答え answer=9096d8002961）", async ({
+test("K905-UI-014 幅 1024・1440：区画と小窓で横のはみ出し 0・小窓の足は画面の中・左の列で区画は確認項目の後・実行の記録（最新）の前に出る（代表の答え answer=9096d8002961・K-1454 で右のパネルから左の列へ）", async ({
   page,
 }) => {
   await mockShares(page);
@@ -488,13 +489,11 @@ test("K905-UI-014 幅 1024・1440：区画と小窓で横のはみ出し 0・小
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       `幅 ${w}`,
     ).toBeLessThanOrEqual(0);
-    const heads = await page
-      .getByRole("complementary", { name: "チケットのパネル", exact: true })
-      .locator("h2")
-      .allInnerTexts();
+    // K-1454：ゲストに見せるの区画は右のパネルから左の列（確認項目・結果の場所の後・実行の記録の前）へ移った
+    const heads = (await page.locator(".k-nsplit-main h2").allInnerTexts()).map((h) => h.trim());
     const at = heads.indexOf("ゲストに見せる");
-    expect(heads.indexOf("確認項目"), "ItemsPanel の最後の区が在る").toBeGreaterThanOrEqual(0);
-    expect(at, "ItemsPanel の区の後").toBe(heads.indexOf("確認項目") + 1);
+    expect(heads.indexOf("確認項目"), "確認項目の区画が在る").toBeGreaterThanOrEqual(0);
+    expect(at, "確認項目の後").toBeGreaterThan(heads.indexOf("確認項目"));
     expect(heads.indexOf("実行の記録（最新）"), "実行の記録（最新）の前").toBe(at + 1);
     await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
     const box = await page.locator(DLG).boundingBox();

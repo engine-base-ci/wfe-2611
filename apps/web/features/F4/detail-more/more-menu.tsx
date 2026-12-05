@@ -17,8 +17,8 @@ export interface DetailMoreProps {
   onDelete?: () => void;
 }
 
-/** 題名の行の「…」（無ければ何もしない：頁が替わった後など） */
-const MORE_BTN = "header.k-page-head .k-f4-more-btn";
+/** 題名の行の「…」と、窓の頭の「…」（K-1415）。無ければ何もしない：頁が替わった後など */
+const MORE_BTN = "header.k-page-head .k-f4-more-btn, .k-peek-head .k-f4-more-btn";
 function focusMore(): void {
   document.querySelector<HTMLButtonElement>(MORE_BTN)?.focus();
 }

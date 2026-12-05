@@ -337,14 +337,15 @@ test("K730-UI-012 画面：承認の確かめの小窓（取り消せない・�
   await expectDisabled(d.getByRole("button", { name: "承認して送る", exact: true }));
 });
 
-test("K730-UI-013 画面：右のパネルのタブに「項目」「やり取り」「高本のAI」が順に在り、開いたときは「項目」が今いるタブ（字は K-571 が「属性」から替えた・D-150.36）", async ({
+test("K730-UI-013 画面：右のパネルのタブに「やり取り」「高本のAI」が順に在り、開いたときは「やり取り」が今いるタブ。「項目」タブは無い（K-1454 で項目は題名の下の属性の並びへ移った・answer=995d11b3a16a。前は「項目」「やり取り」「高本のAI」の 3 つ・K-571・D-150.36）", async ({
   page,
 }) => {
   await mockApi(page, { stage: "doing", can_delegate: true });
   await openTicket(page);
   const tabs = page.getByRole("navigation", { name: "パネルのタブ", exact: true });
-  await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
-  await expect(tabs.getByRole("button", { name: "項目", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("button")).toHaveText(["やり取り", "高本のAI"]);
+  await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("button", { name: "項目", exact: true })).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------- 帯の下の 1 行・帯が器を使う・道

@@ -156,10 +156,13 @@ export async function openDetail(page: Page, width = 1440): Promise<void> {
 }
 
 export const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
-/** 「日付と時間」の区画と、その中の期限の値（dd） */
-export const dateSec = (page: Page) => panel(page).getByRole("region", { name: "日付と時間" });
-export const dueValue = (page: Page) => dateSec(page).locator("dd").nth(1);
-export const dueBtn = (page: Page) => dueValue(page).getByRole("button", { name: "期限を変える", exact: true });
+/** K-1454（v1.0.4）：日付は右のパネルの区「日付と時間」から題名の下の属性の並び（region「属性」・.k-prop-row[data-prop]）へ移った。
+ *  dateSec は属性の並び（期限の小窓の重ね先 .k-f7-due-anchor）・dueValue は期限の行の値 */
+export const dateSec = (page: Page) => page.getByRole("region", { name: "属性", exact: true });
+export const dueValue = (page: Page) => dateSec(page).locator('.k-prop-row[data-prop="due"] .k-prop-value');
+/** 期限の入口（K-1455・D-128.206）：属性の「期限」の行の日付の欄（DateField の引き金）。開くと暦 dialog「期限を選ぶ」、日を選ぶと今の小窓「期限を変える」がその日を選んだ形で開く */
+export const dueBtn = (page: Page) => dueValue(page).locator(".k-datefield-trigger");
+export const dueCal = (page: Page) => page.getByRole("dialog", { name: "期限を選ぶ" });
 export const flame = (page: Page) => dueValue(page).getByRole("img", { name: "期限切れ", exact: true });
 export const popup = (page: Page) => page.getByRole("dialog", { name: "期限を変える", exact: true });
 export const quickBtn = (page: Page, label: string) =>
@@ -176,28 +179,54 @@ export const errsOf = (page: Page) => popup(page).locator(".k-err").allTextConte
 export const noticeOf = (page: Page) => popup(page).locator(".k-band-notice");
 export const noteOf = (page: Page) => popup(page).locator(".k-f7-due-note");
 
-/** 詳細を開き、▾ を押して小窓を開く */
-export async function openPop(page: Page, width = 1440): Promise<void> {
-  await openDetail(page, width);
+/** 日付の欄で選ぶ日：早見の「今日」か、いま出ている月の日の数（「2」なら 2 日） */
+export type DuePick = "今日" | number;
+
+/** 期限の日付の欄を開いて日を選ぶ（暦は閉じる）。今の期限と違う日なら小窓「期限を変える」がその日を選んだ形で開く */
+export async function pickDue(page: Page, pick: DuePick = "今日"): Promise<void> {
   await dueBtn(page).click();
+  const cal = dueCal(page);
+  await expect(cal).toBeVisible();
+  if (pick === "今日")
+    await cal.getByRole("group", { name: "すぐ決める" }).getByRole("button", { name: /^今日/ }).click();
+  else
+    await cal
+      .getByRole("group", { name: "カレンダー" })
+      .locator(".k-datefield-day")
+      .filter({ hasText: new RegExp(`^${pick}$`) })
+      .click();
+  await expect(cal).toHaveCount(0);
+}
+
+/** 詳細を開き、期限の日付の欄で日を選んで小窓を開く（既定は早見の「今日」。今の期限が今日のときは別の日を渡す） */
+export async function openPop(page: Page, width = 1440, pick: DuePick = "今日"): Promise<void> {
+  await openDetail(page, width);
+  await pickDue(page, pick);
   await expect(popup(page)).toBeVisible();
 }
 
-/** パネルの区画の「項目名 → 値」（値の字だけ。aria-hidden の飾りと値の横のボタンは除く） */
+/** 前の区の名前 → その区に在った行の名前（K-1454 で区は無くなり 1 本の属性の並びになった。前からの試験の呼び方を保つ） */
+const SECTION_ROWS: Record<string, readonly string[]> = {
+  担当: ["担当者", "承認する人", "優先度"],
+  日付と時間: ["開始日", "期限", "予定時間", "実績時間"],
+  関連: ["グループ", "節目", "親"],
+};
+/** 属性の並びの「行の名前 → 値」（前の区 section に在った行だけ・値の字だけ。aria-hidden の飾りと必須の印は除く。日付の欄〔K-1455〕の隠した項目名 `.k-datefield > .k-label` と値が無いときの字 `.k-datefield-placeholder` も除く。日付の字は残す） */
 export async function fieldsOf(page: Page, section: string): Promise<Record<string, string>> {
-  return panel(page)
-    .getByRole("region", { name: section })
-    .locator("dl")
-    .first()
-    .evaluate((dl) => {
-      const out: Record<string, string> = {};
-      dl.querySelectorAll("dt").forEach((dt) => {
-        const dd = dt.nextElementSibling?.cloneNode(true) as Element | undefined;
-        dd?.querySelectorAll('[aria-hidden="true"], button').forEach((x) => x.remove());
-        out[dt.textContent!.trim()] = (dd?.textContent ?? "").trim();
-      });
-      return out;
+  const want = SECTION_ROWS[section] ?? [];
+  const all = await dateSec(page).evaluate((sec) => {
+    const out: Record<string, string> = {};
+    sec.querySelectorAll(".k-prop-row").forEach((row) => {
+      const name = row.querySelector(".k-prop-name")?.textContent?.replace("*", "").trim() ?? "";
+      const v = row.querySelector(".k-prop-value")?.cloneNode(true) as Element | undefined;
+      v?.querySelectorAll(
+        '[aria-hidden="true"], .k-prop-req, .k-datefield > .k-label, .k-datefield-placeholder',
+      ).forEach((x) => x.remove());
+      out[name] = (v?.textContent ?? "").trim();
     });
+    return out;
+  });
+  return Object.fromEntries(want.filter((n) => n in all).map((n) => [n, all[n] ?? ""]));
 }
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];

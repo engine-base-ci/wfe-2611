@@ -15,15 +15,19 @@ import {
   Button,
   Callout,
   Dialog,
+  KSelect,
   Menu,
   MenuItem,
   MenuPopup,
   MenuTrigger,
   NoticeBox,
   SkelBar,
+  type KOption,
 } from "@/components/k";
 import "@/components/k/me-sub.css";
 import { routeOf } from "@/components/k/route-of";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import { GuestGroupField, type GuestGroupOption } from "./guest-group-views";
 import "./invite.css";
@@ -195,7 +199,12 @@ export function Person({
   const invited = Boolean(r.invitedLeft);
   return (
     <li className="k-inv-row" data-guest={(guest && !invited) || undefined}>
-      <span className="k-inv-avatar" data-invited={invited || undefined} aria-hidden="true">
+      <span
+        className="k-inv-avatar"
+        data-invited={invited || undefined}
+        data-f7-tone={invited ? undefined : personTone(r.id)}
+        aria-hidden="true"
+      >
         {invited ? "？" : r.name.slice(0, 1)}
       </span>
       <span className="k-inv-who">
@@ -439,6 +448,9 @@ export interface InviteGroup {
 /** ゲストの役割（DB の値は requester・D-128.46・K-874） */
 export const GUEST_ROLE = "requester";
 /** 役割の選ぶ欄：値（口に送る名前）と字を分ける */
+/** 選ぶ欄（KSelect）の選び肢：顔は字だけ（R3・K-1445） */
+const plain = (value: string, label: string): KOption => ({ value, label, look: { kind: "plain", name: label } });
+
 export const INVITE_ROLES: readonly { key: string; label: string }[] = [
   { key: "member", label: "メンバー" },
   { key: "manager", label: "マネージャー" },
@@ -520,16 +532,16 @@ export function InviteDialog({
   const roleValue = INVITE_ROLES.find((r) => r.key === values.role || r.label === values.role)?.key ?? values.role;
   const guest = roleValue === GUEST_ROLE;
   const roleField = (
-    <label className="k-field">
-      <span className="k-label">役割</span>
-      <select className="k-input" value={roleValue} onChange={(e) => onRole?.(e.target.value)}>
-        {INVITE_ROLES.map((r) => (
-          <option key={r.key} value={r.key}>
-            {r.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <KSelect
+      size="field"
+      label="役割"
+      name="role"
+      value={roleValue}
+      options={INVITE_ROLES.map((r) => plain(r.key, r.label))}
+      onChange={(v) => {
+        if (v !== null) onRole?.(v);
+      }}
+    />
   );
   return (
     <Dialog
@@ -616,16 +628,16 @@ export function InviteDialog({
           </>
         ) : (
           <div className="k-inv-pair">
-            <label className="k-field">
-              <span className="k-label">グループ</span>
-              <select className="k-input" value={values.group} onChange={(e) => onGroup?.(e.target.value)}>
-                {groupList.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <KSelect
+              size="field"
+              label="グループ"
+              name="group"
+              value={values.group}
+              options={groupList.map((g) => plain(g.id, g.name))}
+              onChange={(v) => {
+                if (v !== null) onGroup?.(v);
+              }}
+            />
             {roleField}
           </div>
         )}

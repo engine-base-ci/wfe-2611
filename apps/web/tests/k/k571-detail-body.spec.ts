@@ -32,20 +32,23 @@ const ROOT = join(HERE, "../../../..");
 const F4 = join(ROOT, "apps/web/features/F4/create-ticket");
 const src = (f: string): string => readFileSync(join(F4, f), "utf8").replace(/\/\/[^\n]*/g, "");
 const EDITOR_CHUNK = /prosemirror-(state|view|model)|@tiptap\/core/i;
+// K-1454（v1.0.4・R15）：項目は右のパネルから題名の下の属性の並び（section.k-props の .k-prop-row・名前 .k-prop-name・値 .k-prop-value）へ移った。
+//   右のパネルはタブ「やり取り」「<名>のAI」だけ。確認項目は本文の下の section.k-detail-specs。頭の行は題名の上の小さな行 .k-ntop
 const field = (page: Page, k: string) =>
-  panel(page)
-    .locator(".k-detail-field")
-    .filter({ has: page.locator(`dt:text-is("${k}")`) });
+  page.locator("section.k-props .k-prop-row").filter({ has: page.locator(`.k-prop-name:text-is("${k}")`) });
+const valueOf = (page: Page, k: string) => field(page, k).locator(".k-prop-value");
+const specsSec = (page: Page) => page.locator("section.k-detail-specs");
 
-test("K571-UI-001 並び：頭の行 → 題の行 → 題の下の帯の入れ物 → 本文 → 結果の場所（出ているときだけ）→ 子チケット・つながり。右にパネル。区画の見出し（目的など）の h2 の並び・本文の道具の帯・本文の目次が無い", async ({
+test("K571-UI-001 並び：題名の上の小さな行 → 題名 → 属性の並び（K-1454）→ 題の下の帯の入れ物 → 本文 → 結果の場所（出ているときだけ）→ 子チケット・つながり。右にパネル。区画の見出し（目的など）の h2 の並び・本文の道具の帯・本文の目次が無い", async ({
   page,
 }) => {
   await mockDetail(page, { results: RESULTS });
   await openDetail(page);
   const y = async (loc: ReturnType<Page["locator"]>) => (await loc.first().boundingBox())!.y;
   const ys = [
-    await y(page.locator(".k-detail-meta")),
+    await y(page.locator(".k-ntop")),
     await y(page.getByRole("heading", { level: 1 })),
+    await y(page.locator("section.k-props")),
     await y(bodyRegion(page)),
     await y(page.getByRole("region", { name: "成果物" })),
     await y(page.getByRole("region", { name: "子チケット・つながり" })),
@@ -54,7 +57,7 @@ test("K571-UI-001 並び：頭の行 → 題の行 → 題の下の帯の入れ�
   await expect(panel(page)).toBeVisible();
   await expect(page.getByRole("toolbar", { name: "本文の道具" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "本文の目次" })).toHaveCount(0);
-  await expect(page.locator("article.k-detail-card .k-detail-doc > section.k-section")).toHaveCount(0);
+  await expect(page.locator("article.k-nticket .k-detail-doc > section.k-section")).toHaveCount(0);
 });
 
 test("K571-UI-002 本文を読む形で出す：見出し・段落・チェックの箱（済みと未）・表（見出しの行つき）が文書どおり。編集の部品（prosemirror・@tiptap）を読み込まず、HTML の字は字のまま動かない", async ({
@@ -126,7 +129,7 @@ test("K571-UI-004 前の形（本文の行が無く、区画の並び sections �
   await openDetail(page);
   // 区画を描くときは、空の本文の薄い字を出さない
   await expect(bodyRegion(page).getByText("本文はまだ書かれていません")).toHaveCount(0);
-  const secs = page.locator("article.k-detail-card .k-detail-doc > section.k-section");
+  const secs = page.locator("article.k-nticket .k-detail-doc > section.k-section");
   await expect(secs).toHaveCount(2);
   await expect(secs.nth(0).getByRole("heading", { level: 2, name: "目的" })).toBeVisible();
   await expect(secs.nth(1)).toContainText("請求書を作る");
@@ -163,7 +166,7 @@ test("K571-UI-006 結果の場所が無い：results が空なら場所ごと出
   await expect(p2.getByRole("region", { name: "決定ログ" })).toHaveCount(0);
 });
 
-test("K571-UI-007 差し込み口が残り、入口が足される（複製・版と差分・本文・パネルの親の行・子チケットとつながりのカード・題の行の完了にする／AI に任せる）：ticket-detail.tsx に F6.SectionSlot（結果の場所と前の形の区画の 1 つずつ）・F6.DetailScope・F8.DetailScope・帯の順の入れ物、detail-panel.tsx に F6.PanelTabsSlot・F6.EstimateSlot・F6.ActualTimeSlot・F8.AssigneeSlot、題の行に複製と版と差分の入口、本文に BodySlot", () => {
+test("K571-UI-007 差し込み口が残り、入口が足される（複製・版と差分・本文・パネルの親の行・子チケットとつながりのカード・題の行の完了にする／AI に任せる）：ticket-detail.tsx に F6.SectionSlot（結果の場所と前の形の区画の 1 つずつ）・F6.DetailScope・F8.DetailScope・帯の順の入れ物、detail-panel.tsx に F6.PanelTabsSlot・detail-props.tsx（K-1454）に F6.EstimateSlot・F6.ActualTimeSlot・F8.AssigneeSlot、題名の上の行に複製と版と差分の入口、本文に BodySlot", () => {
   // 本文の場所と区画（F6.SectionSlot・BodySlot）は K-571 が detail-body.tsx に切り出した。詳細は 2 つを合わせて見る
   const d = src("ticket-detail.tsx") + src("detail-body.tsx");
   const bad: string[] = [];
@@ -178,9 +181,11 @@ test("K571-UI-007 差し込み口が残り、入口が足される（複製・�
   ])
     if (!d.includes(`<${n}`)) bad.push(`ticket-detail.tsx に <${n} が無い`);
   if (!/className="k-detail-bands"/.test(d)) bad.push("帯の入れ物 k-detail-bands が無い");
-  const p = src("detail-panel.tsx");
-  for (const n of ["F6.PanelTabsSlot", "F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"])
-    if (!p.includes(`<${n}`)) bad.push(`detail-panel.tsx に <${n} が無い`);
+  // K-1454：右のパネルはタブの差し込み口だけ。予定・実績・担当者・親は属性の並び（detail-props.tsx）
+  if (!src("detail-panel.tsx").includes("<F6.PanelTabsSlot")) bad.push("detail-panel.tsx に <F6.PanelTabsSlot が無い");
+  const p = src("detail-props.tsx");
+  for (const n of ["F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"])
+    if (!p.includes(`<${n}`)) bad.push(`detail-props.tsx に <${n} が無い`);
   const e = src("detail-entry-slots.tsx");
   for (const n of [
     "DuplicateEntry",
@@ -210,8 +215,8 @@ test("K571-UI-007 差し込み口が残り、入口が足される（複製・�
   if (!/<(VersionsEntry|E\.VersionsEntry)\b/.test(src("detail-head.tsx") + d)) bad.push("題の行に版と差分の入口が無い");
   if (!/<(BodySlot|E\.BodySlot)\b/.test(d)) bad.push("本文に BodySlot が無い");
   if (!/<(LinksEntry|E\.LinksEntry)\b/.test(d)) bad.push("子チケット・つながりのカードを LinksEntry で呼んでいない");
-  if (!/<(ParentRowSlot|E\.ParentRowSlot)\b/.test(src("detail-panel.tsx")))
-    bad.push("パネルの「親」の行に ParentRowSlot が無い");
+  if (!/<(ParentRowSlot|E\.ParentRowSlot)\b/.test(src("detail-props.tsx")))
+    bad.push("属性の「親」の行に ParentRowSlot が無い");
   for (const n of ["CompleteActSlot", "DelegateActSlot"])
     if (!new RegExp(`<(${n}|E\\.${n})\\b`).test(src("detail-head.tsx") + d)) bad.push(`題の行に ${n} が無い`);
   expect(bad, bad.join("\n")).toEqual([]);
@@ -222,38 +227,55 @@ test("K571-UI-008 題の行：h1 の右に 複製・版と差分・ほかの操�
 }) => {
   await mockDetail(page);
   await openDetail(page);
-  const head = page.locator("header.k-page-head");
+  const head = page.locator(".k-ntop-acts"); // K-1454：題名の上の小さな行の右
   for (const n of ["複製", "版と差分", "ほかの操作"])
     await expect(head.getByRole("button", { name: n, exact: true }), n).toHaveCount(1);
   await expect(page.getByRole("button", { name: "版と差分", exact: true })).toHaveCount(1);
   await expect(page.getByText("業務の型")).toHaveCount(0);
 });
 
-test("K571-UI-009 右のパネルのタブ：項目（今いる・aria-current）・やり取り・〈名前〉のAI。前の「属性」は無い。AI のタブは押せない形", async ({
+test("K571-UI-009 右のパネルのタブ：やり取り（今いる・aria-current）・〈名前〉のAI の 2 つ。「項目」「属性」は無い（K-1454）。AI のタブは押せる形", async ({
   page,
 }) => {
   await mockDetail(page);
   await openDetail(page);
   const tabs = panel(page).getByRole("navigation", { name: "パネルのタブ" });
-  await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
-  await expect(tabs.getByRole("button", { name: "項目", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("button")).toHaveText(["やり取り", "高本のAI"]);
+  await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveAttribute("aria-current", "page");
   // AI のタブは K-764（段 6・右のパネルの「〈名〉のAI」）が押せる形にした。押せない形の印は付かない
   await expect(tabs.getByRole("button", { name: "高本のAI" })).not.toHaveAttribute("aria-disabled", "true");
 });
 
-test("K571-UI-010 項目の並び：担当（担当者・承認する人・優先度）・日付と時間（開始日・期限・予定時間・実績時間と、日付の会社の項目）・関連（グループ・節目・親と、ほかの会社の項目）・確認項目の 4 つの区。会社の項目は用意してある項目と同じ並びに入る（見出しで分けない）", async ({
+test("K571-UI-010 項目の並び：題名の下の属性の並び（region「属性」）に 状態・担当者・承認する人・優先度・種別・期限・開始日・予定時間・節目・グループ・親 の後ろに会社の項目を答えの並びの順で（型で分けない・D-150.36・K-1454）。右のパネルには区の見出しが無い", async ({
   page,
 }) => {
   await mockDetail(page);
   await openDetail(page);
-  const heads = await panel(page).locator(".k-detail-panel-sec > h2").allInnerTexts();
-  expect(heads.map((x) => x.trim()).slice(0, 4)).toEqual(["担当", "日付と時間", "関連", "確認項目"]);
-  const names = async (sec: string) =>
-    (await panel(page).locator(`section[aria-label="${sec}"] dt`).allInnerTexts()).map((x) => x.trim());
-  expect(await names("日付と時間")).toEqual(["開始日", "期限", "予定時間", "実績時間", "支払期日"]);
-  expect(await names("関連")).toEqual(expect.arrayContaining(["グループ", "節目", "親", "PJコード", "請求額", "分類"]));
-  await expect(field(page, "担当者").locator("dd .k-detail-who")).toContainText("高本");
-  await expect(field(page, "グループ")).toContainText("営業（EG）");
+  // グループの行は外枠の口の答えの後に出る（題名より遅れ得る）ので、1 回読みでなく揃うまで待つ
+  const names = async (): Promise<string[]> =>
+    (await page.locator("section.k-props .k-prop-row .k-prop-name").allInnerTexts()).map((x) => x.trim());
+  await expect
+    .poll(names)
+    .toEqual([
+      "状態",
+      "担当者",
+      "承認する人",
+      "優先度",
+      "種別",
+      "期限",
+      "開始日",
+      "予定時間",
+      "節目",
+      "グループ",
+      "親",
+      "支払期日",
+      "PJコード",
+      "請求額",
+      "分類",
+    ]);
+  await expect(panel(page).locator("h2")).toHaveCount(0);
+  await expect(valueOf(page, "担当者")).toContainText("高本");
+  await expect(valueOf(page, "グループ")).toContainText("営業（EG）");
 });
 
 test("K571-UI-011 会社の項目の見せ方：日付「12/15（火）」・数は 3 桁区切り「95,000」・値の無い項目は名前だけで値は空白。並びは答えの順。会社の項目が 0 件なら行が出ない", async ({
@@ -264,7 +286,7 @@ test("K571-UI-011 会社の項目の見せ方：日付「12/15（火）」・数
   await expect(field(page, "支払期日")).toContainText("12/15（火）");
   // 請求額は金額の種類（桁を区切り後ろに「円」・answer=6280a4739b6e）
   await expect(field(page, "請求額")).toContainText("95,000 円");
-  expect((await field(page, "PJコード").locator("dd").innerText()).trim()).toBe("");
+  expect((await valueOf(page, "PJコード").innerText()).trim()).toBe("");
   const p2 = await page.context().newPage();
   await mockDetail(p2, { fields: [] });
   await openDetail(p2);
@@ -291,7 +313,7 @@ test("K571-UI-012 会社の項目の値を直す：値を押して直すと更�
     return route.fallback();
   });
   await openDetail(page);
-  await field(page, "請求額").locator("dd").getByRole("button").first().click();
+  await valueOf(page, "請求額").getByRole("button").first().click();
   await page.getByRole("textbox", { name: "請求額", exact: true }).fill("120000");
   await page.getByRole("textbox", { name: "請求額", exact: true }).press("Enter");
   await expect.poll(() => patches.length).toBe(1);
@@ -318,7 +340,7 @@ test("K571-UI-013 確認項目：「N 件 ・ 開く」（件数は答えの spe
     });
   });
   await openDetail(page);
-  const sec = panel(page).locator('section[aria-label="確認項目"]');
+  const sec = specsSec(page);
   await expect(sec).toContainText("3 件");
   expect(specReads).toBe(0);
   await sec.getByRole("button", { name: "開く" }).click();
@@ -327,10 +349,10 @@ test("K571-UI-013 確認項目：「N 件 ・ 開く」（件数は答えの spe
   const p2 = await page.context().newPage();
   await mockDetail(p2, { spec_count: 0, spec_unchecked: 0 });
   await openDetail(p2);
-  await expect(panel(p2).locator('section[aria-label="確認項目"]')).toContainText("0 件");
+  await expect(specsSec(p2)).toContainText("0 件");
 });
 
-test("K571-UI-014 段 7・8・9 の差し込み口と帯の順が前のまま：承認待ちの詳細で帯の入れ物 .k-detail-bands に「承認と実行」の帯が 1 つ・「日付と時間」の区が className を受けて印（k-f7-due-anchor）を付けられる形・期限の行に差し込める", async ({
+test("K571-UI-014 段 7・8・9 の差し込み口と帯の順が前のまま：承認待ちの詳細で帯の入れ物 .k-detail-bands に「承認と実行」の帯が 1 つ・属性の並び（K-1454）が印（k-f7-due-anchor）を持ち・期限の行に差し込める", async ({
   page,
 }) => {
   await mockDetail(page, {
@@ -338,11 +360,8 @@ test("K571-UI-014 段 7・8・9 の差し込み口と帯の順が前のまま：
   });
   await openDetail(page);
   await expect(page.locator(".k-detail-bands")).toHaveCount(1);
-  const c = src("detail-panel.tsx");
-  expect(/function Sec\([^)]*className/.test(c) || /className\??:\s*string/.test(c), "Sec が className を受ける").toBe(
-    true,
-  );
-  await expect(panel(page).locator('section[aria-label="日付と時間"]')).toBeVisible();
+  // K-1454：期限の小窓の重ね先の印（k-f7-due-anchor）は属性の並び section.k-props に付く
+  await expect(page.locator("section.k-props.k-f7-due-anchor")).toBeVisible();
   await expect(field(page, "期限")).toBeVisible();
 });
 
@@ -430,7 +449,7 @@ test("K571-UI-018 完了したチケット：段の札は答えの段・本文�
   await openDetail(page);
   await expect(bodyRegion(page)).toContainText("セイコー商事に 11 月分の請求を間違いなく届ける");
   await expect(field(page, "請求額")).toContainText("95,000");
-  await expect(panel(page).locator('section[aria-label="確認項目"]')).toContainText("3 件");
+  await expect(specsSec(page)).toContainText("3 件");
 });
 
 test("K571-UI-019 本文のチェックの箱は読む形では押せない：aria-disabled・押しても口（PATCH・POST）が呼ばれず、付いた状態も変わらない（付けるのは直すとき・K-447）", async ({
@@ -484,7 +503,7 @@ test("K571-UI-021 パネルを閉じる・開く：押すとパネルが消え�
   await expect.poll(() => m.seen.length).toBe(n);
 });
 
-test("K571-UI-022 読み上げとキーボード：本文は region「本文」・結果の場所は region（成果物・決定ログ・申し送り）・項目の区は h2 と aria-label・パネルのタブは nav。Tab は 題の行の入口 → 帯 → 本文のあと パネルへ", async ({
+test("K571-UI-022 読み上げとキーボード：本文は region「本文」・結果の場所は region（成果物・決定ログ・申し送り）・属性の並びは region「属性」（K-1454）・パネルのタブは nav。Tab は 題の行の入口 → 帯 → 本文のあと パネルへ", async ({
   page,
 }) => {
   await mockDetail(page, { results: RESULTS });
@@ -492,8 +511,9 @@ test("K571-UI-022 読み上げとキーボード：本文は region「本文」�
   // 決定ログの見出しは生きている決定の数つき「決定ログ（N）」（K-397 の区画）
   for (const n of ["本文", "成果物", /^決定ログ(（\d+）)?$/, "申し送り"])
     await expect(page.getByRole("region", { name: n, exact: true })).toHaveCount(1);
-  for (const n of ["担当", "日付と時間", "関連", "確認項目"])
-    await expect(panel(page).locator(`section[aria-label="${n}"]`)).toHaveCount(1);
+  // K-1454：項目は region「属性」1 つ（区は無い）・確認項目は本文の下の区画
+  await expect(page.getByRole("region", { name: "属性", exact: true })).toHaveCount(1);
+  await expect(specsSec(page)).toHaveCount(1);
   await expect(page.locator("h1")).toHaveCount(1);
   // h1 は焦点を受けない（頁の頭から回る）。外枠の左のメニューは飛ばし、外枠の「本文へ」（k-skip）で本文に入ってから Tab
   await page.locator("a.k-skip").focus();
@@ -508,7 +528,7 @@ const PAIRS: FidelityPair[] = [
     name: "h1",
     role: "h1",
     canvas: ".k-detail-title h1",
-    app: ".k-detail-title h1",
+    app: "h1#ticket-title",
     props: ["font-size", "font-weight", "color", "texts"],
   },
   {
@@ -525,27 +545,7 @@ const PAIRS: FidelityPair[] = [
     app: ".k-detail-doc p",
     props: ["font-size", "color", "line-height"],
   },
-  {
-    name: "tabs",
-    role: "tabs",
-    canvas: ".k-detail-tabs button",
-    app: ".k-detail-tabs button",
-    props: ["font-size", "color", "texts"],
-  },
-  {
-    name: "sec-h2",
-    role: "sec-h2",
-    canvas: ".k-detail-panel-sec > h2",
-    app: ".k-detail-panel-sec > h2",
-    props: ["font-size", "color", "texts"],
-  },
-  {
-    name: "field-dt",
-    role: "field-dt",
-    canvas: ".k-detail-field dt",
-    app: ".k-detail-field dt",
-    props: ["font-size", "color", "texts"],
-  },
+  // K-1454：パネルのタブ（2 つ）・区の見出し・項目の名前は下絵 v2 と形が違う（属性の並びの突き合わせは K-1454 の下絵 v104-notion・K1454-UI-013）
   {
     name: "result-h2",
     role: "result-h2",
@@ -560,7 +560,7 @@ for (const [row, id, results] of [
   ["K571-UI-023", "f4v2-detail-new", {}],
   ["K571-UI-024", "f4v2-detail-worked", RESULTS],
 ] as const) {
-  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で題・本文の見出しと字・パネルのタブと区の見出しと項目の名前${id === "f4v2-detail-worked" ? "・結果の場所の見出し" : ""}が下絵と同じ（位置は比べない）`, async ({
+  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で題・本文の見出しと字（パネルのタブと項目は K-1454 で下絵 v104-notion と比べる）${id === "f4v2-detail-worked" ? "・結果の場所の見出し" : ""}が下絵と同じ（位置は比べない）`, async ({
     browser,
   }) => {
     for (const w of WIDTHS) {
@@ -591,33 +591,13 @@ const MORE_PAIRS: FidelityPair[] = [
     name: "more",
     role: "more",
     canvas: '.k-page-head [aria-label="ほかの操作"], .k-page-head .k-f4-more-btn',
-    app: '.k-page-head [aria-label="ほかの操作"], .k-page-head .k-detail-more, .k-page-head .k-f4-more-btn',
+    app: '.k-ntop-acts [aria-label="ほかの操作"], .k-ntop-acts .k-detail-more, .k-ntop-acts .k-f4-more-btn',
     props: ["width", "height"],
   },
-  {
-    name: "tabs",
-    role: "tabs",
-    canvas: ".k-detail-tabs button",
-    app: ".k-detail-tabs button",
-    props: ["font-size", "color", "texts"],
-  },
-  {
-    name: "field-dt",
-    role: "field-dt",
-    canvas: ".k-detail-field dt",
-    app: ".k-detail-field dt",
-    props: ["font-size", "color", "texts"],
-  },
-  {
-    name: "field-dd",
-    role: "field-dd",
-    canvas: ".k-detail-field dd",
-    app: ".k-detail-field dd",
-    props: ["font-size", "color", "texts"],
-  },
+  // K-1454：パネルのタブと項目の行（dt・dd）は属性の並びに替わった（突き合わせは下絵 v104-notion・K1454-UI-013）
 ];
 const EMPTY_PAIRS: FidelityPair[] = [
-  ...PAIRS.filter((p) => ["h1", "tabs", "sec-h2", "field-dt"].includes(p.name)),
+  ...PAIRS.filter((p) => ["h1"].includes(p.name)),
   {
     name: "body-empty",
     role: "body-empty",
@@ -630,7 +610,7 @@ for (const [row, id, pairs, body] of [
   ["K571-UI-026", "f4v2-detail-more", MORE_PAIRS, undefined],
   ["K571-UI-027", "f4v2-detail-empty", EMPTY_PAIRS, { doc: EMPTY, text: "", version: 0 }],
 ] as const) {
-  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で${id === "f4v2-detail-more" ? "題の行の「ほかの操作」の箱とグループの行" : "本文が空のときの題・薄い字「本文はまだ書かれていません」・パネルのタブと区の見出し・項目の名前"}が下絵と同じ値`, async ({
+  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で${id === "f4v2-detail-more" ? "題名の上の行の「ほかの操作」の箱" : "本文が空のときの題・薄い字「本文はまだ書かれていません」"}が下絵と同じ値`, async ({
     browser,
   }) => {
     for (const w of WIDTHS) {
@@ -654,8 +634,8 @@ for (const [row, id, pairs, body] of [
   });
 }
 
-// X7：「確認項目を足す」の合図（K-573 が出す）は、本物の詳細では右のパネルの「項目」タブの中にしか聞き手が居ないと死にボタンになる。詳細の一番上で聞く
-test("K571-UI-028 「確認項目を足す」の合図を詳細の一番上で聞く：パネルを閉じている・「やり取り」のタブ・幅 768（パネルが本文の下）・一覧の右の詳細（パネル無し）でも、合図で足す小窓が開く（パネルがあるときは開いて「項目」のタブにする）。別のチケットの id では開かない", async ({
+// X7：「確認項目を足す」の合図（K-573 が出す）は、詳細の一番上で聞く。K-1454 からはパネルのタブを替えずに足す小窓だけを開く（確認項目は本文の下）
+test("K571-UI-028 「確認項目を足す」の合図を詳細の一番上で聞く：パネルを閉じている・「やり取り」のタブ・幅 768（パネルが本文の下）・一覧から開いた窓（パネル無し）でも、合図で足す小窓が開く。パネルのタブは「やり取り」のまま（K-1454）。別のチケットの id では開かない", async ({
   page,
 }) => {
   await mockDetail(page);
@@ -684,17 +664,16 @@ test("K571-UI-028 「確認項目を足す」の合図を詳細の一番上で�
   await expect(panel(page)).toBeHidden();
   await fire(page, TID);
   await expect(dlg(page)).toBeVisible();
-  // 小窓（modal）が開いている間は、ほかの所が読み上げから外れる（aria-hidden）。パネルは読み上げから外れた物も含めて探す
-  const shown = { includeHidden: true } as const;
-  const panelUnder = page.getByRole("complementary", { name: "チケットのパネル", ...shown });
-  await expect(panelUnder).toBeVisible();
   await close(page);
-  // 「やり取り」のタブ
-  const tabs = panelUnder.getByRole("navigation", { name: "パネルのタブ", ...shown });
-  await tabs.getByRole("button", { name: "やり取り", exact: true }).click();
+  // パネルを開いて「やり取り」のタブ（小窓が開いている間は読み上げから外れるので includeHidden で探す）
+  await page.getByRole("button", { name: "パネルを開く" }).click();
+  const shown = { includeHidden: true } as const;
+  const tabs = page
+    .getByRole("complementary", { name: "チケットのパネル", ...shown })
+    .getByRole("navigation", { name: "パネルのタブ", ...shown });
   await fire(page, TID);
   await expect(dlg(page)).toBeVisible();
-  await expect(tabs.getByRole("button", { name: "項目", exact: true, ...shown })).toHaveAttribute(
+  await expect(tabs.getByRole("button", { name: "やり取り", exact: true, ...shown })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -712,7 +691,7 @@ test("K571-UI-028 「確認項目を足す」の合図を詳細の一番上で�
   await openDetail(p2, 768);
   await fire(p2, TID);
   await expect(dlg(p2)).toBeVisible();
-  // 一覧の右の詳細（パネル無し）：小窓だけが開く
+  // 一覧から開いた窓（パネル無し）：小窓だけが開く
   const p3 = await page.context().newPage();
   await mockDetail(p3);
   await p3.route(new RegExp(`/api/v1/tickets/${TID}/test-specs$`), (route) =>
@@ -766,9 +745,11 @@ test("K571-UI-025 口の数：詳細を開いたときの口は台帳の 6 本�
     .toEqual(
       // 外枠の 3 本（approvals/queue・bridge/devices・scopes）は getShell 1 本に（K-466）。障害の帯の稼働状況は getShell の答え service_status に入った（K-957 fix 0631a39f82・口を増やさない PM の決め 2026-11-28）。
       // 決定ログの区画の decisions（K-397）・やり取りの timeline（K-392）は、それぞれの葉が足した口。本文・項目のための口は 0 のまま
+      // 会社の優先度のマスタ ticket_priorities は K-1427 が詳細の入口で詳細と同じ段に読む（K-1427.md 実施事項・速さ「/tickets/:id 6 → 7」・D-150.62）
       [
         "GET /api/auth-ext/me",
         "GET /api/v1/shell",
+        "GET /api/v1/ticket_priorities",
         "GET /api/v1/tickets/:id",
         "GET /api/v1/tickets/:id/decisions",
         "GET /api/v1/tickets/:id/runs",
