@@ -298,7 +298,7 @@ function DetailPage({
             ),
             start: <span>10/30（金）</span>,
           },
-          propsClass: "k-f7-due-anchor",
+          dueAnchor: true,
           propsAfter: dueBox,
           ...(band ? { band } : {}),
           doc: (

@@ -52,10 +52,24 @@ async function setup(page: Page): Promise<ListMock> {
   await page.clock.setFixedTime(new Date(NOW));
   return m;
 }
-/** 別のタブ（修飾キー・中ボタン）は page.route の外なので、口と本人の Bridge を context で止める */
+/** 別のタブ（修飾キー・中ボタン）は page.route の外なので、本人の Bridge と別のタブの文書を context で差し替える。
+ *  見るのは「ブラウザが別のページで /tickets/<id> を開く」ことだけで、別のタブの中身（詳細の頁）は見ない。
+ *  別のタブで本物の詳細の頁を立ち上げると、口を止める（599）なら /login?next=… へ移り（範囲の回 #180・#182）、
+ *  口を差し替えても 2 つ目の別のタブが文書 200 の後に CSS・JS を 1 本も取らず load が来ない（範囲の回 5 回目の葉の CI 47498332242 の trace）。
+ *  別のタブの文書（/tickets/<id> の頁の移り）だけを小さな HTML で答え、ほかの要求（今の頁の先読み等）は差し替えずに通す */
 async function guardContext(context: BrowserContext): Promise<void> {
   await context.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await context.route(/\/api\//, (route) => route.fulfill({ status: 599, body: "" }));
+  await context.route(
+    (u) => u.pathname === `/tickets/${idOf(5)}`,
+    (route, req) =>
+      req.isNavigationRequest() && req.resourceType() === "document"
+        ? route.fulfill({
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: "<!doctype html><title>別のタブ</title>",
+          })
+        : route.fallback(),
+  );
 }
 const month = (p: Page, label: string) => p.getByRole("table", { name: label, exact: true, includeHidden: true });
 const cellItem = (p: Page, n: number): Locator =>
@@ -128,6 +142,9 @@ test("K1412-UI-003 別のタブで開く押し（ControlOrMeta・中ボタン・
     else await cellItem(page, 5).click({ modifiers: [how] });
     const tab = await opened;
     await expect.poll(() => tab.url(), how).toContain(`/tickets/${idOf(5)}`);
+    // 読み込みの途中で閉じない：読み込み中のタブを閉じた直後に中ボタンで開いた別のタブが、文書は 200 で届いたのに
+    //   立ち上がりの知らせ（page）が来なかった（範囲の回 #180 の trace）。文書は小さな HTML なのですぐ load になる
+    await tab.waitForLoadState();
     await tab.close();
     await expectClosed(page);
     expect(page.url(), how).toBe(before);
