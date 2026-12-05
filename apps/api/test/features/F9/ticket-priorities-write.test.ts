@@ -38,7 +38,6 @@ let s: Settings;
 let B: World;
 beforeAll(async () => {
   s = await startSettings(["ticket-priorities"]);
-  await s.world("設定 優先度を書く A");
   B = await s.world("設定 優先度を書く B");
 });
 afterAll(async () => {
