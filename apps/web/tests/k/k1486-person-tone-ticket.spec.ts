@@ -164,7 +164,10 @@ test("K1486-UI-004 下絵 people-handover と本番の詳細 /tickets/<id>（担
     await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
     expect((await page.goto(`/tickets/${id}`))?.status()).toBe(200);
     if (w === 1440) {
-      await expect(page.locator(".k-detail-who .k-detail-avatar").first()).toHaveAttribute("data-f7-tone", personTone(SATO));
+      await expect(page.locator(".k-detail-who .k-detail-avatar").first()).toHaveAttribute(
+        "data-f7-tone",
+        personTone(SATO),
+      );
     }
     await expect.poll(() => overflowX(page), `本番の詳細 幅 ${w} の横溢れ`).toBe(0);
   }
