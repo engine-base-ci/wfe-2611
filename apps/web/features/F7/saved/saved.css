@@ -101,10 +101,6 @@
 .k-f7-saved-pick:hover {
   background: var(--k-select);
 }
-/* 条件の行の選び（<select>）。字は選びの中で切る */
-select.k-f7-saved-pick {
-  text-overflow: ellipsis;
-}
 /* 条件の行の誤り（行の下・口に飛ばさない） */
 .k-f7-saved-cond-error {
   flex: 1 1 100%;

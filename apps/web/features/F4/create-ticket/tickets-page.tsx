@@ -18,7 +18,9 @@ import { me } from "@/lib/auth/ext";
 import { TicketListPage } from "../ticket-list/list-page";
 import type { ListView } from "../ticket-list/use-ticket-list";
 import { TICKET_KINDS_KEY } from "../items/use-ticket-fields";
+import { PRIORITIES_KEY } from "@/features/F9/settings/use-priorities";
 import { CreateHead } from "./create-head";
+import { prefetchCreateMasters } from "./create-masters";
 import { CreateTicket, seedParent, type Choices, type CreateSeed, type KindChoice } from "./create-ticket";
 import { readDraftList } from "./draft";
 import { ONCE, fetchScopes } from "./ticket-shell";
@@ -31,6 +33,22 @@ const settle = <T,>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false
     (error: unknown) => ({ ok: false as const, error }),
   );
 
+/** 作る画面のログイン切れ（正本 E-PAGE-009・D-128.184 の ⑦）。作る画面は書きかけを自動で残さないので、全画面共通の
+ *  E-PAGE-005（書きかけは残っている）は使わない。作る画面の外のログイン切れは PAGE_ERROR.sessionExpired のまま（K-1473） */
+export const CREATE_EXPIRED = "E-PAGE-009";
+
+/** 優先度のマスタを読む（K-1426 の useTicketPriorities と同じ口・同じ答えの形。作る面の入口で先に読み始める・K-1427） */
+async function readPriorities(): Promise<unknown[]> {
+  let r;
+  try {
+    r = await call("listTicketPriorities", { screenId: "tickets" });
+  } catch {
+    throw Object.assign(new Error("network"), { result: null });
+  }
+  if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
+  return (r.data ?? []) as unknown as unknown[];
+}
+
 type Load =
   { state: "loading" } | { state: "error"; code: string } | { state: "ok"; choices: Choices; writable: boolean };
 
@@ -38,17 +56,27 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   // 最初の読み込みの口は全部同時に呼ぶ（前の答えを待たない・K-235）：本人（外枠と同じ鍵 ["me"]・口を 2 回呼ばない）・
   //   グループ（外枠と同じ問い合わせ・K-138）・種別・人・書きかけの一覧（本人が分かる前に呼んでおき、作る面が続きを選ぶ）
   const drafts = readDraftList();
+  //   状態のマスタと節目（K-1442）も同じ段で先読みする。失敗を投げない（作る面ごと止めず、欄ごとに読めない形にする）
+  // 優先度のマスタ（K-1427）：失敗したキャッシュを欄が自分から読み直さない（読み直すのは「もう一度読む」を押したときだけ）
+  qc.setQueryDefaults(PRIORITIES_KEY, { retry: false, retryOnMount: false, refetchOnMount: false });
   const [who, scopes, kinds, members] = await Promise.all([
     settle(qc.fetchQuery({ queryKey: ["me"], queryFn: me, ...ONCE })),
     settle(fetchScopes(qc, "tickets")),
     call("listTicketKinds", { screenId: "tickets" }),
     call("listMembers", { query: { limit: 200 }, screenId: "tickets" }),
+    prefetchCreateMasters(qc),
+    // 優先度の失敗で作る面ごと止めない（prefetchQuery は投げない・欄ごとの読めない形にする）
+    qc.prefetchQuery({ queryKey: PRIORITIES_KEY, queryFn: readPriorities, retry: false, staleTime: Infinity }),
   ]);
+  // 4 つの口のどれかが落ちて鍵が捨てられていれば（401 で notifyUnauthorized が鍵を捨てた）、落ちた物の status や番号より先に
+  //   ログイン切れにする（401 で読み込み中の問い合わせが消されると status の無い CancelledError で落ちるため・K-1473）
+  if ([who, scopes, kinds, members].some((r) => !r.ok) && getToken() === null)
+    return { state: "error", code: CREATE_EXPIRED };
   // 本人と本人の会社（下書きの写しの鍵・H1）。分からないうちは作る面を出さない（写しを読まない・書かない）
   if (!who.ok) {
     // 入っていない（401）は入り直しへ（lib/auth/ext が鍵と写しを捨てる）。ほかは「読み込めませんでした」
     const status = (who.error as { status?: number }).status;
-    return { state: "error", code: status === 401 ? PAGE_ERROR.sessionExpired : PAGE_ERROR.loadFailed };
+    return { state: "error", code: status === 401 ? CREATE_EXPIRED : PAGE_ERROR.loadFailed };
   }
   if (!scopes.ok) {
     const r = (scopes.error as { result?: Parameters<typeof errorCodeOf>[0] }).result;
@@ -71,7 +99,9 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
       workspace: String(who.value.tenant_id),
       member: String(who.value.member_id),
       drafts,
-      scopes: all.filter((s) => writableIds.has(s.id)).map((s) => ({ id: s.id, name: s.name })),
+      scopes: all
+        .filter((s) => writableIds.has(s.id))
+        .map((s) => ({ id: s.id, name: s.name, ticket_prefix: s.ticket_prefix ?? null })),
       kinds: kindRows.map((k) => ({ id: k.id, name: k.name, body_template: k.body_template ?? null })),
       // 担当者に選べるのは、抜けていない・止められていない人だけ
       members: (
@@ -164,7 +194,7 @@ function CreateBody({ show, seed, draft }: { show: (v: boolean) => void; seed: C
   const reload = useCallback(() => {
     setLoad({ state: "loading" });
     void loadChoices(qc).then((l) => {
-      if (l.state === "error" && l.code === PAGE_ERROR.sessionExpired) setExpired(true);
+      if (l.state === "error" && (l.code === CREATE_EXPIRED || l.code === PAGE_ERROR.sessionExpired)) setExpired(true);
       setLoad(l);
     });
   }, [qc]);
@@ -183,9 +213,7 @@ function CreateBody({ show, seed, draft }: { show: (v: boolean) => void; seed: C
 
   if (!ready) return <Loading />;
   if (expired)
-    return (
-      <ErrorState code={PAGE_ERROR.sessionExpired} heading={1} acts={[`/login?next=${encodeURIComponent(here)}`]} />
-    );
+    return <ErrorState code={CREATE_EXPIRED} heading={1} acts={[`/login?next=${encodeURIComponent(here)}`]} />;
   // 作る面：読み込み中と読めなかったときは空の保存の状態の帯を先に出し、読めたら作る面が帯ごと描く（K-224・D-144.8・K-442）
   return (
     <div className="k-root k-create-page">

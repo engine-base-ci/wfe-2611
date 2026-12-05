@@ -14,9 +14,10 @@ def _reason(): return {"maxLength": 200, "pattern": r"[^\s\u0000-\u001f\u007f-\u
 VALUE_RANGES = {
     "updateTicket": {"actual_minutes": {"minimum": 0, "maximum": 100000}, "stage_key": {"enum": ["todo", "doing", "hold"]},
                      "hold_reason": {"pattern": _NOT_BLANK}, "resume_condition": {"pattern": _NOT_BLANK},
-                     "priority": {"enum": ["mid", "high"]}, "priority_reason": {"pattern": _NOT_BLANK},   # priority・priority_reason は K-440
+                     "priority": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9-]+$"}, "priority_reason": {"pattern": _NOT_BLANK},   # priority・priority_reason は K-440（v1.0.4 K-1424：値は会社の優先度のマスタの key）
                      "estimate_minutes": {"minimum": 0, "maximum": 100000},   # estimate_minutes は K-583
                      "due_on": _date(), "start_on": _date(), "expected_due_on": _date(), "expected_start_on": _date(), "due_reason": _reason(),   # K-483
+                     "title": {"pattern": "\\S", "maxLength": 200},   # K-1456
                      "fields": {"minProperties": 1, "propertyNames": {"format": "uuid"},
                   "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "array", "items": {"type": "string"}}], "nullable": True}}},   # fields は K-564
 }

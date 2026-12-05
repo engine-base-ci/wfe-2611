@@ -7,6 +7,7 @@ import { Flame } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, DocTools, Prose, Shell, Toaster, type Crumb } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
+import { kindTone, stageTone } from "@/components/k/tone";
 import { DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { ListSearch } from "@/features/F4/ticket-list/list-filter";
@@ -265,7 +266,7 @@ function DetailPage({
         <section className="k-root k-page" aria-labelledby="ticket-title">
           <article className="k-detail-card">
             <div className="k-detail-meta">
-              <span data-part="kind" className="k-detail-kind" data-tone="teal">
+              <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
                 タスク
               </span>
               <span data-part="number" className="k-detail-number">
@@ -281,7 +282,12 @@ function DetailPage({
                 <span data-part="due">
                   期限 <b data-over>11/01（1 日過ぎ）</b>
                 </span>
-                <span data-part="stage" className="k-detail-stage" data-stage={stage.key}>
+                <span
+                  data-part="stage"
+                  className="k-detail-stage"
+                  data-stage={stage.key}
+                  data-f7-tone={stageTone(stage.name, stage.key)}
+                >
                   {stage.name}
                 </span>
               </span>
