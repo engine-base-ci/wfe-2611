@@ -7,8 +7,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectDisabled } from "../_lib/hydrated";
 import { kList } from "../_lib/kselect";
+import { expectDisabled } from "../_lib/hydrated";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = (p: string) => readFileSync(join(WEB, p), "utf8");
