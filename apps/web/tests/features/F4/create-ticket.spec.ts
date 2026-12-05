@@ -361,7 +361,10 @@ row(R["K60-UI-000"], async (page) => {
   const owned = new Set<string>();
   //   K-1460 で項目の表は本文の箱の外（題名の下の属性の並び section.k-props）に、確認項目は本文の列（section.k-detail-specs）に移った（受け持ちは K-569・K-450・K-1460）
   //   ひな形の注（.k-f4d-tplnote・ひな形を消す・K-442）とつながり（.k-f4d-links・K-580）も本文の箱の外へ出た
+  //   頭の［下書き N］（data-part="drafts-open"）は K-1472 が受け持つ（K1472-UI-001〜003）。件数が出てから集める（読み込み中は「下書き」）
+  await expect(page.locator("[data-part='drafts-open']")).toHaveText(/^下書き \d+$/);
   for (const sel of [
+    "[data-part='drafts-open']",
     ".k-create-how",
     ".k-f4d-parent",
     "section.k-f4d-box",
@@ -860,20 +863,23 @@ row(R["K60-UI-039"], async (page) => {
 
 row(R["K60-UI-040"], async (page) => {
   // 下書きから開いたとき：一覧の答えを止めている間は欄を出さない（手で開ける・時間で待たない）。?new=1 は待たない（K-1470）
+  // ?new=1 は頭の［下書き N］の件数のために一覧の口を 1 回読む（K-1472・D-128.183）。止めるのは下書きから開いた後の読みだけ
   const m = await mockApi(page);
   m.drafts.set(WS_A, new Map([[ID, { body: { title: "下書きの題名" }, saved_at: "2026-12-02T01:42:00Z" }]]));
   const slow = gate();
   let gets = 0;
+  let hold = false;
   await page.route(/\/api\/v1\/me\/ticket-drafts$/, async (route) => {
     if (route.request().method() === "GET") {
       gets += 1;
-      await slow.wait;
+      if (hold) await slow.wait;
     }
     await route.fallback();
   });
   await open(page);
   await loaded(page);
-  expect(gets, "?new=1 では一覧の口を呼ばない").toBe(0);
+  await expect.poll(() => gets, "?new=1 は頭の件数のために一覧の口を 1 回だけ読む").toBe(1);
+  hold = true;
   await openDraft(page, ID);
   await expect(titleBox(page), "読み終えるまで欄を出さない").toHaveCount(0);
   slow.open();
