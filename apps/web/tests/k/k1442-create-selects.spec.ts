@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { kList, kOptions, kPick } from "../_lib/kselect";
 import { expectArrived } from "../_lib/arrive";
-import { expectDisabled } from "../_lib/hydrated";
 import { draftRow, form, loaded, mockCreate, openCreate, openDraft } from "./create-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
@@ -26,6 +25,7 @@ import {
   pickDay,
   useV104Choices,
 } from "./v104-create-kit";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const F4 = join(HERE, "../../features/F4");
