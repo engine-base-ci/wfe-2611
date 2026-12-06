@@ -605,4 +605,15 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
     expect(resultOf(await w.call("echo_ticket_id", { ticket_id: "0193c5a0-1234-4abc-8def-0123456789ab" }))["isError"]).toBe(false);
     expect((await w.postAnon({ jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
   });
+
+  it("K1516-API-040 手順 S3 の失敗：外へ送る港（関門 C1）が断る → 道具の send は 503 E-PAGE-003 を受ける（土台は投げない）・記録は増えない", async () => {
+    const sendOut = vi.fn(async () => ({ status: 503, body: { code: "E-PAGE-003" } }));
+    const w = await world({ sendOut });
+    const before = (await w.audits()).length;
+    const r = resultOf(await w.call("send_tool", { url: "https://bucket.s3.example/up?sig=1", method: "PUT" }));
+    expect(r["isError"]).toBe(false);
+    expect(r["structuredContent"]).toEqual({ status: 503, body: { code: "E-PAGE-003" } });
+    expect(sendOut).toHaveBeenCalledTimes(1);
+    expect((await w.audits()).length).toBe(before);
+  });
 });
