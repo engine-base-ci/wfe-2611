@@ -3,6 +3,8 @@
 //   sandbox の iframe（srcdoc・allow-scripts だけ＝Claude の台と同じく別の元）に入れる。頁の側が MCP Apps の host の役をして、
 //   ui/initialize に hostContext（色・字の変数・明るい／暗い・表示の形・台）を答え、道具の入力と答えを送り、
 //   カードから来た要求（ui/message・ui/open-link・ui/request-display-mode・tools/call・size-changed）を全部控えて決めた答えを返す。
+//   答えは止めて置ける（tools/call は名前と答えを選んで返す・ui/message は古い順）・回ごとに替えられる（messageResults・linkResults）・
+//   表示の切り替えを断れる（displayModeResult）。カードの葉は器の内側（window.__calls・__host）に手を入れず、ここに足す（土台は 1 つ・P17 の改め）。
 //   仕様の正：@modelcontextprotocol/ext-apps 2.0.4 の spec.types（2026-01-26）。時間で待たない（控えと画面の印を待つ・D-191.16）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
@@ -32,6 +34,9 @@ export interface ToolResult {
   _meta?: Record<string, unknown>;
 }
 
+/** ui/message・ui/open-link への 1 回の答え：物はそのまま result で返す（isError 真＝Claude が断った）・"error" は JSON-RPC の誤り（-32000） */
+export type HostAnswer = { isError?: boolean } | "error";
+
 export interface HostCall {
   method: string;
   params: unknown;
@@ -53,12 +58,23 @@ export interface HostOptions {
   toolResult?: ToolResult | null;
   /** カードが tools/call した時の答え（道具の名前ごとに順に返す。尽きたら JSON-RPC の誤り -32603） */
   toolCalls?: Record<string, ToolResult[]>;
-  /** 真なら tools/call の答えを止めて置き、releaseToolCall() で 1 つずつ返す */
+  /** 真なら tools/call の答えを止めて置き、releaseToolCall(name?, result?) で 1 つずつ返す */
   holdToolCalls?: boolean;
-  /** ui/message の答え（既定 {}＝届いた） */
-  messageResult?: { isError?: boolean };
-  /** ui/open-link の答え（既定 {}＝開いた。isError 真＝Claude が開かない） */
-  linkResult?: { isError?: boolean };
+  /** ui/message の答え（既定 {}＝届いた）。messageResults が尽きた後もこれ */
+  messageResult?: HostAnswer;
+  /** ui/message の回ごとの答え（1 回目から順に使い、尽きたら messageResult）。例：[{ isError: true }] で 1 回目だけ断る */
+  messageResults?: HostAnswer[];
+  /** 真なら ui/message の答えを止めて置き、releaseMessage(result?) で古い順に 1 つずつ返す（送る間の形を見る） */
+  holdMessages?: boolean;
+  /** ui/open-link の答え（既定 {}＝開いた。isError 真＝Claude が開かない）。linkResults が尽きた後もこれ */
+  linkResult?: HostAnswer;
+  /** ui/open-link の回ごとの答え（1 回目から順に使い、尽きたら linkResult） */
+  linkResults?: HostAnswer[];
+  /** ui/request-display-mode の答え方：既定 "grant"（使える形なら替えて host-context-changed も送る・使えない形は今の形を返す）／
+   *  "keep"＝誤りでなく今の形を返して替えない（Claude が断った）／"error"＝JSON-RPC の誤り */
+  displayModeResult?: "grant" | "keep" | "error";
+  /** 主から来た道具の名前（ui/initialize の hostContext.toolInfo = { tool: { name, inputSchema } } に入れる・無ければ toolInfo を付けない）。CardState.tool の元（決め P22） */
+  toolName?: string | null;
   /** 偽なら ui/initialize に答えない（つながらない Claude）。"error" なら JSON-RPC の誤りで答える（つなぎに失敗） */
   handshake?: boolean | "error";
 }
@@ -127,8 +143,11 @@ export interface CardHostHandle {
   sendToolResult(r: ToolResult): Promise<void>;
   cancelTool(reason?: string): Promise<void>;
   setContext(partial: Record<string, unknown>): Promise<void>;
-  /** 止めて置いた tools/call の答えを 1 つ返す */
-  releaseToolCall(): Promise<void>;
+  /** 止めて置いた tools/call を 1 つ返す。name を渡せばその名前の一番古い物（無ければ一番古い物）。
+   *  result を渡せばその答えを、無ければ名前ごとの列 toolCalls の次の答え（尽きたら JSON-RPC の誤り -32603）を返す */
+  releaseToolCall(name?: string, result?: ToolResult): Promise<void>;
+  /** 止めて置いた ui/message に古い順に 1 つ答える（result が無ければ messageResults → messageResult の次の答え） */
+  releaseMessage(result?: HostAnswer): Promise<void>;
   /** iframe の高さ（px・size-changed で合わせた値） */
   frameHeight(): Promise<number>;
 }
@@ -144,8 +163,13 @@ interface ResolvedOptions {
   toolResult: ToolResult | null;
   toolCalls: Record<string, ToolResult[]>;
   holdToolCalls: boolean;
-  messageResult: { isError?: boolean };
-  linkResult: { isError?: boolean };
+  messageResult: HostAnswer;
+  messageResults: HostAnswer[];
+  holdMessages: boolean;
+  linkResult: HostAnswer;
+  linkResults: HostAnswer[];
+  displayModeResult: "grant" | "keep" | "error";
+  toolName: string | null;
   handshake: boolean | "error";
 }
 
@@ -165,6 +189,9 @@ const hostHtml = (
   const calls = [];
   const queues = JSON.parse(JSON.stringify(O.toolCalls));
   const held = [];
+  const heldMessages = [];
+  const messageQueue = O.messageResults.slice();
+  const linkQueue = O.linkResults.slice();
   let ctx = {
     theme: O.theme,
     displayMode: O.displayMode,
@@ -174,10 +201,14 @@ const hostHtml = (
     styles: { variables: O.variables },
     containerDimensions: { width: O.width, maxHeight: 6000 },
   };
+  if (O.toolName) ctx.toolInfo = { tool: { name: O.toolName, inputSchema: { type: "object" } } };
   const post = (m) => frame.contentWindow.postMessage(Object.assign({ jsonrpc: "2.0" }, m), "*");
   const answer = (id, result) => post({ id, result });
   const fail = (id, code, message) => post({ id, error: { code, message } });
   const notify = (method, params) => post({ method, params });
+  const reply = (id, a) => (a === "error" ? fail(id, -32000, "refused by host") : answer(id, a));
+  const nextMessage = () => (messageQueue.length > 0 ? messageQueue.shift() : O.messageResult);
+  const nextLink = () => (linkQueue.length > 0 ? linkQueue.shift() : O.linkResult);
   const answerTool = (id, name) => {
     const q = queues[name] || [];
     if (q.length === 0) return fail(id, -32603, "no answer for " + name);
@@ -189,7 +220,19 @@ const hostHtml = (
     toolResult: (r) => notify("ui/notifications/tool-result", r),
     cancel: (reason) => notify("ui/notifications/tool-cancelled", reason ? { reason } : {}),
     context: (p) => { ctx = Object.assign({}, ctx, p); notify("ui/notifications/host-context-changed", p); },
-    release: () => { const h = held.shift(); if (h) answerTool(h.id, h.name); },
+    release: (a) => {
+      const want = a && a.name;
+      let i = want ? held.findIndex((x) => x.name === want) : 0;
+      if (i < 0) i = 0;
+      const h = held.splice(i, 1)[0];
+      if (!h) return;
+      if (a && a.result) return answer(h.id, a.result);
+      answerTool(h.id, h.name);
+    },
+    releaseMessage: (r) => {
+      const h = heldMessages.shift();
+      if (h) reply(h.id, r === undefined || r === null ? nextMessage() : r);
+    },
   };
   window.addEventListener("message", (ev) => {
     if (ev.source !== frame.contentWindow) return;
@@ -217,10 +260,13 @@ const hostHtml = (
         if (O.holdToolCalls) return void held.push({ id: m.id, name: m.params.name });
         return answerTool(m.id, m.params.name);
       case "ui/message":
-        return answer(m.id, O.messageResult);
+        if (O.holdMessages) return void heldMessages.push({ id: m.id });
+        return reply(m.id, nextMessage());
       case "ui/open-link":
-        return answer(m.id, O.linkResult);
+        return reply(m.id, nextLink());
       case "ui/request-display-mode": {
+        if (O.displayModeResult === "error") return fail(m.id, -32000, "refused by host");
+        if (O.displayModeResult === "keep") return answer(m.id, { mode: ctx.displayMode });
         const want = m.params && m.params.mode;
         if (!O.availableDisplayModes.includes(want)) return answer(m.id, { mode: ctx.displayMode });
         answer(m.id, { mode: want });
@@ -276,7 +322,12 @@ export async function openCard(page: Page, name: CardName, opts: HostOptions = {
     toolCalls: opts.toolCalls ?? {},
     holdToolCalls: opts.holdToolCalls ?? false,
     messageResult: opts.messageResult ?? {},
+    messageResults: opts.messageResults ?? [],
+    holdMessages: opts.holdMessages ?? false,
     linkResult: opts.linkResult ?? {},
+    linkResults: opts.linkResults ?? [],
+    displayModeResult: opts.displayModeResult ?? "grant",
+    toolName: opts.toolName ?? null,
     handshake: opts.handshake ?? true,
   };
   await page.route(`${HOST_ORIGIN}/`, (r) =>
@@ -311,7 +362,8 @@ export async function openCard(page: Page, name: CardName, opts: HostOptions = {
     sendToolResult: (r) => host("toolResult", r),
     cancelTool: (reason) => host("cancel", reason),
     setContext: (p) => host("context", p),
-    releaseToolCall: () => host("release"),
+    releaseToolCall: (name, result) => host("release", { name: name ?? null, result: result ?? null }),
+    releaseMessage: (result) => host("releaseMessage", result ?? null),
     frameHeight: () => page.locator("#card").evaluate((e) => (e as HTMLIFrameElement).getBoundingClientRect().height),
   };
 }
