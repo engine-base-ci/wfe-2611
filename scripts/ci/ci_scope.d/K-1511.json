@@ -1,0 +1,48 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/bridge/src/**",
+    "apps/bridge/package.json",
+    "packages/auth/src/device.ts"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-target.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/probe.ts",
+    "apps/bridge/src/loop.ts",
+    "apps/bridge/src/runner.ts",
+    "apps/bridge/test/fake-claude.mjs",
+    "scripts/dev/fake-claude-demo.mjs"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-probe.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/renderer/**"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-renderer.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/update.ts"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-update.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/bridge/test/k1511-target.test.ts": "apps/bridge/src の .ts（main.ts の結線・印の字が ua.ts だけか）を字として読み、新しい src（channel・ua・status）を試験の中で読む（data_links の apps/bridge/src/** で流す）・K-1511",
+  "apps/bridge/test/k1511-probe.test.ts": "偽の CLI（apps/bridge/test/fake-claude.mjs・scripts/dev/fake-claude-demo.mjs）を本物の runClaude で子プロセスとして起こす（data_links で流す）・K-1511",
+  "apps/bridge/test/k1511-renderer.test.ts": "窓の index.html を字として読み、renderer.ts を試験の中で読む（data_links の apps/bridge/src/renderer/** で流す）・K-1511",
+  "apps/bridge/test/k1511-update.test.ts": "自分で作った一時の置き場（受け取りの置き場）だけを読み書きする。リポジトリのファイルは読まない・K-1511"
+ }
+}
