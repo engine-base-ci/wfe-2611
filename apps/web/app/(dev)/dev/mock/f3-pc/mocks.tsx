@@ -199,7 +199,7 @@ export const MOCKS_V105: readonly MockEntry[] = [
   { id: "v105-web-first-mac", screen: "bridge-setup", label: "はじめて・Mac：受け取るボタン 1 つ（Apple シリコンも Intel も同じ 1 本）", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-first-unknown", screen: "bridge-setup", label: "はじめて・PC の種類が分からない（Linux など）：Mac 用と Windows 用から選ぶ", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-first-win", screen: "bridge-setup", label: "はじめて・Windows：受け取るボタン 1 つ", ticket: "K-1512", leaf: "T3" },
-  { id: "v105-web-taken-mac", screen: "bridge-setup", label: "受け取った・Mac（署名と公証済み：警告の案内は出さない）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-taken-mac", screen: "bridge-setup", label: "受け取った・Mac（まだ署名なし：開くときの警告の越え方を開いて出す）", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-taken-win", screen: "bridge-setup", label: "受け取った・Windows（署名なし：警告の越え方を開いて出す）", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-take-error", screen: "bridge-setup", label: "受け取れなかった（まだ配布していない）", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-verifying", screen: "bridge-setup", label: "アプリがコードを受け取った：1 往復を確かめている", ticket: "K-1512", leaf: "T3" },

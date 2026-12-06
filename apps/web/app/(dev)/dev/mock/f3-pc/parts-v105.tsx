@@ -6,11 +6,11 @@
 //     StatePill        … PC の札。今の 3 つ（つながっている・切れている・返事を待っています）に「確かめています」「使える」「使えない」を足す
 //     ThisPcBridge     … この PC の Bridge のカード（今の ThisPcCard を版の比べで分ける：同じ／古い／置き換え中／置き換え失敗／壊れた／開いていない／開発用）
 //     InstallerPick    … つなぐ小窓の 1 段目の受け取る（OS を見て 1 つを選ぶ・Mac は Universal 1 本・OS が分からなければ両方）
-//     WinGuide         … 署名の無い Windows 用を開くときの警告の越え方（今の OsWarning から Mac の分を外した形・Mac は署名と公証で警告が出ない）
+//     WinGuide         … 署名の無い Windows 用を開くときの警告の越え方（Windows の分。Mac は本番の OsWarning をそのまま使う・Mac もまだ署名なし answer=8ea5aef1bf4b・旧：Mac は署名と公証で警告が出ない）
 //     ConnectDialogV105 … 今の ConnectDialog の 1 段目と 3 段目の中身を替えた形（題・幅・足・2 段目は今のまま）
 import type { ReactNode } from "react";
 import { Button, Dialog } from "@/components/k";
-import { RowNote } from "@/features/F3/connect-pc/pc-row-parts";
+import { OsWarning, RowNote } from "@/features/F3/connect-pc/pc-row-parts";
 import "./parts-v105.css";
 
 /* ---------------- 確かめの進み ---------------- */
@@ -363,9 +363,13 @@ export function ConnectDialogV105({ device, taken = null, takeError, paired = fa
         <Step n={1} state={step1} title="常駐アプリを入れる">
           Mac・Windows に入れる小さなアプリ。ブラウザを動かし、預けたログイン情報を入れる役目
           {taken === "mac" ? (
-            <RowNote tone="ok">
-              受け取りました。ダウンロードの中の Kaname Bridge を開き、アプリケーションに入れてください
-            </RowNote>
+            <>
+              <RowNote tone="ok">
+                受け取りました。ダウンロードの中の Kaname Bridge を開き、アプリケーションに入れてください
+              </RowNote>
+              {/* Mac もまだ署名と公証が無い（Apple Developer に今は入らない・answer=8ea5aef1bf4b）：本番の OsWarning の Mac の越え方をそのまま出す */}
+              <OsWarning os="mac" defaultOpen />
+            </>
           ) : taken === "win" ? (
             <>
               <RowNote tone="ok">受け取りました。ダウンロードの中の Kaname-Bridge-Setup を開いてください</RowNote>
