@@ -47,7 +47,7 @@ const expectWs = async (r: Response) => {
 };
 
 describe("K-1514 getOAuthConsent", () => {
-  it("K1514-API-008 2 つのワークスペースの人が読む：鍵ちょうど 5・client・A と B を名前の順・A だけ current・秘密の字は出ない", async () => {
+  it("K1514-API-008 2 つのワークスペースの人が読む：鍵ちょうど 5・client・A と B を名前の順・1 つずつ 7 つの欄・A だけ current・秘密の字は出ない", async () => {
     const { u, token } = await person("k1514-008");
     await w.secondWorkspace(u, "会社 B k1514-008");
     const req = await newRequest("st-secret-008");
@@ -67,10 +67,19 @@ describe("K-1514 getOAuthConsent", () => {
       "cimd",
       "claude.ai",
     ]);
-    expect(d["workspaces"]).toEqual([
-      { id: u.tenantId, name: "会社 A k1514-008", current: true },
-      { id: expect.stringMatching(/^[0-9a-f-]{36}$/), name: "会社 B k1514-008", current: false },
+    // 足しの欄（P14・許可の画面 K-1515 が読む）：役割・プランの名前・プランで閉じたまとまり・つないだ印
+    const planName = async (t: string) =>
+      (await w.one<{ n: string | null }>("select (select name from plans where id = app.tenant_plan_id($1)) as n", [t])).n;
+    const ws = d["workspaces"] as Record<string, unknown>[];
+    for (const x of ws) expect(Object.keys(x).sort()).toEqual(["closed_groups", "connected", "current", "id", "name", "plan_name", "role"]);
+    expect(ws.map((x) => [x["name"], x["current"], x["role"], x["connected"]])).toEqual([
+      ["会社 A k1514-008", true, "admin", false],
+      ["会社 B k1514-008", false, "member", false],
     ]);
+    expect(ws[0]!["id"]).toBe(u.tenantId);
+    expect(ws[0]!["plan_name"]).toBe(await planName(u.tenantId));
+    expect(ws[1]!["plan_name"]).toBe(await planName(String(ws[1]!["id"])));
+    for (const x of ws) expect(Array.isArray(x["closed_groups"])).toBe(true);
     expect(text).not.toContain("st-secret-008");
     expect(text).not.toContain("auth_callback");
     const challenge = await w.one<{ c: string }>("select code_challenge as c from kaname_auth.oauth_requests where id = $1", [req]);
@@ -120,6 +129,64 @@ describe("K-1514 getOAuthConsent", () => {
     const tok2 = String((await h.json(r)).data!["token"]);
     const m = await w.consentGet(tok2, req);
     expect([m.status, (await h.json(m))["code"]]).toEqual([403, "MFA_REQUIRED"]);
+  });
+});
+
+describe("K-1514 getOAuthConsent の足し（P14）", () => {
+  it("K1514-API-039 つないだ印は同じ人・同じ client・その会社の生きたつなぎ／閉じたまとまりは運営の行のそのプランの並び／回数は数えない", async () => {
+    const { u, token } = await person("k1514-039");
+    const b = await w.secondWorkspace(u, "会社 B k1514-039");
+    const x = w.cimdClient();
+    await w.connect(u, token, { clientId: x, workspace: b.tenantId });
+    const wsOf = async (clientId: string) => {
+      const a = await w.authorize(clientId);
+      expect(a.res.status, a.location).toBe(302);
+      const r = await w.consentGet(token, w.requestOf(a.location));
+      expect(r.status, await r.clone().text()).toBe(200);
+      return new Map(((await h.json(r)).data!["workspaces"] as Record<string, unknown>[]).map((v) => [v["id"], v]));
+    };
+    const withX = await wsOf(x);
+    expect([withX.get(b.tenantId)!["connected"], withX.get(u.tenantId)!["connected"]]).toEqual([true, false]);
+    const withY = await wsOf(w.cimdClient());
+    expect(withY.get(b.tenantId)!["connected"]).toBe(false);
+    // 閉じたまとまり：運営の行（K-1517 の ops_mcp_plan_caps・全部の会社で 1 行）は同じ取引の中だけで変え、戻す（ほかの試験に響かせない）
+    const req = await newRequest();
+    const cl = await h.admin.connect();
+    try {
+      await cl.query("begin");
+      const plan = (
+        await cl.query<{ key: string | null; name: string | null }>(
+          "select p.key, p.name from plans p where p.id = app.tenant_plan_id($1)",
+          [b.tenantId],
+        )
+      ).rows[0];
+      expect(plan?.key, "会社にプランが引ける（無料の行）").toBeTruthy();
+      const uses = async () =>
+        Number((await cl.query("select count(*) as n from mcp_group_uses where target_tenant_id = $1", [b.tenantId])).rows[0].n);
+      const before = await uses();
+      await cl.query(
+        "insert into ops_mcp_plan_caps (closed) values (jsonb_build_object($1::text, '[\"view\",\"run\"]'::jsonb)) on conflict (tenant_id) do update set closed = excluded.closed",
+        [plan!.key],
+      );
+      await cl.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.role', 'member', true)", [
+        u.tenantId,
+        u.memberId,
+      ]);
+      const read = async () =>
+        ((await cl.query<{ v: Record<string, unknown> }>("select app.oauth_consent_read($1) as v", [req])).rows[0]!.v["workspaces"] as Record<
+          string,
+          unknown
+        >[]).find((v) => v["id"] === b.tenantId)!;
+      const closed = await read();
+      expect(closed["closed_groups"]).toEqual(["view", "run"]);
+      expect(closed["plan_name"]).toBe(plan!.name);
+      await cl.query("update ops_mcp_plan_caps set closed = '{}'::jsonb");
+      expect((await read())["closed_groups"]).toEqual([]);
+      expect(await uses()).toBe(before);
+    } finally {
+      await cl.query("rollback");
+      cl.release();
+    }
   });
 });
 

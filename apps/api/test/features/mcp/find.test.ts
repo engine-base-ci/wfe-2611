@@ -223,6 +223,10 @@ describe("K-1527 MCP の道具（M2）：道具の並びと形", () => {
       expect(Object.keys(t.inputSchema.properties).sort(), t.name).toEqual(w.props);
       expect([...(t.inputSchema.required ?? [])].sort(), t.name).toEqual(w.required);
       expect(t.description.length, t.name).toBeGreaterThan(0);
+      // 識別子の欄（_id で終わる欄）は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+      for (const [k, v] of Object.entries(t.inputSchema.properties).filter(([k]) => k.endsWith("_id"))) {
+        expect(String((v as { description?: unknown }).description ?? ""), `${t.name}.${k}`).toMatch(/uuid/i);
+      }
     }
     expect(all.find((t) => t.name === "search")!.description).toContain("見られる物だけ");
     expect(all.find((t) => t.name === "save_ticket_draft")!.description).toContain("チケットは作りません");
@@ -257,13 +261,15 @@ describe("K-1527 search（探す）", () => {
     ]);
   });
 
-  it("K1527-API-004 入力の外は口が断り、道具は isError で { status: 422, code: VALIDATION_ERROR }（q が 101 字・limit が 6・知らない種類）", async () => {
+  it("K1527-API-004 入力の外は口が断り、道具は isError で口の code を写す（q が 101 字は { status: 422, code: E-SRC-001 }・limit が 6 は { status: 422, code: VALIDATION_ERROR }・知らない種類は { status: 422, code: E-SRC-002 }）", async () => {
     const w = await world();
-    for (const input of [{ q: "あ".repeat(101) }, { q: "見積", limit: 6 }, { q: "見積", kinds: ["ticket", "mail"] }])
-      expect(await bad("search", input, ctxFor(w.me)), JSON.stringify(input)).toEqual({
-        status: 422,
-        code: "VALIDATION_ERROR",
-      });
+    const cases: [Record<string, unknown>, string][] = [
+      [{ q: "あ".repeat(101) }, "E-SRC-001"],
+      [{ q: "見積", limit: 6 }, "VALIDATION_ERROR"],
+      [{ q: "見積", kinds: ["ticket", "mail"] }, "E-SRC-002"],
+    ];
+    for (const [input, code] of cases)
+      expect(await bad("search", input, ctxFor(w.me)), JSON.stringify(input)).toEqual({ status: 422, code });
   });
 
   it("K1527-API-005 表記ゆらぎ：全角の「ＡＰＩ」と半角の「api」で同じ 1 件が当たる（そろえは口がする）", async () => {
