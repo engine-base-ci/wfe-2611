@@ -1,0 +1,9 @@
+{
+ "data_links": [
+  {"paths": ["apps/api/src/mcp/tools/inquiries.ts", "apps/api/src/features/F12/inquiries/**", "apps/api/src/hooks/inquiry-create.ts", "apps/api/src/hooks/inquiry-read.ts", "apps/api/src/hooks/inquiry-reply.ts", "apps/api/src/hooks/inquiry-upload.ts", "apps/api/test/mcp/mcp.harness.ts"],
+   "tests": ["apps/api/test/features/mcp/inquiries.test.ts"]}
+ ],
+ "reads_ok": {
+  "apps/api/test/features/mcp/inquiries.test.ts": "問い合わせの口の hooks のファイル（inquiry-create・inquiry-read・inquiry-reply・inquiry-upload）と上げ終わりの受け口 features/F12/inquiries/upload-route.ts を K-949 の土台 inquiry.harness.ts が動的 import で読む。MCP の道具のファイル apps/api/src/mcp/tools/inquiries.ts は試験の本体で動的 import で読み、K-1516 の土台 mcp.harness.ts の mcpWorld に差す（PM の決め P1）。読む物と使う試験は data_links で結ぶ・K-1537"
+ }
+}
