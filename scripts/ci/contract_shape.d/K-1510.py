@@ -1,0 +1,9 @@
+# K-1510 Bridge の 1 往復の確かめの口（askDeviceProbe・reportProbeResult）の契約の形の表に足す分（K-325 の断片）
+REQUIRED_INPUTS = {}
+NO_REQUIRED_INPUTS = {
+    "askDeviceProbe": "体は空の形（strict）。頼む PC は道の :id で決まる",
+}
+PATH_PATTERNS = {}
+VALUE_RANGES = {}
+UNEXPRESSIBLE_422 = {}
+AGENT_ANSWERS = {}
