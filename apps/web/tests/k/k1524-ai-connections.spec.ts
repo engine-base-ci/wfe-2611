@@ -356,7 +356,7 @@ test("K1524-UI-011 名前で探す：「佐藤」で 1 件・題「会社の全�
   await box.fill("佐藤");
   await expect(rows(page, WS_SEC)).toHaveCount(1);
   await expect(page.locator(WS_SEC)).toContainText("会社の全員（1 件）");
-  await expect(page).toHaveURL(/\/workspace\/ai\?q=%E4%BD%90%E8%97%A4$/);
+  await expectArrived(page, /\/workspace\/ai\?q=%E4%BD%90%E8%97%A4$/);
   await box.fill("　佐藤　");
   await expect(rows(page, WS_SEC)).toHaveCount(1);
   await box.fill("田村");
