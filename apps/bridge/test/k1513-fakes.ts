@@ -17,17 +17,20 @@ export type Entry = {
 export type Lib = {
   MANIFEST: string;
   stampVersion: (d?: Date) => string;
-  parseArgs: (argv: string[], d: { out: string }) => { out: string; version: string | null };
-  preflight: (o: { platform: string }) => string[];
-  macBuildArgs: (version: string) => string[];
-  winBuildArgs: (version: string) => string[];
+  parseArgs: (argv: string[], d: { out: string }) => Opts & { version: string | null };
+  preflight: (o: { platform: string } & Target) => string[];
+  macBuildArgs: (version: string, t: Target) => string[];
+  winBuildArgs: (version: string, t: Target) => string[];
   buildEnv: (env: Env) => Env;
   collectFiles: (names: string[], version: string) => Entry[];
   missingParts: (entries: Entry[]) => string[];
   placeFiles: (o: { buildDir: string; outDir: string; entries: Entry[]; fsx: Fsx }) => Promise<Entry[]>;
   writeManifest: (o: { outDir: string; manifest: unknown; fsx: Fsx }) => void;
-  runRelease: (opts: { out: string; version: string }, deps: Deps) => Promise<number>;
+  runRelease: (opts: Opts & { version: string }, deps: Deps) => Promise<number>;
 };
+/** 配る物に組み込む Kaname のつなぎ先（置き場ごとに台本を流す人が渡す・リポジトリに書かない・P7）。K-1511 が package.json の kaname の欄で読む */
+export type Target = { apiBase: string | null; webBase: string | null };
+export type Opts = { out: string } & Target;
 export type Fsx = {
   mkdir: (dir: string) => void;
   copy: (from: string, to: string) => void;
@@ -57,6 +60,10 @@ export const DMG = `Kaname-Bridge-${V}-universal.dmg`;
 export const EXE = `Kaname-Bridge-Setup-${V}.exe`;
 export const BUILD = join("/仮の木", "apps", "bridge", "release");
 export const OUT = join("/置き場-テスト", "配る物");
+/** 置き場（staging など）ごとのつなぎ先の見本。本物の値はリポジトリに書かない（P7） */
+export const API = "https://api.kaname.example";
+export const WEB = "https://app.kaname.example";
+export const TARGET: Target = { apiBase: API, webBase: WEB };
 export const ok = (stdout = "", stderr = ""): RunResult => ({ status: 0, stdout, stderr });
 export const ng = (stderr = "失敗", stdout = ""): RunResult => ({ status: 1, stdout, stderr });
 
