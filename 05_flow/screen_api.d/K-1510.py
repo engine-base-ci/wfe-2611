@@ -30,6 +30,11 @@ VALUE_RANGES = {
 RESPONSES = {
     "askDeviceProbe": ("DeviceProbe", {"probe_id": "uuid", "state": "string", "asked_at": "string"}),
     "reportProbeResult": ("ProbeResult", {"state": "string"}),
+    # 前からの口（screen_api.py から移した・K-1510）。足したのは usable・verified_at・protocol・probe／probe／compare／取る口の probe
+    "getLatestBridgeRelease": ("BridgeRelease", {"released": "boolean", "version": "string", "released_at": "string", "update": "object?", "compare": "string?"}),   # その OS・CPU の更新が無いと update: null。?version= を付けた時だけ compare（same／old／newer／broken・配っていなければ unknown）
+    "sendHeartbeat": ("BridgeHeartbeat", {"ok": "boolean", "browser": "string?", "outdated": "boolean", "device_id": "string", "probe": "object?"}),   # probe は 1 往復の確かめ { id, challenge }（答えを待っている時だけ・ほかは null）
+    "listMyDevices": ("BridgeDevice", {"id": "string", "device_label": "string?", "state": "string", "last_seen_at": "string?", "connected_at": "string", "version": "string?", "health": "array", "health_at": "string?", "browser": "string", "revoke_reason": "string?", "usable": "string", "verified_at": "string?", "protocol": "integer?", "probe": "object?"}),   # usable は waiting／checking／ready／failed／lost／old
+    "takeBridgeJob": ("BridgeJob", {"job": "object?", "forbidden_domains": "array", "next_ms": "integer", "outdated": "boolean", "probe": "object?"}),   # probe は渡す前の 1 往復の確かめ（要る時だけ・付かない時は鍵ごと無い・A7）
 }
 
 # 作らず状態を決めるだけ（返る前の押し重ねは同じ確かめを返す）・PC の答えも状態を変えるだけ
@@ -43,6 +48,7 @@ RATES = {
 }
 
 QUERIES = {
+    "getLatestBridgeRelease": ["os", "arch", "version"],   # 一覧でない口の問い合わせ（K-144）。値が違えば update: null。version は入れた版との比べ（K-1510）
     "downloadBridgeRelease": ["arch"],   # Mac の CPU（arm64・x64）。Universal があればどちらでも Universal（K-1510）
 }
 
@@ -74,5 +80,20 @@ ERRORS_4XX = {
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": [],
          "trigger": "ok が無い・真偽でない・answer が 41 字以上・code が 21 字以上・知らない欄・:id が uuid でない",
          "ears_form": "UNWANTED: IF 答えの形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、確かめを変えない"},
+    ],
+    # 配布物を受け取る（K-57・K-144・screen_api.py から移した）。目録に無い名前・その OS の配布物が無い・知らない名前・?arch= が違う・置き場に届かない
+    "downloadBridgeRelease": [
+        {"status": 404, "code": "NOT_FOUND", "body": {"error": "not_found", "code": "NOT_FOUND"},
+         "trigger": "目録に無い名前・置き場の外を指す名前",
+         "ears_form": "UNWANTED: IF 名前が目録に無いか置き場の外を指すなら、Kaname は 404 と NOT_FOUND を返し、ファイルを渡さない"},
+        {"status": 404, "code": "E-CONN-014", "body": {"error": "not_found", "code": "E-CONN-014"}, "errors": ["E-CONN-014"],
+         "trigger": "その OS（mac・win）の配布物が無い・Intel の Mac（?arch=x64）に渡せる物が無い",
+         "ears_form": "UNWANTED: IF その OS とその CPU の配布物が無いなら、Kaname は 404 と E-CONN-014 を返す"},
+        {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []},
+         "trigger": "小文字だけの知らない名前（mac・win のどちらでもない）・?arch= が arm64・x64 のどちらでもない",
+         "ears_form": "UNWANTED: IF 名前が小文字だけで mac・win のどちらでもないか ?arch= が arm64・x64 のどちらでもないなら、Kaname は 422 と欄 name か arch を返す"},
+        {"status": 503, "code": "E-PAGE-007", "body": {"error": "unavailable", "code": "E-PAGE-007"}, "errors": ["E-PAGE-007"],
+         "trigger": "配布物の置き場に届かない",
+         "ears_form": "UNWANTED: IF 配布物の置き場に届かないなら、Kaname は 503 と E-PAGE-007 を返し、空を成功にしない"},
     ],
 }
