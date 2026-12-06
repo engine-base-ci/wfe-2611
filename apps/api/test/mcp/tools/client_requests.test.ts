@@ -266,6 +266,11 @@ describe("K-1533 道具の一覧と定義", () => {
       expect(String(t.title ?? "").length, t.name).toBeGreaterThan(0);
       expect(String(t.description ?? "").length, t.name).toBeGreaterThan(0);
       expect(t.inputSchema?.["type"], t.name).toBe("object");
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+      const props = (t.inputSchema?.["properties"] ?? {}) as Record<string, { description?: string }>;
+      for (const k of ["id", "route_id", "assignee_member_id", "scope_id", "kind_id", "guest_group_ids"].filter((x) => x in props)) {
+        expect(props[k]!.description ?? "", `${t.name}.${k}`).toMatch(/uuid/i);
+      }
       const ro = ["list_client_requests", "get_client_request"].includes(t.name);
       expect(t.annotations?.readOnlyHint === true, t.name).toBe(ro);
       const de = ["decline_client_request", "reply_client_request"].includes(t.name);

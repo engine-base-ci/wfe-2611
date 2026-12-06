@@ -109,7 +109,8 @@ describe("K-1534 ナレッジの道具の形", () => {
       expect(all).not.toContain(no);
   });
 
-  it("K1534-API-005 入力の形（土台 K-1516 の JsonSchema の形）：inputSchema は type object・知らない欄を断る（additionalProperties false）・必須と任意の欄は表のとおり。欄の型は表のとおり（id・字は string・version と limit と position は integer・must は boolean・doc は object・group_ids は string の配列）・shelf の enum は company／group／me・どの欄にも空でない日本語の description", async () => {
+  const IDS = ["page_id", "folder_id", "request_id", "group_id", "parent_folder_id", "exclude_page_id", "group_ids"];
+  it("K1534-API-005 入力の形（土台 K-1516 の JsonSchema の形）：inputSchema は type object・知らない欄を断る（additionalProperties false）・必須と任意の欄は表のとおり。欄の型は表のとおり（id・字は string・version と limit と position は integer・must は boolean・doc は object・group_ids は string の配列）・shelf の enum は company／group／me・どの欄にも空でない日本語の description・識別子の欄の description に「uuid」", async () => {
     const jp = /[\u3040-\u30ff\u4e00-\u9fff]/;
     for (const t of await loadTools()) {
       const s = t.inputSchema as unknown as Json;
@@ -122,6 +123,8 @@ describe("K-1534 ナレッジの道具の形", () => {
       for (const [k, p] of Object.entries(props)) {
         expect(p["type"], `${t.name}.${k}`).toBe(TYPES[k] ?? "string");
         expect(String(p["description"] ?? ""), `${t.name}.${k}`).toMatch(jp);
+        // 識別子の欄は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+        if (IDS.includes(k)) expect(String(p["description"] ?? ""), `${t.name}.${k} の印`).toMatch(/uuid/i);
       }
       if (props["shelf"]) expect(props["shelf"]["enum"], t.name).toEqual(["company", "group", "me"]);
       if (props["group_ids"]) expect(props["group_ids"]["items"], t.name).toMatchObject({ type: "string" });
