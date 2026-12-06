@@ -393,7 +393,7 @@ test.describe("K-1518 保存", () => {
     expect(countMcp(w.mcp, "PUT ")).toBe(0);
   });
 
-  test("K1518-UI-029 2 回押し：保存を続けて 2 回押しても保存の口は 1 回（止めを外して答えが出た後に数える）・止めている間はトグルと保存が押せない（保存しています）", async ({
+  test("K1518-UI-029 2 回押し：保存を続けて 2 回押しても保存の口は 1 回（止めを外して答えが出た後に数える）・止めている間はトグルと保存と帯のボタンが押せない（保存しています）", async ({
     page,
     baseURL,
   }) => {
@@ -418,6 +418,8 @@ test.describe("K-1518 保存", () => {
       "aria-disabled",
       "true",
     );
+    await expect(bar(page).getByRole("button", { name: "元に戻す", exact: true })).toHaveAttribute("aria-disabled", "true");
+    await expect(bar(page).getByRole("button", { name: OPEN_CONFIRM, exact: true })).toHaveAttribute("aria-disabled", "true");
     go();
     await expect(page.locator(".k-band")).toContainText("保存しました。いまから効いています");
     await expect.poll(() => countMcp(w.mcp, "PUT ")).toBe(1);

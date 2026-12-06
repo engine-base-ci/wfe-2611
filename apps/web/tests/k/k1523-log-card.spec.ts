@@ -188,6 +188,13 @@ test.describe("K-1523 記録のカード", () => {
     await expectOff(btn(h, "Kaname で開く"));
     await expectOff(btn(h, "全部を見る"));
     expect(await tools(h)).toEqual([]);
+    // Claude が絞った入力（rangesFor が null）の読み込み中：見出しは「記録」・下の字は UI-009 と同じ（SUB_ALL を出さない）
+    const q = await open(page, { q: "請求書" }, null);
+    await expect(state(q)).toHaveAttribute("data-card-state", "lg-loading");
+    await expect(q.frame.getByRole("heading", { level: 2 })).toHaveText("記録");
+    await expect(q.frame.getByText("新しい順。Claude からの操作は名前のあとに札", { exact: true })).toBeVisible();
+    await expect(q.frame.getByText("会社全体・新しい順。Claude からの操作は名前のあとに札", { exact: true })).toHaveCount(0);
+    expect(await tools(q)).toEqual([]);
   });
 
   test("K1523-UI-004 メンバー（scope self）：見られるチケットが押した形・会社全体は灰と理由", async ({ page }) => {
@@ -616,6 +623,14 @@ test.describe("K-1523 記録のカード", () => {
     const calls = await h.waitCalls("tools/call", 1);
     expect(calls[0]!.params).toEqual({ name: "list_audit_events", arguments: { from: TODAY_FROM } });
     await expect(state(h)).toHaveAttribute("data-card-state", "lg-recent");
+    // Claude が絞った入力（rangesFor が null）の取りやめ：頭は読み込み中と同じ「記録」と UI-009 の字（SUB_ALL を出さない）
+    const q = await open(page, { q: "請求書" }, null);
+    await expect(state(q)).toHaveAttribute("data-card-state", "lg-loading");
+    await q.cancelTool("利用者が止めた");
+    await expect(state(q)).toHaveAttribute("data-card-state", "lg-cancelled");
+    await expect(q.frame.getByRole("heading", { level: 2 })).toHaveText("記録");
+    await expect(q.frame.getByText("新しい順。Claude からの操作は名前のあとに札", { exact: true })).toBeVisible();
+    await expect(q.frame.getByText("会社全体・新しい順。Claude からの操作は名前のあとに札", { exact: true })).toHaveCount(0);
   });
 
   test("K1523-UI-032 Claude が ui/initialize に答えない → 棒（aria-busy）／誤りで答える → カードを表示できない", async ({ page }) => {
