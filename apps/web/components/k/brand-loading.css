@@ -1,0 +1,40 @@
+/* 読み込み中の積み石（K-1337・正本の部品 brand-loading・正の絵は 04_design/logo/kit/loading.svg）
+   名前は k-brand-loading で始まる物だけ（ようこその k-brand-welcome-* と同じ頁に出ても混ざらない） */
+.k-brand-loading {
+  display: block;
+  flex: none;
+  width: var(--k-c-brand-loading-width);
+  height: var(--k-c-brand-loading-height);
+  overflow: visible;
+}
+/* 石は下から順に持ち上がって戻る：中の石 0.18 秒・上の石 0.36 秒遅れ。
+   持ち上がる量は正本の brand-loading.translateY（--k-c-brand-loading-translate-y：印（viewBox）の高さ 74 の 6.76% ＝ 絵の座標で 5・下絵と同じ）。
+   平行移動だけなので transform-origin は書かない。上の石が viewBox の上へ少し出るのは overflow: visible が受ける */
+.k-brand-loading-stone {
+  fill: var(--k-primary);
+  transform-box: view-box;
+  animation: k-brand-loading-lift 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.k-brand-loading-stone:nth-of-type(2) {
+  animation-delay: 0.18s;
+}
+.k-brand-loading-stone[data-top] {
+  fill: var(--k-brand-mint);
+  animation-delay: 0.36s;
+}
+@keyframes k-brand-loading-lift {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  22% {
+    transform: translateY(var(--k-c-brand-loading-translate-y));
+  }
+}
+/* 動きを減らす設定：動かさず、3 つ積んだ出来上がりの形で止める */
+@media (prefers-reduced-motion: reduce) {
+  .k-brand-loading-stone {
+    animation: none;
+  }
+}
