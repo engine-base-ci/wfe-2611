@@ -457,6 +457,14 @@ POLICIES: dict[str, list[dict]] = {
     "ops_invoice_templates": [{"name": "ops_invoice_templates_ops_all", "operation": "all", "role": "ops",
                                "predicate": "tenant_id = app.ops_tenant_id() AND current_setting('app.role', true) = 'ops'",
                                "rationale": "請求書の型は運営が直す（1 つ）。会社の人は表を読めず、請求書と振込先に載る値だけを関数から受け取る", "source": ["D-156.60", "D-156.59"]}],
+    # プランごとの MCP の道具の可否（v1.0.5 K-1517・D-191.7）：運営の会社に 1 行。会社の人は直に読めない（判定は関数 app.mcp_plan_gate だけ）
+    "ops_mcp_plan_caps": [{"name": "ops_mcp_plan_caps_ops_all", "operation": "all", "role": "ops",
+                           "predicate": "tenant_id = app.ops_tenant_id() AND current_setting('app.role', true) = 'ops'",
+                           "rationale": "プランごとの可否は運営が直す（1 つ）。会社の人は表を読めず、判定の関数の答えだけを受け取る", "source": ["D-191.7"]}],
+    # MCP のまとまりを使った回数（K-1517）：運営の会社の行。書くのは判定の関数（security definer）だけ。会社の人は読めず書けない
+    "mcp_group_uses": [{"name": "mcp_group_uses_ops_all", "operation": "all", "role": "ops",
+                        "predicate": "tenant_id = app.ops_tenant_id() AND current_setting('app.role', true) = 'ops'",
+                        "rationale": "使った回数は判定の関数が足し、運営の関数が閉じる影響と使っている会社の数を数える。会社の人は直に触れない", "source": ["D-191.7"]}],
 }
 
 # ゲストのグループ（K-876 が表と社内の人の方針を足す）に、ゲストが自分のグループの行だけを読む方針を足す（K-878）。

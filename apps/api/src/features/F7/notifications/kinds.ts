@@ -95,6 +95,9 @@ export const KINDS: Readonly<Record<string, KindRule>> = {
   //   札：届いた依頼は受けるか断るかを決める物なので approval、書き込みはやり取りの 1 行なので write（チケットのやり取り ticket.message と同じ）
   "client_request.created": { tag: "approval", ticket: false, href: null, request: true },
   "client_request.replied": { tag: "write", ticket: false, href: null, request: true },
+  // プランごとの MCP の可否（v1.0.5 K-1517・D-191.7・answer=b92bf6ebcbad）：運営が閉じたまとまりをこの 30 日に使っていた会社の生きている管理者に。
+  //   行き先はプランと請求の画面（プランを変えると使える）。文の決まった字は web の葉（notice-text.ts）
+  "mcp.plan_closed": settingKind("/billing"),
 };
 
 /** 鈴に出してよい種類（表の鍵） */
