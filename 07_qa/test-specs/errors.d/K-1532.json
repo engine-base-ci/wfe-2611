@@ -1,0 +1,159 @@
+{
+ "errors": [
+  {
+   "id": "E-RUN-006",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "running"
+   },
+   "when": "実施事項が無いチケットで、Claude に仕事を始めさせた（区画が無い・本文に「- 」で始まる行が無い）",
+   "false_when": "実施事項が 1 つ以上あるチケットで始めた",
+   "message": "実施事項が無いので、Claude に頼めません。Kaname で実施事項を書くと頼めます",
+   "action": "Kaname で実施事項を書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "実施事項の無いチケットを Claude の中で開く",
+    "steps": [
+     "Claude に「進めて」と頼む（run_start）"
+    ],
+    "needs": "Claude をつないだアカウント（MCP）"
+   },
+   "severity": "low",
+   "source": [
+    "D-191.9",
+    "D-191.10"
+   ]
+  },
+  {
+   "id": "E-RUN-007",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "running"
+   },
+   "when": "PC の AI の実行の id に、Claude の進み・結果を残そうとした",
+   "false_when": "Claude が始めた実行（agent が claude）に残した",
+   "message": "この実行は PC の AI の実行です。Claude からは進みと結果を残せません",
+   "action": "Kaname で実行の様子を見る",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "PC の AI に任せたチケットの実行の id を Claude に渡す",
+    "steps": [
+     "Claude が run_progress を呼ぶ"
+    ],
+    "needs": "Claude をつないだアカウント（MCP）"
+   },
+   "severity": "low",
+   "source": [
+    "D-191.9",
+    "D-191.10"
+   ]
+  },
+  {
+   "id": "E-RUN-008",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "running"
+   },
+   "when": "止めた・止まった（10 分記録が届かない・Claude が失敗を残した）・結果を残した Claude の実行に、進みか結果を残そうとした",
+   "false_when": "動いている・聞いている Claude の実行に、始めた人が残した",
+   "message": "この実行はもう終わっています（止めた・止まった・結果を残した）。続けるときはもう一度頼んでください",
+   "action": "もう一度頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "Claude の実行をカードの「止める」で止める",
+    "steps": [
+     "Claude が続けて run_progress を呼ぶ"
+    ],
+    "needs": "Claude をつないだアカウント（MCP）"
+   },
+   "severity": "medium",
+   "source": [
+    "D-191.9",
+    "D-191.10"
+   ]
+  },
+  {
+   "id": "E-RUN-009",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "running"
+   },
+   "when": "1 つの Claude の実行の進みの記録がもう 300 件あるのに、もう 1 件残そうとした",
+   "false_when": "299 件までのときに残した",
+   "message": "この実行の記録が多すぎます（1 回の実行で 300 件まで）。結果を残すか、止めてもう一度頼んでください",
+   "action": "結果を残す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "Claude の実行で進みを 300 件残す",
+    "steps": [
+     "Claude が 301 件目の run_progress を呼ぶ"
+    ],
+    "needs": "Claude をつないだアカウント（MCP）"
+   },
+   "severity": "low",
+   "source": [
+    "D-191.9",
+    "D-191.10"
+   ]
+  },
+  {
+   "id": "E-RUN-010",
+   "class": "permission",
+   "where": {
+    "screen": "tickets",
+    "state": "running"
+   },
+   "when": "Claude の実行を、頼んだ人でもワークスペースの管理者でもない人（担当者・マネージャー・書ける人）が止めようとした",
+   "false_when": "頼んだ人か管理者が止めた",
+   "message": "止められるのは頼んだ人とワークスペースの管理者だけです",
+   "action": "頼んだ人か管理者に頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "高本が Claude に頼んだチケットを、別の人が Claude の中で開く",
+    "steps": [
+     "カードの「止める」を押す（run_stop）"
+    ],
+    "needs": "Claude をつないだアカウント（MCP）"
+   },
+   "severity": "medium",
+   "source": [
+    "D-191.9",
+    "D-191.10"
+   ]
+  }
+ ]
+}
