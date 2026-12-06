@@ -2,7 +2,7 @@
 //   確かめの渡し方と答えの口は K-1510 の形：生きている知らせ（POST /api/v1/bridge/heartbeat）の答えの data.probe に { id（uuid）, challenge（英数字 8 けた）}、
 //   答えは POST /api/v1/bridge/probes/{id}/result に { ok, answer, code?, detail? }（冪等キーの頭が要る）・答えは 200 { data: { state: ready|failed } }／404 E-CONN-020。
 //   輪の行は本物の startLoop を、この試験の中の偽の Kaname（node:http・頭も貯める）と偽の CLI（fake-claude.mjs：「答え:」＋指示文の 1 行目を返す・
-//   SILENT＝返事なしで終わる・SLOW＝居座る・ゆっくり＝0.9 秒かけて返す）で通す。runProbe を直に呼ぶ行（026・030・033・036）は、
+//   SILENT＝返事なしで終わる・SLOW＝居座る・ゆっくり＝0.9 秒かけて返す）で通す。runProbe を直に呼ぶ行（026・030・033・036・086）は、
 //   新しいファイル apps/bridge/src/probe.ts を試験の中で読む（実装の前の切る段の確かめで、ファイルが無いことをファイルの外の赤にしない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { createServer, type Server } from "node:http";
@@ -43,6 +43,8 @@ interface Kaname {
   probes: ({ id: string; challenge: string } | null)[];
   /** 仕事を取る口が返す仕事（1 つずつ取り出す） */
   jobs: Record<string, unknown>[];
+  /** 仕事を取る口の答えに付ける確かめ（K-1510 の渡す前の 1 往復・A7。取るたびに 1 つ取り出し、付けた回は job null） */
+  takeProbes: ({ id: string; challenge: string } | null)[];
   /** 答えの口の状態コードと state（既定 200・ready）。関数なら呼ばれるたびに決める */
   result: { status: number; state: string } | (() => { status: number; state: string });
   /** 生きている知らせの答えを遅らせる ms */
@@ -72,8 +74,11 @@ async function fakeKaname(k: Kaname): Promise<{ base: string; hits: Hit[]; close
           () => send({ ok: true, browser: null, device_id: "d1", probe: k.probes.shift() ?? null }, 201),
           k.beatDelay,
         );
-      if (path === "/api/v1/bridge/jobs/take")
+      if (path === "/api/v1/bridge/jobs/take") {
+        const tp = k.takeProbes.shift() ?? null;
+        if (tp) return send({ job: null, forbidden_domains: [], next_ms: 0, outdated: false, probe: tp }, 201);
         return send({ job: k.jobs.shift() ?? null, forbidden_domains: [], next_ms: 50, outdated: false }, 201);
+      }
       if (path === "/api/v1/bridge/mirror-targets") return send([]);
       if (/\/control$/.test(path)) return send({ stop: false });
       if (/^\/api\/v1\/bridge\/probes\/[^/]+\/result$/.test(path)) {
@@ -105,7 +110,14 @@ async function run(
     settle?: number;
   } = {},
 ) {
-  const kk: Kaname = { probes: [], jobs: [], result: { status: 200, state: "ready" }, beatDelay: 0, ...k };
+  const kk: Kaname = {
+    probes: [],
+    jobs: [],
+    takeProbes: [],
+    result: { status: 200, state: "ready" },
+    beatDelay: 0,
+    ...k,
+  };
   const f = await fakeKaname(kk);
   const states: LoopState[] = [];
   const t0 = Date.now();
@@ -269,7 +281,13 @@ describe("K-1511 1 往復の確かめに答える（輪の中）", () => {
   }, 15_000);
 
   it("K1511-BRG-042 時間（つないだ直後）：startLoop が返す止める関数の beatNow() を呼ぶと、60 秒を待たずに生きている知らせを 1 回送る（つないだ直後の確かめを早く受け取る）", async () => {
-    const f = await fakeKaname({ probes: [], jobs: [], result: { status: 200, state: "ready" }, beatDelay: 0 });
+    const f = await fakeKaname({
+      probes: [],
+      jobs: [],
+      takeProbes: [],
+      result: { status: 200, state: "ready" },
+      beatDelay: 0,
+    });
     const stop = startLoop({
       apiBase: f.base,
       sessionId: () => MINE,
@@ -288,6 +306,66 @@ describe("K-1511 1 往復の確かめに答える（輪の中）", () => {
     expect(Date.now() - t1).toBeLessThan(3_000);
     stop();
     await f.close();
+  });
+});
+
+describe("K-1511 仕事を渡す前の 1 往復（K-1510 の取る口の答えの確かめ・代表の答え A7 answer=736fd53b74d9）", () => {
+  const isTake = (h: Hit) => h.method === "POST" && h.path === "/api/v1/bridge/jobs/take";
+  const job = {
+    job_id: "00000000-0000-4000-8000-000000001598",
+    prompt: "答えて",
+    agent_session_id: null,
+    conversation_id: null,
+  };
+
+  it("K1511-BRG-083 入口（取る口の答えに確かめ）：1 回目の取りの答えに probe が付いたら、取り直す前に {ok: true, answer: <challenge>} を冪等キー probe-<id> で 1 回送り、その後に取り直して仕事を受け取る（finish を送る）", async () => {
+    const r = await run(
+      { takeProbes: [{ id: PID(13), challenge: CH }], jobs: [job] },
+      { until: (h) => h.some((x) => x.path === `/api/v1/bridge/jobs/${job.job_id}/finish`) },
+    );
+    const first = r.hits.findIndex(isTake);
+    const res = r.hits.findIndex((h) => isResult(h, 13));
+    const fin = r.hits.findIndex((h) => h.path === `/api/v1/bridge/jobs/${job.job_id}/finish`);
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(res).toBeGreaterThan(first);
+    expect(r.hits.slice(first + 1, res).filter(isTake)).toEqual([]);
+    expect(r.hits.filter((h) => isResult(h, 13))).toHaveLength(1);
+    expect(r.hits[res]!.body).toEqual({ ok: true, answer: CH });
+    expect(r.hits[res]!.key).toBe(`probe-${PID(13)}`);
+    expect(r.hits.slice(res + 1).some(isTake)).toBe(true);
+    expect(fin).toBeGreaterThan(res);
+  });
+
+  it("K1511-BRG-084 時間（確かめ中に仕事が来た）：取る口の答えの確かめに AI が居座る間（合図に SLOW・probeWaitMs 600）、Kaname に仕事が在っても取る口を呼ばない（答えの口まで 500ms 以上・その間の取りは 0）", async () => {
+    const r = await run(
+      { takeProbes: [{ id: PID(14), challenge: "SLOWab12" }], jobs: [job], result: { status: 200, state: "failed" } },
+      { probeWaitMs: 600, until: (h) => h.some((x) => isResult(x, 14)) },
+    );
+    const first = r.hits.findIndex(isTake);
+    const res = r.hits.findIndex((h) => isResult(h, 14));
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(res).toBeGreaterThan(first);
+    expect(r.hits[res]!.at - r.hits[first]!.at).toBeGreaterThanOrEqual(500);
+    expect(r.hits.slice(first + 1, res).filter(isTake)).toEqual([]);
+  });
+
+  it(`K1511-BRG-085 失敗（1 往復が時間切れ）：{ok: false, answer: "", code: "E-CONN-021", detail: 「確かめが 2 分で終わりませんでした」} を 1 回だけ送る。その後の取り（job null・probe なし）が 2 回以上続いても AI を動かし直さず、verify は failed のまま`, async () => {
+    const r = await run(
+      { takeProbes: [{ id: PID(15), challenge: "SLOWcd34" }], result: { status: 200, state: "failed" } },
+      {
+        probeWaitMs: 600,
+        until: (h) => {
+          const res = h.findIndex((x) => isResult(x, 15));
+          return res >= 0 && h.slice(res + 1).filter(isTake).length >= 2;
+        },
+      },
+    );
+    const res = r.hits.findIndex((h) => isResult(h, 15));
+    expect(res).toBeGreaterThanOrEqual(0);
+    expect(r.hits.slice(res + 1).filter(isTake).length).toBeGreaterThanOrEqual(2);
+    expect(r.hits.filter((h) => isResult(h))).toHaveLength(1);
+    expect(r.hits[res]!.body).toEqual({ ok: false, answer: "", code: "E-CONN-021", detail: PROBE_TIMEOUT });
+    expect(last(r.verifies)).toMatchObject({ state: "failed", reason: PROBE_TIMEOUT });
   });
 });
 
@@ -457,4 +535,29 @@ describe("K-1511 確かめの中身（runProbe を直に呼ぶ）", () => {
     );
     expect(verifies.at(-1)).toMatchObject({ state: "failed", reason: "Kaname に確かめの結果を届けられませんでした" });
   });
+  it("K1511-BRG-086 守り（答えない試験の PC を作らない）：画面の試験の偽の CLI（scripts/dev/fake-claude-demo.mjs）でも、本物の runClaude の確かめは合図を返して通る（送る体 {ok: true, answer: <challenge>}・verify は ready）", async () => {
+    const { runProbe } = await load();
+    const { runClaude, stopCurrent } = await import("../src/runner");
+    process.env["KANAME_CLAUDE_BIN"] = join(__dirname, "..", "..", "..", "scripts", "dev", "fake-claude-demo.mjs");
+    forgetClaude();
+    try {
+      const reports: Record<string, unknown>[] = [];
+      const verifies: { state: string; reason: string | null }[] = [];
+      await runProbe(
+        {
+          run: runClaude,
+          stop: stopCurrent,
+          report: async (b: Record<string, unknown>): Promise<Rep> => (reports.push(b), "ready"),
+          onVerify: (v: { state: string; reason: string | null }) => verifies.push(v),
+          waitMs: 20_000,
+        },
+        { id: PID(21), challenge: CH },
+      );
+      expect(reports).toEqual([{ ok: true, answer: CH }]);
+      expect(verifies.at(-1)).toMatchObject({ state: "ready" });
+    } finally {
+      process.env["KANAME_CLAUDE_BIN"] = join(__dirname, "fake-claude.mjs");
+      forgetClaude();
+    }
+  }, 30_000);
 });
