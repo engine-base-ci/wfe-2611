@@ -1,0 +1,6 @@
+{
+ "reads_ok": {
+  "scripts/ci/k1397_due_clock_test.py": "字の検査 scripts/ci/due_clock.py で apps/web/tests の .ts を読み、まだ来ていない日の due_on を時計を止めずに書いた所を数える。G65 が毎回流す・K-1397",
+  "scripts/ci/due_clock.py": "K-1397 の字の検査の道具。apps/web/tests の .ts を読む・K-1397"
+ }
+}
