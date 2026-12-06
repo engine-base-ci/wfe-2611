@@ -156,9 +156,12 @@ function mcp(): Promise<McpApp> {
     route.registerMcp(app, {
       tools: gate.buildRegistry([self.tools]),
       implemented: gate.implementedBy(hooks, repo),
-      planAllows: async (tenantId: string, group: string) => !closed.has(`${tenantId}|${group}`),
+      // K-1516 の港 McpPlanCheck と同じ形：人（McpPrincipal）とまとまりを受ける。判定はその人の会社（thread.test.ts と同じ形）
+      planAllows: async (p: { resolved: { ctx: { tenantId: string } } }, group: string) => !closed.has(`${p.resolved.ctx.tenantId}|${group}`),
       audit: gate.recordAudit(h.f.pool),
-      verifyToken: async (token: string) => {
+      // K-1516 の港 McpTokenVerifier と同じ形：頭（Headers）を受け、Bearer の鍵の字を取り出してから人を引く
+      verifyToken: async (hd: Headers) => {
+        const token = (hd.get("authorization") ?? "").replace(/^Bearer /, "");
         const m = /^k1536-mcp-([0-9a-f-]{36})-([0-9a-f-]{36})$/.exec(token);
         if (!m) return null;
         return {
@@ -310,6 +313,11 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
       const schema = t["inputSchema"] as Obj;
       expect(schema["type"], name).toBe("object");
       expect(schema["additionalProperties"], name).toBe(false);
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）
+      const props = (schema["properties"] ?? {}) as Record<string, Obj>;
+      for (const k of ["notification_id", "notice_id", "saved_view_id", "workspace_id", "actor_member_id"].filter((x) => x in props)) {
+        expect(String(props[k]!["description"] ?? ""), `${name}.${k}`).toMatch(/uuid/i);
+      }
       const ann = (t["annotations"] ?? {}) as Obj;
       expect(ann["readOnlyHint"], name).toBe(READ_ONLY.has(name));
       expect(ann["destructiveHint"], name).toBe(DESTRUCTIVE.has(name));
