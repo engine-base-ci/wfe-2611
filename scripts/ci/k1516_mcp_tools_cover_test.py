@@ -12,7 +12,7 @@ CI-010〜012 は本物のリポジトリを読む。テストはチケットを�
       apps/api/src/mcp/tools/all.generated.ts の MCP_TOOL_MODULES に並べる。tools の無いファイル・TS の名前にならない名前は止めて何も書かない
   python3 scripts/ci/mcp_tools_cover.py check [--require-all] [--root DIR]
       packages/contracts/src/registry.ts の ENDPOINTS と、道具のファイルの name・operationIds を照らす。赤の行は「[mcp-tools-cover] NG …」
-  モジュールの名前：IN_SCOPE（frozenset・158）・EXCLUDED（dict 口 → 訳・186）・AUTO_EXCLUDED_PATHS
+  モジュールの名前：IN_SCOPE（frozenset・158）・EXCLUDED（dict 口 → 訳・189）・AUTO_EXCLUDED_PATHS
 """
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ EXPECTED_IN_SCOPE = frozenset({
     "reorderTicketFields", "getWorkspaceSettings", "updateWorkspace",
 })
 
-# 外す口：訳 → 口（mcp-tools.md の「外した口と訳」の表・22 の訳・186 口）
+# 外す口：訳 → 口（mcp-tools.md の「外した口と訳」の表・22 の訳・189 口）
 EXPECTED_EXCLUDED: dict[str, tuple[str, ...]] = {
     "運営（ops）の口（範囲の外）": (
         "listOpsInquiries", "getOpsInquiry", "updateOpsInquiry", "addOpsInquiryNote", "replyOpsInquiry",
@@ -140,6 +140,8 @@ EXPECTED_EXCLUDED: dict[str, tuple[str, ...]] = {
         "requestPasswordReset", "resetPassword", "requestAdminRecovery", "getServiceStatus", "signInWithPassword",
         "signOut", "createSignup", "resendSignupEmail", "getSignupStatus", "verifySignup", "stepUp",
         "consentToTerms", "getCurrentTerms", "verifySignInCode",
+        # v1.0.5 で契約に増える：Claude をつなぐ許可の画面の 2 口（K-1514）
+        "getOAuthConsent", "decideOAuthConsent",
     ),
     "Bridge・PC のつなぎ（範囲の外）": (
         "setBridgeBrowser", "claimPairingCode", "reportCredentialCheck", "resolveCredential", "listMyDevices",
@@ -148,6 +150,8 @@ EXPECTED_EXCLUDED: dict[str, tuple[str, ...]] = {
         "mirrorConversationEntries", "finishBridgeJob", "reportJobProgress", "askFromBridge",
         "getBridgeQuestionAnswer", "callKanameTool", "takeBridgeJob", "listMirrorTargets", "createPairingCode",
         "downloadBridgeRelease", "getLatestBridgeRelease", "reportUsage",
+        # v1.0.5 で契約に増える：PC の 1 往復の確かめ（K-1510）
+        "askDeviceProbe",
     ),
     "取引先の口（/portal・取引先の人だけ。MCP は社内の人のアカウント）": (
         "getPortalHome", "uploadPortalAttachment", "listPortalNotices", "createPortalRequest", "getPortalRequest",
@@ -396,7 +400,7 @@ class Constants(unittest.TestCase):
         self.assertEqual(set(m.IN_SCOPE), set(EXPECTED_IN_SCOPE))
         self.assertEqual(len(m.IN_SCOPE), 158)
         want_ex = {op: reason for reason, ops in EXPECTED_EXCLUDED.items() for op in ops}
-        self.assertEqual(len(want_ex), 186)
+        self.assertEqual(len(want_ex), 189)
         self.assertEqual(dict(m.EXCLUDED), want_ex)
         self.assertEqual(set(m.IN_SCOPE) & set(m.EXCLUDED), set())
         self.assertEqual(tuple(m.AUTO_EXCLUDED_PATHS), ("/api/v1/me/ai-connections", "/api/v1/ai-connections"))

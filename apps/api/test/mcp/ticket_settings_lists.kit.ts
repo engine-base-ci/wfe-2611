@@ -3,6 +3,7 @@
 //   MCP の口は K-1516 の土台（apps/api/src/mcp/ の route.ts・gate.ts）で、試験の中に 2 つ目のアプリを作って付ける（K-1516 の mcp-core.test.ts と同じ組み方）：
 //     createApp（同じ pool・同じ hooks 3 枚・resolve は route.withMcpCall）＋ registerMcp（道具はこの葉の tools だけ・鍵の確かめとプランの可否は偽を差す・記録は gate.recordAudit）。
 //   鍵は「k1540.<会社>.<人>」の字（形 ^[A-Za-z0-9._~+/=-]{16,512}$ に合う）。確かめの偽がそのまま本人（role member）にする。
+//   偽の港の形は K-1516 のまま：verifyToken は頭（Headers）を受けて人か null・planAllows は人（McpPrincipal）とまとまりを受けて真偽（mcp.harness.ts と同じ）。
 //   src のモジュールと hooks のファイルは試験の本体で動的 import で読む（準備で読まない・F3/leaf-hooks.ts と同じ訳：実装の前の smoke で準備ごと落とさない）。
 //   s・A・B は useKit の準備が入れる（ES のモジュールの生きた束ね。vitest はファイルごとにモジュールを分ける）
 import { dirname, join } from "node:path";
@@ -161,7 +162,9 @@ async function build(): Promise<Kit> {
     contract: { hooks, limits },
   });
   const closed = new Set<string>();
-  const verifyToken = async (token: string) => {
+  // K-1516 の港 McpTokenVerifier＝(headers: Headers) => Promise<McpPrincipal | null>（mcp.harness.ts の verify と同じ形）
+  const verifyToken = async (h: Headers) => {
+    const token = (h.get("authorization") ?? "").replace(/^Bearer /, "");
     const m = /^k1540\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(token);
     if (!m) return null;
     return {
@@ -179,7 +182,9 @@ async function build(): Promise<Kit> {
   route["registerMcp"]!(app, {
     tools: gate["buildRegistry"]!([(await toolDefs()) as unknown]),
     implemented: gate["implementedBy"]!(hooks, repo),
-    planAllows: async (tenantId: string, group: string) => !closed.has(`${tenantId}|${group}`),
+    // K-1516 の港 McpPlanCheck＝(p: McpPrincipal, group) => Promise<boolean>（人の会社とまとまりで閉じた印を見る）
+    planAllows: async (p: { resolved: { ctx: { tenantId: string } } }, group: string) =>
+      !closed.has(`${p.resolved.ctx.tenantId}|${group}`),
     audit: gate["recordAudit"]!(s.f.pool),
     verifyToken,
     loadCard: async () => null,

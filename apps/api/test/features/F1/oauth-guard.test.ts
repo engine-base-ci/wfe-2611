@@ -6,7 +6,7 @@ import { CALLBACK, oauthHelpers, setupOAuth } from "./oauth.harness.js";
 
 const w = setupOAuth("k1514g");
 const { h } = w;
-const { grantsOf, tokenForm, exchange, refresh, json, person } = oauthHelpers(w);
+const { requests, grantsOf, tokenForm, exchange, refresh, json, person } = oauthHelpers(w);
 
 describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", () => {
   it("K1514-API-024 取り消し：更新の鍵でもアクセスでもつなぎごと切る・知らない・ほかの client・2 回目は 200 で何もしない・token 無しは 400", async () => {
@@ -116,7 +116,7 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
     expect((await w.authorize(id, {}, { ip: "192.0.2.80" })).res.status).toBe(302);
   });
 
-  it("K1514-API-028 DB が落ちる：authorize・token・refresh・revoke・register は 503 temporarily_unavailable・何も増えない・戻すと通る", async () => {
+  it("K1514-API-028 DB が落ちる：authorize・token・refresh・revoke・register は 503 temporarily_unavailable・何も増えない・戻すと通る／鍵を引く文（S9）は投げる", async () => {
     const { u, token } = await person("k1514-028");
     const c = await w.connect(u, token);
     const code = await w.codeFor(u, token);
@@ -124,6 +124,22 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
     const swap = async (from: string, to: string) => h.admin.query(`alter table kaname_auth.${from} rename to ${to}`);
     const n = () => w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1", [u.memberId]);
     const before = await n();
+    // S3 だけが落ちる：写しの在る client（一度 authorize した）で oauth_requests だけを使えなくする → 503・頼みは 0・写しは残る・戻すと同じ要求が 302
+    const known = w.cimdClient();
+    expect((await w.authorize(known)).res.status).toBe(302);
+    const reqBefore = await requests(known);
+    await swap("oauth_requests", "oauth_requests_k1514_off");
+    try {
+      const r = (await w.authorize(known)).res;
+      expect(r.status).toBe(503);
+      expect(await json(r)).toEqual({ error: "temporarily_unavailable" });
+    } finally {
+      await swap("oauth_requests_k1514_off", "oauth_requests");
+    }
+    expect(await requests(known)).toBe(reqBefore);
+    expect(await w.count("select count(*) from kaname_auth.oauth_clients where id = $1", [known])).toBe(1);
+    expect((await w.authorize(known)).res.status).toBe(302);
+    // S2〜S8：表を全部使えなくする
     await swap("oauth_tokens", "oauth_tokens_k1514_off");
     await swap("oauth_requests", "oauth_requests_k1514_off");
     await swap("oauth_clients", "oauth_clients_k1514_off");
@@ -146,7 +162,17 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
     }
     expect(await n()).toBe(before);
     expect((await exchange(code)).status).toBe(200);
-    expect((await refresh(c.clientId, c.refresh)).status).toBe(200);
+    const rf = await refresh(c.clientId, c.refresh);
+    expect(rf.status).toBe(200);
+    // S9：鍵を引く文が落ちる → 投げる（null にしない＝呼ぶ側が 503 にできる）・戻すと同じ鍵が引ける
+    const live = String((await json(rf))["access_token"]);
+    await swap("oauth_grants", "oauth_grants_k1514_off");
+    try {
+      await expect(w.check(live)).rejects.toThrow();
+    } finally {
+      await swap("oauth_grants_k1514_off", "oauth_grants");
+    }
+    expect(await w.check(live)).not.toBeNull();
   });
 
   it("K1514-API-029 通しの間のログに鍵・コード・verifier・state の字が出ない", async () => {
