@@ -1,0 +1,23 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/ticket_settings_lists.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts",
+    "apps/api/src/mcp/types.ts",
+    "apps/api/src/hooks/ticket-stages-write.ts",
+    "apps/api/src/hooks/ticket-priorities.ts",
+    "apps/api/src/hooks/ticket-milestones.ts",
+    "apps/api/src/features/F9/settings/**"
+   ],
+   "tests": [
+    "apps/api/test/mcp/ticket_settings_lists.test.ts",
+    "apps/api/test/mcp/ticket_settings_lists-guard.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/ticket_settings_lists.kit.ts": "道具のファイル apps/api/src/mcp/tools/ticket_settings_lists.ts・MCP の土台 apps/api/src/mcp/{route,gate}.ts・hooks のファイル 3 枚（ticket-stages-write・ticket-priorities・ticket-milestones）を試験の本体で動的 import で読む（ticket_settings_lists.test.ts・ticket_settings_lists-guard.test.ts が使う）・K-1540"
+ }
+}
