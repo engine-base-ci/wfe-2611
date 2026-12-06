@@ -78,6 +78,8 @@ const tools = async (h: CardHostHandle) =>
 const toolNames = async (h: CardHostHandle) => (await tools(h)).map((c) => c.name);
 const links = async (h: CardHostHandle) => (await h.calls("ui/open-link")).map((c) => (c.params as { url: string }).url);
 const modes = async (h: CardHostHandle) => (await h.calls("ui/request-display-mode")).map((c) => (c.params as { mode: string }).mode);
+/** 押せない形：ボタンの disabled の値を読む（K-1519「試験は disabled の値を読む」。カードは作り物の Claude の iframe の中で Kaname の頁の門〈hydrated〉が無いので、祖先の aria-disabled をたどる toBeDisabled を使わない） */
+const expectOff = (b: Locator, message?: string) => expect(b, message).toHaveJSProperty("disabled", true);
 /** aria-describedby の先の字 */
 async function reasonOf(h: CardHostHandle, b: Locator): Promise<string> {
   const id = await b.getAttribute("aria-describedby");
@@ -182,8 +184,8 @@ test.describe("K-1523 記録のカード", () => {
     const bars = h.frame.getByRole("status", { name: "読み込んでいます" });
     await expect(bars).toHaveCount(1);
     await expect(bars).toHaveAttribute("aria-busy", "true");
-    await expect(btn(h, "Kaname で開く")).toBeDisabled();
-    await expect(btn(h, "全部を見る")).toBeDisabled();
+    await expectOff(btn(h, "Kaname で開く"));
+    await expectOff(btn(h, "全部を見る"));
     expect(await tools(h)).toEqual([]);
   });
 
@@ -193,7 +195,7 @@ test.describe("K-1523 記録のカード", () => {
     await expect(h.frame.getByText("自分の操作と、見られるチケットの記録・新しい順")).toBeVisible();
     await expect(seg(h, "見られるチケット")).toHaveAttribute("aria-pressed", "true");
     const all = seg(h, "会社全体");
-    await expect(all).toBeDisabled();
+    await expectOff(all);
     expect(await reasonOf(h, all)).toBe("会社全体の記録は管理者とマネージャーが見られます");
     await all.click({ force: true });
     expect(await tools(h)).toEqual([]);
@@ -209,7 +211,7 @@ test.describe("K-1523 記録のカード", () => {
     await seg(h, "自分の操作").click({ force: true });
     await seg(h, "自分の操作").click({ force: true });
     await h.waitCalls("tools/call", 1);
-    await expect(seg(h, "会社全体")).toBeDisabled();
+    await expectOff(seg(h, "会社全体"));
     await h.releaseToolCall();
     await h.waitCalls("tools/call", 2);
     await h.releaseToolCall();
@@ -434,7 +436,7 @@ test.describe("K-1523 記録のカード", () => {
 
     const h2 = await open(page, { from: TODAY_FROM }, list(ALL), { availableDisplayModes: ["inline"] });
     const more = btn(h2, /全部を見る/);
-    await expect(more).toBeDisabled();
+    await expectOff(more);
     expect(await reasonOf(h2, more)).toBe(FULL_OFF);
     await more.click({ force: true });
     expect(await modes(h2)).toEqual([]);
@@ -446,7 +448,7 @@ test.describe("K-1523 記録のカード", () => {
 
     // つないだ後に fullscreen を足す：カードは押せる形・作り物の Claude は初めの availableDisplayModes で断る（今の mode を返す）
     const h4 = await open(page, { from: TODAY_FROM }, list(ALL), { availableDisplayModes: ["inline"] });
-    await expect(btn(h4, /全部を見る/)).toBeDisabled();
+    await expectOff(btn(h4, /全部を見る/));
     await h4.setContext({ availableDisplayModes: ["inline", "fullscreen"] });
     await expect(btn(h4, /全部を見る/)).toBeEnabled();
     await btn(h4, /全部を見る/).click();
@@ -596,7 +598,7 @@ test.describe("K-1523 記録のカード", () => {
     await expect(h.frame.getByText("もう一度読むと、記録を表示します。")).toBeVisible();
     await expect(foot(h)).toHaveText(["Kaname で開く", "もう一度読む"]);
     // 答えが無いので Kaname の場所も無い：押せない形と理由
-    await expect(btn(h, "Kaname で開く")).toBeDisabled();
+    await expectOff(btn(h, "Kaname で開く"));
     expect(await reasonOf(h, btn(h, "Kaname で開く"))).toBe(NO_WEB);
     await btn(h, "もう一度読む").click();
     const calls = await h.waitCalls("tools/call", 1);
@@ -611,7 +613,7 @@ test.describe("K-1523 記録のカード", () => {
     await expect(c.card).toHaveAttribute("aria-busy", "true");
     const buttons = c.frame.getByRole("button");
     await expect(buttons).toHaveCount(2);
-    for (const b of await buttons.all()) await expect(b).toBeDisabled();
+    for (const b of await buttons.all()) await expectOff(b);
     expect(await tools(c)).toEqual([]);
 
     const f = await open(page, { from: TODAY_FROM }, list(ALL), { handshake: "error" });
@@ -631,7 +633,7 @@ test.describe("K-1523 記録のカード", () => {
     for (const [result, label] of cases) {
       const h = await open(page, { from: TODAY_FROM }, result);
       const b = btn(h, label);
-      await expect(b, label).toBeDisabled();
+      await expectOff(b, label);
       expect(await reasonOf(h, b), label).toBe(NO_WEB);
       await b.click({ force: true });
       expect(await h.calls("ui/open-link"), label).toEqual([]);
