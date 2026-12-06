@@ -46,7 +46,7 @@ const fromDraft = (t: ToolReply): J => {
 const invited = async (w: World, email: string): Promise<string> => {
   const r = await h.api(w.admin, "POST", "/invitations", ask(w, [email]));
   expect(r.status, JSON.stringify(r.body)).toBe(201);
-  return String((r.body["invitations"] as J[])[0]!["id"]);
+  return String(((r.body["data"] as J)["invitations"] as J[])[0]!["id"]);
 };
 
 describe("K-1538 MCP の道具（M13）：招く", () => {
@@ -83,7 +83,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     const draft = await h.tool(w.admin, "invite_members", ask(w, to));
     const t = await h.tool(w.admin, "send_invitations", fromDraft(draft));
     expect(t.isError, t.text).toBe(false);
-    const list = d(t)["invitations"] as J[];
+    const list = (d(t)["data"] as J)["invitations"] as J[];
     expect(list.map((x) => x["email"]).sort()).toEqual([...to].sort());
     expect(list.every((x) => x["mail"] === "sent")).toBe(true);
     expect(t.text).toContain("2 人に招待を送りました");
@@ -101,7 +101,10 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
       h.tool(w.admin, "send_invitations", args),
     ]);
     const c = await h.tool(w.admin, "send_invitations", args);
-    const ids = [a, b, c].map((t) => (d(t)["invitations"] as J[] | undefined)?.[0]?.["id"]);
+    const ids = [a, b, c].map(
+      (t) => ((d(t)["data"] as J | undefined)?.["invitations"] as J[] | undefined)?.[0]?.["id"],
+    );
+    expect(typeof ids[0], JSON.stringify([a, b, c].map((t) => t.text))).toBe("string");
     expect(new Set(ids).size, JSON.stringify([a, b, c].map((t) => t.text))).toBe(1);
     expect(mailsTo(to)).toBe(1);
     expect(await h.num("select count(*) as n from invitations where email = $1", [to])).toBe(1);
@@ -125,7 +128,10 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     const w = await h.world();
     const to = addr("g");
     // invite_members の入力に request_id は無い（additionalProperties false・入力の確かめは run より先）。request_id は send_invitations だけ
-    const args: J = { invite_members: ask(w, [to], { role_key: "admin" }), send_invitations: sendArgs(w, [to], { role_key: "admin" }) };
+    const args: J = {
+      invite_members: ask(w, [to], { role_key: "admin" }),
+      send_invitations: sendArgs(w, [to], { role_key: "admin" }),
+    };
     for (const n of ["invite_members", "send_invitations"]) {
       const t = await h.tool(w.admin, n, args[n] as J);
       expect(t.isError, n).toBe(true);
@@ -247,7 +253,7 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     try {
       const t = await h.tool(w.admin, "send_invitations", sendArgs(w, [ok, ng]));
       expect(t.isError, t.text).toBe(false);
-      const list = d(t)["invitations"] as J[];
+      const list = (d(t)["data"] as J)["invitations"] as J[];
       expect(list.find((x) => x["email"] === ng)?.["mail"]).toBe("failed");
       expect(list.find((x) => x["email"] === ok)?.["mail"]).toBe("sent");
       expect(t.text).toContain("送れなかった宛て：1 人");
