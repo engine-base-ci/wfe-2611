@@ -166,11 +166,14 @@ export async function countTitle(tenantId: string, title: string): Promise<numbe
 export async function viewer(w: World, scope: string = w.root): Promise<Person> {
   return f.person(w.tenantId, scope, { name: "見るだけの人", ticketAbility: "view" });
 }
+/** 高本（boss）から見えないグループ：会社の根（w.root）の木の外に置く（parent_id なしの別の頂点）。
+ *  w.root の下に置くと、席の層とその下が見える（visible_scopes・0002_access_control.sql）ので見えてしまう。
+ *  見えないチケットは担当を空（mkTicket の assignee: null）にする（担当＝自分でも見える・app.ticket_visible・0102_ticket_list.sql） */
 export async function hiddenScope(w: World): Promise<string> {
   return (
     await f.admin.query<{ id: string }>(
-      "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '秘書室', 'HS', $2) returning id",
-      [w.tenantId, w.root],
+      "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '秘書室', 'HS', null) returning id",
+      [w.tenantId],
     )
   ).rows[0]!.id;
 }
@@ -217,7 +220,7 @@ export const TABLE: readonly {
     destructive: false,
     group: "create",
     card: "confirm",
-    operationIds: ["createTicket", "createTicketImport", "getTicketImport", "commitTicketImport"],
+    operationIds: ["createTicket", "createTicketImport", "getTicketImport", "commitTicketImport", "listScopes"],
   },
   {
     name: "update_ticket",
