@@ -8,19 +8,25 @@
 //   中身（K-230・キャンバス EdPC・MePC・MePCInstalled）：PC が無いときは開いた最初の 1 回だけ「PC をつなぐ」の小窓（580px・3 段・コードの箱）を開き、
 //     つないだ PC は白いカードの行で出す（成功を青い知らせで出さない）。この PC に Bridge が入っていれば「この PC の Bridge」のカード
 //   口は契約の口だけ（createPairingCode・listMyDevices・downloadBridgeRelease）。文言は正本（errors.json）から
+//   K-1512（D-191.1〜D-191.4・下絵 v105-*）：札と補足は一覧の usable・この PC の Bridge のカードは版で 8 形（this-pc-bridge.tsx・use-this-pc.ts）・
+//     見続けて切れた行は上に知らせ・小窓は端末の OS の受け取る 1 つと 1 往復の確かめ・一覧が読めないときは「読めませんでした」だけ
 //   区画（K-349）：状態と処理は use-connect-pc.ts・外枠は pc-frame.tsx・本文の下は pc-foot.tsx・行と小窓に差す物は pc-row-extra.tsx・pc-row-more.tsx・take-help.tsx。ここは並べるだけ
 import { Callout, ErrorState, Loading, NoAccess } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
+import { WEB_ENV } from "@/lib/env";
 import { wake } from "@/lib/bridge-presence";
 import { waitText } from "@/features/F1/sign-up/wait-text";
 import { ConnectDialog } from "./connect-dialog";
-import { PcList, ThisPcCard, Usage } from "./pc-cards";
+import { PcList, Usage } from "./pc-cards";
 import { PcFrame } from "./pc-frame";
 import { PcFoot } from "./pc-foot";
-import { usePcRowExtra } from "./pc-row-extra";
+import { ProbeFix, usePcRowExtra } from "./pc-row-extra";
 import { usePcRowMore } from "./pc-row-more";
 import { useTakeHelp } from "./take-help";
+import { ThisPcBridge } from "./this-pc-bridge";
 import { useConnectPc } from "./use-connect-pc";
+import { useThisPc } from "./use-this-pc";
+import { APP_CHECKING, devTargetOf, lostText, stepsOf, usableOf } from "./usable";
 import "./connect-pc.css";
 
 export { safeFrom } from "./safe-from";
@@ -34,8 +40,17 @@ export function ConnectPc({ from }: { from: string | null }) {
     bridge: s.bridge,
     reload: s.reload,
     canPair: s.canPair,
+    thisId: s.thisId,
   });
   const rowMore = usePcRowMore({ reload: s.reload });
+  const thisPc = useThisPc({
+    where: s.where,
+    bridge: s.bridge,
+    devices: s.devices ?? [],
+    newCode: s.newCode,
+    channel: WEB_ENV.bridgeChannel,
+    pairedOtherAccount: s.otherAccount,
+  });
 
   if (!s.ready)
     return (
@@ -55,6 +70,14 @@ export function ConnectPc({ from }: { from: string | null }) {
         <ErrorState code={PAGE_ERROR.sessionExpired} acts={[`/login?next=${encodeURIComponent(s.here)}`]} />
       </PcFrame>
     );
+  // 一覧が読めない（まだ一覧が無い）：「読めませんでした」とやり直すだけ（この PC のカードと小窓は出さない・下絵 v105-error）
+  if (s.devices === null && s.listProblem)
+    return (
+      <PcFrame back={s.back} bridgeConnected={null}>
+        <ErrorState code={s.listProblem} acts={[() => void s.reload()]} />
+      </PcFrame>
+    );
+
   // PC の一覧を読み終えるまで（失敗の知らせが無いあいだ）は読み込み中
   if (s.devices === null && !s.problem)
     return (
@@ -63,7 +86,13 @@ export function ConnectPc({ from }: { from: string | null }) {
       </PcFrame>
     );
 
-  const installed = !s.live && s.where === "installed";
+  const devices = s.devices ?? [];
+  const kind = thisPc.kind;
+  const mine = devices.find((d) => d.id === s.thisId) ?? null;
+  // 使った量：全部の行が使える（usable の無い前の答えは 1 台でも生きている）・Bridge を入れられる端末（下絵 v105-ready・v105-phone）
+  const usage = devices.every((d) => usableOf(d) !== null)
+    ? s.canPair && devices.length > 0 && devices.every((d) => usableOf(d) === "ready")
+    : s.live !== null;
   const problemNote =
     s.problem?.kind === "wait" ? (
       <Callout tone="warn" title="少し待ってください">
@@ -75,30 +104,55 @@ export function ConnectPc({ from }: { from: string | null }) {
 
   return (
     <PcFrame back={s.back} bridgeConnected={s.devices === null ? null : s.live !== null}>
-      {installed ? (
-        <ThisPcCard
-          version={s.bridge?.version ?? null}
-          busy={s.busy}
-          otherAccount={s.otherAccount}
+      {kind ? (
+        <ThisPcBridge
+          kind={kind}
+          version={thisPc.version}
+          latest={thisPc.latest}
+          isLatest={thisPc.isLatest}
+          os={thisPc.os}
+          steps={thisPc.steps}
+          busy={s.busy || thisPc.busy}
+          note={thisPc.note}
+          takeNote={thisPc.takeNote}
+          target={devTargetOf(s.bridge)}
           onConnect={() => void s.connectLocal(false)}
+          onReplace={() => void thisPc.replace()}
+          onTake={() => void thisPc.takeManual()}
+          onOpen={() => wake()}
           onSwitch={() => void s.connectLocal(true)}
         />
       ) : null}
-      {!s.live && s.where === "app" ? <p role="status">この PC の Bridge とつないでいます…</p> : null}
+      {s.where === "app" && (!mine || usableOf(mine) !== "ready") ? (
+        <p role="status" className="k-pc-note">
+          {APP_CHECKING}
+        </p>
+      ) : null}
       {/* 小窓の外の失敗（この PC の Bridge に渡すとき）は本文に出す */}
       {!s.dialogOpen ? problemNote : null}
+      {/* 見続けていて切れた行（開いた時にもう切れている行には出さない・行が戻るか無くなれば消える） */}
+      {s.lostRows.map((d) => {
+        const t = lostText(d);
+        return (
+          <Callout key={d.id} tone="warn" title={t.title}>
+            {t.body}
+          </Callout>
+        );
+      })}
 
       {/* 行が消えた後も出す物（K-363 の帯など）は、つないでいる PC のカードのすぐ上（K-349・pc-row-more.tsx） */}
       {rowMore.above}
       <PcList
-        devices={s.devices ?? []}
-        onAdd={installed ? undefined : s.openDialog}
+        devices={s.listed}
+        onAdd={kind === null && s.where !== "app" ? s.openDialog : undefined}
         onWake={() => wake()}
+        thisId={s.thisId}
+        onReconnect={() => wake()}
         renderExtra={rowExtra}
         renderMore={rowMore.more}
         canPair={s.canPair}
       />
-      {s.live ? <Usage /> : null}
+      {usage ? <Usage /> : null}
 
       <PcFoot note={s.note} />
 
@@ -110,17 +164,13 @@ export function ConnectPc({ from }: { from: string | null }) {
         received={s.received}
         onTake={(os) => void s.download(os)}
         onNewCode={() => void s.newCode()}
-        notice={
-          <>
-            {problemNote}
-            {s.dialogNote ? (
-              <p role="status" className="k-pc-dialog-note">
-                {s.dialogNote}
-              </p>
-            ) : null}
-          </>
-        }
+        notice={problemNote}
         takeHelp={takeHelp.node}
+        device={s.device}
+        takeError={s.takeError}
+        paired={s.fresh !== null}
+        check={s.fresh ? stepsOf(s.fresh) : null}
+        checkFix={s.fresh && usableOf(s.fresh) === "failed" ? <ProbeFix device={s.fresh} reload={s.reload} /> : null}
       />
     </PcFrame>
   );
