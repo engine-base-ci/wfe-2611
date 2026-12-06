@@ -137,7 +137,7 @@ describe("K-1514 getOAuthConsent の足し（P14）", () => {
     const { u, token } = await person("k1514-039");
     const b = await w.secondWorkspace(u, "会社 B k1514-039");
     const x = w.cimdClient();
-    await w.connect(u, token, { clientId: x, workspace: b.tenantId });
+    const cx = await w.connect(u, token, { clientId: x, workspace: b.tenantId });
     const wsOf = async (clientId: string) => {
       const a = await w.authorize(clientId);
       expect(a.res.status, a.location).toBe(302);
@@ -149,6 +149,13 @@ describe("K-1514 getOAuthConsent の足し（P14）", () => {
     expect([withX.get(b.tenantId)!["connected"], withX.get(u.tenantId)!["connected"]]).toEqual([true, false]);
     const withY = await wsOf(w.cimdClient());
     expect(withY.get(b.tenantId)!["connected"]).toBe(false);
+    // 取り消したつなぎは数えない（revoked_at is null の物だけ）：X のつなぎを取り消してから X の頼みを読む → B は false
+    const rv = await w.form("/oauth/revoke", { token: cx.refresh, client_id: x });
+    expect(rv.status).toBe(200);
+    expect(
+      await w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1 and client_id = $2 and revoked_at is null", [b.memberId, x]),
+    ).toBe(0);
+    expect((await wsOf(x)).get(b.tenantId)!["connected"]).toBe(false);
     // 閉じたまとまり：運営の行（K-1517 の ops_mcp_plan_caps・全部の会社で 1 行）は同じ取引の中だけで変え、戻す（ほかの試験に響かせない）
     const req = await newRequest();
     const cl = await h.admin.connect();

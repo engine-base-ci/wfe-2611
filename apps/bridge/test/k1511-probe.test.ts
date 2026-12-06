@@ -99,7 +99,7 @@ const isResult = (h: Hit, n?: number) =>
     ? /\/bridge\/probes\/[^/]+\/result$/.test(h.path)
     : h.path === `/api/v1/bridge/probes/${PID(n)}/result`);
 
-/** 輪を回し、until が真（既定：答えの口が呼ばれた）になるまで最大 10 秒待って止める。見た呼び出しと verify の並びを返す */
+/** 輪を回し、until が真（既定：答えの口が呼ばれた）になるまで最大 10 秒（maxMs）待って止める。見た呼び出しと verify の並びを返す */
 async function run(
   k: Partial<Kaname>,
   o: {
@@ -108,6 +108,7 @@ async function run(
     heartbeatMs?: number;
     gone?: () => void;
     settle?: number;
+    maxMs?: number;
   } = {},
 ) {
   const kk: Kaname = {
@@ -131,7 +132,7 @@ async function run(
     ...(o.probeWaitMs ? { probeWaitMs: o.probeWaitMs } : {}),
   } as Parameters<typeof startLoop>[0]);
   const done = o.until ?? ((h: Hit[]) => h.some((x) => isResult(x)));
-  while (!done(f.hits) && Date.now() - t0 < 10_000) await new Promise((r) => setTimeout(r, 30));
+  while (!done(f.hits) && Date.now() - t0 < (o.maxMs ?? 10_000)) await new Promise((r) => setTimeout(r, 30));
   const ms = Date.now() - t0;
   await new Promise((r) => setTimeout(r, o.settle ?? 200));
   stop();
@@ -367,6 +368,33 @@ describe("K-1511 仕事を渡す前の 1 往復（K-1510 の取る口の答え�
     expect(r.hits[res]!.body).toEqual({ ok: false, answer: "", code: "E-CONN-021", detail: PROBE_TIMEOUT });
     expect(last(r.verifies)).toMatchObject({ state: "failed", reason: PROBE_TIMEOUT });
   });
+
+  it(`K1511-BRG-087 操作の揺れ（答えを送り切れず同じ確かめがまた来る・PM の決め P41）：答えの口が 503 を回し切る（8 回・unreachable）→ その後の取りの答えにも同じ id の確かめ → AI を動かし直さず（答えの口は 8 回のまま）、次の取りまで 0 でなく間を置く（300ms・600ms と FINISH_RETRY_MS の順に延ばす）・verify は failed のまま`, async () => {
+    const p = { id: PID(17), challenge: CH };
+    const after8 = (h: Hit[]) => {
+      const rs = h.map((x, i) => (isResult(x, 17) ? i : -1)).filter((i) => i >= 0);
+      return rs.length >= 8 ? rs[7]! : -1;
+    };
+    const r = await run(
+      { takeProbes: [p, p, p, p, p, p, p], result: { status: 503, state: "x" } },
+      {
+        maxMs: 75_000,
+        until: (h) => {
+          const i = after8(h);
+          return i >= 0 && h.slice(i + 1).filter(isTake).length >= 3;
+        },
+      },
+    );
+    const i = after8(r.hits);
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(r.hits.filter((h) => isResult(h))).toHaveLength(8);
+    expect(r.hits.filter((h) => isResult(h)).every((h) => h.key === `probe-${PID(17)}`)).toBe(true);
+    const takes = r.hits.slice(i + 1).filter(isTake);
+    expect(takes.length).toBeGreaterThanOrEqual(3);
+    expect(takes[1]!.at - takes[0]!.at).toBeGreaterThanOrEqual(250);
+    expect(takes[2]!.at - takes[1]!.at).toBeGreaterThanOrEqual(550);
+    expect(last(r.verifies)).toMatchObject({ state: "failed", reason: "Kaname に確かめの結果を届けられませんでした" });
+  }, 90_000);
 });
 
 describe("K-1511 確かめの中身（runProbe を直に呼ぶ）", () => {
