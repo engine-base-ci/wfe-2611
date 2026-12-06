@@ -726,3 +726,19 @@ for (const w of [320, 375, 768, 1024, 1440]) {
     expect(await overflowX(page)).toBe(0);
   });
 }
+
+test("K1515-UI-025 手順 S2 の失敗：戻り先が答えない間も「つなぎました」の画面と「Claude に戻る」が残り、押すと同じ字へもう 1 度移る", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  m.holdClaude = gate();
+  await openReady(page);
+  await allowBtn(page).click();
+  await expect(box(page).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
+  await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
+  await box(page).getByRole("button", { name: "Claude に戻る", exact: true }).click();
+  await expect.poll(() => m.claude).toEqual([ALLOW_TO, ALLOW_TO]);
+  m.holdClaude.release();
+  await page.waitForURL(ALLOW_TO);
+  expect(m.decides).toHaveLength(1);
+});
