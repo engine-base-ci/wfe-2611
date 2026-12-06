@@ -165,6 +165,30 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
       .rows[0]!.d;
     expect(due).toBe(nextDay(3));
   });
+
+  it("K1526-API-047 開始日だけ直す下書きは読んだ開始日を expected_start_on に入れ（expected_due_on は無い）、下書きの後に開始日が変わっていれば押すと 409 E-DUE-008", async () => {
+    await ready();
+    const w = await world(fx(), "K1526-047");
+    const t = await mkTicket(fx(), w, { title: "開始日を直すチケット" });
+    await setDue(t.id, nextDay(10));
+    await fx().admin.query("update tickets set start_on = $2 where id = $1", [t.id, nextDay(2)]);
+    const d = await run(tool("update_ticket"), w.boss, { ticket_id: t.id, start_on: nextDay(4) });
+    expect(draftOf(d)["changes"]).toEqual([{ field: "start_on", before: nextDay(2), after: nextDay(4) }]);
+    // 開始日を送った時だけ、読んだ開始日を expected_start_on に入れる（期限は送っていないので expected_due_on は無い）
+    expect(draftOf(d)["input"]).toEqual({ ticket_id: t.id, start_on: nextDay(4), expected_start_on: nextDay(2) });
+    await fx().admin.query("update tickets set start_on = $2 where id = $1", [t.id, nextDay(3)]);
+    const r = await run(tool("update_ticket"), w.boss, {
+      ...(draftOf(d)["input"] as Json),
+      direct: true,
+      draft_token: tokenOf(d),
+    });
+    expect(r.isError).toBe(true);
+    expect(errOf(r)).toMatchObject({ status: 409, code: "E-DUE-008" });
+    const start = (
+      await fx().admin.query<{ s: string }>("select start_on::text as s from tickets where id = $1", [t.id])
+    ).rows[0]!.s;
+    expect(start).toBe(nextDay(3));
+  });
 });
 
 const DOC = (text: string): Json => ({

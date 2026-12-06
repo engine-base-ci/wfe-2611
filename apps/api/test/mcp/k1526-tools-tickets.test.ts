@@ -220,6 +220,14 @@ describe("K-1526 get_ticket", () => {
     const g = tool("get_ticket");
     expect(g.inputSchema.required).toEqual(["ticket_id"]);
     expect(g.inputSchema.additionalProperties).toBe(false);
+    // 識別子の欄（_id で終わる欄）は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+    const ids = tools().flatMap((t) =>
+      Object.entries(t.inputSchema.properties)
+        .filter(([k]) => k.endsWith("_id"))
+        .map(([k, v]) => ({ tool: t.name, key: k, uuid: /uuid/i.test(v.description ?? "") })),
+    );
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.filter((x) => !x.uuid)).toEqual([]);
     const direct = await fx().req("GET", "/tickets/EG-119", { headers: w.boss.auth });
     const api = (await direct.json()) as Json;
     expect(direct.status).toBeGreaterThanOrEqual(400);
