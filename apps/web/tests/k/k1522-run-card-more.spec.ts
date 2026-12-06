@@ -412,6 +412,7 @@ test("K1522-UI-036 幅 375・768・1440 と明るい・暗い：どの状態も�
         await h.sendToolResult(s);
         await expect(buttons(h).first()).toBeVisible();
         expect(await cardOverflowX(h.frame), `${width} ${theme}`).toBe(0);
+        expect(await h.card.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} ${theme} カードの根`).toBe(0);
         expect(await h.card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
         expect(await buttons(h).count()).toBeLessThanOrEqual(2);
         expect(await h.card.locator("dt").count()).toBeLessThanOrEqual(5);
