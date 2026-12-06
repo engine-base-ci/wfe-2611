@@ -415,6 +415,7 @@ test.describe("K-1520 1 本のカード", () => {
       const h = await open(page, got(detail()), { run_get: [run()] }, { width });
       await expect(askBtn(h)).toBeEnabled();
       expect(await cardOverflowX(h.frame), `幅 ${width}`).toBeLessThanOrEqual(0);
+      expect(await h.card.evaluate((e) => e.scrollWidth - e.clientWidth), `幅 ${width} カードの根`).toBeLessThanOrEqual(0);
       if (width === 375) {
         const a = await askBtn(h).boundingBox();
         const o = await openBtn(h).boundingBox();
