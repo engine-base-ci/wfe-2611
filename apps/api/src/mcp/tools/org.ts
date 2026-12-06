@@ -71,9 +71,10 @@ const lookupName = async (api: CallApi, op: string, id: unknown): Promise<Named>
 const DRAFT_TEXT =
   "下書きを作りました。確かめのカードで宛て・役割・グループを確かめて「送る」を押してください（まだ送っていません）";
 
-/** 送った答えの本文の頭（N 人に送った・送れなかった宛て） */
+/** 送った答えの本文の頭（N 人に送った・送れなかった宛て。口の体は { data: { invitations } }） */
 const sentHead = (body: unknown): string => {
-  const list = ((body as In | null)?.["invitations"] ?? []) as In[];
+  const data = (body as In | null)?.["data"] as In | null | undefined;
+  const list = (data?.["invitations"] ?? []) as In[];
   const failed = list.filter((x) => x["mail"] === "failed").length;
   const head = `${list.length} 人に招待を送りました`;
   return failed > 0 ? `${head}。送れなかった宛て：${failed} 人（resend_invitation で送り直せます）` : head;
