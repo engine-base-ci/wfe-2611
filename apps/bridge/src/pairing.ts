@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { version as VERSION } from "../package.json";
+import { BRIDGE_UA } from "./ua";
 
-/** Kaname に名乗る印（端末が変わったかの判定に使う・D-128.120）。版が上がっても「Bridge／OS」は変わらない */
-export const BRIDGE_UA = `Kaname-Bridge/${VERSION} (${process.platform === "darwin" ? "Macintosh; Mac OS X" : process.platform === "win32" ? "Windows NT 10.0" : process.platform})`;
+/** Kaname に名乗る印（端末が変わったかの判定に使う・D-128.120）。組むのは ua.ts の 1 か所（K-1511）。前からの読み手のためにここからも出す */
+export { BRIDGE_UA };
 /** PC の印の形（Kaname が返す "kpc_…"） */
 export const DEVICE_TOKEN_RE = /^kpc_[A-Za-z0-9_-]{43}$/;
 
