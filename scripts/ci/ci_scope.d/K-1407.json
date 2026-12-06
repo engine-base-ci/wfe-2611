@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1407-fold-for-search.test.ts": "サーバーの app.search_norm の最後の定義を packages/db/migrations の *.sql から読み、foldForSearch と同じ規則かを字で確かめる・K-1407"
+ }
+}
