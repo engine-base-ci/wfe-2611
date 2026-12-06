@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1402-shell-view.test.ts": "ワークスペースの切り替えの成功の道で外枠の表示の値を消すかを features/F10/account/me-menu.tsx と features/F10/account/use-leave.ts の字で確かめる・K-1402"
+ }
+}
