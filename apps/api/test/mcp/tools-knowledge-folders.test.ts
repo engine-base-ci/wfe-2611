@@ -50,12 +50,12 @@ describe("K-1534 ナレッジのフォルダ・共有・上げる頼みの道具
   it("K1534-API-052 update_knowledge_folder：folder_id は道の id・name・parent_folder_id・position は渡した欄だけ体に入れて updateKnowledgeFolder を 1 回。名前が変わる", async () => {
     const w = await makeWorld(h, "K1534 フォルダを直す");
     const f = await h.folder({ scope: w.g1, owner: w.mgr1, name: "手順" });
-    const { res, calls } = await runTool(h, w.mgr1, "update_knowledge_folder", {
+    const { res, calls, reply } = await runTool(h, w.mgr1, "update_knowledge_folder", {
       folder_id: f,
       name: "営業の手順",
     });
     expect(calls).toEqual([{ op: "updateKnowledgeFolder", req: { params: { id: f }, body: { name: "営業の手順" } } }]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect(await folderRow(f)).toMatchObject({ name: "営業の手順" });
   });
 
@@ -70,9 +70,9 @@ describe("K-1534 ナレッジのフォルダ・共有・上げる頼みの道具
   it("K1534-API-054 delete_knowledge_folder：folder_id を道の id にして deleteKnowledgeFolder を 1 回（体なし）。空のフォルダに消した印（deleted_at）が付く", async () => {
     const w = await makeWorld(h, "K1534 フォルダを消す");
     const f = await h.folder({ scope: w.g1, owner: w.mgr1, name: "空" });
-    const { res, calls } = await runTool(h, w.mgr1, "delete_knowledge_folder", { folder_id: f });
+    const { res, calls, reply } = await runTool(h, w.mgr1, "delete_knowledge_folder", { folder_id: f });
     expect(calls).toEqual([{ op: "deleteKnowledgeFolder", req: { params: { id: f } } }]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect((await folderRow(f))!["deleted_at"]).not.toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe("K-1534 ナレッジのフォルダ・共有・上げる頼みの道具
   it("K1534-API-056 set_knowledge_shares：page_id・group_ids・message を体にそのまま入れて setKnowledgeShares を 1 回。共有の頼みの行が 1 つできる（kind share・state pending・元は営業・先は受託開発・頼んだ人は呼んだ人）", async () => {
     const w = await makeWorld(h, "K1534 共有する");
     const p = await h.page({ scope: w.g1, owner: w.mgr1 });
-    const { res, calls } = await runTool(h, w.mgr1, "set_knowledge_shares", {
+    const { res, calls, reply } = await runTool(h, w.mgr1, "set_knowledge_shares", {
       page_id: p,
       group_ids: [w.g2],
       message: "使ってください",
@@ -97,7 +97,7 @@ describe("K-1534 ナレッジのフォルダ・共有・上げる頼みの道具
     expect(calls).toEqual([
       { op: "setKnowledgeShares", req: { body: { page_id: p, group_ids: [w.g2], message: "使ってください" } } },
     ]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     const rows = await requestRows(h, w);
     expect(rows.length).toBe(1);
     expect(rows[0]).toMatchObject({
