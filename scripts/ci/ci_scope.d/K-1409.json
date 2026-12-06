@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1409-ops-view.test.ts": "試験ごとに作り物の置き場（window.localStorage）を入れ替えてから lib/shell-view・lib/ops-shell-api・lib/api/client を動的 import で読む（ファイルは読まない）・K-1409"
+ }
+}
