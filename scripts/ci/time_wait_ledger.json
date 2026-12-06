@@ -1,0 +1,139 @@
+{
+  "files": {
+    "apps/web/tests/_lib/api.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "口が落ちるのを 200 ミリ秒ずつ眠って見る輪。expect.poll で口の状態を待つ形に直す"
+    },
+    "apps/web/tests/_lib/fake-bridge.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "作り物の Bridge の動きの終わりを 250 ミリ秒の時間で待つ。届いた知らせか expect.poll で待つ形に直す"
+    },
+    "apps/web/tests/_lib/mailbox.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "届いたメールを 100 ミリ秒ずつ眠って読み直す輪。expect.poll でメールの数を待つ形に直す"
+    },
+    "apps/web/tests/features/F3/connect-pc.spec.ts": {
+      "count": 1,
+      "kind": "作り物の遅れ",
+      "why": "作り物の口の答えを 150 ミリ秒眠って遅らせ、2 回押しを見る。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/features/F5/delegate.spec.ts": {
+      "count": 1,
+      "kind": "作り物の遅れ",
+      "why": "作り物の口の答えを 200 ミリ秒眠って遅らせ、2 回押しを見る。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/k/k1356-hydration-gate.spec.ts": {
+      "count": 1,
+      "kind": "道具",
+      "why": "頁の中で 0 ミリ秒後に読み直す道具（門の手当ての前を作る）。待ちではないが字が同じなので台帳に載せる"
+    },
+    "apps/web/tests/k/k1385-arrive.spec.ts": {
+      "count": 1,
+      "kind": "作り物の遅れ",
+      "why": "作り物の外枠の答えを delayMs だけ眠って遅らせる。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/k/k1398-ops-live-search.spec.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "止めた時計のまま 300 ミリ秒の実時間で「呼ばない」を見る（settle の定義）。quietFor と次の expect に直す"
+    },
+    "apps/web/tests/k/k1399-audit-live-search.spec.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "止めた時計のまま 300 ミリ秒の実時間で「呼ばない」を見る（settle の定義）。quietFor と次の expect に直す"
+    },
+    "apps/web/tests/k/k1400-list-live-query.spec.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "止めた時計のまま SETTLE_MS の実時間で「呼ばない」を見る（settle の定義）。quietFor と次の expect に直す"
+    },
+    "apps/web/tests/k/k221-login-frame.spec.ts": {
+      "count": 1,
+      "kind": "作り物の遅れ",
+      "why": "作り物の口の答えを delayMs だけ眠って遅らせる。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/k/k260-create-settle.spec.ts": {
+      "count": 1,
+      "kind": "作り物の遅れ",
+      "why": "作り物の口の答えを later(ms) で眠って遅らせる。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/k/k317-login-passkey.spec.ts": {
+      "count": 1,
+      "kind": "作り物の遅れ",
+      "why": "作り物のパスキーの取り消しを 1500 ミリ秒後に返す。gate か頁の中の合図で返す形に直す"
+    },
+    "apps/web/tests/k/k320-password-reset.spec.ts": {
+      "count": 1,
+      "kind": "作り物の遅れ",
+      "why": "作り物の口の答えを delayMs だけ眠って遅らせる。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/k/k471-search-panel.spec.ts": {
+      "count": 3,
+      "kind": "待ち",
+      "why": "300 ミリ秒の実時間で「呼ばない」を見る待ちが 3 か所。quietFor と次の expect に直す"
+    },
+    "apps/web/tests/k/kit.ts": {
+      "count": 1,
+      "kind": "道具",
+      "why": "来ないこと（呼ばない・増えない）を見る時だけの実時間の待ち quietFor（1〜1000 ミリ秒・次の文は expect）"
+    },
+    "apps/web/tests/k/stage2-match.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "描き直しの終わりを 3000 ミリ秒の上限と競らせて待つ。描き直しの印か expect.poll で待つ形に直す"
+    },
+    "apps/web/tests/screens/bridge-loop.spec.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "Bridge の輪の一回りを 3 秒の時間で待つ。届いた知らせか画面の印（settledOn）で待つ形に直す"
+    },
+    "apps/web/tests/screens/chat-frame.spec.ts": {
+      "count": 5,
+      "kind": "待ち",
+      "why": "会話の枠の描き替えを 300〜500 ミリ秒の時間で待つ所が 5 か所。画面の印（settledOn）か expect で待つ形に直す"
+    },
+    "apps/web/tests/screens/clone-chat.spec.ts": {
+      "count": 8,
+      "kind": "待ち",
+      "why": "会話の返事を 0.5〜3 秒の時間で待つ所が 6 か所と、作り物の音声の答えを眠って遅らせる所が 2 か所。settledOn・gate に直す"
+    },
+    "apps/web/tests/screens/clone-progress.spec.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "進みの読み直しを 8 秒の時間で待つ。読み直しの口の答えか画面の印（settledOn）で待つ形に直す"
+    },
+    "apps/web/tests/screens/clone-push.spec.ts": {
+      "count": 5,
+      "kind": "待ち",
+      "why": "つながった直後の読み直しを 1.5〜8 秒の時間で待つ。読み直しの口の答えか画面の印（settledOn）で待つ形に直す"
+    },
+    "apps/web/tests/screens/onboard-tools.spec.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "道具の一覧の描き替えを 100 ミリ秒の時間で待つ。画面の印（settledOn）か expect で待つ形に直す"
+    },
+    "apps/web/tests/screens/qa-a1-chat.spec.ts": {
+      "count": 2,
+      "kind": "作り物の遅れ",
+      "why": "作り物の音声の聞き取りの答えを眠って遅らせる所が 2 か所。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/screens/qa-a2-chat-errors.spec.ts": {
+      "count": 3,
+      "kind": "待ち",
+      "why": "送る処理と秒数の進みを 1.5〜8 秒の時間で待つ所が 3 か所。画面の印か、来ないことなら quietFor に直す"
+    },
+    "apps/web/tests/screens/qa-c-onboard.spec.ts": {
+      "count": 4,
+      "kind": "作り物の遅れ",
+      "why": "作り物の音声の聞き取りの答えを眠って遅らせる所が 4 か所。kit.ts の gate で止めて放す形に直す"
+    },
+    "apps/web/tests/screens/wizard-next.spec.ts": {
+      "count": 1,
+      "kind": "待ち",
+      "why": "眠って読み直す輪（1 秒ずつ）。expect.poll で画面の状態を待つ形に直す"
+    }
+  }
+}
