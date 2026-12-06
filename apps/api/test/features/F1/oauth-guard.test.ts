@@ -173,6 +173,30 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
       await swap("oauth_grants_k1514_off", "oauth_grants");
     }
     expect(await w.check(live)).not.toBeNull();
+    // S9 の閉じる場合：閉じる人（所属が left）のまま安全の記録の表を使えなくして引く → 投げる・閉じも記録も last_used_at も残らない（1 つの文で戻る）
+    const gone = await w.secondWorkspace(u, "会社 left k1514-028");
+    const cg = await w.connect(u, token, { workspace: gone.tenantId });
+    await h.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [gone.memberId]);
+    await h.admin.query("alter table security_events rename to security_events_k1514_off");
+    try {
+      await expect(w.check(cg.access)).rejects.toThrow();
+    } finally {
+      await h.admin.query("alter table security_events_k1514_off rename to security_events");
+    }
+    expect(
+      await w.one("select revoked_at is not null as closed, last_used_at from kaname_auth.oauth_grants where member_id = $1", [gone.memberId]),
+    ).toEqual({ closed: false, last_used_at: null });
+    expect(
+      await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [gone.tenantId]),
+    ).toBe(0);
+    // 戻してから引く → null・member_left・記録 1（次に引く時にまた見る）
+    expect(await w.check(cg.access)).toBeNull();
+    expect(await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [gone.memberId])).toEqual({
+      r: "member_left",
+    });
+    expect(
+      await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [gone.tenantId]),
+    ).toBe(1);
   });
 
   it("K1514-API-029 通しの間のログに鍵・コード・verifier・state の字が出ない", async () => {
