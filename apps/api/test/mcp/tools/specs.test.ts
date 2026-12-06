@@ -2,38 +2,34 @@
 // テストの名前の頭の行 ID（K1530-API-…）は 11_tickets/K-1530.md の表の行に 1 対 1 で結ぶ。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 土台は確認項目の口の試験の土台（apps/api/test/features/F4/test-spec.harness.ts の setupSpecs・K-434・K-435）をそのまま使う：
-//   会社・人（書く人・読むだけの人・見えない人）・チケット・確認項目の行を DB に直に入れ、口の振る舞いは hooks の test-specs-create・test-specs-edit。
-//   直に口を呼ぶ比べ（K1530-API-005）だけ土台の call（偽のログイン Bearer fake:…）を使う。
+// 会社・人・チケット・確認項目の行は確認項目の口の試験の土台（apps/api/test/features/F4/test-spec.harness.ts の setupSpecs・K-434・K-435）で DB に直に入れる：
+//   会社・人（書く人・読むだけの人・見えない人）・チケット・確認項目の行。直に口を呼ぶ比べ（K1530-API-005）だけ土台の call（偽のログイン Bearer fake:…）を使う。
 //   道具は口（API）を中で呼ぶだけで判定を別に持たない（mcp-tools.md の前提）ので、断り・状態・行の変わりは口の答えと同じ。
 //
-// /mcp の口の形（K-1516 の md「前提と制約」「実施事項」・c/v1.0.5-wr7 の名前どおり）:
-//   MCP の口は K-1516 の registerMcp を、確認項目の口の振る舞い（hooks の test-specs-create・test-specs-edit）を持つアプリに結ぶ。
-//   中の呼び出しは withMcpCall が確かめた人で本物の入口（op.ts）を通す。鍵の確かめ（K-1514）とプランの可否（K-1517）は港の形の偽（mcp-core.test.ts と同じ差し方）。
+// /mcp の口は K-1516 の試験の土台 apps/api/test/mcp/mcp.harness.ts の mcpWorld 1 つ（PM14 の決め P1）：
+//   mcpWorld(h.f, 会社 A, 人, { tools: 道具の並び, hooks: 確認項目の口の振る舞い, limits }) → { post（鍵は tokenOf(人)）・raw（鍵なし） }
+//   本物の口の振る舞い（hooks の test-specs-create・test-specs-edit）を差す hooks は mcpWorld にまだ無い → 紙 .ticket-flow/out/v1.0.5/fix/harness-needs.md（K-1516 の直し手が足す）
+//   中の呼び出しは withMcpCall が確かめた人で本物の入口（op.ts）を通す。鍵の確かめ（K-1514）とプランの可否（K-1517）は mcpWorld の偽（どのまとまりも開いている）。
 //   501 の判定は本物の implementedBy(hooks, repo)（点検・成果物 4 は hooks に無い＝一覧に出ず、呼ぶと -32602）
 //   tools/call の答え（toResult）：2xx は isError false・structuredContent ＝口の体／2xx でない は isError true・structuredContent { status, code }
-//   入力の形の誤り（inputSchema の確かめ）は isError true・structuredContent なし・本文「入力を直してください：…」・口は呼ばない
+//   入力の形の誤り（inputSchema の確かめ・checkInput）は isError true・本文「入力を直してください：…」・口は呼ばない。識別子の前後の空白は checkInput が外す（P5）
 //   道具の定義は apps/api/src/mcp/tools/specs.ts の export const tools（K-1516 の型 McpTool の並び）。この試験が読む欄は
 //   name・operationIds・readOnly・destructive・group・card
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createRepository } from "@kaname/db/repository";
-import { createApp } from "../../../src/app.js";
 import type { Hook } from "../../../src/contract/deps.js";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { setupSpecs, type Person, type World } from "../../features/F4/test-spec.harness.js";
+import { mcpWorld, tokenOf, type Any, type World as McpWorld } from "../mcp.harness.js";
 
 const h = setupSpecs(["test-specs-create", "test-specs-edit"]);
 
-type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HERE = dirname(fileURLToPath(import.meta.url));
-/** MCP の土台と道具の置き場。準備で読まない（実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023） */
+/** 道具の置き場。準備で読まない（実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023） */
 const SRC = join(HERE, "..", "..", "..", "src", "mcp");
 const HOOKS = join(HERE, "..", "..", "..", "src", "hooks");
-const WEB = "https://app.kaname.test";
-const PRM = "https://api.kaname.test/.well-known/oauth-protected-resource/mcp";
 /** この試験の MCP のアプリの 1 分あたりの上限（口の名前 → 数）。既定は試験が混ざらない大きさ */
 const LIMITS: Record<string, number> = {
   listTestSpecs: 100_000,
@@ -42,50 +38,22 @@ const LIMITS: Record<string, number> = {
   deleteTestSpec: 100_000,
 };
 
-let mcpApp: Any = null;
+let mcp: McpWorld | null = null;
 let wiring: Promise<void> | null = null;
-/** 確認項目の口の振る舞いと MCP の口を結んだアプリを 1 回だけ作る（最初の要求の前に呼ぶ） */
+/** 確認項目の口の振る舞いと MCP の口を結んだアプリ（mcpWorld）を 1 回だけ作る（最初の要求の前に呼ぶ） */
 const ready = (): Promise<void> =>
   (wiring ??= (async () => {
-    const route = (await import(join(SRC, "route.ts"))) as Any;
-    const gate = (await import(join(SRC, "gate.ts"))) as Any;
     const mine = (await import(join(SRC, "tools", "specs.ts"))) as Any;
     const hooks: Record<string, Hook> = {};
     for (const file of ["test-specs-create", "test-specs-edit"]) {
       const m = (await import(join(HOOKS, `${file}.ts`))) as { register: HookModule };
       Object.assign(hooks, m.register.make({ appPool: h.f.pool } as unknown as HookDeps));
     }
-    const repo = await createRepository(h.f.pool);
-    // 画面のログイン（偽）は使わない。中の呼び出しは withMcpCall が確かめた人を返す
-    const app = createApp({ version: "test", repo, resolve: route.withMcpCall(async () => null), contract: { hooks, limits: LIMITS } });
-    route.registerMcp(app, {
-      tools: gate.buildRegistry([mine.tools]),
-      implemented: gate.implementedBy(hooks, repo),
-      planAllows: async () => true,
-      audit: gate.recordAudit(h.f.pool),
-      // K-1514 の createOAuthTokenCheck と同じ形：頭を受けて人か null。鍵は「k1530.<会社>.<人>」
-      verifyToken: async (head: Headers) => {
-        const m = /^Bearer k1530\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(head.get("authorization") ?? "");
-        if (!m) return null;
-        return {
-          resolved: {
-            ctx: { tenantId: m[1]!, userId: m[2]!, role: "member", stepUpAt: null },
-            sessionId: "",
-            authUserId: "",
-            termsPending: false,
-            mfaPending: false,
-          },
-          clientId: "https://claude.ai/oauth/claude-code-client-metadata",
-          clientName: "Claude",
-        };
-      },
-      loadCard: async () => null,
-      webBaseUrl: WEB,
-      resourceMetadataUrl: PRM,
-      allowedOrigins: ["https://claude.ai", WEB],
-      version: "test",
-    });
-    mcpApp = app;
+    mcp = await mcpWorld(h.f, w.tenantId, [w.writer, w.viewer, w.stranger, wb.writer], {
+      tools: () => [...mine.tools],
+      hooks,
+      limits: LIMITS,
+    } as Any);
   })());
 
 /** 出す道具（口が在る 4 つ） */
@@ -146,16 +114,14 @@ let seq = 0;
 /** /mcp に 1 通送る（鍵は人ごと・null は鍵なし）。HTTP の状態と JSON-RPC の答えを返す */
 async function rpc(who: Person | null, method: string, params: unknown): Promise<{ status: number; msg: RpcMsg | null }> {
   await ready();
-  const id = ++seq;
-  const r = (await mcpApp.request("http://localhost/mcp", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-      ...(who ? { authorization: `Bearer k1530.${who.tenantId}.${who.id}` } : {}),
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
-  })) as Response;
+  const body = { jsonrpc: "2.0", id: ++seq, method, params };
+  const r = who
+    ? await mcp!.post(body, { authorization: `Bearer ${tokenOf(who)}` })
+    : await mcp!.raw({
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify(body),
+      });
   if (r.status !== 200) return { status: r.status, msg: null };
   return { status: r.status, msg: (await r.json()) as RpcMsg };
 }
@@ -209,6 +175,14 @@ describe("K-1530 道具の定義と見せ方", () => {
     for (const [name, want] of Object.entries(TABLE)) {
       const { op, ...rest } = want;
       expect(got[name], name).toEqual({ ops: [op], ...rest, card: null });
+    }
+    // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）・9 つ全部
+    const IDS = ["ticket_id", "test_spec_id", "artifact_id", "artifact_version_id"];
+    for (const t of mod.tools) {
+      const props = ((t["inputSchema"] as { properties?: Record<string, { description?: string }> } | undefined)?.properties ?? {});
+      const ids = Object.keys(props).filter((k) => IDS.includes(k));
+      expect(ids.length, `${String(t["name"])} の識別子`).toBe(1);
+      for (const k of ids) expect(props[k]!.description ?? "", `${String(t["name"])}.${k}`).toMatch(/uuid/i);
     }
   });
 
@@ -496,6 +470,24 @@ describe("K-1530 delete_test_spec（確認項目を消す・戻せない）", ()
       if (code) expect(o.sc["code"]).toBe(code);
     }
     for (const x of [know, s, d]) expect((await h.row(x.id))!.deleted_at, x.title).toBeNull();
+  });
+});
+
+describe("K-1530 識別子の表記ゆらぎ（CR-07・PM14 の決め P5）", () => {
+  it("K1530-API-020 大文字・前後の空白の ticket_id／test_spec_id：空白は checkInput が外し大文字を小文字にそろえて（P5・P13）、そろえた時と同じ答え・足すと行は 1 つだけ増える", async () => {
+    const t = await h.ticket(w);
+    const s = await h.seed(t.id, { title: "揺れの行" });
+    const loose = (id: string) => `  ${id.toUpperCase()} `;
+    const plain = await tool(w.writer, "list_test_specs", { ticket_id: t.id });
+    const shaky = await tool(w.writer, "list_test_specs", { ticket_id: loose(t.id) });
+    expect(failed(shaky), JSON.stringify(shaky.sc)).toBe(false);
+    expect(shaky.sc["data"]).toEqual(plain.sc["data"]);
+    const add = await tool(w.writer, "create_test_spec", { ticket_id: loose(t.id), title: "揺れから足す" });
+    expect(failed(add), JSON.stringify(add.sc)).toBe(false);
+    expect((await h.rows(t.id)).map((r) => r.title)).toEqual(["揺れの行", "揺れから足す"]);
+    const up = await tool(w.writer, "update_test_spec", { test_spec_id: loose(s.id), version: s.version, checked: true });
+    expect(failed(up), JSON.stringify(up.sc)).toBe(false);
+    expect(dataOf(up)).toMatchObject({ id: s.id, checked: true, version: s.version + 1 });
   });
 });
 

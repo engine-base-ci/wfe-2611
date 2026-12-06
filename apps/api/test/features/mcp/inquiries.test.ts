@@ -2,18 +2,23 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //   道具は今の口（K-949〜K-952 の listMyInquiries・getMyInquiry・createInquiry・uploadInquiryAttachment・postInquiryMessage・
 //   resolveMyInquiry と、上げ終わりの受け口 /api/uploads/inquiry/:token/done）を中で呼ぶだけ。判定を別に持たない（mcp-tools.md の前提・D-191.5）。
-//   つなぎ・tools/list・tools/call・プランのまとまりの開け閉め・「本人（Claude から）」の記録の見分けは K-1516 の土台（mcp.harness.ts・carry）。
+//   つなぎ・tools/list・tools/call・プランのまとまりの開け閉め・記録 mcp.tool_call は K-1516 の土台 apps/api/test/mcp/mcp.harness.ts の
+//   mcpWorld（PM の決め P1：道具の葉の土台は 1 つ）。会社ごとに 1 つ作り、口の振る舞いは K-949 の土台の本物の hooks と上限の表を差す。
+//   mcpWorld に足す物（hooks・roles・mounts と ToolContext の send）は .ticket-flow/out/v1.0.5/fix/harness-needs.md（K-1516 が足す）。
 //   問い合わせの会社・人・添付・運営の返事の置き方は K-949 の土台（inquiry.harness.ts）
+//   src の mcp のモジュールは試験の中で動的 import で読む（準備で読まない：まだ無いファイルで準備ごと落とさない・answer=8f745003d023）。
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { startInquiries, MY_INQUIRY, MY_MESSAGE, type Inquiries, type World } from "../F12/inquiry.harness.js";
-import { mcpOn, type McpClient, type McpOn, type McpReply } from "./mcp.harness.js";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { startInquiries, API_BASE, MY_INQUIRY, MY_MESSAGE, type Inquiries, type World } from "../F12/inquiry.harness.js";
+import { mcpWorld, resultOf, textOf, WEB, type Json, type World as Mcp } from "../../mcp/mcp.harness.js";
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "mcp");
 
 let t: Inquiries;
-let m: McpOn;
 let w: World;
 let far: World;
-let me: McpClient;
 
 beforeAll(async () => {
   t = await startInquiries("k1537", ["inquiry-create", "inquiry-read", "inquiry-reply", "inquiry-upload"]);
@@ -21,13 +26,60 @@ beforeAll(async () => {
   far = await t.world("遠くの会社");
   // 土台の hooks は最初の要求で 1 回だけ読まれる（inquiry.harness.ts）。MCP の中の呼び出しより先に 1 回読ませる
   await t.call(w.asker, "GET", "/inquiries");
-  // 上げ先（ローカルの受け口 /api/uploads/local）と上げ終わり（/api/uploads/inquiry/:token/done）を、道具の中の呼び出しが届く所に差す
-  m = await mcpOn(t.f, { mounts: { "/api/uploads": await t.upload() } });
-  me = await m.connect(w.asker);
 });
 afterAll(async () => {
   await t.close();
 });
+
+interface McpReply {
+  isError: boolean;
+  structured: Json | undefined;
+  text: string;
+}
+interface ToolInfo {
+  name: string;
+  title?: string;
+  description?: string;
+  annotations?: Json;
+  _meta?: Json;
+  inputSchema?: Json;
+}
+interface Client {
+  call: (name: string, args: Json) => Promise<McpReply>;
+  list: () => Promise<ToolInfo[]>;
+}
+
+const worlds = new Map<string, Mcp>();
+/** その会社の MCP の口（mcpWorld）。道具は作る物 tools/inquiries.ts・口は K-949 の本物の hooks と上限の表 t.f.limits・
+ *  先方の権限の人は役 client・道具の送り（ToolContext の send）は口の住所 API_BASE の下の /api/uploads を K-950 の受け口へ */
+const on = async (v: World): Promise<Mcp> => {
+  const had = worlds.get(v.tenantId);
+  if (had) return had;
+  const inq = (await import(join(SRC, "tools", "inquiries.ts"))) as { tools: readonly unknown[] };
+  const x = await mcpWorld(t.f, v.tenantId, [v.asker, v.admin, v.guest], {
+    tools: () => [...inq.tools],
+    hooks: t.f.hooks,
+    limits: t.f.limits,
+    roles: { [v.guest.id]: "client" },
+    mounts: { [`${API_BASE}/api/uploads`]: await t.upload() },
+  });
+  worlds.set(v.tenantId, x);
+  return x;
+};
+/** その人の鍵で道具を呼ぶ口 */
+const client = async (v: World, who: "asker" | "admin" | "guest" = "asker"): Promise<Client> => {
+  const x = await on(v);
+  return {
+    call: async (name, args) => {
+      const j = await x.call(name, args, v[who]);
+      const r = resultOf(j);
+      return { isError: r["isError"] === true, structured: r["structuredContent"] as Json | undefined, text: textOf(j) };
+    },
+    list: async () => (resultOf(await x.rpc("tools/list", {}, v[who]))["tools"] as ToolInfo[]) ?? [],
+  };
+};
+/** その会社の記録 mcp.tool_call のうち道具 name の行（古い順） */
+const toolCalls = async (v: World, name: string) => (await (await on(v)).audits()).filter((a) => a["target_id"] === name);
 
 const NAMES = ["list_my_inquiries", "get_my_inquiry", "create_inquiry", "post_inquiry_message", "resolve_my_inquiry"];
 const MB = 1024 * 1024;
@@ -50,13 +102,14 @@ const png = (name = "画面の写し.png", size = 2048) => ({
 type Row = Record<string, unknown>;
 const data = (r: McpReply): Row => ((r.structured ?? {}) as Row)["data"] as Row;
 const list = (r: McpReply): Row[] => ((r.structured ?? {}) as Row)["data"] as Row[];
+const nextOf = (r: McpReply): unknown => (((r.structured ?? {}) as Row)["meta"] as Row | undefined)?.["next_cursor"];
 const failed = (r: McpReply, status: number, code?: string) => {
   expect(r.isError).toBe(true);
   expect((r.structured ?? {})["status"]).toBe(status);
   if (code) expect((r.structured ?? {})["code"]).toBe(code);
 };
-const create = (args: Row = {}, c: McpClient = me) =>
-  c.call("create_inquiry", {
+const create = async (args: Row = {}, c?: Client) =>
+  (c ?? (await client(w))).call("create_inquiry", {
     topic: "trouble",
     title: "PC をつけているのに実行待ちのまま",
     body: "朝から実行待ちのままです",
@@ -71,14 +124,17 @@ const msgs = (id: string) =>
   );
 const stateOf = async (id: string) =>
   (await t.row<{ s: string }>("select state as s from inquiries where id = $1", [id]))?.s;
-const auditOf = (id: string, action: string) =>
-  t.row<{ id: string; actor: string }>(
-    "select id::text as id, actor_member_id::text as actor from audit_events where target_id = $1 and action = $2 order by created_at desc limit 1",
-    [id, action],
-  );
+/** 記録 mcp.tool_call の 1 行が「本人（Claude から）」で、口 op を状態 status で呼んだ形か（PM の決め P4・K-1516 の payload） */
+const byClaude = (a: Json | undefined, who: { id: string }, op: string, status: number) => {
+  expect(a?.["actor_member_id"]).toBe(who.id);
+  const p = (a?.["payload"] ?? {}) as Row;
+  expect(p["via"]).toBe("claude");
+  expect(p["operations"]).toContainEqual({ operation_id: op, status });
+};
 
 describe("K-1537 道具の一覧", () => {
-  it("K1537-API-001 tools/list に 5 つが名前・題つきで出る。読むだけ 2 つ・外に届く 2 つ・済みは戻せる。カードは持たない", async () => {
+  it("K1537-API-001 tools/list に 5 つが名前・題つきで出る。読むだけ 2 つ・外に届く 2 つ・済みは戻せる。カードは持たない。inquiry_id の description に「uuid」", async () => {
+    const me = await client(w);
     const all = await me.list();
     const mine = all.filter((x) => NAMES.includes(x.name));
     expect(mine.map((x) => x.name).sort()).toEqual([...NAMES].sort());
@@ -93,13 +149,18 @@ describe("K-1537 道具の一覧", () => {
     for (const n of ["create_inquiry", "post_inquiry_message"])
       expect(hint(n)).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(hint("resolve_my_inquiry")).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    // 識別子 inquiry_id は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+    for (const n of ["get_my_inquiry", "post_inquiry_message", "resolve_my_inquiry"]) {
+      const props = ((mine.find((x) => x.name === n)!.inputSchema ?? {})["properties"] ?? {}) as Record<string, Json>;
+      expect(String(props["inquiry_id"]?.["description"] ?? ""), n).toMatch(/uuid/i);
+    }
   });
 });
 
 describe("K-1537 読む", () => {
   it("K1537-API-002 list_my_inquiries は本人の問い合わせだけを 7 欄で新しい順に返す。同じ会社の管理者の一覧には出ない", async () => {
     const v = await t.world("一覧の会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     const a = String((await t.ask(v.asker, { title: "前の問い合わせ" }))["id"]);
     const b = String((await t.ask(v.asker, { title: "後の問い合わせ" }))["id"]);
     await t.ask(v.admin, { title: "管理者の問い合わせ" });
@@ -108,27 +169,29 @@ describe("K-1537 読む", () => {
     const rows = list(r);
     expect(rows.map((x) => x["id"])).toEqual([b, a]);
     for (const x of rows) expect(Object.keys(x).sort()).toEqual(MY_INQUIRY);
-    const adm = list(await (await m.connect(v.admin)).call("list_my_inquiries", {}));
+    const adm = list(await (await client(v, "admin")).call("list_my_inquiries", {}));
     expect(adm.map((x) => x["title"])).toEqual(["管理者の問い合わせ"]);
   });
 
-  it("K1537-API-003 limit 1 で 1 件と続きの鍵・続きの鍵で残り 1 件。limit 0 と 101 は道具の失敗（422）", async () => {
+  it("K1537-API-003 limit 1 で 1 件と続きの鍵（meta.next_cursor）・続きの鍵で残り 1 件（最後は null）。limit 0 と 201 は道具の失敗（口の契約 1〜200）", async () => {
     const v = await t.world("続きの会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     await t.ask(v.asker, { title: "1 つ目" });
     await t.ask(v.asker, { title: "2 つ目" });
     const p1 = await c.call("list_my_inquiries", { limit: 1 });
     expect(list(p1)).toHaveLength(1);
-    const cursor = (p1.structured ?? {})["cursor"];
+    const cursor = nextOf(p1);
     expect(typeof cursor).toBe("string");
-    const p2 = await c.call("list_my_inquiries", { limit: 1, cursor });
+    const p2 = await c.call("list_my_inquiries", { limit: 1, cursor: cursor as string });
     expect(list(p2)).toHaveLength(1);
     expect(list(p2)[0]!["id"]).not.toBe(list(p1)[0]!["id"]);
-    expect((p2.structured ?? {})["cursor"]).toBeUndefined();
-    for (const limit of [0, 101]) expect((await c.call("list_my_inquiries", { limit })).isError).toBe(true);
+    expect(nextOf(p2)).toBeNull();
+    for (const limit of [0, 201]) expect((await c.call("list_my_inquiries", { limit })).isError).toBe(true);
+    expect((await c.call("list_my_inquiries", { limit: 200 })).isError).toBe(false);
   });
 
-  it("K1537-API-004 get_my_inquiry は 7 欄と messages と context。運営の返事は ops・社内メモは出ない。読むと返事の印が消える（Claude で読んだ＝本人が読んだ）", async () => {
+  it("K1537-API-004 get_my_inquiry は 7 欄と messages と context。運営の返事は ops・社内メモは出ない。読むと返事の印が消える（Claude で読んだ＝本人が読んだ・answer=6b28874e9a7d）。id の前後の空白は外して読む（P5）", async () => {
+    const me = await client(w);
     const id = String((await t.ask(w.asker))["id"]);
     await t.opsReply(id, "PC を再起動してください", { afterSec: -5 });
     await t.opsReply(id, "社内だけのメモ", { note: true, afterSec: -4 });
@@ -144,9 +207,14 @@ describe("K-1537 読む", () => {
     for (const x of ms) expect(Object.keys(x).sort()).toEqual(MY_MESSAGE);
     const after = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
     expect(after["has_unread_reply"]).toBe(false);
+    // 識別子の前後の空白は外してから形を確かめる（PM の決め P5・K-1516 の checkInput）
+    const spaced = await me.call("get_my_inquiry", { inquiry_id: `  ${id} ` });
+    expect(spaced.isError).toBe(false);
+    expect(data(spaced)["id"]).toBe(id);
   });
 
   it("K1537-API-005 他人の・別の会社の・無い・消した問い合わせは get が 404 E-PAGE-001 で、どれも同じ文。他人の問い合わせに読んだ印は入らない", async () => {
+    const me = await client(w);
     const others = String((await t.ask(w.admin))["id"]);
     await t.opsReply(others, "管理者への返事", { afterSec: -5 });
     const farId = String((await t.ask(far.asker))["id"]);
@@ -170,6 +238,7 @@ describe("K-1537 問い合わせる", () => {
   it("K1537-API-006 create_inquiry（添付なし）：返事を待っている・題は前後の空白を落とす。DB の行は本人の物で、記録は本人（Claude から）。運営への知らせは作らない", async () => {
     const n0 = await asked(w.tenantId);
     const notes = await t.n("select count(*) as n from notifications where tenant_id = $1", [w.tenantId]);
+    const k0 = (await toolCalls(w, "create_inquiry")).length;
     const r = await create({ title: "  使い方を知りたい  ", topic: "usage" });
     expect(r.isError).toBe(false);
     const d = data(r);
@@ -180,13 +249,15 @@ describe("K-1537 問い合わせる", () => {
       d["id"],
     ]);
     expect(row?.by).toBe(w.asker.id);
-    const a = await auditOf(String(d["id"]), "inquiry.create");
-    expect(a?.actor).toBe(w.asker.id);
-    expect(await m.fromClaude(a!.id)).toBe(true);
+    // 「Claude から」は記録 mcp.tool_call の 1 行で見る（PM の決め P4・口の証跡 inquiry.create に印は付けない）
+    const calls = await toolCalls(w, "create_inquiry");
+    expect(calls).toHaveLength(k0 + 1);
+    byClaude(calls.at(-1), w.asker, "createInquiry", 201);
     expect(await t.n("select count(*) as n from notifications where tenant_id = $1", [w.tenantId])).toBe(notes);
   });
 
   it("K1537-API-007 添付 2 つ（PNG・PDF）を base64 で渡すと、検査の済んだ添付が最初の書き込みに付いて読める", async () => {
+    const me = await client(w);
     const r = await create({
       attachments: [
         png("写し.png", 4096),
@@ -214,8 +285,8 @@ describe("K-1537 問い合わせる", () => {
     const r = await create({
       attachments: [{ name: "写し.png", content_type: "image/png", content_base64: b64("application/pdf", 2048) }],
     });
+    // 上げ終わりの受け口の答え（send の答え）も K-1516 の toResult に通す。文は toResult の「ほか」なので状態と code だけを見る
     failed(r, 415, "E-INQ-003");
-    expect(r.text).toContain("画像・PDF・zip");
     expect(await asked(w.tenantId)).toBe(n0);
   });
 
@@ -240,11 +311,13 @@ describe("K-1537 問い合わせる", () => {
     expect([await asked(w.tenantId), await files(w.asker)]).toEqual([n0, f0]);
   });
 
-  it("K1537-API-011 添付は合わせて 3MB まで・5 つまで。超えると口を呼ばずに失敗し、文に「3MB」「5 つ」が出る", async () => {
+  it("K1537-API-011 添付は合わせて 3MB まで・5 つまで。超えると口を呼ばずに失敗し、文に「3MB」と問い合わせの画面の住所・「5 つ」が出る", async () => {
     const [n0, f0] = [await asked(w.tenantId), await files(w.asker)];
     const big = await create({ attachments: [png("a.png", 2 * MB), png("b.png", MB + 1)] });
     expect(big.isError).toBe(true);
     expect(big.text).toContain("3MB");
+    // Kaname の問い合わせの画面の住所は ToolContext の openLink で作る（PM の決め P3）
+    expect(big.text).toContain(`${WEB}/inquiry`);
     const six = await create({ attachments: Array.from({ length: 6 }, (_, i) => png(`p${i}.png`, 100)) });
     expect(six.isError).toBe(true);
     expect(six.text).toContain("5 つ");
@@ -252,6 +325,7 @@ describe("K-1537 問い合わせる", () => {
   });
 
   it("K1537-API-012 入力の誤り（知らない topic・空白だけの題・題 101 字・内容 4001 字・内容なし・attachment_ids や context を直に渡す）はどれも失敗で、何も作らない", async () => {
+    const me = await client(w);
     const n0 = await asked(w.tenantId);
     const other = await t.attachment(w.admin);
     const bad: Row[] = [
@@ -276,8 +350,10 @@ describe("K-1537 問い合わせる", () => {
 });
 
 describe("K-1537 続きを書く・済みにする", () => {
-  it("K1537-API-013 post_inquiry_message は済みの問い合わせにも書け、6 欄（from me）で答え、問い合わせは開き直る。記録は本人（Claude から）", async () => {
+  it("K1537-API-013 post_inquiry_message は済みの問い合わせにも書け、6 欄（from me）で答え、問い合わせは開き直る。記録 mcp.tool_call は本人（Claude から）", async () => {
+    const me = await client(w);
     const id = String(data(await create())["id"]);
+    const k0 = (await toolCalls(w, "post_inquiry_message")).length;
     await t.setState(id, "done");
     const r = await me.call("post_inquiry_message", { inquiry_id: id, body: "  まだ直りません  " });
     expect(r.isError).toBe(false);
@@ -285,12 +361,13 @@ describe("K-1537 続きを書く・済みにする", () => {
     expect(Object.keys(d).sort()).toEqual(MY_MESSAGE);
     expect(d).toMatchObject({ from: "me", body: "まだ直りません" });
     expect(await stateOf(id)).toBe("open");
-    const a = await auditOf(id, "inquiry.message");
-    expect(a?.actor).toBe(w.asker.id);
-    expect(await m.fromClaude(a!.id)).toBe(true);
+    const calls = await toolCalls(w, "post_inquiry_message");
+    expect(calls).toHaveLength(k0 + 1);
+    byClaude(calls.at(-1), w.asker, "postInquiryMessage", 201);
   });
 
   it("K1537-API-014 post_inquiry_message に添付を 1 つ付けると、その書き込みの attachments に 1 つ出る", async () => {
+    const me = await client(w);
     const id = String(data(await create())["id"]);
     const r = await me.call("post_inquiry_message", {
       inquiry_id: id,
@@ -302,6 +379,7 @@ describe("K-1537 続きを書く・済みにする", () => {
   });
 
   it("K1537-API-015 他人の・別の会社の・無い問い合わせに書くと 404 E-PAGE-001 で、書き込みは増えない", async () => {
+    const me = await client(w);
     const others = String((await t.ask(w.admin))["id"]);
     const farId = String((await t.ask(far.asker))["id"]);
     const [m1, m2] = [await msgs(others), await msgs(farId)];
@@ -310,8 +388,10 @@ describe("K-1537 続きを書く・済みにする", () => {
     expect([await msgs(others), await msgs(farId)]).toEqual([m1, m2]);
   });
 
-  it("K1537-API-016 resolve_my_inquiry は済み（done）にし、2 回目も done で記録は増えない。記録は本人（Claude から）", async () => {
+  it("K1537-API-016 resolve_my_inquiry は済み（done）にし、2 回目も done で口の証跡 inquiry.resolve は増えない。記録 mcp.tool_call は 2 回とも 2xx なので 2 行・本人（Claude から）", async () => {
+    const me = await client(w);
     const id = String(data(await create())["id"]);
+    const k0 = (await toolCalls(w, "resolve_my_inquiry")).length;
     const r1 = await me.call("resolve_my_inquiry", { inquiry_id: id });
     expect(r1.isError).toBe(false);
     expect(Object.keys(data(r1)).sort()).toEqual(MY_INQUIRY);
@@ -321,17 +401,20 @@ describe("K-1537 続きを書く・済みにする", () => {
     expect(
       await t.n("select count(*) as n from audit_events where target_id = $1 and action = 'inquiry.resolve'", [id]),
     ).toBe(1);
-    const a = await auditOf(id, "inquiry.resolve");
-    expect(await m.fromClaude(a!.id)).toBe(true);
+    const calls = await toolCalls(w, "resolve_my_inquiry");
+    expect(calls).toHaveLength(k0 + 2);
+    for (const a of calls.slice(-2)) byClaude(a, w.asker, "resolveMyInquiry", 200);
   });
 
   it("K1537-API-017 他人の問い合わせを済みにすると 404 E-PAGE-001 で、状態は変わらない", async () => {
+    const me = await client(w);
     const others = String((await t.ask(w.admin))["id"]);
     failed(await me.call("resolve_my_inquiry", { inquiry_id: others }), 404, "E-PAGE-001");
     expect(await stateOf(others)).toBe("open");
   });
 
   it("K1537-API-018 運営が返すと一覧の返事の印が立ち、済みにした後に書くと「返事を待っている」に戻る", async () => {
+    const me = await client(w);
     const id = String(data(await create())["id"]);
     await t.opsReply(id, "確認しました", { afterSec: -5 });
     const row = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
@@ -346,9 +429,10 @@ describe("K-1537 続きを書く・済みにする", () => {
 describe("K-1537 プラン・役割で断る", () => {
   it("K1537-API-019 プランのまとまり「自分」を閉じると 5 つとも「いまのプランでは使えません」で、口を呼ばない（何も変わらない）。開けると戻る", async () => {
     const v = await t.world("閉じた会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     const id = String((await t.ask(v.asker))["id"]);
-    await m.setGroup(v.tenantId, "self", false);
+    const x = await on(v);
+    x.plan.closed.add("self");
     try {
       const [n0, k0] = [await asked(v.tenantId), await msgs(id)];
       const calls: [string, Row][] = [
@@ -365,14 +449,14 @@ describe("K-1537 プラン・役割で断る", () => {
       }
       expect([await asked(v.tenantId), await msgs(id), await stateOf(id)]).toEqual([n0, k0, "open"]);
     } finally {
-      await m.setGroup(v.tenantId, "self", true);
+      x.plan.closed.delete("self");
     }
     expect((await c.call("list_my_inquiries", {})).isError).toBe(false);
   });
 
   it("K1537-API-020 先方の権限の人の鍵で呼ぶと 403（入口）で、問い合わせを作らない", async () => {
     const n0 = await asked(w.tenantId);
-    const g = await m.connect(w.guest);
+    const g = await client(w, "guest");
     failed(await create({}, g), 403);
     failed(await g.call("list_my_inquiries", {}), 403);
     expect(await asked(w.tenantId)).toBe(n0);
@@ -382,12 +466,12 @@ describe("K-1537 プラン・役割で断る", () => {
 describe("K-1537 失敗・揺れ・守り", () => {
   it("K1537-API-021 問い合わせを書く所が落ちると 503 E-PAGE-003 で問い合わせは残らない。先に上げた添付は付かないまま残る（[残る]）", async () => {
     const v = await t.world("落ちる会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     const fix = await t.breakWrites("inquiries", { tenant_id: v.tenantId });
     try {
       const r = await create({ attachments: [png("落ちる.png", 1024)] }, c);
       failed(r, 503, "E-PAGE-003");
-      expect(r.text).toContain("Kaname の調子が悪くなっています");
+      expect(r.text).toContain("Kaname で問題が起きました");
     } finally {
       await fix();
     }
@@ -402,7 +486,7 @@ describe("K-1537 失敗・揺れ・守り", () => {
 
   it("K1537-API-022 上げ終わりの記録が落ちると 503 E-PAGE-003 で、問い合わせを作らない", async () => {
     const v = await t.world("上げ終わりで落ちる会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     const fix = await t.breakWrites(
       "attachments",
       `new.uploaded_by::text = '${v.asker.id}' and new.scanned_at is not null`,
@@ -417,7 +501,7 @@ describe("K-1537 失敗・揺れ・守り", () => {
 
   it("K1537-API-023 同じ create_inquiry を 2 回呼ぶと 2 件になる（まとめない）。同じ問い合わせへ同時に 2 つ書くと 2 つとも残る", async () => {
     const v = await t.world("揺れの会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     const args = { topic: "other", title: "同じ題", body: "同じ内容" };
     expect((await c.call("create_inquiry", args)).isError).toBe(false);
     expect((await c.call("create_inquiry", args)).isError).toBe(false);
@@ -434,7 +518,7 @@ describe("K-1537 失敗・揺れ・守り", () => {
 
   it("K1537-API-024 口の上限（1 人 1 分）を超えると 429 の失敗で、2 件目は作らない", async () => {
     const v = await t.world("上限の会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     t.f.limits["createInquiry"] = 1;
     try {
       expect((await c.call("create_inquiry", { topic: "other", title: "1", body: "1" })).isError).toBe(false);
@@ -447,7 +531,7 @@ describe("K-1537 失敗・揺れ・守り", () => {
 
   it("K1537-API-025 失敗のときもログと道具の答えの文に題・内容・ファイルの名前・SQL を出さない", async () => {
     const v = await t.world("ログの会社");
-    const c = await m.connect(v.asker);
+    const c = await client(v);
     const spies = (["log", "info", "warn", "error"] as const).map((k) =>
       vi.spyOn(console, k).mockImplementation(() => {}),
     );

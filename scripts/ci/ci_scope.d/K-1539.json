@@ -4,7 +4,9 @@
    "paths": [
     "apps/api/src/mcp/tools/ticket_settings_kinds.ts",
     "apps/api/src/mcp/route.ts",
-    "apps/api/src/mcp/gate.ts"
+    "apps/api/src/mcp/gate.ts",
+    "apps/api/src/features/F9/settings/fields.ts",
+    "apps/api/src/features/F9/settings/fields-edit.ts"
    ],
    "tests": [
     "apps/api/test/mcp/ticket-settings-kinds.test.ts",
