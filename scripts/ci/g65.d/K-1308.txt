@@ -1,0 +1,1 @@
+python3 scripts/ci/k1308_flow_config_test.py
