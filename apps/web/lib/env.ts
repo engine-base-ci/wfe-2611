@@ -11,4 +11,6 @@ export const WEB_ENV = {
   opsEmail: process.env["NEXT_PUBLIC_OPS_EMAIL"] || "info@engine-base.com",
   /** 開発の受信箱が読む API のログ（サーバ側の (dev) だけ） */
   apiLog: process.env["KANAME_API_LOG"] ?? "../../.dev-logs/api.log",
+  /** この画面が話す Bridge のチャンネル（D-191.3・build 時に埋まる）。dev の画面は開発用の Bridge（口 38618）だけ・ほかは本番（口 38617） */
+  bridgeChannel: (process.env["NEXT_PUBLIC_KANAME_BRIDGE_CHANNEL"] === "dev" ? "dev" : "prod") as "prod" | "dev",
 } as const;
