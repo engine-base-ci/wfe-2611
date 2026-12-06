@@ -60,7 +60,7 @@ export function RoomNow() {
     };
     return <RoomFailed onRetry={retry} />;
   }
-  if (!me.data || !now.data || !growth.data) return <RoomLoading />;
+  if (!me.data || !now.data || !growth.data) return <RoomLoading shape="list" />;
   const name = roomName(me.data);
   const pc = now.data.pc;
   if (pc.state === "none")

@@ -1,17 +1,18 @@
 "use client";
 // ワークスペースの一覧（段 13・領域 ops・キャンバス OpList）。値を受け取って描くだけ（口は呼ばない）。押す関数は props で受けるが下絵では渡さない
-import type { KeyboardEvent } from "react";
 import {
   Band,
   Button,
   Callout,
   Dialog,
   Empty,
+  KSelect,
   PageBody,
   PageHeader,
-  Select,
   TextField,
+  useLiveQuery,
   type CalloutTone,
+  type KOption,
 } from "@/components/k";
 import { Chip, Note, Stat, StatGrid, StatusBadge } from "./ops-parts";
 import { PWNED_ROWS, WS_ROWS, type PwnedRow, type WsRow } from "./ops-sample";
@@ -78,11 +79,13 @@ export interface ListStatsView {
 }
 /** 部品の並びの値（入れ物が口の値に読み替える） */
 export type WsSort = "care" | "people" | "runs";
-const SORT_OPTIONS: { value: WsSort; label: string }[] = [
-  { value: "care", label: "気にかけるを上に" },
-  { value: "people", label: "人数" },
-  { value: "runs", label: "今月の実行" },
-];
+const SORT_OPTIONS: readonly KOption[] = (
+  [
+    { value: "care", label: "気にかけるを上に" },
+    { value: "people", label: "人数" },
+    { value: "runs", label: "今月の実行" },
+  ] as const
+).map((o): KOption => ({ value: o.value, label: o.label, look: { kind: "plain", name: o.label } }));
 const SAMPLE_STATS: ListStatsView = {
   active: { value: "46", sub: "止めている 1 ・ やめる手続き中 1" },
   attention: "3",
@@ -110,8 +113,10 @@ export interface WsListPageProps {
   chips?: readonly ListChip[];
   /** プランの札（無料・チーム・ビジネス） */
   plans?: readonly ListChip[];
-  /** 探す欄の Enter（渡すと欄に書ける） */
+  /** 探す欄で打った字（打ちながら・部品 useLiveQuery が打ち終わって渡す。渡すと欄に書ける・K-1398） */
   onQuery?: (q: string) => void;
+  /** 新しい答えを待つ間（前の並びを薄く出したまま・K-1398） */
+  stale?: boolean;
   sort?: WsSort;
   /** 並びを選んだとき（渡すと選べる） */
   onSort?: (s: WsSort) => void;
@@ -165,20 +170,32 @@ function NoRows({
   );
 }
 
+/** 並び（R3・K-1445）：押せる形も見本の形も共通の選ぶ欄 1 つ。onSort が無ければ選んでも何もしない（下絵） */
 function SortField({ sort, onSort }: { sort: WsSort; onSort?: ((s: WsSort) => void) | undefined }) {
-  if (!onSort) return <Select label="並び" name="sort" defaultValue={sort} options={SORT_OPTIONS} />;
   return (
-    <label className="k-field">
-      <span className="k-label">並び</span>
-      <select className="k-input" name="sort" value={sort} onChange={(e) => onSort(e.target.value as WsSort)}>
-        {SORT_OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <KSelect
+      size="field"
+      label="並び"
+      name="sort"
+      value={sort}
+      options={SORT_OPTIONS}
+      {...(onSort
+        ? {
+            onChange: (v: string | null) => {
+              if (v !== null) onSort(v as WsSort);
+            },
+          }
+        : {})}
+    />
   );
+}
+
+const FIND_PLACEHOLDER = "名前・管理者のメールで探す";
+
+/** 打ちながら絞る探す欄（K-1398）。作り直さないので焦点が残る。URL の q が替われば部品が欄の字を合わせる */
+function LiveFind({ query, onQuery }: { query: string; onQuery: (q: string) => void }) {
+  const live = useLiveQuery(onQuery, undefined, query);
+  return <TextField label="探す" name="q" placeholder={FIND_PLACEHOLDER} {...live.input} />;
 }
 
 /** 一覧の本体。上の数・気にかけるを上に・探す。rows が空なら empty の種類の 0 件（既定は「探して 0 件」） */
@@ -192,6 +209,7 @@ export function WsListPage({
   chips = SAMPLE_CHIPS.map((c) => ({ ...c, onClick: () => undefined })),
   plans = PLAN_CHIPS.map(([label, count]) => ({ label, count, on: false, onClick: () => undefined })),
   onQuery,
+  stale = false,
   sort = "care",
   onSort,
   rowHref,
@@ -199,9 +217,6 @@ export function WsListPage({
   empty = "search",
   onResetFilter,
 }: WsListPageProps) {
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && onQuery) onQuery(e.currentTarget.value);
-  };
   return (
     <PageBody labelledBy="op-list-title">
       <PageHeader id="op-list-title" title="ワークスペース" sub={`Kaname を使っているワークスペース ・ ${total}`} />
@@ -247,19 +262,21 @@ export function WsListPage({
           </div>
         </div>
         <div className="k-op-find">
-          <TextField
-            key={query}
-            label="探す"
-            name="q"
-            placeholder="名前・管理者のメールで探す"
-            defaultValue={query}
-            readOnly={!onQuery}
-            onKeyDown={onKey}
-          />
+          {onQuery ? (
+            <LiveFind query={query} onQuery={onQuery} />
+          ) : (
+            <TextField label="探す" name="q" placeholder={FIND_PLACEHOLDER} defaultValue={query} readOnly />
+          )}
           <SortField sort={sort} onSort={onSort} />
         </div>
         {rows.length === 0 ? (
-          <NoRows empty={empty} query={query} onClear={onClear} onResetFilter={onResetFilter} />
+          stale ? (
+            <div data-stale="" aria-busy="true">
+              <NoRows empty={empty} query={query} onClear={onClear} onResetFilter={onResetFilter} />
+            </div>
+          ) : (
+            <NoRows empty={empty} query={query} onClear={onClear} onResetFilter={onResetFilter} />
+          )
         ) : (
           <RespTable
             stack="wide"
@@ -267,6 +284,7 @@ export function WsListPage({
             columns={rowHref ? columnsOf(rowHref) : COLUMNS}
             rows={[...rows]}
             rowKey={(r) => r.id}
+            stale={stale}
           />
         )}
         <Note>

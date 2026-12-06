@@ -89,6 +89,8 @@ export interface PointRow {
   at: string;
   by: string | null;
   ai?: boolean;
+  /** 点の誰が（K-1462 の by_kind：member・ai・system）。無ければ鍵を出さない（前の答えの形） */
+  kind?: "member" | "ai" | "system";
   summary: string;
 }
 /** 日本時間 09:40 作成（高本）・10:05 予定時間を変えた（鈴木）・10:42 期限・担当者・支払期日を変えた（高本） */
@@ -242,6 +244,7 @@ function itemsReply(m: VersionsMock, q: URLSearchParams): Reply {
           at: p.at,
           by: p.by === null ? null : { id: ME_ID, name: p.by },
           by_ai: p.ai === true,
+          ...(p.kind ? { by_kind: p.kind } : {}),
           summary: p.summary,
         })),
         from,

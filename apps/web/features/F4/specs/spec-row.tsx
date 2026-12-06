@@ -4,8 +4,14 @@
 //   出どころ knowledge の行は文と「外す」が押せない形（箱は押せる）。can_edit が false なら全部押せない形。
 //   作る面：箱は押せない形（作る前に確かめた事は無い）・文は字だけ・「外す」で画面の中から消える。
 //   押せない形（D-145.9）：在る・aria-disabled・薄さは正本の CSS・押しても Enter でも何も起きない
+//   K-1459：本文の中のチェックの行の作法（下絵 v104-notion-specs）。行の間に線を出さない・済は字を薄く線で消す。
+//     ホバーで行の左に「＋」（前からの足す小窓を開く・足した順の末尾に入る）と「⋮⋮」（並べ替えの口が無いので押せない形・D-128.207）。
+//     印はどちらも tabindex -1（キーボードの順は 箱・文・外す のまま）。溝と印の部品は notion.css（K-1450）
+import { GripVertical, Plus } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Button, Checkbox, TextField } from "@/components/k";
+import "@/features/F4/doc/notion/notion.css";
+import "./specs.css";
 import { SpecFromOf } from "@/features/F9/knowledge/spec-from";
 import type { EditResult } from "./use-test-specs";
 import { TEXT, titleProblem, trimTitle } from "./spec-text";
@@ -32,7 +38,17 @@ export interface SpecRowProps {
   onEndEdit?: () => void;
   onEdit?: (title: string) => Promise<EditResult>;
   onRemove: () => void;
+  /** 行の左の「＋」：前からの足す小窓を開く */
+  onAddRow?: () => void;
+  /** 「＋」が押せない間（「＋ 確認項目を足す」と同じ） */
+  addOff?: boolean;
+  /** 押せない間の「＋」の title */
+  addTitle?: string;
 }
+
+const ICON_SIZE = 14;
+const PLUS_TITLE = "確認項目を足す（足した順の末尾に入ります）";
+const GRIP_TITLE = "確認項目は足した順に並びます（動かせません）";
 
 const stop = (e: MouseEvent): void => e.preventDefault();
 
@@ -91,6 +107,49 @@ function SpecEditor({
   );
 }
 
+/** 行の左の印（「＋」が先・「⋮⋮」が後：狭い幅で「＋」を消す notion.css の :first-child が頼る並び） */
+function LineHandle({
+  title,
+  onAddRow,
+  addOff,
+  addTitle,
+}: {
+  title: string;
+  onAddRow: (() => void) | undefined;
+  addOff: boolean;
+  addTitle: string | undefined;
+}) {
+  return (
+    <span className="k-nblock-handle">
+      <button
+        type="button"
+        className="k-nblock-btn"
+        aria-label="行を足す"
+        tabIndex={-1}
+        title={addOff ? (addTitle ?? PLUS_TITLE) : PLUS_TITLE}
+        {...(addOff ? { "aria-disabled": true } : {})}
+        onClick={(e) => {
+          if (addOff) return stop(e);
+          onAddRow?.();
+        }}
+      >
+        <Plus size={ICON_SIZE} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="k-nblock-btn"
+        aria-label={`${title}を動かす`}
+        aria-disabled="true"
+        tabIndex={-1}
+        title={GRIP_TITLE}
+        onClick={stop}
+      >
+        <GripVertical size={ICON_SIZE} aria-hidden="true" />
+      </button>
+    </span>
+  );
+}
+
 export function SpecRow({
   line,
   mode,
@@ -102,6 +161,9 @@ export function SpecRow({
   onEndEdit,
   onEdit,
   onRemove,
+  onAddRow,
+  addOff = false,
+  addTitle,
 }: SpecRowProps) {
   const create = mode === "create";
   const knowledge = line.source === "knowledge";
@@ -116,56 +178,59 @@ export function SpecRow({
   }, [editing, textOff, onEndEdit]);
 
   return (
-    <li data-done={line.checked}>
-      <Checkbox
-        className="k-f4d-spec-box"
-        data-choice="f4-spec-row"
-        checked={line.checked}
-        aria-label={line.title}
-        {...(boxOff ? { "aria-disabled": true } : {})}
-        {...(create ? { title: TEXT.afterCreate } : {})}
-        onChange={() => undefined}
-        onClick={(e) => {
-          if (boxOff || busy) {
-            e.preventDefault();
-            return;
-          }
-          onCheck?.(!line.checked);
-        }}
-      />
-      {create ? (
-        <span className="k-f4d-spec-text">{line.title}</span>
-      ) : editing && !textOff ? (
-        <SpecEditor initial={line.title} onEdit={onEdit} onEndEdit={() => onEndEdit?.()} />
-      ) : (
-        <button
-          type="button"
-          className="k-f4d-spec-btn"
-          aria-label={`${line.title}を直す`}
-          {...(textOff ? { "aria-disabled": true } : {})}
-          {...(textTitle ? { title: textTitle } : {})}
+    <li className="k-nblock k-f4d-spec-line" data-done={line.checked}>
+      <LineHandle title={line.title} onAddRow={onAddRow} addOff={addOff} addTitle={addTitle} />
+      <div className="k-nblock-body k-f4d-spec-row">
+        <Checkbox
+          className="k-f4d-spec-box"
+          data-choice="f4-spec-row"
+          checked={line.checked}
+          aria-label={line.title}
+          {...(boxOff ? { "aria-disabled": true } : {})}
+          {...(create ? { title: TEXT.afterCreate } : {})}
+          onChange={() => undefined}
           onClick={(e) => {
-            if (textOff || busy) return stop(e);
-            onStartEdit?.();
+            if (boxOff || busy) {
+              e.preventDefault();
+              return;
+            }
+            onCheck?.(!line.checked);
+          }}
+        />
+        {create ? (
+          <span className="k-f4d-spec-text">{line.title}</span>
+        ) : editing && !textOff ? (
+          <SpecEditor initial={line.title} onEdit={onEdit} onEndEdit={() => onEndEdit?.()} />
+        ) : (
+          <button
+            type="button"
+            className="k-f4d-spec-btn"
+            aria-label={`${line.title}を直す`}
+            {...(textOff ? { "aria-disabled": true } : {})}
+            {...(textTitle ? { title: textTitle } : {})}
+            onClick={(e) => {
+              if (textOff || busy) return stop(e);
+              onStartEdit?.();
+            }}
+          >
+            {line.title}
+          </button>
+        )}
+        <SpecFromOf line={line} />
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`${line.title}を外す`}
+          {...(removeOff ? { "aria-disabled": true } : {})}
+          {...(knowledge && !create ? { title: TEXT.knowledgeLock } : {})}
+          onClick={(e) => {
+            if (removeOff || busy) return stop(e);
+            onRemove();
           }}
         >
-          {line.title}
-        </button>
-      )}
-      <SpecFromOf line={line} />
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={`${line.title}を外す`}
-        {...(removeOff ? { "aria-disabled": true } : {})}
-        {...(knowledge && !create ? { title: TEXT.knowledgeLock } : {})}
-        onClick={(e) => {
-          if (removeOff || busy) return stop(e);
-          onRemove();
-        }}
-      >
-        外す
-      </Button>
+          外す
+        </Button>
+      </div>
     </li>
   );
 }

@@ -21,6 +21,7 @@ import { FORBIDDEN_TEXT } from "@/features/F4/items/use-field-save";
 import { diffLines, itemDiffLines, type DiffField, type DiffLine, type ItemDiffRow } from "./diff-lines";
 import { versionsHref } from "./versions-href";
 import { useItemRestore, type RestoreNote } from "./item-restore";
+import { AI_NAME, kindName } from "@/features/F6/thread/actor";
 
 const SCREEN = "tickets";
 export type Of = "body" | "items";
@@ -34,7 +35,7 @@ export interface Sel {
 /** 版の一覧の 1 行（本文の版も項目の変更の点も同じ形にする） */
 export interface Ver {
   readonly n: number;
-  /** 直した人の名前（AI が直した版は「AI」） */
+  /** 直した人の名前（AI が直した版は「AI」・項目の変更の点は by_kind で「〈名前〉のAI」「自動の処理」も・K-1468） */
   readonly by: string;
   readonly at: string;
   readonly summary: string;
@@ -78,7 +79,12 @@ export const selOf = (of: string | null, from: string | null, to: string | null)
 const obj = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === "object" ? (v as Record<string, unknown>) : {};
 const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.map(obj) : []);
-const nameOf = (who: unknown, ai: unknown): string => (ai === true ? "AI" : String(obj(who)["name"] ?? ""));
+/** 点と版の誰が。by_kind（K-1462）が在れば actor.ts の 1 つで決め、無い前の答えは今のまま（by_ai が true なら AI・ほかは by.name） */
+const nameOf = (who: unknown, ai: unknown, kind?: unknown): string => {
+  const owner = who === null || who === undefined ? null : String(obj(who)["name"] ?? "") || null;
+  if (kind === "member" || kind === "ai" || kind === "system") return kindName(kind, owner);
+  return ai === true ? AI_NAME : String(obj(who)["name"] ?? "");
+};
 
 class ReadError extends Error {
   constructor(readonly result: CallErr) {
@@ -125,7 +131,7 @@ async function readItems(id: string, s: Sel): Promise<View> {
   const top = Math.max(0, ...points.map((p) => Number(p["n"])));
   const versions = points.map((p): Ver => ({
     n: Number(p["n"]),
-    by: nameOf(p["by"], p["by_ai"]),
+    by: nameOf(p["by"], p["by_ai"], p["by_kind"]),
     at: String(p["at"] ?? ""),
     summary: String(p["summary"] ?? ""),
     current: Number(p["n"]) === top,

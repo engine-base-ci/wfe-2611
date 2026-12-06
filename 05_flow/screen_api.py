@@ -426,13 +426,13 @@ INPUTS = {
     "createPairingCode": ("PairingCodeInput", {}),
     "claimPairingCode": ("BridgeClaimInput", {"code": "string", "device_label": "string", "machine_id": "uuid?"}),   # machine_id：この PC の印（UUID・D-128.174）。古い Bridge は送らない（null も受ける）
     "sendHeartbeat": ("BridgeHeartbeatInput", {"health": "any", "protocol": "any", "version": "string"}),
-    # K-60：チケットを作る。番号・消した人・取り込みの下書きは入れさせない。区画は鍵 → 本文。知らせる人は最初から選べる（D-128.138）
+    # K-60：チケットを作る。番号・消した人・取り込みの下書きは入れさせない。区画は鍵 → 本文。知らせる人は最初から選べる（D-128.138）。priority_reason は文字か null（K-1424）
     "createTicket": ("TicketCreateInput", {"scope_id": "uuid", "kind_id": "uuid", "title": "string", "assignee_member_id": "uuid",
-                                           "due_on": "string", "start_on": "string", "priority": "string", "priority_reason": "string",
+                                           "due_on": "string", "start_on": "string", "priority": "string", "priority_reason": "string?",
                                            "parent_ticket_id": "uuid", "estimate_minutes": "any",
                                            "notify_member_ids": "uuid[]", "draft_id": "uuid", "source_draft_id": "uuid",
                                            "body": "object", "fields": "object", "specs": "string[]", "links": "array",
-                                           "duplicate_of": "uuid", "copy": "string[]"}),   # duplicate_of・copy：複製の元と写す物（K-438）。source_draft_id：続きとして出した元の下書き（作ったら消す・K-60)。body・fields・specs：本文 1 枚・会社の項目・確認項目（K-437。区画の入力 sections は K-578 が外した＝送ると 422）。links：作るときにつなぐ相手（K-581）
+                                           "duplicate_of": "uuid", "copy": "string[]", "milestone_id": "uuid?", "stage_id": "uuid"}),   # milestone_id：節目（K-1492・null は節目なし）。stage_id：作る状態（会社の状態のマスタの段の id・無ければ先頭の段・K-1488）。duplicate_of・copy：複製の元と写す物（K-438）。source_draft_id：続きとして出した元の下書き（作ったら消す・K-60)。body・fields・specs：本文 1 枚・会社の項目・確認項目（K-437。区画の入力 sections は K-578 が外した＝送ると 422）。links：作るときにつなぐ相手（K-581）
     "saveMyTicketDraft": ("TicketDraftInput", {"draft_id": "uuid", "body": "object", "discard": "boolean"}),
     # K-250：key が無ければ箱を閉じる。在れば任意の項目（credentials）を「あとで」で飛ばす（ほかの値は 422・欄 key）
     "dismissSetupTasks": ("DismissSetupTasksInput", {"key": "string"}),
@@ -772,8 +772,8 @@ ERRORS_4XX = {
          "trigger": "そのグループにチケットを書く権限が無い（見るだけの人・別の会社のグループ）",
          "ears_form": "UNWANTED: IF そのグループにチケットを書けないなら、Kaname は 403 と FORBIDDEN を返し、チケットを作らない"},
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
-         "trigger": "選んだ種別・担当者・知らせる人・親のチケット・会社の項目が無い・消えた・抜けた・別の会社（書いている間に選べなくなったも同じ）",
-         "ears_form": "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"},
+         "trigger": "選んだ種別・担当者・知らせる人・親のチケット・会社の項目・節目・状態が無い・消えた・抜けた・別の会社（書いている間に選べなくなったも同じ）",
+         "ears_form": "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目・節目・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"},
         {"status": 409, "code": "E-VAL-015", "body": {"error": "conflict", "code": "E-VAL-015"}, "errors": ["E-VAL-015"],
          "trigger": "親に選んだチケットの下に入れると親子が 3 段を超える",
          "ears_form": "UNWANTED: IF 親子が 3 段を超えるなら、Kaname は 409 と E-VAL-015 を返し、チケットを作らない"},
@@ -795,14 +795,14 @@ ERRORS_4XX = {
         {"status": 409, "code": "E-FLD-004", "body": {"error": "conflict", "code": "E-FLD-004"}, "errors": ["E-FLD-004"],
          "trigger": "会社が必須にした項目が空（渡さない・空の文字・空の並び・null・必須のチェックが付いていない）",
          "ears_form": "UNWANTED: IF 会社が必須にした項目が空なら、Kaname は 409 と E-FLD-004 を返し、チケットを作らない"},
-        # K-438：複製（duplicate_of・copy）
-        {"status": 404, "code": "E-DUP-001", "body": {"error": "not_found", "code": "E-DUP-001"}, "errors": ["E-DUP-001"],
+        {"status": 404, "code": "E-DUP-001", "body": {"error": "not_found", "code": "E-DUP-001"}, "errors": ["E-DUP-001"],   # K-438：複製（duplicate_of・copy）
          "trigger": "複製の元のチケットが無い・消えた・見えない（別の会社・他の人の取り込み中の下書き・見えないグループ）",
          "ears_form": "UNWANTED: IF 複製の元のチケットが無いか見えないなら、Kaname は 404 と E-DUP-001 を返し、チケットを作らない"},
         {"status": 409, "code": "E-DUP-002", "body": {"error": "conflict", "code": "E-DUP-002"}, "errors": ["E-DUP-002"],
          "trigger": "子チケットを写すと親子が 3 段を超える",
          "ears_form": "UNWANTED: IF 子チケットを写すと親子が 3 段を超えるなら、Kaname は 409 と E-DUP-002 を返し、チケットを作らない"},
-    ],
+        {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"], "trigger": "優先度（priority）に、会社の優先度のマスタに無い・消した・別の会社の段の key を送った（欄・明細なし）", "ears_form": "UNWANTED: IF 会社の優先度のマスタに無い段を選んだなら、Kaname は 404 と E-PAGE-001 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-041", "body": {"error": "conflict", "code": "E-CONF-041"}, "errors": ["E-CONF-041"], "trigger": "理由を必須にする段を選んだのに理由（priority_reason）を送っていない（null・空・空白だけも）", "ears_form": "UNWANTED: IF 理由を必須にする優先度を理由なしで選んだなら、Kaname は 409 と E-CONF-041 を返し、何も書かない"}, {"status": 409, "code": "E-CONF-042", "body": {"error": "conflict", "code": "E-CONF-042"}, "errors": ["E-CONF-042"], "trigger": "理由を必須にしない段（優先度を送らない＝中も・理由だけなら今の段）に理由を付けた", "ears_form": "UNWANTED: IF 理由を必須にしない優先度に理由を付けたなら、Kaname は 409 と E-CONF-042 を返し、何も書かない"},   # K-1424：優先度は会社の優先度のマスタで決まる（段が無い 404・理由の断り 409・欄なし）
+        {"status": 409, "code": "E-CONF-040", "body": {"error": "conflict", "code": "E-CONF-040"}, "errors": ["E-CONF-040"], "trigger": "作るときに選べない状態（仕組みの段・完了・保留）を選んだ", "ears_form": "UNWANTED: IF 作るときに選べない状態を選んだなら、Kaname は 409 と E-CONF-040 を返し、チケットを作らない"}],   # K-1488（D-128.198・D-128.213）：作るときに選べない状態。並びの最後に置く（前の 409 の生成の試験の名前 conflict_N をずらさない）
 }
 # 2xx の EARS を口ごとに上書きする（operationId → 文）。無い口は行為の裏側の文（flow.json の blueprint）になる。
 #   行為の裏側の文が別の口の振る舞いを書いているとき（A31 の「全部のセッションを失効」は決める口 resetPassword の振る舞い）に使う
@@ -839,7 +839,7 @@ NOT_NULL_ANSWERS = {
 }
 # 類 E（K-144 ⑯・回 9）：口が「無い」ことで 422 にする入力の欄（必須の欄）。契約の入力の形の required と x-required-by: hooks になる
 #   入口の zod はその欄を .optional() のままにし、無いときの答え（エラー ID と文言）は口の振る舞いが持つ（scripts/ci/contract.mjs）。
-#   条件つきで要る欄（stepUp の code・種別ごとの必須の区画・優先度「高」の理由）は載せない
+#   条件つきで要る欄（stepUp の code・種別ごとの必須の区画）は載せない
 REQUIRED_INPUTS = {
     "completeTicket": ["conditions_confirmed"],   # apps/api/src/features/F5/approve-complete/complete.ts（conditions_confirmed だけ必須・無ければ 422・K-578）
     "returnApproval": ["note"],                                          # apps/api/src/features/F5/approve-complete/decide.ts（無い・空・空白だけは 422 E-VAL-020・K-163）
@@ -889,7 +889,7 @@ VALUE_RANGES = {
         "title": {"pattern": "\\S", "maxLength": 200},   # 口の TITLE_MAX（生の字で数える・NFKC で整えない・D-150.34）
         "due_on": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date"},   # 暦に在る日（K-437）。今日より前は 409 E-VAL-012（時刻で決まるので契約に書かない）
         "start_on": {"anyOf": [{"maxLength": 0}, {"format": "date"}]},   # 空か暦に在る日（K-437・K-1116 の調べ：0000-00-00 を口が 422 で断るので format: date で書く）
-        "priority": {"enum": ["", "mid", "high"]},
+        "priority": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9-]*$"},   # 空は既定（中）。段が在るか・理由が要るかは口が会社の優先度のマスタで見る（404・409・K-1424）
         "estimate_minutes": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 100000},
                                        {"type": "string", "pattern": "^(?:0*(?:[0-9]{1,5}|100000))?$"}], "nullable": True},
         "notify_member_ids": {"maxItems": 20},
@@ -1020,7 +1020,7 @@ RESPONSES = {
     "sendHeartbeat": ("BridgeHeartbeat", {"ok": "boolean", "browser": "string?", "outdated": "boolean", "device_id": "string"}),
     "listMyDevices": ("BridgeDevice", {"id": "string", "device_label": "string?", "state": "string", "last_seen_at": "string?", "connected_at": "string", "version": "string?", "health": "array", "health_at": "string?", "browser": "string", "revoke_reason": "string?"}),
     # can：見ている人ができること（K-62 が delegate を足す・D-128.138）
-    "getTicket": ("TicketDetail", {"ticket": "object", "kind": "object?", "stage": "object?", "assignee": "object?", "can": "object", "approval": "object?", "completed": "object?", "time": "object", "hold": "object?", "guest_share": "object", "handover": "object?", "handover_kinds": "string[]", "body": "object", "fields": "array", "spec_count": "integer", "spec_unchecked": "integer", "no_spec_reason": "string?", "parent": "object?", "child_count": "integer", "link_count": "integer", "results": "object"}),   # approval：決まっていない承認待ち 1 つ（K-162・D-128.178）。can.complete と completed（完了の時刻と押した人の名前。完了の前は null）は K-165。can.progress・can.actual・time（予定・人の分・AI の分）・hold（保留の理由・再開の条件・時刻・人。保留でなければ null）は K-387。guest_share（見せているゲストのグループ shared の id と名前・見ている人が変えられるか can_change）は K-905。handover（今の渡し 1 件か null・待っている物か一番新しい物・中身は TicketHandover の 17 の鍵）と handover_kinds（見ている人が渡せる種類 pass・distribute・offer）は K-405。body（本文 { doc, text, version }・行が無ければ空の本文で版 0）・fields（その種別で出す会社の項目と値）・spec_count と spec_unchecked（確認項目の数と未チェックの数）・no_spec_reason・parent（見える親は鍵 6・見えない親は番号だけ・無ければ null）・child_count（見える直接の子）・link_count・results（成果物・決定ログ・申し送りが在るときだけ鍵が出る）は K-560
+    "getTicket": ("TicketDetail", {"ticket": "object", "kind": "object?", "stage": "object?", "assignee": "object?", "can": "object", "approval": "object?", "completed": "object?", "time": "object", "hold": "object?", "guest_share": "object", "handover": "object?", "handover_kinds": "string[]", "body": "object", "fields": "array", "spec_count": "integer", "spec_unchecked": "integer", "no_spec_reason": "string?", "parent": "object?", "child_count": "integer", "link_count": "integer", "results": "object", "milestone": "object?"}),   # milestone（節目の id・名前・期日 YYYY-MM-DD か null）は K-1492。approval：決まっていない承認待ち 1 つ（K-162・D-128.178）。can.complete と completed（完了の時刻と押した人の名前。完了の前は null）は K-165。can.progress・can.actual・time（予定・人の分・AI の分）・hold（保留の理由・再開の条件・時刻・人。保留でなければ null）は K-387。guest_share（見せているゲストのグループ shared の id と名前・見ている人が変えられるか can_change）は K-905。handover（今の渡し 1 件か null・待っている物か一番新しい物・中身は TicketHandover の 17 の鍵）と handover_kinds（見ている人が渡せる種類 pass・distribute・offer）は K-405。body（本文 { doc, text, version }・行が無ければ空の本文で版 0）・fields（その種別で出す会社の項目と値）・spec_count と spec_unchecked（確認項目の数と未チェックの数）・no_spec_reason・parent（見える親は鍵 6・見えない親は番号だけ・無ければ null）・child_count（見える直接の子）・link_count・results（成果物・決定ログ・申し送りが在るときだけ鍵が出る）は K-560
     "listTicketKinds": ("TicketKindChoice", {"id": "string", "name": "string", "color": "string?", "position": "integer", "is_builtin": "boolean", "body_template": "object?", "fields": "array", "color_key": "string?"}),   # 区画 sections は K-578 が外した。body_template（種別のひな形）と fields（その種別で出す会社の項目のマスタ・値なし・TicketField の鍵 7）は K-560。color_key（見分けの色 8 つの鍵）は K-704
     "listMyTicketDrafts": ("TicketDraft", {"draft_id": "string", "body": "object?", "saved_at": "string?"}),
     "saveMyTicketDraft": ("TicketDraft", {"draft_id": "string", "body": "object?", "saved_at": "string?"}),   # 捨てた・使い終わった下書きは body・saved_at が null
@@ -1142,7 +1142,7 @@ PERMS = {
     "search": ("read", "見られるチケット・ページ・決定・自分の会話だけ", False),
     "getTicket": ("read", "そのチケットのグループを見られる人", False),
     "createTicket": ("write", "書けるグループにだけ作れる。複製・AI の案も同じ", False),
-    "updateTicket": ("write", "そのチケットを書ける人（担当者・書ける権限の人）。段・実績・保留（段 7）と期限・開始日（段 8・期限を変えるときは理由が必須）だけ。担当は渡す口（F8）で変える。ほかの欄は E-VAL-018", False),
+    "updateTicket": ("write", "そのチケットを書ける人（担当者・書ける権限の人）。段・実績・保留（段 7）と期限・開始日（段 8・期限を変えるときは理由が必須）と種別・グループ（K-1457・移す先は見えて書けるグループ）・節目（K-1492）・題名（K-1456・作るときと同じ決まり）だけ。担当は渡す口（F8）で変える。ほかの欄は E-VAL-018", False),
     "previewTicketKindChange": ("write", "そのグループの人", False),
     "previewTicketDelete": ("assignee", "作った人か、そのグループで tickets の edit を持つ人（D-125.62・P14）", False),
     "deleteTicket": ("assignee", "作った人か、そのグループで tickets の edit を持つ人（D-125.62）。子・孫の扱い（children）を選ぶ", False),

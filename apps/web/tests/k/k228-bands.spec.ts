@@ -72,7 +72,8 @@ const STATES: Record<string, Band> = {
 };
 const boxIn = (page: Page, region: string) =>
   page.getByRole("region", { name: region }).locator(':is([role="status"], [role="alert"]).k-band');
-const card = (page: Page) => page.locator("article.k-detail-card");
+// K-1454（v1.0.4）：白いカードは無くなり、チケット 1 枚は article.k-nticket
+const card = (page: Page) => page.locator("article.k-nticket");
 async function open(page: Page, b: Band, width = 1440) {
   await page.unrouteAll({ behavior: "ignoreErrors" });
   const m = await mockApi(page, b);
@@ -418,7 +419,9 @@ test("K228-UI-020 完了にするも出る止まった：作る段で止まっ�
   for (const [i, b] of both.entries()) {
     await open(page, b);
     await expect(page.getByRole("button", { name: "完了にする", exact: true }), `場合 ${i}`).toBeVisible();
-    const primaries = page.locator('#k-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
+    // K-1454（v1.0.4）：右のパネルの既定のタブが「やり取り」になり（answer=995d11b3a16a）、書く欄の「書き込む」（primary・空の間は disabled）がパネルに出る。
+    //   本文の主ボタンは左の列（section.k-nsplit-main：上の行の操作・帯・本文）で数える
+    const primaries = page.locator('#k-main .k-nsplit-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
     await expect(primaries, `場合 ${i}`).toHaveCount(1);
     await expect(primaries, `場合 ${i}`).toHaveText("完了にする");
     await expect(page.getByRole("button", { name: "AI に任せる", exact: true }), `場合 ${i}`).toHaveAttribute(

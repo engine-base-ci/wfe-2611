@@ -15,6 +15,8 @@ import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/account";
 const SEC = 'section[aria-labelledby="profile-title"]';
+/** 答えが来た本文の区画（読み込み中も同じ区画に見出しと棒が出る・K-1405。棒の無い区画を待つ） */
+const READY = `${SEC}:not(:has(.k-page-loading-body))`;
 const FILE = 'input[type="file"]';
 const FIVE_MB = 5 * 1024 * 1024;
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
@@ -99,7 +101,7 @@ for (const [id, st] of Object.entries(STATES)) {
         async (page) => {
           const mk = await mockOps(page, st.me ? { me: st.me } : {});
           await openAt(page, owner.token, PATH, w);
-          await expect(page.locator(SEC)).toBeVisible();
+          await expect(page.locator(READY)).toBeVisible();
           await st.drive?.(page, mk);
         },
         { pairs: ME_PAIRS, base: MOCK_BASE, blur: id !== "me-name-error", ...(st.skip ? { skip: st.skip } : {}) },
@@ -120,7 +122,7 @@ test("K839-UI-002 /account を直に開くと getMe を 1 回読む。見出し�
   await expect(page.getByRole("link", { name: "プロフィール", exact: true }).first()).toBeVisible();
   const viewer = await viewerViaApi();
   await openAt(page, viewer.token, PATH);
-  await expect(page.locator(SEC)).toBeVisible();
+  await expect(page.locator(READY)).toBeVisible();
 });
 
 test("K839-UI-003 字：名前・呼ばれ方・メールの札・顔の 1 文字（呼ばれ方の 1 文字目）・「N ／ 100」が答えのとおり。入っているワークスペースは答えの並びと「<役割> ・ <グループ>」「自分だけ」", async ({
@@ -399,7 +401,7 @@ test("K839-UI-018 幅 320・375・768・1024・1440：横のはみ出し 0（数
   await mockOps(page, { me: long });
   for (const w of [320, 375, 768, 1024, 1440]) {
     await openAt(page, owner.token, PATH, w);
-    await expect(page.locator(SEC)).toBeVisible();
+    await expect(page.locator(READY)).toBeVisible();
     await page.locator(FILE).setInputFiles(img(FIVE_MB + 1));
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
   }

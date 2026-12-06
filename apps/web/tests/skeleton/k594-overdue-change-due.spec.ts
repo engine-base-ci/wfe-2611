@@ -6,6 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
+import { expectArrived } from "../_lib/arrive";
+import { expandBtn, moveLink } from "../k/peek-kit";
 import { admin } from "../_lib/api";
 import { TICKET_RE, answered, jst, openTicket, scopeOf, setDueDays, ticketFor, ticketRow } from "../_lib/f7-flow";
 import { Mailbox } from "../_lib/mailbox";
@@ -51,10 +53,19 @@ async function world(page: Page, tag: string): Promise<World> {
 }
 const cards = (page: Page) => page.getByRole("group", { name: "数の札" });
 const card = (page: Page, head: string) => cards(page).getByRole("button", { name: new RegExp(`^${head}`) });
-/** 詳細の期限の小窓を開いて、日を選び、理由を書いて押す。口の答え（PATCH）を返す。day が null なら初めの選びのまま */
-async function changeDue(page: Page, reason: string, o: { pick?: string } = {}) {
-  await page.getByRole("button", { name: "期限を変える", exact: true }).click();
+/** 期限の小窓を開く（K-1455・D-128.206）：属性の「期限」の行の日付の欄を開き、早見の「今日」を選ぶと小窓「期限を変える」が今日を選んだ形で開く */
+async function openDuePop(page: Page) {
+  await page.locator('section.k-props .k-prop-row[data-prop="due"] .k-datefield-trigger').click();
+  const cal = page.getByRole("dialog", { name: "期限を選ぶ" });
+  await cal.getByRole("group", { name: "すぐ決める" }).getByRole("button", { name: /^今日/ }).click();
+  await expect(cal).toHaveCount(0);
   const d = page.getByRole("dialog", { name: "期限を変える" });
+  await expect(d).toBeVisible();
+  return d;
+}
+/** 詳細の期限の小窓を開いて、日を選び、理由を書いて押す。口の答え（PATCH）を返す。pick が無ければ初めの選び（今日）のまま */
+async function changeDue(page: Page, reason: string, o: { pick?: string } = {}) {
+  const d = await openDuePop(page);
   await expect(d).toBeVisible();
   if (o.pick) await d.getByRole("button", { name: o.pick, exact: true }).click();
   await d.getByRole("textbox", { name: "理由" }).fill(reason);
@@ -96,8 +107,7 @@ test("K594-M4-02 理由が必須：理由を書かずに押しても口は呼ば
   page.on("request", (r) => {
     if (r.method() === "PATCH" && TICKET_RE.test(new URL(r.url()).pathname)) calls.push(r.url());
   });
-  await page.getByRole("button", { name: "期限を変える", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "期限を変える" });
+  const d = await openDuePop(page);
   await d.getByRole("button", { name: /^\d{2}\/\d{2} にする$/ }).click();
   await expect(d, "理由が空の字").toContainText(MSG.reasonEmpty);
   await expect(d.getByRole("textbox", { name: "理由" })).toHaveAttribute("aria-invalid", "true");
@@ -140,7 +150,7 @@ test("K594-M4-03 札が減る：期限を変えた後、一覧の札「期限切
   ).toHaveCount(0);
 });
 
-test("K594-M4-04 カレンダー：期限を変えたチケットが、新しい日のセルにリンクで出て、押すと詳細へ移る。期限が決まっていないものの列は変わらない", async ({
+test("K594-M4-04 カレンダー：期限を変えたチケットが、新しい日のセルにリンクで出て、押すと右の窓・そこから詳細へ（v1.0.4 K-1412）。期限が決まっていないものの列は変わらない", async ({
   page,
 }) => {
   const w = await world(page, "月");
@@ -154,8 +164,14 @@ test("K594-M4-04 カレンダー：期限を変えたチケットが、新しい
   const item = page.getByRole("link").filter({ hasText: `${w.key} 期限切れの一つ目` });
   await expect(item, "新しい日のセルに 1 つ").toHaveCount(1);
   await expect(item).toHaveAttribute("href", `/tickets/${w.late}`);
+  // v1.0.4 K-1412：ふつうに押すと移らずに ① 右の窓が開く（URL は /tickets のまま open が付く）。「中央で開く」→「このチケットに移動する」で詳細へ
   await item.click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe(`/tickets/${w.late}`);
+  await expectArrived(page, (u) => u.pathname === "/tickets" && (u.searchParams.get("open") ?? "") !== "", {
+    message: "押すと移らずに open が付く",
+  });
+  await expandBtn(page).click();
+  await moveLink(page).click();
+  await expectArrived(page, (u) => u.pathname === `/tickets/${w.late}`, { message: "窓から詳細へ移る" });
 });
 
 test("K594-M4-05 ガント：期限を変えたチケットの行が、新しい期限の棒つきで出る。期限が決まっていない 1 枚は「開始・期限が無い」の小窓に出る", async ({
@@ -182,12 +198,11 @@ test("K594-M4-06 親の期限を超える変更は断られる：子の期限を
   const parent = await ticketFor(page, w.me, { title: `${w.key} 親`, dueDays: 5 });
   const child = await ticketFor(page, w.me, { title: `${w.key} 子`, parent, dueDays: 4 });
   await openTicket(page, child, `${w.key} 子`);
-  await page.getByRole("button", { name: "期限を変える", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "期限を変える" });
-  // 小窓の格子が開く月は「今の期限（+4 日）の月」（K-484：今の期限が今日以後ならその日の月）。月末の 4 日間は +4 日がもう翌月なので、
-  // 押すかどうかは「+9 日の月」を「開いている月（+4 日の月）」と比べて決める（今日の月と比べると、月末だけ翌々月へ進んで落ちる）
+  const d = await openDuePop(page);
+  // 小窓の格子が開く月は、日付の欄で選んだ日（今日）の月（K-1455）。月末の 9 日間は +9 日がもう翌月なので、
+  // 押すかどうかは「+9 日の月」を「開いている月（今日の月）」と比べて決める
   const after = new Date(`${jst(9)}T00:00:00Z`);
-  const opened = new Date(`${jst(4)}T00:00:00Z`);
+  const opened = new Date(`${jst(0)}T00:00:00Z`);
   if (after.getUTCMonth() !== opened.getUTCMonth())
     await d.getByRole("button", { name: "次の月", exact: true }).click();
   await d.getByRole("button", { name: `${after.getUTCMonth() + 1}月${after.getUTCDate()}日`, exact: true }).click();

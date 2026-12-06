@@ -8358,6 +8358,10 @@
    }
   },
   "ticket_messages": {
+   "actor_kind": {
+    "type": "text",
+    "nullable": false
+   },
    "author_member_id": {
     "type": "uuid",
     "nullable": true
@@ -8431,6 +8435,106 @@
     "nullable": false
    },
    "ticket_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "ticket_milestones": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "description": {
+    "type": "text",
+    "nullable": true
+   },
+   "due_on": {
+    "type": "date",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "name": {
+    "type": "text",
+    "nullable": false
+   },
+   "position": {
+    "type": "integer",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "ticket_priorities": {
+   "color_key": {
+    "type": "text",
+    "nullable": false
+   },
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "dir": {
+    "type": "text",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "key": {
+    "type": "text",
+    "nullable": false
+   },
+   "name": {
+    "type": "text",
+    "nullable": false
+   },
+   "position": {
+    "type": "integer",
+    "nullable": false
+   },
+   "reason_required": {
+    "type": "boolean",
+    "nullable": false
+   },
+   "tenant_id": {
     "type": "uuid",
     "nullable": false
    },
@@ -8685,6 +8789,10 @@
    "kind_id": {
     "type": "uuid",
     "nullable": false
+   },
+   "milestone_id": {
+    "type": "uuid",
+    "nullable": true
    },
    "no_spec_reason": {
     "type": "text",

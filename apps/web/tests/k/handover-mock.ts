@@ -506,9 +506,8 @@ export const toTop = (page: Page) => page.evaluate(() => window.scrollTo(0, 0));
 
 /** 詳細の題名の下の帯の区画（承認・実行の帯と同じ .k-detail-bands） */
 export const bandsOf = (page: Page) => page.locator(".k-detail-bands");
-/** パネルの「担当者」の値（F8 の部品 AssigneeValue の外箱） */
-export const assigneeOf = (page: Page) =>
-  page.locator('aside[aria-label="チケットのパネル"] .k-detail-field').filter({ hasText: "担当者" });
+/** 属性の並びの「担当者」の行（F8 の部品 AssigneeValue の外箱を値に持つ・K-1454 で右のパネルから題名の下へ移った） */
+export const assigneeOf = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="assignee"]');
 
 const BOX = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -516,10 +515,11 @@ const CTRL = ["width", "height", "font-size", "color", "background-color", "bord
 /** 段 9 の画面の役（モック /dev/mock/f8 と本番で同じセレクタ・同じ部品）。位置は帯と担当者の欄では比べない（本文の量で上下するため）。
  *  小窓は画面の上に重なるので位置も比べる */
 export const HND_PAIRS: FidelityPair[] = [
-  ["assignee", ".k-hnd-assignee", ["width", "font-size", "color", "texts"]],
+  // K-1454（v1.0.4）：担当者の欄は属性の行・帯は Notion の作法の列の中に入り、下絵 f8（前のカードの並び）と幅が違うので幅と高さは比べない（色・字・角丸は比べる）
+  ["assignee", ".k-hnd-assignee", ["font-size", "color", "texts"]],
   ["assignee-btn", ".k-hnd-assignee-btn", CTRL],
   ["assignee-note", ".k-hnd-assignee-note", TEXT],
-  ["band", ".k-detail-bands .k-band", [...BOX, "texts"]],
+  ["band", ".k-detail-bands .k-band", ["background-color", "border-top-color", "border-top-left-radius", "texts"]],
   ["band-title", ".k-detail-bands .k-band-title", TEXT],
   ["band-sub", ".k-detail-bands .k-band-sub", TEXT],
   ["band-btn", ".k-detail-bands .k-band-acts button", CTRL],

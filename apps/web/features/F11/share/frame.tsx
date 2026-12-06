@@ -4,6 +4,7 @@
 //   外枠は Shell。小窓は Shell の外に置く。値は見本
 import type { ReactNode } from "react";
 import { Band, Button, Prose, Shell, Toaster } from "@/components/k";
+import { kindTone, stageTone } from "@/components/k/tone";
 import { DetailTitle } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import type { Theme } from "@/lib/theme";
@@ -17,7 +18,7 @@ const TITLE = "セイコー様へ 11月分の請求書を送る";
 function Meta({ stage }: { stage: string }) {
   return (
     <div className="k-detail-meta k-f11v-meta">
-      <span data-part="kind" className="k-detail-kind" data-tone="primary">
+      <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
         タスク
       </span>
       <span data-part="number" className="k-detail-number">
@@ -33,7 +34,12 @@ function Meta({ stage }: { stage: string }) {
         <span data-part="due">
           期限 <b>11/01</b>
         </span>
-        <span data-part="stage" className="k-detail-stage" data-stage="awaiting_approval">
+        <span
+          data-part="stage"
+          className="k-detail-stage"
+          data-stage="awaiting_approval"
+          data-f7-tone={stageTone(stage, "awaiting_approval")}
+        >
           {stage}
         </span>
       </span>

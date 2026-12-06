@@ -9,12 +9,14 @@
 //     止める日が先の stop の帯 → 帯（× なし・問い合わせる）。止めた後 → ServiceGate が止められた画面（/notices・/inquiry は通す）。
 //     peek の帯：運営の側（閉じる id あり）は外枠の上に PeekBar と枠・顧客の側は帯の並びに 1 本（閉じられない）。
 //     残りの分は 1 分ごとに描き直し、期限を過ぎたら稼働状況を 1 回だけ読み直す（帯が消える）
+//   帯から移る（問い合わせる・詳しく・運営の画面へ）は requestLeave で包む（書きかけの作る面では確かめてから・K-1471）
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
+import { requestLeave } from "@/lib/leave-guard-state";
 import {
   bandView,
   downView,
@@ -143,7 +145,11 @@ export function ServiceBands({ screen, ...props }: { screen: string } & StatusPr
   return (
     <div className="k-uh-bands" data-screen={screen}>
       {soon ? (
-        <StopSoonBand day={soon.day} reason={soon.reason} onAsk={() => router.push(askHref(path) as Route)} />
+        <StopSoonBand
+          day={soon.day}
+          reason={soon.reason}
+          onAsk={() => requestLeave(() => router.push(askHref(path) as Route))}
+        />
       ) : null}
       {shownPeek ? <CustomerPeekBand reason={shownPeek.reason} rest={shownPeek.rest} /> : null}
       {picked ? <PickedRow picked={picked} onClosed={(id) => setClosed((prev) => new Set([...prev, id]))} /> : null}
@@ -182,7 +188,7 @@ function BandRow({ band, others, onClose }: { band: BandIn; others: number; onCl
   const v = bandView(band, notice);
   const href = v.href;
   const acts = {
-    onMore: href ? () => router.push(href as Route) : null,
+    onMore: href ? () => requestLeave(() => router.push(href as Route)) : null,
     onClose,
     closable: band.closable,
     others,
@@ -233,7 +239,7 @@ function OpsPeekBar({ id, who, reason, rest }: { id: string; who: string; reason
     void call("closePeek", { params: { id }, screenId: SCREEN })
       .then((r) => {
         if (r.ok) {
-          router.push(OPS_HREF);
+          requestLeave(() => router.push(OPS_HREF));
           return;
         }
         const code = peekErrorCode(r);
@@ -278,6 +284,11 @@ function StoppedGate({ since, reason, path }: { since: string; reason: string; p
   const router = useRouter();
   const contact = useOpsContact();
   return (
-    <StoppedView since={since} reason={reason} contact={contact} onAsk={() => router.push(askHref(path) as Route)} />
+    <StoppedView
+      since={since}
+      reason={reason}
+      contact={contact}
+      onAsk={() => requestLeave(() => router.push(askHref(path) as Route))}
+    />
   );
 }

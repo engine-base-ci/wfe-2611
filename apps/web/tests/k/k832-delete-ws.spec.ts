@@ -47,6 +47,8 @@ for (const [id, st] of Object.entries(STATES)) {
           await mockOps(page, st.s ? { settings: st.s } : {});
           await openAt(page, owner.token, PATH, w);
           await expect(page.locator(SEC)).toBeVisible();
+          // 読み込み中も見出しと本文の区画は出る（K-1405）。区画の中の棒が消えて答えが描かれてから進む
+          await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
           if (st.typed !== undefined) {
             await openDlg(page);
             await nameField(page).fill(st.typed);

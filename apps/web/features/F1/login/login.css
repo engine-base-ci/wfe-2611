@@ -102,6 +102,4 @@
   font-weight: var(--k-c-auth-code-fw);
   text-align: center;
 }
-.k-login-code-box:focus {
-  border-color: var(--k-primary);
-}
+/* 焦点で縁に色を付けない（v1.0.4 R2）。今の箱はカーソルで示す */

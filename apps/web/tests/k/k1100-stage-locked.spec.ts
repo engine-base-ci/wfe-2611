@@ -45,18 +45,24 @@ async function openDetail(page: Page): Promise<void> {
 }
 
 for (const w of [375, 1440]) {
-  test(`K1100-UI-001 チケットの詳細（承認待ち・鍵の札）幅 ${w}：段の札は期限と同じ行に並び、頭の行は 1 行の高さのまま`, async ({
+  test(`K1100-UI-001 チケットの詳細（承認待ち・鍵の札）幅 ${w}：鍵の札は属性の「状態」の行の名前と同じ高さに並び（縦の真ん中 ±2px）、行は 1 行の高さのまま（K-1454 で頭の行から属性の行へ）`, async ({
     browser,
   }) => {
     const page = await browser.newPage({ viewport: { width: w, height: 1000 } });
     await openDetail(page);
     const r = await page.evaluate(() => {
-      const side = document.querySelector<HTMLElement>(".k-detail-meta-side")!;
-      const kids = [...side.children].map((c) => c.getBoundingClientRect());
-      const stage = side.querySelector<HTMLElement>(".k-prog-stage-locked")!.getBoundingClientRect();
-      return { centers: kids.map((k) => k.top + k.height / 2), stageCenter: stage.top + stage.height / 2 };
+      const row = document.querySelector<HTMLElement>('section.k-props .k-prop-row[data-prop="stage"]')!;
+      const name = row.querySelector<HTMLElement>(".k-prop-name")!.getBoundingClientRect();
+      const stage = row.querySelector<HTMLElement>(".k-prog-stage-locked")!.getBoundingClientRect();
+      return {
+        nameCenter: name.top + name.height / 2,
+        stageCenter: stage.top + stage.height / 2,
+        rowH: row.getBoundingClientRect().height,
+        stageH: stage.height,
+      };
     });
-    for (const c of r.centers) expect(Math.abs(c - r.stageCenter)).toBeLessThanOrEqual(2);
+    expect(Math.abs(r.nameCenter - r.stageCenter)).toBeLessThanOrEqual(2);
+    expect(r.rowH).toBeLessThan(r.stageH * 2);
     await page.close();
   });
 
@@ -77,12 +83,14 @@ for (const w of [375, 1440]) {
   });
 }
 
-test("K1100-UI-003 突き合わせの準備 ticket-detail の「今」は止まっていて、期限の字はキャンバスと同じ「11/01（1 日過ぎ）」（今日の日付に依らない）", async ({
+test("K1100-UI-003 突き合わせの準備 ticket-detail の「今」は止まっていて、期限の字は「11/01（日）」と「1 日過ぎ」（今日の日付に依らない・K-1454 で属性の「期限」の行へ）", async ({
   browser,
 }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 1000 } });
   await openDetail(page);
-  await expect(page.locator(".k-detail-meta-side")).toContainText("期限 11/01（1 日過ぎ）");
+  const due = page.locator('section.k-props .k-prop-row[data-prop="due"] .k-prop-value');
+  await expect(due).toContainText("11/01（日）");
+  await expect(due).toContainText("1 日過ぎ");
   const year = await page.evaluate(() => new Date().toISOString().slice(0, 10));
   expect(year).toBe("2026-11-02");
   await page.close();

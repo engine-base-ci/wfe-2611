@@ -1,6 +1,7 @@
 // 会社の項目の値の整えと確かめ（K-569・純粋な関数）。値の形は更新の口 K-564・作る口 K-437 と同じ：
 //   文字＝前後の空白を落とした文字／数＝数／日付＝YYYY-MM-DD／1 つ選ぶ＝選択肢の id／複数選ぶ＝選択肢の並びの id の並び／チェック＝真偽
 //   必須のチェックは付いていないと必須を満たさない（D-150.51）。口が最後の砦で、ここは口に届く前に止められる物を止める
+import type { TicketPrioritySetting } from "@kaname/contracts";
 
 /** 項目の種類。money は金額（円の整数・「95,000 円」と出す・代表の答え answer=6280a4739b6e） */
 export type FieldType = "short_text" | "long_text" | "number" | "money" | "date" | "select" | "multi_select" | "check";
@@ -25,11 +26,37 @@ export interface TicketField {
 /** 画面が持つ値（文字の欄は打った字のまま持ち、送るときに整える） */
 export type FieldValue = string | number | boolean | string[] | null;
 
-/** 作る面の既定の行の値のうち、確かめに使う物（K-442 の作る面も同じ鍵で渡す） */
+/** 会社の優先度の段（K-1422 の読む口 listTicketPriorities の 1 行〔契約の生成型 TicketPrioritySetting〕のうち、画面が使う鍵・D-150.62） */
+export type PriorityChoice = Pick<
+  Required<TicketPrioritySetting>,
+  "key" | "name" | "color_key" | "dir" | "reason_required" | "is_default"
+>;
+
+/** マスタを読み中・読めないときに使う段の key（送らないのと同じ既定の中） */
+export const DEFAULT_PRIORITY = "mid";
+
+/** 使う段の key：マスタに在ればその key・無い（消された段）なら既定の段・マスタが無い（読み中・読めない）なら "mid" */
+export function priorityKeyOf(key: FieldValue | undefined, rows: readonly PriorityChoice[] | null): string {
+  if (!rows) return DEFAULT_PRIORITY;
+  if (typeof key === "string" && rows.some((r) => r.key === key)) return key;
+  return rows.find((r) => r.is_default)?.key ?? DEFAULT_PRIORITY;
+}
+
+/** 理由が必須の段なら、その段（必須でない・マスタが無いときは null） */
+export function reasonStageOf(key: string, rows: readonly PriorityChoice[] | null): PriorityChoice | null {
+  const p = rows?.find((r) => r.key === key) ?? null;
+  return p?.reason_required ? p : null;
+}
+
+/** 理由の欄の名前（「<段の名前>にする理由」） */
+export const reasonLabelOf = (p: Pick<PriorityChoice, "name">): string => `${p.name}にする理由`;
+
+/** 作る面の既定の行の値のうち、確かめに使う物（K-442 の作る面も同じ鍵で渡す）。priorities は会社の優先度の段（読めていなければ null） */
 export interface CoreCheck {
   priority?: FieldValue;
   priority_reason?: FieldValue;
   estimate?: FieldValue;
+  priorities?: readonly PriorityChoice[] | null;
 }
 
 const NUMBER_RE = /^-?\d+(\.\d+)?$/;
@@ -111,8 +138,10 @@ export function checkFields(
     if (e) out[f.id] = e;
   }
   if (core) {
-    if (core.priority === "high" && isBlankText(core.priority_reason ?? null))
-      out.priority_reason = "優先度を高にする理由を書いてください";
+    const rows = core.priorities ?? null;
+    const must = reasonStageOf(priorityKeyOf(core.priority, rows), rows);
+    if (must && isBlankText(core.priority_reason ?? null))
+      out.priority_reason = `優先度を${reasonLabelOf(must)}を書いてください`;
     if (badNumber(core.estimate)) out.estimate = notNumberText("予定時間");
   }
   return out;

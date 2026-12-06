@@ -1,11 +1,11 @@
 "use client";
 // 条件を組む（キャンバス LsFilter・一覧の検索条件「詳しく」・K-478）。
 //   上から：題（件数は出さない：口が総数を返さない）／ことばで探す（AI・まだ使えないので押せない形・D-145.9）／条件の行（かつ）／＋ 条件・＋ まとまり（押せない形）／足の行。
-//   行は 項目・言い方・値の選び（<select>）と × で外す。口が AND と 1 つの値だけなので、項目は 担当者・状態・種別・期限（分類は押せない）。
+//   行は 項目・言い方・値の選ぶ欄（共通の KSelect・帯の形・項目名は読み上げだけ・K-1444）と × で外す。口が AND と 1 つの値だけなので、項目は 担当者・状態・種別・期限（分類は押せない）。
 //   「この条件で見る」で行を欄に直して（filter-params.ts の paramsOf）呼ぶ側へ渡す。誤りのある行は行の下に文を出し、渡さない。
 //   items（見本の行）だけを渡すと、見本の値をそのまま描く（モック）
 import { useState, type ReactNode } from "react";
-import { Button } from "@/components/k";
+import { Button, KSelect, type KOption } from "@/components/k";
 import {
   COND_FIELDS,
   COND_OPS,
@@ -74,6 +74,8 @@ function valueOptions(r: CondRow, c: ConditionChoices): Opt[] {
 }
 
 interface RowViewProps {
+  /** 選ぶ欄の名前の印（行ごとに違う） */
+  nameKey: string;
   lead: string;
   field: { value: string; options: readonly Opt[]; onChange?: (v: string) => void };
   op: { value: string; options: readonly Opt[]; onChange?: (v: string) => void };
@@ -84,54 +86,48 @@ interface RowViewProps {
   error?: string | null;
 }
 
+/** 選び肢 → KSelect の項目（顔は字だけ） */
+const kOpt = (o: Opt, disabled = false): KOption => ({
+  value: o.value,
+  label: o.label,
+  look: { kind: "plain", name: o.label },
+  ...(disabled ? { disabled } : {}),
+});
+/** 項目の「分類」は口が受けないので押せない形で最後に置く（D-145.9） */
+const CLASS_OPT = kOpt({ value: "class", label: "分類" }, true);
+
 function Pick({
   label,
+  name,
   value,
   options,
   onChange,
   placeholder,
-}: { label: string; placeholder?: string } & RowViewProps["field"]) {
+  extra = [],
+}: { label: string; name: string; placeholder?: string; extra?: readonly KOption[] } & RowViewProps["field"]) {
   return (
-    <select
-      className="k-f7-saved-pick"
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange?.(e.target.value)}
+    <KSelect
+      size="bar"
+      labelHidden
+      label={label}
+      name={name}
+      options={[...options.map((o) => kOpt(o)), ...extra]}
+      value={value === "" ? null : value}
+      {...(onChange ? { onChange: (v: string | null) => onChange(v ?? "") } : {})}
+      {...(placeholder !== undefined ? { placeholder } : {})}
       disabled={onChange === undefined && options.length === 0}
-    >
-      {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 
-function RowView({ lead, field, op, val, range, removeLabel, onRemove, error }: RowViewProps) {
+function RowView({ nameKey, lead, field, op, val, range, removeLabel, onRemove, error }: RowViewProps) {
   return (
     <li className="k-f7-saved-cond-row">
       <span className="k-f7-saved-cond-lead">{lead}</span>
-      <select
-        className="k-f7-saved-pick"
-        aria-label="項目"
-        value={field.value}
-        onChange={(e) => field.onChange?.(e.target.value)}
-      >
-        <option value="">項目を選ぶ</option>
-        {field.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-        <option value="class" disabled>
-          分類
-        </option>
-      </select>
-      <Pick label="言い方" {...op} />
+      <Pick label="項目" name={`cond-${nameKey}-field`} placeholder="項目を選ぶ" extra={[CLASS_OPT]} {...field} />
+      <Pick label="言い方" name={`cond-${nameKey}-op`} {...op} />
       <span className="k-f7-saved-cond-values">
-        <Pick label="値" placeholder="値を選ぶ" {...val} />
+        <Pick label="値" name={`cond-${nameKey}-value`} placeholder="値を選ぶ" {...val} />
         {range ? (
           <>
             <input
@@ -160,10 +156,11 @@ function RowView({ lead, field, op, val, range, removeLabel, onRemove, error }: 
 }
 
 /** 見本の行（モック）を同じ形で描く */
-function SampleRow({ lead, row }: { lead: string; row: ConditionRow }) {
+function SampleRow({ nameKey, lead, row }: { nameKey: string; lead: string; row: ConditionRow }) {
   const value = row.values?.join("・") ?? row.text ?? "";
   return (
     <RowView
+      nameKey={nameKey}
       lead={lead}
       field={{ value: "sample", options: [{ value: "sample", label: row.field }] }}
       op={{ value: row.op, options: [{ value: row.op, label: row.op }] }}
@@ -178,13 +175,13 @@ function SampleItems({ items }: { items: readonly ConditionItem[] }) {
     <>
       {items.map((it, i) =>
         it.kind === "row" ? (
-          <SampleRow key={`${it.row.field}-${i}`} lead={i === 0 ? "条件" : "かつ"} row={it.row} />
+          <SampleRow key={`${it.row.field}-${i}`} nameKey={`s${i}`} lead={i === 0 ? "条件" : "かつ"} row={it.row} />
         ) : (
           <li key={`group-${i}`} className="k-f7-saved-cond-group">
             <p className="k-f7-saved-cond-lead">まとまり：{it.join}</p>
             <ul className="k-f7-saved-cond-list" aria-label="まとまりの条件">
               {it.rows.map((r, j) => (
-                <SampleRow key={`${r.field}-${j}`} lead={j === 0 ? "" : "または"} row={r} />
+                <SampleRow key={`${r.field}-${j}`} nameKey={`s${i}-${j}`} lead={j === 0 ? "" : "または"} row={r} />
               ))}
             </ul>
           </li>
@@ -221,6 +218,7 @@ function EditRows({ s, choices }: { s: ReturnType<typeof useRows>; choices: Cond
       {s.rows.map((r, i) => (
         <RowView
           key={r.id}
+          nameKey={String(r.id)}
           lead={i === 0 ? "条件" : "かつ"}
           field={{ value: r.field, options: COND_FIELDS, onChange: (v) => s.setField(r.id, v) }}
           op={{

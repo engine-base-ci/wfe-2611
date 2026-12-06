@@ -23,6 +23,27 @@
       "max_begins": 1
     },
     {
+      "name": "状態のマスタ（作る面の状態の欄・K-1442）",
+      "method": "GET",
+      "path": "/api/v1/ticket_stages",
+      "max_statements": 6,
+      "max_begins": 1
+    },
+    {
+      "name": "会社の節目（作る面の節目の欄・K-1442）",
+      "method": "GET",
+      "path": "/api/v1/ticket_milestones",
+      "max_statements": 7,
+      "max_begins": 1
+    },
+    {
+      "name": "チケットの優先度",
+      "method": "GET",
+      "path": "/api/v1/ticket_priorities",
+      "max_statements": 7,
+      "max_begins": 1
+    },
+    {
       "name": "人の一覧",
       "method": "GET",
       "path": "/api/v1/members?limit=200",
@@ -137,9 +158,12 @@
         "/api/v1/me/setup-tasks",
         "/api/v1/ticket_kinds",
         "/api/v1/members",
-        "/api/v1/me/ticket-drafts"
+        "/api/v1/me/ticket-drafts",
+        "/api/v1/ticket_stages",
+        "/api/v1/ticket_milestones",
+        "/api/v1/ticket_priorities"
       ],
-      "max_calls": 8,
+      "max_calls": 11,
       "max_stages": 1
     },
     {
@@ -157,9 +181,10 @@
         "/api/v1/tickets/:id",
         "/api/v1/tickets/:id/runs",
         "/api/v1/tickets/:id/timeline",
-        "/api/v1/tickets/:id/decisions"
+        "/api/v1/tickets/:id/decisions",
+        "/api/v1/ticket_priorities"
       ],
-      "max_calls": 6,
+      "max_calls": 7,
       "max_stages": 1
     },
     {

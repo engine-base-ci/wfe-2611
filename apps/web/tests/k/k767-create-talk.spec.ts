@@ -429,6 +429,10 @@ async function match(
         pairs: CC_PAIRS,
         base: "/dev/mock/f5",
         skip: SKIP,
+        // 下絵の左の欄も本番と同じ本文の部品（あとから読む編集の部品・K-1460 の作る面）。本番の側と同じく描き終わってから比べる
+        mockReady: async (pg) => {
+          await expect(pg.locator("form .k-f4d-doc").first().locator(":scope > *").first()).toBeAttached();
+        },
       },
     );
     bad.push(...r.bad);

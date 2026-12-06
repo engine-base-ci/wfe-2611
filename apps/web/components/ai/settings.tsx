@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/k";
+import { Checkbox, KSelect, type KOption } from "@/components/k";
 import { ALL_ALLOWED, MODES, type DefaultMode } from "@/lib/agent-modes";
 import { notifyEnabled, setNotify, type NotifyKind } from "@/lib/agent";
 import { agentPermissionRevoke, agentPermissionRules, agentSetDefaultMode, agentUsage } from "@/lib/auth/ext";
@@ -24,31 +24,29 @@ export function AlwaysAllowList() {
         <Shield className="size-4" />
         自分のAI の許可
       </h2>
-      <label className="flex flex-wrap items-center gap-2 text-[14px]">
-        許可の既定
-        <select
-          className="rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--card)] px-2 py-1 text-[16px] md:text-[14px]"
-          value={d.default_mode}
-          onChange={async (e) => {
-            try {
-              await agentSetDefaultMode(e.target.value as DefaultMode);
-              toast("許可の既定を変えました（次に話すときから）");
-            } catch (err) {
-              toast(`変えられませんでした（${err instanceof Error ? err.message : ""}）`);
-            } finally {
-              reload();
-            }
-          }}
-          data-default-mode
-        >
-          {MODES.filter((m) => m.id !== ALL_ALLOWED).map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-        <span className="text-[12px] text-[var(--on-sv)]">全部許可は既定にできません。会話ごとに入力欄で選びます</span>
-      </label>
+      <KSelect
+        size="field"
+        label="許可の既定"
+        name="default_mode"
+        value={d.default_mode}
+        options={MODES.filter((m) => m.id !== ALL_ALLOWED).map((m): KOption => ({
+          value: m.id,
+          label: m.label,
+          look: { kind: "plain", name: m.label },
+        }))}
+        onChange={async (v) => {
+          if (v === null) return;
+          try {
+            await agentSetDefaultMode(v as DefaultMode);
+            toast("許可の既定を変えました（次に話すときから）");
+          } catch (err) {
+            toast(`変えられませんでした（${err instanceof Error ? err.message : ""}）`);
+          } finally {
+            reload();
+          }
+        }}
+        description="全部許可は既定にできません。会話ごとに入力欄で選びます"
+      />
       <div>
         <h3 className="mb-1 text-[14px] font-semibold">いつも許可にしたもの</h3>
         {d.rules.length ? (

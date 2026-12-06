@@ -17,6 +17,8 @@ import { useOpenAddSignal } from "./use-open-add-signal";
 import { useTestSpecs } from "./use-test-specs";
 
 const GROUP = "確認項目の欄";
+/** 詳細で足せない間の行の左の「＋」の title（K-1459） */
+const TEXT_ADD_OFF = "確認項目を足せません";
 
 export type SpecsItemProps =
   | {
@@ -99,6 +101,9 @@ function CreateSpecs({ lines, onChange }: { lines: readonly string[]; onChange: 
               mode="create"
               canEdit
               onRemove={() => onChange(lines.filter((_, j) => j !== i))}
+              onAddRow={() => setOpen(true)}
+              addOff={full}
+              {...(full ? { addTitle: TEXT.limit } : {})}
             />
           ))}
         </ul>
@@ -204,6 +209,9 @@ function DetailSpecs({
                 return specs.edit(latest, title);
               }}
               onRemove={() => specs.remove(row)}
+              onAddRow={() => setDialog(true)}
+              addOff={addOff}
+              addTitle={TEXT_ADD_OFF}
             />
           ))}
         </ul>

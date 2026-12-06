@@ -7,7 +7,7 @@
 //   名前を直す小窓と消す確かめは、押せる形にして口につなぐ手（on…）を受け取る（K-928）。手を渡さなければ見た目だけの形（下絵の mb-group-*）。
 //   ゲストを止める／戻す／外す確かめは、手（onOpenChange・onConfirm）を渡すと押せる形（K-931）。渡さなければ見た目だけの形（下絵の mb-guest-*）
 import type { ReactNode } from "react";
-import { Button, Callout, Confirm, Dialog } from "@/components/k";
+import { Button, Callout, Confirm, Dialog, KSelect, type KOption } from "@/components/k";
 
 /** 選び肢の最後の 1 つの字（選ぶと作る小窓が開く） */
 export const NEW_GUEST_GROUP = "＋ 新しいゲストのグループを作る";
@@ -30,6 +30,8 @@ export interface InboxOption {
   name: string;
 }
 const MOCK_INBOXES: readonly InboxOption[] = ["営業", "受託開発", "経理"].map((n) => ({ id: n, name: n }));
+/** 選ぶ欄（KSelect）の選び肢：顔は字だけ（R3・K-1445） */
+const plain = (value: string, label: string): KOption => ({ value, label, look: { kind: "plain", name: label } });
 
 /** 招くの小窓のゲストのグループの欄。選びは id で持ち（valueId）、欄の値は名前（会社の中で名前は 1 つ・E-GST-002）。
  *  選ぶと onPick に id と名前が来る（最後の「＋ 新しいゲストのグループを作る」は id が null）。open で選び肢を開いた形（下絵だけ） */
@@ -63,59 +65,31 @@ export function GuestGroupField({
   ];
   const list = opts.map((g) => g.name);
   return (
-    <div className="k-field">
-      <label className="k-label" htmlFor="inv-guest-group">
-        ゲストのグループ<span className="k-field-required"> 必須</span>
-      </label>
-      <select
-        id="inv-guest-group"
-        className="k-input"
-        value={value}
-        aria-invalid={error ? true : undefined}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === NEW_VALUE) return onPick?.(null, NEW_GUEST_GROUP);
-          const g = opts.find((o) => o.name === v);
-          if (g) onPick?.(g.id, g.name);
-        }}
-      >
-        {value ? null : <option value="">選ぶ</option>}
-        {list.map((n) => (
-          <option key={n} value={n}>
-            {n}
-          </option>
-        ))}
-        <option value={NEW_VALUE}>{NEW_GUEST_GROUP}</option>
-      </select>
-      {open ? (
-        <div className="k-select-popup" role="listbox" aria-label="ゲストのグループ">
-          {list.map((n) => (
-            <div
-              key={n}
-              className="k-select-item"
-              role="option"
-              aria-selected={n === value}
-              {...(n === value ? { "data-selected": "" } : {})}
-            >
-              <span className="k-select-check" aria-hidden="true">
-                {n === value ? "✓" : ""}
-              </span>
-              {n}
-            </div>
-          ))}
-          <div className="k-select-item" role="option" aria-selected={false}>
-            <span className="k-select-check" aria-hidden="true" />
-            {NEW_GUEST_GROUP}
-          </div>
-        </div>
-      ) : null}
-      {error ? <span className="k-err">{error}</span> : null}
-      {inbox ? (
-        <span className="k-inv-sub">{`このグループの依頼は ${inbox} に届く（作るときに決めた物）`}</span>
-      ) : value ? null : (
-        <span className="k-inv-sub">ゲストのグループを選ぶ。無ければ最後から作る</span>
-      )}
-    </div>
+    <KSelect
+      size="field"
+      label={
+        <>
+          ゲストのグループ<span className="k-field-required"> 必須</span>
+        </>
+      }
+      name="guest_group"
+      value={value || null}
+      options={[...list.map((n) => plain(n, n)), plain(NEW_VALUE, NEW_GUEST_GROUP)]}
+      defaultOpen={open}
+      error={error ?? null}
+      onChange={(v) => {
+        if (v === NEW_VALUE) return onPick?.(null, NEW_GUEST_GROUP);
+        const g = opts.find((o) => o.name === v);
+        if (g) onPick?.(g.id, g.name);
+      }}
+      description={
+        inbox ? (
+          <span className="k-inv-sub">{`このグループの依頼は ${inbox} に届く（作るときに決めた物）`}</span>
+        ) : value ? null : (
+          <span className="k-inv-sub">ゲストのグループを選ぶ。無ければ最後から作る</span>
+        )
+      }
+    />
   );
 }
 
@@ -189,28 +163,26 @@ export function GuestGroupDialog({
           />
           {error ? <span className="k-err">{error}</span> : null}
         </div>
-        <div className="k-field">
-          <label className="k-label" htmlFor="gg-inbox">
-            依頼が届く社内のグループ<span className="k-field-required"> 必須</span>
-          </label>
-          <select
-            id="gg-inbox"
-            className="k-input"
-            value={picked}
-            aria-invalid={inboxError ? true : undefined}
-            onChange={(e) => onInbox?.(e.target.value)}
-          >
-            {list.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-          {inboxError ? <span className="k-err">{inboxError}</span> : null}
-          <span className="k-inv-sub">
-            このグループのゲストが出した依頼は、ここに届く。届いた依頼ごとに、社内で届け先を変えられる
-          </span>
-        </div>
+        <KSelect
+          size="field"
+          label={
+            <>
+              依頼が届く社内のグループ<span className="k-field-required"> 必須</span>
+            </>
+          }
+          name="inbox"
+          value={picked || null}
+          options={list.map((g) => plain(g.id, g.name))}
+          error={inboxError ?? null}
+          onChange={(v) => {
+            if (v !== null) onInbox?.(v);
+          }}
+          description={
+            <span className="k-inv-sub">
+              このグループのゲストが出した依頼は、ここに届く。届いた依頼ごとに、社内で届け先を変えられる
+            </span>
+          }
+        />
         <Callout tone="info">
           ゲストのグループは見せ方のまとまりだけ。グループのゲストは、グループの依頼と、見せる相手にこのグループを選んだチケットを見る
         </Callout>

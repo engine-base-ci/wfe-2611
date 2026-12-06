@@ -13,6 +13,7 @@ import { expect, type Locator, type Page, type Response } from "@playwright/test
 import { admin, uniq } from "./api";
 import type { Newcomer } from "./newcomer";
 import { asPerson } from "./prep";
+import { pickDate } from "../k/create-mock";
 
 export const jstDay = (days = 0): string =>
   new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
@@ -204,11 +205,14 @@ export type ChangeRow = {
   body: string;
   changes: { field: string; from?: unknown; to?: unknown; note?: string }[];
 };
-/** やり取りの更新の行（古い順）。文は画面が changes から作る（K-574）ので、ここでは鍵と値を見る */
+/** やり取りの更新の行（古い順）。文は画面が changes から作る（K-574）ので、ここでは鍵と値を見る。
+ *  作成・リンク・ゲストへの共有の行（K-1465・K-1466 の引き金が作ったとき・つないだときに足す）は数えない（前からの試験の数え方のまま） */
 export const changeRowsOf = (ticketId: string) =>
   admin<ChangeRow>(
     `select author_member_id, body, changes from ticket_messages
-      where ticket_id = $1 and kind = 'change' and deleted_at is null order by created_at, id`,
+      where ticket_id = $1 and kind = 'change' and deleted_at is null
+        and coalesce(changes->0->>'field', '') not in ('created', 'link', 'guest_share')
+      order by created_at, id`,
     [ticketId],
   );
 /** その人の受け箱の行（inapp）のうち、期限・優先度・親を担当者以外が変えたときの知らせの数（自分で変えたら 0・K-440） */
@@ -226,18 +230,18 @@ export const sortNotesOf = async (memberId: string, ticketId: string): Promise<n
 export const makeBtn = (page: Page): Locator =>
   page.locator("header.k-page-head").getByRole("button", { name: "作る", exact: true });
 export const bodyBox = (page: Page): Locator => page.getByRole("textbox", { name: "本文", exact: true });
-/** 項目の表：作る面は group「項目」、詳細は右のパネル（K-1153 の形・aside「チケットのパネル」） */
+/** 属性の並び：作る面も詳細も題名の下の section.k-props（region「属性」・K-1454 の当て所・K-1460 で替えた）。開発用の頁 /dev/f4-items の表は group「項目」 */
 export const itemsGrid = (page: Page): Locator =>
   page
-    .getByRole("group", { name: "項目", exact: true })
-    .or(page.getByRole("complementary", { name: "チケットのパネル", exact: true }));
+    .locator("section.k-props")
+    .and(page.getByRole("region", { name: "属性", exact: true }))
+    .or(page.getByRole("group", { name: "項目", exact: true }));
 /** 項目の表の行（名前の字で始まる組）。名前の列は読み上げから外れているので字で探す */
 export const pairOf = (page: Page, name: string): Locator =>
   page
-    .locator(".k-f4d-pair")
-    .filter({ has: page.locator(".k-f4d-name", { hasText: new RegExp(`^${esc(name)}`) }) })
-    // 詳細の右のパネルの行（K-1153：dt が名前の .k-detail-field）
-    .or(page.locator(".k-detail-field").filter({ has: page.locator("dt", { hasText: new RegExp(`^${esc(name)}$`) }) }));
+    // 属性の並びの行（作る面と詳細・K-1454 の当て所 .k-prop-row／.k-prop-name・K-1460 で替えた）と開発用の頁の表（.k-f4d-pair／.k-f4d-name）
+    .locator(".k-f4d-pair, .k-prop-row")
+    .filter({ has: page.locator(".k-f4d-name, .k-prop-name", { hasText: new RegExp(`^${esc(name)}`) }) });
 /** 左のメニューの「チケットを作る」で作る面を開く。本文の部品が出るまで待つ */
 export async function openCreateFromMenu(page: Page): Promise<void> {
   await page.goto("/tickets");
@@ -256,23 +260,29 @@ export async function writeBody(page: Page, text: string): Promise<void> {
   else await box.click();
   await page.keyboard.type(text);
 }
-/** 期限：日付の欄に直に打つ（D-150.53） */
-export const typeDue = (page: Page, day: string): Promise<void> =>
-  page.getByRole("textbox", { name: "期限", exact: true }).fill(day);
-/** 期限：欄の右の「期限の早見」→ 小窓の「すぐ決める」の名前（来週の月曜など）→「〜にする」 */
+/** 期限：共通の日付の欄 DateField で day（YYYY-MM-DD）の日を 1 回押す（v1.0.4 K-1443・手順は create-mock.ts の pickDate 1 か所） */
+export const typeDue = (page: Page, day: string): Promise<void> => pickDate(page, "due_on", day);
+/** 期限：日付の欄を開き、左の早見「すぐ決める」の名前（来週の月曜など）を 1 回押す（v1.0.4 K-1443・「〜にする」は無い） */
 export async function quickDue(page: Page, quick: string): Promise<void> {
-  await page.getByRole("button", { name: "期限の早見", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-  await expect(dlg).toBeVisible();
-  await dlg.getByRole("button", { name: new RegExp(`^${esc(quick)}`) }).click();
-  await dlg.getByRole("button", { name: /にする$/ }).click();
-  await expect(dlg).toHaveCount(0);
+  await page
+    .locator(".k-datefield")
+    .filter({ has: page.locator("#due_on-label") })
+    .locator(".k-datefield-trigger")
+    .click();
+  const pop = page.locator(".k-datefield-pop");
+  await expect(pop).toBeVisible();
+  await pop
+    .getByRole("group", { name: "すぐ決める" })
+    .getByRole("button", { name: new RegExp(`^${esc(quick)} `) })
+    .click();
+  await expect(pop).toBeHidden();
 }
 /** 題名・担当者（本人）・期限（3 日後）を入れる。本文・項目・確認項目は呼ぶ側が書く */
 export async function fillRequired(page: Page, me: Newcomer, title: string, dueDay = jstDay(3)): Promise<void> {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: me.name }).click();
   await typeDue(page, dueDay);
 }
 /** 作る面の項目の表で、文字の項目に値を入れる */
@@ -311,7 +321,8 @@ export interface CreateOpts {
 export async function fillAndCreate(page: Page, me: Newcomer, title: string, o: CreateOpts = {}): Promise<string> {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: me.name }).click();
   if (o.quick) await quickDue(page, o.quick);
   else await typeDue(page, jstDay(3));
   if (o.extra) await o.extra(page);
@@ -403,12 +414,13 @@ export const verList = (page: Page): Locator =>
 export const diffList = (page: Page): Locator => page.getByRole("list", { name: "差分", exact: true });
 export const restoreBtn = (page: Page, n: number): Locator =>
   page.getByRole("button", { name: `本文を版 ${n} に戻す`, exact: true });
-/** 詳細の題の行の「版と差分」から頁へ移る（頁の見出しが出るまで待つ） */
+/** 詳細の題名の上の行の「版と差分」から頁へ移る（頁の見出しが出るまで待つ）。
+ *  K-1454（v1.0.4）：題の行（header.k-page-head）の操作は題名の上の行の右 .k-ntop-acts に移った（K-1454.md 置き場所を移す表） */
 export async function goVersionsFromDetail(page: Page, ticketId: string): Promise<void> {
   await page
-    .locator("header.k-page-head")
+    .locator(".k-ntop-acts")
     .getByRole("button", { name: "版と差分", exact: true })
-    .or(page.locator("header.k-page-head").getByRole("link", { name: "版と差分", exact: true }))
+    .or(page.locator(".k-ntop-acts").getByRole("link", { name: "版と差分", exact: true }))
     .click();
   await expect(page).toHaveURL(new RegExp(`/tickets/${ticketId}/versions$`));
   await expect(page.getByRole("heading", { level: 1, name: "版と差分", exact: true })).toBeVisible();
@@ -426,13 +438,18 @@ export const talkTab = (page: Page): Locator =>
   panel(page)
     .getByRole("navigation", { name: "パネルのタブ" })
     .getByRole("button", { name: /^やり取り/ });
-export const itemsTab = (page: Page): Locator =>
-  panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name: /^項目/ });
+// 右のパネルのタブ「項目」は K-1454 で無くなった（属性は題名の下にいつも出る・K-1460 で itemsTab を消した）
 /** 「やり取り」のタブを開く（更新の行は `.k-talk-line`） */
 export async function openTalk(page: Page): Promise<Locator> {
   await talkTab(page).click();
   await expect(talkTab(page)).toHaveAttribute("aria-current", "page");
-  const lines = panel(page).locator(".k-talk-line");
+  // 作成とリンクの行（K-1465・K-1466・字は K-1468）は前からの試験の並びに入れない
+  const lines = panel(page)
+    .locator(".k-talk-line")
+    .filter({
+      hasNotText:
+        /がチケットを作りました|を複製して作りました|とリンクしました|の派生元になりました|派生元を .+ にしました/,
+    });
   await expect(lines.first()).toBeVisible();
   return lines;
 }

@@ -2,11 +2,9 @@
 //   （UI-009〜012・017）と、キャンバスとの突き合わせ（UI-027・028）を外し、題の行・パネルのタブと区・担当と日付と関連の行を新しい形に替えた。本文・結果の場所・項目の並びは k571-detail-body.spec.ts が下絵 v2 と持つ。
 //   正のモック：04_design/canvas/TicketDetail.dc.html。口は網の手前で差し替える（前からの土台 tests/features/F5/approve-complete.harness.ts）。
 //   画面の形（実装の役が作る）：
-//     .k-detail の中に 本文の箱 section.k-page（左）と 右のパネル aside[aria-label="チケットのパネル"]（幅 380）
-//     本文の箱の中：article.k-detail-card（頭の行 .k-detail-meta・題名の行 header.k-page-head・帯・本文の道具の帯・区画）と
-//       section[aria-label="子チケット・つながり"]
-//     頭の行の部品：[data-part="kind"]（種別の札）・[data-part="number"]・番号をコピー・[data-part="created"]・[data-part="start"]・
-//       [data-part="due"]・[data-part="stage"]（段の札）
+//     .k-detail の中に 左の列 section.k-nsplit-main と 右のパネル aside[aria-label="チケットのパネル"]（幅 380・タブはやり取りと AI だけ）
+//     左の列の中：article.k-nticket（上の行 .k-ntop・題名 h1#ticket-title・属性の並び section.k-props・帯・本文・確認項目・結果の場所・
+//       ゲストに見せる・実行の記録）と section[aria-label="子チケット・つながり"]（K-1454・v1.0.4 の R15）
 //   キャンバスに在ってまだ使えない物は出し、グレーで押せない（D-145.9）。本当の値が無い字は空（嘘の値を書かない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -59,10 +57,15 @@ const STAGE_NAME: Record<string, string> = {
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 const mdw = (ymd: string) => `${md(ymd)}（${WEEK[new Date(`${ymd}T00:00:00Z`).getUTCDay()]}）`;
 
-const card = (page: Page) => page.locator("article.k-detail-card");
-const meta = (page: Page) => page.locator(".k-detail-meta");
+// K-1454（v1.0.4・R15）：詳細は Notion の頁の作法（左の列 section.k-nsplit-main ＞ article.k-nticket：上の行 .k-ntop → 題名 h1.k-ntitle → 属性の並び section.k-props → 帯 → 本文）。
+//   頭の行（.k-detail-meta）と白いカード（.k-detail-card）は無くなり、種別・開始日・期限・段は属性の行（.k-prop-row[data-prop]）へ、右のパネルは「やり取り」「<名>のAI」の 2 つのタブだけ。
+//   値を選ぶ欄（段・種別は KSelect・期限・開始日は DateField）は K-1455・K-1458 が入れるので、ここは行の字と並びだけを見る（K-1454 が替えた）
+const main = (page: Page) => page.locator(".k-detail > section.k-nsplit-main");
+const card = (page: Page) => page.locator("article.k-nticket");
+const top = (page: Page) => page.locator(".k-nsplit-main .k-ntop");
 const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
-const part = (page: Page, name: string) => meta(page).locator(`[data-part="${name}"]`);
+const prop = (page: Page, key: string) => page.locator(`section.k-props .k-prop-row[data-prop="${key}"] .k-prop-value`);
+const h1Of = (page: Page) => page.locator("h1#ticket-title");
 
 /** 詳細の答え（前からの土台の ticketOf に、頭の行・パネルが読む値を重ねる） */
 function detail(b: Band, ticket: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
@@ -150,113 +153,104 @@ const run = (o: Record<string, unknown>) => ({
   ...o,
 });
 
-test("K226-UI-001 幅 1440：本文の箱（.k-page）と右のパネル（幅 380・左に 1px の線）が横に並び、本文は白いカード（線 #DDE2E9・角丸 8）", async ({
+test("K226-UI-001 幅 1440：左の列（.k-nsplit-main）と右のパネル（幅 380・左に 1px の線）が横に並ぶ。チケットは白いカードでなく縁の無い 1 枚（article.k-nticket・縁 0）（K-1454）", async ({
   page,
 }) => {
   await open(page);
-  const body = await box(page.locator(".k-detail > section.k-page"));
+  const body = await box(main(page));
   const side = await box(panel(page));
   expect(Math.round(side.width)).toBe(380);
   expect(side.x).toBeGreaterThanOrEqual(body.x + body.width - 1);
   expect(await cssOf(panel(page), "border-left-color")).toBe(LINE);
   expect(await cssOf(panel(page), "border-left-width")).toBe("1px");
-  expect(await cssOf(card(page), "background-color")).toBe(WHITE);
-  expect(await cssOf(card(page), "border-top-color")).toBe(LINE);
-  expect(await cssOf(card(page), "border-top-left-radius")).toBe("8px");
+  expect(await cssOf(card(page), "border-top-width")).toBe("0px");
+  await expect(page.locator("article.k-detail-card")).toHaveCount(0);
 });
 
-test("K226-UI-002 頭の行：種別の札（種別の色の塗り・白字・11px）・番号・番号をコピー・作成の時刻（日本時間）・開始日・期限・段の札が 1 行に並ぶ", async ({
+test("K226-UI-002 上の行と属性：題名の上の小さな行に 番号・番号をコピー・作成の時刻（日本時間）が 1 行に並ぶ。種別・開始日・期限・段は属性の行（種別「タスク」・開始日・期限・状態「作業中」）（K-1454）", async ({
   page,
 }) => {
   await open(page, { stage: "doing" }, { due_on: jst(3) });
-  await expect(part(page, "kind")).toHaveText("タスク");
-  expect(await cssOf(part(page, "kind"), "background-color")).toBe("rgb(24, 111, 105)");
-  expect(await cssOf(part(page, "kind"), "color")).toBe(WHITE);
-  expect(await cssOf(part(page, "kind"), "font-size")).toBe("11px");
-  await expect(part(page, "number")).toHaveText("EG-133");
-  await expect(meta(page).getByRole("button", { name: "番号をコピー" })).toBeVisible();
-  await expect(part(page, "created")).toHaveText("作成 10/30 17:44");
-  await expect(part(page, "start")).toContainText("開始日 10/30");
-  await expect(part(page, "due")).toContainText(`期限 ${md(jst(3))}`);
-  await expect(part(page, "stage")).toHaveText("作業中");
+  await expect(top(page).locator(".k-ntop-number")).toHaveText("EG-133");
+  await expect(top(page).getByRole("button", { name: "番号をコピー" })).toBeVisible();
+  await expect(top(page).locator(".k-ntop-dim")).toHaveText("作成 10/30 17:44");
+  await expect(prop(page, "kind")).toContainText("タスク");
+  await expect(prop(page, "start")).toContainText(mdw("2026-10-30"));
+  await expect(prop(page, "due")).toContainText(mdw(jst(3)));
+  await expect(prop(page, "stage")).toContainText("作業中");
   const ys = await Promise.all(
-    ["kind", "number", "stage"].map(async (n) => {
-      const b = await box(part(page, n));
+    [top(page).locator(".k-ntop-number"), top(page).locator(".k-ntop-dim")].map(async (l) => {
+      const b = await box(l);
       return b.y + b.height / 2;
     }),
   );
   expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(3);
+  expect((await box(top(page))).y).toBeLessThan((await box(h1Of(page))).y);
+  await expect(page.locator(".k-detail-meta")).toHaveCount(0);
 });
 
-test("K226-UI-003 題名 h1：20px・700・行の高さ 1.45。h1 は 1 つ。題名の行の右に 複製・版と差分・ほかの操作（K-571 で「〈名前〉のAI と話す」は下絵に無いので外した）", async ({
+test("K226-UI-003 題名 h1：20px・700・行の高さ 1.45。h1 は 1 つ。題名の上の小さな行の右に 複製・版と差分・ほかの操作（K-1454 で題名の行から上の行へ）", async ({
   page,
 }) => {
   await open(page, { stage: "doing" }, {}, 1440, undefined, { assignee: { id: "m2", display_name: "山田" } });
-  const h1 = page.locator("header.k-page-head h1");
+  const h1 = h1Of(page);
   await expect(h1).toHaveText("11 月分の請求書を送る");
-  expect(await cssOf(h1, "font-size")).toBe("20px"); // 正本の h1（K-254 で絵の 22px を 20px に寄せた）
+  expect(await cssOf(h1, "font-size")).toBe("20px"); // 正本の h1（K-254 で絵の 22px を 20px に寄せた・answer=0101138836de）
   expect(await cssOf(h1, "font-weight")).toBe("700");
-  expect(await cssOf(h1, "line-height")).toBe("29px"); // 20px × 1.45（絵の行の高さのまま）
+  expect(await cssOf(h1, "line-height")).toBe("29px"); // 20px × 1.45
   await expect(page.locator("h1")).toHaveCount(1);
-  const acts = page.locator("header.k-page-head .k-page-acts");
+  const acts = top(page).locator(".k-ntop-acts");
   for (const n of ["複製", "版と差分", "ほかの操作"])
     await expect(acts.getByRole("button", { name: n, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /のAI と話す/ })).toHaveCount(0);
-  expect((await box(acts)).x).toBeGreaterThan((await box(h1)).x);
+  expect((await box(acts)).y).toBeLessThan((await box(h1)).y);
 });
 
-test("K226-UI-004 段の札の色：段ごとの塗り（未着手 #6B7585・作業中 #2F4B7C・保留 #4A5563・確認中 #6D4AA6・承認待ち #B45309・実行中 #1D4ED8・完了 #166534）に白字・12px・500", async ({
+test("K226-UI-004 段の名前：属性の「状態」の行に段ごとの名前（未着手・作業中・保留・確認中・承認待ち・実行中・完了）が出る。札の色は段の顔（K-1434 の Face）が持つ（K-1454 で頭の行の札から属性の行へ）", async ({
   page,
 }) => {
-  const colors: Record<string, [string, string]> = {
-    todo: ["未着手", "rgb(107, 117, 133)"],
-    doing: ["作業中", "rgb(47, 75, 124)"],
-    hold: ["保留", "rgb(74, 85, 99)"],
-    checking: ["確認中", "rgb(109, 74, 166)"],
-    awaiting_approval: ["承認待ち", "rgb(180, 83, 9)"],
-    running: ["実行中", "rgb(29, 78, 216)"],
-    done: ["完了", "rgb(22, 101, 52)"],
+  const names: Record<string, string> = {
+    todo: "未着手",
+    doing: "作業中",
+    hold: "保留",
+    checking: "確認中",
+    awaiting_approval: "承認待ち",
+    running: "実行中",
+    done: "完了",
   };
   const m = await open(page);
-  const bad: string[] = [];
-  for (const [key, [name, bg]] of Object.entries(colors)) {
+  for (const [key, name] of Object.entries(names)) {
     const b: Band = { stage: key };
     m.on.ticket = () => ({ status: 200, body: { data: detail(b, {}, { stage: { key, name } }) } });
     await page.reload();
-    await expect(part(page, "stage")).toHaveText(name);
-    const got = [
-      await cssOf(part(page, "stage"), "background-color"),
-      await cssOf(part(page, "stage"), "color"),
-      await cssOf(part(page, "stage"), "font-size"),
-      await cssOf(part(page, "stage"), "font-weight"),
-    ].join(" ");
-    if (got !== `${bg} ${WHITE} 12px 500`) bad.push(`${key}：${got}`);
+    await expect(prop(page, "stage"), key).toContainText(name);
   }
-  expect(bad).toEqual([]);
 });
 
-test("K226-UI-005 期限：過ぎた期限は「M/D（N 日過ぎ）」を赤（#B91C1C）、過ぎていない期限は「M/D」を赤でなく。開始日は「M/D」", async ({
+test("K226-UI-005 期限：過ぎた期限は属性の「期限」に「N 日過ぎ」を赤（#B91C1C）で、過ぎていない期限は「過ぎ」を出さない。開始日は「MM/DD（曜）」（K-1454）", async ({
   page,
 }) => {
   const m = await open(page, { stage: "doing" }, { due_on: jst(-1) });
-  await expect(part(page, "due")).toContainText(`期限 ${md(jst(-1))}（1 日過ぎ）`);
-  expect(await cssOf(part(page, "due").locator("b"), "color")).toBe(RED_TEXT);
+  await expect(prop(page, "due")).toContainText(mdw(jst(-1)));
+  await expect(prop(page, "due")).toContainText("1 日過ぎ");
+  expect(await cssOf(prop(page, "due").locator("[data-over]").first(), "color")).toBe(RED_TEXT);
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }, { due_on: jst(2) }) } });
   await page.reload();
-  await expect(part(page, "due")).toContainText(`期限 ${md(jst(2))}`);
-  await expect(part(page, "due")).not.toContainText("過ぎ");
-  expect(await cssOf(part(page, "due").locator("b"), "color")).not.toBe(RED_TEXT);
-  await expect(part(page, "start")).toContainText("開始日 10/30");
+  await expect(prop(page, "due")).toContainText(mdw(jst(2)));
+  await expect(prop(page, "due")).not.toContainText("過ぎ");
+  await expect(prop(page, "start")).toContainText(mdw("2026-10-30"));
 });
 
-test("K226-UI-006 期限・開始日・作成の時刻が無い（null）：値は空で、「—」も日付も出さない", async ({ page }) => {
+test("K226-UI-006 期限・開始日・作成の時刻が無い（null）：属性の期限・開始日に日付を出さず、「—」も出さない。上の行の「作成」の後ろは空（K-1454）", async ({
+  page,
+}) => {
   await open(page, { stage: "doing" }, { due_on: null, start_on: null, created_at: null });
-  for (const n of ["due", "start"]) {
-    const t = (await part(page, n).innerText()).replace(/期限|開始日/, "").trim();
-    expect(t, n).toBe("");
+  for (const k of ["due", "start"]) {
+    await expect(prop(page, k), k).not.toContainText(/\d{2}\/\d{2}/);
+    await expect(prop(page, k), k).not.toContainText("—");
   }
-  expect((await part(page, "created").innerText()).replace("作成", "").trim()).toBe("");
-  await expect(meta(page)).not.toContainText("—");
+  expect((await top(page).locator(".k-ntop-dim").innerText()).replace("作成", "").trim()).toBe("");
+  await expect(top(page)).not.toContainText("—");
 });
 
 test("K226-UI-007 番号をコピー：押すとクリップボードに番号「EG-133」が入り、「番号をコピーしました」が読み上げに出る（role=status）", async ({
@@ -264,7 +258,7 @@ test("K226-UI-007 番号をコピー：押すとクリップボードに番号�
 }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page);
-  await meta(page).getByRole("button", { name: "番号をコピー" }).click();
+  await top(page).getByRole("button", { name: "番号をコピー" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("EG-133");
   await expect(page.getByRole("status").filter({ hasText: "番号をコピーしました" })).toHaveCount(1);
 });
@@ -279,7 +273,7 @@ test("K226-UI-030 番号をコピーできない（クリップボードが断�
     });
   });
   await open(page);
-  await meta(page).getByRole("button", { name: "番号をコピー" }).click();
+  await top(page).getByRole("button", { name: "番号をコピー" }).click();
   await expect(page.getByRole("status").filter({ hasText: "番号をコピーできませんでした" })).toHaveCount(1);
   await expect(page.getByText("番号をコピーしました")).toHaveCount(0);
 });
@@ -312,75 +306,80 @@ test("K226-UI-008 まだ使えない操作（複製・ほかの操作・版と�
   await expect(talk).not.toHaveAttribute("tabindex", "-1");
 });
 
-test("K226-UI-013 パネルのタブ：項目（今いる）・やり取り・高本のAI。項目の中は 担当・日付と時間・関連・確認項目・実行の記録（最新）の順（K-571）", async ({
+test("K226-UI-013 パネルのタブ：やり取り（今いる）・高本のAI の 2 つ（「項目」は無い）。属性は題名の下の並び（region「属性」）で、パネルの中に見出し「担当」「日付と時間」「関連」は無い（K-1454）", async ({
   page,
 }) => {
   await open(page);
   const tabs = panel(page).getByRole("navigation", { name: "パネルのタブ" });
-  await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
-  await expect(tabs.getByRole("button", { name: "項目", exact: true })).toHaveAttribute("aria-current", "page");
-  const heads = await panel(page).locator("h2").allInnerTexts();
-  expect(heads.map((x) => x.trim())).toEqual(["担当", "日付と時間", "関連", "確認項目", "実行の記録（最新）"]);
+  await expect(tabs.getByRole("button")).toHaveText(["やり取り", "高本のAI"]);
+  await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(main(page).getByRole("region", { name: "属性", exact: true })).toBeVisible();
+  for (const n of ["担当", "日付と時間", "関連"])
+    await expect(panel(page).getByRole("heading", { name: n, exact: true })).toHaveCount(0);
 });
 
-/** パネルの区画の「項目名 → 値」 */
-/** 後ろの葉が値を入れる行（業務の型・親）は、値を見ない（K-431：どちらの形でも通る） */
-const omit = <T extends Record<string, string>>(o: T, ...keys: string[]) =>
-  Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
-async function fieldsOf(page: Page, section: string) {
-  return panel(page)
-    .getByRole("region", { name: section })
-    .locator("dl")
-    .evaluate((dl) => {
-      const out: Record<string, string> = {};
-      const dts = dl.querySelectorAll("dt");
-      dts.forEach((dt) => {
-        // 値の字だけ（頭文字の丸など aria-hidden の飾りと、値の横のボタンは除く）
-        const dd = dt.nextElementSibling?.cloneNode(true) as Element | undefined;
-        dd?.querySelectorAll('[aria-hidden="true"], button').forEach((x) => x.remove());
-        out[dt.textContent!.trim()] = (dd?.textContent ?? "").trim();
-      });
-      return out;
+/** 属性の並びの「行の名前 → 値の字」（印・aria-hidden の飾りと必須の印を除く。値の欄〔選ぶ欄・日付の欄〕の字は残す・K-1454） */
+async function fieldsOf(page: Page, names: readonly string[]) {
+  const all = await page.locator("section.k-props").evaluate((sec) => {
+    const out: Record<string, string> = {};
+    sec.querySelectorAll(".k-prop-row").forEach((row) => {
+      const name = row.querySelector(".k-prop-name")?.textContent?.trim() ?? "";
+      const v = row.querySelector(".k-prop-value")?.cloneNode(true) as Element | undefined;
+      v?.querySelectorAll('[aria-hidden="true"], .k-prop-req').forEach((x) => x.remove());
+      out[name] = (v?.textContent ?? "").replace(/\s+/g, " ").trim();
     });
+    return out;
+  });
+  return Object.fromEntries(names.filter((n) => n in all).map((n) => [n, all[n] ?? ""]));
 }
 
-test("K226-UI-014 担当：担当者は名前・承認する人は承認待ちの承認する人の名前・業務の型は空。承認待ちでなければ承認する人は空", async ({
+test("K226-UI-014 担当：属性の担当者は名前・承認する人は承認待ちの承認する人の名前・優先度は中。承認待ちでなければ承認する人は空（K-1454 でパネルから属性の並びへ）", async ({
   page,
 }) => {
   const m = await open(page, { stage: "awaiting_approval", approval: pending({ approver_name: "佐藤" }) });
-  expect(omit(await fieldsOf(page, "担当"), "業務の型")).toEqual({ 担当者: "高本", 承認する人: "佐藤", 優先度: "中" });
+  const f = await fieldsOf(page, ["担当者", "承認する人", "優先度"]);
+  expect(f["担当者"]).toContain("高本");
+  expect(f["承認する人"]).toBe("佐藤");
+  expect(f["優先度"]).toContain("中");
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }) } });
   await page.reload();
-  expect(omit(await fieldsOf(page, "担当"), "業務の型")).toEqual({ 担当者: "高本", 承認する人: "", 優先度: "中" });
+  expect((await fieldsOf(page, ["承認する人"]))["承認する人"]).toBe("");
 });
 
-test("K226-UI-015 日付と時間：開始日と期限は「MM/DD（曜）」・過ぎた期限は赤で「N 日過ぎ」と押せない「期限を変える」（▾）・予定時間と実績時間は空（K-571 で名前を下絵の「予定時間」「実績時間」に）", async ({
+test("K226-UI-015 日付と時間：属性の開始日と期限は「MM/DD（曜）」・過ぎた期限は「N 日過ぎ」を赤・予定時間は空。期限の行には期限を変える入口が 1 つ（▾ か日付の欄・K-1455）（K-1454）", async ({
   page,
 }) => {
-  await open(page, { stage: "doing" }, { due_on: jst(-2) });
-  const f = await fieldsOf(page, "日付と時間");
-  expect(f).toEqual({ 開始日: mdw("2026-10-30"), 期限: `${mdw(jst(-2))}2 日過ぎ`, 予定時間: "", 実績時間: "" });
-  const due = panel(page).getByRole("region", { name: "日付と時間" }).locator("dd").nth(1);
-  expect(await cssOf(due, "color")).toBe(RED_TEXT);
-  // 「期限を変える」は K-444 が押せる形にする：在る（1 個）だけ見る（K-431 が 1 回だけ替えた）
-  await expect(due.getByRole("button", { name: "期限を変える" })).toHaveCount(1);
+  // K-1455：期限の日付の欄は getTicket の can.due が真のときだけ（偽・無しは字だけ・K1455-UI-014・K484-UI-016）。書ける人の形で開く
+  await open(page, { stage: "doing" }, { due_on: jst(-2) }, 1440, undefined, {
+    can: { delegate: false, complete: false, due: true },
+  });
+  const f = await fieldsOf(page, ["開始日", "期限", "予定時間"]);
+  expect(f["開始日"]).toContain(mdw("2026-10-30"));
+  expect(f["期限"]).toContain(mdw(jst(-2)));
+  expect(f["期限"]).toContain("2 日過ぎ");
+  expect(f["予定時間"]).toBe("");
+  expect(await cssOf(prop(page, "due").locator("[data-over]").first(), "color")).toBe(RED_TEXT);
+  const opener = prop(page, "due").locator('button[aria-label="期限を変える"], .k-datefield-trigger');
+  await expect(opener).toHaveCount(1);
 });
 
-test("K226-UI-016 関連と優先度：グループは名前と接頭辞「営業（EG）」・節目・親は空（会社の項目が無い答え）。優先度は担当の区に中（high は高）。グループの口が 500 ならグループだけ空（K-571 で分類の区を関連・担当に分けた）", async ({
+test("K226-UI-016 関連と優先度：属性のグループは名前と接頭辞「営業（EG）」・節目の行は在る（選ぶ欄は K-1458）。優先度は中（high は高）。グループの口が 500 ならグループの行は出さない（K-1454）", async ({
   page,
 }) => {
   const m = await open(page);
-  expect(omit(await fieldsOf(page, "関連"), "親")).toEqual({ グループ: "営業（EG）", 節目: "" });
-  expect((await fieldsOf(page, "担当"))["優先度"]).toBe("中");
+  const f = await fieldsOf(page, ["グループ", "節目", "優先度"]);
+  expect(f["グループ"]).toContain("営業（EG）");
+  expect("節目" in f).toBe(true); // 節目は K-1458 の選ぶ欄（CS-H の節目）。値の字は節目の葉が決めるので行が在ることだけ
+  expect(f["優先度"]).toContain("中");
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }, { priority: "high" }) } });
   await page.reload();
-  expect((await fieldsOf(page, "担当"))["優先度"]).toBe("高");
+  expect((await fieldsOf(page, ["優先度"]))["優先度"]).toContain("高");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await open(page, { stage: "doing" }, {}, 1440, undefined, {}, true);
-  // グループが分からないときは行ごと出さない（items-panel の group は任意・K-484）。空の行と同じに扱う
-  expect((await fieldsOf(page, "関連"))["グループ"] ?? "").toBe("");
-  expect((await fieldsOf(page, "担当"))["優先度"]).toBe("中");
-  await expect(page.locator("header.k-page-head h1")).toHaveText("11 月分の請求書を送る");
+  // グループが分からないときは行ごと出さない（items-panel の group は任意・K-484）
+  expect((await fieldsOf(page, ["グループ"]))["グループ"] ?? "").toBe("");
+  expect((await fieldsOf(page, ["優先度"]))["優先度"]).toContain("中");
+  await expect(h1Of(page)).toHaveText("11 月分の請求書を送る");
 });
 
 test("K226-UI-018 実行の記録（最新）：いちばん新しい 1 件だけを「高本のAI ・ 11/01 09:00 → 09:12（12 分）」で。走っている実行は終わりの時刻が空。実行が無いと「まだ AI に任せていません」", async ({
@@ -388,7 +387,8 @@ test("K226-UI-018 実行の記録（最新）：いちばん新しい 1 件だ�
 }) => {
   const two = [run({}), run({ id: "0193c5a0-0000-7000-8000-0000000e0100", by: { display_name: "佐藤" } })];
   await open(page, { stage: "doing" }, {}, 1440, two);
-  const sec = panel(page).getByRole("region", { name: "実行の記録（最新）" });
+  // K-1454：実行の記録（最新）は右のパネルから左の列（確認項目・ゲストに見せるの後）へ
+  const sec = main(page).getByRole("region", { name: "実行の記録（最新）" });
   await expect(sec).toContainText("高本のAI ・ 11/01 09:00 → 09:12（12 分）");
   await expect(sec).not.toContainText("佐藤のAI");
   await expect(sec).toHaveAttribute("data-runs", "2");
@@ -408,7 +408,7 @@ test("K226-UI-019 「実行の記録をすべて見る」：押すと小窓「�
   const writes = countWrites(page);
   const two = [run({}), run({ id: "0193c5a0-0000-7000-8000-0000000e0100", by: { display_name: "佐藤" } })];
   await open(page, { stage: "doing" }, {}, 1440, two);
-  await panel(page).getByRole("button", { name: "実行の記録をすべて見る" }).click();
+  await main(page).getByRole("button", { name: "実行の記録をすべて見る" }).click();
   const dlg = page.getByRole("dialog", { name: "実行の記録" });
   await expect(dlg).toBeVisible();
   const items = dlg.getByRole("listitem");
@@ -425,11 +425,11 @@ test("K226-UI-019 「実行の記録をすべて見る」：押すと小窓「�
   await expect(dlg).toHaveCount(0);
 });
 
-test("K226-UI-020 子チケット・つながり：本文のカードの下に別のカード（白・線・角丸 8）・見出し 14px・子を足す と つながりを足す（押せない）・中に嘘の行を出さない", async ({
+test("K226-UI-020 子チケット・つながり：チケット 1 枚（article.k-nticket）の下に別のカード（白・線・角丸 8）・見出し 14px・子を足す と つながりを足す（押せない）・中に嘘の行を出さない", async ({
   page,
 }) => {
   await open(page);
-  const sec = page.locator(".k-detail > section.k-page").getByRole("region", { name: "子チケット・つながり" });
+  const sec = main(page).getByRole("region", { name: "子チケット・つながり" });
   expect((await box(sec)).y).toBeGreaterThan((await box(card(page))).y + (await box(card(page))).height - 1);
   expect(await cssOf(sec, "background-color")).toBe(WHITE);
   expect(await cssOf(sec, "border-top-color")).toBe(LINE);
@@ -455,7 +455,7 @@ for (const w of [768, 375]) {
   test(`K226-UI-022 幅 ${w}：右のパネルは本文の下に出る（画面に被さらない・固定でない）`, async ({ page }) => {
     await open(page, { stage: "doing" }, {}, w);
     expect(await cssOf(panel(page), "position")).not.toBe("fixed");
-    const body = await box(page.locator(".k-detail > section.k-page"));
+    const body = await box(main(page));
     const side = await box(panel(page));
     expect(side.y).toBeGreaterThanOrEqual(body.y + body.height - 1);
   });
@@ -469,7 +469,7 @@ test("K226-UI-023 幅 320・375・768・1024・1440：横溢れ 0。題名 h1 �
     await open(page, { stage: "doing" }, {}, w);
     const o = await overflowX(page);
     if (o !== 0) bad.push(`幅 ${w}：横溢れ ${o}px`);
-    const h1 = page.locator("header.k-page-head h1");
+    const h1 = h1Of(page);
     if ((await leftOf(h1)) < 0) bad.push(`幅 ${w}：h1 の左が画面の外`);
     if ((await firstCharLeft(h1)) < 0) bad.push(`幅 ${w}：h1 の 1 文字目が画面の外`);
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -543,10 +543,10 @@ test("K226-UI-029 右のパネルの「パネルを閉じる」：押すとパ�
 }) => {
   const writes = countWrites(page);
   await open(page);
-  const before = await box(page.locator(".k-detail > section.k-page"));
+  const before = await box(main(page));
   await panel(page).getByRole("button", { name: "パネルを閉じる" }).click();
   await expect(panel(page)).toBeHidden();
-  const wide = await box(page.locator(".k-detail > section.k-page"));
+  const wide = await box(main(page));
   expect(wide.width).toBeGreaterThan(before.width + 300);
   await page.locator(".k-detail").getByRole("button", { name: "パネルを開く" }).click();
   await expect(panel(page)).toBeVisible();
@@ -571,7 +571,7 @@ test("K226-UI-032 「実行の記録」の小窓は右から出る板（キャ�
 }) => {
   for (const w of [1440, 375]) {
     await open(page, { stage: "doing" }, {}, w, [run({})]);
-    await panel(page).getByRole("button", { name: "実行の記録をすべて見る" }).click();
+    await main(page).getByRole("button", { name: "実行の記録をすべて見る" }).click();
     const dlg = page.getByRole("dialog", { name: "実行の記録" });
     await expect(dlg).toBeVisible();
     const b = await box(dlg);

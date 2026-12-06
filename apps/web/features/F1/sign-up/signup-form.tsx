@@ -8,7 +8,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, Callout, Loading, PasswordField, TextField, PAGE_ERROR, errorText } from "@/components/k";
+import { Button, Callout, BrandLoading, PasswordField, TextField, PAGE_ERROR, errorText } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
 import { pendingRoute } from "@/lib/pending-route";
@@ -129,7 +129,7 @@ export function SignupForm() {
     return (
       <AuthFrame links={links}>
         <h1>アカウントを作る</h1>
-        <Loading label="確かめています…" />
+        <BrandLoading label="確かめています…" />
       </AuthFrame>
     );
   return (

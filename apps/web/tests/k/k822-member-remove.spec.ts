@@ -85,6 +85,8 @@ async function openAs(
   mk.set("preview", () => ok(o.prev ?? preview()));
   await openAt(page, owner.token, o.path ?? PATH, o.width ?? 1440);
   await expect(page.locator("section h1").first()).toBeVisible();
+  // 読み込み中も見出しと本文の区画は出る（K-1405）。区画の中の棒が消えて答えが描かれてから進む
+  await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
   return mk;
 }
 async function open(page: Page): Promise<void> {

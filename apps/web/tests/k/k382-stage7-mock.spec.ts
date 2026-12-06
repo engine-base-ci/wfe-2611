@@ -332,7 +332,7 @@ test("K382-UI-007 段のメニュー（prog-menu・幅 1440 と 375）：開い�
   }
 });
 
-test("K382-UI-008 本番の詳細（/tickets/<id>・幅 1440・作業中）は差し込み口の先をつないでも今のまま：段の札「作業中」は押せる形でない・タブは 属性／やり取り／高本のAI（やり取りが押せるかは K-392 の試験が見る）・実績は空・題名の下に帯も「やり取り N」も無い", async ({
+test("K382-UI-008 本番の詳細（/tickets/<id>・幅 1440・作業中）は差し込み口の先をつないでも今のまま：段の札「作業中」は押せる形でない・タブは やり取り／高本のAI（やり取りが押せるかは K-392 の試験が見る）・実績時間の行は無い・題名の下に帯も「やり取り N」も無い（K-1454 の置き場：段の札は属性「状態」の行・タブ 2 つ・実績時間は値があるときだけ）", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -345,18 +345,16 @@ test("K382-UI-008 本番の詳細（/tickets/<id>・幅 1440・作業中）は�
     return { ...r, body: { data: Object.assign(d, { stage: { key: "doing", name: "作業中" } }) } };
   };
   await openTicket(page, 1440);
-  const stage = page.locator('.k-detail-meta [data-part="stage"]');
+  // K-1454（v1.0.4）：段の札は頭の行（.k-detail-meta）から題名の下の属性「状態」の行へ。書けない人（can.progress が無い）は字の札のまま（K-1455）
+  const stage = page.locator('section.k-props .k-prop-row[data-prop="stage"] [data-part="stage"]');
   await expect(stage).toHaveText("作業中");
   expect(await stage.evaluate((e) => e.tagName)).toBe("SPAN");
   const tabs = page.getByRole("navigation", { name: "パネルのタブ" });
-  await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
+  await expect(tabs.getByRole("button")).toHaveText(["やり取り", "高本のAI"]); // K-1454：タブ「項目」は無くなった
   // やり取りのタブは在って名前が「やり取り」であることだけを見る（押せる形にするのは K-392・押せることは K392 の行と前からの K226-UI-008 が見る）
   await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveCount(1);
-  const actual = page
-    .locator(".k-detail-field")
-    .filter({ has: page.locator('dt:text-is("実績時間")') }) // K-571 が行の名前を下絵の「実績時間」にした
-    .locator("dd");
-  await expect(actual).toHaveText("");
+  // K-1454：実績時間の行は値を渡したときだけ出す（K-1454.md 置き場所を移す表・K1454-UI-002「実績時間の行は出ない」）
+  await expect(page.locator('section.k-props .k-prop-row[data-prop="actual"]')).toHaveCount(0);
   expect(await page.locator(".k-detail-bands").evaluate((e) => e.childElementCount)).toBe(0);
   await expect(page.locator(".k-talk-jump")).toHaveCount(0);
   expect(errors, errors.join("\n")).toEqual([]);

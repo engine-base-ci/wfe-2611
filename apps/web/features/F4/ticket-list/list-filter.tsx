@@ -1,18 +1,21 @@
 "use client";
 // 一覧（全部）とグループの一覧の、検索条件の箱と表の上の道具（K-252・キャンバス List・D-145.9）。K-478 で絞りを口の欄につないだ。
-//   言葉の欄（題名か番号で絞る）：100 字まで・打ち終わってから 300ms で 1 回だけ口を呼ぶ（G-16）・打った字はそのまま渡す（そろえるのは口・K-92）。
-//   かんたん：状態の札・親子・担当者・種別・AI に任せている を URL の絞りの組（extra）に出す（全部 AND・欄の名前は features/F7/saved/filter-params.ts）。
-//     状態の札は押したとき段の口を 1 回だけ読み、名前から段の id を引く（開いたときは読まない・URL の stage_id は口にそのまま送り、札は押した形にしない）。
-//   詳しく：条件を組む（features/F7/saved/condition-builder.tsx）。分類・節目・畳む はまだなので押せない（aria-disabled・グレー）。
-//   検索条件を保存：K-479 の SaveViewButton を検索条件の箱と、条件を組むの足（saveAction）の 2 か所に置く（グループの一覧 ?scope= でだけ押せる）。
+//   K-1446（D-128.195）：検索条件は一覧・カレンダー・ガントで同じ帯（filter-band.tsx・filter-bar.tsx）。状態は色の札・種別・優先度・担当者は複数・自分だけ。
+//     欄の名前は features/F7/saved/filter-params.ts（全部 AND）。言葉は帯の中で打ちながら絞る（URL に載せない）。
+//     言葉の欄は部品 useLiveQuery（K-1398・K-1400）：100 字まで・打ち終わってから LIVE_QUERY_WAIT_MS（300ms）で 1 回だけ・変換中は呼ばない・空と Enter はすぐ・前後の空白を落とす（filter-bar.tsx）。
+//   一覧だけ、帯の頭の行（検索条件・かんたん／詳しく・検索条件を保存・畳む）と親子の札を帯の差し込み口（head・groups）に入れる（answer=64c4dc682019 の案 A）。
+//   詳しく：条件を組む（features/F7/saved/condition-builder.tsx）。当てると帯の欄（COND_KEYS）を全部替える。畳む はまだなので押せない（aria-disabled・グレー）。
+//   検索条件を保存：K-479 の SaveViewButton を帯の頭と、条件を組むの足（saveAction）の 2 か所に置く（グループの一覧 ?scope= でだけ押せる）。
 //   表の上の道具：件数は総数を返さない口なので空。まとめて操作・CSV で取り込むは押せない。表示設定は一覧の共通の部品（list-columns.tsx）に
 //     1 行の高さ・並べ方（sort。既定の「更新が新しい順」と同じなら欄を付けない）を差し込む
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { ConditionBuilder, ViewSettings } from "@/features/F7/saved/views";
 import { COND_KEYS, without, withParams } from "@/features/F7/saved/filter-params";
 import { SaveViewButton } from "@/features/F7/saved/save-view-dialog";
 import { useListDensity } from "@/features/F7/saved/use-list-density";
 import { useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
+import { FilterBand } from "./filter-band";
+import { STAGE_ALL } from "./filter-bar";
 import { ColumnSettings, type Columns } from "./list-columns";
 import type { ListExtra } from "./use-ticket-list";
 
@@ -21,14 +24,9 @@ type ExtraProps = { extra?: ListExtra; onExtra?: (next: ListExtra) => void };
 
 /** 言葉の欄に入る字の上限（D-128.157） */
 export const QUERY_MAX = 100;
-/** 打ち終わってから口を呼ぶまで */
-const QUERY_WAIT_MS = 300;
 
-const ALL = "すべて";
-const NOT_DONE = "完了以外";
-const STATES = [ALL, "未着手", "作業中", "確認中", "承認待ち", "実行中", "渡し中", NOT_DONE] as const;
 const FAMILY: readonly { label: string; parent: string | null }[] = [
-  { label: ALL, parent: null },
+  { label: STAGE_ALL, parent: null },
   { label: "親だけ", parent: "none" },
   { label: "子だけ", parent: "any" },
 ];
@@ -52,7 +50,7 @@ function Off({ className, children, label }: { className: string; children: stri
   );
 }
 
-/** 札の行（状態・親子） */
+/** 札の行（親子） */
 function ChipGroup({
   label,
   chips,
@@ -83,178 +81,86 @@ function ChipGroup({
   );
 }
 
-/** 字を 100 字（コードポイント）までに切る */
-const clip = (v: string): string => {
-  const chars = [...v];
-  return chars.length > QUERY_MAX ? chars.slice(0, QUERY_MAX).join("") : v;
-};
-
-/** 言葉の欄の字（打ち終わってから 1 回だけ渡す） */
-function useQueryText(onQuery: (q: string) => void): [string, (v: string) => void] {
-  const [text, setText] = useState("");
-  const sent = useRef("");
-  useEffect(() => {
-    if (text === sent.current) return;
-    const t = window.setTimeout(() => {
-      sent.current = text;
-      onQuery(text);
-    }, QUERY_WAIT_MS);
-    return () => window.clearTimeout(t);
-  }, [text, onQuery]);
-  return [text, (v) => setText(clip(v))];
-}
-
-/** 状態の札：押している札（URL の stage_id は段の名前が分かったときだけ押した形） */
-function stateOf(extra: ListExtra, stages: readonly { id: string; name: string }[] | null): string | null {
-  const id = extra["stage_id"];
-  if (id) return stages?.find((s) => s.id === id)?.name ?? null;
-  if (extra["done"] === "false") return NOT_DONE;
-  return extra["done"] ? null : ALL;
-}
-
-/** 状態の札を押す：すべて・完了以外は段の口を読まない。ほかは段の名前から id を引く（まだなら読んでから） */
-function useStatePick(extra: ListExtra, onExtra: (next: ListExtra) => void, live: boolean) {
-  const names = useStageNames(false);
-  const [wanted, setWanted] = useState<string | null>(null);
-  const stages = names.stages;
-  useEffect(() => {
-    if (wanted === null || stages === null) return;
-    setWanted(null);
-    const hit = stages.find((s) => s.name === wanted);
-    if (hit) onExtra(withParams(extra, { stage_id: hit.id, done: null }));
-  }, [wanted, stages, extra, onExtra]);
-  const pick = (chip: string) => {
-    if (!live) return;
-    if (chip === ALL) return onExtra(without(extra, ["stage_id", "done"]));
-    if (chip === NOT_DONE) return onExtra(withParams(extra, { stage_id: null, done: "false" }));
-    if (stages === null) names.load();
-    setWanted(chip);
-  };
-  return { stages, pick, loadStages: names.load };
-}
-
-interface PickFieldProps {
-  name: string;
-  value: string;
-  options: readonly { value: string; label: string }[];
-  onChange: (v: string) => void;
-}
-
-function PickField({ name, value, options, onChange }: PickFieldProps) {
+/** 帯の頭の行（一覧だけ） */
+function SearchHead({ advanced, onAdvanced, q }: { advanced: boolean; onAdvanced: (v: boolean) => void; q: string }) {
   return (
-    <label className="k-list-search-field" data-live>
-      {name}
-      <select
-        className="k-list-search-input"
-        aria-label={name}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="k-list-search-row">
+      <b>検索条件</b>
+      <span className="k-list-search-seg">
+        <button
+          type="button"
+          className="k-list-search-seg-item"
+          aria-pressed={!advanced}
+          onClick={() => onAdvanced(false)}
+        >
+          かんたん
+        </button>
+        <button
+          type="button"
+          className="k-list-search-seg-item"
+          aria-pressed={advanced}
+          onClick={() => onAdvanced(true)}
+        >
+          詳しく
+        </button>
+      </span>
+      <span className="k-list-search-acts">
+        <SaveViewButton className="k-list-tool" q={q} />
+        <Off className="k-list-tool" label="畳む">
+          畳む ▴
+        </Off>
+      </span>
+    </div>
   );
 }
 
-export function ListSearch({ onQuery, extra = NONE_EXTRA, onExtra }: { onQuery: (q: string) => void } & ExtraProps) {
+/** 検索条件の箱。query は欄の初めの字（下絵が打った字を見せる・本番の一覧は言葉を URL に載せないので渡さない） */
+export function ListSearch({
+  onQuery,
+  query = "",
+  extra = NONE_EXTRA,
+  onExtra,
+}: { onQuery: (q: string) => void; query?: string } & ExtraProps) {
   const live = onExtra !== undefined;
   const set = (next: ListExtra) => onExtra?.(next);
-  const [text, setText] = useQueryText(onQuery);
   const [advanced, setAdvanced] = useState(false);
+  // 保存の小窓に渡す言葉は、帯から最後に渡った字
+  const [text, setText] = useState(query);
+  const sendQuery = useCallback(
+    (q: string) => {
+      setText(q);
+      onQuery(q);
+    },
+    [onQuery],
+  );
   const { people, kinds } = useListNames(live);
-  const states = useStatePick(extra, set, live);
+  const stages = useStageNames(false);
   const family = FAMILY.find((f) => f.parent === (extra["parent"] ?? null))?.label ?? null;
-  const field = (key: string) => (v: string) => set(withParams(extra, { [key]: v }));
   return (
     <>
-      <section className="k-list-search" aria-label="検索条件">
-        <div className="k-list-search-row">
-          <b>検索条件</b>
-          <span className="k-list-search-seg">
-            <button
-              type="button"
-              className="k-list-search-seg-item"
-              aria-pressed={!advanced}
-              onClick={() => setAdvanced(false)}
-            >
-              かんたん
-            </button>
-            <button
-              type="button"
-              className="k-list-search-seg-item"
-              aria-pressed={advanced}
-              onClick={() => setAdvanced(true)}
-            >
-              詳しく
-            </button>
-          </span>
-          <span className="k-list-search-acts">
-            <SaveViewButton className="k-list-tool" q={text} />
-            <Off className="k-list-tool" label="畳む">
-              畳む ▴
-            </Off>
-          </span>
-        </div>
-        <div className="k-list-search-chips">
-          <ChipGroup label="状態" chips={STATES} current={stateOf(extra, states.stages)} onPick={states.pick} />
-          <ChipGroup
-            label="親子"
-            chips={FAMILY.map((f) => f.label)}
-            current={family}
-            onPick={(c) => set(withParams(extra, { parent: FAMILY.find((f) => f.label === c)?.parent ?? null }))}
-          />
-        </div>
-        <div className="k-list-search-fields">
-          <PickField
-            name="種別"
-            value={extra["kind_id"] ?? ""}
-            options={[{ value: "", label: ALL }, ...kinds.map((k) => ({ value: k.id, label: k.name }))]}
-            onChange={field("kind_id")}
-          />
-          {["分類", "節目"].map((name) => (
-            <span key={name} className="k-list-search-field" aria-disabled="true" title={`${name}（準備中）`}>
-              {name}
-              <span className="k-list-search-input">{ALL} ▾</span>
-            </span>
-          ))}
-          <PickField
-            name="担当者"
-            value={extra["assignee_id"] ?? ""}
-            options={[{ value: "", label: ALL }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
-            onChange={field("assignee_id")}
-          />
-          <PickField
-            name="AI に任せている"
-            value={extra["delegated"] ?? ""}
-            options={[
-              { value: "", label: "どちらも" },
-              { value: "true", label: "任せている" },
-            ]}
-            onChange={field("delegated")}
-          />
-          <label className="k-list-search-field" data-live>
-            言葉
-            <input
-              className="k-list-search-input"
-              type="text"
-              aria-label="題名か番号で絞る"
-              placeholder="題名・番号"
-              maxLength={QUERY_MAX}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
+      <FilterBand
+        where="一覧"
+        extra={extra}
+        {...(onExtra ? { onExtra } : {})}
+        query={query}
+        onQuery={sendQuery}
+        head={<SearchHead advanced={advanced} onAdvanced={setAdvanced} q={text} />}
+        groups={
+          <div className="k-list-search-chips">
+            <ChipGroup
+              label="親子"
+              chips={FAMILY.map((f) => f.label)}
+              current={family}
+              onPick={(c) => set(withParams(extra, { parent: FAMILY.find((f) => f.label === c)?.parent ?? null }))}
             />
-          </label>
-        </div>
-      </section>
+          </div>
+        }
+      />
       {advanced ? (
         <ConditionBuilder
           aiSample={AI_SAMPLE}
-          choices={{ people, kinds, stages: states.stages }}
-          onNeedStages={states.loadStages}
+          choices={{ people, kinds, stages: stages.stages }}
+          onNeedStages={stages.load}
           onApply={(params) => set({ ...without(extra, COND_KEYS), ...params })}
           onBack={() => setAdvanced(false)}
           saveAction={<SaveViewButton className="k-btn k-f7-saved-cond-save" q={text} />}

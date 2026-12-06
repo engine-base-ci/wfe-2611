@@ -3,6 +3,7 @@
 //     空の体は 422（欄 body「変える欄がありません」）。組の形の決まり（inputIssues・契約に書ける物だけ）も 422。体が入れ物でなければ入口（契約の strict な形）に任せる。
 //   before：1 つの処理（withTenant）で、送られた欄を持つ組の apply を表の順に呼び、組の答えから答えを組み立てる。
 //     組が断ったら、その処理で書いた物を全部戻して（例外で rollback）組の答えを返す（段と優先度を一緒に送って段が断られたら、優先度も書かない・K-440）。書く所の DB の失敗は 503 E-PAGE-003（何も残らない・11-22 の決め）。
+//   送った字のまま受ける欄（組の asSent・K-1456 の題名）は、体を読み直して入口が揃える前の字を組に渡す。
 //   ログに理由の字・題名を出さない（場所と例外の種類だけ）
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
@@ -85,6 +86,22 @@ export function checkUpdateInput(
   return { input: raw };
 }
 
+/** 送った字のまま受ける欄（組の asSent）のうち送られた物があれば、体を 1 回読み直して、その欄の値が字ならその字に替える（作る口の sentParts と同じ読み方）。
+ *  読めない・物でない・字でなければ入口が揃えた値のまま */
+async function withSent(a: HookArgs, todo: readonly TicketFieldGroup[], sent: readonly string[]): Promise<Row> {
+  const names = todo.flatMap((g) => g.asSent ?? []).filter((f) => sent.includes(f));
+  if (!names.length) return a.input;
+  let body: unknown;
+  try {
+    body = await a.c.req.json();
+  } catch {
+    return a.input;
+  }
+  if (!isObject(body)) return a.input;
+  const typed = names.filter((f) => typeof body[f] === "string").map((f) => [f, body[f]] as const);
+  return { ...a.input, ...Object.fromEntries(typed) };
+}
+
 async function update(pool: pg.Pool, a: HookArgs, groups: readonly TicketFieldGroup[]): Promise<HookReply> {
   const sent = Object.keys(a.input).filter((k) => a.input[k] !== undefined);
   const todo = groups.filter((g) => g.fields.some((f) => sent.includes(f)));
@@ -97,6 +114,7 @@ async function update(pool: pg.Pool, a: HookArgs, groups: readonly TicketFieldGr
         details: [{ field: "body", message: "変える欄がありません" }],
       },
     };
+  const input = await withSent(a, todo, sent);
   let data: Row;
   try {
     data = await withTenant(pool, a.ctx, async (cl) => {
@@ -108,7 +126,7 @@ async function update(pool: pg.Pool, a: HookArgs, groups: readonly TicketFieldGr
         ]);
       }
       for (const g of todo) {
-        const part = Object.fromEntries(g.fields.filter((f) => sent.includes(f)).map((f) => [f, a.input[f]]));
+        const part = Object.fromEntries(g.fields.filter((f) => sent.includes(f)).map((f) => [f, input[f]]));
         const r = await g.apply(cl, a.id!, part);
         if (!r.ok) throw new GroupStop(r.reply);
         parts.push(r.data);

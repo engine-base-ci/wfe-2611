@@ -60,6 +60,17 @@ const shellBody = (o: { support?: number; billing?: number; caps?: string[] } = 
   },
 });
 
+/** 読み直して、外枠の口の答え（response）か網の切れ（requestfailed）が届き、頁の見出しが出るまで待つ。
+ *  K-1409 の後は、運営の印を残した PC では答えの前から項目 6 が出て数の印 0 なので、答えを待ってから数える（K-1409 が足した待ち） */
+async function reloadAnswered(page: Page, ev: "response" | "requestfailed"): Promise<void> {
+  const shell = (r: Request) => /\/api\/v1\/ops\/shell$/.test(r.url());
+  const done =
+    ev === "response" ? page.waitForResponse((res) => shell(res.request())) : page.waitForEvent("requestfailed", shell);
+  await page.reload();
+  await done;
+  await expect(page.locator("#k-main h1").first()).toBeVisible();
+}
+
 async function mockApi(page: Page): Promise<Mock> {
   const m: Mock = {
     calls: [],
@@ -324,7 +335,7 @@ test.describe("K-946 運営の外枠", () => {
       page.getByRole("button", { name: "高本 聖斗のメニュー", exact: true }).locator(".k-avatar"),
     ).toHaveText("高");
     m.on.shell = () => ({ status: 200, body: shellBody({ support: 0, billing: 0 }) });
-    await page.reload();
+    await reloadAnswered(page, "response");
     await expect(nav.locator(".k-nav-badge")).toHaveCount(0);
   });
 
@@ -346,7 +357,7 @@ test.describe("K-946 運営の外枠", () => {
     const m = await mockApi(page);
     await signedIn(page, local(baseURL));
     m.on.shell = () => ({ status: 503, body: { code: "E-PAGE-003" } });
-    await page.reload();
+    await reloadAnswered(page, "response");
     const nav = page.locator(MENU);
     await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveCount(6);
     await expect(nav.locator(".k-nav-badge")).toHaveCount(0);
@@ -354,8 +365,9 @@ test.describe("K-946 運営の外枠", () => {
       page.getByRole("button", { name: "高本 聖斗のメニュー", exact: true }).locator(".k-avatar"),
     ).toHaveText("高");
     m.on.shell = () => "abort";
-    await page.reload();
+    await reloadAnswered(page, "requestfailed");
     await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveCount(6);
+    await expect(nav.locator(".k-nav-badge")).toHaveCount(0);
   });
 
   test("K946-UI-014 狭い幅（375）：左のバーを出さず、帯の左のボタンで引き出しが開き、同じ 6 つが出る。押すと閉じて移る", async ({

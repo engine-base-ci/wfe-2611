@@ -735,7 +735,7 @@ test("K318-UI-026 getMySecurity が 500：外枠と第 2 ナビ（aside）は出
   await expect.poll(() => m.reads).toBe(2);
 });
 
-test("K318-UI-027 読み込みの 3 秒：2.9 秒では本文に文もまとめも無く、3 秒を過ぎて「読み込んでいます…」", async ({
+test("K318-UI-027 読み込み中（R13・K-1401 で D-144.8 の 3 秒を改めた）：時計を進めなくても本文は読み込み中の棒と読み上げ「読み込んでいます…」・まとめはまだ無い・積み石の印は出さない", async ({
   page,
 }) => {
   await mockApi(page, PASSKEY_USER, { holdRead: true });
@@ -745,11 +745,10 @@ test("K318-UI-027 読み込みの 3 秒：2.9 秒では本文に文もまとめ�
   const req = page.waitForRequest((r) => r.url().includes("/api/v1/me/security"));
   await page.goto("/mfa-setup");
   await req;
-  await page.clock.runFor(2_900);
-  await expect(page.locator(SEC).getByText("読み込んでいます…")).toHaveCount(0);
-  await expect(page.locator(`${SEC} .k-sec-summary`)).toHaveCount(0);
-  await page.clock.runFor(200);
+  await expect(page.locator(`${SEC} .k-page-loading-body[aria-busy="true"]`)).toBeVisible();
   await expect(page.locator(`${SEC} [role="status"]`)).toContainText("読み込んでいます…");
+  await expect(page.locator(`${SEC} .k-sec-summary`)).toHaveCount(0);
+  await expect(page.locator(`${SEC} .k-brand-loading`)).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ（共通の道具 matchMock・決め 11）

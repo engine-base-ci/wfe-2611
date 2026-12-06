@@ -140,8 +140,8 @@ row(R["K63-UI-021"], async (page) => {
   await expect(band).toContainText("11 月分の請求書をお送りします。");
   await expect(band).toContainText(MSG.checkNone);
   await expect(band).toContainText("取り消せません");
-  // 帯は題名のすぐ下
-  const h = await page.getByRole("heading", { level: 1 }).boundingBox();
+  // 帯は題名の下の属性の並びのすぐ下（K-1454・v1.0.4：帯は属性の並びの下・本文の上に置く〔K-1454.md 前提と制約・決定ログ 2026-12-02 E3〕。前は題名のすぐ下）
+  const h = await page.locator('section.k-props[aria-label="属性"]').boundingBox();
   const b = await band.boundingBox();
   expect(b!.y).toBeGreaterThan(h!.y);
   expect(b!.y - (h!.y + h!.height)).toBeLessThan(80);

@@ -2,6 +2,7 @@
 // チケットの設定の小窓（K-707・種別／状態 K-708／項目 K-709 で 1 組を使う・同じ組み立てを 3 か所に書かない）：
 //   名前と色を入れて足す小窓（NameColorDialog）・消す確かめ（DeleteConfirm）・保存していない変更の小窓（DiscardConfirm）。
 //   字のうち下絵に無い物は仮（代表に確認中）
+import type { FormEvent, ReactNode } from "react";
 import { Button, Confirm, Dialog, NoticeBox, TextField } from "@/components/k";
 import { ColorPick, type Tone } from "./views";
 
@@ -26,8 +27,46 @@ export interface NameColorDialogProps {
 }
 
 export function NameColorDialog(p: NameColorDialogProps) {
+  return (
+    <AddDialog open={p.open} title={p.title} notice={p.notice} busy={p.busy} onSubmit={p.onSubmit} onClose={p.onClose}>
+      <TextField
+        label="名前"
+        name={`${p.toneName}_name`}
+        value={p.name}
+        required
+        error={p.nameError}
+        onChange={(e) => p.onName(e.target.value)}
+      />
+      <ColorPick value={p.tone} name={p.toneName} onChange={p.onTone} />
+    </AddDialog>
+  );
+}
+
+// ---------------------------------------------------------------- 足す小窓の外枠
+export interface AddDialogProps {
+  open: boolean;
+  /** 見出し（「優先度を足す」など） */
+  title: string;
+  /** 小窓の上の赤い箱 */
+  notice?: string | undefined;
+  busy: boolean;
+  onSubmit: () => void;
+  onClose: () => void;
+  /** 欄 */
+  children: ReactNode;
+}
+
+/** 足す小窓の外枠（種別・状態・優先度・節目で 1 か所）：答えを待つ間は閉じない・送らない。Enter でも送る */
+export function AddDialog(p: AddDialogProps) {
   const close = () => {
     if (!p.busy) p.onClose();
+  };
+  const submit = () => {
+    if (!p.busy) p.onSubmit();
+  };
+  const onForm = (e: FormEvent) => {
+    e.preventDefault();
+    submit();
   };
   return (
     <Dialog
@@ -39,30 +78,15 @@ export function NameColorDialog(p: NameColorDialogProps) {
           <Button variant="outlined" onClick={close} disabled={p.busy}>
             やめる
           </Button>
-          <Button onClick={() => (p.busy ? undefined : p.onSubmit())} loading={p.busy}>
+          <Button onClick={submit} loading={p.busy}>
             足す
           </Button>
         </>
       }
     >
-      <form
-        className="k-dialog-stack"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!p.busy) p.onSubmit();
-        }}
-      >
+      <form className="k-dialog-stack" noValidate onSubmit={onForm}>
         {p.notice ? <NoticeBox>{p.notice}</NoticeBox> : null}
-        <TextField
-          label="名前"
-          name={`${p.toneName}_name`}
-          value={p.name}
-          required
-          error={p.nameError}
-          onChange={(e) => p.onName(e.target.value)}
-        />
-        <ColorPick value={p.tone} name={p.toneName} onChange={p.onTone} />
+        {p.children}
       </form>
     </Dialog>
   );

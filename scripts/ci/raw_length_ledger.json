@@ -2179,14 +2179,6 @@
   },
   {
    "file": "apps/web/components/ai/chat.css",
-   "selector": "@layer components >> .kc .composer:focus-within .cbox",
-   "prop": "outline",
-   "value": "2px solid var(--primary-c)",
-   "count": 1,
-   "reason": "前の世代の会話の部品（D-128.78 で外す側）。生成物で、作り手 06_mockup/export_web_css.py が書いた値。外すときに台帳から消える"
-  },
-  {
-   "file": "apps/web/components/ai/chat.css",
    "selector": "@layer components >> .kc .cpick",
    "prop": "font-size",
    "value": "12px",
@@ -6045,16 +6037,8 @@
    "file": "apps/web/components/ai/settings.tsx",
    "selector": "className",
    "prop": "任意値",
-   "value": "md:text-[14px]",
-   "count": 1,
-   "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
-  },
-  {
-   "file": "apps/web/components/ai/settings.tsx",
-   "selector": "className",
-   "prop": "任意値",
    "value": "text-[12px]",
-   "count": 4,
+   "count": 3,
    "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
   },
   {
@@ -6070,15 +6054,7 @@
    "selector": "className",
    "prop": "任意値",
    "value": "text-[14px]",
-   "count": 4,
-   "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
-  },
-  {
-   "file": "apps/web/components/ai/settings.tsx",
-   "selector": "className",
-   "prop": "任意値",
-   "value": "text-[16px]",
-   "count": 1,
+   "count": 3,
    "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
   },
   {
@@ -6918,22 +6894,6 @@
    "selector": ".k-search label",
    "prop": "width",
    "value": "280px",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/components/k/shell.css",
-   "selector": ".k-search label:focus-within",
-   "prop": "outline",
-   "value": "2px solid var(--k-primary)",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/components/k/shell.css",
-   "selector": ".k-search label:focus-within",
-   "prop": "outline-offset",
-   "value": "1px",
    "count": 1,
    "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
   },

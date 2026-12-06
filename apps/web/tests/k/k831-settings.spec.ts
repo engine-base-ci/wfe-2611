@@ -15,6 +15,8 @@ import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const PATH = "/settings/company";
 const SEC = 'section[aria-labelledby="wset-title"]';
+/** 答えが来た本文の区画（読み込み中も同じ区画に見出しと棒が出る・K-1405。棒の無い区画を待つ） */
+const READY = `${SEC}:not(:has(.k-page-loading-body))`;
 const FILE = 'input[type="file"]';
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const nameBox = (page: Page) => page.getByLabel("名前", { exact: true });
@@ -87,7 +89,7 @@ for (const [id, st] of Object.entries(STATES)) {
         async (page) => {
           await mockOps(page, st.settings ? { settings: st.settings } : {});
           await openAt(page, (viewer ?? owner).token, PATH, w);
-          await expect(page.locator(`${SEC}, section[aria-label="設定"]`).first()).toBeVisible();
+          await expect(page.locator(`${READY}, section[aria-label="設定"]`).first()).toBeVisible();
           await st.drive?.(page);
         },
         { pairs: SET_PAIRS, base: MOCK_BASE, blur: id !== "st-name-error", ...(st.skip ? { skip: st.skip } : {}) },
@@ -422,7 +424,7 @@ test("K831-UI-022 幅 320・375・768・1024・1440：横のはみ出し 0（数
   });
   for (const w of [320, 375, 768, 1024, 1440]) {
     await openAt(page, owner.token, PATH, w);
-    await expect(page.locator(SEC)).toBeVisible();
+    await expect(page.locator(READY)).toBeVisible();
     await page.locator(FILE).setInputFiles(png(TWO_MB + 1));
     await pick(page, 0).click();
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
