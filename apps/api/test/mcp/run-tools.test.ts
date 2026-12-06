@@ -79,6 +79,13 @@ describe("K-1532 MCP の道具 M7（実行）", () => {
     expect(r["outcome"]!.enum).toEqual(["done", "failed"]);
     expect(r["checks"]!.type).toBe("array");
     for (const t of ts) expect(t.inputSchema.additionalProperties, t.name).toBe(false);
+    // 識別子の欄（ticket_id・run_id）は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+    for (const t of ts) {
+      const props = t.inputSchema.properties as Record<string, { description?: string }>;
+      for (const k of ["ticket_id", "run_id"].filter((x) => x in props)) {
+        expect(props[k]!.description ?? "", `${t.name}.${k}`).toMatch(/uuid/i);
+      }
+    }
 
     const cases: [string, Record<string, unknown>, Call][] = [
       ["run_get", { ticket_id: T }, { op: "getTicketClaudeRun", req: { params: { id: T } } }],

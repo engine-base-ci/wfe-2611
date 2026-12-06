@@ -62,7 +62,7 @@ describe("K-1532 読む（getTicketClaudeRun）", () => {
     const viewer = await h.person("見るだけの人", { ability: "view" });
     const v = await view(await h.get(viewer, t));
     expect(v.can).toEqual({ start: false, why: "role", stop: false });
-    const blind = await h.person("見えない人", { ability: null });
+    const blind = await h.person("見えない人", { ability: null, scope: "other" });
     const outsider = await h.k.f.person(h.k.O.tenantId, h.k.O.rootScope, { name: "別の会社の人", ticketAbility: "edit" });
     for (const [p, id] of [
       [blind, t],
@@ -202,7 +202,7 @@ describe("K-1532 始める（startTicketClaudeRun）", () => {
     const halted = await h.person("止められた人");
     await h.k.f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [halted.id]);
     for (const p of [viewer, halted]) expect((await h.start(p, t)).status).toBe(403);
-    const blind = await h.person("見えない", { ability: null });
+    const blind = await h.person("見えない", { ability: null, scope: "other" });
     const outsider = await h.k.f.person(h.k.O.tenantId, h.k.O.rootScope, { name: "外の人", ticketAbility: "edit" });
     for (const p of [blind, outsider]) expect((await h.start(p, t)).status).toBe(404);
     expect((await h.start(owner, randomUUID())).status).toBe(404);
@@ -371,7 +371,7 @@ describe("K-1532 進みを残す（reportClaudeRunProgress）", () => {
     const mate = await h.person("同僚 2");
     const body = { kind: "note", text: "横から書く" };
     for (const p of [owner, admin, mate]) expect((await h.progress(p, id, body)).status).toBe(403);
-    const blind = await h.person("見えない 2", { ability: null });
+    const blind = await h.person("見えない 2", { ability: null, scope: "other" });
     const outsider = await h.k.f.person(h.k.O.tenantId, h.k.O.rootScope, { name: "外 2", ticketAbility: "edit" });
     for (const p of [blind, outsider]) expect((await h.progress(p, id, body)).status).toBe(404);
     expect((await h.progress(asker, randomUUID(), body)).status).toBe(404);
