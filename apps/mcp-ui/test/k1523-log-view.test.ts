@@ -15,8 +15,8 @@ import {
   readLog,
   readTicketHead,
   shapeEntry,
-  type ToolReply,
 } from "../cards/log/log-view";
+import type { ToolResultLike as ToolReply } from "../build/outcome";
 
 // 物語の今日は 2026-12-06（日）。10:50 JST ＝ 01:50 UTC
 const NOW = new Date("2026-12-06T01:50:00Z");
@@ -58,6 +58,8 @@ describe("K-1523 記録のカードの決まった形", () => {
       expect(r.entries).toHaveLength(1);
     }
     expect(readLog(bad(401, "UNAUTHENTICATED"))).toEqual({ kind: "auth" });
+    // 読み分けは outcomeOf の順のまま：401 は MCP_PLAN_CLOSED より先（K1519-UNIT-001）
+    expect(readLog(bad(401, "MCP_PLAN_CLOSED"))).toEqual({ kind: "auth" });
     expect(readLog(bad(403, "MCP_PLAN_CLOSED", "いまのプランでは使えません（記録）"))).toEqual({ kind: "plan" });
     expect(readLog(bad(403, "FORBIDDEN", "この操作をする権限がありません"))).toEqual({
       kind: "closed",
@@ -74,6 +76,8 @@ describe("K-1523 記録のカードの決まった形", () => {
       });
     }
     for (const s of [429, 500, 503]) expect(readLog(bad(s, null))).toEqual({ kind: "error" });
+    // 器の誤り（K-1519 の callTool が例外を替えた形）も読めない
+    expect(readLog(bad(0, "HOST_CALL_FAILED"))).toEqual({ kind: "error" });
     expect(readLog({ isError: true, content: [{ type: "text", text: "x" }] })).toEqual({ kind: "error" });
     expect(readLog(null)).toEqual({ kind: "error" });
     expect(readLog(undefined)).toEqual({ kind: "error" });
@@ -101,6 +105,8 @@ describe("K-1523 記録のカードの決まった形", () => {
     expect(shapeEntry(entry({ via: null }), NOW).via).toBe(false);
     expect(shapeEntry(entry({ via: "web" }), NOW).via).toBe(false);
     expect(shapeEntry(entry({ actor: null }), NOW).who).toBe(LOG_TEXT.actorNone);
+    // 口の toEntry は actor_name が無いと name: "" を返す
+    expect(shapeEntry(entry({ actor: { id: "m1", name: "" } }), NOW).who).toBe(LOG_TEXT.actorNone);
     expect(shapeEntry(entry({ target: { type: "members", id: "m2", label: "佐藤" } }), NOW).target).toBeNull();
     expect(shapeEntry(entry({ target: null }), NOW).target).toBeNull();
     expect(shapeEntry(entry({ target: { type: "tickets", id: "t1", label: null } }), NOW).target).toBeNull();
@@ -189,6 +195,11 @@ describe("K-1523 記録のカードの決まった形", () => {
     expect(headOf({ input: { kind: "ai" }, range: null, scope: "all", ticket: null, rows, now: NOW }).sub).toBe(
       "新しい順。Claude からの操作は名前のあとに札",
     );
+    // 読み込み中・取りやめの頭（範囲を知る前・行なし）
+    expect(headOf({ input: { from: TODAY_FROM }, range: null, scope: "all", ticket: null, rows: [], now: NOW })).toEqual({
+      title: "今日の記録",
+      sub: "新しい順。Claude からの操作は名前のあとに札",
+    });
     const tid = "11111111-1111-4111-8111-111111111111";
     const one = { input: { ticket_id: tid }, range: null, scope: "all" as const, rows, now: NOW };
     expect(headOf({ ...one, ticket: { number: "EG-128", title: "セイコー商事の 11 月分の請求書を送る" } })).toEqual({
@@ -249,7 +260,11 @@ describe("K-1523 記録のカードの決まった形", () => {
       meFailed: "自分の操作を読めませんでした。もう一度押してください。",
       openFailed: "Kaname を開けませんでした。もう一度押してください。",
       fullFailed: "広い形で開けませんでした。Kaname で開いてください。",
+      fullOff: "この画面では全画面にできません。",
       loadMore: "続きを読む",
+      cancelledTitle: "読み込みを取りやめました",
+      cancelledBody: "もう一度読むと、記録を表示します。",
+      noWeb: "Kaname の場所を受け取れませんでした。会話でもう一度記録を頼んでください。",
     });
     expect(LOG_TEXT.ranges).toEqual([
       { key: "me", label: "自分の操作" },
