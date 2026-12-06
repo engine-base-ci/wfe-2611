@@ -1,4 +1,4 @@
-// K-1512「自分の PC をつなぐの画面（v1.0.5）」の画面の試験（実 Chrome・K1512-UI-001〜029・実装より先に積む）。
+// K-1512「自分の PC をつなぐの画面（v1.0.5）」の画面の試験（実 Chrome・K1512-UI-001〜030・実装より先に積む）。
 //   画面：/setup/bridge（features/F3/connect-pc）。正のモック：/dev/mock/f3-pc の v105-* の 26 状態（mocks-v105.tsx・parts-v105.tsx。v105-env-dev は人の確かめ K1512-HC-001）。
 //   決め：D-191.1（1 往復の後だけ「使える」）・D-191.2（もう入っている PC は版でそろえる）・D-191.3（開発用と本番の口を分ける）・D-191.4／D-191.22（Mac は Universal 1 本・署名なし）。
 //   Kaname の口（/api/v1/…）とこの PC の口（127.0.0.1:38617）は網の手前（page.route）で差し替える。本人の Bridge には届かせない。開発用の口 38618 は呼ばれたら数える（本番の画面は呼ばない）。
@@ -259,7 +259,7 @@ test("K1512-UI-011 この PC の Bridge が同じ版：比べの口に ?version=
 });
 
 
-test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み → Bridge が止まる間も置き換え中 → つながる → 使える。つないでいる PC の古い版にもカード", async ({
+test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み → Bridge が止まる間も置き換え中 → つながる → 使える", async ({
   page,
 }) => {
   const m = await mockApi(page);
@@ -294,18 +294,19 @@ test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み �
   m.devices = [mac()];
   await expect(card(page)).toHaveCount(0, WAIT);
   await expect(pill(page)).toHaveText("使える");
+});
 
-  // つないでいる PC の古い Bridge：カード old が出て、押すとコードを作らず POST /update を本文なしで呼ぶ
-  const p2 = await page.context().newPage();
-  const m2 = await mockApi(p2, [mac({ version: "0.9.4" })]);
-  m2.local.ping = ping({ version: "0.9.4", connected: true, device_id: D1 });
-  m2.latest = release("old");
-  await open(p2);
-  await expect(card(p2)).toHaveAttribute("data-this-pc", "old", WAIT);
-  await card(p2).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
-  await expect.poll(() => m2.local.updates).toEqual([{}]);
-  expect(m2.codes).toBe(0);
-  await p2.close();
+test("K1512-UI-030 つないでいる PC の古い Bridge：カード old が出て、押すとコードを作らず POST /update を本文なしで呼ぶ", async ({
+  page,
+}) => {
+  const m = await mockApi(page, [mac({ version: "0.9.4" })]);
+  m.local.ping = ping({ version: "0.9.4", connected: true, device_id: D1 });
+  m.latest = release("old");
+  await open(page);
+  await expect(card(page)).toHaveAttribute("data-this-pc", "old", WAIT);
+  await card(page).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
+  await expect.poll(() => m.local.updates).toEqual([{}]);
+  expect(m.codes).toBe(0);
 });
 
 test("K1512-UI-013 置き換えの失敗：失敗の文・「もう一度置き換える」で POST /update の 2 回目・「Mac 用を受け取る（手で入れ直す）」で受け取りの口", async ({
