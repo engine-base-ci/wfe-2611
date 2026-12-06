@@ -1,11 +1,12 @@
 // K-1512「自分の PC をつなぐの画面（v1.0.5）」の画面の試験（実 Chrome・K1512-UI-001〜030・実装より先に積む）。
-//   画面：/setup/bridge（features/F3/connect-pc）。正のモック：/dev/mock/f3-pc の v105-* の 26 状態（mocks-v105.tsx・parts-v105.tsx。v105-env-dev は人の確かめ K1512-HC-001）。
+//   画面：/setup/bridge（features/F3/connect-pc）。見た目の突き合わせ（UI-001）・幅（UI-028）・キーボード（UI-029）は k1512-connect-pc-v105-look.spec.ts（700 行の内に分けた）。
+//   正のモック：/dev/mock/f3-pc の v105-* の 26 状態（mocks-v105.tsx・parts-v105.tsx。v105-env-dev は人の確かめ K1512-HC-001）。
 //   決め：D-191.1（1 往復の後だけ「使える」）・D-191.2（もう入っている PC は版でそろえる）・D-191.3（開発用と本番の口を分ける）・D-191.4／D-191.22（Mac は Universal 1 本・署名なし）。
 //   Kaname の口（/api/v1/…）とこの PC の口（127.0.0.1:38617）は網の手前（page.route）で差し替える。本人の Bridge には届かせない。開発用の口 38618 は呼ばれたら数える（本番の画面は呼ばない）。
 //   固定の待ち（waitForTimeout）は使わない：口の答えは約束で止めて放し、一覧の次の読みは画面の変わりを expect で待つ（一覧は 5 秒ごと・15 秒まで）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
-import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
+import { expect, test } from "@playwright/test";
+import { expectArrived } from "../_lib/arrive";
 import {
   BODY,
   MINI,
@@ -43,16 +44,11 @@ import {
   steps,
   stateOf,
   again,
-  overflowX,
   wakeFrames,
   UPDATING,
   type Dev,
   type Res,
 } from "./k1512-connect-pc-kit";
-import {
-  pairs,
-  DRIVE,
-} from "./k1512-connect-pc-drive";
 
 // ---------------------------------------------------------------- 小窓（はじめて）
 
@@ -151,7 +147,7 @@ test("K1512-UI-006 受け取りの口が 401：入り直しへ（/login?next=%2F
   m.download = { status: 401, code: "UNAUTHENTICATED" };
   await open(page);
   await step(page, 0).locator('[data-take="mac"]').click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
 });
 
 test("K1512-UI-007 アプリがコードを受け取った → 1 往復を確かめている → 使える：小窓の 2 段目 ✓・3 段目の進み・使えるで小窓が閉じる", async ({
@@ -257,7 +253,6 @@ test("K1512-UI-011 この PC の Bridge が同じ版：比べの口に ?version=
   await expect(card(p2).getByRole("button", { name: "この PC の Bridge につなぐ" })).toBeEnabled();
   await p2.close();
 });
-
 
 test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み → Bridge が止まる間も置き換え中 → つながる → 使える", async ({
   page,
@@ -463,7 +458,7 @@ test("K1512-UI-017 別のアカウントとつながっている Bridge：切り
   expect(m.local.pairs[1]?.["switch"]).toBe(true);
 });
 
-test("K1512-UI-018 Bridge の窓の中：自分でつなぎ、確かめの文と行の進み（verify checking で [済み・済み・いま]）。使えるになると文が消える", async ({
+test("K1512-UI-018 Bridge の窓の中：自分でつなぎ、確かめの文と行の進み（verify checking でこの PC の行だけ [済み・済み・いま]・ほかの PC の行は [済み・いま・まだ]）。使えるになると文が消える", async ({
   page,
 }) => {
   await setUa(page, BRIDGE_WIN_UA);
@@ -481,6 +476,10 @@ test("K1512-UI-018 Bridge の窓の中：自分でつなぎ、確かめの文と
   // Bridge が確かめの AI を動かし始めた（/ping の verify checking）→ 2 段目は済み（下絵 v105-app-checking・P27）
   m.local.ping = ping({ device_id: D1, verify: "checking" });
   await expect.poll(() => stateOf(steps(row(page))), WAIT).toEqual(["done", "done", "now"]);
+  // ほかの PC（mini）の行も確かめ中：/ping の verify はこの PC の行にだけ効く。mini の行は前のまま（2 段目が「いま」）
+  m.devices = [mac({ ...checking(), verified_at: null }), mini({ ...checking(), verified_at: null })];
+  await expect.poll(() => stateOf(steps(row(page, MINI))), WAIT).toEqual(["done", "now", "todo"]);
+  expect(await stateOf(steps(row(page)))).toEqual(["done", "done", "now"]);
   m.devices = [mac()];
   await expect(page.locator(`${BODY} p.k-pc-note[role="status"]`)).toHaveCount(0, WAIT);
 });
@@ -615,92 +614,3 @@ test("K1512-UI-027 一覧の読み込み中と失敗：止めている間は読�
   await expect(page.locator(BODY)).toContainText(msg("E-PAGE-007"), WAIT);
   await expect(page.locator(`${BODY} .k-state[data-state="error"] button`).first()).toBeVisible();
 });
-
-test("K1512-UI-028 幅 320〜1440：小窓の確かめ中・置き換え中のカード・通らなかった行で横のはみ出し 0、押す物は 24px 以上", async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  const bad: string[] = [];
-  const size = async (p: Page, name: string, w: number, loc: ReturnType<Page["locator"]>) => {
-    const r = (await loc.first().boundingBox())!;
-    if (!r || r.width < 24 || r.height < 24) bad.push(`幅 ${w}：${name} ${r?.width}×${r?.height}`);
-    const o = await overflowX(p);
-    if (o !== 0) bad.push(`幅 ${w}：${name} の時の横のはみ出し ${o}`);
-  };
-  for (const w of [320, 375, 768, 1024, 1440]) {
-    const a = await page.context().newPage();
-    await setUa(a, MAC_UA);
-    const ma = await mockApi(a);
-    await open(a, w, 812);
-    await size(a, "Mac 用を受け取る", w, step(a, 0).locator('[data-take="mac"]'));
-    ma.devices = [mac({ ...checking(), verified_at: null })];
-    await expect(steps(step(a, 2))).toBeVisible(WAIT);
-    await size(a, "小窓の確かめ中", w, step(a, 2).locator(".k-step-dot"));
-    await a.close();
-
-    const b = await page.context().newPage();
-    const mb = await mockApi(b);
-    mb.local.ping = ping({ version: "0.9.4" });
-    mb.latest = release("old");
-    mb.local.progress = UPDATING("now", "todo");
-    await open(b, w, 812);
-    await size(b, "最新に置き換えてつなぐ", w, card(b).getByRole("button", { name: "最新に置き換えてつなぐ" }));
-    await card(b).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
-    await expect(card(b)).toHaveAttribute("data-this-pc", "updating");
-    await size(b, "置き換え中のボタン", w, card(b).locator(".k-pc-btn"));
-    await b.close();
-
-    const c = await page.context().newPage();
-    await mockApi(c, [mac({ ...failed(), health: [LOGIN_NG] })]);
-    await open(c, w, 812);
-    await size(c, "もう一度確かめる", w, again(row(c)));
-    await c.close();
-  }
-  expect(bad, bad.join("\n")).toEqual([]);
-});
-
-test("K1512-UI-029 キーボード：受け取るボタンに焦点 → Enter・通らなかった行の「もう一度確かめる」に焦点 → Enter", async ({
-  page,
-}) => {
-  await setUa(page, MAC_UA);
-  const m = await mockApi(page);
-  await open(page);
-  await step(page, 0).locator('[data-take="mac"]').focus();
-  await page.keyboard.press("Enter");
-  await expect.poll(() => m.downloads.map((d) => d.os)).toEqual(["mac"]);
-
-  const p2 = await page.context().newPage();
-  const m2 = await mockApi(p2, [mac({ ...failed(), health: [] })]);
-  await open(p2);
-  await again(row(p2)).focus();
-  await p2.keyboard.press("Enter");
-  await expect.poll(() => m2.probes.length).toBe(1);
-  await p2.close();
-});
-
-for (const [id, c] of Object.entries(DRIVE)) {
-  for (const w of MATCH_WIDTHS) {
-    test(`K1512-UI-001 ${id} 幅 ${w}：札・補足・進み・この PC のカード・小窓の段の中身・上の知らせの値がモック /dev/mock/f3-pc/${id} と同じ（共通の道具 matchMock）`, async ({
-      browser,
-    }) => {
-      test.setTimeout(60_000);
-      const opts = { pairs: pairs(), base: "/dev/mock/f3-pc", blur: true, skip: c.skip ?? [] } as MatchOptions;
-      const { rows: got, bad } = await matchMock(
-        browser,
-        id,
-        w,
-        async (page) => {
-          if (c.ua) await setUa(page, c.ua, c.touch ?? 0);
-          if (c.seen || c.device) await remember(page, { seen: c.seen ?? false, ...(c.device ? { device: c.device } : {}) });
-          const m = await mockApi(page);
-          await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
-          await c.act(page, m);
-          await page.evaluate(() => window.scrollTo(0, 0));
-        },
-        opts,
-      );
-      expect(got.length, "比べた役がある").toBeGreaterThan(1);
-      expect(bad).toEqual([]);
-    });
-  }
-}

@@ -227,6 +227,11 @@ describe("この PC の Bridge のカード", () => {
     const linked = { ...base, ping: ping({ connected: true, device_id: "d1" }), devices: [dev()] };
     expect(thisPcKindOf({ ...linked, update: { phase: "updating", steps: [], message: null } })).toBe("updating");
     expect(thisPcKindOf({ ...linked, compare: "old" })).toBe("old");
+    // P42：つないでいても壊れた Bridge（比べ broken）はカードを出す。つないでいて版が空（比べられない・unknown）はカードなし
+    expect(thisPcKindOf({ ...linked, compare: "broken" })).toBe("broken");
+    expect(
+      thisPcKindOf({ ...linked, ping: ping({ connected: true, device_id: "d1", version: "" }), compare: "unknown" }),
+    ).toBeNull();
     // 置き換えの 2 段目で Bridge が止まり /ping が届かない（where web）間も置き換え中のまま
     expect(
       thisPcKindOf({ ...base, where: "web", ping: null, update: { phase: "updating", steps: [], message: null } }),
