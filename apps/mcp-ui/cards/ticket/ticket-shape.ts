@@ -181,6 +181,8 @@ function busyWhy(data: Record<string, unknown>): string {
 }
 
 /** 「Claude に頼む」を押せるか（run_get の答え・"pending" は待つ間）。判定は口の can に任せ、カードは字に置き換えるだけ */
+// 今（now）はチケットの md の型のまま受ける（字の決めに今は使わない・busy の時刻は run の started_at）
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function askOf(v: TicketView, run: ToolReply | null | "pending", _now: Date): Ask {
   if (v.done) return { kind: "off", reason: "done", why: TICKET_TEXT.whyDone };
   if (run === "pending") return { kind: "wait" };
