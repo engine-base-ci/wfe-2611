@@ -14,7 +14,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { K363_STEP_PW, K363_WEB_TOKEN } from "../../test/_fake/secrets";
 import { expectArrived } from "../_lib/arrive";
 import { expectDisabled } from "../_lib/hydrated";
-import { ROOT, overflowX } from "./kit";
+import { ROOT } from "./kit";
 import { AUTH_PAIRS, MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -773,7 +773,10 @@ for (const w of [320, 375, 768, 1024, 1440]) {
     m.me.push(ok({ ...ME, member: { ...ME.member, email: `${"very-long-address-".repeat(5)}@engine-base.example` } }));
     await open(page, w);
     await expect(box(page).getByRole("heading", { level: 1 })).toBeVisible();
-    expect(await overflowX(page)).toBe(0);
+    // 横の溢れを数で測る（scrollWidth − clientWidth・R-132）
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+      0,
+    );
   });
 }
 
