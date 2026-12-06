@@ -176,6 +176,14 @@ describe("K-1530 道具の定義と見せ方", () => {
       const { op, ...rest } = want;
       expect(got[name], name).toEqual({ ops: [op], ...rest, card: null });
     }
+    // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）・9 つ全部
+    const IDS = ["ticket_id", "test_spec_id", "artifact_id", "artifact_version_id"];
+    for (const t of mod.tools) {
+      const props = ((t["inputSchema"] as { properties?: Record<string, { description?: string }> } | undefined)?.properties ?? {});
+      const ids = Object.keys(props).filter((k) => IDS.includes(k));
+      expect(ids.length, `${String(t["name"])} の識別子`).toBe(1);
+      for (const k of ids) expect(props[k]!.description ?? "", `${String(t["name"])}.${k}`).toMatch(/uuid/i);
+    }
   });
 
   it("K1530-API-002 tools/list：出すのは口が在る 4 つだけ・501 の 5 つは出ない・title が在り readOnlyHint と destructiveHint が表のとおり・カードの _meta.ui は無い", async () => {
@@ -466,7 +474,7 @@ describe("K-1530 delete_test_spec（確認項目を消す・戻せない）", ()
 });
 
 describe("K-1530 識別子の表記ゆらぎ（CR-07・PM14 の決め P5）", () => {
-  it("K1530-API-020 大文字・前後の空白の ticket_id／test_spec_id：空白は checkInput が外し、大文字の uuid は口が受けて、そろえた時と同じ答え・足すと行は 1 つだけ増える", async () => {
+  it("K1530-API-020 大文字・前後の空白の ticket_id／test_spec_id：空白は checkInput が外し大文字を小文字にそろえて（P5・P13）、そろえた時と同じ答え・足すと行は 1 つだけ増える", async () => {
     const t = await h.ticket(w);
     const s = await h.seed(t.id, { title: "揺れの行" });
     const loose = (id: string) => `  ${id.toUpperCase()} `;

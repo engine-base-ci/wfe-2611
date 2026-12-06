@@ -205,6 +205,14 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     expect(def.get("list_audit_events")!.card).toBe("log");
     for (const n of RESTORES) expect(def.get(n)!.card, n).toBe("confirm");
     for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"]) expect(def.get(n)!.card ?? null, n).toBeNull();
+    // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）
+    for (const n of NAMES) {
+      const props = (def.get(n)!.inputSchema?.properties ?? {}) as Record<string, { description?: string }>;
+      for (const k of ["ticket_id", "member_id"].filter((x) => x in props)) {
+        expect(props[k]!.description ?? "", `${n}.${k}`).toMatch(/uuid/i);
+      }
+    }
+    expect(Object.keys(def.get("list_audit_events")!.inputSchema?.properties ?? {})).toContain("member_id");
     const CARD_URIS = (await mcp()).m.uris.CARD_URIS as Record<string, string>;
     const list = await listTools(w.writer);
     const by = new Map(list.map((t) => [t["name"] as string, t]));
@@ -280,7 +288,7 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     expect(ft.structured).toEqual(await web(w.writer, `/tickets/${id}/versions?from=1&to=3`));
   });
 
-  it("K1529-API-005 表記ゆらぎ：ticket_id の大文字・前後の空白は、K-1516 の checkInput が空白を外し（P5）大文字の uuid は口がそのまま受ける（同じ答え）。戻すも通る", async () => {
+  it("K1529-API-005 表記ゆらぎ：ticket_id の大文字・前後の空白は、K-1516 の checkInput が空白を外し大文字を小文字にそろえる（P5・P13・同じ答え）。戻すも通る", async () => {
     const id = await history();
     const want = await web(w.writer, `/tickets/${id}/versions?from=1&to=3`);
     const r = await call(w.writer, "list_ticket_versions", { ticket_id: `  ${id.toUpperCase()} `, from: 1, to: 3 });
@@ -291,7 +299,7 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     expect((await h.versionRows(id)).length).toBe(4);
   });
 
-  it("K1529-API-006 入力の誤り：版が 0・負は道具が、小数・数でない字は checkInput が、口を呼ばずに欄の名前つきで断る。uuid でない ticket_id（EG-1）は口の入口の 422", async () => {
+  it("K1529-API-006 入力の誤り：版・点が 0・負は 4 つの道具とも道具が、小数・数でない字は checkInput が、口を呼ばずに欄の名前つきで断る。uuid でない ticket_id（EG-1）は checkInput の 422", async () => {
     const id = await history();
     const bad: Record<string, unknown>[] = [
       { ticket_id: id, from: 0 },
@@ -310,7 +318,33 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     const r = await call(w.writer, "restore_ticket_version", { ticket_id: id, version: 1 });
     expect(r.isError).toBe(true);
     expect(r.text).toContain("current_version");
+    // list_ticket_versions 以外の 3 つも、1 未満は道具が口を呼ばずに断る（本文に欄の名前と「1 以上の整数」）
+    const restoreBad: [Record<string, unknown>, string][] = [
+      [{ ticket_id: id, version: 0, current_version: 3 }, "version"],
+      [{ ticket_id: id, version: 1, current_version: 0 }, "current_version"],
+      [{ ticket_id: id, version: -1, current_version: 3 }, "version"],
+    ];
+    for (const [a, field] of restoreBad) {
+      const x = await call(w.writer, "restore_ticket_version", a);
+      expect(x.isError, JSON.stringify(a)).toBe(true);
+      expect(x.text, JSON.stringify(a)).toContain(field);
+      expect(x.text, JSON.stringify(a)).toContain("1 以上の整数");
+    }
     expect((await h.versionRows(id)).length).toBe(3);
+    const moved = await dueMoved();
+    const itemBad: [string, Record<string, unknown>, string][] = [
+      ["list_ticket_item_changes", { ticket_id: moved, from: 0 }, "from"],
+      ["list_ticket_item_changes", { ticket_id: moved, to: -1 }, "to"],
+      ["restore_ticket_items", { ticket_id: moved, from: 0, to: 2 }, "from"],
+      ["restore_ticket_items", { ticket_id: moved, from: 1, to: 0 }, "to"],
+    ];
+    for (const [name, a, field] of itemBad) {
+      const x = await call(w.writer, name, a);
+      expect(x.isError, `${name} ${JSON.stringify(a)}`).toBe(true);
+      expect(x.text, `${name} ${JSON.stringify(a)}`).toContain(field);
+      expect(x.text, `${name} ${JSON.stringify(a)}`).toContain("1 以上の整数");
+    }
+    expect(await dueOf(moved)).toBe(jstDay(40));
   });
 
   it("K1529-API-007 見つからない：無いチケット・別の会社のチケット・見えないチケット・消したチケットは、どれも 404 と同じ決まった文で題名を出さない", async () => {
