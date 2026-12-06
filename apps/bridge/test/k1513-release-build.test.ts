@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import builderYml from "../electron-builder.yml?raw";
 import pkg from "../package.json";
-import { type Env, lib, V, LEFT_SIGN_ENV } from "./k1513-fakes";
+import { type Env, lib, V, LEFT_SIGN_ENV, API, WEB, TARGET } from "./k1513-fakes";
 
 function block(key: string): string[] {
   const lines = (builderYml as string).split("\n");
@@ -78,14 +78,23 @@ describe("K-1513 組み立ての設定（electron-builder.yml）", () => {
 });
 
 describe("K-1513 指定の読み（parseArgs）", () => {
-  it("K1513-REL-005 版は空（日時で付ける）・--win と --unsigned は前の使い方として受けて何もしない・--out と --version を読む", async () => {
+  it("K1513-REL-005 版は空（日時で付ける）・--win と --unsigned は前の使い方として受けて何もしない・--out と --version と置き場ごとのつなぎ先を読む", async () => {
     const L = await lib();
-    expect(L.parseArgs([], { out: "/既定" })).toEqual({ out: "/既定", version: null });
-    expect(L.parseArgs(["--win"], { out: "/既定" })).toEqual({ out: "/既定", version: null });
-    expect(L.parseArgs(["--unsigned"], { out: "/既定" })).toEqual({ out: "/既定", version: null });
+    const none = { out: "/既定", version: null, apiBase: null, webBase: null };
+    expect(L.parseArgs([], { out: "/既定" })).toEqual(none);
+    expect(L.parseArgs(["--win"], { out: "/既定" })).toEqual(none);
+    expect(L.parseArgs(["--unsigned"], { out: "/既定" })).toEqual(none);
     expect(L.parseArgs(["--out", "/置き場 写し", "--version", V], { out: "/既定" })).toEqual({
       out: "/置き場 写し",
       version: V,
+      apiBase: null,
+      webBase: null,
+    });
+    expect(L.parseArgs(["--api-base", ` ${API} `, "--web-base", WEB], { out: "/既定" })).toEqual({
+      out: "/既定",
+      version: null,
+      apiBase: API,
+      webBase: WEB,
     });
     expect(L.stampVersion(new Date(2026, 11, 6, 9, 5))).toBe("0.261206.905");
   });
@@ -99,6 +108,11 @@ describe("K-1513 指定の読み（parseArgs）", () => {
     expect(() => L.parseArgs(["--version", "1.2"], { out: "/既定" })).toThrow(/版は 数\.数\.数 で書きます/);
     expect(() => L.parseArgs(["--version", "０.261206.930"], { out: "/既定" })).toThrow(/版は 数\.数\.数 で書きます/);
     expect(() => L.parseArgs(["--out"], { out: "/既定" })).toThrow(/--out の後に置き場を書きます/);
+    expect(() => L.parseArgs(["--api-base"], { out: "/既定" })).toThrow(/--api-base の後につなぎ先を書きます/);
+    expect(() => L.parseArgs(["--web-base", "--out", "/x"], { out: "/既定" })).toThrow(
+      /--web-base の後につなぎ先を書きます/,
+    );
+    expect(() => L.parseArgs(["--web-origins", WEB], { out: "/既定" })).toThrow(/知らない指定です: --web-origins/);
   });
 });
 
@@ -106,22 +120,54 @@ describe("K-1513 作る前の確かめ（preflight）", () => {
   it("K1513-REL-007 Mac でない台（CI の Linux・Windows）では作らない", async () => {
     const L = await lib();
     for (const platform of ["linux", "win32"]) {
-      expect(L.preflight({ platform })).toEqual([expect.stringContaining("Mac の配る物は Mac（darwin）で作ります")]);
+      expect(L.preflight({ platform, ...TARGET })).toEqual([
+        expect.stringContaining("Mac の配る物は Mac（darwin）で作ります"),
+      ]);
     }
   });
 
-  it("K1513-REL-012 Mac（darwin）なら通す（証明書・公証の鍵を見ない）", async () => {
+  it("K1513-REL-012 Mac（darwin）でつなぎ先がそろえば通す（証明書・公証の鍵を見ない）", async () => {
     const L = await lib();
-    expect(L.preflight({ platform: "darwin" })).toEqual([]);
+    expect(L.preflight({ platform: "darwin", ...TARGET })).toEqual([]);
+    expect(L.preflight({ platform: "darwin", apiBase: `${API}/v1/`, webBase: "https://app.kaname.example:8443" })).toEqual([]);
+  });
+
+  it("K1513-REL-044 つなぎ先（--api-base・--web-base）は K-1511 の targetOf と同じ順（無い→URL でない→この PC の中→https でない）で止める・文に値を書かない", async () => {
+    const L = await lib();
+    const pf = (apiBase: string | null, webBase: string | null) => L.preflight({ platform: "darwin", apiBase, webBase });
+    expect(pf(null, null)).toEqual([
+      "--api-base（Bridge がつなぐ Kaname の API）を渡します。置き場ごとに渡します（値はリポジトリに書かない）",
+      "--web-base（Bridge が開く Kaname の画面）を渡します。置き場ごとに渡します（値はリポジトリに書かない）",
+    ]);
+    expect(pf(API, "")).toEqual([expect.stringContaining("--web-base（Bridge が開く Kaname の画面）を渡します")]);
+    expect(pf("   ", WEB)).toEqual(["--api-base（Bridge がつなぐ Kaname の API）を渡します。置き場ごとに渡します（値はリポジトリに書かない）"]);
+    expect(pf("api.kaname.example", WEB)).toEqual(["--api-base が URL の形ではありません"]);
+    for (const loop of ["https://127.0.0.1", "https://127.0.0.5:3011", "https://localhost", "https://[::1]", "https://app.localhost"])
+      expect(pf(loop, WEB)).toEqual(["--api-base に この PC の中（127.0.0.1・localhost）は使えません"]);
+    expect(pf("http://localhost:3011", WEB)).toEqual(["--api-base に この PC の中（127.0.0.1・localhost）は使えません"]);
+    expect(pf(API, "http://app.kaname.example")).toEqual(["--web-base は https で始まる必要があります"]);
+    const all = L.preflight({ platform: "linux", apiBase: "http://127.0.0.1:3011", webBase: "ftp://x" });
+    expect(all).toEqual([
+      expect.stringContaining("Mac の配る物は Mac（darwin）で作ります"),
+      "--api-base に この PC の中（127.0.0.1・localhost）は使えません",
+      "--web-base は https で始まる必要があります",
+    ]);
+    expect(all.join("\n")).not.toMatch(/127\.0\.0\.1:3011|ftp:/);
   });
 });
 
 describe("K-1513 組み立ての命令と環境", () => {
-  it("K1513-REL-023 Mac は Universal の zip と dmg・Windows は nsis の x64", async () => {
+  it("K1513-REL-023 Mac は Universal の zip と dmg・Windows は nsis の x64・どちらも置き場のつなぎ先を組み込む（K-1511 が package.json の kaname で読む）", async () => {
     const L = await lib();
-    const meta = [`-c.extraMetadata.version=${V}`, "--publish", "never"];
-    expect(L.macBuildArgs(V)).toEqual(["exec", "electron-builder", "--mac", "zip", "dmg", "--universal", ...meta]);
-    expect(L.winBuildArgs(V)).toEqual(["exec", "electron-builder", "--win", "nsis", "--x64", ...meta]);
+    const meta = [
+      `-c.extraMetadata.version=${V}`,
+      `-c.extraMetadata.kaname.api_base=${API}`,
+      `-c.extraMetadata.kaname.web_base=${WEB}`,
+      "--publish",
+      "never",
+    ];
+    expect(L.macBuildArgs(V, TARGET)).toEqual(["exec", "electron-builder", "--mac", "zip", "dmg", "--universal", ...meta]);
+    expect(L.winBuildArgs(V, TARGET)).toEqual(["exec", "electron-builder", "--win", "nsis", "--x64", ...meta]);
   });
 
   it("K1513-REL-024 組み立てに証明書を渡さない（残っていても外す）・元の環境を変えない", async () => {

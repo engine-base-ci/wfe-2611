@@ -139,7 +139,7 @@ describe("K-1526 list_tickets", () => {
     const w = await world(fx(), "K1526-012");
     const secret = await hiddenScope(w);
     const shown = await mkTicket(fx(), w, { title: "見えるチケット" });
-    await mkTicket(fx(), w, { title: "見えないチケット", scope: secret });
+    await mkTicket(fx(), w, { title: "見えないチケット", scope: secret, assignee: null });
     const r = await run(tool("list_tickets"), w.boss, { done: "false", view: "all" });
     const ids = (sc(r)["data"] as Json[]).map((t) => t["id"]);
     expect(ids).toContain(shown.id);
@@ -196,7 +196,7 @@ describe("K-1526 get_ticket", () => {
     await ready();
     const w = await world(fx(), "K1526-021");
     const secret = await hiddenScope(w);
-    const hidden = await mkTicket(fx(), w, { title: "見えない", scope: secret });
+    const hidden = await mkTicket(fx(), w, { title: "見えない", scope: secret, assignee: null });
     const gone = await mkTicket(fx(), w, { title: "消した" });
     await fx().admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [
       gone.id,
@@ -220,6 +220,14 @@ describe("K-1526 get_ticket", () => {
     const g = tool("get_ticket");
     expect(g.inputSchema.required).toEqual(["ticket_id"]);
     expect(g.inputSchema.additionalProperties).toBe(false);
+    // 識別子の欄（_id で終わる欄）は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+    const ids = tools().flatMap((t) =>
+      Object.entries(t.inputSchema.properties)
+        .filter(([k]) => k.endsWith("_id"))
+        .map(([k, v]) => ({ tool: t.name, key: k, uuid: /uuid/i.test(v.description ?? "") })),
+    );
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.filter((x) => !x.uuid)).toEqual([]);
     const direct = await fx().req("GET", "/tickets/EG-119", { headers: w.boss.auth });
     const api = (await direct.json()) as Json;
     expect(direct.status).toBeGreaterThanOrEqual(400);
@@ -230,14 +238,14 @@ describe("K-1526 get_ticket", () => {
 });
 
 describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", () => {
-  it("K1526-API-030 既定は下書き：口を呼ばず何も作らない・下書きと合言葉（uuid）とカード", async () => {
+  it("K1526-API-030 既定は下書き：書けるグループを読む口（listScopes）だけを呼び何も作らない・下書きと合言葉（uuid）とカード", async () => {
     await ready();
     const w = await world(fx(), "K1526-030");
     const seen: string[] = [];
     const input = createInput(w, "下書きのチケット");
     const r = await run(tool("create_ticket"), w.boss, input, seen);
     expect(r.isError ?? false).toBe(false);
-    expect(seen).toEqual([]);
+    expect(seen).toEqual(["listScopes"]);
     expect(await countTitle(w.tenantId, "下書きのチケット")).toBe(0);
     expect(sc(r)["draft"]).toBeDefined();
     expect(draftOf(r)["tool"]).toBe("create_ticket");
@@ -312,6 +320,25 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     expect(r.isError).toBe(true);
     expect(errOf(r)["status"]).toBe(403);
     expect(await countTitle(w.tenantId, "見るだけの人のチケット")).toBe(0);
+  });
+
+  it("K1526-API-038 閲覧のみの人の下書きは押す前に押せない（理由は下絵 cf-off-role の文）・何も作らない", async () => {
+    await ready();
+    const w = await world(fx(), "K1526-038");
+    const v = await viewer(w);
+    const seen: string[] = [];
+    const input = { ...createInput(w, "閲覧のみの人の下書き"), assignee_member_id: v.id };
+    const r = await run(tool("create_ticket"), v, input, seen);
+    expect(r.isError ?? false).toBe(false);
+    expect(seen).toEqual(["listScopes"]);
+    expect(draftOf(r)["tool"]).toBe("create_ticket");
+    expect(draftOf(r)["input"]).toEqual(input);
+    expect(draftOf(r)["can_apply"]).toBe(false);
+    expect(String(draftOf(r)["reason"] ?? "")).toBe(
+      "閲覧のみの役割では作れません。作れるようにするには、ワークスペースの管理者に役割を頼んでください",
+    );
+    expect(tokenOf(r)).toMatch(UUID);
+    expect(await countTitle(w.tenantId, "閲覧のみの人の下書き")).toBe(0);
   });
 
   it("K1526-API-036 入力の形と中身：要る欄・知らない欄・空白だけの題名と期限の形は口の 422・direct の無い合言葉・uuid でない合言葉は道具の 422（どれも作らない）", async () => {

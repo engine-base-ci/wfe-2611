@@ -129,6 +129,9 @@ describe("道具の形", () => {
       expect([...(sc.required ?? [])].sort(), n).toEqual(want[n][1]);
       for (const [k, v] of Object.entries(sc.properties))
         expect((v.description ?? "").trim().length, `${n}.${k}`).toBeGreaterThan(0);
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）
+      for (const k of ["id", "kind_id", "kind_ids", "field_ids"].filter((x) => x in sc.properties))
+        expect(sc.properties[k]!.description ?? "", `${n}.${k} の印`).toMatch(/uuid/i);
     }
     const prop = async (n: Name, k: string) => (await tool(n)).inputSchema.properties[k]!;
     expect((await prop("create_ticket_kind", "color_key")).enum).toEqual([...COLOR_KEYS]);
