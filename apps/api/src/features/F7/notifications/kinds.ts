@@ -112,6 +112,7 @@ export const TICKET_KINDS: readonly string[] = KNOWN_KINDS.filter((k) => KINDS[k
  *  ticket_id・number・title は params に入れない（答えの上に出るので） */
 export const PARAM_KEYS: ReadonlySet<string> = new Set([
   "approval_id",
+  "client_name",
   "decision_id",
   "action",
   "device_label",
