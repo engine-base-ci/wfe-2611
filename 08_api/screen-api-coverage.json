@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
  "skill": "api-design",
- "frozen_at": "2026-12-06",
+ "frozen_at": "2026-12-04",
  "summary": {
   "total_screens": 34,
-  "total_apis": 347,
+  "total_apis": 344,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -1535,21 +1535,6 @@
     {
      "role": "data_fetch",
      "endpoint": "GET /api/v1/ops/plan_history",
-     "act": "A133"
-    },
-    {
-     "role": "data_fetch",
-     "endpoint": "GET /api/v1/ops/mcp_plan_caps",
-     "act": "A133"
-    },
-    {
-     "role": "action",
-     "endpoint": "POST /api/v1/ops/mcp_plan_caps/impact",
-     "act": "A133"
-    },
-    {
-     "role": "action",
-     "endpoint": "PUT /api/v1/ops/mcp_plan_caps",
      "act": "A133"
     }
    ],

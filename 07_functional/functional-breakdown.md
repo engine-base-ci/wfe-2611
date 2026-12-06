@@ -1,4 +1,4 @@
-# Kaname 機能分解（functional-breakdown）v3.1 — 2026-12-06
+# Kaname 機能分解（functional-breakdown）v3.1 — 2026-12-04
 
 > 信頼源は 07_functional/*.json（05_flow/build_functional.py が機械生成）。この文書は写し。
 
@@ -6,7 +6,7 @@
 
 | 種別 | 件数 | 根拠（source）| 備考 |
 |---|---|---|---|
-| エンティティ | 160 | 全件 | ER図 §1〜§14 の表から。table_name・tenant_isolation・access_control_policies |
+| エンティティ | 158 | 全件 | ER図 §1〜§14 の表から。table_name・tenant_isolation・access_control_policies |
 | 機能 | 32 | 全件 | 用事 24 ＋ 関門 8。api_endpoints（下書き）・ears_ac_seed |
 | ロール | 5 | 全件 | 権限の型（誰に×何に×どの層で×できること）を access_predicate_expr で |
 | 画面 | 73 | 全件 | flow.json と 1 対 1。states はモックの状態タブ、transitions はモックのリンクから |
@@ -100,8 +100,6 @@
 | E-083 | `subscriptions` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | account_scoped | 3 | D-069 D-075 D-075.4 D-076 |
 | E-084 | `plan_change_requests` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | account_scoped | 5 | D-069 D-075 D-076 |
 | E-085 | `usage_meters` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | account_scoped | 3 | D-069 D-075 D-075.5 D-076 |
-| E-160 | `ops_mcp_plan_caps` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | ops_scoped | 1 | D-069 D-075 D-076 D-191.7 |
-| E-161 | `mcp_group_uses` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | ops_scoped | 1 | D-069 D-075 D-076 D-191.7 |
 | E-086 | `invoices` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | account_scoped | 3 | D-002 D-069 D-075 D-075.4 |
 | E-150 | `ops_invoice_templates` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | ops_scoped | 1 | D-069 D-075 D-076 D-156.60 |
 | E-087 | `payments` | 12. 運営と顧客の間で往復するもの・自分で整えるもの | account_scoped | 4 | D-069 D-075 D-076 D-077.1 |
@@ -231,7 +229,7 @@
 | verify-email | メールを確認する | A02 | 5 | 3 | 4 | 9 | R1 R2 |
 | invite-accept | 招待を受けて参加する | A03 | 3 | 0 | 6 | 11 | R3 R4 |
 | mfa-setup | 安全の設定 | A04 A97 | 3 | 1 | 12 | 10 | R1 R2 R3 R4 |
-| billing-setup | 支払い方法を登録する | A05 | 4 | 0 | 1 | 12 | R1 R2 |
+| billing-setup | 支払い方法を登録する | A05 | 4 | 0 | 1 | 10 | R1 R2 |
 | login | ログインする | A13 | 3 | 3 | 11 | 13 | R1 R2 R3 R4 |
 | password-reset | パスワードの再設定 | A31 | 3 | 1 | 3 | 8 | R1 R2 R3 R4 |
 | onboard-interview | 自分のAIと話す | A06 | 1 | 0 | 1 | 6 | R1 R2 |
@@ -261,31 +259,31 @@
 | audit | 記録 | A33 A34 A38 A40 A66 | 6 | 45 | 47 | 8 | R1 R2 |
 | policies | ルール | A35 | 1 | 0 | 1 | 7 | R1 R2 R3 R4 |
 | members | メンバー | A36 | 7 | 46 | 56 | 13 | R1 R2 |
-| ai-staff | AI社員 | A37 | 1 | 0 | 1 | 12 | R1 R2 |
+| ai-staff | AI社員 | A37 | 1 | 0 | 1 | 10 | R1 R2 |
 | ai-staff-detail | AI社員の1体 | A46 A81 | 1 | 0 | 2 | 12 | R1 R2 |
 | security-brief | この製品でできること・できないこと | A39 | 1 | 0 | 1 | 5 | R1 R2 |
 | disclosure | 開示資料 | A84 | 4 | 0 | 1 | 5 | R1 R2 |
 | export | 持ち出す | A41 | 1 | 0 | 1 | 9 | R1 R2 |
 | account-close | 退会する | A42 | 1 | 0 | 1 | 13 | R1 R2 |
 | ops-support | 運営：問い合わせ | A43 A70 | 2 | 45 | 50 | 10 | R6 |
-| ops-home | 運営：ワークスペースの一覧 | A138 A60 | 4 | 45 | 50 | 20 | R6 |
-| ops-catalog | 運営：配るもの | A59 A79 | 1 | 0 | 2 | 13 | R6 |
+| ops-home | 運営：ワークスペースの一覧 | A138 A60 | 4 | 45 | 50 | 18 | R6 |
+| ops-catalog | 運営：配るもの | A59 A79 | 1 | 0 | 2 | 11 | R6 |
 | account | 自分の設定 | A74 A94 | 2 | 45 | 60 | 19 | R1 R2 R3 R4 |
-| company-settings | ワークスペースの設定 | A75 | 2 | 45 | 53 | 19 | R1 R2 |
+| company-settings | ワークスペースの設定 | A75 | 2 | 45 | 53 | 17 | R1 R2 |
 | llm-routes | AI の経路 | A82 | 4 | 0 | 1 | 2 | R1 R2 |
 | app-setup | アプリと通知 | A83 | 3 | 0 | 1 | 7 | R1 R2 R3 R4 |
 | import | 取り込み | A76 | 1 | 0 | 1 | 8 | R1 R2 |
 | services | 外部サービスの連携 | A77 | 1 | 0 | 1 | 6 | R1 R2 |
 | ops-services | 運営：サービス台帳 | A78 | 1 | 0 | 1 | 4 | R6 |
-| ops-skills | 運営：配るもの | A128 A133 A80 | 4 | 45 | 61 | 15 | R6 |
+| ops-skills | 運営：配るもの | A128 A133 A80 | 4 | 45 | 58 | 13 | R6 |
 | inquiry | 問い合わせ | A67 | 5 | 45 | 51 | 5 | R1 R2 R3 |
 | notices | お知らせ | A68 | 3 | 45 | 48 | 4 | R1 R2 R3 R4 |
-| billing | 請求書 | A69 | 3 | 45 | 48 | 12 | R1 R2 |
+| billing | 請求書 | A69 | 3 | 45 | 48 | 10 | R1 R2 |
 | ops-notices | 運営：お知らせ | A71 | 2 | 45 | 51 | 5 | R6 |
-| ops-billing | 運営：請求 | A72 A87 | 2 | 45 | 50 | 16 | R6 |
+| ops-billing | 運営：請求 | A72 A87 | 2 | 45 | 50 | 14 | R6 |
 | ops-llm | 運営：AI の経路と使用量 | A85 | 3 | 0 | 1 | 4 | R6 |
 | ops-disclosure | 運営：開示資料 | A86 | 3 | 0 | 1 | 6 | R6 |
-| ops-tenant | 運営：ワークスペースの 1 社 | A127 A64 | 1 | 45 | 57 | 30 | R6 |
+| ops-tenant | 運営：ワークスペースの 1 社 | A127 A64 | 1 | 45 | 57 | 28 | R6 |
 | ops-review | 運営：公開の審査 | A63 | 1 | 0 | 1 | 6 | R6 |
 | ops-audit | 運営：運営の証跡 | A65 A73 | 1 | 0 | 2 | 9 | R6 |
 | member-detail | メンバーの 1 人 | A61 A62 | 4 | 45 | 52 | 30 | R1 R2 |

@@ -1,7 +1,7 @@
 {
  "meta": {
   "version": "v3.1",
-  "created_at": "2026-12-06",
+  "created_at": "2026-12-04",
   "_doc": "05_flow/build_functional.py が flow.json・ER図・モック・errors.json から生成。手で直さない。",
   "source": [
    "D-053.1",
@@ -319,7 +319,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.135",
     "D-125.162",
@@ -532,7 +532,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-042",
     "D-125.136",
@@ -931,7 +931,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.150",
     "D-125.121",
@@ -1517,7 +1517,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.137",
     "D-125.138",
@@ -1637,8 +1637,6 @@
     "E-085",
     "E-084",
     "E-134",
-    "E-160",
-    "E-161",
     "E-099",
     "E-086",
     "E-087",
@@ -1661,7 +1659,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-002",
     "D-081.2",
@@ -2171,7 +2169,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.137",
     "D-125.138",
@@ -2374,7 +2372,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-042",
     "D-125.140",
@@ -2521,7 +2519,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.7",
     "D-010",
@@ -2755,7 +2753,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-003.7",
     "D-010",
@@ -5673,7 +5671,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.143",
     "D-055",
@@ -7137,7 +7135,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.55",
     "D-128.57",
@@ -7282,7 +7280,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-028",
     "D-040",
@@ -7414,7 +7412,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-028",
     "D-019",
@@ -7692,7 +7690,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-008",
     "D-024",
@@ -9532,7 +9530,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.19",
     "D-125.103",
@@ -9683,7 +9681,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-012",
     "D-012.7",
@@ -9834,7 +9832,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-008",
     "D-034",
@@ -12639,7 +12637,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.38",
     "D-128.40",
@@ -13906,7 +13904,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.39",
     "D-128.40",
@@ -14081,7 +14079,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-038",
     "D-039",
@@ -14259,7 +14257,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-038",
     "D-039",
@@ -14446,7 +14444,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-058",
     "D-032",
@@ -14614,7 +14612,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-058",
     "D-032",
@@ -14805,7 +14803,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-032",
     "D-034",
@@ -14996,7 +14994,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-058",
     "D-026",
@@ -15128,7 +15126,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-035",
     "D-006",
@@ -15263,7 +15261,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-035",
     "D-063",
@@ -15410,7 +15408,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-030",
     "D-022",
@@ -15552,7 +15550,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-038",
     "D-039",
@@ -15704,7 +15702,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-010",
     "D-024",
@@ -15838,7 +15836,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-018",
     "D-014",
@@ -16891,7 +16889,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.47",
     "D-128.74",
@@ -17043,7 +17041,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-040",
     "D-041",
@@ -18667,7 +18665,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.47",
     "D-128.48",
@@ -18800,9 +18798,7 @@
     "E-083",
     "E-085",
     "E-084",
-    "E-134",
-    "E-160",
-    "E-161"
+    "E-134"
    ],
    "mock_path": null,
    "route": "/ai-staff",
@@ -18821,7 +18817,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-037",
     "D-027",
@@ -19011,7 +19007,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-037",
     "D-026",
@@ -19146,7 +19142,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-042",
     "D-015",
@@ -19288,7 +19284,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-081.5",
     "D-085.1",
@@ -19418,7 +19414,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-025",
     "D-050",
@@ -19550,7 +19546,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-042",
     "D-074.1",
@@ -20743,7 +20739,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.67",
     "D-125.24",
@@ -21912,8 +21908,6 @@
     "E-085",
     "E-084",
     "E-134",
-    "E-160",
-    "E-161",
     "E-086",
     "E-087",
     "E-150",
@@ -21954,7 +21948,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.67",
     "D-125.129",
@@ -22145,9 +22139,7 @@
     "E-083",
     "E-085",
     "E-084",
-    "E-134",
-    "E-160",
-    "E-161"
+    "E-134"
    ],
    "mock_path": null,
    "route": "/ops/catalog",
@@ -22166,7 +22158,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-027",
     "D-037",
@@ -23884,7 +23876,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.55",
     "D-128.58",
@@ -25226,8 +25218,6 @@
     "E-085",
     "E-084",
     "E-134",
-    "E-160",
-    "E-161",
     "E-001",
     "E-075",
     "E-058",
@@ -25254,7 +25244,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.47",
     "D-128.48",
@@ -25392,7 +25382,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-081.3",
     "D-083.1",
@@ -25529,7 +25519,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-081.4",
     "D-084.1",
@@ -25661,7 +25651,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-076.3",
     "D-029",
@@ -25806,7 +25796,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-076.4",
     "D-041",
@@ -25930,7 +25920,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-076.5",
     "D-041",
@@ -26321,79 +26311,6 @@
      "related_entities": [
       "E-072",
       "E-134"
-     ],
-     "choke_points": [
-      "C2",
-      "C4",
-      "C6"
-     ],
-     "source": [
-      "D-128.72",
-      "D-125.167"
-     ]
-    },
-    {
-     "act": "A133",
-     "role": "data_fetch",
-     "method": "GET",
-     "path_draft": "/api/ops/mcp_plan_caps",
-     "table": "ops_mcp_plan_caps",
-     "operation_id": "getOpsMcpPlanCaps",
-     "auth": "session（会社・層・権限）",
-     "related_entities": [
-      "E-160",
-      "E-081",
-      "E-083",
-      "E-161",
-      "E-072"
-     ],
-     "choke_points": [
-      "C2",
-      "C4",
-      "C6"
-     ],
-     "source": [
-      "D-128.72",
-      "D-125.167"
-     ]
-    },
-    {
-     "act": "A133",
-     "role": "action",
-     "method": "POST",
-     "path_draft": "/api/ops/mcp_plan_caps/impact",
-     "table": "ops_mcp_plan_caps",
-     "operation_id": "previewOpsMcpPlanCaps",
-     "auth": "session（会社・層・権限）",
-     "related_entities": [
-      "E-160",
-      "E-161",
-      "E-001",
-      "E-083"
-     ],
-     "choke_points": [
-      "C2",
-      "C4",
-      "C6"
-     ],
-     "source": [
-      "D-128.72",
-      "D-125.167"
-     ]
-    },
-    {
-     "act": "A133",
-     "role": "action",
-     "method": "PUT",
-     "path_draft": "/api/ops/mcp_plan_caps",
-     "table": "ops_mcp_plan_caps",
-     "operation_id": "updateOpsMcpPlanCaps",
-     "auth": "session（会社・層・権限）",
-     "related_entities": [
-      "E-160",
-      "E-161",
-      "E-080",
-      "E-072"
      ],
      "choke_points": [
       "C2",
@@ -27096,79 +27013,6 @@
      "related_entities": [
       "E-072",
       "E-134"
-     ],
-     "choke_points": [
-      "C2",
-      "C4",
-      "C6"
-     ],
-     "source": [
-      "D-128.72",
-      "D-125.167"
-     ]
-    },
-    {
-     "act": "A133",
-     "role": "data_fetch",
-     "method": "GET",
-     "path_draft": "/api/ops/mcp_plan_caps",
-     "table": "ops_mcp_plan_caps",
-     "operation_id": "getOpsMcpPlanCaps",
-     "auth": "session（会社・層・権限）",
-     "related_entities": [
-      "E-160",
-      "E-081",
-      "E-083",
-      "E-161",
-      "E-072"
-     ],
-     "choke_points": [
-      "C2",
-      "C4",
-      "C6"
-     ],
-     "source": [
-      "D-128.72",
-      "D-125.167"
-     ]
-    },
-    {
-     "act": "A133",
-     "role": "action",
-     "method": "POST",
-     "path_draft": "/api/ops/mcp_plan_caps/impact",
-     "table": "ops_mcp_plan_caps",
-     "operation_id": "previewOpsMcpPlanCaps",
-     "auth": "session（会社・層・権限）",
-     "related_entities": [
-      "E-160",
-      "E-161",
-      "E-001",
-      "E-083"
-     ],
-     "choke_points": [
-      "C2",
-      "C4",
-      "C6"
-     ],
-     "source": [
-      "D-128.72",
-      "D-125.167"
-     ]
-    },
-    {
-     "act": "A133",
-     "role": "action",
-     "method": "PUT",
-     "path_draft": "/api/ops/mcp_plan_caps",
-     "table": "ops_mcp_plan_caps",
-     "operation_id": "updateOpsMcpPlanCaps",
-     "auth": "session（会社・層・権限）",
-     "related_entities": [
-      "E-160",
-      "E-161",
-      "E-080",
-      "E-072"
      ],
      "choke_points": [
       "C2",
@@ -27595,8 +27439,6 @@
     "E-085",
     "E-084",
     "E-134",
-    "E-160",
-    "E-161",
     "E-067",
     "E-080",
     "E-072",
@@ -27624,7 +27466,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.67",
     "D-128.72",
@@ -28877,7 +28719,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.71",
     "D-125.24",
@@ -29972,7 +29814,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.71",
     "D-125.127",
@@ -31059,8 +30901,6 @@
     "E-085",
     "E-084",
     "E-134",
-    "E-160",
-    "E-161",
     "E-086",
     "E-087",
     "E-150",
@@ -31083,7 +30923,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.69",
     "D-128.72",
@@ -32316,7 +32156,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.67",
     "D-125.127",
@@ -33515,8 +33355,6 @@
     "E-085",
     "E-084",
     "E-134",
-    "E-160",
-    "E-161",
     "E-001",
     "E-080",
     "E-072",
@@ -33550,7 +33388,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.69",
     "D-127.5",
@@ -33679,7 +33517,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-083.5",
     "D-083.6"
@@ -33806,7 +33644,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-085.1",
     "D-085.2",
@@ -35443,8 +35281,6 @@
     "E-085",
     "E-084",
     "E-134",
-    "E-160",
-    "E-161",
     "E-086",
     "E-087",
     "E-150",
@@ -35491,7 +35327,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.67",
     "D-128.68",
@@ -35636,7 +35472,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-027",
     "D-073.7",
@@ -35806,7 +35642,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-042",
     "D-073.7",
@@ -37225,7 +37061,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.74",
     "D-125.115",
@@ -41948,7 +41784,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.13",
     "D-125.27",
@@ -41969,7 +41805,6 @@
    "objects": [
     "種別",
     "作業の段",
-    "優先度の段",
     "会社が足す項目",
     "ひな形"
    ],
@@ -43407,7 +43242,6 @@
     "E-109",
     "E-110",
     "E-111",
-    "E-158",
     "E-144",
     "E-146",
     "E-145",
@@ -43415,6 +43249,7 @@
     "E-067",
     "E-052",
     "E-106",
+    "E-158",
     "E-119",
     "E-159"
    ],
@@ -43439,7 +43274,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-152.18",
     "D-152.36",
@@ -43779,7 +43614,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.47",
     "D-125.21",
@@ -43899,7 +43734,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-126.12",
     "D-127.11",
@@ -44027,7 +43862,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-126.4",
     "D-126.6",
@@ -45536,7 +45371,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-152.1",
     "D-152.3",
@@ -45971,7 +45806,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-155.35",
     "D-155.37",
@@ -46212,7 +46047,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.70"
    ]
@@ -46281,7 +46116,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-125.162",
     "D-128.137",
@@ -46396,7 +46231,7 @@
    "has_shell": false,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-128.146"
    ]
@@ -46879,7 +46714,7 @@
    "has_shell": true,
    "legacy_drift_notes": null,
    "status": "decided",
-   "decided_at": "2026-12-06",
+   "decided_at": "2026-12-04",
    "source": [
     "D-155.21",
     "D-155.37",
