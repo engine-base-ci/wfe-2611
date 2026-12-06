@@ -138,7 +138,7 @@ test("K1512-UI-005 受け取れない（404 E-CONN-014）→ もう一度押し�
   await s1.locator('[data-take="mac"]').click();
   await expect(s1.getByRole("status").filter({ hasText: TAKEN_MAC })).toBeVisible();
   await expect(s1.getByRole("alert")).toHaveCount(0);
-  expect(m.downloads.map((d) => d.os)).toEqual(["mac", "mac"]);
+  await expect.poll(() => m.downloads.map((d) => d.os)).toEqual(["mac", "mac"]);
 });
 
 test("K1512-UI-006 受け取りの口が 401：入り直しへ（/login?next=%2Fsetup%2Fbridge）", async ({ page }) => {
@@ -224,7 +224,7 @@ test("K1512-UI-010 確かめ直すの答えを待つ間に 2 回押す：押せ�
   await b.click({ force: true }).catch(() => undefined);
   m.probeHold.open();
   await expect(b).toBeEnabled();
-  expect(m.probes.length).toBe(1);
+  await expect.poll(() => m.probes.length).toBe(1);
 });
 
 // ---------------------------------------------------------------- この PC の Bridge
@@ -238,10 +238,10 @@ test("K1512-UI-011 この PC の Bridge が同じ版：比べの口に ?version=
   await open(page);
   await expect(card(page)).toHaveAttribute("data-this-pc", "same");
   await expect(card(page)).toContainText("この PC に Bridge v1.0.5 が入っています（最新）。コードを打たずに、ボタン 1 つでつなげます。");
-  expect(m.latestQueries).toEqual(["?version=1.0.5"]);
+  await expect.poll(() => m.latestQueries).toEqual(["?version=1.0.5"]);
   await card(page).getByRole("button", { name: "この PC の Bridge につなぐ" }).click();
   await expect.poll(() => m.local.pairs).toEqual([{ code: CODE }]);
-  expect(m.codes).toBe(1);
+  await expect.poll(() => m.codes).toBe(1);
   await expect(dialog(page)).toHaveCount(0);
 
   const p2 = await page.context().newPage();
@@ -266,7 +266,7 @@ test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み �
   await expect(card(page)).toContainText("この PC の Bridge は v0.9.4 で、最新は v1.0.5 です。最新に置き換えてからつなぎます。");
   await card(page).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
   await expect.poll(() => m.local.updates).toEqual([{ code: CODE }]);
-  expect(m.codes).toBe(1);
+  await expect.poll(() => m.codes).toBe(1);
   await expect(card(page)).toHaveAttribute("data-this-pc", "updating");
   const ol = steps(card(page), "置き換えの進み");
   await expect.poll(() => stateOf(ol)).toEqual(["now", "todo", "todo", "todo"]);
@@ -368,7 +368,7 @@ test("K1512-UI-014 POST /update の答え：404（古い Bridge）・409 other_a
     await card(p).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
     await expect(card(p)).toHaveAttribute("data-this-pc", kind);
     if (text) await expect(card(p).getByRole("alert")).toContainText(text);
-    expect(m.latestQueries).toEqual(["?version=0.9.4"]);
+    await expect.poll(() => m.latestQueries).toEqual(["?version=0.9.4"]);
     await p.close();
   }
 
@@ -454,8 +454,7 @@ test("K1512-UI-017 別のアカウントとつながっている Bridge：切り
   await expect(card(page)).toContainText("この PC の Bridge（v1.0.5・最新）は、別のアカウントとつながっています。");
   await card(page).getByRole("button", { name: "このアカウントに切り替える" }).click();
   await expect.poll(() => m.local.pairs.length).toBe(2);
-  expect(m.local.pairs[0]?.["switch"]).toBeUndefined();
-  expect(m.local.pairs[1]?.["switch"]).toBe(true);
+  await expect.poll(() => m.local.pairs.map((x) => x["switch"])).toEqual([undefined, true]);
 });
 
 test("K1512-UI-018 Bridge の窓の中：自分でつなぎ、確かめの文と行の進み（verify checking でこの PC の行だけ [済み・済み・いま]・ほかの PC の行は [済み・いま・まだ]）。使えるになると文が消える", async ({
