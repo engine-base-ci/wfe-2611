@@ -140,6 +140,7 @@ describe("K-1513 作る前の確かめ（preflight）", () => {
       "--web-base（Bridge が開く Kaname の画面）を渡します。置き場ごとに渡します（値はリポジトリに書かない）",
     ]);
     expect(pf(API, "")).toEqual([expect.stringContaining("--web-base（Bridge が開く Kaname の画面）を渡します")]);
+    expect(pf("   ", WEB)).toEqual(["--api-base（Bridge がつなぐ Kaname の API）を渡します。置き場ごとに渡します（値はリポジトリに書かない）"]);
     expect(pf("api.kaname.example", WEB)).toEqual(["--api-base が URL の形ではありません"]);
     for (const loop of ["https://127.0.0.1", "https://127.0.0.5:3011", "https://localhost", "https://[::1]", "https://app.localhost"])
       expect(pf(loop, WEB)).toEqual(["--api-base に この PC の中（127.0.0.1・localhost）は使えません"]);
