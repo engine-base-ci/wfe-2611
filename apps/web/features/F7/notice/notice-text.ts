@@ -116,6 +116,9 @@ const STOPPED: TextOf = (_w, n, r) => {
   return reason ? `${n} が止まりました：${reason}` : `${n} が止まりました`;
 };
 const SETTING: TextOf = () => "設定のお知らせがあります";
+/** v1.0.5 のプランの可否（K-1518・D-191.7）：閉じた会社の管理者の鈴の決まった字。運営の確かめの小窓の「会社の管理者への知らせ」にも同じ字を出す */
+export const MCP_PLAN_CLOSED_TEXT =
+  "いまのプランでは、Claude から使える Kaname の操作の一部が使えなくなりました。プランを変えると使えます";
 
 /** 種類ごとの文（固有の文がある種類） */
 const KIND_TEXT: Record<string, TextOf> = {
@@ -154,6 +157,15 @@ const KIND_TEXT: Record<string, TextOf> = {
   "inquiry.replied": () => "運営から問い合わせに返事がありました",
   // 段 13 のひな形の新しい版（K-1016・D-156.73・D-156.56）：決まった字（版の中身は文に出さない）。行き先は口の href（/settings/template-updates）
   "template.update": () => "ひな形がこう変わります",
+  // v1.0.5 のプランの可否（K-1518・D-191.7）：決まった字（プランとまとまりは params に通らないので文に出さない）。行き先は口の href（/billing）
+  "mcp.plan_closed": () => MCP_PLAN_CLOSED_TEXT,
+  // v1.0.5 の AI のつなぎの取り消し（K-1524 の鈴・PM14 P55）：payload の from_name・client_name から。欠けた字は文から外す
+  "ai.revoked": (_w, _n, r) => {
+    const from = textParam(r.params, "from_name");
+    const client = textParam(r.params, "client_name");
+    const what = client ? `あなたの ${client} のつなぎ` : "あなたのつなぎ";
+    return from ? `${from} さんが、${what}を取り消しました` : `${what}が取り消されました`;
+  },
 };
 /** 固有の文が無い種類は札ごとの汎用の文 */
 const TAG_TEXT: Record<NoticeKind, TextOf> = {
