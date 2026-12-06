@@ -123,10 +123,15 @@ const mcpApp = (): Promise<Any> =>
     route.registerMcp(app, {
       tools: gate.buildRegistry([mine.tools]),
       implemented: () => true,
-      planAllows: async (tenantId: string, group: string) => !closed.get(tenantId)?.has(group),
+      // K-1516 の港 McpPlanCheck の形：人（McpPrincipal）とまとまりを受けて真偽（mcp.harness.ts と同じ受け方）
+      planAllows: async (p: { resolved: { ctx: { tenantId: string } } }, group: string) =>
+        !closed.get(p.resolved.ctx.tenantId)?.has(group),
       audit: gate.recordAudit(f.pool),
-      verifyToken: async (token: string) => {
-        const m = /^k1533\.(member|client)\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(token);
+      // K-1516 の港 McpTokenVerifier の形：頭（Headers）を受けて人か null（mcp.harness.ts と同じ受け方）
+      verifyToken: async (hd: Headers) => {
+        const m = /^k1533\.(member|client)\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(
+          (hd.get("authorization") ?? "").replace(/^Bearer /, ""),
+        );
         if (!m) return null;
         return {
           resolved: {
@@ -261,6 +266,11 @@ describe("K-1533 道具の一覧と定義", () => {
       expect(String(t.title ?? "").length, t.name).toBeGreaterThan(0);
       expect(String(t.description ?? "").length, t.name).toBeGreaterThan(0);
       expect(t.inputSchema?.["type"], t.name).toBe("object");
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+      const props = (t.inputSchema?.["properties"] ?? {}) as Record<string, { description?: string }>;
+      for (const k of ["id", "route_id", "assignee_member_id", "scope_id", "kind_id", "guest_group_ids"].filter((x) => x in props)) {
+        expect(props[k]!.description ?? "", `${t.name}.${k}`).toMatch(/uuid/i);
+      }
       const ro = ["list_client_requests", "get_client_request"].includes(t.name);
       expect(t.annotations?.readOnlyHint === true, t.name).toBe(ro);
       const de = ["decline_client_request", "reply_client_request"].includes(t.name);
@@ -404,14 +414,27 @@ describe("K-1533 依頼を受けてチケットにする（accept）", () => {
     expect((await mcpLog(w, "accept_client_request")).length).toBe(0);
   });
 
-  it("K1533-MCP-011 accept の押す：data { ticket_id, number }・依頼は ticketed で ticket_id が同じ・チケット +1・口の証跡 client_request.accepted 1・記録 mcp.tool_call 1（本人・via claude・acceptClientRequest 201）", async () => {
+  it("K1533-MCP-011 accept の押す：data { ticket_id, number }・依頼は ticketed で ticket_id が同じ・作ったチケットの題名と本文は渡した title・body（任意の欄も口の体に渡る）・チケット +1・口の証跡 client_request.accepted 1・記録 mcp.tool_call 1（本人・via claude・acceptClientRequest 201）", async () => {
     const { w, rid } = await setup("011");
     const before = await tickets(w);
-    const r = await press(w.staff, await call(w.staff, "accept_client_request", okAccept(w, rid)));
+    const args = okAccept(w, rid, { body: "見積もりのチケットの本文" });
+    const r = await press(w.staff, await call(w.staff, "accept_client_request", args));
     expect(r.isError, text(r)).toBe(false);
     const d = sc(r)["data"] as Json;
     expect(typeof d["number"]).toBe("string");
     expect(await row(rid)).toMatchObject({ state: "ticketed", ticket_id: d["ticket_id"] });
+    expect(
+      (await f.admin.query<{ title: string }>("select title from tickets where id = $1", [d["ticket_id"]])).rows[0]!
+        .title,
+    ).toBe("見積もりのチケット");
+    expect(
+      (
+        await f.admin.query<{ b: string }>(
+          "select body->>'text' as b from ticket_sections where ticket_id = $1 and section_key = 'body'",
+          [d["ticket_id"]],
+        )
+      ).rows[0]!.b,
+    ).toBe("見積もりのチケットの本文");
     expect(await tickets(w)).toBe(before + 1);
     expect(await audits(w, "client_request.accepted")).toBe(1);
     fromClaude(await mcpLog(w, "accept_client_request"), w.staff, "acceptClientRequest", 201);
@@ -574,6 +597,32 @@ describe("K-1533 依頼に返事を書く（reply）", () => {
     }
     expect((await row(rid)).state).toBe("asking");
     expect(await msgs(rid)).toBe(1);
+  });
+});
+
+describe("K-1533 確かめの下書きで読む口の断り", () => {
+  it("K1533-MCP-026 確かめの 3 つ（accept・decline・reply）の下書きを、無い id・経理の人（届け先が見えない）で呼ぶと、どれも読む口 getClientRequest の断りをそのまま返す（isError・{ 404, E-GST-100 }・本文「見つかりません（…）」・structuredContent に draft が無い）。依頼は new のまま・メール 0・記録 0", async () => {
+    const { w, rid, email } = await setup("026");
+    const before = await tickets(w);
+    const cases: [Person, string][] = [
+      [w.staff, NO_SUCH],
+      [w.outsider, rid],
+    ];
+    for (const [who, id] of cases) {
+      for (const [name, args] of [
+        ["accept_client_request", okAccept(w, id)],
+        ["decline_client_request", { id, reason: "今月は受けられません" }],
+        ["reply_client_request", { id, body: "納期を教えてください" }],
+      ] as const) {
+        const r = await call(who, name, args);
+        refused(r, 404, "E-GST-100", T404);
+        expect(sc(r)["draft"], name).toBeUndefined();
+      }
+    }
+    expect((await row(rid)).state).toBe("new");
+    expect(await tickets(w)).toBe(before);
+    expect(sentTo(email)).toBe(0);
+    for (const name of CONFIRM) expect((await mcpLog(w, name)).length, name).toBe(0);
   });
 });
 
