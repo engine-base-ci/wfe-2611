@@ -62,6 +62,16 @@ function storageHosts(endpoint: string, bucket: string): ReadonlySet<string> {
   }
 }
 
+/** 体の字を JSON として読む（読めなければ null） */
+function jsonOrNull(text: string): unknown {
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 /** mcp.send の行為：PUT／POST を 1 回送り、状態と体（JSON か null）を返す */
 const mcpSendHandler = async (
   input: Record<string, unknown>,
@@ -75,14 +85,7 @@ const mcpSendHandler = async (
     ...(body ? { body: new Uint8Array(body) } : {}),
     signal: tools.signal,
   });
-  const text = await res.text();
-  let parsed: unknown = null;
-  try {
-    parsed = text ? JSON.parse(text) : null;
-  } catch {
-    parsed = null;
-  }
-  return { status: res.status, body: parsed };
+  return { status: res.status, body: jsonOrNull(await res.text()) };
 };
 
 export interface Booted {
