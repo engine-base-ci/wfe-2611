@@ -57,7 +57,7 @@ describe("K-1534 ナレッジのページを書く道具", () => {
     const w = await makeWorld(h, "K1534 下書き");
     const p = await h.page({ scope: w.g1, owner: w.mgr1, title: "前の題名" });
     const doc = bodyOf("直した本文").doc;
-    const { res, calls } = await runTool(h, w.mgr1, "save_knowledge_draft", {
+    const { res, calls, reply } = await runTool(h, w.mgr1, "save_knowledge_draft", {
       page_id: p,
       title: "新しい題名",
       desc: "新しい説明",
@@ -66,7 +66,7 @@ describe("K-1534 ナレッジのページを書く道具", () => {
     expect(calls).toEqual([
       { op: "saveKnowledgeDraft", req: { params: { id: p }, body: { title: "新しい題名", desc: "新しい説明", doc } } },
     ]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect(await h.row(p)).toMatchObject({ title: "新しい題名", summary: "新しい説明", current_version: 1 });
     expect(await liveDrafts(p)).toBe(1);
   });
@@ -85,9 +85,9 @@ describe("K-1534 ナレッジのページを書く道具", () => {
     const p = await h.page({ scope: w.g1, owner: w.mgr1 });
     await runTool(h, w.mgr1, "save_knowledge_draft", { page_id: p, doc: bodyOf("捨てる本文").doc });
     expect(await liveDrafts(p)).toBe(1);
-    const { res, calls } = await runTool(h, w.mgr1, "discard_knowledge_draft", { page_id: p });
+    const { res, calls, reply } = await runTool(h, w.mgr1, "discard_knowledge_draft", { page_id: p });
     expect(calls).toEqual([{ op: "discardKnowledgeDraft", req: { params: { id: p } } }]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect(await liveDrafts(p)).toBe(0);
     expect(await h.row(p)).toMatchObject({ state: "published", current_version: 1, deleted_at: null });
   });
@@ -104,9 +104,9 @@ describe("K-1534 ナレッジのページを書く道具", () => {
     const w = await makeWorld(h, "K1534 書き終える");
     const p = await h.page({ scope: w.g1, owner: w.mgr1 });
     await runTool(h, w.mgr1, "save_knowledge_draft", { page_id: p, doc: bodyOf("2 版目の本文").doc });
-    const { res, calls } = await runTool(h, w.mgr1, "publish_knowledge_page", { page_id: p });
+    const { res, calls, reply } = await runTool(h, w.mgr1, "publish_knowledge_page", { page_id: p });
     expect(calls).toEqual([{ op: "publishKnowledgePage", req: { params: { id: p }, body: {} } }]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect(await h.row(p)).toMatchObject({ state: "published", current_version: 2 });
     expect(await liveDrafts(p)).toBe(0);
   });
@@ -123,9 +123,9 @@ describe("K-1534 ナレッジのページを書く道具", () => {
     const w = await makeWorld(h, "K1534 動かす");
     const p = await h.page({ scope: w.g1, owner: w.mgr1 });
     const f = await h.folder({ scope: w.g1, owner: w.mgr1, name: "手順" });
-    const { res, calls } = await runTool(h, w.mgr1, "move_knowledge_page", { page_id: p, folder_id: f });
+    const { res, calls, reply } = await runTool(h, w.mgr1, "move_knowledge_page", { page_id: p, folder_id: f });
     expect(calls).toEqual([{ op: "updateKnowledgePage", req: { params: { id: p }, body: { folder_id: f } } }]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect(await h.row(p)).toMatchObject({ folder_id: f });
     const back = await runTool(h, w.mgr1, "move_knowledge_page", { page_id: p, folder_id: null, position: 0 });
     expect(back.calls[0]!.req).toEqual({ params: { id: p }, body: { folder_id: null, position: 0 } });
@@ -162,9 +162,9 @@ describe("K-1534 ナレッジのページを書く道具", () => {
   it("K1534-API-042 delete_knowledge_page：page_id を道の id にして deleteKnowledgePage を 1 回（体なし）。ページに消した印（deleted_at）が付き、同じ人の get_knowledge_page は 404", async () => {
     const w = await makeWorld(h, "K1534 消す");
     const p = await h.page({ scope: w.g1, owner: w.mgr1 });
-    const { res, calls } = await runTool(h, w.mgr1, "delete_knowledge_page", { page_id: p });
+    const { res, calls, reply } = await runTool(h, w.mgr1, "delete_knowledge_page", { page_id: p });
     expect(calls).toEqual([{ op: "deleteKnowledgePage", req: { params: { id: p } } }]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect((await h.row(p))!["deleted_at"]).not.toBeNull();
     expect(errOf(await runTool(h, w.mgr1, "get_knowledge_page", { page_id: p }))).toEqual({
       isError: true,
@@ -193,9 +193,9 @@ describe("K-1534 ナレッジのページを書く道具", () => {
   it("K1534-API-044 set_knowledge_must：page_id は道の id・must は体にそのまま入れて setKnowledgeMust を 1 回。true で is_must が真・false で偽に戻る", async () => {
     const w = await makeWorld(h, "K1534 必ず守る");
     const p = await h.page({ scope: w.g1, owner: w.mgr1, text: "短い決まり" });
-    const { res, calls } = await runTool(h, w.mgr1, "set_knowledge_must", { page_id: p, must: true });
+    const { res, calls, reply } = await runTool(h, w.mgr1, "set_knowledge_must", { page_id: p, must: true });
     expect(calls).toEqual([{ op: "setKnowledgeMust", req: { params: { id: p }, body: { must: true } } }]);
-    expect(res.isError).toBeFalsy();
+    dataOf({ res, reply });
     expect(await h.row(p)).toMatchObject({ is_must: true });
     await runTool(h, w.mgr1, "set_knowledge_must", { page_id: p, must: false });
     expect(await h.row(p)).toMatchObject({ is_must: false });

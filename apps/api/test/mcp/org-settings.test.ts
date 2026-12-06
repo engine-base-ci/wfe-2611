@@ -1,14 +1,14 @@
 // K-1538「MCP の道具（M13）：会社の組み立て」の試験・その 1（グループ・層・ゲストのグループ・人の並び・会社の設定・まとまりの守り）。
 //   行 ID（K1538-API-001〜037）は 11_tickets/K-1538.md の表と 1 対 1。招く 5 つは org-invite.test.ts（K1538-API-040〜059）。
-//   土台は tools.harness.ts（K-1516 の registerMcp・buildRegistry・recordAudit に、道具のファイル apps/api/src/mcp/tools/org.ts を載せたアプリ）。
+//   土台は K-1516 の mcp.harness.ts の mcpWorld（PM の決め P1）。手助け org.kit.ts が会社ごとに mcpWorld を作り、道具のファイル apps/api/src/mcp/tools/org.ts と本物の hooks を差す。
 //   道具の答えの写し（toResult）は K-1516 の決め：通れば structuredContent が口の体／口が断れば isError・structuredContent { status, code }・本文は決めた文。
 //   入力の確かめ（checkInput）で落ちれば isError・本文「入力を直してください：<欄>…」で口を呼ばない。プランで閉じていれば「いまのプランでは使えません（<まとまり>）」。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { describe, expect, it } from "vitest";
 import type { World } from "../features/F10/admin.harness.js";
-import { setupMcpTools, type ToolReply } from "./tools.harness.js";
+import { setupOrgTools, type ToolReply } from "./org.kit.js";
 
-const h = setupMcpTools({
+const h = setupOrgTools({
   toolFiles: ["org"],
   hooks: [
     "f10-admin",
@@ -137,6 +137,14 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect(props("get_workspace_settings")).toEqual([]);
     expect(props("list_workspace_members")).toEqual([]);
     for (const n of [...READS, ...WRITES]) expect(schema(n)["additionalProperties"], n).toBe(false);
+    // 識別子の欄（id・*_id・*_ids。冪等の鍵 request_id は除く）は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+    for (const n of [...READS, ...WRITES]) {
+      const ps = (schema(n)["properties"] ?? {}) as Record<string, J>;
+      for (const [k, p] of Object.entries(ps)) {
+        if (k === "request_id" || !(k === "id" || k.endsWith("_id") || k.endsWith("_ids"))) continue;
+        expect(String(p["description"] ?? ""), `${n}.${k}`).toMatch(/uuid/i);
+      }
+    }
   });
 
   it("K1538-API-003 list_scopes：メンバーが読める・営業・受託開発・経理の 3 つ・口 GET /scopes と同じ並び", async () => {

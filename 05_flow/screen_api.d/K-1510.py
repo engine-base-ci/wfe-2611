@@ -1,6 +1,6 @@
 # K-1510 Bridge の 1 往復の確かめ（D-191.1）。押して確かめ直す口（askDeviceProbe・本人）と、PC が確かめの答えを返す口（reportProbeResult・PC の印）
 #   確かめは PC ごとに 1 つ（sessions.probe_*）。つないだ時・つなぎ直した時は生きている知らせ（sendHeartbeat）の答えの probe で PC に渡す
-#   前からの口（listMyDevices・sendHeartbeat・getLatestBridgeRelease・downloadBridgeRelease）の形の足しは、作る段で screen_api.py の鍵をこの断片へ移して書く（K-1510.md の「分ける手順」）
+#   前からの口（listMyDevices・sendHeartbeat・getLatestBridgeRelease・downloadBridgeRelease・takeBridgeJob の probe＝渡す前の 1 往復・A7）の形の足しは、作る段で screen_api.py の鍵をこの断片へ移して書く（K-1510.md の「分ける手順」）
 SCREEN_API = {
     "bridge-setup": [
         ("POST", "/bridge/devices/:id/probe", "A09", "sessions", "askDeviceProbe", []),

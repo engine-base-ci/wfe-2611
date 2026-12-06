@@ -15,7 +15,8 @@
   {
    "paths": [
     "apps/bridge/src/probe.ts",
-    "apps/bridge/src/loop.ts"
+    "apps/bridge/src/loop.ts",
+    "scripts/dev/fake-claude-demo.mjs"
    ],
    "tests": [
     "apps/bridge/test/k1511-probe.test.ts"
