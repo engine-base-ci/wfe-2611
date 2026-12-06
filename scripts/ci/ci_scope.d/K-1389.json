@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1389-arrive.test.ts": "受け持ちの検査（K1389-AR-001）が受け持ちの spec 21 本を兄弟の葉 K-1385 の apps/web/test/_lib/arrive-shape.ts で readFileSync して字として読み、押した直後の生の toHaveURL を数える。@kaname/web の中（apps/web）・K-1389"
+ }
+}
