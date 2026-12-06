@@ -159,6 +159,13 @@ const KIND_TEXT: Record<string, TextOf> = {
   "template.update": () => "ひな形がこう変わります",
   // v1.0.5 のプランの可否（K-1518・D-191.7）：決まった字（プランとまとまりは params に通らないので文に出さない）。行き先は口の href（/billing）
   "mcp.plan_closed": () => MCP_PLAN_CLOSED_TEXT,
+  // v1.0.5 の AI のつなぎの取り消し（K-1524 の鈴・PM14 P55）：payload の from_name・client_name から。欠けた字は文から外す
+  "ai.revoked": (_w, _n, r) => {
+    const from = textParam(r.params, "from_name");
+    const client = textParam(r.params, "client_name");
+    const what = client ? `あなたの ${client} のつなぎ` : "あなたのつなぎ";
+    return from ? `${from} さんが、${what}を取り消しました` : `${what}が取り消されました`;
+  },
 };
 /** 固有の文が無い種類は札ごとの汎用の文 */
 const TAG_TEXT: Record<NoticeKind, TextOf> = {
