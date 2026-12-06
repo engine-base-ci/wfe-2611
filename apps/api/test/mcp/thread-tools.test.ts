@@ -97,6 +97,8 @@ describe("K-1528 道具の定義", () => {
         expect(v.description ?? "", `${name}.${k} の説明`).not.toBe("");
         if (k.endsWith("_ids")) expect([v.type, v.items?.type], `${name}.${k}`).toEqual(["array", "string"]);
         else if (k.endsWith("_id")) expect(v.type, `${name}.${k}`).toBe("string");
+        // 識別子の欄は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+        if (k.endsWith("_id") || k.endsWith("_ids")) expect(v.description ?? "", `${name}.${k} の印`).toMatch(/uuid/i);
       }
     }
     const tl = byName("list_ticket_timeline").inputSchema.properties!;

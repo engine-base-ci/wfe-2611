@@ -123,10 +123,14 @@ describe("K-1519 カード「一覧」の読み", () => {
       tone: "warning",
       who: "高本",
       due: "11/01 期限切れ",
+      dueFull: "11/01 期限切れ",
       late: true,
     });
+    expect(r.all[2]!.due).toBe("11/04 まで");
+    expect(r.all[2]!.dueFull, "全画面の期限の列は日付だけ（「まで」を付けない・下絵 list-full）").toBe("11/04");
     expect(r.all[4]!.who).toBe("担当なし");
     expect(r.all[6]!.due).toBe("期限なし");
+    expect(r.all[6]!.dueFull).toBe("期限なし");
     expect(r.all[6]!.late).toBe(false);
     expect(r.scopes).toEqual(["営業", "受託開発", "経理"]);
   });
@@ -158,19 +162,27 @@ describe("K-1519 カード「一覧」の読み", () => {
     expect(stageTone("custom", "知らない")).toBe("neutral");
   });
 
-  it("K1519-UNIT-006 入力：件数は見せる数と「ほかにもあります」・期限切れは counts.overdue を先に", async () => {
+  it("K1519-UNIT-006 入力：件数は見せる数と「ほかにもあります」・期限切れは counts.overdue を先に・全画面の「まだある」は next_cursor だけ", async () => {
     const { readList } = await model();
     const note = (data: unknown[], meta?: Record<string, unknown>) => {
       const r = readList(ok(data, meta), {}, TODAY);
       if (r.kind !== "rows") throw new Error(`rows でない：${r.kind}`);
-      return { note: r.note, more: r.more };
+      return { note: r.note, more: r.more, moreThanReturned: r.moreThanReturned };
     };
     const calm = SEVEN.slice(2, 5);
-    expect(note(calm)).toEqual({ note: "3 件", more: false });
-    expect(note(SEVEN)).toEqual({ note: "5 件を表示・ほかにもあります ・ 期限切れ 2 件", more: true });
+    expect(note(calm)).toEqual({ note: "3 件", more: false, moreThanReturned: false });
+    expect(
+      note(SEVEN),
+      "7 行で next_cursor なし：会話の中は 5 行なので more・全画面は全部出すので moreThanReturned 偽",
+    ).toEqual({
+      note: "5 件を表示・ほかにもあります ・ 期限切れ 2 件",
+      more: true,
+      moreThanReturned: false,
+    });
     expect(note(SEVEN.slice(2, 6), { next_cursor: "c1" })).toEqual({
       note: "4 件を表示・ほかにもあります",
       more: true,
+      moreThanReturned: true,
     });
     expect(
       note(SEVEN, { next_cursor: null, counts: { overdue: 9, today: 0, assigned: 7, ai: 0, approve: 1 } }).note,
@@ -178,18 +190,29 @@ describe("K-1519 カード「一覧」の読み", () => {
     expect(note(SEVEN.slice(0, 2)).note).toBe("2 件 ・ 期限切れ 2 件");
   });
 
-  it("K1519-UNIT-007 入力：headOf の題と副題（条件 → グループの名前 3 つまで＋ほか・重ねない）", async () => {
-    const { headOf } = await model();
+  it("K1519-UNIT-007 入力：headOf の題と副題（条件 → グループの名前 3 つまで＋ほか・重ねない・名前どうしは「・」）／全画面の題と副題と表の名前", async () => {
+    const { headOf, fullHeadOf, captionOf } = await model();
     expect(headOf({}, [])).toEqual({ title: "自分が担当のチケット", sub: "" });
     expect(headOf({ view: "mine" }, []).title).toBe("自分が担当のチケット");
     expect(headOf({ view: "all" }, []).title).toBe("チケット");
     expect(headOf({ done: "true" }, []).sub).toBe("終わった物");
     expect(
       headOf({ done: "false", overdue: "true", q: "請求" }, ["営業", "受託開発", "営業", "経理", "総務"]).sub,
-    ).toBe("終わっていない物 ・ 期限切れ ・ 「請求」を含む ・ 営業 ・ 受託開発 ・ 経理 ・ ほか");
+    ).toBe("終わっていない物 ・ 期限切れ ・ 「請求」を含む ・ 営業・受託開発・経理・ほか");
     expect(headOf({ done: "false" }, ["営業", "受託開発", "経理"]).sub).toBe(
-      "終わっていない物 ・ 営業 ・ 受託開発 ・ 経理",
+      "終わっていない物 ・ 営業・受託開発・経理",
     );
+    expect(headOf({}, ["営業"]).sub).toBe("営業");
+    expect(fullHeadOf({ done: "false" }, 7)).toEqual({ title: "チケット", sub: "自分が担当 ・ 終わっていない物 7 件" });
+    expect(fullHeadOf({ view: "all", overdue: "true", q: "請求" }, 0).sub).toBe(
+      "グループ全部 ・ 期限切れ ・ 「請求」を含む 0 件",
+    );
+    expect(fullHeadOf({}, 3).sub).toBe("自分が担当 3 件");
+    expect(captionOf({ done: "false" })).toBe("自分が担当で終わっていないチケット");
+    expect(captionOf({ view: "mine", done: "true" })).toBe("自分が担当で終わったチケット");
+    expect(captionOf({})).toBe("自分が担当のチケット");
+    expect(captionOf({ view: "all", done: "false", overdue: "true" })).toBe("終わっていないチケット");
+    expect(captionOf({ view: "all" })).toBe("チケット");
   });
 
   it("K1519-UNIT-008 対象の状態：空の時の empty と nohit は isBare（view all で条件の欄が空）で分ける", async () => {

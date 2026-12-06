@@ -95,7 +95,7 @@ test("K1519-UI-001 会話の中・幅 700・明るい・7 件：題と副題・�
   await expect(h.card).toHaveAttribute("data-mode", "inline");
   await expect(h.card).not.toHaveAttribute("aria-busy", /.*/);
   await expect(h.card.locator("h2.ccc-title")).toHaveText("自分が担当のチケット");
-  await expect(h.card.locator("p.ccc-sub")).toHaveText("終わっていない物 ・ 営業 ・ 受託開発 ・ 経理");
+  await expect(h.card.locator("p.ccc-sub")).toHaveText("終わっていない物 ・ 営業・受託開発・経理");
   const rows = h.card.locator("li.ccc-row");
   await expect(rows).toHaveCount(5);
   await expect(h.card.locator(".ccc-cap")).toHaveText(["EG-128", "JD-198", "EG-119", "JD-201", "KR-044"]);
@@ -213,45 +213,82 @@ test("K1519-UI-006 「Kaname で開く」：入力 {done:false} は自分が担�
   expect(b[0]!.params).toEqual({ url: `${WEB}/tickets?view=all&stage_id=st-doing` });
 });
 
-test("K1519-UI-007 全画面：表 7 行と絞り → 「グループ全部」で読み直す間は押せない → 2 行 → 題名を押すと会話へ → Claude が inline に戻すと会話の中の形で 2 行", async ({
+const filtersOf = (h: CardHostHandle) => {
+  const g = h.card.locator('div.ccc-filters[role="group"][aria-label="絞り"]');
+  return {
+    mine: g.getByRole("button", { name: "自分が担当", exact: true }),
+    all: g.getByRole("button", { name: "グループ全部", exact: true }),
+    late: g.getByRole("button", { name: /^期限切れ/ }),
+  };
+};
+async function fullscreen(h: CardHostHandle): Promise<void> {
+  await state(h, "ready");
+  await btn(h, "全画面で見る").click();
+  await expect(h.card).toHaveAttribute("data-mode", "fullscreen");
+}
+
+test("K1519-UI-007 会話の中で「全画面で見る」：ui/request-display-mode {mode:fullscreen} 1 回・題と副題・全画面の表 7 行（期限の列は日付だけ）・絞り「自分が担当」が押した印", async ({
   page,
 }) => {
-  const h = await open(page, { holdToolCalls: true, toolCalls: { list_tickets: [okResult(body(TWO))] } });
+  const h = await open(page);
   await state(h, "ready");
   await btn(h, "全画面で見る").click();
   const req = await h.waitCalls("ui/request-display-mode", 1);
   expect(req[0]!.params).toEqual({ mode: "fullscreen" });
   await expect(h.card).toHaveAttribute("data-mode", "fullscreen");
+  await expect(h.card.locator("h2.ccc-title")).toHaveText("チケット");
+  await expect(h.card.locator("p.ccc-sub")).toHaveText("自分が担当 ・ 終わっていない物 7 件");
   const table = h.card.locator("table");
-  await expect(table.locator("caption")).toHaveText("チケットの一覧");
+  await expect(table.locator("caption")).toHaveText("自分が担当で終わっていないチケット");
   await expect(table.locator("thead th")).toHaveText(["番号", "題名", "状態", "担当", "期限"]);
   await expect(table.locator("tbody tr")).toHaveCount(7);
-  const filters = h.card.locator('div.ccc-filters[role="group"][aria-label="絞り"]');
-  const mine = filters.getByRole("button", { name: "自分が担当", exact: true });
-  const all = filters.getByRole("button", { name: "グループ全部", exact: true });
-  const late = filters.getByRole("button", { name: /^期限切れ/ });
-  await expect(mine).toHaveAttribute("aria-pressed", "true");
-  await expect(all).toHaveAttribute("aria-pressed", "false");
-  await all.click();
+  await expect(table.locator("tbody tr td:nth-child(5)")).toHaveText([
+    "11/01 期限切れ",
+    "10/31 期限切れ",
+    "11/04",
+    "11/06",
+    "11/10",
+    "11/15",
+    "期限なし",
+  ]);
+  const f = filtersOf(h);
+  await expect(f.mine).toHaveAttribute("aria-pressed", "true");
+  await expect(f.all).toHaveAttribute("aria-pressed", "false");
+});
+
+test("K1519-UI-025 全画面で「グループ全部」（答えを止めて置く）：tools/call {done:false, view:all} 1 回・読む間は表の置き場が aria-busy で絞り 3 つが押せない → 返すと 2 行・押した印が移る", async ({
+  page,
+}) => {
+  const h = await open(page, { holdToolCalls: true, toolCalls: { list_tickets: [okResult(body(TWO))] } });
+  await fullscreen(h);
+  const f = filtersOf(h);
+  await f.all.click();
   const call = await h.waitCalls("tools/call", 1);
   expect(call[0]!.params).toEqual({ name: "list_tickets", arguments: { done: "false", view: "all" } });
   await expect(h.card.locator('div.ccc-full-body[aria-busy="true"]')).toHaveCount(1);
-  for (const f of [mine, all, late]) await off(f);
+  for (const b of [f.mine, f.all, f.late]) await off(b);
   await h.releaseToolCall();
   await expect(h.card.locator('div.ccc-full-body[aria-busy="true"]')).toHaveCount(0);
-  await expect(table.locator("tbody tr")).toHaveCount(2);
-  await expect(all).toHaveAttribute("aria-pressed", "true");
-  await expect(mine).toHaveAttribute("aria-pressed", "false");
-  await table.locator("button.ccc-link-btn").first().click();
-  const sent = await h.waitCalls("ui/message", 1);
-  expect(sent[0]!.params).toEqual(msg("EG-140 を確かめて"));
-  await h.setContext({ displayMode: "inline" });
-  await expect(h.card).toHaveAttribute("data-mode", "inline");
-  await expect(h.card.locator("li.ccc-row")).toHaveCount(2);
-  await expect(h.card.locator("table")).toHaveCount(0);
+  await expect(h.card.locator("table tbody tr")).toHaveCount(2);
+  await expect(f.all).toHaveAttribute("aria-pressed", "true");
+  await expect(f.mine).toHaveAttribute("aria-pressed", "false");
 });
 
-test("K1519-UI-008 全画面の絞りの答えが 500 → 表の代わりにエラーの字 → 「もう一度読む」で同じ引数の 2 回目 → 表に戻る", async ({
+test("K1519-UI-026 全画面で題名 EG-128 を押す：ui/message「EG-128 を確かめて」1 回 → Claude が inline に戻すと会話の中の形で行 5 本", async ({
+  page,
+}) => {
+  const h = await open(page);
+  await fullscreen(h);
+  await h.card.locator("table button.ccc-link-btn").first().click();
+  const sent = await h.waitCalls("ui/message", 1);
+  expect(sent[0]!.params).toEqual(msg("EG-128 を確かめて"));
+  await h.setContext({ displayMode: "inline" });
+  await expect(h.card).toHaveAttribute("data-mode", "inline");
+  await expect(h.card.locator("table")).toHaveCount(0);
+  await expect(h.card.locator("li.ccc-row")).toHaveCount(5);
+});
+
+test("K1519-UI-008 手順 S3 の失敗：全画面の絞りの答えが 500 → 表の代わりにエラーの字 → 「もう一度読む」で同じ引数の 2 回目 → 表に戻る", async ({
   page,
 }) => {
   const h = await open(page, {
@@ -278,6 +315,7 @@ test("K1519-UI-009 全画面にできない Claude は押せない＋理由／�
   await state(h, "ready");
   await off(btn(h, "全画面で見る"));
   await expect(h.card.locator("p.ccc-why")).toContainText("この画面では全画面にできません。");
+  await expect(btn(h, "全画面で見る")).toHaveAccessibleDescription(/この画面では全画面にできません。/);
   await on(btn(h, "Kaname で開く"));
 
   const m = await open(page, { platform: "mobile", width: 375 });
@@ -302,15 +340,12 @@ test("K1519-UI-010 data が空：{view:all} は empty「チケットはまだあ
   await expect(acts(n).locator("button")).toHaveText(["Kaname で開く"]);
 });
 
-test("K1519-UI-011 答えが 500 → error の字 → 「もう一度読む」は初めの入力と同じ引数で 1 回・読む間 loading → 返すと行", async ({
-  page,
-}) => {
-  const input = { done: "false", limit: 20 };
+const LIMITED = { done: "false", limit: 20 };
+
+test("K1519-UI-011 初めの答えが 500：error・決めた字・操作「もう一度読む」「Kaname で開く」", async ({ page }) => {
   const h = await open(page, {
-    toolInput: input,
+    toolInput: LIMITED,
     toolResult: errResult(500, "INTERNAL", "Kaname が答えませんでした"),
-    holdToolCalls: true,
-    toolCalls: { list_tickets: [SEVEN_OK] },
   });
   await state(h, "error");
   await expect(h.card.locator("h3.ccc-state-title")).toHaveText(ERR_TEXT);
@@ -318,9 +353,21 @@ test("K1519-UI-011 答えが 500 → error の字 → 「もう一度読む」�
     "通信が切れたか、Kaname が混み合っています。もう一度読んでください。",
   );
   await expect(acts(h).locator("button")).toHaveText(["もう一度読む", "Kaname で開く"]);
+});
+
+test("K1519-UI-027 error で「もう一度読む」（答えを止めて置く）：初めの入力と同じ引数で 1 回・読む間 loading → 返すと行 5 本", async ({
+  page,
+}) => {
+  const h = await open(page, {
+    toolInput: LIMITED,
+    toolResult: errResult(500, "INTERNAL", "Kaname が答えませんでした"),
+    holdToolCalls: true,
+    toolCalls: { list_tickets: [SEVEN_OK] },
+  });
+  await state(h, "error");
   await btn(h, "もう一度読む").click();
   const calls = await h.waitCalls("tools/call", 1);
-  expect(calls[0]!.params).toEqual({ name: "list_tickets", arguments: input });
+  expect(calls[0]!.params).toEqual({ name: "list_tickets", arguments: LIMITED });
   await state(h, "loading");
   await expect(h.card).toHaveAttribute("aria-busy", "true");
   await h.releaseToolCall();
@@ -341,6 +388,9 @@ test("K1519-UI-012 プランで閉じた（403 MCP_PLAN_CLOSED）：plan・行 0
     "このワークスペースのプランでは、Claude からチケットの一覧を見られません。プランは管理者が変えられます。",
   );
   await off(btn(h, "全画面で見る"));
+  await expect(btn(h, "全画面で見る")).toHaveAccessibleDescription(
+    /このワークスペースのプランでは、Claude からチケットの一覧を見られません。/,
+  );
   await btn(h, "Kaname で開く").click();
   const a = await h.waitCalls("ui/open-link", 1);
   expect(a[0]!.params).toEqual({ url: `${WEB}/tickets?view=mine&done=false` });
@@ -428,6 +478,7 @@ test("K1519-UI-019 幅 375（platform web）：溢れ 0・行は 2 段・「Kana
   const h = await open(page, { width: 375 });
   await state(h, "ready");
   expect(await cardOverflowX(h.frame)).toBe(0);
+  expect(await h.frame.locator("html").evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
   const r = h.card.locator("li.ccc-row").first();
   const t = await r.locator(".ccc-row-title").boundingBox();
   const m = await r.locator(".ccc-row-meta").boundingBox();
@@ -452,6 +503,7 @@ for (const width of [700, 375] as const) {
         .poll(async () => (await h.calls("ui/notifications/size-changed")).length, "高さを Claude に知らせた")
         .toBeGreaterThan(0);
       expect(await cardOverflowX(h.frame)).toBe(0);
+      expect(await h.frame.locator("html").evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
       const docH = await h.frame.locator("html").evaluate((e) => e.scrollHeight);
       await expect.poll(() => h.frameHeight(), "iframe の高さがカードの文書の高さ以上").toBeGreaterThanOrEqual(docH);
       for (const sel of ["#root", 'section.ccc[data-ps="v1.0.5"]']) {
@@ -491,6 +543,7 @@ test("K1519-UI-021 題名 200 字に <img onerror> を含む：字のまま（im
   await expect(n.card.locator("img")).toHaveCount(0);
   expect(await lines(tn)).toBeGreaterThan(1);
   expect(await cardOverflowX(n.frame)).toBe(0);
+  expect(await n.frame.locator("html").evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });
 
 test("K1519-UI-022 答えに _meta の kaname/web が無い：「Kaname で開く」は押せない＋理由・押しても ui/open-link 0", async ({
@@ -503,6 +556,7 @@ test("K1519-UI-022 答えに _meta の kaname/web が無い：「Kaname で開�
   await expect(h.card.locator("p.ccc-why")).toContainText(
     "Kaname の場所を受け取れませんでした。会話でもう一度一覧を頼んでください。",
   );
+  await expect(b).toHaveAccessibleDescription(/Kaname の場所を受け取れませんでした。/);
   await b.evaluate((e) => (e as HTMLButtonElement).click());
   // 押した後に往復を 1 つ通してから数える（時間で待たない）
   await rowBtn(h, "EG-119").click();
@@ -530,7 +584,7 @@ test("K1519-UI-024 人が確かめる：会話の中・全画面・空・エラ�
   await state(h, "ready");
   await expect(h.card.locator("header.ccc-head h2, header.ccc-head p")).toHaveText([
     "自分が担当のチケット",
-    "終わっていない物 ・ 営業 ・ 受託開発 ・ 経理",
+    "終わっていない物 ・ 営業・受託開発・経理",
   ]);
   await expect(acts(h).locator("button")).toHaveText(["全画面で見る", "Kaname で開く"]);
   await btn(h, "全画面で見る").click();
@@ -538,4 +592,146 @@ test("K1519-UI-024 人が確かめる：会話の中・全画面・空・エラ�
   await expect(h.card.locator("h2.ccc-title")).toHaveText("チケット");
   await expect(h.card.locator("table tbody tr td:first-child")).toHaveText(SEVEN.map((r) => String(r["number"])));
   await expect(acts(h).locator("button")).toHaveText(["Kaname で開く"]);
+});
+
+test("K1519-UI-028 手順 S2 の失敗（ui/open-link の答えが isError）：open-link は 1 回・カードは変えない（ready・行 5 本・alert と送った字なし・押せるまま）", async ({
+  page,
+}) => {
+  const h = await open(page, { linkResult: { isError: true } });
+  await state(h, "ready");
+  await btn(h, "Kaname で開く").click();
+  await h.waitCalls("ui/open-link", 1);
+  await state(h, "ready");
+  await expect(h.card.locator("li.ccc-row")).toHaveCount(5);
+  await expect(h.card.locator('p.ccc-why[role="alert"]')).toHaveCount(0);
+  await expect(h.card.locator("p.ccc-sent")).toHaveCount(0);
+  await on(btn(h, "Kaname で開く"));
+  expect(await h.calls("ui/open-link")).toHaveLength(1);
+});
+
+test("K1519-UI-029 送る間は全部の行が押せない（ui/message の答えを止めて置く）：EG-119 を押す → 5 行とも disabled・JD-201 を押しても ui/message は 1 回 → 返すと picked", async ({
+  page,
+}) => {
+  const h = await open(page, { holdMessages: true });
+  await state(h, "ready");
+  await rowBtn(h, "EG-119").click();
+  await h.waitCalls("ui/message", 1);
+  const all = h.card.locator("button.ccc-row-btn");
+  await expect(all).toHaveCount(5);
+  for (let i = 0; i < 5; i += 1) await off(all.nth(i));
+  await rowBtn(h, "JD-201").evaluate((b) => (b as HTMLButtonElement).click());
+  await h.releaseMessage();
+  await state(h, "picked");
+  await expect(h.card.locator("li.ccc-row[data-picked] .ccc-cap")).toHaveText("EG-119");
+  await on(rowBtn(h, "JD-201"));
+  expect(await h.calls("ui/message")).toHaveLength(1);
+});
+
+test("K1519-UI-030 器の誤りで道具が呼べない（tools/call が JSON-RPC の誤り）：「もう一度読む」→ 読む間 loading → error の字に戻り「もう一度読む」は押せる（loading のまま残らない）", async ({
+  page,
+}) => {
+  const h = await open(page, {
+    toolResult: errResult(500, "INTERNAL", "Kaname が答えませんでした"),
+    holdToolCalls: true,
+    toolCalls: {},
+  });
+  await state(h, "error");
+  await btn(h, "もう一度読む").click();
+  await h.waitCalls("tools/call", 1);
+  await state(h, "loading");
+  await h.releaseToolCall();
+  await state(h, "error");
+  await expect(h.card).not.toHaveAttribute("aria-busy", /.*/);
+  await expect(h.card.locator("h3.ccc-state-title")).toHaveText(ERR_TEXT);
+  await on(btn(h, "もう一度読む"));
+});
+
+const FULL_NOTE = "題名を押すと、そのチケットを会話で確かめます。並べ替えや細かい絞りは Kaname で。";
+
+test("K1519-UI-031 全画面の注：7 行で next_cursor なし → 「ほかにもあります」を足さない／next_cursor あり → 頭に「ほかにもあります。全部は Kaname で。」", async ({
+  page,
+}) => {
+  const h = await open(page);
+  await fullscreen(h);
+  await expect(acts(h).locator(".ccc-acts-note")).toHaveText(FULL_NOTE);
+
+  const m = await open(page, { toolResult: okResult(body(SEVEN, { next_cursor: "c1" })) });
+  await fullscreen(m);
+  await expect(acts(m).locator(".ccc-acts-note")).toHaveText(`ほかにもあります。全部は Kaname で。${FULL_NOTE}`);
+});
+
+test("K1519-UI-032 全画面の絞りの答えが 0 件：表の代わりに「条件に合うチケットはありません」・絞りは押せるまま・「期限切れ」が押した印", async ({
+  page,
+}) => {
+  const h = await open(page, { toolCalls: { list_tickets: [okResult(body([]))] } });
+  await fullscreen(h);
+  const f = filtersOf(h);
+  await f.late.click();
+  const call = await h.waitCalls("tools/call", 1);
+  expect(call[0]!.params).toEqual({ name: "list_tickets", arguments: { done: "false", overdue: "true" } });
+  await expect(h.card.locator("div.ccc-full-body h3.ccc-state-title")).toHaveText("条件に合うチケットはありません");
+  await expect(h.card.locator("table")).toHaveCount(0);
+  await expect(f.late).toHaveAttribute("aria-pressed", "true");
+  for (const b of [f.mine, f.all, f.late]) await on(b);
+});
+
+test("K1519-UI-033 全画面で題名を押して ui/message が断られた（1 回目だけ）：下に送れなかった字（alert）・表はそのまま → もう一度押すと送った字", async ({
+  page,
+}) => {
+  const h = await open(page, { messageResults: [{ isError: true }] });
+  await fullscreen(h);
+  const link = h.card.locator("table button.ccc-link-btn").first();
+  await link.click();
+  await h.waitCalls("ui/message", 1);
+  await expect(acts(h).locator('p.ccc-why[role="alert"]')).toHaveText(
+    "会話に送れませんでした。もう一度選んでください。",
+  );
+  await expect(acts(h).locator("p.ccc-sent")).toHaveCount(0);
+  await expect(h.card).toHaveAttribute("data-mode", "fullscreen");
+  await expect(h.card.locator("table tbody tr")).toHaveCount(7);
+  await on(link);
+  await link.click();
+  await h.waitCalls("ui/message", 2);
+  await expect(acts(h).locator('p.ccc-sent[role="status"]')).toHaveText("「EG-128 を確かめて」を会話に送りました");
+  await expect(acts(h).locator('p.ccc-why[role="alert"]')).toHaveCount(0);
+});
+
+test("K1519-UI-034 答えが 404（notfound）：error の形「チケットを読み込めませんでした」・操作「もう一度読む」「Kaname で開く」", async ({
+  page,
+}) => {
+  const h = await open(page, { toolResult: errResult(404, "NOT_FOUND", "見つかりません") });
+  await state(h, "error");
+  await expect(h.card.locator("h3.ccc-state-title")).toHaveText(ERR_TEXT);
+  await expect(acts(h).locator("button")).toHaveText(["もう一度読む", "Kaname で開く"]);
+});
+
+for (const how of ["keep", "error"] as const) {
+  test(`K1519-UI-035 Claude が全画面への切り替えを断る（${how === "keep" ? "今の形 inline を返す" : "JSON-RPC の誤り"}）：会話の中の形のまま・字を出さない・「全画面で見る」は押せるまま`, async ({
+    page,
+  }) => {
+    const h = await open(page, { displayModeResult: how });
+    await state(h, "ready");
+    await btn(h, "全画面で見る").click();
+    await h.waitCalls("ui/request-display-mode", 1);
+    // 断りの後に往復を 1 つ通してから見る（時間で待たない）
+    await rowBtn(h, "EG-119").click();
+    await h.waitCalls("ui/message", 1);
+    await expect(h.card).toHaveAttribute("data-mode", "inline");
+    await expect(h.card.locator("table")).toHaveCount(0);
+    await expect(h.card.locator("li.ccc-row")).toHaveCount(5);
+    await expect(h.card.locator('p.ccc-why[role="alert"]')).toHaveCount(0);
+    await on(btn(h, "全画面で見る"));
+  });
+}
+
+test("K1519-UI-036 401 で _meta の kaname/web が無い：「Kaname にログインする」は押せない＋理由・押しても ui/open-link 0", async ({
+  page,
+}) => {
+  const h = await open(page, { toolResult: errResult(401, "UNAUTHORIZED", "ログインが切れました", null) });
+  await state(h, "auth");
+  const b = btn(h, "Kaname にログインする");
+  await off(b);
+  await expect(b).toHaveAccessibleDescription(/Kaname の場所を受け取れませんでした。/);
+  await b.evaluate((e) => (e as HTMLButtonElement).click());
+  expect(await h.calls("ui/open-link")).toEqual([]);
 });

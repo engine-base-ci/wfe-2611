@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
 import { parseManifest, pickInstaller, pickUpdate } from "../../api/src/auth/bridge-release";
-import { type Entry, lib, V, ZIP, DMG, EXE, BUILD, OUT, ng, fakeFs, deps, LEFT_SIGN_ENV } from "./k1513-fakes";
+import { type Entry, lib, V, ZIP, DMG, EXE, BUILD, OUT, ng, fakeFs, deps, LEFT_SIGN_ENV, API, WEB, TARGET } from "./k1513-fakes";
 
 describe("K-1513 目録と置き場", () => {
   it("K1513-REL-025 Universal の 1 本を Apple シリコンと Intel の両方の行に載せる・Windows は exe を 2 行・ほかの物は載せない", async () => {
@@ -103,13 +103,17 @@ describe("K-1513 目録と置き場", () => {
 });
 
 describe("K-1513 配る台本の流れ（runRelease）", () => {
-  const OPTS = { out: OUT, version: V };
+  const OPTS = { out: OUT, version: V, ...TARGET };
 
   it("K1513-REL-030 そろえば：確かめ→組み立て→Mac→Windows→置き場→目録（最後）。署名・公証の命令は呼ばない", async () => {
     const L = await lib();
     const x = deps();
     expect(await L.runRelease(OPTS, x.d)).toBe(0);
     expect(x.r.keys()).toEqual(["pnpm mac", "pnpm win"]);
+    for (const c of x.r.calls) {
+      expect(c.args).toContain(`-c.extraMetadata.kaname.api_base=${API}`);
+      expect(c.args).toContain(`-c.extraMetadata.kaname.web_base=${WEB}`);
+    }
     expect(x.order.indexOf("build")).toBe(0);
     expect(x.f.ops.at(-1)).toBe(`rename ${join(OUT, "kaname-bridge.json.tmp")} -> ${join(OUT, "kaname-bridge.json")}`);
     expect(x.f.ops.filter((o) => o.startsWith("write") || o.startsWith("rename"))).toHaveLength(2);
@@ -136,6 +140,22 @@ describe("K-1513 配る台本の流れ（runRelease）", () => {
     expect(x.f.ops).toEqual([]);
     expect(x.errs.join("\n")).toContain("Mac の配る物は Mac（darwin）で作ります");
     expect(x.errs.join("\n")).toContain("配る物を作りませんでした");
+  });
+
+  it("K1513-REL-045 つなぎ先が無い・この PC の中なら 2 で終わり、何も組み立てず何も書かない（つながらない Bridge を配らない）", async () => {
+    const L = await lib();
+    for (const t of [
+      { apiBase: null, webBase: null },
+      { apiBase: API, webBase: "http://127.0.0.1:3124" },
+    ]) {
+      const x = deps();
+      expect(await L.runRelease({ out: OUT, version: V, ...t }, x.d)).toBe(2);
+      expect(x.built()).toBe(0);
+      expect(x.r.calls).toEqual([]);
+      expect(x.f.ops).toEqual([]);
+      expect(x.errs.join("\n")).toMatch(/--(api|web)-base/);
+      expect(x.errs.join("\n")).toContain("配る物を作りませんでした");
+    }
   });
 
   it("K1513-REL-032 組み立て（build・Mac・Windows）のどれかが落ちたら 1 で終わり、目録を書かない", async () => {
