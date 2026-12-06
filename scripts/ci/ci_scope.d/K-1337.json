@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/components/k/brand-loading.tsx",
+    "apps/web/components/k/brand-loading.css",
+    "apps/web/components/k/states.tsx",
+    "apps/web/features/F1/sign-up/sign-up.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1337-loading.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1337_loading_sites_test.py": "画面のコード（states.tsx・button.tsx・brand-loading.tsx・brand-loading.css・sign-up.css・ようこその CSS）と design-gate.json を字で読む・K-1337"
+ }
+}
