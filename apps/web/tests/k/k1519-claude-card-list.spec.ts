@@ -277,7 +277,7 @@ test("K1519-UI-026 全画面で題名 EG-128 を押す：ui/message「EG-128 を
   await expect(h.card.locator("li.ccc-row")).toHaveCount(5);
 });
 
-test("K1519-UI-008 全画面の絞りの答えが 500 → 表の代わりにエラーの字 → 「もう一度読む」で同じ引数の 2 回目 → 表に戻る", async ({
+test("K1519-UI-008 手順 S3 の失敗：全画面の絞りの答えが 500 → 表の代わりにエラーの字 → 「もう一度読む」で同じ引数の 2 回目 → 表に戻る", async ({
   page,
 }) => {
   const h = await open(page, {
@@ -573,4 +573,19 @@ test("K1519-UI-024 人が確かめる：会話の中・全画面・空・エラ�
   await expect(h.card.locator("h2.ccc-title")).toHaveText("チケット");
   await expect(h.card.locator("table tbody tr td:first-child")).toHaveText(SEVEN.map((r) => String(r["number"])));
   await expect(acts(h).locator("button")).toHaveText(["Kaname で開く"]);
+});
+
+test("K1519-UI-028 手順 S2 の失敗（ui/open-link の答えが isError）：open-link は 1 回・カードは変えない（ready・行 5 本・alert と送った字なし・押せるまま）", async ({
+  page,
+}) => {
+  const h = await open(page, { linkResult: { isError: true } });
+  await state(h, "ready");
+  await btn(h, "Kaname で開く").click();
+  await h.waitCalls("ui/open-link", 1);
+  await state(h, "ready");
+  await expect(h.card.locator("li.ccc-row")).toHaveCount(5);
+  await expect(h.card.locator('p.ccc-why[role="alert"]')).toHaveCount(0);
+  await expect(h.card.locator("p.ccc-sent")).toHaveCount(0);
+  await on(btn(h, "Kaname で開く"));
+  expect(await h.calls("ui/open-link")).toHaveLength(1);
 });

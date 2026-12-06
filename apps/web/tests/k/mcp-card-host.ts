@@ -57,6 +57,8 @@ export interface HostOptions {
   holdToolCalls?: boolean;
   /** ui/message の答え（既定 {}＝届いた） */
   messageResult?: { isError?: boolean };
+  /** ui/open-link の答え（既定 {}＝開いた。isError 真＝Claude が開かない） */
+  linkResult?: { isError?: boolean };
   /** 偽なら ui/initialize に答えない（つながらない Claude）。"error" なら JSON-RPC の誤りで答える（つなぎに失敗） */
   handshake?: boolean | "error";
 }
@@ -143,6 +145,7 @@ interface ResolvedOptions {
   toolCalls: Record<string, ToolResult[]>;
   holdToolCalls: boolean;
   messageResult: { isError?: boolean };
+  linkResult: { isError?: boolean };
   handshake: boolean | "error";
 }
 
@@ -216,7 +219,7 @@ const hostHtml = (
       case "ui/message":
         return answer(m.id, O.messageResult);
       case "ui/open-link":
-        return answer(m.id, {});
+        return answer(m.id, O.linkResult);
       case "ui/request-display-mode": {
         const want = m.params && m.params.mode;
         if (!O.availableDisplayModes.includes(want)) return answer(m.id, { mode: ctx.displayMode });
@@ -273,6 +276,7 @@ export async function openCard(page: Page, name: CardName, opts: HostOptions = {
     toolCalls: opts.toolCalls ?? {},
     holdToolCalls: opts.holdToolCalls ?? false,
     messageResult: opts.messageResult ?? {},
+    linkResult: opts.linkResult ?? {},
     handshake: opts.handshake ?? true,
   };
   await page.route(`${HOST_ORIGIN}/`, (r) =>
