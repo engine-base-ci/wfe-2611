@@ -42,6 +42,13 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     expect(seen).toEqual(["getTicket"]);
     expect(sc(r)["draft"]).toBeDefined();
     expect(draftOf(r)["changes"]).toEqual([{ field: "due_on", before: nextDay(3), after: nextDay(7) }]);
+    // 期限を送った時だけ、読んだ期限を expected_due_on に入れる（開始日は送っていないので expected_start_on は無い）
+    expect(draftOf(r)["input"]).toEqual({
+      ticket_id: t.id,
+      due_on: nextDay(7),
+      due_reason: "先方の都合",
+      expected_due_on: nextDay(3),
+    });
     expect(draftOf(r)["can_apply"]).toBe(true);
     expect(tokenOf(r)).toMatch(UUID);
     const due = (await fx().admin.query<{ d: string }>("select due_on::text as d from tickets where id = $1", [t.id]))
@@ -60,18 +67,18 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     expect(String(draftOf(r)["reason"] ?? "")).toBe("変わる所がありません");
   });
 
-  it("K1526-API-042 合言葉と読んだ期限を添えて押すと updateTicket だけを呼び、期限が変わる（書いたのは押した人）", async () => {
+  it("K1526-API-042 下書きの input（読んだ期限入り）に合言葉を添えて押すと updateTicket だけを呼び、期限が変わる（書いたのは押した人）", async () => {
     await ready();
     const w = await world(fx(), "K1526-042");
     const t = await mkTicket(fx(), w, { title: "押して直すチケット" });
     await setDue(t.id, nextDay(3));
     const input = { ticket_id: t.id, due_on: nextDay(7), due_reason: "先方の都合" };
-    const token = tokenOf(await run(tool("update_ticket"), w.boss, input));
+    const d = await run(tool("update_ticket"), w.boss, input);
     const seen: string[] = [];
     const r = await run(
       tool("update_ticket"),
       w.boss,
-      { ...input, direct: true, draft_token: token, expected_due_on: nextDay(3) },
+      { ...(draftOf(d)["input"] as Json), direct: true, draft_token: tokenOf(d) },
       seen,
     );
     expect(r.isError ?? false).toBe(false);
@@ -92,13 +99,12 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     const t = await mkTicket(fx(), w, { title: "先に変わったチケット" });
     await setDue(t.id, nextDay(3));
     const input = { ticket_id: t.id, due_on: nextDay(7), due_reason: "先方の都合" };
-    const token = tokenOf(await run(tool("update_ticket"), w.boss, input));
+    const d = await run(tool("update_ticket"), w.boss, input);
     await setDue(t.id, nextDay(5));
     const r = await run(tool("update_ticket"), w.boss, {
-      ...input,
+      ...(draftOf(d)["input"] as Json),
       direct: true,
-      draft_token: token,
-      expected_due_on: nextDay(3),
+      draft_token: tokenOf(d),
     });
     expect(r.isError).toBe(true);
     expect(errOf(r)).toMatchObject({ status: 409, code: "E-DUE-008" });
@@ -128,12 +134,33 @@ describe("K-1526 update_ticket（下書き → 押して直す）", () => {
     expect(draftOf(d)["can_apply"]).toBe(false);
     expect(String(draftOf(d)["reason"] ?? "")).toBe("このチケットを直す権限がありません");
     const r = await run(tool("update_ticket"), v, {
-      ...input,
+      ...((draftOf(d)["input"] as Json | undefined) ?? input),
       direct: true,
       draft_token: tokenOf(d) || "22222222-2222-4222-8222-222222222222",
     });
     expect(r.isError).toBe(true);
     expect(errOf(r)["status"]).toBe(403);
+    const due = (await fx().admin.query<{ d: string }>("select due_on::text as d from tickets where id = $1", [t.id]))
+      .rows[0]!.d;
+    expect(due).toBe(nextDay(3));
+  });
+
+  it("K1526-API-046 題名だけ直す下書きは expected_* を入れず、下書きの input のまま押すと 200 で題名が変わる", async () => {
+    await ready();
+    const w = await world(fx(), "K1526-046");
+    const t = await mkTicket(fx(), w, { title: "題名だけ直すチケット" });
+    await setDue(t.id, nextDay(3));
+    const d = await run(tool("update_ticket"), w.boss, { ticket_id: t.id, title: "直した題名" });
+    expect(draftOf(d)["changes"]).toEqual([{ field: "title", before: "題名だけ直すチケット", after: "直した題名" }]);
+    expect(draftOf(d)["input"]).toEqual({ ticket_id: t.id, title: "直した題名" });
+    const r = await run(tool("update_ticket"), w.boss, {
+      ...(draftOf(d)["input"] as Json),
+      direct: true,
+      draft_token: tokenOf(d),
+    });
+    expect(r.isError ?? false).toBe(false);
+    const row = await rowOf(t.id);
+    expect(row?.["title"]).toBe("直した題名");
     const due = (await fx().admin.query<{ d: string }>("select due_on::text as d from tickets where id = $1", [t.id]))
       .rows[0]!.d;
     expect(due).toBe(nextDay(3));
@@ -359,7 +386,7 @@ describe("K-1526 つながり", () => {
     const w = await world(fx(), "K1526-093");
     const secret = await hiddenScope(w);
     const a = await mkTicket(fx(), w, { title: "見える A" });
-    const hidden = await mkTicket(fx(), w, { title: "見えない B", scope: secret });
+    const hidden = await mkTicket(fx(), w, { title: "見えない B", scope: secret, assignee: null });
     const r = await run(tool("create_ticket_link"), w.boss, {
       ticket_id: a.id,
       other_ticket_id: hidden.id,
