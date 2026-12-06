@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F10/invite/views.tsx", "apps/web/features/F10/invite/guest-group-views.tsx", "apps/web/features/F12/ops/views-list.tsx", "apps/web/components/ai/settings.tsx"], "tests": ["apps/web/tests/k/k1445-raw-select.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1445-raw-select.spec.ts": "F10 invite の views.tsx・guest-group-views.tsx、F12 ops の views-list.tsx、components/ai/settings.tsx に素の select が無いかを読む（K-1445）"
+ }
+}
