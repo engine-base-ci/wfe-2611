@@ -153,12 +153,8 @@ export function useRunCard(card: CardState): RunCardModel {
   const openPath = useCallback(
     async (path: string) => {
       if (!host || web === null) return;
-      let ok = false;
-      try {
-        ok = await host.openLink(kanameUrl(web, path));
-      } catch {
-        ok = false;
-      }
+      // 主が JSON-RPC の誤りで断っても開けなかったと同じに扱う（知らせを出す）
+      const ok = await host.openLink(kanameUrl(web, path)).catch(() => false);
       if (!ok) setFlash({ kind: "error", text: T.openFailed });
     },
     [host, web],
@@ -201,12 +197,8 @@ export function useRunCard(card: CardState): RunCardModel {
   const openLogs = useCallback(async () => {
     if (!host) return;
     if (!wideLogs) return openPath(ticketPath);
-    let ok = false;
-    try {
-      ok = await host.requestDisplayMode("fullscreen");
-    } catch {
-      ok = false;
-    }
+    // 偽・投げた（JSON-RPC の誤り）は主が断った：面に替えず、次からは Kaname で記録を開く
+    const ok = await host.requestDisplayMode("fullscreen").catch(() => false);
     if (!ok) setRefused(true);
   }, [host, wideLogs, openPath, ticketPath]);
 
