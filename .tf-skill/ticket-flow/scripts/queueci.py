@@ -1,0 +1,333 @@
+"""段の列（merge.py --queue）を CI の台で回す（設定 stage.queue_on: ci・2026-12-05 代表 answer=20f21e2b6951「GitHub でやるって話だったよね。
+なんでいちいち PC でやるわけ」・R-251）。手元は出すと読むだけ。重い物（生成物の作り直し・写しの検査・型の検査・葉ごとの合わせ）は台の上だけで流れる。
+
+  出す（send）    手元の merge.py --queue：本線の版に、列が読み書きする手元の物の写し（.tf-files：状態・解き方・控え・人が通す確認の表。手元の根の道は {root} に置き換え）・スキルの写し（.tf-skill）・
+                  設定 cut.ci_root_files（.tf-root）・設定 stage.queue_workflow の workflow を載せた枝 qq/<8 桁> を作り、列が読む枝（本線・
+                  済んでいない葉の枝・c/・i/・直した木）と一緒に置き場へ上げる。送った状態は手元の .ticket-flow/queue-ci.json に残す
+  台（prep・pack）  queueci.py prep：写しを .ticket-flow に戻し（{root} は台の根）、上げた枝をローカルの枝にし、本線を出し、済んでいない葉の
+                  作業場所を同じ道で作る。そのまま merge.py --queue を流す（台の中＝GITHUB_ACTIONS では今の列そのもの）。
+                  queueci.py pack <dir>：流した後の状態・動いた枝を <dir>/result.json に置き、動いた枝を qr/<8 桁>/<枝> で上げる
+  読む（read）    次の手元の merge.py --queue：artifact queue-<8 桁> を読み、送った状態を元に 3 方向で合わせる（台だけが変えた所は台の値・
+                  手元だけが変えた所は手元の値・両方が違う値に変えたら当てずに出し直す）。枝は手元で動いていなければ台の版に進める
+                  （本線は早送りして上げる）。台の回は 1 本ずつ：結果が来るまで次は出さない（stage.queue_wait_min 分で来なければ出し直す）
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+from common import Ctx, FlowError, git, now
+
+SENT = "queue-ci.json"                                # 手元だけ（送った記録）
+KINDS = {"state.json": "json", "resolutions.json": "json",                       # 3 方向で合わせる
+         "clashes.jsonl": "add", "entries.jsonl": "add", "pm-call.jsonl": "add",   # 足すだけ（台で足した行を手元に足す）
+         "local.yaml": "read", "drift.md": "read", "answers.jsonl": "read"}        # 台で読むだけ
+ROOT = "{root}"
+_GONE = object()
+
+
+def on(c: Ctx) -> bool:
+    return (c.cfg.get("stage") or {}).get("queue_on") == "ci" and not os.environ.get("GITHUB_ACTIONS")
+
+
+def _sd(c: Ctx) -> pathlib.Path:
+    return c.state_path.parent
+
+
+def _text(p: pathlib.Path) -> str:
+    return p.read_text(encoding="utf-8") if p.is_file() else ""
+
+
+def _files(c: Ctx) -> dict[str, str]:
+    """列が読み書きする手元の物（根からの道 → 種類）。人が通す確認の表は丸ごと（whole：片方だけが変えたらその版）"""
+    import human  # noqa: PLC0415
+    sd = _sd(c).relative_to(c.root).as_posix()
+    out = {f"{sd}/{n}": k for n, k in KINDS.items()}
+    td = human.table_dir(c)
+    if td.is_dir():
+        out.update({p.relative_to(c.root).as_posix(): "whole" for p in sorted(td.glob("*.md"))})
+    for g in (c.cfg.get("stage") or {}).get("queue_carry") or []:   # 設定の命令が使う、版に入れていない手元の道具（台で読むだけ）
+        out.update({p.relative_to(c.root).as_posix(): "read" for p in sorted(c.root.glob(str(g))) if p.is_file() and "__pycache__" not in p.parts})
+    return out
+
+
+def _snap(c: Ctx, kinds=("json", "add", "whole"), root: str | None = None) -> dict[str, str]:
+    """今の手元の物の中身（root を渡せば道を {root} に置き換える）"""
+    out = {}
+    for f, k in _files(c).items():
+        if k in kinds and (c.root / f).is_file():
+            t = _text(c.root / f)
+            out[f] = t.replace(root, ROOT) if root else t
+    return out
+
+
+def merge3(base, mine, theirs, path: str = ""):
+    """(合わせた値, ぶつかった道)。台だけが変えた所は台・手元だけが変えた所は手元。並びは元が両方の頭なら足した分を手元の後に足す"""
+    if theirs == base or mine == theirs:
+        return mine, []
+    if mine == base:
+        return theirs, []
+    if isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict):
+        out, bad = {}, []
+        for k in dict.fromkeys([*mine, *theirs, *base]):
+            v, b = merge3(base.get(k, _GONE), mine.get(k, _GONE), theirs.get(k, _GONE), f"{path}/{k}")
+            bad += b
+            if v is not _GONE:
+                out[k] = v
+        return out, bad
+    if isinstance(base, list) and isinstance(mine, list) and isinstance(theirs, list) and mine[:len(base)] == base == theirs[:len(base)]:
+        return mine + theirs[len(base):], []
+    return mine, [path or "/"]
+
+
+def _refs(c: Ctx, st: dict) -> dict[str, str]:
+    """列が読む枝：本線・済んでいない葉の枝・切る段の枝 c/・段の枝 i/"""
+    names = {c.mainline, *(y["branch"] for y in st["tickets"].values() if y.get("branch") and y.get("stage") != "done")}
+    names |= set(git(c.root, "for-each-ref", "--format=%(refname:short)", "refs/heads/c/", "refs/heads/i/").split())
+    out = {}
+    for n in sorted(names):
+        sha = git(c.root, "rev-parse", "-q", "--verify", f"refs/heads/{n}", check=False)
+        if sha:
+            out[n] = sha
+    return out
+
+
+def _keep(st: dict) -> list[str]:
+    """枝に無いが列が読むコミット（段の側で直した木）"""
+    shas = [((y.get("fixing") or {}).get("done") or {}).get("sha") for y in st["tickets"].values()]
+    shas += [(v.get("done") or {}).get("sha") for v in (st.get("stage_fix") or {}).values()]
+    return sorted({s for s in shas if s})
+
+
+def _place(c: Ctx) -> dict:
+    """台の列の置き場：ci.targets の容量の一番大きい物（台の鍵はその置き場にしか届かないので、列が出す葉の CI・段の CI もそこで流れる・
+    2026-12-05 PM12：同時 20 の置き場で葉の CI 22 本が 364 組待ちになった）"""
+    import cutstage  # noqa: PLC0415
+    return cutstage.ci_place(c)
+
+
+def send(c: Ctx) -> str:
+    """台へ出す。上げた枝の名前"""
+    import cutstage  # noqa: PLC0415
+    wf = (c.cfg.get("stage") or {}).get("queue_workflow")
+    src = c.root / str(wf or "")
+    if not wf or not src.is_file():
+        raise FlowError(f"stage.queue_on: ci には stage.queue_workflow（台で列を回す workflow のファイル）が要る：{wf or '無し'}")
+    st = c.load()
+    root = str(c.root)
+    put = dict(cutstage.skill_files(c))
+    for f, t in _snap(c, ("json", "add", "whole", "read"), root).items():
+        put[f".tf-files/{f}"] = t.encode()
+    for f in (c.cfg.get("cut") or {}).get("ci_root_files") or []:
+        if (c.root / f).is_file():
+            put[f".tf-root/{f}"] = (c.root / f).read_bytes()
+    put[f".github/workflows/{src.name}"] = src.read_bytes()
+    refs = _refs(c, st)
+    sha = cutstage.carrier(c, c.mainline, put, f"台の列の回（{c.mainline}）")
+    name = f"qq/{sha[:8]}"
+    t = _place(c)
+    remote = t.get("remote") or c.cfg.get("remote") or "origin"
+    push = [f"{sha}:refs/heads/{name}", *(f"{s}:refs/heads/{n}" for n, s in refs.items()), *(f"{k}:refs/heads/qk/{k}" for k in _keep(st))]
+    r = subprocess.run(["git", "-C", str(c.root), "push", "-q", "--force", remote, *push], capture_output=True, text=True,
+                       env={**os.environ, "TICKET_FLOW_MERGE": "1"})
+    if r.returncode != 0:
+        raise FlowError(f"台の列の枝 {name} を {remote} に上げられない：{(r.stderr or r.stdout).strip()[-300:]}")
+    sent = {"name": name, "at": time.time(), "refs": refs, "files": _snap(c)}
+    (_sd(c) / SENT).write_text(json.dumps(sent, ensure_ascii=False), encoding="utf-8")
+    print(f"台の列の回を出した：{name}（{t.get('repo')}・葉の枝 {len(refs)} 本）。結果は次の merge.py --queue が読む", flush=True)
+    return name
+
+
+def _artifact(c: Ctx, name: str) -> bytes | None:
+    import io  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
+    repo = _place(c)["repo"]
+    gh = lambda *x: subprocess.run(["gh", "api", *x], cwd=c.root, capture_output=True)  # noqa: E731
+    r = gh(f"repos/{repo}/actions/artifacts?name=queue-{name[3:]}&per_page=10")
+    arts = [a for a in (json.loads(r.stdout or b"{}").get("artifacts") or [] if r.returncode == 0 else []) if not a.get("expired")]
+    if not arts:
+        return None
+    z = gh(f"repos/{repo}/actions/artifacts/{arts[0]['id']}/zip")
+    try:
+        return zipfile.ZipFile(io.BytesIO(z.stdout)).read("result.json")
+    except (zipfile.BadZipFile, KeyError) as e:
+        raise FlowError(f"台の列の回 {name} の結果を読めない（{e}）") from e
+
+
+def read(c: Ctx) -> tuple[str, int]:
+    """("none"|"wait"|"applied"|"resend", 台の列の終わりの値)"""
+    p = _sd(c) / SENT
+    if not p.is_file():
+        return "none", 0
+    sent = json.loads(_text(p))
+    raw = _artifact(c, sent["name"])
+    if raw is None:
+        lim = float((c.cfg.get("stage") or {}).get("queue_wait_min", 45)) * 60
+        if time.time() - sent["at"] < lim:
+            print(f"台の列の回 {sent['name']} の結果を待っている（{int((time.time() - sent['at']) // 60)} 分）。来るまで次は出さない", flush=True)
+            return "wait", 0
+        print(f"台の列の回 {sent['name']} の結果が {int(lim // 60)} 分で来なかった。出し直す", flush=True)
+        return "resend", 0
+    res = json.loads(raw)
+    print(res.get("out") or "", flush=True)
+    return ("applied" if apply(c, sent, res) else "resend"), int(res.get("rc") or 0)
+
+
+def apply(c: Ctx, sent: dict, res: dict) -> bool:
+    """台の結果を手元に当てる。ぶつかったら当てずに False（出し直す）"""
+    root = str(c.root)
+    load = lambda s: json.loads(s.replace(ROOT, root)) if s else {}  # noqa: E731
+    bad, moves = [], {}
+    for n, theirs in (res.get("refs") or {}).items():
+        mine = git(c.root, "rev-parse", "-q", "--verify", f"refs/heads/{n}", check=False)
+        if mine not in (sent["refs"].get(n, ""), theirs):
+            bad.append(f"枝 {n}")
+        elif mine != theirs:
+            moves[n] = theirs
+    sp = _sd(c).relative_to(c.root).as_posix() + "/state.json"
+    was = lambda f: sent["files"].get(f)  # noqa: E731
+    got = {f: t.replace(ROOT, root) for f, t in (res.get("files") or {}).items()}
+    kinds = {**_files(c), **{f: "whole" for f in got if f not in _files(c)}}   # 台で新しく作った表
+    with c.locked() as st:
+        merged, b = merge3(load(was(sp) or ""), st, load(got.get(sp, "")))
+        bad += [f"状態 {x}" for x in b]
+        writes: dict[str, str] = {}
+        for f, theirs in got.items():
+            k, base, mine = kinds.get(f), was(f), (_text(c.root / f) if (c.root / f).is_file() else None)
+            if f == sp or k == "read" or theirs == base:
+                continue
+            if k == "json":
+                v, b = merge3(load(base or ""), load(mine or ""), load(theirs))
+                bad += [f"{f} {x}" for x in b]
+                writes[f] = json.dumps(v, ensure_ascii=False, indent=1)
+            elif k == "add":
+                if not theirs.startswith(base or ""):
+                    bad.append(f"{f}（台で足すだけでなく書き換えた）")
+                elif theirs[len(base or ""):]:
+                    writes[f] = (mine or "") + theirs[len(base or ""):]
+            elif mine in (base, theirs):
+                writes[f] = theirs
+            else:
+                bad.append(f"{f}（台と手元の両方が変えた）")
+        if bad:
+            print(f"台の列の回 {sent['name']} の結果は当てない（台に出した後に手元でも変わった：{' ／ '.join(bad[:8])}）。今の版で出し直す", flush=True)
+            return False
+        if moves or res.get("refs") is not None:
+            fetched = subprocess.run(["git", "-C", str(c.root), "fetch", "-q", _place(c).get("remote") or "origin",
+                                      f"+refs/heads/qr/{sent['name'][3:]}/*:refs/tf-queue/{sent['name'][3:]}/*"], capture_output=True, text=True)
+            if fetched.returncode != 0:
+                raise FlowError(f"台の列の回 {sent['name']} の枝を取れない：{fetched.stderr.strip()[-300:]}")
+        merged = json.loads(json.dumps(merged))       # 手元の物をそのまま返した所も、st を空にする前に写す
+        st.clear()
+        st.update(merged)
+        for f, t in writes.items():
+            (c.root / f).parent.mkdir(parents=True, exist_ok=True)
+            (c.root / f).write_text(t, encoding="utf-8")
+    _move(c, sent, moves)
+    _desks(c)
+    (_sd(c) / SENT).unlink()
+    print(f"台の列の回 {sent['name']} の結果を当てた（枝 {len(moves)} 本を進めた）", flush=True)
+    return True
+
+
+def _move(c: Ctx, sent: dict, moves: dict[str, str]) -> None:
+    import merge as merge_mod  # noqa: PLC0415
+    for n, sha in moves.items():
+        if n == c.mainline:
+            merge_mod.fast_forward(c, sha)
+            why = merge_mod.push_mainline(c)
+            if why:
+                print(f"本線を上げられない：{why}", flush=True)
+        else:                                         # 段の枝・切る段の枝を進めるのは列だけ（hook に列の印を見せる）
+            r = subprocess.run(["git", "-C", str(c.root), "update-ref", f"refs/heads/{n}", sha, sent["refs"].get(n, "")],
+                               env={**os.environ, "TICKET_FLOW_MERGE": "1"}, capture_output=True, text=True)
+            if r.returncode != 0:
+                raise FlowError(f"枝 {n} を台の版 {sha[:10]} に進められない：{r.stderr.strip()[-300:]}")
+
+
+def _desks(c: Ctx) -> None:
+    """台で作った段の側の作業場所は手元に無い：同じ道に作り直す（直す人は手元で直す）"""
+    import stagefix  # noqa: PLC0415
+    for tid, y in c.load()["tickets"].items():
+        fx = y.get("fixing") or {}
+        if fx.get("desk") and not fx.get("done") and not pathlib.Path(fx["desk"]).is_dir():
+            desk, _leaf, _bad = stagefix.make_desk(c, tid, y["branch"], fx["onto"], "f", keep=True, theirs=fx.get("theirs"))
+            with c.locked() as s2:
+                s2["tickets"][tid]["fixing"].update({"desk": desk, "prepared": stagefix.desk_tree(desk)})
+
+
+def local(c: Ctx) -> int:
+    """手元の merge.py --queue：前の回の結果を読んで当て、来ていなければ待ち、当てたか無ければ次を出す"""
+    kind, rc = read(c)
+    if kind == "wait":
+        return 0
+    send(c)
+    return rc
+
+
+# ── 台の中 ──
+def prep(c: Ctx) -> None:
+    """台の中：写しを戻し、上げた枝をローカルの枝にし、本線を出し、済んでいない葉の作業場所を同じ道で作る"""
+    root = str(c.root)
+    src = c.root / ".tf-files"
+    keep = {p.relative_to(src).as_posix(): _text(p).replace(ROOT, root) for p in src.rglob("*") if p.is_file()}
+    me = git(c.root, "rev-parse", "--short=8", "HEAD")
+    for line in git(c.root, "for-each-ref", "--format=%(refname:strip=3) %(objectname)", "refs/remotes/origin/").splitlines():
+        n, sha = line.split(" ", 1)
+        if n != "HEAD" and not n.startswith(("qq/", "qr/", "qk/")):
+            git(c.root, "update-ref", f"refs/heads/{n}", sha)
+    git(c.root, "checkout", "-q", "-f", c.mainline)
+    for f, t in keep.items():                         # 本線を出した後に置く（表が版にある形でも手元の版にする）
+        (c.root / f).parent.mkdir(parents=True, exist_ok=True)
+        (c.root / f).write_text(t, encoding="utf-8")
+    c = Ctx(str(c.root))                              # 戻した設定（local.yaml）で読み直す（TF_CI_ONLY_REPO なら段の CI の置き場はこの置き場だけ）
+    url = git(c.root, "remote", "get-url", "origin")
+    have = set(git(c.root, "remote").split())
+    for r in {str(t.get("remote")) for t in c.ci_targets if t.get("remote")} - have:   # 置き場の remote の名前は台では origin と同じ所
+        git(c.root, "remote", "add", r, url)
+    st = c.load()
+    (_sd(c) / "queue-ci-start.json").write_text(json.dumps({"name": me, "refs": _refs(c, st)}), encoding="utf-8")
+    for y in st["tickets"].values():
+        wt = y.get("worktree")
+        if wt and y.get("branch") and y.get("stage") != "done" and not pathlib.Path(wt).exists():
+            pathlib.Path(wt).parent.mkdir(parents=True, exist_ok=True)
+            git(c.root, "worktree", "add", "-q", wt, y["branch"])
+
+
+def pack(c: Ctx, out: pathlib.Path, rc: int, log: str) -> None:
+    """台の中：流した後の状態・動いた枝を out/result.json に置き、動いた枝を qr/<8 桁>/<枝> で上げる"""
+    root = str(c.root)
+    start = json.loads(_text(_sd(c) / "queue-ci-start.json") or "{}")
+    now_refs = _refs(c, c.load())
+    moved = {n: s for n, s in now_refs.items() if (start.get("refs") or {}).get(n) != s}
+    me = start.get("name") or ""
+    st = c.load()
+    made = sorted({v for y in st["tickets"].values() for k, v in (y.get("fixing") or {}).items() if k in ("theirs", "onto", "leaf") and v})
+    push = [*(f"{s}:refs/heads/qr/{me}/{n}" for n, s in moved.items()), *(f"{s}:refs/heads/qr/{me}/keep/{s}" for s in made)]   # 台で作った直しの元も手元へ
+    if push:
+        git(c.root, "push", "-q", "--force", "origin", *push)
+    files = _snap(c, root=root)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "result.json").write_text(json.dumps({"rc": rc, "refs": moved, "files": files, "out": log[-20000:], "at": now()}, ensure_ascii=False),
+                                     encoding="utf-8")
+
+
+def main(argv: list[str]) -> int:
+    c = Ctx(".")
+    if argv[:1] == ["prep"]:
+        prep(c)
+        return 0
+    if argv[:1] == ["pack"] and len(argv) >= 3:
+        log = pathlib.Path(argv[3]).read_text(encoding="utf-8", errors="replace") if len(argv) > 3 and pathlib.Path(argv[3]).is_file() else ""
+        pack(c, pathlib.Path(argv[1]), int(argv[2]), log)
+        return 0
+    print("queueci.py prep ／ queueci.py pack <dir> <列の終わりの値> [列の出力]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
