@@ -1,33 +1,21 @@
 "use client";
 // PC と使った量の本文のカード（K-230・キャンバス MePC・MePCInstalled）。
 //   つないでいる PC：白いカードの行（PC の絵・名前・札・11px の補足・「…」）。切れている行は直し方の箱と「Bridge を起こす」。
-//   この PC の Bridge：この PC で Bridge が動いているときのカード。使った量：箱は出し、本当の値が無いので数は出さない（D-145.9）。
+//   K-1512：札と補足は一覧の usable で決める（usable.ts の pillOf・detailOf・D-191.1）。切れた行のボタンは、この PC の行だけ「つなぎ直す」・
+//   ほかの PC の行はボタンなし（usable の無い前の答えは今の「Bridge を起こす」のまま）。この PC の Bridge のカードは this-pc-bridge.tsx に移した。
+//   使った量：箱は出し、本当の値が無いので数は出さない（D-145.9）。
 //   値の無い物（どの PC をいつも使うか・PC の操作のメニュー）はキャンバスどおり出し、グレーで押せない形にする（D-145.9）
 import type { ReactNode } from "react";
 import { Button } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import type { Device } from "./devices";
 import { AddPcButton, AddPcReason } from "./pc-row-parts";
+import { detailOf, jstStamp, pillOf, usableOf } from "./usable";
 
-const JST: Intl.DateTimeFormatOptions = { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit" };
+/** 日本時間の MM/DD（HH:MM）は決まりの関数 usable.ts に置いた（React を読まない所からも使う）。読む側のためにここからも出す */
+export { jstStamp };
 
-/** 日本時間の MM/DD（time＝true なら MM/DD HH:MM）。読めない日時は null（嘘の日時を出さない） */
-export function jstStamp(iso: string | null | undefined, time = false): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const parts = new Intl.DateTimeFormat("ja-JP", {
-    ...JST,
-    ...(time ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : {}),
-  }).formatToParts(d);
-  const v = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return time ? `${v("month")}/${v("day")} ${v("hour")}:${v("minute")}` : `${v("month")}/${v("day")}`;
-}
-
-/** 一覧の口は、つないだ日（connected_at）も返す（契約 BridgeDevice）。devices.ts の型に無いので、ここで足して読む */
-type Dev = Device & { connected_at?: string | null };
-
-export const nameOf = (d: Dev) => d.device_label ?? "この PC";
+export const nameOf = (d: Device): string => d.device_label ?? "この PC";
 
 function PcIcon() {
   return (
@@ -52,33 +40,31 @@ function More({ name }: { name: string }) {
 function Row({
   d,
   first,
+  thisPc,
   onWake,
+  onReconnect,
   extra,
   more,
 }: {
-  d: Dev;
+  d: Device;
   first: boolean;
+  /** この PC の行（/ping の device_id か覚えた id・K-1512） */
+  thisPc: boolean;
   onWake: () => void;
+  onReconnect: () => void;
   /** 本文の最後に差す物（K-349・pc-row-extra.tsx） */
   extra?: ReactNode;
   /** 「…」の代わりに出す物（K-349・pc-row-more.tsx）。無ければ今の押せない「…」 */
   more?: ReactNode;
 }) {
   const name = nameOf(d);
-  const pill =
-    d.state === "live" ? (
-      <span className="k-pc-pill" data-tone="success">
-        つながっている
-      </span>
-    ) : d.state === "asleep" ? (
-      <span className="k-pc-pill" data-tone="warning">
-        切れている
-      </span>
-    ) : (
-      <span className="k-pc-pill" data-tone="neutral">
-        返事を待っています
-      </span>
-    );
+  const u = usableOf(d);
+  const p = pillOf(d);
+  const pill = (
+    <span className="k-pc-pill" data-tone={p.tone}>
+      {p.text}
+    </span>
+  );
   const head = (
     <span className="k-pc-name">
       <span className="k-pc-label">{name}</span> {pill}
@@ -92,15 +78,15 @@ function Row({
       ) : null}
     </span>
   );
-  const joined = jstStamp(d.connected_at);
-  const app = d.version ? `Kaname の常駐アプリ v${d.version}` : null;
+  const detail = <span className="k-pc-detail">{detailOf(d, { thisPc })}</span>;
+  // 切れている行：usable が在れば lost、無ければ前の asleep
+  const lost = u ? u === "lost" : d.state === "asleep";
   let main: ReactNode;
-  if (d.state === "asleep") {
-    const seen = jstStamp(d.last_seen_at, true);
+  if (lost) {
     main = (
       <section className="k-pc-main" aria-label="切れています">
         {head}
-        <span className="k-pc-detail">{seen ? `最後に見えた ${seen}` : "最後に見えた時刻はまだありません"}</span>
+        {detail}
         <span className="k-pc-fix">
           <b>直し方</b>
           <br />
@@ -112,25 +98,30 @@ function Row({
             いつも使う PC が閉じているときは、承認したものは「実行待ち」になり、開いたら動く
           </span>
           <span className="k-pc-fix-msg">{errorText("E-CONN-001").entry.message}</span>
-          <Button variant="outlined" className="k-pc-btn k-pc-wake" data-act="wake" onClick={onWake}>
-            Bridge を起こす
-          </Button>
+          {/* usable の無い前の答えは「Bridge を起こす」。この PC の切れた行は「つなぎ直す」・ほかの PC の行はボタンを出さない（行の差す物が開く場所の 1 行） */}
+          {!u ? (
+            <Button variant="outlined" className="k-pc-btn k-pc-wake" data-act="wake" onClick={onWake}>
+              Bridge を起こす
+            </Button>
+          ) : thisPc ? (
+            <Button className="k-pc-btn k-pc-wake" data-act="reconnect" onClick={onReconnect}>
+              つなぎ直す
+            </Button>
+          ) : null}
         </span>
         {extra}
       </section>
     );
   } else {
-    const detail =
-      d.state === "waiting"
-        ? `${name} はつながりました。最初の知らせが届くと「つながっています」に変わります`
-        : [joined ? `${joined} につないだ` : null, app].filter(Boolean).join(" ・ ");
+    // 読み上げの 1 行：使える（usable ready）・前の答えで生きている（live）
+    const sr = u === "ready" ? `使えます：${name}` : !u && d.state === "live" ? `つながっています：${name}` : null;
     main = (
       <span className="k-pc-main">
         {head}
-        <span className="k-pc-detail">{detail}</span>
-        {d.state === "live" ? (
+        {detail}
+        {sr ? (
           <span role="status" className="sr-only">
-            つながっています：{name}
+            {sr}
             {d.version ? `・Bridge ${d.version}` : ""}
           </span>
         ) : null}
@@ -158,8 +149,21 @@ export interface PcListProps {
   renderMore?: ((d: Device) => ReactNode) | undefined;
   /** この端末に Bridge を入れられるか（K-373・pair-device.ts の canPairHere）。false なら「＋ PC をつなぐ」は押せない形で、すぐ下に理由。無ければ true */
   canPair?: boolean | undefined;
+  /** この PC の id（K-1512・usable.ts の thisPcIdOf）。切れた行の「つなぎ直す」はこの行だけ */
+  thisId?: string | null | undefined;
+  /** この PC の切れた行の「つなぎ直す」（無ければ onWake） */
+  onReconnect?: (() => void) | undefined;
 }
-export function PcList({ devices, onAdd, onWake, renderExtra, renderMore, canPair = true }: PcListProps) {
+export function PcList({
+  devices,
+  onAdd,
+  onWake,
+  renderExtra,
+  renderMore,
+  canPair = true,
+  thisId = null,
+  onReconnect,
+}: PcListProps) {
   return (
     <section className="k-pc-card" aria-labelledby="pc-list-title">
       <div className="k-pc-card-head">
@@ -170,41 +174,21 @@ export function PcList({ devices, onAdd, onWake, renderExtra, renderMore, canPai
       {devices.length ? (
         <ul className="k-pc-list">
           {devices.map((d, i) => (
-            <Row key={d.id} d={d} first={i === 0} onWake={onWake} extra={renderExtra?.(d)} more={renderMore?.(d)} />
+            <Row
+              key={d.id}
+              d={d}
+              first={i === 0}
+              thisPc={thisId !== null && d.id === thisId}
+              onWake={onWake}
+              onReconnect={onReconnect ?? onWake}
+              extra={renderExtra?.(d)}
+              more={renderMore?.(d)}
+            />
           ))}
         </ul>
       ) : (
         <p className="k-pc-empty">まだありません</p>
       )}
-    </section>
-  );
-}
-
-export interface ThisPcProps {
-  version: string | null;
-  busy: boolean;
-  otherAccount: boolean;
-  onConnect: () => void;
-  onSwitch: () => void;
-}
-export function ThisPcCard({ version, busy, otherAccount, onConnect, onSwitch }: ThisPcProps) {
-  return (
-    <section className="k-pc-card k-pc-this" aria-labelledby="pc-this-title">
-      <h2 id="pc-this-title">この PC の Bridge</h2>
-      <p className="k-pc-this-text">
-        この PC に Bridge が入っています（{version ? `v${version}` : "版はまだ分かりません"}）。コードを打たずに、ボタン
-        1 つでつなげます。
-      </p>
-      <div className="k-pc-this-acts">
-        <Button className="k-pc-btn" loading={busy} onClick={onConnect}>
-          この PC の Bridge につなぐ
-        </Button>
-        {otherAccount ? (
-          <Button variant="danger" className="k-pc-btn" data-act="switch-account" onClick={onSwitch}>
-            このアカウントに切り替える
-          </Button>
-        ) : null}
-      </div>
     </section>
   );
 }
