@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""K-1541：段 v1.0.4 の締めの試験 K-1502・K-1506・K-1509 を段の CI から外した後の形を言い当てる。
+"""K-1541：段 v1.0.4 の締めの試験 K-1502・K-1506・K-1508・K-1509 を段の CI から外した後の形を言い当てる。
 
-外す物は 9 つ（試験 3 本・G65 の並びの結線 g65.d の 3 つ・範囲の地図 ci_scope.d の 3 つ）。外した後に、
-G65 の並び（置き場・CI の定義・試験の計画）と範囲の地図とチケットの tests:・carry: に 3 本の名前が無く、
+外す物は 12（試験 4 本・G65 の並びの結線 g65.d の 4 つ・範囲の地図 ci_scope.d の 4 つ）。外した後に、
+G65 の並び（置き場・CI の定義・試験の計画）と範囲の地図とチケットの tests:・carry: に 4 本の名前が無く、
 G65 の並びを K-1307 の組分け（spec_run.split）で分けても並びとちょうど同じになることを見る。
 
   python3 scripts/ci/k1541_v104_close_tests_off_test.py      全部の行（行 ID は K1541-CI-NNN。11_tickets/K-1541.md の行の表と 1 対 1）
 
-段の枝が本線を取り込むと、本線に残る 3 本と結線がまた入ることがある（本線へは段が入るまで消えない）。
-そのときは CI-001・CI-002 が赤になる（黙って 3 本を流し直さない）。
+段の枝が本線を取り込むと、本線に残る 4 本と結線がまた入ることがある（本線へは段が入るまで消えない）。
+そのときは CI-001・CI-002 が赤になる（黙って 4 本を流し直さない）。
 """
 from __future__ import annotations
 
@@ -28,8 +28,9 @@ import build_index  # noqa: E402
 import gate_cmds  # noqa: E402
 import spec_run  # noqa: E402
 
-OWNERS = ("K-1502", "K-1506", "K-1509")
-NAMES = ("k1502_stage_cut_sync_test", "k1506_stage_md_sync_test", "k1509_stage_spec_catchup_test")
+OWNERS = ("K-1502", "K-1506", "K-1508", "K-1509")
+NAMES = ("k1502_stage_cut_sync_test", "k1506_stage_md_sync_test", "k1508_stage_dynamic_route_test",
+         "k1509_stage_spec_catchup_test")
 GONE = tuple(f"scripts/ci/{n}.py" for n in NAMES) \
     + tuple(f"scripts/ci/g65.d/{k}.txt" for k in OWNERS) \
     + tuple(f"scripts/ci/ci_scope.d/{k}.json" for k in OWNERS)
@@ -46,7 +47,7 @@ def present(root: pathlib.Path, paths: tuple[str, ...] = GONE) -> list[str]:
 
 
 def hits(texts: dict[str, str]) -> list[str]:
-    """字に 3 本の名前が在る所を「どこ: 名前」で出す"""
+    """字に 4 本の名前が在る所を「どこ: 名前」で出す"""
     return sorted(f"{where}: {n}" for where, t in texts.items() for n in NAMES if n in t)
 
 
@@ -80,7 +81,7 @@ def scope_texts(root: pathlib.Path) -> dict[str, str]:
 
 
 def ticket_refs(root: pathlib.Path) -> list[str]:
-    """チケットの tests:・carry: が 3 本の試験を指す所を「ID: 欄: 道」で出す（G53 の TO3 になる物）"""
+    """チケットの tests:・carry: が 4 本の試験を指す所を「ID: 欄: 道」で出す（G53 の TO3 になる物）"""
     out = []
     for path in sorted((root / "11_tickets").glob("K-*.md")):
         t = build_index.parse(str(path))
@@ -119,12 +120,12 @@ def shard_problems(cmds: list[str], n: int, split=spec_run.split) -> list[str]:
 
 
 class Tree(unittest.TestCase):
-    def test_K1541_CI_001_nine_files_gone(self) -> None:
-        """K1541-CI-001 対象の状態：外す 9 つ（試験 3 本・g65.d 3 つ・ci_scope.d 3 つ）が木に無い"""
+    def test_K1541_CI_001_twelve_files_gone(self) -> None:
+        """K1541-CI-001 対象の状態：外す 12（試験 4 本・g65.d 4 つ・ci_scope.d 4 つ）が木に無い"""
         self.assertEqual(present(ROOT), [])
 
     def test_K1541_CI_002_g65_lists_without_names(self) -> None:
-        """K1541-CI-002 入口：G65 の並び（置き場）・CI の定義の G65 の段・試験の計画の G65 に 3 本の名前が無く、3 つが同じ並び"""
+        """K1541-CI-002 入口：G65 の並び（置き場）・CI の定義の G65 の段・試験の計画の G65 に 4 本の名前が無く、3 つが同じ並び"""
         cmds = g65_cmds(ROOT)
         run, plan = g65_run(ROOT), plan_g65(ROOT)
         self.assertEqual(hits({G65_DIR: "\n".join(cmds), WF: run, PLAN: plan}), [])
@@ -132,7 +133,7 @@ class Tree(unittest.TestCase):
         self.assertEqual(plan, " && ".join(cmds), "試験の計画の G65 は置き場の並びそのもの")
 
     def test_K1541_CI_003_scope_map_and_no_dangling(self) -> None:
-        """K1541-CI-003 守り：範囲の地図（ci_scope.json と ci_scope.d の全部）に 3 本の名前が無く、G65 の並びの命令が指す道がどれも木に在る"""
+        """K1541-CI-003 守り：範囲の地図（ci_scope.json と ci_scope.d の全部）に 4 本の名前が無く、G65 の並びの命令が指す道がどれも木に在る"""
         self.assertEqual(hits(scope_texts(ROOT)), [])
         self.assertEqual(dangling(g65_cmds(ROOT), ROOT), [])
 
@@ -144,7 +145,7 @@ class Tree(unittest.TestCase):
                 self.assertEqual(shard_problems(cmds, n), [])
 
     def test_K1541_CI_005_tickets_do_not_own_gone_tests(self) -> None:
-        """K1541-CI-005 失敗：どのチケットの tests:・carry: も 3 本を指さない（G53 の TO3 にならない）。K-1502・K-1506・K-1509 の tests: は空"""
+        """K1541-CI-005 失敗：どのチケットの tests:・carry: も 4 本を指さない（G53 の TO3 にならない）。K-1502・K-1506・K-1508・K-1509 の tests: は空"""
         self.assertEqual(ticket_refs(ROOT), [])
         for k in OWNERS:
             with self.subTest(k):
