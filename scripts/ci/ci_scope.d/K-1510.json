@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/features/F3/connect-pc/**",
+    "apps/api/src/auth/bridge-release.ts",
+    "apps/api/src/hooks/bridge.ts",
+    "apps/api/src/features/F5/delegate/bridge.ts",
+    "packages/db/migrations/20261206100000_bridge_probe.sql",
+    "05_flow/screen_api.d/K-1510.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  }
+ ]
+}
