@@ -181,7 +181,7 @@ test.describe("K-1520 1 本のカード", () => {
   test("K1520-UI-004 run_get を待つ間は頼むが押せない形（理由の字なし）・届くと押せる", async ({ page }) => {
     const h = await open(page, got(detail()), { run_get: [run()] }, { holdToolCalls: true });
     await h.waitCalls("tools/call", 1);
-    await expect(askBtn(h)).toHaveAttribute("aria-disabled", "true");
+    await expect(askBtn(h)).toBeDisabled();
     expect(await askBtn(h).getAttribute("aria-describedby")).toBeNull();
     await h.releaseToolCall();
     await expect(askBtn(h)).toBeEnabled();
@@ -215,11 +215,15 @@ test.describe("K-1520 1 本のカード", () => {
     await h.waitCalls("ui/message", 2);
   });
 
-  test("K1520-UI-007 Kaname で開く：そのチケットの道を 1 回（元は答えの _meta の Kaname の画面）", async ({ page }) => {
+  test("K1520-UI-007 Kaname で開く：そのチケットの道を 1 回（元は答えの _meta の Kaname の画面）・元が無ければ押せない", async ({ page }) => {
     const h = await open(page, got(detail()), { run_get: [run()] });
     await openBtn(h).click();
     await h.waitCalls("ui/open-link", 1);
     expect(await links(h)).toEqual([`${WEB}/tickets/${ID}`]);
+    const bare = await open(page, okResult({ data: detail() }, null), { run_get: [run()] });
+    await expect(openBtn(bare)).toBeDisabled();
+    await openBtn(bare).click({ force: true });
+    expect(await bare.calls("ui/open-link")).toEqual([]);
   });
 
   test("K1520-UI-008 get_ticket が 404：開けない形・一覧を開く・run_get なし", async ({ page }) => {
@@ -355,7 +359,7 @@ test.describe("K-1520 1 本のカード", () => {
     expect((await tools(h)).map((c) => c.arguments)).toEqual([{ ticket_id: ID }, { ticket_id: ID2 }]);
     await h.releaseToolCall(); // 前（ID）の答え＝role
     await expect(h.frame.getByText("閲覧のみの役割では Claude に頼めません。役割は管理者が変えられます。")).toHaveCount(0);
-    await expect(askBtn(h)).toHaveAttribute("aria-disabled", "true");
+    await expect(askBtn(h)).toBeDisabled();
     await h.releaseToolCall(); // 今（ID2）の答え＝頼める
     await expect(askBtn(h)).toBeEnabled();
   });
