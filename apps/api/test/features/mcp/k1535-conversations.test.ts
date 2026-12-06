@@ -86,7 +86,8 @@ function mcpApp(): Promise<Any> {
       implemented: gate.implementedBy(h.f.hooks, repo),
       planAllows: async (_principal: unknown, group: string) => !plan.closed.has(group),
       audit: gate.recordAudit(h.f.pool),
-      verifyToken: async (t: string) => principals.get(t) ?? null,
+      // K-1516 の港 McpTokenVerifier と同じ形：頭（Headers）を受けて人か null（mcp.harness.ts の verify と同じ取り出し方）
+      verifyToken: async (hd: Headers) => principals.get((hd.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null,
       loadCard: async () => null,
       webBaseUrl: WEB,
       resourceMetadataUrl: PRM,
@@ -185,7 +186,7 @@ describe("K-1535 道具の一覧と形", () => {
     expect(hint("delete_conversation").destructiveHint).toBe(true);
   });
 
-  it("K1535-MCP-002 入力の形（inputSchema）：5 つとも object・知らない欄を受けない（additionalProperties false）。欄はちょうど決めた物（ticket_id は無い）・id は要る・型は表のとおり", async () => {
+  it("K1535-MCP-002 入力の形（inputSchema）：5 つとも object・知らない欄を受けない（additionalProperties false）。欄はちょうど決めた物（ticket_id は無い）・id は要る・型は表のとおり・id の description に「uuid」（P13 の足し）", async () => {
     const w = await h.world("k1535-002");
     const tools = await listed(w.me);
     const schema = (n: string) => tools.find((t) => t.name === n)!.inputSchema;
@@ -208,7 +209,7 @@ describe("K-1535 道具の一覧と形", () => {
       expect(schema(n).properties!["cursor"], n).toMatchObject({ type: "string" });
     }
     for (const n of ["get_conversation", "list_conversation_messages", "update_conversation", "delete_conversation"])
-      expect(schema(n).properties!["id"], n).toMatchObject({ type: "string" });
+      expect(schema(n).properties!["id"], n).toMatchObject({ type: "string", description: expect.stringMatching(/uuid/i) });
     expect(schema("update_conversation").properties!["starred"]).toMatchObject({ type: "boolean" });
     expect(schema("update_conversation").properties!["incognito"]).toMatchObject({ type: "boolean" });
     expect(schema("update_conversation").properties!["title"]).toMatchObject({ type: "string" });

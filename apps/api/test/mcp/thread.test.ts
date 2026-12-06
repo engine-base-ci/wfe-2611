@@ -197,21 +197,21 @@ describe("K-1528 やり取りを読む", () => {
     expect((sc(r).data as { kind: string }[]).map((x) => x.kind)).toEqual(["post", "post"]);
   });
 
-  it("K1528-API-004 入力：filter が決まった値でない・知らない欄は口を呼ばずに断る。limit 0・101 と ticket_id が uuid でない（前後に空白も）は口の 422・VALIDATION_ERROR", async () => {
+  it("K1528-API-004 入力：filter が決まった値でない・知らない欄は口を呼ばずに断る。limit 0・101 と ticket_id が uuid でないは 422・VALIDATION_ERROR。前後に空白の ticket_id は checkInput が外して空白の無い時と同じ答え（P5）", async () => {
     const t = await h.ticket();
+    await h.post(t, h.writer, { body: "空白" });
     inputRejected(await m.call(h.boss, "list_ticket_timeline", { ticket_id: t.id, filter: "everything" }), "filter");
     inputRejected(await m.call(h.boss, "list_ticket_timeline", { ticket_id: t.id, cursor: "1" }), "cursor");
-    for (const args of [
-      { ticket_id: t.id, limit: 0 },
-      { ticket_id: t.id, limit: 101 },
-      { ticket_id: "TL-1" },
-      { ticket_id: ` ${t.id} ` },
-    ])
+    for (const args of [{ ticket_id: t.id, limit: 0 }, { ticket_id: t.id, limit: 101 }, { ticket_id: "TL-1" }])
       expect(err(await m.call(h.boss, "list_ticket_timeline", args)), JSON.stringify(args)).toEqual({
         isError: true,
         status: 422,
         code: "VALIDATION_ERROR",
       });
+    const plain = await m.call(h.boss, "list_ticket_timeline", { ticket_id: t.id });
+    const spaced = await m.call(h.boss, "list_ticket_timeline", { ticket_id: `  ${t.id} ` });
+    expect(spaced.isError === true).toBe(false);
+    expect(sc(spaced)).toEqual(sc(plain));
   });
 
   it("K1528-API-005 id の表記ゆらぎ：大文字の uuid でも同じチケットを読む（答えは小文字の時と同じ）", async () => {
