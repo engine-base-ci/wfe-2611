@@ -72,11 +72,11 @@ describe("K-1518 表の値", () => {
 });
 
 describe("K-1518 確かめの小窓の字", () => {
-  it("K1518-UN-004 影響：数 3 つ（8 か所・無料 3・チーム 5・0 のプランは書かない／23 人／158 回）・表は先の 4 行・ほか 4 か所（すべて見る）", () => {
+  it("K1518-UN-004 影響：数 3 つ（8 か所・無料 3・チーム 5・0 のプランは書かない／23 人（閉じる道具をこの 30 日に使った人・P28）／158 回）・表は先の 4 行・ほか 4 か所（すべて見る）", () => {
     const v = impactView(IMPACT_A, GROUPS_A, CAPS_A.plans);
     expect(v.stats).toEqual([
       { label: "閉じる道具を使っている会社", value: "8 か所", sub: "この 30 日に使った（無料 3・チーム 5）" },
-      { label: "その会社の人", value: "23 人", sub: "Claude につないでいる人" },
+      { label: "その会社の人", value: "23 人", sub: "閉じる道具をこの 30 日に使った人" },
       { label: "この 30 日に使った回数", value: "158 回", sub: "閉じる道具だけ" },
     ]);
     expect(v.rows.map(({ ws, plan, tools, uses }) => [ws, plan, tools, uses])).toEqual([

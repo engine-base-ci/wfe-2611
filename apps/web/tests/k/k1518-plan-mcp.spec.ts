@@ -268,7 +268,7 @@ test.describe("K-1518 開く・トグル", () => {
   }) => {
     const w = await open(page, baseURL);
     await openConfirm(page);
-    expect(w.mcp.bodies.impact).toEqual([{ closed: { free: ["handover", "run"], team: ["run"] } }]);
+    await expect.poll(() => w.mcp.bodies.impact).toEqual([{ closed: { free: ["handover", "run"], team: ["run"] } }]);
     const d = dialog(page);
     await expect(d.locator(".k-op-card").first()).toContainText("無料 ・ 渡す");
     await expect(d.locator(".k-op-card").first()).toContainText("チーム ・ 実行");
@@ -308,7 +308,7 @@ test.describe("K-1518 開く・トグル", () => {
 // ---- 保存 ----
 
 test.describe("K-1518 保存", () => {
-  test("K1518-UI-020 保存：403 STEP_UP_REQUIRED → 取り直し → 同じ体で 2 回目 → 小窓が閉じ、帯「保存しました。いまから効いています」・答えの値・帯なし・読み直さない", async ({
+  test("K1518-UI-020 保存：403 STEP_UP_REQUIRED → 取り直し → 同じ体で 2 回目 → 小窓が閉じ、帯「保存しました。いまから効いています」・答えの値・帯なし・読み直さない。トグルを押すと保存した帯は消える", async ({
     page,
     baseURL,
   }) => {
@@ -329,8 +329,10 @@ test.describe("K-1518 保存", () => {
     await expect(sw(page, "チームで実行")).toHaveAttribute("aria-checked", "false");
     await expect(page.locator(".k-pm-cell[data-changed]")).toHaveCount(0);
     await expect(bar(page)).toHaveCount(0);
-    expect(countMcp(w.mcp, "GET /api/v1/ops/mcp_plan_caps")).toBe(1);
-    expect(countMcp(w.mcp, "POST /api/v1/auth/step-up")).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => countMcp(w.mcp, "GET /api/v1/ops/mcp_plan_caps")).toBe(1);
+    await expect.poll(() => countMcp(w.mcp, "POST /api/v1/auth/step-up")).toBeGreaterThanOrEqual(1);
+    await sw(page, "無料で見る").click();
+    await expect(page.locator(".k-band")).toHaveCount(0);
   });
 
   test("K1518-UI-021 取り直しをやめる：保存は 1 回だけ・確かめの小窓は開いたまま・帯は出ない", async ({ page, baseURL }) => {
@@ -342,7 +344,7 @@ test.describe("K-1518 保存", () => {
     await expect(stepUp).toBeVisible();
     await stepUp.getByRole("button", { name: "やめる", exact: true }).click();
     await expect(dialog(page)).toBeVisible();
-    expect(countMcp(w.mcp, "PUT ")).toBe(1);
+    await expect.poll(() => countMcp(w.mcp, "PUT ")).toBe(1);
     await expect(page.locator(".k-band")).toHaveCount(0);
   });
 
@@ -391,13 +393,76 @@ test.describe("K-1518 保存", () => {
     expect(countMcp(w.mcp, "PUT ")).toBe(0);
   });
 
-  test("K1518-UI-029 2 回押し：保存を続けて 2 回押しても保存の口は 1 回", async ({ page, baseURL }) => {
-    const w = await open(page, baseURL, MCP_PATH, (x) => void (x.mcp.on.save = hold));
+  test("K1518-UI-029 2 回押し：保存を続けて 2 回押しても保存の口は 1 回（止めを外して答えが出た後に数える）・止めている間はトグルと保存が押せない（保存しています）", async ({
+    page,
+    baseURL,
+  }) => {
+    let go: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      go = () => r();
+    });
+    const w = await open(page, baseURL, MCP_PATH, (x) => {
+      x.mcp.on.save = async () => {
+        await gate;
+        return { status: 200, body: SAVED_A };
+      };
+    });
     await openConfirm(page);
     await dialog(page).getByLabel(/^理由\*?$/).fill(REASON);
     await btn(page, SAVE_LABEL).dblclick();
     await expect(btn(page, "保存しています…")).toBeVisible();
-    expect(countMcp(w.mcp, "PUT ")).toBe(1);
+    const locked = page.locator('.k-pm-cell [role="switch"]').first();
+    await expect(locked).toHaveAttribute("aria-disabled", "true");
+    await expect(locked).toHaveAttribute("aria-label", /（保存しています）$/);
+    await expect(page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    go();
+    await expect(page.locator(".k-band")).toContainText("保存しました。いまから効いています");
+    await expect.poll(() => countMcp(w.mcp, "PUT ")).toBe(1);
+    await expect.poll(() => w.mcp.bodies.save?.length).toBe(1);
+  });
+
+  test("K1518-UI-036 影響の口が 403 なら小窓は開かず読み直して見るだけ・401 なら運営のログインへ", async ({ page, baseURL }) => {
+    const w = await open(page, baseURL, MCP_PATH, (x) => void (x.mcp.on.impact = () => ({ status: 403, body: { code: "FORBIDDEN" } })));
+    await toggle3(page);
+    w.mcp.on.caps = () => ({ status: 200, body: { data: { ...CAPS_A, can_edit: false } } });
+    await page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true }).click();
+    await expect.poll(() => countMcp(w.mcp, "GET /api/v1/ops/mcp_plan_caps")).toBe(2);
+    await expect(page.getByText("見るだけです", { exact: true })).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+    const p2 = await page.context().newPage();
+    await open(p2, baseURL, MCP_PATH, (x) => void (x.mcp.on.impact = () => ({ status: 401, body: { code: "UNAUTHORIZED" } })));
+    await toggle3(p2);
+    await p2.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true }).click();
+    await expectArrived(p2, /\/ops\/login\?next=%2Fops%2Fskills%2Fplans%2Fmcp$/);
+  });
+
+  test("K1518-UI-037 保存が 401 なら運営のログインへ", async ({ page, baseURL }) => {
+    await open(page, baseURL, MCP_PATH, (x) => void (x.mcp.on.save = () => ({ status: 401, body: { code: "UNAUTHORIZED" } })));
+    await openConfirm(page);
+    await dialog(page).getByLabel(/^理由\*?$/).fill(REASON);
+    await btn(page, SAVE_LABEL).click();
+    await expectArrived(page, /\/ops\/login\?next=%2Fops%2Fskills%2Fplans%2Fmcp$/);
+  });
+
+  test("K1518-UI-038 「確かめて保存する…」の 2 回押し：影響の口は 1 回（止めを外して小窓が出た後に数える）", async ({ page, baseURL }) => {
+    let go: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      go = () => r();
+    });
+    const w = await open(page, baseURL, MCP_PATH, (x) => {
+      x.mcp.on.impact = async () => {
+        await gate;
+        return { status: 200, body: { data: IMPACT_A } };
+      };
+    });
+    await toggle3(page);
+    await page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true }).dblclick();
+    go();
+    await expect(dialog(page)).toBeVisible();
+    await expect.poll(() => countMcp(w.mcp, "POST /api/v1/ops/mcp_plan_caps/impact")).toBe(1);
   });
 
   test("K1518-UI-031 開けるだけ：変わること「チーム ・ 実行 できない → できる」・数は 0・表の代わりに「閉じる道具をこの 30 日に使った会社はありません」・知らせる会社なし・保存の体の closed は空", async ({
@@ -438,7 +503,7 @@ test.describe("K-1518 読めない・見るだけ・守り", () => {
     await expect(page.locator(".k-state")).toBeVisible();
     await page.locator(".k-state").getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(page.locator(".k-f12-rt")).toBeVisible();
-    expect(countMcp(w.mcp, "GET /api/v1/ops/mcp_plan_caps")).toBe(2);
+    await expect.poll(() => countMcp(w.mcp, "GET /api/v1/ops/mcp_plan_caps")).toBe(2);
   });
 
   test("K1518-UI-026 見えない（403）は「この権限では見えない」・表が無い。入り直し（401）は運営のログインへ", async ({ page, baseURL }) => {
@@ -466,6 +531,14 @@ test.describe("K-1518 読めない・見るだけ・守り", () => {
       "「配るもの」ができる運営の人だけが変えられます",
     );
     expect(writes(w)).toBe(0);
+  });
+
+  test("K1518-UI-039 知らせは 1 つだけ・強い順：見るだけ × どの会社もつないでいない は「見るだけです」だけ", async ({ page, baseURL }) => {
+    await open(page, baseURL, MCP_PATH, (x) => {
+      x.mcp.on.caps = () => ({ status: 200, body: { data: capsOf({ plans: plansOf({}, [0, 0, 0]), can_edit: false }) } });
+    });
+    await expect(page.getByText("見るだけです", { exact: true })).toBeVisible();
+    await expect(page.getByText("まだどの会社も Claude につないでいません", { exact: true })).toHaveCount(0);
   });
 
   test("K1518-UI-028 保存が 403（取り直しでない）：小窓が閉じ、読み直して見るだけの形", async ({ page, baseURL }) => {
@@ -543,7 +616,7 @@ test.describe("K-1518 読めない・見るだけ・守り", () => {
 // ---- 記録 ----
 
 test.describe("K-1518 記録", () => {
-  test("K1518-UI-032 記録：値段の記録と可否の記録が時刻の新しい順に 1 つ・種類の札で ?kind=mcp／price・プランの札と重ねられる・戻るで戻る", async ({
+  test("K1518-UI-032 記録：値段の記録と可否の記録が時刻の新しい順に 1 つ・種類の札で ?kind=mcp／price・プランの札と重ねられる・戻るで戻る・知らない ?kind=foo は「すべて」", async ({
     page,
     baseURL,
   }) => {
@@ -569,12 +642,15 @@ test.describe("K-1518 記録", () => {
     await page.goBack();
     await expectArrived(page, /\/history\?kind=mcp$/);
     await expect(feed).toHaveCount(1);
+    await page.goto(`${local(baseURL)}${HISTORY}?kind=foo`);
+    await expect(feed).toHaveCount(6);
+    await expect(kinds.getByRole("button", { name: "すべて", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
   test("K1518-UI-033 記録で可否が読めない（503）：すべて・Claude から使う は E-PAGE-007・値段と中身は値段の 5 行", async ({ page, baseURL }) => {
     await open(page, baseURL, `${HISTORY}?kind=mcp`, (x) => void (x.mcp.on.caps = () => ({ status: 503, body: { code: "E-PAGE-003" } })));
     await expect(page.locator(".k-state")).toBeVisible();
-    await page.goto(`${HISTORY}?kind=price`);
+    await page.goto(`${local(baseURL)}${HISTORY}?kind=price`);
     await expect(page.locator(".k-op-feed li")).toHaveCount(5);
   });
 });
