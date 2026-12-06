@@ -114,6 +114,10 @@ describe("道具の形（tools/list と道具のファイル）", () => {
     expect((await p("reorder_ticket_milestones")).required).toEqual(["milestone_ids"]);
     for (const t of await toolDefs()) {
       expect([t.name, t.inputSchema["type"], t.inputSchema["additionalProperties"]]).toEqual([t.name, "object", false]);
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）
+      const props = (t.inputSchema.properties ?? {}) as Record<string, Record<string, unknown>>;
+      for (const k of ["id", "move_to", "stage_ids", "priority_ids", "milestone_ids"].filter((x) => x in props))
+        expect(String(props[k]!["description"] ?? ""), `${t.name}.${k}`).toMatch(/uuid/i);
     }
   });
   it("K1540-API-004 説明：15 個とも title と description が空でない・消す 3 つの description に「戻せない」・優先と節目の消すに move_to・節目の消すに clear・足すの description に字数の上限（20 字・40 字）", async () => {
