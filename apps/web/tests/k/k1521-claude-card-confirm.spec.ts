@@ -3,6 +3,7 @@
 //   道具の入力と答えを送る。カードが送った tools/call・ui/message・ui/open-link は作り物の Claude が控える（控えと画面の印を待つ・時間で待たない）。
 //   行 ID は 11_tickets/K-1521.md の表。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 import { WEB, WEB_META_KEY, cardOverflowX, openCard, type ToolResult } from "./mcp-card-host";
 import {
   NEW_ID,
@@ -40,6 +41,8 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
           const card = await openCard(page, "confirm", { width, theme, toolInput: {}, toolResult: host(c.result) });
           await expect(card.card, at).toHaveAttribute("data-card-state", "draft");
           expect(await cardOverflowX(card.frame), `${at} の横溢れ`).toBe(0);
+          const cardOverflow = await card.card.evaluate((el) => el.scrollWidth - el.clientWidth);
+          expect(cardOverflow, `${at} のカードの横溢れ`).toBe(0);
           const box = await card.card.boundingBox();
           const buttons = card.card.getByRole("button");
           await expect(buttons, `${at} の操作は 2 つ`).toHaveCount(2);
@@ -73,7 +76,7 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
     });
     await expect(card.card).toHaveAttribute("aria-busy", "true");
     const busy = card.card.getByRole("button", { name: "作っています…" });
-    await expect(busy).toBeDisabled();
+    await expectDisabled(busy, "送る間の「作っています…」は押せない");
     await busy.click({ force: true });
     await card.releaseToolCall();
     await expect(card.card).toHaveAttribute("data-card-state", "done");
@@ -129,7 +132,7 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
       toolResult: host(createDraft(), null),
       toolCalls: { create_ticket: [created()] },
     });
-    await expect(card.card.getByRole("button", { name: "Kaname で開く" })).toBeDisabled();
+    await expectDisabled(card.card.getByRole("button", { name: "Kaname で開く" }), "画面の元が無いと開けない");
     await card.card.getByRole("button", { name: "作る", exact: true }).click();
     await expect(card.card).toHaveAttribute("data-card-state", "done");
     expect(await card.calls("ui/open-link")).toEqual([]);
