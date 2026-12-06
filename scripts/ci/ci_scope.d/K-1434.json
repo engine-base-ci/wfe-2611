@@ -1,0 +1,28 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/app/(dev)/dev/mock/v104-controls/mocks.tsx",
+    "apps/web/components/k/tone.ts",
+    "apps/web/components/k/chip.tsx",
+    "apps/web/components/k/chip.css",
+    "07_functional/screens.json"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1434-chip-parts.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/chip.tsx",
+    "apps/web/components/k/tone.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1434-face.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1434-chip-parts.spec.ts": "開発用の置き場 apps/web/app/(dev)/dev/mock/v104-controls/mocks.tsx の状態の並びと、部品 components/k の tone.ts・chip.tsx・chip.css と、07_functional/screens.json の画面の id を読む（K-1434）"
+ }
+}
