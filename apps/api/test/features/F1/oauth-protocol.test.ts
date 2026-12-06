@@ -298,6 +298,7 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     const { u, token } = await person("k1514-016");
     const c = await w.codeFor(u, token);
     const other = w.cimdClient();
+    await w.authorize(other); // 身元の写しを作る（知っている別の client。知らない client_id は 401 invalid_client で、下の kac_ の行が見る）
     const base: Record<string, string> = {
       grant_type: "authorization_code",
       code: c.code,
@@ -366,6 +367,10 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
       clientId: c.clientId,
       clientName: "Claude",
       scope: "kaname",
+      // 今の状態（A6）：規約は同意済み・2 段階なしの人（makeUser の既定）・止めなし
+      termsPending: false,
+      mfaPending: true,
+      state: "ok",
     });
     expect(
       await w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1 and last_used_at is not null", [
@@ -381,40 +386,130 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     expect(await w.check(c.access)).toBeNull();
   });
 
-  it("K1514-API-019 人と会社の状態を毎回見る：止め・left・requester・会社の止めは null／更新は invalid_grant／戻すとまた引ける", async () => {
+  it("K1514-API-019 直せる状態は鍵を残して返す：所属の止め・人の止め・運営の止め・支払いの止めは引けて state が変わる／更新は通る／戻すと ok（A6）", async () => {
     const { u, token } = await person("k1514-019");
     const two = await w.secondWorkspace(u, "会社 B 019");
     const c = await w.connect(u, token, { workspace: two.tenantId });
+    const stateOf = async () => {
+      const got = await w.check(c.access);
+      expect(got, "止めても鍵は引ける").not.toBeNull();
+      return got!["state"];
+    };
+    let rt = c.refresh;
+    const refreshOk = async () => {
+      const rf = await refresh(c.clientId, rt);
+      expect(rf.status, "延ばしは通す").toBe(200);
+      rt = String((await json(rf))["refresh_token"]);
+    };
     const setTm = (col: string, v: string) =>
       h.admin.query(`update tenant_memberships set ${col} = $1 where member_id = $2`, [v, two.memberId]);
     await setTm("status", "suspended");
-    expect(await w.check(c.access)).toBeNull();
-    const rf = await refresh(c.clientId, c.refresh);
-    expect([rf.status, (await json(rf))["error"]]).toEqual([400, "invalid_grant"]);
+    expect(await stateOf()).toBe("member_suspended");
+    await refreshOk();
     await setTm("status", "active");
-    expect(await w.check(c.access)).not.toBeNull();
-    await h.admin.query("update members set suspended_at = now() where id = $1", [two.memberId]);
-    expect(await w.check(c.access)).toBeNull();
-    await h.admin.query("update members set suspended_at = null where id = $1", [two.memberId]);
-    expect(await w.check(c.access)).not.toBeNull();
-    await setTm("role", "requester");
-    expect(await w.check(c.access)).toBeNull();
-    await setTm("role", "member");
-    await setTm("status", "left");
-    expect(await w.check(c.access)).toBeNull();
-    await setTm("status", "active");
-    expect(await w.check(c.access)).not.toBeNull();
-    await h.admin.query("update tenants set deleted_at = now() where id = $1", [two.tenantId]);
-    expect(await w.check(c.access)).toBeNull();
-    await h.admin.query("update tenants set deleted_at = null where id = $1", [two.tenantId]);
-    expect(await w.check(c.access)).not.toBeNull();
-    // 会社の止め（運営が止めた・app.tenant_stopped）
+    expect(await stateOf()).toBe("ok");
+    await h.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [two.memberId]);
+    expect(await stateOf()).toBe("member_suspended");
+    await refreshOk();
+    await h.admin.query("update members set suspended_at = null, suspended_by = null where id = $1", [two.memberId]);
+    expect(await stateOf()).toBe("ok");
+    // 運営が止めた会社（app.tenant_stopped）
     await h.admin.query("update tenants set stopped_at = now() where id = $1", [two.tenantId]);
-    expect(await w.check(c.access)).toBeNull();
-    const st = await refresh(c.clientId, c.refresh);
-    expect([st.status, (await json(st))["error"]]).toEqual([400, "invalid_grant"]);
+    expect(await stateOf()).toBe("workspace_stopped");
+    await refreshOk();
+    // 人の止めと重なると人の止めが前
+    await setTm("status", "suspended");
+    expect(await stateOf()).toBe("member_suspended");
+    await setTm("status", "active");
     await h.admin.query("update tenants set stopped_at = null where id = $1", [two.tenantId]);
-    expect(await w.check(c.access)).not.toBeNull();
+    expect(await stateOf()).toBe("ok");
+    // 支払いで止まった会社（subscriptions.suspended_at・ログインの止めと同じ式）
+    const sub = (
+      await h.admin.query<{ id: string }>(
+        "insert into subscriptions (tenant_id, status_id, started_at, suspended_at) values ($1, 'active', now(), now()) returning id",
+        [two.tenantId],
+      )
+    ).rows[0]!.id;
+    expect(await stateOf()).toBe("workspace_suspended");
+    await refreshOk();
+    await h.admin.query("update subscriptions set suspended_at = null where id = $1", [sub]);
+    expect(await stateOf()).toBe("ok");
+    expect(
+      await w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1 and revoked_at is not null", [two.memberId]),
+    ).toBe(0);
+  });
+
+  it("K1514-API-037 関係が切れたらつなぎを閉じる：left・requester・人が抜けた・会社が消えた → null・member_left・ai_disconnected・更新は invalid_grant・戻しても null（A6）", async () => {
+    const { u, token } = await person("k1514-037");
+    const cases: [string, (t: { tenantId: string; memberId: string }) => Promise<unknown>, (t: { tenantId: string; memberId: string }) => Promise<unknown>][] = [
+      [
+        "left",
+        (t) => h.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [t.memberId]),
+        (t) => h.admin.query("update tenant_memberships set status = 'active' where member_id = $1", [t.memberId]),
+      ],
+      [
+        "requester",
+        (t) => h.admin.query("update tenant_memberships set role = 'requester' where member_id = $1", [t.memberId]),
+        (t) => h.admin.query("update tenant_memberships set role = 'member' where member_id = $1", [t.memberId]),
+      ],
+      [
+        "人が抜けた",
+        (t) => h.admin.query("update members set deleted_at = now() where id = $1", [t.memberId]),
+        (t) => h.admin.query("update members set deleted_at = null where id = $1", [t.memberId]),
+      ],
+      [
+        "会社が消えた",
+        (t) => h.admin.query("update tenants set deleted_at = now() where id = $1", [t.tenantId]),
+        (t) => h.admin.query("update tenants set deleted_at = null where id = $1", [t.tenantId]),
+      ],
+    ];
+    for (const [label, cut, back] of cases) {
+      const ws = await w.secondWorkspace(u, `会社 ${label} 037`);
+      const c = await w.connect(u, token, { workspace: ws.tenantId });
+      expect(await w.check(c.access), label).not.toBeNull();
+      await cut(ws);
+      expect(await w.check(c.access), label).toBeNull();
+      expect(await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [ws.memberId]), label).toEqual({
+        r: "member_left",
+      });
+      expect(
+        await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [ws.tenantId]),
+        label,
+      ).toBe(1);
+      const rf = await refresh(c.clientId, c.refresh);
+      expect([rf.status, (await json(rf))["error"]], label).toEqual([400, "invalid_grant"]);
+      await back(ws);
+      expect(await w.check(c.access), `${label}：戻しても閉じたつなぎは戻らない`).toBeNull();
+    }
+  });
+
+  it("K1514-API-038 同意し直し・2 段階は鍵を残して印で返す：termsPending・mfaPending は引くたびに今の物・state は ok・待ちの間も更新は通る（A6）", async () => {
+    const { u, token } = await person("k1514-038");
+    const c = await w.connect(u, token);
+    const flags = async () => {
+      const got = await w.check(c.access);
+      expect(got).not.toBeNull();
+      return [got!["termsPending"], got!["mfaPending"], got!["state"]];
+    };
+    expect(await flags()).toEqual([false, true, "ok"]);
+    // 規約の同意を消す → 同意し直し待ち
+    const gone = (
+      await h.admin.query<{ id: string }>(
+        "update terms_consents set deleted_at = now() where auth_user_id = $1 and deleted_at is null returning id",
+        [u.userId],
+      )
+    ).rows.map((r) => r.id);
+    expect(gone.length).toBeGreaterThan(0);
+    expect(await flags()).toEqual([true, true, "ok"]);
+    const rf = await refresh(c.clientId, c.refresh);
+    expect(rf.status, "同意し直し待ちでも延ばしは通す").toBe(200);
+    await h.admin.query("update terms_consents set deleted_at = null where id = any($1::uuid[])", [gone]);
+    expect(await flags()).toEqual([false, true, "ok"]);
+    // 2 段階を付ける → 外す
+    await h.admin.query('update kaname_auth."user" set "twoFactorEnabled" = true where id = $1', [u.userId]);
+    expect(await flags()).toEqual([false, false, "ok"]);
+    await h.admin.query('update kaname_auth."user" set "twoFactorEnabled" = false where id = $1', [u.userId]);
+    expect(await flags()).toEqual([false, true, "ok"]);
   });
 
   it("K1514-API-020 MCP の鍵は画面のログインとして解けない：/api/v1/me は 401", async () => {

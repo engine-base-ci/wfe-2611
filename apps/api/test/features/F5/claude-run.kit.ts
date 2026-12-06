@@ -10,8 +10,9 @@ import { leafHooks } from "../F3/leaf-hooks.js";
 
 export interface RunKit {
   k: Kit;
-  /** 会社に入った人（書ける edit・見るだけ view・権限なし null）。admin を付けるとワークスペースの管理者（tenant_memberships.role = admin） */
-  person: (name: string, o?: { ability?: "edit" | "view" | null; admin?: boolean }) => Promise<Person>;
+  /** 会社に入った人（書ける edit・見るだけ view・権限なし null）。admin を付けるとワークスペースの管理者（tenant_memberships.role = admin）。
+   *  scope "other" は根の下の別のグループに置く（チケットは根のグループに作るので、権限なしなら見えない人。根に置くと visible_scopes で見えてしまう） */
+  person: (name: string, o?: { ability?: "edit" | "view" | null; admin?: boolean; scope?: "root" | "other" }) => Promise<Person>;
   /** 実施事項（todo の区画の本文）を置いたチケット。既定は 3 項目（1 つは済み）・確認項目は kit の 1 件＋1 件で 2 件 */
   ticket: (creator: Person, o?: { assignee?: Person; todo?: string | null; specs?: number }) => Promise<string>;
   get: (p: Person, ticketId: string) => Promise<Response>;
@@ -48,7 +49,8 @@ export const RUN_KEYS = [
   "step",
   "stopped_reason",
 ];
-export const TIMEOUT_WHY = "10 分 Kaname に記録が届かなかったので、止まったとみなしました";
+/** 10 分の決まりで止まった訳（下絵 v105-claude-cards/cards/run.tsx の run-failed の注記の 1 文目と同じ字） */
+export const TIMEOUT_WHY = "10 分 Kaname に記録が届いていないので、止まったとみなしました";
 
 export type View = {
   ticket: { id: string; number: string; title: string; stage: string; assignee: { id: string; name: string } | null };
@@ -88,9 +90,19 @@ export async function makeRunKit(): Promise<RunKit> {
     "delegateTicket",
   ])
     k.f.limits[op] = 100_000;
+  let other: Promise<string> | null = null;
+  /** 根の下の別のグループ（1 回だけ作る・F4/ticket-estimate.test.ts と同じ置き方） */
+  const otherScope = (): Promise<string> =>
+    (other ??= k.f.admin
+      .query<{ id: string }>(
+        "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '別のグループ', 'CR', $2) returning id",
+        [k.T.tenantId, k.T.rootScope],
+      )
+      .then((r) => r.rows[0]!.id));
   const person: RunKit["person"] = async (name, o = {}) => {
     const ability = o.ability === undefined ? "edit" : o.ability;
-    const p = await k.f.person(k.T.tenantId, k.T.rootScope, { name, ticketAbility: ability });
+    const scope = o.scope === "other" ? await otherScope() : k.T.rootScope;
+    const p = await k.f.person(k.T.tenantId, scope, { name, ticketAbility: ability });
     if (o.admin)
       await quietWrite(k.f, "update tenant_memberships set role = 'admin' where member_id = $1 and tenant_id = $2", [
         p.id,

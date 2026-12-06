@@ -12,7 +12,8 @@
     "apps/api/src/hooks/workspace-invitations.ts",
     "apps/api/src/hooks/workspace-invitation-link.ts",
     "apps/api/src/hooks/workspace-settings.ts",
-    "apps/api/test/mcp/tools.harness.ts",
+    "apps/api/test/mcp/org.kit.ts",
+    "apps/api/test/mcp/mcp.harness.ts",
     "apps/api/test/features/F10/admin.harness.ts"
    ],
    "tests": [
@@ -22,7 +23,7 @@
   }
  ],
  "reads_ok": {
-  "apps/api/test/mcp/tools.harness.ts": "MCP の土台（apps/api/src/mcp/route.ts・gate.ts）・道具のファイル apps/api/src/mcp/tools/<名前>.ts・口の hooks のファイル apps/api/src/hooks/<名前>.ts を h.ready() の中で動的 import で読む。読む物と使う試験は data_links で結ぶ・K-1538",
+  "apps/api/test/mcp/org.kit.ts": "道具のファイル apps/api/src/mcp/tools/<名前>.ts・口の hooks のファイル apps/api/src/hooks/<名前>.ts を h.ready() の中で動的 import で読み、K-1516 の土台 mcp.harness.ts の mcpWorld に差す（PM の決め P1）。読む物と使う試験は data_links で結ぶ・K-1538",
   "apps/api/test/mcp/org-settings.test.ts": "カードの名前 apps/api/src/mcp/cards/uris.ts を試験の本体で動的 import で読む・K-1538"
  }
 }
