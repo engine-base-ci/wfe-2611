@@ -16,8 +16,11 @@ export interface AuditEntryAnswer {
   device: string | null;
   step_up: boolean;
   deleted: boolean;
+  /** Claude からした操作の印（K-1529 の口）。claude なら起こした人の名前に「（Claude から）」を付ける */
+  via: "claude" | null;
 }
-export type AuditScope = "all" | "groups";
+/** all＝管理者（全体）・groups＝マネージャー（自分のグループ）・self＝ほかの人（自分の操作と見られるチケット・D-191.12） */
+export type AuditScope = "all" | "groups" | "self";
 export interface AuditAnswer {
   entries: AuditEntryAnswer[];
   next_cursor: string | null;
@@ -37,6 +40,8 @@ export const Q_MAX = 100;
 const KINDS: readonly LogTab[] = ["perm", "out", "device", "ai", "deleted", "ops"];
 /** 起こした人が無い行の名前（仮） */
 export const NO_ACTOR = "Kaname";
+/** Claude からした操作の行の名前の後ろ（K-1524） */
+export const VIA_CLAUDE = "（Claude から）";
 /** 知らない操作の字（内部の名前を出さない） */
 export const OTHER_ACTION = "ほかの操作を行った";
 const INTERNAL_TEXT = /^[A-Za-z0-9_.:-]+ を行った$/;
@@ -64,7 +69,7 @@ export function toLogEntry(e: AuditEntryAnswer): LogEntry {
   return {
     id: e.id,
     when: whenText(e.occurred_at),
-    who: who === "" ? NO_ACTOR : who,
+    who: who === "" ? NO_ACTOR : e.via === "claude" ? `${who}${VIA_CLAUDE}` : who,
     text: textOf(e),
     ...(e.reason ? { reason: e.reason } : {}),
     ...(e.device ? { device: e.device } : {}),
