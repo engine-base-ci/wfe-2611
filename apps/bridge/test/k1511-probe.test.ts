@@ -27,6 +27,7 @@ const PROBE_MISMATCH = "自分の AI の返事が確かめの合図と合いま�
 const PROBE_TIMEOUT = "確かめが 2 分で終わりませんでした";
 const PROBE_NOT_RUN = "自分の AI が動きませんでした";
 const PROBE_REJECTED = "Kaname が確かめの結果を受け取りませんでした";
+const PROBE_EXPIRED = "確かめの時間が切れました。Kaname の画面からもう一度確かめてください";
 
 beforeAll(() => {
   process.env["KANAME_CLAUDE_BIN"] = join(__dirname, "fake-claude.mjs");
@@ -160,18 +161,31 @@ describe("K-1511 1 往復の確かめに答える（輪の中）", () => {
     expect(r.hits.find((h) => h.path === "/api/v1/bridge/jobs/take")?.body?.["protocol"]).toBe(6);
   });
 
-  it("K1511-BRG-031 失敗（手順 2 答えが 404 E-CONN-020＝もう終わった確かめ）：verify は failed にせず null（次の知らせの確かめを待つ）。鍵は捨てない", async () => {
+  it("K1511-BRG-031 失敗（手順 2 答えが 404 E-CONN-020＝その確かめは Kaname で終わっている：時間切れ・新しい確かめに替わった）：verify は failed・理由「確かめの時間が切れました。…」（確かめていないのに「確かめています」と出し続けない）。鍵は捨てない。新しい id の確かめが来たら checking に戻って答え直す", async () => {
     let gone = 0;
+    let n = 0;
     const r = await run(
-      { probes: [{ id: PID(5), challenge: CH }], result: { status: 404, state: "" } },
-      { gone: () => gone++ },
+      {
+        probes: [
+          { id: PID(5), challenge: CH },
+          null, // 404 の答えを先に済ませる間（新しい確かめは後の知らせで来る）
+          null,
+          { id: PID(11), challenge: CH },
+        ],
+        result: () => (++n === 1 ? { status: 404, state: "" } : { status: 200, state: "ready" }),
+      },
+      { gone: () => gone++, heartbeatMs: 150, until: (h) => h.some((x) => isResult(x, 11)) },
     );
     expect(r.hits.filter((h) => isResult(h, 5))).toHaveLength(1);
-    expect(last(r.verifies)).toBeNull();
+    const seq = r.verifies.filter((v): v is NonNullable<Verify> => v !== null);
+    const i = seq.findIndex((v) => v.state === "failed" && v.reason === PROBE_EXPIRED);
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(seq.slice(i + 1).some((v) => v.state === "checking")).toBe(true);
+    expect(last(r.verifies)).toMatchObject({ state: "ready", reason: null });
     expect(gone).toBe(0);
   });
 
-  it("K1511-BRG-032 守り（手順 2 答えが 410 で拒まれる＝この PC の鍵がもう通らない）：onGone を 1 回呼び、verify は failed にせず null", async () => {
+  it("K1511-BRG-032 守り（手順 2 答えが 410 で拒まれる＝この PC の鍵がもう通らない）：onGone を 1 回呼び、verify は failed にせず null（null にした後の onChange で窓に届く＝最後の状態が checking のまま残らない）", async () => {
     let gone = 0;
     const r = await run(
       { probes: [{ id: PID(6), challenge: CH }], result: { status: 410, state: "" } },

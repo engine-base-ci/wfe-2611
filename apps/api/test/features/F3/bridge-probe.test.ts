@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { delegateHooks } from "../../../src/hooks/delegate.js";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 
 type Row = Record<string, unknown>;
@@ -64,7 +65,8 @@ const ready = async (p: Person, label?: string) => {
 };
 
 beforeAll(async () => {
-  f = await makeFixture();
+  // 仕事を取る口（takeBridgeJob・K1510-API-025）は K-62 の delegateHooks の物を、この葉が手前で止める（D-191.1 の 3 つ目・PM の決め P6）
+  f = await makeFixture([delegateHooks]);
   T1 = await f.company("K1510 の会社 1");
   T2 = await f.company("K1510 の会社 2");
 }, 60_000);
@@ -100,11 +102,18 @@ describe("K-1510 1 往復の確かめ（つないだ時・つなぎ直した時�
     const p = await newPerson();
     const d = await connect(p);
     const probe = (await beatProbe(d.device_token))!;
+    // 答えも生きている知らせ：答えの前に最後に見えた時刻を 60 秒前にしておき、答えの後に今へ進むのを見る
+    await seenAgo(d.device_id, 60);
     const n0 = await f.admin.query("select 1 from notifications where member_id = $1", [p.id]);
     const a0 = await f.admin.query("select 1 from audit_events where actor_member_id = $1", [p.id]);
     const r = await result(d.device_token, probe.id, { ok: true, answer: probe.challenge });
     expect(r.status, await r.clone().text()).toBe(200);
     expect((await json(r)).data).toEqual({ state: "ready" });
+    const seen = await f.admin.query<{ s: number }>(
+      "select extract(epoch from now() - last_seen_at)::float8 as s from sessions where id = $1",
+      [d.device_id],
+    );
+    expect(seen.rows[0]!.s).toBeLessThan(5);
     const row = await rowOf(p, d.device_id);
     expect(row["usable"]).toBe("ready");
     expect(typeof row["verified_at"]).toBe("string");
@@ -161,6 +170,17 @@ describe("K-1510 1 往復の確かめ（つないだ時・つなぎ直した時�
     const pr = (await rowOf(p, d.device_id))["probe"] as Row;
     expect(pr["code"]).toBe("E-CONN-021");
     expect([...String(pr["detail"])]).toHaveLength(500);
+    // 制御文字（\u0000・改行・タブ・\u007f・\u0085）は消してから残す
+    const a3 = await ask(p, d.device_id);
+    expect(a3.status, await a3.clone().text()).toBe(200);
+    const p3 = (await beatProbe(d.device_token))!;
+    const r3 = await result(d.device_token, p3.id, {
+      ok: false,
+      code: "E-CONN-010",
+      detail: "Claude\u0000 Code\nに\tログイン\u007fして\u0085いない",
+    });
+    expect(r3.status, await r3.clone().text()).toBe(200);
+    expect(((await rowOf(p, d.device_id))["probe"] as Row)["detail"]).toBe("Claude Codeにログインしていない");
   });
 
   it("K1510-API-005 時間の切れ目：頼んでから 179 秒は checking のまま・181 秒で usable failed（probe.code E-CONN-022）。切れた後の答えは 404 E-CONN-020 で状態は変わらない", async () => {
@@ -555,6 +575,17 @@ describe("K-1510 Mac の配布物を選ぶ（Universal・Apple シリコン・In
     expect((JSON.parse(r.body) as Row)["code"]).toBe("E-CONN-014");
     const l = await f.req("GET", "/bridge/releases/latest?os=mac&arch=x64", { headers: p.auth });
     expect((await json(l)).data!["update"]).toBeNull();
+    // 目録の在るフォルダでは前の探し方（フォルダの .dmg を拾う）に落とさない：同じフォルダに arm64 の dmg が在っても渡さない（上の 404 がそれ）。
+    // 目録が無い頃の置き方（目録なしのフォルダ）は前の探し方のまま。ただし ?arch=x64 には arm64 の dmg を渡さない
+    const plain = mkdtempSync(join(tmpdir(), "k1510-legacy-"));
+    writeFileSync(join(plain, "Kaname-Bridge-1.0.5-arm64.dmg"), "Kaname-Bridge-1.0.5-arm64.dmg");
+    f.release.dir = plain;
+    f.release.base = "";
+    const lx = await got(p, "/bridge/releases/mac/file?arch=x64");
+    expect(lx.status).toBe(404);
+    expect((JSON.parse(lx.body) as Row)["code"]).toBe("E-CONN-014");
+    expect((await got(p, "/bridge/releases/mac/file")).body).toBe("Kaname-Bridge-1.0.5-arm64.dmg");
+    expect((await got(p, "/bridge/releases/mac/file?arch=arm64")).body).toBe("Kaname-Bridge-1.0.5-arm64.dmg");
   });
 
   it("K1510-API-024 入力と目録の形：?arch=riscv は 422 欄 arch・Windows の Universal を含む目録は配っていない扱い（released false・win は E-CONN-014）", async () => {
@@ -570,5 +601,85 @@ describe("K-1510 Mac の配布物を選ぶ（Universal・Apple シリコン・In
     const w = await got(p, "/bridge/releases/win/file");
     expect(w.status).toBe(404);
     expect((JSON.parse(w.body) as Row)["code"]).toBe("E-CONN-014");
+  });
+});
+
+describe("K-1510 仕事を渡す前の 1 往復（D-191.1 の 3 つ目・PM の決め P6）", () => {
+  /** 会話の仕事を 1 件、その人に積む（K-189 の bridge-take-guard.test.ts の chatJob と同じ形） */
+  const chatJob = async (p: Person) => {
+    const conv = (
+      await f.admin.query<{ id: string }>(
+        "insert into conversations (tenant_id, scope_id, owner_member_id, title) values ($1, $2, $3, 'K1510 の会話') returning id",
+        [T1.tenantId, T1.rootScope, p.id],
+      )
+    ).rows[0]!.id;
+    return (
+      await f.admin.query<{ id: string }>(
+        "insert into bridge_jobs (tenant_id, scope_id, member_id, conversation_id, state_id, prompt, kind, permission_mode) values ($1, $2, $3, $4, 'queued', 'K1510 の仕事', 'chat', 'manual') returning id",
+        [T1.tenantId, T1.rootScope, p.id, conv],
+      )
+    ).rows[0]!.id;
+  };
+  /** PC が仕事を取りに来る（待たない）。渡った仕事の id か null */
+  const take = async (token: string, protocol = 6) => {
+    const r = await f.req("POST", "/bridge/jobs/take", {
+      body: { protocol, idle: false, wait_sec: 0 },
+      headers: dev(token),
+    });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const job = ((await json(r)).data as { job: Row | null }).job;
+    return job ? String(job["job_id"]) : null;
+  };
+  const jobState = async (id: string) =>
+    (await f.admin.query<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [id])).rows[0]!.s;
+
+  it("K1510-API-025 仕事を渡す前：PC が答えて通らなかった（failed）PC には渡さず、仕事は待ったまま。押し直して通ると渡る。答えを待っている（checking）・時間切れ・古い Bridge（protocol 5）・通った PC には今のまま渡る", async () => {
+    // 答えて通らなかった → 渡さない（待ったまま）→ 押し直して通る → 同じ仕事が渡る
+    const pf = await newPerson();
+    const df = await connect(pf, "通らない PC");
+    const bad = (await beatProbe(df.device_token))!;
+    const wrong = bad.challenge === "ZZZZZZZZ" ? "YYYYYYYY" : "ZZZZZZZZ";
+    expect((await result(df.device_token, bad.id, { ok: true, answer: wrong })).status).toBe(200);
+    expect((await rowOf(pf, df.device_id))["usable"]).toBe("failed");
+    const held = await chatJob(pf);
+    expect(await take(df.device_token)).toBeNull();
+    expect(await jobState(held)).toBe("queued");
+    const a = await ask(pf, df.device_id);
+    expect(a.status, await a.clone().text()).toBe(200);
+    const again = (await beatProbe(df.device_token))!;
+    expect((await result(df.device_token, again.id, { ok: true, answer: again.challenge })).status).toBe(200);
+    expect(await take(df.device_token)).toBe(held);
+    expect(await jobState(held)).toBe("running");
+
+    // 答えを待っている（checking）：渡る（Bridge は仕事を取る前に確かめに答える＝K-1511 の輪）
+    const pc = await newPerson();
+    const dc = await connect(pc, "確かめ中の PC");
+    expect(await beatProbe(dc.device_token)).not.toBeNull();
+    expect((await rowOf(pc, dc.device_id))["usable"]).toBe("checking");
+    const j1 = await chatJob(pc);
+    expect(await take(dc.device_token)).toBe(j1);
+
+    // 時間切れ（頼んでから 181 秒・答えが来ない）：渡る（長い仕事の最中で答えられなかった PC を止めない）
+    const pt = await newPerson();
+    const dt = await connect(pt, "時間切れの PC");
+    expect(await beatProbe(dt.device_token)).not.toBeNull();
+    await askedAgo(dt.device_id, 181);
+    expect((await rowOf(pt, dt.device_id))["usable"]).toBe("failed");
+    const j2 = await chatJob(pt);
+    expect(await take(dt.device_token)).toBe(j2);
+
+    // 古い Bridge（protocol 5・確かめに答えられない）：今のまま渡る
+    const po = await newPerson();
+    const dold = await connect(po, "古い PC");
+    expect(await beatProbe(dold.device_token, 5)).toBeNull();
+    expect((await rowOf(po, dold.device_id))["usable"]).toBe("old");
+    const j3 = await chatJob(po);
+    expect(await take(dold.device_token, 5)).toBe(j3);
+
+    // 通った PC：渡る
+    const pr = await newPerson();
+    const dr = await ready(pr, "使える PC");
+    const j4 = await chatJob(pr);
+    expect(await take(dr.device_token)).toBe(j4);
   });
 });
