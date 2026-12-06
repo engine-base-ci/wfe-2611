@@ -566,6 +566,8 @@ test.describe("K-1523 記録のカード", () => {
       const h = await open(page, { from: TODAY_FROM }, list(ALL), { width });
       await expect(rows(h)).toHaveCount(4);
       expect(await cardOverflowX(h.frame), `幅 ${width}`).toBeLessThanOrEqual(0);
+      // カードの根の横の溢れも数で測る（P24・R-132）
+      expect(await state(h).evaluate((e) => e.scrollWidth - e.clientWidth), `幅 ${width} の根`).toBeLessThanOrEqual(0);
       const box = await seg(h, "会社全体").boundingBox();
       const group = await h.frame.getByRole("group", { name: "記録の範囲" }).boundingBox();
       const body = await state(h).boundingBox();
