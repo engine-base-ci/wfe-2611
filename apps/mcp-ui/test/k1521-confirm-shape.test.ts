@@ -453,6 +453,26 @@ describe("K-1521 器の名前・役割の断り・取りやめ", () => {
       acts: [{ ...OPEN, off: true, path: "/" }],
       skel: true,
     });
+    // 名前が null の取りやめ・つなぎの失敗：K-1519 の cancelled・failed の形（読み込み中にしない）
+    expect(view({ tool: null, args: createInput(), stopped: "cancelled" })).toEqual({
+      ...EMPTY,
+      state: "cancelled",
+      title: "読み込みを取りやめました",
+      sub: "もう一度読むと、下書きを表示します。",
+      facts: [],
+      acts: [
+        { key: "reread", label: "もう一度読む", variant: "outlined", off: true },
+        { ...OPEN, path: "/" },
+      ],
+    });
+    expect(view({ tool: null, args: createInput(), stopped: "failed" })).toEqual({
+      ...EMPTY,
+      state: "failed",
+      title: "カードを表示できませんでした",
+      sub: "Claude の会話の中で開き直してください。",
+      facts: [],
+      acts: [],
+    });
   });
 
   it("K1521-CARD-059 押した答えが 403 FORBIDDEN（役割が足りない）：値はそのまま・押せない＋道具の字と役割の理由", () => {
