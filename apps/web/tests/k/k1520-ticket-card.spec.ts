@@ -49,7 +49,13 @@ const DONE = detail(
     spec_count: 2,
     spec_unchecked: 0,
   },
-  { number: "JD-112", title: "京蟻 10 月の定例の議事録を送る", due_on: "2026-10-31", completed_at: "2026-10-30T08:20:00Z" },
+  {
+    number: "JD-112",
+    title: "京蟻 10 月の定例の議事録を送る",
+    due_on: "2026-10-31",
+    updated_at: "2026-10-30T08:20:00Z",
+    completed_at: "2026-10-30T08:20:00Z",
+  },
 );
 const got = (d: Record<string, unknown>): ToolResult => okResult({ data: d });
 const PLAN = errResult(403, "MCP_PLAN_CLOSED", "いまのプランでは使えません（実行）");
@@ -67,6 +73,7 @@ function run(over: Record<string, unknown> = {}): ToolResult {
   });
 }
 const why = (w: string) => run({ can: { start: false, why: w, stop: false } });
+const NO_WEB = "Kaname の場所を受け取れませんでした。会話でもう一度チケットを頼んでください。";
 const BUSY = run({
   run: { id: "r1", status: "running", started_at: "2026-11-02T01:42:00Z" },
   busy: { run_id: "r1", agent: "claude", by: { id: "m1", name: "高本" } },
@@ -101,6 +108,8 @@ const STATES: Record<string, { result: ToolResult | null; calls?: Record<string,
 
 interface Shape {
   state: string | null;
+  /** 頭（CardHead の h2）の数。字は比べない */
+  heads: number;
   titles: string[];
   terms: string[];
   buttons: { name: string; disabled: boolean; described: boolean }[];
@@ -120,6 +129,7 @@ async function shapeOf(root: Locator): Promise<Shape> {
       }));
     return {
       state: el.getAttribute("data-card-state"),
+      heads: el.querySelectorAll("h2").length,
       titles: [...el.querySelectorAll("h3")].map((h) => (h.textContent ?? "").trim()),
       terms: [...el.querySelectorAll("dt")].map((d) => (d.textContent ?? "").trim()),
       buttons: btns,
@@ -149,11 +159,15 @@ test.describe("K-1520 1 本のカード", () => {
             await h.waitCalls("ui/message", 1);
           }
           await expect(state(h)).toHaveAttribute("data-card-state", id);
-          const have = await shapeOf(state(h));
-          expect({ ...have, state: id }, `${id} 幅 ${width} ${theme}`).toEqual({ ...want, state: id });
+          // run_get の答えが画面に入るまで（待つ間も one-normal）形を取り直す＝下絵の形に落ち着くのを待つ（時間で待たない）
+          await expect
+            .poll(async () => ({ ...(await shapeOf(state(h))), state: id }), { message: `${id} 幅 ${width} ${theme}` })
+            .toEqual({ ...want, state: id });
           const vars = theme === "dark" ? CLAUDE_DARK : CLAUDE_LIGHT;
-          const head = state(h).locator("h2, h3").first();
-          await expect(head).toHaveCSS("color", rgb(vars["--color-text-primary"]!));
+          // 見出しのある状態は見出しの字の色・見出しの無い状態（one-loading）はカードの根の字の色
+          const heads = state(h).locator("h2, h3");
+          const colored = (await heads.count()) > 0 ? heads.first() : state(h);
+          await expect(colored).toHaveCSS("color", rgb(vars["--color-text-primary"]!));
         }
       }
     }
@@ -173,7 +187,11 @@ test.describe("K-1520 1 本のカード", () => {
   test("K1520-UI-003 入力だけ届いて答えがまだ：棒・ボタン無し・道具の呼び出し無し", async ({ page }) => {
     const h = await open(page, null);
     await expect(state(h)).toHaveAttribute("data-card-state", "one-loading");
-    await expect(h.frame.getByRole("status", { name: "読み込んでいます" })).toHaveAttribute("aria-busy", "true");
+    // 棒は下絵 one-loading と同じ CardSkel 2 つ（どちらも role=status・aria-busy）・カードの根も aria-busy
+    const bars = h.frame.getByRole("status", { name: "読み込んでいます" });
+    await expect(bars).toHaveCount(2);
+    for (const b of await bars.all()) await expect(b).toHaveAttribute("aria-busy", "true");
+    await expect(h.card).toHaveAttribute("aria-busy", "true");
     await expect(h.frame.getByRole("button")).toHaveCount(0);
     expect(await tools(h)).toEqual([]);
   });
@@ -208,7 +226,8 @@ test.describe("K-1520 1 本のカード", () => {
     await expect(askBtn(h)).toBeEnabled();
     await askBtn(h).click();
     await h.waitCalls("ui/message", 1);
-    await expect(h.frame.getByText("会話に送れませんでした。もう一度押してください。")).toBeVisible();
+    // 送れない字は押せない理由（why）でなく Acts の error（p.ccc-why[role=alert]・K-1519 の決め）
+    await expect(h.frame.getByRole("alert")).toHaveText("会話に送れませんでした。もう一度押してください。");
     await expect(h.frame.getByText("「EG-119 を進めて」を会話に送りました")).toHaveCount(0);
     await expect(askBtn(h)).toBeEnabled();
     await askBtn(h).click();
@@ -222,6 +241,9 @@ test.describe("K-1520 1 本のカード", () => {
     expect(await links(h)).toEqual([`${WEB}/tickets/${ID}`]);
     const bare = await open(page, okResult({ data: detail() }, null), { run_get: [run()] });
     await expect(openBtn(bare)).toBeDisabled();
+    const reason = await openBtn(bare).getAttribute("aria-describedby");
+    expect(reason).toBeTruthy();
+    await expect(bare.frame.locator(`[id="${reason}"]`)).toHaveText(NO_WEB);
     await openBtn(bare).click({ force: true });
     expect(await bare.calls("ui/open-link")).toEqual([]);
   });
@@ -244,7 +266,7 @@ test.describe("K-1520 1 本のカード", () => {
     await expect(h.frame.getByRole("heading", { name: "チケットを読み込めませんでした" })).toBeVisible();
     const retry = h.frame.getByRole("button", { name: "もう一度読む" });
     await retry.click();
-    await expect(h.frame.getByRole("status", { name: "読み込んでいます" })).toBeVisible();
+    await expect(h.frame.getByRole("status", { name: "読み込んでいます" })).toHaveCount(2);
     await expect(retry).toHaveCount(0);
     expect(await tools(h)).toEqual([{ name: "get_ticket", arguments: { ticket_id: ID } }]);
     await h.releaseToolCall();
@@ -396,6 +418,57 @@ test.describe("K-1520 1 本のカード", () => {
         const o = await openBtn(h).boundingBox();
         expect(a !== null && o !== null && a.y < o.y).toBe(true);
       }
+    }
+  });
+
+  test("K1520-UI-023 入力の後に取りやめ（tool-cancelled）：取りやめの形 → もう一度読むで get_ticket を入力の id で 1 回", async ({ page }) => {
+    const h = await open(page, null, { get_ticket: [got(detail())], run_get: [run()] });
+    await expect(state(h)).toHaveAttribute("data-card-state", "one-loading");
+    await h.cancelTool("利用者が止めた");
+    await expect(state(h)).toHaveAttribute("data-card-state", "one-cancelled");
+    await expect(h.frame.getByRole("heading", { level: 2 })).toHaveText("チケット");
+    await expect(h.frame.getByRole("heading", { name: "読み込みを取りやめました" })).toBeVisible();
+    await expect(h.frame.getByText("もう一度読むと、チケットを表示します。")).toBeVisible();
+    await expect(h.frame.getByRole("button")).toHaveText(["Kaname で開く", "もう一度読む"]);
+    await h.frame.getByRole("button", { name: "もう一度読む" }).click();
+    const calls = await h.waitCalls("tools/call", 1);
+    expect(calls[0]!.params).toEqual({ name: "get_ticket", arguments: { ticket_id: ID } });
+    await expect(state(h)).toHaveAttribute("data-card-state", "one-normal");
+  });
+
+  test("K1520-UI-024 Claude が ui/initialize に答えない → 棒（aria-busy）／誤りで答える → カードを表示できない", async ({ page }) => {
+    const c = await open(page, got(detail()), { run_get: [run()] }, { handshake: false });
+    await c.waitCalls("ui/initialize", 1);
+    await expect(state(c)).toHaveAttribute("data-card-state", "one-loading");
+    await expect(c.card).toHaveAttribute("aria-busy", "true");
+    await expect(c.frame.getByRole("button")).toHaveCount(0);
+    expect(await tools(c)).toEqual([]);
+
+    const f = await open(page, got(detail()), { run_get: [run()] }, { handshake: "error" });
+    await expect(state(f)).toHaveAttribute("data-card-state", "failed");
+    await expect(f.frame.getByRole("heading", { name: "カードを表示できませんでした" })).toBeVisible();
+    await expect(f.frame.getByText("Claude の会話の中で開き直してください。")).toBeVisible();
+    await expect(f.frame.getByRole("button")).toHaveCount(0);
+    expect(await tools(f)).toEqual([]);
+  });
+
+  test("K1520-UI-025 答えに Kaname の場所が無い：開けない・ログイン切れ・読めないの開く系は押せない形と理由・押しても open-link 0", async ({
+    page,
+  }) => {
+    const cases: [ToolResult, string][] = [
+      [errResult(404, "NOT_FOUND", "x", null), "Kaname で一覧を開く"],
+      [errResult(401, null, "x", null), "Kaname にログインする"],
+      [errResult(503, "E-PAGE-003", "x", null), "Kaname で開く"],
+    ];
+    for (const [result, label] of cases) {
+      const h = await open(page, result);
+      const b = h.frame.getByRole("button", { name: label });
+      await expect(b, label).toBeDisabled();
+      const reason = await b.getAttribute("aria-describedby");
+      expect(reason, label).toBeTruthy();
+      await expect(h.frame.locator(`[id="${reason}"]`)).toHaveText(NO_WEB);
+      await b.click({ force: true });
+      expect(await h.calls("ui/open-link"), label).toEqual([]);
     }
   });
 

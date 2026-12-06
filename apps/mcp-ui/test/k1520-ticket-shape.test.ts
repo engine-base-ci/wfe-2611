@@ -117,6 +117,8 @@ describe("K-1520 1 本のカードの値", () => {
     expect(readReply(bad(401))).toEqual({ kind: "auth" });
     expect(readReply(bad(404, "NOT_FOUND"))).toEqual({ kind: "notfound" });
     expect(readReply(bad(403, "MCP_PLAN_CLOSED"))).toEqual({ kind: "plan" });
+    // 状態の数が先（K-1519 の outcomeOf・K1519-UNIT-001）：401 に MCP_PLAN_CLOSED が付いてもログイン切れ
+    expect(readReply(bad(401, "MCP_PLAN_CLOSED"))).toEqual({ kind: "auth" });
     for (const r of [bad(403, "FORBIDDEN"), bad(429), bad(500), bad(503, "E-PAGE-003")]) {
       expect(readReply(r)).toEqual({ kind: "error" });
     }
@@ -133,16 +135,19 @@ describe("K-1520 1 本のカードの値", () => {
     expect(askOf(v, ok(runView()), NOW)).toEqual({ kind: "ok" });
     expect(askOf(v, ok(runView({ can: { start: false, why: "role", stop: false } })), NOW)).toEqual({
       kind: "off",
+      reason: "role",
       why: TICKET_TEXT.whyRole,
     });
-    expect(askOf(v, bad(403, "MCP_PLAN_CLOSED"), NOW)).toEqual({ kind: "off", why: TICKET_TEXT.whyPlan });
+    expect(askOf(v, bad(403, "MCP_PLAN_CLOSED"), NOW)).toEqual({ kind: "off", reason: "plan", why: TICKET_TEXT.whyPlan });
     expect(askOf(v, ok(runView({ can: { start: false, why: "empty", stop: false } })), NOW)).toEqual({
       kind: "off",
+      reason: "empty",
       why: TICKET_TEXT.whyEmpty,
     });
     const checking = view({ stage: { id: "s4", key: "checking", name: "確認中" } });
     expect(askOf(checking, ok(runView({ can: { start: false, why: "stage", stop: false } })), NOW)).toEqual({
       kind: "off",
+      reason: "stage",
       why: "「確認中」のチケットは Claude に頼めません。",
     });
     expect(askOf(v, bad(401), NOW)).toEqual({ kind: "auth" });
@@ -150,6 +155,9 @@ describe("K-1520 1 本のカードの値", () => {
     // 読めない（503・形違い）は押せる（押しても会話に送るだけ・頼む前の確かめは実行の進みのカード K-1522）
     expect(askOf(v, bad(503, "E-PAGE-003"), NOW)).toEqual({ kind: "ok" });
     expect(askOf(v, ok("x"), NOW)).toEqual({ kind: "ok" });
+    // 知らない why・can の無い data も押せる（形違いを押せない形にしない・投げない）
+    expect(askOf(v, ok(runView({ can: { start: false, why: "zzz", stop: false } })), NOW)).toEqual({ kind: "ok" });
+    expect(askOf(v, ok({ ticket: {} }), NOW)).toEqual({ kind: "ok" });
   });
 
   it("K1520-SH-007 askOf：進めている（Claude は始めた時刻つき・別の実行は時刻なし・PC の AI）と、完了は run_get より先", () => {
@@ -161,6 +169,7 @@ describe("K-1520 1 本のカードの値", () => {
     });
     expect(askOf(v, ok(claude), NOW)).toEqual({
       kind: "off",
+      reason: "busy",
       why: "Claude が 10:42 から進めています。1 本のチケットで頼めるのは 1 つずつです。",
     });
     const other = runView({
@@ -170,16 +179,18 @@ describe("K-1520 1 本のカードの値", () => {
     });
     expect(askOf(v, ok(other), NOW)).toEqual({
       kind: "off",
+      reason: "busy",
       why: "Claude が進めています。1 本のチケットで頼めるのは 1 つずつです。",
     });
     const pc = runView({ busy: { run_id: "r3", agent: "pc", by: { id: "m1", name: "高本" } }, can: { start: false, why: "busy", stop: false } });
     expect(askOf(v, ok(pc), NOW)).toEqual({
       kind: "off",
+      reason: "busy",
       why: "PC の AI が進めています。1 本のチケットで頼めるのは 1 つずつです。",
     });
     const done = view({ stage: { id: "s9", key: "done", name: "完了" }, completed: { at: "2026-10-30T08:20:00Z", by: "鈴木" } });
-    expect(askOf(done, null, NOW)).toEqual({ kind: "off", why: TICKET_TEXT.whyDone });
-    expect(askOf(done, "pending", NOW)).toEqual({ kind: "off", why: TICKET_TEXT.whyDone });
+    expect(askOf(done, null, NOW)).toEqual({ kind: "off", reason: "done", why: TICKET_TEXT.whyDone });
+    expect(askOf(done, "pending", NOW)).toEqual({ kind: "off", reason: "done", why: TICKET_TEXT.whyDone });
   });
 
   it("K1520-SH-008 会話に送る字・送った後の字・Kaname の道・決まった字", () => {
@@ -195,6 +206,10 @@ describe("K-1520 1 本のカードの値", () => {
       whyEmpty: "実施事項がまだありません。Kaname で実施事項を書いてから頼んでください。",
       sendFailed: "会話に送れませんでした。もう一度押してください。",
       openFailed: "Kaname を開けませんでした。もう一度押してください。",
+      noWeb: "Kaname の場所を受け取れませんでした。会話でもう一度チケットを頼んでください。",
+      headFallback: "チケット",
+      cancelledTitle: "読み込みを取りやめました",
+      cancelledBody: "もう一度読むと、チケットを表示します。",
     });
   });
 });
