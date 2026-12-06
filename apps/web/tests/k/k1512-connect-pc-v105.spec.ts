@@ -259,7 +259,9 @@ test("K1512-UI-011 この PC の Bridge が同じ版：比べの口に ?version=
 });
 
 
-test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み → つながる → 使える", async ({ page }) => {
+test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み → Bridge が止まる間も置き換え中 → つながる → 使える。つないでいる PC の古い版にもカード", async ({
+  page,
+}) => {
   const m = await mockApi(page);
   m.local.ping = ping({ version: "0.9.4" });
   m.latest = release("old");
@@ -273,15 +275,37 @@ test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み �
   await expect(card(page)).toHaveAttribute("data-this-pc", "updating");
   const ol = steps(card(page), "置き換えの進み");
   await expect.poll(() => stateOf(ol)).toEqual(["now", "todo", "todo", "todo"]);
+  // 2 段目で Bridge が止まる：/ping も進みも届かない。一覧と /ping の読みが 2 回過ぎてもカードは置き換え中・進みは前のまま
+  m.local.ping = null;
+  const r0 = m.reads;
+  await expect.poll(() => m.reads, WAIT).toBeGreaterThanOrEqual(r0 + 2);
+  await expect(card(page)).toHaveAttribute("data-this-pc", "updating");
+  expect(await stateOf(ol)).toEqual(["now", "todo", "todo", "todo"]);
+  // 開き直した Bridge（v1.0.5）の /ping が戻ると続く
+  m.latest = release("same");
   m.local.progress = UPDATING("done", "done");
+  m.local.ping = ping({ version: "1.0.5", connected: false });
   await expect.poll(() => stateOf(ol), WAIT).toEqual(["done", "done", "now", "todo"]);
+  // つながった：本物の Bridge は /ping が connected: true を返し、一覧の行は checking（それでもカードは置き換え中のまま）
   m.devices = [mac({ ...checking(), verified_at: null })];
-  m.local.ping = ping({ version: "1.0.5", connected: false, device_id: D1 });
-  await expect.poll(() => stateOf(ol), WAIT).toEqual(["done", "done", "done", "now"]);
-  m.devices = [mac()];
   m.local.ping = ping({ version: "1.0.5", connected: true, device_id: D1 });
+  await expect.poll(() => stateOf(ol), WAIT).toEqual(["done", "done", "done", "now"]);
+  await expect(card(page)).toHaveAttribute("data-this-pc", "updating");
+  m.devices = [mac()];
   await expect(card(page)).toHaveCount(0, WAIT);
   await expect(pill(page)).toHaveText("使える");
+
+  // つないでいる PC の古い Bridge：カード old が出て、押すとコードを作らず POST /update を本文なしで呼ぶ
+  const p2 = await page.context().newPage();
+  const m2 = await mockApi(p2, [mac({ version: "0.9.4" })]);
+  m2.local.ping = ping({ version: "0.9.4", connected: true, device_id: D1 });
+  m2.latest = release("old");
+  await open(p2);
+  await expect(card(p2)).toHaveAttribute("data-this-pc", "old", WAIT);
+  await card(p2).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
+  await expect.poll(() => m2.local.updates).toEqual([{}]);
+  expect(m2.codes).toBe(0);
+  await p2.close();
 });
 
 test("K1512-UI-013 置き換えの失敗：失敗の文・「もう一度置き換える」で POST /update の 2 回目・「Mac 用を受け取る（手で入れ直す）」で受け取りの口", async ({
@@ -310,14 +334,33 @@ test("K1512-UI-013 置き換えの失敗：失敗の文・「もう一度置き�
   await expect.poll(() => m.local.updates.length).toBe(2);
   await card(page).getByRole("button", { name: "Mac 用を受け取る（手で入れ直す）" }).click();
   await expect.poll(() => m.downloads.map((d) => d.os)).toEqual(["mac"]);
+
+  // 端末が分からない（Linux の UA）：mac に倒す（受け取るボタンは 1 つ）
+  const p2 = await page.context().newPage();
+  await setUa(p2, LINUX_UA);
+  const m2 = await mockApi(p2);
+  m2.local.ping = ping({ version: "0.9.4" });
+  m2.latest = release("old");
+  m2.local.progress = m.local.progress;
+  await open(p2);
+  await card(p2).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
+  await expect(card(p2)).toHaveAttribute("data-this-pc", "update-failed", WAIT);
+  await expect(card(p2).getByRole("button", { name: /用を受け取る（手で入れ直す）$/ })).toHaveCount(1);
+  await card(p2).getByRole("button", { name: "Mac 用を受け取る（手で入れ直す）" }).click();
+  await expect.poll(() => m2.downloads.map((d) => d.os)).toEqual(["mac"]);
+  await p2.close();
 });
 
-test("K1512-UI-014 POST /update の答え：404（古い Bridge）・409 other_account・409 blocked・502", async ({ page }) => {
+test("K1512-UI-014 POST /update の答え：404（古い Bridge）・409 other_account・409 blocked・502・200 latest。コードの口が 503 なら POST /update に進まない", async ({
+  page,
+}) => {
   const cases: [Res, string, string | null][] = [
     [{ status: 404, body: { error: "not_found" } }, "update-failed", "この PC の Bridge は古いので、画面から置き換えられません。手で入れ直してください"],
     [{ status: 409, body: { reason: "other_account", message: "別のアカウントです" } }, "other-account", null],
     [{ status: 409, body: { reason: "blocked", message: "新しい版（1.0.5）があります。開発中の起動なので入れ替えません" } }, "update-failed", "新しい版（1.0.5）があります。開発中の起動なので入れ替えません"],
     [{ status: 502, body: { reason: "unreachable", message: "Kaname に届かないので、最新の版を確かめられません。ネットワークを確かめてからもう一度押してください" } }, "update-failed", "Kaname に届かないので、最新の版を確かめられません。ネットワークを確かめてからもう一度押してください"],
+    // Bridge が「もう最新」と答えた：比べを same として扱う（比べの口は読み直さない）
+    [{ status: 200, body: { state: "latest" } }, "same", null],
   ];
   for (const [res, kind, text] of cases) {
     const p = await page.context().newPage();
@@ -329,8 +372,28 @@ test("K1512-UI-014 POST /update の答え：404（古い Bridge）・409 other_a
     await card(p).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
     await expect(card(p)).toHaveAttribute("data-this-pc", kind);
     if (text) await expect(card(p).getByRole("alert")).toContainText(text);
+    expect(m.latestQueries).toEqual(["?version=0.9.4"]);
     await p.close();
   }
+
+  // コードの口が 503：POST /update は 0 回・今の problem の知らせ・カードは old のまま押し直せる
+  const p = await page.context().newPage();
+  const m = await mockApi(p);
+  m.local.ping = ping({ version: "0.9.4" });
+  m.latest = release("old");
+  m.codeStatus = 503;
+  await open(p);
+  const btn = card(p).getByRole("button", { name: "最新に置き換えてつなぐ" });
+  await btn.click();
+  await expect.poll(() => m.codes).toBe(1);
+  await expect(p.locator(BODY)).toContainText(msg("E-PAGE-007"));
+  expect(m.local.updates).toEqual([]);
+  await expect(card(p)).toHaveAttribute("data-this-pc", "old");
+  await expect(btn).toBeEnabled();
+  m.codeStatus = 201;
+  await btn.click();
+  await expect.poll(() => m.local.updates).toEqual([{ code: CODE }]);
+  await p.close();
 });
 
 test("K1512-UI-015 壊れた Bridge：版が空（Mac）・比べ broken（Windows）で入れ直しの手順 4 つと受け取るボタン", async ({
@@ -362,7 +425,7 @@ test("K1512-UI-015 壊れた Bridge：版が空（Mac）・比べ broken（Windo
   await p2.close();
 });
 
-test("K1512-UI-016 前に見た Bridge が閉じている：小窓は開かない・Bridge を開く（kaname-bridge://open）・＋ PC をつなぐは押せる・開いたら同じ版のカード", async ({
+test("K1512-UI-016 前に見た Bridge が閉じている：小窓は開かない・Bridge を開く（kaname-bridge://open）・＋ PC をつなぐは出さない・開いたら同じ版のカード", async ({
   page,
 }) => {
   await remember(page, { seen: true });
@@ -371,7 +434,8 @@ test("K1512-UI-016 前に見た Bridge が閉じている：小窓は開かな�
   await open(page);
   await expect(card(page)).toHaveAttribute("data-this-pc", "closed");
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.locator(`${BODY} .k-pc-card-head`).getByRole("button", { name: "＋ PC をつなぐ" })).toBeEnabled();
+  // PM の決め P27：確かめた下絵 v105-installed-closed は「＋ PC をつなぐ」を出さない
+  await expect(page.locator(BODY).getByRole("button", { name: "＋ PC をつなぐ" })).toHaveCount(0);
   await card(page).getByRole("button", { name: "Bridge を開く" }).click();
   await expect(wakeFrames(page)).toHaveCount(1);
   m.local.ping = ping();
@@ -398,7 +462,9 @@ test("K1512-UI-017 別のアカウントとつながっている Bridge：切り
   expect(m.local.pairs[1]?.["switch"]).toBe(true);
 });
 
-test("K1512-UI-018 Bridge の窓の中：自分でつなぎ、確かめの文と行の進み。使えるになると文が消える", async ({ page }) => {
+test("K1512-UI-018 Bridge の窓の中：自分でつなぎ、確かめの文と行の進み（verify checking で [済み・済み・いま]）。使えるになると文が消える", async ({
+  page,
+}) => {
   await setUa(page, BRIDGE_WIN_UA);
   const m = await mockApi(page);
   m.local.ping = ping({ device_id: D1 });
@@ -411,6 +477,9 @@ test("K1512-UI-018 Bridge の窓の中：自分でつなぎ、確かめの文と
   await expect(pill(page)).toHaveText("確かめています");
   await expect(row(page).locator(".k-pc-detail")).toHaveText("この PC ・ Bridge v1.0.5");
   await expect(steps(row(page))).toBeVisible();
+  // Bridge が確かめの AI を動かし始めた（/ping の verify checking）→ 2 段目は済み（下絵 v105-app-checking・P27）
+  m.local.ping = ping({ device_id: D1, verify: "checking" });
+  await expect.poll(() => stateOf(steps(row(page))), WAIT).toEqual(["done", "done", "now"]);
   m.devices = [mac()];
   await expect(page.locator(`${BODY} p.k-pc-note[role="status"]`)).toHaveCount(0, WAIT);
 });
@@ -451,7 +520,9 @@ test("K1512-UI-020 見続けていて、この PC の行が切れた：上の知
   await expect(wakeFrames(page)).toHaveCount(1);
 });
 
-test("K1512-UI-021 見続けていて、ほかの PC の行が切れた：知らせ・ボタンなし・その PC で開く 1 行", async ({ page }) => {
+test("K1512-UI-021 見続けていて、ほかの PC の行が切れた：知らせ・ボタンなし・その PC で開く 1 行。その行を外すと知らせが消える", async ({
+  page,
+}) => {
   await remember(page, { device: D1 });
   const m = await mockApi(page, [mac(), mini()]);
   await open(page);
@@ -463,6 +534,9 @@ test("K1512-UI-021 見続けていて、ほかの PC の行が切れた：知ら
   await expect(r).toContainText(
     "この画面からはつなぎ直せません。事務所の Mac mini を起こして Bridge を開くと、自分でつなぎ直します",
   );
+  // 切れた行を外す（一覧から消える）→ 行の無い知らせは残さない
+  m.devices = [mac()];
+  await expect(page.locator(`${BODY} .k-callout`)).toHaveCount(0, WAIT);
 });
 
 test("K1512-UI-022 開いた時にもう切れている行：上の知らせは出さない・札と直し方の箱", async ({ page }) => {

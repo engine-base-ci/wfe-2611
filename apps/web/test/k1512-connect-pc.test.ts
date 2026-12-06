@@ -1,4 +1,4 @@
-// K-1512「自分の PC をつなぐの画面（v1.0.5）」の単体の試験（K1512-UT-001〜018・実装より先に積む）。
+// K-1512「自分の PC をつなぐの画面（v1.0.5）」の単体の試験（K1512-UT-001〜019・実装より先に積む）。
 //   読むのは決まりの関数 apps/web/features/F3/connect-pc/usable.ts（React を読まない）と、口の番号 apps/web/lib/bridge-presence.ts の bridgeLocalBase、
 //   CSP apps/web/lib/security-headers.ts の contentSecurityPolicy。日時は日本時間（UTC 05:02 → 14:02）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   compareOf,
   detailOf,
+  devMetaText,
+  devTargetOf,
   deviceOf,
   failStepOf,
   lostNow,
@@ -128,6 +130,12 @@ describe("1 往復の進み", () => {
     expect(stepsOf(dev({ usable: "ready" }))).toBeNull();
     expect(stepsOf(dev({ usable: "lost", state: "asleep" }))).toBeNull();
     expect(stepsOf(dev({ usable: undefined }))).toBeNull();
+    // この PC の行で /ping の verify が checking・ready（Bridge が確かめの AI を動かし始めた）なら 2 段目は済み（下絵 v105-app-checking・P27）
+    const ck = dev({ usable: "checking", probe: probe("checking", null, null) });
+    expect(stepsOf(ck, { verify: "checking" })!.map((s) => s.state)).toEqual(["done", "done", "now"]);
+    expect(stepsOf(ck, { verify: "ready" })!.map((s) => s.state)).toEqual(["done", "done", "now"]);
+    expect(stepsOf(ck, { verify: null })!.map((s) => s.state)).toEqual(["done", "now", "todo"]);
+    expect(stepsOf(ck, { verify: "failed" })!.map((s) => s.state)).toEqual(["done", "now", "todo"]);
   });
 
   it("K1512-UT-018 failStepOf：時間の内に返らない（E-CONN-022）は 3 段目、ほかは 2 段目で通らなかった", () => {
@@ -154,6 +162,9 @@ describe("見続けて切れた", () => {
     const next = [lost(a), lost(b), c, dev({ id: "n", usable: "lost", state: "asleep" }), e];
     expect(lostNow([a, b, c, e], next).map((d) => d.id)).toEqual(["a", "b"]);
     expect(lostNow([a], [a])).toEqual([]);
+    // 外した（一覧から行が無くなった）行は出さない：前に lost の行・前に ready の行
+    expect(lostNow([lost(a)], [])).toEqual([]);
+    expect(lostNow([a, e], [e])).toEqual([]);
   });
 
   it("K1512-UT-009 lostText：題は名前・本文は最後の知らせの時刻（日本時間）", () => {
@@ -212,6 +223,14 @@ describe("この PC の Bridge のカード", () => {
     // 覚えたこの PC の id が一覧に在る（切れた行が受け持つ）→ 閉じたカードは出さない
     expect(thisPcKindOf({ ...base, where: "web", ping: null, seen: true, thisId: "d1", devices: [dev()] })).toBeNull();
     expect(thisPcKindOf({ ...base, where: "app" })).toBeNull();
+    // つないでいても、置き換え中・比べ old ならカードを出す（D-191.2）
+    const linked = { ...base, ping: ping({ connected: true, device_id: "d1" }), devices: [dev()] };
+    expect(thisPcKindOf({ ...linked, update: { phase: "updating", steps: [], message: null } })).toBe("updating");
+    expect(thisPcKindOf({ ...linked, compare: "old" })).toBe("old");
+    // 置き換えの 2 段目で Bridge が止まり /ping が届かない（where web）間も置き換え中のまま
+    expect(
+      thisPcKindOf({ ...base, where: "web", ping: null, update: { phase: "updating", steps: [], message: null } }),
+    ).toBe("updating");
   });
 
   it("K1512-UT-017 compareOf：版の比べの答えの compare。配っていない・無い・知らない値は unknown", () => {
@@ -300,14 +319,35 @@ describe("開発用と本番の口（D-191.3）", () => {
     expect(bridgeLocalBase("dev")).toBe("http://127.0.0.1:38618");
   });
 
-  it("K1512-UT-013 CSP の connect-src：本番は 38617 だけ・開発は 38617 と 38618", () => {
-    const src = (dev: boolean) =>
-      contentSecurityPolicy({ nonce: "n", apiBase: "https://api.example.test", dev })
+  it("K1512-UT-013 CSP の connect-src は画面のチャンネルで決める：prod は 38617 だけ・dev は 38617 と 38618（next dev かでは決めない）", () => {
+    const src = (dev: boolean, bridgeChannel?: "prod" | "dev") =>
+      contentSecurityPolicy({
+        nonce: "n",
+        apiBase: "https://api.example.test",
+        dev,
+        ...(bridgeChannel ? { bridgeChannel } : {}),
+      })
         .split("; ")
         .find((d) => d.startsWith("connect-src "))!;
     expect(src(false)).toContain("http://127.0.0.1:38617");
     expect(src(false)).not.toContain("38618");
-    expect(src(true)).toContain("http://127.0.0.1:38617");
-    expect(src(true)).toContain("http://127.0.0.1:38618");
+    expect(src(true, "prod")).toContain("http://127.0.0.1:38617");
+    expect(src(true, "prod")).not.toContain("38618");
+    expect(src(false, "dev")).toContain("http://127.0.0.1:38617");
+    expect(src(false, "dev")).toContain("http://127.0.0.1:38618");
+  });
+
+  it("K1512-UT-019 devTargetOf・devMetaText：開発用のカードの補足（つなぎ先は api_base の host:port・口は port、無ければ 38618）", () => {
+    expect(devTargetOf({ api_base: "http://localhost:3000", port: 38618 })).toEqual({ host: "localhost:3000", port: 38618 });
+    expect(devTargetOf({ api_base: "https://api.kaname.example" })).toEqual({ host: "api.kaname.example", port: 38618 });
+    expect(devTargetOf({ api_base: null, port: 38618 })).toEqual({ host: null, port: 38618 });
+    expect(devTargetOf({ api_base: "x", port: null })).toEqual({ host: null, port: 38618 });
+    expect(devTargetOf(null)).toEqual({ host: null, port: 38618 });
+    expect(devMetaText({ host: "localhost:3000", port: 38618 })).toBe(
+      "つなぎ先 localhost:3000 ・ 口 38618 ・ 本番の Bridge（口 38617）には触りません",
+    );
+    expect(devMetaText({ host: null, port: 38618 })).toBe(
+      "つなぎ先 分かりません ・ 口 38618 ・ 本番の Bridge（口 38617）には触りません",
+    );
   });
 });

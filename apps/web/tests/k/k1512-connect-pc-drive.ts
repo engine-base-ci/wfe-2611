@@ -29,6 +29,7 @@ import {
   row,
   card,
   steps,
+  stateOf,
   again,
   UPDATING,
   type Dev,
@@ -68,7 +69,11 @@ export function pairs(): FidelityPair[] {
     p("detail-1", `${R(1)} .k-pc-detail`, ["x", ...TXT]),
     p("detail-2", `${R(2)} .k-pc-detail`, ["x", ...TXT]),
     p("row-steps", `${BODY} .k-pc-row ol[aria-label="1 往復の確かめ"]`, ["x", "width", "height"]),
-    p("row-step", `${BODY} .k-pc-row ol[aria-label="1 往復の確かめ"] > li:first-child`, ["x", ...NOTXT]),
+    // 進みの段は state 全部を比べる（P27）：段ごとの色（li の nth-child）と印の並び（✓・!・空）
+    p("row-step-1", `${BODY} .k-pc-row ol[aria-label="1 往復の確かめ"] > li:nth-child(1)`, ["x", ...NOTXT]),
+    p("row-step-2", `${BODY} .k-pc-row ol[aria-label="1 往復の確かめ"] > li:nth-child(2)`, ["x", ...NOTXT]),
+    p("row-step-3", `${BODY} .k-pc-row ol[aria-label="1 往復の確かめ"] > li:nth-child(3)`, ["x", ...NOTXT]),
+    p("row-marks", `${BODY} .k-pc-row ol[aria-label="1 往復の確かめ"] .k-v105-mark`, ["texts"]),
     p("row-note", `${BODY} .k-pc-row .k-pc-part-note`, ["x", "width", ...TXT]),
     p("row-again", `${BODY} .k-pc-row .k-pc-part-acts .k-pc-btn`, CTRL),
     p("claude-fix", `${BODY} .k-pc-row [data-part="claude-fix"]`, ["x", "width"]),
@@ -89,7 +94,11 @@ export function pairs(): FidelityPair[] {
     p("this-btn-1", `${BODY} .k-pc-this-acts .k-pc-btn:nth-child(1)`, CTRL),
     p("this-btn-2", `${BODY} .k-pc-this-acts .k-pc-btn:nth-child(2)`, CTRL),
     p("this-steps", `${BODY} .k-pc-this ol[aria-label="置き換えの進み"]`, ["x", "width", "height"]),
-    p("this-step", `${BODY} .k-pc-this ol[aria-label="置き換えの進み"] > li:first-child`, ["x", ...NOTXT]),
+    p("this-step-1", `${BODY} .k-pc-this ol[aria-label="置き換えの進み"] > li:nth-child(1)`, ["x", ...NOTXT]),
+    p("this-step-2", `${BODY} .k-pc-this ol[aria-label="置き換えの進み"] > li:nth-child(2)`, ["x", ...NOTXT]),
+    p("this-step-3", `${BODY} .k-pc-this ol[aria-label="置き換えの進み"] > li:nth-child(3)`, ["x", ...NOTXT]),
+    p("this-step-4", `${BODY} .k-pc-this ol[aria-label="置き換えの進み"] > li:nth-child(4)`, ["x", ...NOTXT]),
+    p("this-marks", `${BODY} .k-pc-this ol[aria-label="置き換えの進み"] .k-v105-mark`, ["texts"]),
     p("error", `${BODY} .k-state[data-state="error"]`, ["x", "width"]),
     p("loading", `${BODY} [data-state="loading"]`, ["x", "width"]),
     p("dot-1", `${S} > li:nth-child(1) .k-step-dot`, ["x", "background-color", "texts"], yDlg),
@@ -103,7 +112,10 @@ export function pairs(): FidelityPair[] {
     p("s2-note", `${S} > li:nth-child(2) .k-pc-part-note`, ["x", ...TXT], yDlg),
     p("s3-title", `${S} > li:nth-child(3) .k-step-title`, ["x", ...TXT], yDlg),
     p("dlg-steps", `${S} ol[aria-label="1 往復の確かめ"]`, ["x", "width", "height"], yDlg),
-    p("dlg-step", `${S} ol[aria-label="1 往復の確かめ"] > li:first-child`, ["x", ...NOTXT], yDlg),
+    p("dlg-step-1", `${S} ol[aria-label="1 往復の確かめ"] > li:nth-child(1)`, ["x", ...NOTXT], yDlg),
+    p("dlg-step-2", `${S} ol[aria-label="1 往復の確かめ"] > li:nth-child(2)`, ["x", ...NOTXT], yDlg),
+    p("dlg-step-3", `${S} ol[aria-label="1 往復の確かめ"] > li:nth-child(3)`, ["x", ...NOTXT], yDlg),
+    p("dlg-marks", `${S} ol[aria-label="1 往復の確かめ"] .k-v105-mark`, ["texts"], yDlg),
     p("dlg-fix", `${S} [data-part="claude-fix"]`, ["x", "width"], yDlg),
     p("dlg-again", `${S} .k-pc-part-acts .k-pc-btn`, CTRL, yDlg),
   ];
@@ -212,6 +224,8 @@ export const DRIVE: Record<string, Drive> = {
     }),
   },
   "v105-installed-update-failed": {
+    // 受け取るボタンの字は端末で決まる（下絵の os の既定 mac）。端末を Mac にそろえて比べる
+    ua: MAC_UA,
     act: thisPc({
       ping: ping({ version: "0.9.4" }),
       latest: release("old"),
@@ -234,8 +248,7 @@ export const DRIVE: Record<string, Drive> = {
   "v105-installed-broken-win": { ua: WIN_UA, act: thisPc({ ping: ping({ version: "" }), latest: null, kind: "broken" }) },
   "v105-installed-closed": {
     seen: true,
-    // 書き手の決め 3：閉じている Bridge でも「＋ PC をつなぐ」を残す（下絵は出していない）。この状態だけ「＋ PC をつなぐ」の役を比べない
-    skip: skipPart("add", CTRL),
+    // PM の決め P27：閉じている Bridge では「＋ PC をつなぐ」を出さない（下絵 add={null}）。役を外さずに比べる
     act: async (p) => {
       await open(p, p.viewportSize()!.width, p.viewportSize()!.height);
       await expect(card(p)).toHaveAttribute("data-this-pc", "closed");
@@ -255,10 +268,12 @@ export const DRIVE: Record<string, Drive> = {
   "v105-app-checking": {
     ua: BRIDGE_WIN_UA,
     act: async (p, m) => {
-      m.local.ping = ping({ device_id: D1 });
+      // Bridge が確かめの AI を動かし始めた（/ping の verify checking）→ 進みは [済み・済み・いま]（下絵 roundTrip(2)・P27）
+      m.local.ping = ping({ device_id: D1, verify: "checking" });
       m.devices = [mac({ ...checking(), verified_at: null })];
       await open(p, p.viewportSize()!.width, p.viewportSize()!.height);
       await expect(p.locator(`${BODY} p.k-pc-note[role="status"]`)).toBeVisible(WAIT);
+      await expect.poll(() => stateOf(steps(row(p))), WAIT).toEqual(["done", "done", "now"]);
     },
   },
   "v105-ready": { act: rows([mac(), mini()]) },

@@ -130,6 +130,8 @@ export interface Mock {
   listStatus: number;
   listHold: Gate | null;
   codes: number;
+  /** 接続コードの口の答えの番号（201 のほかは E-PAGE-007 の失敗を返す） */
+  codeStatus: number;
   downloads: { os: string; search: string }[];
   download: { status: number; code: string } | null;
   latest: Res | null;
@@ -194,6 +196,7 @@ export async function mockApi(page: Page, devices: Dev[] = []): Promise<Mock> {
     listStatus: 200,
     listHold: null,
     codes: 0,
+    codeStatus: 201,
     downloads: [],
     download: null,
     latest: null,
@@ -257,6 +260,7 @@ export async function mockApi(page: Page, devices: Dev[] = []): Promise<Mock> {
     }
     if (p === "/api/v1/bridge/pairing-codes" && req.method() === "POST") {
       m.codes += 1;
+      if (m.codeStatus !== 201) return json(m.codeStatus, { error: "connectivity", code: "E-PAGE-007" });
       return json(201, { data: { code: CODE, expires_at: new Date(Date.now() + 600_000).toISOString() } });
     }
     if (p === "/api/v1/bridge/releases/latest") {
