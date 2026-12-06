@@ -297,7 +297,7 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
   return { m, post, postAnon, raw, rpc, call, run, addPeople, seen, calls, plan, verify, reply, audits, sent, limits, app, oauthKey, close };
 }
 
-/** 試験の道具：読む 1・書く 2・管理者の口 1・501 の口 1・申し出ていない口を呼ぶ 1・例外 1・GET だけの書く道具 1・住所 2・送り 1・識別子 1・自分の取得 1・書かない POST 1 */
+/** 試験の道具：読む 1・書く 2・管理者の口 1・501 の口 1・申し出ていない口を呼ぶ 1・例外 1・GET だけの書く道具 1・住所 2・送り 1・識別子 1・自分の取得 1・自分の取得とほかの口 1・書かない POST 1 */
 export function defaultTools(m: Any): Any[] {
   const { toResult } = m.gate;
   return [
@@ -473,13 +473,20 @@ export function defaultTools(m: Any): Any[] {
           ticket_id: { type: "string", description: "チケットの uuid" },
           ticket_ids: { type: "array", items: { type: "string" }, description: "チケットの uuid の並び" },
           note: { type: "string", description: "メモ（識別子でない）" },
+          // 印が items.description にだけ在る並び（並びそのものの description には無い・P13 の足し・K1516-API-038）
+          stage_ids: { type: "array", items: { type: "string", description: "段の uuid" }, description: "段の並び" },
         },
         required: ["ticket_id"],
         additionalProperties: false,
       },
       run: async (input: Json) => ({
         content: [{ type: "text", text: "ok" }],
-        structuredContent: { ticket_id: input.ticket_id, ...(input.ticket_ids ? { ticket_ids: input.ticket_ids } : {}), ...(input.note !== undefined ? { note: input.note } : {}) },
+        structuredContent: {
+          ticket_id: input.ticket_id,
+          ...(input.ticket_ids ? { ticket_ids: input.ticket_ids } : {}),
+          ...(input.stage_ids ? { stage_ids: input.stage_ids } : {}),
+          ...(input.note !== undefined ? { note: input.note } : {}),
+        },
       }),
     },
     {
@@ -494,6 +501,23 @@ export function defaultTools(m: Any): Any[] {
       card: null,
       inputSchema: { type: "object", properties: {} },
       run: async (_i: Json, api: Any) => toResult(await api("getMe"), WEB),
+    },
+    {
+      // getMe とほかの口を持つ道具（A6・K1516-API-041）：operationIds が「全部」STATE_OPEN_OPS の中でないので、止められた人は口を呼ばずに断る
+      // （「getMe を 1 つでも含めば通す」「主の口が getMe なら通す」の実装では getMe が呼ばれて赤）
+      name: "me_then_update_for_test",
+      title: "自分を読んでから直す",
+      description: "getMe の後に updateMe を呼ぶ",
+      operationIds: ["getMe", "updateMe"],
+      readOnly: false,
+      destructive: false,
+      group: "self",
+      card: null,
+      inputSchema: { type: "object", properties: {} },
+      run: async (_i: Json, api: Any) => {
+        await api("getMe");
+        return toResult(await api("updateMe", { body: { call_name: "x" } }), WEB);
+      },
     },
     {
       // 書かない POST（P12）：readOnly true で許し、2xx でも記録しない

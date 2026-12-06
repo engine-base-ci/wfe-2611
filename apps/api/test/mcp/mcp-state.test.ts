@@ -30,14 +30,17 @@ describe("K-1516 人の状態（A6）と書かない POST（P12）", () => {
     for (const [state, code, text] of cases) {
       const w = await world({ keys: { [boss.id]: { state: state as Any } } });
       const before = (await w.audits()).length;
+      // getMe を含んでもほかの口を持つ道具は断る（operationIds が「全部」STATE_OPEN_OPS の中のときだけ通す）
       for (const [name, args] of [
         ["update_my_call_name", { call_name: "x" }],
         ["list_my_notifications", {}],
+        ["me_then_update_for_test", {}],
       ] as [string, Json][]) {
         const r = resultOf(await w.call(name, args));
         expect(r["isError"], `${state} ${name}`).toBe(true);
-        expect(textOf({ result: r }), state).toBe(text);
-        expect(r["structuredContent"], state).toEqual({ status: 403, code });
+        expect(textOf({ result: r }), `${state} ${name}`).toBe(text);
+        expect(r["structuredContent"], `${state} ${name}`).toEqual({ status: 403, code });
+        expect(r["_meta"], `${state} ${name}`).toMatchObject({ "kaname/web": WEB }); // 断りの答えにも Kaname の画面の元（P32）
       }
       expect(w.seen, state).toEqual([]);
       expect(w.plan.calls, state).toEqual([]);
@@ -63,7 +66,7 @@ describe("K-1516 人の状態（A6）と書かない POST（P12）", () => {
     expect(resultOf(await w.call("whoami_for_test"))["isError"]).toBe(false);
   });
 
-  it("K1516-API-043 本物の鍵の確かめ（principalOf）：同意し直した 2 段階なしの人は MFA_REQUIRED・止められた人は E-AUTH-011（口を呼ばない）・requester になった人は 401", async () => {
+  it("K1516-API-043 本物の鍵の確かめ（principalOf）：同意し直した 2 段階なしの人は MFA_REQUIRED・止められた人は E-AUTH-011（口を呼ばない）・運営が止めた会社は書く道具が E-OPS-007 で get_me は通る・requester になった人は 401", async () => {
     const au = `au-k1516-043-${Date.now()}`;
     const p = await f.person(company.tenantId, company.rootScope, { name: "鍵の人", authUserId: au } as Any);
     const w = await mcpWorld(f, company.tenantId, [p], { oauth: true });
@@ -83,6 +86,21 @@ describe("K-1516 人の状態（A6）と書かない POST（P12）", () => {
       expect(textOf({ result: s1 })).toBe("このアカウントは、いま止められています。ワークスペースの管理者に聞いてください");
       expect(w.seen).toEqual([]);
       await f.admin.query("update members set suspended_at = null, suspended_by = null where id = $1", [p.id]);
+      // 運営が会社を止めた（tenants.stopped_at）：route.ts が書く道具を断る（口を呼ばない）。principalOf は Resolved.tenantStopped を false で渡すので
+      // get_me は op.ts の 2.65 で止まらない（tenantStopped を立てる・渡さない実装では get_me が E-OPS-007 になって赤）
+      await f.admin.query("update tenants set stopped_at = now() where id = $1", [p.tenantId]);
+      try {
+        const o1 = resultOf(await w.call("update_my_call_name", { call_name: "x" }));
+        expect(o1["isError"]).toBe(true);
+        expect(o1["structuredContent"]).toEqual({ status: 403, code: "E-OPS-007" });
+        expect(textOf({ result: o1 })).toBe("このワークスペースは止められています");
+        expect(w.seen).toEqual([]);
+        const me = resultOf(await w.call("whoami_for_test"));
+        expect(me["isError"]).toBe(false);
+        expect(w.seen.map((x) => x.op)).toEqual(["getMe"]);
+      } finally {
+        await f.admin.query("update tenants set stopped_at = null where id = $1", [p.tenantId]);
+      }
       // requester になった：K-1514 がつなぎを閉じ、確かめが null → 401
       await f.admin.query("update tenant_memberships set role = 'requester' where member_id = $1", [p.id]);
       const gone = await w.post({ jsonrpc: "2.0", id: 9, method: "tools/list" });

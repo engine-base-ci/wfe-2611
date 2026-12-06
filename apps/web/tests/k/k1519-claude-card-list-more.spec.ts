@@ -1,4 +1,4 @@
-// K-1519 カード「一覧」の画面の試験の続き（精査 K-1519-R の F6・F7・F9・F10 で足した行 UI-029〜036・700 行の決まりで本体から分けた）。
+// K-1519 カード「一覧」の画面の試験の続き（精査 K-1519-R の F6・F7・F9・F10 で足した行 UI-029〜036・確かめ K-1519-C の残り 1 と決め P44 で足した UI-037・700 行の決まりで本体から分けた）。
 //   作り物の Claude（tests/k/mcp-card-host.ts）の止める・回ごとの答え・断りを使う。時間で待たない（D-191.16）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test } from "@playwright/test";
@@ -16,6 +16,7 @@ import {
   on,
   filtersOf,
   fullscreen,
+  msg,
 } from "./k1519-list-kit";
 
 test("K1519-UI-029 送る間は全部の行が押せない（ui/message の答えを止めて置く）：EG-119 を押す → 5 行とも disabled・JD-201 を押しても ui/message は 1 回 → 返すと picked", async ({
@@ -144,3 +145,40 @@ test("K1519-UI-036 401 で _meta の kaname/web が無い：「Kaname にログ�
   await b.evaluate((e) => (e as HTMLButtonElement).click());
   expect(await h.calls("ui/open-link")).toEqual([]);
 });
+
+for (const how of ["sent", "refused"] as const) {
+  test(`K1519-UI-037 全画面の題名は送る間は押せない（${how === "sent" ? "送れた後" : "送れなかった後"}は押せる形に戻る・決め P44）：題名を同じ流れで 2 回押す → 7 つとも disabled・別の題名を押しても ui/message は 1 回 → 返すと 7 つとも押せる → もう一度押すと 2 回目`, async ({
+    page,
+  }) => {
+    const h = await open(page, { holdMessages: true });
+    await fullscreen(h);
+    const links = h.card.locator("table button.ccc-link-btn");
+    await expect(links).toHaveCount(7);
+    // 描き直しを待たずに同じ JS の流れで 2 回押す（disabled の状態だけで止める実装はここで 2 回送る）
+    await links.first().evaluate((b) => {
+      (b as HTMLButtonElement).click();
+      (b as HTMLButtonElement).click();
+    });
+    await h.waitCalls("ui/message", 1);
+    for (let i = 0; i < 7; i += 1) await off(links.nth(i));
+    await links.nth(1).evaluate((b) => (b as HTMLButtonElement).click());
+    expect(await h.calls("ui/message")).toHaveLength(1);
+    await h.releaseMessage(how === "sent" ? {} : { isError: true });
+    if (how === "sent") {
+      await expect(acts(h).locator('p.ccc-sent[role="status"]')).toHaveText("「EG-128 を確かめて」を会話に送りました");
+    } else {
+      await expect(acts(h).locator('p.ccc-why[role="alert"]')).toHaveText(
+        "会話に送れませんでした。もう一度選んでください。",
+      );
+    }
+    await expect(h.card).toHaveAttribute("data-mode", "fullscreen");
+    // 押せる形に戻るのを待ってから読む（送った後も押せないままの実装はここで赤）
+    for (let i = 0; i < 7; i += 1) await on(links.nth(i));
+    expect(await h.calls("ui/message")).toHaveLength(1);
+    await links.first().click();
+    const sent = await h.waitCalls("ui/message", 2);
+    expect(sent[1]!.params).toEqual(msg("EG-128 を確かめて"));
+    await h.releaseMessage({});
+    await expect(acts(h).locator('p.ccc-sent[role="status"]')).toHaveText("「EG-128 を確かめて」を会話に送りました");
+  });
+}

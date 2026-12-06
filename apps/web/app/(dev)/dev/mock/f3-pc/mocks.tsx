@@ -47,6 +47,8 @@ export interface MockEntry {
   leaf?: string;
 }
 
+// v1.0.5 の 26 行は 1 行 1 状態で持つ
+// prettier-ignore
 export const MOCKS: readonly MockEntry[] = [
   // 下絵を作ったときに見た行：K-361 UI-001
   {
@@ -190,12 +192,7 @@ export const MOCKS: readonly MockEntry[] = [
     label: "Bridge が古い：スマホで開いた（開く場所だけ）",
     ticket: "K-375",
   },
-];
-
-/** v1.0.5 で足す状態（scope T3・v1.0.5 の下絵 v105-bridge から移した 26・前の 31 の行は変えない）。描き方は ./mocks-v105.tsx。
- *   前の行と分けて持つ：K-369 の試験が前の 31 の数と索引のリンクを数えるので、索引（page.tsx）は前の 31 のまま。leaf は v1.0.5 の葉 */
-// prettier-ignore
-export const MOCKS_V105: readonly MockEntry[] = [
+  // v1.0.5 で足す状態（scope T3・v1.0.5 の下絵 v105-bridge から移した 26・前の 31 の行は変えない）。描き方は ./mocks-v105.tsx。leaf は v1.0.5 の葉
   { id: "v105-web-first-mac", screen: "bridge-setup", label: "はじめて・Mac：受け取るボタン 1 つ（Apple シリコンも Intel も同じ 1 本）", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-first-unknown", screen: "bridge-setup", label: "はじめて・PC の種類が分からない（Linux など）：Mac 用と Windows 用から選ぶ", ticket: "K-1512", leaf: "T3" },
   { id: "v105-web-first-win", screen: "bridge-setup", label: "はじめて・Windows：受け取るボタン 1 つ", ticket: "K-1512", leaf: "T3" },
@@ -223,6 +220,9 @@ export const MOCKS_V105: readonly MockEntry[] = [
   { id: "v105-error", screen: "bridge-setup", label: "一覧を読めなかった", ticket: "K-1512", leaf: "T3" },
   { id: "v105-phone", screen: "bridge-setup", label: "スマホで開いた：PC をつなぐは押せず理由の 1 行", ticket: "K-1512", leaf: "T3" },
 ];
+
+/** v1.0.5 で足した 26（leaf のある行）。K-369 の試験が前の 31 の数と索引のリンクを数えるので、索引（page.tsx）は leaf の無い前の 31 だけを出す */
+export const MOCKS_V105: readonly MockEntry[] = MOCKS.filter((m) => m.leaf !== undefined);
 
 export interface MockPc {
   id: string;

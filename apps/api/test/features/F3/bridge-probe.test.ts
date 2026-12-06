@@ -65,7 +65,7 @@ const ready = async (p: Person, label?: string) => {
 };
 
 beforeAll(async () => {
-  // 仕事を取る口（takeBridgeJob・K1510-API-025〜029）は K-62 の delegateHooks の物を、この葉が手前で 1 往復を見る（D-191.1 の 3 つ目・PM の決め P6・代表の答え A7 answer=736fd53b74d9）
+  // 仕事を取る口（takeBridgeJob・K1510-API-025〜030）は K-62 の delegateHooks の物を、この葉が手前で 1 往復を見る（D-191.1 の 3 つ目・PM の決め P6・代表の答え A7 answer=736fd53b74d9）
   f = await makeFixture([delegateHooks]);
   T1 = await f.company("K1510 の会社 1");
   T2 = await f.company("K1510 の会社 2");
@@ -733,6 +733,19 @@ describe("K-1510 仕事を渡す前の 1 往復（D-191.1 の 3 つ目・PM の�
     expect((await result(d.device_token, probe.id, { ok: true, answer: probe.challenge })).status).toBe(200);
     expect(await take(d.device_token)).toBe(j);
     expect(await jobState(j)).toBe("running");
+
+    // 前提の 3 は 5 より先：最後に通ったのが 10 分の内（599 秒前）なら、押して答えを待っている確かめが在ってもすぐ渡す（同じ確かめを返さない）
+    const pv = await newPerson();
+    const dv = await ready(pv, "通った後に押した PC");
+    const av = await ask(pv, dv.device_id);
+    expect(av.status, await av.clone().text()).toBe(200);
+    expect((await sessionRow(dv.device_id))["probe_state"]).toBe("pending");
+    await verifiedAgo(dv.device_id, 599);
+    const jv = await chatJob(pv);
+    const tv = await takeRaw(dv.device_token);
+    expect(tv.job ? String(tv.job["job_id"]) : null).toBe(jv);
+    expect("probe" in tv).toBe(false);
+    expect(await jobState(jv)).toBe("running");
   });
 
   it("K1510-API-028 渡す前の確かめが時間切れ：答えが来ないまま 181 秒の後の取りは新しい確かめ（前の id は 404）・仕事は待ったまま。Bridge の 2 分の時間切れ（ok false）は通らなかった PC として渡さない。押し直して通ると渡る", async () => {
@@ -793,4 +806,33 @@ describe("K-1510 仕事を渡す前の 1 往復（D-191.1 の 3 つ目・PM の�
     expect("probe" in to).toBe(false);
     expect((await sessionRow(dold.device_id))["probe_id"]).toBeNull();
   });
+
+  it("K1510-API-030 待ち受けの輪の中でも門を見直す（P40）：最後に通ったのが 700 秒前・仕事が無い PC が wait_sec 付きで取りに来て、その待ちの間に仕事が積まれる → job null・新しい確かめが付く・仕事は queued", async () => {
+    const p = await newPerson();
+    const d = await ready(p, "待ち受ける PC");
+    await verifiedAgo(d.device_id, 700);
+    // 待ち受けるのは 5 分の内に仕事が在った PC（app.bridge_poll・D-097）。終わった仕事を 1 件置き、待っている仕事は無い（前提の 4 で門は通す）
+    const done = await chatJob(p);
+    await f.admin.query("update bridge_jobs set state_id = 'done', finished_at = now() where id = $1", [done]);
+    const waiting = f.req("POST", "/bridge/jobs/take", {
+      body: { protocol: 6, idle: false, wait_sec: 20 },
+      headers: dev(d.device_token),
+    });
+    await new Promise((r) => setTimeout(r, 1_500));
+    const j = await chatJob(p);
+    const r = await waiting;
+    expect(r.status, await r.clone().text()).toBe(201);
+    const t = (await json(r)).data as { job: Row | null; probe?: { id: string; challenge: string } };
+    expect(t.job).toBeNull();
+    expect(t.probe).toBeDefined();
+    expect(t.probe!.id).toMatch(UUID);
+    expect(t.probe!.id).not.toBe(d.probe.id);
+    expect(t.probe!.challenge).toMatch(CHALLENGE);
+    expect(await jobState(j)).toBe("queued");
+    expect((await sessionRow(d.device_id))["probe_state"]).toBe("pending");
+    // 答えて通ると次の取りで渡る
+    expect((await result(d.device_token, t.probe!.id, { ok: true, answer: t.probe!.challenge })).status).toBe(200);
+    expect(await take(d.device_token)).toBe(j);
+    expect(await jobState(j)).toBe("running");
+  }, 30_000);
 });

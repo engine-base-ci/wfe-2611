@@ -1,5 +1,5 @@
 // K-1512 の画面の試験の道具（作り物の Kaname の口・この PC の口 127.0.0.1:38617・端末の UA・覚えた物・よく使う場所）。
-//   k1512-connect-pc-v105.spec.ts と k1512-connect-pc-drive.ts が使う。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
+//   k1512-connect-pc-v105.spec.ts・k1512-connect-pc-v105-look.spec.ts と k1512-connect-pc-drive.ts が使う。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

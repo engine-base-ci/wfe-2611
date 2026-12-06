@@ -232,6 +232,9 @@ test("K1524-UI-002 /account/ai を開くと listMyAiConnections を 1 回。見�
   await expect(rows(page, ME_SEC).nth(0).locator(".k-set-pill")).toHaveText("仕事中");
   await expect(rows(page, ME_SEC).nth(1).locator(".k-set-pill")).toHaveCount(0);
   await expect(page.locator(ME_SEC)).toContainText("Claude がしたことは、あなたの名前で記録に残る");
+  // カードの題 2 つと HowCard の下の字（確認 K-1524-C の F5・下絵と本番が同じ部品なので UI-001 では言い当てない）
+  await expect(page.locator(`${ME_SEC} h2`)).toHaveText(["つないだ AI", "Claude につなぐには"]);
+  await expect(page.locator(ME_SEC)).toContainText("Claude の 設定 › コネクタ › カスタムコネクタを追加 に、この URL を貼る。Kaname のログインと許可の画面が開く");
 });
 
 test("K1524-UI-003 まだ無い：「まだ AI をつないでいません」とつなぎ方のカード。URL は Kaname の口の出どころ＋/mcp・［写す］で同じ字が写り「URL を写しました」", async ({ page, context }) => {
