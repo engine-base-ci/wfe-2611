@@ -3,7 +3,7 @@
 //   MCP の口は K-1516 の registerMcp を同じアプリに結ぶ。鍵の確かめ（K-1514）とプランの可否（K-1517）は K-1516 の港の形の偽（mcp-core.test.ts と同じ差し方）。
 // 試験が前提にする形（K-1516 の md「前提と制約」「実施事項」）:
 //   tools/list の 1 つ ＝ { name, title, description, inputSchema, annotations: { title, readOnlyHint, destructiveHint, openWorldHint }, _meta?: { ui: { resourceUri, visibility } } }
-//   tools/call の答え ＝ toResult：2xx は isError false・structuredContent ＝口の体／2xx でない は isError true・structuredContent { status, code }・本文は口の message（400・409・422）
+//   tools/call の答え ＝ toResult：2xx は isError false・structuredContent ＝口の体／2xx でない は isError true・structuredContent ちょうど { status, code }（message も retry_after_sec も載らない）・本文は口の message（400・409・422）・429 は「混み合っています。…」
 //   入力の形の誤り（inputSchema の確かめ）は isError true・本文「入力を直してください：…」・口は呼ばない
 //   確かめの 3 つ（card "confirm"）は direct が真でない呼びでは書かず structuredContent.draft { tool, input, preview | handovers | current } を返す。カードの押すは同じ道具を direct: true で呼ぶ
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
@@ -64,10 +64,12 @@ const ready = async (): Promise<void> => {
     route.registerMcp(h.app(), {
       tools: gate.buildRegistry([mine.tools]),
       implemented: () => true,
-      planAllows: async (_tenantId: string, group: string) => !closed.has(group),
+      // K-1517 の mcpPlanGate を包む港 McpPlanCheck と同じ形：人とまとまりを受けて真偽
+      planAllows: async (_p: Any, group: string) => !closed.has(group),
       audit: gate.recordAudit(h.f.pool),
-      verifyToken: async (token: string) => {
-        const m = /^k1531\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(token);
+      // K-1514 の createOAuthTokenCheck と同じ形（港 McpTokenVerifier）：頭を受けて人か null。鍵は「k1531.<会社>.<人>」
+      verifyToken: async (head: Headers) => {
+        const m = /^Bearer k1531\.([0-9a-f-]{36})\.([0-9a-f-]{36})$/.exec(head.get("authorization") ?? "");
         if (!m) return null;
         return {
           resolved: {
@@ -171,6 +173,11 @@ describe("K-1531 MCP の道具：渡す", () => {
       expect(String(t.title ?? "").length).toBeGreaterThan(0);
       expect(String(t.description ?? "").length).toBeGreaterThan(0);
       expect(t.inputSchema?.["type"]).toBe("object");
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+      const props = (t.inputSchema?.["properties"] ?? {}) as Record<string, { description?: string }>;
+      for (const k of ["ticket_id", "handover_id", "to_member_id", "to_scope_id", "member_id", "add", "remove"].filter((x) => x in props)) {
+        expect(props[k]!.description ?? "", `${t.name}.${k}`).toMatch(/uuid/i);
+      }
       const ro = ["list_ticket_handovers", "list_handover_rules", "list_ticket_guest_shares"].includes(t.name);
       expect(t.annotations?.readOnlyHint === true).toBe(ro);
       const destructive = ["answer_ticket_handover", "update_ticket_guest_shares"].includes(t.name);
@@ -224,7 +231,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect(rows).toEqual(api["data"]);
   });
 
-  it("K1531-API-004 渡しを読む：閲覧のみの人も読める・無い／別の会社のチケットは 404・uuid でない id は 422", async () => {
+  it("K1531-API-004 渡しを読む：閲覧のみの人も読める・無い／別の会社のチケットは 404・uuid でない id は 422・前後に空白の id は外して通る", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
@@ -235,6 +242,10 @@ describe("K-1531 MCP の道具：渡す", () => {
     refused(await call(w.outsider, "list_ticket_handovers", { ticket_id: t.id }), 404);
     refused(await call(w.boss, "list_ticket_handovers", { ticket_id: NO_SUCH }), 404);
     refused(await call(w.boss, "list_ticket_handovers", { ticket_id: "abc" }), 422);
+    // 識別子の前後の空白は K-1516 の checkInput が外してから形を確かめる（PM の決め P5）＝空白の無い時と同じ答え
+    const padded = await call(w.boss, "list_ticket_handovers", { ticket_id: ` ${t.id}\t` });
+    expect(padded.isError ?? false).toBe(false);
+    expect(sc(padded)["data"]).toEqual(sc(await call(w.boss, "list_ticket_handovers", { ticket_id: t.id }))["data"]);
   });
 
   it("K1531-API-005 渡す（Claude から）：下書きを返すだけで書かない（道具の名前・入力・下見の中身）・知らせもメールも出ない", async () => {
@@ -329,7 +340,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect((d["preview"] as Json)["waiting"]).not.toBeNull();
     const r = await call(w.boss, "create_ticket_handover", passArgs(t.id, w.sato, { direct: true }));
     refused(r, 409, "E-HND-004");
-    expect(String(sc(r)["message"])).toContain(w.suzuki.name);
+    expect(text(r)).toContain(w.suzuki.name);
     expect((await h.handoversOf(t.id)).length).toBe(1);
   });
 
@@ -633,7 +644,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect(await sharesOf(t.id)).toBe(19);
   });
 
-  it("K1531-API-027 守り（上限）：中で呼んだ口が上限なら 429 と待つ秒数が返り、渡しは増えない", async () => {
+  it("K1531-API-027 守り（上限）：中で呼んだ口が上限なら isError・structuredContent の status 429・本文に「混み合っています」", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
@@ -642,7 +653,7 @@ describe("K-1531 MCP の道具：渡す", () => {
       await call(w.boss, "list_ticket_handovers", { ticket_id: t.id });
       const r = await call(w.boss, "list_ticket_handovers", { ticket_id: t.id });
       refused(r, 429);
-      expect(typeof sc(r)["retry_after_sec"]).toBe("number");
+      expect(text(r)).toContain("混み合っています");
     } finally {
       h.limits["listTicketHandovers"] = 10_000;
     }

@@ -8,6 +8,7 @@
 //   ログイン・プランの可否・「本人（Claude から）」の記録・断りの文は土台 K-1516 の 1 か所なので、ここでは見ない（K-1516 の行が受ける）。
 //   道具のファイルは試験の本体（it の中）で読む（実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+import { expect } from "vitest";
 import { ENDPOINTS } from "@kaname/contracts";
 import type { McpTool } from "../../src/mcp/types.js";
 import type { KnowledgeHarness, Person } from "../features/F9/knowledge.harness.js";
@@ -122,10 +123,12 @@ export const runTool = async (
   return { res, calls, reply: replies[replies.length - 1]! };
 };
 
-/** 成功の口の答えの data（断りなら試験の赤）。道具の答えが断りでないことも見る */
+/** 成功の道具の答えの data（断りなら試験の赤）。道具の答えが断りでないこと・道具の答え（structuredContent）が口の答えの体と同じこと
+ *  （口の答えを捨てたり直したりしていない）を見てから、道具の答えの data を返す */
 export const dataOf = (o: { res: ToolOut; reply: ApiReply }): Json => {
   if (o.res.isError || o.reply.status >= 400) throw new Error(`断られた：${JSON.stringify(o.reply)}`);
-  return o.reply.body["data"] as Json;
+  expect(o.res.structuredContent).toEqual(o.reply.body);
+  return (o.res.structuredContent as Json)["data"] as Json;
 };
 
 /** 断りの { status, code }：道具の答えは isError true で、structuredContent は土台の toResult の形 { status, code }（K1516-API-020） */
