@@ -86,7 +86,8 @@ function mcpApp(): Promise<Any> {
       implemented: gate.implementedBy(h.f.hooks, repo),
       planAllows: async (_principal: unknown, group: string) => !plan.closed.has(group),
       audit: gate.recordAudit(h.f.pool),
-      verifyToken: async (t: string) => principals.get(t) ?? null,
+      // K-1516 の港 McpTokenVerifier と同じ形：頭（Headers）を受けて人か null（mcp.harness.ts の verify と同じ取り出し方）
+      verifyToken: async (hd: Headers) => principals.get((hd.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null,
       loadCard: async () => null,
       webBaseUrl: WEB,
       resourceMetadataUrl: PRM,

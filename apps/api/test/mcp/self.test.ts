@@ -156,9 +156,12 @@ function mcp(): Promise<McpApp> {
     route.registerMcp(app, {
       tools: gate.buildRegistry([self.tools]),
       implemented: gate.implementedBy(hooks, repo),
-      planAllows: async (tenantId: string, group: string) => !closed.has(`${tenantId}|${group}`),
+      // K-1516 の港 McpPlanCheck と同じ形：人（McpPrincipal）とまとまりを受ける。判定はその人の会社（thread.test.ts と同じ形）
+      planAllows: async (p: { resolved: { ctx: { tenantId: string } } }, group: string) => !closed.has(`${p.resolved.ctx.tenantId}|${group}`),
       audit: gate.recordAudit(h.f.pool),
-      verifyToken: async (token: string) => {
+      // K-1516 の港 McpTokenVerifier と同じ形：頭（Headers）を受け、Bearer の鍵の字を取り出してから人を引く
+      verifyToken: async (hd: Headers) => {
+        const token = (hd.get("authorization") ?? "").replace(/^Bearer /, "");
         const m = /^k1536-mcp-([0-9a-f-]{36})-([0-9a-f-]{36})$/.exec(token);
         if (!m) return null;
         return {
