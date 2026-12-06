@@ -195,9 +195,14 @@ describe("K-1523 記録のカードの決まった形", () => {
     expect(headOf({ input: { kind: "ai" }, range: null, scope: "all", ticket: null, rows, now: NOW }).sub).toBe(
       "新しい順。Claude からの操作は名前のあとに札",
     );
-    // 読み込み中・取りやめの頭（範囲を知る前・行なし）
-    expect(headOf({ input: { from: TODAY_FROM }, range: null, scope: "all", ticket: null, rows: [], now: NOW })).toEqual({
+    // 読み込み中・取りやめの頭（行なし・range は rangesFor("all", input)?.on ?? null）：絞りなしは下絵 lg-loading の SUB_ALL（P23）
+    expect(headOf({ input: { from: TODAY_FROM }, range: "all", scope: "all", ticket: null, rows: [], now: NOW })).toEqual({
       title: "今日の記録",
+      sub: "会社全体・新しい順。Claude からの操作は名前のあとに札",
+    });
+    // 読み込み中で Claude が絞った入力（range null）は絞りの字
+    expect(headOf({ input: { q: "請求書" }, range: null, scope: "all", ticket: null, rows: [], now: NOW })).toEqual({
+      title: "記録",
       sub: "新しい順。Claude からの操作は名前のあとに札",
     });
     const tid = "11111111-1111-4111-8111-111111111111";

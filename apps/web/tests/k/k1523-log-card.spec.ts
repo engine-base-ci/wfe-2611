@@ -180,7 +180,8 @@ test.describe("K-1523 記録のカード", () => {
     await expect(state(h)).toHaveAttribute("data-card-state", "lg-loading");
     await expect(h.card).toHaveAttribute("aria-busy", "true");
     await expect(h.frame.getByRole("heading", { level: 2 })).toHaveText("今日の記録");
-    await expect(h.frame.getByText("新しい順。Claude からの操作は名前のあとに札", { exact: true })).toBeVisible();
+    // 下の字は確かめた下絵 lg-loading の SUB_ALL（PM14 の決め P23）
+    await expect(h.frame.getByText("会社全体・新しい順。Claude からの操作は名前のあとに札", { exact: true })).toBeVisible();
     const bars = h.frame.getByRole("status", { name: "読み込んでいます" });
     await expect(bars).toHaveCount(1);
     await expect(bars).toHaveAttribute("aria-busy", "true");
@@ -492,7 +493,7 @@ test.describe("K-1523 記録のカード", () => {
     await expect(foot(h)).toHaveText(["Kaname で開く"]);
   });
 
-  test("K1523-UI-024 Kaname で開く：会社の記録は /audit・メンバーも /audit", async ({ page }) => {
+  test("K1523-UI-024 Kaname で開く：会社の記録は /audit・メンバーも /audit・Claude が開かない時は理由", async ({ page }) => {
     const h = await open(page, { from: TODAY_FROM }, list(ALL));
     await btn(h, "Kaname で開く").click();
     await h.waitCalls("ui/open-link", 1);
@@ -501,6 +502,14 @@ test.describe("K-1523 記録のカード", () => {
     await btn(h2, "Kaname で開く").click();
     await h2.waitCalls("ui/open-link", 1);
     expect(await links(h2)).toEqual([`${WEB}/audit`]);
+    // Claude が開かない（ui/open-link の答えが isError 真）→ 理由・押せる形のまま・形は替えない
+    const h3 = await open(page, { from: TODAY_FROM }, list(ALL), { linkResult: { isError: true } });
+    await btn(h3, "Kaname で開く").click();
+    await h3.waitCalls("ui/open-link", 1);
+    expect(await links(h3)).toEqual([`${WEB}/audit`]);
+    await expect(alertOf(h3)).toHaveText("Kaname を開けませんでした。もう一度押してください。");
+    await expect(btn(h3, "Kaname で開く")).toHaveJSProperty("disabled", false);
+    await expect(state(h3)).toHaveAttribute("data-card-state", "lg-recent");
   });
 
   test("K1523-UI-025 Claude がまた呼んだ：新しい答えに替わる・前の切り替えの答えは後から届いても使わない", async ({ page }) => {
@@ -594,6 +603,7 @@ test.describe("K-1523 記録のカード", () => {
     await h.cancelTool("利用者が止めた");
     await expect(state(h)).toHaveAttribute("data-card-state", "lg-cancelled");
     await expect(h.frame.getByRole("heading", { level: 2 })).toHaveText("今日の記録");
+    await expect(h.frame.getByText("会社全体・新しい順。Claude からの操作は名前のあとに札", { exact: true })).toBeVisible();
     await expect(h.frame.getByRole("heading", { name: "読み込みを取りやめました", exact: true })).toBeVisible();
     await expect(h.frame.getByText("もう一度読むと、記録を表示します。")).toBeVisible();
     await expect(foot(h)).toHaveText(["Kaname で開く", "もう一度読む"]);
