@@ -2,13 +2,13 @@
 //   正の絵：下絵 /dev/mock/f1/ai-consent*（写し .ticket-flow/out/v1.0.5/mock/shots/f1・決める人の確認 answer=8ea5aef1bf4b＝D-191.17）。
 //   口（getOAuthConsent・decideOAuthConsent・getMe・signOut・getMySecurity・stepUp）は網の手前（page.route）で差し替える。
 //   口の振る舞いと DB は K-1514 の試験（apps/api/test/features/F1/oauth-consent.test.ts）が本物の DB で持つ。getOAuthConsent の workspaces の
-//   role・plan_name・closed_groups・connected は K-1515 のチケットの「口の答え」の形（PM に出した足し）。
+//   role・plan_name・closed_groups・connected は K-1514 の読む関数が持つ（P14・PM14）。この葉は読むだけで、形は K-1515 のチケットの「口の答え」。
 //   戻り先（https://claude.ai/**）も網の手前で受け、移った URL を数える。本人の Bridge（127.0.0.1:38617）は 404。
 //   固定の待ちは使わない：答えを止める行は約束で止めて放す。行 ID は 11_tickets/K-1515.md の表に 1 対 1。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page, type Request, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いた物を使う（.gitleaks.toml が置き場だけを外す・K-328）
 import { K363_STEP_PW, K363_WEB_TOKEN } from "../../test/_fake/secrets";
@@ -41,6 +41,7 @@ const NO_WS_TITLE = "このアカウントには、AI をつなげるワーク�
 const NO_WS_BODY = "取引先として入っているワークスペースと、止められたワークスペースにはつなげません";
 const READ_FAILED = "つなぐ頼みを読めませんでした";
 const STEP_REASON = "Claude をつなぐ前に、本人か確かめます";
+const BAD_BODY = "頼みの中身が Kaname に登録された AI と合いません。Claude の画面から、もう一度つなぎ直してください";
 
 const ERRORS = (
   JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
@@ -76,7 +77,8 @@ const ws = (over: Partial<Ws> = {}): Ws => ({
   ...over,
 });
 const KS_VIEWER = ws({ id: KS, name: "北星デザイン", current: false, role: "viewer" });
-const CLIENT = { id: "https://claude.ai/oauth/claude.json", name: "Claude", uri: null, kind: "cimd", redirect_host: "claude.ai" };
+const CIMD = "https://claude.ai/oauth/claude.json";
+const CLIENT = { id: CIMD, name: "Claude", uri: null, kind: "cimd", redirect_host: "claude.ai" };
 const consent = (workspaces: Ws[], client: Record<string, unknown> = CLIENT) => ({
   request_id: REQ,
   client,
@@ -108,9 +110,7 @@ interface Gate {
 }
 const gate = (): Gate => {
   let release = () => {};
-  const wait = new Promise<void>((r) => {
-    release = r;
-  });
+  const wait = new Promise<void>((r) => (release = r));
   return { wait, release };
 };
 
@@ -154,7 +154,11 @@ async function mockApi(
     consent: ok(consent(o.workspaces ?? [ws()], o.client ?? CLIENT)),
     stepUpNeeded: false,
   };
-  if (o.token !== false) await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), K363_WEB_TOKEN);
+  // ログインの画面では印を置かない（addInitScript は移るたびに動く。「別のアカウントにする」で消した印を置き直さない・K1515-UI-024）
+  if (o.token !== false)
+    await page.addInitScript((t) => {
+      if (window.location.pathname !== "/login") window.localStorage.setItem("kaname.token", t);
+    }, K363_WEB_TOKEN);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/^https:\/\/claude\.ai\//, async (route: Route) => {
     m.claude.push(route.request().url());
@@ -176,7 +180,8 @@ async function mockApi(
       const body = m.decides[m.decides.length - 1]!;
       const next = m.decide.shift();
       if (next) r = next;
-      else if (m.stepUpNeeded && body["decision"] === "allow") r = err(403, "STEP_UP_REQUIRED", "本人確認を取り直してから");
+      else if (m.stepUpNeeded && body["decision"] === "allow")
+        r = err(403, "STEP_UP_REQUIRED", "本人確認を取り直してから");
       else r = ok({ redirect_to: body["decision"] === "allow" ? ALLOW_TO : DENY_TO });
     } else if (method === "GET" && p === "/api/v1/me") {
       m.meReads += 1;
@@ -202,14 +207,22 @@ const allowBtn = (page: Page) => box(page).getByRole("button", { name: "許す",
 const denyBtn = (page: Page) => box(page).getByRole("button", { name: "断る", exact: true });
 const caps = (page: Page) => page.getByRole("list", { name: "Claude ができること", exact: true });
 const capsAll = (page: Page) => page.getByRole("list", { name: "Claude ができること（全部）", exact: true });
-const capRow = (page: Page, label: string) =>
-  caps(page).getByRole("listitem").filter({ hasText: new RegExp(`^${label}`) });
-const allRow = (page: Page, label: string) =>
-  capsAll(page).getByRole("listitem").filter({ hasText: new RegExp(`^${label}`) });
+const rowOf = (list: Locator, label: string) => list.getByRole("listitem").filter({ hasText: new RegExp(`^${label}`) });
+const capRow = (page: Page, label: string) => rowOf(caps(page), label);
+const allRow = (page: Page, label: string) => rowOf(capsAll(page), label);
 
 async function open(page: Page, width = 1440, path = HERE_PATH): Promise<void> {
   await page.setViewportSize({ width, height: width < 768 ? 812 : 900 });
   expect((await page.goto(path))?.status()).toBe(200);
+}
+/** 「Kaname を開く」を押すと最初に移る道が / */
+async function openHome(page: Page): Promise<void> {
+  const navs: string[] = [];
+  page.on("framenavigated", (f) => {
+    if (f === page.mainFrame()) navs.push(new URL(f.url()).pathname);
+  });
+  await box(page).getByRole("button", { name: "Kaname を開く", exact: true }).click();
+  await expect.poll(() => navs[0]).toBe("/");
 }
 async function openReady(page: Page, width = 1440): Promise<void> {
   await open(page, width);
@@ -219,6 +232,7 @@ async function openReady(page: Page, width = 1440): Promise<void> {
 // ---------------------------------------------------------------- 下絵との突き合わせ
 
 /** 入口の箱の役に、この画面だけの役（誰の行・見出し・できることの行・全部見る・選ぶ欄）を足す。下絵のクラスは .k-v105-*、本番は .k-consent-* */
+const PICK = '[data-part="auth-box"] .k-choice-group';
 const TEXT = ["x", "y", "width", "font-size", "font-weight", "color", "line-height", "texts"];
 const CONSENT_PAIRS: FidelityPair[] = [
   ...AUTH_PAIRS,
@@ -229,7 +243,7 @@ const CONSENT_PAIRS: FidelityPair[] = [
       ["cap", ".k-v105-cap", ".k-consent-cap", [...TEXT, "height"]],
       ["cap-off", ".k-v105-cap[data-off]", ".k-consent-cap[data-off]", ["color", "texts"]],
       ["caps-all", ".k-v105-caps-all > summary", ".k-consent-caps-all > summary", TEXT],
-      ["ws-pick", '[data-part="auth-box"] .k-choice-group', '[data-part="auth-box"] .k-choice-group', ["x", "y", "width", "texts"]],
+      ["ws-pick", PICK, PICK, ["x", "y", "width", "texts"]],
     ] as const
   ).map(([role, canvas, app, props]) => ({ name: role, role, canvas, app, props: [...props] })),
 ];
@@ -244,11 +258,8 @@ const DRIVE: Record<string, { go: (p: Page, w: number) => Promise<void>; skip?: 
   "ai-consent-pick-ws": { go: (p, w) => ready(p, w, [ws(), KS_VIEWER]) },
   "ai-consent-viewer": { go: (p, w) => ready(p, w, [{ ...KS_VIEWER, current: true }]) },
   "ai-consent-plan-off": { go: (p, w) => ready(p, w, [ws({ closed_groups: ["run"] })]) },
-  // 知らせの字は決める人に聞くことの 1（D-191.21 と下絵の字の食い違い）。字は K1515-UI-009 が見る
-  "ai-consent-again": {
-    go: (p, w) => ready(p, w, [ws({ connected: true })]),
-    skip: ["note-box:texts"],
-  },
+  // 知らせの字は AGAIN_TEXT が正（P21・決め D-191.21＝answer=8ea5aef1bf4b）。下絵の字は PM が AGAIN_TEXT に直す。比べは外さない
+  "ai-consent-again": { go: (p, w) => ready(p, w, [ws({ connected: true })]) },
   "ai-consent-busy": {
     go: async (p, w) => {
       const m = await mockApi(p);
@@ -317,20 +328,21 @@ for (const [id, d] of Object.entries(DRIVE)) {
 
 // ---------------------------------------------------------------- 開く・読む
 
-test("K1515-UI-002 頼みの答えを止めた間は「確かめています…」だけで、許す・断るは無い。放すと見出し", async ({ page }) => {
+// 下絵 ai-consent-checking は見出しが無く matchMock（下絵の h1〜h3 を待つ）で比べられないので、枠（foot="help"）と箱の中の BrandLoading をここで見る
+test("K1515-UI-002 答え待ちは箱の中に「確かめています…」・下は「困ったとき」だけ・ボタン無し", async ({ page }) => {
   const m = await mockApi(page);
   m.holdRead = gate();
   await open(page);
-  await expect(page.locator('[data-state="loading"]')).toContainText("確かめています…");
+  await expect(box(page).locator('[data-state="loading"]')).toContainText("確かめています…");
+  const foot = page.locator(".k-auth-foot");
+  await expect(foot.getByRole("link")).toHaveText(["困ったとき"]);
   await expect(allowBtn(page)).toHaveCount(0);
   await expect(denyBtn(page)).toHaveCount(0);
   m.holdRead.release();
   await expect(box(page).getByRole("heading", { level: 1, name: "Claude を Kaname につなぐ" })).toBeVisible();
 });
 
-test("K1515-UI-003 正しい request：口 2 本を 1 回ずつ。リード・誰の行・ワークスペースの行・できること 3 行（全部 ✓）・全部見る（12）。書く口は 0", async ({
-  page,
-}) => {
+test("K1515-UI-003 口 2 本を 1 回ずつ・リード・誰の行・ワークスペース・3 行 ✓・全部見る", async ({ page }) => {
   const m = await mockApi(page);
   await openReady(page);
   await expect(box(page).locator(".k-auth-lead").first()).toHaveText(
@@ -376,9 +388,7 @@ test("K1515-UI-004 全部見る（12）を開くと 12 行が決めた順と説�
   }
 });
 
-test("K1515-UI-005 2 つ：選ぶ欄の 2 項目と説明・current が選ばれている。北星デザイン（閲覧のみ）を選ぶと 作る〜 と 仕事をする が灰と訳", async ({
-  page,
-}) => {
+test("K1515-UI-005 2 つ：選ぶ欄・current が選ばれ、閲覧のみを選ぶと 2 行が灰と訳", async ({ page }) => {
   await mockApi(page, { workspaces: [ws(), KS_VIEWER] });
   await openReady(page);
   const group = page.getByRole("group", { name: "どのワークスペースで使うか" });
@@ -417,9 +427,7 @@ test("K1515-UI-007 閲覧のみの 1 つ：ワークスペースの行・全部�
   }
 });
 
-test("K1515-UI-008 プランで run が閉じた：仕事をする と 実行 が灰とプランの訳／talk だけ閉じた：作る〜 は ✓ で「（一部は …）」・話す だけ灰", async ({
-  page,
-}) => {
+test("K1515-UI-008 プランで run 閉じ／talk 閉じ：灰とプランの訳・（一部は …）", async ({ page }) => {
   const m = await mockApi(page, { workspaces: [ws({ closed_groups: ["run"] })] });
   await openReady(page);
   await expect(capRow(page, "仕事をする")).toHaveAttribute("data-off", "");
@@ -439,9 +447,7 @@ test("K1515-UI-008 プランで run が閉じた：仕事をする と 実行 �
   await expect(allRow(page, "話す")).toHaveAttribute("data-off", "");
 });
 
-test("K1515-UI-009 選んだワークスペースが前にもつないでいる：誰の行の上に知らせ。つないでいない方を選び直すと消える", async ({
-  page,
-}) => {
+test("K1515-UI-009 前にもつないでいる：誰の行の上に知らせ・選び直すと消える", async ({ page }) => {
   await mockApi(page, { workspaces: [ws({ connected: true }), KS_VIEWER] });
   await openReady(page);
   const note = box(page).locator(".k-auth-note-box").filter({ hasText: AGAIN });
@@ -449,13 +455,14 @@ test("K1515-UI-009 選んだワークスペースが前にもつないでいる�
   const noteY = (await note.boundingBox())!.y;
   const whoY = (await box(page).locator(".k-consent-who").boundingBox())!.y;
   expect(noteY).toBeLessThan(whoY);
-  await page.getByRole("group", { name: "どのワークスペースで使うか" }).getByRole("radio", { name: /北星デザイン/ }).check();
+  await page
+    .getByRole("group", { name: "どのワークスペースで使うか" })
+    .getByRole("radio", { name: /北星デザイン/ })
+    .check();
   await expect(box(page).getByText(AGAIN)).toHaveCount(0);
 });
 
-test("K1515-UI-010 名乗りの AI（dcr）：見出しとリードに名乗りの名前と戻り先の名前・名乗りの知らせ。cimd では知らせが無い", async ({
-  page,
-}) => {
+test("K1515-UI-010 名乗りの AI（dcr）：名前・戻り先・知らせ。cimd では知らせ無し", async ({ page }) => {
   const m = await mockApi(page, {
     client: { id: "kac_x", name: "Claude Code", uri: null, kind: "dcr", redirect_host: "localhost:33418" },
   });
@@ -473,9 +480,7 @@ test("K1515-UI-010 名乗りの AI（dcr）：見出しとリードに名乗り�
 
 // ---------------------------------------------------------------- 許す・断る
 
-test("K1515-UI-011 許す：体ちょうど・答え待ちは 許す が aria-busy で 断る は押せない・「つなぎました」の画面・戻り先へ 1 回だけ字のまま移る", async ({
-  page,
-}) => {
+test("K1515-UI-011 許す：体・答え待ちの形・つなぎました・戻り先へ 1 回字のまま", async ({ page }) => {
   const m = await mockApi(page);
   m.holdDecide = gate();
   m.holdClaude = gate();
@@ -497,7 +502,10 @@ test("K1515-UI-011 許す：体ちょうど・答え待ちは 許す が aria-bu
 test("K1515-UI-012 2 つで北星デザインを選んで許す：体の workspace_id が北星デザイン", async ({ page }) => {
   const m = await mockApi(page, { workspaces: [ws(), ws({ id: KS, name: "北星デザイン", current: false })] });
   await openReady(page);
-  await page.getByRole("group", { name: "どのワークスペースで使うか" }).getByRole("radio", { name: /北星デザイン/ }).check();
+  await page
+    .getByRole("group", { name: "どのワークスペースで使うか" })
+    .getByRole("radio", { name: /北星デザイン/ })
+    .check();
   await allowBtn(page).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
   expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: KS }]);
@@ -519,9 +527,41 @@ test("K1515-UI-013 答え待ちの間に 許す を 3 回押しても送るの�
   expect(m.decides).toHaveLength(1);
 });
 
-test("K1515-UI-014 断る：体ちょうど（workspace_id 無し）・「つなぎませんでした」の画面・戻り先 error=access_denied へ移る", async ({
-  page,
-}) => {
+test("K1515-UI-013 断るを 3 回押しても 1 回・断る が aria-busy で 許す は押せない", async ({ page }) => {
+  const m = await mockApi(page);
+  m.holdDecide = gate();
+  await openReady(page);
+  await denyBtn(page).evaluate((b: HTMLButtonElement) => {
+    b.click();
+    b.click();
+    b.click();
+  });
+  await expect(denyBtn(page)).toHaveAttribute("aria-busy", "true");
+  await expectDisabled(allowBtn(page));
+  await expect.poll(() => m.decides.length).toBe(1);
+  m.holdDecide.release();
+  await expect.poll(() => m.claude).toEqual([DENY_TO]);
+  expect(m.decides).toEqual([{ request: REQ, decision: "deny" }]);
+});
+
+test("K1515-UI-013 許すの答え待ちに 断る を押しても送るのは許すの 1 回", async ({ page }) => {
+  const m = await mockApi(page);
+  m.holdDecide = gate();
+  await openReady(page);
+  await page.evaluate(() => {
+    const btns = [...document.querySelectorAll<HTMLButtonElement>('[data-part="auth-box"] button')];
+    const by = (t: string) => btns.find((b) => b.textContent?.trim() === t);
+    by("許す")?.click();
+    by("断る")?.click();
+  });
+  await expect(allowBtn(page)).toHaveAttribute("aria-busy", "true");
+  await expect.poll(() => m.decides.length).toBe(1);
+  m.holdDecide.release();
+  await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
+  expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
+});
+
+test("K1515-UI-014 断る：体（workspace_id 無し）・つなぎませんでした・戻り先へ", async ({ page }) => {
   const m = await mockApi(page);
   m.holdClaude = gate();
   await openReady(page);
@@ -537,9 +577,12 @@ test("K1515-UI-014 断る：体ちょうど（workspace_id 無し）・「つな
 for (const [name, reply] of [
   ["503", err(503, "E-PAGE-003", msg("E-PAGE-003"))],
   ["429", err(429, "E-LIM-005")],
+  ["422", err(422, "VALIDATION_ERROR")],
   ["網が切れる", "abort"],
 ] as const) {
-  test(`K1515-UI-015 許すが ${name}：赤の知らせ・許す と 断る は押せる・押し直すと 2 回目を送って移る`, async ({ page }) => {
+  test(`K1515-UI-015 許すが ${name}：赤の知らせ・許す と 断る は押せる・押し直すと 2 回目を送って移る`, async ({
+    page,
+  }) => {
     const m = await mockApi(page);
     m.decide.push(reply);
     await openReady(page);
@@ -587,9 +630,7 @@ for (const which of ["頼み", "getMe"] as const) {
   });
 }
 
-test("K1515-UI-018 許すが 403 STEP_UP_REQUIRED：取り直しの小窓（理由）→ 確かめると stepUp 1 回・同じ体を 1 回だけ送り直して移る", async ({
-  page,
-}) => {
+test("K1515-UI-018 許すが STEP_UP_REQUIRED：取り直し → 同じ体を 1 回送り直す", async ({ page }) => {
   const m = await mockApi(page);
   m.stepUpNeeded = true;
   await openReady(page);
@@ -621,9 +662,7 @@ test("K1515-UI-018 取り直しの小窓で「やめる」：何も送らず、�
   expect(m.claude).toEqual([]);
 });
 
-test("K1515-UI-019 つなげるワークスペースが 0：知らせと「断って Claude に戻る」で断るを 1 回送って移る。許す は無い", async ({
-  page,
-}) => {
+test("K1515-UI-019 ワークスペースが 0：知らせ・断って戻る・許す は無い", async ({ page }) => {
   const m = await mockApi(page, { workspaces: [] });
   await open(page);
   await expect(box(page).getByRole("alert").filter({ hasText: NO_WS_TITLE })).toBeVisible();
@@ -646,12 +685,27 @@ for (const path of [
     const m = await mockApi(page);
     await open(page, 1440, path);
     await expect(box(page).getByRole("alert").filter({ hasText: "このつなぐ頼みは使えません" })).toBeVisible();
-    await expect(box(page)).toContainText(
-      "頼みの中身が Kaname に登録された AI と合いません。Claude の画面から、もう一度つなぎ直してください",
-    );
+    await expect(box(page)).toContainText(BAD_BODY);
     expect(m.reads).toEqual([]);
     expect(m.meReads).toBe(0);
     expect(m.decides).toEqual([]);
+  });
+}
+
+for (const [name, reply] of [
+  ["読みが 422", err(422, "VALIDATION_ERROR")],
+  ["読みが 200 で client 無し", ok({ ...consent([ws()]), client: undefined })],
+] as const) {
+  test(`K1515-UI-020 ${name}：「このつなぐ頼みは使えません」・送りは 0・「Kaname を開く」で / へ`, async ({ page }) => {
+    const m = await mockApi(page);
+    m.read.push(reply);
+    await open(page);
+    await expect(box(page).getByRole("alert").filter({ hasText: "このつなぐ頼みは使えません" })).toBeVisible();
+    await expect(box(page)).toContainText(BAD_BODY);
+    await expect(allowBtn(page)).toHaveCount(0);
+    await openHome(page);
+    expect(m.decides).toEqual([]);
+    expect(m.claude).toEqual([]);
   });
 }
 
@@ -671,12 +725,7 @@ test("K1515-UI-021 頼みの読みが 404 E-AUTH-024：時間が過ぎた形・�
   await open(page);
   await expect(box(page).getByRole("alert").filter({ hasText: "つなぐ頼みの時間が過ぎました" })).toBeVisible();
   await expect(box(page)).toContainText("Claude の画面に戻って、もう一度 Kaname をつないでください");
-  const navs: string[] = [];
-  page.on("framenavigated", (f) => {
-    if (f === page.mainFrame()) navs.push(new URL(f.url()).pathname);
-  });
-  await box(page).getByRole("button", { name: "Kaname を開く", exact: true }).click();
-  await expect.poll(() => navs[0]).toBe("/");
+  await openHome(page);
   expect(m.claude).toEqual([]);
 });
 
@@ -705,7 +754,7 @@ test("K1515-UI-023 許すが 403 E-AUTH-025：口の文の赤の知らせ・ボ�
   expect(m.claude).toEqual([]);
 });
 
-test("K1515-UI-024 「別のアカウントにする」：signOut 1 回・手元の印が消え、ログインへ（next は同じ頼み）", async ({ page }) => {
+test("K1515-UI-024 別のアカウント：signOut 1 回・印が消え、ログインへ", async ({ page }) => {
   const m = await mockApi(page);
   await openReady(page);
   await box(page).getByRole("link", { name: "別のアカウントにする" }).click();
@@ -728,9 +777,7 @@ for (const w of [320, 375, 768, 1024, 1440]) {
   });
 }
 
-test("K1515-UI-025 手順 S2 の失敗：戻り先が答えない間も「つなぎました」の画面と「Claude に戻る」が残り、押すと同じ字へもう 1 度移る", async ({
-  page,
-}) => {
+test("K1515-UI-025 S2 の失敗：つなぎました と 戻るが残り、押すと同じ字へ", async ({ page }) => {
   const m = await mockApi(page);
   m.holdClaude = gate();
   await openReady(page);

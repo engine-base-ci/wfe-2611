@@ -47,8 +47,10 @@ describe("12 のまとまり（K-1517 の正本と同じ）", () => {
     const keys = [...groups![1]!.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
     expect(keys).toEqual(ALL12);
     expect(CAPS.map((c) => c.key)).toEqual(keys);
+    // 欄の並びに依らない：「key: {」から次の「}」までを取り出し、その中の label を読む（K-1517 が description を先に書いても当たる）
     for (const c of CAPS) {
-      const label = new RegExp(`(?:^|[\\s{,])"?${c.key}"?\\s*:\\s*\\{\\s*label\\s*:\\s*"([^"]+)"`, "m").exec(src);
+      const body = new RegExp(`(?:^|[\\s{,])"?${c.key}"?\\s*:\\s*\\{([^}]*)\\}`, "m").exec(src)?.[1] ?? "";
+      const label = /(?:^|[\s{,])"?label"?\s*:\s*"([^"]+)"/.exec(body);
       expect(label?.[1], `${c.key} の label が mcp-plan.ts の MCP_GROUP_INFO に無い`).toBe(c.label);
     }
     expect(CAPS.map((c) => c.label)).toEqual([
@@ -168,7 +170,13 @@ describe("守り（safeRedirect・readConsent）", () => {
     });
     const good = {
       request_id: "15150000-0000-4000-8000-000000001515",
-      client: { id: "https://claude.ai/oauth/claude.json", name: "Claude", uri: null, kind: "cimd", redirect_host: "claude.ai" },
+      client: {
+        id: "https://claude.ai/oauth/claude.json",
+        name: "Claude",
+        uri: null,
+        kind: "cimd",
+        redirect_host: "claude.ai",
+      },
       scope: "kaname",
       expires_at: "2026-12-06T10:10:00Z",
       workspaces: [ws()],
@@ -191,7 +199,10 @@ describe("守り（safeRedirect・readConsent）", () => {
     expect(readConsent({ ...good, client: { ...good.client, name: "" } })).toBeNull();
     expect(readConsent({ ...good, client: { ...good.client, name: "あ".repeat(101) } })).toBeNull();
     expect(readConsent({ ...good, workspaces: "x" })).toBeNull();
-    const mixed = readConsent({ ...good, workspaces: [ws(), ws({ id: "c0000000-0000-4000-8000-00000000c515", role: "requester" })] });
+    const mixed = readConsent({
+      ...good,
+      workspaces: [ws(), ws({ id: "c0000000-0000-4000-8000-00000000c515", role: "requester" })],
+    });
     expect(mixed!.workspaces.map((w) => w.id)).toEqual(["e0000000-0000-4000-8000-00000000eb15"]);
     const unknown = readConsent({ ...good, workspaces: [ws({ closed_groups: ["run", "nope", "RUN", 1] })] });
     expect(unknown!.workspaces[0]!.closedGroups).toEqual(["run"]);
