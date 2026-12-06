@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1309-choice-ai-auth-pc-list.spec.ts": "受け持ちのファイル（apps/web の components/ai・features/F1・F3・F4 の .tsx）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1309）"
+ }
+}
