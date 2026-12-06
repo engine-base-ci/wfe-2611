@@ -1,0 +1,84 @@
+/* 読み込み中の薄い棒（R9・R13・skeleton.tsx）。値はトークンだけ。明滅は透けだけ（合成だけで動く・動きを減らす設定では止める） */
+.k-skel-bar {
+  display: block;
+  /* 狭い幅では行の中で縮む（行からはみ出して画面の端に寄らない） */
+  flex: 0 1 auto;
+  min-width: var(--k-s-sm);
+  height: calc(var(--k-text-body) * var(--k-lh-body));
+  border-radius: var(--k-r-sm);
+  background: var(--k-surface-variant);
+  animation: k-skel-pulse 1.6s ease-in-out infinite;
+}
+.k-skel-bar[data-w="full"] {
+  width: 100%;
+}
+.k-skel-bar[data-w="wide"] {
+  width: var(--k-c-skel-bar-wide-width);
+}
+.k-skel-bar[data-w="half"] {
+  width: var(--k-c-skel-bar-half-width);
+}
+.k-skel-bar[data-w="short"] {
+  width: var(--k-s-2xl);
+}
+.k-skel-bar[data-w="chip"] {
+  width: var(--k-s-xl);
+}
+.k-skel-bar[data-w="dot"] {
+  width: calc(var(--k-text-body) * var(--k-lh-body));
+}
+@keyframes k-skel-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-skel-bar {
+    animation: none;
+  }
+}
+
+/* 頁の読み込み中：見出しは本物の字・中身の所だけ棒 */
+.k-page-loading-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+}
+.k-skel-box {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  padding: var(--k-s-lg);
+  background: var(--k-card);
+  border: var(--k-c-detail-rule-border);
+  border-radius: var(--k-r-card);
+}
+.k-skel-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+}
+.k-skel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-skel-row > .k-skel-push {
+  margin-left: auto;
+  display: inline-flex;
+  gap: var(--k-s-sm);
+}
+
+/* 左のメニューの読み込み中（外枠の答えを一度も持っていないときだけ）：会社名と項目の場所に棒 */
+.k-nav-skel {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-height: var(--k-c-dialog-close-height);
+  padding: 0 var(--k-s-sm);
+}
+.k-nav-skel .k-skel-bar {
+  height: var(--k-text-body);
+}
