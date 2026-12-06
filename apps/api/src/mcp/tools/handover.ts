@@ -72,7 +72,7 @@ export const tools: readonly McpTool[] = [
     name: "create_ticket_handover",
     title: "チケットを渡す",
     description:
-      "チケットを人かグループに渡します（pass＝人に渡す・offer＝手を挙げてもらう・distribute＝グループに配る）。理由が要ります。相手が受けるまで担当者は自分のままです。呼ぶと下書きのカードを出し、本人が押して送る。本人が『そのまま』と言った時だけ direct: true。",
+      "チケットを渡します。理由が要ります。pass＝人を選んで引き継いでもらう（相手が受けるまで担当者は今のまま）・offer＝担当者でない人が今の担当者に引き継ぎを申し出る（相手・グループ・返事の期限は選ばない）・distribute＝人かグループに配る（人に配ると担当者がすぐ替わる）。呼ぶと下書きのカードを出し、本人が押して送る。本人が『そのまま』と言った時だけ direct: true。",
     operationIds: ["createTicketHandover", "previewTicketHandover"],
     readOnly: false,
     destructive: false,
@@ -84,14 +84,21 @@ export const tools: readonly McpTool[] = [
         ticket_id: { type: "string", description: "渡すチケットの id（uuid）" },
         kind: {
           type: "string",
-          description: "渡し方：pass（人に渡す）・offer（手を挙げてもらう）・distribute（グループに配る）",
+          description:
+            "渡し方：pass（人を選んで引き継いでもらう・相手が受けるまで担当者は今のまま）・offer（担当者でない人が今の担当者に引き継ぎを申し出る）・distribute（人かグループに配る・人に配ると担当者がすぐ替わる）",
           enum: ["pass", "offer", "distribute"],
         },
-        to_member_id: { type: "string", description: "渡す相手の人の id（uuid・pass のとき）" },
-        to_scope_id: { type: "string", description: "配るグループの id（uuid・distribute のとき）" },
+        to_member_id: {
+          type: "string",
+          description: "渡す相手の人の id（uuid・pass と distribute（人へ）のとき・offer では入れない）",
+        },
+        to_scope_id: {
+          type: "string",
+          description: "配るグループの id（uuid・distribute（グループへ）のとき・offer では入れない）",
+        },
         reason: { type: "string", description: "渡す理由（空白だけは不可）" },
         ask: { type: "string", description: "相手へのお願い（書き添え）" },
-        reply_due: { type: "string", description: "返事の期限（日時・ISO 8601）" },
+        reply_due: { type: "string", description: "返事の期限（日時・ISO 8601・offer では付けない）" },
         switch: { type: "object", description: "一緒に渡す物（children・links・group・axes）" },
         notify_managers: { type: "boolean", description: "マネージャーにも知らせるか" },
         replaces: { type: "string", description: "置き換える返事待ちの渡しの id（uuid・pass のとき）" },
@@ -239,7 +246,7 @@ export const tools: readonly McpTool[] = [
   {
     name: "list_handover_rules",
     title: "渡しの決まりを読む",
-    description: "会社の渡しの決まり（返事の期限の既定・知らせる人など）を返します。",
+    description: "渡すときに一緒に切り替わる物の決まりを読みます。",
     operationIds: ["listHandoverRules"],
     readOnly: true,
     destructive: false,
