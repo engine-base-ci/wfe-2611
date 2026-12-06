@@ -341,6 +341,45 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     expect(await countTitle(w.tenantId, "閲覧のみの人の下書き")).toBe(0);
   });
 
+  it("K1526-API-039 書けるグループが在る人が作れない・見えない・無いグループを選んだ下書きは「このグループには作れません」（閲覧のみの文は出さない・answer=6f60569499fe）・何も作らない", async () => {
+    await ready();
+    const w = await world(fx(), "K1526-039");
+    // ① 根では見るだけ・根の下の子のグループでは書ける人が、根を選ぶ（meta.writable は子だけで空でない）
+    const v = await viewer(w);
+    const child = (
+      await fx().admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '開発', 'DV', $2) returning id",
+        [w.tenantId, w.root],
+      )
+    ).rows[0]!.id;
+    await fx().admin.query(
+      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'tickets', $3, 'edit')",
+      [w.tenantId, v.id, child],
+    );
+    // ② 書ける人（高本）が、見えないグループ（listScopes の data に無い）・無い id を選ぶ
+    const secret = await hiddenScope(w);
+    const cases: { who: typeof v; input: Json }[] = [
+      { who: v, input: { ...createInput(w, "作れないグループの下書き"), assignee_member_id: v.id } },
+      { who: w.boss, input: { ...createInput(w, "作れないグループの下書き"), scope_id: secret } },
+      {
+        who: w.boss,
+        input: { ...createInput(w, "作れないグループの下書き"), scope_id: "00000000-0000-4000-8000-000000000039" },
+      },
+    ];
+    for (const c of cases) {
+      const seen: string[] = [];
+      const r = await run(tool("create_ticket"), c.who, c.input, seen);
+      expect(r.isError ?? false).toBe(false);
+      expect(seen).toEqual(["listScopes"]);
+      expect(draftOf(r)["tool"]).toBe("create_ticket");
+      expect(draftOf(r)["input"]).toEqual(c.input);
+      expect(draftOf(r)["can_apply"]).toBe(false);
+      expect(String(draftOf(r)["reason"] ?? "")).toBe("このグループには作れません。作れるグループを選んでください");
+      expect(tokenOf(r)).toMatch(UUID);
+    }
+    expect(await countTitle(w.tenantId, "作れないグループの下書き")).toBe(0);
+  });
+
   it("K1526-API-036 入力の形と中身：要る欄・知らない欄・空白だけの題名と期限の形は口の 422・direct の無い合言葉・uuid でない合言葉は道具の 422（どれも作らない）", async () => {
     await ready();
     const w = await world(fx(), "K1526-036");
