@@ -467,6 +467,22 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
       const ws = await w.secondWorkspace(u, `会社 ${label} 037`);
       const c = await w.connect(u, token, { workspace: ws.tenantId });
       expect(await w.check(c.access), label).not.toBeNull();
+      // 鍵を引かずに先に更新する道（app.oauth_refresh が自分で人の状態を見て閉じる）：別の会社のつなぎで、切った後に更新だけ
+      const wr = await w.secondWorkspace(u, `会社 ${label} 037 更新から`);
+      const cr = await w.connect(u, token, { workspace: wr.tenantId });
+      await cut(wr);
+      const first = await refresh(cr.clientId, cr.refresh);
+      expect([first.status, (await json(first))["error"]], `${label}：更新から`).toEqual([400, "invalid_grant"]);
+      expect(
+        await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [wr.memberId]),
+        `${label}：更新から`,
+      ).toEqual({ r: "member_left" });
+      expect(
+        await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [wr.tenantId]),
+        `${label}：更新から`,
+      ).toBe(1);
+      expect(await w.check(cr.access), `${label}：更新から`).toBeNull();
+      await back(wr);
       await cut(ws);
       expect(await w.check(c.access), label).toBeNull();
       expect(await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [ws.memberId]), label).toEqual({
