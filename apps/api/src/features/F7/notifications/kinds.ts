@@ -95,6 +95,12 @@ export const KINDS: Readonly<Record<string, KindRule>> = {
   //   札：届いた依頼は受けるか断るかを決める物なので approval、書き込みはやり取りの 1 行なので write（チケットのやり取り ticket.message と同じ）
   "client_request.created": { tag: "approval", ticket: false, href: null, request: true },
   "client_request.replied": { tag: "write", ticket: false, href: null, request: true },
+  // プランごとの MCP の可否（v1.0.5 K-1517・D-191.7・answer=b92bf6ebcbad）：運営が閉じたまとまりをこの 30 日に使っていた会社の生きている管理者に。
+  //   行き先はプランと請求の画面（プランを変えると使える）。文の決まった字は web の葉（notice-text.ts）
+  "mcp.plan_closed": settingKind("/billing"),
+  // AI のつなぎの取り消し（v1.0.5 K-1524・PM14 P55）：管理者がほかの人のつなぎを取り消した時に K-1514 の app.ai_connection_revoke_admin が書く。
+  //   行き先は本人の AI の設定の画面。文の決まった字は K-1518 が notice-text.ts に足す
+  "ai.revoked": settingKind("/account/ai"),
 };
 
 /** 鈴に出してよい種類（表の鍵） */
@@ -106,6 +112,7 @@ export const TICKET_KINDS: readonly string[] = KNOWN_KINDS.filter((k) => KINDS[k
  *  ticket_id・number・title は params に入れない（答えの上に出るので） */
 export const PARAM_KEYS: ReadonlySet<string> = new Set([
   "approval_id",
+  "client_name",
   "decision_id",
   "action",
   "device_label",
