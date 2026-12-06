@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F10/account/me-menu-shape.ts", "apps/web/features/F10/account/me-shape.ts", "apps/web/features/F10/account/menu.tsx", "apps/web/features/F10/account/profile.tsx", "apps/web/features/F10/account/account.css", "apps/web/features/F10/invite/views.tsx", "apps/web/features/F10/invite/invite.css", "apps/web/components/k/ops-shell.tsx", "apps/web/features/F12/ops/ops-frame.tsx", "apps/web/features/F12/ops/ops-parts.tsx", "apps/web/features/F12/ops/tenant-tabs.tsx", "apps/web/features/F12/ops/views-team.tsx", "apps/web/features/F12/ops/ops.css", "apps/web/components/k/tone.ts"], "tests": ["apps/web/tests/k/k1487-person-tone-people.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1487-person-tone-people.spec.ts": "自分の設定（F10 account）・招く画面（F10 invite）・運営（components/k/ops-shell.tsx・F12 ops）の .ts・.tsx・.css を読み、人の丸に id を渡して personTone で塗る所を確かめる（K-1487）"
+ }
+}
