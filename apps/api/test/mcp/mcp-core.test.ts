@@ -202,6 +202,8 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     expect(r["isError"]).toBe(false);
     expect(r["structuredContent"]).toEqual({ data: [{ id: "n1", title: "知らせ" }], next_cursor: null });
     expect(JSON.parse((r["content"] as Json[])[0]!["text"] as string)).toEqual(r["structuredContent"]);
+    // 道具の答えは全部 Kaname の画面の元を持つ（末尾の / なし・カードの「Kaname で開く」が使う・P32）
+    expect(r["_meta"]).toMatchObject({ "kaname/web": WEB });
     expect(w.seen).toHaveLength(1);
     expect(w.seen[0]!.op).toBe("listNotifications");
     expect(w.seen[0]!.ctx).toMatchObject({ tenantId: boss.tenantId, userId: boss.id, role: "member" });
@@ -258,6 +260,7 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     expect(textOf({ result: r })).toBe("いまのプランでは使えません（自分）");
     // カードは code で見分ける（P15）
     expect(r["structuredContent"]).toEqual({ status: 403, code: "MCP_PLAN_CLOSED", group: "self" });
+    expect(r["_meta"]).toMatchObject({ "kaname/web": WEB }); // 断りの答えにも（P32）
     expect(w.plan.calls).toEqual([[boss.tenantId, "self"]]);
     expect(w.seen).toEqual([]);
     // 閉じたまとまりの道具も一覧には出す（使えない訳を道具を呼んだ時に返す）
@@ -385,7 +388,8 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     try {
       const r = resultOf(await w.call("update_my_call_name", { call_name: "ひみつの呼び名" }));
       expect(r["isError"]).toBe(false);
-      expect(r["_meta"]).toEqual({ "kaname/audit": "failed" });
+      // _meta は toMatchObject（Kaname の画面の元 kaname/web も一緒に持つ・P32）
+      expect(r["_meta"]).toMatchObject({ "kaname/audit": "failed", "kaname/web": WEB });
       expect(w.seen.map((s) => s.op)).toEqual(["updateMe"]);
       expect(audit).toHaveBeenCalledTimes(1);
       const logged = JSON.stringify(spy.mock.calls);
@@ -492,7 +496,10 @@ describe("K-1516 道具の型と集め", () => {
     expect(list.map((r) => r["uri"])).toEqual(["list", "ticket", "confirm", "run", "log"].map((n) => `ui://kaname/card/${n}`));
     for (const r of list) expect(r["mimeType"]).toBe("text/html;profile=mcp-app");
     const read = resultOf(await w.rpc("resources/read", { uri: "ui://kaname/card/list" }));
-    expect(read["contents"]).toEqual([{ uri: "ui://kaname/card/list", mimeType: "text/html;profile=mcp-app", text: "<!doctype html><p>一覧のカード</p>" }]);
+    // カードの資源は Claude が枠を描く印 _meta.ui.prefersBorder を持つ（P32）
+    expect(read["contents"]).toMatchObject([
+      { uri: "ui://kaname/card/list", mimeType: "text/html;profile=mcp-app", text: "<!doctype html><p>一覧のカード</p>", _meta: { ui: { prefersBorder: true } } },
+    ]);
     expect((await w.rpc("resources/read", { uri: "ui://kaname/card/run" }))["error"]).toMatchObject({ code: -32002 });
     expect((await w.rpc("resources/read", { uri: "https://evil.example/x" }))["error"]).toMatchObject({ code: -32002 });
   });
@@ -610,6 +617,13 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
     const badMany = resultOf(await w.call("echo_ticket_id", { ticket_id: id, ticket_ids: [id, "x-1"] }));
     expect(badMany["structuredContent"]).toEqual({ status: 422, code: "VALIDATION_ERROR" });
     expect(textOf({ result: badMany })).toContain("ticket_ids");
+    // 印が items.description にだけ在る並び（並びの description に「uuid」が無い）も要素ごとに外して小文字・形違いは 422（P13 の足し）
+    const items = resultOf(await w.call("echo_ticket_id", { ticket_id: id, stage_ids: [`\n${id.toUpperCase()} `, id] }));
+    expect(items["structuredContent"]).toEqual({ ticket_id: id, stage_ids: [id, id] });
+    const badItems = resultOf(await w.call("echo_ticket_id", { ticket_id: id, stage_ids: ["not-a-uuid"] }));
+    expect(badItems["isError"]).toBe(true);
+    expect(badItems["structuredContent"]).toEqual({ status: 422, code: "VALIDATION_ERROR" });
+    expect(textOf({ result: badItems })).toContain("stage_ids");
     // 印の無い字の欄は整えない（中の口の入口に任せる）
     const note = resultOf(await w.call("echo_ticket_id", { ticket_id: id, note: "  メモ " }));
     expect((note["structuredContent"] as Json)["note"]).toBe("  メモ ");

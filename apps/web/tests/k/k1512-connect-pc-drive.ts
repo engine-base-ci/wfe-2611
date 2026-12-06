@@ -1,5 +1,5 @@
 // K-1512 の画面の試験：モックとの突き合わせ（K1512-UI-001）の比べる役（pairs）と、状態ごとの動かし方（DRIVE）。
-//   k1512-connect-pc-v105.spec.ts が matchMock に渡す。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
+//   k1512-connect-pc-v105-look.spec.ts が matchMock に渡す。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import {
