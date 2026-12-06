@@ -22,6 +22,8 @@ import {
   OPEN_CREATE,
   SUB_CREATE,
   ROLE_WHY,
+  VIEWER_REASON,
+  PLAN_WHY_CREATE,
   ok,
   bad,
   planText,
@@ -81,7 +83,7 @@ describe("K-1521 確かめのカード：入口と読み込み中", () => {
       facts: [],
       acts: [
         { ...OPEN, off: true, ...OPEN_CREATE },
-        { key: "press", label: "作る", variant: "primary", off: true, loading: false },
+        { key: "press", label: "作る", variant: "primary", off: true },
       ],
       skel: true,
     });
@@ -98,7 +100,7 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
       facts: DRAFT_FACTS,
       acts: [
         { ...OPEN, ...OPEN_CREATE },
-        { key: "press", label: "作る", variant: "primary", off: false, loading: false },
+        { key: "press", label: "作る", variant: "primary", off: false },
       ],
     });
   });
@@ -129,7 +131,7 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
     expect(v.state).toBe("draft");
   });
 
-  it("K1521-CARD-007 前の下書きが別の相手（別のチケット）なら印を付けない", () => {
+  it("K1521-CARD-007 前の下書きが別の相手（別のチケット）・前の作るの下書きが別の題名なら印を付けない", () => {
     const v = view({
       tool: "update_ticket",
       reply: updateDraft(),
@@ -139,6 +141,12 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
       },
     });
     expect(v.facts.some((f) => f.mark)).toBe(false);
+    // 作るは相手が無いので、前の下書きの題名が違えば別の下書き（別の会話・何日も前の作る）＝印を付けない
+    const other = view({
+      reply: createDraft(createInput({ due_on: "2026-12-10" })),
+      memory: { last: { target: null, input: createInput({ title: "別の請求書を送る" }) }, done: null },
+    });
+    expect(other.facts.some((f) => f.mark)).toBe(false);
   });
 
   it("K1521-CARD-008 題名が空白だけ・期限が過ぎた日（cf-invalid）：欄に「空です」「過ぎた日です」・「作る」は押せない＋理由", () => {
@@ -149,7 +157,7 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
       { label: "期限", value: "12/1（火）", mark: { tone: "bad", text: "過ぎた日です" } },
       { label: "グループ", value: "経理" },
     ]);
-    expect(act(v, "press")).toEqual({ key: "press", label: "作る", variant: "primary", off: true, loading: false });
+    expect(act(v, "press")).toEqual({ key: "press", label: "作る", variant: "primary", off: true });
     expect(v.why).toBe("まだ作れません。題名と期限を会話で Claude に伝えるか、Kaname で開いて直してください");
     expect(v.state).toBe("draft");
   });
@@ -196,18 +204,19 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
     expect(pressCall("create_ticket", ok({ data: { id: NEW_ID } }))).toBeNull();
   });
 
-  it("K1521-CARD-013 押して答えを待つ間（cf-sending）：主は「作っています…」で処理中・「Kaname で開く」も押せない・注「閉じても作るのは 1 回だけです」", () => {
+  it("K1521-CARD-013 押して答えを待つ間（cf-sending）：主はカードが処理中（busy）・「作っています…」は押せない・「Kaname で開く」も押せない・注「閉じても作るのは 1 回だけです」", () => {
     const v = view({ reply: createDraft(), phase: { at: "sending" } });
     expect(v.state).toBe("sending");
+    expect(v.busy).toBe(true);
     expect(v.facts).toEqual(DRAFT_FACTS);
     expect(v.acts).toEqual([
       { ...OPEN, off: true, ...OPEN_CREATE },
-      { key: "press", label: "作っています…", variant: "primary", off: true, loading: true },
+      { key: "press", label: "作っています…", variant: "primary", off: true },
     ]);
     expect(v.note).toBe("閉じても作るのは 1 回だけです");
   });
 
-  it("K1521-CARD-014 作った後（cf-created）：番号と題名・札「作りました」・値 3 つ・記録の字・開く先は作ったチケット・押す操作は無い", () => {
+  it("K1521-CARD-014 作った後（cf-created）：番号と題名・札「作りました」・値 3 つ・鈴の 1 文と記録の字（下絵の字）・開く先は作ったチケット・押す操作は無い", () => {
     const pressed = ok({ data: { id: NEW_ID, number: "EG-129", title: T128.title } });
     expect(view({ reply: createDraft(), phase: { at: "pressed", reply: pressed } })).toEqual({
       ...EMPTY,
@@ -217,16 +226,21 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
       badge: { tone: "success", text: "作りました" },
       facts: DRAFT_FACTS.slice(1),
       acts: [{ ...OPEN, path: `/tickets/${NEW_ID}` }],
-      sent: "記録：あなた（Claude から）が作った・12/06 10:42",
+      sent: "佐藤さんに鈴で知らせました。記録：あなた（Claude から）が作った・12/06 10:42",
     });
+    // 担当者の名前が labels に無い（担当者なしも同じ）なら鈴の 1 文を付けない
+    const noName = view({ reply: createDraft(createInput(), { labels: {} }), phase: { at: "pressed", reply: pressed } });
+    expect(noName.sent).toBe("記録：あなた（Claude から）が作った・12/06 10:42");
   });
 
-  it("K1521-CARD-015 開き直した時に押した答えの控え（memory.done）があれば作った後の形（もう一度作れない）", () => {
+  it("K1521-CARD-015 開き直した時に押した答えの控え（memory.done）があれば作った後の形（もう一度作れない）・記録の時刻は押した時", () => {
     const pressed = ok({ data: { id: NEW_ID, number: "EG-129", title: T128.title } });
-    const v = view({ reply: createDraft(), memory: { last: null, done: pressed } });
+    // 押したのは 12/06 09:15（日本）＝ 00:15 UTC。開き直した今（10:42）ではなく押した時の時刻を出す
+    const v = view({ reply: createDraft(), memory: { last: null, done: { reply: pressed, at: "2026-12-06T00:15:00Z" } } });
     expect(v.state).toBe("done");
     expect(v.badge).toEqual({ tone: "success", text: "作りました" });
     expect(act(v, "press")).toBeUndefined();
+    expect(v.sent).toBe("佐藤さんに鈴で知らせました。記録：あなた（Claude から）が作った・12/06 09:15");
   });
 
   it("K1521-CARD-016 押したが届かない（cf-send-error）：知らせ「作れませんでした」・値はそのまま・「もう一度送る」", () => {
@@ -239,7 +253,7 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
     });
     expect(v.acts).toEqual([
       { ...OPEN, ...OPEN_CREATE },
-      { key: "retry", label: "もう一度送る", variant: "primary", off: false, loading: false },
+      { key: "retry", label: "もう一度送る", variant: "primary", off: false },
     ]);
   });
 
@@ -264,7 +278,7 @@ describe("K-1521 断り・ログイン・プラン（どの道具でも同じ）
     sub: "もう一度ログインすると、この下書きの続きから使えます。下書きはまだ Kaname に書いていません",
     facts: [],
     acts: [
-      { key: "login", label: "Kaname にログインする", variant: "primary", off: false, loading: false, path: "/login" },
+      { key: "login", label: "Kaname にログインする", variant: "primary", off: false, path: "/login" },
     ],
   };
   const t401 = bad(401, null, "Kaname へのつなぎが切れました。Claude の設定から Kaname をつなぎ直してください");
@@ -288,11 +302,9 @@ describe("K-1521 断り・ログイン・プラン（どの道具でも同じ）
       ]);
       expect(v.acts).toEqual([
         { ...OPEN, ...OPEN_CREATE },
-        { key: "press", label: "作る", variant: "primary", off: true, loading: false },
+        { key: "press", label: "作る", variant: "primary", off: true },
       ]);
-      expect(v.why).toBe(
-        "今のプランでは、Claude から「作る」の操作はできません。プランは管理者が Kaname で変えられます",
-      );
+      expect(v.why).toBe(PLAN_WHY_CREATE);
     }
   });
 
@@ -301,22 +313,19 @@ describe("K-1521 断り・ログイン・プラン（どの道具でも同じ）
     expect(v.state).toBe("off-plan");
     expect(v.facts).toEqual(DRAFT_FACTS);
     expect(act(v, "press")?.off).toBe(true);
-    expect(v.why).toBe("今のプランでは、Claude から「作る」の操作はできません。プランは管理者が Kaname で変えられます");
+    expect(v.why).toBe(PLAN_WHY_CREATE);
   });
 
-  it("K1521-CARD-022 押した答えが 403（cf-off-role・閲覧のみ）：値はそのまま・押せない＋役割の理由", () => {
-    const v = view({
-      reply: createDraft(),
-      phase: { at: "pressed", reply: bad(403, "FORBIDDEN", "この操作をする権限がありません") },
-    });
-    expect(v.state).toBe("refused");
+  it("K1521-CARD-022 作るの下書きが can_apply 偽（cf-off-role・閲覧のみ）：押す前に値はそのまま・「作る」は押せない＋理由は reason のまま", () => {
+    const v = view({ reply: createDraft(createInput(), { can_apply: false, reason: VIEWER_REASON }) });
+    expect(v.state).toBe("draft");
     expect(v.facts).toEqual(DRAFT_FACTS);
-    expect(act(v, "press")?.off).toBe(true);
-    expect(v.why).toBe(`この操作をする権限がありません。${ROLE_WHY}`);
+    expect(act(v, "press")).toEqual({ key: "press", label: "作る", variant: "primary", off: true });
+    expect(v.why).toBe(VIEWER_REASON);
     expect(v.callout).toBeNull();
   });
 
-  it("K1521-CARD-023 下書きの呼びが 403（渡せる種類が無い E-HND-002）：入力から読める値・押せない＋道具の字と役割の理由", () => {
+  it("K1521-CARD-023 下書きの呼びが 403（渡せる種類が無い E-HND-002・役割の話でない）：入力から読める値・押せない＋理由は道具の字だけ", () => {
     const v = view({
       tool: "create_ticket_handover",
       args: handInput(),
@@ -326,28 +335,30 @@ describe("K-1521 断り・ログイン・プラン（どの道具でも同じ）
     expect(v.title).toBe("チケットを渡す");
     expect(v.facts).toEqual([
       { label: "一言", value: REASON },
-      { label: "返事の期限", value: "12/15（火）" },
+      { label: "期限", value: "12/15（火）" },
     ]);
-    expect(act(v, "press")).toEqual({ key: "press", label: "渡す", variant: "primary", off: true, loading: false });
-    expect(v.why).toBe(`このチケットでは、この操作はできません。${ROLE_WHY}`);
+    expect(act(v, "press")).toEqual({ key: "press", label: "渡す", variant: "primary", off: true });
+    expect(v.why).toBe("このチケットでは、この操作はできません");
   });
 
-  it("K1521-CARD-024 開けない（cf-notfound・404）：チケットの道具は「チケットを開けません」と探す・依頼の道具は「依頼を開けません」・押した答えの 404 も同じ", () => {
+  it("K1521-CARD-024 開けない（cf-notfound・404）：チケットの道具は「チケットを開けません」と探す・依頼の道具は「依頼を開けません」・押した答えの 404 も同じ・字は下絵（本文を使わない）", () => {
     const nf = bad(404, "NOT_FOUND", "見つかりません（消されたか、見る権限がありません）");
     expect(view({ tool: "create_ticket_handover", args: handInput(), reply: nf })).toEqual({
       ...EMPTY,
       state: "notfound",
       title: "チケットを開けません",
-      sub: "見つかりません（消されたか、見る権限がありません）。番号を確かめて、会話でもう一度頼んでください",
+      sub: "そのチケットは見つからないか、見る権限がありません。番号を確かめて、会話でもう一度頼んでください",
       facts: [],
       acts: [{ ...OPEN, label: "Kaname でチケットを探す", path: "/tickets" }],
     });
     const r = view({ tool: "accept_client_request", args: { id: "r1" }, reply: nf });
     expect(r.title).toBe("依頼を開けません");
+    expect(r.sub).toBe("その依頼は見つからないか、見る権限がありません。番号を確かめて、会話でもう一度頼んでください");
     expect(r.acts).toEqual([{ ...OPEN, label: "Kaname で依頼を探す", path: "/requests" }]);
-    expect(view({ tool: "update_ticket", reply: updateDraft(), phase: { at: "pressed", reply: nf } }).state).toBe(
-      "notfound",
-    );
+    // 下書きに番号が在れば下絵 cf-notfound の字（「EG-140 は見つからないか、…」）
+    const pressed = view({ tool: "update_ticket", reply: updateDraft(), phase: { at: "pressed", reply: nf } });
+    expect(pressed.state).toBe("notfound");
+    expect(pressed.sub).toBe("EG-128 は見つからないか、見る権限がありません。番号を確かめて、会話でもう一度頼んでください");
   });
 
   it("K1521-CARD-025 下書きが読めない（503・500）：「下書きを読めませんでした」・本文は道具の字・「もう一度読む」は同じ道具を同じ引数で", () => {
@@ -358,7 +369,7 @@ describe("K-1521 断り・ログイン・プラン（どの道具でも同じ）
       title: "下書きを読めませんでした",
       sub: text,
       facts: [],
-      acts: [{ key: "reread", label: "もう一度読む", variant: "primary", off: false, loading: false }],
+      acts: [{ key: "reread", label: "もう一度読む", variant: "primary", off: false }],
     });
     expect(view({ tool: "update_ticket", args: updateInput, reply: bad(500, null, "x") }).state).toBe("read-error");
     expect(rereadCall("update_ticket", updateInput)).toEqual({ name: "update_ticket", arguments: updateInput });
@@ -412,5 +423,68 @@ describe("K-1521 直に作った・控えの鍵", () => {
     expect(a).toBe(memoryKey("create_ticket_handover", handInput(), handDraft()));
     expect(a).not.toBe(memoryKey("create_ticket_handover", handInput(), handDraft(handInput({ reason: "別の理由" }))));
     expect(a.startsWith("kaname.confirm.done.create_ticket_handover.")).toBe(true);
+  });
+});
+
+describe("K-1521 器の名前・役割の断り・取りやめ", () => {
+  it("K1521-CARD-058 器が道具の名前を渡さない（tool null）：作るの下書きは draft.tool で決まり、名前の分からない答えは開くだけ", () => {
+    // 作るの下書き：draft.tool で決まる
+    expect(view({ tool: null, reply: createDraft() }).state).toBe("draft");
+    // 招く（draft に tool が無い）・戻すの答え・下書きの呼びの断り（draft が無い）は unknown
+    const unknown = {
+      ...EMPTY,
+      state: "unknown",
+      title: "この下書きは表示できません",
+      sub: "Kaname で開いて確かめてください",
+      facts: [],
+      acts: [{ ...OPEN, path: "/" }],
+    };
+    const inviteDraft = ok({ sent: false, draft: { emails: ["a@example.com"], role_key: "member", request_id: "r-1" } });
+    expect(view({ tool: null, reply: inviteDraft })).toEqual(unknown);
+    expect(view({ tool: null, args: { ticket_id: T128.id }, reply: ok({ data: { version: 5 } }) })).toEqual(unknown);
+    expect(view({ tool: null, args: createInput(), reply: planText("作る") })).toEqual(unknown);
+    // 答えがまだ：題は共通の字・開くを off で 1 つ
+    expect(view({ tool: null, args: createInput() })).toEqual({
+      ...EMPTY,
+      state: "loading",
+      title: "下書きを読み込んでいます",
+      sub: null,
+      facts: [],
+      acts: [{ ...OPEN, off: true, path: "/" }],
+      skel: true,
+    });
+  });
+
+  it("K1521-CARD-059 押した答えが 403 FORBIDDEN（役割が足りない）：値はそのまま・押せない＋道具の字と役割の理由", () => {
+    const v = view({
+      reply: createDraft(),
+      phase: { at: "pressed", reply: bad(403, "FORBIDDEN", "この操作をする権限がありません") },
+    });
+    expect(v.state).toBe("refused");
+    expect(v.facts).toEqual(DRAFT_FACTS);
+    expect(act(v, "press")?.off).toBe(true);
+    expect(v.why).toBe(`この操作をする権限がありません。${ROLE_WHY}`);
+  });
+
+  it("K1521-CARD-060 読み込みの取りやめ（cancelled）は「もう一度読む」と開く・つなぎの失敗（failed）は操作なし・どちらも棒を出さない", () => {
+    expect(view({ tool: "update_ticket", args: updateInput, stopped: "cancelled" })).toEqual({
+      ...EMPTY,
+      state: "cancelled",
+      title: "読み込みを取りやめました",
+      sub: "もう一度読むと、下書きを表示します。",
+      facts: [],
+      acts: [
+        { key: "reread", label: "もう一度読む", variant: "outlined", off: false },
+        { ...OPEN, path: `/tickets/${T128.id}` },
+      ],
+    });
+    expect(view({ tool: "update_ticket", args: updateInput, stopped: "failed" })).toEqual({
+      ...EMPTY,
+      state: "failed",
+      title: "カードを表示できませんでした",
+      sub: "Claude の会話の中で開き直してください。",
+      facts: [],
+      acts: [],
+    });
   });
 });

@@ -42,7 +42,7 @@ describe("K-1521 更新の確かめ（update_ticket）", () => {
       ],
       acts: [
         { ...OPEN, path: `/tickets/${T128.id}` },
-        { key: "press", label: "直す", variant: "primary", off: false, loading: false },
+        { key: "press", label: "直す", variant: "primary", off: false },
       ],
     });
   });
@@ -115,7 +115,7 @@ describe("K-1521 更新の確かめ（update_ticket）", () => {
     expect(v.callout).toEqual({ title: "直せませんでした", body: `${text}。Kaname には何も書いていません` });
     expect(v.acts).toEqual([
       { ...OPEN, path: `/tickets/${T128.id}` },
-      { key: "redraft", label: "出し直してもらう", variant: "primary", off: false, loading: false },
+      { key: "redraft", label: "出し直してもらう", variant: "primary", off: false },
     ]);
     expect(v.note).toBe("今の値で案を作り直すよう会話に送ります");
     expect(v.facts).toHaveLength(2);
@@ -193,7 +193,7 @@ describe("K-1521 本文・完了・消す・戻す", () => {
     const v = view({ tool: "update_ticket_body", reply: body() });
     expect(v.title).toBe(`本文を書く：${T128.title}`);
     expect(v.facts).toEqual([{ label: "本文", value: "版 3 に重ねて書きます" }]);
-    expect(act(v, "press")).toEqual({ key: "press", label: "書く", variant: "primary", off: false, loading: false });
+    expect(act(v, "press")).toEqual({ key: "press", label: "書く", variant: "primary", off: false });
     const done = view({
       tool: "update_ticket_body",
       reply: body(),
@@ -231,7 +231,7 @@ describe("K-1521 本文・完了・消す・戻す", () => {
       { label: "子の扱い", value: "子と孫も消す" },
       { label: "戻せる期限", value: "1/5（火）" },
     ]);
-    expect(act(v, "press")).toEqual({ key: "press", label: "消す", variant: "danger", off: false, loading: false });
+    expect(act(v, "press")).toEqual({ key: "press", label: "消す", variant: "danger", off: false });
     const two = (c: string) =>
       view({ tool: "delete_ticket", reply: del({ children: 2, descendants: 2, restorable_until: UNTIL }, c) }).facts[1];
     expect(two("move")).toEqual({ label: "子の扱い", value: "上のチケットへ移す" });
@@ -278,7 +278,7 @@ describe("K-1521 本文・完了・消す・戻す", () => {
 });
 
 describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_handover・update_ticket_guest_shares）", () => {
-  it("K1521-CARD-042 渡す下書き（cf-handoff）：題「渡す：題名」・値は相手（グループ）・一言・返事の期限・「渡す」", () => {
+  it("K1521-CARD-042 渡す下書き（cf-handoff）：題「渡す：題名」・値は相手（グループ）・一言・期限（返事の期限・欄名は下絵の字）・「渡す」", () => {
     expect(view({ tool: "create_ticket_handover", reply: handDraft() })).toEqual({
       ...EMPTY,
       state: "draft",
@@ -287,11 +287,11 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
       facts: [
         { label: "相手", value: "佐藤（経理）" },
         { label: "一言", value: REASON },
-        { label: "返事の期限", value: "12/15（火）" },
+        { label: "期限", value: "12/15（火）" },
       ],
       acts: [
         { ...OPEN, path: `/tickets/${T121.id}` },
-        { key: "press", label: "渡す", variant: "primary", off: false, loading: false },
+        { key: "press", label: "渡す", variant: "primary", off: false },
       ],
     });
   });
@@ -299,7 +299,7 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
   it("K1521-CARD-043 返事の期限が無い入力は下見の既定・グループへ渡すは「経理（グループ）」", () => {
     const noDue = { ticket_id: T121.id, kind: "pass", to_member_id: SATO, reason: REASON };
     expect(view({ tool: "create_ticket_handover", reply: handDraft(noDue) }).facts[2]).toEqual({
-      label: "返事の期限",
+      label: "期限",
       value: "12/9（水）",
     });
     const toGroup = {
@@ -315,7 +315,7 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
     });
   });
 
-  it("K1521-CARD-044 相手が受け取れない（cf-off-target）：候補にいない・止まっている・招待中・自分は押せない＋理由", () => {
+  it("K1521-CARD-044 相手が受け取れない（cf-off-target）：候補にいない（名前が分かれば外れたメンバー）・止まっている・招待中・自分は押せない＋理由", () => {
     const with_ = (cands: unknown[]) =>
       view({
         tool: "create_ticket_handover",
@@ -325,6 +325,22 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
     expect(gone.facts[0]).toEqual({ label: "相手", value: "—" });
     expect(act(gone, "press")?.off).toBe(true);
     expect(gone.why).toBe("選んだ相手には渡せません（渡せる人の中にいません）。会話で別の相手を伝えてください");
+    // 候補にいない相手の名前が labels に在れば、下絵 cf-off-target の字（外れたメンバー）
+    const left = view({
+      tool: "create_ticket_handover",
+      reply: ok({
+        draft: {
+          tool: "create_ticket_handover",
+          input: handInput({ to_member_id: TANAKA }),
+          preview: preview(),
+          ticket: T121,
+          labels: { [TANAKA]: "田中" },
+        },
+      }),
+    });
+    expect(left.facts[0]).toEqual({ label: "相手", value: "田中（外れたメンバー）" });
+    expect(act(left, "press")?.off).toBe(true);
+    expect(left.why).toBe("田中さんはこのワークスペースから外れたため、渡せません。会話で別の相手を伝えてください");
     const c = (state: string, extra: Record<string, unknown> = {}) => [
       { id: TANAKA, name: "田中", group: { id: EIGYO, name: "営業" }, state, ...extra },
     ];
@@ -350,7 +366,7 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
     expect(w({ blocked: "closed", candidates: [] })).toBe("完了した・消したチケットは渡せません");
   });
 
-  it("K1521-CARD-046 渡した後（cf-handed）：札「返事待ち」・値は相手と返事の期限・送った後の字", () => {
+  it("K1521-CARD-046 渡した後（cf-handed）：札「返事待ち」・値は相手と期限・送った後の字", () => {
     const pressed = ok({
       data: {
         id: "h1",
@@ -370,7 +386,7 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
       badge: { tone: "warning", text: "返事待ち" },
       facts: [
         { label: "相手", value: "佐藤" },
-        { label: "返事の期限", value: "12/15（火）" },
+        { label: "期限", value: "12/15（火）" },
       ],
       acts: [{ ...OPEN, path: `/tickets/${T121.id}` }],
       sent: "佐藤さんに渡しました。受ける・断るの返事は Kaname の鈴で届きます。取り消し・催促は Kaname で",
@@ -414,7 +430,6 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
       label: "受ける",
       variant: "primary",
       off: false,
-      loading: false,
     });
     const dec = view({
       tool: "answer_ticket_handover",
@@ -422,7 +437,7 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
     });
     expect(dec.title).toBe(`渡しを断る：${T121.title}`);
     expect(dec.facts[2]).toEqual({ label: "断る理由", value: "手が空いていません" });
-    expect(act(dec, "press")).toEqual({ key: "press", label: "断る", variant: "danger", off: false, loading: false });
+    expect(act(dec, "press")).toEqual({ key: "press", label: "断る", variant: "danger", off: false });
     const accDone = view({
       tool: "answer_ticket_handover",
       reply: d({ decision: "accept" }),
@@ -475,7 +490,7 @@ describe("K-1521 渡すの確かめ（create_ticket_handover・answer_ticket_han
       { label: "見せる", value: "セイコー商事" },
       { label: "外す", value: "山田商事" },
     ]);
-    expect(act(v, "press")).toEqual({ key: "press", label: "見せる", variant: "danger", off: false, loading: false });
+    expect(act(v, "press")).toEqual({ key: "press", label: "見せる", variant: "danger", off: false });
     expect(view({ tool: "update_ticket_guest_shares", reply: d([G1], []) }).facts).toEqual([
       { label: "見せる", value: "セイコー商事" },
     ]);
@@ -528,7 +543,7 @@ describe("K-1521 届いた依頼と招く", () => {
       { label: "依頼", value: "見積もりの依頼" },
       { label: "断る理由", value: "今月は受けられません" },
     ]);
-    expect(act(dec, "press")).toEqual({ key: "press", label: "断る", variant: "danger", off: false, loading: false });
+    expect(act(dec, "press")).toEqual({ key: "press", label: "断る", variant: "danger", off: false });
     const rep = view({
       tool: "reply_client_request",
       reply: crDraft("reply_client_request", { body: "来週お送りします" }),
@@ -581,7 +596,7 @@ describe("K-1521 届いた依頼と招く", () => {
     ]);
     expect(v.acts).toEqual([
       { ...OPEN, path: "/members" },
-      { key: "press", label: "送る", variant: "primary", off: false, loading: false },
+      { key: "press", label: "送る", variant: "primary", off: false },
     ]);
     const guest = view({
       tool: "invite_members",

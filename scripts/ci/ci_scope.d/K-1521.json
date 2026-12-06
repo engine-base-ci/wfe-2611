@@ -6,10 +6,12 @@
         "apps/mcp-ui/cards/confirm/confirm-shape.ts",
         "apps/mcp-ui/cards/confirm/confirm-kinds.ts",
         "apps/mcp-ui/cards/confirm/use-confirm-card.ts",
-        "apps/mcp-ui/cards/confirm/main.tsx"
+        "apps/mcp-ui/cards/confirm/main.tsx",
+        "apps/mcp-ui/test/k1521-confirm.fixture.ts"
       ],
       "tests": [
-        "apps/mcp-ui/test/k1521-confirm-shape.test.ts"
+        "apps/mcp-ui/test/k1521-confirm-shape.test.ts",
+        "apps/mcp-ui/test/k1521-confirm-kinds.test.ts"
       ]
     },
     {
@@ -20,7 +22,8 @@
         "apps/mcp-ui/cards/confirm/use-confirm-card.ts",
         "apps/mcp-ui/cards/confirm/main.tsx",
         "apps/mcp-ui/cards/confirm/confirm.css",
-        "apps/mcp-ui/build/cards.generated.ts"
+        "apps/mcp-ui/build/cards.generated.ts",
+        "apps/web/tests/k/k1521-confirm-data.ts"
       ],
       "tests": [
         "apps/web/tests/k/k1521-claude-card-confirm.spec.ts"
