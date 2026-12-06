@@ -188,8 +188,9 @@ export interface Login {
   auth: ReturnType<typeof createAuth>["auth"];
 }
 
-/** 各試験のファイルの頭で 1 回呼ぶ。beforeAll で本番と同じ bootApi を立て、afterAll で閉じる */
-export function setupLogin(prefix: string): Login {
+/** 各試験のファイルの頭で 1 回呼ぶ。beforeAll で本番と同じ bootApi を立て、afterAll で閉じる。
+ *  seams は bootApi の差し込み口の足し（K-1514 の OAuth の試験が関門 C1 の偽の fetch と名前の引きを渡す）。前からの呼び方はそのまま */
+export function setupLogin(prefix: string, seams: Partial<BootOptions> = {}): Login {
   const run = `${prefix}-${Date.now().toString(36)}`; // この回が作るものの印（終わったら消す・G-10）
   let ipSeq = Math.floor(Math.random() * 200);
   const nextIp = () => `198.51.100.${(ipSeq = (ipSeq % 250) + 1)}`;
@@ -205,8 +206,8 @@ export function setupLogin(prefix: string): Login {
     await migrate(ADMIN, DB_PKG);
     await migrateAuth(ADMIN);
     admin = new pg.Pool({ connectionString: ADMIN, max: 3 });
-    const seams: BootOptions = { bucketExists: async () => true, mail: fakeMail };
-    app = await bootApi(config, seams);
+    const boot: BootOptions = { bucketExists: async () => true, mail: fakeMail, ...seams };
+    app = await bootApi(config, boot);
     fixturePool = createPool({ databaseUrl: APP_URL, max: 2 });
     made = keepAuth(
       createAuth({
