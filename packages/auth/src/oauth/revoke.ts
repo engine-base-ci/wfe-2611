@@ -12,6 +12,6 @@ export async function revoke(env: OAuthEnv, f: URLSearchParams): Promise<OAuthRe
     [clientId],
   );
   if (!known.rowCount) return { status: 401, body: { error: "invalid_client" } };
-  await env.authPool.query("select app.oauth_revoke($1, $2)", [sha256hex(tokenValue), clientId]);
+  await env.authPool.query("select kaname_auth.oauth_revoke($1, $2)", [sha256hex(tokenValue), clientId]);
   return { status: 200, body: {} };
 }

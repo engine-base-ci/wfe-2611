@@ -1,5 +1,5 @@
 // K-1514 POST /oauth/token（form の体）：authorization_code（PKCE S256）と refresh_token（更新の鍵は回す）。
-//   中身は DB の関数 1 回（app.oauth_code_redeem・app.oauth_refresh・1 つの取引）。答えは鍵ちょうど 5・Pragma: no-cache
+//   中身は DB の関数 1 回（kaname_auth.oauth_code_redeem・kaname_auth.oauth_refresh・1 つの取引）。答えは鍵ちょうど 5・Pragma: no-cache
 import type { OAuthEnv, OAuthReply } from "./handler.js";
 import { VERIFIER_RE, s256 } from "./pkce.js";
 import { newSecret, sha256hex } from "./secrets.js";
@@ -44,7 +44,7 @@ async function byCode(env: OAuthEnv, f: URLSearchParams): Promise<OAuthReply> {
   if (!(await knownClient(env, clientId))) return fail("invalid_client", 401);
   return issue(async (accessHash, refreshHash) => {
     const r = await env.authPool.query<{ v: { grant_id?: string; error?: string } }>(
-      "select app.oauth_code_redeem($1, $2, $3, $4, $5, $6, $7) as v",
+      "select kaname_auth.oauth_code_redeem($1, $2, $3, $4, $5, $6, $7) as v",
       [sha256hex(code), clientId, redirectUri, s256(verifier), f.get("resource"), accessHash, refreshHash],
     );
     return r.rows[0]!.v;
@@ -60,7 +60,7 @@ async function byRefresh(env: OAuthEnv, f: URLSearchParams): Promise<OAuthReply>
   if (!(await knownClient(env, clientId))) return fail("invalid_client", 401);
   return issue(async (accessHash, refreshHash) => {
     const r = await env.authPool.query<{ v: { grant_id?: string; error?: string } }>(
-      "select app.oauth_refresh($1, $2, $3, $4) as v",
+      "select kaname_auth.oauth_refresh($1, $2, $3, $4) as v",
       [sha256hex(refreshToken), clientId, accessHash, refreshHash],
     );
     return r.rows[0]!.v;
