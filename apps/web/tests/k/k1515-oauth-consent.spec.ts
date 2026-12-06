@@ -13,6 +13,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いた物を使う（.gitleaks.toml が置き場だけを外す・K-328）
 import { K363_STEP_PW, K363_WEB_TOKEN } from "../../test/_fake/secrets";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { ROOT, overflowX } from "./kit";
 import { AUTH_PAIRS, MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 
@@ -481,7 +482,7 @@ test("K1515-UI-011 許す：体ちょうど・答え待ちは 許す が aria-bu
   await openReady(page);
   await allowBtn(page).click();
   await expect(allowBtn(page)).toHaveAttribute("aria-busy", "true");
-  await expect(denyBtn(page)).toBeDisabled();
+  await expectDisabled(denyBtn(page));
   m.holdDecide.release();
   await expect(box(page).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
   await expect(box(page)).toContainText("Claude の画面に戻ります。戻らないときは、下のボタンを押してください");
