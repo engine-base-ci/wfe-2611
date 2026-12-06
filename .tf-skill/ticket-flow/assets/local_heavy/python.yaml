@@ -1,0 +1,10 @@
+# 手元で流さない重い確かめの既定の表（設定 local_heavy_presets で選ぶ・選んだ表は消せない・R-250・answer=fd3f33726956）
+detect: [pyproject.toml, requirements.txt, setup.py, setup.cfg]
+heavy:
+  - '\bpytest\b'
+  - '\bmypy\b'
+  - '\bpyright\b'
+  - '\btox\b'
+  - '\bpip3?\s+install\b'
+  - '\buv\s+(sync|pip\s+install)\b'
+  - '\bpoetry\s+install\b'
