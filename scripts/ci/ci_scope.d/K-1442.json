@@ -1,0 +1,19 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/features/F4/items/items-table.tsx",
+    "apps/web/features/F4/create-ticket/tickets-page.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1442-create-selects.spec.ts",
+    "apps/web/tests/skeleton/m2-bridge-ticket.spec.ts",
+    "apps/web/tests/skeleton/k770-talk-create-check-approve.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1442-create-selects.spec.ts": "作る面のコード features/F4/create-ticket/create-ticket.tsx と features/F4/items/items-table.tsx を読み、前の Select が残っていないことを確かめる（K-1442）"
+ }
+}
