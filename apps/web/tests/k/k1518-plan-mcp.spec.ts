@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
-import { FORBIDDEN, ROOT, entries, overflowX, read, strip } from "./f12-mock-kit";
+import { FORBIDDEN, ROOT, entries, read, strip } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { mockPlans, type PlansMock } from "./ops-plans-mock";
 import {
@@ -31,6 +31,11 @@ import {
 } from "./ops-plan-mcp-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
+
+/** 横の溢れを数で測る（scrollWidth − clientWidth・0 より大きければ横に溢れている） */
+const overflowX = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -288,10 +293,10 @@ test.describe("K-1518 開く・トグル", () => {
     await openConfirm(page);
     const d = dialog(page);
     const reason = d.getByLabel(/^理由\*?$/);
-    await expect(d.getByRole("button", { name: SAVE_LABEL, exact: true })).toBeDisabled();
+    await expectDisabled(d.getByRole("button", { name: SAVE_LABEL, exact: true }));
     await expect(d.getByText("理由を書いてください", { exact: true })).toBeVisible();
     await reason.fill("　 \n");
-    await expect(d.getByRole("button", { name: SAVE_LABEL, exact: true })).toBeDisabled();
+    await expectDisabled(d.getByRole("button", { name: SAVE_LABEL, exact: true }));
     await reason.fill("あ".repeat(501));
     await expect(reason).toHaveValue("あ".repeat(500));
     await reason.fill(REASON);
@@ -484,12 +489,12 @@ test.describe("K-1518 読めない・見るだけ・守り", () => {
     const leave = page.getByRole("dialog").filter({ hasText: "この頁から移りますか" });
     await expect(leave).toBeVisible();
     await leave.getByRole("button", { name: "戻って書き続ける", exact: true }).click();
-    await expect(page).toHaveURL(/\/ops\/skills\/plans\/mcp$/);
+    await expectArrived(page, /\/ops\/skills\/plans\/mcp$/);
     await expect(bar(page)).toContainText("変えたところ 1 つ");
     await page.getByRole("group", { name: "プランの見方", exact: true }).getByRole("button", { name: "いまのプラン", exact: true }).click();
     await expect(leave).toBeVisible();
     await leave.getByRole("button", { name: "戻って書き続ける", exact: true }).click();
-    await expect(page).toHaveURL(/\/ops\/skills\/plans\/mcp$/);
+    await expectArrived(page, /\/ops\/skills\/plans\/mcp$/);
     await page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true }).click();
     await dialog(page).getByLabel(/^理由\*?$/).fill(REASON);
     await btn(page, SAVE_LABEL).click();
