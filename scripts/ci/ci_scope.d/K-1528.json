@@ -3,6 +3,8 @@
   {
    "paths": [
     "apps/api/src/mcp/tools/thread.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts",
     "apps/api/src/hooks/ticket-timeline.ts",
     "apps/api/src/hooks/ticket-message-post.ts",
     "apps/api/src/hooks/ticket-message-edit.ts",
