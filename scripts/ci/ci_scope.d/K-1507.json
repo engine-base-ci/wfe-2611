@@ -1,0 +1,13 @@
+{
+  "reads_ok": {
+    "scripts/ci/k1507_split_spec_test.py": "apps/web/tests/k の k395-progress・k478-filter の 6 本を字で読み、行の数・試験の塊の指紋・押せない待ちの形を見る。apps/web/package.json・playwright.config.ts・ci_scope.json を読み、eslint・prettier を流す。使い捨ての置き場を作る。G65 が毎回流す・K-1507"
+  },
+  "data_links": [
+    {"paths": ["apps/web/app/(dev)/dev/mock/f6/decisions-data.ts", "apps/web/app/(dev)/dev/mock/f6/thread-data.tsx"], "tests": ["apps/web/tests/k/k395-progress-more.spec.ts"]},
+    {"paths": ["apps/web/tests/k/k395-progress-more.spec.ts", "apps/web/tests/k/k395-progress-kit.ts"], "tests": ["apps/web/tests/k/k1484-old-anchors.spec.ts"]},
+    {"paths": ["apps/web/tests/k/k395-progress-kit.ts"], "tests": ["apps/web/tests/k/k395-progress.spec.ts", "apps/web/tests/k/k395-progress-more.spec.ts"]},
+    {"paths": ["apps/web/features/F7/saved/", "apps/web/features/F7/overview/", "apps/web/features/F7/due/", "apps/web/features/F4/ticket-list/"], "tests": ["apps/web/tests/k/k478-filter-more.spec.ts"]},
+    {"paths": ["apps/web/features/F4/ticket-list/filter-bar.tsx", "apps/web/features/F4/ticket-list/filter-bar.css", "apps/web/features/F4/ticket-list/band-params.ts", "apps/web/features/F4/ticket-list/filter-band.tsx", "apps/web/features/F4/ticket-list/list-filter.tsx", "apps/web/features/F4/ticket-list/list-page.tsx", "apps/web/features/F7/saved/filter-params.ts"], "tests": ["apps/web/tests/k/k478-filter-more.spec.ts"]},
+    {"paths": ["apps/web/tests/k/k478-filter-kit.ts"], "tests": ["apps/web/tests/k/k478-filter.spec.ts", "apps/web/tests/k/k478-filter-more.spec.ts"]}
+  ]
+}
