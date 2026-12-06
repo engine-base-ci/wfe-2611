@@ -500,7 +500,16 @@ describe("K-1517 判定の 1 か所", () => {
 
   it("K1517-GATE-005 知らないまとまり：mcpPlanGate は DB を呼ぶ前に投げる・DB の関数は 22023（大文字も同じ）・回数は足さない", async () => {
     const w = await ws("判定 知らない");
-    await expect(gate(w.admin, "deploy" as McpGroup)).rejects.toThrow();
+    // DB を呼ばずに投げる：偽の接続で、問い合わせが 1 つも来ないことを見る（本物の接続だと DB の 22023 でも rejects になり言い当てない）
+    const calls: string[] = [];
+    const fake = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        return { rows: [] };
+      },
+    };
+    await expect(mcpPlanGate(fake, "deploy" as McpGroup)).rejects.toThrow("知らないまとまり");
+    expect(calls).toEqual([]);
     for (const g of ["deploy", "RUN"])
       await expect(
         withTenant(t.f.pool, ctxOf(w.admin), (cl) => cl.query("select app.mcp_plan_gate($1)", [g])),
@@ -515,7 +524,19 @@ describe("K-1517 判定の 1 か所", () => {
       code: "42501",
     });
     await expect(q(ctxOf(w.admin, "client"))).rejects.toMatchObject({ code: "42501" });
-    await expect(q({ ...ctxOf(w.admin), tenantId: null } as TenantContext)).rejects.toMatchObject({ code: "42501" });
+    // 会社の無い文脈：withTenant は member で tenantId が null だと DB の前で投げる（assertContext）ので、接続を借りて文脈を直に入れ、関数の ⓐ（app.tenant_id() が null → 42501）を DB で見る
+    const c = await t.f.pool.connect();
+    try {
+      await c.query("begin");
+      await c.query(
+        "select set_config('app.tenant_id', '', true), set_config('app.user_id', $1, true), set_config('app.role', 'member', true)",
+        [w.admin.id],
+      );
+      await expect(c.query("select app.mcp_plan_gate('view')")).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
   });
 
   it("K1517-GATE-007 12 のまとまりは 1 つ：TS の MCP_GROUPS と DB の app.mcp_group_keys() が同じ並び・名前は D-191.7 の 12", async () => {
