@@ -1,0 +1,19 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/ticket-list/band-params.ts",
+    "apps/web/features/F4/ticket-list/filter-band.tsx",
+    "apps/web/features/F4/ticket-list/filter-bar.tsx",
+    "apps/web/features/F7/saved/filter-params.ts",
+    "apps/web/features/F7/saved/summary.ts",
+    "apps/web/features/F7/saved/save-view-dialog.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1495-band-milestone.spec.ts",
+    "apps/web/test/k1495-milestone-band.test.ts",
+    "apps/web/test/k1446-band.test.ts"
+   ]
+  }
+ ]
+}
