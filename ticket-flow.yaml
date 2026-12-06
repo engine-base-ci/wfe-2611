@@ -82,6 +82,7 @@ changes_ignore:
   - "11_tickets/tickets.json"
   - "apps/api/src/routes/*"
   - "apps/api/src/hooks/all.generated.ts"
+  - "apps/api/src/mcp/tools/all.generated.ts"
   - "apps/api/test/generated/*"
   - "apps/bridge/src/renderer/tokens.css"
   - "apps/web/lib/built-routes.ts"
