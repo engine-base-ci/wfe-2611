@@ -17,7 +17,7 @@ export const ME_KEY = ["k991", "me"] as const;
 export type Read<T> = { kind: "ok"; data: T } | { kind: "login" } | { kind: "forbidden" } | { kind: "failed" };
 
 type Raw = { ok: true; data: unknown } | CallErr;
-async function read<T>(job: () => Promise<Raw>, ok: (d: unknown) => d is T): Promise<Read<T>> {
+export async function read<T>(job: () => Promise<Raw>, ok: (d: unknown) => d is T): Promise<Read<T>> {
   let r: Raw;
   try {
     r = await job();
