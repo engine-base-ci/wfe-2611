@@ -1,0 +1,37 @@
+/* Main の右の列の箱（K-251・キャンバス Main の aside）。ticket-list.css から分けた（K-1413・ファイルの大きさ）。使う list-side.tsx が読む。値は全部 --k-* */
+/* ---- Main の右の列の箱 ---- */
+.k-list-box {
+  background: var(--k-c-list-box-bg);
+  border: var(--k-c-list-box-border);
+  border-radius: var(--k-c-list-box-radius);
+}
+.k-list-box-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--k-c-list-box-title-pad);
+  border-bottom: var(--k-c-list-box-title-border-bottom);
+  font-size: var(--k-c-list-box-title-text);
+  font-weight: var(--k-c-list-box-title-fw);
+  line-height: var(--k-c-list-box-title-lh);
+}
+.k-list-box-more {
+  margin-left: auto;
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-body);
+  color: var(--k-primary);
+}
+.k-list-box-row {
+  margin: 0;
+  padding: var(--k-c-list-box-row-pad);
+  border-bottom: var(--k-c-list-box-row-border-bottom);
+}
+.k-list-box-row:last-child {
+  border-bottom: 0;
+}
+.k-list-box-row .k-list-dim {
+  font-size: var(--k-text-body-sm);
+}
+.k-list-box-link {
+  font-weight: var(--k-c-list-th-fw);
+}
