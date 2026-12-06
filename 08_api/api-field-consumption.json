@@ -8298,6 +8298,143 @@
    "reason": null
   },
   {
+   "entity": "ops_mcp_plan_caps",
+   "field": "<common>",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "ops_mcp_plan_caps",
+   "field": "closed",
+   "consumed_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "ops_mcp_plan_caps",
+   "field": "version",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "ops_mcp_plan_caps",
+   "field": "updated_by",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "ops_mcp_plan_caps",
+   "field": "updated_at",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "mcp_group_uses",
+   "field": "<common>",
+   "consumed_by_screens": [],
+   "internal": true,
+   "reason": "共通列・参照 ID・秘密の実体は画面に出さない"
+  },
+  {
+   "entity": "mcp_group_uses",
+   "field": "target_tenant_id",
+   "consumed_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "mcp_group_uses",
+   "field": "member_id",
+   "consumed_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "mcp_group_uses",
+   "field": "group_key",
+   "consumed_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "mcp_group_uses",
+   "field": "used_on",
+   "consumed_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
+   "entity": "mcp_group_uses",
+   "field": "uses",
+   "consumed_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
    "entity": "invoices",
    "field": "<common>",
    "consumed_by_screens": [],
