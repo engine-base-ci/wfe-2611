@@ -14,6 +14,7 @@ const READS = [
   "get_knowledge_page",
   "list_knowledge_versions",
   "get_knowledge_page_version",
+  "find_similar_knowledge",
   "get_knowledge_review",
   "get_knowledge_shares",
 ];
@@ -72,13 +73,13 @@ describe("K-1534 ナレッジの道具の形", () => {
     }
   });
 
-  it("K1534-API-003 読むだけ・戻せない：読む 6 個は readOnly true・destructive false（GET の口だけ。似たページを探すは POST の口なので土台の決まりで readOnly false）。ほかの 15 個は readOnly false。destructive true はちょうど 4 個（下書きを捨てる・ページを消す・フォルダを消す・共有を置き換える）", async () => {
+  it("K1534-API-003 読むだけ・戻せない：読む 7 個は readOnly true・destructive false（GET の口 6 つと、書かない POST の似たページを探す＝決めた一覧 mcp-tools.md のとおり・PM の決め P8）。ほかの 14 個は readOnly false。destructive true はちょうど 4 個（下書きを捨てる・ページを消す・フォルダを消す・共有を置き換える）", async () => {
     const tools = await loadTools();
     for (const t of tools) {
       expect(t.readOnly, t.name).toBe(READS.includes(t.name));
       expect(t.destructive, t.name).toBe(DESTRUCTIVE.includes(t.name));
     }
-    expect(tools.filter((t) => t.readOnly).length).toBe(6);
+    expect(tools.filter((t) => t.readOnly).length).toBe(7);
     expect(tools.filter((t) => t.destructive).length).toBe(4);
   });
 
