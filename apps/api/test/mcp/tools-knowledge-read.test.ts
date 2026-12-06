@@ -21,7 +21,7 @@ describe("K-1534 ナレッジの読む道具", () => {
     expect(findNode({ company_nodes: d["company_nodes"] } as Json, co)).not.toBeNull();
     expect(findNode({ my_nodes: d["my_nodes"] } as Json, mine)).not.toBeNull();
     const direct = await h.json(await h.req("GET", "/knowledge/tree", { headers: h.as(w.mem1) }));
-    expect(reply.body).toEqual(direct);
+    expect(res.structuredContent).toEqual(direct);
   });
 
   it("K1534-API-011 get_knowledge_tree の守り：他人の自分の棚・入っていないグループ・別の会社のページは、呼んだ人の木に出ない（口の行の守りのまま）", async () => {
@@ -42,7 +42,7 @@ describe("K-1534 ナレッジの読む道具", () => {
     expect(dataOf({ res, reply })["title"]).toBe("値引きの決まり");
     expect(JSON.stringify(dataOf({ res, reply }))).toContain("1 割まで");
     const direct = await h.json(await h.req("GET", `/knowledge_pages/${p}`, { headers: h.as(w.mem1) }));
-    expect(reply.body).toEqual(direct);
+    expect(res.structuredContent).toEqual(direct);
   });
 
   it("K1534-API-013 get_knowledge_page の守り：入っていないグループのページ・別の会社のページ・無い id は isError で status 404・code NOT_FOUND（在るかを漏らさない）", async () => {
@@ -62,8 +62,7 @@ describe("K-1534 ナレッジの読む道具", () => {
     const p = await h.page({ scope: w.g1, owner: w.mgr1 });
     const { res, calls, reply } = await runTool(h, w.mem1, "list_knowledge_versions", { page_id: p, limit: 1 });
     expect(calls).toEqual([{ op: "listKnowledgeVersions", req: { params: { id: p }, query: { limit: "1" } } }]);
-    expect(res.isError).toBeFalsy();
-    const rows = reply.body["data"] as Json[];
+    const rows = dataOf({ res, reply }) as unknown as Json[];
     expect(rows.map((r) => r["version"])).toEqual([1]);
     const { calls: c2 } = await runTool(h, w.mem1, "list_knowledge_versions", { page_id: p, cursor: "5" });
     expect(c2[0]!.req).toEqual({ params: { id: p }, query: { cursor: "5" } });
