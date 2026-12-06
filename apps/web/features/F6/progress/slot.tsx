@@ -1,25 +1,37 @@
 "use client";
 // 段・保留・予定・実績の差し込み口の先（K-395）。値は詳細の答え（ticket.detail・progress-detail.ts）から作り、押したときの口は use-progress.ts に任せる
 //   （この中に口も lib/api も書かない・K382-SL-001）。見た目は views.tsx の部品に値と押す関数を渡すだけ。
-//   一覧の右に開く詳細（layout が "side"）は今のまま：段の札は children・帯と「理由を見る」は出さない・実績はパネルが無い。
+//   段は属性の「状態」の行の選ぶ欄 KSelect（K-1455・下絵 v104-notion-prop-stage）。頁と右の窓の両方で直せる（帯と知らせも窓に出す）。
+//   一覧の右に開く詳細（layout が "side"）で今のままなのは予定・実績だけ（窓にはパネルが無い）。
 //   知らせ（口の失敗）は notice.ts で分け合い、帯の入れ物の中（F5 の帯の後）に HoldBandSlot が描く（帯ではないので onWant は呼ばず yieldTo にも従わない）
 import { useEffect, useState, type ReactNode } from "react";
-import { NoticeBox } from "@/components/k";
+import { KSelect, NoticeBox, type KOption } from "@/components/k";
 import { bandYieldTo, type BandSlotProps, type SlotTicket } from "@/features/F4/create-ticket/detail-slots";
 import { catalogMessage } from "@/features/F5/approve-complete/message";
 import { useComplete } from "@/features/F5/approve-complete/use-complete";
 import { clearProgressState } from "./notice";
 import { holdErrorsOf, type HoldErrors } from "./hold-fields";
-import { holdByLine, LOCKED_STAGES, progressOf } from "./progress-detail";
+import { holdByLine, LOCKED_STAGES, progressOf, type ProgressView } from "./progress-detail";
 import { TIME_ERROR_ID, toMinutes } from "./to-minutes";
 import { useProgress } from "./use-progress";
-import { ActualTime, ActualTimeEdit, HoldBand, HoldDialog, HoldReason, StageMenu, hm, type StagePick } from "./views";
+import {
+  ActualTime,
+  ActualTimeEdit,
+  HoldBand,
+  HoldDialog,
+  HoldReason,
+  STAGES,
+  StageMenu,
+  hm,
+  type StageView,
+} from "./views";
 
 interface Wrap {
   ticket: SlotTicket;
   children: ReactNode;
 }
 
+/** 会社が足した段（鍵が null）の選び肢の値 */
 const CUSTOM_STAGE = "custom";
 /** getTicket の答えの本文の木（K-560 の body.doc）。前の形の答えは undefined */
 const bodyDocOf = (detail: SlotTicket["detail"]): unknown => {
@@ -29,7 +41,22 @@ const bodyDocOf = (detail: SlotTicket["detail"]): unknown => {
 const targetOf = (number: string | null, title: string | null): string | undefined =>
   [number, title].filter(Boolean).join(" ") || undefined;
 
-/** 頭の行の段の札（children＝今の段の札）。書ける人にはメニュー・仕組みの段は鍵の札・それ以外は字の札のまま */
+const optionOf = (s: StageView, disabled = false): KOption => ({
+  value: s.key,
+  label: s.name,
+  look: { kind: "stage", name: s.name, key: s.key === CUSTOM_STAGE ? null : s.key },
+  disabled,
+});
+
+/** 今の段ごとの選び肢（上から）。完了は作業中で完了にできる人だけ押せる。完了の段は 完了・作業中（開き直す）だけ */
+function stageOptions(v: ProgressView, current: StageView): KOption[] {
+  if (v.stageKey === "done") return [optionOf(STAGES.done), optionOf(STAGES.doing)];
+  const canDone = v.stageKey === "doing" && v.canComplete;
+  const base = [optionOf(STAGES.todo), optionOf(STAGES.doing), optionOf(STAGES.hold), optionOf(STAGES.done, !canDone)];
+  return v.stageKey === null ? [optionOf(current), ...base] : base;
+}
+
+/** 属性の「状態」の行の値（children＝今の段の字の札）。書ける人には選ぶ欄・仕組みの段は鍵の札・それ以外は字の札のまま */
 export function StageSlot({ ticket, children }: Wrap): ReactNode {
   const v = progressOf(ticket.detail);
   const { busy, send } = useProgress(ticket);
@@ -37,26 +64,24 @@ export function StageSlot({ ticket, children }: Wrap): ReactNode {
   const [holdErrors, setHoldErrors] = useState<HoldErrors | undefined>(undefined);
   // 「完了」は F5 の完了の流れ（K-572・確認項目を読んで未チェックの注意の小窓か、そのまま完了）。小窓と知らせは F5 の帯が出す
   const complete = useComplete({ ticketId: ticket.id, doc: bodyDocOf(ticket.detail), onChanged: ticket.reload });
-  if (ticket.layout !== "page" || !v.hasStage) return children;
+  if (!v.hasStage) return children;
 
-  const stage = { key: v.stageKey ?? CUSTOM_STAGE, name: v.stageName };
+  const current: StageView = { key: v.stageKey ?? CUSTOM_STAGE, name: v.stageName };
   const locked = v.stageKey !== null && LOCKED_STAGES.has(v.stageKey);
   const target = targetOf(v.number, v.title);
-  const pick = (to: StagePick) => {
-    if (busy) return;
-    if (to === "hold") {
-      if (v.stageKey === "hold") return;
+  // 選んだ後は今の動きのまま：保留は小窓・完了は F5 の完了の流れ・ほかは段の組を 1 回（今の段と同じなら何もしない）
+  const pick = (to: string | null) => {
+    if (busy || to === null || to === current.key) return;
+    if (to === STAGES.hold.key) {
       setHoldErrors(undefined);
       setHolding(true);
       return;
     }
-    if (to === "complete") {
+    if (to === STAGES.done.key) {
       if (v.stageKey === "doing" && v.canComplete) void complete.start();
       return;
     }
-    const next = to === "reopen" ? "doing" : to;
-    if (next === v.stageKey) return;
-    void send({ stage_key: next });
+    if (to === STAGES.todo.key || to === STAGES.doing.key) void send({ stage_key: to });
   };
   const submitHold = async (reason: string, resume: string) => {
     setHoldErrors(undefined);
@@ -69,9 +94,18 @@ export function StageSlot({ ticket, children }: Wrap): ReactNode {
   return (
     <>
       {locked ? (
-        <StageMenu stage={stage} canChange locked />
+        <StageMenu stage={current} canChange locked />
       ) : v.canProgress ? (
-        <StageMenu stage={stage} canChange onPick={pick} busy={busy} canComplete={v.canComplete} />
+        <KSelect
+          label="状態"
+          labelHidden
+          name="prop-stage"
+          size="row"
+          options={stageOptions(v, current)}
+          value={current.key}
+          disabled={busy}
+          onChange={pick}
+        />
       ) : (
         children
       )}
@@ -96,8 +130,7 @@ export function StageSlot({ ticket, children }: Wrap): ReactNode {
 export function HoldBandSlot({ ticket, yieldTo, onWant }: BandSlotProps): ReactNode {
   const v = progressOf(ticket.detail);
   const { busy, notice, send } = useProgress(ticket);
-  const page = ticket.layout === "page";
-  const want = page && v.stageKey === "hold" && v.hold !== null;
+  const want = v.stageKey === "hold" && v.hold !== null;
   useEffect(() => {
     onWant(want);
   }, [want, onWant]);
@@ -105,7 +138,7 @@ export function HoldBandSlot({ ticket, yieldTo, onWant }: BandSlotProps): ReactN
   useEffect(() => () => clearProgressState(id), [id]);
   return (
     <>
-      {page && notice ? <NoticeBox>{notice}</NoticeBox> : null}
+      {notice ? <NoticeBox>{notice}</NoticeBox> : null}
       {want && v.hold && yieldTo === null ? (
         <HoldBand
           reason={v.hold.reason}

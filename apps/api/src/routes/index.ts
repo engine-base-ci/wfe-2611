@@ -43,6 +43,8 @@ import { register as ticket_imports } from "./ticket_imports.js";
 import { register as ticket_kinds } from "./ticket_kinds.js";
 import { register as ticket_links } from "./ticket_links.js";
 import { register as ticket_messages } from "./ticket_messages.js";
+import { register as ticket_milestones } from "./ticket_milestones.js";
+import { register as ticket_priorities } from "./ticket_priorities.js";
 import { register as ticket_stages } from "./ticket_stages.js";
 import { register as tickets } from "./tickets.js";
 import { register as workspace } from "./workspace.js";
@@ -89,6 +91,8 @@ export function registerAll(app: Hono<Vars>, deps: ContractDeps): void {
   ticket_kinds(app, deps);
   ticket_links(app, deps);
   ticket_messages(app, deps);
+  ticket_milestones(app, deps);
+  ticket_priorities(app, deps);
   ticket_stages(app, deps);
   tickets(app, deps);
   workspace(app, deps);

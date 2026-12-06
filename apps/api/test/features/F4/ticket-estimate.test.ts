@@ -335,7 +335,7 @@ describe("K-583 予定時間の組（updateTicket・本物の DB）", () => {
     bare(j);
     expect((await row(u.id)).estimate_minutes, "予定時間も書かない").toBeNull();
     expect((await lines(u.id)).length).toBe(0);
-    const x = await patch(w.boss, u.id, { estimate_minutes: 30, title: "題名" });
+    const x = await patch(w.boss, u.id, { estimate_minutes: 30, number: "ZZ-1" });
     expect(x.status, "組に無い欄").toBe(422);
     expect((await row(u.id)).estimate_minutes).toBeNull();
   });

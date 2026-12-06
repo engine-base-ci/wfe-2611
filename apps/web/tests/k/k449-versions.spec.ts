@@ -671,7 +671,7 @@ const V_PAIRS: FidelityPair[] = [
   pair("pick", ".k-f4d-pick button", [...CTL, "texts"]),
   pair("vlist-item", ".k-f4d-vlist li", ["width", "height", "x", "border-top-color", "background-color"]),
   pair("vlist-small", ".k-f4d-vlist small", ["font-size", "color"]),
-  pair("select", ".k-f4d-items .k-select-trigger", ["width", "height", "x", "font-size", "border-top-color"]),
+  pair("select", ".k-f4d-items .k-kselect-trigger", ["width", "height", "x", "font-size", "border-top-color"]),
   pair("diff", ".k-f4d-diff", ["x", "width", "border-top-color", "border-top-left-radius"]),
   pair("add", '.k-f4d-diff li[data-kind="add"]', ["x", "width", "height", "font-size", "color", "background-color"]),
   pair("del", '.k-f4d-diff li[data-kind="del"]', ["x", "width", "height", "font-size", "color", "background-color"]),

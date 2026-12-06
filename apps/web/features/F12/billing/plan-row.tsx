@@ -8,7 +8,7 @@
 //   listWorkspacePlans が 403 なら「プランを変える」「請求書」を押せない形（D-145.9・隠さない）
 import { useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Callout, Loading, useNotify } from "@/components/k";
+import { Callout, SkelBar, useNotify } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
 import { StepUp } from "@/features/F1/security/step-up";
@@ -46,7 +46,8 @@ export function PlanRow({ workspace }: PlanRowProps) {
   const needStepUp = useRef(false);
   const pendingKey = useRef<PlanKey | null>(null);
 
-  if (q.isPending) return <Loading />;
+  // 読み込み中：1 行の字は棒（決まった長さの short）・［プランを変える］［請求書］は押せない形で出したまま（K-1406）
+  if (q.isPending) return <PriceChange bare line={<SkelBar w="short" />} billingHref={BILLING_HREF} disabled />;
   if (q.isError || !q.data) {
     const forbidden = q.error instanceof PlansReadError && q.error.forbidden;
     return (

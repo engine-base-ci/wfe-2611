@@ -6,11 +6,13 @@
 //   SaveViewButton：今の URL（K-478 の「URL が状態」）から保存の体を作り、口 createSavedView に 1 回送る。グループを選んでいない一覧では押せない形
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button, Dialog, NoticeBox, TextField, errorText, notify } from "@/components/k";
+import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
 import type { CallErr } from "@/lib/api/call";
 import { filtersOf, lookNow, paramsOfSearch } from "./open-view";
 import { Seg, SwitchRow } from "./parts";
 import { summaryOf, type NamedItem } from "./summary";
 import { useListNames, useStageNames } from "./use-list-names";
+import { useTicketMilestones } from "@/features/F9/settings/use-milestones";
 import { useSavedViewWrites, useSavedViews, useUrlSearch } from "./use-saved-views";
 
 /** 名前の上限（K-475 の入口と同じ） */
@@ -144,6 +146,17 @@ const newKey = (): string =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 
 /** K-478 の名前の答えを { id, name } に（形の外れた物は捨てる） */
+/** 優先度のマスタの答え → key と名前（帯と同じ鍵の読み・K-1446） */
+function keyed(list: unknown): { key: string; name: string }[] {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((x) => {
+    const r = x as Record<string, unknown> | null;
+    return r && typeof r["key"] === "string" && typeof r["name"] === "string"
+      ? [{ key: r["key"], name: r["name"] }]
+      : [];
+  });
+}
+
 function named(list: unknown): NamedItem[] {
   if (!Array.isArray(list)) return [];
   return list.flatMap((x) => {
@@ -210,6 +223,9 @@ function SaveFlow({
   const { groups } = useSavedViews(true);
   const names = useListNames() as { people?: unknown; kinds?: unknown };
   const stageNames = useStageNames(true) as { stages?: unknown };
+  const priorityNames = useTicketPriorities("tickets") as { data?: unknown };
+  // 節目のマスタ（帯と同じ鍵 MILESTONES_KEY＝口を増やさない・K-1495）。読めていなければ要約は「節目：指定あり」
+  const milestoneRows = useTicketMilestones("tickets").data;
   const { createView } = useSavedViewWrites();
   const [name, setName] = useState("");
   const [share, setShare] = useState<"self" | "group">("self");
@@ -235,8 +251,10 @@ function SaveFlow({
         stages,
         columns: snap.columns,
         density: snap.density,
+        priorities: keyed(priorityNames.data),
+        ...(milestoneRows ? { milestones: milestoneRows } : {}),
       }),
-    [snap, q, names.people, names.kinds, stages],
+    [snap, q, names.people, names.kinds, stages, priorityNames.data, milestoneRows],
   );
   const submit = async () => {
     if (sending.current) return;

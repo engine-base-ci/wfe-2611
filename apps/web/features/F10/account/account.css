@@ -37,6 +37,11 @@
   color: var(--k-card);
   font-size: var(--k-text-body-sm);
 }
+/* 人の色（personTone の段・K-1487） */
+.k-f10a-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
+}
 .k-f10a-face .k-f10a-avatar,
 .k-f10a-who .k-f10a-avatar {
   width: var(--k-s-xl);
