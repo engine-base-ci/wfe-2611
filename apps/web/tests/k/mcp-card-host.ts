@@ -12,7 +12,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 /** 束ねたカードの生成物（K-1519 の apps/mcp-ui/build/build.mjs が書く・CARD_HTML） */
-export const CARDS_GENERATED = join(dirname(fileURLToPath(import.meta.url)), "../../../mcp-ui/build/cards.generated.ts");
+export const CARDS_GENERATED = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../mcp-ui/build/cards.generated.ts",
+);
 
 export const HOST_ORIGIN = "http://mcp-card.test";
 /** 道具の答えの _meta["kaname/web"]（K-1516 が付ける Kaname の画面の元）の作り物 */
@@ -146,7 +149,10 @@ interface ResolvedOptions {
 /** <script> の中に置く JSON（"</script" で閉じないよう < を \u003c に） */
 const inScript = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
 
-const hostHtml = (card: string, o: ResolvedOptions) => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>作り物の Claude</title>
+const hostHtml = (
+  card: string,
+  o: ResolvedOptions,
+) => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>作り物の Claude</title>
 <style>body{margin:16px;background:#f0eee6}iframe{display:block;border:0;width:${o.width}px;height:80px}</style></head>
 <body><iframe id="card" sandbox="allow-scripts" title="Kaname のカード"></iframe>
 <script>
@@ -292,7 +298,9 @@ export async function openCard(page: Page, name: CardName, opts: HostOptions = {
     card: frame.locator('[data-ps="v1.0.5"]'),
     calls,
     waitCalls: async (method, n) => {
-      await expect.poll(async () => (await calls(method)).length, `作り物の Claude に ${method} が ${n} 回届く`).toBe(n);
+      await expect
+        .poll(async () => (await calls(method)).length, `作り物の Claude に ${method} が ${n} 回届く`)
+        .toBe(n);
       return calls(method);
     },
     sendToolInput: (a) => host("toolInput", a),
