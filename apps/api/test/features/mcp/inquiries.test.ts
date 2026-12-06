@@ -42,6 +42,7 @@ interface ToolInfo {
   description?: string;
   annotations?: Json;
   _meta?: Json;
+  inputSchema?: Json;
 }
 interface Client {
   call: (name: string, args: Json) => Promise<McpReply>;
@@ -132,7 +133,7 @@ const byClaude = (a: Json | undefined, who: { id: string }, op: string, status: 
 };
 
 describe("K-1537 道具の一覧", () => {
-  it("K1537-API-001 tools/list に 5 つが名前・題つきで出る。読むだけ 2 つ・外に届く 2 つ・済みは戻せる。カードは持たない", async () => {
+  it("K1537-API-001 tools/list に 5 つが名前・題つきで出る。読むだけ 2 つ・外に届く 2 つ・済みは戻せる。カードは持たない。inquiry_id の description に「uuid」", async () => {
     const me = await client(w);
     const all = await me.list();
     const mine = all.filter((x) => NAMES.includes(x.name));
@@ -148,6 +149,11 @@ describe("K-1537 道具の一覧", () => {
     for (const n of ["create_inquiry", "post_inquiry_message"])
       expect(hint(n)).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(hint("resolve_my_inquiry")).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    // 識別子 inquiry_id は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+    for (const n of ["get_my_inquiry", "post_inquiry_message", "resolve_my_inquiry"]) {
+      const props = ((mine.find((x) => x.name === n)!.inputSchema ?? {})["properties"] ?? {}) as Record<string, Json>;
+      expect(String(props["inquiry_id"]?.["description"] ?? ""), n).toMatch(/uuid/i);
+    }
   });
 });
 

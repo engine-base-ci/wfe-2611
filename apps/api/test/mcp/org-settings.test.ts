@@ -137,6 +137,14 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect(props("get_workspace_settings")).toEqual([]);
     expect(props("list_workspace_members")).toEqual([]);
     for (const n of [...READS, ...WRITES]) expect(schema(n)["additionalProperties"], n).toBe(false);
+    // 識別子の欄（id・*_id・*_ids。冪等の鍵 request_id は除く）は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+    for (const n of [...READS, ...WRITES]) {
+      const ps = (schema(n)["properties"] ?? {}) as Record<string, J>;
+      for (const [k, p] of Object.entries(ps)) {
+        if (k === "request_id" || !(k === "id" || k.endsWith("_id") || k.endsWith("_ids"))) continue;
+        expect(String(p["description"] ?? ""), `${n}.${k}`).toMatch(/uuid/i);
+      }
+    }
   });
 
   it("K1538-API-003 list_scopes：メンバーが読める・営業・受託開発・経理の 3 つ・口 GET /scopes と同じ並び", async () => {
