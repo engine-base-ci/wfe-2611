@@ -1,0 +1,161 @@
+"""範囲の回は段の葉がそろうのを待たない（2026-12-04 代表・R-234）。
+
+段の枝に新しく入った葉があれば、残りの葉（直し中・ぶつかり中）を待たずに、今の段の枝で範囲の回を出す（範囲は入った葉の分）。
+緑の葉はその版（段の枝に入れた葉の版）で確定にし、後から入った葉・入れ直した葉の分だけを次の範囲の回で流す。赤はその場で
+段の CI の赤と同じ道（赤の行の葉を戻し、落ちた組ごとの直しの割り当て・stageq.settle）。全部の回は、段の葉が全部そろい、全部の葉の範囲が
+今の版で緑のときだけ 1 回（stageq.settle）。CI の台の空きは ci_slots（ci.dispatch_and_wait）が見る。PM の待ちの判断に頼らず merge.py --queue が出す。
+"""
+from __future__ import annotations
+
+from common import Ctx, FlowError, git, now
+
+
+def proven(c: Ctx, key: str, st: dict | None = None) -> dict:
+    """範囲の回で緑を確かめた葉：{葉: その時の葉の版}"""
+    return ((st or c.load()).get("range_proven") or {}).get(key) or {}
+
+
+def todo(c: Ctx, key: str, st: dict, leaves: list[str]) -> list[str]:
+    """まだ今の版で範囲の回を通っていない葉"""
+    pv = proven(c, key, st)
+    return [t for t in leaves if pv.get(t) != ((st["tickets"][t].get("staged") or {}).get("leaf"))]
+
+
+def mark(c: Ctx, key: str, leaves: list[str]) -> None:
+    with c.locked() as st:
+        pv = st.setdefault("range_proven", {}).setdefault(key, {})
+        for t in leaves:
+            pv[t] = (st["tickets"][t].get("staged") or {}).get("leaf")
+
+
+def early(c: Ctx, cut: str, back: dict) -> bool:
+    """段の葉がそろう前の範囲の回（入った葉のうち、まだ今の版で通っていない葉があれば）。出したら True"""
+    import decided  # noqa: PLC0415
+    import stageq  # noqa: PLC0415
+    rng = str((c.cfg.get("ci") or {}).get("stage_range_scope") or "") if decided.need(c, "R-004") else ""
+    if not rng or rng == "full":
+        return False
+    if decided.need(c, "R-254"):                     # 葉ごとの CI が葉を確かめる：範囲の回は葉が全部そろってから 1 回（2026-12-05 代表「次から変えろ」）
+        return False
+    st = c.load()
+    if any(y.get("ci_red") and stageq.stage_of(t, y) == cut for t, y in st["tickets"].items()):
+        return False                                 # 前の回の赤を持つ葉の直しがまだ段の枝に入っていない：同じ赤をもう一度出さない（R-238）
+    import stagefix  # noqa: PLC0415
+    if stagefix.read_wait(c, cut, st):
+        return False                                 # 段の側で解いた直しを読む前は範囲の回も出さない（全部の回と同じ・R-249）
+    import merge as merge_mod  # noqa: PLC0415
+    tip = git(c.root, "rev-parse", "-q", "--verify", f"refs/heads/{stageq.branch_of(cut)}", check=False)
+    if tip and any(merge_mod.cut_drift(c, t, tip)[0] for t in stageq.staged_leaves(st, cut)):
+        return False                                 # 段の枝と切る段の持ち物に差がある：入れ直すまで回を出さない（R-241）
+    ready = [t for t in stageq.staged_leaves(st, cut) if stageq.ready(c, t, st["tickets"][t], cut)]
+    if not todo(c, cut, st, ready):
+        return False
+    ib = stageq.branch_of(cut)
+    tip = git(c.root, "rev-parse", ib)
+    cand = stageq.desk(c, [cut], tip, ready)          # 生成物は段の枝で 1 回だけ作る（全部の回の前と同じ）
+    if cand != tip:
+        stageq.set_ref(c, ib, cand)
+    print(f"段 {cut}：葉がそろう前の範囲の回（入った葉 {len(ready)} 本のうち、まだ通っていない分）", flush=True)
+    stageq.settle(c, cut, ib, cand, ready, back, early=True)
+    return True
+
+
+
+def reentry_red(c: Ctx, cut: str, tid: str, sha: str) -> str | None:
+    """段の CI の赤で作る段に戻して直した葉は、段の枝に入れる前に、その葉の赤だった行だけを CI で流す（入れた後の木 sha・その葉の範囲）。
+    緑なら印を消して None（段の枝に入れる）、赤なら訳（作る段に戻す）。初めて作る葉は流さない（葉ごとの CI は無し・2026-12-04 代表
+    answer=6cf15873c20b・R-238）"""
+    import stageq  # noqa: PLC0415
+    red = ((c.load().get("tickets") or {}).get(tid) or {}).get("ci_red")
+    if not red:
+        return None
+    rng = str((c.cfg.get("ci") or {}).get("stage_range_scope") or "")
+    if not rng or rng == "full":                     # 範囲の回を持たない（答えの番号つきで外した）台：その葉の範囲で流せないので次の全部の回が見る
+        with c.locked() as st:
+            st["tickets"][tid].pop("ci_red", None)
+        return None
+    scope = rng
+    import ci as ci_mod  # noqa: PLC0415  前の範囲の回で赤だった組だけを流し直す（workflow が入力 groups を受けるとき・R-255）
+    only = (c.load().get("range_red") or {}).get(cut) if ci_mod.takes(c, sha, "groups") else None
+    rec = stageq.full_ci(c, cut, stageq.branch_of(cut), sha, {tid: red["rows"]}, {tid}, scope, groups=only or None)
+    if rec["ok"]:
+        with c.locked() as st:
+            y = st["tickets"][tid]
+            y.pop("ci_red", None)
+            (st.get("range_red") or {}).pop(cut, None)
+            if scope != "full":                      # この葉の範囲は今の版で通った（入れた後の範囲の回で流し直さない）
+                st.setdefault("range_proven", {}).setdefault(cut, {})[tid] = git(c.root, "rev-parse", y["branch"])
+        print(f"{tid}：前の回の赤（{', '.join(red['rows'][:6])}）が CI で緑。段の枝に入れる", flush=True)
+        return None
+    return (f"直した後も前の回の赤が CI で赤（{scope}・{rec.get('url', '')}）："
+            + " ／ ".join(b for bad in (rec.get("red_by") or {}).values() for b in bad[:10]) + "（段の枝に入れずに作る段に戻した・R-238）")
+
+
+def leaf_on(c: Ctx, x: dict) -> bool:
+    """この葉に葉の CI を当てるか：一本の枝の葉は必ず（R-249）。ほかの葉も設定 ci.leaf_ci: ci で全部（R-254・答えの番号つきの外しの外）"""
+    import decided  # noqa: PLC0415
+    return bool(x.get("one")) or decided.need(c, "R-254")
+
+
+def _leaf_due(c: Ctx, tid: str, y: dict, cut: str) -> bool:
+    import stageq  # noqa: PLC0415
+    if stageq.stage_of(tid, y) != cut or not leaf_on(c, y):
+        return False
+    if not ((y.get("stage") == "verify" and y.get("self")) or (y.get("stage") == "merge" and not y.get("staged"))):
+        return False
+    return (y.get("leaf_ci") or {}).get("leaf") != git(c.root, "rev-parse", y["branch"])
+
+
+def _leaf_one(c: Ctx, cut: str, tid: str, y: dict) -> dict:
+    """1 本の葉の CI：段の先頭＋葉の差の木を、葉ごとの枝 l/<ID>（concurrency の席が葉ごと）で出して待つ"""
+    import merge as merge_mod  # noqa: PLC0415
+    import mergeq  # noqa: PLC0415
+    import stageq  # noqa: PLC0415
+    ib = stageq.branch_of(cut)
+    onto = git(c.root, "rev-parse", "-q", "--verify", f"refs/heads/{ib}", check=False) or git(c.root, "rev-parse", c.mainline)
+    rows = c.ticket(tid, __import__("pathlib").Path(y["worktree"]))["rows"]
+    try:
+        sha = mergeq.build_tree(c, tid, y["branch"], onto, tag="v")
+    except merge_mod.Clash as e:
+        return {"ok": False, "url": "", "red_by": {tid: [f"段の先頭と合わせるとぶつかる：{e}"]}, "outside": [], "failed_steps": []}
+    rng = str((c.cfg.get("ci") or {}).get("stage_range_scope") or "")
+    import cutstage  # noqa: PLC0415  置き場は容量の一番大きい物・比べる元は段の枝の先頭（2026-12-05 代表・PM12）
+    return stageq.full_ci(c, cut, f"l/{tid}", sha, {tid: rows}, {tid}, rng if rng and rng != "full" else "full",
+                          base=onto, prefer=cutstage.ci_place(c)["name"])
+
+
+def leaf_rounds(c: Ctx, cut: str) -> bool:
+    """実装済みの葉（verify）と、まだ段の枝に入っていない merge の段の葉で、今の先頭で葉の CI が無い物に、段の先頭＋葉の差の木で
+    その葉の範囲の CI を台で出して記録する（葉ごとに別の枝・同時に出してまとめて待つ・2026-12-05 代表 answer=d0ce74deb8ad・R-254）。
+    レビュー・merge・段の枝の入口は、今の先頭で緑の葉だけを通す。赤は行を全部記録し、同じ作る人（taken_by）に返す
+    （verify の葉はレビューが赤を全部指摘に書いて差し戻す・merge の段の葉は作る段に戻す・R-249）。出したら True"""
+    import concurrent.futures as cf  # noqa: PLC0415
+    st = c.load()
+    due = [(tid, y) for tid, y in sorted(st["tickets"].items()) if _leaf_due(c, tid, y, cut)]
+    if not due:
+        return False
+    tips = {tid: git(c.root, "rev-parse", y["branch"]) for tid, y in due}
+    with cf.ThreadPoolExecutor(max_workers=len(due)) as ex:
+        futs = {tid: ex.submit(_leaf_one, c, cut, tid, y) for tid, y in due}
+    moved = False
+    for tid, y in due:
+        try:
+            rec = futs[tid].result()
+        except FlowError as e:                        # 記録が取れない回（台の不具合）は葉の赤にしない：次の回で出し直す
+            print(f"{tid}：葉の CI の記録が取れない（葉は戻さない・次の回で出し直す）：{e}", flush=True)
+            continue
+        bad = [*(rec.get("red_by") or {}).get(tid, []), *(rec.get("outside") or []), *(rec.get("failed_steps") or [])]
+        ok = bool(rec.get("ok"))
+        with c.locked() as s2:
+            x = s2["tickets"][tid]
+            x["leaf_ci"] = {"leaf": tips[tid], "ok": ok, "url": rec.get("url", ""), "reds": bad[:40], "maker": x.get("taken_by") or "",
+                            "target": rec.get("target") or "",
+                            "rows": sorted({b.split("：", 1)[0] for b in (rec.get("red_by") or {}).get(tid, [])}), "at": now()}
+            if not ok and x.get("stage") == "merge" and not x.get("staged"):   # レビューを通った後の赤：同じ作る人に作る段で返す
+                from common import record  # noqa: PLC0415
+                record(x, "merge", "build", "PM", f"葉の CI が赤（{rec.get('url', '')}）：" + " ／ ".join(bad[:20]))
+                x["making"] = x.get("taken_by") or x.get("making")
+        print(f"{tid}：葉の CI {'緑' if ok else '赤'}（{rec.get('url', '')}）" + ("" if ok else f"。赤 {len(bad)} 件を作る人 {y.get('taken_by') or '—'} に返す"),
+              flush=True)
+        moved = True
+    return moved
