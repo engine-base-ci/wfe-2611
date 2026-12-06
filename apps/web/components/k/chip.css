@@ -1,0 +1,113 @@
+/* 色の札と人の丸（chip.tsx・v1.0.4・K-1434）。値は正本 04_design/DESIGN-kaname.md の部品
+   chip・chip-dot・avatar・avatar-sm・person-tag・person-tag-x・person-tag-x-hover と、色の段（正本の tones: → k-tokens.css の --k-f7-tone*）だけ。
+   生の長さ・生の色・色の混ぜ（color-mix）を書かない */
+.k-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-c-chip-gap);
+  max-width: 100%;
+  padding: var(--k-c-chip-pad);
+  border-radius: var(--k-c-chip-radius);
+  background: var(--k-f7-tone-soft);
+  color: var(--k-f7-tone-ink);
+  font-size: var(--k-c-chip-text);
+  font-weight: var(--k-c-chip-fw);
+  line-height: var(--k-c-chip-lh);
+  white-space: nowrap;
+}
+.k-chip-dot {
+  flex: none;
+  width: var(--k-c-chip-dot-width);
+  height: var(--k-c-chip-dot-height);
+  border-radius: var(--k-c-chip-dot-radius);
+  background: var(--k-f7-tone);
+}
+.k-chip-text,
+.k-face-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 人の丸：塗りは人の色（personTone）・字は on-primary */
+.k-person-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--k-c-avatar-width);
+  height: var(--k-c-avatar-height);
+  border-radius: var(--k-c-avatar-radius);
+  background: var(--k-f7-tone);
+  color: var(--k-c-avatar-fg);
+  font-size: var(--k-c-avatar-text);
+  font-weight: var(--k-c-avatar-fw);
+  line-height: var(--k-c-avatar-lh);
+}
+.k-person-avatar[data-size="sm"] {
+  width: var(--k-c-avatar-sm-width);
+  height: var(--k-c-avatar-sm-height);
+}
+/* 選ぶ欄の行の中の人の丸（Avatar の inPick）：頭文字は字の中身に持たず、ここで描く（見た目は字で持つ丸と同じ） */
+.k-person-avatar[data-initial]::before {
+  content: attr(data-initial);
+}
+
+.k-face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-c-chip-gap);
+  min-width: 0;
+  max-width: 100%;
+}
+.k-face-icon {
+  flex: none;
+  color: var(--k-f7-tone);
+}
+.k-face-sub {
+  flex: none;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-c-chip-text);
+}
+
+/* 人の札：地は人の色の淡い面・字は淡い面の上の字（作ったことを知らせる人・担当者の複数選び） */
+.k-person-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-c-person-tag-gap);
+  max-width: 100%;
+  padding: var(--k-c-person-tag-pad);
+  border-radius: var(--k-c-person-tag-radius);
+  background: var(--k-f7-tone-soft);
+  color: var(--k-f7-tone-ink);
+  font-size: var(--k-c-person-tag-text);
+  line-height: var(--k-c-person-tag-lh);
+}
+.k-person-tag-x {
+  /* 押す的は 24×24（正本 person-tag-x・全体の button の最小 24 と同じ・WCAG 2.5.8） */
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--k-c-person-tag-x-width);
+  height: var(--k-c-person-tag-x-height);
+  border: 0;
+  border-radius: var(--k-c-person-tag-x-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+/* 押せる × のホバー：人の色を薄く敷く（濃さは正本 person-tag-x-hover の opacity） */
+.k-person-tag-x::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--k-f7-tone);
+  opacity: 0;
+}
+.k-person-tag-x:hover::before {
+  opacity: var(--k-c-person-tag-x-hover-opacity);
+}
+.k-person-tag-x > span {
+  position: relative;
+}
