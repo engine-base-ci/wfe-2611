@@ -1,0 +1,16 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/ticket_settings_kinds.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/ticket-settings-kinds.test.ts",
+    "apps/api/test/mcp/ticket-settings-fields.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/mcp-settings.harness.ts": "道具のファイル apps/api/src/mcp/tools/ticket_settings_kinds.ts を最初の試験の中で動的 import で読む（ticket-settings-kinds.test.ts・ticket-settings-fields.test.ts が使う・切る段の smoke で準備ごと落とさない）・K-1539"
+ }
+}
