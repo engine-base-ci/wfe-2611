@@ -213,10 +213,24 @@ test("K1519-UI-006 「Kaname で開く」：入力 {done:false} は自分が担�
   expect(b[0]!.params).toEqual({ url: `${WEB}/tickets?view=all&stage_id=st-doing` });
 });
 
-test("K1519-UI-007 全画面：表 7 行と絞り → 「グループ全部」で読み直す間は押せない → 2 行 → 題名を押すと会話へ → Claude が inline に戻すと会話の中の形で 2 行", async ({
+const filtersOf = (h: CardHostHandle) => {
+  const g = h.card.locator('div.ccc-filters[role="group"][aria-label="絞り"]');
+  return {
+    mine: g.getByRole("button", { name: "自分が担当", exact: true }),
+    all: g.getByRole("button", { name: "グループ全部", exact: true }),
+    late: g.getByRole("button", { name: /^期限切れ/ }),
+  };
+};
+async function fullscreen(h: CardHostHandle): Promise<void> {
+  await state(h, "ready");
+  await btn(h, "全画面で見る").click();
+  await expect(h.card).toHaveAttribute("data-mode", "fullscreen");
+}
+
+test("K1519-UI-007 会話の中で「全画面で見る」：ui/request-display-mode {mode:fullscreen} 1 回・全画面の表 7 行・絞り「自分が担当」が押した印", async ({
   page,
 }) => {
-  const h = await open(page, { holdToolCalls: true, toolCalls: { list_tickets: [okResult(body(TWO))] } });
+  const h = await open(page);
   await state(h, "ready");
   await btn(h, "全画面で見る").click();
   const req = await h.waitCalls("ui/request-display-mode", 1);
@@ -226,29 +240,41 @@ test("K1519-UI-007 全画面：表 7 行と絞り → 「グループ全部」�
   await expect(table.locator("caption")).toHaveText("チケットの一覧");
   await expect(table.locator("thead th")).toHaveText(["番号", "題名", "状態", "担当", "期限"]);
   await expect(table.locator("tbody tr")).toHaveCount(7);
-  const filters = h.card.locator('div.ccc-filters[role="group"][aria-label="絞り"]');
-  const mine = filters.getByRole("button", { name: "自分が担当", exact: true });
-  const all = filters.getByRole("button", { name: "グループ全部", exact: true });
-  const late = filters.getByRole("button", { name: /^期限切れ/ });
-  await expect(mine).toHaveAttribute("aria-pressed", "true");
-  await expect(all).toHaveAttribute("aria-pressed", "false");
-  await all.click();
+  const f = filtersOf(h);
+  await expect(f.mine).toHaveAttribute("aria-pressed", "true");
+  await expect(f.all).toHaveAttribute("aria-pressed", "false");
+});
+
+test("K1519-UI-025 全画面で「グループ全部」（答えを止めて置く）：tools/call {done:false, view:all} 1 回・読む間は表の置き場が aria-busy で絞り 3 つが押せない → 返すと 2 行・押した印が移る", async ({
+  page,
+}) => {
+  const h = await open(page, { holdToolCalls: true, toolCalls: { list_tickets: [okResult(body(TWO))] } });
+  await fullscreen(h);
+  const f = filtersOf(h);
+  await f.all.click();
   const call = await h.waitCalls("tools/call", 1);
   expect(call[0]!.params).toEqual({ name: "list_tickets", arguments: { done: "false", view: "all" } });
   await expect(h.card.locator('div.ccc-full-body[aria-busy="true"]')).toHaveCount(1);
-  for (const f of [mine, all, late]) await off(f);
+  for (const b of [f.mine, f.all, f.late]) await off(b);
   await h.releaseToolCall();
   await expect(h.card.locator('div.ccc-full-body[aria-busy="true"]')).toHaveCount(0);
-  await expect(table.locator("tbody tr")).toHaveCount(2);
-  await expect(all).toHaveAttribute("aria-pressed", "true");
-  await expect(mine).toHaveAttribute("aria-pressed", "false");
-  await table.locator("button.ccc-link-btn").first().click();
+  await expect(h.card.locator("table tbody tr")).toHaveCount(2);
+  await expect(f.all).toHaveAttribute("aria-pressed", "true");
+  await expect(f.mine).toHaveAttribute("aria-pressed", "false");
+});
+
+test("K1519-UI-026 全画面で題名 EG-128 を押す：ui/message「EG-128 を確かめて」1 回 → Claude が inline に戻すと会話の中の形で行 5 本", async ({
+  page,
+}) => {
+  const h = await open(page);
+  await fullscreen(h);
+  await h.card.locator("table button.ccc-link-btn").first().click();
   const sent = await h.waitCalls("ui/message", 1);
-  expect(sent[0]!.params).toEqual(msg("EG-140 を確かめて"));
+  expect(sent[0]!.params).toEqual(msg("EG-128 を確かめて"));
   await h.setContext({ displayMode: "inline" });
   await expect(h.card).toHaveAttribute("data-mode", "inline");
-  await expect(h.card.locator("li.ccc-row")).toHaveCount(2);
   await expect(h.card.locator("table")).toHaveCount(0);
+  await expect(h.card.locator("li.ccc-row")).toHaveCount(5);
 });
 
 test("K1519-UI-008 全画面の絞りの答えが 500 → 表の代わりにエラーの字 → 「もう一度読む」で同じ引数の 2 回目 → 表に戻る", async ({
@@ -302,15 +328,12 @@ test("K1519-UI-010 data が空：{view:all} は empty「チケットはまだあ
   await expect(acts(n).locator("button")).toHaveText(["Kaname で開く"]);
 });
 
-test("K1519-UI-011 答えが 500 → error の字 → 「もう一度読む」は初めの入力と同じ引数で 1 回・読む間 loading → 返すと行", async ({
-  page,
-}) => {
-  const input = { done: "false", limit: 20 };
+const LIMITED = { done: "false", limit: 20 };
+
+test("K1519-UI-011 初めの答えが 500：error・決めた字・操作「もう一度読む」「Kaname で開く」", async ({ page }) => {
   const h = await open(page, {
-    toolInput: input,
+    toolInput: LIMITED,
     toolResult: errResult(500, "INTERNAL", "Kaname が答えませんでした"),
-    holdToolCalls: true,
-    toolCalls: { list_tickets: [SEVEN_OK] },
   });
   await state(h, "error");
   await expect(h.card.locator("h3.ccc-state-title")).toHaveText(ERR_TEXT);
@@ -318,9 +341,21 @@ test("K1519-UI-011 答えが 500 → error の字 → 「もう一度読む」�
     "通信が切れたか、Kaname が混み合っています。もう一度読んでください。",
   );
   await expect(acts(h).locator("button")).toHaveText(["もう一度読む", "Kaname で開く"]);
+});
+
+test("K1519-UI-027 error で「もう一度読む」（答えを止めて置く）：初めの入力と同じ引数で 1 回・読む間 loading → 返すと行 5 本", async ({
+  page,
+}) => {
+  const h = await open(page, {
+    toolInput: LIMITED,
+    toolResult: errResult(500, "INTERNAL", "Kaname が答えませんでした"),
+    holdToolCalls: true,
+    toolCalls: { list_tickets: [SEVEN_OK] },
+  });
+  await state(h, "error");
   await btn(h, "もう一度読む").click();
   const calls = await h.waitCalls("tools/call", 1);
-  expect(calls[0]!.params).toEqual({ name: "list_tickets", arguments: input });
+  expect(calls[0]!.params).toEqual({ name: "list_tickets", arguments: LIMITED });
   await state(h, "loading");
   await expect(h.card).toHaveAttribute("aria-busy", "true");
   await h.releaseToolCall();
