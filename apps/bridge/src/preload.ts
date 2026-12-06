@@ -14,5 +14,6 @@ contextBridge.exposeInMainWorld("bridge", {
   openKaname: () => ipcRenderer.invoke("bridge:open-kaname"),
   stop: () => ipcRenderer.invoke("bridge:stop"),
   onLoop: (fn: (s: unknown) => void) => ipcRenderer.on("bridge:loop", (_e, s) => fn(s)),
+  onStatus: (fn: (s: unknown) => void) => ipcRenderer.on("bridge:status", (_e, s) => fn(s)),
   onBrowser: (fn: (b: string) => void) => ipcRenderer.on("bridge:browser", (_e, b) => fn(b)),
 });
