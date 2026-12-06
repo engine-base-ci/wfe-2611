@@ -55,9 +55,10 @@ export const invalid = (field: string): HookReply => ({
 const notFound = (): HookReply => ({ status: 404, body: { error: "not_found", code: "E-PAGE-001" } });
 const forbidden = (): HookReply => ({ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } });
 export const unavailable = (): HookReply => ({ status: 503, body: kanameError("E-PAGE-003").toJSON() });
+/** 409 は種別の口（kinds.ts の bare）と同じ正本の体（message を持つ・field・details は付けない） */
 const conflict = (code: string): HookReply => {
   const e = kanameError(code);
-  return { status: e.status, body: { error: e.entry.cls, code: e.code } };
+  return { status: e.status, body: e.toJSON() };
 };
 export const kindOf = (e: unknown): string => {
   const x = e as { code?: unknown; name?: unknown } | null;
