@@ -1,0 +1,29 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/app/(dev)/dev/f4-items/page.tsx",
+    "apps/web/features/F4/create-ticket/ticket-detail.tsx",
+    "apps/web/features/F4/create-ticket/tickets-page.tsx",
+    "apps/web/features/F4/items/items-table.tsx",
+    "apps/web/features/F4/items/field-values.ts",
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/features/F4/create-ticket/draft-shape.ts",
+    "apps/web/features/F4/create-ticket/create-errors.ts",
+    "apps/web/features/F4/create-ticket/detail-panel.tsx",
+    "apps/web/features/F4/create-ticket/detail-types.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1427-priority-pick.spec.ts",
+    "apps/web/tests/k/k569-items.spec.ts",
+    "apps/web/tests/k/k442-create-body.spec.ts",
+    "apps/web/tests/k/k446-duplicate.spec.ts",
+    "apps/web/tests/features/F4/create-ticket.spec.ts",
+    "apps/web/tests/k/k226-ticket-detail.spec.ts",
+    "apps/web/tests/k/k1153-item-edit.spec.ts",
+    "apps/web/tests/k/k571-detail-body.spec.ts",
+    "apps/web/tests/k/k235-first-load.spec.ts"
+   ]
+  }
+ ]
+}
