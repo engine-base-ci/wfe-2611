@@ -109,6 +109,8 @@ export function useConfirmCard(): ConfirmCardModel {
   const [phase, setPhase] = useState<Phase>({ at: "shown" });
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  // 押した答えを受けた時刻。押した後の記録の時刻はこれに留める（描き直しで動かさない・控えの at と同じ時刻）
+  const pressedAt = useRef<Date | null>(null);
 
   const reply = useMemo(() => (card.phase === "ready" ? toReply(card.result) : null), [card.phase, card.result]);
   const args = card.phase === "ready" ? card.input : (card.input ?? null);
@@ -126,7 +128,8 @@ export function useConfirmCard(): ConfirmCardModel {
 
   const stopped = card.phase === "cancelled" ? "cancelled" : card.phase === "failed" ? "failed" : null;
   const base = webBaseOf(card.result);
-  const view = withBase(confirmView({ tool: card.tool, args, reply, phase, stopped, now: new Date(), memory }), base);
+  const now = phase.at === "pressed" && pressedAt.current !== null ? pressedAt.current : new Date();
+  const view = withBase(confirmView({ tool: card.tool, args, reply, phase, stopped, now, memory }), base);
 
   const press = useCallback(async () => {
     const host = card.host;
@@ -140,8 +143,10 @@ export function useConfirmCard(): ConfirmCardModel {
       setPhase({ at: "lost" });
       return;
     }
+    const at = new Date();
+    pressedAt.current = at;
     setPhase({ at: "pressed", reply: r });
-    if (r.isError !== true) writeJson(memoryKey(tool, args, reply), { reply: r, at: new Date().toISOString() });
+    if (r.isError !== true) writeJson(memoryKey(tool, args, reply), { reply: r, at: at.toISOString() });
   }, [card.host, tool, reply, args]);
 
   const reread = useCallback(() => {

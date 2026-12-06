@@ -217,9 +217,10 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
   priority: "優先",
   kind_id: "種別",
   stage_id: "段",
+  stage_key: "段",
   milestone_id: "節目",
   estimate_minutes: "見込み",
-  parent_id: "親",
+  parent_ticket_id: "親",
   scope_id: "グループ",
   title: "題名",
 };
