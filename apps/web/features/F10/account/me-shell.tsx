@@ -8,6 +8,7 @@ import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 const ME_LABEL: Record<MeSubKey, string> = {
   profile: "プロフィール",
   login: "ログインと安全",
+  ai: "つないだ AI",
   bridge: "PC と使った量",
   credentials: "預けたログイン情報",
   notices: "お知らせ",
