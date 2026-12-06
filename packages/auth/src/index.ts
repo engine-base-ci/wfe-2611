@@ -16,6 +16,8 @@ import { CODE_LOCK, generateBackupCodes } from "./two_factor.js";
 import { kanamePasskey, PASSKEY_DISABLED_PATHS } from "./passkey.js";
 import { kanamePasskeyManage, PASSKEY_STEP_UP_PATH } from "./passkeys.js";
 import { FRAGMENT_DISABLED_PATHS } from "./disabled-paths.generated.js";
+// K-1514 OAuth の認可の側（口・許可の画面の口の中身・MCP の口が鍵を引く関数）
+export * from "./oauth/index.js";
 export {
   normalizePasskeyName,
   renamePasskeyOf,
