@@ -16,6 +16,7 @@
 //   「たたき台を置いて」 → 受け取った --mcp-config の kaname を本物と同じく起こし、目標・台帳・担当業務を置いてから答える（D-110）
 //   「ブラウザで」 → --chrome が渡っていれば Claude in Chrome の道具で開こうとして「拡張機能とつながっていない」で失敗する（D-119.4）。
 //                    渡っていなければ「ブラウザの道具がありません」と答える（どの仕事に Chrome を渡したかの確かめ）
+//   1 行目が「Kaname の確かめです」 → その行の最後の「：」より後の合図だけを返す（1 往復の確かめ・K-1511）
 if (process.argv.includes("--version")) {
   console.log("2.1.280 (demo)");
   process.exit(0);
@@ -108,6 +109,13 @@ const result = (text) => {
   out({ type: "result", subtype: "success", is_error: false, result: text, session_id: SESSION, num_turns: 3, duration_ms: 4200, total_cost_usd: 0.02, usage: { input_tokens: 1200, output_tokens: 340 } });
 };
 const onUser = async (text) => {
+  // Kaname の 1 往復の確かめ（K-1511・K-1510）：1 行目の最後の「：」より後の合図だけを返す（画面の試験の PC が確かめに通る）
+  const head = text.split("\n")[0] ?? "";
+  if (head.startsWith("Kaname の確かめです")) {
+    const t = head.slice(head.lastIndexOf("：") + 1).trim();
+    await stream(t, false);
+    return result(t);
+  }
   // 記憶の毎朝のまとめ（会話の無い仕事）には、決まった形の JSON で答える
   if (text.includes("記憶を整理してください")) {
     const mem = /\[([0-9a-f-]{36})\]/.exec(text)?.[1];
