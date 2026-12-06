@@ -1,0 +1,16 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "pnpm-workspace.yaml",
+    "pnpm-lock.yaml"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1504-mermaid-dompurify.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1504-mermaid-dompurify.spec.ts": "apps/web → mermaid → dompurify の順に解いた dompurify の package.json と dist/purify.min.js、木の根の pnpm-lock.yaml を読む（実ブラウザの試験は web の組が流す）・K-1504"
+ }
+}
