@@ -3,10 +3,10 @@
 //   purpose：自分と、Claude が自分の名前で Kaname に何をしたかを、会話の中で新しい順に 4 行だけ確かめ、全部は広い形か Kaname で見る。
 //   範囲（代表の決め）：管理者は会社全体まで・メンバーは自分の操作と見られるチケットの記録だけ（会社全体は灰＋理由）。
 //   Claude からの操作は名前のあとに「Claude から」の札（＝「高本（Claude から）」）。行は 4 行まで・中に縦の巻き取りなし。
+//   行の対象は番号だけ・前 → 後は出さない（口の 1 行は番号だけを返す・決め P18）。全画面は対象を番号のボタン（押すと Kaname のそのチケット）。
 //   操作は 2 つまで：Kaname で開く／全部を見る（横の面・全画面＝web とデスクトップだけ・幅 480 以下は出さない）。
 import { Badge } from "@/components/k";
 import { Acts, Card, CardHead, CardSkel, CardState, Why, type Act } from "../frame";
-import { ChangeVal, type Change } from "./confirm-log-parts";
 
 export type LogState =
   | "lg-recent"
@@ -26,22 +26,21 @@ interface Entry {
   via: boolean;
   text: string;
   target?: string;
-  changes?: readonly Change[];
 }
 
-const T128 = "EG-128 セイコー商事の 11 月分の請求書を送る";
+const T128 = "EG-128";
 // prettier-ignore
-const E1: Entry = { id: "1", when: "10:44", who: "高本", via: true, text: "期限・担当者を変えた", target: T128, changes: [{ name: "期限", before: "12/11（金）", after: "12/18（金）" }, { name: "担当者", before: "高本", after: "佐藤" }] };
+const E1: Entry = { id: "1", when: "10:44", who: "高本", via: true, text: "期限・担当者を変えた", target: T128 };
 // prettier-ignore
-const E3: Entry = { id: "3", when: "10:30", who: "佐藤", via: false, text: "状態を「作業中」にした", target: T128, changes: [{ name: "状態", before: "未着手", after: "作業中" }] };
+const E3: Entry = { id: "3", when: "10:30", who: "佐藤", via: false, text: "状態を「作業中」にした", target: T128 };
 // prettier-ignore
 const ALL: readonly Entry[] = [
   E1,
-  { id: "2", when: "10:42", who: "高本", via: true, text: "チケットを作った", target: "EG-129 ミナト物産の見積書（1,200 個・分納）を作って送る" },
+  { id: "2", when: "10:42", who: "高本", via: true, text: "チケットを作った", target: "EG-129" },
   E3,
-  { id: "4", when: "09:58", who: "高本", via: true, text: "佐藤に渡した", target: "EG-121 展示会の案内状の文面を決める", changes: [{ name: "担当者", before: "高本", after: "佐藤" }] },
-  { id: "5", when: "09:40", who: "鈴木", via: true, text: "仕事を始めた", target: "EG-117 見積書のひな形を 2026 年版にする" },
-  { id: "6", when: "09:12", who: "鈴木", via: false, text: "確認項目を 2 つ済にした", target: "EG-110 11 月の経費の締め" },
+  { id: "4", when: "09:58", who: "高本", via: true, text: "佐藤に渡した", target: "EG-121" },
+  { id: "5", when: "09:40", who: "鈴木", via: true, text: "仕事を始めた", target: "EG-117" },
+  { id: "6", when: "09:12", who: "鈴木", via: false, text: "確認項目を 2 つ済にした", target: "EG-110" },
   { id: "7", when: "08:55", who: "高本", via: false, text: "Claude を Kaname につないだ" },
 ];
 const TICKET: readonly Entry[] = [E1, E3, { id: "8", when: "12/05 15:20", who: "高本", via: false, text: "チケットを作った" }];
@@ -62,7 +61,7 @@ const RANGES: readonly { key: Range; label: string }[] = [
 const OPEN: Act = { label: "Kaname で開く", external: true };
 const SUB_ALL = "会社全体・新しい順。Claude からの操作は名前のあとに札";
 
-function Rows({ entries, changes = false, target = true }: { entries: readonly Entry[]; changes?: boolean; target?: boolean }) {
+function Rows({ entries, full = false, target = true }: { entries: readonly Entry[]; full?: boolean; target?: boolean }) {
   return (
     <ol className="ccl-log">
       {entries.map((e) => (
@@ -78,18 +77,8 @@ function Rows({ entries, changes = false, target = true }: { entries: readonly E
             ) : null}{" "}
             が {e.text}
           </p>
-          {target && e.target ? <p className="ccl-target">{e.target}</p> : null}
-          {changes && e.changes ? (
-            <dl className="ccl-changes">
-              {e.changes.map((c) => (
-                <div key={c.name} className="ccl-pair">
-                  <dt>{c.name}</dt>
-                  <dd>
-                    <ChangeVal c={c} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
+          {target && e.target ? (
+            <p className="ccl-target">{full ? <button type="button">{e.target}</button> : e.target}</p>
           ) : null}
         </li>
       ))}
@@ -97,7 +86,7 @@ function Rows({ entries, changes = false, target = true }: { entries: readonly E
   );
 }
 
-/** 範囲の切り替え（見える切り替え・メニューなし）。押すと log_get を呼び直す */
+/** 範囲の切り替え（見える切り替え・メニューなし）。押すと list_audit_events を呼び直す */
 function Seg({ on, off }: { on: Range; off?: { key: Range; why: string } }) {
   return (
     <>
@@ -147,7 +136,7 @@ export function LogCard({ state }: { state: LogState }) {
       return (
         <Card state={state}>
           <CardHead title="EG-128 の記録" sub="セイコー商事の 11 月分の請求書を送る・新しい順" />
-          <Rows entries={TICKET} changes target={false} />
+          <Rows entries={TICKET} target={false} />
           <Acts acts={[OPEN]} />
         </Card>
       );
@@ -210,7 +199,7 @@ export function LogCard({ state }: { state: LogState }) {
           <CardHead title="記録" sub={SUB_ALL} />
           <Seg on="all" />
           <p className="ccl-day">今日 12/06（日）</p>
-          <Rows entries={ALL} changes />
+          <Rows entries={ALL} full />
           <Acts acts={[OPEN]} />
         </Card>
       );

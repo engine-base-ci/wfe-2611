@@ -35,7 +35,7 @@ export const RUN_MOCKS: readonly RunMockRow[] = [
   { id: "run-done", card: "run", label: "実行の進み：結果（承認待ち）", ticket: "K-1522", note: "Claude が run_result を呼んだ後。承認は Claude の中でしない。「Kaname で承認する」＝ui/open-link。", user: RUN_PROMPT, reply: "返信の下書きを本文に入れ、承認を頼みました。Kaname で確かめてください。" },
   { id: "run-records", card: "run", label: "実行の進み：記録（横の面・全画面の形）", ticket: "K-1522", note: "「記録を開く」で開く広い形（web・デスクトップだけ）。記録は run_get で読む。止める＝run_stop。モバイルは出さず Kaname で開く。", user: RUN_PROMPT, reply: STARTED },
   { id: "run-empty", card: "run", label: "実行の進み：空（実施事項が無い）", ticket: "K-1522", note: "run_get の答えで実施事項 0 件。頼むは灰で押せない。「Kaname で実施事項を書く」＝ui/open-link。", user: ASK, reply: "EG-119 には実施事項がまだありません。" },
-  { id: "run-off-plan", card: "run", label: "実行の進み：押せない（プラン）", ticket: "K-1522", note: "run_get がプランで不可と返す（判定は T8 の 1 か所）。run_start も断る。", user: ASK, reply: READY },
+  { id: "run-off-plan", card: "run", label: "実行の進み：押せない（プラン）", ticket: "K-1522", note: "run_get がプランで不可と返す（判定は T8 の 1 か所）。run_start も断る。断りにはチケットの中身が無いので、題「Claude に頼めません」・副題と値なし（決め P25）。", user: ASK, reply: READY },
   { id: "run-off-role", card: "run", label: "実行の進み：押せない（役割・閲覧のみ）", ticket: "K-1522", note: "run_get が役割で不可と返す。run_start も断る。", user: ASK, reply: READY },
   { id: "run-off-busy", card: "run", label: "実行の進み：押せない（PC の AI が動いている）", ticket: "K-1522", note: "1 チケット 1 実行。run_get が「ほかの実行」と返す。run_start も断る。", user: ASK, reply: READY },
   { id: "run-off-stop", card: "run", label: "実行の進み：押せない（止めるは頼んだ人と管理者だけ）", ticket: "K-1522", note: "ほかの人が Claude で同じチケットを見たとき。run_stop は断る。", user: "EG-119 は今どこまで進んでる？", reply: "高本さんが Claude に頼んだ実行が進んでいます。" },

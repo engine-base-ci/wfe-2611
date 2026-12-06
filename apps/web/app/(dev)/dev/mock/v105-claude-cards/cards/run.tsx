@@ -93,7 +93,7 @@ interface CardProps {
   why?: string;
   off?: boolean;
   title?: string;
-  sub?: string;
+  sub?: string | null;
 }
 
 function Card({ state, pill, vals = [], steps, acts = [], note, why, off, title = TITLE, sub = SUB }: CardProps) {
@@ -105,7 +105,7 @@ function Card({ state, pill, vals = [], steps, acts = [], note, why, off, title 
       <div className="cr-top">
         <div>
           <h3 className="cr-title">{title}</h3>
-          <p className="cr-sub">{sub}</p>
+          {sub ? <p className="cr-sub">{sub}</p> : null}
         </div>
         {pill ? <Badge tone={pill.tone}>{pill.text}</Badge> : null}
       </div>
@@ -173,9 +173,11 @@ const RUN_VALS: readonly Val[] = [
   ["Kaname の記録", "5 件（あなたの名前・Claude から）"],
 ];
 
-function Off({ state, why }: { state: RunState; why: string }) {
+function Off({ state, why, plan = false }: { state: RunState; why: string; plan?: boolean }) {
+  // プランの断り（403・MCP_PLAN_CLOSED）はチケットの中身を返さない：題「Claude に頼めません」・副題なし・値なし（決め P25・K-1522 の行 024）
+  const head = plan ? { title: "Claude に頼めません", sub: null } : {};
   return (
-    <Card state={state} pill={{ tone: "neutral", text: "頼めません" }} vals={BEFORE_VALS.slice(0, 3)} acts={[{ ...ASK, off: true }, OPEN]} why={why} off />
+    <Card state={state} {...head} pill={{ tone: "neutral", text: "頼めません" }} vals={plan ? [] : BEFORE_VALS.slice(0, 3)} acts={[{ ...ASK, off: true }, OPEN]} why={why} off />
   );
 }
 
@@ -312,7 +314,7 @@ export function RunCard({ state }: { state: RunState }) {
         />
       );
     case "run-off-plan":
-      return <Off state={state} why="いまのプランでは Claude に頼めません。ワークスペースの管理者がプランを変えると使えます" />;
+      return <Off state={state} plan why="いまのプランでは Claude に頼めません。ワークスペースの管理者がプランを変えると使えます" />;
     case "run-off-role":
       return <Off state={state} why="担当者だけが頼めます（あなたは閲覧のみ）。担当者の高本さんに頼んでください" />;
     case "run-off-busy":

@@ -66,7 +66,8 @@ function Rows({ rows, picked }: { rows: readonly TicketRow[]; picked?: string })
 }
 
 const HEAD = <CardHead title="自分が担当のチケット" sub="終わっていない物 ・ 営業・受託開発・経理" />;
-const COUNT = `7 件のうち 5 件 ・ 期限切れ 2 件`;
+// 口（list_tickets）は総数を返さない：「<見せる数> 件を表示・ほかにもあります」（決め P33・K-1519 の件数の字）
+const COUNT = `5 件を表示・ほかにもあります ・ 期限切れ 2 件`;
 
 function Inline({ id }: { id: string }) {
   switch (id) {
@@ -106,7 +107,8 @@ function Inline({ id }: { id: string }) {
     case "list-nohit":
       return (
         <Card state={id}>
-          <CardHead title="経理のチケット" sub="期限切れ" />
+          {/* 0 件ではグループの名前が返らない：頭は headOf の字（決め P33） */}
+          <CardHead title="自分が担当のチケット" sub="期限切れ" />
           <CardState title="条件に合うチケットはありません">条件を変えるときは、会話でそのまま頼んでください。</CardState>
           <Acts acts={[OPEN]} />
         </Card>

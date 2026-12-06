@@ -49,6 +49,10 @@
   max-height: calc(var(--k-s-2xl) * 5);
   overflow-y: auto;
 }
+/* 影響の数 3 つは 1 列（縦に 3 つ・決め P30） */
+.k-v105m-confirm .k-op-stats {
+  grid-template-columns: minmax(0, 1fr);
+}
 /* 共通の部品の候補 ④ Switch：本番の k-pc-switch／k-f7-saved-switch-btn と同じトークン（--k-c-pc-switch-*）。玉が右＝できる */
 .k-v105m-sw {
   display: inline-flex;

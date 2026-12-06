@@ -28,8 +28,9 @@ export type ConfirmState =
   | "cf-off-plan"
   | "cf-auth";
 
-const ME = "高本";
-const SUB_CREATE = `作ると ${ME} さんの名前で作られ、記録に「${ME}（Claude から）」と残ります`;
+// 道具の答えに使う人の名前が無い（ctx は memberId だけ）ので「あなた」（決め P23・K-1521 の字）
+const ME = "あなた";
+const SUB_CREATE = `作ると${ME}の名前で作られ、記録に「${ME}（Claude から）」と残ります`;
 const SUB_UPDATE = `直すと記録に「${ME}（Claude から）」と変わった所が残ります`;
 const SUB_HAND = `渡すと相手に Kaname の帯と鈴で届き、記録に「${ME}（Claude から）」と残ります`;
 const OPEN: Act = { label: "Kaname で開く", external: true };

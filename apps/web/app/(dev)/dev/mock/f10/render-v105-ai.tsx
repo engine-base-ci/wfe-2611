@@ -198,7 +198,7 @@ export function WsAi({ theme, state = "list" }: WsAiProps) {
       <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="ws-ai-title">
         <header className="k-page-head">
           <h1 id="ws-ai-title">つないだ AI</h1>
-          <p className="k-page-sub">メンバーが Kaname を使えるようにした AI。覚えのない物や、抜けた人の物はここで取り消す</p>
+          <p className="k-page-sub">メンバーが Kaname を使えるようにした AI。覚えのない物はここで取り消す</p>
         </header>
         {state === "empty" ? (
           <Empty icon={<Bot size={20} />} title="まだ誰も AI をつないでいません">

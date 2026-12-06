@@ -85,7 +85,7 @@ export interface ConsentProps {
   busy?: boolean;
   /** 許すが失敗した（つながっていない・もう一度押せる） */
   failed?: boolean;
-  /** 前に同じ AI を許している（許し直すと前の許しは置き換わる） */
+  /** 前に同じ AI を許している（許し直すとつなぎがもう 1 つ増える・D-191.21） */
   again?: boolean;
 }
 
@@ -99,7 +99,7 @@ export function Consent({ ws = WS_EB, pick = false, off, busy = false, failed = 
           Claude（claude.ai）が、あなたの名前で Kaname を使えるようにします
         </p>
         {failed ? <Callout tone="danger">つなげませんでした。少し待って、もう一度「許す」を押してください</Callout> : null}
-        {again ? <NoteBox>Claude は前にもつないでいます。許すと、前のつなぎは新しいつなぎに置き換わります</NoteBox> : null}
+        {again ? <NoteBox>Claude は前にもこのワークスペースにつないでいます。許すと、つなぎがもう 1 つ増えます。前のつなぎは 自分の設定 › つないだ AI で取り消せます</NoteBox> : null}
         <WhoRow />
         {pick ? (
           <RadioGroup legend="どのワークスペースで使うか" name="ws" defaultValue={ws.id}>

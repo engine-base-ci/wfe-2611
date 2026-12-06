@@ -1,6 +1,6 @@
 "use client";
 // v1.0.5 下絵 v105-claude-cards（係 cd2）：カード「確かめ」「記録」だけが使う小さな部品。共通の形（Card・CardHead・Facts・Acts・Why・Sent・CardState・CardSkel）は ../frame の物を使う。
-//   候補 ChangeVal … 前 → 後（直す案・直した後・記録の変わった中身で同じ形。T12・T13 で共通）
+//   候補 ChangeVal … 前 → 後（直す案・直した後で同じ形。T12。記録の行には出さない＝P18）
 //   候補 FieldMark … 値の横の短い印（「直しました」・欄の誤り）
 import type { ReactNode } from "react";
 import "./confirm-log.css";

@@ -58,7 +58,7 @@ function PlanHead({ p }: { p: McpPlan }) {
     <span className="k-v105m-planhead">
       <b>{p.name}</b>
       <span>
-        {p.places} か所 ・ Claude {p.connected}
+        {p.places} か所 ・ Claude {p.active_places}
       </span>
     </span>
   );

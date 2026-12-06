@@ -106,8 +106,7 @@
 .ccl-what b {
   font-weight: var(--font-weight-semibold);
 }
-.ccl-target,
-.ccl-changes {
+.ccl-target {
   grid-column: 2;
   min-width: 0;
 }
@@ -116,28 +115,21 @@
   font-size: var(--font-text-xs-size);
   overflow-wrap: anywhere;
 }
-.ccl-changes {
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr);
-  gap: var(--k-s-xs) var(--k-s-md);
-  margin-top: var(--k-s-xs);
-  padding: var(--k-s-sm) var(--k-s-md);
-  border-radius: var(--border-radius-sm);
-  background: var(--color-background-tertiary);
-  font-size: var(--font-text-xs-size);
-}
-.ccl-changes dt {
-  color: var(--color-text-tertiary);
-}
-.ccl-pair {
-  display: contents;
+/* 全画面の対象（番号のボタン・押すと Kaname のそのチケット） */
+.ccl-target button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-info);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 @container ccf-card (max-width: 480px) {
   .ccl-log > li {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ccl-target,
-  .ccl-changes {
+  .ccl-target {
     grid-column: 1;
   }
 }
