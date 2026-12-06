@@ -2,14 +2,7 @@
 //   行 ID（K1514-API-…）は 11_tickets/K-1514.md の表と 1 対 1。土台は oauth.harness.ts（本番と同じ bootApi・関門 C1 の偽の fetch）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { describe, expect, it } from "vitest";
-import {
-  API,
-  CALLBACK,
-  CONSENT_PAGE,
-  RESOURCE,
-  oauthHelpers,
-  setupOAuth,
-} from "./oauth.harness.js";
+import { API, CALLBACK, CONSENT_PAGE, RESOURCE, oauthHelpers, setupOAuth } from "./oauth.harness.js";
 
 const w = setupOAuth("k1514p");
 const { h } = w;
@@ -235,7 +228,11 @@ describe("K-1514 /oauth/authorize", () => {
     expect(u.searchParams.get("iss")).toBe(API);
     const { u: p, token } = await person("k1514-033");
     const b = await w.authorize(id, { state: null });
-    const r = await w.consentPost(token, { request: w.requestOf(b.location), decision: "allow", workspace_id: p.tenantId });
+    const r = await w.consentPost(token, {
+      request: w.requestOf(b.location),
+      decision: "allow",
+      workspace_id: p.tenantId,
+    });
     expect(r.status, await r.clone().text()).toBe(200);
     const to = new URL(String((await h.json(r)).data!["redirect_to"]));
     expect(to.searchParams.has("state")).toBe(false);
@@ -380,9 +377,10 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     expect(await w.check(c.access, "https://api.other.example")).toBeNull();
     expect(await w.check("kma_x")).toBeNull();
     expect(await w.check(null)).toBeNull();
-    await h.admin.query("update kaname_auth.oauth_tokens set expires_at = now() - interval '1 second' where token_hash = $1", [
-      w.hash(c.access),
-    ]);
+    await h.admin.query(
+      "update kaname_auth.oauth_tokens set expires_at = now() - interval '1 second' where token_hash = $1",
+      [w.hash(c.access)],
+    );
     expect(await w.check(c.access)).toBeNull();
   });
 
@@ -435,13 +433,19 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     await h.admin.query("update subscriptions set suspended_at = null where id = $1", [sub]);
     expect(await stateOf()).toBe("ok");
     expect(
-      await w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1 and revoked_at is not null", [two.memberId]),
+      await w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1 and revoked_at is not null", [
+        two.memberId,
+      ]),
     ).toBe(0);
   });
 
   it("K1514-API-037 関係が切れたらつなぎを閉じる：left・requester・人が抜けた・会社が消えた → null・member_left・ai_disconnected・更新は invalid_grant・戻しても null（A6）", async () => {
     const { u, token } = await person("k1514-037");
-    const cases: [string, (t: { tenantId: string; memberId: string }) => Promise<unknown>, (t: { tenantId: string; memberId: string }) => Promise<unknown>][] = [
+    const cases: [
+      string,
+      (t: { tenantId: string; memberId: string }) => Promise<unknown>,
+      (t: { tenantId: string; memberId: string }) => Promise<unknown>,
+    ][] = [
       [
         "left",
         (t) => h.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [t.memberId]),
@@ -478,18 +482,25 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
         `${label}：更新から`,
       ).toEqual({ r: "member_left" });
       expect(
-        await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [wr.tenantId]),
+        await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [
+          wr.tenantId,
+        ]),
         `${label}：更新から`,
       ).toBe(1);
       expect(await w.check(cr.access), `${label}：更新から`).toBeNull();
       await back(wr);
       await cut(ws);
       expect(await w.check(c.access), label).toBeNull();
-      expect(await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [ws.memberId]), label).toEqual({
+      expect(
+        await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [ws.memberId]),
+        label,
+      ).toEqual({
         r: "member_left",
       });
       expect(
-        await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [ws.tenantId]),
+        await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [
+          ws.tenantId,
+        ]),
         label,
       ).toBe(1);
       const rf = await refresh(c.clientId, c.refresh);
@@ -584,9 +595,10 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     ] as const) {
       expect([r.status, (await json(r))["error"]]).toEqual([400, want]);
     }
-    await h.admin.query("update kaname_auth.oauth_tokens set expires_at = now() - interval '1 second' where token_hash = $1", [
-      w.hash(c.refresh),
-    ]);
+    await h.admin.query(
+      "update kaname_auth.oauth_tokens set expires_at = now() - interval '1 second' where token_hash = $1",
+      [w.hash(c.refresh)],
+    );
     const ex = await refresh(c.clientId, c.refresh);
     expect([ex.status, (await json(ex))["error"]]).toEqual([400, "invalid_grant"]);
     expect(
@@ -614,9 +626,10 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
       [w.hash(String(t["refresh_token"]))],
     );
     expect(Math.abs(rf.s - 2592000)).toBeLessThanOrEqual(5);
-    await h.admin.query("update kaname_auth.oauth_tokens set expires_at = now() - interval '1 second' where token_hash = $1", [
-      w.hash(String(t["access_token"])),
-    ]);
+    await h.admin.query(
+      "update kaname_auth.oauth_tokens set expires_at = now() - interval '1 second' where token_hash = $1",
+      [w.hash(String(t["access_token"]))],
+    );
     expect(await w.check(String(t["access_token"]))).toBeNull();
     expect((await refresh(c.clientId, String(t["refresh_token"]))).status).toBe(200);
   });
@@ -625,13 +638,15 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     const { u, token } = await person("k1514-035");
     const c = await w.connect(u, token);
     await w.check(c.access);
-    const at1 = await w.one<{ t: Date }>("select last_used_at as t from kaname_auth.oauth_grants where member_id = $1", [
-      u.memberId,
-    ]);
+    const at1 = await w.one<{ t: Date }>(
+      "select last_used_at as t from kaname_auth.oauth_grants where member_id = $1",
+      [u.memberId],
+    );
     await w.check(c.access);
-    const at2 = await w.one<{ t: Date }>("select last_used_at as t from kaname_auth.oauth_grants where member_id = $1", [
-      u.memberId,
-    ]);
+    const at2 = await w.one<{ t: Date }>(
+      "select last_used_at as t from kaname_auth.oauth_grants where member_id = $1",
+      [u.memberId],
+    );
     expect(at2.t.getTime()).toBe(at1.t.getTime());
     await h.admin.query(
       "update kaname_auth.oauth_grants set last_used_at = now() - interval '2 minutes' where member_id = $1",

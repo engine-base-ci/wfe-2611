@@ -102,7 +102,8 @@ for (const [id, c] of Object.entries(DRIVE)) {
         w,
         async (page) => {
           if (c.ua) await setUa(page, c.ua, c.touch ?? 0);
-          if (c.seen || c.device) await remember(page, { seen: c.seen ?? false, ...(c.device ? { device: c.device } : {}) });
+          if (c.seen || c.device)
+            await remember(page, { seen: c.seen ?? false, ...(c.device ? { device: c.device } : {}) });
           const m = await mockApi(page);
           await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
           await c.act(page, m);

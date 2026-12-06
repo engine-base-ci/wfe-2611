@@ -155,7 +155,10 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
     });
     await expect(card.card).toHaveAttribute("data-card-state", "off-plan");
     await expect(card.card.getByText("チケットを作る", { exact: true })).toBeVisible();
-    await expectDisabled(card.card.getByRole("button", { name: "作る", exact: true }), "プランで閉じた「作る」は押せない");
+    await expectDisabled(
+      card.card.getByRole("button", { name: "作る", exact: true }),
+      "プランで閉じた「作る」は押せない",
+    );
     await expect(card.card.getByText(PLAN_WHY_CREATE)).toBeVisible();
     expect(await card.calls("tools/call")).toEqual([]);
   });
@@ -194,7 +197,9 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
     expect(await card.calls("ui/open-link")).toEqual([]);
   });
 
-  test("K1521-UI-011 localStorage が投げる：控えを読めなくても下書きが出て「作る」が押せ、道具を 1 回呼ぶ", async ({ page }) => {
+  test("K1521-UI-011 localStorage が投げる：控えを読めなくても下書きが出て「作る」が押せ、道具を 1 回呼ぶ", async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window, "localStorage", {
         configurable: true,

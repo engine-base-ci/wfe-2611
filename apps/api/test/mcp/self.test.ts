@@ -157,7 +157,8 @@ function mcp(): Promise<McpApp> {
       tools: gate.buildRegistry([self.tools]),
       implemented: gate.implementedBy(hooks, repo),
       // K-1516 の港 McpPlanCheck と同じ形：人（McpPrincipal）とまとまりを受ける。判定はその人の会社（thread.test.ts と同じ形）
-      planAllows: async (p: { resolved: { ctx: { tenantId: string } } }, group: string) => !closed.has(`${p.resolved.ctx.tenantId}|${group}`),
+      planAllows: async (p: { resolved: { ctx: { tenantId: string } } }, group: string) =>
+        !closed.has(`${p.resolved.ctx.tenantId}|${group}`),
       audit: gate.recordAudit(h.f.pool),
       // K-1516 の港 McpTokenVerifier と同じ形：頭（Headers）を受け、Bearer の鍵の字を取り出してから人を引く
       verifyToken: async (hd: Headers) => {
@@ -315,7 +316,9 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
       expect(schema["additionalProperties"], name).toBe(false);
       // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）
       const props = (schema["properties"] ?? {}) as Record<string, Obj>;
-      for (const k of ["notification_id", "notice_id", "saved_view_id", "workspace_id", "actor_member_id"].filter((x) => x in props)) {
+      for (const k of ["notification_id", "notice_id", "saved_view_id", "workspace_id", "actor_member_id"].filter(
+        (x) => x in props,
+      )) {
         expect(String(props[k]!["description"] ?? ""), `${name}.${k}`).toMatch(/uuid/i);
       }
       const ann = (t["annotations"] ?? {}) as Obj;

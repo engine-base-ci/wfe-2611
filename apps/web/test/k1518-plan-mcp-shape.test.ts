@@ -65,8 +65,16 @@ describe("K-1518 表の値", () => {
   });
 
   it("K1518-UN-003 列の見出しと読む・書くの札：「21 か所 ・ Claude 4」・見る・記録・設定の読みは「読む」、ほかの 9 つは「書く」", () => {
-    expect(plansOf().map((p) => planHead(p))).toEqual(["21 か所 ・ Claude 4", "19 か所 ・ Claude 7", "8 か所 ・ Claude 5"]);
-    expect(GROUPS_A.filter((g) => groupKind(g.key) === "読む").map((g) => g.key)).toEqual(["view", "record", "settings_read"]);
+    expect(plansOf().map((p) => planHead(p))).toEqual([
+      "21 か所 ・ Claude 4",
+      "19 か所 ・ Claude 7",
+      "8 か所 ・ Claude 5",
+    ]);
+    expect(GROUPS_A.filter((g) => groupKind(g.key) === "読む").map((g) => g.key)).toEqual([
+      "view",
+      "record",
+      "settings_read",
+    ]);
     expect(GROUPS_A.filter((g) => groupKind(g.key) === "書く")).toHaveLength(9);
   });
 });
@@ -92,7 +100,9 @@ describe("K-1518 確かめの小窓の字", () => {
     expect(zero.stats[0]?.sub).toBe("この 30 日に使った");
     expect(zero.rows).toEqual([]);
     expect(zero.rest).toBeNull();
-    expect(impactView({ ...IMPACT_A, places: 4, rows: IMPACT_A.rows.slice(0, 4) }, GROUPS_A, CAPS_A.plans).rest).toBeNull();
+    expect(
+      impactView({ ...IMPACT_A, places: 4, rows: IMPACT_A.rows.slice(0, 4) }, GROUPS_A, CAPS_A.plans).rest,
+    ).toBeNull();
   });
 
   it("K1518-UN-005 変わること：「無料 ・ 渡す」「できる」→「できない」の 3 行（口の並び）・開けるは「できない」→「できる」", () => {
@@ -140,7 +150,9 @@ describe("K-1518 保存の後と取り合いの字", () => {
     expect(conflictText({ by_name: "佐野 美穂", at: "2026-12-06T01:08:00Z" })).toBe(
       `ほかの運営の人（佐野）が 10:08 に先に変えました。${tail}`,
     );
-    expect(conflictText({ by_name: null, at: "2026-12-05T15:30:00Z" })).toBe(`ほかの運営の人が 00:30 に先に変えました。${tail}`);
+    expect(conflictText({ by_name: null, at: "2026-12-05T15:30:00Z" })).toBe(
+      `ほかの運営の人が 00:30 に先に変えました。${tail}`,
+    );
   });
 });
 
@@ -158,11 +170,26 @@ describe("K-1518 記録", () => {
     const all = planLogItems({ plan: HISTORY_A, mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: null, planKey: null });
     expect(all).toHaveLength(6);
     expect(all[0]?.text).toBe("が Claude から使える物を変えた");
-    expect(all.map((i) => i.at)).toEqual(["12/06 10:12", "11/04 16:40", "11/04 15:10", "11/04 11:20", "10/14 09:30", "04/01 10:00"]);
-    expect(planLogItems({ plan: HISTORY_A, mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "price", planKey: null })).toHaveLength(5);
-    expect(planLogItems({ plan: HISTORY_A, mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "mcp", planKey: null })).toHaveLength(1);
-    expect(planLogItems({ plan: [], mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "mcp", planKey: "team" })).toHaveLength(1);
-    expect(planLogItems({ plan: [], mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "mcp", planKey: "business" })).toHaveLength(0);
+    expect(all.map((i) => i.at)).toEqual([
+      "12/06 10:12",
+      "11/04 16:40",
+      "11/04 15:10",
+      "11/04 11:20",
+      "10/14 09:30",
+      "04/01 10:00",
+    ]);
+    expect(
+      planLogItems({ plan: HISTORY_A, mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "price", planKey: null }),
+    ).toHaveLength(5);
+    expect(
+      planLogItems({ plan: HISTORY_A, mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "mcp", planKey: null }),
+    ).toHaveLength(1);
+    expect(
+      planLogItems({ plan: [], mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "mcp", planKey: "team" }),
+    ).toHaveLength(1);
+    expect(
+      planLogItems({ plan: [], mcp: CAPS_SAVED.history, groups: GROUPS_A, kind: "mcp", planKey: "business" }),
+    ).toHaveLength(0);
   });
 
   it("K1518-UN-011 鈴の行の文：mcp.plan_closed は決まった字・行き先は口の href（/billing）・札は設定。画面の知らせの欄の字と同じ 1 つ", () => {

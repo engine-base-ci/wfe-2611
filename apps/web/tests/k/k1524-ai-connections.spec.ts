@@ -62,7 +62,10 @@ interface AiApi {
   hold: (op: AiOp) => () => void;
   state: { mine: ReturnType<typeof MY>; all: ReturnType<typeof ALL>; capped: boolean };
 }
-async function mockAi(page: Page, o: { mine?: ReturnType<typeof MY>; all?: ReturnType<typeof ALL>; capped?: boolean } = {}) {
+async function mockAi(
+  page: Page,
+  o: { mine?: ReturnType<typeof MY>; all?: ReturnType<typeof ALL>; capped?: boolean } = {},
+) {
   const st = { mine: o.mine ?? MY(), all: o.all ?? ALL(), capped: o.capped ?? false };
   const calls: AiCall[] = [];
   const fns = new Map<AiOp, (c: AiCall) => Reply>();
@@ -111,18 +114,61 @@ async function mockAi(page: Page, o: { mine?: ReturnType<typeof MY>; all?: Retur
 
 const ME_SEC = 'section[aria-labelledby="ai-title"]';
 const WS_SEC = 'section[aria-labelledby="ws-ai-title"]';
-const rows = (page: Page, sec: string) => page.locator(`${sec} .k-set-row`).filter({ has: page.getByRole("button", { name: "取り消す" }) });
+const rows = (page: Page, sec: string) =>
+  page.locator(`${sec} .k-set-row`).filter({ has: page.getByRole("button", { name: "取り消す" }) });
 const dlg = (page: Page) => page.getByRole("alertdialog");
 const AI_PAIRS: FidelityPair[] = [
   ...F10_PAIRS.filter((p) =>
-    ["ws", "sub", "sub-item", "h1", "card", "row-set", "callout", "dialog", "dialog-title", "dialog-btn", "toast"].includes(p.name),
+    [
+      "ws",
+      "sub",
+      "sub-item",
+      "h1",
+      "card",
+      "row-set",
+      "callout",
+      "dialog",
+      "dialog-title",
+      "dialog-btn",
+      "toast",
+    ].includes(p.name),
   ),
-  { name: "desc", role: "desc", canvas: ".k-page-head p", app: ".k-page-head p", props: ["font-size", "color", "texts"] },
-  { name: "pill", role: "pill", canvas: ".k-set-pill", app: ".k-set-pill", props: ["height", "background-color", "color", "texts"] },
-  { name: "url", role: "url", canvas: ".k-f10ai-url", app: ".k-f10ai-url", props: ["font-size", "font-family", "texts"] },
+  {
+    name: "desc",
+    role: "desc",
+    canvas: ".k-page-head p",
+    app: ".k-page-head p",
+    props: ["font-size", "color", "texts"],
+  },
+  {
+    name: "pill",
+    role: "pill",
+    canvas: ".k-set-pill",
+    app: ".k-set-pill",
+    props: ["height", "background-color", "color", "texts"],
+  },
+  {
+    name: "url",
+    role: "url",
+    canvas: ".k-f10ai-url",
+    app: ".k-f10ai-url",
+    props: ["font-size", "font-family", "texts"],
+  },
   { name: "note", role: "note", canvas: ".k-set-note", app: ".k-set-note", props: ["font-size", "color", "texts"] },
-  { name: "search", role: "search", canvas: ".k-search-field", app: ".k-search-field", props: ["x", "width", "height"] },
-  { name: "caution", role: "caution", canvas: ".k-dialog-caution", app: ".k-dialog-caution", props: ["background-color", "texts"] },
+  {
+    name: "search",
+    role: "search",
+    canvas: ".k-search-field",
+    app: ".k-search-field",
+    props: ["x", "width", "height"],
+  },
+  {
+    name: "caution",
+    role: "caution",
+    canvas: ".k-dialog-caution",
+    app: ".k-dialog-caution",
+    props: ["background-color", "texts"],
+  },
   { name: "state", role: "state", canvas: ".k-state", app: ".k-state", props: ["width", "texts"] },
 ];
 
@@ -177,7 +223,9 @@ const ready = async (page: Page, id: string) => {
 };
 for (const [id, st] of Object.entries(STATES)) {
   for (const wd of MATCH_WIDTHS) {
-    test(`K1524-UI-001 ${id} 幅 ${wd}：第 2 ナビ・見出し・カード・行・札・小窓・知らせの字と形がモックと同じ`, async ({ browser }) => {
+    test(`K1524-UI-001 ${id} 幅 ${wd}：第 2 ナビ・見出し・カード・行・札・小窓・知らせの字と形がモックと同じ`, async ({
+      browser,
+    }) => {
       const { bad, rows: r } = await matchMock(
         browser,
         id,
@@ -197,7 +245,9 @@ for (const [id, st] of Object.entries(STATES)) {
   }
 }
 for (const wd of MATCH_WIDTHS) {
-  test(`K1524-UI-001 ai-ws-no-access 幅 ${wd}：管理者でない人は「この画面を見る権限がありません」の箱がモックと同じ`, async ({ browser }) => {
+  test(`K1524-UI-001 ai-ws-no-access 幅 ${wd}：管理者でない人は「この画面を見る権限がありません」の箱がモックと同じ`, async ({
+    browser,
+  }) => {
     const viewer = await viewerViaApi();
     const { bad, rows: r } = await matchMock(
       browser,
@@ -215,7 +265,9 @@ for (const wd of MATCH_WIDTHS) {
   });
 }
 
-test("K1524-UI-002 /account/ai を開くと listMyAiConnections を 1 回。見出し「つないだ AI」・パンくず「自分の設定 › つないだ AI」・第 2 ナビの今の場所・行の字・仕事中の札は 1 行目だけ", async ({ page }) => {
+test("K1524-UI-002 /account/ai を開くと listMyAiConnections を 1 回。見出し「つないだ AI」・パンくず「自分の設定 › つないだ AI」・第 2 ナビの今の場所・行の字・仕事中の札は 1 行目だけ", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   await openAt(page, owner.token, "/account/ai");
   await expect(page.locator(ME_SEC).getByRole("heading", { level: 1, name: "つないだ AI", exact: true })).toBeVisible();
@@ -234,10 +286,15 @@ test("K1524-UI-002 /account/ai を開くと listMyAiConnections を 1 回。見�
   await expect(page.locator(ME_SEC)).toContainText("Claude がしたことは、あなたの名前で記録に残る");
   // カードの題 2 つと HowCard の下の字（確認 K-1524-C の F5・下絵と本番が同じ部品なので UI-001 では言い当てない）
   await expect(page.locator(`${ME_SEC} h2`)).toHaveText(["つないだ AI", "Claude につなぐには"]);
-  await expect(page.locator(ME_SEC)).toContainText("Claude の 設定 › コネクタ › カスタムコネクタを追加 に、この URL を貼る。Kaname のログインと許可の画面が開く");
+  await expect(page.locator(ME_SEC)).toContainText(
+    "Claude の 設定 › コネクタ › カスタムコネクタを追加 に、この URL を貼る。Kaname のログインと許可の画面が開く",
+  );
 });
 
-test("K1524-UI-003 まだ無い：「まだ AI をつないでいません」とつなぎ方のカード。URL は Kaname の口の出どころ＋/mcp・［写す］で同じ字が写り「URL を写しました」", async ({ page, context }) => {
+test("K1524-UI-003 まだ無い：「まだ AI をつないでいません」とつなぎ方のカード。URL は Kaname の口の出どころ＋/mcp・［写す］で同じ字が写り「URL を写しました」", async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await mockAi(page, { mine: [] });
   await openAt(page, owner.token, "/account/ai");
@@ -250,7 +307,9 @@ test("K1524-UI-003 まだ無い：「まだ AI をつないでいません」と
   await expect(rows(page, ME_SEC)).toHaveCount(0);
 });
 
-test("K1524-UI-004 読み込み中：答えを待つ間は見出しと第 2 ナビが出て、並びの所は棒（status「つないだ AI を読み込んでいます…」）。答えで行 2", async ({ page }) => {
+test("K1524-UI-004 読み込み中：答えを待つ間は見出しと第 2 ナビが出て、並びの所は棒（status「つないだ AI を読み込んでいます…」）。答えで行 2", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   const open = mk.hold("mine");
   await openAt(page, owner.token, "/account/ai");
@@ -262,7 +321,9 @@ test("K1524-UI-004 読み込み中：答えを待つ間は見出しと第 2 ナ�
   await expect(page.locator(`${ME_SEC} [aria-busy="true"]`)).toHaveCount(0);
 });
 
-test("K1524-UI-005 読めなかった（503）：「読み込めませんでした」の箱・［もう一度］で読み直して行 2", async ({ page }) => {
+test("K1524-UI-005 読めなかった（503）：「読み込めませんでした」の箱・［もう一度］で読み直して行 2", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   mk.queue("mine", err(503, "E-PAGE-003"));
   await openAt(page, owner.token, "/account/ai");
@@ -272,7 +333,9 @@ test("K1524-UI-005 読めなかった（503）：「読み込めませんでし�
   await expect.poll(() => mk.count("mine")).toBe(2);
 });
 
-test("K1524-UI-006 本人の取り消し：確かめの題・仕事中の注意。［やめる］は口を呼ばない。［取り消す］で DELETE 1 回 → 読み直して行が消え「Claude（claude.ai）のつなぎを取り消しました」", async ({ page }) => {
+test("K1524-UI-006 本人の取り消し：確かめの題・仕事中の注意。［やめる］は口を呼ばない。［取り消す］で DELETE 1 回 → 読み直して行が消え「Claude（claude.ai）のつなぎを取り消しました」", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   await openAt(page, owner.token, "/account/ai");
   await rows(page, ME_SEC).first().getByRole("button", { name: "取り消す" }).click();
@@ -290,13 +353,17 @@ test("K1524-UI-006 本人の取り消し：確かめの題・仕事中の注意�
   await expect(rows(page, ME_SEC).first()).toContainText("Claude Desktop");
 });
 
-test("K1524-UI-007 取り消せなかった（503）：小窓が閉じ、赤い箱「取り消せませんでした。つなぎはまだ生きています…」・行は残る。もう一度押すと通って箱が消える", async ({ page }) => {
+test("K1524-UI-007 取り消せなかった（503）：小窓が閉じ、赤い箱「取り消せませんでした。つなぎはまだ生きています…」・行は残る。もう一度押すと通って箱が消える", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   mk.queue("revokeMine", err(503, "E-PAGE-003"));
   await openAt(page, owner.token, "/account/ai");
   await rows(page, ME_SEC).first().getByRole("button", { name: "取り消す" }).click();
   await dlg(page).getByRole("button", { name: "取り消す" }).click();
-  await expect(page.locator('.k-callout[data-tone="danger"]')).toContainText("取り消せませんでした。つなぎはまだ生きています");
+  await expect(page.locator('.k-callout[data-tone="danger"]')).toContainText(
+    "取り消せませんでした。つなぎはまだ生きています",
+  );
   await expect(dlg(page)).toHaveCount(0);
   await expect(rows(page, ME_SEC)).toHaveCount(2);
   await rows(page, ME_SEC).first().getByRole("button", { name: "取り消す" }).click();
@@ -305,7 +372,9 @@ test("K1524-UI-007 取り消せなかった（503）：小窓が閉じ、赤い�
   await expect(page.locator(".k-callout")).toHaveCount(0);
 });
 
-test("K1524-UI-008 対象の状態：ほかの所でもう取り消されていた（404）→ 読み直して行が消え「このつなぎはもう取り消されていました」・赤い箱は出ない", async ({ page }) => {
+test("K1524-UI-008 対象の状態：ほかの所でもう取り消されていた（404）→ 読み直して行が消え「このつなぎはもう取り消されていました」・赤い箱は出ない", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   mk.set("revokeMine", (c) => {
     mk.state.mine = mk.state.mine.filter((x) => x.id !== c.id);
@@ -319,7 +388,9 @@ test("K1524-UI-008 対象の状態：ほかの所でもう取り消されてい�
   await expect(page.locator(".k-callout")).toHaveCount(0);
 });
 
-test("K1524-UI-009 操作の揺れ：答えを待つ間は［取り消す］が処理中・［やめる］も Esc も効かない。2 回押しても DELETE は 1 回", async ({ page }) => {
+test("K1524-UI-009 操作の揺れ：答えを待つ間は［取り消す］が処理中・［やめる］も Esc も効かない。2 回押しても DELETE は 1 回", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   const open = mk.hold("revokeMine");
   await openAt(page, owner.token, "/account/ai");
@@ -335,7 +406,9 @@ test("K1524-UI-009 操作の揺れ：答えを待つ間は［取り消す］が�
   await expect.poll(() => mk.count("revokeMine")).toBe(1);
 });
 
-test("K1524-UI-010 /workspace/ai（管理者）：listAiConnections を 1 回。会社の帯・第 2 ナビの「つないだ AI」（記録と設定の間・今の場所）・カードの題「会社の全員（5 件）」・行「佐藤 花子 ・ Claude（claude.ai）」・まだ使っていない", async ({ page }) => {
+test("K1524-UI-010 /workspace/ai（管理者）：listAiConnections を 1 回。会社の帯・第 2 ナビの「つないだ AI」（記録と設定の間・今の場所）・カードの題「会社の全員（5 件）」・行「佐藤 花子 ・ Claude（claude.ai）」・まだ使っていない", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   await openAt(page, owner.token, "/workspace/ai");
   await expect(page.locator(WS_SEC).getByRole("heading", { level: 1, name: "つないだ AI", exact: true })).toBeVisible();
@@ -351,7 +424,9 @@ test("K1524-UI-010 /workspace/ai（管理者）：listAiConnections を 1 回。
   await expect(rows(page, WS_SEC).nth(3)).toContainText("最後に使った まだ使っていない");
 });
 
-test("K1524-UI-011 名前で探す：「佐藤」で 1 件・題「会社の全員（1 件）」・URL は ?q=佐藤 に置き換わり口は呼び直さない。「　佐藤　」も同じ・合わない字は「合う物がありません」・?q 付きで開くと絞った形", async ({ page }) => {
+test("K1524-UI-011 名前で探す：「佐藤」で 1 件・題「会社の全員（1 件）」・URL は ?q=佐藤 に置き換わり口は呼び直さない。「　佐藤　」も同じ・合わない字は「合う物がありません」・?q 付きで開くと絞った形", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   await openAt(page, owner.token, "/workspace/ai");
   await expect(rows(page, WS_SEC)).toHaveCount(5);
@@ -371,7 +446,9 @@ test("K1524-UI-011 名前で探す：「佐藤」で 1 件・題「会社の全�
   await expect(box).toHaveValue("佐藤");
 });
 
-test("K1524-UI-012 管理者がほかの人の分を取り消す：題「佐藤 花子 さんの Claude（claude.ai）のつなぎを取り消します」・本人に知らせる字。DELETE /ai-connections/<id> 1 回 → 読み直して 4 件・知らせ", async ({ page }) => {
+test("K1524-UI-012 管理者がほかの人の分を取り消す：題「佐藤 花子 さんの Claude（claude.ai）のつなぎを取り消します」・本人に知らせる字。DELETE /ai-connections/<id> 1 回 → 読み直して 4 件・知らせ", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   await openAt(page, owner.token, "/workspace/ai");
   await rows(page, WS_SEC).nth(2).getByRole("button", { name: "取り消す" }).click();
@@ -387,7 +464,9 @@ test("K1524-UI-012 管理者がほかの人の分を取り消す：題「佐藤 
   await expect(page.locator(WS_SEC)).toContainText("会社の全員（4 件）");
 });
 
-test("K1524-UI-013 管理者が管理の画面で自分の分（mine）を取り消す：題に「さんの」が付かず、本人の字（Claude からつなぎ直す）", async ({ page }) => {
+test("K1524-UI-013 管理者が管理の画面で自分の分（mine）を取り消す：題に「さんの」が付かず、本人の字（Claude からつなぎ直す）", async ({
+  page,
+}) => {
   await mockAi(page);
   await openAt(page, owner.token, "/workspace/ai");
   await rows(page, WS_SEC).nth(1).getByRole("button", { name: "取り消す" }).click();
@@ -396,7 +475,9 @@ test("K1524-UI-013 管理者が管理の画面で自分の分（mine）を取り
   await expect(dlg(page)).toContainText("Claude からつなぎ直します");
 });
 
-test("K1524-UI-014 会社でまだ誰もつないでいない：「まだ誰も AI をつないでいません」・探す欄とカードは出ない", async ({ page }) => {
+test("K1524-UI-014 会社でまだ誰もつないでいない：「まだ誰も AI をつないでいません」・探す欄とカードは出ない", async ({
+  page,
+}) => {
   await mockAi(page, { all: [] });
   await openAt(page, owner.token, "/workspace/ai");
   await expect(page.getByText("まだ誰も AI をつないでいません", { exact: true })).toBeVisible();
@@ -404,7 +485,9 @@ test("K1524-UI-014 会社でまだ誰もつないでいない：「まだ誰も 
   await expect(page.locator(`${WS_SEC} .k-set-card`)).toHaveCount(0);
 });
 
-test("K1524-UI-015 管理者でない人：閲覧のみ（R4）は口を呼ばずに「この画面を見る権限がありません」。管理者でも口が 403 なら同じ画面", async ({ page }) => {
+test("K1524-UI-015 管理者でない人：閲覧のみ（R4）は口を呼ばずに「この画面を見る権限がありません」。管理者でも口が 403 なら同じ画面", async ({
+  page,
+}) => {
   const viewer = await viewerViaApi();
   const mk = await mockAi(page);
   await openAt(page, viewer.token, "/workspace/ai");
@@ -417,7 +500,9 @@ test("K1524-UI-015 管理者でない人：閲覧のみ（R4）は口を呼ば�
   await expect(page.locator(WS_SEC)).toHaveCount(0);
 });
 
-test("K1524-UI-016 500 件で切った答え（capped）：カードの上に「多いので、最後に使った新しい順に 500 件まで出しています」", async ({ page }) => {
+test("K1524-UI-016 500 件で切った答え（capped）：カードの上に「多いので、最後に使った新しい順に 500 件まで出しています」", async ({
+  page,
+}) => {
   await mockAi(page, { capped: true });
   await openAt(page, owner.token, "/workspace/ai");
   await expect(page.locator(WS_SEC)).toContainText("多いので、最後に使った新しい順に 500 件まで出しています");
@@ -427,24 +512,38 @@ test("K1524-UI-016 500 件で切った答え（capped）：カードの上に「
   await expect(page.locator(WS_SEC)).not.toContainText("500 件まで");
 });
 
-test("K1524-UI-017 入口：自分の設定の第 2 ナビは「プロフィール・ログインと安全・つないだ AI・PC と使った量・…」で、押すと /account/ai へ（頁を読み直さない）。記録の画面の第 2 ナビから /workspace/ai へ", async ({ page }) => {
+test("K1524-UI-017 入口：自分の設定の第 2 ナビは「プロフィール・ログインと安全・つないだ AI・PC と使った量・…」で、押すと /account/ai へ（頁を読み直さない）。記録の画面の第 2 ナビから /workspace/ai へ", async ({
+  page,
+}) => {
   await mockAi(page);
   await mockOps(page);
   await openAt(page, owner.token, "/account");
   const me = page.locator('aside[aria-label="自分の設定の中"]');
-  await expect(me.locator(".k-me-sub-t")).toHaveText(["プロフィール", "ログインと安全", "つないだ AI", "PC と使った量", "預けたログイン情報", "お知らせ"]);
+  await expect(me.locator(".k-me-sub-t")).toHaveText([
+    "プロフィール",
+    "ログインと安全",
+    "つないだ AI",
+    "PC と使った量",
+    "預けたログイン情報",
+    "お知らせ",
+  ]);
   await page.evaluate(() => ((window as unknown as { __k1524: number }).__k1524 = 1));
   await me.getByRole("link", { name: "つないだ AI", exact: true }).click();
   await expectArrived(page, /\/account\/ai$/);
   expect(await page.evaluate(() => (window as unknown as { __k1524?: number }).__k1524)).toBe(1);
   await page.goto("/audit");
-  await page.locator('aside[aria-label="ワークスペースの管理の中"]').getByRole("link", { name: "つないだ AI", exact: true }).click();
+  await page
+    .locator('aside[aria-label="ワークスペースの管理の中"]')
+    .getByRole("link", { name: "つないだ AI", exact: true })
+    .click();
   await expectArrived(page, /\/workspace\/ai$/);
   await expect(rows(page, WS_SEC)).toHaveCount(5);
 });
 
 for (const path of ["/account/ai", "/workspace/ai"]) {
-  test(`K1524-UI-018 ${path} 幅 375・768・1024・1440：横にはみ出さない。375 は第 2 ナビがボタン「… › つないだ AI ▾」`, async ({ page }) => {
+  test(`K1524-UI-018 ${path} 幅 375・768・1024・1440：横にはみ出さない。375 は第 2 ナビがボタン「… › つないだ AI ▾」`, async ({
+    page,
+  }) => {
     await mockAi(page);
     for (const wd of [375, 768, 1024, 1440]) {
       await openAt(page, owner.token, path, wd);
@@ -456,7 +555,9 @@ for (const path of ["/account/ai", "/workspace/ai"]) {
   });
 }
 
-test("K1524-UI-019 キーボード：頁の始めから Tab を押して行の［取り消す］に届き Enter で小窓・焦点は［やめる］・Esc で閉じて焦点は押した［取り消す］に戻る", async ({ page }) => {
+test("K1524-UI-019 キーボード：頁の始めから Tab を押して行の［取り消す］に届き Enter で小窓・焦点は［やめる］・Esc で閉じて焦点は押した［取り消す］に戻る", async ({
+  page,
+}) => {
   await mockAi(page);
   await openAt(page, owner.token, "/account/ai");
   const btn = rows(page, ME_SEC).first().getByRole("button", { name: "取り消す" });
@@ -475,9 +576,14 @@ test("K1524-UI-019 キーボード：頁の始めから Tab を押して行の�
   await expect(btn).toBeFocused();
 });
 
-test("K1524-UI-020 記録の画面・閲覧のみ（R4）：口を 1 回呼び、scope self は本文だけ（見出しの下「自分の操作と、見られるチケットの記録」・札なし・会社の帯と第 2 ナビなし・パンくず「記録」）・下の字は管理者だけが全体", async ({ page }) => {
+test("K1524-UI-020 記録の画面・閲覧のみ（R4）：口を 1 回呼び、scope self は本文だけ（見出しの下「自分の操作と、見られるチケットの記録」・札なし・会社の帯と第 2 ナビなし・パンくず「記録」）・下の字は管理者だけが全体", async ({
+  page,
+}) => {
   const viewer = await viewerViaApi();
-  const mk = await mockOps(page, { scope: "self", entries: [entry({ id: "s1", text: "チケット EG-87 の本文を直した" })] });
+  const mk = await mockOps(page, {
+    scope: "self",
+    entries: [entry({ id: "s1", text: "チケット EG-87 の本文を直した" })],
+  });
   await openAt(page, viewer.token, "/audit");
   const sec = page.locator('section[aria-labelledby="log-title"]');
   await expect(sec).toContainText("自分の操作と、見られるチケットの記録");
@@ -490,9 +596,14 @@ test("K1524-UI-020 記録の画面・閲覧のみ（R4）：口を 1 回呼び�
   await expect(sec).not.toContainText("自分のグループのチケットと");
 });
 
-test("K1524-UI-021 記録の画面：Claude からの行（via claude）は「高本 聖斗（Claude から） が …」・ほかの行は名前のまま", async ({ page }) => {
+test("K1524-UI-021 記録の画面：Claude からの行（via claude）は「高本 聖斗（Claude から） が …」・ほかの行は名前のまま", async ({
+  page,
+}) => {
   await mockOps(page, {
-    entries: [entry({ id: "c1", text: "チケット EG-90 を作った", via: "claude" }), entry({ id: "c2", text: "チケット EG-91 を作った" })],
+    entries: [
+      entry({ id: "c1", text: "チケット EG-90 を作った", via: "claude" }),
+      entry({ id: "c2", text: "チケット EG-91 を作った" }),
+    ],
   });
   await openAt(page, owner.token, "/audit");
   const line = page.locator(".k-f10w-line");
@@ -500,7 +611,9 @@ test("K1524-UI-021 記録の画面：Claude からの行（via claude）は「�
   await expect(line.filter({ hasText: "EG-91" })).toHaveText("高本 聖斗 が チケット EG-91 を作った");
 });
 
-test("K1524-UI-022 記録の画面・閲覧のみの口が 403（依頼する側など）→「この画面を見る権限がありません」・本文は出ない", async ({ page }) => {
+test("K1524-UI-022 記録の画面・閲覧のみの口が 403（依頼する側など）→「この画面を見る権限がありません」・本文は出ない", async ({
+  page,
+}) => {
   const viewer = await viewerViaApi();
   const mk = await mockOps(page);
   mk.set("audit", () => err(403, "FORBIDDEN"));
@@ -510,7 +623,9 @@ test("K1524-UI-022 記録の画面・閲覧のみの口が 403（依頼する側
   await expect.poll(() => mk.count("audit")).toBe(1);
 });
 
-test("K1524-UI-023 /workspace/ai の読み込み中：会社の帯と第 2 ナビが出て、並びの所は棒（status「つないだ AI を読み込んでいます…」）。答えで行 5（本人の画面と同じ部品・P34）", async ({ page }) => {
+test("K1524-UI-023 /workspace/ai の読み込み中：会社の帯と第 2 ナビが出て、並びの所は棒（status「つないだ AI を読み込んでいます…」）。答えで行 5（本人の画面と同じ部品・P34）", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   const open = mk.hold("all");
   await openAt(page, owner.token, "/workspace/ai");
@@ -523,7 +638,9 @@ test("K1524-UI-023 /workspace/ai の読み込み中：会社の帯と第 2 ナ�
   await expect(page.locator(`${WS_SEC} [aria-busy="true"]`)).toHaveCount(0);
 });
 
-test("K1524-UI-024 /workspace/ai の一覧の口が 503：「読み込めませんでした」の箱・［もう一度］で読み直して行 5（本人の画面と同じ部品・P34）", async ({ page }) => {
+test("K1524-UI-024 /workspace/ai の一覧の口が 503：「読み込めませんでした」の箱・［もう一度］で読み直して行 5（本人の画面と同じ部品・P34）", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   mk.queue("all", err(503, "E-PAGE-003"));
   await openAt(page, owner.token, "/workspace/ai");
@@ -534,13 +651,17 @@ test("K1524-UI-024 /workspace/ai の一覧の口が 503：「読み込めませ�
   await expect.poll(() => mk.count("all")).toBe(2);
 });
 
-test("K1524-UI-025 管理の画面で取り消しの口が 503：小窓が閉じ赤い箱・行は 5 のまま。次に 404 なら「このつなぎはもう取り消されていました」・読み直して行 4・赤い箱は消える", async ({ page }) => {
+test("K1524-UI-025 管理の画面で取り消しの口が 503：小窓が閉じ赤い箱・行は 5 のまま。次に 404 なら「このつなぎはもう取り消されていました」・読み直して行 4・赤い箱は消える", async ({
+  page,
+}) => {
   const mk = await mockAi(page);
   mk.queue("revokeAll", err(503, "E-PAGE-003"));
   await openAt(page, owner.token, "/workspace/ai");
   await openRevoke(page, WS_SEC, 2);
   await dlg(page).getByRole("button", { name: "取り消す" }).click();
-  await expect(page.locator('.k-callout[data-tone="danger"]')).toContainText("取り消せませんでした。つなぎはまだ生きています");
+  await expect(page.locator('.k-callout[data-tone="danger"]')).toContainText(
+    "取り消せませんでした。つなぎはまだ生きています",
+  );
   await expect(dlg(page)).toHaveCount(0);
   await expect(rows(page, WS_SEC)).toHaveCount(5);
   mk.set("revokeAll", (c) => {
@@ -555,7 +676,9 @@ test("K1524-UI-025 管理の画面で取り消しの口が 503：小窓が閉じ
   await expect.poll(() => mk.calls.filter((c) => c.op === "revokeAll").map((c) => c.id)).toEqual([G3, G3]);
 });
 
-test("K1524-UI-026 ［写す］が断られた（clipboard が使えない）：一覧の下にもつなぎ方のカードがあり、知らせ「写せませんでした」・「URL を写しました」は出ない", async ({ page }) => {
+test("K1524-UI-026 ［写す］が断られた（clipboard が使えない）：一覧の下にもつなぎ方のカードがあり、知らせ「写せませんでした」・「URL を写しました」は出ない", async ({
+  page,
+}) => {
   await mockAi(page);
   await openAt(page, owner.token, "/account/ai");
   await expect(rows(page, ME_SEC)).toHaveCount(2);

@@ -18,14 +18,25 @@ import type { Hook } from "../../src/contract/deps.js";
 import type { HookDeps, HookModule } from "../../src/hooks/registry.js";
 import { setupThread, type Person, type Ticket } from "../features/F6/thread.harness.js";
 
-type Sc = Record<string, unknown> & { data?: unknown; meta?: Record<string, unknown>; status?: number; code?: string | null };
+type Sc = Record<string, unknown> & {
+  data?: unknown;
+  meta?: Record<string, unknown>;
+  status?: number;
+  code?: string | null;
+};
 type Res = { isError?: boolean; structuredContent?: Sc; content?: { type: string; text: string }[] };
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..", "..", "src");
 const WEB = "https://app.kaname.test";
-const HOOK_FILES = ["ticket-timeline", "ticket-message-post", "ticket-message-edit", "ticket-decisions", "ticket-decision-update"];
+const HOOK_FILES = [
+  "ticket-timeline",
+  "ticket-message-post",
+  "ticket-message-edit",
+  "ticket-decisions",
+  "ticket-decision-update",
+];
 const OPS = [
   "listTicketTimeline",
   "createTicketMessage",
@@ -96,15 +107,24 @@ async function rpc(p: Person, method: string, params?: unknown): Promise<Any> {
   const { app } = await (mcp ??= build());
   const r = await app.request("http://localhost/mcp", {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${tokenOf(p)}` },
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer ${tokenOf(p)}`,
+    },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++seq, method, ...(params === undefined ? {} : { params }) }),
   });
   expect(r.status, `${method} の HTTP`).toBe(200);
   return (await r.json()) as Any;
 }
 const m = {
-  list: async (p: Person) => (await rpc(p, "tools/list")).result.tools as { name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }[],
-  call: async (p: Person, name: string, args: Record<string, unknown>) => (await rpc(p, "tools/call", { name, arguments: args })).result as Res,
+  list: async (p: Person) =>
+    (await rpc(p, "tools/list")).result.tools as {
+      name: string;
+      annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+    }[],
+  call: async (p: Person, name: string, args: Record<string, unknown>) =>
+    (await rpc(p, "tools/call", { name, arguments: args })).result as Res,
 };
 
 const PLAN_CLOSED = "いまのプランでは使えません";
@@ -123,12 +143,19 @@ const planRejected = (r: Res, label: string, name = "") => {
   expect(txt(r), name).toContain(`${PLAN_CLOSED}（${label}）`);
   expect(sc(r).data, name).toBeUndefined();
 };
-const msgs = (t: Ticket) => h.num("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'post'", [t.id]);
+const msgs = (t: Ticket) =>
+  h.num("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'post'", [t.id]);
 const msg = (id: string) =>
-  h.one<{ body: string; author_member_id: string; created_by: string; edited_at: Date | null; deleted_at: Date | null; reactions: Record<string, unknown> }>(
-    "select body, author_member_id, created_by, edited_at, deleted_at, reactions from ticket_messages where id = $1",
-    [id],
-  );
+  h.one<{
+    body: string;
+    author_member_id: string;
+    created_by: string;
+    edited_at: Date | null;
+    deleted_at: Date | null;
+    reactions: Record<string, unknown>;
+  }>("select body, author_member_id, created_by, edited_at, deleted_at, reactions from ticket_messages where id = $1", [
+    id,
+  ]);
 const decisions = (t: Ticket) => h.num("select count(*) as n from ticket_decisions where ticket_id = $1", [t.id]);
 const rest = async (p: Person, path: string) => h.json(await h.req(p, "GET", path));
 const addDecision = async (p: Person, t: Ticket, text = "支払いは翌月末") => {
@@ -136,7 +163,9 @@ const addDecision = async (p: Person, t: Ticket, text = "支払いは翌月末")
   return (j.data as { decision: { id: string } }).decision.id;
 };
 const stageOf = (t: Ticket) =>
-  h.one<{ key: string }>("select s.key from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1", [t.id]);
+  h.one<{ key: string }>("select s.key from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1", [
+    t.id,
+  ]);
 const audits = (p: Person) =>
   h.f.admin
     .query<{ target_id: string; payload: Record<string, unknown> }>(
@@ -274,7 +303,10 @@ describe("K-1528 やり取りに書く", () => {
 
   it("K1528-API-010 段の欄（stage_key）を渡すと口を呼ばずに断る（欄 stage_key）。行は 0・段は作業中のまま", async () => {
     const t = await h.ticket({ stage: "doing" });
-    inputRejected(await m.call(h.boss, "post_ticket_message", { ticket_id: t.id, body: "保留にします", stage_key: "hold" }), "stage_key");
+    inputRejected(
+      await m.call(h.boss, "post_ticket_message", { ticket_id: t.id, body: "保留にします", stage_key: "hold" }),
+      "stage_key",
+    );
     expect(await msgs(t)).toBe(0);
     expect((await stageOf(t)).key).toBe("doing");
   });
@@ -354,7 +386,8 @@ describe("K-1528 書き込みを直す・消す・☆", () => {
   it("K1528-API-017 消す守り：本人でもマネージャーでもない人（書ける人・閲覧のみ）は 403 で消えない。マネージャーは消せて by_manager true", async () => {
     const t = await h.ticket();
     const id = await h.post(t, h.writer, { body: "人の書き込み" });
-    for (const p of [h.boss, h.viewer]) expect(sc(await m.call(p, "delete_ticket_message", { message_id: id })).status, p.id).toBe(403);
+    for (const p of [h.boss, h.viewer])
+      expect(sc(await m.call(p, "delete_ticket_message", { message_id: id })).status, p.id).toBe(403);
     expect((await msg(id)).deleted_at).toBeNull();
     const r = await m.call(h.manager, "delete_ticket_message", { message_id: id });
     expect((sc(r).data as { deleted: { by_manager: boolean } }).deleted.by_manager).toBe(true);
@@ -377,9 +410,15 @@ describe("K-1528 書き込みを直す・消す・☆", () => {
   it("K1528-API-019 ☆：押すと付き（starred true・stars 1）、もう一度押すと外れる（false・0）。閲覧のみの人も押せる", async () => {
     const t = await h.ticket();
     const id = await h.post(t, h.writer, { body: "☆" });
-    const a = sc(await m.call(h.viewer, "star_ticket_message", { message_id: id })).data as { starred: boolean; stars: number };
+    const a = sc(await m.call(h.viewer, "star_ticket_message", { message_id: id })).data as {
+      starred: boolean;
+      stars: number;
+    };
     expect([a.starred, a.stars]).toEqual([true, 1]);
-    const b = sc(await m.call(h.viewer, "star_ticket_message", { message_id: id })).data as { starred: boolean; stars: number };
+    const b = sc(await m.call(h.viewer, "star_ticket_message", { message_id: id })).data as {
+      starred: boolean;
+      stars: number;
+    };
     expect([b.starred, b.stars]).toEqual([false, 0]);
   });
 
@@ -387,7 +426,8 @@ describe("K-1528 書き込みを直す・消す・☆", () => {
     const t = await h.ticket();
     const id = await h.post(t, h.writer, { body: "☆ させない" });
     const before = (await msg(id)).reactions;
-    for (const p of [h.stranger, h.outsider]) expect(sc(await m.call(p, "star_ticket_message", { message_id: id })).status, p.id).toBe(404);
+    for (const p of [h.stranger, h.outsider])
+      expect(sc(await m.call(p, "star_ticket_message", { message_id: id })).status, p.id).toBe(404);
     expect((await msg(id)).reactions).toEqual(before);
   });
 });
@@ -416,7 +456,11 @@ describe("K-1528 決定", () => {
   it("K1528-API-023 create_ticket_decision：書ける人が足すと決定の行 1・決めた人と作った人は本人・やり取りに 1 行", async () => {
     const t = await h.ticket();
     const before = await h.num("select count(*) as n from ticket_messages where ticket_id = $1", [t.id]);
-    const r = await m.call(h.writer, "create_ticket_decision", { ticket_id: t.id, text: "支払いは翌月末", reason: "先方の締め日" });
+    const r = await m.call(h.writer, "create_ticket_decision", {
+      ticket_id: t.id,
+      text: "支払いは翌月末",
+      reason: "先方の締め日",
+    });
     expect(r.isError === true).toBe(false);
     const d = (sc(r).data as { decision: { id: string } }).decision;
     const row = await h.one<{ text: string; decided_by: string; created_by: string }>(
@@ -434,7 +478,9 @@ describe("K-1528 決定", () => {
       status: 403,
       code: "FORBIDDEN",
     });
-    expect(sc(await m.call(h.outsider, "create_ticket_decision", { ticket_id: t.id, text: "決めた" })).status).toBe(404);
+    expect(sc(await m.call(h.outsider, "create_ticket_decision", { ticket_id: t.id, text: "決めた" })).status).toBe(
+      404,
+    );
     expect(await decisions(t)).toBe(0);
   });
 
@@ -443,7 +489,11 @@ describe("K-1528 決定", () => {
     const a = await m.call(h.writer, "create_ticket_decision", { ticket_id: t.id, text: "　 " });
     expect(err(a)).toEqual({ isError: true, status: 422, code: "E-VAL-042" });
     expect(txt(a)).toContain("text");
-    const b = await m.call(h.writer, "create_ticket_decision", { ticket_id: t.id, text: "決めた", decided_by_member_id: h.outsider.id });
+    const b = await m.call(h.writer, "create_ticket_decision", {
+      ticket_id: t.id,
+      text: "決めた",
+      decided_by_member_id: h.outsider.id,
+    });
     expect(err(b)).toEqual({ isError: true, status: 404, code: "E-PAGE-001" });
     expect(await decisions(t)).toBe(0);
   });
@@ -451,12 +501,23 @@ describe("K-1528 決定", () => {
   it("K1528-API-026 update_ticket_decision revise：新しい行ができ、古い行に改めた先の印。同じ古い id でもう一度改めると 409・E-CONF-031 で行は増えない", async () => {
     const t = await h.ticket();
     const old = await addDecision(h.writer, t);
-    const r = await m.call(h.writer, "update_ticket_decision", { decision_id: old, action: "revise", text: "翌々月末", reason: "先方の都合" });
+    const r = await m.call(h.writer, "update_ticket_decision", {
+      decision_id: old,
+      action: "revise",
+      text: "翌々月末",
+      reason: "先方の都合",
+    });
     const nu = (sc(r).data as { decision: { id: string } }).decision.id;
     expect(nu).not.toBe(old);
-    expect((await h.one<{ s: string | null }>("select superseded_by_id as s from ticket_decisions where id = $1", [old])).s).toBe(nu);
+    expect(
+      (await h.one<{ s: string | null }>("select superseded_by_id as s from ticket_decisions where id = $1", [old])).s,
+    ).toBe(nu);
     expect(await decisions(t)).toBe(2);
-    const again = await m.call(h.writer, "update_ticket_decision", { decision_id: old, action: "revise", text: "もう一度" });
+    const again = await m.call(h.writer, "update_ticket_decision", {
+      decision_id: old,
+      action: "revise",
+      text: "もう一度",
+    });
     expect(err(again)).toEqual({ isError: true, status: 409, code: "E-CONF-031" });
     expect(await decisions(t)).toBe(2);
   });
@@ -467,10 +528,17 @@ describe("K-1528 決定", () => {
     const bad = await m.call(h.writer, "update_ticket_decision", { decision_id: id, action: "cancel", reason: "  " });
     expect(err(bad)).toEqual({ isError: true, status: 422, code: "E-VAL-045" });
     expect(txt(bad)).toContain("reason");
-    const ok = await m.call(h.writer, "update_ticket_decision", { decision_id: id, action: "cancel", reason: "先方が撤回" });
+    const ok = await m.call(h.writer, "update_ticket_decision", {
+      decision_id: id,
+      action: "cancel",
+      reason: "先方が撤回",
+    });
     expect(ok.isError === true).toBe(false);
     expect(
-      await h.one<{ r: string; c: boolean }>("select cancel_reason as r, cancelled_at is not null as c from ticket_decisions where id = $1", [id]),
+      await h.one<{ r: string; c: boolean }>(
+        "select cancel_reason as r, cancelled_at is not null as c from ticket_decisions where id = $1",
+        [id],
+      ),
     ).toEqual({ r: "先方が撤回", c: true });
   });
 
@@ -478,9 +546,14 @@ describe("K-1528 決定", () => {
     const t = await h.ticket();
     const id = await addDecision(h.writer, t);
     inputRejected(await m.call(h.writer, "update_ticket_decision", { decision_id: id, action: "promote" }), "action");
-    expect(sc(await m.call(h.viewer, "update_ticket_decision", { decision_id: id, action: "cancel", reason: "x" })).status).toBe(403);
     expect(
-      await h.one<{ s: string | null; c: Date | null }>("select superseded_by_id as s, cancelled_at as c from ticket_decisions where id = $1", [id]),
+      sc(await m.call(h.viewer, "update_ticket_decision", { decision_id: id, action: "cancel", reason: "x" })).status,
+    ).toBe(403);
+    expect(
+      await h.one<{ s: string | null; c: Date | null }>(
+        "select superseded_by_id as s, cancelled_at as c from ticket_decisions where id = $1",
+        [id],
+      ),
     ).toEqual({ s: null, c: null });
   });
 });
@@ -510,7 +583,10 @@ describe("K-1528 プランのまとまり", () => {
     await withClosed(h.T.tenantId, "create", async () => {
       planRejected(await m.call(h.writer, "create_ticket_decision", { ticket_id: t.id, text: "閉じた" }), "作る");
       expect(await decisions(t)).toBe(1);
-      expect((await m.call(h.writer, "update_ticket_decision", { decision_id: id, action: "cancel", reason: "使える" })).isError === true).toBe(false);
+      expect(
+        (await m.call(h.writer, "update_ticket_decision", { decision_id: id, action: "cancel", reason: "使える" }))
+          .isError === true,
+      ).toBe(false);
     });
   });
 
@@ -518,10 +594,15 @@ describe("K-1528 プランのまとまり", () => {
     const t = await h.ticket();
     const id = await addDecision(h.writer, t);
     await withClosed(h.T.tenantId, "update", async () => {
-      planRejected(await m.call(h.writer, "update_ticket_decision", { decision_id: id, action: "revise", text: "閉じた" }), "更新");
+      planRejected(
+        await m.call(h.writer, "update_ticket_decision", { decision_id: id, action: "revise", text: "閉じた" }),
+        "更新",
+      );
     });
     expect(await decisions(t)).toBe(1);
-    expect((await h.one<{ s: string | null }>("select superseded_by_id as s from ticket_decisions where id = $1", [id])).s).toBeNull();
+    expect(
+      (await h.one<{ s: string | null }>("select superseded_by_id as s from ticket_decisions where id = $1", [id])).s,
+    ).toBeNull();
   });
 
   it("K1528-API-032 見る（view）が閉じた会社：読む 2 つは「いまのプランでは使えません（見る）」で data を返さない。別の会社（閉じていない）は読める", async () => {
@@ -530,7 +611,12 @@ describe("K-1528 プランのまとまり", () => {
     await withClosed(h.T.tenantId, "view", async () => {
       for (const name of ["list_ticket_timeline", "list_ticket_decisions"])
         planRejected(await m.call(h.writer, name, { ticket_id: t.id }), "見る", name);
-      const other = await h.ticket({ tenant: h.O.tenantId, scope: h.O.rootScope, assignee: h.outsider, creator: h.outsider });
+      const other = await h.ticket({
+        tenant: h.O.tenantId,
+        scope: h.O.rootScope,
+        assignee: h.outsider,
+        creator: h.outsider,
+      });
       expect((await m.call(h.outsider, "list_ticket_timeline", { ticket_id: other.id })).isError === true).toBe(false);
     });
   });

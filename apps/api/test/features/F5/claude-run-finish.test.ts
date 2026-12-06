@@ -85,7 +85,17 @@ describe("K-1532 結果を残す（finishClaudeRun）", () => {
       [{ outcome: "done", artifact: "x", checks: Array.from({ length: 101 }, () => ({ id: s1, ok: true })) }, "checks"],
       [{ outcome: "done", artifact: "x", checks: [{ id: randomUUID(), ok: true }] }, "checks"],
       [{ outcome: "done", artifact: "x", checks: [{ id: o1, ok: true }] }, "checks"],
-      [{ outcome: "done", artifact: "x", checks: [{ id: s1, ok: true }, { id: s1, ok: false }] }, "checks"],
+      [
+        {
+          outcome: "done",
+          artifact: "x",
+          checks: [
+            { id: s1, ok: true },
+            { id: s1, ok: false },
+          ],
+        },
+        "checks",
+      ],
       [{ outcome: "done", artifact: "x", checks: [{ id: s1, ok: "yes" }] }, "checks"],
       [{ outcome: "done", artifact: "x", checks: [{ id: s1, ok: true, note: "あ".repeat(501) }] }, "checks"],
       [{ outcome: "finished", artifact: "x" }, "outcome"],
@@ -109,7 +119,11 @@ describe("K-1532 結果を残す（finishClaudeRun）", () => {
     const t = await h.ticket(owner);
     const id = await h.started(owner, t);
     const stageBefore = await h.k.stageOf(t);
-    for (const body of [{ outcome: "failed" }, { outcome: "failed", reason: "　" }, { outcome: "failed", reason: "あ".repeat(501) }]) {
+    for (const body of [
+      { outcome: "failed" },
+      { outcome: "failed", reason: "　" },
+      { outcome: "failed", reason: "あ".repeat(501) },
+    ]) {
       const r = await h.finish(owner, id, body);
       expect(r.status).toBe(422);
       expect(JSON.stringify(await json(r))).toContain("reason");
@@ -119,7 +133,11 @@ describe("K-1532 結果を残す（finishClaudeRun）", () => {
     const v = await view(r);
     expect(v.run).toMatchObject({ status: "failed", step: 1, stopped_reason: "添付が開けませんでした", result: null });
     expect(v.can.start).toBe(true);
-    expect(await h.runRow(id)).toMatchObject({ status_id: "stopped", stop_kind: "claude", error_summary: "添付が開けませんでした" });
+    expect(await h.runRow(id)).toMatchObject({
+      status_id: "stopped",
+      stop_kind: "claude",
+      error_summary: "添付が開けませんでした",
+    });
     expect(await approvals(t)).toHaveLength(0);
     expect(await artifactVersions(t)).toHaveLength(0);
     expect(await h.k.stageOf(t)).toBe(stageBefore);

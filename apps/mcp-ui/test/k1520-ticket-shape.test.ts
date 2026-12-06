@@ -36,7 +36,11 @@ function detail(over: Record<string, unknown> = {}, ticket: Record<string, unkno
     ...over,
   };
 }
-const ok = (data: unknown): ToolReply => ({ isError: false, structuredContent: { data }, content: [{ type: "text", text: "{}" }] });
+const ok = (data: unknown): ToolReply => ({
+  isError: false,
+  structuredContent: { data },
+  content: [{ type: "text", text: "{}" }],
+});
 const bad = (status: number, code: string | null = null): ToolReply => ({
   isError: true,
   structuredContent: { status, code },
@@ -45,7 +49,13 @@ const bad = (status: number, code: string | null = null): ToolReply => ({
 /** run_get の答えの data（K-1532 の ClaudeRunView）の要る欄だけ */
 function runView(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    ticket: { id: "11111111-1111-4111-8111-111111111111", number: "EG-119", title: "t", stage: "doing", assignee: null },
+    ticket: {
+      id: "11111111-1111-4111-8111-111111111111",
+      number: "EG-119",
+      title: "t",
+      stage: "doing",
+      assignee: null,
+    },
     run: null,
     busy: null,
     can: { start: true, why: null, stop: false },
@@ -90,8 +100,12 @@ describe("K-1520 1 本のカードの値", () => {
     expect(done.late).toBe(false);
     expect(done.done).toBe(true);
     // 11/02 23:59 JST（14:59 UTC）はまだ 11/02・11/03 00:00 JST（15:00 UTC）は次の日
-    expect(shapeTicket(detail({}, { due_on: "2026-11-02" }), new Date("2026-11-02T14:59:00Z"))?.due).toBe("11/02（今日）");
-    expect(shapeTicket(detail({}, { due_on: "2026-11-02" }), new Date("2026-11-02T15:00:00Z"))?.due).toBe("11/02（期限切れ）");
+    expect(shapeTicket(detail({}, { due_on: "2026-11-02" }), new Date("2026-11-02T14:59:00Z"))?.due).toBe(
+      "11/02（今日）",
+    );
+    expect(shapeTicket(detail({}, { due_on: "2026-11-02" }), new Date("2026-11-02T15:00:00Z"))?.due).toBe(
+      "11/02（期限切れ）",
+    );
   });
 
   it("K1520-SH-003 shapeTicket：確認項目の字（0 件・全部済み・一部）と担当なし・段なし", () => {
@@ -138,7 +152,11 @@ describe("K-1520 1 本のカードの値", () => {
       reason: "role",
       why: TICKET_TEXT.whyRole,
     });
-    expect(askOf(v, bad(403, "MCP_PLAN_CLOSED"), NOW)).toEqual({ kind: "off", reason: "plan", why: TICKET_TEXT.whyPlan });
+    expect(askOf(v, bad(403, "MCP_PLAN_CLOSED"), NOW)).toEqual({
+      kind: "off",
+      reason: "plan",
+      why: TICKET_TEXT.whyPlan,
+    });
     expect(askOf(v, ok(runView({ can: { start: false, why: "empty", stop: false } })), NOW)).toEqual({
       kind: "off",
       reason: "empty",
@@ -182,13 +200,19 @@ describe("K-1520 1 本のカードの値", () => {
       reason: "busy",
       why: "Claude が進めています。1 本のチケットで頼めるのは 1 つずつです。",
     });
-    const pc = runView({ busy: { run_id: "r3", agent: "pc", by: { id: "m1", name: "高本" } }, can: { start: false, why: "busy", stop: false } });
+    const pc = runView({
+      busy: { run_id: "r3", agent: "pc", by: { id: "m1", name: "高本" } },
+      can: { start: false, why: "busy", stop: false },
+    });
     expect(askOf(v, ok(pc), NOW)).toEqual({
       kind: "off",
       reason: "busy",
       why: "PC の AI が進めています。1 本のチケットで頼めるのは 1 つずつです。",
     });
-    const done = view({ stage: { id: "s9", key: "done", name: "完了" }, completed: { at: "2026-10-30T08:20:00Z", by: "鈴木" } });
+    const done = view({
+      stage: { id: "s9", key: "done", name: "完了" },
+      completed: { at: "2026-10-30T08:20:00Z", by: "鈴木" },
+    });
     expect(askOf(done, null, NOW)).toEqual({ kind: "off", reason: "done", why: TICKET_TEXT.whyDone });
     expect(askOf(done, "pending", NOW)).toEqual({ kind: "off", reason: "done", why: TICKET_TEXT.whyDone });
   });

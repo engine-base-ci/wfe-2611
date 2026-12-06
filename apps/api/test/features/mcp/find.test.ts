@@ -47,7 +47,12 @@ interface Tool {
   destructive: boolean;
   group: string;
   card: string | null;
-  inputSchema: { type: string; properties: Record<string, unknown>; required?: readonly string[]; additionalProperties?: boolean };
+  inputSchema: {
+    type: string;
+    properties: Record<string, unknown>;
+    required?: readonly string[];
+    additionalProperties?: boolean;
+  };
   run: (input: Record<string, unknown>, api: CallApi, ctx: ToolContext) => Promise<ToolResult>;
 }
 /** 道具に渡す api と ctx の組 */
@@ -64,8 +69,7 @@ let k: SearchKit;
 const f = (): Fixture => k.f;
 let loaded: Promise<Tool[]> | null = null;
 /** 道具の並び（最初の呼びで 1 回だけ読む） */
-const tools = (): Promise<Tool[]> =>
-  (loaded ??= (async () => ((await import(FIND)) as { tools: Tool[] }).tools)());
+const tools = (): Promise<Tool[]> => (loaded ??= (async () => ((await import(FIND)) as { tools: Tool[] }).tools)());
 const tool = async (name: string): Promise<Tool> => {
   const t = (await tools()).find((x) => x.name === name);
   expect(t, `道具 ${name} が find.ts に無い`).toBeDefined();
@@ -106,7 +110,11 @@ async function ok(name: string, input: Record<string, unknown>, c: Ctx): Promise
   return r.structuredContent!;
 }
 /** 断った結果：structuredContent はちょうど { status, code } */
-async function bad(name: string, input: Record<string, unknown>, c: Ctx): Promise<{ status: number; code: string | null }> {
+async function bad(
+  name: string,
+  input: Record<string, unknown>,
+  c: Ctx,
+): Promise<{ status: number; code: string | null }> {
   const r = await runTool(name, input, c);
   expect(r.isError).toBe(true);
   expect(Object.keys(r.structuredContent ?? {}).sort()).toEqual(["code", "status"]);
@@ -120,10 +128,10 @@ async function apiBody(who: Person, path: string): Promise<unknown> {
 }
 const draftRow = async (who: Person, id: string) =>
   (
-    await f().admin.query<{ body: unknown }>("select body from app.ticket_drafts where member_id = $1 and draft_id = $2", [
-      who.id,
-      id,
-    ])
+    await f().admin.query<{ body: unknown }>(
+      "select body from app.ticket_drafts where member_id = $1 and draft_id = $2",
+      [who.id, id],
+    )
   ).rows[0];
 const draftCount = async (who: Person) =>
   Number(
@@ -139,7 +147,8 @@ const data = (s: Record<string, unknown>) => s["data"] as Record<string, unknown
 beforeAll(async () => {
   k = await setupSearch();
   leafHooks(k.f, ["scope-overview"]);
-  for (const op of ["getScopeOverview", "listMembers", "listMyTicketDrafts", "saveMyTicketDraft"]) k.f.limits[op] = 10_000;
+  for (const op of ["getScopeOverview", "listMembers", "listMyTicketDrafts", "saveMyTicketDraft"])
+    k.f.limits[op] = 10_000;
 }, 60_000);
 afterAll(async () => {
   await k?.f.close();
@@ -246,7 +255,7 @@ describe("K-1527 search（探す）", () => {
     expect(calls).toEqual([{ op: "search", query: { q: "請求書" } }]);
   });
 
-  it("K1527-API-003 種類と数：kinds は口の kinds にコンマでつないで渡す（[\"decision\"] ならチケットは当たらない）・limit 1 なら 1 件（問い合わせの値は字）", async () => {
+  it('K1527-API-003 種類と数：kinds は口の kinds にコンマでつないで渡す（["decision"] ならチケットは当たらない）・limit 1 なら 1 件（問い合わせの値は字）', async () => {
     const w = await world();
     await makeTicket(f(), w, { title: "見積の件 1" });
     await makeTicket(f(), w, { title: "見積の件 2" });
@@ -275,7 +284,8 @@ describe("K-1527 search（探す）", () => {
   it("K1527-API-005 表記ゆらぎ：全角の「ＡＰＩ」と半角の「api」で同じ 1 件が当たる（そろえは口がする）", async () => {
     const w = await world();
     const t = await makeTicket(f(), w, { title: "API の件" });
-    for (const q of ["ＡＰＩ", "api"]) expect(ids((await ok("search", { q }, ctxFor(w.me)))["data"]), q).toEqual([t.id]);
+    for (const q of ["ＡＰＩ", "api"])
+      expect(ids((await ok("search", { q }, ctxFor(w.me)))["data"]), q).toEqual([t.id]);
   });
 
   it("K1527-API-006 見えない物は当たらない：席の木の外のグループのチケットは、そのグループに席の無い人の結果に出ない（そのグループの人には出る）", async () => {
@@ -396,7 +406,9 @@ describe("K-1527 list_my_ticket_drafts・save_ticket_draft（下書き）", () =
     expect(calls).toEqual([{ op: "saveMyTicketDraft", body: { draft_id: id, body } }]);
     expect((await draftRow(w.me, id))?.body).toEqual(body);
     const list = await ok("list_my_ticket_drafts", {}, ctxFor(w.me));
-    expect(list["data"]).toEqual([{ draft_id: id, body, saved_at: d["saved_at"], open_url: `${WEB}/tickets?new=1&draft=${id}` }]);
+    expect(list["data"]).toEqual([
+      { draft_id: id, body, saved_at: d["saved_at"], open_url: `${WEB}/tickets?new=1&draft=${id}` },
+    ]);
   });
 
   it("K1527-API-013 同じ draft_id で 2 回：上書き（数は 1 のまま・body は 2 回目・saved_at は 1 回目より前でない）", async () => {
@@ -531,7 +543,9 @@ describe("K-1527 5 つに共通（利用者の状態・上限・失敗）", () =
     await ok("search", { q: "請求" }, ctxFor(viewer));
     await ok("get_scope_overview", { scope_id: w.root }, ctxFor(viewer));
     await ok("list_members", {}, ctxFor(viewer));
-    const id = data(await ok("save_ticket_draft", { title: "見るだけの人の下書き" }, ctxFor(viewer)))["draft_id"] as string;
+    const id = data(await ok("save_ticket_draft", { title: "見るだけの人の下書き" }, ctxFor(viewer)))[
+      "draft_id"
+    ] as string;
     expect(draftIds((await ok("list_my_ticket_drafts", {}, ctxFor(viewer)))["data"])).toEqual([id]);
   });
 });

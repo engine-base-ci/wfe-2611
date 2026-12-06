@@ -97,7 +97,14 @@ test("K1113-UI-003 自分の設定の第 2 ナビ（/dev/mock/f3-pc・幅 1440�
   await openMock(page, "pc-claude-done", 1440);
   const sub = page.locator('[aria-label="自分の設定の中"]');
   const names = (await sub.locator(".k-me-sub-t").allInnerTexts()).map((x) => x.trim());
-  expect(names).toEqual(["プロフィール", "ログインと安全", "つないだ AI", "PC と使った量", "預けたログイン情報", "お知らせ"]);
+  expect(names).toEqual([
+    "プロフィール",
+    "ログインと安全",
+    "つないだ AI",
+    "PC と使った量",
+    "預けたログイン情報",
+    "お知らせ",
+  ]);
   await expect(sub.locator(".k-me-sub-note")).toHaveText(
     "アカウントは 1 人 1 つ。預けたログイン情報とお知らせはワークスペースごと",
   );

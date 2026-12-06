@@ -667,7 +667,9 @@ describe("K-1510 仕事を渡す前の 1 往復（D-191.1 の 3 つ目・PM の�
     const a2 = await ask(pr, dr.device_id);
     expect(a2.status, await a2.clone().text()).toBe(200);
     const p2 = (await beatProbe(dr.device_token))!;
-    expect((await result(dr.device_token, p2.id, { ok: false, answer: "", code: "E-CONN-021", detail: "x" })).status).toBe(200);
+    expect(
+      (await result(dr.device_token, p2.id, { ok: false, answer: "", code: "E-CONN-021", detail: "x" })).status,
+    ).toBe(200);
     expect((await sessionRow(dr.device_id))["verified_at"]).not.toBeNull();
     const j = await chatJob(pr);
     const t2 = await takeRaw(dr.device_token);

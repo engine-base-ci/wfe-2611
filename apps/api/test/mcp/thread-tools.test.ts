@@ -8,7 +8,12 @@
 import { describe, expect, it } from "vitest";
 import { tools } from "../../src/mcp/tools/thread.js";
 
-type Call = { params?: Record<string, string>; query?: Record<string, string>; body?: unknown; headers?: Record<string, string> };
+type Call = {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: unknown;
+  headers?: Record<string, string>;
+};
 type Prop = { type?: string; enum?: unknown[]; description?: string; items?: { type?: string } };
 type Tool = {
   name: string;
@@ -20,12 +25,21 @@ type Tool = {
   group: string;
   card: string | null;
   visibility?: readonly string[];
-  inputSchema: { type?: string; properties?: Record<string, Prop>; required?: readonly string[]; additionalProperties?: boolean };
+  inputSchema: {
+    type?: string;
+    properties?: Record<string, Prop>;
+    required?: readonly string[];
+    additionalProperties?: boolean;
+  };
   run: (
     input: Record<string, unknown>,
     api: (op: string, call?: Call) => Promise<{ status: number; body: unknown }>,
     ctx: { tenantId: string; memberId: string; clientName: string; openLink: (p: string) => string },
-  ) => Promise<{ isError?: boolean; structuredContent?: Record<string, unknown>; content: { type: string; text: string }[] }>;
+  ) => Promise<{
+    isError?: boolean;
+    structuredContent?: Record<string, unknown>;
+    content: { type: string; text: string }[];
+  }>;
 };
 
 const all = tools as unknown as readonly Tool[];
@@ -41,12 +55,20 @@ const CTX = {
   openLink: (p: string) => `https://app.kaname.test${p}`,
 };
 /** 偽の口：呼ばれた口と形を控え、reply を返す */
-async function runOf(name: string, input: Record<string, unknown>, reply = { status: 200, body: { data: [] } as unknown }) {
+async function runOf(
+  name: string,
+  input: Record<string, unknown>,
+  reply = { status: 200, body: { data: [] } as unknown },
+) {
   const calls: [string, Call | undefined][] = [];
-  const res = await byName(name).run(input, async (op, call) => {
-    calls.push([op, call]);
-    return reply;
-  }, CTX);
+  const res = await byName(name).run(
+    input,
+    async (op, call) => {
+      calls.push([op, call]);
+      return reply;
+    },
+    CTX,
+  );
   return { calls, res };
 }
 
@@ -58,14 +80,54 @@ const P2 = "2a3b4c5d-6e7f-4809-9a1b-2c3d4e5f6a7b";
 
 // 表（チケットの「道具の表」）：名前・呼ぶ口・まとまり・読むだけ・戻せない・必須の引数・欄
 const TABLE: [string, string, string, boolean, boolean, string[], string[]][] = [
-  ["list_ticket_timeline", "listTicketTimeline", "view", true, false, ["ticket_id"], ["before_at", "before_id", "filter", "limit", "ticket_id"]],
-  ["post_ticket_message", "createTicketMessage", "talk", false, false, ["body", "ticket_id"], ["body", "mention_member_ids", "notify_member_ids", "quote_of_id", "ticket_id"]],
-  ["update_ticket_message", "updateTicketMessage", "talk", false, false, ["body", "message_id"], ["body", "mention_member_ids", "message_id"]],
+  [
+    "list_ticket_timeline",
+    "listTicketTimeline",
+    "view",
+    true,
+    false,
+    ["ticket_id"],
+    ["before_at", "before_id", "filter", "limit", "ticket_id"],
+  ],
+  [
+    "post_ticket_message",
+    "createTicketMessage",
+    "talk",
+    false,
+    false,
+    ["body", "ticket_id"],
+    ["body", "mention_member_ids", "notify_member_ids", "quote_of_id", "ticket_id"],
+  ],
+  [
+    "update_ticket_message",
+    "updateTicketMessage",
+    "talk",
+    false,
+    false,
+    ["body", "message_id"],
+    ["body", "mention_member_ids", "message_id"],
+  ],
   ["delete_ticket_message", "deleteTicketMessage", "talk", false, true, ["message_id"], ["message_id"]],
   ["star_ticket_message", "starTicketMessage", "talk", false, false, ["message_id"], ["message_id"]],
   ["list_ticket_decisions", "listTicketDecisions", "view", true, false, ["ticket_id"], ["ticket_id"]],
-  ["create_ticket_decision", "createTicketDecision", "create", false, false, ["text", "ticket_id"], ["decided_by_member_id", "decided_note", "promoted_to", "reason", "source_message_id", "text", "ticket_id"]],
-  ["update_ticket_decision", "updateTicketDecision", "update", false, false, ["action", "decision_id"], ["action", "decision_id", "reason", "text"]],
+  [
+    "create_ticket_decision",
+    "createTicketDecision",
+    "create",
+    false,
+    false,
+    ["text", "ticket_id"],
+    ["decided_by_member_id", "decided_note", "promoted_to", "reason", "source_message_id", "text", "ticket_id"],
+  ],
+  [
+    "update_ticket_decision",
+    "updateTicketDecision",
+    "update",
+    false,
+    false,
+    ["action", "decision_id"],
+    ["action", "decision_id", "reason", "text"],
+  ],
 ];
 
 describe("K-1528 道具の定義", () => {
@@ -109,7 +171,9 @@ describe("K-1528 道具の定義", () => {
   });
 
   it("K1528-UNIT-004 list_ticket_timeline の run：口を 1 回・params.id は ticket_id・query は渡した欄だけの字（無ければ {}）", async () => {
-    expect((await runOf("list_ticket_timeline", { ticket_id: T })).calls).toEqual([["listTicketTimeline", { params: { id: T }, query: {} }]]);
+    expect((await runOf("list_ticket_timeline", { ticket_id: T })).calls).toEqual([
+      ["listTicketTimeline", { params: { id: T }, query: {} }],
+    ]);
     const { calls } = await runOf("list_ticket_timeline", {
       ticket_id: T,
       filter: "talk",
@@ -118,7 +182,13 @@ describe("K-1528 道具の定義", () => {
       before_id: M,
     });
     expect(calls).toEqual([
-      ["listTicketTimeline", { params: { id: T }, query: { filter: "talk", limit: "20", before_at: "2026-12-06T01:02:03.456789Z", before_id: M } }],
+      [
+        "listTicketTimeline",
+        {
+          params: { id: T },
+          query: { filter: "talk", limit: "20", before_at: "2026-12-06T01:02:03.456789Z", before_id: M },
+        },
+      ],
     ]);
   });
 
@@ -134,23 +204,35 @@ describe("K-1528 道具の定義", () => {
       quote_of_id: M,
     });
     expect(calls).toEqual([
-      ["createTicketMessage", { params: { id: T }, body: { body: "@佐藤 見てください", mention_member_ids: [P1], notify_member_ids: [P2], quote_of_id: M } }],
+      [
+        "createTicketMessage",
+        {
+          params: { id: T },
+          body: { body: "@佐藤 見てください", mention_member_ids: [P1], notify_member_ids: [P2], quote_of_id: M },
+        },
+      ],
     ]);
   });
 
   it("K1528-UNIT-006 書き込みの 3 つの run：params.id は message_id。直すの体は本文と @・消すは体なし・☆ の体は {}", async () => {
-    expect((await runOf("update_ticket_message", { message_id: M, body: "直した", mention_member_ids: [P1] })).calls).toEqual([
-      ["updateTicketMessage", { params: { id: M }, body: { body: "直した", mention_member_ids: [P1] } }],
-    ]);
+    expect(
+      (await runOf("update_ticket_message", { message_id: M, body: "直した", mention_member_ids: [P1] })).calls,
+    ).toEqual([["updateTicketMessage", { params: { id: M }, body: { body: "直した", mention_member_ids: [P1] } }]]);
     expect((await runOf("update_ticket_message", { message_id: M, body: "直した" })).calls).toEqual([
       ["updateTicketMessage", { params: { id: M }, body: { body: "直した" } }],
     ]);
-    expect((await runOf("delete_ticket_message", { message_id: M })).calls).toEqual([["deleteTicketMessage", { params: { id: M } }]]);
-    expect((await runOf("star_ticket_message", { message_id: M })).calls).toEqual([["starTicketMessage", { params: { id: M }, body: {} }]]);
+    expect((await runOf("delete_ticket_message", { message_id: M })).calls).toEqual([
+      ["deleteTicketMessage", { params: { id: M } }],
+    ]);
+    expect((await runOf("star_ticket_message", { message_id: M })).calls).toEqual([
+      ["starTicketMessage", { params: { id: M }, body: {} }],
+    ]);
   });
 
   it("K1528-UNIT-007 決定の 3 つの run：読むは params だけ・足すの体は渡した欄だけ・改めるは action と渡した text・reason", async () => {
-    expect((await runOf("list_ticket_decisions", { ticket_id: T })).calls).toEqual([["listTicketDecisions", { params: { id: T } }]]);
+    expect((await runOf("list_ticket_decisions", { ticket_id: T })).calls).toEqual([
+      ["listTicketDecisions", { params: { id: T } }],
+    ]);
     expect((await runOf("create_ticket_decision", { ticket_id: T, text: "支払いは翌月末" })).calls).toEqual([
       ["createTicketDecision", { params: { id: T }, body: { text: "支払いは翌月末" } }],
     ]);
@@ -165,27 +247,42 @@ describe("K-1528 道具の定義", () => {
     expect((await runOf("create_ticket_decision", { ticket_id: T, ...full })).calls).toEqual([
       ["createTicketDecision", { params: { id: T }, body: full }],
     ]);
-    expect((await runOf("update_ticket_decision", { decision_id: D, action: "revise", text: "翌々月末" })).calls).toEqual([
-      ["updateTicketDecision", { params: { id: D }, body: { action: "revise", text: "翌々月末" } }],
-    ]);
-    expect((await runOf("update_ticket_decision", { decision_id: D, action: "cancel", reason: "先方が撤回" })).calls).toEqual([
-      ["updateTicketDecision", { params: { id: D }, body: { action: "cancel", reason: "先方が撤回" } }],
-    ]);
+    expect(
+      (await runOf("update_ticket_decision", { decision_id: D, action: "revise", text: "翌々月末" })).calls,
+    ).toEqual([["updateTicketDecision", { params: { id: D }, body: { action: "revise", text: "翌々月末" } }]]);
+    expect(
+      (await runOf("update_ticket_decision", { decision_id: D, action: "cancel", reason: "先方が撤回" })).calls,
+    ).toEqual([["updateTicketDecision", { params: { id: D }, body: { action: "cancel", reason: "先方が撤回" } }]]);
   });
 
   it("K1528-UNIT-008 答えの写し：2xx は isError でなく structuredContent が体のまま。4xx は isError で structuredContent は { status, code }", async () => {
-    const ok = await runOf("list_ticket_decisions", { ticket_id: T }, { status: 200, body: { data: [{ id: D }], meta: { can_write: true } } });
+    const ok = await runOf(
+      "list_ticket_decisions",
+      { ticket_id: T },
+      { status: 200, body: { data: [{ id: D }], meta: { can_write: true } } },
+    );
     expect(ok.res.isError === true).toBe(false);
     expect(ok.res.structuredContent).toEqual({ data: [{ id: D }], meta: { can_write: true } });
-    const ng = await runOf("create_ticket_decision", { ticket_id: T, text: "x" }, { status: 403, body: { error: "forbidden", code: "FORBIDDEN" } });
+    const ng = await runOf(
+      "create_ticket_decision",
+      { ticket_id: T, text: "x" },
+      { status: 403, body: { error: "forbidden", code: "FORBIDDEN" } },
+    );
     expect(ng.res.isError).toBe(true);
     expect(ng.res.structuredContent).toEqual({ status: 403, code: "FORBIDDEN" });
   });
 
   it("K1528-UNIT-009 id の表記ゆらぎ：大文字の uuid は小文字にして params.id に入れる（同じチケット・書き込み・決定を指す）", async () => {
-    expect((await runOf("list_ticket_timeline", { ticket_id: T.toUpperCase() })).calls[0]![1]!.params).toEqual({ id: T });
-    expect((await runOf("star_ticket_message", { message_id: M.toUpperCase() })).calls[0]![1]!.params).toEqual({ id: M });
-    expect((await runOf("update_ticket_decision", { decision_id: D.toUpperCase(), action: "cancel", reason: "x" })).calls[0]![1]!.params).toEqual({ id: D });
+    expect((await runOf("list_ticket_timeline", { ticket_id: T.toUpperCase() })).calls[0]![1]!.params).toEqual({
+      id: T,
+    });
+    expect((await runOf("star_ticket_message", { message_id: M.toUpperCase() })).calls[0]![1]!.params).toEqual({
+      id: M,
+    });
+    expect(
+      (await runOf("update_ticket_decision", { decision_id: D.toUpperCase(), action: "cancel", reason: "x" }))
+        .calls[0]![1]!.params,
+    ).toEqual({ id: D });
   });
 
   it("K1528-UNIT-010 説明：title と description は日本語で空でない。消す道具は「戻せません」、☆ は「押すたびに付く・外れる」を書く", () => {

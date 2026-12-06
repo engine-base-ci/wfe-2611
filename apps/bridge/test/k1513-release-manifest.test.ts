@@ -2,7 +2,23 @@
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
 import { parseManifest, pickInstaller, pickUpdate } from "../../api/src/auth/bridge-release";
-import { type Entry, lib, V, ZIP, DMG, EXE, BUILD, OUT, ng, fakeFs, deps, LEFT_SIGN_ENV, API, WEB, TARGET } from "./k1513-fakes";
+import {
+  type Entry,
+  lib,
+  V,
+  ZIP,
+  DMG,
+  EXE,
+  BUILD,
+  OUT,
+  ng,
+  fakeFs,
+  deps,
+  LEFT_SIGN_ENV,
+  API,
+  WEB,
+  TARGET,
+} from "./k1513-fakes";
 
 describe("K-1513 目録と置き場", () => {
   it("K1513-REL-025 Universal の 1 本を Apple シリコンと Intel の両方の行に載せる・Windows は exe を 2 行・ほかの物は載せない", async () => {

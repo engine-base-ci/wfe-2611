@@ -81,7 +81,12 @@ const BUSY = run({
 });
 
 /** 1 本のカードを開く（入力 ticket_id・答え result・道具の答え calls） */
-async function open(page: Page, result: ToolResult | null, calls: Record<string, ToolResult[]> = {}, o: HostOptions = {}) {
+async function open(
+  page: Page,
+  result: ToolResult | null,
+  calls: Record<string, ToolResult[]> = {},
+  o: HostOptions = {},
+) {
   await page.clock.setFixedTime(NOW);
   return openCard(page, "ticket", { toolInput: { ticket_id: ID }, toolResult: result, toolCalls: calls, ...o });
 }
@@ -92,7 +97,8 @@ const tools = async (h: CardHostHandle) =>
   (await h.calls("tools/call")).map((c) => c.params as { name: string; arguments: Record<string, unknown> });
 /** 押せない形（ネイティブの disabled・K-1519 の Acts の形）。カードは作り物の Claude の中で Next の門（data-k-gate）が無いので hydrated は待てない＝K-1519 の試験と同じ読み方 */
 const off = (l: Locator, m?: string) => expect(l, m).toHaveJSProperty("disabled", true);
-const links = async (h: CardHostHandle) => (await h.calls("ui/open-link")).map((c) => (c.params as { url: string }).url);
+const links = async (h: CardHostHandle) =>
+  (await h.calls("ui/open-link")).map((c) => (c.params as { url: string }).url);
 
 /** 下絵の状態ごとの作り物（UI-001）。one-sent は押した後に比べる */
 const STATES: Record<string, { result: ToolResult | null; calls?: Record<string, ToolResult[]>; press?: true }> = {
@@ -100,12 +106,23 @@ const STATES: Record<string, { result: ToolResult | null; calls?: Record<string,
   "one-sent": { result: got(detail()), calls: { run_get: [run()] }, press: true },
   "one-loading": { result: null },
   "one-notfound": { result: errResult(404, "NOT_FOUND", "見つかりません（消されたか、見る権限がありません）") },
-  "one-error": { result: errResult(503, "E-PAGE-003", "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）") },
+  "one-error": {
+    result: errResult(
+      503,
+      "E-PAGE-003",
+      "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）",
+    ),
+  },
   "one-viewer": { result: got(detail()), calls: { run_get: [why("role")] } },
   "one-plan": { result: got(detail()), calls: { run_get: [PLAN] } },
-  "one-busy": { result: got(detail({ stage: { id: "s7", key: "running", name: "実行中" } })), calls: { run_get: [BUSY] } },
+  "one-busy": {
+    result: got(detail({ stage: { id: "s7", key: "running", name: "実行中" } })),
+    calls: { run_get: [BUSY] },
+  },
   "one-done": { result: got(DONE) },
-  "one-auth": { result: errResult(401, null, "Kaname へのつなぎが切れました。Claude の設定から Kaname をつなぎ直してください") },
+  "one-auth": {
+    result: errResult(401, null, "Kaname へのつなぎが切れました。Claude の設定から Kaname をつなぎ直してください"),
+  },
 };
 
 interface Shape {
@@ -149,7 +166,9 @@ const rgb = (hex: string) => {
 };
 
 test.describe("K-1520 1 本のカード", () => {
-  test("K1520-UI-001 下絵 one-* の 10 状態 × 幅 700・375 × 明るい・暗い：形が下絵と同じ・字の色は Claude の変数", async ({ page }) => {
+  test("K1520-UI-001 下絵 one-* の 10 状態 × 幅 700・375 × 明るい・暗い：形が下絵と同じ・字の色は Claude の変数", async ({
+    page,
+  }) => {
     for (const [id, s] of Object.entries(STATES)) {
       for (const width of [700, 375] as const) {
         const want = await mockShape(page, id, width);
@@ -181,7 +200,13 @@ test.describe("K-1520 1 本のカード", () => {
     await expect(h.frame.getByRole("heading", { name: "問い合わせ（山田様）に一次返信する" })).toBeVisible();
     await expect(h.frame.getByText("EG-119", { exact: true })).toBeVisible();
     await expect(h.frame.locator("dl dt")).toHaveText(["状態", "担当", "期限", "確認項目", "最後の更新"]);
-    await expect(h.frame.locator("dl dd")).toHaveText(["作業中", "高本", "11/04（あと 2 日）", "3 つのうち 1 つ済み", "11/02 10:12"]);
+    await expect(h.frame.locator("dl dd")).toHaveText([
+      "作業中",
+      "高本",
+      "11/04（あと 2 日）",
+      "3 つのうち 1 つ済み",
+      "11/02 10:12",
+    ]);
     await expect(askBtn(h)).toBeEnabled();
     expect(await tools(h)).toEqual([{ name: "run_get", arguments: { ticket_id: ID } }]);
   });
@@ -213,7 +238,9 @@ test.describe("K-1520 1 本のカード", () => {
     await askBtn(h).click();
     await askBtn(h).click({ force: true });
     await askBtn(h).click({ force: true });
-    await expect(h.frame.getByRole("status").filter({ hasText: "「EG-119 を進めて」を会話に送りました" })).toBeVisible();
+    await expect(
+      h.frame.getByRole("status").filter({ hasText: "「EG-119 を進めて」を会話に送りました" }),
+    ).toBeVisible();
     await expect(state(h)).toHaveAttribute("data-card-state", "one-sent");
     const msgs = await h.waitCalls("ui/message", 1);
     expect(msgs.map((m) => m.params)).toEqual([
@@ -236,7 +263,9 @@ test.describe("K-1520 1 本のカード", () => {
     await h.waitCalls("ui/message", 2);
   });
 
-  test("K1520-UI-007 Kaname で開く：そのチケットの道を 1 回（元は答えの _meta の Kaname の画面）・元が無ければ押せない", async ({ page }) => {
+  test("K1520-UI-007 Kaname で開く：そのチケットの道を 1 回（元は答えの _meta の Kaname の画面）・元が無ければ押せない", async ({
+    page,
+  }) => {
     const h = await open(page, got(detail()), { run_get: [run()] });
     await openBtn(h).click();
     await h.waitCalls("ui/open-link", 1);
@@ -262,8 +291,15 @@ test.describe("K-1520 1 本のカード", () => {
     expect(await tools(h)).toEqual([]);
   });
 
-  test("K1520-UI-009 get_ticket が 503：読めない形 → もう一度読む（続けて押しても 1 回）→ 成功／また 503", async ({ page }) => {
-    const h = await open(page, STATES["one-error"]!.result, { get_ticket: [got(detail())], run_get: [run()] }, { holdToolCalls: true });
+  test("K1520-UI-009 get_ticket が 503：読めない形 → もう一度読む（続けて押しても 1 回）→ 成功／また 503", async ({
+    page,
+  }) => {
+    const h = await open(
+      page,
+      STATES["one-error"]!.result,
+      { get_ticket: [got(detail())], run_get: [run()] },
+      { holdToolCalls: true },
+    );
     await expect(state(h)).toHaveAttribute("data-card-state", "one-error");
     await expect(h.frame.getByRole("heading", { name: "チケットを読み込めませんでした" })).toBeVisible();
     const retry = h.frame.getByRole("button", { name: "もう一度読む" });
@@ -294,7 +330,9 @@ test.describe("K-1520 1 本のカード", () => {
     expect(await tools(h)).toEqual([]);
   });
 
-  test("K1520-UI-011 閲覧のみ（can.why role）：押せない形と理由（aria-describedby）・押しても送らない", async ({ page }) => {
+  test("K1520-UI-011 閲覧のみ（can.why role）：押せない形と理由（aria-describedby）・押しても送らない", async ({
+    page,
+  }) => {
     const h = await open(page, got(detail()), { run_get: [why("role")] });
     await expect(state(h)).toHaveAttribute("data-card-state", "one-viewer");
     const text = "閲覧のみの役割では Claude に頼めません。役割は管理者が変えられます。";
@@ -310,19 +348,25 @@ test.describe("K-1520 1 本のカード", () => {
     const h = await open(page, got(detail()), { run_get: [PLAN] });
     await expect(state(h)).toHaveAttribute("data-card-state", "one-plan");
     await expect(
-      h.frame.getByText("このワークスペースのプランでは、Claude にチケットを頼めません。プランは管理者が変えられます。"),
+      h.frame.getByText(
+        "このワークスペースのプランでは、Claude にチケットを頼めません。プランは管理者が変えられます。",
+      ),
     ).toBeVisible();
     await off(askBtn(h));
     await askBtn(h).click({ force: true });
     expect(await h.calls("ui/message")).toEqual([]);
   });
 
-  test("K1520-UI-013 見るがプランで閉じた（get_ticket の断り）：見られない形・Kaname で開く・run_get なし", async ({ page }) => {
+  test("K1520-UI-013 見るがプランで閉じた（get_ticket の断り）：見られない形・Kaname で開く・run_get なし", async ({
+    page,
+  }) => {
     const h = await open(page, errResult(403, "MCP_PLAN_CLOSED", "いまのプランでは使えません（見る）"));
     await expect(state(h)).toHaveAttribute("data-card-state", "one-view-plan");
     await expect(h.frame.getByRole("heading", { name: "このプランでは使えません" })).toBeVisible();
     await expect(
-      h.frame.getByText("このワークスペースのプランでは、Claude からチケットを見られません。プランは管理者が変えられます。"),
+      h.frame.getByText(
+        "このワークスペースのプランでは、Claude からチケットを見られません。プランは管理者が変えられます。",
+      ),
     ).toBeVisible();
     await expect(h.frame.getByRole("button")).toHaveText(["Kaname で開く"]);
     await openBtn(h).click();
@@ -334,11 +378,18 @@ test.describe("K-1520 1 本のカード", () => {
   test("K1520-UI-014 もう進めている：Claude（始めた時刻）／PC の AI", async ({ page }) => {
     const h = await open(page, STATES["one-busy"]!.result, { run_get: [BUSY] });
     await expect(state(h)).toHaveAttribute("data-card-state", "one-busy");
-    await expect(h.frame.getByText("Claude が 10:42 から進めています。1 本のチケットで頼めるのは 1 つずつです。")).toBeVisible();
+    await expect(
+      h.frame.getByText("Claude が 10:42 から進めています。1 本のチケットで頼めるのは 1 つずつです。"),
+    ).toBeVisible();
     await off(askBtn(h));
-    const pc = run({ busy: { run_id: "r3", agent: "pc", by: { id: "m1", name: "高本" } }, can: { start: false, why: "busy", stop: false } });
+    const pc = run({
+      busy: { run_id: "r3", agent: "pc", by: { id: "m1", name: "高本" } },
+      can: { start: false, why: "busy", stop: false },
+    });
     const h2 = await open(page, got(detail()), { run_get: [pc] });
-    await expect(h2.frame.getByText("PC の AI が進めています。1 本のチケットで頼めるのは 1 つずつです。")).toBeVisible();
+    await expect(
+      h2.frame.getByText("PC の AI が進めています。1 本のチケットで頼めるのは 1 つずつです。"),
+    ).toBeVisible();
     await off(askBtn(h2));
   });
 
@@ -352,17 +403,23 @@ test.describe("K-1520 1 本のカード", () => {
   });
 
   test("K1520-UI-016 段で頼めない（確認中）／実施事項が無い", async ({ page }) => {
-    const h = await open(page, got(detail({ stage: { id: "s4", key: "checking", name: "確認中" } })), { run_get: [why("stage")] });
+    const h = await open(page, got(detail({ stage: { id: "s4", key: "checking", name: "確認中" } })), {
+      run_get: [why("stage")],
+    });
     await expect(state(h)).toHaveAttribute("data-card-state", "one-stage");
     await expect(h.frame.getByText("「確認中」のチケットは Claude に頼めません。")).toBeVisible();
     await off(askBtn(h));
     const h2 = await open(page, got(detail()), { run_get: [why("empty")] });
     await expect(state(h2)).toHaveAttribute("data-card-state", "one-empty");
-    await expect(h2.frame.getByText("実施事項がまだありません。Kaname で実施事項を書いてから頼んでください。")).toBeVisible();
+    await expect(
+      h2.frame.getByText("実施事項がまだありません。Kaname で実施事項を書いてから頼んでください。"),
+    ).toBeVisible();
     await off(askBtn(h2));
   });
 
-  test("K1520-UI-017 run_get の失敗：503 は押せる（理由なし）・401 はログイン切れ・404 は開けない", async ({ page }) => {
+  test("K1520-UI-017 run_get の失敗：503 は押せる（理由なし）・401 はログイン切れ・404 は開けない", async ({
+    page,
+  }) => {
     const h503 = await open(page, got(detail()), { run_get: [errResult(503, "E-PAGE-003", "x")] });
     await h503.waitCalls("tools/call", 1);
     await expect(askBtn(h503)).toBeEnabled();
@@ -382,7 +439,9 @@ test.describe("K-1520 1 本のカード", () => {
     await h.waitCalls("tools/call", 2);
     expect((await tools(h)).map((c) => c.arguments)).toEqual([{ ticket_id: ID }, { ticket_id: ID2 }]);
     await h.releaseToolCall(); // 前（ID）の答え＝role
-    await expect(h.frame.getByText("閲覧のみの役割では Claude に頼めません。役割は管理者が変えられます。")).toHaveCount(0);
+    await expect(h.frame.getByText("閲覧のみの役割では Claude に頼めません。役割は管理者が変えられます。")).toHaveCount(
+      0,
+    );
     await off(askBtn(h));
     await h.releaseToolCall(); // 今（ID2）の答え＝頼める
     await expect(askBtn(h)).toBeEnabled();
@@ -392,12 +451,19 @@ test.describe("K-1520 1 本のカード", () => {
     const evil = '<img src=x onerror="window.__xss=1">';
     const h = await open(
       page,
-      got(detail({ stage: { id: "s1", key: "doing", name: evil }, assignee: { id: "m1", display_name: evil } }, { title: evil })),
+      got(
+        detail(
+          { stage: { id: "s1", key: "doing", name: evil }, assignee: { id: "m1", display_name: evil } },
+          { title: evil },
+        ),
+      ),
       { run_get: [run()] },
     );
     await expect(h.frame.getByRole("heading", { name: evil })).toBeVisible();
     await expect(h.frame.locator("img")).toHaveCount(0);
-    expect(await h.frame.locator("html").evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+    expect(
+      await h.frame.locator("html").evaluate(() => (window as unknown as { __xss?: number }).__xss),
+    ).toBeUndefined();
   });
 
   test("K1520-UI-020 呼ぶ道具は get_ticket と run_get だけ（押した後も）", async ({ page }) => {
@@ -415,7 +481,9 @@ test.describe("K-1520 1 本のカード", () => {
       const h = await open(page, got(detail()), { run_get: [run()] }, { width });
       await expect(askBtn(h)).toBeEnabled();
       expect(await cardOverflowX(h.frame), `幅 ${width}`).toBeLessThanOrEqual(0);
-      expect(await h.card.evaluate((e) => e.scrollWidth - e.clientWidth), `幅 ${width} カードの根`).toBeLessThanOrEqual(0);
+      expect(await h.card.evaluate((e) => e.scrollWidth - e.clientWidth), `幅 ${width} カードの根`).toBeLessThanOrEqual(
+        0,
+      );
       if (width === 375) {
         const a = await askBtn(h).boundingBox();
         const o = await openBtn(h).boundingBox();
@@ -424,7 +492,9 @@ test.describe("K-1520 1 本のカード", () => {
     }
   });
 
-  test("K1520-UI-023 入力の後に取りやめ（tool-cancelled）：取りやめの形 → もう一度読むで get_ticket を入力の id で 1 回", async ({ page }) => {
+  test("K1520-UI-023 入力の後に取りやめ（tool-cancelled）：取りやめの形 → もう一度読むで get_ticket を入力の id で 1 回", async ({
+    page,
+  }) => {
     const h = await open(page, null, { get_ticket: [got(detail())], run_get: [run()] });
     await expect(state(h)).toHaveAttribute("data-card-state", "one-loading");
     await h.cancelTool("利用者が止めた");
@@ -439,7 +509,9 @@ test.describe("K-1520 1 本のカード", () => {
     await expect(state(h)).toHaveAttribute("data-card-state", "one-normal");
   });
 
-  test("K1520-UI-024 Claude が ui/initialize に答えない → 棒（aria-busy）／誤りで答える → カードを表示できない", async ({ page }) => {
+  test("K1520-UI-024 Claude が ui/initialize に答えない → 棒（aria-busy）／誤りで答える → カードを表示できない", async ({
+    page,
+  }) => {
     const c = await open(page, got(detail()), { run_get: [run()] }, { handshake: false });
     await c.waitCalls("ui/initialize", 1);
     await expect(state(c)).toHaveAttribute("data-card-state", "one-loading");
@@ -482,4 +554,3 @@ test.describe("K-1520 1 本のカード", () => {
     await expect(due.locator("[data-late]")).toHaveCount(1);
   });
 });
-

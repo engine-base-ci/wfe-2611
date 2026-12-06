@@ -23,9 +23,17 @@ const world = (o: WorldOptions = {}) => mcpWorld(f, company.tenantId, [boss, sta
 describe("K-1516 人の状態（A6）と書かない POST（P12）", () => {
   it("K1516-API-041 止められた人・運営が止めた会社・支払いで止まった会社：口もプランも記録も呼ばず isError（E-AUTH-011・E-OPS-007・E-AUTH-012 の文）・initialize・tools/list・get_me は通る", async () => {
     const cases: [string, string, string][] = [
-      ["member_suspended", "E-AUTH-011", "このアカウントは、いま止められています。ワークスペースの管理者に聞いてください"],
+      [
+        "member_suspended",
+        "E-AUTH-011",
+        "このアカウントは、いま止められています。ワークスペースの管理者に聞いてください",
+      ],
       ["workspace_stopped", "E-OPS-007", "このワークスペースは止められています"],
-      ["workspace_suspended", "E-AUTH-012", "このワークスペースは、いま止められています。データは残っています。管理者か運営に連絡してください"],
+      [
+        "workspace_suspended",
+        "E-AUTH-012",
+        "このワークスペースは、いま止められています。データは残っています。管理者か運営に連絡してください",
+      ],
     ];
     for (const [state, code, text] of cases) {
       const w = await world({ keys: { [boss.id]: { state: state as Any } } });
@@ -45,10 +53,21 @@ describe("K-1516 人の状態（A6）と書かない POST（P12）", () => {
       expect(w.seen, state).toEqual([]);
       expect(w.plan.calls, state).toEqual([]);
       expect((await w.audits()).length, state).toBe(before);
-      expect(resultOf(await w.rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "c", version: "1" } }))["protocolVersion"]).toBe("2025-11-25");
+      expect(
+        resultOf(
+          await w.rpc("initialize", {
+            protocolVersion: "2025-11-25",
+            capabilities: {},
+            clientInfo: { name: "c", version: "1" },
+          }),
+        )["protocolVersion"],
+      ).toBe("2025-11-25");
       expect((resultOf(await w.rpc("tools/list"))["tools"] as Json[]).length).toBeGreaterThan(0);
       expect(resultOf(await w.call("whoami_for_test"))["isError"], state).toBe(false);
-      expect(w.seen.map((x) => x.op), state).toEqual(["getMe"]);
+      expect(
+        w.seen.map((x) => x.op),
+        state,
+      ).toEqual(["getMe"]);
       // ほかの人（ふつう）は同じ道具を使える
       expect(resultOf(await w.call("list_my_notifications", {}, staff))["isError"], state).toBe(false);
     }
@@ -83,7 +102,9 @@ describe("K-1516 人の状態（A6）と書かない POST（P12）", () => {
       await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [p.id]);
       const s1 = resultOf(await w.call("update_my_call_name", { call_name: "x" }));
       expect(s1["structuredContent"]).toEqual({ status: 403, code: "E-AUTH-011" });
-      expect(textOf({ result: s1 })).toBe("このアカウントは、いま止められています。ワークスペースの管理者に聞いてください");
+      expect(textOf({ result: s1 })).toBe(
+        "このアカウントは、いま止められています。ワークスペースの管理者に聞いてください",
+      );
       expect(w.seen).toEqual([]);
       await f.admin.query("update members set suspended_at = null, suspended_by = null where id = $1", [p.id]);
       // 運営が会社を止めた（tenants.stopped_at）：route.ts が書く道具を断る（口を呼ばない）。principalOf は Resolved.tenantStopped を false で渡すので

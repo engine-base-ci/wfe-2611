@@ -58,7 +58,9 @@ const audits = (tenantId: string) =>
 
 /** 同じログインの人を、ほかの会社に役 role で入れる（その会社の人の id） */
 async function joinTenant(u: User, tenantId: string, name: string, role = "member"): Promise<string> {
-  const scope = (await w.one<{ id: string }>("select id from scopes where tenant_id = $1 order by created_at limit 1", [tenantId])).id;
+  const scope = (
+    await w.one<{ id: string }>("select id from scopes where tenant_id = $1 order by created_at limit 1", [tenantId])
+  ).id;
   const m = (
     await w.one<{ id: string }>(
       "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'human', $3) returning id",
@@ -73,7 +75,9 @@ async function joinTenant(u: User, tenantId: string, name: string, role = "membe
 }
 /** 会社の中にログインを持たない人を 1 人足す（名前と id） */
 async function plainMember(tenantId: string, name: string): Promise<string> {
-  const scope = (await w.one<{ id: string }>("select id from scopes where tenant_id = $1 order by created_at limit 1", [tenantId])).id;
+  const scope = (
+    await w.one<{ id: string }>("select id from scopes where tenant_id = $1 order by created_at limit 1", [tenantId])
+  ).id;
   return (
     await w.one<{ id: string }>(
       "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'human', $3) returning id",
@@ -110,7 +114,9 @@ async function claudeRun(
   memberId: string,
   o: { status?: string; agent?: string; reportMinAgo?: number } = {},
 ): Promise<void> {
-  const scope = (await w.one<{ id: string }>("select id from scopes where tenant_id = $1 order by created_at limit 1", [tenantId])).id;
+  const scope = (
+    await w.one<{ id: string }>("select id from scopes where tenant_id = $1 order by created_at limit 1", [tenantId])
+  ).id;
   await h.admin.query(
     `insert into action_runs (tenant_id, scope_id, phase, status_id, agent, started_at, last_report_at, created_by, updated_by)
      values ($1, $2, 'make', $3, $4, now(), now() - make_interval(mins => $5), $6, $6)`,
@@ -286,7 +292,11 @@ describe("K-1524 本人のつないだ AI（listMyAiConnections・revokeMyAiConn
     await w.connect(u, token);
     const dcr = await rawGrant(u.tenantId, u.memberId, { name: "Claude Code", usedMinAgo: 1 });
     const { connections } = await list(token);
-    expect(connections.find((c) => c.id === dcr)!.client).toEqual({ name: "Claude Code", host: "localhost:33418", kind: "dcr" });
+    expect(connections.find((c) => c.id === dcr)!.client).toEqual({
+      name: "Claude Code",
+      host: "localhost:33418",
+      kind: "dcr",
+    });
     expect(connections.find((c) => c.id !== dcr)!.client).toEqual({ name: "Claude", host: "claude.ai", kind: "cimd" });
   });
 
@@ -305,7 +315,10 @@ describe("K-1524 本人のつないだ AI（listMyAiConnections・revokeMyAiConn
       const { u, token } = await person(`a23${role}`);
       await h.admin.query("update tenant_memberships set role = $2 where member_id = $1", [u.memberId, role]);
       const g = await rawGrant(u.tenantId, u.memberId, { usedMinAgo: 1 });
-      expect((await list(token)).connections.map((c) => c.id), role).toEqual([g]);
+      expect(
+        (await list(token)).connections.map((c) => c.id),
+        role,
+      ).toEqual([g]);
       const r = await del(token, `${MINE}/${g}`);
       expect(r.status, role).toBe(200);
       expect(await json(r)).toEqual({ data: { revoked: true } });
@@ -337,7 +350,11 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
       const { u, token } = await person(`b15${role}`);
       await h.admin.query("update tenant_memberships set role = $2 where member_id = $1", [u.memberId, role]);
       const own = await rawGrant(u.tenantId, u.memberId);
-      for (const r of [await get(token, ALL), await del(token, `${ALL}/${own}`), await del(token, `${ALL}/${target}`)]) {
+      for (const r of [
+        await get(token, ALL),
+        await del(token, `${ALL}/${own}`),
+        await del(token, `${ALL}/${target}`),
+      ]) {
         expect(r.status, role).toBe(403);
         expect((await json(r))["code"]).toBe("FORBIDDEN");
       }
@@ -363,7 +380,12 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
     );
     expect(bell.tenant_id).toBe(boss.tenantId);
     expect(bell.payload).toMatchObject({ client_name: "Claude", from_name: expect.any(String) });
-    const a = await w.one<{ target_type: string; target_id: string; actor_member_id: string; payload: Record<string, unknown> }>(
+    const a = await w.one<{
+      target_type: string;
+      target_id: string;
+      actor_member_id: string;
+      payload: Record<string, unknown>;
+    }>(
       "select target_type, target_id, actor_member_id, payload from audit_events where tenant_id = $1 and action = 'ai_connection.revoke'",
       [boss.tenantId],
     );
@@ -401,10 +423,10 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
   it("K1524-API-019 対象の状態：会社に 501 のつなぎ → 500 件だけ（最後に使った新しい順）・capped true", async () => {
     const { u: boss, token } = await person("b19");
     const sato = await plainMember(boss.tenantId, "佐藤 花子");
-    await h.admin.query("insert into kaname_auth.oauth_clients (id, kind, name, redirect_uris) values ($1, 'dcr', 'Claude', $2)", [
-      `kac_k1524_bulk_${boss.tenantId}`,
-      ["http://localhost:33418/callback"],
-    ]);
+    await h.admin.query(
+      "insert into kaname_auth.oauth_clients (id, kind, name, redirect_uris) values ($1, 'dcr', 'Claude', $2)",
+      [`kac_k1524_bulk_${boss.tenantId}`, ["http://localhost:33418/callback"]],
+    );
     await h.admin.query(
       `insert into kaname_auth.oauth_grants (tenant_id, member_id, client_id, client_name, scope, resource, created_at, last_used_at)
        select $1, $2, $3, 'Claude', 'kaname', 'http://127.0.0.1:3001/mcp', now() - interval '1 day', now() - make_interval(mins => i)
@@ -428,7 +450,9 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
     const r = await get(token, "/api/v1/audit_events");
     expect(r.status).toBe(200);
     const entries = ((await json(r)).data as { entries: { action: string; text: string }[] }).entries;
-    expect(entries.find((e) => e.action === "ai_connection.revoke")?.text).toBe("佐藤 花子 の Claude のつなぎを取り消した");
+    expect(entries.find((e) => e.action === "ai_connection.revoke")?.text).toBe(
+      "佐藤 花子 の Claude のつなぎを取り消した",
+    );
   });
 
   it("K1524-API-021 失敗：鈴を書く所で DB が落ちる → 503 E-PAGE-003・つなぎは生きたまま・記録も安全の記録も増えない（1 つの取引）", async () => {
@@ -458,14 +482,19 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
     const { u: other } = await person("b22o");
     const otherGrant = await rawGrant(other.tenantId, other.memberId);
     const ctx: TenantContext = { tenantId: u.tenantId, userId: u.memberId, role: "member", stepUpAt: null };
-    await expect(withTenant(appPool, ctx, (cl) => cl.query("select app.ai_connections_workspace()"))).rejects.toMatchObject({
+    await expect(
+      withTenant(appPool, ctx, (cl) => cl.query("select app.ai_connections_workspace()")),
+    ).rejects.toMatchObject({
       code: "42501",
     });
     await expect(
       withTenant(appPool, ctx, (cl) => cl.query("select app.ai_connection_revoke_admin($1)", [otherGrant])),
     ).rejects.toMatchObject({ code: "42501" });
-    const v = await withTenant(appPool, ctx, async (cl) =>
-      (await cl.query<{ v: boolean }>("select app.ai_connection_revoke_mine($1) as v", [otherGrant])).rows[0]!.v,
+    const v = await withTenant(
+      appPool,
+      ctx,
+      async (cl) =>
+        (await cl.query<{ v: boolean }>("select app.ai_connection_revoke_mine($1) as v", [otherGrant])).rows[0]!.v,
     );
     expect(v).toBe(false);
     expect((await grantOf(otherGrant)).revoked_at).toBeNull();

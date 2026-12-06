@@ -75,7 +75,10 @@ describe("usable の読みと札", () => {
     expect(pillOf(dev({ usable: "old" }))).toEqual({ tone: "danger", text: "使えない" });
     expect(pillOf(dev({ usable: undefined, state: "live" }))).toEqual({ tone: "success", text: "つながっている" });
     expect(pillOf(dev({ usable: undefined, state: "asleep" }))).toEqual({ tone: "warning", text: "切れている" });
-    expect(pillOf(dev({ usable: undefined, state: "waiting" }))).toEqual({ tone: "neutral", text: "返事を待っています" });
+    expect(pillOf(dev({ usable: undefined, state: "waiting" }))).toEqual({
+      tone: "neutral",
+      text: "返事を待っています",
+    });
   });
 });
 
@@ -272,7 +275,12 @@ describe("置き換え", () => {
   it("K1512-UT-014 updateStepsOf：Bridge の 2 段に画面の「つなぐ」「1 往復を確かめる」を足した 4 段", () => {
     const u = (a: string, b: string) => ({ phase: "updating" as const, steps: steps(a, b), message: null });
     const s1 = updateStepsOf(u("done", "now"), null);
-    expect(s1.map((s) => s.text)).toEqual(["最新（v1.0.5）を受け取る", "置き換えて開き直す", "つなぐ", "1 往復を確かめる"]);
+    expect(s1.map((s) => s.text)).toEqual([
+      "最新（v1.0.5）を受け取る",
+      "置き換えて開き直す",
+      "つなぐ",
+      "1 往復を確かめる",
+    ]);
     expect(s1.map((s) => s.state)).toEqual(["done", "now", "todo", "todo"]);
     expect(updateStepsOf(u("done", "done"), null).map((s) => s.state)).toEqual(["done", "done", "now", "todo"]);
     expect(
@@ -343,8 +351,14 @@ describe("開発用と本番の口（D-191.3）", () => {
   });
 
   it("K1512-UT-019 devTargetOf・devMetaText：開発用のカードの補足（つなぎ先は api_base の host:port・口は port、無ければ 38618）", () => {
-    expect(devTargetOf({ api_base: "http://localhost:3000", port: 38618 })).toEqual({ host: "localhost:3000", port: 38618 });
-    expect(devTargetOf({ api_base: "https://api.kaname.example" })).toEqual({ host: "api.kaname.example", port: 38618 });
+    expect(devTargetOf({ api_base: "http://localhost:3000", port: 38618 })).toEqual({
+      host: "localhost:3000",
+      port: 38618,
+    });
+    expect(devTargetOf({ api_base: "https://api.kaname.example" })).toEqual({
+      host: "api.kaname.example",
+      port: 38618,
+    });
     expect(devTargetOf({ api_base: null, port: 38618 })).toEqual({ host: null, port: 38618 });
     expect(devTargetOf({ api_base: "x", port: null })).toEqual({ host: null, port: 38618 });
     expect(devTargetOf(null)).toEqual({ host: null, port: 38618 });

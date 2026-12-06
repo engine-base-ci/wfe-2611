@@ -91,7 +91,9 @@ test("K1512-UI-003 はじめて・Windows：受け取るボタン 1 つ → ✓�
   await expect(s1.getByRole("status").filter({ hasText: TAKEN_WIN })).toBeVisible();
   const w = s1.locator("[data-os-warning]");
   expect(await w.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(true);
-  await expect(w.locator("summary")).toHaveText("「一般的にダウンロードされていません」「PC が保護されました」と出たとき");
+  await expect(w.locator("summary")).toHaveText(
+    "「一般的にダウンロードされていません」「PC が保護されました」と出たとき",
+  );
   await expect(w).toContainText("「詳細情報」を押す");
   await expect(w).toContainText("「実行」を押す");
 });
@@ -158,7 +160,9 @@ test("K1512-UI-007 アプリがコードを受け取った → 1 往復を確か
   await open(page);
   await expect(dialog(page)).toBeVisible();
   m.devices = [mac({ ...checking(), verified_at: null })];
-  await expect(step(page, 1).getByRole("status").filter({ hasText: "アプリがコードを受け取りました" })).toBeVisible(WAIT);
+  await expect(step(page, 1).getByRole("status").filter({ hasText: "アプリがコードを受け取りました" })).toBeVisible(
+    WAIT,
+  );
   await expect(step(page, 1).locator(".k-step-dot")).toHaveText("✓");
   await expect(step(page, 2).locator(".k-step-title")).toHaveText("確かめる（1 往復）");
   const ol = steps(step(page, 2));
@@ -237,7 +241,9 @@ test("K1512-UI-011 この PC の Bridge が同じ版：比べの口に ?version=
   m.latest = release("same");
   await open(page);
   await expect(card(page)).toHaveAttribute("data-this-pc", "same");
-  await expect(card(page)).toContainText("この PC に Bridge v1.0.5 が入っています（最新）。コードを打たずに、ボタン 1 つでつなげます。");
+  await expect(card(page)).toContainText(
+    "この PC に Bridge v1.0.5 が入っています（最新）。コードを打たずに、ボタン 1 つでつなげます。",
+  );
   await expect.poll(() => m.latestQueries).toEqual(["?version=1.0.5"]);
   await card(page).getByRole("button", { name: "この PC の Bridge につなぐ" }).click();
   await expect.poll(() => m.local.pairs).toEqual([{ code: CODE }]);
@@ -249,7 +255,9 @@ test("K1512-UI-011 この PC の Bridge が同じ版：比べの口に ?version=
   m2.local.ping = ping();
   m2.latest = { status: 503, body: { error: "connectivity", code: "E-PAGE-007" } };
   await open(p2);
-  await expect(card(p2)).toContainText("この PC に Bridge が入っています（v1.0.5）。コードを打たずに、ボタン 1 つでつなげます。");
+  await expect(card(p2)).toContainText(
+    "この PC に Bridge が入っています（v1.0.5）。コードを打たずに、ボタン 1 つでつなげます。",
+  );
   await expect(card(p2).getByRole("button", { name: "この PC の Bridge につなぐ" })).toBeEnabled();
   await p2.close();
 });
@@ -263,7 +271,9 @@ test("K1512-UI-012 古い版 → 最新に置き換えてつなぐ → 進み �
   m.local.progress = UPDATING("now", "todo");
   await open(page);
   await expect(card(page)).toHaveAttribute("data-this-pc", "old");
-  await expect(card(page)).toContainText("この PC の Bridge は v0.9.4 で、最新は v1.0.5 です。最新に置き換えてからつなぎます。");
+  await expect(card(page)).toContainText(
+    "この PC の Bridge は v0.9.4 で、最新は v1.0.5 です。最新に置き換えてからつなぎます。",
+  );
   await card(page).getByRole("button", { name: "最新に置き換えてつなぐ" }).click();
   await expect.poll(() => m.local.updates).toEqual([{ code: CODE }]);
   await expect.poll(() => m.codes).toBe(1);
@@ -351,10 +361,32 @@ test("K1512-UI-014 POST /update の答え：404（古い Bridge）・409 other_a
   page,
 }) => {
   const cases: [Res, string, string | null][] = [
-    [{ status: 404, body: { error: "not_found" } }, "update-failed", "この PC の Bridge は古いので、画面から置き換えられません。手で入れ直してください"],
+    [
+      { status: 404, body: { error: "not_found" } },
+      "update-failed",
+      "この PC の Bridge は古いので、画面から置き換えられません。手で入れ直してください",
+    ],
     [{ status: 409, body: { reason: "other_account", message: "別のアカウントです" } }, "other-account", null],
-    [{ status: 409, body: { reason: "blocked", message: "新しい版（1.0.5）があります。開発中の起動なので入れ替えません" } }, "update-failed", "新しい版（1.0.5）があります。開発中の起動なので入れ替えません"],
-    [{ status: 502, body: { reason: "unreachable", message: "Kaname に届かないので、最新の版を確かめられません。ネットワークを確かめてからもう一度押してください" } }, "update-failed", "Kaname に届かないので、最新の版を確かめられません。ネットワークを確かめてからもう一度押してください"],
+    [
+      {
+        status: 409,
+        body: { reason: "blocked", message: "新しい版（1.0.5）があります。開発中の起動なので入れ替えません" },
+      },
+      "update-failed",
+      "新しい版（1.0.5）があります。開発中の起動なので入れ替えません",
+    ],
+    [
+      {
+        status: 502,
+        body: {
+          reason: "unreachable",
+          message:
+            "Kaname に届かないので、最新の版を確かめられません。ネットワークを確かめてからもう一度押してください",
+        },
+      },
+      "update-failed",
+      "Kaname に届かないので、最新の版を確かめられません。ネットワークを確かめてからもう一度押してください",
+    ],
     // Bridge が「もう最新」と答えた：比べを same として扱う（比べの口は読み直さない）
     [{ status: 200, body: { state: "latest" } }, "same", null],
   ];
@@ -447,7 +479,10 @@ test("K1512-UI-017 別のアカウントとつながっている Bridge：切り
   m.local.pair = (b) =>
     b["switch"]
       ? { status: 201, body: { ok: true } }
-      : { status: 409, body: { reason: "other_account", message: "この PC の Bridge は、すでに別のアカウントでつながっています。" } };
+      : {
+          status: 409,
+          body: { reason: "other_account", message: "この PC の Bridge は、すでに別のアカウントでつながっています。" },
+        };
   await open(page);
   await card(page).getByRole("button", { name: "この PC の Bridge につなぐ" }).click();
   await expect(card(page)).toHaveAttribute("data-this-pc", "other-account");
@@ -546,7 +581,9 @@ test("K1512-UI-022 開いた時にもう切れている行：上の知らせは�
   await expect(page.locator(`${BODY} .k-callout`)).toHaveCount(0);
 });
 
-test("K1512-UI-023 切れた後につなぎ直している：補足「つなぎ直しています」・進み・上の知らせが消える", async ({ page }) => {
+test("K1512-UI-023 切れた後につなぎ直している：補足「つなぎ直しています」・進み・上の知らせが消える", async ({
+  page,
+}) => {
   const m = await mockApi(page, [mac(), mini()]);
   await open(page);
   m.devices = [mac(lost()), mini()];
@@ -563,7 +600,11 @@ test("K1512-UI-024 古い Bridge（usable old・protocol 5）：使えない・E
   await mockApi(page, [mac({ usable: "old", protocol: 5, verified_at: null, probe: null, version: "0.9.4" })]);
   await open(page);
   await expect(pill(page)).toHaveText("使えない");
-  await expect(row(page).getByRole("alert").filter({ hasText: msg("E-CONN-019") })).toBeVisible();
+  await expect(
+    row(page)
+      .getByRole("alert")
+      .filter({ hasText: msg("E-CONN-019") }),
+  ).toBeVisible();
   await expect(row(page).locator('[data-part="bridge-reinstall"]')).toHaveCount(1);
   await expect(steps(row(page))).toHaveCount(0);
 });
@@ -602,7 +643,9 @@ test("K1512-UI-026 スマホで開く：小窓は開かず、＋ PC をつなぐ
   expect(m.downloads).toEqual([]);
 });
 
-test("K1512-UI-027 一覧の読み込み中と失敗：止めている間は読み込み中・503 は E-PAGE-007 とやり直す", async ({ page }) => {
+test("K1512-UI-027 一覧の読み込み中と失敗：止めている間は読み込み中・503 は E-PAGE-007 とやり直す", async ({
+  page,
+}) => {
   const m = await mockApi(page);
   m.listHold = gate();
   await open(page);

@@ -606,10 +606,12 @@ test("K1515-UI-016 断るが 503：赤の知らせ（断れませんでした）
   expect(m.claude).toEqual([]);
   await denyBtn(page).click();
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
-  await expect.poll(() => m.decides).toEqual([
-    { request: REQ, decision: "deny" },
-    { request: REQ, decision: "deny" },
-  ]);
+  await expect
+    .poll(() => m.decides)
+    .toEqual([
+      { request: REQ, decision: "deny" },
+      { request: REQ, decision: "deny" },
+    ]);
 });
 
 for (const which of ["頼み", "getMe"] as const) {

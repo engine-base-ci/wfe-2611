@@ -33,7 +33,20 @@ const GROUPS = [
   "settings_read",
   "settings_write",
 ];
-const LABELS = ["見る", "作る", "更新", "話す", "記録", "渡す", "実行", "知識", "会話", "自分", "設定の読み", "設定の変更"];
+const LABELS = [
+  "見る",
+  "作る",
+  "更新",
+  "話す",
+  "記録",
+  "渡す",
+  "実行",
+  "知識",
+  "会話",
+  "自分",
+  "設定の読み",
+  "設定の変更",
+];
 const TODAY = "(now() at time zone 'Asia/Tokyo')::date";
 
 let t: OpsPlans;
@@ -95,7 +108,13 @@ const preview = async (body: unknown, who: Person | null = ops) => {
   return { r, j: await t.json(r) };
 };
 const put = async (body: unknown, o: { who?: Person | null; step?: number | null } = {}) => {
-  const r = await t.act(o.who === undefined ? ops : o.who, "PUT", PATH, body, o.step === null ? {} : { stepUpAgoSec: o.step ?? STEP });
+  const r = await t.act(
+    o.who === undefined ? ops : o.who,
+    "PUT",
+    PATH,
+    body,
+    o.step === null ? {} : { stepUpAgoSec: o.step ?? STEP },
+  );
   return { r, j: await t.json(r) };
 };
 const save = async (closed: Row, reason = `${Date.now()} 試験の保存`) => {
@@ -241,7 +260,11 @@ describe("K-1517 保存", () => {
       { plan_key: "team", plan_name: "チーム", group: "run", from: "open", to: "closed" },
     ]);
     const again = await caps();
-    expect([again["version"], again["plans"], again["updated_at"]]).toEqual([c["version"], c["plans"], c["updated_at"]]);
+    expect([again["version"], again["plans"], again["updated_at"]]).toEqual([
+      c["version"],
+      c["plans"],
+      c["updated_at"],
+    ]);
   });
 
   it("K1517-API-008 鈴：閉じたまとまりをこの 30 日に使った会社の、生きている管理者だけに 1 つずつ（メンバー・止めた管理者・使っていない会社・ほかのまとまりだけの会社・閉じていないプランの会社には無し）", async () => {
@@ -264,7 +287,11 @@ describe("K-1517 保存", () => {
       "select channel_id, payload, tenant_id from notifications where member_id = $1 and event_kind_id = 'mcp.plan_closed'",
       [a.admin.id],
     );
-    expect([n?.channel_id, n?.tenant_id, n?.payload]).toEqual(["inapp", a.tenantId, { plan_key: "team", groups: ["run"] }]);
+    expect([n?.channel_id, n?.tenant_id, n?.payload]).toEqual([
+      "inapp",
+      a.tenantId,
+      { plan_key: "team", groups: ["run"] },
+    ]);
     const meta = j.meta as Row;
     expect(Number(meta["notified_places"])).toBeGreaterThanOrEqual(1);
     expect(Number(meta["notified_people"])).toBeGreaterThanOrEqual(2);
@@ -331,7 +358,9 @@ describe("K-1517 操作の揺れ", () => {
   it("K1517-API-012 古い版：ほかの人が先に変えた後に古い版で違う中身を送ると 409 E-OPS-027・先に変えた人の名前と時刻・欄なし・中身は先の人のまま", async () => {
     await reset();
     const v = Number((await caps())["version"]);
-    expect((await put({ closed: { team: ["run", "handover"] }, version: v, reason: "先" }, { who: ops2 })).r.status).toBe(200);
+    expect(
+      (await put({ closed: { team: ["run", "handover"] }, version: v, reason: "先" }, { who: ops2 })).r.status,
+    ).toBe(200);
     const now = await caps();
     const { r, j } = await put({ closed: { free: ["run"] }, version: v, reason: "後" });
     expect([r.status, j["code"]]).toEqual([409, "E-OPS-027"]);
@@ -455,7 +484,9 @@ describe("K-1517 判定の 1 か所", () => {
     await gate(w.admin, "view");
     expect(await usesOf(w, w.admin, "view")).toBe(2);
     expect(
-      await t.n("select count(*) as n from mcp_group_uses where target_tenant_id = $1 and group_key = 'view'", [w.tenantId]),
+      await t.n("select count(*) as n from mcp_group_uses where target_tenant_id = $1 and group_key = 'view'", [
+        w.tenantId,
+      ]),
     ).toBe(1);
   });
 
@@ -520,7 +551,9 @@ describe("K-1517 判定の 1 か所", () => {
   it("K1517-GATE-006 文脈：運営の文脈・ゲストの文脈・会社の無い文脈は 42501", async () => {
     const w = await ws("判定 文脈");
     const q = (ctx: TenantContext) => withTenant(t.f.pool, ctx, (cl) => cl.query("select app.mcp_plan_gate('view')"));
-    await expect(q({ tenantId: null, userId: ops.id, role: "ops", stepUpAt: null } as TenantContext)).rejects.toMatchObject({
+    await expect(
+      q({ tenantId: null, userId: ops.id, role: "ops", stepUpAt: null } as TenantContext),
+    ).rejects.toMatchObject({
       code: "42501",
     });
     await expect(q(ctxOf(w.admin, "client"))).rejects.toMatchObject({ code: "42501" });
@@ -558,10 +591,10 @@ describe("K-1517 DB の守り", () => {
     expect((await as((cl) => cl.query("select * from mcp_group_uses"))).rowCount).toBe(0);
     await expect(
       as((cl) =>
-        cl.query(`insert into mcp_group_uses (target_tenant_id, member_id, group_key, used_on) values ($1, $2, 'view', ${TODAY})`, [
-          w.tenantId,
-          w.admin.id,
-        ]),
+        cl.query(
+          `insert into mcp_group_uses (target_tenant_id, member_id, group_key, used_on) values ($1, $2, 'view', ${TODAY})`,
+          [w.tenantId, w.admin.id],
+        ),
       ),
     ).rejects.toMatchObject({ code: "42501" });
     for (const sql of [

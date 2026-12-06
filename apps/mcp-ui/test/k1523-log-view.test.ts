@@ -40,13 +40,18 @@ function entry(over: Record<string, unknown> = {}): Record<string, unknown> {
     ...over,
   };
 }
-const ok = (data: unknown): ToolReply => ({ isError: false, structuredContent: { data }, content: [{ type: "text", text: "{}" }] });
+const ok = (data: unknown): ToolReply => ({
+  isError: false,
+  structuredContent: { data },
+  content: [{ type: "text", text: "{}" }],
+});
 const bad = (status: number, code: string | null, text = "x"): ToolReply => ({
   isError: true,
   structuredContent: { status, code },
   content: [{ type: "text", text }],
 });
-const list = (entries: unknown[], scope = "all", next_cursor: string | null = null) => ok({ entries, next_cursor, scope });
+const list = (entries: unknown[], scope = "all", next_cursor: string | null = null) =>
+  ok({ entries, next_cursor, scope });
 
 describe("K-1523 記録のカードの決まった形", () => {
   it("K1523-SH-001 readLog：答えの読み分け（成功にしない物を成功にしない）", () => {
@@ -119,8 +124,14 @@ describe("K-1523 記録のカードの決まった形", () => {
 
   it("K1523-SH-003 時刻：今日は HH:mm・ほかの日は MM/DD HH:mm（日本の日付の境目）", () => {
     expect(shapeEntry(entry({ occurred_at: "2026-12-05T06:20:00Z" }), NOW).when).toBe("12/05 15:20");
-    expect(shapeEntry(entry({ occurred_at: "2026-12-05T14:59:00Z" }), NOW)).toMatchObject({ when: "12/05 23:59", day: "2026-12-05" });
-    expect(shapeEntry(entry({ occurred_at: "2026-12-05T15:00:00Z" }), NOW)).toMatchObject({ when: "00:00", day: "2026-12-06" });
+    expect(shapeEntry(entry({ occurred_at: "2026-12-05T14:59:00Z" }), NOW)).toMatchObject({
+      when: "12/05 23:59",
+      day: "2026-12-05",
+    });
+    expect(shapeEntry(entry({ occurred_at: "2026-12-05T15:00:00Z" }), NOW)).toMatchObject({
+      when: "00:00",
+      day: "2026-12-06",
+    });
     expect(shapeEntry(entry({ occurred_at: "2025-12-06T01:44:00Z" }), NOW).when).toBe("2025/12/06 10:44");
   });
 
@@ -162,7 +173,11 @@ describe("K-1523 記録のカードの決まった形", () => {
       shapeEntry(entry({ id: "b", target: { type: "members", id: "m2", label: "佐藤" } }), NOW),
       shapeEntry(entry({ id: "c", target: null }), NOW),
     ];
-    const raw = [entry({ id: "a" }), entry({ id: "b", target: { type: "members", id: "m2", label: "佐藤" } }), entry({ id: "c", target: null })];
+    const raw = [
+      entry({ id: "a" }),
+      entry({ id: "b", target: { type: "members", id: "m2", label: "佐藤" } }),
+      entry({ id: "c", target: null }),
+    ];
     expect(pickRows(raw, false, NOW).map((r) => r.id)).toEqual(rows.map((r) => r.id));
     expect(pickRows(raw, true, NOW).map((r) => r.id)).toEqual(["a"]);
     expect(moreLabel(7, false)).toBe("全部を見る（ほか 3 件）");
@@ -179,16 +194,19 @@ describe("K-1523 記録のカードの決まった形", () => {
       sub: "会社全体・新しい順。Claude からの操作は名前のあとに札",
     });
     expect(headOf({ input: {}, range: "all", scope: "all", ticket: null, rows, now: NOW }).title).toBe("記録");
-    expect(headOf({ input: { from: "2026-12-01T15:00:00Z" }, range: "all", scope: "all", ticket: null, rows, now: NOW }).title).toBe("記録");
-    expect(headOf({ input: { from: TODAY_FROM }, range: "all", scope: "groups", ticket: null, rows, now: NOW }).sub).toBe(
-      "管理するグループの記録・新しい順。Claude からの操作は名前のあとに札",
-    );
-    expect(headOf({ input: { from: TODAY_FROM }, range: "tickets", scope: "self", ticket: null, rows, now: NOW }).sub).toBe(
-      "自分の操作と、見られるチケットの記録・新しい順",
-    );
-    expect(headOf({ input: { from: TODAY_FROM }, range: "tickets", scope: "all", ticket: null, rows, now: NOW }).sub).toBe(
-      "チケットの記録・新しい順。Claude からの操作は名前のあとに札",
-    );
+    expect(
+      headOf({ input: { from: "2026-12-01T15:00:00Z" }, range: "all", scope: "all", ticket: null, rows, now: NOW })
+        .title,
+    ).toBe("記録");
+    expect(
+      headOf({ input: { from: TODAY_FROM }, range: "all", scope: "groups", ticket: null, rows, now: NOW }).sub,
+    ).toBe("管理するグループの記録・新しい順。Claude からの操作は名前のあとに札");
+    expect(
+      headOf({ input: { from: TODAY_FROM }, range: "tickets", scope: "self", ticket: null, rows, now: NOW }).sub,
+    ).toBe("自分の操作と、見られるチケットの記録・新しい順");
+    expect(
+      headOf({ input: { from: TODAY_FROM }, range: "tickets", scope: "all", ticket: null, rows, now: NOW }).sub,
+    ).toBe("チケットの記録・新しい順。Claude からの操作は名前のあとに札");
     expect(headOf({ input: { from: TODAY_FROM }, range: "me", scope: "all", ticket: null, rows, now: NOW }).sub).toBe(
       "自分の操作・新しい順。Claude からの操作は名前のあとに札",
     );
@@ -196,7 +214,9 @@ describe("K-1523 記録のカードの決まった形", () => {
       "新しい順。Claude からの操作は名前のあとに札",
     );
     // 読み込み中・取りやめの頭（行なし・range は rangesFor("all", input)?.on ?? null）：絞りなしは下絵 lg-loading の SUB_ALL（P23）
-    expect(headOf({ input: { from: TODAY_FROM }, range: "all", scope: "all", ticket: null, rows: [], now: NOW })).toEqual({
+    expect(
+      headOf({ input: { from: TODAY_FROM }, range: "all", scope: "all", ticket: null, rows: [], now: NOW }),
+    ).toEqual({
       title: "今日の記録",
       sub: "会社全体・新しい順。Claude からの操作は名前のあとに札",
     });

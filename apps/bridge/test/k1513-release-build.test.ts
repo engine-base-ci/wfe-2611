@@ -129,22 +129,35 @@ describe("K-1513 作る前の確かめ（preflight）", () => {
   it("K1513-REL-012 Mac（darwin）でつなぎ先がそろえば通す（証明書・公証の鍵を見ない）", async () => {
     const L = await lib();
     expect(L.preflight({ platform: "darwin", ...TARGET })).toEqual([]);
-    expect(L.preflight({ platform: "darwin", apiBase: `${API}/v1/`, webBase: "https://app.kaname.example:8443" })).toEqual([]);
+    expect(
+      L.preflight({ platform: "darwin", apiBase: `${API}/v1/`, webBase: "https://app.kaname.example:8443" }),
+    ).toEqual([]);
   });
 
   it("K1513-REL-044 つなぎ先（--api-base・--web-base）は K-1511 の targetOf と同じ順（無い→URL でない→この PC の中→https でない）で止める・文に値を書かない", async () => {
     const L = await lib();
-    const pf = (apiBase: string | null, webBase: string | null) => L.preflight({ platform: "darwin", apiBase, webBase });
+    const pf = (apiBase: string | null, webBase: string | null) =>
+      L.preflight({ platform: "darwin", apiBase, webBase });
     expect(pf(null, null)).toEqual([
       "--api-base（Bridge がつなぐ Kaname の API）を渡します。置き場ごとに渡します（値はリポジトリに書かない）",
       "--web-base（Bridge が開く Kaname の画面）を渡します。置き場ごとに渡します（値はリポジトリに書かない）",
     ]);
     expect(pf(API, "")).toEqual([expect.stringContaining("--web-base（Bridge が開く Kaname の画面）を渡します")]);
-    expect(pf("   ", WEB)).toEqual(["--api-base（Bridge がつなぐ Kaname の API）を渡します。置き場ごとに渡します（値はリポジトリに書かない）"]);
+    expect(pf("   ", WEB)).toEqual([
+      "--api-base（Bridge がつなぐ Kaname の API）を渡します。置き場ごとに渡します（値はリポジトリに書かない）",
+    ]);
     expect(pf("api.kaname.example", WEB)).toEqual(["--api-base が URL の形ではありません"]);
-    for (const loop of ["https://127.0.0.1", "https://127.0.0.5:3011", "https://localhost", "https://[::1]", "https://app.localhost"])
+    for (const loop of [
+      "https://127.0.0.1",
+      "https://127.0.0.5:3011",
+      "https://localhost",
+      "https://[::1]",
+      "https://app.localhost",
+    ])
       expect(pf(loop, WEB)).toEqual(["--api-base に この PC の中（127.0.0.1・localhost）は使えません"]);
-    expect(pf("http://localhost:3011", WEB)).toEqual(["--api-base に この PC の中（127.0.0.1・localhost）は使えません"]);
+    expect(pf("http://localhost:3011", WEB)).toEqual([
+      "--api-base に この PC の中（127.0.0.1・localhost）は使えません",
+    ]);
     expect(pf(API, "http://app.kaname.example")).toEqual(["--web-base は https で始まる必要があります"]);
     const all = L.preflight({ platform: "linux", apiBase: "http://127.0.0.1:3011", webBase: "ftp://x" });
     expect(all).toEqual([
@@ -166,7 +179,15 @@ describe("K-1513 組み立ての命令と環境", () => {
       "--publish",
       "never",
     ];
-    expect(L.macBuildArgs(V, TARGET)).toEqual(["exec", "electron-builder", "--mac", "zip", "dmg", "--universal", ...meta]);
+    expect(L.macBuildArgs(V, TARGET)).toEqual([
+      "exec",
+      "electron-builder",
+      "--mac",
+      "zip",
+      "dmg",
+      "--universal",
+      ...meta,
+    ]);
     expect(L.winBuildArgs(V, TARGET)).toEqual(["exec", "electron-builder", "--win", "nsis", "--x64", ...meta]);
   });
 

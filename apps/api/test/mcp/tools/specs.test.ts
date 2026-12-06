@@ -112,7 +112,11 @@ interface Item {
 
 let seq = 0;
 /** /mcp に 1 通送る（鍵は人ごと・null は鍵なし）。HTTP の状態と JSON-RPC の答えを返す */
-async function rpc(who: Person | null, method: string, params: unknown): Promise<{ status: number; msg: RpcMsg | null }> {
+async function rpc(
+  who: Person | null,
+  method: string,
+  params: unknown,
+): Promise<{ status: number; msg: RpcMsg | null }> {
   await ready();
   const body = { jsonrpc: "2.0", id: ++seq, method, params };
   const r = who
@@ -168,7 +172,13 @@ describe("K-1530 道具の定義と見せ方", () => {
     const got = Object.fromEntries(
       mod.tools.map((t) => [
         t["name"] as string,
-        { ops: t["operationIds"], readOnly: t["readOnly"], destructive: t["destructive"], group: t["group"], card: t["card"] ?? null },
+        {
+          ops: t["operationIds"],
+          readOnly: t["readOnly"],
+          destructive: t["destructive"],
+          group: t["group"],
+          card: t["card"] ?? null,
+        },
       ]),
     );
     expect(Object.keys(got).sort()).toEqual(Object.keys(TABLE).sort());
@@ -179,7 +189,8 @@ describe("K-1530 道具の定義と見せ方", () => {
     // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）・9 つ全部
     const IDS = ["ticket_id", "test_spec_id", "artifact_id", "artifact_version_id"];
     for (const t of mod.tools) {
-      const props = ((t["inputSchema"] as { properties?: Record<string, { description?: string }> } | undefined)?.properties ?? {});
+      const props =
+        (t["inputSchema"] as { properties?: Record<string, { description?: string }> } | undefined)?.properties ?? {};
       const ids = Object.keys(props).filter((k) => IDS.includes(k));
       expect(ids.length, `${String(t["name"])} の識別子`).toBe(1);
       for (const k of ids) expect(props[k]!.description ?? "", `${String(t["name"])}.${k}`).toMatch(/uuid/i);
@@ -246,7 +257,15 @@ describe("K-1530 list_test_specs（確認項目を読む）", () => {
     expect(data.map((x) => x.id)).toEqual([a.id, b.id]);
     expect(data.map((x) => x.position)).toEqual([1, 2]);
     expect(data.map((x) => x.checked)).toEqual([false, true]);
-    expect(Object.keys(data[0]!).sort()).toEqual(["checked", "id", "position", "source", "source_page", "title", "version"]);
+    expect(Object.keys(data[0]!).sort()).toEqual([
+      "checked",
+      "id",
+      "position",
+      "source",
+      "source_page",
+      "title",
+      "version",
+    ]);
     expect(o.sc["meta"]).toMatchObject({ count: 2, can_edit: true });
     // 口を直に呼んだ答えと同じ
     const api = (await h.json(await h.call(w.writer, "GET", `/tickets/${t.id}/test-specs`))) as Record<string, unknown>;
@@ -294,7 +313,13 @@ describe("K-1530 create_test_spec（確認項目を足す）", () => {
     const o = await tool(w.writer, "create_test_spec", { ticket_id: t.id, title: "  請求書の宛名を確かめる　" });
     expect(failed(o), JSON.stringify(o.sc)).toBe(false);
     const d = dataOf(o);
-    expect(d).toMatchObject({ title: "請求書の宛名を確かめる", checked: false, source: "manual", version: 1, position: 1 });
+    expect(d).toMatchObject({
+      title: "請求書の宛名を確かめる",
+      checked: false,
+      source: "manual",
+      version: 1,
+      position: 1,
+    });
     const rows = await h.rows(t.id);
     expect(rows.map((r) => [r.id, r.title, r.created_by, r.checked_at])).toEqual([
       [d.id, "請求書の宛名を確かめる", w.writer.id, null],
@@ -353,12 +378,25 @@ describe("K-1530 update_test_spec（確認項目を直す・チェックする�
     expect(failed(on), JSON.stringify(on.sc)).toBe(false);
     expect(dataOf(on)).toMatchObject({ id: s.id, checked: true, version: s.version + 1 });
     expect((await h.row(s.id))!.checked_by_member_id).toBe(w.writer.id);
-    const off = await tool(w.writer, "update_test_spec", { test_spec_id: s.id, version: s.version + 1, checked: false });
+    const off = await tool(w.writer, "update_test_spec", {
+      test_spec_id: s.id,
+      version: s.version + 1,
+      checked: false,
+    });
     expect(dataOf(off)).toMatchObject({ checked: false, version: s.version + 2 });
-    const re = await tool(w.writer, "update_test_spec", { test_spec_id: s.id, version: s.version + 2, title: "直した文" });
+    const re = await tool(w.writer, "update_test_spec", {
+      test_spec_id: s.id,
+      version: s.version + 2,
+      title: "直した文",
+    });
     expect(dataOf(re)).toMatchObject({ title: "直した文", version: s.version + 3 });
     const row = (await h.row(s.id))!;
-    expect([row.title, row.version, row.checked_at, row.updated_by]).toEqual(["直した文", s.version + 3, null, w.writer.id]);
+    expect([row.title, row.version, row.checked_at, row.updated_by]).toEqual([
+      "直した文",
+      s.version + 3,
+      null,
+      w.writer.id,
+    ]);
     expect((await h.messages(t.id)).length).toBe(3);
   });
 
@@ -378,9 +416,18 @@ describe("K-1530 update_test_spec（確認項目を直す・チェックする�
       expect(o.sc["status"], code).toBe(409);
       expect(o.sc["code"]).toBe(code);
     }
-    expect(failed(await tool(w.writer, "update_test_spec", { test_spec_id: s.id, checked: true })), "版の欠け").toBe(true);
+    expect(failed(await tool(w.writer, "update_test_spec", { test_spec_id: s.id, checked: true })), "版の欠け").toBe(
+      true,
+    );
     expect(
-      failed(await tool(w.writer, "update_test_spec", { test_spec_id: s.id, version: s.version, checked: true, title: "両方" })),
+      failed(
+        await tool(w.writer, "update_test_spec", {
+          test_spec_id: s.id,
+          version: s.version,
+          checked: true,
+          title: "両方",
+        }),
+      ),
       "checked と title の両方",
     ).toBe(true);
     for (const x of [s, checked, know]) {
@@ -485,7 +532,11 @@ describe("K-1530 識別子の表記ゆらぎ（CR-07・PM14 の決め P5）", ()
     const add = await tool(w.writer, "create_test_spec", { ticket_id: loose(t.id), title: "揺れから足す" });
     expect(failed(add), JSON.stringify(add.sc)).toBe(false);
     expect((await h.rows(t.id)).map((r) => r.title)).toEqual(["揺れの行", "揺れから足す"]);
-    const up = await tool(w.writer, "update_test_spec", { test_spec_id: loose(s.id), version: s.version, checked: true });
+    const up = await tool(w.writer, "update_test_spec", {
+      test_spec_id: loose(s.id),
+      version: s.version,
+      checked: true,
+    });
     expect(failed(up), JSON.stringify(up.sc)).toBe(false);
     expect(dataOf(up)).toMatchObject({ id: s.id, checked: true, version: s.version + 1 });
   });
@@ -528,7 +579,9 @@ describe("K-1530 失敗・上限・ログイン", () => {
   it("K1530-API-019 ログインなし：/mcp は 401 で道具の一覧も呼び出しも返さない・行は増えない", async () => {
     const t = await h.ticket(w);
     expect((await rpc(null, "tools/list", {})).status).toBe(401);
-    expect((await rpc(null, "tools/call", { name: "create_test_spec", arguments: { ticket_id: t.id, title: "x" } })).status).toBe(401);
+    expect(
+      (await rpc(null, "tools/call", { name: "create_test_spec", arguments: { ticket_id: t.id, title: "x" } })).status,
+    ).toBe(401);
     expect((await h.rows(t.id)).length).toBe(0);
   });
 });

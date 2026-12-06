@@ -3,7 +3,14 @@
 //   安全の記録の字（sessions-shape.ts の EVENT_TEXT）。ブラウザ・口は使わない。行 ID は 11_tickets/K-1524.md の表。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { describe, expect, it } from "vitest";
-import { filterByName, lastUsedText, normName, revokeTexts, rowOf, type AiConnAnswer } from "../features/F10/ai/ai-shape";
+import {
+  filterByName,
+  lastUsedText,
+  normName,
+  revokeTexts,
+  rowOf,
+  type AiConnAnswer,
+} from "../features/F10/ai/ai-shape";
 import { toLogEntry, type AuditEntryAnswer, type AuditScope } from "../features/F10/ws/audit-shape";
 import { EVENT_TEXT } from "../features/F10/account/sessions-shape";
 
@@ -55,7 +62,8 @@ describe("K-1524 つないだ AI の字", () => {
       rowOf(conn({ id: "b", member: { id: "2", name: "鈴木 一郎", mine: false } }), NOW),
       rowOf(conn({ id: "c", member: { id: "3", name: "Sato Ken", mine: false } }), NOW),
     ];
-    for (const q of ["佐藤", "佐藤　花子", "佐藤花子", " 佐藤 "]) expect(filterByName(rows, q).map((r) => r.id)).toEqual(["a"]);
+    for (const q of ["佐藤", "佐藤　花子", "佐藤花子", " 佐藤 "])
+      expect(filterByName(rows, q).map((r) => r.id)).toEqual(["a"]);
     expect(filterByName(rows, "ＳＡＴＯ").map((r) => r.id)).toEqual(["c"]);
     expect(filterByName(rows, "   ").map((r) => r.id)).toEqual(["a", "b", "c"]);
     expect(filterByName(rows, "田中")).toEqual([]);

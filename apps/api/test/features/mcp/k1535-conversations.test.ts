@@ -16,7 +16,13 @@ import { createRepository } from "@kaname/db/repository";
 import { createApp } from "../../../src/app.js";
 import { setupTalk, type Person, type World } from "../F5/talk.harness.js";
 
-const OPS = ["listConversations", "getConversation", "listConversationMessages", "updateConversation", "deleteConversation"];
+const OPS = [
+  "listConversations",
+  "getConversation",
+  "listConversationMessages",
+  "updateConversation",
+  "deleteConversation",
+];
 const h = setupTalk(["talk-read", "agent"], OPS);
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "mcp");
@@ -87,7 +93,8 @@ function mcpApp(): Promise<Any> {
       planAllows: async (_principal: unknown, group: string) => !plan.closed.has(group),
       audit: gate.recordAudit(h.f.pool),
       // K-1516 の港 McpTokenVerifier と同じ形：頭（Headers）を受けて人か null（mcp.harness.ts の verify と同じ取り出し方）
-      verifyToken: async (hd: Headers) => principals.get((hd.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null,
+      verifyToken: async (hd: Headers) =>
+        principals.get((hd.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null,
       loadCard: async () => null,
       webBaseUrl: WEB,
       resourceMetadataUrl: PRM,
@@ -152,10 +159,9 @@ const convRow = async (id: string) =>
     )
   ).rows[0]!;
 const shot = async (w: World) => ({
-  convs: await h.count(
-    "select count(*) as n from conversations where tenant_id = $1 and deleted_at is null",
-    [w.tenantId],
-  ),
+  convs: await h.count("select count(*) as n from conversations where tenant_id = $1 and deleted_at is null", [
+    w.tenantId,
+  ]),
   msgs: await h.count("select count(*) as n from messages where tenant_id = $1", [w.tenantId]),
   rows: (
     await h.f.admin.query<Row>(
@@ -209,7 +215,10 @@ describe("K-1535 道具の一覧と形", () => {
       expect(schema(n).properties!["cursor"], n).toMatchObject({ type: "string" });
     }
     for (const n of ["get_conversation", "list_conversation_messages", "update_conversation", "delete_conversation"])
-      expect(schema(n).properties!["id"], n).toMatchObject({ type: "string", description: expect.stringMatching(/uuid/i) });
+      expect(schema(n).properties!["id"], n).toMatchObject({
+        type: "string",
+        description: expect.stringMatching(/uuid/i),
+      });
     expect(schema("update_conversation").properties!["starred"]).toMatchObject({ type: "boolean" });
     expect(schema("update_conversation").properties!["incognito"]).toMatchObject({ type: "boolean" });
     expect(schema("update_conversation").properties!["title"]).toMatchObject({ type: "string" });
@@ -447,7 +456,8 @@ describe("K-1535 整理する 2 つ（直す・消す）", () => {
     const far = await h.conversation(foreign, foreign.me, { title: "別の会社の題名" });
     const b1 = await convRow(others);
     const b2 = await convRow(far);
-    for (const id of [others, far]) failed(await tool(w.me, "update_conversation", { id, title: "乗っ取り", starred: true }), 404);
+    for (const id of [others, far])
+      failed(await tool(w.me, "update_conversation", { id, title: "乗っ取り", starred: true }), 404);
     expect(await convRow(others)).toEqual(b1);
     expect(await convRow(far)).toEqual(b2);
   });

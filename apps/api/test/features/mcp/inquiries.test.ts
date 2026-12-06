@@ -11,7 +11,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startInquiries, API_BASE, MY_INQUIRY, MY_MESSAGE, type Inquiries, type World } from "../F12/inquiry.harness.js";
+import {
+  startInquiries,
+  API_BASE,
+  MY_INQUIRY,
+  MY_MESSAGE,
+  type Inquiries,
+  type World,
+} from "../F12/inquiry.harness.js";
 import { mcpWorld, resultOf, textOf, WEB, type Json, type World as Mcp } from "../../mcp/mcp.harness.js";
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "mcp");
@@ -73,13 +80,18 @@ const client = async (v: World, who: "asker" | "admin" | "guest" = "asker"): Pro
     call: async (name, args) => {
       const j = await x.call(name, args, v[who]);
       const r = resultOf(j);
-      return { isError: r["isError"] === true, structured: r["structuredContent"] as Json | undefined, text: textOf(j) };
+      return {
+        isError: r["isError"] === true,
+        structured: r["structuredContent"] as Json | undefined,
+        text: textOf(j),
+      };
     },
     list: async () => (resultOf(await x.rpc("tools/list", {}, v[who]))["tools"] as ToolInfo[]) ?? [],
   };
 };
 /** その会社の記録 mcp.tool_call のうち道具 name の行（古い順） */
-const toolCalls = async (v: World, name: string) => (await (await on(v)).audits()).filter((a) => a["target_id"] === name);
+const toolCalls = async (v: World, name: string) =>
+  (await (await on(v)).audits()).filter((a) => a["target_id"] === name);
 
 const NAMES = ["list_my_inquiries", "get_my_inquiry", "create_inquiry", "post_inquiry_message", "resolve_my_inquiry"];
 const MB = 1024 * 1024;

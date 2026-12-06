@@ -63,7 +63,10 @@ describe("K-1532 読む（getTicketClaudeRun）", () => {
     const v = await view(await h.get(viewer, t));
     expect(v.can).toEqual({ start: false, why: "role", stop: false });
     const blind = await h.person("見えない人", { ability: null, scope: "other" });
-    const outsider = await h.k.f.person(h.k.O.tenantId, h.k.O.rootScope, { name: "別の会社の人", ticketAbility: "edit" });
+    const outsider = await h.k.f.person(h.k.O.tenantId, h.k.O.rootScope, {
+      name: "別の会社の人",
+      ticketAbility: "edit",
+    });
     for (const [p, id] of [
       [blind, t],
       [outsider, t],
@@ -111,7 +114,11 @@ describe("K-1532 読む（getTicketClaudeRun）", () => {
     expect(v.run).toMatchObject({ id, status: "failed", step: 1, stopped_reason: TIMEOUT_WHY });
     expect(v.run!.events.at(-1)).toMatchObject({ kind: "timeout", text: TIMEOUT_WHY });
     expect(v.can.start).toBe(true);
-    expect(await h.runRow(id)).toMatchObject({ status_id: "stopped", stop_kind: "timeout", error_summary: TIMEOUT_WHY });
+    expect(await h.runRow(id)).toMatchObject({
+      status_id: "stopped",
+      stop_kind: "timeout",
+      error_summary: TIMEOUT_WHY,
+    });
     expect(await h.lines(t, `高本の Claude が止まりました（${TIMEOUT_WHY}）`)).toBe(1);
     // もう 1 度読んでも行は増えない
     await h.get(owner, t);

@@ -19,7 +19,21 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { HookReply } from "../../src/contract/deps.js";
 import { makeFixture, type Fixture, type Person } from "../features/fixture.js";
-import { API, defaultTools, mcpWorld, mods, PRM, resultOf, SRC, textOf, tokenOf, WEB, type Any, type Json, type WorldOptions } from "./mcp.harness.js";
+import {
+  API,
+  defaultTools,
+  mcpWorld,
+  mods,
+  PRM,
+  resultOf,
+  SRC,
+  textOf,
+  tokenOf,
+  WEB,
+  type Any,
+  type Json,
+  type WorldOptions,
+} from "./mcp.harness.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let f: Fixture;
@@ -40,14 +54,18 @@ const world = (o: WorldOptions = {}) => mcpWorld(f, company.tenantId, [boss, sta
 describe("K-1516 /mcp の入口（HTTP と鍵）", () => {
   it("K1516-API-001 鍵なし：401・WWW-Authenticate に resource_metadata・本文 invalid_token・鍵の確かめを呼ばない", async () => {
     const w = await world();
-    const r = await w.raw({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) });
+    const r = await w.raw({
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+    });
     expect(r.status).toBe(401);
     expect(r.headers.get("www-authenticate")).toBe(`Bearer resource_metadata="${PRM}"`);
     expect(await r.json()).toEqual({ error: "invalid_token" });
     expect(w.verify).not.toHaveBeenCalled();
   });
 
-  it("K1516-API-002 知らない鍵・短すぎる鍵・空の Bearer は 401 と error=\"invalid_token\" つきの頭・Basic は鍵なしと同じ頭。形の違う鍵では確かめを呼ばない", async () => {
+  it('K1516-API-002 知らない鍵・短すぎる鍵・空の Bearer は 401 と error="invalid_token" つきの頭・Basic は鍵なしと同じ頭。形の違う鍵では確かめを呼ばない', async () => {
     const w = await world();
     const bad = `Bearer error="invalid_token", resource_metadata="${PRM}"`;
     const cases: [string, string][] = [
@@ -84,7 +102,8 @@ describe("K-1516 /mcp の入口（HTTP と鍵）", () => {
   it("K1516-API-004 initialize：求めた版が分かればその版・分からなければ 2025-11-25。能力と名乗り", async () => {
     const w = await world();
     expect(w.m.server.PROTOCOL_VERSIONS).toEqual(["2025-11-25", "2025-06-18", "2025-03-26"]);
-    const init = (v: string) => w.rpc("initialize", { protocolVersion: v, capabilities: {}, clientInfo: { name: "claude-ai", version: "1" } });
+    const init = (v: string) =>
+      w.rpc("initialize", { protocolVersion: v, capabilities: {}, clientInfo: { name: "claude-ai", version: "1" } });
     const a = resultOf(await init("2025-06-18"));
     expect(a["protocolVersion"]).toBe("2025-06-18");
     expect(a["capabilities"]).toEqual({ tools: { listChanged: false }, resources: { listChanged: false } });
@@ -125,7 +144,11 @@ describe("K-1516 /mcp の入口（HTTP と鍵）", () => {
     const w = await world();
     const bad = await w.post("{not json");
     expect(bad.status).toBe(400);
-    expect(await bad.json()).toEqual({ jsonrpc: "2.0", id: null, error: { code: -32700, message: expect.any(String) } });
+    expect(await bad.json()).toEqual({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32700, message: expect.any(String) },
+    });
     const batch = await w.post([{ jsonrpc: "2.0", id: 1, method: "ping" }]);
     expect(batch.status).toBe(400);
     expect(((await batch.json()) as Json)["error"]).toMatchObject({ code: -32600 });
@@ -156,7 +179,12 @@ describe("K-1516 /mcp の入口（HTTP と鍵）", () => {
 
   it("K1516-API-010 体が 4.5MB（4,718,592 バイト）を超える：413・道具は動かない（3MB の添付を base64 にした 4MB は通る大きさ）", async () => {
     const w = await world();
-    const big = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "update_my_call_name", arguments: { call_name: "あ".repeat(1_700_000) } } });
+    const big = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "update_my_call_name", arguments: { call_name: "あ".repeat(1_700_000) } },
+    });
     const r = await w.post(big);
     expect(r.status).toBe(413);
     expect(w.seen).toEqual([]);
@@ -170,7 +198,12 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     const byName = new Map(tools.map((t) => [t["name"] as string, t]));
     const list = byName.get("list_my_notifications")!;
     expect(Object.keys(list).sort()).toEqual(["_meta", "annotations", "description", "inputSchema", "name", "title"]);
-    expect(list["annotations"]).toEqual({ title: "自分の知らせを読む", readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+    expect(list["annotations"]).toEqual({
+      title: "自分の知らせを読む",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    });
     expect(list["_meta"]).toEqual({ ui: { resourceUri: "ui://kaname/card/list", visibility: ["model", "app"] } });
     const stage = byName.get("create_stage_for_test")!;
     expect(Object.keys(stage).sort()).toEqual(["annotations", "description", "inputSchema", "name", "title"]);
@@ -192,7 +225,9 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     const w = await world();
     expect((await w.call("no_such_tool"))["error"]).toMatchObject({ code: -32602 });
     expect((await w.rpc("tools/call", { arguments: {} }))["error"]).toMatchObject({ code: -32602 });
-    expect((await w.rpc("tools/call", { name: "list_my_notifications", arguments: [1] }))["error"]).toMatchObject({ code: -32602 });
+    expect((await w.rpc("tools/call", { name: "list_my_notifications", arguments: [1] }))["error"]).toMatchObject({
+      code: -32602,
+    });
   });
 
   it("K1516-API-014 読む道具：中の口をその人の文脈で呼ぶ・structuredContent は口の体・本文はその JSON・記録は書かない", async () => {
@@ -275,7 +310,9 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     try {
       const r = resultOf(await w.call("update_my_call_name", { call_name: "x" }));
       expect(r["isError"]).toBe(true);
-      expect(textOf({ result: r })).toBe("Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）");
+      expect(textOf({ result: r })).toBe(
+        "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）",
+      );
       expect(w.seen).toEqual([]);
     } finally {
       spy.mockRestore();
@@ -296,19 +333,50 @@ describe("K-1516 道具の一覧と呼び出し", () => {
   it("K1516-API-020 口の答え → 道具の答え（toResult）：401・403 の 3 種・404・409・422（欄つき）・429・500・503", async () => {
     const w = await world();
     const cases: [HookReply, string][] = [
-      [{ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } }, "Kaname へのつなぎが切れました。Claude の設定から Kaname をつなぎ直してください"],
-      [{ status: 403, body: { error: "step_up_required", code: "STEP_UP_REQUIRED" } }, `この操作は Kaname で本人確認を取り直してから行ってください：${WEB}/`],
-      [{ status: 403, body: { error: "mfa_required", code: "MFA_REQUIRED" } }, `Kaname でパスキーか 2 段階の確認を付けてから、もう一度お試しください：${WEB}/`],
-      [{ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } }, "この操作をする権限がありません"],
-      [{ status: 404, body: { error: "not_found", code: "E-PAGE-001" } }, "見つかりません（消されたか、見る権限がありません）"],
-      [{ status: 409, body: { error: "conflict", code: "E-TKT-001", message: "自分を親にはできません" } }, "自分を親にはできません"],
       [
-        { status: 422, body: { error: "validation_failed", code: "VALIDATION_ERROR", details: [{ field: "title", message: "題名を入れてください" }] } },
+        { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } },
+        "Kaname へのつなぎが切れました。Claude の設定から Kaname をつなぎ直してください",
+      ],
+      [
+        { status: 403, body: { error: "step_up_required", code: "STEP_UP_REQUIRED" } },
+        `この操作は Kaname で本人確認を取り直してから行ってください：${WEB}/`,
+      ],
+      [
+        { status: 403, body: { error: "mfa_required", code: "MFA_REQUIRED" } },
+        `Kaname でパスキーか 2 段階の確認を付けてから、もう一度お試しください：${WEB}/`,
+      ],
+      [{ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } }, "この操作をする権限がありません"],
+      [
+        { status: 404, body: { error: "not_found", code: "E-PAGE-001" } },
+        "見つかりません（消されたか、見る権限がありません）",
+      ],
+      [
+        { status: 409, body: { error: "conflict", code: "E-TKT-001", message: "自分を親にはできません" } },
+        "自分を親にはできません",
+      ],
+      [
+        {
+          status: 422,
+          body: {
+            error: "validation_failed",
+            code: "VALIDATION_ERROR",
+            details: [{ field: "title", message: "題名を入れてください" }],
+          },
+        },
         "入力を受け付けられませんでした（title：題名を入れてください）",
       ],
-      [{ status: 429, body: { error: "rate_limited", code: "RATE_LIMITED" } }, "混み合っています。1 分ほど待ってからもう一度お試しください"],
-      [{ status: 500, body: { error: "internal", code: null } }, "Kaname で問題が起きました。少し待ってからもう一度お試しください（500）"],
-      [{ status: 503, body: { error: "unavailable", code: "E-PAGE-003" } }, "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）"],
+      [
+        { status: 429, body: { error: "rate_limited", code: "RATE_LIMITED" } },
+        "混み合っています。1 分ほど待ってからもう一度お試しください",
+      ],
+      [
+        { status: 500, body: { error: "internal", code: null } },
+        "Kaname で問題が起きました。少し待ってからもう一度お試しください（500）",
+      ],
+      [
+        { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } },
+        "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）",
+      ],
     ];
     for (const [rep, text] of cases) {
       w.reply.current = rep;
@@ -321,7 +389,10 @@ describe("K-1516 道具の一覧と呼び出し", () => {
 
   it("K1516-API-021 同意し直しが要る人（本物の鍵の確かめ・principalOf）：本物の入口の 403 E-AUTH-010 → isError「新しい利用規約に同意してから」とリンク・get_me は通る", async () => {
     // 規約に同意していないログインの人（同意の行が無い）の鍵を K-1514 の表に置き、本物の createOAuthTokenCheck → principalOf で包む（本物のサーバーと同じ）
-    const fresh = await f.person(company.tenantId, company.rootScope, { name: "同意していない人", authUserId: `au-k1516-021-${Date.now()}` } as Any);
+    const fresh = await f.person(company.tenantId, company.rootScope, {
+      name: "同意していない人",
+      authUserId: `au-k1516-021-${Date.now()}`,
+    } as Any);
     const w = await mcpWorld(f, company.tenantId, [fresh], { oauth: true });
     try {
       await w.oauthKey(fresh);
@@ -354,7 +425,9 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     try {
       const r = resultOf(await w.call("sneaky_tool"));
       expect(r["isError"]).toBe(true);
-      expect(textOf({ result: r })).toBe("Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）");
+      expect(textOf({ result: r })).toBe(
+        "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）",
+      );
       expect(w.seen).toEqual([]);
       const logged = JSON.stringify(spy.mock.calls);
       expect(logged).toContain("sneaky_tool");
@@ -370,7 +443,9 @@ describe("K-1516 道具の一覧と呼び出し", () => {
     try {
       const r = resultOf(await w.call("throwing_tool"));
       expect(r["isError"]).toBe(true);
-      expect(textOf({ result: r })).toBe("Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）");
+      expect(textOf({ result: r })).toBe(
+        "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）",
+      );
       const logged = JSON.stringify(spy.mock.calls);
       expect(logged).toContain("throwing_tool");
       expect(logged).not.toContain("mcp-test-token-secret");
@@ -402,18 +477,30 @@ describe("K-1516 道具の一覧と呼び出し", () => {
 
   it("K1516-API-026 2 人が同時に呼ぶ：中の口はそれぞれの人の文脈（混ざらない）", async () => {
     const w = await world();
-    await Promise.all([w.call("list_my_notifications", {}, boss), w.call("list_my_notifications", {}, staff), w.call("list_my_notifications", {}, boss)]);
+    await Promise.all([
+      w.call("list_my_notifications", {}, boss),
+      w.call("list_my_notifications", {}, staff),
+      w.call("list_my_notifications", {}, boss),
+    ]);
     const users = w.seen.map((s) => s.ctx.userId).sort();
     expect(users).toEqual([boss.id, boss.id, staff.id].sort());
   });
 
   it("K1516-API-027 MCP の外から /api/v1 を OAuth の鍵で叩いても、withMcpCall は解かない（401）。MCP の中の呼び出しだけが本人の文脈になる", async () => {
     const w = await world();
-    const r = await w.raw({ path: "/api/v1/notifications", method: "GET", headers: { authorization: `Bearer ${tokenOf(boss)}` } });
+    const r = await w.raw({
+      path: "/api/v1/notifications",
+      method: "GET",
+      headers: { authorization: `Bearer ${tokenOf(boss)}` },
+    });
     expect(r.status).toBe(401);
     expect(w.seen).toEqual([]);
     // ふつうの画面のログインは今までどおり解ける（withMcpCall は中の resolver に渡す）
-    const ok = await w.raw({ path: "/api/v1/notifications", method: "GET", headers: { authorization: `Bearer fake:member:${boss.tenantId}:${boss.id}` } });
+    const ok = await w.raw({
+      path: "/api/v1/notifications",
+      method: "GET",
+      headers: { authorization: `Bearer fake:member:${boss.tenantId}:${boss.id}` },
+    });
     expect(ok.status).toBe(200);
   });
 
@@ -444,7 +531,8 @@ describe("K-1516 道具の型と集め", () => {
       [{ ...base, operationIds: ["updateMe"] }, /読むだけ/],
       [{ ...base, destructive: true }, /読むだけ/],
     ];
-    for (const [t, re] of bad) expect(() => m.gate.buildRegistry([[t]]), JSON.stringify(t.name ?? "") + String(re)).toThrow(re);
+    for (const [t, re] of bad)
+      expect(() => m.gate.buildRegistry([[t]]), JSON.stringify(t.name ?? "") + String(re)).toThrow(re);
     expect(() => m.gate.buildRegistry([[base], [{ ...base }]])).toThrow(/重なる/);
     const ok = m.gate.buildRegistry([[base], []]);
     expect([...ok.keys()]).toEqual(["list_my_notifications"]);
@@ -460,7 +548,9 @@ describe("K-1516 道具の型と集め", () => {
     const m = await mods();
     const billing = (await import("@kaname/billing")) as Any;
     expect(m.types.TOGGLE_GROUPS.map((g: Any) => g.key)).toEqual([...billing.MCP_GROUPS]);
-    expect(m.types.TOGGLE_GROUPS.map((g: Any) => g.label)).toEqual(billing.MCP_GROUPS.map((k: string) => billing.MCP_GROUP_INFO[k].label));
+    expect(m.types.TOGGLE_GROUPS.map((g: Any) => g.label)).toEqual(
+      billing.MCP_GROUPS.map((k: string) => billing.MCP_GROUP_INFO[k].label),
+    );
     expect(m.types.TOGGLE_GROUPS).toEqual([
       { key: "view", label: "見る" },
       { key: "create", label: "作る" },
@@ -493,12 +583,19 @@ describe("K-1516 道具の型と集め", () => {
   it("K1516-API-032 resources/list は 5 枚・resources/read は作ったカードの HTML・無いカードと知らない住所は -32002", async () => {
     const w = await world();
     const list = resultOf(await w.rpc("resources/list"))["resources"] as Json[];
-    expect(list.map((r) => r["uri"])).toEqual(["list", "ticket", "confirm", "run", "log"].map((n) => `ui://kaname/card/${n}`));
+    expect(list.map((r) => r["uri"])).toEqual(
+      ["list", "ticket", "confirm", "run", "log"].map((n) => `ui://kaname/card/${n}`),
+    );
     for (const r of list) expect(r["mimeType"]).toBe("text/html;profile=mcp-app");
     const read = resultOf(await w.rpc("resources/read", { uri: "ui://kaname/card/list" }));
     // カードの資源は Claude が枠を描く印 _meta.ui.prefersBorder を持つ（P32）
     expect(read["contents"]).toMatchObject([
-      { uri: "ui://kaname/card/list", mimeType: "text/html;profile=mcp-app", text: "<!doctype html><p>一覧のカード</p>", _meta: { ui: { prefersBorder: true } } },
+      {
+        uri: "ui://kaname/card/list",
+        mimeType: "text/html;profile=mcp-app",
+        text: "<!doctype html><p>一覧のカード</p>",
+        _meta: { ui: { prefersBorder: true } },
+      },
     ]);
     expect((await w.rpc("resources/read", { uri: "ui://kaname/card/run" }))["error"]).toMatchObject({ code: -32002 });
     expect((await w.rpc("resources/read", { uri: "https://evil.example/x" }))["error"]).toMatchObject({ code: -32002 });
@@ -547,7 +644,9 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
       for (const path of ["https://evil.example/x", "//evil.example/x", "tickets"]) {
         const b = resultOf(await w.call("bad_link_tool", { path }));
         expect(b["isError"], path).toBe(true);
-        expect(textOf({ result: b }), path).toBe("Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）");
+        expect(textOf({ result: b }), path).toBe(
+          "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）",
+        );
       }
       expect(JSON.stringify(spy.mock.calls)).toContain("bad_link_tool");
     } finally {
@@ -577,7 +676,15 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
     expect(w.sent).toEqual([]);
     const outside = resultOf(await w.call("send_tool", { url: "https://bucket.s3.example/up?sig=1", method: "PUT" }));
     expect(outside["isError"]).toBe(false);
-    expect(w.sent).toEqual([{ tenantId: boss.tenantId, url: "https://bucket.s3.example/up?sig=1", method: "PUT", contentType: "application/octet-stream", size: 3 }]);
+    expect(w.sent).toEqual([
+      {
+        tenantId: boss.tenantId,
+        url: "https://bucket.s3.example/up?sig=1",
+        method: "PUT",
+        contentType: "application/octet-stream",
+        size: 3,
+      },
+    ]);
     expect(got).toHaveLength(1);
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
@@ -588,7 +695,9 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
       ]) {
         const r = resultOf(await w.call("send_tool", { url, method }));
         expect(r["isError"], `${method} ${url}`).toBe(true);
-        expect(textOf({ result: r })).toBe("Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）");
+        expect(textOf({ result: r })).toBe(
+          "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）",
+        );
       }
     } finally {
       spy.mockRestore();
@@ -612,13 +721,17 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
       expect(textOf({ result: r }), bad).toContain("ticket_id");
     }
     // 並びの要素も 1 つずつ（K-1539・K-1540 の kind_ids・stage_ids の形）
-    const many = resultOf(await w.call("echo_ticket_id", { ticket_id: id, ticket_ids: [` ${id.toUpperCase()}`, `${id}\t`] }));
+    const many = resultOf(
+      await w.call("echo_ticket_id", { ticket_id: id, ticket_ids: [` ${id.toUpperCase()}`, `${id}\t`] }),
+    );
     expect(many["structuredContent"]).toEqual({ ticket_id: id, ticket_ids: [id, id] });
     const badMany = resultOf(await w.call("echo_ticket_id", { ticket_id: id, ticket_ids: [id, "x-1"] }));
     expect(badMany["structuredContent"]).toEqual({ status: 422, code: "VALIDATION_ERROR" });
     expect(textOf({ result: badMany })).toContain("ticket_ids");
     // 印が items.description にだけ在る並び（並びの description に「uuid」が無い）も要素ごとに外して小文字・形違いは 422（P13 の足し）
-    const items = resultOf(await w.call("echo_ticket_id", { ticket_id: id, stage_ids: [`\n${id.toUpperCase()} `, id] }));
+    const items = resultOf(
+      await w.call("echo_ticket_id", { ticket_id: id, stage_ids: [`\n${id.toUpperCase()} `, id] }),
+    );
     expect(items["structuredContent"]).toEqual({ ticket_id: id, stage_ids: [id, id] });
     const badItems = resultOf(await w.call("echo_ticket_id", { ticket_id: id, stage_ids: ["not-a-uuid"] }));
     expect(badItems["isError"]).toBe(true);
@@ -636,15 +749,25 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
     const r = await w.run("list_my_notifications", { limit: 2 }, boss);
     expect(r["isError"]).toBe(false);
     expect(w.seen.map((s) => [s.op, s.ctx.userId])).toEqual([["listNotifications", boss.id]]);
-    expect(w.calls).toEqual([{ tool: "list_my_notifications", op: "listNotifications", call: { query: { limit: "2" } }, status: 200 }]);
+    expect(w.calls).toEqual([
+      { tool: "list_my_notifications", op: "listNotifications", call: { query: { limit: "2" } }, status: 200 },
+    ]);
     expect((await w.audits()).length).toBe(before);
     await expect(w.run("sneaky_tool")).rejects.toThrow();
     expect(w.seen).toHaveLength(1);
-    expect(((await w.run("link_tool"))["structuredContent"] as Json)["links"]).toEqual([`${WEB}/`, `${WEB}/`, `${WEB}/tickets?new=1&draft=d1`]);
+    expect(((await w.run("link_tool"))["structuredContent"] as Json)["links"]).toEqual([
+      `${WEB}/`,
+      `${WEB}/`,
+      `${WEB}/tickets?new=1&draft=d1`,
+    ]);
     w.plan.closed.add(`${boss.tenantId}|self`);
-    expect(textOf({ result: resultOf(await w.call("update_my_call_name", { call_name: "x" })) })).toBe("いまのプランでは使えません（自分）");
+    expect(textOf({ result: resultOf(await w.call("update_my_call_name", { call_name: "x" })) })).toBe(
+      "いまのプランでは使えません（自分）",
+    );
     w.plan.closed.add("00000000-0000-4000-8000-000000000000|view");
-    expect(resultOf(await w.call("echo_ticket_id", { ticket_id: "0193c5a0-1234-4abc-8def-0123456789ab" }))["isError"]).toBe(false);
+    expect(
+      resultOf(await w.call("echo_ticket_id", { ticket_id: "0193c5a0-1234-4abc-8def-0123456789ab" }))["isError"],
+    ).toBe(false);
     expect((await w.postAnon({ jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
     // 後から足した人の鍵（addPeople）・鍵ごとの役（keys）・上限は同じ物を後から書き替える（limits）・本物の口の hooks を重ねる（hooks）
     const late = await f.person(company.tenantId, company.rootScope, { name: "後から来た人" });
@@ -652,13 +775,19 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
     expect(resultOf(await w.call("list_my_notifications", {}, late))["isError"]).toBe(false);
     w.limits["listNotifications"] = 1; // 上限の数ごとに数え直す（memoryLimiters）：書き替えた後の 1 回目は通り、2 回目が 429
     expect(resultOf(await w.call("list_my_notifications", {}, late))["isError"]).toBe(false);
-    expect(resultOf(await w.call("list_my_notifications", {}, late))["structuredContent"]).toEqual({ status: 429, code: "RATE_LIMITED" });
+    expect(resultOf(await w.call("list_my_notifications", {}, late))["structuredContent"]).toEqual({
+      status: 429,
+      code: "RATE_LIMITED",
+    });
     const g = await world({
       keys: { [staff.id]: { role: "client" } },
       hooks: { listNotifications: { before: async () => ({ status: 200, body: { data: [], next_cursor: "real" } }) } },
     });
     expect((resultOf(await g.call("list_my_notifications"))["structuredContent"] as Json)["next_cursor"]).toBe("real");
-    expect(resultOf(await g.call("list_my_notifications", {}, staff))["structuredContent"]).toEqual({ status: 403, code: "FORBIDDEN" });
+    expect(resultOf(await g.call("list_my_notifications", {}, staff))["structuredContent"]).toEqual({
+      status: 403,
+      code: "FORBIDDEN",
+    });
   });
 
   it("K1516-API-040 手順 S3 の失敗：外へ送る港（関門 C1）が断る → 道具の send は 503 E-PAGE-003 を受ける（土台は投げない）・記録は増えない", async () => {

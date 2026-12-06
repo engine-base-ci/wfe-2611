@@ -54,7 +54,10 @@ describe("K-1532 MCP の道具 M7（実行）", () => {
       expect(t.group, t.name).toBe("run");
       expect(t.card, t.name).toBe("run");
       expect([...t.operationIds], t.name).toEqual([OPS[t.name]]);
-      expect(ENDPOINTS.some((e) => e.operationId === OPS[t.name]), t.name).toBe(true);
+      expect(
+        ENDPOINTS.some((e) => e.operationId === OPS[t.name]),
+        t.name,
+      ).toBe(true);
       expect(t.title.length, t.name).toBeGreaterThan(0);
       expect(t.description.length, t.name).toBeGreaterThan(0);
       expect(t.readOnly, t.name).toBe(t.name === "run_get");
@@ -93,7 +96,10 @@ describe("K-1532 MCP の道具 M7（実行）", () => {
       [
         "run_progress",
         { run_id: R, kind: "note", text: "下書きを書いています" },
-        { op: "reportClaudeRunProgress", req: { params: { id: R }, body: { kind: "note", text: "下書きを書いています" } } },
+        {
+          op: "reportClaudeRunProgress",
+          req: { params: { id: R }, body: { kind: "note", text: "下書きを書いています" } },
+        },
       ],
       [
         "run_result",
@@ -103,7 +109,11 @@ describe("K-1532 MCP の道具 M7（実行）", () => {
           req: { params: { id: R }, body: { outcome: "done", artifact: "本文", checks: [{ id: T, ok: true }] } },
         },
       ],
-      ["run_result", { run_id: R, outcome: "failed", reason: "開けない" }, { op: "finishClaudeRun", req: { params: { id: R }, body: { outcome: "failed", reason: "開けない" } } }],
+      [
+        "run_result",
+        { run_id: R, outcome: "failed", reason: "開けない" },
+        { op: "finishClaudeRun", req: { params: { id: R }, body: { outcome: "failed", reason: "開けない" } } },
+      ],
       ["run_stop", { run_id: R }, { op: "stopActionRun", req: { params: { id: R }, body: {} } }],
     ];
     for (const [name, input, want] of cases) {
@@ -134,8 +144,15 @@ describe("K-1532 MCP の道具 M7（実行）", () => {
       expect(e!.perm.word, op).toBe(perm);
     }
     const ts = await load();
-    const f = fakeApi({ status: 409, body: { error: "conflict", code: "E-RUN-008", message: "この実行はもう終わっています" } });
-    const out = await byName(ts, "run_progress").run({ run_id: R, kind: "note", text: "続き" }, f.api as never, CTX as never);
+    const f = fakeApi({
+      status: 409,
+      body: { error: "conflict", code: "E-RUN-008", message: "この実行はもう終わっています" },
+    });
+    const out = await byName(ts, "run_progress").run(
+      { run_id: R, kind: "note", text: "続き" },
+      f.api as never,
+      CTX as never,
+    );
     expect(out.isError).toBe(true);
     expect(out.structuredContent).toMatchObject({ status: 409, code: "E-RUN-008" });
   });

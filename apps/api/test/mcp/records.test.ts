@@ -24,7 +24,14 @@ const HOOK_FILES = ["ticket-versions", "ticket-item-restore", "ticket-update", "
 const h = setupBody(HOOK_FILES);
 const f = () => h.f;
 const HOOKS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "hooks");
-const OPS = ["listTicketVersions", "restoreTicketVersion", "listTicketItemChanges", "restoreTicketItems", "listTicketRuns", "listAuditEvents"];
+const OPS = [
+  "listTicketVersions",
+  "restoreTicketVersion",
+  "listTicketItemChanges",
+  "restoreTicketItems",
+  "listTicketRuns",
+  "listAuditEvents",
+];
 /** MCP の口のアプリの 1 分あたりの上限（試験が混ざらない大きさ） */
 const LIMITS: Record<string, number> = Object.fromEntries(OPS.map((op) => [op, 100_000]));
 
@@ -53,7 +60,8 @@ async function hooksOf(): Promise<Record<string, Hook>> {
   return hooks;
 }
 /** records.ts の道具の並び（it の中で読む） */
-const recordTools = async (): Promise<Any[]> => ((await import(join(SRC, "tools", "records.ts"))) as { tools: Any[] }).tools;
+const recordTools = async (): Promise<Any[]> =>
+  ((await import(join(SRC, "tools", "records.ts"))) as { tools: Any[] }).tools;
 /** この会社の人で MCP の口を付けたアプリ（1 回だけ作る） */
 let world: McpWorld | null = null;
 const mcpOf = async (people: readonly Person[], limits: Record<string, number>): Promise<McpWorld> => {
@@ -61,7 +69,10 @@ const mcpOf = async (people: readonly Person[], limits: Record<string, number>):
   return mcpWorld(f(), w.tenantId, people, { tools: () => [...tools], hooks: await hooksOf(), limits } as Any);
 };
 const mcp = async (): Promise<McpWorld> =>
-  (world ??= await mcpOf([w.writer, w.assignee, w.viewer, w.outsider, admin, mgr, worker, other, viewer, req0], LIMITS));
+  (world ??= await mcpOf(
+    [w.writer, w.assignee, w.viewer, w.outsider, admin, mgr, worker, other, viewer, req0],
+    LIMITS,
+  ));
 interface Out {
   isError: boolean;
   text: string;
@@ -112,16 +123,24 @@ const scopeOf = (name: string, prefix: string) =>
     prefix,
   ]);
 const ticketIn = async (scope: string, title: string) => {
-  const stage = await one("select id as v from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null", [
-    w.tenantId,
-  ]);
+  const stage = await one(
+    "select id as v from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null",
+    [w.tenantId],
+  );
   return one(
     `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, due_on, created_by, updated_by)
      values ($1, $2, '', $3, $4, $5, $6, $7, $7) returning id as v`,
     [w.tenantId, scope, w.kindId, stage, title, jstDay(30), admin.id],
   );
 };
-async function ev(o: { actor: Person | null; action: string; type?: string; target?: string | null; payload?: object; sec: number }) {
+async function ev(o: {
+  actor: Person | null;
+  action: string;
+  type?: string;
+  target?: string | null;
+  payload?: object;
+  sec: number;
+}) {
   return one(
     `insert into audit_events (tenant_id, actor_member_id, actor_role, action, target_type, target_id, payload, occurred_at)
      values ($1, $2, 'member', $3, $4, $5, $6, now() - make_interval(secs => $7)) returning id as v`,
@@ -158,14 +177,26 @@ beforeAll(async () => {
   E["mineCS"] = await ev({ actor: worker, action: "ticket_message.create", target: tCS, sec: 20 }); // 自分の操作・見えないチケット
   E["otherJD"] = await ev({ actor: other, action: "tickets.update", target: tJD, sec: 30 }); // 他人の操作・見えるチケット
   E["otherCS"] = await ev({ actor: other, action: "tickets.update", target: tCS, sec: 40 }); // 他人の操作・見えないチケット
-  E["perm"] = await ev({ actor: admin, action: "member.role_change", type: "members", target: worker.id, payload: { scope_id: JD, from: "manager", to: "member" }, sec: 50 }); // 管理者の操作（人が対象）
+  E["perm"] = await ev({
+    actor: admin,
+    action: "member.role_change",
+    type: "members",
+    target: worker.id,
+    payload: { scope_id: JD, from: "manager", to: "member" },
+    sec: 50,
+  }); // 管理者の操作（人が対象）
   // Claude から：K-1516 が書く記録 mcp.tool_call の形（target_type mcp_tool・target_id は道具の名前・payload ちょうど 4 つの鍵・PM14 の決め P4）
   E["claude"] = await ev({
     actor: worker,
     action: "mcp.tool_call",
     type: "mcp_tool",
     target: "restore_ticket_version",
-    payload: { via: "claude", client_id: "https://claude.ai/oauth/claude-code-client-metadata", client_name: "Claude", operations: [{ operation_id: "restoreTicketVersion", status: 200 }] },
+    payload: {
+      via: "claude",
+      client_id: "https://claude.ai/oauth/claude-code-client-metadata",
+      client_name: "Claude",
+      operations: [{ operation_id: "restoreTicketVersion", status: 200 }],
+    },
     sec: 60,
   });
   E["gone"] = await ev({ actor: admin, action: "tickets.delete", target: tGone, sec: 70 }); // 消したチケット（他人が消した）
@@ -204,7 +235,8 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     for (const n of RESTORES) expect(def.get(n)!.group, n).toBe("update");
     expect(def.get("list_audit_events")!.card).toBe("log");
     for (const n of RESTORES) expect(def.get(n)!.card, n).toBe("confirm");
-    for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"]) expect(def.get(n)!.card ?? null, n).toBeNull();
+    for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"])
+      expect(def.get(n)!.card ?? null, n).toBeNull();
     // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）
     for (const n of NAMES) {
       const props = (def.get(n)!.inputSchema?.properties ?? {}) as Record<string, { description?: string }>;
@@ -228,7 +260,8 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     expect(uri("list_audit_events")).toBe(CARD_URIS["log"]);
     expect(uri("restore_ticket_version")).toBe(CARD_URIS["confirm"]);
     expect(uri("restore_ticket_items")).toBe(CARD_URIS["confirm"]);
-    for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"]) expect(uri(n), n).toBeUndefined();
+    for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"])
+      expect(uri(n), n).toBeUndefined();
     // 戻す 2 つは Claude がそのまま呼べる（カードの中だけの道具にしない）
     for (const n of RESTORES) {
       const vis = (by.get(n)!["_meta"] as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility;
@@ -242,7 +275,11 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     m.plan.closed.add("record");
     try {
       for (const n of READS) {
-        const r = await call(n === "list_audit_events" ? admin : w.writer, n, n === "list_audit_events" ? {} : { ticket_id: id });
+        const r = await call(
+          n === "list_audit_events" ? admin : w.writer,
+          n,
+          n === "list_audit_events" ? {} : { ticket_id: id },
+        );
         expect(r.isError, n).toBe(true);
         expect(r.text, n).toBe(`${PLAN_OFF}（記録）`);
         expect(r.structured?.["data"], n).toBeUndefined();
@@ -283,7 +320,9 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     const r = await call(w.writer, "list_ticket_versions", { ticket_id: id });
     expect(r.isError).toBe(false);
     expect(r.structured).toEqual(await web(w.writer, `/tickets/${id}/versions`));
-    expect((r.structured as { data: { versions: { version: number }[] } }).data.versions.map((v) => v.version)).toEqual([3, 2, 1]);
+    expect((r.structured as { data: { versions: { version: number }[] } }).data.versions.map((v) => v.version)).toEqual(
+      [3, 2, 1],
+    );
     const ft = await call(w.writer, "list_ticket_versions", { ticket_id: id, from: 1, to: 3 });
     expect(ft.structured).toEqual(await web(w.writer, `/tickets/${id}/versions?from=1&to=3`));
   });
@@ -294,7 +333,11 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     const r = await call(w.writer, "list_ticket_versions", { ticket_id: `  ${id.toUpperCase()} `, from: 1, to: 3 });
     expect(r.isError).toBe(false);
     expect(r.structured).toEqual(want);
-    const v = await call(w.writer, "restore_ticket_version", { ticket_id: ` ${id.toUpperCase()}`, version: 1, current_version: 3 });
+    const v = await call(w.writer, "restore_ticket_version", {
+      ticket_id: ` ${id.toUpperCase()}`,
+      version: 1,
+      current_version: 3,
+    });
     expect(v.isError).toBe(false);
     expect((await h.versionRows(id)).length).toBe(4);
   });
@@ -377,10 +420,19 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     const a = await h.audits(w.tenantId, "ticket.body.restore", id);
     expect(a).toHaveLength(1);
     expect(a[0]!.payload).toMatchObject({ from_version: 3, to_version: 4, restored_from: 1 });
-    expect(await one("select actor_member_id::text as v from audit_events where tenant_id = $1 and action = 'ticket.body.restore' and target_id = $2", [w.tenantId, id])).toBe(w.writer.id);
+    expect(
+      await one(
+        "select actor_member_id::text as v from audit_events where tenant_id = $1 and action = 'ticket.body.restore' and target_id = $2",
+        [w.tenantId, id],
+      ),
+    ).toBe(w.writer.id);
     const tc = await toolCalls("restore_ticket_version");
     expect(tc).toHaveLength(calls0 + 1);
-    expect(tc.at(-1)).toMatchObject({ actor_member_id: w.writer.id, target_type: "mcp_tool", payload: { via: "claude" } });
+    expect(tc.at(-1)).toMatchObject({
+      actor_member_id: w.writer.id,
+      target_type: "mcp_tool",
+      payload: { via: "claude" },
+    });
   });
 
   it("K1529-API-009 戻せない本文：今見ている版が古い（E-SEC-004）・戻す先が今と同じ（E-SEC-020）・完了した（E-SEC-005）は、正本の文で断り、版も証跡も増えない", async () => {
@@ -414,7 +466,10 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
   it("K1529-API-011 操作の揺れ：同じ戻すを 2 回続けて呼ぶと、2 回目は E-SEC-004 で断り、版は 1 つだけ増える", async () => {
     const id = await history();
     const args = { ticket_id: id, version: 1, current_version: 3 };
-    const [x, y] = [await call(w.writer, "restore_ticket_version", args), await call(w.writer, "restore_ticket_version", args)];
+    const [x, y] = [
+      await call(w.writer, "restore_ticket_version", args),
+      await call(w.writer, "restore_ticket_version", args),
+    ];
     expect(x.isError).toBe(false);
     expect(y.isError).toBe(true);
     expect(y.text).toContain(msg("E-SEC-004"));
@@ -437,7 +492,9 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     expect((await h.versionRows(id)).length).toBe(3);
     expect(await h.messages(id)).toHaveLength(0);
     expect(await h.audits(w.tenantId, "ticket.body.restore", id)).toHaveLength(0);
-    expect((await call(w.writer, "restore_ticket_version", { ticket_id: id, version: 1, current_version: 3 })).isError).toBe(false);
+    expect(
+      (await call(w.writer, "restore_ticket_version", { ticket_id: id, version: 1, current_version: 3 })).isError,
+    ).toBe(false);
   });
 });
 
@@ -459,15 +516,26 @@ describe("list_ticket_item_changes・restore_ticket_items（項目の変わり�
     const calls0 = (await toolCalls("restore_ticket_items")).length;
     const r = await call(w.writer, "restore_ticket_items", { ticket_id: id, from: 1, to: 2 });
     expect(r.isError).toBe(false);
-    expect(r.structured).toMatchObject({ data: { changed: true, restored: [expect.objectContaining({ field: "due_on" })] } });
+    expect(r.structured).toMatchObject({
+      data: { changed: true, restored: [expect.objectContaining({ field: "due_on" })] },
+    });
     expect(await dueOf(id)).toBe(jstDay(30));
     const again = await call(w.writer, "list_ticket_item_changes", { ticket_id: id });
     expect(again.structured).toEqual(await web(w.writer, `/tickets/${id}/item-changes`));
     expect(await h.audits(w.tenantId, "ticket.item_restore", id)).toHaveLength(1);
-    expect(await one("select actor_member_id::text as v from audit_events where tenant_id = $1 and action = 'ticket.item_restore' and target_id = $2", [w.tenantId, id])).toBe(w.writer.id);
+    expect(
+      await one(
+        "select actor_member_id::text as v from audit_events where tenant_id = $1 and action = 'ticket.item_restore' and target_id = $2",
+        [w.tenantId, id],
+      ),
+    ).toBe(w.writer.id);
     const tc = await toolCalls("restore_ticket_items");
     expect(tc).toHaveLength(calls0 + 1);
-    expect(tc.at(-1)).toMatchObject({ actor_member_id: w.writer.id, target_type: "mcp_tool", payload: { via: "claude" } });
+    expect(tc.at(-1)).toMatchObject({
+      actor_member_id: w.writer.id,
+      target_type: "mcp_tool",
+      payload: { via: "claude" },
+    });
   });
 
   it("K1529-API-015 戻せない項目：先に変えられた（点 3 が在るのに to 2＝E-ITM-002）・戻す物が無い（from が to 以上＝E-ITM-003）は正本の文で断り、期限は 50 日後のまま", async () => {
@@ -588,7 +656,7 @@ describe("list_audit_events（操作の記録・D-191.12 でメンバーに広�
     expect(entryIds(d.structured)).toEqual([]);
   });
 
-  it("K1529-API-025 Claude からの印：記録 mcp.tool_call の行（payload.via が claude）は 1 行の via が \"claude\"・ほかは null。画面の口の答えも同じ鍵", async () => {
+  it('K1529-API-025 Claude からの印：記録 mcp.tool_call の行（payload.via が claude）は 1 行の via が "claude"・ほかは null。画面の口の答えも同じ鍵', async () => {
     const r = await call(admin, "list_audit_events", {});
     const es = (r.structured as { data: { entries: { id: string; via: string | null }[] } }).data.entries;
     expect(es.find((e) => e.id === E["claude"])!.via).toBe("claude");
@@ -624,7 +692,10 @@ describe("list_audit_events（操作の記録・D-191.12 でメンバーに広�
   });
 
   it("K1529-API-028 期間：from と to の間だけ（メンバーの範囲の中で）", async () => {
-    const at = await one("select to_char(occurred_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') as v from audit_events where id = $1", [E["otherJD"]!]);
+    const at = await one(
+      "select to_char(occurred_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') as v from audit_events where id = $1",
+      [E["otherJD"]!],
+    );
     const r = await call(worker, "list_audit_events", { from: at, to: new Date(Date.parse(at) + 1000).toISOString() });
     expect(entryIds(r.structured)).toEqual([E["otherJD"]]);
   });
@@ -633,16 +704,26 @@ describe("list_audit_events（操作の記録・D-191.12 でメンバーに広�
     // 本番の文脈の role は会社の役に依らず member（依頼する側は is_guest_member が真で null・42501）
     const ctx = (p: Person): TenantContext => ({ tenantId: p.tenantId, userId: p.id, role: "member", stepUpAt: null });
     const kind = (p: Person) =>
-      withTenant(f().pool, ctx(p), async (cl) => (await cl.query<{ v: string | null }>("select app.audit_scope_kind() as v")).rows[0]!.v);
+      withTenant(
+        f().pool,
+        ctx(p),
+        async (cl) => (await cl.query<{ v: string | null }>("select app.audit_scope_kind() as v")).rows[0]!.v,
+      );
     expect(await kind(worker)).toBe("self");
     expect(await kind(viewer)).toBe("self");
     expect(await kind(req0)).toBeNull();
     const ids = await withTenant(f().pool, ctx(worker), async (cl) =>
-      (await cl.query<{ id: string }>("select l.id from app.audit_list(null, null, null, null, null, null, null, 50) l")).rows.map((x) => x.id),
+      (
+        await cl.query<{ id: string }>(
+          "select l.id from app.audit_list(null, null, null, null, null, null, null, 50) l",
+        )
+      ).rows.map((x) => x.id),
     );
     expect(sorted(ids)).toEqual(sorted([E["mine"]!, E["mineCS"]!, E["otherJD"]!, E["claude"]!]));
     await expect(
-      withTenant(f().pool, ctx(req0), (cl) => cl.query("select * from app.audit_list(null, null, null, null, null, null, null, 50)")),
+      withTenant(f().pool, ctx(req0), (cl) =>
+        cl.query("select * from app.audit_list(null, null, null, null, null, null, null, 50)"),
+      ),
     ).rejects.toMatchObject({ code: "42501" });
   });
 

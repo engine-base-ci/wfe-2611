@@ -21,7 +21,11 @@ describe("K-1513 配る物のアイコン", () => {
 
   it("K1513-REL-042 アイコンのファイルが在り、形が合う（icns・ico の頭・png は 1024×1024）", () => {
     for (const f of ["icon.icns", "icon.ico", "icon.png"]) expect(existsSync(join(BRIDGE, "build", f)), f).toBe(true);
-    expect(readFileSync(join(BRIDGE, "build", "icon.icns")).subarray(0, 4).toString("latin1")).toBe("icns");
+    expect(
+      readFileSync(join(BRIDGE, "build", "icon.icns"))
+        .subarray(0, 4)
+        .toString("latin1"),
+    ).toBe("icns");
     const ico = readFileSync(join(BRIDGE, "build", "icon.ico"));
     expect([ico.readUInt16LE(0), ico.readUInt16LE(2)]).toEqual([0, 1]);
     const png = readFileSync(join(BRIDGE, "build", "icon.png"));
