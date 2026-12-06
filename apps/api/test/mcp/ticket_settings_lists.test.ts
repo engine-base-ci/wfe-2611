@@ -8,7 +8,7 @@
 //   優先 list_ticket_priorities（listTicketPriorities）・create_ticket_priority・update_ticket_priority・delete_ticket_priority・reorder_ticket_priorities
 //   節目 list_ticket_milestones（listTicketMilestones）・create_ticket_milestone・update_ticket_milestone・delete_ticket_milestone・reorder_ticket_milestones
 //   読む 3 つ＝まとまり settings_read・readOnly。書く 12＝settings_write。消す 3 つだけ destructive。card は null
-//   run：id は道の params.id、消すの move_to・clear は問い合わせ（clear は true の時だけ "true"）、ほかは体。id・move_to・並びの id は前後の空白を落とし小文字
+//   run：id は道の params.id、消すの move_to・clear は問い合わせ（clear は true の時だけ "true"）、ほかは体。id・move_to・並びの id は渡したまま（前後の空白は K-1516 の checkInput が外す＝PM14 の決め P5・道具は整えない）
 //   答えは K-1516 の toResult(口の答え, ctx.openLink("/"))。2xx でなく体に detail（物）が在れば structuredContent に detail を足し、ticket_count が在れば本文に「（使っているチケット：N 枚）」を足す
 // 入力の形の誤り（必須・型・enum・知らない欄）は K-1516 の土台が口を呼ぶ前に isError「入力を直してください：<欄>…」で返す。字数・uuid・日付の誤りは口の 422
 import { describe, expect, it } from "vitest";
@@ -128,29 +128,29 @@ describe("道具の形（tools/list と道具のファイル）", () => {
     expect((await def("create_ticket_priority")).description).toMatch(/20 字/);
     expect((await def("create_ticket_milestone")).description).toMatch(/40 字/);
   });
-  it("K1540-API-005 run の要求（偽の口で直に）：どの道具も口を 1 回だけ・自分の operationId で呼ぶ・id は params（trim・小文字）・move_to と clear=true は query・clear false は出さない・並びの id は trim・小文字・ほかは体（id を体に入れない）", async () => {
+  it("K1540-API-005 run の要求（偽の口で直に）：どの道具も口を 1 回だけ・自分の operationId で呼ぶ・id は params（渡したまま・道具は整えない＝P5）・move_to と clear=true は query・clear false は出さない・並びの id も渡したまま・ほかは体（id を体に入れない）", async () => {
     const one = async (name: string, input: Record<string, unknown>) => {
       const r = await runDirect(name, input);
       expect([name, r.calls.length, r.calls[0]![0]]).toEqual([name, 1, NAMES[name]]);
       return r.calls[0]![1] ?? {};
     };
-    expect(await one("update_ticket_stage", { id: ` ${U}\t`, name: "作業中" })).toEqual({
+    expect(await one("update_ticket_stage", { id: u, name: "作業中" })).toEqual({
       params: { id: u },
       body: { name: "作業中" },
     });
-    expect(await one("update_ticket_priority", { id: U })).toEqual({ params: { id: u }, body: {} });
-    expect(await one("delete_ticket_stage", { id: U })).toEqual({ params: { id: u } });
-    expect(await one("delete_ticket_priority", { id: U, move_to: ` ${U} ` })).toEqual({
+    expect(await one("update_ticket_priority", { id: U })).toEqual({ params: { id: U }, body: {} });
+    expect(await one("delete_ticket_stage", { id: U })).toEqual({ params: { id: U } });
+    expect(await one("delete_ticket_priority", { id: u, move_to: U })).toEqual({
       params: { id: u },
-      query: { move_to: u },
+      query: { move_to: U },
     });
     expect(await one("delete_ticket_milestone", { id: u, clear: true })).toEqual({
       params: { id: u },
       query: { clear: "true" },
     });
     expect(await one("delete_ticket_milestone", { id: u, clear: false })).toEqual({ params: { id: u } });
-    expect(await one("reorder_ticket_priorities", { priority_ids: [U, ` ${U}`] })).toEqual({
-      body: { priority_ids: [u, u] },
+    expect(await one("reorder_ticket_priorities", { priority_ids: [U, u] })).toEqual({
+      body: { priority_ids: [U, u] },
     });
     expect(await one("create_ticket_milestone", { name: "締め", due_on: "2026-12-25", description: null })).toEqual({
       body: { name: "締め", due_on: "2026-12-25", description: null },
