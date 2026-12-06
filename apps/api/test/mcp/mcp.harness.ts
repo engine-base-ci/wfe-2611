@@ -1,11 +1,14 @@
 // K-1516 の MCP の口の試験の土台（mcp-core.test.ts が使う・道具の葉の試験も使える）。
 // 本物の DB（f）・本物の入口（createApp と op.ts）に MCP の口（registerMcp）を付け、鍵の確かめ（K-1514）とプランの可否（K-1517）は偽の港を差す。
-// 口の振る舞いは試験の hooks の before（listNotifications・updateMe・createTicketStage）。src のモジュールは呼ばれた時に動的 import で読む。
+// 口の振る舞いは試験の hooks の before（listNotifications・updateMe・createTicketStage・getMe・findSimilarKnowledge）。src のモジュールは呼ばれた時に動的 import で読む。
+//   本物の鍵の確かめ（oauth: true）：K-1514 の createOAuthTokenCheck を route.ts の principalOf で包む（本物のサーバーと同じ）。鍵は oauthKey(人) が K-1514 の表に置く
 // MCP の道具の葉の試験の土台はこれ 1 つ（PM14 の決め P1）。足りない物は .ticket-flow/out/v1.0.5/fix/harness-needs.md に書き、K-1516 がここに足す。
 //   送り（ToolContext.send・A1）：API の住所（API）の下は同じプロセスのアプリへ（mounts で口の外の受け口を差す）・外は偽の sendOut（sent に残す）
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
+import { createHash, randomBytes } from "node:crypto";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import pg from "pg";
 import { expect, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { createRepository } from "@kaname/db/repository";
@@ -60,6 +63,10 @@ export interface World {
   /** 中の口の 1 分の上限（createApp に渡した物と同じ物。後から書き替えてよい） */
   limits: Record<string, number>;
   app: Any;
+  /** oauth: true のとき：その人の鍵を K-1514 の表（oauth_clients・oauth_grants・oauth_tokens）に置き、ログインの印と所属をそろえて鍵の字を返す。以後 post・rpc・call はこの鍵で送る */
+  oauthKey: (p: Person) => Promise<string>;
+  /** oauth: true で開いた認証の接続を閉じる */
+  close: () => Promise<void>;
 }
 
 /** 鍵ごとの人の形（既定は役 member・同意し直しなし・付けるまでなし） */
@@ -68,6 +75,8 @@ export interface KeyShape {
   terms?: boolean;
   mfa?: boolean;
   clientName?: string;
+  /** 人の状態（K-1514 の確かめの state・A6）。無ければふつう */
+  state?: "member_suspended" | "workspace_stopped" | "workspace_suspended";
 }
 
 export interface WorldOptions {
@@ -86,6 +95,8 @@ export interface WorldOptions {
   mounts?: Record<string, Any>;
   /** 外へ送る港（本物は関門 C1 の executeAction）。既定は sent に残して 200・体 null */
   sendOut?: Any;
+  /** 鍵の確かめを本物（K-1514 の createOAuthTokenCheck → route.ts の principalOf）にする。keys・terms は効かない（状態は DB から） */
+  oauth?: boolean;
 }
 
 /** MCP の口を付けたアプリ（f の DB・people の鍵）。tools は試験の道具（modules の形）。o で港（audit・sendOut・limits・hooks・app）を差し替える */
@@ -110,6 +121,8 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
     listNotifications: record("listNotifications", () => reply.current),
     updateMe: record("updateMe", () => ({ status: 200, body: { data: { call_name: "たかもと" } } })),
     createTicketStage: record("createTicketStage", () => ({ status: 201, body: { data: { id: "s1" } } })),
+    getMe: record("getMe", () => ({ status: 200, body: { data: { id: "me" } } })),
+    findSimilarKnowledge: record("findSimilarKnowledge", () => ({ status: 200, body: { data: [] } })),
     ...(o.hooks ?? {}),
   };
   const limits = o.limits ?? {};
@@ -138,17 +151,65 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
         authUserId: "",
         termsPending: k.terms ?? o.terms === true,
         mfaPending: k.mfa ?? false,
+        tenantStopped: false,
       },
       clientId: "https://claude.ai/oauth/claude-code-client-metadata",
       clientName: k.clientName ?? "Claude",
+      ...(k.state ? { state: k.state } : {}),
     };
   };
   const addPeople: World["addPeople"] = (more) => {
     for (const p of more) principals.set(tokenOf(p), principalOf(p));
   };
   addPeople(people);
-  // K-1514 の createOAuthTokenCheck と同じ形：頭を受けて人か null
-  const verify = vi.fn(async (h: Headers) => principals.get((h.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null);
+  // K-1514 の createOAuthTokenCheck と同じ形：頭を受けて人か null。oauth: true なら本物の確かめを principalOf で包む
+  let authPool: pg.Pool | null = null;
+  let check: ((h: Headers) => Promise<Any>) | null = null;
+  if (o.oauth) {
+    const { createOAuthTokenCheck } = (await import("@kaname/auth")) as Any;
+    authPool = new pg.Pool({ connectionString: process.env["DATABASE_URL"]!.replace(/\/\/[^@]*@/, "//kaname_auth:kaname_auth@"), max: 2 });
+    check = createOAuthTokenCheck({ authPool, baseURL: API });
+  }
+  const verify = vi.fn(async (h: Headers) => {
+    if (check) {
+      const r = await check(h);
+      return r ? m.route.principalOf(r) : null;
+    }
+    return principals.get((h.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null;
+  });
+  const oauthKeys = new Map<string, string>();
+  const oauthKey: World["oauthKey"] = async (p) => {
+    const au =
+      ((await f.admin.query<{ a: string | null }>("select auth_user_id as a from members where id = $1", [p.id])).rows[0]?.a) ??
+      `au-k1516-${randomBytes(6).toString("hex")}`;
+    await f.admin.query("update members set auth_user_id = $2 where id = $1 and auth_user_id is null", [p.id, au]);
+    await f.admin.query(
+      "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, 'member', 'active') on conflict (tenant_id, member_id) do update set auth_user_id = coalesce(tenant_memberships.auth_user_id, excluded.auth_user_id)",
+      [p.tenantId, p.id, au],
+    );
+    const client = `https://claude.ai/oauth/k1516-${randomBytes(4).toString("hex")}.json`;
+    await f.admin.query("insert into kaname_auth.oauth_clients (id, kind, name, redirect_uris) values ($1, 'cimd', 'Claude', $2)", [
+      client,
+      ["https://claude.ai/api/mcp/auth_callback"],
+    ]);
+    const grant = (
+      await f.admin.query<{ id: string }>(
+        "insert into kaname_auth.oauth_grants (id, tenant_id, member_id, client_id, client_name, scope, resource) values (gen_random_uuid(), $1, $2, $3, 'Claude', 'kaname', $4) returning id",
+        [p.tenantId, p.id, client, `${API}/mcp`],
+      )
+    ).rows[0]!.id;
+    const token = `kma_${randomBytes(32).toString("base64url")}`;
+    await f.admin.query(
+      "insert into kaname_auth.oauth_tokens (token_hash, grant_id, kind, expires_at) values ($1, $2, 'access', now() + interval '1 hour')",
+      [createHash("sha256").update(token).digest("hex"), grant],
+    );
+    oauthKeys.set(p.id, token);
+    return token;
+  };
+  const keyOf = (p: Person) => oauthKeys.get(p.id) ?? tokenOf(p);
+  const close: World["close"] = async () => {
+    await authPool?.end();
+  };
   const plan = { calls: [] as [string, string][], closed: new Set<string>(), down: false };
   // K-1517 の mcpPlanGate を本物のサーバーが包む形：人とまとまりを受けて真偽（まとまりだけ＝全部の会社・「会社|まとまり」＝その会社だけ）
   const planAllows = async (p: Any, group: string) => {
@@ -206,11 +267,11 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
   });
   const bodyOf = (body: unknown) => (typeof body === "string" ? body : JSON.stringify(body));
   const post: World["post"] = (body, headers = {}) =>
-    raw({ method: "POST", headers: headersOf({ authorization: `Bearer ${tokenOf(people[0]!)}`, ...headers }), body: bodyOf(body) });
+    raw({ method: "POST", headers: headersOf({ authorization: `Bearer ${keyOf(people[0]!)}`, ...headers }), body: bodyOf(body) });
   const postAnon: World["postAnon"] = (body) => raw({ method: "POST", headers: headersOf({}), body: bodyOf(body) });
   let n = 0;
   const rpc: World["rpc"] = async (method, params, who = people[0]!) => {
-    const r = await post({ jsonrpc: "2.0", id: ++n, method, ...(params === undefined ? {} : { params }) }, { authorization: `Bearer ${tokenOf(who)}` });
+    const r = await post({ jsonrpc: "2.0", id: ++n, method, ...(params === undefined ? {} : { params }) }, { authorization: `Bearer ${keyOf(who)}` });
     expect(r.status, `${method} の HTTP`).toBe(200);
     return (await r.json()) as Json;
   };
@@ -233,10 +294,10 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
         [tenant],
       )
     ).rows as Json[];
-  return { m, post, postAnon, raw, rpc, call, run, addPeople, seen, calls, plan, verify, reply, audits, sent, limits, app };
+  return { m, post, postAnon, raw, rpc, call, run, addPeople, seen, calls, plan, verify, reply, audits, sent, limits, app, oauthKey, close };
 }
 
-/** 試験の道具：読む 1・書く 2・管理者の口 1・501 の口 1・申し出ていない口を呼ぶ 1・例外 1・GET だけの書く道具 1・住所 2・送り 1・識別子 1 */
+/** 試験の道具：読む 1・書く 2・管理者の口 1・501 の口 1・申し出ていない口を呼ぶ 1・例外 1・GET だけの書く道具 1・住所 2・送り 1・識別子 1・自分の取得 1・書かない POST 1 */
 export function defaultTools(m: Any): Any[] {
   const { toResult } = m.gate;
   return [
@@ -408,11 +469,44 @@ export function defaultTools(m: Any): Any[] {
       card: null,
       inputSchema: {
         type: "object",
-        properties: { ticket_id: { type: "string", format: "uuid" } },
+        properties: {
+          ticket_id: { type: "string", description: "チケットの uuid" },
+          ticket_ids: { type: "array", items: { type: "string" }, description: "チケットの uuid の並び" },
+          note: { type: "string", description: "メモ（識別子でない）" },
+        },
         required: ["ticket_id"],
         additionalProperties: false,
       },
-      run: async (input: Json) => ({ content: [{ type: "text", text: "ok" }], structuredContent: { ticket_id: input.ticket_id } }),
+      run: async (input: Json) => ({
+        content: [{ type: "text", text: "ok" }],
+        structuredContent: { ticket_id: input.ticket_id, ...(input.ticket_ids ? { ticket_ids: input.ticket_ids } : {}), ...(input.note !== undefined ? { note: input.note } : {}) },
+      }),
+    },
+    {
+      // 自分の取得（getMe だけの道具）：人の状態・同意し直し・付けるまででも通す（A6）
+      name: "whoami_for_test",
+      title: "自分を読む",
+      description: "getMe だけを呼ぶ",
+      operationIds: ["getMe"],
+      readOnly: true,
+      destructive: false,
+      group: "self",
+      card: null,
+      inputSchema: { type: "object", properties: {} },
+      run: async (_i: Json, api: Any) => toResult(await api("getMe"), WEB),
+    },
+    {
+      // 書かない POST（P12）：readOnly true で許し、2xx でも記録しない
+      name: "find_similar_for_test",
+      title: "似たページを探す",
+      description: "書かない POST を呼ぶ読む道具",
+      operationIds: ["findSimilarKnowledge"],
+      readOnly: true,
+      destructive: false,
+      group: "knowledge",
+      card: null,
+      inputSchema: { type: "object", properties: {} },
+      run: async (_i: Json, api: Any) => toResult(await api("findSimilarKnowledge", { body: { title: "x" } }), WEB),
     },
   ];
 }

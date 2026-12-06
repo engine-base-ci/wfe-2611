@@ -116,7 +116,7 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
     expect((await w.authorize(id, {}, { ip: "192.0.2.80" })).res.status).toBe(302);
   });
 
-  it("K1514-API-028 DB が落ちる：authorize・token・refresh・revoke・register は 503 temporarily_unavailable・何も増えない・戻すと通る", async () => {
+  it("K1514-API-028 DB が落ちる：authorize・token・refresh・revoke・register は 503 temporarily_unavailable・何も増えない・戻すと通る／鍵を引く文（S9）は投げる", async () => {
     const { u, token } = await person("k1514-028");
     const c = await w.connect(u, token);
     const code = await w.codeFor(u, token);
@@ -162,7 +162,17 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
     }
     expect(await n()).toBe(before);
     expect((await exchange(code)).status).toBe(200);
-    expect((await refresh(c.clientId, c.refresh)).status).toBe(200);
+    const rf = await refresh(c.clientId, c.refresh);
+    expect(rf.status).toBe(200);
+    // S9：鍵を引く文が落ちる → 投げる（null にしない＝呼ぶ側が 503 にできる）・戻すと同じ鍵が引ける
+    const live = String((await json(rf))["access_token"]);
+    await swap("oauth_grants", "oauth_grants_k1514_off");
+    try {
+      await expect(w.check(live)).rejects.toThrow();
+    } finally {
+      await swap("oauth_grants_k1514_off", "oauth_grants");
+    }
+    expect(await w.check(live)).not.toBeNull();
   });
 
   it("K1514-API-029 通しの間のログに鍵・コード・verifier・state の字が出ない", async () => {
