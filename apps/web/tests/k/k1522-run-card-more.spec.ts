@@ -74,9 +74,12 @@ test("K1522-UI-020 実施事項 0 件（can.why empty）：run-empty・札「頼
   await expect(c).toContainText("頼めません");
   await expect(val(c, "実施事項")).toHaveText("まだありません");
   await expect(val(c, "確認項目")).toHaveText("まだありません");
-  await expect(c).toContainText("実施事項が無いので、Claude に頼めません。Kaname で実施事項を書くと頼めます");
+  const why = c.getByText("実施事項が無いので、Claude に頼めません。Kaname で実施事項を書くと頼めます");
+  await expect(why).toBeVisible();
   await expectOff(btn(h, "Claude に頼む"));
-  await expect(btn(h, "Claude に頼む")).toHaveAttribute("aria-describedby", /.+/);
+  const whyId = await why.evaluate((el) => el.closest("[id]")?.id ?? "");
+  expect(whyId).not.toBe("");
+  await expect(btn(h, "Claude に頼む")).toHaveAttribute("aria-describedby", whyId);
   await btn(h, "Kaname で実施事項を書く").click();
   await expect.poll(() => links(h)).toEqual([OPEN_URL]);
   expect(await messages(h)).toEqual([]);
@@ -532,7 +535,7 @@ test("K1522-UI-043 知らない断り（403 FORBIDDEN・404 E-PAGE-001）の読�
 
 // ---- 終わった実行 × 頼めない・記録の面の分かれ道・頭の字・Kaname の元 ----
 
-test("K1522-UI-044 止めた・止まった後に頼めない（can.start 偽）：状態は run-stopped／run-failed のまま、「もう一度頼む」は disabled で訳（閲覧のみ・PC の AI が作っている・段）を aria-describedby に結ぶ・押しても文 0", async ({
+test("K1522-UI-044 止めた・止まった後に頼めない（can.start 偽）：状態は run-stopped／run-failed のまま、「もう一度頼む」は disabled で aria-describedby が訳（閲覧のみ・PC の AI が作っている・段）の字の要素の id・押しても文 0", async ({
   page,
 }) => {
   const cases = [
@@ -561,10 +564,13 @@ test("K1522-UI-044 止めた・止まった後に頼めない（can.start 偽）
   for (const k of cases) {
     const h = await open(page, ok(k.v));
     await stateIs(h, k.state);
-    await expect(h.card).toContainText(k.why);
+    const why = h.card.getByText(k.why);
+    await expect(why).toBeVisible();
     const again = btn(h, "もう一度頼む");
     await expectOff(again);
-    await expect(again).toHaveAttribute("aria-describedby", /.+/);
+    const whyId = await why.evaluate((el) => el.closest("[id]")?.id ?? "");
+    expect(whyId).not.toBe("");
+    await expect(again).toHaveAttribute("aria-describedby", whyId);
     await expect(btn(h, "記録を開く")).toBeEnabled();
     expect(await messages(h)).toEqual([]);
   }
@@ -590,7 +596,7 @@ test("K1522-UI-045 記録の面の「止める」：面の中で同じ確かめ�
   await expect(buttons(h)).toHaveText(["Kaname で開く"]);
 });
 
-test("K1522-UI-046 止められない時の記録の面は「Kaname で開く」だけ（ほかの人の実行・承認待ち）。主が全画面を断った（request-display-mode が誤り）時は面に替えず、ボタンの字が「Kaname で記録を開く」になり次に押すと ui/open-link（広さの頼みは 1 回だけ）", async ({
+test("K1522-UI-046 止められない時の記録の面は「Kaname で開く」だけ（ほかの人の実行・承認待ち）。主が全画面を断った時（request-display-mode が誤り・または誤りでなく { mode: inline } を返して全画面にしない）は面に替えず、ボタンの字が「Kaname で記録を開く」になり次に押すと ui/open-link（広さの頼みは 1 回だけ）", async ({
   page,
 }) => {
   for (const v of [othersRun(), done()]) {
@@ -599,14 +605,16 @@ test("K1522-UI-046 止められない時の記録の面は「Kaname で開く」
     await stateIs(h, "run-records");
     await expect(buttons(h)).toHaveText(["Kaname で開く"]);
   }
-  const r = await open(page, ok(running()));
-  await override(r, { refuseMode: true });
-  await btn(r, "記録を開く").click();
-  await expect.poll(() => modeRequests(r)).toEqual(["fullscreen"]);
-  await stateIs(r, "run-running");
-  await btn(r, "Kaname で記録を開く").click();
-  await expect.poll(() => links(r)).toEqual([OPEN_URL]);
-  expect(await modeRequests(r)).toEqual(["fullscreen"]);
+  for (const refuseMode of ["error", "keep"] as const) {
+    const r = await open(page, ok(running()));
+    await override(r, { refuseMode });
+    await btn(r, "記録を開く").click();
+    await expect.poll(() => modeRequests(r)).toEqual(["fullscreen"]);
+    await stateIs(r, "run-running");
+    await btn(r, "Kaname で記録を開く").click();
+    await expect.poll(() => links(r)).toEqual([OPEN_URL]);
+    expect(await modeRequests(r)).toEqual(["fullscreen"]);
+  }
 });
 
 test("K1522-UI-047 頭の字：題は ticket.title・副題は「{number} ・ 担当 {名前}」、担当が居なければ「{number}」だけ（「担当」の字を出さない）", async ({

@@ -88,8 +88,9 @@ export const order = async (h: CardHostHandle) =>
 export interface Override {
   /** ui/open-link を JSON-RPC の誤りで断る */
   refuseLink?: boolean;
-  /** ui/request-display-mode を JSON-RPC の誤りで断る（主が全画面を断った） */
-  refuseMode?: boolean;
+  /** ui/request-display-mode を断る（主が全画面を断った）。true／"error" は JSON-RPC の誤り、"keep" は誤りでなく
+   *  今の形 { mode: "inline" } を返して全画面にしない（器 mcp-card-host.ts が断る時の形） */
+  refuseMode?: boolean | "error" | "keep";
   /** ui/message の答えを止める（releaseMessage で 1 つずつ届いた答えを返す） */
   holdMessage?: boolean;
   /** この名前の tools/call の答えを止める（releaseTool で好きな順に答える） */
@@ -114,13 +115,17 @@ export async function override(h: CardHostHandle, o: Override): Promise<void> {
         const name = m.method === "tools/call" ? ((m.params as { name?: string }).name ?? null) : null;
         const refuse =
           (opt.refuseLink === true && m.method === "ui/open-link") ||
-          (opt.refuseMode === true && m.method === "ui/request-display-mode");
+          (opt.refuseMode !== undefined && opt.refuseMode !== false && m.method === "ui/request-display-mode");
         const hold =
           (opt.holdMessage === true && m.method === "ui/message") ||
           (name !== null && (opt.holdTools ?? []).includes(name));
         if (!refuse && !hold) return;
         ev.stopImmediatePropagation();
         w.__calls.push({ method: m.method, params: m.params === undefined ? null : m.params });
+        if (refuse && m.method === "ui/request-display-mode" && opt.refuseMode === "keep") {
+          frame.contentWindow!.postMessage({ jsonrpc: "2.0", id: m.id, result: { mode: "inline" } }, "*");
+          return;
+        }
         if (refuse) {
           frame.contentWindow!.postMessage(
             { jsonrpc: "2.0", id: m.id, error: { code: -32000, message: "refused by host" } },

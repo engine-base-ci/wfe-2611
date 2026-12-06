@@ -298,7 +298,7 @@ test("K1522-UI-014 印は付いたが ui/message を Claude の側が断った�
 
 // ---- 止まった・承認待ち・頼み直し ----
 
-test("K1522-UI-015 止まった（failed・10 分記録が届かない）：run-failed・札「止まりました」・知らせ（role=alert）は stopped_reason の字・値「最後の記録」「Kaname の記録」・ボタン「もう一度頼む」「記録を開く」。stopped_reason が空の止めた（PC の人が引き取った）は「10:47 ・ 止めました」", async ({
+test("K1522-UI-015 止まった（failed・10 分記録が届かない）：run-failed・札「止まりました」・知らせ（role=alert）は stopped_reason の字・値「最後の記録」「Kaname の記録」・ボタン「もう一度頼む」「記録を開く」。stopped_reason が空の止めた（PC の人が引き取った）は「10:47 ・ 止めました」。記録に wrote が無い止めたは値「止めた」「Kaname の記録」の 2 つ（書いた物なし）・wrote が 2 つなら書いた物は後の字", async ({
   page,
 }) => {
   const reason = "10 分 Kaname に記録が届かなかったので、止まったとみなしました";
@@ -316,6 +316,17 @@ test("K1522-UI-015 止まった（failed・10 分記録が届かない）：run-
   await h.sendToolResult(ok(stopped({ stopped_reason: null, events: EVENTS, events_total: 5 })));
   await stateIs(h, "run-stopped");
   await expect(val(c, "止めた")).toHaveText("10:47 ・ 止めました");
+  // 書いた物の分かれ道：記録に wrote が無ければ値を出さない・2 つあれば最後の wrote の字
+  const stopEv = { at: at("10:47"), kind: "stop" as const, text: "高本が止めました" };
+  await h.sendToolResult(
+    ok(stopped({ events: [...EVENTS.filter((e) => e.kind !== "wrote"), stopEv], events_total: 5 })),
+  );
+  await stateIs(h, "run-stopped");
+  await expect(c.locator("dt")).toHaveText(["止めた", "Kaname の記録"]);
+  const twoWrote = [...EVENTS, { at: at("10:46"), kind: "wrote" as const, text: "返信の下書き 2 版" }, stopEv];
+  await h.sendToolResult(ok(stopped({ events: twoWrote, events_total: 7 })));
+  await expect(c.locator("dt")).toHaveText(["止めた", "書いた物", "Kaname の記録"]);
+  await expect(val(c, "書いた物")).toHaveText("返信の下書き 2 版（Kaname に残っています）");
 });
 
 test("K1522-UI-016 承認待ち（done・step 3・can { start:false, why:'stage' }＝K-1532 の本物の形）：run-done（run を can.why より先に見る）・札「承認待ち」・進みは「あなたの承認」が今・値 4 つ。「Kaname で承認する」は ui/open-link だけ（承認の道具は呼ばない）。確認項目が一部なら「2 件中 1 件が合う」", async ({
