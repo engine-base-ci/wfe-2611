@@ -12,6 +12,7 @@
 // OAuth の鍵の確かめ（K-1514）とプランの可否（K-1517）は、形（McpTokenVerifier・McpPlanCheck）だけを使い、試験は偽を差す。
 // src のモジュールは試験の本体（it の中）で動的 import で読む（まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023）。
 // 土台（mcpWorld・defaultTools）は mcp.harness.ts。
+import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -86,7 +87,17 @@ describe("K-1516 /mcp の入口（HTTP と鍵）", () => {
     const a = resultOf(await init("2025-06-18"));
     expect(a["protocolVersion"]).toBe("2025-06-18");
     expect(a["capabilities"]).toEqual({ tools: { listChanged: false }, resources: { listChanged: false } });
-    expect(a["serverInfo"]).toEqual({ name: "kaname", title: "Kaname", version: "test" });
+    // つないだサービスのアイコン（Claude が出す・D-191.10）：Kaname の印の PNG（128×128・10KB 未満）を data URI で（SVG は消され URL は取りに行かれない）
+    const png = readFileSync(join(SRC, "kaname-icon-128.png"));
+    expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([128, 128]);
+    expect(png.length).toBeLessThan(10 * 1024);
+    expect(a["serverInfo"]).toEqual({
+      name: "kaname",
+      title: "Kaname",
+      version: "test",
+      icons: [{ src: `data:image/png;base64,${png.toString("base64")}`, mimeType: "image/png", sizes: ["128x128"] }],
+    });
     expect(typeof a["instructions"]).toBe("string");
     expect(resultOf(await init("1999-01-01"))["protocolVersion"]).toBe("2025-11-25");
   });
