@@ -25,12 +25,16 @@ alter table action_runs add constraint action_runs_stop_kind_check
 alter table action_runs validate constraint action_runs_stop_kind_check;
 -- squawk-ignore ban-drop-constraint
 alter table action_runs drop constraint if exists action_runs_claude_events_check;
+--   記録の上限は 301 件：進み（start・note・read・wrote・ask）は 300 件まで（TOO_MANY）、終わりの 1 件（result・failed・stop・timeout）は
+--   1 実行に 1 回だけで、進みが 300 件でも必ず入る（PM14 P54）
 alter table action_runs add constraint action_runs_claude_events_check
-  check (jsonb_array_length(claude_events) <= 300) not valid;
+  check (jsonb_array_length(claude_events) <= 301) not valid;
 alter table action_runs validate constraint action_runs_claude_events_check;
 
 -- ---------------------------------------------------------------- ② 片付け：最後の記録から 600 秒を超えた Claude の実行を止まった（timeout）にする
 --   呼んだ人の会社のそのチケットの行だけ。止めた数を返す。読む口は同じ取引で sweep → view の順に呼ぶ（kaname_app に渡す）
+--   錠は skip locked：ほかの取引が錠を持つ行はその取引（進み・結果・止める）が自分で片付けるので待たない。
+--   始めるはチケット → 実行、進み・結果・止めるは実行 → チケットの順に錠を取るため、待つと互いに待ち合う（deadlock）
 create or replace function app.claude_run_sweep(p_ticket uuid) returns int
 language plpgsql security definer set search_path = public, app, pg_temp as $$
 declare v_tenant uuid := app.tenant_id(); r action_runs%rowtype; v_n int := 0;
@@ -41,7 +45,7 @@ begin
             where ticket_id = p_ticket and tenant_id = v_tenant and agent = 'claude' and deleted_at is null
               and status_id in ('running', 'asking') and last_report_at < now() - interval '600 seconds'
             order by created_at
-            for update loop
+            for update skip locked loop
     update action_runs
        set status_id = 'stopped', stop_kind = 'timeout', error_summary = v_why, finished_at = now(), asking = null,
            claude_events = claude_events || jsonb_build_array(jsonb_build_object('at', now(), 'kind', 'timeout', 'text', v_why))
@@ -213,20 +217,18 @@ grant execute on function app.claude_run_progress(uuid, text, text) to kaname_ap
 create or replace function app.claude_run_finish(p_run uuid, p jsonb) returns jsonb
 language plpgsql security definer set search_path = public, app, pg_temp as $$
 declare v_tenant uuid := app.tenant_id(); v_me uuid := app.user_id(); r action_runs%rowtype; t tickets%rowtype;
-        v_ticket uuid; v_outcome text; v_art text; v_reason text; v_checks jsonb := '[]'::jsonb; c jsonb; v_ids uuid[] := '{}';
+        v_outcome text; v_art text; v_reason text; v_checks jsonb := '[]'::jsonb; c jsonb; v_ids uuid[] := '{}';
         v_id uuid; v_ok int := 0; v_total int; v_body jsonb; v_sec uuid; v_ver int; v_pos int; v_name text;
 begin
   if v_tenant is null or v_me is null or not app.member_ok() then
     return jsonb_build_object('ok', false, 'code', 'FORBIDDEN');
   end if;
-  -- 錠はチケット → 実行の順（始めると同じ順・id は変わらないので先に読む）
-  select x.ticket_id into v_ticket from action_runs x
-   where x.id = p_run and x.tenant_id = v_tenant and x.ticket_id is not null and x.deleted_at is null;
-  if v_ticket is null then return jsonb_build_object('ok', false, 'code', 'NOT_FOUND'); end if;
-  select * into t from tickets where id = v_ticket and tenant_id = v_tenant and deleted_at is null for update;
-  if t.id is null or not app.ticket_visible(t.id) then return jsonb_build_object('ok', false, 'code', 'NOT_FOUND'); end if;
-  select * into r from action_runs where id = p_run and tenant_id = v_tenant and deleted_at is null for update;
+  -- 錠は実行 → チケットの順（進み・app.run_stop と同じ順）
+  select * into r from action_runs
+   where id = p_run and tenant_id = v_tenant and ticket_id is not null and deleted_at is null for update;
   if r.id is null then return jsonb_build_object('ok', false, 'code', 'NOT_FOUND'); end if;
+  select * into t from tickets where id = r.ticket_id and tenant_id = v_tenant and deleted_at is null for update;
+  if t.id is null or not app.ticket_visible(t.id) then return jsonb_build_object('ok', false, 'code', 'NOT_FOUND'); end if;
   if r.agent is distinct from 'claude' then return jsonb_build_object('ok', false, 'code', 'NOT_CLAUDE'); end if;
   if r.created_by is distinct from v_me or not app.ticket_writable(t.id) then
     return jsonb_build_object('ok', false, 'code', 'FORBIDDEN');
