@@ -11,6 +11,7 @@ import {
   btn,
   buttons,
   expect,
+  expectOff,
   links,
   messages,
   modeRequests,
@@ -74,7 +75,7 @@ test("K1522-UI-020 実施事項 0 件（can.why empty）：run-empty・札「頼
   await expect(val(c, "実施事項")).toHaveText("まだありません");
   await expect(val(c, "確認項目")).toHaveText("まだありません");
   await expect(c).toContainText("実施事項が無いので、Claude に頼めません。Kaname で実施事項を書くと頼めます");
-  await expect(btn(h, "Claude に頼む")).toBeDisabled();
+  await expectOff(btn(h, "Claude に頼む"));
   await expect(btn(h, "Claude に頼む")).toHaveAttribute("aria-describedby", /.+/);
   await btn(h, "Kaname で実施事項を書く").click();
   await expect.poll(() => links(h)).toEqual([OPEN_URL]);
@@ -91,7 +92,7 @@ test("K1522-UI-021 閲覧のみ（can.why role）：run-off-role・訳「この�
   await expect(c).toContainText(
     "このチケットに書ける人だけが頼めます（あなたは閲覧のみ）。担当者の高本さんに頼んでください",
   );
-  await expect(btn(h, "Claude に頼む")).toBeDisabled();
+  await expectOff(btn(h, "Claude に頼む"));
   await expect(c.locator("dt")).toHaveCount(3);
   await expect(buttons(h)).toHaveText(["Claude に頼む", "Kaname で開く"]);
   await h.sendToolResult(
@@ -115,7 +116,7 @@ test("K1522-UI-022 PC の AI が走っている（can.why busy・busy.agent pc�
   const c = h.card;
   await stateIs(h, "run-off-busy");
   await expect(c).toContainText("高本のAI（PC）がこのチケットで作っています。終わるか止めてから頼めます");
-  await expect(btn(h, "Claude に頼む")).toBeDisabled();
+  await expectOff(btn(h, "Claude に頼む"));
   await h.sendToolResult(
     ok(view({ busy: { run_id: RUN_ID, agent: "claude", by: OTHER }, can: { start: false, why: "busy", stop: false } })),
   );
@@ -139,7 +140,7 @@ test("K1522-UI-023 段で頼めない（can.why stage・run null・完了の段�
   await expect(h.card).toContainText(
     "いまの段では Claude に頼めません。作る前・作っている・止めているチケットで頼めます",
   );
-  await expect(btn(h, "Claude に頼む")).toBeDisabled();
+  await expectOff(btn(h, "Claude に頼む"));
 });
 
 test("K1522-UI-024 プランで「実行」のまとまりが閉じている（run_get が 403・code MCP_PLAN_CLOSED・outcomeOf が plan）：run-off-plan・題「Claude に頼めません」・値なし・訳・頼むは disabled・「Kaname で開く」は入力の ticket_id の頁。進んでいる間の読み直しで閉じても同じ形になり、読み直しは止まる", async ({
@@ -153,7 +154,7 @@ test("K1522-UI-024 プランで「実行」のまとまりが閉じている（r
     "いまのプランでは Claude に頼めません。ワークスペースの管理者がプランを変えると使えます",
   );
   await expect(c.locator("dt")).toHaveCount(0);
-  await expect(btn(h, "Claude に頼む")).toBeDisabled();
+  await expectOff(btn(h, "Claude に頼む"));
   await btn(h, "Kaname で開く").click();
   await expect.poll(() => links(h)).toEqual([OPEN_URL]);
   const r = await open(page, ok(running()), { calls: { run_get: [PLAN] } });
@@ -224,7 +225,7 @@ test("K1522-UI-028 二度押し：答えを待つ間は押した操作が disabl
   const c = h.card;
   await override(h, { holdMessage: true });
   await btn(h, "Claude に頼む").dblclick();
-  await expect(btn(h, "Claude に頼む")).toBeDisabled();
+  await expectOff(btn(h, "Claude に頼む"));
   await expect(c).toHaveAttribute("aria-busy", "true");
   await releaseMessage(h);
   await stateIs(h, "run-sent");
@@ -233,7 +234,7 @@ test("K1522-UI-028 二度押し：答えを待つ間は押した操作が disabl
   await override(s, { holdTools: ["run_stop"] });
   await btn(s, "止める").click();
   await btn(s, "止める").dblclick();
-  await expect(btn(s, "止める")).toBeDisabled();
+  await expectOff(btn(s, "止める"));
   await expect(s.card).toHaveAttribute("aria-busy", "true");
   await releaseTool(s, "run_stop", 0, stopOk());
   await stateIs(s, "run-stopped");
@@ -562,7 +563,7 @@ test("K1522-UI-044 止めた・止まった後に頼めない（can.start 偽）
     await stateIs(h, k.state);
     await expect(h.card).toContainText(k.why);
     const again = btn(h, "もう一度頼む");
-    await expect(again).toBeDisabled();
+    await expectOff(again);
     await expect(again).toHaveAttribute("aria-describedby", /.+/);
     await expect(btn(h, "記録を開く")).toBeEnabled();
     expect(await messages(h)).toEqual([]);
@@ -627,7 +628,7 @@ test("K1522-UI-048 道具の答えに Kaname の元（_meta['kaname/web']）が�
   const h = await open(page, ok(view(), null));
   await stateIs(h, "run-before");
   await expect(h.card).toContainText("Kaname の場所を受け取れませんでした。会話でもう一度頼んでください。");
-  await expect(btn(h, "Kaname で開く")).toBeDisabled();
+  await expectOff(btn(h, "Kaname で開く"));
   await expect(btn(h, "Claude に頼む")).toBeEnabled();
   expect(await links(h)).toEqual([]);
 });

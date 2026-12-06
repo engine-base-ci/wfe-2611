@@ -53,6 +53,10 @@ export const panel = (h: CardHostHandle) => h.card.getByRole("region", { name: "
 /** 状態（下絵の id）になるまで待つ */
 export const stateIs = (h: CardHostHandle, id: string) => expect(h.card).toHaveAttribute("data-card-state", id);
 
+/** 押せない（K-1519 の Act の off＝button の disabled 属性）。カードは主の iframe の中で手当ての門（HydrationGate・data-k-gate）を持たないので、
+ *  apps/web/tests/_lib/hydrated.ts の expectDisabled（頁の門を待つ）は使えない。祖先の aria-disabled をたどらず、その button の disabled 属性だけを読む */
+export const expectOff = (target: Locator) => expect(target).toHaveAttribute("disabled");
+
 export async function stepStates(scope: Locator): Promise<string[]> {
   return steps(scope).evaluateAll((xs) => xs.map((x) => `${x.textContent}:${x.getAttribute("data-state")}`));
 }

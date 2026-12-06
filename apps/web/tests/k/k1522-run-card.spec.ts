@@ -13,6 +13,7 @@ import {
   btn,
   buttons,
   expect,
+  expectOff,
   links,
   messages,
   modeRequests,
@@ -240,7 +241,7 @@ test("K1522-UI-011 run_stop が 403 E-RUN-010（押した後に管理者でな�
   await btn(h, "止める").click();
   await stateIs(h, "run-off-stop");
   await expect(c).toContainText("止められるのは頼んだ佐藤さんとワークスペースの管理者だけです");
-  await expect(btn(h, "止める")).toBeDisabled();
+  await expectOff(btn(h, "止める"));
   expect(await messages(h)).toEqual([]);
   expect((await tools(h)).map((x) => x.name)).toEqual(["run_stop", "run_get"]);
 });
@@ -269,7 +270,7 @@ test("K1522-UI-013 ほかの人が頼んだ実行を見る（running・can.stop 
   const why = c.getByText("止められるのは頼んだ佐藤さんとワークスペースの管理者だけです");
   await expect(why).toBeVisible();
   const stop = btn(h, "止める");
-  await expect(stop).toBeDisabled();
+  await expectOff(stop);
   const whyId = await why.evaluate((el) => el.closest("[id]")?.id ?? "");
   expect(whyId).not.toBe("");
   await expect(stop).toHaveAttribute("aria-describedby", whyId);
