@@ -1,0 +1,12 @@
+{
+ "ops": {
+  "createTicket": {
+   "covers": {
+    "test_post_tickets_conflict_11": {
+     "file": "apps/api/test/features/F4/create-stage.test.ts",
+     "mark": "K1488-API-004"
+    }
+   }
+  }
+ }
+}
