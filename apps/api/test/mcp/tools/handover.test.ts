@@ -173,6 +173,11 @@ describe("K-1531 MCP の道具：渡す", () => {
       expect(String(t.title ?? "").length).toBeGreaterThan(0);
       expect(String(t.description ?? "").length).toBeGreaterThan(0);
       expect(t.inputSchema?.["type"]).toBe("object");
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+      const props = (t.inputSchema?.["properties"] ?? {}) as Record<string, { description?: string }>;
+      for (const k of ["ticket_id", "handover_id", "to_member_id", "to_scope_id", "member_id", "add", "remove"].filter((x) => x in props)) {
+        expect(props[k]!.description ?? "", `${t.name}.${k}`).toMatch(/uuid/i);
+      }
       const ro = ["list_ticket_handovers", "list_handover_rules", "list_ticket_guest_shares"].includes(t.name);
       expect(t.annotations?.readOnlyHint === true).toBe(ro);
       const destructive = ["answer_ticket_handover", "update_ticket_guest_shares"].includes(t.name);
