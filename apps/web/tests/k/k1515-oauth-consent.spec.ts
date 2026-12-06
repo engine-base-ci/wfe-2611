@@ -358,8 +358,8 @@ test("K1515-UI-003 口 2 本を 1 回ずつ・リード・誰の行・ワーク�
   await expect(rows).toHaveCount(3);
   await expect(caps(page).locator(":scope > .k-consent-cap[data-off]")).toHaveCount(0);
   await expect(box(page).locator(".k-consent-caps-all > summary")).toHaveText("できることを全部見る（12）");
-  expect(m.reads).toEqual([REQ]);
-  expect(m.meReads).toBe(1);
+  await expect.poll(() => m.reads).toEqual([REQ]);
+  await expect.poll(() => m.meReads).toBe(1);
   expect(m.decides).toEqual([]);
 });
 
@@ -495,8 +495,8 @@ test("K1515-UI-011 許す：体・答え待ちの形・つなぎました・戻�
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
   m.holdClaude.release();
   await page.waitForURL(ALLOW_TO);
-  expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
-  expect(m.claude).toEqual([ALLOW_TO]);
+  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
+  await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
 });
 
 test("K1515-UI-012 2 つで北星デザインを選んで許す：体の workspace_id が北星デザイン", async ({ page }) => {
@@ -508,7 +508,7 @@ test("K1515-UI-012 2 つで北星デザインを選んで許す：体の workspa
     .check();
   await allowBtn(page).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: KS }]);
+  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: KS }]);
 });
 
 test("K1515-UI-013 答え待ちの間に 許す を 3 回押しても送るのは 1 回", async ({ page }) => {
@@ -524,7 +524,7 @@ test("K1515-UI-013 答え待ちの間に 許す を 3 回押しても送るの�
   await expect.poll(() => m.decides.length).toBe(1);
   m.holdDecide.release();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  expect(m.decides).toHaveLength(1);
+  await expect.poll(() => m.decides.length).toBe(1);
 });
 
 test("K1515-UI-013 断るを 3 回押しても 1 回・断る が aria-busy で 許す は押せない", async ({ page }) => {
@@ -541,7 +541,7 @@ test("K1515-UI-013 断るを 3 回押しても 1 回・断る が aria-busy で 
   await expect.poll(() => m.decides.length).toBe(1);
   m.holdDecide.release();
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "deny" }]);
+  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "deny" }]);
 });
 
 test("K1515-UI-013 許すの答え待ちに 断る を押しても送るのは許すの 1 回", async ({ page }) => {
@@ -558,7 +558,7 @@ test("K1515-UI-013 許すの答え待ちに 断る を押しても送るのは�
   await expect.poll(() => m.decides.length).toBe(1);
   m.holdDecide.release();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
+  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
 });
 
 test("K1515-UI-014 断る：体（workspace_id 無し）・つなぎませんでした・戻り先へ", async ({ page }) => {
@@ -571,7 +571,7 @@ test("K1515-UI-014 断る：体（workspace_id 無し）・つなぎませんで
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
   m.holdClaude.release();
   await page.waitForURL(DENY_TO);
-  expect(m.decides).toEqual([{ request: REQ, decision: "deny" }]);
+  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "deny" }]);
 });
 
 for (const [name, reply] of [
@@ -593,7 +593,7 @@ for (const [name, reply] of [
     expect(m.claude).toEqual([]);
     await allowBtn(page).click();
     await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-    expect(m.decides).toHaveLength(2);
+    await expect.poll(() => m.decides.length).toBe(2);
   });
 }
 
@@ -606,7 +606,7 @@ test("K1515-UI-016 断るが 503：赤の知らせ（断れませんでした）
   expect(m.claude).toEqual([]);
   await denyBtn(page).click();
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
-  expect(m.decides).toEqual([
+  await expect.poll(() => m.decides).toEqual([
     { request: REQ, decision: "deny" },
     { request: REQ, decision: "deny" },
   ]);
@@ -625,8 +625,8 @@ for (const which of ["頼み", "getMe"] as const) {
     await expect(allowBtn(page)).toHaveCount(0);
     await box(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
     await expect(box(page).getByRole("heading", { level: 1, name: "Claude を Kaname につなぐ" })).toBeVisible();
-    expect(m.reads).toEqual([REQ, REQ]);
-    expect(m.meReads).toBe(2);
+    await expect.poll(() => m.reads).toEqual([REQ, REQ]);
+    await expect.poll(() => m.meReads).toBe(2);
   });
 }
 
@@ -642,9 +642,9 @@ test("K1515-UI-018 許すが STEP_UP_REQUIRED：取り直し → 同じ体を 1 
   await dlg.getByLabel("パスワード", { exact: true }).fill(K363_STEP_PW);
   await dlg.getByRole("button", { name: "確かめる", exact: true }).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  expect(m.stepUps).toEqual([{ password: K363_STEP_PW }]);
+  await expect.poll(() => m.stepUps).toEqual([{ password: K363_STEP_PW }]);
   const body = { request: REQ, decision: "allow", workspace_id: EB };
-  expect(m.decides).toEqual([body, body]);
+  await expect.poll(() => m.decides).toEqual([body, body]);
 });
 
 test("K1515-UI-018 取り直しの小窓で「やめる」：何も送らず、ボタンは押せる", async ({ page }) => {
@@ -657,7 +657,7 @@ test("K1515-UI-018 取り直しの小窓で「やめる」：何も送らず、�
   await dlg.getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dlg).toHaveCount(0);
   await expect(allowBtn(page)).toBeEnabled();
-  expect(m.decides).toHaveLength(1);
+  await expect.poll(() => m.decides.length).toBe(1);
   expect(m.stepUps).toEqual([]);
   expect(m.claude).toEqual([]);
 });
@@ -670,7 +670,7 @@ test("K1515-UI-019 ワークスペースが 0：知らせ・断って戻る・�
   await expect(allowBtn(page)).toHaveCount(0);
   await box(page).getByRole("button", { name: "断って Claude に戻る", exact: true }).click();
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "deny" }]);
+  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "deny" }]);
 });
 
 // ---------------------------------------------------------------- 守り・入口
@@ -759,7 +759,7 @@ test("K1515-UI-024 別のアカウント：signOut 1 回・印が消え、ログ
   await openReady(page);
   await box(page).getByRole("link", { name: "別のアカウントにする" }).click();
   await expectArrived(page, (u) => u.pathname === "/login" && u.searchParams.get("next") === LOGIN_NEXT);
-  expect(m.signOuts).toBe(1);
+  await expect.poll(() => m.signOuts).toBe(1);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
   expect(m.decides).toEqual([]);
 });
@@ -791,5 +791,5 @@ test("K1515-UI-025 S2 の失敗：つなぎました と 戻るが残り、押�
   await expect.poll(() => m.claude).toEqual([ALLOW_TO, ALLOW_TO]);
   m.holdClaude.release();
   await page.waitForURL(ALLOW_TO);
-  expect(m.decides).toHaveLength(1);
+  await expect.poll(() => m.decides.length).toBe(1);
 });
