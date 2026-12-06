@@ -1,6 +1,8 @@
 // K-1516 の MCP の口の試験の土台（mcp-core.test.ts が使う・道具の葉の試験も使える）。
 // 本物の DB（f）・本物の入口（createApp と op.ts）に MCP の口（registerMcp）を付け、鍵の確かめ（K-1514）とプランの可否（K-1517）は偽の港を差す。
 // 口の振る舞いは試験の hooks の before（listNotifications・updateMe・createTicketStage）。src のモジュールは呼ばれた時に動的 import で読む。
+// MCP の道具の葉の試験の土台はこれ 1 つ（PM14 の決め P1）。足りない物は .ticket-flow/out/v1.0.5/fix/harness-needs.md に書き、K-1516 がここに足す。
+//   送り（ToolContext.send・A1）：API の住所（API）の下は同じプロセスのアプリへ（mounts で口の外の受け口を差す）・外は偽の sendOut（sent に残す）
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +16,8 @@ import type { Fixture, Person } from "../features/fixture.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const SRC = join(HERE, "..", "..", "src", "mcp");
 export const WEB = "https://app.kaname.test";
-export const PRM = "https://api.kaname.test/.well-known/oauth-protected-resource/mcp";
+export const API = "https://api.kaname.test";
+export const PRM = `${API}/.well-known/oauth-protected-resource/mcp`;
 export type Json = Record<string, unknown>;
 export type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -33,29 +36,64 @@ export const tokenOf = (p: Person) => `mcp-test-token-${p.id}`;
 export interface World {
   m: Awaited<ReturnType<typeof mods>>;
   post: (body: unknown, headers?: Record<string, string>) => Promise<Response>;
+  /** 鍵なしで POST /mcp（401 を見る） */
+  postAnon: (body: unknown) => Promise<Response>;
   raw: (init: RequestInit & { path?: string }) => Promise<Response>;
   rpc: (method: string, params?: unknown, who?: Person) => Promise<Json>;
   call: (name: string, args?: unknown, who?: Person) => Promise<Json>;
+  /** 道具の run を /mcp を通さずに直に呼ぶ（鍵・プラン・入力の確かめ・記録を通らない）。api を省くと本物の入口をその人の文脈で通る createCallApi（calls に残る） */
+  run: (name: string, input?: Json, who?: Person, api?: Any) => Promise<Json>;
+  /** 鍵を後から足す（後で作った人・別の会社の人） */
+  addPeople: (more: readonly Person[]) => void;
+  /** 試験の hooks（listNotifications・updateMe・createTicketStage）が受けた物 */
   seen: { op: string; ctx: TenantContext; input: unknown; headers: Record<string, string | undefined> }[];
+  /** 道具が api に渡した要求（呼んだ順・道具の名前・口・ApiCall をそのまま・答えの状態） */
+  calls: { tool: string; op: string; call: Any; status: number | null }[];
+  /** closed はまとまり（全部の会社）か「<tenantId>|<まとまり>」（その会社だけ） */
   plan: { calls: [string, string][]; closed: Set<string>; down: boolean };
   verify: ReturnType<typeof vi.fn>;
   reply: { current: HookReply };
-  audits: () => Promise<Json[]>;
+  /** mcp.tool_call の行（「Claude から」の印・P4）。tenant を省くと mcpWorld の会社 */
+  audits: (tenant?: string) => Promise<Json[]>;
+  /** 外へ送った物（ToolContext.send の API の住所の外・偽の sendOut が残す） */
+  sent: { tenantId: string; url: string; method: string; contentType: string | null; size: number }[];
+  /** 中の口の 1 分の上限（createApp に渡した物と同じ物。後から書き替えてよい） */
+  limits: Record<string, number>;
   app: Any;
+}
+
+/** 鍵ごとの人の形（既定は役 member・同意し直しなし・付けるまでなし） */
+export interface KeyShape {
+  role?: TenantContext["role"];
+  terms?: boolean;
+  mfa?: boolean;
+  clientName?: string;
 }
 
 export interface WorldOptions {
   tools?: (m: Any) => Any[];
   audit?: Any;
+  /** 全員を同意し直しの人にする（人ごとは keys） */
   terms?: boolean;
+  /** 人ごとの鍵の形（鍵は Person.id。役 client のゲスト・同意し直しの人など） */
+  keys?: Record<string, KeyShape>;
   limits?: Record<string, number>;
+  /** 本物の口の hooks（makeFixture の hooks・register.make の答えなど）。試験の hooks 3 つに重ねる（同じ名前はこちら） */
+  hooks?: Record<string, Hook>;
+  /** 既に作ったアプリに MCP の口だけを付ける（resolve は withMcpCall で包んでおく）。このとき hooks はそのアプリの hooks（501 の判定に使う） */
+  app?: Any;
+  /** 口の外の受け口を道に差す（例 { "/api/uploads": inquiryUploadRoute(...) }）。ToolContext.send の API の住所の下はここに届く */
+  mounts?: Record<string, Any>;
+  /** 外へ送る港（本物は関門 C1 の executeAction）。既定は sent に残して 200・体 null */
+  sendOut?: Any;
 }
 
-/** MCP の口を付けたアプリ（f の DB・people の鍵）。tools は試験の道具（modules の形）。o で港（audit・verify・limits）を差し替える */
+/** MCP の口を付けたアプリ（f の DB・people の鍵）。tools は試験の道具（modules の形）。o で港（audit・sendOut・limits・hooks・app）を差し替える */
 export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Person[], o: WorldOptions = {}): Promise<World> {
   const m = await mods();
   const repo = await createRepository(f.pool);
   const seen: World["seen"] = [];
+  const calls: World["calls"] = [];
   const reply = { current: { status: 200, body: { data: [{ id: "n1", title: "知らせ" }], next_cursor: null } } as HookReply };
   const record = (op: string, r: () => HookReply): Hook => ({
     before: async (a) => {
@@ -72,66 +110,104 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
     listNotifications: record("listNotifications", () => reply.current),
     updateMe: record("updateMe", () => ({ status: 200, body: { data: { call_name: "たかもと" } } })),
     createTicketStage: record("createTicketStage", () => ({ status: 201, body: { data: { id: "s1" } } })),
+    ...(o.hooks ?? {}),
   };
+  const limits = o.limits ?? {};
   const web = async (h: Headers) => {
     const t = /^Bearer fake:member:([0-9a-f-]{36}):([0-9a-f-]{36})$/.exec(h.get("authorization") ?? "");
     return t
       ? { ctx: { tenantId: t[1]!, userId: t[2]!, role: "member" as const, stepUpAt: null }, sessionId: "", authUserId: "", termsPending: false }
       : null;
   };
-  const app = createApp({
-    version: "test",
-    repo,
-    resolve: m.route.withMcpCall(web),
-    contract: { hooks, limits: o.limits ?? {} },
-  });
+  const app =
+    o.app ??
+    createApp({
+      version: "test",
+      repo,
+      resolve: m.route.withMcpCall(web),
+      contract: { hooks, limits },
+    });
+  for (const [path, sub] of Object.entries(o.mounts ?? {})) app.route(path, sub);
   const principals = new Map<string, Any>();
-  for (const p of people)
-    principals.set(tokenOf(p), {
+  const principalOf = (p: Person) => {
+    const k: KeyShape = o.keys?.[p.id] ?? {};
+    return {
       resolved: {
-        ctx: { tenantId: p.tenantId, userId: p.id, role: "member", stepUpAt: null },
+        ctx: { tenantId: p.tenantId, userId: p.id, role: k.role ?? "member", stepUpAt: null },
         sessionId: "",
         authUserId: "",
-        termsPending: o.terms === true,
-        mfaPending: false,
+        termsPending: k.terms ?? o.terms === true,
+        mfaPending: k.mfa ?? false,
       },
       clientId: "https://claude.ai/oauth/claude-code-client-metadata",
-      clientName: "Claude",
-    });
+      clientName: k.clientName ?? "Claude",
+    };
+  };
+  const addPeople: World["addPeople"] = (more) => {
+    for (const p of more) principals.set(tokenOf(p), principalOf(p));
+  };
+  addPeople(people);
   // K-1514 の createOAuthTokenCheck と同じ形：頭を受けて人か null
   const verify = vi.fn(async (h: Headers) => principals.get((h.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null);
   const plan = { calls: [] as [string, string][], closed: new Set<string>(), down: false };
-  // K-1517 の mcpPlanGate を本物のサーバーが包む形：人とまとまりを受けて真偽
+  // K-1517 の mcpPlanGate を本物のサーバーが包む形：人とまとまりを受けて真偽（まとまりだけ＝全部の会社・「会社|まとまり」＝その会社だけ）
   const planAllows = async (p: Any, group: string) => {
-    plan.calls.push([p.resolved.ctx.tenantId, group]);
+    const t = p.resolved.ctx.tenantId as string;
+    plan.calls.push([t, group]);
     if (plan.down) throw new Error("プランの表を読めない");
-    return !plan.closed.has(group);
+    return !plan.closed.has(group) && !plan.closed.has(`${t}|${group}`);
   };
-  const tools = o.tools ? o.tools(m) : defaultTools(m);
-  m.route.registerMcp(app, {
+  const sent: World["sent"] = [];
+  // 外へ送る港（K-1516 の McpSendOut）：人と URL と送る物を受けて口の答えの形
+  const sendOut =
+    o.sendOut ??
+    (async (p: Any, url: string, init: Any) => {
+      sent.push({
+        tenantId: p.resolved.ctx.tenantId,
+        url,
+        method: init.method,
+        contentType: init.headers?.["content-type"] ?? null,
+        size: init.body ? init.body.byteLength : 0,
+      });
+      return { status: 200, body: null };
+    });
+  // 道具が api に渡した要求を calls に残す（中身は変えない）
+  const recorded = (name: string, api: Any) => async (op: string, call?: Any) => {
+    const row: World["calls"][number] = { tool: name, op, call: call ?? {}, status: null };
+    calls.push(row);
+    const r = await api(op, call);
+    row.status = r?.status ?? null;
+    return r;
+  };
+  const tools = (o.tools ? o.tools(m) : defaultTools(m)).map((t: Any) => ({
+    ...t,
+    run: (input: Json, api: Any, ctx: Any) => t.run(input, recorded(t.name, api), ctx),
+  }));
+  const routeOptions = {
     tools: m.gate.buildRegistry([tools]),
-    implemented: m.gate.implementedBy(hooks, repo),
+    implemented: m.gate.implementedBy(o.app ? (o.hooks ?? {}) : hooks, repo),
     planAllows,
     audit: o.audit ?? m.gate.recordAudit(f.pool),
     verifyToken: verify,
     loadCard: async (name: string) => (name === "list" ? "<!doctype html><p>一覧のカード</p>" : null),
     webBaseUrl: WEB,
+    apiBaseUrl: API,
+    sendOut,
     resourceMetadataUrl: PRM,
     allowedOrigins: ["https://claude.ai", WEB],
     version: "test",
-  });
+  };
+  m.route.registerMcp(app, routeOptions);
   const raw: World["raw"] = (init) => Promise.resolve(app.request(`http://localhost${init.path ?? "/mcp"}`, init));
+  const headersOf = (extra: Record<string, string>) => ({
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    ...extra,
+  });
+  const bodyOf = (body: unknown) => (typeof body === "string" ? body : JSON.stringify(body));
   const post: World["post"] = (body, headers = {}) =>
-    raw({
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-        authorization: `Bearer ${tokenOf(people[0]!)}`,
-        ...headers,
-      },
-      body: typeof body === "string" ? body : JSON.stringify(body),
-    });
+    raw({ method: "POST", headers: headersOf({ authorization: `Bearer ${tokenOf(people[0]!)}`, ...headers }), body: bodyOf(body) });
+  const postAnon: World["postAnon"] = (body) => raw({ method: "POST", headers: headersOf({}), body: bodyOf(body) });
   let n = 0;
   const rpc: World["rpc"] = async (method, params, who = people[0]!) => {
     const r = await post({ jsonrpc: "2.0", id: ++n, method, ...(params === undefined ? {} : { params }) }, { authorization: `Bearer ${tokenOf(who)}` });
@@ -142,17 +218,25 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
     const j = await rpc("tools/call", { name, arguments: args }, who);
     return j;
   };
-  const audits = async () =>
+  // route.ts の createCallApi（中の呼び出し）と toolContext（道具の ctx）をそのまま使う
+  const run: World["run"] = async (name, input = {}, who = people[0]!, api) => {
+    const t = tools.find((x: Any) => x.name === name);
+    if (!t) throw new Error(`試験の道具に無い：${name}`);
+    const p = principals.get(tokenOf(who)) ?? principalOf(who);
+    const inner = api ?? m.route.createCallApi(app, p, t.operationIds);
+    return (await t.run(input, inner, m.route.toolContext(app, routeOptions, p))) as Json;
+  };
+  const audits: World["audits"] = async (tenant = tenantId) =>
     (
       await f.admin.query(
         "select actor_member_id, actor_role, target_type, target_id, payload from audit_events where action = 'mcp.tool_call' and tenant_id = $1 order by occurred_at",
-        [tenantId],
+        [tenant],
       )
     ).rows as Json[];
-  return { m, post, raw, rpc, call, seen, plan, verify, reply, audits, app };
+  return { m, post, postAnon, raw, rpc, call, run, addPeople, seen, calls, plan, verify, reply, audits, sent, limits, app };
 }
 
-/** 試験の道具：読む 1・書く 2・501 の口 1・申し出ていない口を呼ぶ 1・例外 1・大きい答え 1 */
+/** 試験の道具：読む 1・書く 2・管理者の口 1・501 の口 1・申し出ていない口を呼ぶ 1・例外 1・GET だけの書く道具 1・住所 2・送り 1・識別子 1 */
 export function defaultTools(m: Any): Any[] {
   const { toResult } = m.gate;
   return [
@@ -243,6 +327,92 @@ export function defaultTools(m: Any): Any[] {
       run: async () => {
         throw new Error("boom mcp-test-token-secret");
       },
+    },
+    {
+      // 下書き（確かめのカードを出すだけ）：書く道具だが GET の口しか呼ばない → 記録しない（A5）
+      name: "preview_only",
+      title: "下書きを見せる",
+      description: "GET の口だけを呼ぶ書く道具",
+      operationIds: ["listNotifications"],
+      readOnly: false,
+      destructive: false,
+      group: "self",
+      card: "confirm",
+      inputSchema: { type: "object", properties: {} },
+      run: async (_i: Json, api: Any, ctx: Any) => toResult(await api("listNotifications"), ctx.openLink("/")),
+    },
+    {
+      // Kaname の住所は ctx.openLink(path) だけで作る（P3）
+      name: "link_tool",
+      title: "住所を作る",
+      description: "openLink の答えを返す",
+      operationIds: ["listNotifications"],
+      readOnly: true,
+      destructive: false,
+      group: "self",
+      card: null,
+      inputSchema: { type: "object", properties: {} },
+      run: async (_i: Json, _api: Any, ctx: Any) => ({
+        content: [{ type: "text", text: "ok" }],
+        structuredContent: { links: [ctx.openLink(""), ctx.openLink("/"), ctx.openLink("/tickets?new=1&draft=d1")] },
+      }),
+    },
+    {
+      name: "bad_link_tool",
+      title: "外の住所を作ろうとする",
+      description: "openLink に外の URL を渡す",
+      operationIds: ["listNotifications"],
+      readOnly: true,
+      destructive: false,
+      group: "self",
+      card: null,
+      inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false },
+      run: async (input: Json, _api: Any, ctx: Any) => ({
+        content: [{ type: "text", text: ctx.openLink(input.path as string) }],
+      }),
+    },
+    {
+      // 関門を通す送り（A1）：API の住所の下は同じプロセス・外は sendOut
+      name: "send_tool",
+      title: "送る",
+      description: "ctx.send で送る",
+      operationIds: ["updateMe"],
+      readOnly: false,
+      destructive: false,
+      group: "self",
+      card: null,
+      inputSchema: {
+        type: "object",
+        properties: { url: { type: "string" }, method: { type: "string" } },
+        required: ["url", "method"],
+        additionalProperties: false,
+      },
+      run: async (input: Json, _api: Any, ctx: Any) => {
+        const r = await ctx.send(input.url, {
+          method: input.method,
+          headers: { "content-type": "application/octet-stream" },
+          body: new Uint8Array([1, 2, 3]),
+        });
+        return { content: [{ type: "text", text: String(r.status) }], structuredContent: { status: r.status, body: r.body } };
+      },
+    },
+    {
+      // 識別子の入力（format uuid）：前後の空白を外してから形を確かめる（P5）
+      name: "echo_ticket_id",
+      title: "チケットの id を返す",
+      description: "受けた ticket_id を返す（口は呼ばない）",
+      operationIds: ["listNotifications"],
+      readOnly: true,
+      destructive: false,
+      group: "view",
+      card: null,
+      inputSchema: {
+        type: "object",
+        properties: { ticket_id: { type: "string", format: "uuid" } },
+        required: ["ticket_id"],
+        additionalProperties: false,
+      },
+      run: async (input: Json) => ({ content: [{ type: "text", text: "ok" }], structuredContent: { ticket_id: input.ticket_id } }),
     },
   ];
 }

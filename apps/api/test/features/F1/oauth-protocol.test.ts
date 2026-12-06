@@ -298,6 +298,7 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     const { u, token } = await person("k1514-016");
     const c = await w.codeFor(u, token);
     const other = w.cimdClient();
+    await w.authorize(other); // 身元の写しを作る（知っている別の client。知らない client_id は 401 invalid_client で、下の kac_ の行が見る）
     const base: Record<string, string> = {
       grant_type: "authorization_code",
       code: c.code,
@@ -393,9 +394,9 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     expect([rf.status, (await json(rf))["error"]]).toEqual([400, "invalid_grant"]);
     await setTm("status", "active");
     expect(await w.check(c.access)).not.toBeNull();
-    await h.admin.query("update members set suspended_at = now() where id = $1", [two.memberId]);
+    await h.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [two.memberId]);
     expect(await w.check(c.access)).toBeNull();
-    await h.admin.query("update members set suspended_at = null where id = $1", [two.memberId]);
+    await h.admin.query("update members set suspended_at = null, suspended_by = null where id = $1", [two.memberId]);
     expect(await w.check(c.access)).not.toBeNull();
     await setTm("role", "requester");
     expect(await w.check(c.access)).toBeNull();

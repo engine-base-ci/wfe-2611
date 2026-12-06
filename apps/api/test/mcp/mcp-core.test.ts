@@ -6,7 +6,7 @@
 //   route.ts   registerMcp(app, McpRouteOptions)・withMcpCall(resolver)・mcpCallStore
 //   server.ts  PROTOCOL_VERSIONS（["2025-11-25", "2025-06-18", "2025-03-26"]）
 //   gate.ts    buildRegistry(modules)・implementedBy(hooks, repo)・recordAudit(appPool)・toResult(reply, webBaseUrl)・MSG
-//   types.ts   TOGGLE_GROUPS（12）・McpTool・McpPrincipal・TOOL_NAME_RE
+//   types.ts   TOGGLE_GROUPS（12）・McpTool・McpPrincipal・TOOL_NAME_RE・ToolContext（openLink・send）
 //   cards/uris.ts  CARD_NAMES・CARD_URIS・CARD_MIME
 // 中の API は本物の入口（createApp と契約の op.ts）を通る。口の振る舞いは試験が hooks の before で差す（MCP の土台は口の中身に依らない）。
 // OAuth の鍵の確かめ（K-1514）とプランの可否（K-1517）は、形（McpTokenVerifier・McpPlanCheck）だけを使い、試験は偽を差す。
@@ -15,10 +15,11 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { HookReply } from "../../src/contract/deps.js";
 import { makeFixture, type Fixture, type Person } from "../features/fixture.js";
-import { defaultTools, mcpWorld, mods, PRM, resultOf, SRC, textOf, tokenOf, WEB, type Any, type Json, type WorldOptions } from "./mcp.harness.js";
+import { API, defaultTools, mcpWorld, mods, PRM, resultOf, SRC, textOf, tokenOf, WEB, type Any, type Json, type WorldOptions } from "./mcp.harness.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let f: Fixture;
@@ -494,5 +495,114 @@ describe("K-1516 道具の型と集め", () => {
     expect(r["isError"]).toBe(false);
     expect(w.seen).toHaveLength(1);
     expect(w.seen[0]!.headers).toEqual({ "idempotency-key": "draft-0001", "x-evil": undefined });
+  });
+});
+
+describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子）", () => {
+  it("K1516-API-035 記録は GET でない口が 2xx の時だけ：GET の口しか呼ばない書く道具（下書き）は 2xx でも記録しない", async () => {
+    const w = await world();
+    const before = (await w.audits()).length;
+    const r = resultOf(await w.call("preview_only"));
+    expect(r["isError"]).toBe(false);
+    expect(w.seen.map((s) => s.op)).toEqual(["listNotifications"]);
+    expect((await w.audits()).length).toBe(before);
+    // 同じ人が GET でない口を 2xx で呼べば 1 つ
+    expect(resultOf(await w.call("update_my_call_name", { call_name: "x" }))["isError"]).toBe(false);
+    expect((await w.audits()).length).toBe(before + 1);
+  });
+
+  it("K1516-API-036 Kaname の住所は ctx.openLink(path)：画面の住所＋道（末尾の / は 1 つ）・外の URL や // は作らず isError（E-PAGE-003）", async () => {
+    const w = await world();
+    const r = resultOf(await w.call("link_tool"));
+    expect(r["isError"]).toBe(false);
+    expect((r["structuredContent"] as Json)["links"]).toEqual([`${WEB}/`, `${WEB}/`, `${WEB}/tickets?new=1&draft=d1`]);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      for (const path of ["https://evil.example/x", "//evil.example/x", "tickets"]) {
+        const b = resultOf(await w.call("bad_link_tool", { path }));
+        expect(b["isError"], path).toBe(true);
+        expect(textOf({ result: b }), path).toBe("Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）");
+      }
+      expect(JSON.stringify(spy.mock.calls)).toContain("bad_link_tool");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("K1516-API-037 関門を通す送り ctx.send：API の住所の下は同じプロセスの受け口（鍵と人を渡さない）・外は sendOut（その人で）・http(s) でない URL と PUT・POST 以外は送らず isError", async () => {
+    const got: Json[] = [];
+    const m = await mods();
+    const up = new Hono();
+    up.put("/local", async (c) => {
+      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      got.push({
+        authorization: c.req.header("authorization") ?? null,
+        contentType: c.req.header("content-type") ?? null,
+        size: bytes.byteLength,
+        principal: m.route.mcpCallStore.getStore() !== undefined,
+      });
+      return c.json({ ok: true }, 200);
+    });
+    const w = await world({ mounts: { "/api/uploads": up } });
+    const inside = resultOf(await w.call("send_tool", { url: `${API}/api/uploads/local`, method: "PUT" }));
+    expect(inside["isError"]).toBe(false);
+    expect(inside["structuredContent"]).toEqual({ status: 200, body: { ok: true } });
+    expect(got).toEqual([{ authorization: null, contentType: "application/octet-stream", size: 3, principal: false }]);
+    expect(w.sent).toEqual([]);
+    const outside = resultOf(await w.call("send_tool", { url: "https://bucket.s3.example/up?sig=1", method: "PUT" }));
+    expect(outside["isError"]).toBe(false);
+    expect(w.sent).toEqual([{ tenantId: boss.tenantId, url: "https://bucket.s3.example/up?sig=1", method: "PUT", contentType: "application/octet-stream", size: 3 }]);
+    expect(got).toHaveLength(1);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      for (const [url, method] of [
+        ["file:///etc/passwd", "PUT"],
+        [`${API}/api/uploads/local`, "GET"],
+        ["https://bucket.s3.example/up", "DELETE"],
+      ]) {
+        const r = resultOf(await w.call("send_tool", { url, method }));
+        expect(r["isError"], `${method} ${url}`).toBe(true);
+        expect(textOf({ result: r })).toBe("Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）");
+      }
+    } finally {
+      spy.mockRestore();
+    }
+    expect(got).toHaveLength(1);
+    expect(w.sent).toHaveLength(1);
+  });
+
+  it("K1516-API-038 識別子（format uuid）の入力：前後の空白を外してから形を確かめる・大文字はそのまま通す・形が違えば口と道具を呼ばず 422（VALIDATION_ERROR・欄の名前）", async () => {
+    const w = await world();
+    const id = "0193c5a0-1234-4abc-8def-0123456789ab";
+    const ok = resultOf(await w.call("echo_ticket_id", { ticket_id: `  ${id}\n` }));
+    expect(ok["isError"]).toBe(false);
+    expect(ok["structuredContent"]).toEqual({ ticket_id: id });
+    const upper = resultOf(await w.call("echo_ticket_id", { ticket_id: ` ${id.toUpperCase()} ` }));
+    expect(upper["structuredContent"]).toEqual({ ticket_id: id.toUpperCase() });
+    for (const bad of ["not-a-uuid", "   ", `${id}x`]) {
+      const r = resultOf(await w.call("echo_ticket_id", { ticket_id: bad }));
+      expect(r["isError"], bad).toBe(true);
+      expect(r["structuredContent"], bad).toEqual({ status: 422, code: "VALIDATION_ERROR" });
+      expect(textOf({ result: r }), bad).toContain("ticket_id");
+    }
+    expect(w.seen).toEqual([]);
+  });
+
+  it("K1516-API-039 道具の葉の土台が使う形：createCallApi（その人の文脈で本物の入口・operationIds の外は投げる）と toolContext（openLink）で run を直に呼べる・会社ごとのプランの閉じ・鍵なしの 401", async () => {
+    const w = await world();
+    const before = (await w.audits()).length;
+    const r = await w.run("list_my_notifications", { limit: 2 }, boss);
+    expect(r["isError"]).toBe(false);
+    expect(w.seen.map((s) => [s.op, s.ctx.userId])).toEqual([["listNotifications", boss.id]]);
+    expect(w.calls).toEqual([{ tool: "list_my_notifications", op: "listNotifications", call: { query: { limit: "2" } }, status: 200 }]);
+    expect((await w.audits()).length).toBe(before);
+    await expect(w.run("sneaky_tool")).rejects.toThrow();
+    expect(w.seen).toHaveLength(1);
+    expect(((await w.run("link_tool"))["structuredContent"] as Json)["links"]).toEqual([`${WEB}/`, `${WEB}/`, `${WEB}/tickets?new=1&draft=d1`]);
+    w.plan.closed.add(`${boss.tenantId}|self`);
+    expect(textOf({ result: resultOf(await w.call("update_my_call_name", { call_name: "x" })) })).toBe("いまのプランでは使えません（自分）");
+    w.plan.closed.add("00000000-0000-4000-8000-000000000000|view");
+    expect(resultOf(await w.call("echo_ticket_id", { ticket_id: "0193c5a0-1234-4abc-8def-0123456789ab" }))["isError"]).toBe(false);
+    expect((await w.postAnon({ jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
   });
 });
