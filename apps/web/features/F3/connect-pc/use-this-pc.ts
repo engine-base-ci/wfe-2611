@@ -3,7 +3,8 @@
 //   版の比べ：/ping が届いて版が在れば getLatestBridgeRelease?version= を版ごとに 1 回（同じ版で読み直さない）。失敗・配っていないは unknown。
 //   置き換え：つないでいなければ接続コードを作ってこの PC の口 POST /update に渡す（コードの口が失敗したら /update は呼ばない）。
 //     つないでいれば本文なし（Bridge は claim しない・K1511-BRG-047）。202 の後は 1 秒ごとに GET /update-progress を読み、
-//     Bridge が止まって読めない間は前の進みのまま。この PC の行が使えるになったら置き換えの流れを消す。
+//     Bridge が止まって読めない間は前の進みのまま。置き換えの後にこの PC の行が使えるになったら置き換えの流れを消す
+//     （始めた時にもう使えるの行＝つないでいる PC の古い Bridge では、Bridge の 2 段が済むか、行が一度使えるでなくなってから）。
 //   受け取り（壊れた・置き換えの失敗の手で入れ直す）は端末の OS。分からない（Linux・ChromeOS）は mac に倒す（P39）
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call } from "@/lib/api/call";
@@ -61,7 +62,10 @@ export interface ThisPc {
   latest: string | null;
   isLatest: boolean;
   steps: CheckStep[];
+  /** 置き換えの失敗の文（update-failed） */
   note: string | null;
+  /** 受け取り（手で入れ直す）の失敗の文。置き換えの失敗の文とは別に出す */
+  takeNote: string | null;
   busy: boolean;
   os: Os;
   replace: () => Promise<void>;
@@ -82,7 +86,7 @@ export function useThisPc({ where, bridge, devices, newCode, channel, pairedOthe
   const [otherAccount, setOtherAccount] = useState(false);
   const [update, setUpdate] = useState<UpdateView | null>(null);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [takeNote, setTakeNote] = useState<string | null>(null);
   /** 置き換えを始めた時の版と最新（Bridge が止まって /ping が読めない間もカードの字に使う） */
   const [from, setFrom] = useState<{ version: string | null; latest: string | null } | null>(null);
   const [os, setOs] = useState<Os>("mac");
@@ -104,14 +108,25 @@ export function useThisPc({ where, bridge, devices, newCode, channel, pairedOthe
   const mine = thisId ? (devices.find((d) => d.id === thisId) ?? null) : null;
   const linked = Boolean(bridge?.connected && bridge.device_id && devices.some((d) => d.id === bridge.device_id));
 
-  // この PC の行が使えるになったら置き換えの流れを消す（usable の無い前の答えは生きている知らせで）
+  // 置き換えの後にこの PC の行が使えるになったら置き換えの流れを消す（usable の無い前の答えは生きている知らせで）。
+  //   始めた時にもう使えるの行では消さない：Bridge の 2 段が済んだ後か、置き換えの間に行が一度使えるでなくなった後だけ
   const mineDone = mine !== null && (usableOf(mine) === "ready" || (usableOf(mine) === null && mine.state === "live"));
+  const bridgeDone =
+    update?.phase === "updating" &&
+    updateStepsOf(update, mine)
+      .slice(0, 2)
+      .every((s) => s.state === "done");
+  const leftReady = useRef(false);
   useEffect(() => {
-    if (update?.phase === "updating" && mineDone) {
+    if (update?.phase !== "updating") leftReady.current = false;
+    else if (!mineDone) leftReady.current = true;
+  }, [update?.phase, mineDone]);
+  useEffect(() => {
+    if (update?.phase === "updating" && mineDone && (bridgeDone || leftReady.current)) {
       setUpdate(null);
       setFrom(null);
     }
-  }, [update?.phase, mineDone]);
+  }, [update?.phase, mineDone, bridgeDone]);
 
   // 置き換えの間は 1 秒ごとに進みを読む（読めない間＝Bridge が止まっている間は前の進みのまま）。カードが消えたら止める
   const updating = update?.phase === "updating";
@@ -150,7 +165,7 @@ export function useThisPc({ where, bridge, devices, newCode, channel, pairedOthe
   const replace = useCallback(async (): Promise<void> => {
     if (busy) return;
     setBusy(true);
-    setNote(null);
+    setTakeNote(null);
     setFrom((f) => f ?? { version: version || null, latest: known[version]?.latest ?? null });
     try {
       // つないでいなければコードを作る。作れなければ置き換えに進まない（失敗は画面の知らせ・カードはそのまま押し直せる）
@@ -172,11 +187,11 @@ export function useThisPc({ where, bridge, devices, newCode, channel, pairedOthe
     }
   }, [busy, linked, newCode, version, known]);
 
-  // 手で入れ直す（受け取りの口）。401 は受け取りの呼び手が入り直しへ送る
+  // 手で入れ直す（受け取りの口）。失敗は目録の文を takeNote に出す（update-failed でも置き換えの失敗の文と並べる）。401 は受け取りの呼び手が入り直しへ送る
   const takeManual = useCallback(async (): Promise<void> => {
-    setNote(null);
+    setTakeNote(null);
     const r = await getInstaller(os);
-    if (!r.ok && r.status !== 401) setNote(catalogText(r.code));
+    if (!r.ok && r.status !== 401) setTakeNote(catalogText(r.code));
   }, [os]);
 
   const k = known[version];
@@ -203,7 +218,8 @@ export function useThisPc({ where, bridge, devices, newCode, channel, pairedOthe
     latest: during ? (from.latest ?? k?.latest ?? null) : (k?.latest ?? null),
     isLatest: compare === "same",
     steps: update ? updateStepsOf(update, mine) : [],
-    note: update?.phase === "failed" ? update.message : note,
+    note: update?.phase === "failed" ? update.message : null,
+    takeNote,
     busy,
     os,
     replace,

@@ -8,13 +8,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
-import { getInstaller, pairViaLocal, seenBefore, useWhere } from "@/lib/bridge-presence";
+import { getInstaller, pairViaLocal, rememberedDevice, seenBefore, useWhere } from "@/lib/bridge-presence";
 import { pollDevices, type Device } from "./devices";
 import type { Os } from "./connect-dialog";
 import { codeWait } from "./code-wait";
 import { canPairHere, pairHintsOf } from "./pair-device";
 import { safeFrom } from "./safe-from";
-import { deviceOf, lostNow, usableOf, type Device3 } from "./usable";
+import { deviceOf, lostNow, thisPcIdOf, usableOf, type Device3 } from "./usable";
 import { CATALOG } from "@kaname/errors/catalog";
 
 const CATALOG_IDS: Record<string, unknown> = CATALOG;
@@ -215,6 +215,8 @@ export function useConnectPc(from: string | null, opts: { onTaken?: (os: Os) => 
     live,
     device,
     listProblem,
+    /** この PC の id（/ping の device_id を先に、無ければ覚えた id・use-this-pc.ts の thisId と同じ値） */
+    thisId: thisPcIdOf(bridge, rememberedDevice()),
     /** 見続けていて切れた行（上の知らせ） */
     lostRows: (devices ?? []).filter((d) => lostIds.includes(d.id)),
     /** 小窓を開いた後に出た行（小窓が開いている間だけ） */

@@ -114,6 +114,7 @@ export function ConnectPc({ from }: { from: string | null }) {
           steps={thisPc.steps}
           busy={s.busy || thisPc.busy}
           note={thisPc.note}
+          takeNote={thisPc.takeNote}
           target={devTargetOf(s.bridge)}
           onConnect={() => void s.connectLocal(false)}
           onReplace={() => void thisPc.replace()}

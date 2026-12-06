@@ -36,8 +36,10 @@ export interface ThisPcBridgeProps {
   steps: readonly CheckStep[];
   /** 答えを待っている間（押せる物は loading） */
   busy: boolean;
-  /** update-failed の失敗の文・受け取りの失敗の文 */
+  /** update-failed の置き換えの失敗の文 */
   note: string | null;
+  /** 受け取り（受け取る・手で入れ直す）の失敗の文（update-failed では置き換えの失敗の文の下に 2 つ目として出す） */
+  takeNote: string | null;
   /** 開発用のカードの補足 */
   target: DevTarget;
   onConnect: () => void;
@@ -55,6 +57,7 @@ function body(p: ThisPcBridgeProps): ReactNode {
   const take = p.os === "mac" ? "Mac 用を受け取る" : "Windows 用を受け取る";
   const latest = p.latest ?? p.version;
   const failNote = p.note ? <RowNote tone="danger">{p.note}</RowNote> : null;
+  const takeNote = p.takeNote ? <RowNote tone="danger">{p.takeNote}</RowNote> : null;
   switch (p.kind) {
     case "same":
     case "same-unknown":
@@ -110,6 +113,7 @@ function body(p: ThisPcBridgeProps): ReactNode {
             この PC の Bridge は v{p.version} のままです（最新は v{latest}）。
           </p>
           {failNote}
+          {takeNote}
           <Acts>
             <Button className="k-pc-btn" loading={p.busy} onClick={p.onReplace}>
               もう一度置き換える
@@ -132,7 +136,7 @@ function body(p: ThisPcBridgeProps): ReactNode {
               <li key={s}>{s}</li>
             ))}
           </ol>
-          {failNote}
+          {takeNote}
           <Acts>
             <Button className="k-pc-btn" onClick={p.onTake}>
               {take}
