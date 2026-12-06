@@ -282,7 +282,7 @@ test("K1524-UI-006 本人の取り消し：確かめの題・仕事中の注意�
   await dlg(page).getByRole("button", { name: "取り消す" }).click();
   await expect(toast(page)).toContainText("Claude（claude.ai）のつなぎを取り消しました");
   await expect(rows(page, ME_SEC)).toHaveCount(1);
-  expect(mk.calls.filter((c) => c.op === "revokeMine").map((c) => c.id)).toEqual([G1]);
+  await expect.poll(() => mk.calls.filter((c) => c.op === "revokeMine").map((c) => c.id)).toEqual([G1]);
   await expect.poll(() => mk.count("mine")).toBe(2);
   await expect(rows(page, ME_SEC).first()).toContainText("Claude Desktop");
 });
@@ -329,7 +329,7 @@ test("K1524-UI-009 操作の揺れ：答えを待つ間は［取り消す］が�
   await expect(dlg(page)).toBeVisible();
   open();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("revokeMine")).toBe(1);
+  await expect.poll(() => mk.count("revokeMine")).toBe(1);
 });
 
 test("K1524-UI-010 /workspace/ai（管理者）：listAiConnections を 1 回。会社の帯・第 2 ナビの「つないだ AI」（記録と設定の間・今の場所）・カードの題「会社の全員（5 件）」・行「佐藤 花子 ・ Claude（claude.ai）」・まだ使っていない", async ({ page }) => {
@@ -362,7 +362,7 @@ test("K1524-UI-011 名前で探す：「佐藤」で 1 件・題「会社の全�
   await box.fill("田村");
   await expect(page.locator(WS_SEC)).toContainText("合う物がありません");
   await expect(rows(page, WS_SEC)).toHaveCount(0);
-  expect(mk.count("all")).toBe(1);
+  await expect.poll(() => mk.count("all")).toBe(1);
   await page.goto(`/workspace/ai?q=${encodeURIComponent("佐藤")}`);
   await expect(rows(page, WS_SEC)).toHaveCount(1);
   await expect(box).toHaveValue("佐藤");
@@ -378,7 +378,7 @@ test("K1524-UI-012 管理者がほかの人の分を取り消す：題「佐藤 
   await dlg(page).getByRole("button", { name: "取り消す" }).click();
   await expect(toast(page)).toContainText("佐藤 花子 さんの Claude（claude.ai）のつなぎを取り消しました");
   await expect(rows(page, WS_SEC)).toHaveCount(4);
-  expect(mk.calls.filter((c) => c.op === "revokeAll").map((c) => c.id)).toEqual([G3]);
+  await expect.poll(() => mk.calls.filter((c) => c.op === "revokeAll").map((c) => c.id)).toEqual([G3]);
   expect(mk.count("revokeMine")).toBe(0);
   await expect.poll(() => mk.count("all")).toBe(2);
   await expect(page.locator(WS_SEC)).toContainText("会社の全員（4 件）");
@@ -453,11 +453,18 @@ for (const path of ["/account/ai", "/workspace/ai"]) {
   });
 }
 
-test("K1524-UI-019 キーボード：Tab で行の［取り消す］に届き Enter で小窓・焦点は［やめる］・Esc で閉じて焦点は押した［取り消す］に戻る", async ({ page }) => {
+test("K1524-UI-019 キーボード：頁の始めから Tab を押して行の［取り消す］に届き Enter で小窓・焦点は［やめる］・Esc で閉じて焦点は押した［取り消す］に戻る", async ({ page }) => {
   await mockAi(page);
   await openAt(page, owner.token, "/account/ai");
   const btn = rows(page, ME_SEC).first().getByRole("button", { name: "取り消す" });
-  await btn.focus();
+  await expect(btn).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  let reached = false;
+  for (let i = 0; i < 120 && !reached; i++) {
+    await page.keyboard.press("Tab");
+    reached = await btn.evaluate((el) => el === document.activeElement);
+  }
+  expect(reached, "Tab を 120 回押しても［取り消す］に届かない").toBe(true);
   await page.keyboard.press("Enter");
   await expect(dlg(page).getByRole("button", { name: "やめる" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -498,4 +505,65 @@ test("K1524-UI-022 記録の画面・閲覧のみの口が 403（依頼する側
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
   await expect(page.locator('section[aria-labelledby="log-title"]')).toHaveCount(0);
   await expect.poll(() => mk.count("audit")).toBe(1);
+});
+
+test("K1524-UI-023 /workspace/ai の読み込み中：会社の帯と第 2 ナビが出て、並びの所は棒（status「つないだ AI を読み込んでいます…」）。答えで行 5（本人の画面と同じ部品・P34）", async ({ page }) => {
+  const mk = await mockAi(page);
+  const open = mk.hold("all");
+  await openAt(page, owner.token, "/workspace/ai");
+  await expect(page.locator(WS_SEC).getByRole("status")).toHaveText("つないだ AI を読み込んでいます…");
+  await expect(page.locator(".k-inv-ws")).toBeVisible();
+  await expect(page.locator('aside[aria-label="ワークスペースの管理の中"]')).toBeVisible();
+  await expect(rows(page, WS_SEC)).toHaveCount(0);
+  open();
+  await expect(rows(page, WS_SEC)).toHaveCount(5);
+  await expect(page.locator(`${WS_SEC} [aria-busy="true"]`)).toHaveCount(0);
+});
+
+test("K1524-UI-024 /workspace/ai の一覧の口が 503：「読み込めませんでした」の箱・［もう一度］で読み直して行 5（本人の画面と同じ部品・P34）", async ({ page }) => {
+  const mk = await mockAi(page);
+  mk.queue("all", err(503, "E-PAGE-003"));
+  await openAt(page, owner.token, "/workspace/ai");
+  await expect(page.locator(`${WS_SEC} .k-state[data-state="error"]`)).toContainText("読み込めませんでした");
+  await expect(rows(page, WS_SEC)).toHaveCount(0);
+  await page.getByRole("button", { name: "もう一度", exact: true }).click();
+  await expect(rows(page, WS_SEC)).toHaveCount(5);
+  await expect.poll(() => mk.count("all")).toBe(2);
+});
+
+test("K1524-UI-025 管理の画面で取り消しの口が 503：小窓が閉じ赤い箱・行は 5 のまま。次に 404 なら「このつなぎはもう取り消されていました」・読み直して行 4・赤い箱は消える", async ({ page }) => {
+  const mk = await mockAi(page);
+  mk.queue("revokeAll", err(503, "E-PAGE-003"));
+  await openAt(page, owner.token, "/workspace/ai");
+  await openRevoke(page, WS_SEC, 2);
+  await dlg(page).getByRole("button", { name: "取り消す" }).click();
+  await expect(page.locator('.k-callout[data-tone="danger"]')).toContainText("取り消せませんでした。つなぎはまだ生きています");
+  await expect(dlg(page)).toHaveCount(0);
+  await expect(rows(page, WS_SEC)).toHaveCount(5);
+  mk.set("revokeAll", (c) => {
+    mk.state.all = mk.state.all.filter((x) => x.id !== c.id);
+    return err(404, "NOT_FOUND");
+  });
+  await openRevoke(page, WS_SEC, 2);
+  await dlg(page).getByRole("button", { name: "取り消す" }).click();
+  await expect(toast(page)).toContainText("このつなぎはもう取り消されていました");
+  await expect(rows(page, WS_SEC)).toHaveCount(4);
+  await expect(page.locator(".k-callout")).toHaveCount(0);
+  await expect.poll(() => mk.calls.filter((c) => c.op === "revokeAll").map((c) => c.id)).toEqual([G3, G3]);
+});
+
+test("K1524-UI-026 ［写す］が断られた（clipboard が使えない）：一覧の下にもつなぎ方のカードがあり、知らせ「写せませんでした」・「URL を写しました」は出ない", async ({ page }) => {
+  await mockAi(page);
+  await openAt(page, owner.token, "/account/ai");
+  await expect(rows(page, ME_SEC)).toHaveCount(2);
+  await expect(page.locator(`${ME_SEC} .k-f10ai-url`)).toHaveText(/^https?:\/\/[^\s]+\/mcp$/);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: () => Promise.reject(new DOMException("denied", "NotAllowedError")),
+    });
+  });
+  await page.getByRole("button", { name: "URL を写す" }).click();
+  await expect(toast(page)).toContainText("写せませんでした");
+  await expect(page.locator(".k-toast", { hasText: "URL を写しました" })).toHaveCount(0);
 });

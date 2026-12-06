@@ -20,7 +20,7 @@ const conn = (o: Partial<AiConnAnswer> = {}): AiConnAnswer => ({
 });
 
 describe("K-1524 つないだ AI の字", () => {
-  it("K1524-UNIT-001 行の字：名前「Claude（claude.ai）」・下の字「ENGINE BASE ・ 12/06 につないだ ・ 最後に使った 2 時間前」（日本時間）。管理者の行は「佐藤 花子 ・ Claude（claude.ai）」", () => {
+  it("K1524-UNIT-001 行の字：名前「Claude（claude.ai）」・下の字「ENGINE BASE ・ 12/06 につないだ ・ 最後に使った 2 時間前」（日本時間）。管理者の行は「佐藤 花子 ・ Claude（claude.ai）」で下の字は同じ（会社名つき）", () => {
     expect(rowOf(conn(), NOW)).toEqual({
       id: conn().id,
       name: "Claude（claude.ai）",
@@ -29,16 +29,20 @@ describe("K-1524 つないだ AI の字", () => {
     });
     const admin = rowOf(conn({ member: { id: "m1", name: "佐藤 花子", mine: false }, working: true }), NOW);
     expect(admin.name).toBe("佐藤 花子 ・ Claude（claude.ai）");
+    expect(admin.detail).toBe("ENGINE BASE ・ 12/06 につないだ ・ 最後に使った 2 時間前");
     expect(admin.working).toBe(true);
     expect(admin.member).toEqual({ id: "m1", name: "佐藤 花子", mine: false });
   });
 
-  it("K1524-UNIT-002 最後に使った時刻の字：null は「まだ使っていない」・1 分の内「今」・59 分「59 分前」・同じ日の 2 時間「2 時間前」・前の日「昨日」・それより前「11/30」・読めない字は「まだ使っていない」", () => {
+  it("K1524-UNIT-002 最後に使った時刻の字（日の境は日本時間）：null は「まだ使っていない」・1 分の内「今」・59 分「59 分前」・同じ日の 2 時間「2 時間前」・日本時間の同じ日の 0:30 は「11 時間前」・前の日「昨日」・それより前「11/30」・読めない字は「まだ使っていない」", () => {
     expect(lastUsedText(null, NOW)).toBe("まだ使っていない");
     expect(lastUsedText("2026-12-06T02:59:30Z", NOW)).toBe("今");
     expect(lastUsedText("2026-12-06T02:01:00Z", NOW)).toBe("59 分前");
     expect(lastUsedText("2026-12-06T01:00:00Z", NOW)).toBe("2 時間前");
     expect(lastUsedText("2026-12-05T10:00:00Z", NOW)).toBe("昨日");
+    // 日の境は日本時間：12-06 00:30（JST）は同じ日の「11 時間前」（UTC の日付なら前の日）・12-05 23:59（JST）は「昨日」
+    expect(lastUsedText("2026-12-05T15:30:00Z", NOW)).toBe("11 時間前");
+    expect(lastUsedText("2026-12-05T14:59:00Z", NOW)).toBe("昨日");
     expect(lastUsedText("2026-11-30T05:00:00Z", NOW)).toBe("11/30");
     expect(lastUsedText("きのう", NOW)).toBe("まだ使っていない");
   });

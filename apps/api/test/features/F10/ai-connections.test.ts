@@ -299,6 +299,19 @@ describe("K-1524 本人のつないだ AI（listMyAiConnections・revokeMyAiConn
     await w.check(c.access);
     expect((await list(token)).connections[0]!.last_used_at).not.toBeNull();
   });
+
+  it("K1524-API-023 利用者の状態：管理者でない人（メンバー・マネージャー・閲覧のみ）も本人の口で自分のつなぎを一覧して取り消せる → GET 200・1 件／DELETE 200・self_revoked", async () => {
+    for (const role of ["member", "manager", "viewer"]) {
+      const { u, token } = await person(`a23${role}`);
+      await h.admin.query("update tenant_memberships set role = $2 where member_id = $1", [u.memberId, role]);
+      const g = await rawGrant(u.tenantId, u.memberId, { usedMinAgo: 1 });
+      expect((await list(token)).connections.map((c) => c.id), role).toEqual([g]);
+      const r = await del(token, `${MINE}/${g}`);
+      expect(r.status, role).toBe(200);
+      expect(await json(r)).toEqual({ data: { revoked: true } });
+      expect((await grantOf(g)).revoke_reason, role).toBe("self_revoked");
+    }
+  });
 });
 
 describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeAiConnection・管理者）", () => {
@@ -403,6 +416,8 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
     expect(data.capped).toBe(true);
     const used = data.connections.map((c) => Date.parse(String(c.last_used_at)));
     expect([...used].sort((x, y) => y - x)).toEqual(used);
+    // 落ちたのは一番古い 1 件（501 分前）：古い順に 500 件を取って並べ替える形では、この行が赤になる
+    expect(Math.min(...used)).toBeGreaterThan(Date.now() - 501 * 60_000 + 30_000);
   });
 
   it("K1524-API-020 入口：取り消した後、記録の口 listAuditEvents の 1 行の字は「佐藤 花子 の Claude のつなぎを取り消した」", async () => {
@@ -454,5 +469,22 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
     );
     expect(v).toBe(false);
     expect((await grantOf(otherGrant)).revoked_at).toBeNull();
+  });
+
+  it("K1524-API-024 対象の状態：外れた人のつなぎ（K-1514・K-1516 が revoke_reason member_left で閉じた物・A6）は会社の一覧に出ず、管理の口の取り消しは 404・理由は member_left のまま・記録 0", async () => {
+    const { u: boss, token } = await person("b24");
+    const left = await plainMember(boss.tenantId, "山田 太郎");
+    const closed = await rawGrant(boss.tenantId, left, { usedMinAgo: 1 });
+    await h.admin.query(
+      "update kaname_auth.oauth_grants set revoked_at = now(), revoke_reason = 'member_left' where id = $1",
+      [closed],
+    );
+    const live = await rawGrant(boss.tenantId, boss.memberId, { usedMinAgo: 2 });
+    expect((await list(token, ALL)).connections.map((c) => c.id)).toEqual([live]);
+    const r = await del(token, `${ALL}/${closed}`);
+    expect(r.status).toBe(404);
+    expect((await json(r))["code"]).toBe("NOT_FOUND");
+    expect((await grantOf(closed)).revoke_reason).toBe("member_left");
+    expect(await audits(boss.tenantId)).toBe(0);
   });
 });
