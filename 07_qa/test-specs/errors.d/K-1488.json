@@ -1,0 +1,35 @@
+{
+ "errors": [
+  {
+   "id": "E-CONF-040",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "create"
+   },
+   "when": "チケットを作る口（createTicket）で、作るときに選べない状態（仕組みの段：確認中・承認待ち・実行中／完了／保留）の段の id（stage_id）を送った（手で状態を移す口と同じ決まり：仕組みの段と完了は移せない・保留は理由と条件が要る。作る口は保留の理由と条件を受けない・D-128.198・K-1488）",
+   "false_when": "作るときに選べる段（未着手・作業中・会社が足した段）か、状態を送らない（マスタの先頭の段で作る）",
+   "message": "作るときは、この状態を選べません",
+   "action": "状態を選び直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "ログイン済みの書ける人",
+    "steps": [
+     "POST /api/v1/tickets に stage_id として完了の段の id を入れて送る"
+    ],
+    "needs": "会社の状態のマスタの完了の段の id"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.198"
+   ],
+   "support_code": "CONF-040"
+  }
+ ]
+}
