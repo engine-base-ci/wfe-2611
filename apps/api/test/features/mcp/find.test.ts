@@ -223,6 +223,10 @@ describe("K-1527 MCP の道具（M2）：道具の並びと形", () => {
       expect(Object.keys(t.inputSchema.properties).sort(), t.name).toEqual(w.props);
       expect([...(t.inputSchema.required ?? [])].sort(), t.name).toEqual(w.required);
       expect(t.description.length, t.name).toBeGreaterThan(0);
+      // 識別子の欄（_id で終わる欄）は checkInput に任せる印として description に「uuid」（PM の決め P13 の足し）
+      for (const [k, v] of Object.entries(t.inputSchema.properties).filter(([k]) => k.endsWith("_id"))) {
+        expect(String((v as { description?: unknown }).description ?? ""), `${t.name}.${k}`).toMatch(/uuid/i);
+      }
     }
     expect(all.find((t) => t.name === "search")!.description).toContain("見られる物だけ");
     expect(all.find((t) => t.name === "save_ticket_draft")!.description).toContain("チケットは作りません");
