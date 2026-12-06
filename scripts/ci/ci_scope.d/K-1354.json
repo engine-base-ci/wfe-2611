@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1354-measure-wait.test.ts": "字の検査が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、測る前に測る物が出たのを待つかを確かめる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1354"
+ }
+}
