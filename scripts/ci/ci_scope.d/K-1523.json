@@ -1,0 +1,10 @@
+{
+ "data_links": [
+  {"paths": ["apps/mcp-ui/cards/log/**", "apps/mcp-ui/build/**", "apps/mcp-ui/dist/log.html", "apps/web/app/(dev)/dev/mock/v105-claude-cards/**"],
+   "tests": ["apps/mcp-ui/tests/k1523-log-card.spec.ts", "apps/mcp-ui/test/k1523-log-view.test.ts"]}
+ ],
+ "reads_ok": {
+  "apps/mcp-ui/tests/k1523-log-card.spec.ts": "K-1519 の偽の器 openCard が束ねた apps/mcp-ui/dist/log.html を読み、matchCard が下絵 /dev/mock/v105-claude-cards/lg-* を開いて比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts を import で読む（K-1523）"
+ }
+}
