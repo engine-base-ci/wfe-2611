@@ -186,7 +186,7 @@ describe("K-1535 道具の一覧と形", () => {
     expect(hint("delete_conversation").destructiveHint).toBe(true);
   });
 
-  it("K1535-MCP-002 入力の形（inputSchema）：5 つとも object・知らない欄を受けない（additionalProperties false）。欄はちょうど決めた物（ticket_id は無い）・id は要る・型は表のとおり", async () => {
+  it("K1535-MCP-002 入力の形（inputSchema）：5 つとも object・知らない欄を受けない（additionalProperties false）。欄はちょうど決めた物（ticket_id は無い）・id は要る・型は表のとおり・id の description に「uuid」（P13 の足し）", async () => {
     const w = await h.world("k1535-002");
     const tools = await listed(w.me);
     const schema = (n: string) => tools.find((t) => t.name === n)!.inputSchema;
@@ -209,7 +209,7 @@ describe("K-1535 道具の一覧と形", () => {
       expect(schema(n).properties!["cursor"], n).toMatchObject({ type: "string" });
     }
     for (const n of ["get_conversation", "list_conversation_messages", "update_conversation", "delete_conversation"])
-      expect(schema(n).properties!["id"], n).toMatchObject({ type: "string" });
+      expect(schema(n).properties!["id"], n).toMatchObject({ type: "string", description: expect.stringMatching(/uuid/i) });
     expect(schema("update_conversation").properties!["starred"]).toMatchObject({ type: "boolean" });
     expect(schema("update_conversation").properties!["incognito"]).toMatchObject({ type: "boolean" });
     expect(schema("update_conversation").properties!["title"]).toMatchObject({ type: "string" });

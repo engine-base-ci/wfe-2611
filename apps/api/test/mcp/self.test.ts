@@ -313,6 +313,11 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
       const schema = t["inputSchema"] as Obj;
       expect(schema["type"], name).toBe("object");
       expect(schema["additionalProperties"], name).toBe(false);
+      // 識別子の欄は checkInput に任せる印として description に「uuid」（PM14 の決め P13 の足し）
+      const props = (schema["properties"] ?? {}) as Record<string, Obj>;
+      for (const k of ["notification_id", "notice_id", "saved_view_id", "workspace_id", "actor_member_id"].filter((x) => x in props)) {
+        expect(String(props[k]!["description"] ?? ""), `${name}.${k}`).toMatch(/uuid/i);
+      }
       const ann = (t["annotations"] ?? {}) as Obj;
       expect(ann["readOnlyHint"], name).toBe(READ_ONLY.has(name));
       expect(ann["destructiveHint"], name).toBe(DESTRUCTIVE.has(name));
