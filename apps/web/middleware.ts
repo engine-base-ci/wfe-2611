@@ -16,7 +16,12 @@ export function middleware(req: NextRequest) {
     return NextResponse.rewrite(plan.target, { request: { headers } });
   }
   const nonce = newNonce();
-  const h = securityHeaders({ nonce, apiBase: WEB_ENV.apiBase, dev: !WEB_ENV.isProduction });
+  const h = securityHeaders({
+    nonce,
+    apiBase: WEB_ENV.apiBase,
+    dev: !WEB_ENV.isProduction,
+    bridgeChannel: WEB_ENV.bridgeChannel,
+  });
   const reqHeaders = new Headers(req.headers);
   reqHeaders.set("x-nonce", nonce);
   reqHeaders.set("Content-Security-Policy", h["Content-Security-Policy"]!);
