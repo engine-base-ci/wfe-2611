@@ -8,8 +8,9 @@
 //   製品の時点（ps）：PS0 登録直後（PC なし）／PS2 使っている（AI の実行・承認待ちが在る）
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { Band, DocTools, Prose, Shell, Toaster } from "@/components/k";
-import { DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
+import { Band, Prose, Shell, Toaster } from "@/components/k";
+import { kindTone } from "@/components/k/tone";
+import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { completedLine } from "@/features/F5/approve-complete/complete-model";
 import {
@@ -24,7 +25,6 @@ import {
 import {
   Composer,
   DeleteMessageConfirm,
-  Mention,
   TalkJump,
   TalkTabs,
   ThreadEmpty,
@@ -33,17 +33,13 @@ import {
   ThreadList,
   type ComposerProps,
   type Filter,
-  type Person,
   type PostView,
   type ThreadItem,
 } from "@/features/F6/thread/views";
-import {
-  CancelDecisionConfirm,
-  DecisionDialog,
-  DecisionLog,
-  ReviseDialog,
-  type DecisionView,
-} from "@/features/F6/decisions/views";
+import { CancelDecisionConfirm, DecisionDialog, DecisionLog, ReviseDialog } from "@/features/F6/decisions/views";
+import { DECISION_PEOPLE, DECISIONS } from "./decisions-data";
+import { NotionBody, NotionColumn } from "../f5/states/notion-frame";
+import { SATO, TAKA, THREAD_FULL, THREAD_PS0 } from "./thread-data";
 import type { Theme } from "@/lib/theme";
 
 export type ProductState = "PS0" | "PS2";
@@ -233,9 +229,6 @@ export const MOCKS: readonly MockEntry[] = [
 
 // ---- 見本の値 ----
 const ME = "高本";
-const TAKA: Person = { name: "高本 聖斗", initial: "高" };
-const SUZU: Person = { name: "鈴木 一郎", initial: "鈴", tone: "indigo" };
-const SATO: Person = { name: "佐藤 花子", initial: "佐", tone: "teal" };
 const TITLE = "セイコー様へ 11 月分の請求書を送る";
 const ST: Record<string, StageView> = {
   todo: { key: "todo", name: "未着手" },
@@ -246,151 +239,7 @@ const ST: Record<string, StageView> = {
 };
 const DEFAULT_NOTIFY = ["鈴木", "佐藤"] as const; // 担当者と承認する人（自分は除く）
 
-/** 決定の小窓の「決めた人」の見本（本番は口が返す今のメンバー） */
-const DECISION_PEOPLE = [
-  { value: "me", label: "高本 聖斗" },
-  { value: "suzuki", label: "鈴木 一郎" },
-  { value: "sato", label: "佐藤 花子" },
-];
-
-const DECISIONS: DecisionView[] = [
-  {
-    id: "d3",
-    text: "10/19 の追加対応は無償。11 月分の請求から外す",
-    by: "11/01 鈴木 一郎（先方と合意）",
-    reason: "先方の都合による作業のため",
-    source: "やり取り 11/01 10:20",
-    status: "live",
-  },
-  {
-    id: "d2",
-    text: "支払期日は月末締め翌月末",
-    by: "10/28 高本 聖斗",
-    reason: "山田様から了承",
-    source: "やり取り 10/28 14:02",
-    status: "live",
-    revises: true,
-    note: "10/20 の決定を改めた",
-  },
-  {
-    id: "d1",
-    text: "支払期日は月末締め翌々月 10 日",
-    by: "10/20 高本 聖斗",
-    status: "revised",
-    note: "新しい決定：支払期日は月末締め翌月末 ↑",
-  },
-  {
-    id: "d0",
-    text: "請求書は郵送もする",
-    by: "10/21 佐藤 花子",
-    status: "cancelled",
-    note: "取り消し 10/22 佐藤：先方がメールだけでよいと言ったため",
-  },
-];
-
-const P_TAKA: PostView = {
-  id: "m1",
-  who: TAKA,
-  time: "14:02",
-  body: (
-    <>
-      山田様から、支払期日は<b>月末締め翌月末</b>でよいと返事がありました。
-    </>
-  ),
-  notified: "鈴木",
-  stars: 1,
-  decided: true,
-  menu: "own",
-};
-const P_SUZU: PostView = {
-  id: "m2",
-  who: SUZU,
-  time: "10:20",
-  body: (
-    <>
-      10/19 の追加対応は無償にした件、反映が要るかもしれません。<Mention>@高本</Mention> さん確認お願いします
-    </>
-  ),
-  notified: "高本・佐藤",
-  menu: "none",
-};
-const P_SATO_NEW: PostView = {
-  id: "m3",
-  who: SATO,
-  time: "10:41",
-  body: "無償で合意済みなら外して OK です。今日中に出せると助かります",
-  changes: ["状態：作業中 → 保留"],
-  notified: "高本・鈴木",
-  isNew: true,
-  menu: "none",
-};
-const CREATED: ThreadItem = {
-  kind: "line",
-  who: TAKA,
-  text: (
-    <>
-      <b>高本</b> がチケットを作った
-    </>
-  ),
-  time: "17:44",
-};
-const THREAD_FULL: ThreadItem[] = [
-  { kind: "day", label: "10/28（火）" },
-  { kind: "post", post: P_TAKA },
-  { kind: "day", label: "10/30（木）" },
-  CREATED,
-  {
-    kind: "line",
-    who: TAKA,
-    text: (
-      <>
-        <b>高本</b> が状態を <b>未着手 → 作業中</b> に変えた
-      </>
-    ),
-    time: "17:50",
-  },
-  { kind: "day", label: "11/01（土）" },
-  {
-    kind: "run",
-    title: (
-      <>
-        <b>高本のAI</b> が請求書を作り、確認を流した
-      </>
-    ),
-    meta: "09:00 → 09:12 ・ 12 分",
-    result: "通った",
-  },
-  { kind: "post", post: P_SUZU },
-  { kind: "post", post: P_SATO_NEW },
-];
-const THREAD_PS0: ThreadItem[] = [{ kind: "day", label: "10/30（木）" }, CREATED];
-
 // ---- 詳細の並び（本番の DetailView と同じクラス） ----
-function MockMeta({ stage }: { stage: ReactNode }) {
-  return (
-    <div className="k-detail-meta">
-      <span data-part="kind" className="k-detail-kind" data-tone="primary">
-        タスク
-      </span>
-      <span data-part="number" className="k-detail-number">
-        EG-128
-      </span>
-      <span data-part="created" className="k-detail-created">
-        作成 10/30 17:44
-      </span>
-      <span className="k-detail-meta-side">
-        <span data-part="start">
-          開始日 <b>10/30</b>
-        </span>
-        <span data-part="due">
-          期限 <b>11/05</b>
-        </span>
-        {stage}
-      </span>
-    </div>
-  );
-}
-
 function Fields({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="k-detail-fields">
@@ -481,39 +330,44 @@ function Page({ theme, ps, stage, band, tab = "talk", count, panel, decisions, d
         bridgeConnected={ps !== "PS0"}
         theme={theme}
       >
-        <div className="k-detail">
-          <section className="k-root k-page" aria-labelledby="ticket-title">
-            <article className="k-detail-card">
-              <MockMeta stage={stage} />
-              <DetailTitle title={TITLE} me={ME} />
-              {jump ? <TalkJump count={jump} /> : null}
-              <div className="k-detail-bands">{band}</div>
-              <DocTools label="本文の道具" note="「/」で部品を入れる ・ 本文の版 3">
-                <InertButton size="sm" className="k-detail-versions">
-                  版と差分
-                </InertButton>
-              </DocTools>
-              <div className="k-detail-doc">
-                <section className="k-section" aria-label="目的">
-                  <h2 id="sec-goal">目的</h2>
-                  <Prose>セイコー様に 11 月分の請求書を、期日までに PDF で送る。</Prose>
-                </section>
-                <section className="k-section" aria-label="完了の条件">
-                  <h2 id="sec-done">完了の条件</h2>
-                  <Prose>請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。</Prose>
-                </section>
-              </div>
-              {/* 決定ログは本文の下の結果の場所（K-571 の後の詳細・D-150.41：出来たときだけ）。本番の ResultBlocks と同じく本文の外・カードの中 */}
-              {decisions ?? <DecisionLog items={DECISIONS.slice(0, 2)} canWrite />}
-            </article>
-            <section className="k-detail-links" aria-label="子チケット・つながり">
-              <div className="k-detail-links-head">
-                <h2>子チケット・つながり</h2>
-                <InertButton size="sm">子を足す</InertButton>
-                <InertButton size="sm">つながりを足す</InertButton>
-              </div>
-            </section>
-          </section>
+        {/* K-1454 の詳細の列（Notion の頁の作法・../f5/states/notion-frame.tsx）：題名の下の属性の並びに状態（段のメニュー）、その下に帯・本文・決定ログ */}
+        <div className="k-detail k-nsplit">
+          <NotionColumn
+            title={TITLE}
+            stage={stage}
+            kind={
+              <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
+                タスク
+              </span>
+            }
+            assignee="高本 聖斗"
+            start="10/30（金）"
+            due="11/05（木）"
+            afterTitle={jump ? <TalkJump count={jump} /> : null}
+            below={
+              <section className="k-detail-links" aria-label="子チケット・つながり">
+                <div className="k-detail-links-head">
+                  <h2>子チケット・つながり</h2>
+                  <InertButton size="sm">子を足す</InertButton>
+                  <InertButton size="sm">つながりを足す</InertButton>
+                </div>
+              </section>
+            }
+          >
+            <div className="k-detail-bands">{band}</div>
+            <NotionBody>
+              <section className="k-section" aria-label="目的">
+                <h2 id="sec-goal">目的</h2>
+                <Prose>セイコー様に 11 月分の請求書を、期日までに PDF で送る。</Prose>
+              </section>
+              <section className="k-section" aria-label="完了の条件">
+                <h2 id="sec-done">完了の条件</h2>
+                <Prose>請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。</Prose>
+              </section>
+            </NotionBody>
+            {/* 決定ログは本文の下の結果の場所（K-571 の後の詳細・D-150.41：出来たときだけ）。本番の ResultBlocks と同じく本文の外・チケット 1 枚の中 */}
+            {decisions ?? <DecisionLog items={DECISIONS.slice(0, 2)} canWrite />}
+          </NotionColumn>
           <aside aria-label="チケットのパネル" className="k-detail-panel" id="ticket-talk">
             <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
               <PanelRight size={16} aria-hidden="true" />

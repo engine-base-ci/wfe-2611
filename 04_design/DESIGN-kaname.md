@@ -48,6 +48,8 @@ colors:
   primary-soft: "#EEF3FD"  # 紺の淡い地（選んだ札・案内）
   primary-line: "#C7D7F5"  # 紺の淡い線
   overlay-shadow: "#131B274D"  # 迫り出す面（小窓）の影：on-surface の 30%（StModal の 0 24px 60px）。暗いテーマは影を使わない（透明）
+  peek-scrim: "#131B2766"       # チケットの窓 ②（中央）の被せ：on-surface の 40%（小窓の被せ .k-backdrop と同じ濃さ・K-1410）
+  peek-scrim-side: "#131B271F"  # チケットの窓 ①（右）の被せ：on-surface の 12%（背の一覧が読める薄さ・K-1410）
 syntax:
   # コードの色分け（D-104.4）。新しい色は作らず、既存の値を字の色としてだけ使う（面に使わない）
   keyword: "#22345C"
@@ -87,6 +89,25 @@ data:
   # 人の顔の色・層の札に使う 2 色（D-128.75）
   lavender: "#6B5B99"
   teal-light: "#537E7B"  # 白い字で 4.5:1（もとの #5E8F8B は 3.63:1 で AA に届かなかった・K-24 の確かめで見つけた）
+tones:
+  # 段 8（F7）の見え方が共有する色の組（本文 Colors の F7 の節の表と同じ）。新しい色は足さず、既存の色を 3 つずつ組にする。
+  # gen_tokens.py --web が k-tokens.css に [data-f7-tone="<段>"] { --k-f7-tone・--k-f7-tone-soft・--k-f7-tone-ink } として出す（v1.0.4・K-1434）
+  # tone＝濃い色・soft＝淡い面・ink＝淡い面の上の字。色は参照なので、暗いテーマでは暗い側の値に替わる
+  neutral: { tone: "{colors.neutral-strong}", soft: "{colors.surface-variant}", ink: "{colors.on-surface-variant}" }
+  indigo: { tone: "{data.indigo}", soft: "{colors.primary-container}", ink: "{colors.on-primary-container}" }
+  tertiary: { tone: "{colors.tertiary}", soft: "{colors.tertiary-container}", ink: "{colors.on-tertiary-container}" }
+  warning: { tone: "{state.warning}", soft: "{state.warning-container}", ink: "{state.on-warning-container}" }
+  progress: { tone: "{state.progress}", soft: "{state.progress-container}", ink: "{state.on-progress-container}" }
+  amber: { tone: "{data.amber}", soft: "{state.warning-container}", ink: "{state.on-warning-container}" }
+  success: { tone: "{state.success}", soft: "{state.success-container}", ink: "{state.on-success-container}" }
+  danger: { tone: "{state.danger}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
+  hold: { tone: "{colors.on-surface-variant}", soft: "{colors.surface-variant}", ink: "{colors.on-surface-variant}" }
+  teal: { tone: "{data.teal}", soft: "{colors.secondary-container}", ink: "{colors.on-secondary-container}" }
+  teal-light: { tone: "{data.teal-light}", soft: "{colors.secondary-container}", ink: "{colors.on-secondary-container}" }
+  lavender: { tone: "{data.lavender}", soft: "{colors.ai-container}", ink: "{colors.on-tertiary-container}" }
+  plum: { tone: "{data.plum}", soft: "{colors.ai-container}", ink: "{colors.on-tertiary-container}" }
+  coral: { tone: "{data.coral}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
+  sage: { tone: "{data.sage}", soft: "{state.success-container}", ink: "{state.on-success-container}" }
 typography:
   # 書体は Noto Sans JP 1 つ（D-128.3）。密度は 1 行 36px・本文 13px（D-128.13）
   h1:
@@ -306,6 +327,16 @@ components:
     maxWidth: "calc(100vw - 2 * {spacing.lg})"   # 開いた箱の幅の上限：画面の幅から両側の余白 lg を引いた長さ（引き金の端にそろえて返しても画面に収まる）（K-844：外枠のメニューの中身は字の幅で広がり、長い名前でも画面を越えない）
   popup-layer-field:    # 選ぶ欄の開いた一覧の置き場の重なりの順（K-381・K-372 の値を正本へ）。小窓（81）の中の選ぶ欄が小窓の裏に隠れないよう、小窓より上
     zIndex: "82"
+  popup-layer-peek:     # チケットの窓（① ②）が在る間のメニュー・選ぶ欄の置き場の重なりの順（K-1410）。窓 81・選ぶ欄 82 より上（ticket-peek.css の body:has(.k-peek) .k-popup-layer）
+    zIndex: "83"
+  # チケットを押して開く窓（K-1410：① 右・② 中央）
+  peek-side:            # ① 右端に上から下までの窓の幅（2xl×7）。狭い画面は全幅
+    width: "672px"
+  peek-center:          # ② 中央の大きな窓の幅の上限（2xl×10）と角丸
+    maxWidth: "960px"
+    rounded: "{rounded.lg}"
+  peek-head:            # 窓の頭の下の線（.k-peek-head の border-bottom で当てる）
+    border: "1px solid {colors.line}"
   # 小窓（StModal：頭は題と右上の ×・下に線、足は上に線とボタン）
   dialog:
     backgroundColor: "{colors.card}"
@@ -348,6 +379,24 @@ components:
     gap: "12px"
   dialog-select:        # 小窓の中の選ぶ欄の高さ（StReturnModal「どこを直すか」35）
     height: "35px"
+  # 共通の選ぶ欄 KSelect（K-1435・components/k/kselect.tsx・kselect.css・下絵 answer=0101138836de・D-128.191）
+  kselect:              # 作る面の形の引き金の高さの下限（小窓の中の選ぶ欄 dialog-select と同じ 35）。札の入った形は 上下の余白 4＋札 26＋縁 2 で 36 に伸びる（下絵の写し create-1440）
+    height: "35px"
+  kselect-bar:          # 帯の形・表の行の形の引き金の高さの下限（lg＋sm）。札の入った形は 36（下絵の写し list-filter-1440）
+    height: "32px"
+  kselect-popup:        # 開いた一覧の箱
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.xs}"
+  kselect-popup-size:   # 一覧の箱の幅の下限（min-width・xl×5）と高さの上限（max-height・xl×7）
+    width: "240px"
+    height: "336px"
+  kselect-item:         # 一覧の行（札 26 の上下に 8）
+    height: "42px"
+    padding: "0 {spacing.sm}"
+    rounded: "{rounded.md}"
+  kselect-foot:         # 一覧の下の足の線
+    borderTop: "1px solid {colors.line-soft}"
   search-focus:         # 探す欄の型（components/k/search-field・段 9）：焦点が中に入ったら枠全体（虫眼鏡ごと）に紺の輪 2px（入力だけに輪を付けない・代表の直し 2026-11-20）
     border: "2px solid {colors.primary}"
   dialog-textarea:      # 小窓の中の複数行の欄の高さ（StReturnModal「理由」64）
@@ -377,10 +426,16 @@ components:
     height: "28px"
     gap: "10px"
   brand-loading:
-    # 読み込み中の積み石（下から順に石が持ち上がって戻る・1.4 秒で 1 巡・繰り返し）。大きさ 24 の 1 段・箱は正方。出す時：画面の中身を読んでいる間の待ち（Loading・3 秒の遅れはそのまま）と入口の箱の中の待ち。ボタンの中と会話の作業している行には出さない（回る輪のまま・answer=a6ae3e3088ec）。動きを減らす設定では積んだ形で止める（K-1337）
+    # 読み込み中の積み石（下から順に石が持ち上がって戻る・1.4 秒で 1 巡・繰り返し）。大きさ 24 の 1 段・箱は正方。出す時：外枠の無い箱（入口の箱・ゲストのポータル・探す箱・鈴の箱）の中の待ち（BrandLoading・3 秒の遅れはそのまま）。外枠の中の頁は待たずに棒（skel-bar・K-1401・D-144.9）。ボタンの中と会話の作業している行には出さない（回る輪のまま・answer=a6ae3e3088ec）。動きを減らす設定では積んだ形で止める（K-1337）
     width: "24px"
     height: "24px"
     translateY: "-6.76%"   # 石の持ち上がる量：印（viewBox）の高さ 74 の 6.76% ＝ 絵の座標で 5（下絵・loading.svg と同じ・transform-box: view-box で当てる）
+  skel-bar-wide:
+    # 読み込み中の棒の長さ：広い（親の行に対する割合）。棒の部品 .k-skel-bar[data-w="wide"]（components/k/skeleton.css・K-1401）
+    width: "70%"
+  skel-bar-half:
+    # 同：半分（.k-skel-bar[data-w="half"]）
+    width: "45%"
   brand-welcome:
     # ようこそ（画面いっぱいの重ねの真ん中に高さ 230 の絵：下の石が転がる → 中・上の石が落ちて乗る → 名前が出る → 止まる、の 1 巡を繰り返す・1 巡の長さ --k-brand-welcome-cycle・answer=da5fda1df835）。出す時：ブラウザで Kaname を新しく開いて社内の画面に入ったとき（画面の準備ができたら最低 1 周の後に自分で閉じる・［飛ばす］ですぐ閉じる）と、はじめの設定の最初の画面（［始める］か［飛ばす］で進む）（answer=c5f1db4803bf・c8587d69883d）。Esc でも閉じる。動きを減らす設定では出来上がった形で止める（K-1338）
     height: "230px"        # 絵（.k-brand-welcome-art）の高さ
@@ -393,6 +448,9 @@ components:
   input-disabled:
     opacity: 0.55
   tab-disabled:
+    opacity: 0.55
+  # 探す欄で新しい答えを待つ間の前の並び（K-1398・D-128.216：前の並びを薄く出したまま・本文を消さない）。印は [data-stale]
+  live-stale:
     opacity: 0.55
   # 空のとき（OnHome・OnClients・OnKnowledge・OnRoom：白地の点線の箱・中央寄せ）
   state-empty:
@@ -1420,29 +1478,20 @@ components:
     padding: "0 10px"
     typography: "{typography.body-sm}"
     height: "26px"
-  list-search-fields:   # 種別〜言葉の格子（間 10）
-    gap: "10px"
-  list-search-field:    # 格子の 1 つ（名前と欄の間 3・12px・灰）
-    textColor: "{colors.on-surface-variant}"
-    typography: "{typography.body-sm}"
-    gap: "3px"
-  list-search-input:    # 格子の欄（白・線・角丸 md・高さ 30・左右 8・12px）
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.on-surface}"
-    border: "1px solid {colors.line-strong}"
-    rounded: "{rounded.md}"
-    padding: "0 {spacing.sm}"
-    typography: "{typography.body-sm}"
-    height: "30px"
-  list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
-    width: "32px"
-  list-detail-side:     # 一覧の右に開く詳細（白・線・角丸 field・幅 400・余白 16・D-128.14・D-128.165）
-    backgroundColor: "{colors.card}"
+  filter-fields:        # 検索条件の帯の選ぶ欄の格子（縦 8・横 16・K-1446）
+    gap: "8px 16px"
+  filter-fields-column: # 帯の格子の 1 列の最小（240）
+    width: "240px"
+  filter-mine:          # 担当者の右の「自分だけ」（高さ 32・左右 8・線・角丸 field）
+    height: "32px"
+    padding: "0 8px"
     border: "1px solid {colors.line}"
     rounded: "{rounded.field}"
-    padding: "{spacing.md}"
-    width: "400px"
-  list-detail-side-title: # 右に開く詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
+  filter-label-narrow:  # 767 以下の帯の項目名の列（96）
+    width: "96px"
+  list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
+    width: "32px"
+  list-detail-side-title: # 窓（K-1411）の中の詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
     typography: "{typography.h2}"
     fontWeight: 700
   # 段 5 の下絵 v2（features/F4/doc の doc.css・extra.css・thread.css・K-431）の線・輪郭・目に見えない名前・入力の印の値。CSS は var(--k-c-f4d-…) だけを読む
@@ -1480,6 +1529,21 @@ components:
     textColor: "{state.progress}"
   f4d-sample-mark:      # 下絵の本文の見本の背景の色（同上。正本の注意の淡い面から選ぶ）
     backgroundColor: "{state.warning-container}"
+  f4d-mark-band:        # 本文の蛍光ペンの塗りの上下の空き（字の高さの中だけ塗る・上 12%・下は calc(100% − 上)・K-1450）
+    top: "12%"
+  # v1.0.4 の Notion の頁の作法の部品（features/F4/doc/notion の notion.css・K-1450）の値。CSS は var(--k-c-notion-…) だけを読む
+  notion-caret:         # 「/」を打った行の入力の印（幅 1・高さは字と同じ 1em・左 1）。f4d-caret（幅 2）と別
+    width: "1px"
+    height: "1em"
+    margin: "0 0 0 1px"
+  notion-sel:           # 選んだ字の輪（1px・primary-line。暗い見た目は暗い側の primary-line）
+    shadow: "0 0 0 1px {colors.primary-line}"
+  notion-bubble-sep:    # 字を選んで浮く帯の組の区切りの幅（1px）
+    width: "1px"
+  notion-ink:           # 浮く帯の「文字の色」の A の下線の太さ（2px）
+    width: "2px"
+  notion-float:         # 「/」の小窓と浮く帯の重なりの順（作る面・一覧の浮く物と同じ段 20）
+    zIndex: "20"
   # 段 10 の下絵 v2（features/F9/settings の settings.css・K-672）の値。CSS は var(--k-c-f9s-…) だけを読む
   f9s-pill:             # 種別・状態の札の行の高さ（本文の 1.6 より 0.2 広い 1.8）
     lineHeight: 1.8
@@ -1487,6 +1551,9 @@ components:
     border: "2px solid {colors.primary}"
   f9s-swatch-ring-gap:  # 選んだ色の見本の輪郭の離し（outline-offset 2px）
     width: "2px"
+  hover-face:           # ホバーの面を行の線・容器の端から離す間（xs の半分 2px）と 1 行の面の角丸（K-1413・R10）。表の行の td と容器の端まで届く 1 行のホバーが、内側の影（box-shadow）と border-radius で読む
+    gap: "2px"
+    rounded: "{rounded.md}"
   notice-panel:         # ベルから重なって開くお知らせの箱の幅（段 8・f7-bell-*・420）
     width: "420px"
   search-panel:         # 探す箱の幅と上端（段 8・f7-search-*・幅 580・帯の下に重ねる上端 144）
@@ -1529,6 +1596,66 @@ components:
   notice-sheet-back:    # スマホのお知らせの頁の「戻る」（段 8・外枠の帯のボタンと同じ 36 の四角）
     width: "36px"
     height: "36px"
+  chip:                 # 色の札（v1.0.4・K-1434・components/k/chip.css）：状態・種別・役割の淡い面＋濃い字。余白は xs・sm＋xs/2・xs・sm、間は xs×1.5
+    rounded: "{rounded.full}"
+    padding: "4px 10px 4px 8px"
+    gap: "6px"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+  chip-dot:             # 色の札の左の丸（v1.0.4・K-1434・6）
+    width: "6px"
+    height: "6px"
+    rounded: "{rounded.full}"
+  avatar:               # 人の丸（v1.0.4・K-1434・md＋xs＝20）。塗りは人の色の段（tones.css）で、ここに持たない
+    width: "20px"
+    height: "20px"
+    rounded: "{rounded.full}"
+    typography: "{typography.label-xs}"
+    lineHeight: "1"
+    textColor: "{colors.on-primary}"
+  avatar-sm:            # 小さい人の丸（v1.0.4・K-1434・md＋xs/2＝18）：選ぶ欄の行・人の札の中
+    width: "18px"
+    height: "18px"
+  person-tag:           # 人の札（v1.0.4・K-1434）：人の色の淡い面・小さい丸・名前・×
+    padding: "4px"
+    gap: "6px"
+    rounded: "{rounded.full}"
+    typography: "{typography.body-sm}"
+    lineHeight: "1"
+  person-tag-x:         # 人の札の ×（v1.0.4・K-1434）：押す的 24×24（全体の button の最小 24・WCAG 2.5.8）
+    width: "24px"
+    height: "24px"
+    rounded: "{rounded.full}"
+  person-tag-x-hover:   # 人の札の × のホバーで敷く人の色の濃さ（v1.0.4・K-1434・下絵の 16%）
+    opacity: 0.16
+  datefield-day:        # 日付の欄（components/k/date-field・K-1436）：日の升 44 角（押す的を大きく。.k-datefield-grid の列と行で当てる）
+    width: "44px"
+    height: "44px"
+  datefield-dot:        # 日付の欄：升の中の丸 36 角（K-1436）
+    width: "36px"
+    height: "36px"
+  datefield-quick:      # 日付の欄：早見の列の幅（768 以上・K-1436）
+    width: "136px"
+  datefield-q:          # 日付の欄：767 以下の早見のボタンの幅の元（flex-basis・K-1436）
+    width: "96px"
+  datefield-nav:        # 日付の欄：前の月・次の月のボタン 32 角（K-1436）
+    width: "32px"
+    height: "32px"
+  datefield-pop:        # 日付の欄：小窓の縁（K-1436）
+    border: "1px solid {colors.line}"
+  datefield-rule:       # 日付の欄：早見と格子の区切り・足の上の線（K-1436）
+    border: "1px solid {colors.line-soft}"
+  datefield-other:      # 日付の欄：範囲のもう片方（開始日の輪・K-1436）
+    shadow: "inset 0 0 0 2px {colors.primary}"
+  datefield-today:      # 日付の欄：今日の点（丸 36 の下から 2・K-1436）
+    width: "4px"
+    height: "4px"
+    top: "30px"
+  datefield-focus:      # 日付の欄：引き金のキーボードの焦点（下の線・D-128.193 の押す物の形・K-1436）
+    shadow: "inset 0 -2px 0 {colors.primary}"
+  datefield-ring:       # 日付の欄：日の丸の外のキーボードの焦点の輪（outline と outline-offset・K-1436）
+    border: "2px solid {colors.primary}"
+    margin: "1px"
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:
@@ -1570,6 +1697,8 @@ dark:
     primary-soft: "#1B2638"
     primary-line: "#34476B"
     overlay-shadow: "#00000000"  # 暗いテーマは影が見えないので出さない。迫り出す面は輪（dialog-ring＝line）と地の段で表す
+    peek-scrim: "#0F141CB3"       # 窓 ② の被せ：page の 70%（K-1410）
+    peek-scrim-side: "#0F141C73"  # 窓 ① の被せ：page の 45%（K-1410）
   syntax:
     keyword: "#9DB5E8"
     string: "#6CC4BC"
@@ -1682,7 +1811,7 @@ Material Design 3 の役割ベース命名を採用する。加えて Kaname 固
 
 ### 見え方の色の段（F7）
 
-段 8 の見え方（概要・カレンダー・ガント）と期限の印が共有する色の段。新しい色は足さず、既存の色トークンを 3 つずつ組にする。部品は `data-f7-tone="<段>"` を付け、`apps/web/features/F7/overview/tones.css`（この表のとおりの CSS）が `--k-f7-tone`（濃い色）・`--k-f7-tone-soft`（淡い面）・`--k-f7-tone-ink`（淡い面の上の字）を与える。
+段 8 の見え方（概要・カレンダー・ガント）と期限の印が共有する色の段。新しい色は足さず、既存の色トークンを 3 つずつ組にする。部品は `data-f7-tone="<段>"` を付け、`--k-f7-tone`（濃い色）・`--k-f7-tone-soft`（淡い面）・`--k-f7-tone-ink`（淡い面の上の字）を読む。値の正本は上の `tones:`（この表と同じ組）で、`gen_tokens.py --web` がトークン `apps/web/styles/k-tokens.css` に `[data-f7-tone="<段>"]` の規則として出す（v1.0.4・K-1434：components/k の部品も正本のトークンだけを読む）。`apps/web/features/F7/overview/tones.css` は段 8 の部品が読む同じ規則の写しで、`gen_tokens.py --web`（--check を含む）が正本と同じ宣言かを毎回確かめる。
 
 | 段 | 濃い色 | 淡い面 | 淡い面の上の字 |
 |---|---|---|---|
@@ -1889,8 +2018,27 @@ Tertiary の細い左罫、または `tertiary-container` の淡い背景 ＋ Lu
 ### 空のとき
 白地の点線の枠（`1px dashed line-strong`・角丸 `lg`・余白 36px 28px・間 12px）の箱を本文の幅いっぱいに置き、中を**中央寄せ**で 印・何がないか・足すと何がうれしいか・最初のボタン（`state-empty`）。2 つめのパネルは出さない（D-128.66）。
 
-### 読み込み中
-枠と見出し（帯）を先に描き、中身の所は空けておく。**3 秒たっても終わらないときだけ**「読み込んでいます…」の文を出す（すぐ読めるときにちらつかせない・キャンバスの OnLoading・D-144.8）。
+### 読み込み中（見た目と動き）
+外枠（左のメニュー・上の帯）と頁の見出しは出したまま、**データの入る所だけ**を薄い棒（`.k-skel-bar`・地 `surface-variant`・角丸 `sm`）にする。棒は**待たずに**最初の描きから出す（まっさらな画面にしない・R9・R13・D-144.9）。部品は 1 つ（`components/k/skeleton.tsx` の `LoadingBody`・共通の `Loading` がこれを出す）で、頁ごとに写さない。棒の長さは `skel-bar-wide`（70%）・`skel-bar-half`（45%）・幅いっぱい・トークンの長さ。
+- 明滅は透けだけ 1.6 秒で繰り返す（位置と大きさは動かさない）。動きを減らす設定では止める（棒は見えたまま）
+- 読み上げは「読み込んでいます…」（頁が渡す字）を 1 回だけ。棒は読ませない
+- 外枠の無い箱（入口の箱・ゲストのポータル・探す箱・鈴の箱）は積み石（`brand-loading`・`BrandLoading`）のまま、3 秒たっても終わらないときだけ出す（D-144.8）
+
+### 探す欄（見た目と動き）
+探す欄はどれも部品 `useLiveQuery`（`components/k/use-live-query.ts`）1 つで動かす（K-1398・D-128.215・D-128.216）。Enter を押さずに打ちながら絞る。
+
+| いつ | どうする |
+|---|---|
+| 打つ | 欄の字はすぐ替わる。外（口・URL）へは、打つのをやめて wait ミリ秒（既定 300・画面の中だけで絞る欄は 0）で 1 回だけ渡す |
+| 日本語の変換中 | 渡さない。確定（compositionend）で、字が替わっていなくても待ちを始め直し、wait ミリ秒で確定した字を渡す |
+| 字の形 | 前後の空白を落として渡す。欄は 100 字まで（101 字目からは入らない） |
+| 空にした | 待たずにすぐ渡す（全部へ戻す） |
+| Enter | 待ちを飛ばしてすぐ渡す（変換中の Enter＝`isComposing` は何もしない）。同じ字なら渡し直さない |
+| 渡す | いつも最新の onQuery で渡す（待ちの間に札・並びで外の絞りが替わっても、その絞りに字を足して渡す） |
+| 外の値が替わった | 最後に渡した字と違えば欄の字を外の値にする（焦点は動かさない） |
+| 待つ間 | 画面は前の並びを出したまま `data-stale=""`＋`aria-busy="true"`（本文を消さない・読み込み中の棒に替えない）。待ち終わったら属性ごと消す |
+
+薄さは `live-stale`（`[data-stale]` の透け）。
 
 ### AI の印（D-128.16）
 ロボットの線の絵 ＋「高本のAI」のように名前つき。AI に任せていることは担当者の横に札で出す（実行者の欄は持たない・D-128.26）。

@@ -114,8 +114,11 @@
 .k-f7-notice-row[data-unread] {
   background: var(--k-st-warning-soft);
 }
+/* ホバーの面は容器の端から正本の hover-face の間だけ離し、角を丸める（R10・K-1413）。外側は容器の地（card）の内側の影 */
 .k-f7-notice-row:hover {
   background: var(--k-select);
+  border-radius: var(--k-c-hover-face-radius);
+  box-shadow: inset 0 0 0 var(--k-c-hover-face-gap) var(--k-card);
 }
 .k-f7-notice-av {
   display: grid;
@@ -300,6 +303,12 @@
 }
 .k-f7-notice-sheet .k-f7-notice-row[data-unread] {
   background: var(--k-card);
+}
+/* シートの行の地（上の 2 つ）がホバーの地を上書きするので、シートでもホバーの面を出す。外側はシートの箱の地（card） */
+.k-f7-notice-sheet .k-f7-notice-row:hover {
+  background: var(--k-select);
+  border-radius: var(--k-c-hover-face-radius);
+  box-shadow: inset 0 0 0 var(--k-c-hover-face-gap) var(--k-card);
 }
 .k-f7-notice-sheet .k-f7-notice-text {
   font-size: var(--k-text-body);

@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { expect, type Browser, type BrowserContext, type Locator, type Page, type Response } from "@playwright/test";
 import { API, PW, addTestEntry, admin, api, loginAs, sha256, testIp, uniqEmail } from "./api";
 import type { Newcomer } from "./newcomer";
+import { kPickNth } from "./kselect";
 
 const SEC = 'section[aria-labelledby="members-title"]';
 const DLG = ".k-dialog";
@@ -40,7 +41,7 @@ export async function createGroupOnScreen(page: Page, name: string): Promise<str
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).first().click();
   const d = page.locator(DLG);
   await d.getByLabel("名前 必須", { exact: true }).fill(name);
-  await d.getByLabel("依頼が届く社内のグループ 必須", { exact: true }).selectOption({ index: 0 });
+  await kPickNth(page, d.getByLabel("依頼が届く社内のグループ 必須", { exact: true }), 0);
   const res = page.waitForResponse(
     (r) => r.request().method() === "POST" && /\/api\/v1\/guest-groups$/.test(new URL(r.url()).pathname),
   );

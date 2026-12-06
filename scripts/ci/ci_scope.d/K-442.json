@@ -4,7 +4,6 @@
    "paths": [
     "apps/web/features/F4/create-ticket/",
     "apps/web/features/F4/parent/create-slot.tsx",
-    "apps/web/features/F4/due/create-slot.tsx",
     "apps/web/features/F4/links/create-slot.tsx"
    ],
    "tests": [

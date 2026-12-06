@@ -146,6 +146,11 @@ def groups() -> dict[str, dict]:
     return {g["id"]: g for g in load(FIDELITY)["groups"]}
 
 
+def removed_groups() -> dict[str, dict]:
+    """組ごと外した記録（removed_groups・K-1300）。正の絵がキャンバスから下絵に替わった組（例：帯の 4 組は K-1485 が下絵 v104-notion-bands へ）"""
+    return {r["group"]: r for r in load(FIDELITY).get("removed_groups", [])}
+
+
 def owner_in(owner: str) -> str:
     """組を入れて（enrolled: true）よい持ち主か。持ち主が決める（K-255）：
     この木の履歴に件名が「<持ち主> 」で始まるコミットが在る（持ち主の実装がこの木に入っている）か、持ち主の md の stage が確認中か完了か、
@@ -307,7 +312,13 @@ class FidelityTest(unittest.TestCase):
     def test_K219_CV_005_groups(self) -> None:
         """K219-CV-005 突き合わせの設定の 13 組が表どおりで、fidelity_config.py --no-base が 0 で終わる"""
         got = groups()
+        gone = removed_groups()
         for name, (_ref, _page, _screen, gid, kind, app, owner, _texts) in NEW.items():
+            if gid in gone:
+                # 組ごと外した組：記録（チケット・決定・訳）が在り、設定に組が残っていない
+                self.assertRegex(gone[gid]["ticket"], r"^K-\d+$", gid)
+                self.assertNotIn(gid, got, gid)
+                continue
             g = got.get(gid)
             self.assertIsNotNone(g, f"組 {gid} が無い")
             self.assertEqual((g["kind"], g["canvas"], g["app"], g["owner"]), (kind, name, app, owner), gid)
@@ -325,7 +336,10 @@ class FidelityTest(unittest.TestCase):
     def test_K219_CV_006_owner_heads(self) -> None:
         """K219-CV-006 持ち主の頭の canvas に、それぞれが持つ組の id が全部在る"""
         want: dict[str, set[str]] = {}
+        gone = removed_groups()
         for (_ref, _page, _screen, gid, _kind, _app, owner, _texts) in NEW.values():
+            if gid in gone:
+                continue  # 組ごと外した組は持ち主の canvas から外れる（正は mock: の下絵の状態）
             want.setdefault(owner, set()).add(gid)
         for owner, ids in want.items():
             have = set(head_of(owner).get("canvas") or [])

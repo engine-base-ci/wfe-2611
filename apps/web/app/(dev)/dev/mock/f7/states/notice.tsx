@@ -21,7 +21,7 @@ const NOTICES: readonly NoticeItem[] = [
   {
     id: "n1",
     kind: "handover",
-    avatar: { initial: "佐", tone: "teal" },
+    avatar: { initial: "佐", tone: "indigo" },
     text: "佐藤さんが EG-119 を渡しました。返事の期限 11/03",
     label: "EG-119",
     when: "1 時間前",
@@ -41,7 +41,7 @@ const NOTICES: readonly NoticeItem[] = [
   {
     id: "n3",
     kind: "mention",
-    avatar: { initial: "鈴", tone: "indigo" },
+    avatar: { initial: "鈴", tone: "lavender" },
     text: "鈴木さんが EG-128 であなたを @ しました",
     label: "EG-128",
     when: "5 時間前",
@@ -51,7 +51,7 @@ const NOTICES: readonly NoticeItem[] = [
   {
     id: "n4",
     kind: "due",
-    avatar: { initial: "佐", tone: "teal" },
+    avatar: { initial: "佐", tone: "indigo" },
     text: "佐藤さんが EG-128 に書き込みました（期限を 11/02 に）",
     label: "EG-128",
     when: "10:41",
@@ -101,7 +101,7 @@ const PAST: readonly NoticeItem[] = [
   {
     id: "p2",
     kind: "mention",
-    avatar: { initial: "鈴", tone: "indigo" },
+    avatar: { initial: "鈴", tone: "lavender" },
     text: "鈴木さんが EG-098 であなたを @ しました",
     label: "EG-098",
     when: "10/21",

@@ -13,11 +13,13 @@ import {
   PageHeader,
   Row,
   Section,
+  SkelBar,
+  LoadingBody,
   TextField,
   TextLink,
   type BadgeTone,
 } from "@/components/k";
-import type { ChangeEvent, MouseEvent } from "react";
+import type { ChangeEvent, MouseEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import "./billing.css";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
@@ -95,6 +97,23 @@ const columnsOf = (onPdf?: (bill: BillView) => void): RespColumn<BillView>[] => 
   },
 ];
 
+/** 請求書の頭（見出し・補足・「設定に戻る」）。読み終わった後（Bills）と読み込み中（BillsLoading）で同じ物を使う（K-1406） */
+export function BillsHead({ sub, backHref }: { sub: ReactNode; backHref: string }) {
+  return (
+    <PageHeader id="bills-title" title="請求書" sub={sub} actions={<TextLink href={backHref}>設定に戻る</TextLink>} />
+  );
+}
+
+/** 請求の答えの前：頭は出したまま、補足は棒（親の幅が中身で決まるので決まった長さの short）・データの所は表の棒（K-1406） */
+export function BillsLoading({ backHref }: { backHref: string }) {
+  return (
+    <PageBody labelledBy="bills-title">
+      <BillsHead sub={<SkelBar w="short" />} backHref={backHref} />
+      <LoadingBody shape="table" />
+    </PageBody>
+  );
+}
+
 export function Bills({
   terms,
   bank,
@@ -110,12 +129,7 @@ export function Bills({
 }: BillsProps) {
   return (
     <PageBody labelledBy="bills-title">
-      <PageHeader
-        id="bills-title"
-        title="請求書"
-        sub={`${terms}`}
-        actions={<TextLink href={backHref}>設定に戻る</TextLink>}
-      />
+      <BillsHead sub={`${terms}`} backHref={backHref} />
       <div className="k-ub-top">
         {alert ? <Callout tone="danger">{alert}</Callout> : null}
         {overdue ? (
@@ -415,7 +429,8 @@ export function PlanBlocked({ plan, limit, members, onCancel, membersHref }: Pla
 }
 
 export interface PriceChangeProps {
-  line: string;
+  /** 1 行の字（読み込み中は棒・K-1406） */
+  line: ReactNode;
   change?: string;
   noticeDate?: string;
   /** 真なら頁の頭と区画を出さず、1 行の中身（.k-ub-setting）だけ（設定の画面の差し込み口に置く・K-962） */

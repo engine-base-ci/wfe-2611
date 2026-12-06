@@ -4,13 +4,13 @@
 //   読む口 getBilling は 1 回。403 は「見られない」（E-PAGE-002）、ほかの失敗は「読めなかった」（E-PAGE-007・「もう一度」で読み直す）。
 //   「PDF」は押すたびに downloadInvoicePdf（署名 URL は短い期限）→ 新しい窓。開けなければ表の上に知らせ
 import { useRef, useState } from "react";
-import { ErrorState, Loading, NoAccess, PAGE_ERROR, PageBody } from "@/components/k";
+import { ErrorState, NoAccess, PAGE_ERROR, PageBody } from "@/components/k";
 import { fetchFile } from "@/lib/api/call";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { billView, overdueText, termsText } from "./billing-shape";
 import { EditContactDialog } from "./contact-dialog";
 import { BillingReadError, useBilling } from "./use-billing";
-import { Bills, type BillView } from "./views";
+import { Bills, BillsLoading, type BillView } from "./views";
 
 /** 「設定に戻る」と上の帯の「設定」の行き先（段 11 の設定の画面・切る段の決め 2026-11-23） */
 const SETTINGS_HREF = "/settings/company";
@@ -62,7 +62,7 @@ export function BillingScreen() {
         </PageBody>
       );
     }
-    if (!q.data) return <Loading />;
+    if (!q.data) return <BillsLoading backHref={SETTINGS_HREF} />;
     const b = q.data;
     const overdue = overdueText(b);
     return (

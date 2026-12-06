@@ -14,6 +14,7 @@ import { loginAs, signupViaApi } from "../_lib/api";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { kList, kOptions, kPick } from "../_lib/kselect";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -201,6 +202,13 @@ async function openMembers(page: Page, token: string, width = 1440, path = "/mem
   await loginAs(page, token);
   await page.goto(path);
   await expect(page.locator(SEC).getByRole("heading", { level: 1 })).toBeVisible();
+  // K-1404（R13）の後は、口の答えの前から見出し・タブ（数なし）を出す。見出しが出ただけでは読み終わっていないので、並びの棒が消えるまで待つ
+  await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
+}
+/** 既定の口の答え（メンバー 3・ゲスト 4）を両方読み終えた（タブに両方の数が出た）まで待つ。ゲストの数はゲストの口の答えの後に出る */
+async function countsShown(page: Page): Promise<void> {
+  await expect(tabs(page).getByRole("link", { name: "メンバー 3", exact: true })).toBeVisible();
+  await expect(tabs(page).getByRole("link", { name: "ゲスト 4", exact: true })).toBeVisible();
 }
 const tabs = (page: Page) => page.getByRole("navigation", { name: "メンバーとゲスト", exact: true });
 async function openGuests(page: Page, token: string, width = 1440): Promise<void> {
@@ -268,7 +276,7 @@ const STATES: Record<string, (page: Page, mk: GMock) => Promise<void>> = {
     await expect(page.locator(SEC).getByRole("heading", { level: 1 })).toHaveText("ゲスト");
     await openInvite(page);
     await addMail(page, "sano@seiko.example");
-    await groupField(page).selectOption(SEIKO);
+    await kPick(page, groupField(page), SEIKO);
     await page
       .locator(DLG)
       .getByLabel("ひとこと（任意）", { exact: true })
@@ -281,7 +289,7 @@ const STATES: Record<string, (page: Page, mk: GMock) => Promise<void>> = {
     // メンバーのタブもグループは 2 つなので、ゲストのタブに替わり終わる（見出しが「ゲスト」）まで待つ
     await expect(page.locator(SEC).getByRole("heading", { level: 1 })).toHaveText("ゲスト");
     await openInvite(page);
-    await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
+    await kPick(page, groupField(page), "＋ 新しいゲストのグループを作る");
     await page.getByLabel("名前 必須", { exact: true }).fill(SORA);
   },
   "mb-add-created": async (page) => {
@@ -292,7 +300,7 @@ const STATES: Record<string, (page: Page, mk: GMock) => Promise<void>> = {
     await expect(page.locator(SEC).getByRole("heading", { level: 1 })).toHaveText("ゲスト");
     await openInvite(page);
     await addMail(page, "nakano@sora.example");
-    await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
+    await kPick(page, groupField(page), "＋ 新しいゲストのグループを作る");
     await page.getByLabel("名前 必須", { exact: true }).fill(SORA);
     await page.getByRole("button", { name: "作る", exact: true }).click();
     await expect(page.locator(DLG)).toContainText(`ゲストのグループ「${SORA}」を作りました`);
@@ -327,7 +335,7 @@ const STATES: Record<string, (page: Page, mk: GMock) => Promise<void>> = {
     await expect(page.locator(SEC).getByRole("heading", { level: 1 })).toHaveText("ゲスト");
     await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
     await page.getByLabel("名前 必須", { exact: true }).fill(SEIKO);
-    await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
+    await kPick(page, page.getByLabel(/^依頼が届く社内のグループ/), "営業");
     await page.getByRole("button", { name: "作る", exact: true }).click();
     await expect(page.locator(`${DLG} .k-err`)).toHaveText(DUP_TEXT);
   },
@@ -344,6 +352,7 @@ for (const [id, drive] of Object.entries(STATES)) {
         async (page) => {
           const mk = await mockGuests(page);
           await openMembers(page, owner.token, w);
+          await countsShown(page);
           await drive(page, mk);
           // グループの行のボタンを押すと頁が下へ送られる。y は頁の上からの位置で読むので、下絵と同じく頁の頭に戻してから比べる（K930 と同じ）
           await page.evaluate(() => window.scrollTo(0, 0));
@@ -362,6 +371,7 @@ test("K874-UI-002 開くと口を 1 回ずつ並べて読む（直列にしな�
 }) => {
   const mk = await mockGuests(page);
   await openMembers(page, owner.token);
+  await countsShown(page);
   expect(mk.reads).toEqual({ members: 1, guests: 1 });
   await expect(tabs(page).getByRole("link", { name: "メンバー 3", exact: true })).toHaveAttribute(
     "aria-current",
@@ -443,11 +453,11 @@ test("K874-UI-006 招くの小窓：役割の選び肢に「ゲスト」が増�
   await openMembers(page, owner.token);
   await openInvite(page);
   const role = page.locator(DLG).getByRole("combobox", { name: "役割", exact: true });
-  await expect(role.locator("option")).toHaveText(["メンバー", "マネージャー", "閲覧のみ", "管理者", "ゲスト"]);
+  expect(await kOptions(page, role)).toEqual(["メンバー", "マネージャー", "閲覧のみ", "管理者", "ゲスト"]);
   await expect(page.locator(DLG).getByRole("combobox", { name: "グループ", exact: true })).toBeVisible();
-  await role.selectOption("ゲスト");
+  await kPick(page, role, "ゲスト");
   await expect(page.locator(DLG).getByRole("combobox", { name: "グループ", exact: true })).toHaveCount(0);
-  const opts = await groupField(page).locator("option").allInnerTexts();
+  const opts = await kOptions(page, groupField(page));
   expect(opts.slice(-3)).toEqual([SEIKO, KYOGI, "＋ 新しいゲストのグループを作る"]);
   await page.locator(".k-inv-more-sum").click();
   await expect(page.locator(DLG).getByRole("button", { name: /招待のリンクを作る/ })).toHaveCount(0);
@@ -463,12 +473,12 @@ test("K874-UI-007 ゲストのタブの「＋ 招く」は役割「ゲスト」�
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
-  await expect(page.locator(DLG).getByRole("combobox", { name: "役割", exact: true })).toHaveValue("requester");
+  await expect(page.locator(DLG).getByRole("combobox", { name: "役割", exact: true })).toHaveText("ゲスト");
   await addMail(page, "sano@seiko.example");
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toContainText("ゲストのグループを選んでください");
   expect(mk.invites, "選ぶまで口を呼ばない").toHaveLength(0);
-  await groupField(page).selectOption(SEIKO);
+  await kPick(page, groupField(page), SEIKO);
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 営業 に届く（作るときに決めた物）");
 });
 
@@ -480,7 +490,7 @@ test("K874-UI-008 送る：口へ role_key=requester・guest_group_id・メー�
   await openInvite(page);
   await addMail(page, "sano@seiko.example");
   await addMail(page, "kato@seiko.example");
-  await groupField(page).selectOption(SEIKO);
+  await kPick(page, groupField(page), SEIKO);
   await page.locator(DLG).getByLabel("ひとこと（任意）", { exact: true }).fill("ご依頼をこちらから");
   await page.locator(DLG).getByRole("button", { name: "2 人を招く", exact: true }).click();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
@@ -505,7 +515,7 @@ test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回�
   await openGuests(page, owner.token);
   await openInvite(page);
   await addMail(page, "sano@seiko.example");
-  await groupField(page).selectOption(SEIKO);
+  await kPick(page, groupField(page), SEIKO);
   const release = mk.hold();
   await sendBtn(page).click();
   await expectDisabled(sendBtn(page));
@@ -523,13 +533,13 @@ test("K874-UI-010 選んだゲストのグループがもう無い（404・E-GST
   await openGuests(page, owner.token);
   await openInvite(page);
   await addMail(page, "sano@seiko.example");
-  await groupField(page).selectOption(SEIKO);
+  await kPick(page, groupField(page), SEIKO);
   mk.groups = [kyogi()];
   mk.on.invite = () => err(404, "E-GST-001");
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toContainText("このゲストのグループは見つかりません");
-  await expect(groupField(page)).toHaveValue("");
-  await expect(groupField(page).locator("option")).not.toContainText([SEIKO]);
+  await expect(groupField(page)).toHaveText("選ぶ");
+  expect(await kOptions(page, groupField(page))).not.toContain(SEIKO);
   await expect(page.locator(DLG)).toContainText("sano@seiko.example");
 });
 
@@ -540,11 +550,11 @@ test("K874-UI-011 招けなかった（503）：赤の知らせ・書いたメ�
   await openGuests(page, owner.token);
   await openInvite(page);
   await addMail(page, "sano@seiko.example");
-  await groupField(page).selectOption(SEIKO);
+  await kPick(page, groupField(page), SEIKO);
   mk.on.invite = () => err(503, "E-PAGE-003");
   await sendBtn(page).click();
   await expect(page.locator(`${DLG} [role='alert']`)).toBeVisible();
-  await expect(groupField(page)).toHaveValue(SEIKO);
+  await expect(groupField(page)).toHaveText(SEIKO);
   mk.on.invite = (b) => ({
     status: 201,
     body: {
@@ -571,15 +581,15 @@ test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る�
   await openGuests(page, owner.token);
   await openInvite(page);
   await addMail(page, "nakano@sora.example");
-  await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
+  await kPick(page, groupField(page), "＋ 新しいゲストのグループを作る");
   await expect(page.getByRole("heading", { name: "ゲストのグループを作る", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "招くに戻る", exact: true })).toBeVisible();
   await page.getByLabel("名前 必須", { exact: true }).fill(`\u3000${SORA} `);
-  await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
+  await kPick(page, page.getByLabel(/^依頼が届く社内のグループ/), "営業");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.locator(DLG)).toContainText(`ゲストのグループ「${SORA}」を作りました`);
   await expect.poll(() => mk.creates).toEqual([{ name: SORA, request_scope_id: G_SALES }]);
-  await expect(groupField(page)).toHaveValue(SORA);
+  await expect(groupField(page)).toHaveText(SORA);
   await expect(page.locator(DLG)).toContainText("nakano@sora.example");
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 営業 に届く（作るときに決めた物）");
   await sendBtn(page).click();
@@ -594,10 +604,10 @@ test("K874-UI-013 作る小窓の「招くに戻る」：作らずに招くの�
   await openGuests(page, owner.token);
   await openInvite(page);
   await addMail(page, "nakano@sora.example");
-  await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
+  await kPick(page, groupField(page), "＋ 新しいゲストのグループを作る");
   await page.getByRole("button", { name: "招くに戻る", exact: true }).click();
   await expect(page.locator(DLG).getByRole("heading", { name: "招く", exact: true })).toBeVisible();
-  await expect(groupField(page)).toHaveValue("");
+  await expect(groupField(page)).toHaveText("選ぶ");
   await expect(page.locator(DLG)).toContainText("nakano@sora.example");
   expect(mk.creates).toHaveLength(0);
 });
@@ -610,7 +620,7 @@ test("K874-UI-014 ゲストのタブの「＋ ゲストのグループを作る�
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
   await expect(page.getByRole("button", { name: "やめる", exact: true })).toBeVisible();
   await page.getByLabel("名前 必須", { exact: true }).fill(SORA);
-  await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("受託開発");
+  await kPick(page, page.getByLabel(/^依頼が届く社内のグループ/), "受託開発");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.locator(".k-toast").filter({ hasText: `ゲストのグループ「${SORA}」を作りました` })).toBeVisible();
   await expect.poll(() => mk.creates).toEqual([{ name: SORA, request_scope_id: G_DEV }]);
@@ -646,8 +656,8 @@ test("K874-UI-016 グループの行の「＋ このゲストのグループに�
     .filter({ hasText: KYOGI })
     .getByRole("button", { name: "＋ このゲストのグループに招く", exact: true })
     .click();
-  await expect(page.locator(DLG).getByRole("combobox", { name: "役割", exact: true })).toHaveValue("requester");
-  await expect(groupField(page)).toHaveValue(KYOGI);
+  await expect(page.locator(DLG).getByRole("combobox", { name: "役割", exact: true })).toHaveText("ゲスト");
+  await expect(groupField(page)).toHaveText(KYOGI);
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 受託開発 に届く（作るときに決めた物）");
   await addMail(page, "kato@kyogi.example");
   await sendBtn(page).click();
@@ -663,9 +673,9 @@ test("K874-UI-017 メンバーとして招く道は今までどおり：役割�
   await openInvite(page);
   await addMail(page, "kimura@engine-base.example");
   const role = page.locator(DLG).getByRole("combobox", { name: "役割", exact: true });
-  await role.selectOption("ゲスト");
-  await groupField(page).selectOption(SEIKO);
-  await role.selectOption("メンバー");
+  await kPick(page, role, "ゲスト");
+  await kPick(page, groupField(page), SEIKO);
+  await kPick(page, role, "メンバー");
   await expect(groupField(page)).toHaveCount(0);
   await sendBtn(page).click();
   await expect(
@@ -684,9 +694,13 @@ test("K874-UI-018 キーボード：小窓で Esc を押すと閉じて、焦点
   const open = page.locator(SEC).getByRole("button", { name: "＋ 招く", exact: true });
   await open.click();
   await expect(page.locator(DLG)).toBeVisible();
+  // 共通の選ぶ欄 KSelect（K-1445）：矢印で一覧が開き、Enter で選ぶ（選ぶ前は「選ぶ」）。一覧の Esc は一覧だけを閉じる
   await groupField(page).focus();
   await page.keyboard.press("ArrowDown");
-  await expect(groupField(page)).not.toHaveValue("");
+  await expect(kList(page)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(kList(page)).toBeHidden();
+  await expect(groupField(page)).not.toHaveText("選ぶ");
   await page.keyboard.press("Escape");
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(open).toBeFocused();
@@ -703,7 +717,7 @@ test("K874-UI-019 幅 320・375・768・1024・1440：ゲストのタブ・招�
       `ゲストのタブ 幅 ${w}`,
     ).toBeLessThanOrEqual(0);
     await openInvite(page);
-    await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
+    await kPick(page, groupField(page), "＋ 新しいゲストのグループを作る");
     const box = await page.locator(DLG).boundingBox();
     const vp = page.viewportSize()!;
     expect(box!.x, `作る小窓 幅 ${w}`).toBeGreaterThanOrEqual(0);
@@ -726,7 +740,7 @@ test("K874-UI-020 画面に「取引先」の字が無い（メンバーのタ�
     .click();
   await expect(page.locator("body")).not.toContainText("取引先");
   await openInvite(page);
-  await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
+  await kPick(page, groupField(page), "＋ 新しいゲストのグループを作る");
   await expect(page.locator("body")).not.toContainText("取引先");
 });
 
@@ -780,7 +794,7 @@ test("K874-UI-024 届け先が消えたゲストのグループ（request_scope 
   await expect(g.locator(".k-inv-group-head")).not.toContainText("に届く");
   await openInvite(page);
   await addMail(page, "tamura2@seiko.example");
-  await groupField(page).selectOption(SEIKO);
+  await kPick(page, groupField(page), SEIKO);
   await expect(page.locator(DLG)).not.toContainText("に届く");
   await sendBtn(page).click();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
@@ -794,7 +808,7 @@ test("K874-UI-025 作る口の断り：届け先の社内のグループが消�
   await openGuests(page, owner.token);
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
   await page.getByLabel("名前 必須", { exact: true }).fill(SORA);
-  await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
+  await kPick(page, page.getByLabel(/^依頼が届く社内のグループ/), "営業");
   const before = mk.reads.members;
   mk.on.create = () => err(404, "E-GST-003");
   await page.getByRole("button", { name: "作る", exact: true }).click();
@@ -802,7 +816,7 @@ test("K874-UI-025 作る口の断り：届け先の社内のグループが消�
   await expect(page.getByLabel("名前 必須", { exact: true })).toHaveValue(SORA);
   await expect.poll(() => mk.reads.members, "届け先の選び肢を読み直す").toBeGreaterThan(before);
   mk.on.create = () => err(403, "FORBIDDEN");
-  await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
+  await kPick(page, page.getByLabel(/^依頼が届く社内のグループ/), "営業");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.locator(`${DLG} .k-err`)).toContainText("権限");
   await expect(page.locator(DLG)).toBeVisible();

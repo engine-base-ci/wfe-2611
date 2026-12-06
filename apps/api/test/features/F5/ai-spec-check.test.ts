@@ -126,7 +126,8 @@ const basisLinesOf = (t: string) =>
   );
 const messagesOf = (t: string) =>
   k.q<{ author_member_id: string | null; body: string; kind: string }>(
-    "select author_member_id, body, kind from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
+    // K-1463：任せる・実行の終わりの段と旗の更新の行（引き金）は数えない。確認項目の行だけ
+    "select author_member_id, body, kind from ticket_messages where ticket_id = $1 and kind = 'change' and changes->0->>'field' = 'test_spec' order by created_at, id",
     [t],
   );
 const auditOf = (spec: string) =>
@@ -434,7 +435,18 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     expect(intro.endsWith(SENTENCE)).toBe(true);
     expect(prompt.split(SENTENCE)).toHaveLength(2);
     const ctx = (await k.q<{ v: { prompt: string } }>("select app.ticket_job_context($1) as v", [t]))[0]!.v;
-    expect(ctx.prompt).toBe(prompt);
+    // 任せた取引の終わりに引き金 tickets_change_stage が段と任せる印の更新の行を書く（K-1463・answer=dfc2e6da006c）。
+    //   行は保存した中身（任せる口の中で作る）の後に書かれ、後で呼ぶ関数の答えには記録の要約として足される。それ以外は同じ
+    const changes = await k.n("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'change'", [
+      t,
+    ]);
+    expect(changes).toBe(2);
+    expect(ctx.prompt.startsWith(prompt)).toBe(true);
+    const tail = ctx.prompt.slice(prompt.length).split("\n");
+    expect(tail.slice(0, 3)).toEqual(["", "", "## チケットの記録（新しいものだけ・古い順）"]);
+    expect(tail.slice(3)).toHaveLength(changes);
+    for (const line of tail.slice(3)) expect(line.startsWith("- [やり取り] ")).toBe(true);
+    expect(ctx.prompt.split(SENTENCE)).toHaveLength(2);
     expect(pc.sessionId).toBeTruthy();
   });
 

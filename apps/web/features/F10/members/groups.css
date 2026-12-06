@@ -29,9 +29,7 @@
   border-radius: var(--k-r-md);
   background: var(--k-card);
 }
-.k-f10m-pick:focus-within {
-  border-color: var(--k-primary);
-}
+/* 焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
 .k-f10m-pick-input {
   flex: 1 1 calc(var(--k-s-2xl) + var(--k-s-md));
   min-width: 0;

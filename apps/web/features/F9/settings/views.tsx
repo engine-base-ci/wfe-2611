@@ -3,15 +3,7 @@
 //   前の「チケットの形（区画を足す）」は無い（本文が自由な 1 枚になったので要らない）。
 //   見た目は props の値だけ（口は呼ばない）。項目の欄は live を渡すと値と動きを持つ（K-709・渡さない呼び方＝モックは見た目だけ）
 import { Check, GripVertical, Plus } from "lucide-react";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type DragEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Badge, Button, Checkbox, Loading, NoticeBox, Radio, Select, Tabs, TextField } from "@/components/k";
 import type { Block, Doc } from "@kaname/contracts";
 import { DocEditor } from "@/features/F4/doc/editor";
@@ -24,6 +16,8 @@ import {
   typeKey,
   type FieldOption,
 } from "./fields-shape";
+import { EditRowForm, MockEditRow } from "./row-parts";
+import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 import "./settings.css";
 
 const noop = (): void => undefined;
@@ -51,7 +45,7 @@ const KIND_TEMPLATE: Doc = {
 
 /** 選べる色（正本の見分けの色 8 つ） */
 export type Tone = "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
-const TONES: readonly { tone: Tone; name: string }[] = [
+export const TONES: readonly { tone: Tone; name: string }[] = [
   { tone: "indigo", name: "藍" },
   { tone: "teal", name: "青緑" },
   { tone: "amber", name: "黄土" },
@@ -63,12 +57,23 @@ const TONES: readonly { tone: Tone; name: string }[] = [
 ];
 
 /** 色を選ぶ（onChange を渡すと value で制御する。渡さない呼び方（モック）は既定の印だけ） */
-export function ColorPick({ value, name, onChange }: { value: Tone; name: string; onChange?: (t: Tone) => void }) {
+export function ColorPick<T extends string = Tone>({
+  value,
+  name,
+  onChange,
+  tones = TONES as unknown as readonly { tone: T; name: string }[],
+}: {
+  value: T;
+  name: string;
+  onChange?: (t: T) => void;
+  /** 選べる色（無ければ見分けの色 8 つ。優先度は赤・灰も選べる） */
+  tones?: readonly { tone: T; name: string }[];
+}) {
   return (
     <fieldset className="k-f9s-colors">
       <legend className="k-label">色</legend>
       <div className="k-f9s-swatches">
-        {TONES.map((t) => (
+        {tones.map((t) => (
           <label key={t.tone} className="k-f9s-swatch" data-tone={t.tone} title={t.name}>
             <Radio
               name={name}
@@ -90,13 +95,13 @@ export function ColorPick({ value, name, onChange }: { value: Tone; name: string
 export function SettingsLoading() {
   return (
     <div role="status" aria-label="読み込んでいます…">
-      <Loading delayMs={0} />
+      <Loading />
     </div>
   );
 }
 
 // ---------------------------------------------------------------- 画面の骨組み（見出しとタブ）
-export type SettingsTab = "kinds" | "stages" | "fields";
+export type SettingsTab = "kinds" | "stages" | "priorities" | "milestones" | "fields";
 
 export function TicketSettings({
   tab,
@@ -116,7 +121,7 @@ export function TicketSettings({
     <section className="k-root k-page k-me-page k-f9s-page" aria-labelledby="tset-title">
       <header className="k-page-head">
         <h1 id="tset-title">チケットの設定</h1>
-        <p className="k-page-sub">チケットの種別・状態・項目を、会社のやり方に合わせます</p>
+        <p className="k-page-sub">チケットの種別・状態・優先度・節目・項目を、会社のやり方に合わせます</p>
       </header>
       <Tabs
         label="チケットの設定の中"
@@ -126,6 +131,8 @@ export function TicketSettings({
           [
             { value: "kinds", label: "種別" },
             { value: "stages", label: "状態" },
+            { value: "priorities", label: "優先度" },
+            { value: "milestones", label: "節目" },
             { value: "fields", label: "項目" },
           ] as const
         ).map((i) => ({
@@ -293,91 +300,27 @@ export interface StageDraftLive {
 }
 
 /** 状態の欄の動き（K-708 が渡す。渡さない呼び方（モック）は今の見た目のまま） */
-export interface StagesLive {
+export interface StagesLive extends GripLive {
   draft?: StageDraftLive | undefined;
   onEdit: (id: string) => void;
   onCancel: () => void;
   onSave: () => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
-  /** キーボードでつかんでいる行 */
-  grabbed?: string | undefined;
-  /** 並べ替えの答えを待つ間（つまみは押せない） */
-  gripBusy: boolean;
-  /** つまみの動き：Enter でつかむ・↑↓ で動かす・Enter で落とす・Esc で戻す */
-  onGrab: (id: string) => void;
-  onMove: (id: string, by: -1 | 1) => void;
-  onDrop: (id: string) => void;
-  onRelease: () => void;
-  /** マウスで掴んで落とす（落とした行と、その下半分か） */
-  onDragStart: (id: string) => void;
-  onDropOn: (targetId: string, after: boolean) => void;
-}
-
-const GRIP_KEYS = new Set(["Enter", " ", "ArrowUp", "ArrowDown", "Escape"]);
-
-function gripProps(s: StageRow, live: StagesLive | undefined) {
-  if (!live) return {};
-  if (s.locked) return { "aria-disabled": true as const, title: s.locked, draggable: false };
-  const held = live.grabbed === s.id;
-  return {
-    "data-stage-grip": s.id,
-    "aria-pressed": held,
-    disabled: live.gripBusy,
-    draggable: !live.gripBusy,
-    onDragStart: (e: DragEvent<HTMLButtonElement>) => {
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", s.id);
-      live.onDragStart(s.id);
-    },
-    onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
-      if (!GRIP_KEYS.has(e.key)) return;
-      if (!held && e.key !== "Enter" && e.key !== " ") return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.key === "Enter" || e.key === " ") return held ? live.onDrop(s.id) : live.onGrab(s.id);
-      if (e.key === "Escape") return live.onRelease();
-      live.onMove(s.id, e.key === "ArrowUp" ? -1 : 1);
-    },
-  };
-}
-
-function dropProps(id: string, live: StagesLive | undefined) {
-  if (!live) return {};
-  return {
-    onDragOver: (e: DragEvent<HTMLLIElement>) => e.preventDefault(),
-    onDrop: (e: DragEvent<HTMLLIElement>) => {
-      e.preventDefault();
-      const r = e.currentTarget.getBoundingClientRect();
-      live.onDropOn(id, e.clientY > r.top + r.height / 2);
-    },
-  };
 }
 
 function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
   const d = live?.draft;
   if (!live || !d) {
     return (
-      <div className="k-f9s-stage-edit">
+      <MockEditRow>
         <TextField label="名前" name="stage_name" value={s.name} readOnly required />
         <ColorPick value={s.tone} name="stage_tone" />
-        <div className="k-f9s-acts">
-          <Button variant="outlined">やめる</Button>
-          <Button>保存する</Button>
-        </div>
-      </div>
+      </MockEditRow>
     );
   }
   return (
-    <form
-      className="k-f9s-stage-edit"
-      aria-label={`状態「${s.name}」を直す`}
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (d.canSave) live.onSave();
-      }}
-    >
+    <EditRowForm label={`状態「${s.name}」を直す`} canSave={d.canSave} onSave={live.onSave}>
       <TextField
         label="名前"
         name="stage_name"
@@ -395,7 +338,7 @@ function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
           保存する
         </Button>
       </div>
-    </form>
+    </EditRowForm>
   );
 }
 

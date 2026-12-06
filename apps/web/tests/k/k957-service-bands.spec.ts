@@ -44,6 +44,11 @@ async function openAt(page: Page, path = "/tickets", width = 1440): Promise<void
   await loginAs(page, owner.token);
   await page.goto(path);
 }
+/** 帯の下の本文（一覧）が読み終わるまで待つ。読み込み中の枠は role="status"（「読み込んでいます…」）を持ち、
+ *  帯と同じ役 state に当たる。下絵の本文は読み込み中でないので、読み終えてから比べる（範囲の回 #196 の揺れ） */
+async function bodyLoaded(page: Page): Promise<void> {
+  await expect(page.locator('#k-main [aria-busy="true"]')).toHaveCount(0);
+}
 async function mockWith(page: Page, status: StatusA): Promise<HMock> {
   return mockHelp(page, { status, notices: noticesWithUpdate() });
 }
@@ -54,6 +59,7 @@ const DRIVES: Record<string, (page: Page) => Promise<void>> = {
     await mockWith(page, withBands(incidentBand()));
     await openAt(page, "/tickets", page.viewportSize()!.width);
     await expect(page.locator(BAND)).toBeVisible();
+    await bodyLoaded(page);
   },
   "uh-band-maint": async (page) => {
     // 下絵 uh-band-maint の影響の字（短い 1 文）で開く。長い影響の字の出方は uh-maint（画面いっぱいの形）が見る
@@ -63,6 +69,7 @@ const DRIVES: Record<string, (page: Page) => Promise<void>> = {
     await mockHelp(page, { status: withBands(maintBand()), notices: ns });
     await openAt(page, "/tickets", page.viewportSize()!.width);
     await expect(page.locator(BAND)).toBeVisible();
+    await bodyLoaded(page);
   },
   "uh-maint": async (page) => {
     await mockWith(page, {

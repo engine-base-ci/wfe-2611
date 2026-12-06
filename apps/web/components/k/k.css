@@ -23,6 +23,41 @@
   outline: 2px solid var(--k-primary);
   outline-offset: 2px;
 }
+/* 書く欄は焦点で縁に色を付けない（v1.0.4 の要望 R2・D-128.193）。書いている場所は点滅する縦棒（カーソル）と、
+   項目名が濃い字になることで示す（キーボードで来た人にも同じ）。押す物（ボタン・四角・丸・字を打たない input・選ぶ欄・札）は
+   キーボードのときだけ上の輪のまま（:not で外す型は画面の試験の WRITE と同じ 10 個）。
+   小窓（.k-dialog）は body の直下に描かれ .k-root の外なので、同じ規則を小窓にも当てる（K1440-UI-006 gr-add の名前・短い名前） */
+:is(.k-root, .k-dialog)
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not(
+        [type="file"]
+      ):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+    textarea,
+    [contenteditable="true"]
+  ):focus-visible,
+:is(.k-root, .k-dialog) .k-input:not(select):focus {
+  outline: 0;
+}
+/* 書く欄の輪の幅は焦点の前から 0（焦点の前の既定 medium＝3px が焦点で 0 に替わると、焦点で輪の値が替わる・K1440-UI-001・006）。選び方は上の焦点の規則と同じ */
+:is(.k-root, .k-dialog)
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not(
+        [type="file"]
+      ):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+    textarea,
+    [contenteditable="true"]
+  ),
+:is(.k-root, .k-dialog) .k-input:not(select) {
+  outline: 0;
+}
+/* 焦点の間にポインタを置いても縁は焦点の前の線の色のまま（焦点だけでは縁に触らない・K1440-UI-006）。誤りの出ている欄は外す（赤い縁を消さない） */
+.k-input:not([data-invalid]):not([aria-invalid="true"]):focus:hover {
+  border-color: var(--k-line-strong);
+}
+.k-field:focus-within > .k-label,
+.k-field:focus-within > .k-label-row > .k-label {
+  color: var(--k-on-surface);
+}
 /* クラスの無い見出しを本文（13px・400）に戻さない（K-217）。強さ 0 なので、クラスつきの決まり（.k-section h2 など）に必ず負ける。
    tailwind の土台（preflight）は @layer base の中で、ここは層の外なので勝つ。入口の枠（.k-auth）は外す（規約の文面の見出しを変えない） */
 :where(.k-root:not(.k-auth)) :where(h1, h2, h3) {
@@ -352,8 +387,24 @@ textarea.k-input {
   padding: 0 var(--k-s-md);
   border-top: 1px solid var(--k-line-soft);
 }
+/* 行のホバーの面（R10・K-1413）：行の線と箱 .k-table-wrap の左右の端から正本の hover-face の間だけ離す。外側は箱の地（card）の内側の影で塗り残す */
 .k-table tbody tr:hover > td {
   background: var(--k-select);
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-card),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-card);
+}
+.k-table tbody tr:hover > td:first-child {
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-card),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-card),
+    inset var(--k-c-hover-face-gap) 0 0 0 var(--k-card);
+}
+.k-table tbody tr:hover > td:last-child {
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-card),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-card),
+    inset calc(var(--k-c-hover-face-gap) * -1) 0 0 0 var(--k-card);
 }
 .k-table td[data-num],
 .k-table th[data-num] {
@@ -883,40 +934,6 @@ textarea.k-input {
   box-sizing: border-box;
 }
 
-/* ---- 本文の道具の帯（K-226・正本 components.doc-toolbar・doc-tool・キャンバス TicketDetail・Create） ----
-   道具はどれもまだ使えない（押せない形・正本の使えない状態の薄さ）。最小の幅（doc-tool-min）は字の短い道具の幅（「見出し」などは字に合わせて広がる） */
-.k-doc-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-c-doc-toolbar-gap);
-  padding: var(--k-c-doc-toolbar-pad);
-  background: var(--k-c-doc-toolbar-bg);
-  border-bottom: var(--k-c-doc-toolbar-border-bottom);
-}
-.k-doc-tools button {
-  min-width: var(--k-c-doc-tool-min-width);
-  height: var(--k-c-doc-tool-height);
-  padding: var(--k-c-doc-tool-pad);
-  border: 0;
-  border-radius: var(--k-r-sm);
-  background: transparent;
-  color: var(--k-on-surface-variant);
-  font: inherit;
-  font-size: var(--k-text-body-sm);
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-.k-doc-tools button[aria-disabled="true"] {
-  opacity: var(--k-c-button-disabled-opacity);
-  cursor: not-allowed;
-}
-.k-doc-tools-note {
-  margin-left: auto;
-  font-size: var(--k-text-body-sm);
-  color: var(--k-on-surface-variant);
-}
-
 /* ---- 詳細の帯（正本 components.band-*・キャンバス TicketDetail の main article [role="status"]・K-227）。
    1 行目に題と要約の塊（幅いっぱい）、次の行に右寄せのボタンの並び。tone の色は承認待ち（approval）。ほかの tone は K-228 が足す ---- */
 .k-band {
@@ -1063,36 +1080,4 @@ textarea.k-input {
   border-top: var(--k-c-run-step-now-border-top);
   color: var(--k-c-run-step-now-fg);
   font-weight: var(--k-c-run-step-now-fw);
-}
-/* 止まった（作る段）の確認の結果の表（キャンバス StFailed）：器は帯の箱と同じ左右。狭い幅では器の中で横に送る */
-.k-check-stack {
-  display: grid;
-  gap: var(--k-c-check-stack-gap);
-  min-width: 0;
-}
-.k-check-table {
-  min-width: 0;
-  overflow-x: auto;
-}
-.k-check-table table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.k-check-table th {
-  padding: var(--k-c-check-table-head-pad);
-  border-top: var(--k-c-check-table-head-border-top);
-  border-bottom: var(--k-c-check-table-head-border-bottom);
-  background: var(--k-c-check-table-head-bg);
-  color: var(--k-c-check-table-head-fg);
-  font-size: var(--k-c-check-table-head-text);
-  line-height: var(--k-c-check-table-head-lh);
-  font-weight: var(--k-c-check-table-head-fw);
-  text-align: left;
-  white-space: nowrap;
-}
-.k-check-empty {
-  padding: var(--k-c-check-empty-pad);
-  color: var(--k-c-check-empty-fg);
-  font-size: var(--k-c-check-empty-text);
-  line-height: var(--k-c-check-empty-lh);
 }

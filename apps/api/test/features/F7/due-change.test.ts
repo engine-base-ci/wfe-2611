@@ -458,13 +458,13 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     await untouched(late.id, lateBefore);
   });
 
-  it("K483-API-022 ほかの欄はまだ変えられない：題名・見込みなどは 422 E-VAL-018（欄ごと。優先度・親は K-440 の組）。担当者も同じ（担当を変えるのは渡す口・F8）。期限の欄を添えても何も書かない", async () => {
+  it("K483-API-022 ほかの欄はまだ変えられない：番号などは（題名は K-1456 の組） 422 E-VAL-018（欄ごと。優先度・親は K-440 の組）。担当者も同じ（担当を変えるのは渡す口・F8）。期限の欄を添えても何も書かない", async () => {
     const t = await ticket({ due: jst(5) });
     const before = await row(t.id);
-    const a = await patch(boss, t.id, { ...due(jst(8)), title: "題名は直せない" });
+    const a = await patch(boss, t.id, { ...due(jst(8)), number: "ZZ-1" });
     expect(a.status).toBe(422);
     expect(await code(a)).toBe(VAL_NOT_YET);
-    expect(fields(await json(a))).toEqual(["title"]);
+    expect(fields(await json(a))).toEqual(["number"]);
     const b = await patch(boss, t.id, { assignee_member_id: writer.id });
     expect(b.status).toBe(422);
     expect(await code(b)).toBe(VAL_NOT_YET);

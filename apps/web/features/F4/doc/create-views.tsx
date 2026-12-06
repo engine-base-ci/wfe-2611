@@ -1,5 +1,5 @@
 "use client";
-// 作る面に足した状態の部品（段 5・K-442・K-569・K-580）：頭（作り方・保存の状態・下書きのまま閉じる）・グループの欄・
+// 作る面に足した状態の部品（段 5・K-442・K-569・K-580）：頭（作り方・下書きのまま閉じる）・グループの欄・
 //   必須の型ごとの誤り・足したつながりの並びと相手を選ぶ小窓。見た目だけ（値は props・口は呼ばない）
 import type { ReactNode } from "react";
 import { Badge, Button, Checkbox, Dialog, Radio, Select, TextArea, TextField } from "@/components/k";
@@ -9,8 +9,8 @@ import "./extra.css";
 
 const NOT_YET = ["AI と話して作る", "過去のチケットから複製"] as const;
 
-/** 頭：見出し・作り方・下書きの保存の状態・右に「下書きのまま閉じる」と「作る」 */
-export function CreateHeadFull({ saved }: { saved: string }) {
+/** 頭：見出し・作り方・右に「下書きのまま閉じる」と「作る」 */
+export function CreateHeadFull() {
   return (
     <header className="k-f4d-head k-f4d-headfull">
       <h1 id="create-ticket-title" title="チケットを作る">
@@ -23,9 +23,6 @@ export function CreateHeadFull({ saved }: { saved: string }) {
             {n}
           </span>
         ))}
-      </span>
-      <span className="k-create-saved" role="status" aria-label="下書きの保存">
-        {saved}
       </span>
       <div className="k-f4d-head-acts">
         <Button variant="outlined">下書きのまま閉じる</Button>

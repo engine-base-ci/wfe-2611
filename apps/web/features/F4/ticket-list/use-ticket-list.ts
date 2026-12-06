@@ -356,12 +356,19 @@ export function useApprovals(enabled: boolean): Approvals {
   return { state: "loading" };
 }
 
-export type OpenLookup = { state: "loading" } | { state: "found"; id: string } | { state: "missing" };
+export type OpenLookup =
+  | { state: "loading" }
+  | { state: "found"; id: string }
+  | { state: "missing" }
+  /** 番号を引く一覧の口の失敗（見つからないとは別・K1411-UI-023）。retry は同じ q でもう 1 回引く */
+  | { state: "error"; code: string; retry: () => void };
 
 /** ?open=<番号> を直に開いたとき：一覧の口を q=<番号>・view=all で引き、番号がちょうど合う行の id を得る（K252-UI-011）。
- *  known は行を押して分かっている id（そのときは口を呼ばない） */
+ *  known は行を押して分かっている id（そのときは口を呼ばない）。口の失敗は missing にせず error（K-1411） */
 export function useOpenLookup(number: string | null, known: { number: string; id: string } | null): OpenLookup | null {
   const [found, setFound] = useState<{ number: string; result: OpenLookup } | null>(null);
+  const [tick, setTick] = useState(0);
+  const retry = useCallback(() => setTick((n) => n + 1), []);
   const hit = number !== null && known?.number === number;
   useEffect(() => {
     if (number === null || hit) return;
@@ -371,13 +378,17 @@ export function useOpenLookup(number: string | null, known: { number: string; id
       call("listTickets", { query: { view: "all", q: number, limit: PAGE_SIZE }, screenId: "tickets" }),
     ).then((r) => {
       if (!live) return;
-      const row = r?.ok ? listOf(r.data).find((x) => x.number === number) : undefined;
+      if (r === null || !r.ok) {
+        setFound({ number, result: { state: "error", code: codeOf(r), retry } });
+        return;
+      }
+      const row = listOf(r.data).find((x) => x.number === number);
       setFound({ number, result: row ? { state: "found", id: row.id } : { state: "missing" } });
     });
     return () => {
       live = false;
     };
-  }, [number, hit]);
+  }, [number, hit, tick, retry]);
   if (number === null) return null;
   if (hit) return { state: "found", id: known!.id };
   return found?.number === number ? found.result : { state: "loading" };

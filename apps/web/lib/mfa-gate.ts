@@ -3,6 +3,7 @@
 //   口が返した文（戻された知らせ・番号は K-321 が正本に足す）は、戻された知らせとして出すためにこのタブの sessionStorage に渡す。ログインと安全の画面の中では移さない。
 //   ログインしていない（手元に印が無い）ときは移さない（ログアウトした直後の画面を閉じ込めない）。口の入口の 403 は K-321
 import { getToken } from "@/lib/api/client";
+import { releaseLeaveGuards } from "@/lib/leave-guard-state";
 
 export const MFA_REQUIRED = "MFA_REQUIRED";
 export const MFA_SETUP_PATH = "/mfa-setup";
@@ -22,6 +23,7 @@ export function noticeMfaRequired(status: number, code: unknown, message: unknow
   } catch {
     /* 文を渡せなくても画面は移す（ログインと安全の画面が正本の文を出す） */
   }
+  releaseLeaveGuards(); // 利用者が選んで離れるのではないので、離れる前の確かめは外す（K-1471）
   window.location.replace(mfaSetupHref(`${window.location.pathname}${window.location.search}`));
   return true;
 }

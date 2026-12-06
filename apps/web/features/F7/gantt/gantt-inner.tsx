@@ -8,7 +8,7 @@
 import { Gantt, Willow, type IApi, type IColumnConfig, type IScaleConfig, type ITask } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
-import { STAGE_TONE } from "../overview/head";
+import { stageTone } from "@/components/k/tone";
 import { GanttBar } from "./gantt-bar";
 import { readLen } from "./read-len";
 import "../overview/tones.css";
@@ -59,9 +59,10 @@ function readLens(scale: GanttScale): GanttLens {
 
 function StageCell({ row }: { row: Record<string, unknown> }) {
   const name = typeof row["stage"] === "string" ? row["stage"] : "";
+  const key = typeof row["stageKey"] === "string" ? row["stageKey"] : "";
   if (!name) return null;
   return (
-    <span className="k-f7-gantt-stage" data-f7-tone={STAGE_TONE[name] ?? "neutral"}>
+    <span className="k-f7-gantt-stage" data-f7-tone={stageTone(name, key)}>
       {name}
     </span>
   );

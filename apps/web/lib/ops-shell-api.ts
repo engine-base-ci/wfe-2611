@@ -3,6 +3,7 @@
 //   403・E-AUTH-010 で顧客の同意し直しの画面へ移す（運営の場所はどちらにも乗らない・D-128.172）。
 //   生の fetch は関門 C1 の決まりで apps/web/lib の中だけに置く。印は顧客の画面と同じ Bearer（lib/api/client の getToken）
 import { apiBase, getToken } from "@/lib/api/client";
+import { clearOpsView, writeOpsView } from "@/lib/shell-view";
 
 export const OPS_SHELL_PATH = "/api/v1/ops/shell";
 
@@ -17,7 +18,7 @@ export interface OpsShellCounts {
 /** 外枠の答えのうち、各画面が押せない形を決めるのに使う欄（K-1006 の data.operator.caps・PM の決め 2026-11-27）。
  *  caps が読めなければ operator を持たない（分からない＝各画面は口の 403 で見分ける） */
 export interface OpsShellData {
-  operator?: { caps: string[] };
+  operator?: { caps: string[]; member_id?: string };
   /** 答えの data のほかの欄（一覧の上の数 workspaces・runs_month・invoices）は頁が答えのまま読む（K-965）。外枠は数だけを読む */
   [key: string]: unknown;
 }
@@ -41,11 +42,19 @@ export function countsOf(body: unknown): OpsShellCounts {
   return { ...(support === undefined ? {} : { support }), ...(billing === undefined ? {} : { billing }) };
 }
 
-/** 答えの体から operator.caps だけを拾う（文字の物だけ・配列でなければ持たない）。K-1108・K-971 がお金や問い合わせの権限を見分ける */
+/** 答えの体から operator.caps（文字の物だけ・配列でなければ operator を持たない）と operator.member_id（文字のときだけ）を拾う。
+ *  caps は K-1108・K-971 がお金や問い合わせの権限を見分ける。member_id（members.id）は外枠の運営の丸の人の色を決める（K-1487） */
 export function dataOf(body: unknown): OpsShellData {
-  const caps = obj(obj(obj(body)?.["data"])?.["operator"])?.["caps"];
+  const op = obj(obj(obj(body)?.["data"])?.["operator"]);
+  const caps = op?.["caps"];
   if (!Array.isArray(caps)) return {};
-  return { operator: { caps: caps.filter((c): c is string => typeof c === "string") } };
+  const memberId = op?.["member_id"];
+  return {
+    operator: {
+      caps: caps.filter((c): c is string => typeof c === "string"),
+      ...(typeof memberId === "string" ? { member_id: memberId } : {}),
+    },
+  };
 }
 
 /** 失敗の答えの code（読めなければ空） */
@@ -55,8 +64,20 @@ async function codeOf(res: Response): Promise<string> {
   return typeof c === "string" ? c : "";
 }
 
+/** 外枠の口の結果でこの PC の運営の印を書く・消す（K-1409）。同じ鍵を読む useQuery のどれが読み直しても通る 1 か所。
+ *  ok は読み始めの印と今の印が同じときだけ書く・入り直し（401・403 FORBIDDEN・MFA_REQUIRED）は消す・failed は触らない */
+function keepOpsView(result: OpsShellResult, asked: string | null): OpsShellResult {
+  if (result.kind === "ok") writeOpsView(result.data, asked, getToken());
+  else if (result.kind === "login" || result.kind === "setup") clearOpsView();
+  return result;
+}
+
 export async function fetchOpsShell(): Promise<OpsShellResult> {
   const token = getToken();
+  return keepOpsView(await askOpsShell(token), token);
+}
+
+async function askOpsShell(token: string | null): Promise<OpsShellResult> {
   let res: Response;
   try {
     res = await fetch(`${apiBase()}${OPS_SHELL_PATH}`, {

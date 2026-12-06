@@ -5,7 +5,7 @@
 //   1 巡の長さは作り手が書く --k-brand-welcome-cycle を頁から読む（数を決め打ちしない）。固定の待ちは使わない。
 //   巡を進めるのは CSS の動きの時計（document.getAnimations() の currentTime を巡の切れ目の前後へ動かす。Chrome はこのとき animationiteration を出す）。
 //   page.clock は JS の時計（Date・setTimeout・requestAnimationFrame）しか動かさず CSS の動きと animationiteration は進まないので、巡を数える行では使わない。
-//   page.clock を使うのは JS の時計で数える物だけ（動きを減らす設定の閉じ方 UI-011・読み込み中が 3 秒で出る UI-012）。
+//   page.clock を使うのは JS の時計で数える物だけ（動きを減らす設定の閉じ方 UI-011・UI-012 は時計を止めて開くだけ。K-1401 から読み込み中は待たずに棒）。
 //   巡の切れ目は、下の石の k-brand-welcome-roll の animationiteration を試験が足した聞き手で数え、閉じた時の数も残す（watchCycles）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1338.md の表と 1 対 1
 import { expect, test, type Page, type Route } from "@playwright/test";
@@ -365,20 +365,21 @@ test("K1338-UI-011 動きを減らす設定：動きが 0 で出来上がりの�
   await expect(welcome(page)).toHaveCount(0);
 });
 
-test("K1338-UI-012 読み込み中とようこそが同じ頁：読み込み中の石は k-brand-loading-lift（1400ms）・ようこその石は k-brand-welcome-*", async ({
+test("K1338-UI-012 読み込み中とようこそが同じ頁（K-1401 から頁の読み込み中は棒）：読み込み中の所は棒で明滅は k-skel-pulse（1600ms）・積み石の読み込みの石は 0・ようこその石は k-brand-welcome-*（名前が重ならない）", async ({
   page,
 }) => {
   await openApp(page, "/tickets", { shell: "hold", list: "hold", clock: true });
-  await page.clock.runFor(3100);
-  const load = page.locator('[data-state="loading"] .k-brand-loading-stone');
-  await expect(load).toHaveCount(3);
-  const ln = await load.evaluateAll((els) =>
+  const bars = page.locator('.k-page-loading-body[data-state="loading"] .k-skel-bar');
+  await expect(bars.first()).toBeVisible();
+  await expect(page.locator(".k-brand-loading-stone")).toHaveCount(0);
+  const ln = await bars.evaluateAll((els) =>
     els.map((e) => {
       const a = e.getAnimations()[0] as CSSAnimation | undefined;
       return { name: a?.animationName, dur: Number(a?.effect?.getTiming().duration) };
     }),
   );
-  expect(ln.every((x) => x.name === "k-brand-loading-lift" && x.dur === 1400)).toBe(true);
+  expect(ln.length).toBeGreaterThan(0);
+  expect(ln.every((x) => x.name === "k-skel-pulse" && x.dur === 1600)).toBe(true);
   const p = await parts(page);
   expect(
     p.stones

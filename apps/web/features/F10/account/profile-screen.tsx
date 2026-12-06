@@ -4,7 +4,7 @@
 //   顔は uploadAvatar（multipart の file・文字に戻すは reset=true だけ）。書いた答えで差し替え、読み直さない。
 //   401 は call が入り直しへ送る。読めないときは ErrorState と「もう一度読む」
 import { useEffect, useRef, useState } from "react";
-import { Button, Callout, ErrorState, Loading, PAGE_ERROR, applyTheme, errorCodeOf, errorText } from "@/components/k";
+import { Button, Callout, ErrorState, PAGE_ERROR, applyTheme, errorCodeOf, errorText } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import {
   PHOTO_MAX_BYTES,
@@ -25,7 +25,7 @@ import {
 } from "./me-shape";
 import { useEmailResend } from "./email-change";
 import { MeShell } from "./me-shell";
-import { ProfileBody } from "./profile";
+import { ProfileBody, ProfileLoading } from "./profile";
 import { inertDialogs, useOpenDialog } from "./profile-dialogs";
 import { setLeaveNote, useLeaveNote } from "./use-leave";
 import { ME_SCREEN, useMe, useMeCache } from "./use-me";
@@ -210,7 +210,7 @@ export function ProfileScreen() {
 
   let body;
   if (q.isError) body = <ReadFailed err={q.error.err} retry={() => void q.refetch()} />;
-  else if (!me || !look.view) body = <Loading />;
+  else if (!me || !look.view) body = <ProfileLoading />;
   else
     body = (
       <ProfileBody

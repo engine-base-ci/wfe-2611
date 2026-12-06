@@ -1,7 +1,7 @@
 "use client";
 // 届いた依頼の下絵の描き手。描き手 B が書く。値は features/F11/requests/ の部品へ渡すだけ
 import type { ReactNode } from "react";
-import { Empty, ErrorState, Loading, NoAccess, PAGE_ERROR, type Crumb } from "@/components/k";
+import { Empty, ErrorState, BrandLoading, NoAccess, PAGE_ERROR, type Crumb } from "@/components/k";
 import { AskDialog, CreateTicketDialog, DeclineDialog } from "@/features/F11/requests/dialogs";
 import { RequestList } from "@/features/F11/requests/list";
 import { BackToRequests, RequestDetail, type RequestDetailProps } from "@/features/F11/requests/views";
@@ -94,7 +94,7 @@ export function renderRq(id: string, theme: Theme): ReactNode | null {
           main={
             <section className="k-f11q-detail" aria-label="依頼">
               <BackToRequests />
-              <Loading label="届いた依頼を読み込んでいます…" delayMs={0} />
+              <BrandLoading label="届いた依頼を読み込んでいます…" delayMs={0} />
             </section>
           }
         />

@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { mockPriorities } from "./priorities-mock";
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
@@ -271,6 +272,8 @@ export async function mockFields(
     } else if (method !== "GET") m.writes.push(`${method} ${p}`);
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
+  // v1.0.4 K-1427：優先度の選ぶ欄は会社の優先度のマスタ（listTicketPriorities）を読む。既定の 高・中・低 で答える（後に足した差し替えが先に効く）
+  await mockPriorities(page);
   return m;
 }
 
@@ -283,8 +286,9 @@ export const panel = (page: Page): Locator =>
 /** 項目の行（名前の字を持つ組）。名前の列は読み上げから外れているので字で探す */
 export const pairOf = (page: Page, name: string): Locator =>
   grid(page)
-    .locator(".k-f4d-pair")
-    .filter({ has: page.locator(".k-f4d-name", { hasText: new RegExp(`^${name}`) }) });
+    // 開発用の頁の表（.k-f4d-pair／.k-f4d-name）と属性の並びの行（K-1454 の当て所 .k-prop-row／.k-prop-name）
+    .locator(".k-f4d-pair, .k-prop-row")
+    .filter({ has: page.locator(".k-f4d-name, .k-prop-name", { hasText: new RegExp(`^${name}`) }) });
 export const sent = (page: Page): Locator => page.getByRole("status", { name: "送る値" });
 export const toastOf = (page: Page, text: string): Locator =>
   page.getByRole("region", { name: "知らせ" }).getByText(text);

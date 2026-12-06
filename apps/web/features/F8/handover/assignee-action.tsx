@@ -23,6 +23,14 @@ export interface AssigneeActionProps {
 
 const BLOCKED_REASON = "AI の実行（承認）が終わってから渡してください";
 
+/** getTicket の担当者の id（人の色を決める・字で無ければ null） */
+function assigneeIdOf(detail: SlotTicket["detail"]): string | null {
+  const a = detail["assignee"];
+  if (typeof a !== "object" || a === null) return null;
+  const id = (a as Record<string, unknown>)["id"];
+  return typeof id === "string" && id !== "" ? id : null;
+}
+
 /** getTicket の担当者の名前（無い・読めなければ null） */
 function assigneeNameOf(detail: SlotTicket["detail"]): string | null {
   const a = detail["assignee"];
@@ -35,12 +43,14 @@ export function AssigneeAction({ ticket, entry, note, blocked, fallback }: Assig
   const [open, setOpen] = useState(false);
   const name = assigneeNameOf(ticket.detail);
   if (name === null) return fallback;
+  const id = assigneeIdOf(ticket.detail);
   const canOpen = entry === "pass" || entry === "distribute";
   return (
     // 「渡しました」の小さな知らせは画面の外枠（ticket-shell.tsx の Toaster・段8 K-466）に出す。ここに置き場を足すと同じ知らせが 2 つ出る
     <>
       <AssigneeValue
         name={name}
+        {...(id ? { id } : {})}
         mode={canOpen ? (blocked ? "blocked" : "can") : "plain"}
         {...(note ? { waitingFor: note } : {})}
         {...(canOpen && blocked ? { reason: BLOCKED_REASON } : {})}

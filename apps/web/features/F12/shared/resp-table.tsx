@@ -23,15 +23,20 @@ export interface RespTableProps<R> {
   stack?: "wide";
   /** 行（表の行と組の 1 枚）に付ける data-* の印（例：data-invalid）。渡さなければ付けない */
   rowAttrs?: TableProps<R>["rowAttrs"];
+  /** 新しい答えを待つ間（前の並びを薄く出したまま・K-1398）。真なら表と各組に data-stale="" と aria-busy="true"。偽なら属性を付けない */
+  stale?: boolean;
 }
 
-export function RespTable<R>({ caption, columns, rows, rowKey, stack, rowAttrs }: RespTableProps<R>) {
+const STALE_ATTRS = { "data-stale": "", "aria-busy": true } as const;
+
+export function RespTable<R>({ caption, columns, rows, rowKey, stack, rowAttrs, stale = false }: RespTableProps<R>) {
+  const staleAttrs = stale ? STALE_ATTRS : {};
   const title = columns.find((c) => c.card === "title") ?? columns[0];
   const rest = columns.filter((c) => c !== title && c.card !== "hide" && c.card !== "action");
   const acts = columns.filter((c) => c.card === "action");
   return (
     <div className="k-f12-rt" {...(stack ? { "data-stack": stack } : {})}>
-      <div className="k-f12-rt-table">
+      <div className="k-f12-rt-table" {...staleAttrs}>
         <Table
           caption={caption}
           columns={columns.map((c) =>
@@ -44,7 +49,7 @@ export function RespTable<R>({ caption, columns, rows, rowKey, stack, rowAttrs }
       </div>
       <ul className="k-f12-rt-cards" aria-label={caption}>
         {rows.map((r) => (
-          <li key={rowKey(r)} className="k-f12-rt-card" {...(rowAttrs?.(r) ?? {})}>
+          <li key={rowKey(r)} className="k-f12-rt-card" {...(rowAttrs?.(r) ?? {})} {...staleAttrs}>
             {title ? <div className="k-f12-rt-head">{title.cell(r)}</div> : null}
             {rest.length > 0 ? (
               <dl className="k-f12-rt-list">

@@ -287,10 +287,17 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     );
     expect(fn.secdef).toBe(true);
     expect((fn.cfg ?? []).join(" ")).toMatch(/search_path=.*pg_temp/);
-    const finishDef = await one<{ def: string }>(
-      "select pg_get_functiondef('app.bridge_finish_job(uuid,uuid,text,text,text,text)'::regprocedure) as def",
-    );
-    expect(finishDef.def).not.toContain("approval.requested");
+    // K-1463 ②：入口 bridge_finish_job は中身 bridge_finish_job_inner を包む。包みと中身の両方を見る
+    for (const sig of [
+      "app.bridge_finish_job(uuid,uuid,text,text,text,text)",
+      "app.bridge_finish_job_inner(uuid,uuid,text,text,text,text)",
+    ]) {
+      const finishDef = await one<{ def: string | null }>("select pg_get_functiondef(to_regprocedure($1)) as def", [
+        sig,
+      ]);
+      expect(finishDef.def, sig).toBeTruthy();
+      expect(finishDef.def).not.toContain("approval.requested");
+    }
   });
 
   it("K463-DB-012 24 時間の聞き直しで承認待ちに戻る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、新しい承認の行が足されて、承認待ちの知らせが承認の id ごとに 1 つずつ（最初と聞き直しで計 2 つ）になる", async () => {

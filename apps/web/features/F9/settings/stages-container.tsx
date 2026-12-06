@@ -3,10 +3,11 @@
 //   見た目は views.tsx の StagesPanel（モック /dev/mock/f9/set-stages と同じ部品）に値と動きを渡すだけ。
 //   出し分け：入力の確かめ（空・21 字以上）と 409 E-STG-001 は名前の欄の下／保存・消す・並べ替えの断りと失敗は一覧の上の帯（赤い箱）／
 //   足すの断り（E-STG-001・002）は小窓の中の赤字・そのほかの失敗は小窓の上の赤い箱。どれも書いた中身は残し、押し直せる
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, ErrorState, NoticeBox, useNotify } from "@/components/k";
+import { ErrorState, useNotify } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
+import { BandStack, LoadFailedBox, useOneAtATime } from "./container-parts";
 import { failureCode, type SettingsPanelProps } from "./kinds-container";
 import { trimName, type ToneKey } from "./kinds-shape";
 import { DeleteConfirm, NameColorDialog } from "./settings-dialogs";
@@ -20,6 +21,7 @@ import {
   type StageDraft,
 } from "./stages-shape";
 import { useUnsaved } from "./unsaved-guard";
+import { gripLive, useGripOrder } from "./use-grip-order";
 import { useCreateStage, useDeleteStage, useReorderStages, useSaveStage, useStages } from "./use-stages";
 import { SettingsLoading, StagesPanel, type StagesLive } from "./views";
 
@@ -43,17 +45,9 @@ interface Edit {
   id: string;
   draft: StageDraft;
 }
-/** キーボードでつかんでいる間の並び（一覧の id） */
-interface Grab {
-  id: string;
-  order: readonly string[];
-}
 
-/** つかんでいる行のつまみに焦点を戻す（並びが替わって作り直されても） */
-function focusGrip(id: string): void {
-  const el = document.querySelector<HTMLButtonElement>(`button[data-stage-grip="${CSS.escape(id)}"]`);
-  if (el && document.activeElement !== el) el.focus();
-}
+/** 状態は始め（先頭）の上・終わり（最後）の下へは動かさない */
+const stageCanMove = (to: number, size: number): boolean => to > 0 && to < size - 1;
 
 export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const stages = useStages();
@@ -71,7 +65,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const [nameError, setNameError] = useState<string | undefined>();
   const [band, setBand] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const saving = useRef(false);
+  const runSave = useOneAtATime(setBusy, setBand);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState("");
@@ -83,10 +77,8 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const [del, setDel] = useState<{ id: string; name: string } | null>(null);
   const [delBusy, setDelBusy] = useState(false);
 
-  const [grab, setGrab] = useState<Grab | null>(null);
   const [gripBusy, setGripBusy] = useState(false);
-  const dragging = useRef<string | null>(null);
-  const ordering = useRef(false);
+  const runOrder = useOneAtATime(setGripBusy, setBand);
 
   const forbidden = stages.error?.result?.status === 403;
   useEffect(() => {
@@ -101,20 +93,27 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   }, [dirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
 
-  // キーボードで動かしたら、作り直されたつまみに焦点を戻す
-  useEffect(() => {
-    if (grab) focusGrip(grab.id);
-  }, [grab]);
+  // ---------------------------------------------------------------- 並べ替え
+  const runReorder = async (id: string, toIndex: number) => {
+    const ids = moveStage(answer, id, toIndex);
+    if (!ids) return;
+    const r = await runOrder(() => reorder(ids));
+    if (r && !r.ok) setBand(failureText(r.err));
+  };
+  const listIds = rows.map((s) => s.id);
+  const grip = useGripOrder({
+    ids: listIds,
+    canMove: stageCanMove,
+    onDrop: (id, toIndex) => void runReorder(id, toIndex),
+    busy: gripBusy,
+  });
 
   if (stages.isPending || forbidden) return <SettingsLoading />;
   if (stages.isError && !stages.data) {
     return (
-      <div className="k-f9s-stack">
+      <LoadFailedBox retry={RETRY} onRetry={() => void stages.refetch()}>
         <ErrorState code={failureCode(stages.error.result ?? null)} />
-        <div>
-          <Button onClick={() => void stages.refetch()}>{RETRY}</Button>
-        </div>
-      </div>
+      </LoadFailedBox>
     );
   }
 
@@ -135,16 +134,12 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
   const change = (p: Partial<StageDraft>) => setEdit((e) => (e ? { ...e, draft: { ...e.draft, ...p } } : e));
 
   const onSave = async () => {
-    if (saving.current || !edit || !base || !dirty) return;
+    if (!edit || !base || !dirty) return;
+    const name = trimName(edit.draft.name) || base.name;
     const problem = stageProblem(edit.draft.name);
     if (problem) return setNameError(problem);
-    saving.current = true;
-    setBusy(true);
-    setBand(undefined);
-    const name = trimName(edit.draft.name) || base.name;
-    const r = await save(edit.id, patch);
-    saving.current = false;
-    setBusy(false);
+    const r = await runSave(() => save(edit.id, patch));
+    if (!r) return;
     if (r.ok) {
       setEdit(null);
       notify(`状態「${name}」を保存しました`);
@@ -203,20 +198,8 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
     setBand(deleteFailureText(r.err));
   };
 
-  // ---------------------------------------------------------------- 並べ替え
-  const runReorder = async (id: string, toIndex: number) => {
-    const ids = moveStage(answer, id, toIndex);
-    if (!ids || ordering.current) return;
-    ordering.current = true;
-    setGripBusy(true);
-    setBand(undefined);
-    const r = await reorder(ids);
-    ordering.current = false;
-    setGripBusy(false);
-    if (!r.ok) setBand(failureText(r.err));
-  };
-  const listIds = rows.map((s) => s.id);
   const live: StagesLive = {
+    ...gripLive(grip, gripBusy),
     ...(edit && base
       ? {
           draft: {
@@ -237,56 +220,15 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
     onSave: () => void onSave(),
     onDelete: openDelete,
     onAdd: openAdd,
-    grabbed: grab?.id,
-    gripBusy,
-    onGrab: (id) => {
-      if (!gripBusy) setGrab({ id, order: listIds });
-    },
-    onMove: (id, by) =>
-      setGrab((g) => {
-        if (!g || g.id !== id) return g;
-        const from = g.order.indexOf(id);
-        const to = from + by;
-        // 始め（先頭）の上・終わり（最後）の下へは動かさない
-        if (to <= 0 || to >= g.order.length - 1) return g;
-        const rest = g.order.filter((x) => x !== id);
-        return { id, order: [...rest.slice(0, to), id, ...rest.slice(to)] };
-      }),
-    onDrop: (id) => {
-      const g = grab;
-      setGrab(null);
-      if (g && g.id === id) void runReorder(id, g.order.indexOf(id));
-    },
-    onRelease: () => setGrab(null),
-    onDragStart: (id) => {
-      dragging.current = id;
-    },
-    onDropOn: (targetId, after) => {
-      const id = dragging.current;
-      dragging.current = null;
-      if (!id || id === targetId) return;
-      const from = listIds.indexOf(id);
-      const t = listIds.indexOf(targetId);
-      if (from < 0 || t < 0) return;
-      const at = after ? t + 1 : t;
-      void runReorder(id, from < at ? at - 1 : at);
-    },
   };
 
-  const shown = grab ? grab.order.map((id) => rows.find((s) => s.id === id)!).filter(Boolean) : rows;
+  const shown = grip.order ? grip.order.map((id) => rows.find((s) => s.id === id)!).filter(Boolean) : rows;
   const editingId = edit && base ? edit.id : "";
 
   const panel = <StagesPanel stages={shown} editing={editingId} live={live} />;
   return (
     <>
-      {band ? (
-        <div className="k-f9s-stack">
-          <NoticeBox>{band}</NoticeBox>
-          {panel}
-        </div>
-      ) : (
-        panel
-      )}
+      <BandStack band={band}>{panel}</BandStack>
       <NameColorDialog
         open={addOpen}
         title="状態を足す"

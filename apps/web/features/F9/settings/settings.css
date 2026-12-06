@@ -55,9 +55,12 @@
   font-size: var(--k-text-body);
   text-decoration: none;
 }
+/* ホバーの面は容器の端から正本の hover-face の間だけ離し、角を丸める（R10・K-1413）。外側は容器の地（card）の内側の影 */
 .k-f9s-item:hover {
   background: var(--k-select);
   text-decoration: none;
+  border-radius: var(--k-c-hover-face-radius);
+  box-shadow: inset 0 0 0 var(--k-c-hover-face-gap) var(--k-card);
 }
 .k-f9s-item[aria-current="true"] {
   background: var(--k-primary-soft);
@@ -301,4 +304,16 @@
   .k-f9s-stage-edit {
     padding: var(--k-s-md);
   }
+}
+
+/* v1.0.4（優先度のマスタ・K-1426）：優先度は赤・灰も選べる */
+.k-f9s-swatch[data-tone="danger"] {
+  background: var(--k-st-danger);
+}
+.k-f9s-swatch[data-tone="neutral"] {
+  background: var(--k-neutral-strong);
+}
+/* K-1461 UI-007：小窓（.k-dialog）の中の浮く帯は小窓の幅（.k-dialog の max-width と同じ式）まで。部品の既定（100vw − 2·sm）のままだと幅 375 で小窓の右へはみ出て切れる */
+.k-dialog .k-f4d-ed2 .k-bubble {
+  max-width: var(--k-c-popup-layer-max-width);
 }

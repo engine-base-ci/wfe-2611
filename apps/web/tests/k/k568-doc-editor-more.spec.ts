@@ -4,11 +4,13 @@
 //   見ること：色の小さな画面（よく使う色・ほかの色・色を外す）で文字と背景に #rrggbb の色が付く・外れる・表のメニューの命令が全部効く（足す・消す・つなぐ・分ける・見出しの切り替え）・
 //     Markdown と見分けた貼り付けだけが変換される・危ない Markdown が落ちる・幅 375／768／1440 のはみ出し 0。
 //   画面に出す字と並びは下絵が正。下絵に無い小さな物（色の名前・表のメニューの項目名・貼れなかった知らせ）の字は K-568 の「画面の文」の勧めのとおり。
+//   K-1451・K-1452（2026-12-02）で固定の帯を外した：色と表の操作は浮く帯、表を入れるのは「/」の小窓（D-128.201）。
 //   画像のボタンは K-587 が持つ（帯の全体の下絵も K-587）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { matchMock } from "./stage2-match";
 import { hydrated } from "../_lib/hydrated";
+import { BUBBLE, pickBlock } from "./doc-tools-kit";
 
 type Node = {
   type: string;
@@ -70,12 +72,18 @@ async function open(page: Page, doc: string, width = 1440, mode: "edit" | "read"
 }
 
 const body = (page: Page) => page.getByRole("textbox", { name: "本文", exact: true });
+// 色と表の道具は浮く帯『選んだ字の道具』の中（K-1451）。表は表の中にカーソルが在るときだけ帯の最後に出る。
+//   表を入れるのは行の頭の「/」の小窓の『表』（K-1452・D-128.201）
 const tool = (page: Page, name: string) =>
-  page.getByRole("toolbar", { name: "本文の道具", exact: true }).getByRole("button", { name, exact: true });
+  page.getByRole("toolbar", { name: BUBBLE, exact: true }).getByRole("button", { name, exact: true });
 const tmenu = (page: Page) => page.getByRole("menu", { name: "表", exact: true });
 const titem = (page: Page, name: string) => tmenu(page).getByRole("menuitem", { name, exact: true });
 /** 表のメニューを開いて項目を押す */
 async function table(page: Page, item: string) {
+  if (item === TABLE_ITEMS[0]) {
+    await pickBlock(page, "表");
+    return;
+  }
   await tool(page, "表").click();
   await titem(page, item).click();
 }
@@ -270,11 +278,11 @@ test("K568-UI-005 色の小さな画面のキーボードと閉じ方：『文�
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("K568-UI-006 表のメニュー：『表』を押すと名前『表』のメニューが開き、項目は 表を入れる（3 行 × 3 列）・行を上に足す・行を下に足す・列を左に足す・列を右に足す・行を消す・列を消す・表を消す・セルをつなぐ・セルを分ける・見出しの行にする・見出しの列にする・見出しのセルにする の順。表の外では『表を入れる』以外が押せない", async ({
+test("K568-UI-006 表のメニュー（K-1452 で替えた）：表の中にカーソルを置くと浮く帯の最後に『表』が出て、押すと名前『表』のメニューが開き、項目は 表を入れる（3 行 × 3 列）・行を上に足す・行を下に足す・列を左に足す・列を右に足す・行を消す・列を消す・表を消す・セルをつなぐ・セルを分ける・見出しの行にする・見出しの列にする・見出しのセルにする の順。表の中では『表を入れる』は押せない形で『行を下に足す』は押せる。Esc で閉じて『表』に戻る。表の外で字を選んだ帯に『表』は無い", async ({
   page,
 }) => {
   await open(page, "empty");
-  await typeFresh(page, "表の外");
+  await insertTable(page);
   await tool(page, "表").click();
   await expect(tmenu(page)).toBeVisible();
   expect(
@@ -282,11 +290,15 @@ test("K568-UI-006 表のメニュー：『表』を押すと名前『表』の�
       .getByRole("menuitem")
       .evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim())),
   ).toEqual([...TABLE_ITEMS]);
-  expect(await isOff(titem(page, TABLE_ITEMS[0]))).toBe(false);
-  for (const name of TABLE_ITEMS.slice(1)) expect(await isOff(titem(page, name)), name).toBe(true);
+  expect(await isOff(titem(page, TABLE_ITEMS[0]))).toBe(true);
+  expect(await isOff(titem(page, "行を下に足す"))).toBe(false);
   await page.keyboard.press("Escape");
   await expect(tmenu(page)).toHaveCount(0);
   await expect(tool(page, "表")).toBeFocused();
+  await open(page, "plain");
+  await selectAll(page);
+  await expect(page.getByRole("toolbar", { name: BUBBLE, exact: true })).toBeVisible();
+  await expect(tool(page, "表")).toHaveCount(0);
 });
 
 test("K568-UI-007 表を入れる・打つ：『表を入れる』で見出し行 1 つ＋本文の行 2 つ・3 列の表が入り、1 行目は tableHeader・ほかは tableCell で、validateDoc を通る。見出しの字は太い。セルに打て、素の文字は「 | 」でつなぐ行で、Tab で次のセル・Shift+Tab で前のセル・最後のセルの Tab で行が 1 つ増える", async ({
@@ -390,7 +402,7 @@ test("K568-UI-010 見出しの切り替え：『見出しの行にする』で�
   await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
 });
 
-test("K568-UI-011 表を消す：『表を消す』で表ごと消え、前後の段落は残る。Ctrl／⌘+Z で表が戻る。表の外では押せない", async ({
+test("K568-UI-011 表を消す：『表を消す』で表ごと消え、前後の段落は残る。Ctrl／⌘+Z で表が戻る。表の外では『表』は帯に無い（K-1452 で替えた）", async ({
   page,
 }) => {
   await open(page, "empty");
@@ -401,10 +413,10 @@ test("K568-UI-011 表を消す：『表を消す』で表ごと消え、前後�
   await table(page, "表を消す");
   await expect.poll(async () => find(await outDoc(page), (n) => n.type === "table").length).toBe(0);
   expect(await outText(page)).toBe("前");
-  await tool(page, "表").click();
-  expect(await isOff(titem(page, "表を消す"))).toBe(true);
-  await page.keyboard.press("Escape");
-  // Esc の後の焦点は『表』の道具に在る（K568-UI-006）。編集欄に戻ってから戻す
+  // 表の外では浮く帯に『表』は無い（K-1451）：「前」を選んで帯が出たのを待ってから見る
+  await selectAll(page);
+  await expect(page.getByRole("toolbar", { name: BUBBLE, exact: true })).toBeVisible();
+  await expect(tool(page, "表")).toHaveCount(0);
   await body(page).click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(async () => find(await outDoc(page), (n) => n.type === "table").length).toBe(1);

@@ -1,14 +1,13 @@
 "use client";
 // 親のチケット（K-224・D-128.152・D-128.157）。打った字で一覧の口（K-92）を q と view=all で引き、候補から選ぶ。
-//   打ち終わってから 300ms 待って 1 回だけ引く（打つたびに口を呼ばない・G-16）。入力は 100 字まで（口の q の上限）
+//   打ち終わってから LIVE_QUERY_WAIT_MS（300ms・K-1400）待って 1 回だけ引く（打つたびに口を呼ばない・G-16）。入力は 100 字まで（口の q の上限）
 //   3 段目のチケットの下には作れないので、depth が 3 の候補は選べない（aria-disabled）
 //   口が落ちたら（500・429 など）欄の下に「候補を読み込めませんでした」。親なしで作れる。0 件は「見つかりません」
 //   下書きから戻した親は詳細の口で引き、番号と題名で欄に出す
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Button } from "@/components/k";
+import { Button, LIVE_QUERY_WAIT_MS } from "@/components/k";
 import { call } from "@/lib/api/call";
 
-const WAIT_MS = 300;
 const Q_MAX = 100;
 const MAX_DEPTH = 3;
 const LIMIT = 20;
@@ -84,7 +83,7 @@ export function ParentPicker({
           setActive(-1);
           setOpen(true);
         });
-    }, WAIT_MS);
+    }, LIVE_QUERY_WAIT_MS);
     return () => clearTimeout(t);
   }, [text, value]);
 

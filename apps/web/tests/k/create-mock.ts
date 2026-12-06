@@ -3,6 +3,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 import { shellData } from "./shell-answer";
+import { mockPriorities } from "./priorities-mock";
 
 export const WS = "aaaaaaaa-0000-4000-8000-000000000001";
 export const ME = "11111111-0000-4000-8000-000000000001";
@@ -49,6 +50,26 @@ export const MEMBERS = [
   { id: BOSS, display_name: "佐藤", kind_id: "human", deleted_at: null, suspended_at: null },
 ];
 
+/** 本物の既定の状態のマスタ（0071 の初めの段の並び・listTicketStages の答えの形：id・key・name・color_key・position・lock）。作る面の状態の欄（K-1442）が読む */
+export const DEFAULT_STAGES = (
+  [
+    ["todo", "未着手", "teal-light", "start"],
+    ["doing", "作業中", "indigo", null],
+    ["hold", "保留", "plum", null],
+    ["checking", "確認中", "teal", "system"],
+    ["awaiting_approval", "承認待ち", "amber", "system"],
+    ["running", "実行中", "coral", "system"],
+    ["done", "完了", "sage", "end"],
+  ] as const
+).map(([key, name, color_key, lock], i) => ({
+  id: `77777777-0000-4000-8000-00000000000${i + 1}`,
+  key,
+  name,
+  color_key,
+  position: i,
+  lock,
+}));
+
 /** 一覧の口（親の候補・つながりの候補）の答えに出る行（K-580 が候補を足せるよう、mockCreate の catalog で差し替えられる） */
 export interface CatalogRow {
   id: string;
@@ -71,6 +92,10 @@ export interface CreateMock {
   creates: Record<string, unknown>[];
   draftSaves: Record<string, unknown>[];
   draftDeletes: number;
+  /** 下書きの一覧の口（GET /me/ticket-drafts）を読んだ回数（?new=1 は頭の［下書き N］の件数のために 1 回・K-1472。下書きから開いたときも 1 回・K-1470） */
+  draftGets: number;
+  /** 作るときに使った下書きの id（本物と同じく、作った後にその id へ保存が来ても残さず、body と saved_at が null の 201 を返す・K-1470） */
+  usedDrafts: string[];
   listCalls: URLSearchParams[];
   /** 下書きの一覧の口を止めておく（開けると答える） */
   holdDrafts: Promise<void> | null;
@@ -95,6 +120,7 @@ export interface CreateMock {
 function detailOf(m: CreateMock) {
   const sent = (m.creates[m.creates.length - 1] ?? {}) as {
     kind_id?: string;
+    priority?: string;
     body?: { doc?: { content?: unknown[] } };
     fields?: Record<string, unknown>;
     specs?: string[];
@@ -107,7 +133,14 @@ function detailOf(m: CreateMock) {
   };
   const doc = sent.body?.doc ?? { type: "doc", content: [] };
   return {
-    ticket: { id: NEW_ID, number: "EG-133", title: "作った", due_on: null, start_on: null, priority: "mid" },
+    ticket: {
+      id: NEW_ID,
+      number: "EG-133",
+      title: "作った",
+      due_on: null,
+      start_on: null,
+      priority: sent.priority || "mid",
+    }, // v1.0.4 K-1427：送った優先度
     sections: [],
     body: { doc, text: (doc.content ?? []).map(textOf).join("\n"), version: sent.body?.doc ? 1 : 0 },
     fields: master.map((f) => ({ ...f, value: sent.fields?.[f.id] ?? null })),
@@ -129,6 +162,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     creates: [],
     draftSaves: [],
     draftDeletes: 0,
+    draftGets: 0,
+    usedDrafts: [],
     listCalls: [],
     holdDrafts: null,
     drafts: [],
@@ -173,6 +208,9 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       m.fieldReads.push(kind);
       r = ok(m.masters[kind] ?? [], { limit: 200 });
     } else if (p === "/api/v1/members") r = ok(MEMBERS, { limit: 200 });
+    // v1.0.4 K-1442：作る面が状態のマスタ（本物の既定の 7 つ・K-705 の答えの形）と節目（0 件・CS-H の K-1490）を読む
+    else if (p === "/api/v1/ticket_stages") r = ok(DEFAULT_STAGES, { limit: 50 });
+    else if (p === "/api/v1/ticket_milestones") r = ok([], { limit: 200 });
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 1, counts: { total: 0 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok([]);
     else if (p === "/api/v1/tickets" && req.method() === "GET" && m.listStatus !== 200) {
@@ -200,35 +238,61 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
         { next_cursor: null },
       );
     } else if (p === "/api/v1/tickets" && req.method() === "POST") {
-      m.creates.push(req.postDataJSON() as Record<string, unknown>);
+      const sent = req.postDataJSON() as Record<string, unknown>;
+      m.creates.push(sent);
       await m.createGate;
       r = m.createReplies.shift() ?? { status: 201, body: { data: { id: NEW_ID, number: "EG-133", title: "作った" } } };
+      // 本物と同じく、作れたら同じ処理で、作るときに使った下書き（draft_id）を消し、その id への後の保存は残さない（K-1470）
+      if (r.status === 201 && typeof sent["draft_id"] === "string") {
+        m.drafts = m.drafts.filter((d) => d.draft_id !== sent["draft_id"]);
+        m.usedDrafts.push(sent["draft_id"]);
+      }
     } else if (p === "/api/v1/me/ticket-drafts") {
       if (req.method() === "GET") {
+        m.draftGets += 1;
         if (m.holdDrafts) await m.holdDrafts;
         r = ok(m.drafts);
       } else if (m.draftSaveStatus >= 300) {
-        r = { status: m.draftSaveStatus, body: { error: "server_error", code: "INTERNAL" } };
+        m.draftSaves.push(req.postDataJSON() as Record<string, unknown>);
+        r =
+          m.draftSaveStatus === 413
+            ? {
+                status: 413,
+                body: { error: "payload_too_large", code: "PAYLOAD_TOO_LARGE", message: "送る内容が大きすぎます" },
+              }
+            : m.draftSaveStatus === 401
+              ? { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } }
+              : { status: m.draftSaveStatus, body: { error: "server_error", code: "INTERNAL" } };
       } else {
         const b = req.postDataJSON() as Record<string, unknown>;
         if (b["discard"]) m.draftDeletes += 1;
         m.draftSaves.push(b);
-        // 本物と同じく、残した下書きは次の一覧の口の答えに出る（消す保存は消える）
+        if (!b["discard"] && m.usedDrafts.includes(String(b["draft_id"]))) {
+          await route.fulfill({
+            status: 201,
+            contentType: "application/json",
+            body: JSON.stringify({ data: { draft_id: b["draft_id"], body: null, saved_at: null } }),
+          });
+          return;
+        }
+        // 本物と同じく、残した下書きは次の一覧の口の答えの先頭に出る（一覧は新しい順）。消す保存は消え、答えは body と saved_at が null（0090 の ticket_draft_save）
         const rest = m.drafts.filter((d) => d.draft_id !== b["draft_id"]);
         m.drafts = b["discard"]
           ? rest
           : [
-              ...rest,
               {
                 draft_id: String(b["draft_id"]),
                 body: (b["body"] ?? {}) as Record<string, unknown>,
                 saved_at: "2026-11-16T01:42:00Z",
               },
+              ...rest,
             ];
-        r = {
-          status: 201,
-          body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
-        };
+        r = b["discard"]
+          ? { status: 201, body: { data: { draft_id: b["draft_id"], body: null, saved_at: null } } }
+          : {
+              status: 201,
+              body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
+            };
       }
     } else if (p === `/api/v1/tickets/${NEW_ID}/links`) {
       // 作った後の詳細のつながりのカード（K-452）が「開く」で読む口。最後に作った体の links から組む（K-580）
@@ -271,6 +335,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       });
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
+  // v1.0.4 K-1427：優先度の選ぶ欄は会社の優先度のマスタ（listTicketPriorities）を読む。既定の 高・中・低 で答える（後に足した差し替えが先に効く）
+  await mockPriorities(page);
   return m;
 }
 
@@ -286,6 +352,37 @@ export async function openCreate(page: Page, width = 1440) {
   const res = await page.goto("/tickets?new=1");
   expect(res?.status()).toBe(200);
 }
+/** 下書きから開く（K-1470：続きは下書きの一覧から開いたときだけ。道は /tickets?new=1&draft=<下書きの id>） */
+export async function openDraft(page: Page, draftId: string, width = 1440) {
+  await page.setViewportSize({ width, height: 900 });
+  const res = await page.goto(`/tickets?new=1&draft=${encodeURIComponent(draftId)}`);
+  expect(res?.status()).toBe(200);
+}
+/** 下書きの一覧の口の答えの 1 件（下書きから開く試験の準備） */
+export const draftRow = (draftId: string, body: Record<string, unknown>) => ({
+  draft_id: draftId,
+  body,
+  saved_at: "2026-11-16T01:42:00Z",
+});
+/** 書きかけのまま再読み込み・別の道へ移るとき、ブラウザの決まった小窓（beforeunload・K-1471）は「離れる」で受ける。
+ *  ほかの種類の小窓はこの道具では受けない（その試験が自分で見る） */
+export function acceptLeave(page: Page): void {
+  page.on("dialog", (d) => {
+    if (d.type() === "beforeunload") void d.accept();
+  });
+}
+/** この PC に置いた作る面の写しの鍵（K-60 の頃の形：kaname.ticket-draft:〈会社〉:〈本人〉・kaname.ticket-draft-id:〈会社〉:〈本人〉）。
+ *  詳細の本文の直しの写し kaname.ticket-draft.body.〈id〉（K-447）は数えない */
+export const createCopies = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    for (const s of [window.localStorage, window.sessionStorage])
+      for (let i = 0; i < s.length; i++) {
+        const k = s.key(i) ?? "";
+        if (k.startsWith("kaname.ticket-draft:") || k.startsWith("kaname.ticket-draft-id:")) out.push(k);
+      }
+    return out;
+  });
 /** 作った後に詳細へ移り切るのを待つ（K-260）。URL が移った（toHaveURL）だけでは、詳細の画面はまだ動き出していないことがある。
  *  その間に鍵（kaname.token）を消すと、動き出した詳細の画面が鍵の無いことを見てログインへ移し、次の開き直しの goto が取り消される（ERR_ABORTED）。
  *  詳細の見出し（差し替えた詳細の口の題名「作った」）は、詳細の画面が鍵を確かめて詳細の口を読んだ後にだけ出るので、これが出たら移り切った印 */
@@ -307,30 +404,34 @@ export const overflowX = (page: Page) =>
 export const jstDay = (days = 0): string =>
   new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 
-/** 期限の欄が小窓のボタンか（K-444 の後）。日付の欄（textbox「期限」）なら false。どちらも出るまで待つ */
-export async function dueIsDialog(page: Page): Promise<boolean> {
-  const box = page.getByRole("textbox", { name: "期限", exact: true });
-  const button = page.getByRole("button", { name: "期限", exact: true });
-  await expect(box.or(button)).toBeVisible();
-  return (await box.count()) === 0;
+/** 作る面の日付の欄（v1.0.4 K-1443・共通の DateField）を開き、ymd（YYYY-MM-DD）の日を 1 回押して決める。name は欄の name（start_on・due_on）。
+ *  引き金は button「<項目名> <日付か「日付を選ぶ」>」・開いた小窓は .k-datefield-pop。月の見出しとの差の数だけ「次の月」か「前の月」で送り、
+ *  日の名前「M月D日（曜）」を押すと小窓が閉じる。期限は今日より前を選べない（押せない形）ので、過去の日は投げる */
+export async function pickDate(page: Page, name: "start_on" | "due_on", ymd: string): Promise<void> {
+  if (name === "due_on" && ymd < jstDay(0)) throw new Error(`期限の欄は今日より前（${ymd}）を選べない`);
+  const field = page.locator(".k-datefield").filter({ has: page.locator(`#${name}-label`) });
+  await field.locator(".k-datefield-trigger").click();
+  const pop = page.locator(".k-datefield-pop");
+  await expect(pop).toBeVisible();
+  const [yy, mm, dd] = ymd.split("-").map(Number) as [number, number, number];
+  const want = `${yy}年 ${mm}月`;
+  const head = pop.locator(".k-datefield-month [aria-live]");
+  // 今の月の見出し「YYYY年 M月」との差の数だけ「次の月」か「前の月」を押す（開始日は過去の月にも戻る）
+  const [cy, cm] = ((await head.textContent()) ?? "").match(/\d+/g)?.map(Number) ?? [yy, mm];
+  const diff = yy * 12 + mm - ((cy ?? yy) * 12 + (cm ?? mm));
+  const step = pop.getByRole("button", { name: diff > 0 ? "次の月" : "前の月", exact: true });
+  for (let i = 0; i < Math.abs(diff); i += 1) await step.click();
+  await expect(head, "月を送り切れない").toHaveText(want);
+  const dow = "日月火水木金土"[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()];
+  await pop.getByRole("button", { name: `${mm}月${dd}日（${dow}）`, exact: true }).click();
+  await expect(pop).toBeHidden();
 }
 
-/** 期限を入れる（K-431 が持つ・日付の欄でも小窓のボタンでも通る）。空（""）は何も入れない。
- *  小窓では、月を送ってカレンダーの日（名前「12月1日（月）」）を押し、「〜にする」を押す。小窓は今日より前を選べないので、過去の日は投げる
- *  （過去を試す行は dueIsDialog で分ける）。作る面の欄の形が替わっても、この道具だけを直す */
+/** 期限を入れる（K-431 が持つ・v1.0.4 K-1443 から共通の日付の欄 DateField）。空（""）は何も入れない。
+ *  作る面の欄の形が替わっても、この道具だけを直す */
 export async function fillDue(page: Page, ymd: string): Promise<void> {
-  if (!(await dueIsDialog(page))) return page.getByRole("textbox", { name: "期限", exact: true }).fill(ymd);
   if (ymd === "") return;
-  if (ymd < jstDay(0)) throw new Error(`期限の小窓は今日より前（${ymd}）を選べない`);
-  await page.getByRole("button", { name: "期限", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
-  for (let i = 0; i < 24 && (await dlg.getByText(`${y}年 ${m}月`, { exact: true }).count()) === 0; i += 1)
-    await dlg.getByRole("button", { name: "次の月", exact: true }).click();
-  const week = "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
-  await dlg.getByRole("button", { name: /にする$/ }).click();
-  await expect(dlg).toHaveCount(0);
+  await pickDate(page, "due_on", ymd);
 }
 
 /** 作る面で親を選ぶ（K-442 が持つ・前の欄でも小窓でも通る）。親の小窓（K-443 の後）は入口「親チケットを決める」の小窓で探して選び「親にする」を押す。
@@ -372,7 +473,8 @@ export async function writeBody(page: Page, text: string): Promise<void> {
 export async function fillRequired(page: Page, title = "請求書を送る", body?: string) {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
-  await page.getByRole("option", { name: "高本", exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: "高本" }).click();
   await fillDue(page, jstDay(3));
   if (body) await writeBody(page, body);
 }

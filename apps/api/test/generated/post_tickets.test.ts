@@ -37,7 +37,7 @@ describe("POST /api/v1/tickets", () => {
     expect(readFileSync("apps/api/test/features/F4/create-ticket.test.ts", "utf8")).toContain("K60-API-008");
   });
   it("test_post_tickets_not_found", () => {
-    // UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない
+    // UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目・節目・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない
     // 本物の試験：apps/api/test/features/contract/k144-contract.test.ts の「K144-API-019」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/contract/k144-contract.test.ts", "utf8")).toContain("K144-API-019");
   });
@@ -80,6 +80,26 @@ describe("POST /api/v1/tickets", () => {
     // UNWANTED: IF 子チケットを写すと親子が 3 段を超えるなら、Kaname は 409 と E-DUP-002 を返し、チケットを作らない
     // 本物の試験：apps/api/test/features/F4/ticket-duplicate-children.test.ts の「K438-API-015」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F4/ticket-duplicate-children.test.ts", "utf8")).toContain("K438-API-015");
+  });
+  it("test_post_tickets_not_found_3", () => {
+    // UNWANTED: IF 会社の優先度のマスタに無い段を選んだなら、Kaname は 404 と E-PAGE-001 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-priority-master.test.ts の「K1424-API-002」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-priority-master.test.ts", "utf8")).toContain("K1424-API-002");
+  });
+  it("test_post_tickets_conflict_9", () => {
+    // UNWANTED: IF 理由を必須にする優先度を理由なしで選んだなら、Kaname は 409 と E-CONF-041 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-priority-master.test.ts の「K1424-API-003」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-priority-master.test.ts", "utf8")).toContain("K1424-API-003");
+  });
+  it("test_post_tickets_conflict_10", () => {
+    // UNWANTED: IF 理由を必須にしない優先度に理由を付けたなら、Kaname は 409 と E-CONF-042 を返し、何も書かない
+    // 本物の試験：apps/api/test/features/F4/ticket-priority-master.test.ts の「K1424-API-003」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/ticket-priority-master.test.ts", "utf8")).toContain("K1424-API-003");
+  });
+  it("test_post_tickets_conflict_11", () => {
+    // UNWANTED: IF 作るときに選べない状態を選んだなら、Kaname は 409 と E-CONF-040 を返し、チケットを作らない
+    // 本物の試験：apps/api/test/features/F4/create-stage.test.ts の「K1488-API-004」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F4/create-stage.test.ts", "utf8")).toContain("K1488-API-004");
   });
   it("test_post_tickets_too_large", () => {
     // UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない

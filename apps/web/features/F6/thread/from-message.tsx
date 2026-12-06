@@ -9,6 +9,7 @@ import { mmddTime } from "@/features/F4/create-ticket/detail-head";
 import { useAddDecision, useDecisions, useReloadAll } from "../decisions/use-decisions";
 import { DecisionDialog } from "../decisions/views";
 import { usePanelTab, type PanelTab } from "../scope";
+import { whoOf } from "./actor";
 import type { TimelineItem } from "./to-items";
 import { DecideAct, type PostView } from "./views";
 
@@ -52,7 +53,7 @@ function DecideFromMessage({
       />
       <DecisionDialog
         open={add.open}
-        from={{ who: item.actor?.display_name ?? "", time: mmddTime(item.at), text: body }}
+        from={{ who: whoOf(item.actor)?.display_name ?? "", time: mmddTime(item.at), text: body }}
         text={body}
         by={add.by}
         people={add.people}

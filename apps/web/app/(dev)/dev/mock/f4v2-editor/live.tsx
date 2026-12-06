@@ -375,9 +375,7 @@ function Live({ id, theme }: { id: LivePage; theme: Theme }) {
           titleValue="セイコー商事の 11 月分の請求書を送る"
           body="free"
           specs={SPEC_LINES}
-          {...(id === "f4v2-editor-more"
-            ? {}
-            : { head: <CreateHeadFull saved="下書きを自動で保存しました（10:42）" /> })}
+          {...(id === "f4v2-editor-more" ? {} : { head: <CreateHeadFull /> })}
           editor={read ? view : <DocEditor doc={doc} onChange={setDoc} />}
         />
         <Out doc={doc} />

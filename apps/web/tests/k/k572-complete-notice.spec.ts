@@ -477,14 +477,13 @@ test("K572-UI-020 入口の確かめ（ブラウザを使わない）：F5 の�
 });
 
 // X8：「完了にする」は下絵 v2 のとおり題の行に出る（F5 の帯は状態の知らせだけ）
-test("K572-UI-021 入口の置き場：「完了にする」は題の行（header.k-page-head の中）に 1 つだけ出て、帯（region「承認と実行」）の中には無い。帯の案内文は帯に残る。題の行で押すと同じ流れ（小窓）が開く", async ({
+test("K572-UI-021 入口の置き場：「完了にする」は題名の上の行の操作（.k-ntop-acts の中・K-1454）に 1 つだけ出て、帯（region「承認と実行」）の中には無い。帯の案内文は帯に残る。題の行で押すと同じ流れ（小窓）が開く", async ({
   page,
 }) => {
   await mockComplete(page, { specs: [spec(1, S1)] });
   await openTicketSettled(page);
-  await expect(page.locator("header.k-page-head").getByRole("button", { name: "完了にする", exact: true })).toHaveCount(
-    1,
-  );
+  // K-1454（v1.0.4）：題の行（header.k-page-head）の操作は題名の上の行の右 .k-ntop-acts に移った（K-1454.md 置き場所を移す表）
+  await expect(page.locator(".k-ntop-acts").getByRole("button", { name: "完了にする", exact: true })).toHaveCount(1);
   await expect(completeBtn(page)).toHaveCount(1);
   await expect(bandOf(page).getByRole("button", { name: "完了にする", exact: true })).toHaveCount(0);
   await expect(bandOf(page).getByText(MSG.completeHint)).toBeVisible();

@@ -73,6 +73,8 @@ export async function matchUser(
   expect((await mock.goto(`/dev/mock/f12-user/${id}`))?.status(), `モック ${id}`).toBe(200);
   await expect(mock.locator(`[data-mock="${id}"]`)).toBeVisible();
   await mock.evaluate(() => document.fonts.ready);
+  // 本番の側と同じく焦点を外す（小窓は開くと最初の欄に焦点を置き、焦点のある欄は項目名が濃い・D-128.193。片方だけ外すと焦点の在り処が食い違う・K-1440）
+  await mock.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await mock.mouse.move(0, 0);
   await settle(mock);
   const mockVals = await readVals(mock, pairs, "canvas");

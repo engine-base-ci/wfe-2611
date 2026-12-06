@@ -16,7 +16,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
 DOC = ROOT / "07_functional" / "段8-F7" / "決定ログに足す行.md"
 SELF = ROOT / "11_tickets" / "K-601.md"
-COUNT = 20
+COUNT = 21  # D-151.21（概要の節目の進み・D-151.10 を改める・2026-12-02）は v1.0.4 の K-1490 が運ぶ。K-601 自身の decisions は 1〜20（COUNT_K601）
+COUNT_K601 = 20
 
 
 def section_ids() -> list[str]:
@@ -40,7 +41,7 @@ def run_py(*args: str) -> subprocess.CompletedProcess[str]:
 
 class DecisionLogTest(unittest.TestCase):
     def test_K601_DC_001_section_rows(self) -> None:
-        """K601-DC-001 §151（題に「段 8」）がちょうど 1 つ・confirmed の印・表に D-151.1〜20 が順にちょうど 1 回ずつ（n 行目が D-151.n）"""
+        """K601-DC-001 §151（題に「段 8」）がちょうど 1 つ・confirmed の印・表に D-151.1〜21 が順にちょうど 1 回ずつ（n 行目が D-151.n）"""
         ids = section_ids()
         self.assertEqual(ids, [f"D-151.{n}" for n in range(1, COUNT + 1)], "表の並び（trace_gate は表の何行目かで番号を数える）")
 
@@ -73,7 +74,7 @@ class DecisionLogTest(unittest.TestCase):
         head = SELF.read_text(encoding="utf-8").split("---")[1]
         m = re.search(r"^decisions:\s*\[(.*)\]$", head, re.M)
         dec = [x.strip() for x in (m.group(1) if m else "").split(",")]
-        missing = [f"D-151.{n}" for n in range(1, COUNT + 1) if f"D-151.{n}" not in dec]
+        missing = [f"D-151.{n}" for n in range(1, COUNT_K601 + 1) if f"D-151.{n}" not in dec]
         self.assertEqual(missing, [])
 
 

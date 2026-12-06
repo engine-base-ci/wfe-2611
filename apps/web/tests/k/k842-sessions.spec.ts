@@ -191,6 +191,8 @@ async function start(page: Page, o: { sessions?: Sess[]; events?: Ev[]; passkeyO
   const ss = await mockSessions(page, o);
   await openAt(page, owner.token, PATH, width);
   await expect(devices(page)).toBeVisible();
+  // 読み込み中も区画の頭は出る（K-1405）。区画の中の棒が消えて答えが描かれてから進む
+  await expect(devices(page).locator(".k-page-loading-body")).toHaveCount(0);
   return { mk, ss };
 }
 
@@ -238,6 +240,7 @@ for (const [id, drive] of Object.entries(STATES)) {
           await mockSessions(page, { events: [EVENTS[0]!, EVENTS[0]!, EVENTS[1]!, EVENTS[0]!] });
           await openAt(page, owner.token, PATH, w);
           await expect(devices(page)).toBeVisible();
+          await expect(devices(page).locator(".k-page-loading-body")).toHaveCount(0);
           await drive?.(page);
         },
         { pairs: PAIRS, base: MOCK_BASE },

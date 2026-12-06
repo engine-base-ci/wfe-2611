@@ -1,8 +1,8 @@
 "use client";
 // 詳細の本文を直す差し込み（K-447）。読む形：本文（children）の前に右寄せの「本文を直す」（完了したチケット・前の形のチケットでは出さない）。
 //   押すと本文の場所が、上の帯（印・やめる・書き終える）・先に直された／ログイン切れの帯・口の断りの赤い箱・編集の部品（DocEditor）に替わる。
-//   編集の部品は押すまで描かない（動的読み込みなので取り込みも押したときだけ）。編集の間は最も近い .k-detail-card に
-//   data-body-editing="true" を付け、題の行のボタン（.k-page-acts）を CSS で引っ込める（ticket-detail.tsx に触らない）
+//   編集の部品は押すまで描かない（動的読み込みなので取り込みも押したときだけ）。編集の間は最も近い article.k-nticket に
+//   data-body-editing="true" を付け、題名の上の行の操作（.k-ntop-acts・K-1454）を CSS で引っ込める（ticket-detail.tsx に触らない）
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { DocEditor } from "@/features/F4/doc/editor";
 import { versionsHref } from "@/features/F4/versions/versions-href";
@@ -13,7 +13,7 @@ import "@/features/F4/doc/doc.css";
 import "@/features/F4/doc/extra.css";
 import "./body-edit.css";
 
-const CARD = ".k-detail-card";
+const CARD = "article.k-nticket";
 const EDITING_ATTR = "data-body-editing";
 const TEXTBOX = '[role="textbox"]';
 
@@ -44,7 +44,7 @@ export function BodyEditSlot({ ticket, children }: BodySlotProps): ReactNode {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [wantFocus, setWantFocus] = useState(false);
 
-  // 編集の間だけ、題の行のボタンを引っ込める印を詳細のカードに付ける
+  // 編集の間だけ、題名の上の行の操作を引っ込める印を詳細の頁（article.k-nticket）に付ける
   useEffect(() => {
     const card = rootRef.current?.closest(CARD);
     if (!card || !state.open) return;
