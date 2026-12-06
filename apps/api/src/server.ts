@@ -5,7 +5,7 @@ import { loadConfig, type Config, type StartupReport } from "@kaname/config";
 import { createPool } from "@kaname/db/pool";
 import { createMemberHub } from "@kaname/db/listen";
 import { createRepository } from "@kaname/db/repository";
-import { createAuth } from "@kaname/auth";
+import { createAuth, createOAuthHandler } from "@kaname/auth";
 import { createDeviceResolver, createSessionResolver } from "@kaname/auth/resolver";
 import { mailTag } from "@kaname/auth/signup";
 import { withDevice } from "./middleware/tenant.js";
@@ -21,6 +21,13 @@ import { ActionGateway, RateLimiter } from "@kaname/actions";
 import { assertApiStartup } from "./startup.js";
 import { nearLimitNotifier } from "./ops-alert.js";
 import { inquiryUploadRoute } from "./features/F12/inquiries/upload-route.js";
+import {
+  CIMD_ACTION,
+  cimdFetcher,
+  defaultDnsLookup,
+  registerCimd,
+  type DnsLookup,
+} from "./features/F1/oauth/cimd-action.js";
 
 export interface BootOptions {
   /** 起動時の存在確認の差し替え（テスト用。本番は S3 の HEAD） */
@@ -37,6 +44,8 @@ export interface BootOptions {
   mail?: MailLike;
   /** 外への口（関門 C1）が使う fetch（試験用。本番は実の fetch） */
   outboundFetch?: typeof fetch;
+  /** CIMD の行き先の名前を引く（K-1514・試験用。本番は node:dns）。CIMD の偽の文書は outboundFetch で差す */
+  dnsLookup?: DnsLookup;
 }
 /** 外への口（関門 C1）の上限：1 分あたり。登録の照合は運営のテナント × 宛先 1 つにまとまるので、人の速さの既定（30）より大きくする */
 const OUTBOUND_PER_MINUTE = 600;
@@ -113,15 +122,18 @@ export async function bootApi(config: Config, o: BootOptions = {}): Promise<Boot
     externalSigner: s3Presigner(s3c, config.storage.endpoint, config.storage.bucket),
   });
   // 会話が変わった知らせを受ける 1 本（D-113・台帳 X-008）。URL が無ければ持たない（画面は見に行く形のまま）
-  // 外への口（関門 C1）。登録の漏れたパスワードの照合が通る（K-51）。宛先は照合のサービスだけ
+  // 外への口（関門 C1）。登録の漏れたパスワードの照合が通る（K-51）。宛先は照合のサービスと、
+  //   OAuth の AI の身元の文書（K-1514・行為 oauth.cimd：宛先は client_id の URL の名前だけ・公開の番地だけは行為の中で確かめる）
   const outboundHooks = {
     policy: async () => "auto" as const,
-    destinationAllowed: async (r: { destination?: string }) => r.destination === "api.pwnedpasswords.com",
+    destinationAllowed: async (r: { actionRef: string; destination?: string }) =>
+      r.destination === "api.pwnedpasswords.com" || r.actionRef === CIMD_ACTION,
   };
   const limiter = new RateLimiter(OUTBOUND_PER_MINUTE);
   const actions = o.outboundFetch
     ? new ActionGateway(repo, outboundHooks, limiter, OUTBOUND_TIMEOUT_MS, o.outboundFetch)
     : new ActionGateway(repo, outboundHooks, limiter, OUTBOUND_TIMEOUT_MS);
+  registerCimd(actions, o.dnsLookup ?? defaultDnsLookup);
   const hub = config.listenDatabaseUrl ? createMemberHub({ url: config.listenDatabaseUrl }) : null;
   const close = async () => {
     await hub?.close();
@@ -160,6 +172,13 @@ export async function bootApi(config: Config, o: BootOptions = {}): Promise<Boot
     corsOrigin: config.webOrigins.join(","),
     // 確かめの口（K-262・staging の確かめの間だけ）。既定は閉じる
     edgeEcho: config.edgeEcho === true,
+    // OAuth の認可の側（K-1514）：/.well-known の文書と /oauth/*。issuer は API の出どころ
+    oauth: createOAuthHandler({
+      authPool,
+      baseURL: config.baseUrl,
+      webBaseURL: config.webBaseUrl ?? config.baseUrl,
+      fetchCimd: cimdFetcher(actions),
+    }),
     // 会話・記憶の契約の口は画面の口と同じ本体を通す。本人確認の取り直しはログインの部品に頼る（K-19）。登録は K-51、確認のリンクで確定するのは K-52、規約の今の版と同意は K-53
     contract: {
       // 口の振る舞いは apps/api/src/hooks の各ファイルの register（作り手の一覧 all.generated.ts・K-326）。
