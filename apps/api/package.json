@@ -16,6 +16,7 @@
     "@kaname/contracts": "workspace:*",
     "@kaname/db": "workspace:*",
     "@kaname/errors": "workspace:*",
+    "@kaname/mcp-ui": "workspace:*",
     "@kaname/notify": "workspace:*",
     "@kaname/secrets": "workspace:*",
     "@kaname/storage": "workspace:*",

@@ -83,6 +83,7 @@ changes_ignore:
   - "apps/api/src/routes/*"
   - "apps/api/src/hooks/all.generated.ts"
   - "apps/api/test/generated/*"
+  - "apps/mcp-ui/build/cards.generated.ts"
   - "apps/bridge/src/renderer/tokens.css"
   - "apps/web/lib/built-routes.ts"
   - "apps/web/lib/nav.ts"

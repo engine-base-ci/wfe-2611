@@ -21,6 +21,11 @@ import { ActionGateway, RateLimiter } from "@kaname/actions";
 import { assertApiStartup } from "./startup.js";
 import { nearLimitNotifier } from "./ops-alert.js";
 import { inquiryUploadRoute } from "./features/F12/inquiries/upload-route.js";
+import { CARD_HTML, type CardName } from "@kaname/mcp-ui/cards";
+
+/** Claude の中のカードの HTML（K-1519 の作り手が束ねた生成物 CARD_HTML）。MCP の resources/read の港 loadCard に差す（決め P31：
+ *  K-1516 の registerMcp の `loadCard: async () => null` は `loadCard: async (n) => CARD_HTML[n] ?? null`＝この関数に替える）。無ければ null（-32002） */
+export const loadCard = async (n: CardName): Promise<string | null> => CARD_HTML[n] ?? null;
 
 export interface BootOptions {
   /** 起動時の存在確認の差し替え（テスト用。本番は S3 の HEAD） */

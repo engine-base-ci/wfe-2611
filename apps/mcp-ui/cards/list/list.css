@@ -1,0 +1,108 @@
+/* K-1519 カード「一覧」の行と表と絞り（下絵 v105-claude-cards の frame.css の行・絞り・題名のボタンを写した物）。
+   値は Claude の変数と --k-s-*（余白）だけ。行の高さ 44 は公式の決まり */
+
+/* 行（選ぶと会話に送る） */
+.ccc-rows {
+  list-style: none;
+  display: grid;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccc-row {
+  min-width: 0;
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccc-row-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--k-s-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--k-s-xs);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ccc-row-btn:hover:not(:disabled) {
+  background: var(--color-background-secondary);
+}
+.ccc-row-btn:disabled {
+  cursor: default;
+}
+.ccc-row[data-picked] .ccc-row-btn {
+  background: var(--color-background-secondary);
+}
+.ccc-row-title {
+  display: grid;
+  min-width: 0;
+}
+.ccc-row-title b {
+  font-weight: var(--font-weight-normal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ccc-row-meta {
+  display: contents;
+}
+.ccc-row-who,
+.ccc-row-due {
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  white-space: nowrap;
+}
+.ccc-row-due[data-late] {
+  color: var(--color-text-danger);
+}
+@container card (max-width: 480px) {
+  .ccc-row-btn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--k-s-xs);
+    padding: var(--k-s-sm) var(--k-s-xs);
+  }
+  .ccc-row-title b {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ccc-row-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s-sm);
+    flex-wrap: wrap;
+  }
+}
+
+/* 全画面の形の見える絞り（メニューにしない）と、表の置き場と、表の中の題名のボタン */
+.ccc-filters {
+  display: flex;
+  gap: var(--k-s-sm);
+  flex-wrap: wrap;
+}
+.ccc-filters .k-btn[aria-pressed="true"] {
+  background: var(--color-background-secondary);
+  border-color: var(--color-border-primary);
+}
+.ccc-full-body {
+  min-width: 0;
+}
+.ccc-full-body[aria-busy="true"] {
+  opacity: 0.5;
+}
+.ccc-link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-secondary);
+  text-underline-offset: var(--k-s-xs);
+  cursor: pointer;
+}
+.ccc-link-btn:disabled {
+  cursor: default;
+}
