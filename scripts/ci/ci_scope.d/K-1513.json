@@ -6,7 +6,7 @@
     "apps/bridge/electron-builder.yml"
    ],
    "tests": [
-    "apps/bridge/test/k1513-release-sign.test.ts",
+    "apps/bridge/test/k1513-release-build.test.ts",
     "apps/bridge/test/k1513-release-manifest.test.ts"
    ]
   },

@@ -1,11 +1,11 @@
-// K-1513 目録と置き場・配る台本の流れ（runRelease）。偽の deps で順番と止め方を見る（設定と確かめは k1513-release-sign.test.ts）
+// K-1513 目録と置き場・配る台本の流れ（runRelease）。偽の deps で順番と止め方を見る（設定・指定・組み立ての命令は k1513-release-build.test.ts）。Mac も Windows も署名と公証なし（D-191.22）
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
 import { parseManifest, pickInstaller, pickUpdate } from "../../api/src/auth/bridge-release";
-import { type Entry, lib, V, ZIP, DMG, EXE, BUILD, OUT, ok, ng, fakeFs, fakeRun, deps } from "./k1513-fakes";
+import { type Entry, lib, V, ZIP, DMG, EXE, BUILD, OUT, ng, fakeFs, deps, LEFT_SIGN_ENV } from "./k1513-fakes";
 
 describe("K-1513 目録と置き場", () => {
-  it("K1513-REL-025 Universal の 1 本を Apple シリコンと Intel の両方の行に載せる・Windows は署名なし・ほかの物は載せない", async () => {
+  it("K1513-REL-025 Universal の 1 本を Apple シリコンと Intel の両方の行に載せる・Windows は exe を 2 行・ほかの物は載せない", async () => {
     const L = await lib();
     const names = [
       ZIP,
@@ -20,20 +20,19 @@ describe("K-1513 目録と置き場", () => {
       "Kaname-Bridge-0.261206.9300-universal.dmg",
       "Kaname-Bridge-Setup-0.261205.100.exe",
     ];
-    expect(L.collectFiles(names, V, { unsigned: false })).toEqual([
-      { platform: "mac", arch: "arm64", kind: "app", name: ZIP, signed: true },
-      { platform: "mac", arch: "x64", kind: "app", name: ZIP, signed: true },
-      { platform: "mac", arch: "arm64", kind: "installer", name: DMG, signed: true },
-      { platform: "mac", arch: "x64", kind: "installer", name: DMG, signed: true },
-      { platform: "win", arch: "x64", kind: "app", name: EXE, signed: false },
-      { platform: "win", arch: "x64", kind: "installer", name: EXE, signed: false },
+    expect(L.collectFiles(names, V)).toEqual([
+      { platform: "mac", arch: "arm64", kind: "app", name: ZIP },
+      { platform: "mac", arch: "x64", kind: "app", name: ZIP },
+      { platform: "mac", arch: "arm64", kind: "installer", name: DMG },
+      { platform: "mac", arch: "x64", kind: "installer", name: DMG },
+      { platform: "win", arch: "x64", kind: "app", name: EXE },
+      { platform: "win", arch: "x64", kind: "installer", name: EXE },
     ]);
-    expect(L.collectFiles([ZIP, DMG, EXE], V, { unsigned: true }).every((e) => e.signed === false)).toBe(true);
   });
 
   it("K1513-REL-026 欠けた物を 1 つずつ言う（何も無ければ 3 つとも）", async () => {
     const L = await lib();
-    const all = L.collectFiles([ZIP, DMG, EXE], V, { unsigned: false });
+    const all = L.collectFiles([ZIP, DMG, EXE], V);
     expect(L.missingParts(all)).toEqual([]);
     expect(L.missingParts(all.filter((e) => e.name !== ZIP))).toEqual([
       expect.stringContaining("Mac の入れ替え用の中身（universal の zip）ができていません"),
@@ -49,7 +48,7 @@ describe("K-1513 目録と置き場", () => {
 
   it("K1513-REL-027 置き場へ写して、置き場の物から指紋と大きさを数える（同じ名前は上書き・1 回だけ写す・元の並びを変えない）", async () => {
     const L = await lib();
-    const entries = L.collectFiles([ZIP, DMG, EXE], V, { unsigned: false });
+    const entries = L.collectFiles([ZIP, DMG, EXE], V);
     const before = JSON.parse(JSON.stringify(entries));
     const f = fakeFs();
     f.files.set(join(OUT, ZIP), "前に置いた古い中身");
@@ -89,7 +88,7 @@ describe("K-1513 目録と置き場", () => {
     const files = await L.placeFiles({
       buildDir: BUILD,
       outDir: OUT,
-      entries: L.collectFiles([ZIP, DMG, EXE], V, { unsigned: false }),
+      entries: L.collectFiles([ZIP, DMG, EXE], V),
       fsx: f.fsx,
     });
     const shaOk = files.map((e) => ({ ...e, sha256: "a".repeat(64) }));
@@ -104,52 +103,38 @@ describe("K-1513 目録と置き場", () => {
 });
 
 describe("K-1513 配る台本の流れ（runRelease）", () => {
-  const OPTS = { out: OUT, version: V, unsigned: false };
+  const OPTS = { out: OUT, version: V };
 
-  it("K1513-REL-030 そろえば：確かめ→組み立て→Mac→Windows→.app の確かめ→dmg の公証→印→dmg の確かめ→置き場→目録（最後）", async () => {
+  it("K1513-REL-030 そろえば：確かめ→組み立て→Mac→Windows→置き場→目録（最後）。署名・公証の命令は呼ばない", async () => {
     const L = await lib();
     const x = deps();
     expect(await L.runRelease(OPTS, x.d)).toBe(0);
-    expect(x.r.keys()).toEqual([
-      "pnpm mac",
-      "pnpm win",
-      "codesign --verify",
-      "codesign -dv",
-      "xcrun stapler validate app",
-      "spctl app",
-      "xcrun notarytool submit",
-      "xcrun stapler staple",
-      "xcrun stapler validate dmg",
-      "spctl dmg",
-    ]);
+    expect(x.r.keys()).toEqual(["pnpm mac", "pnpm win"]);
     expect(x.order.indexOf("build")).toBe(0);
     expect(x.f.ops.at(-1)).toBe(`rename ${join(OUT, "kaname-bridge.json.tmp")} -> ${join(OUT, "kaname-bridge.json")}`);
     expect(x.f.ops.filter((o) => o.startsWith("write") || o.startsWith("rename"))).toHaveLength(2);
     const m = JSON.parse(x.f.files.get(join(OUT, "kaname-bridge.json"))!);
     expect(m.version).toBe(V);
     expect(m.released_at).toBe("2026-12-06T00:30:00.000Z");
-    expect(m.files.map((e: Entry) => `${e.platform}/${e.arch}/${e.kind}/${e.name}/${e.signed}`)).toEqual([
-      `mac/arm64/app/${ZIP}/true`,
-      `mac/x64/app/${ZIP}/true`,
-      `mac/arm64/installer/${DMG}/true`,
-      `mac/x64/installer/${DMG}/true`,
-      `win/x64/app/${EXE}/false`,
-      `win/x64/installer/${EXE}/false`,
+    expect(m.files.map((e: Entry) => `${e.platform}/${e.arch}/${e.kind}/${e.name}`)).toEqual([
+      `mac/arm64/app/${ZIP}`,
+      `mac/x64/app/${ZIP}`,
+      `mac/arm64/installer/${DMG}`,
+      `mac/x64/installer/${DMG}`,
+      `win/x64/app/${EXE}`,
+      `win/x64/installer/${EXE}`,
     ]);
-    const win = x.r.calls.find((c) => c.cmd === "pnpm" && c.args.includes("--win"))!;
-    expect(win.env?.["CSC_LINK"]).toBeUndefined();
-    expect(win.env?.["CSC_KEY_PASSWORD"]).toBeUndefined();
     expect(x.logs.join("\n")).toContain(`版 ${V} を置きました（${OUT}）`);
   });
 
-  it("K1513-REL-031 作る前の確かめが赤なら 2 で終わり、何も組み立てず何も書かない", async () => {
+  it("K1513-REL-031 作る前の確かめが赤（Mac でない台）なら 2 で終わり、何も組み立てず何も書かない", async () => {
     const L = await lib();
-    const x = deps({ env: {} });
+    const x = deps({ platform: "linux" });
     expect(await L.runRelease(OPTS, x.d)).toBe(2);
     expect(x.built()).toBe(0);
     expect(x.r.calls).toEqual([]);
     expect(x.f.ops).toEqual([]);
-    expect(x.errs.join("\n")).toContain("署名の証明書がありません");
+    expect(x.errs.join("\n")).toContain("Mac の配る物は Mac（darwin）で作ります");
     expect(x.errs.join("\n")).toContain("配る物を作りませんでした");
   });
 
@@ -165,48 +150,17 @@ describe("K-1513 配る台本の流れ（runRelease）", () => {
     expect(mac.errs.join("\n")).toContain("Mac の配る物（Universal）の組み立てが失敗しました");
     const win = deps({}, { "pnpm win": ng() });
     expect(await L.runRelease(OPTS, win.d)).toBe(1);
-    expect(win.errs.join("\n")).toContain("Windows の配る物（x64・署名なし）の組み立てが失敗しました");
+    expect(win.errs.join("\n")).toContain("Windows の配る物（x64）の組み立てが失敗しました");
     for (const x of [b, mac, win]) expect(x.f.ops).toEqual([]);
   });
 
-  it("K1513-REL-033 できた物が欠けたら 1 で終わり、確かめにも進まず目録を書かない", async () => {
+  it("K1513-REL-033 できた物が欠けたら 1 で終わり、目録を書かない", async () => {
     const L = await lib();
     const x = deps({ list: () => [ZIP, DMG] });
     expect(await L.runRelease(OPTS, x.d)).toBe(1);
     expect(x.errs.join("\n")).toContain("Windows のインストーラ（Setup の exe）ができていません");
     expect(x.r.keys()).toEqual(["pnpm mac", "pnpm win"]);
     expect(x.f.ops).toEqual([]);
-  });
-
-  it("K1513-REL-034 .app の署名の確かめが赤なら 1 で終わり、公証に出さず目録を書かない", async () => {
-    const L = await lib();
-    const x = deps({}, { "xcrun stapler validate app": ng() });
-    expect(await L.runRelease(OPTS, x.d)).toBe(1);
-    expect(x.errs.join("\n")).toContain("公証の印（staple）が付いていません");
-    expect(x.r.keys()).not.toContain("xcrun notarytool submit");
-    expect(x.f.ops).toEqual([]);
-  });
-
-  it("K1513-REL-035 dmg の公証が通らない（Invalid・時間切れ）なら 1 で終わり、印を付けず目録を書かない", async () => {
-    const L = await lib();
-    for (const res of [ok(JSON.stringify({ status: "Invalid" })), ng("Error: timeout of 30m reached")]) {
-      const x = deps({}, { "xcrun notarytool submit": res });
-      expect(await L.runRelease(OPTS, x.d)).toBe(1);
-      expect(x.errs.join("\n")).toContain("dmg の公証が通りませんでした");
-      expect(x.r.keys()).not.toContain("xcrun stapler staple");
-      expect(x.f.ops).toEqual([]);
-    }
-  });
-
-  it("K1513-REL-036 dmg に印を付けられない・dmg の確かめが赤なら 1 で終わり、目録を書かない", async () => {
-    const L = await lib();
-    const st = deps({}, { "xcrun stapler staple": ng() });
-    expect(await L.runRelease(OPTS, st.d)).toBe(1);
-    expect(st.errs.join("\n")).toContain("dmg に公証の印を付けられませんでした");
-    const sp = deps({}, { "spctl dmg": { status: 3, stdout: "", stderr: "rejected" } });
-    expect(await L.runRelease(OPTS, sp.d)).toBe(1);
-    expect(sp.errs.join("\n")).toContain("dmg を Gatekeeper が通しません（spctl）");
-    for (const x of [st, sp]) expect(x.f.ops).toEqual([]);
   });
 
   it("K1513-REL-037 置き場へ写せない・指紋を数えられないなら 1 で終わり、目録を書かない（前の目録はそのまま）", async () => {
@@ -237,31 +191,16 @@ describe("K-1513 配る台本の流れ（runRelease）", () => {
       expect(x.f.ops.filter((o) => o.startsWith("write") || o.startsWith("rename"))).toEqual([]);
   });
 
-  it("K1513-REL-038 署名なし（開発用）：鍵なしで作り、署名と公証の確かめを飛ばし、目録は signed false・上げない注意を出す", async () => {
+  it("K1513-REL-038 手元に前の署名の環境変数が残っていても、Mac と Windows の組み立てに渡さず、出す文に値を書かない", async () => {
     const L = await lib();
-    const x = deps({ env: { PATH: "/usr/bin" } });
-    expect(await L.runRelease({ ...OPTS, unsigned: true }, x.d)).toBe(0);
-    expect(x.r.keys()).toEqual(["pnpm mac", "pnpm win"]);
-    const mac = x.r.calls[0]!;
-    expect(mac.args).toContain("-c.mac.identity=null");
-    expect(mac.env?.["CSC_IDENTITY_AUTO_DISCOVERY"]).toBe("false");
-    const m = JSON.parse(x.f.files.get(join(OUT, "kaname-bridge.json"))!);
-    expect(m.files.every((e: Entry) => e.signed === false)).toBe(true);
-    expect(x.logs.join("\n")).toContain("署名なしの版です（開発用）。staging・本番の置き場に上げないでください");
-  });
-
-  it("K1513-REL-039 秘密の値（証明書の合言葉・公証の鍵）を出す文に書かない（名前だけ）", async () => {
-    const L = await lib();
-    const half = { CSC_LINK: "/鍵/a.p12", CSC_KEY_PASSWORD: "SECRET-p12-pass", APPLE_API_ISSUER: "SECRET-issuer-uuid" };
-    const p = L.preflight({ platform: "darwin", env: half, unsigned: false, run: fakeRun().run });
-    expect(p.join("\n")).not.toMatch(/SECRET-/);
-    for (const x of [
-      deps(),
-      deps({}, { "xcrun notarytool submit": ok(JSON.stringify({ status: "Invalid" })) }),
-      deps({ env: half }),
-    ]) {
-      await L.runRelease(OPTS, x.d);
-      expect([...x.logs, ...x.errs].join("\n")).not.toMatch(/SECRET-/);
+    const x = deps({ env: { ...LEFT_SIGN_ENV } });
+    expect(await L.runRelease(OPTS, x.d)).toBe(0);
+    for (const c of x.r.calls) {
+      for (const k of ["CSC_LINK", "CSC_KEY_PASSWORD", "CSC_NAME", "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD"])
+        expect(c.env?.[k]).toBeUndefined();
+      expect(c.env?.["CSC_IDENTITY_AUTO_DISCOVERY"]).toBe("false");
+      expect(c.env?.["PATH"]).toBe("/usr/bin");
     }
+    expect([...x.logs, ...x.errs].join("\n")).not.toMatch(/SECRET-/);
   });
 });

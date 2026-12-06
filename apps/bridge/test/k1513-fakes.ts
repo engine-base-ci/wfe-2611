@@ -1,5 +1,6 @@
-// K-1513 の試験（k1513-release-sign.test.ts・k1513-release-manifest.test.ts）が使う偽の deps と決まった値。
+// K-1513 の試験（k1513-release-build.test.ts・k1513-release-manifest.test.ts）が使う偽の deps と決まった値。
 //   配る台本 scripts/release-lib.mjs は作る段で足すので、試験の中で読む（無い間は試験の本体で落ちる・準備で落ちない）
+//   Mac も Windows も署名と公証なしで配る（D-191.22：Apple Developer Program に今は入らない）。署名・公証の命令の偽は持たない
 import { join } from "node:path";
 
 export type Env = Record<string, string | undefined>;
@@ -10,29 +11,22 @@ export type Entry = {
   arch: "arm64" | "x64";
   kind: "app" | "installer";
   name: string;
-  signed: boolean;
   sha256?: string;
   size?: number;
 };
 export type Lib = {
   MANIFEST: string;
-  APP_DIR: string;
   stampVersion: (d?: Date) => string;
-  parseArgs: (argv: string[], d: { out: string }) => { out: string; version: string | null; unsigned: boolean };
-  preflight: (o: { platform: string; env: Env; unsigned: boolean; run: Run }) => string[];
-  macBuildArgs: (version: string, unsigned: boolean) => string[];
+  parseArgs: (argv: string[], d: { out: string }) => { out: string; version: string | null };
+  preflight: (o: { platform: string }) => string[];
+  macBuildArgs: (version: string) => string[];
   winBuildArgs: (version: string) => string[];
-  macBuildEnv: (env: Env, unsigned: boolean) => Env;
-  winBuildEnv: (env: Env) => Env;
-  verifyMacApp: (appPath: string, run: Run) => string[];
-  notarizeDmgArgs: (dmgPath: string, env: Env) => string[];
-  notaryAccepted: (stdout: string) => boolean;
-  verifyMacDmg: (dmgPath: string, run: Run) => string[];
-  collectFiles: (names: string[], version: string, o: { unsigned: boolean }) => Entry[];
+  buildEnv: (env: Env) => Env;
+  collectFiles: (names: string[], version: string) => Entry[];
   missingParts: (entries: Entry[]) => string[];
   placeFiles: (o: { buildDir: string; outDir: string; entries: Entry[]; fsx: Fsx }) => Promise<Entry[]>;
   writeManifest: (o: { outDir: string; manifest: unknown; fsx: Fsx }) => void;
-  runRelease: (opts: { out: string; version: string; unsigned: boolean }, deps: Deps) => Promise<number>;
+  runRelease: (opts: { out: string; version: string }, deps: Deps) => Promise<number>;
 };
 export type Fsx = {
   mkdir: (dir: string) => void;
@@ -66,50 +60,14 @@ export const OUT = join("/置き場-テスト", "配る物");
 export const ok = (stdout = "", stderr = ""): RunResult => ({ status: 0, stdout, stderr });
 export const ng = (stderr = "失敗", stdout = ""): RunResult => ({ status: 1, stdout, stderr });
 
-// 署名と公証が全部そろった Mac の答え（codesign -d は stderr に書く）
-export const CODESIGN_D = [
-  "Executable=/x/Kaname Bridge.app/Contents/MacOS/Kaname Bridge",
-  "Identifier=com.enginebase.kaname.bridge",
-  "Format=app bundle with Mach-O universal (x86_64 arm64)",
-  "CodeDirectory v=20500 size=1234 flags=0x10000(runtime) hashes=28+7 location=embedded",
-  "Authority=Developer ID Application: ENGINE BASE (TEAM123456)",
-  "Authority=Developer ID Certification Authority",
-  "Authority=Apple Root CA",
-  "TeamIdentifier=TEAM123456",
-].join("\n");
-export const SPCTL_OK =
-  "/x/Kaname Bridge.app: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: ENGINE BASE (TEAM123456)";
-export const SPCTL_DMG_OK = `/x/${DMG}: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: ENGINE BASE (TEAM123456)`;
-export const NOTARY_OK = JSON.stringify({
-  id: "11111111-2222-3333-4444-555555555555",
-  status: "Accepted",
-  message: "Processing complete",
-});
-export const IDENTITIES =
-  '  1) ABCDEF0123456789 "Developer ID Application: ENGINE BASE (TEAM123456)"\n     1 valid identities found';
-
-/** 偽の子のプロセス。呼んだ順を残し、決まった答えを返す（over で差し替え） */
+/** 偽の子のプロセス。呼んだ順を残し、決まった答えを返す（over で差し替え）。呼べるのは組み立ての pnpm だけ */
 export function fakeRun(over: Record<string, RunResult> = {}) {
   const calls: { cmd: string; args: string[]; env?: Env }[] = [];
   const key = (cmd: string, args: string[]) => {
-    if (cmd === "codesign") return args[0] === "--verify" ? "codesign --verify" : "codesign -dv";
-    if (cmd === "xcrun")
-      return `xcrun ${args[0]} ${args[1]}${args[1] === "validate" ? (String(args[2]).endsWith(".dmg") ? " dmg" : " app") : ""}`;
-    if (cmd === "spctl") return args.includes("execute") ? "spctl app" : "spctl dmg";
-    if (cmd === "security") return "security";
     if (cmd === "pnpm") return args.includes("--mac") ? "pnpm mac" : "pnpm win";
     return cmd;
   };
   const base: Record<string, RunResult> = {
-    "codesign --verify": ok(),
-    "codesign -dv": ok("", CODESIGN_D),
-    "xcrun stapler validate app": ok("The validate action worked!"),
-    "xcrun stapler validate dmg": ok("The validate action worked!"),
-    "xcrun stapler staple": ok("The staple and validate action worked!"),
-    "xcrun notarytool submit": ok(NOTARY_OK),
-    "spctl app": ok("", SPCTL_OK),
-    "spctl dmg": ok("", SPCTL_DMG_OK),
-    security: ok(IDENTITIES),
     "pnpm mac": ok(),
     "pnpm win": ok(),
   };
@@ -147,12 +105,14 @@ export function fakeFs(over: Partial<Fsx> = {}) {
   return { fsx, ops, files };
 }
 
-export const SIGNED_ENV: Env = {
+/** 手元に前の署名の環境変数が残っている形（D-191.22 の後は組み立てに渡さない） */
+export const LEFT_SIGN_ENV: Env = {
   CSC_LINK: "/鍵/developer-id.p12",
   CSC_KEY_PASSWORD: "SECRET-p12-pass",
-  APPLE_API_KEY: "/鍵/AuthKey_ABC123.p8",
-  APPLE_API_KEY_ID: "ABC123",
-  APPLE_API_ISSUER: "SECRET-issuer-uuid",
+  CSC_NAME: "ENGINE BASE",
+  WIN_CSC_LINK: "/鍵/w.pfx",
+  WIN_CSC_KEY_PASSWORD: "SECRET-w",
+  PATH: "/usr/bin",
 };
 
 export function deps(over: Partial<Deps> = {}, runOver: Record<string, RunResult> = {}, fsOver: Partial<Fsx> = {}) {
@@ -164,7 +124,7 @@ export function deps(over: Partial<Deps> = {}, runOver: Record<string, RunResult
   let built = 0;
   const d: Deps = {
     platform: "darwin",
-    env: { ...SIGNED_ENV },
+    env: { PATH: "/usr/bin" },
     run: (cmd, args, env) => {
       order.push(`run ${cmd} ${args.slice(0, 2).join(" ")}`);
       return r.run(cmd, args, env);
@@ -184,5 +144,3 @@ export function deps(over: Partial<Deps> = {}, runOver: Record<string, RunResult
   };
   return { d, r, f, logs, errs, order, built: () => built };
 }
-
-/** electron-builder.yml の頭の段の中身（注釈を外す） */
