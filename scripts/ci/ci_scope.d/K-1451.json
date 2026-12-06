@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/doc/editor/",
+    "apps/web/app/(dev)/dev/mock/f4v2-editor/",
+    "apps/web/features/F4/doc/bar-tools.tsx",
+    "apps/web/features/F4/doc/notion/",
+    "apps/web/app/(dev)/dev/mock/v104-notion/"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1451-bubble.spec.ts",
+    "apps/web/tests/k/k567-doc-editor.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1451-bubble.spec.ts": "編集の部品のファイル（apps/web/features/F4/doc/editor の doc-editor-live.tsx・doc-bar-live.tsx・doc-editor.tsx）を字で読み、固定の帯が無く BubbleMenu を使うことを確かめる（K1451-SRC-001）。読む置き場は data_links で結ぶ"
+ }
+}
