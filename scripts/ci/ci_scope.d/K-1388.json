@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1388-arrive.test.ts": "受け持ちの検査（K1388-AR-001・K1388-AR-002）が受け持ちの spec 18 本を兄弟の葉 K-1385 の apps/web/test/_lib/arrive-shape.ts と K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、押した直後の生の toHaveURL と poll せずに作り物の口の記録・数を読む文を数える。@kaname/web の中（apps/web）・K-1388"
+ }
+}
