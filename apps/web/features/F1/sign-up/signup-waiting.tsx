@@ -5,7 +5,7 @@
 //   再読み込み・戻る・進むでも印で今の状態を引き直す（期限切れ・別の端末で確定した後 を出し分ける・D-088.9）
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Callout, Loading, PAGE_ERROR, errorText } from "@/components/k";
+import { Button, Callout, BrandLoading, PAGE_ERROR, errorText } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { AuthFrame } from "./frame";
 import { readTicket, saveTicket, type SignupTicket } from "./store";
@@ -94,7 +94,7 @@ export function SignupWaiting() {
         <>
           {/* 枠と見出しを先に出し、文は 3 秒たっても状態が引けないときだけ（D-144.8・キャンバス AuthVerifyLoading） */}
           <h1>確認メールを送りました</h1>
-          <Loading label="読み込んでいます…" />
+          <BrandLoading label="読み込んでいます…" />
         </>
       ) : null}
       {state === "sent" ? (

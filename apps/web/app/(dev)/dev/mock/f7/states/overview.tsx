@@ -281,9 +281,9 @@ const SECTION_LATER = [
     minutes: 5,
   }),
 ];
-const MINE_ROWS: ListItem[] = [...SECTION_OVERDUE_TODAY, ...SECTION_WEEK, ...SECTION_LATER];
+export const MINE_ROWS: ListItem[] = [...SECTION_OVERDUE_TODAY, ...SECTION_WEEK, ...SECTION_LATER];
 
-const COLUMNS: Columns = { visible: [...COLUMN_KEYS], toggle: () => undefined, reset: () => undefined };
+export const COLUMNS: Columns = { visible: [...COLUMN_KEYS], toggle: () => undefined, reset: () => undefined };
 const APPROVALS: Approvals = {
   state: "ok",
   rows: [
@@ -366,7 +366,7 @@ function MinePhone({ theme }: { theme: Theme }) {
 }
 
 // ---------------------------------------------------------------- 概要（#14）
-const OVERVIEW: OverviewPanelsProps = {
+export const OVERVIEW: OverviewPanelsProps = {
   feed: {
     filters: [{ label: "すべて", current: true }, { label: "人" }, { label: "AI の実行" }, { label: "決定" }],
     days: [
@@ -470,14 +470,14 @@ const OVERVIEW: OverviewPanelsProps = {
 };
 
 // ---------------------------------------------------------------- カレンダー（#15・#16）
-const TODAY = new Date(2026, 10, 2);
+export const TODAY = new Date(2026, 10, 2);
 const cal = (number: string, title: string, kindTone: CalItem["kindTone"], late = false): CalItem => ({
   number,
   title,
   kindTone,
   ...(late ? { late } : {}),
 });
-const CAL_CELLS = buildMonthCells({
+export const CAL_CELLS = buildMonthCells({
   year: 2026,
   month: 11,
   today: TODAY,
@@ -501,7 +501,7 @@ const CAL_CELLS = buildMonthCells({
     ],
   },
 });
-const CAL_NO_DATE = [
+export const CAL_NO_DATE = [
   { number: "EG-150", title: "紹介先リストの洗い出し" },
   { number: "EG-151", title: "LP の問い合わせ文面を直す" },
   { number: "EG-152", title: "展示会の出展可否を決める" },
@@ -535,7 +535,6 @@ function CalendarBody({ selectedKey }: { selectedKey?: string } = {}) {
         monthLabel="2026年 11月"
         span="月"
         basis="期限"
-        assignee="すべて"
         cells={selectedKey ? CAL_CELLS.map((c) => (c.key === selectedKey ? { ...c, selected: true } : c)) : CAL_CELLS}
         tray={<NoDateTray variant="calendar" items={CAL_NO_DATE} />}
       />
@@ -545,7 +544,7 @@ function CalendarBody({ selectedKey }: { selectedKey?: string } = {}) {
 
 // ---------------------------------------------------------------- ガント（#17〜#19・#39）
 const d = (m: number, day: number): Date => new Date(2026, m - 1, day);
-const GANTT_ROWS: GanttRow[] = [
+export const GANTT_ROWS: GanttRow[] = [
   { id: "m1", title: "保守更新", owner: "", stage: "", kind: "milestone", start: d(11, 15) },
   { id: "m2", title: "11月 締め", owner: "", stage: "", kind: "milestone", start: d(11, 30) },
   {
@@ -676,13 +675,13 @@ const GANTT_ROWS: GanttRow[] = [
     end: d(11, 5),
   },
 ];
-const GANTT_NO_DATE = [
+export const GANTT_NO_DATE = [
   { number: "EG-131", title: "セイコー様 来期の提案" },
   { number: "JD-199", title: "京蟻 管理画面の改善案" },
   { number: "KR-036", title: "年末調整の準備" },
   { number: "EG-132", title: "展示会の出展を決める" },
 ];
-const GANTT_RANGE = { start: d(10, 26), end: d(11, 30) };
+export const GANTT_RANGE = { start: d(10, 26), end: d(11, 30) };
 
 function GanttBody({ open = false, hint }: { open?: boolean; hint?: ReactNode }) {
   return (
@@ -694,7 +693,6 @@ function GanttBody({ open = false, hint }: { open?: boolean; hint?: ReactNode })
         range={GANTT_RANGE}
         today={TODAY}
         groupBy="親子"
-        assignee="すべて"
         noDateCount={GANTT_NO_DATE.length}
         noDateOpen={open}
         tray={<NoDateTray variant="gantt" items={GANTT_NO_DATE} />}

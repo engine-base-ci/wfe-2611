@@ -1,14 +1,17 @@
 "use client";
 // 詳細の組み立て（段 5 の作り直した下絵）。今の詳細（k-detail-*）と同じ外枠・題の行。項目は右のパネル。見た目だけ
-import { Bot, PanelRight } from "lucide-react";
+import { Bot } from "lucide-react";
 import type { ReactNode } from "react";
 import { Callout, Dialog, Button, Select, TextArea } from "@/components/k";
+import { personTone } from "@/components/k/tone";
 import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
 import { ParentEntry } from "@/features/F4/parent/views";
+import { PanelClose } from "./notion/notion-parts";
 import { SpecsItem, type SpecLine } from "./views";
 import { TalkBody } from "./thread-views";
 import { Frame, KIND, ME, STAGE, TICKET } from "@/app/(dev)/dev/mock/f4/frame";
 import "@/features/F4/create-ticket/ticket-detail.css";
+import "@/features/F7/overview/tones.css";
 import "@/features/F4/create-ticket/create-ticket.css";
 import type { Theme } from "@/lib/theme";
 import "./doc.css";
@@ -46,9 +49,7 @@ export function ItemsPanel({
   const V = (k: string, v: ReactNode): ReactNode => overrides[k] ?? v;
   return (
     <aside aria-label="チケットのパネル" className="k-detail-panel">
-      <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
-        <PanelRight size={16} aria-hidden="true" />
-      </button>
+      <PanelClose />
       <nav aria-label="パネルのタブ" className="k-detail-tabs">
         <button type="button" aria-current={tab === "attr" ? "page" : undefined}>
           項目
@@ -74,7 +75,7 @@ export function ItemsPanel({
                 v={V(
                   "担当者",
                   <span className="k-detail-who">
-                    <span className="k-detail-avatar" aria-hidden="true">
+                    <span className="k-detail-avatar" aria-hidden="true" data-f7-tone={personTone(ME.id)}>
                       {ME.initial}
                     </span>
                     {ME.name}

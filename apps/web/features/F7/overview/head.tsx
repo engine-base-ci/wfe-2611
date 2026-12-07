@@ -4,47 +4,13 @@
 //   タブ（キャンバス Main の header nav）：自分に関わるもの・概要・一覧・カレンダー・ガント。今いるものに aria-current="page"。
 //   スマホ（767 以下）はガントのタブを出さない（キャンバス MobileList のとおり）
 import type { ReactNode } from "react";
+import type { Tone } from "@/components/k/tone";
 import "../../F4/ticket-list/ticket-list.css";
 import "./tones.css";
 import "./overview.css";
 
-/** 色の段（tones.css） */
-export type Tone =
-  | "neutral"
-  | "indigo"
-  | "tertiary"
-  | "warning"
-  | "progress"
-  | "amber"
-  | "success"
-  | "danger"
-  | "hold"
-  | "teal"
-  | "teal-light"
-  | "lavender"
-  | "plum"
-  | "coral"
-  | "sage";
-
-/** 状態の名前 → 色の段（キャンバス Main・Gantt の状態の色と同じ組） */
-export const STAGE_TONE: Readonly<Record<string, Tone>> = {
-  未着手: "neutral",
-  作業中: "indigo",
-  確認中: "tertiary",
-  承認待ち: "warning",
-  実行中: "progress",
-  渡し中: "amber",
-  完了: "success",
-  保留: "hold",
-};
-
-/** 種別の名前 → 色の段（キャンバス Main・Calendar：タスク teal・QA 赤・課題 橙・会議 紫） */
-export const KIND_TONE: Readonly<Record<string, Tone>> = {
-  タスク: "teal",
-  QA: "danger",
-  課題: "warning",
-  会議: "tertiary",
-};
+/** 色の段と状態・種別の色の決めは components/k/tone.ts 1 か所（v1.0.4 K-1439・D-128.190）。ここは前の読み方のために書き出し直すだけ */
+export { KIND_TONE, STAGE_TONE, type Tone } from "@/components/k/tone";
 
 export type ViewKey = "mine" | "overview" | "list" | "calendar" | "gantt";
 

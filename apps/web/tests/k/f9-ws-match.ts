@@ -69,6 +69,9 @@ export const WS_PAIRS: FidelityPair[] = [
   pair("dialog", ".k-dialog", ["width", "x", "y", "background-color", "border-top-left-radius"]),
   pair("dialog-title", ".k-dialog h2", ["x", "y", ...TEXT]),
   pair("dialog-btn", ".k-dialog button[data-variant]", ["x", "y", ...CTRL]),
+  // v1.0.4 K-1426（優先度のマスタ）：色と印の顔と、「理由が必須」「既定」の札
+  pair("face", ".k-f9s-stage-row .k-face", ["height", "x", "color", "texts"]),
+  pair("badge", ".k-f9s-stage-row .k-badge", ["height", "x", "background-color", ...TEXT]),
 ];
 
 // 本文の編集欄（K-567 の DocEditor）は遅く読む。読み込みの間の枠（aria-busy）と読み終えた欄は高さが違うので、読み終えてから比べる
@@ -83,7 +86,7 @@ export async function matchWs(
   id: string,
   width: number,
   drive: (page: Page) => Promise<void>,
-  opts: { pairs?: FidelityPair[]; skip?: readonly string[] } = {},
+  opts: { pairs?: FidelityPair[]; skip?: readonly string[]; base?: string } = {},
 ): Promise<{ rows: FidelityRow[]; bad: string[] }> {
   const pairs = opts.pairs ?? WS_PAIRS;
   const vp = { width, height: width === 375 ? 812 : 900 };
@@ -92,9 +95,12 @@ export async function matchWs(
 
   const mock = await browser.newPage({ viewport: vp, colorScheme: "light", reducedMotion: "reduce" });
   await blockBridge(mock);
-  expect((await mock.goto(`/dev/mock/f9/${id}`))?.status(), `モック ${id}`).toBe(200);
+  // base：下絵の置き場（既定は /dev/mock/f9。v1.0.4 K-1426 は /dev/mock/v104-controls）
+  expect((await mock.goto(`${opts.base ?? "/dev/mock/f9"}/${id}`))?.status(), `モック ${id}`).toBe(200);
   await expect(mock.locator(`[data-mock="${id}"] .k-me-page`)).toBeVisible();
   await mock.evaluate(() => document.fonts.ready);
+  // 本番の側と同じく焦点を外す（小窓は開くと最初の欄に焦点を置き、焦点のある欄は項目名が濃い・D-128.193。片方だけ外すと焦点の在り処が食い違う・K-1440）
+  await mock.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await mock.mouse.move(0, 0);
   await settle(mock);
   const mockVals = await readVals(mock, pairs, "canvas");

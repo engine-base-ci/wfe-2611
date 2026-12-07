@@ -83,6 +83,7 @@ function phoneSections(rows: readonly ListItem[]): MobileSection[] {
         number: r.number,
         title: r.title,
         stage: r.stage?.name ?? "",
+        stageKey: r.stage?.key ?? null,
         who: r.delegated_to_clone ? `${r.assignee?.display_name ?? ""}のAI` : (r.assignee?.display_name ?? ""),
         due: mmdd(r.due_on),
         late: r.overdue,

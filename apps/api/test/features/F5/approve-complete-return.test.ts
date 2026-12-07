@@ -63,7 +63,7 @@ describe("K-63 承認して完了する：承認・差し戻し（口・本物�
     expect(remake.created_by).toBe(d.by.id); // 作り直しの実行の created_by は任せた人（鎖を保つ・差し戻した人ではない）
     expect(await runsOf(t.id, "execute")).toHaveLength(0);
     expect(await stageKeyOf(t.id)).toBe("running");
-    expect((await messagesOf(t.id)).at(-1)!.body).toContain("高本が差し戻しました");
+    expect((await messagesOf(t.id)).filter((m) => m.kind !== "change").at(-1)!.body).toContain("高本が差し戻しました");
   });
 
   it("K63-API-007 承認待ち × 差し戻すで理由が空・空白だけ・全角空白だけ：422・E-VAL-020（欄 note）・何も書かない", async () => {
@@ -287,7 +287,7 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     const r = await giveBack(boss, d.approvalId, note);
     expect(r.status, await r.clone().text()).toBe(201);
     expect((await approvalRow(d.approvalId))["return_reason"]).toBe(note);
-    expect((await messagesOf(t.id)).at(-1)!.body).toContain(note);
+    expect((await messagesOf(t.id)).filter((m) => m.kind !== "change").at(-1)!.body).toContain(note);
     const remake = (await runsOf(t.id, "make")).at(-1)!;
     expect(String((await jobOf(remake.bridge_job_id!))["prompt"])).toContain(note);
     expect(JSON.stringify(await json(r))).not.toContain("E-VAL-021"); // 上限のエラーは無い（欠番）

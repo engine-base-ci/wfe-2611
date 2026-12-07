@@ -95,7 +95,6 @@ COMPOSER_CSS = """
 .composer .cabove>*{pointer-events:auto}
 .composer,.composer *{min-width:0}
 .composer .cbox{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r-xl);padding:8px 12px}
-.composer:focus-within .cbox{border-color:var(--primary);outline:2px solid var(--primary-c)}
 .composer textarea{display:block;width:100%;border:0;background:none;font:inherit;font-size:14px;line-height:1.5;resize:none;min-height:48px;max-height:240px;padding:6px 2px}
 .composer textarea:focus-visible{outline:none}
 .cchips{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 6px}
