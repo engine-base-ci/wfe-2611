@@ -1,0 +1,361 @@
+"use client";
+// チケットの一覧の画面（K-251・画面 tickets・道 /tickets）。キャンバス OnHome（はじめて・0 件）と Main（自分に関わるもの）。
+//   外枠（TicketShell・K-138）の中に、見出しの帯（h1「チケット」と補足「すべてのグループ」・見え方のタブ）と本文の行。
+//   帯とタブは一覧を読む前に描く。読み込み中の文は 3 秒より長いときだけ（D-144.8）。読めなかったら正本のエラーの 1 件（D-142.2）。
+//   0 件で読めたら、あいさつと空の箱・右の列にはじめにやること。チケットが在れば、自分に関わるものの部品（数の札・絞り）と表・右の列。
+//   帯に作るボタンは置かない（作る入口は外枠と空の箱・主は 1 つ）。
+// K-252（キャンバス List）：一覧（?view=all）とグループの一覧（?scope=<id>）に検索条件の箱と表の上の道具・行の頭の選ぶ印。
+//   グループの一覧は帯の h1 がグループの名前と「（頭字）」・口に scope_id と view=all。見えない・無い・uuid でないグループは h1「チケット」と「見つかりませんでした」。
+// K-1411（D-128.185・D-128.186）：行を押すと、どの幅でも移らずに一覧の上に 3 段の窓（① 右 → ② 中央 → ③ 詳細の頁）が重なる。
+//   窓の状態は URL（?open=<番号>・&peek=center）が持ち（usePeek）、窓の置き場（TicketPeekHost）は外枠の中に 1 つ。
+//   列の数・左のメニュー・自分に関わるものの右の列は、窓を開いても替えない（前の横の詳細と幅の段は外した）
+// K-600（段 8 の差し込み口）：概要・カレンダー・ガントの本体・数の札・絞りの行を F7 の差し込み口で包む（入れた時点では今のまま）。
+//   URL の絞りの組（K-472・K-473 の欄の名前と sort）を extra として一覧の口にそのまま足し、答えの meta.counts を札に渡す。
+//   概要・カレンダー・ガントのときは一覧の口を読まない。グループを選んでも、その見え方（区画が本物のとき）を残す
+// K-1415：窓（K-1411 の TicketPeekHost）に今の見え方の読み直しを渡す（窓から消した後・元に戻した後に呼ぶ・D-128.187・answer=7089daddfb52）。
+//   一覧の見え方は一覧の読み直し、カレンダー・ガントはその区画の問い合わせ（鍵の頭 f7-calendar・f7-gantt）を読み直す。区画の部品は触らない
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { isUuid } from "@kaname/contracts";
+import { ErrorState, Loading, SkelBar } from "@/components/k";
+import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
+import * as F7 from "@/features/F7/list-slots";
+import { FILTER_KEYS } from "@/features/F7/saved/filter-params";
+import { getToken } from "@/lib/api/client";
+import { me } from "@/lib/auth/ext";
+import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
+import { ShellFrame } from "../create-ticket/shell-host";
+import { useUrlExtra } from "./filter-band";
+import { ListEmpty } from "./list-empty";
+import { TicketPeekHost } from "../ticket-peek/peek-host";
+import { usePeek, type Peek } from "../ticket-peek/use-peek";
+import { useColumns } from "./list-columns";
+import { ListSearch, ListTools } from "./list-filter";
+import { MineCards, MineFilter } from "./list-mine-parts";
+import { FirstSide, MainSide } from "./list-side";
+import { ListTable, type OpenRow } from "./list-table";
+import { ListViews } from "./list-views";
+import {
+  useApprovals,
+  useSetupTasks,
+  useTicketList,
+  type Counts,
+  type ListExtra,
+  type ListView,
+  type TicketList,
+} from "./use-ticket-list";
+import "./ticket-list.css";
+
+const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+
+/** 概要・カレンダー・ガント（F7 の区画が描く見え方） */
+type ViewTab = "overview" | "calendar" | "gantt";
+const isViewTab = (v: ListView): v is ViewTab => v === "overview" || v === "calendar" || v === "gantt";
+const VIEW_LABEL: Record<ListView, string> = {
+  mine: "自分に関わるもの",
+  all: "一覧",
+  overview: "概要",
+  calendar: "カレンダー",
+  gantt: "ガント",
+};
+
+/** カレンダー・ガントの区画の問い合わせの鍵の頭（use-calendar-data.ts・use-gantt-data.ts と同じ） */
+const CALENDAR_KEY = ["f7-calendar"] as const;
+const GANTT_KEY = ["f7-gantt"] as const;
+
+/** 窓から消した後・元に戻した後に読み直す、今の見え方の読み（概要は持たない） */
+function useViewReload(view: ListView, listReload: () => void): (() => void) | undefined {
+  const qc = useQueryClient();
+  return useMemo(() => {
+    if (view === "calendar") return () => void qc.invalidateQueries({ queryKey: CALENDAR_KEY });
+    if (view === "gantt") return () => void qc.invalidateQueries({ queryKey: GANTT_KEY });
+    if (view === "overview") return undefined;
+    return listReload;
+  }, [qc, view, listReload]);
+}
+
+/** 本人の名前と、書けるグループがあるか（外枠と同じ問い合わせを分け合う。口を 2 回呼ばない） */
+function useViewer(enabled: boolean): { name: string; canCreate: boolean } {
+  const who = useQuery({ queryKey: ["me"], queryFn: me, enabled, ...ONCE, retryOnMount: false }); // /me は 1 画面 1 回：断られた後に付いた部品が読み直さない（K235-UI-006）
+  const scopes = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes("tickets"), enabled, ...ONCE });
+  return {
+    name: who.data?.display_name ? String(who.data.display_name) : "",
+    canCreate: (scopes.data?.writable.length ?? 0) > 0,
+  };
+}
+
+/** ?scope= のグループ。none＝絞らない・pending＝グループを読んでいる・bad＝見えない／無い／uuid でない・
+ *  error＝グループの口が失敗した（読み込みの失敗。見つからないとは別・K252-UI-022） */
+type ScopeState =
+  | { state: "none" }
+  | { state: "pending" }
+  | { state: "bad" }
+  | { state: "error"; code: string; retry: () => void }
+  | { state: "ok"; row: ScopeRow; tone: string };
+
+/** グループの口の失敗を正本のエラーの 1 件に（readScopes は口の答えを result に付けて投げる） */
+const scopeErrorCode = (e: unknown): string => {
+  const r = (e as { result?: Parameters<typeof errorCodeOf>[0] } | null)?.result;
+  return r ? errorCodeOf(r) : PAGE_ERROR.loadFailed;
+};
+
+function useScope(scope: string | null, enabled: boolean): ScopeState {
+  const valid = scope !== null && isUuid(scope);
+  const scopes = useQuery({
+    queryKey: SCOPES_KEY,
+    queryFn: () => readScopes("tickets"),
+    enabled: enabled && valid,
+    ...ONCE,
+  });
+  if (scope === null) return { state: "none" };
+  if (!valid) return { state: "bad" };
+  if (scopes.isError) return { state: "error", code: scopeErrorCode(scopes.error), retry: () => void scopes.refetch() };
+  if (!scopes.isSuccess) return { state: "pending" };
+  const row = scopes.data.rows.find((s) => s.id === scope);
+  return row ? { state: "ok", row, tone: scopeTone(scopes.data.rows, row.id) } : { state: "bad" };
+}
+
+function ListHead({ view, scope, extra }: { view: ListView; scope: ScopeState; extra: ListExtra }) {
+  const group = scope.state === "ok" ? scope.row : null;
+  const code = group ? group.ticket_prefix || group.name.slice(0, 1) : "";
+  return (
+    <header className="k-page-head k-list-head">
+      <div className="k-list-head-row">
+        {group && scope.state === "ok" ? (
+          <span className="k-list-scope-mark" data-tone={scope.tone} aria-hidden="true">
+            {code}
+          </span>
+        ) : null}
+        {scope.state === "pending" ? (
+          // グループの答えを待つ間は名前の所を棒（「チケット」と出して後で「営業」に替えない・R13・K-1404）
+          <h1 id="tickets-title" aria-label="読み込んでいます">
+            <SkelBar w="short" />
+          </h1>
+        ) : (
+          <h1 id="tickets-title">{group ? group.name : "チケット"}</h1>
+        )}
+        {group ? (
+          <span className="k-list-dim">（{code}）</span>
+        ) : scope.state === "none" ? (
+          <span className="k-list-dim">すべてのグループ</span>
+        ) : null}
+      </div>
+      <ListViews view={view} scope={group ? group.id : null} extra={extra} />
+    </header>
+  );
+}
+
+interface SideState {
+  /** 窓に開いている番号（閉じていれば null）。行の印（data-open）は一覧の行から番号の合う行の id を引く（直に開いた・再読み込みでも付く） */
+  openNumber: string | null;
+  onOpen: OpenRow;
+}
+
+interface BodyProps {
+  view: ListView;
+  /** グループで絞った（一覧の形・はじめて にしない） */
+  scoped: boolean;
+  data: TicketList;
+  side: SideState;
+  onCreate: () => void;
+  onQuery: (q: string) => void;
+  /** URL の絞りの組と、替える関数（数の札・絞りの行の差し込み口に渡す） */
+  extra: ListExtra;
+  onExtra: (next: ListExtra) => void;
+  counts: Counts | null;
+}
+
+function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra, counts }: BodyProps) {
+  const { list } = data;
+  const mine = view === "mine" && !scoped;
+  // 札や絞りの札で絞った 0 件は「条件に合う」の字（並びの sort は絞りに数えない・K478-UI-008）
+  const filtered = Object.keys(extra).some((k) => k !== "sort");
+  // はじめて（OnHome）は会社にチケットが 1 枚も無いときだけ。自分に関わるものが 0 件でも会社に在れば Main の形で表を空にする
+  const first = list.state === "ok" && list.first;
+  const viewer = useViewer(true);
+  // 右の列の口（はじめにやること・承認待ち）は一覧の答えを待たずに最初に呼ぶ（段を 1 にする・K-235）。
+  //   はじめにやることは、はじめて（0 件）のときだけ箱を出す。承認待ちは外枠の数と同じ問い合わせ（口は 1 本）
+  const setup = useSetupTasks(true);
+  // 右の列（承認待ちの行）は自分に関わるものだけ（一覧はキャンバス List に右の列が無い）
+  const approvals = useApprovals(mine);
+  const columns = useColumns();
+  const openId =
+    side.openNumber !== null && list.state === "ok"
+      ? (list.rows.find((r) => r.number === side.openNumber)?.id ?? null)
+      : null;
+  if (first)
+    return (
+      <div className="k-list-body" data-first>
+        <ListEmpty name={viewer.name} canCreate={viewer.canCreate} onCreate={onCreate} />
+        <FirstSide setup={setup} />
+      </div>
+    );
+  if (mine && list.state !== "ok")
+    return (
+      <div className="k-list-body">
+        {list.state === "loading" ? <Loading shape="table" /> : <ErrorState code={list.code} acts={[data.reload]} />}
+      </div>
+    );
+  // 一覧・グループの一覧は、読み込み中・失敗の間も言葉の欄を出したまま（打った字を残す・K252-UI-021）
+  const content =
+    list.state === "loading" ? (
+      <Loading shape="table" />
+    ) : list.state === "error" ? (
+      <ErrorState code={list.code} acts={[data.reload]} />
+    ) : (
+      <div className="k-list-panel">
+        {mine ? (
+          <F7.MineChipsSlot
+            columns={columns}
+            name={viewer.name}
+            extra={extra}
+            onExtra={onExtra}
+            counts={counts}
+            rows={list.rows}
+          >
+            <MineFilter columns={columns} name={viewer.name} />
+          </F7.MineChipsSlot>
+        ) : (
+          <ListTools columns={columns} extra={extra} onExtra={onExtra} />
+        )}
+        <ListTable
+          rows={list.rows}
+          columns={columns.visible}
+          sections={mine}
+          selectable={!mine}
+          onOpen={side.onOpen}
+          openId={openId}
+          stale={data.reloading}
+          hasMore={list.next !== null && !data.reloading}
+          loadingMore={data.loadingMore}
+          moreError={data.moreError}
+          onMore={data.loadMore}
+        />
+        {list.rows.length === 0 ? (
+          <p className="k-list-none">
+            {mine && !filtered ? "自分に関わるチケットはありません" : "条件に合うチケットはありません"}
+          </p>
+        ) : null}
+      </div>
+    );
+  return (
+    <div className="k-list-body">
+      <section className="k-list-main" aria-labelledby="tickets-title">
+        {mine ? (
+          <F7.NumberCardsSlot extra={extra} onExtra={onExtra} counts={counts}>
+            <MineCards />
+          </F7.NumberCardsSlot>
+        ) : (
+          <ListSearch onQuery={onQuery} extra={extra} onExtra={onExtra} />
+        )}
+        {content}
+      </section>
+      {mine ? <MainSide name={viewer.name} approvals={approvals} /> : null}
+    </div>
+  );
+}
+
+/** 行を押したら、どの幅でも移らずに窓を開く（修飾キーつきは list-table.tsx の openClick が移す） */
+function useSide(peek: Peek): SideState {
+  const { open } = peek;
+  const onOpen = useCallback<OpenRow>(
+    (row) => {
+      open({ id: row.id, number: row.number, title: row.title });
+      return true;
+    },
+    [open],
+  );
+  return { openNumber: peek.number, onOpen };
+}
+
+export interface TicketListPageProps {
+  view: ListView;
+  /** グループの一覧（?scope=<id>）。無ければ null */
+  scope?: string | null;
+  /** 窓に開く番号（?open=<番号>）。型は残すが受けない（窓は usePeek が URL を直に読む・K-1411） */
+  open?: string | null;
+  /** 作る面を開く（外枠の作るボタンと空の箱の主ボタン） */
+  onCreate: () => void;
+}
+
+export function TicketListPage({ view, scope = null, onCreate }: TicketListPageProps) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const here = `${window.location.pathname}${window.location.search}`;
+    if (!getToken()) window.location.replace(`/login?next=${encodeURIComponent(here)}`);
+    else setReady(true);
+  }, [view, scope]);
+  const group = useScope(scope, ready);
+  // 概要・カレンダー・ガント（tickets-page.tsx が区画の本物の見え方だけを通す）はグループがあっても残す。それ以外でグループがあれば一覧
+  const listView: ListView = isViewTab(view) ? view : scope !== null ? "all" : view;
+  // 言葉は今の見え方・グループのときだけ効く（替えたら空から）
+  const place = `${listView}|${scope ?? ""}`;
+  const [query, setQuery] = useState({ place, q: "" });
+  const q = query.place === place ? query.q : "";
+  const onQuery = useCallback((next: string) => setQuery({ place, q: next }), [place]);
+  const scopeId = group.state === "ok" ? group.row.id : null;
+  const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
+  // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
+  const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
+  const data = useTicketList(listView, enabled, { q, scopeId, extra });
+  const peek = usePeek();
+  const side = useSide(peek);
+  const viewReload = useViewReload(listView, data.reload);
+  // いまの場所：グループは「営業 › <見え方の名前>」（キャンバス List）、ほかは「チケット › <見え方の名前>」
+  const crumbs =
+    group.state === "ok"
+      ? [
+          { label: group.row.name, href: `/tickets?scope=${encodeURIComponent(group.row.id)}` },
+          { label: VIEW_LABEL[listView] },
+        ]
+      : [{ label: "チケット", href: "/tickets" }, { label: VIEW_LABEL[listView] }];
+  return (
+    <ShellFrame screen="tickets" crumbs={crumbs} onCreate={onCreate}>
+      <div className="k-root k-list-page">
+        <ListHead view={listView} scope={group} extra={extra} />
+        {!ready ? null : group.state === "bad" ? (
+          <div className="k-list-body">
+            <ErrorState code={PAGE_ERROR.notFound} acts={["/tickets?view=all"]} />
+          </div>
+        ) : group.state === "error" ? (
+          <div className="k-list-body">
+            <ErrorState code={group.code} acts={[group.retry]} />
+          </div>
+        ) : group.state === "pending" ? (
+          // 一覧はグループの答えを待つ間も言葉の欄と表の形の棒（R13）。見え方のタブ（概要・カレンダー・ガント）は答えの後に替わるので既定の棒だけ
+          isViewTab(listView) ? (
+            <div className="k-list-body">
+              <Loading />
+            </div>
+          ) : (
+            <div className="k-list-body">
+              <section className="k-list-main" aria-labelledby="tickets-title">
+                <ListSearch onQuery={onQuery} extra={extra} onExtra={setExtra} />
+                <Loading shape="table" />
+              </section>
+            </div>
+          )
+        ) : listView === "overview" ? (
+          <F7.OverviewSlot scopeId={scopeId} />
+        ) : listView === "calendar" ? (
+          <F7.CalendarSlot scopeId={scopeId} onOpen={peek.open} />
+        ) : listView === "gantt" ? (
+          <F7.GanttSlot scopeId={scopeId} onOpen={peek.open} />
+        ) : (
+          <ListBody
+            view={listView}
+            scoped={scope !== null}
+            data={data}
+            side={side}
+            onCreate={onCreate}
+            onQuery={onQuery}
+            extra={extra}
+            onExtra={setExtra}
+            counts={data.counts}
+          />
+        )}
+      </div>
+      <TicketPeekHost peek={peek} {...(viewReload ? { reload: viewReload } : {})} />
+    </ShellFrame>
+  );
+}
