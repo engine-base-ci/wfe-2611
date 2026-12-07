@@ -1,0 +1,18 @@
+{
+  "data_links": [
+    {
+      "paths": [
+        "scripts/ci/canvas_field_gate.py",
+        "05_flow/build_testplan.py",
+        ".github/workflows/v3-gate.yml",
+        "ticket-flow.yaml"
+      ],
+      "tests": [
+        "scripts/ci/k1368_integ_leaf_files_test.py"
+      ]
+    }
+  ],
+  "reads_ok": {
+    "scripts/ci/k1368_integ_leaf_files_test.py": "ticket-flow.yaml・.github/workflows/v3-gate.yml・05_flow/build_testplan.py を読んで G68 と入口 leaf_files の結線を見る。検査を tempfile の作りものの git の木で子プロセスで流す（K-1355 の試験の作りを使う）。G65 が毎回流す・K-1368"
+  }
+}
