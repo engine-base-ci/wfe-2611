@@ -1,0 +1,5 @@
+# 手元で流さない重い確かめの既定の表（設定 local_heavy_presets で選ぶ・選んだ表は消せない・R-250・answer=fd3f33726956）
+detect: [go.mod]
+heavy:
+  - '\bgo\s+(build|test|vet)\b'
+  - '\bgolangci-lint\b'
