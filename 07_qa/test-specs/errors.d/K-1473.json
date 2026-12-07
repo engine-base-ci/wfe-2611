@@ -1,0 +1,36 @@
+{
+ "errors": [
+  {
+   "id": "E-PAGE-009",
+   "class": "auth",
+   "where": {
+    "screen": "tickets",
+    "state": "create-session-expired"
+   },
+   "when": "チケットを作る画面で、ログインが切れた（作る・下書きのまま閉じる・開いたときの読み込みの口が 401）。作る画面は書きかけを自動で残さないので、書いていた内容は残らない（D-128.180・D-128.184 の ⑦）",
+   "false_when": "ログインが生きている・作る画面の外のログイン切れ（E-PAGE-005 のまま）",
+   "message": "ログインが切れました。入り直してください。書いていた内容は残っていません",
+   "action": "入り直す",
+   "undo": false,
+   "layers": [
+    "UI"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "ログイン済みの書ける人",
+    "steps": [
+     "/tickets?new=1 で題名を書く",
+     "ログインを切る（鍵を失効させる）",
+     "「作る」か「下書きのまま閉じる」を押す"
+    ],
+    "needs": "鍵を失効させられる環境"
+   },
+   "severity": "high",
+   "source": [
+    "D-128.184",
+    "D-128.180"
+   ],
+   "support_code": "PAGE-009"
+  }
+ ]
+}
