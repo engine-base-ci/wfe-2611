@@ -1,0 +1,477 @@
+/* チケットの詳細を Notion の頁の作法に寄せた形（notion-parts.tsx）。値はトークンだけ（生の長さは正本の notion-* の部品・K-1450）。
+   1 本の列（読みやすい幅）に、上の行 → 大きな題名 → 属性の並び → 本文 → やり取り。本文の行の左に溝を空け、ホバーで「＋」「⋮⋮」を出す */
+/* 本文の行の溝の幅（「＋」「⋮⋮」の置き場）。列の外（確認項目の欄・K-1459 など）の行でも同じ溝になるよう根に置く。狭い幅は下の @media */
+:root {
+  --k-ngutter: calc(var(--k-c-dialog-close-width) * 2 + var(--k-s-xs));
+}
+.k-nticket {
+  box-sizing: border-box;
+  width: 100%;
+  /* 左右の余白は本文の行の溝（「＋」「⋮⋮」が題名の左の余白にぶら下がる）＋ md */
+  max-width: calc(var(--k-s-2xl) * 8 + var(--k-ngutter) * 2);
+  margin: 0 auto;
+  padding: var(--k-s-lg) calc(var(--k-ngutter) + var(--k-s-md)) var(--k-s-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  color: var(--k-on-surface);
+}
+.k-nticket[data-compact] {
+  padding-top: var(--k-s-md);
+}
+
+/* ---- 上の行（番号・操作）---- */
+.k-ntop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-ntop-id {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+}
+.k-ntop-number {
+  color: var(--k-primary);
+  font-weight: var(--k-fw-label-md);
+}
+.k-ntop-dim {
+  margin-left: var(--k-s-xs);
+}
+.k-ntop-acts {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+}
+
+/* ---- 題名：欄の箱に見せない（縁・地なし）。押すと字の後ろに縦棒が立つだけ ---- */
+.k-ntitle {
+  margin: 0;
+  padding: var(--k-s-xs) 0;
+  /* 正本の字の段のいちばん上（h1）。もっと大きな題名の段（例 28px）を正本に足すかは代表に聞く（報告の Q） */
+  font-size: var(--k-text-h1);
+  line-height: var(--k-lh-h1);
+  font-weight: var(--k-fw-h1);
+  overflow-wrap: anywhere;
+}
+/* 題名の欄（見出し〔頁は h1・窓の中は h2〕の中の span role="textbox"）：見出しの字のまま・縁と地を出さない */
+.k-ntitle-input {
+  display: block;
+  outline: 0;
+  cursor: text;
+}
+/* 直している最中（押した見た目）：面と輪だけ（字の位置は動かさない） */
+.k-ntitle-input[data-editing] {
+  border-radius: var(--k-r-md);
+  background: var(--k-surface-variant);
+  box-shadow: var(--k-c-notion-sel-shadow);
+}
+.k-ntitle-input[data-empty]::before {
+  content: attr(data-placeholder);
+  color: var(--k-neutral);
+}
+/* 属性の選ぶ欄を包む印（開いたときに一覧を読み始める手前で拾うだけ・K-1458）：並びには出ない */
+.k-prop-pick {
+  display: contents;
+}
+/* 題名の誤りの字（空・200 字超え・口の 422 の文・K-1458）：題名のすぐ下に小さく赤で */
+.k-ntitle-err {
+  margin: 0 0 var(--k-s-xs);
+  color: var(--k-error);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+
+/* ---- 属性の並び：左に名前（固定の幅）・右に値。値の部品は枠を出さず、乗せると面 ---- */
+.k-props {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  padding-bottom: var(--k-s-md);
+  border-bottom: var(--k-c-detail-rule-border);
+  border-bottom-color: var(--k-line-soft);
+}
+.k-prop-row {
+  display: grid;
+  grid-template-columns: calc(var(--k-s-2xl) + var(--k-s-xl)) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-height: var(--k-c-button-primary-height);
+}
+.k-prop-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-prop-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* 右のパネルに置いた属性の並び（開発用の頁 /dev/f4-items/detail）：名前の列はどの幅でも下絵 f4v2 の項目の並び（.k-detail-fields）と同じ幅。
+   値の列（その場で直す欄）の幅を下絵の編集の欄にそろえる（K1153-UI-022・023。幅 375 だけでなく 768・1440 も） */
+.k-detail-panel .k-prop-row:not([data-full]) {
+  grid-template-columns: var(--k-c-detail-fields-label-width) minmax(0, 1fr);
+}
+.k-detail-panel .k-prop-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* 必須の印（名前の字の後・読み上げない・K-1454） */
+.k-prop-req {
+  margin-left: calc(var(--k-s-xs) * -1);
+  color: var(--k-st-danger);
+}
+/* 全幅の行（長い字の会社の項目）：名前を上・値を下（K-1454） */
+.k-prop-row[data-full] {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--k-s-xs);
+}
+/* 過ぎた期限の字（「N 日過ぎ」）は赤（前の右のパネルと同じ・K-1454） */
+.k-prop-value [data-over] {
+  color: var(--k-st-danger);
+  font-weight: var(--k-fw-label-md);
+}
+/* 値の欄は字の幅だけ（行いっぱいに伸ばさない・開いても伸ばさない・▾ は乗せたときだけ） */
+.k-props .k-prop-value > .k-kselect,
+.k-props .k-prop-value > .k-datefield {
+  align-items: flex-start;
+  width: auto;
+  max-width: 100%;
+}
+.k-props .k-prop-value .k-datefield-trigger {
+  width: auto;
+  max-width: 100%;
+}
+.k-prop-value .k-kselect-trigger {
+  width: auto;
+  max-width: 100%;
+  border-color: transparent;
+  background: transparent;
+}
+.k-prop-value .k-kselect-trigger:hover,
+.k-prop-value .k-kselect-trigger[data-popup-open] {
+  background: var(--k-surface-variant);
+}
+.k-prop-value .k-kselect-trigger > svg:last-child {
+  opacity: 0;
+}
+.k-prop-value .k-kselect-trigger:hover > svg:last-child,
+.k-prop-value .k-kselect-trigger[data-popup-open] > svg:last-child {
+  opacity: 1;
+}
+/* 日付の欄：行の名前が項目名なので欄の項目名は隠す（読み上げには残す）。枠は出さず、乗せると面 */
+.k-prop-value .k-datefield > .k-label {
+  position: absolute;
+  width: var(--k-c-f4d-sr-width);
+  height: var(--k-c-f4d-sr-height);
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.k-prop-value .k-datefield-trigger {
+  border-color: transparent;
+  background: transparent;
+}
+.k-prop-value .k-datefield-trigger:hover,
+.k-prop-value .k-datefield-trigger[data-popup-open] {
+  background: var(--k-surface-variant);
+}
+.k-prop-text {
+  display: inline-block;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border-radius: var(--k-r-md);
+  outline: 0;
+  cursor: text;
+}
+.k-prop-text:hover,
+.k-prop-text:focus {
+  background: var(--k-surface-variant);
+}
+
+/* ---- 本文の行：左に溝（「＋」「⋮⋮」の置き場）。ホバーで出す・面は溝の中に角を丸めて ---- */
+.k-ndoc,
+.k-f4d-doc.k-ndoc {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.k-f4d-doc.k-ndoc > * + * {
+  margin-top: 0;
+}
+.k-nblock-body > * + * {
+  margin-top: var(--k-s-sm);
+}
+.k-nblock-body > h2 {
+  margin-top: var(--k-s-md);
+}
+.k-nblock {
+  position: relative;
+  padding-left: var(--k-ngutter);
+  margin-left: calc(var(--k-ngutter) * -1);
+}
+.k-nblock-handle {
+  position: absolute;
+  left: 0;
+  top: calc(var(--k-s-xs) / 2);
+  display: inline-flex;
+  gap: calc(var(--k-s-xs) / 2);
+  opacity: 0;
+}
+.k-nblock:hover > .k-nblock-handle,
+.k-nblock[data-hover] > .k-nblock-handle,
+.k-nblock:focus-within > .k-nblock-handle {
+  opacity: 1;
+}
+.k-nblock-body {
+  min-width: 0;
+  /* ホバーの面が字にくっつかないよう、面の内側に xs の余白（左右は外へ出して字の位置を変えない） */
+  padding: var(--k-s-xs);
+  margin-inline: calc(var(--k-s-xs) * -1);
+  border-radius: var(--k-r-md);
+}
+.k-nblock[data-hover] > .k-nblock-body {
+  background: var(--k-select);
+}
+.k-nblock-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--k-c-dialog-close-width);
+  height: var(--k-c-dialog-close-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-neutral-strong);
+  cursor: pointer;
+}
+.k-nblock-btn:hover,
+.k-nblock[data-hover] .k-nblock-btn:first-child {
+  color: var(--k-on-surface);
+  background: var(--k-surface-variant);
+}
+.k-ncheck {
+  padding: calc(var(--k-s-xs) / 2) 0;
+}
+.k-ncheck[data-done] .k-choice-text {
+  color: var(--k-on-surface-variant);
+  text-decoration: line-through;
+}
+.k-nempty {
+  color: var(--k-neutral);
+}
+.k-ncaret {
+  display: inline-block;
+  width: var(--k-c-notion-caret-width);
+  height: var(--k-c-notion-caret-height);
+  margin: var(--k-c-notion-caret-margin);
+  vertical-align: text-bottom;
+  background: var(--k-on-surface);
+}
+.k-nsel {
+  background: var(--k-primary-soft);
+  box-shadow: var(--k-c-notion-sel-shadow);
+  border-radius: var(--k-r-sm);
+}
+
+/* 確認項目の欄の終わりのボタンの行（＋ 確認項目を足す・AI の案を出す）：上の行のホバーの面から sm（8px）離す。
+   行の面の内側の xs に xs を足す（押せる物どうしの間の決まり・mock_audit の touch） */
+.k-nblock-body > .k-f4d-spec-acts {
+  margin-top: var(--k-s-xs);
+}
+
+/* ---- 「/」の小窓：行の下に重なる白い面 ---- */
+.k-slash {
+  position: absolute;
+  z-index: var(--k-c-notion-float-z);
+  top: 100%;
+  left: var(--k-ngutter);
+  width: min(calc(var(--k-s-2xl) * 3), calc(100% - var(--k-s-md)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-xs);
+  background: var(--k-card);
+  border-radius: var(--k-r-card);
+  box-shadow: var(--k-c-dialog-shadow);
+}
+.k-slash-head {
+  margin: 0;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  font-size: var(--k-text-label-xs);
+  color: var(--k-on-surface-variant);
+}
+.k-slash-item {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border-radius: var(--k-r-md);
+  cursor: pointer;
+}
+.k-slash-item:hover,
+.k-slash-item[aria-selected="true"] {
+  background: var(--k-select);
+}
+.k-slash-icon {
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--k-s-xl) - var(--k-s-sm));
+  height: calc(var(--k-s-xl) - var(--k-s-md));
+  border: var(--k-c-detail-rule-border);
+  border-radius: var(--k-r-md);
+  color: var(--k-on-surface-variant);
+  background: var(--k-card);
+}
+.k-slash-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: var(--k-lh-body-sm);
+}
+.k-slash-text b {
+  font-size: var(--k-text-body);
+  font-weight: var(--k-fw-label-md);
+}
+.k-slash-text span {
+  font-size: var(--k-text-label-xs);
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- 字を選んだ時に浮く帯：選んだ字の上に重なる ---- */
+.k-nbubble-anchor {
+  position: relative;
+}
+.k-bubble {
+  position: absolute;
+  z-index: var(--k-c-notion-float-z);
+  bottom: calc(100% + var(--k-s-xs));
+  left: var(--k-s-xl);
+  display: inline-flex;
+  /* 道具 13 個（D-128.207）：置き場の幅に収まらなければ折り返す（狭い幅） */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--k-s-xs) / 2);
+  padding: var(--k-s-xs);
+  background: var(--k-card);
+  border-radius: var(--k-r-card);
+  box-shadow: var(--k-c-dialog-shadow);
+}
+.k-bubble-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--k-s-xs) / 2);
+  min-width: var(--k-c-dialog-close-width);
+  height: var(--k-c-dialog-close-height);
+  padding: 0 var(--k-s-xs);
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+}
+.k-bubble-btn:hover,
+.k-bubble-btn[aria-pressed="true"] {
+  color: var(--k-on-surface);
+  background: var(--k-surface-variant);
+}
+.k-bubble-sep {
+  width: var(--k-c-notion-bubble-sep-width);
+  align-self: stretch;
+  margin: var(--k-s-xs) calc(var(--k-s-xs) / 2);
+  background: var(--k-line);
+}
+.k-bubble-a {
+  font-weight: var(--k-fw-h2);
+  text-decoration: underline;
+  text-decoration-color: var(--k-st-danger);
+  text-decoration-thickness: var(--k-c-notion-ink-width);
+}
+
+/* ---- やり取り・更新の記録（本文の下）---- */
+.k-nactivity {
+  margin-top: var(--k-s-lg);
+  padding-top: var(--k-s-md);
+  border-top: var(--k-c-detail-rule-border);
+}
+.k-nactivity-title {
+  margin: 0 0 var(--k-s-sm);
+  font-size: var(--k-text-section-title);
+  line-height: var(--k-lh-section-title);
+}
+
+/* ---- 狭い幅：溝は細く（「⋮⋮」だけ）・余白は md ---- */
+@media (max-width: 767px) {
+  :root {
+    --k-ngutter: var(--k-c-dialog-close-width);
+  }
+  .k-nticket {
+    /* 右はホバーの面（字の外へ xs 出る）が画面の端から md 離れるように md ＋ xs */
+    padding: var(--k-s-md) calc(var(--k-s-md) + var(--k-s-xs)) var(--k-s-xl) calc(var(--k-ngutter) + var(--k-s-xs));
+  }
+  .k-nblock-handle > .k-nblock-btn:first-child {
+    display: none;
+  }
+  .k-bubble {
+    left: 0;
+  }
+  .k-prop-row {
+    grid-template-columns: calc(var(--k-s-2xl) - var(--k-s-xs)) minmax(0, 1fr);
+  }
+}
+
+/* ---- 作る画面の足：列の右下に作るボタン ---- */
+.k-ncreate-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--k-s-sm);
+  padding-top: var(--k-s-lg);
+}
+
+/* ---- 詳細の頁の 2 列（広い画面・今の詳細と同じ幅で切り替え）：左の列は本文の列、右は今の右のパネル ---- */
+/* 2 列の器の印（.k-detail と同じ要素・並べ方は .k-detail の flex のまま） */
+.k-nsplit {
+  display: flex;
+}
+.k-nsplit-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ---- 詳細の読み込み中（notion-skeleton.tsx・K-1482）：読み終えた形と同じ箱に棒を置き、題名と属性の上端を動かさない ---- */
+/* 上の行は読み終えた形の「番号をコピー」（行の印のボタン）と同じ高さ */
+/* 棒のチケット 1 枚と属性の並びの印（試験の的）。箱は .k-nticket・.k-props のまま（同じ値を置くだけ） */
+.k-skel-ticket {
+  box-sizing: border-box;
+}
+.k-skel-props {
+  display: flex;
+}
+.k-skel-top {
+  min-height: var(--k-c-button-outlined-height);
+}
+/* 題名の棒は h1 の 1 行と同じ高さ（.k-ntitle の余白はそのまま）。行の箱を作らないよう横並びの箱にする */
+.k-skel-title {
+  display: flex;
+}
+.k-skel-title > .k-skel-bar {
+  height: calc(var(--k-text-h1) * var(--k-lh-h1));
+}
+.k-skel-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+}
+.k-skel-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md);
+}
