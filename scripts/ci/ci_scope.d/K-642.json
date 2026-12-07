@@ -1,0 +1,10 @@
+{
+ "data_links": [
+  {"paths": ["04_design/DESIGN-kaname.md", "04_design/gen_tokens.py", "scripts/ci/design_gate.py", "design-gate.json", "choice-gate.json", "scripts/ci/choice_direct_gate.py", ".github/workflows/v3-gate.yml", "scripts/ci/g47.d/K-642.txt"], "tests": ["apps/web/tests/k/k642-choice.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k642-choice.spec.ts": "正本 04_design/DESIGN-kaname.md・部品 apps/web/components/k の k.css・index.ts・choice.tsx・apps/web/styles/k-tokens.css・根の choice-gate.json・scripts/ci/g47.d/K-642.txt・.github/workflows/v3-gate.yml を読み、04_design/gen_tokens.py・scripts/ci/design_gate.py・scripts/ci/choice_direct_gate.py を子プロセスで流し、作り物の木を tmp に作る（K-642）",
+  "apps/web/tests/_lib/choice-align.mjs": "測る関数。道具として流すときだけ main が node:fs・node:url・playwright を動的に読む。試験から import したときは流れない（K-642）",
+  "apps/web/tests/_lib/choice-leaf.ts": "受け持ちの表と測る前の待ち。開発用の置き場 apps/web/app/(dev)/dev/mock のフォルダ・04_design/fidelity.json を読み、scripts/ci/choice_direct_gate.py を子プロセスで流す（K-642）"
+ }
+}
