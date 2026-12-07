@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
  "skill": "api-design",
- "frozen_at": "2026-12-04",
+ "frozen_at": "2026-12-07",
  "summary": {
   "total_screens": 34,
-  "total_apis": 344,
+  "total_apis": 346,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -388,6 +388,16 @@
      "role": "action",
      "endpoint": "POST /api/v1/bridge/jobs/:id/client-request-draft",
      "act": "A122"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/devices/:id/probe",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/probes/:id/result",
+     "act": "A09"
     }
    ],
    "transitions": [
