@@ -1,0 +1,300 @@
+"use client";
+// 運営の外枠（段 13・領域 ops・枝 c/段13・K-941）。外枠の名前（k-shell・k-nav・k-bar）を使うので components/k に置く（class_gate の shell）。
+//   運営だけの見た目は features/F12/ops/ops-shell.css（k-op-）で、入口の features/F12/ops/ops-shell.tsx が読み込む。
+//  利用者の Shell は使わない：運営は顧客の画面とは別の場所（キャンバス OpList の左のバー・上の帯）。
+//   広い幅：左のバー（Kaname 運営・5 つの入口・下に 運営の人 と「別の場所」の注記）／768〜1023 は 56 のレール／767 以下は左のバーを出さず、
+//   帯の左のボタンから引き出しを開く。見た目の寸法は外枠の k-shell・k-nav・k-bar（components/k/shell.css）をそのまま使い、運営だけの所は ops-shell.css（k-op-）
+//   動きは持たない：行き先は OPS_NAV（本番では呼ぶ側が hrefs で差し替える・K-946）。探す・知らせ・自分のメニューは出すが押せない形（D-145.9）
+import {
+  Bell,
+  Building2,
+  Inbox,
+  Megaphone,
+  Menu as MenuIcon,
+  Package,
+  ReceiptText,
+  Search,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type MouseEvent, type ReactNode } from "react";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
+import { KanameSymbol } from "./brand";
+import { routeOf } from "./route-of";
+import { NavSkel } from "./skeleton";
+import type { Crumb } from "./shell";
+
+export type OpsScreen =
+  "ops-home" | "ops-tenant" | "ops-team" | "ops-support" | "ops-notices" | "ops-billing" | "ops-skills";
+
+export interface OpsNavItem {
+  key: "home" | "support" | "notices" | "billing" | "skills" | "team";
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  /** この項目が受け持つ screen */
+  screens: readonly OpsScreen[];
+}
+
+/** 左のバーの入口（上から ワークスペース・問い合わせ・お知らせ・請求・配るもの。運営の人は下） */
+export const OPS_NAV: readonly OpsNavItem[] = [
+  {
+    key: "home",
+    label: "ワークスペース",
+    href: "/dev/mock/f12-ops/op-list",
+    icon: Building2,
+    screens: ["ops-home", "ops-tenant"],
+  },
+  { key: "support", label: "問い合わせ", href: "/dev/mock/f12-ops2/oq-inbox", icon: Inbox, screens: ["ops-support"] },
+  {
+    key: "notices",
+    label: "お知らせ",
+    href: "/dev/mock/f12-ops2/oq-notices",
+    icon: Megaphone,
+    screens: ["ops-notices"],
+  },
+  { key: "billing", label: "請求", href: "/dev/mock/f12-ops2/oq-bills", icon: ReceiptText, screens: ["ops-billing"] },
+  { key: "skills", label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans", icon: Package, screens: ["ops-skills"] },
+];
+export const OPS_TEAM_NAV: OpsNavItem = {
+  key: "team",
+  label: "運営の人",
+  href: "/dev/mock/f12-ops/op-team",
+  icon: Users,
+  screens: ["ops-team"],
+};
+const NOTE = "顧客の画面とは別の場所。操作はすべて運営の記録に残る";
+
+export interface OpsShellProps {
+  /** いま見ている画面（左のバーの印がこれで決まる） */
+  screen: OpsScreen;
+  /** いまの場所（「ワークスペース › 合同会社ミナト企画」）。最後の 1 つは押せない */
+  crumbs: Crumb[];
+  /** 左のバーの数の印（問い合わせ・請求）。0 や無しなら出さない */
+  badges?: { support?: number; billing?: number };
+  /** 操作している運営の人（右上の丸に頭の 1 字） */
+  /** id は人の id（members.id）。人の色（personTone）を決める。無ければ色を付けない */
+  operator: { name: string; initial: string; id?: string };
+  /** 鈴の数（無ければ数の印なし） */
+  notices?: number;
+  /** 帯の上に置く帯（中を見ている間の帯など）。無ければ何も出さない */
+  banner?: ReactNode;
+  /** 狭い幅の引き出しを最初から開いて描く（見本用） */
+  drawerOpen?: boolean;
+  /** 左のバーの行き先（本番の入れ物が /ops の道を渡す・K-946）。無い項目は OPS_NAV の下絵の道のまま */
+  hrefs?: Partial<Record<OpsNavItem["key"], string>>;
+  /** 外枠の答えを一度も持っていない読み中（K-1409）：メニューの項目の所を棒にし、リンク・数の印・下の注記は出さない */
+  pending?: boolean;
+  children: ReactNode;
+}
+
+function NavItem({
+  it,
+  href,
+  current,
+  badge,
+}: {
+  it: OpsNavItem;
+  href: string;
+  current: boolean;
+  badge?: number | undefined;
+}) {
+  const Icon = it.icon;
+  return (
+    <Link
+      className="k-nav-item k-op-nav-item"
+      href={routeOf(href)}
+      title={it.label}
+      aria-current={current ? "page" : undefined}
+    >
+      <Icon size={16} aria-hidden="true" />
+      <span className="k-nav-label">{it.label}</span>
+      {badge ? (
+        <b className="k-nav-badge" aria-label={`${badge} 件`}>
+          {badge}
+        </b>
+      ) : null}
+    </Link>
+  );
+}
+
+/** 読み中のメニュー：上の 5 つの項目の所に棒・下の 1 つ（運営の人）の所に棒 */
+function NavPending() {
+  return (
+    <>
+      <div className="k-op-gap" />
+      {(["wide", "half", "half", "half", "half"] as const).map((w, i) => (
+        <NavSkel key={i} w={w} />
+      ))}
+      <div className="k-nav-fill" />
+      <NavSkel w="half" />
+    </>
+  );
+}
+
+function NavList({ p }: { p: OpsShellProps }) {
+  if (p.pending) return <NavPending />;
+  const badgeOf = (k: OpsNavItem["key"]) =>
+    k === "support" ? p.badges?.support : k === "billing" ? p.badges?.billing : undefined;
+  return (
+    <>
+      <div className="k-op-gap" />
+      {OPS_NAV.map((it) => (
+        <NavItem
+          key={it.key}
+          it={it}
+          href={p.hrefs?.[it.key] ?? it.href}
+          current={it.screens.includes(p.screen)}
+          badge={badgeOf(it.key)}
+        />
+      ))}
+      <div className="k-nav-fill" />
+      <NavItem
+        it={OPS_TEAM_NAV}
+        href={p.hrefs?.team ?? OPS_TEAM_NAV.href}
+        current={OPS_TEAM_NAV.screens.includes(p.screen)}
+      />
+      <p className="k-nav-label k-op-note">{NOTE}</p>
+    </>
+  );
+}
+
+function Brand() {
+  return (
+    <div className="k-nav-top">
+      <KanameSymbol size={24} />
+      <b className="k-nav-label k-op-brand">Kaname</b>
+      <span className="k-nav-label k-op-tag">運営</span>
+    </div>
+  );
+}
+
+export function OpsShell(p: OpsShellProps) {
+  const [drawer, setDrawer] = useState(p.drawerOpen === true);
+  // 運営の外枠は layout に在り、移っても描き直されない（K-1340）。道が変わったら引き出しを閉じる（戻る・進むでも）。
+  //   前の道を状態で持ち、描く間に比べて閉じる（効果で閉じると一度開いたまま描かれる）
+  const path = usePathname();
+  const [drawerPath, setDrawerPath] = useState(path);
+  if (drawerPath !== path) {
+    setDrawerPath(path);
+    setDrawer(false);
+  }
+  // 引き出しの中の行き先を押したら閉じる（いまと同じ道を押して道が変わらないときも閉じる）
+  const closeOnLink = (e: MouseEvent<HTMLElement>) => {
+    if (e.target instanceof Element && e.target.closest("a[href]")) setDrawer(false);
+  };
+  return (
+    <div className="k-root k-shell k-op-shell">
+      <a className="k-skip" href="#k-main">
+        本文へ
+      </a>
+      <nav aria-label="運営のメニュー" className="k-nav">
+        <Brand />
+        <NavList p={p} />
+      </nav>
+      {drawer ? (
+        <>
+          <div className="k-op-scrim" aria-hidden="true" onClick={() => setDrawer(false)} />
+          <nav id="k-op-drawer" aria-label="運営のメニュー（引き出し）" className="k-op-drawer" onClick={closeOnLink}>
+            <div className="k-op-drawer-head">
+              <Brand />
+              <button
+                type="button"
+                className="k-icon-btn"
+                aria-label="メニューを閉じる"
+                onClick={() => setDrawer(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <NavList p={p} />
+          </nav>
+        </>
+      ) : null}
+      <div className="k-body k-op-shell-body">
+        {p.banner ? <div className="k-op-banner">{p.banner}</div> : null}
+        <header className="k-bar">
+          <button
+            type="button"
+            className="k-icon-btn k-op-menu-btn"
+            aria-label="メニューを開く"
+            aria-expanded={drawer}
+            aria-controls="k-op-drawer"
+            onClick={() => setDrawer(true)}
+          >
+            <MenuIcon size={18} aria-hidden="true" />
+          </button>
+          <KanameSymbol size={24} className="k-bar-ws" />
+          <span className="k-bar-ws-name">Kaname 運営</span>
+          <nav aria-label="いまの場所" className="k-crumbs">
+            <ol>
+              {p.crumbs.map((c, i) => (
+                <li key={`${c.label}-${i}`}>
+                  {i > 0 ? (
+                    <span className="k-crumb-sep" aria-hidden="true">
+                      ›
+                    </span>
+                  ) : null}
+                  {c.href && i < p.crumbs.length - 1 ? (
+                    <Link href={routeOf(c.href)}>{c.label}</Link>
+                  ) : (
+                    <span aria-current={i === p.crumbs.length - 1 ? "page" : undefined}>{c.label}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <div className="k-bar-tools">
+            <form role="search" className="k-search" data-disabled="true" onSubmit={(e) => e.preventDefault()}>
+              <label>
+                <Search size={14} aria-hidden="true" />
+                <span className="sr-only">探す</span>
+                <input type="search" name="q" placeholder="探す" disabled aria-disabled="true" title="まだ使えません" />
+                <span className="k-search-key" aria-hidden="true">
+                  ⌘K
+                </span>
+              </label>
+            </form>
+            <button
+              type="button"
+              className="k-icon-btn k-bell"
+              aria-label={p.notices ? `お知らせ（${p.notices} 件）` : "お知らせ"}
+              aria-disabled="true"
+              tabIndex={-1}
+              title="まだ使えません"
+            >
+              <Bell size={18} aria-hidden="true" />
+              {p.notices ? <b aria-hidden="true">{p.notices}</b> : null}
+            </button>
+            <button
+              type="button"
+              className="k-me"
+              aria-label={`${p.operator.name}のメニュー`}
+              aria-disabled="true"
+              tabIndex={-1}
+              title="まだ使えません"
+            >
+              <span
+                className="k-avatar"
+                aria-hidden="true"
+                data-f7-tone={p.operator.id ? personTone(p.operator.id) : undefined}
+              >
+                {p.operator.initial}
+              </span>
+              ▾
+            </button>
+          </div>
+        </header>
+        <div className="k-work k-op-shell-work">
+          <main id="k-main" className="k-main k-op-shell-main" tabIndex={-1}>
+            {p.children}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
