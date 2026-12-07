@@ -241,7 +241,7 @@ describe("K-1548 『寄せ』をマウスで選んだ後は焦点が本文に戻
     expect(checkAlign("")).toEqual(["K587-UI-004 の本体が読めない"]);
     // 47801912431 で揺れた形：焦点が本文を確かめて終わり、段を押さない alignByMouse は赤
     const spec = read(SPEC);
-    const noClick = spec.replace(/\n  await block\.click\([^\n]*\);/, "");
+    const noClick = spec.replace(/\n {2}await block\.click\([^\n]*\);/, "");
     expect(noClick).not.toBe(spec);
     expect(checkAlign(noClick)).toContain(
       "alignByMouse が 選ぶ・メニューが消える・2 つ描画を送る・焦点が本文・段の行の終わりを押す・浮く帯が消える の順でない",
