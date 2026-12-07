@@ -1,0 +1,5 @@
+/* KSelect の見本だけの置き方（K-1435）。画面の右端の欄の見本を右へ寄せる（JSX の style 属性を書かない・G72 D8） */
+.k-kselect-demo-edge {
+  display: flex;
+  justify-content: flex-end;
+}
