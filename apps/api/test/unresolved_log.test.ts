@@ -41,7 +41,11 @@ describe("K-1545 401 の理由の 1 行（logUnresolved401）", () => {
   const cases: [SessionMiss, string, string][] = [
     [{ reason: "auth_session_missing", member: null, authUser: null }, "-", "-"],
     [{ reason: "session_check_empty", member: null, authUser: idTag("user-1") }, "-", idTag("user-1")],
-    [{ reason: "ops_not_allowed", member: idTag("member-1"), authUser: idTag("user-1") }, idTag("member-1"), idTag("user-1")],
+    [
+      { reason: "ops_not_allowed", member: idTag("member-1"), authUser: idTag("user-1") },
+      idTag("member-1"),
+      idTag("user-1"),
+    ],
   ];
   for (const [miss, member, authUser] of cases)
     it(`K1545-AL-001 理由 ${miss.reason}：401 のとき 1 行だけ出し、reason・member・auth_user がその値`, async () => {

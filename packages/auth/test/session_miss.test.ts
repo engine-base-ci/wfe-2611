@@ -12,12 +12,15 @@ const SESSION = "auth-session-1545-bbbb";
 const MEMBER = "11111111-2222-4333-8444-555555555555";
 const TOKEN = "tok-SECRET-1545-must-not-leak";
 
-const fakeAuth = (session: unknown): Auth =>
-  ({ api: { getSession: async () => session } }) as unknown as Auth;
+const fakeAuth = (session: unknown): Auth => ({ api: { getSession: async () => session } }) as unknown as Auth;
 const fakePool = (rows: unknown[]): pg.Pool => ({ query: async () => ({ rows }) }) as unknown as pg.Pool;
 const live = { session: { id: SESSION, createdAt: new Date() }, user: { id: USER } };
 const headers = () =>
-  new Headers({ authorization: `Bearer ${TOKEN}`, "user-agent": "Mozilla/5.0 Chrome/130.0", "x-forwarded-for": "10.93.1.2" });
+  new Headers({
+    authorization: `Bearer ${TOKEN}`,
+    "user-agent": "Mozilla/5.0 Chrome/130.0",
+    "x-forwarded-for": "10.93.1.2",
+  });
 const row = (o: Record<string, unknown>) => ({
   session_id: "s-1",
   member_id: MEMBER,
