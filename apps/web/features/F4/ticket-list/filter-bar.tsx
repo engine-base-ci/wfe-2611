@@ -1,0 +1,237 @@
+"use client";
+// 検索条件の帯（v1.0.4・K-1446・D-128.195・要望 R8）。一覧・カレンダー・ガントの 3 つの見え方で同じ帯を使う（同じ条件で探せる）。
+//   状態の札は状態の色（components/k/tone.ts の stageTone）。押した札は淡い面に濃い字。「すべて」「完了以外」は色なし
+//   種別・優先度・担当者は複数選べる選ぶ欄（components/k の KSelect・色の札と人の丸）。担当者は名前で探せ、右に「自分だけ」
+//   節目は 1 つ（節目のマスタの並び・先頭の「すべて」で外す・K-1495・D-128.212。マスタが 0 件か読めない間は押せない形）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
+//   言葉の欄は打ちながら絞る（useLiveQuery・K-1398・K-1400）。値を受けて描くだけで、口は呼ばない（URL と口は容れ物 filter-band.tsx）
+//   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
+import type { ReactNode } from "react";
+import { UserRound } from "lucide-react";
+import { KSelect, SearchField, type KOption } from "@/components/k";
+import { useLiveQuery } from "@/components/k/use-live-query";
+import { stageTone, type Tone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
+import "./filter-bar.css";
+
+/** 種別・担当者・優先度で一度に選べる数（口 listTickets の kind_ids・assignee_ids・priority の上限・K-1449・K-1429） */
+export const FILTER_PICK_MAX = 8;
+
+export interface FilterValue {
+  /** 状態の名前（"すべて"・"完了以外" か 1 つの状態） */
+  stage: string;
+  kinds: string[];
+  /** 優先度の key（会社の優先度のマスタ・K-1422） */
+  priorities: string[];
+  milestone: string | null;
+  assignees: string[];
+  delegated: string | null;
+  q: string;
+}
+export interface FilterPriority {
+  key: string;
+  name: string;
+  tone?: Tone;
+  dir?: "up2" | "up" | "flat" | "down";
+}
+export interface FilterChoices {
+  me: { id: string; name: string };
+  people: readonly { id: string; name: string }[];
+  kinds: readonly { id: string; name: string }[];
+  priorities: readonly FilterPriority[];
+  /** 優先度のマスタを読めなかった（選ぶ欄を押せない形にする・選んだ key は URL に残す） */
+  prioritiesFailed?: boolean;
+  /** 人・種別の名前を読めなかった（選ぶ欄を押せない形にし、選んだ id があれば「指定あり」と出す・URL の id は残す） */
+  peopleFailed?: boolean;
+  kindsFailed?: boolean;
+  milestones: readonly { id: string; name: string; due: string }[];
+  /** 節目のマスタの読めた答えが無い（読む前と失敗・K-1495） */
+  milestonesFailed?: boolean;
+}
+/** 開いた形で描く欄（下絵） */
+export type FilterOpen = "kind" | "priority" | "milestone" | "assignee" | "delegated" | null;
+
+export const STAGE_ALL = "すべて";
+export const STAGE_NOT_DONE = "完了以外";
+export const FILTER_STAGES = [
+  STAGE_ALL,
+  "未着手",
+  "作業中",
+  "確認中",
+  "承認待ち",
+  "実行中",
+  "渡し中",
+  "完了",
+  STAGE_NOT_DONE,
+] as const;
+
+export const MISSING_KIND = "（見つからない種別）";
+export const MISSING_PERSON = "（見つからない人）";
+/** 名前を読めず選んだ物を出せないときの欄の字 */
+const CHOSEN = "指定あり";
+/** 節目の「すべて」（選ぶと欄を外す・K-1495） */
+export const MILESTONE_ALL = "__all";
+const missing = (chosen: readonly string[], known: readonly { id: string }[], name: string): KOption[] =>
+  chosen
+    .filter((id) => !known.some((k) => k.id === id))
+    .map((id) => ({ value: id, label: name, look: { kind: "plain", name } }));
+
+/** 選べる数を超える項目を押せない形にする（選んだ物は外せる） */
+const capped = (options: readonly KOption[], chosen: readonly string[]): KOption[] =>
+  chosen.length < FILTER_PICK_MAX
+    ? [...options]
+    : options.map((o) => (chosen.includes(o.value) ? o : { ...o, disabled: true }));
+
+export interface FilterBarProps {
+  value: FilterValue;
+  choices: FilterChoices;
+  onChange?: (next: FilterValue) => void;
+  open?: FilterOpen;
+  /** どの見え方の帯か（data-where に出す。読み上げの名前は 3 つとも「検索条件」） */
+  where: "一覧" | "カレンダー" | "ガント";
+  /** 帯の頭の行（一覧の 検索条件・かんたん／詳しく・保存・畳む） */
+  head?: ReactNode;
+  /** 状態の札の行の後ろに並べる札の行（一覧の親子） */
+  groups?: ReactNode;
+}
+
+export function FilterBar({ value, choices, onChange, open = null, where, head, groups }: FilterBarProps) {
+  const set = (patch: Partial<FilterValue>) => onChange?.({ ...value, ...patch });
+  const live = useLiveQuery((q) => set({ q }), undefined, value.q);
+  const mine = value.assignees.length === 1 && value.assignees[0] === choices.me.id;
+  // 選んだ id のうち選ぶ物に無い物（消した種別・抜けた人・前の保存した見方）は、一覧の最後に「見つからない」の顔で足す（外せる・口へはそのまま送る）
+  const people: KOption[] = [
+    ...choices.people.map((p): KOption => ({
+      value: p.id,
+      label: p.name,
+      look: { kind: "person", id: p.id, name: p.name, ...(p.id === choices.me.id ? { sub: "自分" } : {}) },
+    })),
+    ...missing(value.assignees, choices.people, MISSING_PERSON),
+  ];
+  const kinds: KOption[] = [
+    ...choices.kinds.map((k): KOption => ({ value: k.id, label: k.name, look: { kind: "kind", name: k.name } })),
+    ...missing(value.kinds, choices.kinds, MISSING_KIND),
+  ];
+  const priorities: KOption[] = choices.priorities.map((p) => ({
+    value: p.key,
+    label: p.name,
+    look: {
+      kind: "priority",
+      key: p.key,
+      name: p.name,
+      ...(p.tone ? { tone: p.tone } : {}),
+      ...(p.dir ? { dir: p.dir } : {}),
+    },
+  }));
+  const milestonesFailed = choices.milestonesFailed ?? false;
+  const noMilestones = milestonesFailed || choices.milestones.length === 0;
+  const milestones: KOption[] = [
+    { value: MILESTONE_ALL, label: STAGE_ALL, look: { kind: "plain", name: STAGE_ALL } },
+    ...choices.milestones.map((m): KOption => ({
+      value: m.id,
+      label: m.name,
+      look: { kind: "milestone", name: m.name, due: m.due },
+    })),
+  ];
+  return (
+    <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where}>
+      {head}
+      <div className="k-filter-stages" role="group" aria-label="状態">
+        <span className="k-list-search-label">状態</span>
+        {FILTER_STAGES.map((s) => {
+          const plain = s === STAGE_ALL || s === STAGE_NOT_DONE;
+          return (
+            <button
+              key={s}
+              type="button"
+              className="k-filter-stage"
+              data-f7-tone={plain ? "neutral" : stageTone(s)}
+              data-plain={plain || undefined}
+              aria-pressed={value.stage === s}
+              onClick={() => set({ stage: s })}
+            >
+              {plain ? null : <span className="k-chip-dot" aria-hidden="true" />}
+              {s}
+            </button>
+          );
+        })}
+      </div>
+      {groups}
+      <div className="k-filter-fields">
+        <KSelect
+          size="bar"
+          label="種別"
+          name="kind_ids"
+          multiple
+          value={value.kinds}
+          defaultOpen={open === "kind"}
+          disabled={choices.kindsFailed ?? false}
+          placeholder={choices.kindsFailed && value.kinds.length > 0 ? CHOSEN : STAGE_ALL}
+          options={choices.kindsFailed ? [] : capped(kinds, value.kinds)}
+          onChange={(next) => set({ kinds: next })}
+        />
+        <KSelect
+          size="bar"
+          label="優先度"
+          name="priority"
+          multiple
+          placeholder={STAGE_ALL}
+          value={value.priorities}
+          defaultOpen={open === "priority"}
+          disabled={choices.prioritiesFailed ?? false}
+          options={capped(priorities, value.priorities)}
+          onChange={(next) => set({ priorities: next })}
+        />
+        <KSelect size="bar" label="分類" name="category" placeholder={STAGE_ALL} value={null} options={[]} disabled />
+        <KSelect
+          size="bar"
+          label="節目"
+          name="milestone"
+          placeholder={milestonesFailed && value.milestone !== null ? CHOSEN : STAGE_ALL}
+          value={milestonesFailed ? null : (value.milestone ?? MILESTONE_ALL)}
+          defaultOpen={open === "milestone"}
+          disabled={noMilestones}
+          options={milestonesFailed ? [] : milestones}
+          onChange={(m) => set({ milestone: m === null || m === MILESTONE_ALL ? null : m })}
+        />
+        <div className="k-filter-assignee">
+          <KSelect
+            size="bar"
+            label="担当者"
+            name="assignee_ids"
+            multiple
+            searchable
+            value={value.assignees}
+            defaultOpen={open === "assignee"}
+            disabled={choices.peopleFailed ?? false}
+            placeholder={choices.peopleFailed && value.assignees.length > 0 ? CHOSEN : STAGE_ALL}
+            options={choices.peopleFailed ? [] : capped(people, value.assignees)}
+            onChange={(assignees) => set({ assignees })}
+          />
+          <button
+            type="button"
+            className="k-filter-mine"
+            aria-pressed={mine}
+            onClick={() => set({ assignees: mine ? [] : [choices.me.id] })}
+          >
+            <UserRound size={14} aria-hidden="true" />
+            自分だけ
+          </button>
+        </div>
+        <KSelect
+          size="bar"
+          label="AI に任せている"
+          name="delegated"
+          placeholder="どちらも"
+          value={value.delegated}
+          defaultOpen={open === "delegated"}
+          options={[
+            { value: "true", label: "任せている", look: { kind: "plain", name: "任せている" } },
+            { value: "false", label: "任せていない", look: { kind: "plain", name: "任せていない" } },
+          ]}
+          onChange={(delegated) => set({ delegated })}
+        />
+        <SearchField label="題名か番号で絞る" placeholder="題名・番号で絞る" className="k-filter-q" {...live.input} />
+      </div>
+    </section>
+  );
+}
