@@ -1,0 +1,134 @@
+/* チケットの 3 段の窓（ticket-peek.tsx）。値はトークンだけ。
+   置き場：side は右端に上から下まで（幅は本文の 1 列＋余白・狭い画面は全幅）。center は上下左右に xl の余白を空けて真ん中。
+   頭は止まり、中（.k-peek-body）だけがスクロールする。ホバーの面は余白の内側に角を丸めて出す（R10：端や上下にくっつけない）。
+   被せの色は正本の色 peek-scrim（② 中央）・peek-scrim-side（① 右・一覧が読める薄さ）。暗い見た目は地の色を濃く被せる（字の色を被せると白い膜になる） */
+.k-peek-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--k-peek-scrim);
+}
+/* 右の窓は一覧を読めるように薄く被せる（一覧の上に重なっていることだけが分かる濃さ・押しは通す） */
+.k-peek-backdrop[data-place="side"] {
+  background: var(--k-peek-scrim-side);
+  /* ① は modal でない：被せは見た目だけで、背の一覧の押しを通す（answer=202d095f085f） */
+  pointer-events: none;
+}
+.k-peek {
+  position: fixed;
+  z-index: 81;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--k-card);
+  color: var(--k-on-surface);
+  font-family: var(--k-font);
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  box-shadow: var(--k-c-dialog-shadow);
+  outline: 0;
+}
+.k-peek[data-place="side"] {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--k-c-peek-side-width);
+  max-width: 100%;
+}
+.k-peek[data-place="center"] {
+  inset: var(--k-s-xl);
+  margin: 0 auto;
+  max-width: var(--k-c-peek-center-max-width);
+  border-radius: var(--k-c-peek-center-radius);
+}
+
+/* 頭：左に「中央で開く」、右に …・×（center は「このチケットに移動する」・×）。下に線 1 本 */
+.k-peek-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-sm) var(--k-s-md);
+  border-bottom: var(--k-c-peek-head-border);
+}
+.k-peek-head-end {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+}
+.k-peek-act {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  min-height: var(--k-c-dialog-close-height);
+  padding: 0 var(--k-s-sm);
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  font: inherit;
+  font-size: var(--k-text-label-md);
+  text-decoration: none;
+  cursor: pointer;
+}
+/* 頭の「…」は詳細の頁の「…」の部品（.k-f4-more-btn・押せない間は .k-detail-more）を差し込む。形は × と同じ頭の印にそろえる */
+.k-peek-icon,
+.k-peek-head .k-f4-more-btn,
+.k-peek-head .k-detail-more {
+  display: inline-grid;
+  place-items: center;
+  width: var(--k-c-dialog-close-width);
+  height: var(--k-c-dialog-close-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+}
+.k-peek-icon[aria-disabled="true"],
+.k-peek-head .k-detail-more[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: var(--k-c-button-disabled-opacity);
+}
+.k-peek-head .k-f4-more-btn[data-popup-open],
+.k-peek-act:hover,
+.k-peek-act[data-hover],
+.k-peek-icon:not([aria-disabled="true"]):hover,
+.k-peek-head .k-f4-more-btn:hover,
+.k-peek-icon[data-hover] {
+  color: var(--k-on-surface);
+  background: var(--k-surface-variant);
+}
+
+/* 中：ここだけがスクロールする。本文の余白は詳細のカードの中と同じ（頭の行・題名・本文がそれぞれ持つ） */
+.k-peek-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--k-s-xs) 0 var(--k-s-xl);
+}
+/* 窓そのものが面なので、詳細のカードの縁と地は描かない（箱の中に箱を作らない）。本番は .k-detail-side の下に入るので子孫で当てる */
+.k-peek-body .k-detail-card {
+  border: 0;
+  background: transparent;
+}
+/* 中の題名は詳細の横の形の h2（.k-list-detail-title・ticket-detail.tsx の layout="side"）。② 中央の窓では頁の h1 と同じ大きさ */
+.k-peek[data-place="center"] .k-list-detail-title {
+  font-size: var(--k-text-h1);
+  line-height: var(--k-lh-h1);
+}
+
+/* 窓の中の部品が開くメニュー・選ぶ欄（置き場 .k-popup-layer・Base UI は body の下に出す）は、窓が在る間だけ窓より上に出す（正本の popup-layer-peek） */
+body:has(.k-peek) .k-popup-layer {
+  z-index: var(--k-c-popup-layer-peek-z);
+}
+
+@media (max-width: 767px) {
+  .k-peek[data-place="center"] {
+    inset: var(--k-s-sm);
+  }
+}
