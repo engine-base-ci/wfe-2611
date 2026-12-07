@@ -1,0 +1,29 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/org.ts",
+    "apps/api/src/mcp/**",
+    "apps/api/src/hooks/f10-admin.ts",
+    "apps/api/src/hooks/f10-layers.ts",
+    "apps/api/src/hooks/tickets.ts",
+    "apps/api/src/hooks/guest-groups.ts",
+    "apps/api/src/hooks/guest-group-edit.ts",
+    "apps/api/src/hooks/workspace-invitations.ts",
+    "apps/api/src/hooks/workspace-invitation-link.ts",
+    "apps/api/src/hooks/workspace-settings.ts",
+    "apps/api/test/mcp/org.kit.ts",
+    "apps/api/test/mcp/mcp.harness.ts",
+    "apps/api/test/features/F10/admin.harness.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/org-settings.test.ts",
+    "apps/api/test/mcp/org-invite.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/org.kit.ts": "道具のファイル apps/api/src/mcp/tools/<名前>.ts・口の hooks のファイル apps/api/src/hooks/<名前>.ts を h.ready() の中で動的 import で読み、K-1516 の土台 mcp.harness.ts の mcpWorld に差す（PM の決め P1）。読む物と使う試験は data_links で結ぶ・K-1538",
+  "apps/api/test/mcp/org-settings.test.ts": "カードの名前 apps/api/src/mcp/cards/uris.ts を試験の本体で動的 import で読む・K-1538"
+ }
+}
