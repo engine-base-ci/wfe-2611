@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "scripts/ci/k1365_categories_test.py": "11_tickets/K-*.md の分類の行と 07_qa/test-patterns.local.json を読み、知らない分類を数える。G65 が毎回流す・K-1365"
+ }
+}
