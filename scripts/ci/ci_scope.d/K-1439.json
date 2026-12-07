@@ -1,0 +1,46 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F7/overview/head.tsx",
+    "apps/web/features/F7/calendar/calendar-view.tsx",
+    "apps/web/features/F4/ticket-list/list-table.tsx",
+    "apps/web/features/F4/ticket-list/ticket-list.css",
+    "apps/web/features/F4/create-ticket/detail-head.tsx",
+    "apps/web/features/F4/create-ticket/ticket-detail.css",
+    "apps/web/components/k/tone.ts",
+    "apps/web/features/F7/overview/overview-data.ts",
+    "apps/web/features/F7/overview/mine-parts.tsx",
+    "apps/web/features/F7/due/mine-chips-slot.tsx",
+    "apps/web/features/F6/progress/views.tsx",
+    "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
+    "apps/web/features/F7/gantt/gantt-view.tsx",
+    "apps/web/features/F7/gantt/gantt-chart.tsx",
+    "apps/web/features/F7/gantt/gantt-bar.tsx",
+    "apps/web/features/F7/gantt/gantt-inner.tsx",
+    "apps/web/features/F11/share/frame.tsx",
+    "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
+    "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
+    "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1439-stage-kind-tone.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/app/(dev)/dev/mock/f6/decisions-data.ts",
+    "apps/web/app/(dev)/dev/mock/f6/thread-data.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1439-stage-kind-tone.spec.ts",
+    "apps/web/tests/k/k382-stage7-mock.spec.ts",
+    "apps/web/tests/k/k395-progress.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表と表を直に引く所が tone.ts の外に無いかと、stageTone(名前, 鍵)・kindTone を読む所（一覧・詳細・カレンダー・概要・スマホの行・F6 の段の札・ガント・F11 share/frame.tsx の段の札）と、種別の札を字の値 data-tone で塗る所が無く下絵 6 か所が kindTone で塗るかを確かめる（K-1439）"
+ }
+}
