@@ -5,21 +5,23 @@
 //   「渡されたもの」の札は押せない形（D-151.19）。本当の値が無い数は出さない（D-144.3）
 import { Flame } from "lucide-react";
 import { MineChips, type MineChip } from "../due/views";
-import { STAGE_TONE, type Tone } from "./head";
+import { stageTone, type Tone } from "@/components/k/tone";
 
 export interface MobileTicketRowProps {
   href?: string;
   number: string;
   title: string;
   stage: string;
+  /** 状態の鍵（ticket_stages.key・名前を替えても残る。色は stageTone の鍵の決め・v1.0.4 K-1439） */
+  stageKey?: string | null;
   who: string;
   due: string;
   late?: boolean;
 }
 
 /** スマホの 1 件 1 行（キャンバス MobileList）：題名・番号・状態・担当・期限 */
-export function MobileTicketRow({ href, number, title, stage, who, due, late }: MobileTicketRowProps) {
-  const tone: Tone = STAGE_TONE[stage] ?? "neutral";
+export function MobileTicketRow({ href, number, title, stage, stageKey, who, due, late }: MobileTicketRowProps) {
+  const tone: Tone = stageTone(stage, stageKey);
   return (
     <a className="k-f7-overview-mrow" href={href ?? "#"}>
       <b className="k-f7-overview-mrow-title">{title}</b>

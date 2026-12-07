@@ -2,16 +2,25 @@
 // 項目の表の置き場（K-569・開発用）。作る面の項目の表（ItemsTable）を、下絵と同じ外枠・同じ作る面の並び（form.k-f4d-page）の中に出す。
 //   クエリ kind=<種別の id>（既定の種別）・slot=due（期限の差し込み口にボタンを渡す）。「作る」は送る前の確かめを通し、
 //   通れば送る値（toPayload の結果）を字で出す（口は呼ばない・作る口に送るのは作る面を組む K-442）。
-//   最初に種別の口・人の口・自分を同時に 1 回ずつ読む。詳細のパネルは /dev/f4-items/detail（K-1153）
+//   最初に種別の口・人の口・自分・優先度のマスタ（K-1427・K-1426 の useTicketPriorities）を同時に 1 回ずつ読む。詳細のパネルは /dev/f4-items/detail（K-1153）
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { GatedSuspense } from "@/components/k/hydration-gate";
 import { Button, Select } from "@/components/k";
 import { Frame } from "@/app/(dev)/dev/mock/f4/frame";
-import { checkFields, toPayload, type FieldValue } from "@/features/F4/items/field-values";
+import {
+  checkFields,
+  priorityKeyOf,
+  reasonLabelOf,
+  reasonStageOf,
+  toPayload,
+  type FieldValue,
+  type PriorityChoice,
+} from "@/features/F4/items/field-values";
 import { focusFirstError } from "@/features/F4/items/custom-rows";
-import { ItemsTable, rowNameOf, type Person } from "@/features/F4/items/items-table";
+import { ItemsTable, priorityStateOf, rowNameOf, type Person } from "@/features/F4/items/items-table";
+import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
 import { useTicketFields, useTicketKinds } from "@/features/F4/items/use-ticket-fields";
 import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import { call } from "@/lib/api/call";
@@ -41,6 +50,9 @@ function ItemsHost() {
   const { fields, state } = useTicketFields(kind);
   const who = useQuery({ queryKey: ["me"], queryFn: me, ...ONCE });
   const people = useQuery({ queryKey: ["f4-items", "members"], queryFn: readPeople, ...ONCE });
+  const prios = useTicketPriorities("tickets");
+  const prioState = priorityStateOf(prios);
+  const prioRows: readonly PriorityChoice[] | null = prioState === "ok" ? (prios.data ?? null) : null;
   const [values, setValues] = useState<Record<string, FieldValue>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState("");
@@ -59,13 +71,17 @@ function ItemsHost() {
       priority: values.priority ?? null,
       priority_reason: values.priority_reason ?? null,
       estimate: values.estimate ?? null,
+      priorities: prioRows,
     });
     setErrors(found);
     const keys = Object.keys(found);
     if (keys.length > 0) {
       setSent("");
       const order = ["priority_reason", "estimate", ...fields.map((f) => f.id)].filter((k) => keys.includes(k));
-      const names = order.map((k) => rowNameOf(fields, k)).filter((n): n is string => n !== null);
+      const reason = reasonStageOf(priorityKeyOf(values.priority, prioRows), prioRows);
+      const names = order
+        .map((k) => rowNameOf(fields, k, reason ? reasonLabelOf(reason) : null))
+        .filter((n): n is string => n !== null);
       requestAnimationFrame(() =>
         focusFirstError(document.querySelector<HTMLElement>('.k-f4d-grid[aria-label="項目"]'), names),
       );
@@ -104,6 +120,9 @@ function ItemsHost() {
               me={myId}
               customState={state}
               onRetry={retry}
+              priorities={prioRows}
+              prioritiesState={prioState}
+              onRetryPriorities={() => void prios.refetch()}
               slots={
                 q.get("slot") === "due"
                   ? {

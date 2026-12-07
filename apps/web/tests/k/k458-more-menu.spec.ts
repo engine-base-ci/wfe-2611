@@ -20,20 +20,12 @@ import { expectArrived } from "../_lib/arrive";
 test.use({ timezoneId: "Asia/Tokyo" });
 
 const INERT_TITLE = "まだ使えません";
-/** 開いた一覧の項目の字（下絵の順）。区切りは 4 つ目の後と 7 つ目の後 */
-const LABELS = [
-  "複製する",
-  "ほかのグループへ移す",
-  "種別を変える",
-  "ひな形にする",
-  "リンクをコピー",
-  "版と差分を見る",
-  "実行の記録を見る",
-  "消す",
-];
-/** 押せない 5 つ（名前は字の頭で引く。「種別を変える」「ひな形にする」は下に補足の字がつく）。
+/** 開いた一覧の項目の字（下絵の順）。区切りは 2 つ目の後と 5 つ目の後。
+ *  「ほかのグループへ移す」「種別を変える」は v1.0.4 の K-1458 で詳細の属性の欄（グループ・種別）へ移したので外した（決める人の答え answer=05455cb71c77・D-128.205） */
+const LABELS = ["複製する", "ひな形にする", "リンクをコピー", "版と差分を見る", "実行の記録を見る", "消す"];
+/** 押せない 3 つ（名前は字の頭で引く。「ひな形にする」は下に補足の字がつく・K-1458 で 2 つ外した）。
  *  「消す」は段 8 の K-590 が DetailMore に onDelete を渡して押せる項目にした（K-590 が carry して替えた・2026-11-27）ので、ここに入れない */
-const INERT = [/^ほかのグループへ移す/, /^種別を変える/, /^ひな形にする/, /^リンクをコピー/, /^実行の記録を見る/];
+const INERT = [/^ひな形にする/, /^リンクをコピー/, /^実行の記録を見る/];
 /** 押せる 3 つ（「複製する」「版と差分を見る」は K-458・「消す」は K-590） */
 const USABLE = ["複製する", "版と差分を見る", "消す"];
 
@@ -54,7 +46,7 @@ const openMenu = async (p: Page) => {
 
 // ================================================================ 入口・項目
 
-test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作」）は押せる（aria-disabled なし）。開く前はメニューが無く、口は増えない。押すとメニューが開き、項目は「複製する」「ほかのグループへ移す」「種別を変える」「ひな形にする」｜「リンクをコピー」「版と差分を見る」「実行の記録を見る」｜「消す」の順（区切り 2 本）。開いても getTicket は 1 回のまま・書く口 0", async ({
+test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作」）は押せる（aria-disabled なし）。開く前はメニューが無く、口は増えない。押すとメニューが開き、項目は「複製する」「ひな形にする」｜「リンクをコピー」「版と差分を見る」「実行の記録を見る」｜「消す」の順（区切り 2 本・K-1458 で「ほかのグループへ移す」「種別を変える」を外した）。開いても getTicket は 1 回のまま・書く口 0", async ({
   page,
 }) => {
   const { v, post } = await setupMore(page);
@@ -64,15 +56,15 @@ test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作�
   await expect(more(page)).not.toHaveAttribute("aria-disabled", "true");
   await expect(menu(page)).toHaveCount(0);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(6);
   await expect(menu(page).locator(".k-f4-more-main > span:first-child")).toHaveText(LABELS);
   const order = await menu(page)
     .locator('[role="menuitem"], [role="separator"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("role")));
   expect(order).toEqual([
-    ...Array<string>(4).fill("menuitem"),
+    ...Array<string>(2).fill("menuitem"),
     "separator",
-    ...Array<string>(3).fill("menuitem"), // リンクをコピー・版と差分を見る・実行の記録を見る（題と同じ 3 つ・全部で 8）
+    ...Array<string>(3).fill("menuitem"), // リンクをコピー・版と差分を見る・実行の記録を見る（題と同じ 3 つ・全部で 6）
     "separator",
     "menuitem",
   ]);
@@ -82,7 +74,7 @@ test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作�
   expect(post.posts).toEqual([]);
 });
 
-test("K458-UI-002 対象の状態：使えるのは「複製する」「版と差分を見る」「消す」の 3 つ（「消す」は段 8 の K-590 が onDelete を渡して押せる）。ほかの 5 つは aria-disabled・薄さ 0.55・title「まだ使えません」で、隠さずに出る。⌘D・⌘L の字と「準備中」の字は出ない（動かないキーの字を出さない・D-150.25）", async ({
+test("K458-UI-002 対象の状態：使えるのは「複製する」「版と差分を見る」「消す」の 3 つ（「消す」は段 8 の K-590 が onDelete を渡して押せる）。ほかの 3 つは aria-disabled・薄さ 0.55・title「まだ使えません」で、隠さずに出る。⌘D・⌘L の字と「準備中」の字は出ない（動かないキーの字を出さない・D-150.25）", async ({
   page,
 }) => {
   await setupMore(page);
@@ -99,12 +91,12 @@ test("K458-UI-002 対象の状態：使えるのは「複製する」「版と�
     await expect(it, String(re)).toHaveAttribute("aria-disabled", "true");
     expect(await opacityOf(it), `${re} の薄さ`).toBeCloseTo(0.55, 3);
   }
-  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(5);
+  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(INERT.length); // K-1458 で押せない物は 3 つ（INERT と同じ数）
   await expect(menu(page)).not.toContainText("⌘");
   await expect(menu(page)).not.toContainText("準備中");
 });
 
-test("K458-UI-003 操作の揺れ：押せない 5 つ（「消す」は K-590 で押せる物になったので外す。押したときの動きは K590-UI-001・002 が見る）を 1 つずつ押しても、Enter を押しても、何も起きない（小窓は開かず・メニューは開いたまま・道は変わらず・口は 1 回も呼ばれない）", async ({
+test("K458-UI-003 操作の揺れ：押せない 3 つ（「消す」は K-590 で押せる物になったので外す。押したときの動きは K590-UI-001・002 が見る）を 1 つずつ押しても、Enter を押しても、何も起きない（小窓は開かず・メニューは開いたまま・道は変わらず・口は 1 回も呼ばれない）", async ({
   page,
 }) => {
   const { v, post } = await setupMore(page);
@@ -180,7 +172,7 @@ test("K458-UI-006 利用者の状態：S1 失敗：書けない人（複製の�
   await cancel(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(6);
 });
 
 // ================================================================ 版と差分を見る
@@ -230,7 +222,7 @@ test("K458-UI-008 操作の揺れ：複製の小窓は、詳細の「複製」�
   await expect(more(page)).toBeVisible();
   await expect(dialogs).toHaveCount(0);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(6);
 });
 
 test("K458-UI-009 失敗：S2 失敗：「…」から移った版と差分の頁で、版の一覧を読む口が失敗（503・E-PAGE-003）しても、頁へは移り、見出し「版と差分」と正本の文の赤い箱・「もう一度読む」が出る（空のまま固まらない）。「もう一度読む」で版の一覧が出る。口は 2 回", async ({
@@ -298,7 +290,7 @@ test("K458-UI-012 操作の揺れ：メニューを開いて外（題名）を�
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(page.url()).toBe(url);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(6);
 });
 
 test("K458-UI-013 入口：「…」から開いた複製の小窓を閉じると、焦点が「…」に戻る（「やめる」でも Esc でも頭の「閉じる」でも）。ページの先頭に落ちない", async ({
@@ -370,7 +362,7 @@ const M_PAIRS = mk([
     ["width", "height", "x", "background-color", "border-top-color", "border-top-left-radius"],
   ],
   ["item", ".k-f4-more-item", ["width", "height", "x", "background-color", "texts"]],
-  // 押せない形の組は「消す」を除いた 5 つで比べる：モック f4-more-menu（K-458 の下絵）は onDelete を渡さないので「消す」が押せない形のまま、
+  // 押せない形の組は「消す」を除いた 3 つで比べる：モック f4-more-menu（K-458 の下絵）は onDelete を渡さないので「消す」が押せない形のまま、
   // 本番は K-590 が onDelete を渡して押せる。「消す」の字と色は danger の組、箱の幅と高さは item の組で比べ続ける（K-590 が carry して替えた）
   ["inert", ".k-f4-more-item[data-disabled]:not(:has(.k-f4-more-danger))", ["opacity", "texts"]],
   ["label", ".k-f4-more-main > span", TXT],
@@ -383,13 +375,14 @@ async function driveMenu(page: Page, width: number): Promise<void> {
   await setupMore(page);
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   expect((await page.goto(`/tickets/${TICKET}`))?.status()).toBe(200);
-  // 描き終わりの目印は頭の題（本文の区画は空のとき箱が隠れる・K-571 の後の詳細）
-  await expect(page.locator("header.k-page-head h1")).toBeVisible();
+  // 描き終わりの目印は頭の題（本文の区画は空のとき箱が隠れる・K-571 の後の詳細）。
+  //   K-1454（v1.0.4）：詳細の題名は題の行（header.k-page-head）を出て h1#ticket-title.k-ntitle に（K-1454.md 当て所の表）
+  await expect(page.locator("h1#ticket-title")).toBeVisible();
   await expect(page.locator('#k-main [aria-busy="true"]')).toHaveCount(0);
   await openMenu(page);
 }
 
-test("K458-UI-015 見た目：モック f4-more-menu と本番の同じ状態を幅 375・768・1440 で比べる：「…」の箱・開いた一覧の箱・項目の幅と高さ・項目の字と補足の字・押せない項目の薄さ（本番で押せる「消す」を除いた 5 つ）・「消す」の色・区切り線の値が同じ（px は ±2）", async ({
+test("K458-UI-015 見た目：モック f4-more-menu と本番の同じ状態を幅 375・768・1440 で比べる：「…」の箱・開いた一覧の箱・項目の幅と高さ・項目の字と補足の字・押せない項目の薄さ（本番で押せる「消す」を除いた 3 つ）・「消す」の色・区切り線の値が同じ（px は ±2）", async ({
   browser,
 }) => {
   test.setTimeout(180_000);

@@ -469,6 +469,7 @@ export function PassFlow({ ticket, mode = "pass", open, onClose, onDone, replace
       <HandoverDialog
         open={open && phase === "pass"}
         to={who?.name ?? ""}
+        {...(who ? { toId: who.id } : {})}
         values={values}
         errors={errors}
         carry={rows}

@@ -605,9 +605,17 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）"
   },
+  "ticket_priorities": {
+   "class": "skeleton",
+   "why": "第1フェーズの口が使う（08_api/endpoints.json・優先度のマスタ K-1422）"
+  },
   "ticket_section_versions": {
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）"
+  },
+  "ticket_milestones": {
+   "class": "skeleton",
+   "why": "第1フェーズの口が使う（08_api/endpoints.json・節目のマスタ K-1490）"
   },
   "ticket_sections": {
    "class": "skeleton",

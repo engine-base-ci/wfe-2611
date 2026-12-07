@@ -44,8 +44,12 @@ const createOk = async (who: Person, b: unknown = body()) => {
 };
 const count = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 const ticketsIn = (tenant: string) => count("select count(*) as n from tickets where tenant_id = $1", [tenant]);
+// K-1465・K-1466：作成・リンク・ゲストへの共有の更新の行（引き金が作ったときに 1 つずつ足す）は数えない。ほかの更新の行は 0 のまま
 const changeLines = (ticketId: unknown) =>
-  count("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'change'", [ticketId]);
+  count(
+    "select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'change' and coalesce(changes->0->>'field', '') not in ('created', 'link', 'guest_share')",
+    [ticketId],
+  );
 /** 404・409 の体は欄（field）・details・detail を付けない（在るかを漏らさない・控え帳 2026-11-21 01:15・20:50） */
 const noFields = (j: Record<string, unknown>, label = "") => {
   for (const k of ["field", "details", "detail"]) expect(k in j, `${label} ${k}`).toBe(false);

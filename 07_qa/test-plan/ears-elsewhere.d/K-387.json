@@ -9,7 +9,10 @@
     "test_patch_tickets_id_ok_3": "K387-API-014",
     "test_patch_tickets_id_ok_4": "K387-API-010",
     "test_patch_tickets_id_rejected_401": "K387-API-020",
-    "test_patch_tickets_id_rejected_403": "K387-API-020",
+    "test_patch_tickets_id_rejected_403": {
+     "file": "apps/api/test/features/F4/ticket-scope-children.test.ts",
+     "mark": "K1499-API-004"
+    },
     "test_patch_tickets_id_not_found": "K387-API-020",
     "test_patch_tickets_id_rejected_422": "K387-API-018",
     "test_patch_tickets_id_rejected_422_2": "K387-API-028",

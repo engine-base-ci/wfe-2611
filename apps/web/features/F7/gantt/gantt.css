@@ -41,24 +41,6 @@
   background: var(--k-primary);
   color: var(--k-on-primary);
 }
-.k-f7-gantt-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-c-list-search-field-gap);
-  color: var(--k-c-list-search-field-fg);
-  font-size: var(--k-c-list-search-field-text);
-}
-.k-f7-gantt-select {
-  box-sizing: border-box;
-  height: var(--k-c-list-search-input-height);
-  padding: var(--k-c-list-search-input-pad);
-  border: var(--k-c-list-search-input-border);
-  border-radius: var(--k-c-list-search-input-radius);
-  background: var(--k-c-list-search-input-bg);
-  color: var(--k-c-list-search-input-fg);
-  font: inherit;
-  font-size: var(--k-c-list-search-input-text);
-}
 .k-f7-gantt-anchor {
   position: relative;
   display: inline-flex;
