@@ -1,0 +1,295 @@
+/* 日付を選ぶ欄（date-field.tsx・v1.0.4・K-1436・D-128.192・要望 R4）。値は正本のトークンだけ。
+   大きさ・線・輪は正本の components の datefield-*（日の升 44 角・丸 36・早見の列 136・月の送り 32・小窓の縁と区切りの線・
+   開始日の輪・今日の点・キーボードの焦点の輪）。小窓の余白は spacing md・選んだ日の大きな字は page-title の段 */
+.k-datefield-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  width: 100%;
+  min-height: var(--k-c-dialog-select-height);
+  padding: 0 var(--k-s-sm);
+  background: var(--k-c-input-bg);
+  color: var(--k-c-input-fg);
+  border: var(--k-c-input-border);
+  border-radius: var(--k-c-input-radius);
+  font: inherit;
+  font-size: var(--k-c-input-text);
+  text-align: left;
+  cursor: pointer;
+}
+.k-datefield-trigger:hover,
+.k-datefield-trigger[data-popup-open] {
+  background: var(--k-select);
+}
+.k-root .k-datefield-trigger:focus-visible {
+  outline: 0;
+  background: var(--k-select);
+  box-shadow: var(--k-c-datefield-focus-shadow);
+}
+.k-datefield[data-invalid] .k-datefield-trigger {
+  border-color: var(--k-error);
+}
+.k-datefield-icon {
+  flex: none;
+  color: var(--k-on-surface-variant);
+}
+.k-datefield-placeholder {
+  color: var(--k-on-surface-variant);
+}
+
+.k-datefield-pop {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  max-width: var(--k-c-popup-layer-max-width);
+  padding: var(--k-s-md);
+  background: var(--k-card);
+  color: var(--k-on-surface);
+  border: var(--k-c-datefield-pop-border);
+  border-radius: var(--k-r-lg);
+  box-shadow: var(--k-c-dialog-shadow);
+  outline: 0;
+}
+.k-datefield-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--k-s-sm);
+}
+.k-datefield-title {
+  margin: 0;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-body-sm);
+}
+.k-datefield-big {
+  font-size: var(--k-text-page-title);
+  font-weight: var(--k-fw-page-title);
+  line-height: var(--k-lh-page-title);
+}
+.k-datefield-body {
+  display: grid;
+  grid-template-columns: var(--k-c-datefield-quick-width) auto;
+  gap: var(--k-s-md);
+}
+.k-datefield-quick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  padding-right: var(--k-s-md);
+  border-right: var(--k-c-datefield-rule-border);
+}
+.k-datefield-q {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface);
+  font: inherit;
+  font-size: var(--k-text-body);
+  text-align: left;
+  cursor: pointer;
+}
+.k-datefield-q small {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-datefield-q:hover {
+  background: var(--k-select);
+}
+.k-datefield-q[aria-pressed="true"] {
+  background: var(--k-primary-soft);
+  color: var(--k-primary);
+  font-weight: var(--k-fw-h3);
+}
+.k-datefield-q[aria-disabled="true"] {
+  opacity: var(--k-c-input-disabled-opacity);
+  cursor: not-allowed;
+}
+/* カレンダーの区画（月の送りと日の升を縦に置く器・試験の的）。並びは中の .k-datefield-month と .k-datefield-grid が持つ */
+.k-datefield-cal {
+  display: block;
+}
+.k-datefield-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--k-s-sm);
+  font-size: var(--k-text-h3);
+  font-weight: var(--k-fw-h3);
+}
+.k-datefield-nav {
+  display: inline-grid;
+  place-items: center;
+  width: var(--k-c-datefield-nav-width);
+  height: var(--k-c-datefield-nav-height);
+  border: 0;
+  border-radius: var(--k-r-full);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+}
+.k-datefield-nav:hover {
+  background: var(--k-select);
+  color: var(--k-on-surface);
+}
+.k-datefield-grid {
+  display: grid;
+  grid-template-columns: repeat(7, var(--k-c-datefield-day-width));
+  grid-auto-rows: var(--k-c-datefield-day-height);
+  gap: 0;
+}
+.k-datefield-wd {
+  display: grid;
+  place-items: center;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-datefield-wd[data-weekend] {
+  color: var(--k-neutral-strong);
+}
+/* 日の升（44 角）。中に丸（36）を置き、丸は升の中に収める。開始〜期限の間の帯は升の後ろ（::before）に通す：
+   間の日は升の幅いっぱい・開始日は右半分・期限は左半分（丸の後ろで切れ目なくつながり、隣の升の丸と重ならない） */
+.k-datefield-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--k-on-surface);
+  font: inherit;
+  font-size: var(--k-text-body-md);
+  cursor: pointer;
+}
+.k-datefield-day::before {
+  content: "";
+  position: absolute;
+  top: var(--k-s-xs);
+  bottom: var(--k-s-xs);
+  left: 0;
+  right: 0;
+  background: transparent;
+}
+.k-datefield-day[data-range]::before {
+  background: var(--k-primary-soft);
+}
+.k-datefield-day[data-edge="start"]::before {
+  left: calc(var(--k-c-datefield-day-width) / 2);
+  background: var(--k-primary-soft);
+}
+.k-datefield-day[data-edge="end"]::before {
+  right: calc(var(--k-c-datefield-day-width) / 2);
+  background: var(--k-primary-soft);
+}
+.k-datefield-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--k-c-datefield-dot-width);
+  height: var(--k-c-datefield-dot-height);
+  border-radius: var(--k-r-full);
+}
+.k-datefield-day:hover .k-datefield-dot {
+  background: var(--k-select);
+}
+.k-datefield-day[data-other] .k-datefield-dot {
+  background: var(--k-card);
+  box-shadow: var(--k-c-datefield-other-shadow);
+  color: var(--k-primary);
+  font-weight: var(--k-fw-h3);
+}
+.k-datefield-day[aria-current="date"] .k-datefield-dot {
+  color: var(--k-primary);
+  font-weight: var(--k-fw-h3);
+}
+.k-datefield-day[aria-current="date"] .k-datefield-dot::after {
+  content: "";
+  position: absolute;
+  top: var(--k-c-datefield-today-top);
+  width: var(--k-c-datefield-today-width);
+  height: var(--k-c-datefield-today-height);
+  border-radius: var(--k-r-full);
+  background: currentColor;
+}
+.k-datefield-day[aria-pressed="true"] .k-datefield-dot {
+  background: var(--k-primary);
+  box-shadow: none;
+  color: var(--k-on-primary);
+  font-weight: var(--k-fw-h3);
+}
+.k-datefield-day[aria-disabled="true"] {
+  color: var(--k-line-strong);
+  cursor: not-allowed;
+}
+.k-datefield-day[aria-disabled="true"]:hover .k-datefield-dot {
+  background: transparent;
+}
+.k-datefield-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  padding-top: var(--k-s-sm);
+  border-top: var(--k-c-datefield-rule-border);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+/* 足の左：もう片方の日（開始日・期限）。字の色と大きさは .k-datefield-foot のまま */
+.k-datefield-other {
+  color: inherit;
+}
+.k-datefield-acts {
+  display: inline-flex;
+  gap: var(--k-s-md);
+}
+.k-datefield-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.k-datefield-link:hover {
+  text-decoration: underline;
+}
+
+/* 幅 767 以下：画面の幅いっぱい。早見は格子の上に横並び・日のマスは幅で割る */
+@media (max-width: 767px) {
+  .k-datefield-pop {
+    width: var(--k-c-popup-layer-max-width);
+    max-height: var(--available-height);
+    overflow-y: auto;
+  }
+  .k-datefield-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-datefield-quick {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0 0 var(--k-s-sm);
+    border-right: 0;
+    border-bottom: var(--k-c-datefield-rule-border);
+  }
+  .k-datefield-q {
+    flex: 1 1 var(--k-c-datefield-q-width);
+    background: var(--k-select);
+  }
+  .k-datefield-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+/* キーボードの焦点：升の四角い輪ではなく、丸の外に輪（隣の升に重ならない） */
+button.k-datefield-day:focus-visible {
+  outline: 0;
+}
+.k-datefield-day:focus-visible .k-datefield-dot {
+  outline: var(--k-c-datefield-ring-border);
+  outline-offset: var(--k-c-datefield-ring-margin);
+}
