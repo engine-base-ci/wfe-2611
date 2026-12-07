@@ -1,0 +1,42 @@
+/* 確認項目の行（K-1459・下絵 v104-notion-specs）：本文の中のチェックの行の作法。
+   行の左は notion.css の溝（--k-ngutter・K-1450）。印（.k-nblock-handle）はホバー・焦点の間だけ見える。
+   下絵 f4v2 の見本（SpecsItemV3）が読む doc.css・extra.css の .k-f4d-spec-list li は替えず、ここで本番の行（.k-f4d-spec-line）だけ上書きする。
+   値はトークンだけ（生の長さを書かない・D8） */
+
+/* 行：線を出さない・左は溝。上下の余白は中身（.k-nblock-body の xs）が持つので、行の高さは前と同じ */
+.k-f4d-spec-list li.k-f4d-spec-line {
+  padding-block: 0;
+  padding-left: var(--k-ngutter);
+  margin-left: calc(var(--k-ngutter) * -1);
+  border-bottom: 0;
+}
+
+/* 行の中身：前に li が持っていた並び（箱・文・出どころ・外す）を中で持つ */
+.k-f4d-spec-list li.k-f4d-spec-line > .k-nblock-body.k-f4d-spec-row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* notion.css の本文の段の間（.k-nblock-body > * + *）を打ち消す */
+.k-f4d-spec-list li.k-f4d-spec-line > .k-nblock-body.k-f4d-spec-row > * + * {
+  margin-top: 0;
+}
+/* 「外す」は字の幅より縮めない（狭い箱では文の方を折る・K450-UI-026） */
+.k-f4d-spec-list li.k-f4d-spec-line > .k-nblock-body.k-f4d-spec-row > .k-btn {
+  flex-shrink: 0;
+}
+
+/* ホバー・焦点の間だけ行の面（下絵 v104-notion-hover） */
+.k-f4d-spec-list li.k-f4d-spec-line:hover > .k-nblock-body,
+.k-f4d-spec-list li.k-f4d-spec-line:focus-within > .k-nblock-body {
+  background: var(--k-select);
+}
+
+/* 済の行：字を薄く線で消す（下絵の .k-ncheck[data-done]） */
+.k-f4d-spec-list li.k-f4d-spec-line[data-done="true"] .k-f4d-spec-btn,
+.k-f4d-spec-list li.k-f4d-spec-line[data-done="true"] .k-f4d-spec-text {
+  color: var(--k-on-surface-variant);
+  text-decoration-line: line-through;
+}
