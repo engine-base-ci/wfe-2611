@@ -2,13 +2,15 @@
 //   行 ID（K1542-UN-…・K1542-SH-…）は 11_tickets/K-1542.md の行の表に 1 対 1 で結ぶ。
 //   UN：読み直しの部品 fetchLatest（apps/web/lib/api/fetch-latest.ts・K-1542 が作る）を、本物の QueryClient と手で答えを出す読み込みで試す。
 //     決め：呼ぶたびに新しく読む（同じ鍵の走っている読み込みに乗らない）。前から待っている呼び手も、いちばん後に始めた読み込みの答えを受け取る。
-//     古い読み込みの答えは、後から来ても器（getQueryData）にも呼び手にも入らない。取り消された呼び手に CancelledError を返さない。
+//     古い読み込みの答えは、後から来ても器（getQueryData）にも呼び手にも入らない。
+//     ほかの読み直しに取り消された呼び手には CancelledError を返さない（新しい読み込みに乗り直す）。器から鍵が消えた（入り直しの client.clear）ときだけ
+//     CancelledError を返す（前の fetchQuery と同じ・UN-007）。await を挟まず同じ鍵で 2 回呼ぶ（React の StrictMode の二度の実行）と読み込みは 1 回（UN-008）。
 //   SH：apps/web の画面のコードに「staleTime: 0 の qc.fetchQuery」（走っている読み込みに乗る読み直し）が 0 件で、
 //     K-1542 が替える 4 ファイルが fetchLatest を import する（字を読むだけ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { QueryClient, QueryObserver, isCancelledError } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { fetchLatest } from "@/lib/api/fetch-latest";
 
@@ -159,6 +161,37 @@ describe("K-1542 fetchLatest（古い読み込みの答えで新しい中身を�
     expect(b).toEqual({ done: true, value: "new" });
     expect(o).toEqual({ done: true, value: "runs" });
     expect(qc.getQueryData(other)).toBe("runs");
+  });
+
+  it("K1542-UN-007 鍵が消えた（入り直しの 401 で client.clear）：読みの最中に器を空にすると、呼び手は乗り直さずに CancelledError で片付き、読み込みは 1 回のまま・器は空のまま", async () => {
+    const qc = client();
+    const g = gate<string>();
+    const a = track(fetchLatest(qc, { queryKey: KEY, queryFn: g.fn }));
+    await flush();
+    expect(g.calls).toHaveLength(1);
+    qc.clear();
+    await flush();
+    expect(a.done).toBe(true);
+    expect(isCancelledError(a.error)).toBe(true);
+    expect(g.calls).toHaveLength(1);
+    g.calls[0]!.resolve("old");
+    await flush();
+    expect(g.calls).toHaveLength(1);
+    expect(qc.getQueryData(KEY)).toBeUndefined();
+  });
+
+  it("K1542-UN-008 開いた時の二度の実行（React の StrictMode：await を挟まず同じ鍵で 2 回呼ぶ）：2 回目の取り消しは 1 回目の読みの前に済み、読み込みは 1 回・呼び手 2 つと器はその答え", async () => {
+    const qc = client();
+    const g = gate<string>();
+    const a = track(fetchLatest(qc, { queryKey: KEY, queryFn: g.fn }));
+    const b = track(fetchLatest(qc, { queryKey: KEY, queryFn: g.fn }));
+    await flush();
+    expect(g.calls).toHaveLength(1);
+    g.calls[0]!.resolve("v1");
+    await flush();
+    expect(a).toEqual({ done: true, value: "v1" });
+    expect(b).toEqual({ done: true, value: "v1" });
+    expect(qc.getQueryData(KEY)).toBe("v1");
   });
 });
 
