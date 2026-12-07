@@ -128,7 +128,7 @@ export function fieldText(field: string, v: unknown, labels: Readonly<Record<str
   if (v === null || v === undefined || v === "") return "なし";
   if (field.endsWith("_on") || field.endsWith("_due")) return typeof v === "string" ? dayText(v) : String(v);
   if (field.endsWith("_id")) return idText(v, labels);
-  if (field === "estimate_minutes") return `${String(v)} 分`;
+  if (field === "estimate_minutes" || field === "actual_minutes") return `${String(v)} 分`;
   const s = typeof v === "string" ? v : String(v);
   return labels[s] ?? s;
 }
@@ -220,10 +220,15 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
   stage_key: "段",
   milestone_id: "節目",
   estimate_minutes: "見込み",
+  actual_minutes: "実績",
   parent_ticket_id: "親",
   scope_id: "グループ",
   title: "題名",
 };
+
+/** 欄の画面の名前：決まった欄は表・fields.<項目の id> は labels の項目の名前・無ければ「項目」（中の欄名は出さない・answer=ea868b127e32） */
+const fieldName = (field: string, labels: Readonly<Record<string, string>>): string =>
+  FIELD_NAMES[field] ?? (field.startsWith("fields.") ? labels[field.slice("fields.".length)] : undefined) ?? "項目";
 
 function changeFacts(c: KindCtx): RawFact[] {
   const labels = c.labels ?? {};
@@ -234,7 +239,7 @@ function changeFacts(c: KindCtx): RawFact[] {
       if (field === null) return [];
       return [
         {
-          label: FIELD_NAMES[field] ?? field,
+          label: fieldName(field, labels),
           before: fieldText(field, ch["before"], labels),
           value: fieldText(field, ch["after"], labels),
           src: field,
@@ -257,7 +262,7 @@ const changedNames = (c: KindCtx): string =>
     .filter(isRec)
     .map((ch) => {
       const f = str(ch["field"]) ?? "";
-      return FIELD_NAMES[f] ?? f;
+      return fieldName(f, c.labels ?? {});
     })
     .join("・");
 
