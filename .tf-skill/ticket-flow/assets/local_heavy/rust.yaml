@@ -1,0 +1,4 @@
+# 手元で流さない重い確かめの既定の表（設定 local_heavy_presets で選ぶ・選んだ表は消せない・R-250・answer=fd3f33726956）
+detect: [Cargo.toml]
+heavy:
+  - '\bcargo\s+(build|test|check|clippy|run)\b'
