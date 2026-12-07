@@ -42,6 +42,15 @@ const LINES: Record<string, (r: LineRow) => string> = {
   "member.resume": (r) => person(r.target_label, "を戻した", "メンバーを戻した"),
   "member.remove": (r) => person(r.target_label, "をワークスペースから外した", "メンバーをワークスペースから外した"),
   "member.left": () => "ワークスペースを抜けた",
+  // つないだ AI の取り消し（K-1524・対象はつないだ人・payload の client_name は AI の名前）
+  "ai_connection.revoke": (r) => {
+    const c = str(r.payload["client_name"]);
+    return person(
+      r.target_label,
+      c ? `の ${c} のつなぎを取り消した` : "のつなぎを取り消した",
+      c ? `${c} のつなぎを取り消した` : "AI のつなぎを取り消した",
+    );
+  },
   "scope.create": (r) => named("グループ", r.target_label, "を作った"),
   "scope.update": (r) => named("グループ", r.target_label, "を直した"),
   "layer.create": (r) => named("層", r.target_label, "を足した"),
