@@ -11,7 +11,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mock as mockPc } from "./claude-code-mock";
 import { mockShell } from "./f7-shell-mock";
-import { ME, mockList, open } from "./list-mock";
+import { gate, ME, mockList, open } from "./list-mock";
 import { local, mockOps, signInOps } from "./ops-mock";
 import {
   WELCOME_COOKIE,
@@ -107,17 +107,18 @@ async function openApp(
   await watchCycles(page);
   await mockList(page, o.list === "hold" ? { list: () => new Promise(() => {}) } : {});
   await mockShell(page, { approvals: 1 });
-  let answer: () => void = () => {};
+  // 放す約束（gate）は口を止める前に作る。answer() が外枠の口の問い合わせより先に呼ばれても、後から届いた問い合わせは放した約束を見てすぐ答える
+  const held = gate();
   if (o.shell === "hold")
-    await page.route(
-      /\/api\/v1\/shell(\?|$)/,
-      (route: Route) => new Promise<void>((res) => (answer = () => res(route.fallback()))),
-    );
+    await page.route(/\/api\/v1\/shell(\?|$)/, async (route: Route) => {
+      await held.wait;
+      await route.fallback();
+    });
   const ready = page.waitForResponse(/\/api\/v1\/shell(\?|$)/);
   ready.catch(() => {}); // 答えないまま終わる行（hold）で、待たない約束が試験の外の誤りにならない。待つ行は await で誤りを受ける
   await open(page, path, o.width ?? 1440);
   await expect(welcome(page)).toHaveCount(1);
-  return { answer: () => answer(), ready };
+  return { answer: () => held.open(), ready };
 }
 
 test("K1338-UI-001 印なしで /tickets：ようこそが 1 つ・石 3 つ（上がミント）・名前の線 1 つ・［飛ばす］だけ・焦点は［飛ばす］", async ({
