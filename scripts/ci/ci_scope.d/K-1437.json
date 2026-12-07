@@ -1,0 +1,25 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/notify-picker.tsx",
+    "apps/web/features/F4/create-ticket/create-ticket.css",
+    "apps/web/features/F4/doc/notion/notion-parts.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1437-notify-people.spec.ts",
+    "apps/web/tests/k/k224-create-frame.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/_lib/choice-leaf.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1437-notify-people.spec.ts",
+    "apps/web/tests/k/k1309-choice-ai-auth-pc-list.spec.ts",
+    "apps/web/tests/k/k642-choice.spec.ts"
+   ]
+  }
+ ]
+}
