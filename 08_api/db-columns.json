@@ -4299,6 +4299,44 @@
     "nullable": true
    }
   },
+  "mcp_group_uses": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "group_key": {
+    "type": "text",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "member_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "target_tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "used_on": {
+    "type": "date",
+    "nullable": false
+   },
+   "uses": {
+    "type": "integer",
+    "nullable": false
+   }
+  },
   "measures": {
    "created_at": {
     "type": "timestamp with time zone",
@@ -5314,6 +5352,36 @@
    },
    "reg_no": {
     "type": "text",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "version": {
+    "type": "integer",
+    "nullable": false
+   }
+  },
+  "ops_mcp_plan_caps": {
+   "closed": {
+    "type": "jsonb",
+    "nullable": false
+   },
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
     "nullable": false
    },
    "tenant_id": {
