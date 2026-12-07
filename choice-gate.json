@@ -1,0 +1,28 @@
+{
+  "_doc": "丸い選択・四角い選択を共通の部品（components/k/choice.tsx）の外で直に書いていないかを止める検査 scripts/ci/choice_direct_gate.py の設定（K-642・正本 design-system.md §9）。例外は理由つきで、もう直に書いていない例外は赤",
+  "roots": ["apps/web/app", "apps/web/components", "apps/web/features", "apps/bridge/src/renderer"],
+  "extensions": [".tsx", ".ts", ".html"],
+  "component_files": ["apps/web/components/k/choice.tsx"],
+  "exceptions": [
+    {
+      "path": "apps/bridge/src/renderer/index.html",
+      "reason": "Bridge の窓は Electron の素の HTML で React の部品を読めない。丸 3 個は部品と同じ形（label.choice の 2 列・印の箱の高さ＝字の大きさ×行の高さ）で書き、K-1315 が素の HTML のまま測る"
+    },
+    {
+      "path": "apps/web/components/k/theme.tsx",
+      "reason": "見た目の切り替えの札：丸は不透明度 0 で隠し、札に印を描く。印と字を横に並べない"
+    },
+    {
+      "path": "apps/web/components/ui/field.tsx",
+      "reason": "前の画面の文字の入力欄：受け取った type を input に渡す。丸・四角を渡す呼び手は呼び手の字で赤になる"
+    },
+    {
+      "path": "apps/web/app/(dev)/dev/fake-login/page.tsx",
+      "reason": "外のサイトのログイン画面の偽物（開発用の置き場）で、本番に出ない"
+    }
+  ],
+  "kinds": ["checkbox", "radio"],
+  "forbidden_imports": ["from\\s+[\"']@base-ui/react/(?:checkbox|checkbox-group|radio|radio-group|switch)[\"']"],
+  "ignore": ["**/*.d.ts"],
+  "min_files": 100
+}
