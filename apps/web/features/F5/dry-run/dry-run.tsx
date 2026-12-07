@@ -17,6 +17,7 @@ import { isActive, runsKey, useRuns, type RunView } from "@/features/F5/delegate
 import { pushNotice } from "@/features/F5/more/trail";
 import { timelineKey } from "@/features/F6/thread/use-timeline";
 import { call, type CallErr } from "@/lib/api/call";
+import { fetchLatest } from "@/lib/api/fetch-latest";
 import { useSession } from "@/lib/auth/session";
 
 const BTN = "試し打ち（自分宛）";
@@ -162,14 +163,13 @@ export function DryRunBand({
         // 承認待ちの成果物が無くなった：チケットを読み直す
         if (onChanged) await onChanged();
         else
-          await qc
-            .fetchQuery({
-              queryKey: ticketKey(ticketId),
-              queryFn: () => readTicket(ticketId),
-              staleTime: 0,
-              retry: false,
-            })
-            .catch(() => null);
+          await fetchLatest(qc, {
+            queryKey: ticketKey(ticketId),
+            queryFn: () => readTicket(ticketId),
+            retry: false,
+          }).catch(
+            () => null, // 読み直せなくても断りの字は出した後：帯は次の読み直しで新しくなる（前の fetchQuery と同じ）
+          );
         await qc.invalidateQueries({ queryKey: runsKey(ticketId) });
       }
     } finally {
