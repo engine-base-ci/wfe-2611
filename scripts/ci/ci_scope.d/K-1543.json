@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1543-held-answer.test.ts": "字の検査（K1543-WT-001〜004）が apps/web/tests/k/k1341-shell-host.spec.ts と apps/web/tests/k/k1338-welcome.spec.ts を readFileSync で字として読み、放す約束（gate()）を口を止める前に作る形を見る。WT-003 は apps/web/test/_lib/wait-class.ts の walk で apps/web/tests の .ts の全部を字として読み、route( の手当ての中で外の let に放す関数を入れる所を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1543"
+ }
+}
