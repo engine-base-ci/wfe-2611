@@ -1,0 +1,58 @@
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	﻿2026-12-07T02:17:23.0416033Z ##[group]Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0416494Z ^[[36;1mpnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache^[[0m
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0450273Z shell: /usr/bin/bash -e {0}
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0450498Z env:
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0450659Z   NODE_VERSION: 22
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0450974Z   PNPM_VERSION: 10
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0451169Z   KANAME_DEV_PAGES: 1
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0451370Z   NEXT_PUBLIC_KANAME_DEV_PAGES: 1
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0451596Z   API_BASE: http://127.0.0.1:3011
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0451818Z   NEXT_PUBLIC_API_BASE: http://127.0.0.1:3011
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0452155Z   PLAYWRIGHT_JUNIT_OUTPUT_NAME: {root}/junit/web.xml
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0452483Z   QA_MAILBOX_PORT: 3191
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0452675Z   OPERATOR_ADDRESS: 東京都千代田区試験 1-1
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0452878Z   LEGAL_COURT: 東京地方裁判所
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0453070Z   LEGAL_HOSTING_PROVIDER: 試験のホスティング
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0453280Z   LEGAL_MAIL_PROVIDER: 試験のメール
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0453515Z   LEGAL_SECRETS_PROVIDER: 試験の秘密の置き場
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0453725Z   LEGAL_STORAGE_PROVIDER: 試験の置き場
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0453987Z   PNPM_HOME: /opt/hostedtoolcache/setup-pnpm/node_modules/.bin
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0454448Z   KANAME_API_LOG: /home/runner/work/_temp/api.log
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.0454688Z ##[endgroup]
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.3446421Z 
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.3447416Z > @kaname/web@0.1.0 build:test {root}/apps/web
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.3448324Z > NEXT_DIST_DIR=.next-prod next build
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.3448756Z 
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.9818543Z ⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.9908139Z Attention: Next.js now collects completely anonymous telemetry regarding usage.
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.9909064Z This information is used to shape Next.js' roadmap and prioritize features.
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.9910261Z You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.9911278Z https://nextjs.org/telemetry
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:23.9911513Z 
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:24.0621393Z    ▲ Next.js 15.5.28
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:24.0622096Z 
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:17:24.1311629Z    Creating an optimized production build ...
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:18:27.2106940Z  ✓ Compiled successfully in 63s
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:18:27.2190352Z    Linting and checking validity of types ...
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:18:28.2065367Z 
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:18:28.2069048Z  ⚠ The Next.js plugin was not detected in your ESLint configuration. See https://nextjs.org/docs/app/api-reference/config/eslint#migrating-existing-config
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.1997900Z Failed to compile.
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.1998341Z 
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.1998696Z ./tests/_lib/open-elsewhere.ts:91:11
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2000359Z Type error: Type '(path: string, opts?: { message?: string | undefined; timeout?: number | undefined; } | undefined) => Promise<OpenPress | undefined>' is not assignable to type '(path: string, opts?: { message?: string | undefined; timeout?: number | undefined; } | undefined) => Promise<OpenPress>'.
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2001856Z   Type 'Promise<OpenPress | undefined>' is not assignable to type 'Promise<OpenPress>'.
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2002335Z     Type 'OpenPress | undefined' is not assignable to type 'OpenPress'.
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2002709Z       Type 'undefined' is not assignable to type 'OpenPress'.
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2002895Z 
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2003243Z ^[[0m ^[[90m 89 |^[[39m   ^[[36mreturn^[[39m {
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2003523Z  ^[[90m 90 |^[[39m     read^[[33m,^[[39m
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2004063Z ^[[31m^[[1m>^[[22m^[[39m^[[90m 91 |^[[39m     ^[[36masync^[[39m expectLeftToBrowser(path^[[33m,^[[39m opts ^[[33m=^[[39m {}) {
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2004519Z  ^[[90m    |^[[39m           ^[[31m^[[1m^^[[22m^[[39m
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2005112Z  ^[[90m 92 |^[[39m       ^[[36mconst^[[39m tag ^[[33m=^[[39m opts^[[33m.^[[39mmessage ^[[33m?^[[39m ^[[32m`${opts.message}：`^[[39m ^[[33m:^[[39m ^[[32m""^[[39m^[[33m;^[[39m
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2006071Z  ^[[90m 93 |^[[39m       ^[[36mawait^[[39m expect
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.2006653Z  ^[[90m 94 |^[[39m         ^[[33m.^[[39mpoll(^[[36masync^[[39m () ^[[33m=>^[[39m (^[[36mawait^[[39m read())^[[33m.^[[39mpresses^[[33m.^[[39mlength^[[33m,^[[39m {^[[0m
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.4075443Z Next.js build worker exited with code: 1 and signal: null
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.5304427Z {root}/apps/web:
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.5306429Z  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @kaname/web@0.1.0 build:test: `NEXT_DIST_DIR=.next-prod next build`
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.5306910Z Exit status 1
+web-build	Run pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache	2026-12-07T02:19:06.5685205Z ##[error]Process completed with exit code 1.
