@@ -89,8 +89,14 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
     for (const [want, body] of [
       ["invalid_redirect_uri", { client_name: "x", redirect_uris: ["https://evil.example/cb"] }],
       ["invalid_redirect_uri", { client_name: "x", redirect_uris: [] }],
-      ["invalid_redirect_uri", { client_name: "x", redirect_uris: Array.from({ length: 6 }, (_, i) => `http://localhost:${i + 1}/c`) }],
-      ["invalid_client_metadata", { client_name: "x", redirect_uris: [CALLBACK], token_endpoint_auth_method: "client_secret_basic" }],
+      [
+        "invalid_redirect_uri",
+        { client_name: "x", redirect_uris: Array.from({ length: 6 }, (_, i) => `http://localhost:${i + 1}/c`) },
+      ],
+      [
+        "invalid_client_metadata",
+        { client_name: "x", redirect_uris: [CALLBACK], token_endpoint_auth_method: "client_secret_basic" },
+      ],
       ["invalid_client_metadata", { redirect_uris: [CALLBACK] }],
       ["invalid_client_metadata", "not json"],
     ] as const) {
@@ -184,18 +190,27 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
       await h.admin.query("alter table security_events_k1514_off rename to security_events");
     }
     expect(
-      await w.one("select revoked_at is not null as closed, last_used_at from kaname_auth.oauth_grants where member_id = $1", [gone.memberId]),
+      await w.one(
+        "select revoked_at is not null as closed, last_used_at from kaname_auth.oauth_grants where member_id = $1",
+        [gone.memberId],
+      ),
     ).toEqual({ closed: false, last_used_at: null });
     expect(
-      await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [gone.tenantId]),
+      await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [
+        gone.tenantId,
+      ]),
     ).toBe(0);
     // 戻してから引く → null・member_left・記録 1（次に引く時にまた見る）
     expect(await w.check(cg.access)).toBeNull();
-    expect(await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [gone.memberId])).toEqual({
+    expect(
+      await w.one("select revoke_reason as r from kaname_auth.oauth_grants where member_id = $1", [gone.memberId]),
+    ).toEqual({
       r: "member_left",
     });
     expect(
-      await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [gone.tenantId]),
+      await w.count("select count(*) from security_events where tenant_id = $1 and kind_id = 'ai_disconnected'", [
+        gone.tenantId,
+      ]),
     ).toBe(1);
   });
 
@@ -223,4 +238,3 @@ describe("K-1514 /oauth/revoke・/oauth/register・上限・失敗・ログ", ()
     expect(await w.check(b.access)).not.toBeNull();
   });
 });
-

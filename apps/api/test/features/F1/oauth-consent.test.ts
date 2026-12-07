@@ -28,9 +28,7 @@ const authSession = async (token: string) =>
 const codes = (request: string) =>
   w.count("select count(*) from kaname_auth.oauth_codes where request_id = $1", [request]);
 const outcome = async (request: string) =>
-  (
-    await w.one<{ o: string | null }>("select outcome as o from kaname_auth.oauth_requests where id = $1", [request])
-  ).o;
+  (await w.one<{ o: string | null }>("select outcome as o from kaname_auth.oauth_requests where id = $1", [request])).o;
 const expectGone = async (r: Response) => {
   expect(r.status, await r.clone().text()).toBe(404);
   const b = await h.json(r);
@@ -69,9 +67,19 @@ describe("K-1514 getOAuthConsent", () => {
     ]);
     // 足しの欄（P14・許可の画面 K-1515 が読む）：役割・プランの名前・プランで閉じたまとまり・つないだ印
     const planName = async (t: string) =>
-      (await w.one<{ n: string | null }>("select (select name from plans where id = app.tenant_plan_id($1)) as n", [t])).n;
+      (await w.one<{ n: string | null }>("select (select name from plans where id = app.tenant_plan_id($1)) as n", [t]))
+        .n;
     const ws = d["workspaces"] as Record<string, unknown>[];
-    for (const x of ws) expect(Object.keys(x).sort()).toEqual(["closed_groups", "connected", "current", "id", "name", "plan_name", "role"]);
+    for (const x of ws)
+      expect(Object.keys(x).sort()).toEqual([
+        "closed_groups",
+        "connected",
+        "current",
+        "id",
+        "name",
+        "plan_name",
+        "role",
+      ]);
     expect(ws.map((x) => [x["name"], x["current"], x["role"], x["connected"]])).toEqual([
       ["会社 A k1514-008", true, "admin", false],
       ["会社 B k1514-008", false, "member", false],
@@ -82,7 +90,10 @@ describe("K-1514 getOAuthConsent", () => {
     for (const x of ws) expect(Array.isArray(x["closed_groups"])).toBe(true);
     expect(text).not.toContain("st-secret-008");
     expect(text).not.toContain("auth_callback");
-    const challenge = await w.one<{ c: string }>("select code_challenge as c from kaname_auth.oauth_requests where id = $1", [req]);
+    const challenge = await w.one<{ c: string }>(
+      "select code_challenge as c from kaname_auth.oauth_requests where id = $1",
+      [req],
+    );
     expect(text).not.toContain(challenge.c);
   });
 
@@ -90,7 +101,10 @@ describe("K-1514 getOAuthConsent", () => {
     const { u, token } = await person("k1514-009");
     await expectGone(await w.consentGet(token, "00000000-0000-4000-8000-00000000abcd"));
     const old = await newRequest();
-    await h.admin.query("update kaname_auth.oauth_requests set expires_at = now() - interval '1 second' where id = $1", [old]);
+    await h.admin.query(
+      "update kaname_auth.oauth_requests set expires_at = now() - interval '1 second' where id = $1",
+      [old],
+    );
     await expectGone(await w.consentGet(token, old));
     const done = await newRequest();
     expect((await w.consentPost(token, { request: done, decision: "deny" })).status).toBe(200);
@@ -121,7 +135,9 @@ describe("K-1514 getOAuthConsent", () => {
   it("K1514-API-036 同意し直しが要る人は 403 E-AUTH-010・2 段階を付けるまで進めない人は 403 MFA_REQUIRED", async () => {
     const { u, token } = await person("k1514-036");
     const req = await newRequest();
-    await h.admin.query("update sessions set terms_pending = true where member_id = $1 and revoked_at is null", [u.memberId]);
+    await h.admin.query("update sessions set terms_pending = true where member_id = $1 and revoked_at is null", [
+      u.memberId,
+    ]);
     const t = await w.consentGet(token, req);
     expect([t.status, (await h.json(t))["code"]]).toEqual([403, "E-AUTH-010"]);
     const p2 = await h.makeUser("k1514-036b");
@@ -153,7 +169,10 @@ describe("K-1514 getOAuthConsent の足し（P14）", () => {
     const rv = await w.form("/oauth/revoke", { token: cx.refresh, client_id: x });
     expect(rv.status).toBe(200);
     expect(
-      await w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1 and client_id = $2 and revoked_at is null", [b.memberId, x]),
+      await w.count(
+        "select count(*) from kaname_auth.oauth_grants where member_id = $1 and client_id = $2 and revoked_at is null",
+        [b.memberId, x],
+      ),
     ).toBe(0);
     expect((await wsOf(x)).get(b.tenantId)!["connected"]).toBe(false);
     // 閉じたまとまり：運営の行（K-1517 の ops_mcp_plan_caps・全部の会社で 1 行）は同じ取引の中だけで変え、戻す（ほかの試験に響かせない）
@@ -169,21 +188,25 @@ describe("K-1514 getOAuthConsent の足し（P14）", () => {
       ).rows[0];
       expect(plan?.key, "会社にプランが引ける（無料の行）").toBeTruthy();
       const uses = async () =>
-        Number((await cl.query("select count(*) as n from mcp_group_uses where target_tenant_id = $1", [b.tenantId])).rows[0].n);
+        Number(
+          (await cl.query("select count(*) as n from mcp_group_uses where target_tenant_id = $1", [b.tenantId])).rows[0]
+            .n,
+        );
       const before = await uses();
       await cl.query(
-        "insert into ops_mcp_plan_caps (closed) values (jsonb_build_object($1::text, '[\"view\",\"run\"]'::jsonb)) on conflict (tenant_id) do update set closed = excluded.closed",
+        'insert into ops_mcp_plan_caps (closed) values (jsonb_build_object($1::text, \'["view","run"]\'::jsonb)) on conflict (tenant_id) do update set closed = excluded.closed',
         [plan!.key],
       );
-      await cl.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.role', 'member', true)", [
-        u.tenantId,
-        u.memberId,
-      ]);
+      await cl.query(
+        "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.role', 'member', true)",
+        [u.tenantId, u.memberId],
+      );
       const read = async () =>
-        ((await cl.query<{ v: Record<string, unknown> }>("select app.oauth_consent_read($1) as v", [req])).rows[0]!.v["workspaces"] as Record<
-          string,
-          unknown
-        >[]).find((v) => v["id"] === b.tenantId)!;
+        (
+          (await cl.query<{ v: Record<string, unknown> }>("select app.oauth_consent_read($1) as v", [req])).rows[0]!.v[
+            "workspaces"
+          ] as Record<string, unknown>[]
+        ).find((v) => v["id"] === b.tenantId)!;
       const closed = await read();
       expect(closed["closed_groups"]).toEqual(["view", "run"]);
       expect(closed["plan_name"]).toBe(plan!.name);
@@ -225,7 +248,9 @@ describe("K-1514 decideOAuthConsent", () => {
     const req = await newRequest();
     const noWs = await w.consentPost(token, { request: req, decision: "allow" });
     expect([noWs.status, (await h.json(noWs))["code"]]).toEqual([422, "VALIDATION_ERROR"]);
-    expect(JSON.stringify(await h.json(await w.consentPost(token, { request: req, decision: "allow" })))).toContain("workspace_id");
+    expect(JSON.stringify(await h.json(await w.consentPost(token, { request: req, decision: "allow" })))).toContain(
+      "workspace_id",
+    );
     const maybe = await w.consentPost(token, { request: req, decision: "maybe", workspace_id: u.tenantId });
     expect(maybe.status).toBe(422);
     expect(JSON.stringify(await h.json(maybe))).toContain("decision");
@@ -245,7 +270,9 @@ describe("K-1514 decideOAuthConsent", () => {
   it("K1514-API-013 ログインから 20 分・取り直し無し：allow は 403 STEP_UP_REQUIRED で決まらない／deny は 200 access_denied", async () => {
     const { u, token } = await person("k1514-013");
     const id = await authSession(token);
-    await h.admin.query(`update kaname_auth.session set "createdAt" = now() - interval '20 minutes' where id = $1`, [id]);
+    await h.admin.query(`update kaname_auth.session set "createdAt" = now() - interval '20 minutes' where id = $1`, [
+      id,
+    ]);
     await h.admin.query(
       "update sessions set issued_at = now() - interval '20 minutes', step_up_at = null where auth_session_id = $1",
       [id],
@@ -282,7 +309,10 @@ describe("K-1514 decideOAuthConsent", () => {
   it("K1514-API-031 許す前に頼みの期限が切れる：404 E-AUTH-024・コードは 0", async () => {
     const { u, token } = await person("k1514-031");
     const req = await newRequest();
-    await h.admin.query("update kaname_auth.oauth_requests set expires_at = now() - interval '1 second' where id = $1", [req]);
+    await h.admin.query(
+      "update kaname_auth.oauth_requests set expires_at = now() - interval '1 second' where id = $1",
+      [req],
+    );
     await expectGone(await w.consentPost(token, { request: req, decision: "allow", workspace_id: u.tenantId }));
     expect(await codes(req)).toBe(0);
   });

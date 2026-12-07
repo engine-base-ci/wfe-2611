@@ -85,7 +85,12 @@ describe("K-1514 PKCE と鍵", () => {
 
 describe("K-1514 身元と戻り先", () => {
   it("K1514-UNIT-005 redirectAllowed：Claude の 2 つと localhost・127.0.0.1 だけ", () => {
-    const ok = [CB, "https://claude.com/api/mcp/auth_callback", "http://localhost:6274/oauth/callback", "http://127.0.0.1:1/x"];
+    const ok = [
+      CB,
+      "https://claude.com/api/mcp/auth_callback",
+      "http://localhost:6274/oauth/callback",
+      "http://127.0.0.1:1/x",
+    ];
     const ng = [
       `${CB}/`,
       "http://claude.ai/api/mcp/auth_callback",
