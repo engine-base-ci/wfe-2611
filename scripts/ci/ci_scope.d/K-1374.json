@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1374-choice-tiptap-box.spec.ts": "受け持ちの表の noparts のファイル（doc-view-live.tsx・extensions.ts）のソースを読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、開発用の頁 f4v2-editor-tools の読むだけの形と編集の形を開いて tiptap の実施事項の箱の縦のずれを幅ごとに測る（K-1374）"
+ }
+}
