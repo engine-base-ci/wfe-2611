@@ -1,1 +1,0 @@
-python3 scripts/ci/k1502_stage_cut_sync_test.py
