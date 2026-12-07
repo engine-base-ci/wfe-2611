@@ -1,0 +1,112 @@
+# 写しの元：4dccd653ad の .github/workflows/cutcheck.yml（PM10 12-05 に設定 cut.ci_workflow から指す・スキルが cc/ の枝に載せる）
+# 切る段の機械の検査（flow.py cut-review --check）を GitHub の台で組に分けて同時に流す（使い捨ての置き場 wfr-2611 だけ・GH-1 2026-12-04）。
+# 置く物：.tf-skill/（~/.claude/skills の写し：ticket-flow と test-verification の型の検査）・.tf-state/（.ticket-flow/ の要る物の写し）・
+# .tf-root/（主の作業場所の版に入れていない手元の記録：01_hearing/decider-answers.jsonl）。
+# 読む枝：CUT と MAINLINE と係の枝 CUT-* を ci に同じ名前で上げておく（fetch-depth: 0 で取ってローカルの枝にする）。
+name: cutcheck
+on:
+  push:
+    branches: ['cc/**']
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "流す ID（空白区切り・1 本 1 組に分ける）。空なら .tf-ci/ids.txt、それも無ければ 84 本の全部"
+        type: string
+        default: ''
+env:
+  CUT: c/v1.0.4
+  MAINLINE: claude/modest-lamport-77ue02
+  IDS_ALL: >-
+    K-1398 K-1399 K-1400 K-1401 K-1402 K-1403 K-1404 K-1405 K-1406 K-1407 K-1408 K-1409
+    K-1410 K-1411 K-1412 K-1413 K-1414 K-1415 K-1422 K-1423 K-1424 K-1425 K-1426 K-1427
+    K-1428 K-1429 K-1434 K-1435 K-1436 K-1437 K-1438 K-1439 K-1440 K-1441 K-1442 K-1443
+    K-1444 K-1445 K-1446 K-1447 K-1448 K-1449 K-1450 K-1451 K-1452 K-1453 K-1454 K-1455
+    K-1456 K-1457 K-1458 K-1459 K-1460 K-1461 K-1462 K-1463 K-1464 K-1465 K-1466 K-1467
+    K-1468 K-1470 K-1471 K-1472 K-1473 K-1480 K-1481 K-1482 K-1483 K-1484 K-1485 K-1486
+    K-1487 K-1488 K-1490 K-1491 K-1492 K-1493 K-1494 K-1495 K-1496 K-1497 K-1498 K-1499
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .tf-ci }
+      - id: m
+        env:
+          IDS: ${{ github.event.inputs.ids }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os, pathlib, re
+          pick = pathlib.Path(".tf-ci/ids.txt")   # push の回を ID で絞る（コミットに置く・無ければ全部）
+          ids = os.environ.get("IDS", "").split() or (pick.read_text().split() if pick.is_file() else [])
+          bad = [i for i in ids if not re.fullmatch(r"K-\d+", i)]
+          if bad:
+              raise SystemExit(f"ID の形が違う：{bad}")
+          ids = ids or os.environ["IDS_ALL"].split()
+          groups = [{"group": i, "ids": i} for i in dict.fromkeys(ids)]   # 1 本 1 組（同時の上限は付けない・GitHub のプランの上限に任せる）
+          print("matrix=" + json.dumps({"include": groups}))
+          EOF
+  check:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: check ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: 枝をローカルに置く
+        run: |
+          # PM10 12-05：スキルが作る台の枝（cc/<8 桁>）のコミットの文「台の切る段の検査（<枝>）」から、見る切る段の枝（係の枝も）を取る（R-245・手の台本を使わない）
+          C=$(git log -1 --format=%s | sed -n 's/^台の切る段の検査（\(.*\)）$/\1/p')
+          if [ -n "$C" ]; then echo "CUT=$C" >> "$GITHUB_ENV"; CUT="$C"; fi
+          git branch -f "$CUT" "origin/$CUT"
+          git branch -f "$MAINLINE" "origin/$MAINLINE"
+          # 係の枝（c/v1.0.4-a など）：チケットの ```search が版として引く
+          git for-each-ref --format='%(refname:strip=3)' "refs/remotes/origin/$CUT-*" | while read -r b; do git branch -f "$b" "origin/$b"; done
+          git config --global user.name "engine-base"
+          git config --global user.email "info@engine-base.com"   # author_gate（scripts/ci/author_gate.json）が認めるチームの名義
+          git log --oneline -1 "$CUT"; git log --oneline -1 "$MAINLINE"
+      - name: PG（kaname-pg・手元と同じ像と口）
+        run: |
+          docker run -d --name kaname-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_test -p 55433:5432 pgvector/pgvector:pg16
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q -r scripts/ci/requirements-ci.txt
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.18', cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: 台本と状態を置く
+        run: |
+          mkdir -p ~/.claude/skills .ticket-flow
+          cp -R .tf-skill/. ~/.claude/skills/
+          cp -R .tf-state/. .ticket-flow/
+          cp -R .tf-root/. .   # 主の作業場所の手元の記録（答えの記録 answers：版に入れる前の行も読む・fixflow.answer_ids）
+          for i in $(seq 1 30); do docker exec kaname-pg pg_isready -U postgres && break; sleep 2; done
+      - name: cut-review --check
+        env:
+          IDS: ${{ matrix.ids }}
+          PYTHONPATH: ${{ github.workspace }}/.tf-ci
+          TF_AUDIT: ${{ github.workspace }}/audit-${{ matrix.group }}.txt
+        run: |
+          start=$(date +%s)
+          set +e
+          python3 ~/.claude/skills/ticket-flow/scripts/flow.py cut-review --check $IDS --cut "$CUT" > "cutcheck-${{ matrix.group }}.txt" 2>&1
+          rc=$?
+          set -e
+          echo "rc=$rc 秒=$(( $(date +%s) - start )) 版=$(git rev-parse "$CUT")" >> "cutcheck-${{ matrix.group }}.txt"
+          cat "cutcheck-${{ matrix.group }}.txt"
+          echo "### ${{ matrix.group }}：OK $(grep -c '^OK ' cutcheck-${{ matrix.group }}.txt) 本・RED $(grep -c '^RED ' cutcheck-${{ matrix.group }}.txt) 本" >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cutcheck-${{ matrix.group }}
+          path: |
+            cutcheck-${{ matrix.group }}.txt
+            audit-${{ matrix.group }}.txt
+          if-no-files-found: warn
