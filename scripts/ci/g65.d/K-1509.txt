@@ -1,1 +1,0 @@
-python3 scripts/ci/k1509_stage_spec_catchup_test.py
