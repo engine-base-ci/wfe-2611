@@ -1,5 +1,0 @@
-{
-  "reads_ok": {
-    "scripts/ci/k1508_stage_dynamic_route_test.py": "下絵の置き場 apps/web/app/(dev)/dev/mock の索引と行き先を読む。git で切る段の枝 c/v1.0.4 と 2 本の blob を比べる。使い捨ての置き場を作る。G65 が毎回流す・K-1508・段 v1.0.4 の締めのための物で次の版の段の初めに外す"
-  }
-}
