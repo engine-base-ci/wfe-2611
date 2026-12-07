@@ -1,0 +1,257 @@
+/* 本文を見たまま編集する部品（K-567）の見た目の足し。色・字・余白は doc.css・extra.css の k-f4d-* を使い、足りない物だけここに書く（正本のトークンだけ） */
+
+/* 編集欄：外枠は本文の箱（.k-f4d-doc）が持つ。焦点は箱の輪郭で見せる */
+.k-f4d-pm {
+  min-height: inherit;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+/* 焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
+.k-f4d-pm > * + * {
+  margin-top: var(--k-s-sm);
+}
+/* 薄い字（ひな形・ghost）：段落・見出しとも薄い字の色 */
+.k-f4d-pm [data-ghost="true"] {
+  color: var(--k-neutral-strong);
+}
+/* 浮く帯（K-1451・BubbleMenu の浮く div そのものに .k-bubble が付く）：置き方は floating-ui が top・left を書く。
+   下絵の置き方（bottom・left）を浮く形に戻し、狭い幅では画面の幅の中で折り返す（部品が width: max-content を書くので幅の上限で折る）。
+   幅の上限はほかの浮く箱（メニュー・選ぶ欄）と同じトークン（生の 100vw を書かない・G72 D8）。
+   幅は初めから max-content にしておく：部品は置き場を測った後で width: max-content を書くので、測る時の幅（置き場に縮めた幅）より
+   出した後の幅が広くなり、画面の端での押し戻し（shift）が効かずに右へはみ出していた（k568 UI-018・幅 375 で 59px）。
+   外の余白は 0：帯は本文の箱（.k-f4d-doc）の子に足されるので、doc.css の「.k-f4d-doc > * + *」の上の余白（--k-s-sm）を受け、
+   floating-ui が置いた top より下にずれて、間（offset 8）が消え帯の下端が選んだ字に重なっていた（K1451-UI-002）。
+   幅の上限は本文の部品の箱（.k-f4d-ed2・帯の置き場の親）の幅まで：帯の中のリンクの小さな入力（.k-f4d-pop-link の max-width は帯の幅 − md）が
+   下絵 f4v2-editor-link と同じく本文の箱の幅に収まる（幅 375 で箱より広い帯 327px の中だと 311px になり、下絵の 275px と違っていた・K567-UI-016） */
+.k-f4d-ed2 .k-bubble {
+  bottom: auto;
+  left: auto;
+  margin: 0;
+  width: max-content;
+  max-width: min(var(--k-c-popup-layer-max-width), 100%);
+}
+/* 文字の色の道具の印（下絵 notion-parts.tsx の BubbleBar と同じ DOM）。箱の形は .k-bubble-btn のまま（同じ display を置くだけ） */
+.k-bubble-color {
+  display: inline-flex;
+}
+/* 広い表・長いコードは本文の中で横に送る（頁は横に溢れない） */
+.k-f4d-pm table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.k-f4d-pm pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.k-f4d-pm ol {
+  margin: 0;
+  padding-left: var(--k-s-lg);
+}
+.k-f4d-pm blockquote {
+  margin: 0;
+  padding-left: var(--k-s-md);
+  border-left: var(--k-c-f4d-rule-strong-border);
+  color: var(--k-on-surface-variant);
+}
+.k-f4d-pm ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.k-f4d-pm ul[data-type="taskList"] li {
+  display: flex;
+  gap: var(--k-s-xs);
+}
+.k-f4d-figure {
+  margin: 0;
+  padding: var(--k-s-sm);
+  border: var(--k-c-f4d-rule-border);
+  border-radius: var(--k-r-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f4d-figure figcaption {
+  font-size: var(--k-text-body-sm);
+}
+/* 開発用の頁（/dev/mock/f4v2-editor）の出力の欄：長い JSON も頁の幅の中で折り返す */
+.k-f4d-devout pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 本文の読む形（K-577・DocView）：寄せ・番号つき・見出し 4・区切りの線・行の中のコード・コードの囲み（トークンだけ） ---- */
+.k-f4d-read [data-align="left"] {
+  text-align: left;
+}
+.k-f4d-read [data-align="center"] {
+  text-align: center;
+}
+.k-f4d-read [data-align="right"] {
+  text-align: right;
+}
+.k-f4d-read [data-align="justify"] {
+  text-align: justify;
+}
+/* 番号つきの並びは番号を出す（下地の初期化が ol の番号を消すので、ul の disc と同じく書く・下絵 v4） */
+.k-f4d-read ol {
+  list-style: decimal;
+  margin: 0;
+  padding-left: var(--k-s-lg);
+}
+.k-f4d-read h4 {
+  margin: var(--k-s-sm) 0 var(--k-s-xs);
+  font-size: var(--k-text-body-md);
+  font-weight: 700;
+}
+.k-f4d-read hr {
+  border: 0;
+  border-top: var(--k-c-f4d-rule-border);
+}
+.k-f4d-read code {
+  font-family: var(--k-font-code);
+  font-size: var(--k-text-body-sm);
+}
+.k-f4d-read pre {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0;
+  padding: var(--k-s-sm);
+  border-radius: var(--k-r-sm);
+  background: var(--k-table-head);
+}
+.k-f4d-read blockquote p {
+  margin: 0;
+}
+
+/* ---- 書式の道具（K-587）：帯のメニューと、本文の中の見出し 4・区切りの線（トークンだけ） ---- */
+/* メニューの箱は Base UI の置き場（Positioner）が道具の下へ置く。下絵の「帯の中に絶対配置」は使わない（帯は狭い幅で横に送られる） */
+.k-f4d-pop.k-f4d-menu-live {
+  position: static;
+  max-width: none;
+  /* 置き場は .k-root の外（body の直下）に出るので、字の形と行の高さを本文に戻す（下絵は帯の中で .k-root の字を受ける・k.css の小窓と同じ） */
+  font-family: var(--k-font);
+  line-height: var(--k-lh-body);
+}
+/* キーボード・マウスでいま指している項目 */
+.k-f4d-menu-live button[data-highlighted] {
+  background: var(--k-select);
+}
+/* 選んでいる項目（いまの見出しの段・いまの並びの種類） */
+.k-f4d-menu-live button[aria-checked="true"] {
+  color: var(--k-primary);
+  font-weight: var(--k-fw-label-md);
+}
+/* ---- 表（K-568）：選んでいるセル（となり合うセルをまとめて選んだとき） ---- */
+.k-f4d-pm .selectedCell {
+  background: var(--k-select);
+}
+.k-f4d-pm h4 {
+  margin: var(--k-s-sm) 0 var(--k-s-xs);
+  font-size: var(--k-text-body-md);
+  font-weight: 700;
+}
+/* 区切りの線の段（K-1453 UI-014）：線だけの箱（高さ 1px）だと、行の左の⋮⋮（DragHandle は段の上端に合わせる left-start）の縦の真ん中が
+   段の箱の外に出る。段の箱に上下の余白（sm）を持たせて線はその真ん中に引き、段の外の間は 0 にする（線の上下の間は前と同じ sm） */
+.k-f4d-pm hr {
+  margin-block: 0;
+  padding-block: var(--k-s-sm);
+  border: 0;
+}
+.k-f4d-pm hr::before {
+  content: "";
+  display: block;
+  border-top: var(--k-c-f4d-rule-border);
+}
+.k-f4d-pm > hr + * {
+  margin-top: 0;
+}
+
+/* ---- 色のある文書の読むだけの形（K-577・doc-view-live）：箱と済みの字を DocView の読む形にそろえる（トークンだけ） ---- */
+.k-f4d-read .k-f4d-pm ul[data-type="taskList"] li {
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+}
+/* 箱は字の 1 行目の高さの箱の縦の真ん中（design-system.md §9・K-1310）。箱の label の高さ＝本文の字の大きさ × 行の高さ */
+.k-f4d-pm ul[data-type="taskList"] > li > label {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: calc(var(--k-text-body-md) * var(--k-lh-body-md));
+}
+.k-f4d-read .k-f4d-pm ul[data-type="taskList"] input {
+  accent-color: var(--k-primary);
+}
+.k-f4d-read .k-f4d-pm ul[data-type="taskList"] p {
+  margin: 0;
+}
+.k-f4d-read .k-f4d-pm ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--k-on-surface-variant);
+  text-decoration: line-through;
+}
+
+/* ---- 行の左の「＋」「⋮⋮」（K-1453・正の絵 v104-notion-hover）：行の溝・乗せた段の淡い面・空の行の案内（トークンだけ） ---- */
+/* 本文の箱の左に溝（--k-ngutter は notion.css の根と 767 以下の細い溝）。印は溝に入り、本文の箱・頁の中に収まる */
+.k-f4d-ed2 .k-f4d-pm {
+  padding-left: var(--k-ngutter);
+}
+/* 乗せた段の面が塗られる段の素の規則：4 つの角を丸める（下絵の .k-nblock-body と同じ） */
+.k-f4d-pm > * {
+  border-radius: var(--k-r-md);
+}
+/* 乗せた段の淡い面（飾りの class・字の位置は変えない） */
+.k-f4d-pm > .k-f4d-hover {
+  background: var(--k-select);
+}
+/* DragHandle の箱（置き方は DragHandle が書く）と、狭い幅の⋮⋮（カーソルの段の左・縦はその段に合わせる） */
+.k-f4d-handle {
+  z-index: var(--k-c-notion-float-z);
+}
+.k-f4d-handle .k-f4d-handle-in {
+  position: static;
+  opacity: 1;
+}
+/* 狭い幅：カーソルの在る段（飾りの class k-f4d-cur・block-handle.tsx）を⋮⋮の縦の位置の基準にする */
+.k-f4d-pm > .k-f4d-cur {
+  anchor-name: --f4d-cur-block;
+}
+.k-f4d-ed2 .k-f4d-handle-narrow {
+  position: absolute;
+  position-anchor: --f4d-cur-block;
+  top: anchor(top);
+  left: 0;
+  opacity: 1;
+  z-index: var(--k-c-notion-float-z);
+}
+.k-f4d-grip {
+  cursor: grab;
+}
+.k-nblock-btn > svg {
+  width: var(--k-s-md);
+  height: var(--k-s-md);
+}
+/* 空の行の案内：薄い字・文書には入らない（data-placeholder と ::before だけ） */
+.k-f4d-pm .is-empty[data-placeholder]::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--k-neutral);
+  pointer-events: none;
+}
+/* 行の頭の「/」の小窓（K-1452・見た目は notion.css の k-slash-*）。置くのは Popover の Positioner（slash-menu.tsx・k-popup-layer k-slash-layer）。
+   重なりは .k-popup-layer の 70 でなく notion-float のまま（浮く帯 .k-bubble と同じ層・詳しさ 0,2,0 が .k-popup-layer の 0,1,0 に勝つ） */
+.k-f4d-editor .k-slash-layer {
+  z-index: var(--k-c-notion-float-z);
+}
+/* 下絵の置き方（行の下に固定）を Positioner の中の形に戻す。幅は下絵の上限のまま画面の残りに収め、
+   高さは行の下の画面の残りまで（Positioner の CSS 変数）・縦は小窓の箱自身を送る */
+.k-f4d-editor .k-slash {
+  position: static;
+  width: min(calc(var(--k-s-2xl) * 3), var(--available-width));
+  max-height: var(--available-height);
+  overflow-y: auto;
+}
+.k-slash-empty {
+  margin: 0;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  font-size: var(--k-text-label-xs);
+  color: var(--k-on-surface-variant);
+}
