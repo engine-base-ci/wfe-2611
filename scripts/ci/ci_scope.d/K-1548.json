@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1548-align-focus.test.ts": "字の検査（K1548-WT-001・002）が apps/web/tests/k/k587-doc-editor-format.spec.ts・apps/web/tests/k/doc-tools-kit.ts と apps/web/tests の .ts の全部を readFileSync で字として読み、『寄せ』をマウスで選んだ後に焦点が本文に戻ったのを確かめてからキーを押すかを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1548"
+ }
+}
