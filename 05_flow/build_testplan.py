@@ -225,6 +225,9 @@ WEB_PART_UP = """      - uses: actions/upload-artifact@v4
             junit/
           if-no-files-found: error
           retention-days: 1
+      - name: 赤の組だけ、赤の試験の人のセッションの行を組の DB から書き出す（印・メール・IP は出さない・K-1545）
+        if: ${{ failure() }}
+        run: python3 scripts/ci/web_session_evidence.py collect --log "$RUNNER_TEMP/api.log" --pg "$PG_NAME" --out "$RUNNER_TEMP/session-evidence.json"
       - uses: actions/upload-artifact@v4
         # 赤の組だけ、立てた口（API）と画面のサーバーの記録を残す（照らしには使わない・赤の訳を後から読むため・PM の決め 2026-11-28）
         if: ${{ failure() }}
@@ -233,6 +236,7 @@ WEB_PART_UP = """      - uses: actions/upload-artifact@v4
           path: |
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/web.log
+            ${{ runner.temp }}/session-evidence.json
           if-no-files-found: warn
           retention-days: 7
 """
