@@ -211,6 +211,13 @@
     "apps/web/app/twitter-image.alt.txt",
     "04_design/logo/png-sources.json"
    ]
+  },
+  {
+   "name": "Claude の中のカード（apps/mcp-ui/cards/*/main.tsx → 1 枚の HTML → cards.generated.ts・K-1519）",
+   "run": "node apps/mcp-ui/build/build.mjs",
+   "outputs": [
+    "apps/mcp-ui/build/cards.generated.ts"
+   ]
   }
  ],
  "checked_elsewhere": [
