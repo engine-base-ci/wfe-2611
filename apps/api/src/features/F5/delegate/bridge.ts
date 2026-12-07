@@ -10,6 +10,7 @@ import { issueToolToken } from "../../../auth/agent-tools.js";
 import { AGENT_CONVENTIONS } from "../../../auth/conventions.js";
 import { parseDigest, takeRemember } from "../../../auth/memory.js";
 import { BRIDGE_PROTOCOL_MIN } from "../../F3/connect-pc/hooks.js";
+import { newChallenge } from "../../F3/connect-pc/probe.js";
 import { knowledgeExtras, loadKnowledge, renderKnowledgeSection } from "../../F9/knowledge/ai/context.js";
 import { PROGRESS_KINDS, REPLY_MAX, charLength, progressPayload, type ProgressKind } from "./records.js";
 
@@ -91,6 +92,28 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
   const tenantStopped = async (sid: string): Promise<boolean> =>
     (await one<boolean>("select app.bridge_tenant_stopped($1) as v", [sid])) === true;
 
+  /** 仕事を渡す前の 1 往復（K-1510・D-191.1・A7・P40）：null＝渡してよい／held＝答えて通らなかった PC（渡さない）／
+   *   probe＝確かめを付けて返す（最後に通ったのが 10 分より前・通ったことが無い）。challenge は毎回作り、使わなければ捨てる */
+  type Gate = null | { result: "held" } | { result: "probe"; id: string; challenge: string };
+  const takeGate = async (sid: string): Promise<Gate> =>
+    (await one<Gate>("select app.bridge_take_gate($1, $2) as v", [sid, newChallenge()])) ?? null;
+  /** 門が止めた時の答え（仕事を取らない・待っている仕事は queued のまま） */
+  const gateReply = (g: Exclude<Gate, null>): HookReply =>
+    g.result === "held"
+      ? { status: 201, body: { data: { job: null, forbidden_domains: [], next_ms: TAKE_IDLE_MS, outdated: false } } }
+      : {
+          status: 201,
+          body: {
+            data: {
+              job: null,
+              forbidden_domains: [],
+              next_ms: 0,
+              outdated: false,
+              probe: { id: g.id, challenge: g.challenge },
+            },
+          },
+        };
+
   /** 渡す仕事の中身：行の中身はそのまま。会話の仕事には会話の決まり、会話とチケットの仕事には道具の鍵（その仕事の間だけ・D-110.3）。
    *   試し打ち（phase dry_run・K-746）には道具の鍵を出さない：確認項目を変えない仕事なので、spec_check・guard_report を PC の AI に並べない */
   const withExtras = async (ctx: HookArgs["ctx"], sid: string, job: TakenJob) => {
@@ -128,6 +151,9 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
             status: 201,
             body: { data: { job: null, forbidden_domains: [], next_ms: TAKE_IDLE_MS, outdated: false } },
           };
+        // 渡す前の 1 往復（K-1510）：答えて通らなかった PC には渡さず、最後に通ったのが 10 分より前なら確かめを付けて返す（片付けより前）
+        const gate = await takeGate(sid);
+        if (gate) return gateReply(gate);
         // 「いま何も動かしていない」：その PC が受け取ったまま残った仕事だけ理由つきで止める（D-128.163）
         if (a.input["idle"] === true) await pool.query("select app.bridge_sweep_orphans($1)", [sid]);
         // 台帳で禁止・銀行のドメイン（D-107.1）。どの仕事にも渡す。資格情報は渡さない（D-107.7）
@@ -138,7 +164,10 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
         const holdExecute = !(await sweepBeforeTake(a.ctx, sid));
         await sweepDryRunBeforeTake(a.ctx, sid);
         const until = Date.now() + (hot ? wait * 1000 : 0);
-        for (;;) {
+        for (let first = true; ; first = false) {
+          // 待ち受けの輪の中でも、取る前に毎回門を見直す（待ちの間に積まれた仕事にも 10 分の決まりを当てる・P40）。1 回目は上で見たばかり
+          const again = first ? null : await takeGate(sid);
+          if (again) return gateReply(again);
           const job = await takeOne(sid, holdExecute);
           if (job)
             return {
