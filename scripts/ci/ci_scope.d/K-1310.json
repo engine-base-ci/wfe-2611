@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1310-choice-f4-doc.spec.ts": "受け持ちのファイル（F4 の文書・複製・つながり・親・項目・仕様の 10 ファイル）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と開発用の頁 /dev/k/choice-f4・突き合わせの組を開いて印と字のずれを測る（K-1310）"
+ }
+}
