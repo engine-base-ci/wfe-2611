@@ -1,0 +1,19 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/detail-props.tsx",
+    "apps/web/features/F6/progress/slot.tsx",
+    "apps/web/features/F7/due/due-slot.tsx",
+    "apps/web/features/F7/due/due.css",
+    "apps/web/features/F7/due/use-due-change.ts",
+    "apps/web/features/F7/due/start-field.tsx",
+    "apps/web/features/F4/items/priority-field.tsx",
+    "apps/web/features/F4/items/use-prop-save.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1455-prop-edit.spec.ts"
+   ]
+  }
+ ]
+}
