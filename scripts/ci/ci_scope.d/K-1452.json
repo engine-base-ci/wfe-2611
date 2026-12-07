@@ -1,0 +1,22 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/doc/editor/",
+    "apps/web/app/(dev)/dev/mock/f4v2-editor/",
+    "apps/web/features/F4/doc/bar-tools.tsx",
+    "apps/web/features/F4/doc/notion/",
+    "apps/web/app/(dev)/dev/mock/v104-notion/",
+    "apps/web/package.json",
+    "pnpm-lock.yaml",
+    "02_tech_stack/selected-stack.json"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1452-slash.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1452-slash.spec.ts": "足した部品の版を apps/web/package.json・02_tech_stack/selected-stack.json・pnpm-lock.yaml から、決めの改めを apps/web/features/F4/doc/editor/extensions.ts の頭の注から字で読む（K1452-PKG-001・SRC-001）。読む置き場は data_links で結ぶ"
+ }
+}
