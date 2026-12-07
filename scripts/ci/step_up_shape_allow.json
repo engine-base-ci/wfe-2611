@@ -1,0 +1,50 @@
+{
+ "_doc": "K-1316 の検査 step_up_shape_gate.py の台帳。確かめ方（パスキーかパスワードか）は step-up-shape.tsx だけが決める。ここに載せてよいのは、別の訳で安全の設定を読む所だけ（理由 15 字以上）。tokens は getMySecurity・has_password・hasPassword・known=・StepUpDialog。known= は count か所まで（既定 1・K-1369）",
+ "allow": [
+  {
+   "file": "apps/web/features/F1/security/step-up-shape.tsx",
+   "tokens": ["getMySecurity", "has_password"],
+   "reason": "決める所そのもの（K-1316・ここだけが getMySecurity を読んで確かめ方を決める）"
+  },
+  {
+   "file": "apps/web/features/F1/security/security-screen.tsx",
+   "tokens": ["getMySecurity", "has_password", "known=", "hasPassword"],
+   "reason": "安全の設定の画面そのもの。一覧を出すために読み（K-318）、読んだ形を小窓に known で渡す（読み直さない）"
+  },
+  {
+   "file": "apps/web/features/F1/security/to-state.ts",
+   "tokens": ["has_password", "hasPassword"],
+   "reason": "安全の設定の答えを部品の値に移す所（K-318）。確かめ方は決めない"
+  },
+  {
+   "file": "apps/web/features/F10/member/member-shape.ts",
+   "tokens": ["has_password"],
+   "reason": "ほかのメンバーの入り方の表示（getMember の答え・K-819）。自分の確かめ方ではない"
+  },
+  {
+   "file": "apps/web/features/F1/security/change-password.tsx",
+   "tokens": ["known=", "hasPassword"],
+   "reason": "パスワードを変える・決める画面。自分で安全の設定を読み、読んだ形を小窓に渡す（読み直さない）"
+  },
+  {
+   "file": "apps/web/features/F10/account/sessions-area.tsx",
+   "tokens": ["known=", "hasPassword"],
+   "reason": "入っている端末の区画。安全の設定の画面が読んだ形を受け取り、小窓に渡す（読み直さない）"
+  },
+  {
+   "file": "apps/web/features/F1/security/views.tsx",
+   "tokens": ["hasPassword"],
+   "reason": "安全の設定の画面の見た目。パスワードを持つかの表示と、変える・決めるの分かれ道に使う（確かめ方は決めない）"
+  },
+  {
+   "file": "apps/web/features/F1/security/two-factor.tsx",
+   "tokens": ["StepUpDialog", "hasPassword"],
+   "reason": "2 段階の確かめを付ける前の本人の確かめ。まだコードが無いので withCode={false} でパスワードを聞く（K-319）"
+  },
+  {
+   "file": "apps/web/app/(dev)/dev/mock/f1/mocks.tsx",
+   "tokens": ["hasPassword"],
+   "reason": "下絵の状態の値（パスワードを持つ人・持たない人の絵）。確かめ方は決めない"
+  }
+ ]
+}
