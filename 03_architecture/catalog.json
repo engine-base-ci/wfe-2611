@@ -7717,6 +7717,10 @@
    {
     "file": "apps/api/src/middleware/tenant.ts",
     "what": "要求ごとにテナント文脈を決め、関門 C2（repository）だけを渡す。routes は c.get(\"repo\") と c.get(\"ctx\") 以外で DB に触れない（G6 ci:context-set が静的に検査）。"
+   },
+   {
+    "file": "apps/api/src/middleware/unresolved-log.ts",
+    "what": "401 の理由の 1 行（K-1545）。口が 401 を返し、要求が印（Authorization か Cookie）を持っていたとき、"
    }
   ],
   "errors_catalog": "07_qa/test-specs/errors.json"
