@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1314-choice-f11-f12.spec.ts": "受け持ちのファイル（F11 の requests・share と F12 の help・ops・ops2 の 8 ファイル・消した choice.css の在る無し）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と開発用の頁 /dev/k/choice-ops・/dev/k/choice-notice を開いて印と字のずれを測る（K-1314）"
+ }
+}
