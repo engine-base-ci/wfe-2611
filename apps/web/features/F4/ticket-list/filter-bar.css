@@ -1,0 +1,103 @@
+/* 検索条件の帯（filter-bar.tsx・v1.0.4 K-1446）。枠は今の .k-list-search。値は正本のトークン（components の list-search-chip・filter-*）と色の段だけ。
+   読み込み中の薄さは共通の印 [data-stale]（components/k/k.css・K-1398）に任せ、ここでは持たない */
+/* 帯の器の印（試験 band-kit.ts の的）。箱は同じ要素の .k-list-search のまま（同じ display を置くだけ） */
+.k-filter-bar {
+  display: flex;
+}
+.k-filter-stages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+  font-size: var(--k-text-body-sm);
+}
+.k-filter-stages .k-list-search-label {
+  margin-right: var(--k-s-xs);
+}
+.k-filter-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-c-list-search-chips-gap);
+  box-sizing: border-box;
+  height: var(--k-c-list-search-chip-height);
+  padding: var(--k-c-list-search-chip-pad);
+  border: var(--k-c-list-search-chip-border);
+  border-radius: var(--k-c-list-search-chip-radius);
+  background: var(--k-card);
+  color: var(--k-on-surface-variant);
+  font: inherit;
+  font-size: var(--k-c-list-search-chip-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.k-filter-stage:hover {
+  background: var(--k-select);
+}
+/* 押した札：その状態の淡い面・濃い字・同じ色の線（「すべて」「完了以外」は紺） */
+.k-filter-stage[aria-pressed="true"] {
+  background: var(--k-f7-tone-soft);
+  border-color: var(--k-f7-tone);
+  color: var(--k-f7-tone-ink);
+  font-weight: var(--k-fw-label-md);
+}
+.k-filter-stage[data-plain][aria-pressed="true"] {
+  background: var(--k-primary-soft);
+  border-color: var(--k-primary);
+  color: var(--k-primary);
+}
+.k-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--k-c-filter-fields-column-width), 1fr));
+  gap: var(--k-c-filter-fields-gap);
+  align-items: center;
+}
+.k-filter-assignee {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-filter-assignee > .k-kselect {
+  flex: 1;
+}
+.k-filter-mine {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  box-sizing: border-box;
+  height: var(--k-c-filter-mine-height);
+  padding: var(--k-c-filter-mine-pad);
+  border: var(--k-c-filter-mine-border);
+  border-radius: var(--k-c-filter-mine-radius);
+  background: var(--k-card);
+  color: var(--k-on-surface-variant);
+  font: inherit;
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.k-filter-mine:hover {
+  background: var(--k-select);
+}
+.k-filter-mine[aria-pressed="true"] {
+  background: var(--k-primary-soft);
+  border-color: var(--k-primary);
+  color: var(--k-primary);
+}
+.k-filter-q {
+  min-height: var(--k-c-filter-mine-height);
+}
+/* 中の入力は枠の高さいっぱい（押せる所＝見える枠。字の高さだけだと 24px 未満・K252-UI-009） */
+.k-filter-q .k-search-field-input {
+  align-self: stretch;
+}
+@media (max-width: 767px) {
+  .k-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* 狭い幅は項目名の幅をそろえ、欄の左の端を 1 本にする */
+  .k-filter-fields .k-kselect[data-size="bar"] {
+    grid-template-columns: var(--k-c-filter-label-narrow-width) minmax(0, 1fr);
+  }
+}
