@@ -1,0 +1,37 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/detail-panel.tsx",
+    "apps/web/features/F4/items/items-panel.tsx",
+    "apps/web/features/F4/create-ticket/detail-props.tsx",
+    "apps/web/features/F6/thread/panel.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1454-notion-detail.spec.ts",
+    "apps/web/tests/k/k730-stage6-mock.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/detail-props.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k571-detail-body.spec.ts",
+    "apps/web/tests/k/k380-detail-slots.spec.ts",
+    "apps/web/tests/k/k599-f7-slots.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F5/room/room.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1454-notion-detail.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1454-notion-detail.spec.ts": "K1454-MK-001 が detail-panel.tsx・items-panel.tsx・detail-props.tsx・F6/thread/panel.tsx の字を読む（右のパネルが項目を持たない・属性の行は PropRow を使う・K-1454）"
+ }
+}
