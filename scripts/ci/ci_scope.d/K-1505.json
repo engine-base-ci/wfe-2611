@@ -1,0 +1,5 @@
+{
+  "reads_ok": {
+    "scripts/ci/k1505_disabled_wait_sweep_test.py": "apps/web/tests/k の 16 本の spec を字で読み、押せないことを手当ての後に読む形かを見る。使い捨ての置き場を作る。G65 が毎回流す・K-1505"
+  }
+}
