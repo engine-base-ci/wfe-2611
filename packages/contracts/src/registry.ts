@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:c97827351c295e54
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -89,6 +89,131 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "row": {
         "table": "action_runs",
         "sql": "true"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/action_runs/:id/progress",
+    "operationId": "reportClaudeRunProgress",
+    "table": "action_runs",
+    "kind": "create",
+    "input": "ClaudeRunProgressInput",
+    "success": 201,
+    "output": "ClaudeRunView",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C3",
+      "C5"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      409,
+      409,
+      503,
+      413,
+      429,
+      502,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A104"
+    ],
+    "screens": [
+      "tickets"
+    ],
+    "perm": {
+      "word": "assignee",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "action_runs",
+        "sql": "(created_by = app.user_id() or app.manages_scope(scope_id) or exists (select 1 from approvals a join tickets t on t.id = a.ticket_id where a.action_run_id = action_runs.id and t.assignee_member_id = app.user_id()))"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/action_runs/:id/result",
+    "operationId": "finishClaudeRun",
+    "table": "action_runs",
+    "kind": "create",
+    "input": "ClaudeRunResultInput",
+    "success": 201,
+    "output": "ClaudeRunView",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 10,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C3",
+      "C5"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      409,
+      503,
+      413,
+      429,
+      502,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A104"
+    ],
+    "screens": [
+      "tickets"
+    ],
+    "perm": {
+      "word": "assignee",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "action_runs",
+        "sql": "(created_by = app.user_id() or app.manages_scope(scope_id) or exists (select 1 from approvals a join tickets t on t.id = a.ticket_id where a.action_run_id = action_runs.id and t.assignee_member_id = app.user_id()))"
       }
     },
     "termsOpen": false,
@@ -14890,7 +15015,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -15153,7 +15278,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -16298,6 +16423,124 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     ],
     "acts": [
       "A101"
+    ],
+    "screens": [
+      "tickets"
+    ],
+    "perm": {
+      "word": "write",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "tickets",
+        "sql": "app.ticket_writable(id)"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tickets/:id/claude-run",
+    "operationId": "getTicketClaudeRun",
+    "table": "action_runs",
+    "kind": "get",
+    "input": null,
+    "success": 200,
+    "output": "ClaudeRunView",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      503,
+      429,
+      502,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A104"
+    ],
+    "screens": [
+      "tickets"
+    ],
+    "perm": {
+      "word": "read",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "tickets",
+        "sql": "true"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tickets/:id/claude-run",
+    "operationId": "startTicketClaudeRun",
+    "table": "action_runs",
+    "kind": "create",
+    "input": "ClaudeRunStartInput",
+    "success": 201,
+    "output": "ClaudeRunView",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 10,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C3",
+      "C5"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      409,
+      409,
+      503,
+      413,
+      429,
+      502,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A104"
     ],
     "screens": [
       "tickets"
@@ -18527,4 +18770,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "58f37b6a816086f4";
+export const OPENAPI_HASH = "c97827351c295e54";

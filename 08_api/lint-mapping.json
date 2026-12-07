@@ -15,6 +15,28 @@
   },
   {
    "method": "POST",
+   "path": "/api/v1/action_runs/:id/progress",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::reportClaudeRunProgress",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/result",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::finishClaudeRun",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
+   ]
+  },
+  {
+   "method": "POST",
    "path": "/api/v1/action_runs/:id/stop",
    "implementation_path": "apps/api/src/routes/action_runs.ts::stopActionRun",
    "screen_ids_referencing": [
@@ -3370,6 +3392,28 @@
    ],
    "acts": [
     "A101"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::getTicketClaudeRun",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::startTicketClaudeRun",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
    ]
   },
   {

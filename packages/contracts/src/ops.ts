@@ -1,9 +1,11 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:c97827351c295e54
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
 export interface Ops {
   getActionRun: { params: { id: string }; query: never; body: never; data: T.ActionRunView };
+  reportClaudeRunProgress: { params: { id: string }; query: never; body: T.ClaudeRunProgressInput; data: T.ClaudeRunView };
+  finishClaudeRun: { params: { id: string }; query: never; body: T.ClaudeRunResultInput; data: T.ClaudeRunView };
   stopActionRun: { params: { id: string }; query: never; body: T.ActionRunStopInput; data: T.ActionRunStopped };
   takeoverActionRun: { params: { id: string }; query: never; body: T.ActionRunTakeoverInput; data: T.ActionRunView };
   getApproval: { params: { id: string }; query: never; body: never; data: T.ApprovalDetail };
@@ -307,6 +309,8 @@ export interface Ops {
   listTicketArtifacts: { params: { id: string }; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Artifacts[] };
   createTicketAttachment: { params: { id: string }; query: never; body: T.AttachmentsInput; data: T.Attachments };
   updateTicketBody: { params: { id: string }; query: never; body: T.TicketBodyInput; data: T.BodySaved };
+  getTicketClaudeRun: { params: { id: string }; query: never; body: never; data: T.ClaudeRunView };
+  startTicketClaudeRun: { params: { id: string }; query: never; body: T.ClaudeRunStartInput; data: T.ClaudeRunView };
   completeTicket: { params: { id: string }; query: never; body: T.TicketCompleteInput; data: T.TicketCompletion };
   listTicketDecisions: { params: { id: string }; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketDecision[] };
   createTicketDecision: { params: { id: string }; query: never; body: T.TicketDecisionInput; data: T.TicketDecisionCreated };

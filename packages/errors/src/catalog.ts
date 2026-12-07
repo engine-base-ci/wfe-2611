@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。529 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。534 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9443,6 +9443,101 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "tickets",
       "state": "detail"
+    }
+  },
+  "E-RUN-006": {
+    "id": "E-RUN-006",
+    "cls": "conflict",
+    "message": "実施事項が無いので、Claude に頼めません。Kaname で実施事項を書くと頼めます",
+    "action": "Kaname で実施事項を書く",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-RUN-006",
+    "must_not": true,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "running"
+    }
+  },
+  "E-RUN-007": {
+    "id": "E-RUN-007",
+    "cls": "conflict",
+    "message": "この実行は PC の AI の実行です。Claude からは進みと結果を残せません",
+    "action": "Kaname で実行の様子を見る",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-RUN-007",
+    "must_not": true,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "running"
+    }
+  },
+  "E-RUN-008": {
+    "id": "E-RUN-008",
+    "cls": "conflict",
+    "message": "この実行はもう終わっています（止めた・止まった・結果を残した）。続けるときはもう一度頼んでください",
+    "action": "もう一度頼む",
+    "undo": false,
+    "severity": "medium",
+    "support_code": "E-RUN-008",
+    "must_not": true,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "running"
+    }
+  },
+  "E-RUN-009": {
+    "id": "E-RUN-009",
+    "cls": "conflict",
+    "message": "この実行の記録が多すぎます（1 回の実行で 300 件まで）。結果を残すか、止めてもう一度頼んでください",
+    "action": "結果を残す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-RUN-009",
+    "must_not": true,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "running"
+    }
+  },
+  "E-RUN-010": {
+    "id": "E-RUN-010",
+    "cls": "permission",
+    "message": "止められるのは頼んだ人とワークスペースの管理者だけです",
+    "action": "頼んだ人か管理者に頼む",
+    "undo": false,
+    "severity": "medium",
+    "support_code": "E-RUN-010",
+    "must_not": true,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "running"
     }
   }
 };
