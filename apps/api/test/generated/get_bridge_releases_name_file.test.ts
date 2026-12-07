@@ -20,7 +20,7 @@ describe("GET /api/v1/bridge/releases/:name/file", () => {
     expect(readFileSync("apps/api/test/features/F3/connect-pc.test.ts", "utf8")).toContain("K57-API-055");
   });
   it("test_get_bridge_releases_name_file_rejected_422", () => {
-    // UNWANTED: IF 名前が小文字だけで mac・win のどちらでもないなら、Kaname は 422 と欄 name を返す
+    // UNWANTED: IF 名前が小文字だけで mac・win のどちらでもないか ?arch= が arm64・x64 のどちらでもないなら、Kaname は 422 と欄 name か arch を返す
     // 本物の試験：apps/api/test/features/F3/connect-pc.test.ts の「K57-API-023」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F3/connect-pc.test.ts", "utf8")).toContain("K57-API-023");
   });
@@ -30,7 +30,7 @@ describe("GET /api/v1/bridge/releases/:name/file", () => {
     expect(readFileSync("apps/api/test/features/contract/k144-contract.test.ts", "utf8")).toContain("K144-API-002");
   });
   it("test_get_bridge_releases_name_file_not_found_2", () => {
-    // UNWANTED: IF その OS の配布物が無いなら、Kaname は 404 と E-CONN-014 を返す
+    // UNWANTED: IF その OS とその CPU の配布物が無いなら、Kaname は 404 と E-CONN-014 を返す
     // 本物の試験：apps/api/test/features/contract/k144-contract.test.ts の「K144-API-001」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/contract/k144-contract.test.ts", "utf8")).toContain("K144-API-001");
   });

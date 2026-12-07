@@ -493,6 +493,17 @@
    ]
   },
   {
+   "method": "POST",
+   "path": "/api/v1/bridge/devices/:id/probe",
+   "implementation_path": "apps/api/src/routes/sessions.ts::askDeviceProbe",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/bridge/files/:ref",
    "implementation_path": "apps/api/src/routes/attachments.ts::getFileForBridge",
@@ -650,6 +661,17 @@
    "method": "POST",
    "path": "/api/v1/bridge/pairing-codes",
    "implementation_path": "apps/api/src/routes/bridge_pairing_codes.ts::createPairingCode",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/probes/:id/result",
+   "implementation_path": "apps/api/src/routes/sessions.ts::reportProbeResult",
    "screen_ids_referencing": [
     "bridge-setup"
    ],

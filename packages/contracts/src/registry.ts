@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:3ae61317fdd9f420
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -2356,6 +2356,64 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   },
   {
+    "method": "POST",
+    "path": "/api/v1/bridge/devices/:id/probe",
+    "operationId": "askDeviceProbe",
+    "table": "sessions",
+    "kind": "create",
+    "input": "DeviceProbeInput",
+    "success": 200,
+    "output": "DeviceProbe",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 10,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C1",
+      "C2",
+      "C4"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      409,
+      413,
+      429,
+      502,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A09"
+    ],
+    "screens": [
+      "bridge-setup"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
     "method": "GET",
     "path": "/api/v1/bridge/files/:ref",
     "operationId": "getFileForBridge",
@@ -3138,6 +3196,61 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     ],
     "perm": {
       "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bridge/probes/:id/result",
+    "operationId": "reportProbeResult",
+    "table": "sessions",
+    "kind": "create",
+    "input": "ProbeResultInput",
+    "success": 200,
+    "output": "ProbeResult",
+    "outputList": false,
+    "generic": false,
+    "auth": "device",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C1",
+      "C2",
+      "C4"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      413,
+      429,
+      502,
+      503
+    ],
+    "acts": [
+      "A09"
+    ],
+    "screens": [
+      "bridge-setup"
+    ],
+    "perm": {
+      "word": "device",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -14890,7 +15003,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -15153,7 +15266,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -18527,4 +18640,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "58f37b6a816086f4";
+export const OPENAPI_HASH = "3ae61317fdd9f420";
