@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:3ae61317fdd9f420
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -47,6 +47,7 @@ export interface Ops {
   updateMyDevice: { params: { id: string }; query: never; body: T.DeviceBrowserInput; data: T.DeviceBrowser };
   revokeMyDevice: { params: { id: string }; query: never; body: never; data: T.RevokedDevice };
   checkMyDeviceBrowser: { params: { id: string }; query: never; body: T.DeviceBrowserCheckInput; data: T.DeviceBrowserCheck };
+  askDeviceProbe: { params: { id: string }; query: never; body: T.DeviceProbeInput; data: T.DeviceProbe };
   getFileForBridge: { params: { ref: string }; query: { "job_id"?: string | number }; body: never; data: T.BridgeJobFile };
   sendHeartbeat: { params: never; query: never; body: T.BridgeHeartbeatInput; data: T.BridgeHeartbeat };
   putArtifactFromBridge: { params: { id: string }; query: never; body: T.ArtifactsInput; data: T.Artifacts };
@@ -62,8 +63,9 @@ export interface Ops {
   takeBridgeJob: { params: never; query: never; body: T.BridgeTakeInput; data: T.BridgeJob };
   listMirrorTargets: { params: never; query: { "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.MirrorTarget[] };
   createPairingCode: { params: never; query: never; body: T.PairingCodeInput; data: T.PairingCode };
-  downloadBridgeRelease: { params: { name: string }; query: never; body: never; data: T.BridgeReleaseLink };
-  getLatestBridgeRelease: { params: never; query: { "os"?: string | number; "arch"?: string | number }; body: never; data: T.BridgeRelease };
+  reportProbeResult: { params: { id: string }; query: never; body: T.ProbeResultInput; data: T.ProbeResult };
+  downloadBridgeRelease: { params: { name: string }; query: { "arch"?: string | number }; body: never; data: T.BridgeReleaseLink };
+  getLatestBridgeRelease: { params: never; query: { "os"?: string | number; "arch"?: string | number; "version"?: string | number }; body: never; data: T.BridgeRelease };
   reportUsage: { params: never; query: never; body: T.AgentUsageSnapshotsInput; data: T.AgentUsageSnapshots };
   listClientRequests: { params: never; query: { "state"?: string | number }; body: never; data: T.ClientRequestList };
   getClientRequest: { params: { id: string }; query: never; body: never; data: T.ClientRequestDetail };
