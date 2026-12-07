@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。529 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。530 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9443,6 +9443,24 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "tickets",
       "state": "detail"
+    }
+  },
+  "E-OPS-027": {
+    "id": "E-OPS-027",
+    "cls": "conflict",
+    "message": "ほかの運営の人が先に変えました。読み直してから、もう一度変えてください",
+    "action": "読み直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-OPS-027",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "ops-skills",
+      "state": "oq-plan-mcp-conflict"
     }
   }
 };
