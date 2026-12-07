@@ -1,0 +1,200 @@
+{
+ "errors": [
+  {
+   "id": "E-PRI-001",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "優先度を足す・名前を直すとき、同じ会社に同じ名前の消していない段（既定の 高・中・低 も）が在る",
+   "false_when": "消した段の名前・別の会社の同じ名前・自分と同じ名前の送り直し",
+   "message": "同じ名前の優先度があります。別の名前にしてください",
+   "action": "別の名前にする",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 優先度を開く",
+    "steps": [
+     "優先度を足す・名前を直すとき、同じ会社に同じ名前の消していない段（既定の 高・中・低 も）が在る操作をする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62"
+   ]
+  },
+  {
+   "id": "E-PRI-002",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "消していない段が 8 つある会社で優先度を足す",
+   "false_when": "8 つ未満・消した段は数えない",
+   "message": "優先度は 8 つまでです",
+   "action": "使っていない段を消してから足す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 優先度を開く",
+    "steps": [
+     "消していない段が 8 つある会社で優先度を足す操作をする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62"
+   ]
+  },
+  {
+   "id": "E-PRI-003",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "既定の段（key mid）を消す",
+   "false_when": "既定でない段",
+   "message": "新しいチケットの既定の段なので消せません",
+   "action": "既定でない段を消す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 優先度を開く",
+    "steps": [
+     "既定の段（key mid）を消す操作をする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62"
+   ]
+  },
+  {
+   "id": "E-PRI-004",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "並べるときに渡した並びが今の生きている段の全部と合わない（足りない・余る・重なる・消した段・別の会社の段）",
+   "false_when": "今の段の全部と過不足なく一致する",
+   "message": "ほかの人が先に並びを変えました。読み直してから並べてください",
+   "action": "読み直してから並べる",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 優先度を開く",
+    "steps": [
+     "並べるときに渡した並びが今の生きている段の全部と合わない（足りない・余る・重なる・消した段・別の会社の段）操作をする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62"
+   ]
+  },
+  {
+   "id": "E-PRI-005",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "使っているチケットが在る段（消したチケットだけでも）を移す先なしで消す",
+   "false_when": "使っているチケットが無い・移す先を選んだ",
+   "message": "この優先度を使っているチケットがあります。移す先の段を選んでください",
+   "action": "移す先の段を選んで消す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 優先度を開く",
+    "steps": [
+     "使っているチケットが在る段（消したチケットだけでも）を移す先なしで消す操作をする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62"
+   ]
+  },
+  {
+   "id": "E-PRI-006",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "消すときの移す先が使えない（自分・消した段・別の会社の段・無い段）",
+   "false_when": "同じ会社の消していないほかの段",
+   "message": "移す先の段が見つかりません。読み直してから選んでください",
+   "action": "読み直してから移す先を選ぶ",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 優先度を開く",
+    "steps": [
+     "消すときの移す先が使えない（自分・消した段・別の会社の段・無い段）操作をする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62"
+   ]
+  },
+  {
+   "id": "E-PRI-007",
+   "class": "conflict",
+   "where": {
+    "screen": "masters"
+   },
+   "when": "既定の段（key mid）を理由の必須にする",
+   "false_when": "既定でない段・既定の段に偽を送る",
+   "message": "既定の段は理由を必須にできません",
+   "action": "既定でない段を必須にする",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "管理者でチケットの設定 › 優先度を開く",
+    "steps": [
+     "既定の段（key mid）を理由の必須にする操作をする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.62"
+   ]
+  }
+ ]
+}
