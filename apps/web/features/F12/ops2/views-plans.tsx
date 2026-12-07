@@ -52,7 +52,7 @@ export function SkillsNav({ on, hrefs }: { on: SkillsTab; hrefs?: Partial<Record
   );
 }
 
-export type PlansView = "now" | "proposal" | "log";
+export type PlansView = "now" | "proposal" | "log" | "mcp";
 /** 本番の行き先（配るものの中・プランの見方の札） */
 export interface PlansHrefs {
   nav?: Partial<Record<SkillsTab, string>>;
@@ -62,15 +62,20 @@ export function PlansChips({
   on,
   hrefs,
   count = 1,
+  guard,
 }: {
   on: PlansView;
   hrefs?: Partial<Record<PlansView, string>>;
   count?: number;
+  /** 移る前に通す（書きかけの確かめ・K-1518）。無ければそのまま移る */
+  guard?: ((go: () => void) => void) | undefined;
 }) {
   const router = useRouter();
   const go = (v: PlansView) => {
     const href = hrefs?.[v];
-    return href ? () => router.push(href as Route) : undefined;
+    if (!href) return undefined;
+    const move = () => router.push(href as Route);
+    return guard ? () => guard(move) : move;
   };
   return (
     <div className="k-op-chips" role="group" aria-label="プランの見方">
@@ -82,6 +87,9 @@ export function PlansChips({
       </Chip>
       <Chip on={on === "log"} onClick={go("log")}>
         記録
+      </Chip>
+      <Chip on={on === "mcp"} onClick={go("mcp")}>
+        Claude から使う
       </Chip>
     </div>
   );
@@ -626,22 +634,46 @@ const LOG_PLANS: readonly (readonly [string | null, string])[] = [
   ["business", "ビジネス"],
 ];
 
+/** 記録の種類（null はすべて・K-1518） */
+export type PlanLogKind = "price" | "mcp";
+const LOG_KINDS: readonly (readonly [PlanLogKind | null, string])[] = [
+  [null, "すべて"],
+  ["price", "値段と中身"],
+  ["mcp", "Claude から使う"],
+];
+
 export interface PlanLogPageProps {
   items?: readonly FeedItem[];
   /** 絞っているプラン（null はすべて） */
   plan?: string | null;
   onPlan?: (key: string | null) => void;
+  /** 絞っている記録の種類（null はすべて） */
+  kind?: PlanLogKind | null;
+  onKind?: (kind: PlanLogKind | null) => void;
   hrefs?: PlansHrefs;
   proposals?: number;
   /** 読めない・見えないときの中身 */
   fallback?: ReactNode;
 }
 
-/** 値段の記録：消せない・直せない */
-export function PlanLogPage({ items = LOG_MOCK, plan = null, onPlan, hrefs, proposals, fallback }: PlanLogPageProps) {
+/** プランの記録（値段・中身・Claude から使える物）：消せない・直せない */
+export function PlanLogPage({
+  items = LOG_MOCK,
+  plan = null,
+  onPlan,
+  kind = null,
+  onKind,
+  hrefs,
+  proposals,
+  fallback,
+}: PlanLogPageProps) {
   return (
     <PageBody labelledBy="oq-plan-log-title">
-      <PageHeader id="oq-plan-log-title" title="プランの記録" sub="値段と中身を変えた記録。消せない・直せない" />
+      <PageHeader
+        id="oq-plan-log-title"
+        title="プランの記録"
+        sub="値段・中身・Claude から使える物を変えた記録。消せない・直せない"
+      />
       <div className="k-op-body">
         <SkillsNav on="plans" {...(hrefs?.nav ? { hrefs: hrefs.nav } : {})} />
         <PlansChips on="log" {...(hrefs?.chips ? { hrefs: hrefs.chips } : {})} count={proposals ?? 1} />
@@ -652,9 +684,16 @@ export function PlanLogPage({ items = LOG_MOCK, plan = null, onPlan, hrefs, prop
             </Chip>
           ))}
         </div>
+        <div className="k-op-chips" role="group" aria-label="記録の種類">
+          {LOG_KINDS.map(([key, label]) => (
+            <Chip key={label} on={kind === key} {...(onKind ? { onClick: () => onKind(key) } : {})}>
+              {label}
+            </Chip>
+          ))}
+        </div>
         {fallback ?? (
           <Card>
-            <Feed label="値段の記録" items={items} />
+            <Feed label="プランの記録" items={items} />
           </Card>
         )}
         <Note>消せない・直せない。決めた版は、どのワークスペースがどの版にいるかと一緒に残る</Note>
