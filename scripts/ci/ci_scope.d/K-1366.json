@@ -1,0 +1,5 @@
+{
+  "reads_ok": {
+    "scripts/ci/k1366_canvas_none_gone_test.py": "11_tickets/K-*.md の頭と 07_functional/段9-F8/切り方.md を読み、消した欄が無いかを数える。台本 scripts/tickets/drop_canvas_none.py を tempfile の作りものの木で子プロセスで流す。G65 が毎回流す・K-1366"
+  }
+}
