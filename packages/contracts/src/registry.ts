@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:5425abe121b3d6cc
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -10052,6 +10052,164 @@ export const ENDPOINTS: readonly EndpointDef[] = [
   },
   {
     "method": "GET",
+    "path": "/api/v1/ops/mcp_plan_caps",
+    "operationId": "getOpsMcpPlanCaps",
+    "table": "ops_mcp_plan_caps",
+    "kind": "list",
+    "input": null,
+    "success": 200,
+    "output": "OpsMcpPlanCaps",
+    "outputList": false,
+    "generic": false,
+    "auth": "ops",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C4"
+    ],
+    "errors": [
+      401,
+      403,
+      422,
+      404,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A133"
+    ],
+    "screens": [
+      "ops-skills"
+    ],
+    "perm": {
+      "word": "ops:any",
+      "target": null,
+      "ability": null,
+      "scope": "ops_all",
+      "adminOnly": false,
+      "cap": "any",
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/ops/mcp_plan_caps",
+    "operationId": "updateOpsMcpPlanCaps",
+    "table": "ops_mcp_plan_caps",
+    "kind": "update",
+    "input": "OpsMcpPlanCapsInput",
+    "success": 200,
+    "output": "OpsMcpPlanCaps",
+    "outputList": false,
+    "generic": false,
+    "auth": "ops",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C2",
+      "C4",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      422,
+      409,
+      404,
+      413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A133"
+    ],
+    "screens": [
+      "ops-skills"
+    ],
+    "perm": {
+      "word": "ops:distribute",
+      "target": null,
+      "ability": null,
+      "scope": "ops_all",
+      "adminOnly": false,
+      "cap": "distribute",
+      "stepUp": "always",
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/ops/mcp_plan_caps/impact",
+    "operationId": "previewOpsMcpPlanCaps",
+    "table": "ops_mcp_plan_caps",
+    "kind": "create",
+    "input": "OpsMcpPlanCapsPreviewInput",
+    "success": 200,
+    "output": "OpsMcpPlanCapsImpact",
+    "outputList": false,
+    "generic": false,
+    "auth": "ops",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C2",
+      "C4",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      409,
+      422,
+      404,
+      413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A133"
+    ],
+    "screens": [
+      "ops-skills"
+    ],
+    "perm": {
+      "word": "ops:distribute",
+      "target": null,
+      "ability": null,
+      "scope": "ops_all",
+      "adminOnly": false,
+      "cap": "distribute",
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/ops/members",
     "operationId": "listOpsMembers",
     "table": "ops_members",
@@ -14890,7 +15048,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -15153,7 +15311,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -18527,4 +18685,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "58f37b6a816086f4";
+export const OPENAPI_HASH = "5425abe121b3d6cc";
