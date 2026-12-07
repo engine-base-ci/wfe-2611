@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F7/saved/condition-builder.tsx", "apps/web/features/F7/saved/view-settings.tsx", "apps/web/features/F7/saved/saved.css"], "tests": ["apps/web/tests/k/k1444-saved-picks.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1444-saved-picks.spec.ts": "features/F7/saved の condition-builder.tsx・view-settings.tsx・saved.css に素の select が無いかを読む（K-1444）"
+ }
+}
