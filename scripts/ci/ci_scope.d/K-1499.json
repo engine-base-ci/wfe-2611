@@ -1,0 +1,9 @@
+{
+ "data_links": [
+  {"paths": ["apps/api/src/features/F4/ticket-kind-scope/**", "apps/api/src/features/ticket-update/**", "apps/api/src/hooks/ticket-update.ts", "packages/contracts/src/schemas.ts", "05_flow/screen_api.d/K-387.py", "07_qa/test-specs/errors.json"],
+   "tests": ["apps/api/test/features/F4/ticket-scope-children.test.ts"]}
+ ],
+ "reads_ok": {
+  "apps/api/test/features/F4/ticket-scope-children.test.ts": "口 updateTicket の hooks のファイル apps/api/src/hooks/ticket-update.ts（K-387）と組の断りの言葉 apps/api/src/features/F4/ticket-kind-scope/errors.ts を試験の本体で動的 import で読む。packages/contracts/src/schemas.ts・05_flow/screen_api.d/K-387.py・07_qa/test-specs/errors.json を readFileSync で読む（K1499-API-013）・K-1499"
+ }
+}
