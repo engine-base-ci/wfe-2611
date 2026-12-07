@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/shell-frames.ts",
+    "apps/web/features/F10/**",
+    "apps/web/features/F11/requests/**",
+    "apps/web/features/F12/help/**",
+    "apps/web/features/F12/billing/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1342-shell-host-rest.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1342-shell-host-rest.spec.ts": "list-mock.ts・f7-shell-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1342",
+  "scripts/ci/k1342_shell_host_rest_test.py": "画面のコードを字で読む・K-1342"
+ }
+}
