@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F4/specs/spec-row.tsx", "apps/web/features/F4/specs/specs.css"], "tests": ["apps/web/tests/k/k1459-spec-rows.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1459-spec-rows.spec.ts": "確認項目の行の部品 features/F4/specs/spec-row.tsx と specs.css を読み、口と前からの部品を増やしていないかを見る（K-1459）"
+ }
+}
