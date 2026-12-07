@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
- "created_at": "2026-12-04",
+ "created_at": "2026-12-07",
  "summary": {
   "screens_count": 73,
   "features_count": 32,
-  "entities_count": 158,
+  "entities_count": 160,
   "uncovered_screens": [],
   "static_screens": [
    {
@@ -171,6 +171,8 @@
     "E-085 usage_meters",
     "E-084 plan_change_requests",
     "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses",
     "E-099 payment_methods",
     "E-086 invoices",
     "E-087 payments",
@@ -1370,7 +1372,10 @@
     "E-052 audit_events",
     "E-147 guest_groups",
     "E-148 guest_group_members",
-    "E-149 ticket_guest_shares"
+    "E-149 ticket_guest_shares",
+    "E-001 tenants",
+    "E-039 action_runs",
+    "E-073 security_events"
    ],
    "related_apis": [
     "GET /api/workspace/members",
@@ -1383,6 +1388,8 @@
     "POST /api/guest-groups",
     "PATCH /api/guest-groups/:id",
     "DELETE /api/guest-groups/:id",
+    "GET /api/ai-connections",
+    "DELETE /api/ai-connections/:id",
     "navigate /account",
     "navigate /settings/close",
     "navigate /ai",
@@ -1454,7 +1461,9 @@
     "E-083 subscriptions",
     "E-085 usage_meters",
     "E-084 plan_change_requests",
-    "E-134 ops_plan_proposals"
+    "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses"
    ],
    "related_apis": [
     "GET /api/ai_employees"
@@ -1689,6 +1698,8 @@
     "E-085 usage_meters",
     "E-084 plan_change_requests",
     "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses",
     "E-086 invoices",
     "E-087 payments",
     "E-150 ops_invoice_templates",
@@ -1777,7 +1788,9 @@
     "E-083 subscriptions",
     "E-085 usage_meters",
     "E-084 plan_change_requests",
-    "E-134 ops_plan_proposals"
+    "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses"
    ],
    "related_apis": [
     "GET /api/ai_employees",
@@ -1832,6 +1845,8 @@
     "GET /api/me/notification-settings",
     "PATCH /api/me/notification-settings",
     "POST /api/me/notification-settings/copy",
+    "GET /api/me/ai-connections",
+    "DELETE /api/me/ai-connections/:id",
     "navigate /settings/close",
     "navigate /ai",
     "navigate /ai-staff",
@@ -1902,6 +1917,8 @@
     "E-085 usage_meters",
     "E-084 plan_change_requests",
     "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses",
     "E-001 tenants",
     "E-075 notices",
     "E-058 permissions",
@@ -2110,6 +2127,8 @@
     "E-085 usage_meters",
     "E-084 plan_change_requests",
     "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses",
     "E-067 tenant_distributions",
     "E-080 notifications",
     "E-072 ops_audit_events",
@@ -2337,6 +2356,8 @@
     "E-085 usage_meters",
     "E-084 plan_change_requests",
     "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses",
     "E-086 invoices",
     "E-087 payments",
     "E-150 ops_invoice_templates",
@@ -2487,6 +2508,8 @@
     "E-085 usage_meters",
     "E-084 plan_change_requests",
     "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses",
     "E-001 tenants",
     "E-080 notifications",
     "E-072 ops_audit_events",
@@ -2607,6 +2630,8 @@
     "E-085 usage_meters",
     "E-084 plan_change_requests",
     "E-134 ops_plan_proposals",
+    "E-160 ops_mcp_plan_caps",
+    "E-161 mcp_group_uses",
     "E-086 invoices",
     "E-087 payments",
     "E-150 ops_invoice_templates",
@@ -3021,6 +3046,7 @@
     "E-109 ticket_kinds",
     "E-110 kind_sections",
     "E-111 ticket_stages",
+    "E-158 ticket_priorities",
     "E-144 custom_fields",
     "E-146 ticket_field_values",
     "E-145 custom_field_kinds",
@@ -3028,7 +3054,6 @@
     "E-067 tenant_distributions",
     "E-052 audit_events",
     "E-106 tickets",
-    "E-158 ticket_priorities",
     "E-119 ticket_messages",
     "E-159 ticket_milestones"
    ],
@@ -6162,6 +6187,18 @@
      "path_draft": "/api/guest-groups/:id"
     },
     {
+     "act": "A36",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ai-connections"
+    },
+    {
+     "act": "A36",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/ai-connections/:id"
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -7240,6 +7277,18 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/me/notification-settings/copy"
+    },
+    {
+     "act": "A74",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/me/ai-connections"
+    },
+    {
+     "act": "A74",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/me/ai-connections/:id"
     },
     {
      "role": "transition",
@@ -11603,6 +11652,7 @@
     "onboard-draft",
     "onboard-golive",
     "company-model",
+    "members",
     "export",
     "ops-support",
     "ops-home",
@@ -12263,6 +12313,7 @@
     "approvals",
     "clone-chat",
     "ai-activity",
+    "members",
     "ops-support",
     "ops-home",
     "account",
@@ -12929,6 +12980,7 @@
     "onboard-testrun",
     "record-detail",
     "audit",
+    "members",
     "ai-staff-detail",
     "security-brief",
     "disclosure",
@@ -13211,6 +13263,56 @@
   {
    "entity_id": "E-085",
    "entity_name": "usage_meters",
+   "used_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "used_by_features": [
+    "F-001",
+    "F-005",
+    "F-010",
+    "F-011",
+    "F-015",
+    "F-016",
+    "F-018",
+    "F-020"
+   ]
+  },
+  {
+   "entity_id": "E-160",
+   "entity_name": "ops_mcp_plan_caps",
+   "used_by_screens": [
+    "billing-setup",
+    "ai-staff",
+    "ops-home",
+    "ops-catalog",
+    "company-settings",
+    "ops-skills",
+    "billing",
+    "ops-billing",
+    "ops-tenant"
+   ],
+   "used_by_features": [
+    "F-001",
+    "F-005",
+    "F-010",
+    "F-011",
+    "F-015",
+    "F-016",
+    "F-018",
+    "F-020"
+   ]
+  },
+  {
+   "entity_id": "E-161",
+   "entity_name": "mcp_group_uses",
    "used_by_screens": [
     "billing-setup",
     "ai-staff",
@@ -14586,7 +14688,9 @@
     "E-146",
     "E-147",
     "E-149",
-    "E-150"
+    "E-150",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "GET /api/invitations",
@@ -14821,7 +14925,9 @@
     "E-145",
     "E-146",
     "E-147",
-    "E-149"
+    "E-149",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "GET /api/action_runs",
@@ -15118,7 +15224,9 @@
     "E-146",
     "E-147",
     "E-148",
-    "E-149"
+    "E-149",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "DELETE /api/members/:id",
@@ -15224,7 +15332,9 @@
     "E-153",
     "E-154",
     "E-158",
-    "E-159"
+    "E-159",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "GET /api/conversations",
@@ -15445,7 +15555,9 @@
     "E-094",
     "E-134",
     "E-150",
-    "E-156"
+    "E-156",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "GET /api/inquiries",
@@ -15511,7 +15623,9 @@
     "E-134",
     "E-142",
     "E-150",
-    "E-156"
+    "E-156",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "GET /api/audit_events",
@@ -15609,7 +15723,9 @@
     "E-083",
     "E-084",
     "E-085",
-    "E-134"
+    "E-134",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "GET /api/ai_employees",
@@ -15667,7 +15783,9 @@
     "E-084",
     "E-085",
     "E-133",
-    "E-134"
+    "E-134",
+    "E-160",
+    "E-161"
    ],
    "api_endpoints_draft": [
     "GET /api/ai_employees",

@@ -5,8 +5,8 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 344,
-  "api_built": 302,
+  "api": 348,
+  "api_built": 306,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 163,
@@ -49,7 +49,8 @@
    "status": "作った",
    "owner_tickets": [
     "K-61",
-    "K-731"
+    "K-731",
+    "K-1532"
    ]
   },
   {
@@ -68,6 +69,40 @@
    "owner_tickets": [
     "K-67",
     "K-485"
+   ]
+  },
+  {
+   "op": "listAiConnections",
+   "method": "GET",
+   "path": "/api/v1/ai-connections",
+   "what": "取得（ai-connections）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1524"
+   ]
+  },
+  {
+   "op": "revokeAiConnection",
+   "method": "DELETE",
+   "path": "/api/v1/ai-connections/:id",
+   "what": "削除（ai-connections）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1524"
    ]
   },
   {
@@ -718,7 +753,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -803,7 +839,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -984,7 +1021,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-62"
+    "K-62",
+    "K-1510"
    ]
   },
   {
@@ -1018,7 +1056,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1512"
    ]
   },
   {
@@ -1035,7 +1074,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -1052,7 +1092,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -2356,6 +2397,40 @@
    ]
   },
   {
+   "op": "listMyAiConnections",
+   "method": "GET",
+   "path": "/api/v1/me/ai-connections",
+   "what": "取得（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenant_memberships"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1524"
+   ]
+  },
+  {
+   "op": "revokeMyAiConnection",
+   "method": "DELETE",
+   "path": "/api/v1/me/ai-connections/:id",
+   "what": "削除（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenant_memberships"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1524"
+   ]
+  },
+  {
    "op": "uploadAvatar",
    "method": "POST",
    "path": "/api/v1/me/avatar",
@@ -2683,9 +2758,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1470",
-    "K-1472"
+    "K-60"
    ]
   },
   {
@@ -2702,9 +2775,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1470",
-    "K-1472"
+    "K-60"
    ]
   },
   {
@@ -4269,8 +4340,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-465",
-    "K-1458"
+    "K-465"
    ]
   },
   {
@@ -4287,8 +4357,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-435",
-    "K-1459"
+    "K-435"
    ]
   },
   {
@@ -4617,8 +4686,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1458"
+    "K-60"
    ]
   },
   {
@@ -4806,7 +4874,6 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-1458",
     "K-1490"
    ]
   },
@@ -5081,9 +5148,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1460",
-    "K-1470"
+    "K-60"
    ]
   },
   {
@@ -5100,10 +5165,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1454",
-    "K-1455",
-    "K-1458"
+    "K-60"
    ]
   },
   {
@@ -5122,9 +5184,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-387",
-    "K-1455",
-    "K-1458"
+    "K-387"
    ]
   },
   {
@@ -5611,8 +5671,7 @@
    "status": "作った",
    "owner_tickets": [
     "K-59",
-    "K-434",
-    "K-1459"
+    "K-434"
    ]
   },
   {
@@ -5630,8 +5689,7 @@
    "status": "作った",
    "owner_tickets": [
     "K-59",
-    "K-434",
-    "K-1459"
+    "K-434"
    ]
   },
   {
@@ -5682,8 +5740,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-383",
-    "K-1454"
+    "K-383"
    ]
   },
   {

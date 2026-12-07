@@ -3,6 +3,7 @@ import type { Hono } from "hono";
 import type { Vars } from "../middleware/tenant.js";
 import type { ContractDeps } from "../contract/op.js";
 import { register as action_runs } from "./action_runs.js";
+import { register as ai_connections } from "./ai_connections.js";
 import { register as approvals } from "./approvals.js";
 import { register as artifact_versions } from "./artifact_versions.js";
 import { register as artifacts } from "./artifacts.js";
@@ -51,6 +52,7 @@ import { register as workspace } from "./workspace.js";
 
 export function registerAll(app: Hono<Vars>, deps: ContractDeps): void {
   action_runs(app, deps);
+  ai_connections(app, deps);
   approvals(app, deps);
   artifact_versions(app, deps);
   artifacts(app, deps);
