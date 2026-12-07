@@ -1,0 +1,14 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/features/F4/ticket-list/query.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/list-milestone.test.ts",
+    "apps/api/test/features/F4/ticket-list.test.ts",
+    "apps/api/test/features/F7/list-ranges.test.ts"
+   ]
+  }
+ ]
+}
