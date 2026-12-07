@@ -2083,6 +2083,39 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::getOpsMcpPlanCaps",
+   "screen_ids_referencing": [
+    "ops-skills"
+   ],
+   "acts": [
+    "A133"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::updateOpsMcpPlanCaps",
+   "screen_ids_referencing": [
+    "ops-skills"
+   ],
+   "acts": [
+    "A133"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ops/mcp_plan_caps/impact",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::previewOpsMcpPlanCaps",
+   "screen_ids_referencing": [
+    "ops-skills"
+   ],
+   "acts": [
+    "A133"
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/ops/members",
    "implementation_path": "apps/api/src/routes/ops_members.ts::listOpsMembers",
    "screen_ids_referencing": [
