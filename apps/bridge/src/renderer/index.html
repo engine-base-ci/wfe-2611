@@ -69,6 +69,12 @@
       .msg { margin-top: var(--s-sm); padding: 8px 10px; border-radius: var(--r-md); font-size: var(--text-body-sm) }
       .msg.ok { background: var(--st-success-container); color: var(--st-on-success-container) }
       .msg.ng { background: var(--st-warning-container); color: var(--st-on-warning-container) }
+      .msg.wait { background: var(--st-progress-container); color: var(--st-on-progress-container) }
+      /* 開発用の札（本番は出さない） */
+      .tag { display: inline-flex; align-items: center; margin-left: var(--s-xs); padding: 0 var(--s-xs); vertical-align: middle;
+             border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-variant);
+             color: var(--on-surface-variant); font-size: var(--text-label-xs); font-weight: 600 }
+      .tag[hidden] { display: none }
 
       ul { list-style: none; margin-top: var(--s-sm) }
       .steps { margin: var(--s-sm) 0 0 18px; font-size: var(--text-body-sm); color: var(--on-surface-variant) }
@@ -87,7 +93,7 @@
   </head>
   <body>
     <header>
-      <h1>Kaname Bridge</h1>
+      <h1>Kaname Bridge<span id="channel" class="tag" hidden>開発用</span></h1>
       <p class="lead">このパソコンで、あなたのブラウザ・あなたのサブスクのまま Kaname の仕事を動かします。API は使いません。</p>
     </header>
 
