@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["scripts/ci/cut_check.py", "scripts/ci/g65.d/K-1361.txt", "ticket-flow.yaml"], "tests": ["scripts/ci/k1361_cut_head_test.py", "scripts/ci/k330_cut_check_test.py"]}
+ ],
+ "reads_ok": {
+  "scripts/ci/k1361_cut_head_test.py": "切る段の道具 scripts/ci/cut_check.py を tempfile の作りものの木と本物の根で子プロセスで流し（作りものの G68・範囲の地図・flow.json・endpoints.json・字の検査を置く）、設定 ticket-flow.yaml の cut.scope_cmd と G65 の置き場 scripts/ci/g65.d/K-1361.txt を読む。G65 が毎回流す（K-1361）"
+ }
+}
