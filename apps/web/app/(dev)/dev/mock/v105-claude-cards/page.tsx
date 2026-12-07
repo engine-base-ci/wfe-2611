@@ -10,7 +10,8 @@ export default function MockV105ClaudeCardsIndex() {
       <header className="k-page-head">
         <h1 id="mock-v105cc-title">v1.0.5 の下絵：Claude の会話の中の Kaname のカード</h1>
         <p className="k-desc">
-          本番の部品で組み、色・字・角は Claude の CSS 変数だけで描いたカード。外側の灰色の枠は Claude の会話の代わり（下絵だけ）。口は呼ばない
+          本番の部品で組み、色・字・角は Claude の CSS 変数だけで描いたカード。外側の灰色の枠は Claude
+          の会話の代わり（下絵だけ）。口は呼ばない
         </p>
       </header>
       {CARD_GROUPS.map((g) => (

@@ -3,7 +3,18 @@
 
 /** Claude が Kaname でできること（運営のトグルの 12 のまとまり・answer=ce184b1a0f0d）。key は T8 の可否の判定の 1 か所が持つ名前 */
 export type CapKey =
-  | "view" | "create" | "update" | "talk" | "record" | "handoff" | "run" | "knowledge" | "chat" | "self" | "settings_read" | "settings_write";
+  | "view"
+  | "create"
+  | "update"
+  | "talk"
+  | "record"
+  | "handoff"
+  | "run"
+  | "knowledge"
+  | "chat"
+  | "self"
+  | "settings_read"
+  | "settings_write";
 export interface Cap {
   key: CapKey;
   /** 字（できること） */
@@ -33,8 +44,16 @@ export interface CapGroup {
   keys: readonly CapKey[];
 }
 export const CAP_GROUPS: readonly CapGroup[] = [
-  { label: "見る", detail: "チケット・ナレッジ・記録・設定を読む", keys: ["view", "record", "settings_read", "chat", "self"] },
-  { label: "作る・直す・話す・渡す", detail: "あなたの役割でできる範囲で、チケット・ナレッジ・設定を変える", keys: ["create", "update", "talk", "handoff", "knowledge", "settings_write"] },
+  {
+    label: "見る",
+    detail: "チケット・ナレッジ・記録・設定を読む",
+    keys: ["view", "record", "settings_read", "chat", "self"],
+  },
+  {
+    label: "作る・直す・話す・渡す",
+    detail: "あなたの役割でできる範囲で、チケット・ナレッジ・設定を変える",
+    keys: ["create", "update", "talk", "handoff", "knowledge", "settings_write"],
+  },
   { label: "仕事をする", detail: "Claude がチケットの仕事をして、結果と記録を書く", keys: ["run"] },
 ];
 
@@ -42,7 +61,10 @@ export const CAP_GROUPS: readonly CapGroup[] = [
 export type CapOff = Partial<Record<CapKey, string>>;
 /** 閲覧のみの役割：見る以外はできない */
 export const OFF_VIEWER: CapOff = Object.fromEntries(
-  (["create", "update", "talk", "handoff", "run", "knowledge", "settings_write"] as const).map((k) => [k, "閲覧のみの役割ではできません"]),
+  (["create", "update", "talk", "handoff", "run", "knowledge", "settings_write"] as const).map((k) => [
+    k,
+    "閲覧のみの役割ではできません",
+  ]),
 ) as CapOff;
 /** 運営がプランで閉じた見本（既定は全プランで全部可・answer=f2c71ff2f154。仕組みの形だけ見せる） */
 export const OFF_PLAN: CapOff = { run: "今のプランでは使えません。ワークスペースの管理者に聞いてください" };
@@ -55,6 +77,12 @@ export interface Workspace {
   plan: string;
 }
 export const WS_EB: Workspace = { id: "eb", name: "ENGINE BASE", initial: "E", role: "管理者", plan: "チームプラン" };
-export const WS_KS: Workspace = { id: "ks", name: "北星デザイン", initial: "北", role: "閲覧のみ", plan: "チームプラン" };
+export const WS_KS: Workspace = {
+  id: "ks",
+  name: "北星デザイン",
+  initial: "北",
+  role: "閲覧のみ",
+  plan: "チームプラン",
+};
 
 export const ME = { id: "taka", name: "高本 聖斗", email: "takamoto@engine-base.example" } as const;

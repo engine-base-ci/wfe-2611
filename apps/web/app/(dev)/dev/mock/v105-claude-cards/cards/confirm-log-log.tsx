@@ -43,7 +43,11 @@ const ALL: readonly Entry[] = [
   { id: "6", when: "09:12", who: "鈴木", via: false, text: "確認項目を 2 つ済にした", target: "EG-110" },
   { id: "7", when: "08:55", who: "高本", via: false, text: "Claude を Kaname につないだ" },
 ];
-const TICKET: readonly Entry[] = [E1, E3, { id: "8", when: "12/05 15:20", who: "高本", via: false, text: "チケットを作った" }];
+const TICKET: readonly Entry[] = [
+  E1,
+  E3,
+  { id: "8", when: "12/05 15:20", who: "高本", via: false, text: "チケットを作った" },
+];
 // prettier-ignore
 const MEMBER: readonly Entry[] = [
   { id: "9", when: "11:02", who: "佐藤", via: true, text: "チケットを読んだ（3 本）" },
@@ -61,7 +65,15 @@ const RANGES: readonly { key: Range; label: string }[] = [
 const OPEN: Act = { label: "Kaname で開く", external: true };
 const SUB_ALL = "会社全体・新しい順。Claude からの操作は名前のあとに札";
 
-function Rows({ entries, full = false, target = true }: { entries: readonly Entry[]; full?: boolean; target?: boolean }) {
+function Rows({
+  entries,
+  full = false,
+  target = true,
+}: {
+  entries: readonly Entry[];
+  full?: boolean;
+  target?: boolean;
+}) {
   return (
     <ol className="ccl-log">
       {entries.map((e) => (
@@ -153,7 +165,14 @@ export function LogCard({ state }: { state: LogState }) {
       return (
         <Card state={state}>
           <CardHead title="今日の記録" sub={SUB_ALL} />
-          <CardSkel rows={[["chip", "wide"], ["chip", "half"], ["chip", "wide"], ["chip", "half"]]} />
+          <CardSkel
+            rows={[
+              ["chip", "wide"],
+              ["chip", "half"],
+              ["chip", "wide"],
+              ["chip", "half"],
+            ]}
+          />
           <Acts acts={[{ ...OPEN, off: true }, more(0, true)]} />
         </Card>
       );
@@ -162,7 +181,9 @@ export function LogCard({ state }: { state: LogState }) {
         <Card state={state}>
           <CardHead title="今日の記録" sub={SUB_ALL} />
           <Seg on="all" />
-          <CardState title="今日の記録はまだありません">チケットを作る・直す・渡すと、ここに新しい順に並びます</CardState>
+          <CardState title="今日の記録はまだありません">
+            チケットを作る・直す・渡すと、ここに新しい順に並びます
+          </CardState>
           <Acts acts={[OPEN]} />
         </Card>
       );

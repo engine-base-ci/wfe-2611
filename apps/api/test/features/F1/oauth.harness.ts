@@ -62,7 +62,11 @@ export interface OAuthWorld {
   /** 2 段階なしのログインで画面の印を作る（付けるまで進めないの印は下ろす・規約は同意済み） */
   webToken: (u: User) => Promise<string>;
   /** 同じログインを別の会社にも入れる（会社の id と、その会社の人の id） */
-  secondWorkspace: (u: User, name: string, o?: { status?: string; role?: string }) => Promise<{ tenantId: string; memberId: string }>;
+  secondWorkspace: (
+    u: User,
+    name: string,
+    o?: { status?: string; role?: string },
+  ) => Promise<{ tenantId: string; memberId: string }>;
   consentGet: (token: string, request: string) => Promise<Response>;
   consentPost: (token: string, body: unknown, headers?: Record<string, string>) => Promise<Response>;
   /** form の体で送る */
@@ -153,7 +157,13 @@ export function setupOAuth(prefix: string): OAuthWorld {
     const sp = new URLSearchParams();
     for (const [k, v] of Object.entries(base)) if (v !== null && v !== "") sp.set(k, v);
     const res = await h.req("GET", `/oauth/authorize?${sp.toString()}`, undefined, o.ip ? { ip: o.ip } : {});
-    return { res, location: res.headers.get("location") ?? "", verifier: p.verifier, challenge: base["code_challenge"] ?? "", state };
+    return {
+      res,
+      location: res.headers.get("location") ?? "",
+      verifier: p.verifier,
+      challenge: base["code_challenge"] ?? "",
+      state,
+    };
   };
   const requestOf = (location: string) => {
     const u = new URL(location);

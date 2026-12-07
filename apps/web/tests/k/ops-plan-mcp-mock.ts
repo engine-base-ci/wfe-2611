@@ -10,7 +10,11 @@ export const MCP_PATH = "/ops/skills/plans/mcp";
 
 /** 12 のまとまり（K-1517 の MCP_GROUPS と MCP_GROUP_INFO の字そのまま・並びも同じ） */
 export const GROUPS_A = [
-  { key: "view", label: "見る", description: "チケットの一覧・1 本・全体・探す・つながり・決定・確認項目・成果物・依頼・人の一覧を読む" },
+  {
+    key: "view",
+    label: "見る",
+    description: "チケットの一覧・1 本・全体・探す・つながり・決定・確認項目・成果物・依頼・人の一覧を読む",
+  },
   { key: "create", label: "作る", description: "チケット・下書き・決定・確認項目を作る・依頼を受けてチケットにする" },
   {
     key: "update",
@@ -29,7 +33,11 @@ export const GROUPS_A = [
     label: "設定の読み",
     description: "グループ・層・ゲスト・種別・段・優先・節目・項目・会社の設定・人の詳細を読む",
   },
-  { key: "settings_write", label: "設定の変更", description: "上の設定を作る・直す・消す・並べ替え・人を招く（管理者の束）" },
+  {
+    key: "settings_write",
+    label: "設定の変更",
+    description: "上の設定を作る・直す・消す・並べ替え・人を招く（管理者の束）",
+  },
 ] as const;
 export const GROUP_KEYS = GROUPS_A.map((g) => g.key);
 
@@ -176,7 +184,9 @@ export async function mockPlanMcp(page: Page): Promise<McpMock> {
     await route.fulfill({
       status: mine ? 403 : 201,
       contentType: "application/json",
-      body: JSON.stringify(mine ? { error: "forbidden", code: "FORBIDDEN" } : { data: { step_up_at: new Date().toISOString() } }),
+      body: JSON.stringify(
+        mine ? { error: "forbidden", code: "FORBIDDEN" } : { data: { step_up_at: new Date().toISOString() } },
+      ),
     });
   });
   await page.route(/\/api\/v1\/ops\/mcp_plan_caps/, async (route: Route, req: Request) => {

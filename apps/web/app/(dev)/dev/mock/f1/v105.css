@@ -72,6 +72,14 @@
 }
 
 /* 全部見る（12）：たたんだ中身。字の大きさ・色は できることの並びと同じ */
-.k-v105-caps-all { margin-top: var(--k-s-sm); }
-.k-v105-caps-all > summary { cursor: pointer; font-size: var(--k-text-body-sm); color: var(--k-on-surface-variant); }
-.k-v105-caps-all[open] > summary { margin-bottom: var(--k-s-sm); }
+.k-v105-caps-all {
+  margin-top: var(--k-s-sm);
+}
+.k-v105-caps-all > summary {
+  cursor: pointer;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v105-caps-all[open] > summary {
+  margin-bottom: var(--k-s-sm);
+}

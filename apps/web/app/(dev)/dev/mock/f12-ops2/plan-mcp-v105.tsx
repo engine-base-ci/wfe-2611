@@ -76,16 +76,7 @@ function UnsavedBar({ count, onRevert }: { count: number; onRevert: () => void }
 }
 
 export type McpState =
-  | "now"
-  | "toggled"
-  | "dirty"
-  | "saving"
-  | "saved"
-  | "readonly"
-  | "loading"
-  | "error"
-  | "empty"
-  | "conflict";
+  "now" | "toggled" | "dirty" | "saving" | "saved" | "readonly" | "loading" | "error" | "empty" | "conflict";
 
 export interface PlanMcpPageProps {
   state: McpState;
@@ -119,7 +110,8 @@ function Notice({ state }: { state: McpState }): ReactNode {
     case "conflict":
       return (
         <Callout tone="danger" title="保存できませんでした">
-          ほかの運営の人（佐野）が 10:08 に先に変えました。読み直すと、あなたの変えは消えます。読み直してから、もう一度変えてください
+          ほかの運営の人（佐野）が 10:08
+          に先に変えました。読み直すと、あなたの変えは消えます。読み直してから、もう一度変えてください
         </Callout>
       );
     case "empty":
@@ -154,8 +146,8 @@ export function PlanMcpPage({ state, grid, plans }: PlanMcpPageProps) {
           onToggle={(p, t) => setG((cur) => toggleCell(cur, p, t))}
         />
         <Note>
-          プランで「できる」でも、会社の中の役割で更に分かれます（役割の決まりは Kaname の決まりのまま・ここでは変えない）。
-          新しいプラン・新しい道具は、最初は全部「できる」です
+          プランで「できる」でも、会社の中の役割で更に分かれます（役割の決まりは Kaname
+          の決まりのまま・ここでは変えない）。 新しいプラン・新しい道具は、最初は全部「できる」です
         </Note>
         {count > 0 ? <UnsavedBar count={count} onRevert={() => setG((cur) => revertGrid(cur))} /> : null}
       </>
@@ -167,7 +159,9 @@ export function PlanMcpPage({ state, grid, plans }: PlanMcpPageProps) {
         title="Claude から使える物"
         sub="プランごとに、Claude から使える Kaname の道具を決める。全部のワークスペースに効く"
         actions={
-          <Button {...(canSave ? {} : { ...OFF, title: lockedNote ?? "変えたところがありません" })}>確かめて保存する…</Button>
+          <Button {...(canSave ? {} : { ...OFF, title: lockedNote ?? "変えたところがありません" })}>
+            確かめて保存する…
+          </Button>
         }
       />
       <div className="k-op-body">
@@ -217,7 +211,12 @@ export function McpSaveConfirm({ reasonEmpty, busy }: { reasonEmpty?: boolean; b
               <Stat key={s.label} label={s.label} value={s.value} sub={s.sub} />
             ))}
           </StatGrid>
-          <RespTable caption="影響を受けるワークスペース" columns={IMPACT_COLS} rows={[...IMPACT_ROWS]} rowKey={(r) => r.ws} />
+          <RespTable
+            caption="影響を受けるワークスペース"
+            columns={IMPACT_COLS}
+            rows={[...IMPACT_ROWS]}
+            rowKey={(r) => r.ws}
+          />
           <Note>{IMPACT_REST}</Note>
         </Card>
         <Card title="保存すると起きること">
@@ -252,7 +251,11 @@ export function McpSaveConfirm({ reasonEmpty, busy }: { reasonEmpty?: boolean; b
 export function McpLogPage() {
   return (
     <PageBody labelledBy="oq-plan-log-title">
-      <PageHeader id="oq-plan-log-title" title="プランの記録" sub="値段・中身・Claude から使える物を変えた記録。消せない・直せない" />
+      <PageHeader
+        id="oq-plan-log-title"
+        title="プランの記録"
+        sub="値段・中身・Claude から使える物を変えた記録。消せない・直せない"
+      />
       <div className="k-op-body">
         <SkillsNav on="plans" />
         <McpChips on="log" />

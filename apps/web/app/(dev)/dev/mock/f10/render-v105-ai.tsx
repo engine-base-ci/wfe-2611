@@ -114,7 +114,8 @@ export function MeAi({ theme, state = "list" }: MeAiProps) {
       return (
         <>
           <Empty icon={<Bot size={20} />} title="まだ AI をつないでいません">
-            Claude に Kaname をつなぐと、Claude から Kaname でできることを、あなたの役割とプランの範囲で使えます（承認と請求・プランは除く）
+            Claude に Kaname をつなぐと、Claude から Kaname
+            でできることを、あなたの役割とプランの範囲で使えます（承認と請求・プランは除く）
           </Empty>
           <HowCard />
         </>
@@ -122,13 +123,17 @@ export function MeAi({ theme, state = "list" }: MeAiProps) {
     return (
       <>
         {state === "revoke-failed" ? (
-          <Callout tone="danger">取り消せませんでした。つなぎはまだ生きています。少し待って、もう一度押してください</Callout>
+          <Callout tone="danger">
+            取り消せませんでした。つなぎはまだ生きています。少し待って、もう一度押してください
+          </Callout>
         ) : null}
         <SettingCard title="つないだ AI" labelledBy="ai-mine">
           {rows.map((g) => (
             <GrantRow key={g.id} g={g} withMember={false} onRevoke={setTarget} />
           ))}
-          <SettingNote>Claude がしたことは、あなたの名前で記録に残る。取り消しても、これまでの記録は消えない</SettingNote>
+          <SettingNote>
+            Claude がしたことは、あなたの名前で記録に残る。取り消しても、これまでの記録は消えない
+          </SettingNote>
         </SettingCard>
         <HowCard />
       </>
@@ -186,7 +191,12 @@ export function WsAi({ theme, state = "list" }: WsAiProps) {
   const [target, setTarget] = useState<Grant | null>(state === "revoke" ? ALL_GRANTS[2]! : null);
   if (state === "no-access")
     return (
-      <Frame theme={theme} viewer="suzu" screen="members" crumbs={[{ label: "ワークスペースの管理" }, { label: "つないだ AI" }]}>
+      <Frame
+        theme={theme}
+        viewer="suzu"
+        screen="members"
+        crumbs={[{ label: "ワークスペースの管理" }, { label: "つないだ AI" }]}
+      >
         <section className="k-root k-page k-me-page k-inv-page" aria-label="つないだ AI">
           <NoAccess acts={[() => undefined, "/tickets"]} />
         </section>

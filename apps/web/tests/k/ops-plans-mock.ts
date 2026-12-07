@@ -134,20 +134,19 @@ export const HISTORY_A = [
 ];
 
 /** 可否の口の既定の答え（記録 0 件・K-1517 の 7 欄）。記録の頁の値段の記録だけが出る（K-1518） */
-const CAPS_EMPTY = { groups: [], plans: [], version: 0, can_edit: true, updated_at: null, updated_by_name: null, history: [] };
+const CAPS_EMPTY = {
+  groups: [],
+  plans: [],
+  version: 0,
+  can_edit: true,
+  updated_at: null,
+  updated_by_name: null,
+  history: [],
+};
 
 type Reply = { status: number; body: unknown } | "abort";
 export type PlansKey =
-  | "plans"
-  | "proposals"
-  | "history"
-  | "impact"
-  | "create"
-  | "update"
-  | "submit"
-  | "decide"
-  | "ret"
-  | "caps";
+  "plans" | "proposals" | "history" | "impact" | "create" | "update" | "submit" | "decide" | "ret" | "caps";
 export interface PlansMock {
   calls: string[];
   queries: URLSearchParams[];
@@ -205,23 +204,26 @@ export async function mockPlans(page: Page): Promise<PlansMock> {
       body: JSON.stringify(body),
     });
   });
-  await page.route(/\/api\/v1\/ops\/(plans|plan_proposals|plan_history|mcp_plan_caps)/, async (route: Route, req: Request) => {
-    const u = new URL(req.url());
-    const hit = ROUTES.find(([, method, rx]) => method === req.method() && rx.test(u.pathname));
-    if (!hit) return route.fallback();
-    const [key] = hit;
-    m.calls.push(`${req.method()} ${u.pathname}${u.search}`);
-    if (req.method() === "GET") m.queries.push(u.searchParams);
-    else (m.bodies[key] ??= []).push(req.postDataJSON() as unknown);
-    const r = m.on[key](req);
-    if (r === "abort") return route.abort("failed");
-    await route.fulfill({
-      status: r.status,
-      headers: { "access-control-allow-origin": "*" },
-      contentType: "application/json",
-      body: JSON.stringify(r.body),
-    });
-  });
+  await page.route(
+    /\/api\/v1\/ops\/(plans|plan_proposals|plan_history|mcp_plan_caps)/,
+    async (route: Route, req: Request) => {
+      const u = new URL(req.url());
+      const hit = ROUTES.find(([, method, rx]) => method === req.method() && rx.test(u.pathname));
+      if (!hit) return route.fallback();
+      const [key] = hit;
+      m.calls.push(`${req.method()} ${u.pathname}${u.search}`);
+      if (req.method() === "GET") m.queries.push(u.searchParams);
+      else (m.bodies[key] ??= []).push(req.postDataJSON() as unknown);
+      const r = m.on[key](req);
+      if (r === "abort") return route.abort("failed");
+      await route.fulfill({
+        status: r.status,
+        headers: { "access-control-allow-origin": "*" },
+        contentType: "application/json",
+        body: JSON.stringify(r.body),
+      });
+    },
+  );
   return m;
 }
 

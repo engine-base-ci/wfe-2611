@@ -39,7 +39,9 @@ function CapList({ off = {} }: { off?: CapOff }) {
               </span>
               <span>
                 {g.label}
-                <span className="k-v105-cap-detail">{all ? why : closed.length ? `${g.detail}（一部は ${why}）` : g.detail}</span>
+                <span className="k-v105-cap-detail">
+                  {all ? why : closed.length ? `${g.detail}（一部は ${why}）` : g.detail}
+                </span>
               </span>
             </li>
           );
@@ -98,8 +100,15 @@ export function Consent({ ws = WS_EB, pick = false, off, busy = false, failed = 
         <p className="k-auth-lead" data-kind="sub">
           Claude（claude.ai）が、あなたの名前で Kaname を使えるようにします
         </p>
-        {failed ? <Callout tone="danger">つなげませんでした。少し待って、もう一度「許す」を押してください</Callout> : null}
-        {again ? <NoteBox>Claude は前にもこのワークスペースにつないでいます。許すと、つなぎがもう 1 つ増えます。前のつなぎは 自分の設定 › つないだ AI で取り消せます</NoteBox> : null}
+        {failed ? (
+          <Callout tone="danger">つなげませんでした。少し待って、もう一度「許す」を押してください</Callout>
+        ) : null}
+        {again ? (
+          <NoteBox>
+            Claude は前にもこのワークスペースにつないでいます。許すと、つなぎがもう 1 つ増えます。前のつなぎは
+            自分の設定 › つないだ AI で取り消せます
+          </NoteBox>
+        ) : null}
         <WhoRow />
         {pick ? (
           <RadioGroup legend="どのワークスペースで使うか" name="ws" defaultValue={ws.id}>
@@ -117,7 +126,10 @@ export function Consent({ ws = WS_EB, pick = false, off, busy = false, failed = 
         <NoteBox>
           <ul>
             <li>Claude がしたことは、あなたの名前で記録に残ります</li>
-            <li>承認と、会社の請求・プランは Claude からはできません。設定の変更と人を招くのは、あなたの役割が許すときだけ（確かめてから送る）</li>
+            <li>
+              承認と、会社の請求・プランは Claude
+              からはできません。設定の変更と人を招くのは、あなたの役割が許すときだけ（確かめてから送る）
+            </li>
             <li>いつでも 自分の設定 › つないだ AI で取り消せます</li>
           </ul>
         </NoteBox>
@@ -169,9 +181,7 @@ export function ConsentBad({ expired }: { expired: boolean }) {
   return (
     <AuthFrame foot="help">
       <div className="k-auth-form" data-auth="connect-ai-bad">
-        <ResultBox tone="bad">
-          {expired ? "つなぐ頼みの時間が過ぎました" : "このつなぐ頼みは使えません"}
-        </ResultBox>
+        <ResultBox tone="bad">{expired ? "つなぐ頼みの時間が過ぎました" : "このつなぐ頼みは使えません"}</ResultBox>
         <p className="k-auth-lead" data-kind="body">
           {expired
             ? "Claude の画面に戻って、もう一度 Kaname をつないでください"

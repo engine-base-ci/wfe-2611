@@ -4,7 +4,18 @@
 import type { FeedItem } from "@/features/F12/ops/ops-parts";
 
 export type ToolKey =
-  | "view" | "create" | "update" | "talk" | "record" | "handover" | "run" | "knowledge" | "conversation" | "self" | "settings_read" | "settings_write";
+  | "view"
+  | "create"
+  | "update"
+  | "talk"
+  | "record"
+  | "handover"
+  | "run"
+  | "knowledge"
+  | "conversation"
+  | "self"
+  | "settings_read"
+  | "settings_write";
 export type PlanKey = "free" | "team" | "business";
 
 export interface McpTool {
@@ -15,9 +26,24 @@ export interface McpTool {
   desc: string;
 }
 export const TOOLS: readonly McpTool[] = [
-  { key: "view", name: "見る", kind: "読む", desc: "チケットの一覧・1 本・全体・探す・つながり・決定・確認項目・成果物・依頼・人の一覧を読む" },
-  { key: "create", name: "作る", kind: "書く", desc: "チケット・下書き・決定・確認項目を作る・依頼を受けてチケットにする" },
-  { key: "update", name: "更新", kind: "書く", desc: "チケットの項目・本文・完了・消す・戻す・つながり・成果物・依頼の振り分けと断り" },
+  {
+    key: "view",
+    name: "見る",
+    kind: "読む",
+    desc: "チケットの一覧・1 本・全体・探す・つながり・決定・確認項目・成果物・依頼・人の一覧を読む",
+  },
+  {
+    key: "create",
+    name: "作る",
+    kind: "書く",
+    desc: "チケット・下書き・決定・確認項目を作る・依頼を受けてチケットにする",
+  },
+  {
+    key: "update",
+    name: "更新",
+    kind: "書く",
+    desc: "チケットの項目・本文・完了・消す・戻す・つながり・成果物・依頼の振り分けと断り",
+  },
   { key: "talk", name: "話す", kind: "書く", desc: "スレッドに書く・直す・消す・星・依頼への返事" },
   { key: "record", name: "記録", kind: "読む", desc: "操作の記録・本文の版・項目の変わり・実行の記録を読む" },
   { key: "handover", name: "渡す", kind: "書く", desc: "渡す・受ける・断る・引き取る・促す・取り下げ・ゲストに見せる" },
@@ -25,8 +51,18 @@ export const TOOLS: readonly McpTool[] = [
   { key: "knowledge", name: "知識", kind: "書く", desc: "ナレッジの読み書き・公開・共有・上げる頼み" },
   { key: "conversation", name: "会話", kind: "書く", desc: "自分の AI との会話を読む・題名を直す・消す" },
   { key: "self", name: "自分", kind: "書く", desc: "知らせ・お知らせ・保存した見方・問い合わせ・自分の設定" },
-  { key: "settings_read", name: "設定の読み", kind: "読む", desc: "グループ・層・ゲスト・種別・段・優先・節目・項目・会社の設定・人の詳細を読む" },
-  { key: "settings_write", name: "設定の変更", kind: "書く", desc: "上の設定を作る・直す・消す・並べ替え・人を招く（管理者の束）" },
+  {
+    key: "settings_read",
+    name: "設定の読み",
+    kind: "読む",
+    desc: "グループ・層・ゲスト・種別・段・優先・節目・項目・会社の設定・人の詳細を読む",
+  },
+  {
+    key: "settings_write",
+    name: "設定の変更",
+    kind: "書く",
+    desc: "上の設定を作る・直す・消す・並べ替え・人を招く（管理者の束）",
+  },
 ];
 
 export interface McpPlan {

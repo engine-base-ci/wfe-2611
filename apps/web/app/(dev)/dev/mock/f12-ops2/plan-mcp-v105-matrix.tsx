@@ -6,7 +6,16 @@
 //   ② CapMatrix：押せる可否の表（変えたマスは淡い橙の地と「変える」の札）
 import { Badge } from "@/components/k";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
-import { PLANS, TOOLS, type McpCell, type McpGrid, type McpPlan, type McpTool, type PlanKey, type ToolKey } from "./plan-mcp-v105-data";
+import {
+  PLANS,
+  TOOLS,
+  type McpCell,
+  type McpGrid,
+  type McpPlan,
+  type McpTool,
+  type PlanKey,
+  type ToolKey,
+} from "./plan-mcp-v105-data";
 
 /** 共通の部品の候補 ④：入り切り（玉が右＝できる）。字はトグルの右に、トグルと中心をそろえて出す */
 export function McpSwitch({
@@ -99,29 +108,29 @@ export function McpMatrix({
 }) {
   const columns: RespColumn<McpTool>[] = [
     { key: "tool", header: "道具", card: "title", cell: (t) => <ToolCell t={t} /> },
-    ...plans.map(
-      (p): RespColumn<McpTool> => ({
-        key: p.key,
-        header: <PlanHead p={p} />,
-        cardLabel: p.name,
-        nowrap: true,
-        cell: (t) => {
-          const c = grid[p.key][t.key];
-          const changed = isChanged(c);
-          return (
-            <span className="k-v105m-cell" data-changed={changed ? "" : undefined}>
-              <McpSwitch
-                on={c.on}
-                label={`${p.name}で${t.name}`}
-                lockedNote={lockedNote}
-                onToggle={onToggle ? () => onToggle(p.key, t.key) : undefined}
-              />
-              {changed ? <Badge tone="warning">変える</Badge> : null}
-            </span>
-          );
-        },
-      }),
-    ),
+    ...plans.map((p): RespColumn<McpTool> => ({
+      key: p.key,
+      header: <PlanHead p={p} />,
+      cardLabel: p.name,
+      nowrap: true,
+      cell: (t) => {
+        const c = grid[p.key][t.key];
+        const changed = isChanged(c);
+        return (
+          <span className="k-v105m-cell" data-changed={changed ? "" : undefined}>
+            <McpSwitch
+              on={c.on}
+              label={`${p.name}で${t.name}`}
+              lockedNote={lockedNote}
+              onToggle={onToggle ? () => onToggle(p.key, t.key) : undefined}
+            />
+            {changed ? <Badge tone="warning">変える</Badge> : null}
+          </span>
+        );
+      },
+    })),
   ];
-  return <RespTable caption="プランごとの Claude から使える道具" columns={columns} rows={[...TOOLS]} rowKey={(t) => t.key} />;
+  return (
+    <RespTable caption="プランごとの Claude から使える道具" columns={columns} rows={[...TOOLS]} rowKey={(t) => t.key} />
+  );
 }

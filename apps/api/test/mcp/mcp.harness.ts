@@ -100,12 +100,19 @@ export interface WorldOptions {
 }
 
 /** MCP の口を付けたアプリ（f の DB・people の鍵）。tools は試験の道具（modules の形）。o で港（audit・sendOut・limits・hooks・app）を差し替える */
-export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Person[], o: WorldOptions = {}): Promise<World> {
+export async function mcpWorld(
+  f: Fixture,
+  tenantId: string,
+  people: readonly Person[],
+  o: WorldOptions = {},
+): Promise<World> {
   const m = await mods();
   const repo = await createRepository(f.pool);
   const seen: World["seen"] = [];
   const calls: World["calls"] = [];
-  const reply = { current: { status: 200, body: { data: [{ id: "n1", title: "知らせ" }], next_cursor: null } } as HookReply };
+  const reply = {
+    current: { status: 200, body: { data: [{ id: "n1", title: "知らせ" }], next_cursor: null } } as HookReply,
+  };
   const record = (op: string, r: () => HookReply): Hook => ({
     before: async (a) => {
       seen.push({
@@ -129,7 +136,12 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
   const web = async (h: Headers) => {
     const t = /^Bearer fake:member:([0-9a-f-]{36}):([0-9a-f-]{36})$/.exec(h.get("authorization") ?? "");
     return t
-      ? { ctx: { tenantId: t[1]!, userId: t[2]!, role: "member" as const, stepUpAt: null }, sessionId: "", authUserId: "", termsPending: false }
+      ? {
+          ctx: { tenantId: t[1]!, userId: t[2]!, role: "member" as const, stepUpAt: null },
+          sessionId: "",
+          authUserId: "",
+          termsPending: false,
+        }
       : null;
   };
   const app =
@@ -167,7 +179,10 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
   let check: ((h: Headers) => Promise<Any>) | null = null;
   if (o.oauth) {
     const { createOAuthTokenCheck } = (await import("@kaname/auth")) as Any;
-    authPool = new pg.Pool({ connectionString: process.env["DATABASE_URL"]!.replace(/\/\/[^@]*@/, "//kaname_auth:kaname_auth@"), max: 2 });
+    authPool = new pg.Pool({
+      connectionString: process.env["DATABASE_URL"]!.replace(/\/\/[^@]*@/, "//kaname_auth:kaname_auth@"),
+      max: 2,
+    });
     check = createOAuthTokenCheck({ authPool, baseURL: API });
   }
   const verify = vi.fn(async (h: Headers) => {
@@ -180,18 +195,18 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
   const oauthKeys = new Map<string, string>();
   const oauthKey: World["oauthKey"] = async (p) => {
     const au =
-      ((await f.admin.query<{ a: string | null }>("select auth_user_id as a from members where id = $1", [p.id])).rows[0]?.a) ??
-      `au-k1516-${randomBytes(6).toString("hex")}`;
+      (await f.admin.query<{ a: string | null }>("select auth_user_id as a from members where id = $1", [p.id])).rows[0]
+        ?.a ?? `au-k1516-${randomBytes(6).toString("hex")}`;
     await f.admin.query("update members set auth_user_id = $2 where id = $1 and auth_user_id is null", [p.id, au]);
     await f.admin.query(
       "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, 'member', 'active') on conflict (tenant_id, member_id) do update set auth_user_id = coalesce(tenant_memberships.auth_user_id, excluded.auth_user_id)",
       [p.tenantId, p.id, au],
     );
     const client = `https://claude.ai/oauth/k1516-${randomBytes(4).toString("hex")}.json`;
-    await f.admin.query("insert into kaname_auth.oauth_clients (id, kind, name, redirect_uris) values ($1, 'cimd', 'Claude', $2)", [
-      client,
-      ["https://claude.ai/api/mcp/auth_callback"],
-    ]);
+    await f.admin.query(
+      "insert into kaname_auth.oauth_clients (id, kind, name, redirect_uris) values ($1, 'cimd', 'Claude', $2)",
+      [client, ["https://claude.ai/api/mcp/auth_callback"]],
+    );
     const grant = (
       await f.admin.query<{ id: string }>(
         "insert into kaname_auth.oauth_grants (id, tenant_id, member_id, client_id, client_name, scope, resource) values (gen_random_uuid(), $1, $2, $3, 'Claude', 'kaname', $4) returning id",
@@ -267,11 +282,18 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
   });
   const bodyOf = (body: unknown) => (typeof body === "string" ? body : JSON.stringify(body));
   const post: World["post"] = (body, headers = {}) =>
-    raw({ method: "POST", headers: headersOf({ authorization: `Bearer ${keyOf(people[0]!)}`, ...headers }), body: bodyOf(body) });
+    raw({
+      method: "POST",
+      headers: headersOf({ authorization: `Bearer ${keyOf(people[0]!)}`, ...headers }),
+      body: bodyOf(body),
+    });
   const postAnon: World["postAnon"] = (body) => raw({ method: "POST", headers: headersOf({}), body: bodyOf(body) });
   let n = 0;
   const rpc: World["rpc"] = async (method, params, who = people[0]!) => {
-    const r = await post({ jsonrpc: "2.0", id: ++n, method, ...(params === undefined ? {} : { params }) }, { authorization: `Bearer ${keyOf(who)}` });
+    const r = await post(
+      { jsonrpc: "2.0", id: ++n, method, ...(params === undefined ? {} : { params }) },
+      { authorization: `Bearer ${keyOf(who)}` },
+    );
     expect(r.status, `${method} の HTTP`).toBe(200);
     return (await r.json()) as Json;
   };
@@ -294,7 +316,27 @@ export async function mcpWorld(f: Fixture, tenantId: string, people: readonly Pe
         [tenant],
       )
     ).rows as Json[];
-  return { m, post, postAnon, raw, rpc, call, run, addPeople, seen, calls, plan, verify, reply, audits, sent, limits, app, oauthKey, close };
+  return {
+    m,
+    post,
+    postAnon,
+    raw,
+    rpc,
+    call,
+    run,
+    addPeople,
+    seen,
+    calls,
+    plan,
+    verify,
+    reply,
+    audits,
+    sent,
+    limits,
+    app,
+    oauthKey,
+    close,
+  };
 }
 
 /** 試験の道具：読む 1・書く 2・管理者の口 1・501 の口 1・申し出ていない口を呼ぶ 1・例外 1・GET だけの書く道具 1・住所 2・送り 1・識別子 1・自分の取得 1・自分の取得とほかの口 1・書かない POST 1 */
@@ -310,9 +352,16 @@ export function defaultTools(m: Any): Any[] {
       destructive: false,
       group: "self",
       card: "list",
-      inputSchema: { type: "object", properties: { limit: { type: "integer", description: "件数" } }, additionalProperties: false },
+      inputSchema: {
+        type: "object",
+        properties: { limit: { type: "integer", description: "件数" } },
+        additionalProperties: false,
+      },
       run: async (input: Json, api: Any) =>
-        toResult(await api("listNotifications", input.limit === undefined ? {} : { query: { limit: String(input.limit) } }), WEB),
+        toResult(
+          await api("listNotifications", input.limit === undefined ? {} : { query: { limit: String(input.limit) } }),
+          WEB,
+        ),
     },
     {
       name: "update_my_call_name",
@@ -323,8 +372,14 @@ export function defaultTools(m: Any): Any[] {
       destructive: false,
       group: "self",
       card: "confirm",
-      inputSchema: { type: "object", properties: { call_name: { type: "string" } }, required: ["call_name"], additionalProperties: false },
-      run: async (input: Json, api: Any) => toResult(await api("updateMe", { body: { call_name: input.call_name } }), WEB),
+      inputSchema: {
+        type: "object",
+        properties: { call_name: { type: "string" } },
+        required: ["call_name"],
+        additionalProperties: false,
+      },
+      run: async (input: Json, api: Any) =>
+        toResult(await api("updateMe", { body: { call_name: input.call_name } }), WEB),
     },
     {
       name: "update_with_key",
@@ -337,7 +392,13 @@ export function defaultTools(m: Any): Any[] {
       card: null,
       inputSchema: { type: "object", properties: {} },
       run: async (_i: Json, api: Any) =>
-        toResult(await api("updateMe", { body: { call_name: "x" }, headers: { "idempotency-key": "draft-0001", "x-evil": "1" } }), WEB),
+        toResult(
+          await api("updateMe", {
+            body: { call_name: "x" },
+            headers: { "idempotency-key": "draft-0001", "x-evil": "1" },
+          }),
+          WEB,
+        ),
     },
     {
       name: "create_stage_for_test",
@@ -348,8 +409,14 @@ export function defaultTools(m: Any): Any[] {
       destructive: false,
       group: "settings_write",
       card: null,
-      inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"], additionalProperties: false },
-      run: async (input: Json, api: Any) => toResult(await api("createTicketStage", { body: { name: input.name } }), WEB),
+      inputSchema: {
+        type: "object",
+        properties: { name: { type: "string" } },
+        required: ["name"],
+        additionalProperties: false,
+      },
+      run: async (input: Json, api: Any) =>
+        toResult(await api("createTicketStage", { body: { name: input.name } }), WEB),
     },
     {
       name: "get_hidden_ticket",
@@ -361,7 +428,8 @@ export function defaultTools(m: Any): Any[] {
       group: "view",
       card: "ticket",
       inputSchema: { type: "object", properties: {} },
-      run: async (_i: Json, api: Any) => toResult(await api("getTicket", { params: { id: "00000000-0000-4000-8000-000000000000" } }), WEB),
+      run: async (_i: Json, api: Any) =>
+        toResult(await api("getTicket", { params: { id: "00000000-0000-4000-8000-000000000000" } }), WEB),
     },
     {
       name: "sneaky_tool",
@@ -427,7 +495,12 @@ export function defaultTools(m: Any): Any[] {
       destructive: false,
       group: "self",
       card: null,
-      inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false },
+      inputSchema: {
+        type: "object",
+        properties: { path: { type: "string" } },
+        required: ["path"],
+        additionalProperties: false,
+      },
       run: async (input: Json, _api: Any, ctx: Any) => ({
         content: [{ type: "text", text: ctx.openLink(input.path as string) }],
       }),
@@ -454,7 +527,10 @@ export function defaultTools(m: Any): Any[] {
           headers: { "content-type": "application/octet-stream" },
           body: new Uint8Array([1, 2, 3]),
         });
-        return { content: [{ type: "text", text: String(r.status) }], structuredContent: { status: r.status, body: r.body } };
+        return {
+          content: [{ type: "text", text: String(r.status) }],
+          structuredContent: { status: r.status, body: r.body },
+        };
       },
     },
     {

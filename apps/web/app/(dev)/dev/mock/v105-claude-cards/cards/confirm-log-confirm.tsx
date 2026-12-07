@@ -72,7 +72,8 @@ const CHANGES: readonly Change[] = [
   { name: "期限", before: "12/11（金）", after: "12/18（金）" },
   { name: "担当者", before: "高本", after: "佐藤" },
 ];
-const changeFacts = (cs: readonly Change[]): readonly Fact[] => cs.map((c) => ({ label: c.name, value: <ChangeVal c={c} /> }));
+const changeFacts = (cs: readonly Change[]): readonly Fact[] =>
+  cs.map((c) => ({ label: c.name, value: <ChangeVal c={c} /> }));
 const H_TO: Fact = { label: "相手", value: "佐藤（経理）" };
 const H_WORD: Fact = { label: "一言", value: "12/9 から休みのため、引き継ぎをお願いします" };
 const H_DUE: Fact = { label: "期限", value: "12/15（火）" };
@@ -101,7 +102,10 @@ function Update({ state }: { state: "cf-update" | "cf-nochange" | "cf-conflict" 
         </Callout>
       ) : null}
       {state === "cf-conflict" ? (
-        <Acts acts={[OPEN, { label: "出し直してもらう", variant: "primary" }]} note="今の値で案を作り直すよう会話に送ります" />
+        <Acts
+          acts={[OPEN, { label: "出し直してもらう", variant: "primary" }]}
+          note="今の値で案を作り直すよう会話に送ります"
+        />
       ) : (
         <Acts
           acts={[OPEN, { label: "直す", variant: "primary", off: state === "cf-nochange" }]}
@@ -122,7 +126,19 @@ function Hand({ state, facts, why }: { state: string; facts: readonly Fact[]; wh
   );
 }
 
-function Done({ state, title, badge, facts, sent }: { state: string; title: string; badge: ReactNode; facts: readonly Fact[]; sent: string }) {
+function Done({
+  state,
+  title,
+  badge,
+  facts,
+  sent,
+}: {
+  state: string;
+  title: string;
+  badge: ReactNode;
+  facts: readonly Fact[];
+  sent: string;
+}) {
   return (
     <Card state={state}>
       <CardHead title={title} sub={badge} />
@@ -157,8 +173,20 @@ export function ConfirmCard({ state }: { state: ConfirmState }) {
       return (
         <Card state={state}>
           <CardHead title="チケットを作る" sub={SUB_CREATE} />
-          <CardSkel rows={[["chip", "wide"], ["chip", "half"], ["chip", "half"], ["chip", "short"]]} />
-          <Acts acts={[{ ...OPEN, off: true }, { label: "作る", variant: "primary", off: true }]} />
+          <CardSkel
+            rows={[
+              ["chip", "wide"],
+              ["chip", "half"],
+              ["chip", "half"],
+              ["chip", "short"],
+            ]}
+          />
+          <Acts
+            acts={[
+              { ...OPEN, off: true },
+              { label: "作る", variant: "primary", off: true },
+            ]}
+          />
         </Card>
       );
     case "cf-sending":
@@ -167,7 +195,10 @@ export function ConfirmCard({ state }: { state: ConfirmState }) {
           <CardHead title="チケットを作る" sub={SUB_CREATE} />
           <Facts items={DRAFT} />
           <Acts
-            acts={[{ ...OPEN, off: true }, { label: "作っています…", variant: "primary", off: true }]}
+            acts={[
+              { ...OPEN, off: true },
+              { label: "作っています…", variant: "primary", off: true },
+            ]}
             note="閉じても作るのは 1 回だけです"
           />
         </Card>
@@ -232,7 +263,13 @@ export function ConfirmCard({ state }: { state: ConfirmState }) {
         />
       );
     case "cf-off-target":
-      return <Hand state={state} facts={HAND_OFF} why="田中さんはこのワークスペースから外れたため、渡せません。会話で別の相手を伝えてください" />;
+      return (
+        <Hand
+          state={state}
+          facts={HAND_OFF}
+          why="田中さんはこのワークスペースから外れたため、渡せません。会話で別の相手を伝えてください"
+        />
+      );
     case "cf-off-role":
       return (
         <Create
@@ -244,7 +281,12 @@ export function ConfirmCard({ state }: { state: ConfirmState }) {
       );
     case "cf-off-plan":
       return (
-        <Create state={state} facts={DRAFT} off why="今のプランでは、Claude からチケットを作れません。プランは管理者が Kaname で変えられます" />
+        <Create
+          state={state}
+          facts={DRAFT}
+          off
+          why="今のプランでは、Claude からチケットを作れません。プランは管理者が Kaname で変えられます"
+        />
       );
     case "cf-auth":
       return (

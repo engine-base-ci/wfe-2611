@@ -22,7 +22,12 @@ export interface CheckStep {
   /** 右に添える小さな字（かかった秒・版） */
   meta?: string;
 }
-const STEP_WORD: Record<StepState, string> = { done: "済み", now: "いま確かめています", todo: "まだ", fail: "通りませんでした" };
+const STEP_WORD: Record<StepState, string> = {
+  done: "済み",
+  now: "いま確かめています",
+  todo: "まだ",
+  fail: "通りませんでした",
+};
 
 export function VerifySteps({ steps, label }: { steps: readonly CheckStep[]; label: string }) {
   return (
@@ -152,7 +157,9 @@ export function ThisPcBridge({ kind, version, os = "mac", steps }: ThisPcBridgeP
     case "update-failed":
       body = (
         <>
-          <p className="k-pc-this-text">この PC の Bridge は v{version} のままです（最新は v{LATEST}）。</p>
+          <p className="k-pc-this-text">
+            この PC の Bridge は v{version} のままです（最新は v{LATEST}）。
+          </p>
           <RowNote tone="danger">
             置き換えられませんでした。受け取りが途中で切れました。もう一度押すか、手で入れ直してください
           </RowNote>
@@ -197,9 +204,7 @@ export function ThisPcBridge({ kind, version, os = "mac", steps }: ThisPcBridgeP
     case "other-account":
       body = (
         <>
-          <p className="k-pc-this-text">
-            この PC の Bridge（v{version}・最新）は、別のアカウントとつながっています。
-          </p>
+          <p className="k-pc-this-text">この PC の Bridge（v{version}・最新）は、別のアカウントとつながっています。</p>
           <div className="k-pc-this-acts">
             <Button variant="danger" className="k-pc-btn" data-act="switch-account">
               このアカウントに切り替える
@@ -341,7 +346,14 @@ export interface ConnectDialogV105Props {
 
 const MOCK_CODE = "K7Q2MX";
 
-export function ConnectDialogV105({ device, taken = null, takeError, paired = false, check, checkFix }: ConnectDialogV105Props) {
+export function ConnectDialogV105({
+  device,
+  taken = null,
+  takeError,
+  paired = false,
+  check,
+  checkFix,
+}: ConnectDialogV105Props) {
   const step1: Dot = taken ? "done" : "now";
   const step2: Dot = paired ? "done" : "now";
   const step3: Dot = check ? "now" : "todo";

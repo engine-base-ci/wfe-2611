@@ -17,7 +17,8 @@ export interface RunMockRow {
 }
 
 const ASK = "EG-119 の一次返信を進めて";
-const READY = "EG-119 の実施事項と確認項目を読みました。下のカードから頼むと、Kaname の道具で読み・書き・記録しながら進めます。";
+const READY =
+  "EG-119 の実施事項と確認項目を読みました。下のカードから頼むと、Kaname の道具で読み・書き・記録しながら進めます。";
 export const RUN_PROMPT =
   "EG-119「問い合わせ（山田様）に一次返信する」の実施事項を、Kaname の道具で進めてください。終わったら確認項目で確かめ、成果物と記録を Kaname に残して、承認を待ってください。";
 const STARTED = "始めます。進みは下のカードに出ます。";

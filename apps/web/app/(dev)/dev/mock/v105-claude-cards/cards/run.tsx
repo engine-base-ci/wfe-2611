@@ -177,7 +177,15 @@ function Off({ state, why, plan = false }: { state: RunState; why: string; plan?
   // プランの断り（403・MCP_PLAN_CLOSED）はチケットの中身を返さない：題「Claude に頼めません」・副題なし・値なし（決め P25・K-1522 の行 024）
   const head = plan ? { title: "Claude に頼めません", sub: null } : {};
   return (
-    <Card state={state} {...head} pill={{ tone: "neutral", text: "頼めません" }} vals={plan ? [] : BEFORE_VALS.slice(0, 3)} acts={[{ ...ASK, off: true }, OPEN]} why={why} off />
+    <Card
+      state={state}
+      {...head}
+      pill={{ tone: "neutral", text: "頼めません" }}
+      vals={plan ? [] : BEFORE_VALS.slice(0, 3)}
+      acts={[{ ...ASK, off: true }, OPEN]}
+      why={why}
+      off
+    />
   );
 }
 
@@ -235,26 +243,48 @@ export function RunCard({ state }: { state: RunState }) {
     case "run-loading":
       return <Loading />;
     case "run-before":
-      return <Card state={state} pill={{ tone: "neutral", text: "まだ頼んでいません" }} vals={BEFORE_VALS} acts={[ASK, OPEN]} />;
+      return (
+        <Card
+          state={state}
+          pill={{ tone: "neutral", text: "まだ頼んでいません" }}
+          vals={BEFORE_VALS}
+          acts={[ASK, OPEN]}
+        />
+      );
     case "run-sent":
       return (
         <Card
           state={state}
           pill={{ tone: "warning", text: "始まるのを待っています" }}
-          vals={[["頼んだ時", "10:42（この会話に送りました）"], ["いま", "Claude が仕事を始めるのを待っています"]]}
+          vals={[
+            ["頼んだ時", "10:42（この会話に送りました）"],
+            ["いま", "Claude が仕事を始めるのを待っています"],
+          ]}
           acts={[OPEN]}
           note={{ tone: "info", text: "1 分たっても始まらないときは、会話に送った文を確かめてください" }}
         />
       );
     case "run-running":
-      return <Card state={state} pill={{ tone: "progress", text: "進んでいます" }} steps={1} vals={RUN_VALS} acts={[STOP, LOGS]} />;
+      return (
+        <Card
+          state={state}
+          pill={{ tone: "progress", text: "進んでいます" }}
+          steps={1}
+          vals={RUN_VALS}
+          acts={[STOP, LOGS]}
+        />
+      );
     case "run-asking":
       return (
         <Card
           state={state}
           pill={{ tone: "warning", text: "あなたの答えを待っています" }}
           steps={1}
-          vals={[["Claude の問い", "値引きの条件は 5% で書いてよいですか（答えは会話に書く）"], ["経過", "10:42 から 4 分"], ["Kaname の記録", "4 件"]]}
+          vals={[
+            ["Claude の問い", "値引きの条件は 5% で書いてよいですか（答えは会話に書く）"],
+            ["経過", "10:42 から 4 分"],
+            ["Kaname の記録", "4 件"],
+          ]}
           acts={[STOP, LOGS]}
         />
       );
@@ -265,7 +295,10 @@ export function RunCard({ state }: { state: RunState }) {
           pill={{ tone: "progress", text: "進んでいます" }}
           steps={1}
           vals={[["Kaname の記録", "5 件"]]}
-          note={{ tone: "danger", text: "止めると Kaname に止めた印が付き、Claude はこのチケットに書けなくなります。この会話にも「止めて」を送ります。途中までの記録と書いた物は残ります" }}
+          note={{
+            tone: "danger",
+            text: "止めると Kaname に止めた印が付き、Claude はこのチケットに書けなくなります。この会話にも「止めて」を送ります。途中までの記録と書いた物は残ります",
+          }}
           acts={[{ label: "やめる" }, { label: "止める", variant: "danger" }]}
         />
       );
@@ -275,7 +308,11 @@ export function RunCard({ state }: { state: RunState }) {
           state={state}
           pill={{ tone: "neutral", text: "止めました" }}
           steps={1}
-          vals={[["止めた", "10:47 ・ 高本が止めました"], ["書いた物", "返信の下書き 1 版（Kaname に残っています）"], ["Kaname の記録", "6 件（止めたも記録）"]]}
+          vals={[
+            ["止めた", "10:47 ・ 高本が止めました"],
+            ["書いた物", "返信の下書き 1 版（Kaname に残っています）"],
+            ["Kaname の記録", "6 件（止めたも記録）"],
+          ]}
           note={{ tone: "info", text: "この後 Claude がこのチケットに書こうとしても Kaname が断ります" }}
           acts={[AGAIN, LOGS]}
         />
@@ -286,8 +323,14 @@ export function RunCard({ state }: { state: RunState }) {
           state={state}
           pill={{ tone: "danger", text: "止まりました" }}
           steps={1}
-          vals={[["最後の記録", <Last line={LOG[4]!} />], ["Kaname の記録", "5 件"]]}
-          note={{ tone: "danger", text: "10 分 Kaname に記録が届いていないので、止まったとみなしました。会話が閉じられたか、Claude が別のことをしている可能性があります" }}
+          vals={[
+            ["最後の記録", <Last line={LOG[4]!} />],
+            ["Kaname の記録", "5 件"],
+          ]}
+          note={{
+            tone: "danger",
+            text: "10 分 Kaname に記録が届いていないので、止まったとみなしました。会話が閉じられたか、Claude が別のことをしている可能性があります",
+          }}
           acts={[AGAIN, LOGS]}
         />
       );
@@ -297,7 +340,12 @@ export function RunCard({ state }: { state: RunState }) {
           state={state}
           pill={{ tone: "success", text: "承認待ち" }}
           steps={3}
-          vals={[["確認項目", "2 件とも合う"], ["成果物", "返信の下書き（本文に入れました）"], ["かかった時間", "10:42〜10:49（7 分）"], ["Kaname の記録", "8 件（あなたの名前・Claude から）"]]}
+          vals={[
+            ["確認項目", "2 件とも合う"],
+            ["成果物", "返信の下書き（本文に入れました）"],
+            ["かかった時間", "10:42〜10:49（7 分）"],
+            ["Kaname の記録", "8 件（あなたの名前・Claude から）"],
+          ]}
           acts={[{ label: "Kaname で承認する", variant: "primary" }, LOGS]}
         />
       );
@@ -308,13 +356,22 @@ export function RunCard({ state }: { state: RunState }) {
         <Card
           state={state}
           pill={{ tone: "neutral", text: "頼めません" }}
-          vals={[["実施事項", "まだありません"], ["確認項目", "まだありません"]]}
+          vals={[
+            ["実施事項", "まだありません"],
+            ["確認項目", "まだありません"],
+          ]}
           why="実施事項が無いので、Claude に頼めません。Kaname で実施事項を書くと頼めます"
           acts={[{ ...ASK, off: true }, { label: "Kaname で実施事項を書く" }]}
         />
       );
     case "run-off-plan":
-      return <Off state={state} plan why="いまのプランでは Claude に頼めません。ワークスペースの管理者がプランを変えると使えます" />;
+      return (
+        <Off
+          state={state}
+          plan
+          why="いまのプランでは Claude に頼めません。ワークスペースの管理者がプランを変えると使えます"
+        />
+      );
     case "run-off-role":
       return <Off state={state} why="担当者だけが頼めます（あなたは閲覧のみ）。担当者の高本さんに頼んでください" />;
     case "run-off-busy":
@@ -331,7 +388,13 @@ export function RunCard({ state }: { state: RunState }) {
         />
       );
     case "run-error-read":
-      return <Card state={state} note={{ tone: "danger", text: "読み込めませんでした。通信を確かめて、もう一度読んでください" }} acts={[{ label: "もう一度読む", variant: "primary" }, OPEN]} />;
+      return (
+        <Card
+          state={state}
+          note={{ tone: "danger", text: "読み込めませんでした。通信を確かめて、もう一度読んでください" }}
+          acts={[{ label: "もう一度読む", variant: "primary" }, OPEN]}
+        />
+      );
     case "run-error-send":
       return (
         <Card
@@ -349,7 +412,10 @@ export function RunCard({ state }: { state: RunState }) {
           pill={{ tone: "progress", text: "進んでいます" }}
           steps={1}
           vals={[["Kaname の記録", "5 件"]]}
-          note={{ tone: "danger", text: "Kaname に止めた印を付けられませんでした。会話には「止めて」を送っていません。もう一度止めるか、Kaname で止めてください" }}
+          note={{
+            tone: "danger",
+            text: "Kaname に止めた印を付けられませんでした。会話には「止めて」を送っていません。もう一度止めるか、Kaname で止めてください",
+          }}
           acts={[{ label: "もう一度止める", variant: "danger" }, OPEN]}
         />
       );

@@ -89,7 +89,15 @@ function MeSubItem({ it }: { it: MeItem }) {
   const body = (
     <>
       <span className="k-me-sub-ic">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          aria-hidden="true"
+        >
           {ICON[it.icon]}
         </svg>
       </span>
@@ -99,7 +107,14 @@ function MeSubItem({ it }: { it: MeItem }) {
   const added = it.added ? "" : undefined;
   if (!current && !isBuilt(it.href))
     return (
-      <a className="k-me-sub-i" role="link" aria-disabled="true" tabIndex={-1} title={`${it.label}（準備中）`} data-v105-added={added}>
+      <a
+        className="k-me-sub-i"
+        role="link"
+        aria-disabled="true"
+        tabIndex={-1}
+        title={`${it.label}（準備中）`}
+        data-v105-added={added}
+      >
         {body}
       </a>
     );
@@ -144,7 +159,9 @@ function MeMobileSub() {
                       <M.Item
                         key={it.key}
                         className="k-select-item"
-                        render={<Link href={routeOf(it.href)} aria-current={it.key === ME_CURRENT ? "page" : undefined} />}
+                        render={
+                          <Link href={routeOf(it.href)} aria-current={it.key === ME_CURRENT ? "page" : undefined} />
+                        }
                       >
                         {it.label}
                       </M.Item>

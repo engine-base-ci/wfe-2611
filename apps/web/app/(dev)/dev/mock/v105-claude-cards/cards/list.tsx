@@ -29,7 +29,14 @@ export const STAGE_TONE: Record<Stage, BadgeTone> = {
 
 // 見本の値（前の下絵 v105-claude-list の data.js と同じ顔ぶれ・物語の今日は 11/02）。本物のデータにはつながない
 const MINE: readonly TicketRow[] = [
-  { no: "EG-128", title: "セイコー様へ 11月分の請求書を送る", stage: "承認待ち", who: "高本", due: "11/01", late: true },
+  {
+    no: "EG-128",
+    title: "セイコー様へ 11月分の請求書を送る",
+    stage: "承認待ち",
+    who: "高本",
+    due: "11/01",
+    late: true,
+  },
   { no: "JD-198", title: "京蟻 管理画面の表示崩れ（Safari）", stage: "作業中", who: "高本", due: "10/31", late: true },
   { no: "EG-119", title: "問い合わせ（山田様）に一次返信する", stage: "作業中", who: "高本", due: "11/04" },
   { no: "JD-201", title: "京蟻 予約の確認メールの文面を直す", stage: "確認中", who: "高本", due: "11/06" },
@@ -109,7 +116,9 @@ function Inline({ id }: { id: string }) {
         <Card state={id}>
           {/* 0 件ではグループの名前が返らない：頭は headOf の字（決め P33） */}
           <CardHead title="自分が担当のチケット" sub="期限切れ" />
-          <CardState title="条件に合うチケットはありません">条件を変えるときは、会話でそのまま頼んでください。</CardState>
+          <CardState title="条件に合うチケットはありません">
+            条件を変えるときは、会話でそのまま頼んでください。
+          </CardState>
           <Acts acts={[OPEN]} />
         </Card>
       );

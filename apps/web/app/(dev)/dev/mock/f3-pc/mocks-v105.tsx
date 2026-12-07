@@ -79,9 +79,7 @@ export function V105View({ id, theme, Page }: { id: string; theme: Theme; Page: 
     case "v105-web-take-error":
       return blank(<ConnectDialogV105 device="mac" takeError={errorText("E-CONN-014").entry.message} />);
     case "v105-web-verifying":
-      return blank(
-        <ConnectDialogV105 device="mac" taken="mac" paired check={roundTrip(1, false, ["2 秒", "8 秒"])} />,
-      );
+      return blank(<ConnectDialogV105 device="mac" taken="mac" paired check={roundTrip(1, false, ["2 秒", "8 秒"])} />);
     case "v105-web-verify-failed":
       return blank(
         <ConnectDialogV105

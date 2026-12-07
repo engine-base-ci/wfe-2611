@@ -87,6 +87,7 @@ export const CONFLICT_TEXT = "ほかの人が先に期限を変えました。�
 export const REDRAFT_TEXT = "EG-128 の直す案を、今の値でもう一度作ってください";
 export const SEND_FAILED = "会話に送れませんでした。もう一度押してください";
 export const PLAN_TEXT = "いまのプランでは使えません（作る）";
-export const PLAN_WHY_CREATE = "今のプランでは、Claude からチケットを作れません。プランは管理者が Kaname で変えられます";
+export const PLAN_WHY_CREATE =
+  "今のプランでは、Claude からチケットを作れません。プランは管理者が Kaname で変えられます";
 export const AUTH_TEXT = "Kaname へのつなぎが切れました。Claude の設定から Kaname をつなぎ直してください";
 export const DOWN_TEXT = "Kaname で問題が起きました。少し待ってからもう一度お試しください（E-PAGE-003）";

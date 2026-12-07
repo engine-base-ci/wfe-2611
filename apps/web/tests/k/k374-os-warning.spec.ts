@@ -116,7 +116,10 @@ test("K374-UI-003 Mac 用を受け取る：口 downloadBridgeRelease（mac）を
     return !!note && !!det && (note.compareDocumentPosition(det) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
   expect(below, "越え方は受け取りの知らせの後").toBe(true);
-  await expect(step1(page).getByRole("button", { name: /用を受け取る$/ }), "受け取った後は受け取るボタンが無い").toHaveCount(0);
+  await expect(
+    step1(page).getByRole("button", { name: /用を受け取る$/ }),
+    "受け取った後は受け取るボタンが無い",
+  ).toHaveCount(0);
 });
 
 test("K374-UI-004 Mac の越え方（見出しを押さずに開いている・K-1512）：前置き（署名の手続き中・中身の問題ではない・1 回越えれば次からは出ない）と Mac の 4 つの手順（「完了」→ システム設定 → プライバシーとセキュリティ →「このまま開く」→ もう一度開く）。コマンド・右クリックの案内は出さない", async ({
@@ -153,7 +156,10 @@ test("K374-UI-005 Windows 用を受け取る：口（win）を 1 回。Windows �
   await expect(w.locator('[data-os-warning-os="win"]').nth(1)).toContainText(
     "Windows（「Windows によって PC が保護されました」）",
   );
-  await expect(w.locator('[data-os-warning-os="win"]').nth(1).locator("li")).toHaveText(["「詳細情報」を押す", "「実行」を押す"]);
+  await expect(w.locator('[data-os-warning-os="win"]').nth(1).locator("li")).toHaveText([
+    "「詳細情報」を押す",
+    "「実行」を押す",
+  ]);
   await expect(w.locator('[data-os-warning-os="win"]').nth(0).locator("li")).toHaveCount(1);
   await expect(w.locator('[data-os-warning-os="mac"]')).toHaveCount(0);
 });

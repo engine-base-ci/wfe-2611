@@ -12,7 +12,10 @@ export interface RunKit {
   k: Kit;
   /** 会社に入った人（書ける edit・見るだけ view・権限なし null）。admin を付けるとワークスペースの管理者（tenant_memberships.role = admin）。
    *  scope "other" は根の下の別のグループに置く（チケットは根のグループに作るので、権限なしなら見えない人。根に置くと visible_scopes で見えてしまう） */
-  person: (name: string, o?: { ability?: "edit" | "view" | null; admin?: boolean; scope?: "root" | "other" }) => Promise<Person>;
+  person: (
+    name: string,
+    o?: { ability?: "edit" | "view" | null; admin?: boolean; scope?: "root" | "other" },
+  ) => Promise<Person>;
   /** 実施事項（todo の区画の本文）を置いたチケット。既定は 3 項目（1 つは済み）・確認項目は kit の 1 件＋1 件で 2 件 */
   ticket: (creator: Person, o?: { assignee?: Person; todo?: string | null; specs?: number }) => Promise<string>;
   get: (p: Person, ticketId: string) => Promise<Response>;
@@ -155,7 +158,10 @@ export async function makeRunKit(): Promise<RunKit> {
     audits: (action, id) =>
       k.n("select count(*) as n from audit_events where action = $1 and target_id = $2", [action, id]),
     ago: (id, s) =>
-      quietWrite(k.f, "update action_runs set last_report_at = now() - make_interval(secs => $2) where id = $1", [id, s]),
+      quietWrite(k.f, "update action_runs set last_report_at = now() - make_interval(secs => $2) where id = $1", [
+        id,
+        s,
+      ]),
     setStage: (t, key) =>
       quietWrite(
         k.f,

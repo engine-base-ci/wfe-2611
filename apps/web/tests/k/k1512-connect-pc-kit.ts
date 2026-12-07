@@ -18,9 +18,12 @@ export const D3 = "33333333-0000-4000-8000-000000001512";
 export const CODE = "K7Q2MX";
 export const WAIT = { timeout: 15_000 };
 
-export const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
-export const WIN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
-export const LINUX_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
+export const MAC_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
+export const WIN_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
+export const LINUX_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
 export const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 export const BRIDGE_WIN_UA = `${MAC_UA} KanameBridge/1.0.5`;
@@ -48,7 +51,9 @@ export const readErrors = (rel: string): ErrRow[] => {
 // errors.d/K-1510.json は依存の K-1510 が足す（無ければ msg が「目録に無い」の字を返し、その行が落ちる）
 export const ERRORS = [
   ...readErrors("07_qa/test-specs/errors.json"),
-  ...(existsSync(join(ROOT, "07_qa/test-specs/errors.d/K-1510.json")) ? readErrors("07_qa/test-specs/errors.d/K-1510.json") : []),
+  ...(existsSync(join(ROOT, "07_qa/test-specs/errors.d/K-1510.json"))
+    ? readErrors("07_qa/test-specs/errors.d/K-1510.json")
+    : []),
 ];
 export const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 
@@ -110,7 +115,12 @@ export const failed = (code = "E-CONN-021", o: Partial<Dev> = {}): Partial<Dev> 
   probe: { state: "failed", asked_at: T.asked, done_at: T.seen, code, detail: null },
   ...o,
 });
-export const lost = (o: Partial<Dev> = {}): Partial<Dev> => ({ usable: "lost", state: "asleep", verified_at: T.v3, ...o });
+export const lost = (o: Partial<Dev> = {}): Partial<Dev> => ({
+  usable: "lost",
+  state: "asleep",
+  verified_at: T.v3,
+  ...o,
+});
 export const mac = (o: Partial<Dev> = {}) => dev(D1, MAC, o);
 export const mini = (o: Partial<Dev> = {}) => dev(D2, MINI, { verified_at: T.v2, ...o });
 
@@ -297,8 +307,10 @@ export const step = (page: Page, n: number) => dialog(page).locator(".k-steps > 
 export const row = (page: Page, name = MAC) => page.locator(`${BODY} .k-pc-row`, { hasText: name });
 export const pill = (page: Page, name = MAC) => row(page, name).locator(".k-pc-name > .k-pc-pill:not(.k-pc-pill-off)");
 export const card = (page: Page) => page.locator(`${BODY} .k-pc-this`);
-export const steps = (scope: ReturnType<Page["locator"]>, label = "1 往復の確かめ") => scope.locator(`ol[aria-label="${label}"]`);
-export const stateOf = (ol: ReturnType<Page["locator"]>) => ol.locator("li").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-state")));
+export const steps = (scope: ReturnType<Page["locator"]>, label = "1 往復の確かめ") =>
+  scope.locator(`ol[aria-label="${label}"]`);
+export const stateOf = (ol: ReturnType<Page["locator"]>) =>
+  ol.locator("li").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-state")));
 export const again = (scope: ReturnType<Page["locator"]>) => scope.getByRole("button", { name: "もう一度確かめる" });
 export const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

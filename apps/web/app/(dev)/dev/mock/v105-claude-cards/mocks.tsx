@@ -55,7 +55,8 @@ function rowsOf(mod: Record<string, unknown>, file: string): readonly MockRow[] 
   if (!found) throw new Error(`${file}：名前が MOCKS で終わる配列がありません`);
   const list = found[1] as unknown[];
   const bad = list.findIndex((v) => !isRow(v));
-  if (bad >= 0) throw new Error(`${file}：${bad + 1} 行目の形が違います（id・card・label・ticket・note・user・reply は字）`);
+  if (bad >= 0)
+    throw new Error(`${file}：${bad + 1} 行目の形が違います（id・card・label・ticket・note・user・reply は字）`);
   return list as MockRow[];
 }
 

@@ -45,7 +45,17 @@ import {
 export const BOX = ["width", "height", "x", "background-color", "border-top-color", "border-top-left-radius"];
 export const TXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 export const NOTXT = ["font-size", "font-weight", "color", "line-height"];
-export const CTRL = ["width", "height", "x", "font-size", "color", "background-color", "border-top-color", "opacity", "texts"];
+export const CTRL = [
+  "width",
+  "height",
+  "x",
+  "font-size",
+  "color",
+  "background-color",
+  "border-top-color",
+  "opacity",
+  "texts",
+];
 export function pairs(): FidelityPair[] {
   const yBody = {
     max_width: 1440,
@@ -120,7 +130,10 @@ export function pairs(): FidelityPair[] {
     p("dlg-again", `${S} .k-pc-part-acts .k-pc-btn`, CTRL, yDlg),
   ];
 }
-export const skipPart = (part: string, props: string[]) => [`${part}:当たった数`, ...[...props, "y"].map((x) => `${part}:${x}`)];
+export const skipPart = (part: string, props: string[]) => [
+  `${part}:当たった数`,
+  ...[...props, "y"].map((x) => `${part}:${x}`),
+];
 
 export interface Drive {
   ua?: string;
@@ -142,7 +155,13 @@ export const takeMac = async (p: Page) => {
   await step(p, 0).locator('[data-take="mac"]').click();
   await expect(step(p, 0).getByRole("status").filter({ hasText: TAKEN_MAC })).toBeVisible();
 };
-export const thisPc = (o: { ping: Record<string, unknown>; latest: Res | null; then?: (p: Page, m: Mock) => Promise<void>; kind: string }) =>
+export const thisPc =
+  (o: {
+    ping: Record<string, unknown>;
+    latest: Res | null;
+    then?: (p: Page, m: Mock) => Promise<void>;
+    kind: string;
+  }) =>
   async (p: Page, m: Mock) => {
     m.local.ping = o.ping;
     m.latest = o.latest;
@@ -245,7 +264,10 @@ export const DRIVE: Record<string, Drive> = {
     }),
   },
   "v105-installed-broken": { ua: MAC_UA, act: thisPc({ ping: ping({ version: "" }), latest: null, kind: "broken" }) },
-  "v105-installed-broken-win": { ua: WIN_UA, act: thisPc({ ping: ping({ version: "" }), latest: null, kind: "broken" }) },
+  "v105-installed-broken-win": {
+    ua: WIN_UA,
+    act: thisPc({ ping: ping({ version: "" }), latest: null, kind: "broken" }),
+  },
   "v105-installed-closed": {
     seen: true,
     // PM の決め P27：閉じている Bridge では「＋ PC をつなぐ」を出さない（下絵 add={null}）。役を外さずに比べる

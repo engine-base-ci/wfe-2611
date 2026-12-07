@@ -194,7 +194,8 @@ export const MOCKS: readonly MockEntry[] = [
     id: "oq-plan-mcp",
     no: "13-11",
     screen: "ops-skills",
-    label: "【v1.0.5】配るもの › プラン › Claude から使う：普通：既定（全プランで全部できる・トグルは全部入り）・保存は押せない（変えたところがありません）",
+    label:
+      "【v1.0.5】配るもの › プラン › Claude から使う：普通：既定（全プランで全部できる・トグルは全部入り）・保存は押せない（変えたところがありません）",
     ticket: "K-1518",
     leaf: "K-1518",
   },
@@ -218,7 +219,8 @@ export const MOCKS: readonly MockEntry[] = [
     id: "oq-plan-mcp-toggled",
     no: "13-14",
     screen: "ops-skills",
-    label: "【v1.0.5】配るもの › プラン › Claude から使う：変えた直後（トグルを 1 つ押した・その場で「できない」に替わり帯が出る）",
+    label:
+      "【v1.0.5】配るもの › プラン › Claude から使う：変えた直後（トグルを 1 つ押した・その場で「できない」に替わり帯が出る）",
     ticket: "K-1518",
     leaf: "K-1518",
   },
@@ -234,7 +236,8 @@ export const MOCKS: readonly MockEntry[] = [
     id: "oq-plan-mcp-confirm",
     no: "13-16",
     screen: "ops-skills",
-    label: "【v1.0.5】配るもの › プラン › Claude から使う：保存の確かめ（変わること・使っている会社への影響・起きること・知らせ・理由・本人確認）",
+    label:
+      "【v1.0.5】配るもの › プラン › Claude から使う：保存の確かめ（変わること・使っている会社への影響・起きること・知らせ・理由・本人確認）",
     ticket: "K-1518",
     leaf: "K-1518",
   },
@@ -250,7 +253,8 @@ export const MOCKS: readonly MockEntry[] = [
     id: "oq-plan-mcp-saving",
     no: "13-18",
     screen: "ops-skills",
-    label: "【v1.0.5】配るもの › プラン › Claude から使う：保存中（本人確認の後・答えを待つ間は閉じず、トグルも押せない）",
+    label:
+      "【v1.0.5】配るもの › プラン › Claude から使う：保存中（本人確認の後・答えを待つ間は閉じず、トグルも押せない）",
     ticket: "K-1518",
     leaf: "K-1518",
   },

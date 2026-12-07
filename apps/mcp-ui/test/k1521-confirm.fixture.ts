@@ -36,9 +36,11 @@ export const OPEN_CREATE = {
 export const SUB_CREATE = "作るとあなたの名前で作られ、記録に「あなた（Claude から）」と残ります";
 export const ROLE_WHY = "できるようにするには、ワークスペースの管理者に役割を頼んでください";
 /** 下絵 cf-off-role の閲覧のみの理由（K-1526 の作るの下書きの reason のまま） */
-export const VIEWER_REASON = "閲覧のみの役割では作れません。作れるようにするには、ワークスペースの管理者に役割を頼んでください";
+export const VIEWER_REASON =
+  "閲覧のみの役割では作れません。作れるようにするには、ワークスペースの管理者に役割を頼んでください";
 /** 下絵 cf-off-plan の作るのプランの理由 */
-export const PLAN_WHY_CREATE = "今のプランでは、Claude からチケットを作れません。プランは管理者が Kaname で変えられます";
+export const PLAN_WHY_CREATE =
+  "今のプランでは、Claude からチケットを作れません。プランは管理者が Kaname で変えられます";
 
 export const ok = (structuredContent: Record<string, unknown>): ToolReply => ({
   isError: false,
