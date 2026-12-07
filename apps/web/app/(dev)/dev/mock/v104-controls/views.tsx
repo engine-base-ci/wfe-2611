@@ -16,7 +16,7 @@ import {
   GANTT_NO_DATE,
   GANTT_RANGE,
   GANTT_ROWS,
-  MINE_ROWS,
+  mineRows,
   OVERVIEW,
   TODAY,
 } from "../f7/states/overview";
@@ -44,9 +44,13 @@ export interface ViewMockProps {
 
 /** 担当者の id を見本の人の id にそろえる（人の色が画面をまたいで同じになるように・高本＝taka・佐藤＝sato） */
 const WHO_ID: Readonly<Record<string, string>> = { 高本: "taka", 佐藤: "sato" };
-const ROWS = MINE_ROWS.slice(0, 8).map((r) =>
-  r.assignee ? { ...r, assignee: { ...r.assignee, id: WHO_ID[r.assignee.display_name] ?? r.assignee.id } } : r,
-);
+/** 表の行は描くたびに作る（見本の日付は今日から作るので、ファイルの頭で 1 回だけ作るとサーバーと画面で日付が食い違う・React #418） */
+const rows = () =>
+  mineRows()
+    .slice(0, 8)
+    .map((r) =>
+      r.assignee ? { ...r, assignee: { ...r.assignee, id: WHO_ID[r.assignee.display_name] ?? r.assignee.id } } : r,
+    );
 
 /** 帯で絞ったガントの行：節目（会社の節目の旗）は絞っても残す。状態の札で絞ると、その状態の行と親だけ */
 function ganttRows(v: FilterValue) {
@@ -86,7 +90,7 @@ export function ViewMock({ theme, view, open = null, value = {}, stale = false, 
                 <OverviewPanels {...OVERVIEW} milestones={OVERVIEW_MILESTONES} />
               ) : view === "list" ? (
                 <ListTable
-                  rows={ROWS}
+                  rows={rows()}
                   columns={COLUMNS.visible}
                   sections={false}
                   hasMore={false}
