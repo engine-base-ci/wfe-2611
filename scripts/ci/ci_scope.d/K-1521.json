@@ -1,0 +1,20 @@
+{
+  "data_links": [
+    {
+      "paths": [
+        "apps/mcp-ui/cards/confirm/**",
+        "apps/web/tests/k/mcp-card-host.ts",
+        "apps/web/components/k/badge.tsx",
+        "apps/web/components/k/notice.tsx"
+      ],
+      "tests": [
+        "apps/mcp-ui/test/k1521-confirm-shape.test.ts",
+        "apps/mcp-ui/test/k1521-confirm-kinds.test.ts",
+        "apps/web/tests/k/k1521-claude-card-confirm.spec.ts"
+      ]
+    }
+  ],
+  "reads_ok": {
+    "apps/mcp-ui/test/k1521-confirm-shape.test.ts": "カードのファイル 5 つを readFileSync で読み、HTML として入れる書き方が 0 かを確かめる（K1521-CARD-011）・K-1521"
+  }
+}
