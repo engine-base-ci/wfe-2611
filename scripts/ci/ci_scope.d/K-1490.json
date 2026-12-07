@@ -1,0 +1,26 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/hooks/ticket-milestones.ts",
+    "apps/api/src/features/F9/settings/milestones.ts",
+    "packages/db/migrations/20261202130000_ticket_milestones.sql",
+    "packages/db/policies/20261202130000_ticket_milestones.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F9/ticket-milestones-read.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F9/ticket-milestones-read.test.ts",
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_ticket_milestones.test.ts"
+   ]
+  }
+ ]
+}
