@@ -5,11 +5,12 @@
 //   月・目盛り・担当者の絞りは窓を開いて閉じてもそのまま。一覧の口は読み直さない。口は網の手前で差し替える（tests/k/f7-list-mock.ts の mockMine）。
 //   ② は modal なので開いている間の背は aria-hidden（① は付かない）。背を数えるときはどちらでも通る includeHidden か CSS の的。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { idOf, item, mockMine, ok, SALES, SUZUKI, type ListMock } from "./f7-list-mock";
 import { closeBtn, expandBtn, expectClosed, expectPeek, moveLink, peek, queryOf, rectOf } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
+import { holdOpenElsewhere } from "../_lib/open-elsewhere";
 import { kPickMany } from "../_lib/kselect";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 
@@ -57,25 +58,6 @@ async function setup(page: Page): Promise<ListMock> {
   });
   await page.clock.setFixedTime(new Date(NOW));
   return m;
-}
-/** 別のタブ（修飾キー・中ボタン）は page.route の外なので、本人の Bridge と別のタブの文書を context で差し替える。
- *  見るのは「ブラウザが別のページで /tickets/<id> を開く」ことだけで、別のタブの中身（詳細の頁）は見ない。
- *  別のタブで本物の詳細の頁を立ち上げると、口を止める（599）なら /login?next=… へ移り（範囲の回 #180・#182）、
- *  口を差し替えても 2 つ目の別のタブが文書 200 の後に CSS・JS を 1 本も取らず load が来ない（範囲の回 5 回目の葉の CI 47498332242 の trace）。
- *  別のタブの文書（/tickets/<id> の頁の移り）だけを小さな HTML で答え、ほかの要求（今の頁の先読み等）は差し替えずに通す */
-async function guardContext(context: BrowserContext): Promise<void> {
-  await context.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await context.route(
-    (u) => u.pathname === `/tickets/${idOf(5)}`,
-    (route, req) =>
-      req.isNavigationRequest() && req.resourceType() === "document"
-        ? route.fulfill({
-            status: 200,
-            contentType: "text/html; charset=utf-8",
-            body: "<!doctype html><title>別のタブ</title>",
-          })
-        : route.fallback(),
-  );
 }
 const month = (p: Page, label: string) => p.getByRole("table", { name: label, exact: true, includeHidden: true });
 const cellItem = (p: Page, n: number): Locator =>
@@ -137,29 +119,20 @@ test("K1412-UI-002 日の小窓（11/5（木）・3 件）の項目 EG-107 を�
   expect(queryOf(page).get("open")).toBe("EG-107");
 });
 
-// 押しごとに試験を分け、どの押しも頁で初めての別のタブにする。1 つの頁から別のタブを続けて開くと、2 つ目・3 つ目の
-//   別のタブが /tickets/<id> への移りを終えない（範囲の回 #180：2 つ目の page の知らせが来ない／5 回目 47498332242：2 つ目の
-//   文書 200 の後に load が来ない／#202 47513077677：3 つ目（Shift）の文書は 200 で答えたのに URL が about:blank のまま 15 秒）。
-//   1 つ目の別のタブ（と別のタブが 1 つだけの K1411-UI-025）は一度も止まっていない
+// 押しごとに試験を分ける。本物の別のタブは立ち上がりで揺れた（範囲の回 #180：page の知らせが来ない／47498332242：文書 200 の後に load が来ない／
+//   47513077677：URL が about:blank のまま 15 秒／段の CI 47703865837：1 つ目の別のタブでも page の知らせが来ない）。
+//   製品がするのは「押しを止めずブラウザの既定の動き（href を別のタブで開く）に任せる」ことだけなので、それを頁の中で見る（_lib/open-elsewhere・K-1544）
 for (const how of ["ControlOrMeta", "middle", "Shift"] as const)
-  test(`K1412-UI-003 別のタブで開く押し（${how}）：窓は開かず、ブラウザが別のページで /tickets/<id> を開く（今の頁の URL は変わらない）`, async ({
+  test(`K1412-UI-003 別のタブで開く押し（${how}）：窓は開かず、押しを止めずにブラウザの既定の動き（a の href /tickets/<id> を別のページで開く）に任せる（今の頁の URL は変わらない・試験は本物のタブを開かせない・K-1544）`, async ({
     page,
-    context,
   }) => {
-    await guardContext(context);
     await setup(page);
     await openCal(page);
-    const before = page.url();
-    const opened = context.waitForEvent("page");
+    const press = await holdOpenElsewhere(page);
     if (how === "middle") await cellItem(page, 5).click({ button: "middle" });
     else await cellItem(page, 5).click({ modifiers: [how] });
-    const tab = await opened;
-    await expect.poll(() => tab.url(), how).toContain(`/tickets/${idOf(5)}`);
-    // 読み込みの途中で閉じない。文書は小さな HTML なのですぐ load になる
-    await tab.waitForLoadState();
-    await tab.close();
+    await press.expectLeftToBrowser(`/tickets/${idOf(5)}`, { message: how });
     await expectClosed(page);
-    expect(page.url(), how).toBe(before);
   });
 
 test("K1412-UI-004 カレンダーで ① → ② → ③：「中央で開く」で peek=center、「このチケットに移動する」で /tickets/<id> へ", async ({
