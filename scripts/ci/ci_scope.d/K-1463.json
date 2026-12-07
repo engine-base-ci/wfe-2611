@@ -1,0 +1,12 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/**"
+   ],
+   "tests": [
+    "apps/api/test/features/F5/delegate-bridge-more.test.ts"
+   ]
+  }
+ ]
+}
