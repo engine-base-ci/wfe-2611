@@ -210,7 +210,7 @@ test("K825-UI-012 読めない（503 E-PAGE-003）：調子が悪い画面と「
   await expect.poll(() => mk.count("audit")).toBe(2);
 });
 
-test("K825-UI-013 権限が無い人（403）：「この画面を見る権限がありません」・本文は出ない。依頼する側（閲覧のみ）は口を呼ばずに同じ画面", async ({
+test("K825-UI-013 権限が無い人（403）：「この画面を見る権限がありません」・本文は出ない。閲覧のみ（R4）も口を 1 回呼び（K-1524・D-191.12 で自分の範囲 self を読める）、403 なら同じ画面", async ({
   page,
 }) => {
   const mk = await mockOps(page);
@@ -220,9 +220,10 @@ test("K825-UI-013 権限が無い人（403）：「この画面を見る権限�
   await expect(page.locator(SEC)).toHaveCount(0);
   const viewer = await viewerViaApi();
   const mk2 = await mockOps(page);
+  mk2.set("audit", () => err(403, "FORBIDDEN"));
   await openAt(page, viewer.token, "/audit");
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
-  await expect.poll(() => mk2.count("audit")).toBe(0);
+  await expect.poll(() => mk2.count("audit")).toBe(1);
 });
 
 test("K825-UI-014 マネージャー（scope groups）：見出しの下は「自分のグループのチケットと、その人たちの操作の記録」・札が無い・頭と第 2 ナビが無い（パンくずは「記録」だけ）。管理者（scope all）は札と第 2 ナビがある", async ({

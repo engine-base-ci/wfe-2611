@@ -52,6 +52,8 @@ export interface LogPageProps {
   /** マネージャー：自分のグループの分（自分のグループのチケットと、その人たちの操作の記録）だけ（D-154.11）。
    *  null＝役がまだ分からない（読み込み中）：補足は棒・道具（言葉の欄と札）は出さない（K-1405） */
   manager?: boolean | null;
+  /** ほかの人（scope self・D-191.12）：自分の操作と、見られるチケットの記録だけ。札なし（manager と同じ本文だけの形・字だけ違う） */
+  self?: boolean;
   /** 札を押したとき（押した札をもう一度押すと null）。無ければ札は描くだけ */
   onTab?: (t: LogTab | null) => void;
   /** ことばを打ち終わったとき（部品 useLiveQuery が渡す）。無ければ欄は読むだけ */
@@ -78,6 +80,12 @@ const SEARCH_HINT = "鈴木さんの役割を変えたのは誰？ ことばで�
 const EMPTY_HINT = "ことばを変えるか、札をはずして探してみてください";
 const MORE_FAILED = "続きを読めませんでした。もう一度押してください";
 const noop = (): void => undefined;
+const SUB_ALL = "ワークスペースで起きた大事なこと。消せない・直せない";
+const SUB_MANAGER = "自分のグループのチケットと、その人たちの操作の記録（仮）";
+const SUB_SELF = "自分の操作と、見られるチケットの記録";
+const NOTE_ALL = "ワークスペース全体は管理者、自分のグループの分はマネージャーが見られる。契約中はずっと残る（仮）";
+const NOTE_MANAGER = "ワークスペース全体の記録は、管理者だけが見られる（仮）";
+const NOTE_SELF = "ワークスペース全体の記録は、管理者だけが見られる";
 
 /** 打ちながら絞る欄（打ち終わって待ってから渡す・変換中は渡さない・Enter はすぐ。外から query が変われば部品が欄を合わせる） */
 function LiveSearchBox({ query, onSearch }: { query: string; onSearch: (q: string) => void }) {
@@ -123,6 +131,7 @@ export function LogPage({
   tab = null,
   status = "ok",
   manager = false,
+  self = false,
   onTab,
   onSearch,
   searchLabel,
@@ -136,25 +145,20 @@ export function LogPage({
   const searching = query !== "" || tab !== null || filterNote !== undefined;
   // 待つ間は前の答えの件数の字（渡った searchLabel）だけ出す。今の字から新しい数に見える字を作らない
   const count = stale ? searchLabel : searching ? (searchLabel ?? `${entries.length} 件見つかりました`) : undefined;
+  const narrow = manager === true || self;
   const empty = <Empty title="見つかりませんでした">{emptyHint ?? EMPTY_HINT}</Empty>;
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="log-title">
       <header className="k-page-head">
         <h1 id="log-title">記録</h1>
         <p className="k-page-sub">
-          {manager === null ? (
-            <SkelBar w="half" />
-          ) : manager ? (
-            "自分のグループのチケットと、その人たちの操作の記録（仮）"
-          ) : (
-            "ワークスペースで起きた大事なこと。消せない・直せない"
-          )}
+          {manager === null ? <SkelBar w="half" /> : self ? SUB_SELF : manager ? SUB_MANAGER : SUB_ALL}
         </p>
       </header>
       {manager === null ? null : (
         <div className="k-f10w-tools">
           <SearchBox query={query} {...(onSearch ? { onSearch } : {})} />
-          {manager ? null : (
+          {narrow ? null : (
             <div className="k-f10w-chips" role="group" aria-label="札で絞る">
               {LOG_TABS.map((t) => (
                 <button
@@ -216,11 +220,7 @@ export function LogPage({
               </Button>
             </>
           ) : null}
-          <p className="k-inv-sub">
-            {manager
-              ? "ワークスペース全体の記録は、管理者だけが見られる（仮）"
-              : "ワークスペース全体は管理者、自分のグループの分はマネージャーが見られる。契約中はずっと残る（仮）"}
-          </p>
+          <p className="k-inv-sub">{self ? NOTE_SELF : manager ? NOTE_MANAGER : NOTE_ALL}</p>
         </div>
       )}
     </section>

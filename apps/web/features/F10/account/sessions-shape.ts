@@ -59,6 +59,10 @@ export const EVENT_TEXT: Readonly<Record<string, string>> = {
   bridge_connected: "PC をつないだ",
   device_removed: "PC を外した",
   login_blocked: "止められていて入れなかった",
+  // つないだ AI（K-1514 が書く種類・K-1524 が字を持つ）
+  ai_connected: "AI をつないだ",
+  ai_disconnected: "つないだ AI を取り消した",
+  ai_token_reuse: "つないだ AI の鍵が使い回されたので、つなぎを切った",
 };
 
 const pad = (n: number): string => String(n).padStart(2, "0");
