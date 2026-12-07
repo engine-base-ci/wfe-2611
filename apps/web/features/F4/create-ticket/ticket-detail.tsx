@@ -22,6 +22,7 @@ import { isUuid } from "@kaname/contracts";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { getToken } from "@/lib/api/client";
+import { fetchLatest } from "@/lib/api/fetch-latest";
 import { me } from "@/lib/auth/ext";
 import { ApproveBand, canCompleteNow, readTicket, ticketKey } from "@/features/F5/approve-complete/band";
 import { DelegateBand } from "@/features/F5/delegate/delegate-band";
@@ -125,18 +126,16 @@ function DetailBody({
   // 詳細は帯の読み直しと同じ問い合わせの器（同じ口を 2 回呼ばない・同時に 2 回読んでも口は 1 回・K-235）
   const load = useCallback(
     () =>
-      qc
-        .fetchQuery({ queryKey: ticketKey(id), queryFn: () => readTicket<Detail>(id), retry: false, staleTime: 0 })
-        .then(
-          (detail) => {
-            setD(detail);
-            onNumber?.(detail.ticket.number);
-          },
-          (e: unknown) => {
-            const r = (e as { result?: Parameters<typeof errorCodeOf>[0] }).result;
-            setCode(r ? errorCodeOf(r) : PAGE_ERROR.loadFailed);
-          },
-        ),
+      fetchLatest(qc, { queryKey: ticketKey(id), queryFn: () => readTicket<Detail>(id), retry: false }).then(
+        (detail) => {
+          setD(detail);
+          onNumber?.(detail.ticket.number);
+        },
+        (e: unknown) => {
+          const r = (e as { result?: Parameters<typeof errorCodeOf>[0] }).result;
+          setCode(r ? errorCodeOf(r) : PAGE_ERROR.loadFailed);
+        },
+      ),
     [qc, id, onNumber],
   );
   useEffect(() => {
