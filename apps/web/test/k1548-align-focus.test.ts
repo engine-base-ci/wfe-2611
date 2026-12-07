@@ -8,10 +8,14 @@
 //   箱（Base UI）が閉じるときに焦点が一度『寄せ』へ戻り、本文へ戻すのは次の描画の前（doc-bar-live.tsx の AlignTool の requestAnimationFrame）。
 //   その間に押した Home は帯の道具の間を動くだけ（moveInBubble）で本文の選び（行の全部）が残り、焦点が本文に戻った後の「/」が「支払期日」を置き換えた。
 //   見出しは空になり、次の selectLine で浮く帯が出ず 15 秒で切れた（error-context の部品の出す文書：heading level 3・中身なし）
+//   直した後の葉の CI 47801912431 の web (pull-27) では、焦点が本文に在るのを確かめた後の Home でも同じに消えた。元は ProseMirror の戻し：
+//   prosemirror-view の DOMObserver.flush は「焦点が来てから 200 ミリ秒の内・本文を押してから 300 ミリ秒の外に選びが文書の頭へ畳まれた」のを
+//   焦点のときのブラウザの戻しと見て前の選び（行の全部）を戻す。trace：焦点が戻ったのは 11375〜11390・Home は 11405・本文を最後に押したのは 10836。
+//   選んだ後に段の行の終わりを押す（本文を押した時刻が残り、戻しが起きない）と、浮く帯が消える（選びが畳まれた）のを待ってからキーを押す
 // 止める決まり:
 //   WT-001 K587-UI-004：pickAlign をじかに呼ばず alignByMouse で選び、Esc は closeAlignMenu で閉じる。
 //          「/」で見出しにした後に字が残るのを poll で見る。行の期待（textAlign・text-align・aria-checked・字・doc-verdict）は前のまま
-//   WT-002 alignByMouse：選ぶ・メニューが消える・2 つ描画を送る・焦点が本文 の順
+//   WT-002 alignByMouse：選ぶ・メニューが消える・2 つ描画を送る・焦点が本文・段の行の終わりを押す・浮く帯が消える の順
 //   WT-003 closeAlignMenu：Esc・メニューが消える・段落を押す・焦点が本文 の順
 //   WT-004 selectLine：焦点が本文に在るのを待ってから Home・Shift+End
 //   WT-005 apps/web/tests の .ts の全部：pickAlign( の呼びの後、同じ塊の中でキーを押す前（keyboard. か、キーを押す手伝いの関数の呼びの前）に
@@ -116,8 +120,10 @@ export function checkAlign(spec: string): string[] {
       /await expect\(alignMenu\(page\)[^;]*\)\.toHaveCount\(0\);/,
       /requestAnimationFrame\(\(\) => requestAnimationFrame\(/,
       /await expect\(body\(page\)[^;]*\)\.toBeFocused\(\);/,
+      /await block\.click\(\{ position: \{ x: [^;]*width[^;]*\}\);/,
+      /await expect\(bar\(page\)[^;]*\)\.toBeHidden\(\);/,
     ],
-    "alignByMouse が 選ぶ・メニューが消える・2 つ描画を送る・焦点が本文 の順でない",
+    "alignByMouse が 選ぶ・メニューが消える・2 つ描画を送る・焦点が本文・段の行の終わりを押す・浮く帯が消える の順でない",
   );
   order(
     close,
@@ -182,7 +188,7 @@ describe("K-1548 『寄せ』をマウスで選んだ後は焦点が本文に戻
     expect(body).toContain('await expect(page.getByTestId("doc-verdict")).toHaveText("ok");');
   });
 
-  it("K1548-WT-002 本物の木の手伝い alignByMouse：pickAlign で選ぶ・メニューが消える（toHaveCount(0)）・requestAnimationFrame を 2 つ送る・焦点が本文（toBeFocused）の順", () => {
+  it("K1548-WT-002 本物の木の手伝い alignByMouse：pickAlign で選ぶ・メニューが消える（toHaveCount(0)）・requestAnimationFrame を 2 つ送る・焦点が本文（toBeFocused）・段の行の終わりを押す（click の position の x が幅から）・浮く帯が消える（toBeHidden）の順", () => {
     expect(
       checkAlign(read(SPEC)).filter((m) => m.startsWith("alignByMouse") || m.includes("alignByMouse が無い")),
     ).toEqual([]);
@@ -215,7 +221,7 @@ describe("K-1548 『寄せ』をマウスで選んだ後は焦点が本文に戻
     expect(bad).toEqual([]);
   });
 
-  it("K1548-WT-006 作りもの：前の K587-UI-004 の形は pickAlign の 3 か所（行 10・17・21）を数え、checkAlign は「pickAlign をじかに呼ぶ」ほかを出す。緑の形（選んだ後に toBeFocused・キーを押さずに toBeFocused で終わる・宣言・注釈の中）は数えない。手伝いの keyboard. は keyHelpers が拾う", () => {
+  it("K1548-WT-006 作りもの：前の K587-UI-004 の形は pickAlign の 3 か所（行 10・17・21）を数え、checkAlign は「pickAlign をじかに呼ぶ」ほかを出し、本物の木から段の行の終わりの押しを抜いた形（47801912431 で揺れた形）は alignByMouse の順の赤を出す。緑の形（選んだ後に toBeFocused・キーを押さずに toBeFocused で終わる・宣言・注釈の中）は数えない。手伝いの keyboard. は keyHelpers が拾う", () => {
     const helpers = keyHelpers(
       BEFORE,
       'export async function pickBlock(page: Page) {\n  await page.keyboard.type("/");\n}\n',
@@ -233,6 +239,13 @@ describe("K-1548 『寄せ』をマウスで選んだ後は焦点が本文に戻
       ),
     ).toContain("K587-UI-004 が pickAlign をじかに呼ぶ（alignByMouse で選ぶ）");
     expect(checkAlign("")).toEqual(["K587-UI-004 の本体が読めない"]);
+    // 47801912431 で揺れた形：焦点が本文を確かめて終わり、段を押さない alignByMouse は赤
+    const spec = read(SPEC);
+    const noClick = spec.replace(/\n  await block\.click\([^\n]*\);/, "");
+    expect(noClick).not.toBe(spec);
+    expect(checkAlign(noClick)).toContain(
+      "alignByMouse が 選ぶ・メニューが消える・2 つ描画を送る・焦点が本文・段の行の終わりを押す・浮く帯が消える の順でない",
+    );
 
     const green = `test("K1451-UI-008 寄せ", async ({ page }) => {
   await pickAlign(page, "中央");

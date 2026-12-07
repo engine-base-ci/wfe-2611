@@ -76,16 +76,26 @@ async function selectLine(page: Page) {
   await page.keyboard.press("Shift+End");
   await expect(bar(page)).toBeVisible();
 }
-/** 『寄せ』のメニューの項目をマウスで選び、メニューが消えて焦点が本文に戻るまで待つ（K-1548）。
- *  部品はマウスで選ぶと焦点を本文へ戻す（K1451-UI-008）が、箱（Base UI）が閉じるときに一度『寄せ』へ焦点が戻り、本文へ戻すのは次の描画の前
- *  （doc-bar-live.tsx の AlignTool の requestAnimationFrame）。待たずに Home を押すと Home は帯の道具の間を動くだけで本文の選びが残り、
- *  その後に本文へ焦点が戻ってから打つ「/」が選んだ字を置き換える（葉の CI 47722046970 の K587-UI-004：「支払期日」が消えて空の見出しになった） */
+/** 『寄せ』のメニューの項目をマウスで選び、メニューが消えて焦点が本文に戻るまで待ち、段の行の終わりを押して字の選びを外す（K-1548）。
+ *  部品はマウスで選ぶと焦点を本文へ戻す（K1451-UI-008）が、本文へ戻すのは次の描画の前（doc-bar-live.tsx の AlignTool の requestAnimationFrame）。
+ *  焦点が本文に戻った後も、ProseMirror（prosemirror-view の DOMObserver.flush）は「焦点が来てから 200 ミリ秒の内・本文を押してから 300 ミリ秒の外に
+ *  選びが文書の頭へ畳まれた」のを「焦点のときにブラウザが選びを頭へ戻した」と見て、前の選び（行の全部）を戻す。
+ *  そのため選んだ直後の Home（文書の頭＝1 行目の頭）は打ち消され、次の「/」が選んだ字を置き換える
+ *  （葉の CI 47722046970・47801912431 の K587-UI-004：「支払期日」が消えて空の見出しになった。後の回は焦点が本文に在るのを確かめた後の Home でも起きた）。
+ *  段の行の終わりを押すと本文を押した時刻が残り、この戻しは起きない。押す所は段の右の端（closeAlignMenu の押す所の真ん中と離す：
+ *  500 ミリ秒の内に近い所を続けて押すと ProseMirror が 2 回・3 回の押しと見て段を丸ごと選ぶ）。浮く帯が消える＝部品の選びが畳まれた、まで待つ */
 async function alignByMouse(page: Page, name: Parameters<typeof pickAlign>[1]) {
   await pickAlign(page, name);
   await expect(alignMenu(page), `${name} を選んだ後に『寄せ』のメニューが閉じる`).toHaveCount(0);
   // 選んだときに頼んだ描画の前の手（本文へ焦点を戻す requestAnimationFrame）が済むまで 2 つ描画を送る。済む前の焦点を読んで先へ進まない
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
   await expect(body(page), `${name} をマウスで選んだ後の焦点は本文`).toBeFocused();
+  const block = body(page).locator("p, h2, h3, h4").first();
+  const box = await block.boundingBox();
+  expect(box, `${name} を選んだ後に押す段が見えない`).not.toBeNull();
+  await block.click({ position: { x: Math.max(1, (box?.width ?? 2) - 4), y: (box?.height ?? 2) / 2 } });
+  await expect(bar(page), `${name} を選んだ後に段の行の終わりを押すと字の選びが外れる`).toBeHidden();
+  await expect(body(page), `${name} を選んで段を押した後の焦点は本文`).toBeFocused();
 }
 /** 『寄せ』のメニューを Esc で閉じ、閉じ終わってから本文の最初の段落を押して焦点を本文に戻す（K-1548）。
  *  Esc の後の焦点は帯の『寄せ』（K587-UI-007）なので、そのまま Home を押すと帯の道具の間を動くだけになる（K587-UI-008 と同じ戻し方） */
