@@ -1,0 +1,9 @@
+{
+ "data_links": [
+  {"paths": ["apps/api/src/mcp/tools/client_requests.ts", "apps/api/src/mcp/route.ts", "apps/api/src/mcp/gate.ts", "apps/api/src/mcp/server.ts", "apps/api/src/mcp/types.ts", "apps/api/src/features/F11/requests/**", "apps/api/src/hooks/client-requests-*.ts", "apps/api/test/features/F11/requests-world.ts", "07_qa/test-specs/errors.json"],
+   "tests": ["apps/api/test/mcp/tools/client_requests.test.ts"]}
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/tools/client_requests.test.ts": "道具のファイル apps/api/src/mcp/tools/client_requests.ts と K-1516 の土台 apps/api/src/mcp/route.ts・gate.ts を試験の本体で動的 import で読み、届いた依頼の口の hooks（apps/api/src/hooks/client-requests-*.ts）を requests-world.ts の useHooks で動的 import で読む。07_qa/test-specs/errors.json を readFileSync で読む・K-1533"
+ }
+}
