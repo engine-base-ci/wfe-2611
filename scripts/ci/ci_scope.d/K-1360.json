@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1360-count-wait.test.ts": "apps/web/tests の .ts を（K-1357 の道具 _lib/count-wait.ts で）読み、操作の直後に記録の数・中身を 1 回だけ読む形を字で数える。直した k708・k912 の字も読む。段の全部の CI で毎回全部を流す・K-1360"
+ }
+}
