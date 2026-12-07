@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1401-skeleton-shape.test.ts": "共通の Loading に delayMs を渡す所と BrandLoading を使う所を apps/web の app・features・components の .ts(x) から数え、棒の CSS（components/k/skeleton.css）の値と design-gate.json の部品のセレクタを読む・K-1401"
+ }
+}
