@@ -9,6 +9,7 @@
 import { expect, test, type Dialog, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { expectArrived } from "../_lib/arrive";
+import { holdOpenElsewhere } from "../_lib/open-elsewhere";
 import {
   draftRow,
   fillRequired,
@@ -399,9 +400,8 @@ test("K1471-UI-015 キーボード：小窓が開くと［戻って書き続け�
   await expectArrived(page, /\/tickets\?new=1$/);
 });
 
-test("K1471-UI-016 今と同じ道（左のメニューの［チケットを作る］・道 /tickets?new=1）と、本文へ飛ぶリンク（#k-main）と、新しいタブで開く（⌘／Ctrl＋クリック）は聞かず、書いた中身はそのまま", async ({
+test("K1471-UI-016 今と同じ道（左のメニューの［チケットを作る］・道 /tickets?new=1）と、本文へ飛ぶリンク（#k-main）と、新しいタブで開く押し（⌘／Ctrl＋クリック）は聞かず、書いた中身はそのまま（⌘／Ctrl＋クリックは止めずにブラウザの既定の動きに任せる・a の href は /approvals・試験は本物のタブを開かせない・K-1544）", async ({
   page,
-  context,
 }) => {
   await openWriting(page);
   await createBtn(page).click();
@@ -409,13 +409,13 @@ test("K1471-UI-016 今と同じ道（左のメニューの［チケットを作�
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
   await page.evaluate(() => (document.querySelector("a.k-skip") as HTMLAnchorElement | null)?.click());
   await expect(leaveDlg(page)).toHaveCount(0);
-  const popup = context.waitForEvent("page");
-  await toApprovals(page).click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
-  const other = await popup;
+  // 本物の別のタブは立ち上がりで揺れる（K-1544）。押しを止めずにブラウザへ任せたことを頁の中で見る（_lib/open-elsewhere）
+  const press = await holdOpenElsewhere(page);
+  await toApprovals(page).click({ modifiers: ["ControlOrMeta"] });
+  await press.expectLeftToBrowser("/approvals");
   await expect(leaveDlg(page)).toHaveCount(0);
   await expectArrived(page, /\/tickets\?new=1/);
   await expect(titleBox(page)).toHaveValue("書きかけの題名");
-  await other.close();
 });
 
 test("K1471-UI-017 下書きから開いた面：開いたときから欄を変えていなければ聞かずに移る。変えたら聞く", async ({
