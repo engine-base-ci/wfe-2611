@@ -1,0 +1,22 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/components/k/k.css",
+    "apps/web/components/k/search-field.css",
+    "apps/web/components/k/shell.css",
+    "apps/web/features/F4/doc/editor/editor.css",
+    "apps/web/features/F10/members/groups.css",
+    "apps/web/features/F6/thread/thread.css",
+    "apps/web/components/ai/chat.css",
+    "apps/web/features/F1/login/login.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1440-write-focus.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/test/k1440-write-focus.test.ts": "apps/web の全部の .css と .tsx を git ls-files で読み、書く欄の焦点の規則が縁・輪・影に色を付けないかを見る（K-1440）"
+ }
+}
