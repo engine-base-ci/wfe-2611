@@ -16,6 +16,7 @@ import { PAGE_ERROR, errorCodeOf, errorText } from "@/components/k/error-of";
 import { useNotify } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
+import { fetchLatest } from "@/lib/api/fetch-latest";
 import { readTicket, ticketKey } from "@/features/F5/approve-complete/band";
 import { FORBIDDEN_TEXT } from "@/features/F4/items/use-field-save";
 import { diffLines, itemDiffLines, type DiffField, type DiffLine, type ItemDiffRow } from "./diff-lines";
@@ -200,28 +201,26 @@ export function useVersions(id: string, initial: Sel): Versions {
 
   const readHead = useCallback(
     () =>
-      qc
-        .fetchQuery({ queryKey: ticketKey(id), queryFn: () => readTicket<unknown>(id), retry: false, staleTime: 0 })
-        .then(
-          (raw) => {
-            const d = obj(raw);
-            const t = obj(d["ticket"]);
-            const done = d["completed"] ?? t["completed"];
-            setTicket({
-              state: "ok",
-              ticket: {
-                number: String(t["number"] ?? ""),
-                title: String(t["title"] ?? ""),
-                completed: done !== null && done !== undefined && done !== false,
-              },
-            });
-          },
-          (e: unknown) => {
-            const r = (e as { result?: CallErr }).result;
-            if (r?.kind === "unauthenticated") return goLogin(id);
-            setTicket({ state: "error", code: r ? errorCodeOf(r) : PAGE_ERROR.loadFailed });
-          },
-        ),
+      fetchLatest(qc, { queryKey: ticketKey(id), queryFn: () => readTicket<unknown>(id), retry: false }).then(
+        (raw) => {
+          const d = obj(raw);
+          const t = obj(d["ticket"]);
+          const done = d["completed"] ?? t["completed"];
+          setTicket({
+            state: "ok",
+            ticket: {
+              number: String(t["number"] ?? ""),
+              title: String(t["title"] ?? ""),
+              completed: done !== null && done !== undefined && done !== false,
+            },
+          });
+        },
+        (e: unknown) => {
+          const r = (e as { result?: CallErr }).result;
+          if (r?.kind === "unauthenticated") return goLogin(id);
+          setTicket({ state: "error", code: r ? errorCodeOf(r) : PAGE_ERROR.loadFailed });
+        },
+      ),
     [qc, id],
   );
 
@@ -238,11 +237,10 @@ export function useVersions(id: string, initial: Sel): Versions {
   // 項目の変更から開いたときだけ、版の一覧を 1 回読んで書けるかを覚える（本文から開いたときは本文の読みが同じ口）
   useEffect(() => {
     if (!valid || !getToken() || openedOn.current !== "items") return;
-    qc.fetchQuery({
+    fetchLatest(qc, {
       queryKey: ["k579", "can-restore", id],
       queryFn: () => readBody(id, { of: "body", from: null, to: null }),
       retry: false,
-      staleTime: 0,
       gcTime: 0,
     }).then(
       (v) => setCanEdit((prev) => prev ?? v.canRestore),
@@ -260,11 +258,10 @@ export function useVersions(id: string, initial: Sel): Versions {
     seenNonce.current = nonce;
     setLoaded((prev) => (again && prev.state === "ok" && prev.view.of === sel.of ? prev : { state: "loading" }));
     const read = sel.of === "items" ? readItems : readBody;
-    qc.fetchQuery({
+    fetchLatest(qc, {
       queryKey: ["k449", "versions", id, sel.of, sel.from, sel.to],
       queryFn: () => read(id, sel),
       retry: false,
-      staleTime: 0,
       gcTime: 0,
     }).then(
       (view) => {
