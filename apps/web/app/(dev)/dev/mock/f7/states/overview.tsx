@@ -106,7 +106,10 @@ const thisWeek = (k: number): string => {
 };
 /** 来週以降の日 */
 const later = (k: number): string => ymd(toSunday() + k);
-const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+/** 今日（日本時間）の正午。更新の時刻は時計の今ではなくここから引く（時計の分から作ると、サーバーが描いた時と画面が描き直した時で
+ *  「2 時間前」の日付が日本の 0 時をまたいで変わり、描き直しの食い違い React #418 になる・範囲の回 47871531807 の K460-UI-005） */
+const jstNoon = (): number => Math.floor((Date.now() + JST_MS) / DAY_MS) * DAY_MS - JST_MS + 12 * 3_600_000;
+const ago = (minutes: number): string => new Date(jstNoon() - minutes * 60_000).toISOString();
 
 const STAGE_KEY: Record<string, string> = {
   承認待ち: "awaiting_approval",
@@ -141,7 +144,9 @@ function ticket(o: {
     updated_at: ago(o.minutes),
   };
 }
-const SECTION_OVERDUE_TODAY = [
+// 表の行は描くたびに作る（ファイルの頭で 1 回だけ作ると、サーバーは読み込んだ時の日付のまま・画面は開いた時の日付になり、
+//   日本の 0 時をまたぐと期限・更新の字が食い違う）
+const sectionOverdueToday = (): ListItem[] => [
   ticket({
     number: "EG-128",
     title: "セイコー様へ 11月分の請求書を送る",
@@ -193,7 +198,7 @@ const SECTION_OVERDUE_TODAY = [
     minutes: 120,
   }),
 ];
-const SECTION_WEEK = [
+const sectionWeek = (): ListItem[] => [
   ticket({
     number: "EG-119",
     title: "問い合わせ（山田様）に一次返信する",
@@ -241,7 +246,7 @@ const SECTION_WEEK = [
     minutes: 4320,
   }),
 ];
-const SECTION_LATER = [
+const sectionLater = (): ListItem[] => [
   ticket({
     number: "EG-131",
     title: "11月分 月次レポートを送る",
@@ -281,7 +286,7 @@ const SECTION_LATER = [
     minutes: 5,
   }),
 ];
-export const MINE_ROWS: ListItem[] = [...SECTION_OVERDUE_TODAY, ...SECTION_WEEK, ...SECTION_LATER];
+export const mineRows = (): ListItem[] => [...sectionOverdueToday(), ...sectionWeek(), ...sectionLater()];
 
 export const COLUMNS: Columns = { visible: [...COLUMN_KEYS], toggle: () => undefined, reset: () => undefined };
 const APPROVALS: Approvals = {
@@ -321,7 +326,7 @@ function MineDesktop({ theme }: { theme: Theme }) {
                 </span>
               </div>
               <ListTable
-                rows={MINE_ROWS}
+                rows={mineRows()}
                 columns={[...COLUMN_KEYS]}
                 sections
                 hasMore={false}
@@ -347,10 +352,10 @@ const phoneRows = (rows: readonly ListItem[]) =>
     due: mmdd(r.due_on),
     late: r.overdue,
   }));
-const PHONE_SECTIONS: MobileSection[] = [
-  { label: "期限切れ・今日", rows: phoneRows(SECTION_OVERDUE_TODAY) },
-  { label: "今週", rows: phoneRows(SECTION_WEEK) },
-  { label: "来週以降", rows: phoneRows(SECTION_LATER) },
+const phoneSections = (): MobileSection[] => [
+  { label: "期限切れ・今日", rows: phoneRows(sectionOverdueToday()) },
+  { label: "今週", rows: phoneRows(sectionWeek()) },
+  { label: "来週以降", rows: phoneRows(sectionLater()) },
 ];
 
 function MinePhone({ theme }: { theme: Theme }) {
@@ -359,7 +364,7 @@ function MinePhone({ theme }: { theme: Theme }) {
       <div className="k-root k-list-page">
         {/* 件数は出さない（口が総数を返さない・D-144.3。2026-11-28 PM の決めで f7-mine と同じく下絵から外した） */}
         <ScopeHead title="チケット" sub="すべてのグループ" tabs={<ViewTabs current="mine" hrefs={HREFS} />} />
-        <MobileMineBody chips={PHONE_CHIPS} current="all" sections={PHONE_SECTIONS} />
+        <MobileMineBody chips={PHONE_CHIPS} current="all" sections={phoneSections()} />
       </div>
     </Frame>
   );
