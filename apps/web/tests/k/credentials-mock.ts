@@ -360,7 +360,7 @@ export const DIALOG_PAIRS: FidelityPair[] = [
   pair("dlg-sub", `${DLG} .k-dialog-sub`, ["x", "y", "font-size", "color", "texts"]),
   pair("dlg-label", `${DLG} label`, ["x", "y", ...TXT]),
   pair("dlg-input", `${DLG} input:not(.k-login-code-box)`, [...BOX, "font-size"]),
-  pair("dlg-select", `${DLG} .k-select-trigger`, [...BOX, "font-size", "texts"]),
+  pair("dlg-select", `${DLG} .k-kselect-trigger`, [...BOX, "font-size", "texts"]),
   pair("dlg-hint", `${DLG} .k-hint`, ["x", "y", "font-size", "color", "texts"]),
   pair("dlg-error", `${DLG} .k-err`, ["x", "y", "font-size", "color", "texts"]),
   pair("dlg-note-box", `${DLG} .k-auth-note-box`, [...BOX, "font-size", "texts"]),

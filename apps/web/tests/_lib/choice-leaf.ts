@@ -36,6 +36,8 @@ export const LEAVES = [
   "K-1314",
   "K-1315",
   "K-1374",
+  // v1.0.4（K-1437・R5・D-128.194）：v1.0.4 の下絵の置き場 7 つ（v104-*）と、知らせる人の候補（人の丸を含む字）・Notion の本文の確認項目の四角を測る
+  "K-1437",
 ] as const;
 export type Leaf = (typeof LEAVES)[number];
 
@@ -61,6 +63,15 @@ export const MOCK_OWNERS: Record<string, Leaf> = {
   "f12-ops-setup": "K-1314",
   "f12-ops2": "K-1314",
   "f12-user": "K-1314",
+  // v1.0.4 の下絵の置き場は全部 K-1437 が測る（CS-D の決め 2026-12-02：置き場を運ぶ葉 K-1434・K-1410・K-1408・K-1404・K-1409 ほかに分けず 1 つの葉で）。
+  //   後からできた置き場 v104-notion（K-1450）・v104-notion-bands（K-1480）も同じく K-1437（PM の決め 2026-12-03・精査 review2 の F1）
+  "v104-controls": "K-1437",
+  "v104-detail": "K-1437",
+  "v104-fold": "K-1437",
+  "v104-loading": "K-1437",
+  "v104-notion": "K-1437",
+  "v104-notion-bands": "K-1437",
+  "v104-pages": "K-1437",
 };
 
 /**
@@ -153,10 +164,18 @@ export const CHOICE_FILES: Record<string, ChoiceFile> = {
     pages: [{ kind: "fid", id: "consent-terms" }],
   },
   [`${W}features/F3/connect-pc/pc-row-parts.tsx`]: { mark: "f3-pc-row", leaf: "K-1309", pages: [mock("f3-pc")] },
+  // 受け持ちを K-1309 から K-1437 に移した（v1.0.4・候補の行に人の丸が入り、字の 1 行目のそろいを置き場 v104-controls の create-notify で測る）。
+  //   置き場 f4 の同じ部品の四角はこの mark で K-1437 の物になり、K-1309 は f4 の mark の無い印だけを測る（同じ部品を v104-controls で測る）
   [`${W}features/F4/create-ticket/notify-picker.tsx`]: {
     mark: "f4-notify-picker",
-    leaf: "K-1309",
-    pages: [mock("f4")],
+    leaf: "K-1437",
+    pages: [mock("v104-controls")],
+  },
+  // v1.0.4 の Notion の作法の本文の見本（K-1450 が運ぶ・確認項目の四角）。受け持ちは置き場と同じ K-1437（PM の決め 2026-12-03・精査 review2 の F1）
+  [`${W}features/F4/doc/notion/notion-parts.tsx`]: {
+    mark: "notion-check",
+    leaf: "K-1437",
+    pages: [mock("v104-notion")],
   },
   [`${W}features/F4/ticket-list/list-columns.tsx`]: {
     mark: "f4-list-columns",

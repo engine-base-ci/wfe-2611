@@ -412,9 +412,13 @@ describe("K-927 消す（deleteGuestGroup）", () => {
         req,
       ]),
     ).toBe(1);
-    expect(await n("select count(*) as n from ticket_messages where ticket_id = $1 and deleted_at is null", [t])).toBe(
-      1,
-    );
+    // K-1466：見せるのをやめた更新の行（kind change・ゲストへの共有）は引き金が足す。チャットの行は残る
+    expect(
+      await n(
+        "select count(*) as n from ticket_messages where ticket_id = $1 and deleted_at is null and kind <> 'change'",
+        [t],
+      ),
+    ).toBe(1);
   });
 
   it("K927-API-010 守り：そのグループへの見せる相手の行は全部 deleted_at。別のグループへの行は残る。外した 1 つごとに証跡 ticket.guest_share_removed", async () => {

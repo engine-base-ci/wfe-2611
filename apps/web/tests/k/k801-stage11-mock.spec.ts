@@ -331,21 +331,21 @@ test("K801-UI-004 メンバー（mb-list）：人の 7 行に「最後に使っ�
   await expect(rows.filter({ hasText: "田中 美咲" })).toHaveCount(2);
 });
 
-test("K801-UI-005 メンバー（mb-role-menu）：役割の ▾ は 管理者・マネージャー・メンバー・閲覧のみ の 4 つを出し（ゲストは出さない・段 12 が足す）、自分の行の役割は押せない形", async ({
+test("K801-UI-005 メンバー（mb-role-menu）：役割の選ぶ欄は 管理者・マネージャー・メンバー・閲覧のみ の 4 つを出し（ゲストは出さない・段 12 が足す）、自分の行の役割は札と鍵の印（v1.0.4 K-1428）", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "mb-role-menu", 1440);
-  const menu = page.getByRole("menu").first();
+  // v1.0.4 K-1428（R12）：役割は共通の選ぶ欄（KSelect・役割の色の札）。自分の行は札と鍵の印と「自分では変えられません」
+  const menu = page.getByRole("listbox").first();
   await expect(menu).toBeVisible();
   for (const name of ["管理者", "マネージャー", "メンバー", "閲覧のみ"]) {
-    await expect(menu.getByRole("menuitem", { name, exact: true }), name).toBeVisible();
+    await expect(menu.getByRole("option", { name, exact: true }), name).toBeVisible();
   }
-  await expect(menu.getByRole("menuitem", { name: /ゲスト/ })).toHaveCount(0);
-  // 役割の ▾ の読み上げの名前は「〈名前〉の役割を変える（いま 〈役割〉）」（K-818）
-  await expect(
-    page.getByRole("button", { name: "高本 聖斗の役割を変える（いま 管理者）", exact: true }),
-  ).toHaveAttribute("aria-disabled", "true");
+  await expect(menu.getByRole("option", { name: /ゲスト/ })).toHaveCount(0);
+  const self = page.locator(".k-f10m-row").filter({ hasText: "高本 聖斗" }).first();
+  await expect(self.getByRole("combobox")).toHaveCount(0);
+  await expect(self.locator(".k-f10m-role-why")).toContainText("自分では変えられません");
 });
 
 test("K801-UI-006 メンバーの 1 人（md-view）：区画は グループと役割・担当しているもの・分身・ログイン・最近の記録 の 5 つで、「できること」の欄も「取引先」の行も無い。2 段階認証を戻す（md-2fa-reset）は押せない形で、確かめの小窓は開かない", async ({

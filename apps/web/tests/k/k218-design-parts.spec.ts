@@ -6,7 +6,7 @@
 //     field-md（Field「題名」・入力欄 input-md）・field-lg（Field size lg「メール」・入力欄 input-lg）
 //     dlg-open（押すと Dialog「完了にする」：.k-dialog-head に題と右上の「閉じる」・.k-dialog-actions に primary「完了にする」と outlined「やめる」）
 //     dlg-plain-open（押すと actions の無い Dialog「共有の相手」）・confirm-open（押すと Confirm「チケットを消しますか」）
-//     empty-wrap（幅 900px の箱に Empty「まだチケットがありません」）・loading-wrap（loading-start を押すと Loading を出す・既定の 3 秒）
+//     empty-wrap（幅 900px の箱に Empty「まだチケットがありません」）・loading-wrap（loading-start を押すと Loading を出す・K-1401 から待たずに棒）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectDisabled } from "../_lib/hydrated";
@@ -200,19 +200,17 @@ test("K218-DS-017 空：幅 900 の箱で縮まず（max-width なし）・見�
   });
 });
 
-test("K218-DS-018 読み込み：2.9 秒までは文言が出ず、3 秒を過ぎると「読み込んでいます…」", async ({ page }) => {
-  const t0 = new Date("2026-11-16T09:00:00+09:00");
-  await page.clock.install({ time: t0 });
+test("K218-DS-018 読み込み（K-1401 で D-144.8 の 3 秒を改めた）：押すと時計を進めずに棒（.k-page-loading-body・aria-busy）と読み上げの字「読み込んでいます…」が出る・積み石は出ない", async ({
+  page,
+}) => {
   await open(page, 1440);
-  // 時計を止めてから読み込みを出す（ページの用意にかかった時間で先に出て揺れないように）
-  await page.clock.pauseAt(new Date(t0.getTime() + 60_000));
   const wrap = page.getByTestId("loading-wrap");
   await wrap.getByTestId("loading-start").click();
-  await expect(wrap.locator('.k-state[data-state="loading"]')).toHaveCount(1);
-  await page.clock.runFor(2900);
-  await expect(wrap).not.toContainText("読み込んでいます");
-  await page.clock.runFor(200);
-  await expect(wrap).toContainText("読み込んでいます…");
+  const body = wrap.locator('.k-page-loading-body[data-state="loading"][aria-busy="true"]');
+  await expect(body).toHaveCount(1);
+  await expect(body.locator(".k-skel-bar").first()).toBeVisible();
+  await expect(body.getByRole("status")).toHaveText("読み込んでいます…");
+  await expect(wrap.locator(".k-brand-loading")).toHaveCount(0);
 });
 
 test("K218-DS-019 暗いテーマ：入力欄の地は暗いテーマの --k-card・outlined の線は暗いテーマの --k-line", async ({

@@ -6,6 +6,11 @@
    "message": "Deprecated due to a bug in custom logger data redaction. See https://github.com/aws/aws-sdk-js-v3/issues/8393.",
    "why": "直接使う部品"
   },
+  "@tiptap/y-tiptap@3.0.12": {
+   "ticket": "K-1452",
+   "message": "Persistent position migrations can cause excessive collaborative document growth",
+   "why": "行の左の印（@tiptap/extension-drag-handle・K-1453）が静的に import する peer。版はチケットで 3.32.2 と同じ日の版に固定（D-128.124）。共同編集（Yjs の文書）は使わないので、共同の文書が膨らむ件は当たらない"
+  },
   "boolean@3.2.0": {
    "ticket": "K-44",
    "message": "Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.",

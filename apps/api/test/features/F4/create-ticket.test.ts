@@ -372,8 +372,9 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     await createOk(writer, body({ start_on: jst(-30), due_on: jst(2) }));
   });
 
-  it("K60-API-024 入力：優先度「高」で理由が空：422（D-125.33）", async () => {
-    expect(fields(await json(await create(writer, body({ priority: "high" }))))).toContain("priority_reason");
+  it("K60-API-024 入力：優先度「高」で理由が空：409 E-CONF-041（欄なし・D-125.33。v1.0.4 K-1424 から理由が要るかは会社の優先度のマスタで決まる・D-150.34・answer=7089daddfb52）", async () => {
+    const r = await create(writer, body({ priority: "high" }));
+    expectConflict(r.status, await json(r), "E-CONF-041");
     const t = await createOk(writer, body({ priority: "high", priority_reason: "先方の締めが早い" }));
     expect(t["priority"]).toBe("high");
     expect((await createOk(writer))["priority"]).toBe("mid"); // 既定は中
@@ -389,13 +390,15 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     }
   });
 
-  it("K60-API-026 入力：段に確認中・承認待ち・実行中を入れてくる：422（仕組みの段は選ばせない）", async () => {
+  it("K60-API-026 入力：段に確認中・承認待ち・実行中を入れてくる：409 E-CONF-040（仕組みの段は選ばせない・v1.0.4 K-1488 で作る口が状態を受けるようになり、形の 422 から作るときに選べない段の 409 に替えた）", async () => {
     const st = (
       await f.admin.query<{ id: string }>("select id from ticket_stages where tenant_id = $1 and key = 'checking'", [
         T.tenantId,
       ])
     ).rows[0]!.id;
-    expect((await create(writer, body({ stage_id: st }))).status).toBe(422);
+    const r = await create(writer, body({ stage_id: st }));
+    expect(r.status).toBe(409);
+    expect((await json(r))["code"]).toBe("E-CONF-040");
   });
 
   it("K60-API-027 入力：見込み時間が負・数でない：422", async () => {

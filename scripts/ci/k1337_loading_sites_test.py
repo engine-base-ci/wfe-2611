@@ -28,10 +28,19 @@ def strip_comments(s: str) -> str:
 
 class LoadingSitesTest(unittest.TestCase):
     def test_K1337_SITE_001_loading_uses_stones_button_keeps_spinner(self) -> None:
-        """Loading は KanameLoading を描き k-spin を持たない。button.tsx は k-spin のまま brand-loading を読まない"""
+        """積み石の読み込み BrandLoading は KanameLoading を描き k-spin を持たない（K-1401 で Loading から名を替えた）。
+        共通の Loading は棒（LoadingBody）を描き KanameLoading を描かない（K-1401）。button.tsx は k-spin のまま brand-loading を読まない"""
         st = strip_comments(STATES.read_text(encoding="utf-8"))
-        loading = st.split("export function Loading", 1)[1].split("\nexport ", 1)[0]
-        self.assertIn("<KanameLoading", loading)
+
+        def body(name: str) -> str:
+            parts = re.split(rf"export function {name}\s*\(", st, maxsplit=1)
+            self.assertEqual(len(parts), 2, f"states.tsx に export function {name} が無い")
+            return parts[1].split("\nexport ", 1)[0]
+
+        self.assertIn("<KanameLoading", body("BrandLoading"))
+        common = body("Loading")
+        self.assertIn("<LoadingBody", common)
+        self.assertNotIn("KanameLoading", common)
         self.assertNotIn("k-spin", st)
         btn = BUTTON.read_text(encoding="utf-8")
         self.assertIn("k-spin", btn)
