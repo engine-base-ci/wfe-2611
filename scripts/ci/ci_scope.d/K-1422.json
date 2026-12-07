@@ -1,0 +1,25 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/hooks/ticket-priorities.ts",
+    "apps/api/src/features/F9/settings/priorities.ts",
+    "packages/db/migrations/20261202100000_ticket_priorities.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F9/ticket-priorities-read.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F9/ticket-priorities-read.test.ts",
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_ticket_priorities.test.ts"
+   ]
+  }
+ ]
+}
