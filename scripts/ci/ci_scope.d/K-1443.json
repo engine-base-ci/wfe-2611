@@ -1,0 +1,16 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/features/F4/items/items-table.tsx",
+    "apps/web/features/F4/create-ticket/create-slots.tsx",
+    "apps/web/features/F4/create-ticket/create-slot-types.ts"
+   ],
+   "tests": ["apps/web/tests/k/k1443-create-dates.spec.ts"]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1443-create-dates.spec.ts": "作る面のコード features/F4/create-ticket/create-ticket.tsx・features/F4/items/items-table.tsx を読み、前の日付の欄が残っていないこと・作る面だけの期限の欄（features/F4/due/due-field.tsx・create-slot.tsx）が消えていることを確かめる（K-1443）"
+ }
+}
