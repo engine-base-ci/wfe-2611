@@ -4,7 +4,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1341.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
 import { mockNotices, mockSearch, mockShell, pathCalls, SALES } from "./f7-shell-mock";
-import { item, mockList, ok, open } from "./list-mock";
+import { gate, item, mockList, ok, open } from "./list-mock";
 import { expectArrived } from "../_lib/arrive";
 
 const MENU = 'nav[aria-label="メニュー"]';
@@ -167,34 +167,33 @@ test("K1341-UI-009 ゲスト（外枠の口と役の口の答えの role_id が 
 }) => {
   await mockList(page);
   await mockShell(page, { roleId: "requester" });
-  let answer: () => void = () => {};
-  await page.route(
-    /\/api\/auth-ext\/me$/,
-    (r) =>
-      new Promise<void>((res) => {
-        answer = () =>
-          res(
-            r.fulfill({
-              status: 200,
-              contentType: "application/json",
-              body: JSON.stringify({
-                data: {
-                  member_id: "g1",
-                  tenant_id: "t1",
-                  role_id: "requester",
-                  display_name: "ゲスト",
-                  scope_id: null,
-                },
-              }),
-            }),
-          );
+  // 役の口の答えは試験が放すまで止める。放す約束（gate）は口を止める前に作り、届いた問い合わせの数を数える。
+  //   届いて止まったのを確かめてから放す（役の答えは、問い合わせが止まっている間に印を付けた後に返る）。放した後に届いた問い合わせも同じ約束を見てすぐ答える
+  const held = gate();
+  let asked = 0;
+  await page.route(/\/api\/auth-ext\/me$/, async (r) => {
+    asked += 1;
+    await held.wait;
+    await r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: {
+          member_id: "g1",
+          tenant_id: "t1",
+          role_id: "requester",
+          display_name: "ゲスト",
+          scope_id: null,
+        },
       }),
-  );
+    });
+  });
   const me = page.waitForResponse(/\/api\/auth-ext\/me$/);
   await open(page, "/tickets");
   await expect(page.locator(MENU)).toBeVisible();
   await mark(page);
-  answer();
+  await expect.poll(() => asked, "役の口の問い合わせが届いて止まっている").toBeGreaterThan(0);
+  held.open();
   await me;
   await expect(page.locator(MENU)).toHaveCount(1);
   await expect(page.locator(BAR)).toHaveCount(1);
