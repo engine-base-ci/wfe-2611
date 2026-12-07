@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/api/test/k1358-clock-once.test.ts": "apps/api/test・apps/web/tests・apps/web/test・apps/bridge/test・packages の試験の .ts を readdirSync・readFileSync で読み、時刻の道具を 1 つの文で 2 回呼ぶ形を字で数える。段の全部の CI で毎回全部を流す・K-1358"
+ }
+}
