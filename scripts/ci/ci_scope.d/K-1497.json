@@ -1,0 +1,26 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/features/F7/overview/overview.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/overview-milestones.test.ts",
+    "apps/api/test/features/F7/scope-overview.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/overview/overview-data.ts",
+    "apps/web/features/F7/overview/overview-view.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1497-overview-milestones.spec.ts",
+    "apps/web/tests/k/k480-overview.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/features/F7/overview-milestones.test.ts": "口の hooks のファイル（apps/api/src/hooks/scope-overview.ts）を最初の要求の前に動的 import で読む（data_links で結ぶ・K-1497）"
+ }
+}
