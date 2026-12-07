@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 344,
-  "api_built": 302,
+  "api": 348,
+  "api_built": 306,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 163,
   "ui": 26,
   "packages": 13,
-  "errors": 529,
+  "errors": 534,
   "stack": 83,
   "env": 48
  },
@@ -35,6 +35,40 @@
    ]
   },
   {
+   "op": "reportClaudeRunProgress",
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/progress",
+   "what": "作成・実行（action_runs）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1532"
+   ]
+  },
+  {
+   "op": "finishClaudeRun",
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/result",
+   "what": "作成・実行（action_runs）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1532"
+   ]
+  },
+  {
    "op": "stopActionRun",
    "method": "POST",
    "path": "/api/v1/action_runs/:id/stop",
@@ -49,7 +83,8 @@
    "status": "作った",
    "owner_tickets": [
     "K-61",
-    "K-731"
+    "K-731",
+    "K-1532"
    ]
   },
   {
@@ -718,7 +753,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -803,7 +839,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -984,7 +1021,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-62"
+    "K-62",
+    "K-1510"
    ]
   },
   {
@@ -1018,7 +1056,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1512"
    ]
   },
   {
@@ -1035,7 +1074,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -1052,7 +1092,8 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57"
+    "K-57",
+    "K-1510"
    ]
   },
   {
@@ -2683,9 +2724,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1470",
-    "K-1472"
+    "K-60"
    ]
   },
   {
@@ -2702,9 +2741,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1470",
-    "K-1472"
+    "K-60"
    ]
   },
   {
@@ -4269,8 +4306,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-465",
-    "K-1458"
+    "K-465"
    ]
   },
   {
@@ -4287,8 +4323,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-435",
-    "K-1459"
+    "K-435"
    ]
   },
   {
@@ -4617,8 +4652,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1458"
+    "K-60"
    ]
   },
   {
@@ -4806,7 +4840,6 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-1458",
     "K-1490"
    ]
   },
@@ -5081,9 +5114,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1460",
-    "K-1470"
+    "K-60"
    ]
   },
   {
@@ -5100,10 +5131,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-60",
-    "K-1454",
-    "K-1455",
-    "K-1458"
+    "K-60"
    ]
   },
   {
@@ -5122,9 +5150,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-387",
-    "K-1455",
-    "K-1458"
+    "K-387"
    ]
   },
   {
@@ -5248,6 +5274,40 @@
    "owner_tickets": [
     "K-59",
     "K-432"
+   ]
+  },
+  {
+   "op": "getTicketClaudeRun",
+   "method": "GET",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "what": "取得（tickets）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1532"
+   ]
+  },
+  {
+   "op": "startTicketClaudeRun",
+   "method": "POST",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "what": "作成・実行（tickets）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1532"
    ]
   },
   {
@@ -5611,8 +5671,7 @@
    "status": "作った",
    "owner_tickets": [
     "K-59",
-    "K-434",
-    "K-1459"
+    "K-434"
    ]
   },
   {
@@ -5630,8 +5689,7 @@
    "status": "作った",
    "owner_tickets": [
     "K-59",
-    "K-434",
-    "K-1459"
+    "K-434"
    ]
   },
   {
@@ -5682,8 +5740,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-383",
-    "K-1454"
+    "K-383"
    ]
   },
   {
