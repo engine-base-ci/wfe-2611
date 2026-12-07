@@ -1,0 +1,32 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/auth/src/oauth/**",
+    "packages/auth/src/index.ts",
+    "apps/api/src/features/F1/oauth/**",
+    "apps/api/src/hooks/oauth-consent.ts",
+    "apps/api/src/app.ts",
+    "apps/api/src/server.ts",
+    "packages/db/migrations/20261206100100_oauth_provider.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F1/oauth-protocol.test.ts",
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/oauth-guard.test.ts",
+    "packages/auth/test/oauth.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth.harness.ts",
+    "apps/api/test/features/F1/login.harness.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F1/oauth-protocol.test.ts",
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/oauth-guard.test.ts"
+   ]
+  }
+ ]
+}
