@@ -9,18 +9,12 @@
 //   （ボタンは押しても何もしない・欄は読むだけ）。本物の画面の葉はこのファイルを触らず、props を渡して口とつなぐ
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  Band,
-  BandLine,
-  Button,
-  Callout,
-  Checkbox,
-  Confirm,
-  Dialog,
-  NoticeBox,
-  SearchField,
-  TextField,
-} from "@/components/k";
+import { Button, Callout, Checkbox, Confirm, Dialog, NoticeBox, SearchField, TextField } from "@/components/k";
+import { personTone } from "@/components/k/tone";
+import { matchesSearch } from "@/lib/fold-for-search";
+import "@/features/F7/overview/tones.css";
+// 帯の種類ごとの中身（BandOf）は band-of.tsx（ファイルの大きさの上限で分けた・K-1486）
+import { BandOf } from "./band-of";
 import "./handover.css";
 
 /** 相手を選ぶ小窓の 1 人 */
@@ -84,14 +78,17 @@ function Foot({
   );
 }
 
-const Avatar = ({ name }: { name: string }) => (
-  <span className="k-detail-avatar" aria-hidden="true">
+/** 人の丸。id があれば人の色（personTone・K-1486）。id が無ければ色を当て推量しない */
+const Avatar = ({ name, id }: { name: string; id?: string | undefined }) => (
+  <span className="k-detail-avatar" aria-hidden="true" data-f7-tone={id ? personTone(id) : undefined}>
     {name.slice(0, 1)}
   </span>
 );
 
 export interface AssigneeValueProps {
   name: string;
+  /** 担当者の id（人の色を決める・無ければ色を付けない） */
+  id?: string;
   mode: "can" | "plain" | "blocked";
   /** 渡し中の相手（「→ 佐藤（返事待ち）」を名前の下に出す） */
   waitingFor?: string;
@@ -101,10 +98,10 @@ export interface AssigneeValueProps {
 }
 
 /** パネルの「担当者」の値。can＝押せる（▾）・plain＝読むだけ（閲覧のみ・取引先・申し出だけの人）・blocked＝AI が動いている（押せる形のまま・名前の下に訳を出す） */
-export function AssigneeValue({ name, mode, waitingFor, reason, onOpen }: AssigneeValueProps) {
+export function AssigneeValue({ name, id, mode, waitingFor, reason, onOpen }: AssigneeValueProps) {
   const who = (
     <span className="k-detail-who">
-      <Avatar name={name} />
+      <Avatar name={name} id={id} />
       {name}
     </span>
   );
@@ -131,13 +128,6 @@ export function AssigneeValue({ name, mode, waitingFor, reason, onOpen }: Assign
   );
 }
 
-/** 探す字で絞る（名前・メール・グループ名。全角・半角のゆらぎ（NFKC）・前後の空白・大文字小文字は見ない） */
-export function matchesQuery(text: readonly string[], query: string): boolean {
-  const fold = (s: string) => s.normalize("NFKC").trim().toLowerCase();
-  const q = fold(query);
-  return q === "" || text.some((t) => fold(t).includes(q));
-}
-
 function MemberItem({
   m,
   blocked,
@@ -157,7 +147,7 @@ function MemberItem({
         aria-current={m.current || undefined}
         {...(off ? { "aria-disabled": true, tabIndex: -1 } : onPick ? { onClick: () => onPick(m.id) } : {})}
       >
-        <Avatar name={m.name} />
+        <Avatar name={m.name} id={m.id} />
         <span className="k-hnd-pick-main">
           <span className="k-hnd-pick-name">{`${m.name}${mark}`}</span>
           <span className="k-hnd-pick-sub">{m.unavailable ? m.unavailable : `${m.sub} ・ 今週 ${m.week} 件`}</span>
@@ -212,8 +202,8 @@ export function PickDialog({
   notice,
   onRetry,
 }: PickDialogProps) {
-  const people = members.filter((m) => matchesQuery([m.name, m.email], query));
-  const teams = (groups ?? []).filter((g) => matchesQuery([g.name, g.code], query));
+  const people = members.filter((m) => matchesSearch([m.name, m.email], query));
+  const teams = (groups ?? []).filter((g) => matchesSearch([g.name, g.code], query));
   const none = people.length === 0 && teams.length === 0;
   return (
     <Dialog
@@ -365,11 +355,14 @@ function LineBox({
 function ToRow({
   label,
   value,
+  toId,
   error,
   onChange,
 }: {
   label: string;
   value: string;
+  /** 相手が人のときの id（人の色）。グループのときは渡さない */
+  toId?: string | undefined;
   error?: string | undefined;
   onChange?: (() => void) | undefined;
 }) {
@@ -378,7 +371,7 @@ function ToRow({
       <span className="k-label">{label}</span>
       <div className="k-hnd-to">
         <span className="k-detail-who">
-          <Avatar name={value} />
+          <Avatar name={value} id={toId} />
           {value}
         </span>
         <Button variant="ghost" size="sm" {...(onChange ? { onClick: onChange } : {})}>
@@ -393,6 +386,8 @@ function ToRow({
 export interface HandoverDialogProps {
   open: boolean;
   to: string;
+  /** 渡す相手の id（丸の人の色） */
+  toId?: string;
   values: HandoverValues;
   errors?: HandoverErrors;
   carry: readonly CarryItem[];
@@ -422,6 +417,7 @@ export interface HandoverDialogProps {
 export function HandoverDialog({
   open,
   to,
+  toId,
   values,
   errors = {},
   carry,
@@ -451,7 +447,7 @@ export function HandoverDialog({
       <div className="k-dialog-stack">
         {callout ? <Callout tone="warn">{callout}</Callout> : null}
         {notice ? <NoticeBox>{notice}</NoticeBox> : null}
-        <ToRow label="渡す相手" value={to} error={errors.to} onChange={onChangeTo} />
+        <ToRow label="渡す相手" value={to} toId={toId} error={errors.to} onChange={onChangeTo} />
         <TextBox label="理由" required value={values.reason} error={errors.reason} onChange={edit("reason")} />
         <TextBox label="お願い" value={values.ask} onChange={edit("ask")} />
         <LineBox label="返事の期限" value={values.due} error={errors.due} type={dueType} onChange={edit("due")} />
@@ -491,6 +487,8 @@ export function HandoverDialog({
 export interface DistributeDialogProps {
   open: boolean;
   to: string;
+  /** 配る相手が人のときの id（丸の人の色）。グループに配るときは渡さない */
+  toId?: string;
   toGroup?: boolean;
   reason: string;
   /** お願い（既定は空） */
@@ -514,6 +512,7 @@ export interface DistributeDialogProps {
 export function DistributeDialog({
   open,
   to,
+  toId,
   toGroup = false,
   reason,
   ask = "",
@@ -536,7 +535,12 @@ export function DistributeDialog({
     >
       <div className="k-dialog-stack">
         {notice ? <NoticeBox>{notice}</NoticeBox> : null}
-        <ToRow label={toGroup ? "配るグループ" : "配る相手"} value={to} onChange={onChangeTo} />
+        <ToRow
+          label={toGroup ? "配るグループ" : "配る相手"}
+          value={to}
+          toId={toGroup ? undefined : toId}
+          onChange={onChangeTo}
+        />
         <TextBox
           label="理由"
           required
@@ -701,12 +705,6 @@ export type HandoverBandKind =
   | "group"
   | "read-failed";
 
-const btn = (label: string, variant: "primary" | "outlined" = "outlined"): ReactNode => (
-  <Button key={label} size="sm" variant={variant}>
-    {label}
-  </Button>
-);
-
 export interface HandoverBandProps {
   kind: HandoverBandKind;
   /** 相手（渡した人から見た相手・渡された人から見た渡した人・配った人・申し出た人） */
@@ -730,119 +728,6 @@ export function HandoverBand({ notice, ...rest }: HandoverBandProps) {
       <BandOf {...rest} />
     </>
   );
-}
-
-function BandOf({ kind, who, at, reason, ask, due, carry, acts }: Omit<HandoverBandProps, "notice">) {
-  switch (kind) {
-    case "sending":
-      return (
-        <Band
-          tone="wait"
-          title={`${who}さんの返事を待っています（渡し中）`}
-          sub={`返事の期限 ${due ?? ""} ・ 担当者は返事が来るまであなたのまま`}
-          acts={acts ?? [btn("催促する"), btn("取り消す"), btn("別の人にする")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-          <BandLine>完了にする・消すと、この渡しは取り消され、相手にお知らせが届きます</BandLine>
-        </Band>
-      );
-    case "receiving":
-      return (
-        <Band
-          tone="approval"
-          title={`${who}さんから、引き継いでほしいと頼まれています`}
-          sub={`返事の期限 ${due ?? ""}${carry ? ` ・ ${carry}` : ""}`}
-          acts={acts ?? [btn("断る"), btn("受ける", "primary")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-          {ask ? <BandLine>{`お願い：${ask}`}</BandLine> : null}
-        </Band>
-      );
-    case "declined":
-      return (
-        <Band
-          tone="danger"
-          title={`${who}さんに断られました`}
-          sub={at}
-          acts={acts ?? [btn("閉じる"), btn("別の人にする", "primary")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "overdue":
-      return (
-        <Band
-          tone="wait"
-          title={`${who}さんの返事がまだありません`}
-          sub={`返事の期限 ${due ?? ""} を過ぎました。${who}さんは今からでも受ける・断るを押せます`}
-          acts={acts ?? [btn("取り消す"), btn("別の人にする"), btn("催促する", "primary")]}
-        />
-      );
-    case "accepted":
-    case "offer-accepted":
-      return (
-        <Band tone="ok" title="担当者になりました" sub={`${who}さんから引き継ぎ ・ ${at ?? ""}`}>
-          {carry ? <BandLine>{carry}</BandLine> : null}
-        </Band>
-      );
-    case "taken":
-      return <Band tone="ok" title={`${who}さんが引き継ぎました`} sub={`${at ?? ""} ・ 担当者は${who}さんです`} />;
-    case "gone":
-      return (
-        <Band tone="plain" title="この渡しは取り消されました" sub={`${who}さんが ${at ?? ""} に取り消し`}>
-          <BandLine>あなたが答える必要はなくなりました</BandLine>
-        </Band>
-      );
-    case "offered":
-      return (
-        <Band
-          tone="approval"
-          title={`${who}さんが、引き継ぎを申し出ています`}
-          sub={at}
-          acts={acts ?? [btn("断る"), btn("渡す", "primary")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "offering":
-      return (
-        <Band
-          tone="wait"
-          title={`${who}さんに引き継ぎを申し出ています`}
-          sub={`担当者は返事が来るまで${who}さんのまま ・ ${at ?? ""}`}
-          acts={acts ?? [btn("取り消す")]}
-        >
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "offer-declined":
-      return (
-        <Band tone="danger" title={`${who}さんに断られました`} sub={at}>
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "distributed":
-      return (
-        <Band tone="info" title={`${who}さんから配られました`} sub={at}>
-          <BandLine>{`理由：${reason ?? ""}`}</BandLine>
-        </Band>
-      );
-    case "group":
-      return (
-        <Band
-          tone="wait"
-          title={`グループ「${who}」に配り中`}
-          sub={`そのグループの人が担当を決めるまで、担当者はあなたのまま ・ ${at ?? ""}`}
-          acts={acts ?? [btn("取り消す")]}
-        />
-      );
-    case "read-failed":
-      return (
-        <Band tone="danger" role="alert" title="渡しの様子を読み込めませんでした" acts={acts ?? [btn("もう一度読む")]}>
-          <BandLine>本文はそのまま読めます</BandLine>
-        </Band>
-      );
-  }
 }
 
 /** 承認待ちの「渡された」の行（行の部品に種類を足す・本番は queue-table.tsx の Row が種類で出し分ける） */

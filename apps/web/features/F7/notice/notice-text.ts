@@ -1,6 +1,7 @@
 // お知らせの 1 行の文・丸い印・札（K-467・11_tickets/K-467.md の文の表）。口は文を返さない（K-461）：種類と params・番号・起こした人から作る。純な関数。
 //   params の欄の名前は K-461 の PARAM_KEYS に合わせた。文に使うのは reply_due・reason・from_name だけ（行き先は口の href が決める）。
 //   段 7・段 9 の葉が種類を足すときは、K-461 の kinds.ts と同じ回にこの表へ 1 行足す（足さない種類は札ごとの汎用の文になる）。
+import { personTone, type Tone } from "@/components/k/tone";
 import { mmddOf, whenOf } from "./notice-time";
 import type { NoticeAvatarTone, NoticeItem, NoticeKind, NoticePerson } from "./notice-types";
 
@@ -66,10 +67,16 @@ const TAG_KIND: Record<string, NoticeKind> = {
 export const kindOf = (r: Pick<NoticeRaw, "kind" | "tag">): NoticeKind =>
   isSetting(r.kind) ? "setting" : (TAG_KIND[r.tag] ?? "due");
 
-/** 人の色：スレッドの人の印（features/F6/thread/to-items.ts）と同じ決め方にして、同じ人は画面をまたいで同じ色にする */
-const PERSON_TONES: readonly NoticeAvatarTone[] = ["lavender", "indigo", "teal"];
-const toneOfPerson = (id: string): NoticeAvatarTone =>
-  PERSON_TONES[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % PERSON_TONES.length]!;
+/** 人の色：components/k/tone.ts の personTone 1 つの決め（K-1438・D-128.189）。人の色の 6 色はどれもお知らせの丸の色に在るのでそのまま、ほかの段は indigo */
+const NOTICE_PERSON = [
+  "teal",
+  "indigo",
+  "lavender",
+  "amber",
+  "coral",
+  "sage",
+] as const satisfies readonly NoticeAvatarTone[];
+const noticeToneOf = (t: Tone): NoticeAvatarTone => NOTICE_PERSON.find((x) => x === t) ?? "indigo";
 
 /** 呼び方は「姓」（表示名の最初の空白の前。空白が無ければ全部） */
 const callOf = (name: string): string => name.trim().split(/\s/)[0] ?? name;
@@ -166,7 +173,7 @@ const safeHref = (href: string | null): string | undefined =>
 function avatarOf(r: NoticeRaw, kind: NoticeKind, who: string | null): NoticeItem["avatar"] {
   if (kind === "setting") return { initial: "設", tone: "plum" };
   if (kind === "approval" || kind === "stopped") return { initial: "AI", tone: "ai" };
-  if (r.actor && who) return { initial: who.slice(0, 1), tone: toneOfPerson(r.actor.id) };
+  if (r.actor && who) return { initial: who.slice(0, 1), tone: noticeToneOf(personTone(r.actor.id)) };
   if (who) return { initial: who.slice(0, 1), tone: "indigo" };
   return { initial: "AI", tone: "ai" };
 }

@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import type { Doc } from "@kaname/contracts";
-import { Button, ErrorState, NoticeBox, PAGE_ERROR, errorCodeOf, useNotify } from "@/components/k";
+import { Button, ErrorState, PAGE_ERROR, errorCodeOf, useNotify } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
 import {
   kindDraftOf,
@@ -20,6 +20,7 @@ import {
   type TemplateDoc,
   type ToneKey,
 } from "./kinds-shape";
+import { BandStack } from "./container-parts";
 import { DeleteConfirm, NameColorDialog } from "./settings-dialogs";
 import { useUnsaved } from "./unsaved-guard";
 import { useCreateKind, useDeleteKind, useKinds, useSaveKind } from "./use-kinds";
@@ -233,14 +234,7 @@ export function KindsContainer({ id, hrefOf, select, onForbidden }: SettingsPane
 
   return (
     <>
-      {band ? (
-        <div className="k-f9s-stack">
-          <NoticeBox>{band}</NoticeBox>
-          {panel}
-        </div>
-      ) : (
-        panel
-      )}
+      <BandStack band={band}>{panel}</BandStack>
       <NameColorDialog
         open={addOpen}
         title="種別を足す"

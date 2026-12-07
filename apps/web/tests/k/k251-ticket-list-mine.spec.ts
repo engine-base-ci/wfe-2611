@@ -265,7 +265,7 @@ for (const [status, msg] of [
   });
 }
 
-test("K251-UI-013 読み込み中：帯とタブはすぐ出て、文言は 3 秒たっても終わらないときだけ（D-144.8）", async ({
+test("K251-UI-013 読み込み中：帯とタブはすぐ出て、本文は時計を進めなくても読み込み中の棒と読み上げ「読み込んでいます…」（R13・K-1401 で D-144.8 の 3 秒を改めた）", async ({
   page,
 }) => {
   const slow = gate();
@@ -281,11 +281,9 @@ test("K251-UI-013 読み込み中：帯とタブはすぐ出て、文言は 3 �
   await open(page);
   await expect(head(page).locator("h1")).toHaveText("チケット");
   await expect(views(page)).toBeVisible();
-  await expect(page.locator('[data-state="loading"]')).toHaveCount(1); // 読み込み中の印が付いてから時間を進める
-  await page.clock.runFor(2900);
-  await expect(page.getByText("読み込んでいます")).toHaveCount(0);
-  await page.clock.runFor(200);
-  await expect(page.getByText("読み込んでいます…")).toBeVisible();
+  await expect(page.locator('.k-page-loading-body[data-state="loading"][aria-busy="true"]')).toHaveCount(1);
+  await expect(page.locator('.k-page-loading-body [role="status"]')).toHaveText("読み込んでいます…");
+  await expect(page.locator(".k-brand-loading")).toHaveCount(0);
   slow.open();
   await expect(rowsOf(page)).toHaveCount(1);
 });

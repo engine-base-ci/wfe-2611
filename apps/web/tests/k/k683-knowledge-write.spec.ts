@@ -109,7 +109,7 @@ const WRITE_PAIRS = [
     ".k-f9-acts button",
     ["width", "height", "font-size", "color", "background-color", "border-top-color", "texts"],
   ],
-  ["bar", ".k-f4d-bar", ["width", "x", "background-color", "border-top-color"]],
+  // 固定の道具の帯（.k-f4d-bar）は K-1451 で無くなった（K-1461 で対を外した）
   ["editor", ".k-f4d-editor", ["width", "x", "border-top-color"]],
 ].map(([role, sel, props]) => ({
   name: String(role),
@@ -528,7 +528,7 @@ test("K683-UI-023 書けない人（acts に edit が無い）は「直す」が
   await expect(descF(page)).toHaveValue("権限が外れた後の字");
 });
 
-test("K683-UI-024 キーボードだけ：「直す」に焦点して Enter で本文へ・Tab の順は 題名 → 説明 → 本文の道具 → 本文 → やめる → 書き終える・「書き終える」に焦点して Enter で公開", async ({
+test("K683-UI-024 キーボードだけ：「直す」に焦点して Enter で本文へ・Tab の順は 題名 → 説明 → 本文 → やめる → 書き終える（固定の道具の帯は K-1451 で無くなった・K-1461 で替えた）・「書き終える」に焦点して Enter で公開", async ({
   page,
 }) => {
   const mk = await mockKnowledge(page);

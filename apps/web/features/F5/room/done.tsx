@@ -10,7 +10,7 @@ import {
   Button,
   Empty,
   ErrorState,
-  Loading,
+  LoadingBody,
   Menu,
   MenuItem,
   MenuPopup,
@@ -70,11 +70,17 @@ export interface DoneToolsActs {
 /** 続きを読む：undefined は見本の押せないボタン・null は出さない・物を渡せば押せる */
 export type DoneMore = { busy: boolean; onMore: () => void } | null | undefined;
 
-function PeriodButton({ period, onPeriod, periods }: { period: string } & DoneToolsActs) {
+function PeriodButton({
+  period,
+  onPeriod,
+  periods,
+  disabled = false,
+}: { period: string; disabled?: boolean } & DoneToolsActs) {
   const text = `期間：${period} ▾`;
-  if (!onPeriod || !periods?.length)
+  // 押せない形（読み込み中・K-1406）は選ぶ箱を出さず、引数なしと同じボタンをネイティブの disabled で（onPeriod は呼ばない）
+  if (disabled || !onPeriod || !periods?.length)
     return (
-      <Button variant="outlined" size="sm" aria-haspopup="listbox">
+      <Button variant="outlined" size="sm" aria-haspopup="listbox" {...(disabled ? { disabled: true } : {})}>
         {text}
       </Button>
     );
@@ -94,7 +100,13 @@ function PeriodButton({ period, onPeriod, periods }: { period: string } & DoneTo
   );
 }
 
-function Tools({ filter, period, onFilter, ...acts }: { filter: DoneFilter; period: string } & DoneToolsActs) {
+function Tools({
+  filter,
+  period,
+  onFilter,
+  disabled = false,
+  ...acts
+}: { filter: DoneFilter; period: string; disabled?: boolean } & DoneToolsActs) {
   return (
     <div className="k-room-tools">
       <div className="k-room-chips" role="group" aria-label="やったことの絞り込み">
@@ -104,14 +116,14 @@ function Tools({ filter, period, onFilter, ...acts }: { filter: DoneFilter; peri
             key={key}
             className="k-room-chip"
             aria-pressed={filter === key}
-            {...(onFilter ? { onClick: () => onFilter(key) } : {})}
+            {...(disabled ? { disabled: true } : onFilter ? { onClick: () => onFilter(key) } : {})}
           >
             {label}
           </button>
         ))}
       </div>
       <div className="k-room-tools-end">
-        <PeriodButton period={period} {...acts} />
+        <PeriodButton period={period} disabled={disabled} {...acts} />
       </div>
     </div>
   );
@@ -229,6 +241,17 @@ export function DoneEmpty({
 export function DoneFailed({ onRetry }: { onRetry?: () => void } = {}) {
   return <ErrorState code={PAGE_ERROR.loadFailed} acts={[onRetry ?? NOOP]} />;
 }
-export function DoneLoading() {
-  return <Loading delayMs={0} label="やったことを読んでいます…" />;
+/** 読み込み中（K-1406）：DoneEmpty と同じ箱に、札と期間を押せない形（ネイティブの disabled）で出し、行の所だけ棒。
+ *  acts を受けても呼ばない（押せる形にするのは答えの後の Tools） */
+export function DoneLoading({
+  filter = "all",
+  period = "この 1 週間",
+  ...acts
+}: { filter?: DoneFilter; period?: string } & DoneToolsActs = {}) {
+  return (
+    <section className="k-room-card k-room-flush" aria-label="分身がやったことの記録">
+      <Tools filter={filter} period={period} disabled {...acts} />
+      <LoadingBody shape="list" label="やったことを読んでいます…" />
+    </section>
+  );
 }

@@ -2,7 +2,7 @@
 //   （実 Chrome と、ファイル・検査を読む試験・実装より先に積む）。K-670 の後。
 //   的：開発用の置き場 /dev/mock/f9 の、K-672 が描く 7 状態（チケットの側 3・設定 3・メンバー 1）。
 //   見ること：7 状態が描ける・幅 375／768／1440 で横のはみ出し 0・完了を止めるのは「必ず守る」から入った確認項目だけ（決め 12）・
-//   設定は種別・状態・項目の 3 つだけ（チケットの形は無い）・メンバーはグループごと・仮の本文の部品が無い・生の長さ 0。
+//   設定は種別・状態・優先度・節目・項目の 5 つだけ（優先度は v1.0.4 K-1426・節目は K-1493）（チケットの形は無い）・メンバーはグループごと・仮の本文の部品が無い・生の長さ 0。
 //   画面に出す字と並びは下絵が正。テストはチケットを作る人が書き、実装する人は変えない
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -186,14 +186,14 @@ test("K672-UI-009 tk-blocked：右のパネルの確認項目は、ナレッジ�
   await expect(specs.getByText("あと 2 つ", { exact: true })).toBeVisible();
 });
 
-test("K672-UI-010 set-kinds：チケットの設定に「種別」「状態」「項目」の 3 つのタブだけがあり、「チケットの形」は無い。種別は名前・色・本文のひな形の欄を持つ", async ({
+test("K672-UI-010 set-kinds：チケットの設定に「種別」「状態」「優先度」「節目」「項目」の 5 つのタブだけがあり（優先度は v1.0.4 K-1426・節目は K-1493）、「チケットの形」は無い。種別は名前・色・本文のひな形の欄を持つ", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "set-kinds", 1440);
   const tabs = page.getByRole("tablist", { name: "チケットの設定の中", exact: true }).getByRole("tab");
-  await expect(tabs).toHaveCount(3);
-  await expect(tabs).toHaveText(["種別", "状態", "項目"]);
+  await expect(tabs).toHaveCount(5); // v1.0.4 K-1426：優先度のタブ（D-150.62）・K-1493：節目のタブ（D-128.210）
+  await expect(tabs).toHaveText(["種別", "状態", "優先度", "節目", "項目"]);
   expect(await page.locator("body").innerText()).not.toContain("チケットの形");
   const form = page.getByRole("form", { name: /^種別「.+」を直す$/ });
   await expect(form.getByRole("textbox", { name: "名前", exact: false })).toBeVisible();

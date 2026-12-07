@@ -1,7 +1,7 @@
 // 編集の部品（Tiptap）に組む節と印（K-567）。K-561（K-584 が広げた形）の節・節の attr・印だけを組み、知らない節・印は作れない。
 //   節の中身は K-584 の validateDoc の置ける親と同じに絞る（引用・表のセル・チェックの項目は段落だけ・並びの項目は段落と並びだけ）。
 //   これで帯・キーボード・貼り付けのどの入口からも validateDoc が断る木を作れない（置けない場所では can() が偽になり、貼った物は置ける形に合わせられる）。
-//   「/」「#」「@」・注意の枠・文字の大きさ・書体・メンション・絵文字などは組まない（D-150.48）。表・色・寄せ・画像は読み込みと書き出しのために組む（道具は K-587・K-568）。
+//   「#」「@」・注意の枠・文字の大きさ・書体・メンション・絵文字は組まない（D-150.48）。「/」の小窓は組む（D-128.201・slash.ts）。表・色・寄せ・画像は読み込みと書き出しのために組む（道具は K-587・K-568）。
 //   表の中の Tab・Shift+Tab は次・前のセルの字の終わりへ移る（最後のセルの Tab は行を 1 つ足す・K-568）
 import { Extension, Node, mergeAttributes, type AnyExtension, type Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
@@ -13,12 +13,16 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import { TextAlign } from "@tiptap/extension-text-align";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Placeholder } from "@tiptap/extensions";
 import { AllSelection, Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { DOC_ALIGNS } from "@kaname/contracts";
 import { isAllowedHref } from "./link-policy";
+import { Slash } from "./slash";
 
 const PARAS = "paragraph+";
+/** 空の行の案内（K-1453）。カーソルの在る空の段落だけに data-placeholder で出し、文書には入らない */
+export const EMPTY_LINE_HINT = "「/」で見出し・チェック・表などを入れる。そのまま書いてもよい";
 
 /** 薄い字（ひな形・ghost）の attr。真のときだけ data-ghost="true" と薄い見た目の class を描く */
 const Ghost = Extension.create({
@@ -195,5 +199,7 @@ export function buildExtensions(): AnyExtension[] {
     Superscript,
     Subscript,
     ImageNode,
+    Placeholder.configure({ placeholder: EMPTY_LINE_HINT, showOnlyCurrent: true }),
+    Slash,
   ];
 }

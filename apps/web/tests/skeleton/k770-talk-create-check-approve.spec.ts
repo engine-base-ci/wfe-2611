@@ -253,7 +253,8 @@ async function answer(r: Ready, job: Job, proposal: Proposal, reply: string): Pr
 /** 担当者（本人）と期限を入れる。題名・本文・確認項目は AI の案で入っている */
 async function assigneeAndDue(page: Page, me: Newcomer): Promise<void> {
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
+  // v1.0.4 K-1442：担当者は共通の選ぶ欄（KSelect）で、本人の行は名前の後ろに「自分」が付く（名前は丸と字と「自分」）。名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: me.name }).click();
   await typeDue(page, jstDay(3));
 }
 

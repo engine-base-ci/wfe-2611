@@ -230,10 +230,13 @@ export interface NotifyBodyProps {
   onCopy?: () => void;
   /** 写す先が無い（押せない形・指を置くと訳が読める） */
   copyDisabled?: { title: string } | null;
+  /** 渡したらタブの代わりにこれだけ（読み込み中の棒）。写すボタンは押せない形で title なし（K-1405） */
+  content?: ReactNode;
 }
 
 /** 知らせの本文。ワークスペースごとのタブ。保存できなかったときは、3 つめのタブで「読めない」の形も見られる */
-export function NotifyBody({ s = {}, tabs, value, onTab, onCopy, copyDisabled }: NotifyBodyProps) {
+export function NotifyBody({ s = {}, tabs, value, onTab, onCopy, copyDisabled, content }: NotifyBodyProps) {
+  const waiting = content !== undefined;
   const unreadable = s.saveFailed;
   const items =
     tabs ??
@@ -256,20 +259,24 @@ export function NotifyBody({ s = {}, tabs, value, onTab, onCopy, copyDisabled }:
           <Button
             variant="outlined"
             size="sm"
-            aria-disabled={copyDisabled ? "true" : undefined}
-            title={copyDisabled?.title}
-            onClick={copyDisabled ? undefined : onCopy}
+            aria-disabled={waiting || copyDisabled ? "true" : undefined}
+            title={waiting ? undefined : copyDisabled?.title}
+            onClick={waiting || copyDisabled ? undefined : onCopy}
           >
             この設定をほかのワークスペースにも写す
           </Button>
         </div>
       </header>
-      <Tabs
-        label="ワークスペースごとのお知らせ"
-        items={items}
-        {...(value !== undefined ? { value } : {})}
-        {...(onTab ? { onValueChange: onTab } : {})}
-      />
+      {waiting ? (
+        content
+      ) : (
+        <Tabs
+          label="ワークスペースごとのお知らせ"
+          items={items}
+          {...(value !== undefined ? { value } : {})}
+          {...(onTab ? { onValueChange: onTab } : {})}
+        />
+      )}
     </section>
   );
 }
