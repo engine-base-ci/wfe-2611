@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F4/body-edit/body-edit-slot.tsx", "apps/web/features/F9/knowledge/page-views.tsx", "apps/web/features/F9/settings/views.tsx", "apps/web/features/F12/ops2/template-item-dialog.tsx", "apps/web/features/F4/doc/editor/doc-editor-live.tsx"], "tests": ["apps/web/tests/k/k1461-editor-places.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1461-editor-places.spec.ts": "K1461-MK-001 が本文の編集の部品を使う 4 つの所（body-edit-slot.tsx・F9 の page-views.tsx と settings/views.tsx・F12 の template-item-dialog.tsx）の字を読む（K-1461）"
+ }
+}
