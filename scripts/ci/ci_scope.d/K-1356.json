@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1356-gate-shape.test.ts": "app・features・components の .ts/.tsx を readdirSync・readFileSync で読み、根の layout・global-error の門と、react の Suspense を直に使うファイル・門の鎖を切る aria-disabled の false を字で数える。段の全部の CI で毎回全部を流す・K-1356"
+ }
+}
