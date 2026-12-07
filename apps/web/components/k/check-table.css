@@ -1,0 +1,33 @@
+/* k.css から分けた（K-1413・ファイルの大きさ）。globals.css が k.css のすぐ後に読む（重なりの順は分ける前と同じ）。値は全部 --k-* */
+/* 止まった（作る段）の確認の結果の表（キャンバス StFailed）：器は帯の箱と同じ左右。狭い幅では器の中で横に送る */
+.k-check-stack {
+  display: grid;
+  gap: var(--k-c-check-stack-gap);
+  min-width: 0;
+}
+.k-check-table {
+  min-width: 0;
+  overflow-x: auto;
+}
+.k-check-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.k-check-table th {
+  padding: var(--k-c-check-table-head-pad);
+  border-top: var(--k-c-check-table-head-border-top);
+  border-bottom: var(--k-c-check-table-head-border-bottom);
+  background: var(--k-c-check-table-head-bg);
+  color: var(--k-c-check-table-head-fg);
+  font-size: var(--k-c-check-table-head-text);
+  line-height: var(--k-c-check-table-head-lh);
+  font-weight: var(--k-c-check-table-head-fw);
+  text-align: left;
+  white-space: nowrap;
+}
+.k-check-empty {
+  padding: var(--k-c-check-empty-pad);
+  color: var(--k-c-check-empty-fg);
+  font-size: var(--k-c-check-empty-text);
+  line-height: var(--k-c-check-empty-lh);
+}
