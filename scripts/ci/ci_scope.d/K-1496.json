@@ -1,0 +1,14 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F7/gantt/gantt-view.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1496-gantt-flags.spec.ts",
+    "apps/web/tests/k/k482-gantt.spec.ts",
+    "apps/web/tests/k/k1448-gantt-band.spec.ts"
+   ]
+  }
+ ]
+}
