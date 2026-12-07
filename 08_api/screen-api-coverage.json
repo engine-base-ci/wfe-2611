@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
  "skill": "api-design",
- "frozen_at": "2026-12-04",
+ "frozen_at": "2026-12-07",
  "summary": {
   "total_screens": 34,
-  "total_apis": 344,
+  "total_apis": 348,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -1025,6 +1025,16 @@
      "role": "action",
      "endpoint": "DELETE /api/v1/guest-groups/:id",
      "act": "A36"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/ai-connections",
+     "act": "A36"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/ai-connections/:id",
+     "act": "A36"
     }
    ],
    "transitions": [
@@ -1318,6 +1328,16 @@
     {
      "role": "action",
      "endpoint": "POST /api/v1/me/notification-settings/copy",
+     "act": "A74"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/me/ai-connections",
+     "act": "A74"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/me/ai-connections/:id",
      "act": "A74"
     }
    ],

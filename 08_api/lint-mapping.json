@@ -37,6 +37,28 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/ai-connections",
+   "implementation_path": "apps/api/src/routes/members.ts::listAiConnections",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/ai-connections/:id",
+   "implementation_path": "apps/api/src/routes/members.ts::revokeAiConnection",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/approvals/:id",
    "implementation_path": "apps/api/src/routes/approvals.ts::getApproval",
    "screen_ids_referencing": [
@@ -1511,6 +1533,28 @@
    "method": "PATCH",
    "path": "/api/v1/me",
    "implementation_path": "apps/api/src/routes/members.ts::updateMe",
+   "screen_ids_referencing": [
+    "account"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/me/ai-connections",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::listMyAiConnections",
+   "screen_ids_referencing": [
+    "account"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/me/ai-connections/:id",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::revokeMyAiConnection",
    "screen_ids_referencing": [
     "account"
    ],
