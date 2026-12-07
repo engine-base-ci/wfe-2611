@@ -1,5 +1,6 @@
 // 記録を探す口（K-823）：listAuditEvents（GET /api/v1/audit_events）。読むだけ（DB に書かない・外へ送らない）。
-//   誰が読めるかは DB の関数 app.audit_list が見る（管理者は会社の全部・マネージャーは自分のグループの分・それ以外は 42501 → 403）。
+//   誰が読めるかは DB の関数 app.audit_list が見る（管理者は会社の全部・マネージャーは自分のグループの分・メンバーと閲覧のみは self＝自分の操作と見られるチケット（K-1529）・
+//   依頼する側・運営の文脈は 42501 → 403）。1 行の via は Claude からの記録（payload.via が claude）の印（K-1529）
 //   取引は 1 つ（withTenant）・文は 2 つ（一覧・答えの scope）。1 行余分に読んで続きの印を作る。件数の合計は返さない（範囲の外を漏らさない）。
 //   文（text）は取引の外で作る（lines.ts）。Cache-Control: private, no-store は入口（app.ts）が全部の答えに付ける。ログに payload を出さない
 //   ことば（q・K-850）が在れば search.ts の道：同じ app.audit_list を 1 つの取引の中で 500 行ずつ最大 5000 行読み、口の側で当たりを選ぶ。
@@ -45,6 +46,7 @@ export interface AuditEntry {
   device: string | null;
   step_up: boolean;
   deleted: boolean;
+  via: "claude" | null;
 }
 
 const textOf = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
@@ -63,6 +65,7 @@ export function toEntry(r: Row): AuditEntry {
     device: textOf(payload["device"]),
     step_up: payload["step_up"] === true,
     deleted: r.kind === "deleted",
+    via: payload["via"] === "claude" ? "claude" : null,
   };
 }
 

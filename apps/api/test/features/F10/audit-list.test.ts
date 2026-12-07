@@ -501,17 +501,20 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     }
   });
 
-  it("K823-API-020 普通のメンバーは開けない：403・data なし（自分の記録の入口は作らない）", async () => {
+  it("K823-API-020 依頼する側（先方の人）は開けない：403・data なし（D-191.12 でメンバー・閲覧のみは自分の範囲に広げた・K-1529）", async () => {
     await ready();
-    const r = await get(worker);
+    const r = await get(req0);
     expect(r.status).toBe(403);
     expect((await json(r)).data).toBeUndefined();
   });
 
-  it("K823-API-021 閲覧のみ・依頼する側（先方の人）も 403", async () => {
+  it("K823-API-021 普通のメンバー・閲覧のみは 403 にならず 200・scope self（範囲の中身は K-1529 の K1529-API-022・023・D-191.12）", async () => {
     await ready();
-    expect((await get(viewer)).status).toBe(403);
-    expect((await get(req0)).status).toBe(403);
+    for (const p of [worker, viewer]) {
+      const r = await get(p);
+      expect(r.status).toBe(200);
+      expect((await json(r)).data).toMatchObject({ scope: "self" });
+    }
   });
 
   it("K823-API-022 ログインしていない：401", async () => {
