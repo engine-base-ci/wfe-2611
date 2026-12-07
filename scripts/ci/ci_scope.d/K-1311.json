@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1311-choice-f5-f7.spec.ts": "受け持ちのファイル（F5 の承認・確かめ・まとめて・部屋と F7 の消す・期限・日程・知らせ・保存）と features/F5/more/more.css を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1311）"
+ }
+}
