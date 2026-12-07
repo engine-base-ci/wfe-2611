@@ -1,0 +1,14 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261202100300_ticket_priority_restore.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/ticket-priority-restore.test.ts",
+    "apps/api/test/features/F4/ticket-item-restore.test.ts",
+    "apps/api/test/features/F5/delegate-body.test.ts"
+   ]
+  }
+ ]
+}
