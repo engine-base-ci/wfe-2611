@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:c731efa8afbbef7e
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -6,6 +6,8 @@ export interface Ops {
   getActionRun: { params: { id: string }; query: never; body: never; data: T.ActionRunView };
   stopActionRun: { params: { id: string }; query: never; body: T.ActionRunStopInput; data: T.ActionRunStopped };
   takeoverActionRun: { params: { id: string }; query: never; body: T.ActionRunTakeoverInput; data: T.ActionRunView };
+  listAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.AiConnections[] };
+  revokeAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   getApproval: { params: { id: string }; query: never; body: never; data: T.ApprovalDetail };
   approveApproval: { params: { id: string }; query: never; body: T.ApprovalApproveInput; data: T.ApprovalDecided };
   editApproval: { params: { id: string }; query: never; body: T.ApprovalEditInput; data: T.ApprovalEdited };
@@ -140,6 +142,8 @@ export interface Ops {
   updateLayer: { params: { id: string }; query: never; body: T.LayerUpdateInput; data: T.LayerUpdated };
   getMe: { params: never; query: never; body: never; data: T.Me };
   updateMe: { params: never; query: never; body: T.MeUpdateInput; data: T.MeUpdated };
+  listMyAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyAiConnections[] };
+  revokeMyAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   uploadAvatar: { params: never; query: never; body: T.AvatarUploadInput; data: T.Avatar };
   regenerateBackupCodes: { params: never; query: never; body: T.SecurityEventsInput; data: T.BackupCodes };
   requestEmailChange: { params: never; query: never; body: T.EmailChangeInput; data: T.EmailChangeRequested };
