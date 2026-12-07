@@ -3,6 +3,7 @@
 //   右に note（「「/」で部品を入れる ・ 本文の版 N」など）と children（「版と差分」など）を並べる。
 //   詳細の帯だけの違い（左右の余白・上の線・上に貼り付く）は使う画面の CSS が上書きする（部品の素の規則は変えない）
 import type { ReactNode } from "react";
+import "./doc-tools.css";
 
 /** 道具の名前（読み上げ・title）と帯に出す字。キャンバスの順 */
 export const DOC_TOOL_ITEMS: readonly { label: string; glyph: string }[] = [

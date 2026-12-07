@@ -83,7 +83,8 @@ const fp = (name: string, sel: string, props: string[]): FidelityPair => ({
 const PAIRS: FidelityPair[] = [
   fp("pop", ".k-f10a-pop", BOX),
   fp("who", ".k-f10a-who", ["height", "texts"]),
-  fp("face", ".k-f10a-who .k-f10a-avatar", BOX),
+  // 顔の地の色は比べない（K-1487：地は人の色＝人の id で決まり、下絵の見本の id（taka）と本番の試験の me() の id は別。人の色の段は K1487-UI-005 が見る）
+  fp("face", ".k-f10a-who .k-f10a-avatar", ["width", "height", "border-top-color", "border-top-left-radius"]),
   fp("item", ".k-f10a-pop-item", ["height", "font-size"]),
   fp("sep", ".k-f10a-sep", ["height", "background-color"]),
   fp("line", ".k-f10a-pop-line", ["height", "font-size"]),

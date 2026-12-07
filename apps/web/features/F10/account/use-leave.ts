@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { PAGE_ERROR, errorCodeOf, errorText } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
+import { clearShellView } from "@/lib/shell-view";
 import { ME_SCREEN } from "./use-me";
 
 /** 抜ける口の答え（K-363 の remove と同じ形） */
@@ -59,7 +60,10 @@ export async function switchWorkspace(tenantId: string): Promise<SwitchReply> {
   } catch {
     return { kind: "down", message: downText() };
   }
-  if (r.ok) return { kind: "ok" };
+  if (r.ok) {
+    clearShellView(); // 前の会社の外枠の表示の値を残さない（K-1402）
+    return { kind: "ok" };
+  }
   if (r.kind === "unauthenticated") return { kind: "signed_out" };
   if (r.kind === "not_found") return { kind: "gone" };
   return { kind: "down", message: refusal(r) };

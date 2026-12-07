@@ -28,7 +28,8 @@ const BAD_SHAPE = "E-FLD-003";
 
 const textOf = (code: string): string => errorText(code).entry.message;
 
-function sort(r: { status: number; code: string }): SaveResult {
+/** 口の断り → 画面の扱い（詳細の属性の欄 use-prop-save.ts も同じ振り分けを使う・K-1455） */
+export function sort(r: { status: number; code: string }): SaveResult {
   if (r.status === 403) return { kind: "toast", text: FORBIDDEN_TEXT, revert: true };
   if (r.status === 404) return { kind: "gone", text: textOf(NOT_FOUND) };
   if (r.status === 409) return { kind: "field", text: textOf(FIELD_CODES.has(r.code) ? r.code : BAD_SHAPE) };

@@ -140,7 +140,10 @@ test("K396-UI-003 手順 S1：未着手のチケットで「作業中」を選�
       quote_of_id: null,
       stage_key: "doing",
     });
-  await expect(page.locator('.k-detail-meta [data-part="stage"]')).toContainText("作業中");
+  // K-1454：属性の「状態」の行。K-1455（下絵 v104-notion-prop-stage）：書ける人の段は選ぶ欄の引き金（.k-kselect-trigger）の字
+  await expect(
+    page.locator('section.k-props .k-prop-row[data-prop="stage"]').locator('.k-kselect-trigger, [data-part="stage"]'),
+  ).toContainText("作業中");
   await expect(stageBtn(page)).toHaveText(/状態\s*変えない/);
 });
 /** 読み直しの答え（段が作業中になった詳細） */

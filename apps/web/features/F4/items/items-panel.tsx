@@ -1,91 +1,93 @@
 "use client";
-// 詳細の右のパネルの項目（K-1153）。形は下絵 features/F4/doc/detail-views.tsx の ItemsPanel と同じ：
-//   区（section[aria-label]・h2・k-detail-panel-sec）の中に dl.k-detail-fields の行（div.k-detail-field＝dt 名前・dd 値）。
-//   用意してある項目と会社が足した項目を同じ並びに入れる（見出しを分けない・D-150.36・D-150.37）：
-//   日付の型の会社の項目は「日付と時間」の終わり、ほかは「関連」の終わりに、並びの順で入れる。
-//   出すのは .k-detail-panel-body の中の区だけ（aside・タブは使う側＝K-571 の DetailPanel が持つ）。
-//   用意してある項目の中身は差し込み口（slots）で受ける。無ければ dd は空・グループと実績時間（actual）は渡したときだけ行を出す
+// 詳細の属性の並び（K-1153 → K-1454 で Notion の頁の作法の 1 本の並びに組み直した）。
+//   section.k-props（region「属性」）の中に notion-parts の PropRow を並べる（行の作りは写さない）。区（担当・日付と時間・関連）の見出しは無い。
+//   並び：状態・担当者・承認する人・優先度・種別・期限・開始日・予定時間・実績時間・節目・グループ・親・会社の項目（並びの順 position・型で分けない・D-150.36・D-150.37）。
+//   用意してある項目の中身は差し込み口（slots）で受ける。無ければ値は空。状態・種別・実績時間・グループは渡したときだけ行を出す
+//   （開発用の頁は渡さない・本物の詳細は detail-props.tsx が全部渡す）。会社の項目の行は K-1460 の共通の行の部品 FieldPropRow（field-prop-row.tsx）が組む（必須なら印・長い文章なら全幅）。
+//   確認項目は詳細の本文の下へ移った（K-1454・ここでは出さない）
+import {
+  CalendarDays,
+  CircleDot,
+  Clock,
+  CornerLeftUp,
+  Flag,
+  Milestone,
+  Tag,
+  User,
+  UserCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
+import { PropRow } from "@/features/F4/doc/notion/notion-parts";
+import { FieldPropRow } from "./field-prop-row";
 import "@/features/F4/doc/doc.css";
 import "@/features/F4/doc/extra.css";
 import { PanelValue, type PanelField } from "./panel-value";
 import { useFieldSave } from "./use-field-save";
 
 export type PanelSlot =
+  | "stage"
   | "assignee"
   | "approver"
   | "priority"
-  | "start"
+  | "kind"
   | "due"
+  | "start"
   | "estimate"
   | "actual"
-  | "group"
   | "milestone"
-  | "parent"
-  | "specs";
+  | "group"
+  | "parent";
 
 export interface ItemsPanelProps {
   ticketId: string;
   fields: readonly PanelField[];
   slots?: Partial<Record<PanelSlot, ReactNode>>;
-  /** 区に足す class（段 8 の期限の小窓を重ねる印 k-f7-due-anchor を「日付と時間」に付ける・K-599） */
-  sectionClass?: { dates?: string };
+  /** 並びに足す class（段 8 の期限の小窓を重ねる印 k-f7-due-anchor・K-599） */
+  className?: string;
   onReload: () => void;
 }
 
-const NO_SPECS = "確認項目はまだありません。足すと、終わったときに機械と人が確かめます";
-
-function Item({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="k-detail-field">
-      <dt>{k}</dt>
-      <dd>{v}</dd>
-    </div>
-  );
+interface RowDef {
+  key: PanelSlot;
+  name: string;
+  icon: LucideIcon;
+  /** 差し込みを渡したときだけ行を出す */
+  optional?: boolean;
 }
 
-function Section({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
-  return (
-    <section aria-label={name} className={className ? `k-detail-panel-sec ${className}` : "k-detail-panel-sec"}>
-      <h2>{name}</h2>
-      {children}
-    </section>
-  );
-}
+/** 用意してある項目の並び（試験とほかの葉が data-prop で当てる・K-1454 の当て所の表） */
+const ROWS: readonly RowDef[] = [
+  { key: "stage", name: "状態", icon: CircleDot, optional: true },
+  { key: "assignee", name: "担当者", icon: User },
+  { key: "approver", name: "承認する人", icon: UserCheck },
+  { key: "priority", name: "優先度", icon: Flag },
+  { key: "kind", name: "種別", icon: Tag, optional: true },
+  { key: "due", name: "期限", icon: CalendarDays },
+  { key: "start", name: "開始日", icon: CalendarDays },
+  { key: "estimate", name: "予定時間", icon: Clock },
+  { key: "actual", name: "実績時間", icon: Clock, optional: true },
+  { key: "milestone", name: "節目", icon: Milestone },
+  { key: "group", name: "グループ", icon: Users, optional: true },
+  { key: "parent", name: "親", icon: CornerLeftUp },
+];
 
-export function ItemsPanel({ ticketId, fields, slots = {}, sectionClass = {}, onReload }: ItemsPanelProps) {
+export function ItemsPanel({ ticketId, fields, slots = {}, className, onReload }: ItemsPanelProps) {
   const saver = useFieldSave(ticketId);
   const sorted = [...fields].sort((a, b) => a.position - b.position);
-  const row = (f: PanelField): ReactNode => (
-    <Item key={f.id} k={f.name} v={<PanelValue field={f} saver={saver} onReload={onReload} />} />
-  );
   return (
-    <>
-      <Section name="担当">
-        <dl className="k-detail-fields">
-          <Item k="担当者" v={slots.assignee} />
-          <Item k="承認する人" v={slots.approver} />
-          <Item k="優先度" v={slots.priority} />
-        </dl>
-      </Section>
-      <Section name="日付と時間" {...(sectionClass.dates ? { className: sectionClass.dates } : {})}>
-        <dl className="k-detail-fields">
-          <Item k="開始日" v={slots.start} />
-          <Item k="期限" v={slots.due} />
-          <Item k="予定時間" v={slots.estimate} />
-          {slots.actual !== undefined ? <Item k="実績時間" v={slots.actual} /> : null}
-          {sorted.filter((f) => f.field_type === "date").map(row)}
-        </dl>
-      </Section>
-      <Section name="関連">
-        <dl className="k-detail-fields">
-          {slots.group !== undefined ? <Item k="グループ" v={slots.group} /> : null}
-          <Item k="節目" v={slots.milestone} />
-          <Item k="親" v={slots.parent} />
-          {sorted.filter((f) => f.field_type !== "date").map(row)}
-        </dl>
-      </Section>
-      <Section name="確認項目">{slots.specs ?? <p className="k-f4d-hint">{NO_SPECS}</p>}</Section>
-    </>
+    <section aria-label="属性" className={className ? `k-props ${className}` : "k-props"}>
+      {ROWS.filter((r) => !r.optional || slots[r.key] !== undefined).map((r) => (
+        <PropRow key={r.key} icon={r.icon} name={r.name} propKey={r.key}>
+          {slots[r.key]}
+        </PropRow>
+      ))}
+      {sorted.map((f) => (
+        <FieldPropRow key={f.id} field={f}>
+          <PanelValue field={f} saver={saver} onReload={onReload} />
+        </FieldPropRow>
+      ))}
+    </section>
   );
 }

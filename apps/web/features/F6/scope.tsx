@@ -13,14 +13,15 @@ interface ScopeValue {
 
 const Scope = createContext<ScopeValue | null>(null);
 
-/** パネルのタブ（属性／やり取り）。DetailScope の外では null */
+/** パネルのタブ（やり取り／AI。"attr" は前の段の下絵のため型に残す）。DetailScope の外では null */
 export function usePanelTab(): ScopeValue | null {
   return useContext(Scope);
 }
 
 /** 区画をまたぐ状態の入れ物（DOM を足さない） */
 export function DetailScope({ children }: { ticket: SlotTicket; children: ReactNode }): ReactNode {
-  const [tab, setTab] = useState<PanelTab>("attr");
+  // 開いたときの今いるタブは「やり取り」（属性は題名の下へ移した・K-1454）
+  const [tab, setTab] = useState<PanelTab>("talk");
   const value = useMemo(() => ({ tab, setTab }), [tab]);
   return <Scope.Provider value={value}>{children}</Scope.Provider>;
 }

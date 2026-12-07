@@ -8,6 +8,7 @@
 //   使えない項目は role と aria-disabled と tabIndex で読み上げとキーボードに伝える（Enter でも動かない）
 //   767 以下にも上の帯を出す（高さ 48・D-147）：左に会社の印と名前、右に 探す（虫眼鏡を押すと帯の幅いっぱいに開く）・知らせの鈴・自分のメニュー。
 //   いまの場所と帯の題は出さない（題は本文の h1）。鈴は帯の 1 つだけで、本文の見出しの右には置かない。下のタブの「メニュー」の引き出しに自分のメニューは無い
+import { NavSkel, SkelBar } from "./skeleton";
 import { Menu as M } from "@base-ui/react/menu";
 import Link from "next/link";
 import { Bell, CircleUser, Inbox, LifeBuoy, PanelLeft, PanelRight, Search, X, type LucideIcon } from "lucide-react";
@@ -28,6 +29,8 @@ import { KanameSymbol } from "./brand";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
+import { personTone } from "./tone";
+import "@/features/F7/overview/tones.css";
 
 /** キャンバス（Main・MobileList）の絵の線をそのまま描く（flow の icon の名前と同じ鍵・K-138） */
 const CANVAS_ICON: Record<string, ReactNode> = {
@@ -135,13 +138,16 @@ export interface Group {
   tone: "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
 }
 export interface ShellProps {
+  /** 外枠の答えをまだ持っていない読み込み中（R13・K-1402）。会社名が無ければ会社名の所に、役が無ければ項目の所に棒を出す（まっさらにしない）。
+   *  PC の印の所は役の有無によらず棒（この PC に残した値で描く間も PC の状態は答えまで分からない） */
+  pending?: boolean;
   /** 役。分からないあいだ（読み中・ログインが切れた）は渡さない：役の項目を 1 つも出さない */
   role?: RoleId;
   /** いま見ている画面（flow の screen id） */
   screen: string;
   crumbs: Crumb[];
   workspace: { name: string; initial: string };
-  member: { name: string; initial: string };
+  member: { name: string; initial: string; id?: string };
   groups?: Group[];
   badges?: Partial<Record<string, number>>;
   notices?: number;
@@ -301,7 +307,7 @@ function MeMenu({
   slot,
 }: {
   me: NavItem[];
-  member: { name: string; initial: string };
+  member: { name: string; initial: string; id?: string };
   theme: Theme;
   onSignOut?: (() => void) | undefined;
   slot?: ReactNode;
@@ -309,7 +315,7 @@ function MeMenu({
   const path = usePathname();
   const face = (
     <>
-      <span className="k-avatar" aria-hidden="true">
+      <span className="k-avatar" aria-hidden="true" data-f7-tone={member.id ? personTone(member.id) : undefined}>
         {member.initial}
       </span>
       ▾
@@ -463,7 +469,9 @@ export function Shell(p: ShellProps) {
         )}
         <b className="k-nav-label k-ws-name">
           {/* 名前だけを … で切る（▾ は切らない。長い会社名で ▾ が隠れ、押せなくなっていた・K844-UI-012） */}
-          <span className="k-ws-name-t">{p.workspace.name}</span>
+          <span className="k-ws-name-t">
+            {p.pending && !p.workspace.name ? <SkelBar w="short" /> : p.workspace.name}
+          </span>
           {p.workspace.name ? " " : ""}
           {p.orgMenu !== undefined && (inSheet || !markSwitches) ? (
             <SlotMenu trigger={<button type="button" className="k-ws-switch" />} face="▾" label={ORG_LABEL}>
@@ -497,6 +505,19 @@ export function Shell(p: ShellProps) {
       {nav.main.map((it) => (
         <NavLink key={it.key} it={it} />
       ))}
+      {p.pending && !p.role ? (
+        <>
+          {(["half", "wide", "half", "half", "wide"] as const).map((w, i) => (
+            <NavSkel key={i} w={w} />
+          ))}
+          <div className="k-nav-label k-nav-sec">
+            <SkelBar w="chip" />
+          </div>
+          {(["half", "wide", "half"] as const).map((w, i) => (
+            <NavSkel key={`g${i}`} w={w} />
+          ))}
+        </>
+      ) : null}
       {p.groups?.length ? (
         <>
           <div className="k-nav-label k-nav-sec">
@@ -540,14 +561,18 @@ export function Shell(p: ShellProps) {
       {nav.bottom.map((it) => (
         <NavLink key={it.key} it={it} />
       ))}
-      <div
-        className="k-pc"
-        data-on={p.bridgeConnected || undefined}
-        title={p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}
-      >
-        <span className="k-pc-dot" aria-hidden="true" />
-        <span className="k-nav-label">{p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}</span>
-      </div>
+      {p.pending ? (
+        <NavSkel w="wide" />
+      ) : (
+        <div
+          className="k-pc"
+          data-on={p.bridgeConnected || undefined}
+          title={p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}
+        >
+          <span className="k-pc-dot" aria-hidden="true" />
+          <span className="k-nav-label">{p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}</span>
+        </div>
+      )}
       <KanameSymbol size={20} className="k-nav-brand" />
     </>
   );

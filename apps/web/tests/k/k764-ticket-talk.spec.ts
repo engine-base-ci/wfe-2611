@@ -259,12 +259,12 @@ test("K764-UI-014 スマホ（375）：「高本のAI」タブは詳細の下に
   await openTicket(page, 375);
   await openAi(page);
   await expect(page.locator(".k-detail")).toHaveAttribute("data-mtab", "ai");
-  await expect(page.locator("section.k-page").first()).toBeHidden();
+  await expect(page.locator("section.k-nsplit-main").first()).toBeHidden(); // K-1454：左の列は .k-nsplit-main
   await expect(page.locator(".k-room-tbar b")).toHaveText("EG-133 11 月分の請求書を送る");
   await expect(page.locator(".k-room-tbar span")).toHaveText("AI との相談");
   await page.getByRole("button", { name: "チケットの詳細へ戻る", exact: true }).click();
   await expect(aiRegion(page)).toHaveCount(0);
-  await expect(page.locator("section.k-page").first()).toBeVisible();
+  await expect(page.locator("section.k-nsplit-main").first()).toBeVisible();
 });
 
 test("K764-UI-015 幅 320・375・768・1024・1440 で、AI の区画を開いても横溢れ 0", async ({ page }) => {
@@ -369,13 +369,24 @@ const CTRL = [
   "opacity",
   "texts",
 ];
-const p = (role: string, sel: string, props: string[]): FidelityPair => ({
-  name: role,
-  role,
-  canvas: sel,
-  app: sel,
-  props,
-});
+// K-1481（精査 review2 F3）：K-1454 の後の本番は本文の側に属性の並びと確認項目の区画が入り、下絵 f5 は前のカードの形のまま（CS-E の決め）。
+// 1023 以下はパネルが本文の下に回るので、y はパネルの上端から読む（thread-mock の Y_FROM と同じ形・1440 も同じ読み方で比べる）
+const PANEL = "aside.k-detail-panel";
+const Y_FROM = {
+  max_width: 1440,
+  canvas: PANEL,
+  app: PANEL,
+  why: "パネルの上の本文の区画（属性の並び・確認項目）が下絵 f5 と本番で違うので、パネルの中の上下だけを比べる（K-1454・K-1481）",
+};
+const p = (role: string, sel: string, props: string[]): FidelityPair =>
+  ({
+    name: role,
+    role,
+    canvas: sel,
+    app: sel,
+    props,
+    ...(props.includes("y") && role !== "band-acts" ? { y_from: Y_FROM } : {}),
+  }) as FidelityPair;
 const PANEL_PAIRS: FidelityPair[] = [
   p("ptabs", ".k-detail-tabs", ["x", "y", "width", "texts"]),
   p("ptab-on", '.k-detail-tabs [aria-current="page"]', CTRL),
@@ -401,6 +412,10 @@ const SKIP = [
   "looking:texts",
   "aside:texts",
   "ptabs:texts",
+  // K-1454：本番のタブは「やり取り」「<名>のAI」の 2 つ・下絵 f5 は前の 3 つ（項目・やり取り・AI）。今いる AI のタブは 3 つ目から 2 つ目に移るので横の位置を比べない（下絵は替えない・CS-E の決め）
+  "ptab-on:x",
+  // K-1481（精査 review2 F3 と同じ形）：帯は本文の側（パネルの外）で、本番は帯の上に属性の並びが入る・下絵 f5 は前のカードの形のまま。上下の位置は比べない（幅・高さ・字の大きさ・色は比べる）
+  "band-acts:y",
   "band-acts:texts",
   "band-acts:opacity",
   "band-acts:当たった数",

@@ -3,10 +3,15 @@
 //   外枠の口（getOpsShell）を 1 回読み、401・403 FORBIDDEN（入っていない・役が違う）は運営のログインへ（顧客の画面へは送らない）、
 //   403 MFA_REQUIRED（パスキーを付けるだけのセッション・K-945）は /ops/setup へ。ほかの失敗は数の印だけ出さない（文は足さない）。
 //   /ops/login と /ops/setup は包まない（外枠の口を呼ばない）。右上の人はログインの人（認証の部品のセッションの名前）
+//   答えを待つ間（K-1409・D-144.9）：この PC に運営の印（lib/shell-view の kaname.shell-view-ops）があればメニューの項目を出し、
+//   無い（印 kaname.token が無いときも）ならメニューの所に棒。どちらも本文は棒で、頁は答えの後に描く（頁の口を答えの前に呼ばない）
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { LoadingBody } from "@/components/k";
 import type { Crumb } from "@/components/k/shell";
+import { getToken } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
+import { readOpsView, type OpsView } from "@/lib/shell-view";
 import { OPS_NAV, OPS_TEAM_NAV, OpsShell, type OpsNavItem, type OpsScreen } from "./ops-shell";
 import { useOpsShell } from "./use-ops-shell";
 
@@ -56,28 +61,53 @@ export function useOpsCrumbs(crumbs: Crumb[]): void {
   }, [set, key]);
 }
 
+const noSubscribe = () => () => {};
+/** 印があるときだけ残した運営の印を読む（印が無ければ使わない＝運営でない人に運営のメニューを見せない） */
+const keptOpsView = (): OpsView | null => (getToken() ? readOpsView() : null);
+const noView = (): OpsView | null => null;
+
 function Frame({ path, children }: { path: string; children: ReactNode }) {
   const router = useRouter();
   const shell = useOpsShell();
   const { session } = useSession();
   const [crumbs, setCrumbs] = useState<Crumb[] | null>(null);
+  const kept = useSyncExternalStore(noSubscribe, keptOpsView, noView);
   const r = shell.data;
   useEffect(() => {
     if (r?.kind === "login") router.replace(`/ops/login?next=${encodeURIComponent(path + window.location.search)}`);
     else if (r?.kind === "setup") router.replace("/ops/setup");
   }, [r, router, path]);
-  // 外枠の口の答えが来るまで・移る間は描かない（入っていない人に運営のメニューを見せない）
-  if (shell.isPending || r?.kind === "login" || r?.kind === "setup") return null;
+  // 移る間は描かない（入っていない人に運営のメニューを見せない）
+  if (r?.kind === "login" || r?.kind === "setup") return null;
   const screen = opsScreenOf(path);
   const name = session?.user.name || session?.user.email || "";
+  const operator = { name, initial: name.slice(0, 1) };
+  if (shell.isPending)
+    return kept ? (
+      <OpsShell
+        screen={screen}
+        crumbs={[{ label: navOf(screen).label }]}
+        badges={{}}
+        operator={operator}
+        hrefs={OPS_HREFS}
+      >
+        <LoadingBody />
+      </OpsShell>
+    ) : (
+      <OpsShell pending screen={screen} crumbs={[]} operator={operator} hrefs={OPS_HREFS}>
+        <LoadingBody />
+      </OpsShell>
+    );
   const counts = r?.kind === "ok" ? r.counts : {};
+  // 人の色の id は外枠の口の operator.member_id（members.id＝/ops/team の行の id と同じ）。ログインの id は渡さない（K-1487）
+  const me = r?.kind === "ok" ? (r.data.operator as { member_id?: unknown } | undefined)?.member_id : undefined;
   return (
     <CrumbsContext.Provider value={setCrumbs}>
       <OpsShell
         screen={screen}
         crumbs={crumbs ?? [{ label: navOf(screen).label }]}
         badges={counts}
-        operator={{ name, initial: name.slice(0, 1) }}
+        operator={{ ...operator, ...(typeof me === "string" ? { id: me } : {}) }}
         hrefs={OPS_HREFS}
       >
         {children}

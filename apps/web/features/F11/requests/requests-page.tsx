@@ -6,7 +6,7 @@
 //   K-899：案があれば題・種別・担当・期限（M/D）・費用・届け先と理由・聞きたいことを出す。PC がつながっていて案が無ければ「案を作る」（use-request-draft）。
 //   PC なしで手で書いた題名と期限、または案の値は、チケットを作る小窓の初期値になる（createInitialOf。小窓に渡すのは K-930 の小窓の props）
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Callout, Empty, ErrorState, Loading, NoAccess, PAGE_ERROR } from "@/components/k";
+import { Callout, Empty, ErrorState, BrandLoading, NoAccess, PAGE_ERROR } from "@/components/k";
 import { getToken } from "@/lib/api/client";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { AskDialog, CreateTicketDialog, DeclineDialog, type CreateValues } from "./dialogs";
@@ -176,12 +176,12 @@ export function RequestsPage({ id }: { id?: string }) {
   const oneErr = failureOf(one.error);
   const main = (() => {
     if (list.isError) {
-      if (listErr?.status === 401) return <Loading label={LOADING} />;
+      if (listErr?.status === 401) return <BrandLoading label={LOADING} />;
       if (listErr?.kind === "forbidden") return <NoAccess />;
       return <ErrorState code={PAGE_ERROR.loadFailed} acts={[() => void list.refetch()]} />;
     }
     if (oneErr?.kind === "not_found") return <NotFound />;
-    if (!list.data) return <Loading label={LOADING} />;
+    if (!list.data) return <BrandLoading label={LOADING} />;
     if (items.length === 0 && !id)
       return (
         <Empty title="届いた依頼はまだありません">ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。</Empty>
@@ -211,7 +211,7 @@ export function RequestsPage({ id }: { id?: string }) {
     if (!one.data || !pickedId)
       return (
         <DetailState>
-          <Loading label={LOADING} />
+          <BrandLoading label={LOADING} />
         </DetailState>
       );
     const d = one.data;

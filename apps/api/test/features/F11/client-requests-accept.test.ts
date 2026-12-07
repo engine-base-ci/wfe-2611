@@ -89,7 +89,8 @@ const chatOf = async (t: string) =>
       from_request: boolean;
       created_at: Date;
     }>(
-      "select kind, author_member_id, body, guest_visible, from_request, created_at from ticket_messages where ticket_id = $1 order by created_at, id",
+      // K-1465・K-1466：作成・ゲストへの共有の更新の行（kind change・引き金）はチャットではないので外す
+      "select kind, author_member_id, body, guest_visible, from_request, created_at from ticket_messages where ticket_id = $1 and kind <> 'change' order by created_at, id",
       [t],
     )
   ).rows;

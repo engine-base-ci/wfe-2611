@@ -124,6 +124,36 @@ def ref(v: str) -> str:
     return re.sub(r"\{(\w+)\.([\w-]+)\}", sub, str(v))
 
 
+TONE_PROP = {"tone": "--k-f7-tone", "soft": "--k-f7-tone-soft", "ink": "--k-f7-tone-ink"}
+TONES_CSS = Path("apps/web/features/F7/overview/tones.css")
+
+
+def tone_blocks() -> list[str]:
+    """見え方の色の段（正本の tones:・K-1434）→ [data-f7-tone="<段>"] { --k-f7-tone… }。参照先の色が正本に無ければ赤"""
+    L: list[str] = []
+    for name, spec in (d.get("tones") or {}).items():
+        if set(spec) != set(TONE_PROP):
+            sys.exit(f"色の段 {name} は tone・soft・ink の 3 つを持つ（今は {sorted(spec)}）")
+        L.append(f'[data-f7-tone="{name}"] {{')
+        for p, var in TONE_PROP.items():
+            m = re.fullmatch(r"\{(\w+)\.([\w-]+)\}", str(spec[p]))
+            if not m or m.group(1) not in GROUP or m.group(2) not in (d.get(m.group(1)) or {}):
+                sys.exit(f"色の段 {name} の {p} の参照が正本の色に無い: {spec[p]}")
+            L.append(f"  {var}: {ref(spec[p])};")
+        L.append("}")
+    return L
+
+
+def tones_css_drift(blocks: list[str]) -> list[str]:
+    """features/F7/overview/tones.css（段 8 の部品が読む写し）が正本の色の段と同じ宣言か（字の並びでなく 段・変数・値 の組で比べる）"""
+    if not TONES_CSS.exists():
+        return []
+    pat = re.compile(r'\[data-f7-tone="([\w-]+)"\]\s*\{([^}]*)\}')
+    decl = lambda s: {(n, k, v.strip()) for n, body in pat.findall(s) for k, v in re.findall(r"(--k-[\w-]+)\s*:\s*([^;]+);", body)}
+    want, got = decl("\n".join(blocks)), decl(re.sub(r"/\*[\s\S]*?\*/", "", TONES_CSS.read_text(encoding="utf-8")))
+    return [f"{TONES_CSS} に無い・違う: {x}" for x in sorted(want - got)] + [f"{TONES_CSS} に余分: {x}" for x in sorted(got - want)]
+
+
 def palette(P: dict, ind: str) -> list[str]:
     return [f"{ind}--k-{GROUP[g]}{k}: {v};" for g in GROUP for k, v in (P.get(g) or {}).items()]
 
@@ -188,6 +218,12 @@ def web() -> list[str]:
     L.append("  --k-scheme: dark;")
     L += palette(dark, "  ")
     L.append("}")
+    # 見え方の色の段（正本の tones:）。:root には書かない（段を付けた要素の中だけで効く・tones.css と同じ形）
+    blocks = tone_blocks()
+    drift = tones_css_drift(blocks)
+    if drift:
+        sys.exit("色の段の写し（tones.css）が正本と違う:\n  " + "\n  ".join(drift))
+    L += blocks
     # Tailwind の道具（bg-k-card など）も同じ変数を読む
     L.append("@theme inline {")
     for g in GROUP:

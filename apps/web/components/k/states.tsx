@@ -1,13 +1,15 @@
 "use client";
 // 4 つの状態（空・読み込み中・失敗・権限が無い）とエラーの 1 件（K-26・D-069）。どの画面でも同じ形で出す
 //   失敗・権限が無いの文言は正本の 1 件（errorText）。画面は「どの 1 件か」と「一手を押したら何をするか」だけを渡す
-//   読み込み中は 3 秒より長いときだけ出す（すぐ読めるときにちらつかせない・キャンバスの OnLoading）
+//   読み込み中：外枠の中の頁は待たずに棒（Loading＝LoadingBody・K-1401・D-144.9）。外枠の無い入口の箱・ゲストのポータル・
+//   小さな箱は積み石（BrandLoading）のまま、3 秒より長いときだけ出す（すぐ読めるときにちらつかせない・D-144.8）
 //   書き方の決まり（キャンバスの OnError）：何が起きたか と 次に何をすればよいか を 1 文ずつ・番号は小さく末尾に
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "./button";
 import { Callout } from "./notice";
 import { PAGE_ERROR, errorText } from "./error-of";
 import { KanameLoading } from "./brand-loading";
+import { LoadingBody, type PageShape } from "./skeleton";
 
 /** 空のとき。icon は見出しの上の印（キャンバス ApEmpty の ✓・K-231）。読み上げには見出しで伝えるので印は読ませない */
 export function Empty({
@@ -35,7 +37,13 @@ export function Empty({
   );
 }
 
-export function Loading({ label = "読み込んでいます…", delayMs = 3000 }: { label?: string; delayMs?: number }) {
+/** 外枠の中の頁の読み込み中：待たずにデータの所へ棒を出す（時計を持たない）。label は読み上げの字 */
+export function Loading({ label = "読み込んでいます…", shape = "lines" }: { label?: string; shape?: PageShape }) {
+  return <LoadingBody label={label} shape={shape} />;
+}
+
+/** 外枠の無い箱（入口・ゲストのポータル・探す箱・鈴の箱）の読み込み中：積み石の印と字を delayMs より長いときだけ出す */
+export function BrandLoading({ label = "読み込んでいます…", delayMs = 3000 }: { label?: string; delayMs?: number }) {
   const [show, setShow] = useState(delayMs <= 0);
   useEffect(() => {
     if (delayMs <= 0) return;

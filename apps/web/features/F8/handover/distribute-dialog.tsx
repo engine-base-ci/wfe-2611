@@ -117,6 +117,7 @@ export function DistributeFlow({
     <DistributeDialog
       open={open}
       to={dest.name}
+      {...(dest.kind === "member" ? { toId: dest.id } : {})}
       toGroup={dest.kind === "group"}
       reason={reason}
       ask={ask}

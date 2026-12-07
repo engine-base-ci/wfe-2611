@@ -8,8 +8,11 @@ import type { HookReply } from "../../contract/deps.js";
 import { dueFields } from "../F7/due/fields.js";
 import { ticketEstimateFields } from "../F4/ticket-estimate/fields.js";
 import { ticketFieldsFields } from "../F4/ticket-fields/fields.js";
+import { ticketKindScopeFields } from "../F4/ticket-kind-scope/fields.js";
 import { ticketSortFields } from "../F4/ticket-sort/fields.js";
+import { ticketTitleFields } from "../F4/ticket-title/fields.js";
 import { progressFields } from "../F6/progress/fields.js";
+import { ticketMilestoneFields } from "../F4/ticket-milestone/fields.js";
 
 /** 組の答え：書けた（答えの data に足す鍵）か、断った（その答えをそのまま返し、同じ処理で書いた物は全部戻す） */
 export type GroupResult = { ok: true; data: Row } | { ok: false; reply: HookReply };
@@ -19,15 +22,23 @@ export type GroupResult = { ok: true; data: Row } | { ok: false; reply: HookRepl
 export interface TicketFieldGroup {
   name: string;
   fields: readonly string[];
+  /** 送った字のまま受ける欄の名前（入口の NFKC と前後の空白の揃えを当てない・K-1456 の題名）。送られたら update.ts が体を読み直して字を渡す */
+  asSent?: readonly string[];
   inputIssues?: (raw: Row) => HookReply | null;
   apply: (cl: pg.PoolClient, ticketId: string, input: Row) => Promise<GroupResult>;
 }
 
-/** 欄の組の並び（この順に apply を呼ぶ）。K-387：段・実績・保留（F6/progress）／K-440：優先度・親（F4/ticket-sort）／K-564：会社の項目の値（F4/ticket-fields）／K-583：予定時間（F4/ticket-estimate）／K-483：期限・開始日（F7/due） */
+/** 欄の組の並び（この順に apply を呼ぶ）。K-387：段・実績・保留（F6/progress）／K-440：優先度・親（F4/ticket-sort）／
+ *  K-1457：種別とグループ（F4/ticket-kind-scope・会社の項目の値より先：種別と値を 1 回で送ると、値は新しい種別で確かめる）／
+ *  K-564：会社の項目の値（F4/ticket-fields）／K-583：予定時間（F4/ticket-estimate）／K-483：期限・開始日（F7/due）／
+ *  K-1492：節目（F4/ticket-milestone）／K-1456：題名（F4/ticket-title） */
 export const TICKET_FIELD_GROUPS: readonly TicketFieldGroup[] = [
   progressFields,
   ticketSortFields,
+  ticketKindScopeFields,
   ticketFieldsFields,
   ticketEstimateFields,
   dueFields,
+  ticketMilestoneFields,
+  ticketTitleFields,
 ];

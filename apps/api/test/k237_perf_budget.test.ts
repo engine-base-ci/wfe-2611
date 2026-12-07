@@ -112,6 +112,25 @@ beforeAll(async () => {
       shellHooks: (pool: pg.Pool) => Record<string, Hook>;
     }
   ).shellHooks(appPool);
+  // 作る面が開いたときに読むマスタの口（台帳に行を足した K-1442 の ticket_stages・ticket_milestones と K-1427 の ticket_priorities）。持ち主の葉
+  //   （K-705・K-1490・K-1422）の hooks のファイルを shell と同じく読んで差す（差さないと 501 になる）。工場は HookDeps のうち appPool だけを読む
+  const masterHooks = await Promise.all(
+    (
+      [
+        ["ticket-stages-write.ts", "ticketStagesHooks"],
+        ["ticket-milestones.ts", "ticketMilestonesHooks"],
+        ["ticket-priorities.ts", "ticketPrioritiesHooks"],
+      ] as const
+    ).map(async ([file, name]) => {
+      const mod = (await import(join(HERE, "..", "src", "hooks", file))) as Record<
+        string,
+        (d: { appPool: pg.Pool }) => Record<string, Hook>
+      >;
+      const make = mod[name];
+      if (typeof make !== "function") throw new Error(`${file} に ${name} が無い`);
+      return make({ appPool });
+    }),
+  );
   const made = keepAuth(
     createAuth({
       authDatabaseUrl: AUTH_URL,
@@ -160,6 +179,7 @@ beforeAll(async () => {
         ...shellHooks,
         ...ticketTimelineHooks(appPool),
         ...ticketDecisionHooks(appPool),
+        ...Object.assign({}, ...masterHooks),
       },
       limits: {},
     },

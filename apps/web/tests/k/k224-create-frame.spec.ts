@@ -35,31 +35,22 @@ test("K224-UI-004 作り方：自分で書く が今いる（aria-current）・A
   expect(await page.locator("header.k-page-head").innerText()).not.toContain("準備中");
 });
 
-test("K224-UI-005 下書きの保存の状態：開いた直後は字なし・残すと「下書きを自動で保存しました（10:42）」（答えの saved_at を日本時間で）・残せないと帯は短く「下書きを残せませんでした」で、知らせの箱の「下書きをサーバーに残せませんでした」と同じ文は 2 回出ない", async ({
+test("K224-UI-005 下書きの保存の状態（K-1470・D-128.180 で替えた）：書いている間は残さないので、頭に保存の状態（status「下書きの保存」）を出さない。書いても下書きを残す口は呼ばず、一覧の口は開いたときの先読み（件数・K-1472）の 1 回まで", async ({
   page,
 }) => {
   const m = await mockCreate(page);
-  // 下書きの一覧の口を読んだ回数（保存の時刻は保存の口の答えから読み、保存のたびに一覧を読み直さない）
   let draftLists = 0;
   page.on("request", (r) => {
     if (r.method() === "GET" && /\/api\/v1\/me\/ticket-drafts$/.test(r.url())) draftLists += 1;
   });
   await openCreate(page);
   await loaded(page);
-  const listsAtOpen = draftLists;
-  const status = page.locator('header.k-page-head [role="status"][aria-label="下書きの保存"]');
-  await expect(status).toHaveText("");
+  await expect(page.locator('header.k-page-head [aria-label="下書きの保存"]')).toHaveCount(0);
   await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る");
-  await expect.poll(() => m.draftSaves.length).toBeGreaterThan(0);
-  await expect(status).toHaveText("下書きを自動で保存しました（10:42）");
-  m.draftSaveStatus = 500;
-  await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る 2");
-  await expect(status).toHaveText("下書きを残せませんでした");
-  await expect(status).not.toContainText("保存しました");
-  // 知らせの箱は今までどおり「下書きをサーバーに残せませんでした」＋「書いたものはこの画面に残っています」。同じ文は画面に 1 つだけ
-  await expect(page.getByText("下書きをサーバーに残せませんでした", { exact: true })).toHaveCount(1);
-  await expect(page.getByText(/書いたものはこの画面に残っています/).first()).toBeVisible();
-  expect(draftLists, "保存のたびに下書きの一覧を読み直さない").toBe(listsAtOpen);
+  await expect(page.locator('header.k-page-head [aria-label="下書きの保存"]')).toHaveCount(0);
+  await expect(page.getByText(/自動で保存/)).toHaveCount(0);
+  expect(m.draftSaves).toEqual([]);
+  expect(draftLists, "書いても一覧の口を読み直さない（開いたときの先読みだけ）").toBeLessThanOrEqual(1);
 });
 
 test("K224-UI-012 本文の主ボタンは「作る」1 つだけ", async ({ page }) => {
@@ -71,63 +62,40 @@ test("K224-UI-012 本文の主ボタンは「作る」1 つだけ", async ({ pag
   await expect(primaries).toHaveText("作る");
 });
 
-test("K224-UI-013 「下書きのまま閉じる」：作る面が閉じて /tickets・下書きは消さず、開き直すと続きが出る。前の保存の答えを待つ間に続けて打った字も、閉じる前にサーバーへ残す", async ({
+test("K224-UI-013 「下書きのまま閉じる」（K-1470 で替えた）：押したときに今の中身を残す口に 1 回送り、作る面が閉じて /tickets。下書きは消さない。開き直した ?new=1 は空（続きは下書きから開いたときだけ）", async ({
   page,
 }) => {
-  // 時計を止めて、書いてから少し待って送る保存（600ms）を試験が進めた分だけ進める（決めた時間は待たない）
-  const t0 = new Date("2026-11-16T10:00:00+09:00");
-  await page.clock.install({ time: t0 });
-  await page.clock.pauseAt(t0);
   const m = await mockCreate(page);
-  // 1 回目の保存の答えを止めておき、答える前に続けて打つ
-  const first = gate();
-  let posts = 0;
-  await page.route(/\/api\/v1\/me\/ticket-drafts$/, async (route) => {
-    if (route.request().method() === "POST" && posts++ === 0) await first.wait;
-    await route.fallback();
-  });
   await openCreate(page);
   await loaded(page);
   const title = page.getByRole("textbox", { name: "題名", exact: true });
-  await title.fill("閉じる前");
-  await page.clock.runFor(600);
-  await expect.poll(() => posts).toBe(1);
-  await title.fill("閉じる前の題名"); // 次の保存は、まだ時計を進めていないので待っている
-  first.open();
-  await expect(page.locator('header.k-page-head [role="status"][aria-label="下書きの保存"]')).toContainText(
-    "保存しました",
-  ); // 1 回目の答えが届いた
+  await title.fill("閉じる前の題名");
   await page.getByRole("button", { name: "下書きのまま閉じる" }).click();
   await expectArrived(page, /\/tickets$/);
   await expect(form(page)).toHaveCount(0);
-  // 閉じる前に続けて打った字までサーバーに残っている（閉じた時点で待っていた保存を捨てない）
+  await expect.poll(() => m.draftSaves).toHaveLength(1);
+  await expect.poll(() => JSON.stringify(m.draftSaves[0])).toContain("閉じる前の題名");
   await expect.poll(() => m.drafts.some((d) => JSON.stringify(d.body).includes("閉じる前の題名"))).toBe(true);
-  await page.evaluate(() => window.localStorage.clear()); // この PC の写しから戻らないようにして、サーバーに残っていることを見る
   await page.goto("/tickets?new=1");
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("閉じる前の題名");
+  await loaded(page);
+  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("");
   expect(m.draftDeletes).toBe(0);
 });
 
-test("K224-UI-014 書きかけの読み込み：帯はすぐ出る・文は 2 秒では出ず 3 秒を過ぎると出る（3 秒たっても終わらないときだけ・D-144.8）・読み終えるまで欄を出さない", async ({
+test("K224-UI-014 開いた直後の読み込み（K-1470 で替えた）：?new=1 は下書きを読まないので、帯も欄もすぐ出て「書きかけを読み込んでいます」は 3 秒たっても出ない（下書きから開いたときの読み込みは K1470-UI-020）", async ({
   page,
 }) => {
   const slow = gate();
-  // 時刻を決めて入れ、開く前からその時刻で止める（画面の今の時刻を読んでから止めると、読んだ後に進んだ分で「過去へは止められない」になる）。
-  //   止めたまま開くので、読み込みの文の 3 秒の時計は試験が進めた分だけ進む
   const t0 = new Date("2026-11-16T10:00:00+09:00");
   await page.clock.install({ time: t0 });
   await page.clock.pauseAt(t0);
   await mockCreate(page, { holdDrafts: slow.wait });
   await openCreate(page);
   await expect(page.locator("header.k-page-head h1")).toHaveText("チケットを作る");
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveCount(0);
-  await page.clock.runFor(2000);
+  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toBeVisible();
+  await page.clock.runFor(3100);
   await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
-  await page.clock.runFor(1100);
-  await expect(page.getByText("書きかけを読み込んでいます…")).toBeVisible();
   slow.open();
-  await loaded(page);
-  await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
 });
 
 test("K224-UI-015 作ったことを知らせる人：名前で絞り込む欄に「佐」と打つと佐藤だけが出て、選ぶと作る口に佐藤の id が届く。絞り込む欄の Enter では作らない", async ({

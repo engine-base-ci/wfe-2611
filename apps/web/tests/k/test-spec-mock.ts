@@ -109,10 +109,14 @@ export interface SpecMock {
 
 const renumber = (rows: SpecApi[]): SpecApi[] => rows.map((s, i) => ({ ...s, position: i + 1 }));
 
-export async function mockTestSpecs(
-  page: Page,
-  o: Partial<Pick<SpecMock, "specs" | "canEdit" | "readStatus">> = {},
-): Promise<SpecMock> {
+/** 本物の詳細の頁（K-1454 の後・K-1459）で使うとき：ticket に詳細のチケットの id を渡すと、確認項目の口（test-specs・test_specs）だけを受け、
+ *  ほかの口は先に付けた道具（detail-body-mock・notion-detail-mock）に回す（この道具は後に付けるので先に当たる） */
+export interface SpecMockOptions extends Partial<Pick<SpecMock, "specs" | "canEdit" | "readStatus">> {
+  ticket?: string;
+}
+
+export async function mockTestSpecs(page: Page, o: SpecMockOptions = {}): Promise<SpecMock> {
+  const ticket = o.ticket ?? TICKET;
   const m: SpecMock = {
     specs: o.specs ?? fiveSpecs(),
     canEdit: o.canEdit ?? true,
@@ -129,20 +133,22 @@ export async function mockTestSpecs(
       return () => open();
     },
   };
-  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
+  // 本物の詳細で使うときは、口の札と外枠の口は先に付けた詳細の道具が持つ
+  if (!o.ticket) await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await page.route(API_RE, async (route: Route, req: Request) => {
+  const only = /\/api\/v1\/(tickets\/[^/]+\/test-specs|test_specs\/)/;
+  await page.route(o.ticket ? only : API_RE, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;
     const method = req.method();
     let r: Reply = err(404, "NOT_FOUND");
-    if (p === `/api/v1/tickets/${TICKET}/test-specs` && method === "GET") {
+    if (p === `/api/v1/tickets/${ticket}/test-specs` && method === "GET") {
       m.reads++;
       const forced = m.force.list.shift();
       if (forced) r = forced;
       else if (m.readStatus !== 200) r = failed();
       else
         r = { status: 200, body: { data: m.specs, meta: { count: m.specs.length, limit: 500, can_edit: m.canEdit } } };
-    } else if (p === `/api/v1/tickets/${TICKET}/test-specs` && method === "POST") {
+    } else if (p === `/api/v1/tickets/${ticket}/test-specs` && method === "POST") {
       const b = req.postDataJSON() as Record<string, unknown>;
       m.adds.push(b);
       await m.gate;

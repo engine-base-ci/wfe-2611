@@ -285,12 +285,15 @@ describe("K-441 つながりの口", () => {
     }
   });
 
-  it("K441-API-005 足す：関連 → 201・DB の行 1・証跡 1・相手側の一覧にも出る・やり取りと受け箱は増えない", async () => {
+  it("K441-API-005 足す：関連 → 201・DB の行 1・証跡 1・相手側の一覧にも出る・受け箱は増えない・やり取りはリンクの更新の行（K-1466）のほかは増えない", async () => {
     const w = await world();
     const a = await mk(w, w.g1);
     const b = await mk(w, w.g1);
     const msgs0 = (
-      await f.admin.query("select count(*)::int as n from ticket_messages where tenant_id = $1", [w.tenantId])
+      await f.admin.query(
+        "select count(*)::int as n from ticket_messages where tenant_id = $1 and not (kind = 'change' and changes->0->>'field' = 'link')",
+        [w.tenantId],
+      )
     ).rows[0].n;
     const note0 = (
       await f.admin.query("select count(*)::int as n from notifications where tenant_id = $1", [w.tenantId])
@@ -316,8 +319,12 @@ describe("K-441 つながりの口", () => {
     expect(sorted(au[0]!["payload"] as object)).toEqual(["kind", "ticket_id", "other_ticket_id"].sort());
     expect((await listOk(w.boss, b.id)).map((x) => [x.id, x.side, x.other.id])).toEqual([[l.id, null, a.id]]);
     expect(
-      (await f.admin.query("select count(*)::int as n from ticket_messages where tenant_id = $1", [w.tenantId])).rows[0]
-        .n,
+      (
+        await f.admin.query(
+          "select count(*)::int as n from ticket_messages where tenant_id = $1 and not (kind = 'change' and changes->0->>'field' = 'link')",
+          [w.tenantId],
+        )
+      ).rows[0].n,
     ).toBe(msgs0);
     expect(
       (await f.admin.query("select count(*)::int as n from notifications where tenant_id = $1", [w.tenantId])).rows[0]

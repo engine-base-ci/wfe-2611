@@ -4,7 +4,8 @@ import { createElement as h, Fragment, type ReactNode } from "react";
 import { stage5ChangeText, type ChangeCtx } from "@/features/F4/thread-lines/change-text";
 import { knowledgeRowOf } from "@/features/F9/knowledge/ticket-rows";
 import { isExpanded } from "@/features/F9/knowledge/ticket-rows-shape";
-import { Mention, type Person, type PostView, type ThreadItem, type Tone } from "./views";
+import { actorView, whoOf, type Actor } from "./actor";
+import { Mention, type PostView, type ThreadItem } from "./views";
 
 export interface Who {
   member_id: string;
@@ -51,7 +52,8 @@ export interface TimelineItem {
   id: string;
   kind: TimelineKind;
   at: string;
-  actor: Who | null;
+  /** 誰が（K-1462：人・持ち主つきの AI・自動の処理・持ち主の無い AI は null） */
+  actor: Actor;
   message: MessageView | null;
   changes: ChangeView[] | null;
   run: RunView | null;
@@ -98,13 +100,9 @@ const mmdd = (at: string): string => {
 export const dayLabel = (at: string): string => `${mmdd(at)}（${partsOf(at)["weekday"]}）`;
 
 // ---------------------------------------------------------------- 人
-const TONES: readonly Tone[] = ["lavender", "indigo", "teal"];
 const callOf = (w: Who): string => w.call_name ?? w.display_name;
-function personOf(w: Who | null, nameOf: (w: Who) => string): Person {
-  if (!w) return { name: "AI", initial: "AI" };
-  const sum = [...w.member_id].reduce((n, c) => n + c.charCodeAt(0), 0);
-  return { name: nameOf(w), initial: callOf(w).slice(0, 1), tone: TONES[sum % TONES.length] as Tone };
-}
+/** 名前と顔は actor.ts の 1 つ（人・〈名前〉のAI・自動の処理・知らない形は AI・K-1468） */
+const personOf = actorView;
 const joinNames = (ws: readonly Who[]): string => ws.map(callOf).join("・");
 
 // ---------------------------------------------------------------- 本文
@@ -227,6 +225,12 @@ interface At {
   length: number;
 }
 
+/** 実行の 1 枚の持ち主の呼ばれ方（人の行の形のときだけ・ほかは空。出し方は K-392 のまま） */
+const runOwner = (a: Actor): string => {
+  const w = whoOf(a);
+  return w ? callOf(w) : "";
+};
+
 function itemOf(it: TimelineItem, ctx: ChangeCtx, at: At, openRun?: (runId: string) => void): ThreadItem | null {
   const time = hhmm(it.at);
   switch (it.kind) {
@@ -236,17 +240,11 @@ function itemOf(it: TimelineItem, ctx: ChangeCtx, at: At, openRun?: (runId: stri
       // ナレッジの 3 つの行（守る物・開いたページ・守れていなかった決まり）は段 10 の部品が作る（K-702）
       const knowledge = knowledgeRowOf(it.changes, { time, expanded: isExpanded(at.index, at.length) });
       if (knowledge) return knowledge;
-      const who = it.actor;
+      const who = personOf(it.actor, callOf);
       return {
         kind: "line",
-        who: personOf(who, callOf),
-        text: h(
-          Fragment,
-          null,
-          h("b", null, who ? callOf(who) : "AI"),
-          " が",
-          joinParts(changeParts(it.changes ?? [], ctx)),
-        ),
+        who,
+        text: h(Fragment, null, h("b", null, who.name), " が", joinParts(changeParts(it.changes ?? [], ctx))),
         time,
       };
     }
@@ -257,7 +255,7 @@ function itemOf(it: TimelineItem, ctx: ChangeCtx, at: At, openRun?: (runId: stri
       if (!r) return null;
       return {
         kind: "run",
-        title: h(Fragment, null, h("b", null, `${it.actor ? callOf(it.actor) : ""}のAI`), ` が${r.summary}`),
+        title: h(Fragment, null, h("b", null, `${runOwner(it.actor)}のAI`), ` が${r.summary}`),
         meta: runMeta(r),
         result: RUN_RESULT[r.result] ?? r.result,
         ...(openRun ? { onOpen: () => openRun(r.id) } : {}),

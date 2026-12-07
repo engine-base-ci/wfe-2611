@@ -1,6 +1,6 @@
 // チケットの一覧の口（K-92）の問い合わせの確かめと、次の分の鍵（keyset のカーソル）。DB に触らない純粋な関数だけ。
 //   問い合わせ：view（mine／all・既定 mine）・q（100 文字まで）・scope_id（uuid）・limit（1〜100・既定 50）・cursor（この口が出した鍵）。
-//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473）：kind_id・stage_id・assignee_id・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving。
+//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473・K-1494・K-1429）：kind_id・stage_id・assignee_id・kind_ids・assignee_ids（uuid をコンマで 8 個まで・K-1449）・milestone_id（K-1494）・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving・priority（K-1429）。
 //   並びの表（SORTS）と見せる欄（FIELD_KEYS）の値の確かめもここ（sort・fields は where に足さない欄）。K-474 は数の札を足す。
 //   表に無い欄（LIST_FIELDS のうち FILTERS に無い物＝NOT_YET）は「まだ使えない」で 422・E-VAL-018（黙って無視しない・D-128.152）。sort の列名の形は入口（op.ts）が先に確かめる
 //   確かめる順：①まだの欄（422・E-VAL-018）→ ②形の誤り（422・VALIDATION_ERROR）→ ③q の長さ（422・E-VAL-017）→ ④鍵の中身（409・E-LST-001）
@@ -76,6 +76,20 @@ const uuidFilter = (name: string, column: string): FilterDef => ({
   parse: (raw) => (isUuid(raw) ? { ok: true, value: raw } : { ok: false, message: "uuid" }),
   sql: (value, add) => `t.${column} = ${add(value)}::uuid`,
 });
+/** 1 つの欄に並べてよい uuid の数（送る量の守り・K-1449） */
+export const UUID_LIST_MAX = 8;
+/** uuid をコンマで並べた欄（K-1449・D-128.196）。欄の中は どれか（OR）。届いた要素の数で 8 個までを数え（重なりで抜けない）、
+ *  大文字小文字の違いと重なりは小文字にして 1 つにまとめる。無い id は 422 にせず何にも当たらない */
+const uuidListFilter = (name: string, column: string): FilterDef => ({
+  name,
+  parse: (raw) => {
+    const items = raw.split(",");
+    if (items.length > UUID_LIST_MAX) return { ok: false, message: `uuid を ${UUID_LIST_MAX} 個まで` };
+    if (!items.every((v) => isUuid(v))) return { ok: false, message: "uuid" };
+    return { ok: true, value: [...new Set(items.map((v) => v.toLowerCase()))] };
+  },
+  sql: (value, add) => `t.${column} = any(${add(value)}::uuid[])`,
+});
 const parseBool: FilterDef["parse"] = (raw) =>
   raw === "true" || raw === "false" ? { ok: true, value: raw === "true" } : { ok: false, message: "true か false" };
 /** true は条件そのもの、false はその否定（条件が null でも否定が拾う：not coalesce） */
@@ -111,11 +125,16 @@ export const DELEGATED_SQL = "(t.assignee_member_id = app.user_id() and t.delega
 /** 自分が承認する決めていないもの（取り下げ・行を消したものは除く）。K-474 の数 approve と同じ集まり */
 export const APPROVING_SQL =
   "exists (select 1 from approvals a where a.ticket_id = t.id and a.tenant_id = t.tenant_id and a.approver_member_id = app.user_id() and a.decision is null and a.withdrawn_at is null and a.deleted_at is null)";
+/** 優先度の絞り込み（K-1429）：key（小文字・数字・-・40 字まで）をコンマで 8 つまで（契約の QUERY_RANGES の pattern と同じ） */
+const PRIORITY_FORM = /^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$/;
 /** 絞り込みの欄の表（where に使う欄と、sort・fields のように値だけ確かめる欄）。付けた欄は全部 AND */
 export const FILTERS: readonly FilterDef[] = [
   uuidFilter("kind_id", "kind_id"),
   uuidFilter("stage_id", "stage_id"),
   uuidFilter("assignee_id", "assignee_member_id"),
+  uuidListFilter("kind_ids", "kind_id"),
+  uuidListFilter("assignee_ids", "assignee_member_id"),
+  uuidFilter("milestone_id", "milestone_id"), // K-1494：節目は 1 つ（無い id は 0 件・在るかを確かめない）
   {
     name: "done",
     parse: parseBool,
@@ -165,6 +184,13 @@ export const FILTERS: readonly FilterDef[] = [
   },
   boolFilter("delegated", DELEGATED_SQL),
   boolFilter("approving", APPROVING_SQL),
+  {
+    // K-1429：会社の優先度の key をコンマで 8 つまで・どれか（OR）。在るかは確かめない（無い key は何にも当たらず 0 件・段の在る無しを漏らさない）
+    name: "priority",
+    parse: (raw) =>
+      PRIORITY_FORM.test(raw) ? { ok: true, value: raw.split(",") } : { ok: false, message: "key をコンマで 8 つまで" },
+    sql: (value, add) => `t.priority = any(${add(value)}::text[])`,
+  },
 ];
 /** 契約が 12 欄として持つ絞り込みの名前（done は入れない） */
 export const LIST_FIELDS = [

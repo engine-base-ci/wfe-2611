@@ -11,8 +11,8 @@
 
 - apps/web/features/F4/doc/editor/bar/use-block-button.ts, apps/web/features/F4/doc/editor/bar/use-color-highlight.ts, apps/web/features/F4/doc/editor/bar/use-heading.ts, apps/web/features/F4/doc/editor/bar/use-link-popover.ts, apps/web/features/F4/doc/editor/bar/use-list.ts, apps/web/features/F4/doc/editor/bar/use-mark-button.ts, apps/web/features/F4/doc/editor/bar/use-text-align.ts, apps/web/features/F4/doc/editor/bar/use-undo-redo.ts — わざと分ける：第三者のコード（Tiptap・MIT）の使用許諾の頭書き。使用許諾がファイルごとに置くよう求めている
 - apps/web/features/F8/handover/band-offer.tsx, apps/web/features/F8/handover/band-recipient.tsx — わざと分ける：同じなのは共通の部品 DeclineFlow を同じ props（handoverId・target・from・onClose・onDone・onStale）で呼ぶ並びと閉じタグだけ。断りの動きは DeclineFlow の 1 か所
-- apps/web/features/F10/members/group-dialogs.tsx, apps/web/features/F9/settings/settings-dialogs.tsx — わざと分ける：同じなのは小窓の閉じタグと form の頭（className・noValidate・preventDefault）の並びだけ。送る動きは各小窓に別々
 - apps/api/src/features/F10/admin/members/groups.ts, apps/api/src/features/F10/admin/members/role.ts — わざと分ける：同じなのは import の名前の並び（withTenant・kanameError・HookReply・replyOf・AdminOp・dataReply）と ready の印だけ。動きは各ファイルの run に別々に書く
+- apps/web/features/F4/items/items-panel.tsx, apps/web/features/F4/items/items-table.tsx — わざと分ける：同じなのは lucide-react から取る印の名前の import の並び（CalendarDays〜User）だけ。行の印は各ファイルの行の表（ROWS）に別々
 - apps/web/features/F11/requests/views.tsx, apps/web/features/F6/progress/views.tsx — わざと分ける：同じなのは components/k から取る部品の名前の import の並び（Menu〜TextField）だけ
 - apps/web/features/F12/ops2/views-bills.tsx, apps/web/features/F12/ops2/views-notices.tsx — わざと分ける：同じなのは共通の部品 Confirm を同じ props（open・onOpenChange・onConfirm・busy・tone）で呼ぶ並びだけ。確かめの動きは Confirm の 1 か所
 - apps/web/features/F4/duplicate/views.tsx, apps/web/features/F4/parent/views.tsx — わざと分ける：同じなのは共通の部品 Dialog を同じ props（open・onOpenChange・actions の［やめる］）で呼ぶ並びだけ
@@ -22,6 +22,7 @@
 - apps/api/src/features/F9/knowledge/folder-create.ts, apps/api/src/features/F9/knowledge/folder-update.ts — わざと分ける：同じなのは ./folder-shape から取る名前の import の並びだけ
 - apps/web/components/ai/composer.tsx, apps/web/features/F5/queue-tools/queue-tools.tsx, apps/web/features/F7/search/search-slot.tsx — わざと分ける：同じなのは react から取る hook の名前の import の並び（useCallback〜useState）だけ
 - apps/web/features/F1/security/views.tsx, apps/web/features/F3/credentials/views.tsx — わざと分ける：同じなのは共通の部品 Confirm を同じ props（open・onOpenChange・onConfirm・busy）で呼ぶ並びだけ
+- apps/web/features/F4/doc/bar-tools.tsx, apps/web/features/F4/doc/notion/notion-parts.tsx — わざと分ける：同じなのは lucide-react から取る印の名前の import の並び（Heading1〜Table）だけ。道具の並びと名前は bar-tools.tsx の 1 か所、notion-parts.tsx は下絵の帯と小窓で同じ印を描くだけ
 
 ## 猶予（v1.0.2 の段で部品にまとめる葉が消す）
 
@@ -90,7 +91,7 @@
 - apps/api/src/features/F12/ops/invoice-template.ts, apps/web/features/F12/ops2/invoice-template-shape.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F12/ops/templates/release.ts, apps/api/src/features/F4/ticket-fields/shape.ts, apps/web/features/F9/settings/fields-shape.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F3/credentials/update.ts, apps/web/features/F3/credentials/add-form.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
-- apps/api/src/features/F4/ticket-list/query.ts, apps/web/features/F4/ticket-list/list-page.tsx, apps/web/features/F7/saved/filter-params.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
+- apps/api/src/features/F4/ticket-list/query.ts, apps/web/features/F7/saved/filter-params.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/auth/artifacts.ts, apps/web/lib/auth/ext.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F1/consent-terms/index.ts, apps/web/features/F1/consent-terms/current-terms.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
 - apps/api/src/features/F12/billing/issuer.ts, apps/api/src/features/F12/ops/invoice-template.ts, apps/web/features/F12/ops2/invoice-template-shape.ts — 猶予：案 B（口・PC・画面で共にする型と表（宛先の名前・書き方の決まり・時刻の形・欄の種類・運営のできること）を packages に）でまとめて消す
@@ -114,7 +115,6 @@
 - apps/web/features/F5/approve-complete/use-complete.ts, apps/web/features/F5/delegate/use-delegate.ts — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/checks/checks-section.tsx, apps/web/features/F5/more/checks.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/stop/stop-approval.tsx, apps/web/features/F5/stop/stop-run.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
-- apps/web/features/F4/create-ticket/detail-head.tsx, apps/web/features/F4/doc/detail-views.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F4/doc/create-views.tsx, apps/web/features/F4/doc/views.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/approve-complete/queue.tsx, apps/web/features/F5/history/history-sheet.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
 - apps/web/features/F5/approve-complete/return-dialog.tsx, apps/web/features/F5/more/dialogs.tsx — 猶予：案 C1（画面の区画の中の部品と型（F4・F5））でまとめて消す
@@ -144,7 +144,6 @@
 
 - apps/web/features/F9/settings/kinds-container.tsx, apps/web/features/F9/settings/stages-container.tsx — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F9/knowledge/use-raise.ts, apps/web/features/F9/knowledge/use-share.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
-- apps/web/features/F9/settings/use-kinds.ts, apps/web/features/F9/settings/use-stages.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F6/decisions/use-decisions.ts, apps/web/features/F6/decisions/use-revise.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/web/features/F8/handover/distribute-dialog.tsx, apps/web/features/F8/handover/offer-dialog.tsx — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
 - apps/api/src/features/F9/knowledge/draft-shape.ts, apps/api/src/features/F9/knowledge/page-parts/types.ts — 猶予：案 C3（画面の区画の中の部品と型（F6・F7・F8・F9））でまとめて消す
@@ -164,7 +163,6 @@
 
 - apps/web/app/(wizard)/onboard/draft/page.tsx, apps/web/app/(wizard)/onboard/testrun/page.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/components/ai/artifact.tsx, apps/web/components/ai/markdown.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
-- apps/web/features/F4/ticket-list/list-page.tsx, apps/web/features/F7/saved/filter-params.ts — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/features/F1/sign-up/signup-form.tsx, apps/web/features/F2/invite/views.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/features/F1/security/next.ts, apps/web/features/F3/connect-pc/safe-from.ts — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/components/k/ops-shell.tsx, apps/web/components/k/shell.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す

@@ -267,7 +267,8 @@ test("K809-UI-013 「＋ このグループに招く」：押すと招く小窓�
   ] as const) {
     await groupBtn(page, g).click();
     const d = page.getByRole("dialog", { name: "招く", exact: true });
-    await expect(d.getByLabel("グループ")).toHaveValue(new RegExp(`${g}|${id}`));
+    // グループの欄は共通の選ぶ欄 KSelect（K-1445）：選んだグループは引き金の字で見る（口に送る id は下の scope_id で見る）
+    await expect(d.getByLabel("グループ")).toHaveText(g);
     await d.getByLabel("メール").fill("a@engine-base.example");
     await d.getByRole("button", { name: "足す", exact: true }).click();
     await d.getByRole("button", { name: /招く$/ }).click();
@@ -286,9 +287,7 @@ test("K809-UI-014 小窓をやめる・Esc：口 0 回・焦点はそのグル�
   await expect(page.getByRole("dialog", { name: "招く", exact: true })).toHaveCount(0);
   await expect(groupBtn(page, "受託開発")).toBeFocused();
   await page.getByRole("button", { name: "＋ 招く", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "招く", exact: true }).getByLabel("グループ")).toHaveValue(
-    new RegExp(`営業|${ID.EG}`),
-  );
+  await expect(page.getByRole("dialog", { name: "招く", exact: true }).getByLabel("グループ")).toHaveText("営業");
   expect(mk.count("invite")).toBe(0);
 });
 

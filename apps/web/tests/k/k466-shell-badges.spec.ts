@@ -86,7 +86,7 @@ test("K466-SL-003 小さなお知らせの置き場（Toaster）は TicketShell 
   expect(code(src("features/F1/security/security-screen.tsx"))).not.toMatch(/<Toaster\b/);
 });
 
-test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の行が締まる：/tickets は 7 以下・/tickets?new=1 は 8 以下・/tickets/:id は 6 以下（段 7 の K-392 のやり取り・K-397 の決定の一覧を含む）・/approvals は 2 以下。どの行にも /api/v1/shell が calls と marks に在り、/api/v1/scopes と /api/v1/bridge/devices は無い。/tickets/:id の calls に timeline と decisions が在り、api にその 2 行が在る。api の /api/v1/shell は台帳の数え方で文 9・取引 1（口の中の文 4＋入口の 5 文）", () => {
+test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の行が締まる：/tickets は 7 以下・/tickets?new=1 は 11 以下・/tickets/:id は 7 以下（段 7 の K-392 のやり取り・K-397 の決定の一覧・v1.0.4 K-1427 の優先度のマスタ・K-1442 の状態のマスタと節目を含む）・/approvals は 2 以下。どの行にも /api/v1/shell が calls と marks に在り、/api/v1/scopes と /api/v1/bridge/devices は無い。/tickets/:id の calls に timeline と decisions が在り、api にその 2 行が在る。api の /api/v1/shell は台帳の数え方で文 9・取引 1（口の中の文 4＋入口の 5 文）", () => {
   const d = JSON.parse(readFileSync(join(ROOT, "scripts/ci/perf_budget.json"), "utf8")) as {
     screens: { path: string; marks: string[]; calls: string[]; max_calls: number; max_stages: number }[];
     api: { path: string; max_statements: number; max_begins: number }[];
@@ -94,8 +94,8 @@ test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の�
   const by = new Map(d.screens.map((s) => [s.path, s]));
   const want: [string, number][] = [
     ["/tickets", 7],
-    ["/tickets?new=1", 8],
-    ["/tickets/:id", 6],
+    ["/tickets?new=1", 11], // K-1427：優先度のマスタ（/api/v1/ticket_priorities）を同じ段で読む 9・K-1442：状態のマスタと節目（ticket_stages・ticket_milestones）を同じ段で読む 2 本で 11（answer=ba5d8cb827a5）
+    ["/tickets/:id", 7], // 同上
     ["/approvals", 2],
   ];
   for (const [path, max] of want) {

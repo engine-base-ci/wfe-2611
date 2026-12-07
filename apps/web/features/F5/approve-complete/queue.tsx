@@ -10,8 +10,8 @@
 //   段 6 の画面の葉の差し込み口（K-730・features/F5/more/slots.tsx）：［続けて裁く］＝QueueFocusSlot・空の画面＝QueueEmptySlot・
 //   その中の［決めた履歴］＝QueueHistorySlot・問い合わせの足し＝useQueueQuery（K-749・最初は空）
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { Button, Callout, Empty, Loading } from "@/components/k";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Callout, Empty, Loading, SkelBar } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import { messageOf } from "./message";
 import { ApproveConfirm } from "./approve-confirm";
@@ -63,6 +63,26 @@ async function readPage(cursor: string | null, extra: Record<string, string>): P
   return { rows, total: Number(counts["total"] ?? rows.length), cursor: r.meta.cursor ?? null, counts };
 }
 
+/** 承認待ちの見出しの帯（本番の頁と下絵 v104-pages-approvals で同じ物・K-1406）。
+ *  total：数なら補足に「N 件」・null（読み込み中）なら字と棒を 1 行に（k-skel-row の並び）・undefined（失敗）なら補足を出さない */
+export function ApprovalsHead({ total, children }: { total: number | null | undefined; children?: ReactNode }) {
+  return (
+    <header className="k-page-head k-ap-head">
+      <h1 id="approvals-title">承認待ち</h1>
+      {typeof total === "number" ? (
+        <p className="k-page-sub">
+          あなたが決めるもの <span className="k63-count">{total} 件</span>
+        </p>
+      ) : total === null ? (
+        <p className="k-page-sub k-skel-row">
+          あなたが決めるもの <SkelBar w="chip" />
+        </p>
+      ) : null}
+      {children}
+    </header>
+  );
+}
+
 export function ApprovalsPage() {
   const extra = useQueueQuery();
   const q = useInfiniteQuery({
@@ -82,15 +102,9 @@ export function ApprovalsPage() {
   return (
     <ShellFrame screen="approvals" crumbs={[{ label: "承認待ち" }]} counts={{ approvals: total }}>
       <section className="k-root k-page" aria-labelledby="approvals-title">
-        <header className="k-page-head k-ap-head">
-          <h1 id="approvals-title">承認待ち</h1>
-          {q.data ? (
-            <p className="k-page-sub">
-              あなたが決めるもの <span className="k63-count">{total} 件</span>
-            </p>
-          ) : null}
+        <ApprovalsHead total={q.data ? total : q.isError ? undefined : null}>
           {q.data && !q.isError && rows.length > 0 ? <QueueFocusSlot rows={rows} total={total} /> : null}
-        </header>
+        </ApprovalsHead>
         <div className="k-ap-body">
           {q.isError ? (
             <div className="k-state" role="alert">
@@ -100,7 +114,7 @@ export function ApprovalsPage() {
               </div>
             </div>
           ) : !q.data ? (
-            <Loading />
+            <Loading shape="table" />
           ) : (
             <QueueView
               rows={rows}

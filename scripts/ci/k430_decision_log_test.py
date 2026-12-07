@@ -14,12 +14,14 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
 SELF = ROOT / "11_tickets" / "K-430.md"
-COUNT = 61  # D-150.61（本文の道具・2026-11-22 の代表の言葉）は K-584 が運ぶ。K-430 自身の decisions は 1〜60（COUNT_K430）
+COUNT = 65  # D-150.63（更新の記録を全部残す・2026-12-02）・.64（版の頁の点の誰が・2026-12-04）・.65（節目の空の字・2026-12-04）は v1.0.4 の K-1468 ほかが運ぶ。D-150.61（本文の道具・2026-11-22 の代表の言葉）は K-584 が運ぶ。D-150.62（優先度のマスタ・2026-12-02 の代表の決め）は v1.0.4 の K-1422 が運ぶ。K-430 自身の decisions は 1〜60（COUNT_K430）
 COUNT_K430 = 60
 SELF_584 = ROOT / "11_tickets" / "K-584.md"
 IMPROVED = {2, 3, 5, 8, 10, 12, 14, 15}  # 2026-11-21 に「改めた」に書き換えた行（番号は残す）
 IMPROVED_1122 = {11: 60, 54: 60, 48: 61}  # 2026-11-22 に改めた行（番号 → 改めた先）：11・54 は D-150.60（業務の型を物として無くす）・48 は D-150.61（本文の道具）
 REP_1122 = {60}  # 2026-11-22 の代表の決め（answer=08a63df0368c）
+REP_1202 = {62: "08ef99a9aba9", 63: "dfc2e6da006c"}  # 2026-12-02 の代表の決め（v1.0.4・62 優先度のマスタ・K-1422／63 更新の記録・K-1462〜1468）
+REP_1204 = {64: "ca6e30bdb31e", 65: "77d94a995eb1"}  # 2026-12-04 の代表の決め（v1.0.4・64 版の頁の点の誰が／65 節目の空の字・K-1468 ほか）
 REP_ANSWER = set(range(35, 46))  # 代表の決め：高本さん ＋ answer=<印> を持つ行（決め 10〜13 の行は answer=bc3c857621bc・2026-11-21 に 7 つまとめて確かめた）
 REP_WORD_ONLY = {61: "2026-11-22"}  # 印（answer=）の無い代表の言葉だけの行（番号 → 言葉の日付）。D-150.61：答えの記録の番号は後で付く
 ANSWER = re.compile(r"answer=([0-9a-f]{12})")
@@ -62,6 +64,12 @@ class DecisionLogTest(unittest.TestCase):
                 to = IMPROVED_1122[n]
                 if f"改めた（2026-11-22 → D-150.{to}）" not in ln:
                     bad.append(f"D-150.{n}：「改めた（2026-11-22 → D-150.{to}）」が無い")
+            elif n in REP_1202:
+                if not ("高本さん" in ln and "2026-12-02" in ln and f"answer={REP_1202[n]}" in ln):
+                    bad.append(f"D-150.{n}：代表の決め（2026-12-02 高本さん・answer={REP_1202[n]}）が無い")
+            elif n in REP_1204:
+                if not ("高本さん" in ln and "2026-12-04" in ln and f"answer={REP_1204[n]}" in ln):
+                    bad.append(f"D-150.{n}：代表の決め（2026-12-04 高本さん・answer={REP_1204[n]}）が無い")
             elif n in REP_1122:
                 if not ("高本さん" in ln and "2026-11-22" in ln and "answer=08a63df0368c" in ln):
                     bad.append(f"D-150.{n}：代表の決め（2026-11-22 高本さん・answer=08a63df0368c）が無い")
@@ -77,7 +85,7 @@ class DecisionLogTest(unittest.TestCase):
                     bad.append(f"D-150.{n}：「{said}」を持ち高本さん・answer= を持たない形でない")
             elif "PM の決め" not in ln:
                 bad.append(f"D-150.{n}：PM の決めが無い")
-            if (n not in REP_ANSWER) and (n not in REP_WORD_ONLY) and has_rep and n not in IMPROVED and n not in IMPROVED_1122 and n not in REP_1122:
+            if (n not in REP_ANSWER) and (n not in REP_WORD_ONLY) and has_rep and n not in IMPROVED and n not in IMPROVED_1122 and n not in REP_1122 and n not in REP_1202 and n not in REP_1204:
                 bad.append(f"D-150.{n}：PM の決めの行に高本さん・answer= を書かない")
             if 46 <= n <= 59 and n not in IMPROVED_1122 and "2026-11-21" not in ln:
                 bad.append(f"D-150.{n}：日付 2026-11-21 が無い")
@@ -93,7 +101,7 @@ class DecisionLogTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, out)
 
     def test_K430_DC_003_self_decisions(self) -> None:
-        """この葉の頭の decisions: に D-150.1〜60 が全部在り、D-150.61 は K-584 の decisions: に在る（文の被覆 T8 の導出物）"""
+        """この葉の頭の decisions: に D-150.1〜60 が全部在り、D-150.61 は K-584 の・D-150.62 は K-1422 の・D-150.63〜65 は K-1468 の decisions: に在る（文の被覆 T8 の導出物）"""
         head = SELF.read_text(encoding="utf-8").split("---")[1]
         m = re.search(r"^decisions:\s*\[(.*)\]$", head, re.M)
         dec = [x.strip() for x in (m.group(1) if m else "").split(",")]
@@ -102,7 +110,16 @@ class DecisionLogTest(unittest.TestCase):
         head584 = SELF_584.read_text(encoding="utf-8").split("---")[1]
         m584 = re.search(r"^decisions:\s*\[(.*)\]$", head584, re.M)
         dec584 = [x.strip() for x in (m584.group(1) if m584 else "").split(",")]
-        self.assertIn(f"D-150.{COUNT}", dec584, "D-150.61 を運ぶのは K-584")
+        self.assertIn("D-150.61", dec584, "D-150.61 を運ぶのは K-584")
+        # D-150.62（優先度のマスタ）を運ぶのは v1.0.4 の K-1422
+        head1422 = (ROOT / "11_tickets" / "K-1422.md").read_text(encoding="utf-8").split("---")[1]
+        m1422 = re.search(r"^decisions:\s*\[(.*)\]$", head1422, re.M)
+        self.assertIn("D-150.62", [x.strip() for x in (m1422.group(1) if m1422 else "").split(",")], "D-150.62 を運ぶのは K-1422")
+        # D-150.63〜65 を運ぶのは v1.0.4 の K-1468（63 は K-1462〜1467・64 は K-1462・65 は K-1492 も運ぶ）
+        head1468 = (ROOT / "11_tickets" / "K-1468.md").read_text(encoding="utf-8").split("---")[1]
+        m1468 = re.search(r"^decisions:\s*\[(.*)\]$", head1468, re.M)
+        dec1468 = [x.strip() for x in (m1468.group(1) if m1468 else "").split(",")]
+        self.assertEqual([d for d in ("D-150.63", "D-150.64", "D-150.65") if d not in dec1468], [], "D-150.63〜65 を運ぶのは K-1468")
 
 
 if __name__ == "__main__":

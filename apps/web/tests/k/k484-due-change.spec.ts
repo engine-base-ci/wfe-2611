@@ -3,7 +3,9 @@
 //   正のモック：/dev/mock/f7 の f7-tidy-due・f7-tidy-due-error（本番と同じ部品 features/F7/due/views.tsx の DuePopover・LateMark）。
 //   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/due-mock.ts の mockDue）。口の形と番号は K-483 の md に合わせる（体は due_on・due_reason・expected_due_on）。
 //   時計は 2026-11-02（月）日本時間 10:00 に固定する（今日・明日・今週の金曜・来週の月曜の値と炎の有無を決めるため）。
-//   ▾ は getTicket の can.due が真のときだけ押せる（役の名前では決めない）。成功の答えの中身は使わず、getTicket を読み直して描く。
+//   ▾ は getTicket の can.due が真のときだけ押せる（役の名前では決めない）。
+//   v1.0.4（K-1455・D-128.206）：入口の ▾ は属性の「期限」の行の日付の欄（DateField）に替わった。欄を開いて日を選ぶと、口は呼ばずに
+//   この小窓がその日を選んだ形で開く（道具 due-mock.ts の dueBtn・pickDue・openPop）。小窓の中で見る事は前のまま。成功の答えの中身は使わず、getTicket を読み直して描く。
 //   押した直後の口の数は expect.poll で待つ（台が混んでも口の差し替えに届く前に数えない）。固定の待ちは使わない（要素と答えを待つ）。
 //   文は正本 errors.json の 1 件（番号で引く。画面で文を作らない）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -21,6 +23,8 @@ import {
   dayBtn,
   dayName,
   dueBtn,
+  dueCal,
+  dueValue,
   errReply,
   errsOf,
   fieldsOf,
@@ -32,6 +36,7 @@ import {
   noticeOf,
   openDetail,
   openPop,
+  pickDue,
   popup,
   quickBtn,
   reasonBox,
@@ -86,7 +91,7 @@ async function again(page: Page, o: DueOptions = {}, now: Date = NOW): Promise<D
 const fillReason = (page: Page, v: string) => reasonBox(page).fill(v);
 const send = (page: Page, ymd: string) => submitBtn(page, `${md(ymd)} にする`);
 
-test("K484-UI-001 ▾ を押すと小窓が開く：期限を過ぎた詳細は炎と「1 日過ぎ」・小窓は すぐ選ぶ 4 つ・月・理由（空・必須）・時刻・注・ボタン。今日が選ばれ、開く前も開いた後も口は呼ばない", async ({
+test("K484-UI-001 期限の日付の欄で今日を選ぶと小窓が開く：期限を過ぎた詳細は炎と「1 日過ぎ」・小窓は すぐ選ぶ 4 つ・月・理由（空・必須）・時刻・注・ボタン。今日が選ばれ、開く前も開いた後も口は呼ばない", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -95,11 +100,10 @@ test("K484-UI-001 ▾ を押すと小窓が開く：期限を過ぎた詳細は�
     開始日: mdw("2026-10-30"),
     期限: `${mdw(OVERDUE)}1 日過ぎ`,
     予定時間: "",
-    実績時間: "",
   });
   await expect(flame(page)).toHaveCount(1);
   expect(d.patches).toEqual([]);
-  await dueBtn(page).click();
+  await pickDue(page);
   await expect(popup(page)).toBeVisible();
   await expect(popup(page).getByRole("group", { name: "すぐ選ぶ", exact: true }).getByRole("button")).toHaveText([
     "今日",
@@ -337,7 +341,7 @@ test("K484-UI-013 期限なしのチケット：初めの選びは今日・「�
     .toMatchObject({ due_on: TODAY, due_reason: REASON, expected_due_on: null });
 });
 
-test("K484-UI-014 別のタブで先に変えられた（409・E-DUE-008）：小窓の上の赤い箱に正本の文・理由と選んだ日は残る。getTicket が読み直され、小窓を閉じて開き直すと新しい期限が出る", async ({
+test("K484-UI-014 別のタブで先に変えられた（409・E-DUE-008）：小窓の上の赤い箱に正本の文・理由と選んだ日は残る。getTicket が読み直され、小窓を閉じると期限の行に新しい期限が出て、開き直すと理由と赤い箱は残らない", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -356,8 +360,9 @@ test("K484-UI-014 別のタブで先に変えられた（409・E-DUE-008）：�
   await page.keyboard.press("Escape");
   await expect(popup(page)).toHaveCount(0);
   await expect.poll(async () => (await fieldsOf(page, "日付と時間"))["期限"]).toBe(mdw("2026-11-04"));
-  await dueBtn(page).click();
-  await expect(dayBtn(page, "11月4日")).toHaveAttribute("aria-pressed", "true");
+  // 開き直す（K-1455：日付の欄で今日を選ぶ）と、前の理由と赤い箱は残らない
+  await pickDue(page);
+  await expect(popup(page)).toBeVisible();
   await expect(reasonBox(page)).toHaveValue("");
   await expect(noticeOf(page)).toHaveCount(0);
 });
@@ -414,29 +419,29 @@ test("K484-UI-015 口の断り：完了した（409・E-DUE-007）は赤い箱�
   await expect(page.getByText(firstSentence("E-PAGE-001")).first()).toBeVisible();
 });
 
-test("K484-UI-016 書けない人：getTicket の can.due が無い・偽のときは ▾ が押せない形（aria-disabled・薄さ 0.55）で、押しても Enter でも小窓は開かず口を呼ばない。真のときだけ押せる（役の名前では決まらない）", async ({
+test("K484-UI-016 書けない人：getTicket の can.due が無い・偽のときは期限の日付の欄が出ず字だけ（K-1455）。値を押しても暦も小窓も開かず口を呼ばない。真のときだけ日付の欄が出て、日を選ぶと小窓が開く（役の名前では決まらない）", async ({
   page,
 }) => {
   for (const canDue of [undefined, false] as const) {
     const d = await again(page, { canDue });
     await openDetail(page);
-    const b = dueBtn(page);
-    await expect(b).toHaveAttribute("aria-disabled", "true");
-    expect(Number.parseFloat(await b.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
-    await b.click({ force: true });
-    await b.focus();
-    await page.keyboard.press("Enter");
+    await expect(dueBtn(page)).toHaveCount(0);
+    await expect(dueValue(page)).toContainText(mdw(OVERDUE));
+    await dueValue(page).click();
+    await expect(dueCal(page)).toHaveCount(0);
     await expect(popup(page)).toHaveCount(0);
     expect(d.patches).toEqual([]);
   }
   await again(page, { canDue: true });
   await openDetail(page);
-  await expect(dueBtn(page)).not.toHaveAttribute("aria-disabled", "true");
-  await dueBtn(page).click();
+  await expect(dueBtn(page)).toHaveCount(1);
+  await pickDue(page);
   await expect(popup(page)).toBeVisible();
 });
 
-test("K484-UI-017 一覧の右の詳細（layout side）には期限の ▾ も炎も出ない：パネルが無い今のまま", async ({ page }) => {
+test("K484-UI-017 一覧の右の詳細（窓・layout side）：K-1454 で窓にも属性の並びが在り、期限の行に頁と同じ日付の欄（can.due）と炎が出る。前の ▾（button「期限を変える」）は無い", async ({
+  page,
+}) => {
   await page.clock.setFixedTime(NOW);
   await mockList(page);
   await page.route(new RegExp(`/api/v1/tickets/${idOf(1)}$`), (route) =>
@@ -464,10 +469,12 @@ test("K484-UI-017 一覧の右の詳細（layout side）には期限の ▾ も�
   );
   await openList(page, "/tickets?view=all");
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  const side = page.getByRole("complementary", { name: "チケットの詳細" });
+  const side = page.locator('[role="dialog"].k-peek');
   await expect(side).toContainText("チケット 1");
   await expect(side.getByRole("button", { name: "期限を変える", exact: true })).toHaveCount(0);
-  await expect(side.getByRole("img", { name: "期限切れ", exact: true })).toHaveCount(0);
+  const due = side.locator('.k-prop-row[data-prop="due"] .k-prop-value');
+  await expect(due.locator(".k-datefield-trigger")).toHaveCount(1);
+  await expect(due.getByRole("img", { name: "期限切れ", exact: true })).toHaveCount(1);
 });
 
 test("K484-UI-018 送れない（500）：小窓の上の赤い箱に E-PAGE-007 の 1 文目・理由と選んだ日は残る。押し直すと 2 回目を送り、通れば閉じる（口は 2 回）", async ({
@@ -510,31 +517,34 @@ test("K484-UI-019 二度押し：答えを止めた間に押すと口に 1 回�
   await expect.poll(() => d.patches.length).toBe(1);
 });
 
-test("K484-UI-020 キーボード：▾ に焦点 → Enter で開き → Esc で閉じて焦点は ▾ に戻る（口に 0 回）。開いて理由を書き、外（本文）を押すと閉じ、開き直すと理由は空に戻る", async ({
+test("K484-UI-020 キーボード：期限の日付の欄に焦点 → Enter で暦が開き、今日を選ぶと小窓 → Esc で閉じて焦点は日付の欄に戻る（口に 0 回）。開いて理由を書き、外（本文）を押すと閉じ、開き直すと理由は空に戻る", async ({
   page,
 }) => {
   const d = await setup(page);
   await openDetail(page);
   await dueBtn(page).focus();
   await page.keyboard.press("Enter");
+  await expect(dueCal(page)).toBeVisible();
+  await dueCal(page).getByRole("group", { name: "すぐ決める" }).getByRole("button", { name: /^今日/ }).click();
   await expect(popup(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(popup(page)).toHaveCount(0);
   await expect(dueBtn(page)).toBeFocused();
-  await dueBtn(page).click();
+  await pickDue(page);
   await fillReason(page, "書きかけ");
   await page.getByRole("heading", { level: 1 }).click();
   await expect(popup(page)).toHaveCount(0);
-  await dueBtn(page).click();
+  await pickDue(page);
   await expect(reasonBox(page)).toHaveValue("");
   expect(d.patches).toEqual([]);
 });
 
-test("K484-UI-021 同じ日・今の期限：期限が先（11/09）の ▾ を開くと初めの選びは 11/09・「11/09 にする」は押せない（aria-disabled・口に 0 回・指を置くと「いまの期限と同じです」）。別の日にすると押せる", async ({
+test("K484-UI-021 同じ日・今の期限：期限が先（11/09）のチケットで今日を選んで小窓を開き、小窓の中で 11/09 を押すと「11/09 にする」は押せない（aria-disabled・口に 0 回・指を置くと「いまの期限と同じです」）。別の日にすると押せる（日付の欄で今の期限と同じ日を選んだときは小窓が開かない・K1455-UI-023）", async ({
   page,
 }) => {
   const d = await setup(page, { due: AHEAD });
   await openPop(page);
+  await dayBtn(page, "11月9日").click();
   await expect(dayBtn(page, "11月9日")).toHaveAttribute("aria-pressed", "true");
   const go = send(page, AHEAD);
   await expect(go).toHaveAttribute("aria-disabled", "true");
@@ -565,7 +575,7 @@ for (const w of MATCH_WIDTHS) {
   });
 }
 
-test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回で、▾ を押して小窓を開いても口は増えない。送ったあとは更新 1 回と getTicket の読み直し 1 回だけ", async ({
+test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回で、期限の日付の欄で日を選んで小窓を開いても口は増えない。送ったあとは更新 1 回と getTicket の読み直し 1 回だけ", async ({
   page,
 }) => {
   const api: string[] = [];
@@ -576,7 +586,7 @@ test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回
   await openDetail(page);
   expect(d.ticketReads).toBe(1);
   const opened = api.length;
-  await dueBtn(page).click();
+  await pickDue(page);
   await expect(popup(page)).toBeVisible();
   await expect.poll(() => api.length).toBe(opened);
   await dayBtn(page, "11月5日").click();
@@ -590,21 +600,22 @@ test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回
   await expect.poll(() => d.patches.length).toBe(1);
 });
 
-test("K484-UI-024 日本時間の日付の境目：23:59:59（11/01）は今日が 11/01・明日が 11/02・11/01 の期限は炎なし・初めの選びは 11/01。0:00:00（11/02）は今日が 11/02・11/01 の期限は炎あり・初めの選びは今日", async ({
+test("K484-UI-024 日本時間の日付の境目：23:59:59（11/01）は今日が 11/01・11/01 の期限は炎なし。日付の欄で 2 日を選んで開いた小窓は 11/02 が選ばれ「明日」が押した形・今日の印は 11/01。0:00:00（11/02）は 11/01 の期限は炎あり・日付の欄で今日を選ぶと 11/02 が選ばれ今日の印も 11/02", async ({
   page,
 }) => {
   await setup(page, { due: OVERDUE }, new Date("2026-11-01T14:59:59Z"));
   await openDetail(page);
   await expect(flame(page)).toHaveCount(0);
-  await dueBtn(page).click();
+  // 今の期限（11/01）は今日なので、同じ日を選ぶと小窓は開かない（K1455-UI-023）。翌日の 2 日を選ぶ
+  await pickDue(page, 2);
   await expect(popup(page)).toBeVisible();
-  await expect(quickBtn(page, "今日")).toHaveAttribute("aria-pressed", "true");
-  await expect(dayBtn(page, "11月1日")).toHaveAttribute("aria-pressed", "true");
+  await expect(quickBtn(page, "明日")).toHaveAttribute("aria-pressed", "true");
+  await expect(dayBtn(page, "11月2日")).toHaveAttribute("aria-pressed", "true");
   await expect(dayBtn(page, "11月1日")).toHaveAttribute("aria-current", "date");
   await again(page, { due: OVERDUE }, new Date("2026-11-01T15:00:00Z"));
   await openDetail(page);
   await expect(flame(page)).toHaveCount(1);
-  await dueBtn(page).click();
+  await pickDue(page);
   await expect(dayBtn(page, "11月2日")).toHaveAttribute("aria-pressed", "true");
   await expect(dayBtn(page, "11月2日")).toHaveAttribute("aria-current", "date");
 });

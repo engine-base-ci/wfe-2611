@@ -36,21 +36,22 @@ const ids = { memo: fid("先方の担当者名"), amt: fid("請求額"), due: fi
 const pjF = byName(MASTER_ALL, "PJコード");
 const docsF = byName(MASTER_ALL, "送る書類");
 
-/** 区（section・見出し h2） */
-const sec = (page: Page, name: string): Locator => panel(page).getByRole("region", { name, exact: true });
-/** 1 つの行（dt が名前の .k-detail-field） */
+// K-1454（v1.0.4・R15）：区（担当・日付と時間・関連）は無くなり、1 本の属性の並び（section.k-props・region「属性」）の行 .k-prop-row
+//   （名前 .k-prop-name・値 .k-prop-value・必須の印 .k-prop-req は読み上げない）になった。開発用の頁は今の置き場（右の aside）のまま
+const props = (page: Page): Locator => panel(page).getByRole("region", { name: "属性", exact: true });
+/** 1 つの行（名前が name の .k-prop-row。必須の印 * の有無は問わない） */
 const rowOf = (page: Page, name: string): Locator =>
-  panel(page)
-    .locator(".k-detail-field")
-    .filter({ has: page.locator("dt", { hasText: new RegExp(`^${name}$`) }) });
+  props(page)
+    .locator(".k-prop-row")
+    .filter({ has: page.locator(".k-prop-name", { hasText: new RegExp(`^${name}\\*?$`) }) });
 const valBtn = (page: Page, name: string): Locator =>
   panel(page).getByRole("button", { name: `${name}を直す`, exact: true });
 // 必須の項目の見出しは「支払期日*」（印 * は読み上げない）。getByLabel の exact は印を含む字で比べて当たらないので、印のある・無いの両方に当てる
 const box = (page: Page, name: string): Locator => panel(page).getByLabel(new RegExp(`^${name}\\*?$`));
 const check = (page: Page, label: string): Locator => panel(page).getByRole("checkbox", { name: label, exact: true });
-/** 区の中の行の名前の並び */
-const namesIn = async (page: Page, s: string): Promise<string[]> =>
-  (await sec(page, s).locator(".k-detail-field > dt").allTextContents()).map((t) => t.trim());
+/** 属性の並びの行の名前の並び（上から） */
+const names = async (page: Page): Promise<string[]> =>
+  (await props(page).locator(".k-prop-row .k-prop-name").allTextContents()).map((t) => t.replace("*", "").trim());
 /** 値の字を押して入力に替え、字を入れて Enter で決める（文字・数・日付） */
 async function edit(page: Page, name: string, text: string): Promise<void> {
   await valBtn(page, name).click();
@@ -66,17 +67,22 @@ const detail = (page: Page, o: { width?: number; slots?: string } = {}): Promise
     }
   });
 
-test("K1153-UI-001 パネルの並び：区「担当」（担当者・承認する人・優先度）・「日付と時間」（開始日・期限・予定時間・日付の会社の項目）・「関連」（節目・親・日付でない会社の項目）・「確認項目」が見出し h2 つきで順に並び、状態・実績時間の行は無い", async ({
+test("K1153-UI-001 属性の並び：1 本の並び（region「属性」・区の見出しは無い）に 担当者・承認する人・優先度・期限・開始日・予定時間・節目・親 の後ろに会社の項目を並びの順（型で分けない）。状態・種別・実績時間・グループの行は差し込みを渡したときだけ（K-1454）", async ({
   page,
 }) => {
   await mockFields(page);
   await detail(page);
-  await expect(panel(page).locator("section > h2")).toHaveText(["担当", "日付と時間", "関連", "確認項目"]);
-  expect(await namesIn(page, "担当")).toEqual(["担当者", "承認する人", "優先度"]);
-  expect(await namesIn(page, "日付と時間")).toEqual(["開始日", "期限", "予定時間", "支払期日"]);
-  expect(await namesIn(page, "関連")).toEqual([
+  await expect(panel(page).locator("section > h2")).toHaveCount(0);
+  expect(await names(page)).toEqual([
+    "担当者",
+    "承認する人",
+    "優先度",
+    "期限",
+    "開始日",
+    "予定時間",
     "節目",
     "親",
+    "支払期日",
     "PJコード",
     "請求額",
     "先方の担当者名",
@@ -85,7 +91,7 @@ test("K1153-UI-001 パネルの並び：区「担当」（担当者・承認す�
     "原本の郵送",
     "社内メモ",
   ]);
-  await expect(panel(page).locator("dt", { hasText: /^(状態|実績時間)$/ })).toHaveCount(0);
+  await expect(props(page).locator(".k-prop-name", { hasText: /^(状態|種別|実績時間|グループ)$/ })).toHaveCount(0);
 });
 
 test("K1153-UI-002 値の見せ方：日付「12/15（火）」（1 桁の日は 0 で埋めて「12/01（火）」）・数は 3 桁区切り（「95,000」・小数と負の数は「-1,234.5」）・選ぶ型は選択肢の名前・複数選ぶは選択肢の並びで「請求書、明細」・今の選択肢に無い id は出さない・チェックは箱が付き・値の無い項目は空白", async ({
@@ -120,14 +126,12 @@ test("K1153-UI-002 値の見せ方：日付「12/15（火）」（1 桁の日は
   await expect(valBtn(page, "社内メモ")).toHaveText("");
 });
 
-test("K1153-UI-003 会社の項目が 0 件（getTicket の fields が空）：会社の項目の行が出ず、用意してある項目の行と確認項目の区は出て、赤い箱は出ない", async ({
+test("K1153-UI-003 会社の項目が 0 件（getTicket の fields が空）：会社の項目の行が出ず、用意してある項目の行は出て、赤い箱は出ない（確認項目は K-1454 で詳細の本文の下へ移った）", async ({
   page,
 }) => {
   await mockFields(page, { detail: [] });
   await detail(page);
-  expect(await namesIn(page, "日付と時間")).toEqual(["開始日", "期限", "予定時間"]);
-  expect(await namesIn(page, "関連")).toEqual(["節目", "親"]);
-  await expect(sec(page, "確認項目")).toBeVisible();
+  expect(await names(page)).toEqual(["担当者", "承認する人", "優先度", "期限", "開始日", "予定時間", "節目", "親"]);
   await expect(panel(page).getByRole("alert")).toHaveCount(0);
 });
 
@@ -486,14 +490,15 @@ test("K1153-UI-018 完了したチケットの値（getTicket の completed が�
   await expect(page.getByText(/完了したので/)).toHaveCount(0);
 });
 
-test("K1153-UI-019 差し込み口（slots=approver,group の頁）：承認する人の行に渡した字「高本 聖斗」・関連の先頭にグループの行「営業（EG）」が出て、渡さない頁ではグループの行が無い", async ({
+test("K1153-UI-019 差し込み口（slots=approver,group の頁）：承認する人の行に渡した字「高本 聖斗」・節目の次にグループの行「営業（EG）」が出て（K-1454 の並び）、渡さない頁ではグループの行が無い", async ({
   page,
 }) => {
   await mockFields(page);
   await detail(page, { slots: "approver,group" });
-  await expect(rowOf(page, "承認する人").locator("dd")).toHaveText("高本 聖斗");
-  expect((await namesIn(page, "関連")).slice(0, 3)).toEqual(["グループ", "節目", "親"]);
-  await expect(rowOf(page, "グループ").locator("dd")).toHaveText("営業（EG）");
+  await expect(rowOf(page, "承認する人").locator(".k-prop-value")).toHaveText("高本 聖斗");
+  const n = await names(page);
+  expect(n.slice(n.indexOf("節目"), n.indexOf("節目") + 3)).toEqual(["節目", "グループ", "親"]);
+  await expect(rowOf(page, "グループ").locator(".k-prop-value")).toHaveText("営業（EG）");
   await detail(page);
   await expect(rowOf(page, "グループ")).toHaveCount(0);
 });
@@ -541,7 +546,7 @@ const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
 const CTRL = ["width", "height", "font-size", "border-top-color"];
 const EDIT_PAIRS: FidelityPair[] = [
   pair("input", ".k-detail-panel .k-f4d-editcell .k-input", CTRL),
-  pair("trigger", ".k-detail-panel .k-f4d-editcell .k-select-trigger", CTRL),
+  pair("trigger", ".k-detail-panel .k-f4d-editcell .k-kselect-trigger", CTRL),
   pair("err", ".k-detail-panel .k-f4d-editcell .k-err", ["font-size", "color", "texts"]),
   pair("val", ".k-detail-panel .k-f4d-valbtn", ["font-size", "color"]),
 ];
@@ -649,13 +654,14 @@ test("K1153-UI-025 長い文章（社内メモ）：Enter は改行で口を呼�
   await expect(valBtn(page, "社内メモ")).toHaveText("一行目\n二行目", { useInnerText: false });
 });
 
-test("K1153-UI-026 差し込み口（slots=actual の頁）：日付と時間の区で予定時間の次に実績時間の行が出て渡した字「2 時間 30 分」、渡さない頁では実績時間の行が無い", async ({
+test("K1153-UI-026 差し込み口（slots=actual の頁）：属性の並びで予定時間の次に実績時間の行が出て渡した字「2 時間 30 分」、渡さない頁では実績時間の行が無い", async ({
   page,
 }) => {
   await mockFields(page);
   await detail(page, { slots: "actual" });
-  expect(await namesIn(page, "日付と時間")).toEqual(["開始日", "期限", "予定時間", "実績時間", "支払期日"]);
-  await expect(rowOf(page, "実績時間").locator("dd")).toHaveText("2 時間 30 分");
+  const n = await names(page);
+  expect(n.slice(n.indexOf("予定時間"), n.indexOf("予定時間") + 2)).toEqual(["予定時間", "実績時間"]);
+  await expect(rowOf(page, "実績時間").locator(".k-prop-value")).toHaveText("2 時間 30 分");
   await detail(page);
   await expect(rowOf(page, "実績時間")).toHaveCount(0);
 });

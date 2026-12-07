@@ -104,14 +104,41 @@ export interface FidelityGroup {
   /** 幅ごとの絵（K-1301）：その幅だけ比べる絵とセレクタを替える */
   at?: Record<string, FidelityAt>;
 }
-const readGroups = () =>
-  (JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: FidelityGroup[] }).groups;
+interface RemovedGroup {
+  group: string;
+  ticket: string;
+  decision: string;
+  why: string;
+}
+const readConfig = () =>
+  JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as {
+    groups: FidelityGroup[];
+    removed_groups?: RemovedGroup[];
+  };
+const readGroups = () => readConfig().groups;
 export const groupOf = (id: string) => readGroups().find((g) => g.id === id);
+/** 組ごと外した記録（removed_groups・K-1300）。正の絵がキャンバスから下絵に替わった組（例：帯の 7 組は K-1485 が下絵 v104-notion-bands へ） */
+export const removedOf = (id: string) => (readConfig().removed_groups ?? []).find((r) => r.group === id);
+
+/** 組ごと外した組の行：記録（チケット・決定・訳）が在り、組は設定に残っていない。置き場と幅は記録のチケットの下絵の突き合わせが見る */
+function removedGroupTest(rowTitle: string, id: string) {
+  test(`${rowTitle}（${id} は組ごと外した：removed_groups の記録を見る）`, () => {
+    const r = removedOf(id)!;
+    expect(r.ticket, `組 ${id} を外したチケット`).toMatch(/^K-\d+$/);
+    expect(r.decision, `組 ${id} を外した決定`).toMatch(/^D-/);
+    expect(r.why.trim().length, `組 ${id} を外した訳`).toBeGreaterThanOrEqual(10);
+    expect(groupOf(id), `外した組 ${id} が設定に残っている`).toBeUndefined();
+  });
+}
 
 /** 突き合わせの設定：組が在り・enrolled・持ち主・画面を整える道具に鍵・画面の側のセレクタに外枠の右のパネル（.k-panel）が無い */
 export function fidelityConfigTest(rowTitle: string, ids: string[], owner: string) {
+  const removed = ids.filter((id) => removedOf(id));
+  for (const id of removed) removedGroupTest(rowTitle, id);
+  const kept = ids.filter((id) => !removedOf(id));
+  if (kept.length === 0) return;
   test(rowTitle, () => {
-    for (const id of ids) {
+    for (const id of kept) {
       const g = groupOf(id);
       expect(g, `組 ${id}`).toBeTruthy();
       expect(g!.enrolled, `組 ${id} の enrolled`).toBe(true);
@@ -124,6 +151,10 @@ export function fidelityConfigTest(rowTitle: string, ids: string[], owner: strin
 
 /** 組の幅ごとに、キャンバスと画面の組の値と読み込んだ書体が同じ（違う所を全部出して赤） */
 export function fidelityCompareTests(rowId: string, id: string, label: string) {
+  if (removedOf(id)) {
+    removedGroupTest(`${rowId} ${id}（${label}）`, id);
+    return;
+  }
   const g = groupOf(id);
   for (const w of g?.widths ?? [1440, 375]) {
     test(`${rowId} ${id}（${label}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {

@@ -14,7 +14,7 @@ const STOPPED: Band = {
   can_complete: true,
 };
 
-test("K264-UI-001 承認の後の実行が止まった：赤い箱（題「実行が止まりました」・理由）は出て、「完了にする」は題の行に 1 つだけ出る（赤い箱の中には無い・K-572）。完了の確かめの文は出ない。押すと完了の小窓が開き、「このまま完了にする」と完了の口が 1 回呼ばれる", async ({
+test("K264-UI-001 承認の後の実行が止まった：赤い箱（題「実行が止まりました」・理由）は出て、「完了にする」は題名の上の行の操作（.k-ntop-acts・K-1454）に 1 つだけ出る（赤い箱の中には無い・K-572）。完了の確かめの文は出ない。押すと完了の小窓が開き、「このまま完了にする」と完了の口が 1 回呼ばれる", async ({
   page,
 }) => {
   const m = await mockApi(page, STOPPED);
@@ -24,7 +24,8 @@ test("K264-UI-001 承認の後の実行が止まった：赤い箱（題「実�
   await expect(stopped).toContainText(EMPTY_RESULT);
   // 止まった帯は完了の確かめの文を出さない（K-228）
   await expect(bandOf(page).getByText(MSG.completeHint)).toHaveCount(0);
-  const done = page.locator("header.k-page-head").getByRole("button", { name: "完了にする", exact: true });
+  // K-1454（v1.0.4）：題の行（header.k-page-head）の操作は題名の上の行の右 .k-ntop-acts に移った（K-1454.md 置き場所を移す表）
+  const done = page.locator(".k-ntop-acts").getByRole("button", { name: "完了にする", exact: true });
   await expect(done, "完了にする道は題の行に出る（止まった帯の中には出さない）").toBeVisible();
   await expect(stopped.getByRole("button", { name: "完了にする", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "完了にする", exact: true }), "完了にするは画面に 1 つ").toHaveCount(1);

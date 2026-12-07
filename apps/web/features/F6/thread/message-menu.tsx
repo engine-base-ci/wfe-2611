@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Callout, Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
 import type { SlotTicket } from "@/features/F4/create-ticket/detail-slots";
+import { whoOf } from "./actor";
 import { callNameOf, mentionIds } from "./mention";
 import type { PersonRow, TimelineItem, Who } from "./to-items";
 import { useMention } from "./use-mention";
@@ -68,7 +69,8 @@ export function MessageMenu({ ticket, item, post, people, onQuote, decideSlot }:
 
   const own = Boolean(m?.can_edit && m.can_delete);
   const canDelete = Boolean(m?.can_delete);
-  const author = item.actor ? callNameOf(item.actor) : "";
+  const authorWho = whoOf(item.actor);
+  const author = authorWho ? callNameOf(authorWho) : "";
   const meRow = useMemo(() => people.find((p) => p.member_id === meId) ?? null, [people, meId]);
   // マネージャーが人の書き込みを消すときの残る 1 行（自分の名前が分かるまでは消す…を押せない）
   const managerLine = !own && meRow ? `マネージャーの ${callNameOf(meRow)} が ${author} の書き込みを消しました` : null;

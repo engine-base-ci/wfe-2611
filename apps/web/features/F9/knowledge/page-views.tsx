@@ -196,7 +196,10 @@ export function PageView({
         </p>
       ) : null}
       {bands ? <div className="k-f9-bands">{bands}</div> : null}
-      <DocView doc={doc} />
+      {/* 名前「本文」は region（section）の 1 つだけ。中の DocView には名前を付けない（同じ名前が 2 つになり、getByLabel が 1 つに決まらない・K682-UI-008） */}
+      <section aria-label="本文">
+        <DocView doc={doc} ariaLabel="" />
+      </section>
       <footer className="k-f9-pfoot">{foot}</footer>
     </article>
   );

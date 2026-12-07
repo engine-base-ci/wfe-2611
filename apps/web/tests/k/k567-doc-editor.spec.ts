@@ -3,6 +3,7 @@
 //     ?doc=empty|plain|full|ghost（最初の文書）。頁は部品の出す文書の木を data-testid="doc-json"・
 //     素の文字を "doc-text"・validateDoc の結果を "doc-verdict"（ok か ng:理由）に出す。
 //     読む形の描き（DocView）と、編集の部品の遅い読み込みの確かめは K-577（k577-doc-view.spec.ts）が持つ。
+//   K-1451（2026-12-02）で固定の帯を外した：道具は字を選ぶと浮く帯『選んだ字の道具』に、部品の道具は「/」の小窓に移った（D-128.201）。
 //   この葉が動かす帯の道具：戻す・やり直す・太字・斜体・下線・取り消し線・行の中のコード・リンク（見出し・並び・引用・コードの囲み・寄せ・上付き下付き・区切りの線・画像は K-587、色と表は K-568）。
 //   見ること：帯の道具が効く（押す・キーボード）・押した結果が部品の出す文書の木に出る・危ない貼り付けが落ちる・日本語の変換中に崩れない・
 //     読み上げの名前・幅 375／768／1440 のはみ出し 0。
@@ -12,6 +13,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { matchMock } from "./stage2-match";
 import { hydrated } from "../_lib/hydrated";
+import { BUBBLE, BUBBLE_NAMES } from "./doc-tools-kit";
 
 type Node = {
   type: string;
@@ -22,32 +24,8 @@ type Node = {
 };
 const BASE = "/dev/mock/f4v2-editor/f4v2-editor-tools";
 const WIDTHS = [375, 768, 1440] as const;
-/** 帯の道具の名前と並び（下絵の DocBar と同じ・23 個）。出来合いの編集の部品の UI を土台にした並び（D-150.61） */
-const TOOL_NAMES = [
-  "戻す",
-  "やり直す",
-  "見出し",
-  "並び",
-  "引用",
-  "コードの囲み",
-  "太字",
-  "斜体",
-  "下線",
-  "取り消し線",
-  "行の中のコード",
-  "文字の色",
-  "背景の色",
-  "リンク",
-  "上付き",
-  "下付き",
-  "左寄せ",
-  "中央",
-  "右寄せ",
-  "両端",
-  "表",
-  "区切りの線",
-  "画像",
-] as const;
+/** 浮く帯（『選んだ字の道具』）の道具の名前と並び（K-1451・D-128.201 で固定の帯を外した。並びは doc-tools-kit.ts の BUBBLE_NAMES） */
+const TOOL_NAMES = BUBBLE_NAMES;
 type ToolName = (typeof TOOL_NAMES)[number];
 async function guard(page: Page) {
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
@@ -64,8 +42,9 @@ async function open(page: Page, doc: string, width = 1440) {
 }
 
 const body = (page: Page) => page.getByRole("textbox", { name: "本文", exact: true });
+// 道具は字を選んだときに浮く帯の中（K-1451）。押す前に字を選んでおく
 const tool = (page: Page, name: ToolName) =>
-  page.getByRole("toolbar", { name: "本文の道具", exact: true }).getByRole("button", { name, exact: true });
+  page.getByRole("toolbar", { name: BUBBLE, exact: true }).getByRole("button", { name, exact: true });
 const isOff = async (l: ReturnType<typeof tool>) => {
   await hydrated(l.page());
   return (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
@@ -113,20 +92,23 @@ async function paste(page: Page, data: Record<string, string>) {
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K567-UI-001 帯：道具の名前が決めた並び（戻す・やり直す｜見出し・並び・引用・コードの囲み｜太字・斜体・下線・取り消し線・行の中のコード｜文字の色・背景の色・リンク｜上付き・下付き｜左寄せ・中央・右寄せ・両端｜表・区切りの線・画像）で 23 個あり、この葉が動かす 8 つのうち、太字・斜体・下線・取り消し線・行の中のコード・リンクの 6 つは押せる形で、戻す・やり直すは何も戻せない・やり直せない間は押せない形。本文の入力欄は『本文』の名前を持つ", async ({
+test("K567-UI-001 浮く帯（K-1451 で替えた）：固定の帯『本文の道具』は無く、字を選ぶと出る帯『選んだ字の道具』の道具は決めた並び（太字・斜体・下線・取り消し線・行の中のコード・リンク・文字の色・背景の色・上付き・下付き・寄せ・戻す・やり直す）の 13 個。太字・斜体・下線・取り消し線・行の中のコード・リンクは押せる形で、打った後は『戻す』が押せ、まだ戻していない間は『やり直す』は押せない形。本文の入力欄は『本文』の名前を持つ", async ({
   page,
 }) => {
   await open(page, "empty");
-  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toHaveCount(0);
+  await typeFresh(page, "確認");
+  await selectAll(page);
+  await expect(page.getByRole("toolbar", { name: BUBBLE, exact: true })).toBeVisible();
   const names = await page
-    .getByRole("toolbar", { name: "本文の道具", exact: true })
+    .getByRole("toolbar", { name: BUBBLE, exact: true })
     .getByRole("button")
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   expect(names).toEqual([...TOOL_NAMES]);
   for (const n of ["太字", "斜体", "下線", "取り消し線", "行の中のコード", "リンク"] as const)
     expect(await isOff(tool(page, n)), n).toBe(false);
-  for (const n of ["戻す", "やり直す"] as const)
-    expect(await isOff(tool(page, n)), `${n}（何も無い間は押せない）`).toBe(true);
+  expect(await isOff(tool(page, "戻す")), "戻す（打った後）").toBe(false);
+  expect(await isOff(tool(page, "やり直す")), "やり直す（戻す前は押せない）").toBe(true);
   await expect(body(page)).toBeVisible();
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
 });
@@ -174,23 +156,25 @@ test("K567-UI-003 キーボード：Ctrl／⌘+B で太字・+I で斜体・+U �
   await expect.poll(async () => hasMark(await outDoc(page), "italic", "確認")).toBe(true);
 });
 
-test("K567-UI-004 戻す・やり直す：打つ前は『戻す』『やり直す』とも押せない。太字を付けて『戻す』を押すと付ける前に戻り、『やり直す』で付いた形に戻る。付いた形に戻ったあとは『やり直す』が押せない", async ({
+test("K567-UI-004 戻す・やり直す（K-1451 で替えた：道具は浮く帯の中）：打つ前は字を選べず帯は出ない。打って選ぶと『やり直す』は押せない。太字を付けて『戻す』を押すと付ける前に戻り、『やり直す』で付いた形に戻る。付いた形に戻ったあとは『やり直す』が押せない", async ({
   page,
 }) => {
   await open(page, "empty");
-  // 編集の部品が出来上がるまで待ってから見る（開いた直後の 1 描画は部品の前の帯）
-  await expect.poll(() => isOff(tool(page, "戻す"))).toBe(true);
-  await expect.poll(() => isOff(tool(page, "やり直す"))).toBe(true);
+  await body(page).click();
+  await expect(page.getByRole("toolbar", { name: BUBBLE, exact: true })).toBeHidden();
   await typeFresh(page, "確認");
   await selectAll(page);
+  await expect.poll(() => isOff(tool(page, "やり直す"))).toBe(true);
   await tool(page, "太字").click();
   await expect.poll(async () => hasMark(await outDoc(page), "bold", "確認")).toBe(true);
   expect(await isOff(tool(page, "戻す"))).toBe(false);
   await tool(page, "戻す").click();
   await expect.poll(async () => hasMark(await outDoc(page), "bold")).toBe(false);
+  await selectAll(page);
   expect(await isOff(tool(page, "やり直す"))).toBe(false);
   await tool(page, "やり直す").click();
   await expect.poll(async () => hasMark(await outDoc(page), "bold", "確認")).toBe(true);
+  await selectAll(page);
   expect(await isOff(tool(page, "やり直す"))).toBe(true);
   expect(await outText(page)).toBe("確認");
 });
@@ -336,27 +320,27 @@ test("K567-UI-009 日本語の変換中：変換の途中の字は文書に二�
   await expect.poll(() => outText(page)).toBe("日本語");
 });
 
-test("K567-UI-010 読み上げ：本文は入力欄（複数行）で名前『本文』・帯は『本文の道具』・押された道具は aria-pressed が true になり、外すと false", async ({
+test("K567-UI-010 読み上げ：本文は入力欄（複数行）で名前『本文』・帯は『選んだ字の道具』（K-1451 で替えた）・押された道具は aria-pressed が true になり、外すと false", async ({
   page,
 }) => {
   await open(page, "empty");
   await expect(body(page)).toHaveAttribute("aria-multiline", "true");
   await typeFresh(page, "太字にする");
-  await expect(tool(page, "太字")).toHaveAttribute("aria-pressed", "false");
   await selectAll(page);
+  await expect(tool(page, "太字")).toHaveAttribute("aria-pressed", "false");
   await tool(page, "太字").click();
   await expect(tool(page, "太字")).toHaveAttribute("aria-pressed", "true");
   await tool(page, "太字").click();
   await expect(tool(page, "太字")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("K567-UI-011 キーボードだけ：帯は Tab の停止点が 1 つ（最初は『太字』・Shift+Tab で届く）・フォーカスの輪郭が見え・Enter で押せて・← → で道具を移れて・Tab で本文に戻れる", async ({
+test("K567-UI-011 キーボードだけ（K-1451 で替えた）：字を選んで Alt+F10 で浮く帯の停止点（最初は『太字』）に移り・フォーカスの輪郭が見え・Enter で押せて・← → で道具を移れて・Esc で本文に戻れる（選んだ字はそのまま）", async ({
   page,
 }) => {
   await open(page, "empty");
   await typeFresh(page, "確認");
   await selectAll(page);
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Alt+F10");
   await expect(tool(page, "太字")).toBeFocused();
   const outline = await tool(page, "太字").evaluate((e) => getComputedStyle(e).outlineStyle);
   expect(outline).not.toBe("none");
@@ -366,8 +350,9 @@ test("K567-UI-011 キーボードだけ：帯は Tab の停止点が 1 つ（最
   await expect(tool(page, "斜体")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(tool(page, "太字")).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
   await expect(body(page)).toBeFocused();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("確認");
 });
 
 test("K567-UI-012 読み込み：番号つき・区切りの線・結合した表・寄せ・色・画像・チェック・引用・コード・リンク・薄い字を持つ文書を渡して何も触らないと、部品の出す文書の木は渡した物と同じで、validateDoc を通る", async ({
@@ -421,46 +406,20 @@ test("K567-UI-014 薄い字（ひな形）：薄い見出しと説明は薄く�
   expect(find(d1, (n) => n.attrs?.["ghost"] === true).length).toBeGreaterThanOrEqual(1);
 });
 
-test("K567-UI-015 幅 375・768・1440：幅 768 以上は帯が折り返して道具が全部見え（帯の scrollWidth - clientWidth が 0・折り返しなので 1440 で 1 段に収まらなければ 2 段）、幅 375 は帯の中で横に送られて（中身が帯より広い・帯の外へは出ない）送れる側にだけ影が出る。どの幅も頁の横のはみ出しは 0 で、広い表と長いコードを入れても本文の中だけ", async ({
+test("K567-UI-015 幅 375・768・1440（K-1451 で替えた）：固定の帯は無く、全部を選んで出る浮く帯は画面の中（左端 0 以上・右端は幅以下）で最後の道具『やり直す』も画面の中。どの幅も頁の横のはみ出しは 0 で、広い表と長いコードを入れても本文の中だけ", async ({
   page,
 }) => {
   for (const w of WIDTHS) {
     await open(page, "full", w);
     await expect(body(page)).toBeVisible();
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
-    const barEl = page.getByRole("toolbar", { name: "本文の道具", exact: true });
-    const bar = await barEl.boundingBox();
-    expect(bar!.x + bar!.width, `幅 ${w} の帯`).toBeLessThanOrEqual(w);
-    const [inner, outer, wrap, bg, bgAttach] = await barEl.evaluate(
-      (e) =>
-        [
-          e.scrollWidth,
-          e.clientWidth,
-          getComputedStyle(e).flexWrap,
-          getComputedStyle(e).backgroundImage,
-          getComputedStyle(e).backgroundAttachment,
-        ] as const,
-    );
-    if (w >= 768) {
-      expect(wrap, `幅 ${w} の帯は折り返す`).toBe("wrap");
-      expect(inner - outer, `幅 ${w}：道具が全部見えている`).toBe(0);
-      const last = await tool(page, "画像").boundingBox();
-      expect(last!.x + last!.width, `幅 ${w}：最後の道具が帯の中`).toBeLessThanOrEqual(bar!.x + bar!.width);
-    } else {
-      expect(inner, "狭い幅では帯の中身が帯より広い（横に送る）").toBeGreaterThan(outer);
-      expect(wrap).toBe("nowrap");
-      expect(bg, "送れる側にだけ出す影（local の覆いと scroll の影）").toContain("linear-gradient");
-      expect(bgAttach).toContain("local");
-      expect(bgAttach).toContain("scroll");
-      const shadowEnds = await barEl.evaluate((e) => {
-        const left0 = e.scrollLeft;
-        e.scrollLeft = 0;
-        const atStart = e.scrollLeft === 0;
-        e.scrollLeft = e.scrollWidth;
-        return { atStart, moved: e.scrollLeft > left0 };
-      });
-      expect(shadowEnds.moved, "右へ送れる").toBe(true);
-    }
+    await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toHaveCount(0);
+    await selectAll(page);
+    const bar = (await page.getByRole("toolbar", { name: BUBBLE, exact: true }).boundingBox())!;
+    expect(bar.x, `幅 ${w} の帯の左`).toBeGreaterThanOrEqual(0);
+    expect(bar.x + bar.width, `幅 ${w} の帯の右`).toBeLessThanOrEqual(w);
+    const last = (await tool(page, "やり直す").boundingBox())!;
+    expect(last.x + last.width, `幅 ${w}：最後の道具が画面の中`).toBeLessThanOrEqual(w);
     await typeFresh(page, "あ".repeat(400));
     expect(await overflowX(page), `幅 ${w}・長い字`).toBe(0);
   }

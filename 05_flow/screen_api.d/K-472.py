@@ -1,10 +1,10 @@
 # K-472 チケットの一覧（listTickets・GET /api/v1/tickets）の絞り込みの受け皿
 #   本体 05_flow/screen_api.py にあった listTickets の 3 行（QUERIES・META・LIST_DETAILS）をここへ移した（同じ鍵を 2 つの断片が持てないので、前からの行を直す葉はこの葉だけ）。
 #   この断片の行を K-473（QUERIES・LIST_DETAILS の sort・QUERY_RANGES の行）・K-474（META と meta）が直す。
-#   絞り込みの欄は apps/api/src/features/F4/ticket-list/query.ts の FILTERS（K-472：kind_id・stage_id・assignee_id・done／K-473：due_from・due_to・start_from・start_to・overdue・fire・parent・fields・due・delegated・approving と並び sort）。*_id は契約で uuid（入口が uuid でない値を口の前に断る）
+#   絞り込みの欄は apps/api/src/features/F4/ticket-list/query.ts の FILTERS（K-472：kind_id・stage_id・assignee_id・done／K-473：due_from・due_to・start_from・start_to・overdue・fire・parent・fields・due・delegated・approving と並び sort／K-1494：milestone_id／K-1429：priority）。*_id は契約で uuid（入口が uuid でない値を口の前に断る）
 QUERIES = {
-    "listTickets": ["view", "q", "scope_id", "kind_id", "stage_id", "assignee_id", "done",
-                    "due", "delegated", "approving", "due_from", "due_to", "start_from", "start_to", "overdue", "fire", "parent", "fields"],
+    "listTickets": ["view", "q", "scope_id", "kind_id", "stage_id", "assignee_id", "kind_ids", "assignee_ids", "done",
+                    "due", "delegated", "approving", "due_from", "due_to", "start_from", "start_to", "overdue", "fire", "parent", "fields", "milestone_id", "priority"],
 }
 META = {
     "listTickets": {
@@ -38,6 +38,7 @@ QUERY_RANGES = {
         "parent": {"anyOf": [{"enum": ["none", "any"]}, {"format": "uuid"}]},   # uuid は手で書かず format: uuid（K-144 の SHAPE_019・口は query.ts で isUuid）
         "sort": {"enum": ["due_on", "start_on", "updated_at", "created_at"]},
         "fields": {"pattern": "^(?:start_on|priority|estimate_minutes|actual_minutes|scope)(?:,(?:start_on|priority|estimate_minutes|actual_minutes|scope))*$"},
+        "priority": {"pattern": "^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$"},   # K-1429：会社の優先度の key をコンマで 8 つまで（在るかは口が見ない・無い key は 0 件）
     },
 }
 # 続きの鍵が形には合うが今の状態では読めないとき 409・E-LST-001（欄なし）。画面は鍵なしで最初から読み直す（汎用の 401・403・422・429 は作り手が足す）

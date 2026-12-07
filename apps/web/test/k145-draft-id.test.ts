@@ -1,5 +1,5 @@
-// K-145：タブの下書きの id（sessionStorage）の確かめを、契約の isUuid（z.uuid()・版と variant の桁まで）にそろえる（D-129.42）。
-//   合わない id が置いてあれば新しく作る。画面の部品を node で動かす写しの Storage は apps/web/test/k60-draft-signout.test.ts と同じ形。
+// K-145：下書きの id の確かめを、契約の isUuid（z.uuid()・版と variant の桁まで）にそろえる（D-129.42）。
+//   K-1470（D-128.180）でタブの id を sessionStorage に置くのをやめ、作る面を開くたびに newDraftId で新しく作る形に替えた。画面の部品を node で動かす写しの Storage は apps/web/test/k60-draft-signout.test.ts と同じ形。
 //   行 ID は 11_tickets/K-145.md の表。テストはチケットのセッションが書き、実装より先にコミットする（D-128.125）
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isUuid } from "@kaname/contracts";
@@ -41,20 +41,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("K-145 タブの下書きの id", () => {
-  it("K145-UI-001 置いてある id が 36 個のハイフン・版の桁 0・形違いなら、新しい正式な uuid に置き換えて保存する。正しい v4 はそのまま返す（2 回目も同じ）", async () => {
-    const { tabDraftId } = await import("../features/F4/create-ticket/draft");
+describe("K-145 作る面の下書きの id", () => {
+  it("K145-UI-001 下書きの id は契約の isUuid（z.uuid()・版と variant の桁まで）に合う正式な uuid で、開くたびに新しく作る（K-1470 で替えた：タブの id を sessionStorage に置かない。前に置いた形違いの id は使わない）", async () => {
+    const { newDraftId } = await import("../features/F4/create-ticket/draft");
     for (const bad of ["------------------------------------", "3fa85f64-5717-0562-b3fc-2c963f66afa6", "not-a-uuid"]) {
       session.setItem(TAB_KEY, bad);
-      const id = tabDraftId(owner);
+      const id = newDraftId();
       expect(id, bad).not.toBe(bad);
       expect(isUuid(id), bad).toBe(true);
-      expect(session.getItem(TAB_KEY), bad).toBe(id);
-      expect(tabDraftId(owner), "2 回目も同じ").toBe(id);
+      expect(newDraftId(), "2 回目は別の id").not.toBe(id);
     }
-    const good = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
-    session.setItem(TAB_KEY, good);
-    expect(tabDraftId(owner)).toBe(good);
-    expect(session.getItem(TAB_KEY)).toBe(good);
+    expect(session.getItem(TAB_KEY), "置いてあった値に触らず、新しい id も置かない").toBe("not-a-uuid");
+    expect(local.length).toBe(0);
   });
 });

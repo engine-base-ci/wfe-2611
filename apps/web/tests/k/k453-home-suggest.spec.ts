@@ -2,7 +2,7 @@
 //   行 ID は 11_tickets/K-453.md の行の表（K453-UI-001〜010。011 は人が確かめる）。正のモック：/dev/mock/f4/f4-home-empty（本番と同じ部品 features/F4/home/views.tsx）。
 //   口は網の手前で差し替える：前からの道具 list-mock.ts の mockList（一覧が 0 件）の上に、作る口の POST と書きかけの口だけを足す。
 //   決め（D-150.18・切る段の決め）：おすすめを押すと `/tickets?new=1&title=<字>` を開き、作る面の題名にその字を入れる。
-//   書きかけの題名が在れば書きかけを守る（おすすめの字は入れない）。題名の受け取りは K-431 の seed。
+//   作る面はいつも空から始める（K-1470・D-128.180：下書きは読まない）ので、題名はいつもおすすめの字。題名の受け取りは K-431 の seed。
 //   スマホの「＋」は今のまま同じ作る面を開く（話して作る面 MbCreate の AI の分は段 6・押せない形のまま）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
@@ -90,21 +90,28 @@ for (const t of SUGGEST) {
   });
 }
 
-test("K453-UI-003 書きかけに題名が在る：おすすめを押しても、作る面の題名は書きかけのまま（書いたものを守る）", async ({
+test("K453-UI-003 サーバーに題名の在る下書きが在っても（K-1470 で替えた：作る面は下書きを読まない）、おすすめを押した作る面の題名はおすすめの字（下書きの中身は出さない）", async ({
   page,
 }) => {
+  let gets = 0;
+  page.on("request", (r) => {
+    if (r.method() === "GET" && /\/api\/v1\/me\/ticket-drafts$/.test(r.url())) gets += 1;
+  });
   await openHome(page, { drafts: draftOf({ title: "セイコー様へ 12月分の請求書を送る" }) });
   await suggest(page, SUGGEST[1]).click();
   await loaded(page);
-  await expect(title(page)).toHaveValue("セイコー様へ 12月分の請求書を送る");
+  await expect(title(page)).toHaveValue(SUGGEST[1]);
+  expect(gets, "一覧の口は件数の先読みだけ（下書きの中身は出さない）").toBeLessThanOrEqual(1);
 });
 
-test("K453-UI-004 書きかけに題名が無い（本文だけ）：題名はおすすめの字・本文などの書きかけは戻る", async ({ page }) => {
+test("K453-UI-004 サーバーに本文だけの下書きが在っても（K-1470 で替えた）：題名はおすすめの字・担当者などほかの欄は空（下書きの中身は戻さない）", async ({
+  page,
+}) => {
   await openHome(page, { drafts: draftOf({ title: "", sections: { purpose: "書きかけの目的" } }) });
   await suggest(page, SUGGEST[2]).click();
   await loaded(page);
   await expect(title(page)).toHaveValue(SUGGEST[2]);
-  await expect(page.getByRole("combobox", { name: "担当者" })).toContainText("高本");
+  await expect(page.getByRole("combobox", { name: "担当者" })).not.toContainText("高本");
 });
 
 test("K453-UI-005 押した結果まで：おすすめの題名で担当者・期限を入れて作ると、作る口の体の title がおすすめの字で届き、詳細へ移る", async ({
@@ -114,7 +121,8 @@ test("K453-UI-005 押した結果まで：おすすめの題名で担当者・�
   await suggest(page, SUGGEST[0]).click();
   await loaded(page);
   await page.getByRole("combobox", { name: "担当者" }).click();
-  await page.getByRole("option", { name: "高本", exact: true }).click();
+  // v1.0.4 K-1442：本人の行は名前の後ろに「自分」が付くので、名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: "高本" }).click();
   await fillDue(page, jstNow(3));
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);

@@ -1,4 +1,4 @@
-# Kaname 機能分解（functional-breakdown）v3.1 — 2026-11-28
+# Kaname 機能分解（functional-breakdown）v3.1 — 2026-12-04
 
 > 信頼源は 07_functional/*.json（05_flow/build_functional.py が機械生成）。この文書は写し。
 
@@ -6,7 +6,7 @@
 
 | 種別 | 件数 | 根拠（source）| 備考 |
 |---|---|---|---|
-| エンティティ | 156 | 全件 | ER図 §1〜§14 の表から。table_name・tenant_isolation・access_control_policies |
+| エンティティ | 158 | 全件 | ER図 §1〜§14 の表から。table_name・tenant_isolation・access_control_policies |
 | 機能 | 32 | 全件 | 用事 24 ＋ 関門 8。api_endpoints（下書き）・ears_ac_seed |
 | ロール | 5 | 全件 | 権限の型（誰に×何に×どの層で×できること）を access_predicate_expr で |
 | 画面 | 73 | 全件 | flow.json と 1 対 1。states はモックの状態タブ、transitions はモックのリンクから |
@@ -127,6 +127,8 @@
 | E-109 | `ticket_kinds` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-125.30 D-128 |
 | E-110 | `kind_sections` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-125.52 D-128 D-128.48 |
 | E-111 | `ticket_stages` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-125.38 D-128 |
+| E-158 | `ticket_priorities` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-128 D-150.62 |
+| E-159 | `ticket_milestones` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-128 D-128.210 D-128.211 |
 | E-112 | `class_axes` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-125.67 D-128 |
 | E-113 | `class_values` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-128 |
 | E-114 | `ticket_class_values` | 16. 第1フェーズの表 | account_scoped | 3 | D-125 D-128 D-128.115 |
@@ -286,7 +288,7 @@
 | ops-audit | 運営：運営の証跡 | A65 A73 | 1 | 0 | 2 | 9 | R6 |
 | member-detail | メンバーの 1 人 | A61 A62 | 4 | 45 | 52 | 30 | R1 R2 |
 | tickets | チケット | A101 A102 A103 A104 A105 A106 A107 A108 A109 A110 A111 A112 A113 A115 A116 A123 A129 A130 A137 A17 A21 A48 A51 A58 A98 A99 | 1 | 0 | 94 | 46 | R1 R2 R3 R4 |
-| masters | チケットの設定 | A118 A120 | 1 | 0 | 15 | 10 | R1 R2 |
+| masters | チケットの設定 | A118 A120 | 1 | 0 | 25 | 13 | R1 R2 |
 | layers | グループ（メンバーの中） | A117 | 1 | 0 | 6 | 6 | R1 R2 |
 | rules | ルール | A131 | 1 | 0 | 1 | 4 | R1 R2 R3 |
 | work-types | 業務の型 | A119 | 1 | 0 | 1 | 6 | R1 R2 R3 |

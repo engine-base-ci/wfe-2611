@@ -2,6 +2,8 @@
 // 運営の画面の補助の部品（段 13・領域 ops）。値を受け取って描くだけ。領域 ops2 も使える。クラスは k-op-（ops.css）
 import type { ReactNode } from "react";
 import { Badge, Radio, type BadgeTone } from "@/components/k";
+import { personTone } from "@/components/k/tone";
+import "@/features/F7/overview/tones.css";
 import "./ops.css";
 
 /** 数のカード（上の数・1 社の状態）。tone="warn" は気にかける数 */
@@ -87,11 +89,21 @@ export function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[
   );
 }
 
-/** 人の丸（頭の 1 字） */
-export function Person({ initial, children, sub }: { initial: string; children: ReactNode; sub?: ReactNode }) {
+/** 人の丸（頭の 1 字）。id（人の id）があれば人の色（personTone）で塗る・無ければ色を付けない（K-1487） */
+export function Person({
+  initial,
+  children,
+  sub,
+  id,
+}: {
+  initial: string;
+  children: ReactNode;
+  sub?: ReactNode;
+  id?: string;
+}) {
   return (
     <span className="k-op-person">
-      <span className="k-op-avatar" aria-hidden="true">
+      <span className="k-op-avatar" aria-hidden="true" data-f7-tone={id ? personTone(id) : undefined}>
         {initial}
       </span>
       <span className="k-op-person-text">

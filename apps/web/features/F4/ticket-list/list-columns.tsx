@@ -104,6 +104,10 @@ export interface ColumnSettingsProps {
   onReset?: () => void;
 }
 
+/** 重なる箱の置き場（body の下）と、そこに見えている選ぶ欄の一覧 */
+const POPUP_LAYER = ".k-popup-layer";
+const OPEN_POPUP = ".k-popup-layer:not([hidden]) .k-kselect-popup";
+
 /** 表示設定（ボタンと、すぐ下に開く見え方の箱）。箱の中は「表に出す列」と、画面ごとの項目（extra・after）。箱は 1 つで「はじめに戻す」も 1 つ。
  *  Esc・押し直し・箱の外を押すと閉じ、閉じたらボタンに戻る。箱の位置の基準はボタンを包む要素（キャンバス MnView・F7 の .k-f7-saved-pop と同じ値） */
 export function ColumnSettings({ columns, title, extra, after, onReset }: ColumnSettingsProps) {
@@ -119,10 +123,13 @@ export function ColumnSettings({ columns, title, extra, after, onReset }: Column
     if (!open) return;
     box.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close(true);
+      // 箱の中の選ぶ欄の一覧が開いている間の Esc は一覧だけを閉じる（一覧は body の下の置き場に出る・K-1444）
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(OPEN_POPUP)) close(true);
     };
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
+      // 選ぶ欄の一覧（置き場 .k-popup-layer）の中を押したのは箱の外ではない
+      if (t instanceof Element && t.closest(POPUP_LAYER)) return;
       if (!box.current?.contains(t) && !btn.current?.contains(t)) close(false);
     };
     document.addEventListener("keydown", onKey);

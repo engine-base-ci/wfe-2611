@@ -23,12 +23,23 @@ const FIXED_FIELDS: Readonly<Record<string, string>> = {
   priority: "優先度",
   estimate_minutes: "予定時間",
   parent: "親",
+  scope: "グループ",
+  title: "題名",
+  kind: "種別",
+  milestone: "節目",
 };
 const FIELD_PREFIX = "field:";
 const COMPANY_FIELD = "会社の項目";
 const RESTORE_BODY = /^版\s*(\d+)\s*に戻した$/;
 const DIGITS = /^\d+$/;
+/** 複製で作った行の note（K-1465）「〈元〉 を複製して作った」 */
+const CLONED_FROM = /^(.+?)\s*を複製して作った$/;
 
+/** リンクの種類（note）→ 足したときの文（K-1466） */
+const LINK_ADDED: Readonly<Record<string, (to: string) => string>> = {
+  derived_from: (to) => `派生元を ${to} にしました`,
+  derived_to: (to) => `${to} の派生元になりました`,
+};
 const changed = (name: string, c: ChangeEntry): string => `${name}を ${show(c.from)} → ${show(c.to)} に変えました`;
 
 export const STAGE5_RULES: readonly ChangeRule[] = [
@@ -88,5 +99,52 @@ export const STAGE5_RULES: readonly ChangeRule[] = [
     id: "fixed-field",
     match: (c) => Object.hasOwn(FIXED_FIELDS, c.field),
     text: (c) => changed(FIXED_FIELDS[c.field] as string, c),
+  },
+  // K-1468：K-1463〜K-1466 が足した欄（欄の鍵は上の規則と重ならない）
+  {
+    id: "created",
+    match: (c) => c.field === "created",
+    text: (c) => {
+      const m = typeof c.note === "string" ? CLONED_FROM.exec(c.note.trim()) : null;
+      return m ? `${show(m[1])} を複製して作りました` : "チケットを作りました";
+    },
+  },
+  {
+    id: "deleted",
+    match: (c) => c.field === "deleted" && boolOf(c.to) !== null,
+    text: (c) => (boolOf(c.to) ? "チケットを削除しました" : "チケットを元に戻しました"),
+  },
+  {
+    id: "link-add",
+    match: (c) => c.field === "link" && isEmpty(c.from) && !isEmpty(c.to),
+    text: (c) => {
+      const add = LINK_ADDED[noteText(c) ?? ""];
+      return add ? add(show(c.to)) : `${show(c.to)} とリンクしました`;
+    },
+  },
+  {
+    id: "link-remove",
+    match: (c) => c.field === "link" && !isEmpty(c.from) && isEmpty(c.to),
+    text: (c) => `${show(c.from)} とのリンクを外しました`,
+  },
+  {
+    id: "guest-share-add",
+    match: (c) => c.field === "guest_share" && isEmpty(c.from) && !isEmpty(c.to),
+    text: (c) => `ゲストの「${show(c.to)}」に見せました`,
+  },
+  {
+    id: "guest-share-remove",
+    match: (c) => c.field === "guest_share" && !isEmpty(c.from) && isEmpty(c.to),
+    text: (c) => `ゲストの「${show(c.from)}」に見せるのをやめました`,
+  },
+  {
+    id: "delegated",
+    match: (c) => c.field === "delegated_to_clone" && boolOf(c.to) !== null,
+    text: (c) => (boolOf(c.to) ? "AI に任せる印を付けました" : "AI に任せる印を外しました"),
+  },
+  {
+    id: "no-spec-reason",
+    match: (c) => c.field === "no_spec_reason",
+    text: (c) => (isEmpty(c.to) ? "仕様を書かない訳を消しました" : `仕様を書かない訳を「${show(c.to)}」にしました`),
   },
 ];

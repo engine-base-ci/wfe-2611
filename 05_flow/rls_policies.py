@@ -73,6 +73,8 @@ POLICIES: dict[str, list[dict]] = {
     "handover_rules": workspace_master("handover_rules"),
     "custom_fields": workspace_master("custom_fields"),
     "custom_field_kinds": workspace_master("custom_field_kinds"),
+    "ticket_milestones": workspace_master("ticket_milestones"),   # 節目のマスタ（v1.0.4 K-1490・D-128.210）
+    "ticket_priorities": workspace_master("ticket_priorities"),   # 優先度のマスタ（v1.0.4 K-1422・D-150.62）
     "ticket_field_values": child_of_ticket("ticket_field_values"),
     # ---- チケットのまわり（K-4）
     "test_specs": child_of_ticket("test_specs"),

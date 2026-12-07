@@ -9,7 +9,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Radio } from "@/components/k";
 import { routeOf } from "@/components/k/route-of";
+import { personTone } from "@/components/k/tone";
 import type { Theme } from "@/lib/theme";
+import "@/features/F7/overview/tones.css";
 import "./account.css";
 
 const inert = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
@@ -43,6 +45,8 @@ export interface MeFace {
   url: string | null;
 }
 export interface MeWho {
+  /** 人の id。人の色（personTone）を決める。無ければ色を付けない */
+  id?: string;
   name: string;
   /** 2 行目「<会社名> ・ <主のグループ>」。読めないときは null（出さない） */
   line: string | null;
@@ -60,6 +64,7 @@ export interface MeMenuProps {
 }
 
 const SAMPLE_WHO: MeWho = {
+  id: "taka",
   name: "高本 聖斗",
   line: "株式会社ENGINE BASE ・ 営業",
   face: { kind: "text", initial: "高", url: null },
@@ -72,11 +77,11 @@ const THEME_CHOICES: readonly { value: Theme; label: string }[] = [
   { value: "system", label: "PC に合わせる" },
 ];
 
-function Face({ face }: { face: MeFace }) {
+function Face({ face, id }: { face: MeFace; id?: string | undefined }) {
   return face.kind === "image" && face.url ? (
     <img className="k-f10a-photo" src={face.url} alt="顔の写真" />
   ) : (
-    <span className="k-f10a-avatar" aria-hidden="true">
+    <span className="k-f10a-avatar" aria-hidden="true" data-f7-tone={id ? personTone(id) : undefined}>
       {face.initial}
     </span>
   );
@@ -89,7 +94,7 @@ export function MeMenuPanel(p: MeMenuProps = {}) {
   return (
     <Pop side="right" label="自分のメニュー">
       <div className="k-f10a-who">
-        <Face face={who.face} />
+        <Face face={who.face} id={who.id} />
         <span className="k-f10a-grow">
           <b>{who.name}</b>
           {who.line ? <small className="k-f10a-note">{who.line}</small> : null}

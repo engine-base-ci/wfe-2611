@@ -87,8 +87,9 @@ export const bandOf = (page: Page, title: RegExp): Locator =>
 export const handoverBands = (page: Page): Locator => page.locator(".k-detail-bands > .k-band");
 /** 承認待ちの渡しの行（題名で選ぶ） */
 export const queueRow = (page: Page, title: string): Locator => page.locator("tr.k-hnd-row").filter({ hasText: title });
+// K-1454（v1.0.4）：担当者は右のパネルから題名の下の属性の並び（.k-prop-row[data-prop="assignee"]）へ移った
 export const panelAssignee = (page: Page): Locator =>
-  page.locator('aside[aria-label="チケットのパネル"] .k-hnd-assignee');
+  page.locator('section.k-props .k-prop-row[data-prop="assignee"] .k-hnd-assignee');
 
 /** 口の答えを待つ（押した後に DB を読むと、口が書く前に読んでしまう・時間では待たない） */
 export const answered = (page: Page, method: string, re: RegExp): Promise<Response> =>

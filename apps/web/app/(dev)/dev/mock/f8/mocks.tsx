@@ -7,10 +7,10 @@
 //   差し込み口（パネルの担当者の値・題名の下の帯・表の行の種類）の先（features/F8/handover/detail-slots.tsx）に、画面の葉が features/F8 の部品を入れる
 //   状態の持ち主（ticket）は画面の葉の番号（K-411〜K-415・招く葉 K-420）。本物にする葉はこのモックを正の絵にして本番をつなぐ
 //   上へ上げる（A112）は今回切らない。キャンバスに在るのは承認待ちの絞り込みの札（上位の承認・判断を仰がれた）だけで、今の本線どおりグレー
-import { Bot, PanelRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { Button, Checkbox, DocTools, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
-import { DetailMeta, DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
+import { Button, Checkbox, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
+import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { NotionDetailPage } from "@/features/F4/doc/notion/notion-parts";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "@/features/F5/approve-complete/approve.css";
 import {
@@ -26,7 +26,6 @@ import {
   WithdrawConfirm,
   type CarryItem,
   type HandoverQueueRow,
-  type PickMember,
   type QueueCardView,
   QueueCardMobile,
 } from "@/features/F8/handover/views";
@@ -41,6 +40,8 @@ import {
 import { StepUpDialog } from "@/features/F1/security/views";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
+import { MEMBERS } from "./people";
+import { NotionBody } from "../f5/states/notion-frame";
 
 export interface MockEntry {
   id: string;
@@ -212,8 +213,6 @@ const TICKET = {
   start_on: "2026-11-20",
   due_on: "2026-11-27",
 };
-const KIND = { name: "タスク", color: "#22345C" };
-const STAGE = { key: "doing", name: "作業中" };
 const SECTIONS = [
   { key: "goal", label: "目的", text: "山田様の問い合わせ（保守の範囲）に、今日中に一次返信する" },
   { key: "done", label: "完了の条件", text: "山田様に一次返信のメールが届いている\n詳しい回答の期日を伝えている" },
@@ -221,35 +220,6 @@ const SECTIONS = [
 const GROUPS: Group[] = [
   { code: "EG", name: "営業", href: "/tickets?scope=eg", pending: true, tone: "teal" },
   { code: "JD", name: "受託開発", href: "/tickets?scope=jd", pending: true, tone: "plum" },
-];
-const MEMBERS: PickMember[] = [
-  {
-    id: "m1",
-    name: "高本 聖斗",
-    sub: "営業",
-    week: 7,
-    email: "takamoto@engine-base.example",
-    self: true,
-    current: true,
-  },
-  { id: "m2", name: "鈴木 一郎", sub: "営業", week: 4, email: "suzuki@engine-base.example" },
-  { id: "m3", name: "佐藤 花子", sub: "営業 マネージャー", week: 9, email: "sato@engine-base.example" },
-  {
-    id: "m4",
-    name: "田中 美咲",
-    sub: "営業",
-    week: 0,
-    email: "tanaka@engine-base.example",
-    unavailable: "選べません（止まっています）",
-  },
-  {
-    id: "m5",
-    name: "木村 誠",
-    sub: "営業",
-    week: 0,
-    email: "kimura@engine-base.example",
-    unavailable: "選べません（招待中）",
-  },
 ];
 // 相手の佐藤 花子は営業（チケットのグループ）にいるので、グループを移す選び方は出さない（D-148.11・受けた帯の「グループは営業のまま」と合う）
 const CARRY: CarryItem[] = [{ label: "子チケット 2 件も渡す（ほかの人の 1 件はそのまま）", checked: true }];
@@ -316,72 +286,6 @@ function Toast({ title }: { title: string }) {
   return null;
 }
 
-/** 詳細の右のパネル（今の detail-panel.tsx と同じクラスと並び。担当者の値だけ F8 の部品） */
-function Panel({ assignee, viewer }: { assignee: ReactNode; viewer: Viewer }) {
-  const rows: [string, ReactNode][] = [
-    ["担当者", assignee],
-    ["承認する人", ""],
-  ];
-  return (
-    <aside aria-label="チケットのパネル" className="k-detail-panel">
-      <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
-        <PanelRight size={16} aria-hidden="true" />
-      </button>
-      <nav aria-label="パネルのタブ" className="k-detail-tabs">
-        <button type="button" aria-current="page">
-          属性
-        </button>
-        <button type="button" aria-disabled="true" tabIndex={-1} title="まだ使えません">
-          やり取り
-        </button>
-        <button type="button" aria-disabled="true" tabIndex={-1} title="まだ使えません">
-          <Bot size={14} aria-hidden="true" />
-          {`${VIEWER[viewer].name}のAI`}
-        </button>
-      </nav>
-      <div className="k-detail-panel-body">
-        <section aria-label="担当" className="k-detail-panel-sec">
-          <h2>担当</h2>
-          <dl className="k-detail-fields">
-            {rows.map(([k, val]) => (
-              <div key={k} className="k-detail-field">
-                <dt>{k}</dt>
-                <dd>{val}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <section aria-label="日付と時間" className="k-detail-panel-sec">
-          <h2>日付と時間</h2>
-          <dl className="k-detail-fields">
-            <div className="k-detail-field">
-              <dt>開始日</dt>
-              <dd>11/20（金）</dd>
-            </div>
-            <div className="k-detail-field">
-              <dt>期限</dt>
-              <dd>11/27（金）</dd>
-            </div>
-          </dl>
-        </section>
-        <section aria-label="分類" className="k-detail-panel-sec">
-          <h2>分類</h2>
-          <dl className="k-detail-fields">
-            <div className="k-detail-field">
-              <dt>グループ</dt>
-              <dd>営業（EG）</dd>
-            </div>
-            <div className="k-detail-field">
-              <dt>優先度</dt>
-              <dd>中</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-    </aside>
-  );
-}
-
 interface DetailProps {
   theme: Theme;
   viewer?: Viewer;
@@ -393,6 +297,8 @@ interface DetailProps {
 }
 
 function Detail({ theme, viewer = "takamoto", band, assignee, approvals = 1, dialog, toast }: DetailProps) {
+  // K-1454 の本番の詳細（Notion の頁の作法）と同じ器：担当者 ▾ は題名の下の属性の並びの「担当者」の行の値、帯は属性の並びの下、
+  //   子チケット・つながりはチケット 1 枚の下（K-1454 の範囲の回 4 回目・PM の決め：下絵の詳細の枠を本番の形に）
   return (
     <Frame
       theme={theme}
@@ -407,36 +313,36 @@ function Detail({ theme, viewer = "takamoto", band, assignee, approvals = 1, dia
         </>
       }
     >
-      <div className="k-detail">
-        <section className="k-root k-page" aria-labelledby="ticket-title">
-          <article className="k-detail-card">
-            <DetailMeta ticket={TICKET} kind={KIND} stage={STAGE} />
-            <DetailTitle title={TICKET.title} me={VIEWER[viewer].name} />
-            {band ? <div className="k-detail-bands">{band}</div> : null}
-            <DocTools label="本文の道具" note="「/」で部品を入れる ・ 本文の版 1">
-              <InertButton size="sm" className="k-detail-versions">
-                版と差分
-              </InertButton>
-            </DocTools>
-            <div className="k-detail-doc">
+      <NotionDetailPage
+        title={TICKET.title}
+        slots={{
+          values: {
+            assignee: assignee ?? <AssigneeValue name="高本 聖斗" id="taka" mode="can" />,
+            start: <span>11/20（金）</span>,
+            due: <span>11/27（金）</span>,
+          },
+          ...(band ? { band } : {}),
+          doc: (
+            <NotionBody>
               {SECTIONS.map((s) => (
                 <section key={s.key} className="k-section" aria-label={s.label}>
                   <h2 id={`sec-${s.key}`}>{s.label}</h2>
                   <Prose>{s.text}</Prose>
                 </section>
               ))}
-            </div>
-          </article>
-          <section className="k-detail-links" aria-label="子チケット・つながり">
-            <div className="k-detail-links-head">
-              <h2>子チケット・つながり</h2>
-              <InertButton size="sm">子を足す</InertButton>
-              <InertButton size="sm">つながりを足す</InertButton>
-            </div>
-          </section>
-        </section>
-        <Panel viewer={viewer} assignee={assignee ?? <AssigneeValue name="高本 聖斗" mode="can" />} />
-      </div>
+            </NotionBody>
+          ),
+          after: (
+            <section className="k-detail-links" aria-label="子チケット・つながり">
+              <div className="k-detail-links-head">
+                <h2>子チケット・つながり</h2>
+                <InertButton size="sm">子を足す</InertButton>
+                <InertButton size="sm">つながりを足す</InertButton>
+              </div>
+            </section>
+          ),
+        }}
+      />
     </Frame>
   );
 }
@@ -655,7 +561,7 @@ const PASS_ROW2: HandoverQueueRow = {
 // ---- メンバー（招く）。キャンバス WsPeople の並び
 const SALES: MemberRow[] = [
   {
-    id: "p2",
+    id: "sato",
     name: "佐藤 花子",
     email: "sato@engine-base.example",
     role: "マネージャー",
@@ -664,7 +570,7 @@ const SALES: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p1",
+    id: "taka",
     name: "高本 聖斗",
     email: "takamoto@engine-base.example",
     role: "管理者",
@@ -673,7 +579,7 @@ const SALES: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p3",
+    id: "suzuki",
     name: "鈴木 一郎",
     email: "suzuki@engine-base.example",
     role: "メンバー",
@@ -681,7 +587,7 @@ const SALES: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p4",
+    id: "tanaka",
     name: "田中 美咲",
     email: "tanaka@engine-base.example",
     role: "メンバー",
@@ -692,7 +598,7 @@ const SALES: MemberRow[] = [
 ];
 const DEV: MemberRow[] = [
   {
-    id: "p5",
+    id: "sato",
     name: "佐藤 花子",
     email: "sato@engine-base.example",
     role: "マネージャー",
@@ -701,7 +607,7 @@ const DEV: MemberRow[] = [
     stateTone: "ok",
   },
   {
-    id: "p7",
+    id: "tanaka",
     name: "田中 美咲",
     email: "tanaka@engine-base.example",
     role: "メンバー",
@@ -710,7 +616,7 @@ const DEV: MemberRow[] = [
     stateTone: "warn",
   },
   {
-    id: "p6",
+    id: "yamaguchi",
     name: "山口 健",
     email: "yamaguchi@engine-base.example",
     role: "閲覧のみ",
@@ -777,7 +683,7 @@ function Members({
 }
 
 // ---------------------------------------------------------------- 状態
-const waiting = <AssigneeValue name="高本 聖斗" mode="can" waitingFor="佐藤 花子" />;
+const waiting = <AssigneeValue name="高本 聖斗" id="taka" mode="can" waitingFor="佐藤 花子" />;
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   switch (id) {
@@ -825,7 +731,12 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         />
       );
     case "f8-pass":
-      return <Detail theme={theme} dialog={<HandoverDialog open to="佐藤 花子" values={VALUES} carry={CARRY} />} />;
+      return (
+        <Detail
+          theme={theme}
+          dialog={<HandoverDialog open to="佐藤 花子" toId="sato" values={VALUES} carry={CARRY} />}
+        />
+      );
     case "f8-pass-error":
       return (
         <Detail
@@ -834,6 +745,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <HandoverDialog
               open
               to="田中 美咲"
+              toId="tanaka"
               values={{ reason: "", ask: "", due: "11/19（木）09:00" }}
               errors={{
                 to: "田中さんは今は選べません（止まっています）。別の人を選んでください",
@@ -853,6 +765,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <HandoverDialog
               open
               to="佐藤 花子"
+              toId="sato"
               values={VALUES}
               carry={CARRY}
               notice="いま鈴木さんの返事を待っています。先にその渡しを取り消してください"
@@ -865,7 +778,12 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Detail
           theme={theme}
           assignee={
-            <AssigneeValue name="高本 聖斗" mode="blocked" reason="AI の実行（承認）が終わってから渡してください" />
+            <AssigneeValue
+              name="高本 聖斗"
+              id="taka"
+              mode="blocked"
+              reason="AI の実行（承認）が終わってから渡してください"
+            />
           }
           dialog={
             <PickDialog
@@ -920,7 +838,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return (
         <Detail
           theme={theme}
-          assignee={<AssigneeValue name="佐藤 花子" mode="plain" />}
+          assignee={<AssigneeValue name="佐藤 花子" id="sato" mode="plain" />}
           band={<HandoverBand kind="taken" who="佐藤" at="11/20 10:12" />}
         />
       );
@@ -932,7 +850,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           viewer="sato"
           approvals={3}
-          assignee={<AssigneeValue name="高本 聖斗" mode="plain" waitingFor="あなた" />}
+          assignee={<AssigneeValue name="高本 聖斗" id="taka" mode="plain" waitingFor="あなた" />}
           band={
             <HandoverBand
               kind="receiving"
@@ -955,7 +873,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           viewer="sato"
           approvals={2}
-          assignee={<AssigneeValue name="佐藤 花子" mode="can" />}
+          assignee={<AssigneeValue name="佐藤 花子" id="sato" mode="can" />}
           band={
             <HandoverBand
               kind="accepted"
@@ -972,7 +890,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           viewer="sato"
           approvals={2}
-          assignee={<AssigneeValue name="高本 聖斗" mode="plain" />}
+          assignee={<AssigneeValue name="高本 聖斗" id="taka" mode="plain" />}
           band={<HandoverBand kind="gone" who="高本" at="11/20 11:40" />}
         />
       );
@@ -981,7 +899,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Detail
           theme={theme}
           viewer="suzuki"
-          assignee={<AssigneeValue name="高本 聖斗" mode="plain" />}
+          assignee={<AssigneeValue name="高本 聖斗" id="taka" mode="plain" />}
           band={<OfferEntry />}
         />
       );
@@ -990,7 +908,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Detail
           theme={theme}
           viewer="suzuki"
-          assignee={<AssigneeValue name="高本 聖斗" mode="plain" />}
+          assignee={<AssigneeValue name="高本 聖斗" id="taka" mode="plain" />}
           band={<OfferEntry />}
           dialog={<OfferDialog open assignee="高本" value="手が空いたので、こちらで返します" />}
         />
@@ -1027,7 +945,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           dialog={
             <PickDialog
               open
-              members={MEMBERS.map((m) => ({ ...m, self: m.id === "m3" }))}
+              members={MEMBERS.map((m) => ({ ...m, self: m.id === "sato" }))}
               groups={[{ id: "g2", code: "JD", name: "受託開発" }]}
               intro="あなたはこのグループのマネージャーなので、選ぶと「配る」になります（相手の合意なしで担当者が替わります）"
             />
@@ -1039,7 +957,9 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Detail
           theme={theme}
           viewer="sato"
-          dialog={<DistributeDialog open to="鈴木 一郎" reason="来週の展示会の準備を優先してもらうため" />}
+          dialog={
+            <DistributeDialog open to="鈴木 一郎" toId="suzuki" reason="来週の展示会の準備を優先してもらうため" />
+          }
         />
       );
     case "f8-distribute-group":
@@ -1055,7 +975,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Detail
           theme={theme}
           viewer="suzuki"
-          assignee={<AssigneeValue name="鈴木 一郎" mode="can" />}
+          assignee={<AssigneeValue name="鈴木 一郎" id="suzuki" mode="can" />}
           band={
             <HandoverBand
               kind="distributed"
@@ -1071,7 +991,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Detail
           theme={theme}
           viewer="sato"
-          assignee={<AssigneeValue name="佐藤 花子" mode="can" waitingFor="グループ「受託開発」" />}
+          assignee={<AssigneeValue name="佐藤 花子" id="sato" mode="can" waitingFor="グループ「受託開発」" />}
           band={<HandoverBand kind="group" who="受託開発" at="11/20 10:12" />}
           toast="受託開発に配りました"
         />
@@ -1101,7 +1021,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           viewer="yamaguchi"
           approvals={0}
-          assignee={<AssigneeValue name="高本 聖斗" mode="plain" />}
+          assignee={<AssigneeValue name="高本 聖斗" id="taka" mode="plain" />}
         />
       );
     case "f8-failed":

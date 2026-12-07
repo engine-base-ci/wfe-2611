@@ -30,7 +30,8 @@ function readyOf(page: Page, path: string): Locator {
   if (path === "/tickets")
     return page.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket]").first();
   if (path === "/tickets?new=1") return page.locator("header.k-page-head h1", { hasText: "チケットを作る" });
-  if (path === "/tickets/:id") return page.locator("header.k-page-head h1", { hasText: "チケット 7" });
+  // K-1454（v1.0.4）：詳細の題名は題の行（header.k-page-head）を出て h1#ticket-title.k-ntitle に（K-1454.md 当て所の表）
+  if (path === "/tickets/:id") return page.locator("h1#ticket-title", { hasText: "チケット 7" });
   if (path === "/approvals") return page.locator("header.k-page-head h1", { hasText: "承認待ち" });
   return page.locator("header.k-page-head h1").first();
 }

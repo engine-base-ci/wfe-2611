@@ -14,6 +14,8 @@ import { expectArrived } from "../_lib/arrive";
 
 const PATH = `/members/${ID.suzuki}`;
 const SEC = 'section[aria-labelledby="member-title"]';
+/** 答えが来た本文の区画（読み込み中も同じ区画に見出しと棒が出る・K-1405。棒の無い区画を待つ） */
+const READY = `${SEC}:not(:has(.k-page-loading-body))`;
 /** 押せる形にした小窓の登録：detail-dialogs.tsx の DO_DIALOGS の 1 行（2 字下げの `キー: 部品,`）。K-820 が move・also、K-821 が suspend・resume、K-822 が remove を足す。足した分だけ、その操作のボタンが押せる形になる */
 const REGISTERED = new Set(
   [
@@ -99,7 +101,7 @@ for (const [id, st] of Object.entries(STATES)) {
           await openAt(page, owner.token, st.path, w);
           // 読み込み中の箱（.k-state[data-state="loading"]）で比べ始めない（答えが来て本文か誤りの箱が出てから読む）
           await expect(
-            page.locator(`${SEC}, [data-state="error"], .k-state:not([data-state="loading"])`).first(),
+            page.locator(`${READY}, [data-state="error"], .k-state:not([data-state="loading"])`).first(),
           ).toBeVisible();
         },
         { pairs: F10_PAIRS, base: MOCK_BASE, blur: true, skip: st.skip ?? [] },
@@ -189,6 +191,8 @@ test("K819-UI-006 自分を開いたとき：「一時的に止める」「ワ�
 }) => {
   const mk = await mockApi(page, { detail: SELF });
   await openAt(page, owner.token, `/members/${ID.takamoto}`);
+  // 読み込み中の頭（d=null）も 2 つとも aria-disabled なので、答えが描かれてから見る（K-1405）
+  await expect(page.locator(READY)).toBeVisible();
   const stop = page.getByRole("button", { name: "一時的に止める", exact: true });
   const out = page.getByRole("button", { name: "ワークスペースから外す", exact: true });
   await expect(stop).toHaveAttribute("aria-disabled", "true");
@@ -355,7 +359,7 @@ test("K819-UI-016 幅 320・375・768・1024・1440：横のはみ出し 0（数
   await mockApi(page, { detail: SUSP });
   for (const w of [320, 375, 768, 1024, 1440]) {
     await openAt(page, owner.token, PATH, w);
-    await expect(page.locator(SEC)).toBeVisible();
+    await expect(page.locator(READY)).toBeVisible();
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
   }
 });

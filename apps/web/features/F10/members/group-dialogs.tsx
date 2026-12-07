@@ -135,7 +135,8 @@ function MemberPick({
                 "aria-controls": "grp-member-list",
                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => onQuery?.(e.target.value),
                 onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
-                  if (e.key !== "Enter") return;
+                  // 変換を確かめる Enter（isComposing・keyCode 229）では足さない（決定ログ「実装で守る作法」・K-1408）
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
                   e.preventDefault();
                   const first = list[0];
                   if (first) onAddMember?.(first.id);

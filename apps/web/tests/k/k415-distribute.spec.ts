@@ -215,7 +215,8 @@ const bands = (page: Page) => page.locator(".k-detail-bands .k-band");
 const bandOf = (page: Page, title: string) =>
   bands(page).filter({ has: page.locator(".k-band-title", { hasText: title }) });
 const groupRowOf = (page: Page) => page.locator("tr.k-hnd-row").filter({ hasText: "EG-140" });
-const panelAssignee = (page: Page) => page.locator('aside[aria-label="チケットのパネル"] .k-hnd-assignee');
+// K-1454（v1.0.4）：担当者は題名の下の属性の並びへ移った
+const panelAssignee = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="assignee"] .k-hnd-assignee');
 const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 /** 担当者 ▾ → 相手を選ぶ小窓 → 人かグループを押す → 配る小窓 */
 async function openDistribute(page: Page, target: "鈴木 一郎" | "group") {

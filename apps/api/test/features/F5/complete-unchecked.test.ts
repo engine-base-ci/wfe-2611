@@ -183,7 +183,7 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     expect((await completeAndCount(t)).body).toBe(0);
   });
 
-  it("K566-API-011 更新の行・知らせ・証跡は前のまま：やり取りの 1 行「…が完了にしました」が 1 つ・変更の行（kind change）は増えない・知らせは作った人に 1 つ・証跡は 1", async () => {
+  it("K566-API-011 更新の行・知らせ・証跡は前のまま：やり取りの 1 行「…が完了にしました」が 1 つ・変更の行（kind change）は段の 1 つだけ増える（K-1463）・知らせは作った人に 1 つ・証跡は 1", async () => {
     const t = await ticket({ creator: writer });
     await executed(t);
     await putBody(t, docOf(taskList(task("未", false))));
@@ -191,7 +191,8 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     await completeAndCount(t);
     const lines = await messagesOf(t.id);
     expect(lines.filter((m) => m.body.includes("高本が完了にしました"))).toHaveLength(1);
-    expect(lines.filter((m) => m.kind === "change")).toHaveLength(changesBefore);
+    // K-1463：完了の段の変更（作業中 → 完了）の更新の行が引き金で 1 つ足る（ほかの更新の行は増えない）
+    expect(lines.filter((m) => m.kind === "change")).toHaveLength(changesBefore + 1);
     expect(
       await num("select count(*) as n from notifications where dedupe_key like $1", [`%ticket.completed:${t.id}`]),
     ).toBe(1);

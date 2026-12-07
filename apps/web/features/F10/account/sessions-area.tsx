@@ -4,7 +4,7 @@
 //   切る 2 口は本人確認を取り直す（D-154.52）：403 STEP_UP_REQUIRED → StepUp → 通ったら同じ口を 1 回だけやり直す。
 //   記録の画面へのリンクは置かない（D-154.2）。読めないときは「入っている端末」の区画だけに調子が悪い形と「もう一度読む」
 import { useRef, useState } from "react";
-import { Button, Confirm, ErrorState, Loading, useNotify } from "@/components/k";
+import { Button, Confirm, ErrorState, LoadingBody, SkelBar, useNotify } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { msgOf, toLogin } from "@/features/F1/security/common";
 import { StepUp } from "@/features/F1/security/step-up";
@@ -100,7 +100,14 @@ export function SessionsArea({ twoFactor, hasPassword }: SessionsAreaProps) {
     }
   };
 
-  if (q.isPending) return <Loading />;
+  // 答えの前：区画の頭 2 つは出したまま、行の所だけ棒（読み上げは LoadingBody の 1 回・K-1405）
+  if (q.isPending)
+    return (
+      <>
+        <DevicesCard devices={[]} allDisabled allTitle="" notice={<LoadingBody shape="lines" />} />
+        <EventsCard events={[]} notice={<SkelBar w="wide" />} />
+      </>
+    );
   if (!q.data) {
     const err = q.error?.err ?? null;
     return (

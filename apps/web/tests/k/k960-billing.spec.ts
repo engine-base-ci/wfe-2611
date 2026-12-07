@@ -42,6 +42,8 @@ async function openAt(page: Page, width = 1440): Promise<void> {
 async function openBills(page: Page, width = 1440): Promise<void> {
   await openAt(page, width);
   await expect(page.getByRole("heading", { name: "請求書", level: 1, exact: true })).toBeVisible();
+  // 読み込み中も見出しは出る（K-1406）。データの所の棒が消えて答えが描かれてから進む
+  await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
 }
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ

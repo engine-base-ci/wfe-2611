@@ -122,7 +122,7 @@ describe("K-63 承認して完了する：承認・差し戻し（口・本物�
         ).v,
       ),
     ).toBe(artifactVersion);
-    const last = (await messagesOf(t.id)).at(-1)!;
+    const last = (await messagesOf(t.id)).filter((m) => m.kind !== "change").at(-1)!;
     expect(last.kind).toBe("system");
     expect(last.body).toContain("実行しました");
     expect(last.body).toContain("送りました");
@@ -137,7 +137,9 @@ describe("K-63 承認して完了する：承認・差し戻し（口・本物�
     expect(run.status_id).toBe("stopped");
     expect(run.error_summary).toContain("結果を返さずに終わりました");
     expect(await stageKeyOf(t.id)).toBe("doing");
-    expect((await messagesOf(t.id)).at(-1)!.body).toContain("結果を返さずに終わりました");
+    expect((await messagesOf(t.id)).filter((m) => m.kind !== "change").at(-1)!.body).toContain(
+      "結果を返さずに終わりました",
+    );
   });
 
   it("K63-API-014 承認済み・実行中 × PC が止まったと返す（道具の途中・使う量の枠）：自動で戻さない。止まった理由・チケットは作業中", async () => {
@@ -155,7 +157,7 @@ describe("K-63 承認して完了する：承認・差し戻し（口・本物�
       expect(runs[0]!.status_id).toBe("stopped");
       expect(runs[0]!.error_summary).toBe(reason);
       expect(await stageKeyOf(t.id)).toBe("doing");
-      expect((await messagesOf(t.id)).at(-1)!.body).toContain(reason.slice(0, 20));
+      expect((await messagesOf(t.id)).filter((m) => m.kind !== "change").at(-1)!.body).toContain(reason.slice(0, 20));
       expect(await take(a.pc)).toBeNull();
     }
   });
@@ -329,7 +331,7 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     expect(r1.status_id).toBe("stopped");
     expect(r1.error_summary).toBe(long); // 400 字で切らない
     expect((await jobOf(a1.execJobId))["stopped_reason"]).toBe(long);
-    expect((await messagesOf(t1.id)).at(-1)!.body).toContain(long); // やり取りの 1 行も全文
+    expect((await messagesOf(t1.id)).filter((m) => m.kind !== "change").at(-1)!.body).toContain(long); // やり取りの 1 行も全文
     // 理由が空・理由の欄を送らない（契約の reason は文字。null は入口が 422 で断るので送らない）
     for (const reason of ["", undefined]) {
       const t2 = await ticket();

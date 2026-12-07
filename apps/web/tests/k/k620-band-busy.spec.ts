@@ -21,12 +21,13 @@ import {
   type Mock,
 } from "../features/F5/approve-complete.harness";
 
-const bands = (page: Page) => page.locator("article.k-detail-card .k-detail-bands");
+// K-1454（v1.0.4）：白いカードは無くなり、チケット 1 枚は article.k-nticket
+const bands = (page: Page) => page.locator("article.k-nticket .k-detail-bands");
 const delegateBand = (page: Page) => page.getByRole("region", { name: "AI に任せる" });
 const approveBand = (page: Page) => page.getByRole("region", { name: "承認と実行" });
 // K-573・K-572：「AI に任せる」「完了にする」は題の行のボタン（帯は状態の知らせだけ）。帯の data-busy の見方は替えない
 const titleBtn = (page: Page, name: string) =>
-  page.locator("article.k-detail-card").getByRole("button", { name, exact: true }).first();
+  page.locator("article.k-nticket").getByRole("button", { name, exact: true }).first();
 
 async function openWith(page: Page, b: Band): Promise<{ m: Mock; errors: string[] }> {
   const errors: string[] = [];

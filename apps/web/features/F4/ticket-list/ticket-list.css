@@ -492,8 +492,31 @@ button.k-list-tool:hover {
 .k-list-section[data-section="later"] > td {
   color: var(--k-on-surface-variant);
 }
-.k-list-table tbody tr[data-ticket]:hover > td {
+/* 行のホバーと開いている行の面（R10・K-1413）：面を行の線と表の左右の端から正本の hover-face の間だけ離して出す（端や上下にくっつけない）。
+   面の外側は表の地の色の内側の影で塗り残す（行の高さ・幅は変わらない）。下絵の [data-hover] は撮るための印（本番は :hover だけ） */
+.k-list-table tbody tr[data-ticket]:hover > td,
+.k-list-table tbody tr[data-ticket][data-hover] > td,
+.k-list-table tbody tr[data-open] > td {
   background: var(--k-select);
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-c-list-panel-bg),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-c-list-panel-bg);
+}
+.k-list-table tbody tr[data-ticket]:hover > td:first-child,
+.k-list-table tbody tr[data-ticket][data-hover] > td:first-child,
+.k-list-table tbody tr[data-open] > td:first-child {
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-c-list-panel-bg),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-c-list-panel-bg),
+    inset var(--k-c-hover-face-gap) 0 0 0 var(--k-c-list-panel-bg);
+}
+.k-list-table tbody tr[data-ticket]:hover > td:last-child,
+.k-list-table tbody tr[data-ticket][data-hover] > td:last-child,
+.k-list-table tbody tr[data-open] > td:last-child {
+  box-shadow:
+    inset 0 var(--k-c-hover-face-gap) 0 0 var(--k-c-list-panel-bg),
+    inset 0 calc(var(--k-c-hover-face-gap) * -1) 0 0 var(--k-c-list-panel-bg),
+    inset calc(var(--k-c-hover-face-gap) * -1) 0 0 0 var(--k-c-list-panel-bg);
 }
 .k-list-title-cell {
   max-width: var(--k-c-list-title-max-width);
@@ -551,26 +574,9 @@ button.k-list-tool:hover {
   text-align: center;
   background: var(--k-neutral-strong);
 }
-.k-list-tag[data-tone="secondary"] {
-  background: var(--k-secondary);
-}
-.k-list-tag[data-tone="error"] {
-  background: var(--k-error);
-}
-.k-list-tag[data-tone="warning"] {
-  background: var(--k-st-warning);
-}
-.k-list-tag[data-tone="tertiary"] {
-  background: var(--k-tertiary);
-}
-.k-list-tag[data-tone="progress"] {
-  background: var(--k-st-progress);
-}
-.k-list-tag[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-list-tag[data-tone="success"] {
-  background: var(--k-st-success);
+/* 種別・状態の札の色は components/k/tone.ts の kindTone・stageTone の答え（data-f7-tone → tones.css の --k-f7-tone・v1.0.4 K-1439） */
+.k-list-tag[data-f7-tone] {
+  background: var(--k-f7-tone);
 }
 .k-list-who {
   display: inline-flex;
@@ -612,42 +618,6 @@ button.k-list-tool:hover {
   flex: 1 1 var(--k-c-list-side-main-width);
   width: auto;
   max-width: var(--k-c-list-side-main-max-width);
-}
-/* ---- Main の右の列の箱 ---- */
-.k-list-box {
-  background: var(--k-c-list-box-bg);
-  border: var(--k-c-list-box-border);
-  border-radius: var(--k-c-list-box-radius);
-}
-.k-list-box-title {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: var(--k-c-list-box-title-pad);
-  border-bottom: var(--k-c-list-box-title-border-bottom);
-  font-size: var(--k-c-list-box-title-text);
-  font-weight: var(--k-c-list-box-title-fw);
-  line-height: var(--k-c-list-box-title-lh);
-}
-.k-list-box-more {
-  margin-left: auto;
-  font-size: var(--k-text-body-sm);
-  font-weight: var(--k-fw-body);
-  color: var(--k-primary);
-}
-.k-list-box-row {
-  margin: 0;
-  padding: var(--k-c-list-box-row-pad);
-  border-bottom: var(--k-c-list-box-row-border-bottom);
-}
-.k-list-box-row:last-child {
-  border-bottom: 0;
-}
-.k-list-box-row .k-list-dim {
-  font-size: var(--k-text-body-sm);
-}
-.k-list-box-link {
-  font-weight: var(--k-c-list-th-fw);
 }
 
 /* ---- 一覧（全部）・グループの一覧（K-252・キャンバス List） ---- */
@@ -735,8 +705,7 @@ button.k-list-tool:hover {
   color: var(--k-on-primary);
 }
 .k-list-search-seg-item[aria-disabled="true"],
-.k-list-search-group[aria-disabled="true"],
-.k-list-search-field[aria-disabled="true"] {
+.k-list-search-group[aria-disabled="true"] {
   opacity: var(--k-c-button-disabled-opacity);
   cursor: not-allowed;
 }
@@ -784,41 +753,6 @@ button.k-list-tool:hover {
   border-color: var(--k-primary);
   color: var(--k-on-primary);
 }
-.k-list-search-fields {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--k-c-list-search-fields-gap);
-}
-.k-list-search-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-c-list-search-field-gap);
-  min-width: 0;
-  color: var(--k-c-list-search-field-fg);
-  font-size: var(--k-c-list-search-field-text);
-  line-height: var(--k-c-list-search-field-lh);
-  font-weight: var(--k-c-list-search-field-fw);
-  white-space: nowrap;
-}
-.k-list-search-input {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: var(--k-c-list-search-input-height);
-  padding: var(--k-c-list-search-input-pad);
-  border: var(--k-c-list-search-input-border);
-  border-radius: var(--k-c-list-search-input-radius);
-  background: var(--k-c-list-search-input-bg);
-  color: var(--k-c-list-search-input-fg);
-  font: inherit;
-  font-size: var(--k-c-list-search-input-text);
-  line-height: var(--k-c-list-search-input-lh);
-  font-weight: var(--k-c-list-search-input-fw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* 表の行の頭の選ぶ印（まだ使えない） */
 .k-list-table .k-list-pick {
   width: var(--k-c-list-pick-width);
@@ -830,31 +764,8 @@ button.k-list-tool:hover {
   background: var(--k-c-list-th-bg);
   border-bottom: var(--k-c-list-th-border-bottom);
 }
-.k-list-table tbody tr[data-open] > td {
-  background: var(--k-select);
-}
 
-/* ---- 右に開く詳細（D-128.165・D-128.14）：本文の行を折り返さず、表の列の右に幅 400 ---- */
-.k-list-body[data-split] {
-  flex-wrap: nowrap;
-}
-.k-list-body[data-split] > .k-list-main {
-  flex: 1 1 0;
-}
-.k-list-body[data-split] .k-list-search-fields {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.k-list-detail {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--k-c-list-detail-side-width);
-  max-width: 100%;
-  min-width: 0;
-  padding: var(--k-c-list-detail-side-pad);
-  background: var(--k-c-list-detail-side-bg);
-  border: var(--k-c-list-detail-side-border);
-  border-radius: var(--k-c-list-detail-side-radius);
-}
+/* ---- 窓（K-1411・features/F4/ticket-peek）の中の詳細の横の形：題名は h2 ---- */
 .k-detail.k-detail-side {
   display: block;
   min-height: 0;
@@ -868,16 +779,16 @@ button.k-list-tool:hover {
 .k-list-detail-title {
   margin: 0;
   padding: var(--k-c-detail-head-pad);
+  overflow-wrap: anywhere;
+}
+/* 窓（K-1411 ①）の題名 h2 の字：正本の部品 list-detail-side-title（h2 の段 18px・700・answer=15c84a69a962）。
+   部品の規則 .k-list-detail-title に置き（design_gate の D5 が読む）、同じ宣言を .k-ntitle.k-list-detail-title（0,2,0）にも当てて
+   notion.css の .k-ntitle（h1）に CSS を読む順で負けないようにする。② 中央の窓は ticket-peek.css の [data-place="center"]（0,3,0）が h1 に戻す */
+.k-list-detail-title,
+.k-ntitle.k-list-detail-title {
   font-size: var(--k-c-list-detail-side-title-text);
   line-height: var(--k-c-list-detail-side-title-lh);
   font-weight: var(--k-c-list-detail-side-title-fw);
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 1023px) {
-  .k-list-search-fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 /* 767 以下：ガントは出さないので、見え方のタブからも外す（K-482） */
@@ -904,12 +815,5 @@ button.k-list-tool:hover {
   }
   .k-list-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .k-list-search-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  /* 767 以下の入力欄は 16px（打つときに画面が拡大しない・K-254） */
-  input.k-list-search-input {
-    font-size: var(--k-text-input);
   }
 }

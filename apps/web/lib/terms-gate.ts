@@ -1,3 +1,5 @@
+import { releaseLeaveGuards } from "@/lib/leave-guard-state";
+
 // 同意し直し（K-53・D-125.162）：口が 403・E-AUTH-010 を返したら、どの画面からでも同意し直しの画面（/login?step=terms&next=元の道）へ移す。
 //   なぜ移ったかが分かるように、口が返した文を同意し直しの画面に渡す（このタブの sessionStorage）。同意し直しの画面の中では移さない
 export const TERMS_REQUIRED = "E-AUTH-010";
@@ -28,6 +30,7 @@ export function noticeTermsRequired(status: number, code: unknown, message: unkn
   } catch {
     /* 文を渡せなくても画面は移す（同意し直しの画面が正本の文を出す） */
   }
+  releaseLeaveGuards(); // 利用者が選んで離れるのではないので、離れる前の確かめは外す（K-1471）
   window.location.replace(termsStepHref(`${window.location.pathname}${window.location.search}`));
   return true;
 }

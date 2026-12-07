@@ -53,7 +53,7 @@ const trimText = (s: string): string => s.replace(/^\s+|\s+$/g, "");
 function Loader() {
   return (
     <div role="status" aria-label="読み込んでいます…">
-      <Loading delayMs={0} />
+      <Loading />
     </div>
   );
 }

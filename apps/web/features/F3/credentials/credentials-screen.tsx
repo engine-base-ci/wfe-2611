@@ -9,7 +9,7 @@
 //   会社名と名前は外枠と同じ問い合わせ（鍵 ["me"]）の答え。口は増えない
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loading, MeSub, useNotify } from "@/components/k";
+import { LoadingBody, MeSub, useNotify } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
@@ -138,33 +138,31 @@ export function CredentialsScreen() {
         <MeSub current="credentials" />
         <section className="k-page k-me-page" aria-labelledby="credentials-title">
           <CredentialsHead addReady onAdd={add.open} />
-          {list === null ? (
-            <Loading />
-          ) : (
-            <CredentialsBody
-              workspaceName={workspaceName}
-              personalName={mine?.display_name ?? ""}
-              tab={tab}
-              onTab={setTab}
-              items={items}
-              failed={list === "failed"}
-              rowActionsReady
-              recheckingId={check.rechecking}
-              onEdit={(id) => {
-                const it = rowOf(id);
-                if (it) edit.open(it);
-              }}
-              onRemove={(id) => {
-                const it = rowOf(id);
-                if (it) remove.open(it.id, it.name);
-              }}
-              onRecheck={check.recheck}
-              onCode={(id) => {
-                const it = rowOf(id);
-                if (it) check.openCode(it);
-              }}
-            />
-          )}
+          {/* 一覧の答えの前も同じ呼び出し：タブは出したまま、パネルの中身だけ棒（K-1406） */}
+          <CredentialsBody
+            workspaceName={workspaceName}
+            personalName={mine?.display_name ?? ""}
+            tab={tab}
+            onTab={setTab}
+            items={items}
+            failed={list === "failed"}
+            rowActionsReady
+            {...(list === null ? { content: <LoadingBody shape="table" /> } : {})}
+            recheckingId={check.rechecking}
+            onEdit={(id) => {
+              const it = rowOf(id);
+              if (it) edit.open(it);
+            }}
+            onRemove={(id) => {
+              const it = rowOf(id);
+              if (it) remove.open(it.id, it.name);
+            }}
+            onRecheck={check.recheck}
+            onCode={(id) => {
+              const it = rowOf(id);
+              if (it) check.openCode(it);
+            }}
+          />
         </section>
       </div>
       {add.ui}

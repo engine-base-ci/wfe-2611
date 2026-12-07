@@ -4,7 +4,16 @@
 //   押したら保存（押した項目だけ・答えで差し替え・失敗は前に戻す）。ほかのワークスペースに写す小窓。保存だけ（D-154.24）。
 //   401 は call が入り直しへ送る。読めないタブは ErrorState と「もう一度読む」（ほかのタブは使える）
 import { useRef, useState } from "react";
-import { Button, ErrorState, Loading, PAGE_ERROR, errorCodeOf, errorText, useNotify } from "@/components/k";
+import {
+  Button,
+  ErrorState,
+  Loading,
+  LoadingBody,
+  PAGE_ERROR,
+  errorCodeOf,
+  errorText,
+  useNotify,
+} from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
 import type { MeAnswer } from "./me-shape";
 import { MeShell } from "./me-shell";
@@ -63,7 +72,7 @@ function WsPanel({ workspaceId, timezone }: { workspaceId: string; timezone: str
 
   if (q.isError) return <ReadFailed err={q.error.err} retry={() => void q.refetch()} />;
   const a = q.data;
-  if (!a) return <Loading />;
+  if (!a) return <Loading shape="table" />;
   const v = toPanel(a, timezone, Date.now());
 
   /** 送って、答えで差し替える（失敗の字を返す） */
@@ -192,7 +201,7 @@ export function NotifyScreen() {
         <ReadFailed err={q.error.err} retry={() => void q.refetch()} />
       </section>
     );
-  else if (!me || !selected) body = <Loading />;
+  else if (!me || !selected) body = <NotifyBody content={<LoadingBody shape="table" />} />;
   else {
     const fromName = me.workspaces.find((w) => w.tenant_id === selected)?.name ?? "";
     body = (

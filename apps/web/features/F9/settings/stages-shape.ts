@@ -62,21 +62,43 @@ export function shapeStages(answer: readonly StageAnswer[]): StageRowShape[] {
 /** 仕組みの状態も含む全部の id（position の昇順） */
 export const allIds = (answer: readonly StageAnswer[]): string[] => byPosition(answer).map((s) => s.id);
 
+/** 動かせる行（movable・並びの順）の中で id を行き先 toIndex に置き、全部の id（ids・並びの順）を返す。
+ *  movable に無い行は元の場所のまま。動かせない・動かない動きは null（状態と優先度のつまみで同じ物を使う） */
+export function moveRow(
+  ids: readonly string[],
+  movable: readonly string[],
+  id: string,
+  toIndex: number,
+): string[] | null {
+  const from = movable.indexOf(id);
+  if (from < 0 || toIndex < 0 || toIndex >= movable.length || toIndex === from) return null;
+  const rest = movable.filter((x) => x !== id);
+  const moved = [...rest.slice(0, toIndex), id, ...rest.slice(toIndex)];
+  const slot = new Set(movable);
+  let k = 0;
+  return ids.map((x) => (slot.has(x) ? moved[k++]! : x));
+}
+
 /** 動かした状態を一覧（仕組みの状態を除く）の行き先 toIndex に置いた全部の id。動かせない・動かない動きは null */
 export function moveStage(answer: readonly StageAnswer[], id: string, toIndex: number): string[] | null {
   const all = byPosition(answer);
   const list = all.filter((s) => !isSystem(s));
   const from = list.findIndex((s) => s.id === id);
   if (from < 0 || isFixed(list[from]!)) return null;
-  if (toIndex <= 0 || toIndex >= list.length - 1 || toIndex === from) return null;
-  const rest = list.filter((s) => s.id !== id);
-  const moved = [...rest.slice(0, toIndex), list[from]!, ...rest.slice(toIndex)];
-  let k = 0;
-  return all.map((s) => (isSystem(s) ? s.id : moved[k++]!.id));
+  if (toIndex <= 0 || toIndex >= list.length - 1) return null;
+  return moveRow(
+    all.map((s) => s.id),
+    list.map((s) => s.id),
+    id,
+    toIndex,
+  );
 }
 
 /** 並べ替えた全部の id のとおりに position を付け直した答え（押した直後に見せる） */
-export function reorderedAnswer(answer: readonly StageAnswer[], ids: readonly string[]): StageAnswer[] {
+export function reorderedAnswer<T extends { id: string; position?: number }>(
+  answer: readonly T[],
+  ids: readonly string[],
+): T[] {
   const at = new Map(ids.map((id, i) => [id, (i + 1) * 10]));
   return answer.map((s) => ({ ...s, position: at.get(s.id) ?? s.position ?? 0 }));
 }

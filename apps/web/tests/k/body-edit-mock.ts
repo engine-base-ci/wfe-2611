@@ -167,7 +167,8 @@ export const conflictBand = (page: Page): Locator => page.getByRole("alert").fil
 export const lostBand = (page: Page): Locator => page.getByRole("alert").filter({ hasText: LOST_TITLE });
 /** 口の失敗の赤い箱（role=alert・帯の題を含まない物） */
 export const failBox = (page: Page, text: string): Locator => page.getByRole("alert").filter({ hasText: text });
-export const titleActs = (page: Page): Locator => page.locator("header.k-page-head .k-page-acts");
+/** 題名の上の行の操作（K-1454・v1.0.4：題の行 header.k-page-head .k-page-acts から .k-ntop-acts に移った・K-1454.md 置き場所を移す表） */
+export const titleActs = (page: Page): Locator => page.locator(".k-ntop-acts");
 
 export const copyOf = (page: Page) =>
   page.evaluate((k) => {

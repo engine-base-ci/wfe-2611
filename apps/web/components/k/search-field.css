@@ -14,10 +14,7 @@
 .k-search-field:hover {
   border-color: var(--k-on-surface-variant);
 }
-.k-search-field:focus-within {
-  outline: var(--k-c-search-focus-border);
-  outline-offset: 0;
-}
+/* 焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
 .k-search-field-input {
   flex: 1;
   min-width: 0;

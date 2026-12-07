@@ -76,6 +76,8 @@ function refusal(r: { kind: Parameters<typeof errorCodeOf>[0]["kind"]; code: str
 export interface DueChange {
   open: boolean;
   toggle: () => void;
+  /** 日を選んだ形で開く（詳細の属性の日付の欄で日を選んだ後・K-1455）。カレンダーとガントは toggle のまま */
+  openAt: (day: string) => void;
   close: () => void;
   /** 小窓に渡す値と動き */
   pop: DuePopoverProps;
@@ -90,6 +92,10 @@ export function useDueChange(t: DueTarget): DueChange {
 
   const close = useCallback(() => setDraft(null), []);
   const toggle = useCallback(() => setDraft((d) => (d ? null : fresh(t.due, jstToday(new Date())))), [t.due]);
+  const openAt = useCallback(
+    (day: string) => setDraft({ ...fresh(t.due, jstToday(new Date())), picked: day, month: monthOf(day) }),
+    [t.due],
+  );
 
   const pick = (day: string) =>
     set((d) => ({
@@ -163,5 +169,5 @@ export function useDueChange(t: DueTarget): DueChange {
     submitDisabled: d.expected !== null && d.picked === d.expected ? SAME_DAY : undefined,
     clearDisabled: d.expected === null ? NO_DUE : undefined,
   };
-  return { open: draft !== null, toggle, close, pop };
+  return { open: draft !== null, toggle, openAt, close, pop };
 }

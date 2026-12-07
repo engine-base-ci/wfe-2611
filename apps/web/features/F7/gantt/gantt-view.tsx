@@ -2,13 +2,20 @@
 // ガントの画面（K-482・一覧の差し込み口 GanttSlot の中身）。棒の読み（use-gantt-data）・棒を動かす確かめ（use-move-bars）・
 //   開始・期限が無いもの（nodate-panel・set-due-dialog）・保留の出し方（hold-hint・getTicket は行ごとに最初の 1 回だけ）をつなぐ。
 //   スマホ（767 以下）は口を読まず、部品の案内だけ（GanttChart を空の行で出し、部品の CSS が案内だけを見せる）。
-//   最初に開いたとき棒も期限なしも 0 件なら、チャートを出さず空の案内。棒の口が落ちたら E-PAGE-007 と「もう一度」
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ErrorState, Loading } from "@/components/k";
+//   最初に開いたとき棒も期限なしも 0 件で、帯の欄も言葉も無ければ、チャートを出さず空の案内（絞っていればガントを出したまま）。
+//   棒の口が落ちたら E-PAGE-007 と「もう一度」。
+//   全部の形の上に、一覧と同じ検索条件の帯（FilterBand・K-1446）を置く。帯の欄は URL（useUrlExtra）、言葉はこの見え方の状態（URL に載せない）。
+//   帯の欄と言葉は棒の読みと期限なしの読みの両方に付く（K-1448・D-128.195）
+//   節目の旗（K-1496）：節目のマスタ（帯と同じ鍵）のうち見えている期間の中の物を、棒の前（上）に期日の順で出す。帯の絞りでは消さない・読めなければ旗 0
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ErrorState, LoadingBody } from "@/components/k";
+import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
+import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
+import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { call } from "@/lib/api/call";
 import { jstToday } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
-import { useListNames } from "../saved/use-list-names";
+import { useTicketMilestones } from "../../F9/settings/use-milestones";
 import { GanttChart, type GanttMove, type GanttRow, type GanttScale } from "./gantt-chart";
 import { HoldHint } from "./hold-hint";
 import { MoveImpactDialog } from "./move-impact-dialog";
@@ -20,6 +27,7 @@ import { NO_FOLLOW, daysBetween, useMoveBars, type MoveRow } from "./use-move-ba
 const PHONE = "(max-width: 767px)";
 const FOLLOW_LABEL = "あとに続くものも動かす";
 const HOLD_FAILED = "読み込めませんでした";
+const WHERE = "ガント";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const nameOf = (v: unknown): string => (v && typeof v === "object" ? str((v as Row)["name"]) : "");
@@ -79,6 +87,7 @@ export function rowsOf(items: readonly Row[]): GanttRow[] {
       title: parent ? `【親】${str(r["title"])}` : `${str(r["number"])} ${str(r["title"])}`,
       owner: ownerOf(r),
       stage: nameOf(r["stage"]),
+      stageKey: keyOf(r["stage"]),
       kind: parent ? "parent" : "task",
       ...(p ? { parentId: p } : {}),
       start: localDate(start),
@@ -91,30 +100,69 @@ export function rowsOf(items: readonly Row[]): GanttRow[] {
   return out;
 }
 
+/** 旗にする節目（読む口 listTicketMilestones の答えの 1 行のうち使う鍵） */
+export interface FlagSource {
+  id: string;
+  name: string;
+  due_on: string;
+  position: number;
+}
+
+/** 節目 → 旗の行。見えている期間の中（from 以上 to 以下）だけを期日・並び・id の順に。行の id は頭に「ms:」（チケットの id と重ねない） */
+export function flagRowsOf(ms: readonly FlagSource[], range: Range): GanttRow[] {
+  return [...ms]
+    .filter((m) => m.due_on >= range.from && m.due_on <= range.to)
+    .sort(
+      (a, b) => a.due_on.localeCompare(b.due_on) || a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    .map((m) => ({
+      id: `ms:${m.id}`,
+      title: m.name,
+      owner: "",
+      stage: "",
+      kind: "milestone" as const,
+      start: localDate(m.due_on),
+    }));
+}
+
 interface HoldInfo {
   reason: string;
   resume: string;
   at: string | null;
 }
 
-export function GanttView({ scopeId }: { scopeId: string | null }) {
+export interface GanttViewProps {
+  scopeId: string | null;
+  /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412） */
+  onOpen?: (t: PeekTarget) => void;
+}
+
+export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const phone = usePhone();
   const today = jstToday(new Date());
   const [scale, setScale] = useState<GanttScale>("day");
   const [offset, setOffset] = useState(0);
-  const [assignee, setAssignee] = useState("");
+  const [extra, setExtra] = useUrlExtra(BAND_KEYS);
+  const [q, setQ] = useState("");
   const [trayOpen, setTrayOpen] = useState(false);
   const [setDue, setSetDue] = useState<NoDateRow | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [holds, setHolds] = useState<ReadonlyMap<string, HoldInfo>>(new Map());
-  /** 日を入れた行（棒の口の答えに入るまで、その日の棒として出す） */
+  /** 日を入れた行（棒の口の答えに入るまで、その日の棒として出す）。帯か言葉を替えたら空にする（棒は新しい鍵の答えだけ） */
   const [placed, setPlaced] = useState<ReadonlyMap<string, Row>>(new Map());
+  const filterSig = JSON.stringify([Object.entries(extra).sort(([a], [b]) => a.localeCompare(b)), q]);
+  const [placedSig, setPlacedSig] = useState(filterSig);
+  if (placedSig !== filterSig) {
+    setPlacedSig(filterSig);
+    setPlaced(new Map());
+  }
+  const filtered = q !== "" || Object.values(extra).some((v) => v !== "");
   const asked = useRef(new Set<string>());
   const everHad = useRef(false);
   const range = useMemo(() => rangeOf(scale, today, offset), [scale, today, offset]);
-  const data = useGanttData({ scopeId, range, assignee, enabled: phone === false });
-  const { people } = useListNames(phone === false);
+  const data = useGanttData({ scopeId, range, band: extra, q, enabled: phone === false });
   const moves = useMoveBars({ onMoved: data.reload });
+  const milestones = useTicketMilestones("tickets");
 
   const items = useMemo(() => {
     const got = new Set(data.rows.map((r) => str(r["id"])));
@@ -124,7 +172,11 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
     () => new Map(data.rows.concat([...placed.values()]).map((r) => [str(r["id"]), r])),
     [data.rows, placed],
   );
-  const rows = useMemo(() => rowsOf(items), [items]);
+  const flagSrc = milestones.data;
+  const rows = useMemo(
+    () => [...flagRowsOf((flagSrc ?? []) as readonly FlagSource[], range), ...rowsOf(items)],
+    [flagSrc, range, items],
+  );
   if (data.rows.length > 0 || data.none.rows.length > 0) everHad.current = true;
 
   const parentDue = useCallback(
@@ -190,34 +242,59 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
   );
 
   if (phone === null) return null;
+  const onScale = (s: GanttScale) => {
+    setScale(s);
+    setOffset(0);
+  };
+  const onPrev = () => setOffset((n) => n - 1);
+  const onNext = () => setOffset((n) => n + 1);
+  const onToday = () => setOffset(0);
+  /** 全部の形を下絵の入れ子で包み、帯を上に置く */
+  const wrap = (body: ReactNode) => (
+    <div className="k-list-body">
+      <section className="k-list-main" aria-label={WHERE}>
+        <FilterBand where={WHERE} extra={extra} onExtra={setExtra} query={q} onQuery={setQ} />
+        {body}
+      </section>
+    </div>
+  );
   const chartProps = {
     scale,
     range: { start: localDate(range.from), end: localDate(range.to) },
     today: localDate(today),
     groupBy: "親子" as const,
-    assignee,
-    people,
     noDateCount: data.none.rows.length,
     noDateMore: data.none.more,
+    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（棒の字の「番号 題名」「【親】題名」でなく）
+    ...(onOpen
+      ? { onOpen: (t: PeekTarget) => onOpen({ ...t, title: str(byId.get(t.id)?.["title"]) || t.title }) }
+      : {}),
   };
-  if (phone) return <GanttChart {...chartProps} rows={[]} />;
+  if (phone) return wrap(<GanttChart {...chartProps} rows={[]} />);
   if (data.state === "error")
-    return (
+    return wrap(
       <div className="k-list-body">
         <ErrorState code={data.code} acts={[data.retry]} />
-      </div>
+      </div>,
     );
+  // 読み込み中も道具の帯を出したまま（押せない形は GanttChart が content のあいだ作る・K-1406）
   if (data.state === "loading" || data.none.state === "loading")
-    return (
-      <div className="k-list-body">
-        <Loading />
-      </div>
+    return wrap(
+      <GanttChart
+        {...chartProps}
+        rows={[]}
+        content={<LoadingBody shape="table" />}
+        onScale={onScale}
+        onPrev={onPrev}
+        onNext={onNext}
+        onToday={onToday}
+      />,
     );
-  if (!everHad.current)
-    return (
+  if (!everHad.current && !filtered)
+    return wrap(
       <div className="k-list-body">
         <ViewEmpty view="gantt" />
-      </div>
+      </div>,
     );
 
   const hold = hoverId ? holds.get(hoverId) : undefined;
@@ -227,7 +304,7 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
     ? (byId.get(setDue.id) ?? data.none.rows.find((x) => str(x["id"]) === setDue.id))
     : undefined;
   const dueParent = dueTarget ? parentDue(dueTarget) : null;
-  return (
+  return wrap(
     <>
       <GanttChart
         {...chartProps}
@@ -249,14 +326,10 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
             }
           : {})}
         onMove={onMove}
-        onScale={(s) => {
-          setScale(s);
-          setOffset(0);
-        }}
-        onPrev={() => setOffset((n) => n - 1)}
-        onNext={() => setOffset((n) => n + 1)}
-        onToday={() => setOffset(0)}
-        onAssignee={setAssignee}
+        onScale={onScale}
+        onPrev={onPrev}
+        onNext={onNext}
+        onToday={onToday}
         onNoDateToggle={() => setTrayOpen((o) => !o)}
         onNoDateEscape={() => {
           if (setDue) return false;
@@ -298,7 +371,7 @@ export function GanttView({ scopeId }: { scopeId: string | null }) {
           onDone={onSetDone}
         />
       ) : null}
-    </>
+    </>,
   );
 }
 

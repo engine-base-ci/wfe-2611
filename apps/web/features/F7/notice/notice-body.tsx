@@ -1,6 +1,6 @@
 // お知らせの一覧の中身（箱とスマホの全面で同じ）：読み込み中・読めない・空・行の並び。過去のお知らせは区切りの下に足す。
 //   読めないは正本の E-PAGE-007（文は正本の 1 件・errorText）。空の文は案（下絵の一覧 B2）。
-import { Empty, ErrorState, Loading, PAGE_ERROR } from "@/components/k";
+import { Empty, ErrorState, BrandLoading, PAGE_ERROR } from "@/components/k";
 import { NoticeRow } from "./notice-row";
 import type { NoticeItem, NoticeStatus } from "./notice-types";
 
@@ -33,7 +33,7 @@ export function NoticeBody({ status, items, past, onlyUnread, onOpen, onRetry, l
   if (status === "loading")
     return (
       <div className="k-f7-notice-state">
-        <Loading {...(loadingDelayMs === undefined ? {} : { delayMs: loadingDelayMs })} />
+        <BrandLoading {...(loadingDelayMs === undefined ? {} : { delayMs: loadingDelayMs })} />
       </div>
     );
   if (status === "failed")

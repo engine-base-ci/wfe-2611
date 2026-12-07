@@ -330,7 +330,6 @@
 .kc .composer .cabove>*{pointer-events:auto}
 .kc .composer,.kc .composer *{min-width:0}
 .kc .composer .cbox{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r-xl);padding:8px 12px}
-.kc .composer:focus-within .cbox{border-color:var(--primary);outline:2px solid var(--primary-c)}
 .kc .composer textarea{display:block;width:100%;border:0;background:none;font:inherit;font-size:14px;line-height:1.5;resize:none;min-height:48px;max-height:240px;padding:6px 2px}
 .kc .composer textarea:focus-visible{outline:none}
 .kc .cchips{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 6px}

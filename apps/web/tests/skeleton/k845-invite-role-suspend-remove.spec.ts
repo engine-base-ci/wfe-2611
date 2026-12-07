@@ -17,6 +17,7 @@ import { Mailbox, type Mail } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, bodyOf, pairedPc, pressDelegate, ticketOf, type TicketSections } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
+import { kPick } from "../_lib/kselect";
 // 足すグループ・引き継ぎ先の ▾ は部品 components/k の Select（Base UI・素の <select> は無い）。招くの小窓のグループ・役割は素の <select>
 async function pick(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -179,10 +180,10 @@ const rowOf = (page: Page, g: string, who: string): Locator =>
   region(page, g).locator(".k-f10m-row").filter({ hasText: who });
 async function changeRole(page: Page, g: string, who: string, role: string): Promise<number> {
   await rowOf(page, g, who)
-    .getByRole("button", { name: new RegExp(`^${who}の役割を変える`) })
+    .getByRole("combobox", { name: new RegExp(`^${who}の役割`) }) // v1.0.4 K-1428：役割は共通の選ぶ欄
     .click();
   const res = answered(page, "PATCH", /^\/api\/v1\/members\/[^/]+\/role$/);
-  await page.getByRole("menuitem", { name: role, exact: true }).click();
+  await page.getByRole("option", { name: role, exact: true }).click();
   return (await res).status();
 }
 
@@ -212,8 +213,8 @@ test("K845-M1-01 招く → 参加：管理者がメンバーの画面の「＋ 
     await dlg.getByLabel(MAIL_LABEL).fill(e);
     await dlg.getByRole("button", { name: "足す", exact: true }).click();
   }
-  await dlg.getByRole("combobox", { name: /^グループ/ }).selectOption({ label: G.sales });
-  await dlg.getByRole("combobox", { name: /^役割/ }).selectOption({ label: "メンバー" });
+  await kPick(page, dlg.getByRole("combobox", { name: /^グループ/ }), G.sales);
+  await kPick(page, dlg.getByRole("combobox", { name: /^役割/ }), "メンバー");
   const sent = answered(page, "POST", /^\/api\/v1\/invitations$/);
   await dlg.getByRole("button", { name: "2 人を招く", exact: true }).click();
   expect((await sent).status(), "招く口が受ける").toBe(201);
@@ -256,10 +257,10 @@ test("K845-M1-02 役割を変える × 違う層のマネージャーを兼ね�
   await openMembers(page, [G.sales]);
   // 1 回目は取り直しが古いので小窓が出て、通ると同じ体で 1 回だけやり直す（D-154.18）
   await rowOf(page, G.sales, s.c.name)
-    .getByRole("button", { name: new RegExp(`^${s.c.name}の役割を変える`) })
+    .getByRole("combobox", { name: new RegExp(`^${s.c.name}の役割`) }) // v1.0.4 K-1428
     .click();
   const first = answered(page, "PATCH", /^\/api\/v1\/members\/[^/]+\/role$/);
-  await page.getByRole("menuitem", { name: "マネージャー", exact: true }).click();
+  await page.getByRole("option", { name: "マネージャー", exact: true }).click();
   expect((await first).status(), "取り直しが古いと口は 403").toBe(403);
   const again = answered(page, "PATCH", /^\/api\/v1\/members\/[^/]+\/role$/);
   await passStepUp(page);
@@ -470,8 +471,8 @@ test("K845-M1-08 30 日の内に招き直す：同じメールで営業部に招
   const dlg = page.locator(".k-dialog");
   await dlg.getByLabel(MAIL_LABEL).fill(s.b.email);
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
-  await dlg.getByRole("combobox", { name: /^グループ/ }).selectOption({ label: G.sales });
-  await dlg.getByRole("combobox", { name: /^役割/ }).selectOption({ label: "メンバー" });
+  await kPick(page, dlg.getByRole("combobox", { name: /^グループ/ }), G.sales);
+  await kPick(page, dlg.getByRole("combobox", { name: /^役割/ }), "メンバー");
   const sent = answered(page, "POST", /^\/api\/v1\/invitations$/);
   await dlg.getByRole("button", { name: "招く", exact: true }).click();
   expect((await sent).status()).toBe(201);

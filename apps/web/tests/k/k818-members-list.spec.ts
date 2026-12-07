@@ -1,4 +1,4 @@
-// K-818「メンバーの画面（/members）の役割の ▾・行の「⋯」・最後に使った日・権限が無い人の画面」の画面の試験（実 Chrome・実装より先に積む）。
+// K-818「メンバーの画面（/members）の役割の選ぶ欄・行の「⋯」・最後に使った日・権限が無い人の画面」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の mb-list・mb-role-menu・mb-role-stepup・mb-role-last-admin・mb-more・mb-no-access（本番と同じ部品 features/F10/members・代表 OK 2026-11-22）。
 //   ログイン・外枠・役は本物。メンバーの並び（getWorkspaceMembers・K-419・K-808）・役割を変える（updateMemberRole・K-811）・本人確認の取り直しだけを網の手前で差し替える（f10-kit.ts）。
 //   招く小窓（K-420）・招待中の行の送り直す・取り消す・このグループに招く（K-809）・＋ グループ（K-805・K-806）はこの葉の外。
@@ -30,10 +30,12 @@ const SEC = 'section[aria-labelledby="members-title"]';
 const group = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const row = (page: Page, g: string, who: string) => group(page, g).locator(".k-f10m-row").filter({ hasText: who });
 const roleBtn = (page: Page, g: string, who: string) =>
-  row(page, g, who).getByRole("button", { name: new RegExp(`^${who}の役割を変える`) });
+  row(page, g, who).getByRole("combobox", { name: new RegExp(`^${who}の役割`) }); // v1.0.4 K-1428：役割は共通の選ぶ欄（KSelect）
 const moreBtn = (page: Page, g: string, who: string) =>
   row(page, g, who).getByRole("button", { name: `${who}のほかの操作`, exact: true });
 const pick = (page: Page, name: string | RegExp) => page.getByRole("menuitem", { name }).click();
+/** 役割の選ぶ欄の行を選ぶ（v1.0.4 K-1428：役割は選ぶ欄の option） */
+const pickRole = (page: Page, name: string | RegExp) => page.getByRole("option", { name }).click();
 /** 閉じているグループを開く（初めは自分の主のグループ＝営業だけが開く・K-710）。受託開発・経理の行は見る前にこれで開く */
 async function openGroup(page: Page, name: string): Promise<void> {
   const t = group(page, name).locator(".k-f10m-toggle");
@@ -60,18 +62,18 @@ const STATES: Record<string, (page: Page, mk: Api) => Promise<void>> = {
   "mb-list": async () => {},
   "mb-role-menu": async (page) => {
     await roleBtn(page, "営業", "鈴木 一郎").click();
-    await expect(page.getByRole("menuitem")).toHaveCount(4);
+    await expect(page.getByRole("option")).toHaveCount(4);
   },
   "mb-role-stepup": async (page, mk) => {
     mk.queue("role", err(403, "STEP_UP_REQUIRED"));
     await roleBtn(page, "営業", "鈴木 一郎").click();
-    await pick(page, /マネージャー/);
+    await pickRole(page, /マネージャー/);
     await expect(stepDlg(page)).toBeVisible();
   },
   "mb-role-last-admin": async (page, mk) => {
     mk.queue("role", err(409, "E-MEM-004"));
     await roleBtn(page, "営業", "佐藤 花子").click();
-    await pick(page, /メンバー$/);
+    await pickRole(page, /メンバー$/);
     await expect(page.locator(".k-callout")).toBeVisible();
   },
   "mb-more": async (page) => {
@@ -81,7 +83,7 @@ const STATES: Record<string, (page: Page, mk: Api) => Promise<void>> = {
 };
 for (const [id, drive] of Object.entries(STATES)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K818-UI-001 ${id} 幅 ${w}：頭・第 2 ナビ・見出し・上の 1 行・グループのカード・人の行・役割の ▾・最後に使った日・メニュー・小窓の位置と大きさと字がモックと同じ`, async ({
+    test(`K818-UI-001 ${id} 幅 ${w}：頭・第 2 ナビ・見出し・上の 1 行・グループのカード・人の行・役割の選ぶ欄・最後に使った日・メニュー・小窓の位置と大きさと字がモックと同じ`, async ({
       browser,
     }) => {
       const { bad, rows } = await matchMock(
@@ -190,24 +192,28 @@ test("K818-UI-005 兼務（D-154.15）：佐藤は営業と受託開発のマネ
   await expect(group(page, "受託開発").locator(".k-inv-sub").first()).toContainText("2 人");
 });
 
-// ---------------------------------------------------------------- 役割の ▾
-test("K818-UI-006 役割の ▾：押すと 管理者・マネージャー・メンバー・閲覧のみ の 4 つ・いまのが ✓・ゲストは無い。自分の行の ▾ は aria-disabled（title「自分の役割は、自分では変えられません」）で開かない", async ({
+// ---------------------------------------------------------------- 役割の選ぶ欄
+test("K818-UI-006 役割の選ぶ欄：押すと 管理者・マネージャー・メンバー・閲覧のみ の 4 つ・いまのが選ばれている・ゲストは無い。自分の行は選ぶ欄でなく役割の色の札と鍵の印と「自分では変えられません」（v1.0.4 K-1428）", async ({
   page,
 }) => {
   await openList(page);
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  const items = page.getByRole("menuitem");
+  const items = page.getByRole("option");
   await expect(items).toHaveCount(4);
   await expect(items).toContainText(["管理者", "マネージャー", "メンバー", "閲覧のみ"]);
-  await expect(items.nth(2)).toContainText("✓");
-  // 役割の ▾ の中にゲストが無い（見出しの下のタブ「ゲスト」は段 12 の K-874 が足した別の物なので、▾ の中だけを見る）
-  await expect(page.getByRole("menu").getByText("ゲスト")).toHaveCount(0);
+  await expect(items.nth(2)).toHaveAttribute("aria-selected", "true"); // v1.0.4 K-1428：選んでいる行は選ぶ欄の印（✓ の絵は aria-hidden）
+  // 役割の選ぶ欄の中にゲストが無い（見出しの下のタブ「ゲスト」は段 12 の K-874 が足した別の物なので、選ぶ欄の中だけを見る）
+  await expect(page.getByRole("listbox").getByText("ゲスト")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  const self = roleBtn(page, "営業", "高本 聖斗");
-  await expect(self).toHaveAttribute("aria-disabled", "true");
-  await expect(self).toHaveAttribute("title", "自分の役割は、自分では変えられません");
-  await self.click({ force: true });
-  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  // v1.0.4 K-1428（R12）：自分の行は押せない形の ▾ をやめ、役割の色の札＋鍵の印＋「自分では変えられません」（選ぶ欄は出さない）
+  const self = row(page, "営業", "高本 聖斗");
+  await expect(self.getByRole("combobox")).toHaveCount(0);
+  await expect(self.locator(".k-f10m-role-fixed .k-face")).toHaveText("管理者");
+  await expect(self.locator(".k-f10m-role-why")).toHaveAttribute(
+    "title",
+    "自分の役割は、自分では変えられません（ほかの管理者が変えられます）",
+  );
+  await expect(self.locator(".k-f10m-role-why")).toContainText("自分では変えられません");
 });
 
 test("K818-UI-007 役割を変える：鈴木をマネージャーに → updateMemberRole の体 { role_key: manager, scope_id: 営業 } を 1 回・知らせ「鈴木 一郎の役割を マネージャー にしました」・並びを読み直す（合わせて 2 回）", async ({
@@ -216,7 +222,7 @@ test("K818-UI-007 役割を変える：鈴木をマネージャーに → update
   const mk = await openList(page);
   roleOk(mk, "member");
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  await pick(page, /マネージャー/);
+  await pickRole(page, /マネージャー/);
   await expect(toast(page)).toContainText("鈴木 一郎の役割を マネージャー にしました");
   await expect.poll(() => mk.of("role")).toHaveLength(1);
   await expect.poll(() => mk.last("role")?.id).toBe(ID.suzuki);
@@ -230,21 +236,21 @@ test("K818-UI-008 管理者にする：体は { role_key: admin }（scope_id を
   const mk = await openList(page);
   roleOk(mk, "admin");
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  await pick(page, /管理者/);
+  await pickRole(page, /管理者/);
   await expect(toast(page)).toContainText("管理者 にしました");
   await expect.poll(() => mk.last("role")?.body).toEqual({ role_key: "admin" });
   mk.w.groups[0]!.members[2]!.role = "admin";
   await page.reload();
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  await pick(page, /メンバー/);
+  await pickRole(page, /メンバー/);
   await expect.poll(() => mk.last("role")?.body).toEqual({ role_key: "member", scope_id: ID.EG });
 });
 
 test("K818-UI-009 いまと同じ役割を選ぶ：口を呼ばない・メニューは閉じる", async ({ page }) => {
   const mk = await openList(page);
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  await pick(page, /メンバー/);
-  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await pickRole(page, /メンバー/);
+  await expect(page.getByRole("option")).toHaveCount(0);
   expect(mk.count("role")).toBe(0);
 });
 
@@ -258,7 +264,7 @@ test("K818-UI-010 兼ねる側の行で役割を変える（D-154.15）：田中
   });
   await openGroup(page, "経理");
   await roleBtn(page, "経理", "田中 美咲").click();
-  await pick(page, /マネージャー/);
+  await pickRole(page, /マネージャー/);
   await expect(roleBtn(page, "経理", "田中 美咲")).toContainText("マネージャー");
   await expect.poll(() => mk.last("role")?.body).toEqual({ role_key: "manager", scope_id: ID.KR });
   await expect(roleBtn(page, "営業", "田中 美咲")).toContainText("メンバー");
@@ -271,7 +277,7 @@ test("K818-UI-011 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   roleOk(mk, "member");
   mk.queue("role", err(403, "STEP_UP_REQUIRED"));
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  await pick(page, /マネージャー/);
+  await pickRole(page, /マネージャー/);
   await expect(stepDlg(page)).toContainText("鈴木 一郎の役割を「メンバー」から「マネージャー」に変えます");
   // 取り直しの小窓は開いてから確かめ方を読む（K-1316：決める所は StepUp の中）。読み終わるのを待って数える
   await expect.poll(() => mk.count("security")).toBe(1);
@@ -292,7 +298,7 @@ test("K818-UI-012 取り直しを「やめる」：stepUp 0 回・updateMemberRo
   const mk = await openList(page);
   mk.queue("role", err(403, "STEP_UP_REQUIRED"));
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  await pick(page, /マネージャー/);
+  await pickRole(page, /マネージャー/);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
   expect(mk.count("stepUp")).toBe(0);
@@ -307,7 +313,7 @@ test("K818-UI-013 最後の管理者（409 E-MEM-004）：上に赤い箱「役�
   const mk = await openList(page);
   mk.queue("role", err(409, "E-MEM-004"));
   await roleBtn(page, "営業", "佐藤 花子").click();
-  await pick(page, /メンバー/);
+  await pickRole(page, /メンバー/);
   const box = page.locator(".k-callout");
   await expect(box).toContainText("役割を変えられません");
   await expect(box).toContainText(
@@ -323,7 +329,7 @@ test("K818-UI-014 失敗の出し分け：404 E-MEM-002（もう居ない）→ 
   const mk = await openList(page);
   const change = async () => {
     await roleBtn(page, "営業", "鈴木 一郎").click();
-    await pick(page, /マネージャー/);
+    await pickRole(page, /マネージャー/);
   };
   for (const [reply, reads] of [
     [err(404, "E-MEM-002"), 2],
@@ -351,15 +357,15 @@ test("K818-UI-014 失敗の出し分け：404 E-MEM-002（もう居ない）→ 
   await expect(toast(page)).toContainText("マネージャー にしました");
 });
 
-test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んでも updateMemberRole は 1 回（▾ は押せない）", async ({
+test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んでも updateMemberRole は 1 回（選ぶ欄は押せない）", async ({
   page,
 }) => {
   const mk = await openList(page);
   roleOk(mk, "member");
   const release = mk.hold("role");
   await roleBtn(page, "営業", "鈴木 一郎").click();
-  await pick(page, /マネージャー/);
-  await expect(roleBtn(page, "営業", "鈴木 一郎")).toHaveAttribute("aria-disabled", "true");
+  await pickRole(page, /マネージャー/);
+  await expectDisabled(roleBtn(page, "営業", "鈴木 一郎")); // v1.0.4 K-1428：選ぶ欄は答えを待つ間 disabled
   await roleBtn(page, "営業", "鈴木 一郎").click({ force: true });
   release();
   await expect(toast(page)).toBeVisible();
@@ -367,7 +373,7 @@ test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んで�
 });
 
 // ---------------------------------------------------------------- 行の「⋯」
-test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼ねるグループを足す・担当しているチケットを見る・一時的に止める・ワークスペースから外す の 6 つ。「役割を変える」は役割の ▾ と同じメニューを開く。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
+test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼ねるグループを足す・担当しているチケットを見る・一時的に止める・ワークスペースから外す の 6 つ。「役割を変える」は役割の選ぶ欄 と同じメニューを開く。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -382,7 +388,7 @@ test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼�
     "ワークスペースから外す",
   ]);
   await pick(page, /^役割を変える/);
-  await expect(page.getByRole("menuitem")).toHaveCount(4);
+  await expect(page.getByRole("option")).toHaveCount(4); // v1.0.4 K-1428：役割は選ぶ欄（option）
   await page.keyboard.press("Escape");
   await moreBtn(page, "営業", "高本 聖斗").click();
   await expect(page.getByRole("menuitem", { name: /一時的に止める/ })).toHaveAttribute("aria-disabled", "true");
@@ -487,14 +493,14 @@ test("K818-UI-021 幅 320・375・768・1024・1440：横のはみ出し 0（数
   }
 });
 
-test("K818-UI-022 キーボード：役割の ▾ に Tab で入って Enter で開き、矢印で選んで Enter で変えられる。Esc で閉じて焦点は ▾ に戻る", async ({
+test("K818-UI-022 キーボード：役割の選ぶ欄に Tab で入って Enter で開き、矢印で選んで Enter で変えられる。Esc で閉じて焦点は選ぶ欄に戻る", async ({
   page,
 }) => {
   const mk = await openList(page);
   roleOk(mk, "member");
   await roleBtn(page, "営業", "鈴木 一郎").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem").first()).toBeVisible();
+  await expect(page.getByRole("option").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(roleBtn(page, "営業", "鈴木 一郎")).toBeFocused();
   await page.keyboard.press("Enter");

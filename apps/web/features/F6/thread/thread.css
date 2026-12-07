@@ -299,9 +299,7 @@
   border-radius: var(--k-r-field);
   background: var(--k-card);
 }
-.k-talk-box:focus-within {
-  border: var(--k-c-approvals-chip-on-border);
-}
+/* 焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
 .k-talk-box .k-field {
   gap: 0;
 }

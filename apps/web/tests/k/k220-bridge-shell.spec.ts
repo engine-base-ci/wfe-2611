@@ -297,7 +297,7 @@ test("K220-UI-010 外枠の口は 1 画面で 1 回（getShell・K-466）：自�
   expect(m.reads["/api/v1/approvals/queue"] ?? 0).toBe(0);
 });
 
-test("K220-UI-011 PC の一覧を読んでいる間（D-144.8）：外枠と見出し「PC と使った量」はすぐ出る。「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る", async ({
+test("K220-UI-011 PC の一覧を読んでいる間（R13・K-1401 で D-144.8 の 3 秒を改めた）：外枠と見出し「PC と使った量」はすぐ出て、本文は時計を進めなくても読み込み中の棒（.k-page-loading-body・aria-busy）と読み上げ「読み込んでいます…」。積み石の印は出さない", async ({
   page,
 }) => {
   await page.clock.install({ time: new Date("2026-11-16T00:00:00Z") });
@@ -309,10 +309,9 @@ test("K220-UI-011 PC の一覧を読んでいる間（D-144.8）：外枠と見�
   await asked;
   await expect(page.locator(".k-shell")).toBeVisible();
   await expect(page.locator(`${BODY} h1`)).toHaveText("PC と使った量");
-  await page.clock.runFor(2900);
-  await expect(page.getByText("読み込んでいます")).toHaveCount(0);
-  await page.clock.runFor(200);
-  await expect(page.locator(BODY).getByText("読み込んでいます…")).toBeVisible();
+  await expect(page.locator(`${BODY} .k-page-loading-body[aria-busy="true"]`)).toBeVisible();
+  await expect(page.locator(`${BODY} .k-page-loading-body [role="status"]`)).toHaveText("読み込んでいます…");
+  await expect(page.locator(`${BODY} .k-brand-loading`)).toHaveCount(0);
 });
 
 test("K220-UI-012 幅 320・375・768・1024・1440：横溢れ 0・見出しの 1 文字目が画面の中", async ({ page }) => {

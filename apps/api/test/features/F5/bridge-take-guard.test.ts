@@ -233,8 +233,11 @@ describe("K-189 PC が仕事を受け取る口：前の片付けが失敗した�
     expect(await execStatus(t.id)).toBe("stopped");
     expect(await stageKeyOf(t.id)).toBe("doing");
     const added = (await messagesOf(t.id)).slice(lines);
-    expect(added).toHaveLength(1); // 片付けが通った回は今までどおり：止まった 1 行は 1 つ
-    expect(added[0]!.body).toContain("直せなくなったので");
+    // 段（実行中 → 作業中）と任せる印の更新の行は取引の終わりの引き金が足す（K-1463・answer=dfc2e6da006c）。止まった 1 行はそれを除いて数える
+    const notes = added.filter((m) => m.kind !== "change");
+    expect(notes).toHaveLength(1); // 片付けが通った回は今までどおり：止まった 1 行は 1 つ
+    expect(notes[0]!.body).toContain("直せなくなったので");
+    expect(added.filter((m) => m.kind === "change")).toHaveLength(2); // 段と印の 2 行（自動の処理）
   });
 
   it("K189-API-009 失敗 × 片付けが中で呼ぶ判定（app.ticket_execute_stop_reason）が例外になる（1 件のおかしい仕事）× 承認の後の実行（先に積んだ）と会話の仕事が待っている：取る口は 2xx。会話は渡り、実行は渡らず待ったまま（渡す側は判定の関数に頼らない）。判定が直った次の取りで実行が渡る", async () => {

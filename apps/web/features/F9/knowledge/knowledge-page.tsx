@@ -329,7 +329,7 @@ function AdminBody({
   if (!tree)
     return (
       <Card>
-        <Loading delayMs={0} />
+        <Loading />
       </Card>
     );
   if (!tree.admin_counts)
@@ -357,7 +357,7 @@ function Main({ pageId, tree, page, merged, editing, setEditing, onBack, onRetry
     if (!tree)
       return (
         <Card>
-          <Loading delayMs={0} />
+          <Loading />
         </Card>
       );
     if (isTreeEmpty(tree)) {
@@ -395,7 +395,7 @@ function Main({ pageId, tree, page, merged, editing, setEditing, onBack, onRetry
   if (!page.data)
     return (
       <Card>
-        <Loading delayMs={0} />
+        <Loading />
       </Card>
     );
   const p = page.data;

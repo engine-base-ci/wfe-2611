@@ -38,6 +38,7 @@ const V2_OWNER: Record<string, string> = {
   "f4v2-specs": "K-450",
   "f4v2-spec-add": "K-450",
   "f4v2-detail-thread": "K-574",
+  "f4v2-detail-thread-auto": "K-1468", // v1.0.4：AI・自動の処理・足した欄の更新の行
   "f4v2-complete": "K-572",
   "f4v2-nospecs": "K-573",
   "f4v2-versions": "K-449",
@@ -390,7 +391,8 @@ test("K431-UI-012 詳細の「…」：複製と版と差分の 2 つだけが�
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "複製する", exact: true })).toBeEnabled();
   await expect(menu.getByRole("menuitem", { name: "版と差分を見る", exact: true })).toBeEnabled();
-  await expectDisabled(menu.getByRole("menuitem", { name: "種別を変える タスク → 依頼 など" }));
+  // 「種別を変える」「ほかのグループへ移す」は v1.0.4 の K-1458 で詳細の属性の欄へ移したので「…」に無い（決める人の答え answer=05455cb71c77・D-128.205）
+  await expect(menu.getByRole("menuitem", { name: /^(種別を変える|ほかのグループへ移す)/ })).toHaveCount(0);
   await expectDisabled(menu.getByRole("menuitem", { name: "ひな形にする この本文の形を次から使う" }));
 });
 

@@ -44,10 +44,11 @@ const NAVY = "rgb(34, 52, 92)";
 const statusBox = (page: Page, region = "承認と実行") =>
   page.getByRole("region", { name: region }).locator('[role="status"].k-band');
 const artifactCard = (page: Page) => bandOf(page).getByRole("region", { name: "成果物" });
-const card = (page: Page) => page.locator("article.k-detail-card");
+// K-1454（v1.0.4）：白いカードは無くなり、チケット 1 枚は article.k-nticket（帯は属性の並びの下・本文の上）
+const card = (page: Page) => page.locator("article.k-nticket");
 const ACTS = ["承認して送る", "自分で直す", "差し戻す", "止める"];
 
-test("K227-UI-001 承認待ちの帯の箱：淡い橙（#FCEBD5）・線 #F3D3A7・角丸 8・余白 10px 12px。カードの左右 20px 内側に収まる", async ({
+test("K227-UI-001 承認待ちの帯の箱：淡い橙（#FCEBD5）・線 #F3D3A7・角丸 8・余白 10px 12px。左右の端は列の中身（属性の並び）の左右の端にそろう（K-1454 で白いカードが無くなった）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -59,10 +60,14 @@ test("K227-UI-001 承認待ちの帯の箱：淡い橙（#FCEBD5）・線 #F3D3A
   expect(await cssOf(b, "border-top-left-radius")).toBe("8px");
   expect(await cssOf(b, "padding-top")).toBe("10px");
   expect(await cssOf(b, "padding-left")).toBe("12px");
-  const c = await box(card(page));
+  // K-1454：帯の左右の端は列の中身（属性の並び）の左右の端から、帯の入れ物の左右の余白（--k-c-detail-bands-pad・20px）だけ内側
+  const c = await box(page.locator("section.k-props"));
   const r = await box(b);
-  expect(Math.abs(r.x - (c.x + 21))).toBeLessThanOrEqual(1);
-  expect(Math.abs(c.x + c.width - 21 - (r.x + r.width))).toBeLessThanOrEqual(1);
+  const bands = page.locator(".k-detail-bands");
+  const padL = Number.parseFloat(await cssOf(bands, "padding-left"));
+  const padR = Number.parseFloat(await cssOf(bands, "padding-right"));
+  expect(Math.abs(r.x - (c.x + padL))).toBeLessThanOrEqual(1);
+  expect(Math.abs(c.x + c.width - padR - (r.x + r.width))).toBeLessThanOrEqual(1);
 });
 
 test("K227-UI-002 帯の題と要約：題 h3「あなたの承認を待っています」13px・700・#7A4A05。要約は 12px の 1 行（成果物を作った時刻と確認の要約）で灰の札（Badge）を使わない", async ({
@@ -265,7 +270,9 @@ test("K227-UI-014 作業中で AI に任せられて完了にもできる：本�
   await mockApi(page, { stage: "doing", can_delegate: true, can_complete: true });
   await openTicketSettled(page);
   await expect(page.getByRole("button", { name: "完了にする", exact: true })).toBeVisible();
-  const primaries = page.locator('#k-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
+  // K-1454（v1.0.4）：右のパネルの既定のタブが「やり取り」になり（answer=995d11b3a16a）、書く欄の「書き込む」（primary・空の間は disabled）がパネルに出る。
+  //   本文の主ボタンは左の列（section.k-nsplit-main：上の行の操作・帯・本文）で数える
+  const primaries = page.locator('#k-main .k-nsplit-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
   await expect(primaries).toHaveCount(1);
   await expect(primaries).toHaveText("完了にする");
   await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveAttribute(

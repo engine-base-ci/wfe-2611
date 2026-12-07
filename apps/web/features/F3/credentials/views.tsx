@@ -76,6 +76,8 @@ export interface CredentialsBodyProps {
   onRemove?: (id: string) => void;
   onRecheck?: (id: string) => void;
   onCode?: (id: string) => void;
+  /** 渡したら、知らせの箱とタブはそのまま、今のタブのパネルの中身だけこれ・下の注は出さない（一覧の読み込み中・K-1406） */
+  content?: ReactNode;
 }
 
 /** 見出し。「預ける」は出すが、addReady が無ければ灰色で押せない（押せるようにするのは預ける小窓の葉・D-145.9） */
@@ -161,6 +163,7 @@ function List({ p }: { p: CredentialsBodyProps }) {
 
 /** 本文：値は見えない の知らせ・ワークスペースと個人のタブ・一覧 */
 export function CredentialsBody(p: CredentialsBodyProps) {
+  const panel = p.content === undefined ? <List p={p} /> : p.content;
   return (
     <>
       <NoteBox>
@@ -172,17 +175,19 @@ export function CredentialsBody(p: CredentialsBodyProps) {
         value={p.tab}
         onValueChange={(v) => p.onTab?.(v === "personal" ? "personal" : "workspace")}
         items={[
-          { value: "workspace", label: "ワークスペース", panel: p.tab === "workspace" ? <List p={p} /> : null },
-          { value: "personal", label: "自分だけ", panel: p.tab === "personal" ? <List p={p} /> : null },
+          { value: "workspace", label: "ワークスペース", panel: p.tab === "workspace" ? panel : null },
+          { value: "personal", label: "自分だけ", panel: p.tab === "personal" ? panel : null },
         ]}
       />
       {/* 注は li なので ul の中に置く（一覧の項目として読み上げられる・カードの中の注と同じ並びの形） */}
-      <ul className="k-set-list">
-        <SettingNote>
-          ワークスペース（{p.workspaceName}）の物は、ここの分身みんなが使えます。自分だけ（{p.personalName}
-          ）の物は、あなたの分身の実行でだけ使えます。同じ名前が両方にあれば、自分だけの方を使います
-        </SettingNote>
-      </ul>
+      {p.content === undefined ? (
+        <ul className="k-set-list">
+          <SettingNote>
+            ワークスペース（{p.workspaceName}）の物は、ここの分身みんなが使えます。自分だけ（{p.personalName}
+            ）の物は、あなたの分身の実行でだけ使えます。同じ名前が両方にあれば、自分だけの方を使います
+          </SettingNote>
+        </ul>
+      ) : null}
     </>
   );
 }

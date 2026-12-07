@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { useEffect, useId, useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, Callout, Checkbox, Loading, PAGE_ERROR } from "@/components/k";
+import { Button, Callout, Checkbox, BrandLoading, PAGE_ERROR } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { clearDraftCopies, getToken, setToken } from "@/lib/api/client";
 import { pendingRoute } from "@/lib/pending-route";
@@ -156,7 +156,7 @@ export function ConsentTerms({ next }: { next: string | null }) {
       {banner?.kind === "expired" ? <Callout tone="danger">{banner.text}</Callout> : null}
       {banner?.kind === "wait" ? <Callout tone="warn">{waitText(banner.sec)}</Callout> : null}
       {!signedIn ? (
-        <Loading label="確かめています…" />
+        <BrandLoading label="確かめています…" />
       ) : items ? (
         <>
           <p className="k-auth-lead" data-kind="body">
@@ -207,7 +207,7 @@ export function ConsentTerms({ next }: { next: string | null }) {
           ログアウト
         </Button>
       ) : (
-        <Loading label="今の版を読んでいます…" />
+        <BrandLoading label="今の版を読んでいます…" />
       )}
     </AuthFrame>
   );

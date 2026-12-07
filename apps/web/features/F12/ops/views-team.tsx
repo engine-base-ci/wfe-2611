@@ -30,7 +30,7 @@ function columnsOf({ onEdit, onRemove, rowLock }: RowActs): RespColumn<TeamRow>[
       key: "who",
       header: "人",
       cell: (t) => (
-        <Person initial={t.initial} sub={t.sub ?? `${t.role} ・ パスキー`}>
+        <Person initial={t.initial} sub={t.sub ?? `${t.role} ・ パスキー`} {...(t.id ? { id: t.id } : {})}>
           {t.name}
         </Person>
       ),

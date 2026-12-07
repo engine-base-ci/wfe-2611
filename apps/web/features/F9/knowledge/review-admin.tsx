@@ -27,7 +27,7 @@ function PairColumn({
   state: PairPage | undefined;
   onRetry: () => void;
 }) {
-  let body: ReactNode = <Loading delayMs={0} />;
+  let body: ReactNode = <Loading />;
   if (state?.status === "ready" && state.page) {
     const doc = (state.page.body?.doc ?? EMPTY_DOC) as Doc;
     body = <DocView doc={doc} ariaLabel={`${title}の本文`} />;
@@ -74,7 +74,7 @@ export function ReviewAdmin(ctx: AdminCtx) {
   if (rv.status === "loading")
     return (
       <Card>
-        <Loading delayMs={0} />
+        <Loading />
       </Card>
     );
   const { rows } = rv;

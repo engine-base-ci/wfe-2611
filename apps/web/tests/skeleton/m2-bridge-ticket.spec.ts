@@ -81,7 +81,8 @@ async function createTicket(page: Page, me: Newcomer, title: string): Promise<st
   await expect(page.getByRole("region", { name: "チケットを作る" })).toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
+  // v1.0.4 K-1442：担当者は共通の選ぶ欄（KSelect）で、本人の行は名前の後ろに「自分」が付く（名前は丸と字と「自分」）。名前を含む行を押す
+  await page.getByRole("option").filter({ hasText: me.name }).click();
   // 期限：日付の欄でも小窓のボタンでも入れる（create-mock.ts の fillDue・K-431 が 1 か所だけ持つ）
   await fillDue(page, jst(3));
   // 本文：見たまま編集の欄に書く（create-mock.ts の writeBody・K-442 が持つ。本文は空でも作れるが、書いた字が詳細まで届くのを通しで見る）

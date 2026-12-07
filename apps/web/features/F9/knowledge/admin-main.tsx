@@ -29,7 +29,7 @@ export function ApprovalsAdmin(ctx: AdminCtx) {
   if (a.status === "loading")
     return (
       <Card>
-        <Loading delayMs={0} />
+        <Loading />
       </Card>
     );
   const bodies = Object.fromEntries(
