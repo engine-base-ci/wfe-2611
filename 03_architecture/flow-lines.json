@@ -381,6 +381,14 @@
    "boundary": false,
    "lines": []
   },
+  "ops_mcp_plan_caps": {
+   "writes": [
+    "F12"
+   ],
+   "reads": [],
+   "boundary": false,
+   "lines": []
+  },
   "ops_members": {
    "writes": [
     "F12"
