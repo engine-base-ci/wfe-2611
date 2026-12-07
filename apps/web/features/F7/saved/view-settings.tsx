@@ -3,6 +3,7 @@
 //   ViewSettings＝一覧の見え方：出す列（つかんで並べ替え・番号と題名は固定）・1 行の高さ・まとめる・並べ方・この見え方をグループの全員の既定にする（マネージャーだけ）。
 //   MineViewSettings＝自分に関わるものの見え方：上の数字・右に出すもの・表の分け方・入れるもの。自分だけの見え方（ほかの人には変わらない）。
 //   箱は表の箱の頭の「表示設定」のすぐ下に開く。位置は呼ぶ側が持つ（.k-f7-saved-anchor の中に置く）
+import { KSelect } from "@/components/k";
 import { CheckList, Seg, SwitchRow, type CheckItem } from "./parts";
 
 export interface ViewSettingsProps {
@@ -19,7 +20,7 @@ export interface ViewSettingsProps {
   embedded?: boolean;
   /** 1 行の高さを選んだとき */
   onDensity?: (d: "normal" | "tight") => void;
-  /** 並べ方の選び（値と字）。渡したら <select aria-label="並べ方"> で選べる */
+  /** 並べ方の選び（値と字）。渡したら共通の選ぶ欄 KSelect（項目名「並べ方」・帯の形・K-1444）で選べる */
   sortOptions?: readonly { value: string; label: string }[];
   onSort?: (value: string) => void;
   /** まとめる・グループの既定にするがまだ使えない（グレーで押せない・D-145.9） */
@@ -65,13 +66,21 @@ function SortPick({
       </button>
     );
   return (
-    <select className="k-f7-saved-pick" aria-label="並べ方" value={sort} onChange={(e) => onSort?.(e.target.value)}>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    <KSelect
+      size="bar"
+      labelHidden
+      label="並べ方"
+      name="view-sort"
+      options={options.map((o) => ({ value: o.value, label: o.label, look: { kind: "plain", name: o.label } }))}
+      value={sort === "" ? null : sort}
+      {...(onSort
+        ? {
+            onChange: (v: string | null) => {
+              if (v !== null) onSort(v);
+            },
+          }
+        : {})}
+    />
   );
 }
 

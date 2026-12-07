@@ -108,14 +108,15 @@
    },
    "rich_text": {
     "name": "Tiptap 3.32.2（ProseMirror の包み・MIT）",
-    "why": "保存の形（ProseMirror の JSON）が文書の木（K-561・K-584）に合う。表・チェック・色・寄せ・上付き下付きが MIT の拡張で在り、有料の拡張に頼らない。React 19 と Next の取り込み（immediatelyRender: false）に対応し、編集のときだけ遅く読める。@tiptap/* は 1 つの版にそろえる（21 日の決め D-128.124 で 3.32.2）",
+    "why": "保存の形（ProseMirror の JSON）が文書の木（K-561・K-584）に合う。表・チェック・色・寄せ・上付き下付きが MIT の拡張で在り、有料の拡張に頼らない。React 19 と Next の取り込み（immediatelyRender: false）に対応し、編集のときだけ遅く読める。@tiptap/* は 1 つの版にそろえる（21 日の決め D-128.124 で 3.32.2）。部品は行の頭の「/」の小窓（@tiptap/suggestion）と行の左の印（@tiptap/extension-drag-handle-react）で入れる（D-128.201）",
     "alternatives_rejected": [
      "Lexical：保存の形が独自の木で、文書の木への変換を全部自前で書く・まだ 1.0 に届いていない",
-     "BlockNote：MPL-2.0・「/」のメニューが前提（作らない D-150.48）・Yjs の peer・保存の形が合わない"
+     "BlockNote：保存の形が合わない・MPL-2.0"
     ],
     "source": [
      "D-150.48",
-     "D-150.35"
+     "D-150.35",
+     "D-128.201"
     ]
    },
    "rich_text_ui": {
@@ -1139,6 +1140,50 @@
   },
   "@tiptap/extension-subscript": {
    "for": "本文を見たまま編集する部品（ProseMirror の包み・K-567）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/suggestion": {
+   "for": "行の頭の「/」の小窓（K-1452・D-128.201）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/extension-bubble-menu": {
+   "for": "字を選んだときの浮く帯（K-1451・@tiptap/react/menus が使う）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/extension-drag-handle": {
+   "for": "行の左の印（K-1453・extension-drag-handle-react の peer）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/extension-drag-handle-react": {
+   "for": "行の左の印「⋮⋮」（K-1453・D-128.201）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/extension-node-range": {
+   "for": "extension-drag-handle の peer（K-1453）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/extension-collaboration": {
+   "for": "extension-drag-handle の peer（使わないが dist が import する・K-1453）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/extensions": {
+   "for": "空の行の案内 Placeholder（K-1453）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@tiptap/y-tiptap": {
+   "for": "extension-drag-handle・extension-collaboration の peer（K-1453）",
+   "register": "stack.frontend.rich_text"
+  },
+  "@floating-ui/dom": {
+   "for": "「/」の小窓の置き方（@tiptap/suggestion の peer・K-1452）",
+   "register": "stack.frontend.rich_text"
+  },
+  "yjs": {
+   "for": "@tiptap/y-tiptap・extension-collaboration の peer（K-1453）",
+   "register": "stack.frontend.rich_text"
+  },
+  "y-protocols": {
+   "for": "@tiptap/y-tiptap の peer（K-1453）",
    "register": "stack.frontend.rich_text"
   },
   "@pdf-lib/fontkit": {

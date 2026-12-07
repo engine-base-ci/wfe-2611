@@ -183,7 +183,8 @@ const bandOf = (page: Page, title: string) =>
   bands(page).filter({ has: page.locator(".k-band-title", { hasText: title }) });
 const assigneeBtn = (page: Page) => page.locator(".k-hnd-assignee-btn");
 const offerRowOf = (page: Page) => page.locator("tr.k-hnd-row").filter({ hasText: NUMBER });
-const panelAssignee = (page: Page) => page.locator('aside[aria-label="チケットのパネル"] .k-hnd-assignee');
+// K-1454（v1.0.4）：担当者は題名の下の属性の並びへ移った
+const panelAssignee = (page: Page) => page.locator('section.k-props .k-prop-row[data-prop="assignee"] .k-hnd-assignee');
 const reasonBox = (page: Page) => dialogOf(page).getByRole("textbox", { name: /^理由/ });
 
 async function expectLikeMock(page: Page, id: string, drive: (p: Page) => Promise<void>) {

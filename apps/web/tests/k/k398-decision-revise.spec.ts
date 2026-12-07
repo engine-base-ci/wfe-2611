@@ -234,7 +234,8 @@ for (const [id, go] of Object.entries(DRIVE)) {
           await page.setViewportSize(vp);
           await page.evaluate(() => window.scrollTo(0, 0));
         },
-        { pairs: DLG_PAIRS, base: "/dev/mock/f6" },
+        // 小窓は開くと最初の欄に焦点を置き（K-229）、焦点のある欄は項目名が濃い（D-128.193）。手順が押す・字を入れるで焦点を動かすので、両方の焦点を外して休んだ形を比べる（K-1440）
+        { pairs: DLG_PAIRS, base: "/dev/mock/f6", blur: true },
       );
       expect(new Set(rows.map((r) => r.part)), "小窓の頭で比べた").toContain("dialog");
       expect(bad, bad.join("\n")).toEqual([]);

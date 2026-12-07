@@ -394,7 +394,7 @@ describe("仕組みの段・決まりを直せる人・優先度", () => {
         "insert into tickets (tenant_id, scope_id, kind_id, stage_id, title, number, priority) values ($1, $2, $3, $4, 'x', '', 'high')",
         [S.tenantA, S.scopeRootA, kindA, todoA],
       ),
-    ).toMatch(/check/);
+    ).toMatch(/check|優先度の理由が要る/); // v1.0.4 K-1422：高の理由は check から優先度のマスタを見る引き金（tickets_priority_guard）に替えた
     expect(
       (await newTicket(boss, S.scopeRootA, { priority: "high", priority_reason: "先方の締め" })).number,
     ).toBeTruthy();
