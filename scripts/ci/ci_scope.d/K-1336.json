@@ -1,0 +1,9 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/components/k/brand.tsx", "apps/web/components/k/brand.css", "apps/web/components/k/brand-shapes.generated.ts", "apps/web/features/F1/sign-up/frame.tsx", "apps/web/features/F12/ops/**", "apps/web/components/k/ops-shell.tsx"], "tests": ["apps/web/tests/k/k1336-logo.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1336-logo.spec.ts": "ops-mock.ts を読む。実ブラウザの試験は web の組が流す（K-1336）",
+  "scripts/ci/k1336_logo_sites_test.py": "画面のコードを字で読み、design_gate を子プロセスで流す（K-1336）"
+ }
+}
