@@ -5,6 +5,7 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { call } from "@/lib/api/call";
+import { fetchLatest } from "@/lib/api/fetch-latest";
 
 export interface RunView {
   id: string;
@@ -55,9 +56,9 @@ async function readRuns(ticketId: string): Promise<RunView[]> {
 }
 /** 実行の一覧を今読み直す（同じ問い合わせの器を新しくする）。読めなければ null */
 export const fetchRuns = (qc: QueryClient, ticketId: string): Promise<RunView[] | null> =>
-  qc
-    .fetchQuery({ queryKey: runsKey(ticketId), queryFn: () => readRuns(ticketId), retry: false, staleTime: 0 })
-    .catch(() => null);
+  fetchLatest(qc, { queryKey: runsKey(ticketId), queryFn: () => readRuns(ticketId), retry: false }).catch(
+    () => null, // 読めなければ null（呼び手 runIdOf は run_id なしの null として扱う・前の fetchQuery と同じ）
+  );
 
 /** 詳細の実行の一覧と今の実行。enabled は詳細と同時に最初に読むか（道の id で引けるので詳細の答えを待たない・K-235） */
 export function useRuns(ticketId: string, enabled = true) {
