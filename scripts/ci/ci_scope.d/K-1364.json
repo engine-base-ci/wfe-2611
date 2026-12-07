@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/api/test/k1364_jst_clock.test.ts": "apps/api/test と packages/*/test の .ts を readdirSync・readFileSync で読み、Date.now() から日本の日を作る行を字で数える。段の全部の CI で毎回全部を流す・K-1364"
+ }
+}
