@@ -1,0 +1,26 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/features/F4/create-ticket/input.ts",
+    "apps/api/src/features/F4/create-ticket/hooks.ts",
+    "apps/api/src/features/F4/ticket-sort/**",
+    "packages/db/migrations/20261202100200_ticket_priority_use.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/ticket-priority-master.test.ts",
+    "apps/api/test/features/F4/ticket-sort.test.ts",
+    "apps/api/test/features/F4/create-ticket.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F4/ticket-priority-master.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_tickets.test.ts",
+    "apps/api/test/generated/patch_tickets_id.test.ts"
+   ]
+  }
+ ]
+}
