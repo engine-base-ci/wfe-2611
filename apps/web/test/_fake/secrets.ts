@@ -86,3 +86,8 @@ export const K375_WEB_TOKEN = "k375-web-token";
 // ---- K-375 ここまで ----
 /** K-336：切れたログインの印（口の答えで signed_in が null になる） */
 export const K336_EXPIRED_SESSION_TOKEN = "expired-token-k336";
+
+// ---- K-1512（自分の PC をつなぐの画面 v1.0.5 の試験）----
+/** 画面に入れる作り物のログインの札（kaname.token） */
+export const K1512_WEB_TOKEN = "k1512-web-token";
+// ---- K-1512 ここまで ----
