@@ -135,3 +135,10 @@ checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", "401", "403",
 [[operations]]
 include-operation-id = "uploadWorkspaceLogo"
 checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", "401", "403", "404", "409", "422", "429", "5xx"]
+
+# K-1491（範囲の回 47369269539 の ST202）：節目を消す口は move_to（uuid）と clear（true）のどちらか 1 つだけを受け、両方を送ったら 422（欄 move_to・
+#   K-1491.md「両方は 422」・ticket-milestones-write.test.ts が見る）。問い合わせ同士の排他は OpenAPI 3.0.3 に書けず、QUERY_RANGES を持つ口は
+#   x-unexpressible-422 も持てない（K144-SHAPE-028）。そこでこの口に限って「形どおりの入力」を 422 で断るのを受け付けとして数えない（ST202 にしない・K-312 と同じ形）
+[[operations]]
+include-operation-id = "deleteTicketMilestone"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", "401", "403", "404", "409", "422", "429", "5xx"]

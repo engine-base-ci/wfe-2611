@@ -13,6 +13,8 @@ import { gate, item, ok, open } from "./list-mock";
 import { SALES, idOf, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
+import { kList, kPickMany } from "../_lib/kselect";
+import { band } from "./band-kit";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -241,17 +243,22 @@ test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒�
   await expect.poll(() => queryOf(c.list[c.list.length - 1]!)["due_from"]).toBe("2026-10-26");
 });
 
-test("K482-UI-004 まとめ方・担当者：まとめ方は「親子」（選んだ形）で、「担当者」「節目」の option は disabled（押せない形）。担当者で人を選ぶと口に assignee_id が付いて読み直す", async ({
+test("K482-UI-004 まとめ方・担当者：まとめ方は共通の選ぶ欄で「親子」（選んだ形）・「担当者」「節目」は押せない項目（aria-disabled）。担当者は上の検索条件の帯で選び（v1.0.4 K-1448）、人を選ぶと口に assignee_ids が付いて読み直す", async ({
   page,
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
   const group = tools(page).getByRole("combobox", { name: "まとめ方", exact: true });
-  await expect(group).toHaveValue("親子");
+  await expect(group).toContainText("親子");
+  await expect(tools(page).getByRole("combobox", { name: "担当者" })).toHaveCount(0);
+  await group.click();
   for (const name of ["担当者", "節目"])
-    await expect(group.getByRole("option", { name, exact: true })).toHaveJSProperty("disabled", true); // option の disabled は toBeDisabled が見ない（Playwright 1.63）
-  await tools(page).getByRole("combobox", { name: "担当者", exact: true }).selectOption({ label: "鈴木" });
-  await expect.poll(() => queryOf(c.list[c.list.length - 1]!)["assignee_id"]).toBeTruthy();
+    await expect(kList(page).getByRole("option", { name, exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(kList(page).getByRole("option", { name: "親子", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(kList(page)).toBeHidden();
+  await kPickMany(page, band(page).getByRole("combobox", { name: "担当者", exact: true }), [/鈴木/]);
+  await expect.poll(() => queryOf(c.list[c.list.length - 1]!)["assignee_ids"]).toBeTruthy();
 });
 
 test("K482-UI-005 棒をつかんで動かす：EG-126 を 3 日後ろへ動かすと、「期限を動かしますか」の小窓（対象「EG-126 更新の見積を作る」・期限 11/05（木） → 11/08（日）・「3 日後ろへ」）が開く。この時点で口は 0 回・棒は元の位置のまま。「やめる（元に戻す）」で閉じ、口は 0 回・棒は元の位置", async ({
@@ -610,26 +617,29 @@ const MOVE_PAIRS = [
 ];
 const NODATE_PAIRS = [
   pair("tray", ".k-f7-calendar-tray-panel", ["width", "background-color", "border-top-left-radius"]),
-  pair("tray-row", ".k-f7-calendar-tray-row", ["height", "x"]),
+  pair("tray-row", ".k-f7-calendar-tray-row", ["height"]), // v1.0.4 K-1448：帯の下に置いたので x は前の見本と比べない
 ];
 const HOLD_PAIRS = [
-  pair("hold", ".k-f7-gantt-hold", [...BOXP, "height"]),
+  // v1.0.4 K-1448：x と width は比べない（帯の下の .k-list-body の左右の余白 48px の分、箱が前の見本より狭い）
+  pair("hold", ".k-f7-gantt-hold", [...BOXP.filter((x) => x !== "x" && x !== "width"), "height"]),
   pair("hold-stuck", ".k-f7-gantt-stuck", ["height", "opacity"]),
 ];
 
-test("K482-UI-020 モック f7-gantt・f7-gantt-move・f7-gantt-nodate・f7-hold-view（幅 1440 だけ）：道具・凡例・本体・棒・状態の札、確かめの小窓（箱・日付の行・親の確かめ・あとに続くもの・チェック）、開始・期限が無いものの小窓、保留の出し方の値（位置・大きさ・色。字と見本の中身は比べない）が本番と同じ", async ({
+test("K482-UI-020 モック gantt-filter（v104-controls・帯の下のガント）・f7-gantt-move・f7-gantt-nodate・f7-hold-view（幅 1440 だけ）：道具・凡例・本体・棒・状態の札、確かめの小窓（箱・日付の行・親の確かめ・あとに続くもの・チェック）、開始・期限が無いものの小窓、保留の出し方の値（位置・大きさ・色。字と見本の中身は比べない）が本番と同じ", async ({
   browser,
 }) => {
   const bad: string[] = [];
   const run = async (id: string, pairs: ReturnType<typeof pair>[], drive: (p: Page) => Promise<void>) => {
     // 見本のガントの本体（svar）はあとから読む。棒が出るまで待ってから比べる（見出しだけでは棒がまだ 0 本のことがある）
     const mockReady = async (m: Page) => {
-      if (id === "f7-gantt") await expect(m.locator(".k-f7-gantt-bar").first()).toBeAttached();
+      if (id === "gantt-filter") await expect(m.locator(".k-f7-gantt-bar").first()).toBeAttached();
     };
-    const r = await matchMock(browser, id, 1440, drive, { pairs, base: "/dev/mock/f7", mockReady });
+    // v1.0.4 K-1448：ガントの本体の正の絵は、上に検索条件の帯を置いた /dev/mock/v104-controls/gantt-filter（帯の値の確かめは K1448-UI-001）
+    const base = id === "gantt-filter" ? "/dev/mock/v104-controls" : "/dev/mock/f7";
+    const r = await matchMock(browser, id, 1440, drive, { pairs, base, mockReady });
     bad.push(...r.bad);
   };
-  await run("f7-gantt", GANTT_PAIRS, async (p) => {
+  await run("gantt-filter", GANTT_PAIRS, async (p) => {
     // 見本の最初の棒は親（【親】セイコー様 保守契約の更新・作業中）。最初の棒と状態の札が同じ物になるよう、親とその子を先に並べる（中身は比べない）
     const family = new Set(["EG-124", "EG-125", "EG-126", "EG-129", "EG-130"]);
     const head = ROWS.filter((r) => family.has(r.number)).map((r) =>

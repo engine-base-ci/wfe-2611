@@ -474,7 +474,18 @@ describe("K-731 DB：試し打ちの結末の呼び口", () => {
     expect(f.args).toBe("p_session uuid, p_job uuid, p_state text, p_result text, p_reason text, p_agent_session text");
     expect(f.ret).toBe("jsonb");
     expect(f).toMatchObject({ app: true, pub: false });
-    expect(f.def).toContain("stop_requested_at");
-    expect(f.def).toContain("dry_run_job_end");
+    // K-1463 ②：入口は名前を替えた中身 app.bridge_finish_job_inner を包み、誰が（ai）を入れてから呼ぶ。分かれ道は中身にある
+    expect(f.def).toContain(
+      "app.bridge_finish_job_inner(p_session, p_job, p_state, p_result, p_reason, p_agent_session)",
+    );
+    const inner = (
+      await k.q<{ def: string; app: boolean }>(
+        `select pg_get_functiondef(p.oid) as def, has_function_privilege('kaname_app', p.oid, 'execute') as app
+           from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname = 'bridge_finish_job_inner'`,
+      )
+    )[0]!;
+    expect(inner.app, "名前を替えた中身は渡さない").toBe(false);
+    expect(inner.def).toContain("stop_requested_at");
+    expect(inner.def).toContain("dry_run_job_end");
   });
 });

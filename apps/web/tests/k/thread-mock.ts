@@ -411,8 +411,9 @@ export const pair = (name: string, sel: string, props: string[], yFrom = true): 
   ({ name, role: name, canvas: sel, app: sel, props, ...(yFrom ? { y_from: Y_FROM } : {}) }) as FidelityPair;
 /** 読む側の役（K-392） */
 export const READ_PAIRS: FidelityPair[] = [
-  pair("talk-tabs", `${P} .k-detail-tabs button`, ["x", "y", "font-size", "color", "texts"]),
-  pair("talk-count", `${P} .k-talk-count`, [...BOX, "font-size", "color", "texts"]),
+  // K-1454：本番のタブは 2 つ（「項目」が無い）・下絵 f6 は前の 3 つなので、タブの組は比べない（タブは K1454-UI-003 が見る）
+  // K-1454：本番のタブは 2 つ（「項目」が無い）なので、「やり取り」のタブの中の数の印は下絵 f6（前の 3 つ）より「項目」の幅だけ左。横の位置 x は比べない（下絵は替えない・CS-E の決め）
+  pair("talk-count", `${P} .k-talk-count`, [...BOX.filter((p) => p !== "x"), "font-size", "color", "texts"]),
   pair("talk-chip", `${P} .k-talk-chip`, [...BOX, "font-size", "color", "texts"]),
   pair("talk-order", `${P} .k-talk-order`, ["x", "y", "font-size", "color", "texts"]),
   pair("talk-more", `${P} .k-talk-more`, [...BOX, "font-size", "texts"]),

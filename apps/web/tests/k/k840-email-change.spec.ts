@@ -33,7 +33,7 @@ test.beforeAll(async () => {
   owner = await signupViaApi(WS_NAME);
 });
 
-const STATES: Record<string, { me?: ReturnType<typeof me>; drive?: (page: Page) => Promise<void> }> = {
+const STATES: Record<string, { me?: ReturnType<typeof me>; drive?: (page: Page) => Promise<void>; blur?: boolean }> = {
   "me-email": { drive: open },
   "me-email-error": {
     drive: async (page) => {
@@ -41,6 +41,8 @@ const STATES: Record<string, { me?: ReturnType<typeof me>; drive?: (page: Page) 
       await next(page).fill("takamoto@engine-base");
       await expect(dlg(page)).toContainText(BAD_FORM);
     },
+    // 小窓は開くと最初の欄に焦点を置き（K-229）、焦点のある欄は項目名が濃い（D-128.193）。手順が押す・字を入れるで焦点を動かすので、両方の焦点を外して休んだ形を比べる（K-1440）
+    blur: true,
   },
   "me-email-sent": { me: PENDING },
 };
@@ -57,9 +59,11 @@ for (const [id, st] of Object.entries(STATES)) {
           await mockOps(page, st.me ? { me: st.me } : {});
           await openAt(page, owner.token, PATH, w);
           await expect(page.locator('section[aria-labelledby="profile-title"]')).toBeVisible();
+          // 読み込み中も見出しと本文の区画は出る（K-1405）。区画の中の棒が消えて答えが描かれてから進む
+          await expect(page.locator(".k-page-loading-body")).toHaveCount(0);
           await st.drive?.(page);
         },
-        { pairs: ME_PAIRS, base: MOCK_BASE, blur: false },
+        { pairs: ME_PAIRS, base: MOCK_BASE, blur: st.blur ?? false },
       );
       expect(rows.length, "比べた役が 1 つも無い").toBeGreaterThan(1);
       expect(bad, bad.join("\n")).toEqual([]);

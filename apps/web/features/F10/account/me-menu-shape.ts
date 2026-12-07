@@ -15,6 +15,8 @@ export const ROLE_LABEL: Record<MeRole, string> = {
 export const OWN_LABEL = "自分だけ";
 
 export interface MenuWho {
+  /** 人の id（getMe の member.id）。人の色（personTone）を決める。答えが無いときは付けない */
+  id?: string;
   name: string;
   line: string | null;
   face: { kind: "text" | "image"; initial: string; url: string | null };
@@ -52,7 +54,7 @@ export function whoOf(a: MeAnswer | null, fallbackName: string): MenuWho {
     av?.kind === "image" && av.url
       ? { kind: "image" as const, initial: av.initial, url: av.url }
       : { kind: "text" as const, initial: av?.initial || firstChar(m.name), url: null };
-  return { name: m.name, line, face };
+  return { id: m.id, name: m.name, line, face };
 }
 
 /** 分身の部屋の副：「<呼ばれ方（無ければ名前）>のAI」（仮）。読めなければ「あなたのAI」 */

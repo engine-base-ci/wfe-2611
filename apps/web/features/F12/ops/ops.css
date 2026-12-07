@@ -236,6 +236,11 @@
   font-size: var(--k-c-detail-avatar-text);
   font-weight: var(--k-c-detail-avatar-fw);
 }
+/* 人の色（personTone の段・K-1487） */
+.k-op-avatar[data-f7-tone] {
+  background: var(--k-f7-tone);
+  color: var(--k-on-primary);
+}
 .k-op-person-text {
   display: flex;
   flex-direction: column;

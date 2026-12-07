@@ -92,7 +92,7 @@ export function RoomDoneView() {
     periods: PERIOD_OPTIONS,
   };
   if (q.isError && !q.data) return <DoneFailed onRetry={() => void q.refetch()} />;
-  if (!q.data) return <DoneLoading />;
+  if (!q.data) return <DoneLoading filter={kind} period={label} {...acts} />;
   const pages = q.data.pages;
   const rows = pages.flatMap((p) => p.rows);
   if (rows.length === 0) return <DoneEmpty filter={kind} period={label} {...acts} />;

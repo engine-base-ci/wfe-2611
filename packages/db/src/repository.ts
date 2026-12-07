@@ -109,6 +109,8 @@ export const TABLES = [
   "ticket_section_versions",
   "ticket_class_values",
   "handover_rules",
+  // 優先度のマスタ（K-1422・v1.0.4）。口は hooks が持つ。入口の一覧の sort の列名の確かめ（op.ts の hasColumn）が列を読めるように足す
+  "ticket_priorities",
   // チケットのまわり（K-4・0072）
   "test_specs",
   "checks",
@@ -145,6 +147,8 @@ export const TABLES = [
   "bridge_job_events",
   "agent_usage_snapshots",
   "artifact_versions",
+  // 節目のマスタ（K-1490・v1.0.4）。口は hooks が持つ。入口の一覧の sort の列名の確かめ（op.ts の hasColumn）が列を読めるように足す
+  "ticket_milestones",
 ] as const;
 /** 追記専用（関門の関数 app.record_* だけが書く。repository の create/update/softDelete は拒否） */
 export const APPEND_ONLY: ReadonlySet<string> = new Set(["audit_events", "ops_audit_events", "security_events"]);

@@ -667,6 +667,22 @@
     "F6→F4"
    ]
   },
+  "ticket_milestones": {
+   "writes": [
+    "F9"
+   ],
+   "reads": [],
+   "boundary": false,
+   "lines": []
+  },
+  "ticket_priorities": {
+   "writes": [
+    "F9"
+   ],
+   "reads": [],
+   "boundary": false,
+   "lines": []
+  },
   "ticket_section_versions": {
    "writes": [],
    "reads": [

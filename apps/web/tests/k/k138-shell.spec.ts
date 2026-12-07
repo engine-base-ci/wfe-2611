@@ -580,6 +580,8 @@ test("K138-SH-019 幅 375：本文を一番下まで送っても、本文の最�
   await mockApi(page, { approvals: 0 });
   for (const path of [PATHS.detail, PATHS.approvals]) {
     await open(page, path, 375);
+    // 詳細は外枠が先に出て中身は読み込み中の棒（K-1403）。送るのは詳細が描き終わって（題名 h1#ticket-title が出て）から
+    if (path === PATHS.detail) await expect(page.locator("h1#ticket-title")).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const tabsTop = await page
       .getByRole("navigation", { name: "下のタブ" })
