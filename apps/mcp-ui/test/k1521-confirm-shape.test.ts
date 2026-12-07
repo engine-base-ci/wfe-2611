@@ -229,14 +229,20 @@ describe("K-1521 作るの確かめ（create_ticket）", () => {
       sent: "佐藤さんに鈴で知らせました。記録：あなた（Claude から）が作った・12/06 10:42",
     });
     // 担当者の名前が labels に無い（担当者なしも同じ）なら鈴の 1 文を付けない
-    const noName = view({ reply: createDraft(createInput(), { labels: {} }), phase: { at: "pressed", reply: pressed } });
+    const noName = view({
+      reply: createDraft(createInput(), { labels: {} }),
+      phase: { at: "pressed", reply: pressed },
+    });
     expect(noName.sent).toBe("記録：あなた（Claude から）が作った・12/06 10:42");
   });
 
   it("K1521-CARD-015 開き直した時に押した答えの控え（memory.done）があれば作った後の形（もう一度作れない）・記録の時刻は押した時", () => {
     const pressed = ok({ data: { id: NEW_ID, number: "EG-129", title: T128.title } });
     // 押したのは 12/06 09:15（日本）＝ 00:15 UTC。開き直した今（10:42）ではなく押した時の時刻を出す
-    const v = view({ reply: createDraft(), memory: { last: null, done: { reply: pressed, at: "2026-12-06T00:15:00Z" } } });
+    const v = view({
+      reply: createDraft(),
+      memory: { last: null, done: { reply: pressed, at: "2026-12-06T00:15:00Z" } },
+    });
     expect(v.state).toBe("done");
     expect(v.badge).toEqual({ tone: "success", text: "作りました" });
     expect(act(v, "press")).toBeUndefined();
@@ -277,9 +283,7 @@ describe("K-1521 断り・ログイン・プラン（どの道具でも同じ）
     title: "Kaname へのログインが切れました",
     sub: "もう一度ログインすると、この下書きの続きから使えます。下書きはまだ Kaname に書いていません",
     facts: [],
-    acts: [
-      { key: "login", label: "Kaname にログインする", variant: "primary", off: false, path: "/login" },
-    ],
+    acts: [{ key: "login", label: "Kaname にログインする", variant: "primary", off: false, path: "/login" }],
   };
   const t401 = bad(401, null, "Kaname へのつなぎが切れました。Claude の設定から Kaname をつなぎ直してください");
 
@@ -358,7 +362,9 @@ describe("K-1521 断り・ログイン・プラン（どの道具でも同じ）
     // 下書きに番号が在れば下絵 cf-notfound の字（「EG-140 は見つからないか、…」）
     const pressed = view({ tool: "update_ticket", reply: updateDraft(), phase: { at: "pressed", reply: nf } });
     expect(pressed.state).toBe("notfound");
-    expect(pressed.sub).toBe("EG-128 は見つからないか、見る権限がありません。番号を確かめて、会話でもう一度頼んでください");
+    expect(pressed.sub).toBe(
+      "EG-128 は見つからないか、見る権限がありません。番号を確かめて、会話でもう一度頼んでください",
+    );
   });
 
   it("K1521-CARD-025 下書きが読めない（503・500）：「下書きを読めませんでした」・本文は道具の字・「もう一度読む」は同じ道具を同じ引数で", () => {
@@ -439,7 +445,10 @@ describe("K-1521 器の名前・役割の断り・取りやめ", () => {
       facts: [],
       acts: [{ ...OPEN, path: "/" }],
     };
-    const inviteDraft = ok({ sent: false, draft: { emails: ["a@example.com"], role_key: "member", request_id: "r-1" } });
+    const inviteDraft = ok({
+      sent: false,
+      draft: { emails: ["a@example.com"], role_key: "member", request_id: "r-1" },
+    });
     expect(view({ tool: null, reply: inviteDraft })).toEqual(unknown);
     expect(view({ tool: null, args: { ticket_id: T128.id }, reply: ok({ data: { version: 5 } }) })).toEqual(unknown);
     expect(view({ tool: null, args: createInput(), reply: planText("作る") })).toEqual(unknown);
