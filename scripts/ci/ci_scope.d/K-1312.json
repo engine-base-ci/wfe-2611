@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1312-choice-f8-f9.spec.ts": "受け持ちのファイル（F8 の渡す・f8 の置き場と F9 の手順・設定）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1312）"
+ }
+}
