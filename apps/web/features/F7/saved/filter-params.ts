@@ -3,7 +3,7 @@
 //   保存した条件を開く葉（K-479）も同じ表を読む（欄の名前の写しを別に持たない）
 import type { ListExtra } from "@/features/F4/ticket-list/use-ticket-list";
 
-/** 一覧の口の絞りの欄（K-472 の 13 欄・K-473 が足す due・delegated・approving・並び sort・fields） */
+/** 一覧の口の絞りの欄（K-472 の 13 欄・K-473 が足す due・delegated・approving・並び sort・fields・K-1446 の帯の複数選び kind_ids・assignee_ids と優先度 priority） */
 export const FILTER_KEYS = [
   "assignee_id",
   "stage_id",
@@ -22,6 +22,11 @@ export const FILTER_KEYS = [
   "due",
   "delegated",
   "approving",
+  "kind_ids",
+  "assignee_ids",
+  "priority",
+  // 帯の節目（1 つ・K-1495）。K-1446 が足す kind_ids・assignee_ids・priority の後ろ（並びの頭を崩さない）
+  "milestone_id",
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
@@ -107,8 +112,17 @@ export function rowError(r: CondRow): string | null {
   return null;
 }
 
-/** 条件の行が書く欄（担当者・状態・種別・期限）。「この条件で見る」は、この欄を全部替える */
-export const COND_KEYS: readonly FilterKey[] = ["assignee_id", "stage_id", "kind_id", "done", "due_from", "due_to"];
+/** 条件の行が書く欄（担当者・状態・種別・期限）。「この条件で見る」は、この欄を全部替える（帯の複数選び kind_ids・assignee_ids も外す・K-1446） */
+export const COND_KEYS: readonly FilterKey[] = [
+  "assignee_id",
+  "stage_id",
+  "kind_id",
+  "done",
+  "due_from",
+  "due_to",
+  "kind_ids",
+  "assignee_ids",
+];
 
 function dueParams(r: CondRow, today: string): Record<string, string> {
   if (r.value === "today") return { due_from: today, due_to: today };

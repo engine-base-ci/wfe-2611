@@ -15,6 +15,8 @@ export interface TableMenuProps {
   editor: Editor | null;
   /** 帯の Tab の停止点（roving tabindex） */
   tabIndex: number;
+  /** 道具のボタンの class（浮く帯の k-bubble-btn・K-1451） */
+  className?: string;
   onFocusTool: () => void;
   /** 道具の中身（字と ▾） */
   children: ReactNode;
@@ -24,7 +26,7 @@ function stopBase(event: { preventBaseUIHandler: () => void }): void {
   event.preventBaseUIHandler();
 }
 
-export function TableMenu({ label, editor, tabIndex, onFocusTool, children }: TableMenuProps) {
+export function TableMenu({ label, editor, tabIndex, className, onFocusTool, children }: TableMenuProps) {
   const [open, setOpen] = useState(false);
   const table = useTableCommands(editor);
   const disabled = !editor || !editor.isEditable;
@@ -38,6 +40,7 @@ export function TableMenu({ label, editor, tabIndex, onFocusTool, children }: Ta
         aria-label={label}
         title={label}
         tabIndex={tabIndex}
+        className={className}
         data-tool={label}
         aria-expanded={open}
         aria-disabled={disabled ? true : undefined}

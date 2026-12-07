@@ -64,6 +64,8 @@ async function openSettings(page: Page, width = 1440): Promise<void> {
   await loginAs(page, owner.token);
   await page.goto(HOME);
   await expect(card(page)).toBeVisible();
+  // 読み込み中もプランの 1 行は押せない形の［プランを変える］「請求書」を出す（K-1406）。プランの答えの後（棒 0）まで待つ
+  await expect(card(page).locator(".k-ub-setting .k-skel-bar")).toHaveCount(0);
 }
 async function openPlans(page: Page, width = 1440): Promise<void> {
   await openSettings(page, width);

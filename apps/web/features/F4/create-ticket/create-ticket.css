@@ -244,9 +244,10 @@
   background: var(--k-surface-variant);
   color: var(--k-on-surface);
 }
+/* 候補は固定の格子（列の幅は名前の長さで動かさない・同じ列の四角は左端がそろう・D-128.194） */
 .k-create-people {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--k-s-xl) * 3), 1fr));
   gap: var(--k-s-xs) var(--k-s-md);
 }
 /* 知らせる人の行（並べ方と印は共通の部品 .k-choice・K-642。ここは押せる高さだけ） */
@@ -268,4 +269,81 @@
 /* AI の案を当てた項目名（後ろに印 FieldMark が付く・K-777）。字は項目名の決まりのまま */
 .k-create-marked {
   font: inherit;
+}
+
+/* v1.0.4（R5）：知らせる人の札・候補は人の丸で背が高くなったので、絞る欄との間を空ける */
+.k-create-chips,
+.k-create-people {
+  margin-top: var(--k-s-xs);
+}
+/* 下書きの一覧の小窓（K-1472・下絵 v104-controls の create.css の .k-v104-draft* と同じ値） */
+.k-create-drafts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-create-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--k-s-sm) var(--k-s-md);
+  padding: var(--k-c-create-assign-row-pad);
+  border-bottom: var(--k-c-create-assign-row-border-bottom);
+  font-size: var(--k-text-body);
+}
+.k-create-draft-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-create-draft-at {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+}
+.k-create-draft-acts {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+}
+/* つながりの区画の器（確認項目の下・試験 create-ticket.spec.ts の的）。並びは中の LinksSlot が持つ */
+.k-f4d-links {
+  display: block;
+}
+
+/* ---- Notion の頁の作法の並び（K-1460・下絵 v104-notion-create）。字と属性の並びの値は notion.css（K-1450）の正本のトークン ---- */
+/* 題名：見出しの字（.k-ntitle）の欄。縁と面を出さず、項目名の字は読み上げだけに残す。AI の案の印（K-777）は欄の右 */
+.k-create-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-create-title > .k-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.k-create-title > .k-field > .k-label {
+  position: absolute;
+  width: var(--k-c-f4d-sr-width);
+  height: var(--k-c-f4d-sr-height);
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.k-create-title input.k-ntitle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--k-on-surface);
+  font-family: inherit;
+}
+.k-create-title input.k-ntitle::placeholder {
+  color: var(--k-neutral);
+}
+/* 属性の行の中の選ぶ欄：notion.css が縁を透明にするので、誤りのときだけ正本の error の縁に戻す（K1442-UI-009） */
+.k-prop-value .k-field[data-invalid] .k-kselect-trigger {
+  border-color: var(--k-error);
 }

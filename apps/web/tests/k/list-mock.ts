@@ -132,7 +132,10 @@ const QUIET = new Set([
   "/api/v1/me/setup-tasks",
 ]);
 
-export async function mockList(page: Page, o: Partial<ListMock> = {}): Promise<ListMock> {
+/** 差し替えを置く先：頁（page）か、別のタブにも効かせる context（修飾キー・中ボタンで開いた頁は page.route の外） */
+export type MockTarget = Pick<Page, "route" | "addInitScript">;
+
+export async function mockList(page: MockTarget, o: Partial<ListMock> = {}): Promise<ListMock> {
   const m: ListMock = {
     writable: [SALES],
     tasks: TASKS.map((t) => ({ ...t })),

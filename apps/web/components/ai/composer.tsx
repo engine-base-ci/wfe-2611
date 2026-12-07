@@ -28,6 +28,7 @@ import { Checkbox } from "@/components/k";
 import { cn } from "@/lib/cn";
 import { useAnchoredPopover } from "@/components/ui/popover";
 import { LaneWait, QueueBox } from "./work";
+import { mentionCandidates } from "./mention-pick";
 
 /** 並べるモデル（Claude のデスクトップと同じ単位＝版まで入ったモデル・2026-09-30 user「モデル単位になっている？」）。
  *  id は Claude Code の --model にそのまま渡す。本人のサブスクで使えないものを選ぶと、そこで止まって理由が出る */
@@ -331,7 +332,6 @@ export function Composer({
   });
   const candidates: Mention[] = useMemo(() => {
     if (mentionQ === null) return [];
-    const q = mentionQ.toLowerCase();
     const all: Mention[] = [
       ...(tasks.data?.data ?? [])
         .filter((t) => t.title)
@@ -344,7 +344,7 @@ export function Composer({
           name: m.display_name!,
         })),
     ];
-    return all.filter((m) => !q || m.name.toLowerCase().includes(q)).slice(0, 8);
+    return mentionCandidates(all, mentionQ);
   }, [mentionQ, tasks.data, members.data]);
   const pickMention = (m: Mention) => {
     const el = ta.current;

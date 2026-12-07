@@ -11,20 +11,13 @@ import Link from "next/link";
 import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { Button, Checkbox } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
+import { kindTone, personTone, stageTone } from "@/components/k/tone";
+import "./list-avatar-tone.css";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
 import { LIST_RESTART, type ListItem } from "./use-ticket-list";
+import "@/features/F7/overview/tones.css";
 
-/** 種別の札の色（キャンバス Main：タスク teal・QA 赤・課題 橙・会議 紫。ほかは中立） */
-const KIND_TONE: Record<string, string> = { タスク: "secondary", QA: "error", 課題: "warning", 会議: "tertiary" };
-/** 状態の札の色（作業の段の key・キャンバス Main と同じ組） */
-const STAGE_TONE: Record<string, string> = {
-  awaiting_approval: "warning",
-  running: "progress",
-  checking: "tertiary",
-  doing: "indigo",
-  done: "success",
-};
 const DAY = 86_400_000;
 const JST = 9 * 3_600_000;
 
@@ -69,7 +62,7 @@ function Assignee({ row }: { row: ListItem }) {
   return (
     <span className="k-list-who">
       {name ? (
-        <span className="k-list-avatar" aria-hidden="true">
+        <span className="k-list-avatar" aria-hidden="true" data-f7-tone={personTone(row.assignee?.id ?? name)}>
           {name.slice(0, 1)}
         </span>
       ) : null}
@@ -105,7 +98,7 @@ function cellOf(
     case "kind":
       return {
         body: row.kind ? (
-          <span className="k-list-tag" data-tone={KIND_TONE[row.kind.name] ?? "neutral"}>
+          <span className="k-list-tag" data-f7-tone={kindTone(row.kind.name)}>
             {row.kind.name}
           </span>
         ) : null,
@@ -130,7 +123,7 @@ function cellOf(
     case "stage":
       return {
         body: row.stage ? (
-          <span className="k-list-tag" data-tone={STAGE_TONE[row.stage.key ?? ""] ?? "neutral"}>
+          <span className="k-list-tag" data-f7-tone={stageTone(row.stage.name, row.stage.key)}>
             {row.stage.name}
           </span>
         ) : null,
@@ -209,6 +202,8 @@ export interface ListTableProps {
   onOpen?: OpenRow;
   /** 右に開いている行の id */
   openId?: string | null;
+  /** 前の並びを残して読み直している間（表の箱だけを薄く・K-1398 の共通の印 data-stale・K-1400） */
+  stale?: boolean;
 }
 
 type BodyProps = Pick<ListTableProps, "rows" | "columns" | "sections" | "onOpen" | "openId"> & { selectable: boolean };
@@ -244,10 +239,11 @@ export function ListTable({
   selectable = false,
   onOpen,
   openId = null,
+  stale = false,
 }: ListTableProps) {
   return (
     <>
-      <div className="k-list-scroll">
+      <div className="k-list-scroll" data-stale={stale ? "" : undefined} aria-busy={stale ? "true" : undefined}>
         <table className="k-list-table" aria-label="チケットの一覧">
           <thead>
             <tr>

@@ -13,6 +13,7 @@ import { ACCT, GROUP_SALES, shellData } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
+import { kPickMany } from "../_lib/kselect";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -150,7 +151,8 @@ async function openGroup(page: Page, width = 1440) {
     .getByRole("group", { name: "状態", exact: true })
     .getByRole("button", { name: "完了以外", exact: true })
     .click();
-  await box.getByRole("combobox", { name: "担当者", exact: true }).selectOption({ label: "鈴木" });
+  // 担当者は検索条件の帯の選ぶ欄（v1.0.4 K-1446・KSelect）。口と URL の欄は assignee_ids
+  await kPickMany(page, box.getByRole("combobox", { name: "担当者", exact: true }), [/鈴木/]);
   await expect(rowsOf(page)).toHaveCount(3);
 }
 async function setup(page: Page, views: SavedView[] = []) {
@@ -237,7 +239,7 @@ test("K479-UI-004 保存（自分だけ）：名前を入れて「保存する�
       name: "鈴木さん 今週の提案",
       share: "self",
       scope_id: SALES,
-      filters: { v: 1, view: "all", params: { done: "false", assignee_id: SUZUKI } },
+      filters: { v: 1, view: "all", params: { done: "false", assignee_ids: SUZUKI } }, // 帯の担当者は assignee_ids（v1.0.4 K-1446）
       columns: ALL_COLUMNS,
       density: "normal",
     });

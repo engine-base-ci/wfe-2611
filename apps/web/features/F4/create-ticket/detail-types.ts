@@ -5,6 +5,9 @@ import type { ReactNode } from "react";
 import type { RunView } from "@/features/F5/delegate/use-run";
 import type { SlotTicket } from "./detail-slots";
 
+/** 既定の 3 段の key → 既定の名前（優先度のマスタを読む前・読めないときに詳細のパネルが出す・K-1427） */
+export const DEFAULT_PRIORITY_NAMES: Readonly<Record<string, string>> = { high: "高", mid: "中", low: "低" };
+
 /** 会社の項目の型（K-563 の field_type） */
 export type DetailFieldType =
   "short_text" | "long_text" | "number" | "money" | "date" | "select" | "multi_select" | "check";
@@ -51,6 +54,7 @@ export interface Detail {
     title: string;
     due_on: string | null;
     start_on: string | null;
+    /** 優先度の段の key（会社の優先度のマスタ ticket_priorities.key・K-1427） */
     priority: string;
     created_at?: string | null;
     scope_id?: string | null;

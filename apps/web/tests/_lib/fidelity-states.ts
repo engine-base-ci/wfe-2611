@@ -619,8 +619,11 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await page.clock.setFixedTime(DETAIL_NOW);
     const id = await detailApi(page);
     await page.goto(path.replace("{ticket}", id));
-    await expect(page.locator("header.k-page-head h1")).toHaveText("セイコー様へ 11月分の請求書を送る");
-    await expect(page.locator('.k-detail-meta [data-part="stage"]')).toHaveText("承認待ち");
+    // K-1454（v1.0.4）：題名は h1#ticket-title・段の札は題名の下の属性の「状態」の行
+    await expect(page.locator("h1#ticket-title")).toHaveText("セイコー様へ 11月分の請求書を送る");
+    await expect(page.locator('section.k-props .k-prop-row[data-prop="stage"] [data-part="stage"]')).toHaveText(
+      "承認待ち",
+    );
   },
   // 承認待ちの帯（K-227・キャンバス TicketDetail の main article [role="status"]）：承認待ち・決められる人・取り消せない承認を開き、
   //   帯の箱の題と要約（承認の 1 件の答えの後に出る）と成果物のカードが描かれるまで待つ
