@@ -1,0 +1,17 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/handover.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/tools/handover.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/tools/handover.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/handover.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1531"
+ }
+}
