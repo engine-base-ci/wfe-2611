@@ -98,6 +98,7 @@ export async function holdOpenElsewhere(page: Page): Promise<OpenElsewhere> {
         .toBe(1);
       const s = await read();
       const press = s.presses[0];
+      if (!press) throw new Error(`${tag}別のタブで開く押しの記録が無い`);
       expect(press.defaultPrevented, `${tag}製品は押しを止めず、ブラウザの既定の動き（別のタブで開く）に任せる`).toBe(
         false,
       );
