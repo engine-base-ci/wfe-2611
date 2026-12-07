@@ -8,7 +8,7 @@ import { Combobox as C } from "@base-ui/react/combobox";
 import { Field } from "@base-ui/react/field";
 import { Select as S } from "@base-ui/react/select";
 import { Check, ChevronDown, Search } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { matchesSearch } from "@/lib/fold-for-search";
 import { Avatar, Face, type Look } from "./chip";
 import "./kselect.css";
@@ -94,6 +94,17 @@ function Row({ o }: { o: KOption }) {
   );
 }
 
+/** 選ぶ欄（Base UI Select）は開いた直後、光り（data-highlighted）だけ選んだ行に付き、焦点はまだ行に無い。その間の ↑↓ を
+ *  Base UI 1.9.0 は「焦点が行に無い → 先頭・末尾へ」と扱い、すぐ押した ↓ を取りこぼす（範囲の回 47857021313 の K1442-UI-011）。
+ *  一覧が開いていて焦点がどの行にも無いときだけ、光っている行へ先に焦点を移してから Base UI に渡す（光りが無ければ何もしない） */
+function focusLitOptionFirst(popup: HTMLElement | null, e: KeyboardEvent<HTMLElement>): void {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  if (popup === null || !popup.hasAttribute("data-open")) return;
+  const focused = popup.ownerDocument.activeElement;
+  if (focused !== null && popup.contains(focused) && focused.closest('[role="option"]') !== null) return;
+  popup.querySelector<HTMLElement>('[role="option"][data-highlighted]')?.focus({ preventScroll: true });
+}
+
 function Trigger({ chosen, placeholder }: { chosen: readonly KOption[]; placeholder: string }) {
   return (
     <>
@@ -111,6 +122,8 @@ export function KSelect(p: KSelectProps) {
   // 探す欄つきの一覧（Combobox）は開いた瞬間に選んだ行へ自動で焦点を置く（理由 none）。その焦点は地を塗らず、
   //   キーボード（↑↓）かポインタで動かした焦点だけ地を塗る（下絵 create-assignee-open：選んだ行は ✓ だけ・K-1442）
   const [quiet, setQuiet] = useState(true);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const litFirst = (e: KeyboardEvent<HTMLElement>) => focusLitOptionFirst(popupRef.current, e);
   const emit = (v: unknown) => {
     if (p.multiple) p.onChange?.(((v as KOption[] | string[]) ?? []).map((x) => (typeof x === "string" ? x : x.value)));
     else p.onChange?.(v == null ? null : typeof v === "string" ? v : (v as KOption).value);
@@ -161,7 +174,7 @@ export function KSelect(p: KSelectProps) {
       required={p.required ?? false}
       name={p.name}
     >
-      <S.Trigger className="k-kselect-trigger" data-size={size}>
+      <S.Trigger className="k-kselect-trigger" data-size={size} onKeyDownCapture={litFirst}>
         <Trigger chosen={chosen} placeholder={placeholder} />
       </S.Trigger>
       <S.Portal>
@@ -172,7 +185,7 @@ export function KSelect(p: KSelectProps) {
           align="start"
           alignItemWithTrigger={false}
         >
-          <S.Popup className="k-kselect-popup k-select-field">
+          <S.Popup ref={popupRef} className="k-kselect-popup k-select-field" onKeyDownCapture={litFirst}>
             {p.options.length === 0 && p.empty ? <div className="k-kselect-empty">{p.empty}</div> : null}
             <S.List className="k-kselect-list">
               {p.options.map((o) => (
