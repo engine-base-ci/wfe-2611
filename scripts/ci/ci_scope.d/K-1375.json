@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1375-wait-target.test.ts": "字の検査（K1375-WT-001・002・004）が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、押した後の待ちの的と ?do= で開いた小窓の確かめを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1375"
+ }
+}
