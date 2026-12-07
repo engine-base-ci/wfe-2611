@@ -1,0 +1,11 @@
+{
+  "data_links": [
+    {
+      "paths": ["scripts/ci/step_up_shape_gate.py", "scripts/ci/step_up_shape_allow.json"],
+      "tests": ["scripts/ci/k1369_step_up_holes_test.py"]
+    }
+  ],
+  "reads_ok": {
+    "scripts/ci/k1369_step_up_holes_test.py": "台帳 scripts/ci/step_up_shape_allow.json を読み、検査を tempfile の作りものの木と本物の木で子プロセスで流す。G65 が毎回流す・K-1369"
+  }
+}
