@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F4/create-ticket/detail-skeleton.tsx", "apps/web/features/F4/doc/notion/notion.css"], "tests": ["apps/web/tests/k/k1482-detail-loading-notion.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1482-detail-loading-notion.spec.ts": "詳細の読み込み中の部品 features/F4/create-ticket/detail-skeleton.tsx と、前の棒の CSS が無いことを features/F4/create-ticket/detail-skeleton.css・features/F4/doc/notion/notion.css で見る（K-1482）"
+ }
+}
