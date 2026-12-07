@@ -1,0 +1,62 @@
+{
+ "status": "PASS（A・B・C・D・F・G・H・T・P・L すべて緑）",
+ "written_by": "spec_sync_record.py write",
+ "executed_at": "2026-11-29T14:40:38",
+ "change": "K-621 を積んだ木の spec-sync・台帳の全段緑",
+ "audit_executed_at": "2026-11-29T05:40:38Z",
+ "checks": [
+  {
+   "tier": "A",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.A"
+  },
+  {
+   "tier": "B",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.B"
+  },
+  {
+   "tier": "C",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.C"
+  },
+  {
+   "tier": "D",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.D"
+  },
+  {
+   "tier": "F",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・tier_f_downstream_coverage"
+  },
+  {
+   "tier": "G",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.G"
+  },
+  {
+   "tier": "H",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.H"
+  },
+  {
+   "tier": "T",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.T"
+  },
+  {
+   "tier": "P",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.P"
+  },
+  {
+   "tier": "L",
+   "status": "pass",
+   "detail": "spec-validator.py --json-output・external_tiers.L"
+  }
+ ],
+ "sources_sha256": {
+  "01_hearing/決定ログ_進行中.md": "22c055b50dbde06397ad1e36990b67a1b6ebf493d0b610447817727c75df9653"
+ }
+}
