@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/components/k/kselect.tsx", "apps/web/components/k/kselect.css", "apps/web/components/k/index.ts", "04_design/DESIGN-kaname.md"], "tests": ["apps/web/tests/k/k1435-kselect.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1435-kselect.spec.ts": "部品 components/k の kselect.tsx・kselect.css・index.ts と、正本 04_design/DESIGN-kaname.md の components の名前を読む（K-1435）"
+ }
+}
