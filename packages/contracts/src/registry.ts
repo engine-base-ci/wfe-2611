@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:c731efa8afbbef7e
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -210,6 +210,108 @@ export const ENDPOINTS: readonly EndpointDef[] = [
         "table": "action_runs",
         "sql": "true"
       }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/ai-connections",
+    "operationId": "listAiConnections",
+    "table": "members",
+    "kind": "list",
+    "input": null,
+    "success": 200,
+    "output": "AiConnections",
+    "outputList": true,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [],
+    "errors": [
+      401,
+      403,
+      422,
+      503,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A36"
+    ],
+    "screens": [
+      "members"
+    ],
+    "perm": {
+      "word": "admin",
+      "target": "members",
+      "ability": "view",
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/ai-connections/:id",
+    "operationId": "revokeAiConnection",
+    "table": "members",
+    "kind": "delete",
+    "input": null,
+    "success": 200,
+    "output": "AiConnectionRevoked",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      503,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A36"
+    ],
+    "screens": [
+      "members"
+    ],
+    "perm": {
+      "word": "admin",
+      "target": "members",
+      "ability": "edit",
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
     },
     "termsOpen": false,
     "mfaOpen": false,
@@ -7368,6 +7470,107 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       422,
       422,
       413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A74"
+    ],
+    "screens": [
+      "account"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/ai-connections",
+    "operationId": "listMyAiConnections",
+    "table": "tenant_memberships",
+    "kind": "list",
+    "input": null,
+    "success": 200,
+    "output": "MyAiConnections",
+    "outputList": true,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [],
+    "errors": [
+      401,
+      403,
+      422,
+      503,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A74"
+    ],
+    "screens": [
+      "account"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/me/ai-connections/:id",
+    "operationId": "revokeMyAiConnection",
+    "table": "tenant_memberships",
+    "kind": "delete",
+    "input": null,
+    "success": 200,
+    "output": "AiConnectionRevoked",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      503,
       429,
       403,
       403,
@@ -14890,7 +15093,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -15153,7 +15356,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "masters"
     ],
     "perm": {
-      "word": "member",
+      "word": "read",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -18527,4 +18730,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "58f37b6a816086f4";
+export const OPENAPI_HASH = "c731efa8afbbef7e";
