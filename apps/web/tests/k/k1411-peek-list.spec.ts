@@ -22,6 +22,7 @@ import {
 } from "./peek-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
+import { holdOpenElsewhere } from "../_lib/open-elsewhere";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 
 const ALL = "/tickets?view=all&sort=-due_on";
@@ -388,37 +389,17 @@ test("K1411-UI-024 窓の中で詳細の口が 500：窓に「読み込めませ
   await expectClosed(page);
 });
 
-test("K1411-UI-025 Control を押しながら題名を押す：窓は開かず、ブラウザが別のタブで /tickets/<id> を開く（今の頁の URL に open は付かない）", async ({
+test("K1411-UI-025 Control を押しながら題名を押す：窓は開かず、押しを止めずにブラウザの既定の動き（a の href /tickets/<id> を別のタブで開く）に任せる（今の頁の URL に open は付かない・試験は本物のタブを開かせない・K-1544）", async ({
   page,
-  context,
 }) => {
-  // 別のタブは page.route の外：口の差し替えを context に置く（頁にだけ置くと別のタブは /login?next=… へ移る・範囲の回 #182）。
-  //   見るのは「ブラウザが別のタブで /tickets/<id> を開く」ことだけで、別のタブの中身（詳細の頁）は見ない。
-  //   別のタブで本物の詳細の頁を立ち上げると、文書 200 の後に load が来ないことがある（範囲の回 5 回目 wfe 47501254287・K1412-UI-003 と同じ形）。
-  //   別のタブの文書（/tickets/<id> の頁の移り）だけを小さな HTML で答え、ほかの要求は差し替えずに通す
-  await mockList(context);
-  await context.route(
-    (u) => u.pathname === `/tickets/${idOf(1)}`,
-    (route, req) =>
-      req.isNavigationRequest() && req.resourceType() === "document"
-        ? route.fulfill({
-            status: 200,
-            contentType: "text/html; charset=utf-8",
-            body: "<!doctype html><title>別のタブ</title>",
-          })
-        : route.fallback(),
-  );
+  // 本物の別のタブは立ち上がりで揺れる（文書 200 の後に load が来ない・page の知らせが来ない・K-1544）。
+  //   製品がするのは「押しを止めずブラウザに任せる」ことだけなので、それを頁の中で見る（_lib/open-elsewhere・別のタブは作らせない）
+  await mockList(page);
   await open(page, ALL);
-  const before = page.url();
-  const opened = context.waitForEvent("page");
+  const press = await holdOpenElsewhere(page);
   await rowLink(page, 1).click({ modifiers: ["Control"] });
-  const tab = await opened;
-  await expect.poll(() => tab.url()).toContain(`/tickets/${idOf(1)}`);
-  // 読み込みの途中で閉じない（K1412-UI-003）。文書は小さな HTML なのですぐ load になる
-  await tab.waitForLoadState();
-  await tab.close();
+  await press.expectLeftToBrowser(`/tickets/${idOf(1)}`);
   await expectClosed(page);
-  expect(page.url()).toBe(before);
 });
 
 // ---- 揺れ・守り ----
