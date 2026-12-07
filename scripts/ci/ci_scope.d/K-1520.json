@@ -1,0 +1,5 @@
+{
+ "data_links": [
+  {"paths": ["apps/mcp-ui/cards/ticket/main.tsx", "apps/mcp-ui/cards/ticket/ticket-card.tsx", "apps/mcp-ui/cards/ticket/ticket-shape.ts", "apps/mcp-ui/cards/ticket/use-ticket-card.ts"], "tests": ["apps/web/tests/k/k1520-ticket-card.spec.ts", "apps/mcp-ui/test/k1520-ticket-shape.test.ts"]}
+ ]
+}
