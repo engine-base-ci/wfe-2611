@@ -738,7 +738,7 @@ class TesterFindingsTest(unittest.TestCase):
                         if str(s.get("uses", "")).startswith("actions/upload-artifact") and "path" in (s.get("with") or {})   # まとめる段（merge）は path を持たない・K-172
                         for p in str(s["with"]["path"]).split("\n") if p.strip()})
         self.assertTrue(paths, "上げる置き場を 1 つも拾えない")   # K-186：画面の報告の置き場（playwright-report-skeleton など）は上げなくなった
-        for rel in paths:
+        for rel in [p for p in paths if not p.startswith("${{")]:   # 台の一時の置き場（${{ runner.temp }} など）は版の外でコミットしようが無い（K-1545）
             tracked = bool(subprocess.run(["git", "-C", str(ROOT), "ls-files", "--", rel], capture_output=True, text=True).stdout.strip())
             ignored = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", rel + "/x"]).returncode == 0
             self.assertTrue(tracked or ignored, f"{rel}：版にも無視の決まりにも入っていない")
