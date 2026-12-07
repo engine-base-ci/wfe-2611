@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1403-detail-loading.spec.ts": "頁の道の読み込み（app/(work)/tickets/[id]/loading.tsx）が DetailSkeleton を返すことと、features/F4/create-ticket/detail-skeleton.tsx が ./ticket-detail.css を読むことを字で確かめる・K-1403"
+ }
+}
