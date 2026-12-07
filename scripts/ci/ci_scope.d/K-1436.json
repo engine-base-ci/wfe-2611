@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/components/k/date-field.tsx", "apps/web/components/k/date-field.css", "apps/web/app/(dev)/dev/k/date-field/page.tsx", "apps/web/app/(dev)/dev/k/date-field/demo.tsx"], "tests": ["apps/web/tests/k/k1436-date-field.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1436-date-field.spec.ts": "部品 components/k/date-field.tsx・date-field.css を読み、口を呼ばないこと・正本の datefield-* の名前を使うことを確かめる（K-1436）"
+ }
+}
