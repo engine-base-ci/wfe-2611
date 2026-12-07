@@ -1,0 +1,22 @@
+# 範囲の回の赤の直しで試験を変えたときの無理やり緑の止め（R-255・answer=7b7fb89404c2）の言語ごとの表。設定 local_heavy_presets で選んだ名前の表を使う。
+# 道具の名前はここだけ（R-253）。試験は examples を読んで作る（試験に道具の名前を書かない）。
+files: ['*.spec.ts', '*.spec.tsx', '*.test.ts', '*.test.tsx', '*.spec.js', '*.test.js', '*.spec.mjs', '*.test.mjs']
+test_def: '^\s*(test|it)(\.each\([^)]*\))?\s*\('          # 試験の数（減ったら赤）
+assert: '\bexpect(\.soft)?\s*\('                          # 期待の数（減ったら赤）
+skip: '\b(test|it|describe)\.(skip|only|fixme|todo)\b|\btest\.slow\s*\(|\b(setTimeout|timeout)\s*[:(]\s*\d{5,}|\.setTimeout\s*\(\s*\d+'   # 飛ばす・絞る・時間切れを延ばす（足したら赤）
+received: '^\s*Received(?: string| value| array| object| length)?:\s*(.+?)\s*$'   # 赤の回のログの本番が出した値
+loosen:                                                   # 期待を緩める書き換え（from が減り to が増えたら・理由の記録が無ければ赤）
+  - {from: '\.to(Equal|StrictEqual|Be)\s*\(', to: '\.to(BeTruthy|BeDefined|BeFalsy)\s*\(\s*\)'}
+  - {from: '\.toHaveText\s*\(', to: '\.toContainText\s*\('}
+  - {from: '\.to(HaveLength|HaveCount|Be)\s*\(\s*\d', to: '\.toBeGreaterThan(OrEqual)?\s*\('}
+widen: '\b(maxDiffPixels|maxDiffPixelRatio|threshold|tolerance|tol|delta)\s*:\s*([0-9.]+)'   # 許しの幅（数が増えたら・理由が無ければ赤）
+examples:                                                 # 試験が使う例（この表の形に当たる・当たらない 1 行ずつ）
+  test_def: "test('出る', async () => {\n"
+  assert: "  expect(a).toEqual(1)\n"
+  skip: "test.skip('出る', async () => {})\n"
+  loosen_from: "  expect(a).toEqual(1)\n"
+  loosen_to: "  expect(a).toBeTruthy()\n"
+  widen_from: "  expect(p).toHaveScreenshot({ maxDiffPixels: 10 })\n"
+  widen_to: "  expect(p).toHaveScreenshot({ maxDiffPixels: 500 })\n"
+  received_log: "    Expected: 3\n    Received: 7\n"
+  received_expect: "  expect(a).toEqual(7)\n"
