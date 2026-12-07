@@ -1,0 +1,135 @@
+{
+ "ops": {
+  "getTicketClaudeRun": {
+   "file": "apps/api/test/features/F5/claude-run.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_get_tickets_id_claude_run_ok": "K1532-API-001",
+    "test_get_tickets_id_claude_run_shape": "K1532-API-001",
+    "test_get_tickets_id_claude_run_rejected_401": "K1532-API-003",
+    "test_get_tickets_id_claude_run_not_found": "K1532-API-003",
+    "test_get_tickets_id_claude_run_rejected_422": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15321"
+    },
+    "test_get_tickets_id_claude_run_rate_limited": {
+     "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+     "mark": "K1532-API-047"
+    },
+    "test_get_tickets_id_claude_run_upstream_failed": "K1532-API-008",
+    "test_get_tickets_id_claude_run_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_tickets_id_claude_run_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "startTicketClaudeRun": {
+   "file": "apps/api/test/features/F5/claude-run.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_post_tickets_id_claude_run_ok": "K1532-API-010",
+    "test_post_tickets_id_claude_run_shape": "K1532-API-010",
+    "test_post_tickets_id_claude_run_rejected_401": "K1532-API-012",
+    "test_post_tickets_id_claude_run_rejected_403": "K1532-API-012",
+    "test_post_tickets_id_claude_run_not_found": "K1532-API-012",
+    "test_post_tickets_id_claude_run_conflict": "K1532-API-014",
+    "test_post_tickets_id_claude_run_conflict_2": "K1532-API-015",
+    "test_post_tickets_id_claude_run_conflict_3": "K1532-API-013",
+    "test_post_tickets_id_claude_run_rejected_422": "K1532-API-018",
+    "test_post_tickets_id_claude_run_rejected_422_2": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15322"
+    },
+    "test_post_tickets_id_claude_run_rate_limited": {
+     "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+     "mark": "K1532-API-047"
+    },
+    "test_post_tickets_id_claude_run_upstream_failed": "K1532-API-020",
+    "test_post_tickets_id_claude_run_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_tickets_id_claude_run_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_tickets_id_claude_run_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   }
+  },
+  "reportClaudeRunProgress": {
+   "file": "apps/api/test/features/F5/claude-run.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_post_action_runs_id_progress_ok": "K1532-API-021",
+    "test_post_action_runs_id_progress_shape": "K1532-API-021",
+    "test_post_action_runs_id_progress_rejected_401": "K1532-API-025",
+    "test_post_action_runs_id_progress_rejected_403": "K1532-API-025",
+    "test_post_action_runs_id_progress_not_found": "K1532-API-025",
+    "test_post_action_runs_id_progress_conflict": "K1532-API-025",
+    "test_post_action_runs_id_progress_conflict_2": "K1532-API-026",
+    "test_post_action_runs_id_progress_conflict_3": "K1532-API-028",
+    "test_post_action_runs_id_progress_rejected_422": "K1532-API-024",
+    "test_post_action_runs_id_progress_rejected_422_2": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15323"
+    },
+    "test_post_action_runs_id_progress_rate_limited": {
+     "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+     "mark": "K1532-API-047"
+    },
+    "test_post_action_runs_id_progress_upstream_failed": "K1532-API-030",
+    "test_post_action_runs_id_progress_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_action_runs_id_progress_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_action_runs_id_progress_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   }
+  },
+  "finishClaudeRun": {
+   "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_post_action_runs_id_result_ok": "K1532-API-032",
+    "test_post_action_runs_id_result_shape": "K1532-API-032",
+    "test_post_action_runs_id_result_rejected_401": "K1532-API-036",
+    "test_post_action_runs_id_result_rejected_403": "K1532-API-036",
+    "test_post_action_runs_id_result_not_found": "K1532-API-036",
+    "test_post_action_runs_id_result_conflict": "K1532-API-036",
+    "test_post_action_runs_id_result_conflict_2": "K1532-API-035",
+    "test_post_action_runs_id_result_rejected_422": "K1532-API-033",
+    "test_post_action_runs_id_result_rejected_422_2": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15324"
+    },
+    "test_post_action_runs_id_result_rate_limited": "K1532-API-047",
+    "test_post_action_runs_id_result_upstream_failed": "K1532-API-037",
+    "test_post_action_runs_id_result_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_action_runs_id_result_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_action_runs_id_result_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   }
+  }
+ }
+}
