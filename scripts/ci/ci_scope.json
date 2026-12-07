@@ -9022,7 +9022,8 @@
   "scripts/ci/k1506_stage_md_sync_test.py": "git で切る段の枝 c/v1.0.4 と md 32 枚の blob を比べ、G53（test_owner_gate.py）を子プロセスで流して TO2・TO3 を読む。使い捨ての git の木を作る。G65 が毎回流す・K-1506・段 v1.0.4 の締めのための物で次の版の段の初めに外す",
   "scripts/ci/k1507_split_spec_test.py": "apps/web/tests/k の k395-progress・k478-filter の 6 本を字で読み、行の数・試験の塊の指紋・押せない待ちの形を見る。apps/web/package.json・playwright.config.ts・ci_scope.json を読み、eslint・prettier を流す。使い捨ての置き場を作る。G65 が毎回流す・K-1507",
   "scripts/ci/k1508_stage_dynamic_route_test.py": "下絵の置き場 apps/web/app/(dev)/dev/mock の索引と行き先を読む。git で切る段の枝 c/v1.0.4 と 2 本の blob を比べる。使い捨ての置き場を作る。G65 が毎回流す・K-1508・段 v1.0.4 の締めのための物で次の版の段の初めに外す",
-  "scripts/ci/k1509_stage_spec_catchup_test.py": "git で切る段の枝 c/v1.0.4 と 11_tickets・決定ログ・API の本体の差を出し（生成物 3 つを除く）、API の本体の G74 の 5 行と spec-sync の直近の記録（.qa/spec-sync/*/result.json）の決定ログの印を読む。使い捨ての git の木を作る。G65 が毎回流す・K-1509・段 v1.0.4 の締めのための物で次の版の段の初めに外す"
+  "scripts/ci/k1509_stage_spec_catchup_test.py": "git で切る段の枝 c/v1.0.4 と 11_tickets・決定ログ・API の本体の差を出し（生成物 3 つを除く）、API の本体の G74 の 5 行と spec-sync の直近の記録（.qa/spec-sync/*/result.json）の決定ログの印を読む。使い捨ての git の木を作る。G65 が毎回流す・K-1509・段 v1.0.4 の締めのための物で次の版の段の初めに外す",
+  "apps/web/test/k1543-held-answer.test.ts": "字の検査（K1543-WT-001〜004）が apps/web/tests/k/k1341-shell-host.spec.ts と apps/web/tests/k/k1338-welcome.spec.ts を readFileSync で字として読み、放す約束（gate()）を口を止める前に作る形を見る。WT-003 は apps/web/test/_lib/wait-class.ts の walk で apps/web/tests の .ts の全部を字として読み、route( の手当ての中で外の let に放す関数を入れる所を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1543"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
