@@ -1,0 +1,122 @@
+{
+ "ops": {
+  "createTicketPriority": {
+   "file": "apps/api/test/features/F9/ticket-priorities-write.test.ts",
+   "reason": "優先度を書く口は権限（ticket_priorities の edit）・名前の一意・段の数・使っているチケットの数・既定の段で答えが変わる。生成の試験の偽のセッションでは作れない（K-1423）",
+   "covers": {
+    "test_post_ticket_priorities_ok": "K1423-API-001",
+    "test_post_ticket_priorities_shape": "K1423-API-001",
+    "test_post_ticket_priorities_rejected_401": "K1423-API-017",
+    "test_post_ticket_priorities_rejected_403": "K1423-API-017",
+    "test_post_ticket_priorities_rejected_422": "K1423-API-002",
+    "test_post_ticket_priorities_conflict": "K1423-API-004",
+    "test_post_ticket_priorities_conflict_2": "K1423-API-005",
+    "test_post_ticket_priorities_session_unresolved": "K1423-API-020",
+    "test_post_ticket_priorities_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_ticket_priorities_rate_limited": "K1423-API-018",
+    "test_post_ticket_priorities_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_ticket_priorities_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_post_ticket_priorities_mfa_pending": "止めは全部の口で同じ 1 か所の入口（op.ts）。apps/api/test/features/F1/mfa-gate.test.ts が見る"
+   }
+  },
+  "updateTicketPriority": {
+   "file": "apps/api/test/features/F9/ticket-priorities-write.test.ts",
+   "reason": "優先度を書く口は権限（ticket_priorities の edit）・名前の一意・段の数・使っているチケットの数・既定の段で答えが変わる。生成の試験の偽のセッションでは作れない（K-1423）",
+   "covers": {
+    "test_patch_ticket_priorities_id_ok": "K1423-API-006",
+    "test_patch_ticket_priorities_id_shape": "K1423-API-006",
+    "test_patch_ticket_priorities_id_rejected_401": "K1423-API-017",
+    "test_patch_ticket_priorities_id_rejected_403": "K1423-API-017",
+    "test_patch_ticket_priorities_id_not_found": "K1423-API-008",
+    "test_patch_ticket_priorities_id_rejected_422": "K1423-API-006",
+    "test_patch_ticket_priorities_id_conflict": "K1423-API-007",
+    "test_patch_ticket_priorities_id_conflict_2": "K1423-API-006",
+    "test_patch_ticket_priorities_id_session_unresolved": "K1423-API-022",
+    "test_patch_ticket_priorities_id_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_patch_ticket_priorities_id_rate_limited": "K1423-API-018",
+    "test_patch_ticket_priorities_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_patch_ticket_priorities_id_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_patch_ticket_priorities_id_mfa_pending": "止めは全部の口で同じ 1 か所の入口（op.ts）。apps/api/test/features/F1/mfa-gate.test.ts が見る"
+   }
+  },
+  "deleteTicketPriority": {
+   "file": "apps/api/test/features/F9/ticket-priorities-write.test.ts",
+   "reason": "優先度を書く口は権限（ticket_priorities の edit）・名前の一意・段の数・使っているチケットの数・既定の段で答えが変わる。生成の試験の偽のセッションでは作れない（K-1423）",
+   "covers": {
+    "test_delete_ticket_priorities_id_ok": "K1423-API-011",
+    "test_delete_ticket_priorities_id_shape": "K1423-API-011",
+    "test_delete_ticket_priorities_id_rejected_401": "K1423-API-017",
+    "test_delete_ticket_priorities_id_rejected_403": "K1423-API-017",
+    "test_delete_ticket_priorities_id_not_found": "K1423-API-008",
+    "test_delete_ticket_priorities_id_rejected_422": "K1423-API-016",
+    "test_delete_ticket_priorities_id_conflict": "K1423-API-011",
+    "test_delete_ticket_priorities_id_conflict_2": "K1423-API-012",
+    "test_delete_ticket_priorities_id_conflict_3": "K1423-API-016",
+    "test_delete_ticket_priorities_id_session_unresolved": "K1423-API-021",
+    "test_delete_ticket_priorities_id_rate_limited": "K1423-API-018",
+    "test_delete_ticket_priorities_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_delete_ticket_priorities_id_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_delete_ticket_priorities_id_mfa_pending": "止めは全部の口で同じ 1 か所の入口（op.ts）。apps/api/test/features/F1/mfa-gate.test.ts が見る"
+   }
+  },
+  "reorderTicketPriorities": {
+   "file": "apps/api/test/features/F9/ticket-priorities-write.test.ts",
+   "reason": "優先度を書く口は権限（ticket_priorities の edit）・名前の一意・段の数・使っているチケットの数・既定の段で答えが変わる。生成の試験の偽のセッションでは作れない（K-1423）",
+   "covers": {
+    "test_post_ticket_priorities_order_ok": "K1423-API-009",
+    "test_post_ticket_priorities_order_shape": "K1423-API-009",
+    "test_post_ticket_priorities_order_rejected_401": "K1423-API-017",
+    "test_post_ticket_priorities_order_rejected_403": "K1423-API-017",
+    "test_post_ticket_priorities_order_rejected_422": "K1423-API-010",
+    "test_post_ticket_priorities_order_conflict": "K1423-API-010",
+    "test_post_ticket_priorities_order_session_unresolved": "K1423-API-020",
+    "test_post_ticket_priorities_order_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_ticket_priorities_order_rate_limited": "K1423-API-018",
+    "test_post_ticket_priorities_order_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_ticket_priorities_order_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_post_ticket_priorities_order_mfa_pending": "止めは全部の口で同じ 1 か所の入口（op.ts）。apps/api/test/features/F1/mfa-gate.test.ts が見る"
+   }
+  }
+ }
+}
