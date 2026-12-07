@@ -5,7 +5,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { Badge, Button, Callout, ErrorState, Loading, PAGE_ERROR } from "@/components/k";
+import { Badge, Button, Callout, ErrorState, BrandLoading, PAGE_ERROR } from "@/components/k";
 import { SAMPLE_GROUP, usePortalCompany } from "./frame";
 import "./portal.css";
 
@@ -109,7 +109,7 @@ export function HomeBody({
         </Callout>
       ) : null}
       {phase === "loading" ? (
-        <Loading label="やり取りを読み込んでいます…" delayMs={0} />
+        <BrandLoading label="やり取りを読み込んでいます…" delayMs={0} />
       ) : phase === "failed" ? (
         <ErrorState code={PAGE_ERROR.loadFailed} acts={[onRetry]} />
       ) : (

@@ -89,8 +89,12 @@ const valuesOf = async (ticketId: unknown) =>
       )
     ).rows.map((r) => [r.field_id, r.value]),
   );
+// K-1465・K-1466：作成・リンク・ゲストへの共有の更新の行（引き金が作ったときに 1 つずつ足す）は数えない。ほかの更新の行は 0 のまま
 const changeLines = (ticketId: unknown) =>
-  count("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'change'", [ticketId]);
+  count(
+    "select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'change' and coalesce(changes->0->>'field', '') not in ('created', 'link', 'guest_share')",
+    [ticketId],
+  );
 /** 会社の項目を入れる（kinds＝出す種別。空なら全部の種別） */
 async function putField(
   tenant: string,
@@ -513,7 +517,7 @@ describe("K-437 確認項目 specs[]", () => {
     expect(await specsOf(many["id"])).toHaveLength(50);
   });
 
-  it("K437-API-014 作るときはやり取りに更新の行を足さない（本文・項目・確認項目を付けて作っても kind change の行は 0）・知らせは担当者への 1 通のまま", async () => {
+  it("K437-API-014 作るときはやり取りに作成の行（K-1465）のほかの更新の行を足さない（本文・項目・確認項目を付けて作っても、作成・リンクの行のほかの kind change の行は 0）・知らせは担当者への 1 通のまま", async () => {
     const fld = await putField(T.tenantId, { name: "K437 行の確かめ", type: "short_text" });
     const t = await createOk(
       writer,

@@ -44,8 +44,8 @@ import {
   versionsUrl,
   docOf,
   para,
-  itemsTab,
   type Node,
+  typeDue,
 } from "../_lib/f4-flow";
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp } from "../_lib/newcomer";
@@ -89,10 +89,9 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
   // 必須の項目が空だと作る口へ届かず、欄の下に赤い字（入れると通る）
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "期限", exact: true })
-    .fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  // v1.0.4 K-1442：本人の行は「自分」が付くので名前を含む行を押す。K-1443：期限は共通の日付の欄（f4-flow.ts の typeDue）
+  await page.getByRole("option").filter({ hasText: me.name }).click();
+  await typeDue(page, new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
   await makeBtn(page).click();
   await expect(pairOf(page, "先方の担当者名")).toContainText(MSG.needOwner);
   await expectArrived(page, /\/tickets\?new=1$/);
@@ -116,7 +115,10 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
     specs.every((s) => s.checked_at === null && s.source === "manual"),
     "チェック無し・人が足した行",
   ).toBe(true);
-  expect(await changeRowsOf(id), "作ったときは更新の行を足さない").toHaveLength(0);
+  expect(
+    await changeRowsOf(id),
+    "作ったときは作成の行（K-1465・changeRowsOf が数えない）のほかに更新の行を足さない",
+  ).toHaveLength(0);
   // 作った詳細：本文・項目・確認項目
   await expect(readBody(page)).toContainText(WRITTEN);
   await expect(editBtn(page, "先方の担当者名")).toHaveText("経理の山田さん");
@@ -216,7 +218,7 @@ test("K454-M1-05 本文を版 1 に戻す：戻す口が 2xx・新しい版 3（
   expect(rows[1]!.changes[0]).toMatchObject({ from: "版 2", to: "版 3", note: "版 1 に戻した" });
   const lines = await openTalk(page);
   await expect(lines).toHaveText([new RegExp(MSG.onlyBody), new RegExp(MSG.restored(1))]);
-  await itemsTab(page).click();
+  // 右のパネルのタブ「項目」は K-1454 で無くなった（属性は題名の下にいつも出る・K-1460 で押す行を消した）
 });
 
 test("K454-M1-06 別の人（別のタブ）が先に直した：タブ A（読み直さない）の「書き終える」は 409・帯「ほかの人が先に直しました」・書いた字は残り DB は先の版のまま → 帯の「比べる」で版と差分の頁が開く", async ({

@@ -5,7 +5,18 @@
 //   K-831：口につなぐための任意の props（誰ができるか・名前・ロゴ・決まっている物・消す手続き・読むだけ）を足した。渡さない呼び方（下絵）は前の見た目のまま
 //   K-832：消す手続き中の帯を口の値で描く任意の props（あと N 日・始めた人と日時・取り消す・押せない形・処理中・赤い箱）を足した。渡さない呼び方は s.deletingDaysLeft（下絵）のまま
 import { useRef, useState, type ReactNode } from "react";
-import { Band, BandLine, Button, Callout, Menu, MenuItem, MenuPopup, MenuTrigger, TextField } from "@/components/k";
+import {
+  Band,
+  BandLine,
+  Button,
+  Callout,
+  LoadingBody,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+  TextField,
+} from "@/components/k";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import {
   LOGO_ACCEPT,
@@ -235,6 +246,26 @@ export interface SettingsPageProps {
   cancelNotice?: ReactNode;
 }
 
+/** 設定の頭（見出しと補足。読み込み中も読み終わった後も同じ・K-1405） */
+export function SettingsHead() {
+  return (
+    <header className="k-page-head">
+      <h1 id="wset-title">設定</h1>
+      <p className="k-page-sub">変えることがあるものだけ</p>
+    </header>
+  );
+}
+
+/** 設定の読み込み中（頭は出したまま、区画の所だけ棒・K-1405） */
+export function SettingsLoading() {
+  return (
+    <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="wset-title">
+      <SettingsHead />
+      <LoadingBody shape="list" />
+    </section>
+  );
+}
+
 /** 設定の本文（ワークスペースの管理の外枠の中） */
 export function SettingsPage({
   s,
@@ -268,10 +299,7 @@ export function SettingsPage({
   const deleteOff = deleteDisabled ? { ...locked, title: deleteHint ?? inert.title } : {};
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="wset-title">
-      <header className="k-page-head">
-        <h1 id="wset-title">設定</h1>
-        <p className="k-page-sub">変えることがあるものだけ</p>
-      </header>
+      <SettingsHead />
       {band ? (
         <Band
           tone="danger"

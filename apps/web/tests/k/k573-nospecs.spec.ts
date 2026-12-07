@@ -425,14 +425,13 @@ test("K573-UI-018 入口の確かめ（ブラウザを使わない）：「確�
 });
 
 // X8：「AI に任せる」は下絵 v2 のとおり題の行に出る（F5 の帯は状態の知らせだけ）
-test("K573-UI-019 入口の置き場：「AI に任せる」は題の行（header.k-page-head の中）に 1 つだけ出て、帯（region「AI に任せる」）の中には無い。押すと同じ小窓が開き、止まった帯の中にも無い", async ({
+test("K573-UI-019 入口の置き場：「AI に任せる」は題名の上の行の操作（.k-ntop-acts の中・K-1454）に 1 つだけ出て、帯（region「AI に任せる」）の中には無い。押すと同じ小窓が開き、止まった帯の中にも無い", async ({
   page,
 }) => {
   await mockNoSpecs(page);
   await openDetail(page);
-  await expect(
-    page.locator("header.k-page-head").getByRole("button", { name: "AI に任せる", exact: true }),
-  ).toHaveCount(1);
+  // K-1454（v1.0.4）：題の行（header.k-page-head）の操作は題名の上の行の右 .k-ntop-acts に移った（K-1454.md 置き場所を移す表）
+  await expect(page.locator(".k-ntop-acts").getByRole("button", { name: "AI に任せる", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveCount(1);
   await expect(page.getByRole("region", { name: "AI に任せる" }).getByRole("button")).toHaveCount(0);
   await delegateBtn(page).click();

@@ -33,6 +33,9 @@
     },
     "popup-layer": ".k-popup-layer",
     "popup-layer-field": ".k-popup-layer:has(> .k-select-field)",
+    "popup-layer-peek": "body:has(.k-peek) .k-popup-layer",
+    "peek-side": ".k-peek[data-place=\"side\"]",
+    "peek-center": ".k-peek[data-place=\"center\"]",
     "dialog": ".k-dialog",
     "dialog-title": ".k-dialog-title",
     "state-empty": ".k-state[data-state=\"empty\"]",
@@ -55,6 +58,8 @@
     "auth-spin": ".k-auth-card > .k-state[data-state=\"loading\"] .k-brand-loading",
     "brand-logo": ".k-brand-logo",
     "brand-loading": ".k-brand-loading",
+    "skel-bar-wide": ".k-skel-bar[data-w=\"wide\"]",
+    "skel-bar-half": ".k-skel-bar[data-w=\"half\"]",
     "brand-welcome": {
       "selector": ".k-brand-welcome",
       "shape": ".k-brand-welcome-art"
@@ -70,6 +75,7 @@
     "button-disabled": ".k-btn:disabled",
     "input-disabled": ".k-input:disabled",
     "tab-disabled": ".k-tab[data-disabled]",
+    "live-stale": "[data-stale]",
     "field": ".k-field",
     "field-lg": {
       "selector": ".k-field[data-size=\"lg\"]",
@@ -90,6 +96,11 @@
     "dialog-check": ".k-choice[data-size=\"sm\"]",
     "dialog-stack": ".k-dialog-stack",
     "dialog-select": ".k-dialog-stack select.k-input",
+    "kselect": ".k-kselect-trigger",
+    "kselect-bar": ".k-kselect-trigger[data-size=\"bar\"]",
+    "kselect-popup": ".k-kselect-popup",
+    "kselect-item": ".k-kselect-item",
+    "kselect-foot": ".k-kselect-foot",
     "dialog-textarea": ".k-dialog-stack textarea.k-input",
     "field-required": ".k-field-required",
     "page-head-button": ".k-page-head .k-btn:not([data-size=\"sm\"])",
@@ -215,11 +226,9 @@
     "list-search-chip": ".k-list-search-chip",
     "list-search-seg": ".k-list-search-seg",
     "list-search-seg-item": ".k-list-search-seg-item",
-    "list-search-fields": ".k-list-search-fields",
-    "list-search-field": ".k-list-search-field",
-    "list-search-input": ".k-list-search-input",
+    "filter-fields": ".k-filter-fields",
+    "filter-mine": ".k-filter-mine",
     "list-pick": ".k-list-table .k-list-pick",
-    "list-detail-side": ".k-list-detail",
     "list-detail-side-title": ".k-list-detail-title",
     "shell-bar": ".k-bar",
     "detail-body": ".k-detail > .k-page",
@@ -326,9 +335,50 @@
     "backup-codes": ".k-backup-codes",
     "backup-code": ".k-backup-code",
     "sec-summary": ".k-sec-summary",
-    "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]"
+    "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]",
+    "chip": ".k-chip",
+    "chip-dot": ".k-chip-dot",
+    "avatar": ".k-person-avatar",
+    "avatar-sm": { "selector": ".k-person-avatar[data-size=\"sm\"]", "shape": ".k-person-avatar" },
+    "person-tag": ".k-person-tag",
+    "person-tag-x": ".k-person-tag-x",
+    "datefield-dot": ".k-datefield-dot",
+    "datefield-nav": ".k-datefield-nav",
+    "datefield-pop": ".k-datefield-pop"
   },
   "component_exempt": [
+    {
+      "part": "hover-face",
+      "reason": "値だけの部品（K-1413・R10）。表の行（.k-table・一覧の表の行と開いている行）の td と容器の端まで届く 1 行（つなぐ候補・お知らせ・探す結果・渡す相手・設定の項目）のホバーの規則が、内側の影（box-shadow）で面を離す間 var(--k-c-hover-face-gap) と 1 行の角丸 var(--k-c-hover-face-radius) を読む。D5 が比べる素の性質を持つ 1 つの規則が無いので比べる規則を持たない"
+    },
+    {
+      "part": "peek-head",
+      "reason": "チケットの窓の頭の下の線の値だけの部品（K-1410・features/F4/ticket-peek の ticket-peek.css）。.k-peek-head の border-bottom が var(--k-c-peek-head-border) で読む。D5 が比べる性質 border を持つ規則は無く（線は下だけ）、比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-caret",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-sel",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-bubble-sep",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-ink",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "notion-float",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "f4d-mark-band",
+      "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
     {
       "part": "f9s-swatch-ring",
       "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。選んだ色の見本の輪郭とその離しを、.k-f9s-swatch:has(input:checked) の outline・outline-offset が var(--k-c-f9s-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"
@@ -514,6 +564,14 @@
       "reason": "PC と使った量の部品（K-230・features/F3/connect-pc/connect-pc.css）。値は grid の列の最小の幅（grid-template-columns の minmax） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
     },
     {
+      "part": "filter-fields-column",
+      "reason": "一覧の検索条件の帯（K-1446・features/F4/ticket-list/filter-bar.css の .k-filter-fields）。値は grid の列の最小の幅（grid-template-columns の minmax） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "filter-label-narrow",
+      "reason": "一覧の検索条件の帯（K-1446・features/F4/ticket-list/filter-bar.css の .k-filter-fields .k-kselect[data-size=\"bar\"]）。値は幅 767 以下の @media の中の規則の grid の列の幅（grid-template-columns） で使い、素の規則に無い（D5 は @media の中と grid の列を比べない）。CSS はこのトークンだけを読む"
+    },
+    {
       "part": "pc-set-label",
       "reason": "PC と使った量の部品（K-230・features/F3/connect-pc/connect-pc.css）。値は flex の基準の幅（flex-basis） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
     },
@@ -672,6 +730,46 @@
     {
       "part": "f9s-pill",
       "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。札の行の高さ 1.8 を .k-f9s-pill が var(--k-c-f9s-pill-lh) で読む。値は行の高さ（line-height）だけで、D5 が比べる性質に無い（比べた値 0 個のまま緑にしない・K218-DS-025）"
+    },
+    {
+      "part": "kselect-popup-size",
+      "reason": "共通の選ぶ欄 KSelect の一覧の箱（K-1435・components/k/kselect.css の .k-kselect-popup）。幅の下限と高さの上限だけ・min-width と max-height で当てる（D5 は width・height を比べるので外す）"
+    },
+    {
+      "part": "person-tag-x-hover",
+      "reason": "濃さの値だけ・.k-person-tag-x:hover::before の opacity で当てる（v1.0.4・K-1434・components/k/chip.css が var(--k-c-person-tag-x-hover-opacity) で読む）。値は不透明度だけで、D5 が比べる面・角丸・余白の規則を持たない"
+    },
+    {
+      "part": "datefield-day",
+      "reason": "日付の欄（K-1436）：升の 44 角は .k-datefield-grid の grid-template-columns・grid-auto-rows の値で当てる（767 以下は 1fr に替わるので升の規則に幅を書かない）"
+    },
+    {
+      "part": "datefield-quick",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。格子の列（早見の列の幅 .k-datefield-quick）の規則の値で当てる（var(--k-c-datefield-quick-*) で読む）"
+    },
+    {
+      "part": "datefield-q",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。767 以下の早見のボタンの flex-basis の規則の値で当てる（var(--k-c-datefield-q-*) で読む）"
+    },
+    {
+      "part": "datefield-rule",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。早見と格子の区切り・足の上の線（border-right・border-top）の規則の値で当てる（var(--k-c-datefield-rule-*) で読む）"
+    },
+    {
+      "part": "datefield-other",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。範囲のもう片方の丸（[data-other] の box-shadow）の規則の値で当てる（var(--k-c-datefield-other-*) で読む）"
+    },
+    {
+      "part": "datefield-today",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。今日の点（::after）の規則の値で当てる（var(--k-c-datefield-today-*) で読む）"
+    },
+    {
+      "part": "datefield-focus",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。引き金の :focus-visible の box-shadow の規則の値で当てる（var(--k-c-datefield-focus-*) で読む）"
+    },
+    {
+      "part": "datefield-ring",
+      "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。日の丸の :focus-visible の outline・outline-offset の規則の値で当てる（var(--k-c-datefield-ring-*) で読む）"
     }
   ],
   "max_type_sizes": 10,
