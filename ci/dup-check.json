@@ -1,0 +1,26 @@
+{
+  "min_lines": 6,
+  "include": [
+    "apps/web/features/**/*.ts",
+    "apps/web/features/**/*.tsx",
+    "apps/web/app/**/*.tsx",
+    "apps/web/app/**/*.ts",
+    "apps/web/components/**/*.tsx",
+    "apps/web/components/**/*.ts",
+    "apps/web/lib/**/*.ts",
+    "apps/web/lib/**/*.tsx",
+    "apps/api/src/**/*.ts",
+    "apps/bridge/src/**/*.ts",
+    "packages/*/src/**/*.ts"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/*.generated.ts",
+    "apps/api/src/routes/**",
+    "apps/web/app/(dev)/**",
+    "packages/contracts/src/**",
+    "packages/errors/src/catalog.ts"
+  ],
+  "ledger": "ci/dup-ledger.md"
+}
