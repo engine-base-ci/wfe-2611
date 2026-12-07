@@ -1,0 +1,36 @@
+{
+ "ops": {
+  "createTicket": {
+   "covers": {
+    "test_post_tickets_not_found_3": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-002"
+    },
+    "test_post_tickets_conflict_9": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-003"
+    },
+    "test_post_tickets_conflict_10": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-003"
+    }
+   }
+  },
+  "updateTicket": {
+   "covers": {
+    "test_patch_tickets_id_not_found_2": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-008"
+    },
+    "test_patch_tickets_id_conflict_21": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-006"
+    },
+    "test_patch_tickets_id_conflict_22": {
+     "file": "apps/api/test/features/F4/ticket-priority-master.test.ts",
+     "mark": "K1424-API-007"
+    }
+   }
+  }
+ }
+}
