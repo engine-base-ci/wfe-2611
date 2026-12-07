@@ -1,0 +1,33 @@
+/* 下書きの一覧の小窓の下絵（v1.0.4・answer=f0f11d744245・K-1434 が運ぶ・本番の部品は K-1472 の drafts-button.tsx）。
+   値は正本のトークンだけ：行の余白と下の線は作る面の行 create-assign-row と同じ段 */
+.k-v104-drafts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-v104-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--k-s-sm) var(--k-s-md);
+  padding: var(--k-c-create-assign-row-pad);
+  border-bottom: var(--k-c-create-assign-row-border-bottom);
+  font-size: var(--k-text-body);
+}
+.k-v104-draft-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-v104-draft-at {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+}
+.k-v104-draft-acts {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+}
