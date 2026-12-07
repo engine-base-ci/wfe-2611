@@ -25,16 +25,21 @@ mac:
   category: public.app-category.productivity
   # zip は自分で入れ替える中身（D-109）。dmg は人が受け取るもの。名前に空白を入れない（URL にそのまま載せる）
   artifactName: "Kaname-Bridge-${version}-${arch}.${ext}"
+  # Universal 1 本（中に Apple シリコンと Intel の両方・D-191.4）。名前は Kaname-Bridge-<版>-universal.<拡張子>
   target:
     - target: dmg
-      arch: [arm64, x64]
+      arch: [universal]
     - target: zip
-      arch: [arm64, x64]
-  # 公証（Apple Developer の証明書）が用意できたら true にする。無い間も .dmg は作れる（OS の警告は出る）
-  hardenedRuntime: true
-  gatekeeperAssess: false
+      arch: [universal]
+  icon: build/icon.icns
+  # 署名と公証はしない（D-191.22）。開くときの警告の越え方は画面の OsWarning が案内する。
+  # Apple の口座の要らないその場の署名だけを付ける（署名の全く無い .app は Apple シリコンで「壊れている」で止まるため）。
+  # その場の署名と hardened runtime を合わせると Electron の部品の読み込みで落ちるので hardened runtime は使わない
+  identity: "-"
+  hardenedRuntime: false
   notarize: false
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]
@@ -44,5 +49,5 @@ nsis:
   perMachine: false # 管理者権限を要求しない
   allowToChangeInstallationDirectory: false
 # 自動更新は Bridge が Kaname に聞いて自分で入れ替える（src/update.ts・D-109）。
-# 配るときは pnpm --filter @kaname/bridge release（版の番号を付け、置き場に目録 kaname-bridge.json を書く）
+# 配るときは pnpm --filter @kaname/bridge release --api-base <URL> --web-base <URL>（版の番号を付け、置き場に目録 kaname-bridge.json を書く）
 publish: null
