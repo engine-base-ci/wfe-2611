@@ -1,0 +1,210 @@
+/* 選ぶ欄（kselect.tsx・v1.0.4・K-1435）。値は正本のトークンだけ（部品 kselect・kselect-bar・kselect-popup・kselect-popup-size・kselect-item・kselect-foot）。
+   焦点（R2）：欄の縁の色は変えない。キーボードで来たときだけ、欄の地を淡い灰（--k-select）にし、下に紺の 2px の線（縁ではなく内側の下線） */
+.k-kselect {
+  min-width: 0;
+}
+.k-kselect-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  width: 100%;
+  min-height: var(--k-c-kselect-height);
+  padding: var(--k-s-xs) var(--k-s-sm);
+  background: var(--k-c-input-bg);
+  color: var(--k-c-input-fg);
+  border: var(--k-c-input-border);
+  border-radius: var(--k-c-input-radius);
+  font: inherit;
+  font-size: var(--k-c-input-text);
+  text-align: left;
+  cursor: pointer;
+}
+.k-kselect-trigger[data-size="bar"] {
+  min-height: var(--k-c-kselect-bar-height);
+  border-color: var(--k-line);
+}
+.k-kselect-trigger:hover {
+  background: var(--k-select);
+}
+.k-kselect-trigger[data-popup-open] {
+  background: var(--k-select);
+}
+.k-root .k-kselect-trigger:focus-visible {
+  outline: 0;
+  /* 焦点が入った時点で地を --k-select にする（globals.css の地の移りを焦点では掛けない） */
+  transition-property: box-shadow;
+  background: var(--k-select);
+  box-shadow: inset 0 calc(var(--k-s-xs) / -2) 0 var(--k-primary);
+}
+.k-kselect-trigger[disabled],
+.k-kselect-trigger[data-disabled] {
+  opacity: var(--k-c-input-disabled-opacity);
+  cursor: not-allowed;
+}
+.k-field[data-invalid] .k-kselect-trigger {
+  border-color: var(--k-error);
+}
+.k-kselect-placeholder {
+  color: var(--k-on-surface-variant);
+}
+.k-kselect-faces {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  overflow: hidden;
+}
+.k-kselect-stack {
+  display: inline-flex;
+}
+.k-kselect-stack > .k-person-avatar + .k-person-avatar {
+  margin-left: calc(var(--k-s-xs) * -1.5);
+  box-shadow: 0 0 0 calc(var(--k-s-xs) / 2) var(--k-c-input-bg);
+}
+.k-kselect-more {
+  flex: none;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-kselect-caret {
+  flex: none;
+  color: var(--k-on-surface-variant);
+}
+
+/* 開いた一覧 */
+.k-kselect-popup {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: max(var(--anchor-width), var(--k-c-kselect-popup-size-width));
+  max-width: var(--k-c-popup-layer-max-width);
+  max-height: min(var(--available-height), var(--k-c-kselect-popup-size-height));
+  padding: var(--k-c-kselect-popup-pad);
+  background: var(--k-card);
+  color: var(--k-on-surface);
+  border: var(--k-c-kselect-popup-border);
+  border-radius: var(--k-c-kselect-popup-radius);
+  box-shadow: var(--k-c-dialog-shadow);
+  outline: 0;
+}
+.k-kselect-search {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  margin: 0 0 var(--k-s-xs);
+  padding: 0 var(--k-s-sm);
+  min-height: var(--k-c-dialog-select-height);
+  border-radius: var(--k-r-field);
+  background: var(--k-select);
+  color: var(--k-on-surface-variant);
+}
+.k-kselect-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--k-on-surface);
+  font: inherit;
+  font-size: var(--k-text-body);
+}
+.k-root .k-kselect-search-input:focus-visible,
+.k-kselect-search-input:focus {
+  outline: 0;
+}
+.k-kselect-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: 0;
+}
+.k-kselect-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  /* 札（26）の上下に 8 を空ける：一覧の行どうしで札がくっつかない（42） */
+  min-height: var(--k-c-kselect-item-height);
+  padding: var(--k-c-kselect-item-pad);
+  border-radius: var(--k-c-kselect-item-radius);
+  font-size: var(--k-text-body);
+  cursor: pointer;
+  outline: 0;
+}
+.k-kselect-face {
+  display: inline-flex;
+  min-width: 0;
+}
+/* ホバーとキーボードで選んでいる行：面は行の中だけ（一覧の縁から 4px 離す・R10） */
+.k-kselect-item[data-highlighted] {
+  background: var(--k-select);
+}
+/* 探す欄つきの一覧が開いた瞬間の自動の焦点（選んだ行）は地を塗らない（kselect.tsx の data-quiet・下絵は ✓ だけ・K-1442） */
+.k-kselect-popup[data-quiet] .k-kselect-item[data-highlighted] {
+  background: none;
+}
+.k-kselect-check {
+  flex: none;
+  color: var(--k-primary);
+  visibility: hidden;
+}
+.k-kselect-item[data-selected] .k-kselect-check {
+  visibility: visible;
+}
+.k-kselect-item[data-disabled] {
+  opacity: var(--k-c-input-disabled-opacity);
+  cursor: not-allowed;
+}
+.k-kselect-empty:not(:empty) {
+  padding: var(--k-s-sm);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body);
+}
+.k-kselect-foot {
+  display: flex;
+  gap: var(--k-s-xs);
+  margin-top: var(--k-s-xs);
+  padding-top: var(--k-s-xs);
+  border-top: var(--k-c-kselect-foot-border-top);
+}
+
+/* 作る面の「担当者 ＋ 私が担当」の並びでは欄を伸ばす */
+.k-f4d-inline > .k-kselect {
+  flex: 0 1 var(--k-c-create-aside-width);
+  min-width: 0;
+}
+
+/* 検索条件の帯：項目名を左に並べる */
+.k-kselect[data-size="bar"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--k-s-sm);
+}
+.k-kselect[data-size="bar"] .k-label {
+  white-space: nowrap;
+}
+
+/* 項目名を読み上げだけに残す（表の行の中の選ぶ欄） */
+.k-kselect-sr {
+  position: absolute;
+  width: calc(var(--k-s-xs) / 4);
+  height: calc(var(--k-s-xs) / 4);
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* 表の行の中：欄の幅は中身の幅 */
+.k-kselect[data-size="row"] .k-kselect-trigger {
+  width: auto;
+  min-height: var(--k-c-kselect-bar-height);
+  border-color: transparent;
+  background: transparent;
+}
+.k-kselect[data-size="row"] .k-kselect-trigger:hover,
+.k-kselect[data-size="row"] .k-kselect-trigger[data-popup-open] {
+  border-color: var(--k-line);
+  background: var(--k-select);
+}
