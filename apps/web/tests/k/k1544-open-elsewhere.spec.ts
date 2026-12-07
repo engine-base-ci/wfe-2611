@@ -46,7 +46,7 @@ test("K1544-UI-002 製品が押しを止める a（preventDefault）：記録は
   const press = await holdOpenElsewhere(page);
   await link(page, "stop").click({ modifiers: ["ControlOrMeta"] });
   await expect.poll(async () => (await press.read()).presses.length).toBe(1);
-  expect((await press.read()).presses[0].defaultPrevented).toBe(true);
+  expect((await press.read()).presses[0]?.defaultPrevented).toBe(true);
   await expect(press.expectLeftToBrowser("/tickets/t-2")).rejects.toThrow(/既定の動き/);
 });
 
