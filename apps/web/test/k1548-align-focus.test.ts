@@ -9,10 +9,12 @@
 //   その間に押した Home は帯の道具の間を動くだけ（moveInBubble）で本文の選び（行の全部）が残り、焦点が本文に戻った後の「/」が「支払期日」を置き換えた。
 //   見出しは空になり、次の selectLine で浮く帯が出ず 15 秒で切れた（error-context の部品の出す文書：heading level 3・中身なし）
 // 止める決まり:
-//   WT-001 K587-UI-004：pickAlign をじかに呼ばず alignByMouse（選ぶ → メニューが消える → 2 つ描画を送る → 焦点が本文）で選ぶ。
-//          selectLine は焦点が本文に在るのを待ってから Home。Esc で閉じた後は closeAlignMenu（消える → 段落を押す → 焦点が本文）。
+//   WT-001 K587-UI-004：pickAlign をじかに呼ばず alignByMouse で選び、Esc は closeAlignMenu で閉じる。
 //          「/」で見出しにした後に字が残るのを poll で見る。行の期待（textAlign・text-align・aria-checked・字・doc-verdict）は前のまま
-//   WT-002 apps/web/tests の .ts の全部：pickAlign( の呼びの後、同じ塊の中でキーを押す前（keyboard. か、キーを押す手伝いの関数の呼びの前）に
+//   WT-002 alignByMouse：選ぶ・メニューが消える・2 つ描画を送る・焦点が本文 の順
+//   WT-003 closeAlignMenu：Esc・メニューが消える・段落を押す・焦点が本文 の順
+//   WT-004 selectLine：焦点が本文に在るのを待ってから Home・Shift+End
+//   WT-005 apps/web/tests の .ts の全部：pickAlign( の呼びの後、同じ塊の中でキーを押す前（keyboard. か、キーを押す手伝いの関数の呼びの前）に
 //          焦点が本文に戻ったのを確かめる toBeFocused( が在る
 // 限り：キーを押す手伝いの関数は、同じファイルと doc-tools-kit.ts の中で本体に keyboard. を持つ関数だけを数える（別のファイルの手伝いは見ない）。
 //   塊の終わりは行の頭の「}」（test( と関数の終わり）
@@ -115,7 +117,7 @@ export function checkAlign(spec: string): string[] {
       /requestAnimationFrame\(\(\) => requestAnimationFrame\(/,
       /await expect\(body\(page\)[^;]*\)\.toBeFocused\(\);/,
     ],
-    "alignByMouse が 選ぶ → メニューが消える → 2 つ描画を送る → 焦点が本文 の順でない",
+    "alignByMouse が 選ぶ・メニューが消える・2 つ描画を送る・焦点が本文 の順でない",
   );
   order(
     close,
@@ -125,7 +127,7 @@ export function checkAlign(spec: string): string[] {
       /await body\(page\)\.locator\("p"\)\.first\(\)\.click\(\);/,
       /await expect\(body\(page\)[^;]*\)\.toBeFocused\(\);/,
     ],
-    "closeAlignMenu が Esc → メニューが消える → 段落を押す → 焦点が本文 の順でない",
+    "closeAlignMenu が Esc・メニューが消える・段落を押す・焦点が本文 の順でない",
   );
   order(
     select,
@@ -134,7 +136,7 @@ export function checkAlign(spec: string): string[] {
       /keyboard\.press\("Home"\)/,
       /keyboard\.press\("Shift\+End"\)/,
     ],
-    "selectLine が 焦点が本文 → Home → Shift+End の順でない",
+    "selectLine が 焦点が本文・Home・Shift+End の順でない",
   );
   return bad;
 }
@@ -166,9 +168,10 @@ test("K587-UI-004 寄せ", async ({ page }) => {
 `;
 
 describe("K-1548 『寄せ』をマウスで選んだ後は焦点が本文に戻ってからキーを押す（字を読む）", () => {
-  it("K1548-WT-001 本物の木の K587-UI-004：pickAlign をじかに呼ばず alignByMouse（選ぶ → メニューが消える → 2 つ描画を送る → 焦点が本文）で 3 か所選び、Esc は closeAlignMenu（消える → 段落を押す → 焦点が本文）で閉じ、selectLine は焦点が本文に在るのを待ってから Home。「/」で見出しにした後に字「支払期日」が残るのを poll で見る。行の期待（textAlign・text-align・aria-checked・字・doc-verdict）は前のまま", () => {
+  it("K1548-WT-001 本物の木の K587-UI-004：pickAlign をじかに呼ばず alignByMouse で 3 か所選び、Esc は closeAlignMenu で閉じる。「/」で見出しにした後に字「支払期日」が残るのを poll で見る。行の期待（textAlign・text-align・aria-checked・字・doc-verdict）は前のまま", () => {
     const spec = read(SPEC);
-    expect(checkAlign(spec)).toEqual([]);
+    const bad = checkAlign(spec);
+    expect(bad.filter((m) => !/^(?:alignByMouse|closeAlignMenu|selectLine) が /.test(m))).toEqual([]);
     const body = bodyOf(stripComments(spec), "K587-UI-004");
     for (const v of ["center", "right", "justify"]) expect(body).toContain(`"${v}"`);
     expect(body).toContain('.toHaveAttribute("aria-checked", "true")');
@@ -179,7 +182,25 @@ describe("K-1548 『寄せ』をマウスで選んだ後は焦点が本文に戻
     expect(body).toContain('await expect(page.getByTestId("doc-verdict")).toHaveText("ok");');
   });
 
-  it("K1548-WT-002 本物の木：apps/web/tests の .ts の全部（300 本以上）で、pickAlign( の呼びの後に、同じ塊の中でキーを押す前に toBeFocused( が無い所が 0", () => {
+  it("K1548-WT-002 本物の木の手伝い alignByMouse：pickAlign で選ぶ・メニューが消える（toHaveCount(0)）・requestAnimationFrame を 2 つ送る・焦点が本文（toBeFocused）の順", () => {
+    expect(
+      checkAlign(read(SPEC)).filter((m) => m.startsWith("alignByMouse") || m.includes("alignByMouse が無い")),
+    ).toEqual([]);
+  });
+
+  it("K1548-WT-003 本物の木の手伝い closeAlignMenu：Esc・メニューが消える（toHaveCount(0)）・本文の段落を押す・焦点が本文（toBeFocused）の順", () => {
+    expect(
+      checkAlign(read(SPEC)).filter((m) => m.startsWith("closeAlignMenu") || m.includes("closeAlignMenu が無い")),
+    ).toEqual([]);
+  });
+
+  it("K1548-WT-004 本物の木の手伝い selectLine：焦点が本文（toBeFocused）を待ってから Home・Shift+End", () => {
+    expect(checkAlign(read(SPEC)).filter((m) => m.startsWith("selectLine") || m.includes("selectLine が無い"))).toEqual(
+      [],
+    );
+  });
+
+  it("K1548-WT-005 本物の木：apps/web/tests の .ts の全部（300 本以上）で、pickAlign( の呼びの後に、同じ塊の中でキーを押す前に toBeFocused( が無い所が 0", () => {
     const files = walk(TESTS, /\.ts$/);
     expect(files.length, "読んだ .ts の数").toBeGreaterThanOrEqual(300);
     const kit = read(KIT);
@@ -194,7 +215,7 @@ describe("K-1548 『寄せ』をマウスで選んだ後は焦点が本文に戻
     expect(bad).toEqual([]);
   });
 
-  it("K1548-WT-003 作りもの：前の K587-UI-004 の形は pickAlign の 3 か所（行 10・17・21）を数え、checkAlign は「pickAlign をじかに呼ぶ」ほかを出す。緑の形（選んだ後に toBeFocused・キーを押さずに toBeFocused で終わる・宣言・注釈の中）は数えない。手伝いの keyboard. は keyHelpers が拾う", () => {
+  it("K1548-WT-006 作りもの：前の K587-UI-004 の形は pickAlign の 3 か所（行 10・17・21）を数え、checkAlign は「pickAlign をじかに呼ぶ」ほかを出す。緑の形（選んだ後に toBeFocused・キーを押さずに toBeFocused で終わる・宣言・注釈の中）は数えない。手伝いの keyboard. は keyHelpers が拾う", () => {
     const helpers = keyHelpers(
       BEFORE,
       'export async function pickBlock(page: Page) {\n  await page.keyboard.type("/");\n}\n',
