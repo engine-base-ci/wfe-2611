@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1383-count-poll.test.ts": "受け持ちの検査（K1383-CP-001・K1383-AR-001）が apps/web/tests/k の受け持ちの spec 5 本（k825・k831・k832・k839・k840）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts と K-1385 の字の道具で readFileSync して字として読み、poll せずに口を数える文と押した直後の生の toHaveURL を数える（決まり (b) で、spec が import をたどる apps/web の中の *-mock.ts なども readNow が読む）。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1383"
+ }
+}
