@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。529 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。533 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9443,6 +9443,79 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "tickets",
       "state": "detail"
+    }
+  },
+  "E-CONN-019": {
+    "id": "E-CONN-019",
+    "cls": "conflict",
+    "message": "この PC の Bridge が古いので確かめられません。最新に置き換えてからつないでください",
+    "action": "最新に置き換える",
+    "undo": false,
+    "severity": "medium",
+    "support_code": "E-CONN-019",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API"
+    ],
+    "where": {
+      "screen": "bridge-setup",
+      "state": "probe_old"
+    }
+  },
+  "E-CONN-020": {
+    "id": "E-CONN-020",
+    "cls": "not_found",
+    "message": "この確かめはもう終わっているか、見つかりません",
+    "action": "何もしない（PC は次の知らせで新しい確かめを受け取る）",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-CONN-020",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "bridge-setup",
+      "state": "probe_stale"
+    }
+  },
+  "E-CONN-021": {
+    "id": "E-CONN-021",
+    "cls": "dependency",
+    "message": "この PC で自分の AI が動きませんでした。Bridge の画面で自分の AI の様子を見てから、もう一度確かめてください",
+    "action": "もう一度確かめる",
+    "undo": false,
+    "severity": "medium",
+    "support_code": "E-CONN-021",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "Bridge"
+    ],
+    "where": {
+      "screen": "bridge-setup",
+      "state": "probe_failed"
+    }
+  },
+  "E-CONN-022": {
+    "id": "E-CONN-022",
+    "cls": "connectivity",
+    "message": "この PC から時間の内に返事がありませんでした。PC と Bridge が開いているかを見てから、もう一度確かめてください",
+    "action": "もう一度確かめる",
+    "undo": false,
+    "severity": "medium",
+    "support_code": "E-CONN-022",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API"
+    ],
+    "where": {
+      "screen": "bridge-setup",
+      "state": "probe_timeout"
     }
   }
 };
