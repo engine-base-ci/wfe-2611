@@ -1,0 +1,6 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/app/(dev)/dev/mock/v104-notion-bands/mocks.tsx", "apps/web/app/(dev)/dev/mock/v104-notion-bands/band-data.ts", "apps/web/app/(dev)/dev/mock/v104-notion-bands/band-stub.tsx", "apps/web/features/F5/approve-complete/band.tsx", "apps/web/features/F5/delegate/delegate-band.tsx", "apps/web/features/F4/doc/notion/notion-parts.tsx"], "tests": ["apps/web/tests/k/k1485-band-place.spec.ts"]},
+  {"paths": ["04_design/fidelity.json"], "tests": ["apps/web/tests/k/k219-canvas-boards.spec.ts", "apps/web/tests/k/k227-band-approval.spec.ts", "apps/web/tests/k/k228-bands.spec.ts", "apps/web/tests/k/k1377-finished-unseen.spec.ts"]}
+ ]
+}
