@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/lib/api/fetch-latest.ts",
+    "apps/web/features/F4/create-ticket/ticket-detail.tsx",
+    "apps/web/features/F4/versions/use-versions.ts",
+    "apps/web/features/F5/delegate/use-run.ts",
+    "apps/web/features/F5/dry-run/dry-run.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1542-fetch-latest.test.ts",
+    "apps/web/tests/skeleton/k591-approval-bell-detail-read.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/test/k1542-fetch-latest.test.ts": "字の検査（K1542-SH-001・002）が apps/web の app・components・features・lib の .ts・.tsx を readFileSync で字として読み、staleTime 0 の qc.fetchQuery が残らないことと 4 ファイルが fetchLatest を使うことを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1542"
+ }
+}
