@@ -110,7 +110,7 @@ function rejectOrder(v: { error: string; field?: string }): HookReply {
   if (v.error === "invalid") return orderInvalid(v.field ?? "field_ids");
   if (v.error !== "order_mismatch") return unavailable();
   const e = kanameError("E-FMS-003");
-  return { status: e.status, body: { error: e.entry.cls, code: e.code } };
+  return { status: e.status, body: e.toJSON() };
 }
 
 export function createReorderTicketFields(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
