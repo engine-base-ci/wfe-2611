@@ -360,4 +360,5 @@ export const MIGRATIONS = [
   "20261202130000_ticket_milestones.sql",
   "20261202130100_ticket_milestone_write.sql",
   "20261202130200_ticket_milestone_set.sql",
+  "20261206131700_mcp_plan_caps.sql",
 ] as const;

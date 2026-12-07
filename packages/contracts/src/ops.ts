@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:5425abe121b3d6cc
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -191,6 +191,9 @@ export interface Ops {
   listOpsInvoices: { params: never; query: { "month"?: string | number; "state"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsInvoiceRow[] };
   recordPayment: { params: { id: string }; query: never; body: T.PaymentRecordInput; data: T.OpsInvoiceRow };
   issueOpsInvoices: { params: never; query: never; body: T.OpsInvoiceIssueInput; data: T.OpsInvoiceIssue };
+  getOpsMcpPlanCaps: { params: never; query: never; body: never; data: T.OpsMcpPlanCaps };
+  updateOpsMcpPlanCaps: { params: never; query: never; body: T.OpsMcpPlanCapsInput; data: T.OpsMcpPlanCaps };
+  previewOpsMcpPlanCaps: { params: never; query: never; body: T.OpsMcpPlanCapsPreviewInput; data: T.OpsMcpPlanCapsImpact };
   listOpsMembers: { params: never; query: { "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsMemberRow[] };
   addOpsMember: { params: never; query: never; body: T.OpsMemberAddInput; data: T.OpsMemberRow };
   updateOpsMemberCaps: { params: { id: string }; query: never; body: T.OpsMemberCapsInput; data: T.OpsMemberRow };
