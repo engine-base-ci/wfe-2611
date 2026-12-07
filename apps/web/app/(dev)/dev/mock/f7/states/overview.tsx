@@ -2,7 +2,7 @@
 // 段 8（F7）の見え方の状態（部品先行・枝 c/段8）：自分に関わるもの・概要・カレンダー・ガント・保留の出し方。
 //   本番と同じ部品（features/F7/overview・calendar・gantt と、前からの features/F4/ticket-list・components/k）を、作り物の値で並べるだけ。
 //   値はキャンバス（Main・MobileList・Overview・Calendar・CalDay・Gantt・GtMove・GtNoDate）の字と数のとおり。曜日は暦に合わせて直した（2026-11-02＝月曜）。
-//   自分に関わるものの表の日付は「今日」からの差で作る（表の区切り：期限切れ・今日まで・今週・来週以降は今の日付で決まるため）。
+//   自分に関わるものの表の日付は「今日」からの差で作る（表の区切り：期限切れ・今日まで・今週・来週以降は今の日付で決まるため）。行は描くたびに作り、更新の時刻は日本の今日の正午から引く（ファイルの頭で時計の分から 1 回だけ作ると、サーバーと画面で日付が日本の 0 時をまたいで食い違い React #418 になる・葉の CI 47871531807 の K460-UI-005）。
 //   概要は契約どおり（P5）：「残りの量」「分類ごと」は空の枠のグレー・節目は 0 件。ガントの節目の旗は部品の見本として 2 つ置く
 import type { ReactNode } from "react";
 import { Toaster, Shell, type Crumb, type Group } from "@/components/k";
@@ -106,10 +106,7 @@ const thisWeek = (k: number): string => {
 };
 /** 来週以降の日 */
 const later = (k: number): string => ymd(toSunday() + k);
-/** 今日（日本時間）の正午。更新の時刻は時計の今ではなくここから引く（時計の分から作ると、サーバーが描いた時と画面が描き直した時で
- *  「2 時間前」の日付が日本の 0 時をまたいで変わり、描き直しの食い違い React #418 になる・範囲の回 47871531807 の K460-UI-005） */
-const jstNoon = (): number => Math.floor((Date.now() + JST_MS) / DAY_MS) * DAY_MS - JST_MS + 12 * 3_600_000;
-const ago = (minutes: number): string => new Date(jstNoon() - minutes * 60_000).toISOString();
+const ago = (m: number): string => new Date(Date.parse(`${ymd(0)}T12:00+09:00`) - m * 60_000).toISOString();
 
 const STAGE_KEY: Record<string, string> = {
   承認待ち: "awaiting_approval",
@@ -144,8 +141,6 @@ function ticket(o: {
     updated_at: ago(o.minutes),
   };
 }
-// 表の行は描くたびに作る（ファイルの頭で 1 回だけ作ると、サーバーは読み込んだ時の日付のまま・画面は開いた時の日付になり、
-//   日本の 0 時をまたぐと期限・更新の字が食い違う）
 const sectionOverdueToday = (): ListItem[] => [
   ticket({
     number: "EG-128",
