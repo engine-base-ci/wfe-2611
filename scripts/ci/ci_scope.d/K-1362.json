@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "scripts/ci/k1362_run_attempt_env_test.py": "git ls-files で scripts の *_test.py を出して読み、GITHUB_RUN_ID だけを固める行を字で数える。K1304-CI-004 を子プロセスで流す（親の GITHUB_RUN_ATTEMPT=2）。G65 が毎回流す・K-1362"
+ }
+}
