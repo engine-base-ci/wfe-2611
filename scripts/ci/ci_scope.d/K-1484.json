@@ -1,0 +1,12 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/tests/k/k395-progress.spec.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1484-old-anchors.spec.ts"
+   ]
+  }
+ ]
+}
