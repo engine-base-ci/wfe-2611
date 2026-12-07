@@ -1,0 +1,6 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1357-count-wait.test.ts": "apps/web/tests の .ts を（道具 _lib/count-wait.ts で）readdirSync・readFileSync で読み、操作の直後に記録の数・中身を 1 回だけ読む形を字で数える。段の全部の CI で毎回全部を流す・K-1357",
+  "apps/web/test/_lib/count-wait.ts": "K-1357・K-1360 の字の検査の道具。apps/web/tests の .ts を readdirSync・readFileSync で読む・K-1357"
+ }
+}
