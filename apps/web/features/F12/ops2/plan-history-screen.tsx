@@ -1,39 +1,73 @@
 "use client";
-// 配るもの › プラン › 記録（/ops/skills/plans/history・K-991）。listPlanHistory を 1 回読み → 部品 PlanLogPage に行を渡す。
-//   プランの札で ?plan=<key> を道に載せ（戻るで戻れる）、口には plan_key で絞って聞く。消せない・直せない（読むだけ）
+// 配るもの › プラン › 記録（/ops/skills/plans/history・K-991・K-1518）。listPlanHistory と getOpsMcpPlanCaps（可否の記録）を同時に 1 回ずつ読み →
+//   planLogItems で 1 つの並び（時刻の新しい順）にして部品 PlanLogPage に渡す。
+//   プランの札で ?plan=<key>、種類の札で ?kind=price|mcp を道に載せ（戻るで戻れる）、値段の口には plan_key で絞って聞く。消せない・直せない（読むだけ）
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { ErrorState } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
-import { historyItem } from "./plans-shape";
+import { planLogItems } from "@/features/F12/ops-plan-mcp/plan-mcp-shape";
+import { useMcpCaps } from "@/features/F12/ops-plan-mcp/use-plan-mcp";
 import { PLANS_PATH, PlansFallback, openProposals, plansHrefs, useRelogin } from "./plans-screen";
 import { useOpsPlans, usePlanHistory } from "./use-ops-plans";
-import { PlanLogPage } from "./views-plans";
+import { PlanLogPage, type PlanLogKind } from "./views-plans";
 
 const HISTORY_PATH = `${PLANS_PATH}/history`;
 const PLAN_KEYS = new Set(["free", "team", "business"]);
 
-export function PlanHistoryScreen({ plan }: { plan: string | null }) {
+/** 記録の頁の道（?plan=<key>&kind=<k> の順・無い物は書かない） */
+function historyHref(plan: string | null, kind: PlanLogKind | null): Route {
+  const q = new URLSearchParams();
+  if (plan) q.set("plan", plan);
+  if (kind) q.set("kind", kind);
+  const s = q.toString();
+  return (s ? `${HISTORY_PATH}?${s}` : HISTORY_PATH) as Route;
+}
+
+export function PlanHistoryScreen({ plan, kind = null }: { plan: string | null; kind?: PlanLogKind | null }) {
   const router = useRouter();
   const key = plan && PLAN_KEYS.has(plan) ? plan : null;
   const log = usePlanHistory(key);
+  const caps = useMcpCaps(); // 可否の記録（記録と同時に読む）
   const plans = useOpsPlans(); // 変える案の札の数と行き先だけ（記録と同時に読む）
-  useRelogin(log.data?.kind === "login");
+  const needPrice = kind !== "mcp";
+  const needMcp = kind !== "price";
+  useRelogin((needPrice && log.data?.kind === "login") || (needMcp && caps.data?.kind === "login"));
 
-  if (log.isPending || log.data?.kind === "login") return null;
-  const res = log.data;
-  if (res?.kind === "forbidden") return <PlansFallback title="プランの記録" kind="forbidden" />;
+  if (
+    (needPrice && (log.isPending || log.data?.kind === "login")) ||
+    (needMcp && (caps.isPending || caps.data?.kind === "login"))
+  )
+    return null;
+  if (needPrice && log.data?.kind === "forbidden") return <PlansFallback title="プランの記録" kind="forbidden" />;
+  const priceOk = log.data?.kind === "ok" ? log.data.data : null;
+  const mcpOk = caps.data?.kind === "ok" ? caps.data.data : null;
+  const ok = (!needPrice || priceOk !== null) && (!needMcp || mcpOk !== null);
   const open = plans.data?.kind === "ok" ? openProposals(plans.data.data) : { count: 0, first: null };
+  const retry = () => {
+    void log.refetch();
+    void caps.refetch();
+  };
   return (
     <PlanLogPage
-      items={res?.kind === "ok" ? res.data.map(historyItem) : []}
+      items={
+        ok
+          ? planLogItems({
+              plan: priceOk ?? [],
+              mcp: mcpOk?.history ?? [],
+              groups: mcpOk?.groups ?? [],
+              kind,
+              planKey: key,
+            })
+          : []
+      }
       plan={key}
-      onPlan={(k) => router.push((k ? `${HISTORY_PATH}?plan=${encodeURIComponent(k)}` : HISTORY_PATH) as Route)}
+      onPlan={(k) => router.push(historyHref(k, kind))}
+      kind={kind}
+      onKind={(k) => router.push(historyHref(key, k))}
       hrefs={plansHrefs(open.first)}
       proposals={open.count}
-      {...(res?.kind === "ok"
-        ? {}
-        : { fallback: <ErrorState code={PAGE_ERROR.loadFailed} acts={[() => void log.refetch()]} /> })}
+      {...(ok ? {} : { fallback: <ErrorState code={PAGE_ERROR.loadFailed} acts={[retry]} /> })}
     />
   );
 }
