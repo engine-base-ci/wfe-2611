@@ -100,7 +100,7 @@ export function MembersTab({ members, total, onResend, resend = {} }: MembersTab
       key: "who",
       header: "人",
       cell: (m) => (
-        <Person initial={m.initial} sub={m.mail}>
+        <Person initial={m.initial} sub={m.mail} {...(m.id ? { id: m.id } : {})}>
           {m.name}
         </Person>
       ),

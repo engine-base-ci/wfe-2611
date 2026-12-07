@@ -43,14 +43,20 @@ const NEW_GROUPS = [
   "approvals-empty",
   "bridge-installed",
 ];
-const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
+const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as {
+  groups: Group[];
+  removed_groups?: { group: string; ticket: string }[];
+};
+// 組ごと外した組（removed_groups・K-1300）：正の絵がキャンバスから下絵に替わった（帯の 4 組は K-1485 が下絵 v104-notion-bands へ）
+const GONE = new Set((CFG.removed_groups ?? []).map((r) => r.group));
 
-test("K219-CV-009 起こした 13 組が設定に在る（無ければ下の行が流れないので、ここで止める）", () => {
+test("K219-CV-009 起こした 13 組が設定に在るか、組ごと外した記録が在る（無ければ下の行が流れないので、ここで止める）", () => {
   const ids = new Set(CFG.groups.map((g) => g.id));
-  expect(NEW_GROUPS.filter((id) => !ids.has(id))).toEqual([]);
+  expect(NEW_GROUPS.filter((id) => !ids.has(id) && !GONE.has(id))).toEqual([]);
+  expect(NEW_GROUPS.filter((id) => ids.has(id) && GONE.has(id))).toEqual([]);
 });
 
-for (const id of NEW_GROUPS) {
+for (const id of NEW_GROUPS.filter((x) => !GONE.has(x))) {
   const g = CFG.groups.find((x) => x.id === id);
   for (const w of g?.widths ?? [1440]) {
     test(`K219-CV-009 ${id}（${g?.canvas ?? "?"}）幅 ${w}：組のセレクタが絵の要素に当たり、比べる値が全部読める・外へ出ない`, async ({

@@ -6,7 +6,7 @@
 //   スマホ（767 以下・キャンバス MbAI）：同じ部品を 1 列に積む（カードは全幅・「あなたを待っている」は指で押しやすい 1 行・案内の箱のボタンは全幅）。
 //   下の入口（TalkEntry）は話すへ 1 タップで行ける貼り付く行
 import { ph } from "./phrase";
-import { Badge, Button, ErrorState, Loading, PAGE_ERROR } from "@/components/k";
+import { Badge, Button, ErrorState, Loading, PAGE_ERROR, type PageShape } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import "./room.css";
 
@@ -225,8 +225,9 @@ export function RoomFirst({ name = "高本のAI", createHref }: { name?: string;
   );
 }
 
-export function RoomLoading() {
-  return <Loading delayMs={0} />;
+/** 読み込み中。部屋のようすは中身の形（list）・話す画面の会話の欄は行の並び（既定 lines）（K-1406） */
+export function RoomLoading({ shape = "lines" }: { shape?: PageShape } = {}) {
+  return <Loading shape={shape} />;
 }
 /** 読めない箱。［もう一度］はいつも出す（onRetry が無い下絵では押しても何もしない） */
 export function RoomFailed({ onRetry }: { onRetry?: () => void } = {}) {

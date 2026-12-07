@@ -2,7 +2,7 @@
 // 作る面の頭の作り方（K-446・A129）。「過去のチケットから複製」で元を選ぶ小窓（探す道具は K-443 の use-ticket-search）を開き、
 //   元を選んで「この元から作る」を押したら元の詳細を getTicket で 1 回読み、詳細と同じ複製の小窓（DuplicateFlow）を開く。
 //   小窓は開く前も開いた直後も口を呼ばない（探す字を打ってから）。読めなければ元を選ぶ小窓の上の赤い箱（選びは残す）。
-//   作る面で書いていた下書きには触らない（複製は元から写す・書きかけは下書きの一覧に残る）
+//   書きかけなら作る面が先に確かめる（K-1471）。beforeOpen があれば、元を選ぶ小窓はその確かめの後に開く
 import { useState, type ReactNode } from "react";
 import { errorCodeOf, errorText } from "@/components/k/error-of";
 import { mmdd } from "@/features/F4/due/dates";
@@ -23,7 +23,13 @@ function metaOf(r: TicketSearchRow): string | undefined {
   return parts.length ? parts.join(" ・ ") : undefined;
 }
 
-export function DuplicateHow({ lead }: { lead?: ReactNode } = {}): ReactNode {
+export interface DuplicateHowProps {
+  lead?: ReactNode;
+  /** 元を選ぶ小窓を開く前に通す（作る面が書きかけを確かめる・K-1471）。無ければすぐ開く */
+  beforeOpen?: (open: () => void) => void;
+}
+
+export function DuplicateHow({ lead, beforeOpen }: DuplicateHowProps = {}): ReactNode {
   const search = useTicketSearch();
   const [pickOpen, setPickOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -66,7 +72,7 @@ export function DuplicateHow({ lead }: { lead?: ReactNode } = {}): ReactNode {
   });
   return (
     <>
-      <CreateHow onDuplicate={openPick} {...(lead ? { lead } : {})} />
+      <CreateHow onDuplicate={() => (beforeOpen ? beforeOpen(openPick) : openPick())} {...(lead ? { lead } : {})} />
       <DuplicatePickDialog
         open={pickOpen}
         query={search.text}
