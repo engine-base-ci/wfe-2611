@@ -6,13 +6,15 @@
 //   渡さない呼び方（下絵）は今の見た目のまま。自分を開いたときは自分の title が disabledActions の「まだ使えません」より勝つ
 //   K-820：自分のときは「グループを移す」「＋ 兼ねるグループを足す」も押せない形（自分の title・tabIndex -1）
 import type { ReactNode } from "react";
-import { Band, Button } from "@/components/k";
+import { Band, Button, LoadingBody, SkelBar } from "@/components/k";
 import { RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import "@/features/F10/invite/invite.css";
 import type { MemberDetailData } from "./types";
 import "./member.css";
 
 const SOON = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
+/** 読み込み中の頭のボタン（押せない形・答えの前は何も言わない・K-1405） */
+const WAIT = { "aria-disabled": true, tabIndex: -1 } as const;
 
 /** 画面の外の小窓で行う操作（グループを移す・兼ねる・止める・戻す・外す） */
 export type Action = "move" | "also" | "suspend" | "resume" | "remove";
@@ -44,18 +46,26 @@ function actOf(a: Action, c: ActCtx) {
   return { onClick: () => c.on?.(a) };
 }
 
-function Head({ d, c }: { d: MemberDetailData; c: ActCtx }) {
+/** 頭。d が null（人の答えの前）なら名前と補足は棒、ボタンは止まっていない人と同じ 2 つを押せない形で出す（K-1405） */
+function Head({ d, c }: { d: MemberDetailData | null; c: ActCtx | null }) {
+  const act = (a: Action) => (d && c ? actOf(a, c) : WAIT);
   return (
     <header className="k-page-head">
-      <h1 id="member-title">{d.name}</h1>
-      <p className="k-page-sub">{`${d.email} ・ ${d.since} から`}</p>
+      {d ? (
+        <h1 id="member-title">{d.name}</h1>
+      ) : (
+        <h1 id="member-title" aria-label="読み込んでいます">
+          <SkelBar w="short" />
+        </h1>
+      )}
+      <p className="k-page-sub">{d ? `${d.email} ・ ${d.since} から` : <SkelBar w="half" />}</p>
       <div className="k-page-acts">
-        {d.suspended ? null : (
-          <Button variant="outlined" {...actOf("suspend", c)}>
+        {d?.suspended ? null : (
+          <Button variant="outlined" {...act("suspend")}>
             一時的に止める
           </Button>
         )}
-        <Button variant="outlined" {...actOf("remove", c)}>
+        <Button variant="outlined" {...act("remove")}>
           ワークスペースから外す
         </Button>
       </div>
@@ -190,6 +200,18 @@ export function MemberPage({
         <AvatarCard d={d} />
         <LoginCard d={d} />
         <RecordCard d={d} off={recordsDisabled} onRecords={onRecords} />
+      </div>
+    </section>
+  );
+}
+
+/** メンバーの 1 人の読み込み中（頭は棒と押せない形のボタン・区画の所だけ棒・K-1405） */
+export function MemberLoading() {
+  return (
+    <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="member-title">
+      <Head d={null} c={null} />
+      <div className="k-f10d-body">
+        <LoadingBody shape="list" />
       </div>
     </section>
   );

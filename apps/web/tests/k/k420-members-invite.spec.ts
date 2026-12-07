@@ -16,6 +16,7 @@ import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
+import { kOptions, kPick } from "../_lib/kselect";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -273,9 +274,11 @@ const STATES: Record<string, (page: Page, mk: MMock) => Promise<void>> = {
     mk.on.invite = () => err(403, "STEP_UP_REQUIRED");
     await openDialog(page);
     await addMail(page, "kimura@engine-base.example");
-    await page.locator(DLG).getByLabel("役割").selectOption("管理者");
+    await kPick(page, page.locator(DLG).getByLabel("役割"), "管理者");
     await sendBtn(page).click();
     await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();
+    // 確かめ方は口で読む（K-1316・読み中は「確かめ方を読んでいます」と押せない［確かめる］）。下絵 inv-stepup は読み終えた形（パスワードの欄あり）なので、欄が出てから比べる
+    await expect(page.locator(DLG).getByLabel("パスワード", { exact: true })).toBeVisible();
   },
   "inv-sent": async (page) => {
     await openDialog(page);
@@ -407,15 +410,16 @@ test("K420-UI-006 「＋ 招く」で小窓が開き、メールの欄に焦点�
   await openMembers(page, owner.token);
   await openDialog(page);
   await expect(page.locator(DLG).getByLabel("メール")).toBeFocused();
-  await expect(page.locator(DLG).getByLabel("グループ").locator("option")).toHaveText(["営業", "受託開発"]);
-  await expect(page.locator(DLG).getByLabel("役割").locator("option")).toHaveText([
+  // グループ・役割は共通の選ぶ欄 KSelect（K-1445）：選び肢は開いた一覧（portal）の option
+  expect(await kOptions(page, page.locator(DLG).getByLabel("グループ"))).toEqual(["営業", "受託開発"]);
+  expect(await kOptions(page, page.locator(DLG).getByLabel("役割"))).toEqual([
     "メンバー",
     "マネージャー",
     "閲覧のみ",
     "管理者",
     "ゲスト", // K-874 が役割「ゲスト」（requester・D-155.35）を最後に足した（PM の決め 2026-11-25）
   ]);
-  await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_SALES);
+  await expect(page.locator(DLG).getByLabel("グループ")).toHaveText("営業");
 });
 
 test("K420-UI-007 足す：並びに出て欄は空になる・カンマで分けて貼ると 2 人・大文字や全角で同じ宛ては 1 つにそろう・× で外せる・ボタンの字が人数で変わる", async ({
@@ -478,8 +482,8 @@ test("K420-UI-010 招く：口に emails・scope_id（選んだグループの i
   await openMembers(page, owner.token);
   await openDialog(page);
   await addMail(page, "kimura@engine-base.example");
-  await page.locator(DLG).getByLabel("グループ").selectOption({ label: "受託開発" });
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "マネージャー" });
+  await kPick(page, page.locator(DLG).getByLabel("グループ"), "受託開発");
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "マネージャー");
   await page.locator(".k-inv-more-sum").click();
   await page.locator(DLG).getByLabel("ひとこと（任意）").fill("受託の案件を一緒に回してください");
   await sendBtn(page).click();
@@ -553,13 +557,13 @@ test("K420-UI-012 口が断る（409 E-INV-010 もう入っている人 2 人・
   await openDialog(page);
   await addMail(page, "suzuki@engine-base.example");
   await addMail(page, "ito@engine-base.example");
-  await page.locator(DLG).getByLabel("グループ").selectOption({ label: "受託開発" });
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "閲覧のみ" });
+  await kPick(page, page.locator(DLG).getByLabel("グループ"), "受託開発");
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "閲覧のみ");
   const kept = async (chips: string[]) => {
     await expect(page.locator(`${DLG} [role='alert']`)).toHaveCount(0);
     await expect(page.locator(".k-inv-chip-t")).toHaveText(chips);
-    await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_DEV);
-    await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
+    await expect(page.locator(DLG).getByLabel("グループ")).toHaveText("受託開発");
+    await expect(page.locator(DLG).getByLabel("役割")).toHaveText("閲覧のみ");
   };
   await sendBtn(page).click();
   await expect(page.locator(`${DLG} .k-err`)).toHaveText(
@@ -647,15 +651,15 @@ test("K420-UI-031 招く口が 404 E-INV-011（グループが無い・別の会
   await openMembers(page, owner.token);
   await openDialog(page);
   await addMail(page, "kimura@engine-base.example");
-  await page.locator(DLG).getByLabel("グループ").selectOption({ label: "受託開発" });
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "閲覧のみ" });
+  await kPick(page, page.locator(DLG).getByLabel("グループ"), "受託開発");
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "閲覧のみ");
   await sendBtn(page).click();
   const box = page.locator(`${DLG} [role='alert']`);
   await expect(box).toContainText(msgOf("E-INV-011"));
   await expect(page.locator(`${DLG} .k-err`)).toHaveCount(0);
   await expect(page.locator(".k-inv-chip-t")).toHaveText(["kimura@engine-base.example"]);
-  await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_DEV);
-  await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
+  await expect(page.locator(DLG).getByLabel("グループ")).toHaveText("受託開発");
+  await expect(page.locator(DLG).getByLabel("役割")).toHaveText("閲覧のみ");
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect.poll(() => mk.invites).toHaveLength(2);
@@ -670,14 +674,14 @@ test("K420-UI-032 招く口が 422 E-INV-012（51 人以上・details なし）�
   await openDialog(page);
   const mails = Array.from({ length: 51 }, (_, i) => `member${i + 1}@engine-base.example`);
   await addMail(page, mails.join(","));
-  await page.locator(DLG).getByLabel("グループ").selectOption({ label: "受託開発" });
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "閲覧のみ" });
+  await kPick(page, page.locator(DLG).getByLabel("グループ"), "受託開発");
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "閲覧のみ");
   await sendBtn(page).click();
   await expect(page.locator(`${DLG} .k-err`)).toHaveText(msgOf("E-INV-012"));
   await expect(page.locator(`${DLG} [role='alert']`)).toHaveCount(0);
   await expect(page.locator(".k-inv-chip-t")).toHaveText(mails);
-  await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_DEV);
-  await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
+  await expect(page.locator(DLG).getByLabel("グループ")).toHaveText("受託開発");
+  await expect(page.locator(DLG).getByLabel("役割")).toHaveText("閲覧のみ");
   await expect.poll(() => mk.invites).toHaveLength(1);
 });
 
@@ -704,7 +708,7 @@ test("K420-UI-014 管理者として招く：口が 403・STEP_UP_REQUIRED → �
   await openMembers(page, owner.token);
   await openDialog(page);
   await addMail(page, "kimura@engine-base.example");
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "管理者" });
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "管理者");
   await sendBtn(page).click();
   await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
@@ -724,7 +728,7 @@ test("K420-UI-015 本人確認の小窓で「やめる」：口を送り直さ�
   await openMembers(page, owner.token);
   await openDialog(page);
   await addMail(page, "kimura@engine-base.example");
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "管理者" });
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "管理者");
   await sendBtn(page).click();
   await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();
   await page.getByRole("button", { name: "やめる" }).last().click();
@@ -755,7 +759,7 @@ test("K420-UI-017 ひとこと・リンクで招く → リンクを作る：口
   const mk = await mockMembers(page);
   await openMembers(page, owner.token);
   await openDialog(page);
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "閲覧のみ" });
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "閲覧のみ");
   await page.locator(".k-inv-more-sum").click();
   await page.locator(DLG).getByRole("button", { name: "招待のリンクを作る（7 日・1 回だけ）" }).click();
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
@@ -875,7 +879,7 @@ test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUI
   mk.on.link = () => (mk.links.length === 1 ? err(403, "STEP_UP_REQUIRED") : LINK_OK);
   await openMembers(page, owner.token);
   await openDialog(page);
-  await page.locator(DLG).getByLabel("役割").selectOption({ label: "管理者" });
+  await kPick(page, page.locator(DLG).getByLabel("役割"), "管理者");
   await page.locator(".k-inv-more-sum").click();
   await linkBtn(page).click();
   await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();

@@ -104,7 +104,7 @@ class Fix(unittest.TestCase):
         src = _src(AUTH_LOADING)
         self.assertRegex(src, r"export\s+function\s+AuthLoading\s*\(")
         self.assertRegex(src, r"<AuthFrame\b[^>]*foot=\"help\"")
-        self.assertRegex(src, r"<Loading\s+delayMs=\{0\}\s*/>")
+        self.assertRegex(src, r"<BrandLoading\s+delayMs=\{0\}\s*/>")  # K-1401：入口の箱の待ちは積み石（BrandLoading）のまま
         self.assertNotRegex(_src(FRAME), r"\bfunction\s+AuthLoading\b", "入口の枠に待ちの部品の定義が残っている")
 
     def test_K245_G27_003_both_pages_use_auth_loading_file(self) -> None:

@@ -209,6 +209,8 @@ export interface MembersPageProps {
   onReorder?: () => void;
   /** 見出しの下の差し込み口（メンバー／ゲストのタブ・K-874）。渡さなければ何も出さない */
   tabs?: ReactNode;
+  /** 本文の代わりに出す物（読み込み中の棒・K-1404）。渡したら本文はこれだけで、頭の［＋ グループ］［並びを替える］は押せない */
+  content?: ReactNode;
 }
 
 /** メンバーの画面の本文（上の 1 行・グループの並び） */
@@ -230,8 +232,10 @@ export function MembersPage({
   onEditGroup,
   onReorder,
   tabs,
+  content,
   ...inv
 }: MembersPageProps) {
+  const holding = content !== undefined;
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="members-title">
       <header className="k-page-head">
@@ -242,7 +246,7 @@ export function MembersPage({
             variant="outlined"
             {...inertIf(disabledButtons.includes("addGroup"))}
             onClick={disabledButtons.includes("addGroup") ? undefined : onAddGroup}
-            disabled={addGroupDisabled}
+            disabled={addGroupDisabled || holding}
           >
             ＋ グループ
           </Button>
@@ -250,6 +254,7 @@ export function MembersPage({
             variant="outlined"
             {...inertIf(disabledButtons.includes("reorder"))}
             onClick={disabledButtons.includes("reorder") ? undefined : onReorder}
+            disabled={holding}
           >
             並びを替える
           </Button>
@@ -263,8 +268,8 @@ export function MembersPage({
       </header>
       {tabs}
       <div className="k-inv-body k-f10m-body">
-        {notice}
-        {failure ? (
+        {holding ? content : notice}
+        {holding ? null : failure ? (
           <Callout tone="danger">
             <p>{failure.text}</p>
             <Button variant="outlined" size="sm" onClick={failure.onRetry}>

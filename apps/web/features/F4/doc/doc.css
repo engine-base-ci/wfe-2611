@@ -213,7 +213,12 @@
   color: var(--k-st-warning);
 }
 .k-f4d-doc mark {
-  background: var(--k-mark);
+  /* 塗りは字の高さの中だけ（上下の行の字にくっつけない・R10）。上下の空きは正本の f4d-mark-band（12%・K-1450） */
+  background: linear-gradient(
+    transparent var(--k-c-f4d-mark-band-top),
+    var(--k-mark) var(--k-c-f4d-mark-band-top) calc(100% - var(--k-c-f4d-mark-band-top)),
+    transparent calc(100% - var(--k-c-f4d-mark-band-top))
+  );
   color: inherit;
 }
 .k-f4d-doc ul {
@@ -228,7 +233,9 @@
 .k-f4d-ghost-h {
   color: var(--k-neutral-strong);
 }
-.k-f4d-checks {
+/* 実施事項の行は四角の印だけを出す（本文の ul の点を重ねない・.k-f4d-doc ul より強く書く） */
+.k-f4d-checks,
+.k-f4d-doc ul.k-f4d-checks {
   list-style: none;
   padding: 0;
   display: flex;
@@ -274,9 +281,15 @@
   max-width: calc(var(--k-s-2xl) * 4);
   border: var(--k-c-f4d-rule-border);
   border-radius: var(--k-r-md);
-  background: var(--k-surface-variant);
+  background: var(--k-card);
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
+  overflow: hidden;
+}
+.k-f4d-img-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .k-f4d-img figcaption {
   font-size: var(--k-text-body-sm);
@@ -284,6 +297,7 @@
 }
 .k-f4d-quote {
   margin: 0;
+  margin-bottom: var(--k-s-sm);
   padding-left: var(--k-s-md);
   border-left: var(--k-c-f4d-quote-border);
   color: var(--k-on-surface-variant);

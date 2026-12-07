@@ -40,7 +40,7 @@ export function ConnectPc({ from }: { from: string | null }) {
   if (!s.ready)
     return (
       <PcFrame back={s.back} bridgeConnected={s.devices === null ? null : s.live !== null}>
-        <Loading />
+        <Loading shape="list" />
       </PcFrame>
     );
   if (s.problem?.kind === "forbidden")
@@ -59,7 +59,7 @@ export function ConnectPc({ from }: { from: string | null }) {
   if (s.devices === null && !s.problem)
     return (
       <PcFrame back={s.back} bridgeConnected={s.devices === null ? null : s.live !== null}>
-        <Loading />
+        <Loading shape="list" />
       </PcFrame>
     );
 

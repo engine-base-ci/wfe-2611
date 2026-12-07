@@ -6,20 +6,18 @@
 //   操作の小窓は detail-dialogs.tsx の登録（K-820〜K-822 が足す）。登録の無い操作は押せない形。?do=<キー> で開く
 //   K-820：自分のとき、グループを移す・兼ねる（move・also）は ?do= でも開かない（口 409 E-MEM-003 を待たない）
 //   K-822：自分は外せない（押せない形・title は部品の「自分は外せません…」）。登録の無い操作に足して渡す。外す小窓の中身は detail-dialogs.tsx の RemoveBox
-import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
-import { Button, ErrorState, Loading, NoAccess, PAGE_ERROR, errorCodeOf, type Crumb } from "@/components/k";
-import { me } from "@/lib/auth/ext";
+import { Button, ErrorState, NoAccess, PAGE_ERROR, errorCodeOf, type Crumb } from "@/components/k";
 import { useMyRoles } from "@/lib/auth/role";
 import { BUILT_ROUTES } from "@/lib/built-routes";
-import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
-import { WsHead, WsSub } from "@/features/F10/invite/views";
+import { WsSub } from "@/features/F10/invite/views";
+import { AdminHead } from "@/features/F10/ws/admin-head";
 import { DO_DIALOGS, unregistered, useDoParam } from "./detail-dialogs";
 import { toDetailData } from "./member-shape";
 import { MemberLoadError, SCREEN, useMember } from "./use-member";
-import { MemberPage, type Action } from "./views";
+import { MemberLoading, MemberPage, type Action } from "./views";
 
 const ADMIN_ROLES = ["R1", "R2"];
 const MEMBERS_PATH = "/members";
@@ -53,7 +51,16 @@ export function MemberDetailPage({ id }: { id: string }) {
   const name = member.data?.member.name;
 
   let body: ReactNode;
-  if (roles === undefined) body = <Loading />;
+  if (roles === undefined)
+    // 役が分かるまで「あなたは管理者」と第 2 ナビは出さない（K-1405・K-1404 と同じ）。人の口も呼ばない
+    body = (
+      <>
+        <AdminHead known={false} />
+        <div className="k-me-wrap">
+          <MemberLoading />
+        </div>
+      </>
+    );
   else if (forbidden)
     body = (
       <StateBox>
@@ -71,8 +78,6 @@ export function MemberDetailPage({ id }: { id: string }) {
 
 function AdminBody({ id, member }: { id: string; member: ReturnType<typeof useMember> }) {
   const router = useRouter();
-  const who = useQuery({ queryKey: ["me"], queryFn: me, ...ONCE });
-  const company = (who.data as { workspace_name?: string | null } | undefined)?.workspace_name?.trim() ?? "";
   const [open, setOpen] = useState<Action | null>(null);
   const [notice, setNotice] = useState<ReactNode | null>(null);
   const openDialog = useCallback((a: Action) => setOpen(a), []);
@@ -89,7 +94,7 @@ function AdminBody({ id, member }: { id: string; member: ReturnType<typeof useMe
   ];
 
   let main: ReactNode;
-  if (member.isPending) main = <Loading />;
+  if (member.isPending) main = <MemberLoading />;
   else if (member.isError) main = <Failure error={member.error} onRetry={() => void member.refetch()} />;
   else
     main = (
@@ -107,7 +112,7 @@ function AdminBody({ id, member }: { id: string; member: ReturnType<typeof useMe
 
   return (
     <>
-      <WsHead name={company} initial={company.slice(0, 1)} />
+      <AdminHead />
       <div className="k-me-wrap">
         {/* 1 人の画面からの「メンバー」は一覧へ（既定の #members は一覧の画面の中の道） */}
         <WsSub active="members" items={{ members: { href: MEMBERS_PATH } }} />
