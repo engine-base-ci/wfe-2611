@@ -642,7 +642,7 @@
    "ears_ac_seed": [
     "EVENT-DRIVEN: WHEN GET /api/v1/audit_events が「誰がいつ何をしたかを見る」として呼ばれたとき THEN Kaname は「—」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
-    "UNWANTED: IF 管理者でもマネージャーでもない人が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない",
+    "UNWANTED: IF 依頼する側が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない",
     "UNWANTED: IF 絞りの形が違うなら、Kaname は 422 と E-AUD-001 を欄ごとの理由つきで返し、記録を読まない",
     "UNWANTED: IF 続きの印の形が違うなら、Kaname は 422 と E-AUD-002 を返し、記録を読まない",
     "UNWANTED: IF 探すことばが空・空白だけ・101 字以上なら、Kaname は 422 と E-AUD-010 を欄 q の理由つきで返し、記録を読まない",

@@ -15,7 +15,7 @@ describe("GET /api/v1/audit_events", () => {
     expect(readFileSync("apps/api/test/features/F10/audit-list.test.ts", "utf8")).toContain("K823-API-022");
   });
   it("test_get_audit_events_rejected_403", () => {
-    // UNWANTED: IF 管理者でもマネージャーでもない人が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない
+    // UNWANTED: IF 依頼する側が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない
     // 本物の試験：apps/api/test/features/F10/audit-list.test.ts の「K823-API-020」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F10/audit-list.test.ts", "utf8")).toContain("K823-API-020");
   });

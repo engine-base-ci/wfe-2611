@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:58f37b6a816086f4
+// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:2621e0ef37795e31
 export type ApiResponse<T> = { data: T; meta?: { cursor?: string; limit?: number; total?: number } };
 export type ApiError = { error: string; code?: string; message?: string; details?: Array<{ field: string; message: string }>; retry_after_sec?: number };
 
@@ -172,6 +172,10 @@ export type PlanChangeRequests = { from_plan_id?: string | null; to_plan_id?: st
 export type PlanChangeRequestsInput = { from_plan_id?: string | null; to_plan_id?: string | null; requested_by?: string | null; status_id?: string | null; dependencies_event_id?: string | null; decided_by_ops_member_id?: string | null; decided_at?: string | null; effective_from?: string | null; prorated_amount?: number | null };
 export type UsageMeters = { meter_key?: string | null; period_start?: string | null; value?: string | null; limit_value?: string | null; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; updated_by?: string | null };
 export type UsageMetersInput = { meter_key?: string | null; period_start?: string | null; value?: string | null; limit_value?: string | null };
+export type OpsMcpPlanCaps = { closed?: Record<string, unknown>; version?: number; updated_by?: string; updated_at?: string; id: string; tenant_id?: string; created_at?: string };
+export type OpsMcpPlanCapsInput = { closed?: Record<string, unknown> };
+export type McpGroupUses = { target_tenant_id?: string; member_id?: string; group_key?: string; used_on?: string; uses?: string; id: string; tenant_id?: string; created_at?: string; updated_at?: string };
+export type McpGroupUsesInput = { target_tenant_id?: string; member_id?: string; group_key?: string; used_on?: string; uses?: string };
 export type Invoices = { subscription_id?: string | null; period_start?: string | null; period_end?: string | null; amount?: string | null; issued_at?: string | null; due_on?: string | null; status_id?: string | null; pdf_ref?: string | null; plan_name?: string | null; price_amount?: number | null; tax_amount?: number | null; prorated_amount?: number | null; overdue_noticed_at?: string | null; overdue_week_noticed_at?: string | null; stripe_invoice_ref?: string; hosted_url?: string; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; updated_by?: string | null };
 export type InvoicesInput = { subscription_id?: string | null; period_start?: string | null; period_end?: string | null; amount?: string | null; issued_at?: string | null; due_on?: string | null; status_id?: string | null; pdf_ref?: string | null; plan_name?: string | null; price_amount?: number | null; tax_amount?: number | null; prorated_amount?: number | null; overdue_noticed_at?: string | null; overdue_week_noticed_at?: string | null; stripe_invoice_ref?: string; hosted_url?: string };
 export type OpsInvoiceTemplates = { company?: string; address?: string; reg_no?: string; contact?: string; payee?: string; note?: string; version?: number; updated_by?: string | null; updated_at?: string; id: string; tenant_id?: string; created_at?: string };
