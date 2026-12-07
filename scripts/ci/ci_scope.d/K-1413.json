@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1413-hover-face.test.ts": "apps/web の全部の .css を git ls-files で読み、面を塗る :hover の規則の形（hover-face の間と角丸）を見る（K-1413）"
+ }
+}
