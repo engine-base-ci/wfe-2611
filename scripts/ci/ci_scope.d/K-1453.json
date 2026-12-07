@@ -1,0 +1,19 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F4/doc/editor/",
+    "apps/web/app/(dev)/dev/mock/f4v2-editor/",
+    "apps/web/features/F4/doc/bar-tools.tsx",
+    "apps/web/features/F4/doc/notion/",
+    "apps/web/app/(dev)/dev/mock/v104-notion/"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1453-block-handle.spec.ts",
+    "apps/web/tests/k/k568-doc-editor-more.spec.ts",
+    "apps/web/tests/k/k587-doc-editor-format.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {}
+}
