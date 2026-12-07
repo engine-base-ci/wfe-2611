@@ -5,7 +5,7 @@ import { MIGRATIONS, checkMigrationOrder } from "@kaname/db";
 import type { Repository } from "@kaname/db/repository";
 import { tenantContext, type SessionResolver, type Vars } from "./middleware/tenant.js";
 import { INVITATION_HEADER, type Auth } from "@kaname/auth";
-import { DEVICE_TOKEN_HEADER, type Resolved } from "@kaname/auth/resolver";
+import { DEVICE_TOKEN_HEADER, carrySessionMiss, type Resolved } from "@kaname/auth/resolver";
 import { KanameError, recordErrorEvent } from "@kaname/errors";
 import { ENDPOINTS } from "@kaname/contracts";
 import { countryOf, ipOf } from "@kaname/auth/device";
@@ -21,6 +21,7 @@ import {
 import { defaultDeps } from "./contract/memory.js";
 import type { ContractDeps } from "./contract/deps.js";
 import { serverTiming } from "./server-timing.js";
+import { logUnresolved401 } from "./middleware/unresolved-log.js";
 import { CHALLENGE_HEADER, withPasskeyChallenge } from "./auth/passkey-challenge.js";
 
 // 独立 API 層（Hono）。画面は API を叩くだけ。endpoint は T-A-* が 08_api/openapi.yaml どおりに足す（routes/ 配下・c.get("repo") 経由）。
@@ -87,6 +88,8 @@ export function createApp(o: AppOptions | string = {}): Hono<Vars> {
   const app = new Hono<Vars>();
   // 要求ごとの DB の文の数と時間を答えの Server-Timing に書く（K-237）。数え器はこの中の全部（下の middleware と口）に掛かるので最初に置く
   app.use("*", serverTiming());
+  // 印を持つ要求の 401 に、セッションを解けなかった理由の 1 行を出す（K-1545・全部の口を 1 か所で見る。答えは替えない）
+  app.use("*", logUnresolved401());
   // 全部の答え（/health・契約の口・認証の口の素の Response・404・onError の 500）に付ける。
   //   next の前の c.header() は、認証の部品が返す素の Response の道で消えるので、next の後に答えへ直に付ける
   app.use("*", async (c, next) => {
@@ -144,6 +147,7 @@ export function createApp(o: AppOptions | string = {}): Hono<Vars> {
         let r: Resolved | null;
         try {
           r = await opts.resolve(web);
+          carrySessionMiss(web, h); // 写しの頭で覚えた解けなかった理由を元の頭へ（401 の 1 行が読む・K-1545）
         } catch (e) {
           return sessionUnresolved(c, "認証の部品の口", e);
         }

@@ -4,6 +4,11 @@ import type { TenantContext } from "@kaname/db/context";
 import type { Auth } from "./index.js";
 import { countryOf, deviceOf, ipOf } from "./device.js";
 import { hashToken } from "./invitations.js";
+import { idTag, noteSessionMiss } from "./session-miss.js";
+
+// 解けなかった理由（K-1545）。`@kaname/auth/resolver` の道で使う（package.json の exports は替えない）
+export { carrySessionMiss, idTag, noteSessionMiss, sessionMissOf } from "./session-miss.js";
+export type { SessionMiss, SessionMissReason } from "./session-miss.js";
 
 /** PC の印を運ぶ頭（Bridge が送る・K-57。K-62 の口もこの頭を前提にする） */
 export const DEVICE_TOKEN_HEADER = "x-bridge-session";
@@ -62,7 +67,10 @@ export interface Resolved {
 export function createSessionResolver(auth: Auth, appPool: pg.Pool) {
   return async (headers: Headers): Promise<Resolved | null> => {
     const s = await auth.api.getSession({ headers });
-    if (!s) return null;
+    if (!s) {
+      noteSessionMiss(headers, { reason: "auth_session_missing", member: null, authUser: null });
+      return null;
+    }
     // セッションの見張り（K-20・D-125.140・D-128.120）：操作が無い 12 時間・最長 7 日・国か端末が変わったら閉じて 401。
     //   同じ国の中で IP だけ変わったら記録だけ（security_events）。生きていれば最後に見た時刻を進める。
     //   直前の本人確認の時刻（K-14）と同意し直しの印（K-53）も同じ 1 本の文で引く（K-233。session_check は from の中で 1 回だけ動く）
@@ -83,11 +91,22 @@ export function createSessionResolver(auth: Auth, appPool: pg.Pool) {
       [s.session.id, countryOf(headers), deviceOf(headers.get("user-agent")), ipOf(headers)],
     );
     const row = r.rows[0];
-    if (!row) return null; // 失効済み・会社に属していない・人が抜けた・見張りで閉じた
+    if (!row) {
+      // 失効済み・会社に属していない・人が抜けた・見張りで閉じた
+      noteSessionMiss(headers, { reason: "session_check_empty", member: null, authUser: idTag(s.user.id) });
+      return null;
+    }
     // 運営の会社のセッション（K-944・D-156.2）：運営の人（生きている ops_members）のパスキーのセッションだけを運営として解く（2 層目）。
     //   運営の人でない・外された・入り方がパスキーでないセッションは解かない（401）。顧客の会社のセッションは null で、今までどおり下へ
     //   パスキーを付けるだけのセッション（K-945・入り方 ops_setup）は 'setup'：同じ運営の文脈で、付けるまで進めない（mfaPending true・運営の口は 403 MFA_REQUIRED）
-    if (row.ops !== null && row.ops !== "ops" && row.ops !== "setup") return null;
+    if (row.ops !== null && row.ops !== "ops" && row.ops !== "setup") {
+      noteSessionMiss(headers, {
+        reason: "ops_not_allowed",
+        member: idTag(row.member_id),
+        authUser: idTag(s.user.id),
+      });
+      return null;
+    }
     if (row.ops === "ops" || row.ops === "setup")
       return {
         // 会社をまたぐ運営の文脈（tenantId null）。指す会社は入口（middleware/tenant.ts）が x-tenant-id で足す
