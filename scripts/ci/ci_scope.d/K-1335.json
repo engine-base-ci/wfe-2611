@@ -1,0 +1,19 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "04_design/logo/**",
+    "04_design/DESIGN-kaname.md",
+    "apps/web/components/k/brand-shapes.generated.ts",
+    "apps/web/styles/brand-welcome.generated.css",
+    "pnpm-lock.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1335_logo_kit_test.py"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1335_logo_kit_test.py": "ロゴの作り手を子プロセスで一時の置き場に流し、書体の部品を node_modules から読む・正本と出来上がりを字で読む・K-1335"
+ }
+}
