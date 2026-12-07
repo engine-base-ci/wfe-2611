@@ -1,0 +1,69 @@
+/* ようこそ（K-1338・正本 components.brand-welcome）。画面いっぱいの重ねの真ん中に、高さ 230 の絵（石 3 つ・名前の線）。
+   1 巡の動きは作り手（04_design/logo/gen_kit.py）が書く styles/brand-welcome.generated.css。ここは当てて繰り返すだけで、動きの名前を作らない。
+   動かすのは transform と opacity だけ（配置を動かさない） */
+.k-brand-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-s-lg);
+  padding: var(--k-s-md);
+  min-height: var(--k-c-brand-welcome-height);
+  background: var(--k-surface);
+  color: var(--k-on-surface);
+}
+
+.k-brand-welcome-art {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: var(--k-c-brand-welcome-height);
+  overflow: visible;
+}
+
+.k-brand-welcome-stone {
+  fill: var(--k-primary);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: k-brand-welcome-roll var(--k-c-brand-welcome-cycle) linear infinite;
+}
+
+.k-brand-welcome-stone[data-part="mid"] {
+  transform-origin: center bottom;
+  animation-name: k-brand-welcome-drop-mid;
+}
+
+.k-brand-welcome-stone[data-top] {
+  fill: var(--k-brand-mint);
+  transform-origin: center bottom;
+  animation-name: k-brand-welcome-drop-top;
+}
+
+.k-brand-welcome-word {
+  fill: var(--k-primary);
+  transform-box: fill-box;
+  animation: k-brand-welcome-word var(--k-c-brand-welcome-cycle) linear infinite;
+}
+
+.k-brand-welcome-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--k-s-sm);
+  max-inline-size: 100%;
+}
+
+/* 動きを減らす設定：動きを付けず、出来上がりの形（3 つ積んで名前が出た形）で止める */
+@media (prefers-reduced-motion: reduce) {
+  .k-brand-welcome-stone,
+  .k-brand-welcome-stone[data-part="mid"],
+  .k-brand-welcome-stone[data-top],
+  .k-brand-welcome-word {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
