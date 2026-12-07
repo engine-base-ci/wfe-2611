@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["packages/errors/test/errors.test.ts", "scripts/ci/g65.d/K-1371.txt"], "tests": ["scripts/ci/k1371_db_test_order_test.py"]}
+ ],
+ "reads_ok": {
+  "scripts/ci/k1371_db_test_order_test.py": "DB の試験のファイル（git ls-files の packages/*/test/*.ts・apps/*/test/**/*.ts）を字で読み、repository の list の答えを並び順を決めずに 1 行目で見る所を数える（K1371-ORD-001〜003）。errors.test.ts の自分の行を id で取る形を字で見る。作りものは tempfile の中。G65 が毎回流す（K-1371）"
+ }
+}
