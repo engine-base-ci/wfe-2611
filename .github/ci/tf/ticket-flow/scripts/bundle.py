@@ -302,7 +302,7 @@ def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> d
     tip = rev(c, head)
     pr = pr_of(c, head, base)
     if not head.startswith("r/") and tip != pushed(c, head):
-        ci_mod.secret_scan(c, f"refs/heads/{base}..{tip}")
+        ci_mod.secret_scan(c, tip, base)
         git(c.root, "push", "-q", "--force", c.cfg["remote"], f"{tip}:refs/heads/{head}")
         git(c.root, "update-ref", f"refs/tf/pushed/{head}", tip)
         pr = pr_of(c, head, base)                      # 上げ直した版の結果を読む（前の版のぶつかり・前に合わせた PR を残さない）
