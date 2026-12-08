@@ -405,6 +405,21 @@ def check_head(name: str) -> str:
     return f"cutcheck/{name}"
 
 
+def sync_head(v: str) -> str:
+    """追いつきの PR（tf-sync/<版> → r/<版>・bundle.py catchup）の head：r/<版> の先頭と GitHub の本線の先頭を親に持つ合わせのコミット（tf-redesign 44）"""
+    return f"tf-sync/{v}"
+
+
+def merge_tree(root: pathlib.Path, a: str, b: str) -> tuple[str, list[str]]:
+    """a と b を合わせた木（git merge-tree）と、ぶつかった道（無ければ空）。合わせのコミットを作る側（catchup）と見る側（tf-gate ⑦）の 1 つの規則"""
+    r = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", "merge-tree", "--write-tree", "--name-only", "--no-messages", a, b],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode not in (0, 1) or not r.stdout.strip():
+        raise FlowError(f"git merge-tree {a[:12]} {b[:12]}：{r.stderr.strip()[:300]}")
+    tree, *clash = r.stdout.splitlines()
+    return tree, [f for f in clash if f] if r.returncode else []
+
+
 def head_name(head, ref: str) -> str | None:
     """枝 ref が head（cut_head か check_head）の形なら名前（版か係の枝）、違えば None。名前は字を確かめる（任意の字を命令に混ぜない）"""
     pre = head("")

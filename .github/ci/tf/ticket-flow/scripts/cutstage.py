@@ -391,9 +391,40 @@ def send_pr(c, ids: list[str], cut: str) -> None:
     if not git(c.root, "ls-remote", "--heads", c.cfg["remote"], f"refs/heads/{base}", check=False):
         raise FlowError(f"{base} が GitHub に無い。版の始めに代表が本線から {base} を作る（c/** を作れるのは管理者だけ）")
     bundle.head_free(c, head, base)
+    before_send(c, base, git(c.root, "rev-parse", cut))
     git(c.root, "update-ref", f"refs/heads/{head}", git(c.root, "rev-parse", cut))
     pr = bundle.open_pr(c, head, base, f"chore: {name} 切る段の検査（合わせない・台が検査を流す）", auto=False, tr={})
+    no_conflict(pr, head, base)
     print(f"切る段の検査の PR（{head} → {base}・{pr['url']}）に上げた。台がその回で検査を流す（組は容量 {capacity(c)} まで）")
+
+
+def before_send(c, base: str, tip: str) -> None:
+    """検査の PR を上げる前に手元で見る（GitHub はぶつかる PR に回を作らず、workflow が無ければ回は出ない：待って止まらない・TF-43）：
+    GitHub の base（c/<版>）に切る段の検査の workflow と .github/ci/tf の写しが在り、上げる tip が base とぶつからない。無い・ぶつかれば上げずに赤"""
+    import trust  # noqa: PLC0415
+    rm = c.cfg["remote"]
+    git(c.root, "fetch", "-q", rm, f"+refs/heads/{base}:refs/remotes/{rm}/{base}")
+    at = git(c.root, "rev-parse", f"refs/remotes/{rm}/{base}")
+    lack = [p for p in (f".github/workflows/{trust.CUT_CHECK}", CHECK_DIR)
+            if subprocess.run(["git", "-C", str(c.root), "cat-file", "-e", f"{at}:{p}"], capture_output=True).returncode != 0]
+    if lack:
+        raise FlowError(f"GitHub の {base}（{at[:10]}）に {'・'.join(lack)} が無い：検査の PR を上げても台の回が出ない。上げない。"
+                        f"本線に入れて（workflow は雛形 assets/cutcheck.example.yml から tf-fix/<名前> の PR・写しは setup.py sync-ci）、"
+                        f"代表が {base} を本線に合わせてから --check を流し直す")
+    r = subprocess.run(["git", "-C", str(c.root), "-c", "core.quotepath=off", "merge-tree", "--write-tree", "--name-only", at, tip],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        files = [ln for ln in r.stdout.split("\n\n", 1)[0].splitlines()[1:] if ln.strip()]
+        raise FlowError(f"切る段の枝（{tip[:10]}）が GitHub の {base}（{at[:10]}）とぶつかる"
+                        f"{'：' + ', '.join(files[:8]) if files else '（' + r.stderr.strip()[:200] + '）'}。GitHub はぶつかる PR に回を作らない。上げない。"
+                        f"切る段の枝に {base} を取り込んでぶつかりを直してから --check を流し直す")
+
+
+def no_conflict(pr: dict | None, head: str, base: str) -> None:
+    """上げた後：GitHub が検査の PR を CONFLICTING と言えば待たずに赤（回は出ない・TF-43）"""
+    if pr and pr.get("state") == "OPEN" and pr.get("mergeable") == "CONFLICTING":
+        raise FlowError(f"切る段の検査の PR（{head} → {base}・{pr.get('url')}）を GitHub が CONFLICTING（ぶつかる）と言う。GitHub はぶつかる PR に回を作らない。"
+                        f"切る段の枝に {base} を取り込んでぶつかりを直してから --check を流し直す")
 
 
 CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github/ci・入れ直しは setup.py sync-ci の PR・台は合わせる先から取り出して動かす）
@@ -486,8 +517,12 @@ def wait_ci(c, ids: list[str], cut: str) -> None:
     import time  # noqa: PLC0415
     import cutcheck  # noqa: PLC0415
     limit = time.time() + float((c.cfg.get("cut") or {}).get("check_wait_min", 30)) * 60
+    import bundle  # noqa: PLC0415
     left, reds = list(ids), {}
+    name = cut[2:] if cut.startswith("c/") else cut
+    head, base = check_head(name), f"c/{lane_base(c, name)}"
     while left and time.time() < limit:
+        no_conflict(bundle.pr_of(c, head, base), head, base)   # 待つ間に GitHub がぶつかると言えば待たない
         for tid in list(left):
             blobs = cutcheck.cut_blobs(c, tid, cut)[0]
             text, _art, _w = ci_result(c, tid, cut, blobs)

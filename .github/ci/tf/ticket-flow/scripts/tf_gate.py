@@ -16,12 +16,14 @@ PR が求める物（束か版のチケットの行）は demand() の 1 つの�
 PR の種類：束（b/<版>-<番> → r/<版>）・切る段（cut/<版> → r/<版>）・版（r/<版> → 本線）・写し（tf-ci/<印> → 本線・.github/ci の下だけ・
 setup.py sync-ci が開く・試験は流さない・持ち主の承認は GitHub が求める）・切る段の検査（cutcheck/<版か係の枝> → c/<版>・合わせない・試験は流さない・38）・
 本線の直し（tf-fix/<名前> → 本線・.github の下と設定 ci.generators（.github/workflows を作る生成器の道）だけ・管理者が上げる・試験は流さない・
-持ち主の承認は GitHub が求める・tf-redesign 39）。見る物：
+持ち主の承認は GitHub が求める・tf-redesign 39）・追いつき（tf-sync/<版> → r/<版>・head は r/<版> の先頭と GitHub の本線の先頭を親に持つ
+合わせのコミット・bundle.py catchup が開く・試験は流さない・持ち主の承認は r/** のコード所有者が求める・tf-redesign 41・44）。見る物：
 ① 束が変えたのは持ち主の無いファイルだけで、束のチケットの changes: の中 ② 切る段が変えたのは持ち主の物だけ（持ち主の承認は GitHub が求める）・
 どの PR もシンボリックリンクと別の置き場（submodule）を入れない
 ③ 束か版のチケットの行が JUnit で全部 pass（チケットごとに行が 1 本以上） ④ CI が流した木（--tested）＝合わせる先の木＋変えたファイル
 ⑤ 同じ head に開いた PR は 1 本・head は同じ置き場（fork でない）・前の束は入っていて自分はまだ入っていない
 ⑥ CODEOWNERS を GitHub が全部読めて、持ち主（approvers）が置き場に書ける（コード所有者の承認が黙って要らなくならない）。
+⑦ 追いつきの PR は head の親がちょうど 2 つ（合わせる先の先頭と GitHub の本線の先頭）で、木が 2 つを git merge-tree で合わせた木と同じ（ほかの物を混ぜない）。
 git の失敗・読めない物・欠けた物は全部赤。
 """
 from __future__ import annotations
@@ -38,13 +40,13 @@ import sys
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import FlowError, check_head, cut_head, head_name, header_scalar, parse_ticket, path_hits  # noqa: E402
+from common import FlowError, check_head, cut_head, head_name, header_scalar, merge_tree, parse_ticket, path_hits, sync_head  # noqa: E402
 
 CONFIG = ".github/ticket-flow/gate.json"
 GUARD = (".github/", ".claude/", "/ticket-flow.yaml")     # 管理者が本線に直接入れる物（どの PR でも変えない）
 PUSH = (".github/workflows/", ".github/actions/", ".github/ticket-flow/", ".github/CODEOWNERS")   # push のルールで守る道（workflow の定義・持ち主の一覧・gate.json）
 CI_COPY = ".github/ci/"                                    # 担当が push できる .github の下（スキルの写しと CI の台本・写しの PR だけが変える・tf-redesign 36）
-NO_TEST = ("cut", "ci", "cutcheck", "fix")                 # 試験を流さない PR の種類（切る段・写し・切る段の検査・本線の直し）
+NO_TEST = ("cut", "ci", "cutcheck", "fix", "catchup")      # 試験を流さない PR の種類（切る段・写し・切る段の検査・本線の直し・追いつき）
 TESTS = ("test/", "tests/", "__tests__/", "spec/", "*.test.*", "*.spec.*", "test_*.py", "*_test.py", "*_test.go", "*_test.rs")   # 試験の道（設定 tests_paths で足す・common.is_test も同じ一覧）
 # code_paths の中でも持ち主に戻す物（試験の道具・設定・部品の入れ方・取り込んだ部品の置き場）。設定 gate_deny で足せる
 OWNED = (".*", "*.toml", "*.ini", "*.cfg", "*.lock", "*.lockb", "*.pth", "*.mk", "*.config.*", "package.json", "package-lock.json", "pnpm-lock.yaml",
@@ -219,9 +221,12 @@ def target(g: dict, base_ref: str, head_ref: str) -> tuple[str, str, str]:
         return "ci", "", ""
     if re.fullmatch(r"tf-fix/.+", head_ref) and base_ref == g["mainline"]:
         return "fix", "", ""
+    if (x := head_name(sync_head, head_ref)) and base_ref == f"r/{x}":
+        return "catchup", x, ""
     raise FlowError(f"PR {head_ref} → {base_ref} は束（b/<版>-<番> → r/<版>）・切る段（{cut_head('<版>')} → r/<版>）・版（r/<版> → {g['mainline']}）・"
                     f"写し（tf-ci/<印> → {g['mainline']}）・切る段の検査（{check_head('<版>')} → c/<版>）・"
-                    f"本線の直し（tf-fix/<名前> → {g['mainline']}・.github と ci.generators だけ）のどれでもない")
+                    f"本線の直し（tf-fix/<名前> → {g['mainline']}・.github と ci.generators だけ）・"
+                    f"追いつき（{sync_head('<版>')} → r/<版>・bundle.py catchup）のどれでもない")
 
 
 def tickets_of(root: pathlib.Path, g: dict, kind: str, v: str, b: str, at: str) -> tuple[list[str], dict, list[str]]:
@@ -250,7 +255,7 @@ def demand(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, hea
     """PR が求める物の 1 つの一覧：{"kind", "version", "bundle", "ids", "mds", "rows", "deps"}。束の並びとチケットは、束なら合わせる先、
     切る段と版なら head の木から読む。CI の入力（fields_of）と判定（check）は両方ここから作る（別に書かない）"""
     kind, v, b = target(g, base_ref, head_ref)
-    if kind in ("ci", "cutcheck", "fix"):         # 写し・切る段の検査・本線の直しの PR はチケットの行を求めない（変えてよい道は ② が見る・検査の PR は台の cutcheck.yml が流す）
+    if kind in ("ci", "cutcheck", "fix", "catchup"):   # 写し・切る段の検査・本線の直し・追いつきの PR はチケットの行を求めない（変えてよい道は ② が見る・検査の PR は台の cutcheck.yml が流す）
         return {"kind": kind, "version": v, "bundle": b, "ids": [], "mds": {}, "deps": [], "rows": []}
     ids, mds, deps = tickets_of(root, g, kind, v, b, base if kind == "bundle" else head)
     return {"kind": kind, "version": v, "bundle": b, "ids": ids, "mds": mds, "deps": deps, "rows": [r for t in ids for r in mds[t]["rows"]]}
@@ -271,6 +276,8 @@ def scope_problems(root: pathlib.Path, g: dict, base: str, head: str, base_ref: 
     info = demand(root, g, base, head, base_ref, head_ref)
     kind, ids, mds = info["kind"], info["ids"], info["mds"]
     probs = [] if files else ["この PR は何も変えていない（変える物の無い PR は出さない）"]
+    if kind == "catchup":                         # 追いつきは本線の PR が見た物と r/<版> の合わせ：道は見ず、親と木を check（⑦）が見る
+        return probs, info
     probs += [f"② 道 {f!r} に改行・タブなどの制御の字がある（道は印字できる字だけ）" for f in files if CTRL.search(f)]
     copy = lambda f: kind == "ci" and f.startswith(CI_COPY)  # noqa: E731  写しの PR が変えてよいのは .github/ci の下だけ
     gens = g.get("generators") or []
@@ -365,12 +372,14 @@ def owner_problems(fx: dict) -> list[str]:
     return probs + ([] if fx["owners"] else ["⑥ 持ち主（設定 approvers）が無い"])
 
 
-def facts(repo: str, number: str, head: str, base_ref: str, approvers: list[str]) -> dict:
-    """tf-gate が読む GitHub の事実：同じ head に開いた PR の番号・合わせる先に入った束・PR の head が別の置き場（fork）か・コード所有者の読み"""
+def facts(repo: str, number: str, head: str, base_ref: str, approvers: list[str], mainline: str = "") -> dict:
+    """tf-gate が読む GitHub の事実：同じ head に開いた PR の番号・合わせる先に入った束・PR の head が別の置き場（fork）か・コード所有者の読み・
+    （追いつきの PR だけ）GitHub の本線の先頭"""
+    tip = {"mainline": ((_api(f"repos/{repo}/branches/{mainline}", many=False).get("commit") or {}).get("sha") or "")} if mainline else {}
     merged = [p["head"]["ref"][2:] for p in _api(f"repos/{repo}/pulls?state=closed&base={base_ref}&per_page=100") if p.get("merged_at")]
     prs = sorted(p.get("number") for p in _api(f"repos/{repo}/commits/{head}/pulls") if p.get("state") == "open")
     me = _api(f"repos/{repo}/pulls/{number}", many=False)
-    return {"prs": prs, "merged": merged, "fork": ((me.get("head") or {}).get("repo") or {}).get("full_name") != repo, **owner_facts(repo, approvers)}
+    return {"prs": prs, "merged": merged, "fork": ((me.get("head") or {}).get("repo") or {}).get("full_name") != repo, **owner_facts(repo, approvers), **tip}
 
 
 def fact_problems(info: dict, fx: dict | None) -> list[str]:
@@ -385,10 +394,31 @@ def fact_problems(info: dict, fx: dict | None) -> list[str]:
     return probs + owner_problems(fx) + ([f"⑤ 前の束 {', '.join(miss)} が r/{info['version']} にまだ入っていない（順を飛ばさない）"] if miss else [])
 
 
+def catchup_problems(root: pathlib.Path, base: str, head: str, fx: dict | None) -> list[str]:
+    """⑦ 追いつきの PR（tf-sync/<版> → r/<版>）：head の親がちょうど 2 つ（合わせる先の先頭 base と GitHub の本線の先頭）で、
+    木が 2 つを merge_tree で合わせた木と同じ（catchup が作った形だけ・手で作った物は赤）"""
+    tip = (fx or {}).get("mainline") or ""
+    if not tip:
+        return ["⑦ GitHub の本線の先頭を読めていない（追いつきの PR は head の親と木を本線の先頭と照らす）"]
+    redo = "（手で作らない・bundle.py catchup で作り直す）"
+    try:
+        parents = git(root, "rev-list", "--parents", "-n1", head).split()[1:]
+        if len(parents) != 2 or set(parents) != {base, tip}:
+            return [f"⑦ 追いつきの PR の head（{head[:12]}）の親 {[p[:12] for p in parents]} が、合わせる先の先頭（{base[:12]}）と "
+                    f"GitHub の本線の先頭（{tip[:12]}）のちょうど 2 つでない{redo}"]
+        want, clash = merge_tree(root, base, tip)
+        got = git(root, "rev-parse", f"{head}^{{tree}}").strip()
+    except FlowError as e:
+        return [f"⑦ 追いつきの PR の head（{head[:12]}）の親と木を読めない：{e}"]
+    if clash:
+        return [f"⑦ 合わせる先と本線がぶつかる（{', '.join(clash[:5])}）。追いつきは手で解かない"]
+    return [] if got == want else [f"⑦ 追いつきの PR の head（{head[:12]}）の木が、合わせる先と本線の先頭を合わせた木と違う（ほかの物を混ぜない）{redo}"]
+
+
 def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str, junit: pathlib.Path, tested: str,
           prepare_result: str = "success", test_result: str = "success", fx: dict | None = None, attempt: str = "1") -> dict:
-    """① 〜 ⑤ を全部見て、赤を全部まとめて返す（{"ok", "kind", "scope", "reds"（チケット → 行の赤）, "outside", "steps"}）。承認は見ない（GitHub）。
-    集計：前の組（prepare・test）が全部 success（切る段の PR だけは試験を流さないので test は skipped）でなければ赤。
+    """① 〜 ⑤ と ⑦（追いつき）を全部見て、赤を全部まとめて返す（{"ok", "kind", "scope", "reds"（チケット → 行の赤）, "outside", "steps"}）。承認は見ない（GitHub）。
+    集計：前の組（prepare・test）が全部 success（試験を流さない種類 NO_TEST は test が skipped）でなければ赤。
     回の流し直し（attempt が 1 でない・分からない）は赤：必須の確かめは同じ名前の一番新しい回だけを見るので、流し直しの緑で前の赤を消させない"""
     res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": []}
     if attempt != "1":
@@ -397,7 +427,7 @@ def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head
     try:
         res["kind"] = kind = target(g, base_ref, head_ref)[0]
         res["scope"], info = scope_problems(root, g, base, head, base_ref, head_ref)
-        res["scope"] += fact_problems(info, fx)
+        res["scope"] += fact_problems(info, fx) + (catchup_problems(root, base, head, fx) if kind == "catchup" else [])
         want_test = "skipped" if kind in NO_TEST else "success"
         res["steps"] += [f"組 {n} が {r}（{w} でなければ赤）" for n, r, w in (("prepare", prepare_result, "success"), ("test", test_result, want_test)) if r != w]
         if kind not in NO_TEST:
@@ -431,9 +461,9 @@ def main() -> int:
             sys.stdout.write(output_lines({"run": "false" if info["kind"] in NO_TEST else "true",
                                            "fields": json.dumps(fields_of(g, info, a.base), ensure_ascii=False)}))
             return 0
-        target(g, a.base_ref, a.head_ref)                # 枝の名前の字を確かめてから API の道に使う
+        kind = target(g, a.base_ref, a.head_ref)[0]      # 枝の名前の字を確かめてから API の道に使う
         res = check(root, g, a.base, a.head, a.base_ref, a.head_ref, pathlib.Path(a.junit), a.tested, a.prepare_result, a.test_result,
-                    facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"]) if a.repo and a.pr.isdigit() else None, a.attempt)
+                    facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"], g["mainline"] if kind == "catchup" else "") if a.repo and a.pr.isdigit() else None, a.attempt)
     except FlowError as e:
         if a.cmd == "scope":
             return red_out([str(e)])
