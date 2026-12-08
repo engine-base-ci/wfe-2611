@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+"""合わせてよいかの確かめ tf-gate（templates/tf-gate.yml・pull_request）。決めるのは GitHub：置き場のルールがこの 1 つの確かめ（GitHub Actions の物だけ）を必須にし、
+承認は GitHub の仕組みそのもの（r/** は承認 0 件＋コード所有者の承認必須・本線は承認 1 件必須）。この台本は承認を読まない
+（同じ head に付いた赤は後の緑で消えない＝承認で流し直す形は動かない・tf-redesign 17「実測 2」）。手元の bundle.py done とフック tests_lock.py も同じ物を呼ぶ。
+
+  tf_gate.py scope --base <sha> --head <sha> --base-ref <枝> --head-ref <枝>     PR の種類と CI の入力（GITHUB_OUTPUT の形で出す）
+  tf_gate.py check --base <sha> --head <sha> --base-ref <枝> --head-ref <枝> --tested <sha> --junit <dir>
+                   --prepare-result <結果> --test-result <結果> --repo <置き場> --pr <番号> [--out <verdict.json>]
+
+持ち主の集合は owners() の 1 つの一覧（CODEOWNERS の形・後に当たる行が勝つ）。CODEOWNERS・push のルール（trust.py）・この判定は全部ここから作る：
+既定は全部が持ち主の物で、設定 code_paths（束で変えてよい実装の道の型の一覧・既定は無い：無い・空なら赤）だけが外れる。試験・チケット・確かめ・
+設定・部品の入れ方・取り込んだ部品の置き場は中でも持ち主に戻る（新しく作る物も）。code_paths と持ち主の物は重ねない（在るファイルが両方に当たれば
+setup.py check と毎回の照らしが赤・overlap_problems）。CI が動かす物は名指しを読んで追わない：code_paths を実装の道だけにして外に置く。
+PR が求める物（束か版のチケットの行）は demand() の 1 つの一覧で、CI の入力（scope・fields_of）と判定（check）の両方がそこから作る。
+読む物は全部、合わせる先（base）の木（この台本・gate.json・束の並び・チケット。切る段と版の PR は守られた r/<版> から出た head）。
+PR の種類：束（b/<版>-<番> → r/<版>）・切る段（cut/<版> → r/<版>）・版（r/<版> → 本線）。見る物：
+① 束が変えたのは持ち主の無いファイルだけで、束のチケットの changes: の中 ② 切る段が変えたのは持ち主の物だけ（持ち主の承認は GitHub が求める）・
+どの PR もシンボリックリンクと別の置き場（submodule）を入れない
+③ 束か版のチケットの行が JUnit で全部 pass（チケットごとに行が 1 本以上） ④ CI が流した木（--tested）＝合わせる先の木＋変えたファイル
+⑤ 同じ head に開いた PR は 1 本・head は同じ置き場（fork でない）・前の束は入っていて自分はまだ入っていない
+⑥ CODEOWNERS を GitHub が全部読めて、持ち主（approvers）が置き場に書ける（コード所有者の承認が黙って要らなくならない）。
+git の失敗・読めない物・欠けた物は全部赤。
+"""
+from __future__ import annotations
+
+import argparse
+import functools
+import json
+import os
+import pathlib
+import posixpath
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from common import FlowError, header_scalar, parse_ticket, path_hits  # noqa: E402
+
+CONFIG = ".github/ticket-flow/gate.json"
+GUARD = (".github/", ".claude/", "/ticket-flow.yaml")     # 管理者が本線に直接入れる物（どの PR でも変えない）
+PUSH = (".github/",)                                       # push のルールでも守る道（PR が流す workflow の定義）
+TESTS = ("test/", "tests/", "__tests__/", "spec/", "*.test.*", "*.spec.*", "test_*.py", "*_test.py", "*_test.go", "*_test.rs")   # 試験の道（設定 tests_paths で足す・common.is_test も同じ一覧）
+# code_paths の中でも持ち主に戻す物（試験の道具・設定・部品の入れ方・取り込んだ部品の置き場）。設定 gate_deny で足せる
+OWNED = (".*", "*.toml", "*.ini", "*.cfg", "*.lock", "*.lockb", "*.pth", "*.mk", "*.config.*", "package.json", "package-lock.json", "pnpm-lock.yaml",
+         "pnpm-workspace.yaml", "tsconfig*.json", "requirements*.txt", "Pipfile*", "go.mod", "go.sum", "conftest.py", "noxfile.py", "setup.py",
+         "sitecustomize.py", "usercustomize.py", "Makefile", "makefile", "GNUmakefile", "Dockerfile*", "docker-compose*", "jest.setup.*",
+         "setupTests.*", "__mocks__/", "node_modules/", "vendor/", "bower_components/", ".venv/", "venv/", "site-packages/", "__pycache__/",
+         "dist/", "build/", "coverage/")
+WIDE = ("tf-probe", "tf-probe/tf-probe.tf-probe")          # code_paths の型がこれに当たれば広すぎる（どの名前・どの拡張子にも当たる）
+DEMAND = ("{tickets}", "{rows}")                           # 束の CI の入力が必ず持つ物（tf-gate が求める行と同じ一覧を CI に渡す）
+BAD_CHARS = re.compile(r"[\s\[\]!#\\{}]")                  # CODEOWNERS が黙って飛ばす行の字
+CTRL = re.compile(r"[\x00-\x1f\x7f]")                       # 道に許さない字（改行・タブなど。正規表現の当て外しと CODEOWNERS の読み違いを作る）
+REF = re.compile(r"[A-Za-z0-9._/-]{1,120}")
+BAD_CASE = ("failure", "error", "skipped", "flakyFailure", "flakyError", "rerunFailure", "rerunError")
+
+
+def gate_config(cfg: dict) -> dict:
+    """gate.json の中身（setup.py gate が書く・手元は同じ物を設定から作る）。道の字と code_paths の形はここで確かめる"""
+    b, t = cfg.get("bundle") or {}, cfg["tickets"]
+    if not isinstance(cfg.get("code_paths"), list) or not cfg["code_paths"] or not all(isinstance(x, str) for x in cfg["code_paths"]):
+        raise FlowError("設定 code_paths（束で変えてよい実装の道の型の一覧）が無いか空か一覧でない。既定は無い：プロジェクトごとに実装の道だけを書く")
+    g = {"tickets": t, "tests": test_globs(cfg), "code_paths": list(cfg["code_paths"]),
+         "changes_ignore": list(cfg.get("changes_ignore") or []), "mainline": cfg.get("remote_mainline") or cfg["mainline"],
+         "approvers": [str(x).lstrip("@") for x in cfg.get("approvers") or []], "deny": list(cfg.get("gate_deny") or []),
+         "plan": b.get("file") or f"{t['dir'].rstrip('/')}/bundles/{{version}}.yaml",
+         "ci_fields": b.get("ci_fields") or {}, "full_fields": b.get("full_fields") or {}}
+    bad = [p for p in [*g["code_paths"], *g["tests"], *g["deny"]] if not p or BAD_CHARS.search(p) or CTRL.search(p)]
+    bad += [p for p in g["code_paths"] if p not in bad and any(hits([p], w) for w in WIDE)]
+    if bad:
+        raise FlowError(f"設定の道 {', '.join(map(repr, bad))} が使えない（空白・[ ] ! # \\ {{ }} は CODEOWNERS が黙って飛ばす。"
+                        "code_paths はどの名前にも当たる型（* ・** ・**/*）にしない：外は全部持ち主の物）")
+    kw = dict.fromkeys(("bundle", "version", "tickets", "rows", "base"), "")
+    for k in ("ci_fields", "full_fields"):
+        try:
+            [str(x).format(**kw) for x in g[k].values()]
+        except (KeyError, IndexError, ValueError) as e:
+            raise FlowError(f"設定 bundle.{k} の {{…}} が使えない（{e}）。使えるのは {{bundle}} {{version}} {{tickets}} {{rows}} {{base}}")
+    if g["ci_fields"] and not any(d in str(x) for x in g["ci_fields"].values() for d in DEMAND):
+        raise FlowError("設定 bundle.ci_fields に {tickets} か {rows} が無い（束の CI は tf-gate が求める行と同じ一覧で流す。別に書かない）")
+    return g
+
+
+def test_globs(cfg: dict) -> list[str]:
+    """試験の道の 1 つの一覧（CODEOWNERS の形）：持ち主の一覧（owners）・凍結（frozen）・common.is_test が全部これを使う"""
+    return list(dict.fromkeys([*TESTS, *(cfg.get("tests_paths") or [])]))
+
+
+@functools.lru_cache(maxsize=4096)
+def _rx(p: str) -> re.Pattern:
+    """CODEOWNERS の 1 行の形 → 正規表現（/ で始まるか途中に / があれば根から・末の / は置き場・** は階層をまたぐ・根からの * の行は下の階層に当てない）"""
+    anchored, body, out, i = p.startswith("/") or "/" in p.rstrip("/"), p.strip("/"), "", 0
+    while i < len(body):
+        step = next(((s, r) for s, r in (("**/", "(?:.*/)?"), ("**", ".*"), ("*", "[^/]*"), ("?", "[^/]")) if body.startswith(s, i)), (body[i], re.escape(body[i])))
+        out, i = out + step[1], i + len(step[0])
+    tail = "/.*" if p.endswith("/") else "" if anchored and any(ch in body.rsplit("/", 1)[-1] for ch in "*?") else "(?:/.*)?"
+    return re.compile(("" if anchored else "(?:.*/)?") + out + tail, re.S)
+
+
+def last(rules: list[tuple[str, object]], f: str) -> object:
+    """当たる行のうち最後の物の値（CODEOWNERS と同じ・当たらなければ None）"""
+    return next((v for p, v in reversed(rules) if _rx(p).fullmatch(f)), None)
+
+
+def hits(pats, f: str) -> bool:
+    return any(_rx(p).fullmatch(f) for p in pats)
+
+
+def held(g: dict) -> list[str]:
+    """code_paths の中でも持ち主に戻す物（試験・チケット・束の並び・守りのファイル・設定と部品の入れ方・gate_deny）"""
+    return list(dict.fromkeys([*g["tests"], f"/{g['tickets']['dir'].strip('/')}/", "/" + g["plan"].replace("{version}", "*"), *GUARD, *OWNED, *g["deny"]]))
+
+
+def owners(g: dict) -> list[tuple[str, bool]]:
+    """承認の集合の 1 つの一覧：(道, 持ち主の承認が要るか)。CODEOWNERS・push のルール・凍結（frozen）・フック tests_lock は全部ここから作る。
+    持ち主の無い行は code_paths だけ（免除の行を足さない）"""
+    return [("*", True), *((p, False) for p in g["code_paths"]), *((p, True) for p in held(g))]
+
+
+def frozen(g: dict, f: str) -> bool:
+    """承認の要るファイル＝持ち主の物＝CODEOWNERS で持ち主の付くファイル（同じ一覧の最後に当たる行）。束の PR では変えない・切る段の PR だけが変える"""
+    return bool(last(owners(g), f))
+
+
+def git(root: pathlib.Path, *a: str) -> str:
+    """git を呼ぶ（名前は引用符なしの UTF-8）。失敗は赤（空の一覧で緑にしない）"""
+    r = subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(root), *a], capture_output=True, text=True, encoding="utf-8", errors="surrogateescape")
+    if r.returncode != 0:
+        raise FlowError(f"git {' '.join(a[:2])} が失敗した：{r.stderr.strip()[:200]}")
+    return r.stdout
+
+
+def show(root: pathlib.Path, rev: str, path: str) -> str | None:
+    """木 rev の道の中身。無ければ None・git の失敗（rev が無い・読めない）は赤（無いと読み違えて緑にしない）"""
+    run = lambda *a: subprocess.run(["git", "--literal-pathspecs", "-C", str(root), *a], capture_output=True, text=True, encoding="utf-8", errors="replace")  # noqa: E731
+    r = run("ls-tree", "-z", "--full-tree", rev, "--", path)
+    if r.returncode == 0 and not r.stdout:
+        return None
+    r = r if r.returncode else run("show", f"{rev}:{path}")
+    if r.returncode != 0:
+        raise FlowError(f"git の {rev[:12]}:{path} の読みが失敗した：{r.stderr.strip()[:200]}")
+    return r.stdout
+
+
+def tree(root: pathlib.Path, rev: str) -> dict[str, tuple[str, str]]:
+    """木の全部：道 → (mode, sha)"""
+    out = {}
+    for ent in git(root, "ls-tree", "-r", "-z", "--full-tree", rev).split("\0"):
+        if ent:
+            meta, path = ent.split("\t", 1)
+            out[path] = (meta.split()[0], meta.split()[2])
+    return out
+
+
+def changed(root: pathlib.Path, base: str, head: str) -> dict[str, tuple[str, str]]:
+    """分かれ目から head までに変えたファイル → head の (mode, sha)（消したら ("000000", "")）。-z で読む（日本語・空白・引用符の名前）"""
+    parts, out = git(root, "diff", "-z", "--raw", "--no-renames", "--no-abbrev", f"{base}...{head}").split("\0"), {}
+    for meta, path in zip(parts[0::2], parts[1::2]):
+        if meta.startswith(":"):
+            m = meta[1:].split()
+            out[path] = (m[1], "" if m[1] == "000000" else m[3])
+    return out
+
+
+def overlap_problems(root: pathlib.Path, rev: str, g: dict) -> list[str]:
+    """code_paths と持ち主の物を重ねない：木 rev の在るファイルが code_paths と持ち主に戻す物（試験の形の外）の両方に当たれば赤。
+    CI が動かす物は名指しを読んで追わない：code_paths を実装の道だけにすれば、台本・設定は外（持ち主の物）に残る"""
+    keep = [p for p in held(g) if p not in g["tests"]]
+    bad = sorted(f for f in tree(root, rev) if hits(g["code_paths"], f) and hits(keep, f))
+    return [f"code_paths（{', '.join(g['code_paths'])}）が持ち主の物と重なる：{', '.join(bad[:8])}{f' ほか {len(bad) - 8} 本' if len(bad) > 8 else ''}。"
+            "code_paths を実装の道だけに狭める（設定・台本・部品の入れ方を code_paths の外に置く）"] if bad else []
+
+
+def target(g: dict, base_ref: str, head_ref: str) -> tuple[str, str, str]:
+    """PR の枝 → (種類, 版, 束)。枝の名前は字を確かめてから使う（任意の字を命令に混ぜない）"""
+    for r in (base_ref, head_ref):
+        if not REF.fullmatch(r or "") or ".." in r:
+            raise FlowError(f"PR の枝の名前 {r!r} に使えない字がある")
+    if (m := re.fullmatch(r"b/((.+)-\d+)", head_ref)) and base_ref == f"r/{m.group(2)}":
+        return "bundle", m.group(2), m.group(1)
+    if (m := re.fullmatch(r"cut/(.+)", head_ref)) and base_ref == f"r/{m.group(1)}":
+        return "cut", m.group(1), ""
+    if (m := re.fullmatch(r"r/(.+)", head_ref)) and base_ref == g["mainline"]:
+        return "full", m.group(1), ""
+    raise FlowError(f"PR {head_ref} → {base_ref} は束（b/<版>-<番> → r/<版>）・切る段（cut/<版> → r/<版>）・版（r/<版> → {g['mainline']}）のどれでもない")
+
+
+def tickets_of(root: pathlib.Path, g: dict, kind: str, v: str, b: str, at: str) -> tuple[list[str], dict, list[str]]:
+    """(束か版のチケット, チケット → 中身, 束の前の束)。束の並びもチケットも木 at から読む"""
+    text = show(root, at, g["plan"].format(version=v))
+    if text is None:
+        raise FlowError(f"{at[:12]} に束の並び {g['plan'].format(version=v)} が無い（bundle.py plan {v} --write の切る段の PR を承認して入れる）")
+    items = [it for it in json.loads(text).get("bundles") or [] if kind != "bundle" or it["id"] == b]
+    ids = [t for it in items for t in it.get("tickets") or []]
+    if not ids:
+        raise FlowError(f"束 {b or v} は r/{v} の束の並びに無い")
+    t = g["tickets"]
+    md_of = lambda tid: show(root, at, f"{t['dir']}/{t['file'].format(id=tid)}") or ""  # noqa: E731
+    out = {}
+    for tid in ids:
+        md, anc = md_of(tid), []
+        if not md:
+            raise FlowError(f"チケット {tid} が {at[:12]} の木に無い")
+        while (p := header_scalar(md if not anc else md_of(anc[-1]), t["fields"].get("parent", "parent"))) and p not in anc and len(anc) < 10:
+            anc.append(p)
+        out[tid] = parse_ticket(md, tid, g, anc)
+    return ids, out, sorted({d for it in items for d in it.get("depends_on") or []}) if kind == "bundle" else []
+
+
+def demand(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str) -> dict:
+    """PR が求める物の 1 つの一覧：{"kind", "version", "bundle", "ids", "mds", "rows", "deps"}。束の並びとチケットは、束なら合わせる先、
+    切る段と版なら head の木から読む。CI の入力（fields_of）と判定（check）は両方ここから作る（別に書かない）"""
+    kind, v, b = target(g, base_ref, head_ref)
+    ids, mds, deps = tickets_of(root, g, kind, v, b, base if kind == "bundle" else head)
+    return {"kind": kind, "version": v, "bundle": b, "ids": ids, "mds": mds, "deps": deps, "rows": [r for t in ids for r in mds[t]["rows"]]}
+
+
+def fields_of(g: dict, info: dict, base: str) -> dict[str, str]:
+    """CI の入力（tf-gate.yml の with: に渡る）：束は bundle.ci_fields・版は bundle.full_fields に demand の一覧を埋める。切る段は試験を流さない"""
+    if info["kind"] == "cut":
+        return {}
+    kw = {"bundle": info["bundle"], "version": info["version"], "tickets": " ".join(info["ids"]), "rows": " ".join(info["rows"]), "base": base}
+    return {k: str(x).format(**kw) for k, x in (g["ci_fields"] if info["kind"] == "bundle" else g["full_fields"]).items()}
+
+
+def scope_problems(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str) -> tuple[list[str], dict]:
+    """① と ②（PR の種類ごと）。赤の訳と demand の一覧"""
+    target(g, base_ref, head_ref)                 # 枝の名前の字を確かめてから git に渡す
+    files = changed(root, base, head)
+    info = demand(root, g, base, head, base_ref, head_ref)
+    kind, ids, mds = info["kind"], info["ids"], info["mds"]
+    probs = [] if files else ["この PR は何も変えていない（変える物の無い PR は出さない）"]
+    probs += [f"② 道 {f!r} に改行・タブなどの制御の字がある（道は印字できる字だけ）" for f in files if CTRL.search(f)]
+    probs += [f"② 守りのファイル {f} を変えた（確かめの定義・フック・設定は管理者が本線に直接入れる）" for f in files if hits(GUARD, f)]
+    probs += [f"② {f} は{'シンボリックリンク' if new[0] == '120000' else '別の置き場（submodule）'}。PR に入れない（持ち主の承認でも差分の中身が見えない）"
+              for f, new in files.items() if new[0] not in ("100644", "100755", "000000")]
+    if kind == "cut":                             # 切る段は持ち主の物だけ＝変えたファイルは全部 CODEOWNERS で持ち主が付く（GitHub が持ち主の承認を求める）
+        probs += [f"② 切る段の PR に持ち主の付かないファイル {f}（code_paths の中＝実装）がある。実装は束の PR で入れる" for f in files if not frozen(g, f)]
+    if kind != "bundle":
+        return probs, info
+    changes, at_base = [ch for t in ids for ch in mds[t]["changes"] or []], tree(root, base)
+    for f, new in files.items():
+        if hits(GUARD, f) or new[0] not in ("100644", "100755", "000000"):
+            continue
+        if frozen(g, f):
+            if at_base.get(f) != (new if new[0] != "000000" else None):
+                probs.append(f"② {f} は承認の要るファイル（持ち主の物：code_paths の外か、試験・登録先・チケット・設定・部品の入れ方）で、合わせる先 {base_ref} と違う"
+                             "（中身か mode）。変えるなら切る段で直して切る段の PR を持ち主に承認してもらう")
+        elif not any(path_hits(f, x) for x in [*g["changes_ignore"], *changes]):
+            probs.append(f"① {f} は束のチケット（{', '.join(ids)}）の changes: の外（要る物なら切る段で changes: に足す）")
+    return probs, info
+
+
+def tree_problems(root: pathlib.Path, base: str, head: str, tested: str) -> list[str]:
+    """④ CI が流した木が、合わせる先の木に変えたファイルだけを重ねた物と同じか（PR の木をそのまま流さない・最新の上に載っているか）"""
+    want = tree(root, base)
+    for f, new in changed(root, base, head).items():
+        if new[0] == "000000":
+            want.pop(f, None)
+        else:
+            want[f] = new
+    return [] if tested and tree(root, tested) == want else [f"④ CI が流した木（{tested[:12]}）が、合わせる先の木＋この PR で変えたファイルと違う（合わせる先の最新の上に載せ直す）"]
+
+
+def _has_id(name: str, rid: str) -> bool:
+    """名前が行 ID を語として含む（K1-API-01 は K1-API-010 に当てない）"""
+    return re.search(rf"(?<![0-9A-Za-z]){re.escape(rid)}(?![0-9A-Za-z])", name) is not None
+
+
+def judge(junit_dir: pathlib.Path, rows: list[str]) -> tuple[dict, list[str], list[str]]:
+    """JUnit の記録だけで行ごとに判定する。行 ID を名前に含む testcase が 1 つも無い行は「流れていない」。skip・再実行で通った物（flaky・rerun）も赤。
+    行が 0 本なら赤。3 つ目は、どの行にも当たらない落ちた testcase（行の外の赤・赤は全部まとめて返すため）"""
+    if not rows:
+        raise FlowError("束か版のチケットに判定する行が 1 つも無い（行の無い PR は緑にしない）")
+    cases = []
+    for f in pathlib.Path(junit_dir).rglob("*.xml"):
+        try:
+            root = ET.parse(f).getroot()
+        except ET.ParseError as e:
+            raise FlowError(f"JUnit の記録 {f.name} が読めない：{e}")
+        for tc in root.iter("testcase"):
+            cases.append((f"{tc.get('classname', '')} {tc.get('name', '')}", next((ch.tag for ch in tc if ch.tag in BAD_CASE), None)))
+    if not cases:
+        raise FlowError("JUnit の記録に testcase が 1 つも無い（取り寄せに失敗したか、workflow が記録を出していない）")
+    out, probs = {}, []
+    for r in rows:   # 行 ID は試験の名前に入れる。名前に - を使えない言語（Python など）は _ で書くので、どちらでも当てる
+        hit = [bad for name, bad in cases if _has_id(name, r) or _has_id(name, r.replace("-", "_"))]
+        out[r] = "missing" if not hit else next((b for b in hit if b), "pass")
+        if out[r] != "pass":
+            probs.append(f"{r}：{'流れていない' if out[r] == 'missing' else out[r]}")
+    outside = [f"{name.strip()}：{bad}" for name, bad in cases if bad and bad != "skipped"
+               and not any(_has_id(name, r) or _has_id(name, r.replace("-", "_")) for r in rows)]
+    return out, probs, outside
+
+
+def _api(path: str, many: bool = True):
+    """GitHub の API を読む（gate が自分で読む・ルールの組の効き方に頼らない）。読めなければ赤"""
+    r = subprocess.run(["gh", "api", *(["--paginate", "--slurp"] if many else []), path], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise FlowError(f"GitHub の {path} が読めない：{r.stderr.strip()[:200]}")
+    got = json.loads(r.stdout or ("[]" if many else "{}"))
+    return [x for page in got for x in page] if many else got
+
+
+def owner_facts(repo: str, approvers: list[str]) -> dict:
+    """コード所有者の読み：GitHub が CODEOWNERS で読めなかった行（codeowners/errors）と、持ち主（approvers）ごとの置き場の権限（admin・write・read・none）"""
+    errs = _api(f"repos/{repo}/codeowners/errors", many=False).get("errors") or []
+    return {"codeowners": [f"{e.get('line')}行 {str(e.get('message', ''))[:80]}" for e in errs],
+            "owners": {x: str(_api(f"repos/{repo}/collaborators/{x}/permission", many=False).get("permission") or "") for x in approvers}}
+
+
+def owner_problems(fx: dict) -> list[str]:
+    """⑥ の赤（tf-gate と毎回の照らしの両方がこれを使う）。読めない行・書けない持ち主・持ち主 0 人は、コード所有者の承認が黙って要らなくなる形"""
+    probs = [f"⑥ CODEOWNERS に GitHub が読めない行がある（その行の持ち主の承認が要らなくなる）：{e}" for e in fx["codeowners"]]
+    probs += [f"⑥ 持ち主 {x} が置き場に書けない（{r or '読めない'}・GitHub はその持ち主の承認を求めない）" for x, r in fx["owners"].items() if r not in ("admin", "write")]
+    return probs + ([] if fx["owners"] else ["⑥ 持ち主（設定 approvers）が無い"])
+
+
+def facts(repo: str, number: str, head: str, base_ref: str, approvers: list[str]) -> dict:
+    """tf-gate が読む GitHub の事実：同じ head に開いた PR の番号・合わせる先に入った束・PR の head が別の置き場（fork）か・コード所有者の読み"""
+    merged = [p["head"]["ref"][2:] for p in _api(f"repos/{repo}/pulls?state=closed&base={base_ref}&per_page=100") if p.get("merged_at")]
+    prs = sorted(p.get("number") for p in _api(f"repos/{repo}/commits/{head}/pulls") if p.get("state") == "open")
+    me = _api(f"repos/{repo}/pulls/{number}", many=False)
+    return {"prs": prs, "merged": merged, "fork": ((me.get("head") or {}).get("repo") or {}).get("full_name") != repo, **owner_facts(repo, approvers)}
+
+
+def fact_problems(info: dict, fx: dict | None) -> list[str]:
+    """⑤ の赤。事実が無ければ赤。同じ head の赤は後の緑で消えない（GitHub）ので、再実行の数は数えない（揺れで緑を引けない）"""
+    if fx is None:
+        return ["⑤ GitHub の事実（同じ head の PR・入った束・head の置き場）を読めていない"]
+    probs = [f"⑤ 同じ head に開いた PR が {len(fx['prs'])} 本ある（#{', #'.join(map(str, fx['prs']))}・必須の確かめの結果が PR ごとに分かれない。"
+             "1 本にする：ほかは管理者が閉じる）"] if len(fx["prs"]) != 1 else []
+    probs += ["⑤ PR の head が別の置き場（fork）にある（head の木の守り・push のルールが効かない）"] if fx["fork"] else []
+    probs += [f"⑤ 束 {info['bundle']} は r/{info['version']} に入っている（入った束の名前で出し直さない）"] if info["kind"] == "bundle" and info["bundle"] in fx["merged"] else []
+    miss = [d for d in info["deps"] if d not in fx["merged"]]
+    return probs + owner_problems(fx) + ([f"⑤ 前の束 {', '.join(miss)} が r/{info['version']} にまだ入っていない（順を飛ばさない）"] if miss else [])
+
+
+def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str, junit: pathlib.Path, tested: str,
+          prepare_result: str = "success", test_result: str = "success", fx: dict | None = None) -> dict:
+    """① 〜 ⑤ を全部見て、赤を全部まとめて返す（{"ok", "kind", "scope", "reds"（チケット → 行の赤）, "outside", "steps"}）。承認は見ない（GitHub）。
+    集計：前の組（prepare・test）が全部 success（切る段の PR だけは試験を流さないので test は skipped）でなければ赤"""
+    res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": []}
+    try:
+        res["kind"] = kind = target(g, base_ref, head_ref)[0]
+        res["scope"], info = scope_problems(root, g, base, head, base_ref, head_ref)
+        res["scope"] += fact_problems(info, fx)
+        want_test = "skipped" if kind == "cut" else "success"
+        res["steps"] = [f"組 {n} が {r}（{w} でなければ赤）" for n, r, w in (("prepare", prepare_result, "success"), ("test", test_result, want_test)) if r != w]
+        if kind != "cut":
+            res["scope"] += tree_problems(root, base, head, tested)
+            res["scope"] += [f"③ チケット {t} に判定する行が無い（行の無いチケットを束で緑にしない）" for t in info["ids"] if not info["mds"][t]["rows"]]
+            rows, _p, res["outside"] = judge(junit, info["rows"])
+            res["reds"] = {tid: bad for tid, t in info["mds"].items()
+                           if (bad := [f"{r}：{'流れていない' if rows[r] == 'missing' else rows[r]}" for r in t["rows"] if rows[r] != "pass"])}
+    except FlowError as e:
+        res["steps"].append(str(e))
+    res["ok"] = not any(res[k] for k in ("scope", "reds", "outside", "steps"))
+    return res
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("cmd", choices=["scope", "check"])
+    for k in ("--base", "--head", "--base-ref", "--head-ref"):
+        ap.add_argument(k, required=True)
+    for k, d in (("--root", "."), ("--junit", "junit"), ("--tested", ""), ("--prepare-result", "success"), ("--test-result", "success"),
+                 ("--repo", ""), ("--pr", ""), ("--out", "")):
+        ap.add_argument(k, default=d)
+    a = ap.parse_args()
+    root = pathlib.Path(a.root).resolve()
+    try:
+        g = json.loads(show(root, a.base, CONFIG) or "null") or {}
+        if not g:
+            raise FlowError(f"合わせる先 {a.base[:12]} に {CONFIG} が無い（管理者が setup.py gate の物を入れる）")
+        if a.cmd == "scope":
+            info = demand(root, g, a.base, a.head, a.base_ref, a.head_ref)
+            print(f"run={'false' if info['kind'] == 'cut' else 'true'}\nfields={json.dumps(fields_of(g, info, a.base), ensure_ascii=False)}")
+            return 0
+        target(g, a.base_ref, a.head_ref)                # 枝の名前の字を確かめてから API の道に使う
+        res = check(root, g, a.base, a.head, a.base_ref, a.head_ref, pathlib.Path(a.junit), a.tested, a.prepare_result, a.test_result,
+                    facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"]) if a.repo and a.pr.isdigit() else None)
+    except FlowError as e:
+        res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": [str(e)]}
+    if a.out:
+        pathlib.Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        pathlib.Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    for x in [*res.get("scope", []), *(f"{t}：{r}" for t, rs in res.get("reds", {}).items() for r in rs), *res.get("outside", []),
+              *res.get("steps", [])]:
+        print(f"赤 — {x}")
+    print("緑：合わせてよい" if res["ok"] else "赤：合わせない")
+    return 0 if res["ok"] else 1
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("GH_PROMPT_DISABLED", "1")
+    sys.exit(main())

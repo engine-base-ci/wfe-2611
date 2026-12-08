@@ -1,0 +1,105 @@
+# ticket-flow（setup.py gate が書く・手で直さない）：持ち主の無い行（code_paths）の外を変える PR は持ち主の承認が要る（置き場のルールのコード所有者の承認必須で GitHub が求める）
+* @engine-base
+apps/web/app/
+apps/web/components/
+apps/web/features/
+apps/web/lib/
+apps/web/styles/
+apps/web/content/
+apps/web/middleware.ts
+apps/api/src/
+apps/bridge/src/
+packages/actions/src/
+packages/auth/src/device.ts
+packages/auth/src/devices.ts
+packages/auth/src/disabled-paths.d/
+packages/auth/src/disabled-paths.generated.ts
+packages/auth/src/index.ts
+packages/auth/src/invitations.ts
+packages/auth/src/migrate.ts
+packages/auth/src/ops-first.ts
+packages/auth/src/passkey.ts
+packages/auth/src/passkeys.ts
+packages/auth/src/pending.ts
+packages/auth/src/reset.ts
+packages/auth/src/resolver.ts
+packages/auth/src/session-miss.ts
+packages/auth/src/signup.ts
+packages/auth/src/two_factor.ts
+packages/billing/src/
+packages/config/src/
+packages/contracts/src/
+packages/db/src/context.ts
+packages/db/src/id.ts
+packages/db/src/index.test.ts
+packages/db/src/index.ts
+packages/db/src/listen.ts
+packages/db/src/migrate.ts
+packages/db/src/migrations.generated.ts
+packages/db/src/pool.ts
+packages/db/src/repository.ts
+packages/db/src/seed_generic.ts
+packages/db/src/seeds.ts
+packages/errors/src/
+packages/llm/src/
+packages/notify/src/
+packages/runtime/src/
+packages/secrets/src/
+packages/storage/src/
+test/ @engine-base
+tests/ @engine-base
+__tests__/ @engine-base
+spec/ @engine-base
+*.test.* @engine-base
+*.spec.* @engine-base
+test_*.py @engine-base
+*_test.py @engine-base
+*_test.go @engine-base
+*_test.rs @engine-base
+/apps/e2e/ @engine-base
+/11_tickets/ @engine-base
+/11_tickets/bundles/*.yaml @engine-base
+.github/ @engine-base
+.claude/ @engine-base
+/ticket-flow.yaml @engine-base
+.* @engine-base
+*.toml @engine-base
+*.ini @engine-base
+*.cfg @engine-base
+*.lock @engine-base
+*.lockb @engine-base
+*.pth @engine-base
+*.mk @engine-base
+*.config.* @engine-base
+package.json @engine-base
+package-lock.json @engine-base
+pnpm-lock.yaml @engine-base
+pnpm-workspace.yaml @engine-base
+tsconfig*.json @engine-base
+requirements*.txt @engine-base
+Pipfile* @engine-base
+go.mod @engine-base
+go.sum @engine-base
+conftest.py @engine-base
+noxfile.py @engine-base
+setup.py @engine-base
+sitecustomize.py @engine-base
+usercustomize.py @engine-base
+Makefile @engine-base
+makefile @engine-base
+GNUmakefile @engine-base
+Dockerfile* @engine-base
+docker-compose* @engine-base
+jest.setup.* @engine-base
+setupTests.* @engine-base
+__mocks__/ @engine-base
+node_modules/ @engine-base
+vendor/ @engine-base
+bower_components/ @engine-base
+.venv/ @engine-base
+venv/ @engine-base
+site-packages/ @engine-base
+__pycache__/ @engine-base
+dist/ @engine-base
+build/ @engine-base
+coverage/ @engine-base

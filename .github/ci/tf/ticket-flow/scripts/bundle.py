@@ -1,0 +1,655 @@
+#!/usr/bin/env python3
+"""束で作り、束ごとに PR を出す（references/design.md）。合わせてよいかは GitHub が決める（置き場のルール＋必須の確かめ tf-gate＋GitHub の承認の仕組み：持ち主の物を変えた PR はコード所有者の承認・本線は承認 1 件）。
+手元は PR を作り・結果を読み・見せるだけ。手元の記録（印・精査・人の確認の表・答え）は早めに止めるか見せるだけで、合わせてよいかを決めない。
+毎回の初めに置き場の守りの実体を読んで照らし（trust.py）、赤なら PR を作らない。
+
+  bundle.py plan <版> [--write]               版のチケットを、重なる物が同じ束になるよう束に組む（--write で切る段の PR cut/<版> → r/<版> を出す：
+                                              チケット・試験・束の並び。持ち主が Mac の外の端末で承認すると GitHub が入れる。r/<版> は代表が本線から作る）
+  bundle.py start <束> --by <名前>            作る人：束の枝 b/<束> を r/<版> の先頭から作る（試験とチケットは r/<版> に在る）
+  bundle.py done <束> --report <報告>         作る人：実装済みの印（tf-gate と同じ確かめを手元で先に・写したコミット・足した行の決まり）
+  bundle.py review <束> --by <名前> --report <報告>   レビューの人：合格か差し戻しの印（報告の「対象 <束> 先頭 <sha>」と「判定」）
+  bundle.py run <版> [--once]                 機械：合格した束の PR を計画の順に出し（GitHub が tf-gate の緑で squash で合わせる）、結果を読んで赤を出たそばから
+                                              紙にする。全部入ったら r/<版> → 本線の PR（全部の CI）→ staging と人の確認を PR に書く → 持ち主の承認で GitHub が入れる
+  bundle.py status [<版>]                     束ごとの段・次にすること・誰が
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from common import Ctx, FlowError, _yaml, advance_ref, fast_forward, git, is_ancestor, marks, remove_worktree  # noqa: E402
+
+ME = pathlib.Path(__file__).resolve()
+FIELDS = {"ci_fields": "R-268", "full_fields": "R-269"}
+BAD = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+
+
+# ── 設定と名前 ──
+
+def cfg(c: Ctx) -> dict:
+    b = c.cfg.get("bundle") or {}
+    return {"max": int(b.get("max") or 10), "file": b.get("file") or f"{c.cfg['tickets']['dir'].rstrip('/')}/bundles/{{version}}.yaml", **b}
+
+
+def need_fields(c: Ctx) -> None:
+    """束の CI と全部の CI の入力（bundle.ci_fields・bundle.full_fields・gate.json に入る）。無ければ止める（decided の表）"""
+    import decided  # noqa: PLC0415
+    for rid in FIELDS.values():
+        decided.need(c, rid)
+
+
+def version_of(b: str) -> str:
+    if not re.fullmatch(r".+-\d+", b):
+        raise FlowError(f"束の番号は <版>-<番>（例 v1.0.6-2）：{b}")
+    return b.rsplit("-", 1)[0]
+
+
+def wt_of(c: Ctx, b: str) -> pathlib.Path:
+    return c.root / ".ticket-flow" / "wt" / f"b-{b}"
+
+
+def rev(c: Ctx, ref: str) -> str:
+    return git(c.root, "rev-parse", "-q", "--verify", f"refs/heads/{ref}", check=False)
+
+
+def trailers(c: Ctx, sha: str) -> dict:
+    return (marks(c.root, "-1", sha) or [("", {})])[0][1] if sha else {}
+
+
+def commit_mark(c: Ctx, b: str, subject: str, tr: dict) -> str:
+    """束の枝の目印の空のコミット（start・built・review）。手元の流れの目印で、合わせてよいかは決めない"""
+    wt = wt_of(c, b)
+    git(wt, "commit", "-q", "--allow-empty", "-m", subject, "-m", "\n".join(f"{k}: {v}" for k, v in {**tr, "TF-Bundle": b}.items()))
+    return git(wt, "rev-parse", "HEAD")
+
+
+def clean(wt: pathlib.Path) -> None:
+    if git(wt, "status", "--porcelain"):
+        raise FlowError("コミットしていない変更がある（ステージした物も）。コミットするか戻してから")
+
+
+def remote_main(c: Ctx) -> str:
+    return c.cfg.get("remote_mainline") or c.mainline
+
+
+def sync(c: Ctx) -> None:
+    """手元の r/* を GitHub の物にそろえる（枝の正は GitHub の 1 つ・r/<版> を進めるのは GitHub の PR だけ・手元は写し・消えた枝は手元も消す）"""
+    rm, main = c.cfg["remote"], remote_main(c)
+    git(c.root, "fetch", "-q", "--prune", rm, f"+refs/heads/r/*:refs/remotes/{rm}/r/*", f"+refs/heads/{main}:refs/remotes/{rm}/{main}", check=False)
+    there = dict(ln.split()[::-1] for ln in git(c.root, "for-each-ref", "--format=%(objectname) %(refname)", f"refs/remotes/{rm}/r/").splitlines())
+    for ref in git(c.root, "for-each-ref", "--format=%(refname)", "refs/heads/r/").split():
+        if f"refs/remotes/{rm}/{ref[11:]}" not in there:
+            git(c.root, "update-ref", "-d", ref)
+    for ref, sha in there.items():
+        git(c.root, "update-ref", "refs/heads/" + ref.split("/", 3)[3], sha)
+
+
+def trusted(c: Ctx) -> None:
+    """置き場の守りの実体（規則・鍵・workflow）を読むだけで照らす。赤なら PR を作らない（trust.py）"""
+    import trust  # noqa: PLC0415
+    from setup import repo_slug  # noqa: PLC0415
+    probs = trust.problems(c.root, c.cfg, repo_slug(c.root))
+    if probs:
+        raise FlowError("置き場の守りが効いていない。PR を作らない（setup.py protect）：\n  " + "\n  ".join(probs))
+
+
+# ── 版のチケットと束の並び ──
+
+def version_ids(c: Ctx, v: str) -> list[str]:
+    st = c.load()
+    ids = ((st.get("frozen") or {}).get(v) or {}).get("ids") or ((st.get("blueprints") or {}).get(v) or {}).get("ids")
+    if not ids:
+        raise FlowError(f"版 {v} のチケットの並びが無い（flow.py freeze {v} と flow.py blueprint <設計図> を先に）")
+    return list(ids)
+
+
+def plan_path(c: Ctx, v: str) -> str:
+    return cfg(c)["file"].format(version=v)
+
+
+def read_plan(c: Ctx, v: str) -> list[dict]:
+    """r/<版> の束の並び。版のチケットが束のどれにも入らない・2 つに入るなら止める"""
+    text = git(c.root, "show", f"refs/heads/r/{v}:{plan_path(c, v)}", check=False) if rev(c, f"r/{v}") else ""
+    if not text:
+        raise FlowError(f"版 {v} の束の並びが無い（python3 {ME} plan {v} --write）")
+    items = (_yaml(text) or {}).get("bundles") or []
+    seen: dict[str, str] = {}
+    for it in items:
+        for t in it.get("tickets") or []:
+            if t in seen:
+                raise FlowError(f"{t} が 2 つの束（{seen[t]}・{it['id']}）に入っている")
+            seen[t] = it["id"]
+    lost = [t for t in version_ids(c, v) if t not in seen]
+    if lost:
+        raise FlowError(f"版 {v} のチケットが束のどれにも入っていない：{', '.join(lost)}（plan {v} --write をやり直す）")
+    return items
+
+
+def find_item(c: Ctx, b: str) -> dict:
+    it = next((x for x in read_plan(c, version_of(b)) if x["id"] == b), None)
+    if not it:
+        raise FlowError(f"束 {b} は版 {version_of(b)} の束の並びに無い")
+    return it
+
+
+def make_plan(c: Ctx, v: str) -> list[dict]:
+    """重なる物（changes:・tests:・carry:・設計図の touches・同じ unit）を同じ束に（union-find）。上限 bundle.max。束は依存の順・同じ順なら大きい束から"""
+    import cutcheck  # noqa: PLC0415
+    import cutstage  # noqa: PLC0415
+    import starting  # noqa: PLC0415
+    st = c.load()
+    if not (st.get("asked") or {}).get(v):
+        raise FlowError(f"版 {v} の問いを出し切った記録が無い。切る前に決める人に聞くことを全部聞き、flow.py asked {v} --answer <答えの番号…> で記録してから組む")
+    ids, mx = version_ids(c, v), cfg(c)["max"]
+    rows = {str(r["id"]): r for r in ((st.get("blueprints") or {}).get(v) or {}).get("rows") or []}
+    touch, deps, unit = {}, {}, {}
+    for t in ids:
+        md, tk = cutcheck.ticket_at(c, t, f"c/{v}")
+        bp = rows.get(t) or {}
+        touch[t] = starting.touch_set(c, md, {**tk, "changes": [*(tk["changes"] or []), *(bp.get("touches") or [])]})
+        deps[t] = sorted({str(d) for d in [*tk["depends_on"], *(bp.get("depends_on") or [])] if str(d) in ids})
+        unit[t] = bp.get("unit")
+    top = {t: t for t in ids}
+
+    def find(x: str) -> str:
+        while top[x] != x:
+            top[x] = top[top[x]]
+            x = top[x]
+        return x
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            if (unit[a] and unit[a] == unit[b]) or starting.overlapping(touch[a], touch[b]):
+                top[find(a)] = find(b)
+    comps: dict[str, list[str]] = {}
+    for t in ids:
+        comps.setdefault(find(t), []).append(t)
+    big = [sorted(m) for m in comps.values() if len(m) > mx]
+    if big:
+        raise FlowError("重なって分けられないチケットが束の上限 bundle.max（" + str(mx) + "）を超える：" + " ／ ".join(", ".join(m) for m in big)
+                        + "。切る段でファイルを分けるか、bundle.max を見直す")
+    key = {k: min(m) for k, m in comps.items()}
+    cdeps = {key[k]: {key[find(d)] for t in m for d in deps[t]} - {key[k]} for k, m in comps.items()}
+    cyc = cutstage.cycles(cdeps)
+    if cyc:
+        raise FlowError("束どうしの依存が輪になる：" + " ／ ".join(" → ".join(x) for x in cyc))
+    members = {key[k]: sorted(m) for k, m in comps.items()}
+    order, done = [], set()
+    while len(order) < len(members):
+        ready = sorted((k for k in members if k not in done and cdeps[k] <= done), key=lambda k: (-len(members[k]), k))
+        order.append(ready[0])
+        done.add(ready[0])
+    packs: list[list[str]] = []
+    for k in order:                                   # 依存の順のまま、上限までまとめる（束の中の依存はよい）
+        if not packs or len(packs[-1]) + len(members[k]) > mx:
+            packs.append([])
+        packs[-1] += members[k]
+    of = {t: i for i, p in enumerate(packs) for t in p}
+    return [{"id": f"{v}-{i + 1}", "tickets": sorted(p), "depends_on": sorted({f"{v}-{of[d] + 1}" for t in p for d in deps[t] if of[d] != i})}
+            for i, p in enumerate(packs)]
+
+
+def cmd_plan(c: Ctx, a) -> None:
+    v, items = a.version, make_plan(c, a.version)
+    for it in items:
+        print(f"{it['id']}：{len(it['tickets'])} 本 {', '.join(it['tickets'])}" + (f"（後：{', '.join(it['depends_on'])}）" if it["depends_on"] else ""))
+    if not a.write:
+        return
+    text = json.dumps({"version": v, "bundles": items}, ensure_ascii=False, indent=1) + "\n"   # JSON（YAML としても読める・tf-gate は JSON で読む）
+    r, path = f"r/{v}", plan_path(c, v)
+    trusted(c)
+    sync(c)
+    if not rev(c, r):
+        raise FlowError(f"{r} が GitHub に無い。版の始めに代表が Mac の外の端末で本線から {r} を作る（r/** を作れるのは管理者だけ）")
+    new = desk(c, v, items, text, path, rev(c, r))
+    if git(c.root, "rev-parse", f"{new}^{{tree}}") == git(c.root, "rev-parse", f"refs/heads/{r}^{{tree}}"):
+        print(f"切る段の中身と束の並びは {r} の物と同じ")
+        return
+    advance_ref(c.root, f"cut/{v}", new)
+    pr = open_pr(c, f"cut/{v}", r, f"chore: {v} 切る段のチケットと試験・束の並び（{len(items)} 束）", auto=True, tr={"TF-Step": "plan", "TF-Cut": rev(c, f"c/{v}")})
+    print(f"切る段の PR を出した（{pr['url']}）。持ち主が Mac の外の端末で中身を見て承認すると、GitHub が {r} に入れる")
+
+
+def desk(c: Ctx, v: str, items: list[dict], text: str, path: str, parent: str) -> str:
+    """切る段の PR のコミット（親は r/<版> の先頭）：段の設計図（前の段の物も）・依存と親のチケットの文・全部の束のチケットの
+    持ち込み（md・試験・carry:・cut.take）を置き、束の並びを足す（入った後は tf-gate が束の PR をこの版と比べる）"""
+    import flow_take  # noqa: PLC0415
+    import shared  # noqa: PLC0415
+    cut = f"c/{v}"
+    wt = c.root / ".ticket-flow" / "wt" / f"p-{v}"
+    remove_worktree(c.root, wt, force=True)
+    git(c.root, "worktree", "add", "-q", "--detach", str(wt), parent)
+    try:
+        tids = [t for it in items for t in it["tickets"]]
+        shared.place(c, wt, cut, skip=[c.ticket_path(t, pathlib.Path(".")).as_posix() for t in tids])
+        for t in tids:
+            shared.need_md(c, wt, t, cut)
+            flow_take.take(c, t, wt, cut)
+        (wt / path).parent.mkdir(parents=True, exist_ok=True)
+        (wt / path).write_text(text, encoding="utf-8")
+        git(wt, "add", "-A")
+        if not git(wt, "status", "--porcelain"):
+            return parent
+        git(wt, "commit", "-q", "--no-verify", "-m", f"{v} chore: 束の並び（{len(items)} 束）と机", "-m", f"TF-Step: plan\nTF-Cut: {rev(c, cut)}")
+        return git(wt, "rev-parse", "HEAD")
+    finally:
+        remove_worktree(c.root, wt, force=True)
+
+
+# ── 束の進み（git と GitHub の PR から出す）──
+
+def start_of(c: Ctx, b: str) -> tuple[str, dict]:
+    """束の枝の始めの印（TF-Step: start）とその印。r/<版> から分かれた後の一番古い物"""
+    own = marks(c.root, "--first-parent", f"refs/heads/b/{b}", f"^refs/heads/r/{version_of(b)}") or marks(c.root, "--first-parent", "-n", "500", f"refs/heads/b/{b}")
+    starts = [x for x in own if x[1].get("TF-Step") == "start" and x[1].get("TF-Bundle") == b]
+    if not starts:
+        raise FlowError(f"束の枝 b/{b} に始めの印（TF-Step: start）が無い（bundle.py start で作り直す）")
+    return starts[-1]
+
+
+def entered(c: Ctx, b: str) -> bool:
+    """入った＝GitHub が束の PR を合わせ、その合わせのコミットが r/<版> に在って束の枝の先頭の祖先でない（束の枝を作った後の物）。
+    合わせのコミットの文（trailer）は担当が書けるので読まない"""
+    tip, r = rev(c, f"b/{b}"), f"refs/heads/r/{version_of(b)}"
+    if not tip:
+        return False
+    got = json.loads(gh("pr", "list", "--head", f"b/{b}", "--base", f"r/{version_of(b)}", "--state", "merged", "--json", "mergeCommit", "--limit", "20").stdout or "[]")
+    return any((m := (p.get("mergeCommit") or {}).get("oid")) and is_ancestor(c.root, m, r) and not is_ancestor(c.root, m, tip) for p in got)
+
+
+def gh(*a: str, check: bool = True) -> subprocess.CompletedProcess:
+    import ci as ci_mod  # noqa: PLC0415
+    return ci_mod.gh(*a, check=check)
+
+
+PR_FIELDS = "number,state,url,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,autoMergeRequest"
+
+
+def pr_of(c: Ctx, head: str, base: str) -> dict | None:
+    """head → base の PR（開いている物、無ければ合わせた物）"""
+    got = json.loads(gh("pr", "list", "--head", head, "--base", base, "--state", "all", "--json", "number,state", "--limit", "20").stdout or "[]")
+    pick = next((p for p in got if p["state"] == "OPEN"), None) or next((p for p in got if p["state"] == "MERGED"), None)
+    return json.loads(gh("pr", "view", str(pick["number"]), "--json", PR_FIELDS).stdout) if pick else None
+
+
+def pushed(c: Ctx, head: str) -> str:
+    """手元から最後に上げた版（GitHub が最新に載せ直すと PR の版は変わる）。上げ直すかどうかだけに使う"""
+    return git(c.root, "rev-parse", "-q", "--verify", f"refs/tf/pushed/{head}", check=False)
+
+
+def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> dict:
+    """head を上げて PR を作る（あれば上げ直すだけ）。auto なら、開いている PR に GitHub の「必須の確かめと承認がそろえば squash で合わせる」が
+    無いたびに頼み直す（作った時だけでない・手で出した PR・外れた auto-merge も・何度でも同じ・tf-redesign 24 B7。合わせのコミットの印 tr）。
+    r/<版> は上げない（GitHub の物）。CI は待たない"""
+    import ci as ci_mod  # noqa: PLC0415
+    tip = rev(c, head)
+    pr = pr_of(c, head, base)
+    if not head.startswith("r/") and tip != pushed(c, head):
+        ci_mod.secret_scan(c, f"refs/heads/{base}..{tip}")
+        git(c.root, "push", "-q", "--force", c.cfg["remote"], f"{tip}:refs/heads/{head}")
+        git(c.root, "update-ref", f"refs/tf/pushed/{head}", tip)
+        pr = pr_of(c, head, base)                      # 上げ直した版の結果を読む（前の版のぶつかり・前に合わせた PR を残さない）
+        pr = None if pr and pr["state"] == "MERGED" else pr
+    if pr and pr["state"] == "MERGED":
+        return pr
+    if not pr:
+        gh("pr", "create", "--base", base, "--head", head, "--title", title, "--body", f"ticket-flow：{title}。合わせてよいかは必須の確かめ tf-gate と GitHub の承認の仕組み（コード所有者）が決める")
+        pr = pr_of(c, head, base)
+    if auto and pr["state"] == "OPEN" and not pr.get("autoMergeRequest"):
+        gh("pr", "merge", str(pr["number"]), "--auto", "--squash", "--subject", title, "--body", "\n".join(f"{k}: {v}" for k, v in tr.items()), check=False)
+        pr = pr_of(c, head, base)
+    return pr
+
+
+def look(c: Ctx, name: str, pr: dict, head: str, of: dict[str, str] | None = None) -> str:
+    """PR の結果を読む：merged・clash・green・red・running。赤は箱を出たそばから紙に書いて呼ぶ（残りの箱は後から足す）。
+    合わせる先が進んで古い PR は GitHub に最新の上へ載せ直させる（strict・rebase）"""
+    if pr["state"] == "MERGED":
+        return "merged"
+    if pr.get("mergeable") == "CONFLICTING":
+        call(c, "clash", name, f"{name} の PR（{pr['url']}）が合わせる先とぶつかる。作る人が束の枝で git merge <合わせる先> を流して直し、コミット → done → レビュー")
+        return "clash"
+    if pr.get("mergeStateStatus") == "BEHIND":
+        if head.startswith("r/"):
+            call(c, "main", name, f"{name} の PR（{pr['url']}）の後に本線が進んだ。r/<版> は担当が動かせないので、管理者が r/<版> を本線の上に載せ直す")
+            return "running"
+        gh("pr", "update-branch", str(pr["number"]), "--rebase", check=False)
+        return "running"
+    checks = pr.get("statusCheckRollup") or []
+    gates = [x for x in checks if x.get("name") == "tf-gate"]   # 同じ head の tf-gate の回の全部（赤が 1 つでもあれば GitHub は合わせない・後の緑で消えない）
+    red = next((x for x in gates if x.get("status") == "COMPLETED" and x.get("conclusion") != "SUCCESS"), None)
+    if gates and not red and all(x.get("status") == "COMPLETED" for x in gates):
+        return "green"                                  # 承認待ちは GitHub の承認の仕組み（持ち主が承認すると GitHub が合わせる・試験は流し直さない）
+    finished = red is not None
+    bad = [x.get("name") or "?" for x in checks if x.get("conclusion") in BAD and x.get("name") != "tf-gate"]
+    if not bad and not finished:
+        return "running"
+    vd = verdict_of(red.get("detailsUrl") or "") if finished else {}
+    paper = red_paper(c, name, pr, rev(c, head) or pr["headRefOid"], bad, vd, finished)
+    back = sorted({of[t] for t in vd.get("reds") or {} if t in of}) if of else []
+    call(c, "red", name, f"{name} の PR（{pr['url']}）に赤が出た" + ("（全部の箱が終わった）" if finished else "（直し始めてよい・残りの箱は後から足す）")
+         + f"。赤の紙 {paper}" + (f"・やり直す束 {', '.join(back)}" if back else ""))
+    return "red"
+
+
+def verdict_of(url: str) -> dict:
+    """tf-gate の回の記録（artifact tf-gate の verdict.json）"""
+    m = re.search(r"/runs/(\d+)", url)
+    if not m:
+        return {}
+    d = pathlib.Path(tempfile.mkdtemp(prefix="tf-gate-"))
+    try:
+        gh("run", "download", m.group(1), "-n", "tf-gate", "-D", str(d), check=False)
+        f = next(d.rglob("verdict.json"), None)
+        return json.loads(f.read_text(encoding="utf-8")) if f else {}
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def red_paper(c: Ctx, name: str, pr: dict, tip: str, bad: list[str], vd: dict, finished: bool) -> str:
+    """赤の紙（手元の版ごとに 1 枚・箱が終わるたびに書き足す）"""
+    d = c.root / ".ticket-flow" / "out" / "bundles" / name
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / f"red-{tip[:8]}.md"
+    lines = [f"# {name} の赤（版 {pr['headRefOid'][:12]}・{pr['url']}）", "", "落ちた箱：" + ("・".join(bad) or "無し")
+             + ("" if finished else "（まだ流れている箱がある。終われば書き足す）"), "", "## 確かめ（tf-gate）の赤"]
+    lines += [f"- {x}" for x in vd.get("scope") or []] + [f"- {t}：{r}" for t, rs in sorted((vd.get("reds") or {}).items()) for r in rs]
+    lines += [f"- 行の外：{x}" for x in vd.get("outside") or []] + [f"- {x}" for x in vd.get("steps") or []]
+    lines += ["", "直し方：作る人が束の枝で全部まとめて直す → done → 同じレビューの人が直した差分を読む → run が PR を上げ直す（GitHub が流し直す）"]
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(p.relative_to(c.root))
+
+
+def progress(c: Ctx, b: str) -> tuple[str, str, str]:
+    """(段, 次にすること, 誰が)"""
+    tip = rev(c, f"b/{b}")
+    if not tip:
+        return "未着手", f"bundle.py start {b} --by <名前>", "作る人"
+    by = start_of(c, b)[1].get("TF-By", "?")
+    if entered(c, b):
+        return "入った", "—", "—"
+    tr = trailers(c, tip)
+    if tr.get("TF-Step") == "built":
+        return "実装済み", f"bundle.py review {b} --by <名前> --report <報告>", "レビューの人"
+    if tr.get("TF-Review") == "back":
+        return "差し戻し", f"直して bundle.py done {b} --report <報告>", by
+    if tr.get("TF-Review") != "pass":
+        return "作成中", f"実装して bundle.py done {b} --report <報告>", by
+    pr = pr_of(c, f"b/{b}", f"r/{version_of(b)}")
+    if not pr or pr["state"] == "MERGED" or pushed(c, f"b/{b}") != tip:
+        return "合格", f"PR を出す（bundle.py run {version_of(b)}・前の束が入ってから）", "機械"
+    if pr.get("mergeable") == "CONFLICTING":
+        return "ぶつかり", f"束の枝で git merge r/{version_of(b)} を流して直し → done → review", by
+    red = c.root / ".ticket-flow" / "out" / "bundles" / b / f"red-{tip[:8]}.md"
+    if red.is_file():
+        return "赤", f"赤の紙 {red.relative_to(c.root)} を全部直して → done → review", by
+    return "PR・CI 中", f"GitHub が tf-gate の緑で合わせる（{pr['url']}）", "GitHub"
+
+
+# ── 作る人とレビューの人 ──
+
+def cmd_start(c: Ctx, a) -> None:
+    import flow_take  # noqa: PLC0415
+    import project_rules  # noqa: PLC0415
+    b, by = a.bundle, (a.by or "").strip()
+    if not by:
+        raise FlowError("start には --by <作る人の名前> が要る")
+    sync(c)
+    v, it = version_of(b), find_item(c, b)
+    br, wt = f"b/{b}", wt_of(c, b)
+    if rev(c, br) and not entered(c, b):
+        who = start_of(c, b)[1].get("TF-By")
+        if who != by:
+            raise FlowError(f"束 {b} は {who} がもう始めている（書き合いになる）")
+        if not wt.is_dir():
+            git(c.root, "worktree", "add", "-q", str(wt), br)
+        print(f"{b} を続ける（{by}）\n作業場所：{wt}")
+        return
+    project_rules.need_setup_ok(c)
+    st = c.load()
+    for t in it["tickets"]:
+        flow_take.check_cut_review(c, st, t, f"c/{v}")     # 精査の記録・下絵・控え帳・関門（切る段と同じ物）
+    if rev(c, br):                                         # 入った束をやり直す（全部の CI の赤）：r/<版> の今の先頭から作り直す
+        remove_worktree(c.root, wt, force=True)
+        git(c.root, "branch", "-D", br)
+    wt.parent.mkdir(parents=True, exist_ok=True)
+    git(c.root, "worktree", "add", "-q", "-b", br, str(wt), f"refs/heads/r/{v}")   # 試験とチケットは r/<版> の物だけ（切る段で直したら切る段の PR で）
+    try:
+        commit_mark(c, b, f"{b} test: 束を始める（{by}・r/{v} の試験とチケット）", {"TF-Step": "start", "TF-By": by})
+    except BaseException:
+        remove_worktree(c.root, wt, force=True)
+        git(c.root, "branch", "-D", br, check=False)
+        raise
+    print(f"{b} を始めた（{by}・{len(it['tickets'])} 本：{', '.join(it['tickets'])}）\n作業場所：{wt}")
+
+
+def copied(c: Ctx, b: str) -> list[str]:
+    """束を始める前に書かれたコミット（写した物）の訳"""
+    start, _tr = start_of(c, b)
+    t0 = int(git(c.root, "log", "-1", "--format=%at", start))
+    out = []
+    for ln in git(c.root, "log", "--first-parent", "--no-merges", "--format=%H%x09%at%x09%s", f"{start}..refs/heads/b/{b}").splitlines():
+        sha, at, subj = ln.split("\t", 2)
+        if int(at) < t0:
+            out.append(f"{sha[:8]} は束を始める前（{time.strftime('%Y-%m-%d %H:%M', time.localtime(int(at)))}）に書かれたコミット：{subj[:60]}")
+    return out
+
+
+def cmd_done(c: Ctx, a) -> None:
+    import code_rules  # noqa: PLC0415
+    import tf_gate  # noqa: PLC0415
+    b = a.bundle
+    it, wt = find_item(c, b), wt_of(c, b)
+    rep = pathlib.Path(a.report or "")
+    if not a.report or not rep.is_file() or not rep.read_text(encoding="utf-8").strip():
+        raise FlowError(f"作る人の報告が無い（--report <報告>：{a.report or '—'}）")
+    if not rev(c, f"b/{b}") or not wt.is_dir():
+        raise FlowError(f"束 {b} は始まっていない（bundle.py start {b} --by <名前>）")
+    clean(wt)
+    v, tip = version_of(b), rev(c, f"b/{b}")
+    probs, _mds = tf_gate.scope_problems(c.root, tf_gate.gate_config(c.cfg), f"refs/heads/r/{v}", tip, f"r/{v}", f"b/{b}")   # GitHub の tf-gate と同じ確かめ（① ②）
+    probs += copied(c, b) + code_rules.problems(c, b, it["tickets"], start_of(c, b)[0], tip)   # 足した行を決まりに照らす（R-021・161・163・169・178・182・183）
+    if probs:
+        raise FlowError(f"{b} は実装済みにできない：\n  " + "\n  ".join(probs))
+    sha = commit_mark(c, b, f"{b} chore: 実装済み", {"TF-Step": "built", "TF-Report": str(rep.resolve())})
+    print(f"{b} を実装済みにした（{sha[:8]}）。レビューの人を起こす")
+
+
+REVIEW_TARGET = re.compile(r"対象\s*[:：]?\s*(\S+)\s*[・ ]?\s*先頭\s*[:：]?\s*([0-9a-f]{7,40})")
+REVIEW_VERDICT = re.compile(r"判定\s*[:：]\s*(合格|差し戻し)")
+
+
+def cmd_review(c: Ctx, a) -> None:
+    b, by = a.bundle, (a.by or "").strip()
+    p = pathlib.Path(a.report or "")
+    text = p.read_text(encoding="utf-8") if a.report and p.is_file() else ""
+    m, v = REVIEW_TARGET.search(text), REVIEW_VERDICT.search(text)
+    if not (m and v):
+        raise FlowError(f"レビューの報告 {a.report or '—'} に「対象 {b} 先頭 <sha>」と「判定: 合格|差し戻し」が要る")
+    tip = rev(c, f"b/{b}")
+    if m.group(1) != b or not tip or not tip.startswith(m.group(2)):
+        raise FlowError(f"報告の対象（{m.group(1)} {m.group(2)}）が束 {b} の枝の今の先頭（{tip[:12] or '無し'}）でない。今の先頭を読み直す")
+    if trailers(c, tip).get("TF-Step") != "built":
+        raise FlowError(f"束 {b} の先頭に実装済みの印が無い（作る人が bundle.py done {b} を流してから）")
+    maker = start_of(c, b)[1].get("TF-By")
+    if not by or by == maker:
+        raise FlowError(f"レビューは作った人（{maker}）と別の人が --by <名前> で（軸 A3）")
+    clean(wt_of(c, b))                                     # レビューのコミットは空（読むだけ・ステージした物を混ぜない）
+    kind = "pass" if v.group(1) == "合格" else "back"
+    commit_mark(c, b, f"{b} chore: レビュー{v.group(1)}", {"TF-Review": kind, "TF-Reviewed": tip, "TF-By": by, "TF-Report": str(p.resolve())})
+    print(f"{b}：レビュー{v.group(1)}（{by}・{tip[:8]}）" + ("。run が PR を出す" if kind == "pass" else "。作る人が直して done"))
+
+
+# ── PR を出して結果を読む ──
+
+def call(c: Ctx, kind: str, b: str, why: str) -> None:
+    import pmcall  # noqa: PLC0415
+    pmcall.raise_call(c, kind, b, why)
+    print(why, flush=True)
+
+
+def staging(c: Ctx, v: str, sha: str) -> dict | None:
+    """staging の統合テスト（設定 bundle.staging＝workflow の名前・staging の environment の組）を GitHub の Actions で版 sha に 1 回。Mac では流さない。
+    結果は GitHub の回（API で読む URL と結果）だけ。回が無ければ r/<版> で起こす。終わっていなければ None（tf-redesign 25 #8）"""
+    wf = str(cfg(c).get("staging")).strip()
+
+    def runs() -> list[dict]:
+        out = gh("run", "list", "--workflow", wf, "--commit", sha, "--json", "databaseId,url,status,conclusion,headSha", "--limit", "20", check=False)
+        return [x for x in json.loads(out.stdout or "[]") if x.get("headSha") == sha] if out.returncode == 0 else []
+    got = runs()
+    if not got:
+        gh("workflow", "run", wf, "--ref", f"r/{v}")
+        got = runs()
+    last = got[0] if got else {}
+    return {"url": last.get("url", ""), "ok": last.get("conclusion") == "success", "conclusion": last.get("conclusion")} if last.get("status") == "completed" else None
+
+
+def for_approver(c: Ctx, v: str, sha: str, ids: list[str]) -> str | None:
+    """承認する人に見せる物（staging の GitHub の回・人が通す確認・残った問い）。見せるだけで、合わせてよいかは持ち主の承認が決める。
+    staging が終わっていなければ None（終わるまで書かない）"""
+    import human  # noqa: PLC0415
+    import ticket_rules  # noqa: PLC0415
+    out = []
+    if str(cfg(c).get("staging") or "none").strip().lower() != "none":
+        rec = staging(c, v, sha)
+        if rec is None:
+            return None
+        say = "緑" if rec["ok"] else f"赤（{rec['conclusion']}）"
+        out.append(f"staging の統合テスト（GitHub の回・中身は回の画面で見る）：{say} {rec['url']}")
+    path, mds = human.group_path(c, v), human.tickets_at(c, f"refs/heads/r/{v}")
+    if not path.is_file():
+        human.write_table(path, f"人が通す確認：{v}", f"版 {v} のチケット：{', '.join(ids)}", human.draft(c, v, mds, ids, ""))
+    n = human.counted(c, v, path, mds, ids)
+    out.append(f"人が通す確認：{human.summary(n)}（{path.relative_to(c.root)}・--export で承認する人に送る）")
+    q = ticket_rules.stage_questions(c, f"refs/heads/r/{v}", ids)
+    return "\n".join(out + ([f"残った問い：{q}"] if q else []))
+
+
+def close(c: Ctx, v: str, items: list[dict]) -> bool:
+    """全部の束が入った版：r/<版> → 本線の PR（tf-gate が全部の CI）。緑なら staging（GitHub の回）が終わるのを待って、その回と人の確認を PR に書き、持ち主の承認を待つ
+    （承認は Mac の外の端末で・GitHub が合わせる）。本線に入ったら True"""
+    r, main, rm = f"r/{v}", remote_main(c), c.cfg["remote"]
+    sha = rev(c, r)
+    if not is_ancestor(c.root, sha, f"refs/remotes/{rm}/{main}"):
+        ids = [t for it in items for t in it["tickets"]]
+        pr = open_pr(c, r, main, f"chore: {v} 版を本線へ", auto=True, tr={"TF-Version": v})
+        st = look(c, f"{v}-full", pr, r, {t: it["id"] for it in items for t in it["tickets"]})
+        if st != "merged":
+            note = c.root / ".ticket-flow" / "out" / "bundles" / f"{v}-full" / f"approver-{sha[:12]}.md"
+            if st == "green" and not note.is_file() and (seen := for_approver(c, v, sha, ids)) is not None:
+                note.parent.mkdir(parents=True, exist_ok=True)
+                note.write_text(body := f"版 {v}（{sha[:12]}）は全部の CI が緑。承認する人へ：\n{seen}\n", encoding="utf-8")
+                gh("pr", "comment", str(pr["number"]), "--body", body, check=False)
+                call(c, "main", v, f"版 {v} は全部の CI が緑。持ち主の承認待ち（{pr['url']}・承認は Mac の外の端末で）")
+            return False
+        sync(c)
+    main_sha = fast_forward(c, f"refs/remotes/{rm}/{main}")
+    print(f"版 {v} は本線に入った（{main_sha[:8]}）", flush=True)
+    return True
+
+
+def one_pass(c: Ctx, v: str) -> bool:
+    """1 回：合格した束の PR を計画の順に出し（前の束が入っていない束は出さない）、結果を読む。待たない"""
+    sync(c)
+    items = read_plan(c, v)
+    inside = {it["id"] for it in items if entered(c, it["id"])}
+    for it in items:
+        b = it["id"]
+        tip = rev(c, f"b/{b}")
+        if b in inside or not tip or trailers(c, tip).get("TF-Review") != "pass" or not set(it["depends_on"]) <= inside:
+            continue
+        pr = open_pr(c, f"b/{b}", f"r/{v}", f"{b} feat: 束 {len(it['tickets'])} 本（{', '.join(it['tickets'])}）", auto=True, tr={"TF-Bundle": b})
+        if look(c, b, pr, f"b/{b}") == "merged":
+            print(f"{b} は r/{v} に入った（{pr['url']}）", flush=True)
+    sync(c)
+    if not all(entered(c, it["id"]) for it in items):
+        return False
+    return close(c, v, items)
+
+
+def cmd_run(c: Ctx, a) -> int:
+    import pmcall  # noqa: PLC0415
+    need_fields(c)
+    trusted(c)
+    sync(c)
+    read_plan(c, a.version)
+    poll = float(os.environ.get("TICKET_FLOW_CI_POLL") or 60)
+    try:
+        while True:
+            pmcall.beat(c, f"run-{a.version}")
+            if one_pass(c, a.version):
+                print(f"版 {a.version}：本線に入った")
+                return 0
+            if a.once:
+                return 0
+            time.sleep(poll)
+    finally:
+        pmcall.beat(c, f"run-{a.version}", ended=True)
+
+
+def open_versions(c: Ctx) -> list[str]:
+    """束の並びがあり、まだ本線に入っていない版。入ったかは GitHub の r/<版> → 本線の PR が合わさったか（mergedAt）で決める
+    （版の PR は squash で入るので r/<版> は本線の祖先にならない・祖先で決めない・tf-redesign 24 B6）"""
+    got = json.loads(gh("pr", "list", "--base", remote_main(c), "--state", "merged", "--json", "headRefName,mergedAt", "--limit", "200").stdout or "[]")
+    done = {p["headRefName"] for p in got if p.get("mergedAt")}
+    return [r[2:] for r in git(c.root, "for-each-ref", "--format=%(refname:short)", "refs/heads/r/").split() if r not in done]
+
+
+def source_of(c: Ctx, tid: str) -> str:
+    """チケットが作られた所：入った後は r/<版>、作っている間は b/<束>、束がまだ無ければ ''"""
+    for v in open_versions(c):
+        try:
+            it = next((x for x in read_plan(c, v) if tid in x["tickets"]), None)
+        except FlowError:
+            continue
+        if it and rev(c, f"b/{it['id']}"):
+            return f"refs/heads/r/{v}" if entered(c, it["id"]) else f"refs/heads/b/{it['id']}"
+    return ""
+
+
+def cmd_status(c: Ctx, a) -> None:
+    import pmcall  # noqa: PLC0415
+    pmcall.beat(c, "status", ended=True)
+    sync(c)
+    for v in [a.version] if a.version else open_versions(c):
+        items = read_plan(c, v)
+        print(f"版 {v}（r/{v} {rev(c, f'r/{v}')[:8]}）")
+        for it in items:
+            stage, nxt, who = progress(c, it["id"])
+            maker = start_of(c, it["id"])[1].get("TF-By", "—") if rev(c, f"b/{it['id']}") else "—"
+            print(f"  {it['id']:12} {stage:8} 作る人 {maker:10} 次：{nxt}（{who}）")
+        if all(entered(c, it["id"]) for it in items):
+            pr = pr_of(c, f"r/{v}", remote_main(c))
+            say = "まだ（run が PR を出す）" if not pr else "本線に入った" if pr["state"] == "MERGED" else f"PR {pr['url']}"
+            print(f"  版の PR（全部の CI）：{say}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan"); p.add_argument("version"); p.add_argument("--write", action="store_true")
+    s = sub.add_parser("start"); s.add_argument("bundle"); s.add_argument("--by", required=True)
+    d = sub.add_parser("done"); d.add_argument("bundle"); d.add_argument("--report", required=True)
+    rv = sub.add_parser("review"); rv.add_argument("bundle"); rv.add_argument("--by", required=True); rv.add_argument("--report", required=True)
+    rn = sub.add_parser("run"); rn.add_argument("version"); rn.add_argument("--once", action="store_true", help="1 回だけ回して終わる")
+    st = sub.add_parser("status"); st.add_argument("version", nargs="?")
+    a = ap.parse_args()
+    try:
+        c = Ctx(".")
+        out = {"plan": cmd_plan, "start": cmd_start, "done": cmd_done, "review": cmd_review, "run": cmd_run, "status": cmd_status}[a.cmd](c, a)
+        return int(out or 0)
+    except FlowError as e:
+        print(f"止めた — {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
