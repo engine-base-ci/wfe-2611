@@ -1,0 +1,22 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/ticket_settings_kinds.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts",
+    "apps/api/src/features/F9/settings/fields.ts",
+    "apps/api/src/features/F9/settings/fields-edit.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/ticket-settings-kinds.test.ts",
+    "apps/api/test/mcp/ticket-settings-fields.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/ticket-settings-kinds.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/ticket_settings_kinds.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1539",
+  "apps/api/test/mcp/ticket-settings-fields.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/ticket_settings_kinds.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1539",
+  "apps/api/test/mcp/mcp-settings.harness.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/ticket_settings_kinds.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1539"
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/specs.ts",
+    "apps/api/src/hooks/test-specs-create.ts",
+    "apps/api/src/hooks/test-specs-edit.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/tools/specs.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/tools/specs.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/specs.ts、口の振る舞い apps/api/src/hooks の test-specs-create・test-specs-edit を試験の本体で動的 import で読む（準備で読まない形）・K-1530"
+ }
+}

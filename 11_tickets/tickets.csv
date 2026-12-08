@@ -8061,6 +8061,172 @@ K-1509,【v1.0.4・バグ】段 v1.0.4 の全部の CI の前に、段の枝 i/v
 - [ ] G27 の頭 `spec_sync_record.py check --project-root .` が `OK — .qa/spec-sync/2026-12-05-v104-s2/result.json`・K629・K621 の試験が OK
 - [ ] G68 canvas_field_gate に K-1461 の赤が無い
 - [ ] 本体 01_チケット.md が squash で落ちて K1509-CI-002・G74 が赤なら、段の側で解いて `flow.py fixed` で入れ、上の行が全部緑になってから完了（PM が段の枝へ直にコミットする道は使わない・限り 1）"
+K-1510,【v1.0.5】Bridge の口：1 往復の確かめで「使える」（つないだ時・つなぎ直した時・押した時）・確かめ続けて切れを出す（一覧の usable）・版の比べ（同じ／古い／新しい／壊れた）・Mac の配布物は Universal を先に、無ければ Apple シリコン／Intel を CPU で選ぶ（Intel に arm64 を渡さない）,タスク,K-57,未着手,実装,2026-12-08,v1.0.5・PC をつなぐ,"今の「つながった」は生きている知らせ（heartbeat・75 秒）だけで決まり、自分の AI がその PC で本当に動くかを見ていない（scope-v105.md の調べ）。D-191.1 のとおり、**自分の AI が PC で動いて仕事が 1 往復した後だけ「使える」**と言える口を作る。あわせて D-191.2 の版の比べと、D-191.4 の Mac の配布物の選び（Intel の Mac に Apple シリコンの物が渡りうる今の誤り）を口の側で直す。画面は K-1512・Bridge の側（確かめに答える）は K-1511 が持つ。この葉は口と DB だけ。
+
+| 何が | 今 | この葉の後 |
+|---|---|---|
+| 確かめ | 無い（知らせが来れば live） | 確かめ（id と 8 けたの challenge）を PC に渡し、AI に challenge を返させる。正しく返れば ready |
+| いつ確かめる | — | つないで最初の知らせ・最後の知らせから 75 秒より空いた後の知らせ（つなぎ直し）・本人が押した時（askDeviceProbe） |
+| 一覧の状態 | state：waiting／live／asleep | state は前のまま。足す usable：waiting／checking／ready／failed／lost／old と probe・verified_at・protocol |
+| 版の比べ | 無い（画面が自分で見ていた） | getLatestBridgeRelease に ?version= を付けると compare：same／old／newer／broken（配っていなければ unknown） |
+| Mac の受け取り | arm64 を先に（Intel にも arm64） | Universal が目録にあれば何の CPU でも Universal。無ければ ?arch= の CPU どおり。x64 に arm64 は渡さない（404 E-CONN-014）。目録の在るフォルダでは前の探し方に落とさない |
+| 仕事を渡す前 | 生きていれば渡す（1 往復を見ない） | 最後に通った確かめ（verified_at）が 10 分の内ならすぐ渡す。10 分より前（通ったことが無いも）なら渡さずに確かめを付けて返し、PC が答えて通ってから渡す。答えて通らなかった（failed）PC には渡さない（仕事は待ったまま・押し直して通れば渡る）（A7） |","- [ ] 下の行の表の 30 行（K1510-API-001〜030）が緑：`apps/api/test/features/F3/bridge-probe.test.ts`
+- [ ] 契約の口 `askDeviceProbe`・`reportProbeResult` が 501 でない。生成の試験 `post_bridge_devices_id_probe.test.ts`・`post_bridge_probes_id_result.test.ts` の it.todo が、ears-elsewhere の covers・na を除いて 0
+- [ ] 共有の試験 k144 の足し分（`k144.d/K-1510.ts`・K144-API-2510・2511）が緑
+- [ ] 前からの試験（connect-pc.test.ts・device-health.test.ts・bridge_release.test.ts・k133-release-wire.test.ts・contract_shape_rules_test.py・仕事を取る口の試験 bridge_blocked.test.ts・bridge-take-guard.test.ts ほか）は替えずに緑。替えるのは apps/web/tests/_lib/f5-flow.ts（carry・「前からの試験を替えた所」）だけ
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-1511,【v1.0.5・改修】Bridge アプリ：1 往復の確かめ（K-1510 の probe）に自分の AI で答える・開発用と本番を分ける（つなぎ先・口 38617／38618・保存場所・名前）・Kaname に名乗る印を ua.ts の 1 か所で組む・古ければ最新に置き換えてつなぐ（この PC の口 POST /update・GET /update-progress）・二重に入らない（v1.0.5・設計図 T2）,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・PC,"v1.0.5 のすり合わせ（surimawase-2026-12-05.md §1・D-191.1〜D-191.3）で決めた「つながった＝実際に使える」「もう入っている PC は版でそろえる」「開発用と本番の Bridge が同じ PC で混ざらない」のうち、**PC の側（apps/bridge）だけ**を作る。口の側（確かめの仕事を積む・結果で「使える」を決める・版を比べる）は K-1510、画面（自分の PC をつなぐ）は K-1512、配る道（Universal 1 本・目録）は K-1513 が持つ（D-191.22：v1.0.5 の配布物は署名・公証をしない）。
+
+今の Bridge の困り事（2026-12-06 調べ・scope-v105.md）：
+
+1. 接続コードでつないだ直後に、窓が「つながっています」と言う。自分の AI（Claude Code）が動くかは確かめていない（D-191.1 の「つながったことにして実はダメ」）
+2. つなぎ先の既定が `http://127.0.0.1:3011`（main.ts）。配布物でも環境変数が無ければこの PC の中の開発用の Kaname を見に行く
+3. 開発用（`pnpm dev`）と本番（入れたアプリ）が同じ口 38617 を取り合う。先に立った方が口を持ち、後の方は黙って諦める（local.ts の EADDRINUSE）。本番の画面が開発用の Bridge と話してしまう
+4. Kaname に名乗る印が 2 か所で組まれている（pairing.ts の `Kaname-Bridge/<版> (<OS>)`・main.ts の窓の `KanameBridge/<版>`）
+5. 古い版の置き換えは 1 時間ごとの見回りか Kaname の「古い」でしか始まらず、画面から「今すぐ置き換えて」と頼む口が無い
+
+この葉で、Bridge は ① 生きている知らせの答えに確かめ（K-1510 の `probe: { id, challenge }`）が来たら、道具を一切持たせずに自分の AI を 1 回動かし、challenge を答えの口（`reportProbeResult`）に返し、窓に「使えます」を出すのは Kaname が ready と返した後だけにする ② 配布物かどうかで本番／開発用を決め、つなぎ先・口・保存場所・名前を分ける（本番はこの PC の中にはつながない）③ 印を `ua.ts` の 1 か所で組む ④ この PC の口に「最新に置き換えてつなぐ」（POST /update）と進み（GET /update-progress）を足す ⑤ 二重に入らない（同じ口・同じ版の受け取り・同じインストーラを 2 回起こさない）。","- [ ] 下の行の表の 86 行（K1511-BRG-001〜081・083〜087）が緑：`apps/bridge/test/k1511-target.test.ts`・`k1511-probe.test.ts`・`k1511-local.test.ts`・`k1511-update.test.ts`・`k1511-renderer.test.ts`
+- [ ] 前からの試験は「## 前からの試験を替えた所」のとおり（替えるのは delegate.test.ts の約束の版 5 → 6 だけ）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑
+- [ ] 人が確かめる（judge-skip の K1511-BRG-082）：同じ Mac に開発用と本番の Bridge を同時に立て、混ざらないことを本物で見る"
+K-1512,【v1.0.5・改修】自分の PC をつなぐの画面：確かめ中→使える（1 往復の後だけ）・見続けて切れたら知らせとつなぎ直し・もう入っている PC は版でボタン 1 つ／置き換え／入れ直し・開発用と本番の見せ方（口 38617／38618）・Mac は Universal 1 本と Windows の受け取り（署名なしの越え方）（v1.0.5・設計図 T3）,タスク,K-57,未着手,実装,2026-12-09,v1.0.5・PC をつなぐ,"「PC と使った量」（/setup/bridge・画面 bridge-setup・`features/F3/connect-pc`）を、v1.0.5 の下絵（f3-pc の v105-* の 26 状態・台で撮った写し https://claude.ai/artifact/FcQZbWvyLfF3FkWHqCJFJo ・D-191.17）のとおりに作る。口の側（確かめ・usable・版の比べ・Universal）は K-1510、Bridge の側（確かめに答える・POST /update・/ping の欄・口 38618）は K-1511、配る道は K-1513 が持つ。この葉は画面だけ。
+
+| 何が | 今 | この葉の後 |
+|---|---|---|
+| 行の札 | つながっている／切れている／返事を待っています（state） | 一覧の usable で 6 つ：返事を待っています・確かめています・使える・使えない・切れている（古い Bridge は使えない）。usable の無い古い答えは前の札のまま |
+| 行の補足 | 「11/02 につないだ ・ Kaname の常駐アプリ v0.9.4」 | 「12/06 14:02 に確かめた ・ Bridge v1.0.5」など usable ごと。確かめ中と通らなかった行は 1 往復の 3 段の進み |
+| 見続けて切れた | 行の札が替わるだけ | 上に橙の知らせ「<名前> と切れました」。この PC の行は「つなぎ直す」・ほかの PC の行はボタンなしで開く場所の 1 行 |
+| 通らなかった | — | 行と小窓に進み（2 段目が「!」）・Claude Code の直し方（前からの区画）・「もう一度確かめる」（askDeviceProbe） |
+| もう入っている PC | 「この PC の Bridge につなぐ」1 つ | 版で 7 つ：同じ（ボタン 1 つ）・古い（置き換えてつなぐ→進み→失敗）・壊れた（入れ直しの手順 Mac／Windows）・閉じている（Bridge を開く）・別のアカウント（切り替える）・開発用 |
+| 受け取る | 字のリンク 2 つ | 端末の OS を見て 1 つ（Mac は Universal 1 本・Windows・分からなければ 2 つ）。受け取った後は Mac の越え方（OsWarning）か Windows の越え方（WinGuide）を開いた形 |
+| 小窓の 3 段目 | 「試しに動かす」（何もしない） | 「確かめる（1 往復）」：アプリがコードを受け取ったら 1 往復の進み。使えるになると小窓が閉じる |
+| この PC の口 | 38617 だけ | 本番の画面は 38617・開発用の画面（NEXT_PUBLIC_KANAME_BRIDGE_CHANNEL=dev）は 38618 だけ |","- [ ] 下の行の表の 49 行（K1512-UT-001〜019・K1512-UI-001〜030）が緑：`apps/web/test/k1512-connect-pc.test.ts`（単体）・`apps/web/tests/k/k1512-connect-pc-v105.spec.ts` と `apps/web/tests/k/k1512-connect-pc-v105-look.spec.ts`（UI-001・028・029。実 Chrome・口は網の手前で差し替え）
+- [ ] 前からの試験は「## 前からの試験を替えた所」のとおり（替えるのは k374・k349 の UI-006・k230 の UI-002・UI-004・connect-pc.spec の受け取りの字）で緑
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑
+- [ ] 人が確かめる（K1512-HC-001〜004）：開発用と本番の見せ方・本物の 1 往復・本物の置き換え・Windows と Mac の本物の警告"
+K-1513,Bridge を配る道：Mac は Universal 1 本（arm64・x64 を 1 本に）・Mac も Windows（x64）も署名と公証なしで配る道を直す・目録と置き場,タスク,K-1,未着手,実装,2026-12-10,v1.0.5・環境,"自分の PC をつなぐとき、Mac でも Windows でも受け取った Bridge を開けるようにする。v1.0.5 は Apple Developer Program に入らず、Mac も署名と公証なしで配る（D-191.22・answer=8ea5aef1bf4b。D-191.4 の「Mac だけ署名と公証」を改めた）。開くときに OS の警告は出る。越え方は画面の部品 OsWarning が案内する（この葉は触らない・下の「前提と制約」）。Mac は Universal 版 1 本（Apple シリコンと Intel の両方が入った 1 つの .app。D-191.4 の PM の決め：Safari は Apple シリコンでも Intel と名乗るので、ブラウザから CPU を当てない）。Windows（x64）も署名なしのまま配り、配る道の壊れた所（下の「今の穴」）を直す。目録（kaname-bridge.json）は今の形（OS・CPU・種類・名前・指紋・大きさ）を保ち、Universal の 1 本を Apple シリコンと Intel の両方の行に載せる。置き場へは目録を最後に書く。配る物には置き場（staging・本番）ごとの Kaname のつなぎ先を組み込む（K-1511 の本番の Bridge は組み込みのつなぎ先だけを読み、無ければつながない。P7）。
+
+設計図の題「Mac（arm64・x64）の署名と公証」のうち、arm64・x64 は D-191.4 の Universal 1 本（中に arm64 と x64 の 2 つを持つ）で両方を受ける。署名と公証は D-191.22 で外した（申し送り 1）。","- [ ] 下の表の 27 行（K1513-REL-001〜007・012・023〜033・037・038・040〜045）がチケットの CI で緑：`apps/bridge/test/k1513-release-build.test.ts`（REL-001〜007・012・023・024・040・044）と `apps/bridge/test/k1513-release-manifest.test.ts`（REL-025〜033・037・038・045）と `apps/bridge/test/k1513-app-icon.test.ts`（REL-041〜043）（unit の組・vitest）。外した行の番号（REL-008〜011・013〜022・034〜036・039：署名と公証の確かめ）は使わない
+- [ ] 前からの試験 `apps/bridge/test/release.test.ts`（BRG-06-015）と `scripts/ci/k97_bridge_build_test.py`（K97-BB-007）が緑のまま
+- [ ] 人が確かめる：K1513-HC-001〜004（下の表）。HC-003 は Intel の Mac が無ければ BLOCKED（訳つき）で残し、緑と言わない
+- [ ] `scripts/ci/ci_scope.d/K-1513.json`（試験が台本を動的 import で読むための data_links と reads_ok）は切る段で書いた（検査が切る段で求める）。作る段は作り手で scripts/ci/ci_scope.json を作り直して K107-CS-032（unmapped_readers）が緑。設計図の touches に無い 1 本だけの断片なので writers-ask.md で PM に知らせた（切る段の検査 touch_rules が changes: に求める）"
+K-1514,【v1.0.5・改修】Kaname を OAuth 2.1 の認可の側にする：/.well-known の 2 つの文書・/oauth/authorize（許可の画面へ渡す）・/oauth/token（PKCE S256・更新の鍵は回す）・/oauth/revoke・/oauth/register（DCR は予備）と CIMD の身元の確かめ・許可の画面が呼ぶ口 2 本（getOAuthConsent・decideOAuthConsent）・MCP の口が鍵を引く関数。各人の Kaname のアカウントで、ワークスペースを 1 つ選んでつなぐ,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・守り,"Claude（claude.ai・デスクトップ・Claude Code）が、各人の Kaname のアカウントで Kaname につながれるようにする（D-191.6）。Kaname は OAuth 2.1 の認可の側（Authorization Server）になり、MCP の口（K-1516）が受け取る鍵（アクセストークン）を出す・引く・取り消す。
+この葉は **認可の側の口と DB と、鍵を引く関数まで**。許可の画面（ログイン → 何ができるかを見せて許す・断る）は K-1515、MCP の口 `/mcp` と 401 の頭は K-1516、つないだ AI の一覧と取り消しの画面は K-1524。","- [ ] 下の表の 50 行（K1514-API-001〜039・K1514-UNIT-001〜011）が段の全部の CI の記録で全部 pass
+- [ ] 生成の試験 2 本（get_auth_oauth_consent・post_auth_oauth_consent）が段の全部の CI で緑
+- [ ] migration の lint（Squawk・G58）と関門の検査（ci:choke・ci:net-boundary）が緑"
+K-1515,【v1.0.5・改修】Claude を Kaname につなぐ許可の画面（/oauth/consent）：つなぐ頼みとログインを確かめ、誰でつなぐか・どのワークスペースで使うか・Claude ができること（3 行のまとめと 12 のまとまり・役割とプランで押せない物は灰と鍵と訳）を見せて、許す（本人確認の取り直しを挟む）・断るを送り、答えの戻り先（Claude）へ移る。使えない頼み・時間が過ぎた頼みは Claude へ戻さずに知らせる,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・画面,"Claude（claude.ai・デスクトップ・Claude Code）が Kaname につなぐとき、各人が自分の Kaname のアカウントで「誰の名前で・どのワークスペースで・何ができるか」を見て、許すか断るかを決められるようにする（D-191.6）。
+この葉は **許可の画面（`<WEB>/oauth/consent`）だけ**。頼みを預かる・コードと鍵を出す口は K-1514、MCP の口は K-1516、プランごとの可否は K-1517、つないだ AI の一覧と取り消しは K-1524。
+
+正の絵は下絵 `/dev/mock/f1/ai-consent*` の 12 状態（写し `.ticket-flow/out/v1.0.5/mock/shots/f1/ai-consent*`・幅 1440 と 375・明るい／暗い・台で撮った回 47593910876・決める人の確認 answer=8ea5aef1bf4b＝D-191.17）。下絵の元は `apps/web/app/(dev)/dev/mock/f1/consent-v105.tsx`・`data-v105.ts`・`v105.css`。","- [ ] 下の表の 32 行（K1515-UI-001〜025・K1515-UN-001〜007）が段の全部の CI の記録で全部 pass
+- [ ] `python3 scripts/ci/design_gate.py`（D1〜D8）が段の全部の CI で緑（この葉の CSS は正本のトークンだけ）"
+K-1516,【v1.0.5・改修】Kaname の MCP の口の土台（POST /mcp）：道具の型（名前・説明・読むだけ／戻せない・トグルの 12 のまとまり・カード）・API を中で呼ぶ形（今の入口 op.ts をその人の文脈で通す）・プランの可否を見る 1 か所・「本人（Claude から）」の記録・カードの ui:// の名前・道具の集め（まとまりごとのファイルを作り手で all.generated.ts に）・契約の口と道具を照らす検査（範囲の中の operationId に道具が欠ける・決めていない口があれば赤）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・口,Claude（MCP の客）が、各人の Kaname のアカウント（OAuth・K-1514）で `/mcp` につなぎ、その人の役割と権限のまま Kaname の操作を道具で呼べる土台を作る。道具の葉は自分のファイルの中身だけを書けば、一覧・入口・プランの可否・記録・カードの名前・照らしの検査に乗る。,"- [ ] 下の表の 56 行（K1516-API-001〜044・K1516-CI-001〜012）が段の全部の CI の記録で全部 pass
+- [ ] G65 に `python3 scripts/ci/mcp_tools_cover.py check` が入り、緑（範囲の中で道具がまだ無い口は数だけ出す）
+- [ ] 生成物の検査（generated_gate・G 生成物）が緑（`apps/api/src/mcp/tools/all.generated.ts` が目録に在る）"
+K-1517,【v1.0.5】プランごとの MCP の道具の可否：持ち方（運営の会社に 1 行の表 ops_mcp_plan_caps・既定は全プランで全部可）と判定の 1 か所（DB の関数 app.mcp_plan_gate・TS の mcpPlanGate＝@kaname/billing・使った回数を日ごとに数える mcp_group_uses）と運営の口 3 本（読む getOpsMcpPlanCaps・閉じる影響を見る previewOpsMcpPlanCaps・1 人で保存する updateOpsMcpPlanCaps＝理由・本人確認の取り直し・版で取り合いを止める・閉じたら使っていた会社の管理者に鈴・運営の記録）。トグルは 12 のまとまり,タスク,K-72,未着手,実装,2026-12-12,v1.0.5・配るもの,"Kaname を MCP の口にする（D-191.5）にあたり、**運営が管理画面でプランごとに Claude から使える Kaname の道具の可否を変えられる**ようにする（D-191.7・surimawase §2「管理側で、プランごとにできる・できないを変えられる」）。この葉は**持ち方・判定の 1 か所・運営の口**だけ：
+
+- 持ち方：運営の会社に 1 行の表 `ops_mcp_plan_caps`（`closed`＝プランの鍵 → 閉じたまとまりの鍵の並び）。**行が無い・鍵が無い＝全部開いている（既定は全プランで全部可・answer=f2c71ff2f154）**
+- トグルは道具ごとでなく **12 のまとまり**（見る・作る・更新・話す・記録・渡す・実行・知識・会話・自分・設定の読み・設定の変更・answer=ce184b1a0f0d・mcp-tools.md「運営のトグルのまとまり」）
+- 判定の 1 か所：DB の関数 `app.mcp_plan_gate(group)` と、それを呼ぶ TS の `mcpPlanGate(q, group)`（`@kaname/billing`）。MCP の口（K-1516）が道具を呼ぶたびに呼ぶ。閉じていれば「いまのプランでは使えません」。開いていれば、その日・その人・そのまとまりの使った回数を 1 足す（閉じると困る会社を数える元）
+- 運営の口：読む（見るだけの人の頁も）・閉じる影響を見る（保存の確かめの前）・保存（1 人で・理由・本人確認・記録・閉じたら使っていた会社の管理者に鈴・answer=b92bf6ebcbad）
+
+画面は K-1518（下絵 v105-ops-plan-mcp）、MCP の口の土台と道具ごとのまとまりの割り当ては K-1516（mcp-tools.md の表の「トグルのまとまり」の欄）。","- [ ] 下の表の 28 行（K1517-API-001〜019・K1517-GATE-001〜007・K1517-DB-001〜002）が段の全部の CI の記録で全部 pass
+- [ ] 契約の口 3 本が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-1517.json`）
+- [ ] 前からの試験 `apps/api/test/features/F7/notifications-list.test.ts`（K461-API-016：migration が書く種類が表に在る）が緑
+- [ ] 運営の関数の検査（`ops_definer_gate.py`・K-947）・migration の lint（Squawk・G58）・行の守りの作り手（gen_rls）が緑"
+K-1518,【v1.0.5】運営の管理画面：配るもの › プラン › Claude から使う（/ops/skills/plans/mcp）。プランごとに 12 のまとまりの「できる・できない」をトグルで変え（まとめて保存）、保存の前に閉じる影響（この 30 日に使った会社・人・回数）を見て、理由と本人確認で 1 人で保存する。ほかの人が先に変えたら上書きしない・「配るもの」の無い運営の人は見るだけ。プランの記録に可否の変えを混ぜて種類で絞る。鈴 mcp.plan_closed の決まった字を 1 行。入り切りは共通の部品 Switch,タスク,K-72,未着手,実装,2026-12-12,v1.0.5・配るもの,"運営の人が、配るもの › プラン の中で **プランごとに Claude から使える Kaname の 12 のまとまりを「できる・できない」に変え、閉じると困る会社を見てから 1 人で保存する**（行為 A133・D-191.7・用事「運営が数社を 1 か所で回す」）。下絵 oq-plan-mcp・oq-plan-mcp-* の字と形。
+
+- 頁 `/ops/skills/plans/mcp`（札「Claude から使う」）。記録は今の `/ops/skills/plans/history` に可否の変えを混ぜ、種類の札（すべて／値段と中身／Claude から使う・`?kind=price|mcp`）で絞る
+- 鈴 mcp.plan_closed の行の文を決まった字にする（会社の管理者の鈴・K-467 の文の表に 1 行）","- [ ] 下の表の 53 行（K1518-UI-001〜039・K1518-UN-001〜012・K1518-MK-001〜002）が段の全部の CI の記録で全部 pass（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f12-ops2 の 13 状態と本番が幅 375・768・1440 で同じ（K1518-UI-001〜013・stage2-match.ts の matchMock）
+- [ ] 前からの試験 `apps/web/tests/k/k942-f12-ops2-parts.spec.ts`（36 状態に替えた）・`apps/web/tests/k/k991-plans.spec.ts`・鈴の文の試験 4 本が緑
+- [ ] 実装した全部の操作要素（札「Claude から使う」・トグル・元に戻す・確かめて保存する…・本人確認をして保存する・やめる・記録の種類の札・もう一度）を実ブラウザで 1 回は押した
+- [ ] デザインの検査 G37・G72 が緑（足す値なし）"
+K-1519,【v1.0.5・改修】Claude の中のカード（MCP Apps）の土台とカード「一覧」：新しい箱 apps/mcp-ui（@kaname/mcp-ui）に、ext-apps（@modelcontextprotocol/ext-apps 2.0.4）で Claude とつなぐ口・カードの中の共通の形・Claude の色と字への向け直しを置き、Kaname の部品（components/k）ごと 1 枚の HTML に束ねる作り手（build.mjs → cards.generated.ts の CARD_HTML）を作る。その上にカード「一覧」（道具 list_tickets の答え・5 行まで・選ぶと会話に「<番号> を確かめて」・Kaname で開く・全画面の表と見える絞り）を作る,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP,Claude の会話の中に、Kaname のチケットの一覧を Claude の決まり（操作 2 つ・値 4〜5・Claude の色と字・Kaname の印なし）の小さなカードで出し、選ぶと会話で 1 本を確かめ、深い所は Kaname で開ける。あわせて、残りの 4 枚（K-1520〜K-1523）が自分のカードの中身だけを書けば、Claude とのつなぎ・共通の形・色と字・1 枚への束ね・試験の作り物の Claude に乗れる土台を作る。,"- [ ] 下の表の 60 行（K1519-UNIT-001〜011・K1519-CI-001〜013・K1519-UI-001〜036）が段の全部の CI の記録で全部 pass（UI-024 は人の確かめ）
+- [ ] 生成物の検査（generated_gate）が緑（`apps/mcp-ui/build/cards.generated.ts` が目録に在り、作り直しで差が出ない）
+- [ ] 人が確かめる：本物の Claude（claude.ai・web）で一覧のカードが出て、明るい・暗いで Claude の色と字に馴染む（段の人の確認・K-1516・K-1526 が入った後）"
+K-1520,【v1.0.5・改修】Claude の中のカード「1 本を確かめる」（ui://kaname/card/ticket）：get_ticket の答えで 1 本の今（状態・担当・期限・確認項目・最後の更新）を出し、run_get で頼めるかを見て「Claude に頼む」（会話に送るだけ）と「Kaname で開く」の 2 つの操作。読み込み中・開けない・読めない・ログイン切れ・閲覧のみ・プラン・進めている・完了の形（下絵 v105-claude-cards の one-* の 10 状態）,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・画面,利用者が Claude の会話の中で、1 本のチケットの今（状態・担当・期限・確認項目の進み・最後の更新）を確かめ、そのまま Claude に頼むか、Kaname で開く（D-191.10・行為 A101）。正の絵は下絵 `/dev/mock/v105-claude-cards/one-*`（幅 700・375・明るい・暗い）。この葉は下絵の `cards/one.tsx` の形を本番のカード `apps/mcp-ui/cards/ticket/` に置き、道具の答えをつなぐ。,"- [ ] 下の表の 33 行（K1520-UI-001〜025・K1520-SH-001〜008）が段の全部の CI の記録で全部 pass
+- [ ] K-1519 の束ね（`apps/mcp-ui/build/build.mjs` → 生成物 `apps/mcp-ui/build/cards.generated.ts` の `CARD_HTML.ticket`）に 1 本のカードが入り、K-1516 の `resources/read`（`ui://kaname/card/ticket`）がそれを返す
+- [ ] 見た目の値は K-1519 の共通の形と Claude の CSS 変数だけ（新しい値を足さない）"
+K-1521,【v1.0.5・改修】Claude の中のカード「作る・更新・渡すの確かめ」（ui://kaname/card/confirm）：確かめのカードを出す 14 の道具の下書き（K-1526・K-1529・K-1531・K-1533・K-1538）を本人が見て、自分の名前で押して送り、送った後を確かめる。操作は主（作る・直す・渡す・送る ほか）と「Kaname で開く」の 2 つ。読み込み中・送っている間・送った後・変わる所なし・欄の誤り・先に直された・送れなかった・開けない・相手が受け取れない・役割・プラン・ログイン切れの形（下絵 v105-claude-cards の cf-* の 18 状態）,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・画面,Kaname の利用者が Claude の会話の中で、Claude が出したチケットの作る・直す・本文・完了・消す・渡す・答える・ゲストに見せる・届いた依頼の受ける／断る／返事・人を招くの下書きを見て、自分の名前で押して送り、送った後（作った・直した・返事待ち など）を同じカードで確かめる。直したい所は会話で頼み（カードに入力欄を置かない）、深い操作は「Kaname で開く」。,"- [ ] 下の表の 70 行（K1521-CARD-001〜060・K1521-UI-001〜005・008〜012）が段の全部の CI の記録で全部 pass（UI-006・UI-007 は人の確かめ）
+- [ ] `node apps/mcp-ui/build/build.mjs --check` が緑で、生成物 `apps/mcp-ui/build/cards.generated.ts` の `CARD_HTML.confirm` が在る（K-1516 の `resources/read`〈`ui://kaname/card/confirm`〉がそれを返す）
+- [ ] 人が確かめる：Claude（claude.ai の幅の広い窓とスマホ）で「〜をチケットにして」→ 確かめのカードに値 4 つと「Kaname で開く」「作る」→ 押すと Kaname に 1 本でき、記録に「本人（Claude から）」が残る・明るい／暗いで色が Claude に合う（段の人の確認・K-1516・K-1519・K-1526 が入った後）"
+K-1522,【v1.0.5・改修】Claude の中のカード「実行の進み」（ui://kaname/card/run）：run_get の答え 1 つで 19 の状態を描く。「Claude に頼む」は会話に文を送るだけ（Claude 自身が動く）・「止める」は Kaname に止めた印（run_stop）を付けてから会話に「止めて」を送る・記録は広い形か Kaname で開く,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・AI,Claude の会話の中で、チケットを Claude に頼み、Claude 自身が Kaname の道具で進める様子（進み・聞いていること・結果）をカード 1 枚で見て、止めたいときはその場で止められる（Kaname に止めた印が付き、以後 Claude は書けない）。,"- [ ] 下の表の 48 行（K1522-UI-001〜048）が段の全部の CI の記録で全部 pass（UI-039 は人の確かめ）
+- [ ] 人が確かめる：19 の状態が幅 375・1440 と明るい・暗いで、正の絵（下絵 v105-claude-cards の写し https://claude.ai/artifact/FcQZbWvyLfF3FkWHqCJFJo ・回 47593910876）と同じ形"
+K-1523,【v1.0.5・改修】Claude の中のカード「記録」（ui://kaname/card/log）：list_audit_events の答えで誰が何をしたかを新しい順に 4 行（「本人（Claude から）」の札）・範囲の切り替え（自分の操作／見られるチケット／会社全体・メンバーは会社全体が灰）・1 本のチケットの記録・「全部を見る」で全画面の広い形・「Kaname で開く」。読み込み中・空・読めない・プラン・ログイン切れの形（下絵 v105-claude-cards の lg-* の 9 状態）,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・画面,利用者が Claude の会話の中で、自分と Claude が自分の名前で Kaname に何をしたかを新しい順に確かめ、範囲を切り替え、全部は広い形か Kaname で見る（D-191.10・D-191.12・行為 A33・A101）。正の絵は下絵 `/dev/mock/v105-claude-cards/lg-*`（幅 700・375／全画面は広い・375・明るい・暗い）。この葉は下絵の `cards/confirm-log-log.tsx` の形を本番のカード `apps/mcp-ui/cards/log/` に置き、道具の答えをつなぐ。,"- [ ] 下の表の 43 行（K1523-UI-001〜033・K1523-SH-001〜010）が段の全部の CI の記録で全部 pass
+- [ ] `CARD_HTML.log` が K-1519 の作り手（`node apps/mcp-ui/build/build.mjs` → 生成物 `apps/mcp-ui/build/cards.generated.ts`）で作られ、K-1516 の `resources/read`（`ui://kaname/card/log`）がそれを返す
+- [ ] 見た目の値は K-1519 の共通の形と Claude の CSS 変数と下の「足す値」だけ"
+K-1524,【v1.0.5・新規】設定の「つないだ AI」：一覧と取り消し（自分の設定 › つないだ AI に本人の分・ワークスペースの管理 › つないだ AI に会社の全員の分＝管理者）とその口 4 本。記録の画面を scope self（メンバー・閲覧のみ）と Claude からの印 via に合わせ、安全の記録の字 3 つを足す,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・設定,Claude（claude.ai）などの AI を Kaname につないだ人が、自分の設定で「どの AI を・どのワークスペースに・いつつないで・最後にいつ使ったか・今仕事中か」を見て、要らない物をその場で取り消せる。管理者はワークスペースの管理で会社の全員の分を見て、覚えのない物を取り消せる（抜けた人の物は A6 で自動で閉じ、一覧に出ない・P37）（取り消された人にはお知らせが届く）。取り消すとその AI はすぐに Kaname を使えなくなり、これまでの記録は消えない（D-191.8）。,"- [ ] 下の表の 56 行（K1524-API-001〜024・K1524-UNIT-001〜006・K1524-UI-001〜026）が段の全部の CI の記録で全部 pass
+- [ ] 生成の試験 4 本（get_me_ai_connections・delete_me_ai_connections_id・get_ai_connections・delete_ai_connections_id）が ears-elsewhere.d/K-1524.json の結びで it.todo なし・pass
+- [ ] 前からの試験で替えた 3 本（K825-UI-013・K350-MS-002・K1113-UI-003）が pass
+- [ ] 下絵の照らし（K1524-UI-001・幅 375・768・1024・1440）が全部の状態で同じ"
+K-1525,"【v1.0.5・バグ】揺れる試験の根本：画面の試験が「時間で待つ」形（waitForTimeout・setTimeout で眠る）を使うと、速い回は緑・遅い回は赤になる。時間でなく画面の状態の印（aria-busy・data-stale・data-state=""loading""・手当ての data-hydrated）で待つ道具を試験の共通の道具 kit.ts に置き、時間で待つ形を字の検査で止める（前からの 49 か所は台帳に載せ、減らすだけにする）",タスク,K-1,未着手,作る人,2026-12-08,v1.0.5・試験,代表の決め D-191.16「揺れる試験はバグと同じ。時間でなく画面の状態の印で待つ形を共通の道具にし、時間で待つ形を機械で止める」（2026-12-05）。揺れの元の調べ（.ticket-flow/out/flaky/root.md）のとおり、揺れの赤は台の重さでなく試験と画面の競り合いで起きる。1 本ずつ直す形では 0 にならない（見つかった物の 7 割は 1 回しか出ていない）。待ち方そのものを、(1) 画面の状態の印を待つ共通の道具 と (2) 時間で待つ形を止める字の検査 の 2 つで根から変える。,"- [ ] 下の表の 17 行（K1525-CI-001〜007・K1525-UI-001〜010）が段の全部の CI で緑：`python3 scripts/ci/k1525_time_wait_test.py`・`pnpm --filter @kaname/web exec playwright test tests/k/k1525-wait-on-state.spec.ts`
+- [ ] 段の木で `python3 scripts/ci/time_wait.py` が `time_wait: OK（読んだファイル <3 桁>）` で 0 を返す"
+K-1526,【v1.0.5・改修】MCP の道具（M1・13 個）：チケット本体（一覧・1 本・作る・直す・本文・完了・消す・戻す・つながり 3・参照・添付）を apps/api/src/mcp/tools/tickets.ts に書く。中は契約の口を呼ぶだけ・作る・直す・本文・完了・消すは既定で下書き（カード）を返し、カードで押した時（direct＋合言葉 draft_token＝冪等の鍵）か「そのまま」と言われた時（direct）だけ書く・参照と添付は口が 501 なので出さない,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP,Kaname の利用者が Claude（claude.ai・デスクトップ・Claude Code）から、自分の Kaname のアカウントの権限のまま、チケット本体を読む・作る・直す・完了にする・消す・戻す・つなぐ（D-191.5）。この葉は道具の表 M1（.ticket-flow/out/v1.0.5/mcp-tools.md・answer=ce184b1a0f0d）の 13 個を 1 つのファイル `apps/api/src/mcp/tools/tickets.ts` に書く。/mcp の口・道具の型・集め・プランの判定・記録の印・カードの画面は別の葉。,"- [ ] 下の表の 46 行（K1526-API-001〜101）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らしの検査（`python3 scripts/ci/mcp_tools_cover.py check`）が緑で、M1 の口 19（主 13・まとめた 6）を覆う"
+K-1527,【v1.0.5・改修】Kaname の MCP の道具（M2・5 個）：探す（search）・グループの全体（get_scope_overview）・会社の人（list_members）・自分の下書きを見る（list_my_ticket_drafts）・下書きを残す（save_ticket_draft）を apps/api/src/mcp/tools/find.ts に書く（今の口を中で呼ぶだけ・判定は口の入口）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP,"Claude（MCP の口 /mcp・土台 K-1516）から、Kaname を**探す**・**グループの全体を見る**・**会社の人を見る**（担当や渡す相手を選ぶため）・**自分のチケットの下書きを見る／残す**（後で Kaname の画面で仕上げる）ができるようにする。道具の一覧 `.ticket-flow/out/v1.0.5/mcp-tools.md` の M2 の 5 つ（D-191.5・answer=ce184b1a0f0d）。
+
+道具は今の API の口を中で呼ぶだけで、役割・権限・行の守り・上限は口の入口（`apps/api/src/contract/op.ts`）がそのまま決める（mcp-tools.md「前提」）。新しい口・新しい機能は作らない（D-191.5）。","- [ ] 下の表の 22 行（K1527-API-001〜022）が段の全部の CI の記録で全部 pass
+- [ ] 土台 K-1516 の道具を照らす検査（`scripts/ci/mcp_tools_cover.py`）で、search・getScopeOverview・listMembers・listMyTicketDrafts・saveMyTicketDraft に道具が欠けていない"
+K-1528,【v1.0.5】MCP の道具（M3・8 個）：スレッドと決定（やり取りを読む・書く・直す・消す・☆・決定を読む・足す・改める／取り消す）を apps/api/src/mcp/tools/thread.ts に置き、今の口を中で呼ぶ,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・API,Claude の中から、チケットのやり取り（スレッド）と決定を、その人の Kaname のアカウントの役割と権限のまま読み書きできるようにする（D-191.5・D-191.6）。今の API の利用者の操作を 1 つずつ道具にする葉のうち、M3（スレッドと決定・8 個・.ticket-flow/out/v1.0.5/mcp-tools.md の表の 39〜46 行）。新しい振る舞いは作らない：道具は今の口を中で呼び、答えを写すだけ。,"- [ ] 下の表の 44 行（K1528-UNIT-001〜010・K1528-API-001〜034）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らす検査（scripts/ci/mcp_tools_cover.py）で、下の 8 つの operationId に道具の欠けが無い"
+K-1529,【v1.0.5・改修】MCP の道具（M4・6 個）：記録。本文の版を読む・戻す（list_ticket_versions・restore_ticket_version）／項目の変わりを読む・戻す（list_ticket_item_changes・restore_ticket_items）／実行の記録（list_ticket_runs）／操作の記録（list_audit_events）。今の口を中で呼ぶだけ。記録の範囲をメンバー・閲覧のみに広げる（自分の操作と見られるチケットの行・scope self・D-191.12）と、1 行に Claude からの印 via を足す,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・チケット,Claude の中から、チケットの本文の版・項目の変わり・実行の記録・会社の操作の記録を読み、本文と項目を前の形に戻せる。操作はその人の名前（本人・Claude から）で記録に残り、記録のカード（K-1523）が Claude からの操作に札を付けられる。メンバー・閲覧のみも、自分の操作と見られるチケットの記録を見られる（D-191.12）。,"- [ ] 下の表の 30 行（K1529-API-001〜030）が段の全部の CI の記録で全部 pass
+- [ ] 前からの試験で替えた 3 行（K823-API-020・021・K850-API-017）が pass
+- [ ] migration の lint（Squawk・G58）が緑"
+K-1530,【v1.0.5・改修】MCP の道具（M5・9 個）：確認項目と成果物。確認項目の 4 つ（list_test_specs・create_test_spec・update_test_spec・delete_test_spec）を今の口を中で呼ぶ道具として出し、口が今 501 の 5 つ（lint_test_specs・list_ticket_artifacts・get_artifact_version・update_artifact・restore_artifact_version）は定義だけ置いて tools/list に出さない（apps/api/src/mcp/tools/specs.ts）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP の口,"Kaname を MCP の口にする（D-191.5）うちの M5「確認項目と成果物」のまとまり。Claude の中から、チケットの確認項目を読む・足す・直す（チェックを付ける・外す・文を直す）・消すを、その人の Kaname のアカウントの権限のまま行えるようにする。
+道具は土台 K-1516 が作る空の道具のファイル `apps/api/src/mcp/tools/specs.ts` の中身だけを書く（集める側 `tools/index.ts`・型・/mcp の口・プランの判定・記録の印は K-1516）。
+口が今 501 の 5 つ（点検・成果物 4）は D-191.5「中身の無い口の 7 つは口ができた版で出す」により tools/list に出さない（定義は置き、口ができた版で出る）。","- [ ] 下の表の 20 行（K1530-API-001〜020）が段の全部の CI の記録で全部 pass
+- [ ] 前からの確認項目の口の試験（`apps/api/test/features/F4/test-spec-create.test.ts`・`test-spec-update.test.ts`）が段の全部の CI で緑（口は変えない）"
+K-1531,【v1.0.5・改修】MCP の道具（M6・9 個）：渡す（渡しを読む・渡す・受ける／断る・引き取る・促す・取り下げる・渡しの決まりを読む・ゲストに見せる相手を読む・変える）を apps/api/src/mcp/tools/handover.ts に書く（渡す・答える・ゲストに見せるは確かめのカードの下書きを本人が押す）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP の口,"Claude の会話の中から、Kaname のチケットの「渡す」の操作を全部できるようにする（代表の答え answer=ce184b1a0f0d・D-191.5）。道具の一覧の M6（`.ticket-flow/out/v1.0.5/mcp-tools.md`）の 9 つを、土台（K-1516）の道具の型で `apps/api/src/mcp/tools/handover.ts` に書く。道具は今の口（契約の operationId）を中で呼ぶだけで、役割・権限・行の守り・上限・記録・メールは今の口がそのまま決める（新しい判定を持たない）。
+
+渡す・受ける／断る・ゲストに見せる相手を変えるの 3 つは、Claude が呼ぶと下書き（確かめのカード）を返すだけで書かず、本人がカードで押して初めて書く（D-191.11）。「そのまま渡して」と言われた時だけ Claude が `direct: true` で直に呼ぶ。","- [ ] 下の表の 28 行（K1531-API-001〜028）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らす検査（mcp_tools_cover.py）で、M6 の 10 口（listTicketHandovers・createTicketHandover・previewTicketHandover〔まとめた〕・answerTicketHandover・claimTicketHandover・remindTicketHandover・withdrawTicketHandover・listHandoverRules・listTicketGuestShares・updateTicketGuestShares）が欠けにならない"
+K-1532,【v1.0.5・改修】MCP の道具 M7（実行・5 個）：Claude 自身がチケットの仕事をする新しい口 4 本（読む＝実施事項＋今の実行・始める・進み・結果）と、止める口（stopActionRun）を Claude の実行に広げる。契約（openapi.yaml）と DB の移行を触るのはこの葉だけ,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・AI,Claude の会話の中から頼まれた仕事を、Claude 自身が Kaname の道具で進められるようにする（PC の AI には投げない）。始めた・進んだ・聞いている・結果・止めたが Kaname の実行の 1 行と記録に残り、カード「実行の進み」は 1 回の読みで描ける。止めれば Kaname が以後の書き込みを断る。,"- [ ] 下の表の 49 行（K1532-API-001〜052・欠番 009・048・049）が段の全部の CI の記録で全部 pass
+- [ ] 生成の試験 4 本（新しい 4 口）が段の全部の CI で緑（覆いは ears-elsewhere.d/K-1532.json）
+- [ ] 前からの止める口の試験（K731-API-001〜027・run-stop.test.ts・run-stop-execute.test.ts・K1191-API-001〜008 の execute-sweep-stop.test.ts・dry-run.test.ts）が段の全部の CI で緑（PC の実行の止め方は 20261127235900 の版のまま変えない）
+- [ ] migration の lint（Squawk・G58）が緑"
+K-1533,【v1.0.5】MCP の道具（M8・6 個）：届いた依頼。Claude から届いた依頼を読む（list・get）・届け先を変える（route）・受けてチケットにする（accept）・断る（decline）・返事を書く（reply）。道具は今の口（listClientRequests ほか 5 つ）を中で呼ぶだけで判定を持たない。受ける・断る・返事は確かめのカードを出し本人が押して送る（「そのまま」の時だけ直接）,タスク,K-71,未着手,実装,2026-12-12,v1.0.5・届いた依頼,"Claude の会話の中から、届いた依頼（取引先から社内に届いた依頼・K-892〜K-895）を読んで、振り分け・受ける・断る・返事ができる。
+操作はその人の Kaname のアカウントの役割と権限で今の口をそのまま通り、記録には「本人（Claude から）」で残る（D-191.5・D-191.6）。
+受ける・断る・返事は、Claude が呼ぶと下書きの確かめのカードを出し、本人が押して送る。「そのまま送って」と言われた時だけ直接（D-191.11）。","- [ ] 下の表の 26 行（K1533-MCP-001〜026）が段の全部の CI の記録で全部 pass
+- [ ] `python3 scripts/ci/mcp_tools_cover.py check` が緑で、届いた依頼の範囲の中の operationId 6 つ（listClientRequests・getClientRequest・updateClientRequest・acceptClientRequest・declineClientRequest・replyToClientRequest）を道具が覆う"
+K-1534,【v1.0.5・改修】MCP の道具（M9・21 個）：ナレッジ（棚の木・ページと版を読む・似たページ・見直す・ページを作る・下書き・捨てる・書き終える・動かす・写す・消す・必ず守る・フォルダ 3・共有を読む・置き換える・上げる頼み・取り下げ）を apps/api/src/mcp/tools/knowledge.ts に書く。どれも今の契約の口を 1 つ中で呼ぶだけ・トグルのまとまりは「知識」・カード無し。ナレッジの承認（承認待ち・承認・断り）と帯を消す口は道具にしない,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・ナレッジ,"Claude の中から、その人の Kaname のアカウントでナレッジを読み書きできるように、今のナレッジの口 21 本を MCP の道具 21 個にする（D-191.5「今の API の利用者の操作を全部 1 つずつ道具に・新しい機能は作らない」・mcp-tools.md の M9）。
+道具は口を中で 1 回呼ぶだけで、見える・書ける・断りの判定は今の口（契約の op・葉の hooks・行の守り）のまま。ログイン（OAuth）・プランの可否（12 のまとまりの「知識」）・「本人（Claude から）」の記録は土台 K-1516 の 1 か所が受ける。","- [ ] 下の表の 49 行（K1534-API-001〜006・010〜023・030〜046・050〜061）が段の全部の CI の記録で全部 pass
+- [ ] 前からのナレッジの試験（`apps/api/test/features/F9/knowledge-*.test.ts`）と土台 K-1516 の試験・照らす検査が段の全部の CI で緑"
+K-1535,【v1.0.5・新規】MCP の道具（M10・5 個）：会話（読む・整理）— list_conversations・get_conversation・list_conversation_messages・update_conversation・delete_conversation を、今の会話の口を中で呼ぶ道具として mcp/tools/conversations.ts に書く,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・MCP,"Claude（MCP のクライアント）から、自分の AI との会話を読む・題名や星を直す・消すを、Kaname の MCP の口の道具 5 つで出す（D-191.5「今の API の利用者の操作を全部 1 つずつ道具に」・mcp-tools.md の M10・answer=ce184b1a0f0d）。
+新しい機能は作らない：5 つの道具は今の契約の口（listConversations・getConversation・listConversationMessages・updateConversation・deleteConversation）を K-1516 の「API を中で呼ぶ形」で 1 回ずつ呼び、その答えをそのまま道具の答えにする。判定（認証・役・上限・行の守り・本人かどうか）は口の入口と DB の関数のまま持ち、道具の側に別の判定を持たない。
+
+外す物（mcp-tools.md の「外した物」・D-191.5・answer=f2c71ff2f154）：会話を作る・話す・止める・添付・流れ（createConversation・sendConversationMessage・stopConversation・answerAgentPermission・createConversationAttachment・streamConversation・createArtifactFromMessage）は自分の AI（Bridge）に仕事を投げる口なので道具にしない。","- [ ] 下の表の 28 行（K1535-MCP-001〜028）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らしの検査 `scripts/ci/mcp_tools_cover.py`（範囲の中の operationId に道具が欠けたら赤）で、listConversations・getConversation・listConversationMessages・updateConversation・deleteConversation の 5 つが欠けていない"
+K-1536,【v1.0.5・改修】MCP の道具（M11・13 個）：自分（知らせ・お知らせ・障害・見方・自分の設定）を apps/api/src/mcp/tools/self.ts に書く（今の口 15 本を中で呼ぶだけ・新しい口は作らない）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・API,"Kaname を MCP の口にする（D-191.5）うち、まとまり M11「自分」の道具 13 個を書く（`.ticket-flow/out/v1.0.5/mcp-tools.md` の道具の表の `list_notifications`〜`update_notification_settings`・切り方の表の M11）。
+Claude から、自分宛ての知らせ（鈴）を読む・読んだにする、運営のお知らせと障害・保守の今を読む、保存した見方（検索の条件）を読む・作る・直す・消す、自分の名前などと知らせの設定を読む・直す、ができるようにする。
+新しい口・新しい機能は作らない。道具は今の口（契約の operationId）を、K-1516 の土台の「API を中で呼ぶ形」でそのまま呼ぶ。判定（役割・行の守り・上限）は口の入口がそのまま持ち、道具は別に持たない。","- [ ] 下の表の 22 行（K1536-API-001〜022）が段の全部の CI の記録で全部 pass
+- [ ] `apps/api/src/mcp/tools/self.ts` の `tools` が 13 個ちょうどで、K-1516 の「契約の操作と道具を照らす検査」（`scripts/ci/mcp_tools_cover.py`）で M11 の 15 口（まとめた 2 口を含む）が全部道具に結ばれている"
+K-1537,MCP の道具（M12・5 個）：運営への問い合わせ（list_my_inquiries・get_my_inquiry・create_inquiry〔添付は base64〕・post_inquiry_message・resolve_my_inquiry）。今の問い合わせの口を中で呼ぶだけ・トグルのまとまりは「自分」,タスク,K-72,未着手,実装,2026-12-09,v1.0.5・MCP,"Claude（claude.ai・デスクトップ）の中から、本人の Kaname のアカウントで運営への問い合わせを読む・送る・続きを書く・済みにする（D-191.5・mcp-tools.md の M12）。
+道具は 5 つ。どれも今の問い合わせの口（K-949〜K-952・K-950 の上げ終わりの受け口）を K-1516 の「API を中で呼ぶ形」（`api`）と「関門を通す送り」（`ctx.send`・決め A1）で呼ぶだけで、判定（認証・役・権限の言葉・行の守り・上限・入力の形）を別に持たない。
+トグルのまとまりは全部「自分」（`group: ""self""`・D-191.7）。カードは持たない（`card: null`・mcp-tools.md のカードの欄が「無し」）。
+
+| 道具 | operationIds（先頭が主） | 呼ぶ順 | readOnly | destructive | inputSchema（`additionalProperties: false`）→ 口 |
+|---|---|---|---|---|---|
+| `list_my_inquiries` | [listMyInquiries] | GET /inquiries | true | false | `limit?`（integer・口の契約 1〜200）・`cursor?`（string）→ query（字にして渡す） |
+| `get_my_inquiry` | [getMyInquiry] | GET /inquiries/:id | true | false | `inquiry_id`（string・required）→ params `id` |
+| `create_inquiry` | [createInquiry, uploadInquiryAttachment] | 添付ごとに `uploadInquiryAttachment` → `ctx.send` で上げ先へ PUT → `ctx.send` で上げ終わり → POST /inquiries `createInquiry` | false | true（運営に届く） | `topic`（string・enum usage・trouble・billing・other）・`title`（string）・`body`（string）・`attachments?`（array）。required topic・title・body → 体（attachments は `attachment_ids` にして渡す） |
+| `post_inquiry_message` | [postInquiryMessage, uploadInquiryAttachment] | （添付があれば同じ上げ）→ POST /inquiries/:id/messages `postInquiryMessage` | false | true（運営に届く） | `inquiry_id`・`body`・`attachments?`。required inquiry_id・body → params `id`・体 |
+| `resolve_my_inquiry` | [resolveMyInquiry] | POST /inquiries/:id/resolve | false | false | `inquiry_id`（required）→ params `id` |
+
+`attachments` は `[{ name, content_type, content_base64 }]`（5 つまで・解いた中身の合計 3MB まで・決め A1＝answer=b738a900d1dd で受ける）。`attachment_ids` と `context` は道具の入力に持たない（他人の添付の id を Claude が直に渡す道を作らない・画面の情報は web の画面だけの物）。","- [ ] 下の表の 26 行（K1537-API-001〜026）が緑：`apps/api/test/features/mcp/inquiries.test.ts`（土台：K-949 の `inquiry.harness.ts`・K-1516 の `apps/api/test/mcp/mcp.harness.ts` の `mcpWorld`＝PM の決め P1）
+- [ ] `python3 scripts/ci/mcp_tools_cover.py gen` で `apps/api/src/mcp/tools/all.generated.ts` に inquiries.ts が載り、`python3 scripts/ci/mcp_tools_cover.py check` で listMyInquiries・getMyInquiry・createInquiry・uploadInquiryAttachment・postInquiryMessage・resolveMyInquiry の 6 口に「道具が無い」「外した口」「契約に無い口」が出ない
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-1538,【v1.0.5・改修】MCP の道具（M13・19 個）：会社の組み立て（グループ 3・層 3・ゲストのグループ 4・招く 5〔下書き invite_members と確かめのカードだけが呼ぶ send_invitations・管理者として招くのは断って Kaname で開く〕・人の並び 2・会社の設定 2）を apps/api/src/mcp/tools/org.ts に書く（今の口を中で呼ぶだけ・判定を別に持たない）,タスク,K-1,未着手,実装,2026-12-09,v1.0.5・MCP,"Claude（MCP の口）から、会社の組み立て（グループ・層・ゲストのグループ・人を招く・人の並び・会社の設定）を、その人の Kaname のアカウントと役割のままで読み書きできるようにする（D-191.5・D-191.13・answer=ce184b1a0f0d）。
+道具は 19 個（.ticket-flow/out/v1.0.5/mcp-tools.md の M13 の 18 ＋ 確かめのカードだけが呼ぶ送る道具 1）。どれも今の契約の口を K-1516 の中の呼び出しで呼ぶだけで、役割の判定・入力の確かめ・断りの番号は口のまま（MCP の側に別の判定を持たない）。
+この葉が足すのは、道具の定義（名前・title・説明・入力の形・読むだけ／戻せない・まとまり・カード）と、招くの下書き・管理者として招く断りだけ。","- [ ] 下の表の 57 行（K1538-API-001〜037・040〜059）が段の全部の CI の記録で全部 pass
+- [ ] `python3 scripts/ci/mcp_tools_cover.py check`（K-1516）で、この葉の 18 の operationId に「道具が無い」「外した口」「契約に無い口」が出ない
+- [ ] 人が確かめる：Claude（web・デスクトップ）で「○○さんを営業に招いて」→ 確かめのカードに宛て・役割・グループが出て、押すと送れ、Kaname の招待中に出る（K-1521 のカードが招くの下書きを描いた後）"
+K-1539,【v1.0.5】MCP の道具（M14a・12 個）：チケットの設定 1（種別を読む・作る・直す・消す・並べる／ひな形の新しい版を読む・取り込む／会社の項目を読む・作る・直す・消す・並べる）を apps/api/src/mcp/tools/ticket_settings_kinds.ts に書く（口を中で呼ぶだけ・トグルは設定の読み／設定の変更）,タスク,K-1,未着手,実装,2026-12-08,v1.0.5・チケットの設定,"Claude（MCP の口 /mcp）から、Kaname のチケットの設定のうち **種別・ひな形の新しい版・会社の項目** を、その人のアカウントと権限のまま読んで変えられるようにする（D-191.5：今の API の利用者の操作を全部 1 つずつ道具にする）。
+この葉は道具の一覧 `.ticket-flow/out/v1.0.5/mcp-tools.md` の M14a の 12 個（13 口）だけを、K-1516 が空で置く `apps/api/src/mcp/tools/ticket_settings_kinds.ts` の `tools` に書く。
+段・優先・節目は K-1540（M14b）。/mcp の口・道具の型・プランの判定・「本人（Claude から）」の記録・道具の集めは K-1516。","- [ ] 下の表の 49 行（K1539-TOOL-001〜005・K1539-API-001〜044）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らしの検査（`scripts/ci/mcp_tools_cover.py`：範囲の中の operationId に道具が欠けたら赤）で、この葉の 13 口が欠けとして出ない"
+K-1540,【v1.0.5・改修】MCP の道具（M14b・15 個）：チケットの設定 2（段・優先・節目）。今の口 15 本（状態・優先度・節目の読む・足す・直す・消す・並べる）を、Claude から呼べる道具にする（道具のファイル 1 枚に 15 個を並べるだけ・判定は今の口のまま・読む 3 つは settings_read・書く 12 は settings_write・消す 3 つは戻せない印・使っている時の 409 は枚数を運ぶ）,タスク,K-1,未着手,実装,2026-12-10,v1.0.5・チケットの設定,"会社の管理者が、Claude（claude.ai・Claude Desktop・Claude Code）から「チケットの状態・優先度・節目」を読んだり、足す・直す・消す・並べるを頼めるようにする（決め D-191.5「今の API の利用者の操作を全部 1 つずつ道具にする」・道具の一覧 `.ticket-flow/out/v1.0.5/mcp-tools.md` の M14b の 15 個）。
+道具は今の口を中で呼ぶだけで、誰が何をできるか・何を断るかは今の口（K-705・K-1422・K-1423・K-1490・K-1491）のまま。その上に入力の形の確かめ・プランの可否（まとまり settings_read「設定の読み」・settings_write「設定の変更」・D-191.7）・「本人（Claude から）」の記録 mcp.tool_call（D-191.6）が K-1516 の土台で 1 か所に乗る。","- [ ] 下の表の 46 行（K1540-API-001〜046）が段の全部の CI の記録で全部 pass
+- [ ] K-1516 の照らしの検査（`scripts/ci/mcp_tools_cover.py`）で、listTicketStages〜reorderTicketMilestones の 15 の operationId が「道具あり」になる"
 K-1541,v1.0.4 の締めの試験 K-1502・K-1506・K-1508・K-1509 を段の CI から外す（試験 4 本と結線 g65.d・ci_scope.d を消し、4 枚の tests: を空にする。段 v1.0.5-ci-stage の全部の CI 47709150525 の g65-1 の赤）,タスク,K-324,未着手,実装,2026-12-08,v1.0.5・試験,"段 v1.0.4 の締めのために足した試験 4 本（K-1502・K-1506・K-1508・K-1509）は、比べる相手を決まった字 `CUT = ""c/v1.0.4""` で持つので、次の版の段では必ず赤になる（段の全部の CI の台に c/v1.0.4 が無い回は LookupError、在っても v1.0.5 の葉が md を替えると差が出る）。4 枚のチケットの「試験の寿命」の節（K-1502 の限り (5)・K-1506 の限り 4・K-1508 の限り (3)・K-1509 の手順 6）のとおり、次の版の段 v1.0.5 の初めにこの葉で試験と結線を外す。K-1506・K-1509 の試験は K-1502 の試験の関数（cut_ref・md_drift・git・CUT）を import するので、3 本を同じ葉で一緒に外す。K-1508 の試験は import しないが同じ寿命で、残すと段の全部の CI の台に c/v1.0.4 を上げる手順（K-1502 の限り (5)）を止められないので、同じ葉で外す（PM の決め P66）。K-1508 の試験の CI-002〜004（下絵の索引の行き先の在り・MockView の取り込み）は寿命の書き方の無い見張りだが、段 v1.0.4 の締めの試験で今の段では c/v1.0.4 と比べる意味が無いので、試験ごと一緒に消える（P66）。","- [ ] 下の表の 6 行（K1541-CI-001〜006）が段の全部の CI で緑：`python3 scripts/ci/k1541_v104_close_tests_off_test.py`（G65 の並びに scripts/ci/g65.d/K-1541.txt で足す）
 - [ ] 段の全部の CI の g65-1 に k1509_stage_spec_catchup_test.py の赤が出ない（命令が並びに無い）
 - [ ] 段の全部の CI の G53 に K-1502・K-1506・K-1508・K-1509 の TO3 が出ない

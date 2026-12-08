@@ -1,0 +1,19 @@
+{
+  "data_links": [
+    {
+      "paths": [
+        "apps/web/features/oauth-consent/**",
+        "apps/web/app/(outside)/oauth/**",
+        "packages/billing/src/mcp-plan.ts"
+      ],
+      "tests": [
+        "apps/web/tests/k/k1515-oauth-consent.spec.ts",
+        "apps/web/test/k1515-consent-caps.test.ts"
+      ]
+    }
+  ],
+  "reads_ok": {
+    "apps/web/test/k1515-consent-caps.test.ts": "K-1517 の 12 のまとまりの正本 packages/billing/src/mcp-plan.ts（MCP_GROUPS・MCP_GROUP_INFO）の字を readFileSync で読み、画面の写し caps.ts と同じかを照らす（web は @kaname/billing に依存しない）・K-1515",
+    "apps/web/tests/k/k1515-oauth-consent.spec.ts": "07_qa/test-specs/errors.json（E-PAGE-003 の文）を読み、stage2-match.ts を通して下絵 /dev/mock/f1 の頁を開き scripts/ci/fidelity_compare.mjs を読む・K-1515"
+  }
+}

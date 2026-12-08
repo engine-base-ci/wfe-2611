@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1526-tools-tickets.test.ts",
+    "apps/api/test/mcp/k1526-tools-tickets-write.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/k1526-tools-tickets.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
+  "apps/api/test/mcp/k1526-tools-tickets-write.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
+  "apps/api/test/mcp/k1526.kit.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526"
+ }
+}

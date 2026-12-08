@@ -1,0 +1,9 @@
+{
+ "data_links": [
+  {"paths": ["apps/api/src/mcp/tools/records.ts", "apps/api/src/mcp/**", "apps/api/src/hooks/audit.ts", "apps/api/src/hooks/ticket-versions.ts", "apps/api/src/hooks/ticket-item-restore.ts", "apps/api/src/hooks/delegate.ts", "apps/api/src/hooks/stopped.ts", "apps/api/src/features/F10/audit/**", "apps/api/src/features/F4/versions/**", "packages/db/migrations/20261206100300_audit_list_self.sql"],
+   "tests": ["apps/api/test/mcp/records.test.ts", "apps/api/test/features/F10/audit-list.test.ts", "apps/api/test/features/F10/audit-search.test.ts"]}
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/records.test.ts": "道具のファイル apps/api/src/mcp/tools/records.ts（tools）とカードの名前 apps/api/src/mcp/cards/uris.ts（CARD_URIS）を import で読み、K-1516 の土台 mcp.harness.ts と K-432 の土台 ticket-body.harness.ts で hooks のファイルを動的 import で読む。hooks・道具・migration の変更で流れるよう data_links で結ぶ（K-1529）"
+ }
+}
