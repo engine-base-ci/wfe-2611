@@ -1,0 +1,171 @@
+"""ticket-flow の段の進め方：切る段の記録の確かめと、切る段の枝から葉の机に持ち込む（flow.py の一部）
+
+flow.py から分けた（1 ファイル 800 行まで・台帳 R-208・2026-12-03）。振る舞いは変えていない。flow.py がここの名前を全部持ち直すので、
+外からは今までどおり flow.<名前> で使える。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from common import Ctx, FlowError, git  # noqa: E402
+from starting import check_seen, has_screen  # noqa: E402
+
+
+def check_cut_review(c: Ctx, st: dict, tid: str, ref: str) -> dict:
+    """start --cut の前：切る段の精査の記録が在り、その後にチケットと試験が変わっていない"""
+    cr = (st.get("cut_reviews") or {}).get(tid)
+    me = pathlib.Path(__file__)
+    if not cr:
+        raise FlowError(f"{tid} は切る段の精査の記録が無い。切る段で精査（R）を 1 回通して指摘を直し、"
+                        f"python3 {me} cut-review {tid} --cut {ref} --report <精査の報告> [--confirm <確認の報告>] で記録してから始める")
+    import cutcheck  # noqa: PLC0415
+    now_blobs, _ = cutcheck.cut_blobs(c, tid, ref)
+    diff = own_diff(c, tid, cr["blobs"], now_blobs)
+    if diff:
+        raise FlowError(f"{tid} は切る段の精査の記録の後に、チケットか試験が変わっている：{', '.join(diff[:8])}。"
+                        "変えた差分を精査に見せ、cut-review をやり直してから始める")
+    md, _t = cutcheck.ticket_at(c, tid, ref); check_seen(c, st, tid, ref, md)   # noqa: E702
+    import drift  # noqa: PLC0415
+    late = drift.hits(c, cr["at"], md + "".join(git(c.root, "show", f"{ref}:{f}") for f in own_files(c, tid, cr["blobs"])), has_screen(c, md, tid))
+    if late:   # 精査の後に決めごとが変わった：前の前提のまま作り始めない
+        raise FlowError(f"{tid} は切る段の精査の後に、当たる決めごとが変わった：{drift.say(late)}。切る段で直して cut-review をやり直してから始める")
+    import gate  # noqa: PLC0415
+    gate.run(c, tid, ref, stage=ref, at_cut=False, record=cr)   # 関門の一覧を全部（設定が後から増えても持ち込まない・切る段と同じ物）
+    return cr
+
+
+def own_files(c: Ctx, tid: str, blobs: dict) -> list[str]:
+    """精査の記録の物のうち、その葉の物：チケットの md・試験・段の設計図（cut.shared）でない carry:（前の記録は決定ログなどを carry: で持っていた）"""
+    import shared  # noqa: PLC0415
+    md_path = c.ticket_path(tid, pathlib.Path(".")).as_posix()
+    return [f for f in blobs if f == md_path or c.is_test(f) or not shared.is_shared(c, f)]
+
+
+def cut_held(c: Ctx, tid: str, blobs: dict) -> list[str]:
+    """切る段の持ち物（正本は切る段だけ・R-241）：その葉のチケットの md と試験（tests:・carry: の試験の形）。carry: の作りのファイル（依存の作り・
+    部品・下絵の頁）は作る段で変えてよい物なので入れない（作りのファイルまで止めた・2026-12-05 v1.0.4 K-1434 ほか）"""
+    md_path = c.ticket_path(tid, pathlib.Path(".")).as_posix()
+    return [f for f in own_files(c, tid, blobs) if f == md_path or c.is_test(f)]
+
+
+def own_diff(c: Ctx, tid: str, old: dict, new: dict) -> list[str]:
+    """2 つの精査の記録（か、記録と今）の、その葉の物の違い"""
+    keep = set(own_files(c, tid, old)) | set(own_files(c, tid, new))
+    return sorted(f for f in keep if old.get(f) != new.get(f))
+
+
+def take_cut(c: Ctx, tid: str, wt: pathlib.Path, ref: str) -> None:
+    """持ち込みの台本が無いとき：切る段の枝 ref から、チケットの md・その tests: の試験・carry: の物を写す（コミットは place_all）。
+    carry: のうち段の設計図（cut.shared）は place_all が全部の段を合わせて置いたので写さない（写すと他の段の節を消す）"""
+    import cutcheck  # noqa: PLC0415
+    import shared  # noqa: PLC0415
+    md, t = cutcheck.ticket_at(c, tid, ref)
+    md_path = c.ticket_path(tid, pathlib.Path(".")).as_posix()
+    own = [md_path, *(t.get("tests") or [])]
+    for f in dict.fromkeys([*own, *(f for f in cutcheck.carry_of(c, md) if not shared.is_shared(c, f))]):
+        b = subprocess.run(["git", "-C", str(wt), "show", f"{ref}:{f}"], capture_output=True)
+        if b.returncode != 0:
+            raise FlowError(f"切る段の枝 {ref} に {f} が無い")
+        dst = wt / f
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(b.stdout)
+
+
+def take_ref(c: Ctx, tid: str, wt: pathlib.Path, ref: str) -> str:
+    """持ち込みの台本に渡す枝：チケットの carry: に段の設計図（cut.shared）が書いてあれば、それを外したチケットを載せた一時のコミット
+    （親は ref・木は ref と同じでチケットの md だけ違う）。台本が設計図を自分の段の版で上書きしない（前から carry: に決定ログを書いた葉も同じに動く）"""
+    import cutcheck  # noqa: PLC0415
+    import shared  # noqa: PLC0415
+    md, t = cutcheck.ticket_at(c, tid, ref)
+    md_path = c.ticket_path(tid, pathlib.Path(".")).as_posix()
+    carry = cutcheck.carry_of(c, md)
+    keep = [f for f in carry if f == md_path or f in (t.get("tests") or []) or not shared.is_shared(c, f)]
+    key = (c.cfg.get("cut") or {}).get("carry_field") or "carry"
+    head, sep, rest = md.partition("\n---")
+    line = re.compile(rf"^{re.escape(key)}:.*$", re.M)
+    if keep == carry or not line.search(head):
+        return ref
+    md2 = line.sub(f"{key}: [{', '.join(keep)}]", head, count=1) + sep + rest
+    blob = subprocess.run(["git", "-C", str(wt), "hash-object", "-w", "--stdin"], input=md2.encode(), capture_output=True, check=True).stdout.decode().strip()
+    import tempfile  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as d:
+        env = {**os.environ, "GIT_INDEX_FILE": str(pathlib.Path(d) / "index")}
+        run = lambda *a: subprocess.run(["git", "-C", str(wt), *a], env=env, capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+        run("read-tree", ref)
+        run("update-index", "--cacheinfo", f"100644,{blob},{md_path}")
+        tree = run("write-tree")
+        return run("commit-tree", tree, "-p", ref, "-m", f"{tid} 持ち込み用：carry: から段の設計図を外したチケット")
+
+
+def take(c: Ctx, tid: str, wt: pathlib.Path, ref: str) -> None:
+    """切る段の枝 ref から、このチケットの分（md・試験・carry:）を作業場所に置く（台本 cut.take か、ファイルごと写す）。コミットはしない"""
+    cmd = (c.cfg.get("cut") or {}).get("take")
+    if not cmd:
+        take_cut(c, tid, wt, ref)
+        fill_held(c, tid, wt, ref)
+        return
+    import shlex  # noqa: PLC0415
+    use = take_ref(c, tid, wt, ref)
+    r = subprocess.run(cmd.replace("{ticket}", shlex.quote(tid)).replace("{ref}", shlex.quote(use)), shell=True, cwd=wt,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise FlowError(f"切る段からの持ち込み（cut.take）が失敗：{(r.stdout + r.stderr).strip()[-400:]}")
+    if use != ref:   # チケットの md は切る段の版そのもの（carry: を外した一時の版を残さない）
+        md_path = c.ticket_path(tid, pathlib.Path(".")).as_posix()
+        (wt / md_path).write_bytes(subprocess.run(["git", "-C", str(wt), "show", f"{ref}:{md_path}"], capture_output=True, check=True).stdout)
+    fill_held(c, tid, wt, ref)
+
+
+def fill_held(c: Ctx, tid: str, wt: pathlib.Path, ref: str) -> None:
+    """持ち込みの後（台本 cut.take でもファイルごとの写しでも）：changes:・tests:・carry: に書いた道（glob でない物）のうち、切る段の枝 ref が
+    分かれ目から変えた・置いた物は、机に切る段の版で在るようにする。持ち込みが触らずに机に無い・分かれ目のままなら切る段の版を置き、
+    机（HEAD）の側でも別に変わっていれば止める。段の設計図（cut.shared）は机に無いときだけ置き、生成物（changes_ignore）は置かない
+    （台本が changes: の物と carry: のほかの葉の md を落とした・2026-12-07 K-1542・K-1543・K-1544）"""
+    import cutcheck  # noqa: PLC0415
+    import shared  # noqa: PLC0415
+    from common import path_hits  # noqa: PLC0415
+    md, t = cutcheck.ticket_at(c, tid, ref)
+    fork = git(wt, "merge-base", "HEAD", ref, check=False) or None
+    union = (c.cfg.get("catch_up") or {}).get("union") or []
+    bad = []
+    for f in dict.fromkeys(cutcheck.entries(c, md, t)):
+        if any(ch in f for ch in "*?") or (any(path_hits(f, g) for g in c.cfg.get("changes_ignore") or []) and not any(path_hits(f, g) for g in union)):
+            continue
+        theirs, base, head = shared.show(wt, ref, f), shared.show(wt, fork, f), shared.show(wt, "HEAD", f)
+        ours = (wt / f).read_bytes() if (wt / f).is_file() else None
+        if theirs is None or theirs == base or ours == theirs or ours != head:
+            continue                                  # 切る段で変えていない・もう切る段の版・持ち込みが置いた（合わせた）
+        if ours is None or (ours == base and not shared.is_shared(c, f)):
+            (wt / f).parent.mkdir(parents=True, exist_ok=True)
+            (wt / f).write_bytes(theirs)
+        elif not shared.is_shared(c, f):
+            bad.append(f)
+    if bad:
+        raise FlowError(f"{tid}：切る段（{ref}）で置いた物を机に持ち込めない（本線の側でも変わっている）：{', '.join(bad[:8])}。"
+                        "切る段の枝に本線を取り込んでから、もう一度 start する")
+
+
+def place_all(c: Ctx, tid: str, wt: pathlib.Path, cut: str) -> dict:
+    """葉の机を作る 1 つの手順（始めるときだけ。始めた後の設計図は段の枝の取り込みで来る）：
+    ① 段の設計図（cut.shared）を、本線にまだ入っていない自分の段とそれより前の段の切る段の枝から合わせて置き、1 つのコミットにする（shared.place）
+    ② 依存と親をたどってチケットの文を置く（shared.need_md）③ このチケットの md・試験・carry: を置き、1 つのコミットにする（take）。
+    ほかの葉のコードの枝は取り込まない。(置く前の版・作ったコミット・先頭・設計図の印) を返す"""
+    import shared  # noqa: PLC0415
+    pre, commits = git(wt, "rev-parse", "HEAD"), []
+    shared.place(c, wt, cut, skip=[c.ticket_path(tid, pathlib.Path(".")).as_posix()])   # 読むだけの写し（持ち物でないので段の枝に入らない・決め 4）
+    shared.need_md(c, wt, tid, cut)
+    if git(wt, "status", "--porcelain"):
+        git(wt, "add", "-A")
+        git(wt, "commit", "-qm", f"{tid} docs: 読むだけの写し（段の設計図・依存のチケットの文）を置く")
+        commits.append(git(wt, "rev-parse", "HEAD"))
+    take(c, tid, wt, cut)
+    git(wt, "add", "-A")
+    git(wt, "commit", "-qm", f"{tid} test: 切る段（{cut}）のチケットと試験")
+    commits.append(git(wt, "rev-parse", "HEAD"))
+    return {"pre": pre, "commits": commits, "tip": commits[-1]}
