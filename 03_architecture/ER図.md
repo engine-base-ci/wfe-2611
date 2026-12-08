@@ -317,8 +317,6 @@ erDiagram
 | **`subscriptions`** | `<common>` / `plan_id` / `status_id`（active / suspended / closing / closed）/ `started_at` / `suspended_at` / `ended_at` / `billing_contact jsonb` / `payment_method_id`（段階 2・D-082.1）/ `stripe_customer_ref` / `stripe_subscription_ref`（Stripe の写し・D-082.3）| **★新設（D-075.4）。**会社の契約。休止（D-076.13）は `status=suspended`。請求先は会社の設定（D-076.2） |
 | **`plan_change_requests`** | `<common>` / `from_plan_id` / `to_plan_id` / `requested_by` / `status_id` / `dependencies_event_id` / `decided_by_ops_member_id` / `decided_at` / `effective_from`（効く日・上げる＝今日・下げる＝来月 1 日・K-961）/ `prorated_amount`（上げた月の日割り・税込の円・下げは 0・K-981 が次の請求書に足す）| status_id は applied（上げた）・scheduled（下げる予定）・cancelled（取り消した）。下げるときは `account_events(kind=plan_change)` を作って依存を片づけてから |
 | **`usage_meters`** | `<common>` / `meter_key`（ai_employees / duties / autonomous_runs_day / members / layers）/ `period_start` / `value` / `limit_value` | **★新設（D-075.5）。**上限に近いものを自分のAIが先に言う。上限超過は止まるだけで消えない |
-| **`ops_mcp_plan_caps`** | `<common>`（tenant_id＝運営・1 行）/ `closed jsonb`（プランの鍵 → 閉じたまとまりの鍵の並び）/ `version` / `updated_by` / `updated_at` | **★新設（K-1517・D-191.7）。**プランごとの MCP の道具の可否（12 のまとまり）。行が無い・鍵が無い＝全部開いている（既定は全プランで全部可）。判定は関数 `app.mcp_plan_gate()` の 1 か所 |
-| **`mcp_group_uses`** | `<common>`（tenant_id＝運営）/ `target_tenant_id` / `member_id` / `group_key` / `used_on` / `uses` | **★新設（K-1517・D-191.7）。**Claude から MCP の道具を使った回数（会社・人・まとまり・日本の暦の日ごとに 1 行）。書くのは判定の関数だけ。閉じると困る会社（この 30 日に使った会社）を数える |
 | **`invoices`** | `<common>` / `subscription_id` / `period_start` / `period_end` / `amount` / `issued_at` / `due_on` / `status_id`（issued / paid / overdue / void）/ `pdf_ref` / `plan_name` / `price_amount`（税別）/ `tax_amount` / `prorated_amount`（日割り・税込）（内訳・K-981）/ `overdue_noticed_at` / `overdue_week_noticed_at`（期限を過ぎた・期限から 7 日の知らせを出した印・運営が請求の一覧を開いたときに書く・K-983・D-156.54）/ `stripe_invoice_ref` / `hosted_url`（Stripe の請求書・領収書 PDF・D-082.6）| **★新設（D-075.4）。段階 1 は請求書払い。**会社と月で 1 枚（出した消していない行の一意の索引 `invoices_tenant_period_uq`・K-981）。カードは段階 2（D-002）で `payments.method` が増えるだけ |
 | **`ops_invoice_templates`** | `<common>`（tenant_id＝運営・1 行）/ `company` / `address` / `reg_no`（`^T[0-9]{13}$`）/ `contact` / `payee` / `note` / `version` / `updated_by` / `updated_at` | **★新設（K-1107・D-156.60）。**請求書の型は 1 つ（一意 `tenant_id`）。運営が設定で出す側の会社の情報・振込先・備考を直す。請求書の PDF と顧客の振込先は関数 `app.invoice_issuer()` から読む。保存していない間は設定の値 |
 | **`payments`** | `<common>` / `invoice_id` / `paid_on` / `amount` / `method_id`（bank_transfer ／ card）/ `recorded_by_ops_member_id` / `stripe_payment_ref`（カードは写しで自動・D-082.3）/ `payer_name`（振込名義・1〜100 字）/ `reverses_payment_id`（打ち消しの行だけが持つ・取り消した入金。同じ入金の取り消しは 1 つ）| 入金の記録は運営が会社の詳細で行う（D-077.1）。未収 30 日超で休止の案内。入金は 1 件ずつ足し、合計が請求の額と同じときだけ払われた（足りない・多いはお支払い待ちのまま差を残す）。打ち間違いは負の同じ額の打ち消しの行で取り消す（消さない・D-156.32・K-982） |
@@ -578,7 +576,7 @@ erDiagram
 | テストモード実行 | `action_runs` | `mode_id = test`（外に出ない・台帳は仮想） |
 | 添付 | `attachments` | |
 | 通知 | `notifications` `notification_preferences` `notification_settings` `notice_deliveries` | 第1フェーズは受け箱とメールのまとめ（D-128.92） |
-| プラン | `plans` `plan_versions` `subscriptions` `usage_meters` `plan_change_requests` `ops_plan_proposals` `ops_mcp_plan_caps` `mcp_group_uses` | 値段を変える案と決めた記録は `ops_plan_proposals`（D-128.72） |
+| プラン | `plans` `plan_versions` `subscriptions` `usage_meters` `plan_change_requests` `ops_plan_proposals` | 値段を変える案と決めた記録は `ops_plan_proposals`（D-128.72） |
 | 問い合わせ | `inquiries` `conversations` | |
 | お知らせ | `notices` `notice_deliveries` `status_incidents` `notice_updates` | |
 | 請求 | `invoices` `payments` `ops_invoice_templates` | 段階 1 は請求書払い |

@@ -125,7 +125,7 @@ row(R["K57-UI-001"], async (page) => {
   const m = await mockApi(page);
   await open(page);
   await page.getByRole("button", { name: "Mac 用を受け取る" }).click();
-  await expect(page.getByText("受け取りました。")).toBeVisible();
+  await expect(page.getByText("ダウンロードを始めました")).toBeVisible();
   await expect.poll(() => m.downloads).toEqual([{ os: "mac", auth: `Bearer ${TOKEN}` }]);
 });
 
@@ -376,7 +376,7 @@ row(R["K57-UI-020"], async (page) => {
   });
   await open(page);
   await page.getByRole("button", { name: "Mac 用を受け取る" }).click();
-  await expect(page.getByText("受け取りました。")).toBeVisible();
+  await expect(page.getByText("ダウンロードを始めました")).toBeVisible();
   await expect.poll(() => opened).toEqual([{ url: signed, nav: true }]);
   await expect.poll(() => m.downloads).toEqual([{ os: "mac", auth: `Bearer ${TOKEN}` }]);
 });

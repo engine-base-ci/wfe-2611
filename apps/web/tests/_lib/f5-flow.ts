@@ -81,31 +81,9 @@ export function workOf(pc: TestPc): PcWork {
   };
   return {
     take: async (o = {}) => {
-      const once = async () => {
-        const r = await call("POST", "/take", { wait_sec: 0, protocol: w.protocol, idle: o.idle ?? false });
-        if (r.status !== 201) throw new Error(`仕事を取る口が ${r.status}`);
-        return r.data;
-      };
-      const d = await once();
-      // 渡す前の 1 往復（K-1510・代表の答え A7）：答えに確かめが付いていたら、本物の Bridge と同じく先に答えてから 1 回だけ取り直す。
-      //   AI の差し替え：合図（challenge）をそのまま返す。K-1510 の前は確かめが付かないので 1 回で返る
-      const probe = d?.["probe"] as { id: string; challenge: string } | undefined;
-      if (!probe) return (d?.["job"] as Job | null | undefined) ?? null;
-      const token = pc.token();
-      if (!token) throw new Error("まだつながっていない PC は確かめに答えない");
-      const a = await fetch(`${API}/api/v1/bridge/probes/${encodeURIComponent(probe.id)}/result`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-bridge-session": token,
-          "user-agent": w.ua,
-          "x-forwarded-for": ip,
-          "idempotency-key": `probe-${probe.id}`,
-        },
-        body: JSON.stringify({ ok: true, answer: probe.challenge }),
-      });
-      if (a.status !== 200) throw new Error(`確かめの答えの口が ${a.status}`);
-      return ((await once())?.["job"] as Job | null | undefined) ?? null;
+      const r = await call("POST", "/take", { wait_sec: 0, protocol: w.protocol, idle: o.idle ?? false });
+      if (r.status !== 201) throw new Error(`仕事を取る口が ${r.status}`);
+      return (r.data?.["job"] as Job | null | undefined) ?? null;
     },
     progress: async (jobId, n, text) =>
       (await call("POST", `/${jobId}/progress`, { seq: n, kind: "status", text })).status,

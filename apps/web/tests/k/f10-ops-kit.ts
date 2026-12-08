@@ -32,8 +32,6 @@ export interface AuditEntry {
   device: string | null;
   step_up: boolean;
   deleted: boolean;
-  /** Claude からした操作の印（K-1529 の口・K-1524 の画面が「（Claude から）」を付ける）。無ければ null と同じ */
-  via?: "claude" | null;
 }
 export const entry = (o: Partial<AuditEntry> & Pick<AuditEntry, "id" | "text">): AuditEntry => ({
   occurred_at: "2026-11-02T00:58:00.123456Z",
@@ -293,13 +291,13 @@ export interface OpApi {
   /** 答えを止める（返した関数を呼ぶと放す） */
   hold: (op: OpName) => () => void;
   /** 動く入れ物の中の今の状態 */
-  state: { settings: Settings; me: Me; entries: AuditEntry[]; scope: "all" | "groups" | "self" };
+  state: { settings: Settings; me: Me; entries: AuditEntry[]; scope: "all" | "groups" };
 }
 export interface OpsOpts {
   settings?: Settings;
   me?: Me;
   entries?: AuditEntry[];
-  scope?: "all" | "groups" | "self";
+  scope?: "all" | "groups";
 }
 const formOf = (req: Request): OpCall["form"] => {
   if (!(req.headers()["content-type"] ?? "").startsWith("multipart/form-data")) return null;

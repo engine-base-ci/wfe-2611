@@ -1,5 +1,0 @@
-{
- "data_links": [
-  {"paths": ["apps/mcp-ui/cards/run/**", "apps/web/features/F5/delegate/run-steps.tsx", "apps/web/tests/k/k1522-run-fixture.ts", "apps/web/tests/k/k1522-run-kit.ts"], "tests": ["apps/web/tests/k/k1522-run-card.spec.ts", "apps/web/tests/k/k1522-run-card-more.spec.ts"]}
- ]
-}

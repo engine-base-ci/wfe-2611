@@ -53,27 +53,13 @@ const OWNER: Readonly<Record<string, string>> = {
   "op-template-edit": "K-1111",
   "oq-operations": "K-994",
   "oq-template-update": "K-1016",
-  // v1.0.5 K-1518 が書き足した 13 状態（配るもの › プラン › Claude から使う）。前の 23 状態は変えない
-  "oq-plan-mcp": "K-1518",
-  "oq-plan-mcp-loading": "K-1518",
-  "oq-plan-mcp-empty": "K-1518",
-  "oq-plan-mcp-toggled": "K-1518",
-  "oq-plan-mcp-dirty": "K-1518",
-  "oq-plan-mcp-confirm": "K-1518",
-  "oq-plan-mcp-noreason": "K-1518",
-  "oq-plan-mcp-saving": "K-1518",
-  "oq-plan-mcp-saved": "K-1518",
-  "oq-plan-mcp-conflict": "K-1518",
-  "oq-plan-mcp-error": "K-1518",
-  "oq-plan-mcp-readonly": "K-1518",
-  "oq-plan-mcp-log": "K-1518",
 };
 const IDS = Object.keys(OWNER);
 const COMPANY_SIDE = "oq-template-update";
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K942-MK-001 状態の一覧が 36 件（段 13 の 23 件と v1.0.5 の K-1518 の 13 件）で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・重なり 0）", () => {
+test("K942-MK-001 状態の一覧が 23 件で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・重なり 0）", () => {
   const rows = entries(DIR);
   const ids = rows.map((r) => r.id);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
@@ -95,14 +81,12 @@ test("K942-MK-003 部品は口を呼ばない（features/F12/ops2 の .tsx に f
     expect(strip(read(f)), `${f} が口を呼ぶ`).not.toMatch(/\bfetch\(|apiFetch|\/api\/v1/);
 });
 
-test("K942-MK-004 一覧と描き手が分かれている：mocks.tsx は部品を読まず、render.tsx（v1.0.5 の 13 状態は render.tsx が呼ぶ render-v105.tsx）が状態を 1 つずつ描き、知らない id は「まだありません」", () => {
+test("K942-MK-004 一覧と描き手が分かれている：mocks.tsx は部品を読まず、render.tsx が 23 状態を 1 つずつ描き、知らない id は「まだありません」", () => {
   expect(strip(read(join(MOCK, "mocks.tsx"))), "一覧が部品を読んでいる").not.toMatch(
     /from "@\/features|from "\.\/render/,
   );
   const render = strip(read(join(MOCK, "render.tsx")));
-  const v105 = strip(read(join(MOCK, "render-v105.tsx")));
-  expect(render, "render.tsx が render-v105.tsx を呼ばない").toMatch(/planMcpV105\(/);
-  for (const id of IDS) expect(render + v105, `${id} を描く所が無い`).toContain(`case "${id}"`);
+  for (const id of IDS) expect(render, `${id} を描く所が無い`).toContain(`case "${id}"`);
   expect(render).toContain("この状態はまだありません");
   expect(read(join(MOCK, "[id]/page.tsx"))).toMatch(/from "\.\.\/render"/);
 });
@@ -191,12 +175,12 @@ test("K942-DS-002 デザインの検査 G72（D8 生の長さ）で、F12 の op
 
 // ---- 実ブラウザ ----
 
-test("K942-UI-001 索引 /dev/mock/f12-ops2 に 36 件が並び、どの状態も頁が開く（200・状態の入れ物が出る）", async ({
+test("K942-UI-001 索引 /dev/mock/f12-ops2 に 23 件が並び、どの状態も頁が開く（200・状態の入れ物が出る）", async ({
   page,
 }) => {
   await guard(page);
   await page.goto("/dev/mock/f12-ops2");
-  await expect(page.locator("main li a")).toHaveCount(IDS.length);
+  await expect(page.locator("main li a")).toHaveCount(23);
   for (const id of IDS) await openState(page, DIR, id, 1440);
 });
 
@@ -206,7 +190,7 @@ for (const [n, w] of [
   ["003", 768],
   ["004", 1440],
 ] as const) {
-  test(`K942-UI-${n} 36 状態が幅 ${w} で開き、横のはみ出しが 0`, async ({ page }) => {
+  test(`K942-UI-${n} 23 状態が幅 ${w} で開き、横のはみ出しが 0`, async ({ page }) => {
     await guard(page);
     for (const id of IDS) {
       await openState(page, DIR, id, w);
@@ -215,7 +199,7 @@ for (const [n, w] of [
   });
 }
 
-test("K942-UI-005 暗いテーマでも 36 状態が幅 375 で開き、横にはみ出さない", async ({ page, context }) => {
+test("K942-UI-005 暗いテーマでも 23 状態が幅 375 で開き、横にはみ出さない", async ({ page, context }) => {
   await guard(page);
   await context.addCookies([{ name: "k-theme", value: "dark", domain: "127.0.0.1", path: "/" }]);
   for (const id of IDS) {
@@ -224,7 +208,7 @@ test("K942-UI-005 暗いテーマでも 36 状態が幅 375 で開き、横に�
   }
 });
 
-test("K942-UI-006 36 状態のどれを開いても、口（/api/）を 1 回も呼ばず、本人の Bridge にも届かない", async ({
+test("K942-UI-006 23 状態のどれを開いても、口（/api/）を 1 回も呼ばず、本人の Bridge にも届かない", async ({
   page,
 }) => {
   const calls = await guard(page);
@@ -237,7 +221,7 @@ test("K942-UI-006 36 状態のどれを開いても、口（/api/）を 1 回も
   expect(bridge).toBe(0);
 });
 
-test("K942-UI-007 運営の 33 状態は運営の外枠で、左のメニューの今の印が場所に合う（受信箱→問い合わせ・お知らせ→お知らせ・請求→請求・プラン→配るもの）。会社の側（oq-template-update）だけ顧客の外枠", async ({
+test("K942-UI-007 運営の 20 状態は運営の外枠で、左のメニューの今の印が場所に合う（受信箱→問い合わせ・お知らせ→お知らせ・請求→請求・プラン→配るもの）。会社の側（oq-template-update）だけ顧客の外枠", async ({
   page,
 }) => {
   await guard(page);
@@ -395,7 +379,7 @@ test("K942-UI-017 会社の側（oq-template-update）：見出し「ひな形�
   expect(await page.locator("main").innerText()).not.toMatch(/取り込/);
 });
 
-test("K942-UI-018 36 状態のどこにも「書き出す」のボタン・リンクが無い（押せない形でも出さない・D-156.13）", async ({
+test("K942-UI-018 23 状態のどこにも「書き出す」のボタン・リンクが無い（押せない形でも出さない・D-156.13）", async ({
   page,
 }) => {
   await guard(page);

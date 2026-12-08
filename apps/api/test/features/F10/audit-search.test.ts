@@ -366,14 +366,12 @@ describe("K-850 記録をことばで探す（listAuditEvents の q）", () => {
     expect(j.data!.entries.map((e) => e.id)).toEqual([E["s5"]!, E["s2"]!]);
   });
 
-  it("K850-API-017 読むだけ：同じことばを 2 回探して同じ答え・記録の数は増えない・普通のメンバーは自分の範囲（scope self・D-191.12・K-1529）・ログインなしは 401", async () => {
+  it("K850-API-017 読むだけ：同じことばを 2 回探して同じ答え・記録の数は増えない・普通のメンバーは 403・ログインなしは 401", async () => {
     await ready();
     const n0 = Number(await one("select count(*) as v from audit_events where tenant_id = $1", [T.tenantId]));
     expect((await json(await q(admin, "鈴木"))).data).toEqual((await json(await q(admin, "鈴木"))).data);
     expect(Number(await one("select count(*) as v from audit_events where tenant_id = $1", [T.tenantId]))).toBe(n0);
-    const mine = await q(worker, "鈴木");
-    expect(mine.status).toBe(200);
-    expect((await json(mine)).data).toMatchObject({ scope: "self" });
+    expect((await q(worker, "鈴木")).status).toBe(403);
     expect((await get(null, "q=a")).status).toBe(401);
   });
 

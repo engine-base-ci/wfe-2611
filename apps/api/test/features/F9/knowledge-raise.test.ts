@@ -738,7 +738,7 @@ describe("K-687 上の棚に上げる", () => {
       expect((KINDS[kind] as { afterDelete?: boolean }).afterDelete, kind).toBeUndefined();
       expect([...KNOWN_KINDS], kind).toContain(kind);
     }
-    expect([...PARAM_KEYS].length).toBe(12);
+    expect([...PARAM_KEYS].length).toBe(11);
   });
 
   it("K687-DB-001 頼みの表：種類・状態は決めた値だけ・上げるにはページが要る・共有はページかフォルダのどちらか 1 つ・同じ（ページ・種類・先）の承認待ちは 1 つだけ（決まった後は入れ直せる）。アプリの役は書けない。読めるのは頼んだ人・承認する人・承認待ちはページが読める人", async () => {
