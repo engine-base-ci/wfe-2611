@@ -394,6 +394,24 @@ def is_ancestor(root: pathlib.Path, anc: str, rev: str) -> bool:
     return subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", anc, rev], capture_output=True).returncode == 0
 
 
+def cut_head(v: str) -> str:
+    """切る段の PR（cut/<版> → r/<版>・bundle.py plan --write）の head。切る段の 2 つの PR の枝の形はここと check_head だけ（38）"""
+    return f"cut/{v}"
+
+
+def check_head(name: str) -> str:
+    """切る段の検査の PR（cutcheck/<名前> → c/<版>・flow.py cut-review --check・合わせない）の head。名前は版か係の枝（c/ を除いた物）。
+    切る段の PR と同じ枝を使えば、片方が上げるたびにもう片方の PR の中身が替わる（38：#2 が +54,946 行で壊れた）"""
+    return f"cutcheck/{name}"
+
+
+def head_name(head, ref: str) -> str | None:
+    """枝 ref が head（cut_head か check_head）の形なら名前（版か係の枝）、違えば None。名前は字を確かめる（任意の字を命令に混ぜない）"""
+    pre = head("")
+    name = ref[len(pre):] if ref.startswith(pre) else ""
+    return name if re.fullmatch(r"[A-Za-z0-9._-]+", name) and ".." not in name else None
+
+
 def advance_ref(root: pathlib.Path, ref: str, new: str, old: str | None = None) -> None:
     """枝 ref を new へ（old から早送りだけ。old が無ければ作る）"""
     if old and not is_ancestor(root, old, new):
