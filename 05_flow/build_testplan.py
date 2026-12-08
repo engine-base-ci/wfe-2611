@@ -616,6 +616,10 @@ def bundle_form(yml: str) -> str:
         call = re.sub(r"        type: (choice|boolean)\n", "", call)
         call = re.sub(r"        options: \[[^\]]*\]\n", "", call)
         yml = yml.replace(m.group(0), "on:\n  workflow_dispatch:\n" + m.group(1) + "  workflow_call:\n" + call, 1)
+    if "\n  regen:\n" not in yml:   # 試験の前に定義を作り直して違えば赤（.github/ci/regen_ci.sh）
+        yml = yml.replace("\njobs:\n  static:\n", "\njobs:\n  regen:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n"
+                          "      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with: { python-version: '3.14' }\n      - run: pip install pyyaml\n      - run: bash .github/ci/regen_ci.sh\n"
+                          "  static:\n    needs: regen\n", 1)
     if not re.search(r"^permissions:", yml, re.M):
         yml = yml.replace("\njobs:\n", "\npermissions: { contents: read }\njobs:\n", 1)
     _yaml.safe_load(yml)

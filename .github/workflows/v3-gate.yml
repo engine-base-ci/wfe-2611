@@ -99,7 +99,17 @@ env:
   PNPM_VERSION: '10'
 permissions: { contents: read }
 jobs:
+  regen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: pip install pyyaml
+      - run: bash .github/ci/regen_ci.sh
   static:
+    needs: regen
     runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.scope.outputs.full }}
