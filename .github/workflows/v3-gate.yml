@@ -126,7 +126,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -263,7 +263,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -318,7 +318,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -361,7 +361,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -404,7 +404,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -447,7 +447,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -490,7 +490,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -533,7 +533,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -576,7 +576,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -610,7 +610,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -767,7 +767,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -810,7 +810,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -860,7 +860,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -945,7 +945,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - run: echo "KANAME_API_LOG=$RUNNER_TEMP/api.log" >> "$GITHUB_ENV"   # web の組と同じ値（サーバ側の (dev) が読む）
       - run: pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache   # 組み立ての cache は next start に要らない（上げ下ろしを軽く）
@@ -1001,7 +1001,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
@@ -1015,9 +1015,6 @@ jobs:
           for i in $(seq 1 60); do docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
           docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q || { echo "★ DB が 60 秒で立ち上がらない"; exit 1; }
           { echo "PG_NAME=$PG_NAME"; echo "PGPORT=$port"; echo "DATABASE_URL=postgres://postgres:postgres@localhost:$port/kaname_test"; echo "DATABASE_URL_ADMIN=postgres://postgres:postgres@localhost:$port/kaname_test"; } >> "$GITHUB_ENV"
-      - uses: actions/cache@v4   # GitHub の台だけ（K-1304）
-        if: ${{ runner.environment == 'github-hosted' }}
-        with: { path: ~/.cache/ms-playwright, key: "ms-playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}" }
       - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium   # 像の温めと同じ・字体と apt の部品をそろえる（K-641）
       - name: 台の道具をそろえる（lsof・入っていれば飛ばす・K-641）
         run: command -v lsof >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
@@ -1128,7 +1125,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }

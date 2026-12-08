@@ -604,6 +604,9 @@ def bundle_form(yml: str) -> str:
     yml = re.sub(r"\n        with: \{ dest: '\$\{\{ runner\.tool_cache \}\}/setup-pnpm' \}[^\n]*", "", yml)
     yml = re.sub(r"\n    name: \$\{\{[^\n]*\}\}", "", yml)
     yml = yml.replace("python3 ci/dup_check.py", "python3 .github/ci/dup_check.py")   # CI が動かす台本は .github の下（ticket-flow の setup check）
+    yml = re.sub(r"\n      - uses: actions/cache@v4[^\n]*\n(?:        [^\n]*\n)*", "\n", yml)   # 前の回の物を使い回さない（部品は回ごとに入れる）
+    yml = yml.replace("{ node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）", "{ node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す")
+    yml = re.sub(r"\n  release:\n    types: \[published\]\n", "\n", yml)   # 在るタグへの release は担当も出せる：起点にしない
     for job in ("web-release", "auto-merge"):
         yml = re.sub(rf"\n  {job}:\n(?:(?:    |\s*\n).*\n?)*?(?=\n  [a-z0-9_-]+:\n|\Z)", "\n", yml)
     yml = yml.replace("    permissions: { contents: write }\n", "    permissions: { contents: read }\n")
