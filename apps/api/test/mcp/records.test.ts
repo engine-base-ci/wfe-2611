@@ -9,11 +9,11 @@
 //   人の文脈の role はどれも member（本番の閲覧のみも member で来る）。会社の役は tenant_memberships・scope_memberships だけで付ける。
 //   src のモジュール（道具・カードの名前）は it の中で動的 import で読む（準備で読んで準備ごと落とさない・answer=8f745003d023）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+// 2026-12-08 PM14：700 行の決まりで切る段のうちに 2 つに分けた（records-logs.test.ts と対）。試験の中身は動かしただけ・頭の準備は両方に写した。
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { KanameError } from "@kaname/errors";
-import { withTenant, type TenantContext } from "@kaname/db/context";
 import type { Hook } from "../../src/contract/deps.js";
 import type { HookDeps, HookModule } from "../../src/hooks/registry.js";
 import { setupBody, docOf, type Json, type Person, type World } from "../features/F4/ticket-body.harness.js";
@@ -149,8 +149,6 @@ async function ev(o: {
 }
 /** 画面の口で同じ人が読んだ答え（体のまま） */
 const web = async (p: Person, path: string) => (await h.json(await h.call(p, "GET", path))) as Json;
-const entryIds = (x: unknown) => ((x as { data: { entries: { id: string }[] } }).data.entries ?? []).map((e) => e.id);
-const sorted = (a: string[]) => [...a].sort();
 
 beforeAll(async () => {
   w = await h.world("K1529");
@@ -219,12 +217,6 @@ const dueMoved = async () => {
   return t.id;
 };
 const dueOf = async (id: string) => one("select to_char(due_on, 'YYYY-MM-DD') as v from tickets where id = $1", [id]);
-const runIn = (ticket: string, status: string, ago: number) =>
-  one(
-    `insert into action_runs (tenant_id, scope_id, ticket_id, phase, status_id, started_at, created_at, created_by)
-     values ($1, $2, $3, 'make', $4, now() - make_interval(secs => $5), now() - make_interval(secs => $5), $6) returning id as v`,
-    [w.tenantId, w.rootScope, ticket, status, ago, w.writer.id],
-  );
 
 describe("K-1529 MCP の道具：記録（M4）", () => {
   it("K1529-API-001 道具の型：records.ts は 6 つちょうど・まとまり（record／update）とカード（log／confirm／null）・tools/list に 6 つが題・読むだけ・戻せないの印・カードつきで並ぶ", async () => {
@@ -495,247 +487,5 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
     expect(
       (await call(w.writer, "restore_ticket_version", { ticket_id: id, version: 1, current_version: 3 })).isError,
     ).toBe(false);
-  });
-});
-
-describe("list_ticket_item_changes・restore_ticket_items（項目の変わり）", () => {
-  it("K1529-API-013 項目の変わりを読む：答えは画面の口 GET /tickets/:id/item-changes と同じ（点・正味の変わり・戻せる印）。from・to もそのまま渡す", async () => {
-    const id = await dueMoved();
-    const r = await call(w.writer, "list_ticket_item_changes", { ticket_id: id });
-    expect(r.isError).toBe(false);
-    expect(r.structured).toEqual(await web(w.writer, `/tickets/${id}/item-changes`));
-    const d = (r.structured as { data: { diff: { field: string; restorable: boolean }[] } }).data;
-    expect(d.diff).toEqual([expect.objectContaining({ field: "due_on", restorable: true })]);
-    expect((await call(w.writer, "list_ticket_item_changes", { ticket_id: id, from: 1, to: 2 })).structured).toEqual(
-      await web(w.writer, `/tickets/${id}/item-changes?from=1&to=2`),
-    );
-  });
-
-  it("K1529-API-014 項目を点の形に戻す：期限が 30 日後に戻り、答えの restored に due_on・DB を読み直しても 30 日後・変わりの読み（画面の口と同じ）・証跡 ticket.item_restore は押した本人・Claude からの印は記録 mcp.tool_call の 1 行（P4）", async () => {
-    const id = await dueMoved();
-    const calls0 = (await toolCalls("restore_ticket_items")).length;
-    const r = await call(w.writer, "restore_ticket_items", { ticket_id: id, from: 1, to: 2 });
-    expect(r.isError).toBe(false);
-    expect(r.structured).toMatchObject({
-      data: { changed: true, restored: [expect.objectContaining({ field: "due_on" })] },
-    });
-    expect(await dueOf(id)).toBe(jstDay(30));
-    const again = await call(w.writer, "list_ticket_item_changes", { ticket_id: id });
-    expect(again.structured).toEqual(await web(w.writer, `/tickets/${id}/item-changes`));
-    expect(await h.audits(w.tenantId, "ticket.item_restore", id)).toHaveLength(1);
-    expect(
-      await one(
-        "select actor_member_id::text as v from audit_events where tenant_id = $1 and action = 'ticket.item_restore' and target_id = $2",
-        [w.tenantId, id],
-      ),
-    ).toBe(w.writer.id);
-    const tc = await toolCalls("restore_ticket_items");
-    expect(tc).toHaveLength(calls0 + 1);
-    expect(tc.at(-1)).toMatchObject({
-      actor_member_id: w.writer.id,
-      target_type: "mcp_tool",
-      payload: { via: "claude" },
-    });
-  });
-
-  it("K1529-API-015 戻せない項目：先に変えられた（点 3 が在るのに to 2＝E-ITM-002）・戻す物が無い（from が to 以上＝E-ITM-003）は正本の文で断り、期限は 50 日後のまま", async () => {
-    const id = await dueMoved();
-    await f().admin.query("update tickets set due_on = $2 where id = $1", [id, jstDay(50)]);
-    await h.seedChange(id, [{ field: "due_on", from: jstDay(40), to: jstDay(50) }], w.assignee);
-    const stale = await call(w.writer, "restore_ticket_items", { ticket_id: id, from: 1, to: 2 });
-    expect(stale.isError).toBe(true);
-    expect(stale.text).toContain(msg("E-ITM-002"));
-    const none = await call(w.writer, "restore_ticket_items", { ticket_id: id, from: 3, to: 3 });
-    expect(none.isError).toBe(true);
-    expect(none.text).toContain(msg("E-ITM-003"));
-    expect(await dueOf(id)).toBe(jstDay(50));
-  });
-
-  it("K1529-API-016 役割と見え方：見るだけの人は変わりを読めるが戻すは断る・見えない人は読むも戻すも断り、読むは 404 の決まった文。期限は変わらない", async () => {
-    const id = await dueMoved();
-    expect((await call(w.viewer, "list_ticket_item_changes", { ticket_id: id })).isError).toBe(false);
-    const v = await call(w.viewer, "restore_ticket_items", { ticket_id: id, from: 1, to: 2 });
-    expect(v.isError).toBe(true);
-    const o1 = await call(w.outsider, "list_ticket_item_changes", { ticket_id: id });
-    const o2 = await call(w.outsider, "restore_ticket_items", { ticket_id: id, from: 1, to: 2 });
-    for (const r of [o1, o2]) {
-      expect(r.isError).toBe(true);
-      expect(r.text).not.toContain("請求書を送る");
-    }
-    expect(o1.structured).toMatchObject({ status: 404 });
-    expect(o1.text).toBe(NOT_FOUND);
-    expect(await dueOf(id)).toBe(jstDay(40));
-  });
-});
-
-describe("list_ticket_runs（実行の記録）", () => {
-  it("K1529-API-017 実行の記録を読む：答えは画面の口 GET /tickets/:id/runs と同じ（新しい順〔作った時の降順〕・止まった理由の種類 reason_kind つき）", async () => {
-    const t = await h.ticket(w);
-    const oldRun = await runIn(t.id, "stopped", 600);
-    const newRun = await runIn(t.id, "running", 60);
-    const r = await call(w.writer, "list_ticket_runs", { ticket_id: t.id });
-    expect(r.isError).toBe(false);
-    expect(r.structured).toEqual(await web(w.writer, `/tickets/${t.id}/runs`));
-    const runs = (r.structured as { data: { id: string }[] }).data;
-    expect(runs.map((x) => x.id)).toEqual([newRun, oldRun]);
-    expect(runs[1]).toHaveProperty("reason_kind");
-  });
-
-  it("K1529-API-018 数と並べ方：limit・sort はそのまま口に渡し（答えは画面の口と同じ・meta.total は 2）。実行の無いチケットは空の並びで断らない", async () => {
-    const t = await h.ticket(w);
-    await runIn(t.id, "stopped", 600);
-    await runIn(t.id, "stopped", 300);
-    const p1 = await call(w.writer, "list_ticket_runs", { ticket_id: t.id, limit: 1 });
-    expect(p1.isError).toBe(false);
-    expect(p1.structured).toEqual(await web(w.writer, `/tickets/${t.id}/runs?limit=1`));
-    expect((p1.structured as { meta: { total: number } }).meta.total).toBe(2);
-    const empty = await h.ticket(w);
-    const e = await call(w.writer, "list_ticket_runs", { ticket_id: empty.id });
-    expect(e.isError).toBe(false);
-    expect((e.structured as { data: unknown[] }).data).toEqual([]);
-  });
-
-  it("K1529-API-019 見えないチケットの実行：別の会社の人は 404 の決まった文で、実行の id も数も出さない", async () => {
-    const t = await h.ticket(w);
-    const id = await runIn(t.id, "running", 30);
-    const r = await call(w.outsider, "list_ticket_runs", { ticket_id: t.id });
-    expect(r.isError).toBe(true);
-    expect(r.structured).toMatchObject({ status: 404 });
-    expect(r.text).toBe(NOT_FOUND);
-    expect(r.text).not.toContain(id);
-  });
-});
-
-describe("list_audit_events（操作の記録・D-191.12 でメンバーに広げる）", () => {
-  it("K1529-API-020 管理者：会社の全部（scope all）。答えは画面の口 GET /audit_events と同じ", async () => {
-    const r = await call(admin, "list_audit_events", {});
-    expect(r.isError).toBe(false);
-    expect(r.structured).toEqual(await web(admin, "/audit_events"));
-    const s = r.structured as { data: { scope: string } };
-    expect(s.data.scope).toBe("all");
-    expect(entryIds(r.structured)).toEqual(expect.arrayContaining(Object.values(E)));
-  });
-
-  it("K1529-API-021 マネージャー：自分のグループ（サポート）のチケットの行とグループの人の行だけ（scope groups・前のまま）", async () => {
-    const r = await call(mgr, "list_audit_events", {});
-    expect((r.structured as { data: { scope: string } }).data.scope).toBe("groups");
-    expect(sorted(entryIds(r.structured))).toEqual(sorted([E["mineCS"]!, E["otherJD"]!, E["otherCS"]!]));
-  });
-
-  it("K1529-API-022 メンバー：自分の操作と見られるチケットの行だけ（scope self）。他人が見えないチケットにした操作・人が対象の行・他人が消したチケットの行は出ない。画面の口も同じ", async () => {
-    const want = sorted([E["mine"]!, E["mineCS"]!, E["otherJD"]!, E["claude"]!]);
-    const r = await call(worker, "list_audit_events", {});
-    expect(r.isError).toBe(false);
-    expect((r.structured as { data: { scope: string } }).data.scope).toBe("self");
-    expect(sorted(entryIds(r.structured))).toEqual(want);
-    const g = await h.call(worker, "GET", "/audit_events");
-    expect(g.status).toBe(200);
-    expect(sorted(entryIds(await h.json(g)))).toEqual(want);
-  });
-
-  it("K1529-API-023 閲覧のみ：メンバーと同じ範囲（自分の操作と見られるチケット）・scope self。依頼する側（先方の人）は画面の口で 403・記録の行を 1 つも返さない", async () => {
-    const r = await call(viewer, "list_audit_events", {});
-    expect(r.isError).toBe(false);
-    expect((r.structured as { data: { scope: string } }).data.scope).toBe("self");
-    // Claude からの記録（mcp.tool_call）は鈴木の操作で対象がチケットでない＝閲覧のみの範囲の外
-    expect(sorted(entryIds(r.structured))).toEqual(sorted([E["mine"]!, E["otherJD"]!]));
-    const g = await h.call(req0, "GET", "/audit_events");
-    expect(g.status).toBe(403);
-    expect((await h.json(g)).data).toBeUndefined();
-  });
-
-  it("K1529-API-024 メンバーの絞り：見えないチケットを ticket_id で指す・他人を member_id で指すと、範囲の外の行は 0 件で断らない（在るかを漏らさない）。見えるチケットを指せば他人の行も出る", async () => {
-    const a = await call(worker, "list_audit_events", { ticket_id: tCS });
-    expect(a.isError).toBe(false);
-    expect(entryIds(a.structured)).toEqual([E["mineCS"]]);
-    const b = await call(worker, "list_audit_events", { member_id: other.id });
-    expect(entryIds(b.structured)).toEqual([E["otherJD"]]);
-    const c = await call(worker, "list_audit_events", { ticket_id: tGone });
-    expect(entryIds(c.structured)).toEqual([]);
-    const d = await call(worker, "list_audit_events", { kind: "perm" });
-    expect(entryIds(d.structured)).toEqual([]);
-  });
-
-  it('K1529-API-025 Claude からの印：記録 mcp.tool_call の行（payload.via が claude）は 1 行の via が "claude"・ほかは null。画面の口の答えも同じ鍵', async () => {
-    const r = await call(admin, "list_audit_events", {});
-    const es = (r.structured as { data: { entries: { id: string; via: string | null }[] } }).data.entries;
-    expect(es.find((e) => e.id === E["claude"])!.via).toBe("claude");
-    expect(es.find((e) => e.id === E["mine"])!.via).toBeNull();
-    const g = (await web(admin, "/audit_events")) as { data: { entries: { id: string; via: string | null }[] } };
-    expect(g.data.entries.find((e) => e.id === E["claude"])!.via).toBe("claude");
-  });
-
-  it("K1529-API-026 続きとことば：メンバーが limit 1 で読み進めても範囲の外の行は出ない・ことば（q）で他人の見えない行を指しても 0 件", async () => {
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    for (let i = 0; i < 10; i++) {
-      const r = await call(worker, "list_audit_events", cursor ? { limit: 1, cursor } : { limit: 1 });
-      const d = (r.structured as { data: { entries: { id: string }[]; next_cursor: string | null } }).data;
-      seen.push(...d.entries.map((e) => e.id));
-      cursor = d.next_cursor;
-      if (!cursor) break;
-    }
-    expect(sorted(seen)).toEqual(sorted([E["mine"]!, E["mineCS"]!, E["otherJD"]!, E["claude"]!]));
-    const q = await call(worker, "list_audit_events", { q: "田中" });
-    expect(entryIds(q.structured)).toEqual([E["otherJD"]]);
-  });
-
-  it("K1529-API-027 入力の誤り：知らない札・日時でない from・100 を超える limit は E-AUD-001 の文で断る。member_id の大文字と空白はそろえて通す", async () => {
-    for (const a of [{ kind: "zzz" }, { from: "きのう" }, { limit: 101 }]) {
-      const r = await call(admin, "list_audit_events", a);
-      expect(r.isError, JSON.stringify(a)).toBe(true);
-      expect(r.text, JSON.stringify(a)).toContain(msg("E-AUD-001"));
-    }
-    const r = await call(admin, "list_audit_events", { member_id: ` ${other.id.toUpperCase()} ` });
-    expect(r.isError).toBe(false);
-    expect(sorted(entryIds(r.structured))).toEqual(sorted([E["otherJD"]!, E["otherCS"]!]));
-  });
-
-  it("K1529-API-028 期間：from と to の間だけ（メンバーの範囲の中で）", async () => {
-    const at = await one(
-      "select to_char(occurred_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') as v from audit_events where id = $1",
-      [E["otherJD"]!],
-    );
-    const r = await call(worker, "list_audit_events", { from: at, to: new Date(Date.parse(at) + 1000).toISOString() });
-    expect(entryIds(r.structured)).toEqual([E["otherJD"]]);
-  });
-
-  it("K1529-API-029 DB の 2 層目：app.audit_scope_kind() はメンバー・閲覧のみで self・依頼する側で null。app.audit_list を直に呼んでもメンバーは範囲の中だけ・依頼する側は 42501", async () => {
-    // 本番の文脈の role は会社の役に依らず member（依頼する側は is_guest_member が真で null・42501）
-    const ctx = (p: Person): TenantContext => ({ tenantId: p.tenantId, userId: p.id, role: "member", stepUpAt: null });
-    const kind = (p: Person) =>
-      withTenant(
-        f().pool,
-        ctx(p),
-        async (cl) => (await cl.query<{ v: string | null }>("select app.audit_scope_kind() as v")).rows[0]!.v,
-      );
-    expect(await kind(worker)).toBe("self");
-    expect(await kind(viewer)).toBe("self");
-    expect(await kind(req0)).toBeNull();
-    const ids = await withTenant(f().pool, ctx(worker), async (cl) =>
-      (
-        await cl.query<{ id: string }>(
-          "select l.id from app.audit_list(null, null, null, null, null, null, null, 50) l",
-        )
-      ).rows.map((x) => x.id),
-    );
-    expect(sorted(ids)).toEqual(sorted([E["mine"]!, E["mineCS"]!, E["otherJD"]!, E["claude"]!]));
-    await expect(
-      withTenant(f().pool, ctx(req0), (cl) =>
-        cl.query("select * from app.audit_list(null, null, null, null, null, null, null, 50)"),
-      ),
-    ).rejects.toMatchObject({ code: "42501" });
-  });
-
-  it("K1529-API-030 上限：記録を読む口の 1 分あたりの上限を超えると、道具も同じ上限で断り（429・RATE_LIMITED）、記録の中身を返さない", async () => {
-    // 上限 1 の口を持つ別の MCP の口のアプリ（K1516-API-026 と同じ差し方）・数えが混ざらないよう新しい管理者で
-    const boss = await f().person(w.tenantId, w.rootScope, { name: "上限の管理者", ticketAbility: "edit" });
-    await joinAs(boss, "admin", w.rootScope, "manager");
-    const tight = await mcpOf([boss], { ...LIMITS, listAuditEvents: 1 });
-    expect(toOut(await tight.call("list_audit_events", {}, boss)).isError).toBe(false);
-    const r = toOut(await tight.call("list_audit_events", {}, boss));
-    expect(r.isError).toBe(true);
-    expect(r.structured).toEqual({ status: 429, code: "RATE_LIMITED" });
-    expect(r.structured?.["data"]).toBeUndefined();
   });
 });

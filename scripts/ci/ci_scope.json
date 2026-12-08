@@ -8637,6 +8637,7 @@
    ],
    "tests": [
     "apps/api/test/mcp/mcp-core.test.ts",
+    "apps/api/test/mcp/mcp-core-context.test.ts",
     "apps/api/test/mcp/mcp-state.test.ts",
     "scripts/ci/k1516_mcp_tools_cover_test.py"
    ]
@@ -8689,6 +8690,7 @@
    ],
    "tests": [
     "apps/web/tests/k/k1518-plan-mcp.spec.ts",
+    "apps/web/tests/k/k1518-plan-mcp-save.spec.ts",
     "apps/web/test/k1518-plan-mcp-shape.test.ts"
    ]
   },
@@ -8785,6 +8787,7 @@
    ],
    "tests": [
     "apps/web/tests/k/k1523-log-card.spec.ts",
+    "apps/web/tests/k/k1523-log-card-wide.spec.ts",
     "apps/mcp-ui/test/k1523-log-view.test.ts"
    ]
   },
@@ -8897,6 +8900,7 @@
    ],
    "tests": [
     "apps/api/test/mcp/records.test.ts",
+    "apps/api/test/mcp/records-logs.test.ts",
     "apps/api/test/features/F10/audit-list.test.ts",
     "apps/api/test/features/F10/audit-search.test.ts"
    ]
@@ -9631,16 +9635,19 @@
   "apps/web/test/k1515-consent-caps.test.ts": "K-1517 の 12 のまとまりの正本 packages/billing/src/mcp-plan.ts（MCP_GROUPS・MCP_GROUP_INFO）の字を readFileSync で読み、画面の写し caps.ts と同じかを照らす（web は @kaname/billing に依存しない）・K-1515",
   "apps/web/tests/k/k1515-oauth-consent.spec.ts": "07_qa/test-specs/errors.json（E-PAGE-003 の文）を読み、stage2-match.ts を通して下絵 /dev/mock/f1 の頁を開き scripts/ci/fidelity_compare.mjs を読む・K-1515",
   "apps/api/test/mcp/mcp-core.test.ts": "MCP の土台のモジュール apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts・tools/all.generated.ts を試験の本体で動的 import で読み、apps/api/src/server.ts を readFileSync で読む（K1516-API-033）・K-1516",
+  "apps/api/test/mcp/mcp-core-context.test.ts": "MCP の土台のモジュール apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts・tools/all.generated.ts を試験の本体で動的 import で読み、apps/api/src/server.ts を readFileSync で読む（K1516-API-033）・K-1516",
   "scripts/ci/k1516_mcp_tools_cover_test.py": "台本 scripts/ci/mcp_tools_cover.py を importlib と subprocess で流し、packages/contracts/src/registry.ts・apps/api/src/mcp/tools/*.ts・scripts/ci/generated.json・ticket-flow.yaml・scripts/ci/g65.d/K-1516.txt を読む（K1516-CI-010〜012）・K-1516",
   "apps/api/test/mcp/mcp.harness.ts": "MCP の口の試験の土台。apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts を呼ばれた時に動的 import で読む（mcp-core.test.ts と道具の葉の試験が使う）・K-1516",
   "apps/api/test/mcp/mcp-state.test.ts": "MCP の土台のモジュールを mcp.harness.ts 経由で動的 import で読み、本物の鍵の確かめ（@kaname/auth の createOAuthTokenCheck）を動的 import で読む（K1516-API-041〜044）・K-1516",
   "apps/web/tests/k/k1518-plan-mcp.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
+  "apps/web/tests/k/k1518-plan-mcp-save.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
   "apps/web/test/k1518-plan-mcp-shape.test.ts": "答えの見本 apps/web/tests/k/ops-plan-mcp-mock.ts と apps/web/tests/k/ops-plans-mock.ts を読む（画面の外の純粋な関数の試験）・K-1518",
   "apps/mcp-ui/test/k1519-list-model.test.ts": "作る物（cards/list/model・build/outcome・build/links）を試験の本体で動的 import で読む（切る段ではまだ無い）・K-1519",
   "apps/mcp-ui/test/k1519-build.test.ts": "作り手 build.mjs と tsc を子の node で流し、生成物を動的 import・package.json ほかを readFileSync で読む（結線の確かめ・一時の根は os.tmpdir の下）・K-1519",
   "apps/web/tests/k/mcp-card-host.ts": "束ねた生成物 cards.generated.ts を型を剥がす子の node で読む（試験の本体で呼ぶ・切る段ではまだ無い）・K-1519",
   "apps/mcp-ui/test/k1521-confirm-shape.test.ts": "K1521-CARD-011 がこの葉のカードのファイル 5 つ（apps/mcp-ui/cards/confirm/*）を readFileSync で読み、字を HTML として入れる書き方が無いことを見る・K-1521",
   "apps/web/tests/k/k1523-log-card.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/build/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/web/tests/k/k1523-log-card-wide.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/build/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
   "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts と apps/mcp-ui/build/outcome.ts の型を import で読む（K-1523）",
   "apps/api/test/mcp/k1526-tools-tickets.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
   "apps/api/test/mcp/k1526-tools-tickets-write.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
@@ -9648,6 +9655,7 @@
   "apps/api/test/features/mcp/find.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/find.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1527",
   "apps/api/test/mcp/thread.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/thread.ts、口の振る舞い apps/api/src/hooks の 5 枚を試験の本体で動的 import で読む（準備で読まない形）・K-1528",
   "apps/api/test/mcp/records.test.ts": "道具のファイル apps/api/src/mcp/tools/records.ts（tools）とカードの名前 apps/api/src/mcp/cards/uris.ts（CARD_URIS）を import で読み、K-1516 の土台 mcp.harness.ts と K-432 の土台 ticket-body.harness.ts で hooks のファイルを動的 import で読む。hooks・道具・migration の変更で流れるよう data_links で結ぶ（K-1529）",
+  "apps/api/test/mcp/records-logs.test.ts": "道具のファイル apps/api/src/mcp/tools/records.ts（tools）とカードの名前 apps/api/src/mcp/cards/uris.ts（CARD_URIS）を import で読み、K-1516 の土台 mcp.harness.ts と K-432 の土台 ticket-body.harness.ts で hooks のファイルを動的 import で読む。hooks・道具・migration の変更で流れるよう data_links で結ぶ（K-1529）",
   "apps/api/test/mcp/tools/specs.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/specs.ts、口の振る舞い apps/api/src/hooks の test-specs-create・test-specs-edit を試験の本体で動的 import で読む（準備で読まない形）・K-1530",
   "apps/api/test/mcp/tools/handover.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/handover.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1531",
   "apps/api/test/features/contract/k144.d/K-1532.ts": "k144 の置き場の葉のファイル。準備の中で F3/leaf-hooks.ts を動的 import し、hooks のファイルを最初の要求のときに読む。ファイルは読まない（K-378）",
