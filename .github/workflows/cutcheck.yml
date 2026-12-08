@@ -28,6 +28,7 @@ jobs:
         env: { BASE: "${{ github.event.pull_request.base.sha }}", GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p "$RUNNER_TEMP/base" && git archive "$BASE" .github/ci | tar -x -C "$RUNNER_TEMP/base"
+          python3 -m pip install -q pyyaml
           python3 "$RUNNER_TEMP/base/.github/ci/tf/ticket-flow/scripts/flow.py" cut-review --check --pr
   check:                               # 1 組を 1 つの組で流す（台の準備は 1 回）・1 本ずつの結果 cutcheck-<ID>.txt を回の artifact に
     needs: plan
