@@ -612,8 +612,8 @@ def bundle_form(yml: str) -> str:
     yml = yml.replace("    permissions: { contents: write }\n", "    permissions: { contents: read }\n")
     m = re.search(r"^on:\n  workflow_dispatch:\n((?:    .*\n|\s*\n)+?)(?=^[a-z])", yml, re.M)
     if m and "workflow_call" not in yml:
-        call = re.sub(r"(\n      [a-z_]+:\n)", r"\1        type: string\n", "\n" + m.group(1))[1:]
-        call = re.sub(r"        type: (choice|boolean)\n", "", call)
+        call = re.sub(r"        type: [a-z]+\n", "", "\n" + m.group(1))   # 元の型は 1 つも残さない（残すと type が 2 回になり GitHub が定義を読まない・R-280）
+        call = re.sub(r"(\n      [a-z_]+:\n)", r"\1        type: string\n", call)[1:]
         call = re.sub(r"        options: \[[^\]]*\]\n", "", call)
         yml = yml.replace(m.group(0), "on:\n  workflow_dispatch:\n" + m.group(1) + "  workflow_call:\n" + call, 1)
     if "\n  regen:\n" not in yml:   # 試験の前に定義を作り直して違えば赤（.github/ci/regen_ci.sh）
