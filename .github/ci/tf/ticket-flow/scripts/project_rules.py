@@ -292,7 +292,6 @@ def chain_problems(root: pathlib.Path, cfg: dict) -> list[str]:
 # ── R-250 ──
 
 LOCAL_FIELDS = ("catch_up.regen",)
-CUT_FIELDS = ("cut.test_shape_checks", "cut.integration_check", "cut.scope_cmd", "cut.prior_tests_cmd", "cut.smoke")
 
 
 PRESETS_DIR = SKILL / "assets" / "local_heavy"   # 言語ごとの既定の表（道具の名前はここだけ・2026-12-05 決める人 answer=fd3f33726956・R-253）
@@ -352,14 +351,13 @@ def preset_problems(c) -> list[str]:
 
 
 def heavy_problems(cfg: dict) -> list[str]:
-    """手元で流れる設定の欄（作り直し・check_on: ci でなければ切る段の検査）に、重い確かめ
+    """手元で流れる設定の欄（作り直し・切る段の検査は台だけで流れるので数えない）に、重い確かめ
     （設定 local_heavy）が入っていたら赤（CI の台の上では許す・2026-12-05 代表 answer=20f21e2b6951）"""
     import decided  # noqa: PLC0415
     if os.environ.get("GITHUB_ACTIONS"):
         return []
-    fields = [*LOCAL_FIELDS, *(CUT_FIELDS if (cfg.get("cut") or {}).get("check_on") != "ci" else ())]
     out = []
-    for f in fields:
+    for f in LOCAL_FIELDS:
         v = decided.value(cfg, f)
         for cmd in ([v] if isinstance(v, str) else list(v or [])):
             rx = heavy(cfg, str(cmd))

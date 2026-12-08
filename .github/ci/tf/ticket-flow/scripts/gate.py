@@ -3,7 +3,7 @@
 前は作る段の入口（advance write → review）でだけ F1（行が試験に出てくるか）と重さを見て、切る段（cut-review）では見ていなかった。
 切る段で合格した葉が作る段の入口で初めて赤になった（v1.0.4 K-1461・K-1499）。検査をここの表にだけ置き、呼ぶ所は run だけにする：
 
-  切る段      cut-review の --check・記録（--report）・CI の台の --check（check_on: ci）→ cutstage.red_of → run(at_cut=True)
+  切る段      台（切る段の PR の回）の cut-review --check → cutstage.red_of → run(at_cut=True)・記録（--report）はその回の結果
   作る段の入口 bundle.py start（flow_take.check_cut_review）→ run(at_cut=False)
 
 表は 3 つ。どの検査も、どちらの入口でも扱いが決まっている（片方にだけ足す所が無い）：
@@ -268,7 +268,7 @@ def run(c, tid: str, ref: str, *, stage: str | None, at_cut: bool, record: dict 
 
 
 def state_only(c, tid: str, ref: str) -> None:
-    """check_on: ci の記録（cutstage.ci_red_of）：台が流さない STATE だけを手元で流す（ほかは台の結果で受ける）"""
+    """記録（cutstage.ci_red_of）：台が流さない STATE だけを手元で流す（ほかは切る段の PR の回の結果で受ける）"""
     import cutcheck  # noqa: PLC0415
     md, t = cutcheck.ticket_at(c, tid, ref)
     with contextlib.ExitStack() as stack:

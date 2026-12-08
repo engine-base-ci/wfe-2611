@@ -213,6 +213,8 @@ def cmd_plan(c: Ctx, a) -> None:
     if git(c.root, "rev-parse", f"{new}^{{tree}}") == git(c.root, "rev-parse", f"refs/heads/{r}^{{tree}}"):
         print(f"切る段の中身と束の並びは {r} の物と同じ")
         return
+    for p in json.loads(gh("pr", "list", "--head", f"cut/{v}", "--base", f"c/{v}", "--state", "open", "--json", "number").stdout or "[]"):
+        gh("pr", "close", str(p["number"]))           # 切る段の検査の PR（cut/<版> → c/<版>・合わせない）を閉じる：同じ head に PR を 2 本開かない（tf-gate ⑤）
     advance_ref(c.root, f"cut/{v}", new)
     pr = open_pr(c, f"cut/{v}", r, f"chore: {v} 切る段のチケットと試験・束の並び（{len(items)} 束）", auto=True, tr={"TF-Step": "plan", "TF-Cut": rev(c, f"c/{v}")})
     print(f"切る段の PR を出した（{pr['url']}）。持ち主が Mac の外の端末で中身を見て承認すると、GitHub が {r} に入れる")
@@ -324,7 +326,7 @@ def look(c: Ctx, name: str, pr: dict, head: str, of: dict[str, str] | None = Non
         gh("pr", "update-branch", str(pr["number"]), "--rebase", check=False)
         return "running"
     checks = pr.get("statusCheckRollup") or []
-    gates = [x for x in checks if x.get("name") == "tf-gate"]   # 同じ head の tf-gate の回の全部（赤が 1 つでもあれば GitHub は合わせない・後の緑で消えない）
+    gates = [x for x in checks if x.get("name") == "tf-gate"]   # 必須の確かめは一番新しい回だけを見る・だから再実行の回は赤にする（tf_gate.check の attempt）
     red = next((x for x in gates if x.get("status") == "COMPLETED" and x.get("conclusion") != "SUCCESS"), None)
     if gates and not red and all(x.get("status") == "COMPLETED" for x in gates):
         return "green"                                  # 承認待ちは GitHub の承認の仕組み（持ち主が承認すると GitHub が合わせる・試験は流し直さない）

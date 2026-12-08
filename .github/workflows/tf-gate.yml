@@ -1,6 +1,7 @@
 # ticket-flow の確かめ tf-gate（setup.py gate が .github/workflows/tf-gate.yml に写す・手で直さない）。合わせてよいかは GitHub が決める：
 # 置き場のルールで、この確かめ（GitHub Actions が出した物だけ）を本線と r/** への合わせに必須にする（必須の確かめはこれ 1 つ）。承認は読まない：
-# 承認は GitHub の仕組みそのもの（r/** は承認 0 件＋コード所有者の承認必須・本線は承認 1 件必須）。同じ head の赤は後の緑で消えない。
+# 承認は GitHub の仕組みそのもの（r/** は承認 0 件＋コード所有者の承認必須・本線は承認 1 件必須）。
+# 必須の確かめは一番新しい回だけを見る・だから再実行の回（run_attempt が 1 でない）は赤にする。junit は同じ run・同じ attempt の物だけ。
 # 必須の組 tf-gate は飛ばされない形だけ（if は always() だけ・skipped は通る扱いになるため）。
 # PR のコードを動かす workflow はこの 1 本だけ。起動は PR だけ。権限は読むだけ・秘密は渡さない・台は GitHub の使い捨ての物だけ。
 # 判定の台本・設定・チケットは合わせる先（base）の物を使う。CI は既定の版（合わせる先と PR を合わせた木）を流し、tf_gate.py がその木を確かめる。
@@ -25,7 +26,7 @@ jobs:
         env: { BASE: "${{ github.event.pull_request.base.sha }}", HEAD: "${{ github.event.pull_request.head.sha }}",
                BASE_REF: "${{ github.event.pull_request.base.ref }}", HEAD_REF: "${{ github.event.pull_request.head.ref }}" }
         run: |
-          mkdir -p "$RUNNER_TEMP/tf" && for f in tf_gate.py common.py; do git show "$BASE:.github/ticket-flow/$f" > "$RUNNER_TEMP/tf/$f"; done
+          mkdir -p "$RUNNER_TEMP/tf" && for f in tf_gate.py common.py; do git show "$BASE:.github/ci/tf/ticket-flow/scripts/$f" > "$RUNNER_TEMP/tf/$f"; done
           python3 "$RUNNER_TEMP/tf/tf_gate.py" scope --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" >> "$GITHUB_OUTPUT"
   test:                                # プロジェクトの CI（workflow_call で受ける・秘密は渡さない・references/ci-contract.md）
     needs: prepare
@@ -44,16 +45,21 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/download-artifact@v4
+        if: ${{ github.run_attempt == '1' }}
         continue-on-error: true
-        with: { name: junit, path: tf-junit }
+        with:
+          name: junit
+          path: tf-junit
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
       - env: { BASE: "${{ github.event.pull_request.base.sha }}", HEAD: "${{ github.event.pull_request.head.sha }}",
                BASE_REF: "${{ github.event.pull_request.base.ref }}", HEAD_REF: "${{ github.event.pull_request.head.ref }}", TESTED: "${{ github.sha }}",
                PREP: "${{ needs.prepare.result }}", TEST: "${{ needs.test.result }}", GH_TOKEN: "${{ github.token }}",
-               REPO: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}" }
+               REPO: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}", ATTEMPT: "${{ github.run_attempt }}" }
         run: |
-          mkdir -p "$RUNNER_TEMP/tf" && for f in tf_gate.py common.py; do git show "$BASE:.github/ticket-flow/$f" > "$RUNNER_TEMP/tf/$f"; done
+          mkdir -p "$RUNNER_TEMP/tf" && for f in tf_gate.py common.py; do git show "$BASE:.github/ci/tf/ticket-flow/scripts/$f" > "$RUNNER_TEMP/tf/$f"; done
           python3 "$RUNNER_TEMP/tf/tf_gate.py" check --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" --tested "$TESTED" \
-            --prepare-result "$PREP" --test-result "$TEST" --junit tf-junit --repo "$REPO" --pr "$PR" --out tf-gate/verdict.json
+            --prepare-result "$PREP" --test-result "$TEST" --junit tf-junit --repo "$REPO" --pr "$PR" --attempt "$ATTEMPT" --out tf-gate/verdict.json
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with: { name: tf-gate, path: tf-gate/, retention-days: 14 }

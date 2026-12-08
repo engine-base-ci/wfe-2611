@@ -514,10 +514,6 @@ def config_problems(cfg: dict) -> list[str]:
         if bad:
             probs.append(f"touch_rules[{i}].when に知らない鍵 {', '.join(sorted(bad))}")
     cc = cfg.get("cut") or {}
-    if cc.get("check_on") not in (None, "", "local", "ci"):
-        probs.append(f"cut.check_on は local か ci（今 {cc.get('check_on')!r}）")
-    if cc.get("check_on") == "ci" and ("{ids}" not in str(cc.get("check_cmd") or "") or "{repo}" in str(cc.get("check_cmd"))):
-        probs.append("cut.check_on: ci には cut.check_cmd（1 組を本線の置き場の CI で流す命令・{ids}・{cut}。{repo} は無い：CI の置き場は 1 つ）が要る")
     for i, sh in enumerate(cc.get("shapes") or []):
         if not isinstance(sh, dict) or not sh.get("rx") or not sh.get("why"):
             probs.append(f"cut.shapes[{i}] は {{files: [試験の glob]（無ければチケットの md）, rx: …, why: …}} の形にする")

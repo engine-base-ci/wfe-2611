@@ -13,6 +13,8 @@
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -282,10 +284,12 @@ def report_problems(c, tid: str, cut: str, reports: list[pathlib.Path], confirms
 
 def cmd_cut_review(c, a) -> None:
     ids = [t for arg in a.ids for t in arg.split()]
+    if a.check and getattr(a, "pr", False):             # 台の中の切る段の PR の回：枝は PR から
+        return only_check(c, ids, "", out=getattr(a, "out", None), pr=True)
     if not ids or not a.cut:
         raise FlowError("cut-review には <ID>... と --cut <切る段の枝> が要る（記録するなら --report <精査の報告> も）")
     if a.check:
-        return check_only(c, ids, a.cut, getattr(a, "wait", False), getattr(a, "out", None))
+        return only_check(c, ids, a.cut, getattr(a, "wait", False), getattr(a, "out", None))
     if not a.report:
         raise FlowError("記録には --report <精査の報告> が要る（記録せずに検査だけなら --check）")
     st = c.load()
@@ -300,7 +304,7 @@ def cmd_cut_review(c, a) -> None:
     for tid in ids:
         msgs = []
         try:
-            blobs, skipped, checks = (ci_red_of if on_ci(c) else red_of)(c, tid, a.cut)      # 機械の検査を先に（check_on: ci なら台の結果）（赤は報告の形の赤と一緒に出す）
+            blobs, skipped, checks = (ci_red_of if on_ci(c) else red_of)(c, tid, a.cut)      # 機械の検査を先に（手元は切る段の PR の回の結果）（赤は報告の形の赤と一緒に出す）
         except FlowError as e:
             msgs.append(str(e))
         try:
@@ -322,13 +326,71 @@ def cmd_cut_review(c, a) -> None:
 
 
 def on_ci(c) -> bool:
-    """設定 cut.check_on: ci で、CI の台の外（手元）にいる"""
-    return (c.cfg.get("cut") or {}).get("check_on") == "ci" and not os.environ.get("GITHUB_ACTIONS")
+    """CI の台の外（手元）にいる。切る段の検査は台（切る段の PR cut/<x> → c/<版> の pull_request の回）だけで流し、手元は PR を出して
+    台の結果を読む。記録（--report）もその回の結果で書く（道は 1 つ・tf-redesign 28 の決め 1・2）"""
+    return not os.environ.get("GITHUB_ACTIONS")
 
 
 def capacity(c) -> int:
-    """--check を出す本線の置き場の CI で同時に流せる組の数 ci.parallel（R-223）。CI の置き場は本線の置き場 1 つ（別の置き場は無い・tf-redesign 25 #14）"""
+    """切る段の PR の回で同時に流す組の数 ci.parallel（R-223）。CI の置き場は本線の置き場 1 つ（別の置き場は無い・tf-redesign 25 #14）"""
     return max(1, int((c.cfg.get("ci") or {}).get("parallel") or 1))
+
+
+def groups_of(c, ids: list[str]) -> list[str]:
+    """組の数＝min(容量, 本数)・1 組の本数＝本数 ÷ 組の数の切り上げ（R-223）。少なく絞るのも細かく割るのもここだけで決まる
+    （2026-12-04 実測：14 組×6 本 3 分 04 秒・84 組×1 本 8 分 13 秒・1 組の 97 秒のうち検査 9 秒）"""
+    if not ids:
+        return []
+    per = -(-len(ids) // min(capacity(c), len(ids)))
+    return [" ".join(ids[i:i + per]) for i in range(0, len(ids), per)]
+
+
+def pr_event(c) -> tuple[str, list[str]]:
+    """台の中（切る段の PR の pull_request の回）：(切る段の枝, PR で変えたチケット)。切る段の枝 c/<x> を PR の head に置き（記録の「版 c/<x> <sha>」
+    と同じ名前）、本線が無ければ GitHub の本線（無ければ PR の base）に置く。枝の名前と sha は字を確かめてから使う"""
+    path = os.environ.get("GITHUB_EVENT_PATH") or ""
+    if not path:
+        raise FlowError("--pr は切る段の PR の pull_request の回（GITHUB_EVENT_PATH）の中だけで流す")
+    pr = (json.loads(pathlib.Path(path).read_text(encoding="utf-8")) or {}).get("pull_request") or {}
+    ref = str((pr.get("head") or {}).get("ref") or "")
+    base, head = (str((pr.get(k) or {}).get("sha") or "") for k in ("base", "head"))
+    if not re.fullmatch(r"cut/[A-Za-z0-9._-]+", ref) or ".." in ref or not all(re.fullmatch(r"[0-9a-f]{40}", x) for x in (base, head)):
+        raise FlowError(f"切る段の PR の形でない（head {ref!r}・sha {base[:12]} {head[:12]}）。切る段の PR は cut/<版> → c/<版>")
+    cut = "c/" + ref[4:]
+    git(c.root, "update-ref", f"refs/heads/{cut}", head)
+    rm = c.cfg.get("remote") or "origin"
+    if not git(c.root, "rev-parse", "-q", "--verify", f"refs/heads/{c.mainline}", check=False):
+        main = f"refs/remotes/{rm}/{c.cfg.get('remote_mainline') or c.mainline}"
+        git(c.root, "update-ref", f"refs/heads/{c.mainline}", git(c.root, "rev-parse", "-q", "--verify", main, check=False) or base)
+    for ln in git(c.root, "for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{rm}/c/").splitlines():   # 係の枝・ほかの版も手元の名前に
+        ref, sha = ln.split()
+        local = "refs/heads/" + ref[len(f"refs/remotes/{rm}/"):]
+        if local != f"refs/heads/{cut}" and not git(c.root, "rev-parse", "-q", "--verify", local, check=False):
+            git(c.root, "update-ref", local, sha)
+    import shared  # noqa: PLC0415
+    pre, suf = c.cfg["tickets"]["file"].split("{id}", 1)
+    files = git(c.root, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=ACMR", f"{base}...{head}").splitlines()
+    names = [f.rpartition("/")[2] for f in files if shared.is_ticket_md(c, f)]
+    return cut, sorted({n[len(pre):len(n) - len(suf)] for n in names})
+
+
+def send_pr(c, ids: list[str], cut: str) -> None:
+    """手元：切る段の枝を cut/<x> に上げ、切る段の PR（cut/<x> → c/<版>）を開く（在れば上げ直すだけ）。台がその pull_request の回で検査を流す。
+    同じ持ち物の結果がもう在る葉だけなら出さない（その結果を使う・2026-12-05）。c/<版> は管理者が版の始めに本線から作る（c/** は管理者だけ）"""
+    import bundle  # noqa: PLC0415
+    import cutcheck  # noqa: PLC0415
+    have = [x for x in ids if ci_result(c, x, cut, cutcheck.cut_blobs(c, x, cut)[0])[0]]
+    if have:
+        print(f"同じ持ち物の台の結果がある（出さない）：{', '.join(have)}")
+    if len(have) == len(ids):
+        return
+    name = cut[2:] if cut.startswith("c/") else cut
+    base, head = f"c/{lane_base(c, name)}", f"cut/{name}"
+    if not git(c.root, "ls-remote", "--heads", c.cfg["remote"], f"refs/heads/{base}", check=False):
+        raise FlowError(f"{base} が GitHub に無い。版の始めに代表が本線から {base} を作る（c/** を作れるのは管理者だけ）")
+    git(c.root, "update-ref", f"refs/heads/{head}", git(c.root, "rev-parse", cut))
+    pr = bundle.open_pr(c, head, base, f"chore: {name} 切る段の検査（合わせない・台が検査を流す）", auto=False, tr={})
+    print(f"切る段の PR（{head} → {base}・{pr['url']}）に上げた。台がその回で検査を流す（組は容量 {capacity(c)} まで）")
 
 
 CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github・担当は push できない・setup.py protect --admin が入れる）
@@ -362,71 +424,57 @@ def skill_mark(c) -> str:
     return h.hexdigest()[:16]
 
 
-def check_on_ci(c, ids: list[str], cut: str) -> None:
-    """手元では流さず CI の台へ出す。組の数＝min(置き場の容量, 本数)・1 組の本数＝本数 ÷ 組の数の切り上げ（R-223）。
-    少なく絞るのも細かく割るのもここだけで決まる（2026-12-04 実測：14 組×6 本 3 分 04 秒・84 組×1 本 8 分 13 秒・1 組の 97 秒のうち検査 9 秒）"""
-    import concurrent.futures as cf  # noqa: PLC0415
-    import shlex  # noqa: PLC0415
-    cmd = str((c.cfg.get("cut") or {}).get("check_cmd") or "")
-    if "{ids}" not in cmd:
-        raise FlowError("cut.check_on: ci には cut.check_cmd（1 組を本線の置き場の CI で流す命令・{ids}・{cut}）が要る。ticket-flow.yaml か local.yaml に書く")
-    import cutcheck  # noqa: PLC0415
-    have = [x for x in ids if ci_result(c, x, cut, cutcheck.cut_blobs(c, x, cut)[0])[0]]
-    if have:                                          # 同じ持ち物の結果がもう在る葉は出さない（その結果を待つ・使う・2026-12-05）
-        print(f"同じ持ち物の台の結果がある（出さない）：{', '.join(have)}")
-    ids = [x for x in ids if x not in have]
-    if not ids:
-        return
-    cap = capacity(c)
-    n = min(cap, len(ids))
-    per = -(-len(ids) // n)
-    groups = [ids[i:i + per] for i in range(0, len(ids), per)]
-    print(f"本線の置き場の CI（容量 {cap}）へ {len(groups)} 組・1 組 {per} 本")
-
-    def one(g):
-        r = subprocess.run(cmd.format(ids=shlex.quote(" ".join(g)), cut=shlex.quote(cut)), shell=True, cwd=c.root, capture_output=True, text=True)
-        return " ".join(g), r.returncode, (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
-    with cf.ThreadPoolExecutor(max_workers=len(groups)) as ex:
-        res = list(ex.map(one, groups))
-    for g, rc, last in res:
-        print(f"{'CI に出した' if rc == 0 else '出せなかった'} {g}: {last[0]}")
-    bad = [g for g, rc, _ in res if rc]
-    if bad:
-        raise FlowError(f"{len(bad)}/{len(groups)} 組を CI に出せなかった：{' / '.join(bad)}（cut.check_cmd の出力を見て直し、その組だけ出し直す）")
-
-
 def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | None, str]:
-    """台の回の結果のうち、この葉に使える物（新しい順）：今のスキルの写しで流した（スキル <印>）物で、今の版（版 <枝> <sha>）か、
-    この葉の持ち物の印（印 <ID> {…}）が今と同じ物。スキルを直したら、直す前の結果（赤も緑も）は使わない（2026-12-05 PM11）。
-    ほかの人のコミットで切る段の枝の先頭が進んでも、この葉の持ち物が同じなら受ける（2026-12-05 代表・R-225）。(本文, artifact, 名前／訳)。
-    置き場は本線の置き場（gh の {owner}/{repo}）"""
+    """切る段の PR（cut/<x> → c/<版>・係の枝も同じ版）の pull_request の回の結果のうち、この葉に使える物（新しい回から）：1 回目の回
+    （run_attempt 1・流し直しの回は使わない：同じ名前の一番新しい回だけが残り、前の赤を消せるため）で、今のスキルの写しで流した（スキル <印>）物で、
+    今の版（版 <枝> <sha>）か、この葉の持ち物の印（印 <ID> {…}）が今と同じ物。スキルを直したら直す前の結果は使わない（2026-12-05 PM11）。
+    ほかの人のコミットで切る段の枝の先頭が進んでも、この葉の持ち物が同じなら受ける（R-225）。(本文, {"id": <回>/<artifact>}, 名前／訳)"""
     import io  # noqa: PLC0415
-    import json  # noqa: PLC0415
     import zipfile  # noqa: PLC0415
-    cr = (c.cfg.get("cut") or {}).get("check_result") or {}
-    repo, name = "{owner}/{repo}", str(cr.get("artifact") or "cutcheck-{id}").format(id=tid)
-    gh = lambda *x: subprocess.run(["gh", "api", *x], cwd=c.root, capture_output=True)  # noqa: E731
-    r = gh(f"repos/{repo}/actions/artifacts?name={name}&per_page=100")
-    arts = json.loads(r.stdout or b"{}").get("artifacts") or [] if r.returncode == 0 else []
-    arts = sorted((x for x in arts if not x.get("expired")), key=lambda x: x.get("created_at") or "", reverse=True)
-    if not arts:
-        return None, None, f"台の回の結果（artifact {name}）が無い"
-    sha = git(c.root, "rev-parse", cut)
-    mine = f"スキル {skill_mark(c)}"
-    old = 0
-    for art in arts:
-        z = gh(f"repos/{repo}/actions/artifacts/{art['id']}/zip")
-        try:
-            text = zipfile.ZipFile(io.BytesIO(z.stdout)).read(str(cr.get("file") or "cutcheck-{id}.txt").format(id=tid)).decode("utf-8", "replace")
-        except (zipfile.BadZipFile, KeyError) as e:
-            raise FlowError(f"{tid}：台の回の結果を読めない（{e}）。cut.check_result の artifact・file を確かめる") from e
-        if not re.search(rf"^{mine}$", text, re.M):
-            old += 1
-            continue
-        m = re.search(rf"^印 {re.escape(tid)} (\{{.*\}})$", text, re.M)
-        if f"版 {cut} {sha}" in text or (m and json.loads(m.group(1)) == blobs):
-            return text, art, name
-    return None, None, f"台の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{len(arts)} 個を見た・うち {old} 個は前のスキルで流した物）"
+    repo, name = "{owner}/{repo}", cut[2:] if cut.startswith("c/") else cut
+    gh = lambda u: subprocess.run(["gh", "api", u], cwd=c.root, capture_output=True)  # noqa: E731
+    r = gh(f"repos/{repo}/actions/runs?event=pull_request&per_page=100")
+    if r.returncode != 0:
+        return None, None, f"切る段の PR の回の一覧が読めない：{(r.stderr + r.stdout).decode('utf-8', 'replace').strip()[:300]}"
+    ours = lambda x: (str(x.get("path") or "").endswith("/cutcheck.yml") and x.get("status") == "completed"  # noqa: E731
+                      and str(x.get("head_branch") or "").startswith("cut/") and lane_base(c, str(x["head_branch"])[4:]) == lane_base(c, name))
+    runs = sorted(filter(ours, json.loads(r.stdout or b"{}").get("workflow_runs") or []), key=lambda x: x.get("created_at") or "", reverse=True)
+    again = len([x for x in runs if str(x.get("run_attempt")) != "1"])
+    note = f"（流し直しの回 {again} 個は使わない：1 回目の回だけ・流し直すなら新しいコミットで）" if again else ""
+    runs = [x for x in runs if str(x.get("run_attempt")) == "1"]
+    sha, mine, file = git(c.root, "rev-parse", cut), f"スキル {skill_mark(c)}", f"cutcheck-{tid}.txt"
+    seen = old = 0
+    for run in runs:
+        a = gh(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")
+        for art in [x for x in json.loads(a.stdout or b"{}").get("artifacts") or [] if not x.get("expired")] if a.returncode == 0 else []:
+            try:
+                z = zipfile.ZipFile(io.BytesIO(gh(f"repos/{repo}/actions/artifacts/{art['id']}/zip").stdout))
+            except zipfile.BadZipFile as e:
+                raise FlowError(f"{tid}：切る段の PR の回 {run['id']} の artifact {art.get('name')} を読めない（{e}）") from e
+            if file not in z.namelist():
+                continue
+            text, seen = z.read(file).decode("utf-8", "replace"), seen + 1
+            if not re.search(rf"^{mine}$", text, re.M):
+                old += 1
+                continue
+            m = re.search(rf"^印 {re.escape(tid)} (\{{.*\}})$", text, re.M)
+            if f"版 {cut} {sha}" in text or (m and json.loads(m.group(1)) == blobs):
+                return text, {"id": f"{run['id']}/{art['id']}"}, f"cutcheck-{tid}"
+    if not seen:
+        return None, None, f"切る段の PR（cut/{name} → c/{lane_base(c, name)}）の回に {tid} の結果が無い（{len(runs)} 回を見た）{note}"
+    return None, None, (f"切る段の PR の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{tid} の結果 {seen} 個を見た・"
+                        f"うち {old} 個は前のスキルで流した物）{note}")
+
+
+def red_text(text: str, tid: str) -> str:
+    """台の結果の RED <ID> の行から、次の葉の行の前まで（赤の訳を全部・切らない）"""
+    out: list[str] = []
+    for ln in text.splitlines():
+        if out and re.match(r"(OK  |RED |印 |結果 |版 |スキル |注意 — )", ln):
+            break
+        if out or ln.startswith(f"RED {tid}"):
+            out.append(ln)
+    return "\n".join(out)
 
 
 def wait_ci(c, ids: list[str], cut: str) -> None:
@@ -442,11 +490,10 @@ def wait_ci(c, ids: list[str], cut: str) -> None:
             text, _art, _w = ci_result(c, tid, cut, blobs)
             if text:
                 left.remove(tid)
-                red = [ln for ln in text.splitlines() if ln.startswith(f"RED {tid}")]
-                m = re.search(rf"^結果 {re.escape(tid)} (\{{.*\}})$", text, re.M)
-                print(f"{'RED' if red else 'OK '} {tid}" + (f"：{red[0][len(f'RED {tid}: '):][:600]}" if red else ""), flush=True)
+                red = red_text(text, tid)
+                print(red or f"OK  {tid}", flush=True)
                 if red:
-                    reds[tid] = red[0]
+                    reds[tid] = red
         if left:
             time.sleep(float(os.environ.get("TICKET_FLOW_CI_POLL", "20")))
     if left:
@@ -465,12 +512,13 @@ def ci_red_of(c, tid: str, cut: str) -> tuple[dict, list[str], dict]:
     blobs, skipped = cutcheck.cut_blobs(c, tid, cut)
     text, mark, where = ci_result(c, tid, cut, blobs)
     if not text:
-        raise FlowError(f"{tid}：{where}。flow.py cut-review {tid} --cut {cut} --check（--wait で結果まで待つ）で台に出し直し、緑を待って記録し直す")
+        raise FlowError(f"{tid}：{where}。flow.py cut-review {tid} --cut {cut} --check（--wait で結果まで待つ）で切る段の PR に上げ、緑を待って記録し直す")
     if not re.search(rf"^OK  {re.escape(tid)}$", text, re.M):
-        raise FlowError(f"{tid}：台の回の結果が赤（または {tid} の行が無い）。赤を直して --check で台に出し直す")
+        raise FlowError(f"{tid}：台の回の結果が赤（または {tid} の行が無い）。赤を直して --check で台に出し直す\n{red_text(text, tid)}".rstrip())
     m = re.search(rf"^結果 {re.escape(tid)} (\{{.*\}})$", text, re.M)
     if not m:
         raise FlowError(f"{tid}：台の回の結果に関門の結果（結果 {tid} {{…}}）が無い（前のスキルで流した台）。--check で台に出し直す")
+    print("".join(f"{ln}\n" for ln in text.splitlines() if ln.startswith(f"注意 — {tid} ")), end="")   # 台の検査の知らせ
     checks = {**json.loads(m.group(1)), "ci": f"{where} {mark['id']}"}
     lack = gate.heavy_missing(c, checks)
     if lack:
@@ -478,31 +526,45 @@ def ci_red_of(c, tid: str, cut: str) -> tuple[dict, list[str], dict]:
     return blobs, skipped, checks
 
 
-def check_only(c, ids: list[str], cut: str, wait: bool = False, out: str | None = None) -> None:
-    """記録せずに cut-review と同じ機械の検査だけを流す。赤は全部まとめて出す。
-    設定 cut.check_on: ci なら手元では流さず CI の台へ出す（CI の台の中＝GITHUB_ACTIONS では流す）。記録（--report）は台の結果で書く。
-    out：1 本ずつの結果のファイル（cut.check_result.file・台の artifact）をその置き場に書き、GITHUB_OUTPUT に ids（JSON の並び）を書く"""
-    if on_ci(c):
-        check_on_ci(c, ids, cut)
+def only_check(c, ids: list[str], cut: str, wait: bool = False, out: str | None = None, pr: bool = False) -> None:
+    """記録せずに cut-review と同じ機械の検査だけを流す。赤は全部まとめて出す。手元では流さず切る段の PR に上げる（台がその回で流す・
+    --wait で結果まで待つ）。台の中（GITHUB_ACTIONS）で流す。記録（--report）はその回の結果で書く（道は 1 つ）。
+    pr：台の中の切る段の PR の回（assets/cutcheck.example.yml）：ids が無ければ PR で変えたチケットを組に分けて GITHUB_OUTPUT に groups を書く。
+    out：1 本ずつの結果のファイル（cutcheck-<ID>.txt・回の artifact）をその置き場に書き、GITHUB_OUTPUT に ids（JSON の並び）を書く"""
+    if pr:
+        if on_ci(c):
+            raise FlowError("--pr は台の中（切る段の PR の pull_request の回）だけで流す。手元は --check で切る段の PR に上げる")
+        cut, changed = pr_event(c)
+        if not ids:
+            gs = groups_of(c, changed)
+            print(f"切る段の PR で変えたチケット {len(changed)} 本・{len(gs)} 組（容量 {capacity(c)}）")
+            with open(os.environ.get("GITHUB_OUTPUT") or os.devnull, "a", encoding="utf-8") as f:
+                f.write(f"groups={json.dumps(gs)}\n")
+            return None
+    elif on_ci(c):
+        send_pr(c, ids, cut)
         return wait_ci(c, ids, cut) if wait else None
     head = [f"版 {cut} {git(c.root, 'rev-parse', cut)}",   # 台の回の出力に残し、記録が同じ版かを見る（ci_red_of）
             f"スキル {skill_mark(c)}"]                     # 流した検査の台本の写しの印（ci_result が今のスキルの物だけを使う）
     print("\n".join(head))
     reds: dict = {}
     for tid in ids:
+        told = io.StringIO()
         try:
-            blobs, _sk, res = red_of(c, tid, cut)
+            with contextlib.redirect_stdout(told):          # 検査の知らせ（注意 — …）も回の結果に残し、記録の時に手元に出す
+                blobs, _sk, res = red_of(c, tid, cut)
             lines = [f"OK  {tid}",
                      f"印 {tid} {json.dumps(blobs, ensure_ascii=False)}",   # この葉の持ち物の印（先頭が進んでも同じ物なら記録に使える・ci_result）
                      f"結果 {tid} {json.dumps(res, ensure_ascii=False)}"]   # 台の回の記録（ci_red_of）が手元の記録と同じ checks を書く
         except FlowError as e:
             reds[tid] = str(e)
             lines = [f"RED {tid}: {e}"]
+        print(told.getvalue(), end="")
+        lines += [ln for ln in told.getvalue().splitlines() if ln.startswith(f"注意 — {tid} ")]
         print("\n".join(lines))
         if out:
-            name = str(((c.cfg.get("cut") or {}).get("check_result") or {}).get("file") or "cutcheck-{id}.txt").format(id=tid)
-            (pathlib.Path(out) / name).parent.mkdir(parents=True, exist_ok=True)
-            (pathlib.Path(out) / name).write_text("\n".join(head + lines) + "\n", encoding="utf-8")
+            pathlib.Path(out).mkdir(parents=True, exist_ok=True)
+            (pathlib.Path(out) / f"cutcheck-{tid}.txt").write_text("\n".join(head + lines) + "\n", encoding="utf-8")
     if out and os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
             f.write(f"ids={json.dumps(ids)}\n")

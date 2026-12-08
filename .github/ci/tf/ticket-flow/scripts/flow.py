@@ -2,8 +2,9 @@
 """ticket-flow の切る段の命令（references/design.md）。作る段から本線までは bundle.py だけ。
 
   flow.py cut-review <ID>... --cut <枝> --report <精査の報告>... [--confirm <確認の報告>...]   切る段の検査を流し、緑で報告の形も合う物を記録する（cutstage.py）
-  flow.py cut-review <ID>... --cut <枝> --check [--wait]   記録せずに同じ検査だけ（書き手・直し手が書いた直後に流す・赤は全部まとめて）
-  flow.py cut-review <ID>... --cut <枝> --check --out <置き場>   台（.github/ci/tf の写し）で流し、1 本ずつの結果を artifact に出す（assets/cutcheck.example.yml）
+  flow.py cut-review <ID>... --cut <枝> --check [--wait]   記録せずに同じ検査だけ：切る段の PR（cut/<x> → c/<版>）に上げ、台がその回で流す（--wait で OK／RED を待つ）
+  flow.py cut-review --check --pr                 台の中（切る段の PR の回・.github/ci/tf の写し）：PR で変えたチケットを組に分ける（GITHUB_OUTPUT の groups）
+  flow.py cut-review <ID>... --check --pr --out <置き場>   台の中：1 組を流し、1 本ずつの結果を artifact に出す（assets/cutcheck.example.yml）
   flow.py freeze <版> [--why <訳>]     版の範囲を固める（固めた後に足したチケットは次の版へ）
   flow.py blueprint <設計図.yaml>      切る段の設計図の形・依存の輪・重なり・書き手の受け持ちを書く前に出す
   flow.py seen <枝> --answer <番号> --run <回> --page <写し>   決める人が下絵を見た記録（starting.py）
@@ -35,9 +36,10 @@ def cmd_asked(c: Ctx, a) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    cr = sub.add_parser("cut-review"); cr.add_argument("ids", nargs="+"); cr.add_argument("--cut"); cr.add_argument("--check", action="store_true")
+    cr = sub.add_parser("cut-review"); cr.add_argument("ids", nargs="*"); cr.add_argument("--cut"); cr.add_argument("--check", action="store_true")
     cr.add_argument("--wait", action="store_true", help="--check を台に出した後、結果を待って OK／RED を出す")
-    cr.add_argument("--out", help="--check を流す台（GITHUB_ACTIONS）で、1 本ずつの結果のファイル（cut.check_result.file）を書く置き場")
+    cr.add_argument("--out", help="--check を流す台（GITHUB_ACTIONS）で、1 本ずつの結果のファイル（cutcheck-<ID>.txt）を書く置き場")
+    cr.add_argument("--pr", action="store_true", help="台の中の切る段の PR の回（GITHUB_EVENT_PATH）：枝と組は PR から")
     cr.add_argument("--report", nargs="+"); cr.add_argument("--confirm", nargs="+")
     fz = sub.add_parser("freeze"); fz.add_argument("version"); fz.add_argument("--why")
     bp = sub.add_parser("blueprint"); bp.add_argument("file")

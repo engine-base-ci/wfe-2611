@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """合わせてよいかの確かめ tf-gate（templates/tf-gate.yml・pull_request）。決めるのは GitHub：置き場のルールがこの 1 つの確かめ（GitHub Actions の物だけ）を必須にし、
 承認は GitHub の仕組みそのもの（r/** は承認 0 件＋コード所有者の承認必須・本線は承認 1 件必須）。この台本は承認を読まない
-（同じ head に付いた赤は後の緑で消えない＝承認で流し直す形は動かない・tf-redesign 17「実測 2」）。手元の bundle.py done とフック tests_lock.py も同じ物を呼ぶ。
+（必須の確かめは同じ名前の一番新しい回だけを見る・だから回の流し直し（attempt が 1 でない）は赤・tf-redesign 29 N1）。手元の bundle.py done とフック tests_lock.py も同じ物を呼ぶ。
 
   tf_gate.py scope --base <sha> --head <sha> --base-ref <枝> --head-ref <枝>     PR の種類と CI の入力（GITHUB_OUTPUT の形で出す）
   tf_gate.py check --base <sha> --head <sha> --base-ref <枝> --head-ref <枝> --tested <sha> --junit <dir>
@@ -164,9 +164,10 @@ def changed(root: pathlib.Path, base: str, head: str) -> dict[str, tuple[str, st
 
 def overlap_problems(root: pathlib.Path, rev: str, g: dict) -> list[str]:
     """code_paths と持ち主の物を重ねない：木 rev の在るファイルが code_paths と持ち主に戻す物（試験の形の外）の両方に当たれば赤。
-    CI が動かす物は名指しを読んで追わない：code_paths を実装の道だけにすれば、台本・設定は外（持ち主の物）に残る"""
+    CI が動かす物は名指しを読んで追わない：code_paths を実装の道だけにすれば、台本・設定は外（持ち主の物）に残る。
+    守りの道（GUARD・.github/ の下のスキルの写しも）は ② がどの PR でも止めるので、重なりに数えない"""
     keep = [p for p in held(g) if p not in g["tests"]]
-    bad = sorted(f for f in tree(root, rev) if hits(g["code_paths"], f) and hits(keep, f))
+    bad = sorted(f for f in tree(root, rev) if hits(g["code_paths"], f) and hits(keep, f) and not hits(GUARD, f))
     return [f"code_paths（{', '.join(g['code_paths'])}）が持ち主の物と重なる：{', '.join(bad[:8])}{f' ほか {len(bad) - 8} 本' if len(bad) > 8 else ''}。"
             "code_paths を実装の道だけに狭める（設定・台本・部品の入れ方を code_paths の外に置く）"] if bad else []
 
@@ -325,7 +326,7 @@ def facts(repo: str, number: str, head: str, base_ref: str, approvers: list[str]
 
 
 def fact_problems(info: dict, fx: dict | None) -> list[str]:
-    """⑤ の赤。事実が無ければ赤。同じ head の赤は後の緑で消えない（GitHub）ので、再実行の数は数えない（揺れで緑を引けない）"""
+    """⑤ の赤。事実が無ければ赤。回の流し直しは check が attempt で赤にする（揺れで緑を引けない）"""
     if fx is None:
         return ["⑤ GitHub の事実（同じ head の PR・入った束・head の置き場）を読めていない"]
     probs = [f"⑤ 同じ head に開いた PR が {len(fx['prs'])} 本ある（#{', #'.join(map(str, fx['prs']))}・必須の確かめの結果が PR ごとに分かれない。"
@@ -337,16 +338,20 @@ def fact_problems(info: dict, fx: dict | None) -> list[str]:
 
 
 def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str, junit: pathlib.Path, tested: str,
-          prepare_result: str = "success", test_result: str = "success", fx: dict | None = None) -> dict:
+          prepare_result: str = "success", test_result: str = "success", fx: dict | None = None, attempt: str = "1") -> dict:
     """① 〜 ⑤ を全部見て、赤を全部まとめて返す（{"ok", "kind", "scope", "reds"（チケット → 行の赤）, "outside", "steps"}）。承認は見ない（GitHub）。
-    集計：前の組（prepare・test）が全部 success（切る段の PR だけは試験を流さないので test は skipped）でなければ赤"""
+    集計：前の組（prepare・test）が全部 success（切る段の PR だけは試験を流さないので test は skipped）でなければ赤。
+    回の流し直し（attempt が 1 でない・分からない）は赤：必須の確かめは同じ名前の一番新しい回だけを見るので、流し直しの緑で前の赤を消させない"""
     res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": []}
+    if attempt != "1":
+        res["steps"].append(f"回の流し直し（attempt {attempt or '?'}）は赤。必須の確かめは同じ名前の一番新しい回だけを見るので、"
+                            "流し直しの緑で前の赤を消させない。流し直しは新しいコミットで（新しい回）")
     try:
         res["kind"] = kind = target(g, base_ref, head_ref)[0]
         res["scope"], info = scope_problems(root, g, base, head, base_ref, head_ref)
         res["scope"] += fact_problems(info, fx)
         want_test = "skipped" if kind == "cut" else "success"
-        res["steps"] = [f"組 {n} が {r}（{w} でなければ赤）" for n, r, w in (("prepare", prepare_result, "success"), ("test", test_result, want_test)) if r != w]
+        res["steps"] += [f"組 {n} が {r}（{w} でなければ赤）" for n, r, w in (("prepare", prepare_result, "success"), ("test", test_result, want_test)) if r != w]
         if kind != "cut":
             res["scope"] += tree_problems(root, base, head, tested)
             res["scope"] += [f"③ チケット {t} に判定する行が無い（行の無いチケットを束で緑にしない）" for t in info["ids"] if not info["mds"][t]["rows"]]
@@ -365,7 +370,7 @@ def main() -> int:
     for k in ("--base", "--head", "--base-ref", "--head-ref"):
         ap.add_argument(k, required=True)
     for k, d in (("--root", "."), ("--junit", "junit"), ("--tested", ""), ("--prepare-result", "success"), ("--test-result", "success"),
-                 ("--repo", ""), ("--pr", ""), ("--out", "")):
+                 ("--repo", ""), ("--pr", ""), ("--out", ""), ("--attempt", os.environ.get("GITHUB_RUN_ATTEMPT", ""))):
         ap.add_argument(k, default=d)
     a = ap.parse_args()
     root = pathlib.Path(a.root).resolve()
@@ -379,7 +384,7 @@ def main() -> int:
             return 0
         target(g, a.base_ref, a.head_ref)                # 枝の名前の字を確かめてから API の道に使う
         res = check(root, g, a.base, a.head, a.base_ref, a.head_ref, pathlib.Path(a.junit), a.tested, a.prepare_result, a.test_result,
-                    facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"]) if a.repo and a.pr.isdigit() else None)
+                    facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"]) if a.repo and a.pr.isdigit() else None, a.attempt)
     except FlowError as e:
         res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": [str(e)]}
     if a.out:
