@@ -595,7 +595,30 @@ jobs:
         env:
           GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
 """
-open(".github/workflows/v3-gate.yml", "w", encoding="utf-8").write(yml)
+def bundle_form(yml: str) -> str:
+    """束の形（ticket-flow・2026-12-08）：GitHub の使い捨ての台だけ・変数を読まない・頭は読むだけの権限・tf-gate から workflow_call で呼ぶ・
+    合わせは GitHub（auto-merge の組と取り台の印の組は持たない）・組の名前に式を書かない・台に部品を残さない"""
+    import yaml as _yaml
+    yml = re.sub(r"\$\{\{ fromJSON\(vars\.CI_RUNNER \|\| '\[\"self-hosted\",\"linux-vm\"\]'\) \}\}", "ubuntu-latest", yml)
+    yml = re.sub(r"\$\{\{ vars\.(WEB_SHARDS|SPEC_SHARDS) \}\}", '""', yml)
+    yml = re.sub(r"\n        with: \{ dest: '\$\{\{ runner\.tool_cache \}\}/setup-pnpm' \}[^\n]*", "", yml)
+    yml = re.sub(r"\n    name: \$\{\{[^\n]*\}\}", "", yml)
+    yml = yml.replace("python3 ci/dup_check.py", "python3 .github/ci/dup_check.py")   # CI が動かす台本は .github の下（ticket-flow の setup check）
+    for job in ("web-release", "auto-merge"):
+        yml = re.sub(rf"\n  {job}:\n(?:(?:    |\s*\n).*\n?)*?(?=\n  [a-z0-9_-]+:\n|\Z)", "\n", yml)
+    yml = yml.replace("    permissions: { contents: write }\n", "    permissions: { contents: read }\n")
+    m = re.search(r"^on:\n  workflow_dispatch:\n((?:    .*\n|\s*\n)+?)(?=^[a-z])", yml, re.M)
+    if m and "workflow_call" not in yml:
+        call = re.sub(r"(\n      [a-z_]+:\n)", r"\1        type: string\n", "\n" + m.group(1))[1:]
+        call = re.sub(r"        type: (choice|boolean)\n", "", call)
+        call = re.sub(r"        options: \[[^\]]*\]\n", "", call)
+        yml = yml.replace(m.group(0), "on:\n  workflow_dispatch:\n" + m.group(1) + "  workflow_call:\n" + call, 1)
+    if not re.search(r"^permissions:", yml, re.M):
+        yml = yml.replace("\njobs:\n", "\npermissions: { contents: read }\njobs:\n", 1)
+    _yaml.safe_load(yml)
+    return yml
+
+open(".github/workflows/v3-gate.yml", "w", encoding="utf-8").write(bundle_form(yml))
 # staging を指す統合テストの回（K-204）。ふだんの CI（v3-gate.yml）とは別の定義：main から手で起こしたときだけ。
 #   住所と鍵は GitHub の Environment「staging」に在り、名前だけをここに書く。渡すのは健康診断と統合テストの 2 つの段の env だけ
 #   （定義の env・組の env に書くと、依存の部品の後処理や組み立ての段にも渡る）。値・住所はここにも定義にも書かない
@@ -666,7 +689,7 @@ jobs:
         if: ${{{{ !cancelled() }}}}
         with: {{ name: junit, path: junit/, retention-days: 3 }}
 """
-open(".github/workflows/staging-e2e.yml", "w", encoding="utf-8").write(staging_yml)
+open(".github/workflows/staging-e2e.yml", "w", encoding="utf-8").write(bundle_form(staging_yml))
 # 本番に出す前の関門（D-128.113）。ふだんの CI はゼロトラストの残りが「増えない」ことだけ見る。本番の前は残りが 0・秘密なし・弱点なし を求める
 release_yml = f"""# .github/workflows/release-gate.yml — 本番に出す前の関門（05_flow/build_testplan.py が生成。手で直さない・D-128.113）
 # 本番へのデプロイは、この関門が緑のときだけにする（Vercel の本番デプロイを、このワークフローの成功に結び付ける）
@@ -695,7 +718,7 @@ jobs:
       - name: "本番で使う部品に moderate 以上の弱点が無い"
         run: pnpm audit --prod --audit-level=moderate
 """
-open(".github/workflows/release-gate.yml", "w", encoding="utf-8").write(release_yml)
+open(".github/workflows/release-gate.yml", "w", encoding="utf-8").write(bundle_form(release_yml))
 # ---------------------------------------------------------------- リスク・対象外・枠組み
 crit_tasks = [t for t in TASKS if t["critical"]]
 RISK = [

@@ -2,7 +2,6 @@
 mainline: claude/modest-lamport-77ue02
 remote: origin
 remote_mainline: main
-wip: 3
 # 束の形（tf-redesign・2026-12-08 代表 answer=e50b5a55bb46 の後の切り替え）
 # 束で変えてよい実装の道（ここの外は持ち主の物＝試験・チケット・設定・CI の台本 scripts/ci など。変えるには代表の承認）
 code_paths:
@@ -15,8 +14,46 @@ code_paths:
   - apps/web/middleware.ts
   - apps/api/src/
   - apps/bridge/src/
-  - packages/*/src/
+  - packages/actions/src/
+  - packages/auth/src/device.ts
+  - packages/auth/src/devices.ts
+  - packages/auth/src/disabled-paths.d/
+  - packages/auth/src/disabled-paths.generated.ts
+  - packages/auth/src/index.ts
+  - packages/auth/src/invitations.ts
+  - packages/auth/src/migrate.ts
+  - packages/auth/src/ops-first.ts
+  - packages/auth/src/passkey.ts
+  - packages/auth/src/passkeys.ts
+  - packages/auth/src/pending.ts
+  - packages/auth/src/reset.ts
+  - packages/auth/src/resolver.ts
+  - packages/auth/src/session-miss.ts
+  - packages/auth/src/signup.ts
+  - packages/auth/src/two_factor.ts
+  - packages/billing/src/
+  - packages/config/src/
+  - packages/contracts/src/
+  - packages/db/src/context.ts
+  - packages/db/src/id.ts
+  - packages/db/src/index.test.ts
+  - packages/db/src/index.ts
+  - packages/db/src/listen.ts
+  - packages/db/src/migrate.ts
+  - packages/db/src/migrations.generated.ts
+  - packages/db/src/pool.ts
+  - packages/db/src/repository.ts
+  - packages/db/src/seed_generic.ts
+  - packages/db/src/seeds.ts
+  - packages/errors/src/
+  - packages/llm/src/
+  - packages/notify/src/
+  - packages/runtime/src/
+  - packages/secrets/src/
+  - packages/storage/src/
 approvers: [engine-base]
+# 試験の道の足し（既定の test/・tests/・__tests__/・*.test.*・*.spec.* のほか）。持ち主の物（変えるには代表の承認）
+tests_paths: ['test_*.py', '*_test.py', '/apps/e2e/']
 bundle:
   max: 10
   ci_fields: {scope: stage, leaves: "{tickets}", base: "{base}"}
@@ -28,13 +65,12 @@ tickets:
   file: "{id}.md"
   row_pattern: '{nodash}-[A-Z0-9]+-\d+'
   fields: { tests: tests, changes: changes, depends_on: depends_on }
-tests_pattern: '(^|/)(tests?|__tests__)/|\.(test|spec)\.(m|c)?(ts|tsx|js|jsx)$|(^|/)test_[^/]+\.py$|_test\.py$'
 ci:
   workflow: v3-gate.yml
+  # 試験の相手として CI が動かすアプリ（合否は持ち主の試験が決める・増やすには代表の承認）
+  app_paths: [apps/api/src/server.ts, apps/api/src/dev.ts]
   artifact: junit
   timeout_min: 30
-  # 段の範囲の回（K-1500）：stageq が先に scope=stage・leaves・base で流し、緑のときだけ scope=full を 1 回
-  stage_range_scope: stage
   # leaves：段の全部の CI の段の葉（stageq が渡す・K-1305）・leaf_files：統合の枝の回の葉ごとの持ち物（JSON・integq が渡す・K-1368）・rerun・since：赤を直した回（K-1156）
   inputs:
     scope: scope
@@ -47,13 +83,6 @@ ci:
     since: since
   # 画面を持つチケットを見分ける行 ID の印（start が読む・K-258）
   web_rows: "-UI-"
-notices:
-  write:
-    [
-      "npx prettier --check --ignore-unknown {changed}",
-      "python3 ~/.claude/skills/test-verification/scripts/pattern_gate.py 11_tickets/*.md --local 07_qa/test-patterns.local.json",
-    ]
-  build: ["npx prettier --check --ignore-unknown {changed}", "npx eslint --no-warn-ignored {changed}"]
 answers: 01_hearing/decider-answers.jsonl
 # 重さ：1 本が触ってよい重い組は 1 つ（画面と DB を 1 本で触ると CI 1 回が 17 分・K-161）
 weight:
@@ -144,22 +173,4 @@ cut:
   # 本体の赤（実装が無いから赤）と見分けるため「does not exist」は入れない（まだ無い列・関数・表を試験の本体が使うと、実装が無いのに準備の赤に見える）。
   #   準備の中の誤りは、フック（beforeAll など）と試験の外で落ちた物は文に関わらず赤（cutcheck.py の hook_rx）
   setup_red: "duplicate key|violates (foreign key|not-null|check|unique)|syntax error at|invalid input syntax"
-# CI の台：組ごとに使い捨ての Linux の VM（~/.claude/skills/ticket-flow/scripts/vm.py・K-173 の実測で 3 台×3 コア）
-vm:
-  label: linux-vm
-  image: tf-golden
-  base: ghcr.io/cirruslabs/ubuntu:latest
-  slots: 3
-  cpu: 3
-  memory: 4096
-  account: engine-base
-  tools: { python: ["3.14"], node: ["22"] }
-  warm:
-    [
-      "npm i -g pnpm@10 --prefix ~/.local",
-      "pnpm install --frozen-lockfile",
-      "bash scripts/ci/ci_venv.sh",
-      "pnpm --filter @kaname/web exec playwright install --with-deps chromium",
-      'curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor --yes -o /usr/share/keyrings/google-chrome.gpg && gpg --show-keys --with-colons /usr/share/keyrings/google-chrome.gpg | grep -q "^fpr:::::::::EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796:" && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null && sudo apt-get update -qq && sudo apt-get install -y google-chrome-stable && sudo rm -f /etc/apt/sources.list.d/google-chrome*.list /etc/apt/sources.list.d/google-chrome*.sources && sudo apt-get clean && google-chrome-stable --version',
-    ]
 copy_check: ci/dup-check.json # 写しの検出（CI の spec の段 G75・K-1325）
