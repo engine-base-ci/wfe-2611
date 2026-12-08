@@ -227,7 +227,8 @@ test("K230-UI-002 3 段：丸の番号（26px・円）。2 段目は紺の「2�
     "Mac・Windows に入れる小さなアプリ。ブラウザを動かし、預けたログイン情報を入れる役目",
   );
   await expect(steps.nth(1)).toContainText("10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない");
-  await expect(steps.nth(2)).toContainText("分身が「ナレッジのページを開いて閉じる」を試す。終わればつながった");
+  // K-1512：3 段目は「確かめる（1 往復）」の説明に替わった（D-191.1）
+  await expect(steps.nth(2)).toContainText("自分の AI がこの PC で動き、確かめの仕事を 1 往復できたら「使える」になる");
   expect(await color(steps.nth(1), "border-top-color")).toBe(LINE_SOFT);
 });
 
@@ -253,7 +254,7 @@ test("K230-UI-003 接続コード：1 字ずつの箱が 6 つ（34×42・線 1p
   }
 });
 
-test("K230-UI-004 受け取る：1 段目の説明の中の字のリンク「Mac 用」「Windows 用」（読み上げの名前は「Mac 用を受け取る」「Windows 用を受け取る」・枠のボタンではない）。Enter でも受け取りの口を呼ぶ", async ({
+test("K230-UI-004 受け取る（PC の種類が分からない作り物の端末）：1 段目の枠のボタン「Mac 用」「Windows 用」の 2 つ（読み上げの名前は「Mac 用を受け取る」「Windows 用を受け取る」・K-1512 で字のリンクから替えた）。Enter でも受け取りの口を呼ぶ", async ({
   page,
 }) => {
   const m = await mockApi(page);
@@ -263,11 +264,11 @@ test("K230-UI-004 受け取る：1 段目の説明の中の字のリンク「Mac
   const win = step1.getByRole("button", { name: "Windows 用を受け取る" });
   await expect(mac).toHaveText("Mac 用");
   await expect(win).toHaveText("Windows 用");
-  await expect(step1.locator(".k-btn")).toHaveCount(0);
+  await expect(step1.locator(".k-v105-take .k-pc-btn")).toHaveCount(2);
   await win.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => m.downloads).toEqual(["win"]);
-  await expect(page.getByText("ダウンロードを始めました")).toBeVisible();
+  await expect(page.getByText("受け取りました。")).toBeVisible();
 });
 
 test("K230-UI-005 足の帯：「あとで」（高さ 30・白地・線 #DDE2E9）。橙の点（8px・#B45309）つきの「アプリからの返事を待っています…」は小窓の中に 1 つ（置き場はコードの段の下・K-374・代表の答え answer=8d3ada64dcbd。置き場は K-374 の行が見る）", async ({

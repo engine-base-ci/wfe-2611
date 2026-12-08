@@ -8449,6 +8449,342 @@
      "mark": "K144-API-042"
     }
    }
+  },
+  "askDeviceProbe": {
+   "file": "apps/api/test/features/F3/bridge-probe.test.ts",
+   "reason": "確かめは本物の PC の印・生きている知らせの時刻・Bridge の版（protocol）で答えが変わる。生成の試験の種では PC の引き取り・知らせ・別のワークスペースの自分を作れない（K-1510）",
+   "covers": {
+    "test_post_bridge_devices_id_probe_ok": "K1510-API-008",
+    "test_post_bridge_devices_id_probe_shape": "K1510-API-008",
+    "test_post_bridge_devices_id_probe_rejected_401": "K1510-API-011",
+    "test_post_bridge_devices_id_probe_rejected_403": "K1510-API-011",
+    "test_post_bridge_devices_id_probe_terms_pending": "K1510-API-011",
+    "test_post_bridge_devices_id_probe_not_found": "K1510-API-011",
+    "test_post_bridge_devices_id_probe_conflict": "K1510-API-009",
+    "test_post_bridge_devices_id_probe_conflict_2": "K1510-API-010",
+    "test_post_bridge_devices_id_probe_rejected_422": "K1510-API-014",
+    "test_post_bridge_devices_id_probe_rate_limited": "K1510-API-017",
+    "test_post_bridge_devices_id_probe_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_bridge_devices_id_probe_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "reportProbeResult": {
+   "file": "apps/api/test/features/F3/bridge-probe.test.ts",
+   "reason": "答えは本物の PC の印と、その PC に渡した今の確かめ（challenge・頼んだ時刻）で変わる。生成の試験の偽のセッションでは PC も確かめも作れない（K-1510）",
+   "covers": {
+    "test_post_bridge_probes_id_result_ok": "K1510-API-002",
+    "test_post_bridge_probes_id_result_shape": "K1510-API-002",
+    "test_post_bridge_probes_id_result_rejected_401": "K1510-API-012",
+    "test_post_bridge_probes_id_result_rejected_403": "K1510-API-012",
+    "test_post_bridge_probes_id_result_not_found": "K1510-API-006",
+    "test_post_bridge_probes_id_result_rejected_422": "K1510-API-013",
+    "test_post_bridge_probes_id_result_upstream_failed": "K1510-API-016",
+    "test_post_bridge_probes_id_result_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_bridge_probes_id_result_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "getOpsMcpPlanCaps": {
+   "file": "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts",
+   "reason": "可否の行・使った回数・運営の印で答えが変わる。種では作れない（K-1517）",
+   "covers": {
+    "test_get_ops_mcp_plan_caps_ok": "K1517-API-001",
+    "test_get_ops_mcp_plan_caps_shape": "K1517-API-001",
+    "test_get_ops_mcp_plan_caps_rejected_401": "K1517-API-004",
+    "test_get_ops_mcp_plan_caps_rejected_403": "K1517-API-004",
+    "test_get_ops_mcp_plan_caps_rate_limited": "K1517-API-018",
+    "test_get_ops_mcp_plan_caps_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_ops_mcp_plan_caps_rejected_422": "入力を受けない GET",
+    "test_get_ops_mcp_plan_caps_terms_pending": "運営の人は顧客の規約の同意を持たない（K-944）"
+   }
+  },
+  "previewOpsMcpPlanCaps": {
+   "file": "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts",
+   "reason": "使った回数と今の可否で答えが変わる。種では作れない（K-1517）",
+   "covers": {
+    "test_post_ops_mcp_plan_caps_impact_ok": "K1517-API-005",
+    "test_post_ops_mcp_plan_caps_impact_shape": "K1517-API-005",
+    "test_post_ops_mcp_plan_caps_impact_rejected_401": "K1517-API-004",
+    "test_post_ops_mcp_plan_caps_impact_rejected_403": "K1517-API-004",
+    "test_post_ops_mcp_plan_caps_impact_rejected_422": "K1517-API-015",
+    "test_post_ops_mcp_plan_caps_impact_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_ops_mcp_plan_caps_impact_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   },
+   "na": {
+    "test_post_ops_mcp_plan_caps_impact_terms_pending": "運営の人は顧客の規約の同意を持たない（K-944）",
+    "test_post_ops_mcp_plan_caps_impact_rate_limited": "POST の既定の上限（入口の共通・K-144）。この口だけの上限は持たない"
+   }
+  },
+  "updateOpsMcpPlanCaps": {
+   "file": "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts",
+   "reason": "版・今の可否・使った回数で答えが変わり、可否と記録と鈴を書く。種では作れない（K-1517）",
+   "covers": {
+    "test_put_ops_mcp_plan_caps_ok": "K1517-API-007",
+    "test_put_ops_mcp_plan_caps_shape": "K1517-API-007",
+    "test_put_ops_mcp_plan_caps_rejected_401": "K1517-API-004",
+    "test_put_ops_mcp_plan_caps_rejected_403": "K1517-API-014",
+    "test_put_ops_mcp_plan_caps_rejected_422": "K1517-API-015",
+    "test_put_ops_mcp_plan_caps_conflict": "K1517-API-012",
+    "test_put_ops_mcp_plan_caps_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_put_ops_mcp_plan_caps_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   },
+   "na": {
+    "test_put_ops_mcp_plan_caps_terms_pending": "運営の人は顧客の規約の同意を持たない（K-944）",
+    "test_put_ops_mcp_plan_caps_rate_limited": "PUT の既定の上限（入口の共通・K-144）。この口だけの上限は持たない"
+   }
+  },
+  "listMyAiConnections": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "つないだ AI の一覧は、同じログインの全部のワークスペースのつなぎ・仕事中の印（実行の段）・最後に使った時刻で答えが変わる。生成の種では作れない（K-1524）",
+   "covers": {
+    "test_get_me_ai_connections_ok": "K1524-API-001",
+    "test_get_me_ai_connections_shape": "K1524-API-001",
+    "test_get_me_ai_connections_rejected_401": "K1524-API-011",
+    "test_get_me_ai_connections_rejected_403": "K1524-API-011",
+    "test_get_me_ai_connections_unavailable": "K1524-API-010",
+    "test_get_me_ai_connections_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_me_ai_connections_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_me_ai_connections_rejected_422": "体も問い合わせも受けない GET（QUERIES は空・K-1524）",
+    "test_get_me_ai_connections_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  },
+  "revokeMyAiConnection": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "本人の取り消しは、OAuth のつなぎの段（K-1514）・鍵の失効・安全の記録・同時の取り消しで答えが変わる（K-1524）",
+   "covers": {
+    "test_delete_me_ai_connections_id_ok": "K1524-API-005",
+    "test_delete_me_ai_connections_id_shape": "K1524-API-005",
+    "test_delete_me_ai_connections_id_rejected_401": "K1524-API-011",
+    "test_delete_me_ai_connections_id_rejected_403": "K1524-API-011",
+    "test_delete_me_ai_connections_id_not_found": "K1524-API-007",
+    "test_delete_me_ai_connections_id_rejected_422": "K1524-API-008",
+    "test_delete_me_ai_connections_id_unavailable": "K1524-API-010",
+    "test_delete_me_ai_connections_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_delete_me_ai_connections_id_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_delete_me_ai_connections_id_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  },
+  "listAiConnections": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "会社のつないだ AI の一覧は、管理者の印・メンバー・500 件の上限・仕事中の印で答えが変わる（K-1524）",
+   "covers": {
+    "test_get_ai_connections_ok": "K1524-API-014",
+    "test_get_ai_connections_shape": "K1524-API-014",
+    "test_get_ai_connections_rejected_401": "K1524-API-011",
+    "test_get_ai_connections_rejected_403": "K1524-API-015",
+    "test_get_ai_connections_unavailable": "K1524-API-010",
+    "test_get_ai_connections_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_ai_connections_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_ai_connections_rejected_422": "体も問い合わせも受けない GET（QUERIES は空・K-1524）",
+    "test_get_ai_connections_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  },
+  "revokeAiConnection": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "管理者の取り消しは、鈴・記録・安全の記録が同じ取引で入るか・自分の分か・ほかの会社の分かで答えが変わる（K-1524）",
+   "covers": {
+    "test_delete_ai_connections_id_ok": "K1524-API-016",
+    "test_delete_ai_connections_id_shape": "K1524-API-016",
+    "test_delete_ai_connections_id_rejected_401": "K1524-API-011",
+    "test_delete_ai_connections_id_rejected_403": "K1524-API-015",
+    "test_delete_ai_connections_id_not_found": "K1524-API-018",
+    "test_delete_ai_connections_id_rejected_422": "K1524-API-008",
+    "test_delete_ai_connections_id_unavailable": "K1524-API-021",
+    "test_delete_ai_connections_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_delete_ai_connections_id_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_delete_ai_connections_id_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  },
+  "getTicketClaudeRun": {
+   "file": "apps/api/test/features/F5/claude-run.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_get_tickets_id_claude_run_ok": "K1532-API-001",
+    "test_get_tickets_id_claude_run_shape": "K1532-API-001",
+    "test_get_tickets_id_claude_run_rejected_401": "K1532-API-003",
+    "test_get_tickets_id_claude_run_not_found": "K1532-API-003",
+    "test_get_tickets_id_claude_run_rejected_422": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15321"
+    },
+    "test_get_tickets_id_claude_run_rate_limited": {
+     "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+     "mark": "K1532-API-047"
+    },
+    "test_get_tickets_id_claude_run_upstream_failed": "K1532-API-008",
+    "test_get_tickets_id_claude_run_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_tickets_id_claude_run_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "startTicketClaudeRun": {
+   "file": "apps/api/test/features/F5/claude-run.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_post_tickets_id_claude_run_ok": "K1532-API-010",
+    "test_post_tickets_id_claude_run_shape": "K1532-API-010",
+    "test_post_tickets_id_claude_run_rejected_401": "K1532-API-012",
+    "test_post_tickets_id_claude_run_rejected_403": "K1532-API-012",
+    "test_post_tickets_id_claude_run_not_found": "K1532-API-012",
+    "test_post_tickets_id_claude_run_conflict": "K1532-API-014",
+    "test_post_tickets_id_claude_run_conflict_2": "K1532-API-015",
+    "test_post_tickets_id_claude_run_conflict_3": "K1532-API-013",
+    "test_post_tickets_id_claude_run_rejected_422": "K1532-API-018",
+    "test_post_tickets_id_claude_run_rejected_422_2": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15322"
+    },
+    "test_post_tickets_id_claude_run_rate_limited": {
+     "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+     "mark": "K1532-API-047"
+    },
+    "test_post_tickets_id_claude_run_upstream_failed": "K1532-API-020",
+    "test_post_tickets_id_claude_run_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_tickets_id_claude_run_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_tickets_id_claude_run_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   }
+  },
+  "reportClaudeRunProgress": {
+   "file": "apps/api/test/features/F5/claude-run.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_post_action_runs_id_progress_ok": "K1532-API-021",
+    "test_post_action_runs_id_progress_shape": "K1532-API-021",
+    "test_post_action_runs_id_progress_rejected_401": "K1532-API-025",
+    "test_post_action_runs_id_progress_rejected_403": "K1532-API-025",
+    "test_post_action_runs_id_progress_not_found": "K1532-API-025",
+    "test_post_action_runs_id_progress_conflict": "K1532-API-025",
+    "test_post_action_runs_id_progress_conflict_2": "K1532-API-026",
+    "test_post_action_runs_id_progress_conflict_3": "K1532-API-028",
+    "test_post_action_runs_id_progress_rejected_422": "K1532-API-024",
+    "test_post_action_runs_id_progress_rejected_422_2": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15323"
+    },
+    "test_post_action_runs_id_progress_rate_limited": {
+     "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+     "mark": "K1532-API-047"
+    },
+    "test_post_action_runs_id_progress_upstream_failed": "K1532-API-030",
+    "test_post_action_runs_id_progress_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_action_runs_id_progress_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_action_runs_id_progress_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   }
+  },
+  "finishClaudeRun": {
+   "file": "apps/api/test/features/F5/claude-run-finish.test.ts",
+   "reason": "Claude の実行の口は、チケットの実施事項・段・走っている実行・頼んだ人かどうか・10 分の時刻で答えが変わる。生成の試験の偽のセッションと種ではその組を作れない（K-1532）",
+   "covers": {
+    "test_post_action_runs_id_result_ok": "K1532-API-032",
+    "test_post_action_runs_id_result_shape": "K1532-API-032",
+    "test_post_action_runs_id_result_rejected_401": "K1532-API-036",
+    "test_post_action_runs_id_result_rejected_403": "K1532-API-036",
+    "test_post_action_runs_id_result_not_found": "K1532-API-036",
+    "test_post_action_runs_id_result_conflict": "K1532-API-036",
+    "test_post_action_runs_id_result_conflict_2": "K1532-API-035",
+    "test_post_action_runs_id_result_rejected_422": "K1532-API-033",
+    "test_post_action_runs_id_result_rejected_422_2": {
+     "file": "apps/api/test/features/contract/k144.d/K-1532.ts",
+     "mark": "K144-API-15324"
+    },
+    "test_post_action_runs_id_result_rate_limited": "K1532-API-047",
+    "test_post_action_runs_id_result_upstream_failed": "K1532-API-037",
+    "test_post_action_runs_id_result_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_action_runs_id_result_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_action_runs_id_result_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    }
+   }
   }
  }
 }

@@ -1,0 +1,10 @@
+/* v1.0.5 で f10 に足した下絵：つないだ AI（T15）。値は全部正本のトークン（--k-*）。
+   つなぎ方の URL */
+.k-v105-url {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  font-family: var(--k-font-code);
+  font-size: var(--k-text-body-sm);
+  overflow-wrap: anywhere;
+}
