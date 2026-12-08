@@ -21,7 +21,7 @@ import pathlib
 import re
 import subprocess
 
-from common import FlowError, git, now
+from common import FlowError, check_head, git, head_name, now
 
 FID = re.compile(r"^\s*[-・]\s*(F\d+)\s*[:：]\s*(.*)$", re.M)
 NONE_WORDS = {"", "無し", "なし", "-", "—"}
@@ -326,7 +326,7 @@ def cmd_cut_review(c, a) -> None:
 
 
 def on_ci(c) -> bool:
-    """CI の台の外（手元）にいる。切る段の検査は台（切る段の PR cut/<x> → c/<版> の pull_request の回）だけで流し、手元は PR を出して
+    """CI の台の外（手元）にいる。切る段の検査は台（検査の PR cutcheck/<x> → c/<版> の pull_request の回）だけで流し、手元は PR を出して
     台の結果を読む。記録（--report）もその回の結果で書く（道は 1 つ・tf-redesign 28 の決め 1・2）"""
     return not os.environ.get("GITHUB_ACTIONS")
 
@@ -354,9 +354,10 @@ def pr_event(c) -> tuple[str, list[str]]:
     pr = (json.loads(pathlib.Path(path).read_text(encoding="utf-8")) or {}).get("pull_request") or {}
     ref = str((pr.get("head") or {}).get("ref") or "")
     base, head = (str((pr.get(k) or {}).get("sha") or "") for k in ("base", "head"))
-    if not re.fullmatch(r"cut/[A-Za-z0-9._-]+", ref) or ".." in ref or not all(re.fullmatch(r"[0-9a-f]{40}", x) for x in (base, head)):
-        raise FlowError(f"切る段の PR の形でない（head {ref!r}・sha {base[:12]} {head[:12]}）。切る段の PR は cut/<版> → c/<版>")
-    cut = "c/" + ref[4:]
+    name = head_name(check_head, ref)
+    if not name or not all(re.fullmatch(r"[0-9a-f]{40}", x) for x in (base, head)):
+        raise FlowError(f"切る段の検査の PR の形でない（head {ref!r}・sha {base[:12]} {head[:12]}）。検査の PR は {check_head('<版>')} → c/<版>")
+    cut = "c/" + name
     git(c.root, "update-ref", f"refs/heads/{cut}", head)
     rm = c.cfg.get("remote") or "origin"
     if not git(c.root, "rev-parse", "-q", "--verify", f"refs/heads/{c.mainline}", check=False):
@@ -375,7 +376,8 @@ def pr_event(c) -> tuple[str, list[str]]:
 
 
 def send_pr(c, ids: list[str], cut: str) -> None:
-    """手元：切る段の枝を cut/<x> に上げ、切る段の PR（cut/<x> → c/<版>）を開く（在れば上げ直すだけ）。台がその pull_request の回で検査を流す。
+    """手元：切る段の枝を cutcheck/<x> に上げ、検査の PR（cutcheck/<x> → c/<版>）を開く（在れば上げ直すだけ）。台がその pull_request の回で検査を流す。
+    切る段の PR（cut/<版> → r/<版>・bundle.py plan --write）とは別の枝（38）。同じ枝を別の PR の head に使っていれば止める（bundle.head_free）。
     同じ持ち物の結果がもう在る葉だけなら出さない（その結果を使う・2026-12-05）。c/<版> は管理者が版の始めに本線から作る（c/** は管理者だけ）"""
     import bundle  # noqa: PLC0415
     import cutcheck  # noqa: PLC0415
@@ -385,15 +387,16 @@ def send_pr(c, ids: list[str], cut: str) -> None:
     if len(have) == len(ids):
         return
     name = cut[2:] if cut.startswith("c/") else cut
-    base, head = f"c/{lane_base(c, name)}", f"cut/{name}"
+    base, head = f"c/{lane_base(c, name)}", check_head(name)
     if not git(c.root, "ls-remote", "--heads", c.cfg["remote"], f"refs/heads/{base}", check=False):
         raise FlowError(f"{base} が GitHub に無い。版の始めに代表が本線から {base} を作る（c/** を作れるのは管理者だけ）")
+    bundle.head_free(c, head, base)
     git(c.root, "update-ref", f"refs/heads/{head}", git(c.root, "rev-parse", cut))
     pr = bundle.open_pr(c, head, base, f"chore: {name} 切る段の検査（合わせない・台が検査を流す）", auto=False, tr={})
-    print(f"切る段の PR（{head} → {base}・{pr['url']}）に上げた。台がその回で検査を流す（組は容量 {capacity(c)} まで）")
+    print(f"切る段の検査の PR（{head} → {base}・{pr['url']}）に上げた。台がその回で検査を流す（組は容量 {capacity(c)} まで）")
 
 
-CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github・担当は push できない・setup.py protect --admin が入れる）
+CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github/ci・入れ直しは setup.py sync-ci の PR・台は合わせる先から取り出して動かす）
 CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py", "cutcheck.py", "gate.py", "starting.py", "mockseen.py", "decided.py",
                  "fixflow.py", "human.py", "ticket_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "ci.py")
 # cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh））。ほかの台本は検査に要らない
@@ -425,7 +428,7 @@ def skill_mark(c) -> str:
 
 
 def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | None, str]:
-    """切る段の PR（cut/<x> → c/<版>・係の枝も同じ版）の pull_request の回の結果のうち、この葉に使える物（新しい回から）：1 回目の回
+    """切る段の検査の PR（cutcheck/<x> → c/<版>・係の枝も同じ版）の pull_request の回の結果のうち、この葉に使える物（新しい回から）：1 回目の回
     （run_attempt 1・流し直しの回は使わない：同じ名前の一番新しい回だけが残り、前の赤を消せるため）で、今のスキルの写しで流した（スキル <印>）物で、
     今の版（版 <枝> <sha>）か、この葉の持ち物の印（印 <ID> {…}）が今と同じ物。スキルを直したら直す前の結果は使わない（2026-12-05 PM11）。
     ほかの人のコミットで切る段の枝の先頭が進んでも、この葉の持ち物が同じなら受ける（R-225）。(本文, {"id": <回>/<artifact>}, 名前／訳)"""
@@ -437,7 +440,7 @@ def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | No
     if r.returncode != 0:
         return None, None, f"切る段の PR の回の一覧が読めない：{(r.stderr + r.stdout).decode('utf-8', 'replace').strip()[:300]}"
     ours = lambda x: (str(x.get("path") or "").endswith("/cutcheck.yml") and x.get("status") == "completed"  # noqa: E731
-                      and str(x.get("head_branch") or "").startswith("cut/") and lane_base(c, str(x["head_branch"])[4:]) == lane_base(c, name))
+                      and (n := head_name(check_head, str(x.get("head_branch") or ""))) is not None and lane_base(c, n) == lane_base(c, name))
     runs = sorted(filter(ours, json.loads(r.stdout or b"{}").get("workflow_runs") or []), key=lambda x: x.get("created_at") or "", reverse=True)
     again = len([x for x in runs if str(x.get("run_attempt")) != "1"])
     note = f"（流し直しの回 {again} 個は使わない：1 回目の回だけ・流し直すなら新しいコミットで）" if again else ""
@@ -461,7 +464,7 @@ def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | No
             if f"版 {cut} {sha}" in text or (m and json.loads(m.group(1)) == blobs):
                 return text, {"id": f"{run['id']}/{art['id']}"}, f"cutcheck-{tid}"
     if not seen:
-        return None, None, f"切る段の PR（cut/{name} → c/{lane_base(c, name)}）の回に {tid} の結果が無い（{len(runs)} 回を見た）{note}"
+        return None, None, f"切る段の検査の PR（{check_head(name)} → c/{lane_base(c, name)}）の回に {tid} の結果が無い（{len(runs)} 回を見た）{note}"
     return None, None, (f"切る段の PR の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{tid} の結果 {seen} 個を見た・"
                         f"うち {old} 個は前のスキルで流した物）{note}")
 

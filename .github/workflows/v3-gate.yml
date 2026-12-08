@@ -55,37 +55,30 @@ on:
       ticket:
         type: string
         description: "チケットの番号（scope=ticket のとき。コミットのチケットの番号と違えば止める）"
-        type: string
         default: ''
       base:
         type: string
         description: "比べる元（40 桁のコミット。チケットの回の範囲と、全部の回の migration の lint に使う）"
-        type: string
         default: ''
       leaves:
         type: string
         description: "段の葉の番号（空白区切り）。scope=full のとき ticket-flow の stageq が渡す。無い全部の回は止める（K-1305）"
-        type: string
         default: ''
       leaf_files:
         type: string
         description: "統合の枝の回の葉ごとの持ち物（{葉の番号: [道, …], …} の JSON の字）。ticket-flow の integq が渡す。空なら渡していない（G68・K-1368）"
-        type: string
         default: ''
       rerun:
         type: string
         description: "赤を直した回：前の回で赤だった行 ID（空白区切り）。since と両方あるときだけ、チケットの試験はこの行を持つファイルだけ・関わる物は since から変えた物だけ（ticket-flow の ci.py が渡す・K-1156）"
-        type: string
         default: ''
       since:
         type: string
         description: "赤を直した回：前の回の版（40 桁のコミット）。全部（scope=full）の回は使わない"
-        type: string
         default: ''
       target:
         type: string
         description: "取り込む先の枝の名前（G61 が比べる元の先祖かを確かめる。act_ci.sh が台の側で決めて渡す・枝の中のファイルから読まない・K-143）"
-        type: string
         default: ''
       web:
         type: string

@@ -27,7 +27,9 @@ jobs:
                BASE_REF: "${{ github.event.pull_request.base.ref }}", HEAD_REF: "${{ github.event.pull_request.head.ref }}" }
         run: |
           mkdir -p "$RUNNER_TEMP/tf" && for f in tf_gate.py common.py; do git show "$BASE:.github/ci/tf/ticket-flow/scripts/$f" > "$RUNNER_TEMP/tf/$f"; done
-          python3 "$RUNNER_TEMP/tf/tf_gate.py" scope --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" >> "$GITHUB_OUTPUT"
+          # 標準出力は GITHUB_OUTPUT の形（名前=値・名前<<区切り）だけ。赤の訳は標準エラーと job の要約へ。落ちたら何も足さない（形を壊さない）
+          python3 "$RUNNER_TEMP/tf/tf_gate.py" scope --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" > "$RUNNER_TEMP/tf/scope.out"
+          cat "$RUNNER_TEMP/tf/scope.out" >> "$GITHUB_OUTPUT"
   test:                                # プロジェクトの CI（workflow_call で受ける・秘密は渡さない・references/ci-contract.md）
     needs: prepare
     if: ${{ needs.prepare.outputs.run == 'true' }}

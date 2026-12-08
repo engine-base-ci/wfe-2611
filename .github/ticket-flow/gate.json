@@ -141,6 +141,7 @@
  ],
  "deny": [],
  "plan": "11_tickets/bundles/{version}.yaml",
+ "generators": [],
  "ci_fields": {
   "scope": "stage",
   "leaves": "{tickets}",

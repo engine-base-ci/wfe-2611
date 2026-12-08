@@ -13,7 +13,10 @@
 setup.py check と毎回の照らしが赤・overlap_problems）。CI が動かす物は名指しを読んで追わない：code_paths を実装の道だけにして外に置く。
 PR が求める物（束か版のチケットの行）は demand() の 1 つの一覧で、CI の入力（scope・fields_of）と判定（check）の両方がそこから作る。
 読む物は全部、合わせる先（base）の木（この台本・gate.json・束の並び・チケット。切る段と版の PR は守られた r/<版> から出た head）。
-PR の種類：束（b/<版>-<番> → r/<版>）・切る段（cut/<版> → r/<版>）・版（r/<版> → 本線）。見る物：
+PR の種類：束（b/<版>-<番> → r/<版>）・切る段（cut/<版> → r/<版>）・版（r/<版> → 本線）・写し（tf-ci/<印> → 本線・.github/ci の下だけ・
+setup.py sync-ci が開く・試験は流さない・持ち主の承認は GitHub が求める）・切る段の検査（cutcheck/<版か係の枝> → c/<版>・合わせない・試験は流さない・38）・
+本線の直し（tf-fix/<名前> → 本線・.github の下と設定 ci.generators（.github/workflows を作る生成器の道）だけ・管理者が上げる・試験は流さない・
+持ち主の承認は GitHub が求める・tf-redesign 39）。見る物：
 ① 束が変えたのは持ち主の無いファイルだけで、束のチケットの changes: の中 ② 切る段が変えたのは持ち主の物だけ（持ち主の承認は GitHub が求める）・
 どの PR もシンボリックリンクと別の置き場（submodule）を入れない
 ③ 束か版のチケットの行が JUnit で全部 pass（チケットごとに行が 1 本以上） ④ CI が流した木（--tested）＝合わせる先の木＋変えたファイル
@@ -35,11 +38,13 @@ import sys
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import FlowError, header_scalar, parse_ticket, path_hits  # noqa: E402
+from common import FlowError, check_head, cut_head, head_name, header_scalar, parse_ticket, path_hits  # noqa: E402
 
 CONFIG = ".github/ticket-flow/gate.json"
 GUARD = (".github/", ".claude/", "/ticket-flow.yaml")     # 管理者が本線に直接入れる物（どの PR でも変えない）
-PUSH = (".github/",)                                       # push のルールでも守る道（PR が流す workflow の定義）
+PUSH = (".github/workflows/", ".github/actions/", ".github/ticket-flow/", ".github/CODEOWNERS")   # push のルールで守る道（workflow の定義・持ち主の一覧・gate.json）
+CI_COPY = ".github/ci/"                                    # 担当が push できる .github の下（スキルの写しと CI の台本・写しの PR だけが変える・tf-redesign 36）
+NO_TEST = ("cut", "ci", "cutcheck", "fix")                 # 試験を流さない PR の種類（切る段・写し・切る段の検査・本線の直し）
 TESTS = ("test/", "tests/", "__tests__/", "spec/", "*.test.*", "*.spec.*", "test_*.py", "*_test.py", "*_test.go", "*_test.rs")   # 試験の道（設定 tests_paths で足す・common.is_test も同じ一覧）
 # code_paths の中でも持ち主に戻す物（試験の道具・設定・部品の入れ方・取り込んだ部品の置き場）。設定 gate_deny で足せる
 OWNED = (".*", "*.toml", "*.ini", "*.cfg", "*.lock", "*.lockb", "*.pth", "*.mk", "*.config.*", "package.json", "package-lock.json", "pnpm-lock.yaml",
@@ -64,6 +69,7 @@ def gate_config(cfg: dict) -> dict:
          "changes_ignore": list(cfg.get("changes_ignore") or []), "mainline": cfg.get("remote_mainline") or cfg["mainline"],
          "approvers": [str(x).lstrip("@") for x in cfg.get("approvers") or []], "deny": list(cfg.get("gate_deny") or []),
          "plan": b.get("file") or f"{t['dir'].rstrip('/')}/bundles/{{version}}.yaml",
+         "generators": generators(cfg),
          "ci_fields": b.get("ci_fields") or {}, "full_fields": b.get("full_fields") or {}}
     bad = [p for p in [*g["code_paths"], *g["tests"], *g["deny"]] if not p or BAD_CHARS.search(p) or CTRL.search(p)]
     bad += [p for p in g["code_paths"] if p not in bad and any(hits([p], w) for w in WIDE)]
@@ -79,6 +85,30 @@ def gate_config(cfg: dict) -> dict:
     if g["ci_fields"] and not any(d in str(x) for x in g["ci_fields"].values() for d in DEMAND):
         raise FlowError("設定 bundle.ci_fields に {tickets} か {rows} が無い（束の CI は tf-gate が求める行と同じ一覧で流す。別に書かない）")
     return g
+
+
+def generators(cfg: dict) -> list[str]:
+    """設定 ci.generators（.github/workflows を作る生成器の道の一覧・本線の直しの PR が .github と一緒に変えてよい物）。形が違えば赤"""
+    v = (cfg.get("ci") or {}).get("generators")
+    if v is None:
+        return []
+    if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
+        raise FlowError("設定 ci.generators（.github/workflows を作る生成器の道の一覧）が道の字の一覧でない")
+    bad = [x for x in v if BAD_CHARS.search(x) or CTRL.search(x) or ".." in x.split("/") or any(hits([x], w) for w in WIDE)
+           or (hits(GUARD, x) and not x.startswith(".github/"))]
+    if bad:
+        raise FlowError(f"設定 ci.generators の道 {', '.join(map(repr, bad))} が使えない（空白・[ ] ! # \\ {{ }}・..・どの名前にも当たる型・"
+                        ".claude と ticket-flow.yaml は置かない）")
+    return list(v)
+
+
+def generator_problems(cfg: dict, root: pathlib.Path) -> list[str]:
+    """setup.py check の設定の照らし：ci.generators の形と、書いた道（glob の字の無い物）が木に在るか"""
+    try:
+        gens = generators(cfg)
+    except FlowError as e:
+        return [str(e)]
+    return [f"設定 ci.generators の道 {x} が無い" for x in gens if not re.search(r"[*?\[]", x) and not (root / x).exists()]
 
 
 def test_globs(cfg: dict) -> list[str]:
@@ -179,11 +209,19 @@ def target(g: dict, base_ref: str, head_ref: str) -> tuple[str, str, str]:
             raise FlowError(f"PR の枝の名前 {r!r} に使えない字がある")
     if (m := re.fullmatch(r"b/((.+)-\d+)", head_ref)) and base_ref == f"r/{m.group(2)}":
         return "bundle", m.group(2), m.group(1)
-    if (m := re.fullmatch(r"cut/(.+)", head_ref)) and base_ref == f"r/{m.group(1)}":
-        return "cut", m.group(1), ""
+    if (x := head_name(cut_head, head_ref)) and base_ref == f"r/{x}":
+        return "cut", x, ""
+    if (x := head_name(check_head, head_ref)) and (m := re.fullmatch(r"c/(.+)", base_ref)) and (x == m.group(1) or x.startswith(m.group(1) + "-")):
+        return "cutcheck", m.group(1), ""                                      # 係の枝ごとの検査の PR（cutcheck/<版>-<係> → c/<版>）も
     if (m := re.fullmatch(r"r/(.+)", head_ref)) and base_ref == g["mainline"]:
         return "full", m.group(1), ""
-    raise FlowError(f"PR {head_ref} → {base_ref} は束（b/<版>-<番> → r/<版>）・切る段（cut/<版> → r/<版>）・版（r/<版> → {g['mainline']}）のどれでもない")
+    if re.fullmatch(r"tf-ci/.+", head_ref) and base_ref == g["mainline"]:
+        return "ci", "", ""
+    if re.fullmatch(r"tf-fix/.+", head_ref) and base_ref == g["mainline"]:
+        return "fix", "", ""
+    raise FlowError(f"PR {head_ref} → {base_ref} は束（b/<版>-<番> → r/<版>）・切る段（{cut_head('<版>')} → r/<版>）・版（r/<版> → {g['mainline']}）・"
+                    f"写し（tf-ci/<印> → {g['mainline']}）・切る段の検査（{check_head('<版>')} → c/<版>）・"
+                    f"本線の直し（tf-fix/<名前> → {g['mainline']}・.github と ci.generators だけ）のどれでもない")
 
 
 def tickets_of(root: pathlib.Path, g: dict, kind: str, v: str, b: str, at: str) -> tuple[list[str], dict, list[str]]:
@@ -212,13 +250,15 @@ def demand(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, hea
     """PR が求める物の 1 つの一覧：{"kind", "version", "bundle", "ids", "mds", "rows", "deps"}。束の並びとチケットは、束なら合わせる先、
     切る段と版なら head の木から読む。CI の入力（fields_of）と判定（check）は両方ここから作る（別に書かない）"""
     kind, v, b = target(g, base_ref, head_ref)
+    if kind in ("ci", "cutcheck", "fix"):         # 写し・切る段の検査・本線の直しの PR はチケットの行を求めない（変えてよい道は ② が見る・検査の PR は台の cutcheck.yml が流す）
+        return {"kind": kind, "version": v, "bundle": b, "ids": [], "mds": {}, "deps": [], "rows": []}
     ids, mds, deps = tickets_of(root, g, kind, v, b, base if kind == "bundle" else head)
     return {"kind": kind, "version": v, "bundle": b, "ids": ids, "mds": mds, "deps": deps, "rows": [r for t in ids for r in mds[t]["rows"]]}
 
 
 def fields_of(g: dict, info: dict, base: str) -> dict[str, str]:
     """CI の入力（tf-gate.yml の with: に渡る）：束は bundle.ci_fields・版は bundle.full_fields に demand の一覧を埋める。切る段は試験を流さない"""
-    if info["kind"] == "cut":
+    if info["kind"] in NO_TEST:
         return {}
     kw = {"bundle": info["bundle"], "version": info["version"], "tickets": " ".join(info["ids"]), "rows": " ".join(info["rows"]), "base": base}
     return {k: str(x).format(**kw) for k, x in (g["ci_fields"] if info["kind"] == "bundle" else g["full_fields"]).items()}
@@ -232,7 +272,15 @@ def scope_problems(root: pathlib.Path, g: dict, base: str, head: str, base_ref: 
     kind, ids, mds = info["kind"], info["ids"], info["mds"]
     probs = [] if files else ["この PR は何も変えていない（変える物の無い PR は出さない）"]
     probs += [f"② 道 {f!r} に改行・タブなどの制御の字がある（道は印字できる字だけ）" for f in files if CTRL.search(f)]
-    probs += [f"② 守りのファイル {f} を変えた（確かめの定義・フック・設定は管理者が本線に直接入れる）" for f in files if hits(GUARD, f)]
+    copy = lambda f: kind == "ci" and f.startswith(CI_COPY)  # noqa: E731  写しの PR が変えてよいのは .github/ci の下だけ
+    gens = g.get("generators") or []
+    fix = lambda f: kind == "fix" and (f.startswith(".github/") or any(path_hits(f, x) for x in gens))  # noqa: E731  本線の直しは .github と生成器だけ
+    probs += [f"② 守りのファイル {f} を変えた（確かめの定義・フック・設定は管理者が本線に直接入れる・.github の直しは本線の直しの PR tf-fix/<名前> で）"
+              for f in files if hits(GUARD, f) and not copy(f) and not fix(f)]
+    probs += [f"② 写しの PR（tf-ci/…）が {CI_COPY} の外の {f} を変えた（写しの PR は {CI_COPY} の下だけ・setup.py sync-ci）"
+              for f in files if kind == "ci" and not copy(f) and not hits(GUARD, f)]
+    probs += [f"② 本線の直しの PR（tf-fix/…）が .github/ と設定 ci.generators（{', '.join(gens) or '無い'}）の外の {f} を変えた"
+              for f in files if kind == "fix" and not fix(f) and not hits(GUARD, f)]
     probs += [f"② {f} は{'シンボリックリンク' if new[0] == '120000' else '別の置き場（submodule）'}。PR に入れない（持ち主の承認でも差分の中身が見えない）"
               for f, new in files.items() if new[0] not in ("100644", "100755", "000000")]
     if kind == "cut":                             # 切る段は持ち主の物だけ＝変えたファイルは全部 CODEOWNERS で持ち主が付く（GitHub が持ち主の承認を求める）
@@ -350,9 +398,9 @@ def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head
         res["kind"] = kind = target(g, base_ref, head_ref)[0]
         res["scope"], info = scope_problems(root, g, base, head, base_ref, head_ref)
         res["scope"] += fact_problems(info, fx)
-        want_test = "skipped" if kind == "cut" else "success"
+        want_test = "skipped" if kind in NO_TEST else "success"
         res["steps"] += [f"組 {n} が {r}（{w} でなければ赤）" for n, r, w in (("prepare", prepare_result, "success"), ("test", test_result, want_test)) if r != w]
-        if kind != "cut":
+        if kind not in NO_TEST:
             res["scope"] += tree_problems(root, base, head, tested)
             res["scope"] += [f"③ チケット {t} に判定する行が無い（行の無いチケットを束で緑にしない）" for t in info["ids"] if not info["mds"][t]["rows"]]
             rows, _p, res["outside"] = judge(junit, info["rows"])
@@ -378,23 +426,59 @@ def main() -> int:
         g = json.loads(show(root, a.base, CONFIG) or "null") or {}
         if not g:
             raise FlowError(f"合わせる先 {a.base[:12]} に {CONFIG} が無い（管理者が setup.py gate の物を入れる）")
-        if a.cmd == "scope":
+        if a.cmd == "scope":   # 標準出力は GITHUB_OUTPUT に足す物だけ（赤の文を混ぜない・tf-redesign 39）
             info = demand(root, g, a.base, a.head, a.base_ref, a.head_ref)
-            print(f"run={'false' if info['kind'] == 'cut' else 'true'}\nfields={json.dumps(fields_of(g, info, a.base), ensure_ascii=False)}")
+            sys.stdout.write(output_lines({"run": "false" if info["kind"] in NO_TEST else "true",
+                                           "fields": json.dumps(fields_of(g, info, a.base), ensure_ascii=False)}))
             return 0
         target(g, a.base_ref, a.head_ref)                # 枝の名前の字を確かめてから API の道に使う
         res = check(root, g, a.base, a.head, a.base_ref, a.head_ref, pathlib.Path(a.junit), a.tested, a.prepare_result, a.test_result,
                     facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"]) if a.repo and a.pr.isdigit() else None, a.attempt)
     except FlowError as e:
+        if a.cmd == "scope":
+            return red_out([str(e)])
         res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": [str(e)]}
     if a.out:
         pathlib.Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         pathlib.Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    for x in [*res.get("scope", []), *(f"{t}：{r}" for t, rs in res.get("reds", {}).items() for r in rs), *res.get("outside", []),
-              *res.get("steps", [])]:
+    reds = [*res.get("scope", []), *(f"{t}：{r}" for t, rs in res.get("reds", {}).items() for r in rs), *res.get("outside", []), *res.get("steps", [])]
+    for x in reds:
         print(f"赤 — {x}")
     print("緑：合わせてよい" if res["ok"] else "赤：合わせない")
+    summary(reds, res["ok"])
     return 0 if res["ok"] else 1
+
+
+def output_lines(d: dict[str, str]) -> str:
+    """GITHUB_OUTPUT に足す形：1 行の値は `名前=値`、改行を含む値は `名前<<区切り` … `区切り`（区切りは値に無い字）。名前は字を確かめる"""
+    out = []
+    for k, v in d.items():
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", k):
+            raise FlowError(f"GITHUB_OUTPUT の名前 {k!r} が使えない")
+        if "\n" not in v and "\r" not in v:
+            out.append(f"{k}={v}\n")
+            continue
+        delim = "tf_eof_" + os.urandom(8).hex()
+        while delim in v:
+            delim = "tf_eof_" + os.urandom(8).hex()
+        out.append(f"{k}<<{delim}\n{v}\n{delim}\n")
+    return "".join(out)
+
+
+def summary(reds: list[str], ok: bool) -> None:
+    """job の要約（GITHUB_STEP_SUMMARY）に結果と赤の訳を書く（回の頁で読める）。台の外では書かない"""
+    p = os.environ.get("GITHUB_STEP_SUMMARY")
+    if p:
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(("### tf-gate：緑（合わせてよい）\n" if ok else "### tf-gate：赤（合わせない）\n") + "".join(f"- {x}\n" for x in reds))
+
+
+def red_out(reds: list[str]) -> int:
+    """scope の赤：標準出力（GITHUB_OUTPUT）には何も書かず、訳は標準エラーと job の要約へ。終わり方 1（組が落ちる）"""
+    for x in reds:
+        print(f"赤 — {x}", file=sys.stderr)
+    summary(reds, False)
+    return 1
 
 
 if __name__ == "__main__":

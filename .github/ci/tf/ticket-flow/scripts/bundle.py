@@ -26,7 +26,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import Ctx, FlowError, _yaml, advance_ref, fast_forward, git, is_ancestor, marks, remove_worktree  # noqa: E402
+from common import Ctx, FlowError, _yaml, advance_ref, cut_head, fast_forward, git, is_ancestor, marks, remove_worktree  # noqa: E402
 
 ME = pathlib.Path(__file__).resolve()
 FIELDS = {"ci_fields": "R-268", "full_fields": "R-269"}
@@ -213,10 +213,9 @@ def cmd_plan(c: Ctx, a) -> None:
     if git(c.root, "rev-parse", f"{new}^{{tree}}") == git(c.root, "rev-parse", f"refs/heads/{r}^{{tree}}"):
         print(f"切る段の中身と束の並びは {r} の物と同じ")
         return
-    for p in json.loads(gh("pr", "list", "--head", f"cut/{v}", "--base", f"c/{v}", "--state", "open", "--json", "number").stdout or "[]"):
-        gh("pr", "close", str(p["number"]))           # 切る段の検査の PR（cut/<版> → c/<版>・合わせない）を閉じる：同じ head に PR を 2 本開かない（tf-gate ⑤）
-    advance_ref(c.root, f"cut/{v}", new)
-    pr = open_pr(c, f"cut/{v}", r, f"chore: {v} 切る段のチケットと試験・束の並び（{len(items)} 束）", auto=True, tr={"TF-Step": "plan", "TF-Cut": rev(c, f"c/{v}")})
+    head_free(c, cut_head(v), r)                      # 検査の PR（cutcheck/<版> → c/<版>）は別の枝・同じ枝を別の PR に使わない（38）
+    advance_ref(c.root, cut_head(v), new)
+    pr = open_pr(c, cut_head(v), r, f"chore: {v} 切る段のチケットと試験・束の並び（{len(items)} 束）", auto=True, tr={"TF-Step": "plan", "TF-Cut": rev(c, f"c/{v}")})
     print(f"切る段の PR を出した（{pr['url']}）。持ち主が Mac の外の端末で中身を見て承認すると、GitHub が {r} に入れる")
 
 
@@ -282,6 +281,13 @@ def pr_of(c: Ctx, head: str, base: str) -> dict | None:
     return json.loads(gh("pr", "view", str(pick["number"]), "--json", PR_FIELDS).stdout) if pick else None
 
 
+def head_free(c: Ctx, head: str, base: str) -> None:
+    """同じ枝を別の PR の head に使わない（38）：head を head に持つ開いた PR の base が違えば止める。PR を開く・枝を進める・上げる前に呼ぶ"""
+    got = json.loads(gh("pr", "list", "--head", head, "--state", "open", "--json", "number,baseRefName").stdout or "[]")
+    if bad := next((p for p in got if p.get("baseRefName") != base), None):
+        raise FlowError(f"{head} は {bad.get('baseRefName')} への PR #{bad.get('number')} の head。別の PR に使わない")
+
+
 def pushed(c: Ctx, head: str) -> str:
     """手元から最後に上げた版（GitHub が最新に載せ直すと PR の版は変わる）。上げ直すかどうかだけに使う"""
     return git(c.root, "rev-parse", "-q", "--verify", f"refs/tf/pushed/{head}", check=False)
@@ -292,10 +298,11 @@ def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> d
     無いたびに頼み直す（作った時だけでない・手で出した PR・外れた auto-merge も・何度でも同じ・tf-redesign 24 B7。合わせのコミットの印 tr）。
     r/<版> は上げない（GitHub の物）。CI は待たない"""
     import ci as ci_mod  # noqa: PLC0415
+    head_free(c, head, base)
     tip = rev(c, head)
     pr = pr_of(c, head, base)
     if not head.startswith("r/") and tip != pushed(c, head):
-        ci_mod.secret_scan(c, f"refs/heads/{base}..{tip}")
+        ci_mod.secret_scan(c, tip, base)
         git(c.root, "push", "-q", "--force", c.cfg["remote"], f"{tip}:refs/heads/{head}")
         git(c.root, "update-ref", f"refs/tf/pushed/{head}", tip)
         pr = pr_of(c, head, base)                      # 上げ直した版の結果を読む（前の版のぶつかり・前に合わせた PR を残さない）
@@ -577,14 +584,33 @@ def one_pass(c: Ctx, v: str) -> bool:
     return close(c, v, items)
 
 
+def planned(c: Ctx, v: str) -> bool:
+    """r/<版> に束の並びが在れば真。無くて切る段の PR（cut/<版> → r/<版>）が開いていれば、承認待ちの行を出して偽（待つ）。
+    PR も無ければ束の並びが無いで止める（plan --write を流す）"""
+    try:
+        read_plan(c, v)
+        return True
+    except FlowError:
+        pr = pr_of(c, cut_head(v), f"r/{v}")
+        if not pr or pr.get("state") != "OPEN":
+            raise
+        print(f"版 {v}：切る段の PR の持ち主の承認待ち（{pr['url']}）。承認されると GitHub が r/{v} に入れ、束を始められる", flush=True)
+        return False
+
+
 def cmd_run(c: Ctx, a) -> int:
     import pmcall  # noqa: PLC0415
     need_fields(c)
     trusted(c)
     sync(c)
-    read_plan(c, a.version)
     poll = float(os.environ.get("TICKET_FLOW_CI_POLL") or 60)
     try:
+        while not planned(c, a.version):          # 切る段の PR の承認待ち：待ち続けて印を打つ（止まらない・PM の Stop が run の印を求める）
+            pmcall.beat(c, f"run-{a.version}")
+            if a.once:
+                return 0
+            time.sleep(poll)
+            sync(c)
         while True:
             pmcall.beat(c, f"run-{a.version}")
             if one_pass(c, a.version):
@@ -622,6 +648,8 @@ def cmd_status(c: Ctx, a) -> None:
     pmcall.beat(c, "status", ended=True)
     sync(c)
     for v in [a.version] if a.version else open_versions(c):
+        if not planned(c, v):
+            continue
         items = read_plan(c, v)
         print(f"版 {v}（r/{v} {rev(c, f'r/{v}')[:8]}）")
         for it in items:

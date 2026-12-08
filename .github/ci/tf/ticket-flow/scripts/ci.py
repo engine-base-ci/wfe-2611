@@ -69,12 +69,22 @@ def web_rows(c: Ctx, t: dict, sha: str) -> list[str]:
     return sorted(out)
 
 
-def secret_scan(c: Ctx, rng: str) -> None:
-    """上げる前に、コミットの範囲 rng の秘密を探す（gitleaks があれば）。見つかったら上げない"""
+def scan_range(c: Ctx, tip: str, base: str) -> list[str]:
+    """上げる前の秘密の検査で読むコミットの範囲（git log の引数）：GitHub にまだ無いコミットだけ（<tip> --not --remotes=<remote>）。
+    手元の本線の枝の古さに左右されない（TF-40：手元の main が 4030 コミット遅れて全部の履歴を読み、昔の 65 件で止まった）。
+    GitHub の写し（refs/remotes/<remote>/）が無い時だけ refs/heads/<base>..<tip>"""
+    rm = c.cfg["remote"]
+    has_copy = subprocess.run(["git", "-C", str(c.root), "for-each-ref", "--count=1", "--format=%(refname)", f"refs/remotes/{rm}/"],
+                              capture_output=True, text=True).stdout.strip()
+    return [tip, "--not", f"--remotes={rm}"] if has_copy else [f"refs/heads/{base}..{tip}"]
+
+
+def secret_scan(c: Ctx, tip: str, base: str) -> None:
+    """上げる前に、GitHub にまだ無いコミット（scan_range）の秘密を探す（gitleaks があれば）。見つかったら上げない"""
     if not shutil.which("gitleaks"):
         print("注意：gitleaks が無いので、上げる前の秘密の検査を飛ばした（setup.py check が知らせる）")
         return
-    r = subprocess.run(["gitleaks", "git", "--no-banner", "--redact", "--log-opts", rng, str(c.root)],
+    r = subprocess.run(["gitleaks", "git", "--no-banner", "--redact", "--log-opts", " ".join(scan_range(c, tip, base)), str(c.root)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise FlowError(f"上げる前の秘密の検査で見つかった（gitleaks）。上げない：{(r.stdout + r.stderr)[-400:]}")
