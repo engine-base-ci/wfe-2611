@@ -132,6 +132,31 @@ def _yaml(text: str) -> dict:
     return yaml.safe_load(text) or {}
 
 
+def workflow_yaml(text: str, where: str) -> tuple[dict, list[str]]:
+    """.github/workflows の 1 つを読む 1 つの道（中身は yaml.safe_load と同じ）と、赤の文。同じ鍵が 2 回ある定義は、safe_load は後の物で黙って
+    上書きして通すが GitHub は workflow file issue で回を 1 つも動かさない（engine-base-ci/Kaname#3・TF-37）ので、道・鍵・行を出して赤にする"""
+    import yaml  # noqa: PLC0415
+    dups: list[tuple[int, str]] = []
+
+    class Loader(yaml.SafeLoader):
+        def construct_mapping(self, node, deep=False):
+            seen: dict = {}
+            for k, _ in node.value:
+                key = self.construct_object(k, deep=True) if k.tag != "tag:yaml.org,2002:merge" else None
+                if key is None or not isinstance(key, (str, int, float, bool)):
+                    continue
+                if key in seen:
+                    dups.append((k.start_mark.line, f"workflow {where} の鍵 {k.value} が 2 回（{k.start_mark.line + 1} 行・前は {seen[key]} 行）。"
+                                 "yaml は後の物で黙って上書きし、GitHub は workflow file issue で回を 1 つも動かさない"))
+                seen.setdefault(key, k.start_mark.line + 1)
+            return super().construct_mapping(node, deep)
+    try:
+        d = yaml.load(text, Loader=Loader) or {}  # noqa: S506  SafeLoader の子（重なりを数えるだけ）
+    except yaml.YAMLError as e:
+        return {}, [f"workflow {where} が yaml として読めない：{str(e)[:200]}"]
+    return (d if isinstance(d, dict) else {}), [m for _, m in sorted(dups)]   # 書いた順
+
+
 # 上げる先が同時の push を一時的に断る文（並べて上げると出る・2026-11-22 GitHub で実測）。当たれば間を空けて上げ直す
 PUSH_RETRY = re.compile(r"cannot lock ref|unable to rename temporary|remote rejected|failed to push some refs|RPC failed|Connection reset|timed out", re.I)
 

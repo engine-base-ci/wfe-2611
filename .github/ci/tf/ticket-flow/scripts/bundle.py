@@ -577,14 +577,33 @@ def one_pass(c: Ctx, v: str) -> bool:
     return close(c, v, items)
 
 
+def planned(c: Ctx, v: str) -> bool:
+    """r/<版> に束の並びが在れば真。無くて切る段の PR（cut/<版> → r/<版>）が開いていれば、承認待ちの行を出して偽（待つ）。
+    PR も無ければ束の並びが無いで止める（plan --write を流す）"""
+    try:
+        read_plan(c, v)
+        return True
+    except FlowError:
+        pr = pr_of(c, f"cut/{v}", f"r/{v}")
+        if not pr or pr.get("state") != "OPEN":
+            raise
+        print(f"版 {v}：切る段の PR の持ち主の承認待ち（{pr['url']}）。承認されると GitHub が r/{v} に入れ、束を始められる", flush=True)
+        return False
+
+
 def cmd_run(c: Ctx, a) -> int:
     import pmcall  # noqa: PLC0415
     need_fields(c)
     trusted(c)
     sync(c)
-    read_plan(c, a.version)
     poll = float(os.environ.get("TICKET_FLOW_CI_POLL") or 60)
     try:
+        while not planned(c, a.version):          # 切る段の PR の承認待ち：待ち続けて印を打つ（止まらない・PM の Stop が run の印を求める）
+            pmcall.beat(c, f"run-{a.version}")
+            if a.once:
+                return 0
+            time.sleep(poll)
+            sync(c)
         while True:
             pmcall.beat(c, f"run-{a.version}")
             if one_pass(c, a.version):
@@ -622,6 +641,8 @@ def cmd_status(c: Ctx, a) -> None:
     pmcall.beat(c, "status", ended=True)
     sync(c)
     for v in [a.version] if a.version else open_versions(c):
+        if not planned(c, v):
+            continue
         items = read_plan(c, v)
         print(f"版 {v}（r/{v} {rev(c, f'r/{v}')[:8]}）")
         for it in items:

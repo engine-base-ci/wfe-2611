@@ -393,7 +393,7 @@ def send_pr(c, ids: list[str], cut: str) -> None:
     print(f"切る段の PR（{head} → {base}・{pr['url']}）に上げた。台がその回で検査を流す（組は容量 {capacity(c)} まで）")
 
 
-CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github・担当は push できない・setup.py protect --admin が入れる）
+CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github/ci・入れ直しは setup.py sync-ci の PR・台は合わせる先から取り出して動かす）
 CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py", "cutcheck.py", "gate.py", "starting.py", "mockseen.py", "decided.py",
                  "fixflow.py", "human.py", "ticket_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "ci.py")
 # cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh））。ほかの台本は検査に要らない

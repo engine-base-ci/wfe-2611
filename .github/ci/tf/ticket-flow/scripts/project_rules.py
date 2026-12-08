@@ -21,7 +21,7 @@ import pathlib
 import re
 import subprocess
 
-from common import FlowError, git
+from common import FlowError, git, workflow_yaml
 
 SKILL = pathlib.Path(__file__).resolve().parent.parent
 TESTED = SKILL / ".tested.json"
@@ -275,11 +275,7 @@ def chain_problems(root: pathlib.Path, cfg: dict) -> list[str]:
     wf = root / ".github" / "workflows" / str(ci.get("workflow") or "")
     if not wf.is_file():
         return []
-    try:
-        import yaml  # noqa: PLC0415
-        jobs = (yaml.safe_load(wf.read_text(encoding="utf-8")) or {}).get("jobs") or {}
-    except Exception as e:  # noqa: BLE001
-        return [f"workflow {wf.name} が読めない：{e}"]
+    jobs = workflow_yaml(wf.read_text(encoding="utf-8"), f".github/workflows/{wf.name}")[0].get("jobs") or {}   # 重なり・読めないの赤は setup の照らしが出す
     ok = set(ci.get("needs_ok") or [])
     roots = {n for n, j in jobs.items() if isinstance(j, dict) and not j.get("needs")}   # 根の組（組み立て・範囲の割り出し）につなぐのはよい
     need = lambda j: [j["needs"]] if isinstance(j.get("needs"), str) else list(j.get("needs") or [])  # noqa: E731
