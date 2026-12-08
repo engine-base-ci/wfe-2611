@@ -10,7 +10,8 @@
                  CI の台の版（vm.tools・workflow の node-version／python-version）が合う。使う言語の版が CI の台に無ければ赤
   R-183 本番の頭             画面を持つプロジェクト（設定 ci.web_rows）は、CSP に nonce と HSTS の頭をどこかで付けている
   決めのある設定（R-016・R-032・R-039〜R-041・R-268・R-269）  無ければ赤・外すなら答えの番号つき（decided.py の 1 つの表）
-  R-208 スキルの試験         スキルの中身（scripts・hooks・assets・tests）の印が、全部の試験を緑で流した記録（tests/run_all.py が書く）と合う
+  R-300 版の始めの印         版が開いている間は、スキルの中身の印が版の始めの印と同じ（bundle.py の pin_version が skill_hash で見る）
+  R-208 スキルの試験         スキルの中身（scripts・hooks・assets・templates・tests）の印が、全部の試験を緑で流した記録（tests/run_all.py が書く）と合う
 """
 from __future__ import annotations
 
@@ -60,14 +61,18 @@ def off_problems(cfg: dict) -> list[str]:
 
 # ── 中身の印 ──
 
+def skill_files() -> list[pathlib.Path]:
+    """スキルの中身のファイル（scripts・hooks・assets・templates・tests の .py・.sh・.yml・.yaml・.json・.mjs）。印の元はこの 1 つ"""
+    return [p for d in ("scripts", "hooks", "assets", "templates", "tests") for p in sorted((SKILL / d).rglob("*"))
+            if p.is_file() and p.suffix in (".py", ".sh", ".yml", ".yaml", ".json", ".mjs") and "__pycache__" not in p.parts]
+
+
 def skill_hash() -> str:
-    """スキルの中身の印（scripts・hooks・assets・tests の .py・.sh・.yml・.yaml・.json・.mjs）"""
+    """スキルの中身の印（skill_files の道と中身）。R-208 の試験の記録・R-007 の台の確かめ・R-300 の版の始めの印が使う 1 つの関数"""
     h = hashlib.sha256()
-    for d in ("scripts", "hooks", "assets", "tests"):
-        for p in sorted((SKILL / d).rglob("*")):
-            if p.is_file() and p.suffix in (".py", ".sh", ".yml", ".yaml", ".json", ".mjs") and "__pycache__" not in p.parts:
-                h.update(str(p.relative_to(SKILL)).encode())
-                h.update(p.read_bytes())
+    for p in skill_files():
+        h.update(str(p.relative_to(SKILL)).encode())
+        h.update(p.read_bytes())
     return h.hexdigest()
 
 

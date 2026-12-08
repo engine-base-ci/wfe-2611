@@ -11,6 +11,10 @@
   bundle.py run <版> [--once]                 機械：合格した束の PR を計画の順に出し（GitHub が tf-gate の緑で squash で合わせる）、結果を読んで赤を出たそばから
                                               紙にする。全部入ったら r/<版> → 本線の PR（全部の CI）→ staging と人の確認を PR に書く → 持ち主の承認で GitHub が入れる
   bundle.py status [<版>]                     束ごとの段・次にすること・誰が
+  bundle.py catchup <版>                      r/<版> の .github が本線と違えば、追いつきの PR（tf-sync/<版> → r/<版>・head は r/<版> と本線の先頭の合わせのコミット）
+                                              を開く（ぶつかれば赤・持ち主の承認で入る・auto-merge は頼まない）
+
+版が開いている間（r/<版> があり本線に入っていない間）は、plan・start・run の初めにスキル本体の印を版の始めの印と照らし、違えば止める（R-300）。
 """
 from __future__ import annotations
 
@@ -26,10 +30,11 @@ import tempfile
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import Ctx, FlowError, _yaml, advance_ref, cut_head, fast_forward, git, is_ancestor, marks, remove_worktree  # noqa: E402
+from common import Ctx, FlowError, _yaml, advance_ref, cut_head, fast_forward, git, is_ancestor, marks, merge_tree, now, remove_worktree, sync_head  # noqa: E402
 
 ME = pathlib.Path(__file__).resolve()
 FIELDS = {"ci_fields": "R-268", "full_fields": "R-269"}
+GH_SYNC = (".github/workflows", ".github/actions", ".github/ticket-flow", ".github/CODEOWNERS", ".github/ci")   # r/<版> が本線と同じに持つ .github
 BAD = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
 
 
@@ -91,6 +96,42 @@ def sync(c: Ctx) -> None:
             git(c.root, "update-ref", "-d", ref)
     for ref, sha in there.items():
         git(c.root, "update-ref", "refs/heads/" + ref.split("/", 3)[3], sha)
+
+
+def behind(c: Ctx, v: str) -> list[str]:
+    """r/<版> の .github（GH_SYNC）のうち GitHub の本線と違う道（sync の後に呼ぶ）"""
+    main = f"refs/remotes/{c.cfg['remote']}/{remote_main(c)}"
+    return git(c.root, "diff", "--name-only", f"refs/heads/r/{v}", main, "--", *GH_SYNC).splitlines()
+
+
+def caught_up(c: Ctx, v: str) -> None:
+    """plan --write と束の PR の前：r/<版> が本線の .github の直しを持たなければ止める（版の途中で CI が死ぬ・tf-redesign 41）"""
+    if d := behind(c, v):
+        raise FlowError(f"r/{v} が本線の .github の直しを持たない（{', '.join(d[:5])}{' ほか' if len(d) > 5 else ''}）。bundle.py catchup {v} で追いつかせる")
+
+
+def cmd_catchup(c: Ctx, a) -> None:
+    """追いつきの PR（tf-sync/<版> → r/<版>）を開く。head は r/<版> の先頭と GitHub の本線の先頭を親に持つ合わせのコミット（strict の下で
+    BEHIND にならない・tf-redesign 44）。ぶつかれば赤（手で解かない）。同じ親の物を上げてあれば作り直さない・auto-merge は頼まない（持ち主の承認が要る）"""
+    v, r, head = a.version, f"r/{a.version}", sync_head(a.version)
+    trusted(c)
+    sync(c)
+    if not rev(c, r):
+        raise FlowError(f"{r} が GitHub に無い")
+    if not behind(c, v):
+        print(f"{r} の .github は本線と同じ。追いつかせる物は無い")
+        return
+    head_free(c, head, r)
+    parents = [rev(c, r), git(c.root, "rev-parse", f"refs/remotes/{c.cfg['remote']}/{remote_main(c)}")]
+    tip = pushed(c, head)
+    if not tip or git(c.root, "rev-list", "--parents", "-n1", tip).split()[1:] != parents:
+        tree, clash = merge_tree(c.root, *parents)
+        if clash:
+            raise FlowError(f"{r} と本線がぶつかる：{', '.join(clash[:8])}{' ほか' if len(clash) > 8 else ''}（追いつきは手で解かない・決める人に出す）")
+        tip = git(c.root, "commit-tree", tree, "-p", parents[0], "-p", parents[1], "-m", f"chore: {r} を本線の .github に追いつかせる")
+    git(c.root, "update-ref", f"refs/heads/{head}", tip)
+    pr = open_pr(c, head, r, f"chore: {r} を本線の .github に追いつかせる", auto=False, tr={})
+    print(f"追いつきの PR を出した（{pr['url']}）。持ち主が Mac の外の端末で承認して合わせる（auto-merge は頼まない）")
 
 
 def trusted(c: Ctx) -> None:
@@ -197,8 +238,40 @@ def make_plan(c: Ctx, v: str) -> list[dict]:
             for i, p in enumerate(packs)]
 
 
+# ── 版の途中で本体のスキルを入れ替えない（R-300） ──
+
+def pin_path(c: Ctx, v: str) -> pathlib.Path:
+    """版ごとの始めの印の置き場（状態と同じ所・版に入れない）"""
+    return c.root / pathlib.Path(c.cfg.get("state") or ".ticket-flow/state.json").parent / "pin" / f"{v}.json"
+
+
+def pin_version(c: Ctx, v: str) -> None:
+    """版が開いている間（r/<版> があり本線に入っていない間）、スキル本体の印（project_rules.skill_hash）が版の始めの印と違えば止める。
+    印の無い版（r/<版> を初めて見た時・この決まりの前に始めた版）は今の印を残して進む。本線に入った版は照らさない"""
+    import project_rules  # noqa: PLC0415
+    if not rev(c, f"r/{v}"):
+        return
+    mark, p = project_rules.skill_hash(), pin_path(c, v)
+    try:
+        rec = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+    except ValueError as e:
+        raise FlowError(f"版 {v} の始めの印 {p} が読めない（{e}）。直すか消してから流し直す（消すと今の印を始めの印として残す）") from e
+    if not rec.get("mark"):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"version": v, "mark": mark, "at": now()}, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"版 {v}：始めの印が無いので、今のスキル本体の印 {mark[:12]} を版の始めの印として残した（{p}）", flush=True)
+        return
+    if rec["mark"] == mark:
+        return
+    pr = pr_of(c, f"r/{v}", remote_main(c))
+    if pr and pr.get("state") == "MERGED":
+        return
+    raise FlowError(f"版 {v} の途中で本体のスキルを入れ替えない（始め {rec['mark'][:12]}・今 {mark[:12]}）。入れるのは版と版の間（R-300）")
+
+
 def cmd_plan(c: Ctx, a) -> None:
     v, items = a.version, make_plan(c, a.version)
+    pin_version(c, v)                                 # 置き場の守りの照らしより先：写しが古い元（版の途中の入れ替え）を先に言う
     for it in items:
         print(f"{it['id']}：{len(it['tickets'])} 本 {', '.join(it['tickets'])}" + (f"（後：{', '.join(it['depends_on'])}）" if it["depends_on"] else ""))
     if not a.write:
@@ -207,8 +280,10 @@ def cmd_plan(c: Ctx, a) -> None:
     r, path = f"r/{v}", plan_path(c, v)
     trusted(c)
     sync(c)
+    pin_version(c, v)                                 # GitHub の r/<版> を初めて見た時に始めの印を残す
     if not rev(c, r):
         raise FlowError(f"{r} が GitHub に無い。版の始めに代表が Mac の外の端末で本線から {r} を作る（r/** を作れるのは管理者だけ）")
+    caught_up(c, v)
     new = desk(c, v, items, text, path, rev(c, r))
     if git(c.root, "rev-parse", f"{new}^{{tree}}") == git(c.root, "rev-parse", f"refs/heads/{r}^{{tree}}"):
         print(f"切る段の中身と束の並びは {r} の物と同じ")
@@ -221,7 +296,8 @@ def cmd_plan(c: Ctx, a) -> None:
 
 def desk(c: Ctx, v: str, items: list[dict], text: str, path: str, parent: str) -> str:
     """切る段の PR のコミット（親は r/<版> の先頭）：段の設計図（前の段の物も）・依存と親のチケットの文・全部の束のチケットの
-    持ち込み（md・試験・carry:・cut.take）を置き、束の並びを足す（入った後は tf-gate が束の PR をこの版と比べる）"""
+    持ち込み（md・試験・carry:・cut.take）を置き、束の並びを足す（入った後は tf-gate が束の PR をこの版と比べる）。
+    置くのは持ち主の物だけ（実装＝code_paths の中は束の start が机に置く・TF-43）"""
     import flow_take  # noqa: PLC0415
     import shared  # noqa: PLC0415
     cut = f"c/{v}"
@@ -237,7 +313,11 @@ def desk(c: Ctx, v: str, items: list[dict], text: str, path: str, parent: str) -
         (wt / path).parent.mkdir(parents=True, exist_ok=True)
         (wt / path).write_text(text, encoding="utf-8")
         git(wt, "add", "-A")
-        if not git(wt, "status", "--porcelain"):
+        own = flow_take.owned(c)                       # 実装（code_paths の中）は切る段の PR に入れない（台本 cut.take・carry: が置いても）。束の start が机に置く（TF-43）
+        impl = [f for f in git(wt, "diff", "--cached", "--name-only", "-z", parent).split("\0") if f and not own(f)]
+        if impl:
+            git(wt, "reset", "-q", parent, "--", *impl)
+        if not git(wt, "diff", "--cached", "--name-only"):
             return parent
         git(wt, "commit", "-q", "--no-verify", "-m", f"{v} chore: 束の並び（{len(items)} 束）と机", "-m", f"TF-Step: plan\nTF-Cut: {rev(c, cut)}")
         return git(wt, "rev-parse", "HEAD")
@@ -413,6 +493,7 @@ def cmd_start(c: Ctx, a) -> None:
         raise FlowError("start には --by <作る人の名前> が要る")
     sync(c)
     v, it = version_of(b), find_item(c, b)
+    pin_version(c, v)
     br, wt = f"b/{b}", wt_of(c, b)
     if rev(c, br) and not entered(c, b):
         who = start_of(c, b)[1].get("TF-By")
@@ -432,7 +513,10 @@ def cmd_start(c: Ctx, a) -> None:
     wt.parent.mkdir(parents=True, exist_ok=True)
     git(c.root, "worktree", "add", "-q", "-b", br, str(wt), f"refs/heads/r/{v}")   # 試験とチケットは r/<版> の物だけ（切る段で直したら切る段の PR で）
     try:
-        commit_mark(c, b, f"{b} test: 束を始める（{by}・r/{v} の試験とチケット）", {"TF-Step": "start", "TF-By": by})
+        for t in it["tickets"]:                            # 切る段で置いた実装（changes: の code_paths の中）を c/<版> から机に（TF-43）
+            flow_take.take_impl(c, t, wt, f"c/{v}")
+        git(wt, "add", "-A")
+        commit_mark(c, b, f"{b} test: 束を始める（{by}・r/{v} の試験とチケット・切る段の実装）", {"TF-Step": "start", "TF-By": by})
     except BaseException:
         remove_worktree(c.root, wt, force=True)
         git(c.root, "branch", "-D", br, check=False)
@@ -575,6 +659,7 @@ def one_pass(c: Ctx, v: str) -> bool:
         tip = rev(c, f"b/{b}")
         if b in inside or not tip or trailers(c, tip).get("TF-Review") != "pass" or not set(it["depends_on"]) <= inside:
             continue
+        caught_up(c, v)
         pr = open_pr(c, f"b/{b}", f"r/{v}", f"{b} feat: 束 {len(it['tickets'])} 本（{', '.join(it['tickets'])}）", auto=True, tr={"TF-Bundle": b})
         if look(c, b, pr, f"b/{b}") == "merged":
             print(f"{b} は r/{v} に入った（{pr['url']}）", flush=True)
@@ -601,8 +686,10 @@ def planned(c: Ctx, v: str) -> bool:
 def cmd_run(c: Ctx, a) -> int:
     import pmcall  # noqa: PLC0415
     need_fields(c)
+    pin_version(c, a.version)                     # 置き場の守りの照らしより先：写しが古い元（版の途中の入れ替え）を先に言う
     trusted(c)
     sync(c)
+    pin_version(c, a.version)                     # GitHub の r/<版> を初めて見た時に始めの印を残す
     poll = float(os.environ.get("TICKET_FLOW_CI_POLL") or 60)
     try:
         while not planned(c, a.version):          # 切る段の PR の承認待ち：待ち続けて印を打つ（止まらない・PM の Stop が run の印を求める）
@@ -671,10 +758,11 @@ def main() -> int:
     rv = sub.add_parser("review"); rv.add_argument("bundle"); rv.add_argument("--by", required=True); rv.add_argument("--report", required=True)
     rn = sub.add_parser("run"); rn.add_argument("version"); rn.add_argument("--once", action="store_true", help="1 回だけ回して終わる")
     st = sub.add_parser("status"); st.add_argument("version", nargs="?")
+    cu = sub.add_parser("catchup"); cu.add_argument("version")
     a = ap.parse_args()
     try:
         c = Ctx(".")
-        out = {"plan": cmd_plan, "start": cmd_start, "done": cmd_done, "review": cmd_review, "run": cmd_run, "status": cmd_status}[a.cmd](c, a)
+        out = {"plan": cmd_plan, "start": cmd_start, "done": cmd_done, "review": cmd_review, "run": cmd_run, "status": cmd_status, "catchup": cmd_catchup}[a.cmd](c, a)
         return int(out or 0)
     except FlowError as e:
         print(f"止めた — {e}", file=sys.stderr)
