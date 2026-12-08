@@ -1,0 +1,21 @@
+# 範囲の回の赤の直しで試験を変えたときの無理やり緑の止め（R-255・answer=7b7fb89404c2）の言語ごとの表。設定 local_heavy_presets で選んだ名前の表を使う。
+# 道具の名前はここだけ（R-253）。試験は examples を読んで作る（試験に道具の名前を書かない）。
+files: ['test_*.py', '*_test.py']
+test_def: '^\s*(async\s+)?def\s+test_'
+assert: '^\s*assert\b|\.assert[A-Z]\w*\s*\(|\bpytest\.raises\b'
+skip: '@pytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(skip|xfail)\s*\(|@unittest\.(skip|expectedFailure)|timeout\s*[=(]\s*\d{3,}'
+received: '^E\s+(?:AssertionError:\s*)?assert\s+(.+?)\s+=='
+loosen:
+  - {from: '\.assert(Equal|Is)\s*\(', to: '\.assert(True|IsNotNone)\s*\('}
+  - {from: '^\s*assert\s+.+\s==\s', to: '^\s*assert\s+.+\s(in|>=|<=)\s'}
+widen: '\b(abs|rel|places|delta|tolerance|tol)\s*=\s*([0-9.]+)'
+examples:
+  test_def: "def test_more():\n"
+  assert: "    assert a == 1\n"
+  skip: "@pytest.mark.skip\n"
+  loosen_from: "    assert a == 1\n"
+  loosen_to: "    assert a >= 1\n"
+  widen_from: "    assert approx(a, abs=0.01)\n"
+  widen_to: "    assert approx(a, abs=5)\n"
+  received_log: "E       assert 7 == 3\n"
+  received_expect: "    assert a == 7\n"
