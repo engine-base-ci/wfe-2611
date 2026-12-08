@@ -1,0 +1,79 @@
+# 段の列（merge.py --queue）を CI の台で回す workflow の型（設定 stage.queue_on: ci・stage.queue_workflow にこのファイルの道・R-251）。
+# 手元の merge.py --queue が枝 qq/<8 桁>（本線＋スキル・状態の写し）を置き場へ上げると、この workflow が動く。
+# 列が読む枝（本線・葉の枝・c/・i/）も同じ置き場に上がっている。動いた枝は qr/<8 桁>/<枝>、結果は artifact queue-<8 桁>。
+# プロジェクトで足す物：生成物の作り直し・写しの検査・型の検査が要る道具（言語の環境・依存の置き場）。鍵は台の github.token だけ
+# （この置き場にしか届かないので、段の CI もこの置き場で出す：TF_CI_ONLY_REPO）。設定の命令が使う版の外の道具は stage.queue_carry に書く。
+name: queue
+on:
+  push:
+    branches: ['qq/**', 'ql/**']  # qq：列の回（1 本ずつ）・ql/<ID>：葉だけの回（直しの済みで手元が出す・R-264）
+  workflow_run:                   # 葉の CI の終わりの知らせ：その葉だけの回で結果を取り、緑なら段の枝に入れる（既定の枝のこのファイルで動く）
+    workflows: ['v3-gate']        # 設定 ci.workflow の name に合わせる
+    types: [completed]
+    branches: ['l/**']
+concurrency:
+  group: ${{ github.event_name == 'workflow_run' && format('tf-leaf-{0}', github.event.workflow_run.head_branch) || startsWith(github.ref_name, 'ql/') && format('tf-leaf-{0}', github.ref_name) || 'ticket-flow-queue' }}
+  cancel-in-progress: false
+permissions:
+  contents: write                 # 動いた枝（qr/）と段の CI の枝をこの置き場に上げる
+  actions: write                  # 段の CI の回をこの置き場で出す
+jobs:
+  pick:                           # 回す写し：列の回・葉だけの回はその枝。CI の終わりの知らせは枝 l/<ID>-<8 桁> の葉の ql/<ID>（無ければ回さない：列の回が取る）
+    runs-on: ubuntu-latest
+    outputs: { ref: '${{ steps.w.outputs.ref }}', sfx: '${{ steps.w.outputs.sfx }}' }
+    env: { GH_TOKEN: '${{ github.token }}', EV: '${{ github.event_name }}', HB: '${{ github.event.workflow_run.head_branch }}' }
+    steps:
+      - id: w
+        run: |
+          if [ "$EV" != workflow_run ]; then echo "ref=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"; exit 0; fi
+          t="${HB#l/}"; t="${t%-*}"
+          if gh api "repos/${{ github.repository }}/branches/ql/$t" >/dev/null 2>&1; then echo "ref=ql/$t" >> "$GITHUB_OUTPUT"; echo "sfx=-ci" >> "$GITHUB_OUTPUT"; fi
+  queue:
+    needs: pick
+    if: needs.pick.outputs.ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TF_CI_ONLY_REPO: ${{ github.repository }}
+      TF_LEAF_SHA: ${{ github.event.workflow_run.head_sha }}   # CI の終わりの回：終わった CI の版で結果を取る
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: '${{ needs.pick.outputs.ref }}' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q pyyaml          # スキルが設定を読む
+      # ここにプロジェクトの道具（言語の環境・依存の置き場）を足す
+      # PM14 2026-12-06：rangeprep.yml の準備を写した（作り直しの regen_ci.sh が台で pnpm: command not found になった）
+      - run: python -m pip install -q -r scripts/ci/requirements-ci.txt
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - name: 部品の置き場を温める（作り直しの作業場所が置き場から入れる）
+        run: pnpm install --frozen-lockfile
+      - name: 写しを置く
+        run: |
+          git config --global user.name "ticket-flow-queue"
+          git config --global user.email "ticket-flow-queue@engine-base.com"   # PM14 12-07：G66（名義はチームのドメインだけ）で赤になった
+          echo "Q=$(git rev-parse --short=8 HEAD)${{ needs.pick.outputs.sfx }}" >> "$GITHUB_ENV"
+          [ -f .tf-ci/leaf ] && echo "TF_LEAF=$(cat .tf-ci/leaf)" >> "$GITHUB_ENV" || true
+          mkdir -p ~/.claude/skills
+          cp -R .tf-skill/. ~/.claude/skills/
+          if [ -d .tf-root ]; then mkdir -p /tmp/tf-root && cp -R .tf-root/. /tmp/tf-root/; fi   # prep が本線を出すと消える
+          python3 ~/.claude/skills/ticket-flow/scripts/queueci.py prep
+          [ -d /tmp/tf-root ] && cp -R /tmp/tf-root/. . || true
+      - name: merge.py --queue
+        run: |
+          set +e
+          python3 ~/.claude/skills/ticket-flow/scripts/merge.py --queue > queue.txt 2>&1
+          echo "RC=$?" >> "$GITHUB_ENV"
+          cat queue.txt
+      - name: 結果をまとめる
+        if: always()
+        run: python3 ~/.claude/skills/ticket-flow/scripts/queueci.py pack out "${RC:-1}" queue.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: queue-${{ env.Q }}
+          path: out/result.json
