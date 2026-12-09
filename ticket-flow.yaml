@@ -57,11 +57,11 @@ code_paths:
   - packages/storage/src/
 approvers: [engine-base]
 # 試験の道の足し（既定の test/・tests/・__tests__/・*.test.*・*.spec.* のほか）。持ち主の物（変えるには代表の承認）
-tests_paths: ["test_*.py", "*_test.py", "/apps/e2e/"]
+tests_paths: ['test_*.py', '*_test.py', '/apps/e2e/']
 bundle:
   max: 10
-  ci_fields: { scope: stage, leaves: "{tickets}", base: "{base}" }
-  full_fields: { scope: full, leaves: "{tickets}", base: "{base}" }
+  ci_fields: {scope: stage, leaves: "{tickets}", base: "{base}"}
+  full_fields: {scope: full, leaves: "{tickets}", base: "{base}"}
   staging: staging-e2e.yml
   staging_branch: none
 tickets:
@@ -183,255 +183,106 @@ cut:
   # 以下は .ticket-flow/local.yaml（この Mac だけ）から写した（2026-12-08 PM14：GitHub の台の切る段の検査が読めるように）
   # R-228：口と試験の持ち主は版の中で 1 本（screens・mock・acts は葉どうしで分け持つので入れない）
   owned_fields:
-    - apis
-    - tests
+  - apis
+  - tests
   # R-229：版の全部の葉を合わせた下書きの木で作り手を全部流す（.d の断片の鍵の二重・番号の重なりで赤）
   # 下書きの木（一時の worktree）には部品が無い。本の作業場所の node_modules（根と apps・packages の箱ごと）を木につないでから作り手を流す（K-1519 の build.mjs が esbuild を読む・2026-12-08 PM14）
   integration_check: R="$(git rev-parse --path-format=absolute --git-common-dir)/.."; for d in $(cd "$R" && ls -d node_modules apps/*/node_modules packages/*/node_modules 2>/dev/null); do [ -e "$d" ] || ln -s "$R/$d" "$d"; done; python3 scripts/ci/build_registries.py && python3 scripts/tickets/regen_all.py
   # R-235：葉の試験（{files}）に出た disabled_wait の赤だけ（木の全部は見ない）
   test_shape_checks:
-    - 'python3 -c "import subprocess,sys;fs=set(sys.argv[1:]);r=subprocess.run([sys.executable,''scripts/ci/disabled_wait.py'',''--root'',''.''],capture_output=True,text=True);bad=[l for l in r.stdout.splitlines() if l.split('':'',1)[0] in fs];print(chr(10).join(bad) if bad else ''disabled_wait: 葉の試験 %d 本に赤なし'' % len(fs));print(r.stderr.strip()) if r.returncode>1 else None;sys.exit(1 if bad or r.returncode>1 else 0)" {files}'
-    - '"$(git rev-parse --path-format=absolute --git-common-dir)/../node_modules/.bin/prettier" --check --ignore-unknown {files}'
-    - |
-      python3 - --changes {changes} --files {files} <<'PY'
-      import os, re, subprocess, sys, json, pathlib
-      a = sys.argv[1:]; i = a.index("--files")
-      ch = {os.path.normpath(p) for p in a[1:i]}
-      fs = [os.path.normpath(f) for f in a[i + 1:] if f.endswith((".ts", ".tsx", ".mts"))]
-      RX = re.compile(r"""(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", re.M)
-      def conf(f):
-          d = os.path.dirname(f)
-          while d and not os.path.isfile(os.path.join(d, "tsconfig.json")): d = os.path.dirname(d)
-          return d
-      def res(src, spec, root):
-          if spec.startswith("@/"): base = os.path.join(root, spec[2:])
-          elif spec.startswith("."): base = os.path.join(os.path.dirname(src), spec)
-          else: return None
-          base = os.path.normpath(base); bare = re.sub(r"\.m?js$", "", base)
-          for p in (base, *(bare + e for e in (".ts", ".tsx", ".mts", "/index.ts", "/index.tsx"))):
-              if os.path.isfile(p): return p
-          return "?" + base
-      def closure(f, root):
-          seen, todo = set(), [f]
-          while todo:
-              x = todo.pop()
-              if x in seen: continue
-              if x.startswith("?") or x in ch: return None, x.lstrip("?")
-              seen.add(x)
-              if x.endswith((".ts", ".tsx", ".mts")):
-                  for m in RX.finditer(open(x, encoding="utf-8", errors="replace").read()):
-                      r = res(x, next(g for g in m.groups() if g), root)
-                      if r: todo.append(r)
-          return seen, None
-      groups, skip = {}, []
-      for f in fs:
-          root = conf(f)
-          if not root: skip.append(f"{f}（tsconfig が無い・この版で作る場所）"); continue
-          seen, why = closure(f, root)
-          if seen is None: skip.append(f"{f}（{why}）"); continue
-          g = groups.setdefault(root, [set(), []]); g[0] |= seen; g[1].append(f)
-      print(f"試験の型：新しい実装（changes: か無いファイル）を import する {len(skip)} 本は飛ばす" + "".join(f"\n  飛ばした {s}" for s in skip))
-      if not groups: sys.exit(0)
-      common = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()).parent
-      tsc, bad, made = common / "node_modules/.bin/tsc", [], []
-      try:
-          for root, (seen, kept) in groups.items():
-              for d in {".", root}:   # 使い捨ての写しには node_modules が無い：元のリポジトリの物を指す（終わったら外す）
-                  nm = pathlib.Path(d) / "node_modules"
-                  if not nm.exists() and (common / d / "node_modules").is_dir(): nm.symlink_to(common / d / "node_modules"); made.append(nm)
-              cfg = pathlib.Path(root) / "tsconfig.cutcheck.json"; made.append(cfg)
-              cfg.write_text(json.dumps({"extends": "./tsconfig.json", "compilerOptions": {"noEmit": True, "incremental": False, "plugins": [], "rootDir": "."},
-                                        "files": [os.path.relpath(f, root) for f in kept], "include": []}))
-              r = subprocess.run([str(tsc), "-p", str(cfg), "--pretty", "false"], capture_output=True, text=True)
-              errs = [l for l in r.stdout.splitlines() if re.match(r"^\S.*\(\d+,\d+\): error TS", l)]
-              mine = [l for l in errs if os.path.normpath(os.path.join(root, l.split("(", 1)[0])) in seen]
-              if r.returncode and not errs: bad.append(f"tsc が流れない（{root}）：{(r.stdout + r.stderr).strip()[-600:]}")
-              bad += [f"{root}/{l}" for l in mine]
-              print(f"試験の型：{root} の {len(kept)} 本を見た（誤り {len(mine)}）")
-      finally:
-          for p in made: p.unlink(missing_ok=True)
-      print("\n".join(bad)); sys.exit(1 if bad else 0)
-      PY
+  - 'python3 -c "import subprocess,sys;fs=set(sys.argv[1:]);r=subprocess.run([sys.executable,''scripts/ci/disabled_wait.py'',''--root'',''.''],capture_output=True,text=True);bad=[l for l in r.stdout.splitlines() if l.split('':'',1)[0] in fs];print(chr(10).join(bad) if bad else ''disabled_wait: 葉の試験 %d 本に赤なし'' % len(fs));print(r.stderr.strip()) if r.returncode>1 else None;sys.exit(1 if bad or r.returncode>1 else 0)" {files}'
+  - '"$(git rev-parse --path-format=absolute --git-common-dir)/../node_modules/.bin/prettier" --check --ignore-unknown {files}'
+  - |
+    python3 - --changes {changes} --files {files} <<'PY'
+    import os, re, subprocess, sys, json, pathlib
+    a = sys.argv[1:]; i = a.index("--files")
+    ch = {os.path.normpath(p) for p in a[1:i]}
+    fs = [os.path.normpath(f) for f in a[i + 1:] if f.endswith((".ts", ".tsx", ".mts"))]
+    RX = re.compile(r"""(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]""", re.M)
+    def conf(f):
+        d = os.path.dirname(f)
+        while d and not os.path.isfile(os.path.join(d, "tsconfig.json")): d = os.path.dirname(d)
+        return d
+    def res(src, spec, root):
+        if spec.startswith("@/"): base = os.path.join(root, spec[2:])
+        elif spec.startswith("."): base = os.path.join(os.path.dirname(src), spec)
+        else: return None
+        base = os.path.normpath(base); bare = re.sub(r"\.m?js$", "", base)
+        for p in (base, *(bare + e for e in (".ts", ".tsx", ".mts", "/index.ts", "/index.tsx"))):
+            if os.path.isfile(p): return p
+        return "?" + base
+    def closure(f, root):
+        seen, todo = set(), [f]
+        while todo:
+            x = todo.pop()
+            if x in seen: continue
+            if x.startswith("?") or x in ch: return None, x.lstrip("?")
+            seen.add(x)
+            if x.endswith((".ts", ".tsx", ".mts")):
+                for m in RX.finditer(open(x, encoding="utf-8", errors="replace").read()):
+                    r = res(x, next(g for g in m.groups() if g), root)
+                    if r: todo.append(r)
+        return seen, None
+    groups, skip = {}, []
+    for f in fs:
+        root = conf(f)
+        if not root: skip.append(f"{f}（tsconfig が無い・この版で作る場所）"); continue
+        seen, why = closure(f, root)
+        if seen is None: skip.append(f"{f}（{why}）"); continue
+        g = groups.setdefault(root, [set(), []]); g[0] |= seen; g[1].append(f)
+    print(f"試験の型：新しい実装（changes: か無いファイル）を import する {len(skip)} 本は飛ばす" + "".join(f"\n  飛ばした {s}" for s in skip))
+    if not groups: sys.exit(0)
+    common = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()).parent
+    tsc, bad, made = common / "node_modules/.bin/tsc", [], []
+    try:
+        for root, (seen, kept) in groups.items():
+            for d in {".", root}:   # 使い捨ての写しには node_modules が無い：元のリポジトリの物を指す（終わったら外す）
+                nm = pathlib.Path(d) / "node_modules"
+                if not nm.exists() and (common / d / "node_modules").is_dir(): nm.symlink_to(common / d / "node_modules"); made.append(nm)
+            cfg = pathlib.Path(root) / "tsconfig.cutcheck.json"; made.append(cfg)
+            cfg.write_text(json.dumps({"extends": "./tsconfig.json", "compilerOptions": {"noEmit": True, "incremental": False, "plugins": [], "rootDir": "."},
+                                      "files": [os.path.relpath(f, root) for f in kept], "include": []}))
+            r = subprocess.run([str(tsc), "-p", str(cfg), "--pretty", "false"], capture_output=True, text=True)
+            errs = [l for l in r.stdout.splitlines() if re.match(r"^\S.*\(\d+,\d+\): error TS", l)]
+            mine = [l for l in errs if os.path.normpath(os.path.join(root, l.split("(", 1)[0])) in seen]
+            if r.returncode and not errs: bad.append(f"tsc が流れない（{root}）：{(r.stdout + r.stderr).strip()[-600:]}")
+            bad += [f"{root}/{l}" for l in mine]
+            print(f"試験の型：{root} の {len(kept)} 本を見た（誤り {len(mine)}）")
+    finally:
+        for p in made: p.unlink(missing_ok=True)
+    print("\n".join(bad)); sys.exit(1 if bad else 0)
+    PY
   # 2026-12-07 PM14 の 10：G1 lint（pnpm lint の prettier --check）と同じ道具で、切る段が足した試験の形を見る（葉の CI の G1 が P50・P60・P86 で赤）
   #   検査は使い捨ての写し（node_modules が無い）で流れるので、元のリポジトリの prettier を指す
   # 2026-12-07 PM14 の 11（案 A）：切る段の試験の型。新しい実装（その葉の changes:・まだ無いファイル）を import でたどり着く試験は飛ばし、
   #   ほかの試験（tests/_lib のような部品だけを使う物）を tsc で見て、その試験がたどる物の型の誤りだけを赤にする。{changes} はスキルの gate.testshape が渡す
-  lock_files: [pnpm-lock.yaml, pnpm-workspace.yaml] # 2026-12-05 PM8：試験の準備で依存の錠を置くとき、overrides を持つ pnpm-workspace.yaml も同じ元から置く（K-1491・K-1504 の dompurify ^3.5.0 で宣言と錠が食い違った・スキル ⑯ の lock_files の口。本物の 19:35 版は読まない）
-  shapes: # 2026-11-30 代表の決め：見えた物から裏の終わりを推す試験を切る段で止める（スキル check_shapes）。移った先の URL は 2026-11-30 根本から直す決め：全部 expectArrived に替え、生の形を禁止（K-1385）
-    - {
-        files: "apps/web/tests/[!_]*.spec.ts",
-        rx: '\.goto\(`[^`\n]*\?do=[^`\n]*`\);[ \t]*\n[ \t]*await expect\(\w+\(page\)\)\.toBeVisible\(\);[ \t]*\n(?![ \t]*await (?:expect\(page\)\.toHaveURL\(|expectArrived\(page,)[^\n]*\n[ \t]*await expect\(\w+\(page\)\)\.toBeVisible)',
-        why: "?do= で開いた小窓は URL の do が消えた後にもう一度見えるのを確かめる（K-1375 ②）",
-      }
-    - {
-        files: "apps/web/tests/[!_]*.spec.ts",
-        rx: '^(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n(?=(?!(?:(?!(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n)[^\n]*\n)*?(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*\.goto\()(?:(?!(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n)[^\n]*\n)*(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n(?:[ \t]*(?://[^\n]*)?\n)*[ \t]*await expect\(\w+(?:\.\w+)*(?:,[^\n]*?)?\)\.toHaveURL\()',
-        why: "spec の生の toHaveURL は goto の直後と not.toHaveURL だけ。ほかは expectArrived で着いて落ち着くのを待つ（K-1385）",
-      }
-    - {
-        files: "apps/web/tests/[!_]*.spec.ts",
-        rx: '\.finish\([^\n]*\n[ \t]*await \w+\(page\)\.click\(\)',
-        why: "後ろの仕事を終えた直後に押さない（画面が済みを読んだ印を待つ・K-1376 WT-002）",
-      }
-  answers: {
-      file: 01_hearing/decider-answers.jsonl,
-      ref: "answer=([0-9a-f]{12})",
-      backup: .ticket-flow/decider-answers.pending.jsonl,
-    } # 2026-11-27 3:20 スキル 1fb86dc（決定の答えを控えから足す）の設定（PM）
+  lock_files: [pnpm-lock.yaml, pnpm-workspace.yaml]   # 2026-12-05 PM8：試験の準備で依存の錠を置くとき、overrides を持つ pnpm-workspace.yaml も同じ元から置く（K-1491・K-1504 の dompurify ^3.5.0 で宣言と錠が食い違った・スキル ⑯ の lock_files の口。本物の 19:35 版は読まない）
+  shapes:   # 2026-11-30 代表の決め：見えた物から裏の終わりを推す試験を切る段で止める（スキル check_shapes）。移った先の URL は 2026-11-30 根本から直す決め：全部 expectArrived に替え、生の形を禁止（K-1385）
+    - {files: "apps/web/tests/[!_]*.spec.ts", rx: '\.goto\(`[^`\n]*\?do=[^`\n]*`\);[ \t]*\n[ \t]*await expect\(\w+\(page\)\)\.toBeVisible\(\);[ \t]*\n(?![ \t]*await (?:expect\(page\)\.toHaveURL\(|expectArrived\(page,)[^\n]*\n[ \t]*await expect\(\w+\(page\)\)\.toBeVisible)', why: "?do= で開いた小窓は URL の do が消えた後にもう一度見えるのを確かめる（K-1375 ②）"}
+    - {files: "apps/web/tests/[!_]*.spec.ts", rx: '^(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n(?=(?!(?:(?!(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n)[^\n]*\n)*?(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*\.goto\()(?:(?!(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n)[^\n]*\n)*(?:"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|\x60(?:[^\x60\\\n]|\\.)*\x60|\\.|/(?![/*])|[^\n"''\x60\\/])*[;{}][ \t]*(?://[^\n]*)?\n(?:[ \t]*(?://[^\n]*)?\n)*[ \t]*await expect\(\w+(?:\.\w+)*(?:,[^\n]*?)?\)\.toHaveURL\()', why: "spec の生の toHaveURL は goto の直後と not.toHaveURL だけ。ほかは expectArrived で着いて落ち着くのを待つ（K-1385）"}
+    - {files: "apps/web/tests/[!_]*.spec.ts", rx: '\.finish\([^\n]*\n[ \t]*await \w+\(page\)\.click\(\)', why: "後ろの仕事を終えた直後に押さない（画面が済みを読んだ印を待つ・K-1376 WT-002）"}
+  answers: {file: 01_hearing/decider-answers.jsonl, ref: 'answer=([0-9a-f]{12})', backup: .ticket-flow/decider-answers.pending.jsonl}   # 2026-11-27 3:20 スキル 1fb86dc（決定の答えを控えから足す）の設定（PM）
   # 2026-11-24 夜 代表「段の設計図を机に全部置く・徹底して」（SK2）：葉の作業場所に、本線にまだ入っていない全部の段の切る段の枝から合わせて置く。
   #   止まった物から決めた：決定ログ（K4）・答えの記録・ER図（作り手の表）・チケットの md（K6・作り直し）・機能の文書。コード・試験・下絵・生成物は入れない
-  shared:
-    [
-      "01_hearing/決定ログ_進行中.md",
-      "01_hearing/decider-answers.jsonl",
-      "03_architecture/ER図.md",
-      "11_tickets/*.md",
-      "07_functional/**/*.md",
-    ]
-  scope_cmd: "python3 scripts/ci/cut_check.py scope --ticket {ticket} --files {files} && python3 scripts/ci/cut_check.py wait --files {files}" # 2026-12-02 v1.0.2 が本線に入ったので wait の有無の条件を外した。2026-11-30 類 ① の決まり (b) は字の形で表せないので正本（K-1379 readNow）を切る段で流して止める
+  shared: ["01_hearing/決定ログ_進行中.md", "01_hearing/decider-answers.jsonl", "03_architecture/ER図.md", "11_tickets/*.md", "07_functional/**/*.md"]
+  scope_cmd: "python3 scripts/ci/cut_check.py scope --ticket {ticket} --files {files} && python3 scripts/ci/cut_check.py wait --files {files}"   # 2026-12-02 v1.0.2 が本線に入ったので wait の有無の条件を外した。2026-11-30 類 ① の決まり (b) は字の形で表せないので正本（K-1379 readNow）を切る段で流して止める
 copy_check: ci/dup-check.json # 写しの検出（CI の spec の段 G75・K-1325）
 
 # 以下は .ticket-flow/local.yaml（この Mac だけ）から写した（2026-12-08 PM14：GitHub の台の切る段の検査が読めるように）
 touch_rules:
-  - {
-      when: { field: apis, rows: '-API-\d' },
-      needs:
-        [
-          "apps/api/src/hooks/**",
-          "scripts/ci/contract_shape.d/**",
-          "07_qa/test-plan/ears-elsewhere.d/**",
-          "scripts/ci/ci_scope.d/**",
-          "05_flow/screen_api.d/**",
-        ],
-      why: 新しい口 → 口の登録（hooks の register・K-326 から）・契約の形の表・EARS の対応・CI の範囲の地図・契約（K-325 から .d/ のチケットごとのファイル）,
-    }
-  - {
-      when: { changes: "packages/db/migrations/**" },
-      needs: [packages/db/src/migrations.generated.ts],
-      why: migration → 一覧（作り手の生成物・K-327 から）,
-    }
-  - {
-      when: { field: ci_wide, match: lockfile },
-      needs: [pnpm-lock.yaml],
-      why: 部品 → lock（21 日の例外の pnpm-workspace.yaml は新しすぎる版を入れるときだけ）,
-    }
-  - {
-      when: { tests: "apps/*/test/k*.test.ts" },
-      needs: ["scripts/ci/ci_scope.d/**"],
-      why: "新しい字の検査（repo のファイルを読む試験）→ CI の範囲の地図（ci_scope.d/K-<番号>.json の data_links か reads_ok・K107-CS-032／K248-G57-002 が止める。2026-11-29 v1.0.1 で 6 本漏れた・PM）",
-    }
-  - {
-      when: { tests: "scripts/ci/k*_test.py" },
-      needs: ["scripts/ci/g65.d/**"],
-      why: 新しい自己試験 → G65 の置き場（g65.d/K-<番号>.txt に 1 行 1 命令・G47 は g47.d/。作り手の G65 の字はもう無い・K-376 から）,
-    }
-overlap_ok: [
-    "11_tickets/K-50.md",
-    "11_tickets/K-55.md",
-    "11_tickets/K-74.md",
-    "11_tickets/K-75.md",
-    "11_tickets/K-76.md",
-    "11_tickets/K-324.md",
-    "11_tickets/K-56.md",
-    "11_tickets/K-66.md",
-    "11_tickets/K-68.md",
-    "11_tickets/K-89.md",
-    "11_tickets/K-90.md",
-    "11_tickets/K-91.md",
-    "05_flow/screen_api.py",
-    "08_api/db-columns.json",
-    "apps/api/test/_fake/secrets.ts",
-    "apps/web/test/_fake/secrets.ts",
-    "apps/bridge/test/_fake/secrets.ts",
-    "apps/e2e/_fake/secrets.ts",
-    ".gitleaks.toml",
-    "packages/db/src/migrations.generated.ts",
-    "11_tickets/K-70.md",
-    "08_api/phase1/01_チケット.md",
-    "scripts/ci/row_rules.mjs",
-    "03_architecture/ER図.md",
-    "scripts/ci/ci_scope.d/_base.json",
-    "11_tickets/K-67.md",
-    "11_tickets/K-69.md",
-    "11_tickets/K-65.md",
-    "11_tickets/K-59.md",
-    "07_qa/test-specs/errors.d/_base.json",
-    "07_qa/test-plan/ears-elsewhere.d/_base.json",
-    "05_flow/rls_policies.py",
-    "03_architecture/db-catalog.json",
-    "08_api/phase1/03_分身の部屋.md",
-    "08_api/phase1/02_承認待ち.md",
-    "08_api/phase1/07_ワークスペースの管理.md",
-    "scripts/ci/contract_shape_test.py",
-    "01_hearing/決定ログ_進行中.md",
-    "01_hearing/要件一覧.md",
-    "05_flow/build_api.py",
-    "04_design/DESIGN-kaname.md",
-    "design-gate.json",
-    "05_flow/screen_api.d/K-387.py",
-    "apps/web/tests/k/detail-kit.ts",
-    "apps/web/tests/k/k226-ticket-detail.spec.ts",
-    "spec-dependencies.yaml",
-    "scripts/ci/schemathesis.toml",
-    "apps/api/src/contract/authz.test.ts",
-    "apps/api/src/features/F4/create-ticket/hooks.ts",
-    "apps/web/app/(dev)/dev/mock/f9/frame.tsx",
-    "apps/web/features/F9/knowledge/page-slots.ts",
-    "apps/web/features/F9/knowledge/page-views.tsx",
-    "apps/web/features/F9/knowledge/knowledge.css",
-    "apps/web/features/F9/knowledge/knowledge-page.tsx",
-    "08_api/phase1/09_ナレッジ.md",
-    "apps/api/test/features/F9/settings.harness.ts",
-    "apps/web/features/F9/settings/settings.css",
-    "apps/web/features/F9/settings/tab-panels.tsx",
-    "apps/web/features/F9/settings/views.tsx",
-    "apps/web/tests/k/k138-shell.spec.ts",
-    "apps/api/src/contract/op.ts",
-    "11_tickets/K-61.md",
-    "11_tickets/K-72.md",
-    "apps/api/src/features/F7/notifications/kinds.ts",
-    "packages/config/src/index.ts",
-    ".env.example",
-    "pnpm-lock.yaml",
-    "apps/web/features/F12/ops/views-list.tsx",
-    "apps/web/features/F12/ops/ws-list-screen.tsx",
-    "11_tickets/K-71.md",
-    "08_api/phase1/08_取引先とクライアントの場所.md",
-    "05_flow/screen_api.d/K-995.py",
-    "apps/web/features/F12/ops/ops-shell.tsx",
-    "apps/web/components/k/k.css",
-    "apps/api/src/features/F12/billing/read.ts",
-    "apps/api/src/features/F12/ops/invoices-issue.ts",
-    "apps/api/src/features/F12/ops/invoices-pdf.ts",
-    "apps/api/src/features/F12/ops/pwned.ts",
-    "apps/api/src/hooks/ops-invoices-issue.ts",
-    "apps/api/src/hooks/ops-pwned.ts",
-    "apps/api/test/features/F12/billing-ops.harness.ts",
-    "apps/web/features/F12/ops2/bills-screen.tsx",
-    "apps/web/features/F12/ops2/templates-screen.tsx",
-    "apps/web/features/F12/ops2/views-bills.tsx",
-    "apps/web/features/F12/ops2/views-skills.tsx",
-    "apps/web/features/F7/notice/notice-text.ts",
-    "apps/web/tests/k/k994-templates.spec.ts",
-    "08_api/phase1/10_運営と困ったとき.md",
-    "02_tech_stack/selected-stack.json",
-    "apps/api/test/k237_perf_budget.test.ts",
-    "apps/api/test/k234_one_transaction.test.ts",
-    "apps/api/test/features/F4/create-ticket.test.ts",
-    "05_flow/phase1.py",
-    "05_flow/flow.json",
-    "08_api/phase1/05_自分の設定とPC.md",
-    "apps/api/src/hooks/f10-admin.ts",
-    "apps/api/src/features/F4/ticket-list/hooks.ts",
-    "apps/web/components/k/ops-shell.tsx",
-    "packages/db/migrations/**",
-  ] # 子が親のチケットから自分の行を外すだけ。packages/db/migrations/** は 2026-11-24 RR2：migration は時刻の名前の新しいファイルを葉ごとに 1 本足すだけで前からのファイルは替えない（K-327）。フォルダの指定と別の葉の新しいファイルが重なって見えるだけ（K-1190 と K-731：別のファイル・別の関数）
+  - {when: {field: apis, rows: '-API-\d'}, needs: ['apps/api/src/hooks/**', 'scripts/ci/contract_shape.d/**', '07_qa/test-plan/ears-elsewhere.d/**', 'scripts/ci/ci_scope.d/**', '05_flow/screen_api.d/**'], why: 新しい口 → 口の登録（hooks の register・K-326 から）・契約の形の表・EARS の対応・CI の範囲の地図・契約（K-325 から .d/ のチケットごとのファイル）}
+  - {when: {changes: "packages/db/migrations/**"}, needs: [packages/db/src/migrations.generated.ts], why: migration → 一覧（作り手の生成物・K-327 から）}
+  - {when: {field: ci_wide, match: lockfile}, needs: [pnpm-lock.yaml], why: 部品 → lock（21 日の例外の pnpm-workspace.yaml は新しすぎる版を入れるときだけ）}
+  - {when: {tests: "apps/*/test/k*.test.ts"}, needs: ['scripts/ci/ci_scope.d/**'], why: '新しい字の検査（repo のファイルを読む試験）→ CI の範囲の地図（ci_scope.d/K-<番号>.json の data_links か reads_ok・K107-CS-032／K248-G57-002 が止める。2026-11-29 v1.0.1 で 6 本漏れた・PM）'}
+  - {when: {tests: "scripts/ci/k*_test.py"}, needs: ['scripts/ci/g65.d/**'], why: 新しい自己試験 → G65 の置き場（g65.d/K-<番号>.txt に 1 行 1 命令・G47 は g47.d/。作り手の G65 の字はもう無い・K-376 から）}
+overlap_ok: ['11_tickets/K-50.md', '11_tickets/K-55.md', '11_tickets/K-74.md', '11_tickets/K-75.md', '11_tickets/K-76.md', '11_tickets/K-324.md', '11_tickets/K-56.md', '11_tickets/K-66.md', '11_tickets/K-68.md', '11_tickets/K-89.md', '11_tickets/K-90.md', '11_tickets/K-91.md', '05_flow/screen_api.py', '08_api/db-columns.json', 'apps/api/test/_fake/secrets.ts', 'apps/web/test/_fake/secrets.ts', 'apps/bridge/test/_fake/secrets.ts', 'apps/e2e/_fake/secrets.ts', '.gitleaks.toml', 'packages/db/src/migrations.generated.ts', '11_tickets/K-70.md', '08_api/phase1/01_チケット.md', 'scripts/ci/row_rules.mjs', '03_architecture/ER図.md', 'scripts/ci/ci_scope.d/_base.json', '11_tickets/K-67.md', '11_tickets/K-69.md', '11_tickets/K-65.md', '11_tickets/K-59.md', '07_qa/test-specs/errors.d/_base.json', '07_qa/test-plan/ears-elsewhere.d/_base.json', '05_flow/rls_policies.py', '03_architecture/db-catalog.json', '08_api/phase1/03_分身の部屋.md', '08_api/phase1/02_承認待ち.md', '08_api/phase1/07_ワークスペースの管理.md', 'scripts/ci/contract_shape_test.py', '01_hearing/決定ログ_進行中.md', '01_hearing/要件一覧.md', '05_flow/build_api.py', '04_design/DESIGN-kaname.md', 'design-gate.json', '05_flow/screen_api.d/K-387.py', 'apps/web/tests/k/detail-kit.ts', 'apps/web/tests/k/k226-ticket-detail.spec.ts', 'spec-dependencies.yaml', 'scripts/ci/schemathesis.toml', 'apps/api/src/contract/authz.test.ts', 'apps/api/src/features/F4/create-ticket/hooks.ts', 'apps/web/app/(dev)/dev/mock/f9/frame.tsx', 'apps/web/features/F9/knowledge/page-slots.ts', 'apps/web/features/F9/knowledge/page-views.tsx', 'apps/web/features/F9/knowledge/knowledge.css', 'apps/web/features/F9/knowledge/knowledge-page.tsx', '08_api/phase1/09_ナレッジ.md', 'apps/api/test/features/F9/settings.harness.ts', 'apps/web/features/F9/settings/settings.css', 'apps/web/features/F9/settings/tab-panels.tsx', 'apps/web/features/F9/settings/views.tsx', 'apps/web/tests/k/k138-shell.spec.ts', 'apps/api/src/contract/op.ts', '11_tickets/K-61.md', '11_tickets/K-72.md', 'apps/api/src/features/F7/notifications/kinds.ts', 'packages/config/src/index.ts', '.env.example', 'pnpm-lock.yaml', 'apps/web/features/F12/ops/views-list.tsx', 'apps/web/features/F12/ops/ws-list-screen.tsx', '11_tickets/K-71.md', '08_api/phase1/08_取引先とクライアントの場所.md', '05_flow/screen_api.d/K-995.py', 'apps/web/features/F12/ops/ops-shell.tsx', 'apps/web/components/k/k.css', 'apps/api/src/features/F12/billing/read.ts', 'apps/api/src/features/F12/ops/invoices-issue.ts', 'apps/api/src/features/F12/ops/invoices-pdf.ts', 'apps/api/src/features/F12/ops/pwned.ts', 'apps/api/src/hooks/ops-invoices-issue.ts', 'apps/api/src/hooks/ops-pwned.ts', 'apps/api/test/features/F12/billing-ops.harness.ts', 'apps/web/features/F12/ops2/bills-screen.tsx', 'apps/web/features/F12/ops2/templates-screen.tsx', 'apps/web/features/F12/ops2/views-bills.tsx', 'apps/web/features/F12/ops2/views-skills.tsx', 'apps/web/features/F7/notice/notice-text.ts', 'apps/web/tests/k/k994-templates.spec.ts', '08_api/phase1/10_運営と困ったとき.md', '02_tech_stack/selected-stack.json', 'apps/api/test/k237_perf_budget.test.ts', 'apps/api/test/k234_one_transaction.test.ts', 'apps/api/test/features/F4/create-ticket.test.ts', '05_flow/phase1.py', '05_flow/flow.json', '08_api/phase1/05_自分の設定とPC.md', 'apps/api/src/hooks/f10-admin.ts', 'apps/api/src/features/F4/ticket-list/hooks.ts', 'apps/web/components/k/ops-shell.tsx', 'packages/db/migrations/**']   # 子が親のチケットから自分の行を外すだけ。packages/db/migrations/** は 2026-11-24 RR2：migration は時刻の名前の新しいファイルを葉ごとに 1 本足すだけで前からのファイルは替えない（K-327）。フォルダの指定と別の葉の新しいファイルが重なって見えるだけ（K-1190 と K-731：別のファイル・別の関数）
+
 
 human_check:
-  when: before_main # 2026-12-03 代表の決め（台帳 R-070・answer=6422b6cbb732）：人の確認は決まりどおり本線の前。前：after_main（2026-11-28 00:35 決める人）
+  when: before_main   # 2026-12-03 代表の決め（台帳 R-070・answer=6422b6cbb732）：人の確認は決まりどおり本線の前。前：after_main（2026-11-28 00:35 決める人）
 
 # 2026-11-29 スキル ticket-flow 62eae5d：本線に入った後の直しは版の段（v1.0.1 など）に新しいチケット（代表の決め answer=8a71fd030939）
-fix: { stage_rx: '^v\d+\.\d+\.\d+$', kind_field: fix_kind, answer_field: answer }
+fix: {stage_rx: '^v\d+\.\d+\.\d+$', kind_field: fix_kind, answer_field: answer}
 
 # 写しの検出（代表の決め answer=c851f3b6fcee）。今の本線は本人確認の写し 20 か所などで赤になるので、v1.0.1 の葉で Kaname の CI に入れて台帳を作るまで止めておく
 # copy_check：2026-12-03 PM（台帳 R-080）"none" の上書きを外し、ticket-flow.yaml の ci/dup-check.json（workflow の G75 と同じ）にそろえた
@@ -442,8 +293,8 @@ commit:
 # R-259（2026-12-06 PM13・代表「下絵は画面ごとに 1 つ・前の下絵に書き加える」）：flow.py seen が見る下絵の決まり
 mock:
   globs: ["apps/web/app/(dev)/dev/mock/**"]
-  index: 04_design/mock-index.json # 画面 → 下絵の置き場の正本（R-259）。画面ごとに置き場は 1 つ・道が / で終われば 1 画面＝1 フォルダ。新しい版は同じ置き場に書き加え、新しい画面だけ行を足す。説明の行を json に入れない（seen が画面と数える）
+  index: 04_design/mock-index.json   # 画面 → 下絵の置き場の正本（R-259）。画面ごとに置き場は 1 つ・道が / で終われば 1 画面＝1 フォルダ。新しい版は同じ置き場に書き加え、新しい画面だけ行を足す。説明の行を json に入れない（seen が画面と数える）
   shared: []
   frame: '\b(Shell|OpsShell|AuthFrame|Frame|MeFrame|WsFrame|WsShell|Page|MockRow|MockStage)\b'
   mark: '(class(Name)?="[^"]*(logo|brand-mark|app-mark|kapp-mark|ka-logo)[^"]*")'
-  brand: "(KanameSymbol|KanameLogo|k-brand-)"
+  brand: '(KanameSymbol|KanameLogo|k-brand-)'

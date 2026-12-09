@@ -30,6 +30,7 @@ packages/errors/src/catalog.ts
 .github/workflows/cutcheck.yml
 .github/workflows/tf-gate.yml
 .github/ticket-flow/gate.json
+ticket-flow.yaml
 .github/ci/tf/test-verification/references/test-patterns/patterns.json
 apps/web/lib/nav.ts
 apps/web/lib/routes.ts
