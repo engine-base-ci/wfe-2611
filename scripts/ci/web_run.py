@@ -48,6 +48,9 @@ import web_pull  # noqa: E402
 
 WEB = "apps/web/"
 MAX_SHARDS = 40            # 変数の誤り（桁の打ち間違い）で台を食いつぶさない上限
+TIMES_FILE = "scripts/ci/web-times.json"   # 前の回のファイルごとの時間（秒）。静的な割り振りの重さと組の数の元（WEB_TIMES が無いとき）
+TARGET_SEC = 300          # 静的な割り振りの 1 組の目安（5 分）。組の数＝時間の合計 ÷ 目安の切り上げ（変数の数より少なくしない）
+TIME_MAX = 100            # 時間から出す組の数の上限（台の同時の数の内）
 PART_DIR = "web-part"      # 分けた組が残す物（blob の報告・終わりの番号）。報告の置き場（playwright-report・pw-reports）とは別の名前
 
 
@@ -106,14 +109,34 @@ def gate_selection(gid: str) -> list[str] | None:
     return list(got[gid] or [])
 
 
-def shard_count(raw: str) -> int:
-    """変数 WEB_SHARDS の値 → 分ける数。空（変数が無い）は 1。整数で 1〜MAX_SHARDS の外は ValueError（黙って 1 にしない）"""
+def shard_count(raw: str, cap: int = MAX_SHARDS) -> int:
+    """変数 WEB_SHARDS の値 → 分ける数。空（変数が無い）は 1。整数で 1〜cap の外は ValueError（黙って 1 にしない）"""
     raw = (raw or "").strip()
     if not raw:
         return 1
-    if not re.fullmatch(r"[0-9]+", raw) or not 1 <= int(raw) <= MAX_SHARDS:   # 全角の数字（１）は通さない
-        raise ValueError(f"WEB_SHARDS は 1〜{MAX_SHARDS} の整数（今の値 {raw!r}）")
+    if not re.fullmatch(r"[0-9]+", raw) or not 1 <= int(raw) <= cap:   # 全角の数字（１）は通さない
+        raise ValueError(f"WEB_SHARDS は 1〜{cap} の整数（今の値 {raw!r}）")
     return int(raw)
+
+
+def with_times(env) -> dict:
+    """WEB_TIMES が無ければ置き場の時間のファイル（TIMES_FILE）を渡す env"""
+    e = dict(env)
+    if not (e.get("WEB_TIMES") or "").strip() and os.path.isfile(TIMES_FILE):
+        e["WEB_TIMES"] = TIMES_FILE
+    return e
+
+
+def by_time(n: int, mode: str, env) -> int:
+    """静的な割り振りの組の数を、前の回の時間の合計から決める（1 組が TARGET_SEC に収まる数・変数の数 n より少なくしない・TIME_MAX まで）。
+    起き：v1.0.5 束 1 の回 48330669250 は画面の試験 354 本で 355 分を 20 組に分け、1 組 12〜25 分かかった（2026-12-10 代表「時間で機械的に」）"""
+    if mode != "static":
+        return n
+    t = web_pull.load_times(with_times(env))
+    if not t:
+        return n
+    need = -(-int(sum(t.values())) // TARGET_SEC)
+    return max(n, min(TIME_MAX, need))
 
 
 SPLIT_PREFIX = {"pull": "pull", "static": "split"}   # 分け方 → 組の名前の頭
@@ -207,7 +230,7 @@ def run_pull(part: str, full: bool, gates: dict) -> int:
         return stop
     items, h, _ = web_pull.make_queue(full, g48, g59, dict(os.environ))
     if part.startswith("split-"):
-        return web_pull.run_static(part, shard_count(os.environ.get("WEB_SHARDS", "")), items, h, dict(os.environ))
+        return web_pull.run_static(part, shard_count(os.environ.get("WEB_SHARDS", ""), TIME_MAX), items, h, with_times(os.environ))
     return web_pull.pull(part, items, h, dict(os.environ))
 
 
@@ -294,6 +317,7 @@ def main() -> int:
         try:
             n = shard_count(os.environ.get("WEB_SHARDS_VAR", ""))
             mode = split_mode(os.environ.get("WEB_SPLIT", ""))
+            n = by_time(n, mode, os.environ)
         except ValueError as e:
             print(f"★ shards：{e}")
             return 1
@@ -304,8 +328,8 @@ def main() -> int:
         return 0
     web_part = os.environ.get("WEB_PART") or "all"
     try:
-        n = shard_count(os.environ.get("WEB_SHARDS", ""))
         mode = split_mode(os.environ.get("WEB_SPLIT", ""))
+        n = shard_count(os.environ.get("WEB_SHARDS", ""), TIME_MAX if mode == "static" else MAX_SHARDS)
     except ValueError as e:
         print(f"★ {part}：{e}")
         return 1
