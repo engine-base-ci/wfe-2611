@@ -14,11 +14,7 @@ code_paths:
   - apps/web/middleware.ts
   - apps/api/src/
   - apps/bridge/src/
-  # 2026-12-08 v1.0.5：Claude の中のカード（K-1519〜K-1523）の部品と生成物。build/ は持ち主の型（tf_gate.OWNED）なので作り手 build.mjs と tsconfig だけを置き、部品は lib/ に置く
-  - apps/mcp-ui/cards/
-  - apps/mcp-ui/lib/
   - packages/actions/src/
-  - packages/auth/src/oauth/
   - packages/auth/src/device.ts
   - packages/auth/src/devices.ts
   - packages/auth/src/disabled-paths.d/
@@ -99,8 +95,6 @@ weight:
 # 手で持つ物（result-ledger.json・packages/contracts/src/index.ts）は載せない。変えるチケットが changes: に書く
 # 表の 3 つ（errors.json・ears-elsewhere.json・ci_scope.json）は <名前>.d/ から作る生成物（K-325）。足すチケットは <名前>.d/K-<番号>.json を changes: に書く
 changes_ignore:
-  - "apps/api/src/mcp/tools/all.generated.ts"
-  - "apps/mcp-ui/lib/cards.generated.ts"
   - ".github/workflows/release-gate.yml"
   - ".github/workflows/staging-e2e.yml"
   - ".github/workflows/v3-gate.yml"
@@ -186,8 +180,7 @@ cut:
   - apis
   - tests
   # R-229：版の全部の葉を合わせた下書きの木で作り手を全部流す（.d の断片の鍵の二重・番号の重なりで赤）
-  # 下書きの木（一時の worktree）には部品が無い。本の作業場所の node_modules（根と apps・packages の箱ごと）を木につないでから作り手を流す（K-1519 の build.mjs が esbuild を読む・2026-12-08 PM14）
-  integration_check: R="$(git rev-parse --path-format=absolute --git-common-dir)/.."; for d in $(cd "$R" && ls -d node_modules apps/*/node_modules packages/*/node_modules 2>/dev/null); do [ -e "$d" ] || ln -s "$R/$d" "$d"; done; python3 scripts/ci/build_registries.py && python3 scripts/tickets/regen_all.py
+  integration_check: python3 scripts/ci/build_registries.py && python3 scripts/tickets/regen_all.py
   # R-235：葉の試験（{files}）に出た disabled_wait の赤だけ（木の全部は見ない）
   test_shape_checks:
   - 'python3 -c "import subprocess,sys;fs=set(sys.argv[1:]);r=subprocess.run([sys.executable,''scripts/ci/disabled_wait.py'',''--root'',''.''],capture_output=True,text=True);bad=[l for l in r.stdout.splitlines() if l.split('':'',1)[0] in fs];print(chr(10).join(bad) if bad else ''disabled_wait: 葉の試験 %d 本に赤なし'' % len(fs));print(r.stderr.strip()) if r.returncode>1 else None;sys.exit(1 if bad or r.returncode>1 else 0)" {files}'
