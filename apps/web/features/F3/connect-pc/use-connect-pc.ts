@@ -125,7 +125,8 @@ export function useConnectPc(from: string | null, opts: { onTaken?: (os: Os) => 
       } else {
         setOtherAccount(Boolean(r.otherAccount));
         // 別のアカウント：この PC のカード（other-account）が言うので、本文の下の知らせは出さない（下絵 v105-installed-other-account）
-        setNote(r.otherAccount ? null : r.message);
+        //   Bridge の窓の中はカードが出ない（thisPcKindOf の ⓪）ので、答えの文を本文の下に出す（K1512-UI-031）
+        setNote(r.otherAccount && where !== "app" ? null : r.message);
       }
     },
     [newCode, where],
