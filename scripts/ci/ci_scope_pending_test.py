@@ -273,6 +273,23 @@ class PendingTest(Base):
         self.assertIn("K-5", got.tickets)          # 中身の無い件名だけのコミット（K-5 feat）は今までどおり入っていない
         self.assertNotIn("K-3", got.tickets)       # ① 束の合わせの件名は今までどおり入った
 
+    def test_PEND_082_test_only_fix_is_not_impl(self) -> None:
+        """切る段の直し（件名が番号で始まり、試験とチケットだけを変える）は実装に数えない。起き：v1.0.5 束 1 の回 48330669250 で
+        「K-1532 fix: k429 の試験の enum…」が実装と数えられ、束 2 の K-1532 の試験 51 本が束 1 で流れて赤"""
+        extra = {"K-7": "apps/x/test/k7.test.ts", "K-8": "apps/x/test/k8.test.ts"}
+        cat = CATALOG + [entry(t, VER, [f]) for t, f in extra.items()]
+        write(self.r.dir, "11_tickets/tickets.json", json.dumps({"tickets": cat}, ensure_ascii=False))
+        for t, f in extra.items():
+            write(self.r.dir, f, "// 試し\n")
+        self.r.commit("K-0 chore: 版のチケットを足す")
+        self.r.commit("K-7 fix: 前の試験の数を直す", apps__x__test__old_test_ts="// 直した\n", **{"11_tickets__K-7.md": "---\nid: K-7\n---\n"})
+        self.r.commit("K-8 merge: 葉の持ち物", apps__x__src__k8_ts="export const k8 = 1;\n", apps__x__test__k8b_test_ts="// 試し\n")
+        got = ci_scope_pending.pending_tests(ci_scope, str(self.r.dir), str(self.r.dir / "11_tickets"), "HEAD", ["K-1"])
+        self.assertEqual(got.error, "")
+        self.assertIn("K-7", got.tickets)                 # 試験とチケットだけ：入っていない（外す）
+        self.assertEqual(got.tests[extra["K-7"]], ["K-7"])
+        self.assertNotIn("K-8", got.tickets)              # 実装のファイルがある：入った
+
     def test_PEND_081_impl_history_unreadable_stops(self) -> None:
         def broken(repo, head, wanted):  # noqa: ANN001
             raise RuntimeError("git log が落ちた")
@@ -280,6 +297,14 @@ class PendingTest(Base):
             got = ci_scope_pending.pending_tests(ci_scope, str(self.r.dir), str(self.r.dir / "11_tickets"), "HEAD", ["K-1"])
         self.assertIn("履歴が読めない", got.error)
         self.assertEqual(got.tests, {})
+
+    def test_PEND_083_read_file_falls_back_to_env(self) -> None:
+        """範囲の段の無い台（web の組）は tf-pending.json が無い：env CI_PENDING を読む（canvas_field_gate などが束の外を外せずに赤にしない）"""
+        with tempfile.TemporaryDirectory() as t:
+            env = {"RUNNER_TEMP": t, "CI_PENDING": json.dumps({"tickets": ["K-9"], "tests": {}})}
+            self.assertEqual(ci_scope_pending.read_file(env), ({"tickets": ["K-9"], "tests": {}}, ""))
+            self.assertEqual(ci_scope_pending.read_file({"RUNNER_TEMP": t}), ({"tickets": [], "tests": {}}, ""))
+            self.assertIn("JSON でない", ci_scope_pending.read_file({"RUNNER_TEMP": t, "CI_PENDING": "{"})[1])
 
 
 class PendingRunTest(unittest.TestCase):

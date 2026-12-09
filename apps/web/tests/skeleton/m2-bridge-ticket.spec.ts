@@ -52,23 +52,28 @@ async function codeOnScreen(page: Page): Promise<string> {
   return (await c.innerText()).trim();
 }
 /** 「つながっています」の印（見出しが「つながっています」で始まる知らせ。待っている間の知らせの本文の「「つながっています」に変わります」とは分ける） */
+//   K-1512（v1.0.5・D-191.1）：一覧が usable（K-1510）を返す今は、1 往復の確かめが済んだ行の読み上げは「使えます：〈名〉」。
+//   usable の無い前の答えは「つながっています：〈名〉」のまま。どちらも「つながった印」として見る
 const liveOn = (page: Page) =>
   page
     .getByRole("status")
-    .filter({ hasText: /^つながっています/ })
+    .filter({ hasText: /^(使えます|つながっています)：/ })
     .first();
 /** 記録はできたが、まだ最初の知らせが無い（D-090） */
 const waitingOn = (page: Page, pc: TestPc) => page.getByText(`${pc.label} はつながりました`);
 
-/** 画面のコードを PC に入れ、最初の知らせを送る → 画面が自分で「つながっています」に変わる */
+/** 画面のコードを PC に入れ、最初の知らせを送る → 画面が自分で「使えます」（前の答えは「つながっています」）に変わる。
+ *  K-1512：コードを出した小窓が開いている間、後から出た行（引き取った PC）は小窓の 2・3 段目が受け持ち、一覧に「はつながりました」の行を
+ *  並べない。最初の知らせの前は、つながった印が無いことと小窓が開いたままであることを見る（小窓は使えるになったら自分で閉じる） */
 async function connectByCode(page: Page, pc: TestPc): Promise<void> {
   const r = await pc.enterCode(await codeOnScreen(page));
   expect(r, "画面に出たコードで PC が引き取れる").toEqual({ ok: true, token: expect.stringMatching(/^kpc_/) });
-  await expect(waitingOn(page, pc), "最初の知らせの前は「つながっています」と言わない").toBeVisible();
-  await expect(liveOn(page)).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "PC をつなぐ" }), "最初の知らせの前は小窓が開いたまま").toBeVisible();
+  await expect(liveOn(page), "最初の知らせの前は「使えます」「つながっています」と言わない").toHaveCount(0);
   expect(await pc.beat(), "生きている知らせが通る（契約の 201）").toBe(201);
   await expect(liveOn(page), "画面が自分で気づく（再読み込みしない）").toBeVisible();
   await expect(liveOn(page)).toContainText(pc.label);
+  await expect(page.getByRole("dialog", { name: "PC をつなぐ" }), "使えるになったら小窓は自分で閉じる").toHaveCount(0);
 }
 
 /** 左のメニューの「チケットを作る」から作る → 詳細へ。できたチケットの id を返す（見出しの帯には主ボタンを置かない・K-138） */
@@ -200,7 +205,8 @@ test("K58-M2-03 つないでからしばらく：最後の知らせから 74 秒
   expect(await lastBeatAgo(dev, "76 seconds")).toBe(1);
   await page.reload();
   await expect(page.getByRole("region", { name: "切れています" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Bridge を起こす" })).toBeVisible();
+  // K-1512：usable の在る答えの切れた行は、この PC の行なら「つなぎ直す」・ほかの PC の行（試験の PC はブラウザの外）はボタンを出さない
+  await expect(page.getByRole("button", { name: "Bridge を起こす" })).toHaveCount(0);
   // PC が起きて知らせる → 画面が自分で戻る
   expect(await pc.beat()).toBe(201);
   await expect(liveOn(page)).toBeVisible();

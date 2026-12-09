@@ -60,9 +60,10 @@ async function open(
 }
 const sw = (page: Page, name: string) => page.getByRole("switch", { name, exact: true });
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+// 確かめの小窓は共通の Confirm（role="alertdialog"・チケットの使う部品）。本人確認の取り直し（StepUpDialog）は Dialog なので role="dialog" のまま
 const dialog = (page: Page) =>
   page
-    .getByRole("dialog")
+    .getByRole("alertdialog")
     .filter({ has: page.getByRole("heading", { name: "Claude から使える物を変える", exact: true }) });
 const bar = (page: Page) => page.locator(".k-pm-unsaved");
 const toggle3 = async (page: Page) => {
@@ -101,7 +102,7 @@ test.describe("K-1518 保存", () => {
       "3 つを「できない」にしました。使っていた 8 か所の管理者に知らせました ・ 記録に残しました",
     );
     await expect(sw(page, "チームで実行")).toHaveAttribute("aria-checked", "false");
-    await expect(page.locator(".k-pm-cell[data-changed]")).toHaveCount(0);
+    await expect(page.locator(".k-pm-cell[data-changed]:visible")).toHaveCount(0);
     await expect(bar(page)).toHaveCount(0);
     await expect.poll(() => countMcp(w.mcp, "GET /api/v1/ops/mcp_plan_caps")).toBe(1);
     await expect.poll(() => countMcp(w.mcp, "POST /api/v1/auth/step-up")).toBeGreaterThanOrEqual(1);
@@ -151,7 +152,7 @@ test.describe("K-1518 保存", () => {
     await expect(page.locator(".k-callout")).toContainText(
       "ほかの運営の人（佐野）が 10:08 に先に変えました。読み直すと、あなたの変えは消えます。読み直してから、もう一度変えてください",
     );
-    await expect(page.locator(".k-pm-cell[data-changed]")).toHaveCount(3);
+    await expect(page.locator(".k-pm-cell[data-changed]:visible")).toHaveCount(3);
     w.mcp.on.caps = () => ({ status: 200, body: { data: CAPS_LATEST } });
     await bar(page).getByRole("button", { name: "元に戻す", exact: true }).click();
     await expect.poll(() => countMcp(w.mcp, "GET /api/v1/ops/mcp_plan_caps")).toBe(2);
@@ -183,7 +184,7 @@ test.describe("K-1518 保存", () => {
     await btn(page, SAVE_LABEL).click();
     await expect.poll(() => countMcp(w.mcp, "PUT ")).toBe(2);
     await expect(dialog(page).locator('[role="alert"]')).toContainText("保存できませんでした");
-    await expect(page.locator(".k-pm-cell[data-changed]")).toHaveCount(3);
+    await expect(page.locator(".k-pm-cell[data-changed]:visible")).toHaveCount(3);
     await expect(page.locator(".k-band")).toHaveCount(0);
   });
 
@@ -444,7 +445,7 @@ test.describe("K-1518 読めない・見るだけ・守り", () => {
       .getByRole("navigation", { name: "配るものの中", exact: true })
       .getByRole("link", { name: /ひな形/ })
       .click();
-    const leave = page.getByRole("dialog").filter({ hasText: "この頁から移りますか" });
+    const leave = page.getByRole("alertdialog").filter({ hasText: "この頁から移りますか" });
     await expect(leave).toBeVisible();
     await leave.getByRole("button", { name: "戻って書き続ける", exact: true }).click();
     await expectArrived(page, /\/ops\/skills\/plans\/mcp$/);

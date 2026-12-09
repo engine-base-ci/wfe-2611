@@ -98,9 +98,9 @@ export function testPc(label: string): TestPc {
   const answered = new Set<string>();
   const answerProbe = async (beatReply: Response, session: string): Promise<void> => {
     if (!beatReply.ok) return;
-    const j = (await beatReply.json().catch(() => null)) as {
+    const j = (await beatReply.json()) as {
       data?: { probe?: { id?: unknown; challenge?: unknown } };
-    } | null;
+    } | null; // 合図の 2xx の返事は JSON の作り（読めなければ試験を赤にして訳を出す）
     const p = j?.data?.probe;
     if (!p || typeof p.id !== "string" || typeof p.challenge !== "string" || answered.has(p.id)) return;
     answered.add(p.id);
