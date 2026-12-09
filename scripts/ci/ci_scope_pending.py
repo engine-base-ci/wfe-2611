@@ -80,6 +80,35 @@ def _merged_ids(cs: ModuleType, repo: str, head: str) -> set[str]:
     return {i for s in out.splitlines() if BUNDLE_SUBJECT.match(s) for i in ID_WORD.findall(s)}
 
 
+# 試験・試験の道具のファイル（切る段が置く物）。これだけを変えたコミットは実装に数えない
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|\.(test|spec)\.[cm]?[jt]sx?$|(^|/)test_[^/]*\.py$|_test\.py$")
+
+
+def _impl_ids(cs: ModuleType, repo: str, head: str, wanted: set[str]) -> set[str]:
+    """ci_scope.impl_ids と同じ見方で、試験のファイルを除いた変えたファイルで数える。切る段の直し（件名「K-<数> fix:」で試験とチケットだけ）を
+    実装と数えると、まだ実装の無い束の試験が束 1 の回に入り必ず赤になる（v1.0.5 束 1 の回 48330669250：K-1532 の試験 51 本・2026-12-10）"""
+    if not wanted:
+        return set()
+    real = cs.impl_ids(repo, head, wanted)
+    if not real:
+        return real
+    gen = cs.generated_outputs(repo)
+    done: set[str] = set()
+    for line in cs.git(repo, "log", "--format=%H%x09%s", head).stdout.decode("utf-8", "replace").splitlines():
+        sha, _, subj = line.partition("\t")
+        m = cs.TICKET.match(subj)
+        hit = ({m.group(0)} & real) - done if m else set()
+        if not hit:
+            continue
+        r = cs.git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-z", sha)
+        files = [f for f in r.stdout.decode("utf-8", "replace").split("\0") if f and not TEST_PATH.search(f)]
+        if files and not cs._not_impl(files, gen):
+            done |= hit
+            if done == real:
+                break
+    return done
+
+
 def pending_tests(cs: ModuleType, repo: str, tickets_dir: str, head: str, leaves: list[str]) -> Pending:
     cat, err = _catalog(tickets_dir)
     if err or not cat or not leaves:
@@ -97,7 +126,7 @@ def pending_tests(cs: ModuleType, repo: str, tickets_dir: str, head: str, leaves
         return Pending({}, "")
     try:
         merged = _merged_ids(cs, repo, head)
-        merged |= cs.impl_ids(repo, head, {str(t["id"]) for t in cand} - merged)
+        merged |= _impl_ids(cs, repo, head, {str(t["id"]) for t in cand} - merged)
     except RuntimeError as e:   # ci_scope.git の失敗（止める）
         return Pending({}, f"まだ入っていない束の試験を外せない：{head} の履歴が読めない（{e}）")
     keep = _files(repo, [g for t in leaves for g in _listed((cat.get(t) or {}).get("tests"))])
