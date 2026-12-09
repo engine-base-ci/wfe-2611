@@ -1,0 +1,142 @@
+/* v1.0.5 下絵 v105-claude-cards（係 cd2）：カード「確かめ」「記録」だけの形。共通の形と --k-* の付け替えは ../frame.css（cd1）。
+   色・字・角は Claude の CSS 変数（公式 design-guidelines の名前）だけ。Kaname の印はカードに描かない。 */
+
+/* 前 → 後 */
+.ccl-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--k-s-xs);
+  min-width: 0;
+}
+.ccl-before {
+  color: var(--color-text-tertiary);
+  text-decoration: line-through;
+}
+.ccl-arrow {
+  color: var(--color-text-tertiary);
+}
+.ccl-after {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* 値の横の印（直しました・欄の誤り）。色だけに頼らず字で言う */
+.ccl-mark {
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+.ccl-mark[data-tone="fixed"] {
+  color: var(--color-text-info);
+}
+.ccl-mark[data-tone="bad"] {
+  color: var(--color-text-danger);
+}
+.ccl-bad {
+  color: var(--color-text-danger);
+}
+
+/* 範囲の切り替え（見える切り替え・メニューなし）。モバイルは全幅・高さ 44 */
+.ccl-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px;
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+}
+.ccl-seg button {
+  min-height: 32px;
+  padding: 0 var(--k-s-md);
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-text-xs-size);
+  cursor: pointer;
+}
+.ccl-seg button[aria-pressed="true"] {
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-hairline);
+}
+.ccl-seg button:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+@container ccf-card (max-width: 480px) {
+  .ccl-seg {
+    width: 100%;
+  }
+  .ccl-seg button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+}
+
+/* 記録の行（カードは 4 行まで）：時刻・誰が（Claude からの札）・何を・どれに */
+.ccl-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.ccl-log > li {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 2px var(--k-s-md);
+  padding: var(--k-s-sm) 0;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccl-log > li:first-child {
+  border-top: 0;
+}
+.ccl-when {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+  font-variant-numeric: tabular-nums;
+}
+.ccl-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ccl-what b {
+  font-weight: var(--font-weight-semibold);
+}
+.ccl-target {
+  grid-column: 2;
+  min-width: 0;
+}
+.ccl-target {
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  overflow-wrap: anywhere;
+}
+/* 全画面の対象（番号のボタン・押すと Kaname のそのチケット） */
+.ccl-target button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-info);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@container ccf-card (max-width: 480px) {
+  .ccl-log > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ccl-target {
+    grid-column: 1;
+  }
+}
+
+/* 全画面の形：日の見出し */
+.ccl-day {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-heading-xs-size);
+  font-weight: var(--font-weight-semibold);
+}

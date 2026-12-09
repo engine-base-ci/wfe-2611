@@ -16,6 +16,7 @@ import {
   TemplateUpdatePage,
 } from "@/features/F12/ops2/views-skills";
 import type { Theme } from "@/lib/theme";
+import { planMcpV105 } from "./render-v105";
 
 function Ops({ screen, crumbs, children }: { screen: OpsScreen; crumbs: Crumb[]; children: ReactNode }) {
   return (
@@ -230,7 +231,16 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
           </Shell>
         </Toaster>
       );
-    default:
-      return <p>この状態はまだありません：{id}</p>;
+    default: {
+      // v1.0.5 T9：札「Claude から使う」の状態は同じ外枠と道しるべ（配るもの › プラン）で描く
+      const v105 = planMcpV105(id);
+      return v105 ? (
+        <Ops screen="ops-skills" crumbs={[...PLANS, { label: v105.crumb }]}>
+          {v105.body}
+        </Ops>
+      ) : (
+        <p>この状態はまだありません：{id}</p>
+      );
+    }
   }
 }

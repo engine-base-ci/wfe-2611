@@ -1,0 +1,85 @@
+/* v1.0.5 で f1 に足した下絵：Claude を Kaname につなぐ許可の画面（T6）。値は全部正本のトークン（--k-*）。
+   部品の候補（共通の部品にするときはここから components/k へ移す）：.k-v105-caps（できることの並び）・.k-v105-who（誰でつなぐか） */
+.k-v105-who {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) 0;
+  border-top: 1px solid var(--k-line-soft);
+  border-bottom: 1px solid var(--k-line-soft);
+}
+.k-v105-who-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  font-size: var(--k-text-body-sm);
+}
+.k-v105-who-main b {
+  font-weight: var(--k-fw-label-md);
+}
+.k-v105-who-sub {
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-v105-who a {
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+}
+.k-v105-h {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-label-md);
+}
+.k-v105-caps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+}
+.k-v105-cap {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+.k-v105-cap-mark {
+  flex: none;
+  display: inline-flex;
+  margin-top: 3px;
+  color: var(--k-st-success);
+}
+.k-v105-cap[data-off] {
+  color: var(--k-on-surface-variant);
+}
+.k-v105-cap[data-off] .k-v105-cap-mark {
+  color: var(--k-neutral);
+}
+.k-v105-cap-detail {
+  display: block;
+  color: var(--k-on-surface-variant);
+}
+.k-v105-acts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+}
+.k-v105-acts .k-btn {
+  width: 100%;
+}
+
+/* 全部見る（12）：たたんだ中身。字の大きさ・色は できることの並びと同じ */
+.k-v105-caps-all {
+  margin-top: var(--k-s-sm);
+}
+.k-v105-caps-all > summary {
+  cursor: pointer;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v105-caps-all[open] > summary {
+  margin-bottom: var(--k-s-sm);
+}
