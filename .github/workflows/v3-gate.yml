@@ -88,6 +88,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 env:
+  WEB_SPLIT: static   # 画面の試験の組の分け方（取り台を使わない・scripts/ci/web_run.py・K-1304）
   NODE_VERSION: '22'
   PNPM_VERSION: '10'
 permissions: { contents: read }
@@ -103,6 +104,7 @@ jobs:
       - run: bash .github/ci/regen_ci.sh
   static:
     needs: regen
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
