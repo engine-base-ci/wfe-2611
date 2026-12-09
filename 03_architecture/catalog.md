@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 359（作った 302・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
+API 359（作った 309・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
 
 ## 共通の処理
 
@@ -159,8 +159,8 @@ API 359（作った 302・後のフェーズの行為だけ 20）・前の道す
 |---|---|---|---|---|---|
 | `acceptInvitation` | POST /api/v1/auth/invitations/:token/accept | 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも）／規約に同意する（どの版に同意したかが残る） | F1,F2 | 作った | K-332 |
 | `confirmInvitationJoin` | POST /api/v1/auth/invitations/confirm | 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも）／規約に同意する（どの版に同意したかが残る） | F1,F2 | 契約だけ（501） | K-422 |
-| `getOAuthConsent` | GET /api/v1/auth/oauth/consent | 取得（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 契約だけ（501） | K-1514 |
-| `decideOAuthConsent` | POST /api/v1/auth/oauth/consent | 作成・実行（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 契約だけ（501） | K-1514 |
+| `getOAuthConsent` | GET /api/v1/auth/oauth/consent | 取得（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 作った | K-1514 |
+| `decideOAuthConsent` | POST /api/v1/auth/oauth/consent | 作成・実行（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 作った | K-1514 |
 | `requestPasswordReset` | POST /api/v1/auth/password/forgot | 作成・実行（auth）— パスワードを再設定する | F1 | 作った | K-313 |
 | `resetPassword` | POST /api/v1/auth/password/reset | 作成・実行（auth）— パスワードを再設定する | F1 | 作った | K-314 |
 | `requestAdminRecovery` | POST /api/v1/auth/recovery/admin-request | 作成・実行（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 契約だけ（501） | K-305 |
@@ -268,9 +268,9 @@ API 359（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `listOpsInvoices` | GET /api/v1/ops/invoices | 取得（invoices）— 運営が月ごとの請求書を見る（お支払い待ち・払われた・期限を過ぎた・入金の並びつき） | F12 | 作った | K-983 |
 | `recordPayment` | POST /api/v1/ops/invoices/:id/payments | 作成・実行（ops）— 請求書を出し、入金を記録する | F12 | 作った | K-982 |
 | `issueOpsInvoices` | POST /api/v1/ops/invoices/issue | 作成・実行（ops）— 請求書を出し、入金を記録する | F12 | 作った | K-981 |
-| `getOpsMcpPlanCaps` | GET /api/v1/ops/mcp_plan_caps | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 契約だけ（501） | K-1517 |
-| `updateOpsMcpPlanCaps` | PUT /api/v1/ops/mcp_plan_caps | 置き換え（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 契約だけ（501） | K-1517 |
-| `previewOpsMcpPlanCaps` | POST /api/v1/ops/mcp_plan_caps/impact | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 契約だけ（501） | K-1517 |
+| `getOpsMcpPlanCaps` | GET /api/v1/ops/mcp_plan_caps | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-1517 |
+| `updateOpsMcpPlanCaps` | PUT /api/v1/ops/mcp_plan_caps | 置き換え（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-1517 |
+| `previewOpsMcpPlanCaps` | POST /api/v1/ops/mcp_plan_caps/impact | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-1517 |
 | `listOpsMembers` | GET /api/v1/ops/members | 取得（ops_members）— 生きている運営の人を作った順に見る（できること・パスキー・自分・最後の 1 人の印） | F12 | 作った | K-985 |
 | `addOpsMember` | POST /api/v1/ops/members | 作成・実行（ops）— 運営の人を足し、できることを決める | F12 | 作った | K-985 |
 | `updateOpsMemberCaps` | PATCH /api/v1/ops/members/:id | 更新（ops）— 運営の人を足し、できることを決める | F12 | 作った | K-1009 |
@@ -326,10 +326,10 @@ API 359（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `updateMyDevice` | PATCH /api/v1/bridge/devices/:id | 更新（bridge）— 自分の PC をつなぐ | F3 | 作った | K-364 |
 | `revokeMyDevice` | DELETE /api/v1/bridge/devices/:id | 削除（bridge）— 自分の PC をつなぐ | F3 | 作った | K-362 |
 | `checkMyDeviceBrowser` | POST /api/v1/bridge/devices/:id/browser-check | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-365 |
-| `askDeviceProbe` | POST /api/v1/bridge/devices/:id/probe | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 契約だけ（501） | K-1510 |
+| `askDeviceProbe` | POST /api/v1/bridge/devices/:id/probe | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
 | `sendHeartbeat` | POST /api/v1/bridge/heartbeat | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `createPairingCode` | POST /api/v1/bridge/pairing-codes | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1512 |
-| `reportProbeResult` | POST /api/v1/bridge/probes/:id/result | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 契約だけ（501） | K-1510 |
+| `reportProbeResult` | POST /api/v1/bridge/probes/:id/result | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
 | `downloadBridgeRelease` | GET /api/v1/bridge/releases/:name/file | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `getLatestBridgeRelease` | GET /api/v1/bridge/releases/latest | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `listCredentials` | GET /api/v1/credentials | 取得（credentials）— 預けたログイン情報を名前の順に見る（自分の個人とワークスペース） | F3 | 作った | K-351 |
