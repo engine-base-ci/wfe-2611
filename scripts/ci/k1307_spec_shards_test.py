@@ -57,7 +57,7 @@ def step(job: str, prefix: str) -> dict:
 
 def ctx(shards: str, parts: str = "", part: str = "", full: str = "true", gates: str = "") -> dict[str, object]:
     return {"matrix.part": part, f"{SO}.spec_shards": shards, f"{SO}.spec_parts": parts, "steps.spec_shards.outputs.spec_shards": shards,
-            "steps.scope.outputs.full": full, "steps.scope.outputs.gates": gates}
+            "steps.scope.outputs.full": full, "steps.scope.outputs.gates": gates, "steps.scope.outputs.bundle": "false"}   # 束の範囲の回でない（2026-12-09）
 
 
 def runs(job: str, c: dict[str, object]) -> list[str]:

@@ -160,17 +160,18 @@ class PendingTest(Base):
         self.assertFalse(p["jobs"]["unit"])
         self.assertEqual(p["unit_shards"], 0)
 
-    def test_PEND_013_stage_full_excludes(self) -> None:
+    def test_PEND_013_stage_wide_change_stays_scoped_and_excludes(self) -> None:
+        """広い変更（lockfile）でも束の範囲の回は全部に倒さない（2026-12-09 PM14 の決め）。まだ入っていない束の試験は選ばない"""
         self.leaf_commit()
         self.r.commit("v1.0.5-1 feat: 広い", pnpm_lock_yaml="lockfileVersion: '9.0'\n# 版\n")
         p = self.stage()
-        self.assertEqual(p["mode"], "full", p["reasons"])
-        self.assertEqual(p["unit_files"], [])                           # 全部の回は全部（ただし外した試験を除く）
-        self.assertIn(f"--exclude={PEND_UNIT}", p["coverage_args"])
-        self.assertIn(f"--exclude={NOT_BUNDLE_TEST}", p["coverage_args"])
-        self.assertNotIn(f"--exclude={LEAF_TEST}", p["coverage_args"])
-        self.assertFalse(any(PEND_WEB in a or PEND_PY in a for a in p["coverage_args"]))   # vitest に渡すのは単体の試験だけ
+        self.assertEqual(p["mode"], "scoped", p["reasons"])
+        self.assertIn(("lockfile", "pnpm-lock.yaml"), p["wide_reasons"])
+        self.assertIn(LEAF_TEST, p["unit_files"])
+        self.assertNotIn(PEND_UNIT, p["unit_files"])
+        self.assertNotIn(NOT_BUNDLE_TEST, p["unit_files"])
         self.assertNotIn(PEND_PY, p["py_tests"])
+        self.assertEqual(p["coverage_args"], ["--coverage.enabled=false"])
 
     # ---------------------------------------------------------------- 全部の回（scope=full・束の一部の leaves）
     def test_PEND_020_full_scope_partial_leaves(self) -> None:

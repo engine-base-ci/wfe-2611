@@ -257,10 +257,12 @@ def yrun(script): return json.dumps(script, ensure_ascii=False) if re.search(r"[
 # 重い検査（K-172・D-133.7）：scope=ticket では、範囲の台本の出力 gates（",27,57," の形）に入っているときだけ流す。scope=full は全部。
 #   G27 は spec の「層の棚卸し」（static にも同じ番号の別の段がある）。database の組は static の出力、spec の組は自分の scope の段を見る
 HEAVY = {27: "spec", 36: "database", 38: "spec", 47: "spec", 56: "spec-2", 57: "spec", 62: "spec"}   # G56 は spec-2 の組（K-323）
+# 束の範囲の回（出力 bundle が true）は、spec の組の段のうち ci_scope.json の bundle_gates で道が当たる物（出力 gates）だけ。版の全体の検査は全部の回だけ（2026-12-09・ci_scope_bundle.py）
+def bundle_if(gid): return f" && (steps.scope.outputs.bundle != 'true' || contains(steps.scope.outputs.gates, ',{gid},'))"
 def gate_if(g):
     split = f" && {SPEC_SPLIT_OWN} < 2" if g["job"] == "spec" and g["id"] in SPEC_SPLIT else ""   # 分ける回は spec-parts が流す（K-1307）
     if HEAVY.get(g["id"]) != g["job"]:
-        return "!cancelled()" + split
+        return "!cancelled()" + split + (bundle_if(g["id"]) if g["job"] in SPEC_GROUPS else "")
     src = "needs.static.outputs" if g["job"] == "database" else "steps.scope.outputs"
     return f"!cancelled(){split} && ({src}.full == 'true' || contains({src}.gates, ',{g['id']},'))"
 def step(g): return f'      - name: "G{g["id"]} {g["name"]}{" [CRITICAL]" if g["id"] in FG.get("kaname_critical_gates", []) else ""}"\n        if: ${{{{ {gate_if(g)} }}}}\n' + (f"        env:\n{g['env']}" if g.get("env") else "") + (f"        run: |\n" + "".join(f"          {l}\n" for l in g["script"].rstrip("\n").split("\n")) if "\n" in g["script"] else f"        run: {yrun(g['script'])}\n")   # 前の検査が赤でも次の検査を流す（赤を全部いっぺんに見る。job は赤のまま）
@@ -361,7 +363,7 @@ SPEC_PARTS = f"""
         if: ${{{{ !cancelled() && matrix.part == 'g57' && (steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.gates, ',57,')) }}}}
         run: {yrun(G57['script'])}
       - name: "G65.p {G65['name']}（G65 の並びを SPEC_SHARDS の数に分けた 1 組・K-1307）"
-        if: ${{{{ !cancelled() && startsWith(matrix.part, 'g65-') }}}}
+        if: ${{{{ !cancelled() && startsWith(matrix.part, 'g65-'){bundle_if(65)} }}}}
         run: python3 scripts/ci/spec_run.py g65
 {hook_note()}      - uses: actions/upload-artifact@v4
         if: ${{{{ always() && hashFiles('junit/*.xml') != '' }}}}
@@ -382,7 +384,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "CI の範囲（ticket＝そのチケットの中身だけ・stage＝段の範囲の回（入力 leaves の葉が変えた所に関わる試験だけ・選べない変更は全部・K-1500）・full＝全部。stage と full は段の CI のときだけ・ticket-flow）"
+        description: "CI の範囲（ticket＝そのチケットの中身だけ・stage＝束の範囲の回（入力 leaves の葉と変えた所に当たる試験と検査だけ・全部に倒さない・版の全体の検査は full の回だけ・K-1500）・full＝全部。stage と full は段の CI のときだけ・ticket-flow）"
         type: choice
         options: [ticket, stage, full]
         default: full

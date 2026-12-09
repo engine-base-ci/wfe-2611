@@ -121,8 +121,9 @@ class SameGates(unittest.TestCase):
                     if gid in HEAVY:
                         self.assertEqual(cond, f"${{{{ !cancelled(){split} && (steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.gates, ',{gid},')) }}}}",
                                          "重い検査の条件は前と同じ（範囲は自分の組の scope の段から）")
-                    else:
-                        self.assertEqual(cond, f"${{{{ !cancelled(){split} }}}}", "前の段が赤でも流す（条件は前と同じ）")
+                    else:   # 束の範囲の回（出力 bundle）は bundle_gates で道が当たる段だけ・版の全体の検査は全部の回だけ（2026-12-09）
+                        bundle = f" && (steps.scope.outputs.bundle != 'true' || contains(steps.scope.outputs.gates, ',{gid},'))"
+                        self.assertEqual(cond, f"${{{{ !cancelled(){split}{bundle} }}}}", "前の段が赤でも流す・束の範囲の回は当たる段だけ")
                     self.assertNotIn("continue-on-error", s)
                     want_env = yaml.safe_load(g["env"]) if g.get("env") else None
                     self.assertEqual(s.get("env"), want_env, "段の env（本線との分かれ目 CI_BASE など）は前と同じ")
