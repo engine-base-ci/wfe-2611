@@ -274,7 +274,7 @@ class Workflow(unittest.TestCase):
         hits = [s for s in JOBS["static"]["steps"] if s.get("id") == "spec_shards"]
         self.assertEqual(len(hits), 1)
         s = hits[0]
-        self.assertEqual(s.get("env"), {"SPEC_SHARDS_VAR": "${{ vars.SPEC_SHARDS }}"})
+        self.assertEqual(s.get("env"), {"SPEC_SHARDS_VAR": ""}, "束の形は変数を読まない：空＝1")
         self.assertEqual(s["run"].strip(), 'python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"')
         self.assertEqual(s.get("if"), "${{ !cancelled() }}", "static の前の段が赤でも流す（spec の組の自分の段と同じ数を出す）")
         own = [x for x in JOBS["spec"]["steps"] if x.get("id") == "spec_shards"]

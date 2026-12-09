@@ -454,7 +454,7 @@ class ManyWorkflow(unittest.TestCase):
         st = JOBS["static"]
         sh = [s for s in st["steps"] if s.get("id") == "shards"]
         self.assertEqual(len(sh), 1)
-        self.assertEqual(sh[0]["env"], {"WEB_SHARDS_VAR": "${{ vars.WEB_SHARDS }}"})
+        self.assertEqual(sh[0]["env"], {"WEB_SHARDS_VAR": "20"}, "束の形は変数を読まない：分ける数はコード（05_flow/build_testplan.py の WEB_SHARDS_IN_CODE）")
         self.assertEqual(sh[0]["run"], 'python3 scripts/ci/web_run.py shards --github-output "$GITHUB_OUTPUT"')
         self.assertNotIn("vars.", sh[0]["run"])
         self.assertNotIn("if", sh[0], "毎回流す（変数が無い回も 1 を出す）")

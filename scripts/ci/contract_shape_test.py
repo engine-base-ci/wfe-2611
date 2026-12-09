@@ -49,6 +49,24 @@ ZOD = (ROOT / "packages" / "contracts" / "src" / "schemas.ts").read_text(encodin
 REGISTRY = (ROOT / "packages" / "contracts" / "src" / "registry.ts").read_text(encoding="utf-8")
 TYPES = (ROOT / "08_api" / "types.ts").read_text(encoding="utf-8")
 
+
+def _pending_ops() -> frozenset[str]:
+    """束の回：同じ版のまだ入っていない束のチケットの apis:（その束の回と版の回で見る口）。束の回でなければ空。
+    外す元が読めない回は黙って外さず SystemExit（scripts/ci/ci_scope_pending.py と同じ）"""
+    import os
+    import ci_scope_pending
+    pending, err = ci_scope_pending.read_file(os.environ)
+    if err:
+        raise SystemExit(f"外す元が読めない（{err}）")
+    if not pending["tickets"]:
+        return frozenset()
+    rows = json.loads((ROOT / "11_tickets" / "tickets.json").read_text(encoding="utf-8"))["tickets"]
+    want = set(pending["tickets"])
+    return frozenset(str(o) for t in rows if t.get("id") in want for o in (t.get("apis") or []))
+
+
+PENDING_OPS = _pending_ops()
+
 # INPUTS・RESPONSES の欄の型の名前として作り手（05_flow/build_api.py の _ftype）が表せるもの。後ろの ? は null を許す（any には付けない）
 VOCAB = {"string", "integer", "number", "boolean", "object", "array", "uuid", "uuid[]", "string[]"}
 
