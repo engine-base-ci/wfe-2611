@@ -123,7 +123,10 @@ export function ConnectPc({ from }: { from: string | null }) {
           onSwitch={() => void s.connectLocal(true)}
         />
       ) : null}
-      {s.where === "app" && (!mine || usableOf(mine) !== "ready") ? (
+      {/* Bridge の窓の中の「つなぎました・確かめています」は、つなぐのが失敗していない間だけ（K1512-UI-031）。
+          POST /pair の失敗（別のアカウント・届かない・ほか）は本文の下の知らせ（s.note）が言い、コードの口の失敗は problemNote が言う。
+          窓の中で s.note が入るのは connectLocal の失敗の枝だけ（成功の枝は null）・problem（wait・code）が入るのはコードの口の失敗だけ */}
+      {s.where === "app" && !s.note && !s.problem && (!mine || usableOf(mine) !== "ready") ? (
         <p role="status" className="k-pc-note">
           {APP_CHECKING}
         </p>

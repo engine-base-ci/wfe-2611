@@ -216,7 +216,8 @@ export async function pairViaLocal(
     if (r.ok) return { ok: true };
     return {
       ok: false,
-      message: j.message ?? `うまくいきませんでした（${r.status}）`,
+      // 空の message も「失敗の文が無い」として扱う（窓の中で本文の下に何も出ず「確かめています」が残らないように・K1512-UI-031）
+      message: j.message || `うまくいきませんでした（${r.status}）`,
       ...(j.reason === "other_account" ? { otherAccount: true } : {}),
     };
   } catch {
