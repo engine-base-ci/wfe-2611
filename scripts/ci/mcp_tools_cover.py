@@ -17,10 +17,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ci_scope_pending  # noqa: E402
 
 TOOLS_DIR = "apps/api/src/mcp/tools"
 OUT = "apps/api/src/mcp/tools/all.generated.ts"
@@ -312,7 +316,27 @@ def check_tools(tools: list[ToolRef], eps: dict[str, Endpoint]) -> list[str]:
     return ng
 
 
+def pending_ops(root: Path) -> tuple[set[str], str]:
+    """束の回：同じ版のまだ入っていない束のチケットの apis:（その束が道具か外す訳を決める口）。束の回でなければ空"""
+    pending, err = ci_scope_pending.read_file(os.environ)
+    if err or not pending["tickets"]:
+        return set(), err
+    cat = root / "11_tickets/tickets.json"
+    if not cat.is_file():
+        return set(), ""   # 目録の無い作りものの木は外さない（ci_scope_pending と同じ）
+    try:
+        rows = json.loads(cat.read_text(encoding="utf-8"))["tickets"]
+    except (OSError, ValueError, KeyError) as e:
+        return set(), f"11_tickets/tickets.json を読めない（{type(e).__name__}）"
+    want = set(pending["tickets"])
+    return {str(o) for t in rows if t.get("id") in want for o in (t.get("apis") or [])}, ""
+
+
 def cmd_check(root: Path, require_all: bool) -> int:
+    later, err = pending_ops(root)
+    if err:
+        print(f"{TAG} NG 外す元: {err}", file=sys.stderr)
+        return 1
     try:
         endpoints = read_endpoints(root)
     except (OSError, ValueError, KeyError) as e:
@@ -323,8 +347,8 @@ def cmd_check(root: Path, require_all: bool) -> int:
     ng = check_tools(tools, eps)
     covered = {op for t in tools if t.ops for op in t.ops if op in eps}
     for e in endpoints:
-        if _auto_excluded(e) or e.op in IN_SCOPE or e.op in EXCLUDED or e.op in covered:
-            continue
+        if _auto_excluded(e) or e.op in IN_SCOPE or e.op in EXCLUDED or e.op in covered or e.op in later:
+            continue   # later：まだ入っていない束の口は、その束の回と版の回で見る
         ng.append(f"{TAG} NG {REGISTRY}: 口 {e.op} は範囲を決めていない口（道具を作るか、外す訳を EXCLUDED に書く）")
     missing = sorted(op for op in IN_SCOPE if op in eps and op not in covered)
     if require_all:
