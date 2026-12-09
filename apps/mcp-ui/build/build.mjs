@@ -161,8 +161,7 @@ async function main() {
   const next = await prettier.format(text, { ...config, filepath: out });
   if (o.check) {
     const now = existsSync(out) ? readFileSync(out, "utf8") : null;
-    if (now !== next)
-      throw new Stop([[OUT, "古い（node apps/mcp-ui/build/build.mjs で作り直す）"]]);
+    if (now !== next) throw new Stop([[OUT, "古い（node apps/mcp-ui/build/build.mjs で作り直す）"]]);
   } else {
     mkdirSync(dirname(out), { recursive: true });
     if (!existsSync(out) || readFileSync(out, "utf8") !== next) writeFileSync(out, next);
