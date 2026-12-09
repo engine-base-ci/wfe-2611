@@ -3,14 +3,18 @@
 //   claimPairingCode（PC。まだ印が無い・コードそのものが鍵・1 分 5 回）→ PC の印を 1 回だけ返す
 //   sendHeartbeat（PC の印）→ 最後に見えた時刻・自己診断・版。古い Bridge には「古い」を足す（E-CONN-012）
 //   listMyDevices（本人）→ 自分の PC（アカウント全体・D-128.137）。印もハッシュも返さない
-//   getLatestBridgeRelease・downloadBridgeRelease（本人か PC の印）→ 配布物（D-015・D-109）
-// DB に書くのは関門 C2 の関数（app.bridge_code_new・app.bridge_code_claim・app.bridge_beat）だけ。ログに接続コードと PC の印を出さない
+//   getLatestBridgeRelease・downloadBridgeRelease（本人か PC の印）→ 配布物（D-015・D-109）。?version= で版の比べ・Mac は CPU で選ぶ（K-1510・D-191.2・D-191.4）
+//   askDeviceProbe（本人）・reportProbeResult（PC の印）→ 1 往復の確かめ（K-1510・D-191.1）。知らせの答えの probe でも確かめを渡す
+// DB に書くのは関門 C2 の関数（app.bridge_code_new・app.bridge_code_claim・app.bridge_beat・app.bridge_beat_probe・app.bridge_probe_ask・app.bridge_probe_result）だけ。ログに接続コード・PC の印・challenge を出さない
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type pg from "pg";
 import { KanameError } from "@kaname/errors";
 import type { ObjectStore } from "@kaname/storage";
 import type { TenantContext } from "@kaname/db/context";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import {
+  MANIFEST,
   isListed,
   legacyInstaller,
   pickInstaller,
@@ -20,6 +24,7 @@ import {
 } from "../../../auth/bridge-release.js";
 import { cleanLabel, newCode, newDeviceToken, normalizeCode, normalizeMachineId, sha256 } from "./code.js";
 import { rawBody } from "../../F5/delegate/bridge.js";
+import { compareBridgeVersion, newChallenge, parseProbeResult, probeCode } from "./probe.js";
 
 /** この版より古い Bridge には仕事を渡さない（apps/bridge/src/loop.ts の BRIDGE_PROTOCOL と揃える） */
 export const BRIDGE_PROTOCOL_MIN = 5;
@@ -68,6 +73,14 @@ const fromCatalog = (code: string, extra: Record<string, unknown> = {}): HookRep
 };
 const OS = new Set(["mac", "win"]);
 const ARCH = new Set(["arm64", "x64"]);
+const unauthenticated = (): HookReply => ({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
+/** DB に書けない・読めない：503・E-PAGE-003。ログは口の名前と例外の名前だけ（PC の印・challenge・DB の文を出さない・D-130.2） */
+const dbDown = (op: string, e: unknown): HookReply => {
+  console.error(`[bridge] ${op}: DB に書けなかった（${(e as Error)?.name ?? "Error"}）`);
+  return { status: 503, body: new KanameError("E-PAGE-003").toJSON() };
+};
+/** 知らせの protocol は整数だけ持つ（ほかは null） */
+const protocolOf = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) ? v : null);
 
 export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
   /** 外の置き場のファイルの期限つき URL（関門 C4 が置き場の仕組みで作る・D-128.153・D-128.160）。
@@ -169,7 +182,15 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
         const version = typeof a.input["version"] === "string" ? a.input["version"].slice(0, 40) : null;
         let alive: boolean;
         let browser: string | null;
+        let probe: unknown;
         try {
+          // 1 往復の確かめ（K-1510）：知らせの前に、要れば確かめを作り、答えを待っている確かめを受け取る（challenge は毎回作り、使わなければ捨てる）
+          const p = await d.appPool.query<{ p: unknown }>("select app.bridge_beat_probe($1, $2, $3) as p", [
+            sid,
+            protocolOf(a.input["protocol"]),
+            newChallenge(),
+          ]);
+          probe = p.rows[0]?.p ?? null;
           const ok = await d.appPool.query<{ ok: boolean }>("select app.bridge_beat($1, $2::jsonb, $3) as ok", [
             sid,
             raw === undefined && !outdated ? null : JSON.stringify(withVersion),
@@ -191,7 +212,7 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
         }
         if (!alive) return { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } };
         // device_id はその PC の番号（sessions.id＝一覧 listMyDevices の id）。PC の印ではない（K-360・画面が「この行はこの PC か」を見分ける）
-        return { status: 201, body: { data: { ok: true, browser, outdated, device_id: sid } } };
+        return { status: 201, body: { data: { ok: true, browser, outdated, device_id: sid, probe } } };
       },
     },
     listMyDevices: {
@@ -205,7 +226,11 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
       before: async (a: HookArgs) => {
         const s = await releaseState({ ...d.release, sign: manifestSigner(a.ctx) });
         if (s.state === "unreachable") return fromCatalog("E-PAGE-007");
-        if (s.state === "none") return { status: 200, body: { data: { released: false } } };
+        // 入れた版との比べ（D-191.2）：?version= を付けた時だけ compare を足す（付けない時は前の形のまま）
+        const installed = a.c.req.query("version");
+        const asked = installed !== undefined;
+        if (s.state === "none")
+          return { status: 200, body: { data: asked ? { released: false, compare: "unknown" } : { released: false } } };
         const os = a.c.req.query("os") ?? "";
         const arch = a.c.req.query("arch") ?? "";
         const f = OS.has(os) && ARCH.has(arch) ? pickUpdate(s.m, os as "mac" | "win", arch as "arm64" | "x64") : null;
@@ -219,9 +244,60 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
               version: s.m.version,
               released_at: s.m.released_at,
               update: f && link?.ok ? { name: f.name, url: link.url, sha256: f.sha256, size: f.size } : null,
+              ...(asked ? { compare: compareBridgeVersion(installed, s.m.version) } : {}),
             },
           },
         };
+      },
+    },
+    askDeviceProbe: {
+      before: async (a: HookArgs) => {
+        // 本人が押して確かめ直す（K-1510）。持ち主の確かめは DB の関数（app.account_members）でもう 1 度（D-128.166）
+        let v: { result: string; probe_id?: string; asked_at?: string } | null;
+        try {
+          const r = await d.appPool.query<{ v: typeof v }>("select app.bridge_probe_ask($1, $2, $3) as v", [
+            a.ctx.userId,
+            a.id,
+            newChallenge(),
+          ]);
+          v = r.rows[0]?.v ?? null;
+        } catch (e) {
+          return dbDown("askDeviceProbe", e);
+        }
+        if (!v) return { status: 404, body: { error: "not_found", code: "NOT_FOUND" } };
+        if (v.result === "asleep") return fromCatalog("E-CONN-018");
+        if (v.result === "old") return fromCatalog("E-CONN-019");
+        return {
+          status: 200,
+          body: {
+            data: { probe_id: v.probe_id, state: "checking", asked_at: new Date(String(v.asked_at)).toISOString() },
+          },
+        };
+      },
+    },
+    reportProbeResult: {
+      before: async (a: HookArgs) => {
+        const sid = a.ctx.sessionId;
+        if (!sid) return unauthenticated();
+        // 理由の文は Bridge が書いたまま読む（入口の字のそろえの前）。形は入口が契約の strict な形で確かめ済み
+        const body = await rawBody(a);
+        const parsed = parseProbeResult(body);
+        if (!parsed.ok) return invalid(parsed.field, parsed.message);
+        const p = parsed.value;
+        let state: string | null;
+        try {
+          // 答えが合うかは DB の関数が challenge と比べる。番号は「合わない」の時の物を先に決めて渡す（ready なら関数が捨てる）
+          const r = await d.appPool.query<{ v: string | null }>(
+            "select app.bridge_probe_result($1, $2, $3, $4, $5, $6) as v",
+            [sid, a.id, p.ok, p.answer, probeCode(p.ok, false, p.code), p.ok ? null : p.detail],
+          );
+          state = r.rows[0]?.v ?? null;
+        } catch (e) {
+          return dbDown("reportProbeResult", e);
+        }
+        // その PC の今の確かめでない（無い・別の PC・もう答えた・切れた・替わった）：どれも同じ 404（欄・details を付けない）
+        if (!state) return fromCatalog("E-CONN-020");
+        return { status: 200, body: { data: { state } } };
       },
     },
     downloadBridgeRelease: {
@@ -230,11 +306,19 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
         const s = await releaseState({ ...d.release, sign: manifestSigner(a.ctx) });
         if (s.state === "unreachable") return fromCatalog("E-PAGE-007");
         if (OS.has(name)) {
-          // 人が受け取るインストーラ（目録にあれば目録のもの。目録にあるのにファイルが無ければ前の探し方に落とす）
-          const inst = s.state === "ok" ? pickInstaller(s.m, name as "mac" | "win") : null;
+          const os = name as "mac" | "win";
+          // Mac の CPU（D-191.4）：arm64・x64 だけ。mac 以外の名前では見ない
+          const rawArch = os === "mac" ? a.c.req.query("arch") : undefined;
+          if (rawArch !== undefined && !ARCH.has(rawArch)) return invalid("arch", "arm64 か x64 を指定してください");
+          const arch = rawArch as "arm64" | "x64" | undefined;
+          // 人が受け取るインストーラ（目録にあれば目録のもの。Universal が先・無ければ CPU どおり・Intel に arm64 を渡さない）
+          const inst = s.state === "ok" ? pickInstaller(s.m, os, arch) : null;
           const viaManifest = s.state === "ok" && inst ? await give(a.ctx, s.from, inst.name) : null;
           if (viaManifest) return viaManifest;
-          const legacy = legacyInstaller(d.release.dir, name as "mac" | "win");
+          // 前の探し方に落とすのは、手元のフォルダに目録のファイルが無い時だけ（目録が無い頃の置き方）。
+          //   目録のファイルが在れば、読めても読めなくても落とさない（壊れた目録・win の universal・目録で選べない）
+          const legacyDir = d.release.dir && !existsSync(join(d.release.dir, MANIFEST)) ? d.release.dir : "";
+          const legacy = legacyInstaller(legacyDir, os, arch);
           const viaDir = legacy ? await give(a.ctx, "dir", legacy) : null;
           return viaDir ?? fromCatalog("E-CONN-014");
         }

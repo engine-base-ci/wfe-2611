@@ -1,0 +1,55 @@
+/* 配るもの › プラン › Claude から使う（K-1518）の見た目（k-pm-）。値は全部 --k-*（足す値なし）。入り切りは共通の部品 components/k/switch.css */
+.k-pm-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-sm);
+}
+.k-pm-desc {
+  flex-basis: 100%;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-pm-planhead {
+  display: flex;
+  flex-direction: column;
+}
+.k-pm-planhead span {
+  font-size: var(--k-text-label-md);
+  color: var(--k-on-surface-variant);
+}
+.k-pm-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border: var(--k-c-band-notice-warn-border);
+  border-color: transparent;
+  border-radius: var(--k-r-md);
+}
+.k-pm-cell[data-changed] {
+  background: var(--k-st-warning-soft);
+  border-color: var(--k-st-warning-line);
+}
+.k-pm-unsaved {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm) var(--k-s-md);
+  padding: var(--k-s-sm) var(--k-s-md);
+  border: var(--k-c-band-notice-warn-border);
+  border-radius: var(--k-r-field);
+  background: var(--k-st-warning-soft);
+  font-size: var(--k-text-body);
+}
+.k-pm-confirm {
+  max-height: calc(var(--k-s-2xl) * 5);
+  overflow-y: auto;
+}
+/* 影響の数 3 つは 1 列（縦に 3 つ・決め P30） */
+.k-pm-confirm .k-op-stats {
+  grid-template-columns: minmax(0, 1fr);
+}
