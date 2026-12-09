@@ -147,7 +147,12 @@ export function useCard(card: CardName): CardState {
       },
       callTool: async (name, args) => {
         try {
-          return (await app.callServerTool({ name, arguments: args })) as unknown as ToolResultLike;
+          // callServerTool は進みの印（params._meta.progressToken）を必ず足す。Claude へ送る tools/call は { name, arguments } だけにする
+          //   （同じ入力の呼び直しが同じ体になる・K1519-UI-008・015・025・027・032）。進みは受けない（答えを待つだけ）
+          return (await app.request({
+            method: "tools/call",
+            params: { name, arguments: args },
+          })) as unknown as ToolResultLike;
         } catch {
           return HOST_CALL_FAILED;
         }

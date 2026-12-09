@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/k";
 import { Acts, Card, CardHead, CardSkel, CardState, Facts, type Act, type Fact } from "../frame";
-import { STAGE_TONE, type Stage } from "./list";
+import { CARD_STAGE_TONE, type Stage } from "./list";
 import { ONE_MOCKS } from "./one.mocks";
 
 const OPEN: Act = { label: "Kaname で開く", variant: "outlined", external: true };
@@ -13,7 +13,7 @@ const ASK: Act = { label: "Claude に頼む", variant: "primary" };
 
 function facts(stage: Stage, last: ReactNode, specs = "3 つのうち 1 つ済み"): readonly Fact[] {
   return [
-    { label: "状態", value: <Badge tone={STAGE_TONE[stage]}>{stage}</Badge> },
+    { label: "状態", value: <Badge tone={CARD_STAGE_TONE[stage]}>{stage}</Badge> },
     { label: "担当", value: "高本" },
     { label: "期限", value: "11/04（あと 2 日）" },
     { label: "確認項目", value: specs },
@@ -105,7 +105,7 @@ function Body({ id }: { id: string }) {
           <CardHead title="京蟻 10 月の定例の議事録を送る" sub="JD-112 ・ 受託開発" />
           <Facts
             items={[
-              { label: "状態", value: <Badge tone={STAGE_TONE["完了"]}>完了</Badge> },
+              { label: "状態", value: <Badge tone={CARD_STAGE_TONE["完了"]}>完了</Badge> },
               { label: "担当", value: "鈴木" },
               { label: "期限", value: "10/31" },
               { label: "確認項目", value: "2 つ全部済み" },

@@ -17,8 +17,9 @@ export interface TicketRow {
 }
 export type Stage = "未着手" | "作業中" | "確認中" | "承認待ち" | "実行中" | "完了";
 
-/** 状態の札の色（Claude の意味の色に向く：progress＝info・ai＝secondary の面） */
-export const STAGE_TONE: Record<Stage, BadgeTone> = {
+/** Claude のカードの状態の札の色（Claude の意味の色に向く：progress＝info・ai＝secondary の面）。本番のカードの stageTone（apps/mcp-ui/cards/list/model.ts）と同じ組。
+ *  Kaname の画面の色の段（components/k/tone.ts の STAGE_TONE）とは別の物（カードは Claude の色で描く）*/
+export const CARD_STAGE_TONE: Record<Stage, BadgeTone> = {
   未着手: "neutral",
   作業中: "progress",
   確認中: "ai",
@@ -59,7 +60,7 @@ function Rows({ rows, picked }: { rows: readonly TicketRow[]; picked?: string })
               <b>{r.title}</b>
             </span>
             <span className="ccc-row-meta">
-              <Badge tone={STAGE_TONE[r.stage]}>{r.stage}</Badge>
+              <Badge tone={CARD_STAGE_TONE[r.stage]}>{r.stage}</Badge>
               <span className="ccc-row-who">{r.who}</span>
               <span className="ccc-row-due" data-late={r.late ? "" : undefined}>
                 {r.late ? `${r.due} 期限切れ` : `${r.due} まで`}
@@ -192,7 +193,7 @@ function Full({ id }: { id: string }) {
               </button>
             ),
           },
-          { key: "stage", header: "状態", cell: (r) => <Badge tone={STAGE_TONE[r.stage]}>{r.stage}</Badge> },
+          { key: "stage", header: "状態", cell: (r) => <Badge tone={CARD_STAGE_TONE[r.stage]}>{r.stage}</Badge> },
           { key: "who", header: "担当", cell: (r) => r.who },
           {
             key: "due",

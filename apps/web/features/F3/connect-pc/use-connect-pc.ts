@@ -124,7 +124,8 @@ export function useConnectPc(from: string | null, opts: { onTaken?: (os: Os) => 
         setNote(where === "app" ? null : "この PC の Bridge にコードを渡しました。アプリからの返事を待っています…");
       } else {
         setOtherAccount(Boolean(r.otherAccount));
-        setNote(r.message);
+        // 別のアカウント：この PC のカード（other-account）が言うので、本文の下の知らせは出さない（下絵 v105-installed-other-account）
+        setNote(r.otherAccount ? null : r.message);
       }
     },
     [newCode, where],
