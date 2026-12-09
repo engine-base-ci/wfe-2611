@@ -48,6 +48,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ci_scope_pending  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 DEFAULT_ROOT = HERE.parent.parent
 TICKETS_REL = "11_tickets"
@@ -65,6 +68,7 @@ MOCK_ARRAY = re.compile(r"export\s+const\s+MOCKS\b[^=]*=\s*\[(.*?)\n\];", re.S)
 MOCK_ENTRY = re.compile(r"\{\s*id:\s*\"([^\"]+)\",[^{}]*?\bticket:\s*\"([^\"]*)\"[^{}]*?\}", re.S)
 TICKET_ID = re.compile(r"^K-\d+$")
 FLOW_YAML = "ticket-flow.yaml"
+BUNDLE_IN = re.compile(r"^v\d+\.\d+\.\d+-\d+ feat: 束")   # 束の形（bundle.py）：束の葉の持ち物は束の実装のコミットにまとまる（葉ごとの取り込みのコミットは無い）
 LEAF_IN = re.compile(r"^(K-\d+) merge: 葉の持ち物を段の枝に入れる(（[^）]*）)?$")   # ticket-flow の merge.py enter_leaf・stagefix.py の件名
 COMMIT_SEP = "\x1e"
 INTEG_IN = re.compile(r"^K-\d+ merge: 段 .+?(の持ち物を統合の枝に入れる|を統合の枝に入れる（[^）]*）)$")   # ticket-flow の integq.py の _put と段リーダーの直し
@@ -505,11 +509,15 @@ def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, 
         return bad, [f"統合の枝の回（分かれ目 {ref} から段を統合の枝に入れるコミットがある）：葉の取り込みは段ごとにまとまるので、"
                      "葉ごとの差分は見ない"]
     commits = leaf_commits(log)
+    bundle = {f for subject, files in log if BUNDLE_IN.match(subject) for f in files}   # 束の形の回は束の実装のコミットの和を葉の持ち物とみる
     for tid in leaves:
         head = tickets.get(tid)
         if head is None:
             continue
-        if tid not in commits:
+        if tid not in commits and bundle:
+            if not has_positive(head):
+                bad += _leaf_hits(tid, f"束の実装のコミット（分かれ目 {ref} から）", without_ignored(bundle, ignore))
+        elif tid not in commits:
             bad.append(f"葉 {tid} の取り込みのコミットが見つからない：件名の形が変わったか、段の枝に入っていない（分かれ目 {ref} から）")
         elif not has_positive(head):
             bad += _leaf_hits(tid, f"葉の取り込みのコミット（分かれ目 {ref} から）", without_ignored(commits[tid], ignore))
@@ -567,6 +575,11 @@ def run(root: Path, base_ref: str | None, no_base: bool, ticket: str | None = No
     except Unreadable as e:
         print(f"canvas_field_gate：赤 — {e}")
         return 1
+    pending, err = ci_scope_pending.read_file(os.environ)   # 束の回：同じ版のまだ入っていない束のチケットは見ない（その束の回と版の回で見る）
+    if err:
+        print(f"canvas_field_gate：赤 — {err}")
+        return 1
+    tickets = {k: v for k, v in tickets.items() if k not in set(pending["tickets"])}
     bad, notes = ledger_problems(entries, tickets)
     bad += ticket_problems(tickets, groups, {e["ticket"] for e in entries}, mocks)
     if leaf_files_text and not leaves:
