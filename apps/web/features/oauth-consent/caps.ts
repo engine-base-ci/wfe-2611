@@ -81,6 +81,10 @@ export const BAD_BODY =
   "頼みの中身が Kaname に登録された AI と合いません。Claude の画面から、もう一度つなぎ直してください";
 export const EXPIRED_TITLE = "つなぐ頼みの時間が過ぎました";
 export const EXPIRED_BODY = "Claude の画面に戻って、もう一度 Kaname をつないでください";
+/** 頁の見出し（見えない h1 にも使う）。AI の名前が分かる時は「〈名前〉 を Kaname につなぐ」 */
+export const connectHeading = (clientName: string): string => `${clientName} を Kaname につなぐ`;
+/** 使えない頼み・時間が過ぎた の見えない h1（AI の名前を信じない・K-1515） */
+export const BAD_HEADING = "AI を Kaname につなぐ";
 export const STEP_UP_REASON = "Claude をつなぐ前に、本人か確かめます";
 
 export type Role = "admin" | "manager" | "member" | "viewer";

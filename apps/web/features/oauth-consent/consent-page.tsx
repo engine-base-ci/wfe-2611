@@ -3,6 +3,7 @@
 import { StepUp } from "@/features/F1/security/step-up";
 import {
   BAD_BODY,
+  BAD_HEADING,
   BAD_TITLE,
   EXPIRED_BODY,
   EXPIRED_TITLE,
@@ -21,9 +22,25 @@ export function ConsentPage({ request, error }: { request: string | null; error:
     case "checking":
       return <ConsentChecking />;
     case "bad":
-      return <ConsentBad title={BAD_TITLE} body={BAD_BODY} action="Kaname を開く" onAction={s.openHome} />;
+      return (
+        <ConsentBad
+          heading={BAD_HEADING}
+          title={BAD_TITLE}
+          body={BAD_BODY}
+          action="Kaname を開く"
+          onAction={s.openHome}
+        />
+      );
     case "expired":
-      return <ConsentBad title={EXPIRED_TITLE} body={EXPIRED_BODY} action="Kaname を開く" onAction={s.openHome} />;
+      return (
+        <ConsentBad
+          heading={BAD_HEADING}
+          title={EXPIRED_TITLE}
+          body={EXPIRED_BODY}
+          action="Kaname を開く"
+          onAction={s.openHome}
+        />
+      );
     case "readFailed":
       return <ConsentBad title={READ_FAILED_TITLE} body={v.message} action="もう一度読む" onAction={s.reload} />;
     case "noWs":

@@ -6,7 +6,7 @@ import { Check, Lock } from "lucide-react";
 import { Avatar, BrandLoading, Button, Callout, Radio, RadioGroup } from "@/components/k";
 import { NoteBox, ResultBox } from "@/components/k/auth-parts";
 import { AuthFrame } from "@/features/F1/sign-up/frame";
-import { CAPS, groupRows, wsText, type CapOff, type ConsentWorkspace } from "./caps";
+import { CAPS, connectHeading, groupRows, wsText, type CapOff, type ConsentWorkspace } from "./caps";
 import "./consent.css";
 
 export interface Who {
@@ -105,7 +105,7 @@ export function Consent(p: ConsentProps) {
   return (
     <AuthFrame foot="all">
       <div className="k-auth-form" data-auth="connect-ai">
-        <h1>{p.clientName} を Kaname につなぐ</h1>
+        <h1>{connectHeading(p.clientName)}</h1>
         <p className="k-auth-lead" data-kind="sub">
           {p.clientName}（{p.redirectHost}）が、あなたの名前で Kaname を使えるようにします
         </p>
@@ -180,6 +180,7 @@ export function ConsentDone({
 }) {
   return (
     <AuthFrame foot="help">
+      <h1 className="sr-only">{connectHeading(clientName)}</h1>
       <div className="k-auth-form" data-auth="connect-ai-done">
         <ResultBox tone={allowed ? "ok" : "bad"}>
           {allowed ? `${clientName} をつなぎました` : `${clientName} をつなぎませんでした`}
@@ -205,7 +206,10 @@ export function ConsentBad({
   onAction,
   error = null,
   busy = false,
+  heading = null,
 }: {
+  /** 見えない h1（使えない頼み・時間が過ぎた。ほかは無し） */
+  heading?: string | null;
   title: string;
   body: string;
   action: string;
@@ -215,6 +219,7 @@ export function ConsentBad({
 }) {
   return (
     <AuthFrame foot="help">
+      {heading ? <h1 className="sr-only">{heading}</h1> : null}
       <div className="k-auth-form" data-auth="connect-ai-bad">
         <ResultBox tone="bad">{title}</ResultBox>
         {error ? <Callout tone="danger">{error}</Callout> : null}

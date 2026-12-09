@@ -159,6 +159,7 @@ export function ConsentChecking() {
 export function ConsentDone({ allowed }: { allowed: boolean }) {
   return (
     <AuthFrame foot="help">
+      <h1 className="sr-only">Claude を Kaname につなぐ</h1>
       <div className="k-auth-form" data-auth="connect-ai-done">
         <ResultBox tone={allowed ? "ok" : "bad"}>
           {allowed ? "Claude をつなぎました" : "Claude をつなぎませんでした"}
@@ -180,6 +181,7 @@ export function ConsentDone({ allowed }: { allowed: boolean }) {
 export function ConsentBad({ expired }: { expired: boolean }) {
   return (
     <AuthFrame foot="help">
+      <h1 className="sr-only">AI を Kaname につなぐ</h1>
       <div className="k-auth-form" data-auth="connect-ai-bad">
         <ResultBox tone="bad">{expired ? "つなぐ頼みの時間が過ぎました" : "このつなぐ頼みは使えません"}</ResultBox>
         <p className="k-auth-lead" data-kind="body">
