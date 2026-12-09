@@ -527,8 +527,22 @@ interface Group {
   owner: string;
   enrolled: boolean;
 }
-const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
-const MINE = ["bridge-code", "bridge-connected", "bridge-installed"];
+const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as {
+  groups: Group[];
+  removed_groups?: { group: string; ticket: string }[];
+};
+// 組ごと外した組（removed_groups・K-1300）：正の絵がキャンバスから下絵に替わった組は見ない（v1.0.5：bridge-code・bridge-installed は
+//   K-1512 が下絵 f3-pc の parts-v105 へ。下絵との突き合わせは K-1512 の試験が持つ）。設定にも記録にも無い組は下の K230-UI-017 で止める
+const GONE = new Set((CFG.removed_groups ?? []).map((r) => r.group));
+const ALL_MINE = ["bridge-code", "bridge-connected", "bridge-installed"];
+const MINE = ALL_MINE.filter((id) => !GONE.has(id));
+const has = (id: string): boolean => !GONE.has(id);
+
+test("K230-UI-017 突き合わせの組は設定に在るか、組ごと外した記録が在る（どちらか 1 つだけ）", () => {
+  const ids = new Set(CFG.groups.map((g) => g.id));
+  expect(ALL_MINE.filter((id) => !ids.has(id) && !GONE.has(id))).toEqual([]);
+  expect(ALL_MINE.filter((id) => ids.has(id) && GONE.has(id))).toEqual([]);
+});
 
 test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・描き足した 4 つの操作（新しいコード・Bridge を起こす・戻る・このアカウントに切り替える）の対が在る・戻るは ?from= つきで開く・鍵が在る", () => {
   for (const id of MINE) {
@@ -538,17 +552,19 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
     expect(g!.owner, id).toBe("K-230");
     expect(FIDELITY_STATES[g!.state], id).toBeTruthy();
   }
-  const code = CFG.groups.find((x) => x.id === "bridge-code")!;
-  // 小窓は型の影（正本の dialog）を持つ：作り直した EdPC の影とも突き合わせる
-  expect(code.pairs.find((p) => p.name === "小窓")?.props, "小窓は影も比べる").toContain("box-shadow");
-  // bridge-code の primary は「あとで」と「新しいコード」の 2 つ。対は名前で探す
-  const btn = code.pairs.find((p) => p.name === "足のボタン（あとで）");
-  expect(btn, "bridge-code に「足のボタン（あとで）」の対").toBeTruthy();
-  expect(btn!.canvas, "EdPC に紺のボタンは無い（足の帯の あとで と比べる）").not.toContain("#22345C");
-  expect(btn!.app).not.toContain('data-variant="primary"');
+  const code = CFG.groups.find((x) => x.id === "bridge-code");
+  if (has("bridge-code")) {
+    // 小窓は型の影（正本の dialog）を持つ：作り直した EdPC の影とも突き合わせる
+    expect(code!.pairs.find((p) => p.name === "小窓")?.props, "小窓は影も比べる").toContain("box-shadow");
+    // bridge-code の primary は「あとで」と「新しいコード」の 2 つ。対は名前で探す
+    const btn = code!.pairs.find((p) => p.name === "足のボタン（あとで）");
+    expect(btn, "bridge-code に「足のボタン（あとで）」の対").toBeTruthy();
+    expect(btn!.canvas, "EdPC に紺のボタンは無い（足の帯の あとで と比べる）").not.toContain("#22345C");
+    expect(btn!.app).not.toContain('data-variant="primary"');
+  }
   // キャンバスに無かった操作は残し、K-257 が絵に描き足す（決める人の答え answer=fd9dcd7a7cc8）。描き足した後の絵と突き合わせる対を持つ
   const added: [Group, string, string][] = [
-    [code, "新しいコード", '[data-act="new-code"]'],
+    ...(has("bridge-code") ? ([[code!, "新しいコード", '[data-act="new-code"]']] as [Group, string, string][]) : []),
     [CFG.groups.find((x) => x.id === "bridge-connected")!, "Bridge を起こす", '[data-act="wake"]'],
   ];
   for (const [g, name, sel] of added) {
@@ -566,7 +582,11 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
   const PRIMARY = ["height", "background-color", "color", "font-size", "font-weight", "border-radius", "x", "y"];
   const more: [Group, string, string, string, string[]][] = [
     [byId("bridge-connected"), "戻る", '[data-act="back"]', "band-title", BACK],
-    [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]', "primary", PRIMARY],
+    ...(has("bridge-installed")
+      ? ([
+          [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]', "primary", PRIMARY],
+        ] as [Group, string, string, string, string[]][])
+      : []),
   ];
   for (const [g, name, sel, role, props] of more) {
     const pair = g.pairs.find((p) => p.name === name);
@@ -583,7 +603,7 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
   const wakePair = byId("bridge-connected").pairs.find((x) => x.name === "Bridge を起こす");
   expect(wakePair?.props, "起こすは y まで比べる").toContain("y");
   expect((wakePair as FidelityPair & { y_from?: YFrom }).y_from, "起こすは y_from を持つ").toBeTruthy();
-  for (const id of ["bridge-connected", "bridge-installed"]) {
+  for (const id of ["bridge-connected", "bridge-installed"].filter(has)) {
     for (const p of byId(id).pairs.filter((x) => x.props.includes("y"))) {
       const yf = (p as FidelityPair & { y_from?: YFrom }).y_from;
       if (id === "bridge-connected" && p.name === "Bridge を起こす") {
