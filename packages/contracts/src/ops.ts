@@ -1,11 +1,15 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:63675b0b17bc3eb2
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:f947f0d305fcfb4b
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
 export interface Ops {
   getActionRun: { params: { id: string }; query: never; body: never; data: T.ActionRunView };
+  reportClaudeRunProgress: { params: { id: string }; query: never; body: T.ClaudeRunProgressInput; data: T.ClaudeRunView };
+  finishClaudeRun: { params: { id: string }; query: never; body: T.ClaudeRunResultInput; data: T.ClaudeRunView };
   stopActionRun: { params: { id: string }; query: never; body: T.ActionRunStopInput; data: T.ActionRunStopped };
   takeoverActionRun: { params: { id: string }; query: never; body: T.ActionRunTakeoverInput; data: T.ActionRunView };
+  listAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.AiConnections[] };
+  revokeAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   getApproval: { params: { id: string }; query: never; body: never; data: T.ApprovalDetail };
   approveApproval: { params: { id: string }; query: never; body: T.ApprovalApproveInput; data: T.ApprovalDecided };
   editApproval: { params: { id: string }; query: never; body: T.ApprovalEditInput; data: T.ApprovalEdited };
@@ -24,6 +28,8 @@ export interface Ops {
   acceptInvitation: { params: { token: string }; query: never; body: T.InvitationAcceptInput; data: T.InvitationAccepted };
   requestInvitationResend: { params: { token: string }; query: never; body: T.InvitationResendInput; data: T.InvitationResendResult };
   confirmInvitationJoin: { params: never; query: never; body: T.InvitationJoinConfirmInput; data: T.InvitationJoinConfirmed };
+  getOAuthConsent: { params: never; query: { "request"?: string | number }; body: never; data: T.OAuthConsentRequest };
+  decideOAuthConsent: { params: never; query: never; body: T.OAuthConsentDecision; data: T.OAuthConsentDecided };
   startOpsSetup: { params: never; query: never; body: T.OpsSetupInput; data: T.OpsSetupSession };
   requestPasswordReset: { params: never; query: never; body: T.PasswordForgotInput; data: T.PasswordForgotAccepted };
   resetPassword: { params: never; query: never; body: T.PasswordResetInput; data: T.PasswordResetDone };
@@ -47,6 +53,7 @@ export interface Ops {
   updateMyDevice: { params: { id: string }; query: never; body: T.DeviceBrowserInput; data: T.DeviceBrowser };
   revokeMyDevice: { params: { id: string }; query: never; body: never; data: T.RevokedDevice };
   checkMyDeviceBrowser: { params: { id: string }; query: never; body: T.DeviceBrowserCheckInput; data: T.DeviceBrowserCheck };
+  askDeviceProbe: { params: { id: string }; query: never; body: T.DeviceProbeInput; data: T.DeviceProbe };
   getFileForBridge: { params: { ref: string }; query: { "job_id"?: string | number }; body: never; data: T.BridgeJobFile };
   sendHeartbeat: { params: never; query: never; body: T.BridgeHeartbeatInput; data: T.BridgeHeartbeat };
   putArtifactFromBridge: { params: { id: string }; query: never; body: T.ArtifactsInput; data: T.Artifacts };
@@ -62,8 +69,9 @@ export interface Ops {
   takeBridgeJob: { params: never; query: never; body: T.BridgeTakeInput; data: T.BridgeJob };
   listMirrorTargets: { params: never; query: { "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.MirrorTarget[] };
   createPairingCode: { params: never; query: never; body: T.PairingCodeInput; data: T.PairingCode };
-  downloadBridgeRelease: { params: { name: string }; query: never; body: never; data: T.BridgeReleaseLink };
-  getLatestBridgeRelease: { params: never; query: { "os"?: string | number; "arch"?: string | number }; body: never; data: T.BridgeRelease };
+  reportProbeResult: { params: { id: string }; query: never; body: T.ProbeResultInput; data: T.ProbeResult };
+  downloadBridgeRelease: { params: { name: string }; query: { "arch"?: string | number }; body: never; data: T.BridgeReleaseLink };
+  getLatestBridgeRelease: { params: never; query: { "os"?: string | number; "arch"?: string | number; "version"?: string | number }; body: never; data: T.BridgeRelease };
   reportUsage: { params: never; query: never; body: T.AgentUsageSnapshotsInput; data: T.AgentUsageSnapshots };
   listClientRequests: { params: never; query: { "state"?: string | number }; body: never; data: T.ClientRequestList };
   getClientRequest: { params: { id: string }; query: never; body: never; data: T.ClientRequestDetail };
@@ -140,6 +148,8 @@ export interface Ops {
   updateLayer: { params: { id: string }; query: never; body: T.LayerUpdateInput; data: T.LayerUpdated };
   getMe: { params: never; query: never; body: never; data: T.Me };
   updateMe: { params: never; query: never; body: T.MeUpdateInput; data: T.MeUpdated };
+  listMyAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyAiConnections[] };
+  revokeMyAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   uploadAvatar: { params: never; query: never; body: T.AvatarUploadInput; data: T.Avatar };
   regenerateBackupCodes: { params: never; query: never; body: T.SecurityEventsInput; data: T.BackupCodes };
   requestEmailChange: { params: never; query: never; body: T.EmailChangeInput; data: T.EmailChangeRequested };
@@ -191,6 +201,9 @@ export interface Ops {
   listOpsInvoices: { params: never; query: { "month"?: string | number; "state"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsInvoiceRow[] };
   recordPayment: { params: { id: string }; query: never; body: T.PaymentRecordInput; data: T.OpsInvoiceRow };
   issueOpsInvoices: { params: never; query: never; body: T.OpsInvoiceIssueInput; data: T.OpsInvoiceIssue };
+  getOpsMcpPlanCaps: { params: never; query: never; body: never; data: T.OpsMcpPlanCaps };
+  updateOpsMcpPlanCaps: { params: never; query: never; body: T.OpsMcpPlanCapsInput; data: T.OpsMcpPlanCaps };
+  previewOpsMcpPlanCaps: { params: never; query: never; body: T.OpsMcpPlanCapsPreviewInput; data: T.OpsMcpPlanCapsImpact };
   listOpsMembers: { params: never; query: { "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsMemberRow[] };
   addOpsMember: { params: never; query: never; body: T.OpsMemberAddInput; data: T.OpsMemberRow };
   updateOpsMemberCaps: { params: { id: string }; query: never; body: T.OpsMemberCapsInput; data: T.OpsMemberRow };
@@ -307,6 +320,8 @@ export interface Ops {
   listTicketArtifacts: { params: { id: string }; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Artifacts[] };
   createTicketAttachment: { params: { id: string }; query: never; body: T.AttachmentsInput; data: T.Attachments };
   updateTicketBody: { params: { id: string }; query: never; body: T.TicketBodyInput; data: T.BodySaved };
+  getTicketClaudeRun: { params: { id: string }; query: never; body: never; data: T.ClaudeRunView };
+  startTicketClaudeRun: { params: { id: string }; query: never; body: T.ClaudeRunStartInput; data: T.ClaudeRunView };
   completeTicket: { params: { id: string }; query: never; body: T.TicketCompleteInput; data: T.TicketCompletion };
   listTicketDecisions: { params: { id: string }; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketDecision[] };
   createTicketDecision: { params: { id: string }; query: never; body: T.TicketDecisionInput; data: T.TicketDecisionCreated };
