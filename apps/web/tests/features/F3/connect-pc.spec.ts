@@ -8,6 +8,7 @@ import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS } from "../../_lib/api";
 import { expectDisabled } from "../../_lib/hydrated";
 import { expectArrived } from "../../_lib/arrive";
+import { LINUX_UA, setUa } from "../../k/k1512-connect-pc-kit";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/connect-pc.md");
 const ROWS = rowsOf(SPEC);
@@ -122,6 +123,8 @@ row(R["K57-UI-000"], async (page) => {
 });
 
 row(R["K57-UI-001"], async (page) => {
+  // 受け取りのボタンは端末の OS で出し分ける（K-1512）。台の既定（Windows）でなく、分からない端末で Mac 用と Windows 用の 2 つを出す
+  await setUa(page, LINUX_UA);
   const m = await mockApi(page);
   await open(page);
   await page.getByRole("button", { name: "Mac 用を受け取る" }).click();
@@ -157,6 +160,8 @@ row(R["K57-UI-003"], async (page) => {
 });
 
 row(R["K57-UI-004"], async (page) => {
+  // 受け取りのボタンは端末の OS で出し分ける（K-1512）。台の既定（Windows）でなく、分からない端末で Mac 用と Windows 用の 2 つを出す
+  await setUa(page, LINUX_UA);
   await mockApi(page);
   await open(page);
   await expect(heading(page)).toBeVisible();
@@ -337,6 +342,8 @@ row(R["K57-UI-017"], async (page) => {
 });
 
 row(R["K57-UI-018"], async (page) => {
+  // 受け取りのボタンは端末の OS で出し分ける（K-1512）。台の既定（Windows）でなく、分からない端末で Mac 用と Windows 用の 2 つを出す
+  await setUa(page, LINUX_UA);
   const m = await mockApi(page);
   m.on.download = () => ({ status: 503, body: { error: "connectivity", code: "E-PAGE-007" } });
   await open(page);
@@ -356,6 +363,8 @@ row(R["K57-UI-019"], async (page) => {
 });
 
 row(R["K57-UI-020"], async (page) => {
+  // 受け取りのボタンは端末の OS で出し分ける（K-1512）。台の既定（Windows）でなく、分からない端末で Mac 用と Windows 用の 2 つを出す
+  await setUa(page, LINUX_UA);
   const m = await mockApi(page);
   const signed =
     "https://store.example.test/bridge/Kaname-Bridge-1.4.0-arm64.dmg?exp=1999999999&sig=abcdefghijklmnopqrstuv";
