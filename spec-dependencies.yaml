@@ -4104,6 +4104,8 @@ layer_checks:
   check: python3 scripts/ci/stack_gate.py
   elsewhere: G46
 # ---- K-625：台帳・登録の断片（.d）・設定の層。その層の名前を実際に読む検査を結ぶ（別の段が流す物は elsewhere で重ねて流さない・K-156） ----
+- file: scripts/ci/ci_scope_pending.py
+  check: python3 scripts/ci/ci_scope_pending_test.py
 - file: scripts/ci/ci_scope.json
   check: python3 scripts/ci/k325_registries_test.py
   elsewhere: G65
