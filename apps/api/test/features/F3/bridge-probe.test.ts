@@ -474,9 +474,6 @@ describe("K-1510 版の比べ（同じ／古い／新しい／壊れた）", () 
     sha256: sha(bytes.toString()),
     size: bytes.length,
   });
-  const put = (dir: string, name: string) => {
-    writeFileSync(join(dir, name), Buffer.from(name));
-  };
   const latest = async (p: Person, q: string) => {
     const r = await f.req("GET", `/bridge/releases/latest${q}`, { headers: p.auth });
     expect(r.status, await r.clone().text()).toBe(200);

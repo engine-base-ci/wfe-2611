@@ -613,7 +613,11 @@ test("K1512-UI-025 口が usable を返さない（K-1510 の前の答え）：�
   page,
 }) => {
   const old = (d: Dev): Dev => {
-    const { usable: _u, verified_at: _v, protocol: _p, probe: _r, ...rest } = d;
+    const rest: Partial<Dev> = { ...d };
+    delete rest.usable;
+    delete rest.verified_at;
+    delete rest.protocol;
+    delete rest.probe;
     return rest as Dev;
   };
   await mockApi(page, [
