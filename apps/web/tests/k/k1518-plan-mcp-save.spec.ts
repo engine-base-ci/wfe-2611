@@ -94,6 +94,11 @@ test.describe("K-1518 保存", () => {
       .getByLabel(/^理由\*?$/)
       .fill(REASON);
     await btn(page, SAVE_LABEL).click();
+    await page
+      .getByRole("dialog")
+      .filter({ hasText: "本人か確かめます" })
+      .getByRole("button", { name: "パスキーで確かめる", exact: true })
+      .click();
     const body = { closed: { free: ["handover", "run"], team: ["run"] }, version: 3, reason: REASON };
     await expect.poll(() => w.mcp.bodies.save).toEqual([body, body]);
     await expect(dialog(page)).toHaveCount(0);
@@ -228,18 +233,16 @@ test.describe("K-1518 保存", () => {
     const locked = page.locator('.k-pm-cell [role="switch"]').first();
     await expect(locked).toHaveAttribute("aria-disabled", "true");
     await expect(locked).toHaveAttribute("aria-label", /（保存しています）$/);
-    await expect(page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true })).toHaveAttribute(
+    await expect(
+      page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true, includeHidden: true }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await expect(bar(page).getByRole("button", { name: "元に戻す", exact: true, includeHidden: true })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    await expect(bar(page).getByRole("button", { name: "元に戻す", exact: true })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await expect(bar(page).getByRole("button", { name: OPEN_CONFIRM, exact: true })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    await expect(
+      bar(page).getByRole("button", { name: OPEN_CONFIRM, exact: true, includeHidden: true }),
+    ).toHaveAttribute("aria-disabled", "true");
     go();
     await expect(page.locator(".k-band")).toContainText("保存しました。いまから効いています");
     await expect.poll(() => countMcp(w.mcp, "PUT ")).toBe(1);
