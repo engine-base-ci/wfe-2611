@@ -235,6 +235,111 @@
    "scripts/ci/generated*"
   ]
  },
+ "bundle_gates": {
+  "_doc": "束の範囲の回（scope=stage・葉の回）に流す spec の組の検査（番号 → 当たるファイル）。束の道（差分と葉の changes:）が当たる回だけ流す。ここに無い spec の組の段は版の全体の検査で、全部の回（scope=full）だけで流す（2026-12-09 PM14 の決め・fix4-pm14.md・ci_scope_bundle.py）",
+  "gates": {
+   "36": [
+    "08_api/**",
+    "apps/api/src/**",
+    "packages/contracts/**",
+    "packages/db/**",
+    "scripts/ci/schemathesis*",
+    "scripts/ci/fuzz.sh",
+    "scripts/ci/fuzz_limited.py",
+    "scripts/ci/fuzz_targets.py",
+    "apps/api/test/fuzz/**"
+   ],
+   "37": [
+    "04_design/**",
+    "**/*.css",
+    "apps/web/**/*.tsx",
+    "apps/bridge/src/**",
+    "scripts/ci/design_gate.py",
+    "scripts/ci/k218_design_canvas_test.py"
+   ],
+   "47": [
+    ".github/**",
+    "scripts/ci/*.py",
+    "scripts/ci/*.mjs",
+    "scripts/ci/g47.d/**",
+    "scripts/ci/g65.d/**",
+    "scripts/ci/ci_scripts.json",
+    "spec-dependencies.yaml",
+    "05_flow/build_testplan.py",
+    "package.json"
+   ],
+   "51": [
+    "packages/db/migrations/**",
+    "packages/db/policies/**",
+    "03_architecture/db-catalog.json",
+    "05_flow/flow.json",
+    "scripts/ci/flow_db_gate.py"
+   ],
+   "57": [
+    "scripts/ci/ci_scope*",
+    "scripts/ci/ticket_affects*",
+    "scripts/ci/vitest_related*",
+    "scripts/ci/web_select*",
+    "scripts/ci/ticket_commit_gate*",
+    "scripts/ci/ticket_order_gate*",
+    "05_flow/build_testplan.py",
+    "vitest.config.ts",
+    "pnpm-workspace.yaml"
+   ],
+   "62": [
+    "scripts/ci/ci_lean*",
+    "scripts/ci/ci_scope*.py",
+    "scripts/ci/layer_audit*",
+    "scripts/ci/stack_gate*",
+    "scripts/ci/generated_gate*"
+   ],
+   "65": [
+    ".github/**",
+    "05_flow/build_testplan.py",
+    "scripts/ci/gate_cmds.py",
+    "scripts/ci/g65.d/_base.txt",
+    "scripts/ci/spec_run.py"
+   ],
+   "67": [
+    "apps/web/**/*.tsx",
+    "apps/web/**/*.css",
+    "scripts/ci/class_gate.py",
+    "scripts/ci/class_ledger.json"
+   ],
+   "68": [
+    "apps/web/app/**",
+    "apps/web/features/**",
+    "04_design/**",
+    "06_mockup/**",
+    "scripts/ci/canvas_field*"
+   ],
+   "69": [
+    "04_design/fidelity.json",
+    "scripts/ci/fidelity_config.py",
+    "apps/web/tests/fidelity/**"
+   ],
+   "71": [
+    "04_design/**",
+    "**/*.css",
+    "scripts/ci/canvas_design_gate.py",
+    "scripts/ci/canvas_layout_ledger.json"
+   ],
+   "72": [
+    "**/*.css",
+    "04_design/**",
+    "scripts/ci/design_gate.py",
+    "scripts/ci/design_raw_lengths.py",
+    "scripts/ci/raw_length_ledger.json"
+   ],
+   "74": [
+    "05_flow/screen_api.py",
+    "05_flow/screen_api.d/**",
+    "08_api/phase1/**",
+    "scripts/ci/body_append*",
+    "scripts/ci/api_doc_d.py"
+   ]
+  }
+ },
  "data_links": [
   {
    "paths": [

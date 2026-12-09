@@ -5,8 +5,12 @@
   ticket-flow の stageq が、入力 leaves（段の葉の番号・空白区切り）と base（本線）を渡す。
 
   止める（全部に倒さない・組を流さない）：leaves が空・番号の形でない・葉の md が無い／比べる元が使えない／vitest の辿りが落ちた
-  全部に倒す（_full_plan・選べない物は全部）：決まりの full（ci・lockfile）・共通の部品（shared）・設計のトークンと CSS（design）・
-    DB の形（db）・作り手と目録（generator）・CI の設定（.github/**・scripts/ci/** → ci）・地図に無い物（unmapped）
+  全部に倒さない（2026-12-09 PM14 の決め・fix4-pm14.md）：束の範囲の回は、その束の葉と変えたファイルに当たる試験と検査だけを流す。
+    広い種類の変更（ci・lockfile・shared・design・db・generator・unmapped）は理由（wide_reasons）に残すだけで、選び方は同じ：
+    パッケージの中の設定（package.json・tsconfig など）とコードでない物 → そのパッケージと使い手の試験・共通の部品 → import の使い手の試験・
+    DB の範囲 → database の組＋変えた migration の lint＋DB を使う試験・パッケージの外 → static と spec だけ。
+    検査（spec の組の段）は ci_scope.json の bundle_gates で道が当たる物だけ（出力 bundle・gates。選び方は ci_scope_bundle.py）。
+    版の全体の検査は全部の回（scope=full）だけで流す
   数えない物：生成物（generated.json の outputs のうちパッケージの外。desk が段ごとに作り直す。作り手と元が変われば作り手の側で倒れる）。
     段の葉の番号の結線（scripts/ci/*.d/K-<葉>.*）と葉の tests: のファイルは、その葉の試験として選ぶ側に入れる
   選ぶ物：base…先頭の差分と葉ごとの changes: の道を、import の使い手の選び方（list_tests・affected）に渡した答え ＋ data_links ＋
@@ -22,6 +26,7 @@ import re
 from types import ModuleType
 from typing import Callable
 
+import ci_scope_bundle
 import ci_scope_pending
 
 DESIGN = ["04_design/**", "**/styles/**", "**/*.css"]             # 共通のトークン・CSS
@@ -63,7 +68,7 @@ def _leaf_changes(cs: ModuleType, repo: str, tickets_dir: str, leaves: list[str]
     """葉ごとの changes: の道（glob は開く・まだ無い道はそのまま）"""
     out: set[str] = set()
     for t in leaves:
-        for g in _listed(cs.parse_ticket(os.path.join(tickets_dir, f"{t}.md")).get("changes")):
+        for g in (x.strip("'\"") for x in _listed(cs.parse_ticket(os.path.join(tickets_dir, f"{t}.md")).get("changes"))):   # "…" で囲んだ道（括弧を含む道）は囲みを外す
             got = [os.path.relpath(x, repo).replace(os.sep, "/") for x in globmod.glob(os.path.join(repo, g), recursive=True) if os.path.isfile(x)]
             out.update(got or ([g] if not any(c in g for c in "*?[") else []))
     return sorted(out)
@@ -90,9 +95,9 @@ def _own_wiring(path: str, leaves: list[str], leaf_tests: set[str]) -> bool:
     return bool(m and m.group(1) in leaves)
 
 
-def _full_kinds(cs: ModuleType, repo: str, rules: dict, paths: list[str], ws: dict, shared: set[str], gen_out: set[str],
+def _wide_kinds(cs: ModuleType, repo: str, rules: dict, paths: list[str], ws: dict, shared: set[str], gen_out: set[str],
                 gen_scripts: set[str], leaves: list[str], leaf_tests: set[str]) -> list[tuple[str, str]]:
-    """全部に倒す種類（種類, 道）。生成物（パッケージの外）と葉の結線・葉の試験は数えない"""
+    """広い種類（種類, 道）。理由に残すだけで全部には倒さない（2026-12-09）。生成物（パッケージの外）と葉の結線・葉の試験は数えない"""
     db = rules["db"]
     db_globs = list(db.get("paths", [])) + list(db.get("migrations", []))
     mig_list = (db.get("migration_list") or {}).get("file")
@@ -119,16 +124,6 @@ def _full_kinds(cs: ModuleType, repo: str, rules: dict, paths: list[str], ws: di
     return out
 
 
-def _to_full(cs: ModuleType, p: dict, repo: str, base: str, head: str, rules: dict, tickets_dir: str, leaves: list[str],
-             kinds: list[tuple[str, str]]) -> dict:
-    p["full_reasons"] += kinds
-    p["reasons"] = [f"段の範囲の回：全部に倒す（{k}：{x}）" for k, x in kinds] + p["reasons"]
-    p["gates"] = cs.gates_for([], rules, full=True)
-    cs._full_scope_migrations(p, repo, base, head, rules)
-    cs._full_py_tests(p, repo, tickets_dir, " ".join(leaves))
-    return cs._full_plan(p)
-
-
 def _pick_tests(cs: ModuleType, repo: str, tickets_dir: str, head: str, leaves: list[str], p: dict) -> tuple[set[str], set[str], list[str]]:
     """葉の tests:（.ts は単体・画面は web・.py は spec の組）と中間・統合の試験 → (単体, 画面, .py)"""
     direct, web, py = set(), set(), set()
@@ -150,7 +145,7 @@ def _pick_tests(cs: ModuleType, repo: str, tickets_dir: str, head: str, leaves: 
 
 
 def plan(cs: ModuleType, repo: str, base: str, head: str, rules: dict, tickets_dir: str,
-         list_tests: Callable[[list[str]], dict], leaves: str | None) -> dict:
+         list_tests: Callable[[list[str]], dict], leaves: str | None, db_tests: Callable[[], list] | None = None) -> dict:
     """段の範囲の回の答え（ci_scope.plan と同じ形）。cs は呼んだ ci_scope の module（例外の類を同じにする）"""
     p = _blank(base)
     ids, why = _leaf_list(cs, leaves, tickets_dir)
@@ -175,17 +170,19 @@ def plan(cs: ModuleType, repo: str, base: str, head: str, rules: dict, tickets_d
     ws = cs.workspace(repo)
     leaf_tests = {f for t in ids for f in cs._ticket_tests(repo, tickets_dir, t)[0]}
     gen_out = cs.generated_outputs(repo)
-    kinds = _full_kinds(cs, repo, rules, paths, ws, cs.shared_packages(ws, rules["shared_min_dependents"]), gen_out,
+    kinds = _wide_kinds(cs, repo, rules, paths, ws, cs.shared_packages(ws, rules["shared_min_dependents"]), gen_out,
                         cs.generator_scripts(repo), ids, leaf_tests)
-    if kinds:
-        return ci_scope_pending.apply(cs, _to_full(cs, p, repo, base, head, rules, tickets_dir, ids, kinds), pend.tests, rules, pend.tickets)
-    return ci_scope_pending.apply(cs, _scoped(cs, p, repo, head, rules, tickets_dir, list_tests, ids, paths, gone, ws, gen_out), pend.tests, rules, pend.tickets)
+    p["wide_reasons"] += kinds   # 全部に倒さない（2026-12-09）：理由に残し、束の範囲の試験と検査だけを選ぶ
+    p["reasons"] += [f"段の範囲の回：広い変更でも全部に倒さない（{k}：{x}・版の全体は全部の回）" for k, x in kinds]
+    return ci_scope_pending.apply(cs, _scoped(cs, p, repo, head, rules, tickets_dir, list_tests, ids, paths, gone, ws, gen_out, db_tests),
+                                  pend.tests, rules, pend.tickets)
 
 
 def _scoped(cs: ModuleType, p: dict, repo: str, head: str, rules: dict, tickets_dir: str, list_tests: Callable[[list[str]], dict],
-            ids: list[str], paths: list[str], gone: set[str], ws: dict, gen_out: set[str]) -> dict:
-    """全部に倒さない回：import の使い手の選び方 ＋ data_links ＋ 葉の試験の和"""
+            ids: list[str], paths: list[str], gone: set[str], ws: dict, gen_out: set[str], db_tests: Callable[[], list] | None = None) -> dict:
+    """全部に倒さない回：import の使い手の選び方 ＋ data_links ＋ 葉の試験 ＋ DB の範囲の試験の和。検査は bundle_gates で道が当たる物だけ"""
     code_pk, whole_pk, vin, direct, readers, web_direct = _path_sets(cs, p, repo, rules, ids, paths, gone, ws, gen_out)
+    direct |= ci_scope_bundle.db_part(cs, p, rules, {x for x in paths if ci_scope_bundle.is_db(cs, x, rules)}, db_tests)
     tdirect, tweb, py = _pick_tests(cs, repo, tickets_dir, head, ids, p)
     direct |= tdirect
     try:
@@ -205,7 +202,8 @@ def _scoped(cs: ModuleType, p: dict, repo: str, head: str, rules: dict, tickets_
     p["coverage_args"] = ["--coverage.enabled=false"]   # 試験の無いコードと coverage はチケットの回と全部の回が見る
     p["py_tests"] = py
     p["ticket_web_tests"] = sorted(tweb)
-    p["gates"] = cs.gates_for(paths, rules, full=False)
+    p["gates"] = ci_scope_bundle.gates(cs, paths, rules)   # 束の範囲の回の検査（版の全体の検査は全部の回だけ・2026-12-09）
+    p["bundle"] = True
     p = _jobs_and_web(cs, p, repo, rules, tickets_dir, ids, paths, gen_out, aff | cs.affected(whole_pk, ws), bool(files), tweb, web_direct)
     p["reasons"] = [f"段の範囲の回：葉 {' '.join(ids)}（試験 {len(p['unit_files'])} 本）"] + p["reasons"] + [f"static と spec だけ：{x}" for x in p["spec_only"]]
     return cs._stop_plan(p) if p["errors"] else p
@@ -223,6 +221,8 @@ def _path_sets(cs: ModuleType, p: dict, repo: str, rules: dict, ids: list[str], 
                 direct.update(t for t in lt if not t.startswith(cs.WEB_E2E_PREFIX))
                 web_direct.update(t for t in lt if t.startswith(cs.WEB_E2E_PREFIX))
                 readers.update(l.get("readers", []))
+        if ci_scope_bundle.is_db(cs, x, rules):   # DB の範囲は _scoped が database の組と DB を使う試験に回す（パッケージを丸ごとにしない）
+            continue
         pk = cs.owner(x, ws)
         if pk is None:
             if x not in gen_out:
@@ -230,6 +230,9 @@ def _path_sets(cs: ModuleType, p: dict, repo: str, rules: dict, ids: list[str], 
             continue
         if cs.match(x, (rules.get("spec") or {}).get("package_paths", [])):
             p["spec_only"].append(x)
+            continue
+        if cs.match(x, [g for v in rules["full"].values() for g in v]):   # パッケージの中の設定：そのパッケージと使い手まで（import を辿らない）
+            whole_pk.update([pk] if x not in gone else [])
             continue
         code_pk.add(pk)
         vin.add(x)
@@ -252,7 +255,7 @@ def _jobs_and_web(cs: ModuleType, p: dict, repo: str, rules: dict, tickets_dir: 
     web_dom = set(cs.web_select.domain_g48(repo)) | set(cs.web_select.domain_g59(repo))
     web_direct = (web_direct & web_dom) if web_dom else set()
     p["jobs"] = {"unit": unit,
-                 "database": bool(jaff & set(jd.get("packages", []))) or any(cs.match(x, jd.get("paths", [])) for x in paths if x not in gen_out),
+                 "database": bool(p.get("db_range")) or bool(jaff & set(jd.get("packages", []))) or any(cs.match(x, jd.get("paths", [])) for x in paths if x not in gen_out),
                  "web": bool(jaff & set(jw.get("packages", []))) or any(cs.match(x, jw.get("paths", [])) for x in paths if x not in gen_out)
                  or bool(tweb) or bool(web_direct)}
     if web_dom:
