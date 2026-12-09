@@ -349,6 +349,17 @@ test("K1512-UI-032 Bridge の窓の中でコードの口が失敗：E-PAGE-007 �
   await expect(page.locator(`${BODY} p.k-pc-note[role="status"]`)).toHaveText(APP_CHECKING, WAIT);
 });
 
+test("K1512-UI-033 まだつないでいない 2 台目の PC の Bridge の窓：この PC の id が分からず、ほかの PC（Mac mini）が live でも、自分でつなぐ（POST /pair を呼ぶ）", async ({
+  page,
+}) => {
+  await setUa(page, BRIDGE_WIN_UA);
+  const m = await mockApi(page, [mini()]);
+  m.local.ping = ping({ connected: false, device_id: null });
+  await page.addInitScript(() => localStorage.removeItem("kaname.bridge.device"));
+  await open(page);
+  await expect.poll(() => m.local.pairs.length, WAIT).toBe(1);
+});
+
 test("K1512-UI-013 置き換えの失敗：失敗の文・「もう一度置き換える」で POST /update の 2 回目・「Mac 用を受け取る（手で入れ直す）」で受け取りの口", async ({
   page,
 }) => {
