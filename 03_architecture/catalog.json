@@ -9,7 +9,7 @@
   "api_built": 302,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
-  "db": 163,
+  "db": 165,
   "ui": 26,
   "packages": 13,
   "errors": 541,
@@ -6632,6 +6632,14 @@
    "boundary": false
   },
   {
+   "table": "mcp_group_uses",
+   "class": "internal",
+   "why": "口は無いが、判定の関数 app.mcp_plan_gate が書き、運営の関数が数える（K-1517）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
    "table": "measures",
    "class": "frozen",
    "why": "どの口もコードも使わない。後のフェーズ用に先に作ってあった表（D-128.127）",
@@ -6798,6 +6806,14 @@
    "writes": [
     "F12"
    ],
+   "reads": [],
+   "boundary": false
+  },
+  {
+   "table": "ops_mcp_plan_caps",
+   "class": "skeleton",
+   "why": "第1フェーズの口が使う（08_api/endpoints.json）",
+   "writes": [],
    "reads": [],
    "boundary": false
   },

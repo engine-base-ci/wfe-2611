@@ -211,6 +211,20 @@
     "apps/web/app/twitter-image.alt.txt",
     "04_design/logo/png-sources.json"
    ]
+  },
+  {
+   "name": "MCP の道具の集め（apps/api/src/mcp/tools/*.ts → all.generated.ts・K-1516）",
+   "run": "python3 scripts/ci/mcp_tools_cover.py gen",
+   "outputs": [
+    "apps/api/src/mcp/tools/all.generated.ts"
+   ]
+  },
+  {
+   "name": "Claude の中のカード（apps/mcp-ui/cards/*/main.tsx → 1 枚の HTML → cards.generated.ts・K-1519）",
+   "run": "node apps/mcp-ui/build/build.mjs",
+   "outputs": [
+    "apps/mcp-ui/lib/cards.generated.ts"
+   ]
   }
  ],
  "checked_elsewhere": [

@@ -21,12 +21,12 @@ QUERY_RANGES = {
 LIST_DETAILS = {
     "listAuditEvents": {"limit_max": 100, "sort": False, "desc": "取得（audit_events）— 会社の記録を新しい順に読む（札・人・チケット・期間で絞る・50 件ずつ。会社全体は管理者・マネージャーは自分のグループの分）", "meta": "{}"},
 }
-# 読めるのは管理者とマネージャー（app.audit_list が 42501 → 403）。形の誤りは 422・E-AUD-001（欄ごと）・続きの印の形の誤りは 422・E-AUD-002
+# 管理者は全部・マネージャーは自分のグループ・メンバーと閲覧のみは自分の操作と見られるチケット（K-1529）。依頼する側は app.audit_list が 42501 → 403。形の誤りは 422・E-AUD-001（欄ごと）・続きの印の形の誤りは 422・E-AUD-002
 ERRORS_4XX = {
     "listAuditEvents": [
         {"status": 403, "code": "FORBIDDEN", "body": {"error": "forbidden", "code": "FORBIDDEN"}, "errors": ["FORBIDDEN"],
-         "trigger": "管理者でもマネージャーでもない人（メンバー・閲覧のみ・依頼する側）が記録を読もうとした",
-         "ears_form": "UNWANTED: IF 管理者でもマネージャーでもない人が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない"},
+         "trigger": "依頼する側（取引先の人）が記録を読もうとした（メンバー・閲覧のみは自分の範囲・K-1529）",
+         "ears_form": "UNWANTED: IF 依頼する側が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない"},
         {"status": 422, "code": "E-AUD-001", "body": {"error": "validation_failed", "code": "E-AUD-001"}, "errors": ["E-AUD-001"],
          "trigger": "絞りの形が違う（知らない札・日時でない from と to・100 を超える limit。uuid でない member_id と ticket_id・limit の 0 と数でない値は入口が VALIDATION_ERROR で断る）",
          "ears_form": "UNWANTED: IF 絞りの形が違うなら、Kaname は 422 と E-AUD-001 を欄ごとの理由つきで返し、記録を読まない"},

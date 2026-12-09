@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 344（作った 302・後のフェーズの行為だけ 20）・前の道すじ 16・表 163・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
+API 344（作った 302・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
 
 ## 共通の処理
 
@@ -95,6 +95,7 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `knowledge_shares` | skeleton | F9 |  |  |
 | `layers` | skeleton | F10 |  |  |
 | `login_attempts` | internal |  |  |  |
+| `mcp_group_uses` | internal |  |  |  |
 | `member_email_changes` | internal |  |  |  |
 | `member_kinds` | internal |  |  |  |
 | `members` | skeleton | F10 | F12,F4 | ○ |
@@ -107,6 +108,7 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `operations` | skeleton |  | F12 |  |
 | `ops_audit_events` | skeleton |  | F12 |  |
 | `ops_invoice_templates` | skeleton | F12 |  |  |
+| `ops_mcp_plan_caps` | skeleton |  |  |  |
 | `ops_members` | skeleton | F12 |  |  |
 | `ops_plan_proposals` | skeleton | F12 |  |  |
 | `ops_setup_links` | internal |  |  |  |

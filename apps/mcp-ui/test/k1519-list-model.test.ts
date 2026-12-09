@@ -1,12 +1,12 @@
-// K-1519 カード「一覧」の読み（apps/mcp-ui/cards/list/model.ts）と、共通の読み分け（build/outcome.ts）・Kaname の道（build/links.ts）の試験。
+// K-1519 カード「一覧」の読み（apps/mcp-ui/cards/list/model.ts）と、共通の読み分け（lib/outcome.ts）・Kaname の道（lib/links.ts）の試験。
 //   DB なし・純粋な関数だけ。作る物は試験の本体で動的 import する（切る段ではまだ無い）。
 //   見本の行は下絵 v105-claude-cards の顔ぶれ（物語の今日 2026-11-02）。行 ID は 11_tickets/K-1519.md の表と 1 対 1。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { describe, expect, it } from "vitest";
 
 const model = () => import("../cards/list/model");
-const outcome = () => import("../build/outcome");
-const links = () => import("../build/links");
+const outcome = () => import("../lib/outcome");
+const links = () => import("../lib/links");
 
 const TODAY = new Date(2026, 10, 2, 9, 0, 0);
 const WEB = "https://kaname.example";

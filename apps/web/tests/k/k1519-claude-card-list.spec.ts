@@ -1,6 +1,6 @@
 // K-1519 Claude の中のカード「一覧」（MCP Apps・道具 list_tickets の答え）の画面の試験（実 Chrome・実装より先に積む）。
 //   決める人の答え（answer=442f307814dc・D-191.10）：会話の中は小さなカード（操作 2 つ・値 4〜5・Claude の色と字・Kaname の印なし）。深い操作は「Kaname で開く」。
-//   カードは束ねた生成物（apps/mcp-ui/build/cards.generated.ts の CARD_HTML.list）だけを、作り物の Claude（tests/k/mcp-card-host.ts）の sandbox の iframe で開く。
+//   カードは束ねた生成物（apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.list）だけを、作り物の Claude（tests/k/mcp-card-host.ts）の sandbox の iframe で開く。
 //   正の絵は置き場 /dev/mock/v105-claude-cards の list-*（見た目の細部は人が確かめる行 UI-024）。
 //   期限の年は今日の年から作る（同じ年は「MM/DD」）。時間で待たない（カードの data-card-state・aria-busy と、作り物の Claude の控えを待つ・D-191.16）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
