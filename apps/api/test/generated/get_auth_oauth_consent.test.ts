@@ -26,8 +26,11 @@ describe("GET /api/v1/auth/oauth/consent", () => {
     // 本物の試験：apps/api/test/features/F1/oauth-consent.test.ts の「K1514-API-009」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F1/oauth-consent.test.ts", "utf8")).toContain("K1514-API-009");
   });
-  // 当てはまらない（読む関数が落ちたときの 503 E-PAGE-003 は決める口と同じ hook の形（DB の失敗は K1514-API-028 が決める口で見る））：UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、コードも決めも残さない
-  it.todo("test_get_auth_oauth_consent_session_unresolved");
+  it("test_get_auth_oauth_consent_session_unresolved", () => {
+    // UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、コードも決めも残さない
+    // 本物の試験：apps/api/test/features/contract/k144-contract.test.ts の「K144-API-032」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/contract/k144-contract.test.ts", "utf8")).toContain("K144-API-032");
+  });
   // 当てはまらない（上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い））：UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す
   it.todo("test_get_auth_oauth_consent_rate_limited");
   it("test_get_auth_oauth_consent_terms_pending", () => {

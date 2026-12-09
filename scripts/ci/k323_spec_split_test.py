@@ -84,14 +84,14 @@ class Groups(unittest.TestCase):
         for j in GROUPS:
             with self.subTest(j):
                 job = JOBS[j]
-                self.assertEqual(default_of(job["runs-on"]), ["self-hosted", "linux-vm"])
+                self.assertEqual(job["runs-on"], "ubuntu-latest", "束の形：GitHub の使い捨ての台だけ（変数を読まない）")
                 self.assertEqual(job.get("needs"), ["static"], "static の後に流す（act・GitHub とも static と並ばない・K-156）")
                 cond = str(job.get("if", ""))
                 self.assertIn("!cancelled()", cond, "static が赤でも飛ばさない（K-143）")
                 self.assertNotIn("needs.static", cond, "static の結果・出力で spec の組を止めない")
                 self.assertTrue(gate_steps(j), "検査の段が 1 つも無い組を作らない")
-                # 組の鍵は spec と同じ 4 つだけ（continue-on-error・timeout-minutes・env・strategy などで赤を隠さない・形を変えない）
-                self.assertEqual(sorted(job), ["if", "needs", "runs-on", "steps"], "組の鍵が spec と違う")
+                # 組の鍵は spec と同じ物だけ（continue-on-error・env・strategy などで赤を隠さない・形を変えない）。timeout-minutes は束の形の全部の箱の上限
+                self.assertEqual(sorted(job), ["if", "needs", "runs-on", "steps", "timeout-minutes"], "組の鍵が spec と違う")
 
 
 class SameGates(unittest.TestCase):

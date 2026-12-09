@@ -2542,9 +2542,17 @@ components:
         updated_at:
           type: string
           format: date-time
+        agent:
+          type: string
         approval_id:
           type: string
           format: uuid
+          nullable: true
+        asking:
+          type: string
+          nullable: true
+        claude_events: {}
+        claude_result:
           nullable: true
         created_by:
           type: string
@@ -2554,9 +2562,16 @@ components:
           type: string
           format: date-time
           nullable: true
+        last_report_at:
+          type: string
+          format: date-time
+          nullable: true
         scope_id:
           type: string
           format: uuid
+        stop_kind:
+          type: string
+          nullable: true
         ticket_id:
           type: string
           format: uuid
@@ -4021,6 +4036,9 @@ components:
         updated_at:
           type: string
           format: date-time
+        bridge_protocol:
+          type: integer
+          nullable: true
         browser:
           type: string
         cli_model:
@@ -4054,6 +4072,30 @@ components:
           nullable: true
         mfa_pending:
           type: boolean
+        probe_asked_at:
+          type: string
+          format: date-time
+          nullable: true
+        probe_challenge:
+          type: string
+          nullable: true
+        probe_code:
+          type: string
+          nullable: true
+        probe_detail:
+          type: string
+          nullable: true
+        probe_done_at:
+          type: string
+          format: date-time
+          nullable: true
+        probe_id:
+          type: string
+          format: uuid
+          nullable: true
+        probe_state:
+          type: string
+          nullable: true
         step_up_at:
           type: string
           format: date-time
@@ -4063,6 +4105,10 @@ components:
         updated_by:
           type: string
           format: uuid
+          nullable: true
+        verified_at:
+          type: string
+          format: date-time
           nullable: true
       required:
       - id
@@ -27791,11 +27837,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: VALIDATION_ERROR
+          description: VALIDATION_ERROR（契約に書けない値の決まり：allow のときだけ workspace_id が要る（decision の値で必須が変わる。hooks が 422 欄 workspace_id））
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+          x-unexpressible-422:
+          - allow のときだけ workspace_id が要る（decision の値で必須が変わる。hooks が 422 欄 workspace_id）
         '404':
           description: E-AUTH-024
           content:
@@ -29488,6 +29536,7 @@ paths:
           enum:
           - alive_at
           - auth_session_id
+          - bridge_protocol
           - bridge_version
           - browser
           - cli_model
@@ -29510,6 +29559,13 @@ paths:
           - machine_id
           - member_id
           - mfa_pending
+          - probe_asked_at
+          - probe_challenge
+          - probe_code
+          - probe_detail
+          - probe_done_at
+          - probe_id
+          - probe_state
           - revoke_reason_id
           - revoked_at
           - step_up_at
@@ -29517,6 +29573,7 @@ paths:
           - terms_pending
           - updated_at
           - updated_by
+          - verified_at
       responses:
         '200':
           description: 成功
@@ -31795,6 +31852,7 @@ paths:
         allowEmptyValue: true
         schema:
           type: string
+          pattern: ^(arm64|x64)?$
       responses:
         '200':
           description: 成功
@@ -40448,6 +40506,7 @@ paths:
           enum:
           - alive_at
           - auth_session_id
+          - bridge_protocol
           - bridge_version
           - browser
           - cli_model
@@ -40470,6 +40529,13 @@ paths:
           - machine_id
           - member_id
           - mfa_pending
+          - probe_asked_at
+          - probe_challenge
+          - probe_code
+          - probe_detail
+          - probe_done_at
+          - probe_id
+          - probe_state
           - revoke_reason_id
           - revoked_at
           - step_up_at
@@ -40477,6 +40543,7 @@ paths:
           - terms_pending
           - updated_at
           - updated_by
+          - verified_at
       responses:
         '200':
           description: 成功
@@ -57571,10 +57638,14 @@ paths:
           type: string
           enum:
           - action_kind_id
+          - agent
           - ai_employee_id
           - approval_id
+          - asking
           - bridge_job_id
           - choke_point_id
+          - claude_events
+          - claude_result
           - cost
           - created_at
           - created_by
@@ -57583,6 +57654,7 @@ paths:
           - error_summary
           - finished_at
           - id
+          - last_report_at
           - mode_id
           - phase
           - procedure_id
@@ -57590,6 +57662,7 @@ paths:
           - service_id
           - started_at
           - status_id
+          - stop_kind
           - taken_over_at
           - task_id
           - tenant_id

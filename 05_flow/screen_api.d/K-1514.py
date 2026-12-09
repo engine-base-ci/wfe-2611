@@ -29,6 +29,11 @@ VALUE_RANGES = {
     "decideOAuthConsent": {"decision": {"enum": ["allow", "deny"]}},
 }
 
+# 契約に書けない値の決まり（decision の値で必須が変わる・hooks が 422 欄 workspace_id）。422 の説明と x-unexpressible-422 に書く（K-144 SHAPE-024）
+UNEXPRESSIBLE_422 = {
+    "decideOAuthConsent": ["allow のときだけ workspace_id が要る（decision の値で必須が変わる。hooks が 422 欄 workspace_id）"],
+}
+
 RESPONSES = {
     "getOAuthConsent": ("OAuthConsentRequest", {"request_id": "uuid", "client": "object", "scope": "string", "expires_at": "string", "workspaces": "array"}),
     "decideOAuthConsent": ("OAuthConsentDecided", {"redirect_to": "string"}),
