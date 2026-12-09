@@ -448,6 +448,8 @@
   min-height: 44px;
   padding: var(--k-s-xs) var(--k-s-xs);
   border: 0;
+  /* ホバーの面は 4 つの角とも丸める（K-1413 の決まり・下絵と本物のカードで同じ） */
+  border-radius: var(--border-radius-md);
   background: transparent;
   color: inherit;
   font: inherit;

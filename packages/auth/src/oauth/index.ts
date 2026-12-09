@@ -4,7 +4,15 @@ export { authorizationServerMetadata, protectedResourceMetadata } from "./metada
 export { VERIFIER_RE, s256 } from "./pkce.js";
 export { newSecret, sha256hex, type SecretPrefix } from "./secrets.js";
 export { redirectAllowed } from "./redirect.js";
-export { CIMD_MAX_BYTES, isCimdClientId, isPublicAddress, parseCimd, type CimdFetch, type CimdParsed } from "./cimd.js";
+export {
+  CIMD_MAX_BYTES,
+  isCimdClientId,
+  isPublicAddress,
+  parseCimd,
+  readBodyCapped,
+  type CimdFetch,
+  type CimdParsed,
+} from "./cimd.js";
 export { createWindowLimiter, type WindowLimiter } from "./limit.js";
 export { createOAuthHandler, type OAuthHandlerOptions } from "./handler.js";
 export { decideConsent, readConsent, type ConsentDecided, type ConsentInput, type ConsentRead } from "./consent.js";

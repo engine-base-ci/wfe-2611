@@ -9,6 +9,7 @@
 //   集め方は webpack の require.context（next dev・next build は webpack）。並びはファイルの名前の順、カードの中は MOCKS の順。
 //   このファイルは client（"use client" のカードの部品をサーバーの側から数えると中身が見えないため）。[id] の頁は MockStage を置くだけ
 import type { ComponentType } from "react";
+import { WEB_ENV } from "@/lib/env";
 import { Frame } from "./frame";
 
 export interface MockRow {
@@ -154,7 +155,8 @@ export const MOCKS = [
   { id: "run-error-stop", label: "実行の進み：エラー（止めた印を付けられなかった）", ticket: "K-1522" },
   { id: "run-auth", label: "実行の進み：ログインが切れた", ticket: "K-1522" },
 ];
-if (process.env.NODE_ENV !== "production") {
+// 起動設定は関門 WEB_ENV から読む（process.env を読むのは lib/env.ts だけ・G13）
+if (!WEB_ENV.isProduction) {
   const a = MOCKS.map((m) => `${m.id}:${m.ticket}`).join("|");
   const b = MOCK_ROWS.map((m) => `${m.id}:${m.ticket}`).join("|");
   if (a !== b) throw new Error("v105-claude-cards の MOCKS と cards/*.mocks.ts の行が食い違う");

@@ -97,8 +97,10 @@ async function askAi(deps: ProbeDeps, probe: Probe): Promise<Record<string, unkn
 
 /** 確かめを 1 つこなす：checking → AI → 答えの口 → Kaname の判定で ready／failed（投げない） */
 export async function runProbe(deps: ProbeDeps, probe: Probe): Promise<void> {
-  const verify = (state: Verify["state"], reason: string | null): void =>
+  // 知らせの手の答え（例：並びの長さ）を runProbe の答えに漏らさない（K1511-BRG-036：投げずに undefined で返る）
+  const verify = (state: Verify["state"], reason: string | null): void => {
     deps.onVerify({ state, at: new Date().toISOString(), reason });
+  };
   verify("checking", null);
   const body = await askAi(deps, probe);
   let r: ProbeReport;

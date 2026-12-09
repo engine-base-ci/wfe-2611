@@ -1,6 +1,6 @@
 // Bridge の配布物の目録（D-109）。置き場（Kaname のサーバー）に「いまの版・ファイル・指紋（sha256）・大きさ」を 1 つ書く。
 //   配るのは目録に載ったファイルだけ（名前で置き場の外を指させない）。Bridge は指紋が合うときだけ入れ替える
-import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export const MANIFEST = "kaname-bridge.json";
@@ -170,6 +170,11 @@ export function releaseFileResponse(dir: string, name: string): Response | null 
 
 /** 目録が無い頃の置き方（フォルダに .dmg / .exe を置いただけ）から、配るインストーラを選ぶ。
  *  arch が x64（Intel の Mac）なら arm64 の dmg を除く。無い時は今のまま arm64 の dmg を先に */
+/** 前の探し方（legacyInstaller）に落としてよい手元のフォルダ：目録のファイルが無い時だけ。在れば読めても読めなくても ""（落とさない） */
+export function legacyDirOf(dir: string | undefined): string {
+  return dir && !existsSync(join(dir, MANIFEST)) ? dir : "";
+}
+
 export function legacyInstaller(dir: string, os: BridgeOs, arch?: BridgeCpu): string | null {
   if (!dir) return null;
   const want = os === "mac" ? /(arm64)?\.dmg$/ : /\.exe$/;

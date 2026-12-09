@@ -7,7 +7,21 @@ import type { Hook, HookArgs, HookReply } from "../contract/deps.js";
 import { defineHooks, type HookDeps } from "./registry.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const gone = (): HookReply => ({ status: 404, body: kanameError("E-AUTH-024").toJSON() });
+/** 無い・期限切れ・決めた頼み（E-AUTH-024）：差し込む値は無いので detail・欄・details を付けない（K1514-API-009・014・031） */
+const gone = (): HookReply => {
+  const e = kanameError("E-AUTH-024").toJSON();
+  return {
+    status: 404,
+    body: {
+      error: e.error,
+      code: e.code,
+      message: e.message,
+      action: e.action,
+      undo: e.undo,
+      support_code: e.support_code,
+    },
+  };
+};
 const unavailable = (): HookReply => ({ status: 503, body: kanameError("E-PAGE-003").toJSON() });
 const invalid = (field: string): HookReply => ({
   status: 422,

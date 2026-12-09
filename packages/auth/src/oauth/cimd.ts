@@ -1,9 +1,41 @@
 // K-1514 AI の身元（CIMD・Client ID Metadata Document）。client_id が https の URL なら、その URL の文書が身元。
 //   外へ取りに行くのは関門 C1（apps/api の行為 oauth.cimd）だけ。この部品は fetch を持たず、CimdFetch を受けるだけ
-import { isIP } from "node:net";
+
+/** 番地の字の種類（node:net の isIP と同じ 0・4・6）。関門 C1 の禁じ手 node:net を読まずに、字の形だけで決める。
+ *  4：10 進の 4 つ組（先頭の 0 は不可）。6：「:」を含み、URL の読み手が IPv6 の番地として読める字（区域の %… は呼び手が外す） */
+const V4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+const V4_TEXT = new RegExp(`^${V4_OCTET}(?:\\.${V4_OCTET}){3}$`);
+function isIP(s: string): 0 | 4 | 6 {
+  if (V4_TEXT.test(s)) return 4;
+  if (!s.includes(":") || /[^0-9a-fA-F:.]/.test(s)) return 0;
+  try {
+    return new URL(`http://[${s}]/`).hostname.length > 2 ? 6 : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /** 取りに行った答え（null は外に出られなかった：時間切れ・内側の番地・関門が止めた） */
 export type CimdFetch = (url: string) => Promise<{ status: number; contentType: string; body: string } | null>;
+
+/** 体（Request・Response の body）を上限のバイトまで読む。無ければ ""・超えたら読むのを止めて null（口の体と CIMD の文書で共通） */
+export async function readBodyCapped(body: ReadableStream<Uint8Array> | null, max: number): Promise<string | null> {
+  if (!body) return "";
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
 
 /** 文書の体の上限（バイト） */
 export const CIMD_MAX_BYTES = 5120;

@@ -10,6 +10,7 @@ import type pg from "pg";
 import { MCP_GROUPS, MCP_GROUP_INFO } from "@kaname/billing";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
+import { rawBody } from "../../F5/delegate/bridge.js";
 import { opsErrorReply, opsTx } from "./db.js";
 
 const WHERE = "mcp-plan-caps";
@@ -60,6 +61,25 @@ function dbReply(e: unknown): HookReply {
   return opsErrorReply(e, WHERE);
 }
 
+/** 表記ゆらぎ（K1517-API-016）：入口は字を NFKC と前後の空白で揃えるので、まとまりの鍵は直す前の体で見る。
+ *  鍵は機械の鍵：大文字・前後の空白・全角は 12 の鍵と同じ字でなければ 422（欄 closed） */
+const GROUP_SET: ReadonlySet<string> = new Set(MCP_GROUPS);
+function badRawGroups(raw: Json): boolean {
+  const closed = raw["closed"];
+  if (!closed || typeof closed !== "object" || Array.isArray(closed)) return false;
+  return Object.values(closed as Json).some(
+    (v) => Array.isArray(v) && v.some((g) => typeof g === "string" && !GROUP_SET.has(g)),
+  );
+}
+const groupsReply = (): HookReply => ({
+  status: 422,
+  body: {
+    error: "validation_failed",
+    code: "VALIDATION_ERROR",
+    details: [{ field: "closed", message: "知らないまとまり" }],
+  },
+});
+
 /** 関数を 1 回呼び、答えの 1 つ目の欄 v を返す（無ければ null） */
 async function callOne<T>(d: OpsMcpPlanCapsDeps, a: HookArgs, sql: string, params: unknown[]): Promise<T | null> {
   return opsTx(d.appPool, a.ctx, async (cl) => (await cl.query<{ v: T | null }>(sql, params)).rows[0]?.v ?? null);
@@ -80,6 +100,7 @@ export function createGetOpsMcpPlanCaps(d: OpsMcpPlanCapsDeps): (a: HookArgs) =>
 
 export function createPreviewOpsMcpPlanCaps(d: OpsMcpPlanCapsDeps): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
+    if (badRawGroups(await rawBody(a))) return groupsReply();
     let v: Json | null;
     try {
       v = await callOne<Json>(d, a, "select app.ops_mcp_plan_caps_impact($1::jsonb) as v", [
@@ -95,8 +116,11 @@ export function createPreviewOpsMcpPlanCaps(d: OpsMcpPlanCapsDeps): (a: HookArgs
 
 export function createUpdateOpsMcpPlanCaps(d: OpsMcpPlanCapsDeps): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
+    const raw = await rawBody(a);
+    if (badRawGroups(raw)) return groupsReply();
     const version = a.input["version"];
-    const reason = a.input["reason"];
+    // 理由は打ったまま（中の全角の空白も）DB に渡す：前後の空白は ⑦ が落とす（入口の NFKC で字を変えない）
+    const reason = typeof raw["reason"] === "string" ? raw["reason"] : a.input["reason"];
     let r: SetAnswer | null;
     try {
       r = await callOne<SetAnswer>(d, a, "select app.ops_mcp_plan_caps_set($1::jsonb, $2, $3) as v", [

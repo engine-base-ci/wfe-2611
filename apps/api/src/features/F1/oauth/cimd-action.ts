@@ -3,7 +3,7 @@
 //   関門の 5 秒で切る・転送（3xx）は追わない・体は 5,120 バイトまで（超えたら status 413 として返す）・書かない
 import { lookup as dnsLookupAll } from "node:dns/promises";
 import type { ActionGateway } from "@kaname/actions";
-import { CIMD_MAX_BYTES, isCimdClientId, isPublicAddress, type CimdFetch } from "@kaname/auth";
+import { CIMD_MAX_BYTES, isCimdClientId, isPublicAddress, readBodyCapped, type CimdFetch } from "@kaname/auth";
 import type { TenantContext } from "@kaname/db/context";
 import { OPS_TENANT_ID } from "@kaname/db/id";
 
@@ -21,25 +21,6 @@ interface CimdAnswer {
   body: string;
 }
 
-/** 体を上限まで読む。超えたら null */
-async function readCapped(res: Response, max: number): Promise<string | null> {
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
 /** 行為を関門 C1 に登録する（1 回だけ） */
 export function registerCimd(gateway: ActionGateway, lookup: DnsLookup): void {
   gateway.register<CimdAnswer>(CIMD_ACTION, async (input, tools) => {
@@ -54,7 +35,7 @@ export function registerCimd(gateway: ActionGateway, lookup: DnsLookup): void {
       signal: tools.signal,
     });
     const contentType = res.headers.get("content-type") ?? "";
-    const body = await readCapped(res, CIMD_MAX_BYTES);
+    const body = await readBodyCapped(res.body, CIMD_MAX_BYTES);
     if (body === null) return { status: 413, contentType, body: "" };
     return { status: res.status, contentType, body };
   });

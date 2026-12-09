@@ -5,8 +5,8 @@
   align-items: center;
   gap: var(--k-s-sm);
   padding: var(--k-s-sm) 0;
-  border-top: 1px solid var(--k-line-soft);
-  border-bottom: 1px solid var(--k-line-soft);
+  border-top: var(--k-c-auth-sep-line-border-top);
+  border-bottom: var(--k-c-auth-sep-line-border-top);
 }
 .k-v105-who-main {
   display: flex;
@@ -49,7 +49,7 @@
 .k-v105-cap-mark {
   flex: none;
   display: inline-flex;
-  margin-top: 3px;
+  margin-top: calc(var(--k-s-xs) * 0.75);
   color: var(--k-st-success);
 }
 .k-v105-cap[data-off] {

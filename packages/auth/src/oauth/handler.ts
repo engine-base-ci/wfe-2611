@@ -4,7 +4,7 @@
 import type pg from "pg";
 import { ipOf } from "../device.js";
 import { authorize } from "./authorize.js";
-import type { CimdFetch } from "./cimd.js";
+import { readBodyCapped, type CimdFetch } from "./cimd.js";
 import { createWindowLimiter, type WindowLimiter } from "./limit.js";
 import { authorizationServerMetadata, protectedResourceMetadata } from "./metadata.js";
 import { register } from "./register.js";
@@ -66,21 +66,7 @@ const kindOf = (e: unknown): string => {
 async function readCapped(req: Request, max: number): Promise<string | null> {
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > max) return null;
-  if (!req.body) return "";
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
+  return readBodyCapped(req.body, max);
 }
 
 const isForm = (req: Request): boolean =>

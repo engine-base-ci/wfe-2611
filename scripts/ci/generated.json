@@ -322,6 +322,14 @@
  ],
  "not_generated": [
   {
+   "path": "apps/mcp-ui/test/k1519-build.test.ts",
+   "reason": "試験（先頭は「作る物（生成物）は試験の本体で読む」の説明・K-1519）"
+  },
+  {
+   "path": "apps/web/tests/k/k1519-claude-card-list.spec.ts",
+   "reason": "試験（先頭は生成物 cards.generated.ts を読む、の説明・K-1519）"
+  },
+  {
    "path": "apps/api/src/contract/permissions.ts",
    "reason": "手で書く（先頭の言葉は「契約の口から言葉を取る」の説明）"
   },
@@ -379,6 +387,14 @@
   }
  ],
  "not_always_written": [
+  {
+   "path": "apps/api/src/mcp/tools/all.generated.ts",
+   "reason": "作り手（scripts/ci/mcp_tools_cover.py gen）は、中身が同じ回はファイルを書かない。書かなかった回も F6 にしない（K-1516）"
+  },
+  {
+   "path": "apps/mcp-ui/lib/cards.generated.ts",
+   "reason": "作り手（apps/mcp-ui/build/build.mjs）は、中身が同じ回はファイルを書かない。書かなかった回も F6 にしない（K-1519）"
+  },
   {
    "path": "apps/web/lib/built-routes.ts",
    "reason": "作り手（scripts/ci/gen_built_routes.py）は、中身が同じ回はファイルを書かない。書かなかった回も F6 にしない"

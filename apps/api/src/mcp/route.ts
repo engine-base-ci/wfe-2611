@@ -5,25 +5,26 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Context, Hono } from "hono";
 import { ENDPOINTS, type EndpointDef } from "@kaname/contracts";
+import type { OAuthResolved as AuthOAuthResolved } from "@kaname/auth";
 import type { Resolved } from "@kaname/auth/resolver";
 import type { TenantContext } from "@kaname/db/context";
 import type { Vars } from "../middleware/tenant.js";
 import { webRoot } from "./gate.js";
 import { PROTOCOL_VERSIONS, createMcpServer, type RpcMessage } from "./server.js";
-import {
-  McpToolBug,
-  type ApiReply,
-  type CallApi,
-  type CardLoader,
-  type McpAudit,
-  type McpPlanCheck,
-  type McpPrincipal,
-  type McpPrincipalState,
-  type McpSendOut,
-  type McpTokenVerifier,
-  type McpTool,
-  type SendInit,
-  type ToolContext,
+import { McpToolBug } from "./types.js";
+import type {
+  ApiReply,
+  CallApi,
+  CardLoader,
+  McpAudit,
+  McpPlanCheck,
+  McpPrincipal,
+  McpPrincipalState,
+  McpSendOut,
+  McpTokenVerifier,
+  McpTool,
+  SendInit,
+  ToolContext,
 } from "./types.js";
 
 /** 中の呼び出しの間だけ、確かめた人を持つ店 */
@@ -37,16 +38,10 @@ export function withMcpCall(
 }
 
 /** K-1514 の createOAuthTokenCheck の答え（頭 → 人）。形は K-1514 の md「MCP の口が使う関数」 */
-export interface OAuthResolved {
+export type OAuthResolved = Omit<AuthOAuthResolved, "ctx" | "state"> & {
   ctx: TenantContext;
-  grantId: string;
-  clientId: string;
-  clientName: string;
-  scope: string;
-  termsPending: boolean;
-  mfaPending: boolean;
   state: "ok" | McpPrincipalState;
-}
+};
 
 /** K-1514 の確かめの答えを MCP の人に包む。運営の止めは route.ts（server.ts の人の状態）で断るので tenantStopped は false で渡す（A6） */
 export function principalOf(r: OAuthResolved): McpPrincipal {

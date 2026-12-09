@@ -4,8 +4,8 @@
   align-items: center;
   gap: var(--k-s-sm);
   padding: var(--k-s-sm) 0;
-  border-top: 1px solid var(--k-line-soft);
-  border-bottom: 1px solid var(--k-line-soft);
+  border-top: var(--k-c-auth-sep-line-border-top);
+  border-bottom: var(--k-c-auth-sep-line-border-top);
 }
 .k-consent-who-main {
   display: flex;

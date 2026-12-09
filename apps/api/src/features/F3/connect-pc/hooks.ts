@@ -6,16 +6,14 @@
 //   getLatestBridgeRelease・downloadBridgeRelease（本人か PC の印）→ 配布物（D-015・D-109）。?version= で版の比べ・Mac は CPU で選ぶ（K-1510・D-191.2・D-191.4）
 //   askDeviceProbe（本人）・reportProbeResult（PC の印）→ 1 往復の確かめ（K-1510・D-191.1）。知らせの答えの probe でも確かめを渡す
 // DB に書くのは関門 C2 の関数（app.bridge_code_new・app.bridge_code_claim・app.bridge_beat・app.bridge_beat_probe・app.bridge_probe_ask・app.bridge_probe_result）だけ。ログに接続コード・PC の印・challenge を出さない
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import type pg from "pg";
 import { KanameError } from "@kaname/errors";
 import type { ObjectStore } from "@kaname/storage";
 import type { TenantContext } from "@kaname/db/context";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import {
-  MANIFEST,
   isListed,
+  legacyDirOf,
   legacyInstaller,
   pickInstaller,
   pickUpdate,
@@ -317,7 +315,7 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
           if (viaManifest) return viaManifest;
           // 前の探し方に落とすのは、手元のフォルダに目録のファイルが無い時だけ（目録が無い頃の置き方）。
           //   目録のファイルが在れば、読めても読めなくても落とさない（壊れた目録・win の universal・目録で選べない）
-          const legacyDir = d.release.dir && !existsSync(join(d.release.dir, MANIFEST)) ? d.release.dir : "";
+          const legacyDir = legacyDirOf(d.release.dir);
           const legacy = legacyInstaller(legacyDir, os, arch);
           const viaDir = legacy ? await give(a.ctx, "dir", legacy) : null;
           return viaDir ?? fromCatalog("E-CONN-014");
