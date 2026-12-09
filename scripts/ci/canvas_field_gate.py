@@ -515,8 +515,9 @@ def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, 
         if head is None:
             continue
         if tid not in commits and bundle:
-            if not has_positive(head):
-                bad += _leaf_hits(tid, f"束の実装のコミット（分かれ目 {ref} から）", without_ignored(bundle, ignore))
+            if not has_positive(head):   # 束の実装のコミットのうち、その葉の changes: に当たる物だけをその葉の持ち物とみる
+                mine = {f for f in bundle if any(_literal_hit(f, g) or _glob_re(g).fullmatch(f) for g in as_list(head.get("changes")))}
+                bad += _leaf_hits(tid, f"束の実装のコミットのうちこの葉の changes: に当たる物（分かれ目 {ref} から）", without_ignored(mine, ignore))
         elif tid not in commits:
             bad.append(f"葉 {tid} の取り込みのコミットが見つからない：件名の形が変わったか、段の枝に入っていない（分かれ目 {ref} から）")
         elif not has_positive(head):
