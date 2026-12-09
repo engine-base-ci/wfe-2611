@@ -1,0 +1,96 @@
+/* K-1522 カード「実行の進み」だけの並び。色・字・角は Claude の CSS 変数だけ（K-1519 の theme.css が k の値を向ける）・余白は --k-s-*。
+   色の値は書かない。頼めない時のカード全体の灰は根の data-card-state（run-empty・run-off-*〈run-off-stop を除く〉）で受ける。 */
+.ccc[data-card-state^="run-"] {
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+}
+
+/* 頭と札 */
+.run-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.run-top > .ccc-head {
+  flex: 1 1 auto;
+}
+.run-top > .k-badge {
+  flex: none;
+}
+
+/* 進みの 5 段：狭い幅でも 1 行に収める（字は折り返す） */
+.ccc[data-card-state^="run-"] .k-run-steps {
+  margin: 0;
+}
+.ccc[data-card-state^="run-"] .k-run-steps > li {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* 値の 2 列（名前 | 値）。値の字は折り返す */
+.ccc[data-card-state^="run-"] .ccc-facts {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-s-sm) var(--k-s-md);
+}
+.ccc[data-card-state^="run-"] .ccc-fact {
+  display: contents;
+}
+.ccc[data-card-state^="run-"] .ccc-fact dd {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-tm {
+  margin-right: var(--k-s-xs);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 頼めない時の灰（下絵 data-off） */
+.ccc[data-card-state="run-empty"],
+.ccc[data-card-state^="run-off-"]:not([data-card-state="run-off-stop"]) {
+  border-color: var(--color-border-tertiary);
+}
+.ccc[data-card-state="run-empty"] .ccc-title,
+.ccc[data-card-state="run-empty"] .ccc-fact dd,
+.ccc[data-card-state^="run-off-"]:not([data-card-state="run-off-stop"]) .ccc-title,
+.ccc[data-card-state^="run-off-"]:not([data-card-state="run-off-stop"]) .ccc-fact dd {
+  color: var(--color-text-tertiary);
+}
+
+/* 記録の面（ここだけ中を巻き取ってよい） */
+.run-records {
+  min-width: 0;
+  overflow: auto;
+}
+.run-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.run-log > li {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: var(--k-s-sm);
+  align-items: baseline;
+  padding: var(--k-s-sm) 0;
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.run-kind {
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+}
+.run-log-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-older {
+  margin: var(--k-s-sm) 0 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+}
