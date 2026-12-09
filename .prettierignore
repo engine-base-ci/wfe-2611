@@ -26,6 +26,12 @@ packages/errors/src/catalog.ts
 .github/workflows/v3-gate.yml
 .github/workflows/release-gate.yml
 .github/workflows/staging-e2e.yml
+# ticket-flow の setup.py が写す物（.github は本線の物・この 4 つだけ・K-1519）
+.github/workflows/cutcheck.yml
+.github/workflows/tf-gate.yml
+.github/ticket-flow/gate.json
+ticket-flow.yaml
+.github/ci/tf/test-verification/references/test-patterns/patterns.json
 apps/web/lib/nav.ts
 apps/web/lib/routes.ts
 # チケットの置き場（Kaname の形・文書の置き場と同じく書式の検査はしない）

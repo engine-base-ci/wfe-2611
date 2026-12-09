@@ -621,6 +621,10 @@ def bundle_form(yml: str) -> str:
     for job in ("web-release", "auto-merge"):
         yml = re.sub(rf"\n  {job}:\n(?:(?:    |\s*\n).*\n?)*?(?=\n  [a-z0-9_-]+:\n|\Z)", "\n", yml)
     yml = yml.replace("    permissions: { contents: write }\n", "    permissions: { contents: read }\n")
+    if "web_run.py shards" in yml and "\n  WEB_SPLIT:" not in yml:   # 取り台（push）は読むだけの権限で動かない：画面の試験は静的な割り振り（split-<i>）で分ける（K-1304）
+        yml = yml.replace("\nenv:\n  NODE_VERSION:", "\nenv:\n  WEB_SPLIT: static   # 画面の試験の組の分け方（取り台を使わない・scripts/ci/web_run.py・K-1304）\n  NODE_VERSION:", 1)
+        if "\n  WEB_SPLIT:" not in yml:
+            raise SystemExit("★ 束の形：定義の頭の env（NODE_VERSION）が無く WEB_SPLIT を置けない")
     m = re.search(r"^on:\n  workflow_dispatch:\n((?:    .*\n|\s*\n)+?)(?=^[a-z])", yml, re.M)
     if m and "workflow_call" not in yml:
         call = re.sub(r"        type: [a-z]+\n", "", "\n" + m.group(1))   # 元の型は 1 つも残さない（残すと type が 2 回になり GitHub が定義を読まない・R-280）
@@ -630,7 +634,7 @@ def bundle_form(yml: str) -> str:
     if "\n  regen:\n" not in yml:   # 試験の前に定義を作り直して違えば赤（.github/ci/regen_ci.sh）
         yml = yml.replace("\njobs:\n  static:\n", "\njobs:\n  regen:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n"
                           "      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with: { python-version: '3.14' }\n      - run: pip install pyyaml\n      - run: bash .github/ci/regen_ci.sh\n"
-                          "  static:\n    needs: regen\n", 1)
+                          "  static:\n    needs: regen\n    if: ${{ !cancelled() }}\n", 1)   # regen の赤で static 以降を止めない（1 回の回で全部の赤を出す）
     if not re.search(r"^permissions:", yml, re.M):
         yml = yml.replace("\njobs:\n", "\npermissions: { contents: read }\njobs:\n", 1)
     _yaml.safe_load(yml)
