@@ -8500,6 +8500,24 @@
   },
   {
    "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_devices_id_probe.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_probes_id_result.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/bridge/src/channel.ts",
     "apps/bridge/src/ua.ts",
     "apps/bridge/src/status.ts",
@@ -8612,6 +8630,35 @@
     "apps/api/test/features/F1/oauth-protocol.test.ts",
     "apps/api/test/features/F1/oauth-consent.test.ts",
     "apps/api/test/features/F1/oauth-guard.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_auth_oauth_consent.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_auth_oauth_consent.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/F10/ai-connections.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/delete_me_ai_connections_id.test.ts"
    ]
   },
   {
@@ -9641,6 +9688,7 @@
   "scripts/ci/k1516_mcp_tools_cover_test.py": "台本 scripts/ci/mcp_tools_cover.py を importlib と subprocess で流し、packages/contracts/src/registry.ts・apps/api/src/mcp/tools/*.ts・scripts/ci/generated.json・ticket-flow.yaml・scripts/ci/g65.d/K-1516.txt を読む（K1516-CI-010〜012）・K-1516",
   "apps/api/test/mcp/mcp.harness.ts": "MCP の口の試験の土台。apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts を呼ばれた時に動的 import で読む（mcp-core.test.ts と道具の葉の試験が使う）・K-1516",
   "apps/api/test/mcp/mcp-state.test.ts": "MCP の土台のモジュールを mcp.harness.ts 経由で動的 import で読み、本物の鍵の確かめ（@kaname/auth の createOAuthTokenCheck）を動的 import で読む（K1516-API-041〜044）・K-1516",
+  "apps/api/src/mcp/server.ts": "MCP の受けの本体。Claude に見せる印の絵 apps/api/src/mcp/kaname-icon-128.png を起動の時に 1 回 readFileSync で読む（data: の URL にする・K-1516）。ほかのファイルは読まない",
   "apps/web/tests/k/k1518-plan-mcp.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
   "apps/web/tests/k/k1518-plan-mcp-save.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
   "apps/web/test/k1518-plan-mcp-shape.test.ts": "答えの見本 apps/web/tests/k/ops-plan-mcp-mock.ts と apps/web/tests/k/ops-plans-mock.ts を読む（画面の外の純粋な関数の試験）・K-1518",
