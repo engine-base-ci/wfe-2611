@@ -621,6 +621,10 @@ def bundle_form(yml: str) -> str:
     for job in ("web-release", "auto-merge"):
         yml = re.sub(rf"\n  {job}:\n(?:(?:    |\s*\n).*\n?)*?(?=\n  [a-z0-9_-]+:\n|\Z)", "\n", yml)
     yml = yml.replace("    permissions: { contents: write }\n", "    permissions: { contents: read }\n")
+    if "web_run.py shards" in yml and "\n  WEB_SPLIT:" not in yml:   # 取り台（push）は読むだけの権限で動かない：画面の試験は静的な割り振り（split-<i>）で分ける（K-1304）
+        yml = yml.replace("\nenv:\n  NODE_VERSION:", "\nenv:\n  WEB_SPLIT: static   # 画面の試験の組の分け方（取り台を使わない・scripts/ci/web_run.py・K-1304）\n  NODE_VERSION:", 1)
+        if "\n  WEB_SPLIT:" not in yml:
+            raise SystemExit("★ 束の形：定義の頭の env（NODE_VERSION）が無く WEB_SPLIT を置けない")
     m = re.search(r"^on:\n  workflow_dispatch:\n((?:    .*\n|\s*\n)+?)(?=^[a-z])", yml, re.M)
     if m and "workflow_call" not in yml:
         call = re.sub(r"        type: [a-z]+\n", "", "\n" + m.group(1))   # 元の型は 1 つも残さない（残すと type が 2 回になり GitHub が定義を読まない・R-280）
