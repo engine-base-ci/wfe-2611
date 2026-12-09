@@ -98,7 +98,9 @@ export function testPc(label: string): TestPc {
   const answered = new Set<string>();
   const answerProbe = async (beatReply: Response, session: string): Promise<void> => {
     if (!beatReply.ok) return;
-    const j = (await beatReply.json().catch(() => null)) as { data?: { probe?: { id?: unknown; challenge?: unknown } } } | null;
+    const j = (await beatReply.json().catch(() => null)) as {
+      data?: { probe?: { id?: unknown; challenge?: unknown } };
+    } | null;
     const p = j?.data?.probe;
     if (!p || typeof p.id !== "string" || typeof p.challenge !== "string" || answered.has(p.id)) return;
     answered.add(p.id);
