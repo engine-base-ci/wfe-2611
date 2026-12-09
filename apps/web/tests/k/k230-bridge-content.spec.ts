@@ -43,6 +43,17 @@ const CODE_CHARS = "ABCDEFGHJK";
 // 時刻の書き方が日本時間を明示しているかを見るため、ブラウザの時間帯は日本でない所にする
 test.use({ timezoneId: "UTC" });
 
+// 端末の見分け（K-1512・D-191.1）：試験のブラウザ（Desktop Chrome）は Windows の UA なので、1 段目の受け取るボタンは「Windows 用を受け取る」1 つ。
+//   PC の種類が分からない端末を見る行（UI-004）だけ、頁の UA を Linux に替える（K-1512 の試験の setUa と同じ置き換え）
+const LINUX_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
+async function unknownPc(page: Page) {
+  await page.addInitScript((u) => {
+    Object.defineProperty(navigator, "userAgent", { get: () => u });
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 0 });
+    Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
+  }, LINUX_UA);
+}
+
 type DevState = "live" | "waiting" | "asleep";
 type Reply = { status: number; body: unknown };
 interface Mock {
@@ -219,7 +230,7 @@ test("K230-UI-002 3 段：丸の番号（26px・円）。2 段目は紺の「2�
   expect(await color(dot(2), "background-color")).toBe("rgb(238, 240, 244)");
   expect(await color(dot(2), "color")).toBe(MUTED);
   await expect(dot(0)).toHaveText("1");
-  await dialog(page).getByRole("button", { name: "Mac 用を受け取る" }).click();
+  await dialog(page).getByRole("button", { name: "Windows 用を受け取る" }).click();
   await expect(dot(0)).toHaveText("✓");
   expect(await color(dot(0), "background-color")).toBe(GREEN);
   expect(await color(steps.nth(1).locator(".k-step-title"), "font-weight")).toBe("600");
@@ -257,6 +268,7 @@ test("K230-UI-003 接続コード：1 字ずつの箱が 6 つ（34×42・線 1p
 test("K230-UI-004 受け取る（PC の種類が分からない作り物の端末）：1 段目の枠のボタン「Mac 用」「Windows 用」の 2 つ（読み上げの名前は「Mac 用を受け取る」「Windows 用を受け取る」・K-1512 で字のリンクから替えた）。Enter でも受け取りの口を呼ぶ", async ({
   page,
 }) => {
+  await unknownPc(page);
   const m = await mockApi(page);
   await open(page);
   const step1 = dialog(page).locator(".k-steps > li").first();
@@ -683,9 +695,14 @@ test("K230-UI-021 幅 320・375・768・1024・1440：小窓は画面の中（�
 test("K230-UI-022 待っている → つながっている：小窓は自分で閉じ、本文の「つながっています」で始まる role=status が読み上げに見える", async ({
   page,
 }) => {
-  const m = await mockApi(page, { devices: ["waiting"] });
+  // K-1512：小窓が自分で閉じるのは、小窓を開いた後に出た行（コードを受け取った PC）が使える（usable の無い前の答えは live）になった時。
+  //   開いた時から在る行が live になっても閉じない。PC の無い所で開き、新しい行が待っている → つながっている になるのを見る
+  const m = await mockApi(page);
   await page.clock.install();
   await open(page);
+  await expect(dialog(page)).toBeVisible();
+  m.devices = ["waiting"];
+  await page.clock.fastForward(6_000);
   await expect(dialog(page)).toBeVisible();
   m.devices = ["live"];
   await page.clock.fastForward(6_000);
@@ -834,8 +851,8 @@ test("K230-UI-029 受け取りに失敗（口が 503・E-PAGE-007）：1 段目�
   const m = await mockApi(page, { downloadStatus: 503 });
   await open(page);
   const step1 = dialog(page).locator(".k-steps > li").first();
-  await step1.getByRole("button", { name: "Mac 用を受け取る" }).click();
-  await expect.poll(() => m.downloads).toEqual(["mac"]);
+  await step1.getByRole("button", { name: "Windows 用を受け取る" }).click();
+  await expect.poll(() => m.downloads).toEqual(["win"]);
   await expect(dialog(page).getByText(/読み込めませんでした/)).toBeVisible();
   await expect(step1.locator(".k-step-dot")).toHaveText("1");
   expect(await color(step1.locator(".k-step-dot"), "background-color")).not.toBe(GREEN);

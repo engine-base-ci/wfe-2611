@@ -40,6 +40,8 @@ test("K1512-UI-028 幅 320〜1440：小窓の確かめ中・置き換え中の�
   };
   for (const w of [320, 375, 768, 1024, 1440]) {
     const a = await page.context().newPage();
+    // 幅ごとに初めての訪れから：前の幅の /ping が残した kaname.bridge.seen=1 を消す（残ると UI-016 の決めどおり小窓が開かず、1 段目の受け取るボタンが無い）
+    await a.addInitScript(() => window.localStorage.removeItem("kaname.bridge.seen"));
     await setUa(a, MAC_UA);
     const ma = await mockApi(a);
     await open(a, w, 812);
