@@ -27,35 +27,6 @@
     "apps/api/test/features/F1/oauth-consent.test.ts",
     "apps/api/test/features/F1/oauth-guard.test.ts"
    ]
-  },
-  {
-   "paths": [
-    "apps/api/test/features/F1/oauth-consent.test.ts",
-    "apps/api/test/features/contract/k144-contract.test.ts"
-   ],
-   "tests": [
-    "apps/api/test/generated/get_auth_oauth_consent.test.ts"
-   ]
-  },
-  {
-   "paths": [
-    "apps/api/test/features/F1/oauth-consent.test.ts",
-    "apps/api/test/features/F1/terms.test.ts",
-    "apps/api/test/features/contract/k144-contract.test.ts"
-   ],
-   "tests": [
-    "apps/api/test/generated/post_auth_oauth_consent.test.ts"
-   ]
-  },
-  {
-   "paths": [
-    "apps/api/test/features/F1/terms.test.ts",
-    "apps/api/test/features/F10/ai-connections.test.ts",
-    "apps/api/test/features/contract/k144-contract.test.ts"
-   ],
-   "tests": [
-    "apps/api/test/generated/delete_me_ai_connections_id.test.ts"
-   ]
   }
  ]
 }

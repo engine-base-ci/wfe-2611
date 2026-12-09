@@ -11,8 +11,7 @@
     "ticket-flow.yaml"
    ],
    "tests": [
-    "apps/api/test/mcp/mcp-core.test.ts",
-    "apps/api/test/mcp/mcp-core-context.test.ts",
+    "apps/api/test/mcp/mcp-core.test.ts", "apps/api/test/mcp/mcp-core-context.test.ts",
     "apps/api/test/mcp/mcp-state.test.ts",
     "scripts/ci/k1516_mcp_tools_cover_test.py"
    ]
@@ -23,7 +22,6 @@
   "apps/api/test/mcp/mcp-core-context.test.ts": "MCP の土台のモジュール apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts・tools/all.generated.ts を試験の本体で動的 import で読み、apps/api/src/server.ts を readFileSync で読む（K1516-API-033）・K-1516",
   "scripts/ci/k1516_mcp_tools_cover_test.py": "台本 scripts/ci/mcp_tools_cover.py を importlib と subprocess で流し、packages/contracts/src/registry.ts・apps/api/src/mcp/tools/*.ts・scripts/ci/generated.json・ticket-flow.yaml・scripts/ci/g65.d/K-1516.txt を読む（K1516-CI-010〜012）・K-1516",
   "apps/api/test/mcp/mcp.harness.ts": "MCP の口の試験の土台。apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts を呼ばれた時に動的 import で読む（mcp-core.test.ts と道具の葉の試験が使う）・K-1516",
-  "apps/api/test/mcp/mcp-state.test.ts": "MCP の土台のモジュールを mcp.harness.ts 経由で動的 import で読み、本物の鍵の確かめ（@kaname/auth の createOAuthTokenCheck）を動的 import で読む（K1516-API-041〜044）・K-1516",
-  "apps/api/src/mcp/server.ts": "MCP の受けの本体。Claude に見せる印の絵 apps/api/src/mcp/kaname-icon-128.png を起動の時に 1 回 readFileSync で読む（data: の URL にする・K-1516）。ほかのファイルは読まない"
+  "apps/api/test/mcp/mcp-state.test.ts": "MCP の土台のモジュールを mcp.harness.ts 経由で動的 import で読み、本物の鍵の確かめ（@kaname/auth の createOAuthTokenCheck）を動的 import で読む（K1516-API-041〜044）・K-1516"
  }
 }

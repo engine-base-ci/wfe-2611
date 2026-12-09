@@ -7,8 +7,7 @@
 --   ④ app.mcp_plan_gate(group)：判定の 1 か所。会社の人の文脈で、今のプラン（app.tenant_plan_id・K-954）がそのまとまりを閉じていれば使えない。
 --      開いていれば使った回数を 1 足す。毎回引く（覚えない）
 --   ⑤ app.ops_mcp_plan_caps()・⑥ app.ops_mcp_plan_caps_impact(closed)・⑦ app.ops_mcp_plan_caps_set(closed, version, reason)：運営の関数（K-947 の型）
---   形の 2 層目・整え・違い・閉じると困る会社は下の手伝いの関数（運営の関数の中からだけ呼ぶ・誰にも渡さない）。
---   手伝いを呼ぶ手伝い（整え・影響）は security definer（呼び手の権限で動く本文から渡していない関数を呼ばない・K426-DB-005）
+--   形の 2 層目・整え・違い・閉じると困る会社は下の手伝いの関数（運営の関数の中からだけ呼ぶ・誰にも渡さない）
 --   もう 1 度当てても壊れない（if not exists・create or replace・drop trigger if exists）。begin／commit は書かない。
 
 -- ③ 12 のまとまり（並びは D-191.7：見る・作る・更新・話す・記録・渡す・実行・知識・会話・自分・設定の読み・設定の変更）
@@ -47,10 +46,7 @@ create table if not exists mcp_group_uses (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint mcp_group_uses_day_uq unique (target_tenant_id, member_id, group_key, used_on),
-  -- 鍵の並びは ③ と同じ 12（K1517-GATE-007 が同じ並びを見る）。制約は並びを直に書く（種の作り手 seed_generic が候補の先頭を読む）
-  constraint mcp_group_uses_group_check check (group_key = any (array['view', 'create', 'update', 'talk', 'record', 'handover', 'run',
-                                                                       'knowledge', 'conversation', 'self', 'settings_read',
-                                                                       'settings_write']::text[])),
+  constraint mcp_group_uses_group_check check (group_key = any(app.mcp_group_keys())),
   constraint mcp_group_uses_uses_check check (uses >= 1)
 );
 create index if not exists mcp_group_uses_on_idx on mcp_group_uses (used_on, target_tenant_id);
@@ -72,7 +68,7 @@ revoke all on function app.mcp_caps_ordered(jsonb) from public;
 -- 手伝い：形の 2 層目と整え。object・鍵は運営の会社の消していないプラン・値は 12 の鍵の並び・同じ物 2 つは無い（どれも違えば 22023）。
 --   整え＝並びを 12 の順に・空の並びの鍵を落とす
 create or replace function app.mcp_caps_norm(p jsonb) returns jsonb
-language plpgsql stable security definer set search_path = public, app, pg_temp as $$
+language plpgsql stable set search_path = public, app, pg_temp as $$
 declare
   v_key text;
   v_val jsonb;
@@ -166,7 +162,7 @@ revoke all on function app.mcp_caps_hits(jsonb, jsonb) from public;
 
 -- 手伝い：閉じる影響 { changes, places, people, uses, by_plan, rows }。rows は回数の多い順・名前・id の順に 100 件（数は 100 で切らない）
 create or replace function app.mcp_caps_impact(p_old jsonb, p_new jsonb) returns jsonb
-language sql stable security definer set search_path = public, app, pg_temp as $$
+language sql stable set search_path = public, app, pg_temp as $$
   with h as (select * from app.mcp_caps_hits(p_old, p_new))
   select jsonb_build_object(
     'changes', app.mcp_caps_changes(p_old, p_new),
