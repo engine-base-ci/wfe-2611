@@ -5,7 +5,7 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 344,
+  "api": 359,
   "api_built": 302,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
@@ -32,6 +32,40 @@
    "status": "作った",
    "owner_tickets": [
     "K-62"
+   ]
+  },
+  {
+   "op": "reportClaudeRunProgress",
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/progress",
+   "what": "作成・実行（action_runs）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1532"
+   ]
+  },
+  {
+   "op": "finishClaudeRun",
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/result",
+   "what": "作成・実行（action_runs）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1532"
    ]
   },
   {
@@ -69,6 +103,40 @@
    "owner_tickets": [
     "K-67",
     "K-485"
+   ]
+  },
+  {
+   "op": "listAiConnections",
+   "method": "GET",
+   "path": "/api/v1/ai-connections",
+   "what": "取得（ai-connections）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1524"
+   ]
+  },
+  {
+   "op": "revokeAiConnection",
+   "method": "DELETE",
+   "path": "/api/v1/ai-connections/:id",
+   "what": "削除（ai-connections）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1524"
    ]
   },
   {
@@ -379,6 +447,40 @@
    "status": "契約だけ（501）",
    "owner_tickets": [
     "K-422"
+   ]
+  },
+  {
+   "op": "getOAuthConsent",
+   "method": "GET",
+   "path": "/api/v1/auth/oauth/consent",
+   "what": "取得（auth）— ログインする（パスキー／パスワード＋2 段階）",
+   "flows": [
+    "F1"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenant_memberships"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1514"
+   ]
+  },
+  {
+   "op": "decideOAuthConsent",
+   "method": "POST",
+   "path": "/api/v1/auth/oauth/consent",
+   "what": "作成・実行（auth）— ログインする（パスキー／パスワード＋2 段階）",
+   "flows": [
+    "F1"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenant_memberships"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1514"
    ]
   },
   {
@@ -775,6 +877,23 @@
    ]
   },
   {
+   "op": "askDeviceProbe",
+   "method": "POST",
+   "path": "/api/v1/bridge/devices/:id/probe",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1510"
+   ]
+  },
+  {
    "op": "getFileForBridge",
    "method": "GET",
    "path": "/api/v1/bridge/files/:ref",
@@ -1024,6 +1143,23 @@
    "owner_tickets": [
     "K-57",
     "K-1512"
+   ]
+  },
+  {
+   "op": "reportProbeResult",
+   "method": "POST",
+   "path": "/api/v1/bridge/probes/:id/result",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1510"
    ]
   },
   {
@@ -2363,6 +2499,40 @@
    ]
   },
   {
+   "op": "listMyAiConnections",
+   "method": "GET",
+   "path": "/api/v1/me/ai-connections",
+   "what": "取得（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenant_memberships"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1524"
+   ]
+  },
+  {
+   "op": "revokeMyAiConnection",
+   "method": "DELETE",
+   "path": "/api/v1/me/ai-connections/:id",
+   "what": "削除（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenant_memberships"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1524"
+   ]
+  },
+  {
    "op": "uploadAvatar",
    "method": "POST",
    "path": "/api/v1/me/avatar",
@@ -3231,6 +3401,57 @@
    "status": "作った",
    "owner_tickets": [
     "K-981"
+   ]
+  },
+  {
+   "op": "getOpsMcpPlanCaps",
+   "method": "GET",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "what": "取得（ops）— プランの値段・中身を変える案を作り、別の人が決める",
+   "flows": [
+    "F12"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ops_mcp_plan_caps"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1517"
+   ]
+  },
+  {
+   "op": "updateOpsMcpPlanCaps",
+   "method": "PUT",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "what": "置き換え（ops）— プランの値段・中身を変える案を作り、別の人が決める",
+   "flows": [
+    "F12"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ops_mcp_plan_caps"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1517"
+   ]
+  },
+  {
+   "op": "previewOpsMcpPlanCaps",
+   "method": "POST",
+   "path": "/api/v1/ops/mcp_plan_caps/impact",
+   "what": "作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める",
+   "flows": [
+    "F12"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ops_mcp_plan_caps"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1517"
    ]
   },
   {
@@ -5243,6 +5464,40 @@
    ]
   },
   {
+   "op": "getTicketClaudeRun",
+   "method": "GET",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "what": "取得（tickets）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1532"
+   ]
+  },
+  {
+   "op": "startTicketClaudeRun",
+   "method": "POST",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "what": "作成・実行（tickets）— AI に任せる",
+   "flows": [
+    "F5"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "action_runs"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-1532"
+   ]
+  },
+  {
    "op": "completeTicket",
    "method": "POST",
    "path": "/api/v1/tickets/:id/complete",
@@ -6813,7 +7068,9 @@
    "table": "ops_mcp_plan_caps",
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
-   "writes": [],
+   "writes": [
+    "F12"
+   ],
    "reads": [],
    "boundary": false
   },
@@ -7195,6 +7452,7 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
    "writes": [
+    "F1",
     "F10",
     "F4"
    ],

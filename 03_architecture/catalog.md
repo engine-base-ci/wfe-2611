@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 344（作った 302・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
+API 359（作った 302・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
 
 ## 共通の処理
 
@@ -108,7 +108,7 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `operations` | skeleton |  | F12 |  |
 | `ops_audit_events` | skeleton |  | F12 |  |
 | `ops_invoice_templates` | skeleton | F12 |  |  |
-| `ops_mcp_plan_caps` | skeleton |  |  |  |
+| `ops_mcp_plan_caps` | skeleton | F12 |  |  |
 | `ops_members` | skeleton | F12 |  |  |
 | `ops_plan_proposals` | skeleton | F12 |  |  |
 | `ops_setup_links` | internal |  |  |  |
@@ -128,7 +128,7 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `support_access_grants` | skeleton | F12 |  |  |
 | `target_kinds` | internal |  |  |  |
 | `tenant_distributions` | skeleton | F9 |  |  |
-| `tenant_memberships` | skeleton | F10,F4 |  | ○ |
+| `tenant_memberships` | skeleton | F1,F10,F4 |  | ○ |
 | `tenants` | skeleton | F10 | F12 | ○ |
 | `terms_consents` | skeleton | F1 |  |  |
 | `terms_versions` | skeleton |  | F1 |  |
@@ -159,6 +159,8 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 |---|---|---|---|---|---|
 | `acceptInvitation` | POST /api/v1/auth/invitations/:token/accept | 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも）／規約に同意する（どの版に同意したかが残る） | F1,F2 | 作った | K-332 |
 | `confirmInvitationJoin` | POST /api/v1/auth/invitations/confirm | 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも）／規約に同意する（どの版に同意したかが残る） | F1,F2 | 契約だけ（501） | K-422 |
+| `getOAuthConsent` | GET /api/v1/auth/oauth/consent | 取得（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 契約だけ（501） | K-1514 |
+| `decideOAuthConsent` | POST /api/v1/auth/oauth/consent | 作成・実行（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 契約だけ（501） | K-1514 |
 | `requestPasswordReset` | POST /api/v1/auth/password/forgot | 作成・実行（auth）— パスワードを再設定する | F1 | 作った | K-313 |
 | `resetPassword` | POST /api/v1/auth/password/reset | 作成・実行（auth）— パスワードを再設定する | F1 | 作った | K-314 |
 | `requestAdminRecovery` | POST /api/v1/auth/recovery/admin-request | 作成・実行（auth）— ログインする（パスキー／パスワード＋2 段階） | F1 | 契約だけ（501） | K-305 |
@@ -178,6 +180,8 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `setMyPassword` | POST /api/v1/me/password | 作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `changePassword` | PATCH /api/v1/me/password | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `getMySecurity` | GET /api/v1/me/security | 取得（me）— 2段階認証を設定する／パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-308 |
+| `listAiConnections` | GET /api/v1/ai-connections | 取得（ai-connections）— 人を招く（層・権限の束） | F10 | 契約だけ（501） | K-1524 |
+| `revokeAiConnection` | DELETE /api/v1/ai-connections/:id | 削除（ai-connections）— 人を招く（層・権限の束） | F10 | 契約だけ（501） | K-1524 |
 | `listAuditEvents` | GET /api/v1/audit_events | 取得（audit_events）— 会社の記録を新しい順に読む（札・人・チケット・期間で絞る・50 件ずつ。会社全体は管理者・マネージャーは自分のグループの分） | F10 | 作った | K-823 |
 | `listGuestGroups` | GET /api/v1/guest-groups | 取得（guest-groups）— 人を招く（層・権限の束） | F10 | 作った | K-876 |
 | `createGuestGroup` | POST /api/v1/guest-groups | 作成・実行（guest-groups）— 人を招く（層・権限の束） | F10 | 作った | K-876 |
@@ -192,6 +196,8 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `updateLayer` | PATCH /api/v1/layers/:id | 更新（layers）— グループを作る・直す（メンバーの中） | F10 | 作った | K-70,K-803 |
 | `getMe` | GET /api/v1/me | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-833 |
 | `updateMe` | PATCH /api/v1/me | 更新（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-833 |
+| `listMyAiConnections` | GET /api/v1/me/ai-connections | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 契約だけ（501） | K-1524 |
+| `revokeMyAiConnection` | DELETE /api/v1/me/ai-connections/:id | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 契約だけ（501） | K-1524 |
 | `uploadAvatar` | POST /api/v1/me/avatar | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-834 |
 | `requestEmailChange` | POST /api/v1/me/email-change | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-835 |
 | `verifyEmailChange` | POST /api/v1/me/email-change/verify | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-835 |
@@ -262,6 +268,9 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `listOpsInvoices` | GET /api/v1/ops/invoices | 取得（invoices）— 運営が月ごとの請求書を見る（お支払い待ち・払われた・期限を過ぎた・入金の並びつき） | F12 | 作った | K-983 |
 | `recordPayment` | POST /api/v1/ops/invoices/:id/payments | 作成・実行（ops）— 請求書を出し、入金を記録する | F12 | 作った | K-982 |
 | `issueOpsInvoices` | POST /api/v1/ops/invoices/issue | 作成・実行（ops）— 請求書を出し、入金を記録する | F12 | 作った | K-981 |
+| `getOpsMcpPlanCaps` | GET /api/v1/ops/mcp_plan_caps | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 契約だけ（501） | K-1517 |
+| `updateOpsMcpPlanCaps` | PUT /api/v1/ops/mcp_plan_caps | 置き換え（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 契約だけ（501） | K-1517 |
+| `previewOpsMcpPlanCaps` | POST /api/v1/ops/mcp_plan_caps/impact | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 契約だけ（501） | K-1517 |
 | `listOpsMembers` | GET /api/v1/ops/members | 取得（ops_members）— 生きている運営の人を作った順に見る（できること・パスキー・自分・最後の 1 人の印） | F12 | 作った | K-985 |
 | `addOpsMember` | POST /api/v1/ops/members | 作成・実行（ops）— 運営の人を足し、できることを決める | F12 | 作った | K-985 |
 | `updateOpsMemberCaps` | PATCH /api/v1/ops/members/:id | 更新（ops）— 運営の人を足し、できることを決める | F12 | 作った | K-1009 |
@@ -317,8 +326,10 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `updateMyDevice` | PATCH /api/v1/bridge/devices/:id | 更新（bridge）— 自分の PC をつなぐ | F3 | 作った | K-364 |
 | `revokeMyDevice` | DELETE /api/v1/bridge/devices/:id | 削除（bridge）— 自分の PC をつなぐ | F3 | 作った | K-362 |
 | `checkMyDeviceBrowser` | POST /api/v1/bridge/devices/:id/browser-check | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-365 |
+| `askDeviceProbe` | POST /api/v1/bridge/devices/:id/probe | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 契約だけ（501） | K-1510 |
 | `sendHeartbeat` | POST /api/v1/bridge/heartbeat | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `createPairingCode` | POST /api/v1/bridge/pairing-codes | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1512 |
+| `reportProbeResult` | POST /api/v1/bridge/probes/:id/result | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 契約だけ（501） | K-1510 |
 | `downloadBridgeRelease` | GET /api/v1/bridge/releases/:name/file | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `getLatestBridgeRelease` | GET /api/v1/bridge/releases/latest | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `listCredentials` | GET /api/v1/credentials | 取得（credentials）— 預けたログイン情報を名前の順に見る（自分の個人とワークスペース） | F3 | 作った | K-351 |
@@ -367,6 +378,8 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `restoreTicketVersion` | POST /api/v1/tickets/:id/versions/:v/restore | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | F4 | 作った | K-59,K-433 |
 | `bulkUpdateTickets` | POST /api/v1/tickets/bulk | 作成・実行（tickets）— 振り分ける（責任者・期限・分類・親）。AI と相談しても／期限間近・炎・詰まりを片付ける | F4,F7 | 契約だけ（501） | K-59 |
 | `getActionRun` | GET /api/v1/action_runs/:id | 取得（action_runs）— AI に任せる | F5 | 作った | K-62 |
+| `reportClaudeRunProgress` | POST /api/v1/action_runs/:id/progress | 作成・実行（action_runs）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
+| `finishClaudeRun` | POST /api/v1/action_runs/:id/result | 作成・実行（action_runs）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
 | `stopActionRun` | POST /api/v1/action_runs/:id/stop | 作成・実行（action_runs）— AI を止める・承認を取り下げる | F5 | 作った | K-61,K-731,K-1532 |
 | `getApproval` | GET /api/v1/approvals/:id | 取得（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-161 |
 | `approveApproval` | POST /api/v1/approvals/:id/approve | 作成・実行（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-162 |
@@ -396,6 +409,8 @@ API 344（作った 302・後のフェーズの行為だけ 20）・前の道す
 | `streamConversation` | GET /api/v1/conversations/:id/stream | 取得（conversations）— 自分の AI に指示する・相談する（会話・添付・許可・成 | F5 | 作った | K-759 |
 | `getTicketAgentSession` | GET /api/v1/tickets/:id/agent-session | 取得（tickets）— 自分の AI に指示する・相談する（会話・添付・許可・成 | F5 | 作った | K-61,K-763 |
 | `sendTicketAgentMessage` | POST /api/v1/tickets/:id/agent-session/messages | 作成・実行（tickets）— 自分の AI に指示する・相談する（会話・添付・許可・成／自分のAIの許可に答える・許可のモードを選ぶ | F5 | 作った | K-61,K-763 |
+| `getTicketClaudeRun` | GET /api/v1/tickets/:id/claude-run | 取得（tickets）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
+| `startTicketClaudeRun` | POST /api/v1/tickets/:id/claude-run | 作成・実行（tickets）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
 | `completeTicket` | POST /api/v1/tickets/:id/complete | 作成・実行（tickets）— 完了にする | F5 | 作った | K-165 |
 | `delegateTicket` | POST /api/v1/tickets/:id/delegate | 作成・実行（tickets）— AI に任せる | F5 | 作った | K-62 |
 | `dryRunTicket` | POST /api/v1/tickets/:id/dry-run | 作成・実行（tickets）— 試し打ちする（宛先を自分に差し替えて確かめる） | F5 | 作った | K-61,K-746 |
