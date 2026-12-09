@@ -6,7 +6,8 @@
 //   可否の行（ops_mcp_plan_caps・運営の会社に 1 行）は共用の DB の物なので、beforeAll で写しを取って消し、afterAll で元に戻す（G-10）。
 //   使った回数（mcp_group_uses）はこの回の会社の行だけを afterAll で消す。運営の記録（ops_audit_events）は追記専用なので消さず、前の数との差で数える。
 //   土台は ops-plans.harness.ts（K-987：会社・人・運営の人・本人確認の取り直し・プランの行を afterAll で戻す）
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { PoolClient } from "pg";
 import { withTenant, type TenantContext } from "@kaname/db/context";
 import { MCP_GROUPS, MCP_GROUP_INFO, MCP_PLAN_DENIED_MESSAGE, mcpPlanGate, type McpGroup } from "@kaname/billing";
 import type { Person } from "../fixture.js";
@@ -63,6 +64,11 @@ beforeAll(async () => {
   reader = await t.ops("受付", ["inquiry"]);
   saved = (await t.f.admin.query("select * from ops_mcp_plan_caps")).rows;
   await reset();
+});
+// 保存の口の上限は 1 人に 1 分 60 回（契約）。1 つのファイルで同じ運営の人が 60 回より多く呼ぶと 429 になるので、試験ごとに新しい運営の人で呼ぶ
+let opsNo = 0;
+beforeEach(async () => {
+  ops = await t.ops(`配る高本${++opsNo}`, ["distribute"]);
 });
 afterAll(async () => {
   if (!t) return;
@@ -586,7 +592,7 @@ describe("K-1517 DB の守り", () => {
     const w = await ws("守り");
     await save({ team: ["run"] });
     await gate(w.admin, "view");
-    const as = <T>(fn: (cl: import("pg").PoolClient) => Promise<T>) => withTenant(t.f.pool, ctxOf(w.admin), fn);
+    const as = <T>(fn: (cl: PoolClient) => Promise<T>) => withTenant(t.f.pool, ctxOf(w.admin), fn);
     expect((await as((cl) => cl.query("select * from ops_mcp_plan_caps"))).rowCount).toBe(0);
     expect((await as((cl) => cl.query("select * from mcp_group_uses"))).rowCount).toBe(0);
     await expect(

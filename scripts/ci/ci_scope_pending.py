@@ -34,6 +34,13 @@ BUNDLE_SUBJECT = re.compile(r"^v\d+\.\d+\.\d+-\d+ feat: 束")
 ID_WORD = re.compile(r"K-\d+(?!\d)")
 
 
+# 木の全体を読む試験：まだ入っていない束の試験・葉のファイルまで読むので、束の回（外す試験がある回）では外し、版の回（全部の回）で流す
+# （v1.0.5 の束 1 の回 48251455740：K-1393 の apps/web の型が束 3 の k1524-ai-shape.test.ts を、K-378・K-144 の葉の読みが束 2 の k144.d/K-1532.ts を拾って赤）
+WHOLE_TREE_TESTS = (
+    "apps/web/test/k1393-web-types.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/features/contract/k144-leaves.test.ts",
+)
 PENDING_FILE = "tf-pending.json"   # $RUNNER_TEMP の下（spec の組の G65・G47 が読む）
 EMPTY: dict = {"tickets": [], "tests": {}}
 
@@ -120,6 +127,8 @@ def apply(cs: ModuleType, p: dict, ex: dict[str, list[str]], rules: dict, ticket
     pending = {"tickets": list(tickets), "tests": dict(ex)}
     if not ex:
         return {**p, "excluded_tests": {}, "pending": pending}
+    if p["mode"] != "full":
+        ex = {**ex, **{f: ["木の全体を読む試験・版の回で流す"] for f in WHOLE_TREE_TESTS if f not in ex}}
     q = {**p, "excluded_tests": dict(ex), "jobs": dict(p["jobs"]), "pending": pending}
     for k in ("unit_files", "py_tests", "ticket_web_tests", "web_g48", "web_g59"):
         if k in p:
@@ -136,7 +145,9 @@ def apply(cs: ModuleType, p: dict, ex: dict[str, list[str]], rules: dict, ticket
         web_left = q.get("web_g48") or q.get("web_g59") or any((q.get("web_gates") or {}).values())
         if p["jobs"].get("web") and "web_g48" in p and not web_left:
             q["jobs"]["web"] = False
-    q["reasons"] = list(p.get("reasons") or []) + [f"外す試験：{f}（持ち主 {'・'.join(o)}・同じ版のまだ入っていない束のチケット）" for f, o in ex.items()]
+    q["reasons"] = list(p.get("reasons") or []) + [
+        f"外す試験：{f}（{o[0]}）" if f in WHOLE_TREE_TESTS else f"外す試験：{f}（持ち主 {'・'.join(o)}・同じ版のまだ入っていない束のチケット）"
+        for f, o in ex.items()]
     return q
 
 
