@@ -99,7 +99,12 @@ export function ConnectPc({ from }: { from: string | null }) {
         {waitText(s.problem.sec)}
       </Callout>
     ) : s.problem?.kind === "code" ? (
-      <ErrorState code={s.problem.code} acts={[() => void s.newCode()]} />
+      // 「やり直す」：Bridge の窓の中はコードを取り直して POST /pair まで進む（newCode だけだとつながずに「つなぎました」が出る・K1512-UI-032）。
+      //   窓の外（小窓・この PC の Bridge のカード）はコードを取り直すだけ（渡すのはカードのボタン）
+      <ErrorState
+        code={s.problem.code}
+        acts={[s.where === "app" ? () => void s.connectLocal(false) : () => void s.newCode()]}
+      />
     ) : null;
 
   return (
@@ -125,7 +130,8 @@ export function ConnectPc({ from }: { from: string | null }) {
       ) : null}
       {/* Bridge の窓の中の「つなぎました・確かめています」は、つなぐのが失敗していない間だけ（K1512-UI-031）。
           POST /pair の失敗（別のアカウント・届かない・ほか）は本文の下の知らせ（s.note）が言い、コードの口の失敗は problemNote が言う。
-          窓の中で s.note が入るのは connectLocal の失敗の枝だけ（成功の枝は null）・problem（wait・code）が入るのはコードの口の失敗だけ */}
+          窓の中で s.note が入るのは connectLocal の失敗の枝だけ（成功の枝は null）・problem（wait・code）が入るのはコードの口の失敗だけ。
+          コードの口の失敗の「やり直す」は connectLocal（POST /pair まで進む）なので、problem が消えた後は POST /pair の結果どおりになる */}
       {s.where === "app" && !s.note && !s.problem && (!mine || usableOf(mine) !== "ready") ? (
         <p role="status" className="k-pc-note">
           {APP_CHECKING}
