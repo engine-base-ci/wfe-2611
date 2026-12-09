@@ -5,8 +5,6 @@ import { op, type ContractDeps } from "../contract/op.js";
 
 export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.get("/api/v1/action_runs/:id", op(deps, "getActionRun"));
-  app.post("/api/v1/action_runs/:id/progress", op(deps, "reportClaudeRunProgress"));
-  app.post("/api/v1/action_runs/:id/result", op(deps, "finishClaudeRun"));
   app.post("/api/v1/action_runs/:id/stop", op(deps, "stopActionRun"));
   app.post("/api/v1/action_runs/:id/takeover", op(deps, "takeoverActionRun"));
 }

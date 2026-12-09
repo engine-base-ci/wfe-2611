@@ -14,9 +14,6 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.get("/api/v1/ops/invoices", op(deps, "listOpsInvoices"));
   app.post("/api/v1/ops/invoices/issue", op(deps, "issueOpsInvoices"));
   app.post("/api/v1/ops/invoices/:id/payments", op(deps, "recordPayment"));
-  app.get("/api/v1/ops/mcp_plan_caps", op(deps, "getOpsMcpPlanCaps"));
-  app.put("/api/v1/ops/mcp_plan_caps", op(deps, "updateOpsMcpPlanCaps"));
-  app.post("/api/v1/ops/mcp_plan_caps/impact", op(deps, "previewOpsMcpPlanCaps"));
   app.get("/api/v1/ops/members", op(deps, "listOpsMembers"));
   app.post("/api/v1/ops/members", op(deps, "addOpsMember"));
   app.patch("/api/v1/ops/members/:id", op(deps, "updateOpsMemberCaps"));

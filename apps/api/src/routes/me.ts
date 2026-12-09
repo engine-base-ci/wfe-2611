@@ -6,8 +6,6 @@ import { op, type ContractDeps } from "../contract/op.js";
 export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.get("/api/v1/me", op(deps, "getMe"));
   app.patch("/api/v1/me", op(deps, "updateMe"));
-  app.get("/api/v1/me/ai-connections", op(deps, "listMyAiConnections"));
-  app.delete("/api/v1/me/ai-connections/:id", op(deps, "revokeMyAiConnection"));
   app.post("/api/v1/me/avatar", op(deps, "uploadAvatar"));
   app.post("/api/v1/me/backup-codes", op(deps, "regenerateBackupCodes"));
   app.post("/api/v1/me/email-change", op(deps, "requestEmailChange"));

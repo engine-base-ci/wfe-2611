@@ -12,7 +12,6 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.patch("/api/v1/bridge/devices/:id", op(deps, "updateMyDevice"));
   app.delete("/api/v1/bridge/devices/:id", op(deps, "revokeMyDevice"));
   app.post("/api/v1/bridge/devices/:id/browser-check", op(deps, "checkMyDeviceBrowser"));
-  app.post("/api/v1/bridge/devices/:id/probe", op(deps, "askDeviceProbe"));
   app.get("/api/v1/bridge/files/:ref", op(deps, "getFileForBridge"));
   app.post("/api/v1/bridge/heartbeat", op(deps, "sendHeartbeat"));
   app.post("/api/v1/bridge/jobs/take", op(deps, "takeBridgeJob"));
@@ -28,7 +27,6 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.post("/api/v1/bridge/jobs/:id/tools/:name", op(deps, "callKanameTool"));
   app.get("/api/v1/bridge/mirror-targets", op(deps, "listMirrorTargets"));
   app.post("/api/v1/bridge/pairing-codes", op(deps, "createPairingCode"));
-  app.post("/api/v1/bridge/probes/:id/result", op(deps, "reportProbeResult"));
   app.get("/api/v1/bridge/releases/latest", op(deps, "getLatestBridgeRelease"));
   app.get("/api/v1/bridge/releases/:name/file", op(deps, "downloadBridgeRelease"));
   app.post("/api/v1/bridge/usage", op(deps, "reportUsage"));
