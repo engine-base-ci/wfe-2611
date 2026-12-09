@@ -21,9 +21,10 @@ const CATALOG_IDS: Record<string, unknown> = CATALOG;
 
 const SELF = "/setup/bridge";
 
-/** この PC の行が live か（id が分からなければ、どれかの行が live か＝前のとおり） */
-const thisLive = (devices: readonly Device[], thisId: string | null, live: Device | null): boolean =>
-  thisId ? devices.some((d) => d.id === thisId && d.state === "live") : live !== null;
+/** この PC がもうつながっているか：id が分かれば一覧のこの PC の行が live か、分からなければこの PC の /ping の connected
+ *  （ほかの PC の行は見ない。つないでいない 2 台目の PC は /ping の device_id も覚えた id も無い・K1512-UI-033） */
+const thisLive = (devices: readonly Device[], thisId: string | null, ping: { connected?: boolean } | null): boolean =>
+  thisId ? devices.some((d) => d.id === thisId && d.state === "live") : ping?.connected === true;
 
 type Code = { code: string; expiresAt: number };
 export type Problem =
@@ -141,7 +142,7 @@ export function useConnectPc(from: string | null, opts: { onTaken?: (os: Os) => 
   //   Bridge を入れられない端末（スマホ・タブレット・K-373）では小窓を開かず、コードも作らない。見分けを読み終えてから決める
   //   この PC で前に Bridge を見た（閉じている Bridge のカードが出る・K-1512）なら小窓は開かない
   //   Bridge の窓の中で自分でつながないのは、この PC の行がもう live の時だけ（ほかの PC が live でも、この PC はつなぐ。
-  //   つながずに「つなぎました・確かめています」を出したままにしない）。この PC の id が分からない時は前のとおり、どれかが live なら
+  //   つながずに「つなぎました・確かめています」を出したままにしない）。この PC の id が分からない時は /ping の connected で決める
   useEffect(() => {
     if (!ready || autoTried.current || devices === null || where === "loading" || pairable === null) return;
     autoTried.current = true;
@@ -150,8 +151,9 @@ export function useConnectPc(from: string | null, opts: { onTaken?: (os: Os) => 
       openIds.current = new Set(devices.map((d) => d.id));
       setDialogOpen(true);
       void newCode();
-    } else if (where === "app" && !thisLive(devices, thisPcIdOf(bridge, rememberedDevice()), live)) void connectLocal();
-  }, [ready, where, bridge, devices, known, live, pairable, newCode, connectLocal]);
+    } else if (where === "app" && !thisLive(devices, thisPcIdOf(bridge, rememberedDevice()), bridge))
+      void connectLocal();
+  }, [ready, where, bridge, devices, known, pairable, newCode, connectLocal]);
 
   // 小窓を閉じたら（「あとで」・×・Esc・つながって自分で閉じた）コードを消す。閉じている間は使える鍵を作らない
   const closeDialog = useCallback(() => {
