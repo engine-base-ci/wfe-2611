@@ -2,6 +2,7 @@
 //   12 のまとまりの鍵と名前は K-1517 の packages/billing/src/mcp-plan.ts（MCP_GROUPS・MCP_GROUP_INFO.label）の写し。
 //   web は @kaname/billing に依存しない（依存を足すと pnpm-lock が変わる）ので写しを持ち、同じことを K1515-UN-001 が照らす。
 //   説明（detail）は下絵 f1/data-v105.ts の画面の短い字（運営のトグルの説明とは別）
+import { isUuid } from "@kaname/contracts";
 import { ROLE_KEY } from "@/features/F10/members/members-shape";
 
 export const CAP_KEYS = [
@@ -199,6 +200,5 @@ export function readConsent(data: unknown): ConsentData | null {
   return { requestId: data["request_id"], client: { name, kind, redirectHost: redirect_host }, workspaces };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** 頼みの印が uuid の形か（形の外なら口を呼ばない） */
-export const isRequestId = (v: string | null): v is string => v !== null && UUID.test(v);
+/** 頼みの印が uuid の形か（入口と同じ isUuid・形の外なら口を呼ばない） */
+export const isRequestId = (v: string | null): v is string => v !== null && isUuid(v);

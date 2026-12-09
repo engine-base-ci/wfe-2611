@@ -1,7 +1,7 @@
 // MCP の道具の集めと止め・口の答え → 道具の答え・「本人（Claude から）」の記録（K-1516・D-191.5・D-191.6）。
 // 道具の判定（役割・権限・行の守り）は中の入口 op.ts の 1 か所。ここは型の決まりを起動で止め、口の答えを写すだけ。
 import type pg from "pg";
-import { ENDPOINTS, type EndpointDef } from "@kaname/contracts";
+import { ENDPOINTS, isUuid, type EndpointDef } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
 import type { Repository, TableName } from "@kaname/db/repository";
 import type { Hook } from "../contract/deps.js";
@@ -205,7 +205,6 @@ function propProblem(prop: JsonProp, v: unknown): string | null {
   return null;
 }
 
-const UUID_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_MARK = /uuid/i;
 
 /** 識別子の欄（description に「uuid」）を前後の空白を外して確かめ、小文字にそろえる（P5・P13）。合わない欄の名前を返す */
@@ -218,7 +217,7 @@ export function normalizeIds(
   const one = (v: unknown): string | null => {
     if (typeof v !== "string") return null;
     const t = v.trim();
-    return UUID_FORM.test(t) ? t.toLowerCase() : null;
+    return isUuid(t) ? t.toLowerCase() : null;
   };
   for (const [key, prop] of Object.entries(schema.properties)) {
     const v = args[key];

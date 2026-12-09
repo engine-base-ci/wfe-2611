@@ -2,25 +2,16 @@
 //   中身は packages/auth/src/oauth/consent.ts（呼んだ人の文脈で DB の関数を 1 回）。DB の失敗は 503 E-PAGE-003（ログは場所と例外の種類だけ）。
 //   許すときだけ本人確認の取り直しかログインから 15 分の内（D-125.139）。答えに 1 回きりのコードが入るので冪等の器に残さない
 import { decideConsent, oauthUrls, readConsent } from "@kaname/auth";
+import { isUuid } from "@kaname/contracts";
 import { kanameError } from "@kaname/errors";
 import type { Hook, HookArgs, HookReply } from "../contract/deps.js";
 import { defineHooks, type HookDeps } from "./registry.js";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** 無い・期限切れ・決めた頼み（E-AUTH-024）：差し込む値は無いので detail・欄・details を付けない（K1514-API-009・014・031） */
+/** 無い・期限切れ・決めた頼み（E-AUTH-024）：差し込む値は無いので detail・欄・details を付けない（K1514-API-009・014・031）。
+ *  答えの体は 1 行で組む（口ごとの中身を `    口: {` の行で分ける契約の形の検査が、ここの体を口と読まないように・SHAPE_010） */
 const gone = (): HookReply => {
-  const e = kanameError("E-AUTH-024").toJSON();
-  return {
-    status: 404,
-    body: {
-      error: e.error,
-      code: e.code,
-      message: e.message,
-      action: e.action,
-      undo: e.undo,
-      support_code: e.support_code,
-    },
-  };
+  const { error, code, message, action, undo, support_code } = kanameError("E-AUTH-024").toJSON();
+  return { status: 404, body: { error, code, message, action, undo, support_code } };
 };
 const unavailable = (): HookReply => ({ status: 503, body: kanameError("E-PAGE-003").toJSON() });
 const invalid = (field: string): HookReply => ({
@@ -42,7 +33,7 @@ export function oauthConsentHooks(d: HookDeps): Record<string, Hook> {
         // 問い合わせ request が無い＝頼みが無い（404 E-AUTH-024）。契約は request を必須にできない（問い合わせは全部任意）ので 422 にしない（ST202）
         if (raw === undefined) return gone();
         const request = raw;
-        if (!UUID.test(request)) return invalid("request");
+        if (!isUuid(request)) return invalid("request");
         try {
           const r = await readConsent(d.appPool, a.ctx, request);
           return r.ok ? { status: 200, body: { data: r.data } } : gone();
@@ -59,11 +50,11 @@ export function oauthConsentHooks(d: HookDeps): Record<string, Hook> {
         const request = typeof a.input["request"] === "string" ? a.input["request"] : "";
         const decision = a.input["decision"];
         const ws = typeof a.input["workspace_id"] === "string" ? a.input["workspace_id"] : null;
-        if (!UUID.test(request)) return invalid("request");
+        if (!isUuid(request)) return invalid("request");
         if (decision !== "allow" && decision !== "deny") return invalid("decision");
         const allow = decision === "allow";
         if (allow) {
-          if (ws === null || !UUID.test(ws)) {
+          if (ws === null || !isUuid(ws)) {
             // 契約の形は workspace_id を任意にしている（allow のときだけ要る）。頼みが無い・切れた・決めたなら先に 404（ST202）。生きた頼みなら 422 欄 workspace_id（K1514-API-012）
             try {
               if (!(await readConsent(d.appPool, a.ctx, request)).ok) return gone();
