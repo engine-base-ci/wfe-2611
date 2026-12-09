@@ -6,6 +6,8 @@ NO_REQUIRED_INPUTS = {
     "askDeviceProbe": "体は空の形（strict）。頼む PC は道の :id で決まる",
 }
 PATH_PATTERNS = {}
-VALUE_RANGES = {}
+VALUE_RANGES = {
+    "reportProbeResult": {"answer": {"maxLength": 40}, "code": {"maxLength": 20}},   # 口が 41 字・21 字を 422（K1510-API-013）。screen_api.d/K-1510.py と同じ
+}
 UNEXPRESSIBLE_422 = {}
 AGENT_ANSWERS = {}
