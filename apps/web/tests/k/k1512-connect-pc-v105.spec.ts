@@ -330,6 +330,25 @@ test("K1512-UI-031 Bridge の窓の中で POST /pair が 409 other_account：カ
   await expect(page.locator(`${BODY} p.k-pc-note`)).toHaveText(/すでに別のアカウントでつながっています/, WAIT);
 });
 
+test("K1512-UI-032 Bridge の窓の中でコードの口が失敗：E-PAGE-007 の知らせだけ・「やり直す」でコードを取り直して POST /pair まで進む（つないでいないのに「つなぎました」を出さない）", async ({
+  page,
+}) => {
+  await setUa(page, BRIDGE_WIN_UA);
+  const m = await mockApi(page);
+  m.local.ping = ping({ device_id: D1 });
+  m.codeStatus = 503;
+  await open(page);
+  await expect.poll(() => m.codes).toBe(1);
+  await expect(page.locator(BODY)).toContainText(msg("E-PAGE-007"), WAIT);
+  await expect(page.locator(`${BODY} p.k-pc-note[role="status"]`).filter({ hasText: APP_CHECKING })).toHaveCount(0);
+  expect(m.local.pairs).toEqual([]);
+  m.codeStatus = 201;
+  await page.locator(BODY).getByRole("button", { name: "やり直す" }).click();
+  await expect.poll(() => m.codes).toBe(2);
+  await expect.poll(() => m.local.pairs.length).toBe(1);
+  await expect(page.locator(`${BODY} p.k-pc-note[role="status"]`)).toHaveText(APP_CHECKING, WAIT);
+});
+
 test("K1512-UI-013 置き換えの失敗：失敗の文・「もう一度置き換える」で POST /update の 2 回目・「Mac 用を受け取る（手で入れ直す）」で受け取りの口", async ({
   page,
 }) => {
