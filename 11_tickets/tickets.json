@@ -18134,8 +18134,9 @@
    "screens": [
     "bridge-setup"
    ],
-   "canvas": [
-    "bridge-setup-foot"
+   "canvas": [],
+   "mock": [
+    "v105-ready"
    ],
    "apis": [],
    "affects": [
@@ -18167,7 +18168,8 @@
     "04_design/canvas-review/K-257.html",
     "apps/web/tests/screens/bridge-setup.spec.ts",
     "07_qa/test-plan/result-ledger.json",
-    "07_qa/test-specs/errors.md"
+    "07_qa/test-specs/errors.md",
+    "apps/web/app/(dev)/dev/mock/f3-pc/mocks.tsx"
    ],
    "flow": "PC をつなぐ",
    "sections": {
@@ -18183,7 +18185,8 @@
     "決定ログ": "- 2026-11-18 PM の決め：前の画面 /setup/bridge/legacy を消すのは別の 1 枚（段 3 の K-337 と同じ形）。K-96 は依存から外し、前の画面を消す葉が閉じる変更を運ぶ\n- 2026-11-19 切る段の決め → 同じ日のまとめ役の決めで広げた：消す前の道すじは 4 本。前の画面だけが呼ぶ `/agent/bridge-revoke` と、K-368・K-366 が契約の口に移した後は誰も呼ばない `/agent/browser`・`/agent/browser-check`・`/bridge/browser`。ほかの `/agent/*`・`/bridge/*`（`/bridge/state` など）は Bridge と会話の画面が呼ぶので残す\n- 代表の答え answer=7cf148a79dc9（2026-11-19）：前の画面にだけあった OS の警告の越え方と Bridge が古いときの入れ直す口は、新しい画面に足す（K-374・K-375）。この葉はその 2 本が入ってから前の画面を消す\n- 2026-11-19 まとめ役：前からの画面の試験の 2 周目は「消すだけ」か「前の画面に依らない形に替える」。新しい葉の画面と口で通る行は消し、受ける行の ID を書く。消した行は正本で置き換え先つきの BLOCKED にし、正本は carry で運ぶ（結果の台帳は 2 回目の精査で carry から外した・下の行）\n- 2026-11-19 2 回目の精査 → まとめ役の決め：結果の台帳 result-ledger.json は carry で運ばず changes: に入れ、作る段で道具の関数で行を外す（\"count\" の行を本線の先の葉も変えるので、3 方向の合わせがぶつかる）。切る段の枝の台帳は本線の版に戻した。SCR-BRIDGE-SETUP-093・094 を置き換え先なしの BLOCKED に足した（試験の側は K-356 が運ぶ setup-steps-links.spec.ts の版）\n- 2026-11-19 夜・PM の決め（K-349）：同じ画面のファイル connect-pc.tsx を 7 本の葉が順に変えるのをやめ、新しい葉 K-349 が中身を区画ごとのファイルに分ける。前の画面への文と定数 LEGACY は本文の下の部品 pc-foot.tsx に移るので、この葉は connect-pc.tsx の代わりに pc-foot.tsx を変える（依存に K-349 を足した）。消す物・残す物・試験の行の意味は変えない（知らせの行は残す・connect-pc.css の .k-pc-legacy・fidelity.json の対・絵・「対と絵は同じコミットで」は前と同じ）",
     "リスクと懸念": "- 前の画面の試験 4 本の行き先は 2 周目で決めた（上の「前からの試験を替えた所」）。代表の答え answer=7cf148a79dc9（2026-11-19）：OS の警告の越え方は K-374・Bridge が古いときの入れ直す一手は K-375 が新しい画面に足す。BRG-06-008・BRG-06-011 の置き換え先は K-374 の行、SCR-BRIDGE-SETUP-105・106・109 の置き換え先は K-375 の行にした（正本 bridge.md・screens/bridge-setup.md も同じ・carry で運ぶ）\n- apps/web/tests/screens/browser-notice.spec.ts（CHT-37-005・009〜012）は K-368 が carry で替える（K-368 の carry に在る・2026-11-19 確かめた）。この葉は替えない\n- 画面の正本 bridge-setup.md は、2 周目で消した試験の行（32 行）と段の帯の 2 行（093・094・2 回目の精査）を BLOCKED にした（34 行）。残る前の画面の状態の行（結果が空の 054・055・071・073〜079・088 など）を N/A か新しい画面の行に結ぶのは作る段（changes:）\n- 突き合わせの設定の検査（G69・入れた組は弱められない）は、入れた組の対を外すと赤にする（2026-11-19 2 回目の精査の直しで見つけた）。PM の決め 2026-11-19：検査に「画面そのものを消すチケットが、訳と決定の番号を書いたときだけ外せる道」を足す葉 K-377 を先に入れ、この葉は 3 つの対を外して設定の頭の removed に記録を書く（実施事項「突き合わせの設定」）。この葉の中で検査は変えない・弱めない。記録が通すのは対ごと外すことだけなので、bridge の 3 組のほかの対・値・幅を一緒に変えると赤になる\n- K-349 の試験（apps/web/tests/k/k349-connect-pc-split.spec.ts）は、前の画面への文が在っても無くても通る形で書いてある（K349-UI-005）。この葉はその試験を替えない・運ばない",
     "申し送り": "- 無い",
-    "表の住所（2026-11-19）": "- K-325〜K-327 は本線に入った（口の登録は葉ごとの hooks のファイルの register・migration は時刻の名前で一覧は生成物）。この葉は口も migration も足さないので、その形で直す所は無い\n- K-328 の形に直した（2026-11-19 PM の決め）：試験の作り物の秘密の値（k367-legacy-gone.spec.ts のログインの札 \"k367-web-token\"（K367_WEB_TOKEN））は `apps/web/test/_fake/secrets.ts` の「K-367」の区切りに置き、試験から import する（.gitleaks.toml がこの置き場だけを外す）。置き場は carry: で切る段の版を運ぶ（作る段では変えない）。置き場は K-328 で本線に在り、overlap_ok なので、同じ置き場に足す葉どうし（K-356・K-372・K-357・K-370・K-361・K-363・K-367・K-368）は依存にしない"
+    "表の住所（2026-11-19）": "- K-325〜K-327 は本線に入った（口の登録は葉ごとの hooks のファイルの register・migration は時刻の名前で一覧は生成物）。この葉は口も migration も足さないので、その形で直す所は無い\n- K-328 の形に直した（2026-11-19 PM の決め）：試験の作り物の秘密の値（k367-legacy-gone.spec.ts のログインの札 \"k367-web-token\"（K367_WEB_TOKEN））は `apps/web/test/_fake/secrets.ts` の「K-367」の区切りに置き、試験から import する（.gitleaks.toml がこの置き場だけを外す）。置き場は carry: で切る段の版を運ぶ（作る段では変えない）。置き場は K-328 で本線に在り、overlap_ok なので、同じ置き場に足す葉どうし（K-356・K-372・K-357・K-370・K-361・K-363・K-367・K-368）は依存にしない",
+    "申し送り（2026-12-10 PM14 の決め）": "- 正のモック：v1.0.5 で K-1512 が足の並びを下絵 f3-pc の v105 に替え、組 bridge-setup-foot は外した（97b980efa6）。この葉の正は f3-pc の v105-ready（足の並び・K-1512 の状態）。前の道すじを消す時に f3-pc の下絵から前の画面の状態を片付けるので、置き場 f3-pc/mocks.tsx を運ぶ（運ぶチケットはほかの持ち主の状態も書ける）"
    },
    "file": "11_tickets/K-367.md"
   },

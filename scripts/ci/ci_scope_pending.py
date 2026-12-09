@@ -201,11 +201,11 @@ def check(v) -> tuple[dict, str]:  # noqa: ANN001
 
 
 def read_file(env) -> tuple[dict, str]:  # noqa: ANN001
-    """$RUNNER_TEMP/tf-pending.json を読む。無い（手元・範囲の段が無い）は空。読めない・形が違うは誤りの文（黙って流さない）"""
+    """$RUNNER_TEMP/tf-pending.json を読む。無い（範囲の段が無い台）は env CI_PENDING（from_env）、それも無い（手元）は空。読めない・形が違うは誤りの文（黙って流さない）"""
     tmp = (env or {}).get("RUNNER_TEMP") or ""
     path = os.path.join(tmp, PENDING_FILE) if tmp else ""
     if not path or not os.path.isfile(path):
-        return dict(EMPTY), ""
+        return from_env(env)   # web の組など範囲の段の無い台：static の出力 pending（env CI_PENDING）を読む（どちらも無ければ空）
     try:
         with open(path, encoding="utf-8") as fh:
             got = json.load(fh)

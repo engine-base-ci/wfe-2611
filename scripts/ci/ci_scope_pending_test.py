@@ -298,6 +298,14 @@ class PendingTest(Base):
         self.assertIn("履歴が読めない", got.error)
         self.assertEqual(got.tests, {})
 
+    def test_PEND_083_read_file_falls_back_to_env(self) -> None:
+        """範囲の段の無い台（web の組）は tf-pending.json が無い：env CI_PENDING を読む（canvas_field_gate などが束の外を外せずに赤にしない）"""
+        with tempfile.TemporaryDirectory() as t:
+            env = {"RUNNER_TEMP": t, "CI_PENDING": json.dumps({"tickets": ["K-9"], "tests": {}})}
+            self.assertEqual(ci_scope_pending.read_file(env), ({"tickets": ["K-9"], "tests": {}}, ""))
+            self.assertEqual(ci_scope_pending.read_file({"RUNNER_TEMP": t}), ({"tickets": [], "tests": {}}, ""))
+            self.assertIn("JSON でない", ci_scope_pending.read_file({"RUNNER_TEMP": t, "CI_PENDING": "{"})[1])
+
 
 class PendingRunTest(unittest.TestCase):
     """外す元を、名指しの並び（G65・G47）・分けた組・画面の組（全部の回）・照らし（op_gate）が使う"""
