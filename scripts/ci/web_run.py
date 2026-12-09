@@ -5,6 +5,9 @@
 
 g48：試験を流す → 結果の記録（ci_results.py record）→ 照らす（op_gate.py：全部の回は --all・範囲の回は選んだ試験の持ち主だけ --task）
 g59：中間の試験（apps/web/tests/skeleton）。範囲の回は選んだものだけ。どちらも、選んだ物が無ければ何も流さない（0 で終わる）
+外す試験（2026-12-09 代表「直せよ」）：env CI_PENDING（static の出力 pending＝{"tickets", "tests"}・ci_scope_pending.py）の tests を、
+  どの段（全部の回の e2e:k・tests/skeleton・専用の段の設定の一覧・範囲の回の一覧・取りに行く並び）からも外す。外す物を含む置き場だけを
+  ファイルに開く（web_pull.expand）。全部の回の照らし（op_gate.py --all）は tickets を --skip-task で外す。CI_PENDING が読めなければ流さず ★
 gate <段>：専用の段の画面の試験（ci_scope.json の web_select.gates・K-238）。全部の回は設定の一覧、範囲の回は CI_WEB_GATES の選んだ試験だけ。
   選ばれていなければ何も流さない（0 で終わる）。g48・g59 は、CI_WEB_GATES に流す物があれば「両方の段が空＝壊れている」にしない
 
@@ -35,6 +38,7 @@ import re
 import subprocess
 import sys
 
+import ci_scope_pending  # noqa: E402
 import web_infra  # noqa: E402
 import web_pull  # noqa: E402
 
@@ -43,17 +47,24 @@ MAX_SHARDS = 40            # 変数の誤り（桁の打ち間違い）で台を
 PART_DIR = "web-part"      # 分けた組が残す物（blob の報告・終わりの番号）。報告の置き場（playwright-report・pw-reports）とは別の名前
 
 
-def commands(part: str, full: bool, specs: list[str], tasks: list[str]) -> list[list[str]]:
-    rel = [s[len(WEB):] if s.startswith(WEB) else s for s in specs]
+def pending_env(env) -> tuple[dict, str]:  # noqa: ANN001
+    """env CI_PENDING（外す元）。無い・空は空。読めない・形が違うは誤りの文"""
+    return ci_scope_pending.from_env(env)
+
+
+def commands(part: str, full: bool, specs: list[str], tasks: list[str], pending: dict | None = None) -> list[list[str]]:
+    ex = (pending or {}).get("tests") or {}
+    rel = web_pull.step_args(part, False, specs, ex)
     if part == "g48":
         if full:
-            run = ["pnpm", "--filter", "@kaname/web", "e2e:k"]
-            gate = ["--all"]
+            run = (["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *web_pull.step_args("g48", True, [], ex)] if ex
+                   else ["pnpm", "--filter", "@kaname/web", "e2e:k"])
+            gate = ["--all", *[x for t in (pending or {}).get("tickets") or [] for x in ("--skip-task", t)]]
         else:
             if not rel:
                 return []
             run = ["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *rel]
-            gate = [x for sp in specs for x in ("--rows-in", sp)]   # 流した試験に書かれた行だけを照らす（持ち主で決めない・K-177）
+            gate = [x for sp in specs if sp not in ex for x in ("--rows-in", sp)]   # 流した試験に書かれた行だけを照らす（持ち主で決めない・K-177）
         return [run,
                 ["python3", "scripts/ci/ci_results.py", "record", "--report", "apps/web/pw-reports/k.json",
                  "--sha", os.environ.get("GITHUB_SHA", ""), "--records", "07_qa/ci-results"],
@@ -62,14 +73,15 @@ def commands(part: str, full: bool, specs: list[str], tasks: list[str]) -> list[
     if part == "g59":
         if not full and not rel:
             return []
-        return [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *(["tests/skeleton"] if full else rel)]]
+        run = web_pull.step_args("g59", True, [], ex) if full else rel
+        return [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *run]] if run else []
     raise SystemExit(f"知らない段 {part}（g48・g59）")
 
 
-def gate_commands(gid: str, full: bool, selected: dict, cfg_tests: list[str]) -> list[list[str]]:
-    """専用の段の命令：全部の回は設定の一覧、範囲の回は選んだ試験だけ。無ければ命令 0"""
+def gate_commands(gid: str, full: bool, selected: dict, cfg_tests: list[str], pending: dict | None = None) -> list[list[str]]:
+    """専用の段の命令：全部の回は設定の一覧、範囲の回は選んだ試験だけ（どちらも外す試験を除く）。無ければ命令 0"""
     specs = cfg_tests if full else list(selected.get(gid) or [])
-    rel = [s[len(WEB):] if s.startswith(WEB) else s for s in specs]
+    rel = web_pull.step_args(f"g{gid}", False, specs, (pending or {}).get("tests") or {})
     return [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *rel]] if rel else []
 
 
@@ -244,7 +256,7 @@ def report_items(full: bool, g48: list[str], tasks: list[str], items: list[dict]
         web_infra.write_red("report", "g48", "・".join(infra))
         return 1
     if "g48" in kinds and not reds["g48"] and not broken:
-        cmds = commands("g48", full, g48, tasks)[1:]   # 今と同じ記録と照らし
+        cmds = commands("g48", full, g48, tasks, pending_env(env)[0])[1:]   # 今と同じ記録と照らし（外したチケットは照らさない）
         rc = max(rc, run_all(cmds, {**env_for("g48", env)}))
     return rc
 
@@ -281,6 +293,10 @@ def main() -> int:
         print(f"★ {part}：組 WEB_PART={web_part!r} は分ける数 {n} の組の一覧 {parts(n, gate_ids())} に無い（黙って何も流さずに緑にしない）")
         return 1
     full = os.environ.get("CI_FULL") == "true"
+    _, perr = pending_env(os.environ)
+    if perr:
+        print(f"★ {part}：外す元が読めない（{perr}）。黙って全部を流さない")
+        return 1
     try:
         gates = json.loads(os.environ.get("CI_WEB_GATES") or "{}")
     except json.JSONDecodeError:
@@ -326,12 +342,12 @@ def run_step(part: str, web_part: str, n: int, full: bool, gates: dict) -> int:
         stop = infra_stop(web_part, f"g{gid}", gid)   # 段の名前 g<段>（G70 と G73 の台の赤が同じ名前で上書きしない）
         if stop is not None:
             return stop
-        return run_all(gate_commands(gid, full, gates, cfg_tests), dict(os.environ))
+        return run_all(gate_commands(gid, full, gates, cfg_tests, pending_env(os.environ)[0]), dict(os.environ))
     if web_part.startswith("pull-"):
         return run_pull(web_part, full, gates)
     specs = json.loads(os.environ.get("CI_WEB_SPECS") or "[]")
     tasks = json.loads(os.environ.get("CI_WEB_TASKS") or "[]")
-    cmds = commands(part, full, specs, tasks)
+    cmds = commands(part, full, specs, tasks, pending_env(os.environ)[0])
     if not cmds:
         if other_has_work(gates):   # もう片方の段（G48／G59）には流す物がある。この段は選ばれなかっただけ
             print(f"{part}：この段に当たる画面の試験は無い（もう片方の段だけ流す）")

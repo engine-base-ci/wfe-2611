@@ -11,6 +11,7 @@
     段の葉の番号の結線（scripts/ci/*.d/K-<葉>.*）と葉の tests: のファイルは、その葉の試験として選ぶ側に入れる
   選ぶ物：base…先頭の差分と葉ごとの changes: の道を、import の使い手の選び方（list_tests・affected）に渡した答え ＋ data_links ＋
     葉の tests: ＋ 葉の ci_scope.d の data_links の試験 ＋ 葉で依存がそろう中間・統合の試験 の和
+  外す物（どの選び方より先）：同じ版のまだ入っていない束のチケットの試験（ci_scope_pending.py・2026-12-09）
 """
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ import os
 import re
 from types import ModuleType
 from typing import Callable
+
+import ci_scope_pending
 
 DESIGN = ["04_design/**", "**/styles/**", "**/*.css"]             # 共通のトークン・CSS
 CI_SETTINGS = [".github/**", "scripts/ci/**"]                     # CI の設定
@@ -154,6 +157,9 @@ def plan(cs: ModuleType, repo: str, base: str, head: str, rules: dict, tickets_d
     if why:
         return _stop(cs, p, "leaves", why)
     p["tickets"] = ids
+    pend = ci_scope_pending.pending_tests(cs, repo, tickets_dir, head, ids)   # 外すのは選び方の全部より先（2026-12-09 代表の答え）
+    if pend.error:
+        return _stop(cs, p, "pending", pend.error)
     try:
         changes = cs.changed_files(repo, base, head)
     except cs.BaseError as e:
@@ -165,15 +171,15 @@ def plan(cs: ModuleType, repo: str, base: str, head: str, rules: dict, tickets_d
     if any("\n" in x or "\r" in x for x in diff):
         return _stop(cs, p, "badpath", "改行を含むパス")
     gone = {c.path for c in changes if c.status.startswith("D")} | {c.old for c in changes if c.old}
-    paths = sorted(set(diff) | set(_leaf_changes(cs, repo, tickets_dir, ids)))
+    paths = sorted((set(diff) | set(_leaf_changes(cs, repo, tickets_dir, ids))) - set(pend.tests))   # 外す試験は選ぶ元にも全部に倒す元にもしない
     ws = cs.workspace(repo)
     leaf_tests = {f for t in ids for f in cs._ticket_tests(repo, tickets_dir, t)[0]}
     gen_out = cs.generated_outputs(repo)
     kinds = _full_kinds(cs, repo, rules, paths, ws, cs.shared_packages(ws, rules["shared_min_dependents"]), gen_out,
                         cs.generator_scripts(repo), ids, leaf_tests)
     if kinds:
-        return _to_full(cs, p, repo, base, head, rules, tickets_dir, ids, kinds)
-    return _scoped(cs, p, repo, head, rules, tickets_dir, list_tests, ids, paths, gone, ws, gen_out)
+        return ci_scope_pending.apply(cs, _to_full(cs, p, repo, base, head, rules, tickets_dir, ids, kinds), pend.tests, rules, pend.tickets)
+    return ci_scope_pending.apply(cs, _scoped(cs, p, repo, head, rules, tickets_dir, list_tests, ids, paths, gone, ws, gen_out), pend.tests, rules, pend.tickets)
 
 
 def _scoped(cs: ModuleType, p: dict, repo: str, head: str, rules: dict, tickets_dir: str, list_tests: Callable[[list[str]], dict],

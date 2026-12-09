@@ -17,7 +17,7 @@ type Ws = Awaited<ReturnType<OpsPlans["ws"]>>;
 const PATH = "/ops/mcp_plan_caps";
 const IMPACT = "/ops/mcp_plan_caps/impact";
 const CAPS_KEYS = ["can_edit", "groups", "history", "plans", "updated_at", "updated_by_name", "version"];
-const PLAN_KEYS = ["active_places", "closed", "name", "plan_key", "places"];
+const PLAN_KEYS = ["active_places", "closed", "name", "places", "plan_key"]; // 並びは sort() の字の順（cutfix-b1 で直した）
 const IMPACT_KEYS = ["by_plan", "changes", "people", "places", "rows", "uses"];
 const GROUPS = [
   "view",

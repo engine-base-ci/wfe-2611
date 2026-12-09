@@ -437,7 +437,8 @@ class ManyWorkflow(unittest.TestCase):
         self.assertIn(dl[0]["with"].get("path", "."), (".", "./"), "作業場所の根に取る（junit/web-skeleton.xml などが junit/ に入る）")
         run = [s for s in rep["steps"] if "web_run.py g48-report" in str(s.get("run", ""))]
         self.assertEqual(len(run), 1)
-        self.assertEqual(set(run[0]["env"]), {"CI_FULL", "CI_WEB_SPECS", "CI_WEB_OTHER", "CI_WEB_TASKS", "CI_WEB_GATES"})
+        # CI_PENDING：同じ版のまだ入っていない束のチケットの試験と照らしを外す元（static の出力 pending・2026-12-09 代表「直せよ」）
+        self.assertEqual(set(run[0]["env"]), {"CI_FULL", "CI_WEB_SPECS", "CI_WEB_OTHER", "CI_WEB_TASKS", "CI_WEB_GATES", "CI_PENDING"})
         self.assertEqual(str(rep["env"]["PLAYWRIGHT_JUNIT_OUTPUT_NAME"]), "${{ github.workspace }}/junit/web.xml")
         ctx = {**web_ctx("", "4"), "needs.web.result": "failure", "@failed": True}
         self.assertEqual(sorted(upload_names(runs("web-report", ctx), ctx)), ["ci-results", "junit-web"], "赤の回も上げる（今の web の組と同じ）")

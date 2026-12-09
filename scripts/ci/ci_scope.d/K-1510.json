@@ -13,6 +13,24 @@
     "apps/api/test/features/F3/bridge-probe.test.ts",
     "apps/api/test/features/contract/k144-contract.test.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_devices_id_probe.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_probes_id_result.test.ts"
+   ]
   }
  ]
 }

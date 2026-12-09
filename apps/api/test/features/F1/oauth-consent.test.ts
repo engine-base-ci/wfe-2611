@@ -141,6 +141,8 @@ describe("K-1514 getOAuthConsent", () => {
     const t = await w.consentGet(token, req);
     expect([t.status, (await h.json(t))["code"]]).toEqual([403, "E-AUTH-010"]);
     const p2 = await h.makeUser("k1514-036b");
+    // 試験の誤りの直し（cutfix-b1）：makeUser（verifiedUser）は試験の鍵（passkey 1 行）を置くので、入り方の無い人にするには鍵を外す
+    await h.admin.query('delete from kaname_auth.passkey where "userId" = $1', [p2.userId]);
     const r = await h.signIn(p2.email);
     const tok2 = String((await h.json(r)).data!["token"]);
     const m = await w.consentGet(tok2, req);

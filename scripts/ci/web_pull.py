@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 import time
 
+import ci_scope_pending
 import web_infra
 
 WEB = "apps/web/"
@@ -38,11 +39,32 @@ def e2e_k_args() -> list[str]:
     return rest.split()
 
 
-def step_args(kind: str, full: bool, specs: list[str]) -> list[str]:
+SPEC_FILE = re.compile(r"\.(spec|test)\.(c|m)?[jt]sx?$")   # playwright の既定の testMatch（playwright.config.ts は変えていない）
+
+
+def expand(args: list[str], exclude) -> list[str]:  # noqa: ANN001
+    """外す試験（apps/web/… の道）を引数から除く。外す物を含む置き場だけを、中の試験のファイル（名前の順）に開く。
+    外す物が無い置き場・ファイル・置き場でない引数はそのまま（今と同じ）。外す物を開いて読まない（まだ無い部品を読み込んで落ちない）"""
+    ex = {e[len(WEB):] if e.startswith(WEB) else e for e in (exclude or {})}
+    if not ex:
+        return list(args)
+    out: list[str] = []
+    for a in args:
+        d = a.rstrip("/")
+        if os.path.isdir(os.path.join(WEB, d)) and any(e.startswith(d + "/") for e in ex):
+            for root, _, names in sorted(os.walk(os.path.join(WEB, d))):
+                out += [r for r in (os.path.relpath(os.path.join(root, n), WEB).replace(os.sep, "/") for n in sorted(names))
+                        if SPEC_FILE.search(r) and r not in ex]
+        elif a not in ex:
+            out.append(a)
+    return out
+
+
+def step_args(kind: str, full: bool, specs: list[str], exclude=None) -> list[str]:  # noqa: ANN001
     rel = [s[len(WEB):] if s.startswith(WEB) else s for s in specs]
     if full:
-        return e2e_k_args() if kind == "g48" else ["tests/skeleton"]
-    return rel
+        return expand(e2e_k_args() if kind == "g48" else ["tests/skeleton"], exclude)
+    return expand(rel, exclude)
 
 
 def list_tests(args: list[str], env: dict) -> list[tuple[str, str]]:
@@ -89,8 +111,9 @@ def build_queue(kinds: dict[str, list[tuple[str, str]]]) -> tuple[list[dict], st
 
 def make_queue(full: bool, g48: list[str], g59: list[str], env: dict) -> tuple[list[dict], str, dict]:
     kinds: dict[str, list[tuple[str, str]]] = {}
+    ex = ci_scope_pending.from_env(env)[0]["tests"]   # 外す試験（読めない CI_PENDING は web_run.py が流す前に止める）
     for kind, specs in (("g48", g48), ("g59", g59)):
-        args = step_args(kind, full, specs)
+        args = step_args(kind, full, specs, ex)
         if args:
             kinds[kind] = list_tests(args, env)
     items, h = build_queue(kinds)

@@ -3,7 +3,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 //   時刻は眠らずに、DB の行の時刻（sessions.last_seen_at・sessions.probe_asked_at）を動かして進める（D-191.16：時間で待たない）
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -301,7 +301,8 @@ describe("K-1510 1 往復の確かめ（つないだ時・つなぎ直した時�
   });
 
   it("K1510-API-011 押す人：他の人の PC・外した PC・無い PC は 404 NOT_FOUND（同じ答え）・同じアカウントの別の会社の画面からは押せる・取引先と運営の役・同意し直しが要るセッション（E-AUTH-010）は 403・ログインなしは 401", async () => {
-    const p = await newPerson();
+    // 試験の誤りの直し（cutfix-b1）：alsoIn は元の人の auth_user_id を写すので、同じアカウントにするにはログインの印（auth_user_id）を持たせる
+    const p = await newPerson({ authUserId: randomUUID() });
     const d = await ready(p);
     const other = await newPerson();
     const o = await ask(other, d.device_id);
