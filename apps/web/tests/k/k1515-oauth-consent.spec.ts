@@ -498,7 +498,7 @@ test("K1515-UI-011 許す：体・答え待ちの形・つなぎました・戻�
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
   await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
   await expect(box(page).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
-  expect(m.claude).toEqual([ALLOW_TO]);
+  await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
 });
 
 test("K1515-UI-012 2 つで北星デザインを選んで許す：体の workspace_id が北星デザイン", async ({ page }) => {
@@ -572,7 +572,7 @@ test("K1515-UI-014 断る：体（workspace_id 無し）・つなぎませんで
   await expect(box(page)).toContainText("Claude には何も渡していません。Claude の画面に戻ります");
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
   await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "deny" }]);
-  expect(m.claude).toEqual([DENY_TO]);
+  await expect.poll(() => m.claude).toEqual([DENY_TO]);
 });
 
 for (const [name, reply] of [

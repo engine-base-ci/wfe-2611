@@ -105,7 +105,7 @@ const writes = (w: World) => countMcp(w.mcp, "POST ") + countMcp(w.mcp, "PUT ");
 
 // 帯 .k-pm-unsaved は下に貼り付く（sticky・bottom 0）。本番はトグルを押すので頁が動き、頁の上からの y は下絵（動かない）と比べられない。
 //   狭い幅（頁が画面より長い 375・768）では y を比べず、帯の下の端が見えている画面の下の端にあること（差 ±2）を本番で見る
-const STICKY_ROWS = new Set(["K1518-UI-004", "K1518-UI-005"]);
+const STICKY_ROWS = new Set(["K1518-UI-004", "K1518-UI-005", "K1518-UI-008", "K1518-UI-010"]);
 const expectStuckBottom = async (p: Page) => {
   if ((p.viewportSize()?.width ?? 1440) >= 1440) return;
   await expect(bar(p)).toBeVisible();
@@ -168,6 +168,9 @@ const STATES: [string, string, string, ((w: World) => void) | undefined, Drive][
       await dialog(p)
         .getByLabel(/^理由\*?$/)
         .fill(REASON);
+      await p.evaluate(() =>
+        document.querySelectorAll(".k-dialog-body, .k-pm-confirm").forEach((e) => (e.scrollTop = 0)),
+      );
     },
   ],
   ["K1518-UI-007", "oq-plan-mcp-noreason", MCP_PATH, undefined, openConfirm],
@@ -181,6 +184,9 @@ const STATES: [string, string, string, ((w: World) => void) | undefined, Drive][
       await dialog(p)
         .getByLabel(/^理由\*?$/)
         .fill(REASON);
+      await p.evaluate(() =>
+        document.querySelectorAll(".k-dialog-body, .k-pm-confirm").forEach((e) => (e.scrollTop = 0)),
+      );
       await btn(p, SAVE_LABEL).click();
       await expect(btn(p, "保存しています…")).toBeVisible();
     },

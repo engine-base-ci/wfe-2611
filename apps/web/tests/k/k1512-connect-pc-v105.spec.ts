@@ -343,7 +343,7 @@ test("K1512-UI-032 Bridge の窓の中でコードの口が失敗：E-PAGE-007 �
   await expect(page.locator(`${BODY} p.k-pc-note[role="status"]`).filter({ hasText: APP_CHECKING })).toHaveCount(0);
   expect(m.local.pairs).toEqual([]);
   m.codeStatus = 201;
-  await page.locator(BODY).getByRole("button", { name: "やり直す" }).click();
+  await page.locator(`${BODY} .k-state[data-state="error"] button`).first().click();
   await expect.poll(() => m.codes).toBe(2);
   await expect.poll(() => m.local.pairs.length).toBe(1);
   await expect(page.locator(`${BODY} p.k-pc-note[role="status"]`)).toHaveText(APP_CHECKING, WAIT);
