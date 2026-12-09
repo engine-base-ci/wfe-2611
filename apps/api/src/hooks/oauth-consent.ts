@@ -38,7 +38,10 @@ export function oauthConsentHooks(d: HookDeps): Record<string, Hook> {
     getOAuthConsent: {
       contractAtEntry: true,
       before: async (a: HookArgs): Promise<HookReply> => {
-        const request = a.c.req.query("request") ?? "";
+        const raw = a.c.req.query("request");
+        // 問い合わせ request が無い＝頼みが無い（404 E-AUTH-024）。契約は request を必須にできない（問い合わせは全部任意）ので 422 にしない（ST202）
+        if (raw === undefined) return gone();
+        const request = raw;
         if (!UUID.test(request)) return invalid("request");
         try {
           const r = await readConsent(d.appPool, a.ctx, request);
@@ -60,7 +63,16 @@ export function oauthConsentHooks(d: HookDeps): Record<string, Hook> {
         if (decision !== "allow" && decision !== "deny") return invalid("decision");
         const allow = decision === "allow";
         if (allow) {
-          if (ws === null || !UUID.test(ws)) return invalid("workspace_id");
+          if (ws === null || !UUID.test(ws)) {
+            // 契約の形は workspace_id を任意にしている（allow のときだけ要る）。頼みが無い・切れた・決めたなら先に 404（ST202）。生きた頼みなら 422 欄 workspace_id（K1514-API-012）
+            try {
+              if (!(await readConsent(d.appPool, a.ctx, request)).ok) return gone();
+            } catch (e) {
+              console.error(`[oauth-consent] 許可の頼みを読めなかった（${kindOf(e)}）`);
+              return unavailable();
+            }
+            return invalid("workspace_id");
+          }
           const stale = a.requireStepUpOrFreshLogin?.();
           if (stale) return stale;
         }

@@ -306,7 +306,9 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
         if (OS.has(name)) {
           const os = name as "mac" | "win";
           // Mac の CPU（D-191.4）：arm64・x64 だけ。mac 以外の名前では見ない
-          const rawArch = os === "mac" ? a.c.req.query("arch") : undefined;
+          //   契約は ?arch= の空を許す（allowEmptyValue）ので、空は付けないのと同じ（ST202）
+          const given = os === "mac" ? a.c.req.query("arch") : undefined;
+          const rawArch = given === "" ? undefined : given;
           if (rawArch !== undefined && !ARCH.has(rawArch)) return invalid("arch", "arm64 か x64 を指定してください");
           const arch = rawArch as "arm64" | "x64" | undefined;
           // 人が受け取るインストーラ（目録にあれば目録のもの。Universal が先・無ければ CPU どおり・Intel に arm64 を渡さない）
