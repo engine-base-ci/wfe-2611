@@ -1,0 +1,9 @@
+/* つないだ AI（K-1524）：つなぎ方の URL。値は全部正本のトークン（--k-*）・足す値なし */
+.k-f10ai-url {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  font-family: var(--k-font-code);
+  font-size: var(--k-text-body-sm);
+  overflow-wrap: anywhere;
+}

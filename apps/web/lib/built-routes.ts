@@ -4,6 +4,7 @@
 export const BUILT_ROUTES: readonly string[] = [
   "/",
   "/account",
+  "/account/ai",
   "/account/email-confirm",
   "/ai",
   "/ai/chat",
@@ -150,6 +151,7 @@ export const BUILT_ROUTES: readonly string[] = [
   "/tickets/:id",
   "/tickets/:id/versions",
   "/verify-email",
+  "/workspace/ai",
   "/workspace/ticket-settings",
 ] as const;
 
