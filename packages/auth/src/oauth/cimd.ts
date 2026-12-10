@@ -118,11 +118,12 @@ function v4Public(ip: string): boolean {
 function v6Bytes(ip: string): number[] | null {
   let s = ip.toLowerCase().split("%")[0] ?? "";
   const tail: number[] = [];
-  const v4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(s);
-  if (v4) {
-    if (isIP(v4[1]!) !== 4) return null;
-    tail.push(...v4[1]!.split(".").map(Number));
-    s = `${s.slice(0, -v4[1]!.length)}0:0`;
+  // 末尾の IPv4 は最後の「:」の後ろ。外から来る字なので正規表現でなく切って読む（CodeQL js/polynomial-redos）
+  const v4 = s.slice(s.lastIndexOf(":") + 1);
+  if (v4.includes(".")) {
+    if (isIP(v4) !== 4) return null;
+    tail.push(...v4.split(".").map(Number));
+    s = `${s.slice(0, s.length - v4.length)}0:0`;
   }
   const halves = s.split("::");
   if (halves.length > 2) return null;
