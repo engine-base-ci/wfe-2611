@@ -9004,6 +9004,18 @@
   },
   {
    "paths": [
+    "apps/api/test/features/F10/ai-connections.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/features/F1/terms.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_me_ai_connections.test.ts",
+    "apps/api/test/generated/get_ai_connections.test.ts",
+    "apps/api/test/generated/delete_ai_connections_id.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/api/src/mcp/tools/tickets.ts",
     "apps/api/src/mcp/route.ts",
     "apps/api/src/mcp/gate.ts"
@@ -9805,6 +9817,7 @@
   "apps/web/tests/k/k1523-log-card.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
   "apps/web/tests/k/k1523-log-card-wide.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
   "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts と apps/mcp-ui/lib/outcome.ts の型を import で読む（K-1523）",
+  "apps/api/test/features/contract/k144.d/K-1524.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・K-1004 と同じ形）・K-1524",
   "scripts/ci/k1525_time_wait_test.py": "字の検査 scripts/ci/time_wait.py で apps/web/tests の .ts を読み、台帳の外の時間の待ちと台帳の数のずれを数える。使い捨ての置き場を作る。G65 が毎回流す・K-1525",
   "scripts/ci/time_wait.py": "K-1525 の字の検査の道具。apps/web/tests の .ts と台帳 scripts/ci/time_wait_ledger.json を読む・K-1525",
   "apps/api/test/mcp/k1526-tools-tickets.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
