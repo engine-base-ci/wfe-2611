@@ -68,8 +68,9 @@ const on = async (v: World, mounts?: Record<string, Hono>): Promise<Mcp> => {
     tools: () => [...inq.tools],
     hooks: t.f.hooks,
     limits: t.f.limits,
-    roles: { [v.guest.id]: "client" },
-    mounts: mounts ?? { [`${API_BASE}/api/uploads`]: await t.upload() },
+    keys: { [v.guest.id]: { role: "client" } },
+    apiBaseUrl: API_BASE,
+    mounts: mounts ?? { "/api/uploads": await t.upload() },
   });
   worlds.set(v.tenantId, x);
   return x;
@@ -210,8 +211,8 @@ describe("K-1537 読む", () => {
   it("K1537-API-004 get_my_inquiry は 7 欄と messages と context。運営の返事は ops・社内メモは出ない。読むと返事の印が消える（Claude で読んだ＝本人が読んだ・answer=6b28874e9a7d）。id の前後の空白は外して読む（P5）", async () => {
     const me = await client(w);
     const id = String((await t.ask(w.asker))["id"]);
-    await t.opsReply(id, "PC を再起動してください", { afterSec: -5 });
-    await t.opsReply(id, "社内だけのメモ", { note: true, afterSec: -4 });
+    await t.opsReply(id, "PC を再起動してください", { afterSec: 5 });
+    await t.opsReply(id, "社内だけのメモ", { note: true, afterSec: 6 });
     const before = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
     expect(before["has_unread_reply"]).toBe(true);
     const r = await me.call("get_my_inquiry", { inquiry_id: id });
@@ -528,7 +529,7 @@ describe("K-1537 失敗・揺れ・守り", () => {
         return c.json({ error: "上げ先が答えません", code: "E-PAGE-003", message: "上げ先が答えません" }, 503);
       })
       .route("/", real);
-    const c = await client(v, "asker", { [`${API_BASE}/api/uploads`]: broken });
+    const c = await client(v, "asker", { "/api/uploads": broken });
     const r = await create({ attachments: [png("1 つ目.png", 1024), png("2 つ目.png", 1024)] }, c);
     failed(r, 503, "E-PAGE-003");
     expect(puts).toHaveLength(1);
