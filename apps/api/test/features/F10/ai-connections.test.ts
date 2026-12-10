@@ -20,6 +20,12 @@ const ADMIN_KEYS = [...CONN_KEYS, "member"].sort();
 const w = setupOAuth("k1524");
 const { h } = w;
 const { json, person, refresh } = oauthHelpers(w);
+// 役を変えてから画面の印を取る（役が変わると引き金 app.on_permission_change が画面のセッションを切るので、印の後に変えると 401 になる）
+const personAs = async (tag: string, role: string) => {
+  const u = await h.makeUser(tag);
+  await h.admin.query("update tenant_memberships set role = $2 where member_id = $1", [u.memberId, role]);
+  return { u, token: await w.webToken(u) };
+};
 
 type Conn = Record<string, unknown> & {
   id: string;
@@ -312,8 +318,7 @@ describe("K-1524 本人のつないだ AI（listMyAiConnections・revokeMyAiConn
 
   it("K1524-API-023 利用者の状態：管理者でない人（メンバー・マネージャー・閲覧のみ）も本人の口で自分のつなぎを一覧して取り消せる → GET 200・1 件／DELETE 200・self_revoked", async () => {
     for (const role of ["member", "manager", "viewer"]) {
-      const { u, token } = await person(`a23${role}`);
-      await h.admin.query("update tenant_memberships set role = $2 where member_id = $1", [u.memberId, role]);
+      const { u, token } = await personAs(`a23${role}`, role);
       const g = await rawGrant(u.tenantId, u.memberId, { usedMinAgo: 1 });
       expect(
         (await list(token)).connections.map((c) => c.id),
@@ -347,8 +352,7 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
     const { u: boss } = await person("b15");
     const target = await rawGrant(boss.tenantId, boss.memberId);
     for (const role of ["member", "manager", "viewer"]) {
-      const { u, token } = await person(`b15${role}`);
-      await h.admin.query("update tenant_memberships set role = $2 where member_id = $1", [u.memberId, role]);
+      const { u, token } = await personAs(`b15${role}`, role);
       const own = await rawGrant(u.tenantId, u.memberId);
       for (const r of [
         await get(token, ALL),

@@ -55,3 +55,9 @@ ERRORS_4XX = {
         _E503,
     ],
 }
+
+# 答えの data は並びでなく 1 つの物（本人 { connections }・管理者 { connections, capped }・K-1524.md の口の表・K-876 と同じ形）
+PAGE_RESULT_OPS = {
+    "listMyAiConnections": "答えの data は並びでなく { connections }（生きているつなぎを 1 度に全部返す）",
+    "listAiConnections": "答えの data は並びでなく { connections, capped }（500 件で切り、切ったら capped）",
+}
