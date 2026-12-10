@@ -173,7 +173,8 @@ test.describe("K-1523 記録のカード", () => {
     page,
   }) => {
     for (const [id, s] of Object.entries(STATES)) {
-      for (const width of [700, 375] as const) {
+      // lg-full は全画面。下絵は幅 480 以下では全画面を出さず注だけ（モバイルは「Kaname で開く」へ・K1523-UI-021）なので広い枠とだけ比べる
+      for (const width of id === "lg-full" ? ([700] as const) : ([700, 375] as const)) {
         const want = await mockShape(page, id, width);
         for (const theme of ["light", "dark"] as const) {
           const h = await open(page, s.input, s.result, { toolCalls: s.calls ?? {}, width, theme, ...s.o });
