@@ -96,19 +96,13 @@ export function useTicketCard(): TicketCardState {
   const currentResult = useRef<ToolReply | null>(null);
   const sendingRef = useRef(false);
   const retryRef = useRef(false);
-  /** 取りやめからの「もう一度読む」の前の答え。次に届く答えでは run_get を呼ばない（K-1520 の「取りやめ」：run_get を呼ばない）。undefined は無し */
-  const noRunAfter = useRef<ToolReply | null | undefined>(undefined);
 
-  // 答えが替わったら run_get をその答えの id で 1 回（完了・読めない・開けないは呼ばない）
+  // 答えが替わったら run_get をその答えの id で 1 回（完了・読めない・開けないは呼ばない）。
+  //   取りやめからの「もう一度読む」で読めた時も同じ（answer=d666a4685488）
   useEffect(() => {
     if (currentResult.current !== result) {
       currentResult.current = result;
       sendingRef.current = false;
-    }
-    if (noRunAfter.current !== undefined && result !== noRunAfter.current) {
-      noRunAfter.current = undefined;
-      calledFor.current = result;
-      return;
     }
     if (!result || !view || view.done || !host) return;
     if (calledFor.current === result) return;
@@ -159,7 +153,6 @@ export function useTicketCard(): TicketCardState {
   const doRetry = useCallback(async () => {
     if (retryRef.current) return;
     retryRef.current = true;
-    if (phase === "cancelled") noRunAfter.current = result;
     setRetrying(true);
     try {
       await refetch("get_ticket", ticketId === null ? {} : { ticket_id: ticketId });
@@ -167,7 +160,7 @@ export function useTicketCard(): TicketCardState {
       retryRef.current = false;
       setRetrying(false);
     }
-  }, [refetch, ticketId, phase, result]);
+  }, [refetch, ticketId]);
 
   const pressFns: TicketCardPress = {
     ask: () => void doAsk(),
