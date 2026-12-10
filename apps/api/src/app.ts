@@ -78,6 +78,8 @@ export interface AppOptions {
   corsOrigin?: string | null;
   /** 確かめの口 GET /api/edge/echo を開く（K-262・KANAME_EDGE_ECHO=1・staging の確かめの間だけ）。既定は閉じる（404） */
   edgeEcho?: boolean;
+  /** OAuth の認可の側の口（K-1514・packages/auth の createOAuthHandler）。/.well-known/*・/oauth/* を渡し、null なら次へ（404・405 は今の notFound） */
+  oauth?: (req: Request) => Promise<Response | null>;
 }
 
 /** 口の答えを配り先（画面の中継の CDN）や途中に貯めさせない（K-262）。認証の要る JSON が別の人に見えないように */
@@ -130,6 +132,15 @@ export function createApp(o: AppOptions | string = {}): Hono<Vars> {
     const h = health(opts.version ?? "0.1.0");
     return c.json(h, h.ok ? 200 : 503);
   });
+  // OAuth の認可の側（K-1514・契約の外：RFC が形を決める）。ログインなしで答えるので /api/* のテナント文脈より前に置く
+  if (opts.oauth) {
+    const oauth = opts.oauth;
+    app.on(["GET", "POST", "PUT", "PATCH", "DELETE"], ["/.well-known/*", "/oauth/*"], async (c, next) => {
+      const res = await oauth(c.req.raw);
+      if (res) return res;
+      await next();
+    });
+  }
   // 認証の endpoint（sign-in／sign-up／2 段階／セッション）。境界 B2 の handler にそのまま渡す
   //   同意し直し（K-53）：セッションの印が立った要求は、許可の一覧（同意し直しの画面に行くまでに要るもの）のほかを handler に渡さず 403・E-AUTH-010
   //   （パスワードの変更・ほかのセッションの取り消し・2 段階を入れる なども止まる）。セッションの無い要求（ログインの前・再設定のメールから）はそのまま渡す
