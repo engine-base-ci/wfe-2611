@@ -442,7 +442,16 @@ jobs:
     if: ${{{{ !cancelled() && {SO}.database == 'true' }}}}
     steps:
 {NODE}{DB_START}{SQUAWK_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'database')}{hook_note()}{DB_STOP}
-{UNIT_JOBS}  spec:
+  regen-check:
+    runs-on: {RUNS_ON}
+    # 生成器（ticket-flow.yaml の generators）を今の木で流し直し、出力が木と同じかを JUnit の行 tf-regen-<名前> に出す。
+    #   束の PR が生成器の出力を変えたら tf-gate がこの行の pass を求める（ticket-flow の ci-contract・R-301）
+    needs: [static]
+    if: ${{{{ !cancelled() }}}}
+    steps:
+{NODE}      - name: "tf-regen 生成器の出力が木と同じか（gen.py check・R-301）"
+        run: python3 -m pip install -q pyyaml && python3 .github/ci/tf/ticket-flow/scripts/gen.py check --junit junit/tf-regen.xml
+{junit_up("regen")}{UNIT_JOBS}  spec:
     runs-on: {RUNS_ON}
     # static の後に流す（act は needs の無い組を 1 段目にまとめて段ごとに流すので、needs が無いと spec が static と並び、
     #   database・unit・web が spec の終わりまで待つ・K-156）。static が赤でも飛ばさない（K-143）のは if の !cancelled() で守る。
@@ -586,7 +595,7 @@ jobs:
   junit:
     runs-on: {RUNS_ON}
     # 試験の組の JUnit を 1 つの artifact「junit」にまとめる（ticket-flow の ci.py が読む・K-172）。落ちた組があってもまとめる
-    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, {", ".join(SPEC_GROUPS)}, spec-parts, web, web-report]
+    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, {", ".join(SPEC_GROUPS)}, spec-parts, web, web-report, regen-check]
     if: always()
     steps:
       - uses: actions/upload-artifact/merge@v4
