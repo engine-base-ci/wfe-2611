@@ -10,7 +10,9 @@ sys.path.insert(0, "scripts/ci")   # 作り手は根で流れる
 import gate_cmds  # noqa: E402  段の命令の並びをチケットごとのファイル（scripts/ci/g65.d・g47.d）から作る（K-376）
 # G65 の並びの最後は k248 の試験（決まり K248-G57-016・K323-CI-010）。どのファイルに書いてあっても作り手が最後に動かす
 G65_LAST = "python3 scripts/ci/k248_scope_reach_test.py"
-TODAY = datetime.date.today().isoformat(); OUT = "07_qa/test-plan"
+OUT = "07_qa/test-plan"
+# 日付は前の出力の created_at を引き継ぐ（流した日で出力が変わると CI の生成器の確かめ tf-regen が日をまたぐたびに赤・R-301）
+TODAY = (lambda p: os.path.exists(p) and json.load(open(p, encoding="utf-8")).get("created_at"))(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", OUT, "test-plan.json")) or datetime.date.today().isoformat()
 J = lambda p: json.load(open(p, encoding="utf-8"))
 T = J("07_tasks/tickets.json"); TASKS = T["tasks"]; EARS = J("08_api/ears-ac-seed.json")["ac_seeds"]; EN = J("07_functional/entities.json"); EN = EN.get("entities") or EN["items"]
 FG = J("03_architecture/foundation_gates.json"); CP = J("03_architecture/choke-points.json")["choke_points"]; ST = J("02_tech_stack/selected-stack.json")["stack"]
