@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""K-172 の試験：CI を ticket-flow の形にする（自分の Mac の台・DB は組の中で・重い検査もチケットの範囲だけ・JUnit の記録）。
+"""K-172 の試験：CI を ticket-flow の形にする（使い捨ての台・DB は組の中で・重い検査もチケットの範囲だけ・JUnit の記録）。
+2026-12-04 から台は GitHub の使い捨ての台（ubuntu-latest）で、CI の定義は作り手の束の形（setup.py と 05_flow の生成器）が書く。
+自分の Mac の台の前提（変数 CI_RUNNER・pip を禁じて venv だけ・pnpm の置き場を runner ごと）を確かめる所は、今の定義で守る形に替えた
+（決める人 answer=0e6a38cd9b85：CI-001 台と箱の時間の上限・CI-003 Python の版と入れる部品・CI-017 部品の道具の版と使い回さない）。
 
   python3 scripts/ci/k172_ci_shape_test.py
 
@@ -25,7 +28,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import ci_scope  # noqa: E402
-from k640_runs_on_test import default_of  # noqa: E402  変数 CI_RUNNER が無いときの台（K-640）
+from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 WF_TEXT = (ROOT / ".github" / "workflows" / "v3-gate.yml").read_text(encoding="utf-8")
 WF = yaml.safe_load(WF_TEXT)
@@ -34,6 +37,7 @@ ON = WF.get("on", WF.get(True))   # YAML 1.1 は on を真偽に読むことが�
 UNIT = [f"unit-{i}" for i in range(1, 7)]
 DB_JOBS = ["database", "spec", "spec-2", "spec-3", "web"] + UNIT   # spec は 3 組に分けた（K-323）
 JUNIT_JOBS = UNIT + ["spec", "web"]
+FLOW_CFG = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
 RELEASE = yaml.safe_load((ROOT / ".github" / "workflows" / "release-gate.yml").read_text(encoding="utf-8"))["jobs"]
 # 重い検査は組と名前の頭で特定する（G27 の番号は static にも別の段がある）
 HEAVY = {"27": ("spec", "G27 層の棚卸し"), "36": ("database", "G36 "), "38": ("spec", "G38 "), "47": ("spec", "G47 "),
@@ -49,10 +53,14 @@ def text(job: str) -> str:
 
 
 class Shape(unittest.TestCase):
-    def test_K172_CI_001_all_jobs_on_self_hosted_mac(self):   # K-173 で台を組ごとの Linux の VM に変えた
+    def test_K172_CI_001_all_jobs_on_hosted_runner_with_time_limit(self):   # 台は GitHub の使い捨ての台（2026-12-04・answer=0e6a38cd9b85）
+        limit = int((FLOW_CFG.get("ci") or {}).get("timeout_min") or 0)
+        self.assertGreater(limit, 0, "（前提）ticket-flow.yaml の ci.timeout_min（箱の時間の上限）")
         for name, job in list(JOBS.items()) + [(f"release-gate/{k}", v) for k, v in RELEASE.items()]:
             with self.subTest(name):
-                self.assertEqual(default_of(job["runs-on"]), ["self-hosted", "linux-vm"], "変数 CI_RUNNER が無ければ今までの台（K-640）")
+                self.assertEqual(runner_of(job["runs-on"]), HOSTED, "全部の組が GitHub の使い捨ての台（K-640）")
+                t = job.get("timeout-minutes")
+                self.assertTrue(isinstance(t, int) and 0 < t <= limit, f"箱の時間の上限が ci.timeout_min（{limit} 分）の内（無いと GitHub の既定 6 時間まで待つ）：{t!r}")
 
     def test_K172_CI_002_db_in_job_free_port_waited_and_always_removed(self):
         self.assertIsNone(re.search(r"localhost:54\d\d", WF_TEXT), "DB の番号を直書きしない")
@@ -75,13 +83,26 @@ class Shape(unittest.TestCase):
                 self.assertEqual(stop[0].get("if"), "always()", "赤でも必ず消す")
                 self.assertGreater(steps(name).index(stop[0]), steps(name).index(start[0]))
 
-    def test_K172_CI_003_no_setup_python_no_pip_uses_venv(self):
-        for name in JOBS:
+    def test_K172_CI_003_python_version_fixed_and_packages_named(self):
+        # 今の台は組ごとに新しい：Python は setup-python で版を固め（3.14・R-138）、部品は ci_venv.sh の一覧か、
+        #   生成器の箱（regen・regen-check：スキルの gen.py と regen_ci.sh が読む PyYAML）の名前を書いた 1 つだけを入れる
+        pip_jobs = set()
+        for name, job in list(JOBS.items()) + [(f"release-gate/{k}", v) for k, v in RELEASE.items()]:
+            st = job.get("steps", [])
+            runs = [str(x.get("run", "")) for x in st]
+            first_py = next((i for i, r in enumerate(runs) if re.search(r"\bpython3?\b|\bpip\b|ci_venv\.sh", r)), None)
+            if first_py is None:
+                continue
             with self.subTest(name):
-                t = text(name)
-                self.assertNotIn("pip install", t)   # setup-python は K-173 から使う（VM の Python は 3.12）
-                if "python3" in t:
-                    self.assertIn("ci_venv.sh", t, "Python の部品は台に置いた venv")
+                setup = [i for i, x in enumerate(st) if str(x.get("uses", "")).startswith("actions/setup-python@")]
+                self.assertTrue(setup and setup[0] < first_py, "Python を使う前に setup-python で版を用意する")
+                self.assertEqual({str((st[i].get("with") or {}).get("python-version")) for i in setup}, {"3.14"}, "Python の版は 3.14 に固める")
+                for r in runs:
+                    for m in re.finditer(r"pip install\b([^&;|\n]*)", r):
+                        pip_jobs.add(name)
+                        pkgs = [w for w in m.group(1).split() if not w.startswith("-")]
+                        self.assertEqual(pkgs, ["pyyaml"], f"pip で入れるのは名前を書いた PyYAML だけ（-r の一覧・名前の無い物を入れない）：{m.group(0)}")
+        self.assertLessEqual(pip_jobs, {"regen", "regen-check"}, "pip で入れる組は生成器の箱だけ（ほかは ci_venv.sh の一覧）")
         venv = (HERE / "ci_venv.sh").read_text(encoding="utf-8")
         self.assertIn("GITHUB_PATH", venv)
 
@@ -425,15 +446,23 @@ esac
             shutil.rmtree(tmp, ignore_errors=True)
 
 class PnpmPerRunner(unittest.TestCase):
-    def test_K172_CI_017_pnpm_setup_dest_is_per_runner(self):
+    def test_K172_CI_017_node_tools_fixed_and_not_reused_between_runs(self):
+        # 今の台は組ごとに新しい（同じ台を同時の組が取り合わない）：pnpm の置き場を分ける dest は要らない。
+        #   守る形は、道具の版を書いて固め（R-138）、前の回の物を使い回さない（cache の上げ下ろしをしない・部品は回ごとに入れ直す）こと
         seen = 0
         for wf, doc in ALL_WF.items():
             for job, j in doc["jobs"].items():
                 for st in j.get("steps", []):
-                    if str(st.get("uses", "")).startswith("pnpm/action-setup"):
-                        seen += 1
-                        dest = str((st.get("with") or {}).get("dest", ""))
-                        self.assertIn("runner.tool_cache", dest, f"{wf} {job}：台で共有の ~/setup-pnpm を使うと、同時の組がぶつかる")
+                    uses = str(st.get("uses", ""))
+                    with self.subTest(f"{wf} {job} {uses}"):
+                        self.assertFalse(uses.startswith("actions/cache"), "前の回の物を使い回さない（部品・ブラウザは回ごとに入れる）")
+                        if uses.startswith("pnpm/action-setup"):
+                            seen += 1
+                            self.assertNotIn("dest", st.get("with") or {}, "使い捨ての台に共有の置き場を作らない")
+                        if uses.startswith("actions/setup-node"):
+                            self.assertEqual(str((st.get("with") or {}).get("node-version")), "22", "Node の版は 22 に固める（R-138）")
+                            self.assertNotIn("cache", st.get("with") or {}, "setup-node の cache も使わない")
+            self.assertEqual(str((doc.get("env") or {}).get("PNPM_VERSION")), "10", f"{wf}：pnpm の版")
         self.assertGreater(seen, 0)
 
 

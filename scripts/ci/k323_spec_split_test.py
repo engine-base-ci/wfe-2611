@@ -16,9 +16,6 @@ import re
 import unittest
 
 import yaml
-import sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from k640_runs_on_test import default_of  # noqa: E402  変数 CI_RUNNER が無いときの台（K-640）
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -45,6 +42,15 @@ SECONDS = {56: 281, 67: 147, 65: 110, 57: 41, 27: 10}
 OTHER_SEC = 5
 SETUP_SEC = 40
 GATE_NAME = re.compile(r"^G(\d+) ")
+# 作り手の束の形（bundle_form）が試験計画の命令から置き換える所：CI が動かす台本は .github の下（ticket-flow の setup check・2026-12-08）。
+#   置き換えはこれだけで、段の命令のほかの字は試験計画と 1 文字も違わない（answer=0e6a38cd9b85：今の定義を確かめる）
+MOVED = {"python3 ci/dup_check.py": "python3 .github/ci/dup_check.py"}
+
+
+def as_run(script: str) -> str:
+    for a, b in MOVED.items():
+        script = script.replace(a, b)
+    return script
 PY_STEP = "チケットの Python の試験"
 
 
@@ -115,7 +121,7 @@ class SameGates(unittest.TestCase):
                     g = by_id[gid]
                     self.assertEqual(g["job"], j, "試験計画の job は、その段が流れる組の名前")
                     self.assertTrue(str(s["name"]).startswith(f"G{gid} {g['name']}"), "段の名前は前と同じ")
-                    self.assertEqual(str(s["run"]).rstrip("\n"), g["script"].rstrip("\n"), "段の命令は前と同じ（1 文字も変えない）")
+                    self.assertEqual(str(s["run"]).rstrip("\n"), as_run(g["script"]).rstrip("\n"), "段の命令は前と同じ（1 文字も変えない・束の形の .github の置き場だけ）")
                     cond = str(s.get("if", ""))
                     split = SPLIT.get(gid, "") if j == "spec" else ""   # K-1307：SPEC_SHARDS が 2 以上の回は spec-parts が流す（1 か無い回は前と同じ）
                     if gid in HEAVY:
@@ -178,9 +184,15 @@ class JUnitAndWaits(unittest.TestCase):
                     self.assertEqual(ups[0]["with"].get("if-no-files-found"), "error")
                 else:
                     self.assertEqual(ups, [], "JUnit を書かない組は空の記録を上げない（記録が無いと赤になる決まり・K-172）")
-        for waiter in ("junit", "task-gate", "auto-merge"):
+        for waiter in ("junit", "task-gate"):
             with self.subTest(waiter):
                 self.assertTrue(set(GROUPS) <= set(JOBS[waiter]["needs"]), f"{waiter} は spec の組を全部待つ")
+        # 合わせは GitHub（2026-12-04・answer=0e6a38cd9b85）：auto-merge の組は無く、必須の確かめ tf-gate が v3-gate を呼ぶ組 test の結果
+        #   （spec の 3 組を含む全部の組）を待つ
+        self.assertNotIn("auto-merge", JOBS)
+        tf = yaml.safe_load((ROOT / ".github" / "workflows" / "tf-gate.yml").read_text(encoding="utf-8"))["jobs"]
+        self.assertEqual(tf["test"]["uses"], "./.github/workflows/v3-gate.yml")
+        self.assertIn("test", tf["tf-gate"]["needs"], "tf-gate は spec の組を含む CI の結果を待つ")
         self.assertIn("always()", str(JOBS["junit"].get("if")), "spec の組が赤でも JUnit はまとめる")
 
     def test_K323_CI_007_split_is_balanced_by_measured_time(self):

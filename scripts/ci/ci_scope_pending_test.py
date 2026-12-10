@@ -325,8 +325,9 @@ class PendingRunTest(unittest.TestCase):
         (d / "K-4.txt").write_text("cmd b --x\n", encoding="utf-8")
         self.assertEqual(gate_cmds.commands(d, last="last one"), ["cmd a", "cmd b --x", "last one"])   # 並びの中身は今のまま
         self.assertEqual(gate_cmds.owned(d, last="last one"), [(None, "cmd a"), ("K-4", "cmd b --x"), (None, "last one")])
-        self.assertEqual(gate_cmds.script(d, last="last one"),
-                         "cmd a && python3 scripts/ci/gate_pending.py K-4 cmd b --x && last one")
+        self.assertEqual(gate_cmds.script(d, last="last one"),   # 全部流して赤をまとめる形（answer=0e6a38cd9b85）
+                         'r=; cmd a || r="$r cmd_a"; python3 scripts/ci/gate_pending.py K-4 cmd b --x || r="$r cmd_b_--x"; last one || r="$r last_one"; '
+                         'test -z "$r" || { echo "★ FAIL 赤の命令:$r"; exit 1; }')
 
     def run_gate(self, argv: list[str], env: dict[str, str], code: int = 0) -> tuple[int, list, str]:
         calls: list = []

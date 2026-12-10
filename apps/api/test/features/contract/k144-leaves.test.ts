@@ -282,14 +282,14 @@ describe("K-378 ② 置き場の決まりに合わない物は、黙って飛ば
     await stops(place({ "K-9.ts": `${OK}export const extra = 1;\n` }), "K-9.ts", "extra");
   });
 
-  it("K378-KL-010 行の形：4 つの字でない・道か問い合わせかが path／query でない・行 ID が K144-API-<3 か 4 けた> でない、は止める（文にファイルの名前）", async () => {
+  it("K378-KL-010 行の形：4 つの字でない・道か問い合わせかが path／query でない・行 ID が K144-API-<3〜5 けた> でない、は止める（文にファイルの名前）", async () => {
     const bad: Record<string, string> = {
       "3 つしか無い": '    ["K144-API-841", "opC", "path"],',
       "5 つ在る": '    ["K144-API-841", "opC", "path", "id", "x"],',
       "path でも query でもない": '    ["K144-API-841", "opC", "body", "id"],',
       値の名前が字でない: '    ["K144-API-841", "opC", "path", 5],',
       "行 ID が 2 けた": '    ["K144-API-84", "opC", "path", "id"],',
-      "行 ID が 5 けた": '    ["K144-API-84111", "opC", "path", "id"],',
+      "行 ID が 6 けた": '    ["K144-API-841111", "opC", "path", "id"],',
       "行 ID の頭が違う": '    ["K145-API-841", "opC", "path", "id"],',
     };
     for (const [why, line] of Object.entries(bad)) {
