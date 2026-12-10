@@ -596,7 +596,7 @@ jobs:
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
       - run: bash scripts/ci/ci_venv.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8   # 多くの artifact を 1 つの置き場に合わせる取り込みは v8（v8.0.2 で取り直しが強くなった・web-report と同じ・K-1379 の直し）
         if: ${{ needs.static.outputs.unit == 'true' }}
         with: { pattern: vitest-blob-*, path: .vitest-reports, merge-multiple: true }
       - name: "G3 unit test + coverage（分けて流した結果を合わせ、閾値を当て、決めた試験が全部流れたかを見る）"
@@ -1157,7 +1157,7 @@ jobs:
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
       - run: bash scripts/ci/ci_venv.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8   # v4 は回 48354957132 で「5 回の取り直しで落ちた」：split-68 の結果が半分しか届かず、緑の 5 本が「結果が無い」になった。v8.0.2 は取り直しが強い（K-1379 の直し）
         with: { pattern: web-part-*, path: ., merge-multiple: true }
       - name: "取りに行って流した G48・G59 を合わせ、記録して照らす（並びのどの番号にも結果がちょうど 1 つ・試験の集合が並びと同じ・G48 が赤なら記録しない・K-1304）"
         if: ${{ !cancelled() }}
