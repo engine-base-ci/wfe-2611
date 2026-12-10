@@ -37,7 +37,7 @@ FILE_STEM_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _TOOLS_EXPORT = re.compile(r"export\s+const\s+tools\b")
 _NAME = re.compile(r"\bname\s*:\s*\"([^\"]*)\"")
 _OPS_KEY = re.compile(r"\boperationIds\s*:\s*")
-_OPS_LIST = re.compile(r"\[\s*((?:\"[^\"]*\"\s*,?\s*)*)\]")
+_OPS_LIST = re.compile(r"\[\s*((?:\"[^\"]*\"\s*(?:,\s*)?)*)\]")   # 字の後の空白と「,」の後の空白を分ける（\s*,?\s* は空白の分け方が何通りもあり、閉じない並びで遅くなる・CodeQL py/redos）
 _STR = re.compile(r"\"([^\"]*)\"")
 
 # つないだ AI の一覧と取り消し（Kaname でする・K-1524）。この道の下の口は自動で外す
