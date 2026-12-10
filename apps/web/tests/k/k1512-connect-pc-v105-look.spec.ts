@@ -78,7 +78,12 @@ test("K1512-UI-029 キーボード：受け取るボタンに焦点 → Enter・
   await setUa(page, MAC_UA);
   const m = await mockApi(page);
   await open(page);
-  await step(page, 0).locator('[data-take="mac"]').focus();
+  // 端末の見分けが済んでから焦点を置く（済む前は「分からない」の 2 つのボタンで、描き替えの間の Enter は口を呼ばない・束 3 の CI 5 回目の揺れ。UI-023 と同じ類）
+  const take = step(page, 0).locator("[data-take]");
+  await expect(take).toHaveCount(1);
+  await expect(take).toHaveAttribute("data-take", "mac");
+  await take.focus();
+  await expect(take).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => m.downloads.map((d) => d.os)).toEqual(["mac"]);
 
@@ -86,6 +91,7 @@ test("K1512-UI-029 キーボード：受け取るボタンに焦点 → Enter・
   const m2 = await mockApi(p2, [mac({ ...failed(), health: [] })]);
   await open(p2);
   await again(row(p2)).focus();
+  await expect(again(row(p2))).toBeFocused();
   await p2.keyboard.press("Enter");
   await expect.poll(() => m2.probes.length).toBe(1);
   await p2.close();
