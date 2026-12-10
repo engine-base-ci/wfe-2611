@@ -159,7 +159,9 @@ async function shapeOf(root: Locator): Promise<Shape> {
 }
 async function mockShape(page: Page, id: string, width: 700 | 375): Promise<Shape> {
   await page.goto(`/dev/mock/v105-claude-cards/${id}`);
-  return shapeOf(page.locator(`.ccw[data-w="${width}"] [data-card-state]`));
+  // lg-full は下絵で全画面（mode fullscreen）なので枠は "wide" と 375（700 の枠は無い）
+  const w = id === "lg-full" && width === 700 ? "wide" : String(width);
+  return shapeOf(page.locator(`.ccw[data-w="${w}"] [data-card-state]`));
 }
 const rgb = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
