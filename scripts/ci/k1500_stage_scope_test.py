@@ -71,14 +71,14 @@ class StageScopeTest(Base):
         self.assertEqual(p["unit_shards"], 0)
         self.assertEqual(p["unit_files"], [])
 
-    def assert_full(self, p: dict, kind: str) -> None:
-        self.assertEqual(p["mode"], "full", p["reasons"])
-        self.assertIn(kind, {c for c, _ in p["full_reasons"]}, p["full_reasons"])
-        self.assertEqual(p["jobs"], {"unit": True, "database": True, "web": True})
-        self.assertEqual(p["unit_shards"], 6)
-        self.assertEqual(p["unit_files"], [])
+    def assert_wide(self, p: dict, kind: str) -> None:
+        """広い種類の変更でも全部に倒さない（2026-12-09 PM14 の決め）：理由に残し、束の範囲の試験と検査だけ"""
+        self.assertEqual(p["mode"], "scoped", p["reasons"])
+        self.assertEqual(p["full_reasons"], [])
+        self.assertIn(kind, {c for c, _ in p["wide_reasons"]}, p["wide_reasons"])
         self.assertEqual(p["errors"], [])
-        self.assertTrue(any(r.startswith("段の範囲の回：全部に倒す") for r in p["reasons"]), p["reasons"])
+        self.assertTrue(p["bundle"])
+        self.assertTrue(any(r.startswith("段の範囲の回：広い変更でも全部に倒さない") for r in p["reasons"]), p["reasons"])
 
     def test_K1500_SS_001_union_of_leaves(self) -> None:
         self.leaves_two()
@@ -141,10 +141,13 @@ class StageScopeTest(Base):
                 write(self.r.dir, "scripts/ci/x_test.py", "print(1)\n")
                 self.r.commit("K-2 feat: 広い", **files)
                 p = self.go()
-                self.assert_full(p, kinds.get(label, label))
-                self.assertEqual(p["py_tests"], ["scripts/ci/x_test.py"])   # 全部の回でも段の葉の .py は照らしに載る（K-1305）
-                if label == "db":
+                self.assert_wide(p, kinds.get(label, label))
+                self.assertEqual(p["py_tests"], ["scripts/ci/x_test.py"])   # 段の葉の .py は照らしに載る（K-1305）
+                if label == "db":   # DB の範囲：database の組＋変えた migration の lint＋DB を使う試験（全部の試験ではない）
+                    self.assertTrue(p["db_range"])
+                    self.assertTrue(p["jobs"]["database"])
                     self.assertEqual(p["migration_files"], ["packages/a/migrations/0002.sql"])
+                    self.assertIn("packages/a/test/rows.test.ts", p["unit_files"])
 
     def test_K1500_SS_006_generated_and_leaf_wiring_not_full(self) -> None:
         self.leaves_two(k1={"tests": "[apps/x/test/main.test.ts, scripts/ci/k1_test.py]"})
@@ -154,11 +157,14 @@ class StageScopeTest(Base):
         p = self.go()
         self.assertEqual(p["mode"], "scoped", p["reasons"])
         self.assertEqual(p["full_reasons"], [])
+        self.assertEqual(p["wide_reasons"], [])
         self.assertEqual(p["py_tests"], ["scripts/ci/k1_test.py"])
         self.assertEqual(p["errors"], [])
-        # 段の葉でない番号の結線は CI の設定：全部に倒す
+        # 段の葉でない番号の結線は CI の設定：理由に残すが全部には倒さない（2026-12-09）
         self.r.commit("K-2 chore: 他の結線", **{"scripts__ci__g65.d__K-7.txt": "python3 scripts/ci/tool.py\n"})
-        self.assert_full(self.go(), "ci")
+        p2 = self.go()
+        self.assert_wide(p2, "ci")
+        self.assertIn(("ci", "scripts/ci/g65.d/K-7.txt"), p2["wide_reasons"])
 
     def test_K1500_SS_007_unit_selection_by_importers(self) -> None:
         self.leaves_two()
@@ -339,6 +345,53 @@ class StageScopeTest(Base):
         rc, kv = self.main_web()
         self.assertEqual(rc, 0, kv)
         self.assertIn("apps/web/tests/k/k9.spec.ts", json.loads(kv["web_g48"]))
+
+    def test_K1500_SS_019_bundle_gates_only_when_paths_hit(self) -> None:
+        rules = {**RULES, "bundle_gates": {"_doc": "試し", "gates": {"74": ["05_flow/screen_api.py"], "57": ["scripts/ci/ci_scope*"]}}}
+        self.leaves_two()
+        self.r.commit("K-2 feat: 台帳", **{"05_flow__screen_api.py": "X = 1\n"})
+        p = ci_scope.plan(str(self.r.dir), self.r.base, "HEAD", "stage", rules=rules, tickets_dir=str(self.r.dir / "11_tickets"),
+                          list_tests=lambda fs: {f: list(self.LT.get(f, [])) for f in fs}, db_tests=lambda: [], leaves="K-1 K-2")
+        self.assertEqual(p["errors"], [])
+        self.assertEqual(p["gates"], ["74"])                              # 道が当たる検査だけ（57 は当たらない・版の全体の検査は無い）
+        self.assertEqual((ci_scope.outputs(p)["bundle"], ci_scope.outputs(p)["gates"]), ("true", ",74,"))
+        path = self.r.dir / "rules_bundle.json"
+        path.write_text(json.dumps(rules), encoding="utf-8")
+        for scope, leaves, want in (("stage", "K-1 K-2", "true"), ("full", "K-1 K-2", "false")):
+            with self.subTest(scope=scope):
+                out = self.r.dir / f"gh_output_bundle_{scope}.txt"
+                ci_scope.main(["--repo", str(self.r.dir), "--base", self.r.base, "--scope", scope, "--leaves", leaves, "--rules", str(path),
+                               "--tickets", str(self.r.dir / "11_tickets"), "--no-vitest", "--github-output", str(out)])
+                kv = parse_gh_output(out.read_text(encoding="utf-8"))
+                self.assertEqual(kv["bundle"], want)                     # 全部の回は bundle が false（spec の組の段は全部流れる）
+                if scope == "stage":
+                    self.assertEqual(kv["gates"], ",74,")
+        bad = {**RULES, "bundle_gates": {"gates": {"74": []}}}
+        with self.assertRaises(ValueError):                                # 形が違えば黙って流さない
+            ci_scope.plan(str(self.r.dir), self.r.base, "HEAD", "stage", rules=bad, tickets_dir=str(self.r.dir / "11_tickets"),
+                          list_tests=lambda fs: {f: [] for f in fs}, db_tests=lambda: [], leaves="K-1 K-2")
+
+    def test_K1500_SS_020_quoted_leaf_changes(self) -> None:
+        self.leaves_two(k1={"changes": '[apps/x/src/main.ts, "apps/w/src/page.ts"]'})
+        p = self.go()
+        self.assertEqual(p["errors"], [])
+        self.assertIn("apps/w/src/page.ts", self.calls[0])               # 囲みを外した道を使い手の選び方に渡す
+        self.assertFalse(any('"' in f for f in self.calls[0]), self.calls[0])
+        self.assertNotIn("unmapped", {c for c, _ in p["wide_reasons"]}, p["wide_reasons"])
+
+    def test_K1500_SS_021_real_bundle_gates_and_generator(self) -> None:
+        bg = ci_scope.load_rules(str(HERE / "ci_scope.json")).get("bundle_gates") or {}
+        ids = set((bg.get("gates") or {}).keys())
+        whole = {"27", "28", "29", "30", "31", "38", "46", "53", "54", "55", "56", "60", "61", "63", "64", "75"}
+        self.assertTrue(ids, "本物の決まりに bundle_gates がある")
+        self.assertEqual(ids & whole, set(), "版の全体の検査は束の範囲の回で流さない（全部の回だけ）")
+        gen = (ROOT / "05_flow" / "build_testplan.py").read_text(encoding="utf-8")
+        spec_ids = {m.group(1) for m in re.finditer(r'"id": (\d+), "name": [^\n]*?"job": "(?:spec|database)"', gen)}
+        self.assertLessEqual(ids, spec_ids, f"bundle_gates の番号は spec の組か database の段：{sorted(ids - spec_ids)}")
+        cond = "(steps.scope.outputs.bundle != 'true' || contains(steps.scope.outputs.gates, ',{gid},'))"
+        self.assertIn(f'def bundle_if(gid): return f" && {cond}"', gen)
+        self.assertIn('+ (bundle_if(g["id"]) if g["job"] in SPEC_GROUPS else "")', gen)   # spec の組の段（重い段の外）
+        self.assertIn("startsWith(matrix.part, 'g65-'){bundle_if(65)}", gen)             # 分けた組の G65.p も
 
 
 if __name__ == "__main__":

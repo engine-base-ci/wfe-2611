@@ -15,10 +15,23 @@ export interface Device {
   health_at?: string | null;
   /** AI が使うブラウザ（K-364）。chrome・dedicated・off 以外・無いは、今の値が分からない（browser-row.tsx の browserOf） */
   browser?: AgentBrowser;
+  /** 以下は K-1510 の一覧が足す（D-191.1）。読むのは usable.ts の関数だけ（形が違えば無いのと同じ・古い口は返さない） */
+  usable?: unknown;
+  verified_at?: string | null;
+  protocol?: number | null;
+  probe?: unknown;
+  /** つないだ日（契約 BridgeDevice） */
+  connected_at?: string | null;
 }
 export const POLL_MS = 5_000;
 
-export function pollDevices(onData: (d: Device[]) => void, onError: (r: CallErr) => void, every = POLL_MS): () => void {
+/** onError：入り直す・権限が無いとき（読み続けない）。onFail：ほかの失敗（読み続ける・まだ一覧が無ければ画面が「読めませんでした」を出す） */
+export function pollDevices(
+  onData: (d: Device[]) => void,
+  onError: (r: CallErr) => void,
+  every = POLL_MS,
+  onFail?: (r: CallErr) => void,
+): () => void {
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const look = async () => {
@@ -28,7 +41,7 @@ export function pollDevices(onData: (d: Device[]) => void, onError: (r: CallErr)
     else if (r.kind === "unauthenticated" || r.kind === "forbidden") {
       onError(r);
       return; // 入り直す・権限が無いときは読み続けない
-    }
+    } else onFail?.(r);
     timer = setTimeout(() => void look(), every);
   };
   void look();

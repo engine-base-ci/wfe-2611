@@ -1,7 +1,7 @@
 // K-300「段 2 の部品とモックの画面を本線に入れる」の試験（実 Chrome と、ファイルと検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f1（索引）と /dev/mock/f1/<状態>（1 つの状態）。本番と同じ部品（components/k/auth-parts・setting-parts・
 //   features/F1/*/views）を、決めた値で並べたモック（代表 OK 2026-11-17・07_functional/段2-F1/機能分解.md）。
-//   見ること：51 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・見出しが切れない・状態の持ち主が切り方の画面の葉・
+//   見ること：51 の状態が全部描ける（置き場の状態の数と持ち主は K-1515 の 12 を足した 63 で見る・2026-12-10 束 v1.0.5-1 の赤 be83）・幅 375／768／1440 で横のはみ出し 0・見出しが切れない・状態の持ち主が切り方の画面の葉・
 //   本番の画面（/login ほか）はまだ段 2 の部品を読まない（動きの無い部品を本番に出さない）・正本の値の検査（design_gate D1〜D8・k218）が緑。
 //   口は呼ばない（モックは値を決めて並べるだけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -83,8 +83,31 @@ const LEAVES: Record<string, readonly string[]> = {
   ],
   "K-315": ["help-n", "help-incident", "help-unknown"],
 };
+/** 段 2 の後に同じ置き場 /dev/mock/f1 に足した状態と持ち主（v1.0.5 K-1515 の許可の画面・画面の見出し connect-ai・12 個）。
+ *  切り方.md（段 2）の表には無いので LEAVES と分ける。開けること・見た目は K-1515 の試験（K1515-UI-001・002）が持つ */
+const LATER: Record<string, readonly string[]> = {
+  "K-1515": [
+    "ai-consent-checking",
+    "ai-consent",
+    "ai-consent-pick-ws",
+    "ai-consent-viewer",
+    "ai-consent-plan-off",
+    "ai-consent-again",
+    "ai-consent-busy",
+    "ai-consent-failed",
+    "ai-consent-allowed",
+    "ai-consent-denied",
+    "ai-consent-bad",
+    "ai-consent-expired",
+  ],
+};
+/** 段 2 の 51 の状態（開ける・幅・h1 を見る UI-002〜006 の的） */
 const ALL = Object.values(LEAVES).flat();
-const OWNER = new Map(Object.entries(LEAVES).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
+/** mocks.tsx の状態の全部（段 2 の 51＋LATER の 12＝63） */
+const MOCK_ALL = [...ALL, ...Object.values(LATER).flat()];
+const OWNER = new Map(
+  [...Object.entries(LEAVES), ...Object.entries(LATER)].flatMap(([k, ids]) => ids.map((id) => [id, k] as const)),
+);
 /** 小窓を開いた状態（role=dialog に名前があること） */
 const DIALOG_STATES = [
   "sec-add",
@@ -148,14 +171,15 @@ const runPy = (args: string[]) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K300-MK-001 モックの状態は 51 個で、切り方の画面の葉 6 本（K-315〜K-320）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K300-MK-001 モックの状態は 63 個（段 2 の 51＋K-1515 の 12）で、切り方の画面の葉 6 本（K-315〜K-320）が持つ状態と K-1515 の状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
-  expect(ids.length).toBe(51);
+  expect(ALL.length).toBe(51);
+  expect(ids.length).toBe(63);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
-  expect([...ids].sort()).toEqual([...ALL].sort());
+  expect([...ids].sort()).toEqual([...MOCK_ALL].sort());
 });
 
-test("K300-MK-002 各状態の持ち主（mocks.tsx の ticket）は、その状態を本物にする画面の葉。口の葉（K-301〜K-314）と欠番の K-310 を指さない", () => {
+test("K300-MK-002 各状態の持ち主（mocks.tsx の ticket）は、その状態を本物にする画面の葉（段 2 は K-315〜K-320・許可の画面は K-1515）。口の葉（K-301〜K-314）と欠番の K-310 を指さない", () => {
   const bad = mockEntries()
     .filter((e) => OWNER.get(e.id) !== e.ticket)
     .map((e) => `${e.id}：${e.ticket}（正は ${OWNER.get(e.id) ?? "無い"}）`);
@@ -180,11 +204,11 @@ test("K300-MK-004 本番の画面の入れ物（/login・/password-reset の pag
   }
 });
 
-test("K300-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状態を全部（51 個・複数の行に折った状態も）、幅 375・768・1440 で撮る", () => {
+test("K300-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状態を全部（63 個・複数の行に折った状態も）、幅 375・768・1440 で撮る", () => {
   const src = readFileSync(SHOTS_SRC, "utf8");
   expect(src).toContain("app/(dev)/dev/mock/f1/mocks.tsx");
   expect(src).toMatch(/for \(const w of \[375, 768, 1440\]\)/);
-  // 台本の中の id の取り出し方（matchAll の正規表現）をそのまま mocks.tsx に当てると、mocks.tsx の状態と同じ 51 個になる
+  // 台本の中の id の取り出し方（matchAll の正規表現）をそのまま mocks.tsx に当てると、mocks.tsx の状態と同じ 63 個になる
   const lit = src.match(/matchAll\((\/.+\/[a-z]*)\)/)?.[1];
   expect(lit, "台本に matchAll の正規表現が無い").toBeTruthy();
   const body = lit!.slice(1, lit!.lastIndexOf("/"));
@@ -192,7 +216,7 @@ test("K300-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状�
   const ids = [
     ...readFileSync(MOCKS_SRC, "utf8").matchAll(new RegExp(body, flags.includes("g") ? flags : `${flags}g`)),
   ].map((m) => m[1]);
-  expect([...ids].sort()).toEqual([...ALL].sort());
+  expect([...ids].sort()).toEqual([...MOCK_ALL].sort());
 });
 
 // ---- 正本の値の検査（CI の static の段と同じ命令） ----
@@ -257,15 +281,21 @@ test("K300-DS-004 design-gate.json の component_selectors に段 2 の 17 部�
 
 // ---- 実ブラウザ：全部の状態が描ける ----
 
-test("K300-UI-001 索引 /dev/mock/f1：4 つの画面（login・password-reset・mfa-setup・help）の見出しと 51 のリンクが出て、各リンクの先は /dev/mock/f1/<状態>", async ({
+test("K300-UI-001 索引 /dev/mock/f1：5 つの画面（login・password-reset・mfa-setup・help・K-1515 の connect-ai）の見出しと 63 のリンクが出て、各リンクの先は /dev/mock/f1/<状態>", async ({
   page,
 }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f1"))?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["login", "password-reset", "mfa-setup", "help"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "login",
+    "password-reset",
+    "mfa-setup",
+    "help",
+    "connect-ai",
+  ]);
   const hrefs = await page.locator("main a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  expect([...hrefs].sort()).toEqual(ALL.map((id) => `/dev/mock/f1/${id}`).sort());
+  expect([...hrefs].sort()).toEqual(MOCK_ALL.map((id) => `/dev/mock/f1/${id}`).sort());
 });
 
 for (const [row, w] of [

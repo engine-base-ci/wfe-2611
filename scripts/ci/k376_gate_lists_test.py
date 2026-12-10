@@ -157,7 +157,8 @@ class Parts(unittest.TestCase):
 
     def test_K376_GL_010_script_joins(self) -> None:
         write(self.dir, {"_base.txt": "cmd a\nlast one\n", "K-4.txt": "cmd b\n"})
-        self.assertEqual(gate_cmds.script(self.dir, last="last one"), "cmd a && cmd b && last one")
+        # チケットの断片の命令は gate_pending.py に包む（まだ入っていない束のチケットの命令を束の CI で流さない・2026-12-09 代表「直せよ」）
+        self.assertEqual(gate_cmds.script(self.dir, last="last one"), "cmd a && python3 scripts/ci/gate_pending.py K-4 cmd b && last one")
 
     def test_K376_GL_018_two_tickets_merge_without_conflict(self) -> None:
         repo = Path(self.tmp.name) / "repo"

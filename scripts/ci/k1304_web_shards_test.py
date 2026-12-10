@@ -5,6 +5,8 @@
 どの台も G48・G59 の「まだ流していない試験のファイル」を取り台（git の印を無いときだけ作る push）から 1 本ずつ取って流す。
 web-report の組が並びのどの番号にも結果がちょうど 1 つかを見て、blob を merge-reports でまとめ、試験の集合が並びと同じかを確かめ、
 今と同じ ci_results.py record と op_gate.py を 1 回流す。画面の組み立て（next build）は web-build の組で 1 回だけ。
+束の形（定義の頭の env WEB_SPLIT=static・書き込みの権限なし）は取り台を使わず、組 split-<i> がどれも同じ並びを web_pull.assign で
+決定的に割り振って自分の分だけ流す（014〜016）。結果の置き場と形は取りに行く形と同じで、web-report はそのまま合わせる。
 """
 from __future__ import annotations
 
@@ -407,13 +409,14 @@ def _json(rows: list[tuple[str, str]]) -> str:
 
 class ManyWorkflow(unittest.TestCase):
     def test_K1304_CI_010_many_parts_workflow(self) -> None:
-        """K1304-CI-010 4 台の回の CI の定義：web は pull-1〜4・g70・g73 の 6 組（名前は web (<組>)）。どの組も ci-results・junit-* を上げず、
+        """K1304-CI-010 4 台の回の CI の定義（束の形・WEB_SPLIT=static）：web は split-1〜4・g70・g73 の 6 組（名前は web (<組>)）。どの組も ci-results・junit-* を上げず、
         web-part-<組> を 1 つずつ（名前が重ならない・web-part/ と junit/ の 2 つ・中の道は作業場所からの道）。web-report は web が赤でも走り、web が飛ばされたら飛び、
         web-part-* を作業場所の根（path が . か無い）に取る"""
         web = JOBS["web"]
-        raw = json.dumps(web_run.parts(4, GATE_IDS))
+        self.assertEqual(WF["env"].get("WEB_SPLIT"), "static", "束の形は静的な割り振り（取り台の push は読むだけの権限で動かない）")
+        raw = json.dumps(web_run.parts(4, GATE_IDS, WF["env"]["WEB_SPLIT"]))
         parts = ev(web["strategy"]["matrix"]["part"], web_ctx("all", "4", raw))
-        self.assertEqual(parts, ["pull-1", "pull-2", "pull-3", "pull-4", "g70", "g73"])
+        self.assertEqual(parts, ["split-1", "split-2", "split-3", "split-4", "g70", "g73"])
         seen: list[str] = []
         for p in parts:
             ctx = web_ctx(p, "4", raw)
@@ -437,7 +440,8 @@ class ManyWorkflow(unittest.TestCase):
         self.assertIn(dl[0]["with"].get("path", "."), (".", "./"), "作業場所の根に取る（junit/web-skeleton.xml などが junit/ に入る）")
         run = [s for s in rep["steps"] if "web_run.py g48-report" in str(s.get("run", ""))]
         self.assertEqual(len(run), 1)
-        self.assertEqual(set(run[0]["env"]), {"CI_FULL", "CI_WEB_SPECS", "CI_WEB_OTHER", "CI_WEB_TASKS", "CI_WEB_GATES"})
+        # CI_PENDING：同じ版のまだ入っていない束のチケットの試験と照らしを外す元（static の出力 pending・2026-12-09 代表「直せよ」）
+        self.assertEqual(set(run[0]["env"]), {"CI_FULL", "CI_WEB_SPECS", "CI_WEB_OTHER", "CI_WEB_TASKS", "CI_WEB_GATES", "CI_PENDING"})
         self.assertEqual(str(rep["env"]["PLAYWRIGHT_JUNIT_OUTPUT_NAME"]), "${{ github.workspace }}/junit/web.xml")
         ctx = {**web_ctx("", "4"), "needs.web.result": "failure", "@failed": True}
         self.assertEqual(sorted(upload_names(runs("web-report", ctx), ctx)), ["ci-results", "junit-web"], "赤の回も上げる（今の web の組と同じ）")
@@ -453,7 +457,7 @@ class ManyWorkflow(unittest.TestCase):
         st = JOBS["static"]
         sh = [s for s in st["steps"] if s.get("id") == "shards"]
         self.assertEqual(len(sh), 1)
-        self.assertEqual(sh[0]["env"], {"WEB_SHARDS_VAR": "${{ vars.WEB_SHARDS }}"})
+        self.assertEqual(sh[0]["env"], {"WEB_SHARDS_VAR": "20"}, "束の形は変数を読まない：分ける数はコード（05_flow/build_testplan.py の WEB_SHARDS_IN_CODE）")
         self.assertEqual(sh[0]["run"], 'python3 scripts/ci/web_run.py shards --github-output "$GITHUB_OUTPUT"')
         self.assertNotIn("vars.", sh[0]["run"])
         self.assertNotIn("if", sh[0], "毎回流す（変数が無い回も 1 を出す）")
@@ -482,8 +486,8 @@ class ManyWorkflow(unittest.TestCase):
 
     def test_K1304_CI_013_build_once_and_action_timeout(self) -> None:
         """K1304-CI-013 画面の組み立ては web-build の組で 1 回だけ：static を待たず（needs 無し）・web=defer で飛ぶ・.next-prod（cache を除く・. で始まる物も）を上げる。
-        web の組は web-build を待ち、緑のときだけ走り、組み立て直さず（build:test が無い）取って立ち上げる。取り台の印を作る web と消す web-report だけが
-        contents: write。押す・入れるの待ちの上限は CI だけ 15 秒（expect と同じ）で、設定の既定は 0（今と同じ）"""
+        web の組は web-build を待ち、緑のときだけ走り、組み立て直さず（build:test が無い）取って立ち上げる。束の形は書き込みの権限を持たない
+        （web も contents: read・取り台の印を消す web-release の組は無い）。押す・入れるの待ちの上限は CI だけ 15 秒（expect と同じ）で、設定の既定は 0（今と同じ）"""
         b = JOBS["web-build"]
         self.assertNotIn("needs", b)
         self.assertFalse(ev(b["if"], {"inputs.web": "defer"}))
@@ -506,21 +510,142 @@ class ManyWorkflow(unittest.TestCase):
         for k, v in b["env"].items():
             self.assertEqual(web["env"].get(k), v, f"組み立てと web の env が同じ（{k}）")
         self.assertEqual(web["env"]["PW_ACTION_TIMEOUT"], "15000")
-        self.assertEqual(web["permissions"], {"contents": "write"})
-        self.assertEqual([j for j, v in JOBS.items() if "permissions" in v and "contents" in v["permissions"] and v["permissions"]["contents"] == "write"],
-                         ["web", "web-release", "auto-merge"])
-        rel = JOBS["web-release"]
-        self.assertEqual(rel["needs"], ["static", "web"])
-        # Python の部品は台に置いた venv（K172-CI-003）で流す
-        self.assertEqual([s.get("run") for s in rel["steps"] if "run" in s], ["bash scripts/ci/ci_venv.sh", "python3 scripts/ci/web_run.py release"])
-        for result, n, want in (("failure", "4", True), ("success", "4", True), ("skipped", "4", False), ("success", "1", False), ("success", "", False)):
-            self.assertEqual(ev(rel["if"], {**web_ctx("all", n), "needs.web.result": result}), want, (result, n))
-        self.assertNotIn("web-release", JOBS["junit"]["needs"], "印を消すのを待たない")
+        self.assertEqual(web["permissions"], {"contents": "read"})
+        self.assertEqual([j for j, v in JOBS.items() if "write" in str(v.get("permissions", ""))], [], "束の形はどの組も書き込みの権限を持たない")
+        self.assertNotIn("web-release", JOBS, "取り台を使わないので印を消す組も無い")
+        self.assertNotIn("web-release", JOBS["junit"]["needs"])
         cfg = (ROOT / "apps/web/playwright.config.ts").read_text(encoding="utf-8")
         self.assertIn('actionTimeout: Number(process.env["PW_ACTION_TIMEOUT"] ?? 0)', cfg)
         self.assertIn("timeout: 60_000", cfg)
         self.assertIn("expect: { timeout: 15_000 }", cfg)
         self.assertNotIn("navigationTimeout:", cfg, "画面の移りの待ちは変えない")
+
+
+def _items(tests: list[int], kind: str = "g48") -> list[dict]:
+    return [{"i": i, "kind": kind, "file": f"k/f{i:02d}.spec.ts", "tests": n} for i, n in enumerate(tests)]
+
+
+class StaticSplit(unittest.TestCase):
+    """束の形（WEB_SPLIT=static）：書き込みの権限が要らない静的な割り振り（取り台・push 無し）"""
+
+    def test_K1304_CI_014_assign_is_deterministic_and_complete(self) -> None:
+        """K1304-CI-014 割り振り：同じ並びなら何度でも（並びの順が違っても）同じ・全部のファイルがちょうど 1 回・箱が 1 なら全部・
+        箱の重さの差は一番重いファイル以下（長い順に一番軽い箱へ）・前の回の時間が在ればそれで重さを決める・箱の数が 1 未満は ValueError"""
+        items = _items([40, 3, 17, 17, 1, 9, 30, 2, 2, 8, 12, 5, 21, 6, 1, 14]) + _items([11, 4], "g59")
+        for n in (1, 3, 7, 20, 40):
+            with self.subTest(n=n):
+                a = web_pull.assign(items, n)
+                self.assertEqual(len(a), n)
+                self.assertEqual(a, web_pull.assign(list(reversed(items)), n), "並びの順に依らず同じ（どの箱も同じ割り振り）")
+                flat = sorted((it["kind"], it["file"]) for box in a for it in box)
+                self.assertEqual(flat, sorted((it["kind"], it["file"]) for it in items), "全部のファイルがちょうど 1 回")
+                loads = [sum(it["tests"] for it in box) for box in a]
+                if n < len(items):
+                    self.assertLessEqual(max(loads) - min(loads), max(it["tests"] for it in items), loads)
+        self.assertEqual(web_pull.assign(items, 1), [sorted(items, key=lambda x: (-x["tests"], x["kind"], x["file"]))])
+        # 前の回の時間：試験の少ないファイルが一番重いなら、それを 1 箱に 1 本だけ置く（試験の数でなく時間で決める）
+        two = _items([10, 1, 1])
+        got = web_pull.assign(two, 2, {"g48:k/f00.spec.ts": 5.0, "g48:k/f01.spec.ts": 100.0, "g48:k/f02.spec.ts": 1.0})
+        self.assertEqual([[it["file"] for it in box] for box in got], [["k/f01.spec.ts"], ["k/f00.spec.ts", "k/f02.spec.ts"]])
+        # 時間の無いファイルは試験の数 × 1 本あたりの平均（ここでは 1 本 2 秒 → f00 は 20 秒で一番重い）
+        got = web_pull.assign(two, 2, {"g48:k/f01.spec.ts": 2.0, "g48:k/f02.spec.ts": 2.0})
+        self.assertEqual([[it["file"] for it in box] for box in got], [["k/f00.spec.ts"], ["k/f01.spec.ts", "k/f02.spec.ts"]])
+        with self.assertRaises(ValueError):
+            web_pull.assign(items, 0)
+        with tempfile.TemporaryDirectory() as t:
+            p = pathlib.Path(t) / "times.json"
+            p.write_text(json.dumps({"g48:k/f00.spec.ts": 3}), encoding="utf-8")
+            self.assertEqual(web_pull.load_times({"WEB_TIMES": str(p)}), {"g48:k/f00.spec.ts": 3.0})
+            self.assertEqual(web_pull.load_times({"WEB_TIMES": str(pathlib.Path(t) / "none.json")}), {}, "無ければ試験の数で見積もる")
+            self.assertEqual(web_pull.load_times({}), {})
+            for bad in ([1], {"a": -1}, {"a": "x"}, {"a": True}):
+                p.write_text(json.dumps(bad), encoding="utf-8")
+                with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                    web_pull.load_times({"WEB_TIMES": str(p)})
+
+    def test_K1304_CI_015_static_mode_parts_and_runs(self) -> None:
+        """K1304-CI-015 WEB_SPLIT=static：shards は split-1〜N と専用の段を出す。split-<i> の G48 の段は自分の箱のファイルだけを
+        取りに行く形と同じ run_item で流し（取り台に触らない）、G59 と専用の段は流さない。static で pull-<i>・知らない WEB_SPLIT は命令 0 で赤"""
+        self.assertEqual(web_run.split_mode(""), "pull")
+        self.assertEqual(web_run.split_mode("static"), "static")
+        with self.assertRaises(ValueError):
+            web_run.split_mode("push")
+        self.assertEqual(web_run.parts(4, GATE_IDS, "static"), ["split-1", "split-2", "split-3", "split-4"] + [f"g{g}" for g in GATE_IDS])
+        self.assertEqual(web_run.parts(1, GATE_IDS, "static"), ["all"])
+        with tempfile.TemporaryDirectory() as t:
+            out = pathlib.Path(t) / "out"
+            code, calls, _ = go(["shards", "--github-output", str(out)], {"WEB_SHARDS_VAR": "4", "WEB_SPLIT": "static"}, ROOT)
+            got = dict(ln.split("=", 1) for ln in out.read_text(encoding="utf-8").splitlines())
+            self.assertEqual((code, calls, json.loads(got["web_parts"])), (0, [], web_run.parts(4, GATE_IDS, "static")))
+            out2 = pathlib.Path(t) / "out2"
+            code, _, text = go(["shards", "--github-output", str(out2)], {"WEB_SHARDS_VAR": "4", "WEB_SPLIT": "push"}, ROOT)
+            self.assertEqual(code, 1)
+            self.assertIn("★", text)
+            self.assertFalse(out2.exists())
+        items = _items([9, 8, 7, 6, 5, 4, 3, 2])
+        ran: list[tuple[str, int]] = []
+
+        def fake_item(it: dict, part: str, h: str, env: dict) -> int:
+            ran.append((part, it["i"]))
+            return 1 if it["i"] == 2 else 0
+
+        with tempfile.TemporaryDirectory() as t, \
+                mock.patch.object(web_pull, "make_queue", return_value=(items, "h1", {})), mock.patch.object(web_pull, "run_item", side_effect=fake_item), \
+                mock.patch.object(web_pull, "claim", side_effect=AssertionError("取り台に触らない")), \
+                mock.patch.object(web_pull, "claimed", side_effect=AssertionError("取り台に触らない")):
+            d = pathlib.Path(t)
+            rcs = {}
+            for k in (1, 2, 3):
+                code, calls, _ = go(["g48"], {**FULL, "WEB_SPLIT": "static", "WEB_PART": f"split-{k}", "WEB_SHARDS": "3"}, d)
+                rcs[k] = code
+                self.assertEqual(calls, [])
+            self.assertEqual(sorted(i for _, i in ran), list(range(8)), "3 箱で全部のファイルがちょうど 1 回")
+            want = web_pull.assign(items, 3)
+            for k in (1, 2, 3):
+                self.assertEqual([i for p, i in ran if p == f"split-{k}"], [it["i"] for it in want[k - 1]])
+                self.assertEqual((d / f"web-part/split-{k}.rc").read_text(encoding="utf-8").strip(), str(rcs[k]))
+            red = next(k for k in (1, 2, 3) if 2 in [it["i"] for it in want[k - 1]])
+            self.assertEqual({k: c for k, c in rcs.items()}, {k: (1 if k == red else 0) for k in (1, 2, 3)})
+            for argv in (["g59"], *[["gate", g] for g in GATE_IDS]):
+                code, calls, _ = go(argv, {**FULL, "WEB_SPLIT": "static", "WEB_PART": "split-1", "WEB_SHARDS": "3"}, d)
+                self.assertEqual((code, calls), (0, []), argv)
+        with tempfile.TemporaryDirectory() as t:
+            for env in ({"WEB_PART": "pull-1", "WEB_SHARDS": "3", "WEB_SPLIT": "static"}, {"WEB_PART": "split-4", "WEB_SHARDS": "3", "WEB_SPLIT": "static"},
+                        {"WEB_PART": "split-1", "WEB_SHARDS": "3"}, {"WEB_PART": "all", "WEB_SHARDS": "1", "WEB_SPLIT": "push"}):
+                with self.subTest(env=env):
+                    code, calls, text = go(["g48"], {**FULL, **env}, pathlib.Path(t))
+                    self.assertEqual((code, calls), (1, []))
+                    self.assertIn("★", text)
+
+    def test_K1304_CI_016_static_real_playwright_merges(self) -> None:
+        """K1304-CI-016 本物の Playwright：3 箱を static で流すと、どの番号もちょうど 1 箱が流し（取り台の印は 1 本も作らない）、
+        g48-report がそのまま合わせる（G48 の JUnit 10 行・G59 2 行・赤のファイルがあるので記録しない）"""
+        self.assertTrue(PW.exists(), f"Playwright が入っていない（{PW}。CI の組は pnpm install で入る）")
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(web_pull, "PW", pw_cmd()):
+            d = pathlib.Path(t)
+            project(d)
+            self.addCleanup(os.chdir, os.getcwd())
+            os.chdir(d)
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("PLAYWRIGHT_", "PW_", "CI", "GITHUB_RUN_", "WEB_"))}
+            items, h, _ = web_pull.make_queue(True, [], [], env)
+            code = (f"import os, sys; sys.path.insert(0, {str(ROOT / 'scripts/ci')!r}); import web_pull; web_pull.PW = {pw_cmd()!r}; "
+                    f"items, h, _ = web_pull.make_queue(True, [], [], dict(os.environ)); sys.exit(web_pull.run_static(sys.argv[1], 3, items, h, dict(os.environ)))")
+            outs = [subprocess.run([sys.executable, "-c", code, f"split-{k}"], cwd=d, env=env, capture_output=True, text=True) for k in (1, 2, 3)]
+            got = sorted(json.loads(f.read_text(encoding="utf-8"))["i"] for f in (d / "web-part/items").glob("*.json"))
+            self.assertEqual(got, list(range(len(items))), "\n".join(o.stdout + o.stderr for o in outs))
+            self.assertEqual(web_pull.check_items(items, h)[0], [])
+            self.assertEqual(subprocess.run(["git", "ls-remote", "origin", "refs/tf-claim/*"], cwd=d, capture_output=True, text=True).stdout, "")
+            (d / "junit").mkdir()
+            with mock.patch.dict(os.environ, {**env, "CI_FULL": "true", "PLAYWRIGHT_JUNIT_OUTPUT_NAME": str(d / "junit/web.xml")}, clear=True), \
+                    mock.patch.object(web_run, "run_all", side_effect=AssertionError("赤の回は記録しない")):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = web_run.report(True, [], {})
+            self.assertEqual(rc, 1, out.getvalue())
+            self.assertIn("試験が赤のファイル 1 本", out.getvalue())
+            self.assertNotIn("流れていない試験", out.getvalue())
+            self.assertEqual(len(re.findall("<testcase ", (d / "junit/web.xml").read_text(encoding="utf-8"))), 10)
+            self.assertEqual(len(re.findall("<testcase ", (d / "junit/web-skeleton.xml").read_text(encoding="utf-8"))), 2)
 
 
 if __name__ == "__main__":

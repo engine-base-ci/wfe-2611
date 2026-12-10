@@ -1,5 +1,5 @@
 {
-  "_doc": "design_gate.py（D1〜D7）のプロジェクト固有の設定。例外は必ず理由を書く。component_selectors は D5（正本の部品 → CSS の規則。shape は形の規則（1 つか一覧）で、変種の規則を上に重ねて比べる・K-218）。component_exempt はセレクタを持たない部品とその訳（訳の無い部品は D5 が赤）。max_type_sizes は D7（文字の大きさの種類の上限・design-system.md §3）。raw_lengths は D8（画面の CSS の生の長さ・--raw-lengths を付けた回だけ・K-261）：paths 見る置き場・token_css トークンの定義元・token_prefix トークンの頭・allow 許す値（理由つき・0 はどの単位の零にも当たる）・ledger 台帳（減らすだけ）。ようこその 1 巡の動き apps/web/styles/brand-welcome.generated.css（作り手 04_design/logo/gen_kit.py が運動の解から書く keyframes・作り直してバイトで同じかは K1335-KIT-002）は見る置き場の CSS のまま：動きの長さは 座標の数 × var(--k-c-brand-welcome-unit)（正本の brand-welcome.unit）で書き、生の長さを持たない（K-1335）",
+  "_doc": "design_gate.py（D1〜D7）のプロジェクト固有の設定。例外は必ず理由を書く。component_selectors は D5（正本の部品 → CSS の規則。shape は形の規則（1 つか一覧）で、変種の規則を上に重ねて比べる・K-218）。component_exempt はセレクタを持たない部品とその訳（訳の無い部品は D5 が赤）。max_type_sizes は D7（文字の大きさの種類の上限・design-system.md §3）。raw_lengths は D8（画面の CSS の生の長さ・--raw-lengths を付けた回だけ・K-261）：paths 見る置き場・token_css トークンの定義元・token_prefix トークンの頭・allow 許す値（理由つき・0 はどの単位の零にも当たる）・ledger 台帳（減らすだけ）・exempt 外し（(dev) の下の .css を道で外す・訳は必須・外の製品の器の下絵だけ・answer=275f90cdaa3a）。ようこその 1 巡の動き apps/web/styles/brand-welcome.generated.css（作り手 04_design/logo/gen_kit.py が運動の解から書く keyframes・作り直してバイトで同じかは K1335-KIT-002）は見る置き場の CSS のまま：動きの長さは 座標の数 × var(--k-c-brand-welcome-unit)（正本の brand-welcome.unit）で書き、生の長さを持たない（K-1335）",
   "ignore_files": ["_viewer.html", "DESIGN-kaname-preview.html", "font-compare.html"],
   "allow_colors": [
     {
@@ -787,6 +787,20 @@
         "reason": "親いっぱいはトークンにしない（大きさの決まりではなく親に合わせる指定）"
       }
     ],
-    "ledger": "scripts/ci/raw_length_ledger.json"
+    "ledger": "scripts/ci/raw_length_ledger.json",
+    "exempt": [
+      {
+        "path": "apps/web/app/(dev)/dev/mock/v105-claude-cards/frame.css",
+        "reason": "外の製品（Claude）の器の見た目を写した下絵。Kaname のトークンにしない（answer=275f90cdaa3a・D8 の外し）"
+      },
+      {
+        "path": "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/run.css",
+        "reason": "外の製品（Claude）の器の見た目を写した下絵。Kaname のトークンにしない（answer=275f90cdaa3a・D8 の外し）"
+      },
+      {
+        "path": "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/confirm-log.css",
+        "reason": "外の製品（Claude）の器の見た目を写した下絵。Kaname のトークンにしない（answer=275f90cdaa3a・D8 の外し）"
+      }
+    ]
   }
 }

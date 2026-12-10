@@ -14,11 +14,14 @@
     "test_get_auth_oauth_consent_session_unresolved_2": {
      "file": "apps/api/test/features/contract/k144-contract.test.ts",
      "mark": "K144-API-032"
+    },
+    "test_get_auth_oauth_consent_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
     }
    },
    "na": {
     "test_get_auth_oauth_consent_rejected_403": "本人だけの口（契約の self）で、役や権限の束を見ない。つなげない会社は 403 でなく一覧に出さない（K1514-API-010）",
-    "test_get_auth_oauth_consent_session_unresolved": "読む関数が落ちたときの 503 E-PAGE-003 は決める口と同じ hook の形（DB の失敗は K1514-API-028 が決める口で見る）",
     "test_get_auth_oauth_consent_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）"
    }
   },

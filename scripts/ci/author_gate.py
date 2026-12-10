@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -53,13 +54,22 @@ def run_git(*args: str) -> subprocess.CompletedProcess[str]:
         raise GateError(f"git が流せない（{type(e).__name__}）") from e
 
 
+def github_pr_merge_head() -> bool:
+    """PR の回（GITHUB_EVENT_NAME が pull_request*）で、HEAD が GitHub の作る合わせのコミット（GITHUB_SHA・親が 2 つ）か"""
+    if not os.environ.get("GITHUB_EVENT_NAME", "").startswith("pull_request"):
+        return False
+    head = run_git("rev-parse", "HEAD").stdout.strip()
+    return bool(head) and head == os.environ.get("GITHUB_SHA", "") and run_git("rev-parse", "-q", "--verify", "HEAD^2").returncode == 0
+
+
 def authors_since(base_ref: str) -> list[tuple[str, str]]:
     """比べる元より後ろのコミットの（短い番号, author のメール）。比べる元が読めなければ GateError"""
     if not base_ref or base_ref.startswith("-"):
         raise GateError("比べる元が空か、参照の形でない（--base-ref に本線との分かれ目を渡す）")
     if run_git("rev-parse", "--verify", "-q", f"{base_ref}^{{commit}}").returncode != 0:
         raise GateError("比べる元が読めない（無い参照・無いコミット）")
-    r = run_git("log", "--no-mailmap", "-z", f"--abbrev={SHORT_SHA}", "--format=%h%x09%ae", f"{base_ref}..HEAD")
+    tip = ["HEAD^@"] if github_pr_merge_head() else ["HEAD"]   # PR の回の HEAD は GitHub が作る合わせのコミット：誰も積んでいないので見ない（親は見る）
+    r = run_git("log", "--no-mailmap", "-z", f"--abbrev={SHORT_SHA}", "--format=%h%x09%ae", f"^{base_ref}", *tip, "--")
     if r.returncode != 0:
         raise GateError("比べる元から HEAD までの履歴が読めない")
     rows = []

@@ -301,6 +301,8 @@ describe("K-1516 道具の文脈（記録の条件・住所・送り・識別子
       resultOf(await w.call("echo_ticket_id", { ticket_id: "0193c5a0-1234-4abc-8def-0123456789ab" }))["isError"],
     ).toBe(false);
     expect((await w.postAnon({ jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
+    // 試験の誤りの直し（cutfix-b1）：上で閉じた同じ会社の self を開け直す（後から来た人は同じ会社なので、閉じたままだと list_my_notifications も断られる）
+    w.plan.closed.delete(`${boss.tenantId}|self`);
     // 後から足した人の鍵（addPeople）・鍵ごとの役（keys）・上限は同じ物を後から書き替える（limits）・本物の口の hooks を重ねる（hooks）
     const late = await f.person(company.tenantId, company.rootScope, { name: "後から来た人" });
     w.addPeople([late]);

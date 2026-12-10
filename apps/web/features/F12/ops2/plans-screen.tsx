@@ -17,7 +17,12 @@ export const proposalPath = (id: string) => `${PLANS_PATH}/proposals/${encodeURI
 export function plansHrefs(open: string | null): PlansHrefs {
   return {
     nav: { ops: "/ops/skills/operations", templates: "/ops/skills/templates", plans: PLANS_PATH },
-    chips: { now: PLANS_PATH, log: `${PLANS_PATH}/history`, ...(open ? { proposal: proposalPath(open) } : {}) },
+    chips: {
+      now: PLANS_PATH,
+      log: `${PLANS_PATH}/history`,
+      mcp: `${PLANS_PATH}/mcp`,
+      ...(open ? { proposal: proposalPath(open) } : {}),
+    },
   };
 }
 /** 開いている案（下書き・待っている）の数と最初の 1 つ */

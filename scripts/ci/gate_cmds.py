@@ -5,8 +5,11 @@
 足す分をチケットごとのファイルに分ければ、別のファイルなのでぶつからない。同じ命令を 2 つの行が持てば止める（黙って 2 回流さない）。
 
   files(dir)              置き場のファイルを並べる順に出す（_base.txt が先・続いて K- の番号の順。README.md と隠しファイルは外す）
+  owned(dir, last)        (持ち主のチケット K-<数>｜_base.txt なら None, 命令) の並び（last を最後へ）
   commands(dir, last)     1 行 1 命令で読み、last を最後へ動かした並び
-  script(dir, last)       並びを " && " でつないだ 1 行（作り手が CI の定義に書く）
+  script(dir, last)       並びを " && " でつないだ 1 行（作り手が CI の定義に書く）。チケットの断片の命令は
+                          「python3 scripts/ci/gate_pending.py K-<数> <命令>」に包む：同じ版のまだ入っていない束のチケットの命令を
+                          束の CI で流さない（外す元は同じ組の本線との分かれ目の段が書く・ci_scope_pending.py・2026-12-09）
 
 決まり：置ける名前は _base.txt・K-<数字>.txt（数字は 0 で始めない）・README.md と隠しファイル。中のフォルダは置けない。
 空の行と # で始まる行は飛ばす。行の中のつなぎ（; | & # ` $(）は止める：つなぐのは作り手だけ
@@ -18,6 +21,7 @@ import re
 from pathlib import Path
 
 BASE = "_base.txt"
+WRAP = "python3 scripts/ci/gate_pending.py"   # チケットの断片の命令を包む（持ち主がまだ入っていなければ流さない）
 TICKET = re.compile(r"^K-([1-9][0-9]*)\.txt$")   # ASCII の数字だけ（全角の数字は止める）
 SKIP = ("README.md",)
 JOINERS = (";", "|", "&", "#", "`", "$(")
@@ -67,25 +71,32 @@ def _lines(path: Path) -> list[str]:
     return out
 
 
-def commands(directory: Path, last: str | None = None) -> list[str]:
-    """置き場の命令の並び。同じ命令が 2 回なら止める。last はどのファイルにあっても最後へ動かす（無ければ止める）。"""
+def owned(directory: Path, last: str | None = None) -> list[tuple[str | None, str]]:
+    """(持ち主, 命令) の並び。持ち主は K-<数>.txt の K-<数>・_base.txt は None。同じ命令が 2 回なら止める。
+    last はどのファイルにあっても最後へ動かす（無ければ止める）。"""
     seen: dict[str, str] = {}
-    found: list[str] = []
+    found: list[tuple[str | None, str]] = []
     for path in files(directory):
+        m = TICKET.match(path.name)
         for cmd in _lines(path):
             if cmd in seen:
                 raise GateListError(f"同じ命令が 2 回（{seen[cmd]} と {path.name}）: {cmd}")
             seen[cmd] = path.name
-            found.append(cmd)
+            found.append((f"K-{m.group(1)}" if m else None, cmd))
     if not found:
         raise GateListError(f"{directory}: 命令が 1 つも無い")
     if last is not None:
         if last not in seen:
             raise GateListError(f"{directory}: 最後に置く命令がどのファイルにも無い: {last}")
-        found = [c for c in found if c != last] + [last]
+        found = [x for x in found if x[1] != last] + [x for x in found if x[1] == last]
     return found
 
 
+def commands(directory: Path, last: str | None = None) -> list[str]:
+    """置き場の命令の並び（owned の命令だけ）。"""
+    return [cmd for _, cmd in owned(directory, last=last)]
+
+
 def script(directory: Path, last: str | None = None) -> str:
-    """並びを " && " でつないだ 1 行。"""
-    return " && ".join(commands(directory, last=last))
+    """並びを " && " でつないだ 1 行。チケットの断片の命令は gate_pending.py に包む。"""
+    return " && ".join(f"{WRAP} {owner} {cmd}" if owner else cmd for owner, cmd in owned(directory, last=last))

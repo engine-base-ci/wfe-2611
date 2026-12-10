@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ci_scope_pending  # noqa: E402  同じ版のまだ入っていない束のチケットの命令は流さない（2026-12-09）
 import gate_cmds  # noqa: E402
 
 G65_DIR = Path("scripts/ci/g65.d")
@@ -111,10 +112,19 @@ def part_index(part: str, n: int) -> int:
 def run_part(part: str, n: int, directory: Path = G65_DIR, last: str = G65_LAST) -> int:
     """G65 の分けた 1 組：自分の組の命令を元の並びの順に流す。1 つが赤ならその組の残りは流さずその番号で終わる（&& と同じ）"""
     i = part_index(part, n)
-    mine = split(gate_cmds.commands(directory, last=last), n, last)[i - 1]
+    pairs = gate_cmds.owned(directory, last=last)
+    owner = dict((c, o) for o, c in pairs)
+    mine = split([c for _, c in pairs], n, last)[i - 1]
+    pend, err = ci_scope_pending.read_file(os.environ)   # 1 組の G65 の gate_pending.py と同じ外す元
+    if err:
+        print(f"★ FAIL G65 の組 {part}：外す元 {err}", flush=True)
+        return 1
     print(f"G65 の組 {part}（{n} 組のうち {i} 番目）：{len(mine)} 本", flush=True)
     os.makedirs(JUNIT_DIR, exist_ok=True)   # spec の組では前の段「チケットの Python の試験」が作る置き場（k216 の node の試験がここに書く）
     for k, cmd in enumerate(mine):
+        if owner.get(cmd) in pend["tickets"]:
+            print(f"外す：{owner[cmd]} の命令 {cmd}（同じ版のまだ入っていない束のチケット）", flush=True)
+            continue
         print("$ " + cmd, flush=True)
         rc = subprocess.run(shlex.split(cmd)).returncode
         if rc != 0:

@@ -1114,4 +1114,5 @@ class RealRepoTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    from ci_scope_pending_test import PendingRunTest, PendingTest  # noqa: E402,F401  まだ入っていない束の試験を外す行（2026-12-09）も G57 で流す
     unittest.main(verbosity=2)

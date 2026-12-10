@@ -47,6 +47,16 @@ RATES = {
     "askDeviceProbe": "10/min/user",
 }
 
+# 確かめを頼む口は確かめを作ってから答える（K-144 SHAPE-013 の外し）
+NOT_NULL_ANSWERS = {
+    "askDeviceProbe.probe_id": "確かめを頼む口は app の関数で確かめを作った後の id を返し、null にはしない（sessions.probe_id は確かめの無い PC のために null 可）",
+}
+
+# ?arch= は Mac の CPU（arm64・x64）。空は付けないのと同じ（allowEmptyValue）。ほかの値は 422（K-144 SHAPE-022）
+QUERY_RANGES = {
+    "downloadBridgeRelease": {"arch": {"pattern": "^(arm64|x64)?$"}},
+}
+
 QUERIES = {
     "getLatestBridgeRelease": ["os", "arch", "version"],   # 一覧でない口の問い合わせ（K-144）。値が違えば update: null。version は入れた版との比べ（K-1510）
     "downloadBridgeRelease": ["arch"],   # Mac の CPU（arm64・x64）。Universal があればどちらでも Universal（K-1510）

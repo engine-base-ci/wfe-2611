@@ -190,6 +190,10 @@
     "type": "text",
     "nullable": true
    },
+   "agent": {
+    "type": "text",
+    "nullable": false
+   },
    "ai_employee_id": {
     "type": "uuid",
     "nullable": true
@@ -198,12 +202,24 @@
     "type": "uuid",
     "nullable": true
    },
+   "asking": {
+    "type": "text",
+    "nullable": true
+   },
    "bridge_job_id": {
     "type": "uuid",
     "nullable": true
    },
    "choke_point_id": {
     "type": "text",
+    "nullable": true
+   },
+   "claude_events": {
+    "type": "jsonb",
+    "nullable": false
+   },
+   "claude_result": {
+    "type": "jsonb",
     "nullable": true
    },
    "cost": {
@@ -238,6 +254,10 @@
     "type": "uuid",
     "nullable": false
    },
+   "last_report_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "mode_id": {
     "type": "text",
     "nullable": true
@@ -263,6 +283,10 @@
     "nullable": true
    },
    "status_id": {
+    "type": "text",
+    "nullable": true
+   },
+   "stop_kind": {
     "type": "text",
     "nullable": true
    },
@@ -6788,6 +6812,10 @@
     "type": "text",
     "nullable": true
    },
+   "bridge_protocol": {
+    "type": "integer",
+    "nullable": true
+   },
    "bridge_version": {
     "type": "text",
     "nullable": true
@@ -6876,6 +6904,34 @@
     "type": "boolean",
     "nullable": false
    },
+   "probe_asked_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "probe_challenge": {
+    "type": "text",
+    "nullable": true
+   },
+   "probe_code": {
+    "type": "text",
+    "nullable": true
+   },
+   "probe_detail": {
+    "type": "text",
+    "nullable": true
+   },
+   "probe_done_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "probe_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "probe_state": {
+    "type": "text",
+    "nullable": true
+   },
    "revoke_reason_id": {
     "type": "text",
     "nullable": true
@@ -6902,6 +6958,10 @@
    },
    "updated_by": {
     "type": "uuid",
+    "nullable": true
+   },
+   "verified_at": {
+    "type": "timestamp with time zone",
     "nullable": true
    }
   },
