@@ -8,7 +8,12 @@
   ② 束の形（件名の頭が束の番号か「… into b/<束の番号>」の取り込み）で、その束が HEAD の束の並び 11_tickets/bundles/<版>.yaml に在る
      （ticket-flow の commit.pattern の {id} は束の番号か束のチケットの番号。束のチケットは並びに書いてある）
   ③ GitHub が PR を合わせて作った親 2 つのコミット（committer が GitHub・「Merge pull request #<数> from」）。中身は入ってきた側のコミットで、
-     それぞれをこの検査が見る。親 1 つの squash は中身を持つので ① か ② が要る
+     それぞれをこの検査が見る
+  ④ GitHub の PR で入った親 1 つのコミット（committer が GitHub で、件名の末が「 (#<数>)」）。番号は PR の番号（決める人 answer=0e6a38cd9b85）
+  ⑤ 版や束の印の付いたコミット（件名が「v<版> 」か「v<版>-<番> 」で始まる・切る段と束の形の件名）。番号は版と束の並び（answer=0e6a38cd9b85）
+番号も PR も版の印も無い物は今までどおり赤。
+これから先のコミットは、CI の直し（tf-fix の PR）も切る段の直しも、件名に K-数字 を付ける（直すチケットの番号。PR で入れる物は ④ で読めるが、
+手元で作って押すコミットは ④ に当たらない）。
 """
 from __future__ import annotations
 import os, re, subprocess, sys
@@ -18,6 +23,7 @@ import bundle_commits  # noqa: E402
 
 START = "2fc247a62ee2c34dd400118e301514c00b922777"   # 2026-11-05：この時点の先頭のコミット。これより前は決まりを始める前なので見ない
 TICKET = re.compile(r"\bK-\d+\b")
+VERSION_HEAD = re.compile(r"^v\d+\.\d+\.\d+(?:-\d+)? ")   # ⑤ 版の印「v1.0.5 」・束の印「v1.0.5-2 」で始まる件名
 # 決める人の決定 F2（本線を人の手で直すときはフックを外して行う）で PM が手で入れた取り込み。番号を付け忘れた merge コミット。
 #   本線は push 済みで書き換えないので、理由つきでここに載せる（理由の無い例外は足さない・2026-11-09）
 EXEMPT = {
@@ -35,7 +41,8 @@ def bad(messages: list[tuple[str, str]], bundles: dict[str, tuple[str, ...]] | N
         cn, ce, np = (meta or {}).get(sha, ("", "", 1))
         return (bool(TICKET.search(subj)) or any(sha.startswith(k) for k in EXEMPT)
                 or bundle_commits.bundle_of(subj, np, bundles or {}) is not None
-                or (np >= 2 and bundle_commits.github_pr_merge(cn, ce, np, subj)))
+                or bundle_commits.github_pr_merge(cn, ce, np, subj)   # ③ 親 2 つの合わせ・④ 親 1 つで末が (#<数>)（どちらも committer が GitHub）
+                or bool(VERSION_HEAD.match(subj)))
     return [f"{sha[:10]} {subj}" for sha, subj in messages if not ok(sha, subj)]
 
 
@@ -51,9 +58,16 @@ def main() -> int:
                 ("3" * 40, "Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2")]
         meta = {"e" * 40: ("t", "t@example.com", 2), "f" * 40: (*gh, 2), "1" * 40: ("GitHub", "x@example.com", 2),
                 "2" * 40: (*gh, 1), "3" * 40: ("t", "t@example.com", 1)}
-        ok = ok and bad(rows, bs, meta) == ["dddddddddd v1.0.5-9 chore: 並びに無い束", "1111111111 Merge pull request #7 from engine-base-ci/tf-fix/x",
-                                            "2222222222 ci: 番号なしの squash (#25)",
+        ok = ok and bad(rows, bs, meta) == ["1111111111 Merge pull request #7 from engine-base-ci/tf-fix/x",
                                             "3333333333 Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2"]
+        # ④ ⑤（answer=0e6a38cd9b85）：GitHub の PR の (#<数>)・版や束の印は番号あり。番号も PR も版の印も無い物は今までどおり赤
+        more = [("4" * 40, "ci: GitHub の PR で入った (#27)"), ("5" * 40, "chore: 手元で押した (#27)"), ("6" * 40, "v1.0.5 fix: 切る段の直し"),
+                ("7" * 40, "v1.0.5-3 feat: 束 10 本"), ("8" * 40, "chore: 番号も PR も版の印も無い"), ("9" * 40, "fix: 末でない (#27) の後ろに字"),
+                ("a1" * 20, "chore: 版の印が頭でない v1.0.5 fix"), ("b2" * 20, "v1.0 fix: 版の形でない"), ("c3" * 40, "Merge pull request #8 from x/y")]
+        more_meta = {"4" * 40: (*gh, 1), "5" * 40: ("t", "t@example.com", 1), "9" * 40: (*gh, 1), "c3" * 40: ("t", "t@example.com", 2)}
+        ok = ok and bad(more, {}, more_meta) == ["5555555555 chore: 手元で押した (#27)", "8888888888 chore: 番号も PR も版の印も無い",
+                                                 "9999999999 fix: 末でない (#27) の後ろに字", "a1a1a1a1a1 chore: 版の印が頭でない v1.0.5 fix",
+                                                 "b2b2b2b2b2 v1.0 fix: 版の形でない", "c3c3c3c3c3 Merge pull request #8 from x/y"]
         print("selftest ok" if ok else "selftest NG")
         return 0 if ok else 1
     out = subprocess.run(["git", "log", "--format=%H%x1f%cn%x1f%ce%x1f%P%x1f%s", f"{START}..HEAD"], capture_output=True, text=True)
