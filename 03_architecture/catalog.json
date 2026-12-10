@@ -6,7 +6,7 @@
  ],
  "counts": {
   "api": 359,
-  "api_built": 302,
+  "api_built": 309,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 165,
@@ -83,8 +83,7 @@
    "status": "作った",
    "owner_tickets": [
     "K-61",
-    "K-731",
-    "K-1532"
+    "K-731"
    ]
   },
   {
@@ -461,7 +460,7 @@
    "tables": [
     "tenant_memberships"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1514"
    ]
@@ -478,7 +477,7 @@
    "tables": [
     "tenant_memberships"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1514"
    ]
@@ -888,7 +887,7 @@
    "tables": [
     "sessions"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1510"
    ]
@@ -1156,7 +1155,7 @@
    "tables": [
     "sessions"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1510"
    ]
@@ -3414,7 +3413,7 @@
    "tables": [
     "ops_mcp_plan_caps"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1517"
    ]
@@ -3431,7 +3430,7 @@
    "tables": [
     "ops_mcp_plan_caps"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1517"
    ]
@@ -3448,7 +3447,7 @@
    "tables": [
     "ops_mcp_plan_caps"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1517"
    ]
