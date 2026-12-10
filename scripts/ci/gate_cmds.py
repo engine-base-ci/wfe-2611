@@ -7,13 +7,15 @@
   files(dir)              置き場のファイルを並べる順に出す（_base.txt が先・続いて K- の番号の順。README.md と隠しファイルは外す）
   owned(dir, last)        (持ち主のチケット K-<数>｜_base.txt なら None, 命令) の並び（last を最後へ）
   commands(dir, last)     1 行 1 命令で読み、last を最後へ動かした並び
-  script(dir, last)       並びを " && " でつないだ 1 行（作り手が CI の定義に書く）。チケットの断片の命令は
+  script(dir, last)       並びの命令を全部流し、赤の命令をまとめて出して赤で終わる 1 行（作り手が CI の定義に書く）。
+                          前は " && " でつなぎ、先頭の 1 本が赤だと後ろが 1 本も流れず、赤が 1 回に 1 つずつしか見えなかった
+                          （v1.0.5 の全部の CI で k172 の赤が後ろの 10 本の赤を隠した・決める人 answer=0e6a38cd9b85）。チケットの断片の命令は
                           「python3 scripts/ci/gate_pending.py K-<数> <命令>」に包む：同じ版のまだ入っていない束のチケットの命令を
                           束の CI で流さない（外す元は同じ組の本線との分かれ目の段が書く・ci_scope_pending.py・2026-12-09）
 
 決まり：置ける名前は _base.txt・K-<数字>.txt（数字は 0 で始めない）・README.md と隠しファイル。中のフォルダは置けない。
 空の行と # で始まる行は飛ばす。行の中のつなぎ（; | & # ` $(）は止める：つなぐのは作り手だけ
-（行の途中の # は && でつなぐと後ろの命令を全部注釈にし、| は終わりの値を隠すので、段が試験を流さずに緑になる）。
+（行の途中の # はつないだ後ろの命令を全部注釈にし、| は終わりの値を隠すので、段が試験を流さずに緑になる）。
 """
 from __future__ import annotations
 
@@ -97,6 +99,17 @@ def commands(directory: Path, last: str | None = None) -> list[str]:
     return [cmd for _, cmd in owned(directory, last=last)]
 
 
+SCRIPT_PATH = re.compile(r"[\w./-]+\.(?:py|mjs|ts|sh)\b")
+
+
+def label(cmd: str) -> str:
+    """赤の一覧に出す命令の名前：命令が流す台本の道（最後の 1 つ）。無ければ字・数字・. / : - _ だけにした命令"""
+    paths = SCRIPT_PATH.findall(cmd)
+    return paths[-1] if paths else re.sub(r"[^\w./:-]+", "_", cmd).strip("_") or "命令"
+
+
 def script(directory: Path, last: str | None = None) -> str:
-    """並びを " && " でつないだ 1 行。チケットの断片の命令は gate_pending.py に包む。"""
-    return " && ".join(f"{WRAP} {owner} {cmd}" if owner else cmd for owner, cmd in owned(directory, last=last))
+    """並びの命令を全部流す 1 行。赤の命令は名前を r に足して流し続け、最後に赤があれば一覧を出して 1 で終わる（全部 0 のときだけ緑）。
+    チケットの断片の命令は gate_pending.py に包む。命令の中につなぎ（; | & # ` $(）が無いことは owned が止める"""
+    lines = [f'{f"{WRAP} {owner} {cmd}" if owner else cmd} || r="$r {label(cmd)}"' for owner, cmd in owned(directory, last=last)]
+    return "r=; " + "; ".join(lines) + '; test -z "$r" || { echo "★ FAIL 赤の命令:$r"; exit 1; }'

@@ -5,6 +5,9 @@
 import type { K144Leaf } from "./_base.js";
 
 export const leaf: K144Leaf = {
+  setup: async (f) => {
+    (await import("../../F3/leaf-hooks.js")).leafHooks(f, ["ai-connections"]); // K-1524（K144-API-15241〜15242・本人の口 revokeMyAiConnection が 501 にならない）
+  },
   UUID_PARAM_CASES: [
     ["K144-API-15241", "revokeAiConnection", "path", "id"], // K-1524
     ["K144-API-15242", "revokeMyAiConnection", "path", "id"], // K-1524

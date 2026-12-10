@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""K-174 の試験：ticket-flow の設定（CI の台＝組ごとの Linux の VM・出す前の手元の検査）。
+"""K-174 の試験：ticket-flow の設定（CI の台・出す前の手元の検査）。
+2026-12-04 から CI の台は GitHub の使い捨ての台（ubuntu-latest）で、ticket-flow.yaml に自分の台の設定（vm：runner の登録・像の温め）は無い。
+CF-001 は、自分の台の像と定義の版を比べる所を、今の設定（ci.timeout_min）と定義（全部の組の台・時間の上限・Python と Node の版）が
+1 つにそろっているかに替えた（決める人 answer=0e6a38cd9b85）。
 
   python3 scripts/ci/k174_flow_config_test.py
 
@@ -14,40 +17,39 @@ import unittest
 import yaml
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from k640_runs_on_test import default_of  # noqa: E402  変数 CI_RUNNER が無いときの台（K-640）
+from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 CFG = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
 WFS = {n: yaml.safe_load((ROOT / ".github" / "workflows" / n).read_text(encoding="utf-8")) for n in ("v3-gate.yml", "release-gate.yml")}
 
 
-HOST_CORES = 10   # VM を出す台（この Mac・M4 10 コア・K-173 で測った台）。試験を流す台のコア数ではない
-
-
 class FlowConfig(unittest.TestCase):
-    def test_K174_CF_001_vm_matches_workflow(self):
-        vm = CFG.get("vm") or {}
-        self.assertTrue(vm.get("account"), "runner の登録に使うアカウント")
-        self.assertLessEqual(int(vm["slots"]) * int(vm["cpu"]), HOST_CORES, "コアの合計は台のコア数まで（K-173 で測った）")
+    def test_K174_CF_001_flow_config_matches_workflow(self):
+        self.assertNotIn("vm", CFG, "自分の台の設定（vm）は無い（CI は GitHub の台だけ）")
+        ci = CFG.get("ci") or {}
+        self.assertEqual(ci.get("workflow"), "v3-gate.yml", "流す定義")
+        limit = int(ci.get("timeout_min") or 0)
+        self.assertGreater(limit, 0, "箱の時間の上限（ci.timeout_min）")
         n = 0
         for wf, doc in WFS.items():
             for job, j in doc["jobs"].items():
-                ro = default_of(j.get("runs-on"))   # 変数 CI_RUNNER が無いときの台（K-640）
-                self.assertTrue(isinstance(ro, list) and len(ro) == 2 and ro[0] == "self-hosted", f"{wf} {job}：runs-on の形 {ro!r}")
-                self.assertEqual(ro[1], vm["label"], f"{wf} {job}")
+                self.assertEqual(runner_of(j.get("runs-on")), HOSTED, f"{wf} {job}：組の台")
+                t = j.get("timeout-minutes")
+                self.assertTrue(isinstance(t, int) and 0 < t <= limit, f"{wf} {job}：時間の上限が設定の内 {t!r}")
                 n += 1
         self.assertGreater(n, 0)
         steps = [s for d in WFS.values() for j in d["jobs"].values() for s in j.get("steps", [])]
         py = {str((s.get("with") or {}).get("python-version")) for s in steps if str(s.get("uses", "")).startswith("actions/setup-python@")}
-        self.assertTrue(py)
-        self.assertEqual(py, {str(v) for v in vm["tools"]["python"]}, "像の Python と workflow の版が同じ（毎回取りに行かない）")
+        self.assertEqual(py, {"3.14"}, "workflow の Python の版は 1 つ（手元の決まりの Python 3.14 と同じ）")
         node = {str(d.get("env", {}).get("NODE_VERSION")) for d in WFS.values()}
-        self.assertEqual(node, {str(v) for v in vm["tools"]["node"]}, "像の Node と workflow の NODE_VERSION が同じ")
-        warm = vm.get("warm") or []
-        self.assertTrue(any(w.startswith("pnpm install") for w in warm), "部品の置き場を温める")
-        self.assertTrue(any("ci_venv.sh" in w for w in warm), "Python の部品の venv を温める")
-        for path in re.findall(r"scripts/[\w/.-]+\.(?:py|sh)", "\n".join(warm)):
-            self.assertTrue((ROOT / path).is_file(), path)
+        self.assertEqual(node, {"22"}, "workflow の NODE_VERSION は 1 つ（手元の決まりの Node 22 と同じ）")
+        setup_node = {str((s.get("with") or {}).get("node-version")) for s in steps if str(s.get("uses", "")).startswith("actions/setup-node@")}
+        self.assertEqual(setup_node, node, "setup-node の版は NODE_VERSION と同じ")
+        box = (CFG.get("box") or {}).get("deps") or {}
+        self.assertEqual(box.get("install"), "pnpm install --frozen-lockfile", "手元の箱の部品の入れ方と CI の入れ方が同じ")
+        runs = [str(s.get("run", "")) for s in steps]
+        self.assertTrue(any(r.strip() == box["install"] for r in runs), "CI も同じ命令で部品を入れる")
 
     def test_K174_CF_002_preflight_has_fast_checks(self):
         # K-1308 から：手元で CI と同じ検査を流す設定（preflight・preflight_jobs）は無くなった（2026-11-22 決める人）。
