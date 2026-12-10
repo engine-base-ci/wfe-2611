@@ -71,7 +71,7 @@ const leafNames = (dir: string): string[] => {
   return names.sort((a, b) => numberOf(a) - numberOf(b));
 };
 
-/** ③ 入口の uuid の行の形：4 つの字（行 ID は K144-API-<3 か 4 けた>・3 つ目は path か query） */
+/** ③ 入口の uuid の行の形：4 つの字（行 ID は K144-API-<3〜5 けた>・3 つ目は path か query） */
 const isRow = (r: unknown): r is K144UuidCase =>
   Array.isArray(r) &&
   r.length === 4 &&
@@ -100,7 +100,7 @@ const shapeOf = (name: string, mod: Bag): K144Leaf => {
     const bad = rows.filter((r) => !isRow(r));
     if (bad.length > 0)
       stop(
-        `入口の uuid の行の形が違う：${bad.map((r) => JSON.stringify(r)).join("・")}（["K144-API-<3 か 4 けた>", "<口>", "path" か "query", "<値の名前>"]）`,
+        `入口の uuid の行の形が違う：${bad.map((r) => JSON.stringify(r)).join("・")}（["K144-API-<3〜5 けた>", "<口>", "path" か "query", "<値の名前>"]）`,
       );
   }
   return leaf as K144Leaf;
