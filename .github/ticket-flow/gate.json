@@ -6,8 +6,7 @@
   "fields": {
    "tests": "tests",
    "changes": "changes",
-   "depends_on": "depends_on",
-   "parent": "parent"
+   "depends_on": "depends_on"
   }
  },
  "tests": [
@@ -146,11 +145,116 @@
  ],
  "deny": [],
  "plan": "11_tickets/bundles/{version}.yaml",
- "generators": [],
+ "generators": [
+  "04_design/gen_tokens.py",
+  "05_flow/build_functional.py",
+  "05_flow/build_api.py",
+  "scripts/ci/contract.mjs",
+  "05_flow/build_testplan.py",
+  "scripts/ci/errors_used.mjs",
+  "scripts/ci/error_catalog.py",
+  "scripts/ci/gen_routes.mjs",
+  "scripts/ci/gen_built_routes.py",
+  "scripts/ci/trace_gate.py",
+  "scripts/ci/flow_db_gate.py",
+  "scripts/ci/build_catalog.py",
+  "05_flow/build_md.py",
+  "scripts/ci/build_registries.py",
+  "scripts/ci/gen_ts_registries.py",
+  "scripts/ci/gen_migrations.py",
+  "scripts/ci/api_doc_d.py",
+  "04_design/logo/gen_png.mjs",
+  "packages/db/src/cli.ts"
+ ],
+ "gen_outputs": {
+  "web-tokens": [
+   "apps/web/styles/k-tokens.css"
+  ],
+  "bridge-tokens": [
+   "apps/bridge/src/renderer/tokens.css"
+  ],
+  "functional": [
+   "07_functional/*.json",
+   "07_functional/functional-breakdown.md",
+   "07_functional/functional-breakdown.html"
+  ],
+  "openapi": [
+   "08_api/API-SPEC.md",
+   "08_api/*.json",
+   "08_api/api-spec.html",
+   "08_api/openapi.yaml",
+   "08_api/types.ts"
+  ],
+  "contract": [
+   "packages/contracts/src/ops.ts",
+   "packages/contracts/src/registry.ts",
+   "packages/contracts/src/schemas.ts",
+   "packages/contracts/src/types.ts",
+   "apps/api/src/routes/*"
+  ],
+  "testplan": [
+   "07_qa/test-plan/access-matrix.json",
+   "07_qa/test-plan/ears-test-mapping.json",
+   "07_qa/test-plan/test-plan.*"
+  ],
+  "errors-catalog": [
+   "packages/errors/src/catalog.ts"
+  ],
+  "errors-rows": [
+   "07_qa/test-specs/errors.md"
+  ],
+  "routes": [
+   "apps/web/lib/routes.ts",
+   "apps/web/lib/nav.ts"
+  ],
+  "built-routes": [
+   "apps/web/lib/built-routes.ts"
+  ],
+  "requirements": [
+   "01_hearing/要件一覧.md"
+  ],
+  "flow-lines": [
+   "03_architecture/flow-lines.json"
+  ],
+  "catalog": [
+   "03_architecture/catalog.json",
+   "03_architecture/catalog.md"
+  ],
+  "flow-md": [
+   "05_flow/使ってもらい方.md"
+  ],
+  "registries": [
+   "07_qa/test-specs/errors.json",
+   "07_qa/test-plan/ears-elsewhere.json",
+   "scripts/ci/ci_scope.json"
+  ],
+  "ts-registries": [
+   "apps/api/src/hooks/all.generated.ts",
+   "packages/auth/src/disabled-paths.generated.ts"
+  ],
+  "migrations": [
+   "packages/db/src/migrations.generated.ts"
+  ],
+  "api-doc": [
+   "08_api/phase1/合わせた/*.md"
+  ],
+  "logo": [
+   "apps/web/app/icon.svg",
+   "apps/web/app/favicon.ico",
+   "apps/web/app/apple-icon.png",
+   "apps/web/app/opengraph-image.*",
+   "apps/web/app/twitter-image.*",
+   "04_design/logo/png-sources.json"
+  ],
+  "db-columns": [
+   "08_api/db-columns.json"
+  ]
+ },
  "ci_fields": {
   "scope": "stage",
   "leaves": "{tickets}",
-  "base": "{base}"
+  "base": "{base}",
+  "pending": "{pending_tests}"
  },
  "full_fields": {
   "scope": "full",
