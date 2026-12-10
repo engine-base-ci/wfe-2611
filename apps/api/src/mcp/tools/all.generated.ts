@@ -6,5 +6,6 @@ import { tools as records } from "./records.js";
 import { tools as run } from "./run.js";
 import { tools as specs } from "./specs.js";
 import { tools as thread } from "./thread.js";
+import { tools as ticketSettingsLists } from "./ticket_settings_lists.js";
 import { tools as tickets } from "./tickets.js";
-export const MCP_TOOL_MODULES: readonly (readonly McpTool[])[] = [find, handover, records, run, specs, thread, tickets];
+export const MCP_TOOL_MODULES: readonly (readonly McpTool[])[] = [find, handover, records, run, specs, thread, ticketSettingsLists, tickets];
