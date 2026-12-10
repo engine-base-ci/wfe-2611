@@ -326,7 +326,7 @@ UNIT_JOBS = "".join(f"""  unit-{i}:
     needs: [static, {", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}]
     if: ${{{{ !cancelled() }}}}
     steps:
-{NODE}      - uses: actions/download-artifact@v4
+{NODE}      - uses: actions/download-artifact@v8   # 多くの artifact を 1 つの置き場に合わせる取り込みは v8（v8.0.2 で取り直しが強くなった・web-report と同じ・K-1379 の直し）
         if: ${{{{ {SO}.unit == 'true' }}}}
         with: {{ pattern: vitest-blob-*, path: {UNIT_DIR}, merge-multiple: true }}
 {''.join(step(g) for g in ALL_GATES if g['job'] == 'unit')}"""
@@ -551,7 +551,7 @@ jobs:
       PLAYWRIGHT_JUNIT_OUTPUT_NAME: ${{{{ github.workspace }}}}/junit/web.xml
       WEB_SHARDS: ${{{{ {SO}.web_shards }}}}
     steps:
-{NODE}      - uses: actions/download-artifact@v4
+{NODE}      - uses: actions/download-artifact@v8   # v4 は回 48354957132 で「5 回の取り直しで落ちた」：split-68 の結果が半分しか届かず、緑の 5 本が「結果が無い」になった。v8.0.2 は取り直しが強い（K-1379 の直し）
         with: {{ pattern: web-part-*, path: ., merge-multiple: true }}
       - name: "取りに行って流した G48・G59 を合わせ、記録して照らす（並びのどの番号にも結果がちょうど 1 つ・試験の集合が並びと同じ・G48 が赤なら記録しない・K-1304）"
         if: ${{{{ !cancelled() }}}}
