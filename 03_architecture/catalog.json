@@ -6,7 +6,7 @@
  ],
  "counts": {
   "api": 359,
-  "api_built": 317,
+  "api_built": 313,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 165,
@@ -116,7 +116,7 @@
    "tables": [
     "members"
    ],
-   "status": "作った",
+   "status": "契約だけ（501）",
    "owner_tickets": [
     "K-1524"
    ]
@@ -133,7 +133,7 @@
    "tables": [
     "members"
    ],
-   "status": "作った",
+   "status": "契約だけ（501）",
    "owner_tickets": [
     "K-1524"
    ]
@@ -2508,7 +2508,7 @@
    "tables": [
     "tenant_memberships"
    ],
-   "status": "作った",
+   "status": "契約だけ（501）",
    "owner_tickets": [
     "K-1524"
    ]
@@ -2525,7 +2525,7 @@
    "tables": [
     "tenant_memberships"
    ],
-   "status": "作った",
+   "status": "契約だけ（501）",
    "owner_tickets": [
     "K-1524"
    ]
