@@ -179,6 +179,9 @@ function mcp(): Promise<McpApp> {
       },
       loadCard: async () => null,
       webBaseUrl: WEB,
+      // K-1516 の McpRouteOptions は apiBaseUrl と sendOut を必須にする（toolContext が要求ごとに読む・mcp.harness.ts と同じ）
+      apiBaseUrl: "https://api.kaname.test",
+      sendOut: async () => ({ status: 200, body: null }),
       resourceMetadataUrl: PRM,
       allowedOrigins: ["https://claude.ai", WEB],
       version: "test",

@@ -447,8 +447,17 @@ describe("K-1527 list_my_ticket_drafts・save_ticket_draft（下書き）", () =
   it("K1527-API-016 チケットになった下書き：作る口（draft_id つき）で作ると一覧から消え、同じ id に残すと isError で { status: 409, code: DRAFT_USED }・下書きは戻らない", async () => {
     const w = await world();
     const id = data(await ok("save_ticket_draft", { title: "作る前" }, ctxFor(w.me)))["draft_id"] as string;
+    // 作る口は期限を必須にする（F4/create-ticket/input.ts「期限を入れてください」・今日以降）：30 日先の日を渡す
+    const due_on = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     const r = await f().req("POST", "/tickets", {
-      body: { scope_id: w.root, kind_id: w.task.id, title: "作った", assignee_member_id: w.me.id, draft_id: id },
+      body: {
+        scope_id: w.root,
+        kind_id: w.task.id,
+        title: "作った",
+        assignee_member_id: w.me.id,
+        draft_id: id,
+        due_on,
+      },
       headers: w.me.auth,
     });
     expect(r.status, await r.clone().text()).toBe(201);

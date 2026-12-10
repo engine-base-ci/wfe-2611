@@ -2,7 +2,8 @@
 //   カードは K-1519 の作り物の Claude（./mcp-card-host の openCard）で開く。カードの根は h.card（section[data-ps="v1.0.5"]・
 //   aria-label は K-1519 の「Kaname のカード」）で、状態は根の data-card-state（下絵の id：run-before ほか）で見る（PM の決め P17 の改め）。
 //   K-1519 の器に無い動き（ui/open-link・ui/request-display-mode を主が断る・ui/message と道具の答えを止めて好きな順に返す）は、
-//   器を変えずに頁の側で先に受ける override で作る（捕まえた要求も器の控え calls() に積む）。時間で待たない（D-191.16）。
+//   器を変えずに頁の側で先に受ける override（open の o.override）で作る（捕まえた要求も器の控え calls() に積む）。時間で待たない（D-191.16）。
+//   override は開いた後に足すと作り物の Claude の聞き手が先に答えてしまう（v1.0.5-2 の赤）ので、頁の始まりの台本（addInitScript）で器より先に置く。
 import { expect, type Locator, type Page } from "@playwright/test";
 import { WEB, openCard, type CardHostHandle, type DisplayMode, type ToolResult } from "./mcp-card-host";
 import { TICKET_ID, at } from "./k1522-run-fixture";
@@ -22,6 +23,8 @@ export interface RunOpen {
   calls?: Record<string, ToolResult[]>;
   /** ui/message の答え（{ isError: true } で Claude の側が断る） */
   message?: { isError?: boolean };
+  /** 器に無い主の動き（断る・止める）。器の聞き手より先に置く */
+  override?: Override;
 }
 
 const clocked = new WeakSet<Page>();
@@ -32,6 +35,8 @@ export async function open(page: Page, first: ToolResult | null, o: RunOpen = {}
   if (clocked.has(page)) await page.clock.setSystemTime(time);
   else await page.clock.install({ time });
   clocked.add(page);
+  // 同じ頁で開き直すたびに足す（始まりの台本は消せないので、一番新しい物だけが効く）
+  await page.addInitScript(installOverride, { seq: ++overrideSeq, opt: o.override ?? {} });
   return openCard(page, "run", {
     toolInput: { ticket_id: TICKET_ID },
     toolResult: first,
@@ -97,47 +102,54 @@ export interface Override {
   holdTools?: string[];
 }
 
-export async function override(h: CardHostHandle, o: Override): Promise<void> {
-  await h.page.evaluate((opt) => {
-    type Msg = { jsonrpc?: string; id?: number | string; method?: string; params?: unknown };
-    const w = window as unknown as {
-      __calls: { method: string; params: unknown }[];
-      __held: { id: number | string | undefined; method: string; name: string | null }[];
-    };
-    w.__held = w.__held ?? [];
-    const frame = document.getElementById("card") as HTMLIFrameElement;
-    window.addEventListener(
-      "message",
-      (ev) => {
-        if (ev.source !== frame.contentWindow) return;
-        const m = ev.data as Msg;
-        if (!m || m.jsonrpc !== "2.0" || typeof m.method !== "string") return;
-        const name = m.method === "tools/call" ? ((m.params as { name?: string }).name ?? null) : null;
-        const refuse =
-          (opt.refuseLink === true && m.method === "ui/open-link") ||
-          (opt.refuseMode !== undefined && opt.refuseMode !== false && m.method === "ui/request-display-mode");
-        const hold =
-          (opt.holdMessage === true && m.method === "ui/message") ||
-          (name !== null && (opt.holdTools ?? []).includes(name));
-        if (!refuse && !hold) return;
-        ev.stopImmediatePropagation();
-        w.__calls.push({ method: m.method, params: m.params === undefined ? null : m.params });
-        if (refuse && m.method === "ui/request-display-mode" && opt.refuseMode === "keep") {
-          frame.contentWindow!.postMessage({ jsonrpc: "2.0", id: m.id, result: { mode: "inline" } }, "*");
-          return;
-        }
-        if (refuse) {
-          frame.contentWindow!.postMessage(
-            { jsonrpc: "2.0", id: m.id, error: { code: -32000, message: "refused by host" } },
-            "*",
-          );
-          return;
-        }
-        w.__held.push({ id: m.id, method: m.method, name });
-      },
-      true,
-    );
-  }, o);
+let overrideSeq = 0;
+
+/** 頁の始まりに置く台本（器の台本より先に走る）。主の頁（iframe の外）で message の聞き手を器より先に足し、
+ *  断る・止める物は器に渡さない（stopImmediatePropagation）。同じ頁で開き直すと台本が重なるので、一番新しい seq の物だけが効く */
+function installOverride(a: { seq: number; opt: Override }): void {
+  if (window.top !== window) return; // カードの iframe の中では何もしない
+  type Msg = { jsonrpc?: string; id?: number | string; method?: string; params?: unknown };
+  const w = window as unknown as {
+    __calls: { method: string; params: unknown }[];
+    __held: { id: number | string | undefined; method: string; name: string | null }[];
+    __overrideSeq?: number;
+  };
+  w.__overrideSeq = Math.max(w.__overrideSeq ?? 0, a.seq);
+  w.__held = w.__held ?? [];
+  const opt = a.opt;
+  window.addEventListener(
+    "message",
+    (ev) => {
+      if (w.__overrideSeq !== a.seq) return;
+      const frame = document.getElementById("card") as HTMLIFrameElement | null;
+      if (!frame || ev.source !== frame.contentWindow) return;
+      const m = ev.data as Msg;
+      if (!m || m.jsonrpc !== "2.0" || typeof m.method !== "string") return;
+      const name = m.method === "tools/call" ? ((m.params as { name?: string }).name ?? null) : null;
+      const refuse =
+        (opt.refuseLink === true && m.method === "ui/open-link") ||
+        (opt.refuseMode !== undefined && opt.refuseMode !== false && m.method === "ui/request-display-mode");
+      const hold =
+        (opt.holdMessage === true && m.method === "ui/message") ||
+        (name !== null && (opt.holdTools ?? []).includes(name));
+      if (!refuse && !hold) return;
+      ev.stopImmediatePropagation();
+      w.__calls.push({ method: m.method, params: m.params === undefined ? null : m.params });
+      if (refuse && m.method === "ui/request-display-mode" && opt.refuseMode === "keep") {
+        frame.contentWindow!.postMessage({ jsonrpc: "2.0", id: m.id, result: { mode: "inline" } }, "*");
+        return;
+      }
+      if (refuse) {
+        frame.contentWindow!.postMessage(
+          { jsonrpc: "2.0", id: m.id, error: { code: -32000, message: "refused by host" } },
+          "*",
+        );
+        return;
+      }
+      w.__held.push({ id: m.id, method: m.method, name });
+    },
+    true,
+  );
 }
 
 /** 止めた ui/message に「届いた」を返す（古い順に 1 つ） */
