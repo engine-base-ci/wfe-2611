@@ -95,7 +95,7 @@ const stops = async (t: Tmp, ...words: string[]) => {
 };
 
 // ---- 本体の字から拾う物（本物の置き場を読むときの本体の行と体）
-const UUID_ROW = /\["(K144-API-\d{3,4})",\s*"(\w+)",\s*"(path|query)",\s*"(\w+)"\]/g;
+const UUID_ROW = /\["(K144-API-\d{3,5})",\s*"(\w+)",\s*"(path|query)",\s*"(\w+)"\]/g;
 const rowsIn = (text: string): K144UuidCase[] =>
   [...text.matchAll(UUID_ROW)].map((m) => [m[1]!, m[2]!, m[3] as "path" | "query", m[4]!] as const);
 const bodyText = () => readFileSync(BODY, "utf8");
