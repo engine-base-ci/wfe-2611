@@ -16,8 +16,8 @@ test("K224-UI-003 帯：h1「チケットを作る」18px・700。一覧の h1�
   await openCreate(page);
   const h1 = page.locator("header.k-page-head h1");
   await expect(h1).toHaveText("チケットを作る");
-  expect(await css(page, "header.k-page-head h1", "font-size")).toBe("18px");
-  expect(await css(page, "header.k-page-head h1", "font-weight")).toBe("700");
+  await expect.poll(() => css(page, "header.k-page-head h1", "font-size")).toBe("18px");
+  await expect.poll(() => css(page, "header.k-page-head h1", "font-weight")).toBe("700");
   await expect(page.locator("h1")).toHaveCount(1);
 });
 

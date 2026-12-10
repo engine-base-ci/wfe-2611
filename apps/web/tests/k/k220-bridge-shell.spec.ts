@@ -254,11 +254,11 @@ test("K220-UI-009 本文の箱と見出し：箱は x 448・幅 956（中身の�
 }) => {
   await mockApi(page, { devices: [{ state: "live" }] });
   await open(page);
-  expect(await css(page, BODY, "padding-top")).toBe("22px");
-  expect(await css(page, BODY, "padding-left")).toBe("28px");
-  expect(await css(page, BODY, "row-gap")).toBe("14px");
-  expect(await css(page, BODY, "padding-right")).toBe("28px");
-  expect(await css(page, BODY, "padding-bottom")).toBe("22px");
+  await expect.poll(() => css(page, BODY, "padding-top")).toBe("22px");
+  await expect.poll(() => css(page, BODY, "padding-left")).toBe("28px");
+  await expect.poll(() => css(page, BODY, "row-gap")).toBe("14px");
+  await expect.poll(() => css(page, BODY, "padding-right")).toBe("28px");
+  await expect.poll(() => css(page, BODY, "padding-bottom")).toBe("22px");
   const body = await rect(page, BODY);
   expect(Math.abs(body.x - 448), `本文の箱の左 ${body.x}（左のメニュー 216 と第 2 ナビ 232 の右）`).toBeLessThanOrEqual(
     2,
@@ -272,10 +272,10 @@ test("K220-UI-009 本文の箱と見出し：箱は x 448・幅 956（中身の�
     );
   expect(Math.abs(inner - 900), `本文の中身の幅 ${inner}`).toBeLessThanOrEqual(2);
   const head = `${BODY} .k-page-head`;
-  expect(await css(page, head, "background-color")).toBe("rgba(0, 0, 0, 0)");
-  expect(await css(page, head, "border-bottom-width")).toBe("0px");
-  expect(await css(page, `${head} h1`, "font-size")).toBe("20px");
-  expect(await css(page, `${head} h1`, "font-weight")).toBe("700");
+  await expect.poll(() => css(page, head, "background-color")).toBe("rgba(0, 0, 0, 0)");
+  await expect.poll(() => css(page, head, "border-bottom-width")).toBe("0px");
+  await expect.poll(() => css(page, `${head} h1`, "font-size")).toBe("20px");
+  await expect.poll(() => css(page, `${head} h1`, "font-weight")).toBe("700");
   const desc = page.locator(`${head} .k-desc`).first();
   await expect(desc).toHaveText("分身はあなたの PC で動く。どのワークスペースの分身も同じ PC を使う");
   expect(await desc.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
