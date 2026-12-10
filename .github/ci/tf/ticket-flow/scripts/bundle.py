@@ -30,6 +30,8 @@ import tempfile
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pin  # noqa: E402,I001
+import redpaper  # noqa: E402,I001
 from common import Ctx, FlowError, _yaml, advance_ref, cut_head, fast_forward, git, is_ancestor, marks, merge_tree, now, remove_worktree, sync_head  # noqa: E402
 
 ME = pathlib.Path(__file__).resolve()
@@ -104,12 +106,6 @@ def behind(c: Ctx, v: str) -> list[str]:
     return git(c.root, "diff", "--name-only", f"refs/heads/r/{v}", main, "--", *GH_SYNC).splitlines()
 
 
-def caught_up(c: Ctx, v: str) -> None:
-    """plan --write と束の PR の前：r/<版> が本線の .github の直しを持たなければ止める（版の途中で CI が死ぬ・tf-redesign 41）"""
-    if d := behind(c, v):
-        raise FlowError(f"r/{v} が本線の .github の直しを持たない（{', '.join(d[:5])}{' ほか' if len(d) > 5 else ''}）。bundle.py catchup {v} で追いつかせる")
-
-
 def cmd_catchup(c: Ctx, a) -> None:
     """追いつきの PR（tf-sync/<版> → r/<版>）を開く。head は r/<版> の先頭と GitHub の本線の先頭を親に持つ合わせのコミット（strict の下で
     BEHIND にならない・tf-redesign 44）。ぶつかれば赤（手で解かない）。同じ親の物を上げてあれば作り直さない・auto-merge は頼まない（持ち主の承認が要る）"""
@@ -138,7 +134,10 @@ def trusted(c: Ctx) -> None:
     """置き場の守りの実体（規則・鍵・workflow）を読むだけで照らす。赤なら PR を作らない（trust.py）"""
     import trust  # noqa: PLC0415
     from setup import repo_slug  # noqa: PLC0415
-    probs = trust.problems(c.root, c.cfg, repo_slug(c.root))
+    slug, url = repo_slug(c.root), git(c.root, "remote", "get-url", c.cfg["remote"], check=False)
+    if (m := re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)) and m.group(1) != slug:   # 枝を上げる所と PR を作る所は 1 つ（R-316）
+        raise FlowError(f"gh が見る置き場 {slug} が設定 remote（{c.cfg['remote']}）の置き場 {m.group(1)} と違う。gh repo set-default {m.group(1)} で 1 つにする")
+    probs = trust.problems(c.root, c.cfg, slug)
     if probs:
         raise FlowError("置き場の守りが効いていない。PR を作らない（setup.py protect）：\n  " + "\n  ".join(probs))
 
@@ -240,33 +239,10 @@ def make_plan(c: Ctx, v: str) -> list[dict]:
 
 # ── 版の途中で本体のスキルを入れ替えない（R-300） ──
 
-def pin_path(c: Ctx, v: str) -> pathlib.Path:
-    """版ごとの始めの印の置き場（状態と同じ所・版に入れない）"""
-    return c.root / pathlib.Path(c.cfg.get("state") or ".ticket-flow/state.json").parent / "pin" / f"{v}.json"
-
-
 def pin_version(c: Ctx, v: str) -> None:
-    """版が開いている間（r/<版> があり本線に入っていない間）、スキル本体の印（project_rules.skill_hash）が版の始めの印と違えば止める。
-    印の無い版（r/<版> を初めて見た時・この決まりの前に始めた版）は今の印を残して進む。本線に入った版は照らさない"""
-    import project_rules  # noqa: PLC0415
-    if not rev(c, f"r/{v}"):
-        return
-    mark, p = project_rules.skill_hash(), pin_path(c, v)
-    try:
-        rec = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
-    except ValueError as e:
-        raise FlowError(f"版 {v} の始めの印 {p} が読めない（{e}）。直すか消してから流し直す（消すと今の印を始めの印として残す）") from e
-    if not rec.get("mark"):
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"version": v, "mark": mark, "at": now()}, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"版 {v}：始めの印が無いので、今のスキル本体の印 {mark[:12]} を版の始めの印として残した（{p}）", flush=True)
-        return
-    if rec["mark"] == mark:
-        return
-    pr = pr_of(c, f"r/{v}", remote_main(c))
-    if pr and pr.get("state") == "MERGED":
-        return
-    raise FlowError(f"版 {v} の途中で本体のスキルを入れ替えない（始め {rec['mark'][:12]}・今 {mark[:12]}）。入れるのは版と版の間（R-300）")
+    """版が開いている間、スキル本体の印が版の始めの印と違えば止める（R-300・pin.py）。本線に入った版は照らさない"""
+    if rev(c, f"r/{v}"):
+        pin.check(c, v, lambda: (pr_of(c, f"r/{v}", remote_main(c)) or {}).get("state") != "MERGED")
 
 
 def cmd_plan(c: Ctx, a) -> None:
@@ -283,7 +259,8 @@ def cmd_plan(c: Ctx, a) -> None:
     pin_version(c, v)                                 # GitHub の r/<版> を初めて見た時に始めの印を残す
     if not rev(c, r):
         raise FlowError(f"{r} が GitHub に無い。版の始めに代表が Mac の外の端末で本線から {r} を作る（r/** を作れるのは管理者だけ）")
-    caught_up(c, v)
+    if d := behind(c, v):                         # r/<版> が本線の .github の直しを持たなければ止める（版の途中で CI が死ぬ）
+        raise FlowError(f"r/{v} が本線の .github の直しを持たない（{', '.join(d[:5])}）。bundle.py catchup {v} で追いつかせる")
     new = desk(c, v, items, text, path, rev(c, r))
     if git(c.root, "rev-parse", f"{new}^{{tree}}") == git(c.root, "rev-parse", f"refs/heads/{r}^{{tree}}"):
         print(f"切る段の中身と束の並びは {r} の物と同じ")
@@ -370,7 +347,7 @@ def head_free(c: Ctx, head: str, base: str) -> None:
 
 def pushed(c: Ctx, head: str) -> str:
     """手元から最後に上げた版（GitHub が最新に載せ直すと PR の版は変わる）。上げ直すかどうかだけに使う"""
-    return git(c.root, "rev-parse", "-q", "--verify", f"refs/tf/pushed/{head}", check=False)
+    return git(c.root, "rev-parse", "-q", "--verify", f"refs/tf/pushed/{c.cfg['remote']}/{head}", check=False)
 
 
 def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> dict:
@@ -384,7 +361,7 @@ def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> d
     if not head.startswith("r/") and tip != pushed(c, head):
         ci_mod.secret_scan(c, tip, base)
         git(c.root, "push", "-q", "--force", c.cfg["remote"], f"{tip}:refs/heads/{head}")
-        git(c.root, "update-ref", f"refs/tf/pushed/{head}", tip)
+        git(c.root, "update-ref", f"refs/tf/pushed/{c.cfg['remote']}/{head}", tip)
         pr = pr_of(c, head, base)                      # 上げ直した版の結果を読む（前の版のぶつかり・前に合わせた PR を残さない）
         pr = None if pr and pr["state"] == "MERGED" else pr
     if pr and pr["state"] == "MERGED":
@@ -398,7 +375,7 @@ def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> d
     return pr
 
 
-def look(c: Ctx, name: str, pr: dict, head: str, of: dict[str, str] | None = None) -> str:
+def look(c: Ctx, name: str, pr: dict, head: str, of: dict[str, str] | None = None, mine: set[str] | None = None) -> str:
     """PR の結果を読む：merged・clash・green・red・running。赤は箱を出たそばから紙に書いて呼ぶ（残りの箱は後から足す）。
     合わせる先が進んで古い PR は GitHub に最新の上へ載せ直させる（strict・rebase）"""
     if pr["state"] == "MERGED":
@@ -419,13 +396,19 @@ def look(c: Ctx, name: str, pr: dict, head: str, of: dict[str, str] | None = Non
         return "green"                                  # 承認待ちは GitHub の承認の仕組み（持ち主が承認すると GitHub が合わせる・試験は流し直さない）
     finished = red is not None
     bad = [x.get("name") or "?" for x in checks if x.get("conclusion") in BAD and x.get("name") != "tf-gate"]
+    if redpaper.no_runner(checks):                 # 台が始まらずに落ちた（支払い・上限・台の止まり）：赤の紙を書かず直す人も起こさない（R-310）
+        call(c, "infra", name, f"{name} の PR（{pr['url']}）の箱が台で始まらずに落ちた。GitHub の回の注記（支払い・上限）を見て、台を直してから流し直す")
+        return "infra"
     if not bad and not finished:
         return "running"
     vd = verdict_of(red.get("detailsUrl") or "") if finished else {}
-    paper = red_paper(c, name, pr, rev(c, head) or pr["headRefOid"], bad, vd, finished)
+    paper = redpaper.write(c, name, pr, rev(c, head) or pr["headRefOid"], bad, vd, finished, mine)
     back = sorted({of[t] for t in vd.get("reds") or {} if t in of}) if of else []
+    if finished and mine is not None:              # 担当の指示を機械で作る（全部起こすまで PM は止まれない・R-317）
+        redpaper.prompts(c, name, version_of(name), paper, start_of(c, name)[1].get("TF-By") or f"maker-{name}",
+                         sorted(t for t in vd.get("reds") or {} if t not in mine))
     call(c, "red", name, f"{name} の PR（{pr['url']}）に赤が出た" + ("（全部の箱が終わった）" if finished else "（直し始めてよい・残りの箱は後から足す）")
-         + f"。赤の紙 {paper}" + (f"・やり直す束 {', '.join(back)}" if back else ""))
+         + f"。赤の紙 {paper}（担当の指示 {paper[:-3]}.*.prompt を全部そのまま貼って同時に起こす）" + (f"・やり直す束 {', '.join(back)}" if back else ""))
     return "red"
 
 
@@ -441,20 +424,6 @@ def verdict_of(url: str) -> dict:
         return json.loads(f.read_text(encoding="utf-8")) if f else {}
     finally:
         shutil.rmtree(d, ignore_errors=True)
-
-
-def red_paper(c: Ctx, name: str, pr: dict, tip: str, bad: list[str], vd: dict, finished: bool) -> str:
-    """赤の紙（手元の版ごとに 1 枚・箱が終わるたびに書き足す）"""
-    d = c.root / ".ticket-flow" / "out" / "bundles" / name
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / f"red-{tip[:8]}.md"
-    lines = [f"# {name} の赤（版 {pr['headRefOid'][:12]}・{pr['url']}）", "", "落ちた箱：" + ("・".join(bad) or "無し")
-             + ("" if finished else "（まだ流れている箱がある。終われば書き足す）"), "", "## 確かめ（tf-gate）の赤"]
-    lines += [f"- {x}" for x in vd.get("scope") or []] + [f"- {t}：{r}" for t, rs in sorted((vd.get("reds") or {}).items()) for r in rs]
-    lines += [f"- 行の外：{x}" for x in vd.get("outside") or []] + [f"- {x}" for x in vd.get("steps") or []]
-    lines += ["", "直し方：作る人が束の枝で全部まとめて直す → done → 同じレビューの人が直した差分を読む → run が PR を上げ直す（GitHub が流し直す）"]
-    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return str(p.relative_to(c.root))
 
 
 def progress(c: Ctx, b: str) -> tuple[str, str, str]:
@@ -536,6 +505,14 @@ def copied(c: Ctx, b: str) -> list[str]:
     return out
 
 
+def mine_from(c: Ctx, v: str, b: str, tip: str) -> str:
+    """作る人のコミットを数える元：束を始めたコミットか、束の枝が r/<版> を取り込んだ後なら r/<版> と枝の合わせの基（取り込んだ r/<版> の物を
+    作る人の物に数えない・2026-12-09 PM14）"""
+    start = start_of(c, b)[0]
+    base = git(c.root, "merge-base", f"refs/heads/r/{v}", tip, check=False)
+    return base if base and not is_ancestor(c.root, base, start) else start
+
+
 def cmd_done(c: Ctx, a) -> None:
     import code_rules  # noqa: PLC0415
     import tf_gate  # noqa: PLC0415
@@ -549,7 +526,13 @@ def cmd_done(c: Ctx, a) -> None:
     clean(wt)
     v, tip = version_of(b), rev(c, f"b/{b}")
     probs, _mds = tf_gate.scope_problems(c.root, tf_gate.gate_config(c.cfg), f"refs/heads/r/{v}", tip, f"r/{v}", f"b/{b}")   # GitHub の tf-gate と同じ確かめ（① ②）
-    probs += copied(c, b) + code_rules.problems(c, b, it["tickets"], start_of(c, b)[0], tip)   # 足した行を決まりに照らす（R-021・161・163・169・178・182・183）
+    probs += copied(c, b) + code_rules.problems(c, b, it["tickets"], mine_from(c, v, b, tip), tip)   # 足した行を決まりに照らす（R-021・161・163・169・178・182・183）
+    probs += redpaper.problems(c, b, tip)
+    base, start = mine_from(c, v, b, tip), start_of(c, b)[0]
+    if base != start:                              # r/<版> を取り込んだ：その差で変わった束のチケットを報告の表に（R-311）
+        paths = {str(c.ticket_path(t).relative_to(c.root)): t for t in it["tickets"]}
+        moved = [paths[f] for f in git(c.root, "diff", "--name-only", start, base, "--", *paths).split() if f in paths]
+        probs += redpaper.took_problems(moved, rep.read_text(encoding="utf-8"))
     if probs:
         raise FlowError(f"{b} は実装済みにできない：\n  " + "\n  ".join(probs))
     sha = commit_mark(c, b, f"{b} chore: 実装済み", {"TF-Step": "built", "TF-Report": str(rep.resolve())})
@@ -575,6 +558,10 @@ def cmd_review(c: Ctx, a) -> None:
     maker = start_of(c, b)[1].get("TF-By")
     if not by or by == maker:
         raise FlowError(f"レビューは作った人（{maker}）と別の人が --by <名前> で（軸 A3）")
+    if probs := redpaper.problems(c, b, tip):              # 前の回の赤の紙：行き先と、直した木で流した緑の記録（R-304・R-319）
+        raise FlowError(f"{b} のレビューを記録できない：\n  " + "\n  ".join(probs))
+    if v.group(1) == "差し戻し" and (left := redpaper.open_findings(text)):   # 各指摘に赤になる試験の名（R-312）
+        raise FlowError(f"差し戻しの「## 指摘」の行に「→ 試験：<試験の名前>」が無い（{len(left)} 行：{left[0]}）。その誤りで赤になる試験を書く")
     clean(wt_of(c, b))                                     # レビューのコミットは空（読むだけ・ステージした物を混ぜない）
     kind = "pass" if v.group(1) == "合格" else "back"
     commit_mark(c, b, f"{b} chore: レビュー{v.group(1)}", {"TF-Review": kind, "TF-Reviewed": tip, "TF-By": by, "TF-Report": str(p.resolve())})
@@ -649,20 +636,45 @@ def close(c: Ctx, v: str, items: list[dict]) -> bool:
     return True
 
 
+def touched(c: Ctx, v: str, b: str) -> set[str]:
+    """束の枝が r/<版> から変えたファイル（分かれ目から）"""
+    return set(git(c.root, "diff", "--name-only", f"refs/heads/r/{v}...refs/heads/b/{b}").split())
+
+
 def one_pass(c: Ctx, v: str) -> bool:
-    """1 回：合格した束の PR を計画の順に出し（前の束が入っていない束は出さない）、結果を読む。待たない"""
+    """1 回：合格した束の PR を出し、結果を読む。待たない。依存の束が入っていて、開いている束の PR と触るファイルが重ならない束は同時に出す。
+    重なる束は前の束が入ってから（作る人が最新の r/<版> を取り込んでから）出す。開いている束の PR どうしが重なれば赤で止める
+    （r/** は strict でない：同時の PR を片方が入るたびに流し直させない・answer=b5c2e28aa31c・R-303）"""
     sync(c)
     items = read_plan(c, v)
     inside = {it["id"] for it in items if entered(c, it["id"])}
+    flying = {it["id"]: touched(c, v, it["id"]) for it in items
+              if it["id"] not in inside and rev(c, f"b/{it['id']}") and (pr_of(c, f"b/{it['id']}", f"r/{v}") or {}).get("state") == "OPEN"}
+    ids = sorted(flying)
+    if both := [(a, b, flying[a] & flying[b]) for i, a in enumerate(ids) for b in ids[i + 1:] if flying[a] & flying[b]]:
+        a, b, f = both[0]
+        raise FlowError(f"開いている束の PR {a} と {b} が同じファイルを触る（{', '.join(sorted(f)[:5])}）。重なる束は前が入ってから出す："
+                        f"後の束の PR を閉じ、前の束が入ったら作る人が git merge r/{v} を流して done → review → run")
     for it in items:
         b = it["id"]
         tip = rev(c, f"b/{b}")
         if b in inside or not tip or trailers(c, tip).get("TF-Review") != "pass" or not set(it["depends_on"]) <= inside:
             continue
-        caught_up(c, v)
+        if b not in flying:
+            mine = touched(c, v, b)
+            if any(mine & f for f in flying.values()):
+                continue                                   # 重なる束の PR が開いている：前が入ってから
+            flying[b] = mine
+        if pushed(c, f"b/{b}") != tip and (probs := redpaper.problems(c, b, tip)):   # 出し直しの前に前の回の赤を確かめる（R-304・R-319）
+            call(c, "rerun", b, f"{b} の PR を出し直せない：" + "；".join(probs))
+            continue
+        if d := behind(c, v):                      # 追いつきの PR が入るまで待つ（run は止まらない・R-314）
+            print(f"版 {v}：r/{v} が本線の .github の直し（{', '.join(d[:3])}）を持たない。bundle.py catchup {v} の PR が入るまで待つ", flush=True)
+            return False
         pr = open_pr(c, f"b/{b}", f"r/{v}", f"{b} feat: 束 {len(it['tickets'])} 本（{', '.join(it['tickets'])}）", auto=True, tr={"TF-Bundle": b})
-        if look(c, b, pr, f"b/{b}") == "merged":
+        if look(c, b, pr, f"b/{b}", mine=set(it["tickets"])) == "merged":
             print(f"{b} は r/{v} に入った（{pr['url']}）", flush=True)
+            flying.pop(b, None)
     sync(c)
     if not all(entered(c, it["id"]) for it in items):
         return False
@@ -759,10 +771,11 @@ def main() -> int:
     rn = sub.add_parser("run"); rn.add_argument("version"); rn.add_argument("--once", action="store_true", help="1 回だけ回して終わる")
     st = sub.add_parser("status"); st.add_argument("version", nargs="?")
     cu = sub.add_parser("catchup"); cu.add_argument("version")
+    pn = sub.add_parser("pin"); pn.add_argument("version"); pn.add_argument("--answer", required=True)
     a = ap.parse_args()
     try:
         c = Ctx(".")
-        out = {"plan": cmd_plan, "start": cmd_start, "done": cmd_done, "review": cmd_review, "run": cmd_run, "status": cmd_status, "catchup": cmd_catchup}[a.cmd](c, a)
+        out = {"plan": cmd_plan, "start": cmd_start, "done": cmd_done, "review": cmd_review, "run": cmd_run, "status": cmd_status, "catchup": cmd_catchup, "pin": pin.cmd}[a.cmd](c, a)
         return int(out or 0)
     except FlowError as e:
         print(f"止めた — {e}", file=sys.stderr)

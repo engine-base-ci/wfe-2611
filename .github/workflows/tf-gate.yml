@@ -38,6 +38,7 @@ jobs:
       scope: ${{ fromJSON(needs.prepare.outputs.fields).scope || '' }}
       leaves: ${{ fromJSON(needs.prepare.outputs.fields).leaves || '' }}
       base: ${{ fromJSON(needs.prepare.outputs.fields).base || '' }}
+      pending: ${{ fromJSON(needs.prepare.outputs.fields).pending || '' }}
   tf-gate:                             # 必須の確かめ（前の組が落ちても飛ばされても必ず流れ、全部 success かを台本が見る）
     needs: [prepare, test]
     if: ${{ always() }}

@@ -412,6 +412,10 @@ on:
         description: "赤を直した回：前の回の版（40 桁のコミット）。全部（scope=full）の回は使わない"
         type: string
         default: ''
+      pending:
+        description: "束の CI：同じ版でまだ入っていない束のチケットの試験（ticket-flow の bundle.ci_fields が渡す・受けるだけ。外す物は ci_scope が自分で出す・R-302）"
+        type: string
+        default: ''
       target:
         description: "取り込む先の枝の名前（G61 が比べる元の先祖かを確かめる。act_ci.sh が台の側で決めて渡す・枝の中のファイルから読まない・K-143）"
         type: string
@@ -438,7 +442,16 @@ jobs:
     if: ${{{{ !cancelled() && {SO}.database == 'true' }}}}
     steps:
 {NODE}{DB_START}{SQUAWK_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'database')}{hook_note()}{DB_STOP}
-{UNIT_JOBS}  spec:
+  regen-check:
+    runs-on: {RUNS_ON}
+    # 生成器（ticket-flow.yaml の generators）を今の木で流し直し、出力が木と同じかを JUnit の行 tf-regen-<名前> に出す。
+    #   束の PR が生成器の出力を変えたら tf-gate がこの行の pass を求める（ticket-flow の ci-contract・R-301）
+    needs: [static]
+    if: ${{{{ !cancelled() }}}}
+    steps:
+{NODE}      - name: "tf-regen 生成器の出力が木と同じか（gen.py check・R-301）"
+        run: python3 -m pip install -q pyyaml && python3 .github/ci/tf/ticket-flow/scripts/gen.py check --junit junit/tf-regen.xml
+{junit_up("regen")}{UNIT_JOBS}  spec:
     runs-on: {RUNS_ON}
     # static の後に流す（act は needs の無い組を 1 段目にまとめて段ごとに流すので、needs が無いと spec が static と並び、
     #   database・unit・web が spec の終わりまで待つ・K-156）。static が赤でも飛ばさない（K-143）のは if の !cancelled() で守る。
@@ -455,7 +468,7 @@ jobs:
 {SPEC_OWN_SHARDS_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'spec')}{hook_note('"$RUNNER_TEMP/gate-logs"')}{junit_up("spec")}{DB_STOP}{SPEC_MORE}{SPEC_PARTS}
   task-gate:
     runs-on: {RUNS_ON}
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/')
+    if: ${{{{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/') }}}}   # 前の組の赤で飛ばさない（R-308）
     needs: [{', '.join(SPEC_GROUPS)}]
     steps:
 {PYS}      - name: "ブランチ名からタスク ID を取る（task/T-A-01 → T-A-01）"
@@ -582,7 +595,7 @@ jobs:
   junit:
     runs-on: {RUNS_ON}
     # 試験の組の JUnit を 1 つの artifact「junit」にまとめる（ticket-flow の ci.py が読む・K-172）。落ちた組があってもまとめる
-    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, {", ".join(SPEC_GROUPS)}, spec-parts, web, web-report]
+    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, {", ".join(SPEC_GROUPS)}, spec-parts, web, web-report, regen-check]
     if: always()
     steps:
       - uses: actions/upload-artifact/merge@v4
