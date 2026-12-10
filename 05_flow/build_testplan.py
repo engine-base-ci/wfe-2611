@@ -567,11 +567,11 @@ jobs:
       WEB_SHARDS: ${{{{ {SO}.web_shards }}}}
     steps:
 {NODE}      - uses: actions/download-artifact@v8   # v4 は回 48354957132 で「5 回の取り直しで落ちた」：split-68 の結果が半分しか届かず、緑の 5 本が「結果が無い」になった。v8.0.2 は取り直しが強い（K-1379 の直し）
-        with: {{ pattern: web-part-*, path: ., merge-multiple: true }}
+        with: {{ pattern: web-part-*, path: ., merge-multiple: true, digest-mismatch: warn }}   # 品の中身は正しいのに digest が合わないと言って落ちる（回 48574681196 の split-46・手元の gh では同じ品が全部そろう）
       - name: "まとめての取り込みで終わりの印（web-part/<組>.rc）が届かなかった組に備え、組ごとの置き場へもう 1 回取り込む（split-68 が回 48354957132・48551540273 で 2 回続けて落ちた）"
         if: ${{{{ !cancelled() }}}}
         uses: actions/download-artifact@v8   # 権限を足さない（tf-gate から呼ばれる定義は呼ぶ側より強い権限を持てない）
-        with: {{ pattern: web-part-split-*, path: "${{{{ runner.temp }}}}/re" }}
+        with: {{ pattern: web-part-split-*, path: "${{{{ runner.temp }}}}/re", digest-mismatch: warn }}
       - name: "終わりの印が届かなかった組だけ、組ごとに取り込んだ物を写す"
         if: ${{{{ !cancelled() }}}}
         run: for d in "$RUNNER_TEMP"/re/web-part-split-*; do n="${{d##*/web-part-}}"; [ -f "web-part/$n.rc" ] || {{ echo "取り直した：$n"; cp -R "$d/." .; }}; done
