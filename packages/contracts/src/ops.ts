@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:9dcb9012bca72e56
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:83197f90ed6f395c
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -8,7 +8,7 @@ export interface Ops {
   finishClaudeRun: { params: { id: string }; query: never; body: T.ClaudeRunResultInput; data: T.ClaudeRunView };
   stopActionRun: { params: { id: string }; query: never; body: T.ActionRunStopInput; data: T.ActionRunStopped };
   takeoverActionRun: { params: { id: string }; query: never; body: T.ActionRunTakeoverInput; data: T.ActionRunView };
-  listAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.AiConnections[] };
+  listAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.AiConnections };
   revokeAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   getApproval: { params: { id: string }; query: never; body: never; data: T.ApprovalDetail };
   approveApproval: { params: { id: string }; query: never; body: T.ApprovalApproveInput; data: T.ApprovalDecided };
@@ -148,7 +148,7 @@ export interface Ops {
   updateLayer: { params: { id: string }; query: never; body: T.LayerUpdateInput; data: T.LayerUpdated };
   getMe: { params: never; query: never; body: never; data: T.Me };
   updateMe: { params: never; query: never; body: T.MeUpdateInput; data: T.MeUpdated };
-  listMyAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyAiConnections[] };
+  listMyAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyAiConnections };
   revokeMyAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   uploadAvatar: { params: never; query: never; body: T.AvatarUploadInput; data: T.Avatar };
   regenerateBackupCodes: { params: never; query: never; body: T.SecurityEventsInput; data: T.BackupCodes };

@@ -274,11 +274,20 @@ export const ticketWith = (
   o: { stage?: string; priority?: string; milestone?: string | null },
 ): Promise<string> =>
   s.one(
-    `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, updated_by, priority, milestone_id)
+    `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, updated_by, priority, priority_reason, milestone_id)
      values ($1, $2, '', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null limit 1),
              coalesce($4::uuid, (select id from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null)),
-             '請求書を送る', $3, $3, $3, coalesce($5, 'mid'), $6) returning id`,
-    [w.tenantId, w.rootScope, w.member.id, o.stage ?? null, o.priority ?? null, o.milestone ?? null],
+             '請求書を送る', $3, $3, $3, coalesce($5, 'mid'), $7, $6) returning id`,
+    // 理由を必須にする段（高など）でも入るよう、段を指した時は理由も入れる（ticket_priorities の trigger・K-1422）
+    [
+      w.tenantId,
+      w.rootScope,
+      w.member.id,
+      o.stage ?? null,
+      o.priority ?? null,
+      o.milestone ?? null,
+      o.priority ? "急ぎの依頼" : null,
+    ],
   );
 export const addMile = async (w: World, name: string): Promise<string> =>
   ((await s.json(await s.call(w.admin, "POST", "/ticket_milestones", { name, due_on: "2026-12-25" }))).data as Row).id;

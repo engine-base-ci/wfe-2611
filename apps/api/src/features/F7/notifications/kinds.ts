@@ -99,7 +99,7 @@ export const KINDS: Readonly<Record<string, KindRule>> = {
   //   行き先はプランと請求の画面（プランを変えると使える）。文の決まった字は web の葉（notice-text.ts）
   "mcp.plan_closed": settingKind("/billing"),
   // AI のつなぎの取り消し（v1.0.5 K-1524・PM14 P55）：管理者がほかの人のつなぎを取り消した時に K-1514 の app.ai_connection_revoke_admin が書く。
-  //   行き先の頁 /account/ai は K-1524（束 3）が作るので、それまでは null（無い道は K461-API-015 が止める）。K-1524 が付け替える。
+  //   行き先はこの版では null のまま（決める人の答え answer=9333afd1fda1：凍った試験 K461-API-015 の行き先の一覧に /account/ai が無いため付け替えない）。
   //   文の決まった字は K-1518 が notice-text.ts に足す
   "ai.revoked": settingKind(null),
 };

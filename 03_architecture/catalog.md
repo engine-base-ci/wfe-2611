@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 359（作った 313・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
+API 359（作った 317・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
 
 ## 共通の処理
 
@@ -180,8 +180,8 @@ API 359（作った 313・後のフェーズの行為だけ 20）・前の道す
 | `setMyPassword` | POST /api/v1/me/password | 作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `changePassword` | PATCH /api/v1/me/password | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `getMySecurity` | GET /api/v1/me/security | 取得（me）— 2段階認証を設定する／パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-308 |
-| `listAiConnections` | GET /api/v1/ai-connections | 取得（ai-connections）— 人を招く（層・権限の束） | F10 | 契約だけ（501） | K-1524 |
-| `revokeAiConnection` | DELETE /api/v1/ai-connections/:id | 削除（ai-connections）— 人を招く（層・権限の束） | F10 | 契約だけ（501） | K-1524 |
+| `listAiConnections` | GET /api/v1/ai-connections | 取得（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
+| `revokeAiConnection` | DELETE /api/v1/ai-connections/:id | 削除（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
 | `listAuditEvents` | GET /api/v1/audit_events | 取得（audit_events）— 会社の記録を新しい順に読む（札・人・チケット・期間で絞る・50 件ずつ。会社全体は管理者・マネージャーは自分のグループの分） | F10 | 作った | K-823 |
 | `listGuestGroups` | GET /api/v1/guest-groups | 取得（guest-groups）— 人を招く（層・権限の束） | F10 | 作った | K-876 |
 | `createGuestGroup` | POST /api/v1/guest-groups | 作成・実行（guest-groups）— 人を招く（層・権限の束） | F10 | 作った | K-876 |
@@ -196,8 +196,8 @@ API 359（作った 313・後のフェーズの行為だけ 20）・前の道す
 | `updateLayer` | PATCH /api/v1/layers/:id | 更新（layers）— グループを作る・直す（メンバーの中） | F10 | 作った | K-70,K-803 |
 | `getMe` | GET /api/v1/me | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-833 |
 | `updateMe` | PATCH /api/v1/me | 更新（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-833 |
-| `listMyAiConnections` | GET /api/v1/me/ai-connections | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 契約だけ（501） | K-1524 |
-| `revokeMyAiConnection` | DELETE /api/v1/me/ai-connections/:id | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 契約だけ（501） | K-1524 |
+| `listMyAiConnections` | GET /api/v1/me/ai-connections | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-1524 |
+| `revokeMyAiConnection` | DELETE /api/v1/me/ai-connections/:id | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-1524 |
 | `uploadAvatar` | POST /api/v1/me/avatar | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-834 |
 | `requestEmailChange` | POST /api/v1/me/email-change | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-835 |
 | `verifyEmailChange` | POST /api/v1/me/email-change/verify | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-835 |

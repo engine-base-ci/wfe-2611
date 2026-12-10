@@ -25785,9 +25785,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/AiConnections'
+                    $ref: '#/components/schemas/AiConnections'
                   meta:
                     type: object
         '401':
@@ -39225,9 +39223,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/MyAiConnections'
+                    $ref: '#/components/schemas/MyAiConnections'
                   meta:
                     type: object
         '401':

@@ -583,6 +583,7 @@ test("K350-MS-001 幅 375（モック cred-list）：第 2 ナビはボタン「
   expect(all.map((x) => x.text)).toEqual([
     "プロフィール",
     "ログインと安全",
+    "つないだ AI",
     "PC と使った量",
     "預けたログイン情報",
     "お知らせ",
@@ -590,6 +591,7 @@ test("K350-MS-001 幅 375（モック cred-list）：第 2 ナビはボタン「
   const hrefOf: Record<string, string> = {
     プロフィール: "/account",
     ログインと安全: "/mfa-setup",
+    "つないだ AI": "/account/ai",
     "PC と使った量": "/setup/bridge",
     預けたログイン情報: "/settings/credentials",
     お知らせ: "/notifications",

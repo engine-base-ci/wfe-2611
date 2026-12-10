@@ -75,11 +75,33 @@ export function setupOrgTools(o: { toolFiles: readonly string[]; hooks: readonly
     loading ??= load();
     await loading;
   };
+  /** K-1103：招く口は席の上限（無料は 3 人まで）で止まる。土台の会社は社内 6 人なので、人数の上限を持たない
+   *  試験だけのプラン（limits に members が無い＝上限なし）の契約を会社ごとに 1 回だけ置く（invite-create.test.ts と同じ・プランの行はこの会社の中）。
+   *  同じ会社へ同時に呼ぶ試験（K1538-API-033）があるので、置く途中の約束を会社ごとに持って 2 回入れない */
+  const planned = new Map<string, Promise<void>>();
+  const unlimited = (tenantId: string): Promise<void> => {
+    let p = planned.get(tenantId);
+    if (!p) {
+      p = (async () => {
+        const plan = await a.f.admin.query<{ id: string }>(
+          "insert into plans (tenant_id, key, name, price_monthly, limits) values ($1, 'k1538-unlimited', 'K1538 の試験（上限なし）', 0, '{}'::jsonb) returning id",
+          [tenantId],
+        );
+        await a.f.admin.query(
+          "insert into subscriptions (tenant_id, plan_id, status_id, started_at) values ($1, $2, 'active', now() - interval '40 days')",
+          [tenantId, plan.rows[0]!.id],
+        );
+      })();
+      planned.set(tenantId, p);
+    }
+    return p;
+  };
   /** その人の会社の mcpWorld（無ければ作る）。人は後から足す（addPeople）・閉じたまとまりはその会社の分に合わせる */
   const worldOf = async (p: Person): Promise<Mcp> => {
     await h.ready();
     let x = worlds.get(p.tenantId);
     if (!x) {
+      await unlimited(p.tenantId);
       x = await mcpWorld(a.f, p.tenantId, [p], { tools: () => tools, hooks, limits: a.limits });
       worlds.set(p.tenantId, x);
     }

@@ -159,7 +159,9 @@ async function shapeOf(root: Locator): Promise<Shape> {
 }
 async function mockShape(page: Page, id: string, width: 700 | 375): Promise<Shape> {
   await page.goto(`/dev/mock/v105-claude-cards/${id}`);
-  return shapeOf(page.locator(`.ccw[data-w="${width}"] [data-card-state]`));
+  // lg-full は下絵で全画面（mode fullscreen）なので枠は "wide" と 375（700 の枠は無い）
+  const w = id === "lg-full" && width === 700 ? "wide" : String(width);
+  return shapeOf(page.locator(`.ccw[data-w="${w}"] [data-card-state]`));
 }
 const rgb = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -171,7 +173,8 @@ test.describe("K-1523 記録のカード", () => {
     page,
   }) => {
     for (const [id, s] of Object.entries(STATES)) {
-      for (const width of [700, 375] as const) {
+      // lg-full は全画面。下絵は幅 480 以下では全画面を出さず注だけ（モバイルは「Kaname で開く」へ・K1523-UI-021）なので広い枠とだけ比べる
+      for (const width of id === "lg-full" ? ([700] as const) : ([700, 375] as const)) {
         const want = await mockShape(page, id, width);
         for (const theme of ["light", "dark"] as const) {
           const h = await open(page, s.input, s.result, { toolCalls: s.calls ?? {}, width, theme, ...s.o });

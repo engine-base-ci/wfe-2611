@@ -1,7 +1,7 @@
 // K-220「PC をつなぐ（/setup/bridge）を新しい外枠に入れる」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：04_design/canvas/MePC.dc.html の外側（左のメニュー・上の帯・自分の設定の第 2 ナビ・本文の箱と見出し）。中身（PC の一覧・小窓）は K-230。
 //   画面の形（実装の役が作る）：外枠（components/k の Shell・K-138 の TicketShell を screen="bridge-setup" で使う）の本文に、
-//     aside[aria-label="自分の設定の中"]（見出し アカウント・分身・ワークスペースごと／項目 a 5 つ：名前の字は .k-me-sub-t）と
+//     aside[aria-label="自分の設定の中"]（見出し アカウント・分身・ワークスペースごと／項目 a 6 つ（v1.0.5 K-1524 の「つないだ AI」を足した）：名前の字は .k-me-sub-t）と
 //     section.k-page.k-me-page[aria-labelledby="connect-pc-title"]（見出しの行 .k-page-head に h1「PC と使った量」（キャンバス MePC）と説明・下に K-57 の中身）。
 //   口（API）とこの PC の中だけの口（127.0.0.1:38617）は網の手前で差し替える（本人の Bridge に届かせない：つながらない扱いで止める）。
 //   期待は決める人の決まり（D-143.1 新しい外枠・D-144.6 PC をつなぐはこのチケットで新しい外枠へ・D-145.9 キャンバスに在る物は出し、使えない物はグレーで押せない）。
@@ -140,7 +140,7 @@ test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使
   await expectArrived(page, /\/setup\/bridge$/);
 });
 
-test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワークスペースごと。項目は プロフィール・ログインと安全・PC と使った量・預けたログイン情報・お知らせ の順で、PC と使った量 が今いる項目（aria-current=page・白い地・600）", async ({
+test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワークスペースごと。項目は プロフィール・ログインと安全・つないだ AI（v1.0.5 K-1524）・PC と使った量・預けたログイン情報・お知らせ の順で、PC と使った量 が今いる項目（aria-current=page・白い地・600）", async ({
   page,
 }) => {
   await mockApi(page, { devices: [{ state: "live" }] });
@@ -150,7 +150,14 @@ test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワーク�
   for (const h of ["アカウント", "分身", "ワークスペースごと"])
     await expect(sub.getByText(h, { exact: true })).toBeVisible();
   const names = (await sub.locator(".k-me-sub-t").allInnerTexts()).map((x) => x.trim());
-  expect(names).toEqual(["プロフィール", "ログインと安全", "PC と使った量", "預けたログイン情報", "お知らせ"]);
+  expect(names).toEqual([
+    "プロフィール",
+    "ログインと安全",
+    "つないだ AI",
+    "PC と使った量",
+    "預けたログイン情報",
+    "お知らせ",
+  ]);
   expect(await sub.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(237, 240, 244)");
   expect(await sub.evaluate((e) => getComputedStyle(e).borderRightColor)).toBe("rgb(221, 226, 233)");
   const head = sub.locator(".k-me-sub-h").first();

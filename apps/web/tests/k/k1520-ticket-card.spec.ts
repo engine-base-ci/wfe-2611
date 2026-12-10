@@ -492,7 +492,7 @@ test.describe("K-1520 1 本のカード", () => {
     }
   });
 
-  test("K1520-UI-023 入力の後に取りやめ（tool-cancelled）：取りやめの形 → もう一度読むで get_ticket を入力の id で 1 回", async ({
+  test("K1520-UI-023 入力の後に取りやめ（tool-cancelled）：取りやめの形 → もう一度読むで get_ticket を入力の id で 1 回・読めたら run_get を 1 回で「Claude に頼む」が押せる", async ({
     page,
   }) => {
     const h = await open(page, null, { get_ticket: [got(detail())], run_get: [run()] });
@@ -504,9 +504,14 @@ test.describe("K-1520 1 本のカード", () => {
     await expect(h.frame.getByText("もう一度読むと、チケットを表示します。")).toBeVisible();
     await expect(h.frame.getByRole("button")).toHaveText(["Kaname で開く", "もう一度読む"]);
     await h.frame.getByRole("button", { name: "もう一度読む" }).click();
-    const calls = await h.waitCalls("tools/call", 1);
-    expect(calls[0]!.params).toEqual({ name: "get_ticket", arguments: { ticket_id: ID } });
+    // 読み直しの後も、ふつうに開いた時と同じく実行の状態を 1 回読む（answer=d666a4685488）
+    const calls = await h.waitCalls("tools/call", 2);
+    expect(calls.map((c) => c.params)).toEqual([
+      { name: "get_ticket", arguments: { ticket_id: ID } },
+      { name: "run_get", arguments: { ticket_id: ID } },
+    ]);
     await expect(state(h)).toHaveAttribute("data-card-state", "one-normal");
+    await expect(askBtn(h)).toBeEnabled();
   });
 
   test("K1520-UI-024 Claude が ui/initialize に答えない → 棒（aria-busy）／誤りで答える → カードを表示できない", async ({

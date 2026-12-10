@@ -554,13 +554,16 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
     await h.ready();
     const w = await h.world();
     const sc = ok(await tool(w.member, "update_my_profile", { call_name: "すずき", timezone: "UTC" }));
-    expect(sc).toEqual((await direct(w.member, "GET", "/me")).body);
+    // 答えは口（PATCH /me updateMe）の 200 の体（K-833 の形・GET /me の体とは欄が違う）。変わった値は別の読み（GET /me）にも出る
     const me = JSON.stringify(sc);
     expect(me).toContain("すずき");
     expect(me).toContain("UTC");
+    const read = (await direct(w.member, "GET", "/me")).body;
+    expect(JSON.stringify(read)).toContain("すずき");
+    expect(JSON.stringify(read)).toContain("UTC");
     apiRefused(await tool(w.member, "update_my_profile", { name: "　" }), 422, "E-ME-001");
     shapeRefused(await tool(w.member, "update_my_profile", { email: "x@example.com" }));
-    expect((await direct(w.member, "GET", "/me")).body).toEqual(sc);
+    expect((await direct(w.member, "GET", "/me")).body).toEqual(read);
   });
 
   it("K1536-API-018 get_notification_settings：口と同じ体を返す・workspace_id で入っている別の会社の設定を読む・入っていない会社は口の 404 がそのまま isError", async () => {

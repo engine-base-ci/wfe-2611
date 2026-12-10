@@ -93,6 +93,8 @@ export interface WorldOptions {
   app?: Any;
   /** 口の外の受け口を道に差す（例 { "/api/uploads": inquiryUploadRoute(...) }）。ToolContext.send の API の住所の下はここに届く */
   mounts?: Record<string, Any>;
+  /** 口の住所（ToolContext.send がアプリへ送る頭）。既定は API。口の hooks の config.baseUrl と揃える（K-1537 の上げる先 upload_url） */
+  apiBaseUrl?: string;
   /** 外へ送る港（本物は関門 C1 の executeAction）。既定は sent に残して 200・体 null */
   sendOut?: Any;
   /** 鍵の確かめを本物（K-1514 の createOAuthTokenCheck → route.ts の principalOf）にする。keys・terms は効かない（状態は DB から） */
@@ -267,7 +269,7 @@ export async function mcpWorld(
     verifyToken: verify,
     loadCard: async (name: string) => (name === "list" ? "<!doctype html><p>一覧のカード</p>" : null),
     webBaseUrl: WEB,
-    apiBaseUrl: API,
+    apiBaseUrl: o.apiBaseUrl ?? API,
     sendOut,
     resourceMetadataUrl: PRM,
     allowedOrigins: ["https://claude.ai", WEB],
