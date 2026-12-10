@@ -6,7 +6,8 @@
   "fields": {
    "tests": "tests",
    "changes": "changes",
-   "depends_on": "depends_on"
+   "depends_on": "depends_on",
+   "parent": "parent"
   }
  },
  "tests": [
