@@ -3,8 +3,7 @@
 //   道具の名前（hostContext.toolInfo・決め P22）と入力と答えを送る。答えは K-1519 の okResult・errResult で作る。材料は値だけの ./k1521-confirm-data（決め P19）。
 //   カードが送った tools/call・ui/message・ui/open-link は作り物の Claude が控える（控えと画面の印を待つ・時間で待たない）。
 //   行 ID は 11_tickets/K-1521.md の表。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
-import { expect, test } from "@playwright/test";
-import { expectDisabled } from "../_lib/hydrated";
+import { expect, test, type Locator } from "@playwright/test";
 import { WEB, cardOverflowX, errResult, okResult, openCard } from "./mcp-card-host";
 import {
   AUTH_TEXT,
@@ -24,6 +23,10 @@ import {
   updateBody,
   updateInput,
 } from "./k1521-confirm-data";
+
+/** 押せない（K-1519 の Act の off＝button の disabled 属性）。カードは主の iframe の中で手当ての門（HydrationGate・data-k-gate）を持たず、
+ *  主の頁にも門が無いので、apps/web/tests/_lib/hydrated.ts の expectDisabled（頁の門を待つ）は使えない（k1522-run-kit.ts の expectOff と同じ確かめ） */
+const expectOff = (target: Locator, message: string) => expect(target, message).toHaveAttribute("disabled");
 
 test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude）", () => {
   test("K1521-UI-001 幅 700・375 × 明るい・暗いで、作る・直す・渡すのカードが横に溢れず、2 つの操作がカードの中に収まる", async ({
@@ -83,7 +86,7 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
     });
     await expect(card.card).toHaveAttribute("aria-busy", "true");
     const busy = card.card.getByRole("button", { name: "作っています…" });
-    await expectDisabled(busy, "送る間の「作っています…」は押せない");
+    await expectOff(busy, "送る間の「作っています…」は押せない");
     await busy.click({ force: true });
     await card.releaseToolCall();
     await expect(card.card).toHaveAttribute("data-card-state", "done");
@@ -138,7 +141,7 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
       toolResult: okResult(createBody(), null),
       toolCalls: { create_ticket: [okResult(createdBody(), null)] },
     });
-    await expectDisabled(card.card.getByRole("button", { name: "Kaname で開く" }), "画面の元が無いと開けない");
+    await expectOff(card.card.getByRole("button", { name: "Kaname で開く" }), "画面の元が無いと開けない");
     await card.card.getByRole("button", { name: "作る", exact: true }).click();
     await expect(card.card).toHaveAttribute("data-card-state", "done");
     expect(await card.calls("ui/open-link")).toEqual([]);
@@ -155,10 +158,7 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
     });
     await expect(card.card).toHaveAttribute("data-card-state", "off-plan");
     await expect(card.card.getByText("チケットを作る", { exact: true })).toBeVisible();
-    await expectDisabled(
-      card.card.getByRole("button", { name: "作る", exact: true }),
-      "プランで閉じた「作る」は押せない",
-    );
+    await expectOff(card.card.getByRole("button", { name: "作る", exact: true }), "プランで閉じた「作る」は押せない");
     await expect(card.card.getByText(PLAN_WHY_CREATE)).toBeVisible();
     expect(await card.calls("tools/call")).toEqual([]);
   });
@@ -192,7 +192,7 @@ test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude�
     });
     await expect(card.card).toHaveAttribute("data-card-state", "auth");
     const login = card.card.getByRole("button", { name: "Kaname にログインする" });
-    await expectDisabled(login, "画面の元が無いとログインを開けない");
+    await expectOff(login, "画面の元が無いとログインを開けない");
     await login.click({ force: true });
     expect(await card.calls("ui/open-link")).toEqual([]);
   });
