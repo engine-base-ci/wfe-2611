@@ -14,7 +14,7 @@ import unittest
 
 import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from k640_runs_on_test import default_of  # noqa: E402  変数 CI_RUNNER が無いときの台（K-640）
+from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
@@ -70,9 +70,13 @@ class StagingWorkflow(unittest.TestCase):
         self.assertNotIn("e2e", load("v3-gate.yml")["jobs"], "ふだんの CI に、staging を指す組が残っている")
         self.assertNotIn("has-ui", text("v3-gate.yml"), "頭の注釈や条件に、札で起きる e2e の書き方が残っている")
 
-    def test_K204_CI_003_own_vm_only(self) -> None:
-        self.assertEqual(default_of(job()["runs-on"]), ["self-hosted", "linux-vm"], "変数 CI_RUNNER が無ければ自分の VM（K-640）")
-        self.assertNotRegex(text(), r"ubuntu-|macos-|windows-", "GitHub の台を使わない")
+    def test_K204_CI_003_hosted_runner_only(self) -> None:
+        # 2026-12-04 から CI は GitHub の使い捨ての台だけ（自分の VM の前提は捨てた・answer=0e6a38cd9b85）。秘密は Environment staging の道と
+        #   main だけの条件（K204-CI-014）で守る。台は組ごとに新しく、前の回の物（cache）を使わない・時間の上限を持つ
+        self.assertEqual(runner_of(job()["runs-on"]), HOSTED, "GitHub の使い捨ての台（K-640）")
+        self.assertNotRegex(text(), r"self-hosted|linux-vm|macos-|windows-", "自分の台・Linux でない台を使わない")
+        self.assertNotIn("actions/cache", text(), "前の回の物を使い回さない")
+        self.assertEqual(job().get("timeout-minutes"), 30, "時間の上限（30 分）")
 
     def test_K204_CI_004_secrets_only_where_needed(self) -> None:
         wf = load()

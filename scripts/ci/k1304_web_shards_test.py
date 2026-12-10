@@ -174,7 +174,7 @@ class OnePart(unittest.TestCase):
         for raw in ("", '["all"]'):
             ctx = web_ctx("all", "1", raw)
             self.assertEqual(ev(parts, ctx), ["all"], raw or "出力が空（static が赤）でも all")
-            self.assertEqual(ev(web["name"], ctx), "web", "1 組の回の組の名前は今と同じ web")
+            self.assertNotIn("name", web, "束の形は組の name を書かない（GitHub が組の鍵と matrix から「web (<組>)」と付ける・式の名前を残さない・answer=0e6a38cd9b85）")
             names = upload_names(runs("web", ctx), ctx)
             self.assertEqual(sorted(names), ["ci-results", "junit-web"])
         self.assertEqual(ev(web["env"]["WEB_SHARDS"], web_ctx("all", "")), "1")
@@ -420,7 +420,7 @@ class ManyWorkflow(unittest.TestCase):
         seen: list[str] = []
         for p in parts:
             ctx = web_ctx(p, "4", raw)
-            self.assertEqual(ev(web["name"], ctx), f"web ({p})")
+            self.assertNotIn("name", web, "束の形は組の name を書かない（GitHub が組の鍵と matrix から「web (<組>)」と付ける・式の名前を残さない・answer=0e6a38cd9b85）")
             names = upload_names(runs("web", ctx), ctx)
             self.assertEqual(names, [f"web-part-{p}"], p)
             seen += names
@@ -452,8 +452,8 @@ class ManyWorkflow(unittest.TestCase):
         self.assertEqual(str(junit["if"]), "always()")
 
     def test_K1304_CI_011_static_outputs_and_browser_cache(self) -> None:
-        """K1304-CI-011 static の組が変数を env で受けて web_shards・web_parts を出す（命令の文字に変数を入れない）。ブラウザの取り込みの使い回しは
-        GitHub の台だけで、playwright install の前に在り、install の命令は変えない"""
+        """K1304-CI-011 static の組が変数を env で受けて web_shards・web_parts を出す（命令の文字に変数を入れない）。ブラウザは回ごとに入れ
+        （束の形は actions/cache を外した・前の回の物を使い回さない・answer=0e6a38cd9b85）、install は 1 つで命令は変えない"""
         st = JOBS["static"]
         sh = [s for s in st["steps"] if s.get("id") == "shards"]
         self.assertEqual(len(sh), 1)
@@ -466,12 +466,7 @@ class ManyWorkflow(unittest.TestCase):
         steps = JOBS["web"]["steps"]
         cache = [i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/cache@")]
         pw = [i for i, s in enumerate(steps) if "playwright install" in str(s.get("run", ""))]
-        self.assertEqual((len(cache), len(pw)), (1, 1))
-        self.assertLess(cache[0], pw[0])
-        c = steps[cache[0]]
-        self.assertEqual(c["with"]["path"], "~/.cache/ms-playwright")
-        self.assertTrue(ev(c["if"], web_ctx("all", "1", hosted=True)))
-        self.assertFalse(ev(c["if"], web_ctx("all", "1", hosted=False)), "自分の台は像に残るので GitHub の cache に上げ下ろししない（K-172）")
+        self.assertEqual((len(cache), len(pw)), (0, 1), "ブラウザの cache の上げ下ろしは無く、install は 1 つ")
         self.assertEqual(str(steps[pw[0]]["run"]).split("#")[0].strip(), "pnpm --filter @kaname/web exec playwright install --with-deps chromium")
 
     def test_K1304_CI_012_entrance(self) -> None:
@@ -574,7 +569,11 @@ class StaticSplit(unittest.TestCase):
         self.assertEqual(web_run.parts(1, GATE_IDS, "static"), ["all"])
         with tempfile.TemporaryDirectory() as t:
             out = pathlib.Path(t) / "out"
-            code, calls, _ = go(["shards", "--github-output", str(out)], {"WEB_SHARDS_VAR": "4", "WEB_SPLIT": "static"}, ROOT)
+            # 組の数は前の回の時間（scripts/ci/web-times.json・by_time）でも増える。ここは「static は split-1〜N と専用の段を出す」を見るので、
+            #   時間の無い回（WEB_TIMES が空の {}：変数の数 4 のまま）にする（時間で増える形は by_time の行が見る）
+            empty = pathlib.Path(t) / "times.json"
+            empty.write_text("{}", encoding="utf-8")
+            code, calls, _ = go(["shards", "--github-output", str(out)], {"WEB_SHARDS_VAR": "4", "WEB_SPLIT": "static", "WEB_TIMES": str(empty)}, ROOT)
             got = dict(ln.split("=", 1) for ln in out.read_text(encoding="utf-8").splitlines())
             self.assertEqual((code, calls, json.loads(got["web_parts"])), (0, [], web_run.parts(4, GATE_IDS, "static")))
             out2 = pathlib.Path(t) / "out2"
