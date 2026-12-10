@@ -211,8 +211,9 @@ describe("K-1537 読む", () => {
   it("K1537-API-004 get_my_inquiry は 7 欄と messages と context。運営の返事は ops・社内メモは出ない。読むと返事の印が消える（Claude で読んだ＝本人が読んだ・answer=6b28874e9a7d）。id の前後の空白は外して読む（P5）", async () => {
     const me = await client(w);
     const id = String((await t.ask(w.asker))["id"]);
-    await t.opsReply(id, "PC を再起動してください", { afterSec: 5 });
-    await t.opsReply(id, "社内だけのメモ", { note: true, afterSec: 6 });
+    // 返事は本人の書き込みの後・読む前（afterSec 0＝置いた時の今）。先に置くと順が逆、後の時刻だと読んでも未読のまま
+    await t.opsReply(id, "PC を再起動してください", { afterSec: 0 });
+    await t.opsReply(id, "社内だけのメモ", { note: true, afterSec: 0 });
     const before = list(await me.call("list_my_inquiries", {})).find((x) => x["id"] === id)!;
     expect(before["has_unread_reply"]).toBe(true);
     const r = await me.call("get_my_inquiry", { inquiry_id: id });
