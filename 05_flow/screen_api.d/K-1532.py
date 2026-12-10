@@ -35,6 +35,16 @@ VALUE_RANGES = {
                         "reason": {"maxLength": 500}},
 }
 
+# 契約に書けない値の決まり（outcome の値で必須が変わる・口の振る舞いのまま 422）。422 の説明と x-unexpressible-422 に書く（K-144 SHAPE-024）。
+#   字は scripts/ci/contract_shape.d/K-1532.py の UNEXPRESSIBLE_422 と同じ
+UNEXPRESSIBLE_422 = {
+    "finishClaudeRun": [
+        "outcome が done で artifact が無いか空白だけ（欄 artifact）",
+        "outcome が failed で reason が無いか空白だけ（欄 reason）",
+        "checks の要素の id がそのチケットの確認項目でない・同じ id が 2 回・ok が真偽でない・note が 501 字以上（欄 checks）",
+    ],
+}
+
 _RUN_VIEW = {
     "ticket": "object",
     "todo": "object",

@@ -229,8 +229,9 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect(rows.map((x) => x["id"])).toEqual([now, old]);
     expect(rows[0]!["state"]).toBe("waiting");
     expect(rows[1]!["state"]).toBe("declined");
-    expect((rows[0]!["to"] as Json)["id"]).toBe(w.suzuki.id);
-    expect((rows[0]!["from"] as Json)["id"]).toBe(w.boss.id);
+    // 口の行の人は { member_id, display_name }（app.ticket_handovers_read の形）
+    expect((rows[0]!["to"] as Json)["member_id"]).toBe(w.suzuki.id);
+    expect((rows[0]!["from"] as Json)["member_id"]).toBe(w.boss.id);
     expect(rows[0]!["can"]).toBeTypeOf("object");
     const api = await h.json(await h.req("GET", `/tickets/${t.id}/handovers`, { headers: w.boss.auth }));
     expect(rows).toEqual(api["data"]);
@@ -327,12 +328,13 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect((await h.handoversOf(t.id)).length).toBe(1);
   });
 
-  it("K1531-API-009 渡す：閲覧のみの人は下書きも直にも 403 E-HND-002・渡しは増えない", async () => {
+  it("K1531-API-009 渡す：閲覧のみの人は下書きは 403 E-HND-002・直には 403 FORBIDDEN（入口の行の確かめ）・渡しは増えない", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
     refused(await call(w.viewer, "create_ticket_handover", passArgs(t.id, w.sato)), 403, "E-HND-002");
-    refused(await call(w.viewer, "create_ticket_handover", passArgs(t.id, w.sato, { direct: true })), 403, "E-HND-002");
+    // 直には書く口 createTicketHandover の入口の行の確かめ（app.ticket_writable）で止まる。番号は入口の共通の物（呼んだ口のまま）
+    refused(await call(w.viewer, "create_ticket_handover", passArgs(t.id, w.sato, { direct: true })), 403, "FORBIDDEN");
     expect((await h.handoversOf(t.id)).length).toBe(0);
   });
 
@@ -460,7 +462,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect(await h.assigneeOf(t.id)).toBe(w.boss.id);
   });
 
-  it("K1531-API-017 答える：理由の無い断りは 422・答える人でない人は 403 E-HND-002・決まった渡しは 409 E-HND-005", async () => {
+  it("K1531-API-017 答える：理由の無い断りは 422・答える人でない人は 403 FORBIDDEN（入口の行の確かめ）・決まった渡しは 409 E-HND-005", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
@@ -482,7 +484,7 @@ describe("K-1531 MCP の道具：渡す", () => {
         direct: true,
       }),
       403,
-      "E-HND-002",
+      "FORBIDDEN",
     );
     expect((await h.handover(id))?.["state"]).toBe("waiting");
     const t2 = await h.ticket(w);
@@ -512,14 +514,15 @@ describe("K-1531 MCP の道具：渡す", () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    const id = await h.waiting(w, { ticketId: t.id, kind: "distribute", from: w.mgr, to: null, toScope: w.co.eg });
+    // 配ったのは boss（既定）。配った人は答える人でない（app.handover_answerer）ので、mgr は配った人にしない
+    const id = await h.waiting(w, { ticketId: t.id, kind: "distribute", to: null, toScope: w.co.eg });
     const r = await call(w.mgr, "claim_ticket_handover", { handover_id: id, member_id: w.sato.id });
     expect(r.isError ?? false).toBe(false);
     expect(await h.assigneeOf(t.id)).toBe(w.sato.id);
     expect((await h.handover(id))?.["state"]).not.toBe("waiting");
   });
 
-  it("K1531-API-019 引き取る：答える人でない人は 403 E-HND-002・グループの外の人は 409 E-HND-150・担当者は替わらない", async () => {
+  it("K1531-API-019 引き取る：答える人でない人は 403 FORBIDDEN（入口の行の確かめ）・グループの外の人は 409 E-HND-150・担当者は替わらない", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
@@ -527,7 +530,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     refused(
       await call(w.sato, "claim_ticket_handover", { handover_id: id, member_id: w.jdMember.id }),
       403,
-      "E-HND-002",
+      "FORBIDDEN",
     );
     refused(await call(w.jdMgr, "claim_ticket_handover", { handover_id: id, member_id: w.sato.id }), 409, "E-HND-150");
     expect(await h.assigneeOf(t.id)).toBe(w.boss.id);
@@ -548,13 +551,13 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect((await h.notes(w.sato.id, "handover.reminded")).length).toBe(1);
   });
 
-  it("K1531-API-021 促す・取り下げる：渡した人でない人は 403 E-HND-002・何も変わらない", async () => {
+  it("K1531-API-021 促す・取り下げる：渡した人でない人は 403 FORBIDDEN（入口の行の確かめ）・何も変わらない", async () => {
     await ready();
     const w = await h.world();
     const t = await h.ticket(w);
     const id = await h.waiting(w, { ticketId: t.id });
-    refused(await call(w.suzuki, "remind_ticket_handover", { handover_id: id }), 403, "E-HND-002");
-    refused(await call(w.suzuki, "withdraw_ticket_handover", { handover_id: id }), 403, "E-HND-002");
+    refused(await call(w.suzuki, "remind_ticket_handover", { handover_id: id }), 403, "FORBIDDEN");
+    refused(await call(w.suzuki, "withdraw_ticket_handover", { handover_id: id }), 403, "FORBIDDEN");
     const row = await h.handover(id);
     expect(row?.["state"]).toBe("waiting");
     expect(row?.["reminded_at"]).toBeNull();

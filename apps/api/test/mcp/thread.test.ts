@@ -446,13 +446,14 @@ describe("K-1528 決定", () => {
     expect(sc(await m.call(h.viewer, "list_ticket_decisions", { ticket_id: t.id })).meta).toEqual({ can_write: false });
   });
 
-  it("K1528-API-022 list_ticket_decisions の守り：別の会社の人・見えない人は 404・E-PAGE-001", async () => {
+  it("K1528-API-022 list_ticket_decisions の守り：別の会社の人・見えない人は 404・NOT_FOUND（入口の行の確かめ）", async () => {
     const t = await h.ticket();
+    // 見えないチケットは口の入口の行の確かめ（4.1）で止まる。番号は入口の共通の物（呼んだ口のまま・関数まで届かない）
     for (const p of [h.outsider, h.stranger])
       expect(err(await m.call(p, "list_ticket_decisions", { ticket_id: t.id })), p.id).toEqual({
         isError: true,
         status: 404,
-        code: "E-PAGE-001",
+        code: "NOT_FOUND",
       });
   });
 
