@@ -1,5 +1,0 @@
-{
- "reads_ok": {
-  "apps/web/test/k1549-saved-repeat.test.ts": "字の検査（K1549-UN-007）が apps/web/features/F10/ws/settings-screen.tsx・apps/web/features/F10/account/profile-screen.tsx・apps/web/features/F4/items/panel-value.tsx を readFileSync で字として読み、送る前に repeatsSaved で止め、成功の後に { shown, value } を覚えるかを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1549"
- }
-}
