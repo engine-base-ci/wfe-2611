@@ -246,6 +246,13 @@
     "apps/web/styles/brand-welcome.generated.css"
    ],
    "by": "K1335-KIT-002（作り手 gen_kit.py を一時の置き場で流してバイトで比べる。作り直しに fontTools が要るので generators に載せない）"
+  },
+  {
+   "outputs": [
+    ".github/CODEOWNERS",
+    ".github/workflows/tf-gate.yml"
+   ],
+   "by": "作り手は ticket-flow の setup.py gate（.github の下・ticket-flow.yaml の code_paths と approvers から書く。スキルの台本で、版の中に作り手が無いので generators に載せない）。今の物かは setup.py check と tf-gate の確かめが見て、入れるのは PM の本線の直しの PR（tf-fix/<名前>）"
   }
  ],
  "history": [
