@@ -412,6 +412,10 @@ on:
         description: "赤を直した回：前の回の版（40 桁のコミット）。全部（scope=full）の回は使わない"
         type: string
         default: ''
+      pending:
+        description: "束の CI：同じ版でまだ入っていない束のチケットの試験（ticket-flow の bundle.ci_fields が渡す・受けるだけ。外す物は ci_scope が自分で出す・R-302）"
+        type: string
+        default: ''
       target:
         description: "取り込む先の枝の名前（G61 が比べる元の先祖かを確かめる。act_ci.sh が台の側で決めて渡す・枝の中のファイルから読まない・K-143）"
         type: string
@@ -455,7 +459,7 @@ jobs:
 {SPEC_OWN_SHARDS_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'spec')}{hook_note('"$RUNNER_TEMP/gate-logs"')}{junit_up("spec")}{DB_STOP}{SPEC_MORE}{SPEC_PARTS}
   task-gate:
     runs-on: {RUNS_ON}
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/')
+    if: ${{{{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/') }}}}   # 前の組の赤で飛ばさない（R-308）
     needs: [{', '.join(SPEC_GROUPS)}]
     steps:
 {PYS}      - name: "ブランチ名からタスク ID を取る（task/T-A-01 → T-A-01）"
