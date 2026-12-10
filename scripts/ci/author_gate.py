@@ -4,7 +4,11 @@
   python3 scripts/ci/author_gate.py --base-ref <比べる元> [--config <設定>]
 
 見るのは `git log <比べる元>..HEAD` の全部（取り込みのコミットも、取り込みで入ってきた側も）の author のメールだけ。
-committer・名義の名前は見ない。`.mailmap` は効かせない（コミットに書いてある名義そのもの）。
+名義の名前は見ない。`.mailmap` は効かせない（コミットに書いてある名義そのもの）。
+committer は、GitHub が PR を合わせて作ったコミットを見分けるためだけに読む（bundle_commits.github_pr_merge：committer が
+GitHub <noreply@github.com> で、親 2 つの「Merge pull request #<数> from …」か、親 1 つの件名の末「 (#<数>)」か件名が HEAD の束の並びに在る束の形）。そのコミットの author は
+合わせのボタンを押した人の GitHub の名義で、手元の git の名義ではないので見ない（v1.0.5 の版の回で r/<版> の合わせ 48 本が赤になった）。
+GitHub の画面で手で書いたコミット（件名に PR の番号が無い）は今までどおり見る。
 最後の「@」の後ろ全部が、設定（既定は台本の隣の author_gate.json）の allowed_domains のどれかと同じなら合う
 （大文字小文字は同じと見る。似せたドメイン・下の階のドメイン・「@」の無い名義は合わない）。
 
@@ -20,6 +24,9 @@ import pathlib
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import bundle_commits  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONFIG_NAME = "author_gate.json"
@@ -62,24 +69,32 @@ def github_pr_merge_head() -> bool:
     return bool(head) and head == os.environ.get("GITHUB_SHA", "") and run_git("rev-parse", "-q", "--verify", "HEAD^2").returncode == 0
 
 
-def authors_since(base_ref: str) -> list[tuple[str, str]]:
-    """比べる元より後ろのコミットの（短い番号, author のメール）。比べる元が読めなければ GateError"""
+def authors_since(base_ref: str) -> tuple[list[tuple[str, str]], int]:
+    """比べる元より後ろのコミットの（短い番号, author のメール）と、見ない GitHub の PR の合わせの数。比べる元が読めなければ GateError"""
     if not base_ref or base_ref.startswith("-"):
         raise GateError("比べる元が空か、参照の形でない（--base-ref に本線との分かれ目を渡す）")
     if run_git("rev-parse", "--verify", "-q", f"{base_ref}^{{commit}}").returncode != 0:
         raise GateError("比べる元が読めない（無い参照・無いコミット）")
     tip = ["HEAD^@"] if github_pr_merge_head() else ["HEAD"]   # PR の回の HEAD は GitHub が作る合わせのコミット：誰も積んでいないので見ない（親は見る）
-    r = run_git("log", "--no-mailmap", "-z", f"--abbrev={SHORT_SHA}", "--format=%h%x09%ae", f"^{base_ref}", *tip, "--")
+    r = run_git("log", "--no-mailmap", "-z", f"--abbrev={SHORT_SHA}", "--format=%h%x1f%ae%x1f%cn%x1f%ce%x1f%p%x1f%s",
+                f"^{base_ref}", *tip, "--")
     if r.returncode != 0:
         raise GateError("比べる元から HEAD までの履歴が読めない")
-    rows = []
+    try:
+        bundles = bundle_commits.bundles_at(".", "HEAD")
+    except bundle_commits.BundleListError as e:
+        raise GateError(str(e)) from e
+    rows, merged = [], 0
     for rec in r.stdout.split("\0"):
         rec = rec.strip("\n")
         if not rec:
             continue
-        sha, _, mail = rec.partition("\t")
+        sha, mail, cname, cmail, parents, subject = (rec.split("\x1f", 5) + [""] * 6)[:6]
+        if bundle_commits.github_pr_merge(cname, cmail, len(parents.split()), subject, bundles):
+            merged += 1
+            continue
         rows.append((sha, mail))
-    return rows
+    return rows, merged
 
 
 def domain_of(mail: str) -> str | None:
@@ -101,14 +116,14 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         allowed = load_domains(pathlib.Path(a.config))
-        rows = authors_since(a.base_ref)
+        rows, merged = authors_since(a.base_ref)
     except GateError as e:
         print(f"★ {e}")
         print("FAIL")
         return 1
     bad = [(sha, dom) for sha, dom in ((s, domain_of(m)) for s, m in rows)
            if dom is None or dom.lower() not in allowed]
-    print(f"コミット {len(rows)} 本を見た（author のメールのドメインだけ）")
+    print(f"コミット {len(rows)} 本を見た（author のメールのドメインだけ・GitHub が作った PR の合わせ {merged} 本は見ない）")
     for sha, dom in bad:
         print(f"★ {sha} 名義がチームの物でない（{shown(dom)}）。`git config user.email` を確かめ、"
               "積んだコミットは名義を付け直す（git commit --amend --reset-author --no-edit）")

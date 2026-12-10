@@ -153,12 +153,12 @@ def _drop(v: list[str], ex: dict) -> list[str]:
 
 def apply(cs: ModuleType, p: dict, ex: dict[str, list[str]], rules: dict, tickets: tuple[str, ...] | list[str] = ()) -> dict:
     """外す試験を全部の一覧から除いた新しい答え（元の p は変えない）。理由に 1 行ずつ書く。pending に外す元を持たせる"""
-    pending = {"tickets": list(tickets), "tests": dict(ex)}
     if not ex:
-        return {**p, "excluded_tests": {}, "pending": pending}
+        return {**p, "excluded_tests": {}, "pending": {"tickets": list(tickets), "tests": {}}}
     if p["mode"] != "full":
         ex = {**ex, **{f: ["木の全体を読む試験・版の回で流す"] for f in WHOLE_TREE_TESTS if f not in ex}}
-    q = {**p, "excluded_tests": dict(ex), "jobs": dict(p["jobs"]), "pending": pending}
+    # 外す元（spec の組の G65・G47 が読む）と外した試験は同じ物（木の全体を読む試験も外す元に入れる・PEND-051）
+    q = {**p, "excluded_tests": dict(ex), "jobs": dict(p["jobs"]), "pending": {"tickets": list(tickets), "tests": dict(ex)}}
     for k in ("unit_files", "py_tests", "ticket_web_tests", "web_g48", "web_g59"):
         if k in p:
             q[k] = _drop(list(p[k] or []), ex)

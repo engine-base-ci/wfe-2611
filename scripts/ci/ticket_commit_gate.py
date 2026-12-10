@@ -2,9 +2,19 @@
 """No Ticket, No Commit（D-128.147）：決まりを始めたコミットより後のコミットは、どれもメッセージにチケットの番号（K-数字）を持つ。
   python3 scripts/ci/ticket_commit_gate.py             START..HEAD のコミットを見る（START は決まりを始めた時点の先頭のコミット）
   python3 scripts/ci/ticket_commit_gate.py --selftest  番号の無いメッセージが赤になるか
+
+チケットの番号を持つと見るのは 3 つ（v1.0.5 の版の回で束と GitHub の合わせ 192 本が赤になった・bundle_commits.py）：
+  ① 件名に K-数字 がある
+  ② 束の形（件名の頭が束の番号か「… into b/<束の番号>」の取り込み）で、その束が HEAD の束の並び 11_tickets/bundles/<版>.yaml に在る
+     （ticket-flow の commit.pattern の {id} は束の番号か束のチケットの番号。束のチケットは並びに書いてある）
+  ③ GitHub が PR を合わせて作った親 2 つのコミット（committer が GitHub・「Merge pull request #<数> from」）。中身は入ってきた側のコミットで、
+     それぞれをこの検査が見る。親 1 つの squash は中身を持つので ① か ② が要る
 """
 from __future__ import annotations
-import re, subprocess, sys
+import os, re, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bundle_commits  # noqa: E402
 
 START = "2fc247a62ee2c34dd400118e301514c00b922777"   # 2026-11-05：この時点の先頭のコミット。これより前は決まりを始める前なので見ない
 TICKET = re.compile(r"\bK-\d+\b")
@@ -18,21 +28,46 @@ EXEMPT = {
 }
 
 
-def bad(messages: list[tuple[str, str]]) -> list[str]:
-    return [f"{sha[:10]} {subj}" for sha, subj in messages if not TICKET.search(subj) and not any(sha.startswith(k) for k in EXEMPT)]
+def bad(messages: list[tuple[str, str]], bundles: dict[str, tuple[str, ...]] | None = None,
+        meta: dict[str, tuple[str, str, int]] | None = None) -> list[str]:
+    """番号の無いコミット。meta は sha → (committer の名前, committer のメール, 親の数)。bundles は束の並び"""
+    def ok(sha: str, subj: str) -> bool:
+        cn, ce, np = (meta or {}).get(sha, ("", "", 1))
+        return (bool(TICKET.search(subj)) or any(sha.startswith(k) for k in EXEMPT)
+                or bundle_commits.bundle_of(subj, np, bundles or {}) is not None
+                or (np >= 2 and bundle_commits.github_pr_merge(cn, ce, np, subj)))
+    return [f"{sha[:10]} {subj}" for sha, subj in messages if not ok(sha, subj)]
 
 
 def main() -> int:
     if "--selftest" in sys.argv:
         ok = bad([("a" * 40, "K-51 feat: 登録する"), ("b" * 40, "chore: 番号なし")]) == ["bbbbbbbbbb chore: 番号なし"]
+        bs = {"v1.0.5-2": ("K-1521",)}
+        gh = ("GitHub", "noreply@github.com")
+        rows = [("c" * 40, "v1.0.5-2 chore: 実装済み"), ("d" * 40, "v1.0.5-9 chore: 並びに無い束"),
+                ("e" * 40, "Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2"),
+                ("f" * 40, "Merge pull request #6 from engine-base-ci/b/v1.0.5-2"),
+                ("1" * 40, "Merge pull request #7 from engine-base-ci/tf-fix/x"), ("2" * 40, "ci: 番号なしの squash (#25)"),
+                ("3" * 40, "Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2")]
+        meta = {"e" * 40: ("t", "t@example.com", 2), "f" * 40: (*gh, 2), "1" * 40: ("GitHub", "x@example.com", 2),
+                "2" * 40: (*gh, 1), "3" * 40: ("t", "t@example.com", 1)}
+        ok = ok and bad(rows, bs, meta) == ["dddddddddd v1.0.5-9 chore: 並びに無い束", "1111111111 Merge pull request #7 from engine-base-ci/tf-fix/x",
+                                            "2222222222 ci: 番号なしの squash (#25)",
+                                            "3333333333 Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2"]
         print("selftest ok" if ok else "selftest NG")
         return 0 if ok else 1
-    out = subprocess.run(["git", "log", "--format=%H%x09%s", f"{START}..HEAD"], capture_output=True, text=True)
+    out = subprocess.run(["git", "log", "--format=%H%x1f%cn%x1f%ce%x1f%P%x1f%s", f"{START}..HEAD"], capture_output=True, text=True)
     if out.returncode != 0:
         print(f"★ FAIL git log が読めない: {out.stderr.strip()[:200]}")
         return 1
-    rows = [tuple(l.split("\t", 1)) for l in out.stdout.splitlines() if "\t" in l]
-    b = bad(rows)
+    try:
+        bundles = bundle_commits.bundles_at(".", "HEAD")
+    except bundle_commits.BundleListError as e:
+        print(f"★ FAIL {e}")
+        return 1
+    parts = [l.split("\x1f", 4) for l in out.stdout.splitlines() if l.count("\x1f") >= 4]
+    rows = [(p[0], p[4]) for p in parts]
+    b = bad(rows, bundles, {p[0]: (p[1], p[2], len(p[3].split())) for p in parts})
     for x in b:
         print(f"  ★ チケットの番号（K-数字）の無いコミット: {x}")
     print(f"コミット {len(rows)} 本・番号の無いもの {len(b)} 本")

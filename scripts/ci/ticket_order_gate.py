@@ -19,6 +19,9 @@
 文書だけのコミット（変えたファイルが全部、文書と生成物の置き場に入る）は見ない。進め方の設定（ai-team.yaml）も、この検査の中だけ
 実装に数えない（PM の判断 2026-11-10・K-159）。共有の is_doc_only（ci_scope.py も使う）には入れない。
 rev の一覧・stage・生成物の一覧（scripts/ci/generated.json）は作業場所でなく rev の版から読む。rev の一覧が読めなければ止める。
+束の形のコミット（件名の頭が束の番号・「… into b/<束の番号>」の取り込み・bundle_commits.bundle_of）は、rev の版の束の並び
+（11_tickets/bundles/<版>.yaml）の束のチケット全部を、件名の番号に足して持ち主にも満たす側にも数える（束は全部のチケットを 1 つの PR で入れる。
+v1.0.5 の版の回で、束 2 の「K-1526〜K-1532」の件名から K-1531 が拾えず、K-1521 → K-1531 が赤になった）。並びが読めなければ止める。
 """
 from __future__ import annotations
 
@@ -28,6 +31,9 @@ import re
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bundle_commits  # noqa: E402
 
 START = "2fc247a62ee2c34dd400118e301514c00b922777"  # ticket_commit_gate.py と同じ起点（No Ticket, No Commit を始めた時点）
 TICKET = re.compile(r"\bK-\d+\b")
@@ -239,7 +245,15 @@ def check(root: str, rev: str = "HEAD", start: str = START, base: str | None = N
     if tickets is None:
         raise RuntimeError(f"{head_sha[:10]}（枝の先頭）の版の {TICKETS_JSON} が無いか読めない（JSON でない・\"tickets\" が無い）。読めなければ止める")
     gen = _generated_of(at_rev[f"{head_sha}:{GENERATED_JSON}"])
-    mentioned = {k for _, s in rows for k in TICKET.findall(s)}
+    try:
+        bundles = bundle_commits.bundles_at(root, head_sha)
+    except bundle_commits.BundleListError as e:
+        raise RuntimeError(str(e)) from e
+
+    def of_bundle(subj: str, parents: list[str]) -> set[str]:
+        b = bundle_commits.bundle_of(subj, len(parents), bundles)
+        return set(bundles[b]) if b else set()
+    mentioned = {k for _, s, _, ps in log for k in set(TICKET.findall(s)) | of_bundle(s, ps)}
     impl: list[tuple[str, set[str]]] = []  # 実装のコミット（古い順）と、依存を裁く番号（持ち主・owners_of）
     credit: dict[str, set[str]] = {}       # 依存を満たす側に数える番号（件名の全部の番号・前と同じ。満たす側を狭めて過去の取り込みを赤にしない）
     merge_owners: set[str] = set()         # 取り込みの件名の持ち主：コミットごとには裁かないが、枝の先頭の検査には入れる（中身を取り込みの中だけに持つチケットが外れないように）
@@ -248,14 +262,15 @@ def check(root: str, rev: str = "HEAD", start: str = START, base: str | None = N
         # 親が 2 つ以上＝取り込みのコミット（ほかの枝の物を持ち込むだけ・変えたファイルは空）。そのチケットの実装に数えず、依存を裁かない（K-643）。
         # ぶつかりを直した中身は取り込みの後の自分の番号の親 1 つのコミットで出るので、数え漏れにならない。
         # ただし依存を満たす側には前と同じに数える（件名の番号。狭めて、取り込みの件名にだけ番号がある過去の依存を赤にしない）
+        extra = of_bundle(subj, parents)   # 束の形なら束のチケット全部
         if len(parents) >= 2:
             if not _not_impl(files, gen):
-                credit[sha] = set(TICKET.findall(subj))
+                credit[sha] = set(TICKET.findall(subj)) | extra
                 merges.append(sha)
-                merge_owners |= owners_of(subj)
+                merge_owners |= owners_of(subj) | extra
         elif not _not_impl(files, gen):
-            impl.append((sha, owners_of(subj)))
-            credit[sha] = set(TICKET.findall(subj))
+            impl.append((sha, owners_of(subj) | extra))
+            credit[sha] = set(TICKET.findall(subj)) | extra
     # 起点が読めることだけ確かめる（浅い写し・違うリポジトリなら止める）。各コミットの版の tickets.json は読まない（K-1154）
     git("rev-parse", "--verify", f"{start}^{{commit}}", cwd=root)
 
