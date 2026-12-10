@@ -1,7 +1,7 @@
 // K-1522「Claude の中のカード：実行の進み」の試験（実 Chrome・切る段で書いた・実装より先に積む・作る段で変えない D-128.125）。
 //   この本は行 020〜048（頼めない・失敗・ログイン・守り・揺れ・幅と明暗・記録の面の分かれ道・頭の字）。001〜019 は k1522-run-card.spec.ts
 //   Claude の枠は K-1519 の作り物の Claude（./mcp-card-host の openCard・PM の決め P17 の改め・P19）。状態は根の data-card-state（下絵の id）で見る。
-//   器に無い主の動き（open-link・全画面を断る・送りと道具の答えを止める）は k1522-run-kit の override で頁の側が先に受ける。
+//   器に無い主の動き（open-link・全画面を断る・送りと道具の答えを止める）は k1522-run-kit の open の o.override で頁の側が器より先に受ける。
 //   時計は Playwright の page.clock で進める（時間で待たない・D-191.16）。
 import { test } from "@playwright/test";
 import { CLAUDE_DARK, cardOverflowX } from "./mcp-card-host";
@@ -17,7 +17,6 @@ import {
   modeRequests,
   open,
   order,
-  override,
   panel,
   releaseMessage,
   releaseTool,
@@ -53,6 +52,9 @@ import {
 } from "./k1522-run-fixture";
 
 test.use({ timezoneId: "UTC" });
+
+/** 写しの板を読む安全な元（localhost は安全な元・網に出ず route で作る） */
+const CLIP_READER = "http://localhost/__k1522-clip";
 
 // ---- 頼めない ----
 
@@ -204,7 +206,16 @@ test("K1522-UI-026 「Claude に頼む」を Claude の側が断った（ui/mess
   await expect(buttons(h)).toHaveText(["文を写す", "Kaname で開く"]);
   await btn(h, "文を写す").click();
   await expect(c.getByRole("status")).toHaveText("写しました");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(PROMPT);
+  // 主の頁（http://mcp-card.test）と sandbox の iframe は安全な元でなく navigator.clipboard が無い。
+  // 同じ文脈（写しの板は文脈で 1 つ）の安全な元（http://localhost・作り物の頁）で読む
+  const reader = await context.newPage();
+  await reader.route(CLIP_READER, (r) =>
+    r.fulfill({ contentType: "text/html; charset=utf-8", body: "<!doctype html><title>写しを読む</title>" }),
+  );
+  await reader.goto(CLIP_READER);
+  await reader.bringToFront();
+  expect(await reader.evaluate(() => navigator.clipboard.readText())).toBe(PROMPT);
+  await reader.close();
   expect(await tools(h)).toEqual([]);
 });
 
@@ -224,17 +235,18 @@ test("K1522-UI-027 ログインが切れた（道具の答えが 401・outcomeOf
 test("K1522-UI-028 二度押し：答えを待つ間は押した操作が disabled・カードの根が aria-busy。「Claude に頼む」の二度押しは文 1 回・「止める」の確かめの二度押しは run_stop 1 回", async ({
   page,
 }) => {
-  const h = await open(page, ok(view()));
+  const h = await open(page, ok(view()), { override: { holdMessage: true } });
   const c = h.card;
-  await override(h, { holdMessage: true });
   await btn(h, "Claude に頼む").dblclick();
   await expectOff(btn(h, "Claude に頼む"));
   await expect(c).toHaveAttribute("aria-busy", "true");
   await releaseMessage(h);
   await stateIs(h, "run-sent");
-  expect(await messages(h)).toEqual([PROMPT]);
-  const s = await open(page, ok(running()), { calls: { run_get: [ok(stopped())] } });
-  await override(s, { holdTools: ["run_stop"] });
+  await expect.poll(() => messages(h)).toEqual([PROMPT]);
+  const s = await open(page, ok(running()), {
+    calls: { run_get: [ok(stopped())] },
+    override: { holdTools: ["run_stop"] },
+  });
   await btn(s, "止める").click();
   await btn(s, "止める").dblclick();
   await expectOff(btn(s, "止める"));
@@ -329,8 +341,7 @@ test("K1522-UI-031 想定外の答え（data が無い・run.status が知らな
 test("K1522-UI-032 答えの順の揺れ：遅れて届いた古い読み直しの答え（進んでいる）は、後から出した読み直しの答え（承認待ち）を上書きしない・同じ答えが 2 回届いても形は同じ", async ({
   page,
 }) => {
-  const h = await open(page, ok(running()));
-  await override(h, { holdTools: ["run_get"] });
+  const h = await open(page, ok(running()), { override: { holdTools: ["run_get"] } });
   await page.clock.runFor(10_000);
   await expect.poll(async () => (await tools(h)).length).toBe(1);
   await page.clock.runFor(10_000);
@@ -351,6 +362,8 @@ test("K1522-UI-033 入口の違い：Claude が run_start・run_progress・run_r
 }) => {
   const h = await open(page, null);
   const c = h.card;
+  // カードがつながる（useCard の connect）前に送った答えは失われるので、つないだ知らせを待ってから送る
+  await h.waitCalls("ui/notifications/initialized", 1);
   await h.sendToolResult(ok(running({ events_total: 1, events: [EVENTS[0]!] })));
   await expect(val(c, "Kaname の記録")).toHaveText("1 件（あなたの名前・Claude から）");
   await h.sendToolResult(ok(running()));
@@ -408,6 +421,8 @@ test("K1522-UI-036 幅 375・768・1440 と明るい・暗い：どの状態も�
     for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width: width + 40, height: 900 });
       const h = await open(page, null, { width, theme });
+      // カードがつながる（useCard の connect）前に送った答えは失われるので、つないだ知らせを待ってから送る
+      await h.waitCalls("ui/notifications/initialized", 1);
       for (const s of states) {
         await h.sendToolResult(s);
         await expect(buttons(h).first()).toBeVisible();
@@ -477,13 +492,12 @@ test("K1522-UI-039 人が確かめる：19 の状態（run-loading〜run-auth）
 test("K1522-UI-040 「Kaname で開く」を主が断った（ui/open-link が誤り）：知らせ「Kaname を開けませんでした。もう一度押してください」・カードの形はそのまま・道具は呼ばない", async ({
   page,
 }) => {
-  const h = await open(page, ok(view()));
-  await override(h, { refuseLink: true });
+  const h = await open(page, ok(view()), { override: { refuseLink: true } });
   await btn(h, "Kaname で開く").click();
   await expect(h.card).toContainText("Kaname を開けませんでした。もう一度押してください");
   await stateIs(h, "run-before");
   await expect(buttons(h)).toHaveText(["Claude に頼む", "Kaname で開く"]);
-  expect(await links(h)).toEqual([OPEN_URL]);
+  await expect.poll(() => links(h)).toEqual([OPEN_URL]);
   expect(await tools(h)).toEqual([]);
 });
 
@@ -607,8 +621,7 @@ test("K1522-UI-046 止められない時の記録の面は「Kaname で開く」
     await expect(buttons(h)).toHaveText(["Kaname で開く"]);
   }
   for (const refuseMode of ["error", "keep"] as const) {
-    const r = await open(page, ok(running()));
-    await override(r, { refuseMode });
+    const r = await open(page, ok(running()), { override: { refuseMode } });
     await btn(r, "記録を開く").click();
     await expect.poll(() => modeRequests(r)).toEqual(["fullscreen"]);
     await stateIs(r, "run-running");

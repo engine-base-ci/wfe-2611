@@ -22,7 +22,7 @@
         "apps/mcp-ui/cards/confirm/use-confirm-card.ts",
         "apps/mcp-ui/cards/confirm/main.tsx",
         "apps/mcp-ui/cards/confirm/confirm.css",
-        "apps/mcp-ui/build/cards.generated.ts",
+        "apps/mcp-ui/lib/cards.generated.ts",
         "apps/web/tests/k/k1521-confirm-data.ts"
       ],
       "tests": [

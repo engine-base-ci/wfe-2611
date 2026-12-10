@@ -95,6 +95,9 @@ async function build(): Promise<{ app: Any }> {
     verifyToken,
     loadCard: async () => null,
     webBaseUrl: WEB,
+    // K-1516 の McpRouteOptions は apiBaseUrl と sendOut を必須にする（toolContext が要求ごとに読む・mcp.harness.ts と同じ）
+    apiBaseUrl: "https://api.kaname.test",
+    sendOut: async () => ({ status: 200, body: null }),
     resourceMetadataUrl: "https://api.kaname.test/.well-known/oauth-protected-resource/mcp",
     allowedOrigins: ["https://claude.ai", WEB],
     version: "test",
@@ -443,13 +446,14 @@ describe("K-1528 決定", () => {
     expect(sc(await m.call(h.viewer, "list_ticket_decisions", { ticket_id: t.id })).meta).toEqual({ can_write: false });
   });
 
-  it("K1528-API-022 list_ticket_decisions の守り：別の会社の人・見えない人は 404・E-PAGE-001", async () => {
+  it("K1528-API-022 list_ticket_decisions の守り：別の会社の人・見えない人は 404・NOT_FOUND（入口の行の確かめ）", async () => {
     const t = await h.ticket();
+    // 見えないチケットは口の入口の行の確かめ（4.1）で止まる。番号は入口の共通の物（呼んだ口のまま・関数まで届かない）
     for (const p of [h.outsider, h.stranger])
       expect(err(await m.call(p, "list_ticket_decisions", { ticket_id: t.id })), p.id).toEqual({
         isError: true,
         status: 404,
-        code: "E-PAGE-001",
+        code: "NOT_FOUND",
       });
   });
 

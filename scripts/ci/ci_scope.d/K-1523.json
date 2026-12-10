@@ -1,11 +1,11 @@
 {
  "data_links": [
-  {"paths": ["apps/mcp-ui/cards/log/**", "apps/mcp-ui/build/**", "apps/web/app/(dev)/dev/mock/v105-claude-cards/**"],
+  {"paths": ["apps/mcp-ui/cards/log/**", "apps/mcp-ui/build/**", "apps/mcp-ui/lib/**", "apps/web/app/(dev)/dev/mock/v105-claude-cards/**"],
    "tests": ["apps/web/tests/k/k1523-log-card.spec.ts", "apps/web/tests/k/k1523-log-card-wide.spec.ts", "apps/mcp-ui/test/k1523-log-view.test.ts"]}
  ],
  "reads_ok": {
-  "apps/web/tests/k/k1523-log-card.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/build/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
-  "apps/web/tests/k/k1523-log-card-wide.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/build/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
-  "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts と apps/mcp-ui/build/outcome.ts の型を import で読む（K-1523）"
+  "apps/web/tests/k/k1523-log-card.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/web/tests/k/k1523-log-card-wide.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts と apps/mcp-ui/lib/outcome.ts の型を import で読む（K-1523）"
  }
 }

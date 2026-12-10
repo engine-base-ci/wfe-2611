@@ -357,6 +357,8 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
     const { u, token } = await person("k1514-018");
     const two = await w.secondWorkspace(u, "会社 B 018");
     const c = await w.connect(u, token, { workspace: two.tenantId });
+    // 試験の誤りの直し（cutfix-b1）：makeUser（verifiedUser）は試験の鍵（passkey 1 行）を置くので、入り方の無い人にするには鍵を外す
+    await h.admin.query('delete from kaname_auth.passkey where "userId" = $1', [u.userId]);
     const got = await w.check(c.access);
     expect(got).toEqual({
       ctx: { tenantId: two.tenantId, userId: two.memberId, role: "member", stepUpAt: null },
@@ -513,6 +515,8 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
   it("K1514-API-038 同意し直し・2 段階は鍵を残して印で返す：termsPending・mfaPending は引くたびに今の物・state は ok・待ちの間も更新は通る（A6）", async () => {
     const { u, token } = await person("k1514-038");
     const c = await w.connect(u, token);
+    // 試験の誤りの直し（cutfix-b1）：makeUser（verifiedUser）は試験の鍵（passkey 1 行）を置くので、入り方の無い人にするには鍵を外す
+    await h.admin.query('delete from kaname_auth.passkey where "userId" = $1', [u.userId]);
     const flags = async () => {
       const got = await w.check(c.access);
       expect(got).not.toBeNull();

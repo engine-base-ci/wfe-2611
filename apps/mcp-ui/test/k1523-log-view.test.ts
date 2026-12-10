@@ -16,7 +16,7 @@ import {
   readTicketHead,
   shapeEntry,
 } from "../cards/log/log-view";
-import type { ToolResultLike as ToolReply } from "../build/outcome";
+import type { ToolResultLike as ToolReply } from "../lib/outcome";
 
 // 物語の今日は 2026-12-06（日）。10:50 JST ＝ 01:50 UTC
 const NOW = new Date("2026-12-06T01:50:00Z");

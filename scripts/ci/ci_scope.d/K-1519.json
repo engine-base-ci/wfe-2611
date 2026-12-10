@@ -4,8 +4,9 @@
      "tests": ["apps/mcp-ui/test/k1519-list-model.test.ts", "apps/mcp-ui/test/k1519-build.test.ts", "apps/web/tests/k/k1519-claude-card-list.spec.ts", "apps/web/tests/k/k1519-claude-card-list-more.spec.ts"]}
   ],
   "reads_ok": {
-    "apps/mcp-ui/test/k1519-list-model.test.ts": "作る物（cards/list/model・build/outcome・build/links）を試験の本体で動的 import で読む（切る段ではまだ無い）・K-1519",
+    "apps/mcp-ui/test/k1519-list-model.test.ts": "作る物（cards/list/model・lib/outcome・lib/links）を試験の本体で動的 import で読む（切る段ではまだ無い）・K-1519",
     "apps/mcp-ui/test/k1519-build.test.ts": "作り手 build.mjs と tsc を子の node で流し、生成物を動的 import・package.json ほかを readFileSync で読む（結線の確かめ・一時の根は os.tmpdir の下）・K-1519",
-    "apps/web/tests/k/mcp-card-host.ts": "束ねた生成物 cards.generated.ts を型を剥がす子の node で読む（試験の本体で呼ぶ・切る段ではまだ無い）・K-1519"
+    "apps/web/tests/k/mcp-card-host.ts": "束ねた生成物 cards.generated.ts を型を剥がす子の node で読む（試験の本体で呼ぶ・切る段ではまだ無い）・K-1519",
+    "apps/mcp-ui/build/build.mjs": "カードの入口 apps/mcp-ui/cards/*/main.tsx を読み、束ねた生成物 apps/mcp-ui/lib/cards.generated.ts を書く作り手（切る段で入れた・K-1519）"
   }
 }

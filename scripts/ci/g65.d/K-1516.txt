@@ -1,0 +1,2 @@
+python3 scripts/ci/k1516_mcp_tools_cover_test.py
+python3 scripts/ci/mcp_tools_cover.py check

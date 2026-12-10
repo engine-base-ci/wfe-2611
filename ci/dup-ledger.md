@@ -23,6 +23,10 @@
 - apps/web/components/ai/composer.tsx, apps/web/features/F5/queue-tools/queue-tools.tsx, apps/web/features/F7/search/search-slot.tsx — わざと分ける：同じなのは react から取る hook の名前の import の並び（useCallback〜useState）だけ
 - apps/web/features/F1/security/views.tsx, apps/web/features/F3/credentials/views.tsx — わざと分ける：同じなのは共通の部品 Confirm を同じ props（open・onOpenChange・onConfirm・busy）で呼ぶ並びだけ
 - apps/web/features/F4/doc/bar-tools.tsx, apps/web/features/F4/doc/notion/notion-parts.tsx — わざと分ける：同じなのは lucide-react から取る印の名前の import の並び（Heading1〜Table）だけ。道具の並びと名前は bar-tools.tsx の 1 か所、notion-parts.tsx は下絵の帯と小窓で同じ印を描くだけ
+- apps/web/features/oauth-consent/caps.ts, packages/billing/src/mcp-plan.ts — わざと分ける：同じなのは MCP の 12 のまとまりの鍵の並び（view〜settings_write）だけ。web は @kaname/billing に依存しない（依存を足すと pnpm-lock が変わる）ので写しを持ち、2 つが同じことは K1515-UN-001 が照らす。共通の置き場（web と billing の両方が読む部品）は次の版のチケットで決める（v1.0.5 PM14 の決め）
+- apps/web/features/F12/ops-plan-mcp/plan-mcp-screen.tsx, apps/web/features/F12/ops2/invoice-template-screen.tsx — わざと分ける：同じなのは取り直し（StepUp）の後のやり直しと、送る間の守り（sending・busy）の並びだけ。案 E と同じ形で、v1.0.5 の段では束の外のファイル（ops2 の画面）に触れない。共通の部品（取り直しの後に同じ体で 1 回だけやり直すフック）は次の版のチケットでまとめる（v1.0.5 PM14 の決め）
+- apps/web/features/F12/ops-plan-mcp/plan-mcp-screen.tsx, apps/web/features/F12/ops2/plan-proposal-screen.tsx, apps/web/features/F12/ops2/template-edit-screen.tsx — わざと分ける：同じなのは StepUp を開いて onDone で同じ体を 1 回だけ送り直す並びだけ。案 E と同じ形で、v1.0.5 の段では束の外のファイル（ops2 の画面）に触れない。共通の部品（取り直しの後に同じ体で 1 回だけやり直すフック）は次の版のチケットでまとめる（v1.0.5 PM14 の決め）
+- apps/web/features/F3/connect-pc/installer-pick.tsx, apps/web/features/F3/connect-pc/pc-row-parts.tsx — わざと分ける：同じなのは Windows の「PC が保護されました」の出し方の案内（詳細情報→実行）の字の並びだけ。選ぶ画面（installer-pick）と PC の行（pc-row-parts）が同じ案内を出す。共通の部品（OS ごとの案内の箱）は次の版のチケットでまとめる（v1.0.5 PM14 の決め・pc-row-parts は束の外）
 
 ## 猶予（v1.0.2 の段で部品にまとめる葉が消す）
 

@@ -9,7 +9,10 @@ apps/web/content/
 apps/web/middleware.ts
 apps/api/src/
 apps/bridge/src/
+apps/mcp-ui/cards/
+apps/mcp-ui/lib/
 packages/actions/src/
+packages/auth/src/oauth/
 packages/auth/src/device.ts
 packages/auth/src/devices.ts
 packages/auth/src/disabled-paths.d/

@@ -1,8 +1,8 @@
 {
  "meta": {
   "version": "v3.1",
-  "created_at": "2026-12-07",
-  "frozen_at": "2026-12-07",
+  "created_at": "2026-12-09",
+  "frozen_at": "2026-12-09",
   "base_url": "/api/v1",
   "_doc": "05_flow/build_api.py が機械生成。手で直さない。凍結後の変更は決定（ADR）＋影響解析",
   "source": [
@@ -185,6 +185,497 @@
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
    "id": "EP-001",
+   "feature_id": "F-005"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/progress",
+   "acts": [
+    "A104"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "related_entities": [
+    "E-039",
+    "E-106"
+   ],
+   "choke_points": [
+    "C2",
+    "C3",
+    "C5"
+   ],
+   "source": [
+    "D-125.156",
+    "D-125.157",
+    "D-125.167",
+    "D-125.42",
+    "D-126.15",
+    "D-153.18",
+    "D-153.19",
+    "D-153.2"
+   ],
+   "features": [
+    "F-005"
+   ],
+   "table": "action_runs",
+   "operation_id": "reportClaudeRunProgress",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "120/min/user",
+   "access_control_policies": [
+    "action_runs_permission_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden",
+      "code": "FORBIDDEN"
+     },
+     "errors": [],
+     "trigger": "チケットに書けない人（見るだけ・止められた人）が始める／その Claude の実行を始めた人でない人（担当者・マネージャー・管理者）か、始めた後に書けなくなった人が進み・結果を残す",
+     "ears_form": "UNWANTED: IF 書けない人か実行を始めた人でない人が呼んだなら、Kaname は 403 を返し、実行もチケットも変えない"
+    },
+    {
+     "status": 404,
+     "code": "E-PAGE-001",
+     "body": {
+      "error": "not_found",
+      "code": "E-PAGE-001"
+     },
+     "errors": [
+      "E-PAGE-001"
+     ],
+     "trigger": "チケットか実行が無い・消した・見えないグループ・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
+     "ears_form": "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
+    },
+    {
+     "status": 409,
+     "code": "E-RUN-007",
+     "body": {
+      "error": "conflict",
+      "code": "E-RUN-007"
+     },
+     "errors": [
+      "E-RUN-007"
+     ],
+     "trigger": "PC の AI の実行（agent が pc）の id に、Claude の進み・結果を残そうとした",
+     "ears_form": "UNWANTED: IF Claude の実行でない実行に進みか結果を残そうとしたなら、Kaname は 409 と E-RUN-007 を返し、何も変えない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "errors": [],
+     "trigger": "kind が無い・note／read／wrote／ask でない・text が無い・字でない・前後の空白を落とすと空・501 字以上・知らない欄（strict）・:id が uuid でない",
+     "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
+    },
+    {
+     "status": 409,
+     "code": "E-RUN-008",
+     "body": {
+      "error": "conflict",
+      "code": "E-RUN-008"
+     },
+     "errors": [
+      "E-RUN-008"
+     ],
+     "trigger": "止めた・止まった（10 分記録が届かない・Claude が失敗を残した）・結果を残した Claude の実行に、進みか結果を残そうとした（二度押しも）",
+     "ears_form": "UNWANTED: IF 終わった Claude の実行に書こうとしたなら、Kaname は 409 と E-RUN-008 を返し、実行もチケットも変えない"
+    },
+    {
+     "status": 409,
+     "code": "E-RUN-009",
+     "body": {
+      "error": "conflict",
+      "code": "E-RUN-009"
+     },
+     "errors": [
+      "E-RUN-009"
+     ],
+     "trigger": "1 つの Claude の実行の進みの記録がもう 300 件ある",
+     "ears_form": "UNWANTED: IF 進みの記録がもう 300 件あるなら、Kaname は 409 と E-RUN-009 を返し、記録を足さない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "実行の行・進みの記録・成果物の版・承認の行・やり取りの 1 行・証跡を書く DB の関数（app.claude_run_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "120/min/user",
+     "ears_form": "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 502,
+     "code": "EXTERNAL_FAILED",
+     "body": {
+      "error": "external_failed"
+     },
+     "trigger": "外部サービス・モデル・プロセスが失敗した／合図を出さずに終わった",
+     "ears_form": "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/action_runs/:id/progress が「「AI に任せる」を押す」として呼ばれたとき THEN Kaname は「チケットのセッションを開く・実行を記録する」を行い 2xx を返す（自動側：責任者の自分の AI が、確認項目を 1 つずつ確かめながら成果物を作り、確かめられた物にだけチェックを付けて終わりを知らせる。守らせ方は 4 つの重ね（別の AI の突き合わせは入れない））",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 書けない人か実行を始めた人でない人が呼んだなら、Kaname は 403 を返し、実行もチケットも変えない",
+    "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
+    "UNWANTED: IF Claude の実行でない実行に進みか結果を残そうとしたなら、Kaname は 409 と E-RUN-007 を返し、何も変えない",
+    "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
+    "UNWANTED: IF 終わった Claude の実行に書こうとしたなら、Kaname は 409 と E-RUN-008 を返し、実行もチケットも変えない",
+    "UNWANTED: IF 進みの記録がもう 300 件あるなら、Kaname は 409 と E-RUN-009 を返し、記録を足さない",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/action_runs/:id/progress の副作用は関門 C2・C3・C5 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "モデル呼び出し",
+    "プロセス起動"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "作成・実行（action_runs）— AI に任せる",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::reportClaudeRunProgress",
+   "permission": {
+    "who": "assignee",
+    "scope": "その Claude の実行を始めた人（頼んだ人）だけ。入口は始めた人・マネージャーまで通し、DB の関数 app.claude_run_progress が始めた人で、今もチケットに書ける人だけに絞る（2 層）",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": "action_runs の入力（types.ts の ActionRunsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 201,
+    "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-002",
+   "feature_id": "F-005"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/result",
+   "acts": [
+    "A104"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "related_entities": [
+    "E-038",
+    "E-039",
+    "E-052",
+    "E-106",
+    "E-107",
+    "E-108",
+    "E-119"
+   ],
+   "choke_points": [
+    "C2",
+    "C3",
+    "C5"
+   ],
+   "source": [
+    "D-125.156",
+    "D-125.157",
+    "D-125.167",
+    "D-125.42",
+    "D-126.15",
+    "D-153.18",
+    "D-153.19",
+    "D-153.2"
+   ],
+   "features": [
+    "F-005"
+   ],
+   "table": "action_runs",
+   "operation_id": "finishClaudeRun",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "10/min/user",
+   "access_control_policies": [
+    "action_runs_permission_write",
+    "ticket_sections_ticket_write",
+    "ticket_section_versions_ticket_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden",
+      "code": "FORBIDDEN"
+     },
+     "errors": [],
+     "trigger": "チケットに書けない人（見るだけ・止められた人）が始める／その Claude の実行を始めた人でない人（担当者・マネージャー・管理者）か、始めた後に書けなくなった人が進み・結果を残す",
+     "ears_form": "UNWANTED: IF 書けない人か実行を始めた人でない人が呼んだなら、Kaname は 403 を返し、実行もチケットも変えない"
+    },
+    {
+     "status": 404,
+     "code": "E-PAGE-001",
+     "body": {
+      "error": "not_found",
+      "code": "E-PAGE-001"
+     },
+     "errors": [
+      "E-PAGE-001"
+     ],
+     "trigger": "チケットか実行が無い・消した・見えないグループ・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
+     "ears_form": "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
+    },
+    {
+     "status": 409,
+     "code": "E-RUN-007",
+     "body": {
+      "error": "conflict",
+      "code": "E-RUN-007"
+     },
+     "errors": [
+      "E-RUN-007"
+     ],
+     "trigger": "PC の AI の実行（agent が pc）の id に、Claude の進み・結果を残そうとした",
+     "ears_form": "UNWANTED: IF Claude の実行でない実行に進みか結果を残そうとしたなら、Kaname は 409 と E-RUN-007 を返し、何も変えない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "errors": [],
+     "trigger": "outcome が無い・done／failed でない・done で artifact が無いか空白だけか 20001 字以上・checks が並びでない・101 件以上・要素の id がそのチケットの確認項目でない・同じ id が 2 回・ok が真偽でない・note が 501 字以上・failed で reason が無いか空白だけか 501 字以上・知らない欄（strict）・:id が uuid でない",
+     "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
+    },
+    {
+     "status": 409,
+     "code": "E-RUN-008",
+     "body": {
+      "error": "conflict",
+      "code": "E-RUN-008"
+     },
+     "errors": [
+      "E-RUN-008"
+     ],
+     "trigger": "止めた・止まった（10 分記録が届かない・Claude が失敗を残した）・結果を残した Claude の実行に、進みか結果を残そうとした（二度押しも）",
+     "ears_form": "UNWANTED: IF 終わった Claude の実行に書こうとしたなら、Kaname は 409 と E-RUN-008 を返し、実行もチケットも変えない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "実行の行・進みの記録・成果物の版・承認の行・やり取りの 1 行・証跡を書く DB の関数（app.claude_run_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "10/min/user",
+     "ears_form": "UNWANTED: IF 10/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 502,
+     "code": "EXTERNAL_FAILED",
+     "body": {
+      "error": "external_failed"
+     },
+     "trigger": "外部サービス・モデル・プロセスが失敗した／合図を出さずに終わった",
+     "ears_form": "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/action_runs/:id/result が「「AI に任せる」を押す」として呼ばれたとき THEN Kaname は「チケットのセッションを開く・実行を記録する」を行い 2xx を返す（自動側：責任者の自分の AI が、確認項目を 1 つずつ確かめながら成果物を作り、確かめられた物にだけチェックを付けて終わりを知らせる。守らせ方は 4 つの重ね（別の AI の突き合わせは入れない））",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 書けない人か実行を始めた人でない人が呼んだなら、Kaname は 403 を返し、実行もチケットも変えない",
+    "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
+    "UNWANTED: IF Claude の実行でない実行に進みか結果を残そうとしたなら、Kaname は 409 と E-RUN-007 を返し、何も変えない",
+    "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
+    "UNWANTED: IF 終わった Claude の実行に書こうとしたなら、Kaname は 409 と E-RUN-008 を返し、実行もチケットも変えない",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 10/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/action_runs/:id/result の副作用は関門 C2・C3・C5 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "モデル呼び出し",
+    "プロセス起動"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "作成・実行（action_runs）— AI に任せる",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::finishClaudeRun",
+   "permission": {
+    "who": "assignee",
+    "scope": "その Claude の実行を始めた人（頼んだ人）だけ。入口は始めた人・マネージャーまで通し、DB の関数 app.claude_run_finish が始めた人で、今もチケットに書ける人だけに絞る（2 層）",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": "action_runs の入力（types.ts の ActionRunsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 201,
+    "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-003",
    "feature_id": "F-005"
   },
   {
@@ -398,7 +889,7 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-002",
+   "id": "EP-004",
    "feature_id": "F-006"
   },
   {
@@ -633,8 +1124,365 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-003",
+   "id": "EP-005",
    "feature_id": "F-005"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/ai-connections",
+   "acts": [
+    "A36"
+   ],
+   "screens": [
+    "members"
+   ],
+   "related_entities": [
+    "E-001",
+    "E-004",
+    "E-039"
+   ],
+   "choke_points": [],
+   "source": [
+    "D-008.6",
+    "D-026",
+    "D-037",
+    "D-053.5",
+    "D-076.13",
+    "D-125.115",
+    "D-125.117",
+    "D-125.152",
+    "D-125.167",
+    "D-126.18"
+   ],
+   "features": [
+    "F-010"
+   ],
+   "table": "members",
+   "operation_id": "listAiConnections",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "120/min/user",
+   "access_control_policies": [
+    "tenants_tenant_read",
+    "tenants_ops_read_with_grant",
+    "members_tenant_read",
+    "members_ops_read_with_grant",
+    "action_runs_tenant_read",
+    "action_runs_ops_read_with_grant"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "つなぎの表か、取り消しの取引の中の書き込み（安全の記録・鈴・記録）が使えない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "120/min/user",
+     "ears_form": "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN GET /api/v1/ai-connections が「メールと層と権限の束を選んで招く」として呼ばれたとき THEN Kaname は「招待（7 日）を送る」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない",
+    "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: GET /api/v1/ai-connections の副作用は関門 C2・C6 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "通知送出"
+   ],
+   "side_effect_ordering": null,
+   "description": "取得（ai-connections）— 人を招く（層・権限の束）",
+   "implementation_path": "apps/api/src/routes/members.ts::listAiConnections",
+   "permission": {
+    "who": "admin",
+    "scope": "ワークスペースの管理者だけ（会社の全員の分・D-191.8）",
+    "step_up": false
+   },
+   "path_params": [],
+   "returns_list": true,
+   "inputs": {
+    "path": [],
+    "body": null,
+    "query": [
+     "scope_id",
+     "cursor",
+     "limit",
+     "sort"
+    ]
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: Members[], meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-006",
+   "feature_id": "F-010"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/ai-connections/:id",
+   "acts": [
+    "A36"
+   ],
+   "screens": [
+    "members"
+   ],
+   "related_entities": [
+    "E-004",
+    "E-052",
+    "E-073",
+    "E-080"
+   ],
+   "choke_points": [
+    "C2",
+    "C6"
+   ],
+   "source": [
+    "D-008.6",
+    "D-026",
+    "D-037",
+    "D-053.5",
+    "D-076.13",
+    "D-125.115",
+    "D-125.117",
+    "D-125.152",
+    "D-125.167",
+    "D-126.18"
+   ],
+   "features": [
+    "F-010"
+   ],
+   "table": "members",
+   "operation_id": "revokeAiConnection",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [
+    "members_permission_write",
+    "notifications_self_only_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 404,
+     "code": "NOT_FOUND",
+     "body": {
+      "error": "not_found",
+      "code": "NOT_FOUND"
+     },
+     "errors": [],
+     "trigger": "今の会社の生きているつなぎでない（無い・取り消し済み・ほかの会社のつなぎ・自分の別の会社のつなぎ）",
+     "ears_form": "UNWANTED: IF 取り消せる生きているつなぎでないなら、Kaname は 404 を返し、どのつなぎも取り消さない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "つなぎの表か、取り消しの取引の中の書き込み（安全の記録・鈴・記録）が使えない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/ai-connections/:id が「メールと層と権限の束を選んで招く」として呼ばれたとき THEN Kaname は「招待（7 日）を送る」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 取り消せる生きているつなぎでないなら、Kaname は 404 を返し、どのつなぎも取り消さない",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: DELETE /api/v1/ai-connections/:id の副作用は関門 C2・C6 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "通知送出"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "削除（ai-connections）— 人を招く（層・権限の束）",
+   "implementation_path": "apps/api/src/routes/members.ts::revokeAiConnection",
+   "permission": {
+    "who": "admin",
+    "scope": "ワークスペースの管理者だけ。ほかの人の分を取り消すとその人に鈴で知らせ、記録に残る（D-191.8）",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": null,
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: Members, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-007",
+   "feature_id": "F-010"
   },
   {
    "method": "GET",
@@ -820,7 +1668,7 @@
     "status": 200,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-004",
+   "id": "EP-008",
    "feature_id": "F-006"
   },
   {
@@ -1042,7 +1890,7 @@
     "status": 201,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-005",
+   "id": "EP-009",
    "feature_id": "F-006"
   },
   {
@@ -1280,7 +2128,7 @@
     "status": 201,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-006",
+   "id": "EP-010",
    "feature_id": "F-006"
   },
   {
@@ -1492,7 +2340,7 @@
     "status": 201,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-007",
+   "id": "EP-011",
    "feature_id": "F-006"
   },
   {
@@ -1722,7 +2570,7 @@
     "status": 201,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-008",
+   "id": "EP-012",
    "feature_id": "F-006"
   },
   {
@@ -1962,7 +2810,7 @@
     "status": 201,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-009",
+   "id": "EP-013",
    "feature_id": "F-006"
   },
   {
@@ -2155,7 +3003,7 @@
     "status": 201,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-010",
+   "id": "EP-014",
    "feature_id": "F-006"
   },
   {
@@ -2348,7 +3196,7 @@
     "status": 201,
     "body": "{ data: Approvals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-011",
+   "id": "EP-015",
    "feature_id": "F-006"
   },
   {
@@ -2512,7 +3360,7 @@
     "status": 200,
     "body": "{ data: Approvals[], meta: { limit, counts } }"
    },
-   "id": "EP-012",
+   "id": "EP-016",
    "feature_id": "F-006"
   },
   {
@@ -2681,7 +3529,7 @@
     "status": 200,
     "body": "{ data: Approvals[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-013",
+   "id": "EP-017",
    "feature_id": "F-006"
   },
   {
@@ -2834,7 +3682,7 @@
     "status": 200,
     "body": "{ data: ArtifactVersions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-014",
+   "id": "EP-018",
    "feature_id": "F-004"
   },
   {
@@ -3021,7 +3869,7 @@
     "status": 201,
     "body": "{ data: ArtifactVersions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-015",
+   "id": "EP-019",
    "feature_id": "F-004"
   },
   {
@@ -3198,7 +4046,7 @@
     "status": 200,
     "body": "{ data: Artifacts, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-016",
+   "id": "EP-020",
    "feature_id": "F-004"
   },
   {
@@ -3265,8 +4113,8 @@
      "errors": [
       "FORBIDDEN"
      ],
-     "trigger": "管理者でもマネージャーでもない人（メンバー・閲覧のみ・依頼する側）が記録を読もうとした",
-     "ears_form": "UNWANTED: IF 管理者でもマネージャーでもない人が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない"
+     "trigger": "依頼する側（取引先の人）が記録を読もうとした（メンバー・閲覧のみは自分の範囲・K-1529）",
+     "ears_form": "UNWANTED: IF 依頼する側が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない"
     },
     {
      "status": 422,
@@ -3351,7 +4199,7 @@
    "ears_ac_seed": [
     "EVENT-DRIVEN: WHEN GET /api/v1/audit_events が「誰がいつ何をしたかを見る」として呼ばれたとき THEN Kaname は「—」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
-    "UNWANTED: IF 管理者でもマネージャーでもない人が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない",
+    "UNWANTED: IF 依頼する側が記録を読もうとしたなら、Kaname は 403 を返し、記録の行を 1 つも返さない",
     "UNWANTED: IF 絞りの形が違うなら、Kaname は 422 と E-AUD-001 を欄ごとの理由つきで返し、記録を読まない",
     "UNWANTED: IF 続きの印の形が違うなら、Kaname は 422 と E-AUD-002 を返し、記録を読まない",
     "UNWANTED: IF 探すことばが空・空白だけ・101 字以上なら、Kaname は 422 と E-AUD-010 を欄 q の理由つきで返し、記録を読まない",
@@ -3392,7 +4240,7 @@
     "status": 200,
     "body": "{ data: AuditEvents, meta: {} }"
    },
-   "id": "EP-017",
+   "id": "EP-021",
    "feature_id": "F-023"
   },
   {
@@ -3536,7 +4384,7 @@
     "status": 200,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-018",
+   "id": "EP-022",
    "feature_id": "F-001"
   },
   {
@@ -3796,7 +4644,7 @@
     "status": 201,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-019",
+   "id": "EP-023",
    "feature_id": "F-001"
   },
   {
@@ -3975,7 +4823,7 @@
     "status": 201,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-020",
+   "id": "EP-024",
    "feature_id": "F-001"
   },
   {
@@ -4174,8 +5022,396 @@
     "status": 201,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-021",
+   "id": "EP-025",
    "feature_id": "F-001"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/auth/oauth/consent",
+   "acts": [
+    "A13"
+   ],
+   "screens": [
+    "login"
+   ],
+   "related_entities": [
+    "E-001",
+    "E-129"
+   ],
+   "choke_points": [],
+   "source": [
+    "D-042",
+    "D-053.4",
+    "D-125.137",
+    "D-125.140",
+    "D-125.167"
+   ],
+   "features": [
+    "F-004"
+   ],
+   "table": "tenant_memberships",
+   "operation_id": "getOAuthConsent",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [
+    "tenants_tenant_read",
+    "tenants_ops_read_with_grant",
+    "tenant_memberships_read",
+    "tenant_memberships_ops_read_with_grant"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "errors": [],
+     "trigger": "問い合わせ request が無い・uuid でない",
+     "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、頼みを決めない"
+    },
+    {
+     "status": 404,
+     "code": "E-AUTH-024",
+     "body": {
+      "error": "not_found",
+      "code": "E-AUTH-024"
+     },
+     "errors": [
+      "E-AUTH-024"
+     ],
+     "trigger": "許可の頼みが無い・期限（10 分）が切れた・もう許したか断った（欄も details も付けない）",
+     "ears_form": "UNWANTED: IF 許可の頼みが無いか期限切れかもう決めたなら、Kaname は 404 と E-AUTH-024 を返し、コードを作らない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "頼みを読む・決める DB の関数（app.oauth_consent_*）が使えない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、コードも決めも残さない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN GET /api/v1/auth/oauth/consent が「パスキーで入る／メールとパスワードと 6 桁で入る」として呼ばれたとき THEN Kaname は「セッション（操作が無ければ 12 時間・長くて 7 日）。5 回失敗で 15 分止める」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、頼みを決めない",
+    "UNWANTED: IF 許可の頼みが無いか期限切れかもう決めたなら、Kaname は 404 と E-AUTH-024 を返し、コードを作らない",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、コードも決めも残さない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: GET /api/v1/auth/oauth/consent の副作用は関門 C2 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [],
+   "side_effect_ordering": null,
+   "description": "取得（auth）— ログインする（パスキー／パスワード＋2 段階）",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::getOAuthConsent",
+   "permission": {
+    "who": "self",
+    "scope": "本人（ログインした人）。頼みの中身と、同じログインでつなげるワークスペースだけを返す",
+    "step_up": false
+   },
+   "path_params": [],
+   "returns_list": false,
+   "inputs": {
+    "path": [],
+    "body": null,
+    "query": [
+     "scope_id",
+     "cursor",
+     "limit",
+     "sort"
+    ]
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: TenantMemberships, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-026",
+   "feature_id": "F-004"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/auth/oauth/consent",
+   "acts": [
+    "A13"
+   ],
+   "screens": [
+    "login"
+   ],
+   "related_entities": [
+    "E-001",
+    "E-129"
+   ],
+   "choke_points": [
+    "C2"
+   ],
+   "source": [
+    "D-042",
+    "D-053.4",
+    "D-125.137",
+    "D-125.140",
+    "D-125.167"
+   ],
+   "features": [
+    "F-004"
+   ],
+   "table": "tenant_memberships",
+   "operation_id": "decideOAuthConsent",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "30/min/user",
+   "access_control_policies": [
+    "tenants_permission_write",
+    "tenant_memberships_admin_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-025",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-025"
+     },
+     "errors": [
+      "E-AUTH-025"
+     ],
+     "trigger": "選んだワークスペースに同じログインのつなげる人がいない（入っていない・止められた・抜けた・取引先〔requester〕・会社が止まった・消えた）",
+     "ears_form": "UNWANTED: IF つなげないワークスペースを選んだなら、Kaname は 403 と E-AUTH-025 を返し、頼みを決めない"
+    },
+    {
+     "status": 409,
+     "code": "CONFLICT",
+     "body": {
+      "error": "conflict"
+     },
+     "trigger": "二重送信・同時編集・既に登録済み（冪等キーで防ぐ）",
+     "ears_form": "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "errors": [],
+     "trigger": "request・decision が無い・形が違う・decision が allow／deny でない・allow で workspace_id が無い・知らない欄（strict）",
+     "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、頼みを決めない"
+    },
+    {
+     "status": 404,
+     "code": "E-AUTH-024",
+     "body": {
+      "error": "not_found",
+      "code": "E-AUTH-024"
+     },
+     "errors": [
+      "E-AUTH-024"
+     ],
+     "trigger": "許可の頼みが無い・期限（10 分）が切れた・もう許したか断った（欄も details も付けない）",
+     "ears_form": "UNWANTED: IF 許可の頼みが無いか期限切れかもう決めたなら、Kaname は 404 と E-AUTH-024 を返し、コードを作らない"
+    },
+    {
+     "status": 403,
+     "code": "STEP_UP_REQUIRED",
+     "body": {
+      "error": "step_up_required",
+      "code": "STEP_UP_REQUIRED"
+     },
+     "errors": [],
+     "trigger": "許す（allow）とき、本人確認の取り直しから 15 分を過ぎ、ログインからも 15 分を過ぎた",
+     "ears_form": "UNWANTED: IF 許すときに取り直しもログインも 15 分より前なら、Kaname は 403 と STEP_UP_REQUIRED を返し、頼みを決めない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "頼みを読む・決める DB の関数（app.oauth_consent_*）が使えない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、コードも決めも残さない"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "30/min/user",
+     "ears_form": "UNWANTED: IF 30/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/auth/oauth/consent が「パスキーで入る／メールとパスワードと 6 桁で入る」として呼ばれたとき THEN Kaname は「セッション（操作が無ければ 12 時間・長くて 7 日）。5 回失敗で 15 分止める」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF つなげないワークスペースを選んだなら、Kaname は 403 と E-AUTH-025 を返し、頼みを決めない",
+    "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない",
+    "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、頼みを決めない",
+    "UNWANTED: IF 許可の頼みが無いか期限切れかもう決めたなら、Kaname は 404 と E-AUTH-024 を返し、コードを作らない",
+    "UNWANTED: IF 許すときに取り直しもログインも 15 分より前なら、Kaname は 403 と STEP_UP_REQUIRED を返し、頼みを決めない",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、コードも決めも残さない",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 30/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/auth/oauth/consent の副作用は関門 C2 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "作成・実行（auth）— ログインする（パスキー／パスワード＋2 段階）",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::decideOAuthConsent",
+   "permission": {
+    "who": "self",
+    "scope": "本人。許すは選んだワークスペースが同じログインのつなげる会社のときだけ・取り直しかログインから 15 分の内（hooks が allow のときだけ確かめる）。断るは取り直し不要",
+    "step_up": false
+   },
+   "path_params": [],
+   "returns_list": false,
+   "inputs": {
+    "path": [],
+    "body": "tenant_memberships の入力（types.ts の TenantMembershipsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: TenantMemberships, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-027",
+   "feature_id": "F-004"
   },
   {
    "method": "POST",
@@ -4314,7 +5550,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-022",
+   "id": "EP-028",
    "feature_id": "F-016"
   },
   {
@@ -4427,7 +5663,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-023",
+   "id": "EP-029",
    "feature_id": "F-003"
   },
   {
@@ -4586,7 +5822,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-024",
+   "id": "EP-030",
    "feature_id": "F-003"
   },
   {
@@ -4740,7 +5976,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-025",
+   "id": "EP-031",
    "feature_id": "F-004"
   },
   {
@@ -4863,7 +6099,7 @@
     "status": 200,
     "body": "{ data: StatusIncidents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-026",
+   "id": "EP-032",
    "feature_id": "F-004"
   },
   {
@@ -5102,7 +6338,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-027",
+   "id": "EP-033",
    "feature_id": "F-004"
   },
   {
@@ -5243,7 +6479,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-028",
+   "id": "EP-034",
    "feature_id": "F-004"
   },
   {
@@ -5383,7 +6619,7 @@
     "status": 201,
     "body": "{ data: PendingSignup, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-029",
+   "id": "EP-035",
    "feature_id": "F-001"
   },
   {
@@ -5502,7 +6738,7 @@
     "status": 201,
     "body": "{ data: PendingSignup, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-030",
+   "id": "EP-036",
    "feature_id": "F-001"
   },
   {
@@ -5603,7 +6839,7 @@
     "status": 200,
     "body": "{ data: PendingSignup, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-031",
+   "id": "EP-037",
    "feature_id": "F-001"
   },
   {
@@ -5770,7 +7006,7 @@
     "status": 201,
     "body": "{ data: PendingSignup, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-032",
+   "id": "EP-038",
    "feature_id": "F-001"
   },
   {
@@ -5923,7 +7159,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-033",
+   "id": "EP-039",
    "feature_id": "F-004"
   },
   {
@@ -6081,7 +7317,7 @@
     "status": 201,
     "body": "{ data: TermsConsents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-034",
+   "id": "EP-040",
    "feature_id": "F-012"
   },
   {
@@ -6195,7 +7431,7 @@
     "status": 200,
     "body": "{ data: TermsVersions[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-035",
+   "id": "EP-041",
    "feature_id": "F-012"
   },
   {
@@ -6432,7 +7668,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-036",
+   "id": "EP-042",
    "feature_id": "F-004"
   },
   {
@@ -6608,7 +7844,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-037",
+   "id": "EP-043",
    "feature_id": "F-005"
   },
   {
@@ -6778,7 +8014,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-038",
+   "id": "EP-044",
    "feature_id": "F-005"
   },
   {
@@ -6969,7 +8205,7 @@
     "status": 201,
     "body": "{ data: Credentials, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-039",
+   "id": "EP-045",
    "feature_id": "F-017"
   },
   {
@@ -7213,7 +8449,7 @@
     "status": 201,
     "body": "{ data: Credentials, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-040",
+   "id": "EP-046",
    "feature_id": "F-017"
   },
   {
@@ -7394,7 +8630,7 @@
     "status": 200,
     "body": "{ data: Sessions[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-041",
+   "id": "EP-047",
    "feature_id": "F-005"
   },
   {
@@ -7596,7 +8832,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-042",
+   "id": "EP-048",
    "feature_id": "F-005"
   },
   {
@@ -7788,7 +9024,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-043",
+   "id": "EP-049",
    "feature_id": "F-005"
   },
   {
@@ -8006,7 +9242,237 @@
     "status": 201,
     "body": "{ data: BridgeJobs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-044",
+   "id": "EP-050",
+   "feature_id": "F-005"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/devices/:id/probe",
+   "acts": [
+    "A09"
+   ],
+   "screens": [
+    "bridge-setup"
+   ],
+   "related_entities": [
+    "E-061"
+   ],
+   "choke_points": [
+    "C1",
+    "C2",
+    "C4"
+   ],
+   "source": [
+    "D-004",
+    "D-004.1",
+    "D-015",
+    "D-015.1",
+    "D-015.6",
+    "D-019.1",
+    "D-040.4",
+    "D-055",
+    "D-055.1",
+    "D-055.2",
+    "D-055.3",
+    "D-109.3",
+    "D-119.1",
+    "D-119.2",
+    "D-119.4",
+    "D-120.1",
+    "D-120.2",
+    "D-120.3",
+    "D-120.4",
+    "D-125.142",
+    "D-125.143",
+    "D-125.146",
+    "D-125.167"
+   ],
+   "features": [
+    "F-005"
+   ],
+   "table": "sessions",
+   "operation_id": "askDeviceProbe",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "10/min/user",
+   "access_control_policies": [
+    "sessions_permission_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 404,
+     "code": "NOT_FOUND",
+     "body": {
+      "error": "not_found",
+      "code": "NOT_FOUND"
+     },
+     "trigger": "自分のアカウントの PC でない（他の人の PC・外した PC・消した PC・無い PC）",
+     "ears_form": "UNWANTED: IF 自分のアカウントの PC でないなら、Kaname は 404 と NOT_FOUND を返し、確かめを作らない"
+    },
+    {
+     "status": 409,
+     "code": "E-CONN-018",
+     "body": {
+      "error": "conflict",
+      "code": "E-CONN-018"
+     },
+     "errors": [
+      "E-CONN-018"
+     ],
+     "trigger": "PC の Bridge が動いていない（知らせがまだ・最後の知らせが 75 秒より前）",
+     "ears_form": "UNWANTED: IF PC の Bridge が動いていないなら、Kaname は 409 と E-CONN-018 を返し、確かめを作らない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "errors": [],
+     "trigger": "体に知らない欄がある（strict）・:id が uuid でない",
+     "ears_form": "UNWANTED: IF 体に知らない欄があるか :id が uuid でないなら、Kaname は 422 を返し、確かめを作らない"
+    },
+    {
+     "status": 409,
+     "code": "E-CONN-019",
+     "body": {
+      "error": "conflict",
+      "code": "E-CONN-019"
+     },
+     "errors": [
+      "E-CONN-019"
+     ],
+     "trigger": "PC の Bridge が古い（知らせの protocol が 6 より小さい・数でない）",
+     "ears_form": "UNWANTED: IF PC の Bridge が確かめに答えられない古い版なら、Kaname は 409 と E-CONN-019 を返し、確かめを作らない"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "10/min/user",
+     "ears_form": "UNWANTED: IF 10/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 502,
+     "code": "EXTERNAL_FAILED",
+     "body": {
+      "error": "external_failed"
+     },
+     "trigger": "外部サービス・モデル・プロセスが失敗した／合図を出さずに終わった",
+     "ears_form": "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/bridge/devices/:id/probe が「Bridge を入れてつなぐ」として呼ばれたとき THEN Kaname は「Bridge と本人を結ぶ。つながったら自分の AI が話せる」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 自分のアカウントの PC でないなら、Kaname は 404 と NOT_FOUND を返し、確かめを作らない",
+    "UNWANTED: IF PC の Bridge が動いていないなら、Kaname は 409 と E-CONN-018 を返し、確かめを作らない",
+    "UNWANTED: IF 体に知らない欄があるか :id が uuid でないなら、Kaname は 422 を返し、確かめを作らない",
+    "UNWANTED: IF PC の Bridge が確かめに答えられない古い版なら、Kaname は 409 と E-CONN-019 を返し、確かめを作らない",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 10/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/bridge/devices/:id/probe の副作用は関門 C1・C2・C4 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "ネットワーク",
+    "ファイル / オブジェクト"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "implementation_path": "apps/api/src/routes/sessions.ts::askDeviceProbe",
+   "permission": {
+    "who": "self",
+    "scope": "自分のアカウントの PC だけ。その PC に 1 往復の確かめを 1 つ頼む（返る前に押し重ねても同じ確かめ・1 分 10 回）",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": "sessions の入力（types.ts の SessionsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-051",
    "feature_id": "F-005"
   },
   {
@@ -8190,7 +9656,7 @@
     "status": 200,
     "body": "{ data: Attachments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-045",
+   "id": "EP-052",
    "feature_id": "F-005"
   },
   {
@@ -8364,7 +9830,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-046",
+   "id": "EP-053",
    "feature_id": "F-005"
   },
   {
@@ -8529,7 +9995,7 @@
     "status": 201,
     "body": "{ data: Artifacts, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-047",
+   "id": "EP-054",
    "feature_id": "F-004"
   },
   {
@@ -8718,7 +10184,7 @@
     "status": 201,
     "body": "{ data: BridgeJobEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-048",
+   "id": "EP-055",
    "feature_id": "F-005"
   },
   {
@@ -8893,7 +10359,7 @@
     "status": 200,
     "body": "{ data: BridgeJobs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-049",
+   "id": "EP-056",
    "feature_id": "F-021"
   },
   {
@@ -9042,7 +10508,7 @@
     "status": 200,
     "body": "{ data: BridgeJobs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-050",
+   "id": "EP-057",
    "feature_id": "F-005"
   },
   {
@@ -9274,7 +10740,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-051",
+   "id": "EP-058",
    "feature_id": "F-024"
   },
   {
@@ -9451,7 +10917,7 @@
     "status": 201,
     "body": "{ data: BridgeJobs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-052",
+   "id": "EP-059",
    "feature_id": "F-005"
   },
   {
@@ -9628,7 +11094,7 @@
     "status": 201,
     "body": "{ data: BridgeJobEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-053",
+   "id": "EP-060",
    "feature_id": "F-005"
   },
   {
@@ -9795,7 +11261,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-054",
+   "id": "EP-061",
    "feature_id": "F-006"
   },
   {
@@ -9939,7 +11405,7 @@
     "status": 200,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-055",
+   "id": "EP-062",
    "feature_id": "F-006"
   },
   {
@@ -10117,7 +11583,7 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-056",
+   "id": "EP-063",
    "feature_id": "F-005"
   },
   {
@@ -10278,7 +11744,7 @@
     "status": 201,
     "body": "{ data: BridgeJobs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-057",
+   "id": "EP-064",
    "feature_id": "F-005"
   },
   {
@@ -10472,7 +11938,7 @@
     "status": 200,
     "body": "{ data: Conversations[], meta: { limit } }"
    },
-   "id": "EP-058",
+   "id": "EP-065",
    "feature_id": "F-024"
   },
   {
@@ -10666,7 +12132,202 @@
     "status": 201,
     "body": "{ data: BridgePairingCodes, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-059",
+   "id": "EP-066",
+   "feature_id": "F-005"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/probes/:id/result",
+   "acts": [
+    "A09"
+   ],
+   "screens": [
+    "bridge-setup"
+   ],
+   "related_entities": [
+    "E-061"
+   ],
+   "choke_points": [
+    "C1",
+    "C2",
+    "C4"
+   ],
+   "source": [
+    "D-004",
+    "D-004.1",
+    "D-015",
+    "D-015.1",
+    "D-015.6",
+    "D-019.1",
+    "D-040.4",
+    "D-055",
+    "D-055.1",
+    "D-055.2",
+    "D-055.3",
+    "D-109.3",
+    "D-119.1",
+    "D-119.2",
+    "D-119.4",
+    "D-120.1",
+    "D-120.2",
+    "D-120.3",
+    "D-120.4",
+    "D-125.142",
+    "D-125.143",
+    "D-125.146",
+    "D-125.167"
+   ],
+   "features": [
+    "F-005"
+   ],
+   "table": "sessions",
+   "operation_id": "reportProbeResult",
+   "auth": {
+    "role": "device",
+    "scheme": "device（PC の印。本人の sessions に結ばれ、本人が切られたら止まる）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [
+    "sessions_permission_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated",
+      "code": "UNAUTHENTICATED"
+     },
+     "trigger": "PC の印が無い・知らない・外した PC の印",
+     "ears_form": "UNWANTED: IF PC の印が無いか外した PC の印なら、Kaname は 401 を返し、確かめを変えない"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden",
+      "code": "FORBIDDEN"
+     },
+     "trigger": "画面のログインの人（PC の印でない）",
+     "ears_form": "UNWANTED: IF PC の印でない人が答えを返そうとしたなら、Kaname は 403 を返し、確かめを変えない"
+    },
+    {
+     "status": 404,
+     "code": "E-CONN-020",
+     "body": {
+      "error": "not_found",
+      "code": "E-CONN-020"
+     },
+     "errors": [
+      "E-CONN-020"
+     ],
+     "trigger": "その PC の今の確かめでない（無い id・別の PC の確かめ・もう答えた・180 秒を過ぎた・新しい確かめに替わった）。欄と details は付けない",
+     "ears_form": "UNWANTED: IF その PC の答えを待っている今の確かめでないなら、Kaname は 404 と E-CONN-020 を返し、何も変えない"
+    },
+    {
+     "status": 409,
+     "code": "CONFLICT",
+     "body": {
+      "error": "conflict"
+     },
+     "trigger": "二重送信・同時編集・既に登録済み（冪等キーで防ぐ）",
+     "ears_form": "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "errors": [],
+     "trigger": "ok が無い・真偽でない・answer が 41 字以上・code が 21 字以上・知らない欄・:id が uuid でない",
+     "ears_form": "UNWANTED: IF 答えの形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、確かめを変えない"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 502,
+     "code": "EXTERNAL_FAILED",
+     "body": {
+      "error": "external_failed"
+     },
+     "trigger": "外部サービス・モデル・プロセスが失敗した／合図を出さずに終わった",
+     "ears_form": "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/bridge/probes/:id/result が「Bridge を入れてつなぐ」として呼ばれたとき THEN Kaname は「Bridge と本人を結ぶ。つながったら自分の AI が話せる」を行い 2xx を返す",
+    "UNWANTED: IF PC の印が無いか外した PC の印なら、Kaname は 401 を返し、確かめを変えない",
+    "UNWANTED: IF PC の印でない人が答えを返そうとしたなら、Kaname は 403 を返し、確かめを変えない",
+    "UNWANTED: IF その PC の答えを待っている今の確かめでないなら、Kaname は 404 と E-CONN-020 を返し、何も変えない",
+    "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない",
+    "UNWANTED: IF 答えの形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、確かめを変えない",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/bridge/probes/:id/result の副作用は関門 C1・C2・C4 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "ネットワーク",
+    "ファイル / オブジェクト"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "implementation_path": "apps/api/src/routes/sessions.ts::reportProbeResult",
+   "permission": {
+    "who": "device",
+    "scope": "その人の PC。自分に渡された今の確かめにだけ答えられる",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": "sessions の入力（types.ts の SessionsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-067",
    "feature_id": "F-005"
   },
   {
@@ -10749,8 +12410,8 @@
       "error": "validation_failed",
       "details": []
      },
-     "trigger": "小文字だけの知らない名前（mac・win のどちらでもない）",
-     "ears_form": "UNWANTED: IF 名前が小文字だけで mac・win のどちらでもないなら、Kaname は 422 と欄 name を返す"
+     "trigger": "小文字だけの知らない名前（mac・win のどちらでもない）・?arch= が arm64・x64 のどちらでもない",
+     "ears_form": "UNWANTED: IF 名前が小文字だけで mac・win のどちらでもないか ?arch= が arm64・x64 のどちらでもないなら、Kaname は 422 と欄 name か arch を返す"
     },
     {
      "status": 404,
@@ -10772,8 +12433,8 @@
      "errors": [
       "E-CONN-014"
      ],
-     "trigger": "その OS（mac・win）の配布物が無い",
-     "ears_form": "UNWANTED: IF その OS の配布物が無いなら、Kaname は 404 と E-CONN-014 を返す"
+     "trigger": "その OS（mac・win）の配布物が無い・Intel の Mac（?arch=x64）に渡せる物が無い",
+     "ears_form": "UNWANTED: IF その OS とその CPU の配布物が無いなら、Kaname は 404 と E-CONN-014 を返す"
     },
     {
      "status": 503,
@@ -10842,9 +12503,9 @@
     "EVENT-DRIVEN: WHEN GET /api/v1/bridge/releases/:name/file が「Bridge を入れてつなぐ」として呼ばれたとき THEN Kaname は「Bridge と本人を結ぶ。つながったら自分の AI が話せる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
-    "UNWANTED: IF 名前が小文字だけで mac・win のどちらでもないなら、Kaname は 422 と欄 name を返す",
+    "UNWANTED: IF 名前が小文字だけで mac・win のどちらでもないか ?arch= が arm64・x64 のどちらでもないなら、Kaname は 422 と欄 name か arch を返す",
     "UNWANTED: IF 名前が目録に無いか置き場の外を指すなら、Kaname は 404 と NOT_FOUND を返し、ファイルを渡さない",
-    "UNWANTED: IF その OS の配布物が無いなら、Kaname は 404 と E-CONN-014 を返す",
+    "UNWANTED: IF その OS とその CPU の配布物が無いなら、Kaname は 404 と E-CONN-014 を返す",
     "UNWANTED: IF 配布物の置き場に届かないなら、Kaname は 503 と E-PAGE-007 を返し、空を成功にしない",
     "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
     "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
@@ -10888,7 +12549,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-060",
+   "id": "EP-068",
    "feature_id": "F-005"
   },
   {
@@ -11081,7 +12742,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-061",
+   "id": "EP-069",
    "feature_id": "F-005"
   },
   {
@@ -11218,7 +12879,7 @@
     "status": 201,
     "body": "{ data: AgentUsageSnapshots, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-062",
+   "id": "EP-070",
    "feature_id": "F-004"
   },
   {
@@ -11381,7 +13042,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-063",
+   "id": "EP-071",
    "feature_id": "F-021"
   },
   {
@@ -11566,7 +13227,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-064",
+   "id": "EP-072",
    "feature_id": "F-021"
   },
   {
@@ -11781,7 +13442,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-065",
+   "id": "EP-073",
    "feature_id": "F-021"
   },
   {
@@ -12007,7 +13668,7 @@
     "status": 201,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-066",
+   "id": "EP-074",
    "feature_id": "F-021"
   },
   {
@@ -12208,7 +13869,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-067",
+   "id": "EP-075",
    "feature_id": "F-021"
   },
   {
@@ -12435,7 +14096,7 @@
     "status": 201,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-068",
+   "id": "EP-076",
    "feature_id": "F-021"
   },
   {
@@ -12638,7 +14299,7 @@
     "status": 201,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-069",
+   "id": "EP-077",
    "feature_id": "F-021"
   },
   {
@@ -12845,7 +14506,7 @@
     "status": 200,
     "body": "{ data: Clones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-070",
+   "id": "EP-078",
    "feature_id": "F-024"
   },
   {
@@ -13011,7 +14672,7 @@
     "status": 200,
     "body": "{ data: Clones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-071",
+   "id": "EP-079",
    "feature_id": "F-006"
   },
   {
@@ -13171,7 +14832,7 @@
     "status": 200,
     "body": "{ data: ActionRuns[], meta: { limit, cursor, summary } }"
    },
-   "id": "EP-072",
+   "id": "EP-080",
    "feature_id": "F-023"
   },
   {
@@ -13327,7 +14988,7 @@
     "status": 200,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-073",
+   "id": "EP-081",
    "feature_id": "F-023"
   },
   {
@@ -13488,7 +15149,7 @@
     "status": 200,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-074",
+   "id": "EP-082",
    "feature_id": "F-023"
   },
   {
@@ -13642,7 +15303,7 @@
     "status": 200,
     "body": "{ data: Conversations[], meta: { limit, cursor } }"
    },
-   "id": "EP-075",
+   "id": "EP-083",
    "feature_id": "F-004"
   },
   {
@@ -13819,7 +15480,7 @@
     "status": 201,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-076",
+   "id": "EP-084",
    "feature_id": "F-004"
   },
   {
@@ -13986,7 +15647,7 @@
     "status": 200,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-077",
+   "id": "EP-085",
    "feature_id": "F-004"
   },
   {
@@ -14151,7 +15812,7 @@
     "status": 200,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-078",
+   "id": "EP-086",
    "feature_id": "F-004"
   },
   {
@@ -14303,7 +15964,7 @@
     "status": 200,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-079",
+   "id": "EP-087",
    "feature_id": "F-004"
   },
   {
@@ -14491,7 +16152,7 @@
     "status": 201,
     "body": "{ data: Attachments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-080",
+   "id": "EP-088",
    "feature_id": "F-004"
   },
   {
@@ -14720,7 +16381,7 @@
     "status": 200,
     "body": "{ data: Messages[], meta: { limit, cursor } }"
    },
-   "id": "EP-081",
+   "id": "EP-089",
    "feature_id": "F-024"
   },
   {
@@ -15009,7 +16670,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-082",
+   "id": "EP-090",
    "feature_id": "F-004"
   },
   {
@@ -15198,7 +16859,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-083",
+   "id": "EP-091",
    "feature_id": "F-006"
   },
   {
@@ -15451,7 +17112,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-084",
+   "id": "EP-092",
    "feature_id": "F-024"
   },
   {
@@ -15691,7 +17352,7 @@
     "status": 200,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-085",
+   "id": "EP-093",
    "feature_id": "F-024"
   },
   {
@@ -15855,7 +17516,7 @@
     "status": 200,
     "body": "{ data: Credentials[] }"
    },
-   "id": "EP-086",
+   "id": "EP-094",
    "feature_id": "F-017"
   },
   {
@@ -16104,7 +17765,7 @@
     "status": 201,
     "body": "{ data: Credentials, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-087",
+   "id": "EP-095",
    "feature_id": "F-017"
   },
   {
@@ -16382,7 +18043,7 @@
     "status": 200,
     "body": "{ data: Credentials, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-088",
+   "id": "EP-096",
    "feature_id": "F-017"
   },
   {
@@ -16573,7 +18234,7 @@
     "status": 200,
     "body": "{ data: Credentials, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-089",
+   "id": "EP-097",
    "feature_id": "F-017"
   },
   {
@@ -16817,7 +18478,7 @@
     "status": 201,
     "body": "{ data: Credentials, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-090",
+   "id": "EP-098",
    "feature_id": "F-017"
   },
   {
@@ -17046,7 +18707,7 @@
     "status": 201,
     "body": "{ data: Credentials, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-091",
+   "id": "EP-099",
    "feature_id": "F-017"
   },
   {
@@ -17210,7 +18871,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-092",
+   "id": "EP-100",
    "feature_id": "F-010"
   },
   {
@@ -17404,7 +19065,7 @@
     "status": 201,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-093",
+   "id": "EP-101",
    "feature_id": "F-010"
   },
   {
@@ -17602,7 +19263,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-094",
+   "id": "EP-102",
    "feature_id": "F-010"
   },
   {
@@ -17784,7 +19445,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-095",
+   "id": "EP-103",
    "feature_id": "F-010"
   },
   {
@@ -17928,7 +19589,7 @@
     "status": 200,
     "body": "{ data: HandoverRules[] }"
    },
-   "id": "EP-096",
+   "id": "EP-104",
    "feature_id": "F-010"
   },
   {
@@ -18076,7 +19737,7 @@
     "status": 200,
     "body": "{ data: Inquiries[] }"
    },
-   "id": "EP-097",
+   "id": "EP-105",
    "feature_id": "F-015"
   },
   {
@@ -18266,7 +19927,7 @@
     "status": 201,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-098",
+   "id": "EP-106",
    "feature_id": "F-015"
   },
   {
@@ -18432,7 +20093,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-099",
+   "id": "EP-107",
    "feature_id": "F-015"
   },
   {
@@ -18624,7 +20285,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-100",
+   "id": "EP-108",
    "feature_id": "F-015"
   },
   {
@@ -18807,7 +20468,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-101",
+   "id": "EP-109",
    "feature_id": "F-015"
   },
   {
@@ -18974,7 +20635,7 @@
     "status": 201,
     "body": "{ data: Attachments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-102",
+   "id": "EP-110",
    "feature_id": "F-015"
   },
   {
@@ -19173,7 +20834,7 @@
     "status": 201,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-103",
+   "id": "EP-111",
    "feature_id": "F-010"
   },
   {
@@ -19372,7 +21033,7 @@
     "status": 200,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-104",
+   "id": "EP-112",
    "feature_id": "F-010"
   },
   {
@@ -19584,7 +21245,7 @@
     "status": 200,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-105",
+   "id": "EP-113",
    "feature_id": "F-010"
   },
   {
@@ -19790,7 +21451,7 @@
     "status": 201,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-106",
+   "id": "EP-114",
    "feature_id": "F-010"
   },
   {
@@ -19967,7 +21628,7 @@
     "status": 200,
     "body": "{ data: Invoices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-107",
+   "id": "EP-115",
    "feature_id": "F-015"
   },
   {
@@ -20136,7 +21797,7 @@
     "status": 200,
     "body": "{ data: KnowledgeRequests[], meta: { count } }"
    },
-   "id": "EP-108",
+   "id": "EP-116",
    "feature_id": "F-011"
   },
   {
@@ -20354,7 +22015,7 @@
     "status": 201,
     "body": "{ data: KnowledgeFolders, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-109",
+   "id": "EP-117",
    "feature_id": "F-011"
   },
   {
@@ -20602,7 +22263,7 @@
     "status": 200,
     "body": "{ data: KnowledgeFolders, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-110",
+   "id": "EP-118",
    "feature_id": "F-011"
   },
   {
@@ -20811,7 +22472,7 @@
     "status": 200,
     "body": "{ data: KnowledgeFolders, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-111",
+   "id": "EP-119",
    "feature_id": "F-011"
   },
   {
@@ -21005,7 +22666,7 @@
     "status": 200,
     "body": "{ data: KnowledgeRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-112",
+   "id": "EP-120",
    "feature_id": "F-011"
   },
   {
@@ -21240,7 +22901,7 @@
     "status": 200,
     "body": "{ data: KnowledgeRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-113",
+   "id": "EP-121",
    "feature_id": "F-011"
   },
   {
@@ -21446,7 +23107,7 @@
     "status": 200,
     "body": "{ data: KnowledgeRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-114",
+   "id": "EP-122",
    "feature_id": "F-011"
   },
   {
@@ -21652,7 +23313,7 @@
     "status": 200,
     "body": "{ data: KnowledgeRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-115",
+   "id": "EP-123",
    "feature_id": "F-011"
   },
   {
@@ -21809,7 +23470,7 @@
     "status": 200,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-116",
+   "id": "EP-124",
    "feature_id": "F-011"
   },
   {
@@ -21989,7 +23650,7 @@
     "status": 200,
     "body": "{ data: KnowledgeShares, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-117",
+   "id": "EP-125",
    "feature_id": "F-011"
   },
   {
@@ -22245,7 +23906,7 @@
     "status": 200,
     "body": "{ data: KnowledgeShares, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-118",
+   "id": "EP-126",
    "feature_id": "F-011"
   },
   {
@@ -22421,7 +24082,7 @@
     "status": 200,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-119",
+   "id": "EP-127",
    "feature_id": "F-011"
   },
   {
@@ -22579,7 +24240,7 @@
     "status": 200,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-120",
+   "id": "EP-128",
    "feature_id": "F-011"
   },
   {
@@ -22779,7 +24440,7 @@
     "status": 201,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-121",
+   "id": "EP-129",
    "feature_id": "F-011"
   },
   {
@@ -22965,7 +24626,7 @@
     "status": 200,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-122",
+   "id": "EP-130",
    "feature_id": "F-011"
   },
   {
@@ -23183,7 +24844,7 @@
     "status": 200,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-123",
+   "id": "EP-131",
    "feature_id": "F-011"
   },
   {
@@ -23404,7 +25065,7 @@
     "status": 200,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-124",
+   "id": "EP-132",
    "feature_id": "F-011"
   },
   {
@@ -23624,7 +25285,7 @@
     "status": 201,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-125",
+   "id": "EP-133",
    "feature_id": "F-011"
   },
   {
@@ -23828,7 +25489,7 @@
     "status": 200,
     "body": "{ data: KnowledgePageVersions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-126",
+   "id": "EP-134",
    "feature_id": "F-011"
   },
   {
@@ -24020,7 +25681,7 @@
     "status": 200,
     "body": "{ data: KnowledgePageVersions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-127",
+   "id": "EP-135",
    "feature_id": "F-011"
   },
   {
@@ -24268,7 +25929,7 @@
     "status": 200,
     "body": "{ data: KnowledgePages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-128",
+   "id": "EP-136",
    "feature_id": "F-011"
   },
   {
@@ -24486,7 +26147,7 @@
     "status": 200,
     "body": "{ data: KnowledgePageVersions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-129",
+   "id": "EP-137",
    "feature_id": "F-011"
   },
   {
@@ -24779,7 +26440,7 @@
     "status": 201,
     "body": "{ data: KnowledgeRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-130",
+   "id": "EP-138",
    "feature_id": "F-011"
   },
   {
@@ -24959,7 +26620,7 @@
     "status": 200,
     "body": "{ data: KnowledgePageVersions[], meta: { count } }"
    },
-   "id": "EP-131",
+   "id": "EP-139",
    "feature_id": "F-011"
   },
   {
@@ -25141,7 +26802,7 @@
     "status": 200,
     "body": "{ data: KnowledgePageVersions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-132",
+   "id": "EP-140",
    "feature_id": "F-011"
   },
   {
@@ -25286,7 +26947,7 @@
     "status": 200,
     "body": "{ data: Layers[] }"
    },
-   "id": "EP-133",
+   "id": "EP-141",
    "feature_id": "F-011"
   },
   {
@@ -25459,7 +27120,7 @@
     "status": 201,
     "body": "{ data: Layers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-134",
+   "id": "EP-142",
    "feature_id": "F-011"
   },
   {
@@ -25644,7 +27305,7 @@
     "status": 200,
     "body": "{ data: Layers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-135",
+   "id": "EP-143",
    "feature_id": "F-011"
   },
   {
@@ -25778,7 +27439,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-136",
+   "id": "EP-144",
    "feature_id": "F-017"
   },
   {
@@ -25953,7 +27614,355 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-137",
+   "id": "EP-145",
+   "feature_id": "F-017"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/me/ai-connections",
+   "acts": [
+    "A74"
+   ],
+   "screens": [
+    "account"
+   ],
+   "related_entities": [
+    "E-001",
+    "E-004",
+    "E-039",
+    "E-129"
+   ],
+   "choke_points": [],
+   "source": [
+    "D-042",
+    "D-042.8",
+    "D-076.1",
+    "D-125.140",
+    "D-125.150",
+    "D-125.158",
+    "D-125.167"
+   ],
+   "features": [
+    "F-017"
+   ],
+   "table": "tenant_memberships",
+   "operation_id": "listMyAiConnections",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "120/min/user",
+   "access_control_policies": [
+    "tenants_tenant_read",
+    "tenants_ops_read_with_grant",
+    "members_tenant_read",
+    "members_ops_read_with_grant",
+    "action_runs_tenant_read",
+    "action_runs_ops_read_with_grant",
+    "tenant_memberships_read",
+    "tenant_memberships_ops_read_with_grant"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "つなぎの表か、取り消しの取引の中の書き込み（安全の記録・鈴・記録）が使えない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "120/min/user",
+     "ears_form": "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN GET /api/v1/me/ai-connections が「名前・ログインと安全・端末・所属するテナントを見る」として呼ばれたとき THEN Kaname は「—」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない",
+    "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UNWANTED: IF 名前・メール・パスワード・2 段階認証の保存に失敗した、または変更後に他の端末と Bridge の失効が実行されなかった THEN Kaname は「保存できませんでした。もう一度お試しください。パスワードを変えた場合は他の端末で入り直しが必要です」を返し、もう一度保存する／端末の一覧で失効を確認する（E-ACT-040）",
+    "UBIQUITOUS: GET /api/v1/me/ai-connections の副作用は関門 C2 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [],
+   "side_effect_ordering": null,
+   "description": "取得（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::listMyAiConnections",
+   "permission": {
+    "who": "self",
+    "scope": "自分のつなぎだけ（同じログインの全部のワークスペースの分）",
+    "step_up": false
+   },
+   "path_params": [],
+   "returns_list": true,
+   "inputs": {
+    "path": [],
+    "body": null,
+    "query": [
+     "scope_id",
+     "cursor",
+     "limit",
+     "sort"
+    ]
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: TenantMemberships[], meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-146",
+   "feature_id": "F-017"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/me/ai-connections/:id",
+   "acts": [
+    "A74"
+   ],
+   "screens": [
+    "account"
+   ],
+   "related_entities": [
+    "E-073",
+    "E-129"
+   ],
+   "choke_points": [
+    "C2"
+   ],
+   "source": [
+    "D-042",
+    "D-042.8",
+    "D-076.1",
+    "D-125.140",
+    "D-125.150",
+    "D-125.158",
+    "D-125.167"
+   ],
+   "features": [
+    "F-017"
+   ],
+   "table": "tenant_memberships",
+   "operation_id": "revokeMyAiConnection",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [
+    "tenant_memberships_admin_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 404,
+     "code": "NOT_FOUND",
+     "body": {
+      "error": "not_found",
+      "code": "NOT_FOUND"
+     },
+     "errors": [],
+     "trigger": "自分のログインの生きているつなぎでない（無い・取り消し済み・ほかの人のつなぎ）",
+     "ears_form": "UNWANTED: IF 取り消せる生きているつなぎでないなら、Kaname は 404 を返し、どのつなぎも取り消さない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "つなぎの表か、取り消しの取引の中の書き込み（安全の記録・鈴・記録）が使えない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/me/ai-connections/:id が「名前・ログインと安全・端末・所属するテナントを見る」として呼ばれたとき THEN Kaname は「—」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 取り消せる生きているつなぎでないなら、Kaname は 404 を返し、どのつなぎも取り消さない",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF つなぎを読めないか書けないなら、Kaname は 503 と E-PAGE-003 を返し、つなぎも鈴も記録も変えない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UNWANTED: IF 名前・メール・パスワード・2 段階認証の保存に失敗した、または変更後に他の端末と Bridge の失効が実行されなかった THEN Kaname は「保存できませんでした。もう一度お試しください。パスワードを変えた場合は他の端末で入り直しが必要です」を返し、もう一度保存する／端末の一覧で失効を確認する（E-ACT-040）",
+    "UBIQUITOUS: DELETE /api/v1/me/ai-connections/:id の副作用は関門 C2 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "削除（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::revokeMyAiConnection",
+   "permission": {
+    "who": "self",
+    "scope": "自分のつなぎだけ。本人確認の取り直しは要らない（つなぎ直しは Claude から毎回許可の画面を通る・D-191.6）",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": null,
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: TenantMemberships, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-147",
    "feature_id": "F-017"
   },
   {
@@ -26177,7 +28186,7 @@
     "status": 201,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-138",
+   "id": "EP-148",
    "feature_id": "F-017"
   },
   {
@@ -26337,7 +28346,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-139",
+   "id": "EP-149",
    "feature_id": "F-012"
   },
   {
@@ -26539,7 +28548,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-140",
+   "id": "EP-150",
    "feature_id": "F-017"
   },
   {
@@ -26715,7 +28724,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-141",
+   "id": "EP-151",
    "feature_id": "F-017"
   },
   {
@@ -26867,7 +28876,7 @@
     "status": 200,
     "body": "{ data: Invitations[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-142",
+   "id": "EP-152",
    "feature_id": "F-017"
   },
   {
@@ -27029,7 +29038,7 @@
     "status": 200,
     "body": "{ data: NotificationSettings, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-143",
+   "id": "EP-153",
    "feature_id": "F-017"
   },
   {
@@ -27214,7 +29223,7 @@
     "status": 200,
     "body": "{ data: NotificationSettings, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-144",
+   "id": "EP-154",
    "feature_id": "F-017"
   },
   {
@@ -27399,7 +29408,7 @@
     "status": 201,
     "body": "{ data: NotificationSettings, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-145",
+   "id": "EP-155",
    "feature_id": "F-017"
   },
   {
@@ -27566,7 +29575,7 @@
     "status": 200,
     "body": "{ data: Passkeys, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-146",
+   "id": "EP-156",
    "feature_id": "F-012"
   },
   {
@@ -27738,7 +29747,7 @@
     "status": 200,
     "body": "{ data: Passkeys, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-147",
+   "id": "EP-157",
    "feature_id": "F-012"
   },
   {
@@ -27910,7 +29919,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-148",
+   "id": "EP-158",
    "feature_id": "F-012"
   },
   {
@@ -28085,7 +30094,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-149",
+   "id": "EP-159",
    "feature_id": "F-012"
   },
   {
@@ -28230,7 +30239,7 @@
     "status": 200,
     "body": "{ data: Passkeys, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-150",
+   "id": "EP-160",
    "feature_id": "F-012"
   },
   {
@@ -28379,7 +30388,7 @@
     "status": 200,
     "body": "{ data: Sessions[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-151",
+   "id": "EP-161",
    "feature_id": "F-017"
   },
   {
@@ -28555,7 +30564,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-152",
+   "id": "EP-162",
    "feature_id": "F-017"
   },
   {
@@ -28723,7 +30732,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-153",
+   "id": "EP-163",
    "feature_id": "F-017"
   },
   {
@@ -28879,7 +30888,7 @@
     "status": 200,
     "body": "{ data: Members[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-154",
+   "id": "EP-164",
    "feature_id": "F-017"
   },
   {
@@ -29045,7 +31054,7 @@
     "status": 201,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-155",
+   "id": "EP-165",
    "feature_id": "F-017"
   },
   {
@@ -29190,7 +31199,7 @@
     "status": 200,
     "body": "{ data: TenantMemberships[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-156",
+   "id": "EP-166",
    "feature_id": "F-004"
   },
   {
@@ -29352,7 +31361,7 @@
     "status": 201,
     "body": "{ data: TenantMemberships, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-157",
+   "id": "EP-167",
    "feature_id": "F-004"
   },
   {
@@ -29480,7 +31489,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-158",
+   "id": "EP-168",
    "feature_id": "F-012"
   },
   {
@@ -29629,7 +31638,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-159",
+   "id": "EP-169",
    "feature_id": "F-012"
   },
   {
@@ -29778,7 +31787,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-160",
+   "id": "EP-170",
    "feature_id": "F-012"
   },
   {
@@ -29922,7 +31931,7 @@
     "status": 200,
     "body": "{ data: AgentUsageSnapshots, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-161",
+   "id": "EP-171",
    "feature_id": "F-004"
   },
   {
@@ -30115,7 +32124,7 @@
     "status": 200,
     "body": "{ data: TenantMemberships, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-162",
+   "id": "EP-172",
    "feature_id": "F-017"
   },
   {
@@ -30298,7 +32307,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-163",
+   "id": "EP-173",
    "feature_id": "F-017"
   },
   {
@@ -30442,7 +32451,7 @@
     "status": 200,
     "body": "{ data: Members[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-164",
+   "id": "EP-174",
    "feature_id": "F-004"
   },
   {
@@ -30634,7 +32643,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-165",
+   "id": "EP-175",
    "feature_id": "F-010"
   },
   {
@@ -30896,7 +32905,7 @@
     "status": 200,
     "body": "{ data: ScopeMemberships, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-166",
+   "id": "EP-176",
    "feature_id": "F-010"
   },
   {
@@ -31182,7 +33191,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-167",
+   "id": "EP-177",
    "feature_id": "F-010"
   },
   {
@@ -31365,7 +33374,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-168",
+   "id": "EP-178",
    "feature_id": "F-010"
   },
   {
@@ -31586,7 +33595,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-169",
+   "id": "EP-179",
    "feature_id": "F-010"
   },
   {
@@ -31852,7 +33861,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-170",
+   "id": "EP-180",
    "feature_id": "F-010"
   },
   {
@@ -32105,7 +34114,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-171",
+   "id": "EP-181",
    "feature_id": "F-010"
   },
   {
@@ -32286,7 +34295,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-172",
+   "id": "EP-182",
    "feature_id": "F-012"
   },
   {
@@ -32473,7 +34482,7 @@
     "status": 201,
     "body": "{ data: Artifacts, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-173",
+   "id": "EP-183",
    "feature_id": "F-004"
   },
   {
@@ -32624,7 +34633,7 @@
     "status": 200,
     "body": "{ data: Notices[] }"
    },
-   "id": "EP-174",
+   "id": "EP-184",
    "feature_id": "F-015"
   },
   {
@@ -32806,7 +34815,7 @@
     "status": 200,
     "body": "{ data: NoticeDeliveries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-175",
+   "id": "EP-185",
    "feature_id": "F-015"
   },
   {
@@ -32963,7 +34972,7 @@
     "status": 200,
     "body": "{ data: Notifications[], meta: { next_cursor, actors } }"
    },
-   "id": "EP-176",
+   "id": "EP-186",
    "feature_id": "F-004"
   },
   {
@@ -33132,7 +35141,7 @@
     "status": 200,
     "body": "{ data: Notifications, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-177",
+   "id": "EP-187",
    "feature_id": "F-004"
   },
   {
@@ -33293,7 +35302,7 @@
     "status": 201,
     "body": "{ data: Notifications, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-178",
+   "id": "EP-188",
    "feature_id": "F-004"
   },
   {
@@ -33459,7 +35468,7 @@
     "status": 200,
     "body": "{ data: Inquiries[] }"
    },
-   "id": "EP-179",
+   "id": "EP-189",
    "feature_id": "F-016"
   },
   {
@@ -33633,7 +35642,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-180",
+   "id": "EP-190",
    "feature_id": "F-016"
   },
   {
@@ -33831,7 +35840,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-181",
+   "id": "EP-191",
    "feature_id": "F-016"
   },
   {
@@ -34013,7 +36022,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-182",
+   "id": "EP-192",
    "feature_id": "F-016"
   },
   {
@@ -34202,7 +36211,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-183",
+   "id": "EP-193",
    "feature_id": "F-016"
   },
   {
@@ -34364,7 +36373,7 @@
     "status": 200,
     "body": "{ data: OpsInvoiceTemplates, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-184",
+   "id": "EP-194",
    "feature_id": "F-016"
   },
   {
@@ -34545,7 +36554,7 @@
     "status": 200,
     "body": "{ data: OpsInvoiceTemplates, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-185",
+   "id": "EP-195",
    "feature_id": "F-016"
   },
   {
@@ -34715,7 +36724,7 @@
     "status": 200,
     "body": "{ data: Invoices[] }"
    },
-   "id": "EP-186",
+   "id": "EP-196",
    "feature_id": "F-016"
   },
   {
@@ -34906,7 +36915,7 @@
     "status": 201,
     "body": "{ data: Payments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-187",
+   "id": "EP-197",
    "feature_id": "F-016"
   },
   {
@@ -35114,7 +37123,536 @@
     "status": 201,
     "body": "{ data: Invoices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-188",
+   "id": "EP-198",
+   "feature_id": "F-016"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "acts": [
+    "A133"
+   ],
+   "screens": [
+    "ops-skills"
+   ],
+   "related_entities": [
+    "E-072",
+    "E-081",
+    "E-083",
+    "E-160",
+    "E-161"
+   ],
+   "choke_points": [
+    "C4"
+   ],
+   "source": [
+    "D-125.167",
+    "D-128.72"
+   ],
+   "features": [
+    "F-016"
+   ],
+   "table": "ops_mcp_plan_caps",
+   "operation_id": "getOpsMcpPlanCaps",
+   "auth": {
+    "role": "ops",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [
+    "subscriptions_tenant_read",
+    "subscriptions_ops_read_with_grant"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 404,
+     "code": "NOT_FOUND",
+     "body": {
+      "error": "not_found",
+      "code": "NOT_FOUND"
+     },
+     "errors": [],
+     "trigger": "運営の DB の関数が、読む・書く行が無いこと（P0002）を知らせた（共通の読み替え ops/db.ts の opsErrorReply）",
+     "ears_form": "UNWANTED: IF 運営の DB の関数が行が無いと知らせたなら、Kaname は 404 を返し、何も変えない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN GET /api/v1/ops/mcp_plan_caps が「新しい版の案（前後の差・いまの顧客の扱い・理由）を作り、値段を決められる別の人が影響を見て決めるか差し戻す」として呼ばれたとき THEN Kaname は「決めるといまの顧客にお知らせを出し、記録に残す（消せない）」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF 運営の DB の関数が行が無いと知らせたなら、Kaname は 404 を返し、何も変えない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: GET /api/v1/ops/mcp_plan_caps の副作用は関門 C2・C4・C6 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "ファイル / オブジェクト",
+    "通知送出"
+   ],
+   "side_effect_ordering": null,
+   "description": "取得（ops）— プランの値段・中身を変える案を作り、別の人が決める",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::getOpsMcpPlanCaps",
+   "permission": {
+    "who": "ops:any",
+    "scope": "運営の人なら誰でも読む（見るだけの人の頁も出す）。直せるか（can_edit）は配るものを持つか（K-1517）",
+    "step_up": false
+   },
+   "path_params": [],
+   "returns_list": false,
+   "inputs": {
+    "path": [],
+    "body": null,
+    "query": [
+     "scope_id",
+     "cursor",
+     "limit",
+     "sort"
+    ]
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: OpsMcpPlanCaps, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-199",
+   "feature_id": "F-016"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "acts": [
+    "A133"
+   ],
+   "screens": [
+    "ops-skills"
+   ],
+   "related_entities": [
+    "E-072",
+    "E-080",
+    "E-160",
+    "E-161"
+   ],
+   "choke_points": [
+    "C2",
+    "C4",
+    "C6"
+   ],
+   "source": [
+    "D-125.167",
+    "D-128.72"
+   ],
+   "features": [
+    "F-016"
+   ],
+   "table": "ops_mcp_plan_caps",
+   "operation_id": "updateOpsMcpPlanCaps",
+   "auth": {
+    "role": "ops",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [
+    "notifications_self_only_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 409,
+     "code": "E-OPS-027",
+     "body": {
+      "error": "conflict",
+      "code": "E-OPS-027"
+     },
+     "errors": [
+      "E-OPS-027"
+     ],
+     "trigger": "読んだときの版（version）が今の版と違い、送った closed も今と違う＝ほかの運営の人が先に変えた（同時に 2 人が保存した後の 1 つも同じ）。detail は { by_name, at }（先に変えた人の名前と時刻）。欄・details は付けない",
+     "ears_form": "UNWANTED: IF 送られた版が今の版と違い中身も違うなら、Kaname は 409 と E-OPS-027 と先に変えた人の名前と時刻を返し、可否も記録も鈴も書かない"
+    },
+    {
+     "status": 404,
+     "code": "NOT_FOUND",
+     "body": {
+      "error": "not_found",
+      "code": "NOT_FOUND"
+     },
+     "errors": [],
+     "trigger": "運営の DB の関数が、読む・書く行が無いこと（P0002）を知らせた（共通の読み替え ops/db.ts の opsErrorReply）",
+     "ears_form": "UNWANTED: IF 運営の DB の関数が行が無いと知らせたなら、Kaname は 404 を返し、何も変えない"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN PUT /api/v1/ops/mcp_plan_caps が「新しい版の案（前後の差・いまの顧客の扱い・理由）を作り、値段を決められる別の人が影響を見て決めるか差し戻す」として呼ばれたとき THEN Kaname は「決めるといまの顧客にお知らせを出し、記録に残す（消せない）」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF 送られた版が今の版と違い中身も違うなら、Kaname は 409 と E-OPS-027 と先に変えた人の名前と時刻を返し、可否も記録も鈴も書かない",
+    "UNWANTED: IF 運営の DB の関数が行が無いと知らせたなら、Kaname は 404 を返し、何も変えない",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: PUT /api/v1/ops/mcp_plan_caps の副作用は関門 C2・C4・C6 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "ファイル / オブジェクト",
+    "通知送出"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "置き換え（ops）— プランの値段・中身を変える案を作り、別の人が決める",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::updateOpsMcpPlanCaps",
+   "permission": {
+    "who": "ops:distribute",
+    "scope": "配るものを持つ運営の人が 1 人で保存する。全部の会社の Claude から使える物が変わるので本人確認を取り直す（D-191.7）",
+    "step_up": true
+   },
+   "path_params": [],
+   "returns_list": false,
+   "inputs": {
+    "path": [],
+    "body": "ops_mcp_plan_caps の入力（types.ts の OpsMcpPlanCapsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: OpsMcpPlanCaps, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-200",
+   "feature_id": "F-016"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ops/mcp_plan_caps/impact",
+   "acts": [
+    "A133"
+   ],
+   "screens": [
+    "ops-skills"
+   ],
+   "related_entities": [
+    "E-001",
+    "E-083",
+    "E-160",
+    "E-161"
+   ],
+   "choke_points": [
+    "C2",
+    "C4",
+    "C6"
+   ],
+   "source": [
+    "D-125.167",
+    "D-128.72"
+   ],
+   "features": [
+    "F-016"
+   ],
+   "table": "ops_mcp_plan_caps",
+   "operation_id": "previewOpsMcpPlanCaps",
+   "auth": {
+    "role": "ops",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [
+    "tenants_permission_write",
+    "subscriptions_permission_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 409,
+     "code": "CONFLICT",
+     "body": {
+      "error": "conflict"
+     },
+     "trigger": "二重送信・同時編集・既に登録済み（冪等キーで防ぐ）",
+     "ears_form": "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 404,
+     "code": "NOT_FOUND",
+     "body": {
+      "error": "not_found",
+      "code": "NOT_FOUND"
+     },
+     "errors": [],
+     "trigger": "運営の DB の関数が、読む・書く行が無いこと（P0002）を知らせた（共通の読み替え ops/db.ts の opsErrorReply）",
+     "ears_form": "UNWANTED: IF 運営の DB の関数が行が無いと知らせたなら、Kaname は 404 を返し、何も変えない"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/ops/mcp_plan_caps/impact が「新しい版の案（前後の差・いまの顧客の扱い・理由）を作り、値段を決められる別の人が影響を見て決めるか差し戻す」として呼ばれたとき THEN Kaname は「決めるといまの顧客にお知らせを出し、記録に残す（消せない）」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF 運営の DB の関数が行が無いと知らせたなら、Kaname は 404 を返し、何も変えない",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/ops/mcp_plan_caps/impact の副作用は関門 C2・C4・C6 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "ファイル / オブジェクト",
+    "通知送出"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::previewOpsMcpPlanCaps",
+   "permission": {
+    "who": "ops:distribute",
+    "scope": "配るものを持つ運営の人。閉じると困る会社と数を見るだけで何も書かない（保存の確かめの前・本人確認は要らない）",
+    "step_up": false
+   },
+   "path_params": [],
+   "returns_list": false,
+   "inputs": {
+    "path": [],
+    "body": "ops_mcp_plan_caps の入力（types.ts の OpsMcpPlanCapsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: OpsMcpPlanCaps, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-201",
    "feature_id": "F-016"
   },
   {
@@ -35257,7 +37795,7 @@
     "status": 200,
     "body": "{ data: OpsMembers[] }"
    },
-   "id": "EP-189",
+   "id": "EP-202",
    "feature_id": "F-016"
   },
   {
@@ -35451,7 +37989,7 @@
     "status": 201,
     "body": "{ data: OpsMembers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-190",
+   "id": "EP-203",
    "feature_id": "F-016"
   },
   {
@@ -35646,7 +38184,7 @@
     "status": 200,
     "body": "{ data: OpsMembers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-191",
+   "id": "EP-204",
    "feature_id": "F-016"
   },
   {
@@ -35833,7 +38371,7 @@
     "status": 200,
     "body": "{ data: OpsMembers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-192",
+   "id": "EP-205",
    "feature_id": "F-016"
   },
   {
@@ -35980,7 +38518,7 @@
     "status": 200,
     "body": "{ data: Notices[] }"
    },
-   "id": "EP-193",
+   "id": "EP-206",
    "feature_id": "F-016"
   },
   {
@@ -36162,7 +38700,7 @@
     "status": 201,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-194",
+   "id": "EP-207",
    "feature_id": "F-016"
   },
   {
@@ -36324,7 +38862,7 @@
     "status": 200,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-195",
+   "id": "EP-208",
    "feature_id": "F-016"
   },
   {
@@ -36523,7 +39061,7 @@
     "status": 200,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-196",
+   "id": "EP-209",
    "feature_id": "F-016"
   },
   {
@@ -36726,7 +39264,7 @@
     "status": 201,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-197",
+   "id": "EP-210",
    "feature_id": "F-016"
   },
   {
@@ -36929,7 +39467,7 @@
     "status": 201,
     "body": "{ data: StatusIncidents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-198",
+   "id": "EP-211",
    "feature_id": "F-016"
   },
   {
@@ -37095,7 +39633,7 @@
     "status": 200,
     "body": "{ data: Operations[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-199",
+   "id": "EP-212",
    "feature_id": "F-020"
   },
   {
@@ -37274,7 +39812,7 @@
     "status": 200,
     "body": "{ data: SupportAccessGrants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-200",
+   "id": "EP-213",
    "feature_id": "F-016"
   },
   {
@@ -37420,7 +39958,7 @@
     "status": 200,
     "body": "{ data: OpsAuditEvents[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-201",
+   "id": "EP-214",
    "feature_id": "F-016"
   },
   {
@@ -37565,7 +40103,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-202",
+   "id": "EP-215",
    "feature_id": "F-016"
   },
   {
@@ -37747,7 +40285,7 @@
     "status": 201,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-203",
+   "id": "EP-216",
    "feature_id": "F-016"
   },
   {
@@ -37946,7 +40484,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-204",
+   "id": "EP-217",
    "feature_id": "F-016"
   },
   {
@@ -38147,7 +40685,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-205",
+   "id": "EP-218",
    "feature_id": "F-016"
   },
   {
@@ -38309,7 +40847,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-206",
+   "id": "EP-219",
    "feature_id": "F-016"
   },
   {
@@ -38506,7 +41044,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-207",
+   "id": "EP-220",
    "feature_id": "F-016"
   },
   {
@@ -38691,7 +41229,7 @@
     "status": 201,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-208",
+   "id": "EP-221",
    "feature_id": "F-016"
   },
   {
@@ -38842,7 +41380,7 @@
     "status": 200,
     "body": "{ data: Plans[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-209",
+   "id": "EP-222",
    "feature_id": "F-016"
   },
   {
@@ -39003,7 +41541,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents[] }"
    },
-   "id": "EP-210",
+   "id": "EP-223",
    "feature_id": "F-016"
   },
   {
@@ -39195,7 +41733,7 @@
     "status": 200,
     "body": "{ data: PendingSignup, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-211",
+   "id": "EP-224",
    "feature_id": "F-016"
   },
   {
@@ -39357,7 +41895,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-212",
+   "id": "EP-225",
    "feature_id": "F-016"
   },
   {
@@ -39501,7 +42039,7 @@
     "status": 200,
     "body": "{ data: Distributions[] }"
    },
-   "id": "EP-213",
+   "id": "EP-226",
    "feature_id": "F-020"
   },
   {
@@ -39657,7 +42195,7 @@
     "status": 200,
     "body": "{ data: Distributions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-214",
+   "id": "EP-227",
    "feature_id": "F-020"
   },
   {
@@ -39858,7 +42396,7 @@
     "status": 201,
     "body": "{ data: Distributions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-215",
+   "id": "EP-228",
    "feature_id": "F-020"
   },
   {
@@ -40034,7 +42572,7 @@
     "status": 200,
     "body": "{ data: Tenants[] }"
    },
-   "id": "EP-216",
+   "id": "EP-229",
    "feature_id": "F-016"
   },
   {
@@ -40211,7 +42749,7 @@
     "status": 200,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-217",
+   "id": "EP-230",
    "feature_id": "F-016"
   },
   {
@@ -40377,7 +42915,7 @@
     "status": 200,
     "body": "{ data: OpsAuditEvents[] }"
    },
-   "id": "EP-218",
+   "id": "EP-231",
    "feature_id": "F-016"
   },
   {
@@ -40549,7 +43087,7 @@
     "status": 200,
     "body": "{ data: Invoices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-219",
+   "id": "EP-232",
    "feature_id": "F-016"
   },
   {
@@ -40713,7 +43251,7 @@
     "status": 200,
     "body": "{ data: Inquiries[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-220",
+   "id": "EP-233",
    "feature_id": "F-016"
   },
   {
@@ -40884,7 +43422,7 @@
     "status": 200,
     "body": "{ data: Members[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-221",
+   "id": "EP-234",
    "feature_id": "F-016"
   },
   {
@@ -41079,7 +43617,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-222",
+   "id": "EP-235",
    "feature_id": "F-016"
   },
   {
@@ -41267,7 +43805,7 @@
     "status": 201,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-223",
+   "id": "EP-236",
    "feature_id": "F-016"
   },
   {
@@ -41458,7 +43996,7 @@
     "status": 201,
     "body": "{ data: SupportAccessGrants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-224",
+   "id": "EP-237",
    "feature_id": "F-016"
   },
   {
@@ -41657,7 +44195,7 @@
     "status": 201,
     "body": "{ data: Subscriptions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-225",
+   "id": "EP-238",
    "feature_id": "F-016"
   },
   {
@@ -41852,7 +44390,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-226",
+   "id": "EP-239",
    "feature_id": "F-016"
   },
   {
@@ -42038,7 +44576,7 @@
     "status": 201,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-227",
+   "id": "EP-240",
    "feature_id": "F-016"
   },
   {
@@ -42240,7 +44778,7 @@
     "status": 201,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-228",
+   "id": "EP-241",
    "feature_id": "F-016"
   },
   {
@@ -42404,7 +44942,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-229",
+   "id": "EP-242",
    "feature_id": "F-022"
   },
   {
@@ -42602,7 +45140,7 @@
     "status": 201,
     "body": "{ data: Attachments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-230",
+   "id": "EP-243",
    "feature_id": "F-022"
   },
   {
@@ -42755,7 +45293,7 @@
     "status": 200,
     "body": "{ data: Notices[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-231",
+   "id": "EP-244",
    "feature_id": "F-022"
   },
   {
@@ -42941,7 +45479,7 @@
     "status": 201,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-232",
+   "id": "EP-245",
    "feature_id": "F-022"
   },
   {
@@ -43104,7 +45642,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-233",
+   "id": "EP-246",
    "feature_id": "F-022"
   },
   {
@@ -43295,7 +45833,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-234",
+   "id": "EP-247",
    "feature_id": "F-022"
   },
   {
@@ -43463,7 +46001,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-235",
+   "id": "EP-248",
    "feature_id": "F-022"
   },
   {
@@ -43625,7 +46163,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-236",
+   "id": "EP-249",
    "feature_id": "F-022"
   },
   {
@@ -43809,7 +46347,7 @@
     "status": 201,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-237",
+   "id": "EP-250",
    "feature_id": "F-022"
   },
   {
@@ -43969,7 +46507,7 @@
     "status": 200,
     "body": "{ data: SavedViews[] }"
    },
-   "id": "EP-238",
+   "id": "EP-251",
    "feature_id": "F-004"
   },
   {
@@ -44197,7 +46735,7 @@
     "status": 201,
     "body": "{ data: SavedViews, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-239",
+   "id": "EP-252",
    "feature_id": "F-004"
   },
   {
@@ -44419,7 +46957,7 @@
     "status": 200,
     "body": "{ data: SavedViews, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-240",
+   "id": "EP-253",
    "feature_id": "F-004"
   },
   {
@@ -44575,7 +47113,7 @@
     "status": 200,
     "body": "{ data: SavedViews, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-241",
+   "id": "EP-254",
    "feature_id": "F-004"
   },
   {
@@ -44725,7 +47263,7 @@
     "status": 200,
     "body": "{ data: Scopes[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-242",
+   "id": "EP-255",
    "feature_id": "F-011"
   },
   {
@@ -44923,7 +47461,7 @@
     "status": 201,
     "body": "{ data: Scopes, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-243",
+   "id": "EP-256",
    "feature_id": "F-011"
   },
   {
@@ -45135,7 +47673,7 @@
     "status": 200,
     "body": "{ data: Scopes, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-244",
+   "id": "EP-257",
    "feature_id": "F-011"
   },
   {
@@ -45299,7 +47837,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-245",
+   "id": "EP-258",
    "feature_id": "F-004"
   },
   {
@@ -45455,7 +47993,7 @@
     "status": 200,
     "body": "{ data: Tickets[] }"
    },
-   "id": "EP-246",
+   "id": "EP-259",
    "feature_id": "F-004"
   },
   {
@@ -45602,7 +48140,7 @@
     "status": 200,
     "body": "{ data: StatusIncidents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-247",
+   "id": "EP-260",
    "feature_id": "F-015"
   },
   {
@@ -45762,7 +48300,7 @@
     "status": 200,
     "body": "{ data: Notifications, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-248",
+   "id": "EP-261",
    "feature_id": "F-004"
   },
   {
@@ -46017,7 +48555,7 @@
     "status": 200,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-249",
+   "id": "EP-262",
    "feature_id": "F-006"
   },
   {
@@ -46232,7 +48770,7 @@
     "status": 200,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-250",
+   "id": "EP-263",
    "feature_id": "F-006"
   },
   {
@@ -46404,7 +48942,7 @@
     "status": 200,
     "body": "{ data: CustomFields[] }"
    },
-   "id": "EP-251",
+   "id": "EP-264",
    "feature_id": "F-011"
   },
   {
@@ -46564,7 +49102,7 @@
     "status": 200,
     "body": "{ data: CustomFields[] }"
    },
-   "id": "EP-252",
+   "id": "EP-265",
    "feature_id": "F-004"
   },
   {
@@ -46784,7 +49322,7 @@
     "status": 201,
     "body": "{ data: CustomFields, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-253",
+   "id": "EP-266",
    "feature_id": "F-011"
   },
   {
@@ -47038,7 +49576,7 @@
     "status": 200,
     "body": "{ data: CustomFields, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-254",
+   "id": "EP-267",
    "feature_id": "F-011"
   },
   {
@@ -47218,7 +49756,7 @@
     "status": 200,
     "body": "{ data: CustomFields, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-255",
+   "id": "EP-268",
    "feature_id": "F-011"
   },
   {
@@ -47406,7 +49944,7 @@
     "status": 200,
     "body": "{ data: CustomFields[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-256",
+   "id": "EP-269",
    "feature_id": "F-011"
   },
   {
@@ -47606,7 +50144,7 @@
     "status": 200,
     "body": "{ data: TicketDecisions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-257",
+   "id": "EP-270",
    "feature_id": "F-023"
   },
   {
@@ -47860,7 +50398,7 @@
     "status": 201,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-258",
+   "id": "EP-271",
    "feature_id": "F-004"
   },
   {
@@ -48139,7 +50677,7 @@
     "status": 201,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-259",
+   "id": "EP-272",
    "feature_id": "F-004"
   },
   {
@@ -48445,7 +50983,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-260",
+   "id": "EP-273",
    "feature_id": "F-004"
   },
   {
@@ -48646,7 +51184,7 @@
     "status": 200,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-261",
+   "id": "EP-274",
    "feature_id": "F-010"
   },
   {
@@ -48841,7 +51379,7 @@
     "status": 200,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-262",
+   "id": "EP-275",
    "feature_id": "F-010"
   },
   {
@@ -49049,7 +51587,7 @@
     "status": 201,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-263",
+   "id": "EP-276",
    "feature_id": "F-010"
   },
   {
@@ -49262,7 +51800,7 @@
     "status": 201,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-264",
+   "id": "EP-277",
    "feature_id": "F-010"
   },
   {
@@ -49425,7 +51963,7 @@
     "status": 201,
     "body": "{ data: TicketImports, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-265",
+   "id": "EP-278",
    "feature_id": "F-004"
   },
   {
@@ -49579,7 +52117,7 @@
     "status": 200,
     "body": "{ data: TicketImports, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-266",
+   "id": "EP-279",
    "feature_id": "F-004"
   },
   {
@@ -49754,7 +52292,7 @@
     "status": 201,
     "body": "{ data: TicketImports, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-267",
+   "id": "EP-280",
    "feature_id": "F-004"
   },
   {
@@ -49898,7 +52436,7 @@
     "status": 200,
     "body": "{ data: TicketKinds[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-268",
+   "id": "EP-281",
    "feature_id": "F-004"
   },
   {
@@ -50099,7 +52637,7 @@
     "status": 201,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-269",
+   "id": "EP-282",
    "feature_id": "F-011"
   },
   {
@@ -50304,7 +52842,7 @@
     "status": 200,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-270",
+   "id": "EP-283",
    "feature_id": "F-011"
   },
   {
@@ -50512,7 +53050,7 @@
     "status": 200,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-271",
+   "id": "EP-284",
    "feature_id": "F-011"
   },
   {
@@ -50699,7 +53237,7 @@
     "status": 200,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-272",
+   "id": "EP-285",
    "feature_id": "F-011"
   },
   {
@@ -50853,7 +53391,7 @@
     "status": 200,
     "body": "{ data: TenantDistributions[] }"
    },
-   "id": "EP-273",
+   "id": "EP-286",
    "feature_id": "F-011"
   },
   {
@@ -51040,7 +53578,7 @@
     "status": 200,
     "body": "{ data: TenantDistributions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-274",
+   "id": "EP-287",
    "feature_id": "F-011"
   },
   {
@@ -51213,7 +53751,7 @@
     "status": 200,
     "body": "{ data: TicketLinks, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-275",
+   "id": "EP-288",
    "feature_id": "F-004"
   },
   {
@@ -51425,7 +53963,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-276",
+   "id": "EP-289",
    "feature_id": "F-010"
   },
   {
@@ -51610,7 +54148,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-277",
+   "id": "EP-290",
    "feature_id": "F-010"
   },
   {
@@ -51815,7 +54353,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-278",
+   "id": "EP-291",
    "feature_id": "F-010"
   },
   {
@@ -51971,7 +54509,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-279",
+   "id": "EP-292",
    "feature_id": "F-011"
   },
   {
@@ -52173,7 +54711,7 @@
     "status": 201,
     "body": "{ data: TicketMilestones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-280",
+   "id": "EP-293",
    "feature_id": "F-011"
   },
   {
@@ -52379,7 +54917,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-281",
+   "id": "EP-294",
    "feature_id": "F-011"
   },
   {
@@ -52593,7 +55131,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-282",
+   "id": "EP-295",
    "feature_id": "F-011"
   },
   {
@@ -52781,7 +55319,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-283",
+   "id": "EP-296",
    "feature_id": "F-011"
   },
   {
@@ -52937,7 +55475,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-284",
+   "id": "EP-297",
    "feature_id": "F-011"
   },
   {
@@ -53139,7 +55677,7 @@
     "status": 201,
     "body": "{ data: TicketPriorities, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-285",
+   "id": "EP-298",
    "feature_id": "F-011"
   },
   {
@@ -53359,7 +55897,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-286",
+   "id": "EP-299",
    "feature_id": "F-011"
   },
   {
@@ -53587,7 +56125,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-287",
+   "id": "EP-300",
    "feature_id": "F-011"
   },
   {
@@ -53775,7 +56313,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-288",
+   "id": "EP-301",
    "feature_id": "F-011"
   },
   {
@@ -53919,7 +56457,7 @@
     "status": 200,
     "body": "{ data: TicketStages[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-289",
+   "id": "EP-302",
    "feature_id": "F-004"
   },
   {
@@ -54121,7 +56659,7 @@
     "status": 201,
     "body": "{ data: TicketStages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-290",
+   "id": "EP-303",
    "feature_id": "F-011"
   },
   {
@@ -54341,7 +56879,7 @@
     "status": 200,
     "body": "{ data: TicketStages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-291",
+   "id": "EP-304",
    "feature_id": "F-011"
   },
   {
@@ -54554,7 +57092,7 @@
     "status": 200,
     "body": "{ data: TicketStages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-292",
+   "id": "EP-305",
    "feature_id": "F-011"
   },
   {
@@ -54756,7 +57294,7 @@
     "status": 200,
     "body": "{ data: TicketStages[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-293",
+   "id": "EP-306",
    "feature_id": "F-011"
   },
   {
@@ -54963,7 +57501,7 @@
     "status": 200,
     "body": "{ data: Tickets[], meta: { next_cursor, counts? } }"
    },
-   "id": "EP-294",
+   "id": "EP-307",
    "feature_id": "F-004"
   },
   {
@@ -55324,7 +57862,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-295",
+   "id": "EP-308",
    "feature_id": "F-001"
   },
   {
@@ -55499,7 +58037,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-296",
+   "id": "EP-309",
    "feature_id": "F-004"
   },
   {
@@ -56091,7 +58629,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-297",
+   "id": "EP-310",
    "feature_id": "F-004"
   },
   {
@@ -56282,7 +58820,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-298",
+   "id": "EP-311",
    "feature_id": "F-004"
   },
   {
@@ -56511,7 +59049,7 @@
     "status": 200,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-299",
+   "id": "EP-312",
    "feature_id": "F-024"
   },
   {
@@ -56688,7 +59226,7 @@
     "status": 201,
     "body": "{ data: TicketSections, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-300",
+   "id": "EP-313",
    "feature_id": "F-004"
   },
   {
@@ -56967,7 +59505,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-301",
+   "id": "EP-314",
    "feature_id": "F-006"
   },
   {
@@ -57123,7 +59661,7 @@
     "status": 200,
     "body": "{ data: Artifacts[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-302",
+   "id": "EP-315",
    "feature_id": "F-004"
   },
   {
@@ -57301,7 +59839,7 @@
     "status": 201,
     "body": "{ data: Attachments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-303",
+   "id": "EP-316",
    "feature_id": "F-004"
   },
   {
@@ -57512,8 +60050,460 @@
     "status": 200,
     "body": "{ data: TicketSections, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-304",
+   "id": "EP-317",
    "feature_id": "F-004"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "acts": [
+    "A104"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "related_entities": [
+    "E-039",
+    "E-106",
+    "E-107",
+    "E-116"
+   ],
+   "choke_points": [],
+   "source": [
+    "D-125.156",
+    "D-125.157",
+    "D-125.167",
+    "D-125.42",
+    "D-126.15",
+    "D-153.18",
+    "D-153.19",
+    "D-153.2"
+   ],
+   "features": [
+    "F-005"
+   ],
+   "table": "action_runs",
+   "operation_id": "getTicketClaudeRun",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "120/min/user",
+   "access_control_policies": [
+    "action_runs_tenant_read",
+    "action_runs_ops_read_with_grant",
+    "tickets_read",
+    "tickets_client_read",
+    "tickets_guest_read",
+    "tickets_ops_read_with_grant",
+    "ticket_sections_ticket_read",
+    "ticket_sections_ops_read_with_grant",
+    "test_specs_ticket_read",
+    "test_specs_ops_read_with_grant"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 404,
+     "code": "E-PAGE-001",
+     "body": {
+      "error": "not_found",
+      "code": "E-PAGE-001"
+     },
+     "errors": [
+      "E-PAGE-001"
+     ],
+     "trigger": "チケットか実行が無い・消した・見えないグループ・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
+     "ears_form": "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
+     "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "実行の行・進みの記録・成果物の版・承認の行・やり取りの 1 行・証跡を書く DB の関数（app.claude_run_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "120/min/user",
+     "ears_form": "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 502,
+     "code": "EXTERNAL_FAILED",
+     "body": {
+      "error": "external_failed"
+     },
+     "trigger": "外部サービス・モデル・プロセスが失敗した／合図を出さずに終わった",
+     "ears_form": "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN GET /api/v1/tickets/:id/claude-run が「「AI に任せる」を押す」として呼ばれたとき THEN Kaname は「チケットのセッションを開く・実行を記録する」を行い 2xx を返す（自動側：責任者の自分の AI が、確認項目を 1 つずつ確かめながら成果物を作り、確かめられた物にだけチェックを付けて終わりを知らせる。守らせ方は 4 つの重ね（別の AI の突き合わせは入れない））",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す",
+    "UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: GET /api/v1/tickets/:id/claude-run の副作用は関門 C2・C3・C5 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "モデル呼び出し",
+    "プロセス起動"
+   ],
+   "side_effect_ordering": null,
+   "description": "取得（tickets）— AI に任せる",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::getTicketClaudeRun",
+   "permission": {
+    "who": "read",
+    "scope": "そのチケットを見られる人。できること（can）は見る人ごとに変わる（頼める・止められる）",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": null,
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-318",
+   "feature_id": "F-005"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "acts": [
+    "A104"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "related_entities": [
+    "E-039",
+    "E-052",
+    "E-106",
+    "E-119"
+   ],
+   "choke_points": [
+    "C2",
+    "C3",
+    "C5"
+   ],
+   "source": [
+    "D-125.156",
+    "D-125.157",
+    "D-125.167",
+    "D-125.42",
+    "D-126.15",
+    "D-153.18",
+    "D-153.19",
+    "D-153.2"
+   ],
+   "features": [
+    "F-005"
+   ],
+   "table": "action_runs",
+   "operation_id": "startTicketClaudeRun",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "10/min/user",
+   "access_control_policies": [
+    "action_runs_permission_write"
+   ],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden",
+      "code": "FORBIDDEN"
+     },
+     "errors": [],
+     "trigger": "チケットに書けない人（見るだけ・止められた人）が始める／その Claude の実行を始めた人でない人（担当者・マネージャー・管理者）か、始めた後に書けなくなった人が進み・結果を残す",
+     "ears_form": "UNWANTED: IF 書けない人か実行を始めた人でない人が呼んだなら、Kaname は 403 を返し、実行もチケットも変えない"
+    },
+    {
+     "status": 404,
+     "code": "E-PAGE-001",
+     "body": {
+      "error": "not_found",
+      "code": "E-PAGE-001"
+     },
+     "errors": [
+      "E-PAGE-001"
+     ],
+     "trigger": "チケットか実行が無い・消した・見えないグループ・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
+     "ears_form": "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
+    },
+    {
+     "status": 409,
+     "code": "E-CONF-013",
+     "body": {
+      "error": "conflict",
+      "code": "E-CONF-013",
+      "run_id": "uuid"
+     },
+     "errors": [
+      "E-CONF-013"
+     ],
+     "trigger": "同じチケットにいま走っている実行（PC の AI の待っている・動いている・確認待ち、か Claude の動いている・聞いている）がある（二度押し・別の会話・同時に 2 つの負けた方）",
+     "ears_form": "UNWANTED: IF 同じチケットに走っている実行があるなら、Kaname は 409 と E-CONF-013 と走っている実行の id を返し、新しい実行を作らない"
+    },
+    {
+     "status": 422,
+     "code": "VALIDATION_ERROR",
+     "body": {
+      "error": "validation_failed",
+      "details": []
+     },
+     "errors": [],
+     "trigger": "体に知らない欄（strict・体は空の形）・:id が uuid でない",
+     "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
+    },
+    {
+     "status": 409,
+     "code": "E-CONF-014",
+     "body": {
+      "error": "conflict",
+      "code": "E-CONF-014"
+     },
+     "errors": [
+      "E-CONF-014"
+     ],
+     "trigger": "いまの段のチケットは頼めない（承認待ち・確認中・実行中・完了）",
+     "ears_form": "UNWANTED: IF チケットの段が承認待ち・確認中・実行中・完了なら、Kaname は 409 と E-CONF-014 を返し、実行を作らない"
+    },
+    {
+     "status": 409,
+     "code": "E-RUN-006",
+     "body": {
+      "error": "conflict",
+      "code": "E-RUN-006"
+     },
+     "errors": [
+      "E-RUN-006"
+     ],
+     "trigger": "実施事項が無い（区画が無い・本文に「- 」で始まる行が無い）",
+     "ears_form": "UNWANTED: IF 実施事項が無いなら、Kaname は 409 と E-RUN-006 を返し、実行を作らない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "実行の行・進みの記録・成果物の版・承認の行・やり取りの 1 行・証跡を書く DB の関数（app.claude_run_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す"
+    },
+    {
+     "status": 413,
+     "code": "PAYLOAD_TOO_LARGE",
+     "body": {
+      "error": "payload_too_large",
+      "code": "PAYLOAD_TOO_LARGE"
+     },
+     "trigger": "1 回に送る内容が 1MB を超えた（送る量の守り・D-130.1）",
+     "ears_form": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "10/min/user",
+     "ears_form": "UNWANTED: IF 10/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 502,
+     "code": "EXTERNAL_FAILED",
+     "body": {
+      "error": "external_failed"
+     },
+     "trigger": "外部サービス・モデル・プロセスが失敗した／合図を出さずに終わった",
+     "ears_form": "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/tickets/:id/claude-run が「「AI に任せる」を押す」として呼ばれたとき THEN Kaname は「チケットのセッションを開く・実行を記録する」を行い 2xx を返す（自動側：責任者の自分の AI が、確認項目を 1 つずつ確かめながら成果物を作り、確かめられた物にだけチェックを付けて終わりを知らせる。守らせ方は 4 つの重ね（別の AI の突き合わせは入れない））",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 書けない人か実行を始めた人でない人が呼んだなら、Kaname は 403 を返し、実行もチケットも変えない",
+    "UNWANTED: IF チケットか実行が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
+    "UNWANTED: IF 同じチケットに走っている実行があるなら、Kaname は 409 と E-CONF-013 と走っている実行の id を返し、新しい実行を作らない",
+    "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
+    "UNWANTED: IF チケットの段が承認待ち・確認中・実行中・完了なら、Kaname は 409 と E-CONF-014 を返し、実行を作らない",
+    "UNWANTED: IF 実施事項が無いなら、Kaname は 409 と E-RUN-006 を返し、実行を作らない",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、実行もチケットも前のまま残す",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 10/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/tickets/:id/claude-run の副作用は関門 C2・C3・C5 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [
+    "モデル呼び出し",
+    "プロセス起動"
+   ],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "作成・実行（tickets）— AI に任せる",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::startTicketClaudeRun",
+   "permission": {
+    "who": "write",
+    "scope": "そのチケットに書ける人（AI に任せると同じ・D-128.138）。1 チケット 1 実行（PC の実行も数える）",
+    "step_up": false
+   },
+   "path_params": [
+    "id"
+   ],
+   "returns_list": false,
+   "inputs": {
+    "path": [
+     "id"
+    ],
+    "body": "action_runs の入力（types.ts の ActionRunsInput）",
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 201,
+    "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-319",
+   "feature_id": "F-005"
   },
   {
    "method": "POST",
@@ -57748,7 +60738,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-305",
+   "id": "EP-320",
    "feature_id": "F-013"
   },
   {
@@ -57905,7 +60895,7 @@
     "status": 200,
     "body": "{ data: TicketDecisions[], meta: { can_write } }"
    },
-   "id": "EP-306",
+   "id": "EP-321",
    "feature_id": "F-023"
   },
   {
@@ -58101,7 +61091,7 @@
     "status": 201,
     "body": "{ data: TicketDecisions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-307",
+   "id": "EP-322",
    "feature_id": "F-023"
   },
   {
@@ -58319,7 +61309,7 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-308",
+   "id": "EP-323",
    "feature_id": "F-005"
   },
   {
@@ -58498,7 +61488,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-309",
+   "id": "EP-324",
    "feature_id": "F-004"
   },
   {
@@ -58751,7 +61741,7 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-310",
+   "id": "EP-325",
    "feature_id": "F-006"
   },
   {
@@ -58911,7 +61901,7 @@
     "status": 200,
     "body": "{ data: TicketGuestShares[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-311",
+   "id": "EP-326",
    "feature_id": "F-021"
   },
   {
@@ -59102,7 +62092,7 @@
     "status": 200,
     "body": "{ data: TicketGuestShares, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-312",
+   "id": "EP-327",
    "feature_id": "F-021"
   },
   {
@@ -59303,7 +62293,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-313",
+   "id": "EP-328",
    "feature_id": "F-010"
   },
   {
@@ -59486,7 +62476,7 @@
     "status": 200,
     "body": "{ data: TicketHandovers[] }"
    },
-   "id": "EP-314",
+   "id": "EP-329",
    "feature_id": "F-010"
   },
   {
@@ -59720,7 +62710,7 @@
     "status": 201,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-315",
+   "id": "EP-330",
    "feature_id": "F-010"
   },
   {
@@ -59907,7 +62897,7 @@
     "status": 200,
     "body": "{ data: TicketMessages[], meta: { limit, truncated } }"
    },
-   "id": "EP-316",
+   "id": "EP-331",
    "feature_id": "F-004"
   },
   {
@@ -60146,7 +63136,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-317",
+   "id": "EP-332",
    "feature_id": "F-004"
   },
   {
@@ -60307,7 +63297,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-318",
+   "id": "EP-333",
    "feature_id": "F-004"
   },
   {
@@ -60493,7 +63483,7 @@
     "status": 200,
     "body": "{ data: TicketLinks[], meta: { limit, children } }"
    },
-   "id": "EP-319",
+   "id": "EP-334",
    "feature_id": "F-004"
   },
   {
@@ -60705,7 +63695,7 @@
     "status": 201,
     "body": "{ data: TicketLinks, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-320",
+   "id": "EP-335",
    "feature_id": "F-004"
   },
   {
@@ -61025,7 +64015,7 @@
     "status": 201,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-321",
+   "id": "EP-336",
    "feature_id": "F-010"
   },
   {
@@ -61178,7 +64168,7 @@
     "status": 200,
     "body": "{ data: ReferenceLogs[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-322",
+   "id": "EP-337",
    "feature_id": "F-004"
   },
   {
@@ -61377,7 +64367,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-323",
+   "id": "EP-338",
    "feature_id": "F-004"
   },
   {
@@ -61548,7 +64538,7 @@
     "status": 200,
     "body": "{ data: ActionRuns[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-324",
+   "id": "EP-339",
    "feature_id": "F-005"
   },
   {
@@ -61718,7 +64708,7 @@
     "status": 200,
     "body": "{ data: TestSpecs[], meta: { count, limit, can_edit } }"
    },
-   "id": "EP-325",
+   "id": "EP-340",
    "feature_id": "F-006"
   },
   {
@@ -61931,7 +64921,7 @@
     "status": 201,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-326",
+   "id": "EP-341",
    "feature_id": "F-006"
   },
   {
@@ -62121,7 +65111,7 @@
     "status": 201,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-327",
+   "id": "EP-342",
    "feature_id": "F-006"
   },
   {
@@ -62313,7 +65303,7 @@
     "status": 201,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-328",
+   "id": "EP-343",
    "feature_id": "F-006"
   },
   {
@@ -62477,7 +65467,7 @@
     "status": 200,
     "body": "{ data: TicketMessages[], meta: { limit, older_count, new_count, mine_count, post_count, people? } }"
    },
-   "id": "EP-329",
+   "id": "EP-344",
    "feature_id": "F-010"
   },
   {
@@ -62667,7 +65657,7 @@
     "status": 201,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-330",
+   "id": "EP-345",
    "feature_id": "F-010"
   },
   {
@@ -62854,7 +65844,7 @@
     "status": 200,
     "body": "{ data: TicketSectionVersions[], meta: { limit, truncated, can_restore } }"
    },
-   "id": "EP-331",
+   "id": "EP-346",
    "feature_id": "F-004"
   },
   {
@@ -63095,7 +66085,7 @@
     "status": 201,
     "body": "{ data: TicketSections, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-332",
+   "id": "EP-347",
    "feature_id": "F-004"
   },
   {
@@ -63259,7 +66249,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-333",
+   "id": "EP-348",
    "feature_id": "F-004"
   },
   {
@@ -63418,7 +66408,7 @@
     "status": 200,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-334",
+   "id": "EP-349",
    "feature_id": "F-011"
   },
   {
@@ -63579,7 +66569,7 @@
     "status": 200,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-335",
+   "id": "EP-350",
    "feature_id": "F-011"
   },
   {
@@ -63735,7 +66725,7 @@
     "status": 200,
     "body": "{ data: Invoices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-336",
+   "id": "EP-351",
    "feature_id": "F-015"
   },
   {
@@ -63894,7 +66884,7 @@
     "status": 200,
     "body": "{ data: Subscriptions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-337",
+   "id": "EP-352",
    "feature_id": "F-015"
   },
   {
@@ -64093,7 +67083,7 @@
     "status": 200,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-338",
+   "id": "EP-353",
    "feature_id": "F-011"
   },
   {
@@ -64268,7 +67258,7 @@
     "status": 200,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-339",
+   "id": "EP-354",
    "feature_id": "F-011"
   },
   {
@@ -64492,7 +67482,7 @@
     "status": 201,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-340",
+   "id": "EP-355",
    "feature_id": "F-011"
   },
   {
@@ -64661,7 +67651,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-341",
+   "id": "EP-356",
    "feature_id": "F-010"
   },
   {
@@ -64844,7 +67834,7 @@
     "status": 200,
     "body": "{ data: Permissions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-342",
+   "id": "EP-357",
    "feature_id": "F-011"
   },
   {
@@ -65038,7 +68028,7 @@
     "status": 200,
     "body": "{ data: Subscriptions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-343",
+   "id": "EP-358",
    "feature_id": "F-015"
   },
   {
@@ -65192,7 +68182,7 @@
     "status": 200,
     "body": "{ data: Plans[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-344",
+   "id": "EP-359",
    "feature_id": "F-015"
   }
  ],

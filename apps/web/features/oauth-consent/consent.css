@@ -1,0 +1,84 @@
+/* K-1515 Claude を Kaname につなぐ許可の画面。下絵 f1/v105.css の .k-v105-* を .k-consent-* に替えた同じ規則。値は全部正本のトークン（--k-*） */
+.k-consent-who {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) 0;
+  border-top: var(--k-c-auth-sep-line-border-top);
+  border-bottom: var(--k-c-auth-sep-line-border-top);
+}
+.k-consent-who-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  font-size: var(--k-text-body-sm);
+}
+.k-consent-who-main b {
+  font-weight: var(--k-fw-label-md);
+}
+.k-consent-who-sub {
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-consent-who a {
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+}
+.k-consent-h {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-label-md);
+}
+.k-consent-caps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+}
+.k-consent-cap {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+.k-consent-cap-mark {
+  flex: none;
+  display: inline-flex;
+  margin-top: calc(var(--k-s-xs) * 0.75);
+  color: var(--k-st-success);
+}
+.k-consent-cap[data-off] {
+  color: var(--k-on-surface-variant);
+}
+.k-consent-cap[data-off] .k-consent-cap-mark {
+  color: var(--k-neutral);
+}
+.k-consent-cap-detail {
+  display: block;
+  color: var(--k-on-surface-variant);
+}
+.k-consent-acts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+}
+.k-consent-acts .k-btn {
+  width: 100%;
+}
+
+/* 全部見る（12）：たたんだ中身。字の大きさ・色は できることの並びと同じ */
+.k-consent-caps-all {
+  margin-top: var(--k-s-sm);
+}
+.k-consent-caps-all > summary {
+  cursor: pointer;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-consent-caps-all[open] > summary {
+  margin-bottom: var(--k-s-sm);
+}

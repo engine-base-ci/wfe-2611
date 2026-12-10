@@ -3,7 +3,8 @@
 //   口（getOAuthConsent・decideOAuthConsent・getMe・signOut・getMySecurity・stepUp）は網の手前（page.route）で差し替える。
 //   口の振る舞いと DB は K-1514 の試験（apps/api/test/features/F1/oauth-consent.test.ts）が本物の DB で持つ。getOAuthConsent の workspaces の
 //   role・plan_name・closed_groups・connected は K-1514 の読む関数が持つ（P14・PM14）。この葉は読むだけで、形は K-1515 のチケットの「口の答え」。
-//   戻り先（https://claude.ai/**）も網の手前で受け、移った URL を数える。本人の Bridge（127.0.0.1:38617）は 404。
+//   戻り先（https://claude.ai/**）も網の手前で受け、移った URL を数える。移った後の画面を読む行は戻り先が 204（中身なし）を返し、
+//   ブラウザは頁を移らない（HTML の決まり：204 の答えでは移りをやめる）。移りが終わらないまま頁を読む形（Playwright は移りの終わりを待って止まる）にしない。本人の Bridge（127.0.0.1:38617）は 404。
 //   固定の待ちは使わない：答えを止める行は約束で止めて放す。行 ID は 11_tickets/K-1515.md の表に 1 対 1。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -128,7 +129,8 @@ interface Mock {
   /** 答えを止める（放すまで答えない） */
   holdRead: Gate | null;
   holdDecide: Gate | null;
-  holdClaude: Gate | null;
+  /** 戻り先が 204 を返す（location.assign は 1 回呼ばれて口の記録に残るが、頁は移らず「許した・断った」の画面が読める） */
+  stayClaude: boolean;
   /** 既定の答え */
   consent: Reply;
   stepUpNeeded: boolean;
@@ -150,7 +152,7 @@ async function mockApi(
     decide: [],
     holdRead: null,
     holdDecide: null,
-    holdClaude: null,
+    stayClaude: false,
     consent: ok(consent(o.workspaces ?? [ws()], o.client ?? CLIENT)),
     stepUpNeeded: false,
   };
@@ -162,7 +164,7 @@ async function mockApi(
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/^https:\/\/claude\.ai\//, async (route: Route) => {
     m.claude.push(route.request().url());
-    if (m.holdClaude) await m.holdClaude.wait;
+    if (m.stayClaude) return route.fulfill({ status: 204, body: "" });
     await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><p>claude</p>" });
   });
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
@@ -281,7 +283,7 @@ const DRIVE: Record<string, { go: (p: Page, w: number) => Promise<void>; skip?: 
   "ai-consent-allowed": {
     go: async (p, w) => {
       const m = await mockApi(p);
-      m.holdClaude = gate();
+      m.stayClaude = true;
       await openReady(p, w);
       await allowBtn(p).click();
       await expect(box(p).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
@@ -290,7 +292,7 @@ const DRIVE: Record<string, { go: (p: Page, w: number) => Promise<void>; skip?: 
   "ai-consent-denied": {
     go: async (p, w) => {
       const m = await mockApi(p);
-      m.holdClaude = gate();
+      m.stayClaude = true;
       await openReady(p, w);
       await denyBtn(p).click();
       await expect(box(p).getByRole("alert").filter({ hasText: "Claude をつなぎませんでした" })).toBeVisible();
@@ -483,7 +485,7 @@ test("K1515-UI-010 名乗りの AI（dcr）：名前・戻り先・知らせ。c
 test("K1515-UI-011 許す：体・答え待ちの形・つなぎました・戻り先へ 1 回字のまま", async ({ page }) => {
   const m = await mockApi(page);
   m.holdDecide = gate();
-  m.holdClaude = gate();
+  m.stayClaude = true;
   await openReady(page);
   await allowBtn(page).click();
   await expect(allowBtn(page)).toHaveAttribute("aria-busy", "true");
@@ -492,10 +494,10 @@ test("K1515-UI-011 許す：体・答え待ちの形・つなぎました・戻�
   await expect(box(page).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
   await expect(box(page)).toContainText("Claude の画面に戻ります。戻らないときは、下のボタンを押してください");
   await expect(box(page).getByRole("button", { name: "Claude に戻る", exact: true })).toBeVisible();
+  // 描いたら location.assign(redirect_to) を 1 回：戻り先の口の記録が 1 つで字のまま同じ（頁は 204 で移らない）
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  m.holdClaude.release();
-  await page.waitForURL(ALLOW_TO);
   await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
+  await expect(box(page).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
 });
 
@@ -563,15 +565,14 @@ test("K1515-UI-013 許すの答え待ちに 断る を押しても送るのは�
 
 test("K1515-UI-014 断る：体（workspace_id 無し）・つなぎませんでした・戻り先へ", async ({ page }) => {
   const m = await mockApi(page);
-  m.holdClaude = gate();
+  m.stayClaude = true;
   await openReady(page);
   await denyBtn(page).click();
   await expect(box(page).getByRole("alert").filter({ hasText: "Claude をつなぎませんでした" })).toBeVisible();
   await expect(box(page)).toContainText("Claude には何も渡していません。Claude の画面に戻ります");
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
-  m.holdClaude.release();
-  await page.waitForURL(DENY_TO);
   await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "deny" }]);
+  await expect.poll(() => m.claude).toEqual([DENY_TO]);
 });
 
 for (const [name, reply] of [
@@ -784,14 +785,13 @@ for (const w of [320, 375, 768, 1024, 1440]) {
 
 test("K1515-UI-025 S2 の失敗：つなぎました と 戻るが残り、押すと同じ字へ", async ({ page }) => {
   const m = await mockApi(page);
-  m.holdClaude = gate();
+  m.stayClaude = true;
   await openReady(page);
   await allowBtn(page).click();
   await expect(box(page).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
   await box(page).getByRole("button", { name: "Claude に戻る", exact: true }).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO, ALLOW_TO]);
-  m.holdClaude.release();
-  await page.waitForURL(ALLOW_TO);
   await expect.poll(() => m.decides.length).toBe(1);
+  await expect(box(page).getByRole("button", { name: "Claude に戻る", exact: true })).toBeVisible();
 });

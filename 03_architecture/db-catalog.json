@@ -660,6 +660,14 @@
   "notice_updates": {
    "class": "internal",
    "why": "口は無いが、お知らせの関数だけが触る続報の履歴の表（書くのは運営の葉 K-977・K-979・一覧は app の関数が返す・K-954）"
+  },
+  "ops_mcp_plan_caps": {
+   "class": "skeleton",
+   "why": "第1フェーズの口が使う（08_api/endpoints.json）"
+  },
+  "mcp_group_uses": {
+   "class": "internal",
+   "why": "口は無いが、判定の関数 app.mcp_plan_gate が書き、運営の関数が数える（K-1517）"
   }
  }
 }

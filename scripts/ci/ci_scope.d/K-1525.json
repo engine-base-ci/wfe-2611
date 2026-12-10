@@ -1,0 +1,6 @@
+{
+ "reads_ok": {
+  "scripts/ci/k1525_time_wait_test.py": "字の検査 scripts/ci/time_wait.py で apps/web/tests の .ts を読み、台帳の外の時間の待ちと台帳の数のずれを数える。使い捨ての置き場を作る。G65 が毎回流す・K-1525",
+  "scripts/ci/time_wait.py": "K-1525 の字の検査の道具。apps/web/tests の .ts と台帳 scripts/ci/time_wait_ledger.json を読む・K-1525"
+ }
+}

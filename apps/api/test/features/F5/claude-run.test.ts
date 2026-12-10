@@ -89,6 +89,9 @@ describe("K-1532 読む（getTicketClaudeRun）", () => {
     await h.k.device(p, "PC の人の PC");
     const t = await h.ticket(p);
     const d = await delegateOk(h.k, p, t);
+    // K-62 の任せる（app.ticket_delegate）は段を実行中へ移す。訳の順（role → stage → busy → empty・K-1532 の md）で
+    // busy を見るため、PC の実行（queued）は残したまま段を頼める段（todo）へ戻す
+    await h.setStage(t, "todo");
     const v = await view(await h.get(p, t));
     expect(v.can).toEqual({ start: false, why: "busy", stop: false });
     expect(v.busy).toEqual({ run_id: d.run_id, agent: "pc", by: { id: p.id, name: "PC の人" } });

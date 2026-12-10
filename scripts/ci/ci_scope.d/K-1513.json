@@ -24,7 +24,8 @@
   }
  ],
  "reads_ok": {
-  "apps/bridge/test/k1513-fakes.ts": "K-1513 の試験の偽の deps。作る段で足す配る台本（apps/bridge/scripts/release-lib.mjs）を試験の中で動的 import で読む。リポジトリのほかのファイルは読まない（K-1513）",
-  "apps/bridge/test/k1513-app-icon.test.ts": "配る設定 apps/bridge/electron-builder.yml・build のアイコン・作り手 scripts/make-icons.mjs を readFileSync で読む（K-1513）"
+  "apps/bridge/test/k1513-fakes.ts": "K-1513 の試験の偽の deps。切る段で入れた配る台本（apps/bridge/scripts/release-lib.mjs）を試験の中で動的 import で読む。リポジトリのほかのファイルは読まない（K-1513）",
+  "apps/bridge/test/k1513-app-icon.test.ts": "配る設定 apps/bridge/electron-builder.yml・build のアイコン・作り手 scripts/make-icons.mjs を readFileSync で読む（K-1513）",
+  "apps/bridge/scripts/make-icons.mjs": "印の正本 apps/web/app/icon.svg を readFileSync で読み、apps/bridge/build/icon.png・icon.icns・icon.ico を書く作り手（切る段で入れた・K-1513）"
  }
 }

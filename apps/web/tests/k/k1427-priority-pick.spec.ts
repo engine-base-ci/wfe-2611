@@ -137,6 +137,8 @@ test.describe("本物の作る画面", () => {
     await expect.poll(() => m.creates.length).toBe(1);
     await expect.poll(() => m.creates[0]).toMatchObject({ priority: "p-top" });
     await expect.poll(() => "priority_reason" in (m.creates[0] ?? {})).toBe(false);
+    // 作った後は window.location.assign で /tickets/<id> へ移る：移り終えてから次の頁へ（途中で goto すると ERR_ABORTED）
+    await page.waitForURL(/\/tickets\/[^/?]+$/);
     await page.goto("/tickets?new=1");
     await loaded(page);
     await fillRequired(page, "要確認で作る");
@@ -147,6 +149,7 @@ test.describe("本物の作る画面", () => {
     await expect.poll(() => m.creates.length).toBe(2);
     await expect.poll(() => m.creates[1]).toMatchObject({ priority: "p-must", priority_reason: "先方の確認が要る" });
     // 必須の段で理由を書いてから、必須でない段に替えて作る → 理由は送らない（K-1424 の 409 E-CONF-042 に当てない）
+    await page.waitForURL(/\/tickets\/[^/?]+$/);
     await page.goto("/tickets?new=1");
     await loaded(page);
     await fillRequired(page, "替えて作る");

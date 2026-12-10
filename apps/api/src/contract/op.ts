@@ -68,6 +68,11 @@ export function nulIssues(v: unknown, path: string): { field: string; message: s
   }
   return out;
 }
+/** 体の NUL を断らない欄（口ごと・道は nulIssues の欄の名前）。口が素の体を読み、制御文字を消してから DB に渡すと決めた欄だけ。
+ *  reportProbeResult の detail：Bridge が書いた理由は制御文字（NUL を含む）を消して残す（K-1510・K1510-API-004・answer=6a4ec7ab8c1d） */
+export const BODY_NUL_ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
+  reportProbeResult: new Set(["detail"]),
+};
 // 続きの印は、何件目から読むかの数（10 進の文字列・最大 9 桁）。画面はもらったものを返すだけ（契約は pattern で書ける形にした・K-35）
 //   鍵の文字列（base64url の 1〜200 字）を受けると宣言した口（KEY_CURSOR_OPS）だけは、鍵の文字列も通す。中身（鍵の形）はその口が確かめる（D-131.9・K-161）。
 //   宣言の無い一覧の口は今までどおり位置の数だけ（契約の生成器 05_flow/build_api.py の KEY_CURSOR_OPS と同じ集まり）
@@ -430,8 +435,9 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
       } catch {
         return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details: [{ field: "body", message: "JSON" }] });
       }
-      // 体の NUL（K-427）：口の前処理・契約の形より前に断る
-      const badBodyNul = nulIssues(raw, "body");
+      // 体の NUL（K-427）：口の前処理・契約の形より前に断る（BODY_NUL_ALLOWED の欄だけは口が消して残す・K-1510）
+      const nulOk = BODY_NUL_ALLOWED[operationId];
+      const badBodyNul = nulIssues(raw, "body").filter((i) => !nulOk?.has(i.field));
       if (badBodyNul.length) return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details: badBodyNul });
       // 口の前処理（K-53 の同意：同意の印が無いのを正本のエラーで返す）。前処理の後も、必ず契約の strict な形で確かめる（知らない項目は 422・K-144）
       const pre = deps.hooks[operationId]?.input?.(raw);

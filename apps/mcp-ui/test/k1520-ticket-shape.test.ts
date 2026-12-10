@@ -11,7 +11,7 @@ import {
   shapeTicket,
   ticketPath,
 } from "../cards/ticket/ticket-shape";
-import type { ToolResultLike as ToolReply } from "../build/outcome";
+import type { ToolResultLike as ToolReply } from "../lib/outcome";
 
 // 物語の今日は 2026-11-02（日本の時刻）。11/02 10:30 JST ＝ 01:30 UTC
 const NOW = new Date("2026-11-02T01:30:00Z");

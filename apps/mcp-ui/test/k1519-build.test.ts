@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const BUILD = join(ROOT, "apps/mcp-ui/build/build.mjs");
-const GENERATED = join(ROOT, "apps/mcp-ui/build/cards.generated.ts");
+const GENERATED = join(ROOT, "apps/mcp-ui/lib/cards.generated.ts");
 const HEAD = "// 生成物・手で直さない（node apps/mcp-ui/build/build.mjs）";
 const CARDS = ["list", "ticket", "confirm", "run", "log"] as const;
 const LIMIT = 1_572_864;
@@ -38,18 +38,18 @@ afterEach(() => {
   for (const t of temps.splice(0)) rmSync(t, { recursive: true, force: true });
 });
 
-/** 一時の根：apps/mcp-ui/cards/<名前>/main.tsx（中身は渡す字）と、空の apps/web・apps/mcp-ui/build を作る */
+/** 一時の根：apps/mcp-ui/cards/<名前>/main.tsx（中身は渡す字）と、空の apps/web・apps/mcp-ui/lib（生成物の置き場）を作る */
 function tempRoot(cards: Record<string, Record<string, string>>): { root: string; out: string } {
   const root = mkdtempSync(join(tmpdir(), "k1519-"));
   temps.push(root);
   mkdirSync(join(root, "apps/web"), { recursive: true });
-  mkdirSync(join(root, "apps/mcp-ui/build"), { recursive: true });
+  mkdirSync(join(root, "apps/mcp-ui/lib"), { recursive: true });
   for (const [name, files] of Object.entries(cards)) {
     const dir = join(root, "apps/mcp-ui/cards", name);
     mkdirSync(dir, { recursive: true });
     for (const [f, text] of Object.entries(files)) writeFileSync(join(dir, f), text);
   }
-  return { root, out: join(root, "apps/mcp-ui/build/cards.generated.ts") };
+  return { root, out: join(root, "apps/mcp-ui/lib/cards.generated.ts") };
 }
 
 const TINY = {
@@ -101,7 +101,7 @@ describe("K-1519 カードを 1 枚に束ねる作り手", () => {
         } else if (/\.tsx?$/.test(e) && !e.endsWith(".generated.ts")) files.push(p);
       }
     };
-    walk(join(ROOT, "apps/mcp-ui/build"));
+    walk(join(ROOT, "apps/mcp-ui/lib"));
     walk(join(ROOT, "apps/mcp-ui/cards"));
     expect(files.length).toBeGreaterThan(5);
     for (const f of files) {
@@ -123,7 +123,7 @@ describe("K-1519 カードを 1 枚に束ねる作り手", () => {
     const before = readFileSync(t.out, "utf8");
     const r = run(["--check", "--root", t.root]);
     expect(r.status).toBe(1);
-    expect(r.out).toContain("[mcp-ui] NG apps/mcp-ui/build/cards.generated.ts: 古い");
+    expect(r.out).toContain("[mcp-ui] NG apps/mcp-ui/lib/cards.generated.ts: 古い");
     expect(readFileSync(t.out, "utf8")).toBe(before);
   });
 
@@ -183,7 +183,7 @@ describe("K-1519 カードを 1 枚に束ねる作り手", () => {
     expect(pkg.name).toBe("@kaname/mcp-ui");
     expect(pkg.private).toBe(true);
     expect(pkg.type).toBe("module");
-    expect(pkg.exports).toEqual({ "./cards": "./build/cards.generated.ts" });
+    expect(pkg.exports).toEqual({ "./cards": "./lib/cards.generated.ts" });
     expect(pkg.scripts).toMatchObject({
       build: "node build/build.mjs",
       "type-check": "tsc -p build/tsconfig.json --noEmit",
@@ -195,12 +195,12 @@ describe("K-1519 カードを 1 枚に束ねる作り手", () => {
     const gen = JSON.parse(readFileSync(join(ROOT, "scripts/ci/generated.json"), "utf8")) as {
       generators: { name: string; run: string; outputs: string[] }[];
     };
-    const mine = gen.generators.filter((g) => g.outputs.includes("apps/mcp-ui/build/cards.generated.ts"));
+    const mine = gen.generators.filter((g) => g.outputs.includes("apps/mcp-ui/lib/cards.generated.ts"));
     expect(mine).toHaveLength(1);
     expect(mine[0]!.run).toBe("node apps/mcp-ui/build/build.mjs");
-    expect(mine[0]!.outputs).toEqual(["apps/mcp-ui/build/cards.generated.ts"]);
+    expect(mine[0]!.outputs).toEqual(["apps/mcp-ui/lib/cards.generated.ts"]);
     expect(readFileSync(join(ROOT, "ticket-flow.yaml"), "utf8")).toMatch(
-      /^ {2}- "apps\/mcp-ui\/build\/cards\.generated\.ts"$/m,
+      /^ {2}- "apps\/mcp-ui\/lib\/cards\.generated\.ts"$/m,
     );
     const api = JSON.parse(readFileSync(join(ROOT, "apps/api/package.json"), "utf8"));
     expect(api.dependencies["@kaname/mcp-ui"]).toBe("workspace:*");

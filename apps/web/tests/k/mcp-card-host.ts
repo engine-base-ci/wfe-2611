@@ -1,5 +1,5 @@
 // K-1519：Claude の中のカード（MCP Apps）の試験の土台＝作り物の Claude（host）。K-1520〜K-1523 のカードの試験も使う。
-//   頁 http://mcp-card.test/ を網の手前で作り、束ねたカードの HTML（apps/mcp-ui/build/cards.generated.ts の CARD_HTML）を
+//   頁 http://mcp-card.test/ を網の手前で作り、束ねたカードの HTML（apps/mcp-ui/lib/cards.generated.ts の CARD_HTML）を
 //   sandbox の iframe（srcdoc・allow-scripts だけ＝Claude の台と同じく別の元）に入れる。頁の側が MCP Apps の host の役をして、
 //   ui/initialize に hostContext（色・字の変数・明るい／暗い・表示の形・台）を答え、道具の入力と答えを送り、
 //   カードから来た要求（ui/message・ui/open-link・ui/request-display-mode・tools/call・size-changed）を全部控えて決めた答えを返す。
@@ -14,10 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 /** 束ねたカードの生成物（K-1519 の apps/mcp-ui/build/build.mjs が書く・CARD_HTML） */
-export const CARDS_GENERATED = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../mcp-ui/build/cards.generated.ts",
-);
+export const CARDS_GENERATED = join(dirname(fileURLToPath(import.meta.url)), "../../../mcp-ui/lib/cards.generated.ts");
 
 export const HOST_ORIGIN = "http://mcp-card.test";
 /** 道具の答えの _meta["kaname/web"]（K-1516 が付ける Kaname の画面の元）の作り物 */
@@ -308,7 +305,7 @@ export function cardHtml(name: CardName): string | null {
 /** カードを作り物の Claude の中で開く。カードの HTML は束ねた生成物（CARD_HTML）だけを使う（無ければ赤） */
 export async function openCard(page: Page, name: CardName, opts: HostOptions = {}): Promise<CardHostHandle> {
   const card = cardHtml(name);
-  expect(card, `カード ${name} の HTML が束ねた生成物（apps/mcp-ui/build/cards.generated.ts）に在る`).toBeTruthy();
+  expect(card, `カード ${name} の HTML が束ねた生成物（apps/mcp-ui/lib/cards.generated.ts）に在る`).toBeTruthy();
   const theme = opts.theme ?? "light";
   const o: ResolvedOptions = {
     width: opts.width ?? 700,

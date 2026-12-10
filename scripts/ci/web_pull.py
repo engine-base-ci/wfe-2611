@@ -7,6 +7,8 @@
   サーバーが印の鍵を取ってから作るので、同じ番号を 2 つの台が取ることは無い（取れなかった台には reference already exists が返る）。
   押し込む物は台ごとに別のコミット（同じ物だと「もう同じ」で緑に見え、取れたか分からない）。
 結果：web-part/blob-<段>/<番号>-<組>.zip（blob の報告）と web-part/items/<番号>-<組>.json（段・ファイル・終わりの番号・並びの印）。
+静的な割り振り（束の形・WEB_SPLIT=static の split-<i> の組）：取り台を使わず、どの箱も同じ並びを assign で同じに割り振り、自分の分だけ流す。
+  書き込みの権限が要らない（束の形は contents: read）。結果の置き場と形は取りに行く形と同じ。
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ import subprocess
 import tempfile
 import time
 
+import ci_scope_pending
 import web_infra
 
 WEB = "apps/web/"
@@ -38,11 +41,32 @@ def e2e_k_args() -> list[str]:
     return rest.split()
 
 
-def step_args(kind: str, full: bool, specs: list[str]) -> list[str]:
+SPEC_FILE = re.compile(r"\.(spec|test)\.(c|m)?[jt]sx?$")   # playwright の既定の testMatch（playwright.config.ts は変えていない）
+
+
+def expand(args: list[str], exclude) -> list[str]:  # noqa: ANN001
+    """外す試験（apps/web/… の道）を引数から除く。外す物を含む置き場だけを、中の試験のファイル（名前の順）に開く。
+    外す物が無い置き場・ファイル・置き場でない引数はそのまま（今と同じ）。外す物を開いて読まない（まだ無い部品を読み込んで落ちない）"""
+    ex = {e[len(WEB):] if e.startswith(WEB) else e for e in (exclude or {})}
+    if not ex:
+        return list(args)
+    out: list[str] = []
+    for a in args:
+        d = a.rstrip("/")
+        if os.path.isdir(os.path.join(WEB, d)) and any(e.startswith(d + "/") for e in ex):
+            for root, _, names in sorted(os.walk(os.path.join(WEB, d))):
+                out += [r for r in (os.path.relpath(os.path.join(root, n), WEB).replace(os.sep, "/") for n in sorted(names))
+                        if SPEC_FILE.search(r) and r not in ex]
+        elif a not in ex:
+            out.append(a)
+    return out
+
+
+def step_args(kind: str, full: bool, specs: list[str], exclude=None) -> list[str]:  # noqa: ANN001
     rel = [s[len(WEB):] if s.startswith(WEB) else s for s in specs]
     if full:
-        return e2e_k_args() if kind == "g48" else ["tests/skeleton"]
-    return rel
+        return expand(e2e_k_args() if kind == "g48" else ["tests/skeleton"], exclude)
+    return expand(rel, exclude)
 
 
 def list_tests(args: list[str], env: dict) -> list[tuple[str, str]]:
@@ -89,8 +113,9 @@ def build_queue(kinds: dict[str, list[tuple[str, str]]]) -> tuple[list[dict], st
 
 def make_queue(full: bool, g48: list[str], g59: list[str], env: dict) -> tuple[list[dict], str, dict]:
     kinds: dict[str, list[tuple[str, str]]] = {}
+    ex = ci_scope_pending.from_env(env)[0]["tests"]   # 外す試験（読めない CI_PENDING は web_run.py が流す前に止める）
     for kind, specs in (("g48", g48), ("g59", g59)):
-        args = step_args(kind, full, specs)
+        args = step_args(kind, full, specs, ex)
         if args:
             kinds[kind] = list_tests(args, env)
     items, h = build_queue(kinds)
@@ -192,6 +217,72 @@ def mark_infra(it: dict, part: str, reason: str) -> None:
         os.remove(blob)
     with open(p, "w", encoding="utf-8") as f:
         json.dump({**r, "infra": reason, "blob": False}, f, ensure_ascii=False)
+
+
+def infra_after(it: dict, part: str, env: dict, ran: int) -> int | None:
+    """赤のファイルの後に画面と口に届くか（WEB_PROBE が "1" の回だけ見る・K-1359）。落ちていれば台の赤を書いて INFRA・届けば None"""
+    if not web_infra.enabled(os.environ):
+        return None
+    reason = web_infra.probe(web_infra.targets({**os.environ, **env}))
+    if not reason:
+        return None
+    mark_infra(it, part, reason)
+    web_infra.write_red(part, it["kind"], f"{it['file']} の後：{reason}")
+    print(f"{part}：{ran} 本を流した後に台が落ちた（残りは流さない・g48-report が落ちた番号を赤にする）")
+    return web_infra.INFRA
+
+
+# ---------------------------------------------------------------- 静的な割り振り（束の形・書き込みの権限が要らない・K-1304）
+def time_key(it: dict) -> str:
+    return f"{it['kind']}:{it['file']}"
+
+
+def load_times(env: dict) -> dict[str, float]:
+    """前の回のファイルごとの時間（秒）。env WEB_TIMES が指す JSON {"<段>:<ファイル>": 秒}。無い・置き場に無いなら空（試験の数で見積もる）。
+    在るのに形が違うなら SystemExit（黙って試験の数に落とさない）"""
+    p = (env.get("WEB_TIMES") or "").strip()
+    if not p or not os.path.isfile(p):
+        return {}
+    with open(p, encoding="utf-8") as f:
+        raw = json.load(f)
+    if not isinstance(raw, dict) or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in raw.values()):
+        raise SystemExit(f"★ WEB_TIMES（{p}）の形が違う：{{\"<段>:<ファイル>\": 0 以上の秒}}")
+    return {str(k): float(v) for k, v in raw.items()}
+
+
+def assign(items: list[dict], n: int, times: dict[str, float] | None = None) -> list[list[dict]]:
+    """並びを n 箱に決定的に割り振る（長い順に一番軽い箱へ・同じ重さなら番号の小さい箱）。どの箱も同じ並びから同じ割り振りを作る。
+    重さは前の回の時間（times）が在ればそれ、無ければ試験の数 × 1 本あたりの時間（times の平均・times が無ければ 1）"""
+    if n < 1:
+        raise ValueError(f"箱の数は 1 以上（今の値 {n}）")
+    times = times or {}
+    known = [(times[time_key(it)], it["tests"]) for it in items if time_key(it) in times]
+    per_test = (sum(s for s, _ in known) / sum(t for _, t in known)) if known and sum(t for _, t in known) else 1.0
+    weight = {time_key(it): times.get(time_key(it), it["tests"] * per_test) for it in items}
+    boxes: list[list[dict]] = [[] for _ in range(n)]
+    load = [0.0] * n
+    for it in sorted(items, key=lambda x: (-weight[time_key(x)], x["kind"], x["file"])):
+        k = min(range(n), key=lambda j: (load[j], j))
+        boxes[k].append(it)
+        load[k] += weight[time_key(it)]
+    return boxes
+
+
+def run_static(part: str, n: int, items: list[dict], h: str, env: dict) -> int:
+    """自分の箱（split-<i> の i 番目）に割り振られたファイルを 1 本ずつ流す（印も push も無し）。結果は取りに行く形と同じ置き場と形
+    （web-part/blob-<段>/<番号>-<組>.zip・web-part/items/<番号>-<組>.json）なので g48-report がそのまま合わせる。どれかが赤なら 1"""
+    mine = assign(items, n, load_times(env))[rank(part)]
+    print(f"{part}：並び {len(items)} 本（印 {h}）のうち {len(mine)} 本（試験 {sum(it['tests'] for it in mine)}）を流す", flush=True)
+    red = 0
+    for k, it in enumerate(mine, 1):
+        rc = run_item(it, part, h, env)
+        red += rc != 0
+        if rc != 0:
+            stop = infra_after(it, part, env, k)
+            if stop is not None:
+                return stop
+    print(f"{part}：{len(mine)} 本を流した（赤 {red}）")
+    return 1 if red else 0
 
 
 def pull(part: str, items: list[dict], h: str, env: dict) -> int:

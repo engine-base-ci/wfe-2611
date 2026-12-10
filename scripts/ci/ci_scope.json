@@ -235,6 +235,111 @@
    "scripts/ci/generated*"
   ]
  },
+ "bundle_gates": {
+  "_doc": "束の範囲の回（scope=stage・葉の回）に流す spec の組の検査（番号 → 当たるファイル）。束の道（差分と葉の changes:）が当たる回だけ流す。ここに無い spec の組の段は版の全体の検査で、全部の回（scope=full）だけで流す（2026-12-09 PM14 の決め・fix4-pm14.md・ci_scope_bundle.py）",
+  "gates": {
+   "36": [
+    "08_api/**",
+    "apps/api/src/**",
+    "packages/contracts/**",
+    "packages/db/**",
+    "scripts/ci/schemathesis*",
+    "scripts/ci/fuzz.sh",
+    "scripts/ci/fuzz_limited.py",
+    "scripts/ci/fuzz_targets.py",
+    "apps/api/test/fuzz/**"
+   ],
+   "37": [
+    "04_design/**",
+    "**/*.css",
+    "apps/web/**/*.tsx",
+    "apps/bridge/src/**",
+    "scripts/ci/design_gate.py",
+    "scripts/ci/k218_design_canvas_test.py"
+   ],
+   "47": [
+    ".github/**",
+    "scripts/ci/*.py",
+    "scripts/ci/*.mjs",
+    "scripts/ci/g47.d/**",
+    "scripts/ci/g65.d/**",
+    "scripts/ci/ci_scripts.json",
+    "spec-dependencies.yaml",
+    "05_flow/build_testplan.py",
+    "package.json"
+   ],
+   "51": [
+    "packages/db/migrations/**",
+    "packages/db/policies/**",
+    "03_architecture/db-catalog.json",
+    "05_flow/flow.json",
+    "scripts/ci/flow_db_gate.py"
+   ],
+   "57": [
+    "scripts/ci/ci_scope*",
+    "scripts/ci/ticket_affects*",
+    "scripts/ci/vitest_related*",
+    "scripts/ci/web_select*",
+    "scripts/ci/ticket_commit_gate*",
+    "scripts/ci/ticket_order_gate*",
+    "05_flow/build_testplan.py",
+    "vitest.config.ts",
+    "pnpm-workspace.yaml"
+   ],
+   "62": [
+    "scripts/ci/ci_lean*",
+    "scripts/ci/ci_scope*.py",
+    "scripts/ci/layer_audit*",
+    "scripts/ci/stack_gate*",
+    "scripts/ci/generated_gate*"
+   ],
+   "65": [
+    ".github/**",
+    "05_flow/build_testplan.py",
+    "scripts/ci/gate_cmds.py",
+    "scripts/ci/g65.d/_base.txt",
+    "scripts/ci/spec_run.py"
+   ],
+   "67": [
+    "apps/web/**/*.tsx",
+    "apps/web/**/*.css",
+    "scripts/ci/class_gate.py",
+    "scripts/ci/class_ledger.json"
+   ],
+   "68": [
+    "apps/web/app/**",
+    "apps/web/features/**",
+    "04_design/**",
+    "06_mockup/**",
+    "scripts/ci/canvas_field*"
+   ],
+   "69": [
+    "04_design/fidelity.json",
+    "scripts/ci/fidelity_config.py",
+    "apps/web/tests/fidelity/**"
+   ],
+   "71": [
+    "04_design/**",
+    "**/*.css",
+    "scripts/ci/canvas_design_gate.py",
+    "scripts/ci/canvas_layout_ledger.json"
+   ],
+   "72": [
+    "**/*.css",
+    "04_design/**",
+    "scripts/ci/design_gate.py",
+    "scripts/ci/design_raw_lengths.py",
+    "scripts/ci/raw_length_ledger.json"
+   ],
+   "74": [
+    "05_flow/screen_api.py",
+    "05_flow/screen_api.d/**",
+    "08_api/phase1/**",
+    "scripts/ci/body_append*",
+    "scripts/ci/api_doc_d.py"
+   ]
+  }
+ },
  "data_links": [
   {
    "paths": [
@@ -8500,6 +8605,24 @@
   },
   {
    "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_devices_id_probe.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_probes_id_result.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/bridge/src/channel.ts",
     "apps/bridge/src/ua.ts",
     "apps/bridge/src/status.ts",
@@ -8612,6 +8735,35 @@
     "apps/api/test/features/F1/oauth-protocol.test.ts",
     "apps/api/test/features/F1/oauth-consent.test.ts",
     "apps/api/test/features/F1/oauth-guard.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_auth_oauth_consent.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_auth_oauth_consent.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/F10/ai-connections.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/delete_me_ai_connections_id.test.ts"
    ]
   },
   {
@@ -8760,7 +8912,7 @@
     "apps/mcp-ui/cards/confirm/use-confirm-card.ts",
     "apps/mcp-ui/cards/confirm/main.tsx",
     "apps/mcp-ui/cards/confirm/confirm.css",
-    "apps/mcp-ui/build/cards.generated.ts",
+    "apps/mcp-ui/lib/cards.generated.ts",
     "apps/web/tests/k/k1521-confirm-data.ts"
    ],
    "tests": [
@@ -8783,6 +8935,7 @@
    "paths": [
     "apps/mcp-ui/cards/log/**",
     "apps/mcp-ui/build/**",
+    "apps/mcp-ui/lib/**",
     "apps/web/app/(dev)/dev/mock/v105-claude-cards/**"
    ],
    "tests": [
@@ -9630,8 +9783,9 @@
   "apps/web/tests/k/k1512-connect-pc-kit.ts": "正本 07_qa/test-specs/errors.json と errors.d/K-1510.json の文を読む（エラーの文を比べる・ファイルは書かない）。k1512-connect-pc-v105.spec.ts・k1512-connect-pc-v105-look.spec.ts の道具・K-1512",
   "apps/web/tests/k/k1512-connect-pc-v105.spec.ts": "k1512-connect-pc-kit.ts を通して正本 07_qa/test-specs/errors.json と errors.d/K-1510.json の文を読む（エラーの文を比べる・ファイルは書かない）・K-1512",
   "apps/web/tests/k/k1512-connect-pc-v105-look.spec.ts": "k1512-connect-pc-kit.ts を通して正本 07_qa/test-specs/errors.json と errors.d/K-1510.json の文を読み、stage2-match.ts を通して scripts/ci/fidelity_compare.mjs を読む（下絵と本番を比べる・ファイルは書かない）・K-1512",
-  "apps/bridge/test/k1513-fakes.ts": "K-1513 の試験の偽の deps。作る段で足す配る台本（apps/bridge/scripts/release-lib.mjs）を試験の中で動的 import で読む。リポジトリのほかのファイルは読まない（K-1513）",
+  "apps/bridge/test/k1513-fakes.ts": "K-1513 の試験の偽の deps。切る段で入れた配る台本（apps/bridge/scripts/release-lib.mjs）を試験の中で動的 import で読む。リポジトリのほかのファイルは読まない（K-1513）",
   "apps/bridge/test/k1513-app-icon.test.ts": "配る設定 apps/bridge/electron-builder.yml・build のアイコン・作り手 scripts/make-icons.mjs を readFileSync で読む（K-1513）",
+  "apps/bridge/scripts/make-icons.mjs": "印の正本 apps/web/app/icon.svg を readFileSync で読み、apps/bridge/build/icon.png・icon.icns・icon.ico を書く作り手（切る段で入れた・K-1513）",
   "apps/web/test/k1515-consent-caps.test.ts": "K-1517 の 12 のまとまりの正本 packages/billing/src/mcp-plan.ts（MCP_GROUPS・MCP_GROUP_INFO）の字を readFileSync で読み、画面の写し caps.ts と同じかを照らす（web は @kaname/billing に依存しない）・K-1515",
   "apps/web/tests/k/k1515-oauth-consent.spec.ts": "07_qa/test-specs/errors.json（E-PAGE-003 の文）を読み、stage2-match.ts を通して下絵 /dev/mock/f1 の頁を開き scripts/ci/fidelity_compare.mjs を読む・K-1515",
   "apps/api/test/mcp/mcp-core.test.ts": "MCP の土台のモジュール apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts・tools/all.generated.ts を試験の本体で動的 import で読み、apps/api/src/server.ts を readFileSync で読む（K1516-API-033）・K-1516",
@@ -9639,16 +9793,20 @@
   "scripts/ci/k1516_mcp_tools_cover_test.py": "台本 scripts/ci/mcp_tools_cover.py を importlib と subprocess で流し、packages/contracts/src/registry.ts・apps/api/src/mcp/tools/*.ts・scripts/ci/generated.json・ticket-flow.yaml・scripts/ci/g65.d/K-1516.txt を読む（K1516-CI-010〜012）・K-1516",
   "apps/api/test/mcp/mcp.harness.ts": "MCP の口の試験の土台。apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts を呼ばれた時に動的 import で読む（mcp-core.test.ts と道具の葉の試験が使う）・K-1516",
   "apps/api/test/mcp/mcp-state.test.ts": "MCP の土台のモジュールを mcp.harness.ts 経由で動的 import で読み、本物の鍵の確かめ（@kaname/auth の createOAuthTokenCheck）を動的 import で読む（K1516-API-041〜044）・K-1516",
+  "apps/api/src/mcp/server.ts": "MCP の受けの本体。Claude に見せる印の絵 apps/api/src/mcp/kaname-icon-128.png を起動の時に 1 回 readFileSync で読む（data: の URL にする・K-1516）。ほかのファイルは読まない",
   "apps/web/tests/k/k1518-plan-mcp.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
   "apps/web/tests/k/k1518-plan-mcp-save.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
   "apps/web/test/k1518-plan-mcp-shape.test.ts": "答えの見本 apps/web/tests/k/ops-plan-mcp-mock.ts と apps/web/tests/k/ops-plans-mock.ts を読む（画面の外の純粋な関数の試験）・K-1518",
-  "apps/mcp-ui/test/k1519-list-model.test.ts": "作る物（cards/list/model・build/outcome・build/links）を試験の本体で動的 import で読む（切る段ではまだ無い）・K-1519",
+  "apps/mcp-ui/test/k1519-list-model.test.ts": "作る物（cards/list/model・lib/outcome・lib/links）を試験の本体で動的 import で読む（切る段ではまだ無い）・K-1519",
   "apps/mcp-ui/test/k1519-build.test.ts": "作り手 build.mjs と tsc を子の node で流し、生成物を動的 import・package.json ほかを readFileSync で読む（結線の確かめ・一時の根は os.tmpdir の下）・K-1519",
   "apps/web/tests/k/mcp-card-host.ts": "束ねた生成物 cards.generated.ts を型を剥がす子の node で読む（試験の本体で呼ぶ・切る段ではまだ無い）・K-1519",
+  "apps/mcp-ui/build/build.mjs": "カードの入口 apps/mcp-ui/cards/*/main.tsx を読み、束ねた生成物 apps/mcp-ui/lib/cards.generated.ts を書く作り手（切る段で入れた・K-1519）",
   "apps/mcp-ui/test/k1521-confirm-shape.test.ts": "K1521-CARD-011 がこの葉のカードのファイル 5 つ（apps/mcp-ui/cards/confirm/*）を readFileSync で読み、字を HTML として入れる書き方が無いことを見る・K-1521",
-  "apps/web/tests/k/k1523-log-card.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/build/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
-  "apps/web/tests/k/k1523-log-card-wide.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/build/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
-  "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts と apps/mcp-ui/build/outcome.ts の型を import で読む（K-1523）",
+  "apps/web/tests/k/k1523-log-card.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/web/tests/k/k1523-log-card-wide.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts と apps/mcp-ui/lib/outcome.ts の型を import で読む（K-1523）",
+  "scripts/ci/k1525_time_wait_test.py": "字の検査 scripts/ci/time_wait.py で apps/web/tests の .ts を読み、台帳の外の時間の待ちと台帳の数のずれを数える。使い捨ての置き場を作る。G65 が毎回流す・K-1525",
+  "scripts/ci/time_wait.py": "K-1525 の字の検査の道具。apps/web/tests の .ts と台帳 scripts/ci/time_wait_ledger.json を読む・K-1525",
   "apps/api/test/mcp/k1526-tools-tickets.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
   "apps/api/test/mcp/k1526-tools-tickets-write.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
   "apps/api/test/mcp/k1526.kit.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",

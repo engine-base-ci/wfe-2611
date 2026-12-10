@@ -14,6 +14,7 @@ import { runLoginCheck } from "./login-check";
 import { runRequestDraft } from "./request-draft";
 import { label, phaseText, type Entry } from "./stream";
 import { BRIDGE_UA } from "./pairing";
+import { FINISH_TRIES, PROBE_WAIT_MS, probeSlot, retryMs, sendProbeResult, type Verify } from "./probe";
 
 const ANSWER_POLL_MS = 1_500;
 const ANSWER_WAIT_MS = 30 * 60_000; // 確認に 30 分答えが無ければ許可しない（勝手に許可しない・止まったことは理由に出す）
@@ -29,13 +30,10 @@ const CONTROL_POLL_MS = 1_500;
 const PARTIAL_MS = 400;
 /** Kaname と話す約束の版。問い合わせの答え・止めずに直す・禁止の関門など、やりとりの形を変えたら上げる。
  *  API はこれより古い Bridge に仕事を渡さない（古い版が答えを落としていた・2026-09-28） */
-export const BRIDGE_PROTOCOL = 5;
+export const BRIDGE_PROTOCOL = 6; // 6：1 往復の確かめ（probe）に答えられる（K-1511）
 /** 結果の上限（Kaname の finish が受ける長さ・K-62）。超えたら送らずに止まったとする */
 export const RESULT_MAX = 200_000;
 export const RESULT_TOO_LONG = "結果が長すぎて受け取れません";
-/** finish が届かない（回線・Kaname の一時的な不調）ときに同じ冪等キーで送り直す回数と間（結末は捨てない・K-62） */
-const FINISH_TRIES = 8;
-const FINISH_RETRY_MS = [300, 600, 1_200, 2_400, 5_000, 10_000, 20_000];
 
 /** ブラウザを使えなかったときに会話へ残す 1 行（D-119）。何をすれば直るかまで書く */
 export const BROWSER_OFF_NOTICE = {
@@ -80,6 +78,8 @@ export interface LoopDeps {
   /** Kaname がこの PC に付けた番号（生きている知らせの答えの device_id）。画面が「この行はこの PC か」を見分けるのに使う。
    *  この輪の最初の知らせで 1 回、その後は番号が変わったときと、鍵が通らなくなった（onGone）後の最初の知らせで呼ぶ */
   onDeviceId?: (id: string) => void;
+  /** 試験だけ：1 往復の確かめの上限（本人の PC では 2 分・PROBE_WAIT_MS） */
+  probeWaitMs?: number;
   /** 試験だけ：生きている知らせの間（本人の PC では 60 秒） */
   heartbeatMs?: number;
   /** 試験だけ：1 回のログインを画面に出さずに動かす（本人の PC では出す・D-119.6） */
@@ -88,6 +88,8 @@ export interface LoopDeps {
   loginCheckAnswerWaitMs?: number;
 }
 export type Browser = "chrome" | "dedicated" | "off";
+/** 生きている知らせの答え（probe は K-1510 の 1 往復の確かめ） */
+type Beat = { ok: boolean; browser?: Browser | null; device_id?: unknown; probe?: unknown };
 
 /** 仕事に渡すブラウザ（D-119）。Kaname が決めていればそれ。会話の無い仕事（記憶のまとめ）は使わない */
 export function browserFor(job: Pick<Job, "browser" | "conversation_id">, chosen: Browser | undefined): Browser {
@@ -99,7 +101,11 @@ export interface LoopState {
   lastBeatAt: string | null;
   working: string | null; // いま動かしている仕事の id
   lastError: string | null;
+  /** 1 往復の確かめの状態（K-1511）。まだ来ていない・鍵が通らなくなったら null */
+  verify: Verify | null;
 }
+/** startLoop の戻り：呼ぶと止まる。beatNow() で生きている知らせをすぐ 1 回送る（つないだ直後の確かめを早く受け取る） */
+export type LoopControl = (() => void) & { beatNow: () => void };
 
 /** 生きている知らせ（自己診断の報告つき）。仕事の問い合わせ自体も「生きている」を兼ねるので間は長めでよい（D-097） */
 const HEARTBEAT_MS = 60_000;
@@ -108,8 +114,8 @@ const TAKE_WAIT_SEC = 20;
 /** Kaname に届かないとき・鍵が無いときに次に試すまで */
 const RETRY_MS = 5_000;
 
-export function startLoop(d: LoopDeps): () => void {
-  const state: LoopState = { alive: false, lastBeatAt: null, working: null, lastError: null };
+export function startLoop(d: LoopDeps): LoopControl {
+  const state: LoopState = { alive: false, lastBeatAt: null, working: null, lastError: null, verify: null };
   // 前に知らせた PC の番号。同じ番号は知らせ直さない（受け手が知らせのたびにファイルを書かないように、判定はここに置く）
   let toldDeviceId: string | null = null;
   /** この端末の鍵が通らなくなった。受け手は覚えた番号も捨てるので、次につながったときは同じ番号でも知らせ直す */
@@ -118,6 +124,12 @@ export function startLoop(d: LoopDeps): () => void {
     d.onGone();
   };
   let stopped = false;
+  /** 鍵が通らなくなった：窓に出す文を置き、覚えている鍵を捨てる（onChange は呼び手） */
+  const lost = (): void => {
+    state.lastError = "この端末の接続は切れています。つなぎ直してください";
+    state.alive = false;
+    gone();
+  };
   // 止めたら待ち受け中の問い合わせも切る（つなぎ直した後に古い輪が仕事を取らない）
   const abort = new AbortController();
   /** accept：断りでも鍵や接続の話ではない状態（返事の status で呼んだ側が見分ける・写しの 409＝会話の無い仕事・K-760） */
@@ -187,16 +199,14 @@ export function startLoop(d: LoopDeps): () => void {
         });
         if (r.ok || r.status === 404 || r.status === 422) return;
         if ([401, 403, 410].includes(r.status)) {
-          state.lastError = "この端末の接続は切れています。つなぎ直してください";
-          state.alive = false;
-          gone();
+          lost();
           d.onChange({ ...state });
           return;
         }
       } catch {
         if (stopped) return;
       }
-      await sleep(FINISH_RETRY_MS[Math.min(i, FINISH_RETRY_MS.length - 1)]!);
+      await sleep(retryMs(i));
     }
   };
   const finish = (jobId: string, body: Record<string, unknown>): Promise<void> =>
@@ -210,15 +220,36 @@ export function startLoop(d: LoopDeps): () => void {
     return (await relay).url;
   };
 
+  const setVerify = (v: Verify | null): void => {
+    state.verify = v;
+    d.onChange({ ...state });
+  };
+  /** 答えの口へ送る。鍵が通らなければ鍵を捨て、確かめていない状態（null）を窓に送る */
+  const reportProbe = async (id: string, body: Record<string, unknown>) => {
+    const sid = d.sessionId();
+    const r = sid && !stopped ? await sendProbeResult(d.apiBase, sid, id, body, abort.signal) : "gone";
+    if (r === "gone" && !stopped) {
+      lost();
+      setVerify(null);
+    }
+    return r;
+  };
+  // 1 往復の確かめ（K-1511）の順番。答えるのは仕事を取りに行く前（tick の頭）
+  const probes = probeSlot({
+    run: runClaude,
+    stop: stopCurrent,
+    report: reportProbe,
+    onVerify: setVerify,
+    waitMs: d.probeWaitMs ?? PROBE_WAIT_MS,
+  });
   // 生きている知らせは 1 本ずつ、出した順に送る。追い越すと古い自己診断が新しいものを上書きする
   // （起動直後の 1 回目が遅れて、仕事の後に送った「Chrome とつながっていない」を消していた・2026-09-30 実例）
   let beating: Promise<void> = Promise.resolve();
   const beat = (): Promise<void> => (beating = beating.then(beatOnce, beatOnce));
   const beatOnce = async (): Promise<void> => {
-    const ok = await post<{ ok: boolean; browser?: Browser | null; device_id?: unknown }>("/v1/bridge/heartbeat", {
-      health: await d.health(),
-      protocol: BRIDGE_PROTOCOL,
-    });
+    const ok = await post<Beat>("/v1/bridge/heartbeat", { health: await d.health(), protocol: BRIDGE_PROTOCOL });
+    // 1 往復の確かめ（K-1510）：形が合い、今答えている・答えた id でなければ待っている確かめに置く（仕事を取りに行く前に答える）
+    if (ok?.probe != null) probes.queue(ok.probe);
     // Kaname が正本の選択（D-120.1）を窓に写す
     if (ok?.browser) d.onBrowser?.(ok.browser);
     // この PC の番号。答えに無い（前の版の Kaname）・文字でないなら知らせない。前に知らせた番号と同じなら知らせ直さない
@@ -242,12 +273,15 @@ export function startLoop(d: LoopDeps): () => void {
 
   /** 仕事を取りに行く（1 回）。取れたら動かして結末を返す。次に聞くまでの間を返す */
   const tick = async (): Promise<number> => {
+    // 待っている確かめに、仕事を取りに行く前に答える（AI は同時に 2 つ動かさない・確かめ中は仕事を取らない）
+    if (await probes.answerPending()) return 0;
     // 取りに行く＝この PC はいま何も動かしていない（1 件ずつ順に動かす）。残った仕事の後始末を Kaname に頼む
     const r = await call<{
       job: Job | null;
       forbidden_domains?: Job["blocked"];
       next_ms?: number;
       outdated?: boolean;
+      probe?: unknown;
     }>("/v1/bridge/jobs/take", {
       wait_sec: TAKE_WAIT_SEC,
       protocol: BRIDGE_PROTOCOL,
@@ -257,6 +291,9 @@ export function startLoop(d: LoopDeps): () => void {
     const got = r.data ?? { job: null };
     if (got.outdated) d.onOutdated?.();
     alive(); // 問い合わせが通った＝生きている（Kaname 側も同じ 1 回で知らせを受けている）
+    // 渡す前の 1 往復（K-1510・A7）：取る口の答えに付いた確かめは、仕事を取り直す前に答える
+    const probeWait = probes.fromTake(got.job ? null : got.probe, got.next_ms);
+    if (probeWait !== null) return probeWait;
     // 台帳で禁止・銀行のドメインは仕事の外で一緒に届く（D-107.1）。見張りは仕事に持たせる
     const job: Job | null = got.job ? { ...got.job, blocked: got.forbidden_domains ?? got.job.blocked ?? [] } : null;
     if (!job) return typeof got.next_ms === "number" && got.next_ms >= 0 ? got.next_ms : RETRY_MS;
@@ -629,12 +666,13 @@ export function startLoop(d: LoopDeps): () => void {
   const h = setInterval(() => void beat(), d.heartbeatMs ?? HEARTBEAT_MS);
   void mirror(); // つながったら、まず記録から取り戻す
   void run();
-  return () => {
+  const stop = (): void => {
     stopped = true;
     abort.abort();
     clearInterval(h);
     void relay?.then((x) => x.close()).catch(() => undefined);
   };
+  return Object.assign(stop, { beatNow: (): void => void beat() });
 }
 
 /** 画面の答えを CLI に返す形に。知らない形は「許可しない」 */

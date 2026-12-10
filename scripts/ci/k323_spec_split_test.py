@@ -84,14 +84,14 @@ class Groups(unittest.TestCase):
         for j in GROUPS:
             with self.subTest(j):
                 job = JOBS[j]
-                self.assertEqual(default_of(job["runs-on"]), ["self-hosted", "linux-vm"])
+                self.assertEqual(job["runs-on"], "ubuntu-latest", "束の形：GitHub の使い捨ての台だけ（変数を読まない）")
                 self.assertEqual(job.get("needs"), ["static"], "static の後に流す（act・GitHub とも static と並ばない・K-156）")
                 cond = str(job.get("if", ""))
                 self.assertIn("!cancelled()", cond, "static が赤でも飛ばさない（K-143）")
                 self.assertNotIn("needs.static", cond, "static の結果・出力で spec の組を止めない")
                 self.assertTrue(gate_steps(j), "検査の段が 1 つも無い組を作らない")
-                # 組の鍵は spec と同じ 4 つだけ（continue-on-error・timeout-minutes・env・strategy などで赤を隠さない・形を変えない）
-                self.assertEqual(sorted(job), ["if", "needs", "runs-on", "steps"], "組の鍵が spec と違う")
+                # 組の鍵は spec と同じ物だけ（continue-on-error・env・strategy などで赤を隠さない・形を変えない）。timeout-minutes は束の形の全部の箱の上限
+                self.assertEqual(sorted(job), ["if", "needs", "runs-on", "steps", "timeout-minutes"], "組の鍵が spec と違う")
 
 
 class SameGates(unittest.TestCase):
@@ -121,8 +121,9 @@ class SameGates(unittest.TestCase):
                     if gid in HEAVY:
                         self.assertEqual(cond, f"${{{{ !cancelled(){split} && (steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.gates, ',{gid},')) }}}}",
                                          "重い検査の条件は前と同じ（範囲は自分の組の scope の段から）")
-                    else:
-                        self.assertEqual(cond, f"${{{{ !cancelled(){split} }}}}", "前の段が赤でも流す（条件は前と同じ）")
+                    else:   # 束の範囲の回（出力 bundle）は bundle_gates で道が当たる段だけ・版の全体の検査は全部の回だけ（2026-12-09）
+                        bundle = f" && (steps.scope.outputs.bundle != 'true' || contains(steps.scope.outputs.gates, ',{gid},'))"
+                        self.assertEqual(cond, f"${{{{ !cancelled(){split}{bundle} }}}}", "前の段が赤でも流す・束の範囲の回は当たる段だけ")
                     self.assertNotIn("continue-on-error", s)
                     want_env = yaml.safe_load(g["env"]) if g.get("env") else None
                     self.assertEqual(s.get("env"), want_env, "段の env（本線との分かれ目 CI_BASE など）は前と同じ")

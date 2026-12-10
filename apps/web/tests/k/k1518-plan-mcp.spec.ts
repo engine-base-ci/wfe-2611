@@ -83,9 +83,10 @@ async function open(
 }
 const sw = (page: Page, name: string) => page.getByRole("switch", { name, exact: true });
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+// 確かめの小窓は共通の Confirm（role="alertdialog"・チケットの使う部品）。本人確認の取り直し（StepUpDialog）は Dialog なので role="dialog" のまま
 const dialog = (page: Page) =>
   page
-    .getByRole("dialog")
+    .getByRole("alertdialog")
     .filter({ has: page.getByRole("heading", { name: "Claude から使える物を変える", exact: true }) });
 const bar = (page: Page) => page.locator(".k-pm-unsaved");
 const toggle3 = async (page: Page) => {
@@ -101,6 +102,17 @@ const openConfirm = async (page: Page) => {
 const writes = (w: World) => countMcp(w.mcp, "POST ") + countMcp(w.mcp, "PUT ");
 
 // ---- 見た目（モックと同じ） ----
+
+// 帯 .k-pm-unsaved は下に貼り付く（sticky・bottom 0）。本番はトグルを押すので頁が動き、頁の上からの y は下絵（動かない）と比べられない。
+//   狭い幅（頁が画面より長い 375・768）では y を比べず、帯の下の端が見えている画面の下の端にあること（差 ±2）を本番で見る
+const STICKY_ROWS = new Set(["K1518-UI-004", "K1518-UI-005", "K1518-UI-008", "K1518-UI-010"]);
+const expectStuckBottom = async (p: Page) => {
+  if ((p.viewportSize()?.width ?? 1440) >= 1440) return;
+  await expect(bar(p)).toBeVisible();
+  await expect
+    .poll(() => bar(p).evaluate((e) => Math.abs(window.innerHeight - e.getBoundingClientRect().bottom)))
+    .toBeLessThanOrEqual(2);
+};
 
 type Drive = (page: Page, w: World) => Promise<void>;
 const STATES: [string, string, string, ((w: World) => void) | undefined, Drive][] = [
@@ -126,8 +138,26 @@ const STATES: [string, string, string, ((w: World) => void) | undefined, Drive][
     async (p) =>
       void (await expect(p.getByText("まだどの会社も Claude につないでいません", { exact: true })).toBeVisible()),
   ],
-  ["K1518-UI-004", "oq-plan-mcp-toggled", MCP_PATH, undefined, async (p) => sw(p, "チームで実行").click()],
-  ["K1518-UI-005", "oq-plan-mcp-dirty", MCP_PATH, undefined, toggle3],
+  [
+    "K1518-UI-004",
+    "oq-plan-mcp-toggled",
+    MCP_PATH,
+    undefined,
+    async (p) => {
+      await sw(p, "チームで実行").click();
+      await expectStuckBottom(p);
+    },
+  ],
+  [
+    "K1518-UI-005",
+    "oq-plan-mcp-dirty",
+    MCP_PATH,
+    undefined,
+    async (p) => {
+      await toggle3(p);
+      await expectStuckBottom(p);
+    },
+  ],
   [
     "K1518-UI-006",
     "oq-plan-mcp-confirm",
@@ -138,6 +168,9 @@ const STATES: [string, string, string, ((w: World) => void) | undefined, Drive][
       await dialog(p)
         .getByLabel(/^理由\*?$/)
         .fill(REASON);
+      await p.evaluate(() =>
+        document.querySelectorAll(".k-dialog-body, .k-pm-confirm").forEach((e) => (e.scrollTop = 0)),
+      );
     },
   ],
   ["K1518-UI-007", "oq-plan-mcp-noreason", MCP_PATH, undefined, openConfirm],
@@ -151,6 +184,9 @@ const STATES: [string, string, string, ((w: World) => void) | undefined, Drive][
       await dialog(p)
         .getByLabel(/^理由\*?$/)
         .fill(REASON);
+      await p.evaluate(() =>
+        document.querySelectorAll(".k-dialog-body, .k-pm-confirm").forEach((e) => (e.scrollTop = 0)),
+      );
       await btn(p, SAVE_LABEL).click();
       await expect(btn(p, "保存しています…")).toBeVisible();
     },
@@ -218,7 +254,12 @@ test.describe("K-1518 見た目", () => {
             const world = await open(page, baseURL, path, setup, w);
             await drive(page, world);
           },
-          { base: "/dev/mock/f12-ops2", pairs: PAIRS, blur: true },
+          {
+            base: "/dev/mock/f12-ops2",
+            pairs: PAIRS,
+            blur: true,
+            ...(STICKY_ROWS.has(row) && w < 1440 ? { skip: ["unsaved:y"] } : {}),
+          },
         );
         expect(bad, bad.join("\n")).toEqual([]);
       });
@@ -246,7 +287,7 @@ test.describe("K-1518 開く・トグル", () => {
     const table = page.locator(".k-f12-rt");
     for (const g of CAPS_A.groups) await expect(table.getByText(g.label, { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("switch")).toHaveCount(36);
-    await expect(page.locator('[role="switch"][aria-checked="true"]')).toHaveCount(36);
+    await expect(page.locator('[role="switch"][aria-checked="true"]:visible')).toHaveCount(36);
     await expect(table.getByText("21 か所 ・ Claude 4", { exact: true }).first()).toBeVisible();
     const save = page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true });
     await expect(save).toHaveAttribute("aria-disabled", "true");
@@ -262,9 +303,9 @@ test.describe("K-1518 開く・トグル", () => {
     const s = sw(page, "チームで実行");
     await s.click();
     await expect(s).toHaveAttribute("aria-checked", "false");
-    await expect(page.locator(".k-pm-cell[data-changed]")).toHaveCount(1);
-    await expect(page.locator(".k-pm-cell[data-changed]")).toContainText("できない");
-    await expect(page.locator(".k-pm-cell[data-changed]")).toContainText("変える");
+    await expect(page.locator(".k-pm-cell[data-changed]:visible")).toHaveCount(1);
+    await expect(page.locator(".k-pm-cell[data-changed]:visible")).toContainText("できない");
+    await expect(page.locator(".k-pm-cell[data-changed]:visible")).toContainText("変える");
     await expect(bar(page)).toContainText("変えたところ 1 つ");
     await expect(
       page.locator(".k-page-head").getByRole("button", { name: OPEN_CONFIRM, exact: true }),
@@ -280,8 +321,8 @@ test.describe("K-1518 開く・トグル", () => {
     await toggle3(page);
     await expect(bar(page)).toContainText("変えたところ 3 つ");
     await bar(page).getByRole("button", { name: "元に戻す", exact: true }).click();
-    await expect(page.locator('[role="switch"][aria-checked="true"]')).toHaveCount(36);
-    await expect(page.locator(".k-pm-cell[data-changed]")).toHaveCount(0);
+    await expect(page.locator('[role="switch"][aria-checked="true"]:visible')).toHaveCount(36);
+    await expect(page.locator(".k-pm-cell[data-changed]:visible")).toHaveCount(0);
     await expect(bar(page)).toHaveCount(0);
   });
 
