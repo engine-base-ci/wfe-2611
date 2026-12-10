@@ -1,4 +1,7 @@
 {
+ "reads_ok": {
+  "apps/api/test/features/contract/k144.d/K-1524.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・K-1004 と同じ形）・K-1524"
+ },
  "data_links": [
   {
    "paths": [
@@ -56,6 +59,18 @@
    "tests": [
     "apps/web/tests/k/k1524-ai-connections.spec.ts",
     "apps/web/tests/k/k825-audit.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F10/ai-connections.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/features/F1/terms.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_me_ai_connections.test.ts",
+    "apps/api/test/generated/get_ai_connections.test.ts",
+    "apps/api/test/generated/delete_ai_connections_id.test.ts"
    ]
   }
  ]

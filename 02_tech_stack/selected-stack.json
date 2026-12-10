@@ -974,6 +974,10 @@
    "for": "ログインの部品が DB を読む（Better Auth の決まり）",
    "register": "stack.auth.service"
   },
+  "@modelcontextprotocol/ext-apps": {
+   "for": "記録にある名前のまま",
+   "register": "(本文)"
+  },
   "lucide-react": {
    "for": "記録にある名前のまま",
    "register": "(本文)"
