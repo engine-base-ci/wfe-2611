@@ -63,7 +63,7 @@ box:
   deps: {install: "pnpm install --frozen-lockfile", key: [pnpm-lock.yaml, pnpm-workspace.yaml], links: [node_modules, "apps/*/node_modules", "packages/*/node_modules"]}
   db:
     start: "docker run -d --rm --name {name} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_box -p 127.0.0.1::5432 pgvector/pgvector:pg16"
-    port: "docker port {name} 5432/tcp | head -1 | sed 's/.*://'"
+    port: "docker port {name} 5432/tcp | head -1"   # 末の :<番号> を gen.py が読む（sed で削ると読めない）
     ready: "docker exec {name} pg_isready -h 127.0.0.1 -U postgres -q"
     stop: "docker rm -f {name}"
     env: {DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:{port}/kaname_box", DATABASE_URL_ADMIN: "postgres://postgres:postgres@127.0.0.1:{port}/kaname_box"}
