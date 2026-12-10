@@ -102,8 +102,17 @@ async function searchInTenant(appPool: pg.Pool, a: HookArgs, q: AuditQuery & { w
 export function createListAuditEvents(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
     const parsed = parseAuditQuery(a.c.req.query());
+    // 形の断りの文は正本（errors.json）の message（MCP の道具は口の message を本文にする・K1529-API-027）
     if (!parsed.ok)
-      return { status: 422, body: { error: "validation_failed", code: parsed.code, details: parsed.details } };
+      return {
+        status: 422,
+        body: {
+          error: "validation_failed",
+          code: parsed.code,
+          message: kanameError(parsed.code).toJSON().message,
+          details: parsed.details,
+        },
+      };
     const q = parsed.value;
     try {
       if (q.words) return { status: 200, body: { data: await searchInTenant(appPool, a, { ...q, words: q.words }) } };

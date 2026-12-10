@@ -17,11 +17,16 @@ async function rawBody(a: HookArgs): Promise<Record<string, unknown>> {
   return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
 }
 
+/** 止められた・外された人（D-131.7）：DB の関数（app.member_ok）は止めを見ないので、書く前に口が 403 にする（K1532-API-012・029） */
+const GONE: RunWord = { ok: false, code: "FORBIDDEN" };
+
 /** 関数を呼び、通ればチケットの今の形を同じ取引で読む */
 async function run(pool: pg.Pool, a: HookArgs, call: Call, ticketOf: (w: RunWord) => string): Promise<HookReply> {
   let out: { w: RunWord; view: unknown } | undefined;
   try {
     out = await withTenant(pool, a.ctx, async (cl) => {
+      const gone = (await cl.query<{ g: boolean }>("select app.member_gone() as g")).rows[0]?.g;
+      if (gone !== false) return gone === true ? { w: GONE, view: null } : undefined;
       const w = (await cl.query<{ v: RunWord }>(call.sql, call.args)).rows[0]?.v;
       if (!w || !w.ok) return w ? { w, view: null } : undefined;
       return { w, view: await readView(cl, ticketOf(w)) };

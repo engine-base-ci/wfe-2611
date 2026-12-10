@@ -6,7 +6,7 @@ import { Badge } from "@/components/k/badge";
 import type { ButtonVariant } from "@/components/k/button";
 import { Callout } from "@/components/k/notice";
 import { RunSteps } from "@/features/F5/delegate/run-steps";
-import { useCard } from "../../lib/host";
+import { useCard, type DisplayMode } from "../../lib/host";
 import { Acts, Card, CardHead, CardSkel, Facts } from "../../lib/parts";
 import { useRunCard, type RunCardModel } from "./run-act";
 import { RunRecords } from "./run-records";
@@ -62,6 +62,9 @@ function actsOf(m: RunCardModel): { acts: ActsProps["acts"]; why: string | null 
   return { acts: items as unknown as ActsProps["acts"], why: whys.length ? whys.join(" ") : null };
 }
 
+/** カードの根の形（主の pip は inline の形で描く・K-1519 の Card は inline か fullscreen） */
+const cardModeOf = (m: DisplayMode): "inline" | "fullscreen" => (m === "fullscreen" ? "fullscreen" : "inline");
+
 function factsOf(facts: readonly ShowFact[]): ReactNode {
   if (facts.length === 0) return null;
   if (facts.length > 5) throw new Error(`値は 5 個まで（${facts.length}）`);
@@ -85,14 +88,14 @@ export function RunCard() {
   const { show, flash } = m;
   if (show.state === "run-loading") {
     return (
-      <Card state={show.state} mode={card.view.displayMode} busy={false}>
+      <Card state={show.state} mode={cardModeOf(card.view.displayMode)} busy={false}>
         <CardSkel rows={[["half", "chip"], ["short"], ["full"], ["wide"], ["chip", "chip"]]} />
       </Card>
     );
   }
   const { acts, why } = actsOf(m);
   return (
-    <Card state={show.state} mode={card.view.displayMode} busy={m.pending !== null}>
+    <Card state={show.state} mode={cardModeOf(card.view.displayMode)} busy={m.pending !== null}>
       {show.head ? (
         <div className="run-top">
           <CardHead title={show.head.title} {...(show.head.sub ? { sub: show.head.sub } : {})} />

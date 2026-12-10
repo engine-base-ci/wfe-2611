@@ -97,8 +97,8 @@ function ActsOf({
   );
 }
 
-export function ConfirmCardView({ view, on, error = null, mode }: ConfirmCardViewProps): ReactElement {
-  const cardProps = { state: view.state, busy: view.busy, ...(mode === undefined ? {} : { mode }) };
+export function ConfirmCardView({ view, on, error = null, mode = "inline" }: ConfirmCardViewProps): ReactElement {
+  const cardProps = { state: view.state, busy: view.busy, mode };
   if (STATE_ONLY.has(view.state)) {
     return (
       <Card {...cardProps}>

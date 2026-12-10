@@ -6,10 +6,12 @@ import type { HookReply } from "../../../contract/deps.js";
 /** DB の関数（app.claude_run_start・progress・finish）の答え */
 export type RunWord = { ok: true; run_id?: string; ticket_id?: string } | { ok: false; code: string; run_id?: string };
 
-const fromCatalog = (code: string, status: number, extra: Record<string, unknown> = {}): HookReply => ({
-  status,
-  body: { ...kanameError(code).toJSON(), ...extra },
-});
+/** 正本の文の体。明細（detail）は載せない（在るかを漏らさない・K1532-API-003） */
+const fromCatalog = (code: string, status: number, extra: Record<string, unknown> = {}): HookReply => {
+  const { detail: _detail, ...body } = kanameError(code).toJSON();
+  void _detail;
+  return { status, body: { ...body, ...extra } };
+};
 const invalid = (field: string): HookReply => ({
   status: 422,
   body: { error: "validation_failed", code: "VALIDATION_ERROR", details: [{ field, message: "不正" }] },

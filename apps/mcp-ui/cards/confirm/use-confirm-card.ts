@@ -2,7 +2,7 @@
 //   答えを受けて形を決め、押す（tools/call 1 回・送る間は呼ばない）・もう一度読む（refetch）・出し直しを頼む（ui/message）・
 //   開く（ui/open-link）。控え（前の下書き・押した答え）は localStorage に書くが、使えなくても止めない（Claude の iframe は別の元で投げることが多い）。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCard, type CardView } from "../../lib/host";
+import { useCard, type DisplayMode } from "../../lib/host";
 import { kanameUrl, webBaseOf } from "../../lib/links";
 import type { ToolResultLike } from "../../lib/outcome";
 import {
@@ -28,8 +28,11 @@ export interface ConfirmCardModel {
   on: ConfirmHandlers;
   /** 会話に送れなかった時の字（Acts の error） */
   error: string | null;
-  mode: CardView["displayMode"];
+  /** カードの根の形（主の pip は inline の形で描く・K-1519 の Card は inline か fullscreen） */
+  mode: "inline" | "fullscreen";
 }
+
+const cardModeOf = (m: DisplayMode): "inline" | "fullscreen" => (m === "fullscreen" ? "fullscreen" : "inline");
 
 const SEND_FAILED = "会話に送れませんでした。もう一度押してください";
 const EMPTY_MEMORY: CardMemory = { last: null, done: null };
@@ -188,5 +191,5 @@ export function useConfirmCard(): ConfirmCardModel {
     reread,
     redraft: () => void redraft(),
   };
-  return { view, on, error, mode: card.view.displayMode };
+  return { view, on, error, mode: cardModeOf(card.view.displayMode) };
 }
