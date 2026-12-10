@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 359（作った 313・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
+API 359（作った 309・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 83・設定 48
 
 ## 共通の処理
 
@@ -378,8 +378,8 @@ API 359（作った 313・後のフェーズの行為だけ 20）・前の道す
 | `restoreTicketVersion` | POST /api/v1/tickets/:id/versions/:v/restore | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | F4 | 作った | K-59,K-433 |
 | `bulkUpdateTickets` | POST /api/v1/tickets/bulk | 作成・実行（tickets）— 振り分ける（責任者・期限・分類・親）。AI と相談しても／期限間近・炎・詰まりを片付ける | F4,F7 | 契約だけ（501） | K-59 |
 | `getActionRun` | GET /api/v1/action_runs/:id | 取得（action_runs）— AI に任せる | F5 | 作った | K-62 |
-| `reportClaudeRunProgress` | POST /api/v1/action_runs/:id/progress | 作成・実行（action_runs）— AI に任せる | F5 | 作った | K-1532 |
-| `finishClaudeRun` | POST /api/v1/action_runs/:id/result | 作成・実行（action_runs）— AI に任せる | F5 | 作った | K-1532 |
+| `reportClaudeRunProgress` | POST /api/v1/action_runs/:id/progress | 作成・実行（action_runs）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
+| `finishClaudeRun` | POST /api/v1/action_runs/:id/result | 作成・実行（action_runs）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
 | `stopActionRun` | POST /api/v1/action_runs/:id/stop | 作成・実行（action_runs）— AI を止める・承認を取り下げる | F5 | 作った | K-61,K-731 |
 | `getApproval` | GET /api/v1/approvals/:id | 取得（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-161 |
 | `approveApproval` | POST /api/v1/approvals/:id/approve | 作成・実行（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-162 |
@@ -409,8 +409,8 @@ API 359（作った 313・後のフェーズの行為だけ 20）・前の道す
 | `streamConversation` | GET /api/v1/conversations/:id/stream | 取得（conversations）— 自分の AI に指示する・相談する（会話・添付・許可・成 | F5 | 作った | K-759 |
 | `getTicketAgentSession` | GET /api/v1/tickets/:id/agent-session | 取得（tickets）— 自分の AI に指示する・相談する（会話・添付・許可・成 | F5 | 作った | K-61,K-763 |
 | `sendTicketAgentMessage` | POST /api/v1/tickets/:id/agent-session/messages | 作成・実行（tickets）— 自分の AI に指示する・相談する（会話・添付・許可・成／自分のAIの許可に答える・許可のモードを選ぶ | F5 | 作った | K-61,K-763 |
-| `getTicketClaudeRun` | GET /api/v1/tickets/:id/claude-run | 取得（tickets）— AI に任せる | F5 | 作った | K-1532 |
-| `startTicketClaudeRun` | POST /api/v1/tickets/:id/claude-run | 作成・実行（tickets）— AI に任せる | F5 | 作った | K-1532 |
+| `getTicketClaudeRun` | GET /api/v1/tickets/:id/claude-run | 取得（tickets）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
+| `startTicketClaudeRun` | POST /api/v1/tickets/:id/claude-run | 作成・実行（tickets）— AI に任せる | F5 | 契約だけ（501） | K-1532 |
 | `completeTicket` | POST /api/v1/tickets/:id/complete | 作成・実行（tickets）— 完了にする | F5 | 作った | K-165 |
 | `delegateTicket` | POST /api/v1/tickets/:id/delegate | 作成・実行（tickets）— AI に任せる | F5 | 作った | K-62 |
 | `dryRunTicket` | POST /api/v1/tickets/:id/dry-run | 作成・実行（tickets）— 試し打ちする（宛先を自分に差し替えて確かめる） | F5 | 作った | K-61,K-746 |
