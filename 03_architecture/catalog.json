@@ -6,7 +6,7 @@
  ],
  "counts": {
   "api": 359,
-  "api_built": 309,
+  "api_built": 313,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 165,
@@ -46,7 +46,7 @@
    "tables": [
     "action_runs"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1532"
    ]
@@ -63,7 +63,7 @@
    "tables": [
     "action_runs"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1532"
    ]
@@ -5473,7 +5473,7 @@
    "tables": [
     "action_runs"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1532"
    ]
@@ -5490,7 +5490,7 @@
    "tables": [
     "action_runs"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-1532"
    ]
