@@ -632,6 +632,8 @@ test("K1512-UI-023 切れた後につなぎ直している：補足「つなぎ�
 }) => {
   const m = await mockApi(page, [mac(), mini()]);
   await open(page);
+  // 最初の一覧（使える）を読んでから切る。読む前に替えると「開いた時から切れていた行」になり上の知らせは出ない（UI-020・021 と同じ）
+  await expect(pill(page)).toHaveText("使える");
   m.devices = [mac(lost()), mini()];
   await expect(page.locator(`${BODY} .k-callout`)).toHaveCount(1, WAIT);
   m.devices = [mac(checking()), mini()];
