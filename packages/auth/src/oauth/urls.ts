@@ -23,7 +23,12 @@ export interface OAuthUrls {
   consentPage: string;
 }
 
-const trim = (u: string): string => u.replace(/\/+$/, "");
+/** 末尾の「/」を落とす。外から来る字なので正規表現でなく後ろから数える（CodeQL js/polynomial-redos） */
+const trim = (u: string): string => {
+  let end = u.length;
+  while (end > 0 && u.charCodeAt(end - 1) === 0x2f) end -= 1;
+  return u.slice(0, end);
+};
 
 export function oauthUrls(baseURL: string, webBaseURL: string): OAuthUrls {
   const api = trim(baseURL);
