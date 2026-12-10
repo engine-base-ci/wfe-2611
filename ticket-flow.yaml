@@ -58,9 +58,49 @@ code_paths:
 approvers: [engine-base]
 # 試験の道の足し（既定の test/・tests/・__tests__/・*.test.*・*.spec.* のほか）。持ち主の物（変えるには代表の承認）
 tests_paths: ['test_*.py', '*_test.py', '/apps/e2e/']
+# 使い捨ての箱（生成器と前の赤の流し直しが共に使う・R-301・R-319）。DB は毎回新しい箱（kaname_dev・kaname_test には触らない）。パスワードは箱だけの物で秘密ではない
+box:
+  deps: {install: "pnpm install --frozen-lockfile", key: [pnpm-lock.yaml, pnpm-workspace.yaml], links: [node_modules, "apps/*/node_modules", "packages/*/node_modules"]}
+  db:
+    start: "docker run -d --rm --name {name} -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_box -p 127.0.0.1::5432 pgvector/pgvector:pg16"
+    port: "docker port {name} 5432/tcp | head -1 | sed 's/.*://'"
+    ready: "docker exec {name} pg_isready -h 127.0.0.1 -U postgres -q"
+    stop: "docker rm -f {name}"
+    env: {DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:{port}/kaname_box", DATABASE_URL_ADMIN: "postgres://postgres:postgres@127.0.0.1:{port}/kaname_box"}
+    setup: ["npx --no-install tsx packages/db/src/cli.ts migrate", "npx --no-install tsx packages/auth/src/cli.ts"]
+# 生成器の一覧（scripts/ci/generated.json と同じ命令と出力・R-301）。試験を書く物（gen_ears_tests → apps/api/test/generated）とチケットを書く物（build_index → 11_tickets）は入れない
+generators:
+  list:
+    - {name: web-tokens, cmd: "python3 04_design/gen_tokens.py --web", outputs: [apps/web/styles/k-tokens.css], sources: [04_design/gen_tokens.py]}
+    - {name: bridge-tokens, cmd: "python3 04_design/gen_tokens.py", outputs: [apps/bridge/src/renderer/tokens.css], sources: [04_design/gen_tokens.py]}
+    - {name: functional, cmd: "python3 05_flow/build_functional.py", outputs: ["07_functional/*.json", 07_functional/functional-breakdown.md, 07_functional/functional-breakdown.html], sources: [05_flow/build_functional.py]}
+    - {name: openapi, cmd: "python3 05_flow/build_api.py", outputs: [08_api/API-SPEC.md, "08_api/*.json", 08_api/api-spec.html, 08_api/openapi.yaml, 08_api/types.ts], sources: [05_flow/build_api.py]}
+    - {name: contract, cmd: "node scripts/ci/contract.mjs gen", outputs: ["packages/contracts/src/ops.ts", "packages/contracts/src/registry.ts", "packages/contracts/src/schemas.ts", "packages/contracts/src/types.ts", "apps/api/src/routes/*"], needs: [deps], sources: [scripts/ci/contract.mjs]}
+    - {name: testplan, cmd: "python3 05_flow/build_testplan.py", outputs: ["07_qa/test-plan/access-matrix.json", "07_qa/test-plan/ears-test-mapping.json", "07_qa/test-plan/test-plan.*", .github/workflows/v3-gate.yml, .github/workflows/release-gate.yml, .github/workflows/staging-e2e.yml], sources: [05_flow/build_testplan.py]}
+    - {name: errors-catalog, cmd: "node scripts/ci/errors_used.mjs gen", outputs: [packages/errors/src/catalog.ts], needs: [deps], sources: [scripts/ci/errors_used.mjs]}
+    - {name: errors-rows, cmd: "python3 scripts/ci/error_catalog.py rows --catalog 07_qa/test-specs/errors.json --spec 07_qa/test-specs", outputs: [07_qa/test-specs/errors.md], sources: [scripts/ci/error_catalog.py]}
+    - {name: routes, cmd: "node scripts/ci/gen_routes.mjs", outputs: [apps/web/lib/routes.ts, apps/web/lib/nav.ts], needs: [deps], sources: [scripts/ci/gen_routes.mjs]}
+    - {name: built-routes, cmd: "python3 scripts/ci/gen_built_routes.py --app apps/web/app --out apps/web/lib/built-routes.ts", outputs: [apps/web/lib/built-routes.ts], sources: [scripts/ci/gen_built_routes.py]}
+    - {name: requirements, cmd: "python3 scripts/ci/trace_gate.py --index", outputs: ["01_hearing/要件一覧.md"], sources: [scripts/ci/trace_gate.py]}
+    - {name: flow-lines, cmd: "python3 scripts/ci/flow_db_gate.py --lines", outputs: [03_architecture/flow-lines.json], sources: [scripts/ci/flow_db_gate.py]}
+    - {name: catalog, cmd: "python3 scripts/ci/build_catalog.py", outputs: [03_architecture/catalog.json, 03_architecture/catalog.md], sources: [scripts/ci/build_catalog.py]}
+    - {name: flow-md, cmd: "cd 05_flow && python3 build_md.py", outputs: ["05_flow/使ってもらい方.md"], sources: [05_flow/build_md.py]}
+    - {name: registries, cmd: "python3 scripts/ci/build_registries.py", outputs: [07_qa/test-specs/errors.json, 07_qa/test-plan/ears-elsewhere.json, scripts/ci/ci_scope.json], sources: [scripts/ci/build_registries.py]}
+    - {name: ts-registries, cmd: "python3 scripts/ci/gen_ts_registries.py", outputs: [apps/api/src/hooks/all.generated.ts, packages/auth/src/disabled-paths.generated.ts], sources: [scripts/ci/gen_ts_registries.py]}
+    - {name: migrations, cmd: "python3 scripts/ci/gen_migrations.py", outputs: [packages/db/src/migrations.generated.ts], sources: [scripts/ci/gen_migrations.py]}
+    - {name: api-doc, cmd: "python3 scripts/ci/api_doc_d.py", outputs: ["08_api/phase1/合わせた/*.md"], sources: [scripts/ci/api_doc_d.py]}
+    - {name: logo, cmd: "node 04_design/logo/gen_png.mjs", outputs: [apps/web/app/icon.svg, apps/web/app/favicon.ico, apps/web/app/apple-icon.png, "apps/web/app/opengraph-image.*", "apps/web/app/twitter-image.*", 04_design/logo/png-sources.json], needs: [deps], sources: [04_design/logo/gen_png.mjs]}
+    - {name: db-columns, cmd: "npx --no-install tsx packages/db/src/cli.ts columns --out 08_api/db-columns.json", outputs: [08_api/db-columns.json], needs: [deps, db], sources: [packages/db/src/cli.ts]}
+# 前の回の赤の試験を直した後に手元で流す命令（gen.py rerun <束>・{files} は根からの道・R-319）。
+#   e2e は playwright の設定が apps/web に在るので apps/web で流す（{files} の頭 apps/web/ を外して渡す）。py は Kaname の流し方（1 本ずつ python3 <file>）
+rerun:
+  - {name: unit, match: ["apps/*/src/**/*.test.ts", "apps/*/src/**/*.test.tsx", "apps/*/test/**/*.test.ts", "packages/*/src/**/*.test.ts", "packages/*/test/**/*.test.ts"], cmd: "pnpm exec vitest run --no-file-parallelism {files}", needs: [deps, db]}
+  - {name: e2e, match: ["apps/web/tests/**/*.spec.ts"], cmd: "cd apps/web && pnpm exec playwright test $(for f in {files}; do echo \"${f#apps/web/}\"; done)", needs: [deps, db]}
+  - {name: py, match: ["scripts/ci/*_test.py"], cmd: "for f in {files}; do python3 \"$f\" || exit 1; done"}
 bundle:
   max: 10
-  ci_fields: {scope: stage, leaves: "{tickets}", base: "{base}"}
+  # pending：同じ版でまだ入っていない束のチケットの試験（R-302）。v3-gate.yml の入力 pending で受ける（今はまだ CI の範囲から外す所が無い・下の報告）
+  ci_fields: {scope: stage, leaves: "{tickets}", base: "{base}", pending: "{pending_tests}"}
   full_fields: {scope: full, leaves: "{tickets}", base: "{base}"}
   staging: staging-e2e.yml
   staging_branch: none
@@ -87,6 +127,7 @@ ci:
     leaf_files: leaf_files
     rerun: rerun
     since: since
+    pending: pending
   # 画面を持つチケットを見分ける行 ID の印（start が読む・K-258）
   web_rows: "-UI-"
 answers: 01_hearing/decider-answers.jsonl
