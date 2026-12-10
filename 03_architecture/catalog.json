@@ -13,7 +13,7 @@
   "ui": 26,
   "packages": 13,
   "errors": 541,
-  "stack": 83,
+  "stack": 84,
   "env": 48
  },
  "api": [
@@ -8117,6 +8117,10 @@
    {
     "package": "kysely",
     "for": "ログインの部品が DB を読む（Better Auth の決まり）"
+   },
+   {
+    "package": "@modelcontextprotocol/ext-apps",
+    "for": "記録にある名前のまま"
    },
    {
     "package": "lucide-react",
