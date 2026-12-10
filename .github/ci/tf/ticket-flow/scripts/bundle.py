@@ -313,14 +313,14 @@ def start_of(c: Ctx, b: str) -> tuple[str, dict]:
     return starts[-1]
 
 
+def merged_before(c: Ctx, b: str) -> list[str]:
+    """束の PR を GitHub が合わせ、その合わせのコミットが r/<版> に在る物（束の枝を消した後も PR で見る・文（trailer）は担当が書けるので読まない）"""
+    return [m for p in json.loads(gh("pr", "list", "--head", f"b/{b}", "--base", f"r/{version_of(b)}", "--state", "merged", "--json", "mergeCommit", "--limit", "20").stdout or "[]") if (m := (p.get("mergeCommit") or {}).get("oid")) and is_ancestor(c.root, m, f"refs/heads/r/{version_of(b)}")]
+
+
 def entered(c: Ctx, b: str) -> bool:
-    """入った＝GitHub が束の PR を合わせ、その合わせのコミットが r/<版> に在って束の枝の先頭の祖先でない（束の枝を作った後の物）。
-    合わせのコミットの文（trailer）は担当が書けるので読まない"""
-    tip, r = rev(c, f"b/{b}"), f"refs/heads/r/{version_of(b)}"
-    if not tip:
-        return False
-    got = json.loads(gh("pr", "list", "--head", f"b/{b}", "--base", f"r/{version_of(b)}", "--state", "merged", "--json", "mergeCommit", "--limit", "20").stdout or "[]")
-    return any((m := (p.get("mergeCommit") or {}).get("oid")) and is_ancestor(c.root, m, r) and not is_ancestor(c.root, m, tip) for p in got)
+    """入った＝合わせのコミットが束の枝の先頭の祖先でない（束の枝を作った後の物）"""
+    return bool(tip := rev(c, f"b/{b}")) and any(not is_ancestor(c.root, m, tip) for m in merged_before(c, b))
 
 
 def gh(*a: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -482,7 +482,7 @@ def cmd_start(c: Ctx, a) -> None:
     wt.parent.mkdir(parents=True, exist_ok=True)
     git(c.root, "worktree", "add", "-q", "-b", br, str(wt), f"refs/heads/r/{v}")   # 試験とチケットは r/<版> の物だけ（切る段で直したら切る段の PR で）
     try:
-        for t in it["tickets"]:                            # 切る段で置いた実装（changes: の code_paths の中）を c/<版> から机に（TF-43）
+        for t in [] if merged_before(c, b) else it["tickets"]:   # 切る段で置いた実装を c/<版> から机に（TF-43）。やり直しは置かない：前の回に置いて直した版が r に在る
             flow_take.take_impl(c, t, wt, f"c/{v}")
         git(wt, "add", "-A")
         commit_mark(c, b, f"{b} test: 束を始める（{by}・r/{v} の試験とチケット・切る段の実装）", {"TF-Step": "start", "TF-By": by})
