@@ -363,7 +363,7 @@
    "llm_trace": "langfuse (ee/ 不使用)",
    "rationale": "AI社員の実行証跡とコスト可視化"
   },
-  "mcp": "公式 TypeScript SDK",
+  "mcp": "公式 TypeScript SDK。会話の中に出すカード（apps/mcp-ui）は公式の @modelcontextprotocol/ext-apps（MCP Apps・K-1519）",
   "document_generation": [
    "marp",
    "SheetJS",
