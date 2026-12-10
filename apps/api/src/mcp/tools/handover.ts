@@ -18,6 +18,28 @@ const pick = (input: Input, keys: readonly string[]): Input =>
 const queryOf = (input: Input, keys: readonly string[]): Record<string, string> =>
   Object.fromEntries(keys.filter((k) => input[k] !== undefined).map((k) => [k, String(input[k])]));
 
+/**
+ * 口の message の差し込み（errors.json の文の {名前} など）を、同じ体の detail の値で埋めた写し（K1531-API-010：本文に相手の名前）。
+ * 値の無い鍵・字か数でない値はそのまま残す。状態・番号・ほかの欄は変えない（判定を持たない・字を埋めるだけ）
+ */
+const filled = (r: ApiReply): ApiReply => {
+  const b = r.body;
+  if (b === null || typeof b !== "object" || Array.isArray(b)) return r;
+  const body = b as Input;
+  const message = body["message"];
+  const detail = body["detail"];
+  if (typeof message !== "string" || detail === null || typeof detail !== "object" || Array.isArray(detail)) return r;
+  const d = detail as Input;
+  const text = message.replace(/\{([^{}]+)\}/g, (m: string, k: string) => {
+    const v = d[k];
+    return typeof v === "string" || typeof v === "number" ? String(v) : m;
+  });
+  return text === message ? r : { status: r.status, body: { ...body, message: text } };
+};
+
+/** 口の答え → 道具の答え（差し込みを埋めてから toResult） */
+const reply = (r: ApiReply, web: string): ToolResult => toResult(filled(r), web);
+
 /** 本人が「そのまま」と言った呼び（カードの押すも同じ） */
 const isDirect = (input: Input): boolean => input["direct"] === true;
 
@@ -26,7 +48,7 @@ const isDirect = (input: Input): boolean => input["direct"] === true;
  * 下書きはサーバーに置かない（押すは同じ道具を direct: true で呼ぶ）。
  */
 const draftOf = (tool: string, input: Input, key: string, read: ApiReply, web: string): ToolResult => {
-  if (read.status < 200 || read.status >= 300) return toResult(read, web);
+  if (read.status < 200 || read.status >= 300) return reply(read, web);
   const body = read.body;
   const value = body !== null && typeof body === "object" && "data" in body ? (body as Input)["data"] : body;
   const rest = Object.fromEntries(Object.entries(input).filter(([k]) => k !== "direct"));
@@ -60,7 +82,7 @@ export const tools: readonly McpTool[] = [
       additionalProperties: false,
     },
     run: async (input, api, ctx) =>
-      toResult(
+      reply(
         await api("listTicketHandovers", {
           params: { id: String(input["ticket_id"]) },
           query: queryOf(input, ["cursor", "limit"]),
@@ -113,7 +135,7 @@ export const tools: readonly McpTool[] = [
         const read = await api("previewTicketHandover", { params: { id } });
         return draftOf("create_ticket_handover", input, "preview", read, ctx.openLink("/"));
       }
-      return toResult(
+      return reply(
         await api("createTicketHandover", {
           params: { id },
           body: pick(input, [
@@ -160,7 +182,7 @@ export const tools: readonly McpTool[] = [
         const read = await api("listTicketHandovers", { params: { id: String(input["ticket_id"]) } });
         return draftOf("answer_ticket_handover", input, "handovers", read, ctx.openLink("/"));
       }
-      return toResult(
+      return reply(
         await api("answerTicketHandover", {
           params: { id: String(input["handover_id"]) },
           body: pick(input, ["decision", "decline_reason", "switch"]),
@@ -189,7 +211,7 @@ export const tools: readonly McpTool[] = [
       additionalProperties: false,
     },
     run: async (input, api, ctx) =>
-      toResult(
+      reply(
         await api("claimTicketHandover", {
           params: { id: String(input["handover_id"]) },
           body: pick(input, ["member_id"]),
@@ -215,7 +237,7 @@ export const tools: readonly McpTool[] = [
       additionalProperties: false,
     },
     run: async (input, api, ctx) =>
-      toResult(
+      reply(
         await api("remindTicketHandover", { params: { id: String(input["handover_id"]) }, body: {} }),
         ctx.openLink("/"),
       ),
@@ -238,7 +260,7 @@ export const tools: readonly McpTool[] = [
       additionalProperties: false,
     },
     run: async (input, api, ctx) =>
-      toResult(
+      reply(
         await api("withdrawTicketHandover", { params: { id: String(input["handover_id"]) }, body: {} }),
         ctx.openLink("/"),
       ),
@@ -261,7 +283,7 @@ export const tools: readonly McpTool[] = [
       additionalProperties: false,
     },
     run: async (input, api, ctx) =>
-      toResult(await api("listHandoverRules", { query: queryOf(input, ["cursor", "limit"]) }), ctx.openLink("/")),
+      reply(await api("listHandoverRules", { query: queryOf(input, ["cursor", "limit"]) }), ctx.openLink("/")),
   },
   {
     name: "list_ticket_guest_shares",
@@ -284,7 +306,7 @@ export const tools: readonly McpTool[] = [
       additionalProperties: false,
     },
     run: async (input, api, ctx) =>
-      toResult(
+      reply(
         await api("listTicketGuestShares", {
           params: { id: String(input["ticket_id"]) },
           query: queryOf(input, ["cursor", "limit"]),
@@ -327,7 +349,7 @@ export const tools: readonly McpTool[] = [
         const read = await api("listTicketGuestShares", { params: { id } });
         return draftOf("update_ticket_guest_shares", input, "current", read, ctx.openLink("/"));
       }
-      return toResult(
+      return reply(
         await api("updateTicketGuestShares", { params: { id }, body: pick(input, ["add", "remove"]) }),
         ctx.openLink("/"),
       );

@@ -5,6 +5,7 @@
 //   道具が自分で断るのは draft_token の 2 つ（direct の無い合言葉・uuid の形でない合言葉）だけ。識別子の欄の形は K-1516 の checkInput（description の「uuid」が印）。
 //   参照（list_ticket_references）と添付（add_ticket_attachment）は主の口が 501 で、K-1516 の tools/list が出さない（定義だけ・口ができた版で出す）。
 import { randomUUID } from "node:crypto";
+import { isUuid } from "@kaname/contracts";
 import { toResult } from "../gate.js";
 import type { McpTool } from "../types.js";
 
@@ -19,7 +20,6 @@ type Prop = Schema["properties"][string];
 type Input = Record<string, unknown>;
 type Json = Record<string, unknown>;
 
-const TOKEN_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DRAFT_TEXT = "下書きを作りました。カードで確かめて押してください";
 const MSG = {
   readOnlyRole: "閲覧のみの役割では作れません。作れるようにするには、ワークスペースの管理者に役割を頼んでください",
@@ -123,7 +123,7 @@ async function draftOrApply(
 ): Promise<ToolResult> {
   const direct = raw["direct"] === true;
   const token = raw["draft_token"];
-  if (token !== undefined && (!direct || typeof token !== "string" || !TOKEN_FORM.test(token))) return badToken();
+  if (token !== undefined && (!direct || typeof token !== "string" || !isUuid(token))) return badToken();
   const input = omit(raw, ["direct", "draft_token"]);
   if (direct) return answer(await steps.apply(input, api, typeof token === "string" ? token : null), ctx);
   const part = steps.read ? await steps.read(input, api) : { can_apply: true };
