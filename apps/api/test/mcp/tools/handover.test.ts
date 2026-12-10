@@ -347,8 +347,7 @@ describe("K-1531 MCP の道具：渡す", () => {
     expect((d["preview"] as Json)["waiting"]).not.toBeNull();
     const r = await call(w.boss, "create_ticket_handover", passArgs(t.id, w.sato, { direct: true }));
     refused(r, 409, "E-HND-004");
-    // 本文は口の message のまま（相手の名前は体の detail にあり、toResult は運ばない・K-1516）
-    expect(text(r)).toBe(msg("E-HND-004"));
+    expect(text(r)).toContain(w.suzuki.name);
     expect((await h.handoversOf(t.id)).length).toBe(1);
   });
 
