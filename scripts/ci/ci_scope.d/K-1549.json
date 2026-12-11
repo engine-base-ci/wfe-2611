@@ -1,0 +1,27 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "04_design/logo/gen_kit.py",
+    "04_design/logo/kit/favicon.svg",
+    "04_design/logo/kit/symbol.svg",
+    "04_design/logo/kit/index.html",
+    "04_design/logo/kit/kaname-logo-kit.html",
+    "04_design/logo/png-sources.json",
+    "apps/web/components/k/brand-shapes.generated.ts",
+    "apps/web/app/icon.svg",
+    "apps/web/app/favicon.ico",
+    "apps/bridge/scripts/make-icons.mjs",
+    "apps/bridge/build/icon.png",
+    "apps/bridge/build/icon.icns",
+    "apps/bridge/build/icon.ico"
+   ],
+   "tests": [
+    "scripts/ci/k1549_favicon_stones_test.py"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1549_favicon_stones_test.py": "ロゴ一式の SVG と頁・頭の画像・Bridge のアイコンの字と画素を読み、作り手 make-icons.mjs を一時の置き場の写しで node で流す（K-1549）"
+ }
+}
