@@ -18,7 +18,8 @@ setup.py sync-ci が開く・試験は流さない・持ち主の承認は GitHu
 本線の直し（tf-fix/<名前> → 本線・.github の下と設定 generators.list[].sources（.github/workflows を作る生成器の道）だけ・管理者が上げる・試験は流さない・
 持ち主の承認は GitHub が求める・tf-redesign 39）・追いつき（tf-sync/<版> → r/<版>・head は r/<版> の先頭と GitHub の本線の先頭を親に持つ
 合わせのコミット・bundle.py catchup が開く・試験は流さない・持ち主の承認は r/** のコード所有者が求める・tf-redesign 41・44）。見る物：
-① 束が変えたのは持ち主の無いファイルだけで、束のチケットの changes: の中（設定 generators の出力は持ち主の物でも積めて、行 tf-regen-<名前> の pass を求める・R-301）
+① 束が変えたのは持ち主の無いファイルだけで、束のチケットの changes: の中（設定 generators の出力は持ち主の物でも積めて、行 tf-regen-<名前> の pass を求める・R-301。
+  切る段の PR も出力は持ち主の付かない物でも積め、そのときだけ CI を流して同じ行を求める・R-320）
 ② 切る段が変えたのは持ち主の物だけ（持ち主の承認は GitHub が求める）・
 どの PR もシンボリックリンクと別の置き場（submodule）を入れない
 ③ 束か版のチケットの行が JUnit で全部 pass（チケットごとに行が 1 本以上） ④ CI が流した木（--tested）＝合わせる先の木＋変えたファイル
@@ -147,8 +148,7 @@ def held(g: dict) -> list[str]:
 
 
 def owners(g: dict) -> list[tuple[str, bool]]:
-    """承認の集合の 1 つの一覧：(道, 持ち主の承認が要るか)。CODEOWNERS・push のルール・凍結（frozen）・フック tests_lock は全部ここから作る。
-    持ち主の無い行は code_paths だけ（免除の行を足さない）"""
+    """承認の集合の 1 つの一覧：(道, 持ち主の承認が要るか)。CODEOWNERS・push のルール・凍結（frozen）・フック tests_lock は全部ここから作る。持ち主の無い行は code_paths だけ（免除の行を足さない）"""
     return [("*", True), *((p, False) for p in g["code_paths"]), *((p, True) for p in held(g))]
 
 
@@ -198,9 +198,7 @@ def changed(root: pathlib.Path, base: str, head: str) -> dict[str, tuple[str, st
 
 
 def overlap_problems(root: pathlib.Path, rev: str, g: dict) -> list[str]:
-    """code_paths と持ち主の物を重ねない：木 rev の在るファイルが code_paths と持ち主に戻す物（試験の形の外）の両方に当たれば赤。
-    CI が動かす物は名指しを読んで追わない：code_paths を実装の道だけにすれば、台本・設定は外（持ち主の物）に残る。
-    守りの道（GUARD・.github/ の下のスキルの写しも）は ② がどの PR でも止めるので、重なりに数えない"""
+    """code_paths と持ち主の物を重ねない：木 rev の在るファイルが code_paths と持ち主に戻す物（試験の形の外）の両方に当たれば赤。CI が動かす物は名指しを読んで追わない：code_paths を実装の道だけにすれば、台本・設定は外（持ち主の物）に残る。守りの道（GUARD・.github/ の下のスキルの写しも）は ② がどの PR でも止めるので、重なりに数えない"""
     keep = [p for p in held(g) if p not in g["tests"]]
     bad = sorted(f for f in tree(root, rev) if hits(g["code_paths"], f) and hits(keep, f) and not hits(GUARD, f))
     return [f"code_paths（{', '.join(g['code_paths'])}）が持ち主の物と重なる：{', '.join(bad[:8])}{f' ほか {len(bad) - 8} 本' if len(bad) > 8 else ''}。"
@@ -255,37 +253,50 @@ def tickets_of(root: pathlib.Path, g: dict, kind: str, v: str, b: str, at: str) 
 
 
 def demand(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str) -> dict:
-    """PR が求める物の 1 つの一覧：{"kind", "version", "bundle", "ids", "mds", "rows", "deps"}。束の並びとチケットは、束なら合わせる先、
-    切る段と版なら head の木から読む。CI の入力（fields_of）と判定（check）は両方ここから作る（別に書かない）"""
+    """PR が求める物の 1 つの一覧：{"kind", "version", "bundle", "ids", "mds", "rows", "deps"}。束の並びとチケットは、束なら合わせる先、切る段と版なら head の木から読む。CI の入力（fields_of）と判定（check）は両方ここから作る（別に書かない）"""
     kind, v, b = target(g, base_ref, head_ref)
     if kind in ("ci", "cutcheck", "fix", "catchup"):   # 写し・切る段の検査・本線の直し・追いつきの PR はチケットの行を求めない（変えてよい道は ② が見る・検査の PR は台の cutcheck.yml が流す）
         return {"kind": kind, "version": v, "bundle": b, "ids": [], "mds": {}, "deps": [], "rows": []}
     ids, mds, deps = tickets_of(root, g, kind, v, b, base if kind == "bundle" else head)
-    pend = pending(root, g, v, b, base) if kind == "bundle" else {}
-    return {"kind": kind, "version": v, "bundle": b, "ids": ids, "mds": mds, "deps": deps, "rows": [r for t in ids for r in mds[t]["rows"]],
+    regen = regen_of(g, changed(root, base, head)) if kind in ("bundle", "cut") else []
+    pend = pending(root, g, v, b, base) if kind == "bundle" else pending(root, g, v, "", base, head) if kind == "cut" and regen else {}
+    return {"kind": kind, "version": v, "bundle": b, "ids": ids, "mds": mds, "deps": deps, "rows": [r for t in ids for r in mds[t]["rows"]], "regen": regen,
             "pending": sorted(pend), "pending_tests": sorted({f for t in pend.values() for f in t["tests"] or []})}
 
 
-def pending(root: pathlib.Path, g: dict, v: str, b: str, base: str) -> dict:
-    """同じ版でまだ r/<版> に入っていない束（自分の外）のチケット → 中身。切る段は版の全部の試験を r/<版> に置くので、束の CI はこの試験を流さない
-    （入っていない束の実装が無いので必ず赤・2026-12-09 代表「直せよ」）。入ったかは合わせる先の first-parent の合わせのコミットの trailer TF-Bundle
-    （bundle.open_pr が squash の文に書く）。読み違えて入っていない物を入ったと見れば試験が流れて赤になるだけ（緩む向きに倒れない）。版の PR は全部を流す"""
-    text = show(root, base, g["plan"].format(version=v)) or "{}"
+def regen_of(g: dict, files: dict) -> list[str]:
+    """PR が変えた生成器の出力の生成器の名前（gate.json の gen_outputs）。束と切る段の PR は出力を持ち主の物でも持ち主の付かない物でも積め、そのとき CI の行 tf-regen-<名前> の pass を求める（R-301・R-320）"""
+    return sorted({n for f, new in files.items() if not hits(GUARD, f) and new[0] in ("100644", "100755", "000000")
+                   for n, outs in (g.get("gen_outputs") or {}).items() if any(path_hits(f, o) for o in outs)})
+
+
+gen_output = lambda g, f: bool(regen_of(g, {f: ("100644",)}))  # noqa: E731  道 f が生成器の出力か（守りのファイルは除く）
+
+
+def runs_ci(info: dict) -> bool:
+    """CI（試験）を流す PR か：試験を流さない種類（NO_TEST）でも、切る段の PR が生成器の出力を積んだら tf-regen の行のために流す（R-320）"""
+    return info["kind"] not in NO_TEST or (info["kind"] == "cut" and bool(info.get("regen")))
+
+
+def pending(root: pathlib.Path, g: dict, v: str, b: str, base: str, at: str = "") -> dict:
+    """同じ版でまだ r/<版> に入っていない束（自分の外）のチケット → 中身。切る段は版の全部の試験を r/<版> に置くので、束の CI はこの試験を流さない（入っていない束の実装が無いので必ず赤・2026-12-09 代表「直せよ」）。入ったかは合わせる先の first-parent の合わせのコミットの trailer TF-Bundle（bundle.open_pr が squash の文に書く）。読み違えて入っていない物を入ったと見れば試験が流れて赤になるだけ（緩む向きに倒れない）。版の PR は全部を流す。切る段の PR（b は空）は束の並びとチケットを head の木 at から読む（入っていない束の全部・R-320）"""
+    text = show(root, at or base, g["plan"].format(version=v)) or "{}"
     done = set(git(root, "log", "--first-parent", "--format=%(trailers:key=TF-Bundle,valueonly)", base).split())
     others = [it for it in json.loads(text).get("bundles") or [] if it["id"] != b and it["id"] not in done]
     if not others:
         return {}
-    _ids, mds, _d = tickets_of(root, g, "full", v, "", base)
+    _ids, mds, _d = tickets_of(root, g, "full", v, "", at or base)
     return {t: mds[t] for it in others for t in it.get("tickets") or [] if t in mds}
 
 
 def fields_of(g: dict, info: dict, base: str) -> dict[str, str]:
-    """CI の入力（tf-gate.yml の with: に渡る）：束は bundle.ci_fields・版は bundle.full_fields に demand の一覧を埋める。切る段は試験を流さない"""
-    if info["kind"] in NO_TEST:
+    """CI の入力（tf-gate.yml の with: に渡る）：束は bundle.ci_fields・版は bundle.full_fields に demand の一覧を埋める。切る段は試験を流さない（生成器の出力を積んだ切る段は束の ci_fields で、チケットの行を求めず・入っていない束の試験を流さず、tf-regen の行のために流す・R-320）"""
+    if not runs_ci(info):
         return {}
-    kw = {"bundle": info["bundle"], "version": info["version"], "tickets": " ".join(info["ids"]), "rows": " ".join(info["rows"]), "base": base,
+    cut = info["kind"] == "cut"
+    kw = {"bundle": info["bundle"], "version": info["version"], "tickets": "" if cut else " ".join(info["ids"]), "rows": "" if cut else " ".join(info["rows"]), "base": base,
           "pending": " ".join(info.get("pending") or []), "pending_tests": " ".join(info.get("pending_tests") or [])}
-    return {k: str(x).format(**kw) for k, x in (g["ci_fields"] if info["kind"] == "bundle" else g["full_fields"]).items()}
+    return {k: str(x).format(**kw) for k, x in (g["ci_fields"] if info["kind"] in ("bundle", "cut") else g["full_fields"]).items()}
 
 
 def scope_problems(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str) -> tuple[list[str], dict]:
@@ -310,16 +321,15 @@ def scope_problems(root: pathlib.Path, g: dict, base: str, head: str, base_ref: 
     probs += [f"② {f} は{'シンボリックリンク' if new[0] == '120000' else '別の置き場（submodule）'}。PR に入れない（持ち主の承認でも差分の中身が見えない）"
               for f, new in files.items() if new[0] not in ("100644", "100755", "000000")]
     if kind == "cut":                             # 切る段は持ち主の物だけ＝変えたファイルは全部 CODEOWNERS で持ち主が付く（GitHub が持ち主の承認を求める）
-        probs += [f"② 切る段の PR に持ち主の付かないファイル {f}（code_paths の中＝実装）がある。実装は束の PR で入れる" for f in files if not frozen(g, f)]
+        probs += [f"② 切る段の PR に持ち主の付かないファイル {f}（code_paths の中＝実装）がある。実装は束の PR で入れる"   # 生成器の出力は積める（R-320）
+                  for f in files if not frozen(g, f) and not gen_output(g, f)]
     if kind != "bundle":
         return probs, info
     changes, at_base = [ch for t in ids for ch in mds[t]["changes"] or []], tree(root, base)
-    made = g.get("gen_outputs") or {}
     for f, new in files.items():
         if hits(GUARD, f) or new[0] not in ("100644", "100755", "000000"):
             continue
-        if by := [n for n, outs in made.items() if any(path_hits(f, o) for o in outs)]:
-            info["regen"] = sorted({*info.get("regen", []), *by})   # 生成器の出力：持ち主の物でも積める。CI の行 tf-regen-<名前> が同じかを決める（R-301）
+        if gen_output(g, f):                      # 生成器の出力：持ち主の物でも積める。CI の行 tf-regen-<名前> が同じかを決める（R-301・demand の regen）
             continue
         if frozen(g, f):
             if at_base.get(f) != (new if new[0] != "000000" else None):
@@ -347,8 +357,7 @@ def _has_id(name: str, rid: str) -> bool:
 
 
 def judge(junit_dir: pathlib.Path, rows: list[str]) -> tuple[dict, list[str], list[str]]:
-    """JUnit の記録だけで行ごとに判定する。行 ID を名前に含む testcase が 1 つも無い行は「流れていない」。skip・再実行で通った物（flaky・rerun）も赤。
-    行が 0 本なら赤。3 つ目は、どの行にも当たらない落ちた testcase（行の外の赤・赤は全部まとめて返すため）"""
+    """JUnit の記録だけで行ごとに判定する。行 ID を名前に含む testcase が 1 つも無い行は「流れていない」。skip・再実行で通った物（flaky・rerun）も赤。行が 0 本なら赤。3 つ目は、どの行にも当たらない落ちた testcase（行の外の赤・赤は全部まとめて返すため）"""
     if not rows:
         raise FlowError("束か版のチケットに判定する行が 1 つも無い（行の無い PR は緑にしない）")
     cases = []
@@ -396,8 +405,7 @@ def owner_problems(fx: dict) -> list[str]:
 
 
 def facts(repo: str, number: str, head: str, base_ref: str, approvers: list[str], mainline: str = "") -> dict:
-    """tf-gate が読む GitHub の事実：同じ head に開いた PR の番号・合わせる先に入った束・PR の head が別の置き場（fork）か・コード所有者の読み・
-    （追いつきの PR だけ）GitHub の本線の先頭"""
+    """tf-gate が読む GitHub の事実：同じ head に開いた PR の番号・合わせる先に入った束・PR の head が別の置き場（fork）か・コード所有者の読み・（追いつきの PR だけ）GitHub の本線の先頭"""
     tip = {"mainline": ((_api(f"repos/{repo}/branches/{mainline}", many=False).get("commit") or {}).get("sha") or "")} if mainline else {}
     merged = [p["head"]["ref"][2:] for p in _api(f"repos/{repo}/pulls?state=closed&base={base_ref}&per_page=100") if p.get("merged_at")]
     prs = sorted(p.get("number") for p in _api(f"repos/{repo}/commits/{head}/pulls") if p.get("state") == "open")
@@ -418,8 +426,7 @@ def fact_problems(info: dict, fx: dict | None) -> list[str]:
 
 
 def catchup_problems(root: pathlib.Path, base: str, head: str, fx: dict | None) -> list[str]:
-    """⑦ 追いつきの PR（tf-sync/<版> → r/<版>）：head の親がちょうど 2 つ（合わせる先の先頭 base と GitHub の本線の先頭）で、
-    木が 2 つを merge_tree で合わせた木と同じ（catchup が作った形だけ・手で作った物は赤）"""
+    """⑦ 追いつきの PR（tf-sync/<版> → r/<版>）：head の親がちょうど 2 つ（合わせる先の先頭 base と GitHub の本線の先頭）で、木が 2 つを merge_tree で合わせた木と同じ（catchup が作った形だけ・手で作った物は赤）"""
     tip = (fx or {}).get("mainline") or ""
     if not tip:
         return ["⑦ GitHub の本線の先頭を読めていない（追いつきの PR は head の親と木を本線の先頭と照らす）"]
@@ -440,9 +447,7 @@ def catchup_problems(root: pathlib.Path, base: str, head: str, fx: dict | None) 
 
 def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str, junit: pathlib.Path, tested: str,
           prepare_result: str = "success", test_result: str = "success", fx: dict | None = None, attempt: str = "1") -> dict:
-    """① 〜 ⑤ と ⑦（追いつき）を全部見て、赤を全部まとめて返す（{"ok", "kind", "scope", "reds"（チケット → 行の赤）, "outside", "steps"}）。承認は見ない（GitHub）。
-    集計：前の組（prepare・test）が全部 success（試験を流さない種類 NO_TEST は test が skipped）でなければ赤。
-    回の流し直し（attempt が 1 でない・分からない）は赤：必須の確かめは同じ名前の一番新しい回だけを見るので、流し直しの緑で前の赤を消させない"""
+    """① 〜 ⑤ と ⑦（追いつき）を全部見て、赤を全部まとめて返す（{"ok", "kind", "scope", "reds"（チケット → 行の赤）, "outside", "steps"}）。承認は見ない（GitHub）。集計：前の組（prepare・test）が全部 success（試験を流さない種類 NO_TEST は test が skipped）でなければ赤。回の流し直し（attempt が 1 でない・分からない）は赤：必須の確かめは同じ名前の一番新しい回だけを見るので、流し直しの緑で前の赤を消させない"""
     res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": []}
     if attempt != "1":
         res["steps"].append(f"回の流し直し（attempt {attempt or '?'}）は赤。必須の確かめは同じ名前の一番新しい回だけを見るので、"
@@ -451,14 +456,15 @@ def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head
         res["kind"] = kind = target(g, base_ref, head_ref)[0]
         res["scope"], info = scope_problems(root, g, base, head, base_ref, head_ref)
         res["scope"] += fact_problems(info, fx) + (catchup_problems(root, base, head, fx) if kind == "catchup" else [])
-        want_test = "skipped" if kind in NO_TEST else "success"
+        want_test = "success" if runs_ci(info) else "skipped"
         res["steps"] += [f"組 {n} が {r}（{w} でなければ赤）" for n, r, w in (("prepare", prepare_result, "success"), ("test", test_result, want_test)) if r != w]
-        if kind not in NO_TEST:
+        if runs_ci(info):
             res["scope"] += tree_problems(root, base, head, tested)
-            res["scope"] += [f"③ チケット {t} に判定する行が無い（行の無いチケットを束で緑にしない）" for t in info["ids"] if not info["mds"][t]["rows"]]
+            mds = {} if kind == "cut" else info["mds"]   # 切る段はチケットの行を求めない（実装は束の PR で入る）。生成器の行だけ（R-320）
+            res["scope"] += [f"③ チケット {t} に判定する行が無い（行の無いチケットを束で緑にしない）" for t in mds if not mds[t]["rows"]]
             regen = [f"tf-regen-{n}" for n in info.get("regen") or []]
-            rows, _p, res["outside"] = judge(junit, info["rows"] + regen)
-            res["reds"] = {tid: bad for tid, t in [*info["mds"].items(), ("生成物", {"rows": regen})]
+            rows, _p, res["outside"] = judge(junit, [r for t in mds.values() for r in t["rows"]] + regen)
+            res["reds"] = {tid: bad for tid, t in [*mds.items(), ("生成物", {"rows": regen})]
                            if (bad := [f"{r}：{'流れていない' if rows[r] == 'missing' else rows[r]}" for r in t["rows"] if rows[r] != "pass"])}
     except FlowError as e:
         res["steps"].append(str(e))
@@ -482,7 +488,7 @@ def main() -> int:
             raise FlowError(f"合わせる先 {a.base[:12]} に {CONFIG} が無い（管理者が setup.py gate の物を入れる）")
         if a.cmd == "scope":   # 標準出力は GITHUB_OUTPUT に足す物だけ（赤の文を混ぜない・tf-redesign 39）
             info = demand(root, g, a.base, a.head, a.base_ref, a.head_ref)
-            sys.stdout.write(output_lines({"run": "false" if info["kind"] in NO_TEST else "true",
+            sys.stdout.write(output_lines({"run": "true" if runs_ci(info) else "false",
                                            "fields": json.dumps(fields_of(g, info, a.base), ensure_ascii=False)}))
             return 0
         kind = target(g, a.base_ref, a.head_ref)[0]      # 枝の名前の字を確かめてから API の道に使う

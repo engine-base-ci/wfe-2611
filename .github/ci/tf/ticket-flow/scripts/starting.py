@@ -19,8 +19,7 @@ def overlap_ignore(c: Ctx) -> list[str]:
 
 
 def touch_set(c: Ctx, md: str | None, t: dict | None) -> list[str]:
-    """チケットが変えるファイル：changes:・tests:・carry:（フォルダの指定は中のファイル全部）。
-    生成物と union の台帳に当たる物は除く"""
+    """チケットが変えるファイル：changes:・tests:・carry:（フォルダの指定は中のファイル全部）。生成物と union の台帳に当たる物は除く"""
     import cutcheck  # noqa: PLC0415
     ign = overlap_ignore(c)
     raw = [*((t or {}).get("changes") or []), *((t or {}).get("tests") or []), *(cutcheck.carry_of(c, md) if md else [])]
@@ -33,8 +32,7 @@ def overlapping(a: list[str], b: list[str]) -> list[str]:
 
 
 def has_screen(c: Ctx, md: str, tid: str) -> bool:
-    """画面を持つチケットか。行の名前の付け方だけに頼らず、物で見る：行 ID（ci.web_rows）・画面の試験のファイル（ci.web_tests）・
-    変えるファイルが画面の置き場（weight.groups.web）のどれか 1 つでも当たれば画面を持つ"""
+    """画面を持つチケットか。行の名前の付け方だけに頼らず、物で見る：行 ID（ci.web_rows）・画面の試験のファイル（ci.web_tests）・変えるファイルが画面の置き場（weight.groups.web）のどれか 1 つでも当たれば画面を持つ"""
     ci, t = c.cfg.get("ci") or {}, parse_ticket(md, tid, c.cfg)
     rx = re.compile(ci.get("web_rows") or r"-UI-")
     if any(rx.search(r) for r in t["rows"]):
@@ -46,8 +44,7 @@ def has_screen(c: Ctx, md: str, tid: str) -> bool:
 
 
 def check_seen(c: Ctx, st: dict, tid: str, ref: str, md: str) -> None:
-    """画面を持つチケットは、その切る段の枝の下絵と決めを決める人が見た記録が無ければ始めない
-    （見せずに作り進めると、見て変わった分が作り直しになる。design.md「下絵は決める人が見てから作る」）"""
+    """画面を持つチケットは、その切る段の枝の下絵と決めを決める人が見た記録が無ければ始めない（見せずに作り進めると、見て変わった分が作り直しになる。design.md「下絵は決める人が見てから作る」）"""
     if not has_screen(c, md, tid):
         return
     rec = (st.get("seen") or {}).get(ref)
@@ -66,9 +63,7 @@ def mock_blobs(c: Ctx, ref: str) -> dict[str, str]:
 
 
 def cmd_seen(c: Ctx, a) -> None:
-    """決める人が、切る段の枝の下絵と決めを見た記録（答えの文か、答えの記録の印）。見せる頁は、下絵の置き場（本番の部品）を台で描いた
-    写しだけ（手で描いた頁を正にしない・2026-12-06 代表「下絵は適当に作る物ではない・そのまま使う」・R-259）：--run の回が緑で、その回が
-    描いた版の下絵が切る段の枝の今の下絵と全部同じで、--page がその回の写し（道か url に回の番号）のときだけ記録し、下絵の版を残す"""
+    """決める人が、切る段の枝の下絵と決めを見た記録（答えの文か、答えの記録の印）。見せる頁は、下絵の置き場（本番の部品）を台で描いた写しだけ（手で描いた頁を正にしない・2026-12-06 代表「下絵は適当に作る物ではない・そのまま使う」・R-259）：--run の回が緑で、その回が描いた版の下絵が切る段の枝の今の下絵と全部同じで、--page がその回の写し（道か url に回の番号）のときだけ記録し、下絵の版を残す"""
     import decided  # noqa: PLC0415
     if not (a.answer or "").strip():
         raise FlowError("seen には --answer <決める人の答え（文か、答えの記録の印）> が要る。PM が代わりに書かない")

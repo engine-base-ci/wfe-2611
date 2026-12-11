@@ -56,9 +56,7 @@ GLOB_CHAR = re.compile(r"[*?\[]")
 
 
 def path_hits(path: str, pat: str) -> bool:
-    """道（ファイルかフォルダ）が設定の glob に当たるか（当て方はここ 1 つ・design.md「段の設計図は机に全部置く」）。まず字のままで
-    それ自身・その下・その上のフォルダ（[id]・[slug] など [ ] を字に持つ道が、glob として読まれて自分に当たらず持ち物から落ちた・2026-12-04 v1.0.4
-    K-1404・K-1408・K-1409）。当たらなければ glob の字のある pat を glob 全体（* は / もまたぐ）か、glob の字より前のフォルダとその上だけで見る"""
+    """道（ファイルかフォルダ）が設定の glob に当たるか（当て方はここ 1 つ・design.md「段の設計図は机に全部置く」）。まず字のままでそれ自身・その下・その上のフォルダ（[id]・[slug] など [ ] を字に持つ道が、glob として読まれて自分に当たらず持ち物から落ちた・2026-12-04 v1.0.4K-1404・K-1408・K-1409）。当たらなければ glob の字のある pat を glob 全体（* は / もまたぐ）か、glob の字より前のフォルダとその上だけで見る"""
     p, g = path.rstrip("/"), pat.rstrip("/")
     if p == g or p.startswith(g + "/") or g.startswith(p + "/"):
         return True
@@ -101,8 +99,7 @@ PRIOR_WORD = re.compile(r"^[\s`*）)」]*[:：]?\s*(替えない|替える)")
 
 
 def prior_verdict(c, md: str, name: str) -> tuple[str | None, str]:
-    """「## 前からの試験を替えた所」の name（ファイルか行 ID）の行の判定：name の直後（区切りの後）の最初の語だけで「替える／替えない」を決め、
-    訳の中の字は見ない（「…ほかの行は替えない」を替えないと読んで止めた・2026-12-04 K-1408）。(判定か None, その後の字)"""
+    """「## 前からの試験を替えた所」の name（ファイルか行 ID）の行の判定：name の直後（区切りの後）の最初の語だけで「替える／替えない」を決め、訳の中の字は見ない（「…ほかの行は替えない」を替えないと読んで止めた・2026-12-04 K-1408）。(判定か None, その後の字)"""
     head = re.compile(rf"^\s*[-*]\s*`?{re.escape(name)}`?\s*[:：]")   # 「- <道>:」の判定の行を先に（説明・search の塊の道で読まない・fx1545）
     for line in sorted((x for x in prior_section(c, md).splitlines() if name in x), key=lambda x: not head.match(x)):
         if name in line:
@@ -133,8 +130,7 @@ def _yaml(text: str) -> dict:
 
 
 def workflow_yaml(text: str, where: str) -> tuple[dict, list[str]]:
-    """.github/workflows の 1 つを読む 1 つの道（中身は yaml.safe_load と同じ）と、赤の文。同じ鍵が 2 回ある定義は、safe_load は後の物で黙って
-    上書きして通すが GitHub は workflow file issue で回を 1 つも動かさない（engine-base-ci/Kaname#3・TF-37）ので、道・鍵・行を出して赤にする"""
+    """.github/workflows の 1 つを読む 1 つの道（中身は yaml.safe_load と同じ）と、赤の文。同じ鍵が 2 回ある定義は、safe_load は後の物で黙って上書きして通すが GitHub は workflow file issue で回を 1 つも動かさない（engine-base-ci/Kaname#3・TF-37）ので、道・鍵・行を出して赤にする"""
     import yaml  # noqa: PLC0415
     dups: list[tuple[int, str]] = []
 
@@ -175,8 +171,7 @@ def git(root: pathlib.Path, *args: str, check: bool = True) -> str:
 
 @contextlib.contextmanager
 def _worktree_lock(root: pathlib.Path, args: tuple):
-    """git worktree の足す・消す・片付けを、同じリポジトリの中で 1 つずつにする（段ごとの取り込みが同時に回る。片方が消している
-    作業場所の記録を、もう片方の add が読みに行って落ちた：failed to read .git/worktrees/<名>/commondir）。worktree の命令は全部 git() を通す"""
+    """git worktree の足す・消す・片付けを、同じリポジトリの中で 1 つずつにする（段ごとの取り込みが同時に回る。片方が消している作業場所の記録を、もう片方の add が読みに行って落ちた：failed to read .git/worktrees/<名>/commondir）。worktree の命令は全部 git() を通す"""
     if args[:1] != ("worktree",):
         yield
         return
@@ -194,8 +189,7 @@ def repo_root(start: str | os.PathLike = ".") -> pathlib.Path:
 
 
 def use_account(account: str | None) -> None:
-    """gh のアカウントを使い分ける人：このプロジェクトでは github_account のアカウントで gh も git の上げ下ろしも動かす。
-    鍵（token）はこの命令の間だけ環境に置き、画面にもファイルにも出さない（git は gh の資格の受け渡しで同じ鍵を使う）"""
+    """gh のアカウントを使い分ける人：このプロジェクトでは github_account のアカウントで gh も git の上げ下ろしも動かす。鍵（token）はこの命令の間だけ環境に置き、画面にもファイルにも出さない（git は gh の資格の受け渡しで同じ鍵を使う）"""
     if not account or os.environ.get("GH_TOKEN"):
         return
     r = subprocess.run(["gh", "auth", "token", "-u", account], capture_output=True, text=True)
@@ -327,8 +321,7 @@ def remove_worktree(root: pathlib.Path, wt: str | os.PathLike | None, force: boo
 
 
 def tree_files(root: pathlib.Path, rev: str, paths) -> dict[str, str]:
-    """rev の木のファイルのうち、設定の道（ファイル・フォルダ・glob：path_hits）に当たる物 → 版（blob）。設定の道を 1 ファイルと決め打ちしない
-    ための唯一の広げ方（下絵の置き場・錠と連れ・消す決め。フォルダの道を 1 ファイルとして見て黙って落とした・2026-12-06 類 B）"""
+    """rev の木のファイルのうち、設定の道（ファイル・フォルダ・glob：path_hits）に当たる物 → 版（blob）。設定の道を 1 ファイルと決め打ちしないための唯一の広げ方（下絵の置き場・錠と連れ・消す決め。フォルダの道を 1 ファイルとして見て黙って落とした・2026-12-06 類 B）"""
     pats = [str(p) for p in paths or []]
     out = {}
     for ln in git(root, "ls-tree", "-r", rev, check=False).splitlines() if pats else []:
@@ -339,9 +332,7 @@ def tree_files(root: pathlib.Path, rev: str, paths) -> dict[str, str]:
 
 
 def merge3(root: pathlib.Path, base: str, ours: str, theirs: str) -> tuple[str, str]:
-    """類 A の 1 つの規則の芯（design.md「葉が足した物は 3 方向の合わせで決める」）：元 base・相手 ours・こちら theirs（blob の印・無い物は ""）を
-    3 方向で合わせる。("", ours) 足した物が無い（合わせの結果が相手と同じ）／("add", 合わせた版)／("clash", "") ぶつかる（同じ所を違う形に・片方が消した）。
-    ほかのチケットと合わさった版（r/<版>・本線）と blob の一致で比べると、同じファイルを何本ものチケットが触ったとき誤る（2026-12-06 v1.0.4 の 40 本）"""
+    """類 A の 1 つの規則の芯（design.md「葉が足した物は 3 方向の合わせで決める」）：元 base・相手 ours・こちら theirs（blob の印・無い物は ""）を3 方向で合わせる。("", ours) 足した物が無い（合わせの結果が相手と同じ）／("add", 合わせた版)／("clash", "") ぶつかる（同じ所を違う形に・片方が消した）。ほかのチケットと合わさった版（r/<版>・本線）と blob の一致で比べると、同じファイルを何本ものチケットが触ったとき誤る（2026-12-06 v1.0.4 の 40 本）"""
     if theirs in (base, ours):
         return "", ours
     if ours == base:
@@ -359,8 +350,7 @@ def merge3(root: pathlib.Path, base: str, ours: str, theirs: str) -> tuple[str, 
 
 
 def adds(root: pathlib.Path, files, base, onto, leaf) -> dict[str, tuple[str, str]]:
-    """類 A の 1 つの規則：「葉 leaf が onto に足した物が有るか」を、元 base・相手 onto・こちら leaf の 3 方向の合わせの結果が onto と同じかで決める。
-    足した物が有るファイル → (add か clash, 合わせた版)。base・onto・leaf は rev か {ファイル: blob}"""
+    """類 A の 1 つの規則：「葉 leaf が onto に足した物が有るか」を、元 base・相手 onto・こちら leaf の 3 方向の合わせの結果が onto と同じかで決める。足した物が有るファイル → (add か clash, 合わせた版)。base・onto・leaf は rev か {ファイル: blob}"""
     v = lambda src, f: ((src.get(f) or "") if isinstance(src, dict)  # noqa: E731
                         else git(root, "rev-parse", "-q", "--verify", f"{src}:{f}", check=False) if src else "")
     out = {}
@@ -393,8 +383,7 @@ def cut_head(v: str) -> str:
 
 
 def check_head(name: str) -> str:
-    """切る段の検査の PR（cutcheck/<名前> → c/<版>・flow.py cut-review --check・合わせない）の head。名前は版か係の枝（c/ を除いた物）。
-    切る段の PR と同じ枝を使えば、片方が上げるたびにもう片方の PR の中身が替わる（38：#2 が +54,946 行で壊れた）"""
+    """切る段の検査の PR（cutcheck/<名前> → c/<版>・flow.py cut-review --check・合わせない）の head。名前は版か係の枝（c/ を除いた物）。切る段の PR と同じ枝を使えば、片方が上げるたびにもう片方の PR の中身が替わる（38：#2 が +54,946 行で壊れた）"""
     return f"cutcheck/{name}"
 
 
@@ -448,8 +437,7 @@ def run_regen(c, wt: pathlib.Path) -> str | None:
 
 
 def merge_onto(c, tip: str, onto: str, msg: str) -> str:
-    """tip に onto を合わせたコミット（親は tip と onto）。機械で解けるのは生成物（changes_ignore：相手の版に作り直し）・足すだけの台帳
-    （catch_up.union：両方の行）・段の設計図（cut.shared）だけ。ほかのぶつかりは Clash（作った人が束の枝で直す）。onto をもう含むなら tip のまま"""
+    """tip に onto を合わせたコミット（親は tip と onto）。機械で解けるのは生成物（changes_ignore：相手の版に作り直し）・足すだけの台帳（catch_up.union：両方の行）・段の設計図（cut.shared）だけ。ほかのぶつかりは Clash（作った人が束の枝で直す）。onto をもう含むなら tip のまま"""
     import shared  # noqa: PLC0415
     if is_ancestor(c.root, onto, tip):
         return tip

@@ -274,8 +274,7 @@ def header_problems(root: pathlib.Path, cfg: dict) -> list[str]:
 # ── R-247 ──
 
 def chain_problems(root: pathlib.Path, cfg: dict) -> list[str]:
-    """段の CI の workflow の組を、前の組の成功につながない（前の組の赤で後ろの組が飛ばされ、直すと次の赤が出た・2026-12-05 代表）。
-    根の組（needs の無い組＝組み立て・範囲の割り出し）につなぐのはよい。ほかの組につなぐ組は if に !cancelled() か always() を書くか、設定 ci.needs_ok に名前を書く"""
+    """段の CI の workflow の組を、前の組の成功につながない（前の組の赤で後ろの組が飛ばされ、直すと次の赤が出た・2026-12-05 代表）。根の組（needs の無い組＝組み立て・範囲の割り出し）につなぐのはよい。ほかの組につなぐ組は if に !cancelled() か always() を書くか、設定 ci.needs_ok に名前を書く"""
     ci = cfg.get("ci") or {}
     wf = root / ".github" / "workflows" / str(ci.get("workflow") or "")
     if not wf.is_file():
@@ -352,8 +351,7 @@ def preset_problems(c) -> list[str]:
 
 
 def heavy_problems(cfg: dict) -> list[str]:
-    """手元で流れる設定の欄（作り直し・切る段の検査は台だけで流れるので数えない）に、重い確かめ
-    （設定 local_heavy）が入っていたら赤（CI の台の上では許す・2026-12-05 代表 answer=20f21e2b6951）"""
+    """手元で流れる設定の欄（作り直し・切る段の検査は台だけで流れるので数えない）に、重い確かめ（設定 local_heavy）が入っていたら赤（CI の台の上では許す・2026-12-05 代表 answer=20f21e2b6951）"""
     import decided  # noqa: PLC0415
     if os.environ.get("GITHUB_ACTIONS"):
         return []
