@@ -418,8 +418,8 @@ def no_conflict(pr: dict | None, head: str, base: str) -> None:
 
 CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github/ci・入れ直しは setup.py sync-ci の PR・台は合わせる先から取り出して動かす）
 CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py", "cutcheck.py", "gate.py", "starting.py", "mockseen.py", "decided.py",
-                 "fixflow.py", "human.py", "ticket_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "ci.py", "redpaper.py", "gen.py")
-# cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh）・bundle の redpaper）と、
+                 "fixflow.py", "human.py", "ticket_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "pin.py", "ci.py", "redpaper.py", "gen.py")
+# cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh）・bundle の pin と redpaper）と、
 # CI が流す生成器の照らし（gen.py check・R-301）。ほかの台本は台に要らない
 
 
