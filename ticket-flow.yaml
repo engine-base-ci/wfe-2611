@@ -103,7 +103,14 @@ bundle:
   ci_fields: {scope: stage, leaves: "{tickets}", base: "{base}", pending: "{pending_tests}"}
   full_fields: {scope: full, leaves: "{tickets}", base: "{base}"}
   staging: staging-e2e.yml
-  staging_branch: none
+  # 本物の置き場（2026-12-11 代表：本物＝engine-base/Kaname・CI だけ＝engine-base-ci/wfe-2611・何も有料にしない・staging は本線の前 answer=5e8ec4d40624）。
+  # 版の PR が緑なら r/<版> を origin の staging の枝に上げ、無料の Vercel が配れる書き手の空のコミットを置き、配って、staging の試験をその枝で起こす。本線に入ったら origin の main を早送り
+  release_remote: origin
+  release_repo: engine-base/Kaname
+  staging_branch: claude/modest-lamport-77ue02
+  staging_author: "engine-base <info@engine-base.com>"
+  staging_deploy: "python3 .github/ticket-flow/vercel_deploy.py"
+  staging_ref: claude/modest-lamport-77ue02
 tickets:
   dir: 11_tickets
   file: "{id}.md"
