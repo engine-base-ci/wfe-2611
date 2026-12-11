@@ -40,6 +40,8 @@ JUNIT_JOBS = UNIT + ["spec", "web"]
 FLOW_CFG = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
 RELEASE = yaml.safe_load((ROOT / ".github" / "workflows" / "release-gate.yml").read_text(encoding="utf-8"))["jobs"]
 # 重い検査は組と名前の頭で特定する（G27 の番号は static にも別の段がある）
+# 組ごとに ci.timeout_min を超えてよい上限：spec は 1 つの組で G の段を順に流し、30 分の上限に当たって止まった（本線の PR #46・持ち主の承認済み 2026-12-11）
+OVER_LIMIT = {"spec": 45}
 HEAVY = {"27": ("spec", "G27 層の棚卸し"), "36": ("database", "G36 "), "38": ("spec", "G38 "), "47": ("spec", "G47 "),
          "56": ("spec-2", "G56 "), "57": ("spec", "G57 "), "62": ("spec", "G62 ")}
 
@@ -60,7 +62,8 @@ class Shape(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(runner_of(job["runs-on"]), HOSTED, "全部の組が GitHub の使い捨ての台（K-640）")
                 t = job.get("timeout-minutes")
-                self.assertTrue(isinstance(t, int) and 0 < t <= limit, f"箱の時間の上限が ci.timeout_min（{limit} 分）の内（無いと GitHub の既定 6 時間まで待つ）：{t!r}")
+                cap = OVER_LIMIT.get(name, limit)
+                self.assertTrue(isinstance(t, int) and 0 < t <= cap, f"箱の時間の上限が {cap} 分（ci.timeout_min か OVER_LIMIT）の内（無いと GitHub の既定 6 時間まで待つ）：{t!r}")
 
     def test_K172_CI_002_db_in_job_free_port_waited_and_always_removed(self):
         self.assertIsNone(re.search(r"localhost:54\d\d", WF_TEXT), "DB の番号を直書きしない")

@@ -4163,8 +4163,8 @@ layer_checks:
 - file: scripts/ci/web-times.json
   manual: 前の回の画面の試験のファイルごとの時間（秒）。scripts/ci/web_run.py が静的な割り振りの重さと組の数の元に読む記録で、決定を参照しない（値の正しさは決めない・v1.0.5）
 - file: 11_tickets/bundles/*.yaml
-  check: python3 -c "import sys;sys.path.insert(0,'scripts/ci');import bundle_commits as b;sys.exit(0 if b.bundles_at('.','HEAD') else 1)"
-  note: 版の束の並び（ticket-flow の bundle.py plan が書く）。名義・番号・順の検査（author_gate・ticket_commit_gate・ticket_order_gate）が束の形のコミットを読む元で、読めなければその検査が赤
+  check: python3 -c "import runpy,sys;b=runpy.run_path('scripts/ci/bundle_commits.py');sys.exit(0 if b['bundles_at']('.','HEAD') else 1)"
+  note: 版の束の並び（ticket-flow の bundle.py plan が書く）。名義・番号・順の検査（author_gate・ticket_commit_gate・ticket_order_gate）が束の形のコミットを読む元で、読めなければその検査が赤。check に置き場（scripts/ci）だけの字を書かない（層の棚卸しが置き場の全部を「検査あり」に数え、新しい台帳が P2 に出なくなる・K625-LAY-005）
 - file: scripts/ci/perf_budget.json
   check: python3 scripts/ci/k237_perf_ledger_test.py
   elsewhere: G65

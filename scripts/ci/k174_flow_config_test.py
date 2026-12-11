@@ -18,6 +18,7 @@ import yaml
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
+from k172_ci_shape_test import OVER_LIMIT  # noqa: E402  設定の上限を超えてよい組（spec は 45 分・本線の PR #46）
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 CFG = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
@@ -36,7 +37,8 @@ class FlowConfig(unittest.TestCase):
             for job, j in doc["jobs"].items():
                 self.assertEqual(runner_of(j.get("runs-on")), HOSTED, f"{wf} {job}：組の台")
                 t = j.get("timeout-minutes")
-                self.assertTrue(isinstance(t, int) and 0 < t <= limit, f"{wf} {job}：時間の上限が設定の内 {t!r}")
+                cap = OVER_LIMIT.get(job, limit) if wf == "v3-gate.yml" else limit
+                self.assertTrue(isinstance(t, int) and 0 < t <= cap, f"{wf} {job}：時間の上限が設定の内（{cap} 分）{t!r}")
                 n += 1
         self.assertGreater(n, 0)
         steps = [s for d in WFS.values() for j in d["jobs"].values() for s in j.get("steps", [])]

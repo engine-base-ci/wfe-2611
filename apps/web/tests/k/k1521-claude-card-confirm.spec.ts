@@ -29,6 +29,12 @@ import {
 const expectOff = (target: Locator, message: string) => expect(target, message).toHaveAttribute("disabled");
 
 test.describe("K-1521 確かめのカード（実 Chrome・作り物の Claude）", () => {
+  // 材料の期限（k1521-confirm-data の due_on 2026-12-11・12-18）がまだ来ていない日なので、時計を材料より前の日に止める
+  // （止めないとその日を過ぎた朝から字が替わる・scripts/ci/due_clock.py の DC1・K-1397）
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-01T09:00:00+09:00"));
+  });
+
   test("K1521-UI-001 幅 700・375 × 明るい・暗いで、作る・直す・渡すのカードが横に溢れず、2 つの操作がカードの中に収まる", async ({
     page,
   }) => {
