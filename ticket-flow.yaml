@@ -1,6 +1,6 @@
 # ticket-flow の設定（~/.claude/skills/ticket-flow・2026-11-12）
 mainline: claude/modest-lamport-77ue02
-remote: origin
+remote: ci3   # CI の置き場 engine-base-ci/wfe-2611（origin は本物の置き場 engine-base/Kaname・2026-12-11）
 remote_mainline: main
 # 束の形（tf-redesign・2026-12-08 代表 answer=e50b5a55bb46 の後の切り替え）
 # 束で変えてよい実装の道（ここの外は持ち主の物＝試験・チケット・設定・CI の台本 scripts/ci など。変えるには代表の承認）
@@ -330,7 +330,8 @@ human_check:
   when: before_main   # 2026-12-03 代表の決め（台帳 R-070・answer=6422b6cbb732）：人の確認は決まりどおり本線の前。前：after_main（2026-11-28 00:35 決める人）
 
 # 2026-11-29 スキル ticket-flow 62eae5d：本線に入った後の直しは版の段（v1.0.1 など）に新しいチケット（代表の決め answer=8a71fd030939）
-fix: {stage_rx: '^v\d+\.\d+\.\d+$', kind_field: fix_kind, answer_field: answer}
+# 直しの版の名前：v1.0.6 のほか、小さな直しは直前の版の枝番 v1.0.5.1（代表 2026-12-11 answer=8240dcaad861）
+fix: {stage_rx: '^v\d+\.\d+\.\d+(\.\d+)?$', kind_field: fix_kind, answer_field: answer}
 
 # 写しの検出（代表の決め answer=c851f3b6fcee）。今の本線は本人確認の写し 20 か所などで赤になるので、v1.0.1 の葉で Kaname の CI に入れて台帳を作るまで止めておく
 # copy_check：2026-12-03 PM（台帳 R-080）"none" の上書きを外し、ticket-flow.yaml の ci/dup-check.json（workflow の G75 と同じ）にそろえた
