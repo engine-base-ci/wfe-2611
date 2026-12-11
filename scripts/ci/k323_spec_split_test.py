@@ -227,7 +227,10 @@ class Config(unittest.TestCase):
         g65 = [s for g, s in gate_steps("spec") if g == 65]
         self.assertEqual(len(g65), 1)
         self.assertIn(ME, str(g65[0]["run"]), "G65 がこの試験を流す")
-        self.assertTrue(str(g65[0]["run"]).endswith("&& python3 scripts/ci/k248_scope_reach_test.py"), "G65 の並びの最後は k248 の試験のまま（K248-G57-016）")
+        # G65 は並びを全部流して赤の命令を r に足し、最後に「test -z "$r"」で落とす形（gate_cmds.script・先頭の赤が後ろを隠さない）。
+        #   その手前の最後の命令が k248 の試験
+        last = 'python3 scripts/ci/k248_scope_reach_test.py || r="$r scripts/ci/k248_scope_reach_test.py"'
+        self.assertTrue(str(g65[0]["run"]).strip().split("; test -z ")[0].endswith(f"; {last}"), "G65 の並びの最後は k248 の試験のまま（K248-G57-016）")
 
 
 if __name__ == "__main__":

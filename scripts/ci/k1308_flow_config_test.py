@@ -17,7 +17,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CFG_TEXT = (ROOT / "ticket-flow.yaml").read_text(encoding="utf-8")
 CFG = yaml.safe_load(CFG_TEXT) or {}
 # setup.py の GONE（根の鍵）と GONE_FLOW（入れ子の鍵）のうち、この設定に関わる物
-GONE_TOP = ("preflight", "preflight_jobs", "preflight_skip", "recheck_jobs")
+# vm（自分の台・2026-12-04 から CI は GitHub の使い捨ての台だけ・決める人 answer=0e6a38cd9b85）と tests_pattern（試験の道は tests_paths の 1 つ）も
+#   今の setup.py の GONE にある（2026-12-11 の版）
+GONE_TOP = ("preflight", "preflight_jobs", "preflight_skip", "recheck_jobs", "vm", "tests_pattern")
 GONE_CI = ("web_defer", "queue_depth", "stage_branches", "stage_ci_each", "early_reserve")
 
 
@@ -36,7 +38,7 @@ class GoneKeys(unittest.TestCase):
         self.assertEqual(ci.get("workflow"), "v3-gate.yml")
         self.assertEqual(ci.get("web_rows"), "-UI-", "画面を持つチケットを見分ける印（start が読む）は残る")
         self.assertEqual((ci.get("inputs") or {}).get("web"), "web")
-        for k in ("weight", "changes_ignore", "cut", "vm", "answers", "tests_pattern"):
+        for k in ("weight", "changes_ignore", "cut", "answers", "tests_paths"):
             self.assertIn(k, CFG, f"生きている設定 {k} が消えた")
 
 

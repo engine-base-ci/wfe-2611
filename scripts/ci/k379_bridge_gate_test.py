@@ -162,6 +162,8 @@ class Workflow(unittest.TestCase):
             "CI_WEB_GATES": "${{ needs.static.outputs.web_gates }}",
             "CI_WEB_SPECS": "${{ needs.static.outputs.web_g48 }}",
             "CI_WEB_OTHER": "${{ needs.static.outputs.web_g59 }}",
+            # 同じ版のまだ入っていない束の試験を外す元（static の出力 pending・ci_scope_pending.py・2026-12-09）
+            "CI_PENDING": "${{ needs.static.outputs.pending }}",
         })
         self.assertEqual(str(g73[0].get("if")), "${{ !cancelled() }}", "段ごとに外さない（defer で外れるのは組ごと・選ばれなければ web_run.py が 0 本で終わる）")
         self.assertNotIn("continue-on-error", g73[0])

@@ -436,10 +436,19 @@ class ManyWorkflow(unittest.TestCase):
         self.assertNotIn("inputs.web", str(rep), "inputs.web を読むのは web の組だけ（K-258）")
         self.assertEqual(rep["runs-on"], web["runs-on"])
         dl = [s for s in rep["steps"] if str(s.get("uses", "")).startswith("actions/download-artifact@")]
-        self.assertEqual([(s["with"]["pattern"], s["with"].get("merge-multiple")) for s in dl], [("web-part-*", True)])
+        # 1 つ目はまとめて根に取る。2 つ目は、まとめての取り込みで終わりの印（web-part/<組>.rc）が届かなかった組に備え、
+        #   組ごとの置き場（runner.temp の下）へ取り直す（回 48354957132・48551540273 の split-68）。根には、印の無い組だけを写す
+        self.assertEqual([(s["with"]["pattern"], s["with"].get("merge-multiple")) for s in dl],
+                         [("web-part-*", True), ("web-part-split-*", None)])
         self.assertIn(dl[0]["with"].get("path", "."), (".", "./"), "作業場所の根に取る（junit/web-skeleton.xml などが junit/ に入る）")
+        self.assertEqual(str(dl[1]["with"].get("path")), "${{ runner.temp }}/re", "取り直しは根でなく組ごとの置き場へ（根の結果を上書きしない）")
+        cp = [s for s in rep["steps"] if '"$RUNNER_TEMP"/re/web-part-split-*' in str(s.get("run", ""))]
+        self.assertEqual(len(cp), 1, "取り直した物を写す段がちょうど 1 つ")
+        self.assertIn('[ -f "web-part/$n.rc" ] ||', str(cp[0]["run"]), "終わりの印が届いた組は写さない")
+        self.assertLess(rep["steps"].index(dl[1]), rep["steps"].index(cp[0]))
         run = [s for s in rep["steps"] if "web_run.py g48-report" in str(s.get("run", ""))]
         self.assertEqual(len(run), 1)
+        self.assertLess(rep["steps"].index(cp[0]), rep["steps"].index(run[0]), "合わせて照らす段より前に写す")
         # CI_PENDING：同じ版のまだ入っていない束のチケットの試験と照らしを外す元（static の出力 pending・2026-12-09 代表「直せよ」）
         self.assertEqual(set(run[0]["env"]), {"CI_FULL", "CI_WEB_SPECS", "CI_WEB_OTHER", "CI_WEB_TASKS", "CI_WEB_GATES", "CI_PENDING"})
         self.assertEqual(str(rep["env"]["PLAYWRIGHT_JUNIT_OUTPUT_NAME"]), "${{ github.workspace }}/junit/web.xml")

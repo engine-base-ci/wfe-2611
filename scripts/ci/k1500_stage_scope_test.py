@@ -206,7 +206,10 @@ class StageScopeTest(Base):
             self.assertEqual({o.strip() for o in m.group(2).split(",")}, {"ticket", "stage", "full"})
             self.assertIn("stage＝", m.group(1))
         cfg = (ROOT / "ticket-flow.yaml").read_text(encoding="utf-8")
-        self.assertRegex(cfg, r"\n  stage_range_scope: stage\n")
+        # 束の形（tf-redesign）：範囲の回の scope は ci.stage_range_scope でなく bundle.ci_fields が tf-gate に渡す（ticket-flow の setup.py の GONE）
+        conf = yaml.safe_load(cfg)
+        self.assertNotIn("stage_range_scope", conf.get("ci") or {}, "無くなった設定 ci.stage_range_scope が残っていない")
+        self.assertEqual(((conf.get("bundle") or {}).get("ci_fields") or {}).get("scope"), "stage", "束の範囲の回は scope=stage で流す")
         self.assertRegex(cfg, r"\n    leaves: leaves\n")                    # stageq が leaves を渡す名前
         # 範囲の回でも画面の組み立ては飛ばさない・組み立てが赤なら回は赤（代表の決め：画面の組み立てが落ちたら緑と見なさない）
         jobs = yaml.safe_load(wf)["jobs"]
