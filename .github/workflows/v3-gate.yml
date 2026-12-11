@@ -165,7 +165,7 @@ jobs:
         id: spec_shards
         if: ${{ !cancelled() }}
         env:
-          SPEC_SHARDS_VAR: ""
+          SPEC_SHARDS_VAR: "6"
         run: python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"
       - name: "G1 lint"
         if: ${{ !cancelled() }}
@@ -689,7 +689,7 @@ jobs:
         id: spec_shards
         if: ${{ !cancelled() }}
         env:
-          SPEC_SHARDS_VAR: ""
+          SPEC_SHARDS_VAR: "6"
         run: python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"
       - name: "G27 層の棚卸し（G21）"
         if: ${{ !cancelled() && (steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.gates, ',27,')) }}
