@@ -455,6 +455,7 @@ jobs:
         run: python3 -m pip install -q pyyaml && python3 .github/ci/tf/ticket-flow/scripts/gen.py check --junit junit/tf-regen.xml
 {junit_up("regen")}{UNIT_JOBS}  spec:
     runs-on: {RUNS_ON}
+    timeout-minutes: 45   # spec は 1 つの組で G の段を順に流す：回 48689081962 で 25 分・回 48696344263 で 30 分の上限に当たって止まった（ほかの組は 30 分のまま）
     # static の後に流す（act は needs の無い組を 1 段目にまとめて段ごとに流すので、needs が無いと spec が static と並び、
     #   database・unit・web が spec の終わりまで待つ・K-156）。static が赤でも飛ばさない（K-143）のは if の !cancelled() で守る。
     #   G61 が要る本線との分かれ目（base）は、この段の中で同じ scope の台本を流して自分で出す（static の G0 と同じ入力・PM の判断 2026-11-08 17:40）
