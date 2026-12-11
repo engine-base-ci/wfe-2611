@@ -365,4 +365,5 @@ export const MIGRATIONS = [
   "20261206100200_mcp_run.sql",
   "20261206100300_audit_list_self.sql",
   "20261206131700_mcp_plan_caps.sql",
+  "20261211050000_kn_review_conflicts_side.sql",
 ] as const;
