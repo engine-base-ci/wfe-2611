@@ -1,6 +1,6 @@
 """切る段の口（references/design.md「切る段の進め方」・2026-12-02 決める人とすり合わせた形）。
 
-  cmd_cut_review  flow.py cut-review <ID>... --cut <枝> --report <精査の報告>... [--confirm <確認の報告>...]
+  cmd_cut_review  flow.py cut-review <ID>... --cut <枝> --report <精査の報告>...
                   切る段の機械の検査（関門の一覧 gate.py の全部）を流し、緑で報告の形も合う葉だけを記録する。
                   --check なら記録せずに同じ検査だけを流す（書き手・直し手が書いた直後に自分で流す）。赤は全部まとめて出す
   cmd_freeze      flow.py freeze <版>：版の範囲を固めた印。固めた後に設計図へ足したチケットと、設計図に無いチケットは止める（次の版へ）
@@ -8,8 +8,9 @@
                   書く前に出す。固めた版なら、最初の設計図でチケットの並びを固める
 
 報告の形（機械が見るのは形だけ。中身の正しさは精査が見る）：
-  精査（1 回目）  判定: 合格|差し戻し ／ 対象: <ID>... ／ ## 見た行（行の表の行 ID を全部）／ ## 指摘（- F1: …）
-  確認（2 回目）  判定: 合格 ／ 対象: <ID>... ／ ## 確認（1 回目の指摘の番号ごとに - F1: 直った）／ ## 直して壊れた所（無ければ「無し」）
+  精査（1 回だけ）  判定: 合格|差し戻し ／ 対象: <ID>... ／ ## 見た行（行の表の行 ID を全部）／ ## 指摘（- F1: …）
+  差し戻しの後の確かめは試験だけ：直し手が報告の後に切る段の枝でチケットか試験を直し、台の --check が今の中身で緑なら記録する
+  （別の目は 1 つの物に 1 回・R-272。同じ精査の担当の 2 回目は無い・2026-12-11 決める人 answer=695602f7ccd0）
 """
 from __future__ import annotations
 
@@ -24,8 +25,6 @@ import subprocess
 from common import FlowError, check_head, git, head_name, now, section
 
 FID = re.compile(r"^\s*[-・]\s*(F\d+)\s*[:：]\s*(.*)$", re.M)
-NONE_WORDS = {"", "無し", "なし", "-", "—"}
-CONFIRM_HEADS = {"確認", "直して壊れた所"}
 BP_KEYS = ("id", "title", "source", "mock", "unit", "touches", "writer")   # unit：1 つの画面か 1 つの API のまとまり（1 本＝1 つ・answer=9465e8fcdd03）
 
 
@@ -55,38 +54,16 @@ def seen_problems(text: str, t: dict) -> list[str]:
     return [f"「## 見た行」に無い行：{', '.join(lack[:12])}{' …' if len(lack) > 12 else ''}（全部を見て書き足す）"] if lack else []
 
 
-def confirm_problems(first: str, conf: str) -> list[str]:
-    """確認（2 回目）の形：1 回目の指摘の番号ごとに「直った」。新しい指摘は「直して壊れた所」だけ"""
-    fids = [m[0] for m in FID.findall(section(first, "指摘") or "")]
-    if not fids:
+def fixed_problems(c, cut: str, first: str, blobs: dict, rep: pathlib.Path) -> list[str]:
+    """差し戻しの後の確かめは試験だけ（answer=695602f7ccd0）：指摘に番号があり、報告の後に切る段の枝でチケットか試験（cut_blobs）を直したコミットがある。
+    今の中身で台の --check が緑かは機械の検査（ci_red_of）が見る"""
+    if not FID.search(section(first, "指摘") or ""):
         return ["差し戻しの精査の「## 指摘」に番号が無い（- F1: ファイル:行・何が・どう直す の形）"]
-    out = []
-    heads = set(re.findall(r"^##\s*(.+?)\s*$", conf, re.M))
-    if heads - CONFIRM_HEADS:
-        out.append(f"確認の報告に「## 確認」「## 直して壊れた所」の外の節がある：{', '.join(sorted(heads - CONFIRM_HEADS))}"
-                   "（新しい指摘は直して壊れた所だけ。1 回目で見る物は確認で足さない）")
-    chk = section(conf, "確認")
-    if chk is None:
-        return [*out, "確認の報告に「## 確認」（1 回目の指摘の番号ごとに - F1: 直った）が無い"]
-    got = {k: v.strip() for k, v in FID.findall(chk)}
-    miss = [f for f in fids if f not in got]
-    if miss:
-        out.append(f"確認に無い指摘：{', '.join(miss)}")
-    bad = [f for f in fids if f in got and not got[f].startswith("直った")]
-    if bad:
-        out.append(f"直っていない指摘：{', '.join(bad)}（直し手が直し、同じ精査の担当がもう 1 回確かめる）")
-    extra = sorted(set(got) - set(fids))
-    if extra:
-        out.append(f"1 回目に無い指摘の番号：{', '.join(extra)}（新しい指摘は「## 直して壊れた所」に）")
-    broke = section(conf, "直して壊れた所")
-    if broke is None:
-        out.append("確認の報告に「## 直して壊れた所」が無い（無ければ「無し」）")
-    elif not (broke in NONE_WORDS or (re.match(r"^[\s\-・*]*(無し|なし|ない)", broke) and not FID.search(broke))):   # 「無し」で始まり指摘の番号が無ければ無し（補足は許す・K-1435）
-        out.append("直して壊れた所がある（直し手が直し、同じ精査の担当がもう 1 回確かめる）")
-    m = re.search(r"^判定[:：]\s*(\S+)", conf, re.M)
-    if not m or m.group(1) != "合格":
-        out.append("確認の判定が合格でない")
-    return out
+    last = git(c.root, "log", "-1", "--format=%ct", cut, "--", *blobs) if blobs else ""
+    if not last or int(last) < int(rep.stat().st_mtime):
+        return ["精査が差し戻しで、報告の後に切る段の枝でチケットも試験も直していない。直し手が指摘を直し、--check を緑にしてから記録する"
+                "（確かめは試験だけ・精査の担当の 2 回目は無い）"]
+    return []
 
 
 # ── 固めた版 ──
@@ -256,7 +233,7 @@ def verdict(path: pathlib.Path) -> str:
     return m.group(1)
 
 
-def report_problems(c, tid: str, cut: str, reports: list[pathlib.Path], confirms: list[pathlib.Path]) -> tuple[pathlib.Path, pathlib.Path | None, str]:
+def report_problems(c, tid: str, cut: str, reports: list[pathlib.Path], blobs: dict) -> tuple[pathlib.Path, str]:
     import cutcheck  # noqa: PLC0415
     rep = pick(reports, tid)
     if not rep:
@@ -265,16 +242,11 @@ def report_problems(c, tid: str, cut: str, reports: list[pathlib.Path], confirms
     first = _read(rep)
     probs = seen_problems(first, t)
     v = verdict(rep)
-    conf = None
     if v != "合格":
-        conf = pick(confirms, tid) if confirms else None
-        if not conf:
-            probs.append("精査が差し戻し。赤の元ごと（葉ごと）に新しい直し手を同時に起こして直し、同じ精査の担当が確かめた報告を --confirm に渡す")
-        else:
-            probs += confirm_problems(first, _read(conf))
+        probs += fixed_problems(c, cut, first, blobs, rep)
     if probs:
         raise FlowError(f"{tid} の報告の形：" + "／".join(probs))
-    return rep, conf, v
+    return rep, v
 
 
 def cmd_cut_review(c, a) -> None:
@@ -290,20 +262,19 @@ def cmd_cut_review(c, a) -> None:
     st = c.load()
     hit = frozen_of(c, st, a.cut)
     left = sorted(set((hit[1].get("ids") or []) if hit else []) - set(ids) - set(st.get("cut_reviews") or {}))
-    if left:   # 固めた版の記録は設計図の葉の精査（と確認）が全部済んでから、まとめて 1 回（1 本ずつ出さない・R-036）
+    if left:   # 固めた版の記録は設計図の葉の精査（と直し）が全部済んでから、まとめて 1 回（1 本ずつ出さない・R-036）
         raise FlowError(f"版 {hit[0]} の設計図に記録の無い葉がまだある：{', '.join(left[:12])}{' …' if len(left) > 12 else ''}。"
-                        "全部の精査（と確認）が済むのを待ち、cut-review を設計図の全部の葉でまとめて 1 回（R-036）")
+                        "全部の精査（と直し）が済むのを待ち、cut-review を設計図の全部の葉でまとめて 1 回（R-036）")
     reports = [pathlib.Path(p).resolve() for p in a.report]
-    confirms = [pathlib.Path(p).resolve() for p in (a.confirm or [])]
     reds: dict[str, str] = {}
     for tid in ids:
-        msgs = []
+        msgs, blobs = [], {}
         try:
             blobs, skipped, checks = (ci_red_of if on_ci(c) else red_of)(c, tid, a.cut)      # 機械の検査を先に（手元は切る段の PR の回の結果）（赤は報告の形の赤と一緒に出す）
         except FlowError as e:
             msgs.append(str(e))
         try:
-            rep, conf, v = report_problems(c, tid, a.cut, reports, confirms)
+            rep, v = report_problems(c, tid, a.cut, reports, blobs)
         except FlowError as e:
             msgs.append(str(e))
         if msgs:
@@ -311,10 +282,10 @@ def cmd_cut_review(c, a) -> None:
             continue
         with c.locked() as st:
             st.setdefault("cut_reviews", {})[tid] = {"ref": a.cut, "sha": git(c.root, "rev-parse", a.cut), "path": str(rep), "verdict": v,
-                                                     "confirm": str(conf) if conf else "", "blobs": blobs, "skipped": skipped,
+                                                     "blobs": blobs, "skipped": skipped,
                                                      "checks": checks, "at": now()}
         done = "・".join(k for k in ("steps", "fix", "scope", "prior", "smoke") if k in checks)
-        print(f"{tid}：切る段の精査を記録した（{v}{'→確認' if conf else ''}・{a.cut}）" + (f"・切る段の検査 {done} 緑" if done else "")
+        print(f"{tid}：切る段の精査を記録した（{v}{'→直して試験が緑' if v != '合格' else ''}・{a.cut}）" + (f"・切る段の検査 {done} 緑" if done else "")
               + (f"・枝に無い生成の試験は飛ばした：{', '.join(skipped)}" if skipped else ""))
     if reds:
         raise FlowError(f"{len(reds)} 本は記録していない（{len(ids) - len(reds)} 本は記録した）：\n" + "\n".join(f"  {k}: {v}" for k, v in reds.items()))
