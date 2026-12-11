@@ -20,7 +20,8 @@ import subprocess
 BUNDLES_DIR = "11_tickets/bundles"
 BUNDLE_HEAD = re.compile(r"^(v\d+\.\d+\.\d+-\d+)\s")
 INTO_BUNDLE = re.compile(r"^Merge (?:remote-tracking )?branch '[^']+' into b/(v\d+\.\d+\.\d+-\d+)$")
-PR_MERGE = re.compile(r"^Merge pull request #\d+ from \S+$")
+# GitHub が作る親 2 つの合わせ：PR の合わせ・PR の「Update branch」（本線を取り込む）・PR の回で試しに作る合わせ（refs/pull/<数>/merge）
+PR_MERGE = re.compile(r"^Merge (?:pull request #\d+ from \S+|branch '[^']+' into \S+|[0-9a-f]{40} into [0-9a-f]{40})$")
 PR_SQUASH = re.compile(r" \(#\d+\)$")
 GITHUB_COMMITTER = ("GitHub", "noreply@github.com")
 

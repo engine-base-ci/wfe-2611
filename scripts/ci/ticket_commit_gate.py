@@ -87,11 +87,15 @@ def main() -> int:
                 ("e" * 40, "Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2"),
                 ("f" * 40, "Merge pull request #6 from engine-base-ci/b/v1.0.5-2"),
                 ("1" * 40, "Merge pull request #7 from engine-base-ci/tf-fix/x"), ("2" * 40, "ci: 番号なしの squash (#25)"),
-                ("3" * 40, "Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2")]
+                ("3" * 40, "Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2"),
+                ("4" * 40, "Merge branch 'main' into r/v1.0.5"), ("5" * 40, "Merge " + "a" * 40 + " into " + "b" * 40),
+                ("6" * 40, "Merge branch 'main' into r/v1.0.5")]
         meta = {"e" * 40: ("t", "t@example.com", 2), "f" * 40: (*gh, 2), "1" * 40: ("GitHub", "x@example.com", 2),
-                "2" * 40: (*gh, 1), "3" * 40: ("t", "t@example.com", 1)}
+                "2" * 40: (*gh, 1), "3" * 40: ("t", "t@example.com", 1),
+                "4" * 40: (*gh, 2), "5" * 40: (*gh, 2), "6" * 40: ("t", "t@example.com", 2)}
         ok = ok and bad(rows, bs, meta) == ["1111111111 Merge pull request #7 from engine-base-ci/tf-fix/x",
-                                            "3333333333 Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2"]
+                                            "3333333333 Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2",
+                                            "6666666666 Merge branch 'main' into r/v1.0.5"]
         # ④ ⑤（answer=0e6a38cd9b85）：GitHub の PR の (#<数>)・版や束の印は番号あり。番号も PR も版の印も無い物は今までどおり赤
         more = [("4" * 40, "ci: GitHub の PR で入った (#27)"), ("5" * 40, "chore: 手元で押した (#27)"), ("6" * 40, "v1.0.5 fix: 切る段の直し"),
                 ("7" * 40, "v1.0.5-3 feat: 束 10 本"), ("8" * 40, "chore: 番号も PR も版の印も無い"), ("9" * 40, "fix: 末でない (#27) の後ろに字"),

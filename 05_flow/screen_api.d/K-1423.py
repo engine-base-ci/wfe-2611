@@ -32,9 +32,11 @@ REQUIRED_INPUTS = {
 _COLORS = ["danger", "neutral", "indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"]
 _DIRS = ["up2", "up", "flat", "down"]
 # 名前は送った字のまま 20 字まで（前後の空白も数える）・入口が前後の空白を落として空なら 422・色は 10・印は 4・並びは 1 つ以上
+# 名前は NUL を 1 字も含まず、見える字を 1 つは持つ（実装 priorities.ts の badName：NUL は 422・K-387 と同じ形・全部の CI の回 48689081962 で schemathesis が NUL 入りの名前を「契約では正しいのに 422」と見た）
+_NAME = "^[^\\u0000]*[^\\s\\u0000-\\u001f\\u007f][^\\u0000]*$"
 VALUE_RANGES = {
-    "createTicketPriority": {"name": {"pattern": "\\S", "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
-    "updateTicketPriority": {"name": {"pattern": "\\S", "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
+    "createTicketPriority": {"name": {"pattern": _NAME, "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
+    "updateTicketPriority": {"name": {"pattern": _NAME, "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
     "reorderTicketPriorities": {"priority_ids": {"minItems": 1}},
 }
 
