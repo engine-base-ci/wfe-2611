@@ -12,16 +12,20 @@ stamp="$venv/.requirements.sha"
 lock="$venv.lock"
 want=$(shasum -a 256 "$req" | cut -d' ' -f1)
 ready() { [ -x "$venv/bin/python3" ] && [ "$(cat "$stamp" 2>/dev/null || true)" = "$want" ]; }
-owner_gone() {   # ロックの持ち主が居ない（pid が書かれる前の一瞬は「居る」とみなす）
+gone_owner() {   # ロックの持ち主が居なければその pid を出す（pid が書かれる前の一瞬は「居る」とみなす）
   local p; p=$(cat "$lock/pid" 2>/dev/null || true)
-  [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null
+  [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null && echo "$p"
+}
+drop_stale() {   # 読み直して同じ持ち主のときだけ消す。pid を読んだ後に持ち主が外して次の組が取っていれば、次の組のロックを消さない
+  [ "$(cat "$lock/pid" 2>/dev/null || true)" = "$1" ] && rm -rf "$lock"
+  true
 }
 take_lock() {
-  local end=$(( $(date +%s) + wait_s ))
+  local end=$(( $(date +%s) + wait_s )) p
   mkdir -p "$(dirname "$lock")"
   while :; do
     if mkdir "$lock" 2>/dev/null; then echo $$ > "$lock/pid"; return 0; fi
-    if owner_gone; then rm -rf "$lock"; continue; fi
+    if p=$(gone_owner); then drop_stale "$p"; continue; fi
     [ "$(date +%s)" -lt "$end" ] || return 1
     sleep 0.5
   done

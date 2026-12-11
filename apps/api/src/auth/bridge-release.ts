@@ -1,12 +1,15 @@
 // Bridge の配布物の目録（D-109）。置き場（Kaname のサーバー）に「いまの版・ファイル・指紋（sha256）・大きさ」を 1 つ書く。
 //   配るのは目録に載ったファイルだけ（名前で置き場の外を指させない）。Bridge は指紋が合うときだけ入れ替える
-import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export const MANIFEST = "kaname-bridge.json";
 
 export type BridgeOs = "mac" | "win";
-export type BridgeArch = "arm64" | "x64";
+/** universal は mac だけ（Apple シリコンと Intel の両方で動く 1 本・D-191.4） */
+export type BridgeArch = "arm64" | "x64" | "universal";
+/** PC の CPU（目録の universal は CPU ではない） */
+export type BridgeCpu = "arm64" | "x64";
 export interface ReleaseFile {
   platform: BridgeOs;
   arch: BridgeArch;
@@ -35,7 +38,7 @@ export function parseManifest(raw: unknown): ReleaseManifest | null {
     const x = (f ?? {}) as Record<string, unknown>;
     const ok =
       (x["platform"] === "mac" || x["platform"] === "win") &&
-      (x["arch"] === "arm64" || x["arch"] === "x64") &&
+      (x["arch"] === "arm64" || x["arch"] === "x64" || (x["arch"] === "universal" && x["platform"] === "mac")) &&
       (x["kind"] === "app" || x["kind"] === "installer") &&
       typeof x["name"] === "string" &&
       NAME.test(x["name"]) &&
@@ -123,14 +126,23 @@ export async function releaseState(cfg: { dir?: string; base?: string; sign?: Ma
   }
 }
 
-/** 自分で入れ替える中身（その OS と CPU のもの。無ければ同じ OS の別の CPU は渡さない） */
-export function pickUpdate(m: ReleaseManifest, os: BridgeOs, arch: BridgeArch): ReleaseFile | null {
-  return m.files.find((f) => f.platform === os && f.arch === arch && f.kind === "app") ?? null;
+/** 自分で入れ替える中身（その OS と CPU のもの。無ければ mac は Universal・同じ OS の別の CPU は渡さない） */
+export function pickUpdate(m: ReleaseManifest, os: BridgeOs, arch: BridgeCpu): ReleaseFile | null {
+  const apps = m.files.filter((f) => f.platform === os && f.kind === "app");
+  return (
+    apps.find((f) => f.arch === arch) ?? (os === "mac" ? apps.find((f) => f.arch === "universal") : undefined) ?? null
+  );
 }
 
-/** 人が受け取るインストーラ（mac は Apple のチップを先に） */
-export function pickInstaller(m: ReleaseManifest, os: BridgeOs): ReleaseFile | null {
+/** 人が受け取るインストーラ。mac は Universal → 指定の CPU → 指定が無い時だけ Apple のチップ → 先頭。
+ *  指定が x64（Intel）なら arm64 は渡さない（D-191.4） */
+export function pickInstaller(m: ReleaseManifest, os: BridgeOs, arch?: BridgeCpu): ReleaseFile | null {
   const xs = m.files.filter((f) => f.platform === os && f.kind === "installer");
+  if (os === "mac") {
+    const universal = xs.find((f) => f.arch === "universal");
+    if (universal) return universal;
+    if (arch) return xs.find((f) => f.arch === arch) ?? null;
+  }
   return xs.find((f) => f.arch === "arm64") ?? xs[0] ?? null;
 }
 
@@ -156,8 +168,14 @@ export function releaseFileResponse(dir: string, name: string): Response | null 
   }
 }
 
-/** 目録が無い頃の置き方（フォルダに .dmg / .exe を置いただけ）から、配るインストーラを選ぶ */
-export function legacyInstaller(dir: string, os: BridgeOs): string | null {
+/** 目録が無い頃の置き方（フォルダに .dmg / .exe を置いただけ）から、配るインストーラを選ぶ。
+ *  arch が x64（Intel の Mac）なら arm64 の dmg を除く。無い時は今のまま arm64 の dmg を先に */
+/** 前の探し方（legacyInstaller）に落としてよい手元のフォルダ：目録のファイルが無い時だけ。在れば読めても読めなくても ""（落とさない） */
+export function legacyDirOf(dir: string | undefined): string {
+  return dir && !existsSync(join(dir, MANIFEST)) ? dir : "";
+}
+
+export function legacyInstaller(dir: string, os: BridgeOs, arch?: BridgeCpu): string | null {
   if (!dir) return null;
   const want = os === "mac" ? /(arm64)?\.dmg$/ : /\.exe$/;
   let files: string[];
@@ -166,5 +184,6 @@ export function legacyInstaller(dir: string, os: BridgeOs): string | null {
   } catch {
     return null;
   }
+  if (os === "mac" && arch === "x64") return files.find((f) => !/arm64\.dmg$/.test(f)) ?? null;
   return files.find((f) => /arm64\.dmg$/.test(f)) ?? files[0] ?? null;
 }

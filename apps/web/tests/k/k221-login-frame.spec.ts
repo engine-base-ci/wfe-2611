@@ -147,9 +147,9 @@ test("K221-UI-001 幅 1440：左半分の紺の宣伝の面が無く、灰の地
   const b = (await page.locator(BOX).boundingBox())!;
   expect(Math.round(b.width)).toBe(420);
   expect(Math.abs(b.x + b.width / 2 - 720)).toBeLessThanOrEqual(2);
-  expect(await css(page, BOX, "background-color")).toBe(WHITE);
-  expect(await css(page, BOX, "border-top-color")).toBe(LINE);
-  expect(await css(page, BOX, "border-top-left-radius")).toBe("12px");
+  await expect.poll(() => css(page, BOX, "background-color")).toBe(WHITE);
+  await expect.poll(() => css(page, BOX, "border-top-color")).toBe(LINE);
+  await expect.poll(() => css(page, BOX, "border-top-left-radius")).toBe("12px");
   await expect(page.locator(".k-auth-logo")).toContainText("Kaname");
   const foot = page.getByRole("navigation", { name: "Kaname について" });
   expect((await foot.getByRole("link").allInnerTexts()).map((x) => x.trim())).toEqual([
@@ -181,10 +181,10 @@ test("K221-UI-003 見出し：h1「ログイン」は 18px・700・#131B27・真
   await open(page);
   const h1 = `${BOX} h1`;
   await expect(page.locator(h1)).toHaveText("ログイン");
-  expect(await css(page, h1, "font-size")).toBe("18px");
-  expect(await css(page, h1, "font-weight")).toBe("700");
-  expect(await css(page, h1, "color")).toBe(INK);
-  expect(await css(page, h1, "text-align")).toBe("center");
+  await expect.poll(() => css(page, h1, "font-size")).toBe("18px");
+  await expect.poll(() => css(page, h1, "font-weight")).toBe("700");
+  await expect.poll(() => css(page, h1, "color")).toBe(INK);
+  await expect.poll(() => css(page, h1, "text-align")).toBe("center");
   await expect(page.getByText("毎日ここから。")).toHaveCount(0);
   await expect(page.locator("form[data-state='n']")).toHaveCount(1);
 });
@@ -385,7 +385,7 @@ test("K221-UI-013 6 けた：h1「確認のコード」・説明 13px・枠が 6
   await open(page);
   await toTwoFactor(page);
   await expect(page.locator(`${BOX} form[data-state='m']`)).toHaveCount(1);
-  expect(await css(page, `${BOX} .k-auth-lead`, "font-size")).toBe("13px");
+  await expect.poll(() => css(page, `${BOX} .k-auth-lead`, "font-size")).toBe("13px");
   expect(Math.abs(parseFloat(await css(page, `${BOX} .k-auth-lead`, "line-height")) - 22.1)).toBeLessThan(0.5);
   await expect(page.locator(`${BOX} form[data-state='m'] h1`)).toHaveText("確認のコード");
   const hint = page.locator(BOX).getByText("数字は 30 秒ごとに変わる ・ 6 つそろうと自動で進む");

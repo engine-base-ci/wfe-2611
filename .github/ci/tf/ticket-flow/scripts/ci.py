@@ -40,9 +40,9 @@ def _rate_reset_wait() -> float:
 
 
 def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-    """gh を呼ぶ（本線の置き場）。一時の失敗は待って同じ呼び出しを繰り返す
-    （上限なら解ける時刻まで・ほかは 15 秒から倍に・合わせて 90 分まで）"""
-    give_up, backoff = time.time() + 90 * 60, 15.0
+    """gh を呼ぶ（本線の置き場）。一時の失敗は待って同じ呼び出しを繰り返す（上限なら解ける時刻まで・ほかは 15 秒から倍に）。
+    1 回の呼び出しで待つのは合わせて 20 分まで。超えたら赤で止める（呼ぶ側の繰り返しと重なって bundle.py run が 2 時間止まった・2026-12-09・R-306）"""
+    give_up, backoff = time.time() + float(os.environ.get("TICKET_FLOW_GH_GIVE_UP_MIN") or 20) * 60, 15.0
     while True:
         r = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
         err = (r.stderr or "") + ("" if r.returncode == 0 else r.stdout or "")
@@ -52,6 +52,8 @@ def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
         backoff = min(backoff * 2, 300.0)
         print(f"GitHub が一時の失敗を返した（{err.strip()[:120]}）。{int(wait)} 秒待って同じ問い合わせを繰り返す", file=sys.stderr, flush=True)
         time.sleep(min(wait, max(give_up - time.time(), 1)))
+    if r.returncode != 0 and time.time() > give_up:
+        raise FlowError(f"gh {' '.join(args[:3])}：GitHub の一時の失敗が 20 分続いた（{err.strip()[:200]}）。止める。GitHub の様子を見てから同じ命令を流す")
     if check and r.returncode != 0:
         raise FlowError(f"gh {' '.join(args[:3])}：{(r.stderr or r.stdout).strip()[:400]}")
     return r

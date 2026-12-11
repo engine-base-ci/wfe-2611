@@ -129,8 +129,10 @@ class Tree(unittest.TestCase):
         cmds = g65_cmds(ROOT)
         run, plan = g65_run(ROOT), plan_g65(ROOT)
         self.assertEqual(hits({G65_DIR: "\n".join(cmds), WF: run, PLAN: plan}), [])
-        self.assertEqual(run, " && ".join(cmds), "CI の定義の G65 は置き場の並びそのもの（regen_all.py で作り直す）")
-        self.assertEqual(plan, " && ".join(cmds), "試験の計画の G65 は置き場の並びそのもの")
+        # 並びの 1 行は gate_cmds.script（チケットの断片の命令を gate_pending.py に包む・2026-12-09 代表「直せよ」）
+        line = gate_cmds.script(ROOT / G65_DIR, last=spec_run.G65_LAST)
+        self.assertEqual(run, line, "CI の定義の G65 は置き場の並びそのもの（regen_all.py で作り直す）")
+        self.assertEqual(plan, line, "試験の計画の G65 は置き場の並びそのもの")
 
     def test_K1541_CI_003_scope_map_and_no_dangling(self) -> None:
         """K1541-CI-003 守り：範囲の地図（ci_scope.json と ci_scope.d の全部）に 4 本の名前が無く、G65 の並びの命令が指す道がどれも木に在る"""

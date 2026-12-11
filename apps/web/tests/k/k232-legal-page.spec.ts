@@ -51,10 +51,10 @@ test("K232-UI-001 題名：h1「Kaname 利用規約」は 20px・700・行の高
   await open(page);
   const h1 = `${BOX} h1`;
   await expect(page.locator(h1)).toHaveText("Kaname 利用規約");
-  expect(await css(page, h1, "font-size")).toBe("20px");
-  expect(await css(page, h1, "font-weight")).toBe("700");
+  await expect.poll(() => css(page, h1, "font-size")).toBe("20px");
+  await expect.poll(() => css(page, h1, "font-weight")).toBe("700");
   expect(Math.abs(parseFloat(await css(page, h1, "line-height")) - 32)).toBeLessThan(0.5);
-  expect(await css(page, h1, "color")).toBe(INK);
+  await expect.poll(() => css(page, h1, "color")).toBe(INK);
   expect(["left", "start"]).toContain(await css(page, h1, "text-align"));
   await expect(page.locator("h1")).toHaveCount(1);
 });
@@ -111,7 +111,7 @@ test("K232-UI-004 段の間：版の行・最初の段落・条の見出しの�
 test("K232-UI-005 本文：段落と番号の並びは 13px・行の高さ 1.9（24.7px）", async ({ page }) => {
   await open(page);
   for (const sel of [`${BOX} .k-legal-version ~ p`, `${BOX} ol li`]) {
-    expect(await css(page, sel, "font-size"), sel).toBe("13px");
+    await expect.poll(() => css(page, sel, "font-size"), sel).toBe("13px");
     expect(parseFloat(await css(page, sel, "line-height")), sel).toBeCloseTo(24.7, 0);
   }
 });
@@ -121,8 +121,8 @@ test("K232-UI-006 幅 1440：箱は幅 720・余白 26px 28px・画面の横の�
   const b = await box(page, BOX);
   expect(Math.round(b.width)).toBe(720);
   expect(Math.abs(b.x + b.width / 2 - 720)).toBeLessThanOrEqual(2);
-  expect(await css(page, BOX, "padding-top")).toBe("26px");
-  expect(await css(page, BOX, "padding-left")).toBe("28px");
+  await expect.poll(() => css(page, BOX, "padding-top")).toBe("26px");
+  await expect.poll(() => css(page, BOX, "padding-left")).toBe("28px");
 });
 
 test("K232-UI-007 「← 戻る」：箱の頭に 12px のリンク。登録の画面から来たら押すと登録の画面へ戻り、履歴が無い（直に開いた）ときはログインへ", async ({
@@ -261,9 +261,9 @@ test("K232-UI-012 幅 320・375・768・1024・1440：横溢れ 0・題の 1 文
 test("K232-UI-013 プライバシーポリシーも同じ形：題 20px・版の行 12px・本文 13px", async ({ page }) => {
   await open(page, "/legal/privacy");
   await expect(page.locator(`${BOX} h1`)).toHaveText("Kaname プライバシーポリシー");
-  expect(await css(page, `${BOX} h1`, "font-size")).toBe("20px");
-  expect(await css(page, `${BOX} .k-legal-version`, "font-size")).toBe("12px");
-  expect(await css(page, `${BOX} .k-legal-version ~ p`, "font-size")).toBe("13px");
+  await expect.poll(() => css(page, `${BOX} h1`, "font-size")).toBe("20px");
+  await expect.poll(() => css(page, `${BOX} .k-legal-version`, "font-size")).toBe("12px");
+  await expect.poll(() => css(page, `${BOX} .k-legal-version ~ p`, "font-size")).toBe("13px");
 });
 
 test("K232-UI-014 幅 375：箱は左右 16px 内側（幅 343）で、余白は 26px 28px のまま", async ({ page }) => {
@@ -271,7 +271,7 @@ test("K232-UI-014 幅 375：箱は左右 16px 内側（幅 343）で、余白は
   const b = await box(page, BOX);
   expect(Math.round(b.x)).toBe(16);
   expect(Math.round(b.width)).toBe(343);
-  expect(await css(page, BOX, "padding-left")).toBe("28px");
+  await expect.poll(() => css(page, BOX, "padding-left")).toBe("28px");
 });
 
 test("K232-UI-015 問い合わせ：箱の一番下に、上の線 1px #EDF0F4・線と字の間 12px・12px・灰（#4A5563）の 1 段で会社とメールが出る（節の見出しは目に見えない）", async ({

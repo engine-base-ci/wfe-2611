@@ -1,6 +1,6 @@
-// K-801「段 11 の下絵（/dev/mock/f10 の 63 の状態）と部品（features/F10 の members・member・ws・account）を本線に入れる（K-70 の葉・W0）」の試験
+// K-801「段 11 の下絵（/dev/mock/f10 の 63 の状態・v1.0.5 で K-1524 の 12 を足して 75）と部品（features/F10 の members・member・ws・account）を本線に入れる（K-70 の葉・W0）」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
-//   的：開発用の置き場 /dev/mock/f10（索引と 63 の状態）。
+//   的：開発用の置き場 /dev/mock/f10（索引と 75 の状態＝段 11 の 63＋K-1524 のつないだ AI の 12）。
 //   モックは本番と同じ部品（features/F10/{members,member,ws,account}・components/k）を決めた値で並べたもの（代表が 2026-11-22 に下絵を見て 13 の問いに答えた形・D-154）。
 //   見ること：全部の状態が描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉（切り方.md の 5 章どおり）・
 //   外した物（知らせる・人ごとのできること・書き出し・取引先・記録の自分の入口）が無い・最後に使った日の列・
@@ -24,7 +24,7 @@ const MOCKS_SRC = join(MOCK_DIR, "mocks.tsx");
 const F10 = join(WEB, "features/F10");
 const PARTS = ["members", "member", "ws", "account"] as const;
 
-/** 下絵の状態と持ち主の葉（63 の状態・07_functional/段11-F10/切り方.md の 5 章どおり） */
+/** 下絵の状態と持ち主の葉（段 11 の 63 の状態は 07_functional/段11-F10/切り方.md の 5 章どおり。v1.0.5 の 12 は K-1524 の mock: 欄どおり） */
 const OWNER: Record<string, string> = {
   "mb-list": "K-818",
   "mb-role-menu": "K-818",
@@ -89,6 +89,19 @@ const OWNER: Record<string, string> = {
   "me-notify-failed": "K-843",
   "me-menu": "K-844",
   "me-org": "K-844",
+  // v1.0.5 で足した 12（つないだ AI・持ち主は K-1524・11_tickets/K-1524.md の mock: 欄と changes: の mocks.tsx）
+  "ai-me-list": "K-1524",
+  "ai-me-empty": "K-1524",
+  "ai-me-loading": "K-1524",
+  "ai-me-error": "K-1524",
+  "ai-me-revoke": "K-1524",
+  "ai-me-revoked": "K-1524",
+  "ai-me-revoke-failed": "K-1524",
+  "ai-ws-list": "K-1524",
+  "ai-ws-filtered": "K-1524",
+  "ai-ws-revoke": "K-1524",
+  "ai-ws-empty": "K-1524",
+  "ai-ws-no-access": "K-1524",
 };
 /** 代表の答えで外した状態（知らせる・人ごとのできること・書き出し・管理者でない人の記録の入口。lg-mine はマネージャーの分の lg-manager に替えた） */
 const REMOVED = ["mb-nudge-sent", "md-perm", "lg-export", "lg-export-running", "lg-export-ready", "lg-mine"] as const;
@@ -154,10 +167,10 @@ const overflowX = (page: Page) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K801-MK-001 下絵の状態は 63 個で、持ち主の表と余りも欠けも重なりも無く同じ。ticket と leaf は同じ K-番号で、K-0 の字が無い", () => {
+test("K801-MK-001 下絵の状態は 75 個（段 11 の 63＋K-1524 の 12）で、持ち主の表と余りも欠けも重なりも無く同じ。ticket と leaf は同じ K-番号で、K-0 の字が無い", () => {
   const got = entries();
   const ids = got.map((e) => e.id);
-  expect(ids.length).toBe(63);
+  expect(ids.length).toBe(75);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...IDS].sort());
   for (const e of got) {
@@ -279,7 +292,7 @@ test("K801-DS-003 クラスの検査（class_gate）が緑：定義の無いク�
 
 // ---- 実ブラウザ ----
 
-test("K801-UI-001 索引 /dev/mock/f10 は 63 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
+test("K801-UI-001 索引 /dev/mock/f10 は 75 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f10"))?.status()).toBe(200);
@@ -291,7 +304,7 @@ test("K801-UI-001 索引 /dev/mock/f10 は 63 の状態の見出しを並べ、�
 });
 
 for (const w of WIDTHS) {
-  test(`K801-UI-002 幅 ${w}：63 の状態が全部開き、横のはみ出しが 0`, async ({ page }) => {
+  test(`K801-UI-002 幅 ${w}：75 の状態が全部開き、横のはみ出しが 0`, async ({ page }) => {
     await guard(page);
     const bad: string[] = [];
     for (const id of IDS) {

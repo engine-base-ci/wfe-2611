@@ -5,18 +5,37 @@
 // user「アプリの時とブラウザの時で分けれないの？ いるとするとアプリのインストール動線じゃない？」
 import { useEffect, useState } from "react";
 import { fetchFile } from "@/lib/api/call";
+import { WEB_ENV } from "@/lib/env";
 
 /** この PC の Bridge を起こす（D-015.8）。インストーラが OS に登録した kaname-bridge:// を叩く。
  *  入っていなければ何も起きないので、呼んだ側が数秒見て「見つからない」と言う（黙って待たせない） */
 const SEEN = "kaname.bridge.seen";
-/** この PC で Bridge を一度でも見たかを覚える（入っていると分かった時に書く） */
-const remember = (): void => {
+/** この PC の Bridge がつながっている PC の id（/ping の device_id・K-1512）。Bridge が閉じて /ping が届かなくても、この PC の行を見分ける */
+const DEVICE = "kaname.bridge.device";
+/** この PC で Bridge を一度でも見たかを覚える（入っていると分かった時に書く）。PC の id が分かればそれも覚える */
+const remember = (deviceId: string | null | undefined): void => {
   try {
     window.localStorage.setItem(SEEN, "1");
+    if (deviceId) window.localStorage.setItem(DEVICE, deviceId);
   } catch {
     /* 覚えられなくても動く */
   }
 };
+const readStore = (key: string): string | null => {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+/** この PC で前に Bridge を見たか（K-1512：閉じている Bridge のカード） */
+export function seenBefore(): boolean {
+  return readStore(SEEN) === "1";
+}
+/** 前に覚えたこの PC の id（無ければ null） */
+export function rememberedDevice(): string | null {
+  return readStore(DEVICE) || null;
+}
 
 export function wake(): void {
   try {
@@ -53,8 +72,17 @@ export async function getInstaller(
   return { ok: true };
 }
 
-/** Bridge がこの PC の中だけで開いている口（apps/bridge/src/local.ts と同じ番号） */
-const LOCAL = "http://127.0.0.1:38617";
+/** 画面が話す Bridge のチャンネル（D-191.3）。本番と開発用は口を分けて、別に動く */
+export type BridgeChannel = "prod" | "dev";
+/** 本番の Bridge のこの PC の中だけの口（apps/bridge/src/local.ts と同じ番号） */
+export const PROD_PORT = 38617;
+/** 開発用の Bridge の口（K-1511 が開く） */
+export const DEV_PORT = 38618;
+export function bridgeLocalBase(c: BridgeChannel): string {
+  return `http://127.0.0.1:${c === "dev" ? DEV_PORT : PROD_PORT}`;
+}
+/** この画面が話す口。本番の画面は 38618 を呼ばない（開発用の画面は 38617 を呼ばない） */
+const LOCAL = bridgeLocalBase(WEB_ENV.bridgeChannel);
 
 export type Where =
   | "loading"
@@ -66,13 +94,19 @@ export type Where =
 export const inBridgeApp = (): boolean =>
   typeof navigator !== "undefined" && / KanameBridge\//.test(navigator.userAgent);
 
-interface Ping {
+export interface Ping {
   app: string;
   version: string;
   device_label: string;
   connected: boolean;
   /** この PC の Bridge がつながっている PC の id（K-359）。一覧の行の id と同じなら「この PC の行」。古い Bridge は返さない */
   device_id?: string | null;
+  /** 以下は K-1511 の Bridge が足す（古い Bridge は返さない）：チャンネル・つなぎ先・口・確かめの AI の様子 */
+  channel?: "prod" | "dev" | null;
+  api_base?: string | null;
+  port?: number | null;
+  verify?: "checking" | "ready" | "failed" | null;
+  verify_reason?: string | null;
 }
 /** この PC で Bridge が動いているか。動いていなければ null（他所のサイトからは 403 で見えない） */
 async function ping(signal: AbortSignal): Promise<Ping | null> {
@@ -182,11 +216,61 @@ export async function pairViaLocal(
     if (r.ok) return { ok: true };
     return {
       ok: false,
-      message: j.message ?? `うまくいきませんでした（${r.status}）`,
+      // 空の message も「失敗の文が無い」として扱う（窓の中で本文の下に何も出ず「確かめています」が残らないように・K1512-UI-031）
+      message: j.message || `うまくいきませんでした（${r.status}）`,
       ...(j.reason === "other_account" ? { otherAccount: true } : {}),
     };
   } catch {
     return { ok: false, message: LOCAL_UNREACHABLE };
+  }
+}
+
+/** この PC の口 POST /update の答え（K-1511）。届かなければ status 0 */
+export interface LocalUpdate {
+  status: number;
+  state?: string;
+  version?: string;
+  reason?: string;
+  message?: string;
+}
+/** 最新に置き換える（D-191.2）。code はつないでいない時だけ渡す（つないでいれば本文なし・Bridge は claim しない・K1511-BRG-047） */
+export async function localUpdate(code: string | null): Promise<LocalUpdate> {
+  try {
+    const r = await fetch(`${LOCAL}/update`, {
+      method: "POST",
+      ...(code ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) } : {}),
+    });
+    const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    const out: LocalUpdate = { status: r.status };
+    for (const k of ["state", "version", "reason", "message"] as const) {
+      const v = j[k];
+      if (typeof v === "string") out[k] = v;
+    }
+    return out;
+  } catch {
+    return { status: 0, message: LOCAL_UNREACHABLE };
+  }
+}
+export interface UpdateProgress {
+  running: boolean;
+  version: string | null;
+  steps: { text: string; state: string }[];
+  message: string | null;
+}
+/** 置き換えの進み（K-1511 の GET /update-progress）。読めなければ null（置き換えで Bridge が止まっている間も null） */
+export async function localUpdateProgress(): Promise<UpdateProgress | null> {
+  try {
+    const r = await fetch(`${LOCAL}/update-progress`);
+    if (!r.ok) return null;
+    const j = (await r.json()) as Partial<UpdateProgress>;
+    return {
+      running: j.running === true,
+      version: typeof j.version === "string" ? j.version : null,
+      steps: Array.isArray(j.steps) ? j.steps : [],
+      message: typeof j.message === "string" ? j.message : null,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -218,7 +302,7 @@ export function useWhere(pollMs = 3000): Where0 {
       const p = await ping(ac.signal);
       clearTimeout(t);
       if (!alive) return;
-      if (p) remember();
+      if (p) remember(p.device_id);
       setBridge(p);
       setWhere(inBridgeApp() ? "app" : p ? "installed" : "web");
       setChecking(false);

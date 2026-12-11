@@ -1,5 +1,5 @@
 // 自分の設定の第 2 ナビ（K-220・キャンバス MePC の aside.kn-sub）。自分の設定の画面の本文の中に、本文の箱の左に置く。
-//   並べ方はキャンバスどおり：アカウント（プロフィール・ログインと安全）／分身（PC と使った量・預けたログイン情報）／ワークスペースごと（知らせ）と、一番下に注
+//   並べ方はキャンバスどおり：アカウント（プロフィール・ログインと安全・つないだ AI＝K-1524）／分身（PC と使った量・預けたログイン情報）／ワークスペースごと（知らせ）と、一番下に注
 //   作った画面（BUILT_ROUTES に在る道）だけ押せる。ほかは出すが押せない（href なし・aria-disabled・Tab で止まらない・正本の使えない状態の薄さ・D-145.9）。
 //   目に見える「準備中」の字は出さない（指を置くと title で読める・D-144.1）。件数は本当の数を返す口が無いので出さない（D-144.3）
 //   幅：1024 以上は 232px・768〜1023 は 64px（絵だけ）・767 以下は本文の上の横 1 列（横に送れる）。見た目は me-sub.css
@@ -24,6 +24,13 @@ const ICON: Record<string, ReactNode> = {
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </>
   ),
+  bot: (
+    <>
+      <path d="M12 8V4H8" />
+      <rect x="4" y="8" width="16" height="12" rx="2" />
+      <path d="M2 14h2M20 14h2M15 13v2M9 13v2" />
+    </>
+  ),
   pc: (
     <>
       <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -44,7 +51,7 @@ const ICON: Record<string, ReactNode> = {
   ),
 };
 
-export type MeSubKey = "profile" | "login" | "bridge" | "credentials" | "notices";
+export type MeSubKey = "profile" | "login" | "ai" | "bridge" | "credentials" | "notices";
 interface Item {
   key: MeSubKey;
   label: string;
@@ -58,6 +65,7 @@ const SECTIONS: { head: string; items: Item[] }[] = [
     items: [
       { key: "profile", label: "プロフィール", icon: "user", href: "/account" },
       { key: "login", label: "ログインと安全", icon: "lock", href: "/mfa-setup" },
+      { key: "ai", label: "つないだ AI", icon: "bot", href: "/account/ai" },
     ],
   },
   {

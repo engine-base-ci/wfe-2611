@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""K-195 の試験：CI の台（Linux の VM の元の像）に、試験が要る道具（Google Chrome）を入れる。行 ID は K195-RC-NNN。
+"""K-195 の試験：CI の台に、試験が要る道具（Google Chrome）がある。行 ID は K195-RC-NNN。
 
   python3 scripts/ci/k195_runner_chrome_test.py
 
-見るのは、元の像を温める命令（ticket-flow.yaml の vm.warm）・台に要る道具の一覧（scripts/ci/runner_tools.json）・
-Bridge のログインの確認の試験と実装（弱めていないこと）・CI の定義（v3-gate.yml）。
+2026-12-04 から CI の台は GitHub の使い捨ての台（ubuntu-latest）で、自分の台の元の像（ticket-flow.yaml の vm.warm）は無い。
+Google Chrome はその台の像に入っている（決める人 12-10：CI の形の試験は今の台に合わせる）。RC-001・RC-004 は、像を温める行を見る所を、
+道具を持つ台（一覧の hosted）と CI の定義の全部の組の台が同じかを見る形に替えた。
+見るのは、台に要る道具の一覧（scripts/ci/runner_tools.json）・Bridge のログインの確認の試験と実装（弱めていないこと）・CI の定義（v3-gate.yml）。
 
 一覧の形（scripts/ci/runner_tools.json）:
   {"tools": [{"name": "Google Chrome",
               "needed_by": ["apps/bridge/test/login-check.test.ts", …],   試験のファイル（リポジトリの頭からの道）
               "paths": {"linux": ["/opt/google/chrome/chrome", …], "darwin": ["/Applications/Google Chrome.app"]},
-              "warm": "<vm.warm の 1 行に当たる正規表現>"}]}
+              "hosted": "<道具を像に持つ GitHub の台の名前（ubuntu-latest）>"}]}
 
 一覧に載せる物＝台の道具が要る試験：試験のファイルで、道具の道（/opt・/usr・/Applications）を existsSync で見るもの。
 決まり：そういう試験は必ず process.env の CI を読み、CI で道具が無ければ飛ばさずに throw する（K195-RC-008）。
@@ -25,7 +27,12 @@ import subprocess
 import tempfile
 import unittest
 
+import sys
+
 import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = ROOT / "scripts" / "ci" / "runner_tools.json"
@@ -35,14 +42,14 @@ BRIDGE_TESTS = ["apps/bridge/test/login-check.test.ts", "apps/bridge/test/login-
 PROBE = re.compile(r"""existsSync\(\s*["']/(?:opt|usr|Applications)/|\[[^\]]*["']/(?:opt|usr|Applications)/[^\]]*\]\s*\.(?:some|find|filter|every)\(""")
 # CI で道具が無ければ落とす形：if (process.env の CI && …) の次で throw
 CI_THROW = re.compile(r"""if \(process\.env(?:\[["']CI["']\]|\.CI\b)\s*&&[^\n]*\)\s*\n?\s*throw new Error\(""")
-FPR = "EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796"   # Google Inc. (Linux Packages Signing Authority)・2026-11-14 に公式の鍵で確かめた
 TEST_FILE = re.compile(r"\.(test|spec)\.(m|c)?(ts|tsx|js|jsx)$")
 ABS_PATH = re.compile(r'"(/(?:opt|usr|Applications)/[^"]+)"')
 
 
-def warm_lines() -> list[str]:
-    cfg = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
-    return [str(w).strip() for w in (cfg.get("vm") or {}).get("warm") or []]
+def job_runners() -> dict[str, str]:
+    """CI の定義（v3-gate.yml）の組 → 台の名前（K-640 の runner_of で読む）"""
+    wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
+    return {j: runner_of(job.get("runs-on")) for j, job in wf["jobs"].items()}
 
 
 def tools(path: pathlib.Path = LIST) -> list[dict]:
@@ -83,28 +90,15 @@ def silent_in_ci(root: pathlib.Path) -> list[str]:
 
 class RunnerChrome(unittest.TestCase):
     def test_K195_RC_001_chrome_in_image(self) -> None:
-        """K195-RC-001 元の像を温める命令（vm.warm）に、Google Chrome（stable）を公式の apt の置き場から入れる 1 行がある。
-        鍵の指紋を照らしてから signed-by つきで足し（apt が署名を見る）、入れた後に置き場の list を消し、入ったことを同じ行で確かめる"""
-        hit = [w for w in warm_lines() if "google-chrome-stable" in w]
-        self.assertEqual(len(hit), 1, "Google Chrome を入れる行は 1 行")
-        w = hit[0]
-        self.assertNotIn(";", w, "前が落ちたら止まる（&& でつなぐ）")
-        self.assertNotRegex(w, r"\.deb\b", "落とした包みを直に入れない（apt が署名を見ない）")
-        order = [r"https://dl\.google\.com/linux/linux_signing_key\.pub",        # 鍵を取る
-                 FPR,                                                             # 指紋を照らす
-                 r"signed-by=\S+\] https://dl\.google\.com/linux/chrome/deb/? stable main",   # 置き場を足す
-                 r"apt-get update",
-                 r"apt-get install -y (?:-\S+ )*google-chrome-stable",
-                 r"rm -f /etc/apt/sources\.list\.d/google-chrome\*?\.list",        # 組が毎回外を見に行かない
-                 r"google-chrome-stable --version\s*$"]                           # 入らなければ像を作らない
-        pos = -1
-        for pat in order:
-            m = re.compile(pat).search(w, pos + 1)
-            self.assertIsNotNone(m, f"この順で要る：{pat}")
-            pos = m.start()
-        self.assertRegex(w, r"grep -q \S*" + FPR, "指紋が合わなければ止まる（grep -q）")
-        self.assertIn("arch=$(dpkg --print-architecture)", w, "台の作りは台に聞く")
-        self.assertNotRegex(w, r"arch=(amd64|arm64)", "作りを決め打ちしない")
+        """K195-RC-001 Google Chrome は CI の台（GitHub の使い捨ての台 ubuntu-latest）の像にある。自分の台の像の設定（vm）は無く、
+        CI の定義の全部の組がその台で流れる（Chrome を持たない台の組を作らない。組の中で入れないのは RC-006・無ければ落ちるのは RC-008）"""
+        cfg = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
+        self.assertNotIn("vm", cfg, "自分の台の元の像（vm.warm）は無い（CI は GitHub の台だけ）")
+        chrome = next(t for t in tools() if BRIDGE_TESTS[0] in t["needed_by"])
+        self.assertEqual(chrome.get("hosted"), HOSTED, "Google Chrome を像に持つ台は今の CI の台")
+        runners = job_runners()
+        self.assertTrue(runners, "（前提）CI の定義に組がある")
+        self.assertEqual({j: r for j, r in runners.items() if r != HOSTED}, {}, "全部の組が Chrome を持つ台で流れる")
 
     def test_K195_RC_002_tests_and_product_not_weakened(self) -> None:
         """K195-RC-002 直し方で試験と製品を弱めない：2 本の試験は CI で Chrome が無ければ読み込みで落ちるまま。
@@ -123,7 +117,7 @@ class RunnerChrome(unittest.TestCase):
         needed_by に載っている。needed_by のファイルは実在し、今も道具の道を見ている。一覧に無い試験を置くと赤"""
         tl = tools()
         self.assertEqual(unregistered(ROOT, tl), [],
-                         "台の道具が要る試験が一覧に無い（scripts/ci/runner_tools.json と ticket-flow.yaml の vm.warm に足す）")
+                         "台の道具が要る試験が一覧に無い（scripts/ci/runner_tools.json に足す）")
         probing = set(tool_tests(ROOT))
         for t in tl:
             self.assertTrue(t.get("name") and t.get("needed_by"), f"名前と needed_by が要る：{t}")
@@ -134,13 +128,14 @@ class RunnerChrome(unittest.TestCase):
             self.assertIn(f, {x for t in tl for x in t["needed_by"]})
 
     def test_K195_RC_004_every_listed_tool_is_warmed(self) -> None:
-        """K195-RC-004 一覧 ⇔ 像：一覧の道具はどれも、vm.warm のちょうど 1 行に当たる（一覧に足して像に入れ忘れると赤）。
-        一覧が無い・読めない・空なら赤（何も見ていないのに緑にしない）"""
-        warm = warm_lines()
+        """K195-RC-004 一覧 ⇔ 台：一覧の道具はどれも、像に持つ台（hosted）が書かれ、それが CI の定義の全部の組の台と同じ
+        （台を替えて道具を持たない台で流すと赤）。一覧が無い・読めない・空なら赤（何も見ていないのに緑にしない）"""
+        used = set(job_runners().values())
+        self.assertTrue(used, "（前提）CI の定義に組がある")
         for t in tools():
-            pat = t.get("warm") or ""
-            self.assertTrue(pat, f"{t.get('name')}：warm（像に入れる行に当たる正規表現）が要る")
-            self.assertEqual(len([w for w in warm if re.search(pat, w)]), 1, f"{t['name']}：vm.warm のちょうど 1 行に当たる")
+            host = t.get("hosted") or ""
+            self.assertTrue(host, f"{t.get('name')}：hosted（道具を像に持つ台の名前）が要る")
+            self.assertEqual(used, {host}, f"{t['name']}：CI の定義の全部の組が、道具を持つ台 {host} で流れる")
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "一覧.json"
             for bad in ('{"tools": []}', "{}", "{こわれた"):

@@ -333,6 +333,53 @@ class PerCommitTest(Case):
             g.check(self.tmp.name, "HEAD", "0" * 40)
 
 
+class BundleTest(Case):
+    """v1.0.5 の版の回：束の形のコミットは束の並びの束のチケット全部で読む（件名の「K-1526〜K-1532」から K-1531 が拾えず赤になった）"""
+
+    def bundles(self, rows: dict[str, list[str]]) -> None:
+        self.r.write("11_tickets/bundles/v1.0.5.yaml", json.dumps(
+            {"version": "v1.0.5", "bundles": [{"id": k, "tickets": v, "depends_on": []} for k, v in rows.items()]}))
+
+    def test_V105_OG_001_bundle_commit_credits_every_ticket_of_the_bundle(self):
+        """V105-OG-001 束の中の依存（K-1 → K-3）は、件名に K-3 が無くても束の形のコミットで満たす。束の外の依存（K-2）は今までどおり赤"""
+        self.r.tickets({"K-1": ["K-3"], "K-2": [], "K-3": [], "K-4": ["K-2"]})
+        self.bundles({"v1.0.5-2": ["K-1", "K-3"], "v1.0.5-3": ["K-4"]})
+        self.r.commit("K-1 K-2 K-3 K-4 docs: 一覧と束の並び")
+        self.r.commit("v1.0.5-2 feat: 束 v1.0.5-2 の実装（K-1〜K-3 を持ち込み）", {"apps/a.ts": "a"})
+        self.r.commit("v1.0.5-3 chore: 実装済み", {"apps/b.ts": "b"})   # 件名に番号が無くても束 3 の K-4 を裁く
+        bad, _, n = self.check()
+        self.assertEqual(n, 2)
+        self.assertEqual(len(bad), 1, bad)
+        self.assertIn("K-4 は K-2", bad[0])
+
+    def test_V105_OG_002_merge_into_bundle_branch_and_unknown_bundle(self):
+        """V105-OG-002 「… into b/<束>」の取り込みは束のチケットで満たす。並びに無い束の番号は束の形と見ない（満たさない）"""
+        self.r.tickets({"K-1": ["K-3"], "K-3": [], "K-5": ["K-6"], "K-6": []})
+        self.bundles({"v1.0.5-2": ["K-3"]})
+        self.r.commit("K-1 K-3 K-5 K-6 docs: 一覧と束の並び")
+        self.r.git("checkout", "-q", "-b", "side")
+        self.r.commit("chore: 取り込まれる側", {"apps/s.ts": "s"})
+        self.r.git("checkout", "-q", "-")
+        self.r.commit("K-1 feat: 作る", {"apps/a.ts": "a"})
+        self.r.git("merge", "-q", "--no-ff", "-m", "Merge remote-tracking branch 'ci3/r/v1.0.5' into b/v1.0.5-2", "side")
+        self.r.commit("K-5 feat: 作る", {"apps/c.ts": "c"})
+        self.r.commit("v1.0.5-9 feat: 並びに無い束（K-6 を持ち込み）", {"apps/d.ts": "d"})
+        bad, _, _ = self.check()
+        self.assertEqual(bad, [], bad)   # K-6 は件名の番号で満たす（束の形でなくても件名の番号は今までどおり）
+        self.r.git("reset", "-q", "--hard", "HEAD~1")
+        self.r.commit("v1.0.5-9 feat: 並びに無い束", {"apps/d.ts": "d"})
+        bad, _, _ = self.check()
+        self.assertEqual(len(bad), 1, bad)
+        self.assertIn("K-5 は K-6", bad[0])
+
+    def test_V105_OG_003_unreadable_bundle_list_raises(self):
+        """V105-OG-003 束の並びが読めない → RuntimeError（main は FAIL で 1・黙って束を読まずに通さない）"""
+        self.r.write("11_tickets/bundles/v1.0.5.yaml", "{bundles: [")
+        self.r.commit("K-1 docs: 壊れた並び")
+        with self.assertRaises(RuntimeError):
+            self.check()
+
+
 class RegressionTest(unittest.TestCase):
     def test_K159_CI_018_old_rules_still_hold(self):
         """K159-CI-018 守り（回帰）：前からの自己試験（依存より先に作れば赤・枝の外の実装は数えない・決まりの前に入った依存は通す）が緑"""

@@ -12,7 +12,8 @@ os.chdir(ROOT)
 F = json.load(open("05_flow/flow.json", encoding="utf-8"))
 ER = open("03_architecture/ER図.md", encoding="utf-8").read()
 ERR = json.load(open("07_qa/test-specs/errors.json", encoding="utf-8"))["errors"]
-TODAY = datetime.date.today().isoformat()
+# 日付は前の出力の created_at を引き継ぐ（流した日で出力が変わると CI の生成器の確かめ tf-regen が日をまたぐたびに赤・R-301）
+TODAY = (lambda p: os.path.exists(p) and json.load(open(p, encoding="utf-8")).get("created_at"))(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "07_functional/features.json")) or datetime.date.today().isoformat()
 OUT = "07_functional"
 D = lambda s: sorted(set(re.findall(r"\bD-\d{3}(?:\.\d+)?\b", s)))
 

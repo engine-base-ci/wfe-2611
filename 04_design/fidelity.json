@@ -86,6 +86,24 @@
    "ticket": "K-1485",
    "decision": "D-128.200",
    "why": "正の絵がキャンバス（TicketDetail・StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated）から下絵 v104-notion-bands（本番の帯の部品そのまま・K-1454 の属性の並びの下）に替わり、帯の置き場と幅をキャンバスと比べなくなった。置き場と幅は k1485-band-place.spec.ts が下絵と比べる"
+  },
+  {
+   "group": "bridge-code",
+   "ticket": "K-1512",
+   "decision": "D-191.1",
+   "why": "正の絵がキャンバス EdPC から v1.0.5 の下絵 f3-pc（parts-v105 の PC をつなぐ小窓・1 段目が受け取るボタンの箱に替わった）に替わり、小窓をキャンバスと比べなくなった。下絵との突き合わせは K-1512 の試験が持つ"
+  },
+  {
+   "group": "bridge-installed",
+   "ticket": "K-1512",
+   "decision": "D-191.1",
+   "why": "正の絵がキャンバス MePCInstalled から v1.0.5 の下絵 f3-pc（parts-v105 のもう入っている PC の行・このアカウントに切り替えるの置き場が替わった）に替わり、キャンバスと比べなくなった。下絵との突き合わせは K-1512 の試験が持つ"
+  },
+  {
+   "group": "bridge-setup-foot",
+   "ticket": "K-1512",
+   "decision": "D-191.1",
+   "why": "正の絵がキャンバス MePCInstalled から v1.0.5 の下絵 f3-pc（parts-v105 の足の並び・このアカウントに切り替えるの置き場が替わった）に替わり、キャンバスと比べなくなった。下絵との突き合わせは K-1512 の試験が持つ"
   }
  ],
  "groups": [
@@ -731,101 +749,6 @@
       "padding-top",
       "padding-left",
       "width",
-      "x",
-      "y"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "bridge-code",
-   "kind": "dialog",
-   "canvas": "EdPC",
-   "app": "/setup/bridge",
-   "state": "bridge-code",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-230",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "小窓",
-     "role": "dialog",
-     "canvas": "[role=\"dialog\"][aria-label=\"PC をつなぐ\"] > div",
-     "app": ".k-dialog",
-     "props": [
-      "width",
-      "border-radius",
-      "background-color",
-      "x",
-      "y",
-      "box-shadow"
-     ]
-    },
-    {
-     "name": "小窓の題",
-     "role": "dialog-title",
-     "canvas": "[role=\"dialog\"][aria-label=\"PC をつなぐ\"] > div > div:first-child > div > b",
-     "app": ".k-dialog-title",
-     "props": [
-      "font-size",
-      "font-weight"
-     ]
-    },
-    {
-     "name": "足のボタン（あとで）",
-     "role": "primary",
-     "canvas": "[role=\"dialog\"][aria-label=\"PC をつなぐ\"] > div > div:last-child a",
-     "app": ".k-dialog-actions .k-btn[data-variant=\"outlined\"]",
-     "props": [
-      "height",
-      "background-color",
-      "color",
-      "font-size",
-      "font-weight",
-      "border-radius",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "コードの箱",
-     "role": "input",
-     "canvas": "[role=\"dialog\"][aria-label=\"PC をつなぐ\"] span[style*=\"height: 42px\"]:first-child",
-     "app": ".k-code-cell:first-child",
-     "props": [
-      "width",
-      "height",
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "font-size"
-     ]
-    },
-    {
-     "name": "段の題",
-     "role": "dialog-title",
-     "canvas": "[role=\"dialog\"][aria-label=\"PC をつなぐ\"] > div > div:nth-child(2) > div:nth-child(2) > div > b",
-     "app": ".k-steps > li:nth-child(2) .k-step-title",
-     "props": [
-      "font-size",
-      "font-weight"
-     ]
-    },
-    {
-     "name": "新しいコード",
-     "role": "primary",
-     "canvas": "[data-act=\"new-code\"]",
-     "app": "[data-act=\"new-code\"]",
-     "props": [
-      "height",
-      "background-color",
-      "color",
-      "font-size",
-      "font-weight",
-      "border-radius",
       "x",
       "y"
      ]
@@ -1574,96 +1497,6 @@
    ]
   },
   {
-   "id": "bridge-installed",
-   "kind": "page",
-   "canvas": "MePCInstalled",
-   "app": "/setup/bridge",
-   "state": "bridge-installed",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-230",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "見出し",
-     "role": "h1",
-     "canvas": "main > div > section h1",
-     "app": ".k-page-head h1",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "見出しの帯",
-     "role": "head",
-     "canvas": "main > div > section > :first-child",
-     "app": ".k-page-head",
-     "props": [
-      "background-color",
-      "border-bottom-color",
-      "border-bottom-width",
-      "padding-top",
-      "padding-left",
-      "height",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "本文の箱",
-     "role": "body",
-     "canvas": "main > div > section",
-     "app": ".k-page",
-     "props": [
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "この PC の Bridge のカード",
-     "role": "card",
-     "canvas": "main > div > section > div:nth-child(2)",
-     "app": ".k-pc-this",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x"
-     ]
-    },
-    {
-     "name": "このアカウントに切り替える",
-     "role": "primary",
-     "canvas": "[data-act=\"switch-account\"]",
-     "app": "[data-act=\"switch-account\"]",
-     "props": [
-      "height",
-      "background-color",
-      "color",
-      "font-size",
-      "font-weight",
-      "border-radius",
-      "x",
-      "y"
-     ]
-    }
-   ]
-  },
-  {
    "id": "return-modal",
    "kind": "dialog",
    "canvas": "StReturnModal",
@@ -1764,96 +1597,6 @@
      "role": "primary",
      "canvas": "x-dc > div > div:nth-of-type(2) > div:last-of-type > a[role=\"button\"]",
      "app": "[data-part=\"auth-box\"] button[type=\"submit\"]",
-     "props": [
-      "height",
-      "background-color",
-      "color",
-      "font-size",
-      "font-weight",
-      "border-radius",
-      "x",
-      "y"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "bridge-setup-foot",
-   "kind": "page",
-   "canvas": "MePCInstalled",
-   "app": "/setup/bridge",
-   "state": "bridge-setup-foot",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-367",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "見出し",
-     "role": "h1",
-     "canvas": "main > div > section h1",
-     "app": ".k-page-head h1",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "見出しの帯",
-     "role": "head",
-     "canvas": "main > div > section > :first-child",
-     "app": ".k-page-head",
-     "props": [
-      "background-color",
-      "border-bottom-color",
-      "border-bottom-width",
-      "padding-top",
-      "padding-left",
-      "height",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "本文の箱",
-     "role": "body",
-     "canvas": "main > div > section",
-     "app": ".k-page",
-     "props": [
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "この PC の Bridge のカード",
-     "role": "card",
-     "canvas": "main > div > section > div:nth-child(2)",
-     "app": ".k-pc-this",
-     "props": [
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "padding-top",
-      "padding-left",
-      "width",
-      "x"
-     ]
-    },
-    {
-     "name": "このアカウントに切り替える",
-     "role": "primary",
-     "canvas": "[data-act=\"switch-account\"]",
-     "app": "[data-act=\"switch-account\"]",
      "props": [
       "height",
       "background-color",

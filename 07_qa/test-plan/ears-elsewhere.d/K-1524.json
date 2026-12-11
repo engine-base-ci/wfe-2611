@@ -1,0 +1,114 @@
+{
+ "ops": {
+  "listMyAiConnections": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "つないだ AI の一覧は、同じログインの全部のワークスペースのつなぎ・仕事中の印（実行の段）・最後に使った時刻で答えが変わる。生成の種では作れない（K-1524）",
+   "covers": {
+    "test_get_me_ai_connections_ok": "K1524-API-001",
+    "test_get_me_ai_connections_shape": "K1524-API-001",
+    "test_get_me_ai_connections_rejected_401": "K1524-API-011",
+    "test_get_me_ai_connections_rejected_403": "K1524-API-011",
+    "test_get_me_ai_connections_unavailable": "K1524-API-010",
+    "test_get_me_ai_connections_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_me_ai_connections_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_get_me_ai_connections_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_me_ai_connections_rejected_422": "体も問い合わせも受けない GET（QUERIES は空・K-1524）",
+    "test_get_me_ai_connections_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  },
+  "revokeMyAiConnection": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "本人の取り消しは、OAuth のつなぎの段（K-1514）・鍵の失効・安全の記録・同時の取り消しで答えが変わる（K-1524）",
+   "covers": {
+    "test_delete_me_ai_connections_id_ok": "K1524-API-005",
+    "test_delete_me_ai_connections_id_shape": "K1524-API-005",
+    "test_delete_me_ai_connections_id_rejected_401": "K1524-API-011",
+    "test_delete_me_ai_connections_id_rejected_403": "K1524-API-011",
+    "test_delete_me_ai_connections_id_not_found": "K1524-API-007",
+    "test_delete_me_ai_connections_id_rejected_422": "K1524-API-008",
+    "test_delete_me_ai_connections_id_unavailable": "K1524-API-010",
+    "test_delete_me_ai_connections_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_delete_me_ai_connections_id_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_delete_me_ai_connections_id_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_delete_me_ai_connections_id_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  },
+  "listAiConnections": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "会社のつないだ AI の一覧は、管理者の印・メンバー・500 件の上限・仕事中の印で答えが変わる（K-1524）",
+   "covers": {
+    "test_get_ai_connections_ok": "K1524-API-014",
+    "test_get_ai_connections_shape": "K1524-API-014",
+    "test_get_ai_connections_rejected_401": "K1524-API-011",
+    "test_get_ai_connections_rejected_403": "K1524-API-015",
+    "test_get_ai_connections_unavailable": "K1524-API-010",
+    "test_get_ai_connections_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_ai_connections_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_get_ai_connections_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_ai_connections_rejected_422": "体も問い合わせも受けない GET（QUERIES は空・K-1524）",
+    "test_get_ai_connections_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  },
+  "revokeAiConnection": {
+   "file": "apps/api/test/features/F10/ai-connections.test.ts",
+   "reason": "管理者の取り消しは、鈴・記録・安全の記録が同じ取引で入るか・自分の分か・ほかの会社の分かで答えが変わる（K-1524）",
+   "covers": {
+    "test_delete_ai_connections_id_ok": "K1524-API-016",
+    "test_delete_ai_connections_id_shape": "K1524-API-016",
+    "test_delete_ai_connections_id_rejected_401": "K1524-API-011",
+    "test_delete_ai_connections_id_rejected_403": "K1524-API-015",
+    "test_delete_ai_connections_id_not_found": "K1524-API-018",
+    "test_delete_ai_connections_id_rejected_422": "K1524-API-008",
+    "test_delete_ai_connections_id_unavailable": "K1524-API-021",
+    "test_delete_ai_connections_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_delete_ai_connections_id_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_delete_ai_connections_id_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_delete_ai_connections_id_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
+  }
+ }
+}

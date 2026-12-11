@@ -36,14 +36,19 @@ import {
 } from "@/features/F3/connect-pc/pc-row-parts";
 import { StepUpDialog } from "@/features/F1/security/views";
 import type { Theme } from "@/lib/theme";
+import { V105View } from "./mocks-v105";
 
 export interface MockEntry {
   id: string;
   screen: "bridge-setup";
   label: string;
   ticket: string;
+  /** v1.0.5 で足した行だけ：その状態を本物にする v1.0.5 の葉 */
+  leaf?: string;
 }
 
+// v1.0.5 の 26 行は 1 行 1 状態で持つ
+// prettier-ignore
 export const MOCKS: readonly MockEntry[] = [
   // 下絵を作ったときに見た行：K-361 UI-001
   {
@@ -187,13 +192,45 @@ export const MOCKS: readonly MockEntry[] = [
     label: "Bridge が古い：スマホで開いた（開く場所だけ）",
     ticket: "K-375",
   },
+  // v1.0.5 で足す状態（scope T3・v1.0.5 の下絵 v105-bridge から移した 26・前の 31 の行は変えない）。描き方は ./mocks-v105.tsx。leaf は v1.0.5 の葉
+  { id: "v105-web-first-mac", screen: "bridge-setup", label: "はじめて・Mac：受け取るボタン 1 つ（Apple シリコンも Intel も同じ 1 本）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-first-unknown", screen: "bridge-setup", label: "はじめて・PC の種類が分からない（Linux など）：Mac 用と Windows 用から選ぶ", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-first-win", screen: "bridge-setup", label: "はじめて・Windows：受け取るボタン 1 つ", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-taken-mac", screen: "bridge-setup", label: "受け取った・Mac（まだ署名なし：開くときの警告の越え方を開いて出す）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-taken-win", screen: "bridge-setup", label: "受け取った・Windows（署名なし：警告の越え方を開いて出す）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-take-error", screen: "bridge-setup", label: "受け取れなかった（まだ配布していない）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-verifying", screen: "bridge-setup", label: "アプリがコードを受け取った：1 往復を確かめている", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-web-verify-failed", screen: "bridge-setup", label: "確かめが通らなかった（自分の AI が動かない）：直し方ともう一度", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-same", screen: "bridge-setup", label: "もう入っている・版が同じ：ボタン 1 つでつなぐ", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-old", screen: "bridge-setup", label: "もう入っている・古い：最新に置き換えてつなぐ", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-updating", screen: "bridge-setup", label: "置き換えている（進み）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-update-failed", screen: "bridge-setup", label: "置き換えられなかった：もう一度・手で入れ直す", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-broken", screen: "bridge-setup", label: "もう入っている・壊れている（Mac）：入れ直しの手順", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-broken-win", screen: "bridge-setup", label: "もう入っている・壊れている（Windows）：入れ直しの手順", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-closed", screen: "bridge-setup", label: "前に入っていたが今は開いていない：Bridge を開く", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-installed-other-account", screen: "bridge-setup", label: "別のアカウントとつながっている：切り替える", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-env-dev", screen: "bridge-setup", label: "開発用の Kaname（localhost）で開いた：開発用の Bridge だけを見る", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-app-checking", screen: "bridge-setup", label: "Bridge のアプリの中で開いた：自分でつなぎ、1 往復を確かめている", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-ready", screen: "bridge-setup", label: "使える（1 往復が通った）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-lost", screen: "bridge-setup", label: "見続けていて切れた（この PC）：上の知らせとつなぎ直す", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-reconnecting", screen: "bridge-setup", label: "つなぎ直している（1 往復を確かめ直す）", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-lost-other", screen: "bridge-setup", label: "見続けていて切れた（ほかの PC）：その PC で開く", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-failed-row", screen: "bridge-setup", label: "見続けていて確かめが通らなくなった（つながっているが自分の AI が動かない）：使えない", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-loading", screen: "bridge-setup", label: "読み込み中", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-error", screen: "bridge-setup", label: "一覧を読めなかった", ticket: "K-1512", leaf: "T3" },
+  { id: "v105-phone", screen: "bridge-setup", label: "スマホで開いた：PC をつなぐは押せず理由の 1 行", ticket: "K-1512", leaf: "T3" },
 ];
 
-interface MockPc {
+/** v1.0.5 で足した 26（leaf のある行）。K-369 の試験が前の 31 の数と索引のリンクを数えるので、索引（page.tsx）は leaf の無い前の 31 だけを出す */
+export const MOCKS_V105: readonly MockEntry[] = MOCKS.filter((m) => m.leaf !== undefined);
+
+export interface MockPc {
   id: string;
   name: string;
   state: "live" | "asleep";
   detail: string;
+  /** v1.0.5：札を替える（確かめています・使える・使えない・切れている）。無ければ前の札（つながっている・切れている） */
+  pill?: ReactNode;
 }
 const MAC: MockPc = {
   id: "d1",
@@ -216,10 +253,30 @@ function PcIcon() {
   );
 }
 
+/** 切れている行の直し方の箱のボタン（前の形）。v1.0.5 は wake で替える（この PC は「つなぎ直す」・ほかの PC は出さない＝null） */
+const WAKE = (
+  <Button variant="outlined" className="k-pc-btn k-pc-wake" data-act="wake">
+    Bridge を起こす
+  </Button>
+);
+
 /** pc-cards.tsx の Row と同じ形（切れている行の直し方の箱も同じ文）。extra が差す所、more が「…」 */
-function MockRow({ pc, first, extra, more }: { pc: MockPc; first: boolean; extra?: ReactNode; more?: ReactNode }) {
+function MockRow({
+  pc,
+  first,
+  extra,
+  more,
+  wake = WAKE,
+}: {
+  pc: MockPc;
+  first: boolean;
+  extra?: ReactNode;
+  more?: ReactNode;
+  wake?: ReactNode;
+}) {
   const pill =
-    pc.state === "live" ? (
+    pc.pill ??
+    (pc.state === "live" ? (
       <span className="k-pc-pill" data-tone="success">
         つながっている
       </span>
@@ -227,7 +284,7 @@ function MockRow({ pc, first, extra, more }: { pc: MockPc; first: boolean; extra
       <span className="k-pc-pill" data-tone="warning">
         切れている
       </span>
-    );
+    ));
   return (
     <li className="k-pc-row" data-state={pc.state} data-device={pc.id}>
       <PcIcon />
@@ -256,9 +313,7 @@ function MockRow({ pc, first, extra, more }: { pc: MockPc; first: boolean; extra
               いつも使う PC が閉じているときは、承認したものは「実行待ち」になり、開いたら動く
             </span>
             <span className="k-pc-fix-msg">{errorText("E-CONN-001").entry.message}</span>
-            <Button variant="outlined" className="k-pc-btn k-pc-wake" data-act="wake">
-              Bridge を起こす
-            </Button>
+            {wake}
           </span>
         ) : null}
         {extra}
@@ -278,27 +333,32 @@ function MockRow({ pc, first, extra, more }: { pc: MockPc; first: boolean; extra
   );
 }
 
-interface RowSpec {
+export interface RowSpec {
   pc: MockPc;
   extra?: ReactNode;
   more?: ReactNode;
+  /** 切れている行の直し方の箱のボタン（v1.0.5）。渡さなければ前の「Bridge を起こす」 */
+  wake?: ReactNode;
 }
 
-/** add：見出しの行の「＋ PC をつなぐ」。既定は本番と同じで、つながっている PC があれば押せる形で出す。canPair＝false で押せない形と理由 */
-function Page({
-  theme,
-  rows,
-  above,
-  dialog,
-  add,
-}: {
+export interface PageProps {
   theme: Theme;
   rows: readonly RowSpec[];
   above?: ReactNode;
   dialog?: ReactNode;
-  add?: { canPair: boolean };
-}) {
-  const addPc = add ?? (rows.some((r) => r.pc.state === "live") ? { canPair: true } : null);
+  /** null＝出さない（v1.0.5 のこの PC の Bridge のカードを出すとき） */
+  add?: { canPair: boolean } | null;
+  /** v1.0.5：本文を丸ごと替える（読み込み中・失敗） */
+  body?: ReactNode;
+  /** v1.0.5：一覧の下に差す物（使った量） */
+  below?: ReactNode;
+  /** v1.0.5：外枠の Bridge の印（既定は前と同じ つながっている） */
+  connected?: boolean;
+}
+
+/** add：見出しの行の「＋ PC をつなぐ」。既定は本番と同じで、つながっている PC があれば押せる形で出す。canPair＝false で押せない形と理由 */
+export function Page({ theme, rows, above, dialog, add, body, below, connected = true }: PageProps) {
+  const addPc = add === null ? null : (add ?? (rows.some((r) => r.pc.state === "live") ? { canPair: true } : null));
   return (
     <Toaster>
       <Shell
@@ -307,7 +367,7 @@ function Page({
         crumbs={[{ label: "自分の設定", disabled: true }, { label: "PC と使った量" }]}
         workspace={{ name: "ENGINE BASE", initial: "E" }}
         member={{ name: "高本", initial: "高" }}
-        bridgeConnected
+        bridgeConnected={connected}
         theme={theme}
       >
         <div className="k-me-wrap">
@@ -317,23 +377,28 @@ function Page({
               <h1 id="connect-pc-title">PC と使った量</h1>
               <p className="k-desc">分身はあなたの PC で動く。どのワークスペースの分身も同じ PC を使う</p>
             </header>
-            {above}
-            <section className="k-pc-card" aria-labelledby="pc-list-title">
-              <div className="k-pc-card-head">
-                <h2 id="pc-list-title">つないでいる PC</h2>
-                {addPc ? <AddPcButton canPair={addPc.canPair} /> : null}
-              </div>
-              {addPc ? <AddPcReason canPair={addPc.canPair} /> : null}
-              {rows.length ? (
-                <ul className="k-pc-list">
-                  {rows.map((r, i) => (
-                    <MockRow key={r.pc.id} pc={r.pc} first={i === 0} extra={r.extra} more={r.more} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="k-pc-empty">まだありません</p>
-              )}
-            </section>
+            {body ?? (
+              <>
+                {above}
+                <section className="k-pc-card" aria-labelledby="pc-list-title">
+                  <div className="k-pc-card-head">
+                    <h2 id="pc-list-title">つないでいる PC</h2>
+                    {addPc ? <AddPcButton canPair={addPc.canPair} /> : null}
+                  </div>
+                  {addPc ? <AddPcReason canPair={addPc.canPair} /> : null}
+                  {rows.length ? (
+                    <ul className="k-pc-list">
+                      {rows.map((r, i) => (
+                        <MockRow key={r.pc.id} pc={r.pc} first={i === 0} extra={r.extra} more={r.more} wake={r.wake} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="k-pc-empty">まだありません</p>
+                  )}
+                </section>
+                {below}
+              </>
+            )}
           </section>
         </div>
       </Shell>
@@ -382,6 +447,7 @@ function connectDialog(os: Os, open: boolean) {
 }
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
+  if (id.startsWith("v105-")) return <V105View id={id} theme={theme} Page={Page} />;
   const one = (extra: ReactNode, more?: ReactNode) => (
     <Page
       theme={theme}

@@ -162,15 +162,24 @@ test.describe("K-1405 記録", () => {
     await expect(loadingBody(page)).toHaveCount(0);
   });
 
-  test("K1405-UI-004 役が分かったら閲覧（viewer）：権限なしの箱・棒 0・記録の口 0 回", async ({ page }) => {
-    const mk = await mockOps(page);
+  // 閲覧のみ（R4）も記録の口を 1 回呼び、答えの scope self で本文だけの形（K-1524・D-191.12。前の「口 0 回で権限なし」から替わった）
+  test("K1405-UI-004 役が分かったら閲覧（viewer）：記録の口 1 回・答え（scope self）で本文だけ（札 0・会社の帯 0・第 2 ナビ 0）・棒 0・権限なしの箱 0", async ({
+    page,
+  }) => {
+    const mk = await mockOps(page, { scope: "self" });
     const release = await holdMe(page);
     await openAt(page, owner.token, "/audit");
     await expect(loadingBody(page)).toBeVisible();
-    release("viewer");
-    await expect(denied(page)).toBeVisible();
-    await expect(loadingBody(page)).toHaveCount(0);
     expect(mk.count("audit")).toBe(0);
+    release("viewer");
+    await expect(page.locator(`${LOG} .k-page-sub`)).toHaveText("自分の操作と、見られるチケットの記録");
+    await expect(page.locator(`${LOG} .k-f10w-entry`)).toHaveCount(MORE.length);
+    await expect.poll(() => mk.count("audit")).toBe(1);
+    await expect(chips(page)).toHaveCount(0);
+    await expect(page.locator(".k-inv-ws")).toHaveCount(0);
+    await expect(sub(page)).toHaveCount(0);
+    await expect(loadingBody(page)).toHaveCount(0);
+    await expect(denied(page)).toHaveCount(0);
   });
 });
 

@@ -53,6 +53,9 @@ export const ROW_EXEMPT_FIELDS = {
   revokeMySession: {
     id: "端末はアカウントのもの（D-128.156・K-836）。同じログインの全部のワークスペースの端末を切るので、行の守り（sessions_tenant_read＝今のワークスペースの行だけ）の中で読むと、別のワークスペースに結んだ自分の端末が 404・同じワークスペースのほかの人の端末が 403 になる（口の決めはどちらも 404）。持ち主の確かめは DB の関数 app.me_session_revoke（account_members と for update）と契約の uuid の確かめが持つ",
   },
+  revokeMyAiConnection: {
+    id: "つないだ AI はアカウントのもの（D-191.8・K-1524）。道の :id は認証の側の表 kaname_auth.oauth_grants の行で、public の表に無く行の守りの中で読めない。同じログインの全部のワークスペースのつなぎを取り消せる（口の決めは無い・取り消し済み・ほかの人の物がどれも同じ 404）。持ち主の確かめは DB の関数 app.ai_connection_revoke_mine（account_members）と契約の uuid の確かめが持つ",
+  },
   markNoticeRead: {
     id: "運営のお知らせの行は運営だけが読める（行の守り notices_ops_all）ので、入口が行の守りの中で :id を読むと会社の人にはどのお知らせも無い（404・NOT_FOUND）になる。見える（届け先・出したか・管理者だけ）は口が DB の関数 app.member_notice_read（app.notice_for_member → app.notice_for_tenant の 1 か所）で決め、見えなければ 404 E-PAGE-001・何も書かない（K-954）",
   },

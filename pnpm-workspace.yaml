@@ -32,6 +32,7 @@ minimumReleaseAgeExclude:
   - "set-cookie-parser@3.2.2" # 2026-10-30 に出た。決める前から入っていた（D-128.124）。2026-10-30 から 21 日で外す
   - "tslib@2.9.1" # 2026-10-30 に出た。決める前から入っていた（D-128.124）。2026-10-30 から 21 日で外す
   - "dompurify@3.5.1" # 2026-12-02 に出た。弱点 GHSA-hrxw-jjj6-2g2j（high・mermaid の描画で本番に届く）の直し（D-128.124 の例外・K-1504）。2026-12-02 から 21 日（2026-12-23）で外す
+  - "cross-spawn@7.1.1" # 2026-11-28 に出た。弱点 GHSA-ghv9-86vm-4v8m（critical）・GHSA-m6qr-m48x-3xhh・GHSA-w3gc-668g-rf8f（high）の直し（入り方 apps/mcp-ui > @modelcontextprotocol/ext-apps > @modelcontextprotocol/client > cross-spawn・D-128.124 の例外・K-1516）。2026-11-28 から 21 日（2026-12-19）で外す
 
 # 部品の弱点の検査（pnpm audit・D-128.113）で見つかった、ほかの部品の中にある古い版を、同じ大きな版の中で直った版に上げる
 overrides:
@@ -41,6 +42,7 @@ overrides:
   tinypool: "^2.1.2"
   "vite@7": "^7.3.7"
   dompurify: "^3.5.0"
+  "cross-spawn@7": "^7.1.1"
 
 # 部品の弱点の検査（pnpm audit・G44）で、直った版がまだ無い知らせを、理由と見直す日をつけて 1 件ずつだけ外す（2026-11-18・PM の決め・K-301 が運ぶ）
 auditConfig:

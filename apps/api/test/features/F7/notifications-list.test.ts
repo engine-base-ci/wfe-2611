@@ -513,6 +513,7 @@ describe("K-461 知らせを読む口", () => {
     expect([...PARAM_KEYS].sort()).toEqual([
       "action",
       "approval_id",
+      "client_name",
       "decision_id",
       "device_label",
       "from_name",

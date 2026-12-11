@@ -21,7 +21,7 @@ import pathlib
 import re
 import subprocess
 
-from common import FlowError, check_head, git, head_name, now
+from common import FlowError, check_head, git, head_name, now, section
 
 FID = re.compile(r"^\s*[-・]\s*(F\d+)\s*[:：]\s*(.*)$", re.M)
 NONE_WORDS = {"", "無し", "なし", "-", "—"}
@@ -31,11 +31,6 @@ BP_KEYS = ("id", "title", "source", "mock", "unit", "touches", "writer")   # uni
 
 def _read(p: pathlib.Path) -> str:
     return p.read_text(encoding="utf-8")
-
-
-def section(text: str, heading: str) -> str | None:
-    m = re.search(rf"^##\s*{re.escape(heading)}\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
-    return m.group(1).strip() if m else None
 
 
 def targets(text: str) -> set[str]:
@@ -97,8 +92,9 @@ def confirm_problems(first: str, conf: str) -> list[str]:
 # ── 固めた版 ──
 
 def lane_base(c, name: str) -> str:
-    """係の枝（c/<版>-<係>）の版の名前"""
-    rx = (c.cfg.get("cut") or {}).get("lane_rx") or r"-[a-z][a-z0-9]*$"
+    """係の枝（c/<版>-<係>）の版の名前。係は英小文字で始まり、後ろに - と数字を持ってよい（c/<版>-fx4-1514 が版に当たらず --check が止まった・
+    2026-12-09・R-306）"""
+    rx = (c.cfg.get("cut") or {}).get("lane_rx") or r"-[a-z][a-z0-9-]*$"
     return re.sub(rx, "", name)
 
 
@@ -429,8 +425,9 @@ def no_conflict(pr: dict | None, head: str, base: str) -> None:
 
 CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github/ci・入れ直しは setup.py sync-ci の PR・台は合わせる先から取り出して動かす）
 CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py", "cutcheck.py", "gate.py", "starting.py", "mockseen.py", "decided.py",
-                 "fixflow.py", "human.py", "ticket_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "ci.py")
-# cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh））。ほかの台本は検査に要らない
+                 "fixflow.py", "human.py", "ticket_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "ci.py", "redpaper.py", "gen.py")
+# cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh）・bundle の redpaper）と、
+# CI が流す生成器の照らし（gen.py check・R-301）。ほかの台本は台に要らない
 
 
 def check_files() -> dict[str, bytes]:
@@ -482,7 +479,7 @@ def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | No
         a = gh(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")
         for art in [x for x in json.loads(a.stdout or b"{}").get("artifacts") or [] if not x.get("expired")] if a.returncode == 0 else []:
             try:
-                z = zipfile.ZipFile(io.BytesIO(gh(f"repos/{repo}/actions/artifacts/{art['id']}/zip").stdout))
+                z = zipfile.ZipFile(io.BytesIO(artifact_zip(c, repo, art["id"])))
             except zipfile.BadZipFile as e:
                 raise FlowError(f"{tid}：切る段の PR の回 {run['id']} の artifact {art.get('name')} を読めない（{e}）") from e
             if file not in z.namelist():
@@ -498,6 +495,29 @@ def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | No
         return None, None, f"切る段の検査の PR（{check_head(name)} → c/{lane_base(c, name)}）の回に {tid} の結果が無い（{len(runs)} 回を見た）{note}"
     return None, None, (f"切る段の PR の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{tid} の結果 {seen} 個を見た・"
                         f"うち {old} 個は前のスキルで流した物）{note}")
+
+
+def artifact_zip(c, repo: str, art: int) -> bytes:
+    """artifact の zip（id ごとに中身は変わらない）。一度落とした物は手元に控えて落とし直さない（検査のたびに過去の回の全部を落とし、GitHub の
+    落とす量の上限 503 Egress に当たった・2026-12-09）。一時の 5xx は 3 回まで間を空けて繰り返し、駄目なら赤（R-306）"""
+    import time  # noqa: PLC0415
+    d = c.root / ".ticket-flow" / "cache" / "artifacts"
+    p = d / f"{art}.zip"
+    if p.is_file():
+        return p.read_bytes()
+    for n in range(4):
+        r = subprocess.run(["gh", "api", f"repos/{repo}/actions/artifacts/{art}/zip"], cwd=c.root, capture_output=True)
+        err = (r.stderr or b"").decode("utf-8", "replace")
+        if r.returncode == 0:
+            d.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(".part")
+            tmp.write_bytes(r.stdout)
+            tmp.replace(p)
+            return r.stdout
+        if not re.search(r"HTTP 5\d\d|Egress", err) or n == 3:
+            break
+        time.sleep(15 * (n + 1))
+    raise FlowError(f"切る段の検査の artifact {art} が落とせない（{err.strip()[:200]}）。一時の物なら少し待って同じ命令を流す")
 
 
 def red_text(text: str, tid: str) -> str:

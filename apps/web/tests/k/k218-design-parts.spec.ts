@@ -31,7 +31,7 @@ async function open(page: Page, width: number) {
 }
 
 async function expectStyle(l: Locator, want: Record<string, string>) {
-  for (const [p, v] of Object.entries(want)) expect(await css(l, p), p).toBe(v);
+  for (const [p, v] of Object.entries(want)) await expect.poll(() => css(l, p), p).toBe(v);
 }
 
 test("K218-DS-008 幅 1440：主ボタン（md）は高さ 32・角丸 6px・13px・500・紺の地・左の余白 16px", async ({ page }) => {
@@ -50,7 +50,7 @@ test("K218-DS-008 幅 1440：主ボタン（md）は高さ 32・角丸 6px・13p
   const off = page.getByTestId("btn-disabled");
   await expect(off).toBeVisible();
   await expectDisabled(off);
-  expect(await css(off, "opacity")).toBe("0.55");
+  await expect.poll(() => css(off, "opacity")).toBe("0.55");
 });
 
 test("K218-DS-009 幅 1440：主ボタン（lg・入口）は高さ 44・角丸 8px・14px・500", async ({ page }) => {
@@ -97,7 +97,7 @@ test("K218-DS-011 入力欄（md）：幅 1440 は白地・1px #B8C0CC・角丸 
     [768, "13px"],
   ] as const) {
     await open(page, w);
-    expect(await css(page.getByTestId("input-md"), "font-size"), `幅 ${w}`).toBe(size);
+    await expect.poll(() => css(page.getByTestId("input-md"), "font-size"), `幅 ${w}`).toBe(size);
   }
 });
 
@@ -221,8 +221,8 @@ test("K218-DS-019 暗いテーマ：入力欄の地は暗いテーマの --k-car
   await context.addCookies([{ name: "k-theme", value: "dark", url: baseURL! }]);
   await open(page, 1440);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await css(page.getByTestId("input-md"), "background-color")).toBe("rgb(23, 30, 41)");
-  expect(await css(page.getByTestId("btn-outlined"), "border-top-color")).toBe("rgb(42, 52, 67)");
+  await expect.poll(() => css(page.getByTestId("input-md"), "background-color")).toBe("rgb(23, 30, 41)");
+  await expect.poll(() => css(page.getByTestId("btn-outlined"), "border-top-color")).toBe("rgb(42, 52, 67)");
 });
 
 test("K218-DS-027 帯の中のボタン（K-217）は字が body（13px）になっても高さ 30、sm は 28 のまま", async ({ page }) => {

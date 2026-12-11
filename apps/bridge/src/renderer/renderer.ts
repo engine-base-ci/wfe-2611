@@ -5,6 +5,11 @@ interface Check {
   detail: string;
   fix?: "install" | "repair" | "login" | null;
 }
+/** 窓に出す状態（main の status.ts が決める）。「つながっています」とは言わない（K-1511） */
+interface Status {
+  kind: "wait" | "ok" | "ng";
+  text: string;
+}
 interface BridgeApi {
   state(): Promise<{
     connected: boolean;
@@ -12,7 +17,12 @@ interface BridgeApi {
     connectedAt?: string;
     apiBase: string;
     browser?: string;
+    channel: "dev" | "prod";
+    port: number;
+    appName: string;
+    status: Status;
   }>;
+  onStatus(fn: (s: Status) => void): void;
   setBrowser(b: string): Promise<{ ok: boolean; message?: string }>;
   onBrowser(fn: (b: string) => void): void;
   claim(code: string): Promise<{ ok: true } | { ok: false; message: string }>;
@@ -27,12 +37,19 @@ interface BridgeApi {
 declare const bridge: BridgeApi;
 
 const $ = (id: string) => document.getElementById(id)!;
-const msg = (t: string, kind: "ok" | "ng") => ($("msg").innerHTML = `<div class="msg ${kind}">${t}</div>`);
+/** 外から来た字を HTML にしない（& < > " ' を実体に） */
+const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => ESC[c] ?? c);
+const msg = (t: string, kind: Status["kind"]) => ($("msg").innerHTML = `<div class="msg ${kind}">${esc(t)}</div>`);
 
 async function paint(): Promise<void> {
   const s = await bridge.state();
-  $("foot").textContent = `${s.deviceLabel} ／ つなぎ先 ${s.apiBase}`;
-  if (s.connected) msg("つながっています。Kaname の画面で「接続を確かめる」を押してください。", "ok");
+  document.title = s.appName;
+  const tag = $("channel");
+  tag.hidden = s.channel !== "dev";
+  if (s.channel === "dev") tag.textContent = "開発用";
+  $("foot").textContent = `${s.deviceLabel} ／ つなぎ先 ${s.apiBase} ／ 口 ${s.port}`;
+  msg(s.status.text, s.status.kind);
   const pick = document.querySelector<HTMLInputElement>(`#browser input[value="${s.browser ?? "chrome"}"]`);
   if (pick) pick.checked = true;
 }
@@ -93,7 +110,7 @@ $("go").addEventListener("click", async () => {
   const r = await bridge.claim(el.value.trim().toUpperCase());
   btn.disabled = false;
   if (r.ok) {
-    msg("つながりました。Kaname の画面で「接続を確かめる」を押してください。", "ok");
+    msg("つなぎました。使えるか確かめています（自分の AI で 1 往復）…", "wait");
     el.value = "";
   } else msg(r.message, "ng");
   void checks();
@@ -137,6 +154,8 @@ $("login-go").addEventListener("click", async () => {
   }
   void checks();
 });
+// 確かめの状態が変わったら描き直す（確かめています → 使えます → 切れた）
+bridge.onStatus((s) => msg(s.text, s.kind));
 $("recheck").addEventListener("click", () => void checks());
 $("open").addEventListener("click", () => void bridge.openKaname());
 void paint();

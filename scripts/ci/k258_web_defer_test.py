@@ -17,7 +17,7 @@ import unittest
 import yaml
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from k640_runs_on_test import default_of  # noqa: E402  変数 CI_RUNNER が無いときの台（K-640）
+from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -103,7 +103,8 @@ class WebConcurrency(unittest.TestCase):
         web = JOBS["web"]
         self.assertNotIn("concurrency", web, "web の組は回をまたいで同時に走れる（組ごとに使い捨ての VM・番号は VM の中だけ）")
         self.assertNotIn("kaname-web", WF_TEXT, "kaname-web の group が CI の定義のどこにも無い")
-        self.assertEqual(default_of(web.get("runs-on")), ["self-hosted", "linux-vm"], "組ごとに使い捨ての Linux の VM で走る（同時に走れる前提）")
+        # 台は GitHub の使い捨ての台（2026-12-04・前の自分の VM の前提は捨てた・answer=0e6a38cd9b85）。組ごとに新しい台なので同時に走れる
+        self.assertEqual(runner_of(web.get("runs-on")), HOSTED, "組ごとに使い捨ての Linux の台で走る（同時に走れる前提）")
         # 定義の頭の concurrency（同じ枝の古い回を止める）はそのまま
         self.assertEqual(WF.get("concurrency"), {"group": "${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress": True})
         # 古いコメント（Mac の台は 1 台・同時に 1 つだけ）を残さない
@@ -131,7 +132,7 @@ class OtherJobs(unittest.TestCase):
         junit = JOBS["junit"]
         self.assertIn("web", junit.get("needs") or [], "junit は web の組を待ったまま（流れた回は web の JUnit もまとめる）")
         self.assertEqual(str(junit.get("if")), "always()", "web が飛ばされた（skipped）回でも junit の組は走って緑で終わる")
-        self.assertNotIn("web", JOBS["auto-merge"].get("needs") or [], "取り込みの組は web を待たない（今までどおり）")
+        self.assertNotIn("web", JOBS.get("auto-merge", {}).get("needs") or [], "取り込みの組は web を待たない（束の形は取り込みの組を持たない・合わせは GitHub）")
         for name, job in JOBS.items():
             if name in ("web", "junit", "web-report", "web-release"):
                 continue
@@ -144,11 +145,9 @@ class OtherJobs(unittest.TestCase):
         self.assertIn("needs.web.result != 'skipped'", str(rep.get("if")).replace('"', "'"))
         self.assertNotIn("inputs.web", str(rep))
         self.assertIn("web-report", junit.get("needs") or [])
-        # K-1304：取り台の印を消す web-release も web を待つ（どの台ももう取らない後に消す）。web が飛ばされたら印が無いので一緒に飛ぶ。inputs.web は読まない
-        rel = JOBS["web-release"]
-        self.assertEqual(rel.get("needs"), ["static", "web"])
-        self.assertIn("needs.web.result != 'skipped'", str(rel.get("if")).replace('"', "'"))
-        self.assertNotIn("inputs.web", str(rel))
+        # K-1304：束の形は書き込みの権限を持たないので取り台（push）を使わず静的に割り振る（WEB_SPLIT=static）。印を消す web-release の組は無い
+        self.assertNotIn("web-release", JOBS)
+        self.assertEqual(WF["env"].get("WEB_SPLIT"), "static")
 
     def test_K258_CI_006_web_steps_kept(self):
         names = [str(s.get("name", "")) for s in JOBS["web"]["steps"]]

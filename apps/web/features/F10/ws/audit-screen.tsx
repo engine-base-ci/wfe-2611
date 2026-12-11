@@ -2,9 +2,10 @@
 // 記録（K-825・画面 audit・道 /audit）。外枠（TicketShell）の中に、口の答えの scope で 2 つの形：
 //   all（管理者）＝ワークスペースの管理の頭（WsHead）・第 2 ナビ（WsSub「記録」）・本文（LogPage・札 6 つ）
 //   groups（マネージャー）＝本文だけ（札なし・頭と第 2 ナビなし・パンくずは「記録」だけ）。
+//   self（ほかの人・閲覧のみも・K-1524・D-191.12）＝groups と同じ本文だけの形で、字は「自分の操作と、見られるチケットの記録」。
 //   読み込み中も同じ組み立てで、並びの所だけ棒（K-1405）：役が分からない間は見出しだけ（会社の帯・第 2 ナビ・道具なし）、
 //   最初の答えの前は役から形を決める（R1 があれば管理者の形）。答えの scope が違えば答えの形に替える
-//   閲覧のみ（R4）は口を呼ばずに「この画面を見る権限がありません」。R3 は口を呼び、403 か scope で決まる。続きの 403 も同じ画面に替える
+//   どの役も口を 1 回呼び、403 なら「この画面を見る権限がありません」（閲覧のみも self を読める・K-1524）。続きの 403 も同じ画面に替える
 //   絞りは URL が状態（?kind・q・member・ticket）。札は push（戻るで 1 つ前の絞り）・1 人の絞りを外すのは replace。
 //   ことばは打ちながら絞り（K-1399）、URL は history.replaceState で置き換える（頁を読み直さない）。新しい答えを待つ間は前の答えを薄く出す
 //   書き出し・消す・直すは作らない（D-154.4・D-154.25）。消した行の「戻す」は押せない形（D-145.9）
@@ -29,8 +30,6 @@ import {
 import { LogPage, type LogTab } from "./log";
 import { SCREEN, isForbidden, useAudit } from "./use-audit";
 
-/** 閲覧のみ（依頼する側）の役。記録を読めないので口を呼ばずに止める（D-154.11） */
-const NO_AUDIT_ROLE = "R4";
 /** 管理者の役（ワークスペース全体の記録を読む）。最初の答えの前の形を決める */
 const ADMIN_ROLE = "R1";
 const SECTION_LABEL = "記録";
@@ -77,8 +76,7 @@ export function AuditScreen() {
   const params = useSearchParams();
   const f = filtersFromUrl((k) => params.get(k));
   const { roles } = useMyRoles();
-  const blocked = roles?.includes(NO_AUDIT_ROLE) ?? false;
-  const q = useAudit(f, roles !== undefined && !blocked);
+  const q = useAudit(f, roles !== undefined);
   const navigate = useNavigate();
   const fetchingMore = useRef(false);
   // 最後に placeholder でない答えを読んだときの絞り（待つ間の件数の字は、出している前の答えの絞りで決める）
@@ -92,7 +90,7 @@ export function AuditScreen() {
         <LogPage entries={[]} manager={null} content={loading} />
       </Frame>
     );
-  if (blocked || isForbidden(q.error)) return <Denied />;
+  if (isForbidden(q.error)) return <Denied />;
   const pages = q.data?.pages ?? [];
   const first = pages[0];
   if (!first && !q.isError) {
@@ -101,7 +99,9 @@ export function AuditScreen() {
   }
 
   const scope: AuditScope = first?.scope ?? "all";
+  const self = scope === "self";
   const manager = scope === "groups";
+  const narrow = manager || self;
   const entries = pages.flatMap((p) => p.entries).map(toLogEntry);
   const hasMore = q.hasNextPage === true;
   const failed = !first && q.isError;
@@ -133,9 +133,10 @@ export function AuditScreen() {
       tab={f.kind}
       status={failed ? "failed" : entries.length === 0 ? "empty" : "ok"}
       manager={manager}
+      self={self}
       onSearch={search}
       onRetry={() => void q.refetch()}
-      {...(manager ? {} : { onTab: pickTab })}
+      {...(narrow ? {} : { onTab: pickTab })}
       stale={stale}
       {...(isFiltered(labelF) ? { searchLabel: countText(entries.length, hasMore) } : {})}
       {...(note ? { filterNote: note } : {})}
@@ -145,10 +146,10 @@ export function AuditScreen() {
         : {})}
     />
   );
-  return <Assembled manager={manager} page={page} />;
+  return <Assembled manager={narrow} page={page} />;
 }
 
-/** 頁の組み立て（読み込み中も読み終わった後も同じ）：マネージャー＝本文だけ／管理者＝会社の帯・第 2 ナビ「記録」・本文 */
+/** 頁の組み立て（読み込み中も読み終わった後も同じ）：マネージャーとほかの人（self）＝本文だけ／管理者＝会社の帯・第 2 ナビ「記録」・本文 */
 function Assembled({ manager, page }: { manager: boolean; page: ReactNode }) {
   if (manager) return <Frame crumbs={CRUMBS_ONE}>{page}</Frame>;
   return (

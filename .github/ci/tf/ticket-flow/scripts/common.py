@@ -273,19 +273,16 @@ class Ctx:
         import tf_gate  # noqa: PLC0415
         return tf_gate.hits(self.tests_globs, path)
 
-    def is_ci_script(self, path: str) -> bool:
-        """全部の CI の物差し（CI の台本・検査）：流す workflow（ci.workflow）と設定 ci.scripts の形（path_hits・! で外す）。
-        試験・生成物（changes_ignore：チケットの持ち物でなく合わせた後に作り直す）は物差しに数えない（design.md「測る道具を測られる版の中で直さない」）"""
-        pats = [f".github/workflows/{self.cfg['ci']['workflow']}", *((self.cfg.get("ci") or {}).get("scripts") or [])]
-        pats += ["!" + g for g in self.cfg.get("changes_ignore") or []]
-        hit = any(path_hits(path, g) for g in pats if not g.startswith("!"))
-        return hit and not any(path_hits(path, g[1:]) for g in pats if g.startswith("!")) and not self.is_test(path)
-
     def out_dir(self, tid: str) -> pathlib.Path:
         d = self.root / ".ticket-flow" / "out" / tid
         d.mkdir(parents=True, exist_ok=True)
         return d
 
+
+def section(md: str, heading: str) -> str | None:
+    """「## <heading>」の中身（次の ## まで）。節が無ければ None（fixflow・cutstage が同じこの 1 つを使う）"""
+    m = re.search(rf"^##\s*{re.escape(heading)}\s*$(.*?)(?=^##\s|\Z)", md, re.M | re.S)
+    return m.group(1).strip() if m else None
 
 
 def header_list(md: str, key: str) -> list[str] | None:
@@ -327,10 +324,6 @@ def remove_worktree(root: pathlib.Path, wt: str | os.PathLike | None, force: boo
             return str(e)[:300]
     git(root, "worktree", "prune", check=False)
     return ""
-
-
-def tree_of(root: pathlib.Path, rev: str = "HEAD") -> str:
-    return git(root, "rev-parse", f"{rev}^{{tree}}")
 
 
 def tree_files(root: pathlib.Path, rev: str, paths) -> dict[str, str]:

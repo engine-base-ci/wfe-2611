@@ -15,6 +15,28 @@
   },
   {
    "method": "POST",
+   "path": "/api/v1/action_runs/:id/progress",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::reportClaudeRunProgress",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/action_runs/:id/result",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::finishClaudeRun",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
+   ]
+  },
+  {
+   "method": "POST",
    "path": "/api/v1/action_runs/:id/stop",
    "implementation_path": "apps/api/src/routes/action_runs.ts::stopActionRun",
    "screen_ids_referencing": [
@@ -33,6 +55,28 @@
    ],
    "acts": [
     "A57"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/ai-connections",
+   "implementation_path": "apps/api/src/routes/members.ts::listAiConnections",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/ai-connections/:id",
+   "implementation_path": "apps/api/src/routes/members.ts::revokeAiConnection",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
    ]
   },
   {
@@ -234,6 +278,28 @@
    "acts": [
     "A03",
     "A96"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/auth/oauth/consent",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::getOAuthConsent",
+   "screen_ids_referencing": [
+    "login"
+   ],
+   "acts": [
+    "A13"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/auth/oauth/consent",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::decideOAuthConsent",
+   "screen_ids_referencing": [
+    "login"
+   ],
+   "acts": [
+    "A13"
    ]
   },
   {
@@ -493,6 +559,17 @@
    ]
   },
   {
+   "method": "POST",
+   "path": "/api/v1/bridge/devices/:id/probe",
+   "implementation_path": "apps/api/src/routes/sessions.ts::askDeviceProbe",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/bridge/files/:ref",
    "implementation_path": "apps/api/src/routes/attachments.ts::getFileForBridge",
@@ -650,6 +727,17 @@
    "method": "POST",
    "path": "/api/v1/bridge/pairing-codes",
    "implementation_path": "apps/api/src/routes/bridge_pairing_codes.ts::createPairingCode",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/probes/:id/result",
+   "implementation_path": "apps/api/src/routes/sessions.ts::reportProbeResult",
    "screen_ids_referencing": [
     "bridge-setup"
    ],
@@ -1519,6 +1607,28 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/v1/me/ai-connections",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::listMyAiConnections",
+   "screen_ids_referencing": [
+    "account"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/me/ai-connections/:id",
+   "implementation_path": "apps/api/src/routes/tenant_memberships.ts::revokeMyAiConnection",
+   "screen_ids_referencing": [
+    "account"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
    "method": "POST",
    "path": "/api/v1/me/avatar",
    "implementation_path": "apps/api/src/routes/members.ts::uploadAvatar",
@@ -2079,6 +2189,39 @@
    ],
    "acts": [
     "A72"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::getOpsMcpPlanCaps",
+   "screen_ids_referencing": [
+    "ops-skills"
+   ],
+   "acts": [
+    "A133"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/ops/mcp_plan_caps",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::updateOpsMcpPlanCaps",
+   "screen_ids_referencing": [
+    "ops-skills"
+   ],
+   "acts": [
+    "A133"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ops/mcp_plan_caps/impact",
+   "implementation_path": "apps/api/src/routes/ops_mcp_plan_caps.ts::previewOpsMcpPlanCaps",
+   "screen_ids_referencing": [
+    "ops-skills"
+   ],
+   "acts": [
+    "A133"
    ]
   },
   {
@@ -3370,6 +3513,28 @@
    ],
    "acts": [
     "A101"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::getTicketClaudeRun",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tickets/:id/claude-run",
+   "implementation_path": "apps/api/src/routes/action_runs.ts::startTicketClaudeRun",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A104"
    ]
   },
   {

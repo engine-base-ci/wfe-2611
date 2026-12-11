@@ -1,0 +1,614 @@
+/* v1.0.5 下絵 v105-claude-cards（係 cd1）：Claude の会話の枠と、カードの中の共通の形。
+   1) 枠（.ccf）が Claude の CSS 変数（公式 design-guidelines の Style variables の名前と値）を明るい・暗いで与える。
+      暗いは 頁の data-theme="dark"・システムの暗い・?theme=dark（.ccw[data-theme]）のどれでも。
+   2) カードの器（.ccf-card）の中では、本番の部品（components/k）が読む --k-* を Claude の変数に向け直す。
+      → カードの色・字・角は Claude の変数だけで描かれる（Kaname の色の値はカードに出ない）。
+   3) カードの中の共通の形（.ccc-*）：頭・値・行・押せない理由・送った後・下の操作。値は Claude の変数と --k-s-*（余白）だけ。 */
+
+/* ---- 1) Claude の変数（明るい） ---- */
+.ccw {
+  --color-background-primary: #ffffff;
+  --color-background-secondary: #f5f4ed;
+  --color-background-tertiary: #faf9f5;
+  --color-background-inverse: #141413;
+  --color-background-ghost: rgb(255 255 255 / 0);
+  --color-background-info: #d6e4f6;
+  --color-background-danger: #f7ecec;
+  --color-background-success: #e9f1dc;
+  --color-background-warning: #f6eedf;
+  --color-background-disabled: rgb(255 255 255 / 0.5);
+  --color-text-primary: #141413;
+  --color-text-secondary: #3d3d3a;
+  --color-text-tertiary: #73726c;
+  --color-text-inverse: #ffffff;
+  --color-text-ghost: rgb(115 114 108 / 0.5);
+  --color-text-info: #3266ad;
+  --color-text-danger: #7f2c28;
+  --color-text-success: #265b19;
+  --color-text-warning: #5a4815;
+  --color-text-disabled: rgb(20 20 19 / 0.5);
+  --color-border-primary: rgb(31 30 29 / 0.4);
+  --color-border-secondary: rgb(31 30 29 / 0.3);
+  --color-border-tertiary: rgb(31 30 29 / 0.15);
+  --color-border-inverse: rgb(255 255 255 / 0.3);
+  --color-border-ghost: rgb(31 30 29 / 0);
+  --color-border-info: #4682d5;
+  --color-border-danger: #a73d39;
+  --color-border-success: #437426;
+  --color-border-warning: #805c1f;
+  --color-border-disabled: rgb(31 30 29 / 0.1);
+  --color-ring-primary: rgb(20 20 19 / 0.7);
+  --color-ring-info: rgb(50 102 173 / 0.5);
+  --color-ring-danger: rgb(167 61 57 / 0.5);
+  /* 字（公式は "Anthropic Sans, sans-serif"。下絵の台に Anthropic Sans が無いので日本語の字を後ろに足す） */
+  --font-sans: "Anthropic Sans", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-text-xs-size: 12px;
+  --font-text-sm-size: 14px;
+  --font-text-md-size: 16px;
+  --font-text-lg-size: 20px;
+  --font-heading-sm-size: 14px;
+  --font-heading-md-size: 16px;
+  --font-heading-lg-size: 20px;
+  --font-text-xs-line-height: 1.4;
+  --font-text-sm-line-height: 1.4;
+  --font-text-md-line-height: 1.4;
+  --font-heading-md-line-height: 1.4;
+  --font-heading-lg-line-height: 1.25;
+  --border-radius-xs: 4px;
+  --border-radius-sm: 6px;
+  --border-radius-md: 8px;
+  --border-radius-lg: 10px;
+  --border-radius-xl: 12px;
+  --border-radius-full: 9999px;
+  --border-width-regular: 0.5px;
+  --shadow-hairline: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  color-scheme: light;
+}
+
+/* ---- 1) Claude の変数（暗い） ---- */
+.ccw[data-theme="dark"],
+:root[data-theme="dark"] .ccw:not([data-theme="light"]) {
+  --color-background-primary: #30302e;
+  --color-background-secondary: #262624;
+  --color-background-tertiary: #141413;
+  --color-background-inverse: #faf9f5;
+  --color-background-ghost: rgb(48 48 46 / 0);
+  --color-background-info: #253e5f;
+  --color-background-danger: #602a28;
+  --color-background-success: #1b4614;
+  --color-background-warning: #483a0f;
+  --color-background-disabled: rgb(48 48 46 / 0.5);
+  --color-text-primary: #faf9f5;
+  --color-text-secondary: #c2c0b6;
+  --color-text-tertiary: #9c9a92;
+  --color-text-inverse: #141413;
+  --color-text-ghost: rgb(156 154 146 / 0.5);
+  --color-text-info: #80aadd;
+  --color-text-danger: #ee8884;
+  --color-text-success: #7ab948;
+  --color-text-warning: #d1a041;
+  --color-text-disabled: rgb(250 249 245 / 0.5);
+  --color-border-primary: rgb(222 220 209 / 0.4);
+  --color-border-secondary: rgb(222 220 209 / 0.3);
+  --color-border-tertiary: rgb(222 220 209 / 0.15);
+  --color-border-inverse: rgb(20 20 19 / 0.15);
+  --color-border-ghost: rgb(222 220 209 / 0);
+  --color-border-info: #4682d5;
+  --color-border-danger: #cd5c58;
+  --color-border-success: #599130;
+  --color-border-warning: #a87829;
+  --color-border-disabled: rgb(222 220 209 / 0.1);
+  --color-ring-primary: rgb(250 249 245 / 0.7);
+  --color-ring-info: rgb(128 170 221 / 0.5);
+  --color-ring-danger: rgb(205 92 88 / 0.5);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ccw:not([data-theme="light"]) {
+    --color-background-primary: #30302e;
+    --color-background-secondary: #262624;
+    --color-background-tertiary: #141413;
+    --color-background-inverse: #faf9f5;
+    --color-background-ghost: rgb(48 48 46 / 0);
+    --color-background-info: #253e5f;
+    --color-background-danger: #602a28;
+    --color-background-success: #1b4614;
+    --color-background-warning: #483a0f;
+    --color-background-disabled: rgb(48 48 46 / 0.5);
+    --color-text-primary: #faf9f5;
+    --color-text-secondary: #c2c0b6;
+    --color-text-tertiary: #9c9a92;
+    --color-text-inverse: #141413;
+    --color-text-ghost: rgb(156 154 146 / 0.5);
+    --color-text-info: #80aadd;
+    --color-text-danger: #ee8884;
+    --color-text-success: #7ab948;
+    --color-text-warning: #d1a041;
+    --color-text-disabled: rgb(250 249 245 / 0.5);
+    --color-border-primary: rgb(222 220 209 / 0.4);
+    --color-border-secondary: rgb(222 220 209 / 0.3);
+    --color-border-tertiary: rgb(222 220 209 / 0.15);
+    --color-border-inverse: rgb(20 20 19 / 0.15);
+    --color-border-ghost: rgb(222 220 209 / 0);
+    --color-border-info: #4682d5;
+    --color-border-danger: #cd5c58;
+    --color-border-success: #599130;
+    --color-border-warning: #a87829;
+    --color-border-disabled: rgb(222 220 209 / 0.1);
+    --color-ring-primary: rgb(250 249 245 / 0.7);
+    --color-ring-info: rgb(128 170 221 / 0.5);
+    --color-ring-danger: rgb(205 92 88 / 0.5);
+    color-scheme: dark;
+  }
+}
+
+/* ---- 幅の器（[id] の頁が 700・375・広い を並べる） ---- */
+.ccw-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--k-s-lg);
+  padding: var(--k-s-md);
+}
+.ccw {
+  container: ccw / inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 700px;
+  min-width: 0;
+}
+.ccw[data-w="375"] {
+  max-width: 375px;
+}
+.ccw[data-w="wide"] {
+  max-width: 1040px;
+}
+.ccw-cap {
+  display: block;
+  margin: 0 0 var(--k-s-xs);
+  font-size: 12px;
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- Claude の会話の枠（灰色の簡単な枠） ---- */
+.ccf {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md);
+  border-radius: var(--border-radius-xl);
+  background: var(--color-background-tertiary);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-text-md-size);
+  line-height: var(--font-text-md-line-height);
+  min-width: 0;
+}
+.ccf *,
+.ccf *::before,
+.ccf *::after {
+  box-sizing: border-box;
+}
+.ccf p {
+  margin: 0;
+}
+.ccf-user {
+  justify-self: end;
+  max-width: 85%;
+  padding: var(--k-s-sm) var(--k-s-md);
+  border-radius: var(--border-radius-xl);
+  background: var(--color-background-secondary);
+  overflow-wrap: anywhere;
+}
+.ccf-reply {
+  overflow-wrap: anywhere;
+}
+/* 道具を使った行（Claude の側の表示）。つないだサービスのアイコン＝Kaname の本物の印（KanameSymbol）はここだけ。カードの中には描かない */
+.ccf-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  justify-self: start;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0 var(--k-s-sm);
+  border: var(--border-width-regular) solid var(--color-border-tertiary);
+  border-radius: var(--border-radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+.ccf-tool .k-brand-symbol {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.ccf-tool-name {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* カードの器（Claude が描く縁：_meta.ui.prefersBorder=true の形）。中身は高さに合わせて伸び、中で縦に巻き取らない */
+.ccf-card {
+  container: ccf-card / inline-size;
+  min-width: 0;
+  border: var(--border-width-regular) solid var(--color-border-tertiary);
+  border-radius: var(--border-radius-xl);
+  background: var(--color-background-primary);
+  overflow: hidden;
+}
+/* 全画面の形（web・デスクトップ）：Claude の頭の帯（× で閉じる）と、下の入力欄は Claude の物 */
+.ccf[data-mode="fullscreen"] {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.ccf-fs-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-height: 44px;
+  padding: 0 var(--k-s-md);
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+  font-size: var(--font-text-sm-size);
+  font-weight: var(--font-weight-semibold);
+}
+.ccf-fs-bar .k-brand-symbol {
+  width: 16px;
+  height: 16px;
+}
+.ccf-fs-close {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  font-weight: var(--font-weight-normal);
+}
+.ccf[data-mode="fullscreen"] .ccf-card {
+  border: 0;
+  border-radius: 0;
+}
+.ccf-composer {
+  margin: var(--k-s-md);
+  padding: var(--k-s-sm) var(--k-s-md);
+  border: var(--border-width-regular) solid var(--color-border-secondary);
+  border-radius: var(--border-radius-xl);
+  background: var(--color-background-primary);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-sm-size);
+}
+.ccf-mobile-note {
+  display: none;
+  padding: var(--k-s-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-sm-size);
+}
+/* モバイルは全画面を出さない（「Kaname で開く」でブラウザの Kaname へ）。下絵では 375 の器に注を出す */
+@container ccw (max-width: 480px) {
+  .ccf-mobile-note {
+    display: block;
+  }
+  .ccf[data-mode="fullscreen"] > :not(.ccf-mobile-note) {
+    display: none;
+  }
+}
+
+/* ---- 2) カードの中では本番の部品の --k-* を Claude の変数に向ける ---- */
+.ccf-card {
+  --k-font: var(--font-sans);
+  --k-primary: var(--color-ring-primary);
+  --k-on-surface: var(--color-text-primary);
+  --k-on-surface-variant: var(--color-text-secondary);
+  --k-surface-variant: var(--color-background-secondary);
+  --k-card: var(--color-background-primary);
+  --k-select: var(--color-background-secondary);
+  --k-table-head: var(--color-background-primary);
+  --k-line: var(--color-border-tertiary);
+  --k-line-soft: var(--color-border-tertiary);
+  --k-error: var(--color-text-danger);
+  --k-primary-hover: var(--color-background-inverse);
+  --k-text-body: var(--font-text-sm-size);
+  --k-lh-body: var(--font-text-sm-line-height);
+  --k-text-body-sm: var(--font-text-xs-size);
+  --k-lh-body-sm: var(--font-text-xs-line-height);
+  --k-text-body-md: var(--font-text-sm-size);
+  --k-text-label-md: var(--font-text-xs-size);
+  --k-fw-label-md: var(--font-weight-normal);
+  --k-fw-h3: var(--font-weight-semibold);
+  --k-r-sm: var(--border-radius-xs);
+  --k-r-md: var(--border-radius-md);
+  --k-r-card: var(--border-radius-lg);
+  --k-r-full: var(--border-radius-full);
+  /* ボタン：主＝Claude の反転の面・従＝縁だけ。字は 2 つの太さ（普通・強め）だけ */
+  --k-c-button-primary-bg: var(--color-background-inverse);
+  --k-c-button-primary-fg: var(--color-text-inverse);
+  --k-c-button-primary-text: var(--font-text-sm-size);
+  --k-c-button-primary-lh: var(--font-text-sm-line-height);
+  --k-c-button-primary-fw: var(--font-weight-semibold);
+  --k-c-button-primary-radius: var(--border-radius-md);
+  --k-c-button-primary-height: 36px;
+  --k-c-button-outlined-bg: var(--color-background-ghost);
+  --k-c-button-outlined-fg: var(--color-text-primary);
+  --k-c-button-outlined-border: var(--border-width-regular) solid var(--color-border-primary);
+  --k-c-button-outlined-fw: var(--font-weight-semibold);
+  --k-c-button-disabled-opacity: 0.5;
+  /* 札：状態の淡い面と濃い字（Claude の意味の色） */
+  --k-st-success-container: var(--color-background-success);
+  --k-st-on-success-container: var(--color-text-success);
+  --k-st-warning-container: var(--color-background-warning);
+  --k-st-on-warning-container: var(--color-text-warning);
+  --k-st-danger-container: var(--color-background-danger);
+  --k-st-on-danger-container: var(--color-text-danger);
+  --k-st-progress-container: var(--color-background-info);
+  --k-st-on-progress-container: var(--color-text-info);
+  --k-tertiary-container: var(--color-background-secondary);
+  --k-on-tertiary-container: var(--color-text-secondary);
+  /* 帯 */
+  --k-c-callout-info-bg: var(--color-background-info);
+  --k-c-callout-info-fg: var(--color-text-info);
+  --k-c-callout-info-radius: var(--border-radius-md);
+  --k-c-callout-warn-bg: var(--color-background-warning);
+  --k-c-callout-warn-fg: var(--color-text-warning);
+  --k-c-callout-warn-radius: var(--border-radius-md);
+  --k-c-callout-danger-bg: var(--color-background-danger);
+  --k-c-callout-danger-fg: var(--color-text-danger);
+  --k-c-callout-danger-radius: var(--border-radius-md);
+  font-family: var(--font-sans);
+  font-size: var(--font-text-sm-size);
+  line-height: var(--font-text-sm-line-height);
+  color: var(--color-text-primary);
+}
+.ccf-card :focus-visible {
+  outline: 2px solid var(--color-ring-primary);
+  outline-offset: 2px;
+}
+/* モバイルの幅：押す所は 44 以上（公式の決まり） */
+@container ccf-card (max-width: 480px) {
+  .ccc {
+    --k-c-button-primary-height: 44px;
+  }
+}
+
+/* ---- 3) カードの中の共通の形 ---- */
+.ccc {
+  display: grid;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md);
+  min-width: 0;
+}
+.ccc h2,
+.ccc h3,
+.ccc p,
+.ccc dl,
+.ccc dd,
+.ccc ul {
+  margin: 0;
+  padding: 0;
+}
+.ccc-head {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ccc-title {
+  font-size: var(--font-heading-md-size);
+  line-height: var(--font-heading-md-line-height);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.ccc-sub,
+.ccc-cap {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+/* 値（4〜5 個まで） */
+.ccc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--k-s-sm) var(--k-s-md);
+}
+.ccc-fact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ccc-fact dt {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+}
+.ccc-fact dd {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+/* 行（選ぶと会話に送る）。1 行 44 以上 */
+.ccc-rows {
+  list-style: none;
+  display: grid;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccc-row {
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccc-row-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--k-s-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--k-s-xs) var(--k-s-xs);
+  border: 0;
+  /* ホバーの面は 4 つの角とも丸める（K-1413 の決まり・下絵と本物のカードで同じ） */
+  border-radius: var(--border-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ccc-row-btn:hover {
+  background: var(--color-background-secondary);
+}
+.ccc-row[data-picked] .ccc-row-btn {
+  background: var(--color-background-secondary);
+}
+.ccc-row-title {
+  display: grid;
+  min-width: 0;
+}
+.ccc-row-title b {
+  font-weight: var(--font-weight-normal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ccc-row-meta {
+  display: contents;
+}
+.ccc-row-who,
+.ccc-row-due {
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  white-space: nowrap;
+}
+.ccc-row-due[data-late] {
+  color: var(--color-text-danger);
+}
+@container ccf-card (max-width: 480px) {
+  .ccc-row-btn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: var(--k-s-sm) var(--k-s-xs);
+  }
+  .ccc-row-title b {
+    white-space: normal;
+  }
+  .ccc-row-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--k-s-sm);
+    flex-wrap: wrap;
+  }
+}
+/* 押せない理由（灰のボタンの近くに字で。ホバーに頼らない） */
+.ccc-why {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+.ccc-why svg,
+.ccc-sent svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+}
+/* 送った後 */
+.ccc-sent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-xs);
+  color: var(--color-text-success);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+/* 空・エラーの中身（見出し＋1 文） */
+.ccc-state {
+  display: grid;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-sm) 0;
+}
+.ccc-state-title {
+  font-size: var(--font-text-sm-size);
+  font-weight: var(--font-weight-semibold);
+}
+.ccc-state p {
+  color: var(--color-text-secondary);
+}
+/* 読み込み中（最後の形と同じ並びの棒。回る印は使わない） */
+.ccc-skel {
+  display: grid;
+  gap: var(--k-s-sm);
+}
+.ccc-skel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-height: 28px;
+}
+/* 下の操作（2 つまで）。モバイルは縦に並べて全幅（指の届く下） */
+.ccc-acts {
+  display: grid;
+  gap: var(--k-s-sm);
+}
+.ccc-acts-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--k-s-sm);
+  flex-wrap: wrap;
+}
+.ccc-acts-note {
+  margin-right: auto;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+}
+@container ccf-card (max-width: 480px) {
+  .ccc-acts-row {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .ccc-acts-row .k-btn {
+    width: 100%;
+  }
+  .ccc-acts-note {
+    margin-right: 0;
+    text-align: center;
+  }
+  .ccc .ccc-wide-only {
+    display: none;
+  }
+}
+/* 決まり違反の印（操作 3 つ以上・値 6 つ以上を渡したとき。下絵の間に気付くため赤で出す） */
+.ccc-rule-broken {
+  padding: var(--k-s-sm);
+  border: 1px dashed var(--color-border-danger);
+  color: var(--color-text-danger);
+  font-size: var(--font-text-xs-size);
+}
+
+/* 全画面の形の見える絞り（メニューにしない）と、表の中の題名のボタン */
+.ccc-filters {
+  display: flex;
+  gap: var(--k-s-sm);
+  flex-wrap: wrap;
+}
+.ccc-filters .k-btn[aria-pressed="true"] {
+  background: var(--color-background-secondary);
+  border-color: var(--color-border-primary);
+}
+.ccc-link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-secondary);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

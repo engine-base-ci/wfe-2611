@@ -39,10 +39,10 @@ for (const w of [1440, 375]) {
   }) => {
     await open(page, w);
     const head = page.locator("header.k-page-head");
-    expect(await css(head, "background-color")).toBe(WHITE);
-    expect(await css(head, "border-bottom-width")).toBe("1px");
-    expect(await css(head, "border-bottom-style")).toBe("solid");
-    expect(await css(head, "border-bottom-color")).toBe(LINE);
+    await expect.poll(() => css(head, "background-color")).toBe(WHITE);
+    await expect.poll(() => css(head, "border-bottom-width")).toBe("1px");
+    await expect.poll(() => css(head, "border-bottom-style")).toBe("solid");
+    await expect.poll(() => css(head, "border-bottom-color")).toBe(LINE);
     const hb = await box(head);
     const tb = await box(head.locator("h1"));
     expect(Math.abs(tb.x - hb.x - 24)).toBeLessThanOrEqual(1);
@@ -54,10 +54,10 @@ test("K217-UI-002 見出しの h1 は 18px・700・行の高さ 28.8px・字は 
   await open(page, 1440);
   const h1 = page.locator("header.k-page-head h1");
   await expect(h1).toHaveText("チケット");
-  expect(await css(h1, "font-size")).toBe("18px");
-  expect(await css(h1, "font-weight")).toBe("700");
-  expect(await css(h1, "line-height")).toBe("28.8px");
-  expect(await css(h1, "color")).toBe(INK);
+  await expect.poll(() => css(h1, "font-size")).toBe("18px");
+  await expect.poll(() => css(h1, "font-weight")).toBe("700");
+  await expect.poll(() => css(h1, "line-height")).toBe("28.8px");
+  await expect.poll(() => css(h1, "color")).toBe(INK);
 });
 
 test("K217-UI-003 幅 1440：補足は 13px・灰（#4A5563）で、見出しと同じ行（縦の真ん中の差 4px 以内・見出しの右）", async ({
@@ -66,8 +66,8 @@ test("K217-UI-003 幅 1440：補足は 13px・灰（#4A5563）で、見出しと
   await open(page, 1440);
   const sub = page.locator("header.k-page-head .k-page-sub");
   await expect(sub).toHaveText("すべてのグループ");
-  expect(await css(sub, "font-size")).toBe("13px");
-  expect(await css(sub, "color")).toBe(MUTED);
+  await expect.poll(() => css(sub, "font-size")).toBe("13px");
+  await expect.poll(() => css(sub, "color")).toBe(MUTED);
   const s = await box(sub);
   const t = await box(page.locator("header.k-page-head h1"));
   expect(Math.abs(s.y + s.height / 2 - (t.y + t.height / 2))).toBeLessThanOrEqual(4);
@@ -104,7 +104,7 @@ test("K217-UI-006 本文の箱（.k-page）：帯は箱の幅いっぱい（左�
   expect(Math.abs(sec.x - b.x - 24)).toBeLessThanOrEqual(1);
   expect(Math.abs(b.x + b.width - 24 - (sec.x + sec.width))).toBeLessThanOrEqual(1);
   expect(Math.abs(sec.y - (h.y + h.height) - 16)).toBeLessThanOrEqual(1);
-  expect(await css(body, "padding-bottom")).toBe("40px");
+  await expect.poll(() => css(body, "padding-bottom")).toBe("40px");
 });
 
 test("K217-UI-007 区画の見出し h2 は 16px・700・行の高さ 27.2px・下に 1px の線・下の余白 6px・上 28px・下 8px", async ({
@@ -124,15 +124,15 @@ test("K217-UI-007 区画の見出し h2 は 16px・700・行の高さ 27.2px・�
     "border-bottom-style": "solid",
     "border-bottom-color": LINE,
   };
-  for (const [p, v] of Object.entries(want)) expect(await css(h2, p), p).toBe(v);
+  for (const [p, v] of Object.entries(want)) await expect.poll(() => css(h2, p), p).toBe(v);
 });
 
 test("K217-UI-008 区画の本文の段落は 13px・行の高さ 22.1px・字は #131B27", async ({ page }) => {
   await open(page, 1440);
   const p = page.locator(".k-section p:not(.k-pre)").first();
-  expect(await css(p, "font-size")).toBe("13px");
-  expect(await css(p, "line-height")).toBe("22.1px");
-  expect(await css(p, "color")).toBe(INK);
+  await expect.poll(() => css(p, "font-size")).toBe("13px");
+  await expect.poll(() => css(p, "line-height")).toBe("22.1px");
+  await expect.poll(() => css(p, "color")).toBe(INK);
 });
 
 for (const w of [1440, 375]) {
@@ -141,7 +141,7 @@ for (const w of [1440, 375]) {
   }) => {
     await open(page, w);
     const pres = page.locator(".k-pre");
-    expect(await css(pres.first(), "white-space")).toBe("pre-wrap");
+    await expect.poll(() => css(pres.first(), "white-space")).toBe("pre-wrap");
     const lh = parseFloat(await css(pres.first(), "line-height"));
     expect((await box(pres.first())).height).toBeGreaterThanOrEqual(lh * 2 - 1);
     const long = await box(pres.nth(1));
@@ -154,22 +154,22 @@ for (const w of [1440, 375]) {
 test("K217-UI-010 箇条（.k-list）は左に 20px・黒丸・項目は 13px", async ({ page }) => {
   await open(page, 1440);
   const ul = page.locator(".k-section ul.k-list");
-  expect(await css(ul, "padding-left")).toBe("20px");
-  expect(await css(ul, "list-style-type")).toBe("disc");
-  expect(await css(ul.locator("li").first(), "font-size")).toBe("13px");
+  await expect.poll(() => css(ul, "padding-left")).toBe("20px");
+  await expect.poll(() => css(ul, "list-style-type")).toBe("disc");
+  await expect.poll(() => css(ul.locator("li").first(), "font-size")).toBe("13px");
 });
 
 test("K217-UI-011 文字のリンク（.k-link）は紺（#22345C）・下線。キーボードで移ると 2px の紺の輪", async ({ page }) => {
   await open(page, 1440);
   const a = page.locator("a.k-link").first();
-  expect(await css(a, "color")).toBe(PRIMARY);
-  expect(await css(a, "text-decoration-line")).toBe("underline");
+  await expect.poll(() => css(a, "color")).toBe(PRIMARY);
+  await expect.poll(() => css(a, "text-decoration-line")).toBe("underline");
   await a.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(a).toBeFocused();
-  expect(await css(a, "outline-width")).toBe("2px");
-  expect(await css(a, "outline-color")).toBe(PRIMARY);
+  await expect.poll(() => css(a, "outline-width")).toBe("2px");
+  await expect.poll(() => css(a, "outline-color")).toBe(PRIMARY);
 });
 
 for (const w of [1440, 375]) {
@@ -178,9 +178,9 @@ for (const w of [1440, 375]) {
   }) => {
     await open(page, w);
     const row = page.locator(".k-row").first();
-    expect(await css(row, "display")).toBe("flex");
-    expect(await css(row, "column-gap")).toBe("8px");
-    expect(await css(row, "flex-wrap")).toBe("wrap");
+    await expect.poll(() => css(row, "display")).toBe("flex");
+    await expect.poll(() => css(row, "column-gap")).toBe("8px");
+    await expect.poll(() => css(row, "flex-wrap")).toBe("wrap");
     const [a, b] = [await box(row.locator("> *").nth(0)), await box(row.locator("> *").nth(1))];
     if (Math.abs(a.y - b.y) < 2) expect(Math.round(b.x - (a.x + a.width))).toBe(8);
     else expect(b.y).toBeGreaterThan(a.y);
@@ -199,8 +199,8 @@ test("K217-UI-013 クラスの無い見出し（.k-root の下）は h1 18px・h
     ["h3", "13px"],
   ] as const) {
     const h = bare.locator(tag);
-    expect(await css(h, "font-size"), tag).toBe(size);
-    expect(await css(h, "font-weight"), tag).toBe("700");
+    await expect.poll(() => css(h, "font-size"), tag).toBe(size);
+    await expect.poll(() => css(h, "font-weight"), tag).toBe("700");
   }
 });
 
@@ -225,8 +225,8 @@ test("K217-UI-014 暗いテーマ：帯の地は暗いテーマの --k-card、�
   const card = await tok("--k-card");
   const primary = await tok("--k-primary");
   expect(card).not.toBe(WHITE);
-  expect(await css(page.locator("header.k-page-head"), "background-color")).toBe(card);
-  expect(await css(page.locator("a.k-link").first(), "color")).toBe(primary);
+  await expect.poll(() => css(page.locator("header.k-page-head"), "background-color")).toBe(card);
+  await expect.poll(() => css(page.locator("a.k-link").first(), "color")).toBe(primary);
 });
 
 test("K217-UI-015 台帳（scripts/ci/class_ledger.json）に、この部品が定義した 7 つの名前の undefined の行が残っていない", () => {
@@ -290,9 +290,9 @@ for (const w of [1440, 375]) {
     const hb = await box(head);
     const h1 = head.locator("h1");
     await expect(h1).toHaveText("承認待ち");
-    expect(await css(h1, "font-size")).toBe("18px");
-    expect(await css(h1, "font-weight")).toBe("700");
-    expect(await css(head, "background-color")).toBe(WHITE);
+    await expect.poll(() => css(h1, "font-size")).toBe("18px");
+    await expect.poll(() => css(h1, "font-weight")).toBe("700");
+    await expect.poll(() => css(head, "background-color")).toBe(WHITE);
     expect(Math.abs(hb.x - root.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(hb.width - root.width)).toBeLessThanOrEqual(1);
     expect(Math.abs((await box(h1)).x - hb.x - 24)).toBeLessThanOrEqual(1);
@@ -306,9 +306,9 @@ test("K217-UI-018 入口の枠（/legal/terms）の見出しは変わらない�
   const res = await page.goto("/legal/terms");
   expect(res?.status()).toBe(200);
   const h1 = page.locator(".k-legal h1").first();
-  expect(await css(h1, "font-size")).toBe("20px");
-  expect(await css(h1, "text-align")).toBe("left");
-  expect(await css(page.locator(".k-legal h2").first(), "font-size")).toBe("15px");
+  await expect.poll(() => css(h1, "font-size")).toBe("20px");
+  await expect.poll(() => css(h1, "text-align")).toBe("left");
+  await expect.poll(() => css(page.locator(".k-legal h2").first(), "font-size")).toBe("15px");
   const k = readFileSync(join(ROOT, "apps/web/components/k/k.css"), "utf8");
   expect(k).toContain(":where(.k-root:not(.k-auth)) :where(h1");
 });
@@ -478,7 +478,7 @@ test("K217-UI-022 帯の中の sm のボタン（data-size=sm）は sm の高さ
   await open(page, 1440);
   const sm = page.locator('header.k-page-head .k-btn[data-size="sm"]').first();
   await expect(sm).toBeVisible();
-  expect(await css(sm, "min-height")).toBe("28px");
+  await expect.poll(() => css(sm, "min-height")).toBe("28px");
   expect(Math.abs((await box(sm)).height - 28)).toBeLessThanOrEqual(1);
 });
 

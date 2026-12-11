@@ -14,7 +14,7 @@ export default function MockF3PcIndex() {
       <section aria-label="bridge-setup">
         <h2>bridge-setup</h2>
         <ul>
-          {MOCKS.map((m) => (
+          {MOCKS.filter((m) => m.leaf === undefined).map((m) => (
             <li key={m.id}>
               <Link href={`/dev/mock/f3-pc/${m.id}`}>{m.label}</Link>（{m.ticket}）
             </li>

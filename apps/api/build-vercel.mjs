@@ -80,6 +80,8 @@ mkdirSync(join(fn, "assets"), { recursive: true });
 for (const f of ["NotoSansJP-Regular.ttf", "OFL.txt"]) {
   copyFileSync(join(here, "../../packages/billing/assets", f), join(fn, "assets", f));
 }
+// MCP の口の印（K-1516・serverInfo.icons）。apps/api/src/mcp/server.ts が 1 本の横の assets から読む
+copyFileSync(join(here, "src/mcp/kaname-icon-128.png"), join(fn, "assets", "kaname-icon-128.png"));
 writeFileSync(
   join(fn, ".vc-config.json"),
   JSON.stringify(

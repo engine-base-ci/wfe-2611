@@ -1,0 +1,77 @@
+{
+ "reads_ok": {
+  "apps/api/test/features/contract/k144.d/K-1524.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・K-1004 と同じ形）・K-1524"
+ },
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/hooks/ai-connections.ts",
+    "apps/api/src/features/F10/ai/connections.ts",
+    "apps/api/src/features/F10/audit/lines.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/ai-connections.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/ai/ai-shape.ts",
+    "apps/web/features/F10/ws/audit-shape.ts",
+    "apps/web/features/F10/account/sessions-shape.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1524-ai-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/ai/use-ai-connections.ts",
+    "apps/web/features/F10/ai/ai-parts.tsx",
+    "apps/web/features/F10/ai/me-ai-screen.tsx",
+    "apps/web/features/F10/ai/ws-ai-screen.tsx",
+    "apps/web/features/F10/ai/ai.css",
+    "apps/web/app/(work)/account/ai/page.tsx",
+    "apps/web/app/(work)/workspace/ai/page.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/render-v105-ai.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/frame.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1524-ai-connections.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/me-sub.tsx",
+    "apps/web/features/F10/account/me-shell.tsx",
+    "apps/web/features/F10/invite/views.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1524-ai-connections.spec.ts",
+    "apps/web/tests/k/k350-stage4-mock.spec.ts",
+    "apps/web/tests/k/k1113-shell-words.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/ws/audit-screen.tsx",
+    "apps/web/features/F10/ws/log.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1524-ai-connections.spec.ts",
+    "apps/web/tests/k/k825-audit.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F10/ai-connections.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/features/F1/terms.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_me_ai_connections.test.ts",
+    "apps/api/test/generated/get_ai_connections.test.ts",
+    "apps/api/test/generated/delete_ai_connections_id.test.ts"
+   ]
+  }
+ ]
+}

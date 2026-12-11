@@ -248,6 +248,76 @@ class AuthorGate(Repo):
         self.assert_red(code, out, bad)
 
 
+GITHUB = ("GitHub", "noreply@github.com")
+
+
+class GithubPrMerge(Repo):
+    """v1.0.5 の版の回：GitHub が PR を合わせて作ったコミット（author は合わせた人の GitHub の名義）を見ない。手で書いた物は見る"""
+
+    def commit_msg(self, who: tuple[str, str], msg: str, committer: tuple[str, str]) -> str:
+        self.n += 1
+        (self.t / f"f{self.n}.txt").write_text(str(self.n), encoding="utf-8")
+        git(self.t, "add", "-A")
+        git(self.t, "-c", f"user.name={committer[0]}", "-c", f"user.email={committer[1]}",
+            "commit", "-q", "-m", msg, f"--author={who[0]} <{who[1]}>")
+        return git(self.t, "rev-parse", "--short=7", "HEAD")
+
+    def bundles(self) -> None:
+        """版の束の並び（11_tickets/bundles/v1.0.5.yaml・JSON の形）を組織の名義で 1 本積む"""
+        (self.t / "11_tickets" / "bundles").mkdir(parents=True)
+        (self.t / "11_tickets" / "bundles" / "v1.0.5.yaml").write_text(
+            json.dumps({"version": "v1.0.5", "bundles": [{"id": "v1.0.5-3", "tickets": ["K-1"], "depends_on": []}]}), encoding="utf-8")
+        self.commit(ORG)
+
+    def pr_merge(self, msg: str, branch: str) -> str:
+        """GitHub の合わせと同じ形（親 2 つ・committer が GitHub・author は合わせた人の個人の名義）"""
+        git(self.t, "merge", "-q", "--no-ff", "--no-commit", branch)
+        git(self.t, "-c", f"user.name={GITHUB[0]}", "-c", f"user.email={GITHUB[1]}",
+            "commit", "-q", "-m", msg, f"--author={PERSONAL[0]} <{PERSONAL[1]}>")
+        self.assertEqual(len(git(self.t, "log", "-1", "--format=%P").split()), 2, "親 2 つ（試験の前提）")
+        return git(self.t, "rev-parse", "--short=7", "HEAD")
+
+    def test_V105_AG_013_github_pr_merges_are_not_checked(self) -> None:
+        """V105-AG-013 committer が GitHub の、親 2 つの「Merge pull request #<数> from」と親 1 つの「… (#<数>)」か束の並びに在る束の形の件名は見ない。入ってきた側は見る"""
+        self.bundles()
+        squash = self.commit_msg(PERSONAL, "fix: 何か (#7)", GITHUB)
+        squash_b = self.commit_msg(PERSONAL, "v1.0.5-3 feat: 束 1 本（K-1）", GITHUB)   # 束の PR を束の件名で合わせた（PR の番号なし）
+        git(self.t, "checkout", "-q", "-b", "side")
+        inside = self.commit(ORG)
+        git(self.t, "checkout", "-q", "main")
+        merge = self.pr_merge("Merge pull request #6 from engine-base-ci/b/v1.0.5-2", "side")
+        code, out = self.gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 本を見た", out)                       # 束の並びを積んだ 1 本と入ってきた側の 1 本だけ
+        self.assertIn("PR の合わせ 3 本は見ない", out)
+        for s in (squash, squash_b, merge):
+            self.assertNotIn(s, out)
+        self.assertNotIn(inside, out)
+
+    def test_V105_AG_014_hand_made_or_lookalike_is_still_checked(self) -> None:
+        """V105-AG-014 GitHub の画面で手で書いた物（件名に PR の番号が無い・束の並びに無い束の番号）・committer を似せた物・入ってきた側の個人の名義は赤"""
+        self.bundles()
+        web = self.commit_msg(PERSONAL, "Update README.md", GITHUB)
+        nob = self.commit_msg(PERSONAL, "v1.0.5-9 feat: 並びに無い束", GITHUB)
+        alike = self.commit_msg(PERSONAL, "fix: 何か (#8)", ("GitHub", "noreply@github.example"))
+        git(self.t, "checkout", "-q", "-b", "side")
+        inside = self.commit(PERSONAL)
+        git(self.t, "checkout", "-q", "main")
+        self.pr_merge("Merge pull request #9 from engine-base-ci/b/v1.0.5-2", "side")
+        code, out = self.gate()
+        self.assert_red(code, out, web, nob, alike, inside)
+
+    def test_V105_AG_015_unreadable_bundle_list_is_red(self) -> None:
+        """V105-AG-015 束の並びが読めなければ（黙って束の形を通さず）赤で訳を出す"""
+        (self.t / "11_tickets" / "bundles").mkdir(parents=True)
+        (self.t / "11_tickets" / "bundles" / "v1.0.5.yaml").write_text("{bundles: [", encoding="utf-8")
+        self.commit(ORG)
+        code, out = self.gate()
+        self.assertEqual(code, 1, out)
+        self.assertIn("束の並び", out)
+        self.assertNotIn("本を見た", out)
+
+
 class CiDefinition(Repo):
     def test_K206_AG_012_ci_runs_gate_with_scope_base(self) -> None:
         """K206-AG-012 CI の static の組に名義の検査の段があり、どの回でも流れ、比べる元は範囲の段の出力。設定はドメインだけで、--config 無しで読める"""

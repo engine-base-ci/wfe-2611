@@ -1,0 +1,35 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F12/ops-plan-mcp/**",
+    "apps/web/app/(ops)/ops/skills/plans/mcp/**",
+    "apps/web/app/(ops)/ops/skills/plans/history/**",
+    "apps/web/features/F12/ops2/views-plans.tsx",
+    "apps/web/features/F12/ops2/plans-screen.tsx",
+    "apps/web/features/F12/ops2/plan-history-screen.tsx",
+    "apps/web/components/k/switch.tsx",
+    "apps/web/components/k/switch.css",
+    "apps/web/app/(dev)/dev/mock/f12-ops2/**",
+    "apps/web/tests/k/ops-plan-mcp-mock.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1518-plan-mcp.spec.ts", "apps/web/tests/k/k1518-plan-mcp-save.spec.ts",
+    "apps/web/test/k1518-plan-mcp-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/notice/notice-text.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1518-plan-mcp-shape.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1518-plan-mcp.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
+  "apps/web/tests/k/k1518-plan-mcp-save.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
+  "apps/web/test/k1518-plan-mcp-shape.test.ts": "答えの見本 apps/web/tests/k/ops-plan-mcp-mock.ts と apps/web/tests/k/ops-plans-mock.ts を読む（画面の外の純粋な関数の試験）・K-1518"
+ }
+}

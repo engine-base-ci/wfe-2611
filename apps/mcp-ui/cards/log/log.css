@@ -1,0 +1,108 @@
+/* K-1523 カード「記録」だけの形（下絵 cards/confirm-log.css の記録の分）。共通の形と --k-* の付け替えは K-1519 の lib/theme.css。
+   色・字・角・影は Claude の CSS 変数だけ。足す値（32px・44px・2px・5.5em）は K-1523.md「足す値」の表のとおり。Kaname の印はカードに描かない。 */
+
+/* 範囲の切り替え（見える切り替え・メニューなし）。幅 480 以下は全幅・高さ 44 */
+.ccl-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px;
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+}
+.ccl-seg button {
+  min-height: 32px;
+  padding: 0 var(--k-s-md);
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-text-xs-size);
+  cursor: pointer;
+}
+.ccl-seg button[aria-pressed="true"] {
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-hairline);
+}
+.ccl-seg button:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+.ccl-seg button[aria-pressed="true"]:disabled {
+  color: var(--color-text-primary);
+}
+
+/* 記録の行（会話の中は 4 行まで）：時刻・誰が（Claude からの札）・何を・どれに */
+.ccl-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.ccl-log > li {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 2px var(--k-s-md);
+  padding: var(--k-s-sm) 0;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccl-log > li:first-child {
+  border-top: 0;
+}
+.ccl-when {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+  font-variant-numeric: tabular-nums;
+}
+.ccl-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ccl-what b {
+  font-weight: var(--font-weight-semibold);
+}
+.ccl-target {
+  grid-column: 2;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  overflow-wrap: anywhere;
+}
+/* 全画面の行の対象（番号のボタン）：字の形のまま下線で押せると示す */
+.ccl-target-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-info);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 全画面の形：日の見出し */
+.ccl-day {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-heading-xs-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+@container card (max-width: 480px) {
+  .ccl-seg {
+    width: 100%;
+  }
+  .ccl-seg button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+  .ccl-log > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ccl-target {
+    grid-column: 1;
+  }
+}

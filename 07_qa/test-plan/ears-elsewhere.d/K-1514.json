@@ -1,0 +1,60 @@
+{
+ "ops": {
+  "getOAuthConsent": {
+   "file": "apps/api/test/features/F1/oauth-consent.test.ts",
+   "reason": "許可の頼みは、Claude から始めた頼み（/oauth/authorize・CIMD の身元）と同じログインのワークスペースの状態で答えが変わる。生成の試験の種では作れない（K-1514）",
+   "covers": {
+    "test_get_auth_oauth_consent_ok": "K1514-API-008",
+    "test_get_auth_oauth_consent_shape": "K1514-API-008",
+    "test_get_auth_oauth_consent_rejected_401": "K1514-API-009",
+    "test_get_auth_oauth_consent_not_found": "K1514-API-009",
+    "test_get_auth_oauth_consent_rejected_422": "K1514-API-009",
+    "test_get_auth_oauth_consent_terms_pending": "K1514-API-036",
+    "test_get_auth_oauth_consent_mfa_pending": "K1514-API-036",
+    "test_get_auth_oauth_consent_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_get_auth_oauth_consent_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_auth_oauth_consent_rejected_403": "本人だけの口（契約の self）で、役や権限の束を見ない。つなげない会社は 403 でなく一覧に出さない（K1514-API-010）",
+    "test_get_auth_oauth_consent_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）"
+   }
+  },
+  "decideOAuthConsent": {
+   "file": "apps/api/test/features/F1/oauth-consent.test.ts",
+   "reason": "許す・断るは、頼みの状態・選んだワークスペースの状態・本人確認の取り直しで答えが変わり、答えに 1 回きりのコードが入る。生成の試験の種では作れない（K-1514）",
+   "covers": {
+    "test_post_auth_oauth_consent_ok": "K1514-API-011",
+    "test_post_auth_oauth_consent_shape": "K1514-API-011",
+    "test_post_auth_oauth_consent_rejected_403": "K1514-API-012",
+    "test_post_auth_oauth_consent_rejected_403_2": "K1514-API-013",
+    "test_post_auth_oauth_consent_rejected_422": "K1514-API-014",
+    "test_post_auth_oauth_consent_rejected_422_2": "K1514-API-012",
+    "test_post_auth_oauth_consent_not_found": "K1514-API-031",
+    "test_post_auth_oauth_consent_session_unresolved": "K1514-API-028",
+    "test_post_auth_oauth_consent_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_auth_oauth_consent_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_auth_oauth_consent_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_post_auth_oauth_consent_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）",
+    "test_post_auth_oauth_consent_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。読む口の K1514-API-036 が同じ入口を見る",
+    "test_post_auth_oauth_consent_rejected_401": "ログインなしは全部の口で同じ 1 か所の入口（op.ts）が 401 にする。同じ入口を読む口の K1514-API-009 が見る"
+   }
+  }
+ }
+}

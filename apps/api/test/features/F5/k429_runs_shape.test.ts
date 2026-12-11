@@ -3,7 +3,7 @@
 //   契約の fuzz（Schemathesis）の揺れに頼らず、決めた形の入力と答えを直に確かめる。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 //   決め（控え帳 answer=f0f290e785a9）：422 は契約に書ける形の誤りだけ・検査の例外は足さない。
 //     ① phase・status が空の行は「AI に任せた実行」ではない（実行を作る 4 つの道はどれも両方を入れる）ので、読む関数が返さない（1 件は 404・一覧は外す）。契約の形（phase・status は文字）は変えない
-//     ② 一覧の問い合わせ（limit・cursor・sort）は、契約に書いた形（limit 1〜200・cursor は数 1〜9 桁・sort は表の列名 27 個）だけを受け、外れたら 422・欄の名前つき
+//     ② 一覧の問い合わせ（limit・cursor・sort）は、契約に書いた形（limit 1〜200・cursor は数 1〜9 桁・sort は表の列名 34 個）だけを受け、外れたら 422・欄の名前つき
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Person } from "../fixture.js";
@@ -146,11 +146,11 @@ describe("K-429 一覧の問い合わせは契約の形だけを受ける（limi
     expect(await k.n("select count(*) as n from action_runs")).toBe(before);
   });
 
-  it("K429-API-007 入力 × sort が契約の enum の列名（28 個・契約の文字から読む・K-485 が taken_over_at を足した）と、空の sort：どれも 200（契約が許す形を断らない）", async () => {
+  it("K429-API-007 入力 × sort が契約の enum の列名（34 個・契約の文字から読む・K-485 が taken_over_at を、K-1532 が agent・last_report_at・asking・stop_kind・claude_events・claude_result を足した）と、空の sort：どれも 200（契約が許す形を断らない）", async () => {
     const t = await k.ticket(owner);
     await delegateOk(k, owner, t);
     const names = contractSortEnum();
-    expect(names.length, "契約の enum を読めた").toBe(28);
+    expect(names.length, "契約の enum を読めた").toBe(34);
     expect(names).toContain("created_at");
     for (const name of names) {
       const r = await runs(owner, t, `?sort=${name}`);

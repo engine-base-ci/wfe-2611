@@ -1,0 +1,37 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261206131700_mcp_plan_caps.sql",
+    "packages/db/policies/20261206131700_mcp_plan_caps.sql",
+    "apps/api/src/features/F12/ops/mcp-plan-caps.ts",
+    "apps/api/src/hooks/ops-mcp-plan-caps.ts",
+    "packages/billing/src/mcp-plan.ts",
+    "packages/billing/src/index.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F7/notifications/kinds.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts",
+    "apps/api/test/features/F7/notifications-list.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_ops_mcp_plan_caps.test.ts",
+    "apps/api/test/generated/post_ops_mcp_plan_caps_impact.test.ts",
+    "apps/api/test/generated/put_ops_mcp_plan_caps.test.ts"
+   ]
+  }
+ ]
+}

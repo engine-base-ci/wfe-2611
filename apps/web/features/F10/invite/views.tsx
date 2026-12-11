@@ -9,7 +9,7 @@
 //     スマホは 1 人 1 行（丸いアイコン・名前とメール・役割の札）。小窓はメールを入れる欄・入れたメールの並び・グループと役割を段に分ける
 import Link from "next/link";
 import type { ReactNode, SyntheticEvent } from "react";
-import { ClipboardList, Settings, SlidersHorizontal, Users, X, type LucideIcon } from "lucide-react";
+import { Bot, ClipboardList, Settings, SlidersHorizontal, Users, X, type LucideIcon } from "lucide-react";
 import {
   Badge,
   Button,
@@ -58,7 +58,7 @@ export function WsHead({ name, initial, known = true }: { name: string; initial:
 }
 
 /** 第 2 ナビの項目のキー */
-export type WsSubKey = "members" | "rules" | "log" | "settings";
+export type WsSubKey = "members" | "rules" | "log" | "ai" | "settings";
 interface SubItem {
   key: WsSubKey;
   label: string;
@@ -70,6 +70,7 @@ const WS_ITEMS: readonly SubItem[] = [
   { key: "members", label: "メンバー", icon: Users, href: "#members" },
   { key: "rules", label: "チケットの設定", icon: SlidersHorizontal, href: "/workspace/ticket-settings" },
   { key: "log", label: "記録", icon: ClipboardList, href: "/audit" },
+  { key: "ai", label: "つないだ AI", icon: Bot, href: "/workspace/ai" },
   { key: "settings", label: "設定", icon: Settings, href: "/settings/company" },
 ];
 

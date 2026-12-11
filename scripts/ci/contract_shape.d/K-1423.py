@@ -10,9 +10,11 @@ NO_REQUIRED_INPUTS = {
     "updateTicketPriority": "送った欄だけ直す（K-1423）。name・color_key・dir・reason_required のどれか 1 つは要る（空の体は形の決まり INPUT_RULES で 422）",
 }
 PATH_PATTERNS = {}
+# 名前は NUL を 1 字も含まず、見える字を 1 つは持つ（05_flow/screen_api.d/K-1423.py と同じ・K-387 と同じ形）
+_NAME = "^[^\\u0000]*[^\\s\\u0000-\\u001f\\u007f][^\\u0000]*$"
 VALUE_RANGES = {
-    "createTicketPriority": {"name": {"pattern": "\\S", "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
-    "updateTicketPriority": {"name": {"pattern": "\\S", "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
+    "createTicketPriority": {"name": {"pattern": _NAME, "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
+    "updateTicketPriority": {"name": {"pattern": _NAME, "maxLength": 20}, "color_key": {"enum": list(_COLORS)}, "dir": {"enum": list(_DIRS)}},
     "reorderTicketPriorities": {"priority_ids": {"minItems": 1}},
 }
 UNEXPRESSIBLE_422 = {}

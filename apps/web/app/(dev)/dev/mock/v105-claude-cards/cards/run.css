@@ -1,0 +1,269 @@
+/* v1.0.5 下絵 v105-claude-cards（係 cd3）カード「実行の進み」。
+   色・字・角は Claude の CSS 変数（公式 design-guidelines の名前）だけ。値そのものは frame.tsx（cd1）が明るい／暗いで与える。
+   本番の部品（k-btn・k-badge・k-callout・k-skel-bar・k-run-steps）の k の値を、カードの中だけ Claude の変数に向ける。 */
+.cr,
+.cr-panel {
+  --k-c-button-primary-bg: var(--color-background-inverse);
+  --k-c-button-primary-fg: var(--color-text-inverse);
+  --k-primary-hover: var(--color-background-inverse);
+  --k-c-button-primary-radius: var(--border-radius-md);
+  --k-c-button-primary-height: 36px;
+  --k-c-button-primary-pad: 0 14px;
+  --k-c-button-primary-text: var(--font-text-sm-size);
+  --k-c-button-primary-lh: var(--font-text-sm-line-height);
+  --k-c-button-primary-fw: var(--font-weight-semibold);
+  --k-c-button-outlined-bg: transparent;
+  --k-c-button-outlined-fg: var(--color-text-primary);
+  --k-c-button-outlined-border: var(--border-width-regular) solid var(--color-border-primary);
+  --k-c-button-outlined-fw: var(--font-weight-semibold);
+  --k-c-button-outlined-pad: 0 14px;
+  --k-error: var(--color-text-danger);
+  --k-r-full: var(--border-radius-full);
+  --k-r-sm: var(--border-radius-sm);
+  --k-text-label-md: var(--font-text-xs-size);
+  --k-fw-label-md: var(--font-weight-medium);
+  --k-lh-body-sm: var(--font-text-xs-line-height);
+  --k-text-body: var(--font-text-sm-size);
+  --k-lh-body: var(--font-text-sm-line-height);
+  --k-fw-h3: var(--font-weight-semibold);
+  --k-surface-variant: var(--color-background-secondary);
+  --k-on-surface-variant: var(--color-text-secondary);
+  --k-st-success-container: var(--color-background-success);
+  --k-st-on-success-container: var(--color-text-success);
+  --k-st-warning-container: var(--color-background-warning);
+  --k-st-on-warning-container: var(--color-text-warning);
+  --k-st-danger-container: var(--color-background-danger);
+  --k-st-on-danger-container: var(--color-text-danger);
+  --k-st-progress-container: var(--color-background-info);
+  --k-st-on-progress-container: var(--color-text-info);
+  --k-c-callout-info-radius: var(--border-radius-md);
+  --k-c-callout-info-bg: var(--color-background-info);
+  --k-c-callout-info-fg: var(--color-text-info);
+  --k-c-callout-warn-bg: var(--color-background-warning);
+  --k-c-callout-warn-fg: var(--color-text-warning);
+  --k-c-callout-danger-bg: var(--color-background-danger);
+  --k-c-callout-danger-fg: var(--color-text-danger);
+  --k-c-run-step-text: var(--font-text-xs-size);
+  --k-c-run-step-lh: var(--font-text-xs-line-height);
+  --k-c-run-step-fw: var(--font-weight-normal);
+  --k-c-run-step-fg: var(--color-text-tertiary);
+  --k-c-run-step-border-top: 4px solid var(--color-border-tertiary);
+  --k-c-run-step-done-border-top: 4px solid var(--color-border-success);
+  --k-c-run-step-now-border-top: 4px solid var(--color-border-info);
+  --k-c-run-step-now-fg: var(--color-text-primary);
+  --k-c-run-step-now-fw: var(--font-weight-semibold);
+  container-type: inline-size;
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-text-sm-size);
+  line-height: var(--font-text-sm-line-height);
+}
+
+/* カード（会話の中・高さは中身に合わせる・中に縦の巻き取りなし） */
+.cr {
+  background: var(--color-background-primary);
+  border: var(--border-width-regular) solid var(--color-border-primary);
+  border-radius: var(--border-radius-xl);
+  padding: 16px;
+}
+.cr-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cr-title {
+  margin: 0;
+  font-size: var(--font-heading-md-size);
+  line-height: var(--font-heading-md-line-height);
+  font-weight: var(--font-weight-semibold);
+}
+.cr-sub {
+  margin: 2px 0 0;
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+  color: var(--color-text-tertiary);
+}
+.cr .k-run-steps > li,
+.cr-panel .k-run-steps > li {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+}
+.cr-vals {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.cr-vals > div {
+  display: grid;
+  grid-template-columns: 8.5em 1fr;
+  gap: 12px;
+}
+.cr-vals dt {
+  padding-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+.cr-vals dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cr-quote {
+  color: var(--color-text-secondary);
+}
+.cr-tm {
+  margin-right: 6px;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.cr[data-off] .cr-title,
+.cr[data-off] .cr-vals dd {
+  color: var(--color-text-disabled);
+}
+.cr-note {
+  margin-top: 12px;
+}
+.cr-why {
+  margin: 12px 0 0;
+  padding: 6px 10px;
+  border-radius: var(--border-radius-sm);
+  background: var(--color-background-warning);
+  color: var(--color-text-warning);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+.cr-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.cr .k-btn:focus-visible,
+.cr-panel .k-btn:focus-visible {
+  outline: 2px solid var(--color-ring-primary);
+  outline-offset: 2px;
+}
+.cr .k-btn[data-variant="danger"] {
+  background: var(--color-background-danger);
+  border: var(--border-width-regular) solid var(--color-border-danger);
+}
+/* 押せない：隠さず灰（aria-disabled でフォーカスは残し、訳を aria-describedby で読む） */
+.cr .k-btn[aria-disabled="true"] {
+  opacity: 1;
+  background: var(--color-background-disabled);
+  color: var(--color-text-disabled);
+  border: var(--border-width-regular) solid var(--color-border-disabled);
+}
+.cr-narrow {
+  display: none;
+}
+
+/* 読み込み中：最後の形と同じ並びの棒 */
+.cr-skel {
+  display: grid;
+  gap: 10px;
+}
+.cr-skel-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.cr-skel-btn {
+  width: 120px;
+  height: 36px;
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+}
+.cr-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 幅 440 以下（モバイル・狭い横の面）：値は縦に・押す所は 44 以上・広い形の代わりに Kaname で開く */
+@container (max-width: 440px) {
+  .cr-vals > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  /* 狭い幅は 2 つの押す所を縦に並べる（横に 2 つ並べると字がはみ出す・12-06 PM13 が写しで見た） */
+  .cr .k-btn {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+  .cr-wide {
+    display: none;
+  }
+  .cr-narrow {
+    display: inline;
+  }
+  .cr-skel-btn {
+    flex: 1 1 0;
+    height: 44px;
+  }
+}
+
+/* 横の面・全画面（web・デスクトップ）。ここだけ中を巻き取ってよい */
+.cr-panel {
+  display: flex;
+  flex-direction: column;
+  height: 560px;
+  background: var(--color-background-primary);
+  border: var(--border-width-regular) solid var(--color-border-tertiary);
+  border-radius: var(--border-radius-xl);
+  overflow: hidden;
+}
+.cr-panel-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+}
+.cr-panel-host {
+  padding: 0 6px;
+  border: 1px dashed var(--color-border-secondary);
+  border-radius: var(--border-radius-sm);
+}
+.cr-panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+}
+.cr-log {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.cr-log > li {
+  display: grid;
+  grid-template-columns: 3.2em 4.6em 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.cr-kind {
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+}
+.cr-panel-foot {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr .k-skel-bar {
+    animation: none;
+  }
+}

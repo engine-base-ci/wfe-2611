@@ -381,6 +381,14 @@
    "boundary": false,
    "lines": []
   },
+  "ops_mcp_plan_caps": {
+   "writes": [
+    "F12"
+   ],
+   "reads": [],
+   "boundary": false,
+   "lines": []
+  },
   "ops_members": {
    "writes": [
     "F12"
@@ -552,13 +560,18 @@
   },
   "tenant_memberships": {
    "writes": [
+    "F1",
     "F10",
     "F4"
    ],
    "reads": [],
    "boundary": true,
    "lines": [
+    "F1→F10",
+    "F1→F4",
+    "F10→F1",
     "F10→F4",
+    "F4→F1",
     "F4→F10"
    ]
   },

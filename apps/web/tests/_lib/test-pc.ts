@@ -92,6 +92,30 @@ export function testPc(label: string): TestPc {
     return r;
   };
   const notHere = async () => ({ ok: false, message: "試験の PC ではしない" });
+  // 1 往復の確かめ（K-1510・K-1511）：知らせの答えに確かめ { id, challenge } が在れば、本物の Bridge の自分の AI が合図をそのまま
+  //   返した時と同じ体（ok・answer＝合図）を答えの口へ 1 回送る。試験の PC は AI を動かさない（合図を返す AI を演じる）。
+  //   答えに確かめが無い（前の版の Kaname・もう答えた）なら何もしない。答えの口が断ったら止める（黙って checking のままにしない）
+  const answered = new Set<string>();
+  const answerProbe = async (beatReply: Response, session: string): Promise<void> => {
+    if (!beatReply.ok) return;
+    const j = (await beatReply.json()) as {
+      data?: { probe?: { id?: unknown; challenge?: unknown } };
+    } | null; // 合図の 2xx の返事は JSON の作り（読めなければ試験を赤にして訳を出す）
+    const p = j?.data?.probe;
+    if (!p || typeof p.id !== "string" || typeof p.challenge !== "string" || answered.has(p.id)) return;
+    answered.add(p.id);
+    const r = await fromThisPc(`${API}/api/v1/bridge/probes/${encodeURIComponent(p.id)}/result`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-bridge-session": session,
+        "user-agent": b.pairing.BRIDGE_UA,
+        "idempotency-key": `probe-${p.id}`,
+      },
+      body: JSON.stringify({ ok: true, answer: p.challenge }),
+    });
+    if (!r.ok) throw new Error(`試験の PC の確かめの答えが断られた（${r.status}）`);
+  };
   return {
     label,
     machineId,
@@ -104,6 +128,7 @@ export function testPc(label: string): TestPc {
         headers: { "content-type": "application/json", "x-bridge-session": token, "user-agent": b.pairing.BRIDGE_UA },
         body: JSON.stringify({ health: [], protocol: b.protocol }),
       });
+      await answerProbe(r, token);
       return r.status;
     },
     openLocal: async () => {

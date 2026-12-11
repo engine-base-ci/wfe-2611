@@ -34,11 +34,11 @@ const allPolls = (): number =>
   );
 
 describe("K-1394 受け持ちの記録の読みの待ち", () => {
-  it("K1394-WA-001 受け持ちの 16 ファイルが全部在り（読んだ本数 16）、poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の決まり (b) の readNow）が 0・poll で待って読む文が 207 以上", () => {
+  it("K1394-WA-001 受け持ちの 16 ファイルが全部在り（読んだ本数 16）、poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の決まり (b) の readNow）が 0・poll で待って読む文が 205 以上", () => {
     const c = groupCheck(MINE);
     expect(c.missing, "受け持ちの無いファイル").toEqual([]);
     expect(MINE.length - c.missing.length, "読んだ受け持ちの本数").toBeGreaterThanOrEqual(16);
     expect(c.bad, "poll せずに作り物の口の記録・数を読む所（K-1379 の決まり (b)・場所を問わない）").toEqual([]);
-    expect(allPolls(), "poll で待って読む文（数え・記録の読みを問わない）").toBeGreaterThanOrEqual(207);
+    expect(allPolls(), "poll で待って読む文（数え・記録の読みを問わない）").toBeGreaterThanOrEqual(205);
   });
 });

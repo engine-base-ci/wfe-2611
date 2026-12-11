@@ -19,6 +19,8 @@ import argparse, json, os, re, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 from build_index import load, parent_map, prefer_descendants  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "scripts", "ci"))
+import ci_scope_pending  # noqa: E402  束の回：同じ版のまだ入っていない束のチケットは KC4・KC7 で見ない（その束の回と版の回で見る）
 
 CHOKE = {f"C{i}" for i in range(1, 9)}
 
@@ -52,6 +54,11 @@ def main() -> int:
     v1a = [x["id"] for ph in F["backbone"] for x in ph["acts"] if x.get("release") == "v1"]
     ops = {e["operation_id"]: e for e in E}
     fails: list[tuple[str, str]] = []
+    pending, err = ci_scope_pending.read_file(os.environ)
+    if err:
+        print(f"FAIL — {err}")
+        return 1
+    pend = set(pending["tickets"])
 
     owner_s: dict = {}
     for t in ts:
@@ -77,7 +84,7 @@ def main() -> int:
 
     m = []
     for t in ts:
-        if not leaf(t):
+        if not leaf(t) or t["id"] in pend:
             continue
         cp = set(t.get("choke_points", []))
         if not cp and not t.get("choke_none"):
@@ -124,6 +131,8 @@ def main() -> int:
     for e in E:
         o = e["operation_id"]
         exp = owner_o.get(o, [])
+        if pend and any(t["id"] in pend for t in exp):
+            continue   # 持ち主にまだ入っていない束のチケットがいる口は、その束の回と版の回で見る
         if len(exp) > 1:
             m7.append(f"{o}（{'・'.join(t['id'] for t in exp)}）")
             continue

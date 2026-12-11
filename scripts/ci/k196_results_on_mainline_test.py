@@ -205,7 +205,11 @@ class Definition(unittest.TestCase):
         g61 = [s for s in steps if str(s.get("name", "")).startswith("G61 ")]
         self.assertEqual(len(g61), 1)
         cond = str(g61[0].get("if", ""))
-        for word in ("scope", "full", "gates"):
+        # 束の形（2026-12-09・ci_scope_bundle.py）：束の範囲の回（出力 bundle が true）だけ道が当たるときに絞る。
+        #   全部の回とチケットの回は bundle が false なので必ず流れる。この 1 つの形だけを許し、残りに回の種類の条件が無いかを見る
+        bundle = " && (steps.scope.outputs.bundle != 'true' || contains(steps.scope.outputs.gates, ',61,'))"
+        cond = cond.replace(bundle, "", 1)
+        for word in ("scope", "full", "gates", "bundle"):
             self.assertNotIn(word, cond, "G61 を回の種類で飛ばさない")
         run = str(g61[0]["run"])
         self.assertIn("ci_results.py check", run)

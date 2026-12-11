@@ -194,19 +194,19 @@ test("K481-UI-020 今日は日付の丸だけ（セルの四角に枠・影を�
   const todayCell = cellOf(page, "11月2日（月）");
   const todayDate = dateBtn(page, "11月2日（月）");
   const css = (l: Locator, prop: string) => l.evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop);
-  expect(await css(todayDate, "background-color"), "今日の丸は濃い地").not.toBe("rgba(0, 0, 0, 0)");
-  expect(await css(todayCell, "box-shadow"), "今日のセルを影で囲まない").toBe("none");
-  expect(await css(todayCell, "outline-style"), "今日のセルを枠で囲まない").toBe("none");
+  await expect.poll(() => css(todayDate, "background-color"), "今日の丸は濃い地").not.toBe("rgba(0, 0, 0, 0)");
+  await expect.poll(() => css(todayCell, "box-shadow"), "今日のセルを影で囲まない").toBe("none");
+  await expect.poll(() => css(todayCell, "outline-style"), "今日のセルを枠で囲まない").toBe("none");
   const other = cellOf(page, "11月5日（木）");
   await expect(other).not.toHaveAttribute("data-selected", /.*/);
   await dateBtn(page, "11月5日（木）").click();
   await expect(other).toHaveAttribute("data-selected", "true");
   const date = dateBtn(page, "11月5日（木）");
-  expect(await css(date, "outline-style"), "選んだ日の丸の外に輪").toBe("solid");
-  expect(await css(date, "outline-width")).toBe("2px");
-  expect(await css(date, "outline-offset")).toBe("2px");
-  expect(await css(other, "outline-style"), "選んだ日のセルを四角で囲まない").toBe("none");
-  expect(await css(other, "box-shadow")).toBe("none");
+  await expect.poll(() => css(date, "outline-style"), "選んだ日の丸の外に輪").toBe("solid");
+  await expect.poll(() => css(date, "outline-width")).toBe("2px");
+  await expect.poll(() => css(date, "outline-offset")).toBe("2px");
+  await expect.poll(() => css(other, "outline-style"), "選んだ日のセルを四角で囲まない").toBe("none");
+  await expect.poll(() => css(other, "box-shadow")).toBe("none");
 });
 
 test("K481-UI-003 前の月・次の月・今日：「次の月」で見出しが「2026年 12月」・口は due_from＝2026-11-29（12/01 を含む格子の最初の日）で読み直し、「前の月」「今日」で 11 月に戻る（口は月ごとに 1 回・戻ったときは読み直す）", async ({

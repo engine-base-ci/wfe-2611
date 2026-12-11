@@ -23,6 +23,11 @@ TESTPLAN = ROOT / "05_flow" / "build_testplan.py"
 WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 LEDGER_CAP_ROWS = 1303       # 台帳を入れた時点の行の数（K-261・Q の指摘 6 つを入れた後）。減らすだけ
 LEDGER_CAP_COUNT = 1427      # 台帳を入れた時点の生の値の数（count の和）
+EXEMPT_PATHS = [             # 外しに載せてよい物（外の製品の器の下絵・answer=275f90cdaa3a）。増やさない
+    "apps/web/app/(dev)/dev/mock/v105-claude-cards/frame.css",
+    "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/run.css",
+    "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/confirm-log.css",
+]
 
 DESIGN = """---
 colors:
@@ -472,6 +477,62 @@ class D8(unittest.TestCase):
         t.put("web/p.tsx", f"export const P = () => <p style={body[:-3]}, padding: \"12px\" }}}} />;\n")
         self.assertEqual(t.run("--raw-lengths").returncode, 1, "長い style 属性の後ろに足して緑")
 
+    def test_K261_RL_025_exempt(self) -> None:
+        """K261-RL-025 外し（raw_lengths.exempt：外の製品の器の CSS を道で外す・answer=275f90cdaa3a）：
+        訳つきの (dev) の下の .css は D8 に出ない／訳の無い外し・(dev) の外（本番の道）の外し・無い道・フォルダの外しは赤／
+        外したファイルの外の生の値は今までどおり赤"""
+        dev = "web/app/(dev)/mock/claude/frame.css"
+        other_dev = "web/app/(dev)/mock/claude/run.css"
+        raw = ".frame { padding: 10px 12px; gap: 6px; }\n"
+
+        def cfg(*exempt: dict) -> dict:
+            c = json.loads(json.dumps(BASE_CFG))
+            c["raw_lengths"]["exempt"] = list(exempt)
+            return c
+
+        why = "外の製品（Claude）の器の見た目を写した下絵。Kaname のトークンにしない"
+        # 訳つきの外しは通る
+        t = self.tree(".a { gap: var(--k-s-sm); }\n", cfg=cfg({"path": dev, "reason": why}))
+        t.put(dev, raw)
+        r = t.run("--raw-lengths")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(d8_lines(r.stdout), [])
+        self.assertRegex(r.stdout, r"D8_生の長さ: 0 件")
+        # 訳の無い外しは赤（訳が空・訳の鍵が無い）
+        for bad in ({"path": dev, "reason": "  "}, {"path": dev}):
+            with self.subTest(bad=bad):
+                t = self.tree(".a { gap: var(--k-s-sm); }\n", cfg=cfg(bad))
+                t.put(dev, raw)
+                r = t.run("--raw-lengths")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertTrue(any("exempt" in ln and "訳" in ln for ln in d8_lines(r.stdout)), r.stdout)
+        # (dev) の外（本番の道）の外しは赤：訳つきでも外さない（web/a.css の生の値も赤のまま）
+        t = self.tree(raw, cfg=cfg({"path": "web/a.css", "reason": why}))
+        r = t.run("--raw-lengths")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        lines = d8_lines(r.stdout)
+        self.assertTrue(any("exempt" in ln and "本番" in ln and "web/a.css" in ln for ln in lines), r.stdout)
+        self.assertTrue(any(ln.startswith("D8 web/a.css:1") for ln in lines), r.stdout)
+        # 無い道・フォルダ・.css でない物の外しは赤
+        for path in ("web/app/(dev)/mock/claude/none.css", "web/app/(dev)/mock/claude", "web/app/(dev)/mock/claude/x.tsx"):
+            with self.subTest(path=path):
+                t = self.tree(".a { gap: var(--k-s-sm); }\n", cfg=cfg({"path": path, "reason": why}))
+                t.put(dev, ".frame { gap: var(--k-s-sm); }\n")
+                t.put("web/app/(dev)/mock/claude/x.tsx", "export const X = () => null;\n")
+                r = t.run("--raw-lengths")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertTrue(any("exempt" in ln and path in ln for ln in d8_lines(r.stdout)), r.stdout)
+        # 外したファイルの外の生の値は今までどおり赤（同じ (dev) の置き場の別のファイル・本番の CSS）
+        t = self.tree(".b { margin: 4px; }\n", cfg=cfg({"path": dev, "reason": why}))
+        t.put(dev, raw)
+        t.put(other_dev, ".run { width: 720px; }\n")
+        r = t.run("--raw-lengths")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        lines = d8_lines(r.stdout)
+        self.assertTrue(any(ln.startswith(f"D8 {other_dev}:1") and "720px" in ln for ln in lines), r.stdout)
+        self.assertTrue(any(ln.startswith("D8 web/a.css:1") and "4px" in ln for ln in lines), r.stdout)
+        self.assertFalse(any(ln.startswith(f"D8 {dev}") for ln in lines), r.stdout)
+
 
 class RealTree(unittest.TestCase):
     def gate_entry(self) -> tuple[str, str]:
@@ -488,7 +549,11 @@ class RealTree(unittest.TestCase):
         """K261-RL-015 本物の設定と台帳：置き場・トークン・許しの理由・台帳の上限と形、CI の命令が本物の木で 0 で終わる"""
         conf = json.loads(CFG.read_text(encoding="utf-8"))["raw_lengths"]
         # 設定を変えて D8 を黙らせない（置き場を狭める・トークンの定義元に画面の CSS を足す・見ない物を足す）
-        self.assertEqual(set(conf), {"paths", "token_css", "token_prefix", "allow", "ledger"})
+        self.assertEqual(set(conf), {"paths", "token_css", "token_prefix", "allow", "ledger", "exempt"})
+        # 外しは外の製品（Claude）の器の下絵 3 つだけ（answer=275f90cdaa3a）。訳は 10 字以上
+        self.assertEqual(sorted(e["path"] for e in conf["exempt"]), sorted(EXEMPT_PATHS))
+        for e in conf["exempt"]:
+            self.assertGreaterEqual(len(str(e.get("reason") or "").strip()), 10, e)
         self.assertEqual(conf["paths"], ["apps/web"])
         self.assertEqual(sorted(conf["token_css"]), ["apps/web/styles/k-tokens.css", "apps/web/styles/tokens.css"])
         self.assertEqual(conf["token_prefix"], "--k-")

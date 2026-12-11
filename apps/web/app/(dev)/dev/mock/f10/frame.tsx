@@ -85,7 +85,7 @@ export function WsFrame({
         <WsSub
           {...(members !== undefined ? { members } : {})}
           active={active}
-          enabled={["members", "rules", "log", "settings"]}
+          enabled={["members", "rules", "log", "ai", "settings"]}
         />
         {children}
       </div>
@@ -96,6 +96,7 @@ export function WsFrame({
 const ME_LABEL: Record<MeSubKey, string> = {
   profile: "プロフィール",
   login: "ログインと安全",
+  ai: "つないだ AI",
   bridge: "PC と使った量",
   credentials: "預けたログイン情報",
   notices: "知らせ",

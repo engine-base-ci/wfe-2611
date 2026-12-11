@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""K-173 の試験：CI の組を、組ごとに使い捨ての Linux の VM で流す（runs-on と Python の用意）。
+"""K-173 の試験：CI の組を、組ごとに使い捨ての Linux の台で流す（runs-on と Python の用意）。
+2026-12-04 から台は GitHub の使い捨ての台（ubuntu-latest）。自分の Mac の VM（self-hosted・linux-vm）を確かめる所は今の台に替えた
+（決める人 answer=0e6a38cd9b85）。守る形は同じ：全部の組が使い捨ての Linux の台・Mac の台の印を残さない・Python は版を固めて用意する。
 
   python3 scripts/ci/k173_vm_test.py
 
@@ -13,7 +15,7 @@ import unittest
 import yaml
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from k640_runs_on_test import default_of  # noqa: E402  変数 CI_RUNNER が無いときの台（K-640）
+from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 WFS = {n: yaml.safe_load((ROOT / ".github" / "workflows" / n).read_text(encoding="utf-8")) for n in ("v3-gate.yml", "release-gate.yml")}
@@ -26,9 +28,10 @@ class VmRunner(unittest.TestCase):
         for wf, doc in WFS.items():
             for job, j in doc["jobs"].items():
                 n += 1
-                self.assertEqual(default_of(j.get("runs-on")), ["self-hosted", "linux-vm"], f"{wf} {job}")
+                self.assertEqual(runner_of(j.get("runs-on")), HOSTED, f"{wf} {job}：組ごとに使い捨ての Linux の台（GitHub の台）")
         self.assertGreater(n, 0)
         self.assertNotIn("macOS", TEXT.replace("macOS の", ""), "Mac の runner の印を残さない")
+        self.assertNotIn("self-hosted", TEXT, "自分の台の印を残さない")
 
     def test_K173_CI_002_setup_python_before_venv(self):
         seen = 0

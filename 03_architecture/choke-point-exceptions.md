@@ -12,7 +12,7 @@
 3. **期限**を書く。恒久例外は `expires_at: null` とし、理由を明記する
 4. 解消したら削除せず「解消済（タスク ID）」に書き換える
 
-## 現在の例外（17 件・いずれも恒久）
+## 現在の例外（19 件・いずれも恒久）
 
 | ID | 関門 | 迂回箇所 | 理由 | 代替統制 | 期限 | 状態 |
 |----|-----|---------|------|---------|------|------|
@@ -34,8 +34,9 @@
 | X-016 | **C4 ファイル** | `apps/web/features/F1/consent-terms/legal-text.ts` | 規約・プライバシーポリシーの文面のページ（K-53）が、画面に同梱したひな形（`apps/web/content/legal/*.md`）を要求のときに読む。DB も API も読まない（画面だけを立ち上げる CI の段でも開ける）。利用者のファイルではない | 読むのは `apps/web/content/legal` の `<kind>-v<版>.md` だけ（kind は terms・privacy の 2 つ・版は数だけ）・書かない・利用者由来のパスを受け取らない | 恒久 | 有効 |
 | X-017 | **C8 秘密** | `packages/auth/` | Better Auth の 2 段階の鍵とバックアップコード：2 段階の鍵（TOTP の鍵）とバックアップコードはログインの部品（Better Auth）が自分の鍵（BETTER_AUTH_SECRET）で包んで kaname_auth の表に持ち、`packages/secrets` を通らない。アカウント全体（ワークスペースをまたぐ 1 人）の秘密で、ワークスペースごとの鍵では包めない（D-128.141・K-308） | 口から返さない（安全の設定を読む口 getMySecurity は残りの数だけ・K308-API-004）・ログに出さない・部品の暗号のまま持つ。読むのは部品のサーバーだけの口（viewBackupCodes）で、中身は数えた後に捨てる | 恒久 | 有効 |
 | X-018 | **C4 ファイル** | `packages/billing/src/invoice-pdf.ts` | 請求書の PDF（K-1013）に埋め込む字の書体（同梱の `packages/billing/assets/NotoSansJP-Regular.ttf`・SIL OFL）を読む。部品の一部で、利用者のファイルではない。作った PDF は関門 C4（`objects.put`）で置く | 読むのは同梱の書体 1 つだけ（パッケージの assets か、Vercel で 1 本の横に写した assets・`apps/api/build-vercel.mjs`）・書かない・利用者由来のパスを受け取らない | 恒久 | 有効 |
+| X-019 | **C4 ファイル** | `apps/api/src/mcp/server.ts` | MCP の口（K-1516）が initialize の答えに載せる Kaname の印（同梱の `apps/api/src/mcp/kaname-icon-128.png`）を起動のときに 1 回読む。部品の一部で、利用者のファイルではない（v1.0.5 の切る段の直し・PM14 の決め） | 読むのは同梱の印 1 つだけ（src/mcp の横か、Vercel で 1 本の横に写した assets・`apps/api/build-vercel.mjs`）・起動の 1 回だけ・書かない・利用者由来のパスを受け取らない | 恒久 | 有効 |
 
-**例外件数：18（恒久 18 / 期限付き 0）**
+**例外件数：19（恒久 19 / 期限付き 0）**
 
 ## 過去の例外（解消済）
 

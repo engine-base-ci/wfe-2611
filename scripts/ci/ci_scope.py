@@ -4,7 +4,7 @@
   決める（workflow の static の段 G0）:
     python3 scripts/ci/ci_scope.py --base <40 桁の sha> --head HEAD --scope auto|full
         [--rules scripts/ci/ci_scope.json] [--tickets 11_tickets] [--github-output FILE] [--json] [--no-vitest] [--repo .]
-      scope の既定は workflow の入力の既定と同じ full（全部）。auto のときだけ絞る。stage は段の範囲の回（K-1500：--leaves の葉が変えた所に関わる試験だけ・選び方は ci_scope_stage.py）
+      scope の既定は workflow の入力の既定と同じ full（全部）。auto のときだけ絞る。stage は束の範囲の回（K-1500：--leaves の葉と変えた所に当たる試験と検査だけ・全部に倒さない・選び方は ci_scope_stage.py と ci_scope_bundle.py）
       終わり方：チケットとの食い違い・試験の無いコード・範囲を決められない理由があれば 1（そのときは --github-output に組を流さない値を書く・K-170）、ほかは 0
   組の中で流す（外から来る値は env の JSON で受け取り、shell を通さずに引数の並びで流す）:
     run-unit --shard <i>   env CI_UNIT_FILES・CI_COVERAGE_ARGS・CI_UNIT_SHARDS
@@ -53,6 +53,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts", "tickets"))
 from ticket_commit_gate import TICKET  # noqa: E402  目録の物（同じものを 2 つ作らない）
 from ticket_order_gate import _not_impl, generated_outputs, generator_scripts, is_doc_only  # noqa: E402  _not_impl：実装に数えないコミットの決まりは取り込む順の検査の物をそのまま使う（2 つ持たない・K-192）
 from build_index import parse as parse_ticket  # noqa: E402
+import ci_scope_bundle, ci_scope_pending  # noqa: E402,E401  束の範囲の回の検査・同じ版のまだ入っていない束の試験を外す（2026-12-09）
 import web_select  # noqa: E402  web の組で流す試験を選ぶ（K-177）
 
 MAX_SHARDS = 6
@@ -808,7 +809,7 @@ def with_web_selection(p: dict, sel: dict) -> dict:
 def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: str,
          list_tests: Callable[[list[str]], dict], db_tests: Callable[[], list], ticket: str = "", leaves: str | None = None,
          rerun: str = "", since: str = "", _pick: dict | None = None) -> dict:
-    if scope == "stage": return __import__("ci_scope_stage").plan(sys.modules[__name__], repo, base, head, rules, tickets_dir, list_tests, leaves)  # 段の範囲の回（K-1500）
+    if scope == "stage": return __import__("ci_scope_stage").plan(sys.modules[__name__], repo, base, head, rules, tickets_dir, list_tests, leaves, db_tests)  # 束の範囲の回（K-1500・全部に倒さない・2026-12-09）
     scope = "auto" if scope == "ticket" else scope   # K-172：ticket-flow の入口の名前。絞り方は auto と同じ
     if _pick is None and scope != "full" and (rerun or "").split() and since:
         return _rerun_plan(repo, base, head, scope, rules, tickets_dir, list_tests, db_tests, ticket, rerun, since)
@@ -828,7 +829,9 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
         p["gates"] = gates_for([c.path for c in p["changes"]] + [c.old for c in p["changes"] if c.old], rules, full=scope == "full")
         if scope == "full":
             _full_py_tests(p, repo, tickets_dir, leaves)
-            return _full_plan(p)
+            pend = ci_scope_pending.pending_tests(sys.modules[__name__], repo, tickets_dir, head, [w for w in (leaves or "").split() if LEAF.fullmatch(w)])
+            p["errors"] += [pend.error] if pend.error else []
+            return ci_scope_pending.apply(sys.modules[__name__], _full_plan(p), pend.tests, rules, pend.tickets)   # 版の PR（leaves が版の全部）は何も外れない
         stops = [(c, d) for c, d in full if c in STOP_KINDS]
         for c, d in stops:
             p["errors"].append(f"範囲を決められない（{c}：{d}）。全部には倒さず止める")
@@ -1160,7 +1163,8 @@ def outputs(p: dict) -> dict[str, str]:
             "reasons": j(p["reasons"] + p["mismatches"] + p["errors"]),
             "gates": "," + ",".join(p.get("gates") or []) + ",", "py_tests": j(p.get("py_tests") or []),
             "web_g48": j(p.get("web_g48") or []), "web_g59": j(p.get("web_g59") or []),
-            "web_gates": j(p.get("web_gates") or {}), "web_tasks": j(p.get("web_tasks") or [])}
+            "web_gates": j(p.get("web_gates") or {}), "web_tasks": j(p.get("web_tasks") or []),
+            **ci_scope_bundle.outputs(p, j, ci_scope_pending.EMPTY)}   # 外す元 pending・束の範囲の回の印 bundle（2026-12-09）
 
 
 def _decide(argv: list[str]) -> int:
@@ -1198,6 +1202,7 @@ def _decide(argv: list[str]) -> int:
     out = _stop_plan(p) if red else p   # K-170：赤でも全部に倒さず、組を流さない
     if a.github_output:
         gh_output(a.github_output, outputs(out))
+        ci_scope_pending.write_file(os.environ, out.get("pending"))   # 同じ組の G65・G47 の並びが読む（$RUNNER_TEMP/tf-pending.json）
     show = {**out, "changes": [c._asdict() for c in p["changes"]]}
     if a.json:
         print(json.dumps(show, ensure_ascii=False, indent=1))

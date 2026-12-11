@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
  "skill": "api-design",
- "frozen_at": "2026-12-04",
+ "frozen_at": "2026-12-11",
  "summary": {
   "total_screens": 34,
-  "total_apis": 344,
+  "total_apis": 359,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -222,6 +222,16 @@
      "role": "action",
      "endpoint": "POST /api/v1/auth/ops-setup",
      "act": "A134"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/auth/oauth/consent",
+     "act": "A13"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/auth/oauth/consent",
+     "act": "A13"
     }
    ],
    "transitions": [
@@ -388,6 +398,16 @@
      "role": "action",
      "endpoint": "POST /api/v1/bridge/jobs/:id/client-request-draft",
      "act": "A122"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/devices/:id/probe",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/probes/:id/result",
+     "act": "A09"
     }
    ],
    "transitions": [
@@ -1025,6 +1045,16 @@
      "role": "action",
      "endpoint": "DELETE /api/v1/guest-groups/:id",
      "act": "A36"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/ai-connections",
+     "act": "A36"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/ai-connections/:id",
+     "act": "A36"
     }
    ],
    "transitions": [
@@ -1319,6 +1349,16 @@
      "role": "action",
      "endpoint": "POST /api/v1/me/notification-settings/copy",
      "act": "A74"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/me/ai-connections",
+     "act": "A74"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/me/ai-connections/:id",
+     "act": "A74"
     }
    ],
    "transitions": [
@@ -1535,6 +1575,21 @@
     {
      "role": "data_fetch",
      "endpoint": "GET /api/v1/ops/plan_history",
+     "act": "A133"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/ops/mcp_plan_caps",
+     "act": "A133"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/ops/mcp_plan_caps/impact",
+     "act": "A133"
+    },
+    {
+     "role": "action",
+     "endpoint": "PUT /api/v1/ops/mcp_plan_caps",
      "act": "A133"
     }
    ],
@@ -2664,6 +2719,26 @@
      "role": "action",
      "endpoint": "PATCH /api/v1/tickets/:id/guest-shares",
      "act": "A123"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/tickets/:id/claude-run",
+     "act": "A104"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/tickets/:id/claude-run",
+     "act": "A104"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/action_runs/:id/progress",
+     "act": "A104"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/action_runs/:id/result",
+     "act": "A104"
     }
    ],
    "transitions": [],

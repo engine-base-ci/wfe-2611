@@ -126,8 +126,8 @@ test("K256-UI-002 期限切れ：44px の札（橙・角丸 8・真ん中）・�
   await mockApi(page, "expired");
   await openLink(page);
   await expect(h1(page)).toHaveText("リンクの期限が切れました");
-  expect(await css(page, `${BOX} h1`, "font-size")).toBe("18px");
-  expect(await css(page, `${BOX} h1`, "text-align")).toBe("center");
+  await expect.poll(() => css(page, `${BOX} h1`, "font-size")).toBe("18px");
+  await expect.poll(() => css(page, `${BOX} h1`, "text-align")).toBe("center");
   const badge = page.locator(`${BOX} .k-auth-badge`);
   expect(Math.round((await badge.boundingBox())!.width)).toBe(44);
   expect(await badge.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(180, 83, 9)");
@@ -177,9 +177,9 @@ test("K256-UI-005 同意の形：見出し 18px 真ん中・説明 13px 真ん�
   await mockApi(page);
   await openConsent(page);
   await expect(h1(page)).toHaveText("利用規約とプライバシーポリシーが新しくなりました");
-  expect(await css(page, `${BOX} h1`, "font-size")).toBe("18px");
-  expect(await css(page, `${BOX} .k-auth-lead`, "font-size")).toBe("13px");
-  expect(await css(page, `${BOX} .k-auth-lead`, "text-align")).toBe("center");
+  await expect.poll(() => css(page, `${BOX} h1`, "font-size")).toBe("18px");
+  await expect.poll(() => css(page, `${BOX} .k-auth-lead`, "font-size")).toBe("13px");
+  await expect.poll(() => css(page, `${BOX} .k-auth-lead`, "text-align")).toBe("center");
   const list = page.locator(`${BOX} .k-terms-list`);
   expect(await list.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(LINE);
   expect(await list.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("8px");
@@ -188,8 +188,8 @@ test("K256-UI-005 同意の形：見出し 18px 真ん中・説明 13px 真ん�
   expect(await rows.nth(0).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
   expect(await rows.nth(1).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(LINE_SOFT);
   expect(await rows.nth(1).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
-  expect(await css(page, `${BOX} .k-terms-version`, "font-size")).toBe("12px");
-  expect(await css(page, `${BOX} .k-terms-version`, "color")).toBe(MUTED);
+  await expect.poll(() => css(page, `${BOX} .k-terms-version`, "font-size")).toBe("12px");
+  await expect.poll(() => css(page, `${BOX} .k-terms-version`, "color")).toBe(MUTED);
 });
 
 test("K256-UI-006 同意のチェック：label（13px）がチェックを包み、間は gap 8px とチェックの既定の右の余白で、見える間は 11px（±1・キャンバスと同じ）。字を押すとチェックが入り、外れる", async ({

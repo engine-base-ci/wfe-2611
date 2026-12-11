@@ -1,0 +1,23 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/self.ts",
+    "apps/api/src/hooks/me-profile.ts",
+    "apps/api/src/hooks/me-notify.ts",
+    "apps/api/src/hooks/notifications-list.ts",
+    "apps/api/src/hooks/notifications-read.ts",
+    "apps/api/src/hooks/notices-read.ts",
+    "apps/api/src/hooks/service-status-member.ts",
+    "apps/api/src/hooks/saved-views.ts",
+    "apps/api/src/hooks/saved-views-edit.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/self.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/self.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/self.ts、口の振る舞い apps/api/src/hooks の 8 枚を試験の本体で動的 import で読む（準備で読まない形）・K-1536"
+ }
+}

@@ -186,13 +186,6 @@ def is_ticket_md(c, path: str) -> bool:
     return d == tk["dir"].rstrip("/") and name.startswith(pre) and name.endswith(suf)
 
 
-def leaf_files(c, wt: pathlib.Path, tid: str) -> list[str]:
-    """葉が changes: に書いて自分で変える物（ほかのチケットの md・ER図など）。その葉の物：持ち主の版や机の版で上書きせず 3 方向で合わせる"""
-    from common import parse_ticket  # noqa: PLC0415
-    body = show(wt, "HEAD", c.ticket_path(tid, pathlib.Path(".")).as_posix())
-    return list(parse_ticket(body.decode("utf-8", "replace"), tid, c.cfg)["changes"] or []) if body else []
-
-
 def owns(mine, path: str) -> bool:
     return any(path_hits(path, g) for g in mine)
 

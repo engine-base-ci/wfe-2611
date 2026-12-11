@@ -218,6 +218,16 @@
             "D-128.137",
             "D-128.146"
           ]
+        },
+        {
+          "id": "X-019",
+          "path": "apps/api/src/mcp/server.ts",
+          "reason": "MCP の口（K-1516）が initialize の答えに載せる Kaname の印（同梱の apps/api/src/mcp/kaname-icon-128.png）を起動のときに 1 回読む。部品の一部で、利用者のファイルではない（v1.0.5 の切る段の直し・PM14 の決め）",
+          "compensating_control": "読むのは同梱の印 1 つだけ（src/mcp の横か、Vercel で 1 本の横に写した assets・apps/api/build-vercel.mjs）・起動の 1 回だけ・書かない・利用者由来のパスを受け取らない",
+          "expires_at": null,
+          "source": [
+            "K-1516"
+          ]
         }
       ],
       "source": [

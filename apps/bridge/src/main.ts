@@ -10,23 +10,37 @@ import { promisify } from "node:util";
 import { chmodSync, readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { startLocalServer } from "./local";
-import { BRIDGE_UA, claimCode, defaultDeviceLabel, loadMachineId } from "./pairing";
+import { claimCode, defaultDeviceLabel, loadMachineId } from "./pairing";
 import { chooseBrowserOnKaname } from "./browser-choice";
-import { BRIDGE_PROTOCOL, startLoop, type Browser, type LoopState } from "./loop";
+import { BRIDGE_PROTOCOL, startLoop, type Browser, type LoopControl, type LoopState } from "./loop";
 import { stopCurrent, isRunning, warmShellPath, chromeState } from "./runner";
 import { claudeChecks, installClaude, installProgress, type Check } from "./install-claude";
 import { cancelLogin, startLogin, submitCode } from "./login";
-import { startUpdater, type Updater } from "./update";
+import { IDLE_PROGRESS, replaceAndConnect, startUpdater, type Updater } from "./update";
 import { browserCheck, findPlaywrightMcp } from "./browser";
-import { version as VERSION } from "../package.json";
+import pkg, { version as VERSION } from "../package.json";
 import { bridgeEnv } from "./env";
+import { channelOf, DEV_PORT, PROD_PORT, targetOf } from "./channel";
+import { BRIDGE_UA, windowUa } from "./ua";
+import { statusOf, type Status } from "./status";
 
 const run = promisify(execFile);
-/** つなぎ先。既定はローカルの dev。配布版は環境変数か設定ファイルで差す */
-const API_BASE = (bridgeEnv("KANAME_API_BASE") ?? "http://127.0.0.1:3011").replace(/\/$/, "");
+/** 開発用か本番か（配布物かどうか・D-191.3）。つなぎ先・口・保存場所・名前を分ける。本番の組み込みは package.json の kaname の欄（配る道が書く） */
+const channel = channelOf(app.isPackaged);
+const picked = targetOf(channel, (pkg as unknown as { kaname?: unknown }).kaname, bridgeEnv);
+const target = picked.ok ? picked.target : null;
+/** つなぎ先が決められない本番（組み込みが無い・https でない・この PC の中）は、つながずに窓に理由を出す */
+const targetError = picked.ok ? null : picked.reason;
+const APP_NAME = target?.appName ?? "Kaname Bridge";
+const PORT = target?.port ?? (channel === "prod" ? PROD_PORT : DEV_PORT);
+// 名前と保存場所は二重起動の鍵（requestSingleInstanceLock）より前に決める。鍵は保存場所ごと：開発用と本番は同時に 1 つずつ立つ
+app.setName(APP_NAME);
+app.setPath("userData", join(app.getPath("appData"), target?.dataDirName ?? APP_NAME));
+/** つなぎ先（Kaname の口）。決められないときは空（輪・更新・この PC の口を立てない） */
+const API_BASE = target?.apiBase ?? "";
 const STATE_PATH = join(app.getPath("userData"), "bridge.json");
 /** Kaname の画面。PC 版はこの窓に画面を出す（D-084.1）。段階 2 の本番の姿の最小形 */
-const WEB_BASE = (bridgeEnv("KANAME_WEB_BASE") ?? "http://127.0.0.1:3124").replace(/\/$/, "");
+const WEB_BASE = target?.webBase ?? "";
 
 interface State {
   connected: boolean;
@@ -42,7 +56,10 @@ interface State {
 }
 const BROWSERS: readonly Browser[] = ["chrome", "dedicated", "off"];
 let updater: Updater | null = null;
-let loop: LoopState = { alive: false, lastBeatAt: null, working: null, lastError: null };
+let loop: LoopState = { alive: false, lastBeatAt: null, working: null, lastError: null, verify: null };
+let loopCtl: LoopControl | null = null;
+/** この PC の口を開けなかった訳（EADDRINUSE など）。窓に出す */
+let portError: string | null = null;
 const readState = (): State => {
   try {
     return JSON.parse(readFileSync(STATE_PATH, "utf8")) as State;
@@ -58,6 +75,33 @@ const writeState = (s: State): void => {
 };
 /** PC の名前の既定はこの PC のホスト名（D-128.174） */
 const defaultLabel = (): string => defaultDeviceLabel();
+/** 置き換えの口（updater は起動の後に立つ。立つ前に押されたら届かないと答える） */
+const updaterNow = {
+  updateNow: async () =>
+    updater
+      ? updater.updateNow()
+      : ({
+          ok: false,
+          reason: "unreachable",
+          message: "Bridge の準備が終わっていません。少し待ってからもう一度押してください",
+        } as const),
+};
+/** 窓に出す状態（status.ts が決める。「つながっています」とは言わない・K-1511） */
+const currentStatus = (): Status => {
+  const st = readState();
+  return statusOf({
+    connected: st.connected,
+    connectedAt: st.connectedAt ?? null,
+    loop,
+    targetError,
+    portError,
+    port: PORT,
+  });
+};
+const sendAll = (ch: string, v: unknown): void => {
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(ch, v);
+};
+const pushStatus = (): void => sendAll("bridge:status", currentStatus());
 
 /** いま覚えている鍵が Kaname でまだ通るか（通れば、この PC は別のアカウントでつながったまま） */
 async function stillConnected(sessionId: string): Promise<boolean> {
@@ -81,6 +125,7 @@ async function claim(
   code: string,
   allowSwitch = false,
 ): Promise<{ ok: true } | { ok: false; message: string; reason?: "other_account" }> {
+  if (targetError) return { ok: false, message: targetError };
   const st = readState();
   if (!allowSwitch && st.connected && st.sessionId && (await stillConnected(st.sessionId)))
     return {
@@ -97,6 +142,8 @@ async function claim(
   });
   if (!r.ok) return r;
   writeState({ ...st, connected: true, connectedAt: new Date().toISOString(), sessionId: r.token });
+  loopCtl?.beatNow(); // つないだ直後の確かめ（K-1510）を 60 秒待たずに受け取る
+  pushStatus();
   return { ok: true };
 }
 
@@ -146,10 +193,10 @@ function createWindow(): void {
     height: 880,
     minWidth: 480,
     minHeight: 560,
-    title: "Kaname Bridge",
+    title: APP_NAME,
     webPreferences: { preload: join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
   });
-  win.webContents.setUserAgent(`${win.webContents.getUserAgent()} KanameBridge/${VERSION}`); // アプリの中だと画面が分かる印
+  win.webContents.setUserAgent(windowUa(win.webContents.getUserAgent())); // アプリの中だと画面が分かる印
   void win.loadFile(join(__dirname, "renderer", "index.html"));
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url); // 外は既定のブラウザで開く（窓の中で外部サイトを開かない）
@@ -160,11 +207,21 @@ function createWindow(): void {
 /** Kaname の画面をこの窓で開く（D-084.1）。UA に印が付くので、画面は「アプリの中」と分かる */
 function openKaname(): void {
   const win = new BrowserWindow({ width: 1280, height: 860, title: "Kaname" });
-  win.webContents.setUserAgent(`${win.webContents.getUserAgent()} KanameBridge/${VERSION}`);
+  win.webContents.setUserAgent(windowUa(win.webContents.getUserAgent()));
+  if (!WEB_BASE) return; // つなぎ先が決められない本番は開かない（窓に理由が出ている）
   void win.loadURL(`${WEB_BASE}/setup/bridge`);
 }
 ipcMain.handle("bridge:open-kaname", () => openKaname());
-ipcMain.handle("bridge:state", () => ({ ...readState(), apiBase: API_BASE, loop, running: isRunning() }));
+ipcMain.handle("bridge:state", () => ({
+  ...readState(),
+  apiBase: API_BASE,
+  loop,
+  running: isRunning(),
+  channel,
+  port: PORT,
+  appName: APP_NAME,
+  status: currentStatus(),
+}));
 ipcMain.handle("bridge:stop", () => stopCurrent());
 ipcMain.handle("bridge:claim", (_e, code: string) => claim(String(code ?? "")));
 ipcMain.handle("bridge:check", () => selfCheck());
@@ -231,28 +288,53 @@ void app.whenReady().then(() => {
     // 狭められなくても動きは止めない（次に書くときにもう一度狭める）
   }
   keepRunning();
-  // この PC の中だけの口を開く。Kaname の画面はこれで「Bridge が入っている」を知る（D-089.8）
-  startLocalServer({
-    version: VERSION,
-    deviceLabel: () => readState().deviceLabel,
-    connected: () => readState().connected,
-    claim,
-    check: () => selfCheck(),
-    // 入れるところまで Bridge がやる（D-091）。進み具合は窓にも流す
-    installClaude: () =>
-      installClaude((st) => {
-        for (const w of BrowserWindow.getAllWindows()) w.webContents.send("bridge:install-step", st);
-      }),
-    loginStart: () => startLogin(),
-    loginCode: (code: string) => submitCode(code),
-    loginCancel: () => cancelLogin(),
-    installProgress,
-    deviceId: () => readState().deviceId,
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+  // つなぎ先が決められない本番は、輪・更新・この PC の口を立てず、窓だけ開いて理由を出す（開発用に黙って倒さない）
+  if (!target) {
+    createWindow();
+    return;
+  }
+  // この PC の中だけの口を開く。Kaname の画面はこれで「Bridge が入っている」を知る（D-089.8）。
+  //   開発用と本番で口の番号と受ける画面の出どころを分ける（D-191.3）
+  const connected = (): boolean => readState().connected;
+  startLocalServer(
+    {
+      version: VERSION,
+      deviceLabel: () => readState().deviceLabel,
+      connected,
+      claim,
+      check: () => selfCheck(),
+      // 入れるところまで Bridge がやる（D-091）。進み具合は窓にも流す
+      installClaude: () =>
+        installClaude((st) => {
+          for (const w of BrowserWindow.getAllWindows()) w.webContents.send("bridge:install-step", st);
+        }),
+      loginStart: () => startLogin(),
+      loginCode: (code: string) => submitCode(code),
+      loginCancel: () => cancelLogin(),
+      installProgress,
+      deviceId: () => readState().deviceId,
+      channel,
+      apiBase: target.apiBase,
+      port: target.port,
+      origins: target.webOrigins,
+      verify: () => loop.verify,
+      // 最新に置き換えてつなぐ（D-191.2）：つないでいなければ先に接続コードでつなぐ
+      update: (code) => replaceAndConnect({ connected, claim: (c) => claim(c), updater: updaterNow }, code),
+      updateProgress: () => updater?.progress() ?? IDLE_PROGRESS,
+      onListenError: (c) => {
+        portError = c;
+        pushStatus();
+      },
+    },
+    target.port,
+  );
   // 仕事の間だけ OS に「寝ないで」を頼む（D-124.1）。画面は消えてよい・ふたを閉じたら従う・電源の設定は変えない
   const awake = createAwake(powerSaveBlocker);
   // 受け取って返す輪（T-B-03）。生存の知らせ・仕事の受け取り・結末の返送
-  startLoop({
+  loopCtl = startLoop({
     apiBase: API_BASE,
     sessionId: () => readState().sessionId ?? null,
     onGone: () => {
@@ -264,7 +346,8 @@ void app.whenReady().then(() => {
       delete rest.connectedAt;
       delete rest.deviceId; // つなぎ直すと別の番号になる
       writeState(rest);
-      for (const w of BrowserWindow.getAllWindows()) w.webContents.send("bridge:state", { connected: false });
+      sendAll("bridge:state", { connected: false });
+      pushStatus();
     },
     health: async () => await selfCheck(),
     browser: () => readState().browser ?? "chrome",
@@ -280,7 +363,8 @@ void app.whenReady().then(() => {
     onChange: (s) => {
       loop = s;
       awake(s.working); // 仕事の間だけ PC を寝かせない（D-124.1）。終わったら解く
-      for (const w of BrowserWindow.getAllWindows()) w.webContents.send("bridge:loop", s);
+      sendAll("bridge:loop", s);
+      pushStatus();
     },
   });
   createWindow();
@@ -300,9 +384,6 @@ void app.whenReady().then(() => {
         w.webContents.send("bridge:install-step", { text: t, state: "done" });
     },
     quit: () => app.quit(),
-  });
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 app.on("window-all-closed", () => {

@@ -10,7 +10,9 @@ sys.path.insert(0, "scripts/ci")   # 作り手は根で流れる
 import gate_cmds  # noqa: E402  段の命令の並びをチケットごとのファイル（scripts/ci/g65.d・g47.d）から作る（K-376）
 # G65 の並びの最後は k248 の試験（決まり K248-G57-016・K323-CI-010）。どのファイルに書いてあっても作り手が最後に動かす
 G65_LAST = "python3 scripts/ci/k248_scope_reach_test.py"
-TODAY = datetime.date.today().isoformat(); OUT = "07_qa/test-plan"
+OUT = "07_qa/test-plan"
+# 日付は前の出力の created_at を引き継ぐ（流した日で出力が変わると CI の生成器の確かめ tf-regen が日をまたぐたびに赤・R-301）
+TODAY = (lambda p: os.path.exists(p) and json.load(open(p, encoding="utf-8")).get("created_at"))(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", OUT, "test-plan.json")) or datetime.date.today().isoformat()
 J = lambda p: json.load(open(p, encoding="utf-8"))
 T = J("07_tasks/tickets.json"); TASKS = T["tasks"]; EARS = J("08_api/ears-ac-seed.json")["ac_seeds"]; EN = J("07_functional/entities.json"); EN = EN.get("entities") or EN["items"]
 FG = J("03_architecture/foundation_gates.json"); CP = J("03_architecture/choke-points.json")["choke_points"]; ST = J("02_tech_stack/selected-stack.json")["stack"]
@@ -111,9 +113,9 @@ SPEC_GATES = [
     {"id": 46, "name": "使っている部品が技術の選定の記録と合う（package.json と selected-stack.json の packages を 1 対 1・D-128.123）", "script": "python3 scripts/ci/stack_gate.py --selftest && python3 scripts/ci/stack_gate.py --base-ref \"$CI_BASE\"", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True},
     {"id": 47, "name": "書いた検査が CI から回る・検査の自己試験（ci_wiring_gate・エラーの参照・自己試験・D-128.123）", "script": gate_cmds.script(Path("scripts/ci/g47.d")), "job": "spec", "blocking": True},
     {"id": 51, "name": "利用者の流れと DB の表の目録（行為はどれも 1 つの流れ・表はどれも目録に・凍結の表をコードが使わない・D-128.126・D-128.127）", "script": "python3 scripts/ci/flow_db_gate.py --selftest && python3 scripts/ci/flow_db_gate.py", "job": "spec", "blocking": True},
-    {"id": 48, "name": "新しい画面の実ブラウザの試験と、押した証拠（本番の形で組み立てた画面の上・行 ID の試験が全部の行で通る・記録なし・K-36。今の回の報告から結果の記録を作り、結果が空の行は今の回の報告で確かめる・K-143）", "script": "BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g48", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_TASKS: ${{ needs.static.outputs.web_tasks }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n", "job": "web", "blocking": True},
-    {"id": 59, "name": "中間テスト（いくつかのチケットを合わせた一続きの操作・本物のブラウザと本物の口と DB・試験用の受け箱・K-54 から）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-skeleton.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g59", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n", "job": "web", "blocking": True},
-    {"id": 70, "name": "キャンバスとの見た目の突き合わせ（入れた組・幅ごと・値の読み方を data: の頁で確かめる・K-238）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-fidelity.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py gate 70", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n", "job": "web", "blocking": True},    {"id": 73, "name": "Bridge の輪が Chrome を動かす通しの画面の試験（組み立てた Bridge・頭なしの Chrome・的のログイン画面・K-379）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-bridge.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py gate 73", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n", "job": "web", "blocking": True},
+    {"id": 48, "name": "新しい画面の実ブラウザの試験と、押した証拠（本番の形で組み立てた画面の上・行 ID の試験が全部の行で通る・記録なし・K-36。今の回の報告から結果の記録を作り、結果が空の行は今の回の報告で確かめる・K-143）", "script": "BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g48", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_TASKS: ${{ needs.static.outputs.web_tasks }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_PENDING: ${{ needs.static.outputs.pending }}\n", "job": "web", "blocking": True},
+    {"id": 59, "name": "中間テスト（いくつかのチケットを合わせた一続きの操作・本物のブラウザと本物の口と DB・試験用の受け箱・K-54 から）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-skeleton.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g59", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_PENDING: ${{ needs.static.outputs.pending }}\n", "job": "web", "blocking": True},
+    {"id": 70, "name": "キャンバスとの見た目の突き合わせ（入れた組・幅ごと・値の読み方を data: の頁で確かめる・K-238）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-fidelity.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py gate 70", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n          CI_PENDING: ${{ needs.static.outputs.pending }}\n", "job": "web", "blocking": True},    {"id": 73, "name": "Bridge の輪が Chrome を動かす通しの画面の試験（組み立てた Bridge・頭なしの Chrome・的のログイン画面・K-379）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-bridge.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py gate 73", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n          CI_PENDING: ${{ needs.static.outputs.pending }}\n", "job": "web", "blocking": True},
 ]
 SPEC_GATES.append({"id": 53, "name": "試験はどれも 1 つのチケットに属する（単体の試験・実ブラウザの試験・口ごとの権限の試験の持ち主・D-128.140）", "script": "python3 scripts/ci/test_owner_gate.py --selftest && python3 scripts/ci/test_owner_gate.py", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 54, "name": "決定のトレース（決定ログの決めたことが導出物から逆引きできる・T1〜T12。手で流していたのを CI に入れた・D-128.147）", "script": "cp 01_hearing/要件一覧.md $RUNNER_TEMP/req.md && python3 scripts/ci/trace_gate.py --index && cmp $RUNNER_TEMP/req.md 01_hearing/要件一覧.md && python3 scripts/ci/trace_gate.py", "job": "spec", "blocking": True})
@@ -189,7 +191,7 @@ SPEC_SCOPE_STEP = ('      - name: "本線との分かれ目を出す（spec の�
                    '        run: python3 scripts/ci/ci_scope.py --base "$CI_BASE_INPUT" --head HEAD --scope "$CI_SCOPE_INPUT" --ticket "$CI_TICKET_INPUT" --leaves "$CI_LEAVES_INPUT" --rerun "$CI_RERUN_INPUT" --since "$CI_SINCE_INPUT" --github-output "$GITHUB_OUTPUT"\n')
 SCOPE_OUTPUTS = "    outputs:\n" + "".join(f"      {k}: ${{{{ steps.scope.outputs.{k} }}}}\n" for k in
                                          ("full", "unit", "database", "web", "unit_shards", "unit_files", "migration_files", "coverage_args", "base", "gates", "py_tests",
-                                          "web_g48", "web_g59", "web_gates", "web_tasks")) + "".join(f"      {k}: ${{{{ steps.shards.outputs.{k} }}}}\n" for k in ("web_shards", "web_parts")) \
+                                          "web_g48", "web_g59", "web_gates", "web_tasks", "pending")) + "".join(f"      {k}: ${{{{ steps.shards.outputs.{k} }}}}\n" for k in ("web_shards", "web_parts")) \
     + "".join(f"      {k}: ${{{{ steps.spec_shards.outputs.{k} }}}}\n" for k in ("spec_shards", "spec_parts"))
 # 画面の試験の組の分け方（K-1304・今だけの設定）：置き場の変数 WEB_SHARDS（無ければ 1）の数に G48 を分け、G59・専用の段も別の組にして同時に流す。
 #   1（か無い）なら web の組は今と同じ 1 組（matrix の all）。値は env で渡し（run の命令の文字に入れない）、数でなければ赤
@@ -257,10 +259,12 @@ def yrun(script): return json.dumps(script, ensure_ascii=False) if re.search(r"[
 # 重い検査（K-172・D-133.7）：scope=ticket では、範囲の台本の出力 gates（",27,57," の形）に入っているときだけ流す。scope=full は全部。
 #   G27 は spec の「層の棚卸し」（static にも同じ番号の別の段がある）。database の組は static の出力、spec の組は自分の scope の段を見る
 HEAVY = {27: "spec", 36: "database", 38: "spec", 47: "spec", 56: "spec-2", 57: "spec", 62: "spec"}   # G56 は spec-2 の組（K-323）
+# 束の範囲の回（出力 bundle が true）は、spec の組の段のうち ci_scope.json の bundle_gates で道が当たる物（出力 gates）だけ。版の全体の検査は全部の回だけ（2026-12-09・ci_scope_bundle.py）
+def bundle_if(gid): return f" && (steps.scope.outputs.bundle != 'true' || contains(steps.scope.outputs.gates, ',{gid},'))"
 def gate_if(g):
     split = f" && {SPEC_SPLIT_OWN} < 2" if g["job"] == "spec" and g["id"] in SPEC_SPLIT else ""   # 分ける回は spec-parts が流す（K-1307）
     if HEAVY.get(g["id"]) != g["job"]:
-        return "!cancelled()" + split
+        return "!cancelled()" + split + (bundle_if(g["id"]) if g["job"] in SPEC_GROUPS else "")
     src = "needs.static.outputs" if g["job"] == "database" else "steps.scope.outputs"
     return f"!cancelled(){split} && ({src}.full == 'true' || contains({src}.gates, ',{g['id']},'))"
 def step(g): return f'      - name: "G{g["id"]} {g["name"]}{" [CRITICAL]" if g["id"] in FG.get("kaname_critical_gates", []) else ""}"\n        if: ${{{{ {gate_if(g)} }}}}\n' + (f"        env:\n{g['env']}" if g.get("env") else "") + (f"        run: |\n" + "".join(f"          {l}\n" for l in g["script"].rstrip("\n").split("\n")) if "\n" in g["script"] else f"        run: {yrun(g['script'])}\n")   # 前の検査が赤でも次の検査を流す（赤を全部いっぺんに見る。job は赤のまま）
@@ -324,7 +328,7 @@ UNIT_JOBS = "".join(f"""  unit-{i}:
     needs: [static, {", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}]
     if: ${{{{ !cancelled() }}}}
     steps:
-{NODE}      - uses: actions/download-artifact@v4
+{NODE}      - uses: actions/download-artifact@v8   # 多くの artifact を 1 つの置き場に合わせる取り込みは v8（v8.0.2 で取り直しが強くなった・web-report と同じ・K-1379 の直し）
         if: ${{{{ {SO}.unit == 'true' }}}}
         with: {{ pattern: vitest-blob-*, path: {UNIT_DIR}, merge-multiple: true }}
 {''.join(step(g) for g in ALL_GATES if g['job'] == 'unit')}"""
@@ -361,7 +365,7 @@ SPEC_PARTS = f"""
         if: ${{{{ !cancelled() && matrix.part == 'g57' && (steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.gates, ',57,')) }}}}
         run: {yrun(G57['script'])}
       - name: "G65.p {G65['name']}（G65 の並びを SPEC_SHARDS の数に分けた 1 組・K-1307）"
-        if: ${{{{ !cancelled() && startsWith(matrix.part, 'g65-') }}}}
+        if: ${{{{ !cancelled() && startsWith(matrix.part, 'g65-'){bundle_if(65)} }}}}
         run: python3 scripts/ci/spec_run.py g65
 {hook_note()}      - uses: actions/upload-artifact@v4
         if: ${{{{ always() && hashFiles('junit/*.xml') != '' }}}}
@@ -382,7 +386,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: "CI の範囲（ticket＝そのチケットの中身だけ・stage＝段の範囲の回（入力 leaves の葉が変えた所に関わる試験だけ・選べない変更は全部・K-1500）・full＝全部。stage と full は段の CI のときだけ・ticket-flow）"
+        description: "CI の範囲（ticket＝そのチケットの中身だけ・stage＝束の範囲の回（入力 leaves の葉と変えた所に当たる試験と検査だけ・全部に倒さない・版の全体の検査は full の回だけ・K-1500）・full＝全部。stage と full は段の CI のときだけ・ticket-flow）"
         type: choice
         options: [ticket, stage, full]
         default: full
@@ -408,6 +412,10 @@ on:
         default: ''
       since:
         description: "赤を直した回：前の回の版（40 桁のコミット）。全部（scope=full）の回は使わない"
+        type: string
+        default: ''
+      pending:
+        description: "束の CI：同じ版でまだ入っていない束のチケットの試験（ticket-flow の bundle.ci_fields が渡す・受けるだけ。外す物は ci_scope が自分で出す・R-302）"
         type: string
         default: ''
       target:
@@ -436,8 +444,18 @@ jobs:
     if: ${{{{ !cancelled() && {SO}.database == 'true' }}}}
     steps:
 {NODE}{DB_START}{SQUAWK_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'database')}{hook_note()}{DB_STOP}
-{UNIT_JOBS}  spec:
+  regen-check:
     runs-on: {RUNS_ON}
+    # 生成器（ticket-flow.yaml の generators）を今の木で流し直し、出力が木と同じかを JUnit の行 tf-regen-<名前> に出す。
+    #   束の PR が生成器の出力を変えたら tf-gate がこの行の pass を求める（ticket-flow の ci-contract・R-301）
+    needs: [static]
+    if: ${{{{ !cancelled() }}}}
+    steps:
+{NODE}      - name: "tf-regen 生成器の出力が木と同じか（gen.py check・R-301）"
+        run: python3 -m pip install -q pyyaml && python3 .github/ci/tf/ticket-flow/scripts/gen.py check --junit junit/tf-regen.xml
+{junit_up("regen")}{UNIT_JOBS}  spec:
+    runs-on: {RUNS_ON}
+    timeout-minutes: 45   # spec は 1 つの組で G の段を順に流す：回 48689081962 で 25 分・回 48696344263 で 30 分の上限に当たって止まった（ほかの組は 30 分のまま）
     # static の後に流す（act は needs の無い組を 1 段目にまとめて段ごとに流すので、needs が無いと spec が static と並び、
     #   database・unit・web が spec の終わりまで待つ・K-156）。static が赤でも飛ばさない（K-143）のは if の !cancelled() で守る。
     #   G61 が要る本線との分かれ目（base）は、この段の中で同じ scope の台本を流して自分で出す（static の G0 と同じ入力・PM の判断 2026-11-08 17:40）
@@ -453,7 +471,7 @@ jobs:
 {SPEC_OWN_SHARDS_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'spec')}{hook_note('"$RUNNER_TEMP/gate-logs"')}{junit_up("spec")}{DB_STOP}{SPEC_MORE}{SPEC_PARTS}
   task-gate:
     runs-on: {RUNS_ON}
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/')
+    if: ${{{{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/') }}}}   # 前の組の赤で飛ばさない（R-308）
     needs: [{', '.join(SPEC_GROUPS)}]
     steps:
 {PYS}      - name: "ブランチ名からタスク ID を取る（task/T-A-01 → T-A-01）"
@@ -549,8 +567,15 @@ jobs:
       PLAYWRIGHT_JUNIT_OUTPUT_NAME: ${{{{ github.workspace }}}}/junit/web.xml
       WEB_SHARDS: ${{{{ {SO}.web_shards }}}}
     steps:
-{NODE}      - uses: actions/download-artifact@v4
-        with: {{ pattern: web-part-*, path: ., merge-multiple: true }}
+{NODE}      - uses: actions/download-artifact@v8   # v4 は回 48354957132 で「5 回の取り直しで落ちた」：split-68 の結果が半分しか届かず、緑の 5 本が「結果が無い」になった。v8.0.2 は取り直しが強い（K-1379 の直し）
+        with: {{ pattern: web-part-*, path: ., merge-multiple: true, digest-mismatch: warn }}   # 品の中身は正しいのに digest が合わないと言って落ちる（回 48574681196 の split-46・手元の gh では同じ品が全部そろう）
+      - name: "まとめての取り込みで終わりの印（web-part/<組>.rc）が届かなかった組に備え、組ごとの置き場へもう 1 回取り込む（split-68 が回 48354957132・48551540273 で 2 回続けて落ちた）"
+        if: ${{{{ !cancelled() }}}}
+        uses: actions/download-artifact@v8   # 権限を足さない（tf-gate から呼ばれる定義は呼ぶ側より強い権限を持てない）
+        with: {{ pattern: web-part-split-*, path: "${{{{ runner.temp }}}}/re", digest-mismatch: warn }}
+      - name: "終わりの印が届かなかった組だけ、組ごとに取り込んだ物を写す"
+        if: ${{{{ !cancelled() }}}}
+        run: for d in "$RUNNER_TEMP"/re/web-part-split-*; do n="${{d##*/web-part-}}"; [ -f "web-part/$n.rc" ] || {{ echo "取り直した：$n"; cp -R "$d/." .; }}; done
       - name: "取りに行って流した G48・G59 を合わせ、記録して照らす（並びのどの番号にも結果がちょうど 1 つ・試験の集合が並びと同じ・G48 が赤なら記録しない・K-1304）"
         if: ${{{{ !cancelled() }}}}
         env:
@@ -559,6 +584,7 @@ jobs:
           CI_WEB_OTHER: ${{{{ {SO}.web_g59 }}}}
           CI_WEB_TASKS: ${{{{ {SO}.web_tasks }}}}
           CI_WEB_GATES: ${{{{ {SO}.web_gates }}}}
+          CI_PENDING: ${{{{ {SO}.pending }}}}
         run: python3 scripts/ci/web_run.py g48-report
       - uses: actions/upload-artifact@v4
         if: ${{{{ !cancelled() }}}}
@@ -579,7 +605,7 @@ jobs:
   junit:
     runs-on: {RUNS_ON}
     # 試験の組の JUnit を 1 つの artifact「junit」にまとめる（ticket-flow の ci.py が読む・K-172）。落ちた組があってもまとめる
-    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, {", ".join(SPEC_GROUPS)}, spec-parts, web, web-report]
+    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, {", ".join(SPEC_GROUPS)}, spec-parts, web, web-report, regen-check]
     if: always()
     steps:
       - uses: actions/upload-artifact/merge@v4
@@ -595,12 +621,21 @@ jobs:
         env:
           GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
 """
+# 束の形の画面の試験の組の数（変数を読まないので値はここ）。1 組だと G48 の 7,000 本が 1 台で 7 時間かかった（v1.0.5 束 1・2026-12-09）
+WEB_SHARDS_IN_CODE = 20
+SPEC_SHARDS_IN_CODE = 6   # spec の重い段（G57・G65）を spec-parts の 6 組に分ける（K-1307・束の形は変数を読まない）
+# 束の形の箱ごとの時間の上限（分）。無いと GitHub の既定 6 時間まで待つ（web の 1 組が 1 時間を超えて流れ続けた・2026-12-09）
+JOB_TIMEOUT_MIN = 30
+
+
 def bundle_form(yml: str) -> str:
     """束の形（ticket-flow・2026-12-08）：GitHub の使い捨ての台だけ・変数を読まない・頭は読むだけの権限・tf-gate から workflow_call で呼ぶ・
     合わせは GitHub（auto-merge の組と取り台の印の組は持たない）・組の名前に式を書かない・台に部品を残さない"""
     import yaml as _yaml
     yml = re.sub(r"\$\{\{ fromJSON\(vars\.CI_RUNNER \|\| '\[\"self-hosted\",\"linux-vm\"\]'\) \}\}", "ubuntu-latest", yml)
-    yml = re.sub(r"\$\{\{ vars\.(WEB_SHARDS|SPEC_SHARDS) \}\}", '""', yml)
+    yml = re.sub(r"(\n    runs-on: ubuntu-latest\n)(?!    timeout-minutes:)", rf"\g<1>    timeout-minutes: {JOB_TIMEOUT_MIN}\n", yml)   # 止まった箱を何時間も待たない
+    yml = re.sub(r"\$\{\{ vars\.WEB_SHARDS \}\}", f'"{WEB_SHARDS_IN_CODE}"', yml)   # 変数を読まない：分ける数はコードに置く
+    yml = re.sub(r"\$\{\{ vars\.SPEC_SHARDS \}\}", f'"{SPEC_SHARDS_IN_CODE}"', yml)   # 分ける数はコードに置く（空だと G65 が spec の 1 組で 23 分かかった・回 48702891336）
     yml = re.sub(r"\n        with: \{ dest: '\$\{\{ runner\.tool_cache \}\}/setup-pnpm' \}[^\n]*", "", yml)
     yml = re.sub(r"\n    name: \$\{\{[^\n]*\}\}", "", yml)
     yml = yml.replace("python3 ci/dup_check.py", "python3 .github/ci/dup_check.py")   # CI が動かす台本は .github の下（ticket-flow の setup check）
@@ -610,6 +645,10 @@ def bundle_form(yml: str) -> str:
     for job in ("web-release", "auto-merge"):
         yml = re.sub(rf"\n  {job}:\n(?:(?:    |\s*\n).*\n?)*?(?=\n  [a-z0-9_-]+:\n|\Z)", "\n", yml)
     yml = yml.replace("    permissions: { contents: write }\n", "    permissions: { contents: read }\n")
+    if "web_run.py shards" in yml and "\n  WEB_SPLIT:" not in yml:   # 取り台（push）は読むだけの権限で動かない：画面の試験は静的な割り振り（split-<i>）で分ける（K-1304）
+        yml = yml.replace("\nenv:\n  NODE_VERSION:", "\nenv:\n  WEB_SPLIT: static   # 画面の試験の組の分け方（取り台を使わない・scripts/ci/web_run.py・K-1304）\n  NODE_VERSION:", 1)
+        if "\n  WEB_SPLIT:" not in yml:
+            raise SystemExit("★ 束の形：定義の頭の env（NODE_VERSION）が無く WEB_SPLIT を置けない")
     m = re.search(r"^on:\n  workflow_dispatch:\n((?:    .*\n|\s*\n)+?)(?=^[a-z])", yml, re.M)
     if m and "workflow_call" not in yml:
         call = re.sub(r"        type: [a-z]+\n", "", "\n" + m.group(1))   # 元の型は 1 つも残さない（残すと type が 2 回になり GitHub が定義を読まない・R-280）
@@ -619,7 +658,7 @@ def bundle_form(yml: str) -> str:
     if "\n  regen:\n" not in yml:   # 試験の前に定義を作り直して違えば赤（.github/ci/regen_ci.sh）
         yml = yml.replace("\njobs:\n  static:\n", "\njobs:\n  regen:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n"
                           "      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with: { python-version: '3.14' }\n      - run: pip install pyyaml\n      - run: bash .github/ci/regen_ci.sh\n"
-                          "  static:\n    needs: regen\n", 1)
+                          "  static:\n    needs: regen\n    if: ${{ !cancelled() }}\n", 1)   # regen の赤で static 以降を止めない（1 回の回で全部の赤を出す）
     if not re.search(r"^permissions:", yml, re.M):
         yml = yml.replace("\njobs:\n", "\npermissions: { contents: read }\njobs:\n", 1)
     _yaml.safe_load(yml)

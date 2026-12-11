@@ -73,9 +73,11 @@ class StepPlace(unittest.TestCase):
         pw = [r for r in runs_web if "playwright install" in r]
         self.assertEqual(len(pw), 1, "web の組のブラウザの用意は 1 つ")
         self.assertRegex(pw[0], r"playwright install --with-deps chromium\b", "字体（日本語）と部品も入れる。像の温めと同じ命令")
-        warm = [str(w) for w in (CFG.get("vm") or {}).get("warm") or [] if "playwright install" in str(w)]
-        self.assertTrue(warm and all("--with-deps chromium" in w for w in warm), "（前提）像の温めも --with-deps chromium")
-        self.assertEqual(pw[0].split("#")[0].strip().split("exec ")[-1], warm[0].split("exec ")[-1], "命令の後ろ（playwright install --with-deps chromium）が像の温めと同じ")
+        # 2026-12-04 から台は GitHub の使い捨ての台で、像の温め（vm.warm）は無い（answer=0e6a38cd9b85）。比べる先を像から、
+        #   決まった 1 つの命令（web の部品の playwright で、字体と apt の部品も入れる chromium）に替えた
+        self.assertNotIn("vm", CFG, "（前提）自分の台の像の設定は無い")
+        self.assertEqual(pw[0].split("#")[0].strip(), "pnpm --filter @kaname/web exec playwright install --with-deps chromium",
+                         "命令は 1 字も違わない（web の部品の playwright・--with-deps chromium）")
 
 
 class StepBehaviour(unittest.TestCase):

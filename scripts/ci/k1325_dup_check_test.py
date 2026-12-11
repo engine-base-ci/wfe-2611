@@ -26,6 +26,8 @@ TOOL = ROOT / "ci" / "dup_check.py"
 CFG = ROOT / "ci" / "dup-check.json"
 LEDGER = ROOT / "ci" / "dup-ledger.md"
 CMD = "python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml"
+# 束の形（setup.py gate）は CI の定義の道具の道を .github/ci/ の写しに置き換える（k323 の MOVED と同じ置き換え）
+WF_CMD = CMD.replace("python3 ci/dup_check.py", "python3 .github/ci/dup_check.py")
 GRACE_MAX = 147   # K-1325 の切る段が台帳を作ったときの猶予の行の数（減らすだけ・GRACE_SETS の数と同じ）
 PLANS = ("A1", "A2", "B", "C1", "C2", "C3", "D", "E")
 # 切る段が作った猶予の行のファイルの集合（2026-11-29・本線 b05d95102c の木の 138 行と、段の枝 i/v1.0.1 の木 fbbc50e241 で残った 9 行・147 行）。足すのは切る段だけ
@@ -271,9 +273,11 @@ class DupCheckTest(unittest.TestCase):
     def test_K1325_DUP_007_wired_into_ci_once(self) -> None:
         """CI の spec の段に命令がちょうど 1 回・作り手の G75・自己試験の置き場・設定 copy_check・地図の行"""
         wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        self.assertEqual(wf.count(CMD), 1)
+        self.assertEqual(wf.count(WF_CMD), 1)
+        self.assertNotIn(CMD, wf.replace(WF_CMD, ""), "置き換える前の道の命令が残っていない（2 回流さない）")
+        self.assertTrue((ROOT / ".github/ci/dup_check.py").is_file(), "CI の定義が流す写しが在る")
         jobs = list(re.finditer(r"^  ([a-z0-9-]+):\s*$", wf, re.M))
-        at = wf.index(CMD)
+        at = wf.index(WF_CMD)
         job = [m.group(1) for m in jobs if m.start() < at][-1]
         self.assertEqual(job, "spec")   # 組み立てを待たない段（spec の組は static を待たずに流れ、JUnit は junit-spec に入る）
         self.assertIn('"id": 75', (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8"))

@@ -133,8 +133,20 @@ export const HISTORY_A = [
   hist(5, "2026-04-01T01:00:00Z", ME.name, "plan.decide", "無料・チーム・ビジネス", 1, {}),
 ];
 
+/** 可否の口の既定の答え（記録 0 件・K-1517 の 7 欄）。記録の頁の値段の記録だけが出る（K-1518） */
+const CAPS_EMPTY = {
+  groups: [],
+  plans: [],
+  version: 0,
+  can_edit: true,
+  updated_at: null,
+  updated_by_name: null,
+  history: [],
+};
+
 type Reply = { status: number; body: unknown } | "abort";
-export type PlansKey = "plans" | "proposals" | "history" | "impact" | "create" | "update" | "submit" | "decide" | "ret";
+export type PlansKey =
+  "plans" | "proposals" | "history" | "impact" | "create" | "update" | "submit" | "decide" | "ret" | "caps";
 export interface PlansMock {
   calls: string[];
   queries: URLSearchParams[];
@@ -151,6 +163,8 @@ const ROUTES: readonly [PlansKey, string, RegExp][] = [
   ["proposals", "GET", /^\/api\/v1\/ops\/plan_proposals$/],
   ["plans", "GET", /^\/api\/v1\/ops\/plans$/],
   ["history", "GET", /^\/api\/v1\/ops\/plan_history$/],
+  // 記録の頁は可否の記録（K-1517 の getOpsMcpPlanCaps の history）も読む（K-1518）。既定は記録 0 件の答え
+  ["caps", "GET", /^\/api\/v1\/ops\/mcp_plan_caps$/],
 ];
 
 /** mockOps（ops-mock.ts）を呼んだ後に呼ぶ。本人確認の取り直しの口もここで差し替える */
@@ -175,6 +189,7 @@ export async function mockPlans(page: Page): Promise<PlansMock> {
       submit: () => ({ status: 200, body: { data: proposalOf() } }),
       decide: () => ({ status: 200, body: { data: proposalOf({ state: "decided", can_decide: false, decider: ME }) } }),
       ret: () => ({ status: 200, body: { data: proposalOf({ state: "returned", can_decide: false, decider: ME }) } }),
+      caps: () => ({ status: 200, body: { data: CAPS_EMPTY } }),
     },
   };
   await page.route(/\/api\/v1\/(me\/security|auth\/step-up)$/, async (route: Route, req: Request) => {
@@ -189,23 +204,26 @@ export async function mockPlans(page: Page): Promise<PlansMock> {
       body: JSON.stringify(body),
     });
   });
-  await page.route(/\/api\/v1\/ops\/(plans|plan_proposals|plan_history)/, async (route: Route, req: Request) => {
-    const u = new URL(req.url());
-    const hit = ROUTES.find(([, method, rx]) => method === req.method() && rx.test(u.pathname));
-    if (!hit) return route.fallback();
-    const [key] = hit;
-    m.calls.push(`${req.method()} ${u.pathname}${u.search}`);
-    if (req.method() === "GET") m.queries.push(u.searchParams);
-    else (m.bodies[key] ??= []).push(req.postDataJSON() as unknown);
-    const r = m.on[key](req);
-    if (r === "abort") return route.abort("failed");
-    await route.fulfill({
-      status: r.status,
-      headers: { "access-control-allow-origin": "*" },
-      contentType: "application/json",
-      body: JSON.stringify(r.body),
-    });
-  });
+  await page.route(
+    /\/api\/v1\/ops\/(plans|plan_proposals|plan_history|mcp_plan_caps)/,
+    async (route: Route, req: Request) => {
+      const u = new URL(req.url());
+      const hit = ROUTES.find(([, method, rx]) => method === req.method() && rx.test(u.pathname));
+      if (!hit) return route.fallback();
+      const [key] = hit;
+      m.calls.push(`${req.method()} ${u.pathname}${u.search}`);
+      if (req.method() === "GET") m.queries.push(u.searchParams);
+      else (m.bodies[key] ??= []).push(req.postDataJSON() as unknown);
+      const r = m.on[key](req);
+      if (r === "abort") return route.abort("failed");
+      await route.fulfill({
+        status: r.status,
+        headers: { "access-control-allow-origin": "*" },
+        contentType: "application/json",
+        body: JSON.stringify(r.body),
+      });
+    },
+  );
   return m;
 }
 

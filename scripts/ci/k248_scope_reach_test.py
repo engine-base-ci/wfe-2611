@@ -267,7 +267,7 @@ class WiringTest(unittest.TestCase):
         st = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G65 ")]
         self.assertEqual(len(st), 1)
         self.assertEqual(st[0]["run"].strip(), g65, "CI の定義の G65 が置き場から作った並び（最後が k248）とちょうど同じ")
-        self.assertTrue(st[0]["run"].strip().endswith(f"&& {ME}"), "G65 の並びの最後")
+        self.assertTrue(st[0]["run"].strip().split("; test -z ")[0].endswith(f'; {ME} || r="$r {gate_cmds.label(ME)}"'), "G65 の並びの最後")
 
     def test_K248_G57_017_old_57_globs_kept(self) -> None:
         globs = json.loads(RULES_PATH.read_text(encoding="utf-8"))["gates"][SCOPE_GATE]

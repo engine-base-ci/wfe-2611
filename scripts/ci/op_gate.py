@@ -258,6 +258,8 @@ def main() -> int:
     ap.add_argument("--pending-from-report", action="store_true")
     ap.add_argument("--rows-in", action="append", default=[],
                     help="このファイル（流した試験）に書かれた行 ID の行だけを照らす。照らすチケットは行の「タスク」列から（K-177）")
+    ap.add_argument("--skip-task", action="append", default=[],
+                    help="照らさないチケット（束の CI の全部の回で、同じ版のまだ入っていない束のチケット・web_run.py が渡す・2026-12-09）")
     a = ap.parse_args()
     cfg = {}
     cp = os.path.join(a.spec, "op-gate.json")
@@ -299,6 +301,9 @@ def main() -> int:
                 targets += w.get("l1_tasks") or w.get("tasks") or []
     if a.all:
         targets = [t for t, x in tasks.items() if x.get("status") == "done"]
+    if a.skip_task:
+        print("照らさないチケット（同じ版のまだ入っていない束）：" + "・".join(a.skip_task))
+        targets = [t for t in targets if t not in set(a.skip_task)]
     if not targets:
         if a.rows_in:
             print("流した試験のファイルに、仕様の行 ID が 1 つも無い（照らす行が無い）"); return 0

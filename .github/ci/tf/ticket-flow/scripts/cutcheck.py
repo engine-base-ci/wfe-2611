@@ -141,14 +141,6 @@ def check_touch(c, tid: str, md: str, t: dict) -> list[str]:
     return hit
 
 
-def rule_of(c, path: str) -> str | None:
-    """作る段で足したファイルが、どの touch_rules の登録先か（report が類として数える）"""
-    for rule in c.cfg.get("touch_rules") or []:
-        if any(path_hits(path, n) for n in rule.get("needs") or []):
-            return rule_name(rule)
-    return None
-
-
 # ── 外に影響する手順（失敗の道の行・1 段まで）──
 
 FAIL_RX = r"失敗|落ち|エラー|時間切れ|切れ|拒"

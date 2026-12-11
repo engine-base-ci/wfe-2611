@@ -235,6 +235,111 @@
    "scripts/ci/generated*"
   ]
  },
+ "bundle_gates": {
+  "_doc": "束の範囲の回（scope=stage・葉の回）に流す spec の組の検査（番号 → 当たるファイル）。束の道（差分と葉の changes:）が当たる回だけ流す。ここに無い spec の組の段は版の全体の検査で、全部の回（scope=full）だけで流す（2026-12-09 PM14 の決め・fix4-pm14.md・ci_scope_bundle.py）",
+  "gates": {
+   "36": [
+    "08_api/**",
+    "apps/api/src/**",
+    "packages/contracts/**",
+    "packages/db/**",
+    "scripts/ci/schemathesis*",
+    "scripts/ci/fuzz.sh",
+    "scripts/ci/fuzz_limited.py",
+    "scripts/ci/fuzz_targets.py",
+    "apps/api/test/fuzz/**"
+   ],
+   "37": [
+    "04_design/**",
+    "**/*.css",
+    "apps/web/**/*.tsx",
+    "apps/bridge/src/**",
+    "scripts/ci/design_gate.py",
+    "scripts/ci/k218_design_canvas_test.py"
+   ],
+   "47": [
+    ".github/**",
+    "scripts/ci/*.py",
+    "scripts/ci/*.mjs",
+    "scripts/ci/g47.d/**",
+    "scripts/ci/g65.d/**",
+    "scripts/ci/ci_scripts.json",
+    "spec-dependencies.yaml",
+    "05_flow/build_testplan.py",
+    "package.json"
+   ],
+   "51": [
+    "packages/db/migrations/**",
+    "packages/db/policies/**",
+    "03_architecture/db-catalog.json",
+    "05_flow/flow.json",
+    "scripts/ci/flow_db_gate.py"
+   ],
+   "57": [
+    "scripts/ci/ci_scope*",
+    "scripts/ci/ticket_affects*",
+    "scripts/ci/vitest_related*",
+    "scripts/ci/web_select*",
+    "scripts/ci/ticket_commit_gate*",
+    "scripts/ci/ticket_order_gate*",
+    "05_flow/build_testplan.py",
+    "vitest.config.ts",
+    "pnpm-workspace.yaml"
+   ],
+   "62": [
+    "scripts/ci/ci_lean*",
+    "scripts/ci/ci_scope*.py",
+    "scripts/ci/layer_audit*",
+    "scripts/ci/stack_gate*",
+    "scripts/ci/generated_gate*"
+   ],
+   "65": [
+    ".github/**",
+    "05_flow/build_testplan.py",
+    "scripts/ci/gate_cmds.py",
+    "scripts/ci/g65.d/_base.txt",
+    "scripts/ci/spec_run.py"
+   ],
+   "67": [
+    "apps/web/**/*.tsx",
+    "apps/web/**/*.css",
+    "scripts/ci/class_gate.py",
+    "scripts/ci/class_ledger.json"
+   ],
+   "68": [
+    "apps/web/app/**",
+    "apps/web/features/**",
+    "04_design/**",
+    "06_mockup/**",
+    "scripts/ci/canvas_field*"
+   ],
+   "69": [
+    "04_design/fidelity.json",
+    "scripts/ci/fidelity_config.py",
+    "apps/web/tests/fidelity/**"
+   ],
+   "71": [
+    "04_design/**",
+    "**/*.css",
+    "scripts/ci/canvas_design_gate.py",
+    "scripts/ci/canvas_layout_ledger.json"
+   ],
+   "72": [
+    "**/*.css",
+    "04_design/**",
+    "scripts/ci/design_gate.py",
+    "scripts/ci/design_raw_lengths.py",
+    "scripts/ci/raw_length_ledger.json"
+   ],
+   "74": [
+    "05_flow/screen_api.py",
+    "05_flow/screen_api.d/**",
+    "08_api/phase1/**",
+    "scripts/ci/body_append*",
+    "scripts/ci/api_doc_d.py"
+   ]
+  }
+ },
  "data_links": [
   {
    "paths": [
@@ -8486,6 +8591,661 @@
   },
   {
    "paths": [
+    "apps/api/src/features/F3/connect-pc/**",
+    "apps/api/src/auth/bridge-release.ts",
+    "apps/api/src/hooks/bridge.ts",
+    "apps/api/src/features/F5/delegate/bridge.ts",
+    "packages/db/migrations/20261206100000_bridge_probe.sql",
+    "05_flow/screen_api.d/K-1510.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_devices_id_probe.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F3/bridge-probe.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_bridge_probes_id_result.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/channel.ts",
+    "apps/bridge/src/ua.ts",
+    "apps/bridge/src/status.ts",
+    "apps/bridge/src/pairing.ts",
+    "apps/bridge/src/main.ts"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-target.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/probe.ts",
+    "apps/bridge/src/loop.ts",
+    "scripts/dev/fake-claude-demo.mjs"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-probe.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/local.ts"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-local.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/update.ts"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-update.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/renderer/renderer.ts",
+    "apps/bridge/src/renderer/index.html",
+    "apps/bridge/src/preload.ts"
+   ],
+   "tests": [
+    "apps/bridge/test/k1511-renderer.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F3/connect-pc/usable.ts",
+    "apps/web/features/F3/connect-pc/verify-steps.tsx",
+    "apps/web/features/F3/connect-pc/this-pc-bridge.tsx",
+    "apps/web/features/F3/connect-pc/installer-pick.tsx",
+    "apps/web/features/F3/connect-pc/use-this-pc.ts",
+    "apps/web/features/F3/connect-pc/pc-row-parts.css",
+    "apps/web/lib/bridge-presence.ts",
+    "07_qa/test-specs/errors.json",
+    "07_qa/test-specs/errors.d/K-1510.json"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1512-connect-pc-v105.spec.ts",
+    "apps/web/tests/k/k1512-connect-pc-v105-look.spec.ts",
+    "apps/web/test/k1512-connect-pc.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/scripts/**",
+    "apps/bridge/electron-builder.yml"
+   ],
+   "tests": [
+    "apps/bridge/test/k1513-release-build.test.ts",
+    "apps/bridge/test/k1513-release-manifest.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/electron-builder.yml",
+    "apps/bridge/build/icon.icns",
+    "apps/bridge/build/icon.ico",
+    "apps/bridge/build/icon.png",
+    "apps/bridge/scripts/make-icons.mjs"
+   ],
+   "tests": [
+    "apps/bridge/test/k1513-app-icon.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/auth/src/oauth/**",
+    "packages/auth/src/index.ts",
+    "apps/api/src/features/F1/oauth/**",
+    "apps/api/src/hooks/oauth-consent.ts",
+    "apps/api/src/app.ts",
+    "apps/api/src/server.ts",
+    "packages/db/migrations/20261206100100_oauth_provider.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F1/oauth-protocol.test.ts",
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/oauth-guard.test.ts",
+    "packages/auth/test/oauth.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth.harness.ts",
+    "apps/api/test/features/F1/login.harness.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F1/oauth-protocol.test.ts",
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/oauth-guard.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_auth_oauth_consent.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_auth_oauth_consent.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/F10/ai-connections.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/delete_me_ai_connections_id.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/oauth-consent/**",
+    "apps/web/app/(outside)/oauth/**",
+    "packages/billing/src/mcp-plan.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1515-oauth-consent.spec.ts",
+    "apps/web/test/k1515-consent-caps.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/**",
+    "apps/api/src/server.ts",
+    "packages/contracts/src/registry.ts",
+    "scripts/ci/mcp_tools_cover.py",
+    "scripts/ci/generated.json",
+    "scripts/ci/g65.d/K-1516.txt",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "apps/api/test/mcp/mcp-core.test.ts",
+    "apps/api/test/mcp/mcp-core-context.test.ts",
+    "apps/api/test/mcp/mcp-state.test.ts",
+    "scripts/ci/k1516_mcp_tools_cover_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261206131700_mcp_plan_caps.sql",
+    "packages/db/policies/20261206131700_mcp_plan_caps.sql",
+    "apps/api/src/features/F12/ops/mcp-plan-caps.ts",
+    "apps/api/src/hooks/ops-mcp-plan-caps.ts",
+    "packages/billing/src/mcp-plan.ts",
+    "packages/billing/src/index.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F7/notifications/kinds.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts",
+    "apps/api/test/features/F7/notifications-list.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_ops_mcp_plan_caps.test.ts",
+    "apps/api/test/generated/post_ops_mcp_plan_caps_impact.test.ts",
+    "apps/api/test/generated/put_ops_mcp_plan_caps.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops-plan-mcp/**",
+    "apps/web/app/(ops)/ops/skills/plans/mcp/**",
+    "apps/web/app/(ops)/ops/skills/plans/history/**",
+    "apps/web/features/F12/ops2/views-plans.tsx",
+    "apps/web/features/F12/ops2/plans-screen.tsx",
+    "apps/web/features/F12/ops2/plan-history-screen.tsx",
+    "apps/web/components/k/switch.tsx",
+    "apps/web/components/k/switch.css",
+    "apps/web/app/(dev)/dev/mock/f12-ops2/**",
+    "apps/web/tests/k/ops-plan-mcp-mock.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1518-plan-mcp.spec.ts",
+    "apps/web/tests/k/k1518-plan-mcp-save.spec.ts",
+    "apps/web/test/k1518-plan-mcp-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F7/notice/notice-text.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1518-plan-mcp-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/**",
+    "apps/web/tests/k/mcp-card-host.ts",
+    "apps/web/tests/k/k1519-list-kit.ts",
+    "scripts/ci/generated.json",
+    "ticket-flow.yaml",
+    "apps/api/src/server.ts",
+    "apps/api/package.json",
+    "apps/api/src/mcp/cards/uris.ts",
+    "apps/web/components/k/button.tsx",
+    "apps/web/components/k/badge.tsx",
+    "apps/web/components/k/table.tsx",
+    "apps/web/components/k/skeleton.tsx",
+    "apps/web/components/k/k.css",
+    "apps/web/styles/k-tokens.css"
+   ],
+   "tests": [
+    "apps/mcp-ui/test/k1519-list-model.test.ts",
+    "apps/mcp-ui/test/k1519-build.test.ts",
+    "apps/web/tests/k/k1519-claude-card-list.spec.ts",
+    "apps/web/tests/k/k1519-claude-card-list-more.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/cards/ticket/main.tsx",
+    "apps/mcp-ui/cards/ticket/ticket-card.tsx",
+    "apps/mcp-ui/cards/ticket/ticket-shape.ts",
+    "apps/mcp-ui/cards/ticket/use-ticket-card.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1520-ticket-card.spec.ts",
+    "apps/mcp-ui/test/k1520-ticket-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/cards/confirm/confirm-card.tsx",
+    "apps/mcp-ui/cards/confirm/confirm-shape.ts",
+    "apps/mcp-ui/cards/confirm/confirm-kinds.ts",
+    "apps/mcp-ui/cards/confirm/use-confirm-card.ts",
+    "apps/mcp-ui/cards/confirm/main.tsx",
+    "apps/mcp-ui/test/k1521-confirm.fixture.ts"
+   ],
+   "tests": [
+    "apps/mcp-ui/test/k1521-confirm-shape.test.ts",
+    "apps/mcp-ui/test/k1521-confirm-kinds.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/cards/confirm/confirm-card.tsx",
+    "apps/mcp-ui/cards/confirm/confirm-shape.ts",
+    "apps/mcp-ui/cards/confirm/confirm-kinds.ts",
+    "apps/mcp-ui/cards/confirm/use-confirm-card.ts",
+    "apps/mcp-ui/cards/confirm/main.tsx",
+    "apps/mcp-ui/cards/confirm/confirm.css",
+    "apps/mcp-ui/lib/cards.generated.ts",
+    "apps/web/tests/k/k1521-confirm-data.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1521-claude-card-confirm.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/cards/run/**",
+    "apps/web/features/F5/delegate/run-steps.tsx",
+    "apps/web/tests/k/k1522-run-fixture.ts",
+    "apps/web/tests/k/k1522-run-kit.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1522-run-card.spec.ts",
+    "apps/web/tests/k/k1522-run-card-more.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/cards/log/**",
+    "apps/mcp-ui/build/**",
+    "apps/mcp-ui/lib/**",
+    "apps/web/app/(dev)/dev/mock/v105-claude-cards/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1523-log-card.spec.ts",
+    "apps/web/tests/k/k1523-log-card-wide.spec.ts",
+    "apps/mcp-ui/test/k1523-log-view.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/ai-connections.ts",
+    "apps/api/src/features/F10/ai/connections.ts",
+    "apps/api/src/features/F10/audit/lines.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/ai-connections.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/ai/ai-shape.ts",
+    "apps/web/features/F10/ws/audit-shape.ts",
+    "apps/web/features/F10/account/sessions-shape.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1524-ai-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/ai/use-ai-connections.ts",
+    "apps/web/features/F10/ai/ai-parts.tsx",
+    "apps/web/features/F10/ai/me-ai-screen.tsx",
+    "apps/web/features/F10/ai/ws-ai-screen.tsx",
+    "apps/web/features/F10/ai/ai.css",
+    "apps/web/app/(work)/account/ai/page.tsx",
+    "apps/web/app/(work)/workspace/ai/page.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/render-v105-ai.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/frame.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1524-ai-connections.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/me-sub.tsx",
+    "apps/web/features/F10/account/me-shell.tsx",
+    "apps/web/features/F10/invite/views.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1524-ai-connections.spec.ts",
+    "apps/web/tests/k/k350-stage4-mock.spec.ts",
+    "apps/web/tests/k/k1113-shell-words.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/ws/audit-screen.tsx",
+    "apps/web/features/F10/ws/log.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1524-ai-connections.spec.ts",
+    "apps/web/tests/k/k825-audit.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F10/ai-connections.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/features/F1/terms.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_me_ai_connections.test.ts",
+    "apps/api/test/generated/get_ai_connections.test.ts",
+    "apps/api/test/generated/delete_ai_connections_id.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1526-tools-tickets.test.ts",
+    "apps/api/test/mcp/k1526-tools-tickets-write.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/find.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/mcp/find.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/thread.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts",
+    "apps/api/src/hooks/ticket-timeline.ts",
+    "apps/api/src/hooks/ticket-message-post.ts",
+    "apps/api/src/hooks/ticket-message-edit.ts",
+    "apps/api/src/hooks/ticket-decisions.ts",
+    "apps/api/src/hooks/ticket-decision-update.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/thread.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/records.ts",
+    "apps/api/src/mcp/**",
+    "apps/api/src/hooks/audit.ts",
+    "apps/api/src/hooks/ticket-versions.ts",
+    "apps/api/src/hooks/ticket-item-restore.ts",
+    "apps/api/src/hooks/delegate.ts",
+    "apps/api/src/hooks/stopped.ts",
+    "apps/api/src/features/F10/audit/**",
+    "apps/api/src/features/F4/versions/**",
+    "packages/db/migrations/20261206100300_audit_list_self.sql"
+   ],
+   "tests": [
+    "apps/api/test/mcp/records.test.ts",
+    "apps/api/test/mcp/records-logs.test.ts",
+    "apps/api/test/features/F10/audit-list.test.ts",
+    "apps/api/test/features/F10/audit-search.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/specs.ts",
+    "apps/api/src/hooks/test-specs-create.ts",
+    "apps/api/src/hooks/test-specs-edit.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/tools/specs.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/handover.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/tools/handover.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/claude-run.ts",
+    "apps/api/src/features/F5/claude-run/**",
+    "apps/api/src/hooks/run-stop.ts",
+    "apps/api/src/features/F5/stop/**"
+   ],
+   "tests": [
+    "apps/api/test/features/F5/claude-run.test.ts",
+    "apps/api/test/features/F5/claude-run-finish.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/run.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/run-tools.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F5/claude-run.test.ts",
+    "apps/api/test/features/F5/claude-run-finish.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/features/F1/terms.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_tickets_id_claude_run.test.ts",
+    "apps/api/test/generated/post_tickets_id_claude_run.test.ts",
+    "apps/api/test/generated/post_action_runs_id_progress.test.ts",
+    "apps/api/test/generated/post_action_runs_id_result.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/client_requests.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts",
+    "apps/api/src/mcp/server.ts",
+    "apps/api/src/mcp/types.ts",
+    "apps/api/src/features/F11/requests/**",
+    "apps/api/src/hooks/client-requests-*.ts",
+    "apps/api/test/features/F11/requests-world.ts",
+    "07_qa/test-specs/errors.json"
+   ],
+   "tests": [
+    "apps/api/test/mcp/tools/client_requests.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/knowledge.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/tools-knowledge-shape.test.ts",
+    "apps/api/test/mcp/tools-knowledge-read.test.ts",
+    "apps/api/test/mcp/tools-knowledge-pages.test.ts",
+    "apps/api/test/mcp/tools-knowledge-folders.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/conversations.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/mcp/k1535-conversations.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/self.ts",
+    "apps/api/src/hooks/me-profile.ts",
+    "apps/api/src/hooks/me-notify.ts",
+    "apps/api/src/hooks/notifications-list.ts",
+    "apps/api/src/hooks/notifications-read.ts",
+    "apps/api/src/hooks/notices-read.ts",
+    "apps/api/src/hooks/service-status-member.ts",
+    "apps/api/src/hooks/saved-views.ts",
+    "apps/api/src/hooks/saved-views-edit.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/self.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/inquiries.ts",
+    "apps/api/src/features/F12/inquiries/**",
+    "apps/api/src/hooks/inquiry-create.ts",
+    "apps/api/src/hooks/inquiry-read.ts",
+    "apps/api/src/hooks/inquiry-reply.ts",
+    "apps/api/src/hooks/inquiry-upload.ts",
+    "apps/api/test/mcp/mcp.harness.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/mcp/inquiries.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/org.ts",
+    "apps/api/src/mcp/**",
+    "apps/api/src/hooks/f10-admin.ts",
+    "apps/api/src/hooks/f10-layers.ts",
+    "apps/api/src/hooks/tickets.ts",
+    "apps/api/src/hooks/guest-groups.ts",
+    "apps/api/src/hooks/guest-group-edit.ts",
+    "apps/api/src/hooks/workspace-invitations.ts",
+    "apps/api/src/hooks/workspace-invitation-link.ts",
+    "apps/api/src/hooks/workspace-settings.ts",
+    "apps/api/test/mcp/org.kit.ts",
+    "apps/api/test/mcp/mcp.harness.ts",
+    "apps/api/test/features/F10/admin.harness.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/org-settings.test.ts",
+    "apps/api/test/mcp/org-invite.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/ticket_settings_kinds.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts",
+    "apps/api/src/features/F9/settings/fields.ts",
+    "apps/api/src/features/F9/settings/fields-edit.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/ticket-settings-kinds.test.ts",
+    "apps/api/test/mcp/ticket-settings-fields.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/ticket_settings_lists.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/gate.ts",
+    "apps/api/src/mcp/types.ts",
+    "apps/api/src/hooks/ticket-stages-write.ts",
+    "apps/api/src/hooks/ticket-priorities.ts",
+    "apps/api/src/hooks/ticket-milestones.ts",
+    "apps/api/src/features/F9/settings/**"
+   ],
+   "tests": [
+    "apps/api/test/mcp/ticket_settings_lists.test.ts",
+    "apps/api/test/mcp/ticket_settings_lists-guard.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/web/lib/api/fetch-latest.ts",
     "apps/web/features/F4/create-ticket/ticket-detail.tsx",
     "apps/web/features/F4/versions/use-versions.ts",
@@ -9032,6 +9792,61 @@
   "apps/web/tests/k/k1504-mermaid-dompurify.spec.ts": "apps/web → mermaid → dompurify の順に解いた dompurify の package.json と dist/purify.min.js、木の根の pnpm-lock.yaml を読む（実ブラウザの試験は web の組が流す）・K-1504",
   "scripts/ci/k1505_disabled_wait_sweep_test.py": "apps/web/tests/k の 16 本の spec を字で読み、押せないことを手当ての後に読む形かを見る。使い捨ての置き場を作る。G65 が毎回流す・K-1505",
   "scripts/ci/k1507_split_spec_test.py": "apps/web/tests/k の k395-progress・k478-filter の 6 本を字で読み、行の数・試験の塊の指紋・押せない待ちの形を見る。apps/web/package.json・playwright.config.ts・ci_scope.json を読み、eslint・prettier を流す。使い捨ての置き場を作る。G65 が毎回流す・K-1507",
+  "apps/web/tests/k/k1512-connect-pc-kit.ts": "正本 07_qa/test-specs/errors.json と errors.d/K-1510.json の文を読む（エラーの文を比べる・ファイルは書かない）。k1512-connect-pc-v105.spec.ts・k1512-connect-pc-v105-look.spec.ts の道具・K-1512",
+  "apps/web/tests/k/k1512-connect-pc-v105.spec.ts": "k1512-connect-pc-kit.ts を通して正本 07_qa/test-specs/errors.json と errors.d/K-1510.json の文を読む（エラーの文を比べる・ファイルは書かない）・K-1512",
+  "apps/web/tests/k/k1512-connect-pc-v105-look.spec.ts": "k1512-connect-pc-kit.ts を通して正本 07_qa/test-specs/errors.json と errors.d/K-1510.json の文を読み、stage2-match.ts を通して scripts/ci/fidelity_compare.mjs を読む（下絵と本番を比べる・ファイルは書かない）・K-1512",
+  "apps/bridge/test/k1513-fakes.ts": "K-1513 の試験の偽の deps。切る段で入れた配る台本（apps/bridge/scripts/release-lib.mjs）を試験の中で動的 import で読む。リポジトリのほかのファイルは読まない（K-1513）",
+  "apps/bridge/test/k1513-app-icon.test.ts": "配る設定 apps/bridge/electron-builder.yml・build のアイコン・作り手 scripts/make-icons.mjs を readFileSync で読む（K-1513）",
+  "apps/bridge/scripts/make-icons.mjs": "印の正本 apps/web/app/icon.svg を readFileSync で読み、apps/bridge/build/icon.png・icon.icns・icon.ico を書く作り手（切る段で入れた・K-1513）",
+  "apps/web/test/k1515-consent-caps.test.ts": "K-1517 の 12 のまとまりの正本 packages/billing/src/mcp-plan.ts（MCP_GROUPS・MCP_GROUP_INFO）の字を readFileSync で読み、画面の写し caps.ts と同じかを照らす（web は @kaname/billing に依存しない）・K-1515",
+  "apps/web/tests/k/k1515-oauth-consent.spec.ts": "07_qa/test-specs/errors.json（E-PAGE-003 の文）を読み、stage2-match.ts を通して下絵 /dev/mock/f1 の頁を開き scripts/ci/fidelity_compare.mjs を読む・K-1515",
+  "apps/api/test/mcp/mcp-core.test.ts": "MCP の土台のモジュール apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts・tools/all.generated.ts を試験の本体で動的 import で読み、apps/api/src/server.ts を readFileSync で読む（K1516-API-033）・K-1516",
+  "apps/api/test/mcp/mcp-core-context.test.ts": "MCP の土台のモジュール apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts・tools/all.generated.ts を試験の本体で動的 import で読み、apps/api/src/server.ts を readFileSync で読む（K1516-API-033）・K-1516",
+  "scripts/ci/k1516_mcp_tools_cover_test.py": "台本 scripts/ci/mcp_tools_cover.py を importlib と subprocess で流し、packages/contracts/src/registry.ts・apps/api/src/mcp/tools/*.ts・scripts/ci/generated.json・ticket-flow.yaml・scripts/ci/g65.d/K-1516.txt を読む（K1516-CI-010〜012）・K-1516",
+  "apps/api/test/mcp/mcp.harness.ts": "MCP の口の試験の土台。apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts を呼ばれた時に動的 import で読む（mcp-core.test.ts と道具の葉の試験が使う）・K-1516",
+  "apps/api/test/mcp/mcp-state.test.ts": "MCP の土台のモジュールを mcp.harness.ts 経由で動的 import で読み、本物の鍵の確かめ（@kaname/auth の createOAuthTokenCheck）を動的 import で読む（K1516-API-041〜044）・K-1516",
+  "apps/api/src/mcp/server.ts": "MCP の受けの本体。Claude に見せる印の絵 apps/api/src/mcp/kaname-icon-128.png を起動の時に 1 回 readFileSync で読む（data: の URL にする・K-1516）。ほかのファイルは読まない",
+  "apps/web/tests/k/k1518-plan-mcp.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
+  "apps/web/tests/k/k1518-plan-mcp-save.spec.ts": "stage2-match.ts を通してモックの頁 /dev/mock/f12-ops2 を開き scripts/ci/fidelity_compare.mjs の型を読む。答えの見本 ops-plan-mcp-mock.ts・ops-plans-mock.ts を読み、下絵の置き場と部品のファイルを字で読む（MK-001・MK-002）。実ブラウザの試験は web の組が流す・K-1518",
+  "apps/web/test/k1518-plan-mcp-shape.test.ts": "答えの見本 apps/web/tests/k/ops-plan-mcp-mock.ts と apps/web/tests/k/ops-plans-mock.ts を読む（画面の外の純粋な関数の試験）・K-1518",
+  "apps/mcp-ui/test/k1519-list-model.test.ts": "作る物（cards/list/model・lib/outcome・lib/links）を試験の本体で動的 import で読む（切る段ではまだ無い）・K-1519",
+  "apps/mcp-ui/test/k1519-build.test.ts": "作り手 build.mjs と tsc を子の node で流し、生成物を動的 import・package.json ほかを readFileSync で読む（結線の確かめ・一時の根は os.tmpdir の下）・K-1519",
+  "apps/web/tests/k/mcp-card-host.ts": "束ねた生成物 cards.generated.ts を型を剥がす子の node で読む（試験の本体で呼ぶ・切る段ではまだ無い）・K-1519",
+  "apps/mcp-ui/build/build.mjs": "カードの入口 apps/mcp-ui/cards/*/main.tsx を読み、束ねた生成物 apps/mcp-ui/lib/cards.generated.ts を書く作り手（切る段で入れた・K-1519）",
+  "apps/mcp-ui/test/k1521-confirm-shape.test.ts": "K1521-CARD-011 がこの葉のカードのファイル 5 つ（apps/mcp-ui/cards/confirm/*）を readFileSync で読み、字を HTML として入れる書き方が無いことを見る・K-1521",
+  "apps/web/tests/k/k1523-log-card.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/web/tests/k/k1523-log-card-wide.spec.ts": "K-1519 の作り物の Claude（apps/web/tests/k/mcp-card-host.ts の openCard）が生成物 apps/mcp-ui/lib/cards.generated.ts の CARD_HTML.log を読み、UI-001 が下絵 /dev/mock/v105-claude-cards/lg-* を開いて形を比べる。カード・束ね・下絵の変更で流れるよう data_links で結ぶ（K-1523）",
+  "apps/mcp-ui/test/k1523-log-view.test.ts": "apps/mcp-ui/cards/log/log-view.ts と apps/mcp-ui/lib/outcome.ts の型を import で読む（K-1523）",
+  "apps/api/test/features/contract/k144.d/K-1524.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・K-1004 と同じ形）・K-1524",
+  "scripts/ci/k1525_time_wait_test.py": "字の検査 scripts/ci/time_wait.py で apps/web/tests の .ts を読み、台帳の外の時間の待ちと台帳の数のずれを数える。使い捨ての置き場を作る。G65 が毎回流す・K-1525",
+  "scripts/ci/time_wait.py": "K-1525 の字の検査の道具。apps/web/tests の .ts と台帳 scripts/ci/time_wait_ledger.json を読む・K-1525",
+  "apps/api/test/mcp/k1526-tools-tickets.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
+  "apps/api/test/mcp/k1526-tools-tickets-write.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
+  "apps/api/test/mcp/k1526.kit.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1526",
+  "apps/api/test/features/mcp/find.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/find.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1527",
+  "apps/api/test/mcp/thread.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/thread.ts、口の振る舞い apps/api/src/hooks の 5 枚を試験の本体で動的 import で読む（準備で読まない形）・K-1528",
+  "apps/api/test/mcp/records.test.ts": "道具のファイル apps/api/src/mcp/tools/records.ts（tools）とカードの名前 apps/api/src/mcp/cards/uris.ts（CARD_URIS）を import で読み、K-1516 の土台 mcp.harness.ts と K-432 の土台 ticket-body.harness.ts で hooks のファイルを動的 import で読む。hooks・道具・migration の変更で流れるよう data_links で結ぶ（K-1529）",
+  "apps/api/test/mcp/records-logs.test.ts": "道具のファイル apps/api/src/mcp/tools/records.ts（tools）とカードの名前 apps/api/src/mcp/cards/uris.ts（CARD_URIS）を import で読み、K-1516 の土台 mcp.harness.ts と K-432 の土台 ticket-body.harness.ts で hooks のファイルを動的 import で読む。hooks・道具・migration の変更で流れるよう data_links で結ぶ（K-1529）",
+  "apps/api/test/mcp/tools/specs.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/specs.ts、口の振る舞い apps/api/src/hooks の test-specs-create・test-specs-edit を試験の本体で動的 import で読む（準備で読まない形）・K-1530",
+  "apps/api/test/mcp/tools/handover.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/handover.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1531",
+  "apps/api/test/features/contract/k144.d/K-1532.ts": "k144 の置き場の葉のファイル。準備の中で F3/leaf-hooks.ts を動的 import し、hooks のファイルを最初の要求のときに読む。ファイルは読まない（K-378）",
+  "apps/api/test/features/F5/claude-run.kit.ts": "葉の hooks のファイル apps/api/src/hooks/claude-run.ts・run-stop.ts を F3/leaf-hooks.ts の動的 import で読む。読む物と使う試験は data_links で結ぶ・K-1532",
+  "apps/api/test/mcp/run-tools.test.ts": "道具のファイル apps/api/src/mcp/tools/run.ts を試験の中で動的 import で読む（実装の前の smoke で準備ごと落とさない）。読む物と試験は data_links で結ぶ・K-1532",
+  "apps/api/test/mcp/tools/client_requests.test.ts": "道具のファイル apps/api/src/mcp/tools/client_requests.ts と K-1516 の土台 apps/api/src/mcp/route.ts・gate.ts を試験の本体で動的 import で読み、届いた依頼の口の hooks（apps/api/src/hooks/client-requests-*.ts）を requests-world.ts の useHooks で動的 import で読む。07_qa/test-specs/errors.json を readFileSync で読む・K-1533",
+  "apps/api/test/mcp/tools-knowledge-shape.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/knowledge.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1534",
+  "apps/api/test/mcp/tools-knowledge-read.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/knowledge.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1534",
+  "apps/api/test/mcp/tools-knowledge-pages.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/knowledge.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1534",
+  "apps/api/test/mcp/tools-knowledge-folders.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/knowledge.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1534",
+  "apps/api/test/mcp/tools-knowledge.kit.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/knowledge.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1534",
+  "apps/api/test/features/mcp/k1535-conversations.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/conversations.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1535",
+  "apps/api/test/mcp/self.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/self.ts、口の振る舞い apps/api/src/hooks の 8 枚を試験の本体で動的 import で読む（準備で読まない形）・K-1536",
+  "apps/api/test/features/mcp/inquiries.test.ts": "問い合わせの口の hooks のファイル（inquiry-create・inquiry-read・inquiry-reply・inquiry-upload）と上げ終わりの受け口 features/F12/inquiries/upload-route.ts を K-949 の土台 inquiry.harness.ts が動的 import で読む。MCP の道具のファイル apps/api/src/mcp/tools/inquiries.ts は試験の本体で動的 import で読み、K-1516 の土台 mcp.harness.ts の mcpWorld に差す（PM の決め P1）。読む物と使う試験は data_links で結ぶ・K-1537",
+  "apps/api/test/mcp/org.kit.ts": "道具のファイル apps/api/src/mcp/tools/<名前>.ts・口の hooks のファイル apps/api/src/hooks/<名前>.ts を h.ready() の中で動的 import で読み、K-1516 の土台 mcp.harness.ts の mcpWorld に差す（PM の決め P1）。読む物と使う試験は data_links で結ぶ・K-1538",
+  "apps/api/test/mcp/org-settings.test.ts": "カードの名前 apps/api/src/mcp/cards/uris.ts を試験の本体で動的 import で読む・K-1538",
+  "apps/api/test/mcp/ticket-settings-kinds.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/ticket_settings_kinds.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1539",
+  "apps/api/test/mcp/ticket-settings-fields.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/ticket_settings_kinds.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1539",
+  "apps/api/test/mcp/mcp-settings.harness.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/ticket_settings_kinds.ts を試験の本体で動的 import で読む（準備で読まない形・K-1530 と同じ形）・K-1539",
+  "apps/api/test/mcp/ticket_settings_lists.kit.ts": "道具のファイル apps/api/src/mcp/tools/ticket_settings_lists.ts・MCP の土台 apps/api/src/mcp/{route,gate}.ts・hooks のファイル 3 枚（ticket-stages-write・ticket-priorities・ticket-milestones）を試験の本体で動的 import で読む（ticket_settings_lists.test.ts・ticket_settings_lists-guard.test.ts が使う）・K-1540",
   "apps/web/test/k1542-fetch-latest.test.ts": "字の検査（K1542-SH-001・002）が apps/web の app・components・features・lib の .ts・.tsx を readFileSync で字として読み、staleTime 0 の qc.fetchQuery が残らないことと 4 ファイルが fetchLatest を使うことを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1542",
   "apps/web/test/k1543-held-answer.test.ts": "字の検査（K1543-WT-001〜004）が apps/web/tests/k/k1341-shell-host.spec.ts と apps/web/tests/k/k1338-welcome.spec.ts を readFileSync で字として読み、放す約束（gate()）を口を止める前に作る形を見る。WT-003 は apps/web/test/_lib/wait-class.ts の walk で apps/web/tests の .ts の全部を字として読み、route( の手当ての中で外の let に放す関数を入れる所を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1543",
   "apps/web/test/k1548-align-focus.test.ts": "字の検査（K1548-WT-001・002）が apps/web/tests/k/k587-doc-editor-format.spec.ts・apps/web/tests/k/doc-tools-kit.ts と apps/web/tests の .ts の全部を readFileSync で字として読み、『寄せ』をマウスで選んだ後に焦点が本文に戻ったのを確かめてからキーを押すかを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1548"

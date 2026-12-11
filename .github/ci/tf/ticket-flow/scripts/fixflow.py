@@ -16,7 +16,7 @@ import pathlib
 import re
 import subprocess
 
-from common import FlowError, git, header_scalar
+from common import FlowError, git, header_scalar, section
 
 KINDS = {"バグ": "決めどおりに動かない", "改修": "決めを変えて直す（決める人の答えが要る）", "改善": "決めの範囲で良くする"}
 HEADINGS = {"what": "何が起きたか", "why_ci": "CI が拾わなかった訳", "ask": "決める人に聞くこと"}
@@ -41,12 +41,6 @@ def is_version(c, stage: str) -> bool:
         return False
     import cutstage  # noqa: PLC0415  係の枝 c/<版>-<係> も版の段（設定 cut.lane_rx）
     return any(re.search(f["stage_rx"], n) for n in (name, cutstage.lane_base(c, name)))
-
-
-def section(md: str, heading: str) -> str | None:
-    """「## <heading>」の中身（次の ## まで）。節が無ければ None"""
-    m = re.search(rf"^##\s*{re.escape(heading)}\s*$(.*?)(?=^##\s|\Z)", md, re.M | re.S)
-    return m.group(1).strip() if m else None
 
 
 def ng_refs(c, md: str) -> list[str]:

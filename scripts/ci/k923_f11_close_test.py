@@ -56,6 +56,11 @@ def children() -> list[pathlib.Path]:
     return sorted(p for p in TICKETS.glob("K-*.md") if field(p, "parent") == "K-71")
 
 
+def f11_children() -> list[pathlib.Path]:
+    """K-923 が閉じた段 12 の子の葉。後の版（milestone: v1.0.x）で K-71 を大分類（parent）に持つ葉は段 12 の外（K-923 の後に切る）"""
+    return [p for p in children() if not re.match(r"v\d", field(p, "milestone"))]
+
+
 class F11Close(unittest.TestCase):
     def test_K923_CL_001_parent_is_a_closed_container(self) -> None:
         self.assertEqual(field(PARENT, "tests"), "[]", "K-71 の tests: は空（各葉の持ち物になった）")
@@ -96,9 +101,9 @@ class F11Close(unittest.TestCase):
             self.assertEqual(open_todo, [], f"{name}：結ばれていない it.todo が残っている（葉の ears-elsewhere.d の covers で結ぶ）")
 
     def test_K923_CL_006_every_child_has_the_parent_fields(self) -> None:
-        ids = [p.stem for p in children()]
+        ids = [p.stem for p in f11_children()]
         self.assertGreaterEqual(len(ids), 40, "K-71 の子の葉が 40 本以上（切り方 00 章の葉から消した葉を引き、K-930 を足した数）")
-        for p in children():
+        for p in f11_children():
             self.assertEqual(field(p, "milestone"), "F11", f"{p.stem}：milestone は F11")
             self.assertNotEqual(field(p, "assignee"), "", f"{p.stem}：担当が在る")
             self.assertNotRegex(field(p, "assignee"), r"セッション|TS|CS|Claude", f"{p.stem}：担当に AI のセッションの名前を書かない")
@@ -114,7 +119,7 @@ class F11Close(unittest.TestCase):
                 if d not in seen:
                     seen.add(d)
                     todo.append(d)
-        missing = [p.stem for p in children() if p.stem != "K-923" and p.stem not in seen]
+        missing = [p.stem for p in f11_children() if p.stem != "K-923" and p.stem not in seen]
         self.assertEqual(missing, [], f"K-923 からたどれない子の葉：{missing}（depends_on に足す）")
 
     def test_K923_CL_007_no_child_is_a_removed_leaf(self) -> None:

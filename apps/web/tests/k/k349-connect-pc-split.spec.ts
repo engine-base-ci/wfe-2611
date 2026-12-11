@@ -383,9 +383,16 @@ test("K349-UI-005 前の画面への文の置き場：在れば 1 つだけ、�
   }
 });
 
-test("K349-UI-006 小窓の受け取る段に差す物が無い間：受け取る前の 1 段目の説明の中の要素は受け取るの字のリンク 2 つだけ。「Mac 用」を押すと口が 1 回・丸が ✓・お知らせ「ダウンロードを始めました…」（今のまま）", async ({
+test("K349-UI-006 小窓の受け取る段に差す物が無い間（PC の種類が分からない端末）：受け取る前の 1 段目の説明の中の要素は受け取るボタンの箱と補足の 2 つだけ（K-1512 で替えた）。「Mac 用」を押すと口が 1 回・丸が ✓・1 段目の知らせ「受け取りました。…」", async ({
   page,
 }) => {
+  // 端末の見分けを決めるため、PC の種類が分からない（Linux）の UA にする（K-1512 の deviceOf）
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      get: () => "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
+    });
+    Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
+  });
   const m = await mockApi(page);
   await open(page);
   const d = page.getByRole("dialog", { name: "PC をつなぐ" });
@@ -393,16 +400,14 @@ test("K349-UI-006 小窓の受け取る段に差す物が無い間：受け取�
   await expect(d.getByTestId("pairing-code")).toHaveText("KQ7M2X");
   const step1 = d.locator(".k-steps > li").first();
   expect(await kids(step1.locator(".k-step-desc")), "受け取る前：1 段目の説明の中の要素").toEqual([
-    "a.k-pc-take",
-    "a.k-pc-take",
+    "div.k-v105-take",
+    "p.k-v105-take-meta",
   ]);
   await expect(step1.locator(".k-step-dot")).toHaveText("1");
   expect(m.downloads).toEqual([]);
   await step1.getByRole("button", { name: "Mac 用を受け取る" }).click();
   await expect(step1.locator(".k-step-dot")).toHaveText("✓");
-  await expect(d.locator(".k-pc-dialog-note")).toHaveText(
-    "ダウンロードを始めました。入れて開くと、この画面が自分で気づきます",
-  );
+  await expect(step1.getByRole("status").filter({ hasText: /^受け取りました。/ })).toBeVisible();
   await expect.poll(() => m.downloads, "受け取りの口は 1 回").toEqual(["mac"]);
   await expect.poll(() => m.codes, "接続のコードの口は開いた最初の 1 回").toBe(1);
 });

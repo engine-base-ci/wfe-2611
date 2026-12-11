@@ -12,6 +12,8 @@
   allow        許す値（{"value", "reason"}・理由の無い許しは赤）。"0" はどの単位の零にも当たる
   ledger       台帳（{"_doc", "entries": [{file, selector, prop, value, count, reason}]}）。減らすだけ
   other_checks 別の段が比べる値（既定：font-size の px は D4・border-radius の px は D3）。それ以外の単位は D8 が見る
+  exempt       外し（{"path", "reason"}・.css のファイル 1 つずつ）。外の製品の器を写した下絵のように、トークンにしない物だけ。
+               訳の無い外し・(dev) の外（本番の道）の外し・無い道・フォルダ・.css でない物は赤（answer=275f90cdaa3a）
 
 赤になるもの：宣言（素の規則・@media などの中・入れ子の中のどれでも）の値に、
   ・数と長さの単位（UNITS）が var(…) の外にある（var の予備の値の中・calc/min/max/clamp の中も見る）
@@ -245,6 +247,34 @@ def markup_findings(base: Path, paths: list[str], allow: set[str]) -> list[dict]
     return found
 
 
+DEV_SEGMENT = "(dev)"   # 開発用の道（本番に出ない）。外しはこの下だけ
+
+
+def _read_exempt(items: list, base: Path, problems: list[str]) -> set[Path]:
+    """外しの欄を読む。決まりに合う物だけ外す（合わない物は外さず、設定の問題として赤）"""
+    out: set[Path] = set()
+    if not isinstance(items, list):
+        problems.append("raw_lengths.exempt が並びでない")
+        return out
+    for e in items:
+        path = str(e.get("path") or "").strip() if isinstance(e, dict) else ""
+        if not path:
+            problems.append(f"raw_lengths.exempt の道が無い：{e}")
+            continue
+        if not str(e.get("reason") or "").strip():
+            problems.append(f"raw_lengths.exempt の訳が無い：{path}（外しは訳を書く）")
+            continue
+        if DEV_SEGMENT not in Path(path).parts:
+            problems.append(f"raw_lengths.exempt に本番の道：{path}（外せるのは {DEV_SEGMENT} の下だけ）")
+            continue
+        q = base / path
+        if not q.is_file() or q.suffix != ".css":
+            problems.append(f"raw_lengths.exempt の道が .css のファイルでない（無い・フォルダ・別の種類）：{path}")
+            continue
+        out.add(q.resolve())
+    return out
+
+
 def read_conf(conf: dict, base: Path) -> tuple[dict, list[str]]:
     problems: list[str] = []
     paths, tokens = conf.get("paths") or [], conf.get("token_css") or []
@@ -260,6 +290,7 @@ def read_conf(conf: dict, base: Path) -> tuple[dict, list[str]]:
             problems.append(f"raw_lengths.allow の理由が無い：{a}")
             continue
         allow.add(str(a.get("value")).strip().lower())
+    exempt = _read_exempt(conf.get("exempt") or [], base, problems)
     token_files = []
     for t in tokens:
         if (base / t).is_file():
@@ -268,7 +299,7 @@ def read_conf(conf: dict, base: Path) -> tuple[dict, list[str]]:
             problems.append(f"raw_lengths.token_css の {t} が無い")
     other = conf.get("other_checks", DEFAULT_OTHER)
     return {"paths": paths, "tokens": token_files, "allow": allow, "prefix": str(conf.get("token_prefix") or ""),
-            "other": other}, problems
+            "other": other, "exempt": exempt}, problems
 
 
 def _close(seed: set[str], defs: dict[str, list[str]]) -> set[str]:
@@ -289,7 +320,7 @@ def scan(base: Path, conf: dict, checked: set[Path] | None = None) -> tuple[list
     token_names: set[str] = set()
     for f in c["tokens"]:
         token_names |= {k for _, k, _, _ in declarations(f.read_text(encoding="utf-8")) if k.startswith("--")}
-    files = [f for f in css_files(base, c["paths"]) if f.resolve() not in c["tokens"]]
+    files = [f for f in css_files(base, c["paths"]) if f.resolve() not in c["tokens"] and f.resolve() not in c["exempt"]]
     if c["paths"] and not files:
         problems.append("raw_lengths.paths の下に .css が 1 つも無い（黙って緑にしない）")
     decls = []
