@@ -51,8 +51,7 @@ class At:
 # ── チケットの中身（TICKET）──
 
 def f1(a: At) -> None:
-    """F1 チケットの形：行の表・tests:・changes: があり、tests: の試験が版に在り、行 ID が試験のどれかに出てくる。
-    tests: のうち生成物（設定 changes_ignore）は、版に無ければ飛ばす（作り手が後で作る・cutcheck.cut_blobs と同じ）"""
+    """F1 チケットの形：行の表・tests:・changes: があり、tests: の試験が版に在り、行 ID が試験のどれかに出てくる。tests: のうち生成物（設定 changes_ignore）は、版に無ければ飛ばす（作り手が後で作る・cutcheck.cut_blobs と同じ）"""
     c, t = a.c, a.t
     probs = []
     if not t["rows"]:
@@ -94,8 +93,7 @@ def weight(a: At) -> None:
 
 
 def removes(a: At) -> None:
-    """消す決め（頭の欄 removes:）：消す物（ファイル・フォルダ・glob）は changes: にも書く（持ち物）。試験は書かない
-    （束の枝で消すのは、このチケットがはっきり名指した物だけ）"""
+    """消す決め（頭の欄 removes:）：消す物（ファイル・フォルダ・glob）は changes: にも書く（持ち物）。試験は書かない（束の枝で消すのは、このチケットがはっきり名指した物だけ）"""
     from common import header_list  # noqa: PLC0415
     key = (a.c.cfg.get("cut") or {}).get("removes_field") or "removes"
     want = header_list(a.md, key) or []
@@ -141,8 +139,7 @@ def big(a: At) -> None:
 
 
 def testshape(a: At) -> None:
-    """切る段で書いた試験（tests:・carry: の試験の形のファイル）に、プロジェクトの試験の形の検査（設定 cut.test_shape_checks の命令の並び・
-    {files}・その葉の changes: の {changes}）を版の写しで流す。赤なら止める（段の CI で初めて赤にしない・2026-12-04 v1.0.4 で 35 件・R-235）"""
+    """切る段で書いた試験（tests:・carry: の試験の形のファイル）に、プロジェクトの試験の形の検査（設定 cut.test_shape_checks の命令の並び・{files}・その葉の changes: の {changes}）を版の写しで流す。赤なら止める（段の CI で初めて赤にしない・2026-12-04 v1.0.4 で 35 件・R-235）"""
     import decided  # noqa: PLC0415
     import shlex  # noqa: PLC0415
     import ticket_rules  # noqa: PLC0415
@@ -235,8 +232,7 @@ def heavy_missing(c, checks: dict | None) -> list[str]:
 
 
 def run(c, tid: str, ref: str, *, stage: str | None, at_cut: bool, record: dict | None = None) -> dict:
-    """関門を全部流す。at_cut：切る段（TICKET・BRANCH・HEAVY を流す）／作る段の入口（TICKET を流し、HEAVY は切る段の記録 record に
-    結果が在るか）。赤は全部まとめて FlowError。緑なら結果（記録に書く物）を返す"""
+    """関門を全部流す。at_cut：切る段（TICKET・BRANCH・HEAVY を流す）／作る段の入口（TICKET を流し、HEAVY は切る段の記録 record に結果が在るか）。赤は全部まとめて FlowError。緑なら結果（記録に書く物）を返す"""
     import cutcheck  # noqa: PLC0415
     md, t = cutcheck.ticket_at(c, tid, ref)
     res: dict = {}

@@ -105,8 +105,7 @@ def _merge_file(base: bytes | None, ours: bytes, theirs: bytes, union: bool) -> 
 
 
 def _union(base: bytes | None, ours: bytes, theirs: bytes) -> bytes:
-    """両方の行を残す。ただし片方が変えた・消した元の行は残さない（1 行ずつ数える：残す数＝ours＋theirs−base）。
-    元の行を片方が書き足し・片方がそのままだと、git の union は古い行と新しい行を両方残した（ER図の ticket_handovers が 2 行・K-924）"""
+    """両方の行を残す。ただし片方が変えた・消した元の行は残さない（1 行ずつ数える：残す数＝ours＋theirs−base）。元の行を片方が書き足し・片方がそのままだと、git の union は古い行と新しい行を両方残した（ER図の ticket_handovers が 2 行・K-924）"""
     out = _merge_file(base, ours, theirs, True)[0].splitlines(keepends=True)
     b, o, t = _lines(base), _lines(ours), _lines(theirs)
     have = _lines(b"".join(out))
@@ -157,8 +156,7 @@ def _md_merge(base: bytes | None, ours: bytes, theirs: bytes) -> tuple[bytes, st
 
 
 def merge_text(base: bytes | None, ours: bytes | None, theirs: bytes | None, fallback: bool = True, path: str = "") -> tuple[bytes | None, str]:
-    """1 つの規則：(中身（None は消す）, どう合わせたか)。どう＝"" ふつう／"older" 片方が古い写し／"sections" md の節ごとの和／
-    "union" 両方の行を残した／"clash" 合わせられない。fallback=False（範囲の外の物）は古い写し・節・両方の行を使わず、ぶつかれば clash"""
+    """1 つの規則：(中身（None は消す）, どう合わせたか)。どう＝"" ふつう／"older" 片方が古い写し／"sections" md の節ごとの和／"union" 両方の行を残した／"clash" 合わせられない。fallback=False（範囲の外の物）は古い写し・節・両方の行を使わず、ぶつかれば clash"""
     if ours == theirs or theirs == base:
         return ours, ""
     if ours == base:
@@ -191,8 +189,7 @@ def owns(mine, path: str) -> bool:
 
 
 def merge_path(c, path: str, base: bytes | None, ours: bytes | None, theirs: bytes | None, mine: list | tuple = ()) -> tuple[bytes | None, str]:
-    """範囲の 1 つのファイルを合わせる：チケットの md は theirs（持ち主の版）を丸ごと（行や節の和にしない：頭の欄や表の行が 2 回入る）。
-    ただし葉が changes: に書いて変える md（mine）は葉の物：3 方向で、ぶつかれば "clash"。足すだけの台帳（catch_up.union）は行の和、ほかは merge_text"""
+    """範囲の 1 つのファイルを合わせる：チケットの md は theirs（持ち主の版）を丸ごと（行や節の和にしない：頭の欄や表の行が 2 回入る）。ただし葉が changes: に書いて変える md（mine）は葉の物：3 方向で、ぶつかれば "clash"。足すだけの台帳（catch_up.union）は行の和、ほかは merge_text"""
     if is_ticket_md(c, path):
         return merge_text(base, ours, theirs, fallback=False, path=path) if owns(mine, path) else (theirs, "")
     union = (c.cfg.get("catch_up") or {}).get("union") or []
@@ -245,11 +242,7 @@ def _walk(c, start, read):
 
 
 def sources(c, root: pathlib.Path, own: str | None, st: dict | None = None) -> list[str]:
-    """置く元の枝：自分の段の切る段の枝と、自分の段のチケットが依存と親でたどる先（本線に無い物）を持つ、それより前の段の切る段の枝。
-    前の段でも、たどる先に無い枝の設計は置かない：本線にまだ入っていない前の段の決めは、それを使う葉の md と一緒に前の段が本線に
-    入るまで持ち込まない（2026-11-27 段9 の段の全部の CI：たどらない段1 の §190 が入り、決定のトレースが「導出物の無い決め」で赤）。
-    後の段の物は置かない（2026-11-26 段 PM-shard に段10〜13 の切り方が入り G40・G54 が赤）。数の無い段（PM の段）は自分の枝だけ。
-    たどる先の持ち主の枝＝状態の cut か精査の記録の枝、無ければその md を持つ最初の枝。段の順に、自分の段を最後に"""
+    """置く元の枝：自分の段の切る段の枝と、自分の段のチケットが依存と親でたどる先（本線に無い物）を持つ、それより前の段の切る段の枝。前の段でも、たどる先に無い枝の設計は置かない：本線にまだ入っていない前の段の決めは、それを使う葉の md と一緒に前の段が本線に入るまで持ち込まない（2026-11-27 段9 の段の全部の CI：たどらない段1 の §190 が入り、決定のトレースが「導出物の無い決め」で赤）。後の段の物は置かない（2026-11-26 段 PM-shard に段10〜13 の切り方が入り G40・G54 が赤）。数の無い段（PM の段）は自分の枝だけ。たどる先の持ち主の枝＝状態の cut か精査の記録の枝、無ければその md を持つ最初の枝。段の順に、自分の段を最後に"""
     if not own:
         return []
     st = st if st is not None else c.load()
@@ -288,10 +281,7 @@ def _owner(c, root: pathlib.Path, path: str, changers: list[str], st: dict) -> s
 
 
 def place(c, wt: pathlib.Path, cut: str | None, skip: tuple | list = ()) -> tuple[list[str], list[str]]:
-    """作業場所 wt（コミット済みの先頭）に、置く元の枝（sources）の範囲を全部合わせて置く（書くだけ・コミットは呼んだ側）。
-    枝ごとに、その枝が分かれ目から変えた物だけを、分かれ目を元に merge_text で重ねる。決定ログ・答えの記録・ER図などはそれらの枝の和、
-    チケットの md は自分の版の切る段の枝に在る物を持ち主の版で（持ち主＝始めた段・精査の記録の枝・無ければいちばん新しく変えた枝）。
-    skip は置かない物（束の自分のチケット：持ち込みが置く）。(書いた物, 節ごと・両方の行で合わせた物) を返す"""
+    """作業場所 wt（コミット済みの先頭）に、置く元の枝（sources）の範囲を全部合わせて置く（書くだけ・コミットは呼んだ側）。枝ごとに、その枝が分かれ目から変えた物だけを、分かれ目を元に merge_text で重ねる。決定ログ・答えの記録・ER図などはそれらの枝の和、チケットの md は自分の版の切る段の枝に在る物を持ち主の版で（持ち主＝始めた段・精査の記録の枝・無ければいちばん新しく変えた枝）。skip は置かない物（束の自分のチケット：持ち込みが置く）。(書いた物, 節ごと・両方の行で合わせた物) を返す"""
     if not globs(c):
         return [], []
     st = c.load()
@@ -330,9 +320,7 @@ def place(c, wt: pathlib.Path, cut: str | None, skip: tuple | list = ()) -> tupl
 
 
 def fill_answers(c, wt: pathlib.Path, out: dict) -> None:
-    """置く決定（チケットの md と答えの記録でない範囲の物）が新しく引く答えの印（cut.answers.ref）が、答えの記録（file）に無ければ
-    控え（backup：版の外の、答えを受けた時に書く記録）からその行を足す。控えにも無い印があれば置かずに止めて一覧を出す
-    （2026-11-27 段9 の段の全部の CI：置いた決定の答えが記録に無く、答えとの結びつきが赤）。out を書き換える"""
+    """置く決定（チケットの md と答えの記録でない範囲の物）が新しく引く答えの印（cut.answers.ref）が、答えの記録（file）に無ければ控え（backup：版の外の、答えを受けた時に書く記録）からその行を足す。控えにも無い印があれば置かずに止めて一覧を出す（2026-11-27 段9 の段の全部の CI：置いた決定の答えが記録に無く、答えとの結びつきが赤）。out を書き換える"""
     a = (c.cfg.get("cut") or {}).get("answers")
     if not isinstance(a, dict):
         return
@@ -379,10 +367,7 @@ def _links(c, md: str, tid: str) -> list[str]:
 
 
 def need_md(c, wt: pathlib.Path, me: str, cut: str | None) -> None:
-    """作業場所に無いチケットの文を、自分と机に在る全部のチケットから依存と親をたどって閉じるまで全部置く（切る段の枝から）。
-    作る人と持ち込みの作り手（一覧の作り手は親の無い孫を赤にする）は依存・その先の依存・それらの親を読むので、まだ始まっていない
-    依存があっても待たずに始められる（r/<版> に入れるときは同じ中身なのでぶつからない）。自分の文は持ち込みが置く。
-    依存がどの段でもたどる（後の段の葉の md でも、作り手が読むので消すと K6 で止まる。チケットの md だけで、決定ログ・ER図は運ばない）"""
+    """作業場所に無いチケットの文を、自分と机に在る全部のチケットから依存と親をたどって閉じるまで全部置く（切る段の枝から）。作る人と持ち込みの作り手（一覧の作り手は親の無い孫を赤にする）は依存・その先の依存・それらの親を読むので、まだ始まっていない依存があっても待たずに始められる（r/<版> に入れるときは同じ中身なのでぶつからない）。自分の文は持ち込みが置く。依存がどの段でもたどる（後の段の葉の md でも、作り手が読むので消すと K6 で止まる。チケットの md だけで、決定ログ・ER図は運ばない）"""
     refs = [r for r in [cut, *_git(c.root, "for-each-ref", "--format=%(refname:short)", "refs/heads/c/").split()] if r]
     tk = c.cfg["tickets"]
     pre, suf = tk["file"].split("{id}", 1)

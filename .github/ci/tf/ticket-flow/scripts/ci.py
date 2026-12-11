@@ -40,8 +40,7 @@ def _rate_reset_wait() -> float:
 
 
 def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-    """gh を呼ぶ（本線の置き場）。一時の失敗は待って同じ呼び出しを繰り返す（上限なら解ける時刻まで・ほかは 15 秒から倍に）。
-    1 回の呼び出しで待つのは合わせて 20 分まで。超えたら赤で止める（呼ぶ側の繰り返しと重なって bundle.py run が 2 時間止まった・2026-12-09・R-306）"""
+    """gh を呼ぶ（本線の置き場）。一時の失敗は待って同じ呼び出しを繰り返す（上限なら解ける時刻まで・ほかは 15 秒から倍に）。1 回の呼び出しで待つのは合わせて 20 分まで。超えたら赤で止める（呼ぶ側の繰り返しと重なって bundle.py run が 2 時間止まった・2026-12-09・R-306）"""
     give_up, backoff = time.time() + float(os.environ.get("TICKET_FLOW_GH_GIVE_UP_MIN") or 20) * 60, 15.0
     while True:
         r = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -60,8 +59,7 @@ def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
 
 
 def web_rows(c: Ctx, t: dict, sha: str) -> list[str]:
-    """葉の画面の行（画面・ブラウザの試験・見た目の突き合わせ）：行 ID が ci.web_rows に当たる行と、画面の試験のファイル（ci.web_tests）に
-    名前が出てくる行（starting.has_screen と同じ物差し）"""
+    """葉の画面の行（画面・ブラウザの試験・見た目の突き合わせ）：行 ID が ci.web_rows に当たる行と、画面の試験のファイル（ci.web_tests）に名前が出てくる行（starting.has_screen と同じ物差し）"""
     ci = c.cfg.get("ci") or {}
     rx = re.compile(ci.get("web_rows") or r"-UI-")
     out = {r for r in t.get("rows") or [] if rx.search(r)}
@@ -72,9 +70,7 @@ def web_rows(c: Ctx, t: dict, sha: str) -> list[str]:
 
 
 def scan_range(c: Ctx, tip: str, base: str) -> list[str]:
-    """上げる前の秘密の検査で読むコミットの範囲（git log の引数）：GitHub にまだ無いコミットだけ（<tip> --not --remotes=<remote>）。
-    手元の本線の枝の古さに左右されない（TF-40：手元の main が 4030 コミット遅れて全部の履歴を読み、昔の 65 件で止まった）。
-    GitHub の写し（refs/remotes/<remote>/）が無い時だけ refs/heads/<base>..<tip>"""
+    """上げる前の秘密の検査で読むコミットの範囲（git log の引数）：GitHub にまだ無いコミットだけ（<tip> --not --remotes=<remote>）。手元の本線の枝の古さに左右されない（TF-40：手元の main が 4030 コミット遅れて全部の履歴を読み、昔の 65 件で止まった）。GitHub の写し（refs/remotes/<remote>/）が無い時だけ refs/heads/<base>..<tip>"""
     rm = c.cfg["remote"]
     has_copy = subprocess.run(["git", "-C", str(c.root), "for-each-ref", "--count=1", "--format=%(refname)", f"refs/remotes/{rm}/"],
                               capture_output=True, text=True).stdout.strip()

@@ -107,8 +107,7 @@ def behind(c: Ctx, v: str) -> list[str]:
 
 
 def cmd_catchup(c: Ctx, a) -> None:
-    """追いつきの PR（tf-sync/<版> → r/<版>）を開く。head は r/<版> の先頭と GitHub の本線の先頭を親に持つ合わせのコミット（strict の下で
-    BEHIND にならない・tf-redesign 44）。ぶつかれば赤（手で解かない）。同じ親の物を上げてあれば作り直さない・auto-merge は頼まない（持ち主の承認が要る）"""
+    """追いつきの PR（tf-sync/<版> → r/<版>）を開く。head は r/<版> の先頭と GitHub の本線の先頭を親に持つ合わせのコミット（strict の下でBEHIND にならない・tf-redesign 44）。ぶつかれば赤（手で解かない）。同じ親の物を上げてあれば作り直さない・auto-merge は頼まない（持ち主の承認が要る）"""
     v, r, head = a.version, f"r/{a.version}", sync_head(a.version)
     trusted(c)
     sync(c)
@@ -272,9 +271,7 @@ def cmd_plan(c: Ctx, a) -> None:
 
 
 def desk(c: Ctx, v: str, items: list[dict], text: str, path: str, parent: str) -> str:
-    """切る段の PR のコミット（親は r/<版> の先頭）：段の設計図（前の段の物も）・依存と親のチケットの文・全部の束のチケットの
-    持ち込み（md・試験・carry:・cut.take）を置き、束の並びを足す（入った後は tf-gate が束の PR をこの版と比べる）。
-    置くのは持ち主の物だけ（実装＝code_paths の中は束の start が机に置く・TF-43）"""
+    """切る段の PR のコミット（親は r/<版> の先頭）：段の設計図（前の段の物も）・依存と親のチケットの文・全部の束のチケットの持ち込み（md・試験・carry:・cut.take）を置き、束の並びを足す（入った後は tf-gate が束の PR をこの版と比べる）。置くのは持ち主の物だけ（実装＝code_paths の中は束の start が机に置く・TF-43）"""
     import flow_take  # noqa: PLC0415
     import shared  # noqa: PLC0415
     cut = f"c/{v}"
@@ -319,8 +316,11 @@ def merged_before(c: Ctx, b: str) -> list[str]:
 
 
 def entered(c: Ctx, b: str) -> bool:
-    """入った＝合わせのコミットが束の枝の先頭の祖先でない（束の枝を作った後の物）"""
-    return bool(tip := rev(c, f"b/{b}")) and any(not is_ancestor(c.root, m, tip) for m in merged_before(c, b))
+    """入った＝合わせのコミットが束の枝の先頭の祖先でない（束の枝を作った後の物）。合わせの後に r/<版> を取り込んだだけの枝（合わせが枝を始めた後で、r/<版> から変えた物 touched が残っていない）も入った（v1.0.5-3・R-321）。入った後のやり直しは始めの印が合わせの後なので入っていない"""
+    ms = merged_before(c, b) if (tip := rev(c, f"b/{b}")) else []
+    if any(not is_ancestor(c.root, m, tip) for m in ms):
+        return True
+    return bool(ms) and not touched(c, version_of(b), b) and any(not is_ancestor(c.root, m, start_of(c, b)[0]) for m in ms)
 
 
 def gh(*a: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -351,9 +351,7 @@ def pushed(c: Ctx, head: str) -> str:
 
 
 def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> dict:
-    """head を上げて PR を作る（あれば上げ直すだけ）。auto なら、開いている PR に GitHub の「必須の確かめと承認がそろえば squash で合わせる」が
-    無いたびに頼み直す（作った時だけでない・手で出した PR・外れた auto-merge も・何度でも同じ・tf-redesign 24 B7。合わせのコミットの印 tr）。
-    r/<版> は上げない（GitHub の物）。CI は待たない"""
+    """head を上げて PR を作る（あれば上げ直すだけ）。auto なら、開いている PR に GitHub の「必須の確かめと承認がそろえば squash で合わせる」が無いたびに頼み直す（作った時だけでない・手で出した PR・外れた auto-merge も・何度でも同じ・tf-redesign 24 B7。合わせのコミットの印 tr）。r/<版> は上げない（GitHub の物）。CI は待たない"""
     import ci as ci_mod  # noqa: PLC0415
     head_free(c, head, base)
     tip = rev(c, head)
@@ -376,8 +374,7 @@ def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> d
 
 
 def look(c: Ctx, name: str, pr: dict, head: str, of: dict[str, str] | None = None, mine: set[str] | None = None) -> str:
-    """PR の結果を読む：merged・clash・green・red・running。赤は箱を出たそばから紙に書いて呼ぶ（残りの箱は後から足す）。
-    合わせる先が進んで古い PR は GitHub に最新の上へ載せ直させる（strict・rebase）"""
+    """PR の結果を読む：merged・clash・green・red・running。赤は箱を出たそばから紙に書いて呼ぶ（残りの箱は後から足す）。合わせる先が進んで古い PR は GitHub に最新の上へ載せ直させる（strict・rebase）"""
     if pr["state"] == "MERGED":
         return "merged"
     if pr.get("mergeable") == "CONFLICTING":
@@ -506,8 +503,7 @@ def copied(c: Ctx, b: str) -> list[str]:
 
 
 def mine_from(c: Ctx, v: str, b: str, tip: str) -> str:
-    """作る人のコミットを数える元：束を始めたコミットか、束の枝が r/<版> を取り込んだ後なら r/<版> と枝の合わせの基（取り込んだ r/<版> の物を
-    作る人の物に数えない・2026-12-09 PM14）"""
+    """作る人のコミットを数える元：束を始めたコミットか、束の枝が r/<版> を取り込んだ後なら r/<版> と枝の合わせの基（取り込んだ r/<版> の物を作る人の物に数えない・2026-12-09 PM14）"""
     start = start_of(c, b)[0]
     base = git(c.root, "merge-base", f"refs/heads/r/{v}", tip, check=False)
     return base if base and not is_ancestor(c.root, base, start) else start
@@ -576,34 +572,11 @@ def call(c: Ctx, kind: str, b: str, why: str) -> None:
     print(why, flush=True)
 
 
-def staging(c: Ctx, v: str, sha: str) -> dict | None:
-    """staging の統合テスト（設定 bundle.staging＝workflow の名前・staging の environment の組）を GitHub の Actions で版 sha に 1 回。Mac では流さない。
-    結果は GitHub の回（API で読む URL と結果）だけ。回が無ければ r/<版> で起こす。終わっていなければ None（tf-redesign 25 #8）"""
-    wf = str(cfg(c).get("staging")).strip()
-
-    def runs() -> list[dict]:
-        out = gh("run", "list", "--workflow", wf, "--commit", sha, "--json", "databaseId,url,status,conclusion,headSha", "--limit", "20", check=False)
-        return [x for x in json.loads(out.stdout or "[]") if x.get("headSha") == sha] if out.returncode == 0 else []
-    got = runs()
-    if not got:
-        gh("workflow", "run", wf, "--ref", f"r/{v}")
-        got = runs()
-    last = got[0] if got else {}
-    return {"url": last.get("url", ""), "ok": last.get("conclusion") == "success", "conclusion": last.get("conclusion")} if last.get("status") == "completed" else None
-
-
-def for_approver(c: Ctx, v: str, sha: str, ids: list[str]) -> str | None:
-    """承認する人に見せる物（staging の GitHub の回・人が通す確認・残った問い）。見せるだけで、合わせてよいかは持ち主の承認が決める。
-    staging が終わっていなければ None（終わるまで書かない）"""
+def for_approver(c: Ctx, v: str, sha: str, ids: list[str]) -> str:
+    """承認する人に見せる物（人が通す確認・残った問い）。見せるだけで、合わせてよいかは持ち主の承認が決める。staging は待たない（staging は本線の後に本物の置き場の本線で流す・release.py・R-324）"""
     import human  # noqa: PLC0415
     import ticket_rules  # noqa: PLC0415
     out = []
-    if str(cfg(c).get("staging") or "none").strip().lower() != "none":
-        rec = staging(c, v, sha)
-        if rec is None:
-            return None
-        say = "緑" if rec["ok"] else f"赤（{rec['conclusion']}）"
-        out.append(f"staging の統合テスト（GitHub の回・中身は回の画面で見る）：{say} {rec['url']}")
     path, mds = human.group_path(c, v), human.tickets_at(c, f"refs/heads/r/{v}")
     if not path.is_file():
         human.write_table(path, f"人が通す確認：{v}", f"版 {v} のチケット：{', '.join(ids)}", human.draft(c, v, mds, ids, ""))
@@ -614,8 +587,7 @@ def for_approver(c: Ctx, v: str, sha: str, ids: list[str]) -> str | None:
 
 
 def close(c: Ctx, v: str, items: list[dict]) -> bool:
-    """全部の束が入った版：r/<版> → 本線の PR（tf-gate が全部の CI）。緑なら staging（GitHub の回）が終わるのを待って、その回と人の確認を PR に書き、持ち主の承認を待つ
-    （承認は Mac の外の端末で・GitHub が合わせる）。本線に入ったら True"""
+    """全部の束が入った版：r/<版> → 本線の PR（tf-gate が全部の CI）。緑なら人の確認を PR に書き、持ち主の承認を待つ（承認は Mac の外の端末で・GitHub が合わせる）。本線に入ったら本物の置き場に上げ・staging に配り・staging の試験を読む（release.after_main）。全部済んだら True"""
     r, main, rm = f"r/{v}", remote_main(c), c.cfg["remote"]
     sha = rev(c, r)
     if not is_ancestor(c.root, sha, f"refs/remotes/{rm}/{main}"):
@@ -624,7 +596,8 @@ def close(c: Ctx, v: str, items: list[dict]) -> bool:
         st = look(c, f"{v}-full", pr, r, {t: it["id"] for it in items for t in it["tickets"]})
         if st != "merged":
             note = c.root / ".ticket-flow" / "out" / "bundles" / f"{v}-full" / f"approver-{sha[:12]}.md"
-            if st == "green" and not note.is_file() and (seen := for_approver(c, v, sha, ids)) is not None:
+            if st == "green" and not note.is_file():
+                seen = for_approver(c, v, sha, ids)
                 note.parent.mkdir(parents=True, exist_ok=True)
                 note.write_text(body := f"版 {v}（{sha[:12]}）は全部の CI が緑。承認する人へ：\n{seen}\n", encoding="utf-8")
                 gh("pr", "comment", str(pr["number"]), "--body", body, check=False)
@@ -633,7 +606,8 @@ def close(c: Ctx, v: str, items: list[dict]) -> bool:
         sync(c)
     main_sha = fast_forward(c, f"refs/remotes/{rm}/{main}")
     print(f"版 {v} は本線に入った（{main_sha[:8]}）", flush=True)
-    return True
+    import release  # noqa: PLC0415
+    return release.after_main(c, v, main_sha)
 
 
 def touched(c: Ctx, v: str, b: str) -> set[str]:
@@ -642,9 +616,7 @@ def touched(c: Ctx, v: str, b: str) -> set[str]:
 
 
 def one_pass(c: Ctx, v: str) -> bool:
-    """1 回：合格した束の PR を出し、結果を読む。待たない。依存の束が入っていて、開いている束の PR と触るファイルが重ならない束は同時に出す。
-    重なる束は前の束が入ってから（作る人が最新の r/<版> を取り込んでから）出す。開いている束の PR どうしが重なれば赤で止める
-    （r/** は strict でない：同時の PR を片方が入るたびに流し直させない・answer=b5c2e28aa31c・R-303）"""
+    """1 回：合格した束の PR を出し、結果を読む。待たない。依存の束が入っていて、開いている束の PR と触るファイルが重ならない束は同時に出す。重なる束は前の束が入ってから（作る人が最新の r/<版> を取り込んでから）出す。開いている束の PR どうしが重なれば赤で止める（r/** は strict でない：同時の PR を片方が入るたびに流し直させない・answer=b5c2e28aa31c・R-303）"""
     sync(c)
     items = read_plan(c, v)
     inside = {it["id"] for it in items if entered(c, it["id"])}
@@ -682,8 +654,7 @@ def one_pass(c: Ctx, v: str) -> bool:
 
 
 def planned(c: Ctx, v: str) -> bool:
-    """r/<版> に束の並びが在れば真。無くて切る段の PR（cut/<版> → r/<版>）が開いていれば、承認待ちの行を出して偽（待つ）。
-    PR も無ければ束の並びが無いで止める（plan --write を流す）"""
+    """r/<版> に束の並びが在れば真。無くて切る段の PR（cut/<版> → r/<版>）が開いていれば、承認待ちの行を出して偽（待つ）。PR も無ければ束の並びが無いで止める（plan --write を流す）"""
     try:
         read_plan(c, v)
         return True
@@ -723,8 +694,7 @@ def cmd_run(c: Ctx, a) -> int:
 
 
 def open_versions(c: Ctx) -> list[str]:
-    """束の並びがあり、まだ本線に入っていない版。入ったかは GitHub の r/<版> → 本線の PR が合わさったか（mergedAt）で決める
-    （版の PR は squash で入るので r/<版> は本線の祖先にならない・祖先で決めない・tf-redesign 24 B6）"""
+    """束の並びがあり、まだ本線に入っていない版。入ったかは GitHub の r/<版> → 本線の PR が合わさったか（mergedAt）で決める（版の PR は squash で入るので r/<版> は本線の祖先にならない・祖先で決めない・tf-redesign 24 B6）"""
     got = json.loads(gh("pr", "list", "--base", remote_main(c), "--state", "merged", "--json", "headRefName,mergedAt", "--limit", "200").stdout or "[]")
     done = {p["headRefName"] for p in got if p.get("mergedAt")}
     return [r[2:] for r in git(c.root, "for-each-ref", "--format=%(refname:short)", "refs/heads/r/").split() if r not in done]

@@ -92,8 +92,7 @@ def confirm_problems(first: str, conf: str) -> list[str]:
 # ── 固めた版 ──
 
 def lane_base(c, name: str) -> str:
-    """係の枝（c/<版>-<係>）の版の名前。係は英小文字で始まり、後ろに - と数字を持ってよい（c/<版>-fx4-1514 が版に当たらず --check が止まった・
-    2026-12-09・R-306）"""
+    """係の枝（c/<版>-<係>）の版の名前。係は英小文字で始まり、後ろに - と数字を持ってよい（c/<版>-fx4-1514 が版に当たらず --check が止まった・2026-12-09・R-306）"""
     rx = (c.cfg.get("cut") or {}).get("lane_rx") or r"-[a-z][a-z0-9-]*$"
     return re.sub(rx, "", name)
 
@@ -322,8 +321,7 @@ def cmd_cut_review(c, a) -> None:
 
 
 def on_ci(c) -> bool:
-    """CI の台の外（手元）にいる。切る段の検査は台（検査の PR cutcheck/<x> → c/<版> の pull_request の回）だけで流し、手元は PR を出して
-    台の結果を読む。記録（--report）もその回の結果で書く（道は 1 つ・tf-redesign 28 の決め 1・2）"""
+    """CI の台の外（手元）にいる。切る段の検査は台（検査の PR cutcheck/<x> → c/<版> の pull_request の回）だけで流し、手元は PR を出して台の結果を読む。記録（--report）もその回の結果で書く（道は 1 つ・tf-redesign 28 の決め 1・2）"""
     return not os.environ.get("GITHUB_ACTIONS")
 
 
@@ -333,8 +331,7 @@ def capacity(c) -> int:
 
 
 def groups_of(c, ids: list[str]) -> list[str]:
-    """組の数＝min(容量, 本数)・1 組の本数＝本数 ÷ 組の数の切り上げ（R-223）。少なく絞るのも細かく割るのもここだけで決まる
-    （2026-12-04 実測：14 組×6 本 3 分 04 秒・84 組×1 本 8 分 13 秒・1 組の 97 秒のうち検査 9 秒）"""
+    """組の数＝min(容量, 本数)・1 組の本数＝本数 ÷ 組の数の切り上げ（R-223）。少なく絞るのも細かく割るのもここだけで決まる（2026-12-04 実測：14 組×6 本 3 分 04 秒・84 組×1 本 8 分 13 秒・1 組の 97 秒のうち検査 9 秒）"""
     if not ids:
         return []
     per = -(-len(ids) // min(capacity(c), len(ids)))
@@ -342,8 +339,7 @@ def groups_of(c, ids: list[str]) -> list[str]:
 
 
 def pr_event(c) -> tuple[str, list[str]]:
-    """台の中（切る段の PR の pull_request の回）：(切る段の枝, PR で変えたチケット)。切る段の枝 c/<x> を PR の head に置き（記録の「版 c/<x> <sha>」
-    と同じ名前）、本線が無ければ GitHub の本線（無ければ PR の base）に置く。枝の名前と sha は字を確かめてから使う"""
+    """台の中（切る段の PR の pull_request の回）：(切る段の枝, PR で変えたチケット)。切る段の枝 c/<x> を PR の head に置き（記録の「版 c/<x> <sha>」と同じ名前）、本線が無ければ GitHub の本線（無ければ PR の base）に置く。枝の名前と sha は字を確かめてから使う"""
     path = os.environ.get("GITHUB_EVENT_PATH") or ""
     if not path:
         raise FlowError("--pr は切る段の PR の pull_request の回（GITHUB_EVENT_PATH）の中だけで流す")
@@ -372,9 +368,7 @@ def pr_event(c) -> tuple[str, list[str]]:
 
 
 def send_pr(c, ids: list[str], cut: str) -> None:
-    """手元：切る段の枝を cutcheck/<x> に上げ、検査の PR（cutcheck/<x> → c/<版>）を開く（在れば上げ直すだけ）。台がその pull_request の回で検査を流す。
-    切る段の PR（cut/<版> → r/<版>・bundle.py plan --write）とは別の枝（38）。同じ枝を別の PR の head に使っていれば止める（bundle.head_free）。
-    同じ持ち物の結果がもう在る葉だけなら出さない（その結果を使う・2026-12-05）。c/<版> は管理者が版の始めに本線から作る（c/** は管理者だけ）"""
+    """手元：切る段の枝を cutcheck/<x> に上げ、検査の PR（cutcheck/<x> → c/<版>）を開く（在れば上げ直すだけ）。台がその pull_request の回で検査を流す。切る段の PR（cut/<版> → r/<版>・bundle.py plan --write）とは別の枝（38）。同じ枝を別の PR の head に使っていれば止める（bundle.head_free）。同じ持ち物の結果がもう在る葉だけなら出さない（その結果を使う・2026-12-05）。c/<版> は管理者が版の始めに本線から作る（c/** は管理者だけ）"""
     import bundle  # noqa: PLC0415
     import cutcheck  # noqa: PLC0415
     have = [x for x in ids if ci_result(c, x, cut, cutcheck.cut_blobs(c, x, cut)[0])[0]]
@@ -395,8 +389,7 @@ def send_pr(c, ids: list[str], cut: str) -> None:
 
 
 def before_send(c, base: str, tip: str) -> None:
-    """検査の PR を上げる前に手元で見る（GitHub はぶつかる PR に回を作らず、workflow が無ければ回は出ない：待って止まらない・TF-43）：
-    GitHub の base（c/<版>）に切る段の検査の workflow と .github/ci/tf の写しが在り、上げる tip が base とぶつからない。無い・ぶつかれば上げずに赤"""
+    """検査の PR を上げる前に手元で見る（GitHub はぶつかる PR に回を作らず、workflow が無ければ回は出ない：待って止まらない・TF-43）：GitHub の base（c/<版>）に切る段の検査の workflow と .github/ci/tf の写しが在り、上げる tip が base とぶつからない。無い・ぶつかれば上げずに赤"""
     import trust  # noqa: PLC0415
     rm = c.cfg["remote"]
     git(c.root, "fetch", "-q", rm, f"+refs/heads/{base}:refs/remotes/{rm}/{base}")
@@ -431,8 +424,7 @@ CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py
 
 
 def check_files() -> dict[str, bytes]:
-    """切る段の検査の台本（<スキル>/<道> → 中身）：このスキルの CHECK_SCRIPTS と、決まりが使うほかのスキルの要る物（ticket_rules.USES）。
-    台の写し（CHECK_DIR）・毎回の照らし（trust.check_drift）・印（skill_mark）は全部これ 1 つから"""
+    """切る段の検査の台本（<スキル>/<道> → 中身）：このスキルの CHECK_SCRIPTS と、決まりが使うほかのスキルの要る物（ticket_rules.USES）。台の写し（CHECK_DIR）・毎回の照らし（trust.check_drift）・印（skill_mark）は全部これ 1 つから"""
     import ticket_rules  # noqa: PLC0415
     skill = pathlib.Path(__file__).resolve().parent.parent
     want = [("ticket-flow", skill, f"scripts/{n}") for n in CHECK_SCRIPTS]
@@ -446,8 +438,7 @@ def check_files() -> dict[str, bytes]:
 
 
 def skill_mark(c) -> str:
-    """切る段の検査の台本の印。台の回の結果（「スキル <印>」）が今のスキルで流した物かを見る（スキルを直した後に、直す前の赤を使い回さない・2026-12-05 PM11）。
-    台は本線の CHECK_DIR の写しで流すので、写しがスキルと同じ時だけ手元の印と同じになる"""
+    """切る段の検査の台本の印。台の回の結果（「スキル <印>」）が今のスキルで流した物かを見る（スキルを直した後に、直す前の赤を使い回さない・2026-12-05 PM11）。台は本線の CHECK_DIR の写しで流すので、写しがスキルと同じ時だけ手元の印と同じになる"""
     import hashlib  # noqa: PLC0415
     h = hashlib.sha256()
     for k, v in sorted(check_files().items()):
@@ -456,10 +447,7 @@ def skill_mark(c) -> str:
 
 
 def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | None, str]:
-    """切る段の検査の PR（cutcheck/<x> → c/<版>・係の枝も同じ版）の pull_request の回の結果のうち、この葉に使える物（新しい回から）：1 回目の回
-    （run_attempt 1・流し直しの回は使わない：同じ名前の一番新しい回だけが残り、前の赤を消せるため）で、今のスキルの写しで流した（スキル <印>）物で、
-    今の版（版 <枝> <sha>）か、この葉の持ち物の印（印 <ID> {…}）が今と同じ物。スキルを直したら直す前の結果は使わない（2026-12-05 PM11）。
-    ほかの人のコミットで切る段の枝の先頭が進んでも、この葉の持ち物が同じなら受ける（R-225）。(本文, {"id": <回>/<artifact>}, 名前／訳)"""
+    """切る段の検査の PR（cutcheck/<x> → c/<版>・係の枝も同じ版）の pull_request の回の結果のうち、この葉に使える物（新しい回から）：1 回目の回（run_attempt 1・流し直しの回は使わない：同じ名前の一番新しい回だけが残り、前の赤を消せるため）で、今のスキルの写しで流した（スキル <印>）物で、今の版（版 <枝> <sha>）か、この葉の持ち物の印（印 <ID> {…}）が今と同じ物。スキルを直したら直す前の結果は使わない（2026-12-05 PM11）。ほかの人のコミットで切る段の枝の先頭が進んでも、この葉の持ち物が同じなら受ける（R-225）。(本文, {"id": <回>/<artifact>}, 名前／訳)"""
     import io  # noqa: PLC0415
     import zipfile  # noqa: PLC0415
     repo, name = "{owner}/{repo}", cut[2:] if cut.startswith("c/") else cut
@@ -498,8 +486,7 @@ def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | No
 
 
 def artifact_zip(c, repo: str, art: int) -> bytes:
-    """artifact の zip（id ごとに中身は変わらない）。一度落とした物は手元に控えて落とし直さない（検査のたびに過去の回の全部を落とし、GitHub の
-    落とす量の上限 503 Egress に当たった・2026-12-09）。一時の 5xx は 3 回まで間を空けて繰り返し、駄目なら赤（R-306）"""
+    """artifact の zip（id ごとに中身は変わらない）。一度落とした物は手元に控えて落とし直さない（検査のたびに過去の回の全部を落とし、GitHub の落とす量の上限 503 Egress に当たった・2026-12-09）。一時の 5xx は 3 回まで間を空けて繰り返し、駄目なら赤（R-306）"""
     import time  # noqa: PLC0415
     d = c.root / ".ticket-flow" / "cache" / "artifacts"
     p = d / f"{art}.zip"
@@ -532,8 +519,7 @@ def red_text(text: str, tid: str) -> str:
 
 
 def wait_ci(c, ids: list[str], cut: str) -> None:
-    """--check --wait：台に出した後、葉ごとに使える結果が出るまで待ち、OK／RED を手元に出す（直した人がその場で赤を受け取る・待つのは
-    cut.check_wait_min 分まで・2026-12-05 代表）"""
+    """--check --wait：台に出した後、葉ごとに使える結果が出るまで待ち、OK／RED を手元に出す（直した人がその場で赤を受け取る・待つのはcut.check_wait_min 分まで・2026-12-05 代表）"""
     import time  # noqa: PLC0415
     import cutcheck  # noqa: PLC0415
     limit = time.time() + float((c.cfg.get("cut") or {}).get("check_wait_min", 30)) * 60
@@ -561,9 +547,7 @@ def wait_ci(c, ids: list[str], cut: str) -> None:
 
 
 def ci_red_of(c, tid: str, cut: str) -> tuple[dict, list[str], dict]:
-    """記録（--report）を台の回の結果で書く：今の版（sha）で OK の出力と関門の結果（「結果 <ID> {…}」）が無ければ止める。
-    手元では検査を流し直さない（R-225）。同じ名前の artifact が幾つあっても、新しい順に見て今の版の物を使う（古い版を拾った・K-1442）。
-    記録の checks は手元の記録と同じ形（関門の結果＋台の印）：重い検査の結果が無ければ gate.heavy_missing が止める（始める道と同じ物・K-1499）"""
+    """記録（--report）を台の回の結果で書く：今の版（sha）で OK の出力と関門の結果（「結果 <ID> {…}」）が無ければ止める。手元では検査を流し直さない（R-225）。同じ名前の artifact が幾つあっても、新しい順に見て今の版の物を使う（古い版を拾った・K-1442）。記録の checks は手元の記録と同じ形（関門の結果＋台の印）：重い検査の結果が無ければ gate.heavy_missing が止める（始める道と同じ物・K-1499）"""
     import cutcheck  # noqa: PLC0415
     import gate  # noqa: PLC0415
     gate.state_only(c, tid, cut)                     # 台は PM の状態を持たない（固めた版）
@@ -585,10 +569,7 @@ def ci_red_of(c, tid: str, cut: str) -> tuple[dict, list[str], dict]:
 
 
 def only_check(c, ids: list[str], cut: str, wait: bool = False, out: str | None = None, pr: bool = False) -> None:
-    """記録せずに cut-review と同じ機械の検査だけを流す。赤は全部まとめて出す。手元では流さず切る段の PR に上げる（台がその回で流す・
-    --wait で結果まで待つ）。台の中（GITHUB_ACTIONS）で流す。記録（--report）はその回の結果で書く（道は 1 つ）。
-    pr：台の中の切る段の PR の回（assets/cutcheck.example.yml）：ids が無ければ PR で変えたチケットを組に分けて GITHUB_OUTPUT に groups を書く。
-    out：1 本ずつの結果のファイル（cutcheck-<ID>.txt・回の artifact）をその置き場に書き、GITHUB_OUTPUT に ids（JSON の並び）を書く"""
+    """記録せずに cut-review と同じ機械の検査だけを流す。赤は全部まとめて出す。手元では流さず切る段の PR に上げる（台がその回で流す・--wait で結果まで待つ）。台の中（GITHUB_ACTIONS）で流す。記録（--report）はその回の結果で書く（道は 1 つ）。pr：台の中の切る段の PR の回（assets/cutcheck.example.yml）：ids が無ければ PR で変えたチケットを組に分けて GITHUB_OUTPUT に groups を書く。out：1 本ずつの結果のファイル（cutcheck-<ID>.txt・回の artifact）をその置き場に書き、GITHUB_OUTPUT に ids（JSON の並び）を書く"""
     if pr:
         if on_ci(c):
             raise FlowError("--pr は台の中（切る段の PR の pull_request の回）だけで流す。手元は --check で切る段の PR に上げる")
