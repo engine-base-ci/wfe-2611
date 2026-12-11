@@ -18134,7 +18134,6 @@
    "screens": [
     "bridge-setup"
    ],
-   "canvas": [],
    "mock": [
     "v105-ready"
    ],
