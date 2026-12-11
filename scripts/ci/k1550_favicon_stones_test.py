@@ -288,8 +288,8 @@ class FaviconStonesTest(unittest.TestCase):
         self.assertEqual(png_rgba(ico_png((build / "icon.ico").read_bytes())), png_rgba(ico_png(fresh["icon.ico"])), "icon.ico")
 
     def test_K1550_FAV_007_kit_pages_caption_and_embedded_favicon(self) -> None:
-        """見本の頁 2 枚のファビコンの説明が「ロゴ（symbol.svg）と同じ石の形」で「太らせ」が無い。1 枚で見る頁に埋め込んだファビコン 4 つ（頭の印と 64・32・16px）が今の favicon.svg"""
-        for n in ("index.html", "kaname-logo-kit.html"):
+        """見本の頁 2 枚と kit の説明 README.md のファビコンの説明が「ロゴ（symbol.svg）と同じ石の形」で「太らせ」が無い。1 枚で見る頁に埋め込んだファビコン 4 つ（頭の印と 64・32・16px）が今の favicon.svg"""
+        for n in ("index.html", "kaname-logo-kit.html", "README.md"):
             html = (KIT / n).read_text(encoding="utf-8")
             self.assertIn(CAPTION, html, n)
             self.assertNotIn("太らせ", html, n)
