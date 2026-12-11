@@ -71,17 +71,14 @@ def read_table(path: pathlib.Path) -> list[dict]:
 
 
 def split_kinds(rows: list[dict], flow_id: str = DEFAULTS["flow_id"]) -> tuple[list[dict], list[dict]]:
-    """人が通す流れの行（ID が flow_id に当たる）と、観点の行（それ以外）。観点は流れの中で通す（2026-11-19 決める人：
-    100 行を 1 行ずつ人に通させない。観点は全部残し、人が通すのは少ない流れにまとめる）"""
+    """人が通す流れの行（ID が flow_id に当たる）と、観点の行（それ以外）。観点は流れの中で通す（2026-11-19 決める人：100 行を 1 行ずつ人に通させない。観点は全部残し、人が通すのは少ない流れにまとめる）"""
     rx = re.compile(flow_id)
     flows = [r for r in rows if rx.match(r["id"])]
     return flows, [r for r in rows if not rx.match(r["id"])]
 
 
 def count(rows: list[dict], flow_id: str = DEFAULTS["flow_id"], max_flows: int = DEFAULTS["max_flows"], need: list[str] = ()) -> dict:
-    """数えるのは流れの行だけ。観点の行は、どれかの流れの行（手順・期待・メモ）がその ID を書いていれば通る。need（版の段の
-    通し直す NG の行 <段>/<行ID>）も同じ：どれかの流れの行が書いていなければ通らない。
-    流れの行が 1 つも無い表は、全部の行を数える（前の形）が、max_flows を超えたら「まとめていない」として締めさせない"""
+    """数えるのは流れの行だけ。観点の行は、どれかの流れの行（手順・期待・メモ）がその ID を書いていれば通る。need（版の段の通し直す NG の行 <段>/<行ID>）も同じ：どれかの流れの行が書いていなければ通らない。流れの行が 1 つも無い表は、全部の行を数える（前の形）が、max_flows を超えたら「まとめていない」として締めさせない"""
     flows, points = split_kinds(rows, flow_id)
     if not flows:
         flows, points = rows, []

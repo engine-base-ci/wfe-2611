@@ -14,8 +14,7 @@ RERUN, UNKNOWN = "流し直す試験", "？"   # 赤の紙の節「流し直す�
 
 
 def write(c: Ctx, name: str, pr: dict, tip: str, bad: list[str], vd: dict, finished: bool, mine: set[str] | None = None) -> str:
-    """赤の紙（手元の版ごとに 1 枚・箱が終わるたびに書き足す）。1 往復で全部直すため、行を受け持ちごとに分けて 1 枚に書く（R-309）：
-    束のチケット（mine）の行は作る人、束の外の行と試験の誤りは切る段の直し手。mine が無い（版の回）は全部を作る人に"""
+    """赤の紙（手元の版ごとに 1 枚・箱が終わるたびに書き足す）。1 往復で全部直すため、行を受け持ちごとに分けて 1 枚に書く（R-309）：束のチケット（mine）の行は作る人、束の外の行と試験の誤りは切る段の直し手。mine が無い（版の回）は全部を作る人に"""
     d = c.root / ".ticket-flow" / "out" / "bundles" / name
     d.mkdir(parents=True, exist_ok=True)
     p = d / f"red-{tip[:8]}.md"
@@ -77,8 +76,7 @@ RED_ROW = re.compile(r"^- (?!.*→\s*(?:直した\s+[0-9a-f]{7,40}|PR\s*#\d+)\s*
 
 
 def problems(c: Ctx, b: str, tip: str) -> list[str]:
-    """前の回の赤の紙の確かめ（done・review・PR の出し直しが同じこの 1 つを使う）：行の全部に行き先（「→ 直した <束の枝のコミット>」か「→ PR #<番号>」・
-    「r/ で同じ」「束の外」は理由にならない・R-304）と、前の回の赤の試験を直した木で流した緑の記録（R-319）が無ければ止める"""
+    """前の回の赤の紙の確かめ（done・review・PR の出し直しが同じこの 1 つを使う）：行の全部に行き先（「→ 直した <束の枝のコミット>」か「→ PR #<番号>」・「r/ で同じ」「束の外」は理由にならない・R-304）と、前の回の赤の試験を直した木で流した緑の記録（R-319）が無ければ止める"""
     d = c.root / ".ticket-flow" / "out" / "bundles" / b
     out = []
     for p in sorted(d.glob("red-*.md")) if d.is_dir() else []:
@@ -195,8 +193,7 @@ def card(head: str, fill: dict[str, str]) -> str:
 
 
 def prompts(c: Ctx, b: str, v: str, paper: str, maker: str, outside: list[str]) -> list[pathlib.Path]:
-    """赤の紙から担当の指示を機械で作る：作る人 1 人＋束の外のチケットごとに直し手 1 人（R-309・R-317）。PM は中身をそのまま貼って同じ返事で
-    全部を同時に起こす。全部起こすまで PM は止まれず、ほかの担当も起こせない（hooks/pm_guard.py）"""
+    """赤の紙から担当の指示を機械で作る：作る人 1 人＋束の外のチケットごとに直し手 1 人（R-309・R-317）。PM は中身をそのまま貼って同じ返事で全部を同時に起こす。全部起こすまで PM は止まれず、ほかの担当も起こせない（hooks/pm_guard.py）"""
     p = c.root / paper
     todo = {"maker": card("## 作る人", {"名前": maker, "束": b, "版": v}) + f"\n今回：赤の紙 {paper} の「確かめ（tf-gate）の赤」の行を全部直し、"
             "試験の誤りと見た行は「### 試験の誤り」に書き足す。全部の行の末に「→ 直した <コミット>」か「→ PR #<番号>」を書いて done"}

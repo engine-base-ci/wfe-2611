@@ -303,9 +303,7 @@ def tests_shapes(c, tid: str, md: str, t: dict, ref: str) -> list[str]:
 
 
 def draws_screen(c, md: str, tid: str) -> bool:
-    """R-132 の「画面の葉」：画面の行（ci.web_rows）を持つ葉だけ。変えるファイルの置き場・下絵（mock:）・試験の名前では見ない
-    （画面を描かない葉に、測れない溢れの試験を求めない・2026-12-03 answer=ba5d8cb827a5。G68 が求める mock: だけの葉も画面の葉にしない・
-    2026-12-07 answer=1b41f8c76992）"""
+    """R-132 の「画面の葉」：画面の行（ci.web_rows）を持つ葉だけ。変えるファイルの置き場・下絵（mock:）・試験の名前では見ない（画面を描かない葉に、測れない溢れの試験を求めない・2026-12-03 answer=ba5d8cb827a5。G68 が求める mock: だけの葉も画面の葉にしない・2026-12-07 answer=1b41f8c76992）"""
     ci, t = c.cfg.get("ci") or {}, parse_ticket(md, tid, c.cfg)
     return any(re.search(ci.get("web_rows") or r"-UI-", r) for r in t["rows"])
 

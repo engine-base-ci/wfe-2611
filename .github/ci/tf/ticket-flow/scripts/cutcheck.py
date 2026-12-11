@@ -76,8 +76,7 @@ def covered(need: str, have: list[str]) -> bool:
 
 
 def cut_blobs(c, tid: str, ref: str) -> tuple[dict[str, str], list[str]]:
-    """切る段の枝 ref にある、このチケットの md・tests: の試験・carry: の物（段の設計図 cut.shared を除く）の中身の印（精査の後に変わっていないかを見る物差し）と、飛ばした物の名前。
-    tests: のうち生成物（設定 changes_ignore）は、枝に在れば印を取り、無ければ飛ばす（新しい口の生成の試験は、口が契約に入るまで切る段の枝に無い）"""
+    """切る段の枝 ref にある、このチケットの md・tests: の試験・carry: の物（段の設計図 cut.shared を除く）の中身の印（精査の後に変わっていないかを見る物差し）と、飛ばした物の名前。tests: のうち生成物（設定 changes_ignore）は、枝に在れば印を取り、無ければ飛ばす（新しい口の生成の試験は、口が契約に入るまで切る段の枝に無い）"""
     md, t = ticket_at(c, tid, ref)
     tests = t.get("tests") or []
     gen = c.cfg.get("changes_ignore") or []
@@ -99,8 +98,7 @@ def cut_blobs(c, tid: str, ref: str) -> tuple[dict[str, str], list[str]]:
 # ── touch_rules ──
 
 def applies(when, md: str, t: dict) -> bool:
-    """when の鍵は全部満たすときに当たる：field（頭の欄に値がある・match で値の形も）／changes（changes: のどれかが glob に当たる）／
-    tests（tests: のどれかが glob に当たる）／rows（行 ID のどれかが正規表現に当たる）"""
+    """when の鍵は全部満たすときに当たる：field（頭の欄に値がある・match で値の形も）／changes（changes: のどれかが glob に当たる）／tests（tests: のどれかが glob に当たる）／rows（行 ID のどれかが正規表現に当たる）"""
     if not isinstance(when, dict) or not when:
         raise FlowError(f"touch_rules の when が形に合わない：{when!r}（例 {{field: apis}}・{{changes: 'db/migrations/**'}}）")
     for k, v in when.items():
@@ -296,8 +294,7 @@ def check_prior(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> 
 
 
 def reds(xml_path: pathlib.Path, setup_red: str, hook_rx: str, units: set[str] | None = None) -> tuple[list[str], list[str]]:
-    """JUnit の記録の赤を、準備・後片付けの赤と本体の赤に分けて返す。units を渡したら、本体の赤はその試験の単位（名前の区切りの
-    どれか・pytest は [ の前とクラス・* で終わる単位は前の部分）に当たる testcase だけ"""
+    """JUnit の記録の赤を、準備・後片付けの赤と本体の赤に分けて返す。units を渡したら、本体の赤はその試験の単位（名前の区切りのどれか・pytest は [ の前とクラス・* で終わる単位は前の部分）に当たる testcase だけ"""
     root = ET.parse(xml_path).getroot()
     red_rx = re.compile(setup_red) if setup_red else None
     hook = re.compile(hook_rx or HOOK_RX)
@@ -327,8 +324,7 @@ UNIT_RX = re.compile(r"""^\s*(?:(?:test|it|describe)(?:\.(?!step\b)\w+)*\s*\(\s*
 
 
 def changed_units(c, ref: str, f: str) -> set[str]:
-    """切る段の枝で中身を替えた試験の単位の名前（test・it・describe の名前・pytest の test_ 関数と Test クラス）。
-    替えた行を含む単位＝その行より前でいちばん近い宣言。単位の外（import・頭の部品）だけの変更は単位を足さない（壊れれば準備の赤で出る）"""
+    """切る段の枝で中身を替えた試験の単位の名前（test・it・describe の名前・pytest の test_ 関数と Test クラス）。替えた行を含む単位＝その行より前でいちばん近い宣言。単位の外（import・頭の部品）だけの変更は単位を足さない（壊れれば準備の赤で出る）"""
     base = git(c.root, "merge-base", ref, c.mainline, check=False) or ref
     lines = set()
     for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", git(c.root, "diff", "-U0", base, ref, "--", f, check=False), re.M):
@@ -351,17 +347,12 @@ def carried_tests(c, md: str, t: dict) -> list[str]:
 
 
 def lock_files(c) -> list[str]:
-    """依存の錠と、錠と食い違うと入れられない連れのファイル（設定 cut.lock_files：ファイル・フォルダ・glob・言語や道具の名前はスキルに書かない）。依存の葉の物を写しに
-    置くときは同じ元から置く（宣言だけ新しく錠が古いと入れられない・2026-12-04 K-1442）。生成物（changes_ignore）とは別：葉の持ち物として
-    コミットしてよい（2026-12-05 PM12・K-1504）"""
+    """依存の錠と、錠と食い違うと入れられない連れのファイル（設定 cut.lock_files：ファイル・フォルダ・glob・言語や道具の名前はスキルに書かない）。依存の葉の物を写しに置くときは同じ元から置く（宣言だけ新しく錠が古いと入れられない・2026-12-04 K-1442）。生成物（changes_ignore）とは別：葉の持ち物としてコミットしてよい（2026-12-05 PM12・K-1504）"""
     return list((c.cfg.get("cut") or {}).get("lock_files") or [])
 
 
 def place_deps(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> list[str]:
-    """試験の準備を流す前に、依存のチケット（とその依存・本線にまだ無い物）が作った物を写しに置く（2026-11-27：依存の migration の表・列・
-    関数が無いだけで赤になった・K-993 ほか）。置く元は、その依存を持つ束の枝（作っている間）か合わせる先 r/<版>（入った後）。まだ束が
-    無ければ置かない（切る段の枝の版＝写しのまま）。置くのは元が本線から変えたファイルだけ（試験・チケットの md・このチケットが運ぶ物は
-    置かない）。遠い依存から置き、近い依存の版を上にする。置いた (チケット, 元) の並び"""
+    """試験の準備を流す前に、依存のチケット（とその依存・本線にまだ無い物）が作った物を写しに置く（2026-11-27：依存の migration の表・列・関数が無いだけで赤になった・K-993 ほか）。置く元は、その依存を持つ束の枝（作っている間）か合わせる先 r/<版>（入った後）。まだ束が無ければ置かない（切る段の枝の版＝写しのまま）。置くのは元が本線から変えたファイルだけ（試験・チケットの md・このチケットが運ぶ物は置かない）。遠い依存から置き、近い依存の版を上にする。置いた (チケット, 元) の並び"""
     import bundle  # noqa: PLC0415
     from starting import overlap_ignore  # noqa: PLC0415
     keep = set(entries(c, md, t)) - set(t.get("changes") or [])
@@ -407,11 +398,7 @@ def place_deps(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> l
 
 
 def run_smoke(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> dict:
-    """cut.smoke を流す。新しい試験（tests:）と、この葉の実装に合わせて替えた前からの試験（「## 前からの試験を替えた所」に替えると書いた
-    carry: の試験）は実装がまだ無いので、準備・後片付けの赤だけを見る（answer=8f745003d023）。ほかの carry: の前からの試験は実装がもう
-    本線か r/<版> に在るので、同じ命令をもう 1 回流して、切る段で替えた試験の単位（changed_units）の本体の赤も止める（2026-11-30：
-    待ちを書き替えた前からの試験を流さずに精査へ出した）。触っていない単位の本体の赤は数えない（K-1364：替えたのは 1 行なのに、
-    同じファイルの負荷の試験が手元の DB で赤になって止まった）。名前の絞りを命令に渡す設定は足さない（どの道具でも JUnit の名前で照らす）"""
+    """cut.smoke を流す。新しい試験（tests:）と、この葉の実装に合わせて替えた前からの試験（「## 前からの試験を替えた所」に替えると書いたcarry: の試験）は実装がまだ無いので、準備・後片付けの赤だけを見る（answer=8f745003d023）。ほかの carry: の前からの試験は実装がもう本線か r/<版> に在るので、同じ命令をもう 1 回流して、切る段で替えた試験の単位（changed_units）の本体の赤も止める（2026-11-30：待ちを書き替えた前からの試験を流さずに精査へ出した）。触っていない単位の本体の赤は数えない（K-1364：替えたのは 1 行なのに、同じファイルの負荷の試験が手元の DB で赤になって止まった）。名前の絞りを命令に渡す設定は足さない（どの道具でも JUnit の名前で照らす）"""
     cc = cutcfg(c)
     deps = place_deps(c, tid, ref, md, t, tree)
     carried = carried_tests(c, md, t)
@@ -470,17 +457,13 @@ def check_shapes(c, tid: str, ref: str, md: str, t: dict) -> dict:
 
 
 def own_changes(root: pathlib.Path, rng: str) -> set[str]:
-    """枝の自分の線（first-parent）のコミットが、それぞれ自分で変えたファイル。ふつうのコミットは親との差、合わせのコミットは機械の
-    3 方向の合わせとの差（--remerge-diff：解いた所と、合わせの中で書き換えた所）。取り込んだほかの枝が運んだ物は数えない"""
+    """枝の自分の線（first-parent）のコミットが、それぞれ自分で変えたファイル。ふつうのコミットは親との差、合わせのコミットは機械の3 方向の合わせとの差（--remerge-diff：解いた所と、合わせの中で書き換えた所）。取り込んだほかの枝が運んだ物は数えない"""
     out = git(root, "log", "--first-parent", "--no-renames", "--diff-merges=remerge", "--format=", "--name-only", rng)
     return {f for f in out.splitlines() if f.strip()}
 
 
 def check_landed_md(c, ref: str) -> None:
-    """切る段の枝 ref が自分のコミットで替えた（own_changes・ほかの枝を取り込んで運んだ物は数えない）、本線に在るチケット（入った物・
-    前からの物）の md で、本線の版とまだ違う物は、その md を changes: に書いた葉がこの枝にいること。本線に在る md は束の作業場所に置かない
-    （shared.place が置くのは版のチケットの物だけ）ので、チケットの持ち物として運ぶほかに届く道が無い。書いたチケットがいなければ黙って落ちる
-    （2026-12-02 v1.0.3：切る段の枝で消した 7 本の頭が合わせた木に届かず、全部の CI が赤）"""
+    """切る段の枝 ref が自分のコミットで替えた（own_changes・ほかの枝を取り込んで運んだ物は数えない）、本線に在るチケット（入った物・前からの物）の md で、本線の版とまだ違う物は、その md を changes: に書いた葉がこの枝にいること。本線に在る md は束の作業場所に置かない（shared.place が置くのは版のチケットの物だけ）ので、チケットの持ち物として運ぶほかに届く道が無い。書いたチケットがいなければ黙って落ちる（2026-12-02 v1.0.3：切る段の枝で消した 7 本の頭が合わせた木に届かず、全部の CI が赤）"""
     import shared  # noqa: PLC0415
     fork = git(c.root, "merge-base", c.mainline, ref, check=False)
     if not fork:
@@ -554,9 +537,7 @@ def siblings_in(c, ref: str, me: str) -> dict[str, tuple[str, dict]]:
 
 
 def check_hotspots(c, tid: str, ref: str, md: str, t: dict) -> None:
-    """同じ切る段の、依存で結ばれていないほかの葉と、変えるファイルが重なれば止める（作り始めてから取り込みでぶつかる元を、切る段で決める）。
-    依存で結ばれた葉どうしの重なりは知らせるだけ（止めない）。
-    決め方は 3 つ：ファイルを葉ごとのファイルに分ける（.d/ など）／足すだけの一覧なら catch_up.union、別々の所を直すだけなら overlap_ok に足す／依存にする"""
+    """同じ切る段の、依存で結ばれていないほかの葉と、変えるファイルが重なれば止める（作り始めてから取り込みでぶつかる元を、切る段で決める）。依存で結ばれた葉どうしの重なりは知らせるだけ（止めない）。決め方は 3 つ：ファイルを葉ごとのファイルに分ける（.d/ など）／足すだけの一覧なら catch_up.union、別々の所を直すだけなら overlap_ok に足す／依存にする"""
     import starting  # noqa: PLC0415
     sib = siblings_in(c, ref, tid)
     if not sib:

@@ -14,6 +14,7 @@ run の形：
     cut は GitHub の枝に（前の先頭を確かめて）上げる。.github の下は本線の直しの PR（tf-fix/gen-<印> → 本線）にそのまま上げる（人が写さない）。
     置き場のルールか資格で上げられなければ、その文と、上げられる人が流す命令（コミットは手元に在る）を赤の文で出す
 束の PR が出力（持ち主の物も）を変えたら、tf-gate は行 tf-regen-<名前> の pass を求める（CI が gen.py check を流す・references/ci-contract.md）。
+切る段の PR も出力（持ち主の付かない物も）を積め、そのときだけ CI を流して同じ行を求める（R-320）。
 """
 from __future__ import annotations
 
