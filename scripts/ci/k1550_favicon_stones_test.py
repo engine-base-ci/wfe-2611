@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""K-1549「ファビコンと Bridge のアイコンの石の太らせ（FAVICON_FAT）をやめ、ロゴ（symbol.svg）と同じ石の形にする」の自己試験。
+"""K-1550「ファビコンと Bridge のアイコンの石の太らせ（FAVICON_FAT）をやめ、ロゴ（symbol.svg）と同じ石の形にする」の自己試験。
 
-行 ID（K1549-FAV-…）は 11_tickets/K-1549.md の表のマスに 1 対 1 で結ぶ。字と画像の画素を読む（ブラウザは使わない）。
+行 ID（K1550-FAV-…）は 11_tickets/K-1550.md の表のマスに 1 対 1 で結ぶ。字と画像の画素を読む（ブラウザは使わない）。
 Bridge のアイコンは作り手 apps/bridge/scripts/make-icons.mjs を一時の置き場の写しで node で流し、出来た PNG の画素を版の物と比べる
 （zlib の版で PNG のバイトは台ごとに替わるので、バイトでなく画素で比べる）。
 テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
@@ -231,7 +231,7 @@ def render_bridge(icon_svg: bytes) -> dict[str, bytes]:
 
 
 class FaviconStonesTest(unittest.TestCase):
-    def test_K1549_FAV_001_no_fattening_left(self) -> None:
+    def test_K1550_FAV_001_no_fattening_left(self) -> None:
         """太らせの名前 FAVICON_FAT が作り手・画面の部品・頭の画像・Bridge の作り手の置き場に 0 件。作り手の stones に太らせの引数が無い"""
         self.assertEqual(sweep_hits("FAVICON_FAT"), [])
         gen = GEN.read_text(encoding="utf-8")
@@ -241,12 +241,12 @@ class FaviconStonesTest(unittest.TestCase):
         self.assertNotIn("FAVICON_FAT", SHAPES.read_text(encoding="utf-8"))
         self.assertGreater(len(sweep_hits("viewBox")), 0, "置き場を何も読めていない（空で緑にしない）")
 
-    def test_K1549_FAV_002_favicon_stones_equal_symbol(self) -> None:
+    def test_K1550_FAV_002_favicon_stones_equal_symbol(self) -> None:
         """kit の favicon.svg の石 3 つが symbol.svg の石と、cx・cy・rx・ry・fill・transform まで同じ（楕円のほかの形が無い）"""
         self.assertEqual(shape_diff(SYMBOL.read_text(encoding="utf-8"), FAVICON.read_text(encoding="utf-8")), [])
         self.assertEqual(len(svg_parts(FAVICON.read_text(encoding="utf-8"))[1]), 3)
 
-    def test_K1549_FAV_003_square_frame_same_center_no_crop(self) -> None:
+    def test_K1550_FAV_003_square_frame_same_center_no_crop(self) -> None:
         """favicon.svg の枠は、ロゴの枠 12 20 76 74 を真ん中を変えずに長い辺の正方形へ広げた 12 19 76 76。石の外の箱は全部枠の中"""
         svb, _, _ = svg_parts(SYMBOL.read_text(encoding="utf-8"))
         fvb, ells, _ = svg_parts(FAVICON.read_text(encoding="utf-8"))
@@ -258,7 +258,7 @@ class FaviconStonesTest(unittest.TestCase):
             l, t, r, b = extents(e)
             self.assertTrue(x <= l and y <= t and r <= x + w and b <= y + h, f"石がはみ出す：{e}")
 
-    def test_K1549_FAV_004_tab_icon_svg_follows_kit(self) -> None:
+    def test_K1550_FAV_004_tab_icon_svg_follows_kit(self) -> None:
         """タブの印 apps/web/app/icon.svg は kit の favicon.svg とバイトで同じ。控え png-sources.json の icon.svg・favicon.ico の元が今の favicon.svg、出来上がりが今のファイル"""
         fav = FAVICON.read_bytes()
         self.assertEqual((APP / "icon.svg").read_bytes(), fav)
@@ -269,14 +269,14 @@ class FaviconStonesTest(unittest.TestCase):
             self.assertEqual(src[n]["src"], want, f"{n} の控えの元が今の favicon.svg でない（作り直していない）")
             self.assertEqual(src[n]["out"], hashlib.sha256((APP / n).read_bytes()).hexdigest(), f"{n} の控えの出来上がりが今のファイルでない")
 
-    def test_K1549_FAV_005_tab_favicon_ico_pixels_are_logo_stones(self) -> None:
+    def test_K1550_FAV_005_tab_favicon_ico_pixels_are_logo_stones(self) -> None:
         """favicon.ico の 32×32 の不透明の所が、favicon.svg の石が半分以上覆う画素と食い違う数が 24 以下（太らせた形・前の枠なら超える）"""
         w, h, rgba = png_rgba(ico_png((APP / "favicon.ico").read_bytes()))
         self.assertEqual((w, h), (ICO_SIZE, ICO_SIZE))
         self.assertGreater(sum(1 for k in range(w * h) if rgba[k * 4 + 3] >= 128), 200, "石がほとんど描かれていない")
         self.assertLessEqual(mask_mismatch(rgba, FAVICON.read_text(encoding="utf-8"), ICO_SIZE), ICO_MISMATCH_MAX)
 
-    def test_K1549_FAV_006_bridge_icons_rendered_from_tab_icon(self) -> None:
+    def test_K1550_FAV_006_bridge_icons_rendered_from_tab_icon(self) -> None:
         """Bridge の icon.png（1024）・icon.icns（ic07・ic08・ic09・ic10）・icon.ico（256）の画素が、今の icon.svg から make-icons.mjs で作った物と全部同じ"""
         fresh = render_bridge((APP / "icon.svg").read_bytes())
         build = BRIDGE / "build"
@@ -287,7 +287,7 @@ class FaviconStonesTest(unittest.TestCase):
             self.assertEqual(png_rgba(got[t]), png_rgba(want[t]), f"icon.icns の {t}")
         self.assertEqual(png_rgba(ico_png((build / "icon.ico").read_bytes())), png_rgba(ico_png(fresh["icon.ico"])), "icon.ico")
 
-    def test_K1549_FAV_007_kit_pages_caption_and_embedded_favicon(self) -> None:
+    def test_K1550_FAV_007_kit_pages_caption_and_embedded_favicon(self) -> None:
         """見本の頁 2 枚のファビコンの説明が「ロゴ（symbol.svg）と同じ石の形」で「太らせ」が無い。1 枚で見る頁に埋め込んだファビコン 4 つ（頭の印と 64・32・16px）が今の favicon.svg"""
         for n in ("index.html", "kaname-logo-kit.html"):
             html = (KIT / n).read_text(encoding="utf-8")
@@ -302,7 +302,7 @@ class FaviconStonesTest(unittest.TestCase):
         for d in hits:
             self.assertEqual(base64.b64decode(d), fav)
 
-    def test_K1549_FAV_008_tools_catch_fattened_and_shifted_forms(self) -> None:
+    def test_K1550_FAV_008_tools_catch_fattened_and_shifted_forms(self) -> None:
         """道具が太らせた形・ずれた枠・空を見逃さない（作りもの）"""
         sym = SYMBOL.read_text(encoding="utf-8")
         fat = re.sub(r'r([xy])="([\d.]+)"', lambda m: f'r{m.group(1)}="{float(m.group(2)) + 2.5:g}"', sym)

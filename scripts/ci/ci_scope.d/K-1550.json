@@ -17,11 +17,11 @@
     "apps/bridge/build/icon.ico"
    ],
    "tests": [
-    "scripts/ci/k1549_favicon_stones_test.py"
+    "scripts/ci/k1550_favicon_stones_test.py"
    ]
   }
  ],
  "reads_ok": {
-  "scripts/ci/k1549_favicon_stones_test.py": "ロゴ一式の SVG と頁・頭の画像・Bridge のアイコンの字と画素を読み、作り手 make-icons.mjs を一時の置き場の写しで node で流す（K-1549）"
+  "scripts/ci/k1550_favicon_stones_test.py": "ロゴ一式の SVG と頁・頭の画像・Bridge のアイコンの字と画素を読み、作り手 make-icons.mjs を一時の置き場の写しで node で流す（K-1550）"
  }
 }

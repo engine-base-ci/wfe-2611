@@ -1,1 +1,0 @@
-python3 scripts/ci/k1549_favicon_stones_test.py
