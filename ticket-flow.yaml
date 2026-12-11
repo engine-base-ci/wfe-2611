@@ -1,6 +1,6 @@
 # ticket-flow の設定（~/.claude/skills/ticket-flow・2026-11-12）
 mainline: claude/modest-lamport-77ue02
-remote: origin
+remote: ci3   # CI の置き場 engine-base-ci/wfe-2611（origin は本物の置き場 engine-base/Kaname・2026-12-11）
 remote_mainline: main
 # 束の形（tf-redesign・2026-12-08 代表 answer=e50b5a55bb46 の後の切り替え）
 # 束で変えてよい実装の道（ここの外は持ち主の物＝試験・チケット・設定・CI の台本 scripts/ci など。変えるには代表の承認）
