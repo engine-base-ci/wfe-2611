@@ -5,6 +5,9 @@
 
 g48：試験を流す → 結果の記録（ci_results.py record）→ 照らす（op_gate.py：全部の回は --all・範囲の回は選んだ試験の持ち主だけ --task）
 g59：中間の試験（apps/web/tests/skeleton）。範囲の回は選んだものだけ。どちらも、選んだ物が無ければ何も流さない（0 で終わる）
+外す試験（2026-12-09 代表「直せよ」）：env CI_PENDING（static の出力 pending＝{"tickets", "tests"}・ci_scope_pending.py）の tests を、
+  どの段（全部の回の e2e:k・tests/skeleton・専用の段の設定の一覧・範囲の回の一覧・取りに行く並び）からも外す。外す物を含む置き場だけを
+  ファイルに開く（web_pull.expand）。全部の回の照らし（op_gate.py --all）は tickets を --skip-task で外す。CI_PENDING が読めなければ流さず ★
 gate <段>：専用の段の画面の試験（ci_scope.json の web_select.gates・K-238）。全部の回は設定の一覧、範囲の回は CI_WEB_GATES の選んだ試験だけ。
   選ばれていなければ何も流さない（0 で終わる）。g48・g59 は、CI_WEB_GATES に流す物があれば「両方の段が空＝壊れている」にしない
 
@@ -26,6 +29,10 @@ gate <段>：専用の段の画面の試験（ci_scope.json の web_select.gates
     まとめた試験の集合が並びの試験の集合と同じかを確かめ、並びに問題が無く・外した blob も無く・どの段もまとめられ・G48 が全部緑なら
     今と同じ ci_results.py record と op_gate.py を 1 回流す。
     最後に、この回の取り台の印を消す
+静的な割り振り（束の形・env WEB_SPLIT=static）：束の形は書き込みの権限を持たない（contents: read）ので取り台を使えない。
+  組の名前は split-<i>（専用の段は同じ）。どの台も同じ並びを作り、web_pull.assign（前の回の時間か試験の数で長い順に一番軽い箱へ）で
+  決定的に割り振って、自分の番号の分だけ流す（印も push も無し）。結果の置き場と形は取りに行く形と同じで、g48-report はそのまま合わせる。
+  WEB_SPLIT が空なら pull（自分の台の形）。知らない値は赤
 """
 from __future__ import annotations
 
@@ -35,25 +42,36 @@ import re
 import subprocess
 import sys
 
+import ci_scope_pending  # noqa: E402
 import web_infra  # noqa: E402
 import web_pull  # noqa: E402
 
 WEB = "apps/web/"
 MAX_SHARDS = 40            # 変数の誤り（桁の打ち間違い）で台を食いつぶさない上限
+TIMES_FILE = "scripts/ci/web-times.json"   # 前の回のファイルごとの時間（秒）。静的な割り振りの重さと組の数の元（WEB_TIMES が無いとき）
+TARGET_SEC = 300          # 静的な割り振りの 1 組の目安（5 分）。組の数＝時間の合計 ÷ 目安の切り上げ（変数の数より少なくしない）
+TIME_MAX = 100            # 時間から出す組の数の上限（台の同時の数の内）
 PART_DIR = "web-part"      # 分けた組が残す物（blob の報告・終わりの番号）。報告の置き場（playwright-report・pw-reports）とは別の名前
 
 
-def commands(part: str, full: bool, specs: list[str], tasks: list[str]) -> list[list[str]]:
-    rel = [s[len(WEB):] if s.startswith(WEB) else s for s in specs]
+def pending_env(env) -> tuple[dict, str]:  # noqa: ANN001
+    """env CI_PENDING（外す元）。無い・空は空。読めない・形が違うは誤りの文"""
+    return ci_scope_pending.from_env(env)
+
+
+def commands(part: str, full: bool, specs: list[str], tasks: list[str], pending: dict | None = None) -> list[list[str]]:
+    ex = (pending or {}).get("tests") or {}
+    rel = web_pull.step_args(part, False, specs, ex)
     if part == "g48":
         if full:
-            run = ["pnpm", "--filter", "@kaname/web", "e2e:k"]
-            gate = ["--all"]
+            run = (["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *web_pull.step_args("g48", True, [], ex)] if ex
+                   else ["pnpm", "--filter", "@kaname/web", "e2e:k"])
+            gate = ["--all", *[x for t in (pending or {}).get("tickets") or [] for x in ("--skip-task", t)]]
         else:
             if not rel:
                 return []
             run = ["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *rel]
-            gate = [x for sp in specs for x in ("--rows-in", sp)]   # 流した試験に書かれた行だけを照らす（持ち主で決めない・K-177）
+            gate = [x for sp in specs if sp not in ex for x in ("--rows-in", sp)]   # 流した試験に書かれた行だけを照らす（持ち主で決めない・K-177）
         return [run,
                 ["python3", "scripts/ci/ci_results.py", "record", "--report", "apps/web/pw-reports/k.json",
                  "--sha", os.environ.get("GITHUB_SHA", ""), "--records", "07_qa/ci-results"],
@@ -62,14 +80,15 @@ def commands(part: str, full: bool, specs: list[str], tasks: list[str]) -> list[
     if part == "g59":
         if not full and not rel:
             return []
-        return [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *(["tests/skeleton"] if full else rel)]]
+        run = web_pull.step_args("g59", True, [], ex) if full else rel
+        return [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *run]] if run else []
     raise SystemExit(f"知らない段 {part}（g48・g59）")
 
 
-def gate_commands(gid: str, full: bool, selected: dict, cfg_tests: list[str]) -> list[list[str]]:
-    """専用の段の命令：全部の回は設定の一覧、範囲の回は選んだ試験だけ。無ければ命令 0"""
+def gate_commands(gid: str, full: bool, selected: dict, cfg_tests: list[str], pending: dict | None = None) -> list[list[str]]:
+    """専用の段の命令：全部の回は設定の一覧、範囲の回は選んだ試験だけ（どちらも外す試験を除く）。無ければ命令 0"""
     specs = cfg_tests if full else list(selected.get(gid) or [])
-    rel = [s[len(WEB):] if s.startswith(WEB) else s for s in specs]
+    rel = web_pull.step_args(f"g{gid}", False, specs, (pending or {}).get("tests") or {})
     return [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *rel]] if rel else []
 
 
@@ -90,26 +109,58 @@ def gate_selection(gid: str) -> list[str] | None:
     return list(got[gid] or [])
 
 
-def shard_count(raw: str) -> int:
-    """変数 WEB_SHARDS の値 → 分ける数。空（変数が無い）は 1。整数で 1〜MAX_SHARDS の外は ValueError（黙って 1 にしない）"""
+def shard_count(raw: str, cap: int = MAX_SHARDS) -> int:
+    """変数 WEB_SHARDS の値 → 分ける数。空（変数が無い）は 1。整数で 1〜cap の外は ValueError（黙って 1 にしない）"""
     raw = (raw or "").strip()
     if not raw:
         return 1
-    if not re.fullmatch(r"[0-9]+", raw) or not 1 <= int(raw) <= MAX_SHARDS:   # 全角の数字（１）は通さない
-        raise ValueError(f"WEB_SHARDS は 1〜{MAX_SHARDS} の整数（今の値 {raw!r}）")
+    if not re.fullmatch(r"[0-9]+", raw) or not 1 <= int(raw) <= cap:   # 全角の数字（１）は通さない
+        raise ValueError(f"WEB_SHARDS は 1〜{cap} の整数（今の値 {raw!r}）")
     return int(raw)
 
 
-def parts(n: int, gate_ids: list[str]) -> list[str]:
-    """web の組の matrix の一覧。1 なら今と同じ 1 組（all）。2 以上なら取りに行く台を n 台（G48 と G59 を流す）・専用の段を 1 つずつ"""
+def with_times(env) -> dict:
+    """WEB_TIMES が無ければ置き場の時間のファイル（TIMES_FILE）を渡す env"""
+    e = dict(env)
+    if not (e.get("WEB_TIMES") or "").strip() and os.path.isfile(TIMES_FILE):
+        e["WEB_TIMES"] = TIMES_FILE
+    return e
+
+
+def by_time(n: int, mode: str, env) -> int:
+    """静的な割り振りの組の数を、前の回の時間の合計から決める（1 組が TARGET_SEC に収まる数・変数の数 n より少なくしない・TIME_MAX まで）。
+    起き：v1.0.5 束 1 の回 48330669250 は画面の試験 354 本で 355 分を 20 組に分け、1 組 12〜25 分かかった（2026-12-10 代表「時間で機械的に」）"""
+    if mode != "static":
+        return n
+    t = web_pull.load_times(with_times(env))
+    if not t:
+        return n
+    need = -(-int(sum(t.values())) // TARGET_SEC)
+    return max(n, min(TIME_MAX, need))
+
+
+SPLIT_PREFIX = {"pull": "pull", "static": "split"}   # 分け方 → 組の名前の頭
+
+
+def split_mode(raw: str) -> str:
+    """env WEB_SPLIT → 分け方。空は pull（自分の台の形・取り台）。static は束の形（書き込みの権限なしの静的な割り振り）。ほかは ValueError"""
+    raw = (raw or "").strip() or "pull"
+    if raw not in SPLIT_PREFIX:
+        raise ValueError(f"WEB_SPLIT は {'・'.join(SPLIT_PREFIX)} のどれか（今の値 {raw!r}）")
+    return raw
+
+
+def parts(n: int, gate_ids: list[str], mode: str = "pull") -> list[str]:
+    """web の組の matrix の一覧。1 なら今と同じ 1 組（all）。2 以上なら G48 と G59 を流す台を n 台（pull-<i>＝取りに行く・
+    split-<i>＝静的な割り振り）・専用の段を 1 つずつ"""
     if n == 1:
         return ["all"]
-    return [f"pull-{i}" for i in range(1, n + 1)] + [f"g{g}" for g in sorted(gate_ids, key=int)]
+    return [f"{SPLIT_PREFIX[mode]}-{i}" for i in range(1, n + 1)] + [f"g{g}" for g in sorted(gate_ids, key=int)]
 
 
 def part_runs(step: str, part: str) -> bool:
-    """段（g48・g59・g<専用の段>）をこの組（WEB_PART）で流すか。all は全部・pull-<i> は G48 の段が G48 と G59 を取りに行く"""
-    return part == "all" or part == step or (step == "g48" and part.startswith("pull-"))
+    """段（g48・g59・g<専用の段>）をこの組（WEB_PART）で流すか。all は全部・pull-<i>／split-<i> は G48 の段が G48 と G59 を流す"""
+    return part == "all" or part == step or (step == "g48" and part.startswith(("pull-", "split-")))
 
 
 def gate_ids() -> list[str]:
@@ -117,9 +168,9 @@ def gate_ids() -> list[str]:
     return list((((cfg.get("web_select") or {}).get("gates")) or {}).keys())
 
 
-def write_outputs(path: str, n: int, gate_ids: list[str]) -> None:
+def write_outputs(path: str, n: int, gate_ids: list[str], mode: str = "pull") -> None:
     with open(path, "a", encoding="utf-8") as f:
-        f.write(f"web_shards={n}\nweb_parts={json.dumps(parts(n, gate_ids))}\n")
+        f.write(f"web_shards={n}\nweb_parts={json.dumps(parts(n, gate_ids, mode))}\n")
 
 
 def run_all(cmds: list[list[str]], env: dict) -> int:
@@ -178,6 +229,8 @@ def run_pull(part: str, full: bool, gates: dict) -> int:
     if stop is not None:
         return stop
     items, h, _ = web_pull.make_queue(full, g48, g59, dict(os.environ))
+    if part.startswith("split-"):
+        return web_pull.run_static(part, shard_count(os.environ.get("WEB_SHARDS", ""), TIME_MAX), items, h, with_times(os.environ))
     return web_pull.pull(part, items, h, dict(os.environ))
 
 
@@ -244,7 +297,7 @@ def report_items(full: bool, g48: list[str], tasks: list[str], items: list[dict]
         web_infra.write_red("report", "g48", "・".join(infra))
         return 1
     if "g48" in kinds and not reds["g48"] and not broken:
-        cmds = commands("g48", full, g48, tasks)[1:]   # 今と同じ記録と照らし
+        cmds = commands("g48", full, g48, tasks, pending_env(env)[0])[1:]   # 今と同じ記録と照らし（外したチケットは照らさない）
         rc = max(rc, run_all(cmds, {**env_for("g48", env)}))
     return rc
 
@@ -263,24 +316,31 @@ def main() -> int:
         out = sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == "--github-output" else ""
         try:
             n = shard_count(os.environ.get("WEB_SHARDS_VAR", ""))
+            mode = split_mode(os.environ.get("WEB_SPLIT", ""))
+            n = by_time(n, mode, os.environ)
         except ValueError as e:
             print(f"★ shards：{e}")
             return 1
         gids = gate_ids()
-        print(f"web の組：{n} つに分ける → {json.dumps(parts(n, gids))}")
+        print(f"web の組：{n} つに分ける（{mode}）→ {json.dumps(parts(n, gids, mode))}")
         if out:
-            write_outputs(out, n, gids)
+            write_outputs(out, n, gids, mode)
         return 0
     web_part = os.environ.get("WEB_PART") or "all"
     try:
-        n = shard_count(os.environ.get("WEB_SHARDS", ""))
+        mode = split_mode(os.environ.get("WEB_SPLIT", ""))
+        n = shard_count(os.environ.get("WEB_SHARDS", ""), TIME_MAX if mode == "static" else MAX_SHARDS)
     except ValueError as e:
         print(f"★ {part}：{e}")
         return 1
-    if part != "g48-report" and web_part not in parts(n, gate_ids()):
-        print(f"★ {part}：組 WEB_PART={web_part!r} は分ける数 {n} の組の一覧 {parts(n, gate_ids())} に無い（黙って何も流さずに緑にしない）")
+    if part != "g48-report" and web_part not in parts(n, gate_ids(), mode):
+        print(f"★ {part}：組 WEB_PART={web_part!r} は分ける数 {n} の組の一覧 {parts(n, gate_ids(), mode)} に無い（黙って何も流さずに緑にしない）")
         return 1
     full = os.environ.get("CI_FULL") == "true"
+    _, perr = pending_env(os.environ)
+    if perr:
+        print(f"★ {part}：外す元が読めない（{perr}）。黙って全部を流さない")
+        return 1
     try:
         gates = json.loads(os.environ.get("CI_WEB_GATES") or "{}")
     except json.JSONDecodeError:
@@ -326,12 +386,12 @@ def run_step(part: str, web_part: str, n: int, full: bool, gates: dict) -> int:
         stop = infra_stop(web_part, f"g{gid}", gid)   # 段の名前 g<段>（G70 と G73 の台の赤が同じ名前で上書きしない）
         if stop is not None:
             return stop
-        return run_all(gate_commands(gid, full, gates, cfg_tests), dict(os.environ))
-    if web_part.startswith("pull-"):
+        return run_all(gate_commands(gid, full, gates, cfg_tests, pending_env(os.environ)[0]), dict(os.environ))
+    if web_part.startswith(("pull-", "split-")):
         return run_pull(web_part, full, gates)
     specs = json.loads(os.environ.get("CI_WEB_SPECS") or "[]")
     tasks = json.loads(os.environ.get("CI_WEB_TASKS") or "[]")
-    cmds = commands(part, full, specs, tasks)
+    cmds = commands(part, full, specs, tasks, pending_env(os.environ)[0])
     if not cmds:
         if other_has_work(gates):   # もう片方の段（G48／G59）には流す物がある。この段は選ばれなかっただけ
             print(f"{part}：この段に当たる画面の試験は無い（もう片方の段だけ流す）")

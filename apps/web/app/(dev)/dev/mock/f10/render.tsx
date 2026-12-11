@@ -5,6 +5,7 @@ import type { Theme } from "@/lib/theme";
 import { renderAccount } from "./render-account";
 import { renderMember } from "./render-member";
 import { renderMembers } from "./render-members";
+import { renderV105Ai } from "./render-v105-ai";
 import { renderWs } from "./render-ws";
 
 export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode {
@@ -12,6 +13,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
     renderMembers(id, theme) ??
     renderMember(id, theme) ??
     renderWs(id, theme) ??
-    renderAccount(id, theme) ?? <p>この状態はまだありません：{id}</p>
+    renderAccount(id, theme) ??
+    renderV105Ai(id, theme) ?? <p>この状態はまだありません：{id}</p>
   );
 }

@@ -47,8 +47,10 @@ DATED = {
 # 日付を持つが、作った日ではない生成物（期限・決めた日）。dated に入れない
 NOT_DATED = ["11_tickets/tickets.json", "11_tickets/tickets.csv", "11_tickets/README.md", "01_hearing/要件一覧.md"]
 # 中身が同じ回（控えが合う回）は書かない作り手の物（not_always_written）。built-routes.ts（gen_built_routes.py）と、
-# 頭の印と共有の画像（gen_png.mjs・K-1339：Chromium の描き方で PNG のバイトが台ごとに揺れるので、控えが合う回は作り直さない）
+# 頭の印と共有の画像（gen_png.mjs・K-1339：Chromium の描き方で PNG のバイトが台ごとに揺れるので、控えが合う回は作り直さない）、
+# MCP の道具の目録（mcp_tools_cover.py gen・K-1516）と MCP の札の目録（apps/mcp-ui/build/build.mjs・K-1519）
 LAZY = ["apps/web/lib/built-routes.ts",
+        "apps/api/src/mcp/tools/all.generated.ts", "apps/mcp-ui/lib/cards.generated.ts",
         *[f"apps/web/app/{n}" for n in ("icon.svg", "favicon.ico", "apple-icon.png", "opengraph-image.png", "opengraph-image.alt.txt",
                                          "twitter-image.png", "twitter-image.alt.txt")],
         "04_design/logo/png-sources.json"]

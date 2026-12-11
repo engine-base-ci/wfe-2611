@@ -4,6 +4,7 @@
 export const BUILT_ROUTES: readonly string[] = [
   "/",
   "/account",
+  "/account/ai",
   "/account/email-confirm",
   "/ai",
   "/ai/chat",
@@ -87,6 +88,8 @@ export const BUILT_ROUTES: readonly string[] = [
   "/dev/mock/v104-notion/:id",
   "/dev/mock/v104-pages",
   "/dev/mock/v104-pages/:id",
+  "/dev/mock/v105-claude-cards",
+  "/dev/mock/v105-claude-cards/:id",
   "/dev/shell",
   "/dev/ui",
   "/dev/views",
@@ -105,6 +108,7 @@ export const BUILT_ROUTES: readonly string[] = [
   "/notices",
   "/notices/:id",
   "/notifications",
+  "/oauth/consent",
   "/onboard/draft",
   "/onboard/golive",
   "/onboard/interview",
@@ -123,6 +127,7 @@ export const BUILT_ROUTES: readonly string[] = [
   "/ops/skills/operations",
   "/ops/skills/plans",
   "/ops/skills/plans/history",
+  "/ops/skills/plans/mcp",
   "/ops/skills/plans/new",
   "/ops/skills/plans/proposals/:id",
   "/ops/skills/templates",
@@ -146,6 +151,7 @@ export const BUILT_ROUTES: readonly string[] = [
   "/tickets/:id",
   "/tickets/:id/versions",
   "/verify-email",
+  "/workspace/ai",
   "/workspace/ticket-settings",
 ] as const;
 

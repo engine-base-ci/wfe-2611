@@ -211,6 +211,20 @@
     "apps/web/app/twitter-image.alt.txt",
     "04_design/logo/png-sources.json"
    ]
+  },
+  {
+   "name": "MCP の道具の集め（apps/api/src/mcp/tools/*.ts → all.generated.ts・K-1516）",
+   "run": "python3 scripts/ci/mcp_tools_cover.py gen",
+   "outputs": [
+    "apps/api/src/mcp/tools/all.generated.ts"
+   ]
+  },
+  {
+   "name": "Claude の中のカード（apps/mcp-ui/cards/*/main.tsx → 1 枚の HTML → cards.generated.ts・K-1519）",
+   "run": "node apps/mcp-ui/build/build.mjs",
+   "outputs": [
+    "apps/mcp-ui/lib/cards.generated.ts"
+   ]
   }
  ],
  "checked_elsewhere": [
@@ -232,6 +246,13 @@
     "apps/web/styles/brand-welcome.generated.css"
    ],
    "by": "K1335-KIT-002（作り手 gen_kit.py を一時の置き場で流してバイトで比べる。作り直しに fontTools が要るので generators に載せない）"
+  },
+  {
+   "outputs": [
+    ".github/CODEOWNERS",
+    ".github/workflows/tf-gate.yml"
+   ],
+   "by": "作り手は ticket-flow の setup.py gate（.github の下・ticket-flow.yaml の code_paths と approvers から書く。スキルの台本で、版の中に作り手が無いので generators に載せない）。今の物かは setup.py check と tf-gate の確かめが見て、入れるのは PM の本線の直しの PR（tf-fix/<名前>）"
   }
  ],
  "history": [
@@ -308,6 +329,14 @@
  ],
  "not_generated": [
   {
+   "path": "apps/mcp-ui/test/k1519-build.test.ts",
+   "reason": "試験（先頭は「作る物（生成物）は試験の本体で読む」の説明・K-1519）"
+  },
+  {
+   "path": "apps/web/tests/k/k1519-claude-card-list.spec.ts",
+   "reason": "試験（先頭は生成物 cards.generated.ts を読む、の説明・K-1519）"
+  },
+  {
    "path": "apps/api/src/contract/permissions.ts",
    "reason": "手で書く（先頭の言葉は「契約の口から言葉を取る」の説明）"
   },
@@ -365,6 +394,14 @@
   }
  ],
  "not_always_written": [
+  {
+   "path": "apps/api/src/mcp/tools/all.generated.ts",
+   "reason": "作り手（scripts/ci/mcp_tools_cover.py gen）は、中身が同じ回はファイルを書かない。書かなかった回も F6 にしない（K-1516）"
+  },
+  {
+   "path": "apps/mcp-ui/lib/cards.generated.ts",
+   "reason": "作り手（apps/mcp-ui/build/build.mjs）は、中身が同じ回はファイルを書かない。書かなかった回も F6 にしない（K-1519）"
+  },
   {
    "path": "apps/web/lib/built-routes.ts",
    "reason": "作り手（scripts/ci/gen_built_routes.py）は、中身が同じ回はファイルを書かない。書かなかった回も F6 にしない"

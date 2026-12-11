@@ -57,7 +57,7 @@ def step(job: str, prefix: str) -> dict:
 
 def ctx(shards: str, parts: str = "", part: str = "", full: str = "true", gates: str = "") -> dict[str, object]:
     return {"matrix.part": part, f"{SO}.spec_shards": shards, f"{SO}.spec_parts": parts, "steps.spec_shards.outputs.spec_shards": shards,
-            "steps.scope.outputs.full": full, "steps.scope.outputs.gates": gates}
+            "steps.scope.outputs.full": full, "steps.scope.outputs.gates": gates, "steps.scope.outputs.bundle": "false"}   # 束の範囲の回でない（2026-12-09）
 
 
 def runs(job: str, c: dict[str, object]) -> list[str]:
@@ -161,15 +161,18 @@ class RunPart(unittest.TestCase):
         self.assertEqual(calls, [shlex.split(c) for c in want])
         self.assertIn(f"{len(want)} 本", text)
 
-    def test_K1307_CI_005_red_stops_rest_of_part_like_and_chain(self) -> None:
-        """K1307-CI-005 失敗：組の 2 本目が赤（番号 3）なら、その組の残りは流さず 3 で終わり ★ と残りの本数を出す（&& と同じ）"""
+    def test_K1307_CI_005_red_runs_rest_and_reports_all(self) -> None:
+        """K1307-CI-005 失敗：組の 2 本目が赤（番号 3）・4 本目が赤（番号 5）でも、その組の残りも全部流し、赤を ★ で 1 本ずつ出して
+        最初の赤の番号 3 で終わる（1 組の G65 の並びと同じ・前の && は先頭の赤が後ろを隠した・answer=0e6a38cd9b85）"""
         want = spec_run.split(cmds(), 3)[0]
-        self.assertGreater(len(want), 2, "（前提）1 番目の組は 3 本以上")
-        code, calls, text = go(["g65"], {"SPEC_PART": "g65-1", "SPEC_SHARDS": "3"}, codes=[0, 3])
-        self.assertEqual(code, 3)
-        self.assertEqual(calls, [shlex.split(c) for c in want[:2]], "赤の後ろは流さない")
-        self.assertIn("★", text)
-        self.assertIn(f"残り {len(want) - 2} 本", text)
+        self.assertGreater(len(want), 3, "（前提）1 番目の組は 4 本以上")
+        code, calls, text = go(["g65"], {"SPEC_PART": "g65-1", "SPEC_SHARDS": "3"}, codes=[0, 3, 0, 5])
+        self.assertEqual(code, 3, "最初の赤の番号")
+        self.assertEqual(calls, [shlex.split(c) for c in want], "赤の後ろも流す")
+        self.assertIn(f"赤 2 本のうち：{want[1]}（3）", text)
+        self.assertIn(f"赤 2 本のうち：{want[3]}（5）", text)
+        code, calls, _ = go(["g65"], {"SPEC_PART": "g65-1", "SPEC_SHARDS": "3"})
+        self.assertEqual((code, len(calls)), (0, len(want)), "全部 0 のときだけ緑")
 
     def test_K1307_CI_006_unknown_part_or_bad_shards_is_red_without_running(self) -> None:
         """K1307-CI-006 守り：組の一覧に無い組・G65 でない組・1 組の回・読めない数は、命令 0 で 1 と ★"""
@@ -181,8 +184,8 @@ class RunPart(unittest.TestCase):
                 self.assertEqual((code, calls), (1, []))
                 self.assertIn("★", text)
 
-    def test_K1307_CI_007_real_processes_stop_at_first_red(self) -> None:
-        """K1307-CI-007 入力：本物の子の process。置き場の 4 本を 2 組に分け、赤の 1 本の後ろは同じ組だけ流れない"""
+    def test_K1307_CI_007_real_processes_run_past_red(self) -> None:
+        """K1307-CI-007 入力：本物の子の process。置き場の 4 本を 2 組に分け、赤の 1 本の後ろも同じ組で流れ、組は赤の番号で終わる"""
         with tempfile.TemporaryDirectory() as t:
             d = pathlib.Path(t)
             g = d / "g.d"
@@ -198,7 +201,7 @@ class RunPart(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(spec_run.run_part("g65-1", 2, g, last), 0)
                 self.assertEqual(spec_run.run_part("g65-2", 2, g, last), 4)
-            self.assertEqual(sorted(p.stem for p in d.glob("*.ran")), ["a", "b", "c"], "赤の c の後ろの d は流れない（別の組の a・b は流れる）")
+            self.assertEqual(sorted(p.stem for p in d.glob("*.ran")), ["a", "b", "c", "d"], "赤の c の後ろの d も流れる（赤をまとめて出す）")
         # junit/ の無い作業場所でも、junit/<名前> に書く命令が書ける（spec の組では前の段が作る置き場を、分けた組は g65 が流す前に作る）
         with tempfile.TemporaryDirectory() as t:
             d = pathlib.Path(t)
@@ -223,7 +226,7 @@ class Workflow(unittest.TestCase):
     def test_K1307_CI_008_one_group_run_is_same_as_now(self) -> None:
         """K1307-CI-008 入口：1 組の回（spec_shards が 1・空）は spec の組が G57・G65 を今の命令で流し、spec-parts は飛ぶ"""
         g65 = step("spec", "G65 ")
-        self.assertEqual(str(g65["run"]).strip(), gate_cmds.script(G65_DIR, last=LAST), "G65 の命令は今の && の並びそのもの")
+        self.assertEqual(str(g65["run"]).strip(), gate_cmds.script(G65_DIR, last=LAST), "G65 の命令は置き場の並び（gate_cmds.script）そのもの")
         self.assertEqual(str(step("spec", "G57 ")["run"]).strip(), plan_gate(57)["script"].strip())
         for shards in ("1", ""):
             with self.subTest(shards):
@@ -248,7 +251,7 @@ class Workflow(unittest.TestCase):
         self.assertIs(job["strategy"]["fail-fast"], False)
         self.assertEqual(job["needs"], ["static"])
         self.assertEqual(job["env"], {"SPEC_PART": "${{ matrix.part }}", "SPEC_SHARDS": "${{ needs.static.outputs.spec_shards }}"})
-        self.assertEqual(ev(job["name"], {"matrix.part": "g65-2"}), "spec (g65-2)")
+        self.assertNotIn("name", job, "束の形は組の name を書かない（GitHub が組の鍵と matrix から「spec-parts (g65-2)」と付ける・answer=0e6a38cd9b85）")
         g57p, g65p = step("spec-parts", "G57.p "), step("spec-parts", "G65.p ")
         self.assertEqual(str(g57p["run"]).strip(), str(step("spec", "G57 ")["run"]).strip(), "G57 は spec と同じ命令")
         self.assertEqual(str(g65p["run"]).strip(), "python3 scripts/ci/spec_run.py g65")
@@ -274,7 +277,7 @@ class Workflow(unittest.TestCase):
         hits = [s for s in JOBS["static"]["steps"] if s.get("id") == "spec_shards"]
         self.assertEqual(len(hits), 1)
         s = hits[0]
-        self.assertEqual(s.get("env"), {"SPEC_SHARDS_VAR": "${{ vars.SPEC_SHARDS }}"})
+        self.assertEqual(s.get("env"), {"SPEC_SHARDS_VAR": "6"}, "束の形は変数を読まない：分ける数はコードに置く（作り手の SPEC_SHARDS_IN_CODE＝6・空＝1 だと G65 が spec の 1 組で 23 分かかった）")
         self.assertEqual(s["run"].strip(), 'python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"')
         self.assertEqual(s.get("if"), "${{ !cancelled() }}", "static の前の段が赤でも流す（spec の組の自分の段と同じ数を出す）")
         own = [x for x in JOBS["spec"]["steps"] if x.get("id") == "spec_shards"]

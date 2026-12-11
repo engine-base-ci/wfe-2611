@@ -3465,6 +3465,15 @@ alignment_decisions:
     check: tickets.json に D-190 の反映がある
     marker: ['D-190']
     count: all
+- id: AD-191
+  decision: Bridge は実際に 1 往復できてから「使える」・Mac は署名と公証・Kaname の操作を全部 MCP の道具に（OAuth・その人の名前で記録・プランと役割で可否）・Claude の中は小さなカード
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-191）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-191 の反映がある
+    marker: ['D-191']
+    count: all
 
 downstream_coverage:
 - id: screen_to_mock
@@ -4104,6 +4113,8 @@ layer_checks:
   check: python3 scripts/ci/stack_gate.py
   elsewhere: G46
 # ---- K-625：台帳・登録の断片（.d）・設定の層。その層の名前を実際に読む検査を結ぶ（別の段が流す物は elsewhere で重ねて流さない・K-156） ----
+- file: scripts/ci/ci_scope_pending.py
+  check: python3 scripts/ci/ci_scope_pending_test.py
 - file: scripts/ci/ci_scope.json
   check: python3 scripts/ci/k325_registries_test.py
   elsewhere: G65
@@ -4146,6 +4157,14 @@ layer_checks:
 - file: scripts/ci/lock_dates.json
   check: python3 scripts/ci/stack_gate.py
   elsewhere: G46
+- file: scripts/ci/time_wait_ledger.json
+  check: python3 scripts/ci/k1525_time_wait_test.py
+  elsewhere: G65
+- file: scripts/ci/web-times.json
+  manual: 前の回の画面の試験のファイルごとの時間（秒）。scripts/ci/web_run.py が静的な割り振りの重さと組の数の元に読む記録で、決定を参照しない（値の正しさは決めない・v1.0.5）
+- file: 11_tickets/bundles/*.yaml
+  check: python3 -c "import runpy,sys;b=runpy.run_path('scripts/ci/bundle_commits.py');sys.exit(0 if b['bundles_at']('.','HEAD') else 1)"
+  note: 版の束の並び（ticket-flow の bundle.py plan が書く）。名義・番号・順の検査（author_gate・ticket_commit_gate・ticket_order_gate）が束の形のコミットを読む元で、読めなければその検査が赤。check に置き場（scripts/ci）だけの字を書かない（層の棚卸しが置き場の全部を「検査あり」に数え、新しい台帳が P2 に出なくなる・K625-LAY-005）
 - file: scripts/ci/perf_budget.json
   check: python3 scripts/ci/k237_perf_ledger_test.py
   elsewhere: G65
@@ -4226,6 +4245,8 @@ project_audit:
   stale_ok:
   - path: 11_tickets/README.md
     reason: build_index.py が作る一覧。決定は各チケットの decisions が持ち、G45 が決定ログにあるかを見る
+  - path: 11_tickets/bundles/
+    reason: 版の束の並び（ticket-flow の bundle.py plan が書くチケットの番号の組だけ）。決定は各チケットの decisions が持ち、G45 が決定ログにあるかを見る
   - path: packages/db/policies/0071_tickets.sql
     reason: gen_rls.py が entities.json（← 05_flow/rls_policies.py）から作る。根拠の決定は生成元が持つ
   - path: 06_mockup/_old/

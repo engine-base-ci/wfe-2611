@@ -44,9 +44,9 @@ test("K251-UI-001 帯：白い帯の中に h1「チケット」18px・700 と「
   await open(page);
   const h1 = head(page).locator("h1");
   await expect(h1).toHaveText("チケット");
-  expect(await css(page, "header.k-page-head h1", "font-size")).toBe("18px");
-  expect(await css(page, "header.k-page-head h1", "font-weight")).toBe("700");
-  expect(await css(page, "header.k-page-head", "background-color")).toBe("rgb(255, 255, 255)");
+  await expect.poll(() => css(page, "header.k-page-head h1", "font-size")).toBe("18px");
+  await expect.poll(() => css(page, "header.k-page-head h1", "font-weight")).toBe("700");
+  await expect.poll(() => css(page, "header.k-page-head", "background-color")).toBe("rgb(255, 255, 255)");
   await expect(head(page)).toContainText("すべてのグループ");
   await expect(head(page).getByRole("button", { name: /チケットを作る/ })).toHaveCount(0);
 });
@@ -211,7 +211,7 @@ test("K251-UI-010 0 件・書ける人（はじめて）：あいさつは名前
   await expect(page.getByText("ワークスペースができました")).toHaveCount(0); // 会社の名前を出さない（D-145.4）
   const empty = page.locator('[data-state="empty"]');
   await expect(empty.getByRole("heading", { name: "まだチケットはありません" })).toBeVisible();
-  expect(await css(page, '[data-state="empty"]', "border-top-style")).toBe("dashed");
+  await expect.poll(() => css(page, '[data-state="empty"]', "border-top-style")).toBe("dashed");
   const create = empty.getByRole("button", { name: "＋ チケットを作る" });
   await expect(create).toHaveCount(1);
   await expect(empty.getByText("分身と話して作る")).toHaveCount(1);

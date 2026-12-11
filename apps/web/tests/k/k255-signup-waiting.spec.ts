@@ -115,12 +115,12 @@ test("K255-UI-001 入口の枠の箱（幅 1440・登録）：幅 440・真ん�
   const b = await rect(page, BOX);
   expect(Math.round(b.width)).toBe(440);
   expect(Math.abs(b.x + b.width / 2 - 720)).toBeLessThanOrEqual(2);
-  expect(await css(page, BOX, "padding-top")).toBe("26px");
-  expect(await css(page, BOX, "padding-left")).toBe("28px");
-  expect(await css(page, BOX, "row-gap")).toBe("14px");
-  expect(await css(page, BOX, "background-color")).toBe(WHITE);
-  expect(await css(page, BOX, "border-top-color")).toBe(LINE);
-  expect(await css(page, BOX, "border-top-left-radius")).toBe("12px");
+  await expect.poll(() => css(page, BOX, "padding-top")).toBe("26px");
+  await expect.poll(() => css(page, BOX, "padding-left")).toBe("28px");
+  await expect.poll(() => css(page, BOX, "row-gap")).toBe("14px");
+  await expect.poll(() => css(page, BOX, "background-color")).toBe(WHITE);
+  await expect.poll(() => css(page, BOX, "border-top-color")).toBe(LINE);
+  await expect.poll(() => css(page, BOX, "border-top-left-radius")).toBe("12px");
   await expect(page.locator(BOX)).toHaveCount(1);
 });
 
@@ -130,8 +130,8 @@ test("K255-UI-002 ロゴと箱の間は 18px（±2）・外の余白は上 32px�
   const logo = await rect(page, ".k-auth-logo");
   const b = await rect(page, BOX);
   expect(Math.abs(b.y - (logo.y + logo.height) - 18)).toBeLessThanOrEqual(2);
-  expect(await css(page, ".k-auth", "padding-left")).toBe("16px");
-  expect(await css(page, ".k-auth", "padding-top")).toBe("32px");
+  await expect.poll(() => css(page, ".k-auth", "padding-left")).toBe("16px");
+  await expect.poll(() => css(page, ".k-auth", "padding-top")).toBe("32px");
   const foot = page.getByRole("navigation", { name: "Kaname について" });
   expect(await foot.evaluate((e) => getComputedStyle(e).fontSize)).toBe("11px");
   expect(await foot.evaluate((e) => getComputedStyle(e).columnGap)).toBe("12px");
@@ -313,7 +313,7 @@ test("K255-UI-011 幅 375：箱は左右 16px 内側（幅 343）で、余白は
   const b = await rect(page, BOX);
   expect(Math.round(b.x)).toBe(16);
   expect(Math.round(b.width)).toBe(343);
-  expect(await css(page, BOX, "padding-left")).toBe("28px");
+  await expect.poll(() => css(page, BOX, "padding-left")).toBe("28px");
 });
 
 test("K255-UI-012 待つ：箱の最初に「← 戻る」（12px）。押すと登録の画面（/signup）", async ({ page }) => {

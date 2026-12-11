@@ -43,6 +43,17 @@ const CODE_CHARS = "ABCDEFGHJK";
 // 時刻の書き方が日本時間を明示しているかを見るため、ブラウザの時間帯は日本でない所にする
 test.use({ timezoneId: "UTC" });
 
+// 端末の見分け（K-1512・D-191.1）：試験のブラウザ（Desktop Chrome）は Windows の UA なので、1 段目の受け取るボタンは「Windows 用を受け取る」1 つ。
+//   PC の種類が分からない端末を見る行（UI-004）だけ、頁の UA を Linux に替える（K-1512 の試験の setUa と同じ置き換え）
+const LINUX_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
+async function unknownPc(page: Page) {
+  await page.addInitScript((u) => {
+    Object.defineProperty(navigator, "userAgent", { get: () => u });
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 0 });
+    Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
+  }, LINUX_UA);
+}
+
 type DevState = "live" | "waiting" | "asleep";
 type Reply = { status: number; body: unknown };
 interface Mock {
@@ -219,7 +230,7 @@ test("K230-UI-002 3 段：丸の番号（26px・円）。2 段目は紺の「2�
   expect(await color(dot(2), "background-color")).toBe("rgb(238, 240, 244)");
   expect(await color(dot(2), "color")).toBe(MUTED);
   await expect(dot(0)).toHaveText("1");
-  await dialog(page).getByRole("button", { name: "Mac 用を受け取る" }).click();
+  await dialog(page).getByRole("button", { name: "Windows 用を受け取る" }).click();
   await expect(dot(0)).toHaveText("✓");
   expect(await color(dot(0), "background-color")).toBe(GREEN);
   expect(await color(steps.nth(1).locator(".k-step-title"), "font-weight")).toBe("600");
@@ -227,7 +238,8 @@ test("K230-UI-002 3 段：丸の番号（26px・円）。2 段目は紺の「2�
     "Mac・Windows に入れる小さなアプリ。ブラウザを動かし、預けたログイン情報を入れる役目",
   );
   await expect(steps.nth(1)).toContainText("10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない");
-  await expect(steps.nth(2)).toContainText("分身が「ナレッジのページを開いて閉じる」を試す。終わればつながった");
+  // K-1512：3 段目は「確かめる（1 往復）」の説明に替わった（D-191.1）
+  await expect(steps.nth(2)).toContainText("自分の AI がこの PC で動き、確かめの仕事を 1 往復できたら「使える」になる");
   expect(await color(steps.nth(1), "border-top-color")).toBe(LINE_SOFT);
 });
 
@@ -253,9 +265,10 @@ test("K230-UI-003 接続コード：1 字ずつの箱が 6 つ（34×42・線 1p
   }
 });
 
-test("K230-UI-004 受け取る：1 段目の説明の中の字のリンク「Mac 用」「Windows 用」（読み上げの名前は「Mac 用を受け取る」「Windows 用を受け取る」・枠のボタンではない）。Enter でも受け取りの口を呼ぶ", async ({
+test("K230-UI-004 受け取る（PC の種類が分からない作り物の端末）：1 段目の枠のボタン「Mac 用」「Windows 用」の 2 つ（読み上げの名前は「Mac 用を受け取る」「Windows 用を受け取る」・K-1512 で字のリンクから替えた）。Enter でも受け取りの口を呼ぶ", async ({
   page,
 }) => {
+  await unknownPc(page);
   const m = await mockApi(page);
   await open(page);
   const step1 = dialog(page).locator(".k-steps > li").first();
@@ -263,11 +276,11 @@ test("K230-UI-004 受け取る：1 段目の説明の中の字のリンク「Mac
   const win = step1.getByRole("button", { name: "Windows 用を受け取る" });
   await expect(mac).toHaveText("Mac 用");
   await expect(win).toHaveText("Windows 用");
-  await expect(step1.locator(".k-btn")).toHaveCount(0);
+  await expect(step1.locator(".k-v105-take .k-pc-btn")).toHaveCount(2);
   await win.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => m.downloads).toEqual(["win"]);
-  await expect(page.getByText("ダウンロードを始めました")).toBeVisible();
+  await expect(page.getByText("受け取りました。")).toBeVisible();
 });
 
 test("K230-UI-005 足の帯：「あとで」（高さ 30・白地・線 #DDE2E9）。橙の点（8px・#B45309）つきの「アプリからの返事を待っています…」は小窓の中に 1 つ（置き場はコードの段の下・K-374・代表の答え answer=8d3ada64dcbd。置き場は K-374 の行が見る）", async ({
@@ -526,8 +539,22 @@ interface Group {
   owner: string;
   enrolled: boolean;
 }
-const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
-const MINE = ["bridge-code", "bridge-connected", "bridge-installed"];
+const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as {
+  groups: Group[];
+  removed_groups?: { group: string; ticket: string }[];
+};
+// 組ごと外した組（removed_groups・K-1300）：正の絵がキャンバスから下絵に替わった組は見ない（v1.0.5：bridge-code・bridge-installed は
+//   K-1512 が下絵 f3-pc の parts-v105 へ。下絵との突き合わせは K-1512 の試験が持つ）。設定にも記録にも無い組は下の K230-UI-017 で止める
+const GONE = new Set((CFG.removed_groups ?? []).map((r) => r.group));
+const ALL_MINE = ["bridge-code", "bridge-connected", "bridge-installed"];
+const MINE = ALL_MINE.filter((id) => !GONE.has(id));
+const has = (id: string): boolean => !GONE.has(id);
+
+test("K230-UI-017 突き合わせの組は設定に在るか、組ごと外した記録が在る（どちらか 1 つだけ）", () => {
+  const ids = new Set(CFG.groups.map((g) => g.id));
+  expect(ALL_MINE.filter((id) => !ids.has(id) && !GONE.has(id))).toEqual([]);
+  expect(ALL_MINE.filter((id) => ids.has(id) && GONE.has(id))).toEqual([]);
+});
 
 test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・描き足した 4 つの操作（新しいコード・Bridge を起こす・戻る・このアカウントに切り替える）の対が在る・戻るは ?from= つきで開く・鍵が在る", () => {
   for (const id of MINE) {
@@ -537,17 +564,19 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
     expect(g!.owner, id).toBe("K-230");
     expect(FIDELITY_STATES[g!.state], id).toBeTruthy();
   }
-  const code = CFG.groups.find((x) => x.id === "bridge-code")!;
-  // 小窓は型の影（正本の dialog）を持つ：作り直した EdPC の影とも突き合わせる
-  expect(code.pairs.find((p) => p.name === "小窓")?.props, "小窓は影も比べる").toContain("box-shadow");
-  // bridge-code の primary は「あとで」と「新しいコード」の 2 つ。対は名前で探す
-  const btn = code.pairs.find((p) => p.name === "足のボタン（あとで）");
-  expect(btn, "bridge-code に「足のボタン（あとで）」の対").toBeTruthy();
-  expect(btn!.canvas, "EdPC に紺のボタンは無い（足の帯の あとで と比べる）").not.toContain("#22345C");
-  expect(btn!.app).not.toContain('data-variant="primary"');
+  const code = CFG.groups.find((x) => x.id === "bridge-code");
+  if (has("bridge-code")) {
+    // 小窓は型の影（正本の dialog）を持つ：作り直した EdPC の影とも突き合わせる
+    expect(code!.pairs.find((p) => p.name === "小窓")?.props, "小窓は影も比べる").toContain("box-shadow");
+    // bridge-code の primary は「あとで」と「新しいコード」の 2 つ。対は名前で探す
+    const btn = code!.pairs.find((p) => p.name === "足のボタン（あとで）");
+    expect(btn, "bridge-code に「足のボタン（あとで）」の対").toBeTruthy();
+    expect(btn!.canvas, "EdPC に紺のボタンは無い（足の帯の あとで と比べる）").not.toContain("#22345C");
+    expect(btn!.app).not.toContain('data-variant="primary"');
+  }
   // キャンバスに無かった操作は残し、K-257 が絵に描き足す（決める人の答え answer=fd9dcd7a7cc8）。描き足した後の絵と突き合わせる対を持つ
   const added: [Group, string, string][] = [
-    [code, "新しいコード", '[data-act="new-code"]'],
+    ...(has("bridge-code") ? ([[code!, "新しいコード", '[data-act="new-code"]']] as [Group, string, string][]) : []),
     [CFG.groups.find((x) => x.id === "bridge-connected")!, "Bridge を起こす", '[data-act="wake"]'],
   ];
   for (const [g, name, sel] of added) {
@@ -565,7 +594,11 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
   const PRIMARY = ["height", "background-color", "color", "font-size", "font-weight", "border-radius", "x", "y"];
   const more: [Group, string, string, string, string[]][] = [
     [byId("bridge-connected"), "戻る", '[data-act="back"]', "band-title", BACK],
-    [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]', "primary", PRIMARY],
+    ...(has("bridge-installed")
+      ? ([
+          [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]', "primary", PRIMARY],
+        ] as [Group, string, string, string, string[]][])
+      : []),
   ];
   for (const [g, name, sel, role, props] of more) {
     const pair = g.pairs.find((p) => p.name === name);
@@ -582,7 +615,7 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
   const wakePair = byId("bridge-connected").pairs.find((x) => x.name === "Bridge を起こす");
   expect(wakePair?.props, "起こすは y まで比べる").toContain("y");
   expect((wakePair as FidelityPair & { y_from?: YFrom }).y_from, "起こすは y_from を持つ").toBeTruthy();
-  for (const id of ["bridge-connected", "bridge-installed"]) {
+  for (const id of ["bridge-connected", "bridge-installed"].filter(has)) {
     for (const p of byId(id).pairs.filter((x) => x.props.includes("y"))) {
       const yf = (p as FidelityPair & { y_from?: YFrom }).y_from;
       if (id === "bridge-connected" && p.name === "Bridge を起こす") {
@@ -662,9 +695,14 @@ test("K230-UI-021 幅 320・375・768・1024・1440：小窓は画面の中（�
 test("K230-UI-022 待っている → つながっている：小窓は自分で閉じ、本文の「つながっています」で始まる role=status が読み上げに見える", async ({
   page,
 }) => {
-  const m = await mockApi(page, { devices: ["waiting"] });
+  // K-1512：小窓が自分で閉じるのは、小窓を開いた後に出た行（コードを受け取った PC）が使える（usable の無い前の答えは live）になった時。
+  //   開いた時から在る行が live になっても閉じない。PC の無い所で開き、新しい行が待っている → つながっている になるのを見る
+  const m = await mockApi(page);
   await page.clock.install();
   await open(page);
+  await expect(dialog(page)).toBeVisible();
+  m.devices = ["waiting"];
+  await page.clock.fastForward(6_000);
   await expect(dialog(page)).toBeVisible();
   m.devices = ["live"];
   await page.clock.fastForward(6_000);
@@ -813,8 +851,8 @@ test("K230-UI-029 受け取りに失敗（口が 503・E-PAGE-007）：1 段目�
   const m = await mockApi(page, { downloadStatus: 503 });
   await open(page);
   const step1 = dialog(page).locator(".k-steps > li").first();
-  await step1.getByRole("button", { name: "Mac 用を受け取る" }).click();
-  await expect.poll(() => m.downloads).toEqual(["mac"]);
+  await step1.getByRole("button", { name: "Windows 用を受け取る" }).click();
+  await expect.poll(() => m.downloads).toEqual(["win"]);
   await expect(dialog(page).getByText(/読み込めませんでした/)).toBeVisible();
   await expect(step1.locator(".k-step-dot")).toHaveText("1");
   expect(await color(step1.locator(".k-step-dot"), "background-color")).not.toBe(GREEN);

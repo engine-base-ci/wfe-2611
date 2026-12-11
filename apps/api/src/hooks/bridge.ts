@@ -13,6 +13,8 @@ export function bridgeHooks(d: ConnectPcDeps): Record<string, Hook> {
     listMyDevices: { ...h["listMyDevices"] },
     getLatestBridgeRelease: { ...h["getLatestBridgeRelease"] },
     downloadBridgeRelease: { ...h["downloadBridgeRelease"] },
+    askDeviceProbe: { ...h["askDeviceProbe"] },
+    reportProbeResult: { ...h["reportProbeResult"] },
   };
 }
 

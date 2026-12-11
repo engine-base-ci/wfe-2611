@@ -72,6 +72,9 @@ export const MOCK_OWNERS: Record<string, Leaf> = {
   "v104-notion": "K-1437",
   "v104-notion-bands": "K-1437",
   "v104-pages": "K-1437",
+  // v1.0.5 の下絵の置き場 v105-claude-cards（Claude の中のカード・K-1519 ほか）も、版の下絵の置き場をまとめて測る K-1437 に
+  //   （PM の決め 2026-12-10・束 v1.0.5-1 の赤 be83：置き場が在るのに測る葉が無く K642-UI-005 が赤）
+  "v105-claude-cards": "K-1437",
 };
 
 /**

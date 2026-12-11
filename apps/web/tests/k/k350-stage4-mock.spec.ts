@@ -583,6 +583,7 @@ test("K350-MS-001 幅 375（モック cred-list）：第 2 ナビはボタン「
   expect(all.map((x) => x.text)).toEqual([
     "プロフィール",
     "ログインと安全",
+    "つないだ AI",
     "PC と使った量",
     "預けたログイン情報",
     "お知らせ",
@@ -590,6 +591,7 @@ test("K350-MS-001 幅 375（モック cred-list）：第 2 ナビはボタン「
   const hrefOf: Record<string, string> = {
     プロフィール: "/account",
     ログインと安全: "/mfa-setup",
+    "つないだ AI": "/account/ai",
     "PC と使った量": "/setup/bridge",
     預けたログイン情報: "/settings/credentials",
     お知らせ: "/notifications",
@@ -609,7 +611,7 @@ test("K350-MS-001 幅 375（モック cred-list）：第 2 ナビはボタン「
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K350-MS-002 幅 768 と 1440：スマホのボタンは隠れ、第 2 ナビは前のまま（768 は 64px で絵だけ・1440 は 232px で項目の字が 5 つ）", async ({
+test("K350-MS-002 幅 768 と 1440：スマホのボタンは隠れ、第 2 ナビは前のまま（768 は 64px で絵だけ・1440 は 232px で項目の字が 6 つ＝v1.0.5 K-1524 の「つないだ AI」を足した）", async ({
   page,
 }) => {
   await guard(page);
@@ -620,7 +622,7 @@ test("K350-MS-002 幅 768 と 1440：スマホのボタンは隠れ、第 2 ナ�
   await openState(page, "cred-list", 1440);
   await expect(sub.getByRole("button", { name: "自分の設定の中を選ぶ" })).toBeHidden();
   expect(Math.round((await sub.boundingBox())!.width)).toBe(232);
-  await expect(sub.locator(".k-me-sub-t")).toHaveCount(5);
+  await expect(sub.locator(".k-me-sub-t")).toHaveCount(6);
 });
 
 test("K350-MS-003 幅 375 のキーボード：Tab でボタンに届き、Enter で一覧が開き、↓ で項目を移り、Esc で閉じてボタンに戻る", async ({

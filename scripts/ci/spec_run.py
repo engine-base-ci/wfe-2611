@@ -9,10 +9,10 @@
     1（か空）なら spec_parts は ["off"]＝spec-parts の組は if で飛び、spec の組が今と全く同じに G57・G65 を流す。数でない・範囲の外は赤
   g65：spec-parts の組で、SPEC_PART（g65-<i>）と SPEC_SHARDS を env で受け、自分の組の命令だけを順に流す
 
-止まり方（1 組の G65 の && と同じにする）：
-  1 組の G65 は命令を && でつなぐので、1 つが赤ならその後ろは流れず、段は赤。分けた組も、自分の組の命令を元の並びの順に流し、
-  1 つが赤ならその組の残りは流さず赤で終わる。G65 が緑になるのは、どちらの形でも「並びの命令が全部 0 で終わった」ときだけで、
-  分けた形が赤を緑にすることは無い（赤の回に、ほかの組の命令が多く流れて赤を多く見せることはある）。
+止まり方（1 組の G65 の並び gate_cmds.script と同じにする）：
+  1 組の G65 は命令を全部流し、赤の命令をまとめて出して赤で終わる（前の && は先頭の赤が後ろを隠した・answer=0e6a38cd9b85）。
+  分けた組も、自分の組の命令を元の並びの順に全部流し、赤があれば ★ で 1 本ずつ出して、最初の赤の番号で終わる。
+  G65 が緑になるのは、どちらの形でも「並びの命令が全部 0 で終わった」ときだけで、分けた形が赤を緑にすることは無い。
   並びは作り手と同じ部品（gate_cmds.commands・最後は G65_LAST）から作り、分けた組の和は並びとちょうど同じ（足し引き・重なりなし）。
   G65_LAST（k248 の試験・決まり K248-G57-016）は最後の組の最後に置く。
 """
@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ci_scope_pending  # noqa: E402  同じ版のまだ入っていない束のチケットの命令は流さない（2026-12-09）
 import gate_cmds  # noqa: E402
 
 G65_DIR = Path("scripts/ci/g65.d")
@@ -109,19 +110,30 @@ def part_index(part: str, n: int) -> int:
 
 
 def run_part(part: str, n: int, directory: Path = G65_DIR, last: str = G65_LAST) -> int:
-    """G65 の分けた 1 組：自分の組の命令を元の並びの順に流す。1 つが赤ならその組の残りは流さずその番号で終わる（&& と同じ）"""
+    """G65 の分けた 1 組：自分の組の命令を元の並びの順に全部流す。赤があれば ★ で 1 本ずつ出し、最初の赤の番号で終わる（1 組の G65 と同じ）"""
     i = part_index(part, n)
-    mine = split(gate_cmds.commands(directory, last=last), n, last)[i - 1]
+    pairs = gate_cmds.owned(directory, last=last)
+    owner = dict((c, o) for o, c in pairs)
+    mine = split([c for _, c in pairs], n, last)[i - 1]
+    pend, err = ci_scope_pending.read_file(os.environ)   # 1 組の G65 の gate_pending.py と同じ外す元
+    if err:
+        print(f"★ FAIL G65 の組 {part}：外す元 {err}", flush=True)
+        return 1
     print(f"G65 の組 {part}（{n} 組のうち {i} 番目）：{len(mine)} 本", flush=True)
     os.makedirs(JUNIT_DIR, exist_ok=True)   # spec の組では前の段「チケットの Python の試験」が作る置き場（k216 の node の試験がここに書く）
-    for k, cmd in enumerate(mine):
+    reds: list[tuple[int, str]] = []
+    for cmd in mine:
+        if owner.get(cmd) in pend["tickets"]:
+            print(f"外す：{owner[cmd]} の命令 {cmd}（同じ版のまだ入っていない束のチケット）", flush=True)
+            continue
         print("$ " + cmd, flush=True)
         rc = subprocess.run(shlex.split(cmd)).returncode
         if rc != 0:
-            print(f"★ FAIL G65 の組 {part} の命令が赤（終わりの番号 {rc}）：{cmd}。この組の残り {len(mine) - k - 1} 本は流さない"
-                  "（1 組の G65 の && と同じ）", flush=True)
-            return rc
-    return 0
+            print(f"★ FAIL G65 の組 {part} の命令が赤（終わりの番号 {rc}）：{cmd}。残りも流す（赤をまとめて出す）", flush=True)
+            reds.append((rc, cmd))
+    for rc, cmd in reds:
+        print(f"★ FAIL G65 の組 {part} の赤 {len(reds)} 本のうち：{cmd}（{rc}）", flush=True)
+    return reds[0][0] if reds else 0
 
 
 def main() -> int:

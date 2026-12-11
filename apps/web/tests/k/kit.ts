@@ -20,6 +20,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { hydrated } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
@@ -184,4 +185,98 @@ export function fidelityCompareTests(rowId: string, id: string, label: string) {
       expect(mismatches(rows), bad.join("\n")).toBe(0);
     });
   }
+}
+
+// ---------------------------------------------------------------- 時間でなく画面の状態の印で待つ（K-1525・D-191.16）
+//   時間で待つ形（waitForTimeout・setTimeout で眠る）は、速い回は緑・遅い回は赤になる。字の検査 scripts/ci/time_wait.py が止める
+
+/** 待ちの間の印：部品 Button の aria-busy・Skeleton と States の data-state="loading"・一覧の箱と表の data-stale */
+export const BUSY_MARKS = '[aria-busy="true"], [data-stale], [data-state="loading"]';
+
+type WaitOptions = { timeout?: number };
+const isLocator = (scope: Page | Locator): scope is Locator => typeof (scope as Locator).and === "function";
+
+/** 手当てが付き、範囲（Locator）か頁（Page）に待ちの印が無くなるまで待つ。範囲が頁に無い時は通らない */
+export async function settledOn(scope: Page | Locator, options?: WaitOptions): Promise<void> {
+  const page = isLocator(scope) ? scope.page() : scope;
+  await hydrated(page, options);
+  if (!isLocator(scope)) {
+    await expect(page.locator(BUSY_MARKS), "頁に待ちの印が無い").toHaveCount(0, options);
+    return;
+  }
+  await expect(scope.first(), "落ち着くのを待つ範囲が在る").toBeAttached(options);
+  await expect(scope.and(page.locator(BUSY_MARKS)), "範囲そのものに待ちの印が無い").toHaveCount(0, options);
+  await expect(scope.locator(BUSY_MARKS), "範囲の中に待ちの印が無い").toHaveCount(0, options);
+}
+
+let busyKey = 0;
+type BusyWindow = { __kBusySeen?: Record<string, boolean> };
+
+/** 範囲の中で待ちの印が付いた（付いてすぐ外れたのも含む）ことを頁の中で記録する見張りを置く */
+async function watchBusy(scope: Locator, key: string): Promise<void> {
+  await scope.first().evaluate(
+    (el, [k, marks]) => {
+      const w = window as unknown as BusyWindow;
+      w.__kBusySeen = { ...(w.__kBusySeen ?? {}), [k]: false };
+      const wasBusy = (m: MutationRecord) =>
+        (m.attributeName === "aria-busy" && m.oldValue === "true") ||
+        (m.attributeName === "data-stale" && m.oldValue !== null) ||
+        (m.attributeName === "data-state" && m.oldValue === "loading");
+      const hasMark = (n: Node) => n instanceof Element && (n.matches(marks!) || n.querySelector(marks!) !== null);
+      const seen = (m: MutationRecord) =>
+        (m.target instanceof Element && m.target.matches(marks!)) ||
+        wasBusy(m) ||
+        [...m.addedNodes, ...m.removedNodes].some(hasMark);
+      const observer = new MutationObserver((records) => {
+        if (!records.some(seen)) return;
+        w.__kBusySeen = { ...(w.__kBusySeen ?? {}), [k!]: true };
+        observer.disconnect();
+      });
+      observer.observe(el, {
+        attributes: true,
+        attributeOldValue: true,
+        attributeFilter: ["aria-busy", "data-stale", "data-state"],
+        childList: true,
+        subtree: true,
+      });
+    },
+    [key, BUSY_MARKS] as const,
+  );
+}
+
+/** 範囲が落ち着いてから操作し、操作で待ちの印が付き、外れるまで待つ。前から印があれば操作をせずに赤。
+ *  限り：範囲の要素そのものが描き替えで別の要素になると印を見落とし、上限で赤（緑に倒れない） */
+export async function throughBusy(scope: Locator, act: () => Promise<unknown>, options?: WaitOptions): Promise<void> {
+  await settledOn(scope, options);
+  const page = scope.page();
+  const key = String(++busyKey);
+  await watchBusy(scope, key);
+  await act();
+  await expect
+    .poll(() => page.evaluate((k) => (window as unknown as BusyWindow).__kBusySeen?.[k] === true, key), {
+      message: "操作の後に待ちの印が付かない",
+      ...(options?.timeout === undefined ? {} : { timeout: options.timeout }),
+    })
+    .toBe(true);
+  await settledOn(scope, options);
+}
+
+/** 手で開ける待ち：open() まで wait が解けない。作り物の口の答えを遅らせるのは時間でなくこれで止めて放す */
+export interface Gate {
+  wait: Promise<void>;
+  open: () => void;
+}
+export function gate(): Gate {
+  let release!: () => void;
+  const wait = new Promise<void>((r) => (release = r));
+  return { wait, open: () => release() };
+}
+
+/** 来ないこと（呼ばない・増えない）を見る時だけの実時間の待ち（1〜1000 ミリ秒）。次の文は expect（字の検査 TW3）。
+ *  来ない物の終わりの印は無いので、ここだけ時間で待つ（長くなっても緑に倒れない向きの待ち） */
+export async function quietFor(page: Page, ms: number): Promise<void> {
+  if (!(Number.isInteger(ms) && ms >= 1 && ms <= 1000)) {
+    throw new Error(`quietFor は 1〜1000 ミリ秒（来ないことを見る時だけ）：${ms}`);
+  }
+  await page.waitForTimeout(ms);
 }
