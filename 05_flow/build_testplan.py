@@ -623,6 +623,7 @@ jobs:
 """
 # 束の形の画面の試験の組の数（変数を読まないので値はここ）。1 組だと G48 の 7,000 本が 1 台で 7 時間かかった（v1.0.5 束 1・2026-12-09）
 WEB_SHARDS_IN_CODE = 20
+SPEC_SHARDS_IN_CODE = 6   # spec の重い段（G57・G65）を spec-parts の 6 組に分ける（K-1307・束の形は変数を読まない）
 # 束の形の箱ごとの時間の上限（分）。無いと GitHub の既定 6 時間まで待つ（web の 1 組が 1 時間を超えて流れ続けた・2026-12-09）
 JOB_TIMEOUT_MIN = 30
 
@@ -634,7 +635,7 @@ def bundle_form(yml: str) -> str:
     yml = re.sub(r"\$\{\{ fromJSON\(vars\.CI_RUNNER \|\| '\[\"self-hosted\",\"linux-vm\"\]'\) \}\}", "ubuntu-latest", yml)
     yml = re.sub(r"(\n    runs-on: ubuntu-latest\n)(?!    timeout-minutes:)", rf"\g<1>    timeout-minutes: {JOB_TIMEOUT_MIN}\n", yml)   # 止まった箱を何時間も待たない
     yml = re.sub(r"\$\{\{ vars\.WEB_SHARDS \}\}", f'"{WEB_SHARDS_IN_CODE}"', yml)   # 変数を読まない：分ける数はコードに置く
-    yml = re.sub(r"\$\{\{ vars\.SPEC_SHARDS \}\}", '""', yml)
+    yml = re.sub(r"\$\{\{ vars\.SPEC_SHARDS \}\}", f'"{SPEC_SHARDS_IN_CODE}"', yml)   # 分ける数はコードに置く（空だと G65 が spec の 1 組で 23 分かかった・回 48702891336）
     yml = re.sub(r"\n        with: \{ dest: '\$\{\{ runner\.tool_cache \}\}/setup-pnpm' \}[^\n]*", "", yml)
     yml = re.sub(r"\n    name: \$\{\{[^\n]*\}\}", "", yml)
     yml = yml.replace("python3 ci/dup_check.py", "python3 .github/ci/dup_check.py")   # CI が動かす台本は .github の下（ticket-flow の setup check）
