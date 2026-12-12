@@ -8,6 +8,8 @@
   owned(dir, last)        (持ち主のチケット K-<数>｜_base.txt なら None, 命令) の並び（last を最後へ）
   commands(dir, last)     1 行 1 命令で読み、last を最後へ動かした並び
   script(dir, last)       並びの命令を全部流し、赤の命令をまとめて出して赤で終わる 1 行（作り手が CI の定義に書く）。
+                          1 行は「python3 scripts/ci/gate_cmds.py run <命令> …」：集める処理はこの台本の run が持ち、
+                          CI の定義には ; でつないだ命令を書かない（R-114・前は r= と || r= と test -z を ; でつないだ 1 行だった）。
                           前は " && " でつなぎ、先頭の 1 本が赤だと後ろが 1 本も流れず、赤が 1 回に 1 つずつしか見えなかった
                           （v1.0.5 の全部の CI で k172 の赤が後ろの 10 本の赤を隠した・決める人 answer=0e6a38cd9b85）。チケットの断片の命令は
                           「python3 scripts/ci/gate_pending.py K-<数> <命令>」に包む：同じ版のまだ入っていない束のチケットの命令を
@@ -20,10 +22,15 @@
 from __future__ import annotations
 
 import re
+import shlex
+import subprocess
+import sys
 from pathlib import Path
 
 BASE = "_base.txt"
 WRAP = "python3 scripts/ci/gate_pending.py"   # チケットの断片の命令を包む（持ち主がまだ入っていなければ流さない）
+RUNNER = "python3 scripts/ci/gate_cmds.py run"   # 並びを全部流して赤をまとめる入口（CI の定義はこれを 1 回呼ぶ）
+WRAPPED = re.compile(r"^" + re.escape(WRAP) + r" K-[1-9][0-9]* ")
 TICKET = re.compile(r"^K-([1-9][0-9]*)\.txt$")   # ASCII の数字だけ（全角の数字は止める）
 SKIP = ("README.md",)
 JOINERS = (";", "|", "&", "#", "`", "$(")
@@ -111,5 +118,28 @@ def label(cmd: str) -> str:
 def script(directory: Path, last: str | None = None) -> str:
     """並びの命令を全部流す 1 行。赤の命令は名前を r に足して流し続け、最後に赤があれば一覧を出して 1 で終わる（全部 0 のときだけ緑）。
     チケットの断片の命令は gate_pending.py に包む。命令の中につなぎ（; | & # ` $(）が無いことは owned が止める"""
-    lines = [f'{f"{WRAP} {owner} {cmd}" if owner else cmd} || r="$r {label(cmd)}"' for owner, cmd in owned(directory, last=last)]
-    return "r=; " + "; ".join(lines) + '; test -z "$r" || { echo "★ FAIL 赤の命令:$r"; exit 1; }'
+    cmds = [f"{WRAP} {owner} {cmd}" if owner else cmd for owner, cmd in owned(directory, last=last)]
+    return RUNNER + " " + " ".join(shlex.quote(c) for c in cmds)
+
+
+def run(cmds: list[str], runner=subprocess.run) -> int:
+    """命令を順に全部流す（シェルを通さない）。赤の命令は名前を集めて流し続け、最後に赤があれば一覧を出して 1 で終わる（全部 0 のときだけ 0）"""
+    if not cmds:
+        print("★ FAIL 流す命令が無い", flush=True)
+        return 1
+    reds: list[str] = []
+    for cmd in cmds:
+        print("$ " + cmd, flush=True)
+        if runner(shlex.split(cmd)).returncode != 0:
+            reds.append(label(WRAPPED.sub("", cmd)))
+    if reds:
+        print("★ FAIL 赤の命令: " + " ".join(reds), flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] != ["run"]:
+        print("使い方：gate_cmds.py run <命令> …（作り手が script で書く）", flush=True)
+        sys.exit(2)
+    sys.exit(run(sys.argv[2:]))

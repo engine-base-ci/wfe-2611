@@ -164,6 +164,8 @@
   "scripts/ci/gen_ts_registries.py",
   "scripts/ci/gen_migrations.py",
   "scripts/ci/api_doc_d.py",
+  "04_design/logo/gen_kit.py",
+  "04_design/logo/roll-frames.json",
   "04_design/logo/gen_png.mjs",
   "packages/db/src/cli.ts"
  ],
@@ -238,6 +240,26 @@
   ],
   "api-doc": [
    "08_api/phase1/合わせた/*.md"
+  ],
+  "logo-kit": [
+   "04_design/logo/kit/app-icon-light.svg",
+   "04_design/logo/kit/app-icon-square.svg",
+   "04_design/logo/kit/app-icon.svg",
+   "04_design/logo/kit/eyecatch-1200x630.svg",
+   "04_design/logo/kit/favicon.svg",
+   "04_design/logo/kit/loading.svg",
+   "04_design/logo/kit/lockup-horizontal-reverse.svg",
+   "04_design/logo/kit/lockup-horizontal.svg",
+   "04_design/logo/kit/lockup-vertical.svg",
+   "04_design/logo/kit/symbol-mono-black.svg",
+   "04_design/logo/kit/symbol-mono-white.svg",
+   "04_design/logo/kit/symbol-reverse.svg",
+   "04_design/logo/kit/symbol.svg",
+   "04_design/logo/kit/welcome-animation.svg",
+   "04_design/logo/kit/index.html",
+   "04_design/logo/kit/kaname-logo-kit.html",
+   "apps/web/components/k/brand-shapes.generated.ts",
+   "apps/web/styles/brand-welcome.generated.css"
   ],
   "logo": [
    "apps/web/app/icon.svg",
