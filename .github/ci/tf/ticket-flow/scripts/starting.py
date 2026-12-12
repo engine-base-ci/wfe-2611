@@ -32,15 +32,17 @@ def overlapping(a: list[str], b: list[str]) -> list[str]:
 
 
 def has_screen(c: Ctx, md: str, tid: str) -> bool:
-    """画面を持つチケットか。行の名前の付け方だけに頼らず、物で見る：行 ID（ci.web_rows）・画面の試験のファイル（ci.web_tests）・変えるファイルが画面の置き場（weight.groups.web）のどれか 1 つでも当たれば画面を持つ"""
+    """画面を持つチケットか。行の名前の付け方だけに頼らず、物で見る：行 ID（ci.web_rows）・画面の試験のファイル（ci.web_tests）・変えるファイルが画面の置き場（weight.groups.web）のどれか 1 つでも当たれば画面を持つ。
+    変えるファイルのうち設定 generators の出力（tf_gate.gen_output・人が描く画面でない）は数えない（R-327）"""
     ci, t = c.cfg.get("ci") or {}, parse_ticket(md, tid, c.cfg)
     rx = re.compile(ci.get("web_rows") or r"-UI-")
     if any(rx.search(r) for r in t["rows"]):
         return True
     if ci.get("web_tests") and any(re.search(ci["web_tests"], f) for f in t.get("tests") or []):
         return True
-    web = ((c.cfg.get("weight") or {}).get("groups") or {}).get("web") or []
-    return any(path_hits(f, g) for f in t.get("changes") or [] for g in web)
+    import tf_gate  # noqa: PLC0415
+    web, gens = ((c.cfg.get("weight") or {}).get("groups") or {}).get("web") or [], {"gen_outputs": tf_gate.gen_outputs(c.cfg)}
+    return any(path_hits(f, g) for f in t.get("changes") or [] if not tf_gate.gen_output(gens, f) for g in web)
 
 
 def check_seen(c: Ctx, st: dict, tid: str, ref: str, md: str) -> None:
