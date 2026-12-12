@@ -148,6 +148,7 @@
  "plan": "11_tickets/bundles/{version}.yaml",
  "generators": [
   "04_design/gen_tokens.py",
+  "05_flow/stable_date.py",
   "05_flow/build_functional.py",
   "05_flow/build_api.py",
   "scripts/ci/contract.mjs",
