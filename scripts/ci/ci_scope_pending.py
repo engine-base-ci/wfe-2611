@@ -30,7 +30,7 @@ import re
 from types import ModuleType
 from typing import NamedTuple
 
-BUNDLE_SUBJECT = re.compile(r"^v\d+\.\d+\.\d+-\d+ feat: 束")
+BUNDLE_SUBJECT = re.compile(r"^v\d+\.\d+\.\d+(?:\.\d+)?-\d+ feat: 束")   # 版は枝番 v1.0.5.1 も（answer=8240dcaad861）
 ID_WORD = re.compile(r"K-\d+(?!\d)")
 
 

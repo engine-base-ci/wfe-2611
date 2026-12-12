@@ -10,7 +10,9 @@ F = json.load(open("05_flow/flow.json", encoding="utf-8")); BP = F["blueprint"]
 S = json.load(open("07_functional/screens.json", encoding="utf-8"))["items"]; FE = json.load(open("07_functional/features.json", encoding="utf-8"))["items"]
 E = json.load(open("07_functional/entities.json", encoding="utf-8"))["entities"]; CH = json.load(open("03_architecture/choke-points.json", encoding="utf-8"))["choke_points"]
 ERR = json.load(open("07_qa/test-specs/errors.json", encoding="utf-8"))["errors"]
-TODAY = datetime.date.today().isoformat(); OUT = "08_api"; BASE = "/api/v1"
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from stable_date import prior_date  # noqa: E402  日付は前の出力から引き継ぐ（R-301）
+TODAY = prior_date("08_api/endpoints.json"); OUT = "08_api"; BASE = "/api/v1"
 acts = {a["id"]: a for ph in F["backbone"] for a in ph["acts"]}
 ent = {e["id"]: e for e in E}; tbl2ent = {e["table_name"]: e for e in E}
 feat_of_act = {}
