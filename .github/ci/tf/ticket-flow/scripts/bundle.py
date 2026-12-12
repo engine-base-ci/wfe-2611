@@ -101,9 +101,11 @@ def sync(c: Ctx) -> None:
 
 
 def behind(c: Ctx, v: str) -> list[str]:
-    """r/<版> の .github（GH_SYNC）のうち GitHub の本線と違う道（sync の後に呼ぶ）"""
-    main = f"refs/remotes/{c.cfg['remote']}/{remote_main(c)}"
-    return git(c.root, "diff", "--name-only", f"refs/heads/r/{v}", main, "--", *GH_SYNC).splitlines()
+    """r/<版> がまだ持たない本線の .github（GH_SYNC）の直し：分かれ目から GitHub の本線が変えた道のうち、r/<版> の中身が本線と違う物（sync の後に呼ぶ）。
+    本線が r/<版> の祖先なら空（版の切る段が足した生成物の .github が本線と違っても止めない）。追いつきを squash で入れた後は中身が同じなので空（R-328）"""
+    r, main = f"refs/heads/r/{v}", f"refs/remotes/{c.cfg['remote']}/{remote_main(c)}"
+    moved = git(c.root, "diff", "--name-only", f"{r}...{main}", "--", *GH_SYNC).splitlines()
+    return git(c.root, "diff", "--name-only", r, main, "--", *moved).splitlines() if moved else []
 
 
 def cmd_catchup(c: Ctx, a) -> None:
@@ -114,7 +116,7 @@ def cmd_catchup(c: Ctx, a) -> None:
     if not rev(c, r):
         raise FlowError(f"{r} が GitHub に無い")
     if not behind(c, v):
-        print(f"{r} の .github は本線と同じ。追いつかせる物は無い")
+        print(f"{r} は本線の .github の直しを全部持つ（本線と同じか、本線が祖先）。追いつかせる物は無い")
         return
     head_free(c, head, r)
     parents = [rev(c, r), git(c.root, "rev-parse", f"refs/remotes/{c.cfg['remote']}/{remote_main(c)}")]
