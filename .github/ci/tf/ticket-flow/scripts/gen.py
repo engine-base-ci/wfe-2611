@@ -3,7 +3,7 @@
 
   gen.py run <版> <束|cut> [--only <名前>,…]   使い捨ての作業場所で一覧の生成器だけを流し、出力だけを積む（PM か作る人）
   gen.py check [--junit <道>] [--only …]       CI の台で：流し直して、出力が木と同じかを JUnit の行 tf-regen-<名前> に出す
-  gen.py rerun <束>                            作る人：前の回の赤の試験を直した束の作業場所で設定 rerun の命令で流して記録する（redpaper.rerun）
+  gen.py rerun <束>                            作る人：前の回の赤の試験を直した束の作業場所で設定 rerun の命令で流して記録する（tf-regen-<名前> の行は生成器の確かめ・redpaper.rerun）
 
 設定 generators（持ち主の物）：list: [{name, cmd, outputs: [<glob>], needs: [deps, db], sources: [<生成器の台本の道>]}]。使わないなら "none: <訳>"
 run の形：
@@ -214,6 +214,26 @@ def generate(c: Ctx, v: dict, gens: list[dict], wt: pathlib.Path, sha: str, borr
     return files
 
 
+def drift(c: Ctx, v: dict, gens: list[dict], wt: pathlib.Path, sha: str, borrow_deps: bool) -> tuple[dict[str, list[str]], str]:
+    """生成器を流し直した (名前 → 木と違う出力, 流れない訳)。CI の gen.py check と作る人の gen.py rerun が同じこの 1 つで決める（R-329）"""
+    try:
+        files, err = generate(c, v, gens, wt, sha, borrow_deps), ""
+    except FlowError as e:
+        files, err = [], str(e)
+    return {g["name"]: [f for f in files if any(path_hits(f, o) for o in g["outputs"])] for g in gens}, err
+
+
+@contextlib.contextmanager
+def scratch(c: Ctx, sha: str):
+    """sha の木の使い捨ての作業場所（終われば消す）"""
+    wt = c.root / ".ticket-flow" / "wt" / f"gen-{uuid.uuid4().hex[:8]}"
+    git(c.root, "worktree", "add", "-q", "--detach", str(wt), sha)
+    try:
+        yield wt
+    finally:
+        remove_worktree(c.root, wt, force=True)
+
+
 def fix_pr(c: Ctx, wt: pathlib.Path, files: list[str], why: str) -> str:
     """.github の下の出力を、本線の先頭に重ねた 1 つのコミットにして本線の直しの PR に上げる（人が写さない）"""
     import bundle  # noqa: PLC0415
@@ -275,9 +295,7 @@ def cmd_run(c: Ctx, a) -> int:
     gens = pick(v, a.only)
     br, sha, home = target(c, a.version, a.target)
     names = ",".join(g["name"] for g in gens)
-    wt = c.root / ".ticket-flow" / "wt" / f"gen-{uuid.uuid4().hex[:8]}"
-    git(c.root, "worktree", "add", "-q", "--detach", str(wt), sha)
-    try:
+    with scratch(c, sha) as wt:
         files = generate(c, v, gens, wt, sha, True)
         gh_files = [f for f in files if f.startswith(GITHUB)]
         mine = [f for f in files if f not in gh_files]
@@ -290,8 +308,6 @@ def cmd_run(c: Ctx, a) -> int:
         tree = git(wt, "write-tree")
         who = a.target if a.target != "cut" else a.version
         new = git(wt, "commit-tree", tree, "-p", sha, "-m", f"{who} chore: 生成物を作る（gen.py：{names}）", "-m", f"TF-Gen: {names}")
-    finally:
-        remove_worktree(c.root, wt, force=True)
     if home is not None:
         git(home, "merge", "-q", "--ff-only", new)            # 作る人の作業場所を ff で進める（共有の枝を別の場所で書かない）
     else:
@@ -310,15 +326,12 @@ def cmd_check(root: pathlib.Path, cfg: dict, a) -> int:
     v = config(cfg)
     gens = pick(v, a.only) if v else []
     c = type("C", (), {"root": root, "cfg": cfg})()
-    err = ""
-    try:
-        files = generate(c, v, gens, root, "", False) if gens else []
-    except FlowError as e:
-        files, err = [], str(e)
+    diff, err = drift(c, v, gens, root, "", False) if gens else ({}, "")
+    files = sorted({f for x in diff.values() for f in x})
     suite = ET.Element("testsuite", name="tf-regen", tests=str(len(gens)))
     bad = 0
     for g in gens:
-        mine = [f for f in files if any(path_hits(f, o) for o in g["outputs"])]
+        mine = diff[g["name"]]
         tc = ET.SubElement(suite, "testcase", classname="tf-regen", name=f"tf-regen-{g['name']}")
         if err or mine:
             bad += 1

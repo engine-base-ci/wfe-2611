@@ -11,6 +11,13 @@ import time
 from common import Ctx, FlowError, git, header_list, is_ancestor, path_hits
 
 RERUN, UNKNOWN = "流し直す試験", "？"   # 赤の紙の節「流し直す試験」（gen.py rerun・R-319）・道の分からない行の頭
+REGEN = re.compile(r"(?<![\w-])tf-regen-([a-z0-9][a-z0-9-]{0,40})$")   # 生成器の確かめの行（gen.py check の JUnit の名前）：スキル自身の組なので設定 rerun に書かせない（R-329）
+
+
+def regen_name(line: str) -> str | None:
+    """赤の行・JUnit の名前・紙の「流し直す試験」の行が生成器の確かめ tf-regen-<名前> なら、その生成器の名前（前の紙の「？tf-regen tf-regen-x」も）"""
+    m = REGEN.search(line.split("：", 1)[0].strip())
+    return m.group(1) if m else None
 
 
 def write(c: Ctx, name: str, pr: dict, tip: str, bad: list[str], vd: dict, finished: bool, mine: set[str] | None = None) -> str:
@@ -42,8 +49,8 @@ def red_files(c: Ctx, tip: str, vd: dict) -> list[str]:
         pats = (header_list(md, (t.get("fields") or {}).get("tests", "tests")) or []) if md else []
         texts = {f: git(c.root, "show", f"{tip}:{f}", check=False) for f in tree if any(path_hits(f, x) for x in pats)}
         for rid in (r.split("：", 1)[0].strip() for r in rows):
-            out += [f for f, x in texts.items() if rid in x or rid.replace("-", "_") in x] or list(texts)
-    out += [path_of(n, tree) or f"{UNKNOWN}{n}" for n in (x.rsplit("：", 1)[0].strip() for x in vd.get("outside") or [])]
+            out += [f"tf-regen-{g}"] if (g := regen_name(rid)) else [f for f, x in texts.items() if rid in x or rid.replace("-", "_") in x] or list(texts)
+    out += [f"tf-regen-{g}" if (g := regen_name(n)) else path_of(n, tree) or f"{UNKNOWN}{n}" for n in (x.rsplit("：", 1)[0].strip() for x in vd.get("outside") or [])]
     return list(dict.fromkeys(out))
 
 
@@ -136,12 +143,13 @@ def rerun(c: Ctx, b: str) -> int:
     paper, files = last_paper(c, b, tip)
     if not files:
         return print(f"{b}：前の回の赤の紙に流し直す試験が無い") or 0
-    kinds = rerun_problems(c.cfg, strict=True)
-    pick = {f: next((k for k in kinds if any(path_hits(f, m) for m in k["match"])), None) for f in files}
+    regen = {f: g for f in files if (g := regen_name(f))}
+    kinds = rerun_problems(c.cfg, strict=True) if len(regen) < len(files) else []
+    pick = {f: next((k for k in kinds if any(path_hits(f, m) for m in k["match"])), None) for f in files if f not in regen}
     if lost := [f for f, k in pick.items() if k is None]:
         raise FlowError(f"流し方の無い試験のファイル：{', '.join(lost[:8])}。ticket-flow.yaml の rerun にそのファイルに当たる種類を足す（「？」の行は試験のファイルの道に書き換える）")
-    res = {f: "木に無い" for f in files if not (wt / f).is_file()}
-    groups = [(k, fs) for k in kinds if (fs := [f for f in files if pick[f] is k and f not in res])]
+    res = {f: "木に無い" for f in pick if not (wt / f).is_file()} | regen_run(c, tip, regen)
+    groups = [(k, fs) for k in kinds if (fs := [f for f in pick if pick[f] is k and f not in res])]
     with gen.lend(c.root, c.cfg, wt, tip, {n for k, _ in groups for n in k.get("needs") or []}) as (env, _made):
         for k, fs in groups:
             r = subprocess.run(k["cmd"].replace("{files}", " ".join(map(shlex.quote, fs))), shell=True, cwd=wt, env=env, capture_output=True, text=True, errors="replace")
@@ -153,6 +161,21 @@ def rerun(c: Ctx, b: str) -> int:
     red = [f for f, x in res.items() if x != "pass"]
     print(f"{b}：前の回の赤 {len(files)} 本を {tip[:8]} で流した（" + (f"赤 {len(red)} 本：{', '.join(red[:8])}）" if red else "全部緑）"))
     return 1 if red else 0
+
+
+def regen_run(c: Ctx, tip: str, regen: dict[str, str]) -> dict[str, str]:
+    """紙の tf-regen-<名前> の行を、束の先頭の使い捨ての作業場所で CI の gen.py check と同じ確かめ（gen.drift）で流す。出力が木と同じなら pass"""
+    import gen  # noqa: PLC0415
+    if not regen:
+        return {}
+    v = gen.config(c.cfg)
+    if v is None:
+        raise FlowError(f"紙に生成器の行（{', '.join(regen)}）があるのに設定 generators が none")
+    with gen.scratch(c, tip) as wt:
+        diff, err = gen.drift(c, v, gen.pick(v, ",".join(dict.fromkeys(regen.values()))), wt, tip, True)
+    for g, fs in diff.items():
+        print(f"tf-regen-{g}：" + ("緑（出力が木と同じ）" if not (err or fs) else "赤 — " + (err or "木と違う出力：" + ", ".join(fs[:8]))))
+    return {f: "red" if err or diff[g] else "pass" for f, g in regen.items()}
 
 
 def no_runner(checks: list[dict], quick: float = 15) -> bool:
