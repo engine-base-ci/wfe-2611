@@ -241,7 +241,7 @@
   "api-doc": [
    "08_api/phase1/合わせた/*.md"
   ],
-  "logo-kit": [
+  "brandkit": [
    "04_design/logo/kit/app-icon-light.svg",
    "04_design/logo/kit/app-icon-square.svg",
    "04_design/logo/kit/app-icon.svg",
