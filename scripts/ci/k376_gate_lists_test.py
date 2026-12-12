@@ -159,9 +159,26 @@ class Parts(unittest.TestCase):
         write(self.dir, {"_base.txt": "cmd a\nlast one\n", "K-4.txt": "cmd b\n"})
         # チケットの断片の命令は gate_pending.py に包む（まだ入っていない束のチケットの命令を束の CI で流さない・2026-12-09 代表「直せよ」）
         #   並びは全部流し、赤の命令をまとめて出して赤で終わる（前の && は先頭の赤が後ろを隠した・answer=0e6a38cd9b85）
+        #   集める処理は gate_cmds.py run が持ち、CI の定義には ; でつないだ命令を書かない（R-114・2026-12-11 PM15）
         self.assertEqual(gate_cmds.script(self.dir, last="last one"),
-                         'r=; cmd a || r="$r cmd_a"; python3 scripts/ci/gate_pending.py K-4 cmd b || r="$r cmd_b"; last one || r="$r last_one"; '
-                         'test -z "$r" || { echo "★ FAIL 赤の命令:$r"; exit 1; }')
+                         "python3 scripts/ci/gate_cmds.py run 'cmd a' 'python3 scripts/ci/gate_pending.py K-4 cmd b' 'last one'")
+
+    def test_K376_GL_019_run_runs_all_and_lists_every_red(self) -> None:
+        calls: list[list[str]] = []
+
+        def fake(argv):  # noqa: ANN001
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 1 if "red" in argv[-1] else 0)
+        cmds = ["python3 scripts/ci/a_red.py", "python3 scripts/ci/gate_pending.py K-4 python3 scripts/ci/b_red.py", "python3 scripts/ci/c.py"]
+        self.assertEqual(gate_cmds.run(cmds, runner=fake), 1)
+        self.assertEqual(len(calls), 3, "先頭の赤で止めず、後ろの命令も全部流す")
+        self.assertEqual(calls[1], ["python3", "scripts/ci/gate_pending.py", "K-4", "python3", "scripts/ci/b_red.py"])
+        self.assertEqual(gate_cmds.run(cmds[2:], runner=fake), 0)
+        self.assertEqual(gate_cmds.run([], runner=fake), 1, "流す命令が無いのを緑にしない")
+        out = subprocess.run([sys.executable, str(ROOT / "scripts/ci/gate_cmds.py"), "run", "false", "true", "false x"],
+                             capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("★ FAIL 赤の命令: false false_x", out.stdout, "赤の命令を全部出す")
 
     def test_K376_GL_018_two_tickets_merge_without_conflict(self) -> None:
         repo = Path(self.tmp.name) / "repo"
