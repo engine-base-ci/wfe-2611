@@ -68,7 +68,7 @@ MOCK_ARRAY = re.compile(r"export\s+const\s+MOCKS\b[^=]*=\s*\[(.*?)\n\];", re.S)
 MOCK_ENTRY = re.compile(r"\{\s*id:\s*\"([^\"]+)\",[^{}]*?\bticket:\s*\"([^\"]*)\"[^{}]*?\}", re.S)
 TICKET_ID = re.compile(r"^K-\d+$")
 FLOW_YAML = "ticket-flow.yaml"
-BUNDLE_IN = re.compile(r"^v\d+\.\d+\.\d+-\d+ feat: 束")   # 束の形（bundle.py）：束の葉の持ち物は束の実装のコミットにまとまる（葉ごとの取り込みのコミットは無い）
+BUNDLE_IN = re.compile(r"^v\d+\.\d+\.\d+(?:\.\d+)?-\d+ ")   # 束の形（bundle.py）：束の葉の持ち物は束のコミット（件名の頭が束の名・束の CI の回は合わせる前の束の枝のコミット、全部の CI の回は「<束> feat: 束」の合わせ）にまとまる（葉ごとの取り込みのコミットは無い）。版は枝番 v1.0.5.1 も
 LEAF_IN = re.compile(r"^(K-\d+) merge: 葉の持ち物を段の枝に入れる(（[^）]*）)?$")   # ticket-flow の merge.py enter_leaf・stagefix.py の件名
 COMMIT_SEP = "\x1e"
 INTEG_IN = re.compile(r"^K-\d+ merge: 段 .+?(の持ち物を統合の枝に入れる|を統合の枝に入れる（[^）]*）)$")   # ticket-flow の integq.py の _put と段リーダーの直し
