@@ -222,6 +222,51 @@ class DiffTest(unittest.TestCase):
         assert_green(self, self.f.run("--ledger-base-ref", "base", "--ticket", "K-8"))
 
 
+GEN_YAML = ("changes_ignore:\n  - \"apps/web/app/icon.svg\"\n"
+            "generators:\n  list:\n    - {name: kit, cmd: \"python3 gen.py\", outputs: [apps/web/components/k/shapes.generated.ts, \"apps/web/styles/kit-*.css\"]}\n")
+
+
+class GeneratedTest(unittest.TestCase):
+    """生成物（ticket-flow.yaml の changes_ignore と generators の outputs）は画面のコードに数えない。頭の changes も --ticket の差分も同じ 1 つの判じ方"""
+    def setUp(self) -> None:
+        self.f = Fake()
+        self.f.groups({})
+        self.f.write("ticket-flow.yaml", GEN_YAML)
+        self.f.git("init", "-q")
+        self.f.ticket("K-9", canvas=None, screens=None, area="試験",
+                      changes="[apps/web/app/icon.svg, apps/web/components/k/shapes.generated.ts, apps/web/styles/kit-a.css, gen.py]")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "base")
+        self.f.git("tag", "base")
+
+    def tearDown(self) -> None:
+        self.f.close()
+
+    def change(self, rel: str) -> None:
+        self.f.write(rel, "// 後\n")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "change")
+
+    def test_K215_CF_016_generated_only_under_web_is_not_screen(self) -> None:
+        """K215-CF-016 画面の置き場の下に生成物（changes_ignore・generators の outputs・glob の型も）だけを持つ葉は、頭の changes でも
+        --ticket の差分でも当たらず 0"""
+        assert_green(self, self.f.run("--no-base"))
+        for rel in ("apps/web/app/icon.svg", "apps/web/components/k/shapes.generated.ts", "apps/web/styles/kit-a.css"):
+            self.change(rel)
+        assert_green(self, self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"))
+
+    def test_K215_CF_017_screen_code_beside_generated_is_still_red(self) -> None:
+        """K215-CF-017 生成物と並べて画面のコードを持つ葉は今までどおり 1 で番号とファイル（頭の changes・--ticket の差分）。
+        ticket-flow.yaml が読めないときは生成物を除かずに画面に当たる側に倒す（黙って緑にしない）"""
+        self.f.ticket("K-9", canvas=None, screens=None, area="試験", changes="[apps/web/components/k/shapes.generated.ts, apps/web/components/k/x.tsx]")
+        assert_red(self, self.f.run("--no-base"), "K-9", "apps/web/components/k/x.tsx")
+        self.change("apps/web/components/k/x.tsx")
+        assert_red(self, self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"), "apps/web/components/k/x.tsx")
+        self.f.ticket("K-9", canvas=None, screens=None, area="試験", changes="[apps/web/components/k/shapes.generated.ts]")
+        self.f.write("ticket-flow.yaml", "changes_ignore: x\n")
+        assert_red(self, self.f.run("--no-base"), "K-9", "apps/web/components/k/shapes.generated.ts")
+
+
 class LedgerTest(unittest.TestCase):
     def setUp(self) -> None:
         self.f = Fake()
