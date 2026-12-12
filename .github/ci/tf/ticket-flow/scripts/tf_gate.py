@@ -267,10 +267,10 @@ def demand(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, hea
 def regen_of(g: dict, files: dict) -> list[str]:
     """PR が変えた生成器の出力の生成器の名前（gate.json の gen_outputs）。束と切る段の PR は出力を持ち主の物でも持ち主の付かない物でも積め、そのとき CI の行 tf-regen-<名前> の pass を求める（R-301・R-320）"""
     return sorted({n for f, new in files.items() if not hits(GUARD, f) and new[0] in ("100644", "100755", "000000")
-                   for n, outs in (g.get("gen_outputs") or {}).items() if any(path_hits(f, o) for o in outs)})
+                   for n, outs in (g.get("gen_outputs") or {}).items() if any(path_hits(f, o) and not o.startswith(f.rstrip("/") + "/") for o in outs)})
 
 
-gen_output = lambda g, f: bool(regen_of(g, {f: ("100644",)}))  # noqa: E731  道 f が生成器の出力か（守りのファイルは除く）
+gen_output = lambda g, f: bool(regen_of(g, {f: ("100644",)}))  # noqa: E731  道 f が生成器の出力か（守りのファイルは除く・出力を下に持つフォルダは出力でない）
 
 
 def runs_ci(info: dict) -> bool:
