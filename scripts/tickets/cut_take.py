@@ -5,7 +5,7 @@
 
 チケットと試験は大分類ごとに 1 つの枝でまとめて切る（2026-11-13・決める人）。実装の段はその枝から 1 本の分だけを持ち込み、実装から始める。
   ① チケットの md と tests: の試験（生成の試験を除く）を写す
-  ② 頭の欄 carry: に書いたファイルをそのまま写す
+  ② 頭の欄 carry: に書いたファイルをそのまま写す（文字で読めない物＝画像などはバイトのまま・3 方向の合わせは文字の物だけ）
   ③ 印つきの共有の試験（SHARED）：まだ本線に入っていないほかのチケットの印の行（行の末尾の `// K-xxx`）と範囲（`// K-xxx ここから`〜`ここまで`）を外して写す
   ④ 07_qa/test-plan/ears-elsewhere.json：指す試験のファイルが無い covers と、本線に無くて試験のファイルも無い口の塊を外して写す
      （07_qa/test-plan/ears-elsewhere.d/ のあるリポジトリでは生成物なので足し合わせない。carry: の断片から作り手が作る・K-325）
@@ -44,9 +44,24 @@ def _git(repo: pathlib.Path, *a: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off", *a], capture_output=True, text=True, encoding="utf-8")
 
 
-def _show(repo: pathlib.Path, ref: str, path: str) -> str | None:
-    r = _git(repo, "show", f"{ref}:{path}")
-    return r.stdout if r.returncode == 0 else None
+def _show(repo: pathlib.Path, ref: str, path: str) -> str | bytes | None:
+    """ref の path の中身。utf-8 で読めない物（画像など）はバイトのまま返す（文字として読んで落ちた・K-1550 の icon.png）"""
+    r = subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off", "show", f"{ref}:{path}"], capture_output=True)
+    if r.returncode != 0:
+        return None
+    try:
+        return r.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return r.stdout
+
+
+def merge_bytes(path: str, base: bytes | str | None, ours: bytes | str | None, theirs: bytes) -> bytes:
+    """文字で読めない物は合わせない：本線が分かれ目から変えていなければ切る段の版を置き、両方が別々に変えていれば止める"""
+    if ours is None or ours == base or ours == theirs:
+        return theirs
+    if theirs == base:
+        return ours if isinstance(ours, bytes) else ours.encode("utf-8")
+    raise SystemExit(f"止めた — {path}（文字で読めないファイル）が本線と切る段の両方で変わっていて合わせられない（切る段の枝に本線を取り込んでからやり直す）")
 
 
 def header_list(md: str, key: str) -> list[str]:
@@ -145,10 +160,13 @@ def take(repo: pathlib.Path, tid: str, ref: str, shared: list[str] | None = None
     if md is None:
         raise SystemExit(f"止めた — 切る段の枝 {ref} に {md_path} が無い（先に切る段で {tid} を切る）")
     fork = _git(repo, "merge-base", "HEAD", ref).stdout.strip()   # 切る段の枝と今の枝の分かれ目
-    def both(path: str, theirs: str) -> str:
-        return merge3(path, _show(repo, fork, path) if fork else None, _show(repo, "HEAD", path), theirs)
+    def both(path: str, theirs: str | bytes) -> str | bytes:
+        base, ours = _show(repo, fork, path) if fork else None, _show(repo, "HEAD", path)
+        if isinstance(theirs, bytes) or isinstance(base, bytes) or isinstance(ours, bytes):
+            return merge_bytes(path, base, ours, theirs if isinstance(theirs, bytes) else theirs.encode("utf-8"))
+        return merge3(path, base, ours, theirs)
 
-    files: dict[str, str] = {md_path: md}
+    files: dict[str, str | bytes] = {md_path: md}
     for f in [t for t in header_list(md, "tests") if "/generated/" not in t]:
         body = _show(repo, ref, f)
         if body is None:
@@ -177,7 +195,7 @@ def take(repo: pathlib.Path, tid: str, ref: str, shared: list[str] | None = None
         base = _show(repo, "HEAD", EARS)
         def text_of(path: str) -> str | None:
             if path in files:
-                return files[path]
+                return files[path] if isinstance(files[path], str) else None
             f = repo / path
             return f.read_text(encoding="utf-8", errors="replace") if f.is_file() else None
 
@@ -185,7 +203,10 @@ def take(repo: pathlib.Path, tid: str, ref: str, shared: list[str] | None = None
     for f, body in files.items():   # ここまで何も置いていない（足りなければ上で止まる）
         p = repo / f
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(body, encoding="utf-8")
+        if isinstance(body, bytes):
+            p.write_bytes(body)
+        else:
+            p.write_text(body, encoding="utf-8")
     if regenerate:
         for cmd in GENERATORS:
             if "build_registries.py" in cmd and not (repo / EARS_D).is_dir():

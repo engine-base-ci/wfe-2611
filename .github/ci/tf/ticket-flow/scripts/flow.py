@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ticket-flow の切る段の命令（references/design.md）。作る段から本線までは bundle.py だけ。
 
-  flow.py cut-review <ID>... --cut <枝> --report <精査の報告>... [--confirm <確認の報告>...]   切る段の検査を流し、緑で報告の形も合う物を記録する（cutstage.py）
+  flow.py cut-review <ID>... --cut <枝> --report <精査の報告>...   切る段の検査を流し、緑で報告の形も合う物を記録する（cutstage.py）
   flow.py cut-review <ID>... --cut <枝> --check [--wait]   記録せずに同じ検査だけ：検査の PR（cutcheck/<x> → c/<版>）に上げ、台がその回で流す（--wait で OK／RED を待つ）
   flow.py cut-review --check --pr                 台の中（切る段の PR の回・.github/ci/tf の写し）：PR で変えたチケットを組に分ける（GITHUB_OUTPUT の groups）
   flow.py cut-review <ID>... --check --pr --out <置き場>   台の中：1 組を流し、1 本ずつの結果を artifact に出す（assets/cutcheck.example.yml）
@@ -40,7 +40,7 @@ def main() -> int:
     cr.add_argument("--wait", action="store_true", help="--check を台に出した後、結果を待って OK／RED を出す")
     cr.add_argument("--out", help="--check を流す台（GITHUB_ACTIONS）で、1 本ずつの結果のファイル（cutcheck-<ID>.txt）を書く置き場")
     cr.add_argument("--pr", action="store_true", help="台の中の切る段の PR の回（GITHUB_EVENT_PATH）：枝と組は PR から")
-    cr.add_argument("--report", nargs="+"); cr.add_argument("--confirm", nargs="+")
+    cr.add_argument("--report", nargs="+")
     fz = sub.add_parser("freeze"); fz.add_argument("version"); fz.add_argument("--why")
     bp = sub.add_parser("blueprint"); bp.add_argument("file")
     se = sub.add_parser("seen"); se.add_argument("ref"); se.add_argument("--answer"); se.add_argument("--page"); se.add_argument("--run", default="")

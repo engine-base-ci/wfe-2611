@@ -209,6 +209,28 @@ class CutTake(unittest.TestCase):
         self.assertIn("tests:", str(e.exception))
         self.assertFalse((self.repo / "11_tickets/K-8.md").exists())
 
+    def test_K187_CT_012_binary_carry_is_copied_as_bytes(self) -> None:
+        png = b"\x89PNG\r\n\x1a\n\x00\xff\xfe" + bytes(range(256))
+        git(self.repo, "checkout", "-q", "c/x")
+        put(self.repo, {"11_tickets/K-7.md": ticket("K-7", ["t/k5.test.ts"], ["build/icon.png"])})
+        (self.repo / "build").mkdir()
+        (self.repo / "build/icon.png").write_bytes(png)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "cut: 画像を carry: に持つ")
+        git(self.repo, "checkout", "-q", "t/K-5")
+        import cut_take
+        cut_take.take(self.repo, "K-7", "c/x", shared=[SHARED], regenerate=False)
+        self.assertEqual((self.repo / "build/icon.png").read_bytes(), png)   # 切る段の版とバイトで同じ
+        self.assertEqual((self.repo / "t/k5.test.ts").read_text(encoding="utf-8"), "k5 の試験 K5-API-001\n")
+        (self.repo / "build/icon.png").unlink()
+        (self.repo / "build").mkdir(exist_ok=True)
+        (self.repo / "build/icon.png").write_bytes(b"\x89PNG main")      # 本線でも別に変えた（分かれ目には無い）
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "K-1 fix: 本線の画像")
+        with self.assertRaises(SystemExit) as e:
+            cut_take.take(self.repo, "K-7", "c/x", shared=[SHARED], regenerate=False)
+        self.assertIn("build/icon.png", str(e.exception))
+
 class Config(unittest.TestCase):
     def test_K187_CT_006_ticket_flow_points_at_the_script(self) -> None:
         import yaml
