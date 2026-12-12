@@ -73,10 +73,10 @@ generators:
   list:
     - {name: web-tokens, cmd: "python3 04_design/gen_tokens.py --web", outputs: [apps/web/styles/k-tokens.css], sources: [04_design/gen_tokens.py]}
     - {name: bridge-tokens, cmd: "python3 04_design/gen_tokens.py", outputs: [apps/bridge/src/renderer/tokens.css], sources: [04_design/gen_tokens.py]}
-    - {name: functional, cmd: "python3 05_flow/build_functional.py", outputs: ["07_functional/*.json", 07_functional/functional-breakdown.md, 07_functional/functional-breakdown.html], sources: [05_flow/build_functional.py]}
-    - {name: openapi, cmd: "python3 05_flow/build_api.py", outputs: [08_api/API-SPEC.md, "08_api/*.json", 08_api/api-spec.html, 08_api/openapi.yaml, 08_api/types.ts], sources: [05_flow/build_api.py]}
+    - {name: functional, cmd: "python3 05_flow/build_functional.py", outputs: ["07_functional/*.json", 07_functional/functional-breakdown.md, 07_functional/functional-breakdown.html], sources: [05_flow/stable_date.py, 05_flow/build_functional.py]}
+    - {name: openapi, cmd: "python3 05_flow/build_api.py", outputs: [08_api/API-SPEC.md, "08_api/*.json", 08_api/api-spec.html, 08_api/openapi.yaml, 08_api/types.ts], sources: [05_flow/stable_date.py, 05_flow/build_api.py]}
     - {name: contract, cmd: "node scripts/ci/contract.mjs gen", outputs: ["packages/contracts/src/ops.ts", "packages/contracts/src/registry.ts", "packages/contracts/src/schemas.ts", "packages/contracts/src/types.ts", "apps/api/src/routes/*"], needs: [deps], sources: [scripts/ci/contract.mjs]}
-    - {name: testplan, cmd: "python3 05_flow/build_testplan.py", outputs: ["07_qa/test-plan/access-matrix.json", "07_qa/test-plan/ears-test-mapping.json", "07_qa/test-plan/test-plan.*", .github/workflows/v3-gate.yml, .github/workflows/release-gate.yml, .github/workflows/staging-e2e.yml], sources: [05_flow/build_testplan.py]}
+    - {name: testplan, cmd: "python3 05_flow/build_testplan.py", outputs: ["07_qa/test-plan/access-matrix.json", "07_qa/test-plan/ears-test-mapping.json", "07_qa/test-plan/test-plan.*", .github/workflows/v3-gate.yml, .github/workflows/release-gate.yml, .github/workflows/staging-e2e.yml], sources: [05_flow/stable_date.py, 05_flow/build_testplan.py]}
     - {name: errors-catalog, cmd: "node scripts/ci/errors_used.mjs gen", outputs: [packages/errors/src/catalog.ts], needs: [deps], sources: [scripts/ci/errors_used.mjs]}
     - {name: errors-rows, cmd: "python3 scripts/ci/error_catalog.py rows --catalog 07_qa/test-specs/errors.json --spec 07_qa/test-specs", outputs: [07_qa/test-specs/errors.md], sources: [scripts/ci/error_catalog.py]}
     - {name: routes, cmd: "node scripts/ci/gen_routes.mjs", outputs: [apps/web/lib/routes.ts, apps/web/lib/nav.ts], needs: [deps], sources: [scripts/ci/gen_routes.mjs]}
