@@ -31,6 +31,8 @@ OTHER_CI = (".gitlab-ci.yml", ".circleci", "Jenkinsfile", "azure-pipelines.yml",
             ".drone.yml", ".buildkite", "appveyor.yml", ".woodpecker.yml")
 NOT_CHECK = re.compile(r"^(set|echo|printf|export|unset|mkdir\s+-p|cd|true|:|shift|exit|trap|ulimit|umask|source|\.)(\s|$)")
 SHELL_KW = re.compile(r"^(then|do|done|fi|else|elif|esac|in|\}|\{)(\s|$)")
+# R-327：r= で始め、どの命令の失敗も || r="$r …" で集め、後で test -z "$r" で赤にする形（前の失敗は流れない）
+COLLECT, COLLECT_END = re.compile(r'^r=$|\|\|\s*r="\$r\b'), re.compile(r'^test -z "\$r"\s*\|\|')
 
 
 # ── 決まりを外す設定 ──
@@ -170,7 +172,10 @@ def semicolon_problems(name: str, text: str) -> list[str]:
         if body.startswith("#"):
             continue
         segs = _split_semis(body)
-        for a, b in zip(segs, segs[1:]):
+        end = max((j for j, s in enumerate(segs) if COLLECT_END.match(s)), default=-1)
+        for j, (a, b) in enumerate(zip(segs, segs[1:])):
+            if j < end and COLLECT.search(a):
+                continue
             if not a or not b or NOT_CHECK.match(a) or re.match(r"^(exit|return)\b", b) or SHELL_KW.match(b) or SHELL_KW.match(a) or re.match(r"^(if|for|while|until|case)\b", a):
                 continue
             out.append(f"{name}:{ln} 検査を ; でつないでいる（前の失敗が流れる）：「{a[:60]} ; {b[:40]}」。&& でつなぐ（R-114）")
