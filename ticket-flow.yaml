@@ -89,9 +89,9 @@ generators:
     - {name: ts-registries, cmd: "python3 scripts/ci/gen_ts_registries.py", outputs: [apps/api/src/hooks/all.generated.ts, packages/auth/src/disabled-paths.generated.ts], sources: [scripts/ci/gen_ts_registries.py]}
     - {name: migrations, cmd: "python3 scripts/ci/gen_migrations.py", outputs: [packages/db/src/migrations.generated.ts], sources: [scripts/ci/gen_migrations.py]}
     - {name: api-doc, cmd: "python3 scripts/ci/api_doc_d.py", outputs: ["08_api/phase1/合わせた/*.md"], sources: [scripts/ci/api_doc_d.py]}
-    # logo-kit：ロゴ一式（K-1335）。書体を pnpm の部品から読み、fontTools が要る（tf-regen の組は ci_venv.sh で入る）。
+    # brandkit：ロゴ一式（K-1335）。書体を pnpm の部品から読み、fontTools が要る（tf-regen の組は ci_venv.sh で入る）。
     #   scripts/ci/generated.json では checked_elsewhere（G38 の組に fontTools が無いので K1335-KIT-002 が比べる）。gen_png.mjs が kit を読むので logo より前
-    - {name: logo-kit, cmd: "python3 04_design/logo/gen_kit.py", outputs: [04_design/logo/kit/app-icon-light.svg, 04_design/logo/kit/app-icon-square.svg, 04_design/logo/kit/app-icon.svg, 04_design/logo/kit/eyecatch-1200x630.svg, 04_design/logo/kit/favicon.svg, 04_design/logo/kit/loading.svg, 04_design/logo/kit/lockup-horizontal-reverse.svg, 04_design/logo/kit/lockup-horizontal.svg, 04_design/logo/kit/lockup-vertical.svg, 04_design/logo/kit/symbol-mono-black.svg, 04_design/logo/kit/symbol-mono-white.svg, 04_design/logo/kit/symbol-reverse.svg, 04_design/logo/kit/symbol.svg, 04_design/logo/kit/welcome-animation.svg, 04_design/logo/kit/index.html, 04_design/logo/kit/kaname-logo-kit.html, apps/web/components/k/brand-shapes.generated.ts, apps/web/styles/brand-welcome.generated.css], needs: [deps], sources: [04_design/logo/gen_kit.py, 04_design/logo/roll-frames.json]}
+    - {name: brandkit, cmd: "python3 04_design/logo/gen_kit.py", outputs: [04_design/logo/kit/app-icon-light.svg, 04_design/logo/kit/app-icon-square.svg, 04_design/logo/kit/app-icon.svg, 04_design/logo/kit/eyecatch-1200x630.svg, 04_design/logo/kit/favicon.svg, 04_design/logo/kit/loading.svg, 04_design/logo/kit/lockup-horizontal-reverse.svg, 04_design/logo/kit/lockup-horizontal.svg, 04_design/logo/kit/lockup-vertical.svg, 04_design/logo/kit/symbol-mono-black.svg, 04_design/logo/kit/symbol-mono-white.svg, 04_design/logo/kit/symbol-reverse.svg, 04_design/logo/kit/symbol.svg, 04_design/logo/kit/welcome-animation.svg, 04_design/logo/kit/index.html, 04_design/logo/kit/kaname-logo-kit.html, apps/web/components/k/brand-shapes.generated.ts, apps/web/styles/brand-welcome.generated.css], needs: [deps], sources: [04_design/logo/gen_kit.py, 04_design/logo/roll-frames.json]}
     - {name: logo, cmd: "node 04_design/logo/gen_png.mjs", outputs: [apps/web/app/icon.svg, apps/web/app/favicon.ico, apps/web/app/apple-icon.png, "apps/web/app/opengraph-image.*", "apps/web/app/twitter-image.*", 04_design/logo/png-sources.json], needs: [deps], sources: [04_design/logo/gen_png.mjs]}
     - {name: db-columns, cmd: "npx --no-install tsx packages/db/src/cli.ts columns --out 08_api/db-columns.json", outputs: [08_api/db-columns.json], needs: [deps, db], sources: [packages/db/src/cli.ts]}
 # 前の回の赤の試験を直した後に手元で流す命令（gen.py rerun <束>・{files} は根からの道・R-319）。
@@ -333,7 +333,8 @@ human_check:
   when: before_main   # 2026-12-03 代表の決め（台帳 R-070・answer=6422b6cbb732）：人の確認は決まりどおり本線の前。前：after_main（2026-11-28 00:35 決める人）
 
 # 2026-11-29 スキル ticket-flow 62eae5d：本線に入った後の直しは版の段（v1.0.1 など）に新しいチケット（代表の決め answer=8a71fd030939）
-fix: {stage_rx: '^v\d+\.\d+\.\d+$', kind_field: fix_kind, answer_field: answer}
+# 直しの版の名前：v1.0.6 のほか、小さな直しは直前の版の枝番 v1.0.5.1（代表 2026-12-11 answer=8240dcaad861）
+fix: {stage_rx: '^v\d+\.\d+\.\d+(\.\d+)?$', kind_field: fix_kind, answer_field: answer}
 
 # 写しの検出（代表の決め answer=c851f3b6fcee）。今の本線は本人確認の写し 20 か所などで赤になるので、v1.0.1 の葉で Kaname の CI に入れて台帳を作るまで止めておく
 # copy_check：2026-12-03 PM（台帳 R-080）"none" の上書きを外し、ticket-flow.yaml の ci/dup-check.json（workflow の G75 と同じ）にそろえた
