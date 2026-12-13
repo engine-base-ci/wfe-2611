@@ -20,6 +20,7 @@ import glob
 import json
 import pathlib
 import re
+import functools
 import subprocess
 import sys
 import unittest
@@ -51,8 +52,10 @@ def p2() -> list[str]:
     return json.loads(r.stdout)["P2_no_check"]
 
 
-def rows() -> list[dict]:
-    return yaml.safe_load(MAP.read_text(encoding="utf-8"))["layer_checks"]
+@functools.lru_cache(maxsize=1)
+def rows() -> tuple:
+    """地図の layer_checks（1 回だけ読む・ファイルごとに YAML を読み直すと 3,000 回で CI が 17 分かかった・2026-12-13）"""
+    return tuple(yaml.safe_load(MAP.read_text(encoding="utf-8"))["layer_checks"])
 
 
 def covers(decl: str, rel: str) -> bool:

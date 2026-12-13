@@ -120,10 +120,10 @@ class WebConcurrency(unittest.TestCase):
             for st in job.get("steps", []):
                 if "inputs.web" in str(st):
                     # K-631：画面の型の確かめ（static の組の 1 段）は、web=run の回に二重に流さないため inputs.web を読む
-                    is_types = name == "static" and "next typegen" in str(st.get("run", "")) and "inputs.web != 'run'" in str(st.get("if", ""))
+                    is_types = name == "static-gates" and "next typegen" in str(st.get("run", "")) and "inputs.web != 'run'" in str(st.get("if", ""))
                     hits.append(f"{name}: types" if is_types else f"{name}: {st.get('name')}")
         # K-1304：組み立てを 1 回にした web-build も、defer の回は web と一緒に飛ぶので if で inputs.web を読む
-        self.assertEqual(hits, ["static: types", "web-build.if", "web.if"], "inputs.web を読むのは web と web-build の組の if と、画面の型の確かめの段（K-631）だけ（ほかの組・段は今までどおり）")
+        self.assertEqual(hits, ["static-gates: types", "web-build.if", "web.if"], "inputs.web を読むのは web と web-build の組の if と、画面の型の確かめの段（K-631）だけ（ほかの組・段は今までどおり）")
         self.assertNotIn("inputs.web", str(WF.get("env", "")))
 
 

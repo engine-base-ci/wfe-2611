@@ -69,11 +69,11 @@ def web_job_builds(web_in: str, static_web: str) -> bool:
 class DeferStillChecksTypes(unittest.TestCase):
     def test_K631_CI_001_defer_round_with_screens_still_runs_the_type_check(self):
         job, st = the_step()
-        self.assertEqual(job, "static", "DB もブラウザも要らない組（static）に置く")
+        self.assertEqual(job, "static-gates", "DB もブラウザも要らない組（static-gates）に置く")
         self.assertTrue(step_runs("defer", "true"), "画面の範囲を含み、画面の試験を後回しにする回（web=defer）でも型の確かめは流れる")
         self.assertFalse(web_job_builds("defer", "true"), "（前提）defer の回は web の組＝next build が流れない。だから型の段が要る")
         self.assertIn("steps.scope.outputs.web", str(st.get("if")), "条件は範囲の台本（G0）の答え web を読む")
-        steps = JOBS["static"]["steps"]
+        steps = JOBS["static-gates"]["steps"]
         scope_at = [i for i, x in enumerate(steps) if x.get("id") == "scope"]
         self.assertEqual(len(scope_at), 1, "static の組に id: scope の段（G0）がちょうど 1 つ")
         self.assertGreater(steps.index(st), scope_at[0], "型の段は G0 より後ろ（前に置くと出力 web が空で、一度も流れない静かな死に段になる）")

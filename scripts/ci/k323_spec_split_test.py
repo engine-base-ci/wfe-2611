@@ -108,7 +108,7 @@ class SameGates(unittest.TestCase):
         plan_spec = sorted(g["id"] for g in PLAN["gates"] if g["job"] in GROUPS)
         self.assertEqual(sorted(ids), plan_spec, "定義の spec の組の段 ＝ 試験計画で spec の組に置いた段（足し引きなし）")
         # spec の組の外（static・database・unit・web など）に、分ける前の spec の段が出ていない
-        others = [g for j in JOBS if j not in GROUPS for g, _ in gate_steps(j) if g in BEFORE and j != "static"]
+        others = [g for j in JOBS if j not in GROUPS for g, _ in gate_steps(j) if g in BEFORE and j not in ("static", "static-gates")]
         self.assertEqual(others, [], "spec の段を別の種類の組に移していない")
         py = [(j, s) for j in JOBS for s in JOBS[j].get("steps", []) if str(s.get("name", "")).startswith(PY_STEP)]
         self.assertEqual([j for j, _ in py], ["spec"], "チケットの Python の試験は spec の組で 1 回だけ（二重に数えない）")
