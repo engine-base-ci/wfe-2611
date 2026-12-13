@@ -284,5 +284,10 @@
   "scope": "full",
   "leaves": "{tickets}",
   "base": "{base}"
- }
+ },
+ "title_rx": "^(?:[A-Za-z]\\w*-\\d+|v\\d+(?:\\.\\d+)+(?:-\\d+)?) [a-z]+(\\([^)]*\\))?: ",
+ "max_minutes": [
+  10.0,
+  6.0
+ ]
 }
