@@ -167,6 +167,31 @@ jobs:
         env:
           SPEC_SHARDS_VAR: "14"
         run: python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"
+
+  # 静的な関門は組の割り方（static の出力）と別の箱で同時に流す：割り方を待つ組が関門の 4 分を待たない（全部の CI 10 分・2026-12-13）
+  static-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
+        with: { python-version: '3.14' }
+      - run: bash scripts/ci/ci_venv.sh
+      - name: "G0 チケットの CI の範囲（変えたファイル → 依存の地図 → 流す組と試験・K-107）"
+        id: scope
+        env:
+          CI_SCOPE_INPUT: ${{ inputs.scope || 'full' }}
+          CI_BASE_INPUT: ${{ inputs.base }}
+          CI_TICKET_INPUT: ${{ inputs.ticket }}
+          CI_LEAVES_INPUT: ${{ inputs.leaves }}
+          CI_RERUN_INPUT: ${{ inputs.rerun }}
+          CI_SINCE_INPUT: ${{ inputs.since }}
+        run: python3 scripts/ci/ci_scope.py --base "$CI_BASE_INPUT" --head HEAD --scope "$CI_SCOPE_INPUT" --ticket "$CI_TICKET_INPUT" --leaves "$CI_LEAVES_INPUT" --rerun "$CI_RERUN_INPUT" --since "$CI_SINCE_INPUT" --github-output "$GITHUB_OUTPUT"
       - name: "G1 lint"
         if: ${{ !cancelled() }}
         run: pnpm lint

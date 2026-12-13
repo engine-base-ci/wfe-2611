@@ -438,7 +438,12 @@ jobs:
   static:
     runs-on: {RUNS_ON}
 {SCOPE_OUTPUTS}    steps:
-{NODE}{SCOPE_STEP}{SHARDS_STEP}{SPEC_SHARDS_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'static')}{WEB_TYPES_STEP}
+{NODE}{SCOPE_STEP}{SHARDS_STEP}{SPEC_SHARDS_STEP}
+  # 静的な関門は組の割り方（static の出力）と別の箱で同時に流す：割り方を待つ組が関門の 4 分を待たない（全部の CI 10 分・2026-12-13）
+  static-gates:
+    runs-on: {RUNS_ON}
+    steps:
+{NODE}{SCOPE_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'static')}{WEB_TYPES_STEP}
   database:
     runs-on: {RUNS_ON}
     needs: [static]

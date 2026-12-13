@@ -105,7 +105,7 @@ class Leaves(cst.Base):
         p = self.full("K-1 K-2")
         self.assertEqual(p["mode"], "full")
         self.assertEqual(p["py_tests"], ["scripts/ci/a_test.py", "scripts/ci/b_test.py"])
-        self.assertEqual((p["unit_files"], p["unit_shards"], p["errors"]), ([], 6, []))
+        self.assertEqual((p["unit_files"], p["unit_shards"], p["errors"]), ([], ci_scope.MAX_SHARDS, []))
         out = ci_scope.outputs(p)
         self.assertEqual(json.loads(out["py_tests"]), ["scripts/ci/a_test.py", "scripts/ci/b_test.py"])
         self.assertEqual(out["full"], "true")
@@ -238,7 +238,7 @@ class Workflow(unittest.TestCase):
                     self.assertIn('--leaves "$CI_LEAVES_INPUT"', st["run"], job)
                     self.assertNotIn("${{", st["run"], job)
         # spec-parts（K-1307）は spec と同じ分かれ目の段を持つ（置き場の変数 SPEC_SHARDS が 2 以上の回だけ流れる組）
-        self.assertEqual(sorted(found), ["spec", "spec-2", "spec-3", "spec-parts", "static"])
+        self.assertEqual(sorted(found), ["spec", "spec-2", "spec-3", "spec-parts", "static", "static-gates"])
         self.assertIn("leaves", (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8"))
         cfg = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
         self.assertEqual(cfg["ci"]["inputs"].get("leaves"), "leaves")

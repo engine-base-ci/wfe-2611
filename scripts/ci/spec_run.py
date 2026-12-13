@@ -37,7 +37,7 @@ OFF = "off"       # SPEC_SHARDS が 1 の回の matrix の印（spec-parts の�
 # 組を均す重さ（秒）：段の全部の CI（engine-base-ci/wfe-2611 の回 45816366366・2026-11-26）の G65 の中の実測。載っていない命令は DEFAULT_SEC
 SECONDS = {
     "python3 scripts/ci/k248_scope_reach_test.py": 370,
-    "python3 scripts/ci/k625_layer_ledgers_test.py": 165,
+    "python3 scripts/ci/k625_layer_ledgers_test.py": 5,
     "python3 scripts/ci/k1121_build_api_d_test.py": 44,
     "python3 scripts/ci/k622_spec_sync_tools_test.py": 33,
     "python3 scripts/ci/k172_ci_shape_test.py": 20,
