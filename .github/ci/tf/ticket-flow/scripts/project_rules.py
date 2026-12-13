@@ -102,8 +102,7 @@ def need_setup_ok(c) -> None:
         rec = {}
     if rec.get("key") != setup_key(c):
         why = "記録が無い" if not rec else "記録の後に設定かスキルが変わった"
-        raise FlowError(f"setup.py check が全部 OK の記録が今の設定とスキルに無い（{why}・R-007）。"
-                        f"python3 {SKILL / 'scripts' / 'setup.py'} check を流して全部 OK にしてから始める")
+        raise FlowError(f"setup.py check が全部 OK の記録が今の設定とスキルに無い（{why}・R-007）。" f"python3 {SKILL / 'scripts' / 'setup.py'} check を流して全部 OK にしてから始める")
 
 
 # ── R-114 ──
@@ -342,8 +341,7 @@ def preset_problems(c) -> list[str]:
         if not ids or not all(i in known for i in ids):
             gone.append(k.split(":", 1)[1])
     if gone:
-        out.append(f"前の控えより重い命令の形を減らした：{', '.join(gone[:8])}。戻すか、決める人の答えの番号つきで local_heavy_dropped に"
-                   " {<形か表の名前>: \"answer=<番号> <訳>\"} を書く（R-250）")
+        out.append(f"前の控えより重い命令の形を減らした：{', '.join(gone[:8])}。戻すか、決める人の答えの番号つきで local_heavy_dropped に" " {<形か表の名前>: \"answer=<番号> <訳>\"} を書く（R-250）")
     elif not out:
         sd.mkdir(parents=True, exist_ok=True)
         snap.write_text(json.dumps(sorted(now_set | (prev - now_set)), ensure_ascii=False), encoding="utf-8")   # 答えつきで外した物も控えに残す（外し続ける記録）

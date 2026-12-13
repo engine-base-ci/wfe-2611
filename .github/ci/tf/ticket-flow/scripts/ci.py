@@ -30,8 +30,7 @@ _TRANSIENT = ("rate limit", "abuse detection", "HTTP 500", "HTTP 502", "HTTP 503
 
 def _rate_reset_wait() -> float:
     """問い合わせの上限が解けるまでの秒（分からなければ 60 秒）"""
-    r = subprocess.run(["gh", "api", "rate_limit", "--jq", ".resources.core | [.remaining, .reset] | @tsv"],
-                       capture_output=True, text=True)
+    r = subprocess.run(["gh", "api", "rate_limit", "--jq", ".resources.core | [.remaining, .reset] | @tsv"], capture_output=True, text=True)
     try:
         remaining, reset = (int(x) for x in r.stdout.split())
         return 5.0 if remaining > 0 else max(reset - time.time(), 0) + 5

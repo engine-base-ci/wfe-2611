@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import io
 import json
 import os
 import pathlib
@@ -40,9 +41,10 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import FlowError, check_head, cut_head, head_name, header_scalar, merge_tree, parse_ticket, path_hits, sync_head  # noqa: E402
+from common import VERSION, FlowError, check_head, cut_head, head_name, header_scalar, merge_tree, parse_ticket, path_hits, sync_head  # noqa: E402
 
 CONFIG = ".github/ticket-flow/gate.json"
 GUARD = (".github/", ".claude/", "/ticket-flow.yaml")     # 管理者が本線に直接入れる物（どの PR でも変えない）
@@ -75,7 +77,9 @@ def gate_config(cfg: dict) -> dict:
          "approvers": [str(x).lstrip("@") for x in cfg.get("approvers") or []], "deny": list(cfg.get("gate_deny") or []),
          "plan": b.get("file") or f"{t['dir'].rstrip('/')}/bundles/{{version}}.yaml",
          "generators": generators(cfg), "gen_outputs": gen_outputs(cfg),
-         "ci_fields": b.get("ci_fields") or {}, "full_fields": b.get("full_fields") or {}}
+         "ci_fields": b.get("ci_fields") or {}, "full_fields": b.get("full_fields") or {},
+         "title_rx": (str((cfg.get("commit") or {}).get("pattern") or "").replace("{id}", rf"(?:[A-Za-z]\w*-\d+|{VERSION}(?:-\d+)?)")),
+         "max_minutes": [float((cfg.get("ci") or {}).get(k, d)) for k, d in (("max_minutes", 10), ("max_job_minutes", 6))]}
     bad = [p for p in [*g["code_paths"], *g["tests"], *g["deny"]] if not p or BAD_CHARS.search(p) or CTRL.search(p)]
     bad += [p for p in g["code_paths"] if p not in bad and any(hits([p], w) for w in WIDE)]
     if bad:
@@ -187,9 +191,9 @@ def tree(root: pathlib.Path, rev: str) -> dict[str, tuple[str, str]]:
     return out
 
 
-def changed(root: pathlib.Path, base: str, head: str) -> dict[str, tuple[str, str]]:
-    """分かれ目から head までに変えたファイル → head の (mode, sha)（消したら ("000000", "")）。-z で読む（日本語・空白・引用符の名前）"""
-    parts, out = git(root, "diff", "-z", "--raw", "--no-renames", "--no-abbrev", f"{base}...{head}").split("\0"), {}
+def changed(root: pathlib.Path, base: str, head: str, trees: bool = False) -> dict[str, tuple[str, str]]:
+    """分かれ目から head までに変えたファイル → head の (mode, sha)（消したら ("000000", "")）。-z で読む（日本語・空白・引用符の名前）。trees（版の PR）は木と木の差：r/<版> への合わせは squash なので分かれ目が古いまま残り、中身が本線と同じ守りのファイルを「変えた」と読む（R-334）"""
+    parts, out = git(root, "diff", "-z", "--raw", "--no-renames", "--no-abbrev", f"{base}{'..' if trees else '...'}{head}").split("\0"), {}
     for meta, path in zip(parts[0::2], parts[1::2]):
         if meta.startswith(":"):
             m = meta[1:].split()
@@ -301,8 +305,7 @@ def fields_of(g: dict, info: dict, base: str) -> dict[str, str]:
 
 def scope_problems(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head_ref: str) -> tuple[list[str], dict]:
     """① と ②（PR の種類ごと）。赤の訳と demand の一覧"""
-    target(g, base_ref, head_ref)                 # 枝の名前の字を確かめてから git に渡す
-    files = changed(root, base, head)
+    files = changed(root, base, head, target(g, base_ref, head_ref)[0] == "full")   # 枝の名前の字を確かめてから git に渡す
     info = demand(root, g, base, head, base_ref, head_ref)
     kind, ids, mds = info["kind"], info["ids"], info["mds"]
     probs = [] if files else ["この PR は何も変えていない（変える物の無い PR は出さない）"]
@@ -409,8 +412,42 @@ def facts(repo: str, number: str, head: str, base_ref: str, approvers: list[str]
     tip = {"mainline": ((_api(f"repos/{repo}/branches/{mainline}", many=False).get("commit") or {}).get("sha") or "")} if mainline else {}
     merged = [p["head"]["ref"][2:] for p in _api(f"repos/{repo}/pulls?state=closed&base={base_ref}&per_page=100") if p.get("merged_at")]
     prs = sorted(p.get("number") for p in _api(f"repos/{repo}/commits/{head}/pulls") if p.get("state") == "open")
-    me = _api(f"repos/{repo}/pulls/{number}", many=False)
-    return {"prs": prs, "merged": merged, "fork": ((me.get("head") or {}).get("repo") or {}).get("full_name") != repo, **owner_facts(repo, approvers), **tip}
+    me, run = _api(f"repos/{repo}/pulls/{number}", many=False), os.environ.get("GITHUB_RUN_ID", "")
+    jobs = _api(f"repos/{repo}/actions/runs/{run}/jobs?per_page=100", many=False).get("jobs") or [] if run.isdigit() else []
+    return {"prs": prs, "merged": merged, "fork": ((me.get("head") or {}).get("repo") or {}).get("full_name") != repo, "title": me.get("title") or "",
+            "jobs": jobs, **owner_facts(repo, approvers), **tip}
+
+
+def inherited(repo: str, root: pathlib.Path, head: str, tested: str) -> str:
+    """① 版の PR：r/<版> の先頭を作った PR の tf-gate の回が緑で、試験を流した木（記録 verdict.json の tree）が今の木と同じなら、その回の番号（その回の記録を引き継ぎ、全部の CI を同じ木で 2 回流さない・R-330）。無いか読めなければ空（流す）"""
+    tree = git(root, "rev-parse", f"{tested}^{{tree}}") if tested else ""
+    try:
+        for p in [p for p in _api(f"repos/{repo}/commits/{head}/pulls") if tree and p.get("merge_commit_sha") == head]:
+            runs = _api(f"repos/{repo}/actions/runs?event=pull_request&head_sha={p['head']['sha']}&per_page=100", many=False).get("workflow_runs") or []
+            for run in sorted((r for r in runs if r.get("name") == "tf-gate" and r.get("conclusion") == "success"), key=lambda r: -r["id"])[:1]:
+                for art in [x for x in _api(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100", many=False).get("artifacts") or [] if x.get("name") == "tf-gate" and not x.get("expired")]:
+                    v = json.loads(zipfile.ZipFile(io.BytesIO(subprocess.run(["gh", "api", f"repos/{repo}/actions/artifacts/{art['id']}/zip"], capture_output=True).stdout)).read("verdict.json"))
+                    if v.get("ok") and v.get("tree") == tree:
+                        return str(run["id"])
+    except (FlowError, zipfile.BadZipFile, KeyError, ValueError):
+        return ""                                       # 読めなければ引き継がない（流す）
+    return ""
+
+
+def time_problems(g: dict, fx: dict | None) -> list[str]:
+    """② 全部の CI の壁の時間と組ごとの時間の上限（設定 ci.max_minutes 既定 10・ci.max_job_minutes 既定 6）。超えた組は、組の名と前の回の時間から出した割り数を出す（R-331）"""
+    from datetime import datetime, timezone  # noqa: PLC0415
+    at = lambda x: datetime.fromisoformat(x.replace("Z", "+00:00"))  # noqa: E731
+    jobs, (wall_max, job_max) = [j for j in (fx or {}).get("jobs") or [] if j.get("started_at")], g.get("max_minutes") or (10, 6)
+    mins = {j["name"]: (at(j["completed_at"]) - at(j["started_at"])).total_seconds() / 60 for j in jobs if j.get("completed_at")}
+    fam: dict[str, list[float]] = {}
+    for n, m in mins.items():
+        fam.setdefault(re.sub(r"[\s(_/-]*\d+(?:/\d+)?\)?$", "", n), []).append(m)
+    wall = (datetime.now(timezone.utc) - min(at(j["started_at"]) for j in jobs)).total_seconds() / 60 if jobs else 0
+    out = [f"② 全部の CI の壁の時間 {wall:.1f} 分が上限 {wall_max:g} 分（設定 ci.max_minutes）を超えた（長い組："
+           + "・".join(f"{n} {m:.1f} 分" for n, m in sorted(mins.items(), key=lambda x: -x[1])[:4]) + "）。待たなくてよい組は needs で待たせない"] if wall > wall_max else []
+    return out + [f"② 組 {f}（{len(ms)} 台・最長 {max(ms):.1f} 分）が組の上限 {job_max:g} 分（設定 ci.max_job_minutes）を超えた。割り方を増やす："
+                  f"{-(-len(ms) * max(ms) // job_max):.0f} 台以上（この回の時間から・割り振りは assets/ci/split_by_time.py）" for f, ms in fam.items() if max(ms) > job_max]
 
 
 def fact_problems(info: dict, fx: dict | None) -> list[str]:
@@ -434,8 +471,7 @@ def catchup_problems(root: pathlib.Path, base: str, head: str, fx: dict | None) 
     try:
         parents = git(root, "rev-list", "--parents", "-n1", head).split()[1:]
         if len(parents) != 2 or set(parents) != {base, tip}:
-            return [f"⑦ 追いつきの PR の head（{head[:12]}）の親 {[p[:12] for p in parents]} が、合わせる先の先頭（{base[:12]}）と "
-                    f"GitHub の本線の先頭（{tip[:12]}）のちょうど 2 つでない{redo}"]
+            return [f"⑦ 追いつきの PR の head（{head[:12]}）の親 {[p[:12] for p in parents]} が、合わせる先の先頭（{base[:12]}）と " f"GitHub の本線の先頭（{tip[:12]}）のちょうど 2 つでない{redo}"]
         want, clash = merge_tree(root, base, tip)
         got = git(root, "rev-parse", f"{head}^{{tree}}").strip()
     except FlowError as e:
@@ -450,13 +486,18 @@ def check(root: pathlib.Path, g: dict, base: str, head: str, base_ref: str, head
     """① 〜 ⑤ と ⑦（追いつき）を全部見て、赤を全部まとめて返す（{"ok", "kind", "scope", "reds"（チケット → 行の赤）, "outside", "steps"}）。承認は見ない（GitHub）。集計：前の組（prepare・test）が全部 success（試験を流さない種類 NO_TEST は test が skipped）でなければ赤。回の流し直し（attempt が 1 でない・分からない）は赤：必須の確かめは同じ名前の一番新しい回だけを見るので、流し直しの緑で前の赤を消させない"""
     res = {"ok": False, "kind": "", "scope": [], "reds": {}, "outside": [], "steps": []}
     if attempt != "1":
-        res["steps"].append(f"回の流し直し（attempt {attempt or '?'}）は赤。必須の確かめは同じ名前の一番新しい回だけを見るので、"
-                            "流し直しの緑で前の赤を消させない。流し直しは新しいコミットで（新しい回）")
+        res["steps"].append(f"回の流し直し（attempt {attempt or '?'}）は赤。必須の確かめは同じ名前の一番新しい回だけを見るので、" "流し直しの緑で前の赤を消させない。流し直しは新しいコミットで（新しい回）")
     try:
         res["kind"] = kind = target(g, base_ref, head_ref)[0]
         res["scope"], info = scope_problems(root, g, base, head, base_ref, head_ref)
         res["scope"] += fact_problems(info, fx) + (catchup_problems(root, base, head, fx) if kind == "catchup" else [])
-        want_test = "success" if runs_ci(info) else "skipped"
+        inh = (fx or {}).get("inherit") or ""
+        want_test = "success" if runs_ci(info) and not inh else "skipped"
+        res["scope"] += [f"① 全部の CI を同じ木で 2 回流した（r/{info['version']} の先頭を作った PR の回 {inh} が同じ木で緑。版の PR は流さずその記録を引き継ぐ・R-330）"] if inh and test_result != "skipped" else []
+        res["scope"] += time_problems(g, fx) if runs_ci(info) and not inh else []
+        res["scope"] += [f"⑤ 本線の直しの PR の件名 {fx['title'][:60]!r} が設定 commit.pattern の形でない（頭に直すチケットの番号か版・束の印。"
+                         "持ち主が画面で合わせても件名は本線に残る・R-332）"] if kind == "fix" and fx and g.get("title_rx") and not re.search(g["title_rx"], fx["title"]) else []
+        res.update({"tree": git(root, "rev-parse", f"{tested}^{{tree}}")} if runs_ci(info) and tested else {})
         res["steps"] += [f"組 {n} が {r}（{w} でなければ赤）" for n, r, w in (("prepare", prepare_result, "success"), ("test", test_result, want_test)) if r != w]
         if runs_ci(info):
             res["scope"] += tree_problems(root, base, head, tested)
@@ -486,14 +527,16 @@ def main() -> int:
         g = json.loads(show(root, a.base, CONFIG) or "null") or {}
         if not g:
             raise FlowError(f"合わせる先 {a.base[:12]} に {CONFIG} が無い（管理者が setup.py gate の物を入れる）")
+        kind = target(g, a.base_ref, a.head_ref)[0]      # 枝の名前の字を確かめてから API の道に使う
+        inh = inherited(a.repo, root, a.head, a.tested) if a.repo and kind == "full" else ""
         if a.cmd == "scope":   # 標準出力は GITHUB_OUTPUT に足す物だけ（赤の文を混ぜない・tf-redesign 39）
             info = demand(root, g, a.base, a.head, a.base_ref, a.head_ref)
-            sys.stdout.write(output_lines({"run": "true" if runs_ci(info) else "false",
+            sys.stdout.write(output_lines({"run": "true" if runs_ci(info) and not inh else "false", "inherit": inh,
                                            "fields": json.dumps(fields_of(g, info, a.base), ensure_ascii=False)}))
             return 0
-        kind = target(g, a.base_ref, a.head_ref)[0]      # 枝の名前の字を確かめてから API の道に使う
+        fx = facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"], g["mainline"] if kind == "catchup" else "") if a.repo and a.pr.isdigit() else None
         res = check(root, g, a.base, a.head, a.base_ref, a.head_ref, pathlib.Path(a.junit), a.tested, a.prepare_result, a.test_result,
-                    facts(a.repo, a.pr, a.head, a.base_ref, g["approvers"], g["mainline"] if kind == "catchup" else "") if a.repo and a.pr.isdigit() else None, a.attempt)
+                    fx and {**fx, "inherit": inh}, a.attempt)
     except FlowError as e:
         if a.cmd == "scope":
             return red_out([str(e)])

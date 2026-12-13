@@ -209,8 +209,7 @@ def generate(c: Ctx, v: dict, gens: list[dict], wt: pathlib.Path, sha: str, borr
     files = changed(wt, made)
     stray = [f for f in files if not any(path_hits(f, o) for g in gens for o in g["outputs"])]
     if stray:
-        raise FlowError(f"生成器が outputs の外を書いた（{', '.join(stray[:8])}{' ほか' if len(stray) > 8 else ''}）。"
-                        "generators.list[].outputs に足す（持ち主の承認）か、生成器を直す。積まない")
+        raise FlowError(f"生成器が outputs の外を書いた（{', '.join(stray[:8])}{' ほか' if len(stray) > 8 else ''}）。" "generators.list[].outputs に足す（持ち主の承認）か、生成器を直す。積まない")
     return files
 
 
@@ -259,7 +258,7 @@ def fix_pr(c: Ctx, wt: pathlib.Path, files: list[str], why: str) -> str:
         new = run("commit-tree", tree, "-p", base, "-m", f"chore: 生成器の .github の出力を本線へ（gen.py・{why}）")
     git(c.root, "update-ref", f"refs/heads/{head}", new)
     try:
-        pr = bundle.open_pr(c, head, main, f"chore: 生成器の .github の出力を本線へ（{why}）", auto=False, tr={})
+        pr = bundle.open_pr(c, head, main, f"{why.split()[0]} chore: 生成器の .github の出力を本線へ（{why}）", auto=False, tr={})   # 件名の頭は束か版の印（R-332）
     except FlowError as e:
         raise FlowError(f"生成器の .github の出力（{', '.join(files[:5])}）を本線の直しの PR に上げられない（置き場のルールか資格・{str(e)[:300]}）。"
                         f"コミット {new[:12]} は手元の枝 {head} に在る。.github/workflows を上げられる資格の人が "
@@ -300,7 +299,7 @@ def cmd_run(c: Ctx, a) -> int:
         gh_files = [f for f in files if f.startswith(GITHUB)]
         mine = [f for f in files if f not in gh_files]
         if gh_files:
-            print(fix_pr(c, wt, gh_files, f"{a.target} {sha[:8]}"), flush=True)
+            print(fix_pr(c, wt, gh_files, f"{a.target if a.target != 'cut' else a.version} {sha[:8]}"), flush=True)
         if not mine:
             print(f"生成物の差なし（{br} {sha[:8]}・{names}）")
             return 0

@@ -234,8 +234,7 @@ def stage_questions(c, ref: str, leaves: list[str]) -> str | None:
         md = show(c, ref, c.ticket_path(tid, pathlib.Path(".")).as_posix())
         if md is not None and questions(c, md, ref, need_heading=False):
             left.append(tid)
-    return (f"聞くことが残っている葉がある（決める人の答えの記録が無い・R-117）：{', '.join(left)}。答えをもらって記録し、"
-            "チケットの「決める人に聞くこと」に答えの番号を書くまで本線に入れない") if left else None
+    return (f"聞くことが残っている葉がある（決める人の答えの記録が無い・R-117）：{', '.join(left)}。答えをもらって記録し、" "チケットの「決める人に聞くこと」に答えの番号を書くまで本線に入れない") if left else None
 
 
 def flow_screens(c, md: str, ref: str) -> list[str]:
@@ -402,10 +401,7 @@ def search_recount(c, md: str, tree: pathlib.Path) -> list[str]:
         cmd = cmd.strip().strip("`").strip()
         if any(s and cmd.startswith(s) for s in skip):
             continue
-        m = re.match(r"\s*(\d+)\s*件", said)
-        if not m:
-            out.append(f"R-107 ```search の行に「→ <数> 件」が無い：{ln[:70]}")
-            continue
+        m = re.match(r"\s*(\d+)\s*件", said)   # 件数は書かない（機械が数えて赤の文に出す）。書いてあれば数え直しと照らす（R-335）
         segs = [shlex.split(cmd)] if any(cmd.startswith(x) for x in tools) else _pipeline(cmd)
         if isinstance(segs, str):
             out.append(f"R-107 ```search の命令を数え直せない（{segs}）：{cmd[:70]}")
@@ -415,7 +411,7 @@ def search_recount(c, md: str, tree: pathlib.Path) -> list[str]:
             out.append(f"R-107 ```search の命令が流れない（{text}）：{cmd[:70]}")
             continue
         n = _count(segs, text)
-        if n != int(m.group(1)):
+        if m and n != int(m.group(1)):
             out.append(f"R-107 ```search の件数が合わない：書いたのは {m.group(1)} 件・切る段の枝で数え直すと {n} 件：{cmd[:70]}")
     return out
 

@@ -71,8 +71,7 @@ def integration(c, ref: str) -> None:
         with c.locked() as s2:
             s2.setdefault("cut_integration", {})[ref] = rec
     if not rec["ok"]:
-        raise FlowError(f"版 {ref}（{sha[:8]}）の全部の葉を合わせた下書きの木で、cut.integration_check が赤（R-229・生成の名前・連番・正本に無い値は"
-                        f"この木で出た物だけを書く）：\n  {rec['tail']}")
+        raise FlowError(f"版 {ref}（{sha[:8]}）の全部の葉を合わせた下書きの木で、cut.integration_check が赤（R-229・生成の名前・連番・正本に無い値は" f"この木で出た物だけを書く）：\n  {rec['tail']}")
 
 
 def big_files(c, tid: str, ref: str, md: str, t: dict) -> None:

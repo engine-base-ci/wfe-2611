@@ -71,8 +71,7 @@ def f1(a: At) -> None:
     norm = lambda x: re.sub(r"[-_]", "", x)   # noqa: E731  名前の決まりで - が _ になる言語もある
     lost = [r for r in t["rows"] if r not in seen and norm(r) not in norm(seen)]
     if lost and t["tests"]:
-        probs.append(f"行 {', '.join(lost[:8])}{' …' if len(lost) > 8 else ''} が tests: の試験のどれにも出てこない"
-                     "（試験を書くか、ほかのチケットの行なら番号の頭を付けずに書く：「K-14 の API-002」）")
+        probs.append(f"行 {', '.join(lost[:8])}{' …' if len(lost) > 8 else ''} が tests: の試験のどれにも出てこない" "（試験を書くか、ほかのチケットの行なら番号の頭を付けずに書く：「K-14 の API-002」）")
     if probs:
         raise FlowError(f"{a.tid} のチケットの形（F1）：" + " ／ ".join(probs))
 
@@ -88,8 +87,7 @@ def weight(a: At) -> None:
         return
     hit = sorted(g for g, pats in groups.items() if any(path_hits(ch, pat) for ch in a.t["changes"] or [] for pat in pats))
     if len(hit) > mx:
-        raise FlowError(f"{a.tid} は重すぎる：触る重い組が {len(hit)}（{', '.join(hit)}）で上限 {mx} を超える。"
-                        f"組ごとにチケットを分けて切り直す（例：{' と '.join(hit)} を別のチケットに）")
+        raise FlowError(f"{a.tid} は重すぎる：触る重い組が {len(hit)}（{', '.join(hit)}）で上限 {mx} を超える。" f"組ごとにチケットを分けて切り直す（例：{' と '.join(hit)} を別のチケットに）")
 
 
 def removes(a: At) -> None:
@@ -251,7 +249,7 @@ def run(c, tid: str, ref: str, *, stage: str | None, at_cut: bool, record: dict 
                     res[name] = out
         each(BRANCH if at_cut else ())
         each(TICKET)
-        if at_cut and not reds:          # 重い検査（本物の DB など）は、軽い検査が全部緑のときだけ
+        if at_cut:                       # 重い検査も軽い検査の赤と一緒に流す（赤を 1 回で全部出す・軽い赤で止めると重い赤が次の往復に出た・R-335）
             on = heavy_on(c)
             each([(name, fn) for name, _rid, fn in HEAVY if name in on])
         elif not at_cut and record is not None:

@@ -99,8 +99,7 @@ def _merge_file(base: bytes | None, ours: bytes, theirs: bytes, union: bool) -> 
         t = pathlib.Path(d)
         for n, body in (("o", ours), ("b", base or b""), ("t", theirs)):
             (t / n).write_bytes(body)
-        r = subprocess.run(["git", "merge-file", "-p", *(["--union"] if union else []), str(t / "o"), str(t / "b"), str(t / "t")],
-                           capture_output=True)
+        r = subprocess.run(["git", "merge-file", "-p", *(["--union"] if union else []), str(t / "o"), str(t / "b"), str(t / "t")], capture_output=True)
     return r.stdout, r.returncode == 0
 
 
@@ -289,8 +288,7 @@ def place(c, wt: pathlib.Path, cut: str | None, skip: tuple | list = ()) -> tupl
     forks = {b: _git(wt, "merge-base", "HEAD", b) or None for b in srcs}
     touched: dict[str, list[str]] = {}
     for b in srcs:
-        names = _git(wt, "diff", "--name-only", "--no-renames", forks[b] or EMPTY, b).split("\n") if forks[b] else \
-            paths_at(c, wt, b)
+        names = _git(wt, "diff", "--name-only", "--no-renames", forks[b] or EMPTY, b).split("\n") if forks[b] else paths_at(c, wt, b)
         for p in names:
             if p and is_shared(c, p) and p not in skip:
                 touched.setdefault(p, []).append(b)

@@ -16,6 +16,8 @@ import subprocess
 import time
 import sys
 
+VERSION = r"v\d+(?:\.\d+)+"   # 版の形（v1.0.5・v1.0.5.1）。版の形を読む所はここ 1 か所から（3 桁だけの形が残って 4 桁の版を落とした・R-333）
+
 DEFAULTS = {
     "remote": "origin",
     "weight": {"groups": {}, "max": 0},   # 重い組（例 web: [apps/web/**]・db: [packages/db/**]）と 1 本が触ってよい数

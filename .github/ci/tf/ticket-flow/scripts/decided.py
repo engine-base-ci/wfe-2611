@@ -44,8 +44,7 @@ def _off(cfg: dict, rid: str) -> str | None:
 
 def say(rid: str) -> str:
     path, what = DECIDED[rid]
-    return (f"設定 {path} が無い（決め：{what}・{rid}）。黙って前の形に倒さない：設定に書くか、持たないと決めたなら "
-            f"rules_off に {{{rid}: \"answer=<決める人の答えの番号> <訳>\"}}")
+    return (f"設定 {path} が無い（決め：{what}・{rid}）。黙って前の形に倒さない：設定に書くか、持たないと決めたなら " f"rules_off に {{{rid}: \"answer=<決める人の答えの番号> <訳>\"}}")
 
 
 ALSO = {"R-250": ("local_heavy_presets",)}   # こちらに書いてあっても「持つ」（既定の表だけを選んだ形）

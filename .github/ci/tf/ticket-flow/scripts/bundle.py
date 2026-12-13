@@ -109,7 +109,7 @@ def behind(c: Ctx, v: str) -> list[str]:
 
 
 def cmd_catchup(c: Ctx, a) -> None:
-    """追いつきの PR（tf-sync/<版> → r/<版>）を開く。head は r/<版> の先頭と GitHub の本線の先頭を親に持つ合わせのコミット（strict の下でBEHIND にならない・tf-redesign 44）。ぶつかれば赤（手で解かない）。同じ親の物を上げてあれば作り直さない・auto-merge は頼まない（持ち主の承認が要る）"""
+    """追いつきの PR（tf-sync/<版> → r/<版>）を開く。head は r/<版> の先頭と GitHub の本線の先頭を親に持つ合わせのコミット（strict の下でBEHIND にならない・tf-redesign 44）。ぶつかれば赤（手で解かない）。同じ親の物を上げてあれば作り直さない・auto-merge は merge で頼む（持ち主の承認がそろえば GitHub が入れる）"""
     v, r, head = a.version, f"r/{a.version}", sync_head(a.version)
     trusted(c)
     sync(c)
@@ -127,7 +127,7 @@ def cmd_catchup(c: Ctx, a) -> None:
             raise FlowError(f"{r} と本線がぶつかる：{', '.join(clash[:8])}{' ほか' if len(clash) > 8 else ''}（追いつきは手で解かない・決める人に出す）")
         tip = git(c.root, "commit-tree", tree, "-p", parents[0], "-p", parents[1], "-m", f"chore: {r} を本線の .github に追いつかせる")
     git(c.root, "update-ref", f"refs/heads/{head}", tip)
-    pr = open_pr(c, head, r, f"chore: {r} を本線の .github に追いつかせる", auto=False, tr={})
+    pr = open_pr(c, head, r, f"chore: {r} を本線の .github に追いつかせる", auto=True, tr={}, how="--merge")   # 合わせのコミットのまま入れる（squash だと本線が r の祖先にならず、版の PR が毎回 BEHIND・R-334）
     print(f"追いつきの PR を出した（{pr['url']}）。持ち主が Mac の外の端末で承認して合わせる（auto-merge は頼まない）")
 
 
@@ -215,8 +215,7 @@ def make_plan(c: Ctx, v: str) -> list[dict]:
         comps.setdefault(find(t), []).append(t)
     big = [sorted(m) for m in comps.values() if len(m) > mx]
     if big:
-        raise FlowError("重なって分けられないチケットが束の上限 bundle.max（" + str(mx) + "）を超える：" + " ／ ".join(", ".join(m) for m in big)
-                        + "。切る段でファイルを分けるか、bundle.max を見直す")
+        raise FlowError("重なって分けられないチケットが束の上限 bundle.max（" + str(mx) + "）を超える：" + " ／ ".join(", ".join(m) for m in big) + "。切る段でファイルを分けるか、bundle.max を見直す")
     key = {k: min(m) for k, m in comps.items()}
     cdeps = {key[k]: {key[find(d)] for t in m for d in deps[t]} - {key[k]} for k, m in comps.items()}
     cyc = cutstage.cycles(cdeps)
@@ -352,7 +351,7 @@ def pushed(c: Ctx, head: str) -> str:
     return git(c.root, "rev-parse", "-q", "--verify", f"refs/tf/pushed/{c.cfg['remote']}/{head}", check=False)
 
 
-def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> dict:
+def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict, how: str = "--squash") -> dict:
     """head を上げて PR を作る（あれば上げ直すだけ）。auto なら、開いている PR に GitHub の「必須の確かめと承認がそろえば squash で合わせる」が無いたびに頼み直す（作った時だけでない・手で出した PR・外れた auto-merge も・何度でも同じ・tf-redesign 24 B7。合わせのコミットの印 tr）。r/<版> は上げない（GitHub の物）。CI は待たない"""
     import ci as ci_mod  # noqa: PLC0415
     head_free(c, head, base)
@@ -370,7 +369,7 @@ def open_pr(c: Ctx, head: str, base: str, title: str, auto: bool, tr: dict) -> d
         gh("pr", "create", "--base", base, "--head", head, "--title", title, "--body", f"ticket-flow：{title}。合わせてよいかは必須の確かめ tf-gate と GitHub の承認の仕組み（コード所有者）が決める")
         pr = pr_of(c, head, base)
     if auto and pr["state"] == "OPEN" and not pr.get("autoMergeRequest"):
-        gh("pr", "merge", str(pr["number"]), "--auto", "--squash", "--subject", title, "--body", "\n".join(f"{k}: {v}" for k, v in tr.items()), check=False)
+        gh("pr", "merge", str(pr["number"]), "--auto", how, "--subject", f"{title} (#{pr['number']})", "--body", "\n".join(f"{k}: {v}" for k, v in tr.items()), check=False)
         pr = pr_of(c, head, base)
     return pr
 
