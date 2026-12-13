@@ -208,7 +208,7 @@ class RerunTest(Base):
                     self.assertIn("inputs.rerun", str(env.get("CI_RERUN_INPUT")), name)
                     self.assertIn("inputs.since", str(env.get("CI_SINCE_INPUT")), name)
                     self.assertIn(arg, run, name)
-        self.assertEqual(seen, 5)   # static・spec・spec-2・spec-3・spec-parts（K-1307）
+        self.assertEqual(seen, 6)   # static・static-gates・spec・spec-2・spec-3・spec-parts（K-1307）
         gen = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
         self.assertIn(arg, gen)
         self.assertIn("inputs.rerun", gen)
