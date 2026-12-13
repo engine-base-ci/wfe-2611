@@ -134,8 +134,7 @@ def check_touch(c, tid: str, md: str, t: dict) -> list[str]:
         if miss:
             probs.append(f"「{rule_name(rule)}」に当たるのに changes: に {', '.join(miss)} が無い")
     if probs:
-        raise FlowError(f"{tid} の登録先の抜け（touch_rules）：" + " ／ ".join(probs)
-                        + "。切る段で changes: に足して精査に見せる（作る段で足すと戻りになる）")
+        raise FlowError(f"{tid} の登録先の抜け（touch_rules）：" + " ／ ".join(probs) + "。切る段で changes: に足して精査に見せる（作る段で足すと戻りになる）")
     return hit
 
 
@@ -223,8 +222,7 @@ def fill(tpl: str, **kw: list[str] | str) -> str:
 
 
 def run(cmd: str, cwd: pathlib.Path, env: dict | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          env={**os.environ, **(env or {})})
+    return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, **(env or {})})
 
 
 def tail(r: subprocess.CompletedProcess, n: int = 12) -> str:
@@ -405,8 +403,7 @@ def run_smoke(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> di
     checked = [f for f in carried if not prior_changed(c, md, f)]
     units = sorted({u for f in checked for u in changed_units(c, ref, f)})
     rec = {"at": now(), "carried": carried, "checked": checked, "units": units, "deps": deps, "junit": [], "setup_red": [], "body_red": []}
-    groups = [("cut-smoke.xml", [*(t.get("tests") or []), *(f for f in carried if f not in checked)], False),
-              ("cut-smoke-carried.xml", checked, True)]
+    groups = [("cut-smoke.xml", [*(t.get("tests") or []), *(f for f in carried if f not in checked)], False), ("cut-smoke-carried.xml", checked, True)]
     for name, tests, body in [g for g in groups if g[1]] or groups[:1]:
         junit = c.out_dir(tid) / name
         junit.unlink(missing_ok=True)
@@ -425,8 +422,7 @@ def run_smoke(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> di
     return rec
 
 
-COPY_WHY = ("写しの言い回し。写さずに共通の部品を使う（無ければ先に部品の葉を切り、depends_on にする）。部品の決まりには見た目だけでなく"
-            "「いつ・どの形で出すか」（動き）も書く（design-system.md §8）")
+COPY_WHY = ("写しの言い回し。写さずに共通の部品を使う（無ければ先に部品の葉を切り、depends_on にする）。部品の決まりには見た目だけでなく" "「いつ・どの形で出すか」（動き）も書く（design-system.md §8）")
 
 
 def shapes(c) -> list[dict]:

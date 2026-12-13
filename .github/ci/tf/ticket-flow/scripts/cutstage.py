@@ -61,8 +61,7 @@ def fixed_problems(c, cut: str, first: str, blobs: dict, rep: pathlib.Path) -> l
         return ["差し戻しの精査の「## 指摘」に番号が無い（- F1: ファイル:行・何が・どう直す の形）"]
     last = git(c.root, "log", "-1", "--format=%ct", cut, "--", *blobs) if blobs else ""
     if not last or int(last) < int(rep.stat().st_mtime):
-        return ["精査が差し戻しで、報告の後に切る段の枝でチケットも試験も直していない。直し手が指摘を直し、--check を緑にしてから記録する"
-                "（確かめは試験だけ・精査の担当の 2 回目は無い）"]
+        return ["精査が差し戻しで、報告の後に切る段の枝でチケットも試験も直していない。直し手が指摘を直し、--check を緑にしてから記録する" "（確かめは試験だけ・精査の担当の 2 回目は無い）"]
     return []
 
 
@@ -152,8 +151,7 @@ def blueprint_problems(c, bp: dict) -> list[str]:
         for b in keys[i + 1:]:
             both = starting.overlapping(touch[a_], touch[b])
             if both:                                  # 同じファイルを触る物は必ず 1 本（依存で結んでも分けない・answer=9465e8fcdd03・R-257）
-                out.append(f"{a_} と {b} は同じファイルを触る：{', '.join(both[:6])}。1 本にまとめる"
-                           "（足すだけの一覧なら catch_up.union・生成物は changes_ignore）")
+                out.append(f"{a_} と {b} は同じファイルを触る：{', '.join(both[:6])}。1 本にまとめる" "（足すだけの一覧なら catch_up.union・生成物は changes_ignore）")
     return out
 
 
@@ -452,8 +450,7 @@ def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | No
                 return text, {"id": f"{run['id']}/{art['id']}"}, f"cutcheck-{tid}"
     if not seen:
         return None, None, f"切る段の検査の PR（{check_head(name)} → c/{lane_base(c, name)}）の回に {tid} の結果が無い（{len(runs)} 回を見た）{note}"
-    return None, None, (f"切る段の PR の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{tid} の結果 {seen} 個を見た・"
-                        f"うち {old} 個は前のスキルで流した物）{note}")
+    return None, None, (f"切る段の PR の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{tid} の結果 {seen} 個を見た・" f"うち {old} 個は前のスキルで流した物）{note}")
 
 
 def artifact_zip(c, repo: str, art: int) -> bytes:

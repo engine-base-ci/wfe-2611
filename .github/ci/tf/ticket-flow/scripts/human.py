@@ -26,9 +26,7 @@ TODO = "（書く"                      # 下書きの埋め草。残ってい�
 LINK = re.compile(r"→\s*([A-Za-z][\w]*-\d+)")
 DEFAULTS = {"dir": ".ticket-flow/human", "row_marker": ["人が確かめる", "judge-skip"], "flow_field": "flow",
             "group_field": "", "export": "", "flow_id": r"^[FC]\d*-\d+$", "max_flows": 15, "when": "before_main"}
-FRAMES = [("V", "見た目", "正の絵と画面を同じ幅で見比べる（決めた全部の幅）"),
-          ("M", "メール", "届いたメールの宛先・件名・本文・リンクを開いた先"),
-          ("X", "外のつなぎ", "外のサービス（支払い・認証・保存先など）の画面と記録")]
+FRAMES = [("V", "見た目", "正の絵と画面を同じ幅で見比べる（決めた全部の幅）"), ("M", "メール", "届いたメールの宛先・件名・本文・リンクを開いた先"), ("X", "外のつなぎ", "外のサービス（支払い・認証・保存先など）の画面と記録")]
 
 
 def cfg(c: Ctx) -> dict:
@@ -208,8 +206,7 @@ def frame_rows(c: Ctx, mds: dict[str, str], tids: list[str], prefix: str = "F") 
     rows = []
     for i, f in enumerate(flows or ["（流れの名前を書く）"], 1):
         who = ", ".join(t for t in tids if header_scalar(mds.get(t, ""), ff) == f) if flows else ", ".join(tids[:12])
-        rows.append(f"| {prefix}-{i:02d} | {cell(f)} | {TODO}：頭から最後まで、画面で押す物・入れる物を順に） | "
-                    f"{TODO}：画面に出る文・届くメール・DB の変化） |  | チケット {cell(who)} |")
+        rows.append(f"| {prefix}-{i:02d} | {cell(f)} | {TODO}：頭から最後まで、画面で押す物・入れる物を順に） | " f"{TODO}：画面に出る文・届くメール・DB の変化） |  | チケット {cell(who)} |")
     return rows
 
 
@@ -241,8 +238,7 @@ def draft(c: Ctx, title: str, mds: dict[str, str], tids: list[str], have: str, c
                 if rid in have:
                     continue
                 n += 1
-                rows.append(f"| H-{n:02d} | {tid} {cell(rid)} | {TODO}：画面で押す物・入れる物を順に） | "
-                            f"{cell(exp) or TODO + '）'} |  | 元：{tid} の行 |")
+                rows.append(f"| H-{n:02d} | {tid} {cell(rid)} | {TODO}：画面で押す物・入れる物を順に） | " f"{cell(exp) or TODO + '）'} |  | 元：{tid} の行 |")
     return rows
 
 
@@ -273,11 +269,9 @@ def cmd_human(c: Ctx, a) -> int:
         mds = fixflow.stage_tickets(c, group) if version and not a.ref else tickets_at(c, ref)
         tids = sorted(mds) if version else members(c, group, mds)
         if not tids:
-            raise FlowError(f"{ref} に大分類 {group} のチケットが無い（{group} そのもの・parent: の鎖・設定 human_check.group_field で引く。"
-                            "切る段の枝なら --ref <枝>）")
+            raise FlowError(f"{ref} に大分類 {group} のチケットが無い（{group} そのもの・parent: の鎖・設定 human_check.group_field で引く。" "切る段の枝なら --ref <枝>）")
         have = path.read_text(encoding="utf-8") if path.is_file() else ""
-        added = write_table(path, f"人が通す確認：{group}", f"大分類 {group} のチケット：{', '.join(tids)}",
-                            draft(c, group, mds, tids, have))
+        added = write_table(path, f"人が通す確認：{group}", f"大分類 {group} のチケット：{', '.join(tids)}", draft(c, group, mds, tids, have))
         print(f"{path}：{'作った' if not have else '足した'}（{added} 行）。手順と期待を書き、人が通して結果を付ける")
         return 0
     if not path.is_file():

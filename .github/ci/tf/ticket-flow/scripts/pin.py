@@ -30,8 +30,7 @@ def check(c: Ctx, v: str, still_open: Callable[[], bool]) -> None:
         p.write_text(json.dumps({"version": v, "mark": mark, "at": now()}, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"版 {v}：始めの印が無いので、今のスキル本体の印 {mark[:12]} を版の始めの印として残した（{p}）", flush=True)
     elif rec["mark"] != mark and still_open():
-        raise FlowError(f"版 {v} の途中で本体のスキルを入れ替えない（始め {rec['mark'][:12]}・今 {mark[:12]}）。入れるのは版と版の間（R-300）。"
-                        f"持ち主が承認した直しなら bundle.py pin {v} --answer <答えの番号>")
+        raise FlowError(f"版 {v} の途中で本体のスキルを入れ替えない（始め {rec['mark'][:12]}・今 {mark[:12]}）。入れるのは版と版の間（R-300）。" f"持ち主が承認した直しなら bundle.py pin {v} --answer <答えの番号>")
 
 
 def cmd(c: Ctx, a) -> None:
