@@ -222,7 +222,7 @@ class MapTest(Base):
         p = self.r.plan(tests={"packages/a/src/index.ts": ["packages/b/test/b.test.ts", "apps/w/test/page.test.ts"]})
         self.assertEqual(p["mode"], "scoped", p["reasons"])        # K-170：共通の部品でも全部に倒さず、使い手の試験まで
         self.assertIn("shared", {c for c, _ in p["full_reasons"]})
-        self.assertNotEqual(p["unit_shards"], 6)
+        self.assertNotEqual(p["unit_shards"], ci_scope.MAX_SHARDS)
         self.assertIn("apps/w/test/page.test.ts", p["unit_files"])
         self.assertEqual(ci_scope.shared_packages(ci_scope.workspace(str(self.r.dir)), 2), {"a"})
 
@@ -315,14 +315,14 @@ class FullTest(Base):
         self.assertEqual(p["mode"], "full", p)
         self.assertIn(cat, {c for c, _ in p["full_reasons"]}, p["full_reasons"])
         self.assertTrue(p["jobs"]["unit"] and p["jobs"]["database"] and p["jobs"]["web"])
-        self.assertEqual(p["unit_shards"], 6)
+        self.assertEqual(p["unit_shards"], ci_scope.MAX_SHARDS)
         self.assertEqual(p["unit_files"], [])   # 全部は絞り込みの指定を渡さない（チケットの tests: も足さない）
         self.assertEqual(p["coverage_args"], [])   # 全部は vitest.config.ts の coverage のまま
 
     def assert_ticket(self, p: dict, cat: str) -> None:   # 全部に倒さず、チケットの範囲で続ける
         self.assertEqual(p["mode"], "scoped", p["reasons"])
         self.assertIn(cat, {c for c, _ in p["full_reasons"]}, p["full_reasons"])   # 理由は残す（スキルの block_kinds が読む）
-        self.assertNotEqual(p["unit_shards"], 6, "全部の組の数になった")
+        self.assertNotEqual(p["unit_shards"], ci_scope.MAX_SHARDS, "全部の組の数になった")
         self.assertFalse(any("止める" in e for e in p["errors"]), p["errors"])
 
     def assert_stop(self, p: dict, cat: str) -> None:     # 範囲を決められない：全部に倒さず止める（組は流さない）
@@ -447,8 +447,8 @@ class DbRangeTest(Base):
                       **{"11_tickets__K-1.md": ticket("K-1", ["a"], ["db"])})
         p = self.r.plan(tests=[], db_tests=[])
         self.assertEqual(p["migration_files"], [])   # 行の守りは DB の範囲だが migration ではない（lint は migration だけ）
-        # 組の数＝ceil(本数 ÷ 3) を 1〜6 に収める（3→1・4→2・6→2・7→3・18→6・20→6）
-        for n, shards in ((3, 1), (4, 2), (6, 2), (7, 3), (18, 6), (20, 6)):
+        # 組の数＝ceil(本数 ÷ 3) を 1〜MAX_SHARDS（12）に収める（3→1・4→2・6→2・7→3・18→6・20→7・40→12）
+        for n, shards in ((3, 1), (4, 2), (6, 2), (7, 3), (18, 6), (20, 7), (40, 12)):
             many = [f"packages/a/test/t{i:02d}.test.ts" for i in range(n)]
             self.assertEqual(self.r.plan(tests=[], db_tests=many)["unit_shards"], shards, n)
 
@@ -817,7 +817,7 @@ class TicketOnlyTest(Base):
         self.assertEqual(p["mode"], "scoped", p["reasons"])
         self.assertIn("lockfile", {c for c, _ in p["full_reasons"]})
         self.assertIn("apps/x/test/main.test.ts", p["unit_files"])   # チケットの tests: は必ず流す
-        self.assertNotEqual(p["unit_shards"], 6)
+        self.assertNotEqual(p["unit_shards"], ci_scope.MAX_SHARDS)
 
     def test_K170_CS_002_ci_settings_run_only_ticket_tests(self) -> None:
         self.r.commit("K-1 chore: CI", **{".github__workflows__gate.yml": "name: gate\n",
@@ -845,7 +845,7 @@ class TicketOnlyTest(Base):
         self.assertIn("shared", {c for c, _ in p["full_reasons"]})
         self.assertIn("apps/w/test/page.test.ts", p["unit_files"])
         self.assertNotIn("apps/x/test/main.test.ts", p["unit_files"])   # 関係の無い所は流さない
-        self.assertNotEqual(p["unit_shards"], 6)
+        self.assertNotEqual(p["unit_shards"], ci_scope.MAX_SHARDS)
 
     def test_K170_CS_009_ticket_tests_only_vitest_files(self) -> None:
         # tests: の .py（scripts/ci の試験）は vitest に渡さない（spec の組が流す）。.ts だけを unit_files に
@@ -949,7 +949,7 @@ class TicketOnlyTest(Base):
         self.r.commit(pnpm_lock_yaml="lockfileVersion: '9.0'\n# 版\n")
         p = self.r.plan(scope="full")
         self.assertEqual(p["mode"], "full")
-        self.assertEqual(p["unit_shards"], 6)
+        self.assertEqual(p["unit_shards"], ci_scope.MAX_SHARDS)
         self.assertTrue(p["jobs"]["unit"] and p["jobs"]["database"] and p["jobs"]["web"])
 
 

@@ -1,6 +1,6 @@
 # .github/workflows/v3-gate.yml — Kaname CI ゲート 73 本（05_flow/build_testplan.py が生成。手で直さない）
 # 方針: ゲートが緑を維持できないなら次のスライスに進まない。旧jobrainはCIが全ゲート赤のまま進み、それが死因の一つ。
-# 段: static（静的・関門）→ database（実 Postgres・RLS・契約）／ unit-1〜unit-6（単体の試験を分けて同時に・それぞれ自分の Postgres）→ unit（合わせて coverage の閾値）／ spec・spec-2・spec-3（仕様の層・重い G56 と G67 を別の組に分けて同時に・K-323）／ spec-parts（置き場の変数 SPEC_SHARDS が 2 以上の回だけ G57 と G65 を分けて同時に・K-1307）／ task-gate（そのタスクの L1 行）→ auto-merge。staging を指す統合テスト（G15）はここに無い：別の定義 staging-e2e.yml を main から手で起こす（K-204）
+# 段: static（静的・関門）→ database（実 Postgres・RLS・契約）／ unit-1〜unit-12（単体の試験を分けて同時に・それぞれ自分の Postgres）→ unit（合わせて coverage の閾値）／ spec・spec-2・spec-3（仕様の層・重い G56 と G67 を別の組に分けて同時に・K-323）／ spec-parts（置き場の変数 SPEC_SHARDS が 2 以上の回だけ G57 と G65 を分けて同時に・K-1307）／ task-gate（そのタスクの L1 行）→ auto-merge。staging を指す統合テスト（G15）はここに無い：別の定義 staging-e2e.yml を main から手で起こす（K-204）
 # GitHub の上では自動で流さない（D-128.135）。CI はこの workflow をそのまま手元で act で流す（D-128.147・K-47）。GitHub では手で押したときだけ動く
 # G0（static の 5 段目）：チケットの CI の範囲（K-107・D-128.169）。全部は scope=full（既定）。act_ci.sh が scope=auto・base を渡した回だけ、
 #   unit-1〜6・database・web を影響の範囲に絞る（static・spec は毎回）。外から来る値は env で渡す（run の命令の文字に入れない）
@@ -165,7 +165,7 @@ jobs:
         id: spec_shards
         if: ${{ !cancelled() }}
         env:
-          SPEC_SHARDS_VAR: "6"
+          SPEC_SHARDS_VAR: "14"
         run: python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"
       - name: "G1 lint"
         if: ${{ !cancelled() }}
@@ -349,7 +349,7 @@ jobs:
   unit-1:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # 単体の試験の 1/6（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    # 単体の試験の 1/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
     needs: [static]
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' }}
     steps:
@@ -393,7 +393,7 @@ jobs:
   unit-2:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # 単体の試験の 2/6（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    # 単体の試験の 2/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
     needs: [static]
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 2 }}
     steps:
@@ -437,7 +437,7 @@ jobs:
   unit-3:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # 単体の試験の 3/6（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    # 単体の試験の 3/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
     needs: [static]
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 3 }}
     steps:
@@ -481,7 +481,7 @@ jobs:
   unit-4:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # 単体の試験の 4/6（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    # 単体の試験の 4/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
     needs: [static]
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 4 }}
     steps:
@@ -525,7 +525,7 @@ jobs:
   unit-5:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # 単体の試験の 5/6（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    # 単体の試験の 5/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
     needs: [static]
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 5 }}
     steps:
@@ -569,7 +569,7 @@ jobs:
   unit-6:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # 単体の試験の 6/6（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    # 単体の試験の 6/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
     needs: [static]
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 6 }}
     steps:
@@ -610,11 +610,275 @@ jobs:
       - name: DB を消す（赤でも必ず）
         if: always()
         run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
+  unit-7:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 単体の試験の 7/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    needs: [static]
+    if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 7 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
+        with: { python-version: '3.14' }
+      - run: bash scripts/ci/ci_venv.sh
+      - name: DB を立てる（組の中・空いている番号・K-172）
+        env: { PG_NAME: "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" }
+        run: |
+          python3 scripts/ci/ci_db_sweep.py --keep "$PG_NAME"   # 台が落ちた回の残りを消す（6 時間を過ぎた kaname-ci- だけ）
+          docker run -d --rm --name "$PG_NAME" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_test -p 127.0.0.1::5432 pgvector/pgvector:pg16 >/dev/null
+          port=$(docker port "$PG_NAME" 5432/tcp | head -1 | sed 's/.*://')
+          for i in $(seq 1 60); do docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
+          docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q || { echo "★ DB が 60 秒で立ち上がらない"; exit 1; }
+          { echo "PG_NAME=$PG_NAME"; echo "PGPORT=$port"; echo "DATABASE_URL=postgres://postgres:postgres@localhost:$port/kaname_test"; echo "DATABASE_URL_ADMIN=postgres://postgres:postgres@localhost:$port/kaname_test"; } >> "$GITHUB_ENV"
+      - name: "G3.7 単体の試験の 7 組目（自分の DB の上で。coverage の閾値は合わせた後に当てる）"
+        if: ${{ !cancelled() }}
+        env:
+          CI_UNIT_FILES: ${{ needs.static.outputs.unit_files }}
+          CI_COVERAGE_ARGS: ${{ needs.static.outputs.coverage_args }}
+          CI_UNIT_SHARDS: ${{ needs.static.outputs.unit_shards }}
+        run: python3 scripts/ci/ci_scope.py run-unit --shard 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: vitest-blob-7, path: .vitest-reports/, include-hidden-files: true, retention-days: 1 }
+      - name: 準備の時間切れを見分ける（Hook timed out の赤を 1 行で出す・K-193）
+        if: ${{ failure() }}
+        run: python3 scripts/ci/hook_timeout.py note junit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: junit-unit-7, path: junit/, if-no-files-found: error, retention-days: 7 }
+      - name: DB を消す（赤でも必ず）
+        if: always()
+        run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
+  unit-8:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 単体の試験の 8/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    needs: [static]
+    if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
+        with: { python-version: '3.14' }
+      - run: bash scripts/ci/ci_venv.sh
+      - name: DB を立てる（組の中・空いている番号・K-172）
+        env: { PG_NAME: "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" }
+        run: |
+          python3 scripts/ci/ci_db_sweep.py --keep "$PG_NAME"   # 台が落ちた回の残りを消す（6 時間を過ぎた kaname-ci- だけ）
+          docker run -d --rm --name "$PG_NAME" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_test -p 127.0.0.1::5432 pgvector/pgvector:pg16 >/dev/null
+          port=$(docker port "$PG_NAME" 5432/tcp | head -1 | sed 's/.*://')
+          for i in $(seq 1 60); do docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
+          docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q || { echo "★ DB が 60 秒で立ち上がらない"; exit 1; }
+          { echo "PG_NAME=$PG_NAME"; echo "PGPORT=$port"; echo "DATABASE_URL=postgres://postgres:postgres@localhost:$port/kaname_test"; echo "DATABASE_URL_ADMIN=postgres://postgres:postgres@localhost:$port/kaname_test"; } >> "$GITHUB_ENV"
+      - name: "G3.8 単体の試験の 8 組目（自分の DB の上で。coverage の閾値は合わせた後に当てる）"
+        if: ${{ !cancelled() }}
+        env:
+          CI_UNIT_FILES: ${{ needs.static.outputs.unit_files }}
+          CI_COVERAGE_ARGS: ${{ needs.static.outputs.coverage_args }}
+          CI_UNIT_SHARDS: ${{ needs.static.outputs.unit_shards }}
+        run: python3 scripts/ci/ci_scope.py run-unit --shard 8
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: vitest-blob-8, path: .vitest-reports/, include-hidden-files: true, retention-days: 1 }
+      - name: 準備の時間切れを見分ける（Hook timed out の赤を 1 行で出す・K-193）
+        if: ${{ failure() }}
+        run: python3 scripts/ci/hook_timeout.py note junit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: junit-unit-8, path: junit/, if-no-files-found: error, retention-days: 7 }
+      - name: DB を消す（赤でも必ず）
+        if: always()
+        run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
+  unit-9:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 単体の試験の 9/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    needs: [static]
+    if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 9 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
+        with: { python-version: '3.14' }
+      - run: bash scripts/ci/ci_venv.sh
+      - name: DB を立てる（組の中・空いている番号・K-172）
+        env: { PG_NAME: "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" }
+        run: |
+          python3 scripts/ci/ci_db_sweep.py --keep "$PG_NAME"   # 台が落ちた回の残りを消す（6 時間を過ぎた kaname-ci- だけ）
+          docker run -d --rm --name "$PG_NAME" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_test -p 127.0.0.1::5432 pgvector/pgvector:pg16 >/dev/null
+          port=$(docker port "$PG_NAME" 5432/tcp | head -1 | sed 's/.*://')
+          for i in $(seq 1 60); do docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
+          docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q || { echo "★ DB が 60 秒で立ち上がらない"; exit 1; }
+          { echo "PG_NAME=$PG_NAME"; echo "PGPORT=$port"; echo "DATABASE_URL=postgres://postgres:postgres@localhost:$port/kaname_test"; echo "DATABASE_URL_ADMIN=postgres://postgres:postgres@localhost:$port/kaname_test"; } >> "$GITHUB_ENV"
+      - name: "G3.9 単体の試験の 9 組目（自分の DB の上で。coverage の閾値は合わせた後に当てる）"
+        if: ${{ !cancelled() }}
+        env:
+          CI_UNIT_FILES: ${{ needs.static.outputs.unit_files }}
+          CI_COVERAGE_ARGS: ${{ needs.static.outputs.coverage_args }}
+          CI_UNIT_SHARDS: ${{ needs.static.outputs.unit_shards }}
+        run: python3 scripts/ci/ci_scope.py run-unit --shard 9
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: vitest-blob-9, path: .vitest-reports/, include-hidden-files: true, retention-days: 1 }
+      - name: 準備の時間切れを見分ける（Hook timed out の赤を 1 行で出す・K-193）
+        if: ${{ failure() }}
+        run: python3 scripts/ci/hook_timeout.py note junit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: junit-unit-9, path: junit/, if-no-files-found: error, retention-days: 7 }
+      - name: DB を消す（赤でも必ず）
+        if: always()
+        run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
+  unit-10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 単体の試験の 10/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    needs: [static]
+    if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 10 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
+        with: { python-version: '3.14' }
+      - run: bash scripts/ci/ci_venv.sh
+      - name: DB を立てる（組の中・空いている番号・K-172）
+        env: { PG_NAME: "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" }
+        run: |
+          python3 scripts/ci/ci_db_sweep.py --keep "$PG_NAME"   # 台が落ちた回の残りを消す（6 時間を過ぎた kaname-ci- だけ）
+          docker run -d --rm --name "$PG_NAME" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_test -p 127.0.0.1::5432 pgvector/pgvector:pg16 >/dev/null
+          port=$(docker port "$PG_NAME" 5432/tcp | head -1 | sed 's/.*://')
+          for i in $(seq 1 60); do docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
+          docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q || { echo "★ DB が 60 秒で立ち上がらない"; exit 1; }
+          { echo "PG_NAME=$PG_NAME"; echo "PGPORT=$port"; echo "DATABASE_URL=postgres://postgres:postgres@localhost:$port/kaname_test"; echo "DATABASE_URL_ADMIN=postgres://postgres:postgres@localhost:$port/kaname_test"; } >> "$GITHUB_ENV"
+      - name: "G3.10 単体の試験の 10 組目（自分の DB の上で。coverage の閾値は合わせた後に当てる）"
+        if: ${{ !cancelled() }}
+        env:
+          CI_UNIT_FILES: ${{ needs.static.outputs.unit_files }}
+          CI_COVERAGE_ARGS: ${{ needs.static.outputs.coverage_args }}
+          CI_UNIT_SHARDS: ${{ needs.static.outputs.unit_shards }}
+        run: python3 scripts/ci/ci_scope.py run-unit --shard 10
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: vitest-blob-10, path: .vitest-reports/, include-hidden-files: true, retention-days: 1 }
+      - name: 準備の時間切れを見分ける（Hook timed out の赤を 1 行で出す・K-193）
+        if: ${{ failure() }}
+        run: python3 scripts/ci/hook_timeout.py note junit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: junit-unit-10, path: junit/, if-no-files-found: error, retention-days: 7 }
+      - name: DB を消す（赤でも必ず）
+        if: always()
+        run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
+  unit-11:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 単体の試験の 11/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    needs: [static]
+    if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 11 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
+        with: { python-version: '3.14' }
+      - run: bash scripts/ci/ci_venv.sh
+      - name: DB を立てる（組の中・空いている番号・K-172）
+        env: { PG_NAME: "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" }
+        run: |
+          python3 scripts/ci/ci_db_sweep.py --keep "$PG_NAME"   # 台が落ちた回の残りを消す（6 時間を過ぎた kaname-ci- だけ）
+          docker run -d --rm --name "$PG_NAME" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_test -p 127.0.0.1::5432 pgvector/pgvector:pg16 >/dev/null
+          port=$(docker port "$PG_NAME" 5432/tcp | head -1 | sed 's/.*://')
+          for i in $(seq 1 60); do docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
+          docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q || { echo "★ DB が 60 秒で立ち上がらない"; exit 1; }
+          { echo "PG_NAME=$PG_NAME"; echo "PGPORT=$port"; echo "DATABASE_URL=postgres://postgres:postgres@localhost:$port/kaname_test"; echo "DATABASE_URL_ADMIN=postgres://postgres:postgres@localhost:$port/kaname_test"; } >> "$GITHUB_ENV"
+      - name: "G3.11 単体の試験の 11 組目（自分の DB の上で。coverage の閾値は合わせた後に当てる）"
+        if: ${{ !cancelled() }}
+        env:
+          CI_UNIT_FILES: ${{ needs.static.outputs.unit_files }}
+          CI_COVERAGE_ARGS: ${{ needs.static.outputs.coverage_args }}
+          CI_UNIT_SHARDS: ${{ needs.static.outputs.unit_shards }}
+        run: python3 scripts/ci/ci_scope.py run-unit --shard 11
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: vitest-blob-11, path: .vitest-reports/, include-hidden-files: true, retention-days: 1 }
+      - name: 準備の時間切れを見分ける（Hook timed out の赤を 1 行で出す・K-193）
+        if: ${{ failure() }}
+        run: python3 scripts/ci/hook_timeout.py note junit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: junit-unit-11, path: junit/, if-no-files-found: error, retention-days: 7 }
+      - name: DB を消す（赤でも必ず）
+        if: always()
+        run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
+  unit-12:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 単体の試験の 12/12（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
+    needs: [static]
+    if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 12 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
+        with: { python-version: '3.14' }
+      - run: bash scripts/ci/ci_venv.sh
+      - name: DB を立てる（組の中・空いている番号・K-172）
+        env: { PG_NAME: "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" }
+        run: |
+          python3 scripts/ci/ci_db_sweep.py --keep "$PG_NAME"   # 台が落ちた回の残りを消す（6 時間を過ぎた kaname-ci- だけ）
+          docker run -d --rm --name "$PG_NAME" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kaname_test -p 127.0.0.1::5432 pgvector/pgvector:pg16 >/dev/null
+          port=$(docker port "$PG_NAME" 5432/tcp | head -1 | sed 's/.*://')
+          for i in $(seq 1 60); do docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
+          docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U postgres -q || { echo "★ DB が 60 秒で立ち上がらない"; exit 1; }
+          { echo "PG_NAME=$PG_NAME"; echo "PGPORT=$port"; echo "DATABASE_URL=postgres://postgres:postgres@localhost:$port/kaname_test"; echo "DATABASE_URL_ADMIN=postgres://postgres:postgres@localhost:$port/kaname_test"; } >> "$GITHUB_ENV"
+      - name: "G3.12 単体の試験の 12 組目（自分の DB の上で。coverage の閾値は合わせた後に当てる）"
+        if: ${{ !cancelled() }}
+        env:
+          CI_UNIT_FILES: ${{ needs.static.outputs.unit_files }}
+          CI_COVERAGE_ARGS: ${{ needs.static.outputs.coverage_args }}
+          CI_UNIT_SHARDS: ${{ needs.static.outputs.unit_shards }}
+        run: python3 scripts/ci/ci_scope.py run-unit --shard 12
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: vitest-blob-12, path: .vitest-reports/, include-hidden-files: true, retention-days: 1 }
+      - name: 準備の時間切れを見分ける（Hook timed out の赤を 1 行で出す・K-193）
+        if: ${{ failure() }}
+        run: python3 scripts/ci/hook_timeout.py note junit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: junit-unit-12, path: junit/, if-no-files-found: error, retention-days: 7 }
+      - name: DB を消す（赤でも必ず）
+        if: always()
+        run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # 分けた単体の試験の結果を合わせ、coverage の閾値（vitest.config.ts）を合わせた結果に当てる（DB は要らない）
-    needs: [static, unit-1, unit-2, unit-3, unit-4, unit-5, unit-6]
+    needs: [static, unit-1, unit-2, unit-3, unit-4, unit-5, unit-6, unit-7, unit-8, unit-9, unit-10, unit-11, unit-12]
     if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
@@ -689,7 +953,7 @@ jobs:
         id: spec_shards
         if: ${{ !cancelled() }}
         env:
-          SPEC_SHARDS_VAR: "6"
+          SPEC_SHARDS_VAR: "14"
         run: python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"
       - name: "G27 層の棚卸し（G21）"
         if: ${{ !cancelled() && (steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.gates, ',27,')) }}
@@ -1217,7 +1481,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # 試験の組の JUnit を 1 つの artifact「junit」にまとめる（ticket-flow の ci.py が読む・K-172）。落ちた組があってもまとめる
-    needs: [unit-1, unit-2, unit-3, unit-4, unit-5, unit-6, spec, spec-2, spec-3, spec-parts, web, web-report, regen-check]
+    needs: [unit-1, unit-2, unit-3, unit-4, unit-5, unit-6, unit-7, unit-8, unit-9, unit-10, unit-11, unit-12, spec, spec-2, spec-3, spec-parts, web, web-report, regen-check]
     if: always()
     steps:
       - uses: actions/upload-artifact/merge@v4
