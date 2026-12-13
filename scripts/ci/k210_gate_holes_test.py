@@ -476,7 +476,7 @@ class WiringTest(unittest.TestCase):
         jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
         runs = "\n".join(str(s.get("run", "")) for j in jobs.values() for s in j.get("steps", []))
         self.assertTrue("python3 scripts/ci/k210_gate_holes_test.py" in runs, "G65 の並びにこの試験が無い")
-        steps = [s for s in jobs["static"]["steps"] if "ci:test-imports" in str(s.get("run", ""))]
+        steps = [s for s in jobs["static-gates"]["steps"] if "ci:test-imports" in str(s.get("run", ""))]
         self.assertEqual(len(steps), 1, "static の組に ci:test-imports の段がちょうど 1 つ")
         step = steps[0]
         self.assertIn(step.get("if"), (None, "${{ !cancelled() }}"))

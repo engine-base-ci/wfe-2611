@@ -1061,7 +1061,7 @@ class RealRepoTest(unittest.TestCase):
             for st in job.get("steps", []):
                 run = st.get("run", "")
                 self.assertNotRegex(run, r"\$\{\{\s*(inputs\.|needs\.static\.outputs\.|steps\.scope\.outputs\.)", f"{name}: {st.get('name')}")
-        st_steps = jobs["static"]["steps"]
+        st_steps = jobs["static-gates"]["steps"]
         idx = [i for i, st in enumerate(st_steps) if st.get("id") == "scope"]
         self.assertEqual(len(idx), 1)
         scope = st_steps[idx[0]]
