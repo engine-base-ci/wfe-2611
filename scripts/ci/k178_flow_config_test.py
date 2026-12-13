@@ -18,7 +18,7 @@ class FlowConfigTest(unittest.TestCase):
         #   検査は CI の定義の static と spec（spec・spec-2・spec-3・K-323）の組だけが流す
         for gone in ("preflight", "preflight_jobs", "preflight_skip", "recheck_jobs"):
             self.assertNotIn(gone, CFG, f"無くなった設定 {gone} が残っている")
-        runs = "\n".join(str(s.get("run", "")) for j in ("static", "spec", "spec-2", "spec-3") for s in WF["jobs"][j]["steps"])
+        runs = "\n".join(str(s.get("run", "")) for j in ("static", "static-gates", "spec", "spec-2", "spec-3") for s in WF["jobs"][j]["steps"])
         for cmd in ("pnpm lint", "scripts/ci/generated_gate.py", "scripts/ci/test_owner_gate.py",
                     "scripts/ci/ci_wiring_gate.py", "scripts/ci/ci_scope.py"):
             self.assertIn(cmd, runs, f"前の手の一覧にあった {cmd} が static・spec の組から外れている")

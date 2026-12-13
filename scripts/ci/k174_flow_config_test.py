@@ -59,7 +59,7 @@ class FlowConfig(unittest.TestCase):
         self.assertNotIn("preflight", CFG)
         self.assertNotIn("preflight_jobs", CFG)
         wf = yaml.safe_load((ROOT / ".github/workflows" / CFG["ci"]["workflow"]).read_text(encoding="utf-8"))
-        runs = [str(s.get("run", "")) for j in ("static", "spec", "spec-2", "spec-3") for s in wf["jobs"][j]["steps"]]
+        runs = [str(s.get("run", "")) for j in ("static", "static-gates", "spec", "spec-2", "spec-3") for s in wf["jobs"][j]["steps"]]
         self.assertTrue(any("pnpm install" in r for r in runs), "部品を入れる")
         self.assertTrue(any(re.search(r"\bpnpm (-s )?lint\b", r) for r in runs), "整形")
         for need in ("generated_gate.py", "test_owner_gate.py", "ci_wiring_gate.py"):
