@@ -49,7 +49,7 @@ import web_pull  # noqa: E402
 WEB = "apps/web/"
 MAX_SHARDS = 40            # 変数の誤り（桁の打ち間違い）で台を食いつぶさない上限
 TIMES_FILE = "scripts/ci/web-times.json"   # 前の回のファイルごとの時間（秒）。静的な割り振りの重さと組の数の元（WEB_TIMES が無いとき）
-TARGET_SEC = 300          # 静的な割り振りの 1 組の目安（5 分）。組の数＝時間の合計 ÷ 目安の切り上げ（変数の数より少なくしない）
+TARGET_SEC = 150          # 静的な割り振りの 1 組の目安（5 分）。組の数＝時間の合計 ÷ 目安の切り上げ（変数の数より少なくしない）
 TIME_MAX = 100            # 時間から出す組の数の上限（台の同時の数の内）
 PART_DIR = "web-part"      # 分けた組が残す物（blob の報告・終わりの番号）。報告の置き場（playwright-report・pw-reports）とは別の名前
 

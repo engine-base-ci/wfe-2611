@@ -171,7 +171,7 @@ SPEC_GATES = [{**g, "job": SPEC_GROUP.get(g["id"], g["job"])} for g in SPEC_GATE
 # チケットの CI の範囲（K-107・D-128.169）：static の G0（scripts/ci/ci_scope.py）が、変えたファイルから流す組・試験・組の数を決める。
 #   入力 scope の既定は full（GitHub で手で押したとき・入力を渡さないときは全部）。act_ci.sh が scope=auto を渡した回だけ絞る。
 #   ★外から来る値（入力・static の出力）は run の命令の文字に入れない。env に渡し、ci_scope.py が JSON で読んで引数の並びで流す
-UNIT_SHARDS = 6
+UNIT_SHARDS = 12
 UNIT_DIR = ".vitest-reports"
 SO = "needs.static.outputs"
 UNIT_ENV = (f"          CI_UNIT_FILES: ${{{{ {SO}.unit_files }}}}\n          CI_COVERAGE_ARGS: ${{{{ {SO}.coverage_args }}}}\n"
@@ -624,7 +624,7 @@ jobs:
 """
 # 束の形の画面の試験の組の数（変数を読まないので値はここ）。1 組だと G48 の 7,000 本が 1 台で 7 時間かかった（v1.0.5 束 1・2026-12-09）
 WEB_SHARDS_IN_CODE = 20
-SPEC_SHARDS_IN_CODE = 6   # spec の重い段（G57・G65）を spec-parts の 6 組に分ける（K-1307・束の形は変数を読まない）
+SPEC_SHARDS_IN_CODE = 14   # spec の重い段（G57・G65）を spec-parts の 14 組に分ける（6 組では g65-1 が 10 分・全部の CI 10 分の上限・2026-12-13）（K-1307・束の形は変数を読まない）
 # 束の形の箱ごとの時間の上限（分）。無いと GitHub の既定 6 時間まで待つ（web の 1 組が 1 時間を超えて流れ続けた・2026-12-09）
 JOB_TIMEOUT_MIN = 30
 

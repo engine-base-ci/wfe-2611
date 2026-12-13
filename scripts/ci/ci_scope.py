@@ -56,7 +56,7 @@ from build_index import parse as parse_ticket  # noqa: E402
 import ci_scope_bundle, ci_scope_pending  # noqa: E402,E401  束の範囲の回の検査・同じ版のまだ入っていない束の試験を外す（2026-12-09）
 import web_select  # noqa: E402  web の組で流す試験を選ぶ（K-177）
 
-MAX_SHARDS = 6
+MAX_SHARDS = 12
 SHA = re.compile(r"[0-9a-f]{40}")
 IMPORT_EXT = (".ts", ".tsx", ".mts", ".mjs", ".js", ".json")
 CODE_EXT = (".ts", ".tsx", ".mts", ".mjs", ".js")
