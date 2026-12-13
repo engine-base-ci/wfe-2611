@@ -33,6 +33,11 @@ CONFIG_NAME = "author_gate.json"
 DOMAIN_SHOWN_MAX = 80                       # 出すドメインはここで切る
 UNSAFE_IN_DOMAIN = re.compile(r"[^A-Za-z0-9.-]")   # 出すときに「?」に替える文字（制御の文字・GitHub Actions の命令の形を出さない）
 SHORT_SHA = 7
+# push 済みで書き換えられないコミット（理由の無い例外は足さない・ticket_commit_gate.py の EXEMPT と同じ扱い）
+EXEMPT = {
+    "768257736f": "v1.0.5.1 の PM15・r/v1.0.5.1 に push 済み。PR #87 を持ち主が画面で合わせ、committer が GitHub でない squash になった（2026-12-13 PM15 の決め）",
+    "26615a4036": "v1.0.5.1 の PM15・r/v1.0.5.1 に push 済み。bundle.py plan --write の自動の合わせが件名に (#数) を付けなかった（スキル側で直す・2026-12-13 PM15 の決め）",
+}
 
 
 class GateError(Exception):
@@ -90,6 +95,8 @@ def authors_since(base_ref: str) -> tuple[list[tuple[str, str]], int]:
         if not rec:
             continue
         sha, mail, cname, cmail, parents, subject = (rec.split("\x1f", 5) + [""] * 6)[:6]
+        if any(sha.startswith(k) or k.startswith(sha) for k in EXEMPT):
+            continue
         if bundle_commits.github_pr_merge(cname, cmail, len(parents.split()), subject, bundles):
             merged += 1
             continue
