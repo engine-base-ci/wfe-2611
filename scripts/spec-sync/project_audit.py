@@ -103,17 +103,13 @@ def _covers(decl: str, rel: str) -> bool:
     return rel.startswith(d + "/")
 
 
-_TOKENS: dict = {}
-
-
-def check_tokens(M: dict, keys=CHECK_KEYS) -> tuple:
-    """検査が届く置き場の記述を、地図を 1 回だけ歩いて集める（成果物ごとに地図を歩き直すと 4,000 件 × 地図で CI が 17 分かかった・2026-12-13）。"""
-    ck = (id(M), tuple(keys))
-    if ck in _TOKENS:
-        return _TOKENS[ck]
-    out: list = []
+def checked(M: dict, rel: str, keys=CHECK_KEYS) -> bool:
+    """その成果物に検査（既定は機械の検査）が届いているか。"""
+    found = [False]
 
     def walk_obj(node):
+        if found[0]:
+            return
         if isinstance(node, dict):
             # 置き場を指すキーは file / path だけではない。
             # 台帳・例外・入力ファイルを別名で持つ節（exceptions・ledger・design・input …）を
@@ -122,26 +118,25 @@ def check_tokens(M: dict, keys=CHECK_KEYS) -> tuple:
                      ("file", "path", "mocks", "dir", "glob", "exceptions", "ledger",
                       "design", "input", "source", "catalog", "spec", "flow", "er")
                      if isinstance(node.get(k), str)]
-            if any(k in node for k in keys):
-                out.extend(decls)
+            has_check = any(k in node for k in keys)
+            if has_check and any(_covers(d, rel) for d in decls):
+                found[0] = True; return
             # command / gate の文字列に置き場が書いてある形（--mocks 06_mockup/v1 等）
+            if has_check and decls and any(rel == d or _covers(d, rel) for d in decls):
+                found[0] = True; return
             for k in [x for x in ("command", "gate", "ci_check", "check") if x in keys]:
                 v = str(node.get(k) or "")
                 if v:
-                    out.extend(re.findall(r"[\w./\-\u3000-\u9fff]+", v))
+                    for tok in re.findall(r"[\w./\-\u3000-\u9fff]+", v):
+                        if _covers(tok, rel) or tok == rel:
+                            found[0] = True; return
             for v in node.values():
                 walk_obj(v)
         elif isinstance(node, list):
             for v in node:
                 walk_obj(v)
     walk_obj(M)
-    _TOKENS[ck] = tuple(dict.fromkeys(out))
-    return _TOKENS[ck]
-
-
-def checked(M: dict, rel: str, keys=CHECK_KEYS) -> bool:
-    """その成果物に検査（既定は機械の検査）が届いているか。"""
-    return any(tok == rel or _covers(tok, rel) for tok in check_tokens(M, keys))
+    return found[0]
 
 
 def need_by_artifact(rel: str, decs: dict) -> int:
