@@ -26,7 +26,7 @@ GATE = str(ROOT / "scripts/ci/body_append_gate.py")
 BUILD_API = "05_flow/build_api.py"
 LEDGER_B = "scripts/ci/body_append_grandfather_build_api.json"
 # 作り手が読む入力（写す物）
-INPUTS = ["05_flow/build_api.py", "05_flow/screen_api.py", "05_flow/screen_api.d", "05_flow/flow.json",
+INPUTS = ["05_flow/build_api.py", "05_flow/stable_date.py", "05_flow/screen_api.py", "05_flow/screen_api.d", "05_flow/flow.json",
           "07_functional/screens.json", "07_functional/features.json", "07_functional/entities.json", "07_functional/traceability-matrix.json",
           "03_architecture/choke-points.json", "03_architecture/colrules.json", "07_qa/test-specs/errors.json", "08_api/db-columns.json"]
 # scripts/ci の部品（断片が import する部品も）は頭の段の *.py を全部写す
