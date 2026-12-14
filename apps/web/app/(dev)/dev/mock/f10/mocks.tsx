@@ -309,8 +309,8 @@ export const MOCKS: readonly MockEntry[] = [
     no: "5-2",
     screen: "company-settings",
     label: "設定：名前を直して保存した",
-    ticket: "K-831",
-    leaf: "K-831",
+    ticket: "K-1560",
+    leaf: "K-1560",
   },
   {
     id: "st-name-error",

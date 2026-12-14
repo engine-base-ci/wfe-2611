@@ -62,7 +62,7 @@ const OWNER: Record<string, string> = {
   "lg-failed": "K-825",
   "lg-manager": "K-825",
   "st-view": "K-831",
-  "st-name-saved": "K-831",
+  "st-name-saved": "K-1560", // 持ち主を K-831 から替えた（K-1560・G68・PM の決め 案 A。見た目は変えない）
   "st-name-error": "K-831",
   "st-logo": "K-831",
   "st-perm": "K-831",
