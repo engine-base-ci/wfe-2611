@@ -185,18 +185,19 @@ test("K1152-STG-02 F5 とまたぐ（本物の PC の輪）：PC をつなぐ �
   });
   pc.startLoop();
   // K-1512（v1.0.5）：輪は 1 往復の確かめに偽の AI で答える → usable が ready（札「使える」）になり、つなぐ小窓は自分で閉じる。
-  //   つながった印は一覧の行の state（live）と札で見る（読み上げの「つながっています」は usable の無い前の答えだけ）
+  //   小窓が開いている間、引き取った行は一覧に並ばない（use-connect-pc.ts の listed）ので、先に小窓が閉じるのを LIMIT.usable まで待ち、
+  //   それから一覧の行の state（live）と札を見る（読み上げの「つながっています」は usable の無い前の答えだけ）
+  await expect(
+    page.getByRole("dialog", { name: "PC をつなぐ", exact: true }),
+    "1 往復の確かめが通って使えるになったら小窓は自分で閉じる",
+  ).toHaveCount(0, { timeout: LIMIT.usable });
   const row = pcRow(page, pc.label);
-  await expect(row, "輪の最初の合図で行が自分で live").toHaveAttribute("data-state", "live", {
+  await expect(row, "小窓が閉じた後の一覧で行が live").toHaveAttribute("data-state", "live", {
     timeout: LIMIT.firstView,
   });
   await expect(pcPill(page, pc.label), "1 往復の確かめが通って札が「使える」").toHaveText(MSG.usable, {
     timeout: LIMIT.usable,
   });
-  await expect(
-    page.getByRole("dialog", { name: "PC をつなぐ", exact: true }),
-    "使えるになったら小窓は自分で閉じる",
-  ).toHaveCount(0);
   const title = `見積を送る 統合テスト ${held.key}`;
   const t = await createTicket(page, me, title, BODY);
   expect(await clickAndAnswer(page, delegateBtn(page), DELEGATE_RE), "任せる口が受ける（201）").toBe(201);

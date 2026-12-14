@@ -134,44 +134,59 @@ class StagingSpecsFollowScreens(unittest.TestCase):
             "pc.claim(await codeOnScreen(page))",
             "hasText: MSG.paired",
             "await pc.beat()",
-            'toHaveAttribute("data-state", "live"',
-            "toHaveText(MSG.probing)",
+            "name: MSG.trip",
+            'toHaveAttribute("data-state", "done"',
+            "toContainText(MSG.replied)",
+            'toHaveAttribute("data-state", "now")',
             "await expect(connect, ",
             'page.goto("/setup/bridge")',
+            'toHaveAttribute("data-state", "live"',
+            "toHaveText(MSG.probing)",
         ]
         at = [body.find(x) for x in order]
         for x, i in zip(order, at):
             self.assertGreaterEqual(i, 0, f"K1151-STG-01 に {x} が在る")
-        self.assertEqual(at, sorted(at), "引き取り → 小窓の 2 段目 → 知らせ → 行が live → 札「確かめています」→ 小窓は開いたまま → PC と使った量、の順")
+        self.assertEqual(at, sorted(at), "引き取り → 小窓の 2 段目 → 知らせ → 小窓の 3 段目（1 つ目が済み・2 つ目がいま）→ 小窓は開いたまま → "
+                                         "PC と使った量を開き直す → 行が live → 札「確かめています」、の順（小窓が開いている間は新しい行が一覧に並ばない）")
         self.assertRegex(body, r'const connect = page\.getByRole\("dialog", \{ name: "PC をつなぐ", exact: true \}\);',
                          "小窓は題「PC をつなぐ」で選ぶ")
+        self.assertRegex(body, r'connect\.getByRole\("list", \{ name: MSG\.trip, exact: true \}\)\.getByRole\("listitem"\)',
+                         "知らせの印は小窓の中の 3 段目の進み（1 往復の確かめ）で見る")
         self.assertRegex(body, r"await expect\(connect, [^\n]*\)\.toBeVisible\(\);", "確かめに答えない間は小窓が開いたまま（使えるにしか閉じない）")
         self.assertRegex(body, r"connect\.getByRole\(\"status\"\)\.filter\(\{ hasText: MSG\.paired \}\)", "2 段目の知らせは小窓の中の status")
+        self.assertNotRegex(body.split('page.goto("/setup/bridge")', 1)[0], r"pcRow\(|pcPill\(",
+                            "小窓が開いている間は一覧の行を見ない（新しい行は並ばない）")
 
     def test_K1552_FM_003_own_ticket_order_with_the_loop(self) -> None:
         body = body_of(SPEC_OWN, "K1152-STG-02")
         order = [
             "pc.claim(await codeOnScreen(page))",
             "pc.startLoop()",
+            '"PC をつなぐ"',
             'toHaveAttribute("data-state", "live"',
             "toHaveText(MSG.usable",
-            '"PC をつなぐ"',
             "createTicket(page, me",
             "clickAndAnswer(page, delegateBtn(page)",
         ]
         at = [body.find(x) for x in order]
         for x, i in zip(order, at):
             self.assertGreaterEqual(i, 0, f"K1152-STG-02 に {x} が在る")
-        self.assertEqual(at, sorted(at), "引き取り → 輪 → 行が live → 札「使える」→ 小窓が閉じる → チケットを作る → 任せる、の順（使えるになってから仕事を渡す）")
-        self.assertRegex(body, r"toHaveText\(MSG\.usable, \{\s*timeout: LIMIT\.usable,?\s*\}\)", "1 往復の確かめは LIMIT.usable まで待つ")
+        self.assertEqual(at, sorted(at), "引き取り → 輪 → 小窓が閉じる（使えるになった）→ 行が live → 札「使える」→ チケットを作る → 任せる、の順"
+                                         "（行は小窓が閉じてから並ぶ・使えるになってから仕事を渡す）")
+        self.assertRegex(body, r'page\.getByRole\("dialog", \{ name: "PC をつなぐ", exact: true \}\),\s*"[^"]+",\s*\)\.toHaveCount\(0, \{ timeout: LIMIT\.usable \}\);',
+                         "使えるになったら小窓は自分で閉じる。1 往復の確かめは LIMIT.usable まで待つ")
+        first_usable = body.find("timeout: LIMIT.usable")
+        self.assertGreaterEqual(first_usable, 0, "LIMIT.usable の待ちが在る")
+        self.assertLess(first_usable, body.find('toHaveAttribute("data-state", "live"'),
+                        "行の live を見る前に LIMIT.usable まで待つ（行は ready で小窓が閉じて初めて並ぶ・30 秒で赤にしない）")
+        self.assertRegex(body, r"toHaveText\(MSG\.usable, \{\s*timeout: LIMIT\.usable,?\s*\}\)", "札「使える」も LIMIT.usable まで待つ")
         self.assertRegex(code(SPEC_OWN), r"usable: 60_000", "1 往復の確かめの待ちは 60 秒（Bridge の確かめの上限 120 秒・口の 180 秒より短い）")
-        self.assertRegex(body, r'page\.getByRole\("dialog", \{ name: "PC をつなぐ", exact: true \}\),\s*"[^"]+",\s*\)\.toHaveCount\(0\);',
-                         "使えるになったら小窓は自分で閉じる")
         self.assertNotIn("startLoop(", body_of(SPEC_OWN, "K1152-STG-01"), "1 本目は PC を使わない")
 
     def test_K1552_FM_004_pc_marks_match_the_screen_code(self) -> None:
-        usable, cards, dialog, parts, hook = (read(PC / f) for f in
-                                              ("usable.ts", "pc-cards.tsx", "connect-dialog.tsx", "pc-row-parts.tsx", "use-connect-pc.ts"))
+        usable, cards, dialog, parts, hook, pc_page, steps = (read(PC / f) for f in
+                                                              ("usable.ts", "pc-cards.tsx", "connect-dialog.tsx", "pc-row-parts.tsx",
+                                                               "use-connect-pc.ts", "connect-pc.tsx", "verify-steps.tsx"))
         setup, own = msgs(code(SPEC_SETUP)), msgs(code(SPEC_OWN))
         self.assertIn(f'export const PAIRED_TEXT = "{setup["paired"]}";', usable, "小窓の 2 段目の字は usable.ts の PAIRED_TEXT")
         self.assertIn(f'checking: {{ tone: "progress", text: "{setup["probing"]}" }}', usable, "checking の札の字")
@@ -184,6 +199,16 @@ class StagingSpecsFollowScreens(unittest.TestCase):
         self.assertRegex(cards, r'className="k-pc-pill" data-tone=\{p\.tone\}>\s*\{p\.text\}', "行の札は k-pc-pill に pillOf の字")
         self.assertIn('className="k-pc-pill k-pc-pill-off"', cards, "「いつも使う」の押せない札は k-pc-pill-off を持つ")
         self.assertRegex(hook, r'freshUsable === "ready"', "小窓が自分で閉じるのは新しい行が ready になったとき")
+        self.assertRegex(hook, r'dialogOpen && where === "web"\s*\?\s*\(devices \?\? \[\]\)\.filter\(\(d\) => openIds\.current\.has\(d\.id\) \|\| usableOf\(d\) === null\)',
+                         "小窓が開いている間は、後から出た行（usable の在る答え）を一覧に並べない（試験が一覧の行を小窓の後で見る訳）")
+        self.assertIn("devices={s.listed}", pc_page, "一覧に並べるのは listed")
+        self.assertIn("check={s.fresh ? stepsOf(s.fresh) : null}", pc_page, "小窓の 3 段目は新しい行の進み")
+        self.assertIn('if (u === "checking") return o?.verify === "checking" || o?.verify === "ready" ? roundTrip(2) : roundTrip(1);', usable,
+                      "verify を渡さない小窓では checking が roundTrip(1)（1 つ目が済み・2 つ目がいま）")
+        self.assertRegex(usable, rf'const ROUND_TRIP = \["{re.escape(setup["replied"])}", ', "1 往復の 1 段目の字")
+        self.assertIn(f'<VerifySteps label="{setup["trip"]}" steps={{check}} />', dialog, "小窓の 3 段目の進みの読み上げの名前")
+        self.assertIn('<ol className="k-v105-steps" aria-label={label}>', steps, "進みは名前つきの list")
+        self.assertIn("<li key={s.text} data-state={s.state}>", steps, "段の state は li の data-state")
         self.assertRegex(cards, r'u === "ready" \? `使えます：\$\{name\}` : !u && d\.state === "live" \? `つながっています：\$\{name\}`',
                          "読み上げの「つながっています」は usable の無い前の答えだけ（試験が待たない訳）")
 
