@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/components/k/kselect.tsx",
+    "apps/web/components/k/select.tsx",
+    "apps/web/tests/k/k1427-priority-pick.spec.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1559-kselect-name.test.ts",
+    "apps/web/tests/k/k1427-priority-pick.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/test/k1559-kselect-name.test.ts": "共通の選ぶ欄（components/k/kselect.tsx・select.tsx）をサーバーで描いて欄の aria-label を見る。apps/web/tests/k/k1427-priority-pick.spec.ts の手伝い host と、画面のコード（apps/web の features・app・components・lib）の .ts・.tsx を readFileSync で字として読み、host の待ちの順と Base UI の選ぶ欄を直に読む所を照らす（K-1559）"
+ }
+}
