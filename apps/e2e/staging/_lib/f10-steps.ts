@@ -4,7 +4,10 @@
 //   写しを置いた訳は steps.ts と同じ（中間テストの道具は DB・手元の受け箱・送り元の付け替えを前提にする。staging では DB を読まない・PM の決め 2）。
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。
 //   画面の名前は K-809・K-818・K-821・K-822・K-831・K-839・K-840 の仕様の表とモック（/dev/mock/f10）から（実装から書かない）。
-//   staging の最初の回で違えば、ここを直す（試験は直さない）
+//   staging の最初の回で違えば、ここを直す（試験は直さない）。
+//   v1.0.5.2（K-1557）：本線の画面に合わせた。選ぶ欄は共通の KSelect（Base UI の button role=combobox・素の <select> は無い・K-1428・K-1435）なので
+//   ▾ を押して開いた一覧の role=option を押す。確かめの小窓（招待を取り消す・止める・戻す）は部品 Confirm（role=alertdialog）。
+//   メンバーの画面はグループごとに畳まれる（開くのは自分の主のグループだけ・initialOpen）ので、開いてから行を探す
 import { expect, type Locator, type Page } from "@playwright/test";
 import { totpOf } from "./handover-steps";
 import { h1, pathOf, type Person } from "./steps";
@@ -82,9 +85,22 @@ export const notice = (page: Page, text: string | RegExp): Locator =>
   page.getByRole("status").filter({ hasText: text });
 
 // ---------------------------------------------------------------- メンバーの画面（K-809・K-818・D-154.63）
+/** 共通の選ぶ欄（components/k の KSelect）の一覧の 1 つ（▾ を押して開いた portal の role=option） */
+export const option = (page: Page, label: string): Locator => page.getByRole("option", { name: label, exact: true });
+/** 共通の選ぶ欄で 1 つ選ぶ：▾（button role=combobox）を押し、開いた一覧の role=option を押す */
+export async function pickIn(page: Page, trigger: Locator, label: string): Promise<void> {
+  await trigger.click();
+  await option(page, label).click();
+}
+/** メンバーの画面を開き、畳まれたグループを全部開く（行はグループを開いたときだけ描かれる） */
 export const openMembers = async (page: Page): Promise<void> => {
   expect((await page.goto("/members"))?.status(), "メンバーの画面が開ける").toBe(200);
   await expect(h1(page, "メンバー")).toBeVisible();
+  await expect(page.locator(".k-f10m-group").first(), "グループの並びが読み終わる").toBeVisible();
+  const closed = page.locator('button.k-f10m-toggle[aria-expanded="false"]');
+  const n = await closed.count();
+  for (let i = 0; i < n; i += 1) await closed.first().click();
+  await expect(closed, "グループを全部開いた").toHaveCount(0);
 };
 /** 人か招待の 1 行（招待中の行はメール・人の行は名前とメールを持つ） */
 export const memberRow = (page: Page, text: string): Locator => page.locator("li.k-f10m-row").filter({ hasText: text });
@@ -106,16 +122,18 @@ export async function resendInvite(page: Page, email: string): Promise<number> {
 export async function revokeInvite(page: Page, email: string): Promise<number> {
   await openMembers(page);
   await memberRow(page, email).getByRole("button", { name: "取り消す", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "招待を取り消しますか" });
+  const d = page.getByRole("alertdialog", { name: "招待を取り消しますか", exact: true });
   const res = page.waitForResponse((r) => r.request().method() === "DELETE" && REVOKE_RE.test(apiPath(r.url())));
   await d.getByRole("button", { name: "招待を取り消す", exact: true }).click();
   return (await res).status();
 }
-/** 人の行の役割の ▾ から役割を選ぶ（本人確認の取り直しを挟む） */
+/** 人の行の役割の ▾（共通の選ぶ欄・名前「〇〇の役割」・K-1428）を開いて役割を選ぶ。選ぶと口が呼ばれる（本人確認の取り直しを挟む） */
 export async function changeRole(page: Page, who: Person, role: string, me: Person, secret: string): Promise<Pressed> {
   await openMembers(page);
-  await page.getByRole("button", { name: new RegExp(`^${esc(who.name)}の役割を変える`) }).click();
-  return pressWithStepUp(page, page.getByRole("menuitem", { name: role, exact: true }), "PATCH", ROLE_RE, me, secret);
+  await memberRow(page, who.email)
+    .getByRole("combobox", { name: `${who.name}の役割`, exact: true })
+    .click();
+  return pressWithStepUp(page, option(page, role), "PATCH", ROLE_RE, me, secret);
 }
 /** 人の行の「⋯」から項目を押し、メンバーの 1 人の画面（/members/<id>?do=…）へ移る。その人の id を返す */
 export async function openFromMore(
@@ -129,23 +147,23 @@ export async function openFromMore(
   await expect.poll(() => pathOf(page), "メンバーの 1 人の画面へ移る").toMatch(/^\/members\/[0-9a-f-]{36}$/);
   return pathOf(page).split("/").pop()!;
 }
-/** 止める確かめの小窓の「本人確認して止める」 */
-export const suspendButton = (page: Page): Locator =>
+/** その人を止める確かめの小窓（部品 Confirm・role=alertdialog）の「本人確認して止める」 */
+export const suspendButton = (page: Page, who: Person): Locator =>
   page
-    .getByRole("dialog", { name: /を一時的に止めますか$/ })
+    .getByRole("alertdialog", { name: `${who.name} さんを一時的に止めますか`, exact: true })
     .getByRole("button", { name: "本人確認して止める", exact: true });
-/** 止まっている帯の「戻す」→ 戻す確かめの小窓を開き、その「本人確認して戻す」を返す */
-export async function resumeButton(page: Page): Promise<Locator> {
+/** 止まっている帯の「戻す」→ その人を戻す確かめの小窓（role=alertdialog）を開き、その「本人確認して戻す」を返す */
+export async function resumeButton(page: Page, who: Person): Promise<Locator> {
   await page.getByRole("button", { name: "戻す", exact: true }).click();
   return page
-    .getByRole("dialog", { name: /を戻しますか$/ })
+    .getByRole("alertdialog", { name: `${who.name} さんを戻しますか`, exact: true })
     .getByRole("button", { name: "本人確認して戻す", exact: true });
 }
 /** 外す小窓で、全部の引き継ぎ先に人を選び、「本人確認して外す」を返す */
 export async function removeButton(page: Page, who: Person, heir: Person): Promise<Locator> {
   const d = page.getByRole("dialog", { name: `${who.name} さんをワークスペースから外す` });
   await expect(d, "外す小窓が開く").toBeVisible();
-  await d.getByRole("combobox", { name: "全部の引き継ぎ先", exact: true }).selectOption({ label: heir.name });
+  await pickIn(page, d.getByRole("combobox", { name: "全部の引き継ぎ先", exact: true }), heir.name);
   return d.getByRole("button", { name: "本人確認して外す", exact: true });
 }
 
