@@ -8,7 +8,19 @@
 import { expect, type Locator, type Page, type Response } from "@playwright/test";
 import type { StagingPc } from "./bridge";
 import { completeNow, showSpecs, specBox, startDoing, toggleSpec } from "./f4-steps";
-import { codeOnScreen, fillDue, h1, jst, kPick, openConnect, pathOf, pcPill, pcRow, readAs, type Person } from "./steps";
+import {
+  codeOnScreen,
+  fillDue,
+  h1,
+  jst,
+  kPick,
+  openConnect,
+  pathOf,
+  pcPill,
+  pcRow,
+  readAs,
+  type Person,
+} from "./steps";
 
 export { completeNow, showSpecs, specBox, startDoing, toggleSpec };
 
