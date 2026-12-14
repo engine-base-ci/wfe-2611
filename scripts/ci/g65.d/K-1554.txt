@@ -1,0 +1,1 @@
+python3 scripts/ci/k1554_staging_daily_test.py

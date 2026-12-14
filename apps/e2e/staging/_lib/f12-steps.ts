@@ -28,9 +28,14 @@ export async function openHelp(page: Page): Promise<number | null> {
 export async function askOnScreen(page: Page, title: string, body: string): Promise<number> {
   await page.getByRole("button", { name: "問い合わせる", exact: true }).first().click();
   await expect(askDialog(page)).toBeVisible();
-  await askDialog(page).getByLabel("何について", { exact: true }).selectOption("うまく動かない");
-  await askDialog(page).getByLabel("題", { exact: true }).fill(title);
-  await askDialog(page).getByLabel("内容", { exact: true }).fill(body);
+  // 何について は共通の選ぶ欄（KSelect・button role=combobox・<select> ではない・K-1435）：押して一覧の行を選び、欄に選んだ字が出るまで待つ。一覧は小窓の外に出る（portal）
+  const kind = askDialog(page).getByRole("combobox", { name: "何について", exact: true });
+  await kind.click();
+  await page.getByRole("option", { name: "うまく動かない", exact: true }).click();
+  await expect(kind).toContainText("うまく動かない");
+  // 題・内容は必須の欄で、見出しの字は「題*」「内容*」（印 * は読み上げない）。getByLabel の exact は印を含む字で比べて当たらないので、読み上げの名前で探す
+  await askDialog(page).getByRole("textbox", { name: "題", exact: true }).fill(title);
+  await askDialog(page).getByRole("textbox", { name: "内容", exact: true }).fill(body);
   return clickFor(page, askDialog(page).getByRole("button", { name: "送る", exact: true }), INQUIRIES_RE, "POST");
 }
 
