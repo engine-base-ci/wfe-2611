@@ -9276,6 +9276,64 @@
    "tests": [
     "scripts/ci/k1550_favicon_stones_test.py"
    ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k1151-setup-pc-vault.spec.ts",
+    "apps/e2e/staging/k1152-own-ticket-talk.spec.ts",
+    "apps/web/features/F3/connect-pc/",
+    "apps/web/features/F3/credentials/",
+    "apps/web/features/F4/create-ticket/",
+    "apps/web/features/F4/doc/",
+    "apps/web/features/F5/approve-complete/",
+    "apps/web/features/F6/",
+    "apps/web/components/k/",
+    "packages/errors/src/catalog.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1552_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k596-daily.spec.ts",
+    "apps/e2e/staging/_lib/daily-steps.ts",
+    "apps/web/components/k/date-field.tsx",
+    "apps/web/components/k/shell.tsx",
+    "apps/web/features/F1/sign-up/signup-waiting.tsx",
+    "apps/web/features/F4/detail-more/views.tsx",
+    "apps/web/features/F4/due/dates.ts",
+    "apps/web/features/F4/ticket-list/filter-bar.tsx",
+    "apps/web/features/F5/approve-complete/decide.tsx",
+    "apps/web/features/F7/delete/delete-dialogs.tsx",
+    "apps/web/features/F7/delete/undo-toast.tsx",
+    "apps/web/features/F7/delete/use-ticket-delete.ts",
+    "apps/web/features/F7/due/due-dates.ts",
+    "apps/web/features/F7/due/due-popover.tsx",
+    "apps/web/features/F7/due/due-slot.tsx",
+    "apps/web/features/F7/due/use-due-change.ts",
+    "apps/web/features/F7/notice/notice-panel.tsx",
+    "apps/web/features/F7/notice/notice-text.ts",
+    "apps/web/features/F7/saved/save-view-dialog.tsx",
+    "apps/web/features/F7/search/search-panel.tsx",
+    "packages/errors/src/catalog.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1554_staging_daily_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k773-f5.spec.ts",
+    "apps/e2e/staging/_lib/**",
+    "apps/web/features/**",
+    "apps/web/components/**",
+    "apps/web/app/**",
+    "apps/web/lib/**"
+   ],
+   "tests": [
+    "scripts/ci/k1556_staging_f5_test.py"
+   ]
   }
  ],
  "reads_ok": {
@@ -9870,7 +9928,10 @@
   "apps/web/test/k1542-fetch-latest.test.ts": "字の検査（K1542-SH-001・002）が apps/web の app・components・features・lib の .ts・.tsx を readFileSync で字として読み、staleTime 0 の qc.fetchQuery が残らないことと 4 ファイルが fetchLatest を使うことを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1542",
   "apps/web/test/k1543-held-answer.test.ts": "字の検査（K1543-WT-001〜004）が apps/web/tests/k/k1341-shell-host.spec.ts と apps/web/tests/k/k1338-welcome.spec.ts を readFileSync で字として読み、放す約束（gate()）を口を止める前に作る形を見る。WT-003 は apps/web/test/_lib/wait-class.ts の walk で apps/web/tests の .ts の全部を字として読み、route( の手当ての中で外の let に放す関数を入れる所を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1543",
   "apps/web/test/k1548-align-focus.test.ts": "字の検査（K1548-WT-001・002）が apps/web/tests/k/k587-doc-editor-format.spec.ts・apps/web/tests/k/doc-tools-kit.ts と apps/web/tests の .ts の全部を readFileSync で字として読み、『寄せ』をマウスで選んだ後に焦点が本文に戻ったのを確かめてからキーを押すかを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1548",
-  "scripts/ci/k1550_favicon_stones_test.py": "ロゴ一式の SVG と頁・頭の画像・Bridge のアイコンの字と画素を読み、作り手 make-icons.mjs を一時の置き場の写しで node で流す（K-1550）"
+  "scripts/ci/k1550_favicon_stones_test.py": "ロゴ一式の SVG と頁・頭の画像・Bridge のアイコンの字と画素を読み、作り手 make-icons.mjs を一時の置き場の写しで node で流す（K-1550）",
+  "scripts/ci/k1552_staging_spec_test.py": "staging の統合テスト K1151・K1152 の字と、画面のコード（apps/web の app・components・lib・features。下絵 (dev) と試験を除く）と正本の目録 packages/errors/src/catalog.ts を字で読み、選ぶ印と比べる文が画面に在るかを照らす（K-1552）",
+  "scripts/ci/k1554_staging_daily_test.py": "apps/e2e/staging の k596-daily.spec.ts・_lib/daily-steps.ts と、git ls-files の apps/web の製品の .ts・.tsx と packages/errors/src/catalog.ts を読み、道具が引く画面の字が本線の画面に在るかを照らす。node で日付の 2 行を流す（K-1554）",
+  "scripts/ci/k1556_staging_f5_test.py": "staging の統合テスト k773-f5.spec.ts と道具 apps/e2e/staging/_lib の .ts、画面のコード（apps/web の features・components・app・lib の .ts・.tsx）を字として読み、試験が当てる名前が画面に在るか・読む道具の名前が在るかを見る（K-1556）"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",

@@ -5,7 +5,8 @@
 //   流れるのは main から手で起こす staging-e2e.yml の回だけ（K-204・K-65・K-418 と同じ）。「できた」はその回の JUnit で決める。チケットの CI（枝）では流れない。
 //   ★試験のための抜け道を作らない：page.route を使わない・製品に試験用の分かれ道を足さない・DB は読みも書きもしない（確かめは画面・同じブラウザからの口の読み直し・Resend の記録だけ）・固定の待ちを置かない。
 //   ★記録に出さない：住所・宛先・確認のリンク・鍵・パスワード・認証アプリの鍵（_lib/scrub-reporter.ts が伏せ直す）。
-//   人は steps.ts の person。2 段階は画面で付ける（_lib/daily-steps.ts）。PC は組み立てた Bridge（K-97・_lib/bridge.ts）の輪。AI は偽の Claude Code（D-141.1）。
+//   人は steps.ts の person。2 段階は画面で付ける（_lib/auth-steps.ts の enterWithTwoFactor・K-1551 が直す。daily-steps.ts は写しを持たない・K-1554）。PC は組み立てた Bridge（K-97・_lib/bridge.ts）の輪。AI は偽の Claude Code（D-141.1）。
+//   期限は詳細の属性の日付の欄（K-1455）から変える（K-1554：前の「期限を変える」ボタンは本線に無い）。画面の字は scripts/ci/k1554_staging_daily_test.py が本線の画面のコードと照らす。
 //   試験が作った人・会社・PC・チケットは staging に残す（名前に「統合テスト」）。1 回の通しで登録 2 人・メール 4 通（登録の確認 2・登録完了 2）。
 //   行 ID（K596-STG-NN）を試験の名前の頭に持つ。03（期限切れの炎・今日までの札）・04（権限を外した直後）は staging では作れないので試験を持たない（チケットの judge-skip）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。直すのは道具（_lib）と設定の側
@@ -17,6 +18,8 @@ import {
   bell,
   changeDue,
   deleteHere,
+  jstYmd,
+  mmddOf,
   noticeBox,
   openBell,
   pressAndAnswer,
@@ -33,9 +36,10 @@ import {
   delegateBtn,
   execBand,
   h1,
-  liveOn,
   openConnect,
   pathOf,
+  pcPill,
+  pcRow,
   person,
   readAs,
 } from "./_lib/steps";
@@ -89,9 +93,11 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
     message: null,
   });
   pc.startLoop();
-  await expect(liveOn(page), "輪の最初の合図で画面が自分で変わる").toContainText(pc.label, {
+  const row = pcRow(page, pc.label);
+  await expect(pcPill(row), "輪の最初の合図で画面が自分で変わる：PC の行の札が「使える」").toHaveText("使える", {
     timeout: LIMIT.firstView,
   });
+  await expect(row, "PC の行は生きている").toHaveAttribute("data-state", "live");
   // チケットを作る → AI に任せる → 承認待ち
   await page.goto("/tickets");
   const t = await createTicket(page, me, title, BODY);
@@ -103,14 +109,14 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
   await page.goto("/tickets");
   await expect(bell(page), "鈴に未読の数が付く").toHaveAttribute("aria-label", /^お知らせ（\d+ 件）$/);
   await openBell(page);
-  const row = noticeBox(page)
+  const notice = noticeBox(page)
     .getByRole("link")
     .or(noticeBox(page).getByRole("button"))
     .filter({ hasText: MSG.approvalText });
-  await expect(row, "承認待ちの行が 1 つ").toHaveCount(1);
+  await expect(notice, "承認待ちの行が 1 つ").toHaveCount(1);
   // 数は「押す前から 1 減る」で比べる：PC をつなぐと本物の口が「PC をつなぎました」のお知らせ（bridge.connected・未読）を書くので、押した後の数は 0 にならない。staging では DB を触れず消せない
   const unreadBefore = unreadOf(await readAs(page, "/shell"));
-  expect(await pressAndAnswer(page, row, "PATCH", NOTICE_RE), "既読の口が受ける（200）").toBe(200);
+  expect(await pressAndAnswer(page, notice, "PATCH", NOTICE_RE), "既読の口が受ける（200）").toBe(200);
   await expect.poll(() => pathOf(page), "押した行のチケットの詳細へ").toBe(`/tickets/${t}`);
   await expect(h1(page, title)).toBeVisible();
   expect(unreadBefore, "押す前の数は承認待ちのお知らせを含む").toBeGreaterThanOrEqual(1);
@@ -136,11 +142,24 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
     page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("link", { name: viewName }),
   ).toHaveCount(1);
   expect(JSON.stringify((await readAs(page, "/saved_views")).data), "口の読み直しに 1 件").toContain(viewName);
-  // 期限を変える（理由つき）
+  // 期限を変える（理由つき）：属性の日付の欄 →「明日」→ 期限を変える小窓 → 理由 →「MM/DD にする」
   await page.goto(`/tickets/${t}`);
   await expect(h1(page, title)).toBeVisible();
-  expect(await changeDue(page, "明日", "先方の返事待ちで 1 日待ちます"), "期限の口が受ける（200）").toBe(200);
-  await expect(page.getByText(/期限を \d{2}\/\d{2} に変えました/)).toBeVisible();
+  // 明日は押す前と後で読む（日本の 0 時をまたぐ回は 2 つのどちらか・K-1364 の教え）
+  const before = jstYmd(Date.now(), 1);
+  const due = await changeDue(page, "明日", "先方の返事待ちで 1 日待ちます");
+  const after = jstYmd(Date.now(), 1);
+  expect(due.status, "期限の口が受ける（200）").toBe(200);
+  expect([mmddOf(before), mmddOf(after)], "小窓の「MM/DD にする」が明日の日").toContain(due.shown);
+  await expect(page.getByText(`期限を ${due.shown} に変えました`), "小さな知らせが押した日で出る").toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        ((await readAs(page, `/tickets/${t}`)).data as { ticket?: { due_on?: string | null } } | null)?.ticket
+          ?.due_on ?? null,
+      "別の GET の読み直しで期限が明日",
+    )
+    .toMatch(new RegExp(`^(${before}|${after})$`));
   // 消す → 直後のお知らせの「元に戻す」
   expect(await deleteHereAndUndo(page, t, title), "戻す口が受ける（201）").toBe(201);
   await expect(h1(page, title), "戻した詳細に題名が出る").toBeVisible();
