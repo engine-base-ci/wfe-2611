@@ -12,7 +12,8 @@
 //   WT-001〜005 共通の選ぶ欄 KSelect（と前の名前の Select）は、項目名が字のとき、欄（Trigger）に aria-label＝項目名を持つ。
 //          aria-labelledby の指す id が頁に無いときも、読み上げの名前は aria-label の項目名になる（useId の値に依らない）
 //   WT-006 Base UI の選ぶ欄（select・combobox）を直に使うのは components/k/kselect.tsx だけ（ほかの所が同じ穴を持たない）
-//   WT-007・008 K1427 の試験の手伝い host が、表が見えた後に 手当ての門 → 優先度の口 1 回 → 押せる → 読み上げの名前 の印を順に待つ
+//   WT-007・009〜011 K1427 の試験の手伝い host が、表が見えた後に 手当ての門・優先度の口 1 回・押せる・読み上げの名前 の印を順に待つ
+//   WT-008 host の待ちを照らす道具 checkHost が、待たない形と順の違う形を見落とさない
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type ReactNode } from "react";
@@ -142,8 +143,27 @@ describe("K-1559 選ぶ欄の読み上げの名前は useId に依らない", ()
 });
 
 describe("K-1559 K1427 の試験の手伝い host の待ち", () => {
-  it("K1559-WT-007 時間：本物の木の k1427-priority-pick.spec.ts の host は、表を開いた後に 手当ての門 → 優先度の口 1 回 → 押せる → 読み上げの名前「優先度」を順に待つ（違反が空）", () => {
-    expect(checkHost(readFileSync(join(ROOT, SPEC), "utf8"))).toEqual([]);
+  const real = (): string[] => checkHost(readFileSync(join(ROOT, SPEC), "utf8"));
+  const about = (out: string[], what: string): string[] => out.filter((v) => v.includes(what));
+  it("K1559-WT-007 時間：本物の木の k1427-priority-pick.spec.ts の host は、表を開いた後に手当ての門が外れるのを待つ（hydrated を ../_lib/hydrated から読む・時間を決めた待ちが無い）", () => {
+    const out = real();
+    expect(about(out, "hydrated")).toEqual([]);
+    expect(about(out, "表を開く")).toEqual([]);
+    expect(about(out, "手当て")).toEqual([]);
+    expect(about(out, "時間を決めた待ち")).toEqual([]);
+    expect(about(out, "host が無い")).toEqual([]);
+  });
+  it("K1559-WT-009 時間：本物の host は、手当ての門の後に優先度の口が 1 回答えたのを待つ", () => {
+    expect(about(real(), "優先度の口")).toEqual([]);
+  });
+  it("K1559-WT-010 対象の状態：本物の host は、口の答えの後に優先度の行（pairOf）の中の選ぶ欄が押せるのを待つ", () => {
+    const out = real();
+    expect(about(out, "押せる")).toEqual([]);
+    expect(about(out, "pairOf")).toEqual([]);
+  });
+  it("K1559-WT-011 失敗：本物の host は、押せるのを待った後に選ぶ欄の読み上げの名前が「優先度」かを確かめる（host の違反が全部で空）", () => {
+    expect(about(real(), "読み上げの名前")).toEqual([]);
+    expect(real()).toEqual([]);
   });
   it("K1559-WT-008 守り：作りもの（前の host・順が違う host・host が無い字）には違反を出す", () => {
     const before = [
