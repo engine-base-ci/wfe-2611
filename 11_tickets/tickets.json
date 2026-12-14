@@ -36890,8 +36890,7 @@
    "choke_points": [],
    "choke_none": "試験のチケット。触る関門は中の操作のチケット（K-674〜K-720）が持つ。試験が外へ出るのは staging の画面と口・Resend の記録を読む口・組み立てた Bridge の輪（偽の AI）だけ",
    "tests": [
-    "apps/e2e/staging/k716-f9.spec.ts",
-    "scripts/ci/k716_staging_spec_test.py"
+    "apps/e2e/staging/k716-f9.spec.ts"
    ],
    "carry": [
     "apps/e2e/staging/_lib/f9-steps.ts"
