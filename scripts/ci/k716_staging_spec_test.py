@@ -124,7 +124,7 @@ class F9StagingShape(unittest.TestCase):
         # 決め手の画面の名前（下絵 v2 と各画面の葉の仕様の表）が道具に在る。staging の最初の回で違えば直すのは道具
         names = ["ナレッジの木", "会社の棚", "自分の棚", "の棚にページかフォルダを足す", "ページかフォルダを足す", "書き始める", "1 行の説明",
                  "書き終える", "似たページがあります", "このまま作る", "必ず守る", "写して直す", "見直すページ", "まだ完了にできません",
-                 "種別を足す", "状態を足す", "項目を足す", "どの種別で出すか", "チケットの設定", "k-f9m-head", "/knowledge?view=admin&list=review"]
+                 "種別を足す", "状態を足す", "項目を足す", "どの種別で出すか", "チケットの設定", "k-f10m-toggle", "/knowledge?view=admin&list=review"]
         steps = read(STEPS)
         for n in names:
             self.assertIn(n, steps, f"f9-steps.ts に画面の名前「{n}」が在る")
@@ -140,6 +140,39 @@ class F9StagingShape(unittest.TestCase):
             self.assertTrue((ROOT / "scripts" / "ci" / script).is_file(), f"{script} が在る")
             self.assertTrue((ROOT / "11_tickets" / f"{ticket}.md").is_file(), f"{ticket} の md が在る")
 
+
+    # ---------------------------------------------------------------- K-1555（v1.0.5.2）：道具と試験を本線の画面に合わせた後、古い形に戻らない・道具の名前が画面に在る
+    def test_K1555_FM_001_no_stale_shapes(self) -> None:
+        steps = code(STEPS)
+        stale = {
+            r"\.selectOption\(": "selectOption（種別・担当者は共通の選ぶ欄 KSelect・K-1442。<select> ではない）",
+            r"getByRole\(\s*\"textbox\",\s*\{\s*name:\s*\"期限\"": "textbox「期限」（作る面の期限は共通の日付の欄 DateField・K-1443）",
+            r"getByRole\(\s*\"option\",\s*\{\s*name:\s*assignee": "担当者の option の exact の名前（本人の行は「自分」が付く・K-1442）",
+            r"k-f9m-head": "グループの行の古い class（K-818 で k-f10m-toggle）",
+        }
+        for pattern, why in stale.items():
+            self.assertNotRegex(steps, pattern, f"f9-steps.ts に今の画面に無い形が残る：{why}")
+        self.assertRegex(steps, r"import\s*\{[^}]*\bfillDue\b[^}]*\}\s*from\s*\"\./steps\"",
+                         "作る面の期限は共通の歩 fillDue（steps.ts）を読む（写さない）")
+        basics = steps.split("export async function fillCreateBasics", 1)
+        self.assertEqual(len(basics), 2, "fillCreateBasics が在る")
+        self.assertRegex(basics[1].split("\nexport ", 1)[0], r"\bfillDue\(", "fillCreateBasics の中で fillDue を呼ぶ")
+        self.assertNotIn("見られない", code(SPEC), "ほかの会社のページは E-PAGE-002 の字（「見られない」は画面に出ない）")
+
+    def test_K1555_FM_002_tool_names_exist_on_screen(self) -> None:
+        web = ROOT / "apps" / "web"
+        where = {
+            "k-f10m-toggle": web / "features" / "F10" / "members" / "views.tsx",
+            "k-inv-sub": web / "features" / "F10" / "members" / "views.tsx",
+            'title="PC をつなぐ"': web / "features" / "F3" / "connect-pc" / "connect-dialog.tsx",
+            "この画面を見る権限がありません": ROOT / "07_qa" / "test-specs" / "errors.d" / "_base.json",
+        }
+        steps, spec = read(STEPS), read(SPEC)
+        for name, path in where.items():
+            self.assertIn(name, read(path), f"画面のコード {path.relative_to(ROOT)} に名前「{name}」が無い（画面が替わった：道具を直す）")
+        for name in ("k-f10m-toggle", "k-inv-sub", "PC をつなぐ"):
+            self.assertIn(name, steps, f"f9-steps.ts が名前「{name}」を使う")
+        self.assertIn("この画面を見る権限がありません", spec, "試験は E-PAGE-002 の字で見る")
 
 if __name__ == "__main__":
     unittest.main()
