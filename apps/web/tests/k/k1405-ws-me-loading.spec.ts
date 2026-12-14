@@ -4,6 +4,8 @@
 //   ログイン・外枠は本物（signupViaApi）。役の元の口（/api/auth-ext/me）はここで止めて役を差し替える。各頁の口は f10-ops-kit・f10-kit の差し替えの上に
 //   ここで止める道を足す（放すと前の差し替えに渡す）。時計は止めない（答えの描きは expect の待ちで見る）。
 //   行 ID は 11_tickets/K-1405.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
+//   K-1562：持ち主（会社とログイン）は試験ごとに作る（1 つの試験の中でログインが閉じても次の試験をログインの頁へ送らない）。
+//   口を止めたまま頁を替えない（次の頁へ移る前に放して、棒が消えるのを待つ）。下絵と本番を比べる試験は、外枠の口の答え（200）を待ってから見る
 import { expect, test, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { ID, WS_NAME, mockApi, openAt, overflowX } from "./f10-kit";
@@ -94,10 +96,21 @@ const memberShape = async (page: Page) => ({
   boxes: await boxes(page).count(),
 });
 
+const SHELL_RE = /\/api\/v1\/shell(\?|$)/;
+
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
-test.beforeAll(async () => {
+// 試験ごとに会社とログインを作る（K-1562）。1 本の印を全部の試験で使い回すと、ある試験の中でセッションが閉じた
+//   （見張り app.session_check の「端末が変わった」）とき、後の試験が全部ログインの頁へ移されて、見ている物と関係なく赤になる
+test.beforeEach(async () => {
   owner = await signupViaApi(WS_NAME);
 });
+
+/** 開いて、外枠の口（/api/v1/shell）の答えを待つ。200 でなければ（ログインが閉じている）見る物を探さずにその場で赤（K-1562） */
+async function openLive(page: Page, path: string, width = 1440): Promise<void> {
+  const shell = page.waitForResponse(SHELL_RE, { timeout: 15_000 });
+  await openAt(page, owner.token, path, width);
+  expect((await shell).status(), `${path}：ログインが生きている（/api/v1/shell が 200）`).toBe(200);
+}
 
 test.describe("K-1405 記録", () => {
   test("K1405-UI-001 /audit で役の元の口を待つ間：見出し「記録」・補足の所に棒・言葉の欄と札と会社の帯と第 2 ナビは無く、棒の箱 1。記録の口は呼ばない。放すと管理者の形と行・棒 0", async ({
@@ -373,11 +386,7 @@ test.describe("K-1405 自分の設定", () => {
     page,
   }) => {
     const ops = await mockOps(page);
-    ops.hold("audit");
-    ops.hold("settings");
-    ops.hold("me");
     const mk = await mockApi(page);
-    mk.hold("getMember");
     for (const [path, h1] of [
       ["/audit", `${LOG} h1`],
       ["/settings/company", `${SET} h1`],
@@ -386,13 +395,17 @@ test.describe("K-1405 自分の設定", () => {
     ] as const) {
       for (const width of [375, 768, 1440]) {
         const at = `${path} 幅 ${width}`;
-        await openAt(page, owner.token, path, width);
+        // 口を止めるのは頁ごと。次の頁へ移る前に全部放して棒が消えるのを待つ（止めたままの要求を残して頁を替えない・K-1562）
+        const open = [ops.hold("audit"), ops.hold("settings"), ops.hold("me"), mk.hold("getMember")];
+        await openLive(page, path, width);
         await expect(page.locator(h1), at).toBeVisible();
         await expect(loadingBody(page), at).toBeVisible();
         const over = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(over, at).toBe(0);
+        for (const go of open) go();
+        await expect(loadingBody(page), `${at}：放した後は棒 0`).toHaveCount(0);
       }
     }
   });
@@ -422,11 +435,14 @@ test.describe("K-1405 下絵の置き場", () => {
     await expect(loadingBody(page)).toBeVisible();
     const drawn = await auditShape(page);
     const mk = await mockOps(page);
-    mk.hold("audit");
-    await openAt(page, owner.token, "/audit");
+    const release = mk.hold("audit");
+    await openLive(page, "/audit");
     await expect(wsName(page)).toHaveText(WS_NAME);
     await expect(loadingBody(page)).toBeVisible();
     expect(await auditShape(page)).toEqual(drawn);
+    release();
+    await expect(page.locator(`${LOG} .k-f10w-entry`)).toHaveCount(MORE.length);
+    await expect(loadingBody(page)).toHaveCount(0);
   });
 
   test("K1405-UI-018 メンバーの 1 人の読み込み中：下絵 v104-pages-member と本番の /members/<id>（人の口を待つ間）で、第 2 ナビの今の項目・見出しの棒・頭のボタンの字と押せなさ・棒の箱の数が同じ", async ({
@@ -437,10 +453,13 @@ test.describe("K-1405 下絵の置き場", () => {
     await expect(loadingBody(page)).toBeVisible();
     const drawn = await memberShape(page);
     const mk = await mockApi(page);
-    mk.hold("getMember");
-    await openAt(page, owner.token, MEMBER_PATH);
+    const release = mk.hold("getMember");
+    await openLive(page, MEMBER_PATH);
     await expect(wsName(page)).toHaveText(WS_NAME);
     await expect(loadingBody(page)).toBeVisible();
     expect(await memberShape(page)).toEqual(drawn);
+    release();
+    await expect(page.locator(`${MEMBER} h1`)).toHaveText("鈴木 一郎");
+    await expect(loadingBody(page)).toHaveCount(0);
   });
 });
