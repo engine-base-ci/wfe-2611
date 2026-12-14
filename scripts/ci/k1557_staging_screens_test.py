@@ -121,6 +121,25 @@ def family_problems(spec: str) -> list[str]:
     return out
 
 
+def SCREEN_TSX() -> list[pathlib.Path]:
+    """画面の部品の .tsx（試験と下絵を除く）"""
+    return sorted([*(WEB / "features").rglob("*.tsx"), *(WEB / "components").rglob("*.tsx")])
+
+
+def tool_classes(text: str) -> set[str]:
+    """道具の page.locator("…") の中の画面の class（k- で始まる）"""
+    out: set[str] = set()
+    for sel in re.findall(r"""locator\(\s*(?:"([^"]*)"|'([^']*)')""", code(text)):
+        out |= set(re.findall(r"\.(k-[\w-]+)", sel[0] or sel[1]))
+    return out
+
+
+def classes_missing(classes: set[str], files: list[pathlib.Path]) -> list[str]:
+    """画面の部品（.tsx）に無い class。道具がその class を待つと staging の回で時間切れになる"""
+    body = "\n".join(read(f) for f in files)
+    return sorted(c for c in classes if not re.search(rf"(?<![\w-]){re.escape(c)}(?![\w-])", body))
+
+
 def missing_words(spec: str, words: list[tuple[str, str, str | tuple[str, ...]]]) -> list[str]:
     """画面の字は 1 つか、組み立てで分かれた字の組（全部が在ること）。試験の字の固定の部分は、画面の側のどれかで見る"""
     out = []
@@ -185,6 +204,9 @@ class StagingScreensShape(unittest.TestCase):
         self.assertIn('className="k-f10m-toggle"', views, "画面のグループの見出しは k-f10m-toggle")
         self.assertIn('page.locator(".k-f10m-group")', steps, "道具はグループの入れ物 k-f10m-group の描画を待つ")
         self.assertIn("k-f10m-group", views, "画面のグループの入れ物は k-f10m-group（道具の待ちと同じ字）")
+        used = tool_classes(read(STEPS))
+        self.assertTrue({"k-f10m-group", "k-f10m-toggle", "k-f10m-row"} <= used, "道具の待つ class を読めている")
+        self.assertEqual(classes_missing(used, SCREEN_TSX()), [], "道具の page.locator の class が全部、画面の部品に在る")
         self.assertIn("aria-expanded={open}", views, "見出しは開いているかを aria-expanded で持つ")
         self.assertRegex(views, r"\{open \? \(\s*<ul", "行は開いたグループだけに描かれる（開かずに探すと見つからない）")
 
@@ -229,6 +251,9 @@ class StagingScreensShape(unittest.TestCase):
                         "画面の字が差し替わった（さんに → さんへ）のを見逃さない")
         self.assertEqual(len(missing_words("外した", [("外した", moved, ("さんを外しました。${moved}", "画面に無い字 k1557"))])), 1,
                          "組み立ての字の組の 1 つが画面に無いのを見逃さない")
+        planted = tool_classes('await page.locator("li.k-nothere-k1557").first().click();\n// page.locator(".k-in-note")')
+        self.assertEqual(planted, {"k-nothere-k1557"}, "道具の class を読む（注釈の中は読まない）")
+        self.assertEqual(classes_missing(planted, SCREEN_TSX()), ["k-nothere-k1557"], "画面に無い class を道具が待つのを見逃さない")
 
 
 if __name__ == "__main__":
