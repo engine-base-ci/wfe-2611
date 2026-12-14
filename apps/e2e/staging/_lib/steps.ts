@@ -1,7 +1,9 @@
-// 統合テスト（staging）の画面の 1 歩（K-65）：登録・メールのリンクで入る・PC をつなぐの画面・画面でチケットを作る・帯とボタン・ログイン。
+// 統合テスト（staging）の画面の 1 歩（K-65）：登録・PC をつなぐの画面・画面でチケットを作る・帯とボタン・選ぶ欄と日付の欄（どの段の統合テストも読む）。
 //   操作と選び方は中間テスト（apps/web/tests/skeleton の m1・m2・m3 と _lib/newcomer.ts・prep.ts）と同じ。写しを置いた訳：
 //   あちらの道具は _lib/api.ts を読み、手元の DB の管理者の接続（pg）・手元の受け箱・届く頭 x-forwarded-for の付け替えを前提にする。
 //   staging では DB を読まず（PM の決め 2）、受け箱も頭の付け替えも使えない。口は網の手前で差し替えない（page.route を使わない）。
+//   入り方（メールのリンクで入る・2 段階を付ける・ログイン）は auth-steps.ts の 1 か所（K-1551：前の enterByLink は付けるまで進めないの画面を通らず、
+//   loginByForm は今のログインの画面に無い「ログイン」のボタンを押していたので消した）。
 //   ここは進むための 1 歩だけを持つ。行の期待結果の確かめは試験（k65-walking-skeleton.spec.ts）に書く
 import { randomBytes } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -45,14 +47,6 @@ export async function submitSignup(page: Page, p: Person): Promise<number> {
   await page.getByRole("button", { name: "次へ（メールを確かめる）" }).click();
   return (await answered).status();
 }
-/** メールのリンクを開く →「登録できました」→「続ける」→ 使い始めの画面（/tickets）。リンクの先の番号を返す */
-export async function enterByLink(page: Page, link: string): Promise<number | null> {
-  const res = await page.goto(link);
-  await expect(h1(page, "登録できました")).toBeVisible();
-  await page.getByRole("button", { name: "続ける", exact: true }).click();
-  await expect.poll(() => pathOf(page), "使い始めの画面（チケットの画面）へ入る").toBe("/tickets");
-  return res?.status() ?? null;
-}
 /** ブラウザが持つログインの印（kaname.token）があるか。印そのものは返さない */
 export const hasLoginMark = (page: Page): Promise<boolean> =>
   page.evaluate(() => Boolean(window.localStorage.getItem("kaname.token")));
@@ -77,22 +71,32 @@ export async function readAs(
 /** PC をつなぐの画面を開く。開いた先の番号を返す */
 export async function openConnect(page: Page, from = "/tickets"): Promise<number | null> {
   const res = await page.goto(`/setup/bridge?from=${encodeURIComponent(from)}`);
-  // 本文の h1 はキャンバスの字「PC と使った量」（K-220）。つなぐ小窓が開いている間は小窓の題「PC をつなぐ」
-  await expect(page.getByRole("heading", { level: 1, name: /^(PC と使った量|PC をつなぐ)$/ })).toBeVisible();
+  // 本文の h1 はキャンバスの字「PC と使った量」（K-220・pc-frame.tsx）。つなぐ小窓（connect-dialog.tsx・titleLevel 1）が開いている間は小窓の題「PC をつなぐ」。
+  //   小窓が開いた直後は 2 つとも読める時があるので、どちらか 1 つが見えるのを待つ
+  await expect(page.getByRole("heading", { level: 1, name: /^(PC と使った量|PC をつなぐ)$/ }).first()).toBeVisible();
   return res?.status() ?? null;
 }
 const CODE_RE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
-/** 画面に出ている接続コード（人が読んで Bridge の窓に入れるもの） */
+/** 画面に出ている接続コード（人が読んで Bridge の窓に入れるもの・小窓の 2 段目 data-testid="pairing-code"） */
 export async function codeOnScreen(page: Page): Promise<string> {
   const c = page.getByTestId("pairing-code");
   await expect(c).toHaveText(CODE_RE);
   return (await c.innerText()).trim();
 }
-/** 「つながっています」の印（見出しが「つながっています」で始まる知らせ） */
+/** つないでいる PC の一覧（pc-cards.tsx の section「つないでいる PC」）の中の、名前 label の PC の行（.k-pc-row・data-state は live／asleep／waiting）。
+ *  PC をつないだ後の確かめはこの 1 歩で見る（PM の決め 2026-12-14・K-1551）。小窓は新しい PC が使えるになると自分で閉じる（use-connect-pc.ts の freshDone）ので、
+ *  行は小窓の外に見える */
+export const pcRow = (page: Page, label: string): Locator =>
+  page.locator('section[aria-labelledby="pc-list-title"] .k-pc-row').filter({ hasText: label });
+/** 行の札（「いつも使う」の押せない札 .k-pc-pill-off を除く 1 つ）。v1.0.5 の作り替え（K-1510・K-1512）からは、知らせが届いただけでは
+ *  「確かめています」で、Bridge が 1 往復の確かめ（probe）に答えて ready になってから「使える」（usable.ts の PILL）。usable の無い古い口は「つながっている」 */
+export const pcPill = (row: Locator): Locator => row.locator(".k-pc-pill:not(.k-pc-pill-off)");
+/** 【前の名前・新しく使わない】一覧の読み上げの 1 行「使えます：<PC の名前>・Bridge <版>」（pc-cards.tsx の usable が ready の行だけ）。
+ *  前の「つながっています」は usable の無い古い口だけの字なので、今の口では当たらない。ほかの葉の試験が pcRow・pcPill に寄せるまで名前を残す */
 export const liveOn = (page: Page): Locator =>
   page
     .getByRole("status")
-    .filter({ hasText: /^つながっています/ })
+    .filter({ hasText: /^使えます：/ })
     .first();
 
 export interface TicketBody {
@@ -101,30 +105,43 @@ export interface TicketBody {
   /** 実施事項（`- ` の行が項目。完了の小窓のチェックになる） */
   todo: string;
 }
-const jst = (days: number): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
-/** 期限を入れる：日付の欄（textbox「期限」）でも、押すと小窓が開くボタン（K-444 の後）でも通る。
- *  apps/web/tests/k/create-mock.ts の fillDue の写し（e2e は web の試験の道具を読まない。K-431 が 2 つを同じ形に保つ）。
- *  小窓では月を送ってカレンダーの日（名前「12月1日（月）」）を押し、「〜にする」を押す。今日より前は小窓で選べないので投げる */
+/** 日本の暦で今日から days 日後（YYYY-MM-DD） */
+export const jst = (days: number): string =>
+  new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+/** 共通の日付の欄（components/k/date-field.tsx・K-1436）で日を選ぶ：名前 name の欄（#<name>-label を持つ .k-datefield）の引き金を押す →
+ *  重なる暦（名前「<見出し>を選ぶ」）の月の見出し「YYYY年 M月」との差の数だけ「次の月」「前の月」を押す → 日（名前「12月17日（水）」）を押す → 暦が閉じる。
+ *  apps/web/tests/k/create-mock.ts の pickDate の写し（e2e は web の試験の道具を読まない・K-65 の形の試験 FM-001） */
+export async function pickDate(page: Page, name: string, ymd: string): Promise<void> {
+  const field = page.locator(".k-datefield").filter({ has: page.locator(`#${name}-label`) });
+  await field.locator(".k-datefield-trigger").click();
+  const pop = page.locator(".k-datefield-pop");
+  await expect(pop, "日付の欄の暦が開く").toBeVisible();
+  const [yy, mm, dd] = ymd.split("-").map(Number) as [number, number, number];
+  const head = pop.locator(".k-datefield-month [aria-live]");
+  const [cy, cm] = ((await head.textContent()) ?? "").match(/\d+/g)?.map(Number) ?? [yy, mm];
+  const diff = yy * 12 + mm - ((cy ?? yy) * 12 + (cm ?? mm));
+  const step = pop.getByRole("button", { name: diff > 0 ? "次の月" : "前の月", exact: true });
+  for (let i = 0; i < Math.abs(diff); i += 1) await step.click();
+  await expect(head, "選ぶ日の月まで送れている").toHaveText(`${yy}年 ${mm}月`);
+  const week = "日月火水木金土"[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()];
+  await pop.getByRole("button", { name: `${mm}月${dd}日（${week}）`, exact: true }).click();
+  await expect(pop, "日を押すと暦が閉じる").toBeHidden();
+}
+/** 作る面の期限（create-ticket.tsx の DateField label「期限」・name due_on）を入れる。空（""）は何も入れない。
+ *  今日より前は暦で選べない（min）ので投げる。前の形（textbox「期限」・小窓「期限を決める」）は今の画面に無い（K-1551） */
 export async function fillDue(page: Page, ymd: string): Promise<void> {
-  const box = page.getByRole("textbox", { name: "期限", exact: true });
-  const button = page.getByRole("button", { name: "期限", exact: true });
-  await expect(box.or(button)).toBeVisible();
-  if ((await box.count()) > 0) return box.fill(ymd);
   if (ymd === "") return;
-  if (ymd < jst(0)) throw new Error(`期限の小窓は今日より前（${ymd}）を選べない`);
-  await button.click();
-  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
-  for (let i = 0; i < 24 && (await dlg.getByText(`${y}年 ${m}月`, { exact: true }).count()) === 0; i += 1)
-    await dlg.getByRole("button", { name: "次の月", exact: true }).click();
-  const week = "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
-  await dlg.getByRole("button", { name: /にする$/ }).click();
-  await expect(dlg).toHaveCount(0);
+  if (ymd < jst(0)) throw new Error(`期限の欄は今日より前（${ymd}）を選べない`);
+  await pickDate(page, "due_on", ymd);
+  const dow = "日月火水木金土"[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
+  await expect(
+    page.locator(".k-datefield").filter({ has: page.locator("#due_on-label") }).locator(".k-datefield-trigger"),
+    "期限の欄に選んだ日が出る",
+  ).toContainText(`${ymd.slice(5, 7)}/${ymd.slice(8, 10)}（${dow}）`);
 }
 /** 本文（見たまま編集・K-442）に字を書く。text の行ごとに改行して打つ（先頭の「- 」はそのまま字として入る。変換は通さない）。
  *  薄い説明の節（ひな形）があれば最初のそこへ、無ければ本文の先頭へ打つ */
-async function writeBody(page: Page, text: string): Promise<void> {
+export async function writeBody(page: Page, text: string): Promise<void> {
   const box = page.getByRole("textbox", { name: "本文", exact: true });
   await expect(box).toBeVisible();
   const ghost = box.locator('p[data-ghost="true"]').first();
@@ -134,6 +151,22 @@ async function writeBody(page: Page, text: string): Promise<void> {
     if (i > 0) await page.keyboard.press("Enter");
     await page.keyboard.type(line);
   }
+}
+/** 共通の選ぶ欄 KSelect（components/k/kselect.tsx・Base UI の引き金 button role=combobox・一覧 listbox は body の下の .k-kselect-popup）で項目を選ぶ
+ *  （開く → 押す → 一覧が閉じる）。素の <select> の selectOption は当たらない（「Element is not a <select>」・K-1551 の元 C）。
+ *  閉じた欄の一覧は hidden のまま DOM に残るので、見えている一覧（:visible）だけに当てる。apps/web/tests/_lib/kselect.ts の kPick の写し（e2e は web の試験の道具を読まない）。
+ *  by "name"（既定）は項目の名前がちょうど label の物（役割「メンバー」など）。by "text" は字に label を含む物（人の行：丸の字と名前と、本人の行は後ろに「自分」が付く・K-1442）。
+ *  当たる項目が 2 つ以上なら赤（どれかを黙って押さない） */
+export async function kPick(page: Page, box: Locator, label: string, by: "name" | "text" = "name"): Promise<void> {
+  await box.click();
+  const list = page.locator(".k-kselect-popup:visible");
+  await expect(list, "選ぶ欄の一覧が開く").toBeVisible();
+  const item =
+    by === "name"
+      ? list.getByRole("option", { name: label, exact: true })
+      : list.getByRole("option").filter({ hasText: label });
+  await item.click();
+  await expect(list, "選ぶと一覧が閉じる").toBeHidden();
 }
 /** 左のメニューの「チケットを作る」から作る → 詳細へ。できたチケットの id を返す */
 export async function createTicket(page: Page, me: Person, title: string, body: TicketBody): Promise<string> {
@@ -145,9 +178,7 @@ export async function createTicket(page: Page, me: Person, title: string, body: 
     .click();
   await expect(page.getByRole("region", { name: "チケットを作る" })).toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
-  await page.getByRole("combobox", { name: "担当者" }).click();
-  await page.getByRole("option", { name: me.name, exact: true }).click();
-  // 期限：日付の欄でも小窓のボタンでも入れる（fillDue・apps/web/tests/k/create-mock.ts の fillDue の写し）
+  await kPick(page, page.getByRole("combobox", { name: "担当者", exact: true }), me.name, "text");
   await fillDue(page, jst(3));
   await writeBody(page, [body.purpose, body.done, body.todo].join("\n"));
   await page.getByRole("button", { name: "作る", exact: true }).click();
@@ -175,16 +206,3 @@ export const DELEGATE_RE = /^\/api\/v1\/tickets\/[^/]+\/delegate$/;
 export const APPROVE_RE = /^\/api\/v1\/approvals\/[^/]+\/approve$/;
 export const COMPLETE_RE = /^\/api\/v1\/tickets\/[^/]+\/complete$/;
 
-/** ログインの画面から入る。ログインの画面を離れる（か、同意し直しの段に止まる）まで待つ */
-export async function loginByForm(page: Page, p: Person): Promise<void> {
-  await page.goto("/login");
-  await page.getByLabel("メールアドレス").fill(p.email);
-  await page.getByLabel("パスワード", { exact: true }).fill(p.password);
-  await page.getByRole("button", { name: "ログイン" }).click();
-  await expect
-    .poll(() => `${pathOf(page)}${new URL(page.url()).searchParams.get("step") === "terms" ? "?step=terms" : ""}`, {
-      message: "ログインの画面を離れる",
-      timeout: 30_000,
-    })
-    .not.toBe("/login");
-}

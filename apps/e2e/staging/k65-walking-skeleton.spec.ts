@@ -11,10 +11,15 @@
 //     AI は偽の Claude Code（D-141.1）。試験が作った人・会社・PC・チケットは staging に残す（名前に「統合テスト」）。1 回の通しで登録は 9 人（1 分に 10 回の上限の中）。
 //   行 ID（K65-STG-NN）を試験の名前の頭に持つ。08（外のサービスが落ちる）と 09（リンクの期限）は staging では作れないので試験を持たない（チケットの judge-skip）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。直すのは道具（_lib）と設定の側。
+//   K-1551（2026-12-14・staging の赤の元 A・B）：登録した人は付けるまで進めない（K-319・K-321）ので、入るのは auth-steps.ts の enterWithTwoFactor
+//   （/mfa-setup に移されるのを待って 2 段階を付ける）・入り直しは loginWithTwoFactor（今のログインの画面の「次へ」と 6 けた）。
+//   PC は 1 往復の確かめ（K-1510）に答えてから「使える」になる（輪は偽の AI で・輪を回さない PC は bridge.ts が合図を返す）ので、待つのは
+//   一覧の PC の行（steps.ts の pcRow）が data-state="live" で、札（pcPill）が「使える」。
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { enterWithTwoFactor, loginWithTwoFactor } from "./_lib/auth-steps";
 import { FAKE_REPLY_HEAD, stagingPc, type Job, type StagingPc } from "./_lib/bridge";
 import { countTo, latestTo, readMail, verifyLink } from "./_lib/resend";
 import { scrub } from "./_lib/scrub.mjs";
@@ -31,13 +36,12 @@ import {
   completeBtn,
   createTicket,
   delegateBtn,
-  enterByLink,
   execBand,
   h1,
   hasLoginMark,
-  liveOn,
-  loginByForm,
   openConnect,
+  pcPill,
+  pcRow,
   pathOf,
   person,
   readAs,
@@ -98,6 +102,7 @@ const LIMIT = {
   toExecuted: 120_000, // 承認から、実行が終わって完了の案内が出るまで
   afterApprove: 40_000, // K65-STG-04 の期待結果（輪の待ち受け 20 秒＋空の後の 5 秒＋余裕）
   firstView: 30_000, // staging の最初の 1 回は口の起き上がりが遅い（無料の枠）
+  usable: 60_000, // 引き取りから「使えます」まで（最初の知らせ・1 往復の確かめ〔輪は偽の AI を 1 回起こす〕・画面の一覧の読み直し）
 } as const;
 
 /** K65-STG-04 が読む、K65-STG-01 の測った秒（数だけ。秘密は書かない）。01 が落ちても残るように、台の一時の置き場に書く
@@ -140,8 +145,9 @@ async function device(browser: Browser): Promise<{ ctx: BrowserContext; page: Pa
   return { ctx, page: await ctx.newPage() };
 }
 
-/** 登録の画面 → Resend の記録に出た確認のメール → リンクを開く →「続ける」→ 使い始めの画面。歩く骨格の頭（K-51・K-52・K-53 の正常の筋） */
-async function signUpAndEnter(page: Page, me: Person): Promise<void> {
+/** 登録の画面 → Resend の記録に出た確認のメール → リンクを開く →「続ける」→ 付けるまで進めないの 2 段階を付ける → 使い始めの画面。
+ *  歩く骨格の頭（K-51・K-52・K-53 の正常の筋・K-319 の付けるまで進めない）。付けた認証アプリの鍵の字を返す（入り直しの 6 けたに使う・書き出さない） */
+async function signUpAndEnter(page: Page, me: Person): Promise<string> {
   expect(await submitSignup(page, me), "登録の口が受ける（201）").toBe(201);
   await expect(h1(page, MSG.sent)).toBeVisible();
   // 記録の一覧は 2 秒おきに 1 回だけ読み、見つけた 1 通の id をそのまま使う（Resend の口の回数の上限に当てない）
@@ -156,8 +162,10 @@ async function signUpAndEnter(page: Page, me: Person): Promise<void> {
   const mail = await readMail(found.mail!.id);
   const link = verifyLink(mail);
   expect(link !== null, "メールの本文に確認のリンクがある").toBe(true);
-  expect(await enterByLink(page, link!), "メールのリンクの先が開ける（200）").toBe(200);
+  const secret = await enterWithTwoFactor(page, link!, me);
+  expect(pathOf(page), "2 段階を付けた後、使い始めの画面（チケットの画面）にいる").toBe("/tickets");
   expect(await hasLoginMark(page), "ログインの印を持つ").toBe(true);
+  return secret;
 }
 /** PC をつなぐの画面のコードを、組み立てた Bridge の引き取りに渡す（まだ知らせは送らない） */
 async function claimOnScreen(page: Page, pc: StagingPc): Promise<void> {
@@ -165,13 +173,19 @@ async function claimOnScreen(page: Page, pc: StagingPc): Promise<void> {
   const claimed = await pc.claim(await codeOnScreen(page));
   expect(claimed, "画面に出たコードを、組み立てた Bridge の引き取りが通す").toEqual({ ok: true, message: null });
 }
-/** 試験が 1 回ずつ知らせる PC（輪は回さない）を、画面のコードでつなぐ → 画面が自分で「つながっています」に変わる */
+/** 一覧の PC の行が、画面が自分で（再読み込みせずに）「使える」に変わるのを待つ：行の data-state が live・札が「使える」 */
+async function usableOnScreen(page: Page, pc: StagingPc): Promise<void> {
+  const row = pcRow(page, pc.label);
+  await expect(pcPill(row), "画面が自分で気づく（再読み込みしない）：PC の行の札が「使える」").toHaveText("使える", {
+    timeout: LIMIT.usable,
+  });
+  await expect(row, "PC の行は生きている").toHaveAttribute("data-state", "live");
+}
+/** 試験が 1 回ずつ知らせる PC（輪は回さない）を、画面のコードでつなぐ → 知らせ（付いてきた 1 往復の確かめに答える）→ 画面が自分で「使える」に変わる */
 async function connectQuietPc(page: Page, pc: StagingPc): Promise<void> {
   await claimOnScreen(page, pc);
-  expect(await pc.beat(), "生きている知らせが通る（201）").toBe(201);
-  await expect(liveOn(page), "画面が自分で気づく（再読み込みしない）").toContainText(pc.label, {
-    timeout: LIMIT.firstView,
-  });
+  expect(await pc.beat(), "生きている知らせが通り、付いてきた 1 往復の確かめが ready になる（201）").toBe(201);
+  await usableOnScreen(page, pc);
 }
 const openTicket = async (page: Page, id: string, title: string): Promise<void> => {
   const res = await page.goto(`/tickets/${id}`);
@@ -235,13 +249,13 @@ test("K65-STG-01 正常・端から端（本物のメール・本物の PC の�
   const title = titleOf("正常");
   await signUpAndEnter(page, me);
 
-  // PC をつなぐ：画面のコードを、組み立てた Bridge が引き取り、輪を回し始める。輪の最初の知らせで画面が自分で変わる
+  // PC をつなぐ：画面のコードを、組み立てた Bridge が引き取り、輪を回し始める。輪の最初の知らせに付いてきた 1 往復の確かめに、輪が偽の AI で答え、
+  //   画面が自分で「使えます」に変わる（小窓は自分で閉じる）
   const pc = pcOf("正常");
   await claimOnScreen(page, pc);
   pc.startLoop();
-  await expect(liveOn(page), "輪の最初の知らせで、画面が自分で「つながっています」に変わる").toContainText(pc.label, {
-    timeout: LIMIT.firstView,
-  });
+  await usableOnScreen(page, pc);
+  await expect(page.getByRole("dialog", { name: "PC をつなぐ" }), "使えるになると、つなぐ小窓は自分で閉じる").toHaveCount(0);
   await page.getByRole("link", { name: "戻る" }).click();
   await expect.poll(() => pathOf(page), "開いた画面（チケットの画面）へ戻る").toBe("/tickets");
 
@@ -503,14 +517,14 @@ test("K65-STG-06 入り直し（口と画面が別の住所）：チケットを
   const me = person("入り直し");
   const title = titleOf("入り直し");
   const first = await device(browser);
-  await signUpAndEnter(first.page, me);
+  const secret = await signUpAndEnter(first.page, me);
   const pc = pcOf("入り直し");
   await connectQuietPc(first.page, pc);
   const t = await createTicket(first.page, me, title, BODY);
   await first.ctx.close(); // ブラウザを閉じる（cookie・localStorage のログインの印を捨てる）
 
   const again = await device(browser);
-  await loginByForm(again.page, me);
+  await loginWithTwoFactor(again.page, me, secret);
   expect(pathOf(again.page) !== "/login", "ログインが通る（ログインの画面に残らない）").toBe(true);
   expect(await hasLoginMark(again.page), "入り直したブラウザがログインの印を持つ").toBe(true);
   await openTicket(again.page, t, title);

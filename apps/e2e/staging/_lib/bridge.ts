@@ -6,6 +6,10 @@
 //   探したもの：apps/web/tests/_lib/agent-bridge.ts（輪を回すが、_lib/api.ts を読む＝手元の DB の管理者の接続と pg が要る・行き先は手元の API・
 //   引き取りは前の道すじの口）・test-pc.ts（src を直に読む・輪を回さない・DB を読む）・f5-flow.ts の workOf（DB の道具と同じファイル）。staging では使えないので作った。
 //   輪が起こす子（偽の AI）に渡る環境は、Bridge の許可リスト（apps/bridge/src/env.ts の childEnv）だけ：STAGING_ の名前の値は渡らない
+//   1 往復の確かめ（K-1510・K-1511・v1.0.5）：口は知らせ（/heartbeat）と取る（/jobs/take）の答えに probe { id, challenge } を付け、PC が答えて ready に
+//   なるまで「使える」にせず仕事も渡さない（app.bridge_take_gate）。輪を回す PC は輪（dist/loop.js の probeSlot）が偽の AI で答える。輪を回さない PC
+//   （試験が 1 回ずつ知らせる・AI を呼ばない）は、本物の Bridge の答えの送り口（dist/probe.js の sendProbeResult）で、AI が合図をそのまま返した時と
+//   同じ体 { ok: true, answer: <合図> } を送る（K-1551。前は答えず、画面が「確かめています」のまま・取りが空のままだった）。通らなければ投げる（緑にしない）
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -23,6 +27,12 @@ export const FAKE_REPLY_HEAD = "資料を受け取りました";
 const TIMEOUT_MS = 30_000;
 
 type ClaimReply = { ok: true; token: string } | { ok: false; message: string };
+/** 1 往復の確かめ（口の probe）。形は本物の Bridge の isProbe で確かめる */
+interface Probe {
+  id: string;
+  challenge: string;
+}
+type ProbeReport = "ready" | "failed" | "stale" | "rejected" | "gone" | "unreachable";
 interface LoopState {
   alive: boolean;
   lastBeatAt: string | null;
@@ -47,6 +57,10 @@ interface Built {
     }) => () => void;
   };
   runner: { forgetClaude: () => void };
+  probe: {
+    isProbe: (x: unknown) => x is Probe;
+    sendProbeResult: (apiBase: string, sessionId: string, id: string, body: Record<string, unknown>) => Promise<ProbeReport>;
+  };
 }
 /** 組み立てた物を読む。無ければ止める（飛ばさない：統合テストの回は、この前の段で組み立てて確かめている・K-97） */
 function built(): Built {
@@ -59,6 +73,7 @@ function built(): Built {
     pairing: from("./pairing.js") as Built["pairing"],
     loop: from("./loop.js") as Built["loop"],
     runner: from("./runner.js") as Built["runner"],
+    probe: from("./probe.js") as Built["probe"],
   };
 }
 
@@ -75,9 +90,10 @@ export interface StagingPc {
   connected: () => boolean;
   /** 画面に出たコードを引き取る（本物の Bridge の claimCode）。通ったかと、通らなかったときの文 */
   claim: (code: string) => Promise<{ ok: boolean; message: string | null }>;
-  /** 生きている知らせを 1 回（輪の知らせと同じ形）。口の番号を返す */
+  /** 生きている知らせを 1 回（輪の知らせと同じ形）。答えに 1 往復の確かめが付いていれば答えて ready まで進める（通らなければ投げる）。知らせの口の番号を返す */
   beat: () => Promise<number>;
-  /** 仕事を 1 回取りに行く（待ち受けなし・輪を回していない PC だけが使う）。口の番号と、取れた仕事（無ければ null） */
+  /** 仕事を 1 回取りに行く（待ち受けなし・輪を回していない PC だけが使う）。答えが仕事の無い確かめなら、答えてから 1 回だけ取り直す。
+   *  口の番号と、取れた仕事（無ければ null） */
   take: () => Promise<{ status: number; job: Job | null }>;
   /** 仕事を終える（輪を回していない PC だけが使う）。口の番号と outcome */
   finish: (jobId: string, result: string) => Promise<{ status: number; outcome: string | null }>;
@@ -118,6 +134,15 @@ export function stagingPc(label: string): StagingPc {
     const j = (await res.json().catch(() => ({}))) as { data?: Record<string, unknown> };
     return { status: res.status, data: j.data ?? null };
   };
+  let probes = 0;
+  /** 確かめに答える（輪を回さない PC）。AI を呼ばず、合図をそのまま返す。口が ready と言わなければ投げる */
+  const answer = async (p: unknown): Promise<void> => {
+    if (!b.probe.isProbe(p)) throw new Error("口が返した 1 往復の確かめの形が違う");
+    if (!token) throw new Error("まだつながっていない PC は確かめに答えない");
+    const r = await b.probe.sendProbeResult(API, token, p.id, { ok: true, answer: p.challenge });
+    if (r !== "ready") throw new Error(`1 往復の確かめが通らない（${r}）`);
+    probes += 1;
+  };
   return {
     label,
     connected: () => token !== null,
@@ -126,10 +151,19 @@ export function stagingPc(label: string): StagingPc {
       if (r.ok) token = r.token;
       return { ok: r.ok, message: r.ok ? null : r.message };
     },
-    beat: async () => (await call("/heartbeat", { health: [], protocol: b.loop.BRIDGE_PROTOCOL })).status,
+    beat: async () => {
+      const r = await call("/heartbeat", { health: [], protocol: b.loop.BRIDGE_PROTOCOL });
+      if (r.data?.["probe"] != null) await answer(r.data["probe"]);
+      return r.status;
+    },
     take: async () => {
       if (stop) throw new Error("輪を回している PC では、試験が仕事を取らない（輪と取り合う）");
-      const r = await call("/jobs/take", { wait_sec: 0, protocol: b.loop.BRIDGE_PROTOCOL, idle: false });
+      const once = () => call("/jobs/take", { wait_sec: 0, protocol: b.loop.BRIDGE_PROTOCOL, idle: false });
+      let r = await once();
+      if (r.data?.["job"] == null && r.data?.["probe"] != null) {
+        await answer(r.data["probe"]);
+        r = await once();
+      }
       return { status: r.status, job: (r.data?.["job"] as Job | null | undefined) ?? null };
     },
     finish: async (jobId, result) => {
@@ -162,7 +196,7 @@ export function stagingPc(label: string): StagingPc {
       });
     },
     loopState: () =>
-      `回している=${stop !== null} 生きている=${last?.alive ?? "?"} 動かしている仕事=${last?.working ? "有り" : "無し"} 印が切れた=${gone} 最後の誤り=${last?.lastError ?? "無し"}`,
+      `回している=${stop !== null} 生きている=${last?.alive ?? "?"} 動かしている仕事=${last?.working ? "有り" : "無し"} 印が切れた=${gone} 答えた確かめ=${probes} 最後の誤り=${last?.lastError ?? "無し"}`,
     close: () => {
       stop?.();
       stop = null;
