@@ -16,7 +16,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { stagingPc, type StagingPc } from "./_lib/bridge";
 import { patchAs, pressAndAnswer, pressThroughStepUp, signUpAndEnter, stepUpIfAsked } from "./_lib/enter-steps";
 import { WEB } from "./_lib/site";
-import { codeOnScreen, liveOn, openConnect, person, readAs, type Person } from "./_lib/steps";
+import { codeOnScreen, openConnect, person, readAs, type Person } from "./_lib/steps";
 
 /** 文（K-356・K-357・K-363・K-368・K-372 の仕様の表・モックから。実装から書かない） */
 const MSG = {
@@ -24,6 +24,10 @@ const MSG = {
   checking: "確かめている", // K-356 の札（pending）
   removed: "外しました。もう一度つなぐときは、この画面からつなぎ直してください", // K-363
   empty: "まだありません", // K-363 の PC が無い形
+  paired: "アプリがコードを受け取りました", // K-1512 つなぐ小窓の 2 段目（usable.ts の PAIRED_TEXT）
+  probing: "確かめています", // K-1512 一覧の usable が checking の札（usable.ts の PILL）
+  trip: "1 往復の確かめ", // K-1512 つなぐ小窓の 3 段目の進みの読み上げの名前（connect-dialog.tsx の VerifySteps の label）
+  replied: "Bridge が返事をした", // K-1512 1 往復の 1 段目（usable.ts の ROUND_TRIP）
 } as const;
 const LIMIT = { firstView: 30_000 } as const;
 /** 預ける値（回ごとの作り物）。尻の印は steps.ts の person のパスワードと同じ形：落ちた文（fill の Call log）に乗っても、伏せる台本（scrub.mjs）が形で伏せる */
@@ -58,6 +62,8 @@ const held: {
 
 const credRow = (page: Page, name: string) => page.locator(`${CRED_SEC} .k-set-row`, { hasText: name });
 const pcRow = (page: Page, label: string) => page.locator(`${PC_SEC} .k-pc-row`, { hasText: label });
+/** 行の札（「いつも使う」の押せない札 k-pc-pill-off は外す） */
+const pcPill = (page: Page, label: string) => pcRow(page, label).locator(".k-pc-pill:not(.k-pc-pill-off)");
 type Listed = { id?: string; name?: string; device_label?: string; browser?: string };
 const listOf = (r: { data: unknown }): Listed[] => (Array.isArray(r.data) ? (r.data as Listed[]) : []);
 
@@ -84,11 +90,30 @@ test("K1151-STG-01 使い始めの準備（本物のメール・組み立てた 
     ok: true,
     message: null,
   });
+  // K-1512（v1.0.5）：引き取った行は小窓の 2・3 段目が受け持ち、小窓が開いている間は一覧に並ばない（use-connect-pc.ts の listed・下絵 v105-web-verifying の後ろは空）。
+  //   輪を回さない（1 往復の確かめに答えない）ので usable は checking のまま、「使えます」にならず小窓は開いたまま。
+  //   知らせの印は小窓の 3 段目（1 段目が済み・2 段目がいま）で見て、行の state（live）と札「確かめています」は開き直した一覧で見る
+  //   （PC が live なので小窓は自分で開かず、行が並ぶ。読み上げの「つながっています」は usable の無い前の答えだけ）
+  const connect = page.getByRole("dialog", { name: "PC をつなぐ", exact: true });
+  await expect(
+    connect.getByRole("status").filter({ hasText: MSG.paired }),
+    "引き取ると小窓の 2 段目が自分で変わる",
+  ).toBeVisible({ timeout: LIMIT.firstView });
   expect(await pc.beat(), "最初の知らせが受かる（201）").toBe(201);
-  await expect(liveOn(page), "知らせで画面が自分で変わる").toContainText(pc.label, { timeout: LIMIT.firstView });
+  const trip = connect.getByRole("list", { name: MSG.trip, exact: true }).getByRole("listitem");
+  await expect(trip.nth(0), "知らせで 3 段目の 1 つ目が自分で済み").toHaveAttribute("data-state", "done", {
+    timeout: LIMIT.firstView,
+  });
+  await expect(trip.nth(0)).toContainText(MSG.replied);
+  await expect(trip.nth(1), "確かめに答えないので 2 つ目はいま確かめている").toHaveAttribute("data-state", "now");
+  await expect(connect, "確かめに答えない間は小窓が開いたまま（使えるになったときだけ自分で閉じる）").toBeVisible();
   // AI が使うブラウザを Bridge 専用に（口の読み直しで揃う）
   const res = await page.goto("/setup/bridge");
   expect(res?.status(), "PC と使った量の画面が開く").toBe(200);
+  await expect(pcRow(page, pc.label), "開き直した一覧で行が live").toHaveAttribute("data-state", "live", {
+    timeout: LIMIT.firstView,
+  });
+  await expect(pcPill(page, pc.label), "1 往復の確かめを待つ札").toHaveText(MSG.probing);
   await expect(pcRow(page, pc.label)).toHaveCount(1);
   const choice = pcRow(page, pc.label).locator("[data-browser-pick] .k-pc-choice", {
     hasText: "Bridge 専用のブラウザ",
