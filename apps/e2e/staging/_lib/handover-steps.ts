@@ -4,28 +4,22 @@
 //   （あちらは DB・手元の受け箱・送り元の付け替えを前提にする。staging では DB を読まない・PM の決め 2）。
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。
 //   画面の名前は K-319・K-335・K-411・K-412・K-415・K-420 の仕様の表とモックから（実装から書かない）。staging の最初の回で違えば、ここを直す
+//   K-1551（staging の赤の元 A・C・E）：付けるまで進めないの 2 段階と、メールの n 通目は auth-steps.ts の 1 か所を読み、名前はそのままここから出す
+//   （K-418・K-716・K-846・K-922・K-999・K-1102 の試験と guest-steps.ts が読む）。役割の欄は共通の選ぶ欄 KSelect なので steps.ts の kPick で選ぶ。
+//   作る面の期限は共通の日付の欄・目的と完了の条件は本文の欄（見たまま編集）なので steps.ts の fillDue・writeBody で入れる。
+//   totpOf の式はここにも残す：f10-steps.ts が読み、形の試験 K418-FM-009 がこのファイルの中で式を照らすため（寄せるのは形の試験を直す葉）
 import { createHmac } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { countTo, latestTo, readMail, type MailRecord } from "./resend";
-import { h1, pathOf, type Person } from "./steps";
+import { type MailRecord } from "./resend";
+import { fillDue, h1, jst, kPick, pathOf, writeBody, type Person } from "./steps";
+import { throughTwoFactor } from "./auth-steps";
+
+export { enterWithTwoFactor, nthMailTo, throughTwoFactor } from "./auth-steps";
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const apiPath = (url: string): string => new URL(url).pathname;
 
 // ---------------------------------------------------------------- メール（Resend の記録）
-/** その宛先に n 通目が記録に出るまで待ち（一覧は 2 秒おき・K-65 の決め）、新しいほうの 1 通を読む */
-export async function nthMailTo(to: string, n: number): Promise<MailRecord> {
-  await expect
-    .poll(() => countTo(to), {
-      message: `その宛先への ${n} 通目が Resend の記録に出る`,
-      timeout: 90_000,
-      intervals: [2_000],
-    })
-    .toBeGreaterThanOrEqual(n);
-  const hit = await latestTo(to);
-  if (!hit) throw new Error("Resend の記録にその宛先の 1 通が無い");
-  return readMail(hit.id);
-}
 /** 本文の中の招待のリンク（/invite/<印>）。無ければ null（印は記録に出さない：伏せる台本 scrub.mjs が /invite/ の形で伏せる） */
 export function inviteLink(m: Pick<MailRecord, "text" | "html">): string | null {
   const hit = /https?:\/\/[^\s"'<>]+\/invite\/[A-Za-z0-9_-]+/.exec(`${m.text}\n${m.html}`);
@@ -47,34 +41,6 @@ export function totpOf(secretBase32: string, at = Date.now()): string {
   const num = (mac.readUInt32BE(off) & 0x7fffffff) % 1_000_000;
   return String(num).padStart(6, "0");
 }
-/** /mfa-setup に止まったら、認証アプリを画面で付けてから先へ進む（staging は DB で入り方を足せない）。止まらなければ何もしない */
-export async function throughTwoFactor(page: Page, p: Person): Promise<void> {
-  if (pathOf(page) !== "/mfa-setup") return;
-  await page.locator(".k-auth-choice", { hasText: "認証アプリ" }).click();
-  const check = page.getByRole("dialog", { name: "本人か確かめます" });
-  await check.getByLabel("パスワード", { exact: true }).fill(p.password);
-  await check.getByRole("button", { name: "確かめる" }).click();
-  const totp = page.getByRole("dialog", { name: "2 段階認証を付ける" });
-  const secret = (await totp.locator(".k-auth-secret").innerText()).trim();
-  await page.getByLabel("確認のコード 1 けた目").click();
-  await page.keyboard.type(totpOf(secret));
-  await page
-    .getByRole("dialog", { name: "バックアップコード" })
-    .getByRole("button", { name: "保存したので閉じる" })
-    .click();
-  await expect
-    .poll(() => pathOf(page), { message: "付けるまで進めないの画面を離れる", timeout: 30_000 })
-    .not.toBe("/mfa-setup");
-}
-/** メールのリンクを開く →「登録できました」→「続ける」→（2 段階を付ける）→ 使い始めの画面（/tickets） */
-export async function enterWithTwoFactor(page: Page, link: string, p: Person): Promise<void> {
-  expect((await page.goto(link))?.status(), "リンクの先が開ける").toBe(200);
-  await expect(h1(page, "登録できました")).toBeVisible();
-  await page.getByRole("button", { name: "続ける", exact: true }).click();
-  await expect.poll(() => pathOf(page), { message: "続けた先へ移る", timeout: 30_000 }).not.toBe("/verify-email");
-  await throughTwoFactor(page, p);
-  await expect.poll(() => pathOf(page), "使い始めの画面（チケットの画面）へ入る").toBe("/tickets");
-}
 
 // ---------------------------------------------------------------- 招く・参加する（K-420・K-335）
 export type InviteRole = "メンバー" | "マネージャー";
@@ -85,7 +51,7 @@ export async function inviteOnScreen(page: Page, email: string, role: InviteRole
   const d = page.getByRole("dialog", { name: "招く" });
   await d.getByRole("textbox", { name: /^メール/ }).fill(email);
   await d.getByRole("button", { name: "足す", exact: true }).click();
-  await d.getByRole("combobox", { name: "役割" }).selectOption({ label: role });
+  await kPick(page, d.getByRole("combobox", { name: "役割" }), role);
   await d.getByRole("button", { name: "招く", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: `${email} に招待を送りました` })).toBeVisible();
 }
@@ -101,8 +67,8 @@ export async function joinByInvite(page: Page, link: string, p: Person): Promise
 }
 
 // ---------------------------------------------------------------- チケット・渡す・受ける・配る（K-411・K-412・K-415）
-const jst = (days: number): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
-/** 左のメニューの「チケットを作る」から、担当者を選んで作る → 詳細へ。できたチケットの id を返す */
+/** 左のメニューの「チケットを作る」から、担当者を選んで作る → 詳細へ。できたチケットの id を返す。
+ *  目的と完了の条件は本文の欄に 2 行で書く（前の textbox「目的」「完了の条件」は今の作る面に無い・K-442） */
 export async function createTicketFor(page: Page, title: string, assignee: string, purpose: string): Promise<string> {
   await page.goto("/tickets");
   await page
@@ -111,11 +77,9 @@ export async function createTicketFor(page: Page, title: string, assignee: strin
     .click();
   await expect(page.getByRole("region", { name: "チケットを作る" })).toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
-  await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: assignee, exact: true }).click();
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(3));
-  await page.getByRole("textbox", { name: "目的", exact: true }).fill(purpose);
-  await page.getByRole("textbox", { name: "完了の条件", exact: true }).fill("先方が受け取った");
+  await kPick(page, page.getByRole("combobox", { name: "担当者", exact: true }), assignee, "text");
+  await fillDue(page, jst(3));
+  await writeBody(page, [purpose, "先方が受け取った"].join("\n"));
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => pathOf(page), "作ったら詳細へ移る").toMatch(/^\/tickets\/[0-9a-f-]{36}$/);
   await expect(h1(page, title)).toBeVisible();
