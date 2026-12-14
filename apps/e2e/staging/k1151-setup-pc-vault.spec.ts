@@ -16,7 +16,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { stagingPc, type StagingPc } from "./_lib/bridge";
 import { patchAs, pressAndAnswer, pressThroughStepUp, signUpAndEnter, stepUpIfAsked } from "./_lib/enter-steps";
 import { WEB } from "./_lib/site";
-import { codeOnScreen, liveOn, openConnect, person, readAs, type Person } from "./_lib/steps";
+import { codeOnScreen, openConnect, person, readAs, type Person } from "./_lib/steps";
 
 /** 文（K-356・K-357・K-363・K-368・K-372 の仕様の表・モックから。実装から書かない） */
 const MSG = {
@@ -24,6 +24,8 @@ const MSG = {
   checking: "確かめている", // K-356 の札（pending）
   removed: "外しました。もう一度つなぐときは、この画面からつなぎ直してください", // K-363
   empty: "まだありません", // K-363 の PC が無い形
+  paired: "アプリがコードを受け取りました", // K-1512 つなぐ小窓の 2 段目（usable.ts の PAIRED_TEXT）
+  probing: "確かめています", // K-1512 一覧の usable が checking の札（usable.ts の PILL）
 } as const;
 const LIMIT = { firstView: 30_000 } as const;
 /** 預ける値（回ごとの作り物）。尻の印は steps.ts の person のパスワードと同じ形：落ちた文（fill の Call log）に乗っても、伏せる台本（scrub.mjs）が形で伏せる */
@@ -58,6 +60,8 @@ const held: {
 
 const credRow = (page: Page, name: string) => page.locator(`${CRED_SEC} .k-set-row`, { hasText: name });
 const pcRow = (page: Page, label: string) => page.locator(`${PC_SEC} .k-pc-row`, { hasText: label });
+/** 行の札（「いつも使う」の押せない札 k-pc-pill-off は外す） */
+const pcPill = (page: Page, label: string) => pcRow(page, label).locator(".k-pc-pill:not(.k-pc-pill-off)");
 type Listed = { id?: string; name?: string; device_label?: string; browser?: string };
 const listOf = (r: { data: unknown }): Listed[] => (Array.isArray(r.data) ? (r.data as Listed[]) : []);
 
@@ -84,8 +88,19 @@ test("K1151-STG-01 使い始めの準備（本物のメール・組み立てた 
     ok: true,
     message: null,
   });
+  // K-1512（v1.0.5）：引き取った行は小窓の 2・3 段目が受け持つ。輪を回さない（1 往復の確かめに答えない）ので usable は checking のまま、
+  //   「使えます」にならず小窓は開いたまま。つながった印は一覧の行の state（live）と札「確かめています」で見る（読み上げの「つながっています」は usable の無い前の答えだけ）
+  const connect = page.getByRole("dialog", { name: "PC をつなぐ", exact: true });
+  await expect(
+    connect.getByRole("status").filter({ hasText: MSG.paired }),
+    "引き取ると小窓の 2 段目が自分で変わる",
+  ).toBeVisible({ timeout: LIMIT.firstView });
   expect(await pc.beat(), "最初の知らせが受かる（201）").toBe(201);
-  await expect(liveOn(page), "知らせで画面が自分で変わる").toContainText(pc.label, { timeout: LIMIT.firstView });
+  await expect(pcRow(page, pc.label), "知らせで一覧の行が自分で live に変わる").toHaveAttribute("data-state", "live", {
+    timeout: LIMIT.firstView,
+  });
+  await expect(pcPill(page, pc.label), "1 往復の確かめを待つ札").toHaveText(MSG.probing);
+  await expect(connect, "確かめに答えない間は小窓が開いたまま（使えるになったときだけ自分で閉じる）").toBeVisible();
   // AI が使うブラウザを Bridge 専用に（口の読み直しで揃う）
   const res = await page.goto("/setup/bridge");
   expect(res?.status(), "PC と使った量の画面が開く").toBe(200);
