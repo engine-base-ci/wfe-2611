@@ -36,9 +36,10 @@ import {
   delegateBtn,
   execBand,
   h1,
-  liveOn,
   openConnect,
   pathOf,
+  pcPill,
+  pcRow,
   person,
   readAs,
 } from "./_lib/steps";
@@ -92,9 +93,11 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
     message: null,
   });
   pc.startLoop();
-  await expect(liveOn(page), "輪の最初の合図で画面が自分で変わる").toContainText(pc.label, {
+  const row = pcRow(page, pc.label);
+  await expect(pcPill(row), "輪の最初の合図で画面が自分で変わる：PC の行の札が「使える」").toHaveText("使える", {
     timeout: LIMIT.firstView,
   });
+  await expect(row, "PC の行は生きている").toHaveAttribute("data-state", "live");
   // チケットを作る → AI に任せる → 承認待ち
   await page.goto("/tickets");
   const t = await createTicket(page, me, title, BODY);

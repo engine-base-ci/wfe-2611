@@ -198,11 +198,20 @@ class DailyStagingFitsScreen(unittest.TestCase):
         links = [l for l in scope.get("data_links", []) if "scripts/ci/k1554_staging_daily_test.py" in l.get("tests", [])]
         self.assertEqual(len(links), 1, "この試験を流す線が 1 つ")
         paths = links[0]["paths"]
-        for _, _, _, place in SCREEN_WORDS:
-            self.assertIn(place, paths, f"{place} を替えた束の CI でこの試験が流れる")
-        for f in ("apps/e2e/staging/k596-daily.spec.ts", "apps/e2e/staging/_lib/daily-steps.ts"):
-            self.assertIn(f, paths, f"{f} を替えた束の CI でも流れる")
+        want = {place for *_, place in SCREEN_WORDS} | {"apps/e2e/staging/k596-daily.spec.ts", "apps/e2e/staging/_lib/daily-steps.ts"}
+        self.assertEqual(sorted(paths), sorted(want),
+                         "線の置き場は表の画面の置き場と道具・試験だけ（足りない・余り・作り物の道は赤。表の置き場を替えた束の CI でこの試験が流れる）")
+        for p in paths:
+            self.assertTrue((ROOT / p).is_file(), f"{p}：実在する置き場")
         self.assertIn("scripts/ci/k1554_staging_daily_test.py", scope.get("reads_ok", {}), "ファイルを読む訳が在る")
+
+    def test_K1554_DLY_009_pc_usable_by_row(self) -> None:
+        # PC をつないだ確かめは共通の歩 pcRow・pcPill（行の札が「使える」・行の data-state が live）で見る。liveOn は前の名前で次の版で消す
+        spec = code(SPEC)
+        self.assertNotRegex(spec, r"\bliveOn\b", "liveOn（前の名前・新しく使わない）を使わない")
+        self.assertRegex(spec, r"pcRow\(page, pc\.label\)", "PC の行は pcRow(page, pc.label) で引く")
+        self.assertRegex(spec, r"pcPill\(", "行の札は pcPill で見る")
+        self.assertRegex(spec, r'toHaveAttribute\("data-state", "live"\)', "行は生きている（data-state が live）")
 
 
 if __name__ == "__main__":
