@@ -12,12 +12,15 @@
 //   行 ID（K456-STG-NN）を試験の名前の頭に持つ。03（会社の項目）と 04（外のサービスが落ちる）は staging では作れないので試験を持たない（チケットの judge-skip）。
 //   ★完了にするために段を作業中にする口（段 7 の K-387）は同じ口を同じブラウザから呼ぶ（_lib/f4-steps.ts の startDoing）。段 7 が入っていない staging では赤になる（緑と言わない）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。直すのは道具（_lib）と設定の側
+//   v1.0.5.2 K-1553：本線の画面に合わせた（staging の回 49195548993 の赤）。見つからないの画面は正本の 1 文を「。」で見出し（h1）と本文に分けて出す（components/k/states.tsx の ErrorState）ので 2 つで見る。
+//   複製は元のカードの「子チケット」と「つながり（派生先）」の 2 か所に出るので、まとまりごとに見る（_lib/f4-steps.ts の childRow・linkRow）
 import { expect, test, type Page } from "@playwright/test";
 import { enterWithTwoFactor, nthMailTo } from "./_lib/auth-steps";
 import {
   addSpec,
   appendAndFinish,
   bodyOf,
+  childRow,
   completeNow,
   duplicateOnDetail,
   execBand,
@@ -46,7 +49,9 @@ import { createTicket, person, readAs, submitSignup, type Person } from "./_lib/
 
 /** 文言（K-442〜K-452・K-572 の md・画面の試験・errors.json の正本から。実装から書かない） */
 const MSG = {
-  notFound: "見つかりませんでした。消されたか、見る権限が無いかもしれません", // E-PAGE-001
+  // E-PAGE-001「見つかりませんでした。消されたか、見る権限が無いかもしれません」：画面は最初の「。」までを見出し、残りを本文に出す
+  notFoundTitle: "見つかりませんでした。",
+  notFoundBody: "消されたか、見る権限が無いかもしれません",
   completed: "完了しました", // K-63 の帯
 } as const;
 const BODY = { purpose: "先方に出す見積のたたき台を作って送る", done: "先方が見積を受け取った", todo: "見積を作る" };
@@ -113,7 +118,8 @@ test("K456-STG-01 F4 の通し：作る面で作る → 本文を直す → 確�
   await createTicket(page, a, third, BODY);
   await openTicket(page, id, title);
   await showLinks(page);
-  await expect(linkRow(page, dupTitle), "複製は元の子チケットに出る").toBeVisible();
+  await expect(childRow(page, dupTitle), "複製は元の子チケットに出る").toBeVisible();
+  await expect(linkRow(page, dupTitle), "複製は元のつながりに派生先として出る").toContainText("派生先");
   const d = await openLinkDialog(page, "関連", "k456-01", third);
   expect(await submitLink(page, d), "つながりを足す口が受ける").toBe(201);
   await expect(linkRow(page, third)).toContainText("関連");
@@ -153,7 +159,8 @@ test("K456-STG-02 会社の分け：別の会社の人は、01 のチケット�
   expect([403, 404], "ほかの会社のチケットは読めない").toContain(other.status);
   expect(JSON.stringify(other.data ?? null)).not.toContain("k456-01");
   await pb.goto(`/tickets/${shared.id01}`);
-  await expect(pb.getByText(MSG.notFound)).toBeVisible();
+  await expect(pb.getByRole("heading", { level: 1, name: MSG.notFoundTitle, exact: true })).toBeVisible();
+  await expect(pb.getByText(MSG.notFoundBody, { exact: true })).toBeVisible();
   // 親の候補：自分の会社の親は出る・01 の会社のチケットは出ない
   await openTicket(pb, mine, childTitle);
   const parents = await parentCandidates(pb, "統合テスト", parentTitle);
