@@ -147,16 +147,24 @@ class F9StagingShape(unittest.TestCase):
         stale = {
             r"\.selectOption\(": "selectOption（種別・担当者は共通の選ぶ欄 KSelect・K-1442。<select> ではない）",
             r"getByRole\(\s*\"textbox\",\s*\{\s*name:\s*\"期限\"": "textbox「期限」（作る面の期限は共通の日付の欄 DateField・K-1443）",
-            r"getByRole\(\s*\"option\",\s*\{\s*name:\s*assignee": "担当者の option の exact の名前（本人の行は「自分」が付く・K-1442）",
+            r"getByRole\(\s*\"option\"": "option を自分で探す（選ぶ欄は共通の歩 kPick で選ぶ・本人の行は「自分」が付く・K-1442）",
+            r"\bliveOn\b": "liveOn（PC をつないだ後は共通の歩 pcRow・pcPill で「使える」を待つ・PM の決め 2026-12-14）",
             r"k-f9m-head": "グループの行の古い class（K-818 で k-f10m-toggle）",
         }
         for pattern, why in stale.items():
             self.assertNotRegex(steps, pattern, f"f9-steps.ts に今の画面に無い形が残る：{why}")
-        self.assertRegex(steps, r"import\s*\{[^}]*\bfillDue\b[^}]*\}\s*from\s*\"\./steps\"",
-                         "作る面の期限は共通の歩 fillDue（steps.ts）を読む（写さない）")
-        basics = steps.split("export async function fillCreateBasics", 1)
-        self.assertEqual(len(basics), 2, "fillCreateBasics が在る")
-        self.assertRegex(basics[1].split("\nexport ", 1)[0], r"\bfillDue\(", "fillCreateBasics の中で fillDue を呼ぶ")
+        imported = re.search(r"import\s*\{([^}]*)\}\s*from\s*\"\./steps\"", steps)
+        self.assertIsNotNone(imported, "f9-steps.ts は共通の歩を ./steps から読む")
+        names = set(re.findall(r"\b\w+\b", imported.group(1)))
+        for n in ("fillDue", "kPick", "pcRow", "pcPill"):
+            self.assertIn(n, names, f"共通の歩 {n} を ./steps から読む（写さない・R-079）")
+        for fn, need in (("fillCreateBasics", (r"\bfillDue\(", r"\bkPick\(")), ("chooseKind", (r"\bkPick\(",)),
+                         ("connectPc", (r"\bpcPill\(\s*pcRow\(", r"\"使える\""))):
+            parts = steps.split(f"export async function {fn}", 1)
+            self.assertEqual(len(parts), 2, f"{fn} が在る")
+            body = parts[1].split("\nexport ", 1)[0]
+            for rx in need:
+                self.assertRegex(body, rx, f"{fn} の中に {rx} が在る")
         self.assertNotIn("見られない", code(SPEC), "ほかの会社のページは E-PAGE-002 の字（「見られない」は画面に出ない）")
 
     def test_K1555_FM_002_tool_names_exist_on_screen(self) -> None:
