@@ -4,6 +4,7 @@
 答えが返ってから描き直しが届くまでの 1 つの仕事の間に Enter が来ると、古い名前と比べて同じ名前をもう 1 回送る（版の PR #133 の全部の CI・
 e10f7ba3 の回の web split-71 で K831-UI-005 が Expected 1 / Received 2）。
 直した形：保存が返った名前とそのときの読みの名前を ref（savedName）に持ち、読みがまだ前の名前なら保存が返った名前と比べる。
+読みが替わったら（描き直し・読み直し）effect で ref を空に戻す（読みが保存の前の名前に戻ったときに、利用者の保存を黙って止めない）。
 画面の試験 K831-UI-005 は、Enter を頁の中で 1 仕事ずつ押し続けて、その間に必ず当たる形にした（apps/web/tests/k/k831-settings.spec.ts）。
 行 ID は K1560-FM-NNN。python3 の標準だけ。チケットの CI（G65）で流れる"""
 from __future__ import annotations
@@ -19,6 +20,7 @@ SPEC = ROOT / "apps/web/tests/k/k831-settings.spec.ts"
 G65 = ROOT / "scripts/ci/g65.d/K-1560.txt"
 
 DECL = "const savedName = useRef<{ from: string; to: string } | null>(null);"
+EFFECT = "useEffect(() => { savedName.current = null; }, [q.data?.workspace.name]);"
 NOW = "const now = savedName.current?.from === data.workspace.name ? savedName.current.to : data.workspace.name;"
 GUARD = "if (savingName.current || nameProblem(text) || next === now) return;"
 MARK = "savedName.current = { from: data.workspace.name, to: ws?.name ?? next };"
@@ -83,6 +85,12 @@ def screen_problems(raw: str) -> list[str]:
         out.append("savedName の ref の宣言が無い")
     elif FIRST_RETURN in flat and flat.index(squash(DECL)) > flat.index(FIRST_RETURN):
         out.append("savedName の宣言が最初の return より後（hooks の順）")
+    if squash(EFFECT) not in flat:
+        out.append("読みが替わったら savedName を空に戻す effect が無い")
+    elif (squash(DECL) in flat and flat.index(squash(EFFECT)) < flat.index(squash(DECL))) or (
+        FIRST_RETURN in flat and flat.index(squash(EFFECT)) > flat.index(FIRST_RETURN)
+    ):
+        out.append("savedName を空に戻す effect の置き場が savedName の後・最初の return の前でない（hooks の順）")
     if not body:
         return [*out, "saveName が無い"]
     if squash(NOW) not in body:
@@ -124,7 +132,11 @@ class NameSavedOnce(unittest.TestCase):
         self.assertEqual(hooks, [], "savedName は useRef<{ from: string; to: string } | null>(null) で、最初の return より前")
 
     def test_K1560_FM_002_same_name_is_judged_with_saved_name(self) -> None:
-        problems = [p for p in screen_problems(read(SCREEN)) if "宣言" not in p and "記さない" not in p and "patch より後" not in p and "finally" not in p]
+        problems = [
+            p
+            for p in screen_problems(read(SCREEN))
+            if "宣言" not in p and "記さない" not in p and "patch より後" not in p and "finally" not in p and "effect" not in p
+        ]
         self.assertEqual(problems, [], "送らない条件は next === now（now は読みがまだ前の名前なら保存が返った名前）")
 
     def test_K1560_FM_003_mark_before_patch_and_release_in_finally(self) -> None:
@@ -149,17 +161,23 @@ class NameSavedOnce(unittest.TestCase):
             ').toBe(AFTER_SAVED);',
             'expect(run.sent, "頁が名前の保存の口を呼んだ数").toBe(1);',
             'await expect.poll(() => mk.count("rename")).toBe(1);',
-            'expect(mk.last("rename")?.body).toEqual({ name: "連打の名前" });',
+            'await expect.poll(() => mk.last("rename")?.body).toEqual({ name: "連打の名前" });',
         ):
             self.assertIn(want, body, want)
 
     def test_K1560_FM_005_guard_finds_the_old_shape(self) -> None:
         old = screen_problems(OLD_SCREEN)
-        for want in ("savedName の ref の宣言が無い", "送らない条件が next === now でない", "描き直しの前の読み（data.workspace.name）とだけ比べる形が残っている", "記さない"):
+        for want in (
+            "savedName の ref の宣言が無い",
+            "送らない条件が next === now でない",
+            "描き直しの前の読み（data.workspace.name）とだけ比べる形が残っている",
+            "記さない",
+            "effect が無い",
+        ):
             self.assertTrue(any(want in p for p in old), f"直す前の形で「{want}」を出す: {old}")
         fixed = OLD_SCREEN.replace(
             "  const savingName = useRef(false);\n",
-            f"  const savingName = useRef(false);\n  {DECL}\n",
+            f"  const savingName = useRef(false);\n  {DECL}\n  {EFFECT}\n",
         ).replace(
             "    if (savingName.current || nameProblem(text) || next === data.workspace.name) return;",
             f"    {NOW}\n    {GUARD}",
@@ -169,9 +187,26 @@ class NameSavedOnce(unittest.TestCase):
         )
         self.assertEqual(screen_problems(fixed), [], "直した形は何も出さない")
         first = "  if (roles === undefined) return <LoadingFrame admin={false} />;\n"
-        late = fixed.replace(f"  {DECL}\n{first}", f"{first}  {DECL}\n")
+        late = fixed.replace(f"  {DECL}\n  {EFFECT}\n{first}", f"  {EFFECT}\n{first}  {DECL}\n")
         self.assertNotEqual(late, fixed, "作り物の入れ替えが効いた")
-        self.assertTrue(any("hooks の順" in p for p in screen_problems(late)), "宣言が return の後なら出す")
+        self.assertTrue(any("savedName の宣言が最初の return より後" in p for p in screen_problems(late)), "宣言が return の後なら出す")
+        late_effect = fixed.replace(f"  {EFFECT}\n{first}", f"{first}  {EFFECT}\n")
+        self.assertNotEqual(late_effect, fixed, "作り物の入れ替えが効いた（effect）")
+        self.assertTrue(any("effect の置き場" in p for p in screen_problems(late_effect)), "effect が return の後なら出す")
+
+    def test_K1560_FM_008_saved_name_cleared_when_read_changes(self) -> None:
+        problems = [p for p in screen_problems(read(SCREEN)) if "effect" in p]
+        self.assertEqual(
+            problems,
+            [],
+            "savedName の宣言の後・最初の return の前に、名前の読みを依存にして savedName.current = null とする effect が在る"
+            "（読みが保存の前の名前に戻っても、利用者の保存を黙って止めない）",
+        )
+        old = screen_problems(OLD_SCREEN)
+        self.assertTrue(any("effect が無い" in p for p in old), f"直す前の写しで出す: {old}")
+        fixed = OLD_SCREEN.replace("  const savingName = useRef(false);\n", f"  const savingName = useRef(false);\n  {DECL}\n  {EFFECT}\n")
+        self.assertNotEqual(fixed, OLD_SCREEN, "作り物の入れ替えが効いた")
+        self.assertFalse(any("effect" in p for p in screen_problems(fixed)), "直した写しでは effect について出さない")
 
     def test_K1560_FM_007_enter_burst_hits_every_task(self) -> None:
         spec = read(SPEC)
