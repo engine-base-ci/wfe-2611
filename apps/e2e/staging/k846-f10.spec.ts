@@ -9,7 +9,8 @@
 //   人は steps.ts の person（宛先は Resend の試験用・名前に「統合テスト」・その回のパスワード）。2 段階は画面で付ける（鍵は手元に持ち、本人確認の取り直しの 6 けたに使う）。
 //   試験が作った人・会社は staging に残す（名前に「統合テスト」）。1 回の通しで登録 4 人・招待で参加 2 人・メールは 14 通前後（無料の枠は 1 日 100 通）。
 //   行 ID（K846-STG-NN）を試験の名前の頭に持つ。05（期限切れ）・06（外のサービスが落ちる）・07（戻した人の入り直し・30 日の招き直し）は試験を持たない（チケットの judge-skip）。
-//   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。直すのは道具（_lib）と設定の側
+//   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。直すのは道具（_lib）と設定の側。
+//   v1.0.5.2（K-1557）：止める・戻すの確かめの小窓は、止める人の名前の入った題（role=alertdialog）で選ぶ（ほかの人の小窓に当たらない）
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   changeRole,
@@ -123,14 +124,14 @@ test("K846-STG-01 招く → 送り直す → 取り消す → 止める → 戻
   // 止める（止めた直後に、別のブラウザの印が本物の認証の側で切れる・G-12・G-14・D-154.20）
   expect(await meStatus(pb), "止める前は 2 人目の印が通る").toBe(200);
   await openFromMore(page, b, "一時的に止める");
-  const stop = await pressWithStepUp(page, suspendButton(page), "POST", SUSPEND_RE, a, keyA);
+  const stop = await pressWithStepUp(page, suspendButton(page, b), "POST", SUSPEND_RE, a, keyA);
   expect(stop.status, "止める口が受ける（取り直しのあとも 1 回だけやり直す）").toBe(200);
   await expect(notice(page, MSG.suspended(b))).toBeVisible();
   await expect(page.getByText(MSG.suspendedBand, { exact: true })).toBeVisible();
   expect(await meStatus(pb), "止めた直後、2 人目の印は口に通らない").toBe(401);
 
   // 戻す（戻しても印は戻らない・入り直し・D-154.33）
-  const resume = await pressWithStepUp(page, await resumeButton(page), "POST", RESUME_RE, a, keyA);
+  const resume = await pressWithStepUp(page, await resumeButton(page, b), "POST", RESUME_RE, a, keyA);
   expect(resume.status, "戻す口が受ける").toBe(200);
   await expect(notice(page, MSG.resumed(b))).toBeVisible();
   await expect(page.getByText(MSG.suspendedBand, { exact: true }), "止まっている帯が消える").toHaveCount(0);

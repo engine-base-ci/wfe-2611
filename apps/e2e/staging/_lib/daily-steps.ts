@@ -1,51 +1,18 @@
-// 統合テスト（staging）の段 8 の画面の 1 歩（K-596）：メールのリンクで入る（付けるまで進めないの 2 段階を画面で付ける）・PC をつなぐ・鈴を開く・探す・
-//   絞って保存する・期限を変える・消す／元に戻す。操作と選び方は中間テスト（apps/web/tests/skeleton の k591〜k598 と _lib/f7-flow.ts）と同じ。写しを置いた訳は steps.ts と同じ
+// 統合テスト（staging）の段 8 の画面の 1 歩（K-596・K-1554）：メールのリンクで入る・鈴を開く・探す・絞って保存する・期限を変える・消す／元に戻す。
+//   操作と選び方は中間テスト（apps/web/tests/skeleton の k591〜k598 と _lib/f7-flow.ts）と同じ。写しを置いた訳は steps.ts と同じ
 //   （あちらは DB・手元の受け箱・送り元の付け替えを前提にする。staging では DB を読まない・PM の決め 2）。
-//   2 段階の付け方（totpOf・throughTwoFactor）は段 9 の K-418 の _lib/handover-steps.ts と同じ式（c/段9 の物で、本線にまだ無いので読まず写した。両方が本線に入ったら 1 つにまとめる）。
+//   2 段階の付け方（付けるまで進めない・K-319・K-321）は持たない：リンクを開いてから使い始めの画面までは _lib/auth-steps.ts の enterWithTwoFactor 1 か所（K-1551 が直す）を使う（K-1554）。
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。
-//   画面の名前は K-319・K-467・K-471・K-478・K-479・K-484・K-590 の仕様の表とモックから（実装から書かない）。staging の最初の回で違えば、ここを直す
-import { createHmac } from "node:crypto";
+//   画面の名前は本線の画面のコード（K-1554 の表・scripts/ci/k1554_staging_daily_test.py が本線の画面の字と照らす）。画面を替えたら、ここと表を一緒に直す
 import { expect, type Locator, type Page } from "@playwright/test";
+import { enterWithTwoFactor } from "./auth-steps";
 import { latestTo, readMail, verifyLink } from "./resend";
-import { h1, pathOf, submitSignup, type Person } from "./steps";
+import { h1, submitSignup, type Person } from "./steps";
 
 const apiPath = (url: string): string => new URL(url).pathname;
 
-// ---------------------------------------------------------------- 付けるまで進めない（K-319・K-321）
-/** 認証アプリの 6 けた（RFC 6238・SHA-1・30 秒）。鍵は画面に出た字（4 字ずつの空白を除く）。どこにも書き出さない */
-export function totpOf(secretBase32: string, at = Date.now()): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const clean = secretBase32.replace(/[\s=]/g, "").toUpperCase();
-  let bits = "";
-  for (const c of clean) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => Number.parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
-  const mac = createHmac("sha1", key).update(counter).digest();
-  const off = mac[mac.length - 1]! & 0x0f;
-  const num = (mac.readUInt32BE(off) & 0x7fffffff) % 1_000_000;
-  return String(num).padStart(6, "0");
-}
-/** /mfa-setup に止まったら、認証アプリを画面で付けてから先へ進む（staging は DB で入り方を足せない）。止まらなければ何もしない */
-export async function throughTwoFactor(page: Page, p: Person): Promise<void> {
-  if (pathOf(page) !== "/mfa-setup") return;
-  await page.locator(".k-auth-choice", { hasText: "認証アプリ" }).click();
-  const check = page.getByRole("dialog", { name: "本人か確かめます" });
-  await check.getByLabel("パスワード", { exact: true }).fill(p.password);
-  await check.getByRole("button", { name: "確かめる" }).click();
-  const totp = page.getByRole("dialog", { name: "2 段階認証を付ける" });
-  const secret = (await totp.locator(".k-auth-secret").innerText()).trim();
-  await page.getByLabel("確認のコード 1 けた目").click();
-  await page.keyboard.type(totpOf(secret));
-  await page
-    .getByRole("dialog", { name: "バックアップコード" })
-    .getByRole("button", { name: "保存したので閉じる" })
-    .click();
-  await expect
-    .poll(() => pathOf(page), { message: "付けるまで進めないの画面を離れる", timeout: 30_000 })
-    .not.toBe("/mfa-setup");
-}
-/** 登録の画面 → Resend の記録に出た確認のメール → リンクを開く →「続ける」→（2 段階を付ける）→ 使い始めの画面（/tickets）。登録の口の答えの番号を返す */
+// ---------------------------------------------------------------- 登録して入る（K-51・K-319・K-321）
+/** 登録の画面 → Resend の記録に出た確認のメール → リンクを開いて入る（auth-steps.ts の enterWithTwoFactor：「続ける」→ 付けるまで進めないの画面に着くのを待って 2 段階を付ける → 使い始めの画面 /tickets）。登録の口の答えの番号を返す */
 export async function signUpAndEnter(page: Page, me: Person): Promise<number> {
   const status = await submitSignup(page, me);
   await expect(h1(page, "確認メールを送りました")).toBeVisible();
@@ -59,12 +26,7 @@ export async function signUpAndEnter(page: Page, me: Person): Promise<number> {
     .toBe(true);
   const link = verifyLink(await readMail(found.mail!.id));
   expect(link !== null, "メールの本文に確認のリンクがある").toBe(true);
-  await page.goto(link!);
-  await expect(h1(page, "登録できました")).toBeVisible();
-  await page.getByRole("button", { name: "続ける", exact: true }).click();
-  await expect.poll(() => pathOf(page), { message: "続けた先へ移る", timeout: 30_000 }).not.toBe("/verify-email");
-  await throughTwoFactor(page, me);
-  await expect.poll(() => pathOf(page), "使い始めの画面（チケットの画面）へ入る").toBe("/tickets");
+  await enterWithTwoFactor(page, link!, me);
   return status;
 }
 
@@ -108,14 +70,32 @@ export async function saveNotDoneView(page: Page, name: string): Promise<number>
   await d.getByRole("textbox", { name: "名前", exact: true }).fill(name);
   return pressAndAnswer(page, d.getByRole("button", { name: "保存する", exact: true }), "POST", SAVED_RE);
 }
-/** 詳細の期限の小窓で、すぐ選ぶ 1 つ（今日・明日…）を押し、理由を書いて変える。口の答えの番号を返す */
-export async function changeDue(page: Page, pick: string, reason: string): Promise<number> {
-  await page.getByRole("button", { name: "期限を変える", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "期限を変える" });
+/** 日本の暦の日（YYYY-MM-DD）。at は読んだ時刻（試験の中で 1 回だけ読み、0 時をまたぐ回は前と後の 2 つを渡す・K-1364 の教え） */
+export const jstYmd = (at: number, days = 0): string =>
+  new Date(at + 9 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+/** YYYY-MM-DD → 画面の字 MM/DD（features/F7/due/due-dates.ts の label と同じ字の並び） */
+export const mmddOf = (ymd: string): string => `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
+export interface DueChanged {
+  /** 期限の口（PATCH /api/v1/tickets/:id）の答えの番号 */
+  status: number;
+  /** 小窓の「MM/DD にする」に出ていた MM/DD（押した日） */
+  shown: string;
+}
+/** 詳細の属性の「期限」の日付の欄（K-1455・名前「期限 MM/DD（曜）」）を開き、すぐ決める 1 つ（今日・明日…）を押す →
+ *  期限を変える小窓（K-484・role=dialog「期限を変える」）がその日を選んだ形で開く → 理由を書いて「MM/DD にする」を押す。口の答えの番号と押した日を返す */
+export async function changeDue(page: Page, pick: string, reason: string): Promise<DueChanged> {
+  await page.getByRole("button", { name: /^期限 \d{2}\/\d{2}/ }).click();
+  const choose = page.getByRole("dialog", { name: "期限を選ぶ", exact: true });
+  await expect(choose).toBeVisible();
+  // 名前は字と小さな日付がすき間なしで続く（「明日12/15（月）」）
+  await choose.getByRole("button", { name: new RegExp(`^${pick}\\s*\\d{2}/\\d{2}`) }).click();
+  await expect(choose, "すぐ決めるを押すと日付の欄は閉じる").toHaveCount(0);
+  const d = page.getByRole("dialog", { name: "期限を変える", exact: true });
   await expect(d).toBeVisible();
-  await d.getByRole("button", { name: pick, exact: true }).click();
   await d.getByRole("textbox", { name: "理由" }).fill(reason);
-  return pressAndAnswer(page, d.getByRole("button", { name: /^\d{2}\/\d{2} にする$/ }), "PATCH", TICKET_RE);
+  const submit = d.getByRole("button", { name: /^\d{2}\/\d{2} にする$/ });
+  const shown = ((await submit.innerText()).match(/^(\d{2}\/\d{2})/) ?? [])[1] ?? "";
+  return { status: await pressAndAnswer(page, submit, "PATCH", TICKET_RE), shown };
 }
 /** 詳細の「…」→「消す」→ 小窓の「消す」。消す口の答えの番号を返す（子・孫の扱いを選ばなくてよいチケット） */
 export async function deleteHere(page: Page): Promise<number> {

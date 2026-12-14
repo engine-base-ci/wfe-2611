@@ -1,0 +1,20 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/e2e/staging/k773-f5.spec.ts",
+    "apps/e2e/staging/_lib/**",
+    "apps/web/features/**",
+    "apps/web/components/**",
+    "apps/web/app/**",
+    "apps/web/lib/**"
+   ],
+   "tests": [
+    "scripts/ci/k1556_staging_f5_test.py"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1556_staging_f5_test.py": "staging の統合テスト k773-f5.spec.ts と道具 apps/e2e/staging/_lib の .ts、画面のコード（apps/web の features・components・app・lib の .ts・.tsx）を字として読み、試験が当てる名前が画面に在るか・読む道具の名前が在るかを見る（K-1556）"
+ }
+}
