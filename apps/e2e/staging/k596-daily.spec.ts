@@ -109,14 +109,14 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
   await page.goto("/tickets");
   await expect(bell(page), "鈴に未読の数が付く").toHaveAttribute("aria-label", /^お知らせ（\d+ 件）$/);
   await openBell(page);
-  const row = noticeBox(page)
+  const notice = noticeBox(page)
     .getByRole("link")
     .or(noticeBox(page).getByRole("button"))
     .filter({ hasText: MSG.approvalText });
-  await expect(row, "承認待ちの行が 1 つ").toHaveCount(1);
+  await expect(notice, "承認待ちの行が 1 つ").toHaveCount(1);
   // 数は「押す前から 1 減る」で比べる：PC をつなぐと本物の口が「PC をつなぎました」のお知らせ（bridge.connected・未読）を書くので、押した後の数は 0 にならない。staging では DB を触れず消せない
   const unreadBefore = unreadOf(await readAs(page, "/shell"));
-  expect(await pressAndAnswer(page, row, "PATCH", NOTICE_RE), "既読の口が受ける（200）").toBe(200);
+  expect(await pressAndAnswer(page, notice, "PATCH", NOTICE_RE), "既読の口が受ける（200）").toBe(200);
   await expect.poll(() => pathOf(page), "押した行のチケットの詳細へ").toBe(`/tickets/${t}`);
   await expect(h1(page, title)).toBeVisible();
   expect(unreadBefore, "押す前の数は承認待ちのお知らせを含む").toBeGreaterThanOrEqual(1);
