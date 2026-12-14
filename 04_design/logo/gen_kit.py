@@ -38,7 +38,6 @@ MINT = "#3CC8A8"   # 正本の brand-mint
 W = "#FFFFFF"
 # 積み石（決めた形）。石 3 つ：下・中・上（ミント）。(cx, cy, rx, ry, 傾き)
 STONES = [(50, 78, 34, 13, -4), (47, 55, 24, 11, 6), (53, 34, 15, 10, -8)]
-FAVICON_FAT = 2.5          # ファビコン：小さいと石が潰れるので少し太らせる量
 VB = "12 20 76 74"          # 石の外形にぴったり
 WELCOME_VB = "-330 0 880 230"
 WELCOME_STONES = "translate(110 92) scale(1.55) translate(-50 -57)"
@@ -70,17 +69,29 @@ def num(v: float) -> str:
 
 
 # ---------- 形 ----------
-def stones(c: str, a: str, fat: float = 0, cls: str | None = None) -> str:
+def stones(c: str, a: str, cls: str | None = None) -> str:
     out = ""
     for i, (cx, cy, rx, ry, r) in enumerate(STONES):
         f = a if i == 2 else c
-        e = f'<ellipse cx="{cx}" cy="{cy}" rx="{num(rx + fat)}" ry="{num(ry + fat)}" fill="{f}" transform="rotate({r} {cx} {cy})"/>'
+        e = f'<ellipse cx="{cx}" cy="{cy}" rx="{num(rx)}" ry="{num(ry)}" fill="{f}" transform="rotate({r} {cx} {cy})"/>'
         out += f'<g class="{cls}{i}">{e}</g>' if cls else e
     return out
 
 
-def sym(c: str, a: str, fat: float = 0) -> str:
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VB}">{stones(c, a, fat)}</svg>'
+def sym(c: str, a: str) -> str:
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VB}">{stones(c, a)}</svg>'
+
+
+def square(vb: str) -> str:
+    """viewBox を、真ん中を変えずに長い辺の正方形へ広げる（タブとアプリのアイコンは正方形の枠に描かれる）"""
+    x, y, w, h = (float(v) for v in vb.split())
+    side = max(w, h)
+    return f"{num(x - (side - w) / 2)} {num(y - (side - h) / 2)} {num(side)} {num(side)}"
+
+
+# ファビコン（ブラウザのタブ・Bridge のアプリのアイコンの元）：ロゴ（symbol.svg）と同じ石を、石の外形の枠 VB を正方形に広げた枠に置く。
+# 石は太らせない・枠を詰めない（2026-12-11 代表・answer=0b40c441f2cd・K-1550）
+FAVICON_VB = square(VB)
 
 
 # ---------- 書体 ----------
@@ -248,7 +259,7 @@ def build(fonts: Fonts) -> tuple[dict[str, str], str, str, float]:
         "symbol-reverse.svg": sym(W, MINT),
         "symbol-mono-black.svg": sym("#111", "#111"),
         "symbol-mono-white.svg": sym(W, W),
-        "favicon.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 14 80 80">{stones(NAVY, MINT, FAVICON_FAT)}</svg>',
+        "favicon.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{FAVICON_VB}">{stones(NAVY, MINT)}</svg>',
         "app-icon.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="{NAVY}"/><g transform="translate(60 61) scale(0.95) translate(-50 -57)">{stones(W, MINT)}</g></svg>',
         # 角の無い版（iOS のホーム画面は自分で角を丸める・透明の角は黒く出ることがある・answer=78bb3b61b298）
         "app-icon-square.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="{NAVY}"/><g transform="translate(60 61) scale(0.95) translate(-50 -57)">{stones(W, MINT)}</g></svg>',
@@ -297,8 +308,6 @@ def build(fonts: Fonts) -> tuple[dict[str, str], str, str, float]:
         "export type Stone = { readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly rotate: number };\n\n"
         "/** 石 3 つ：下・中・上（上がミント）。rotate は中心まわりの傾き（度） */\n"
         f"export const STONES: readonly Stone[] = [\n{stone_rows}\n];\n\n"
-        "/** ファビコン：小さいと石が潰れるので、rx・ry にこの量を足して太らせる */\n"
-        f"export const FAVICON_FAT = {num(FAVICON_FAT)};\n\n"
         f"/** 名前「{WORD_TEXT}」の線（大きさ {SHAPES_WORD_SIZE}・基線は上から baseline）。箱は 0 0 width height */\n"
         "export const WORD = {\n"
         f"  d: \"{word_d}\",\n"
@@ -341,7 +350,7 @@ figcaption{{padding:10px 12px;font-size:13px;display:flex;flex-direction:column;
 <figure><div class="pv" style="gap:24px"><img src="loading.svg" style="width:48px"><img src="loading.svg" style="width:24px"></div><figcaption><b>小さいサイズ（48・24px）</b><span>loading.svg</span>画面の読み込み中と入口の箱の中は 24px。ボタンの中には出さない（ボタンは回る輪のまま）</figcaption></figure></div>
 <h2>アイコンだけ</h2><div class="grid">{card("シンボル（主）", "symbol.svg", w=130)}{card("シンボル（反転）", "symbol-reverse.svg", "#22345C", 130)}{card("1 色（黒）", "symbol-mono-black.svg", w=130)}{card("1 色（白）", "symbol-mono-white.svg", "#22345C", 130)}</div>
 <h2>アプリのアイコン・ファビコン</h2><div class="grid">{card("アプリのアイコン（紺）", "app-icon.svg", w=140)}{card("アプリのアイコン（角の無い紺・iOS のホーム画面用）", "app-icon-square.svg", w=140)}{card("アプリのアイコン（明るい）", "app-icon-light.svg", w=140)}
-<figure><div class="pv"><div class="fav"><img src="favicon.svg" width="64"><img src="favicon.svg" width="32"><img src="favicon.svg" width="16"></div></div><figcaption><b>ファビコン（64・32・16px）</b><span>favicon.svg</span>小さいと石が潰れるので少し太らせた版</figcaption></figure></div>
+<figure><div class="pv"><div class="fav"><img src="favicon.svg" width="64"><img src="favicon.svg" width="32"><img src="favicon.svg" width="16"></div></div><figcaption><b>ファビコン（64・32・16px）</b><span>favicon.svg</span>ロゴ（symbol.svg）と同じ石の形を正方形の枠に置いた版</figcaption></figure></div>
 <h2>Kaname 入り</h2><div class="grid">{card("横組み", "lockup-horizontal.svg", w=260)}{card("横組み（反転）", "lockup-horizontal-reverse.svg", "#22345C", 260)}{card("縦組み", "lockup-vertical.svg", w=170)}</div>
 <h2>アイキャッチ（SNS で共有したときの画像 1200×630）</h2><div class="grid">{card("アイキャッチ", "eyecatch-1200x630.svg", w=600).replace("<figure>", "<figure class='wide'>")}</div>
 </body></html>

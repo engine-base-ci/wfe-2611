@@ -3,13 +3,13 @@
   "outputs": {
     "icon.svg": {
       "from": "favicon.svg",
-      "src": "43e47eba829065cf4ca9a24eed552c2bda96aebc341415aee1e9b6f87686dda3",
-      "out": "43e47eba829065cf4ca9a24eed552c2bda96aebc341415aee1e9b6f87686dda3"
+      "src": "4849c3c36bba1deabb63150f381e11bd12510e0b0f9227a41a488206f08c4032",
+      "out": "4849c3c36bba1deabb63150f381e11bd12510e0b0f9227a41a488206f08c4032"
     },
     "favicon.ico": {
       "from": "favicon.svg",
-      "src": "43e47eba829065cf4ca9a24eed552c2bda96aebc341415aee1e9b6f87686dda3",
-      "out": "4bcdb4ec8f57974ded07a34acd9bb597128b9cfdff2d11268aed651ce8cb6ce0"
+      "src": "4849c3c36bba1deabb63150f381e11bd12510e0b0f9227a41a488206f08c4032",
+      "out": "9fc2a86e345245bddf530afa1ec9c5384980e3fa8c817801998037e345a1a365"
     },
     "apple-icon.png": {
       "from": "app-icon-square.svg",

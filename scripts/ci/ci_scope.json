@@ -9256,6 +9256,26 @@
     "apps/web/test/k1542-fetch-latest.test.ts",
     "apps/web/tests/skeleton/k591-approval-bell-detail-read.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "04_design/logo/gen_kit.py",
+    "04_design/logo/kit/favicon.svg",
+    "04_design/logo/kit/symbol.svg",
+    "04_design/logo/kit/index.html",
+    "04_design/logo/kit/kaname-logo-kit.html",
+    "04_design/logo/png-sources.json",
+    "apps/web/components/k/brand-shapes.generated.ts",
+    "apps/web/app/icon.svg",
+    "apps/web/app/favicon.ico",
+    "apps/bridge/scripts/make-icons.mjs",
+    "apps/bridge/build/icon.png",
+    "apps/bridge/build/icon.icns",
+    "apps/bridge/build/icon.ico"
+   ],
+   "tests": [
+    "scripts/ci/k1550_favicon_stones_test.py"
+   ]
   }
  ],
  "reads_ok": {
@@ -9849,7 +9869,8 @@
   "apps/api/test/mcp/ticket_settings_lists.kit.ts": "道具のファイル apps/api/src/mcp/tools/ticket_settings_lists.ts・MCP の土台 apps/api/src/mcp/{route,gate}.ts・hooks のファイル 3 枚（ticket-stages-write・ticket-priorities・ticket-milestones）を試験の本体で動的 import で読む（ticket_settings_lists.test.ts・ticket_settings_lists-guard.test.ts が使う）・K-1540",
   "apps/web/test/k1542-fetch-latest.test.ts": "字の検査（K1542-SH-001・002）が apps/web の app・components・features・lib の .ts・.tsx を readFileSync で字として読み、staleTime 0 の qc.fetchQuery が残らないことと 4 ファイルが fetchLatest を使うことを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1542",
   "apps/web/test/k1543-held-answer.test.ts": "字の検査（K1543-WT-001〜004）が apps/web/tests/k/k1341-shell-host.spec.ts と apps/web/tests/k/k1338-welcome.spec.ts を readFileSync で字として読み、放す約束（gate()）を口を止める前に作る形を見る。WT-003 は apps/web/test/_lib/wait-class.ts の walk で apps/web/tests の .ts の全部を字として読み、route( の手当ての中で外の let に放す関数を入れる所を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1543",
-  "apps/web/test/k1548-align-focus.test.ts": "字の検査（K1548-WT-001・002）が apps/web/tests/k/k587-doc-editor-format.spec.ts・apps/web/tests/k/doc-tools-kit.ts と apps/web/tests の .ts の全部を readFileSync で字として読み、『寄せ』をマウスで選んだ後に焦点が本文に戻ったのを確かめてからキーを押すかを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1548"
+  "apps/web/test/k1548-align-focus.test.ts": "字の検査（K1548-WT-001・002）が apps/web/tests/k/k587-doc-editor-format.spec.ts・apps/web/tests/k/doc-tools-kit.ts と apps/web/tests の .ts の全部を readFileSync で字として読み、『寄せ』をマウスで選んだ後に焦点が本文に戻ったのを確かめてからキーを押すかを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1548",
+  "scripts/ci/k1550_favicon_stones_test.py": "ロゴ一式の SVG と頁・頭の画像・Bridge のアイコンの字と画素を読み、作り手 make-icons.mjs を一時の置き場の写しで node で流す（K-1550）"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
