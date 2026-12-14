@@ -19,6 +19,7 @@ import {
   resume,
   scheduleStop,
   sendWorkspaceNotice,
+  stopNow,
   takeAndReply,
   workspaceIdOf,
 } from "./_lib/ops-steps";
@@ -26,6 +27,13 @@ import {
 const SENT = "確認メールを送りました"; // K-51 の待つ画面の見出し
 const MAIL_RECORD_MS = 120_000;
 type Row = Record<string, unknown>;
+
+/** 顧客の稼働状況の口（GET /service-status）の帯の種類（peek・stop・notice …）を、その人のブラウザから読み直す */
+async function bandKinds(page: Page): Promise<unknown[]> {
+  const r = await readAs(page, "/service-status");
+  expect(r.status, "稼働状況の口が読める").toBe(200);
+  return (((r.data as Row)["bands"] ?? []) as Row[]).map((x) => x["kind"]);
+}
 
 /** 登録の画面 → Resend の記録に出た確認のメール → リンクを開いて 2 段階を付けて中へ（K-999 と同じ筋） */
 async function signUpAndEnter(page: Page, me: Person): Promise<void> {
@@ -45,7 +53,7 @@ async function signUpAndEnter(page: Page, me: Person): Promise<void> {
   expect(await hasLoginMark(page), "ログインの印を持つ").toBe(true);
 }
 
-test("K1102-STG-01 運営が回す：顧客が問い合わせる → 運営がパスキーで入る → 受信箱で取って返す → 顧客が返事を読む → 1 社にお知らせ → 中を見る（顧客に帯）→ 止める日を決める（管理者に帯）→ 再開", async ({
+test("K1102-STG-01 運営が回す：顧客が問い合わせる → 運営がパスキーで入る → 受信箱で取って返す → 顧客が返事を読む → 1 社にお知らせ → 中を見る（顧客に帯）→ 止める日を決める（管理者に帯）→ すぐ止める → 再開（帯が消える）", async ({
   page,
   browser,
 }) => {
@@ -90,9 +98,7 @@ test("K1102-STG-01 運営が回す：顧客が問い合わせる → 運営が�
     ).toBe(true);
 
     expect(await openPeek(ops, wsId!), "中を見る口が 201").toBe(201);
-    const band = (await readAs(page, "/service-status")).data as Row;
-    const kinds = ((band["bands"] ?? []) as Row[]).map((x) => x["kind"]);
-    expect(kinds, "顧客の帯に運営が見ている（kind peek）").toContain("peek");
+    expect(await bandKinds(page), "顧客の帯に運営が見ている（kind peek）").toContain("peek");
 
     expect(await scheduleStop(ops, wsId!), "止める日を決める口が 201（K-970 の契約の outputs_2xx）").toBe(201);
     const ws1 = (await readAs(ops, `/ops/workspaces/${wsId!}`)).data as Row;
@@ -101,9 +107,16 @@ test("K1102-STG-01 運営が回す：顧客が問い合わせる → 運営が�
       "string",
       null,
     ]);
-    expect(await resume(ops, wsId!), "再開の口が 201（K-970 の契約の outputs_2xx）").toBe(201);
+    expect(await bandKinds(page), "管理者（登録した本人）の帯に止める日（kind stop）").toContain("stop");
+
+    // 運営の画面は止める日が決まっただけの会社に［再開する］を出さない（K-972）。予定を残さないよう、すぐ止めてから帯の［再開する］で戻す
+    expect(await stopNow(ops, wsId!), "すぐ止める口が 201（予定のある会社でも「すぐ」は通る・K-970）").toBe(201);
     const ws2 = (await readAs(ops, `/ops/workspaces/${wsId!}`)).data as Row;
-    expect(ws2["stop"] ?? null, "止める印が無い（再開した）").toBeNull();
+    expect(typeof (ws2["stop"] as Row | null)?.["stopped_at"], "止めた時刻が在る（止めている）").toBe("string");
+    expect(await resume(ops, wsId!), "再開の口が 201（K-970 の契約の outputs_2xx）").toBe(201);
+    const ws3 = (await readAs(ops, `/ops/workspaces/${wsId!}`)).data as Row;
+    expect(ws3["stop"] ?? null, "止める印が無い（再開した）").toBeNull();
+    expect(await bandKinds(page), "再開した後は顧客の帯に止める（kind stop）が無い").not.toContain("stop");
   } finally {
     await opsCtx.close();
   }

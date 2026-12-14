@@ -1,12 +1,21 @@
-// 統合テスト（staging）の入り方の 1 歩（K-456）：メールの n 通目を Resend の記録から読む・付けるまで進めない（K-321）の 2 段階を画面で付ける・
-//   メールのリンクで入る。段 5 の統合テスト（k456-f4.spec.ts）が使う。段 9 の統合テスト（K-418）の `handover-steps.ts` にも同じ 4 つ（nthMailTo・totpOf・throughTwoFactor・
-//   enterWithTwoFactor）の写しがある：K-418 は段 9 の枝（c/段9）で切られていて、まだ本線に無い。どちらか後に入る方が、この 1 か所に寄せる直しを切る（まとめ役への申し送り）。
-//   操作と選び方は K-65 の steps.ts と同じ（あちらの enterByLink は /mfa-setup を通らない）。環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。
-//   確かめは試験に書く。ここは進むための 1 歩だけを持つ。画面の名前は K-319 の仕様の表とモックから（実装から書かない）。staging の最初の回で違えば、ここを直す
+// 統合テスト（staging）の入り方の 1 か所（K-456 が置き、K-1551 が 1 か所に寄せた）：メールの n 通目を Resend の記録から読む・付けるまで進めない（K-321）の
+//   2 段階を画面で付ける・メールのリンクで入る・2 段階を付けた人がログインの画面で入る。どの段の統合テストもここを読む（写さない・R-079）。
+//   handover-steps.ts（K-418）は名前を残すためにここを読み直して出す。enter-steps.ts（K-1151）の throughTwoFactor もここを読む。
+//   totpOf の式は enter-steps.ts・handover-steps.ts にも残る：前からの形の試験（K1151-FM-009・K1152・K418-FM-009）がそのファイルの中で式を照らすため（寄せるのは形の試験を直す葉）。
+//   画面の名前は本線の画面のコードから（K-1551：付けるまで進めないの画面 apps/web/features/F1/security/views.tsx の SecurityForced・
+//   ログインの画面 apps/web/features/F1/login/views.tsx・6 けたの箱 code-boxes.tsx）。形の試験 K1551-FM-005 が字の在りかを照らす。
+//   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。鍵の字と 6 けたはどこにも書き出さない。確かめは試験に書く
 import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { countTo, latestTo, readMail, type MailRecord } from "./resend";
 import { h1, pathOf, type Person } from "./steps";
+
+/** 付けるまで進めないの画面（apps/web/lib/mfa-gate.ts の MFA_SETUP_PATH） */
+export const MFA_SETUP = "/mfa-setup";
+/** 口が 403・MFA_REQUIRED を返してから画面が移るまでの上限（staging の最初の 1 回は口の起き上がりが遅い） */
+const MOVE_MS = 30_000;
+/** 6 けたは 30 秒ごとに変わる。使った番号の次が来るまでの上限（30 秒＋余裕） */
+const NEXT_STEP_MS = 35_000;
 
 /** その宛先に n 通目が記録に出るまで待ち（一覧は 2 秒おき・K-65 の決め）、新しいほうの 1 通を読む */
 export async function nthMailTo(to: string, n: number): Promise<MailRecord> {
@@ -37,32 +46,80 @@ export function totpOf(secretBase32: string, at = Date.now()): string {
   return String(num).padStart(6, "0");
 }
 
-/** /mfa-setup に止まったら、認証アプリを画面で付けてから先へ進む（staging は DB で入り方を足せない）。止まらなければ何もしない */
-export async function throughTwoFactor(page: Page, p: Person): Promise<void> {
-  if (pathOf(page) !== "/mfa-setup") return;
-  await page.locator(".k-auth-choice", { hasText: "認証アプリ" }).click();
-  const check = page.getByRole("dialog", { name: "本人か確かめます" });
-  await check.getByLabel("パスワード", { exact: true }).fill(p.password);
-  await check.getByRole("button", { name: "確かめる" }).click();
-  const totp = page.getByRole("dialog", { name: "2 段階認証を付ける" });
-  const secret = (await totp.locator(".k-auth-secret").innerText()).trim();
-  await page.getByLabel("確認のコード 1 けた目").click();
-  await page.keyboard.type(totpOf(secret));
-  await page
-    .getByRole("dialog", { name: "バックアップコード" })
-    .getByRole("button", { name: "保存したので閉じる" })
-    .click();
-  await expect
-    .poll(() => pathOf(page), { message: "付けるまで進めないの画面を離れる", timeout: 30_000 })
-    .not.toBe("/mfa-setup");
+/** 30 秒の番号（RFC 6238 の T） */
+export const stepOf = (at = Date.now()): number => Math.floor(at / 30_000);
+/** 鍵ごとに、この回で最後に打った 30 秒の番号（鍵そのものは外に出さない・この作業の子の中だけ） */
+const usedStep = new Map<string, number>();
+
+/** まだ打っていない 30 秒の 6 けた。口は同じか前の番号の 6 けたを使い回しとして断る（packages/auth の claimStep・K-322）ので、
+ *  この鍵で前に打った番号と同じ 30 秒の間は、次の番号に替わるのを待つ（時計が進むのを待つ。固定の待ちは置かない）。打つ番号を覚えて 6 けたを返す */
+export async function freshTotp(secret: string): Promise<string> {
+  const last = usedStep.get(secret);
+  if (last !== undefined)
+    await expect
+      .poll(() => stepOf() > last, {
+        message: "前に打った 6 けたの次の 30 秒に替わる",
+        timeout: NEXT_STEP_MS,
+        intervals: [1_000],
+      })
+      .toBe(true);
+  const now = Date.now();
+  usedStep.set(secret, stepOf(now));
+  return totpOf(secret, now);
 }
 
-/** メールのリンクを開く →「登録できました」→「続ける」→（2 段階を付ける）→ 使い始めの画面（/tickets） */
-export async function enterWithTwoFactor(page: Page, link: string, p: Person): Promise<void> {
+/** 付けるまで進めないの画面（/mfa-setup）に止められるのを上限つきで待ち、認証アプリ（2 段階認証）を画面で付けてから先へ進む
+ *  （staging は DB で入り方を足せない）。画面はいったん中の道（/tickets など）に移ってから、口の 403・MFA_REQUIRED を受けて遅れて /mfa-setup へ移る
+ *  （apps/web/lib/mfa-gate.ts）ので、道を 1 回見て決めない。止められなければ赤（付けずに先へ進まない・素通りで緑にしない）。付けた鍵の字を返す */
+export async function throughTwoFactor(page: Page, p: Person): Promise<string> {
+  await expect
+    .poll(() => pathOf(page), { message: "付けるまで進めないの画面に止められる", timeout: MOVE_MS })
+    .toBe(MFA_SETUP);
+  await expect(h1(page, "入り方を 1 つ足してください"), "付けるまで進めないの画面が読み終わっている").toBeVisible();
+  await page.locator(".k-auth-choice", { hasText: "2 段階認証を付ける" }).click();
+  const check = page.getByRole("dialog", { name: "本人か確かめます", exact: true });
+  await check.getByLabel("パスワード", { exact: true }).fill(p.password);
+  await check.getByRole("button", { name: "確かめる", exact: true }).click();
+  const totp = page.getByRole("dialog", { name: "2 段階認証を付ける", exact: true });
+  const secret = (await totp.locator(".k-auth-secret").innerText()).trim();
+  await totp.getByLabel("確認のコード 1 けた目", { exact: true }).click();
+  await page.keyboard.type(await freshTotp(secret));
+  await page
+    .getByRole("dialog", { name: "バックアップコード", exact: true })
+    .getByRole("button", { name: "保存したので閉じる", exact: true })
+    .click();
+  await expect
+    .poll(() => pathOf(page), { message: "付けるまで進めないの画面を離れる", timeout: MOVE_MS })
+    .not.toBe(MFA_SETUP);
+  return secret;
+}
+
+/** メールのリンクを開く（200）→「登録できました」→「続ける」→ 2 段階を付ける → 使い始めの画面（/tickets）。付けた鍵の字を返す
+ *  （呼ぶ側の名前と引数は前のまま・K-1553〜K-1558 が読む） */
+export async function enterWithTwoFactor(page: Page, link: string, p: Person): Promise<string> {
   expect((await page.goto(link))?.status(), "リンクの先が開ける").toBe(200);
   await expect(h1(page, "登録できました")).toBeVisible();
   await page.getByRole("button", { name: "続ける", exact: true }).click();
-  await expect.poll(() => pathOf(page), { message: "続けた先へ移る", timeout: 30_000 }).not.toBe("/verify-email");
-  await throughTwoFactor(page, p);
+  await expect.poll(() => pathOf(page), { message: "続けた先へ移る", timeout: MOVE_MS }).not.toBe("/verify-email");
+  const secret = await throughTwoFactor(page, p);
   await expect.poll(() => pathOf(page), "使い始めの画面（チケットの画面）へ入る").toBe("/tickets");
+  return secret;
+}
+
+/** 2 段階を付けた人が、ログインの画面（/login）でメールとパスワード →「次へ」→「確認のコード」で 6 けた（6 つそろうと自分で進む）。
+ *  ログインの画面を離れる（か、同意し直しの段 ?step=terms に止まる）まで待つ。前の「ログイン」のボタンは今の画面に無い（K-1551） */
+export async function loginWithTwoFactor(page: Page, p: Person, secret: string): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("メールアドレス", { exact: true }).fill(p.email);
+  await page.getByLabel("パスワード", { exact: true }).fill(p.password);
+  await page.getByRole("button", { name: "次へ", exact: true }).click();
+  await expect(h1(page, "確認のコード"), "2 段階を付けた人は 6 けたを聞かれる").toBeVisible({ timeout: MOVE_MS });
+  await page.getByLabel("確認のコード 1 けた目", { exact: true }).click();
+  await page.keyboard.type(await freshTotp(secret));
+  await expect
+    .poll(() => `${pathOf(page)}${new URL(page.url()).searchParams.get("step") === "terms" ? "?step=terms" : ""}`, {
+      message: "ログインの画面を離れる",
+      timeout: MOVE_MS,
+    })
+    .not.toBe("/login");
 }
