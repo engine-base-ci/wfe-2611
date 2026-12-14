@@ -135,7 +135,6 @@ class NameSavedOnce(unittest.TestCase):
     def test_K1560_FM_004_ui005_presses_enter_through_the_window(self) -> None:
         spec = read(SPEC)
         body = squash(body_of(spec, "K831-UI-005"))
-        burst = squash(helper_of(spec, "enterBurst"))
         self.assertNotIn('press("Enter")', body, "UI-005 は Enter を 2 回押すだけの形でない（間に当たらない）")
         order = [
             'const open = mk.hold("rename");',
@@ -154,20 +153,6 @@ class NameSavedOnce(unittest.TestCase):
             'expect(mk.last("rename")?.body).toEqual({ name: "連打の名前" });',
         ):
             self.assertIn(want, body, want)
-        self.assertRegex(spec, r"const AFTER_SAVED = (\d{2,});", "保存しましたの後に押す回数は 10 回以上")
-        for want in (
-            "new MessageChannel()",
-            "ch.port2.postMessage(0);",
-            "document.querySelector<HTMLInputElement>('input[name=\"ws-name\"]')",
-            'new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })',
-            '"PATCH" && url.pathname.endsWith("/api/v1/workspace")) sent += 1;',
-            'includes("保存しました")',
-            "finally { window.fetch = real;",
-        ):
-            self.assertIn(want, burst, want)
-        views = squash(strip_comments(read(VIEWS)))
-        self.assertIn('name="ws-name"', views, "押し続ける的（名前の欄の name）が画面に在る")
-        self.assertIn('if (e.key !== "Enter" || e.nativeEvent.isComposing) return;', views, "名前の欄は Enter の keydown で保存へ渡す")
 
     def test_K1560_FM_005_guard_finds_the_old_shape(self) -> None:
         old = screen_problems(OLD_SCREEN)
@@ -188,6 +173,24 @@ class NameSavedOnce(unittest.TestCase):
         late = fixed.replace(f"  {DECL}\n{first}", f"{first}  {DECL}\n")
         self.assertNotEqual(late, fixed, "作り物の入れ替えが効いた")
         self.assertTrue(any("hooks の順" in p for p in screen_problems(late)), "宣言が return の後なら出す")
+
+    def test_K1560_FM_007_enter_burst_hits_every_task(self) -> None:
+        spec = read(SPEC)
+        burst = squash(helper_of(spec, "enterBurst"))
+        self.assertRegex(spec, r"const AFTER_SAVED = (\d{2,});", "保存しましたの後に押す回数は 10 回以上")
+        for want in (
+            "new MessageChannel()",
+            "ch.port2.postMessage(0);",
+            "document.querySelector<HTMLInputElement>('input[name=\"ws-name\"]')",
+            'new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })',
+            '"PATCH" && url.pathname.endsWith("/api/v1/workspace")) sent += 1;',
+            'includes("保存しました")',
+            "finally { window.fetch = real;",
+        ):
+            self.assertIn(want, burst, want)
+        views = squash(strip_comments(read(VIEWS)))
+        self.assertIn('name="ws-name"', views, "押し続ける的（名前の欄の name）が画面に在る")
+        self.assertIn('if (e.key !== "Enter" || e.nativeEvent.isComposing) return;', views, "名前の欄は Enter の keydown で保存へ渡す")
 
     def test_K1560_FM_006_runs_in_g65(self) -> None:
         self.assertTrue(G65.is_file(), "G65 の置き場（g65.d/K-1560.txt）に命令が在る")
