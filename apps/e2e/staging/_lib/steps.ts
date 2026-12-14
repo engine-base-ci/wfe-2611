@@ -142,7 +142,9 @@ export async function fillDue(page: Page, ymd: string): Promise<void> {
     "期限の欄に選んだ日が出る",
   ).toContainText(`${ymd.slice(5, 7)}/${ymd.slice(8, 10)}（${dow}）`);
 }
-/** 本文（見たまま編集・K-442）に字を書く。text の行ごとに改行して打つ（先頭の「- 」はそのまま字として入る。変換は通さない）。
+/** 本文（見たまま編集・K-442）に字を書く。text の行ごとに改行して打つ（変換は通さない）。
+ *  本文の欄は入力の規則が生きている（F4/doc/editor/extensions.ts の StarterKit）：行頭の「- 」で箇条書きになり、Enter で次の項目に移る。
+ *  続く「- 」の行で「- 」をまた打つと項目の中に入れ子の箇条書きができる（素の文字が「- - 」になる）ので、前の行も「- 」なら頭の「- 」を落として後ろの字だけを打つ（K-1551）。
  *  薄い説明の節（ひな形）があれば最初のそこへ、無ければ本文の先頭へ打つ */
 export async function writeBody(page: Page, text: string): Promise<void> {
   const box = page.getByRole("textbox", { name: "本文", exact: true });
@@ -150,9 +152,12 @@ export async function writeBody(page: Page, text: string): Promise<void> {
   const ghost = box.locator('p[data-ghost="true"]').first();
   if ((await ghost.count()) > 0) await ghost.click();
   else await box.click();
-  for (const [i, line] of text.split("\n").entries()) {
-    if (i > 0) await page.keyboard.press("Enter");
-    await page.keyboard.type(line);
+  let prev: string | null = null;
+  for (const line of text.split("\n")) {
+    if (prev !== null) await page.keyboard.press("Enter");
+    const inList = prev !== null && prev.startsWith("- ") && line.startsWith("- ");
+    await page.keyboard.type(inList ? line.slice(2) : line);
+    prev = line;
   }
 }
 /** 共通の選ぶ欄 KSelect（components/k/kselect.tsx・Base UI の引き金 button role=combobox・一覧 listbox は body の下の .k-kselect-popup）で項目を選ぶ

@@ -228,6 +228,12 @@ class StagingCommonSteps(unittest.TestCase):
             text = code(p)
             self.assertNotRegex(text, r'getByRole\("textbox", \{ name: "(期限|目的|完了の条件)"', f"{p.name}：今の作る面に無い欄を探さない")
             self.assertNotIn("期限を決める", text, f"{p.name}：前の期限の小窓（K-444）を探さない")
+        body = fn_body(steps, "writeBody")
+        self.assertIsNotNone(body)
+        self.assertRegex(body, r'prev\.startsWith\("- "\) && line\.startsWith\("- "\)', "続く「- 」の行を見分ける（前の行も「- 」）")
+        self.assertRegex(body, r"await page\.keyboard\.type\(inList \? line\.slice\(2\) : line\);",
+                         "続く「- 」の行は頭の「- 」を落として打つ（Enter が箇条書きを続ける・打てば入れ子になる）")
+        self.assertNotRegex(body, r"await page\.keyboard\.type\(line\);", "前の形（どの行もそのまま打つ）に戻さない")
         hand = fn_body(code(HAND), "createTicketFor")
         self.assertIsNotNone(hand)
         self.assertRegex(hand, r"await fillDue\(page, jst\(3\)\);")
