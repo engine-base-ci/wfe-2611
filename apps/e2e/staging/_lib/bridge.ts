@@ -59,7 +59,12 @@ interface Built {
   runner: { forgetClaude: () => void };
   probe: {
     isProbe: (x: unknown) => x is Probe;
-    sendProbeResult: (apiBase: string, sessionId: string, id: string, body: Record<string, unknown>) => Promise<ProbeReport>;
+    sendProbeResult: (
+      apiBase: string,
+      sessionId: string,
+      id: string,
+      body: Record<string, unknown>,
+    ) => Promise<ProbeReport>;
   };
 }
 /** 組み立てた物を読む。無ければ止める（飛ばさない：統合テストの回は、この前の段で組み立てて確かめている・K-97） */

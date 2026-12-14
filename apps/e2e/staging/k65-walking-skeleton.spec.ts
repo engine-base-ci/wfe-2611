@@ -255,7 +255,10 @@ test("K65-STG-01 正常・端から端（本物のメール・本物の PC の�
   await claimOnScreen(page, pc);
   pc.startLoop();
   await usableOnScreen(page, pc);
-  await expect(page.getByRole("dialog", { name: "PC をつなぐ" }), "使えるになると、つなぐ小窓は自分で閉じる").toHaveCount(0);
+  await expect(
+    page.getByRole("dialog", { name: "PC をつなぐ" }),
+    "使えるになると、つなぐ小窓は自分で閉じる",
+  ).toHaveCount(0);
   await page.getByRole("link", { name: "戻る" }).click();
   await expect.poll(() => pathOf(page), "開いた画面（チケットの画面）へ戻る").toBe("/tickets");
 

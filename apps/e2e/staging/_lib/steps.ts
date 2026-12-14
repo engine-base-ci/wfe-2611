@@ -128,14 +128,17 @@ export async function pickDate(page: Page, name: string, ymd: string): Promise<v
   await expect(pop, "日を押すと暦が閉じる").toBeHidden();
 }
 /** 作る面の期限（create-ticket.tsx の DateField label「期限」・name due_on）を入れる。空（""）は何も入れない。
- *  今日より前は暦で選べない（min）ので投げる。前の形（textbox「期限」・小窓「期限を決める」）は今の画面に無い（K-1551） */
+ *  今日より前は暦で選べない（min）ので投げる。前の形（textbox の期限の欄）は今の画面に無い（K-1551） */
 export async function fillDue(page: Page, ymd: string): Promise<void> {
   if (ymd === "") return;
   if (ymd < jst(0)) throw new Error(`期限の欄は今日より前（${ymd}）を選べない`);
   await pickDate(page, "due_on", ymd);
   const dow = "日月火水木金土"[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
   await expect(
-    page.locator(".k-datefield").filter({ has: page.locator("#due_on-label") }).locator(".k-datefield-trigger"),
+    page
+      .locator(".k-datefield")
+      .filter({ has: page.locator("#due_on-label") })
+      .locator(".k-datefield-trigger"),
     "期限の欄に選んだ日が出る",
   ).toContainText(`${ymd.slice(5, 7)}/${ymd.slice(8, 10)}（${dow}）`);
 }
@@ -205,4 +208,3 @@ export async function clickAndAnswer(page: Page, button: Locator, re: RegExp): P
 export const DELEGATE_RE = /^\/api\/v1\/tickets\/[^/]+\/delegate$/;
 export const APPROVE_RE = /^\/api\/v1\/approvals\/[^/]+\/approve$/;
 export const COMPLETE_RE = /^\/api\/v1\/tickets\/[^/]+\/complete$/;
-
