@@ -5,7 +5,7 @@
 staging の回（main から手で起こす staging-e2e.yml）は版の PR の全部の CI で流れないので、画面の名前が替わっても staging の試験の
 locator はどこも赤にならなかった（v1.0.5.2 の staging-findings.md「なぜ今まで分からなかったか」）。この試験は staging にはつながず、
 字を読むだけで次を見る：
-  001 新しく登録した人は /mfa-setup に着くのを待ってから 2 段階を付ける（道を 1 回だけ見て素通りしない）
+  001 入り方は auth-steps.ts の 1 か所（enterWithTwoFactor）を読み、/mfa-setup に止められるのを待ってから 2 段階を付ける（道を 1 回だけ見て素通りしない）
   002 やったことの行は「題名を含む行（li）の中のチケットの番号のリンク」で押す
   003 試験と道具が当てる画面の名前・字が、本線の画面のコード（apps/web）に在る
   004 試験と道具が読む道具の名前（import）が、読む先のファイルに在る（K-1551 が共通の歩を直しても名前がずれない）
@@ -21,9 +21,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 STAGING = ROOT / "apps" / "e2e" / "staging"
 SPEC = STAGING / "k773-f5.spec.ts"
 STEPS = STAGING / "_lib" / "f5-steps.ts"
+AUTH = STAGING / "_lib" / "auth-steps.ts"
 WEB = ROOT / "apps" / "web"
 WEB_DIRS = ("features", "components", "app", "lib")   # 画面のコード（下絵の (dev)・試験は読まない）
-MIN_NAMES = 20                                         # 当てる名前を読めた数の下限（読めずに 0 件で緑にしない）
+MIN_NAMES = 12                                         # 当てる名前を読めた数の下限（読めずに 0 件で緑にしない）
 
 # 試験と道具が画面に当てる名前・字：name: "…"・getByLabel("…")・getByText("…")・hasText: "…"・h1(page, "…")（${…} を含む字と正規表現は読まない）
 NAME_RX = re.compile(r"""(?:\bname:\s*|getByLabel\(\s*|getByText\(\s*|hasText:\s*|h1\(\s*page,\s*)"([^"$\\]+)\"""")
@@ -123,18 +124,20 @@ def missing_imports(path: pathlib.Path, text: str) -> list[str]:
 
 
 class F5StagingFollowsScreen(unittest.TestCase):
-    def test_K1556_FM_001_waits_for_mfa_setup_before_two_factor(self) -> None:
+    def test_K1556_FM_001_enters_through_shared_two_factor(self) -> None:
+        steps = code(read(STEPS))
         body = code(function_body(read(STEPS), "signUpAndEnter"))
-        left = body.find('.not.toBe("/verify-email")')
-        wait = re.search(r'expect\s*\.poll\(\(\) => pathOf\(page\),\s*\{[^}]*timeout:\s*30_000\s*\}\)\s*\.toBe\("/mfa-setup"\)', body)
-        call = body.find("throughTwoFactor(page, me)")
-        self.assertGreaterEqual(left, 0, "「続ける」の後、/verify-email を離れるのを待つ")
-        self.assertIsNotNone(wait, "新しく登録した人は /mfa-setup に着くまで待つ（30 秒まで。道を 1 回だけ見て素通りしない）")
-        self.assertGreaterEqual(call, 0, "2 段階を画面で付ける")
-        self.assertLess(left, wait.start(), "待つのは /verify-email を離れた後")
-        self.assertLess(wait.end(), call, "2 段階を付けるのは /mfa-setup に着いた後")
-        self.assertEqual(code(read(STEPS)).count("await throughTwoFactor(page"), 1, "2 段階を付けるのは登録の 1 か所だけ（待たない呼び方を残さない）")
-        self.assertRegex(body, r'\.toBe\("/tickets"\)', "付け終わると使い始めの画面（/tickets）へ戻る")
+        self.assertNotRegex(steps, r"function\s+throughTwoFactor\b", "2 段階を付ける歩を自分で持たない（前の歩は /mfa-setup を素通りし、付ける画面の字も前のままだった）")
+        self.assertNotIn('!== "/mfa-setup"', steps, "道を 1 回だけ見て決める形を残さない")
+        self.assertRegex(steps, r'import\s*\{[^}]*\benterWithTwoFactor\b[^}]*\}\s*from\s*"\./auth-steps"', "入り方は auth-steps.ts の 1 か所を読む")
+        self.assertEqual(body.count("await enterWithTwoFactor(page, link!, me)"), 1, "登録の確認のリンクで、2 段階を付けて入る（1 回）")
+        self.assertNotIn("page.goto(", body, "リンクを開くのも auth-steps.ts（自分で開いて「続ける」を押す道を残さない）")
+        self.assertLess(body.index("enterWithTwoFactor("), body.rindex('.toBe("/tickets")'), "付け終わると使い始めの画面（/tickets）へ入る")
+        auth = code(function_body(read(AUTH), "throughTwoFactor"))
+        self.assertNotIn('!== "/mfa-setup"', auth, "読む先の歩も道を 1 回だけ見て戻らない（K-1551）")
+        wait = re.search(r"expect\s*\.poll\(\(\) => pathOf\(page\)[^;]*?\.toBe\((?:MFA_SETUP|\"/mfa-setup\")\)", auth, flags=re.S)
+        self.assertIsNotNone(wait, "読む先の歩は /mfa-setup に止められるのを待つ（上限つき・止められなければ赤）")
+        self.assertLess(wait.end(), auth.index(".k-auth-choice"), "待ってから付ける画面を押す")
 
     def test_K1556_FM_002_done_row_link_by_ticket_number(self) -> None:
         body = code(test_body(read(SPEC), "K773-STG-03"))
