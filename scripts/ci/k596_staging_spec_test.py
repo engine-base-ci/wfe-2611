@@ -110,7 +110,8 @@ class DailyStagingShape(unittest.TestCase):
 
     def test_K596_FM_009_totp_matches_rfc6238(self) -> None:
         # RFC 6238 の付録 B の見本（鍵 "12345678901234567890"・SHA-1・59 秒 → 287082）を、道具の totpOf と同じ式で照らす
-        text = code(STEPS)
+        # 2 段階の式は共通の歩 auth-steps.ts の 1 か所だけが持つ（daily-steps.ts の写しは K-1554 で消した）
+        text = code(LIB / "auth-steps.ts")
         self.assertRegex(text, r'createHmac\("sha1"', "SHA-1")
         self.assertRegex(text, r"Math\.floor\(at / 30_000\)", "30 秒ごと")
         self.assertRegex(text, r"% 1_000_000", "6 けた")
