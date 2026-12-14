@@ -1,11 +1,12 @@
 // 統合テスト（staging）の入る 1 歩（持ち主は K-1151。段 7 の K-1152 は K-1151 が本線に運んだこのファイルを読む）：登録 → メールのリンクで入る → 付けるまで進めないの 2 段階を画面で付ける →
 //   使い始めの画面。本人確認の取り直しの小窓を通す・押してその口の答えを返す・その人のログインの印で PATCH・POST を送る。
-//   2 段階の付け方（totpOf・throughTwoFactor）は段 8 の K-596 の _lib/daily-steps.ts・段 9 の K-418 の _lib/handover-steps.ts と同じ式
-//   （どちらも本線にまだ無いので読まずに写した。本線に揃ったら、この 1 つに寄せる・申し送り）。
+//   2 段階の付け方（throughTwoFactor）と、使い回しにならない 6 けた（freshTotp）は auth-steps.ts の 1 か所を読む（K-1551 で寄せた）。
+//   totpOf の式はここにも残す：形の試験 K1151-FM-009・K1152 の同じ行が、このファイルの中で RFC 6238 の式を照らすため（寄せるのは形の試験を直す葉）。
 //   道具の直しは持ち主の葉（K-1151）か、直しのチケットで（K-1152 は運ばない・直さない）。
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。鍵の字とコードはどこにも書き出さない。行の期待結果の確かめは試験に書く
 import { createHmac } from "node:crypto";
 import { expect, type Locator, type Page, type Response } from "@playwright/test";
+import { freshTotp, throughTwoFactor } from "./auth-steps";
 import { latestTo, readMail, verifyLink } from "./resend";
 import { API } from "./site";
 import { h1, pathOf, submitSignup, type Person } from "./steps";
@@ -36,31 +37,6 @@ export interface Entered {
 
 const stepUpDialog = (page: Page): Locator => page.getByRole("dialog", { name: "本人か確かめます", exact: true });
 
-/** 「続ける」の後、付けるまで進めないの画面（/mfa-setup）に止められるのを上限つきで待ち、認証アプリを画面で付けてから先へ進む
- *  （staging は DB で入り方を足せない）。画面はいったん /tickets に移ってから口の 403 で /mfa-setup に移されるので、道を 1 回見て決めない。
- *  止められなければ赤（付けずに先へ進まない）。付けた鍵の字を返す */
-export async function throughTwoFactor(page: Page, p: Person): Promise<string> {
-  await expect
-    .poll(() => pathOf(page), { message: "付けるまで進めないの画面に止められる", timeout: 30_000 })
-    .toBe("/mfa-setup");
-  await page.locator(".k-auth-choice", { hasText: "認証アプリ" }).click();
-  const check = stepUpDialog(page);
-  await check.getByLabel("パスワード", { exact: true }).fill(p.password);
-  await check.getByRole("button", { name: "確かめる", exact: true }).click();
-  const totp = page.getByRole("dialog", { name: "2 段階認証を付ける", exact: true });
-  const secret = (await totp.locator(".k-auth-secret").innerText()).trim();
-  await page.getByLabel("確認のコード 1 けた目", { exact: true }).click();
-  await page.keyboard.type(totpOf(secret));
-  await page
-    .getByRole("dialog", { name: "バックアップコード", exact: true })
-    .getByRole("button", { name: "保存したので閉じる", exact: true })
-    .click();
-  await expect
-    .poll(() => pathOf(page), { message: "付けるまで進めないの画面を離れる", timeout: 30_000 })
-    .not.toBe("/mfa-setup");
-  return secret;
-}
-
 /** 登録の画面 → Resend の記録に出た確認のメール → リンクを開く →「続ける」→ 2 段階を付ける → 使い始めの画面（/tickets） */
 export async function signUpAndEnter(page: Page, me: Person): Promise<Entered> {
   const status = await submitSignup(page, me);
@@ -88,7 +64,7 @@ async function passStepUp(page: Page, p: Person, secret: string): Promise<void> 
   const check = stepUpDialog(page);
   await check.getByLabel("パスワード", { exact: true }).fill(p.password);
   await check.getByLabel("確認のコード 1 けた目", { exact: true }).click();
-  await page.keyboard.type(totpOf(secret));
+  await page.keyboard.type(await freshTotp(secret));
   await check.getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(check).toHaveCount(0);
 }

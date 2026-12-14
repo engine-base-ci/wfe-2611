@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 STAGING = ROOT / "apps" / "e2e" / "staging"
 LIB = STAGING / "_lib"
 SPEC = STAGING / "k716-f9.spec.ts"
-STEPS = LIB / "f9-steps.ts"
+STEPS = ROOT / "apps/e2e/staging/_lib/f9-steps.ts"   # 道を字で持つ（切る段の字の検査がこの試験の当て＝K-1555 の changes: を読むと分かる）
 TICKET = ROOT / "11_tickets" / "K-716.md"
 G65 = ROOT / "scripts" / "ci" / "g65.d" / "K-716.txt"
 ROW = r"K716-STG-\d{2}"
@@ -124,8 +124,8 @@ class F9StagingShape(unittest.TestCase):
         # 決め手の画面の名前（下絵 v2 と各画面の葉の仕様の表）が道具に在る。staging の最初の回で違えば直すのは道具
         names = ["ナレッジの木", "会社の棚", "自分の棚", "の棚にページかフォルダを足す", "ページかフォルダを足す", "書き始める", "1 行の説明",
                  "書き終える", "似たページがあります", "このまま作る", "必ず守る", "写して直す", "見直すページ", "まだ完了にできません",
-                 "種別を足す", "状態を足す", "項目を足す", "どの種別で出すか", "チケットの設定", "k-f9m-head", "/knowledge?view=admin&list=review"]
-        steps = read(STEPS)
+                 "種別を足す", "状態を足す", "項目を足す", "どの種別で出すか", "チケットの設定", "k-f10m-toggle", "/knowledge?view=admin&list=review"]
+        steps = code(STEPS)   # 注に書いた名前では通らない（K-1555 の精査 F2 と同じ類）
         for n in names:
             self.assertIn(n, steps, f"f9-steps.ts に画面の名前「{n}」が在る")
         for path in ("/knowledge/tree", "/knowledge_pages/", "/knowledge/review", "/tickets/", "/ticket_kinds", "/ticket_stages", "/ticket-fields"):
@@ -140,6 +140,62 @@ class F9StagingShape(unittest.TestCase):
             self.assertTrue((ROOT / "scripts" / "ci" / script).is_file(), f"{script} が在る")
             self.assertTrue((ROOT / "11_tickets" / f"{ticket}.md").is_file(), f"{ticket} の md が在る")
 
+
+    # ---------------------------------------------------------------- K-1555（v1.0.5.2）：道具と試験を本線の画面に合わせた後、古い形に戻らない・道具の名前が画面に在る
+    def test_K1555_FM_001_no_stale_shapes(self) -> None:
+        steps = code(STEPS)
+        stale = {
+            r"\.selectOption\(": "selectOption（種別・担当者は共通の選ぶ欄 KSelect・K-1442。<select> ではない）",
+            r"getByRole\(\s*\"textbox\",\s*\{\s*name:\s*\"期限\"": "textbox「期限」（作る面の期限は共通の日付の欄 DateField・K-1443）",
+            r"getByRole\(\s*\"option\"": "option を自分で探す（選ぶ欄は共通の歩 kPick で選ぶ・本人の行は「自分」が付く・K-1442）",
+            r"\bliveOn\b": "liveOn（PC をつないだ後は共通の歩 pcRow・pcPill で「使える」を待つ・PM の決め 2026-12-14）",
+            r"k-f9m-head": "グループの行の古い class（K-818 で k-f10m-toggle）",
+        }
+        for pattern, why in stale.items():
+            self.assertNotRegex(steps, pattern, f"f9-steps.ts に今の画面に無い形が残る：{why}")
+        imported = re.search(r"import\s*\{([^}]*)\}\s*from\s*\"\./steps\"", steps)
+        self.assertIsNotNone(imported, "f9-steps.ts は共通の歩を ./steps から読む")
+        names = set(re.findall(r"\b\w+\b", imported.group(1)))
+        for n in ("fillDue", "kPick", "pcRow", "pcPill"):
+            self.assertIn(n, names, f"共通の歩 {n} を ./steps から読む（写さない・R-079）")
+        bodies: dict[str, str] = {}
+        for fn, need in (
+            # 書きかけの作る面から道で離れる：beforeunload の小窓を「離れる」で受ける（K-1471・ほかの種類の小窓は受けない）
+            ("fillCreateBasics", (r"\bfillDue\(", r"\bkPick\(", r'\.on\(\s*"dialog"', r'"beforeunload"', r"\.accept\(\)")),
+            ("chooseKind", (r"\bkPick\(",)),
+            ("connectPc", (r"\bpcPill\(\s*pcRow\(", r"\"使える\"", r'toHaveAttribute\(\s*"data-state",\s*"live"',
+                           r'getByRole\(\s*"dialog",\s*\{\s*name:\s*"PC をつなぐ"', r"toHaveCount\(0\)")),
+        ):
+            parts = steps.split(f"export async function {fn}", 1)
+            self.assertEqual(len(parts), 2, f"{fn} が在る")
+            body = parts[1].split("\nexport ", 1)[0]
+            bodies[fn] = body
+            for rx in need:
+                self.assertRegex(body, rx, f"{fn} の中に {rx} が在る")
+        # 小窓「PC をつなぐ」が消えるのを待ってから「戻る」を押す（押せる形を待つ・R-044）
+        pc = bodies["connectPc"]
+        gone = re.search(r'getByRole\(\s*"dialog",\s*\{\s*name:\s*"PC をつなぐ"', pc)
+        back = re.search(r'name:\s*"戻る"', pc)
+        self.assertIsNotNone(back, "connectPc は「戻る」を押す")
+        self.assertLess(gone.start(), back.start(), "connectPc は小窓「PC をつなぐ」の待ちが「戻る」の押しより前")
+        self.assertLess(pc.index("toHaveCount(0)"), back.start(), "connectPc は小窓が消える（toHaveCount(0)）のを「戻る」の前に待つ")
+        self.assertNotIn("見られない", code(SPEC), "ほかの会社のページは E-PAGE-002 の字（「見られない」は画面に出ない）")
+
+    def test_K1555_FM_002_tool_names_exist_on_screen(self) -> None:
+        web = ROOT / "apps" / "web"
+        where = {
+            "k-f10m-toggle": web / "features" / "F10" / "members" / "views.tsx",
+            "k-inv-sub": web / "features" / "F10" / "members" / "views.tsx",
+            'title="PC をつなぐ"': web / "features" / "F3" / "connect-pc" / "connect-dialog.tsx",
+            "この画面を見る権限がありません": ROOT / "07_qa" / "test-specs" / "errors.d" / "_base.json",
+        }
+        steps, spec = code(STEPS), code(SPEC)   # 注に書いた名前では通らない（実装の前から緑にならない）
+        for name, path in where.items():
+            self.assertIn(name, read(path), f"画面のコード {path.relative_to(ROOT)} に名前「{name}」が無い（画面が替わった：道具を直す）")
+        # 小窓の名前は引用符まで見る（「PC をつなぐの画面が開く」の字の頭では通らない）
+        for name in ("k-f10m-toggle", "k-inv-sub", '"PC をつなぐ"'):
+            self.assertIn(name, steps, f"f9-steps.ts が名前「{name}」を使う")
+        self.assertIn("この画面を見る権限がありません", spec, "試験は E-PAGE-002 の字で見る")
 
 if __name__ == "__main__":
     unittest.main()
