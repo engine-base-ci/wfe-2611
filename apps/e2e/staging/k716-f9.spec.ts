@@ -4,7 +4,8 @@
 //   ① 画面 → 別の住所の口 → 本物の DB → 本物の Bridge の輪（偽の AI）が、2〜3 人のブラウザでつながること
 //   ② staging でしか出ないもの（日本語の似たページが本物の DB で見つかる・口と画面が別の住所で 2 人目のログインの印が通る・接続の束ね役ごしの会社の分け）
 //   流れるのは main から手で起こす staging-e2e.yml の回だけ（K-204・K-65 と同じ）。「できた」はその回の JUnit の記録で決める。チケットの CI（枝）では流れない。
-//   ★グループを作る道が無い（段 11・K-70）ので、グループの棚・上げる・承認・共有・グループの上限は staging では作れない（K716-STG-05・チケットの judge-skip）。
+//   ★グループの棚・上げる・承認・共有・グループの上限は、この試験では通さない（K716-STG-05・チケットの judge-skip。「＋ グループ」は K-805 で押せるが、
+//     グループを作って通すかは別の版で決める・K-1555）。この試験の会社にはグループを作らない。
 //   ★偽の AI は道具を使わないので、AI がページを開く・チェックを付ける筋は staging では作れない（K716-STG-06・07）。重さの実測は DB を書けないので人が確かめる（K716-H-003）。
 //   ★試験のための抜け道を作らない：page.route を使わない・製品に試験用の分かれ道を足さない・DB は読みも書きもしない（確かめは画面・同じブラウザからの口の読み直し・Resend の記録だけ）・固定の待ちを置かない。
 //   ★記録に出さない：住所・宛先・確認と招待のリンク・鍵・パスワード・認証アプリの鍵（_lib/scrub-reporter.ts が伏せ直す）。
@@ -25,6 +26,7 @@ import {
   createPlainTicket,
   fieldInput,
   fillCreateBasics,
+  groupCount,
   groupRow,
   kindsOf,
   openKnowledge,
@@ -75,12 +77,12 @@ import {
 /** 文言（K-682〜K-684・K-691・K-693・K-696・K-702・K-703・K-707〜K-710・K-720 の仕様の表と下絵 v2 から。実装から書かない。モックに無い字は仮） */
 const MSG = {
   mustLine: /^必ず守る：AI に毎回このページを全部渡します/, // 下絵 kn-must の 1 行
-  noAccess: "この画面を見る権限がありません", // E-PAGE-002（K-707・K-708・K-709）
-  notSeen: "見られない", // E-PAGE-002 ではなくナレッジの「見られない」（K-682）
+  noAccess: "この画面を見る権限がありません", // E-PAGE-002 の題（設定は K-707〜K-709・ナレッジのページは K-682 の PageNoAccess も同じ正本の字）
   waitingMe: "あなたの承認を待っています", // K-63 の帯
   blockedNote: "これにチェックが付くと、完了にできます。", // K-703 の小窓
   doneBand: /完了しました（.+・\d{1,2}\/\d{1,2} \d{1,2}:\d{2}）/,
-  members: /^1 つのグループ ・ \d+ 人。グループを押すと、そのグループのメンバーが出ます$/,
+  membersSub: "グループごとに並ぶ。役割はその場で変えられる", // K-818 のメンバーの画面の見出しの下の 1 行
+  twoPeople: "2 人", // グループの行の人数の字（K-818：「<N> 人」。招待を受けた 2 人目を足して 2 人・招待中は 0）
 } as const;
 /** 時間の上限（ミリ秒）。根拠はチケットの「時間の上限」の表 */
 const LIMIT = {
@@ -155,7 +157,7 @@ test("K716-STG-01 ナレッジ：会社の棚に書く → 似たページの小
   const tree0 = await treeOf(page);
   expect(tree0.status, "木の口が答える").toBe(200);
   expect(tree0.tree?.can_write.company, "管理者は会社の棚に書ける").toBe(true);
-  expect(tree0.tree?.groups, "グループはまだ無い（作る道は段 11）").toEqual([]);
+  expect(tree0.tree?.groups, "この会社にはグループを作っていない（棚はグループの棚が無い形）").toEqual([]);
   expect(tree0.tree?.admin_counts, "管理者は管理の数を持つ").not.toBeNull();
 
   // 書く → 書き終える：作る口 201・自動で保存 200・公開 200。読む形・版 1
@@ -384,10 +386,12 @@ test("K716-STG-04 メンバーをグループごとに・設定は管理者だ�
   await signUp(page, e);
   const pf = await invited(browser, page, f);
 
-  // メンバー：グループごとに 1 行・押すとその中のメンバー。「＋ グループ」は押せない形
+  // メンバー（K-818）：グループごとに 1 行（初めは会社の 1 つだけ・2 人）・押すとその中のメンバー。「＋ グループ」は管理者に押せる形（K-805）
   await openMembers(page);
-  await expect(page.getByText(MSG.members)).toBeVisible();
+  await expect(page.getByText(MSG.membersSub, { exact: true })).toBeVisible();
+  await expect(groupRow(page), "グループの行は 1 つ（会社）").toHaveCount(1);
   const row = groupRow(page).first();
+  await expect(groupCount(page), "行の人数は 2 人（1 人目と、招待を受けた 2 人目）").toHaveText(MSG.twoPeople);
   await expect(row, "自分の主のグループは初めから開いている").toHaveAttribute("aria-expanded", "true");
   await expect(page.getByText(f.name).first(), "開いた中に 2 人目が出る").toBeVisible();
   await row.click();
@@ -395,17 +399,16 @@ test("K716-STG-04 メンバーをグループごとに・設定は管理者だ�
   await expect(page.getByText(f.name), "閉じると人の行は画面に無い").toHaveCount(0);
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    page.getByRole("button", { name: "＋ グループ", exact: true }),
-    "グループを作る道は無い",
-  ).toHaveAttribute("aria-disabled", "true");
+  const addGroup = page.getByRole("button", { name: "＋ グループ", exact: true });
+  await expect(addGroup, "管理者には「＋ グループ」が押せる形で出る（K-805）").toBeEnabled();
+  await expect(addGroup).not.toHaveAttribute("aria-disabled", "true");
 
   // 設定は管理者だけ：メンバーが直に開くと権限なし
   expect((await pf.goto("/workspace/ticket-settings"))?.status(), "道は開く").toBe(200);
   await expect(pf.getByText(MSG.noAccess)).toBeVisible();
   await openSettings(page, "kinds");
 
-  // 別の会社には何も見えない：01 のページは口で 403 か 404・木に出ない・画面は見られない。03 の種別は種別の一覧に出ない
+  // 別の会社には何も見えない：01 のページは口で 403 か 404・木に出ない・画面は「見る権限がありません」。03 の種別は種別の一覧に出ない
   expect(shared.pageOf01, "01 が先に通ってページを作っている").not.toBeNull();
   const other = await pageOf(page, shared.pageOf01!.id);
   expect([403, 404], "ほかの会社のページは読めない").toContain(other.status);
@@ -413,7 +416,10 @@ test("K716-STG-04 メンバーをグループごとに・設定は管理者だ�
   const tree = await treeOf(page);
   expect(JSON.stringify(tree.tree ?? null), "木にほかの会社のページが出ない").not.toContain("k716-01");
   await page.goto(`/knowledge/${shared.pageOf01!.id}`);
-  await expect(page.getByText(MSG.notSeen).first()).toBeVisible();
+  await expect(
+    page.getByText(MSG.noAccess).first(),
+    "ほかの会社のページの画面は「見る権限がありません」",
+  ).toBeVisible();
   expect(shared.kindOf03, "03 が先に通って種別を足している").not.toBeNull();
   expect(
     (await kindsOf(page)).map((x) => x.name),
