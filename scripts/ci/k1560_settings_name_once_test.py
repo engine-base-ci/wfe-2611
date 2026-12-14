@@ -13,11 +13,10 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-WEB = ROOT / "apps" / "web"
-SCREEN = WEB / "features" / "F10" / "ws" / "settings-screen.tsx"
-VIEWS = WEB / "features" / "F10" / "ws" / "settings.tsx"
-SPEC = WEB / "tests" / "k" / "k831-settings.spec.ts"
-G65 = ROOT / "scripts" / "ci" / "g65.d" / "K-1560.txt"
+SCREEN = ROOT / "apps/web/features/F10/ws/settings-screen.tsx"
+VIEWS = ROOT / "apps/web/features/F10/ws/settings.tsx"
+SPEC = ROOT / "apps/web/tests/k/k831-settings.spec.ts"
+G65 = ROOT / "scripts/ci/g65.d/K-1560.txt"
 
 DECL = "const savedName = useRef<{ from: string; to: string } | null>(null);"
 NOW = "const now = savedName.current?.from === data.workspace.name ? savedName.current.to : data.workspace.name;"
