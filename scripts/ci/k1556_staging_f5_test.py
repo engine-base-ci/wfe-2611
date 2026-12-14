@@ -67,14 +67,15 @@ def names_in(text: str) -> list[str]:
 
 
 def web_sources() -> str:
-    """本線の画面のコード（apps/web の features・components・app・lib の .ts・.tsx。(dev) の下絵・試験は除く）"""
+    """本線の画面のコード（apps/web の features・components・app・lib の .ts・.tsx。(dev) の下絵・試験は除く）。
+    注釈は除く（字を替えた後に前の字を注釈に残しても、在ると数えない）"""
     parts = []
     for d in WEB_DIRS:
         for p in sorted((WEB / d).rglob("*")):
             rel = p.relative_to(WEB).as_posix()
             if p.suffix not in (".ts", ".tsx") or "(dev)" in rel or re.search(r"\.(test|spec)\.tsx?$", rel):
                 continue
-            parts.append(read(p))
+            parts.append(code(read(p)))
     return "\n".join(parts)
 
 
@@ -171,6 +172,9 @@ class F5StagingFollowsScreen(unittest.TestCase):
         self.assertEqual(names, ["あなたの承認を待っています", "どこにも無い字", "無い見出し", "確認のコード 1 けた目"])
         self.assertEqual(missing_on_screen(names, src), ["どこにも無い字", "無い見出し"], "無い名前は出し、組み立てる名前は通す")
         self.assertEqual(missing_on_screen([], src), [], "名前が無ければ何も出さない（数の下限は 003 が見る）")
+        commented = src + "// 注釈にだけ在る名前\n/* 注釈にだけ在る字 */\n"
+        self.assertEqual(missing_on_screen(["注釈にだけ在る名前", "注釈にだけ在る字"], code(commented)), ["注釈にだけ在る名前", "注釈にだけ在る字"],
+                         "画面のコードの注釈にだけ在る名前は無いとして出す（web_sources は注釈を除く）")
         tool = STAGING / "_lib" / "steps.ts"
         bad = 'import { h1, 無い名前, type Person } from "./_lib/steps";\nimport { x } from "./_lib/無いファイル";\n'
         self.assertEqual(missing_imports(STAGING / "k0-fake.spec.ts", bad), ["無い名前 ← ./_lib/steps", "x ← ./_lib/無いファイル"],
