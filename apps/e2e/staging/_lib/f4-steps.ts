@@ -3,6 +3,9 @@
 //   （写しを置いた訳は steps.ts と同じ：あちらは DB・手元の受け箱・送り元の付け替えを前提にする。staging では DB を読まない・PM の決め 2）。
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。
 //   画面の名前は K-442〜K-452・K-571・K-572 の md と、その画面の試験（apps/web/tests/k/k4NN-*.spec.ts・k57N-*.spec.ts）から（実装から書かない）。staging の最初の回で違えば、ここを直す
+//   v1.0.5.2 K-1553：本線の画面（K-1454 の Notion の頁の作法・v1.0.4）に合わせた 4 つ ── 版と差分の入口は題名の上の行の操作 .k-ntop-acts（題の行 header.k-page-head は詳細に無い）・
+//     親の行は属性の並びの .k-prop-row／.k-prop-name（前の表 .k-f4d-pair／.k-f4d-name は開発用の頁だけ）・子チケット・つながりのカードは閉じた形が既定で「開く」で読む・
+//     複製は元の「子チケット」と「つながり（派生先）」の 2 か所に出るので行はまとまり（見出し h3）の中で探す。口の読み直しの完了は答えの completed（getTicket の detailExtras）
 import { expect, type Locator, type Page, type Response } from "@playwright/test";
 import { API } from "./site";
 import { h1, readAs } from "./steps";
@@ -57,12 +60,13 @@ export async function stateOf(
 ): Promise<{ parent: string | null; stage: string | null; completed: boolean }> {
   const r = await readAs(page, `/tickets/${ticketId}`);
   expect(r.status, "詳細の読み直し").toBe(200);
+  // 完了は答えの頭の completed（{ at, by }・完了していなければ null）。completed_at は答えの ticket の中の列で、頭には無い
   const d = (r.data ?? {}) as {
     parent?: { id?: string } | null;
     stage?: { key?: string } | null;
-    completed_at?: string | null;
+    completed?: { at?: string | null } | null;
   };
-  return { parent: d.parent?.id ?? null, stage: d.stage?.key ?? null, completed: Boolean(d.completed_at) };
+  return { parent: d.parent?.id ?? null, stage: d.stage?.key ?? null, completed: Boolean(d.completed?.at) };
 }
 /** 段を作業中にする（口 updateTicket の段の組・段 7）。人が作業中にする画面は段 7 の物なので、この通しは同じ口を同じブラウザから呼ぶ。口の答えの番号を返す */
 export async function startDoing(page: Page, ticketId: string): Promise<number> {
@@ -132,9 +136,9 @@ export async function toggleSpec(page: Page, title: string): Promise<number> {
 }
 
 // ---------------------------------------------------------------- 版と差分の頁（K-449）
-/** 詳細の題の行の「版と差分」から頁へ移る（頁の見出しが出るまで待つ）。頁の道は /tickets/<id>/versions */
+/** 詳細の題名の上の行の操作（.k-ntop-acts・K-1454）の「版と差分」から頁へ移る（頁の見出しが出るまで待つ）。頁の道は /tickets/<id>/versions */
 export async function goVersions(page: Page, ticketId: string): Promise<void> {
-  const head = page.locator("header.k-page-head");
+  const head = page.locator(".k-ntop-acts");
   await head
     .getByRole("button", { name: "版と差分", exact: true })
     .or(head.getByRole("link", { name: "版と差分", exact: true }))
@@ -174,9 +178,11 @@ export async function duplicateOnDetail(page: Page, title: string): Promise<{ st
 
 // ---------------------------------------------------------------- 親（K-443）
 const PARENT_ENTRY = "親チケットを決める";
-/** 項目の表の「親」の行（名前の字で探す） */
+/** 属性の並びの「親」の行（名前の字で探す）。詳細は .k-prop-row／.k-prop-name（K-1454）・開発用の頁の表は .k-f4d-pair／.k-f4d-name */
 export const parentRow = (page: Page): Locator =>
-  page.locator(".k-f4d-pair").filter({ has: page.locator(".k-f4d-name", { hasText: /^親/ }) });
+  page
+    .locator(".k-f4d-pair, .k-prop-row")
+    .filter({ has: page.locator(".k-f4d-name, .k-prop-name", { hasText: /^親/ }) });
 export const parentChip = (page: Page): Locator => page.getByRole("button", { name: /^親：/ });
 /** 詳細：項目の表の「親チケットを決める」→ 探して選び「親にする」。口 updateTicket の答えの番号を返す */
 export async function setParentOnDetail(page: Page, search: string, title: string): Promise<number> {
@@ -203,14 +209,29 @@ export async function parentCandidates(
 }
 // ---------------------------------------------------------------- つながり・子（K-452）
 export const linkCard = (page: Page): Locator => page.getByRole("region", { name: "子チケット・つながり" });
-/** カードを画面に入れる（見えたとき 1 回読む）。見出しが出るまで待つ */
+/** 詳細を開いた直後のカードは閉じた形（件数と「開く」だけ・K-452）。「開く」を押して口を 1 回読み、2 つの見出しが出るまで待つ */
 export async function showLinks(page: Page): Promise<void> {
   await expect(linkCard(page)).toBeVisible();
   await linkCard(page).scrollIntoViewIfNeeded();
+  await linkCard(page).getByRole("button", { name: "開く", exact: true }).click();
+  await expect(linkCard(page).getByRole("heading", { level: 3, name: /^子チケット \d+$/ })).toBeVisible();
   await expect(linkCard(page).getByRole("heading", { level: 3, name: /^つながり \d+$/ })).toBeVisible();
 }
+/** カードの中の 1 つのまとまり（見出し h3 の「子チケット N」か「つながり N」を持つ .k-f4-links-group） */
+const linkGroup = (page: Page, head: RegExp): Locator =>
+  linkCard(page)
+    .locator(".k-f4-links-group")
+    .filter({ has: page.getByRole("heading", { level: 3, name: head }) });
+/** 「子チケット」のまとまりの行（複製は子とつながりの派生先の 2 か所に出るので、まとまりで分ける） */
+export const childRow = (page: Page, text: string): Locator =>
+  linkGroup(page, /^子チケット \d+$/)
+    .getByRole("listitem")
+    .filter({ hasText: text });
+/** 「つながり」のまとまりの行（札は 派生元・派生先・関連） */
 export const linkRow = (page: Page, text: string): Locator =>
-  linkCard(page).getByRole("listitem").filter({ hasText: text });
+  linkGroup(page, /^つながり \d+$/)
+    .getByRole("listitem")
+    .filter({ hasText: text });
 /** 「つながりを足す」→ 種類 → 探して題名で選ぶ（「つなぐ」は押さない）。小窓を返す */
 export async function openLinkDialog(
   page: Page,

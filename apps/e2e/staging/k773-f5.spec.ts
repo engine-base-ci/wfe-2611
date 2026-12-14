@@ -169,12 +169,15 @@ test("K773-STG-03 分身の部屋：ようすを見る → 話す（偽の AI �
   await sendTalk(page, me, said);
   await expect(thread(page), "言った言葉が会話に出る").toContainText(said);
   await expect(thread(page), "偽の AI の返事が会話に出る").toContainText(MSG.talkReply, { timeout: LIMIT.talkReply });
-  // やったこと：1 本目のチケットの行が出て、押すとそのチケットへ
+  // やったこと：1 本目のチケットの行が出て、行の中のチケットの番号のリンクを押すとそのチケットへ。
+  //   行（li）は題名とチケットの番号のリンクを持ち、リンクの名前は番号だけ（features/F5/room/done.tsx の Row）。日の li も題名を含むので、行は内側（後ろ）の li
   await roomTab(page, "やったこと").click();
   await expect.poll(() => pathOf(page), "やったことの道へ移る（D-153.23）").toBe("/ai/done");
-  const row = page.getByRole("link").or(page.getByRole("button")).filter({ hasText: shared.title! }).first();
+  const row = page.getByRole("listitem").filter({ hasText: shared.title! }).last();
   await expect(row, "1 本目のチケットの行が出る").toBeVisible({ timeout: LIMIT.firstView });
-  await row.click();
+  const link = row.getByRole("link");
+  await expect(link, "行にチケットの番号のリンクが 1 つ").toHaveCount(1);
+  await link.click();
   await expect.poll(() => pathOf(page), "行を押すとそのチケットの詳細へ").toBe(`/tickets/${shared.ticketId}`);
   await expect(h1(page, shared.title!)).toBeVisible();
 });

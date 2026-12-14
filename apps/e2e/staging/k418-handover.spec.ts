@@ -8,7 +8,9 @@
 //   人は steps.ts の person（宛先は Resend の試験用・名前に「統合テスト」・その回のパスワード）。2 段階は画面で付ける（_lib/handover-steps.ts の throughTwoFactor）。
 //   試験が作った人・会社・チケットは staging に残す（名前に「統合テスト」）。1 回の通しで登録 2 人・招待で参加 3 人・メールは 8 通前後（無料の枠は 1 日 100 通）。
 //   行 ID（K418-STG-NN）を試験の名前の頭に持つ。03（期限切れ）と 04（外のサービスが落ちる）は staging では作れないので試験を持たない（チケットの judge-skip）。
-//   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。直すのは道具（_lib）と設定の側
+//   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。直すのは道具（_lib）と設定の側。
+//   v1.0.5.2（K-1557）：帯は人を名字（名前の最初の語）だけで出す。person の名前は全員「統合テスト …」で始まり帯で人を見分けられないので、
+//   1 本の中の人ごとに違う名字を頭に付ける（someone）。宛先・パスワード・「統合テスト」の印は person のまま
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   answerInQueue,
@@ -41,6 +43,11 @@ const MSG = {
 } as const;
 const REASON = "先方と面識があるので、こちらから返したほうが早い";
 const short = (p: Person): string => p.name.split(/[\s\u3000]/)[0] ?? p.name;
+/** person に、1 本の中で人ごとに違う名字を頭に付ける（帯の名前で人を見分ける） */
+const someone = (tag: string, family: string): Person => {
+  const p = person(tag);
+  return { ...p, name: `${family} ${p.name}` };
+};
 /** 会社の分けを見るため、01 のチケットの id を 02 に渡す（同じ働き手の中だけ・書き出さない） */
 const shared: { ticketOf01: string | null } = { ticketOf01: null };
 
@@ -73,8 +80,8 @@ test("K418-STG-01 招く → 参加する → 引き継いでもらう → 受�
   browser,
 }) => {
   test.setTimeout(240_000);
-  const a = person("k418-01a");
-  const b = person("k418-01b");
+  const a = someone("k418-01a", "甲田");
+  const b = someone("k418-01b", "乙川");
   await signUp(page, a);
   const pb = await invited(browser, page, b, "メンバー");
   const title = `見積を送る 統合テスト k418-01`;
@@ -105,9 +112,9 @@ test("K418-STG-02 配る：管理者が、招いたメンバーのチケット�
   browser,
 }) => {
   test.setTimeout(240_000);
-  const a = person("k418-02a");
-  const b = person("k418-02b");
-  const c = person("k418-02c");
+  const a = someone("k418-02a", "丙野");
+  const b = someone("k418-02b", "丁村");
+  const c = someone("k418-02c", "戊井");
   await signUp(page, a);
   const pb = await invited(browser, page, b, "メンバー");
   const pc = await invited(browser, page, c, "マネージャー");

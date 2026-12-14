@@ -29,7 +29,14 @@ export async function createGroupOnScreen(page: Page, name: string): Promise<num
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).first().click();
   const d = page.locator(".k-dialog");
   await d.getByLabel("名前 必須", { exact: true }).fill(name);
-  await d.getByLabel("依頼が届く社内のグループ 必須", { exact: true }).selectOption({ index: 0 });
+  // 届け先は共通の選ぶ欄（KSelect・button role=combobox・<select> ではない・K-1435）。名前は字と「 必須」の印を持つ。
+  //   押して一覧の先頭の行（最初の社内のグループ）を選び、欄に選んだ字が出るまで待つ（一覧は小窓の外に出る portal なので page から探す）
+  const inbox = d.getByRole("combobox", { name: "依頼が届く社内のグループ 必須", exact: true });
+  await inbox.click();
+  const first = page.getByRole("option").first();
+  const picked = (await first.innerText()).trim();
+  await first.click();
+  await expect(inbox).toContainText(picked);
   const res = answered(page, "POST", /\/api\/v1\/guest-groups$/);
   await d.getByRole("button", { name: "作る", exact: true }).click();
   return (await res).status();
