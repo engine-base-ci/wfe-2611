@@ -7,7 +7,9 @@
   冷えた回は 2 人目の画面の最初の口の呼びが、準備の「権限を付ける」（＝その人のセッションを切る）より後に届き、端末が付かないまま切れる。
   その後の入り直し（signInAgain・Chrome の名乗り）は「この人がこの端末で前に入ったことが無い」になり、app.session_first_on_device が
   2 人目の受け箱に security.new_device を 1 つ書く。鈴はそれも数えるので 2 になる（API のログに「新しい端末からログインしました」が 2 人目宛てに 1 通）。
-直し：権限を付ける前に 2 人目のセッションに端末が付いたのを DB の状態で待つ。準備の後の 2 人目の受け箱が試験の置いた 1 つだけであることを id で見る"""
+  1 人目（画面で登録）も同じ：登録の確定（signUp）は名乗りを渡さないので、セッションの端末は画面の最初の口の呼びで付く（verify-email の注釈）。
+直し：権限を付ける前に 2 人（1 人目と 2 人目）のセッションに端末が付いたのを DB の状態で待つ。準備の後の 2 人目の受け箱が試験の置いた 1 つだけ・
+1 人目の受け箱が空であることを id で見る"""
 from __future__ import annotations
 
 import pathlib
@@ -47,24 +49,35 @@ def world_of(text: str) -> str:
     return rest[: end.start()] if end else ""
 
 
+# 準備で作る人（作る道具 → 呼び名）。どちらもセッションの端末が空で始まる（2 人目は招待を受ける口・1 人目は登録の確定）
+PEOPLE = (("newcomer", "1 人目"), ("mateOf", "2 人目"))
+
+
 def device_wait_violations(text: str) -> list[str]:
-    """world の中で、2 人目（mateOf の戻り）の権限を付ける前に、その人のセッションの端末を待っているか。違反の文を返す（空なら合う）"""
+    """world の中で、準備で作った人（newcomer の 1 人目・mateOf の 2 人目）の権限を付ける前に、その人のセッションの端末を待っているか。
+    違反の文を返す（空なら合う）。mateOf で 2 人目を作り権限を付けることは必須。1 人目は権限を付けるなら待つ"""
     body = world_of(code_of(text))
     if not body:
         return ["world の本体が読めない"]
-    m = re.search(r"\b(?:let|const) (\w+) = await mateOf\(", body)
-    if not m:
+    if not re.search(r"\b(?:let|const) \w+ = await mateOf\(", body):
         return ["world が mateOf で 2 人目を作っていない"]
-    mate = m.group(1)
-    grant = re.search(rf"\bgrant\({mate}\.memberId\b", body)
-    if not grant:
-        return [f"world が {mate} に権限を付けていない"]
-    waits = [w for w in POLL_RX.finditer(body) if w.group(1) == mate]
-    if not waits:
-        return ["権限を付ける前に 2 人目の端末を待っていない"]
-    if not any(m.end() < w.start() < grant.start() for w in waits):
-        return ["2 人目の端末を待つのが mateOf の後・権限を付ける前に無い"]
-    return []
+    out: list[str] = []
+    for maker, who in PEOPLE:
+        m = re.search(rf"\b(?:let|const) (\w+) = await {maker}\(", body)
+        if not m:
+            continue
+        name = m.group(1)
+        grant = re.search(rf"\bgrant\({name}\.memberId\b", body)
+        if not grant:
+            if maker == "mateOf":
+                out.append(f"world が {name} に権限を付けていない")
+            continue
+        waits = [w for w in POLL_RX.finditer(body) if w.group(1) == name]
+        if not waits:
+            out.append(f"権限を付ける前に {who}の端末を待っていない")
+        elif not any(m.end() < w.start() < grant.start() for w in waits):
+            out.append(f"{who}の端末を待つのが {maker} の後・権限を付ける前に無い")
+    return out
 
 
 def inbox_violations(text: str) -> list[str]:
@@ -77,6 +90,18 @@ def inbox_violations(text: str) -> list[str]:
         return ["noteRow の戻り（置いたお知らせの id）を受けていない"]
     noted, mate = m.group(1), m.group(2)
     ret = body.rfind("return {")
+    me = re.search(r"\b(?:let|const) (\w+) = await newcomer\(", body)
+    if not me:
+        return ["world が newcomer で 1 人目を作っていない"]
+    mine = re.search(
+        rf"\(await notesOf\({me.group(1)}\.memberId\)\)\.map\(\(n\) => \(\{{ id: n\.id, kind: n\.kind \}}\)\),\s*"
+        r'"[^"]+",\s*\)\.toEqual\(\[\]\)',
+        body,
+    )
+    if not mine:
+        return ["1 人目の受け箱を準備の後に空と見ていない"]
+    if not (m.end() < mine.start() and (ret < 0 or mine.start() < ret)):
+        return ["1 人目の受け箱を見るのが noteRow の後・return の前に無い"]
     check = re.search(
         rf"\(await notesOf\({mate}\.memberId\)\)\.map\(\(n\) => \(\{{ id: n\.id, kind: n\.kind \}}\)\),\s*"
         rf'"[^"]+",\s*\)\.toEqual\(\[\{{ id: {noted}, kind: "ticket\.assigned" \}}\]\)',
@@ -97,7 +122,7 @@ def test_body(text: str, row: str) -> str:
 
 class K1561MateDevice(unittest.TestCase):
     def test_K1561_WT_001_wait_device_before_grant(self) -> None:
-        self.assertEqual(device_wait_violations(read(SPEC)), [], "2 人目の権限を付ける前に、そのセッションの端末が付いたのを expect.poll で待つ")
+        self.assertEqual(device_wait_violations(read(SPEC)), [], "1 人目と 2 人目の権限を付ける前に、それぞれのセッションの端末が付いたのを expect.poll で待つ")
 
     def test_K1561_WT_002_live_device_reads_session_state(self) -> None:
         text = code_of(read(SPEC))
@@ -113,7 +138,7 @@ class K1561MateDevice(unittest.TestCase):
         self.assertIn("?.device ?? null", body, "行が無ければ null（待ちが続く）")
 
     def test_K1561_WT_003_inbox_only_own_note(self) -> None:
-        self.assertEqual(inbox_violations(read(SPEC)), [], "準備の後の 2 人目の受け箱は試験が置いた 1 つだけ（id と種類）")
+        self.assertEqual(inbox_violations(read(SPEC)), [], "準備の後の 2 人目の受け箱は試験が置いた 1 つだけ（id と種類）・1 人目の受け箱は空")
 
     def test_K1561_WT_004_original_expectations_kept(self) -> None:
         text = read(SPEC)
@@ -160,21 +185,31 @@ class K1561MateDevice(unittest.TestCase):
         note = '  const noted = await noteRow(mate.memberId, "ticket.assigned", { ticket, by: me.memberId });\n'
         inbox = ('  expect(\n    (await notesOf(mate.memberId)).map((n) => ({ id: n.id, kind: n.kind })),\n    "m",\n'
                  '  ).toEqual([{ id: noted, kind: "ticket.assigned" }]);\n')
+        inbox_me = '  expect(\n    (await notesOf(me.memberId)).map((n) => ({ id: n.id, kind: n.kind })),\n    "m",\n  ).toEqual([]);\n'
         tail = "  return { me, mate };\n}\n"
+        no_me = "権限を付ける前に 1 人目の端末を待っていない"
+        no_mate = "権限を付ける前に 2 人目の端末を待っていない"
         old = head + made + grant + '  await noteRow(mate.memberId, "ticket.assigned", { ticket, by: me.memberId });\n' + tail
-        self.assertEqual(device_wait_violations(old), ["権限を付ける前に 2 人目の端末を待っていない"], "前の形（待たずに付ける）は赤")
+        self.assertEqual(device_wait_violations(old), [no_me, no_mate], "前の形（2 人とも待たずに付ける）は赤")
         self.assertEqual(inbox_violations(old), ["noteRow の戻り（置いたお知らせの id）を受けていない"], "前の形（受け箱を見ない）は赤")
-        good = head + made + poll + grant + note + inbox + tail
-        self.assertEqual(device_wait_violations(good), [], "直した形は緑")
-        self.assertEqual(inbox_violations(good), [], "直した形は緑")
-        late = head + made + grant + poll + note + tail
+        good = head + made + poll_me + poll + grant + note + inbox + inbox_me + tail
+        self.assertEqual(device_wait_violations(good), [], "直した形（2 人とも待つ）は緑")
+        self.assertEqual(inbox_violations(good), [], "直した形（2 人目は置いた 1 つ・1 人目は空）は緑")
+        late = head + made + poll_me + grant + poll + note + tail
         self.assertEqual(device_wait_violations(late), ["2 人目の端末を待つのが mateOf の後・権限を付ける前に無い"], "付けた後に待つ形は赤")
-        only_me = head + made + poll_me + grant + note + inbox + tail
-        self.assertEqual(device_wait_violations(only_me), ["権限を付ける前に 2 人目の端末を待っていない"], "1 人目だけ待つ形は赤")
-        commented = head + made + "  // " + poll.strip().replace("\n", " ") + "\n" + grant + note + inbox + tail
-        self.assertEqual(device_wait_violations(commented), ["権限を付ける前に 2 人目の端末を待っていない"], "注釈の中の待ちは数えない")
-        after_return = head + made + poll + grant + note + "  return { me, mate };\n" + inbox + "}\n"
+        late_me = head + made + poll + grant + poll_me + note + tail
+        self.assertEqual(device_wait_violations(late_me), ["1 人目の端末を待つのが newcomer の後・権限を付ける前に無い"], "1 人目を付けた後に待つ形は赤")
+        only_me = head + made + poll_me + grant + note + inbox + inbox_me + tail
+        self.assertEqual(device_wait_violations(only_me), [no_mate], "1 人目だけ待つ形は赤")
+        only_mate = head + made + poll + grant + note + inbox + tail
+        self.assertEqual(device_wait_violations(only_mate), [no_me], "2 人目だけ待つ形（直す前の K-1561 の形）は 1 人目の検査で赤")
+        self.assertEqual(inbox_violations(only_mate), ["1 人目の受け箱を準備の後に空と見ていない"], "1 人目の受け箱を見ない形は赤")
+        commented = head + made + "  // " + poll_me.strip() + "\n  // " + poll.strip().replace("\n", " ") + "\n" + grant + note + inbox + inbox_me + tail
+        self.assertEqual(device_wait_violations(commented), [no_me, no_mate], "注釈の中の待ちは数えない")
+        after_return = head + made + poll_me + poll + grant + note + inbox_me + "  return { me, mate };\n" + inbox + "}\n"
         self.assertEqual(inbox_violations(after_return), ["受け箱を見るのが noteRow の後・return の前に無い"], "return の後の確かめは数えない")
+        me_after_return = head + made + poll_me + poll + grant + note + inbox + "  return { me, mate };\n" + inbox_me + "}\n"
+        self.assertEqual(inbox_violations(me_after_return), ["1 人目の受け箱を見るのが noteRow の後・return の前に無い"], "1 人目も return の後は数えない")
         self.assertEqual(device_wait_violations(""), ["world の本体が読めない"], "読めなければ赤（空で緑にしない）")
         self.assertEqual(inbox_violations(""), ["world の本体が読めない"], "読めなければ赤（空で緑にしない）")
 
@@ -191,7 +226,7 @@ class K1561MateDevice(unittest.TestCase):
                 if device_wait_violations(read(p)):
                     bad.append(p.relative_to(ROOT).as_posix())
         self.assertIn(SPEC.relative_to(ROOT).as_posix(), hits, "k598 は同じ形として見つかる（検査が当たっている）")
-        self.assertEqual(bad, [], "同じ形の試験は権限を変える前に 2 人目の端末を待つ")
+        self.assertEqual(bad, [], "同じ形の試験は権限を変える前に準備で作った人（1 人目・2 人目）の端末を待つ")
 
     def test_K1561_WT_009_g65(self) -> None:
         lines = [ln for ln in read(G65).splitlines() if ln.strip()]
