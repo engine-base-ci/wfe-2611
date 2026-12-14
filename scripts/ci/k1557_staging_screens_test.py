@@ -35,8 +35,8 @@ WORDS_846 = [
     ("一時的に止まっています", "features/F10/member/views.tsx", 'title="一時的に止まっています"'),
     (" を戻しました", "features/F10/member/detail-dialogs.tsx", 'done: "を戻しました"'),
     ("の役割を マネージャー にしました", "features/F10/invite/members-page.tsx", "の役割を ${to} にしました"),
-    ("さんを外しました。担当のチケット 1 件は", "features/F10/member/use-member-remove.ts", "さんを外しました。${moved}"),
-    ("さんに移りました", "features/F10/member/use-member-remove.ts", "担当のチケット ${n} 件は ${"),
+    ("さんを外しました。担当のチケット 1 件は", "features/F10/member/use-member-remove.ts", ("さんを外しました。${moved}", "担当のチケット ${n} 件は ${")),
+    ("さんに移りました", "features/F10/member/use-member-remove.ts", "さんに移りました"),
     ("メールを変えました", "features/F10/account/dialogs.tsx", 'title: "メールを変えました"'),
     ("このリンクはもう使いました", "features/F10/account/dialogs.tsx", 'title: "このリンクはもう使いました"'),
 ]
@@ -121,7 +121,8 @@ def family_problems(spec: str) -> list[str]:
     return out
 
 
-def missing_words(spec: str, words: list[tuple[str, str, str]]) -> list[str]:
+def missing_words(spec: str, words: list[tuple[str, str, str | tuple[str, ...]]]) -> list[str]:
+    """画面の字は 1 つか、組み立てで分かれた字の組（全部が在ること）。試験の字の固定の部分は、画面の側のどれかで見る"""
     out = []
     for mine, web_file, web_word in words:
         if mine not in spec:
@@ -129,8 +130,11 @@ def missing_words(spec: str, words: list[tuple[str, str, str]]) -> list[str]:
         path = WEB / web_file
         if not path.is_file():
             out.append(f"画面のコード {web_file} が無い")
-        elif web_word not in read(path):
-            out.append(f"画面のコード {web_file} に「{web_word}」が無い（画面の字が替わった：staging の試験を合わせる）")
+            continue
+        body = read(path)
+        for w in (web_word,) if isinstance(web_word, str) else web_word:
+            if w not in body:
+                out.append(f"画面のコード {web_file} に「{w}」が無い（画面の字が替わった：staging の試験を合わせる）")
     return out
 
 
@@ -179,6 +183,8 @@ class StagingScreensShape(unittest.TestCase):
         self.assertRegex(steps, r'await expect\(closed, "グループを全部開いた"\)\.toHaveCount\(0\)', "開き終わったのを数で確かめる")
         views = read(F10 / "members" / "views.tsx")
         self.assertIn('className="k-f10m-toggle"', views, "画面のグループの見出しは k-f10m-toggle")
+        self.assertIn('page.locator(".k-f10m-group")', steps, "道具はグループの入れ物 k-f10m-group の描画を待つ")
+        self.assertIn("k-f10m-group", views, "画面のグループの入れ物は k-f10m-group（道具の待ちと同じ字）")
         self.assertIn("aria-expanded={open}", views, "見出しは開いているかを aria-expanded で持つ")
         self.assertRegex(views, r"\{open \? \(\s*<ul", "行は開いたグループだけに描かれる（開かずに探すと見つからない）")
 
@@ -218,6 +224,11 @@ class StagingScreensShape(unittest.TestCase):
         self.assertTrue(family_problems(bare), "someone を通さない人を見逃さない")
         self.assertTrue(missing_words("字なし", [("無い字", "features/F10/members/person-row.tsx", "画面に無い字 k1557")]),
                         "試験にも画面にも無い字を見逃さない")
+        moved = "features/F10/member/use-member-remove.ts"
+        self.assertTrue(missing_words("さんに移りました", [("さんに移りました", moved, "さんへ移りました")]),
+                        "画面の字が差し替わった（さんに → さんへ）のを見逃さない")
+        self.assertEqual(len(missing_words("外した", [("外した", moved, ("さんを外しました。${moved}", "画面に無い字 k1557"))])), 1,
+                         "組み立ての字の組の 1 つが画面に無いのを見逃さない")
 
 
 if __name__ == "__main__":
