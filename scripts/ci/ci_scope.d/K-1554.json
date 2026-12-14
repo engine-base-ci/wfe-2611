@@ -22,8 +22,6 @@
     "apps/web/features/F7/notice/notice-text.ts",
     "apps/web/features/F7/saved/save-view-dialog.tsx",
     "apps/web/features/F7/search/search-panel.tsx",
-    "apps/web/x.tsx",
-    "apps/web/y.tsx",
     "packages/errors/src/catalog.ts"
    ],
    "tests": [
