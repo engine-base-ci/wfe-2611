@@ -5,7 +5,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
-import { expectDisabled } from "../_lib/hydrated";
+import { expectDisabled, hydrated } from "../_lib/hydrated";
 import { draftRow, fillRequired, loaded, mockCreate, openCreate, openDraft, settledDetail } from "./create-mock";
 import { KIND_A, choose, grid, mockFields, openHost, pairOf, sentFields } from "./items-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
@@ -33,11 +33,19 @@ const MUST: PrioA = {
   dir: "flat",
   color_key: "teal",
 };
-/** 開発用の作る面を、優先度の並び rows で開く（mockFields の後に足した差し替えが先に効く） */
+/** 開発用の作る面を、優先度の並び rows で開く（mockFields の後に足した差し替えが先に効く）。
+ *  K-1559：表が見えただけで先へ進まない。手当て（hydration）の門が外れる → 優先度の口が 1 回答えた → 選ぶ欄が押せる →
+ *  選ぶ欄の読み上げの名前が「優先度」、の印を順に待つ。名前が消えた回（手当ての後に Base UI の項目名の id と欄の
+ *  aria-labelledby が食い違った・回 49263919127）は「見つからない」でなく、この名前の確かめで落ちる */
 async function host(page: Page, rows: PrioA[] = prioritiesTaka()) {
   await mockFields(page, { masters: { [KIND_A]: [] } });
   const mk = await mockPriorities(page, { rows });
   await openHost(page, { mode: "create" });
+  await hydrated(page);
+  await expect.poll(() => mk.count("list"), "優先度の口が 1 回答えた").toBe(1);
+  const box = pairOf(page, "優先度").getByRole("combobox");
+  await expect(box, "優先度の選ぶ欄が押せる（マスタを読み終えた）").toBeEnabled();
+  await expect(box, "優先度の選ぶ欄の読み上げの名前").toHaveAccessibleName("優先度");
   return mk;
 }
 
