@@ -62,7 +62,8 @@ export async function throughTwoFactor(page: Page, p: Person): Promise<void> {
     .poll(() => pathOf(page), { message: "付けるまで進めないの画面を離れる", timeout: 30_000 })
     .not.toBe("/mfa-setup");
 }
-/** 登録の画面 → Resend の記録に出た確認のメール → リンクを開く →「続ける」→（2 段階を付ける）→ 使い始めの画面（/tickets）。登録の口の答えの番号を返す */
+/** 登録の画面 → Resend の記録に出た確認のメール → リンクを開く →「続ける」→ 付けるまで進めないの画面（/mfa-setup）に着くのを待つ → 2 段階を付ける →
+ *  使い始めの画面（/tickets）。登録の口の答えの番号を返す */
 export async function signUpAndEnter(page: Page, me: Person): Promise<number> {
   const status = await submitSignup(page, me);
   await expect(h1(page, "確認メールを送りました")).toBeVisible();
@@ -80,6 +81,12 @@ export async function signUpAndEnter(page: Page, me: Person): Promise<number> {
   await expect(h1(page, "登録できました")).toBeVisible();
   await page.getByRole("button", { name: "続ける", exact: true }).click();
   await expect.poll(() => pathOf(page), { message: "続けた先へ移る", timeout: 30_000 }).not.toBe("/verify-email");
+  // 新しく登録した人はパスキーも 2 段階も無いので、必ず付けるまで進めないの画面に止まる（K-321）。画面は口の 403 MFA_REQUIRED を受けてから
+  //   遅れて /mfa-setup へ移す（apps/web/lib/mfa-gate.ts）ので、移り終わるまで待ってから付ける（移る前に道を 1 回だけ見ると素通りし、
+  //   次の goto が移りに中断される・v1.0.5.2 の K-1556）
+  await expect
+    .poll(() => pathOf(page), { message: "新しく登録した人は付けるまで進めないの画面に止まる", timeout: 30_000 })
+    .toBe("/mfa-setup");
   await throughTwoFactor(page, me);
   await expect.poll(() => pathOf(page), "使い始めの画面（チケットの画面）へ入る").toBe("/tickets");
   return status;
