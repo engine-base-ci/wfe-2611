@@ -125,7 +125,7 @@ class F9StagingShape(unittest.TestCase):
         names = ["ナレッジの木", "会社の棚", "自分の棚", "の棚にページかフォルダを足す", "ページかフォルダを足す", "書き始める", "1 行の説明",
                  "書き終える", "似たページがあります", "このまま作る", "必ず守る", "写して直す", "見直すページ", "まだ完了にできません",
                  "種別を足す", "状態を足す", "項目を足す", "どの種別で出すか", "チケットの設定", "k-f10m-toggle", "/knowledge?view=admin&list=review"]
-        steps = read(STEPS)
+        steps = code(STEPS)   # 注に書いた名前では通らない（K-1555 の精査 F2 と同じ類）
         for n in names:
             self.assertIn(n, steps, f"f9-steps.ts に画面の名前「{n}」が在る")
         for path in ("/knowledge/tree", "/knowledge_pages/", "/knowledge/review", "/tickets/", "/ticket_kinds", "/ticket_stages", "/ticket-fields"):
@@ -158,13 +158,27 @@ class F9StagingShape(unittest.TestCase):
         names = set(re.findall(r"\b\w+\b", imported.group(1)))
         for n in ("fillDue", "kPick", "pcRow", "pcPill"):
             self.assertIn(n, names, f"共通の歩 {n} を ./steps から読む（写さない・R-079）")
-        for fn, need in (("fillCreateBasics", (r"\bfillDue\(", r"\bkPick\(")), ("chooseKind", (r"\bkPick\(",)),
-                         ("connectPc", (r"\bpcPill\(\s*pcRow\(", r"\"使える\""))):
+        bodies: dict[str, str] = {}
+        for fn, need in (
+            # 書きかけの作る面から道で離れる：beforeunload の小窓を「離れる」で受ける（K-1471・ほかの種類の小窓は受けない）
+            ("fillCreateBasics", (r"\bfillDue\(", r"\bkPick\(", r'\.on\(\s*"dialog"', r'"beforeunload"', r"\.accept\(\)")),
+            ("chooseKind", (r"\bkPick\(",)),
+            ("connectPc", (r"\bpcPill\(\s*pcRow\(", r"\"使える\"", r'toHaveAttribute\(\s*"data-state",\s*"live"',
+                           r'getByRole\(\s*"dialog",\s*\{\s*name:\s*"PC をつなぐ"', r"toHaveCount\(0\)")),
+        ):
             parts = steps.split(f"export async function {fn}", 1)
             self.assertEqual(len(parts), 2, f"{fn} が在る")
             body = parts[1].split("\nexport ", 1)[0]
+            bodies[fn] = body
             for rx in need:
                 self.assertRegex(body, rx, f"{fn} の中に {rx} が在る")
+        # 小窓「PC をつなぐ」が消えるのを待ってから「戻る」を押す（押せる形を待つ・R-044）
+        pc = bodies["connectPc"]
+        gone = re.search(r'getByRole\(\s*"dialog",\s*\{\s*name:\s*"PC をつなぐ"', pc)
+        back = re.search(r'name:\s*"戻る"', pc)
+        self.assertIsNotNone(back, "connectPc は「戻る」を押す")
+        self.assertLess(gone.start(), back.start(), "connectPc は小窓「PC をつなぐ」の待ちが「戻る」の押しより前")
+        self.assertLess(pc.index("toHaveCount(0)"), back.start(), "connectPc は小窓が消える（toHaveCount(0)）のを「戻る」の前に待つ")
         self.assertNotIn("見られない", code(SPEC), "ほかの会社のページは E-PAGE-002 の字（「見られない」は画面に出ない）")
 
     def test_K1555_FM_002_tool_names_exist_on_screen(self) -> None:
@@ -175,10 +189,11 @@ class F9StagingShape(unittest.TestCase):
             'title="PC をつなぐ"': web / "features" / "F3" / "connect-pc" / "connect-dialog.tsx",
             "この画面を見る権限がありません": ROOT / "07_qa" / "test-specs" / "errors.d" / "_base.json",
         }
-        steps, spec = read(STEPS), read(SPEC)
+        steps, spec = code(STEPS), code(SPEC)   # 注に書いた名前では通らない（実装の前から緑にならない）
         for name, path in where.items():
             self.assertIn(name, read(path), f"画面のコード {path.relative_to(ROOT)} に名前「{name}」が無い（画面が替わった：道具を直す）")
-        for name in ("k-f10m-toggle", "k-inv-sub", "PC をつなぐ"):
+        # 小窓の名前は引用符まで見る（「PC をつなぐの画面が開く」の字の頭では通らない）
+        for name in ("k-f10m-toggle", "k-inv-sub", '"PC をつなぐ"'):
             self.assertIn(name, steps, f"f9-steps.ts が名前「{name}」を使う")
         self.assertIn("この画面を見る権限がありません", spec, "試験は E-PAGE-002 の字で見る")
 
