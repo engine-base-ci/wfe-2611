@@ -260,7 +260,7 @@ class StagingCommonSteps(unittest.TestCase):
         self.assertRegex(spec, r"usable: 60_000,", "引き取りから「使えます」までの上限（知らせ・1 往復の確かめ・一覧の読み直し）")
         self.assertEqual(len(re.findall(r"await usableOnScreen\(page, pc\);", spec)), 2, "「使える」を待つ 2 か所（STG-01 の輪・輪を回さない PC）は同じ 1 歩")
         self.assertEqual(len(re.findall(r"timeout: LIMIT\.usable", spec)), 1, "上限は usableOnScreen の 1 か所")
-        self.assertRegex(spec, r'await expect\(page\.getByRole\("dialog", \{ name: "PC をつなぐ" \}\), "[^"]+"\)\.toHaveCount\(0\);',
+        self.assertRegex(spec, r'await expect\(\s*page\.getByRole\("dialog", \{ name: "PC をつなぐ" \}\),\s*"[^"]+",?\s*\)\.toHaveCount\(0\);',
                          "使えるになると、つなぐ小窓が自分で閉じる")
         auth = code(AUTH)
         self.assertRegex(auth, r"const MOVE_MS = 30_000;", "画面が移るのを待つのは 30 秒まで（止められなければ赤）")
