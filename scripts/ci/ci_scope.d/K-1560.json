@@ -1,0 +1,17 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F10/ws/settings-screen.tsx",
+    "apps/web/features/F10/ws/settings.tsx",
+    "apps/web/tests/k/k831-settings.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1560_settings_name_once_test.py"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1560_settings_name_once_test.py": "設定の画面の名前の保存（settings-screen.tsx の saveName・settings.tsx の名前の欄）と画面の試験 K831-UI-005（k831-settings.spec.ts）を字で読み、Enter を押し続けても 1 回だけ送る形かを照らす（K-1560）"
+ }
+}

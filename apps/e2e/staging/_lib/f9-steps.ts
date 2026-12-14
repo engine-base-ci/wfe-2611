@@ -4,11 +4,23 @@
 //   実装から書かない。staging の最初の回で名前が違えば、直すのはこの道具（試験は変えない）。写しを置いた訳は steps.ts と同じ
 //   （画面の試験の道具 apps/web/tests/_lib は DB・手元の受け箱・送り元の付け替えを前提にする。staging では DB を読まない・K-65 の PM の決め 2）。
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。
-//   グループを作る道は無い（段 11・K-70）ので、この道具は会社の棚と自分の棚だけを扱う（グループの棚・上げる・共有は staging では作れない：K716-STG-05）
+//   グループは作らない（K-805 で作れるが、この試験は通さない・K716-STG-05）ので、この道具は会社の棚と自分の棚だけを扱う（グループの棚・上げる・共有は通さない）
 import { expect, type Locator, type Page, type Response } from "@playwright/test";
 import type { StagingPc } from "./bridge";
 import { completeNow, showSpecs, specBox, startDoing, toggleSpec } from "./f4-steps";
-import { codeOnScreen, h1, liveOn, openConnect, pathOf, readAs, type Person } from "./steps";
+import {
+  codeOnScreen,
+  fillDue,
+  h1,
+  jst,
+  kPick,
+  openConnect,
+  pathOf,
+  pcPill,
+  pcRow,
+  readAs,
+  type Person,
+} from "./steps";
 
 export { completeNow, showSpecs, specBox, startDoing, toggleSpec };
 
@@ -29,7 +41,6 @@ const STAGE_ADD_RE = /^\/api\/v1\/ticket_stages$/;
 const STAGE_EDIT_RE = /^\/api\/v1\/ticket_stages\/[^/]+$/;
 const FIELD_ADD_RE = /^\/api\/v1\/ticket-fields$/;
 const TICKET_CREATE_RE = /^\/api\/v1\/tickets$/;
-const jst = (days: number): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------- 口を読み直す（同じブラウザから・GET だけ）
 export interface TreeAnswer {
@@ -134,13 +145,13 @@ export async function ticketOf(
   const r = await readAs(page, `/tickets/${id}`);
   const d = (r.data ?? {}) as {
     stage?: { name?: string } | null;
-    completed_at?: string | null;
+    completed?: { at?: string | null } | null;
     fields?: { name?: string; value?: unknown }[] | null;
   };
   return {
     status: r.status,
     stage: d.stage?.name ?? null,
-    completed: Boolean(d.completed_at),
+    completed: Boolean(d.completed?.at),
     fields: (d.fields ?? []).map((f) => ({ name: f.name ?? "", value: f.value ?? null })),
   };
 }
@@ -255,7 +266,8 @@ export async function openReview(page: Page): Promise<void> {
 }
 
 // ---------------------------------------------------------------- AI に任せる側（K-62・K-63・K-699・K-701・K-702・K-703）
-/** PC をつなぐ（画面のコードを組み立てた Bridge が引き取り、輪を回す）→ 輪の最初の知らせで画面が「つながっています」に変わる → チケットの画面へ戻る */
+/** PC をつなぐ（画面のコードを組み立てた Bridge が引き取り、輪を回す）→ 1 往復の確かめに答えて一覧の行の札が「使える」・state が live になる
+ *  → つなぐ小窓「PC をつなぐ」が自分で閉じるのを待つ → 「戻る」でチケットの画面へ戻る */
 export async function connectPc(page: Page, pc: StagingPc, firstViewMs: number): Promise<void> {
   expect(await openConnect(page), "PC をつなぐの画面が開く（200）").toBe(200);
   expect(await pc.claim(await codeOnScreen(page)), "画面に出たコードを、組み立てた Bridge の引き取りが通す").toEqual({
@@ -263,9 +275,14 @@ export async function connectPc(page: Page, pc: StagingPc, firstViewMs: number):
     message: null,
   });
   pc.startLoop();
-  await expect(liveOn(page), "輪の最初の知らせで、画面が自分で「つながっています」に変わる").toContainText(pc.label, {
+  await expect(pcPill(pcRow(page, pc.label)), "確かめに答えて、行の札が「使える」に変わる").toHaveText("使える", {
     timeout: firstViewMs,
   });
+  await expect(pcRow(page, pc.label), "行の state が live").toHaveAttribute("data-state", "live");
+  await expect(
+    page.getByRole("dialog", { name: "PC をつなぐ", exact: true }),
+    "新しい行が使えるになったら、つなぐ小窓が自分で閉じる",
+  ).toHaveCount(0);
   await page.getByRole("link", { name: "戻る" }).click();
   await expect.poll(() => pathOf(page), "開いた画面（チケットの画面）へ戻る").toBe("/tickets");
 }
@@ -279,23 +296,27 @@ export async function createPlainTicket(page: Page, me: Person, title: string): 
   await expect(h1(page, title)).toBeVisible();
   return pathOf(page).split("/").pop()!;
 }
-/** 作る面を開き、題名・担当者・期限を入れる（「作る」は押さない） */
+/** 書きかけの作る面から道で離れる小窓（beforeunload・K-1471）を受ける手を付けた page。同じ page に 2 回付けると 1 つの小窓を 2 回受けて落ちる */
+const leaveAccepted = new WeakSet<Page>();
+/** 作る面を開き、題名・担当者・期限を入れる（「作る」は押さない）。担当者は共通の選ぶ欄（本人の行は「自分」が付く・K-1442）、期限は共通の日付の欄（K-1443） */
 export async function fillCreateBasics(page: Page, title: string, assignee: string): Promise<void> {
+  if (!leaveAccepted.has(page)) {
+    leaveAccepted.add(page);
+    page.on("dialog", (d) => {
+      if (d.type() === "beforeunload") void d.accept();
+    });
+  }
   await page.goto("/tickets?new=1");
+  await expect(page.getByRole("region", { name: "チケットを作る" }), "作る面が開く").toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
-  await page.getByRole("combobox", { name: "担当者", exact: true }).click();
-  await page.getByRole("option", { name: assignee, exact: true }).click();
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(3));
+  await kPick(page, page.getByRole("combobox", { name: "担当者", exact: true }), assignee, "text");
+  await fillDue(page, jst(3));
 }
-/** 作る面の種別を選ぶ（選ぶ形が一覧でも、昔からの select でも通る） */
+/** 作る面の種別を共通の選ぶ欄（KSelect）で選ぶ */
 export async function chooseKind(page: Page, name: string): Promise<void> {
   const kind = page.getByRole("combobox", { name: "種別", exact: true });
-  if ((await kind.evaluate((el) => el.tagName)) === "SELECT") {
-    await kind.selectOption({ label: name });
-    return;
-  }
-  await kind.click();
-  await page.getByRole("option", { name, exact: true }).click();
+  await kPick(page, kind, name, "text");
+  await expect(kind, "選んだ種別が欄に出る").toContainText(name);
 }
 /** 右のパネルの「やり取り」を開く（もう開いていれば何もしない） */
 export async function showThread(page: Page): Promise<void> {
@@ -383,8 +404,10 @@ export const fieldInput = (page: Page, name: string): Locator =>
   page.getByRole("textbox", { name: new RegExp(`^${esc(name)}`) });
 
 // ---------------------------------------------------------------- メンバー（K-710）
-/** グループの行（押すとその中のメンバーが出る）。aria-expanded を持つ */
-export const groupRow = (page: Page): Locator => page.locator("button.k-f9m-head");
+/** グループの行（押すとその中のメンバーが出る・K-818 の段 11 の部品）。aria-expanded を持つ */
+export const groupRow = (page: Page): Locator => page.locator("button.k-f10m-toggle");
+/** 1 つ目のグループの行の人数の字「<N> 人」 */
+export const groupCount = (page: Page): Locator => groupRow(page).first().locator(".k-inv-sub").first();
 export async function openMembers(page: Page): Promise<void> {
   expect((await page.goto("/members"))?.status(), "メンバーの画面が開ける").toBe(200);
   await expect(h1(page, "メンバー")).toBeVisible();
