@@ -205,7 +205,7 @@ test("K831-UI-005 同じ名前では送らない（欄を離れただけ・打�
   expect(run.sent, "頁が名前の保存の口を呼んだ数").toBe(1);
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
   await expect.poll(() => mk.count("rename")).toBe(1);
-  expect(mk.last("rename")?.body).toEqual({ name: "連打の名前" });
+  await expect.poll(() => mk.last("rename")?.body).toEqual({ name: "連打の名前" });
 });
 
 test("K831-UI-006 名前の誤りは打つたびに出して送らない：空・空白だけ「名前を入れてください」・101 字「名前は 100 文字までです。短くしてください」。絵文字 100 字（1 字と数える）は送る", async ({
