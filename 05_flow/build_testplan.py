@@ -671,7 +671,7 @@ def bundle_form(yml: str) -> str:
     return yml
 
 open(".github/workflows/v3-gate.yml", "w", encoding="utf-8").write(bundle_form(yml))
-# staging を指す統合テストの回（K-204）。ふだんの CI（v3-gate.yml）とは別の定義：main から手で起こしたときだけ。
+# staging を指す統合テストの回（K-204）。ふだんの CI（v3-gate.yml）とは別の定義：ticket-flow が版の枝（r/<版>）で起こしたときだけ（作るのは staging_flow.py）。
 #   住所と鍵は GitHub の Environment「staging」に在り、名前だけをここに書く。渡すのは健康診断と統合テストの 2 つの段の env だけ
 #   （定義の env・組の env に書くと、依存の部品の後処理や組み立ての段にも渡る）。値・住所はここにも定義にも書かない
 STAGING_NAMES = ("STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_DATABASE_READ_URL", "STAGING_RESEND_READ_KEY")
