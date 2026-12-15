@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/.claude/skills/ticket-flow/hooks\"/decider_log.py"
+            "command": "python3 \"$HOME/.claude/skills/ticket-flow-guard/hooks\"/decider_log.py"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/.claude/skills/ticket-flow/hooks\"/tests_lock.py"
+            "command": "python3 \"$HOME/.claude/skills/ticket-flow-guard/hooks\"/tests_lock.py"
           }
         ]
       }
