@@ -4,7 +4,7 @@
 //   誰ができるかは updateWorkspacePermissions（K-829・本人確認の取り直し）。書いた答えで差し替え、読み直さない。
 //   押せるかは口の答えの access で決める（役で決めない・D-154.83）。閲覧のみ（依頼する側）は役で先に止める（口 0 回）。口の 403 も同じ「権限なし」
 //   K-832：消す手続きの小窓（SETTINGS_DIALOGS の delete）に読み直しと権限なしを渡し、手続き中の帯（読みの deletion）と取り消し（cancelWorkspaceDeletion）をつなぐ
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { Button, ErrorState, NoAccess } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -105,6 +105,12 @@ export function SettingsScreen() {
   const [permBusy, setPermBusy] = useState(false);
   const [stepUp, setStepUp] = useState<{ reason: string } | null>(null);
   const savingName = useRef(false);
+  /** 保存が返った名前と、そのときの読みの名前（K-1560）。答えから描き直しが届くまでの間の Enter でも、古い読みと比べて同じ名前を送り直さない */
+  const savedName = useRef<{ from: string; to: string } | null>(null);
+  // 読みが替わったら（描き直し・読み直し）空に戻す。effect は新しい名前で描き直した後に走るので、隙間の Enter は今までどおり止まる（K-1560）
+  useEffect(() => {
+    savedName.current = null;
+  }, [q.data?.workspace.name]);
   const sendingLogo = useRef(false);
   const sendingPerm = useRef(false);
   const pending = useRef<PermBody | null>(null);
@@ -134,12 +140,15 @@ export function SettingsScreen() {
   // ---- 名前：欄を離れた・Enter。誤り・同じ名前・送っている間は送らない
   const saveName = async (text: string) => {
     const next = cleanName(text);
-    if (savingName.current || nameProblem(text) || next === data.workspace.name) return;
+    // 読みがまだ保存の前の名前なら、保存が返った名前を今の名前とみなす（描き直しの前に来た Enter・K-1560）
+    const now = savedName.current?.from === data.workspace.name ? savedName.current.to : data.workspace.name;
+    if (savingName.current || nameProblem(text) || next === now) return;
     savingName.current = true;
     try {
       const r = await call("updateWorkspace", { body: { name: next }, screenId: SCREEN });
       if (r.ok) {
         const ws = (r.data as unknown as { workspace?: Partial<SettingsAnswer["workspace"]> }).workspace;
+        savedName.current = { from: data.workspace.name, to: ws?.name ?? next };
         patch((a) => withWorkspace(a, ws ?? { name: next }));
         setName({ status: "saved", at: clockText(new Date()) });
       } else if (r.kind === "forbidden") setDenied(true);

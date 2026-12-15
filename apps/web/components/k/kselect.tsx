@@ -124,6 +124,10 @@ export function KSelect(p: KSelectProps) {
   const [quiet, setQuiet] = useState(true);
   const popupRef = useRef<HTMLDivElement>(null);
   const litFirst = (e: KeyboardEvent<HTMLElement>) => focusLitOptionFirst(popupRef.current, e);
+  // 項目名が字なら欄（Trigger）にも aria-label で持たせる（K-1559）。Base UI は項目名の id（useId）を手当ての後に欄の
+  //   aria-labelledby へ書き足すが、手当てのときの useId がサーバーと違う回は項目名の DOM の id がサーバーの値のままで、
+  //   指す先が無く名前が空になる。指す先が在れば名前は今までどおり項目名の字（aria-labelledby が勝つ）
+  const named = typeof p.label === "string" ? p.label : undefined;
   const emit = (v: unknown) => {
     if (p.multiple) p.onChange?.(((v as KOption[] | string[]) ?? []).map((x) => (typeof x === "string" ? x : x.value)));
     else p.onChange?.(v == null ? null : typeof v === "string" ? v : (v as KOption).value);
@@ -141,7 +145,7 @@ export function KSelect(p: KSelectProps) {
       defaultOpen={p.defaultOpen ?? false}
       disabled={p.disabled ?? false}
     >
-      <C.Trigger className="k-kselect-trigger" data-size={size}>
+      <C.Trigger className="k-kselect-trigger" data-size={size} aria-label={named}>
         <Trigger chosen={chosen} placeholder={placeholder} />
       </C.Trigger>
       <C.Portal>
@@ -174,7 +178,7 @@ export function KSelect(p: KSelectProps) {
       required={p.required ?? false}
       name={p.name}
     >
-      <S.Trigger className="k-kselect-trigger" data-size={size} onKeyDownCapture={litFirst}>
+      <S.Trigger className="k-kselect-trigger" data-size={size} aria-label={named} onKeyDownCapture={litFirst}>
         <Trigger chosen={chosen} placeholder={placeholder} />
       </S.Trigger>
       <S.Portal>
