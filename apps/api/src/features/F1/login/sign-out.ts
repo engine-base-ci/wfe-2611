@@ -3,6 +3,7 @@
 //   閉じるのはその画面のセッションだけ：sessions の行を理由 logout で閉じてから認証側のセッションを消す（部品の signOut・この順なので半分だけ閉じない）。
 //   同じ人の別のブラウザと PC（Bridge）のセッションは閉じない（D-125.140・D-128.121）。
 //   入口で解けたのに部品のセッションがもう無い（同時に 2 回押した 2 つ目）は 401。閉じる所の失敗は 500（ログには種類だけ・印は出さない）
+//   運営の人のセッション（入り方 passkey・ops_setup）も同じ閉じ方。会社の文脈（ctx.tenantId）は使わない・運営の記録にも会社の記録にも書かない（K-1564）
 import { signOut } from "@kaname/auth/resolver";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
