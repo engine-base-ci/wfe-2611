@@ -115,6 +115,8 @@ bundle:
   staging_deploy: "python3 .github/ticket-flow/vercel_deploy.py"
   staging_ref: claude/modest-lamport-77ue02
 tickets:
+  # 2026-12-15 決める人：チケットの型は v1.0.6 から当てる（一度入れたら消せない・後ろにずらせない・R-336）
+  template_from: v1.0.6
   dir: 11_tickets
   file: "{id}.md"
   row_pattern: '{nodash}-[A-Z0-9]+-\d+'
