@@ -44972,7 +44972,6 @@
    "apis": [],
    "mock": [
     "st-view",
-    "st-name-saved",
     "st-name-error",
     "st-logo",
     "st-perm",
@@ -78184,6 +78183,7 @@
    ],
    "changes": [
     "apps/web/features/F10/ws/settings-screen.tsx",
+    "apps/web/features/F10/ws/settings.tsx",
     "apps/web/app/(dev)/dev/mock/f10/mocks.tsx",
     "scripts/ci/g65.d/K-1560.txt",
     "scripts/ci/ci_scope.d/K-1560.json",
@@ -78206,7 +78206,8 @@
     "成果物": "- settings-screen.tsx の 4 か所の直し（作る段）・画面の試験 K831-UI-005 の替え・形の試験・結線・範囲の地図（切る段）",
     "決定ログ": "- 2026-12-14 決める人：版の PR #133 の残りの揺れは v1.0.5.2 に足して直す（answer=f97f104244db）\n- 2026-12-14 PM（PM15）：正のモック（G68）：状態 st-name-saved の持ち主は K-831 だった → 決め：案 A（PM・K-1487 が持ち主を替えた形と同じ）。changes: に `apps/web/app/(dev)/dev/mock/f10/mocks.tsx` を足し、st-name-saved の ticket・leaf を K-1560 に替えた（見た目は変えない）。持ち主の表を字で見る下絵の試験 `apps/web/tests/k/k801-stage11-mock.spec.ts`（K801-MK-001 の OWNER）も同じ形なので K-1560 に替え carry: で運ぶ → 試験：flow.py cut-review --check K-1560 の G68・K801-MK-001\n- 2026-12-14 範囲の補足：範囲は 決める人の答え answer=f97f104244db（揺れの直しを v1.0.5.2 に足す）の範囲。揺れの元が画面の不具合だったので、PM の申し送りどおり changes: に画面のファイル（settings-screen.tsx）を書いた。そのため「この版は画面を変えていない」は K-1560 では当たらない（名前の保存の口の回数が 2 → 1 になるだけで、見た目・字・口の形は変わらない）",
     "リスクと懸念": "- enterBurst は 1 仕事ずつ Enter を送り続けるので、保存の答えが 10 秒返らないと上限で止まり、`afterSaved` が 20 にならず赤（原因が分かる字で落ちる）。作り物は留めを開ければすぐ返す\n- 隙間に当たるのは、React の描き直しの仕事と頁の MessageChannel の仕事が同じ種類の列に来た順で走るから（Chrome）。直した後は間合いに関わらず 1 回なので、この試験は直した形では揺れない",
-    "申し送り": "- 同じ形の `apps/web/features/F10/account/profile-screen.tsx`（`useTextSave`・名前と呼ばれ方）と試験 K839-UI-005（`apps/web/tests/k/k839-profile.spec.ts:160`）は、設計図に無いので直していない。紙 `.ticket-flow/out/v1.0.5.2/contact.md` に直す所と試験の形を書いた（PM が別の葉にするか決める）"
+    "申し送り": "- 同じ形の `apps/web/features/F10/account/profile-screen.tsx`（`useTextSave`・名前と呼ばれ方）と試験 K839-UI-005（`apps/web/tests/k/k839-profile.spec.ts:160`）は、設計図に無いので直していない。紙 `.ticket-flow/out/v1.0.5.2/contact.md` に直す所と試験の形を書いた（PM が別の葉にするか決める）",
+    "束の CI の後の決め（2026-12-15・PM15）": "- 束 v1.0.5.2-3 の束の CI（#148）で K831-UI-005 が毎回赤（afterSaved Expected 20 / Received 0）。`apps/web/features/F10/ws/settings.tsx` の `<NameRow key={s.name}>` が保存の後に名前の行を作り直し、打っていた欄が外れる（使う人も保存の直後に欄から外れる）\n- 直し：NameRow を名前で作り直さない（key に名前を使わない）。欄の値を保存した名前に戻すのは settings-screen.tsx の savedName と useEffect が受け持つ。試験は替えない"
    },
    "file": "11_tickets/K-1560.md"
   },
