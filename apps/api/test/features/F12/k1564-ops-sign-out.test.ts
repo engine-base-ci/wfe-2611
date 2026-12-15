@@ -59,7 +59,7 @@ const setupSession = async (p: OpsPerson) => {
     "insert into ops_setup_links (ops_member_id, token_hash, expires_at) select id, $2, now() + interval '1 day' from ops_members where member_id = $1",
     [p.memberId, createHash("sha256").update(link).digest("hex")],
   );
-  // 後の口と同じ名乗り（UA_MAC）で開く（名乗りが替わると見張りが device_changed で閉じる・K-20）。この回の開きは 6 回で、1 分に 10 回の上限の内
+  // 後の口と同じ名乗り（UA_MAC）で開く（名乗りが替わると見張りが device_changed で閉じる・K-20）。この回の開きは 7 回（002・003・007・008・012・013・016）で、1 分に 10 回の上限の内（7 < 10）
   const r = await o.api("POST", SETUP, null, { token: link });
   expect(r.status, await r.clone().text()).toBe(201);
   return String(((await h.json(r)).data ?? {})["token"]);
@@ -247,7 +247,7 @@ describe("K-1564 運営の人のログアウト：入力・時間・失敗・守
     expect([...OPS_SELF_OPS].sort()).toEqual(["signOut", "stepUp"]);
   });
 
-  it("K1564-API-012 ログ：運営の人のログアウトの間（成功・閉じた印・失敗）に、セッションの印がログに出ない", async () => {
+  it("K1564-API-012 ログ：運営の人のログアウトの間（成功・閉じた印）に、セッションの印がログに出ない", async () => {
     const { p } = await person("log");
     const s = await setupSession(p);
     const logs = await h.captureLogs(async () => {
