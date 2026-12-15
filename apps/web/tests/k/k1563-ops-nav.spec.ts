@@ -327,11 +327,15 @@ test.describe("K-1563 できることが変わった直後", () => {
     await expect(labels(page)).toHaveText(NAV_ALL);
     await expect(page.locator(`${MENU} .k-nav-item[aria-current="page"]`)).toHaveText(/運営の人/);
     const before = shellCalls(m);
+    const lists = () => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/workspaces")).length;
+    const listBefore = lists();
     m.on.shell = () => capsShell(SIX);
     await items(page).filter({ hasText: "ワークスペース" }).click();
     await page.waitForURL((u) => u.pathname === "/ops");
     await expect(page.locator("#k-main h1").first()).toBeVisible();
-    expect(shellCalls(m)).toBe(before);
+    // 移った先の頁が自分の口（全社の一覧）を呼び終えるのを待ってから、外枠の口の回数が増えていないことを見る
+    await expect.poll(lists).toBeGreaterThan(listBefore);
+    await expect.poll(() => shellCalls(m)).toBe(before);
     await expect(labels(page)).toHaveText(NAV_ALL);
     await reloadAnswered(page);
     await expect(labels(page)).toHaveText(NAV_SIX);
