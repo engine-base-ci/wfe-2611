@@ -20,7 +20,6 @@ import {
   createTicket,
   delegateBtn,
   execBand,
-  liveOn,
   openConnect,
   pathOf,
   person,
@@ -35,14 +34,16 @@ const MSG = {
   decisionLine: "が決定を足した", // ㉒
   waitingMe: "あなたの承認を待っています", // K-63 の帯
   notFound: "見つかりませんでした。消されたか、見る権限が無いかもしれません", // E-PAGE-001
+  usable: "使える", // K-1512 一覧の usable が ready の札（usable.ts の PILL）
 } as const;
 const BODY = {
   purpose: "先方に請求書を送る",
   done: "先方が請求書を受け取った",
   todo: "- 請求書を作る\n- 先方に送る",
 } as const;
-const LIMIT = { toApproval: 120_000, firstView: 30_000 } as const;
+const LIMIT = { toApproval: 120_000, firstView: 30_000, usable: 60_000 } as const;
 const POST_RE = /^\/api\/v1\/tickets\/[^/]+\/messages$/;
+const PC_SEC = 'section[aria-labelledby="pc-list-title"]';
 
 const pcs: StagingPc[] = [];
 const contexts: BrowserContext[] = [];
@@ -78,6 +79,9 @@ const stageItem = (page: Page, key: string) =>
   page.getByRole("menuitem").filter({ has: page.locator(`.k-detail-stage[data-stage="${key}"]`) });
 const post = (page: Page, text: string) => panel(page).locator("article.k-talk-post").filter({ hasText: text });
 const logSec = (page: Page) => page.locator("section:has(#sec-decisions)").first();
+const pcRow = (page: Page, label: string) => page.locator(`${PC_SEC} .k-pc-row`, { hasText: label });
+/** 行の札（「いつも使う」の押せない札 k-pc-pill-off は外す） */
+const pcPill = (page: Page, label: string) => pcRow(page, label).locator(".k-pc-pill:not(.k-pc-pill-off)");
 /** やり取りのタブで書いて、書き込みの口の答えの番号を返す */
 async function write(page: Page, text: string): Promise<number> {
   await tab(page, /^やり取り/).click();
@@ -180,8 +184,19 @@ test("K1152-STG-02 F5 とまたぐ（本物の PC の輪）：PC をつなぐ �
     message: null,
   });
   pc.startLoop();
-  await expect(liveOn(page), "輪の最初の合図で画面が自分で変わる").toContainText(pc.label, {
+  // K-1512（v1.0.5）：輪は 1 往復の確かめに偽の AI で答える → usable が ready（札「使える」）になり、つなぐ小窓は自分で閉じる。
+  //   小窓が開いている間、引き取った行は一覧に並ばない（use-connect-pc.ts の listed）ので、先に小窓が閉じるのを LIMIT.usable まで待ち、
+  //   それから一覧の行の state（live）と札を見る（読み上げの「つながっています」は usable の無い前の答えだけ）
+  await expect(
+    page.getByRole("dialog", { name: "PC をつなぐ", exact: true }),
+    "1 往復の確かめが通って使えるになったら小窓は自分で閉じる",
+  ).toHaveCount(0, { timeout: LIMIT.usable });
+  const row = pcRow(page, pc.label);
+  await expect(row, "小窓が閉じた後の一覧で行が live").toHaveAttribute("data-state", "live", {
     timeout: LIMIT.firstView,
+  });
+  await expect(pcPill(page, pc.label), "1 往復の確かめが通って札が「使える」").toHaveText(MSG.usable, {
+    timeout: LIMIT.usable,
   });
   const title = `見積を送る 統合テスト ${held.key}`;
   const t = await createTicket(page, me, title, BODY);

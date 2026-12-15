@@ -23,6 +23,46 @@ const nameBox = (page: Page) => page.getByLabel("名前", { exact: true });
 const pick = (page: Page, i: number) => card(page, "誰ができるか").locator(".k-set-row").nth(i).getByRole("button");
 const png = (bytes: number) => ({ name: "logo.png", mimeType: "image/png", buffer: Buffer.alloc(bytes, 1) });
 const TWO_MB = 2 * 1024 * 1024;
+/** 「保存しました」が出てから Enter を押し続ける回数（K-1560） */
+const AFTER_SAVED = 20;
+/**
+ * 名前の欄に Enter を頁の中で押し続ける（K-1560）。1 回ずつ別の仕事（MessageChannel）で送るので、保存の答えが返ってから
+ * 画面が描き直されるまでの間（前の揺れの元・CI の回 e10f7ba3 の split-71）にも必ず 1 回は当たる。「保存しました」が出てから
+ * AFTER_SAVED 回まで（上限 10 秒）。名前の保存の口（PATCH …/api/v1/workspace）を呼んだ数は頁の中で fetch の呼び出しを数える（呼ぶ側は押した仕事の中で fetch する）
+ */
+const enterBurst = (page: Page) =>
+  page.evaluate(async (after) => {
+    const box = document.querySelector<HTMLInputElement>('input[name="ws-name"]');
+    if (!box) throw new Error("名前の欄（ws-name）が無い");
+    const row = box.closest("li");
+    const real = window.fetch;
+    let sent = 0;
+    window.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if ((init?.method ?? "GET") === "PATCH" && url.pathname.endsWith("/api/v1/workspace")) sent += 1;
+      return real(input, init);
+    };
+    const ch = new MessageChannel();
+    const end = performance.now() + 10_000;
+    let ticks = 0;
+    let afterSaved = 0;
+    try {
+      await new Promise<void>((done) => {
+        ch.port1.onmessage = () => {
+          box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+          ticks += 1;
+          if (row?.textContent?.includes("保存しました")) afterSaved += 1;
+          if (afterSaved >= after || performance.now() > end) return done();
+          ch.port2.postMessage(0);
+        };
+        ch.port2.postMessage(0);
+      });
+    } finally {
+      window.fetch = real;
+      ch.port1.close();
+    }
+    return { ticks, afterSaved, sent };
+  }, AFTER_SAVED);
 /** 押せる形にした小窓の登録：settings-dialogs.tsx の SETTINGS_DIALOGS の 1 行（2 字下げの `キー: 部品,`）。K-832 が delete を足す */
 const REGISTERED = new Set(
   [
@@ -154,10 +194,18 @@ test("K831-UI-005 同じ名前では送らない（欄を離れただけ・打�
   await page.getByRole("heading", { level: 1, name: "設定", exact: true }).click();
   expect(mk.count("rename")).toBe(0);
   await nameBox(page).fill("連打の名前");
-  await nameBox(page).press("Enter");
-  await nameBox(page).press("Enter");
+  // 1 回目の保存を留め、Enter を押し続けたまま答えを返す：送っている間も、答えが返ってから描き直されるまでの間も、描き直した後も送らない（K-1560）
+  const open = mk.hold("rename");
+  const burst = enterBurst(page);
+  await expect.poll(() => mk.count("rename")).toBe(1);
+  open();
+  const run = await burst;
+  expect(run.afterSaved, "「保存しました」の後も押し続けた").toBe(AFTER_SAVED);
+  expect(run.ticks, "送っている間にも押した").toBeGreaterThan(AFTER_SAVED);
+  expect(run.sent, "頁が名前の保存の口を呼んだ数").toBe(1);
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
   await expect.poll(() => mk.count("rename")).toBe(1);
+  await expect.poll(() => mk.last("rename")?.body).toEqual({ name: "連打の名前" });
 });
 
 test("K831-UI-006 名前の誤りは打つたびに出して送らない：空・空白だけ「名前を入れてください」・101 字「名前は 100 文字までです。短くしてください」。絵文字 100 字（1 字と数える）は送る", async ({

@@ -1,0 +1,24 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/e2e/staging/k1151-setup-pc-vault.spec.ts",
+    "apps/e2e/staging/k1152-own-ticket-talk.spec.ts",
+    "apps/web/features/F3/connect-pc/",
+    "apps/web/features/F3/credentials/",
+    "apps/web/features/F4/create-ticket/",
+    "apps/web/features/F4/doc/",
+    "apps/web/features/F5/approve-complete/",
+    "apps/web/features/F6/",
+    "apps/web/components/k/",
+    "packages/errors/src/catalog.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1552_staging_spec_test.py"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1552_staging_spec_test.py": "staging の統合テスト K1151・K1152 の字と、画面のコード（apps/web の app・components・lib・features。下絵 (dev) と試験を除く）と正本の目録 packages/errors/src/catalog.ts を字で読み、選ぶ印と比べる文が画面に在るかを照らす（K-1552）"
+ }
+}
