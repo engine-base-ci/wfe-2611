@@ -367,6 +367,31 @@ test.describe("K-1563 答えを待つ間・読めないとき", () => {
       await expect(badges(page)).toHaveCount(0);
       expect(await seen(page)).toEqual([]);
     });
+
+  for (const [kind, kept] of [
+    ["残した印（前回のできることの全部）がある", keptOf(ALL)],
+    ["残した印が無い", null],
+  ] as const)
+    test(`K1563-UI-023 ${kind}とき外枠の口が 503 で /ops/billing/template を開く：いまの場所は頁が渡した「請求」「請求書の型」のまま（答えの後の枝は Provider と crumbs を残す）。左のメニューは印ありなら 6 つ・印なしなら棒 6（D-192.3）`, async ({
+      page,
+    }) => {
+      // 請求書の型の口の答えは問わない（ops-mock の既定の答え 501 で、頁は見出しと読めない形を出す）
+      const m = await mockOps(page);
+      m.on.shell = () => ({ status: 503, body: { code: "E-PAGE-003" } });
+      await seed(page, kept);
+      await openOps(page, "/ops/billing/template");
+      await expect(page.locator("#k-main h1").first()).toHaveText("請求書の型");
+      await expect.poll(() => shellCalls(m)).toBeGreaterThan(0);
+      await expect(page.locator(`${CRUMBS} li`)).toHaveText(["請求", "請求書の型"]);
+      if (kept) {
+        await expect(labels(page)).toHaveText(NAV_ALL);
+        await expect(skels(page)).toHaveCount(0);
+      } else {
+        await expect(skels(page)).toHaveCount(6);
+        await expect(items(page)).toHaveCount(0);
+      }
+      await expect(badges(page)).toHaveCount(0);
+    });
 });
 
 test.describe("K-1563 できることが変わった直後", () => {
