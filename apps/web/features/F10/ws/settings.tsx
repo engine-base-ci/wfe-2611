@@ -114,6 +114,12 @@ interface NameProps {
 
 function NameRow({ s, readOnly, error, onName }: NameProps) {
   const [typed, setTyped] = useState(s.name);
+  // 読みの名前が替わったら欄の字をそろえる。行は作り直さない（打っている欄が外れない・K831-UI-005・K-1560）
+  const [shown, setShown] = useState(s.name);
+  if (shown !== s.name) {
+    setShown(s.name);
+    setTyped(s.name);
+  }
   const count = nameCount(typed);
   const live = s.live || onName ? nameProblem(typed) : undefined;
   const err = live ?? error ?? (s.nameStatus === "failed" ? SAVE_FAILED : undefined);
@@ -321,7 +327,7 @@ export function SettingsPage({
       ) : null}
       {cancelNotice ? <Callout tone="danger">{cancelNotice}</Callout> : null}
       <SettingCard title="このワークスペース" labelledBy="ws-card">
-        <NameRow key={s.name} s={s} readOnly={readOnly} error={nameError} onName={onName} />
+        <NameRow s={s} readOnly={readOnly} error={nameError} onName={onName} />
         <LogoRow s={s} readOnly={readOnly} url={logoUrl} notice={logoNotice} onFile={onLogoFile} />
       </SettingCard>
       <SettingCard title="プランと支払い" labelledBy="ws-plan">

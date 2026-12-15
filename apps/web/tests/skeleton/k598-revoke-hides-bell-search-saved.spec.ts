@@ -74,6 +74,17 @@ async function signInAgain(page: Page, email: string): Promise<string> {
   await loginAs(page, token!);
   return token!;
 }
+/** その人の生きているセッションの端末（ブラウザの種類／OS・例 chrome/linux）。招待を受ける口が作るセッション（2 人目）も、
+ *  登録の確定が作るセッション（1 人目・signUp は名乗りを渡さない）も端末が空で、画面の最初の口の呼び（app.session_check）が付ける。
+ *  付く前に権限を変えてセッションを切ると、入り直しが「新しい端末」になり（app.session_first_on_device）、
+ *  受け箱に security.new_device が 1 つ増えて鈴の数が 1 つ多くなる（K-1561） */
+const liveDevice = async (memberId: string): Promise<string | null> =>
+  (
+    await admin<{ device: string | null }>(
+      "select device from sessions where member_id = $1 and revoked_at is null order by issued_at desc limit 1",
+      [memberId],
+    )
+  )[0]?.device ?? null;
 /** 登録した人（1 人目）と 2 人目と、根の下に無いグループ。1 人目は編集、2 人目は見るだけの権限を付ける。
  *  グループにチケット 1 枚・決定 1 つ・2 人目宛てのお知らせ 1 つ・グループに見せた保存した条件 1 つを用意する */
 async function world(page: Page, browser: Parameters<typeof mateOf>[0], tag: string): Promise<World> {
@@ -83,6 +94,14 @@ async function world(page: Page, browser: Parameters<typeof mateOf>[0], tag: str
   // 2 人の始めの受け箱は空（鈴の数を「ちょうど 1」と置く前提。招待で入る人・最初のログインが新しい端末のお知らせを書くと、ここで原因が分かる）
   expect(await notesOf(me.memberId), "1 人目の始めの受け箱は空").toHaveLength(0);
   expect(await notesOf(mate.memberId), "2 人目の始めの受け箱は空").toHaveLength(0);
+  // 権限を付ける（＝セッションを切る）前に、2 人の画面がセッションに端末を付け終えたのを DB の状態で待つ（K-1561・時間では待たない）。
+  //   1 人目も登録の確定のセッションは端末が空で始まり、newcomer は画面の口の呼びを待たない
+  await expect
+    .poll(() => liveDevice(me.memberId), "1 人目の画面のセッションに端末が付いた（権限を付ける前）")
+    .not.toBeNull();
+  await expect
+    .poll(() => liveDevice(mate.memberId), "2 人目の画面のセッションに端末が付いた（権限を付ける前）")
+    .not.toBeNull();
   const [t] = await admin<{ t: string }>("select tenant_id as t from members where id = $1", [me.memberId]);
   const key = `ZP${randomUUID().slice(0, 6)}`;
   const [g] = await admin<{ id: string }>(
@@ -105,7 +124,17 @@ async function world(page: Page, browser: Parameters<typeof mateOf>[0], tag: str
     "insert into ticket_decisions (tenant_id, ticket_id, text, reason, decided_by) values ($1, $2, $3, $4, $5)",
     [t!.t, ticket, `${key} 経理の決めごと`, "理由", me.memberId],
   );
-  await noteRow(mate.memberId, "ticket.assigned", { ticket, by: me.memberId });
+  const noted = await noteRow(mate.memberId, "ticket.assigned", { ticket, by: me.memberId });
+  // 鈴の数は 2 人目の受け箱の全部を数える。準備の後の受け箱が、試験が置いた 1 つだけであることを id で見る（新しい端末の知らせほかが混ざらない・K-1561）
+  expect(
+    (await notesOf(mate.memberId)).map((n) => ({ id: n.id, kind: n.kind })),
+    "2 人目の受け箱は試験が置いた 1 つだけ",
+  ).toEqual([{ id: noted, kind: "ticket.assigned" }]);
+  // 1 人目の受け箱も準備の後は空（X2-05 は自分で置く 1 つだけを数える・新しい端末の知らせが混ざらない・K-1561）
+  expect(
+    (await notesOf(me.memberId)).map((n) => ({ id: n.id, kind: n.kind })),
+    "1 人目の受け箱は準備の後も空",
+  ).toEqual([]);
   const viewName = `${key} 経理の条件`;
   const made = await asPerson(page, me.token, "POST", "/saved_views", {
     name: viewName,
