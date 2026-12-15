@@ -193,25 +193,6 @@ describe("権限の試験：役の段（契約の全 API）", () => {
     expect(r.status).toBe(403);
     expect(r.reached).toBe(false);
   });
-
-  it("K1564-API-014 ログアウト（signOut）× 運営 ×「中を見る」の許可なし：役の段と権限の言葉の段（3.1）を通り、振る舞いに届く（入口の 403 にならない）", async () => {
-    const e = ENDPOINTS.find((x) => x.operationId === "signOut")!;
-    expect(e.auth).toBe("member");
-    const r = await hit(e, "ops", false);
-    expect(r.status).toBe(418);
-    expect(r.reached).toBe(true);
-  });
-
-  // 運営が会社の人の書く口を呼ぶのは「中を見る」の許可があっても 403（D-125.128・K-1001）。signOut を足しても、OPS_SELF_OPS のほかの書く口は 1 つも開かない
-  it.each(
-    ENDPOINTS.filter((e) => e.auth === "member" && e.method !== "GET" && !OPS_SELF_OPS.has(e.operationId)).map(
-      (e) => [`${e.method} ${e.path}`, e] as const,
-    ),
-  )("K1564-API-015 %s：運営は「中を見る」の許可があっても書く口で止まる", async (_name, e) => {
-    const r = await hit(e, "ops", true);
-    expect(r.status).toBe(403);
-    expect(r.reached).toBe(false);
-  });
 });
 
 describe("まだ作っていない口は止まる（fail-closed・D-128.113）", () => {

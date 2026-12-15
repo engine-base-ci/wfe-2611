@@ -11,7 +11,13 @@
 //   ・ログアウトは運営の記録（ops_audit_events）にも会社の記録（audit_events）にも書かない（顧客のログアウトと同じ・D-156.3 の記録は別の会社を触る書く関数だけ）
 import { afterAll, describe, expect, it } from "vitest";
 import { createHash, randomBytes } from "node:crypto";
+import { Hono } from "hono";
+import { ENDPOINTS, type EndpointDef } from "@kaname/contracts";
+import type { Repository } from "@kaname/db/repository";
+import type { ContractDeps } from "../../../src/contract/deps.js";
+import { op } from "../../../src/contract/op.js";
 import { OPS_SELF_OPS } from "../../../src/contract/ops-self.js";
+import type { Vars } from "../../../src/middleware/tenant.js";
 import { msg, SIGN_OUT, UA_WIN } from "../F1/login.harness.js";
 import { setupOps, OPS_TENANT, type OpsPerson } from "./ops.harness.js";
 
@@ -145,17 +151,15 @@ describe("K-1564 運営の人のログアウト：セッションの種類 × �
     const opsAudit = () =>
       countOf("select count(*)::text as n from ops_audit_events where ops_member_id = $1", [p.memberId]);
     const tenantAudit = () => countOf("select count(*)::text as n from audit_events where tenant_id = $1", [company]);
+    const closedInCompany = () =>
+      countOf("select count(*)::text as n from sessions where tenant_id = $1 and revoked_at is not null", [company]);
     const [oa, ta] = [await opsAudit(), await tenantAudit()];
     const r = await signOut(t, {}, { "x-tenant-id": company });
     expect(r.status, await r.clone().text()).toBe(201);
     expect((await row(id))?.revoke_reason_id).toBe("logout");
     expect(await opsAudit()).toBe(oa);
     expect(await tenantAudit()).toBe(ta);
-    expect(
-      await countOf("select count(*)::text as n from sessions where tenant_id = $1 and revoked_at is not null", [
-        company,
-      ]),
-    ).toBe(0);
+    expect(await closedInCompany()).toBe(0);
   });
 });
 
@@ -257,10 +261,98 @@ describe("K-1564 運営の人のログアウト：入力・時間・失敗・守
     const { p } = await person("late");
     const s = await setupSession(p);
     const id = await authIdOf(s);
-    await h.admin.query(`update kaname_auth.session set "createdAt" = now() - interval '20 minutes' where id = $1`, [id]);
+    await h.admin.query(`update kaname_auth.session set "createdAt" = now() - interval '20 minutes' where id = $1`, [
+      id,
+    ]);
     await h.admin.query("update sessions set step_up_at = null where auth_session_id = $1", [id]);
     const r = await signOut(s);
     expect(r.status, await r.clone().text()).toBe(201);
     expect((await row(id))?.revoke_reason_id).toBe("logout");
+  });
+
+  it("K1564-API-016 手順 S2（認証側のセッションを消す）の失敗：500・E-PAGE-003。S1 で閉じた sessions の行は戻さない（理由 logout のまま・その印は解けず外枠の口は 401）", async () => {
+    const { p } = await person("s2-fail");
+    const s = await setupSession(p);
+    const id = await authIdOf(s);
+    await h.admin.query(`create or replace function app.k1564_keep() returns trigger language plpgsql as $$
+      begin if old.id = '${id}' then raise exception 'K-1564 の試験：消せない'; end if; return old; end $$`);
+    await h.admin.query(
+      "create trigger k1564_keep before delete on kaname_auth.session for each row execute function app.k1564_keep()",
+    );
+    let r: Response | undefined;
+    try {
+      await h.captureLogs(async () => {
+        r = await signOut(s);
+      });
+    } finally {
+      await h.admin.query("drop trigger if exists k1564_keep on kaname_auth.session");
+      await h.admin.query("drop function if exists app.k1564_keep()");
+    }
+    expect(r!.status).toBe(500);
+    expect((await h.json(r!))["code"]).toBe("E-PAGE-003");
+    expect((await row(id))?.revoke_reason_id).toBe("logout");
+    expect(await o.resolve(s)).toBeNull();
+    expect((await o.api("GET", OPS_SHELL, s)).status).toBe(401);
+  });
+});
+
+/** 入口だけのアプリ（apps/api/src/contract/authz.test.ts の appFor と同じ形）：運営の文脈で 1 つの口を呼び、振る舞いに届いたかを返す */
+const OPS_USER = "0193c5a0-0000-7000-8000-000000001564";
+const probe = async (e: EndpointDef, opsAllowed: boolean): Promise<{ status: number; reached: boolean }> => {
+  let reached = false;
+  const repo = {
+    opsAllowed: async () => opsAllowed,
+    hasColumn: () => false,
+    can: async () => true,
+    canAny: async () => true,
+    isAdmin: async () => true,
+    opsCaps: async () => [e.perm.cap ?? ""],
+    rowAllowed: async () => "ok",
+  } as unknown as Repository;
+  const deps: ContractDeps = {
+    hooks: {
+      [e.operationId]: {
+        before: async () => {
+          reached = true;
+          return { status: 418, body: {} };
+        },
+      },
+    },
+    limiter: () => ({ take: () => true }),
+    idempotency: { get: () => undefined, set: () => undefined },
+  };
+  const app = new Hono<Vars>();
+  app.use("*", async (c, next) => {
+    c.set("ctx", { tenantId: null, userId: OPS_USER, role: "ops", stepUpAt: new Date() });
+    c.set("repo", repo);
+    await next();
+  });
+  const m = e.method.toLowerCase() as "get" | "post" | "patch" | "delete" | "put";
+  app[m](e.path, op(deps, e.operationId));
+  const url = e.path.replace(/:(\w+)/g, (_, n: string) => (e.uuidParams.includes(n) ? OPS_USER : `x-${n}`));
+  const init: RequestInit = { method: e.method, headers: { "content-type": "application/json" } };
+  if (e.method === "POST" || e.method === "PATCH" || e.method === "PUT") init.body = "{}";
+  const r = await app.request(url, init);
+  return { status: r.status, reached };
+};
+
+describe("K-1564 入口の柵（入口だけのアプリ・契約の全 API）", () => {
+  it("K1564-API-014 ログアウト（signOut）× 運営 ×「中を見る」の許可なし：役の段と権限の言葉の段（3.1）を通り、振る舞いに届く（入口の 403 にならない）", async () => {
+    const e = ENDPOINTS.find((x) => x.operationId === "signOut")!;
+    expect(e.auth).toBe("member");
+    const r = await probe(e, false);
+    expect(r.status).toBe(418);
+    expect(r.reached).toBe(true);
+  });
+
+  // 運営が会社の人の書く口を呼ぶのは「中を見る」の許可があっても 403（D-125.128・K-1001）。signOut を足しても、OPS_SELF_OPS のほかの書く口は 1 つも開かない
+  it.each(
+    ENDPOINTS.filter((e) => e.auth === "member" && e.method !== "GET" && !OPS_SELF_OPS.has(e.operationId)).map(
+      (e) => [`${e.method} ${e.path}`, e] as const,
+    ),
+  )("K1564-API-015 %s：運営は「中を見る」の許可があっても書く口で止まる", async (_name, e) => {
+    const r = await probe(e, true);
+    expect(r.status).toBe(403);
+    expect(r.reached).toBe(false);
   });
 });
