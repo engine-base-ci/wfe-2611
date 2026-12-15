@@ -1,0 +1,430 @@
+{
+ "items": [
+  {
+   "id": "K1102-STG-01",
+   "minutes": 8.0,
+   "chain": "k1102-f12-ops.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_OPS_PASSKEY_ID",
+    "STAGING_OPS_PASSKEY_KEY",
+    "STAGING_OPS_PASSKEY_USER",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1102-f12-ops.spec.ts"
+  },
+  {
+   "id": "K1102-STG-02",
+   "minutes": 5.0,
+   "chain": "k1102-f12-ops.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_OPS_PASSKEY_ID",
+    "STAGING_OPS_PASSKEY_KEY",
+    "STAGING_OPS_PASSKEY_USER",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1102-f12-ops.spec.ts"
+  },
+  {
+   "id": "K1151-STG-01",
+   "minutes": 6.0,
+   "chain": "k1151-setup-pc-vault.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1151-setup-pc-vault.spec.ts"
+  },
+  {
+   "id": "K1151-STG-02",
+   "minutes": 5.0,
+   "chain": "k1151-setup-pc-vault.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1151-setup-pc-vault.spec.ts"
+  },
+  {
+   "id": "K1151-STG-03",
+   "minutes": 4.0,
+   "chain": "k1151-setup-pc-vault.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1151-setup-pc-vault.spec.ts"
+  },
+  {
+   "id": "K1152-STG-01",
+   "minutes": 6.0,
+   "chain": "k1152-own-ticket-talk.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1152-own-ticket-talk.spec.ts"
+  },
+  {
+   "id": "K1152-STG-02",
+   "minutes": 6.0,
+   "chain": "k1152-own-ticket-talk.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1152-own-ticket-talk.spec.ts"
+  },
+  {
+   "id": "K1152-STG-03",
+   "minutes": 5.0,
+   "chain": "k1152-own-ticket-talk.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k1152-own-ticket-talk.spec.ts"
+  },
+  {
+   "id": "K418-STG-01",
+   "minutes": 4.0,
+   "chain": "k418-handover.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k418-handover.spec.ts"
+  },
+  {
+   "id": "K418-STG-02",
+   "minutes": 4.0,
+   "chain": "k418-handover.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k418-handover.spec.ts"
+  },
+  {
+   "id": "K456-STG-01",
+   "minutes": 4.0,
+   "chain": "k456-f4.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k456-f4.spec.ts"
+  },
+  {
+   "id": "K456-STG-02",
+   "minutes": 4.0,
+   "chain": "k456-f4.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k456-f4.spec.ts"
+  },
+  {
+   "id": "K596-STG-01",
+   "minutes": 7.0,
+   "chain": "k596-daily.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k596-daily.spec.ts"
+  },
+  {
+   "id": "K596-STG-02",
+   "minutes": 5.0,
+   "chain": "k596-daily.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k596-daily.spec.ts"
+  },
+  {
+   "id": "K65-STG-01",
+   "minutes": 8.0,
+   "chain": "k65-walking-skeleton.spec.ts#1",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:244"
+  },
+  {
+   "id": "K65-STG-02",
+   "minutes": 2.5,
+   "chain": "k65-walking-skeleton.spec.ts#1",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:352"
+  },
+  {
+   "id": "K65-STG-03",
+   "minutes": 3.0,
+   "chain": "k65-walking-skeleton.spec.ts#1",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:382"
+  },
+  {
+   "id": "K65-STG-04",
+   "minutes": 0.5,
+   "chain": "k65-walking-skeleton.spec.ts#1",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:412"
+  },
+  {
+   "id": "K65-STG-05",
+   "minutes": 7.0,
+   "chain": "k65-walking-skeleton.spec.ts#2",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:426"
+  },
+  {
+   "id": "K65-STG-06",
+   "minutes": 5.0,
+   "chain": "k65-walking-skeleton.spec.ts#2",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:516"
+  },
+  {
+   "id": "K65-STG-07",
+   "minutes": 3.0,
+   "chain": "k65-walking-skeleton.spec.ts#2",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:556"
+  },
+  {
+   "id": "K716-STG-01",
+   "minutes": 4.0,
+   "chain": "k716-f9.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k716-f9.spec.ts"
+  },
+  {
+   "id": "K716-STG-02",
+   "minutes": 8.0,
+   "chain": "k716-f9.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k716-f9.spec.ts"
+  },
+  {
+   "id": "K716-STG-03",
+   "minutes": 5.0,
+   "chain": "k716-f9.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k716-f9.spec.ts"
+  },
+  {
+   "id": "K716-STG-04",
+   "minutes": 4.0,
+   "chain": "k716-f9.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k716-f9.spec.ts"
+  },
+  {
+   "id": "K773-STG-01",
+   "minutes": 8.0,
+   "chain": "k773-f5.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k773-f5.spec.ts"
+  },
+  {
+   "id": "K773-STG-03",
+   "minutes": 5.0,
+   "chain": "k773-f5.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k773-f5.spec.ts"
+  },
+  {
+   "id": "K846-STG-01",
+   "minutes": 4.0,
+   "chain": "k846-f10.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k846-f10.spec.ts"
+  },
+  {
+   "id": "K846-STG-02",
+   "minutes": 4.0,
+   "chain": "k846-f10.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k846-f10.spec.ts"
+  },
+  {
+   "id": "K846-STG-03",
+   "minutes": 4.0,
+   "chain": "k846-f10.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k846-f10.spec.ts"
+  },
+  {
+   "id": "K846-STG-04",
+   "minutes": 4.0,
+   "chain": "k846-f10.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k846-f10.spec.ts"
+  },
+  {
+   "id": "K922-STG-01",
+   "minutes": 4.0,
+   "chain": "k922-guest.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k922-guest.spec.ts"
+  },
+  {
+   "id": "K922-STG-02",
+   "minutes": 4.0,
+   "chain": "k922-guest.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k922-guest.spec.ts"
+  },
+  {
+   "id": "K999-STG-01",
+   "minutes": 6.0,
+   "chain": "k999-f12.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k999-f12.spec.ts"
+  },
+  {
+   "id": "K999-STG-02",
+   "minutes": 5.0,
+   "chain": "k999-f12.spec.ts",
+   "needs": [
+    "STAGING_API_BASE",
+    "STAGING_BASE_URL",
+    "STAGING_DATABASE_READ_URL",
+    "STAGING_RESEND_READ_KEY"
+   ],
+   "run": "apps/e2e/staging/k999-f12.spec.ts"
+  }
+ ]
+}

@@ -14,7 +14,7 @@
 赤は全部まとめて出す（1 つ目で止めない）。
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import contextlib
 import dataclasses

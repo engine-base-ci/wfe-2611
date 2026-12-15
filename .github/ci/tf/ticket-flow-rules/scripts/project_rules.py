@@ -14,7 +14,7 @@
   R-208 スキルの試験         スキルの中身（scripts・hooks・assets・templates・tests）の印が、全部の試験を緑で流した記録（tests/run_all.py が書く）と合う
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import hashlib
 import json
@@ -25,7 +25,7 @@ import subprocess
 
 from common import FlowError, git, workflow_yaml
 
-TESTED = tf_paths.CORE / ".tested.json"   # 5 つのスキルの試験を核の tests/run_all.py が全部流した記録
+TESTED = tf_paths.CORE / ".tested.json"   # 6 つのスキルの試験を核の tests/run_all.py が全部流した記録
 RID = re.compile(r"^R-\d{3}$")
 OTHER_CI = (".gitlab-ci.yml", ".circleci", "Jenkinsfile", "azure-pipelines.yml", ".travis.yml", "bitbucket-pipelines.yml",
             ".drone.yml", ".buildkite", "appveyor.yml", ".woodpecker.yml")
@@ -62,7 +62,7 @@ def off_problems(cfg: dict) -> list[str]:
 # ── 中身の印 ──
 
 def skill_files() -> list[pathlib.Path]:
-    """5 つのスキルの中身のファイル（scripts・hooks・assets・templates・tests の .py・.sh・.yml・.yaml・.json・.mjs）。印の元はこの 1 つ"""
+    """6 つのスキルの中身のファイル（scripts・hooks・assets・templates・tests の .py・.sh・.yml・.yaml・.json・.mjs）。印の元はこの 1 つ"""
     return [p for r in tf_paths.ROOTS.values() for d in ("scripts", "hooks", "assets", "templates", "tests") for p in sorted((r / d).rglob("*"))
             if p.is_file() and p.suffix in (".py", ".sh", ".yml", ".yaml", ".json", ".mjs") and "__pycache__" not in p.parts]
 

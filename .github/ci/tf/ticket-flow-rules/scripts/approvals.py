@@ -11,7 +11,7 @@ r/<版> の検査の側（.github・守りのファイル）は、tf-gate ②（
 ⑩ は「今の先頭と木が同じコミットに付いた承認」を数える（中身が 1 字でも違えば数えない）。r/** のルールは、この設定の時だけ「push で古い承認を消す」を外す。
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import pathlib
 

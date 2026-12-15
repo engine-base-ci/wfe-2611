@@ -3,7 +3,7 @@
 どの部品も、設定・チケット・状態を自分で読まずに、ここを使う（前のスキルは読み方が 8 か所に散ってずれた）。
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import contextlib
 import datetime as dt

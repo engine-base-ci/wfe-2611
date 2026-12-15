@@ -12,7 +12,7 @@
 版の段（設定 fix.stage_rx）の表は、直しのチケットの「NG: <段>/<行ID>」の行とその流れを通し直す行を持ち、本線の前に通す
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import pathlib
 import re

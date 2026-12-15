@@ -7,7 +7,7 @@
 精査の記録（cut-review の blobs）は範囲の物を数えない（決定ログが増えても、葉のチケットと試験が同じなら記録は古くならない）。
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import re
 import subprocess

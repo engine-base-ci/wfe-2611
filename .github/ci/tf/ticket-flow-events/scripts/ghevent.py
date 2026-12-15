@@ -18,7 +18,7 @@ staging の回が別の置き場に在れば、読むだけの鍵（環境変数
 まだ確かめていない物（試しの置き場で見る）：GITHUB_TOKEN で承認を外せるか・pull_request_review の回の権限・別の置き場を読む鍵・AI を起こす道。
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import argparse
 import json

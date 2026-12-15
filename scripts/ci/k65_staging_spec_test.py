@@ -134,7 +134,7 @@ class StagingSpecShape(unittest.TestCase):
         self.assertLessEqual(seen, ENV_NAMES, "読む環境の値の名前は決めた物だけ")
         needs = set(re.findall(r'(?:need|site)\("([A-Z0-9_]+)"\)', code(LIB / "site.ts")))
         self.assertEqual(needs, {"STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_RESEND_READ_KEY"} | OPS_PASSKEY_NAMES)
-        run = [s for s in steps("staging-e2e.yml", "e2e") if str(s.get("run", "")).strip() == "pnpm e2e:staging"]
+        run = [s for s in steps("staging-e2e.yml", "e2e") if re.fullmatch(r"pnpm e2e:staging \$\(sed [^;&|]+/mine\.txt\"\)", str(s.get("run", "")).strip())]
         self.assertEqual(len(run), 1, "統合テストの段は 1 つ")
         self.assertLessEqual(needs | {"PLAYWRIGHT_JUNIT_OUTPUT_NAME"}, set(run[0].get("env", {})), "試験が要る名前は、統合テストの段が渡している")
 

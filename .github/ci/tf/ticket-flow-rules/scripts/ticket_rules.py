@@ -24,7 +24,7 @@
   R-137 試験が名前に test を持たない DB（postgres://…/<名前> など）につながない
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import json
 import pathlib

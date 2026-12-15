@@ -1,7 +1,7 @@
 # .github/workflows/staging-e2e.yml — staging を指す統合テストの回（05_flow/build_testplan.py が生成。手で直さない・K-204）
-# 起こすのは main から手で（gh workflow run staging-e2e.yml --ref main）。push・PR・時刻では起きない。枝から起こした回は組ごと流れない
-# 住所と鍵は Environment「staging」に在る（起こせる枝は main だけ）。ここに書くのは名前だけで、渡すのは健康診断と統合テストの 2 つの段だけ
-# 健康診断が赤なら統合テストは流れない。試験が 0 本の回は「まだ無い」と知らせる（流して緑、にしない）。上げるのは JUnit の記録だけ
+# 起こすのは ticket-flow（release.staging）。push・PR・時刻では起きない。起こせる枝は Environment「staging」の決まりが止める（枝の条件はここに書かない）
+# 形は ticket-flow-staging の雛形：組分け（機械・07_qa/test-plan/staging-manifest.json）→ 組ごとに流す（1 組 30 分・最初の赤で止めない）→ 必ず流す判定（全部の行に結果）
+# 住所と鍵は Environment「staging」に在る。ここに書くのは名前だけで、渡すのは健康診断・統合テスト・速さの段だけ。上げるのは JUnit の記録と判定の紙だけ
 name: staging-e2e
 on:
   workflow_dispatch:
@@ -14,14 +14,28 @@ env:
   NODE_VERSION: '22'
   PNPM_VERSION: '10'
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: plan
+        run: python3 .github/ci/tf/ticket-flow-staging/scripts/stageplan.py plan --root . --github-output
   e2e:
-    if: github.ref == 'refs/heads/main'
+    needs: plan
     environment: staging
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -29,6 +43,12 @@ jobs:
       - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）
         with: { python-version: '3.14' }
       - run: bash scripts/ci/ci_venv.sh
+      - name: "この組の試験（機械の組分け）"
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          python3 .github/ci/tf/ticket-flow-staging/scripts/stageplan.py mine --root . --group "$GROUP" > "$RUNNER_TEMP/mine.txt"
+          test -s "$RUNNER_TEMP/mine.txt"
       - name: "Bridge を組み立てる（配布と同じ build・K-97）"
         run: pnpm --filter @kaname/bridge build
       - name: "組み立てた輪を確かめる"
@@ -63,13 +83,36 @@ jobs:
           STAGING_OPS_PASSKEY_USER: ${{ secrets.STAGING_OPS_PASSKEY_USER }}
           NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/infra/certs/supabase-root-2021.crt
           PLAYWRIGHT_JUNIT_OUTPUT_NAME: ${{ github.workspace }}/junit/e2e-staging.xml
-        run: pnpm e2e:staging
+        run: pnpm e2e:staging $(sed 's#^apps/e2e/##' "$RUNNER_TEMP/mine.txt")   # この組の物だけ（一覧の run：ファイルか ファイル:行）。最初の赤で止めない
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "junit-${{ matrix.group }}", path: junit/, retention-days: 3, if-no-files-found: ignore }
+  judge:
+    needs: [plan, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "junit-*", path: junit }
+      - run: python3 .github/ci/tf/ticket-flow-staging/scripts/stagejudge.py judge --root . --junit junit --out tf-staging-result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tf-staging-result, path: tf-staging-result/, retention-days: 3 }
+  perf:
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
       - name: "staging の速さ（K-237）"
-        if: ${{ !cancelled() }}
         env:
           STAGING_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
           STAGING_API_BASE: ${{ secrets.STAGING_API_BASE }}
-        run: python3 scripts/ci/staging_perf.py
-      - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: junit, path: junit/, retention-days: 3 }
+        run: python3 scripts/ci/staging_perf.py

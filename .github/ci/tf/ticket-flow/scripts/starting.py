@@ -1,6 +1,6 @@
 """変えるファイルの重なり（束を組む・設計図）と、下絵を決める人が見たか（design.md「下絵は決める人が見てから作る」）"""
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import pathlib
 import re

@@ -47,7 +47,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 from common import VERSION, FlowError, check_head, cut_head, head_name, header_scalar, merge_tree, parse_ticket, path_hits, sync_head, ticket_id  # noqa: E402
 
 CONFIG = ".github/ticket-flow/gate.json"
@@ -80,7 +80,7 @@ def gate_config(cfg: dict) -> dict:
         raise FlowError("設定 code_paths（束で変えてよい実装の道の型の一覧）が無いか空か一覧でない。既定は無い：プロジェクトごとに実装の道だけを書く")
     g = {"tickets": t, "tests": test_globs(cfg), "code_paths": list(cfg["code_paths"]),
          "changes_ignore": list(cfg.get("changes_ignore") or []), "mainline": cfg.get("remote_mainline") or cfg["mainline"],
-         "approvers": [str(x).lstrip("@") for x in cfg.get("approvers") or []], "deny": list(cfg.get("gate_deny") or []), "approvals": str(cfg.get("approvals_mode") or ""), "wake_cmd": str((cfg.get("events") or {}).get("wake_cmd") or ""), "staging": {k: __import__("release").conf(cfg)[k] for k in ("wf", "repo", "ref")},
+         "approvers": [str(x).lstrip("@") for x in cfg.get("approvers") or []], "deny": list(cfg.get("gate_deny") or []), "approvals": str(cfg.get("approvals_mode") or ""), "wake_cmd": str((cfg.get("events") or {}).get("wake_cmd") or ""), "staging": __import__("stageplan").gate_staging(cfg), "stage_plan": __import__("stageplan").conf(cfg),
          "plan": b.get("file") or f"{t['dir'].rstrip('/')}/bundles/{{version}}.yaml",
          "generators": generators(cfg), "gen_outputs": gen_outputs(cfg),
          "ci_fields": b.get("ci_fields") or {}, "full_fields": b.get("full_fields") or {}, "catchup_fields": b.get("catchup_fields") or {}, "merged_red_ok": {str(k): str(x) for k, x in (b.get("merged_red_ok") or {}).items()},

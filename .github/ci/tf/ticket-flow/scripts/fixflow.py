@@ -10,7 +10,7 @@
   ng_refs        直しのチケットの「何が起きたか」の NG: <段>/<行ID>（版の段の人の確認が、その行と流れを通し直す行を持つ）
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import json
 import pathlib

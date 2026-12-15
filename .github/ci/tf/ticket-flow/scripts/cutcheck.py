@@ -19,7 +19,7 @@
   本線に在る md        切る段の枝が替えた、本線に在るチケットの md は、どれかの葉の changes: に書いてある（check_landed_md・いつも流す）
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import atexit
 import contextlib

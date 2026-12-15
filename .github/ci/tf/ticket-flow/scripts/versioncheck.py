@@ -9,7 +9,7 @@
                設定 cut.big_file_skip（glob。プロジェクトの 800 行の検査が外す物と同じ並びを書く）は数えない
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import pathlib
 import re

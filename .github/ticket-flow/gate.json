@@ -150,8 +150,17 @@
  "wake_cmd": "",
  "staging": {
   "wf": "staging-e2e.yml",
-  "repo": "engine-base/Kaname",
-  "ref": "claude/modest-lamport-77ue02"
+  "repo": "",
+  "ref": "r/{version}"
+ },
+ "stage_plan": {
+  "manifest": "07_qa/test-plan/staging-manifest.json",
+  "job_minutes": 30,
+  "fill": 0.8,
+  "parallel": "all",
+  "rows": "K\\d+-STG-\\d+",
+  "environment": "staging",
+  "timeout_rx": "Test timeout of \\d+ms exceeded"
  },
  "plan": "11_tickets/bundles/{version}.yaml",
  "generators": [
@@ -161,6 +170,7 @@
   "05_flow/build_api.py",
   "scripts/ci/contract.mjs",
   "05_flow/build_testplan.py",
+  "05_flow/staging_flow.py",
   "scripts/ci/errors_used.mjs",
   "scripts/ci/error_catalog.py",
   "scripts/ci/gen_routes.mjs",
@@ -207,7 +217,8 @@
   "testplan": [
    "07_qa/test-plan/access-matrix.json",
    "07_qa/test-plan/ears-test-mapping.json",
-   "07_qa/test-plan/test-plan.*"
+   "07_qa/test-plan/test-plan.*",
+   "07_qa/test-plan/staging-manifest.json"
   ],
   "errors-catalog": [
    "packages/errors/src/catalog.ts"

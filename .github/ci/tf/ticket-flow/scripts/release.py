@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 from common import Ctx, FlowError, git, is_ancestor  # noqa: E402
 
 AUTHOR = re.compile(r"^([^<>]+?) <([^<>\s@]+@[^<>\s]+)>$")
@@ -20,7 +20,7 @@ AUTHOR = re.compile(r"^([^<>]+?) <([^<>\s@]+@[^<>\s]+)>$")
 def conf(cfg: dict) -> dict:
     b = cfg.get("bundle") or {}
     k = {x: "" if str(b.get(y) or "").strip().lower() in ("", "none") else str(b[y]).strip() for x, y in
-         (("own", "release_remote"), ("repo", "release_repo"), ("branch", "staging_branch"), ("author", "staging_author"), ("deploy", "staging_deploy"), ("wf", "staging"), ("ref", "staging_ref"))}
+         (("own", "release_remote"), ("repo", "release_repo"), ("branch", "staging_branch"), ("author", "staging_author"), ("deploy", "staging_deploy"), ("wf", "staging"), ("ref", "staging_ref"), ("on", "staging_on"))}
     return {**k, "remote": k["own"] or cfg.get("remote") or "", "main": cfg.get("remote_mainline") or cfg.get("mainline") or "main"}
 
 
@@ -114,18 +114,18 @@ def staging(c: Ctx, k: dict, v: str) -> dict | None:
     """staging の試験を本物の置き場の staging_ref の先で 1 回起こして読む（{"ok", "url", "why"}・終わっていなければ None）。赤は PM を呼ぶ"""
     import pmcall  # noqa: PLC0415
     from ci import gh  # noqa: PLC0415
-    repo, ref = ["-R", k["repo"]] if k["repo"] else [], k["ref"].format(version=v)
-    head = remote_tip(c, k["remote"], ref)
+    (repo, rm), ref = __import__("stageplan").where(c, k), k["ref"].format(version=v)   # 起こして読む置き場（設定 bundle.staging_on・R-368）
+    head = remote_tip(c, rm, ref)
 
     def runs() -> list[dict]:
         out = gh("run", "list", *repo, "--workflow", k["wf"], "--commit", head, "--json", "databaseId,url,status,conclusion,headSha", "--limit", "20", check=False)
         return [x for x in json.loads(out.stdout or "[]") if x.get("headSha") == head] if out.returncode == 0 else []
     if not head:
-        raise FlowError(f"staging の試験を起こす枝 {ref}（bundle.staging_ref）が {k['remote']} に無い")
-    if not (got := runs()):
+        raise FlowError(f"staging の試験を起こす枝 {ref}（bundle.staging_ref）が {rm} に無い")
+    if not (got := runs()) and not __import__("stageplan").before_run(c, k, v, head):   # 流す前に分かる赤（組分け・要る名前）なら起こさない（R-366）
         gh("workflow", "run", k["wf"], *repo, "--ref", ref)
     last = (got or runs() or [{}])[0]
-    vd = verdict(last, (json.loads(gh("run", "view", str(last["databaseId"]), *repo, "--json", "jobs").stdout or "{}").get("jobs") or []) if last.get("status") == "completed" else [])
+    vd = __import__("stagejudge").refine(c, v, last, verdict(last, (json.loads(gh("run", "view", str(last["databaseId"]), *repo, "--json", "jobs").stdout or "{}").get("jobs") or []) if last.get("status") == "completed" else []), repo)   # 行ごとの紙を重ねる（R-367）
     if vd and not vd[0]:
         pmcall.raise_call(c, "staging", v, why := f"版 {v}（{head[:12]}）の staging の試験が赤：{vd[1]}（{last.get('url', '')}）。原因の束を start からやり直す")
         print(why, flush=True)

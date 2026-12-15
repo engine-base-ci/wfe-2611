@@ -8,7 +8,7 @@
 ⑮ 版でだけ流れた検査：版の回に出て、束の回のどれにも出なかった試験の組（JUnit の classname）は、設定 ci.full_only（型 → 訳）に無ければ赤。
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import io
 import json
@@ -99,7 +99,7 @@ def problems(root: pathlib.Path, g: dict, info: dict, base: str, head: str, fx: 
     if bad := [(n, c) for n, c in fx.get("red_merged") or [] if str(n) not in ok]:
         out.append(f"⑭ r/{v} に、tf-gate が緑でないまま入った PR が {len(bad)} 本ある（" + "・".join(f"#{n} {c}" for n, c in bad[:10]) + "）。緑の物だけを合わせた版になっていない。"
                    "中身を緑の PR で入れ直すか、持ち主が訳を設定 bundle.merged_red_ok（PR の番号: 訳）に書く")
-    return out
+    return out + __import__("stageplan").gate_problems(g, info, lambda p: tf_gate.show(root, head, p))   # ⑯ staging の組分けと行（R-366）
 
 
 def _has(root: pathlib.Path, ref: str) -> bool:

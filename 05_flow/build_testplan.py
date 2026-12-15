@@ -307,7 +307,7 @@ def junit_up(job): return f"""      - uses: actions/upload-artifact@v4
         if: always()
         with: {{ name: junit-{job}, path: junit/, if-no-files-found: error, retention-days: 7 }}
 """
-NODE = "      - uses: actions/checkout@v4\n        with: { fetch-depth: 0 }\n      - uses: pnpm/action-setup@v4\n        with: { dest: '${{ runner.tool_cache }}/setup-pnpm' }   # 置き場は runner ごと（同じ台の runner が同時に ~/setup-pnpm を取り合う・K-172）\n      - uses: actions/setup-node@v4\n        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）\n      - run: pnpm install --frozen-lockfile\n" + VENV
+NODE = "      - uses: actions/checkout@v4\n        with: { fetch-depth: 0, filter: 'blob:none' }\n      - uses: pnpm/action-setup@v4\n        with: { dest: '${{ runner.tool_cache }}/setup-pnpm' }   # 置き場は runner ごと（同じ台の runner が同時に ~/setup-pnpm を取り合う・K-172）\n      - uses: actions/setup-node@v4\n        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）\n      - run: pnpm install --frozen-lockfile\n" + VENV
 NODE_NOPY = NODE[:-len(VENV)]   # 組み立てだけの組は Python を使わない（K-1304）
 PYS = "      - uses: actions/checkout@v4\n" + VENV
 UNIT_JOBS = "".join(f"""  unit-{i}:
@@ -685,62 +685,11 @@ STAGING_CA = "${{ github.workspace }}/infra/certs/supabase-root-2021.crt"
 STAGING_APPLIED = '"$RUNNER_TEMP/applied.json"'      # DB に当たっている migration の一覧の一時の置き場（版に入らない）
 G15 = [g for g in ALL_GATES if g["job"] == "e2e"]
 assert len(G15) == 1 and G15[0]["id"] == 15, "staging の回に出す関門は G15 の 1 つ"
-staging_yml = f"""# .github/workflows/staging-e2e.yml — staging を指す統合テストの回（05_flow/build_testplan.py が生成。手で直さない・K-204）
-# 起こすのは main から手で（gh workflow run staging-e2e.yml --ref main）。push・PR・時刻では起きない。枝から起こした回は組ごと流れない
-# 住所と鍵は Environment「staging」に在る（起こせる枝は main だけ）。ここに書くのは名前だけで、渡すのは健康診断と統合テストの 2 つの段だけ
-# 健康診断が赤なら統合テストは流れない。試験が 0 本の回は「まだ無い」と知らせる（流して緑、にしない）。上げるのは JUnit の記録だけ
-name: staging-e2e
-on:
-  workflow_dispatch:
-permissions:
-  contents: read
-concurrency:
-  group: staging-e2e
-  cancel-in-progress: false
-env:
-  NODE_VERSION: '22'
-  PNPM_VERSION: '10'
-jobs:
-  e2e:
-    if: github.ref == 'refs/heads/main'
-    environment: staging
-    runs-on: {RUNS_ON}
-    timeout-minutes: 30
-    steps:
-{NODE}      - name: "Bridge を組み立てる（配布と同じ build・K-97）"
-        run: pnpm --filter @kaname/bridge build
-      - name: "組み立てた輪を確かめる"
-        run: |
-          test -f apps/bridge/dist/loop.js
-          test -f apps/bridge/dist/runner.js
-          test -f apps/bridge/dist/pairing.js
-          node -e "if (typeof require('./apps/bridge/dist/loop.js').startLoop !== 'function') process.exit(1)"
-      - name: "staging の健康診断"
-        env:
-{STAGING_ENV}          NODE_EXTRA_CA_CERTS: {STAGING_CA}
-        run: |
-          node scripts/ci/staging_db_migrations.mjs > {STAGING_APPLIED}
-          python3 scripts/ci/staging_health.py --need STAGING_DATABASE_READ_URL --need STAGING_RESEND_READ_KEY --applied {STAGING_APPLIED}
-      - run: pnpm --filter @kaname/e2e exec playwright install --with-deps chromium
-      - name: "統合テストがまだ無い"
-        if: ${{{{ hashFiles('{STAGING_SPECS}') == '' }}}}
-        run: echo "::warning::統合テストがまだ無い（apps/e2e/staging に試験が 0 本）。この回は健康診断だけ"
-      - name: "G{G15[0]['id']} {G15[0]['name']}"
-        if: ${{{{ hashFiles('{STAGING_SPECS}') != '' }}}}
-        env:
-{STAGING_E2E_ENV}          NODE_EXTRA_CA_CERTS: {STAGING_CA}
-          PLAYWRIGHT_JUNIT_OUTPUT_NAME: ${{{{ github.workspace }}}}/junit/e2e-staging.xml
-        run: {G15[0]['script']}
-      - name: "staging の速さ（K-237）"
-        if: ${{{{ !cancelled() }}}}
-        env:
-          STAGING_BASE_URL: ${{{{ secrets.STAGING_BASE_URL }}}}
-          STAGING_API_BASE: ${{{{ secrets.STAGING_API_BASE }}}}
-        run: python3 scripts/ci/staging_perf.py
-      - uses: actions/upload-artifact@v4
-        if: ${{{{ !cancelled() }}}}
-        with: {{ name: junit, path: junit/, retention-days: 3 }}
-"""
+import staging_flow  # noqa: E402  staging の試験の一覧と workflow の文（05_flow/staging_flow.py）
+STAGING_MANIFEST = f"{OUT}/staging-manifest.json"   # ticket-flow.yaml の staging_plan.manifest と同じ道
+os.makedirs(OUT, exist_ok=True)
+open(STAGING_MANIFEST, "w", encoding="utf-8").write(json.dumps({"items": staging_flow.items(STAGING_NAMES, STAGING_OPS_NAMES)}, ensure_ascii=False, indent=1) + "\n")
+staging_yml = staging_flow.workflow(runs_on=RUNS_ON, node=NODE, env=STAGING_ENV, e2e_env=STAGING_E2E_ENV, ca=STAGING_CA, applied=STAGING_APPLIED, gate=G15[0], manifest=STAGING_MANIFEST)
 open(".github/workflows/staging-e2e.yml", "w", encoding="utf-8").write(bundle_form(staging_yml))
 # 本番に出す前の関門（D-128.113）。ふだんの CI はゼロトラストの残りが「増えない」ことだけ見る。本番の前は残りが 0・秘密なし・弱点なし を求める
 release_yml = f"""# .github/workflows/release-gate.yml — 本番に出す前の関門（05_flow/build_testplan.py が生成。手で直さない・D-128.113）
