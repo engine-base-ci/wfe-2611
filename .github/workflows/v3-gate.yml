@@ -138,7 +138,7 @@ jobs:
       spec_parts: ${{ steps.spec_shards.outputs.spec_parts }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -174,7 +174,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -301,7 +301,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.database == 'true' }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -358,7 +358,7 @@ jobs:
     if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -379,7 +379,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -423,7 +423,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 2 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -467,7 +467,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 3 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -511,7 +511,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 4 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -555,7 +555,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 5 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -599,7 +599,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 6 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -643,7 +643,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 7 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -687,7 +687,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 8 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -731,7 +731,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 9 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -775,7 +775,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 10 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -819,7 +819,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 11 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -863,7 +863,7 @@ jobs:
     if: ${{ !cancelled() && needs.static.outputs.unit == 'true' && fromJSON(needs.static.outputs.unit_shards) >= 12 }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -907,7 +907,7 @@ jobs:
     if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -942,7 +942,7 @@ jobs:
     # 仕様の層の検査は Python だけでなく pnpm の検査と DB の検査も呼ぶ（層の棚卸し G21）。database と同じ Postgres を付ける
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -1100,7 +1100,7 @@ jobs:
     if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -1144,7 +1144,7 @@ jobs:
     if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -1195,7 +1195,7 @@ jobs:
       SPEC_SHARDS: ${{ needs.static.outputs.spec_shards }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -1282,7 +1282,7 @@ jobs:
       LEGAL_STORAGE_PROVIDER: 試験の置き場
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -1339,7 +1339,7 @@ jobs:
       PW_ACTION_TIMEOUT: '15000'
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
@@ -1468,7 +1468,7 @@ jobs:
       WEB_SHARDS: ${{ needs.static.outputs.web_shards }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }   # 台の版は書いて固める（R-138）。部品は回ごとに入れ直す
