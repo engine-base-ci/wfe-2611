@@ -4,7 +4,8 @@
 //   口は網の手前で差し替える（振る舞いは口の葉の試験が本物の DB で持つ）。本人の Bridge（127.0.0.1:38617）にも届かせない。
 //   パスキーは Chrome の仮の認証器（CDP WebAuthn）で本物のブラウザの手順を通す。WebAuthn は IP の宛先で動かないので localhost で開く。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-946.md の表と 1 対 1
-//   v1.0.6.1（K-1563・D-192.1）：左のメニューはできることに無い項目を出さない。UI-010・014 は全部を持つ人に、UI-012・013・017 は出る数を替えた（11_tickets/K-1563.md「前からの試験を替えた所」）
+//   v1.0.6.1（K-1563・D-192.1・D-192.3）：左のメニューはできることに無い項目を出さない。答えが読めないときは、この PC に残した前回のできることで出す。
+//   UI-010・014 は全部を持つ人に、UI-012・013・017 は出る数を替えた（11_tickets/K-1563.md「前からの試験を替えた所」）
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { AUTH_PAIRS, MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -300,7 +301,7 @@ test.describe("K-946 /ops の入れ物（入っていない・役が違う）", 
   }) => {
     const m = await mockApi(page);
     const nav = page.locator(MENU);
-    // K-1563（D-192.1）：既定のできること（inquiry・money）では 3 つ、答えが読めない（E-AUTH-010）ときはワークスペースだけ
+    // K-1563（D-192.1・D-192.3）：既定のできること（inquiry・money）では 3 つ。答えが読めない（E-AUTH-010）ときも、入ったときの答えで残した前回のできること（inquiry・money）で 3 つ
     const stays = async (n: number) => {
       await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveCount(n);
       expect(new URL(page.url()).pathname).toBe("/ops");
@@ -315,7 +316,7 @@ test.describe("K-946 /ops の入れ物（入っていない・役が違う）", 
     await page.reload();
     await expect.poll(() => m.shellAuth.length, "読み直しで外枠の口を呼んだ").toBeGreaterThan(before);
     await page.waitForLoadState("networkidle");
-    await stays(1);
+    await stays(3);
     await expect(nav.locator(".k-nav-badge")).toHaveCount(0);
     expect(m.calls.filter((c) => /\/api\/v1\/auth\/terms\//.test(c))).toEqual([]);
   });
@@ -364,7 +365,7 @@ test.describe("K-946 運営の外枠", () => {
     await expect(page.locator(MENU).locator(".k-nav-item .k-nav-label")).toHaveText(["ワークスペース", "問い合わせ"]);
   });
 
-  test("K946-UI-013 外枠の口が落ちた（503・網が切れた）：左のメニューはできることが分からないので ワークスペース だけ（K-1563）・右上の人（ログインの人）は出し、数の印は出さない。外枠は文を足さない（勧めで仮置き・聞くこと 追加 1）", async ({
+  test("K946-UI-013 外枠の口が落ちた（503・網が切れた）：左のメニューは、入ったときの答えでこの PC に残した前回のできること（inquiry・money）で ワークスペース・問い合わせ・請求 の 3 つ（K-1563 D-192.3）・右上の人（ログインの人）は出し、数の印は出さない。外枠は文を足さない（勧めで仮置き・聞くこと 追加 1）", async ({
     page,
     baseURL,
   }) => {
@@ -373,14 +374,14 @@ test.describe("K-946 運営の外枠", () => {
     m.on.shell = () => ({ status: 503, body: { code: "E-PAGE-003" } });
     await reloadAnswered(page, "response");
     const nav = page.locator(MENU);
-    await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveText(["ワークスペース"]);
+    await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveText(["ワークスペース", "問い合わせ", "請求"]);
     await expect(nav.locator(".k-nav-badge")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "高本 聖斗のメニュー", exact: true }).locator(".k-avatar"),
     ).toHaveText("高");
     m.on.shell = () => "abort";
     await reloadAnswered(page, "requestfailed");
-    await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveText(["ワークスペース"]);
+    await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveText(["ワークスペース", "問い合わせ", "請求"]);
     await expect(nav.locator(".k-nav-badge")).toHaveCount(0);
   });
 

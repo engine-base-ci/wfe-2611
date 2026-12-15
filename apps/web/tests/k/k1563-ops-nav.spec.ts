@@ -1,7 +1,8 @@
 // K-1563「運営の左のメニューを、その人のできることに無い項目は出さない形にする（D-192.1）」の画面の試験（実 Chrome）。
 //   正の絵：下絵 /dev/mock/f12-ops の op-nav-six・op-nav-inquiry・op-nav-none（本番の部品 OpsShell の show）。
 //   入れ物 features/F12/ops/ops-frame.tsx が外枠の口の答えの operator.caps から opsNavShow（ops-nav-shape.ts）で出す key を決め、OpsShell の show に渡す。
-//   答えを待つ間（K-1409）は、この PC に運営の印があっても ワークスペース だけ。印が無ければ棒（K-1409 のまま）。答えが読めない（503・網の切れ・形が違う）ときも ワークスペース だけ。
+//   答えを待つ間と答えが読めない（503・網の切れ・形が違う）ときは、この PC に残した運営の印（kaname.shell-view-ops）の前回のできること（caps）で出す（D-192.3）。
+//   印が無い・caps を持たない古い印なら、メニューの所に棒（項目は出さない）。答えが届いたら答えのできることで出し直し、印を書き直す。
 //   道を直に開いたときの「見る権限がありません」と口の 403 は変えない。右上の自分のメニュー・探す・鈴は変えない。
 //   口は ops-mock.ts（外枠・ログイン）と ops-team-mock.ts（運営の人の一覧）が網の手前で差し替える。外枠の口はここで止める。固定の待ちは使わない。
 //   「一瞬も出ない」は、頁を読む前に置いた MutationObserver が、描かれた左のメニューの項目の字を全部覚えて見る（描く前に走る）。
@@ -58,8 +59,15 @@ async function watchNav(page: Page): Promise<void> {
 const seen = (page: Page): Promise<string[]> =>
   page.evaluate(() => (window as unknown as { __k1563Seen?: string[] }).__k1563Seen ?? []);
 
-/** 開く前に 1 回だけ印と残した運営の印を置く（同じタブの読み直しでは置き直さない） */
-async function seed(page: Page, kept: boolean): Promise<void> {
+/** 残した運営の印（D-192.3 の形：前回のできることも持つ） */
+const keptOf = (caps: string[]) => ({ v: 1, member_id: MEMBER, caps });
+/** caps を持たない古い印（K-1409 の形・捨てずに読む） */
+const OLD_KEPT = { v: 1, member_id: MEMBER };
+const storedMark = async (page: Page): Promise<unknown> =>
+  JSON.parse((await page.evaluate((k) => window.localStorage.getItem(k), KEY)) ?? "null");
+
+/** 開く前に 1 回だけ印と残した運営の印を置く（同じタブの読み直しでは置き直さない）。kept が null なら残した印を置かない */
+async function seed(page: Page, kept: object | null): Promise<void> {
   await page.addInitScript(
     ({ token, key, value }) => {
       if (window.sessionStorage.getItem("k1563-seeded")) return;
@@ -67,7 +75,7 @@ async function seed(page: Page, kept: boolean): Promise<void> {
       window.localStorage.setItem("kaname.token", token);
       if (value) window.localStorage.setItem(key, value);
     },
-    { token: TOKEN, key: KEY, value: kept ? JSON.stringify({ v: 1, member_id: MEMBER }) : "" },
+    { token: TOKEN, key: KEY, value: kept ? JSON.stringify(kept) : "" },
   );
 }
 /** 外枠の口を止める（放すと ops-mock の答え） */
@@ -233,19 +241,20 @@ test.describe("K-1563 道を直に開く・幅", () => {
 });
 
 test.describe("K-1563 答えを待つ間・読めないとき", () => {
-  test("K1563-UI-011 この PC に運営の印があり外枠の口を待つ間：左のメニューは ワークスペース だけ（棒 0・数の印 0）。答え（できること 6 つ）で 4 つになり、請求・運営の人 は一度も描かれない", async ({
+  test("K1563-UI-011 この PC に運営の印（前回のできること 6 つ）があり外枠の口を待つ間：左のメニューは残したできることの 4 つ（棒 0・数の印 0）。答え（できること 6 つ）でも 4 つで数の印が付き、請求・運営の人 は一度も描かれない（D-192.3）", async ({
     page,
   }) => {
     const m = await mockOps(page);
     m.on.shell = () => capsShell(SIX);
     await watchNav(page);
-    await seed(page, true);
+    await seed(page, keptOf(SIX));
     const release = await holdShell(page);
     await openOps(page);
-    await expect(labels(page)).toHaveText(["ワークスペース"]);
+    await expect(labels(page)).toHaveText(NAV_SIX);
     await expect(skels(page)).toHaveCount(0);
     await expect(badges(page)).toHaveCount(0);
     release();
+    await expect(items(page).filter({ hasText: "問い合わせ" }).locator(".k-nav-badge")).toHaveText("3");
     await expect(labels(page)).toHaveText(NAV_SIX);
     const s = await seen(page);
     for (const t of HIDDEN_SIX) expect(s, t).not.toContain(t);
@@ -257,7 +266,7 @@ test.describe("K-1563 答えを待つ間・読めないとき", () => {
     const m = await mockOps(page);
     m.on.shell = () => capsShell(SIX);
     await watchNav(page);
-    await seed(page, false);
+    await seed(page, null);
     const release = await holdShell(page);
     await openOps(page);
     await expect(skels(page)).toHaveCount(6);
@@ -269,54 +278,99 @@ test.describe("K-1563 答えを待つ間・読めないとき", () => {
     for (const t of HIDDEN_SIX) expect(s, t).not.toContain(t);
   });
 
-  test("K1563-UI-013 運営の印があり外枠の口が 503：ワークスペース だけ・数の印 0・頁の見出しは出る。ほかの項目は一度も描かれない", async ({
+  test("K1563-UI-013 運営の印（前回のできること 6 つ）があり外枠の口が 503：残したできることの 4 つ・数の印 0・頁の見出しは出る。請求・運営の人 は一度も描かれず、後から増えも減りもしない。残した印は替わらない（D-192.3）", async ({
     page,
   }) => {
     const m = await mockOps(page);
     m.on.shell = () => ({ status: 503, body: { code: "E-PAGE-003" } });
     await watchNav(page);
-    await seed(page, true);
+    await seed(page, keptOf(SIX));
     await openOps(page);
     await expect(page.locator("#k-main h1").first()).toBeVisible();
     await expect.poll(() => shellCalls(m)).toBeGreaterThan(0);
-    await expect(labels(page)).toHaveText(["ワークスペース"]);
+    await expect(labels(page)).toHaveText(NAV_SIX);
     await expect(badges(page)).toHaveCount(0);
-    expect(await seen(page)).toEqual(["ワークスペース"]);
+    expect([...(await seen(page))].sort()).toEqual([...NAV_SIX].sort());
+    expect(await storedMark(page)).toEqual(keptOf(SIX));
   });
 
-  test("K1563-UI-014 運営の印があり外枠の口が網で切れる（abort）：ワークスペース だけ・数の印 0・頁の見出しは出る。ほかの項目は一度も描かれない", async ({
+  test("K1563-UI-014 運営の印（前回のできること 6 つ）があり外枠の口が網で切れる（abort）：UI-013 と同じ（残したできることの 4 つ・数の印 0・頁の見出し・請求・運営の人 は一度も描かれない・残した印は替わらない）", async ({
     page,
   }) => {
     const m = await mockOps(page);
     m.on.shell = () => "abort";
     await watchNav(page);
-    await seed(page, true);
+    await seed(page, keptOf(SIX));
     await openOps(page);
     await expect(page.locator("#k-main h1").first()).toBeVisible();
-    await expect(labels(page)).toHaveText(["ワークスペース"]);
+    await expect(labels(page)).toHaveText(NAV_SIX);
     await expect(badges(page)).toHaveCount(0);
-    expect(await seen(page)).toEqual(["ワークスペース"]);
+    expect([...(await seen(page))].sort()).toEqual([...NAV_SIX].sort());
+    expect(await storedMark(page)).toEqual(keptOf(SIX));
   });
 
-  test("K1563-UI-015 外枠の口が 200 でも operator.caps が並びでない（字の 1 つ・operator が無い）：できることが分からないので ワークスペース だけ", async ({
+  test("K1563-UI-015 外枠の口が 200 でも operator.caps が並びでない（字の 1 つ・operator が無い）：答えが読めないので、入ったときの答え（できること 6 つ）で残した前回のできることの 4 つ。残した印は書き替えない（D-192.3）", async ({
     page,
     baseURL,
   }) => {
-    const m = await signedIn(page, baseURL, ALL);
-    await expect(labels(page)).toHaveText(NAV_ALL);
+    const m = await signedIn(page, baseURL, SIX);
+    await expect(labels(page)).toHaveText(NAV_SIX);
+    await expect.poll(() => storedMark(page)).toEqual(keptOf(SIX));
     const base = shellOf();
     m.on.shell = () => ({ status: 200, body: { data: { ...base, operator: { member_id: MEMBER, caps: "inquiry" } } } });
     await reloadAnswered(page);
-    await expect(labels(page)).toHaveText(["ワークスペース"]);
+    await expect(labels(page)).toHaveText(NAV_SIX);
+    expect(await storedMark(page)).toEqual(keptOf(SIX));
     const noOperator = Object.fromEntries(Object.entries(base).filter(([k]) => k !== "operator"));
     m.on.shell = () => ({ status: 200, body: { data: noOperator } });
     await reloadAnswered(page);
-    await expect(labels(page)).toHaveText(["ワークスペース"]);
+    await expect(labels(page)).toHaveText(NAV_SIX);
+    expect(await storedMark(page)).toEqual(keptOf(SIX));
   });
+
+  test("K1563-UI-021 caps を持たない古い印（K-1409 の形）があり外枠の口を待つ間：メニューの所に棒 6・項目 0（入り直しを求めない）。答え（できること 6 つ）で 4 つ・棒 0、請求・運営の人 は一度も描かれず、印は前回のできることを持つ形に書き直る（D-192.3）", async ({
+    page,
+  }) => {
+    const m = await mockOps(page);
+    m.on.shell = () => capsShell(SIX);
+    await watchNav(page);
+    await seed(page, OLD_KEPT);
+    const release = await holdShell(page);
+    await openOps(page);
+    await expect(skels(page)).toHaveCount(6);
+    await expect(items(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe("/ops");
+    release();
+    await expect(labels(page)).toHaveText(NAV_SIX);
+    await expect(skels(page)).toHaveCount(0);
+    const s = await seen(page);
+    for (const t of HIDDEN_SIX) expect(s, t).not.toContain(t);
+    await expect.poll(() => storedMark(page)).toEqual(keptOf(SIX));
+  });
+
+  for (const [kind, kept] of [
+    ["caps を持たない古い印", OLD_KEPT],
+    ["残した印が無い", null],
+  ] as const)
+    test(`K1563-UI-022 ${kind}で外枠の口が 503：メニューの所に棒 6・項目 0・数の印 0（項目は一度も描かれない）。頁の見出しは出る（D-192.3）`, async ({
+      page,
+    }) => {
+      const m = await mockOps(page);
+      m.on.shell = () => ({ status: 503, body: { code: "E-PAGE-003" } });
+      await watchNav(page);
+      await seed(page, kept);
+      await openOps(page);
+      await expect(page.locator("#k-main h1").first()).toBeVisible();
+      await expect.poll(() => shellCalls(m)).toBeGreaterThan(0);
+      await expect(skels(page)).toHaveCount(6);
+      await expect(items(page)).toHaveCount(0);
+      await expect(badges(page)).toHaveCount(0);
+      expect(await seen(page)).toEqual([]);
+    });
 });
 
 test.describe("K-1563 できることが変わった直後", () => {
-  test("K1563-UI-016 外した：全部を持つ人が /ops/team を開いた後に money・ops_people を外された。外枠の口を読み直すまで（頁の中で移るだけでは読み直さない）メニューは 6 つのまま、読み直すと 請求・運営の人 が消えて 4 つ", async ({
+  test("K1563-UI-016 外した：全部を持つ人が /ops/team を開いた後に money・ops_people を外された。外枠の口を読み直すまで（頁の中で移るだけでは読み直さない）メニューは 6 つのまま。読み直した直後の 1 回は答えまで残した前回のできることの 6 つ（D-192.3）、答えで 請求・運営の人 が消えて 4 つになり、印も 6 つのできることに書き直る", async ({
     page,
     baseURL,
   }) => {
@@ -337,8 +391,14 @@ test.describe("K-1563 できることが変わった直後", () => {
     await expect.poll(lists).toBeGreaterThan(listBefore);
     await expect.poll(() => shellCalls(m)).toBe(before);
     await expect(labels(page)).toHaveText(NAV_ALL);
-    await reloadAnswered(page);
+    await expect.poll(() => storedMark(page)).toEqual(keptOf(ALL));
+    const release = await holdShell(page);
+    await page.reload();
+    await expect(labels(page)).toHaveText(NAV_ALL);
+    await expect(badges(page)).toHaveCount(0);
+    release();
     await expect(labels(page)).toHaveText(NAV_SIX);
+    await expect.poll(() => storedMark(page)).toEqual(keptOf(SIX));
   });
 
   test("K1563-UI-017 付けた：できること 6 つの人に money・ops_people が付いた。読み直すと 請求（数の印 2）と 運営の人 が出て 6 つ", async ({
@@ -355,15 +415,13 @@ test.describe("K-1563 できることが変わった直後", () => {
 });
 
 test.describe("K-1563 守り・下絵", () => {
-  test("K1563-UI-018 答えの後の置き場：kaname.shell-view-ops は { v: 1, member_id } のまま（できることは置かない・K-1409 の決め）", async ({
+  test("K1563-UI-018 答えの後の置き場：kaname.shell-view-ops は { v: 1, member_id, caps } だけ（caps は答えの operator.caps の並びのまま・数やほかの欄は置かない・D-192.3）", async ({
     page,
     baseURL,
   }) => {
     await signedIn(page, baseURL, SIX);
     await expect(labels(page)).toHaveText(NAV_SIX);
-    await expect
-      .poll(async () => JSON.parse((await page.evaluate((k) => window.localStorage.getItem(k), KEY)) ?? "null"))
-      .toEqual({ v: 1, member_id: MEMBER });
+    await expect.poll(() => storedMark(page)).toEqual(keptOf(SIX));
   });
 
   test("K1563-UI-019 右上の自分のメニュー・探す・鈴は変えない（できること 0 の人でも出て、押せない形のまま）", async ({
