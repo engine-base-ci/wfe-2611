@@ -10,17 +10,18 @@
   ng_refs        直しのチケットの「何が起きたか」の NG: <段>/<行ID>（版の段の人の確認が、その行と流れを通し直す行を持つ）
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import json
 import pathlib
 import re
 import subprocess
 
-from common import FlowError, git, header_scalar, section
+from common import VERSION, FlowError, git, header_scalar, section
 
 KINDS = {"バグ": "決めどおりに動かない", "改修": "決めを変えて直す（決める人の答えが要る）", "改善": "決めの範囲で良くする"}
 HEADINGS = {"what": "何が起きたか", "why_ci": "CI が拾わなかった訳", "ask": "決める人に聞くこと"}
-DEFAULTS = {"stage_rx": r"^v\d+\.\d+\.\d+$", "kind_field": "fix_kind", "answer_field": "answer", "headings": HEADINGS}
+DEFAULTS = {"stage_rx": rf"^{VERSION}$", "kind_field": "fix_kind", "answer_field": "answer", "headings": HEADINGS}
 NG_REF = re.compile(r"NG\s*[:：]\s*([^\s/|]+)/([A-Za-z][\w]*-\d+)")
 SEARCH = re.compile(r"^```search[ \t]*\n(.*?)^```", re.M | re.S)
 SEARCH_LINE = re.compile(r"^\s*(git grep|grep|rg)\b.*?(\d+)\s*件", re.M)
@@ -77,8 +78,7 @@ def check_ticket(c, tid: str, md: str, t: dict, ref: str) -> dict | None:
     kind = header_scalar(md, f["kind_field"])
     if not is_version(c, ref):
         if kind:
-            raise FlowError(f"{tid} は直しのチケット（{f['kind_field']}: {kind}）なのに版の段でない枝 {ref} にある。"
-                            f"本線に入った後の直しは版の段（名前の形 {f['stage_rx']}・切る段の枝 c/<版>）に切る")
+            raise FlowError(f"{tid} は直しのチケット（{f['kind_field']}: {kind}）なのに版の段でない枝 {ref} にある。" f"本線に入った後の直しは版の段（名前の形 {f['stage_rx']}・切る段の枝 c/<版>）に切る")
         return None
     h = f["headings"]
     probs = []
@@ -167,8 +167,7 @@ def stage_tickets(c, group: str) -> dict[str, str]:
 def config_problems(cfg_all: dict) -> list[str]:
     v = cfg_all.get("fix")
     if v is None:
-        return ["設定 fix（本線に入った後の直し：版の段の名前の形 stage_rx・種類の頭の欄 kind_field・改修の答えの頭の欄 answer_field）が無い。"
-                "使わないなら fix: \"none: <訳>\"（design.md「本線に入った後の直し」）"]
+        return ["設定 fix（本線に入った後の直し：版の段の名前の形 stage_rx・種類の頭の欄 kind_field・改修の答えの頭の欄 answer_field）が無い。" "使わないなら fix: \"none: <訳>\"（design.md「本線に入った後の直し」）"]
     if isinstance(v, str):
         return [] if v.startswith("none:") and v[5:].strip() else ["fix は {stage_rx, kind_field, answer_field} か \"none: <訳>\" にする"]
     if not isinstance(v, dict):

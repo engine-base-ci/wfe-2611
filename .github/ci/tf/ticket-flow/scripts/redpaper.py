@@ -1,5 +1,6 @@
 """赤の紙（束の PR の tf-gate の赤・.ticket-flow/out/bundles/<束>/red-<sha8>.md）を書く・行き先の無い行と前の赤を流し直していない束を止める"""
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import json
 import pathlib
@@ -8,7 +9,7 @@ import shlex
 import subprocess
 import time
 
-from common import Ctx, FlowError, git, header_list, is_ancestor, path_hits
+from common import Ctx, FlowError, git, header_list, is_ancestor, md_sections, path_hits
 
 RERUN, UNKNOWN = "流し直す試験", "？"   # 赤の紙の節「流し直す試験」（gen.py rerun・R-319）・道の分からない行の頭
 REGEN = re.compile(r"(?<![\w-])tf-regen-([a-z0-9][a-z0-9-]{0,40})$")   # 生成器の確かめの行（gen.py check の JUnit の名前）：スキル自身の組なので設定 rerun に書かせない（R-329）
@@ -34,8 +35,12 @@ def write(c: Ctx, name: str, pr: dict, tip: str, bad: list[str], vd: dict, finis
     lines += ["", "### 試験の誤り（作る人が書き足す・切る段の直し手が直す）"]
     lines += ["", "直し方：PM が作る人と切る段の直し手を同時に起こす（R-309）。作る人は束のチケットの行を束の枝で全部直し、試験の誤りと見た行を"
               "上の節に書き足す。直し手は束の外の行と試験の誤りを切る段の枝で直す。切る段の直しが r/<版> に入ってから、作る人が r/<版> を合わせて"
-              " done → 同じレビューの人が直した差分を読む → run が 1 回だけ流し直す。全部の行の末に「→ 直した <コミット>」か「→ PR #<番号>」を書き、下の節の試験を gen.py rerun <束> で全部緑にしてから done（R-319）"]
-    lines += ["", f"## {RERUN}（gen.py rerun）"] + [f"- {f}" for f in red_files(c, tip, vd)]
+              " done → 同じレビューの人が直した差分を読む → run が 1 回だけ流し直す。全部の行の末に「→ 直した <コミット>」か「→ PR #<番号>」を書き、" + __import__("rerunci").hint(c)[0]]
+    files = red_files(c, tip, vd)
+    lost = learn(c, name, tip, files)
+    lines += (["", "### 前の直しの影響の一覧に無かった赤（控えに足した：次から同じファイルを変えたら一緒に流す・R-339）"] + [f"- 漏れ：{f}" for f in lost]) if lost else []
+    lines += ["", __import__("rerunci").hint(c)[1]]
+    lines += ["", f"## {RERUN}（gen.py rerun）"] + [f"- {f}" for f in files] + __import__("rerunbox").sections(vd)
     new = "\n".join(lines) + "\n"
     p.write_text(keep(p.read_text(encoding="utf-8"), new) if p.is_file() else new, encoding="utf-8")
     return str(p.relative_to(c.root))
@@ -82,6 +87,13 @@ def keep(old: str, new: str) -> str:
 RED_ROW = re.compile(r"^- (?!.*→\s*(?:直した\s+[0-9a-f]{7,40}|PR\s*#\d+)\s*$)(.+)$", re.M)
 
 
+def open_rows(c: Ctx, name: str) -> list[str]:
+    """赤の紙（<名前>/red-*.md の全部・今の先頭の紙も）に残る、行き先の無い行。版の PR の赤は全部の行を直してから次を上げる（R-354）"""
+    return [f"赤の紙 {name}/{p.name} の行に行き先が無い：{m.group(1)[:100]}（全部の行を直し、行の末に「→ 直した <コミット>」か「→ PR #<番号>」を書いてから上げる・R-354）"
+            for p in sorted((c.root / ".ticket-flow" / "out" / "bundles" / name).glob("red-*.md"))
+            for m in RED_ROW.finditer(p.read_text(encoding="utf-8").split("## 確かめ（tf-gate）の赤", 1)[-1].split("\n直し方：", 1)[0])]
+
+
 def problems(c: Ctx, b: str, tip: str) -> list[str]:
     """前の回の赤の紙の確かめ（done・review・PR の出し直しが同じこの 1 つを使う）：行の全部に行き先（「→ 直した <束の枝のコミット>」か「→ PR #<番号>」・「r/ で同じ」「束の外」は理由にならない・R-304）と、前の回の赤の試験を直した木で流した緑の記録（R-319）が無ければ止める"""
     d = c.root / ".ticket-flow" / "out" / "bundles" / b
@@ -102,8 +114,8 @@ def rerun_problems(cfg: dict, strict: bool = False) -> list:
     """設定 rerun（試験の種類ごとの name・match・cmd の {files}・needs）の形の赤（setup.py check）。strict なら赤で止めて一覧を返す"""
     import gen  # noqa: PLC0415
     v = cfg.get("rerun")
-    out = [] if isinstance(v, list) and v else ["設定 rerun（試験の種類ごとの流し方：name・match・cmd の {files}・needs）が無い。ticket-flow.yaml に書く（DB が要るなら needs: [db] と使い捨ての DB の箱 box.db・R-319）"]
-    for i, k in enumerate(x if isinstance(x, dict) else {} for x in (v if not out else [])):
+    out = [] if isinstance(v, list) and v or (v is None and not strict and __import__("rerunci").mode(cfg) == "ci") else ["設定 rerun（試験の種類ごとの流し方：name・match・cmd の {files}・needs）が無い。ticket-flow.yaml に書く（DB が要るなら needs: [db] と使い捨ての DB の箱 box.db・R-319）"]
+    for i, k in enumerate(x if isinstance(x, dict) else {} for x in ((v or []) if not out else [])):
         where, m = f"rerun の {i + 1} 本目（{k.get('name') or '名前なし'}）", k.get("match")
         out += [f"{where}：match（当てる試験のファイルの glob の一覧）が無い"] if not (isinstance(m, list) and m and all(isinstance(x, str) and x for x in m)) else []
         out += ([f"{where}：cmd に {{files}}（赤の試験のファイル）が無い"] if "{files}" not in str(k.get("cmd") or "") else []) + gen.need_problems(cfg, where, k.get("needs") or [])
@@ -112,27 +124,82 @@ def rerun_problems(cfg: dict, strict: bool = False) -> list:
     return v if strict else out
 
 
-def last_paper(c, b: str, tip: str) -> tuple[pathlib.Path | None, list[str]]:
-    """前の回の赤の紙（今の先頭の紙は直す前なので除く・一番新しい物）と、その「流し直す試験」の道"""
+MISS = ".ticket-flow/out/impact-miss.json"   # 直しの後に出た「影響の一覧に無かった赤」の控え（変えたファイル → 試験のファイル・R-339）
+
+
+def changed_since(c, since: str, tip: str) -> list[str]:
+    """前の回の赤の版 since から束の先頭 tip までに変えたファイル（直しの差分）。since が木に無ければ空"""
+    return [f for f in git(c.root, "diff", "--name-only", since, tip, check=False).splitlines() if f]
+
+
+def impact(c, tip: str, changed: list[str], cwd: pathlib.Path | None = None) -> list[str]:
+    """直しで変えたファイルが影響する試験と検査（R-339・直した所は分かっていたのに次の回で別の赤が出るのを、出す前に手元で止める）：
+    ① 変えた試験そのもの ② 変えたファイルを changes: に持つチケット（版を問わず木の全部）の tests: ③ 設定 rerun_impact の命令が出す道（{files} に変えたファイル・
+    1 行に 1 つ：import のつながりなどプロジェクトの地図）④ 前に漏れた組（MISS）⑤ 生成器の全部（tf-regen-<名前>：直しが元を変えても、紙に無い生成器は照らしていなかった）"""
+    import gen  # noqa: PLC0415
+    from common import Cat  # noqa: PLC0415
+    if not changed:
+        return []
+    tree, t = git(c.root, "ls-tree", "-r", "--name-only", tip).splitlines(), c.cfg["tickets"]
+    kinds, fld, home = [m for k in c.cfg.get("rerun") or [] if isinstance(k, dict) for m in k.get("match") or []], t.get("fields") or {}, t["dir"].rstrip("/") + "/"
+    out, cat = [f for f in changed if f in tree and any(path_hits(f, m) for m in kinds)], Cat(c.root)
+    try:
+        for md in [] if not kinds else (cat(f"{tip}:{f}") or "" for f in tree if f.startswith(home) and f.endswith(".md")):
+            if any(path_hits(x, g) for g in header_list(md, fld.get("changes", "changes")) or [] for x in changed):
+                out += [x for x in tree if any(path_hits(x, p) for p in header_list(md, fld.get("tests", "tests")) or [])]
+    finally:
+        cat.close()
+        cat.p.stdout.close()
+    if (cmd := c.cfg.get("rerun_impact")) and kinds:   # 設定 rerun（試験の流し方）が無い台は試験を足さない（設定が無いこと自体は setup.py check が赤）
+        r = subprocess.run(str(cmd).replace("{files}", " ".join(map(shlex.quote, changed))), shell=True, cwd=cwd or c.root, capture_output=True, text=True, errors="replace")
+        if r.returncode != 0:
+            raise FlowError(f"設定 rerun_impact の命令が落ちた（影響する試験を出せない）：{(r.stderr or r.stdout).strip()[-300:]}")
+        out += [x for x in (ln.strip() for ln in r.stdout.splitlines()) if x in tree]
+    miss = json.loads((c.root / MISS).read_text(encoding="utf-8")) if (c.root / MISS).is_file() else {}
+    out += [x for f in changed for x in miss.get(f) or [] if x in tree and kinds]
+    v = gen.config(c.cfg, strict=False)
+    return list(dict.fromkeys(out + [f"tf-regen-{g['name']}" for g in (v or {}).get("list") or []]))
+
+
+def learn(c, name: str, tip: str, red: list[str]) -> list[str]:
+    """新しい赤のうち、前の直しの流し直しの記録に無かった試験（＝影響の一覧から漏れた物）を MISS に足す：次から同じファイルを変えたら一覧に入る（同じ抜けを 2 度起こさない・R-339）"""
+    paper, _files = last_paper(c, name, tip)
+    rp = paper.with_name(f"rerun-{paper.stem[4:]}.json") if paper else None
+    if not rp or not rp.is_file():
+        return []
+    seen = json.loads(rp.read_text(encoding="utf-8")).get("files") or {}
+    lost = [f for f in red if f not in seen and not f.startswith(UNKNOWN) and not regen_name(f)]
+    src = [f for f in changed_since(c, paper.stem[4:], tip) if f not in lost]
+    if lost and src:
+        miss = json.loads((c.root / MISS).read_text(encoding="utf-8")) if (c.root / MISS).is_file() else {}
+        (c.root / MISS).write_text(json.dumps({**miss, **{f: sorted({*(miss.get(f) or []), *lost}) for f in src}}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return lost
+
+
+def last_paper(c, b: str, tip: str, wide: bool = False, cwd: pathlib.Path | None = None) -> tuple[pathlib.Path | None, list[str]]:
+    """前の回の赤の紙（今の先頭の紙は直す前なので除く・一番新しい物）と、その「流し直す試験」の道。wide なら直しの差分が影響する試験と検査（impact）も足す"""
     d = c.root / ".ticket-flow" / "out" / "bundles" / b
     p = max((x for x in d.glob("red-*.md") if not tip.startswith(x.stem[4:])), key=lambda x: x.stat().st_mtime, default=None) if d.is_dir() else None
-    return p, list(dict.fromkeys(ln[2:].strip() for ln in (section(p.read_text(encoding="utf-8"), RERUN) if p else []) if ln.startswith("- ")))
+    files = [ln[2:].strip() for ln in (section(p.read_text(encoding="utf-8"), RERUN) if p else []) if ln.startswith("- ")]
+    more = impact(c, tip, changed_since(c, p.stem[4:], tip), cwd) if wide and p else []
+    have = {regen_name(f) for f in files} - {None}             # 紙に在る生成器は足さない（同じ生成器を 2 度照らさない）
+    return p, list(dict.fromkeys(files + [f for f in more if regen_name(f) not in have]))
 
 
 def rerun_stops(c, b: str, tip: str) -> list[str]:
     """記録が無い・記録の先頭の木が束の先頭の木と違う・赤のファイルが 1 つでも記録に無いか赤なら止める訳"""
-    paper, files = last_paper(c, b, tip)
+    paper, files = (None, []) if __import__("rerunci").skip(c, b, tip) == [] else last_paper(c, b, tip, wide=True)   # CI の緑で受ける設定なら手元の記録を求めない（R-360）
     rp = paper.with_name(f"rerun-{paper.stem[4:]}.json") if files else None
     if not rp:
         return []
     how, rec = f"プロジェクトの根で python3 {pathlib.Path(__file__).resolve().parent / 'gen.py'} rerun {b}", json.loads(rp.read_text(encoding="utf-8")) if rp.is_file() else {}
     tree = lambda x: git(c.root, "rev-parse", "-q", "--verify", f"{x}^{{tree}}", check=False) if x else ""  # noqa: E731
     if not rec:
-        return [f"前の回の赤（{paper.name}）の試験 {len(files)} 本を、直した後に手元で流した記録が無い。{how} を流して全部緑にしてから"]
+        return [f"前の回の赤（{paper.name}）の試験と、直しで変えたファイルが影響する試験・生成器（計 {len(files)} 本・R-339）を、直した後に手元で流した記録が無い。{how} を流して全部緑にしてから"]
     if not tree(rec.get("sha")) or tree(rec["sha"]) != tree(tip):
         return [f"流し直しの記録（{rp.name}・先頭 {str(rec.get('sha'))[:8]}）の木が束の先頭（{tip[:8]}）と違う。直した後にもう一度 {how}"]
     miss, red = [f for f in files if f not in rec["files"]], [f for f in files if rec["files"].get(f) not in (None, "pass")]
-    return ([f"流し直しの記録に無い赤の試験：{', '.join(miss[:8])}。{how}"] if miss else []) + ([f"流し直しでまだ赤の試験：{', '.join(red[:8])}。直してもう一度 {how}"] if red else [])
+    return ([f"流し直しの記録に無い赤の試験：{', '.join(miss[:8])}（前の回の赤か、直しが影響する物・R-339）。{how}"] if miss else []) + ([f"流し直しでまだ赤の試験：{', '.join(red[:8])}。直してもう一度 {how}"] if red else [])
 
 
 def rerun(c: Ctx, b: str) -> int:
@@ -140,9 +207,10 @@ def rerun(c: Ctx, b: str) -> int:
     import bundle  # noqa: PLC0415
     import gen  # noqa: PLC0415
     _br, tip, wt = gen.target(c, bundle.version_of(b), b)
-    paper, files = last_paper(c, b, tip)
+    paper, files = last_paper(c, b, tip, wide=True, cwd=wt)
     if not files:
         return print(f"{b}：前の回の赤の紙に流し直す試験が無い") or 0
+    print(f"{b}：前の回の赤と、直しで変えたファイルが影響する試験・生成器 {len(files)} 本を流す（R-339）：{', '.join(files[:12])}{' …' if len(files) > 12 else ''}")
     regen = {f: g for f in files if (g := regen_name(f))}
     kinds = rerun_problems(c.cfg, strict=True) if len(regen) < len(files) else []
     pick = {f: next((k for k in kinds if any(path_hits(f, m) for m in k["match"])), None) for f in files if f not in regen}
@@ -150,13 +218,14 @@ def rerun(c: Ctx, b: str) -> int:
         raise FlowError(f"流し方の無い試験のファイル：{', '.join(lost[:8])}。ticket-flow.yaml の rerun にそのファイルに当たる種類を足す（「？」の行は試験のファイルの道に書き換える）")
     res = {f: "木に無い" for f in pick if not (wt / f).is_file()} | regen_run(c, tip, regen)
     groups = [(k, fs) for k in kinds if (fs := [f for f in pick if pick[f] is k and f not in res])]
-    with gen.lend(c.root, c.cfg, wt, tip, {n for k, _ in groups for n in k.get("needs") or []}) as (env, _made):
+    with gen.scratch(c, tip) as sw, gen.lend(c.root, c.cfg, sw, tip, {n for k, _ in groups for n in k.get("needs") or []}) as (env, _made):   # 使い捨ての場所で（残り物を束の作業場所に残さない・R-362）
+        box = __import__("rerunbox").Box(c, b, paper, sw, env)
         for k, fs in groups:
-            r = subprocess.run(k["cmd"].replace("{files}", " ".join(map(shlex.quote, fs))), shell=True, cwd=wt, env=env, capture_output=True, text=True, errors="replace")
+            r = box.run(k, fs)
             res.update(dict.fromkeys(fs, "pass" if r.returncode == 0 else "red"))
             print(f"{k.get('name')}（{len(fs)} 本）：" + ("緑" if r.returncode == 0 else "赤\n" + (r.stdout + r.stderr).strip()[-1500:]))
-    if git(wt, "status", "--porcelain", "--untracked-files=no"):
-        raise FlowError(f"流し直しが束の作業場所 {wt} の木を書き換えた。戻してから（記録しない）")
+        if git(sw, "status", "--porcelain", "--untracked-files=no"):
+            raise FlowError(f"流し直しが木（{tip[:8]} の使い捨ての作業場所）のファイルを書き換えた。試験が木を書き換えない形に直してから（記録しない）")
     paper.with_name(f"rerun-{paper.stem[4:]}.json").write_text(json.dumps({"sha": tip, "files": res, "at": time.strftime("%FT%T")}, ensure_ascii=False))
     red = [f for f, x in res.items() if x != "pass"]
     print(f"{b}：前の回の赤 {len(files)} 本を {tip[:8]} で流した（" + (f"赤 {len(red)} 本：{', '.join(red[:8])}）" if red else "全部緑）"))
@@ -187,11 +256,9 @@ def no_runner(checks: list[dict], quick: float = 15) -> bool:
 
 def section(text: str, head: str) -> list[str]:
     """「## <head>」の節（次の見出しまで）の空でない行。見出しは名前の完全一致（後ろの（…）は可・R-313）"""
-    out, inside = [], False
-    for ln in text.splitlines():
-        inside = bool(re.fullmatch(rf"#+\s*(?:\d+\.\s*)?{head}\s*(?:[（(][^）)]*[）)])?\s*", ln)) if ln.startswith("#") else inside
-        out += [ln.strip()] if inside and ln.strip() and not ln.startswith("#") else []
-    return out
+    sp = r"[^\S\n]*"                                # 行の中の空白だけ（見出しは 1 行）
+    got = md_sections("\n".join(text.splitlines()), head, gap=rf"{sp}(?:\d+\.{sp})?", tail=rf"{sp}(?:[（(][^）)\n]*[）)])?{sp}")
+    return [ln.strip() for body in got for ln in body.split("\n") if ln.strip()]
 
 
 def open_findings(text: str) -> list[str]:

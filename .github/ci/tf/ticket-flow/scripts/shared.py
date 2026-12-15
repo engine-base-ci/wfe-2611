@@ -7,6 +7,7 @@
 精査の記録（cut-review の blobs）は範囲の物を数えない（決定ログが増えても、葉のチケットと試験が同じなら記録は古くならない）。
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import re
 import subprocess
@@ -14,7 +15,7 @@ import tempfile
 from collections import Counter
 import pathlib
 
-from common import path_hits
+from common import path_hits, ticket_id, ticket_ids_in
 
 # 範囲に入れない（コード・下絵・画面の作り）。範囲の glob がこれで終わっていたら設定の誤り
 CODE_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".sql", ".css", ".scss",
@@ -99,8 +100,7 @@ def _merge_file(base: bytes | None, ours: bytes, theirs: bytes, union: bool) -> 
         t = pathlib.Path(d)
         for n, body in (("o", ours), ("b", base or b""), ("t", theirs)):
             (t / n).write_bytes(body)
-        r = subprocess.run(["git", "merge-file", "-p", *(["--union"] if union else []), str(t / "o"), str(t / "b"), str(t / "t")],
-                           capture_output=True)
+        r = subprocess.run(["git", "merge-file", "-p", *(["--union"] if union else []), str(t / "o"), str(t / "b"), str(t / "t")], capture_output=True)
     return r.stdout, r.returncode == 0
 
 
@@ -178,10 +178,7 @@ def merge_text(base: bytes | None, ours: bytes | None, theirs: bytes | None, fal
 
 
 def is_ticket_md(c, path: str) -> bool:
-    tk = c.cfg["tickets"]
-    pre, suf = tk["file"].split("{id}", 1)
-    d, _, name = path.rpartition("/")
-    return d == tk["dir"].rstrip("/") and name.startswith(pre) and name.endswith(suf)
+    return path.rpartition("/")[0] == c.cfg["tickets"]["dir"].rstrip("/") and ticket_id(c.cfg, path) is not None   # README.md ほかはチケットでない（R-351）
 
 
 def owns(mine, path: str) -> bool:
@@ -208,17 +205,12 @@ def _git(root: pathlib.Path, *a: str) -> str:
 
 
 def _ticket_ids(c, root: pathlib.Path, rev: str) -> set[str]:
-    tk = c.cfg["tickets"]
-    pre, suf = tk["file"].split("{id}", 1)
-    names = _git(root, "ls-tree", "--name-only", f"{rev}:{tk['dir']}").split("\n")
-    return {n[len(pre):len(n) - len(suf)] if suf else n[len(pre):] for n in names if n.startswith(pre) and n.endswith(suf) and n}
+    names = _git(root, "ls-tree", "--name-only", f"{rev}:{c.cfg['tickets']['dir']}").split("\n")
+    return {i for n in names if (i := ticket_id(c.cfg, n))}
 
 
 def _tid(c, path: str) -> str:
-    tk = c.cfg["tickets"]
-    pre, suf = tk["file"].split("{id}", 1)
-    name = path.rpartition("/")[2]
-    return name[len(pre):len(name) - len(suf)] if suf else name[len(pre):]
+    return ticket_id(c.cfg, path) or ""
 
 
 def _order(cut: str) -> list:
@@ -289,8 +281,7 @@ def place(c, wt: pathlib.Path, cut: str | None, skip: tuple | list = ()) -> tupl
     forks = {b: _git(wt, "merge-base", "HEAD", b) or None for b in srcs}
     touched: dict[str, list[str]] = {}
     for b in srcs:
-        names = _git(wt, "diff", "--name-only", "--no-renames", forks[b] or EMPTY, b).split("\n") if forks[b] else \
-            paths_at(c, wt, b)
+        names = _git(wt, "diff", "--name-only", "--no-renames", forks[b] or EMPTY, b).split("\n") if forks[b] else paths_at(c, wt, b)
         for p in names:
             if p and is_shared(c, p) and p not in skip:
                 touched.setdefault(p, []).append(b)
@@ -369,9 +360,7 @@ def _links(c, md: str, tid: str) -> list[str]:
 def need_md(c, wt: pathlib.Path, me: str, cut: str | None) -> None:
     """作業場所に無いチケットの文を、自分と机に在る全部のチケットから依存と親をたどって閉じるまで全部置く（切る段の枝から）。作る人と持ち込みの作り手（一覧の作り手は親の無い孫を赤にする）は依存・その先の依存・それらの親を読むので、まだ始まっていない依存があっても待たずに始められる（r/<版> に入れるときは同じ中身なのでぶつからない）。自分の文は持ち込みが置く。依存がどの段でもたどる（後の段の葉の md でも、作り手が読むので消すと K6 で止まる。チケットの md だけで、決定ログ・ER図は運ばない）"""
     refs = [r for r in [cut, *_git(c.root, "for-each-ref", "--format=%(refname:short)", "refs/heads/c/").split()] if r]
-    tk = c.cfg["tickets"]
-    pre, suf = tk["file"].split("{id}", 1)
-    here = [n.name[len(pre):len(n.name) - len(suf)] for n in (wt / tk["dir"]).glob(tk["file"].replace("{id}", "*")) if n.is_file()]
+    here = ticket_ids_in(c.cfg, wt)
 
     def read(d: str) -> bytes | None:   # 机に置いたチケット（同じ段のほかの葉）からもたどる：作り手は全部のチケットを見る（K2・K6）
         p = c.ticket_path(d, wt)

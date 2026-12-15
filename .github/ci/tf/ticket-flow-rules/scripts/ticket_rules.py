@@ -24,6 +24,7 @@
   R-137 試験が名前に test を持たない DB（postgres://…/<名前> など）につながない
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import json
 import pathlib
@@ -31,7 +32,8 @@ import re
 import shlex
 import subprocess
 
-from common import FlowError, header_list, header_scalar, parse_ticket
+from common import FlowError, header_list, header_scalar, md_sections, parse_ticket
+from common import section as common_section
 
 USES = {"test-verification": ("scripts/pattern_gate.py", "scripts/build_test_patterns.py", "references/test-patterns/patterns.json")}   # 決まりが使うほかのスキルと
 # その中の要る物（切る段の検査の写し cutstage.check_files に入れる）
@@ -71,8 +73,8 @@ def scalar(md: str, key: str) -> str:
 
 
 def section(md: str, heading_rx: str) -> str | None:
-    m = re.search(rf"^#+\s*(?:{heading_rx})[^\n]*$(.*?)(?=^#{{1,2}}\s|\Z)", md, re.M | re.S)
-    return m.group(1) if m else None
+    """見出しが heading_rx で始まる節（名前の後ろは何でも・次の # か ## まで）"""
+    return next(iter(md_sections(md, heading_rx, tail=r"[^\n]*", stop=r"#{1,2}\s")), None)
 
 
 def table_cells(body: str) -> list[list[str]]:
@@ -202,10 +204,9 @@ def g_items(md: str) -> list[str]:
 
 def questions(c, md: str, ref: str, need_heading: bool = True) -> list[str]:
     head = _cc(c).get("ask_heading") or "決める人に聞くこと"
-    m = re.search(rf"^##\s*{re.escape(head)}\s*$(.*?)(?=^##\s|\Z)", md, re.M | re.S)
-    if not m:
+    body = common_section(md, head)
+    if body is None:
         return [f"R-117 「## {head}」が無い（無ければ「無し」と書く）"] if need_heading else []
-    body = m.group(1).strip()
     items = [ln.strip()[1:].strip() for ln in body.splitlines() if re.match(r"^\s*[-・*]\s*\S", ln)] or ([body] if body else [])
     if not items:
         return [f"R-117 「## {head}」が空（無ければ「無し」と書く）"]
@@ -234,8 +235,7 @@ def stage_questions(c, ref: str, leaves: list[str]) -> str | None:
         md = show(c, ref, c.ticket_path(tid, pathlib.Path(".")).as_posix())
         if md is not None and questions(c, md, ref, need_heading=False):
             left.append(tid)
-    return (f"聞くことが残っている葉がある（決める人の答えの記録が無い・R-117）：{', '.join(left)}。答えをもらって記録し、"
-            "チケットの「決める人に聞くこと」に答えの番号を書くまで本線に入れない") if left else None
+    return (f"聞くことが残っている葉がある（決める人の答えの記録が無い・R-117）：{', '.join(left)}。答えをもらって記録し、" "チケットの「決める人に聞くこと」に答えの番号を書くまで本線に入れない") if left else None
 
 
 def flow_screens(c, md: str, ref: str) -> list[str]:
@@ -392,7 +392,20 @@ def _count(segs: list[list[str]], out: str) -> int:
     return len([ln for ln in out.splitlines() if ln.strip()])
 
 
+COUNT_NG = "R-107 ```search の件数が合わない"
+
+
+def count_drift(c, md: str, tree: pathlib.Path) -> list[str]:
+    """件数を書いた ```search のうち、木 tree で数え直すと合わない物（緑の後にほかのチケットが入ってずれた物も同じ・R-352）"""
+    return [p for p in _recount(c, md, tree, counted=True) if p.startswith(COUNT_NG)]   # 数える道具だけを使う（検査 search_recount の入口は gate.py の表だけ）
+
+
 def search_recount(c, md: str, tree: pathlib.Path) -> list[str]:
+    return _recount(c, md, tree)
+
+
+def _recount(c, md: str, tree: pathlib.Path, counted: bool = False) -> list[str]:
+    """```search の命令を木 tree で流して数える（counted：件数を書いた行だけ）"""
     cc = _cc(c)
     skip = [x.split("{", 1)[0].strip() for x in (cc.get("prior_tests_cmd"), cc.get("scope_cmd")) if x]   # ほかの機械が流す命令
     tools = [str(x).strip() for x in cc.get("search_tools") or []]   # プロジェクトの読むだけの道具（流して出た行を数える）
@@ -402,9 +415,8 @@ def search_recount(c, md: str, tree: pathlib.Path) -> list[str]:
         cmd = cmd.strip().strip("`").strip()
         if any(s and cmd.startswith(s) for s in skip):
             continue
-        m = re.match(r"\s*(\d+)\s*件", said)
-        if not m:
-            out.append(f"R-107 ```search の行に「→ <数> 件」が無い：{ln[:70]}")
+        m = re.match(r"\s*(\d+)\s*件", said)   # 件数は書かない（機械が数えて赤の文に出す）。書いてあれば数え直しと照らす（R-335）
+        if counted and not m:
             continue
         segs = [shlex.split(cmd)] if any(cmd.startswith(x) for x in tools) else _pipeline(cmd)
         if isinstance(segs, str):
@@ -415,9 +427,71 @@ def search_recount(c, md: str, tree: pathlib.Path) -> list[str]:
             out.append(f"R-107 ```search の命令が流れない（{text}）：{cmd[:70]}")
             continue
         n = _count(segs, text)
-        if n != int(m.group(1)):
-            out.append(f"R-107 ```search の件数が合わない：書いたのは {m.group(1)} 件・切る段の枝で数え直すと {n} 件：{cmd[:70]}")
+        if m and n != int(m.group(1)):
+            out.append(f"{COUNT_NG}：書いたのは {m.group(1)} 件・切る段の枝で数え直すと {n} 件：{cmd[:70]}")
     return out
+
+
+# ── プロジェクトの追加の検査 ──
+
+def extra(c, tid: str, md: str, t: dict, ref: str) -> list[str]:
+    """プロジェクトの追加の検査（設定 ticket_checks: [.github/ci/<名前>.py]）。台本の check(tid, md, t) が赤の文の並びを返す。
+    スキルにプロジェクトだけの決まりを書かない（R-337）。置けるのは .github/ の下だけ（置き場のルールが守る所・束の PR で弱められない）。
+    読むのは検査する版（ref）の物。動かない・形が違うは赤（飲み込まない）"""
+    out: list[str] = []
+    for path in c.cfg.get("ticket_checks") or []:
+        if not (isinstance(path, str) and path.startswith(".github/") and path.endswith(".py") and ".." not in path.split("/")):
+            out.append(f"R-337 ticket_checks の {path!r} は .github/ の下の .py にする（置き場のルールが守る所だけ）")
+            continue
+        src = show(c, ref, path)
+        if src is None:
+            out.append(f"R-337 ticket_checks の {path} が {ref} に無い")
+            continue
+        ns: dict = {"__name__": f"ticket_checks:{path}", "__file__": path}
+        try:
+            exec(compile(src, path, "exec"), ns)  # noqa: S102  置き場のルールが守る所の、プロジェクト自身の台本
+            got = ns["check"](tid, md, dict(t))
+        except Exception as e:  # noqa: BLE001  プロジェクトの台本の例外は赤の文にして返す
+            out.append(f"R-337 {path} が動かない（{type(e).__name__}: {e}）")
+            continue
+        if not (isinstance(got, list) and all(isinstance(x, str) for x in got)):
+            out.append(f"R-337 {path} の check は赤の文の並び（list[str]）を返す（返したのは {type(got).__name__}）")
+            continue
+        out += [f"R-337 {path}：{p}" for p in got]
+    return out
+
+
+def test_owner(c, tid: str, md: str, t: dict, ref: str) -> list[str]:
+    """試験の持ち主は 1 本だけ（R-355）：自分の tests: の試験を、ほかのチケットも tests: に書いていれば赤（全部 1 回で出す）。借りる側は carry:。親子（parent）が分けて持つのは見ない"""
+    import subprocess  # noqa: PLC0415
+    from common import ticket_id  # noqa: PLC0415
+    d, out = c.cfg["tickets"]["dir"].rstrip("/"), []
+    for f in t.get("tests") or []:
+        r = subprocess.run(["git", "-C", str(c.root), "grep", "-l", "-F", "-e", f, ref, "--", d], capture_output=True, text=True, encoding="utf-8")
+        for path in sorted(x.split(":", 1)[1] for x in r.stdout.split("\n") if ":" in x):
+            other = ticket_id(c.cfg, path)
+            omd = show(c, ref, path) if other and other != tid else None
+            if omd and f in vals(omd, "tests") and other != scalar(md, "parent") and tid != scalar(omd, "parent"):
+                out.append(f"R-355 試験 {f} は {other} の tests: にも在る（試験の持ち主は 1 本だけ。借りる側は tests: でなく carry: に書く）")
+    return out
+
+
+def owners_all(c, ref: str = "HEAD") -> list[str]:
+    """R-355 を置き場の全部のチケットに 1 回でかける（setup.py check）：1 つの試験を tests: に持つチケットが、親子でつながらない 2 本より多ければ赤（全部出す）。切る段の検査は触ったチケットしか見ないので、前から在る重なりはここで出す"""
+    import subprocess  # noqa: PLC0415
+    import project_rules  # noqa: PLC0415
+    from common import ticket_id  # noqa: PLC0415
+    d = str((c.cfg.get("tickets") or {}).get("dir") or "").rstrip("/")
+    if project_rules.off(c, "R-355") or not d:   # チケットの置き場の無い設定は、その赤を config_problems が別に出す
+        return []
+    r = subprocess.run(["git", "-C", str(c.root), "ls-tree", "-r", "--name-only", ref, "--", d], capture_output=True, text=True, encoding="utf-8")
+    own: dict[str, dict[str, str]] = {}
+    for path in sorted(r.stdout.splitlines()):
+        md = show(c, ref, path) if (tid := ticket_id(c.cfg, path)) else None
+        for f in vals(md, "tests") if md else []:
+            own.setdefault(f, {})[tid] = scalar(md, "parent") or ""
+    return [f"R-355 試験 {f} を {'・'.join(sorted(hs))} が tests: に持つ（試験の持ち主は 1 本だけ。借りる側は tests: でなく carry: に書く。前からの重なりを後で直すなら rules_off に訳つきで）"
+            for f, hs in sorted(own.items()) if len([t for t, p in hs.items() if p not in hs]) > 1]
 
 
 # ── まとめ ──
@@ -432,7 +506,8 @@ def check(c, tid: str, md: str, t: dict, ref: str) -> list[str]:
                      (("R-095",), lambda: patterns(c, md, ref)), (("R-100",), lambda: prep(c, md)), (("R-120",), lambda: g_items(md)),
                      (("R-117",), lambda: questions(c, md, ref)), (("R-142", "R-143"), lambda: flow_screens(c, md, ref)),
                      (("R-205",), lambda: surface(md, t)), (("R-107",), lambda: search_static(md)),
-                     (("R-132", "R-133", "R-136", "R-137"), lambda: tests_shapes(c, tid, md, t, ref))):
+                     (("R-132", "R-133", "R-136", "R-137"), lambda: tests_shapes(c, tid, md, t, ref)),
+                     (("R-355",), lambda: test_owner(c, tid, md, t, ref)), (("R-337",), lambda: extra(c, tid, md, t, ref))):
         if on(*rids):
             out += [p for p in fn() if not project_rules.off(c, p.split(" ", 1)[0])]
     return out

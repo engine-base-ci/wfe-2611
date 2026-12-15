@@ -16,6 +16,7 @@
   ④ 見せる頁は台で撮った写しだけ：starting._shot（撮った回が緑・その回の下絵＝今の下絵・頁はその回の写し）
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import json
 import re

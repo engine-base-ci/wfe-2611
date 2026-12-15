@@ -18,6 +18,7 @@ import sys
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 from common import Ctx, FlowError  # noqa: E402
 from tf_gate import judge  # noqa: E402,F401  trial.py が使う（照らしは tf_gate の 1 つ）
 
@@ -30,8 +31,7 @@ _TRANSIENT = ("rate limit", "abuse detection", "HTTP 500", "HTTP 502", "HTTP 503
 
 def _rate_reset_wait() -> float:
     """問い合わせの上限が解けるまでの秒（分からなければ 60 秒）"""
-    r = subprocess.run(["gh", "api", "rate_limit", "--jq", ".resources.core | [.remaining, .reset] | @tsv"],
-                       capture_output=True, text=True)
+    r = subprocess.run(["gh", "api", "rate_limit", "--jq", ".resources.core | [.remaining, .reset] | @tsv"], capture_output=True, text=True)
     try:
         remaining, reset = (int(x) for x in r.stdout.split())
         return 5.0 if remaining > 0 else max(reset - time.time(), 0) + 5

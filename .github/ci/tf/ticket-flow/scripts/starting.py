@@ -1,5 +1,6 @@
 """変えるファイルの重なり（束を組む・設計図）と、下絵を決める人が見たか（design.md「下絵は決める人が見てから作る」）"""
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import pathlib
 import re
@@ -40,6 +41,11 @@ def has_screen(c: Ctx, md: str, tid: str) -> bool:
         return True
     if ci.get("web_tests") and any(re.search(ci["web_tests"], f) for f in t.get("tests") or []):
         return True
+    return changes_screen(c, t)
+
+
+def changes_screen(c: Ctx, t: dict) -> bool:
+    """変えるファイル（changes）が画面の置き場（weight.groups.web）に当たるか。設定 generators の出力は数えない（R-327）"""
     import tf_gate  # noqa: PLC0415
     web, gens = ((c.cfg.get("weight") or {}).get("groups") or {}).get("web") or [], {"gen_outputs": tf_gate.gen_outputs(c.cfg)}
     return any(path_hits(f, g) for f in t.get("changes") or [] if not tf_gate.gen_output(gens, f) for g in web)
@@ -48,6 +54,9 @@ def has_screen(c: Ctx, md: str, tid: str) -> bool:
 def check_seen(c: Ctx, st: dict, tid: str, ref: str, md: str) -> None:
     """画面を持つチケットは、その切る段の枝の下絵と決めを決める人が見た記録が無ければ始めない（見せずに作り進めると、見て変わった分が作り直しになる。design.md「下絵は決める人が見てから作る」）"""
     if not has_screen(c, md, tid):
+        return
+    placed = ((c.cfg.get("weight") or {}).get("groups") or {}).get("web")   # 画面の置き場が設定に無いプロジェクトは判じられないので、今までどおり止める
+    if placed and not changes_screen(c, parse_ticket(md, tid, c.cfg)):      # 試験だけのチケット（画面のコードを変えない）は見せる下絵が無い（R-344）
         return
     rec = (st.get("seen") or {}).get(ref)
     if rec:

@@ -13,6 +13,7 @@
   （別の目は 1 つの物に 1 回・R-272。同じ精査の担当の 2 回目は無い・2026-12-11 決める人 answer=695602f7ccd0）
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import contextlib
 import io
@@ -22,7 +23,7 @@ import pathlib
 import re
 import subprocess
 
-from common import FlowError, check_head, git, head_name, now, section
+from common import FlowError, check_head, git, head_name, now, section, ticket_id
 
 FID = re.compile(r"^\s*[-・]\s*(F\d+)\s*[:：]\s*(.*)$", re.M)
 BP_KEYS = ("id", "title", "source", "mock", "unit", "touches", "writer")   # unit：1 つの画面か 1 つの API のまとまり（1 本＝1 つ・answer=9465e8fcdd03）
@@ -59,10 +60,9 @@ def fixed_problems(c, cut: str, first: str, blobs: dict, rep: pathlib.Path) -> l
     今の中身で台の --check が緑かは機械の検査（ci_red_of）が見る"""
     if not FID.search(section(first, "指摘") or ""):
         return ["差し戻しの精査の「## 指摘」に番号が無い（- F1: ファイル:行・何が・どう直す の形）"]
-    last = git(c.root, "log", "-1", "--format=%ct", cut, "--", *blobs) if blobs else ""
+    last = git(c.root, "log", "-1", "--format=%ct", cut, "--", *(f for f in blobs if not f.startswith("/"))) if blobs else ""
     if not last or int(last) < int(rep.stat().st_mtime):
-        return ["精査が差し戻しで、報告の後に切る段の枝でチケットも試験も直していない。直し手が指摘を直し、--check を緑にしてから記録する"
-                "（確かめは試験だけ・精査の担当の 2 回目は無い）"]
+        return ["精査が差し戻しで、報告の後に切る段の枝でチケットも試験も直していない。直し手が指摘を直し、--check を緑にしてから記録する" "（確かめは試験だけ・精査の担当の 2 回目は無い）"]
     return []
 
 
@@ -152,8 +152,7 @@ def blueprint_problems(c, bp: dict) -> list[str]:
         for b in keys[i + 1:]:
             both = starting.overlapping(touch[a_], touch[b])
             if both:                                  # 同じファイルを触る物は必ず 1 本（依存で結んでも分けない・answer=9465e8fcdd03・R-257）
-                out.append(f"{a_} と {b} は同じファイルを触る：{', '.join(both[:6])}。1 本にまとめる"
-                           "（足すだけの一覧なら catch_up.union・生成物は changes_ignore）")
+                out.append(f"{a_} と {b} は同じファイルを触る：{', '.join(both[:6])}。1 本にまとめる" "（足すだけの一覧なら catch_up.union・生成物は changes_ignore）")
     return out
 
 
@@ -332,10 +331,13 @@ def pr_event(c) -> tuple[str, list[str]]:
         if local != f"refs/heads/{cut}" and not git(c.root, "rev-parse", "-q", "--verify", local, check=False):
             git(c.root, "update-ref", local, sha)
     import shared  # noqa: PLC0415
-    pre, suf = c.cfg["tickets"]["file"].split("{id}", 1)
     files = git(c.root, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=ACMR", f"{base}...{head}").splitlines()
-    names = [f.rpartition("/")[2] for f in files if shared.is_ticket_md(c, f)]
-    return cut, sorted({n[len(pre):len(n) - len(suf)] for n in names})
+    names = {i for f in files if shared.is_ticket_md(c, f) and (i := ticket_id(c.cfg, f))}
+    import cutcheck  # noqa: PLC0415
+    named = targets(str(pr.get("body") or ""))        # 手元が出した葉（send_pr の「対象:」）。在ればその葉だけ：合わせる先が古くて差分に出る前の葉を見ない（R-349）
+    at = {i for f in git(c.root, "ls-tree", "--name-only", head, c.cfg["tickets"]["dir"].rstrip("/") + "/").splitlines() if (i := ticket_id(c.cfg, f))}
+    # 名指しの葉は差分に無くても head に在れば見る（合わせる先にもう入った葉の出し直し）。件数がずれた前のチケットは名指しに無くても見る（R-352）
+    return cut, sorted(((at & set(named)) if named else names) | set(cutcheck.drifted(c, head)))
 
 
 def send_pr(c, ids: list[str], cut: str) -> None:
@@ -354,7 +356,9 @@ def send_pr(c, ids: list[str], cut: str) -> None:
     bundle.head_free(c, head, base)
     before_send(c, base, git(c.root, "rev-parse", cut))
     git(c.root, "update-ref", f"refs/heads/{head}", git(c.root, "rev-parse", cut))
-    pr = bundle.open_pr(c, head, base, f"chore: {name} 切る段の検査（合わせない・台が検査を流す）", auto=False, tr={})
+    body = f"ticket-flow：切る段の検査（合わせない）\n対象: {' '.join(ids)}"   # 台はこの葉だけを見る（pr_event・R-349）。在る PR は上げる前に替える
+    (old := bundle.pr_of(c, head, base)) and old["state"] == "OPEN" and bundle.gh("pr", "edit", str(old["number"]), "--body", body)
+    pr = bundle.open_pr(c, head, base, f"chore: {name} 切る段の検査（合わせない・台が検査を流す）", auto=False, tr={}, body=body)
     no_conflict(pr, head, base)
     print(f"切る段の検査の PR（{head} → {base}・{pr['url']}）に上げた。台がその回で検査を流す（組は容量 {capacity(c)} まで）")
 
@@ -389,7 +393,7 @@ def no_conflict(pr: dict | None, head: str, base: str) -> None:
 
 CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github/ci・入れ直しは setup.py sync-ci の PR・台は合わせる先から取り出して動かす）
 CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py", "cutcheck.py", "gate.py", "starting.py", "mockseen.py", "decided.py",
-                 "fixflow.py", "human.py", "ticket_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "pin.py", "ci.py", "redpaper.py", "gen.py")
+                 "fixflow.py", "human.py", "ticket_rules.py", "template_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "pin.py", "ci.py", "redpaper.py", "gen.py", "approvals.py", "release.py", "ghevent.py", "gatemore.py")
 # cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh）・bundle の pin と redpaper）と、
 # CI が流す生成器の照らし（gen.py check・R-301）。ほかの台本は台に要らない
 
@@ -397,8 +401,8 @@ CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py
 def check_files() -> dict[str, bytes]:
     """切る段の検査の台本（<スキル>/<道> → 中身）：このスキルの CHECK_SCRIPTS と、決まりが使うほかのスキルの要る物（ticket_rules.USES）。台の写し（CHECK_DIR）・毎回の照らし（trust.check_drift）・印（skill_mark）は全部これ 1 つから"""
     import ticket_rules  # noqa: PLC0415
-    skill = pathlib.Path(__file__).resolve().parent.parent
-    want = [("ticket-flow", skill, f"scripts/{n}") for n in CHECK_SCRIPTS]
+    want = [(tf_paths.owner(f"scripts/{n}"), tf_paths.ROOTS[tf_paths.owner(f"scripts/{n}")], f"scripts/{n}") for n in CHECK_SCRIPTS]
+    want += [(n, tf_paths.ROOTS[n], "scripts/tf_paths.py") for n in sorted({w[0] for w in want})]   # 台の写しでも 5 つのスキルが互いを見つける
     want += [(name, ticket_rules.uses_root(name), f) for name, files in ticket_rules.USES.items() for f in files]
     put: dict[str, bytes] = {}
     for name, root, f in want:
@@ -417,43 +421,53 @@ def skill_mark(c) -> str:
     return h.hexdigest()[:16]
 
 
-def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | None, str]:
-    """切る段の検査の PR（cutcheck/<x> → c/<版>・係の枝も同じ版）の pull_request の回の結果のうち、この葉に使える物（新しい回から）：1 回目の回（run_attempt 1・流し直しの回は使わない：同じ名前の一番新しい回だけが残り、前の赤を消せるため）で、今のスキルの写しで流した（スキル <印>）物で、今の版（版 <枝> <sha>）か、この葉の持ち物の印（印 <ID> {…}）が今と同じ物。スキルを直したら直す前の結果は使わない（2026-12-05 PM11）。ほかの人のコミットで切る段の枝の先頭が進んでも、この葉の持ち物が同じなら受ける（R-225）。(本文, {"id": <回>/<artifact>}, 名前／訳)"""
-    import io  # noqa: PLC0415
-    import zipfile  # noqa: PLC0415
-    repo, name = "{owner}/{repo}", cut[2:] if cut.startswith("c/") else cut
-    gh = lambda u: subprocess.run(["gh", "api", u], cwd=c.root, capture_output=True)  # noqa: E731
-    r = gh(f"repos/{repo}/actions/runs?event=pull_request&per_page=100")
-    if r.returncode != 0:
-        return None, None, f"切る段の PR の回の一覧が読めない：{(r.stderr + r.stdout).decode('utf-8', 'replace').strip()[:300]}"
+def lane_runs(c, runs: list[dict], name: str) -> tuple[list[dict], int]:
+    """回の一覧のうち、切る段の検査の PR（cutcheck/<x>・x の版が name の版と同じ）の終わった回を新しい順に。使うのは 1 回目の回だけ（流し直しの回の数も返す）。記録（ci_result）と tf-gate の ⑨（tf_gate.cut_reader）が同じ物で選ぶ"""
     ours = lambda x: (str(x.get("path") or "").endswith("/cutcheck.yml") and x.get("status") == "completed"  # noqa: E731
                       and (n := head_name(check_head, str(x.get("head_branch") or ""))) is not None and lane_base(c, n) == lane_base(c, name))
-    runs = sorted(filter(ours, json.loads(r.stdout or b"{}").get("workflow_runs") or []), key=lambda x: x.get("created_at") or "", reverse=True)
-    again = len([x for x in runs if str(x.get("run_attempt")) != "1"])
-    note = f"（流し直しの回 {again} 個は使わない：1 回目の回だけ・流し直すなら新しいコミットで）" if again else ""
-    runs = [x for x in runs if str(x.get("run_attempt")) == "1"]
-    sha, mine, file = git(c.root, "rev-parse", cut), f"スキル {skill_mark(c)}", f"cutcheck-{tid}.txt"
-    seen = old = 0
+    got = sorted(filter(ours, runs), key=lambda x: x.get("created_at") or "", reverse=True)
+    return [x for x in got if str(x.get("run_attempt")) == "1"], len([x for x in got if str(x.get("run_attempt")) != "1"])
+
+
+def run_texts(c, repo: str, runs: list[dict], tid: str, memo: dict | None = None):
+    """回（新しい順）の artifact から、この葉の結果 cutcheck-<ID>.txt を 1 つずつ（文・回・artifact）。回の artifact の一覧は memo に控える（葉の数だけ読み直さない）"""
+    import io  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
+    memo, file = {} if memo is None else memo, f"cutcheck-{tid}.txt"
     for run in runs:
-        a = gh(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")
-        for art in [x for x in json.loads(a.stdout or b"{}").get("artifacts") or [] if not x.get("expired")] if a.returncode == 0 else []:
+        if run["id"] not in memo:
+            a = subprocess.run(["gh", "api", f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100"], cwd=c.root, capture_output=True)
+            memo[run["id"]] = [x for x in json.loads(a.stdout or b"{}").get("artifacts") or [] if not x.get("expired")] if a.returncode == 0 else []
+        for art in memo[run["id"]]:
             try:
                 z = zipfile.ZipFile(io.BytesIO(artifact_zip(c, repo, art["id"])))
             except zipfile.BadZipFile as e:
                 raise FlowError(f"{tid}：切る段の PR の回 {run['id']} の artifact {art.get('name')} を読めない（{e}）") from e
-            if file not in z.namelist():
-                continue
-            text, seen = z.read(file).decode("utf-8", "replace"), seen + 1
-            if not re.search(rf"^{mine}$", text, re.M):
-                old += 1
-                continue
-            m = re.search(rf"^印 {re.escape(tid)} (\{{.*\}})$", text, re.M)
-            if f"版 {cut} {sha}" in text or (m and json.loads(m.group(1)) == blobs):
-                return text, {"id": f"{run['id']}/{art['id']}"}, f"cutcheck-{tid}"
+            if file in z.namelist():
+                yield z.read(file).decode("utf-8", "replace"), run, art
+
+
+def ci_result(c, tid: str, cut: str, blobs: dict) -> tuple[str | None, dict | None, str]:
+    """切る段の検査の PR（cutcheck/<x> → c/<版>・係の枝も同じ版）の pull_request の回の結果のうち、この葉に使える物（新しい回から）：1 回目の回（run_attempt 1・流し直しの回は使わない：同じ名前の一番新しい回だけが残り、前の赤を消せるため）で、今のスキルの写しで流した（スキル <印>）物で、今の版（版 <枝> <sha>）か、この葉の持ち物の印（印 <ID> {…}）が今と同じ物。スキルを直したら直す前の結果は使わない（2026-12-05 PM11）。ほかの人のコミットで切る段の枝の先頭が進んでも、この葉の持ち物が同じなら受ける（R-225）。(本文, {"id": <回>/<artifact>}, 名前／訳)"""
+    repo, name = "{owner}/{repo}", cut[2:] if cut.startswith("c/") else cut
+    r = subprocess.run(["gh", "api", f"repos/{repo}/actions/runs?event=pull_request&per_page=100"], cwd=c.root, capture_output=True)
+    if r.returncode != 0:
+        return None, None, f"切る段の PR の回の一覧が読めない：{(r.stderr + r.stdout).decode('utf-8', 'replace').strip()[:300]}"
+    runs, again = lane_runs(c, json.loads(r.stdout or b"{}").get("workflow_runs") or [], name)
+    note = f"（流し直しの回 {again} 個は使わない：1 回目の回だけ・流し直すなら新しいコミットで）" if again else ""
+    sha, mine = git(c.root, "rev-parse", cut), f"スキル {skill_mark(c)}"
+    seen = old = 0
+    for text, run, art in run_texts(c, repo, runs, tid):
+        seen += 1
+        if not re.search(rf"^{mine}$", text, re.M):
+            old += 1
+            continue
+        m = re.search(rf"^印 {re.escape(tid)} (\{{.*\}})$", text, re.M)
+        if f"版 {cut} {sha}" in text or (m and json.loads(m.group(1)) == blobs):
+            return text, {"id": f"{run['id']}/{art['id']}"}, f"cutcheck-{tid}"
     if not seen:
         return None, None, f"切る段の検査の PR（{check_head(name)} → c/{lane_base(c, name)}）の回に {tid} の結果が無い（{len(runs)} 回を見た）{note}"
-    return None, None, (f"切る段の PR の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{tid} の結果 {seen} 個を見た・"
-                        f"うち {old} 個は前のスキルで流した物）{note}")
+    return None, None, (f"切る段の PR の回の結果が今の版（{cut} {sha[:10]}）の物でも、この葉の持ち物が今と同じ物でもない（{tid} の結果 {seen} 個を見た・" f"うち {old} 個は前のスキルで流した物）{note}")
 
 
 def artifact_zip(c, repo: str, art: int) -> bytes:
@@ -539,6 +553,15 @@ def ci_red_of(c, tid: str, cut: str) -> tuple[dict, list[str], dict]:
     return blobs, skipped, checks
 
 
+def blob_line(c, tid: str, cut: str) -> list[str]:
+    """赤の結果にも持ち物の印を残す（tf-gate の ⑨ が、同じ中身の新しい赤を古い緑より先に使う・R-338）。印が取れない赤（チケットが無いなど）は印なし"""
+    import cutcheck  # noqa: PLC0415
+    try:
+        return [f"印 {tid} {json.dumps(cutcheck.cut_blobs(c, tid, cut)[0], ensure_ascii=False)}"]
+    except FlowError:
+        return []
+
+
 def only_check(c, ids: list[str], cut: str, wait: bool = False, out: str | None = None, pr: bool = False) -> None:
     """記録せずに cut-review と同じ機械の検査だけを流す。赤は全部まとめて出す。手元では流さず切る段の PR に上げる（台がその回で流す・--wait で結果まで待つ）。台の中（GITHUB_ACTIONS）で流す。記録（--report）はその回の結果で書く（道は 1 つ）。pr：台の中の切る段の PR の回（assets/cutcheck.example.yml）：ids が無ければ PR で変えたチケットを組に分けて GITHUB_OUTPUT に groups を書く。out：1 本ずつの結果のファイル（cutcheck-<ID>.txt・回の artifact）をその置き場に書き、GITHUB_OUTPUT に ids（JSON の並び）を書く"""
     if pr:
@@ -568,7 +591,7 @@ def only_check(c, ids: list[str], cut: str, wait: bool = False, out: str | None 
                      f"結果 {tid} {json.dumps(res, ensure_ascii=False)}"]   # 台の回の記録（ci_red_of）が手元の記録と同じ checks を書く
         except FlowError as e:
             reds[tid] = str(e)
-            lines = [f"RED {tid}: {e}"]
+            lines = [f"RED {tid}: {e}", *blob_line(c, tid, cut)]
         print(told.getvalue(), end="")
         lines += [ln for ln in told.getvalue().splitlines() if ln.startswith(f"注意 — {tid} ")]
         print("\n".join(lines))
