@@ -382,7 +382,8 @@ test.describe("K-1563 答えを待つ間・読めないとき", () => {
       await openOps(page, "/ops/billing/template");
       await expect(page.locator("#k-main h1").first()).toHaveText("請求書の型");
       await expect.poll(() => shellCalls(m)).toBeGreaterThan(0);
-      await expect(page.locator(`${CRUMBS} li`)).toHaveText(["請求", "請求書の型"]);
+      // 2 つ目からの li は区切りの字（span.k-crumb-sep・aria-hidden の「›」）を持つので、区切りを除いた字を見る
+      await expect(page.locator(`${CRUMBS} li > :not(.k-crumb-sep)`)).toHaveText(["請求", "請求書の型"]);
       if (kept) {
         await expect(labels(page)).toHaveText(NAV_ALL);
         await expect(skels(page)).toHaveCount(0);
