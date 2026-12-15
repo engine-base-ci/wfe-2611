@@ -7,6 +7,7 @@
 //   「一瞬も出ない」は、頁を読む前に置いた MutationObserver が、描かれた左のメニューの項目の字を全部覚えて見る（描く前に走る）。
 //   行 ID は 11_tickets/K-1563.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 import { MENU, local, mockOps, shellOf, signInOps, uid, type OpsMock } from "./ops-mock";
 import { mockTeam } from "./ops-team-mock";
 
@@ -370,7 +371,7 @@ test.describe("K-1563 守り・下絵", () => {
       "aria-disabled",
       "true",
     );
-    await expect(page.locator('form[role="search"] input[name="q"]')).toBeDisabled();
+    await expectDisabled(page.locator('form[role="search"] input[name="q"]'));
     await expect(page.locator("button.k-bell")).toHaveAttribute("aria-disabled", "true");
   });
 

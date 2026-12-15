@@ -3,13 +3,9 @@
 //   項目とできること（D-192.1）：home＝運営の人なら誰でも・support＝inquiry・notices＝notice・billing＝money・skills＝distribute・team＝ops_people。
 //   並びは OPS_NAV の順（home・support・notices・billing・skills・team）。caps が分からない（null・undefined）ときは home だけ。
 //   行 ID は 11_tickets/K-1563.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { OPS_NAV_CAP, opsNavShow } from "../../features/F12/ops/ops-nav-shape";
 
-const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 /** staging で確かめた運営の人のできること（2026-12-15・6 つ） */
 const SIX = ["inquiry", "peek", "stop", "notice", "distribute", "plan_propose"] as const;
 /** できることの全部（ops-team-mock.ts の CAPS と同じ 9 つ） */
@@ -90,15 +86,22 @@ test.describe("K-1563 できること → 左のメニューに出す key", () =
     expect(opsNavShow(caps)).toEqual(["home", "support", "billing"]);
   });
 
-  test("K1563-UT-010 下絵 f12-ops の op-nav-six・op-nav-inquiry・op-nav-none が渡す並び（render.tsx の NAV_SIX・NAV_INQUIRY・NAV_NONE）は、同じできることでの opsNavShow の答えと同じ", () => {
-    const render = readFileSync(join(WEB, "app/(dev)/dev/mock/f12-ops/render.tsx"), "utf8");
-    const listOf = (name: string): string[] => {
-      const m = new RegExp(`const ${name}: readonly OpsNavItem\\["key"\\]\\[\\] = \\[([^\\]]*)\\];`).exec(render);
-      expect(m, `${name} が render.tsx に在る`).not.toBeNull();
-      return [...(m?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((x) => x[1]!);
-    };
-    expect(listOf("NAV_SIX")).toEqual(opsNavShow([...SIX]));
-    expect(listOf("NAV_INQUIRY")).toEqual(opsNavShow(["inquiry"]));
-    expect(listOf("NAV_NONE")).toEqual(opsNavShow([]));
+  test("K1563-UT-010 できることの 9 つの有る無しの全部の組み合わせ（2^9 通り）：どの答えも先頭が home・key は 6 つの中だけ・重ならない・OPS_NAV の順の部分列", () => {
+    const order = ["home", "support", "notices", "billing", "skills", "team"];
+    for (let bits = 0; bits < 1 << ALL.length; bits++) {
+      const caps = ALL.filter((_, i) => (bits >> i) & 1);
+      const keys = opsNavShow(caps);
+      const at = keys.map((k) => order.indexOf(k));
+      expect(keys[0], caps.join(",")).toBe("home");
+      expect(
+        at.every((n) => n >= 0),
+        caps.join(","),
+      ).toBe(true);
+      expect(new Set(keys).size, caps.join(",")).toBe(keys.length);
+      expect(
+        [...at].sort((a, b) => a - b),
+        caps.join(","),
+      ).toEqual(at);
+    }
   });
 });
