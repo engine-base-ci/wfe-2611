@@ -14,6 +14,7 @@
   R-208 スキルの試験         スキルの中身（scripts・hooks・assets・templates・tests）の印が、全部の試験を緑で流した記録（tests/run_all.py が書く）と合う
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import hashlib
 import json
@@ -24,8 +25,7 @@ import subprocess
 
 from common import FlowError, git, workflow_yaml
 
-SKILL = pathlib.Path(__file__).resolve().parent.parent
-TESTED = SKILL / ".tested.json"
+TESTED = tf_paths.CORE / ".tested.json"   # 5 つのスキルの試験を核の tests/run_all.py が全部流した記録
 RID = re.compile(r"^R-\d{3}$")
 OTHER_CI = (".gitlab-ci.yml", ".circleci", "Jenkinsfile", "azure-pipelines.yml", ".travis.yml", "bitbucket-pipelines.yml",
             ".drone.yml", ".buildkite", "appveyor.yml", ".woodpecker.yml")
@@ -62,16 +62,21 @@ def off_problems(cfg: dict) -> list[str]:
 # ── 中身の印 ──
 
 def skill_files() -> list[pathlib.Path]:
-    """スキルの中身のファイル（scripts・hooks・assets・templates・tests の .py・.sh・.yml・.yaml・.json・.mjs）。印の元はこの 1 つ"""
-    return [p for d in ("scripts", "hooks", "assets", "templates", "tests") for p in sorted((SKILL / d).rglob("*"))
+    """5 つのスキルの中身のファイル（scripts・hooks・assets・templates・tests の .py・.sh・.yml・.yaml・.json・.mjs）。印の元はこの 1 つ"""
+    return [p for r in tf_paths.ROOTS.values() for d in ("scripts", "hooks", "assets", "templates", "tests") for p in sorted((r / d).rglob("*"))
             if p.is_file() and p.suffix in (".py", ".sh", ".yml", ".yaml", ".json", ".mjs") and "__pycache__" not in p.parts]
+
+
+def rel(p: pathlib.Path) -> str:
+    """印に使う道（<スキル>/<道>）"""
+    return str(p.relative_to(tf_paths.BASE))
 
 
 def skill_hash() -> str:
     """スキルの中身の印（skill_files の道と中身）。R-208 の試験の記録・R-007 の台の確かめ・R-300 の版の始めの印が使う 1 つの関数"""
     h = hashlib.sha256()
     for p in skill_files():
-        h.update(str(p.relative_to(SKILL)).encode())
+        h.update(rel(p).encode())
         h.update(p.read_bytes())
     return h.hexdigest()
 
@@ -103,7 +108,7 @@ def need_setup_ok(c) -> None:
     if rec.get("key") != setup_key(c):
         why = "記録が無い" if not rec else "記録の後に設定かスキルが変わった"
         raise FlowError(f"setup.py check が全部 OK の記録が今の設定とスキルに無い（{why}・R-007）。"
-                        f"python3 {SKILL / 'scripts' / 'setup.py'} check を流して全部 OK にしてから始める")
+                        f"python3 {tf_paths.find('scripts/setup.py')} check を流して全部 OK にしてから始める")
 
 
 # ── R-114 ──
@@ -294,7 +299,7 @@ def chain_problems(root: pathlib.Path, cfg: dict) -> list[str]:
 LOCAL_FIELDS = ("catch_up.regen",)
 
 
-PRESETS_DIR = SKILL / "assets" / "local_heavy"   # 言語ごとの既定の表（道具の名前はここだけ・2026-12-05 決める人 answer=fd3f33726956・R-253）
+PRESETS_DIR = tf_paths.find("assets/local_heavy")   # 言語ごとの既定の表（道具の名前はここだけ・2026-12-05 決める人 answer=fd3f33726956・R-253）
 HEAVY_SNAP = "local-heavy.json"                  # 前の版の控え（減らした・消したを見る）
 
 
@@ -342,8 +347,7 @@ def preset_problems(c) -> list[str]:
         if not ids or not all(i in known for i in ids):
             gone.append(k.split(":", 1)[1])
     if gone:
-        out.append(f"前の控えより重い命令の形を減らした：{', '.join(gone[:8])}。戻すか、決める人の答えの番号つきで local_heavy_dropped に"
-                   " {<形か表の名前>: \"answer=<番号> <訳>\"} を書く（R-250）")
+        out.append(f"前の控えより重い命令の形を減らした：{', '.join(gone[:8])}。戻すか、決める人の答えの番号つきで local_heavy_dropped に" " {<形か表の名前>: \"answer=<番号> <訳>\"} を書く（R-250）")
     elif not out:
         sd.mkdir(parents=True, exist_ok=True)
         snap.write_text(json.dumps(sorted(now_set | (prev - now_set)), ensure_ascii=False), encoding="utf-8")   # 答えつきで外した物も控えに残す（外し続ける記録）
@@ -375,7 +379,7 @@ def tested_problems() -> list[str]:
     if rec.get("hash") == skill_hash() and rec.get("ok"):
         return []
     why = "記録が無い" if not rec else ("前の記録が赤" if not rec.get("ok") else "記録の後にスキルの中身が変わった")
-    return [f"スキル ticket-flow の試験を全部緑で流した記録が今の中身に無い（{why}・R-208）。python3 {SKILL / 'tests' / 'run_all.py'} を流す"]
+    return [f"スキル ticket-flow の試験を全部緑で流した記録が今の中身に無い（{why}・R-208）。python3 {tf_paths.CORE / 'tests' / 'run_all.py'} を流す"]
 
 
 def problems(c) -> list[str]:

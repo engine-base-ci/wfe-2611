@@ -7,6 +7,7 @@
   setup.py check    problems：無い設定と、答えの番号の無い外しを赤（start は setup.py check が全部 OK の記録が無いと始まらない・R-007）
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import re
 
@@ -25,6 +26,7 @@ DECIDED = {
     "R-250": ("local_heavy", "手元（PM の台）で重い確かめを流さない：重い命令の形（正規表現）の並び"),
     "R-268": ("bundle.ci_fields", "束の CI の入力（workflow_call の入力・{bundle} {tickets} {rows} {base} を埋める・{tickets} か {rows} は必ず）。無ければ束を入れない"),
     "R-269": ("bundle.full_fields", "版の全部の CI の入力（{version} {tickets} {rows} {base} を埋める）。無ければ版を締めない"),
+    "R-336": ("tickets.template_from", "チケットの型を当て始める版（その版とその後のチケットに型の検査）。一度入れたら消せない・後ろにずらせない（tf-gate ⑧ が gate.json の履歴で見る）"),
     "R-235": ("cut.test_shape_checks", "切る段で書いた試験にプロジェクトの試験の形の検査を流す（段の CI で初めて赤にしない）"),
 }
 ANSWER = re.compile(r"\b([0-9a-f]{12})\b")
@@ -44,8 +46,7 @@ def _off(cfg: dict, rid: str) -> str | None:
 
 def say(rid: str) -> str:
     path, what = DECIDED[rid]
-    return (f"設定 {path} が無い（決め：{what}・{rid}）。黙って前の形に倒さない：設定に書くか、持たないと決めたなら "
-            f"rules_off に {{{rid}: \"answer=<決める人の答えの番号> <訳>\"}}")
+    return (f"設定 {path} が無い（決め：{what}・{rid}）。黙って前の形に倒さない：設定に書くか、持たないと決めたなら " f"rules_off に {{{rid}: \"answer=<決める人の答えの番号> <訳>\"}}")
 
 
 ALSO = {"R-250": ("local_heavy_presets",)}   # こちらに書いてあっても「持つ」（既定の表だけを選んだ形）

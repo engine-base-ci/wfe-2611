@@ -9,12 +9,13 @@
                設定 cut.big_file_skip（glob。プロジェクトの 800 行の検査が外す物と同じ並びを書く）は数えない
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import pathlib
 import re
 import subprocess
 
-from common import FlowError, git, header_list, header_scalar, now
+from common import FlowError, git, header_list, header_scalar, heading_rx, now
 
 
 DATA = ["*.md", "*.json", "*.jsonl", "*.csv", "*.tsv", "*.yaml", "*.yml", "*.txt", "*.lock", "*.svg"]   # 書くコードでないデータ・文書・台帳（言語に依らない形式・既定で数えない）
@@ -71,15 +72,14 @@ def integration(c, ref: str) -> None:
         with c.locked() as s2:
             s2.setdefault("cut_integration", {})[ref] = rec
     if not rec["ok"]:
-        raise FlowError(f"版 {ref}（{sha[:8]}）の全部の葉を合わせた下書きの木で、cut.integration_check が赤（R-229・生成の名前・連番・正本に無い値は"
-                        f"この木で出た物だけを書く）：\n  {rec['tail']}")
+        raise FlowError(f"版 {ref}（{sha[:8]}）の全部の葉を合わせた下書きの木で、cut.integration_check が赤（R-229・生成の名前・連番・正本に無い値は" f"この木で出た物だけを書く）：\n  {rec['tail']}")
 
 
 def big_files(c, tid: str, ref: str, md: str, t: dict) -> None:
     cc = c.cfg.get("cut") or {}
     lim = int(cc.get("big_file_lines") or 700)
     heading = cc.get("split_heading") or "分ける手順"
-    if re.search(rf"^#+\s*{re.escape(heading)}\s*$\n+\s*\S", md, re.M):
+    if re.search(heading_rx(re.escape(heading)) + r"\n+\s*\S", md, re.M):
         return
     import cutcheck  # noqa: PLC0415
     from common import path_hits  # noqa: PLC0415

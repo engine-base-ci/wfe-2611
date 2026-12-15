@@ -16,23 +16,27 @@ permissions:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read, pull-requests: read }   # 版の PR：r/<版> の先頭を作った PR の緑の回を読む（同じ木なら流さない・R-330）
     outputs:
       run: ${{ steps.s.outputs.run }}
+      inherit: ${{ steps.s.outputs.inherit }}
       fields: ${{ steps.s.outputs.fields }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
       - id: s
         env: { BASE: "${{ github.event.pull_request.base.sha }}", HEAD: "${{ github.event.pull_request.head.sha }}",
-               BASE_REF: "${{ github.event.pull_request.base.ref }}", HEAD_REF: "${{ github.event.pull_request.head.ref }}" }
+               BASE_REF: "${{ github.event.pull_request.base.ref }}", HEAD_REF: "${{ github.event.pull_request.head.ref }}",
+               TESTED: "${{ github.sha }}", GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
         run: |
-          mkdir -p "$RUNNER_TEMP/tf" && for f in tf_gate.py common.py; do git show "$BASE:.github/ci/tf/ticket-flow/scripts/$f" > "$RUNNER_TEMP/tf/$f"; done
+          mkdir -p "$RUNNER_TEMP/tf" && git archive "$BASE" .github/ci/tf | tar -x -C "$RUNNER_TEMP/tf"   # 合わせる先のスキルの写しを丸ごと（判定が使う台本を全部・切る段の検査 cutcheck.yml と同じ取り出し方）
           # 標準出力は GITHUB_OUTPUT の形（名前=値・名前<<区切り）だけ。赤の訳は標準エラーと job の要約へ。落ちたら何も足さない（形を壊さない）
-          python3 "$RUNNER_TEMP/tf/tf_gate.py" scope --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" > "$RUNNER_TEMP/tf/scope.out"
+          python3 "$RUNNER_TEMP/tf/.github/ci/tf/ticket-flow/scripts/tf_gate.py" scope --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" --tested "$TESTED" --repo "$REPO" > "$RUNNER_TEMP/tf/scope.out"
           cat "$RUNNER_TEMP/tf/scope.out" >> "$GITHUB_OUTPUT"
   test:                                # プロジェクトの CI（workflow_call で受ける・秘密は渡さない・references/ci-contract.md）
     needs: prepare
     if: ${{ needs.prepare.outputs.run == 'true' }}
+    permissions: { contents: read, actions: read }   # 読むだけ。actions: read は、同じ回の別の組の終わりを読む組のため（組み立てと準備を重ねる・.github/ci/wait_job.py・R-342）。呼ばれる側はこれより強い力を持てない
     uses: ./.github/workflows/v3-gate.yml
     with:
       scope: ${{ fromJSON(needs.prepare.outputs.fields).scope || '' }}
@@ -43,7 +47,7 @@ jobs:
     needs: [prepare, test]
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    permissions: { contents: read, pull-requests: read }
+    permissions: { contents: read, pull-requests: read, actions: read }   # actions: read は、前の回の記録（R-330）と切る段の検査の回の結果（⑨・R-338）を読むため
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
@@ -53,15 +57,15 @@ jobs:
         with:
           name: junit
           path: tf-junit
-          run-id: ${{ github.run_id }}
+          run-id: ${{ needs.prepare.outputs.inherit || github.run_id }}   # 引き継ぐ回の記録（同じ木の緑・R-330）
           github-token: ${{ github.token }}
       - env: { BASE: "${{ github.event.pull_request.base.sha }}", HEAD: "${{ github.event.pull_request.head.sha }}",
                BASE_REF: "${{ github.event.pull_request.base.ref }}", HEAD_REF: "${{ github.event.pull_request.head.ref }}", TESTED: "${{ github.sha }}",
                PREP: "${{ needs.prepare.result }}", TEST: "${{ needs.test.result }}", GH_TOKEN: "${{ github.token }}",
                REPO: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}", ATTEMPT: "${{ github.run_attempt }}" }
         run: |
-          mkdir -p "$RUNNER_TEMP/tf" && for f in tf_gate.py common.py; do git show "$BASE:.github/ci/tf/ticket-flow/scripts/$f" > "$RUNNER_TEMP/tf/$f"; done
-          python3 "$RUNNER_TEMP/tf/tf_gate.py" check --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" --tested "$TESTED" \
+          mkdir -p "$RUNNER_TEMP/tf" && git archive "$BASE" .github/ci/tf | tar -x -C "$RUNNER_TEMP/tf"   # 合わせる先のスキルの写しを丸ごと（判定が使う台本を全部・切る段の検査 cutcheck.yml と同じ取り出し方）
+          python3 "$RUNNER_TEMP/tf/.github/ci/tf/ticket-flow/scripts/tf_gate.py" check --base "$BASE" --head "$HEAD" --base-ref "$BASE_REF" --head-ref "$HEAD_REF" --tested "$TESTED" \
             --prepare-result "$PREP" --test-result "$TEST" --junit tf-junit --repo "$REPO" --pr "$PR" --attempt "$ATTEMPT" --out tf-gate/verdict.json
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4

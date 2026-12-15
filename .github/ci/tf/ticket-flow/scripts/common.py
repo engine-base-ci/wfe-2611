@@ -3,6 +3,7 @@
 どの部品も、設定・チケット・状態を自分で読まずに、ここを使う（前のスキルは読み方が 8 か所に散ってずれた）。
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import contextlib
 import datetime as dt
@@ -16,6 +17,8 @@ import subprocess
 import time
 import sys
 
+VERSION = r"v\d+(?:\.\d+)+"   # 版の形（v1.0.5・v1.0.5.1）。版の形を読む所はここ 1 か所から（3 桁だけの形が残って 4 桁の版を落とした・R-333）
+
 DEFAULTS = {
     "remote": "origin",
     "weight": {"groups": {}, "max": 0},   # 重い組（例 web: [apps/web/**]・db: [packages/db/**]）と 1 本が触ってよい数
@@ -28,6 +31,7 @@ DEFAULTS = {
             "smoke": "", "setup_red": "", "hook_rx": "",
             "steps_heading": "外に影響する手順", "require_steps": False,   # 失敗の道の行（手順ごと・[残る] は後片付けの失敗まで 1 段）
             "fail_rx": "", "cleanup_rx": ""},   # 失敗の行・後片付けの行と見なす言葉（空なら cutcheck.py の既定）   # 新しい試験を本物の DB で流す命令（{tests}・{junit}）と、準備の赤と見なす文
+    "ticket_checks": [],      # プロジェクトの追加の検査（.github/ の下の台本・check(tid, md, t) → 赤の文の並び・R-337）
     "touch_rules": [],        # 足す物 → 要る登録先：[{when: {field|changes|tests|rows: …}, needs: [glob…], why: …}]
     "state": ".ticket-flow/state.json",
     "tickets": {"dir": "tickets", "file": "{id}.md", "row_pattern": r"{nodash}-[A-Z0-9]+-\d+",
@@ -91,8 +95,7 @@ class Cat:
 def prior_section(c, md: str) -> str:
     """チケットの「## 前からの試験を替えた所」（設定 cut.prior_heading）の中身"""
     heading = (c.cfg.get("cut") or {}).get("prior_heading") or "前からの試験を替えた所"
-    m = re.search(rf"^#+\s*{re.escape(heading)}\s*$(.*?)(?=^#|\Z)", md, re.M | re.S)
-    return m.group(1) if m else ""
+    return next(iter(md_sections(md, re.escape(heading))), "")
 
 
 PRIOR_WORD = re.compile(r"^[\s`*）)」]*[:：]?\s*(替えない|替える)")
@@ -199,6 +202,21 @@ def use_account(account: str | None) -> None:
     os.environ["GH_TOKEN"] = tok
 
 
+TICKET_ID = r"[A-Za-z]\w*-\d+"   # チケットの番号の形（英字で始まり「-数字」で終わる）。どの案件でも同じで、設定に切り替えは無い（R-351）
+
+
+def ticket_id(cfg: dict, path) -> str | None:
+    """ファイルの名前（道でもよい）からチケットの番号。名前が設定 tickets.file の形でない・番号の形でない物（README.md・index.md ほか）は None＝チケットでない。名前から番号を取る所はここだけ（R-351）"""
+    m = re.fullmatch(re.escape(cfg["tickets"]["file"]).replace(re.escape("{id}"), f"({TICKET_ID})"), str(path).rpartition("/")[2])
+    return m.group(1) if m else None
+
+
+def ticket_ids_in(cfg: dict, root) -> list[str]:
+    """作業場所 root のチケットの置き場に在るチケットの番号"""
+    d = pathlib.Path(root) / cfg["tickets"]["dir"]
+    return sorted(i for n in (d.iterdir() if d.is_dir() else []) if n.is_file() and (i := ticket_id(cfg, n.name)))
+
+
 class Ctx:
     """設定・状態・チケットの読み書き。config は主の作業場所の ticket-flow.yaml"""
 
@@ -273,10 +291,21 @@ class Ctx:
         return d
 
 
+def heading_rx(head_rx: str, *, marks: str = "#+", gap: str = r"\s*", tail: str = r"\s*") -> str:
+    """見出しの行の形（md の見出しを読む決まりはここ 1 つ）：marks＝# の数・gap＝# と名前の間・tail＝名前の後ろに許す字"""
+    return rf"^{marks}{gap}(?:{head_rx}){tail}$"
+
+
+def md_sections(md: str, head_rx: str, *, marks: str = "#+", gap: str = r"\s*", tail: str = r"\s*", stop: str = "#") -> list[str]:
+    """見出し head_rx（正規表現）の節の中身を出た順に全部。節は stop で始まる行の手前まで。
+    読み方の違い（# の数・名前の後ろ・どの見出しで切るか）は呼ぶ所が引数で言う：台本ごとに正規表現を持たない"""
+    return [m.group(1) for m in re.finditer(heading_rx(head_rx, marks=marks, gap=gap, tail=tail) + rf"(.*?)(?=^{stop}|\Z)", md, re.M | re.S)]
+
+
 def section(md: str, heading: str) -> str | None:
-    """「## <heading>」の中身（次の ## まで）。節が無ければ None（fixflow・cutstage が同じこの 1 つを使う）"""
-    m = re.search(rf"^##\s*{re.escape(heading)}\s*$(.*?)(?=^##\s|\Z)", md, re.M | re.S)
-    return m.group(1).strip() if m else None
+    """「## <heading>」の中身（次の ## まで）。節が無ければ None（fixflow・cutstage・ticket_rules が同じこの 1 つを使う）"""
+    got = md_sections(md, re.escape(heading), marks="##", stop=r"##\s")
+    return got[0].strip() if got else None
 
 
 def header_list(md: str, key: str) -> list[str] | None:

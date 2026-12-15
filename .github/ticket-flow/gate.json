@@ -145,6 +145,13 @@
   "engine-base"
  ],
  "deny": [],
+ "approvals": "",
+ "wake_cmd": "",
+ "staging": {
+  "wf": "staging-e2e.yml",
+  "repo": "engine-base/Kaname",
+  "ref": "claude/modest-lamport-77ue02"
+ },
  "plan": "11_tickets/bundles/{version}.yaml",
  "generators": [
   "04_design/gen_tokens.py",
@@ -284,5 +291,17 @@
   "scope": "full",
   "leaves": "{tickets}",
   "base": "{base}"
- }
+ },
+ "catchup_fields": {},
+ "merged_red_ok": {},
+ "skip_ok": {},
+ "min_jobs": [],
+ "full_only": {},
+ "author_rx": "",
+ "template_off": "",
+ "title_rx": "^(?:[A-Za-z]\\w*-\\d+|v\\d+(?:\\.\\d+)+(?:-\\d+)?) [a-z]+(\\([^)]*\\))?: ",
+ "max_minutes": [
+  10.0,
+  6.0
+ ]
 }

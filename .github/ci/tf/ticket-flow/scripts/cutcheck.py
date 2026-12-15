@@ -19,8 +19,11 @@
   本線に在る md        切る段の枝が替えた、本線に在るチケットの md は、どれかの葉の changes: に書いてある（check_landed_md・いつも流す）
 """
 from __future__ import annotations
+import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
+import atexit
 import contextlib
+import hashlib
 import json
 import os
 import pathlib
@@ -30,7 +33,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
-from common import FlowError, adds, git, header_list, header_scalar, now, parse_ticket, path_hits, prior_changed, prior_section, prior_verdict, tree_files
+from common import FlowError, adds, git, header_list, header_scalar, md_sections, now, parse_ticket, path_hits, prior_changed, prior_section, prior_verdict, ticket_id, tree_files
 
 HOOK_RX = r"(?i)\b(before|after)[ _]?(all|each)\b|\bon (setup|teardown)\b|\bhook\b|\bfixture\b"
 ID_RX = r"[A-Za-z][\w]*-\d+"
@@ -92,7 +95,55 @@ def cut_blobs(c, tid: str, ref: str) -> tuple[dict[str, str], list[str]]:
                 continue
             raise FlowError(f"切る段の枝 {ref} に {f} が無い")
         out[f] = b.stdout.strip()
+    if d := search_drift(c, tid, ref):   # ほかのチケットが入って件数がずれたら、md が同じでも前の緑の印と違う物になる（R-352）
+        out[DRIFT] = d
     return out, sorted(set(skipped))
+
+
+DRIFT = "/search"   # 印の中の「```search の件数のずれ」の鍵。道ではない（頭が / の道は置き場に無い）：道として読む所は paths を通す
+_DRIFTS: dict[tuple, str | None] = {}
+
+
+def paths(blobs: dict) -> list[str]:
+    return [f for f in blobs if f != DRIFT]
+
+
+def search_drift(c, tid: str, ref: str) -> str | None:
+    """件数を書いた ```search を ref の木で数え直した食い違いの印（合っていれば None・件数を書いていなければ見ない）。同じコミットは 1 回だけ数える"""
+    import ticket_rules  # noqa: PLC0415
+    key = (str(c.root), git(c.root, "rev-parse", f"{ref}^{{commit}}"), tid)
+    if key not in _DRIFTS:
+        md, d = ticket_at(c, tid, ref)[0], None
+        if ticket_rules.needs_tree(c, md) and any(re.search(r"→\s*\d+\s*件", ln) for ln in ticket_rules.search_lines(md)):
+            hit = ticket_rules.count_drift(c, md, _one_tree(c, key[1]))
+            d = hashlib.sha256("\n".join(hit).encode()).hexdigest()[:10] if hit else None
+        _DRIFTS[key] = d
+    return _DRIFTS[key]
+
+
+_TREE: list = []   # [(root, sha), 木, 片付け]：数え直しの木は同じコミットで 1 つだけ作る（1 本ごとに作ると 1 本 2 秒・2026-12-15 実測）
+
+
+def _drop() -> None:
+    while _TREE:
+        _TREE.pop()[2].close()
+
+
+def _one_tree(c, sha: str) -> pathlib.Path:
+    if _TREE and _TREE[0][0] != (str(c.root), sha):
+        _drop()
+    if not _TREE:
+        st = contextlib.ExitStack()
+        _TREE.append(((str(c.root), sha), st.enter_context(cut_tree(c, sha)), st))
+        atexit.register(_drop)
+    return _TREE[0][1]
+
+
+def drifted(c, ref: str) -> list[str]:
+    """ref で本線と違うチケット（この版が足した・変えた物）のうち、件数がずれている物（台の検査の PR が名指しに無くても見る・R-352）"""
+    d = c.cfg["tickets"]["dir"].rstrip("/")
+    ids = sorted({i for f in git(c.root, "diff", "--name-only", "--diff-filter=AM", c.mainline, ref, "--", d).splitlines() if f.rpartition("/")[0] == d and (i := ticket_id(c.cfg, f))})
+    return [i for i in ids if search_drift(c, i, ref)]   # 木を作るのは件数を書いたチケットだけ
 
 
 # ── touch_rules ──
@@ -134,8 +185,7 @@ def check_touch(c, tid: str, md: str, t: dict) -> list[str]:
         if miss:
             probs.append(f"「{rule_name(rule)}」に当たるのに changes: に {', '.join(miss)} が無い")
     if probs:
-        raise FlowError(f"{tid} の登録先の抜け（touch_rules）：" + " ／ ".join(probs)
-                        + "。切る段で changes: に足して精査に見せる（作る段で足すと戻りになる）")
+        raise FlowError(f"{tid} の登録先の抜け（touch_rules）：" + " ／ ".join(probs) + "。切る段で changes: に足して精査に見せる（作る段で足すと戻りになる）")
     return hit
 
 
@@ -148,11 +198,11 @@ STEP_RX = re.compile(r"^\s*[-・]\s*(?:(?P<id>[A-Za-z]{0,3}\d+)\s*[:：.．)）]
 
 def steps_of(md: str, heading: str) -> list[dict] | None:
     """「## <heading>」の 1 行ずつの手順。節が無ければ None"""
-    m = re.search(rf"^#+\s*{re.escape(heading)}\s*$(.*?)(?=^#|\Z)", md, re.M | re.S)
-    if not m:
+    got = md_sections(md, re.escape(heading))
+    if not got:
         return None
     out = []
-    for line in m.group(1).splitlines():
+    for line in got[0].splitlines():
         x = STEP_RX.match(line)
         if not x:
             continue
@@ -212,8 +262,9 @@ def cut_tree(c, ref: str):
     try:
         yield d
     finally:
-        git(c.root, "worktree", "remove", "--force", str(d), check=False)
-        git(c.root, "worktree", "prune", check=False)
+        if pathlib.Path(c.root).is_dir():   # 置き場ごと消えていれば木も無い
+            git(c.root, "worktree", "remove", "--force", str(d), check=False)
+            git(c.root, "worktree", "prune", check=False)
 
 
 def fill(tpl: str, **kw: list[str] | str) -> str:
@@ -223,8 +274,7 @@ def fill(tpl: str, **kw: list[str] | str) -> str:
 
 
 def run(cmd: str, cwd: pathlib.Path, env: dict | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          env={**os.environ, **(env or {})})
+    return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, **(env or {})})
 
 
 def tail(r: subprocess.CompletedProcess, n: int = 12) -> str:
@@ -405,8 +455,7 @@ def run_smoke(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> di
     checked = [f for f in carried if not prior_changed(c, md, f)]
     units = sorted({u for f in checked for u in changed_units(c, ref, f)})
     rec = {"at": now(), "carried": carried, "checked": checked, "units": units, "deps": deps, "junit": [], "setup_red": [], "body_red": []}
-    groups = [("cut-smoke.xml", [*(t.get("tests") or []), *(f for f in carried if f not in checked)], False),
-              ("cut-smoke-carried.xml", checked, True)]
+    groups = [("cut-smoke.xml", [*(t.get("tests") or []), *(f for f in carried if f not in checked)], False), ("cut-smoke-carried.xml", checked, True)]
     for name, tests, body in [g for g in groups if g[1]] or groups[:1]:
         junit = c.out_dir(tid) / name
         junit.unlink(missing_ok=True)
@@ -425,8 +474,7 @@ def run_smoke(c, tid: str, ref: str, md: str, t: dict, tree: pathlib.Path) -> di
     return rec
 
 
-COPY_WHY = ("写しの言い回し。写さずに共通の部品を使う（無ければ先に部品の葉を切り、depends_on にする）。部品の決まりには見た目だけでなく"
-            "「いつ・どの形で出すか」（動き）も書く（design-system.md §8）")
+COPY_WHY = ("写しの言い回し。写さずに共通の部品を使う（無ければ先に部品の葉を切り、depends_on にする）。部品の決まりには見た目だけでなく" "「いつ・どの形で出すか」（動き）も書く（design-system.md §8）")
 
 
 def shapes(c) -> list[dict]:
@@ -519,18 +567,17 @@ def config_problems(cfg: dict) -> list[str]:
 def siblings_in(c, ref: str, me: str) -> dict[str, tuple[str, dict]]:
     """切る段の枝 ref にあって、まだ本線に入っていないほかのチケット：{ID: (md, t)}"""
     t = c.cfg["tickets"]
-    pat = re.compile("^" + re.escape(t["file"]).replace(re.escape("{id}"), "(.+?)") + "$")
     out = {}
     r = subprocess.run(["git", "-C", str(c.root), "ls-tree", "--name-only", ref, f"{t['dir']}/"], capture_output=True, text=True)
     for f in r.stdout.split():
-        m = pat.match(pathlib.PurePosixPath(f).name)
-        if not m or m.group(1) == me:
+        k = ticket_id(c.cfg, f)
+        if not k or k == me:
             continue
         # 本線に同じ md が在るチケットは、もう入った物か前からの物：数えない
         if subprocess.run(["git", "-C", str(c.root), "cat-file", "-e", f"{c.mainline}:{f}"], capture_output=True).returncode == 0:
             continue
         try:
-            out[m.group(1)] = ticket_at(c, m.group(1), ref)
+            out[k] = ticket_at(c, k, ref)
         except FlowError:
             continue
     return out
