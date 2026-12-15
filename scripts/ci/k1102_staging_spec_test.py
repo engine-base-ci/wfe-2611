@@ -112,7 +112,7 @@ class K1102StagingShape(unittest.TestCase):
         for name in OPS_NAMES:
             self.assertNotRegex(site, rf'^export const \w+ = need\("{name}"\)', f"{name} は関数の中で読む（無い回でも K-65・K-999 の試験を落とさない）")
         steps = yaml.safe_load(read(WORKFLOW))["jobs"]["e2e"]["steps"]
-        run = [s for s in steps if str(s.get("run", "")).strip() == "pnpm e2e:staging"]
+        run = [s for s in steps if re.fullmatch(r"pnpm e2e:staging \$\(sed [^;&|]+/mine\.txt\"\)", str(s.get("run", "")).strip())]
         self.assertEqual(len(run), 1, "統合テストの段は 1 つ")
         env = run[0].get("env", {})
         for name in OPS_NAMES:

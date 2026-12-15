@@ -116,7 +116,7 @@
 
 入れる所：GitHub のリポジトリ → Settings → Environments → `staging` → Environment secrets → Add environment secret。入れるのは高本さん（値をチャット・ファイル・コミットに書かない）。Environment `staging` は、起こせる枝を `main` だけにする（Deployment branches and tags → Selected branches and tags → `main` の 1 つ）。**リポジトリの側の secrets（Settings → Secrets and variables → Actions）には入れない**（0 件のまま）：そこに入れると、枝から起こした回でも読める。
 
-ふだんのチケットの CI にはこの名前を渡さない。渡すのは、main から手で起こす staging を指す回（`.github/workflows/staging-e2e.yml`・組が `environment: staging` を持つ）の、健康診断と統合テストの 2 つの段だけ。
+ふだんのチケットの CI にはこの名前を渡さない。渡すのは、ticket-flow が版の枝（`r/<版>`）で起こす staging を指す回（`.github/workflows/staging-e2e.yml`・秘密を読む組が `environment: staging` を持つ。起こせる枝は Environment の決まり〔main・r/*〕と承認者が止める）の、健康診断・統合テスト・速さの段だけ。
 
 | 名前                      | 何を入れる                                                                                                                                                                                                        | どこから写す                                                                                                                                 |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

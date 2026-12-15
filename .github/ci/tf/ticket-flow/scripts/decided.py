@@ -7,7 +7,7 @@
   setup.py check    problems：無い設定と、答えの番号の無い外しを赤（start は setup.py check が全部 OK の記録が無いと始まらない・R-007）
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import re
 

@@ -1,6 +1,6 @@
 """赤の紙（束の PR の tf-gate の赤・.ticket-flow/out/bundles/<束>/red-<sha8>.md）を書く・行き先の無い行と前の赤を流し直していない束を止める"""
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import json
 import pathlib

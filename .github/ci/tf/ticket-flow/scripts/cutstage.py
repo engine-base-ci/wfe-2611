@@ -13,7 +13,7 @@
   （別の目は 1 つの物に 1 回・R-272。同じ精査の担当の 2 回目は無い・2026-12-11 決める人 answer=695602f7ccd0）
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import contextlib
 import io
@@ -393,7 +393,7 @@ def no_conflict(pr: dict | None, head: str, base: str) -> None:
 
 CHECK_DIR = ".github/ci/tf"   # 切る段の検査の台本の写しの置き場（本線の .github/ci・入れ直しは setup.py sync-ci の PR・台は合わせる先から取り出して動かす）
 CHECK_SCRIPTS = ("flow.py", "common.py", "shared.py", "tf_gate.py", "cutstage.py", "cutcheck.py", "gate.py", "starting.py", "mockseen.py", "decided.py",
-                 "fixflow.py", "human.py", "ticket_rules.py", "template_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "pin.py", "ci.py", "redpaper.py", "gen.py", "approvals.py", "release.py", "ghevent.py", "gatemore.py")
+                 "fixflow.py", "human.py", "ticket_rules.py", "template_rules.py", "project_rules.py", "versioncheck.py", "bundle.py", "pin.py", "ci.py", "redpaper.py", "gen.py", "approvals.py", "release.py", "ghevent.py", "gatemore.py", "stageplan.py", "stagejudge.py")
 # cut-review --check が流す物（flow.py → cutstage → gate の関門・cutcheck の写しと依存の置き（bundle.source_of → ci.gh）・bundle の pin と redpaper）と、
 # CI が流す生成器の照らし（gen.py check・R-301）。ほかの台本は台に要らない
 
@@ -402,7 +402,7 @@ def check_files() -> dict[str, bytes]:
     """切る段の検査の台本（<スキル>/<道> → 中身）：このスキルの CHECK_SCRIPTS と、決まりが使うほかのスキルの要る物（ticket_rules.USES）。台の写し（CHECK_DIR）・毎回の照らし（trust.check_drift）・印（skill_mark）は全部これ 1 つから"""
     import ticket_rules  # noqa: PLC0415
     want = [(tf_paths.owner(f"scripts/{n}"), tf_paths.ROOTS[tf_paths.owner(f"scripts/{n}")], f"scripts/{n}") for n in CHECK_SCRIPTS]
-    want += [(n, tf_paths.ROOTS[n], "scripts/tf_paths.py") for n in sorted({w[0] for w in want})]   # 台の写しでも 5 つのスキルが互いを見つける
+    want += [(n, tf_paths.ROOTS[n], "scripts/tf_paths.py") for n in sorted({w[0] for w in want})]   # 台の写しでも 6 つのスキルが互いを見つける
     want += [(name, ticket_rules.uses_root(name), f) for name, files in ticket_rules.USES.items() for f in files]
     put: dict[str, bytes] = {}
     for name, root, f in want:

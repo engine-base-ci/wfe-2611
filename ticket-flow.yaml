@@ -76,7 +76,7 @@ generators:
     - {name: functional, cmd: "python3 05_flow/build_functional.py", outputs: ["07_functional/*.json", 07_functional/functional-breakdown.md, 07_functional/functional-breakdown.html], sources: [05_flow/stable_date.py, 05_flow/build_functional.py]}
     - {name: openapi, cmd: "python3 05_flow/build_api.py", outputs: [08_api/API-SPEC.md, "08_api/*.json", 08_api/api-spec.html, 08_api/openapi.yaml, 08_api/types.ts], sources: [05_flow/stable_date.py, 05_flow/build_api.py]}
     - {name: contract, cmd: "node scripts/ci/contract.mjs gen", outputs: ["packages/contracts/src/ops.ts", "packages/contracts/src/registry.ts", "packages/contracts/src/schemas.ts", "packages/contracts/src/types.ts", "apps/api/src/routes/*"], needs: [deps], sources: [scripts/ci/contract.mjs]}
-    - {name: testplan, cmd: "python3 05_flow/build_testplan.py", outputs: ["07_qa/test-plan/access-matrix.json", "07_qa/test-plan/ears-test-mapping.json", "07_qa/test-plan/test-plan.*", .github/workflows/v3-gate.yml, .github/workflows/release-gate.yml, .github/workflows/staging-e2e.yml], sources: [05_flow/stable_date.py, 05_flow/build_testplan.py]}
+    - {name: testplan, cmd: "python3 05_flow/build_testplan.py", outputs: ["07_qa/test-plan/access-matrix.json", "07_qa/test-plan/ears-test-mapping.json", "07_qa/test-plan/test-plan.*", .github/workflows/v3-gate.yml, .github/workflows/release-gate.yml, .github/workflows/staging-e2e.yml, 07_qa/test-plan/staging-manifest.json], sources: [05_flow/stable_date.py, 05_flow/build_testplan.py, 05_flow/staging_flow.py]}
     - {name: errors-catalog, cmd: "node scripts/ci/errors_used.mjs gen", outputs: [packages/errors/src/catalog.ts], needs: [deps], sources: [scripts/ci/errors_used.mjs]}
     - {name: errors-rows, cmd: "python3 scripts/ci/error_catalog.py rows --catalog 07_qa/test-specs/errors.json --spec 07_qa/test-specs", outputs: [07_qa/test-specs/errors.md], sources: [scripts/ci/error_catalog.py]}
     - {name: routes, cmd: "node scripts/ci/gen_routes.mjs", outputs: [apps/web/lib/routes.ts, apps/web/lib/nav.ts], needs: [deps], sources: [scripts/ci/gen_routes.mjs]}
@@ -113,7 +113,18 @@ bundle:
   staging_branch: claude/modest-lamport-77ue02
   staging_author: "engine-base <info@engine-base.com>"
   staging_deploy: "python3 .github/ticket-flow/vercel_deploy.py"
-  staging_ref: claude/modest-lamport-77ue02
+  staging_ref: "r/{version}"
+  staging_on: ci   # 2026-12-15 決める人：staging の試験は公開の CI の置き場で流す（本物の置き場は非公開で台が止まる・承認者も付けられない・R-368）。配る先と本線の早送りは本物の置き場のまま
+# staging の試験の組分け（2026-12-15 決める人：1 組 30 分未満・8 割まで詰める・上限の無い試験は赤・R-366・R-367）。
+# 一覧は 05_flow/staging_flow.py が試験のファイルから作る（手で書かない）。workflow は .github/workflows/staging-e2e.yml（同じ生成器）
+staging_plan:
+  manifest: 07_qa/test-plan/staging-manifest.json
+  job_minutes: 30
+  fill: 0.8
+  parallel: all   # 全部同時（workflow に上限を書かない）。2026-12-15 決める人：承認を 1 回にする。ぶつかって赤が出たら数にする
+  rows: 'K\d+-STG-\d+'
+  environment: staging
+  timeout_rx: 'Test timeout of \d+ms exceeded'   # Playwright の試験の上限の文だけを時間切れと読む（待ちの上限〔expect〕で落ちた物は中身の赤）
 tickets:
   # 2026-12-15 決める人：チケットの型は v1.0.6 から当てる（一度入れたら消せない・後ろにずらせない・R-336）
   template_from: v1.0.6

@@ -60,7 +60,7 @@ class EveryJobOnHostedRunner(unittest.TestCase):
                     self.assertEqual(j.get("runs-on"), HOSTED, f"{wf} {job}")
         stg = load("staging-e2e.yml")["jobs"]["e2e"]
         self.assertEqual(stg.get("environment"), "staging", "staging の住所と鍵は Environment だけから（台を替えても変えない）")
-        self.assertEqual(stg.get("if"), "github.ref == 'refs/heads/main'", "main からだけ起こせる条件は変えない")
+        self.assertNotIn("if", stg, "枝の条件は書かない（起こせる枝は Environment「staging」の決まりが止める・K204-CI-014）")
 
 
 class RunnerValue(unittest.TestCase):

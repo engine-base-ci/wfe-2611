@@ -21,7 +21,7 @@
 赤は直し手が直して --check を流し直すだけ（2 回目の精査は無い・design.md「精査は 1 回」）。
 """
 from __future__ import annotations
-import tf_paths  # noqa: E402,F401  5 つのスキルの台本を道に足す（scripts/tf_paths.py）
+import tf_paths  # noqa: E402,F401  6 つのスキルの台本を道に足す（scripts/tf_paths.py）
 
 import re
 

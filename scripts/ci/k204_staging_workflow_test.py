@@ -24,6 +24,7 @@ HEALTH = r"scripts/ci/staging_health\.py"
 CA = "infra/certs/supabase-root-2021.crt"       # DB の束ね役の証明書を確かめる信頼の根（公開の証明書）
 CA_SHA256 = "80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA"   # infra/STAGING.md の 3b と同じ
 RUN = r"pnpm (-s )?e2e:staging\b"
+GROUP_RUN = """pnpm e2e:staging $(sed 's#^apps/e2e/##' "$RUNNER_TEMP/mine.txt")"""   # この組の物だけを渡す（組分けは機械・ticket-flow-staging）
 PERF = r"scripts/ci/staging_perf\.py"     # staging の速さの段（K-237）。住所の 2 つだけを持つ
 URL_NAMES = ["STAGING_BASE_URL", "STAGING_API_BASE"]
 # staging の試験だけの運営の人のパスキー（K-1101 の人の準備・K-1102）。渡すのは統合テストの段だけ（健康診断・速さの段には渡さない）
@@ -117,7 +118,7 @@ class StagingWorkflow(unittest.TestCase):
         second = re.fullmatch(r"python3 scripts/ci/staging_health\.py --need STAGING_DATABASE_READ_URL --need STAGING_RESEND_READ_KEY --applied (\S+)", lines[1])
         self.assertIsNotNone(second, "2 行目は健康診断の命令だけ（名前が空なら当てる前に止まる・読んだ一覧を渡す＝DB を見ていない回を緑にしない）")
         self.assertEqual(second.group(1), first.group(1), "健康診断に渡す一覧は、1 行目が書いたファイルと同じ字")
-        self.assertEqual(str(r["run"]).strip(), "pnpm e2e:staging", "統合テストの段の run はこの 1 行だけ（--pass-with-no-tests や ; exit 0 を足さない）")
+        self.assertEqual(str(r["run"]).strip(), GROUP_RUN, "統合テストの段の run はこの 1 行だけ（後ろはこの組のファイルの一覧だけ。--pass-with-no-tests や ; exit 0 を足さない）")
         self.assertNotIn("if", h, "健康診断の段に条件を付けて飛ばさない")
         self.assertEqual(str(r.get("if", "")).replace("${{", "").replace("}}", "").strip(), f"hashFiles('{SPECS}') != ''",
                          "統合テストの段の条件は「試験が在る」の 1 つだけ（cancelled・always・failure を足すと、健康診断が赤でも流れる）")
@@ -139,8 +140,8 @@ class StagingWorkflow(unittest.TestCase):
 
     def test_K204_CI_007_junit_only_and_short_lived(self) -> None:
         ups = [s for s in steps() if str(s.get("uses", "")).startswith("actions/upload-artifact")]
-        self.assertEqual([(s.get("with") or {}).get("name") for s in ups], ["junit"], "上げるのは JUnit の記録 1 つ（名前は ticket-flow の ci.artifact と同じ）")
-        self.assertIn("!cancelled()", str(ups[0].get("if", "")), "落ちた回も記録を上げる")
+        self.assertEqual([(s.get("with") or {}).get("name") for s in ups], ["junit-${{ matrix.group }}"], "上げるのは JUnit の記録 1 つ（組ごとの名前。判定の組が junit-* で集める）")
+        self.assertEqual(str(ups[0].get("if", "")).strip(), "always()", "落ちた回も、時間切れで止められた回も記録を上げる（判定が全部の行に結果を付ける）")
         w = ups[0].get("with") or {}
         self.assertEqual(str(w.get("path", "")).strip(), "junit/", "上げる道は junit/ だけ（画面の写し・報告・作業場所ごとは上げない。K-186 と同じ）")
         self.assertIsInstance(w.get("retention-days"), int, "記録を残す日数を書く（落ちた文に住所やリンクが乗りうる）")
@@ -195,9 +196,12 @@ class StagingWorkflow(unittest.TestCase):
         g15 = one(RUN)
         self.assertIn("G15", str(g15.get("name", "")), "統合テストの段の名前に G15")
 
-    def test_K204_CI_014_main_only(self) -> None:
-        cond = str(job().get("if", "")).replace("${{", "").replace("}}", "").strip()
-        self.assertEqual(cond, "github.ref == 'refs/heads/main'", "枝から起こした回では、組ごと流れない（柵。枝で定義を書き換えれば外せるので壁ではない）")
+    def test_K204_CI_014_branch_fence_is_the_environment(self) -> None:
+        self.assertNotIn("if", job(), "統合テストの組に枝の条件を書かない（版の枝 r/<版> で流す。起こせる枝は Environment「staging」の決まりと承認者が止める）")
+        self.assertNotIn("github.ref", text(), "定義に枝の条件を書かない（枝で定義を書き換えれば外せるので壁にならない）")
+        for name, j in load()["jobs"].items():
+            if "secrets." in json.dumps(j):
+                self.assertEqual(j.get("environment"), "staging", f"{name}：秘密を読む組は Environment「staging」を指す（枝の決まりと承認が掛かる）")
 
     def test_K204_CI_016_read_only_role_over_verified_tls(self) -> None:
         self.assertNotIn("ADMIN", text(), "CI に DB の管理者の接続を渡さない（読むだけの役の接続だけ）")
@@ -228,7 +232,11 @@ class StagingWorkflow(unittest.TestCase):
     def test_K204_CI_017_secrets_live_in_environment(self) -> None:
         self.assertEqual(job().get("environment"), "staging",
                          "秘密は Environment「staging」の Environment secrets に在る。組がその名前をそのまま指さないと 4 つとも空で渡る（式で作らない・url を付けない）")
-        self.assertEqual(list(load()["jobs"]), ["e2e"], "Environment を持たない組を足さない（起こせる枝を main だけにする決まりが掛からない）")
+        jobs = load()["jobs"]
+        self.assertEqual(list(jobs), ["plan", "e2e", "judge", "perf"], "組は 組分け・統合テスト・判定・速さ の 4 つだけ")
+        for name in ("plan", "judge"):
+            self.assertNotIn("environment", jobs[name], f"{name}：組分けと判定は Environment を持たない（承認を待たずに流れる）")
+            self.assertNotIn("secrets.", json.dumps(jobs[name]), f"{name}：Environment を持たない組は秘密を読まない")
         doc = (ROOT / "infra/STAGING.md").read_text(encoding="utf-8")
         self.assertIn("Environment secrets", doc, "手順書の入れ先は Environment「staging」の Environment secrets")
         self.assertNotRegex(doc, r"(?i)repository secret", "手順書に、リポジトリの側の secrets に入れる書き方が残っている")
