@@ -1,12 +1,13 @@
 # ticket-flow の出来事の workflow tf-events（setup.py gate が .github/workflows/tf-events.yml に写す・手で直さない・R-359・R-363）。
 # 出来事（PR が開いた・閉じた、PR のレビュー、tf-gate の回の終わり、手で起こす）が起きた時にだけ動き、次の一手を PR に書いて知らせる。だれも見張らない。
 # 必須の確かめではない（必須の確かめは tf-gate 1 つのまま）。この workflow が落ちても合わせは止まらないし、緑でも何も合わせない。
+# PR の出来事は pull_request で受ける（pull_request_target は公開の置き場で GitHub が既定で止め、回が起動の失敗になる）。workflow の定義は担当が push できない道（.github）。
 # PR のコードは動かさない：取り出すのは合わせる先（無ければ既定の枝）の木だけ。台本は .github/ci/tf のスキルの写し。${{ }} は run に書かない（env で渡す）。
 # 書く力は PR のコメントと「staging が緑になる前の承認を外す」だけ（pull-requests: write）。中身（contents）は読むだけ。
 # 鍵 TF_STAGING_TOKEN は、staging の回が別の置き場に在る時にその回を読むだけの物（無ければ空・同じ置き場なら要らない）。
 name: tf-events
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, closed]
     branches: ['main', 'r/**']
   pull_request_review:
