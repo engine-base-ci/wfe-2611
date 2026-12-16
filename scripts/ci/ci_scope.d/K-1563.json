@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1563-ops-nav-shape.test.ts": "features/F12/ops/ops-nav-shape の opsNavShow・OPS_NAV_CAP を import して呼ぶだけ（repo のファイルは読まない）・K-1563"
+ }
+}

@@ -155,12 +155,14 @@ describe("K-253 ログイン中の人の口に今いる会社の名前（GET /ap
     );
   });
 
-  it("K253-API-002 役に依らない：担当（staff）・閲覧（viewer）の人も自分の会社の名前を受け取る", async () => {
+  // K-1573 で替えた：/me の role_id は会社の役割（tenant_memberships.role）を読む。会社を作った人の会社の役割は admin なので、
+  //   members.role_id を staff・viewer に書き替えても role_id は admin（owner の印が外れたので owner でもない）
+  it("K253-API-002 役に依らない：members.role_id を staff・viewer に書き替えても（会社の役割は管理者）、自分の会社の名前を受け取り role_id は admin", async () => {
     const o = await owner(`役の会社 ${uniq()}`);
     for (const role of ["staff", "viewer"]) {
       await admin.query("update members set role_id = $2 where id = $1", [o.member, role]);
       const me = await meOk(o.H);
-      expect(me.role_id, role).toBe(role);
+      expect(me.role_id, role).toBe("admin");
       expect(me.workspace_name, role).toMatch(/^役の会社 /);
     }
   });

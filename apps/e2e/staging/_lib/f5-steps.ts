@@ -18,13 +18,13 @@ import { latestTo, readMail, verifyLink } from "./resend";
 import {
   APPROVE_RE,
   COMPLETE_RE,
-  DELEGATE_RE,
   approveBtn,
   clickAndAnswer,
   completeBtn,
-  delegateBtn,
+  delegateWithReason,
   h1,
   pathOf,
+  pressFor,
   submitSignup,
   aiOf,
   type Person,
@@ -69,10 +69,9 @@ export async function signUpAndEnter(page: Page, me: Person): Promise<number> {
 }
 
 // ---------------------------------------------------------------- 押して、その口の答えの番号を返す
+//   上限は steps.ts の pressFor（ANSWER_MS・押しても口が呼ばれなければ「押したが … が呼ばれない」で落ちる・K-1571）
 export async function pressAndAnswer(page: Page, button: Locator, method: string, re: RegExp): Promise<number> {
-  const answered = page.waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())));
-  await button.click();
-  return (await answered).status();
+  return (await pressFor(page, button, method, re)).status();
 }
 export const SPEC_ADD_RE = /^\/api\/v1\/tickets\/[^/]+\/test-specs$/;
 
@@ -107,13 +106,12 @@ export async function addSpecOnScreen(page: Page, text: string): Promise<number>
   await expect(d).toHaveCount(0);
   return status;
 }
-/** 題の行の「AI に任せる」を押して、任せる口の答えの番号を返す。この葉は確認項目を足してから任せるので、確認項目 0 件の小窓（K-573）は出さない（出れば口の答えが返らず赤になる） */
+/** 題の行の「AI に任せる」を押して、任せる口の答えの番号を返す。この葉は確認項目を足してから任せるので、確認項目 0 件の小窓（K-573）は出ない。
+ *  押すのは steps.ts の delegateWithReason の 1 か所（K-1571・写さない）。小窓が出れば赤（確認項目が足せていない） */
 export async function delegateOnScreen(page: Page): Promise<number> {
-  const watch = watchPost(page, DELEGATE_RE);
-  await delegateBtn(page).click();
-  await expect.poll(() => watch.status(), { message: "任せる口の答えが返る" }).not.toBeNull();
-  watch.stop();
-  return watch.status()!;
+  const d = await delegateWithReason(page, "確認項目を足してから任せる（K-773 の通し）");
+  expect(d.noSpecs, "確認項目を足してから任せるので 0 件の小窓は出ない").toBe(false);
+  return d.status;
 }
 /** 承認の帯の「承認して送る」→ 確かめの小窓：チェックの無い確認項目の注意（note）が出ているのを見てから、目で見たに印を付けて承認する。口の答えの番号を返す */
 export async function approveWithNote(page: Page, note: RegExp): Promise<number> {
