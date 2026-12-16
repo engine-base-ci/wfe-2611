@@ -42,6 +42,7 @@ const V2_OWNER: Record<string, string> = {
   "f4v2-detail-thread-auto": "K-1468", // v1.0.4：AI・自動の処理・足した欄の更新の行
   "f4v2-complete": "K-572",
   "f4v2-nospecs": "K-573",
+  "f4v2-delegate-after-add": "K-1569", // v1.0.6.1：確認項目を足した直後に任せる（置き場のファイルは K-1570 が運ぶ）
   "f4v2-versions": "K-449",
   "f4v2-versions-items": "K-449",
   "f4v2-create-head": "K-442",
