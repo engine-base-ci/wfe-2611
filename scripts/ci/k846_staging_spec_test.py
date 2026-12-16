@@ -185,7 +185,8 @@ class F10StagingShape(unittest.TestCase):
         missing = [n for n in SCREEN_NAMES if f'"{n}"' not in text and f"`{n}" not in text and n not in text]
         self.assertEqual(missing, [], "道具に、決め手の画面の名前（K-809・K-818・K-821・K-822・K-831・K-839・K-840 の表とモックの字）が在る")
         self.assertIn('"本人か確かめます"', text, "本人確認の取り直しは今の部品の小窓（step-up.tsx・K-363 と同じ形）")
-        self.assertRegex(text, r"waitForEvent\(\"filechooser\"\)", "写真とロゴは、ファイルを選ぶ窓から渡す（隠れた欄を直に触らない）")
+        self.assertRegex(text, r"waitForEvent\(\"filechooser\", \{ timeout: ANSWER_MS \}\)",
+                         "写真とロゴは、ファイルを選ぶ窓から渡す（隠れた欄を直に触らない）。窓の待ちは上限 ANSWER_MS（K-1571・上限の無い形を固めない）")
 
 
 if __name__ == "__main__":

@@ -7,11 +7,10 @@
 import { createHmac } from "node:crypto";
 import { expect, type Locator, type Page, type Response } from "@playwright/test";
 import { freshTotp, throughTwoFactor } from "./auth-steps";
+import { signedUpOrSay } from "./auth-steps";
 import { latestTo, readMail, verifyLink } from "./resend";
 import { API } from "./site";
-import { h1, pathOf, submitSignup, type Person } from "./steps";
-
-const apiPath = (url: string): string => new URL(url).pathname;
+import { answerOf, h1, pathOf, pressFor, submitSignup, type Person } from "./steps";
 
 /** 認証アプリの 6 けた（RFC 6238・SHA-1・30 秒）。鍵は画面に出た字（4 字ずつの空白を除く）。どこにも書き出さない */
 export function totpOf(secretBase32: string, at = Date.now()): string {
@@ -52,7 +51,7 @@ export async function signUpAndEnter(page: Page, me: Person): Promise<Entered> {
   const link = verifyLink(await readMail(found.mail!.id));
   expect(link !== null, "メールの本文に確認のリンクがある").toBe(true);
   await page.goto(link!);
-  await expect(h1(page, "登録できました")).toBeVisible();
+  await signedUpOrSay(page);
   await page.getByRole("button", { name: "続ける", exact: true }).click();
   const totpSecret = await throughTwoFactor(page, me);
   await expect.poll(() => pathOf(page), "使い始めの画面（チケットの画面）へ入る").toBe("/tickets");
@@ -79,7 +78,9 @@ export async function stepUpIfAsked(page: Page, p: Person, secret: string, done:
 
 /** 押して、その口（method・道が re に合う）の答えを返す。1 回目の答えが 403（本人確認の取り直し・STEP_UP_REQUIRED）なら、
  *  出た小窓を通し、やり直しの答え（403 でない物）を返す。画面の印でなく口の答えで分けるので、押す前から見えている物に左右されない。
- *  403 が取り直しでない断り（権限が無い）なら小窓が出ず、時間切れで赤になる（緑にはならない） */
+ *  403 が取り直しでない断り（権限が無い）なら小窓が出ず、時間切れで赤になる（緑にはならない）。
+ *  待ちは steps.ts の answerOf（上限 ANSWER_MS・K-1571）。1 回目の 403 は受け取り済みなので、小窓を通す前に張る 2 回目の待ちが受けるのはやり直しの答え
+ *  （2 回目も 403 なら呼ぶ側の番号の確かめで赤。前のように待ち続けない） */
 export async function pressThroughStepUp(
   page: Page,
   button: Locator,
@@ -88,21 +89,16 @@ export async function pressThroughStepUp(
   p: Person,
   secret: string,
 ): Promise<Response> {
-  const hit = (r: Response): boolean => r.request().method() === method && re.test(apiPath(r.url()));
-  const first = page.waitForResponse(hit);
-  await button.click();
-  const one = await first;
+  const one = await pressFor(page, button, method, re);
   if (one.status() !== 403) return one;
-  const again = page.waitForResponse((r) => hit(r) && r.status() !== 403);
+  const again = answerOf(page, method, re, `本人確認の後のやり直し（${method}）`);
   await passStepUp(page, p, secret);
   return again;
 }
 
 /** 押して、その口（method・道が re に合う）の答えの番号を返す */
 export async function pressAndAnswer(page: Page, button: Locator, method: string, re: RegExp): Promise<number> {
-  const answered = page.waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())));
-  await button.click();
-  return (await answered).status();
+  return (await pressFor(page, button, method, re)).status();
 }
 
 /** その人の画面と同じブラウザから、本人のログインの印で契約の口に PATCH・POST を送る（画面が押させない操作を口で直に試す・steps.ts の readAs と同じ呼び方）。

@@ -27,7 +27,6 @@ import { WEB } from "./_lib/site";
 import {
   APPROVE_RE,
   COMPLETE_RE,
-  DELEGATE_RE,
   aiBand,
   aiOf,
   approveBtn,
@@ -36,6 +35,7 @@ import {
   completeBtn,
   createTicket,
   delegateBtn,
+  delegateWithReason,
   execBand,
   h1,
   hasLoginMark,
@@ -81,7 +81,7 @@ const proseOf = (text: string): string =>
     .split("\n")
     .filter((line) => !/https?:\/\//.test(line))
     .join("\n");
-/** チケットの区画（実施事項は 2 項目＝完了の小窓のチェック 2 つ・K-64 と同じ形）。偽の AI の合図の語（聞いて・消して・長く・落ちて など）を入れない。
+/** チケットの区画（実施事項は 2 項目・K-64 と同じ形。「- 」は bulletList で taskItem でないので、完了の小窓の未チェックには数えない）。偽の AI の合図の語（聞いて・消して・長く・落ちて など）を入れない。
  *  実施事項の「- 」の行は、仕事の文に全文で入る（区画は切らない）。偽の AI は「- 」で始まる行を見ると、その行を並べた答え（FAKE_REPLY_HEAD）を返す */
 const BODY = {
   purpose: "先方に出す見積のたたき台を作って送る",
@@ -227,19 +227,8 @@ async function noticeBeforeAnswer(page: Page, watch: { status: () => number | nu
   return watch.status() === null;
 }
 
-/** 題の行の「AI に任せる」を押して、任せる口の答えの番号を返す（頁全体で役と名前で探す・置き場に左右されない）。
- *  確認項目が 0 件のときの小窓（K-573）が挟まれば、使わない理由を書いて任せる。小窓が無い間（K-573 の前）も通る */
-async function delegateOnScreen(page: Page): Promise<number> {
-  const watch = watchPost(page, DELEGATE_RE);
-  await delegateBtn(page).click();
-  if (await noticeBeforeAnswer(page, watch, "任せる口が答えるか、確認項目 0 件の小窓が出る")) {
-    await page.getByRole("textbox", { name: "確認項目を使わない理由" }).fill("定型の作業・staging の通し");
-    await page.getByRole("dialog").getByRole("button", { name: "理由を書いて任せる", exact: true }).click();
-  }
-  await expect.poll(() => watch.status(), { message: "任せる口の答えが返る" }).not.toBeNull();
-  watch.stop();
-  return watch.status()!;
-}
+// 題の行の「AI に任せる」は steps.ts の delegateWithReason の 1 か所で押す（K-1571・写さない 〔R-079〕）。確認項目 0 件の小窓（K-573）が挟まれば、
+//   使わない理由を書いて任せる。任せる口の答えも小窓も上限 ANSWER_MS で待つ
 
 test("K65-STG-01 正常・端から端（本物のメール・本物の PC の輪）：登録 → メールのリンク → 続ける → PC をつなぐ → チケットを作る → AI に任せる → 輪が作る段を終える → 承認して送る → 同じ輪が実行の段を終える → 完了にする", async ({
   page,
@@ -265,7 +254,7 @@ test("K65-STG-01 正常・端から端（本物のメール・本物の PC の�
   // チケットを作る → AI に任せる
   const t = await createTicket(page, me, title, BODY);
   await expect(page.getByText(MSG.todo, { exact: true }), "作った直後は未着手").toBeVisible();
-  expect(await delegateOnScreen(page), "任せる口が受ける（201）").toBe(201);
+  expect((await delegateWithReason(page, "定型の作業・staging の通し")).status, "任せる口が受ける（201）").toBe(201);
 
   // 輪が作る段を取り、偽の AI の答えで終える → 開いたままの画面が承認待ちの帯に替わる（手で読み直さない）
   await expect(execBand(page), "任せてから 120 秒以内に、承認待ちの帯が自分で出る").toContainText(MSG.waitingMe, {
@@ -444,7 +433,9 @@ test("K65-STG-05 別の会社に漏れない（接続の束ね役ごし）：別
 
   // A が任せる → B の PC が取りに来ても空。A の PC には A のチケットの仕事が渡る
   expect(await pcA.beat(), "任せる直前に A の PC が生きている").toBe(201);
-  expect(await delegateOnScreen(page), "A の任せる口が受ける（201）").toBe(201);
+  expect((await delegateWithReason(page, "定型の作業・staging の通し")).status, "A の任せる口が受ける（201）").toBe(
+    201,
+  );
   await expect(aiBand(page), "A の仕事が積まれている").toContainText(MSG.queuedLive);
   expect(await pcB.take(), "別の会社の PC の取りは空（201・job は null）").toEqual({ status: 201, job: null });
   let job: Job | null = null;
@@ -544,7 +535,9 @@ test("K65-STG-06 入り直し（口と画面が別の住所）：チケットを
   expect((await devicesOf(again.page)).pcs, "入り直した人の PC の一覧に、前につないだ 1 台").toEqual([
     [pc.label, "live"],
   ]);
-  expect(await delegateOnScreen(again.page), "任せる口が受ける（201）").toBe(201);
+  expect((await delegateWithReason(again.page, "定型の作業・staging の通し")).status, "任せる口が受ける（201）").toBe(
+    201,
+  );
   await expect(aiBand(again.page), "任せると、前につないだ PC が受け取るのを待つ").toContainText(MSG.queuedLive);
   await expect
     .poll(async () => (await pc.take()).job?.ticket_id ?? null, {

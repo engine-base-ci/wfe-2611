@@ -94,11 +94,44 @@ export async function throughTwoFactor(page: Page, p: Person): Promise<string> {
   return secret;
 }
 
+/** 確かめのリンクの画面で見出し「登録できました」を待つ上限（expect の既定 20 秒と同じ。locator.waitFor の既定は上限が無い） */
+const HEADING_MS = 20_000;
+/** 確かめのリンクの画面の見出しに出してよい字の長さ（verify-link.tsx の見出しはどれも 20 字に届かない。長い字は途中で切る） */
+const HEADING_MAX = 40;
+/** 見出しの字を記録に出せる形にする：住所と、長い英数字の並び（印・鍵）を伏せ、長さを切る */
+const safeHeading = (s: string): string =>
+  s
+    .replace(/https?:\/\/\S+/g, "［住所］")
+    .replace(/[A-Za-z0-9_-]{20,}/g, "［印］")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, HEADING_MAX);
+/** いま出ている h1 の字（伏せた形）を「／」でつなぐ。無ければ「（h1 が無い）」 */
+async function shownHeadings(page: Page): Promise<string> {
+  const all = (await page.locator("h1").allInnerTexts()).map(safeHeading).filter((t) => t !== "");
+  return all.length > 0 ? all.join("／") : "（h1 が無い）";
+}
+/** 確かめのリンクの画面で h1「登録できました」を上限 HEADING_MS で待つ。出なければ、出ていた見出しの字だけ（リンクや印は出さない）を
+ *  落ちた文に入れて投げる（K-1571：staging の回 49721846176 の K456-STG-01 は、どの見出しだったかが記録に残らなかった。
+ *  見出しは「登録できました」のほか「少し待ってください」〔429〕・「リンクの期限が切れました」など・verify-link.tsx） */
+export async function signedUpOrSay(page: Page): Promise<void> {
+  const ok = await h1(page, "登録できました")
+    .waitFor({ state: "visible", timeout: HEADING_MS })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!ok)
+    throw new Error(
+      `確かめのリンクの画面に見出し「登録できました」が出ない（出ていた見出し：${await shownHeadings(page)}）`,
+    );
+}
+
 /** メールのリンクを開く（200）→「登録できました」→「続ける」→ 2 段階を付ける → 使い始めの画面（/tickets）。付けた鍵の字を返す
  *  （呼ぶ側の名前と引数は前のまま・K-1553〜K-1558 が読む） */
 export async function enterWithTwoFactor(page: Page, link: string, p: Person): Promise<string> {
   expect((await page.goto(link))?.status(), "リンクの先が開ける").toBe(200);
-  await expect(h1(page, "登録できました")).toBeVisible();
+  await signedUpOrSay(page);
   await page.getByRole("button", { name: "続ける", exact: true }).click();
   await expect.poll(() => pathOf(page), { message: "続けた先へ移る", timeout: MOVE_MS }).not.toBe("/verify-email");
   const secret = await throughTwoFactor(page, p);
