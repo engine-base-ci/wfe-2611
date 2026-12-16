@@ -12,6 +12,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { stagingPc, type StagingPc } from "./_lib/bridge";
 import { patchAs, pressAndAnswer, sendAs, signUpAndEnter } from "./_lib/enter-steps";
+import { addSpecOnScreen } from "./_lib/f5-steps";
 import { WEB } from "./_lib/site";
 import {
   codeOnScreen,
@@ -143,9 +144,12 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
     ((await readAs(page, `/tickets/${t}`)).data as Detail | null)?.ticket?.actual_minutes,
     "口の読み直しで 60 分",
   ).toBe(60);
+  // 確認項目を 1 件足す（チェックは付けない）。f5-steps.ts の addSpecOnScreen（K-773 と同じ道具・写さない）
+  expect(await addSpecOnScreen(page, "請求書の宛名が経理部 山田様になっている"), "確認項目を足す口が受ける（201）").toBe(201);
   // 完了の小窓で終える（状態の選ぶ欄の「完了」が完了の小窓を開く）
   await kPick(page, stageBox(page), "完了");
-  // 本文の実施事項（「- 」の 2 行）が付いていないので、完了の小窓（K-572・complete-dialog.tsx）が出る。今の小窓は「戻って付ける」か「このまま完了にする」
+  // 製品は、本文の未チェックの taskItem（「- [ ] 」）か確認項目の未チェックが 1 件以上あれば完了の小窓（K-572・complete-dialog.tsx）を出す。
+  //   本文の「- 」は bulletList で taskItem でないので数えない。上で足した未チェックの確認項目 1 件で小窓が出る。今の小窓は「戻って付ける」か「このまま完了にする」
   const done = page.getByRole("dialog", { name: "完了にする", exact: true });
   await expect(done).toBeVisible();
   await done.getByRole("button", { name: "このまま完了にする", exact: true }).click();

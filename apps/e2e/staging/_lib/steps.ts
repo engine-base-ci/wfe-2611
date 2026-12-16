@@ -137,7 +137,7 @@ export const liveOn = (page: Page): Locator =>
 export interface TicketBody {
   purpose: string;
   done: string;
-  /** 実施事項（`- ` の行が項目。完了の小窓のチェックになる） */
+  /** 実施事項（`- ` の行が項目。「- 」は bulletList で taskItem でないので、完了の小窓の未チェックには数えない） */
   todo: string;
 }
 /** 日本の暦で今日から days 日後（YYYY-MM-DD） */

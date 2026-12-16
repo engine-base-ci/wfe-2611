@@ -26,6 +26,7 @@ F5 = LIB / "f5-steps.ts"
 K65 = STAGING / "k65-walking-skeleton.spec.ts"
 K456 = STAGING / "k456-f4.spec.ts"
 K846 = STAGING / "k846-f10.spec.ts"
+K1152 = STAGING / "k1152-own-ticket-talk.spec.ts"
 G65 = ROOT / "scripts" / "ci" / "g65.d" / "K-1571.txt"
 # 上限の無い待ちが残っていた道具 8 つと、任せる手順の写しを持っていた K-65 の試験（K-1571 の切る段で替えた・carry:）
 CHANGES = (
@@ -192,6 +193,18 @@ class StagingWaitsAreBounded(unittest.TestCase):
         self.assertNotIn("403", stg02, "K846-STG-02 はメンバーの記録の読みに 403 を期待しない（K-1529・D-191.12）")
         self.assertRegex(stg02, r'\.toBe\("self"\)', "メンバーの範囲は self")
         self.assertRegex(stg02, r'\.toBe\("groups"\)', "マネージャーにした直後、入り直さず groups")
+        own = code(K1152)
+        self.assertRegex(own, r'import \{[^}]*\baddSpecOnScreen\b[^}]*\} from "\./_lib/f5-steps";',
+                         "k1152 は確認項目を足すのに f5-steps.ts の addSpecOnScreen を読む（新しい道具を作らない）")
+        stg01 = own.split('test("K1152-STG-01', 1)[1].split("\ntest(", 1)[0]
+        add = stg01.find("addSpecOnScreen(page, ")
+        done = stg01.find('kPick(page, stageBox(page), "完了")')
+        self.assertGreaterEqual(add, 0, "K1152-STG-01 で確認項目を 1 件足す（未チェックが無いと完了の小窓は出ない・本文の「- 」は taskItem でない）")
+        self.assertGreaterEqual(done, 0, "K1152-STG-01 で状態の欄の「完了」を選ぶ")
+        self.assertLess(add, done, "確認項目を足すのは「完了」を選ぶより前")
+        self.assertLess(done, stg01.find('getByRole("dialog", { name: "完了にする", exact: true })'), "小窓「完了にする」を見るのは「完了」を選んだ後")
+        stg02 = own.split('test("K1152-STG-02', 1)[1].split("\ntest(", 1)[0]
+        self.assertNotIn("addSpecOnScreen(", stg02, "K1152-STG-02 は確認項目を足さない（0 件の小窓・noSpecs true を期待するまま）")
 
     def test_K1571_FM_008_every_wait_in_staging_has_a_limit(self) -> None:
         sources = staging_sources()
