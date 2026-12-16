@@ -139,7 +139,7 @@ describe("K-1569 確認項目を足した・外した後にチケットの問い
     for (const r of [
       err(422, "invalid", "VALIDATION_ERROR", { title: "確かめることを書いてください" }),
       err(403, "forbidden", "FORBIDDEN"),
-      err(409, "conflict", "E-SPEC-023"),
+      err(409, "conflict", "E-SPEC-001"),
       err(503, "failed", "E-PAGE-003"),
     ]) {
       calls.length = 0;
@@ -169,12 +169,11 @@ describe("K-1569 確認項目を足した・外した後にチケットの問い
     expect(cachedCount(qc)).toBe(0);
   });
 
-  it("K1569-UN-004 外すが 404・409 E-SPEC-020〜022（行が変わった・消えた）：数が変わりうるので getTicket を 1 回読む。403・503 は読まない", async () => {
+  it("K1569-UN-004 外すが 404 NOT_FOUND・409 E-SPEC-022（行が変わった・消えた）：数が変わりうるので getTicket を 1 回読む。409 E-SPEC-001（完了したチケット）・403・503 は読まない", async () => {
     const cases: [ReturnType<typeof err>, number][] = [
-      [err(404, "not_found", "E-PAGE-001"), 1],
-      [err(409, "conflict", "E-SPEC-020"), 1],
-      [err(409, "conflict", "E-SPEC-021"), 1],
+      [err(404, "not_found", "NOT_FOUND"), 1],
       [err(409, "conflict", "E-SPEC-022"), 1],
+      [err(409, "conflict", "E-SPEC-001"), 0],
       [err(403, "forbidden", "FORBIDDEN"), 0],
       [err(503, "failed", "E-PAGE-003"), 0],
     ];
