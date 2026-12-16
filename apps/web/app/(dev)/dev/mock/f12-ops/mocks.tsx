@@ -37,6 +37,31 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-1019",
     leaf: "K-1019",
   },
+  // v1.0.6.1（D-192.1）：左のメニューはその人のできることに無い項目を出さない。本文は op-list のまま・狭い幅では引き出しを開いた形
+  {
+    id: "op-nav-six",
+    no: "7-5",
+    screen: "ops-home",
+    label: "左のメニュー：できること 6 つの人（ワークスペース・問い合わせ・お知らせ・配るもの。請求・運営の人は出ない）",
+    ticket: "K-1563",
+    leaf: "K-1563",
+  },
+  {
+    id: "op-nav-inquiry",
+    no: "7-6",
+    screen: "ops-home",
+    label: "左のメニュー：できることが問い合わせだけの人（ワークスペース・問い合わせ）",
+    ticket: "K-1563",
+    leaf: "K-1563",
+  },
+  {
+    id: "op-nav-none",
+    no: "7-7",
+    screen: "ops-home",
+    label: "左のメニュー：できることが無い人（ワークスペースだけ）",
+    ticket: "K-1563",
+    leaf: "K-1563",
+  },
   { id: "op-ws", no: "8-1", screen: "ops-tenant", label: "1 社：いまの状態のタブ", ticket: "K-971", leaf: "K-971" },
   {
     id: "op-ws-members",
