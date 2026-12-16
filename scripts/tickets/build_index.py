@@ -6,9 +6,9 @@
   検査（赤なら止める）:
     K1 番号が重ならない・ファイル名と番号が同じ
     K2 親があれば実在し、親子は 3 段まで（D-128.25 系：チケットの親子は 3 段まで）
-    K3 区画「目的」「完了の条件」が空でない。子の無いチケットは「実施事項」「テスト仕様と確認の結果」も空でない（まだ切っていないまとまり split: これから は除く）
+    K3 区画「目的」「完了の条件」が空でない。子の無いチケットは「実施事項」と、「テスト仕様と確認の結果」か「テスト仕様」（チケットの型・R-336）のどちらかも空でない（まだ切っていないまとまり split: これから は除く）
     K4 決定 ID（decisions）が決定ログにある
-    K5 作業の段は決まった値（未着手・作業中・保留・確認中・承認待ち・実行中・完了）
+    K5 作業の段は決まった値（未着手・作業中・保留・確認中・承認待ち・実行中・完了）。頭の欄 stage の無いチケット（チケットの型・R-336）は見ない（K-1564）
     K6 先に終わっている必要があるもの（depends_on）が実在し、輪になっていない
     K7 担当（assignee）は役（作る・精査・実装・テスター）か人の名前。AI のセッションの名前は書かない（D-128.145）
     K8 影響の範囲（K-107・D-128.169）：affects の値はワークスペースのパッケージの名前（apps/*・packages/* の package.json の name。
@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DIR = os.path.join(ROOT, "11_tickets")
 LOG = os.path.join(ROOT, "01_hearing", "決定ログ_進行中.md")
 STAGES = ["未着手", "作業中", "保留", "確認中", "承認待ち", "実行中", "完了"]
+TEST_SECTIONS = ("テスト仕様と確認の結果", "テスト仕様")   # どちらかが空でなければ K3 を通す（K-1564）
 SECTIONS = ["目的", "完了の条件", "前提と制約", "実施事項", "テスト仕様と確認の結果", "成果物", "決定ログ", "リスクと懸念", "申し送り"]
 
 
@@ -158,14 +159,15 @@ def check(ts: list[dict]) -> list[str]:
             if not sec.get(s):
                 bad.append(f"[K3] {t['id']} の「{s}」が空")
         if t["id"] not in kids and t.get("split") != "これから":
-            for s in ("実施事項", "テスト仕様と確認の結果"):
-                if not sec.get(s):
-                    bad.append(f"[K3] {t['id']}（子の無いチケット）の「{s}」が空")
+            if not sec.get("実施事項"):
+                bad.append(f"[K3] {t['id']}（子の無いチケット）の「実施事項」が空")
+            if not any(sec.get(s) for s in TEST_SECTIONS):   # 型（R-336）は「テスト仕様」・前からのチケットは「テスト仕様と確認の結果」（K-1564）
+                bad.append(f"[K3] {t['id']}（子の無いチケット）の「テスト仕様と確認の結果」（型では「テスト仕様」）が空")
         for d in t.get("decisions", []):
             # D-069.8 のように、決定の節（decision: D-069）の「決めたこと」の何行目かで指すものもある
             if f"| {d} |" not in log and f"decision: {d}" not in log and not (re.fullmatch(r"D-\d{3}\.\d+", d) and f"decision: {d.split('.')[0]}\n" in log.replace(" -->", "")):
                 bad.append(f"[K4] {t['id']} の決定 {d} が決定ログに無い")
-        if t.get("stage") not in STAGES:
+        if "stage" in t and t["stage"] not in STAGES:   # stage の無いチケット（型・R-336）は見ない。在れば決まった値だけ（K-1564）
             bad.append(f"[K5] {t['id']} の作業の段 {t.get('stage')!r} は決まった値でない")
         for d in t.get("depends_on", []):
             if d not in by:
@@ -219,7 +221,12 @@ def tree(ts: list[dict]) -> str:
         t = by[i]
         n = len(kids.get(i, []))
         mark = "✓" if t.get("stage") == "完了" else ("…" if t.get("split") == "これから" else "・")
-        out.append(f"{'  ' * depth}- {mark} [{i}]({os.path.basename(t['file'])}) {t['title']}（{t.get('stage')}" + (f"・子 {n}" if n else "") + ("・まだ切っていない" if t.get("split") == "これから" else "") + "）")
+        notes = [f"子 {n}"] * bool(n) + ["まだ切っていない"] * (t.get("split") == "これから")
+        if "stage" in t:   # 前からのチケット：（段・子 n・まだ切っていない）
+            note = f"（{'・'.join([t['stage']] + notes)}）"
+        else:   # stage の無いチケット（型・R-336）は段を書かない（K-1564）
+            note = f"（{'・'.join(notes)}）" if notes else ""
+        out.append(f"{'  ' * depth}- {mark} [{i}]({os.path.basename(t['file'])}) {t['title']}{note}")
         for k in kids.get(i, []):
             walk(k, depth + 1)
     for r in kids.get("", []):
