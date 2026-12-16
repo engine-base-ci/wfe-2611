@@ -138,8 +138,9 @@ export function clearShellView(): void {
   }
 }
 
-// ── 運営の外枠（K-1409・D-144.9）。運営のメニューの項目は役で替わらない（OPS_NAV の決まった 6 つ）ので、
-//   置くのは「この PC のこの印で運営の外枠の口が通った」ことだけ（member_id）。数・caps・ほかの欄は置かない（答えを待つ）。
+// ── 運営の外枠（K-1409・D-144.9）。運営のメニューの項目はできることで替わる（D-192.1）ので、
+//   「この PC のこの印で運営の外枠の口が通った」こと（member_id）と前回のできること caps を置く（D-192.3・K-1563）。数・ほかの欄は置かない（答えを待つ）。
+//   caps を持たない古い値（v1.0.6.1 より前）は捨てずに caps なしで読む（入り直しを求めない・v は 1 のまま・鍵も同じ）。
 //   鍵は kaname.shell-view で始まる名前にして、clearShellView（setToken が印を替えるとき）で一緒に消える
 
 export const OPS_VIEW_KEY = "kaname.shell-view-ops";
@@ -147,12 +148,18 @@ export const OPS_VIEW_KEY = "kaname.shell-view-ops";
 export interface OpsView {
   v: 1;
   member_id: string;
+  /** 前回の外枠の答えの operator.caps（並びのまま・D-192.3）。古い値・形が違う値では無い */
+  caps?: string[];
 }
+
+/** 並びで、全部が字のとき */
+const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every((c) => typeof c === "string");
 
 const isOpsView = (v: unknown): v is OpsView =>
   isObj(v) && v["v"] === VERSION && typeof v["member_id"] === "string" && v["member_id"] !== "";
 
-/** この PC に残した運営の印を読む。無い・壊れた（消す）・v が 1 でない・member_id が字でない → null */
+/** この PC に残した運営の印を読む。無い・壊れた（消す）・v が 1 でない・member_id が字でない → null。
+ *  caps は字の並びのときだけ写して返す（無い・形が違う caps は捨てずに caps なしで返す） */
 export function readOpsView(): OpsView | null {
   const s = store();
   if (!s) return null;
@@ -169,21 +176,28 @@ export function readOpsView(): OpsView | null {
       return null;
     }
     if (!isOpsView(parsed)) return null;
-    return remember(OPS_VIEW_KEY, raw, { v: VERSION, member_id: parsed.member_id });
+    const caps: unknown = (parsed as unknown as Record<string, unknown>)["caps"];
+    const view: OpsView = isStrList(caps)
+      ? { v: VERSION, member_id: parsed.member_id, caps: [...caps] }
+      : { v: VERSION, member_id: parsed.member_id };
+    return remember(OPS_VIEW_KEY, raw, view);
   } catch {
     return null;
   }
 }
 
-/** 運営の外枠の答えの data から member_id だけを置く。読み始めの印（asked）と書く時の印（now）が同じで null でないときだけ */
+/** 運営の外枠の答えの data から member_id と caps（D-192.3）だけを置く。読み始めの印（asked）と書く時の印（now）が同じで null でないときだけ。
+ *  caps が字の並びでなければ何も書かない（前の印を残す） */
 export function writeOpsView(data: unknown, asked: string | null, now: string | null): void {
   if (!asked || asked !== now) return;
   const operator = isObj(data) ? data["operator"] : undefined;
   const memberId = isObj(operator) ? operator["member_id"] : undefined;
   if (typeof memberId !== "string" || memberId === "") return;
+  const caps = isObj(operator) ? operator["caps"] : undefined;
+  if (!isStrList(caps)) return;
   const s = store();
   if (!s) return;
-  const view: OpsView = { v: VERSION, member_id: memberId };
+  const view: OpsView = { v: VERSION, member_id: memberId, caps: [...caps] };
   try {
     s.setItem(OPS_VIEW_KEY, JSON.stringify(view));
   } catch {

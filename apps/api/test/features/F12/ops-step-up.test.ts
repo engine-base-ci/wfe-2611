@@ -5,7 +5,7 @@
 // 試験が決める形（v1.0.1 のバグ K-1316・staging で決める人が踏んだ）:
 //   ・運営の人（role ops）は、顧客の口（auth member）の書く口を「中を見る」の許可があっても呼べない（K-1001）。
 //     ただし本人確認の取り直し（stepUp・POST /api/v1/auth/step-up）だけは本人の口なので、運営の人も通す（D-156.2「今の仕組みを使う」）。
-//     運営が通れる顧客の口は apps/api/src/contract/ops-self.ts の OPS_SELF_OPS（stepUp だけ）
+//     運営が通れる顧客の口は apps/api/src/contract/ops-self.ts の OPS_SELF_OPS（stepUp とログアウト signOut・K-1564・D-192.2）
 //   ・運営の人の取り直しはパスキーだけ（D-128.70・answer=89257512ae53）：体にパスワードがあれば確かめずに 401 STEP_UP_FAILED（E-AUTH-021 の文）・
 //     時刻は付けない・失敗の出来事を 1 行残す
 //   ・入口の柵は 2 段：役の段（op.ts 317 行）と権限の言葉の段 3.1（stepUp の言葉 self は role member だけ）。どちらも OPS_SELF_OPS の口だけ運営を通す
@@ -124,7 +124,7 @@ describe("K-1316 運営の人の本人確認の取り直し", () => {
     expect((await sessionOf(me.p.memberId))?.step_up_at ?? null).toBeNull();
   });
 
-  it("K1316-API-005 ほかの顧客の口は運営の人に今までどおり止まる：getMySecurity（GET）は 403 FORBIDDEN・規約の同意（POST）は 403 FORBIDDEN（入口の柵は stepUp だけを通す・G-02）", async () => {
+  it("K1316-API-005 ほかの顧客の口は運営の人に今までどおり止まる：getMySecurity（GET）は 403 FORBIDDEN・規約の同意（POST）は 403 FORBIDDEN（入口の柵は stepUp と signOut だけを通す・G-02・K-1564）", async () => {
     const { token } = await signedIn("other");
     const sec = await o.api("GET", "/api/v1/me/security", token);
     expect(sec.status, await sec.clone().text()).toBe(403);
@@ -140,8 +140,8 @@ describe("K-1316 運営の人の本人確認の取り直し", () => {
     expect(((await r.json()) as { code?: string }).code).toBe("UNAUTHENTICATED");
   });
 
-  it("K1316-API-007 運営の人が通れる顧客の口はちょうど stepUp の 1 つ（増やすときはこの行とチケットで決める・柵を広げない）", () => {
-    expect([...OPS_SELF_OPS]).toEqual(["stepUp"]);
+  it("K1316-API-007 運営の人が通れる顧客の口はちょうど stepUp と signOut の 2 つ（増やすときはこの行とチケットで決める・柵を広げない・signOut は K-1564・D-192.2）", () => {
+    expect([...OPS_SELF_OPS]).toEqual(["stepUp", "signOut"]);
   });
 
   it("K1316-API-008 手順 1（出来事と時刻を 1 つの関数で書く app.record_step_up）が落ちる：運営の人 × パスキーの正しい応答でも 201 にせず 500・時刻は付かない・出来事も残らない（1 つの文なので半分だけ書かれない）", async () => {
