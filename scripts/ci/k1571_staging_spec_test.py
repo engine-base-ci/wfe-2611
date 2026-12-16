@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """K-1571 の形の試験：staging の統合テスト（apps/e2e/staging）の道具が、押した後の口の答え・知らせ・道・頁の要素を上限つきで待ち、
 今の製品の決め（答える口の accept・写しの id は写す口の答え・確認項目 0 件の小窓は理由を書いて越える）の形で動くか。
-行 ID は K1571-FM-NNN。staging にはつながない（本体の K1571-STG-001〜013 が決まるのは main から手で起こす staging-e2e.yml の回だけ）。
+行 ID は K1571-FM-NNN。staging にはつながない（staging の回で決まる物〔チケットの judge-skip の囲み〕は main から手で起こす staging-e2e.yml の回だけで流れる）。
 チケットの CI（G65）で流れる。
 
 前は押した後に口の答えを待つ道具に上限が無く（@playwright/test の actionTimeout の既定 0）、口が呼ばれない赤が試験の上限（240〜480 秒）の
