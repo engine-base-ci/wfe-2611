@@ -5,6 +5,8 @@
 //     suspendMember／resumeMember）で変え、その後に /me を読む。役割を変える口は本人確認の取り直しが要る（D-128.97）ので、呼ぶ前にその印の step_up_at を今にする。
 //   役割を変える・止めると、その人の画面のセッションは切れる（役割の束の引き金 0080 → 権限の引き金・D-125.140）。だから変えた後は「ログインし直して、招かれた会社のその人に印を向ける」
 //     （K-253 の me-workspace.test.ts と同じく sessions の行の会社と人を替える）。1 人のアカウントが複数の会社に入る（D-125.150）ので、ログインの口がどちらの会社に入れるかに頼らない。
+//   SHELL：外枠の口 getShell（GET /api/v1/shell・apps/api/src/features/F7/shell/read.ts）の member.role_id も、/me と同じ関数 effectiveRoleId で
+//     今の会社での役割を返す（PM の決め・D-192.8 と同じ類）。左のメニュー（ticket-shell.tsx）と今日の画面（overview-view.tsx）がこの値を読む。ゲストは今までどおり 403。
 // 試験が決める形：答えの鍵は今のまま 6 つ（member_id・tenant_id・display_name・role_id・scope_id・workspace_name）。role_id は
 //   会社の役割（tenant_memberships.role）が admin なら、会社を作った人（members.role_id が owner）は "owner"・ほかは "admin"／requester なら "requester"／
 //   manager・member・viewer なら、消していないグループの所属（scope_memberships.role）のうち一番上（manager ＞ member ＞ viewer）・所属が無ければ会社の役割／
@@ -34,6 +36,7 @@ interface Joined {
   token: string;
 }
 
+const SHELL = "/api/v1/shell";
 const getMe = (token?: string) => h.req("GET", ME, undefined, token ? { headers: h.bearer(token) } : {});
 /** /me を読む：200・鍵は 6 つのまま */
 async function meOk(token: string): Promise<Me> {
@@ -42,6 +45,14 @@ async function meOk(token: string): Promise<Me> {
   const d = (await h.json(r)).data as unknown as Me;
   expect(Object.keys(d).sort()).toEqual([...KEYS].sort());
   return d;
+}
+/** 外枠の口を読む：200・member の鍵は 3 つのまま（id・name・role_id）。member を返す */
+async function shellMember(token: string): Promise<{ id: string; name: string; role_id: string | null }> {
+  const r = await h.req("GET", SHELL, undefined, { headers: h.bearer(token) });
+  expect(r.status, await r.clone().text()).toBe(200);
+  const m = (await h.json(r)).data!["member"] as { id: string; name: string; role_id: string | null };
+  expect(Object.keys(m).sort()).toEqual(["id", "name", "role_id"]);
+  return m;
 }
 /** 切れた印：401・UNAUTHENTICATED・役割を返さない */
 async function meGone(token: string): Promise<void> {
@@ -352,5 +363,69 @@ describe("K-1573 GET /api/auth-ext/me の role_id は今の会社での役割（
     expect((await meOk(t)).role_id).toBe("admin");
     await changeRoleOk(ht, j.memberId, { role_key: "admin" });
     expect((await meOk(t)).role_id).toBe("admin");
+  });
+});
+
+describe("K-1573 外枠の口 getShell（GET /api/v1/shell）の member.role_id も今の会社での役割（/me と同じ関数・本物の DB・本物の役割を変える口）", () => {
+  it("K1573-API-013 メンバーで招いて管理者に上げた：ログインし直した後の getShell の member.role_id は admin・member.id は招かれた会社のその人・/me の role_id と同じ。members.role_id は member のまま", async () => {
+    const host = await h.owner("h013");
+    const j = await join(host, "member", "m013");
+    expect((await shellMember(j.token)).role_id).toBe("member");
+    await changeRoleOk(await h.tokenOf(host), j.memberId, { role_key: "admin" });
+    const t = await relogin(j, host.tenantId);
+    const m = await shellMember(t);
+    expect(m).toMatchObject({ id: j.memberId, role_id: "admin" });
+    expect((await meOk(t)).role_id).toBe(m.role_id);
+    expect(await roleIdInDb(j.memberId)).toBe("member");
+  });
+
+  it("K1573-API-014 管理者で招いてメンバーに下げた：受けた直後の getShell は admin・下げた後にログインし直すと member。会社を作った人の getShell は owner のまま", async () => {
+    const host = await h.owner("h014");
+    const ht = await h.tokenOf(host);
+    expect((await shellMember(ht)).role_id).toBe("owner");
+    const j = await join(host, "admin", "a014");
+    expect((await shellMember(j.token)).role_id).toBe("admin");
+    await changeRoleOk(ht, j.memberId, { role_key: "member" });
+    expect((await shellMember(await relogin(j, host.tenantId))).role_id).toBe("member");
+    expect(await roleIdInDb(j.memberId)).toBe("admin");
+  });
+
+  it("K1573-API-015 兼務：主のグループでメンバー・兼ねるグループでマネージャーにすると、ログインし直した後の getShell の member.role_id は一番上の manager（/me と同じ）", async () => {
+    const host = await h.owner("h015");
+    const top = await topOf(host.tenantId);
+    const sub = (
+      await h.admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, '兼ねるグループ', 'KC') returning id",
+        [host.tenantId, top],
+      )
+    ).rows[0]!.id;
+    const j = await join(host, "member", "m015");
+    const ht = await h.tokenOf(host);
+    const add = await adminCall(ht, "PATCH", `/members/${j.memberId}/groups`, {
+      add_scope_ids: [sub],
+      role_key: "viewer",
+    });
+    expect(add.status, await add.clone().text()).toBe(200);
+    expect((await shellMember(await relogin(j, host.tenantId))).role_id).toBe("member");
+    await changeRoleOk(ht, j.memberId, { role_key: "manager", scope_id: sub });
+    const t = await relogin(j, host.tenantId);
+    expect((await shellMember(t)).role_id).toBe("manager");
+    expect((await meOk(t)).role_id).toBe("manager");
+    expect((await seats(j.memberId)).find((s) => s.scope_id === top)).toMatchObject({ role: "member" });
+  });
+
+  it("K1573-API-016 ゲスト（ゲストのグループつきの招待を受けた人）：getShell は今までどおり 403（社内の外枠だけ）・本文に role_id を出さない", async () => {
+    const host = await h.owner("h016");
+    const g = (
+      await h.admin.query<{ id: string }>(
+        "insert into guest_groups (tenant_id, name, request_scope_id) values ($1, 'K1573 のゲスト社 016', $2) returning id",
+        [host.tenantId, await topOf(host.tenantId)],
+      )
+    ).rows[0]!.id;
+    const j = await join(host, "requester", "g016", { guestGroup: g });
+    const r = await h.req("GET", SHELL, undefined, { headers: h.bearer(j.token) });
+    const text = await r.text();
+    expect(r.status, text).toBe(403);
+    expect(text).not.toContain("role_id");
   });
 });
