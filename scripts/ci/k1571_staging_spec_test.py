@@ -27,7 +27,7 @@ K65 = STAGING / "k65-walking-skeleton.spec.ts"
 K456 = STAGING / "k456-f4.spec.ts"
 K846 = STAGING / "k846-f10.spec.ts"
 G65 = ROOT / "scripts" / "ci" / "g65.d" / "K-1571.txt"
-# 上限の無い待ちが残っていた道具 8 つと、任せる手順の写しを持つ K-65 の試験（K-1571 の changes:・作る段で替える）
+# 上限の無い待ちが残っていた道具 8 つと、任せる手順の写しを持っていた K-65 の試験（K-1571 の切る段で替えた・carry:）
 CHANGES = (
     "apps/e2e/staging/_lib/daily-steps.ts",
     "apps/e2e/staging/_lib/enter-steps.ts",

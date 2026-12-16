@@ -5,15 +5,13 @@
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。
 //   画面の名前は K-874・K-877・K-898・K-905・K-911〜K-913・K-928 の仕様の表とモックから（実装から書かない）。staging の最初の回で違えば、ここを直す
 import { expect, type Browser, type Page, type Response } from "@playwright/test";
-import { pathOf, type Person } from "./steps";
+import { answerOf, pathOf, type Person } from "./steps";
 import { throughTwoFactor } from "./handover-steps";
 
 const SEC = 'section[aria-labelledby="members-title"]';
-const apiPath = (url: string): string => new URL(url).pathname;
 
-/** 押して、その口（method・道が re に合う）の答えの番号を返す */
-export const answered = (page: Page, method: string, re: RegExp): Promise<Response> =>
-  page.waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())));
+/** 押して、その口（method・道が re に合う）の答えの番号を返す（steps.ts の answerOf・上限 ANSWER_MS・K-1571） */
+export const answered = (page: Page, method: string, re: RegExp): Promise<Response> => answerOf(page, method, re);
 
 /** メンバーの画面 → 「ゲスト」のタブ */
 export async function openGuests(page: Page): Promise<void> {

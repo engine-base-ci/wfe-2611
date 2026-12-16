@@ -22,7 +22,8 @@
   },
   {
    "paths": [
-    "apps/e2e/staging/k846-f10.spec.ts"
+    "apps/e2e/staging/k846-f10.spec.ts",
+    "apps/e2e/staging/_lib/f10-steps.ts"
    ],
    "tests": [
     "scripts/ci/k846_staging_spec_test.py"
