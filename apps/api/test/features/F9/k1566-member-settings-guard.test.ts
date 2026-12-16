@@ -214,7 +214,10 @@ describe("マネージャー・管理者・読む口", () => {
       const p = await invited(w, role, `読む ${role}`);
       const r = await s.call(p, "GET", "/ticket_kinds");
       expect(r.status, role).toBe(200);
-      expect(((await data(r)) as Record<string, unknown>[]).map((k) => k["id"]), role).toEqual(ids);
+      expect(
+        ((await data(r)) as Record<string, unknown>[]).map((k) => k["id"]),
+        role,
+      ).toEqual(ids);
     }
   });
   it("K1566-API-009 招待で入った管理者（role_id admin）は種別を足せる：201・一覧に出る（同じ組み立てでメンバー・マネージャーの 403 が役による物だと確かめる）", async () => {
