@@ -9954,7 +9954,8 @@
   "scripts/ci/k1554_staging_daily_test.py": "apps/e2e/staging の k596-daily.spec.ts・_lib/daily-steps.ts と、git ls-files の apps/web の製品の .ts・.tsx と packages/errors/src/catalog.ts を読み、道具が引く画面の字が本線の画面に在るかを照らす。node で日付の 2 行を流す（K-1554）",
   "scripts/ci/k1556_staging_f5_test.py": "staging の統合テスト k773-f5.spec.ts と道具 apps/e2e/staging/_lib の .ts、画面のコード（apps/web の features・components・app・lib の .ts・.tsx）を字として読み、試験が当てる名前が画面に在るか・読む道具の名前が在るかを見る（K-1556）",
   "apps/web/test/k1559-kselect-name.test.ts": "共通の選ぶ欄（components/k/kselect.tsx・select.tsx）をサーバーで描いて欄の aria-label を見る。apps/web/tests/k/k1427-priority-pick.spec.ts の手伝い host と、画面のコード（apps/web の features・app・components・lib）の .ts・.tsx を readFileSync で字として読み、host の待ちの順と Base UI の選ぶ欄を直に読む所を照らす（K-1559）",
-  "scripts/ci/k1560_settings_name_once_test.py": "設定の画面の名前の保存（settings-screen.tsx の saveName・settings.tsx の名前の欄）と画面の試験 K831-UI-005（k831-settings.spec.ts）を字で読み、Enter を押し続けても 1 回だけ送る形かを照らす（K-1560）"
+  "scripts/ci/k1560_settings_name_once_test.py": "設定の画面の名前の保存（settings-screen.tsx の saveName・settings.tsx の名前の欄）と画面の試験 K831-UI-005（k831-settings.spec.ts）を字で読み、Enter を押し続けても 1 回だけ送る形かを照らす（K-1560）",
+  "apps/web/test/k1563-ops-nav-shape.test.ts": "features/F12/ops/ops-nav-shape の opsNavShow・OPS_NAV_CAP を import して呼ぶだけ（repo のファイルは読まない）・K-1563"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
