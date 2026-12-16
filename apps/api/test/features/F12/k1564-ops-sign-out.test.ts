@@ -64,8 +64,10 @@ const setupSession = async (p: OpsPerson) => {
   expect(r.status, await r.clone().text()).toBe(201);
   return String(((await h.json(r)).data ?? {})["token"]);
 };
+/** 印の認証側のセッションの id。パスキーで入った印は「token.署名」の形なので、前の半分で引く（F1/passkeys.test.ts と同じ） */
 const authIdOf = async (token: string) =>
-  (await h.admin.query<{ id: string }>("select id from kaname_auth.session where token = $1", [token])).rows[0]!.id;
+  (await h.admin.query<{ id: string }>("select id from kaname_auth.session where token = $1", [token.split(".")[0]]))
+    .rows[0]!.id;
 const authRow = async (authSessionId: string) =>
   (await h.admin.query("select 1 from kaname_auth.session where id = $1", [authSessionId])).rowCount ?? 0;
 const row = async (authSessionId: string) =>
