@@ -90,9 +90,10 @@ const bytesOf = async (r: Response) => new Uint8Array(await r.arrayBuffer());
 const gets = (tenantId: string, ref: string, actor: string) => h.num(GETS_SQL, [tenantId, ref, actor]);
 /** 請求の月は試験ごとに分ける（同じ会社・同じ月に出した請求書は 1 枚・invoices_tenant_period_uq） */
 let months = 0;
-async function issuedInvoice(p: P, o: { deleted?: boolean } = {}): Promise<{ id: string; ref: string }> {
+async function issuedInvoice(p: P, o: { deleted?: boolean; storeAs?: P } = {}): Promise<{ id: string; ref: string }> {
   const id = randomUUID();
-  const ref = refOf(p.tenantId, randomUUID());
+  const owner = o.storeAs ?? p;
+  const ref = refOf(owner.tenantId, randomUUID());
   months += 1;
   const month = `${2001 + Math.floor(months / 12)}-${String(1 + (months % 12)).padStart(2, "0")}`;
   await h.rows(
@@ -102,7 +103,7 @@ async function issuedInvoice(p: P, o: { deleted?: boolean } = {}): Promise<{ id:
              'issued', $4, case when $5 then now() end)`,
     [id, p.tenantId, month, ref, o.deleted ?? false],
   );
-  const put = await h.store().put(ctxOf(p), ref, PDF, { contentType: "application/pdf", retentionDays: null });
+  const put = await h.store().put(ctxOf(owner), ref, PDF, { contentType: "application/pdf", retentionDays: null });
   expect(put.status).toBe("done");
   return { id, ref };
 }
@@ -110,13 +111,16 @@ const pdfUrl = async (p: P, id: string): Promise<string> =>
   String((await data(await h.call(p, "GET", `/invoices/${id}/pdf`)))["url"]);
 
 describe("K-1567 期限つきのファイルの住所（口の答え）", () => {
-  it("K1567-API-001 顔を置く：201 の avatar.url は口の住所の頭（config.baseUrl）＋ /api/auth-ext/files/<avatar_ref>?exp=&sig= で、署名が通る。読み直した GET /me の avatar.url も同じ形", async () => {
+  it("K1567-API-001 顔を置く：201 の avatar.url は口の住所の頭（config.baseUrl）＋ /api/auth-ext/files/<avatar_ref>?exp=&sig= で、署名が通る。読み直した GET /me と表示の名前を直す PATCH /me の member.avatar.url も同じ形", async () => {
     await h.ready();
     const w = await h.world();
     const url = await putFace(w.member, image("png"));
     const ref = (await avatarRef(w.member))!;
     expectApiFileUrl(url, ref);
     expectApiFileUrl(await avatarUrl(w.member), ref);
+    const name = `K1567 ${randomUUID().slice(0, 6)}`;
+    const patched = await data(await h.call(w.member, "PATCH", "/me", { body: { name } }));
+    expectApiFileUrl(String((patched["member"] as { avatar: Row }).avatar["url"]), ref);
   });
 
   it("K1567-API-003 ロゴ：置いた 201・設定を読む GET /workspace・名前を直す PATCH /workspace の 3 つの答えの logo.url が、どれも口の住所の頭＋ /api/auth-ext/files/<logo_ref>。受け口で開くと 200 で置いた中身", async () => {
@@ -184,16 +188,35 @@ describe("K-1567 受け口（GET /api/auth-ext/files/:ref）で開く", () => {
     expect(await gets(w.tenantId, ref, w.member.id)).toBe(before + 1);
   });
 
-  it("K1567-API-004 2 人目の管理者が GET /workspace で受け取ったロゴの url を開く：200。証跡 object.get の主は 2 人目の管理者（ロゴを置いた人でない）", async () => {
+  it("K1567-API-004 証跡 object.get の主は「その参照の url を最後に受け取った人」（D-192.9）：(a) 2 人目の管理者が受け取った url を開く (b) 1 人目が受け取った後に 2 人目が設定を開き、1 人目が自分の url を開く。どちらも 200・主は 2 人目・payload の actor_from は last_sign", async () => {
     await h.ready();
     const w = await h.world();
     await putLogo(w.admin, image("png"));
     const ref = (await logoRef(w.tenantId))!;
-    const url = String((await settingsLogo(w.admin2))["url"]);
+    const lastGet = async () =>
+      (
+        await h.one<{ a: string | null }>(
+          "select payload->>'actor_from' as a from audit_events where tenant_id = $1 and action = 'object.get' and target_id = $2 order by created_at desc limit 1",
+          [w.tenantId, ref],
+        )
+      ).a;
+    // (a) 置いた人でなく、受け取った 2 人目が主
+    const url2 = String((await settingsLogo(w.admin2))["url"]);
     const before = await gets(w.tenantId, ref, w.admin2.id);
-    const r = await open(url);
+    const r = await open(url2);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(await gets(w.tenantId, ref, w.admin2.id)).toBe(before + 1);
+    expect(await lastGet()).toBe("last_sign");
+    // (b) 1 人目が受け取った url を、2 人目が後から受け取った後に 1 人目が開く：主は 2 人目（開いた人とずれる）
+    const url1 = String((await settingsLogo(w.admin))["url"]);
+    await settingsLogo(w.admin2);
+    const mine = await gets(w.tenantId, ref, w.admin.id);
+    const theirs = await gets(w.tenantId, ref, w.admin2.id);
+    const r1 = await open(url1);
+    expect(r1.status, await r1.clone().text()).toBe(200);
+    expect(await gets(w.tenantId, ref, w.admin2.id)).toBe(theirs + 1);
+    expect(await gets(w.tenantId, ref, w.admin.id)).toBe(mine);
+    expect(await lastGet()).toBe("last_sign");
   });
 
   it("K1567-API-008 期限を過ぎた url（exp の 1 秒後に開く）：403 SIGNATURE_INVALID・中身を返さない", async () => {
@@ -280,6 +303,43 @@ describe("K-1567 受け口（GET /api/auth-ext/files/:ref）で開く", () => {
     const r = await open(url);
     expect(r.status).toBe(404);
     expect(((await r.json()) as Row)["code"]).toBe("FILE_NOT_FOUND");
+  });
+
+  it("K1567-API-016 他社の名前空間の参照が自社の顔・請求書の PDF の行に載っても、他社の正しい署名の url は受け口で 404 FILE_NOT_FOUND・中身を返さない・他社の object.get も自社の object.denied も増えない", async () => {
+    await h.ready();
+    const w = await h.world();
+    const face = refOf(w.other.tenantId, randomUUID());
+    const secret = image("png", 1024);
+    expect((await h.store().put(ctxOf(w.outsider), face, secret, { retentionDays: null })).status).toBe("done");
+    const inv = await issuedInvoice(w.admin, { storeAs: w.outsider });
+    await h.rows("update members set avatar_ref = $1 where id = $2", [face, w.member.id]);
+    const count = (tenantId: string, action: string, ref: string) =>
+      h.num("select count(*) as n from audit_events where tenant_id = $1 and action = $2 and target_id = $3", [
+        tenantId,
+        action,
+        ref,
+      ]);
+    try {
+      for (const [ref, body] of [
+        [face, secret],
+        [inv.ref, PDF],
+      ] as const) {
+        const s = await h.store().signUrl(ctxOf(w.outsider), ref, 600);
+        expect(s.status).toBe("done");
+        if (s.status !== "done") return;
+        const otherGets = await count(w.other.tenantId, "object.get", ref);
+        const ownDenied = await count(w.tenantId, "object.denied", ref);
+        const r = await open(filesUrl(BASE, s.value.url));
+        expect(r.status, ref).toBe(404);
+        expect(r.headers.get("content-type") ?? "").not.toMatch(/image|pdf/);
+        expect(await bytesOf(r.clone())).not.toEqual(body);
+        expect(((await r.json()) as Row)["code"]).toBe("FILE_NOT_FOUND");
+        expect(await count(w.other.tenantId, "object.get", ref)).toBe(otherGets);
+        expect(await count(w.tenantId, "object.denied", ref)).toBe(ownDenied);
+      }
+    } finally {
+      await h.rows("update members set avatar_ref = null where id = $1", [w.member.id]);
+    }
   });
 });
 
