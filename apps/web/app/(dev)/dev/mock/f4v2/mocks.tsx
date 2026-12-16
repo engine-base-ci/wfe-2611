@@ -39,7 +39,7 @@ export interface MockEntry {
 // prettier-ignore
 export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-create-template", screen: "tickets", label: "作る面：種別を選んだ直後（ひな形）", ticket: "K-442", leaf: "K-442" },
-  // K-1570（v1.0.6.1）：管理者が設定の画面で書いたひな形（ghost の無い段落）も、本番の initialBody を通して薄い字と注で入る（answer=836ed89fd277・D-192.6）
+  // K-1570（v1.0.6.1）：管理者が設定の画面で書いたひな形も、製品のひな形と同じく薄い字（見本）と注で入る（answer=836ed89fd277・D-192.6）。下絵は直した後の正の絵（ghost の印の付いた段落）を描く
   { id: "f4v2-create-own-template", screen: "tickets", label: "作る面：管理者が書いたひな形の種別を選んだ直後", ticket: "K-1570", leaf: "K-1570" },
   { id: "f4v2-create-free", screen: "tickets", label: "作る面：本文を自由に書いた", ticket: "K-442", leaf: "K-442" },
   { id: "f4v2-create-long", screen: "tickets", label: "作る面：本文を長く書いたとき", ticket: "K-442", leaf: "K-442" },
@@ -99,10 +99,10 @@ function Create({ theme, children }: { theme: Theme; children: ReactNode }) {
 }
 
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
-/** 管理者が設定の画面で書いたひな形（ghost の無い段落 1 つ・保存の形のまま） */
+/** 管理者が設定の画面で書いたひな形を、直した後に本文へ入る形（ghost の印の付いた段落 1 つ・薄い字）で描く。f4v2-create-template と同じ渡し方（D-192.6） */
 const OWN_TEMPLATE = {
   type: "doc",
-  content: [{ type: "paragraph", content: [{ type: "text", text: "宛先と金額を書きます。" }] }],
+  content: [{ type: "paragraph", attrs: { ghost: true }, content: [{ type: "text", text: "宛先と金額を書きます。" }] }],
 } as unknown as Doc;
 const noop = (): void => undefined;
 
@@ -141,7 +141,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         </Create>
       );
     case "f4v2-create-own-template":
-      // 本文は本番の initialBody と本文の部品（DocEditor）で描く。外枠・注・class は f4v2-create-template と同じ
+      // 本文は本番の initialBody と本文の部品（DocEditor）で描く。段落は ghost の印で薄い字。外枠・注・class は f4v2-create-template と同じ
       return (
         <Create theme={theme}>
           <CreateForm
