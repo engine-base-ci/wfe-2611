@@ -1,0 +1,93 @@
+# 下絵の置き場（apps/web/app/(dev)/dev/mock/<名前>/）を本物の web で描いて撮る（係 shot1・PM13 12-06）。
+# 代表に見せる頁は、係が手で似せた HTML ではなく、本番の部品で組んだ下絵の置き場を next dev で描いた写しだけにする。
+# 手元の .ticket-flow/tools/mockshot.py push が ms/<8 桁> の枝（本線の先頭＋主の作業場所の下絵の置き場＋この workflow＋.tf-ci/mockshot/）を
+# 置き場 wfe（ci3）に上げると流れる。DB と API は立てない（下絵は口を呼ばない）。
+# 撮った PNG と一覧 index.json・型の確かめの記録 types.txt を artifact mockshot に置く。手元は mockshot.py read で取る。
+name: mockshot
+on:
+  push:
+    branches: ['ms/**']
+  workflow_dispatch:
+    inputs:
+      names:
+        description: "下絵の置き場の名前（, 区切り）。空なら .tf-ci/mockshot/names.txt"
+        type: string
+        default: ''
+concurrency:
+  group: mockshot-${{ github.ref_name }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  shot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MS_OUT: ${{ github.workspace }}/ms-out
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 名前を読む
+        run: |
+          set -eu
+          mkdir -p "$MS_OUT"
+          N="${{ inputs.names }}"
+          [ -n "$N" ] || N=$(tr -d ' \n' < .tf-ci/mockshot/names.txt)
+          echo "$N" | grep -Eq '^[a-z0-9][a-z0-9-]*(,[a-z0-9][a-z0-9-]*)*$' || { echo "止めた — 名前が使えない：$N"; exit 1; }
+          for n in $(echo "$N" | tr ',' ' '); do
+            [ -f "apps/web/app/(dev)/dev/mock/$n/mocks.tsx" ] || { echo "止めた — 下絵の置き場 $n に mocks.tsx が無い（下絵の置き場の誤り）"; exit 1; }
+          done
+          echo "MS_NAMES=$N" >> "$GITHUB_ENV"
+          echo "{\"status\":\"started\",\"names\":\"$N\",\"run\":\"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\"}" > "$MS_OUT/status.json"
+      # 依存の入れは rangeprep.yml・v3-gate.yml と同じ道（pnpm の版は package.json の packageManager・置き場は setup-node の pnpm の cache を使い回す）
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: 画面の型を確かめる（v3-gate の static と同じ next typegen ＋ tsc。赤は下絵の置き場の行だけを数える）
+        id: tsc
+        run: |
+          set +e
+          (NEXT_DIST_DIR=.next-prod pnpm --filter @kaname/web exec next typegen && pnpm --filter @kaname/web exec tsc --noEmit) > "$MS_OUT/types-all.txt" 2>&1
+          rc=$?
+          : > "$MS_OUT/types.txt"
+          for n in $(echo "$MS_NAMES" | tr ',' ' '); do grep -F "app/(dev)/dev/mock/$n/" "$MS_OUT/types-all.txt" >> "$MS_OUT/types.txt"; done
+          mine=$(grep -c 'error TS' "$MS_OUT/types.txt" || true)
+          other=$(( $(grep -c 'error TS' "$MS_OUT/types-all.txt" || true) - mine ))
+          echo "tsc rc=$rc・下絵の置き場の赤 $mine・ほかの赤 $other"
+          { echo "### 型：tsc rc=$rc・下絵の置き場の赤 $mine・ほかの赤 $other"; echo '```'; head -40 "$MS_OUT/types.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "mine=$mine" >> "$GITHUB_OUTPUT"
+          exit 0
+      - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium
+      - name: 画面を立ち上げる（next dev・DB と API は要らない）
+        run: |
+          set -eu
+          (cd apps/web && NEXT_PUBLIC_API_BASE=http://127.0.0.1:3011 KANAME_API_LOG="$RUNNER_TEMP/api.log" pnpm exec next dev --port 3124 > "$MS_OUT/web.log" 2>&1 & echo $! > "$RUNNER_TEMP/web.pid")
+          first=$(echo "$MS_NAMES" | cut -d, -f1)
+          for i in $(seq 1 90); do curl -sf -o /dev/null --max-time 120 "http://127.0.0.1:3124/dev/mock/$first" && exit 0; sleep 2; done
+          tail -80 "$MS_OUT/web.log"; echo "止めた — 画面が立ち上がらない（道具の誤り）"; exit 1
+      - name: 全部の状態を 幅 1440・375 × 明るい・暗い で撮る
+        id: shot
+        run: |
+          set -eu
+          cp .tf-ci/mockshot/mockshot.mjs apps/web/.mockshot.mjs
+          cd apps/web && node .mockshot.mjs "$MS_OUT" "$MS_NAMES"
+      - name: 結果を書く
+        if: always()
+        run: |
+          set -u
+          ok=$([ "${{ steps.shot.outcome }}" = success ] && echo true || echo false)
+          echo "{\"status\":\"done\",\"names\":\"$MS_NAMES\",\"shot\":\"${{ steps.shot.outcome }}\",\"shots_ok\":$ok,\"tsc_mock_errors\":${{ steps.tsc.outputs.mine || 0 }},\"run\":\"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\",\"sha\":\"$GITHUB_SHA\"}" > "$MS_OUT/status.json"
+          cat "$MS_OUT/status.json"
+          kill "$(cat "$RUNNER_TEMP/web.pid" 2>/dev/null)" 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mockshot
+          path: ${{ env.MS_OUT }}/
+          if-no-files-found: error
+          retention-days: 14
+      - name: 下絵の置き場の型の赤があれば赤で終わる
+        if: ${{ steps.tsc.outputs.mine != '0' && steps.tsc.outputs.mine != '' }}
+        run: |
+          echo "下絵の置き場の型の赤 ${{ steps.tsc.outputs.mine }} 件（下絵の置き場の誤り）"; cat "$MS_OUT/types.txt"; exit 1
