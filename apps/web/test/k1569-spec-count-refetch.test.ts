@@ -4,7 +4,7 @@
 //     delegateFlow.start）を、本物の QueryClient と差し替えた口（call）で試す。決め：確認項目を足した・外した後はチケットの問い合わせ ticketKey(id) を
 //     先に「古い」にしてから getTicket で読み直す。任せるの押しは、その問い合わせが古い・読み直しの途中なら読み直しを待ってから、新しい spec_count で決める。
 //     確認項目が本当に 0 件なら今までどおり口を呼ばずに小窓（K-573）。
-//   SH：画面の道具が詳細と同じ問い合わせの鍵（approve-complete/band の ticketKey）を使い、詳細の欄（useTestSpecs）が足す・外すを QueryClient つきで呼ぶ（字を読むだけ）。
+//   SH：画面の道具が詳細と同じ問い合わせの鍵（approve-complete/band の ticketKey）を使い、詳細の欄（useTestSpecs）と足す小窓だけの形（SpecAddOnly）が足す・外すを QueryClient つきで呼ぶ（字を読むだけ）。
 //   band（approve-complete/band.tsx）は部品の木が重いので、鍵と読み方だけを同じ形で差し替える（鍵の字 ["k63","ticket",id] は本物と同じ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { readFileSync } from "node:fs";
@@ -442,6 +442,7 @@ describe("K-1569 字の検査（詳細と同じ問い合わせの鍵・欄が Qu
   const root = join(__dirname, "..");
   const specs = readFileSync(join(root, "features/F4/specs/use-test-specs.ts"), "utf8");
   const flow = readFileSync(join(root, "features/F5/delegate/use-delegate.ts"), "utf8");
+  const addOnly = readFileSync(join(root, "features/F4/specs/spec-add-only.tsx"), "utf8");
   const BAND_IMPORT = /import\s*\{[^}]*\bticketKey\b[^}]*\}\s*from\s*"@\/features\/F5\/approve-complete\/band"/;
 
   it('K1569-SH-001 use-test-specs.ts と use-delegate.ts は ticketKey を approve-complete/band から import し、鍵の字 "k63" を自分で書かない。読み直しは fetchLatest を使う', () => {
@@ -460,5 +461,13 @@ describe("K-1569 字の検査（詳細と同じ問い合わせの鍵・欄が Qu
     expect(hook).not.toMatch(/call\("createTestSpec"|call\("deleteTestSpec"/);
     expect(specs.match(/call\("createTestSpec"/g) ?? []).toHaveLength(1);
     expect(specs.match(/call\("deleteTestSpec"/g) ?? []).toHaveLength(1);
+  });
+
+  it("K1569-SH-003 足す小窓だけの形（spec-add-only.tsx）も useQueryClient の qc を渡して createSpec(ticketId, title, qc) を呼ぶ。qc の無い呼び方と口の直呼びは無い", () => {
+    expect(addOnly).toMatch(/import\s*\{[^}]*\buseQueryClient\b[^}]*\}\s*from\s*"@tanstack\/react-query"/);
+    expect(addOnly).toMatch(/useQueryClient\(\)/);
+    expect(addOnly).toMatch(/createSpec\(\s*ticketId\s*,\s*title\s*,\s*qc\s*\)/);
+    expect(addOnly).not.toMatch(/createSpec\(\s*ticketId\s*,\s*title\s*\)/);
+    expect(addOnly).not.toMatch(/call\("createTestSpec"/);
   });
 });
