@@ -288,7 +288,7 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
     const perMinute = deps.limits?.[operationId] ?? def.rateLimit.perMinute;
     let ctx = c.get("ctx");
     const repo = c.get("repo");
-    // 運営の人が呼ぶ本人の口（OPS_SELF_OPS・K-1316）。役の段と 3.1 の 2 か所だけで見る（ほかの段は変えない）
+    // 運営の人が呼ぶ本人の口（OPS_SELF_OPS：取り直し stepUp とログアウト signOut・K-1316・K-1564）。役の段と 3.1 の 2 か所だけで見る（ほかの段は変えない）
     const opsSelf = ctx.role === "ops" && OPS_SELF_OPS.has(operationId);
     // 1) 上限
     //    PC の印で来た要求は PC ごとに数える（同じ人の PC が何台あっても 1 台ずつの上限・代表の答え answer=431fc50df51b・K-355）
@@ -325,7 +325,7 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
         if (ctx.role === "ops" && !opsSelf) {
           // 運営が会社の人の口を呼ぶのは「中を見る」の読む口（GET）だけ。書く口は許可があっても 403・何も書かない
           //   （D-125.128「見るだけ」・K-1001。行の守りの 1 層に入口の 1 層を足す・G-02）
-          //   本人の口（OPS_SELF_OPS：取り直し stepUp だけ・K-1316）は許可なしで通す。書くのは運営の人のセッションだけ
+          //   本人の口（OPS_SELF_OPS：取り直し stepUp とログアウト signOut・K-1316・K-1564）は許可なしで通す。書くのは運営の人のセッションだけ
           if (def.method !== "GET") return err(c, 403, "forbidden", "FORBIDDEN");
           if (!(await repo.opsAllowed(ctx))) return err(c, 403, "forbidden", "FORBIDDEN");
         }
