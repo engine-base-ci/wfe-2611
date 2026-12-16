@@ -258,7 +258,7 @@ describe("K-1569 任せるの押しは新しい確認項目の数で決める（
     expect(count("delegateTicket")).toBe(0);
     expect(count("getTicket")).toBe(0);
     expect(onRun).not.toHaveBeenCalled();
-    expect((snapshot(id)).dialog).toBe(true);
+    expect(snapshot(id).dialog).toBe(true);
   });
 
   it("K1569-UN-009 足して読み直しが済んだ後（詳細の値は 0 のまま・器は 1）：小窓を出さず、任せる口を空の体 {} で 1 回呼び、201 の run_id で実行へ移る", async () => {
@@ -278,7 +278,7 @@ describe("K-1569 任せるの押しは新しい確認項目の数で決める（
     expect(bodyOf("delegateTicket")).toEqual({});
     expect(count("getTicket")).toBe(0);
     expect(onRun).toHaveBeenCalledWith(RUN);
-    expect((snapshot(id)).dialog).toBe(false);
+    expect(snapshot(id).dialog).toBe(false);
   });
 
   it("K1569-UN-010 足した直後・読み直しの答えの前に押す（操作の揺れ）：待つ間は busy で口を呼ばず、2 回目の押しは何もしない。答えの spec_count 1 で任せる口を {} で 1 回だけ呼ぶ", async () => {
@@ -294,8 +294,8 @@ describe("K-1569 任せるの押しは新しい確認項目の数で決める（
     const { d, onRun } = deps(qc, 0, id);
     const first = delegateFlow.start(d);
     await flush();
-    expect((snapshot(id)).busy).toBe(true);
-    expect((snapshot(id)).dialog).toBe(false);
+    expect(snapshot(id).busy).toBe(true);
+    expect(snapshot(id).dialog).toBe(false);
     expect(count("delegateTicket")).toBe(0);
     await delegateFlow.start(d);
     await flush();
@@ -384,7 +384,7 @@ describe("K-1569 任せるの押しは新しい確認項目の数で決める（
     const { d } = deps(qc, 1, id);
     await delegateFlow.start(d);
     expect(count("delegateTicket")).toBe(0);
-    expect((snapshot(id)).dialog).toBe(true);
+    expect(snapshot(id).dialog).toBe(true);
   });
 
   it("K1569-UN-015 器にそのチケットの鍵が無い：詳細の値で決める（0 は小窓・2 は {} で任せる）。器の spec_count が null（前の口）なら {} で任せる", async () => {
@@ -395,7 +395,7 @@ describe("K-1569 任せるの押しは新しい確認項目の数で決める（
     await delegateFlow.start(deps(client(), 0, a).d);
     expect(count("delegateTicket")).toBe(0);
     expect(count("getTicket")).toBe(0);
-    expect((snapshot(a)).dialog).toBe(true);
+    expect(snapshot(a).dialog).toBe(true);
     hide?.();
     const b = tid();
     showBand(b);
@@ -419,7 +419,7 @@ describe("K-1569 任せるの押しは新しい確認項目の数で決める（
     handlers.set("getTicket", async () => ok(detail(0)));
     handlers.set("delegateTicket", async () => ok({ run_id: RUN }, 201));
     await delegateFlow.start(deps(qc, 0, id).d);
-    expect((snapshot(id)).dialog).toBe(true);
+    expect(snapshot(id).dialog).toBe(true);
     void qc.invalidateQueries({ queryKey: key(id), exact: true, refetchType: "none" });
     calls.length = 0;
     await delegateFlow.start(deps(qc, 0, id).d);
@@ -444,7 +444,7 @@ describe("K-1569 字の検査（詳細と同じ問い合わせの鍵・欄が Qu
   const flow = readFileSync(join(root, "features/F5/delegate/use-delegate.ts"), "utf8");
   const BAND_IMPORT = /import\s*\{[^}]*\bticketKey\b[^}]*\}\s*from\s*"@\/features\/F5\/approve-complete\/band"/;
 
-  it("K1569-SH-001 use-test-specs.ts と use-delegate.ts は ticketKey を approve-complete/band から import し、鍵の字 \"k63\" を自分で書かない。読み直しは fetchLatest を使う", () => {
+  it('K1569-SH-001 use-test-specs.ts と use-delegate.ts は ticketKey を approve-complete/band から import し、鍵の字 "k63" を自分で書かない。読み直しは fetchLatest を使う', () => {
     for (const src of [specs, flow]) {
       expect(src).toMatch(BAND_IMPORT);
       expect(src).not.toMatch(/"k63"/);
