@@ -7,6 +7,10 @@
 //     3.1 権限の言葉の段（self は role member だけ）の 2 か所だけで、この 5 つの口のときゲストを通す（運営の OPS_SELF_OPS と同じ形）。
 //     ほかの社内の口（端末の一覧・パスキーの名前を変える・規約の同意・メンバーの一覧 ほか）はゲストに 403 FORBIDDEN のまま。
 //     社内の人・運営の人・PC の印のふるまいは変えない。読むのは要求の印のセッションの人だけ（ほかの人の設定は読めない）
+//   有効でないゲスト・止めた会社のゲスト（D-192.7・決める人 answer=e25382f58c32）：getMySecurity・startTwoFactor・confirmTwoFactor・stepUp は
+//     ゲストとして有効な人（K-878 の app.guest_ok() と同じ条件）にだけ開ける。入口は関門 C2 の repo.guestOk(ctx)（app.guest_ok() を 1 回引く）で見る。
+//     有効でないゲスト（所属 suspended・left、グループから外した・グループを消した）は 403 FORBIDDEN。判定が例外なら 503 E-PAGE-003（通す側に倒さない）。
+//     運営が止めた会社のゲストは社内の人と同じ 403 E-OPS-007（要求の解決の答え tenantStopped を読む）。signOut はどの状態でも通す
 //   ゲストは「本物の人を作り、所属の役割を requester に変え、ゲストのグループに入れる」形で作る（K-875 の guest-login.test.ts と同じ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -262,6 +266,14 @@ const enabled = async (userId: string) =>
     ])
   ).rows[0]!.on === true;
 const codeOf = async (r: Response) => (await json(r))["code"];
+/** そのゲストが入っているグループ */
+const groupOf = async (p: Person) =>
+  (
+    await admin.query<{ id: string }>(
+      "select guest_group_id as id from guest_group_members where member_id = $1 and deleted_at is null",
+      [p.memberId],
+    )
+  ).rows[0]!.id;
 
 beforeAll(async () => {
   await migrate(ADMIN, DB_PKG);
@@ -467,6 +479,63 @@ describe("K-1568 ゲストが自分のセキュリティの設定を読み、入
     const r = await req("GET", SECURITY, undefined, bearer(t));
     expect(r.status).toBe(401);
   });
+
+  it("K1568-API-018 有効でないゲスト（グループから外した・グループを消した・所属 suspended・所属 left）の生きているセッション：GET /api/v1/me/security と POST /api/v1/me/two-factor/enable は 403 FORBIDDEN（振る舞いに届かず two_factor_started は 0 行）。ログアウトは 201", async () => {
+    // 引き金を通さずに状態だけ替える（quiet）：生きているセッションが残った場合の入口の柵を見る（D-192.7）
+    const states: [string, (p: Person) => Promise<[string, unknown[]][]>][] = [
+      ["out", async (p) => [["update guest_group_members set deleted_at = now() where member_id = $1", [p.memberId]]]],
+      ["gone-group", async (p) => [["update guest_groups set deleted_at = now() where id = $1", [await groupOf(p)]]]],
+      [
+        "suspended",
+        async (p) => [
+          [
+            "update tenant_memberships set status = 'suspended' where tenant_id = $1 and member_id = $2",
+            [p.tenantId, p.memberId],
+          ],
+        ],
+      ],
+      [
+        "left",
+        async (p) => [
+          [
+            "update tenant_memberships set status = 'left' where tenant_id = $1 and member_id = $2",
+            [p.tenantId, p.memberId],
+          ],
+        ],
+      ],
+    ];
+    for (const [tag, sqls] of states) {
+      const g = await guest(`bad-${tag}`);
+      const t = await login(g);
+      expect((await sessionOf(t)).role, tag).toBe("client");
+      await quiet(await sqls(g));
+      const read = await req("GET", SECURITY, undefined, bearer(t));
+      expect([read.status, await codeOf(read)], `${tag} 読む`).toEqual([403, "FORBIDDEN"]);
+      const start = await req("POST", START, { password: PW }, bearer(t));
+      expect([start.status, await codeOf(start)], `${tag} 始める`).toEqual([403, "FORBIDDEN"]);
+      expect(await events(g, "two_factor_started"), tag).toBe(0);
+      const out = await req("POST", SIGN_OUT, {}, bearer(t));
+      expect(out.status, `${tag} ${await out.clone().text()}`).toBe(201);
+    }
+  });
+
+  it("K1568-API-019 運営が止めた会社（tenants.stopped_at）の有効なゲスト：GET /api/v1/me/security と POST /api/v1/me/two-factor/enable は 403 E-OPS-007（社内の人と同じ・two_factor_started は 0 行）。ログアウトは 201。止めた会社の社内の人の GET /api/v1/me/security も 403 E-OPS-007", async () => {
+    const g = await guest("stopped-co");
+    const t = await login(g);
+    await quiet([["update tenants set stopped_at = now() where id = $1", [g.tenantId]]]);
+    const read = await req("GET", SECURITY, undefined, bearer(t));
+    expect([read.status, await codeOf(read)]).toEqual([403, "E-OPS-007"]);
+    const start = await req("POST", START, { password: PW }, bearer(t));
+    expect([start.status, await codeOf(start)]).toEqual([403, "E-OPS-007"]);
+    expect(await events(g, "two_factor_started")).toBe(0);
+    const out = await req("POST", SIGN_OUT, {}, bearer(t));
+    expect(out.status, await out.clone().text()).toBe(201);
+    const staff = await person("stopped-staff");
+    const st = await login(staff);
+    await quiet([["update tenants set stopped_at = now() where id = $1", [staff.tenantId]]]);
+    const sr = await req("GET", SECURITY, undefined, bearer(st));
+    expect([sr.status, await codeOf(sr)]).toEqual([403, "E-OPS-007"]);
+  });
 });
 
 // ---- 入口だけのアプリ（契約の全 API・DB を使わない。authz.test.ts の appFor と同じ形） ----
@@ -476,11 +545,22 @@ const ctxFor = (role: TenantContext["role"]): TenantContext =>
   role === "anonymous"
     ? { tenantId: null, userId: null, role }
     : { tenantId: T, userId: U, role, stepUpAt: new Date() };
-type Flags = { termsPending?: boolean; mfaPending?: boolean; opsAllowed?: boolean };
+/** guestOk：関門の repo.guestOk の答え（"throw" は判定の所の例外）。stopped：要求の解決の答え tenantStopped（無ければ getter を置かない） */
+type Flags = {
+  termsPending?: boolean;
+  mfaPending?: boolean;
+  opsAllowed?: boolean;
+  guestOk?: boolean | "throw";
+  stopped?: boolean;
+};
 const probe = async (e: EndpointDef, role: TenantContext["role"], f: Flags = {}) => {
   let reached = false;
   const repo = {
     opsAllowed: async () => f.opsAllowed === true,
+    guestOk: async () => {
+      if (f.guestOk === "throw") throw new Error("判定の所が落ちた");
+      return f.guestOk !== false;
+    },
     hasColumn: () => false,
     can: async () => true,
     canAny: async () => true,
@@ -506,6 +586,7 @@ const probe = async (e: EndpointDef, role: TenantContext["role"], f: Flags = {})
     c.set("repo", repo);
     c.set("termsPending", f.termsPending === true);
     c.set("mfaPending", f.mfaPending === true);
+    if (f.stopped !== undefined) c.set("tenantStopped", async () => f.stopped === true);
     await next();
   });
   const m = e.method.toLowerCase() as "get" | "post" | "patch" | "delete" | "put";
@@ -567,5 +648,33 @@ describe("K-1568 入口の柵（入口だけのアプリ・契約の全 API）",
       if (id === "signOut") expect([t.status, t.reached], `${id} termsPending`).toEqual([418, true]);
       else expect([t.status, t.code, t.reached], `${id} termsPending`).toEqual([403, "E-AUTH-010", false]);
     }
+    // 同意し直しの画面の口（getMe・consentToTerms）はゲストに開けない（次の版）：同意し直し中・付けるまで進めない間とも 403 FORBIDDEN で届かない
+    for (const id of ["consentToTerms", "getMe"]) {
+      for (const f of [{ termsPending: true }, { mfaPending: true }] as Flags[]) {
+        const r = await probe(byId(id), "client", f);
+        expect([r.status, r.code, r.reached], `${id} ${JSON.stringify(f)}`).toEqual([403, "FORBIDDEN", false]);
+      }
+    }
   });
+
+  it.each(GUEST_OPEN.map((id) => [id] as const))(
+    "K1568-API-020 %s × 有効でないゲスト・止めた会社のゲスト・判定の例外（D-192.7）：signOut はどれでも届く。ほかの 4 つは 有効でない 403 FORBIDDEN・止めた会社 403 E-OPS-007・判定の例外 503 E-PAGE-003 で届かない。社内の人は repo.guestOk の答えで替わらない",
+    async (id) => {
+      const e = byId(id);
+      const cases: [Flags, number, string][] = [
+        [{ guestOk: false }, 403, "FORBIDDEN"],
+        [{ guestOk: true, stopped: true }, 403, "E-OPS-007"],
+        [{ guestOk: "throw" }, 503, "E-PAGE-003"],
+      ];
+      for (const [f, status, code] of cases) {
+        const r = await probe(e, "client", f);
+        if (id === "signOut") expect([r.status, r.reached], JSON.stringify(f)).toEqual([418, true]);
+        else expect([r.status, r.code, r.reached], JSON.stringify(f)).toEqual([status, code, false]);
+      }
+      const ok = await probe(e, "client", { guestOk: true, stopped: false });
+      expect([ok.status, ok.reached]).toEqual([418, true]);
+      const staff = await probe(e, "member", { guestOk: false });
+      expect([staff.status, staff.reached]).toEqual([418, true]);
+    },
+  );
 });
