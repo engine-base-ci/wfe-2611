@@ -8,12 +8,11 @@
 //     複製は元の「子チケット」と「つながり（派生先）」の 2 か所に出るので行はまとまり（見出し h3）の中で探す。口の読み直しの完了は答えの completed（getTicket の detailExtras）
 import { expect, type Locator, type Page, type Response } from "@playwright/test";
 import { API } from "./site";
-import { h1, readAs } from "./steps";
+import { answerOf, h1, readAs } from "./steps";
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const apiPath = (url: string): string => new URL(url).pathname;
-const answered = (page: Page, method: string, re: RegExp): Promise<Response> =>
-  page.waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())));
+/** 押す前に張る、その口の答えの待ち（steps.ts の answerOf・上限 ANSWER_MS・K-1571） */
+const answered = (page: Page, method: string, re: RegExp): Promise<Response> => answerOf(page, method, re);
 const UPDATE_RE = /^\/api\/v1\/tickets\/[^/]+$/;
 const BODY_RE = /^\/api\/v1\/tickets\/[^/]+\/body$/;
 const SPEC_ADD_RE = /^\/api\/v1\/tickets\/[^/]+\/test-specs$/;
