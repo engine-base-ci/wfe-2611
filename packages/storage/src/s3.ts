@@ -179,13 +179,19 @@ export async function checkBucketPrivate(o: PrivateCheck): Promise<"private" | "
 
 /** プロビジョニングの本体（K-133・infra/provision/bucket.ts から呼ぶ）。終わりの番号（0 か 1）を返す */
 export async function provisionBucket(
-  o: PrivateCheck & { releaseBase: string; log: (line: string) => void },
+  o: PrivateCheck & {
+    releaseBase: string;
+    log: (line: string) => void;
+    /** 配布物の頭が公開の置き場（GitHub の Releases）の形か（D-192.10・K-1572）。渡さなければ公開の置き場の形も止める */
+    releaseIsPublic?: (base: string) => boolean;
+  },
 ): Promise<0 | 1> {
   const made = await ensureBucket(o.client, o.bucket);
   const under = `${o.endpoint.replace(/\/+$/, "")}/${o.bucket}/`;
-  if (o.releaseBase && !`${o.releaseBase.replace(/\/+$/, "")}/`.startsWith(under)) {
+  const pub = !!o.releaseBase && (o.releaseIsPublic?.(o.releaseBase) ?? false);
+  if (o.releaseBase && !pub && !`${o.releaseBase.replace(/\/+$/, "")}/`.startsWith(under)) {
     o.log(
-      `[provision bucket] BRIDGE_RELEASE_BASE が置き場（${under}）の下にありません。BRIDGE_RELEASE_BASE=<STORAGE_ENDPOINT>/<STORAGE_BUCKET>/<頭> にする`,
+      `[provision bucket] BRIDGE_RELEASE_BASE が置き場（${under}）の下にも、公開の置き場の形にもありません。BRIDGE_RELEASE_BASE=<STORAGE_ENDPOINT>/<STORAGE_BUCKET>/<頭> か https://github.com/<持ち主>/<置き場>/releases/download/<札> にする`,
     );
     return 1;
   }
@@ -201,5 +207,6 @@ export async function provisionBucket(
     return 1;
   }
   o.log(`[provision bucket] ${o.bucket} @ ${o.endpoint}: ${made}・private`);
+  if (pub) o.log(`[provision bucket] 配布物の頭は公開の置き場（${o.releaseBase}）。会社の置き場の鍵で署名しない`);
   return 0;
 }

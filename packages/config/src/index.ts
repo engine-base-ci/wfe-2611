@@ -44,7 +44,7 @@ export interface Config {
   /** この接頭辞で始まる宛先には送らない（dev で自動テストが送出先の上限を食い潰さないため）。空なら必ず送る */
   mailSuppressPrefix: string;
   /** Bridge の配布物（インストーラ）の置き場。Kaname のサーバーから配る（D-015.6）。
-   *  空なら「まだ配布していません」。顧客に外のサービス（GitHub 等）を見せない */
+   *  空なら「まだ配布していません」。会社の置き場の下（非公開・署名つき）か、公開の置き場（publicReleaseBase の形・D-192.10） */
   bridgeReleaseBase: string;
   /** 配布物を置いた手元のフォルダ（署名・置き場が決まる前でも、ここから配れる）。本番では使わない */
   bridgeReleaseDir: string;
@@ -183,6 +183,24 @@ export function legalValues(env: Record<string, string | undefined> = process.en
       storageProvider: env["LEGAL_STORAGE_PROVIDER"] || null,
     },
   };
+}
+
+/** 配布物の頭が公開の置き場（GitHub の Releases）のときの持ち主・置き場・札（D-192.10・K-1572） */
+export interface PublicReleaseBase {
+  owner: string;
+  repo: string;
+  tag: string;
+}
+const PUBLIC_RELEASE =
+  /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})\/releases\/download\/([A-Za-z0-9._-]{1,128})$/;
+/** 配布物の頭が決めた公開の置き場の形 https://github.com/{持ち主}/{置き場}/releases/download/{札} なら、その 3 つ。ほかは null。
+ *  末尾の / を 1 つだけ外し、字そのもので見る（URL に直さない＝大文字の host・:443・人の名前・問い合わせ・# は通らない） */
+export function publicReleaseBase(base: string): PublicReleaseBase | null {
+  const m = PUBLIC_RELEASE.exec(base.endsWith("/") ? base.slice(0, -1) : base);
+  if (!m) return null;
+  const [, owner, repo, tag] = m as unknown as [string, string, string, string];
+  if (repo === "." || repo === ".." || tag === "." || tag === "..") return null;
+  return { owner, repo, tag };
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
