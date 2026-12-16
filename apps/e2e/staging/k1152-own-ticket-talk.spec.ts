@@ -145,7 +145,10 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
     "口の読み直しで 60 分",
   ).toBe(60);
   // 確認項目を 1 件足す（チェックは付けない）。f5-steps.ts の addSpecOnScreen（K-773 と同じ道具・写さない）
-  expect(await addSpecOnScreen(page, "請求書の宛名が経理部 山田様になっている"), "確認項目を足す口が受ける（201）").toBe(201);
+  expect(
+    await addSpecOnScreen(page, "請求書の宛名が経理部 山田様になっている"),
+    "確認項目を足す口が受ける（201）",
+  ).toBe(201);
   // 完了の小窓で終える（状態の選ぶ欄の「完了」が完了の小窓を開く）
   await kPick(page, stageBox(page), "完了");
   // 製品は、本文の未チェックの taskItem（「- [ ] 」）か確認項目の未チェックが 1 件以上あれば完了の小窓（K-572・complete-dialog.tsx）を出す。
