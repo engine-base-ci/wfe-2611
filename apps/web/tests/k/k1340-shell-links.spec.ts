@@ -4,11 +4,13 @@
 //   見張り：押す前に window.__k1340 を置き（読み直すと消える）、描きの回ごとに左のメニューが在るかを数える。
 //   本文の口の答えは問わない（外枠だけを見る）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1340.md の表と 1 対 1
+//   v1.0.6.1（K-1563・D-192.1）：運営の左のメニューはできることに無い項目を出さない。UI-004・007 が押す［お知らせ］は notice を持つ人にだけ出るので、
+//   運営の外枠の答えを既定のできること（inquiry・money）に notice を足した人にした（押す物・見る物は替えない・11_tickets/K-1563.md「前からの試験を替えた所」）
 import { expect, test, type Page } from "@playwright/test";
 import { mockShell, pathCalls } from "./f7-shell-mock";
 import { me, meBody } from "./f10-ops-kit";
 import { mockList, open } from "./list-mock";
-import { local, MENU as OPS_MENU, mockOps, signInOps } from "./ops-mock";
+import { local, MENU as OPS_MENU, mockOps, shellOf, signInOps, uid } from "./ops-mock";
 
 const MEMBER_MENU = 'nav[aria-label="メニュー"]';
 
@@ -54,6 +56,15 @@ async function openMember(page: Page, path = "/tickets", width = 1440) {
   // 767 以下は左のメニューを出さず（display: none）下のタブに替わる（K138-SH-014）
   await expect(page.locator(width >= 768 ? MEMBER_MENU : 'nav[aria-label="下のタブ"]')).toBeVisible();
   await expect(page.locator("#k-main h1").first()).toBeVisible();
+  return m;
+}
+/** 運営の外枠の作り物：既定のできること（inquiry・money）に notice を足した人（左のメニューに［お知らせ］が出る・D-192.1） */
+async function mockOpsWithNotice(page: Page) {
+  const m = await mockOps(page);
+  m.on.shell = () => ({
+    status: 200,
+    body: { data: shellOf({ operator: { member_id: uid(0x9a1), caps: ["inquiry", "money", "notice"] } }) },
+  });
   return m;
 }
 // 左のメニューの行き先は、数の印（aria-label「N 件」・本線の前から）があると名前が「承認待ち 2 件」になる。名前の頭と数の印だけを許して当てる（前例 k138-shell.spec.ts の /^承認待ち/）
@@ -105,7 +116,7 @@ test("K1340-UI-004 運営・/ops で左の［お知らせ］：/ops/notices・�
   page,
   baseURL,
 }) => {
-  await mockOps(page);
+  await mockOpsWithNotice(page);
   await signInOps(page, local(baseURL), "/ops", 1440);
   await expect(page.locator(OPS_MENU)).toBeVisible();
   await watch(page, OPS_MENU);
@@ -148,7 +159,7 @@ test("K1340-UI-006 社内・左の［承認待ち］を 2 回続けて押す：/
 const DRAWER = "#k-op-drawer";
 const SCRIM = ".k-op-scrim";
 async function openOpsDrawer(page: Page, baseURL: string | undefined) {
-  await mockOps(page);
+  await mockOpsWithNotice(page);
   await signInOps(page, local(baseURL), "/ops", 375);
   await page.getByRole("button", { name: "メニューを開く", exact: true }).click();
   await expect(page.locator(DRAWER)).toBeVisible();
