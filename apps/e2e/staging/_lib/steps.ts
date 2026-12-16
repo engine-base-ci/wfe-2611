@@ -5,8 +5,10 @@
 //   入り方（メールのリンクで入る・2 段階を付ける・ログイン）は auth-steps.ts の 1 か所（K-1551：前の enterByLink は付けるまで進めないの画面を通らず、
 //   loginByForm は今のログインの画面に無い「ログイン」のボタンを押していたので消した）。
 //   ここは進むための 1 歩だけを持つ。行の期待結果の確かめは試験（k65-walking-skeleton.spec.ts）に書く
+//   K-1571：押した後に口の答えを待つのは answerOf・pressFor の 1 か所（上限 ANSWER_MS。押しても口が呼ばれなければ試験の上限まで待たずに
+//   「押したが <口> が呼ばれない」で落とす）。確認項目 0 件の小窓（K-573）を越えて任せるのは delegateWithReason の 1 か所
 import { randomBytes } from "node:crypto";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { errors, expect, type Locator, type Page, type Response } from "@playwright/test";
 import { API } from "./site";
 
 export interface Person {
@@ -34,6 +36,36 @@ export const pathOf = (page: Page): string => new URL(page.url()).pathname;
 export const h1 = (page: Page, name: string): Locator => page.getByRole("heading", { level: 1, name });
 const apiPath = (url: string): string => new URL(url).pathname;
 
+/** 押した後に口の答えを待つ上限（K-1571）。staging の口は遅い回でも数秒で答える。押しても口が呼ばれない時は、
+ *  試験の上限（240〜480 秒）まで待たずにこの上限で落とす（staging の回 49721846176 の「時間切れ」3 本はこれが無かった） */
+export const ANSWER_MS = 30_000;
+/** method と道 re（/api/v1/… の道）に合う口の答えを、上限 ANSWER_MS で待つ（押す前に呼ぶ）。上限までに来なければ
+ *  「押したが <what> が呼ばれない」の Error で投げる（住所は出さない：what は呼ぶ側の名前か、method と道の形） */
+export function answerOf(page: Page, method: string, re: RegExp, what = `${method} ${re.source}`): Promise<Response> {
+  return page
+    .waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())), { timeout: ANSWER_MS })
+    .then(
+      (r) => r,
+      (e: unknown) => {
+        if (e instanceof errors.TimeoutError)
+          throw new Error(`押したが ${what} の口が ${ANSWER_MS / 1000} 秒のうちに呼ばれない`);
+        throw e;
+      },
+    );
+}
+const ignore = (): void => undefined;
+/** button を押し、その口（method・道が re に合う）の答えを返す（上限 ANSWER_MS）。押すのが投げたら待ちを捨てて同じ Error で投げる */
+export async function pressFor(page: Page, button: Locator, method: string, re: RegExp, what?: string): Promise<Response> {
+  const answered = answerOf(page, method, re, what);
+  try {
+    await button.click();
+  } catch (e) {
+    answered.then(ignore, ignore);
+    throw e;
+  }
+  return answered;
+}
+
 /** 登録の画面に書いて「次へ」を押す。登録の口（POST /api/v1/auth/sign-up）の答えの番号を返す */
 export async function submitSignup(page: Page, p: Person): Promise<number> {
   await page.goto("/signup");
@@ -41,11 +73,8 @@ export async function submitSignup(page: Page, p: Person): Promise<number> {
   await page.getByLabel("名前", { exact: true }).fill(p.name);
   await page.getByLabel("会社・チームの名前", { exact: true }).fill(p.company);
   await page.getByLabel("パスワード", { exact: true }).fill(p.password);
-  const answered = page.waitForResponse(
-    (r) => r.request().method() === "POST" && apiPath(r.url()) === "/api/v1/auth/sign-up",
-  );
-  await page.getByRole("button", { name: "次へ（メールを確かめる）" }).click();
-  return (await answered).status();
+  const button = page.getByRole("button", { name: "次へ（メールを確かめる）" });
+  return (await pressFor(page, button, "POST", /^\/api\/v1\/auth\/sign-up$/, "登録")).status();
 }
 /** ブラウザが持つログインの印（kaname.token）があるか。印そのものは返さない */
 export const hasLoginMark = (page: Page): Promise<boolean> =>
@@ -204,12 +233,51 @@ export const approveBtn = (page: Page): Locator =>
   execBand(page).getByRole("button", { name: "承認して送る", exact: true });
 export const completeBtn = (page: Page): Locator => page.getByRole("button", { name: "完了にする", exact: true });
 
-/** ボタンを押し、その口（POST・道が re に合う）の答えの番号を返す。押した結果を口の答えで確かめる */
+/** ボタンを押し、その口（POST・道が re に合う）の答えの番号を返す（上限 ANSWER_MS・pressFor）。押した結果を口の答えで確かめる */
 export async function clickAndAnswer(page: Page, button: Locator, re: RegExp): Promise<number> {
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && re.test(apiPath(r.url())));
-  await button.click();
-  return (await answered).status();
+  return (await pressFor(page, button, "POST", re)).status();
 }
 export const DELEGATE_RE = /^\/api\/v1\/tickets\/[^/]+\/delegate$/;
+/** 確認項目 0 件で「AI に任せる」を押すと出る小窓（K-573・no-specs-dialog.tsx の題「AI に任せる」） */
+export const noSpecsDialog = (page: Page): Locator => page.getByRole("dialog", { name: "AI に任せる", exact: true });
+export interface Delegated {
+  /** 任せる口の答えの番号 */
+  status: number;
+  /** 確認項目 0 件の小窓が先に出て、理由を書いて越えたか */
+  noSpecs: boolean;
+}
+/** 題の行の「AI に任せる」を押して任せる（K-65 の任せる手順を共通にした物・K-1571）。押した後、任せる口が答えるか、
+ *  確認項目 0 件の小窓（K-573：確認項目がちょうど 0 件なら口を呼ばずに小窓を開く・use-delegate.ts の start）が出るのを上限 ANSWER_MS で待つ。
+ *  小窓が先なら「確認項目を使わない理由」に reason を書いて「理由を書いて任せる」を押し、任せる口の答えを上限 ANSWER_MS で待つ。
+ *  どちらも来なければ「押したが…」で落ちる（試験の上限まで待たない）。小窓が出たかを返すので、呼ぶ側は確認項目の数から出るはずかを確かめる */
+export async function delegateWithReason(page: Page, reason: string): Promise<Delegated> {
+  const seen = { status: null as number | null };
+  const on = (r: Response): void => {
+    if (r.request().method() === "POST" && DELEGATE_RE.test(apiPath(r.url()))) seen.status = r.status();
+  };
+  const got = (): number | null => seen.status;
+  page.on("response", on);
+  try {
+    await delegateBtn(page).click();
+    const dialog = noSpecsDialog(page);
+    await expect
+      .poll(async () => got() !== null || (await dialog.isVisible()), {
+        message: "押したが 任せる口が呼ばれず、確認項目 0 件の小窓も出ない",
+        timeout: ANSWER_MS,
+      })
+      .toBe(true);
+    const noSpecs = got() === null;
+    if (noSpecs) {
+      await dialog.getByRole("textbox", { name: "確認項目を使わない理由" }).fill(reason);
+      await dialog.getByRole("button", { name: "理由を書いて任せる", exact: true }).click();
+      await expect
+        .poll(got, { message: "小窓の「理由を書いて任せる」を押したが 任せる口が呼ばれない", timeout: ANSWER_MS })
+        .not.toBeNull();
+    }
+    return { status: got() ?? 0, noSpecs };
+  } finally {
+    page.off("response", on);
+  }
+}
 export const APPROVE_RE = /^\/api\/v1\/approvals\/[^/]+\/approve$/;
 export const COMPLETE_RE = /^\/api\/v1\/tickets\/[^/]+\/complete$/;
