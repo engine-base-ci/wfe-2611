@@ -57,6 +57,8 @@ const MSG = {
 const BODY = { purpose: "先方に出す見積のたたき台を作って送る", done: "先方が見積を受け取った", todo: "見積を作る" };
 /** 02 が 01 の会社のチケットを開こうとするため、01 のチケットの id を渡す（同じ働き手の中だけ・書き出さない） */
 const shared: { id01: string | null } = { id01: null };
+// 02 は 01 が作ったチケットを読む（shared.id01）。01 が赤なら 02 は「前が赤で流せず」にする（K-1571：前は 02 が 0.01 秒で赤に数えられた）
+test.describe.configure({ mode: "serial" });
 
 /** 登録の画面 → Resend の記録の確認のメールのリンク →（2 段階）→ /tickets */
 async function signUp(page: Page, p: Person): Promise<void> {
