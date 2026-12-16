@@ -46,7 +46,7 @@ vi.mock("@/lib/auth/ext", () => ({ me: async () => ({}) }));
 vi.mock("@/lib/auth/session", () => ({ useSession: () => ({ session: st.session }) }));
 vi.mock("@/lib/pending-route", () => ({ pendingRoute: (p: string) => p }));
 
-import { RequireRole, rolesOfRoleId, useMyRoles } from "@/lib/auth/role";
+import { RequireRole, navRoleOfRoleId, rolesOfRoleId, useMyRoles } from "@/lib/auth/role";
 import { NAV as LEGACY, type ScreenId } from "@/lib/nav.legacy";
 import { NAV } from "@/lib/nav";
 
@@ -207,6 +207,59 @@ describe("見えない画面の門（RequireRole）", () => {
       st.me = { isPending: false, isError: true, data: undefined };
       expect(useMyRoles(), String(status)).toEqual({ roles: ["R1", "R2"], isGuest: false });
       expect(gate("members"), String(status)).toContain("data-k1566");
+    }
+  });
+});
+
+describe("左のメニューの役（ticket-shell.tsx は役の表を写さず role.tsx の 1 つの関数を使う）", () => {
+  it("K1566-UN-012 navRoleOfRoleId：owner・admin は R1、member・manager・staff は R3、viewer は R4、ops は R6、requester・null・undefined・空の字・unknown-role・constructor・__proto__ は役なし（undefined）。ticket-shell.tsx に写しの表 ROLE_OF が無く、role.tsx の navRoleOfRoleId を使う", () => {
+    const want: [string | null | undefined, string | undefined][] = [
+      ["owner", "R1"],
+      ["admin", "R1"],
+      ["member", "R3"],
+      ["manager", "R3"],
+      ["staff", "R3"],
+      ["viewer", "R4"],
+      ["ops", "R6"],
+      ["requester", undefined],
+      [null, undefined],
+      [undefined, undefined],
+      ["", undefined],
+      ["unknown-role", undefined],
+      ["constructor", undefined],
+      ["__proto__", undefined],
+    ];
+    for (const [id, role] of want) expect(navRoleOfRoleId(id), JSON.stringify(id)).toBe(role);
+    const shell = readFileSync(join(WEB, "features/F4/create-ticket/ticket-shell.tsx"), "utf8");
+    expect(shell).not.toMatch(/\bROLE_OF\b/);
+    expect(shell).toMatch(/import \{[^}]*\bnavRoleOfRoleId\b[^}]*\} from "@\/lib\/auth\/role"/);
+    expect(shell).toMatch(/navRoleOfRoleId\(roleId\)/);
+  });
+});
+
+describe("役割を変えた人（K-1573 の後の /me の答えを受けた画面の側・D-192.8）", () => {
+  it("K1566-UN-013 メンバーで招いて役割を変える口で管理者にした人（K-1573 の後の /me の role_id が admin）は members・credentials の中身を描き、チケットの設定・メンバーの 1 人・AI のつなぎ・節目を作るの値に当たり、左のメニューの役は R1。管理者で招いて後からメンバー・マネージャーにした人（role_id member・manager）は「この権限では見えない」で、左のメニューの役は R3", () => {
+    meIs("admin");
+    expect(useMyRoles()).toEqual({ roles: ["R1", "R2"], isGuest: false });
+    for (const sc of ["members", "credentials"] as const) {
+      const html = gate(sc);
+      expect(html, sc).toContain("data-k1566");
+      expect(html, sc).not.toContain("この権限では見えない");
+    }
+    for (const [file, name] of [
+      ["features/F9/settings/settings-page.tsx", "ADMIN_ROLES"],
+      ["features/F10/invite/members-page.tsx", "CAN_SEE"],
+      ["features/F10/member/member-page.tsx", "ADMIN_ROLES"],
+      ["features/F10/ai/ws-ai-screen.tsx", "ADMIN_ROLE"],
+      ["features/F4/create-ticket/create-masters.ts", "ADMIN_ROLES"],
+    ] as const)
+      expect(sees("admin", rolesIn(file, name)), file).toBe(true);
+    expect(navRoleOfRoleId("admin")).toBe("R1");
+    for (const id of ["member", "manager"]) {
+      meIs(id);
+      expect(gate("members"), id).toContain("この権限では見えない");
+      expect(gate("members"), id).not.toContain("data-k1566");
+      expect(navRoleOfRoleId(id), id).toBe("R3");
     }
   });
 });
