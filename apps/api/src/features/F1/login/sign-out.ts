@@ -3,6 +3,7 @@
 //   閉じるのはその画面のセッションだけ：sessions の行を理由 logout で閉じてから認証側のセッションを消す（部品の signOut・この順なので半分だけ閉じない）。
 //   同じ人の別のブラウザと PC（Bridge）のセッションは閉じない（D-125.140・D-128.121）。
 //   入口で解けたのに部品のセッションがもう無い（同時に 2 回押した 2 つ目）は 401。閉じる所の失敗は 500（ログには種類だけ・印は出さない）
+//   運営の人のセッション（入り方 passkey・ops_setup）も同じ閉じ方。会社の文脈（ctx.tenantId）は使わない・運営の記録にも会社の記録にも書かない（K-1564）
 import { signOut } from "@kaname/auth/resolver";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
@@ -26,6 +27,9 @@ export function signOutFeature(d: Pick<LoginDeps, "auth" | "appPool">) {
     try {
       if (!(await alive(headers))) return unauthenticated;
       await signOut(d.auth, d.appPool, headers);
+      // 部品の signOut は認証側のセッションを消す所（手順 S2）の失敗をログに出して握る。消えずに残っていれば S2 の失敗として 500。
+      //   S1 で閉じた sessions の行は戻さない（閉じた側に倒す・その印はもう解けない・K-1564 の K1564-API-016）
+      if (await alive(headers)) throw new Error("auth session left after sign-out");
       return { status: 201, body: { data: { signed_out: true } } };
     } catch (e) {
       // 同時に押したもう一方が先に閉じた：もう無いので 401（500 にしない）
