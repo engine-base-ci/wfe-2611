@@ -1,4 +1,4 @@
-// K-1572「Bridge の配布物を公開の置き場（GitHub の Releases）に置いて配る」の試験（実装より先に積む・D-192.7）。
+// K-1572「Bridge の配布物を公開の置き場（GitHub の Releases）に置いて配る」の試験（実装より先に積む・D-192.10）。
 //   配布物の頭（BRIDGE_RELEASE_BASE）が https://github.com/<持ち主>/<置き場>/releases/download/<札> の形のときだけ、
 //   会社の置き場（STORAGE_*）の鍵で署名せず、口が 1 回だけ GitHub を引いて 302 の先（GitHub が出す期限つきの署名つきの URL）を渡す。
 //   ほかの外の URL は今までどおり止める（provision は 1・受け取りは E-PAGE-007）。
