@@ -59,6 +59,13 @@ const latePage = (late: number, cardPx: number) =>
         : `<script>setTimeout(() => { document.getElementById("slot").outerHTML = ${JSON.stringify(content(cardPx))}; }, ${late});</script>`),
   );
 
+/** 本番の側：一覧の行 2 個とカード 1 個は最初から出ている（当たった数は最初から同じ）。カードの高さだけ 60px で、grow ミリ秒後に 288px に替わる */
+const growPage = (grow: number) =>
+  dataUrl(
+    `<main><h1>見出し</h1>${content(60)}</main>` +
+      `<script>setTimeout(() => { document.querySelector(".t-card").style.height = "288px"; }, ${grow});</script>`,
+  );
+
 /** 本番の側：最初から下絵と同じ。turn ミリ秒後にカードの高さが 60px に替わる */
 const turningPage = (turn: number) =>
   dataUrl(
@@ -189,6 +196,14 @@ async function lateDiffer(run: Tool, browser: Browser) {
   expect(spent).toBeGreaterThanOrEqual(SETTLE_LIMIT_MS - SLACK_MS);
 }
 
+/** ④ 数は最初から同じで、カードの高さだけ 60px から LATE_MS 後に 288px に替わる → bad は空（数が合った後も値を読み直す・K452-UI-024 の形） */
+async function growSame(run: Tool, browser: Browser) {
+  test.setTimeout(SETTLE_LIMIT_MS + 45_000);
+  const out = await run(viaMock(browser), ID, W, driveTo(growPage(LATE_MS)), OPTS);
+  expect(out.bad, out.bad.join("\n")).toEqual([]);
+  expect(out.rows).toContainEqual({ part: "card", prop: "height", canvas: "288px", app: "288px", ok: true });
+}
+
 /** ③ 最初から下絵と同じ頁 → 1 回読んで返す（TURN_MS 後に替わる高さ 60px を読まない） */
 async function sameFirst(run: Tool, browser: Browser) {
   test.setTimeout(45_000);
@@ -297,6 +312,27 @@ test("K1565-BR-015 matchMock：下絵の頁が 500 を返す → 「モック k1
   ).catch((e: unknown) => e);
   expect(String(err)).toContain(`モック ${ID}`);
   expect(opened).toBe(false);
+});
+
+test("K1565-BR-016 matchMock：数は最初から同じで、カードの高さが 60px から 1500 ミリ秒後に 288px に替わる → bad は空", async ({
+  browser,
+}) => {
+  await growSame(TOOLS.matchMock, browser);
+});
+test("K1565-BR-017 matchF9：数は最初から同じで、カードの高さが 60px から 1500 ミリ秒後に 288px に替わる → bad は空", async ({
+  browser,
+}) => {
+  await growSame(TOOLS.matchF9, browser);
+});
+test("K1565-BR-018 matchWs：数は最初から同じで、カードの高さが 60px から 1500 ミリ秒後に 288px に替わる → bad は空", async ({
+  browser,
+}) => {
+  await growSame(TOOLS.matchWs, browser);
+});
+test("K1565-BR-019 matchUser：数は最初から同じで、カードの高さが 60px から 1500 ミリ秒後に 288px に替わる → bad は空", async ({
+  browser,
+}) => {
+  await growSame(TOOLS.matchUser, browser);
 });
 
 // ── 4 つの道具が同じ共通の関数を通る（字を読む） ──
