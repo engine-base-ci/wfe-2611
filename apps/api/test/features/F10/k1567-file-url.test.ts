@@ -38,18 +38,22 @@ const data = async (r: Response): Promise<Row> => {
   expect(r.status, await r.clone().text()).toBeLessThan(300);
   return (await h.json(r)).data as Row;
 };
-const avatarUrl = async (p: P): Promise<string> =>
-  String(((await data(await h.call(p, "GET", "/me")))["member"] as { avatar: { url: unknown } }).avatar.url);
-const putFace = async (p: P, bytes: Uint8Array): Promise<string> =>
-  String(((await data(await h.call(p, "POST", "/me/avatar", { form: form(bytes) })))["avatar"] as Row)["url"]);
-const putLogo = async (p: P, bytes: Uint8Array): Promise<string> =>
-  String(
-    ((await data(await h.call(p, "POST", "/workspace/logo", { form: form(bytes, "logo.png") })))["logo"] as Row)[
-      "url"
-    ],
-  );
-const settingsLogo = async (p: P): Promise<Row> =>
-  ((await data(await h.call(p, "GET", "/workspace")))["workspace"] as { logo: Row }).logo;
+async function avatarUrl(p: P): Promise<string> {
+  const d = await data(await h.call(p, "GET", "/me"));
+  return String((d["member"] as { avatar: Row }).avatar["url"]);
+}
+async function putFace(p: P, bytes: Uint8Array): Promise<string> {
+  const d = await data(await h.call(p, "POST", "/me/avatar", { form: form(bytes) }));
+  return String((d["avatar"] as Row)["url"]);
+}
+async function putLogo(p: P, bytes: Uint8Array): Promise<string> {
+  const d = await data(await h.call(p, "POST", "/workspace/logo", { form: form(bytes, "logo.png") }));
+  return String((d["logo"] as Row)["url"]);
+}
+async function settingsLogo(p: P): Promise<Row> {
+  const d = await data(await h.call(p, "GET", "/workspace"));
+  return (d["workspace"] as { logo: Row }).logo;
+}
 const avatarRef = async (p: P) =>
   (await h.one<{ r: string | null }>("select avatar_ref as r from members where id = $1", [p.id])).r;
 const logoRef = async (tenantId: string) =>
@@ -61,9 +65,9 @@ function expectApiFileUrl(url: string, ref: string): URL {
   expect(u.origin, url).toBe(BASE);
   expect(u.pathname.startsWith(`${FILES_MOUNT}/files/`), url).toBe(true);
   expect(decodeURIComponent(u.pathname.slice(`${FILES_MOUNT}/files/`.length))).toBe(ref);
-  expect(h.store().verifySigned(ref, Number(u.searchParams.get("exp")), String(u.searchParams.get("sig")))).toBe(
-    true,
-  );
+  const exp = Number(u.searchParams.get("exp"));
+  const sig = String(u.searchParams.get("sig"));
+  expect(h.store().verifySigned(ref, exp, sig)).toBe(true);
   return u;
 }
 /** 受け口（GET /api/auth-ext/files/:ref）を、この土台の置き場で立てて叩く */
@@ -77,12 +81,14 @@ async function open(url: string, now?: number): Promise<Response> {
     spy?.mockRestore();
   }
 }
+/** 受け口の証跡（object.get）のうち、その参照・その主の行の数 */
+const GETS_SQL = [
+  "select count(*) as n from audit_events",
+  "where tenant_id = $1 and action = 'object.get' and target_id = $2 and actor_member_id = $3",
+].join(" ");
 const bytesOf = async (r: Response) => new Uint8Array(await r.arrayBuffer());
 const gets = (tenantId: string, ref: string, actor: string) =>
-  h.num(
-    "select count(*) as n from audit_events where tenant_id = $1 and action = 'object.get' and target_id = $2 and actor_member_id = $3",
-    [tenantId, ref, actor],
-  );
+  h.num(GETS_SQL, [tenantId, ref, actor]);
 /** 請求の月は試験ごとに分ける（同じ会社・同じ月に出した請求書は 1 枚・invoices_tenant_period_uq） */
 let months = 0;
 async function issuedInvoice(p: P, o: { deleted?: boolean } = {}): Promise<{ id: string; ref: string }> {
@@ -124,11 +130,9 @@ describe("K-1567 期限つきのファイルの住所（口の答え）", () => 
     const read = await settingsLogo(w.admin);
     expect(read["kind"]).toBe("image");
     expectApiFileUrl(String(read["url"]), ref);
-    const renamed = (
-      (await data(await h.call(w.admin, "PATCH", "/workspace", { body: { name: `K1567-${randomUUID().slice(0, 6)}` } })))[
-        "workspace"
-      ] as { logo: Row }
-    ).logo;
+    const name = `K1567-${randomUUID().slice(0, 6)}`;
+    const patched = await data(await h.call(w.admin, "PATCH", "/workspace", { body: { name } }));
+    const renamed = (patched["workspace"] as { logo: Row }).logo;
     expectApiFileUrl(String(renamed["url"]), ref);
     const r = await open(String(read["url"]));
     expect(r.status, await r.clone().text()).toBe(200);
@@ -152,7 +156,8 @@ describe("K-1567 期限つきのファイルの住所（口の答え）", () => 
   it("K1567-API-007 署名を作れない（avatar_ref が別の会社の参照）：GET /me は 200・avatar は { kind: text, initial, url: null }（頭の無い道も口の住所だけの字も返さない）", async () => {
     await h.ready();
     const w = await h.world();
-    await h.rows("update members set avatar_ref = $1 where id = $2", [refOf(w.other.tenantId, randomUUID()), w.member.id]);
+    const foreign = refOf(w.other.tenantId, randomUUID());
+    await h.rows("update members set avatar_ref = $1 where id = $2", [foreign, w.member.id]);
     try {
       const r = await h.call(w.member, "GET", "/me");
       expect(r.status).toBe(200);
@@ -282,9 +287,11 @@ describe("K-1567 受け口（GET /api/auth-ext/files/:ref）で開く", () => {
 describe("K-1567 共通の関数 filesUrl と同じ形の所", () => {
   it("K1567-API-006 filesUrl：口の住所の末尾の / の有り無しで同じ字・画面と同じ住所（開発の形）でも頭を付ける・口の住所が空なら道のまま", () => {
     const path = "/files/tenants%2Fa%2Fb?exp=1&sig=s";
-    expect(filesUrl("http://localhost:3001", path)).toBe("http://localhost:3001/api/auth-ext/files/tenants%2Fa%2Fb?exp=1&sig=s");
-    expect(filesUrl("http://localhost:3001/", path)).toBe("http://localhost:3001/api/auth-ext/files/tenants%2Fa%2Fb?exp=1&sig=s");
-    expect(filesUrl("http://localhost:3123", path)).toBe("http://localhost:3123/api/auth-ext/files/tenants%2Fa%2Fb?exp=1&sig=s");
+    const api = "http://localhost:3001/api/auth-ext/files/tenants%2Fa%2Fb?exp=1&sig=s";
+    const web = "http://localhost:3123/api/auth-ext/files/tenants%2Fa%2Fb?exp=1&sig=s";
+    expect(filesUrl("http://localhost:3001", path)).toBe(api);
+    expect(filesUrl("http://localhost:3001/", path)).toBe(api);
+    expect(filesUrl("http://localhost:3123", path)).toBe(web);
     expect(filesUrl("", path)).toBe(path);
     expect(filesUrl(undefined, path)).toBe(path);
     expect(FILES_MOUNT).toBe("/api/auth-ext");
@@ -297,17 +304,16 @@ describe("K-1567 共通の関数 filesUrl と同じ形の所", () => {
       .filter((f) => f !== "apps/api/src/hooks/billing-read.ts")
       .filter((f) => /\.signUrl\(/.test(readFileSync(join(ROOT, f), "utf8")))
       .sort();
-    expect(files).toEqual(
-      [
-        "apps/api/src/auth/artifacts.ts",
-        "apps/api/src/features/F10/me/avatar.ts",
-        "apps/api/src/features/F10/me/member-shape.ts",
-        "apps/api/src/features/F10/workspace/logo.ts",
-        "apps/api/src/features/F10/workspace/settings.ts",
-        "apps/api/src/features/F12/billing/read.ts",
-        "apps/api/src/features/F5/delegate/job-file.ts",
-      ].sort(),
-    );
+    const want = [
+      "apps/api/src/auth/artifacts.ts",
+      "apps/api/src/features/F10/me/avatar.ts",
+      "apps/api/src/features/F10/me/member-shape.ts",
+      "apps/api/src/features/F10/workspace/logo.ts",
+      "apps/api/src/features/F10/workspace/settings.ts",
+      "apps/api/src/features/F12/billing/read.ts",
+      "apps/api/src/features/F5/delegate/job-file.ts",
+    ];
+    expect(files).toEqual([...want].sort());
     for (const f of files) {
       const src = readFileSync(join(ROOT, f), "utf8");
       expect(src, f).toMatch(/\bfilesUrl\(/);
