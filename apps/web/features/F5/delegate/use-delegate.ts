@@ -1,6 +1,7 @@
 "use client";
 // AI に任せる流れ（K-62 の帯から移した・K-573 で確認項目 0 件の小窓を足した）。押すたびに：
-//   1. 確認項目がちょうど 0 件（getTicket の spec_count === 0）なら、任せる口を呼ばずに小窓を開く。1 件以上・null・無い（前の口）は空の体 {} で口を呼ぶ（口が最後の砦・K-565）
+//   1. 確認項目がちょうど 0 件（getTicket の spec_count === 0）なら、任せる口を呼ばずに小窓を開く。1 件以上・null・無い（前の口）は空の体 {} で口を呼ぶ（口が最後の砦・K-565）。
+//      数は器 ticketKey の新しい値。読み直しの途中・古い印なら待つ（K-1569）
 //   2. 小窓の「理由を書いて任せる」→ 体 { no_spec_reason: <前後の空白を落とした理由> } で同じ口を呼ぶ
 //   3. 口の答え：201 は閉じて実行へ。409 E-CONF-020（画面は 1 件と思っていたが口は 0 件）は小窓を開き詳細を読み直す。
 //      409 E-CONF-013（もう走っている）・E-CONF-014（任せられない段）は小窓を閉じて帯に知らせ。それ以外は、小窓から送ったなら小窓の中に、
@@ -12,7 +13,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { errorCodeOf } from "@/components/k/error-of";
+import { readTicket, ticketKey } from "@/features/F5/approve-complete/band";
 import { call } from "@/lib/api/call";
+import { fetchLatest } from "@/lib/api/fetch-latest";
 import { fetchRuns } from "./use-run";
 
 /** 理由の字数の上限（口の契約と同じ・K-565） */
@@ -158,11 +161,38 @@ async function send(d: DelegateDeps, reason?: string): Promise<void> {
   }
 }
 
+/** 押した時の確認項目の数（K-1569）：器 ticketKey が古い印か読み直しの途中なら、送っている形で読み直しを待つ（失敗は undefined＝口に任せる）。
+ *  器に spec_count の鍵が在ればその値、無ければ画面が持つ値 */
+async function specCountNow(d: DelegateDeps): Promise<number | null | undefined> {
+  const id = d.ticketId;
+  const st = d.qc.getQueryState(ticketKey(id));
+  if (st && (st.isInvalidated || st.fetchStatus === "fetching")) {
+    write(id, { busy: true });
+    try {
+      const t = await fetchLatest(d.qc, {
+        queryKey: ticketKey(id),
+        queryFn: () => readTicket<{ spec_count?: number | null }>(id),
+        retry: false,
+      });
+      return t.spec_count;
+    } catch {
+      return undefined;
+    }
+  }
+  const data = d.qc.getQueryData(ticketKey(id)) as { spec_count?: number | null } | undefined;
+  if (data && typeof data === "object" && "spec_count" in data) return data.spec_count;
+  return d.specCount;
+}
+
 /** 「AI に任せる」：確認項目がちょうど 0 件なら小窓、そうでなければ空の体で任せる */
 async function start(d: DelegateDeps): Promise<void> {
   const s = read(d.ticketId);
   if (s.busy || s.waitUntil || s.dialog) return;
-  if (d.specCount === 0) return openDialog(d.ticketId);
+  const n = await specCountNow(d);
+  if (n === 0) {
+    write(d.ticketId, { busy: false });
+    return openDialog(d.ticketId);
+  }
   await send(d);
 }
 
