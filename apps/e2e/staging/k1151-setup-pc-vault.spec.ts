@@ -25,6 +25,8 @@ const MSG = {
   removed: "外しました。もう一度つなぐときは、この画面からつなぎ直してください", // K-363
   empty: "まだありません", // K-363 の PC が無い形
   paired: "アプリがコードを受け取りました", // K-1512 つなぐ小窓の 2 段目（usable.ts の PAIRED_TEXT）
+  usable: "使える", // K-1512 一覧の usable が ready の札（usable.ts の PILL）
+  // 次の 3 つは今の手順では待たない（最初の知らせで ready まで進む・K-1571）。形の試験 K1552-FM-004 が画面の字（usable.ts・connect-dialog.tsx）を照らすので残す
   probing: "確かめています", // K-1512 一覧の usable が checking の札（usable.ts の PILL）
   trip: "1 往復の確かめ", // K-1512 つなぐ小窓の 3 段目の進みの読み上げの名前（connect-dialog.tsx の VerifySteps の label）
   replied: "Bridge が返事をした", // K-1512 1 往復の 1 段目（usable.ts の ROUND_TRIP）
@@ -90,30 +92,27 @@ test("K1151-STG-01 使い始めの準備（本物のメール・組み立てた 
     ok: true,
     message: null,
   });
-  // K-1512（v1.0.5）：引き取った行は小窓の 2・3 段目が受け持ち、小窓が開いている間は一覧に並ばない（use-connect-pc.ts の listed・下絵 v105-web-verifying の後ろは空）。
-  //   輪を回さない（1 往復の確かめに答えない）ので usable は checking のまま、「使えます」にならず小窓は開いたまま。
-  //   知らせの印は小窓の 3 段目（1 段目が済み・2 段目がいま）で見て、行の state（live）と札「確かめています」は開き直した一覧で見る
-  //   （PC が live なので小窓は自分で開かず、行が並ぶ。読み上げの「つながっています」は usable の無い前の答えだけ）
+  // K-1512（v1.0.5）：引き取った行は小窓の 2・3 段目が受け持ち、小窓が開いている間は一覧に並ばない（use-connect-pc.ts の listed）。
+  //   K-1551（v1.0.5.2）：輪を回さない PC の知らせ（beat）は、答えに付いた 1 往復の確かめ（probe）に答えて ready まで進める（_lib/bridge.ts）。
+  //   なので最初の知らせで usable が ready になり、小窓は「使えるになった」で自分で閉じる（use-connect-pc.ts の freshUsable === "ready"）。
+  //   K-1571：前の形（確かめに答えないので checking のまま小窓が開いたまま・札「確かめています」）は道具の今のふるまいと食い違うので、
+  //   K-1151 の行が見る事（引き取り・最初の知らせ 201・画面が自分で変わる）を ready の形で見る。輪は回さない（仕事は取らない）
   const connect = page.getByRole("dialog", { name: "PC をつなぐ", exact: true });
   await expect(
     connect.getByRole("status").filter({ hasText: MSG.paired }),
     "引き取ると小窓の 2 段目が自分で変わる",
   ).toBeVisible({ timeout: LIMIT.firstView });
-  expect(await pc.beat(), "最初の知らせが受かる（201）").toBe(201);
-  const trip = connect.getByRole("list", { name: MSG.trip, exact: true }).getByRole("listitem");
-  await expect(trip.nth(0), "知らせで 3 段目の 1 つ目が自分で済み").toHaveAttribute("data-state", "done", {
+  expect(await pc.beat(), "最初の知らせが受かり、付いた 1 往復の確かめに答えて ready まで進む（201）").toBe(201);
+  await expect(connect, "1 往復の確かめが通って使えるになったら小窓は自分で閉じる").toHaveCount(0, {
     timeout: LIMIT.firstView,
   });
-  await expect(trip.nth(0)).toContainText(MSG.replied);
-  await expect(trip.nth(1), "確かめに答えないので 2 つ目はいま確かめている").toHaveAttribute("data-state", "now");
-  await expect(connect, "確かめに答えない間は小窓が開いたまま（使えるになったときだけ自分で閉じる）").toBeVisible();
   // AI が使うブラウザを Bridge 専用に（口の読み直しで揃う）
   const res = await page.goto("/setup/bridge");
   expect(res?.status(), "PC と使った量の画面が開く").toBe(200);
   await expect(pcRow(page, pc.label), "開き直した一覧で行が live").toHaveAttribute("data-state", "live", {
     timeout: LIMIT.firstView,
   });
-  await expect(pcPill(page, pc.label), "1 往復の確かめを待つ札").toHaveText(MSG.probing);
+  await expect(pcPill(page, pc.label), "1 往復の確かめが通った札").toHaveText(MSG.usable);
   await expect(pcRow(page, pc.label)).toHaveCount(1);
   const choice = pcRow(page, pc.label).locator("[data-browser-pick] .k-pc-choice", {
     hasText: "Bridge 専用のブラウザ",
