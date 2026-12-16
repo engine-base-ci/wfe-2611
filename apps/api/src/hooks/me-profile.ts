@@ -7,8 +7,8 @@ import { defineHooks, type HookDeps } from "./registry.js";
 
 export function meProfileHooks(d: HookDeps): Record<string, Hook> {
   return {
-    getMe: { before: createGetMe(d.appPool, d.objects) },
-    updateMe: { input: inputMe, before: createUpdateMe(d.appPool, d.objects) },
+    getMe: { before: createGetMe(d.appPool, d.objects, d.config?.baseUrl) },
+    updateMe: { input: inputMe, before: createUpdateMe(d.appPool, d.objects, d.config?.baseUrl) },
   };
 }
 

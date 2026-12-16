@@ -59,6 +59,15 @@ function expiresOf(url: string, at: number, ttl: number): Date {
   return new Date(at + ttl * 1000);
 }
 
+/** 受け口（GET /files/:ref）の置き場所。apps/api の app.ts が agentRoutes を /api/auth-ext の下に置く */
+export const FILES_MOUNT = "/api/auth-ext";
+/** signUrl の道（/files/<ref>?exp=&sig=）に口の住所と受け口の置き場所を付けた、口の答えの url。
+ *  口の住所が空（口の住所を持たない試験の土台だけ）なら道のまま。住所の末尾の / は全部外す */
+export function filesUrl(base: string | null | undefined, path: string): string {
+  if (!base) return path;
+  return `${base.replace(/\/+$/, "")}${FILES_MOUNT}${path}`;
+}
+
 /** 参照は必ずテナントの名前空間の中（tenants/<tenant_id>/<uuid>）。文字列連結で他社の鍵を作れない */
 export function refOf(tenantId: string, id: string): string {
   return `tenants/${tenantId}/${id}`;
@@ -151,7 +160,12 @@ export class ObjectStore {
     };
   }
 
-  async get(ctx: TenantContext, ref: string): Promise<Outcome<{ body: Uint8Array; meta: ObjectMeta }>> {
+  /** opts.actorFrom：証跡の主が開いた人でなく「その参照の url を最後に受け取った人」のとき、その印を object.get の payload に残す（D-192.9） */
+  async get(
+    ctx: TenantContext,
+    ref: string,
+    opts?: { actorFrom?: "last_sign" },
+  ): Promise<Outcome<{ body: Uint8Array; meta: ObjectMeta }>> {
     if (!this.allowed(ref, ctx))
       return {
         status: "denied",
@@ -168,7 +182,12 @@ export class ObjectStore {
         handoff: "上げ直す",
         auditId: await this.audit(ctx, "expired", ref),
       };
-    await this.audit(ctx, "get", ref, { size: r.meta.size });
+    await this.audit(
+      ctx,
+      "get",
+      ref,
+      opts?.actorFrom ? { size: r.meta.size, actor_from: opts.actorFrom } : { size: r.meta.size },
+    );
     return { status: "done", value: r };
   }
 
@@ -184,7 +203,8 @@ export class ObjectStore {
     return { status: "done", value: ok, auditId: await this.audit(ctx, "delete", ref, { ok }) };
   }
 
-  /** 署名 URL：期限つき。誰に出したかを証跡に残す。検証は verifySigned */
+  /** 署名 URL：期限つき。誰に出したかを証跡に残す。検証は verifySigned。
+   *  答えは受け口の道（/files/<ref>?exp=&sig=）。口の答えにするときは filesUrl で口の住所を付ける */
   async signUrl(ctx: TenantContext, ref: string, ttlSeconds = 600): Promise<Outcome<{ url: string; expiresAt: Date }>> {
     if (!this.allowed(ref, ctx))
       return {

@@ -6,7 +6,7 @@
 import { Hono } from "hono";
 import type pg from "pg";
 import type { TenantContext } from "@kaname/db/context";
-import type { ObjectStore } from "@kaname/storage";
+import { filesUrl, type ObjectStore } from "@kaname/storage";
 import { CATALOG } from "@kaname/errors";
 import { badId, idOf, idOrNull, queryId } from "./ids.js";
 
@@ -105,7 +105,7 @@ export function artifactRoutes(d: ArtifactDeps): Hono {
     // 直せる種類は本文を返す。見るだけの種類（画像・PDF・動画・音声）は期限つきの署名 URL だけ（D-106.5）
     if (m.editable) return { ...rest, text: storage_ref ? await read(ctx, storage_ref) : null };
     const s = storage_ref && d.objects ? await d.objects.signUrl(ctx, storage_ref, 600) : null;
-    return { ...rest, url: s?.status === "done" ? `${d.baseUrl}/api/auth-ext${s.value.url}` : null };
+    return { ...rest, url: s?.status === "done" ? filesUrl(d.baseUrl, s.value.url) : null };
   };
 
   app.get("/agent/artifacts", async (c) => {
