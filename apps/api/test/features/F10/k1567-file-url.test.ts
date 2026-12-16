@@ -87,8 +87,7 @@ const GETS_SQL = [
   "where tenant_id = $1 and action = 'object.get' and target_id = $2 and actor_member_id = $3",
 ].join(" ");
 const bytesOf = async (r: Response) => new Uint8Array(await r.arrayBuffer());
-const gets = (tenantId: string, ref: string, actor: string) =>
-  h.num(GETS_SQL, [tenantId, ref, actor]);
+const gets = (tenantId: string, ref: string, actor: string) => h.num(GETS_SQL, [tenantId, ref, actor]);
 /** 請求の月は試験ごとに分ける（同じ会社・同じ月に出した請求書は 1 枚・invoices_tenant_period_uq） */
 let months = 0;
 async function issuedInvoice(p: P, o: { deleted?: boolean } = {}): Promise<{ id: string; ref: string }> {
