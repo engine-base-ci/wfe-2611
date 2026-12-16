@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 interface MeState {
   isPending: boolean;
+  isError?: boolean;
   data: { role_id: string | null } | undefined;
 }
 const st = vi.hoisted(() => ({
@@ -200,5 +201,12 @@ describe("見えない画面の門（RequireRole）", () => {
     expect(useMyRoles()).toEqual({ roles: [], isGuest: false });
     expect(st.queried.every((q) => q.enabled === false)).toBe(true);
     expect(gate("members")).toContain("この権限では見えない");
+  });
+  it("K1566-UN-011 /me が 401・500 で落ちた（読み終わり・答えなし）ときは今のまま owner と同じ R1・R2 で、members の中身を描く（決める人に聞く所・この葉では替えない）", () => {
+    for (const status of [401, 500]) {
+      st.me = { isPending: false, isError: true, data: undefined };
+      expect(useMyRoles(), String(status)).toEqual({ roles: ["R1", "R2"], isGuest: false });
+      expect(gate("members"), String(status)).toContain("data-k1566");
+    }
   });
 });

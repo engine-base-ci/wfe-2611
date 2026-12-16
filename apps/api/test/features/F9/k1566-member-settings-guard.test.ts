@@ -71,7 +71,13 @@ const listOf = async (w: World, path: string): Promise<Record<string, unknown>[]
   if (r.status !== 200) throw new Error(`管理者の GET ${path} が ${r.status}`);
   return ((await data(r)) ?? []) as Record<string, unknown>[];
 };
-const READS = ["/ticket_kinds", "/ticket_stages?sort=position", "/ticket-field-master", "/ticket_priorities", "/ticket_milestones"];
+const READS = [
+  "/ticket_kinds",
+  "/ticket_stages?sort=position",
+  "/ticket-field-master",
+  "/ticket_priorities",
+  "/ticket_milestones",
+];
 /** 設定の 5 つの一覧（管理者の目で読む）を 1 つの字にする。書く口が何も変えていないことを前後で比べる */
 const snap = async (w: World): Promise<string> =>
   JSON.stringify(await Promise.all(READS.map((path) => listOf(w, path))));
@@ -217,8 +223,7 @@ describe("マネージャー・管理者・読む口", () => {
     const r = await s.call(adm, "POST", "/ticket_kinds", { name: "招いた管理者の種別", color_key: "teal" });
     expect(r.status).toBe(201);
     const id = ((await data(r)) as Record<string, unknown>)["id"];
-    expect((await listOf(w, "/ticket_kinds")).some((k) => k["id"] === id && k["name"] === "招いた管理者の種別")).toBe(
-      true,
-    );
+    const names = (await listOf(w, "/ticket_kinds")).filter((k) => k["id"] === id).map((k) => k["name"]);
+    expect(names).toEqual(["招いた管理者の種別"]);
   });
 });
