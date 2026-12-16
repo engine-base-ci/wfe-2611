@@ -67,12 +67,12 @@ const turningPage = (turn: number) =>
   );
 
 /** 道具が newPage で開く頁ごとに、/dev/mock/ の下の要求をこの試験の下絵に差し替える */
-const viaMock = (b: Browser): Browser =>
+const viaMock = (b: Browser, status = 200): Browser =>
   ({
     newPage: async (opts: Parameters<Browser["newPage"]>[0]) => {
       const p = await b.newPage(opts);
       await p.route(/\/dev\/mock\//, (route) =>
-        route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: MOCK_HTML }),
+        route.fulfill({ status, contentType: "text/html; charset=utf-8", body: MOCK_HTML }),
       );
       return p;
     },
@@ -93,12 +93,12 @@ type Tool = (
   opts: Opts,
 ) => Promise<{ rows: { part: string; prop: string; canvas: unknown; app: unknown; ok: boolean }[]; bad: string[] }>;
 
-const TOOLS: { name: string; run: Tool; nums: [string, string, string] }[] = [
-  { name: "matchMock", run: (b, i, w, d, o) => matchMock(b, i, w, d, o), nums: ["001", "005", "009"] },
-  { name: "matchF9", run: (b, i, w, d, o) => matchF9(b, i, w, d, o), nums: ["002", "006", "010"] },
-  { name: "matchWs", run: (b, i, w, d, o) => matchWs(b, i, w, d, o), nums: ["003", "007", "011"] },
-  { name: "matchUser", run: (b, i, w, d, o) => matchUser(b, i, w, d, o), nums: ["004", "008", "012"] },
-];
+const TOOLS: Record<"matchMock" | "matchF9" | "matchWs" | "matchUser", Tool> = {
+  matchMock: (b, i, w, d, o) => matchMock(b, i, w, d, o),
+  matchF9: (b, i, w, d, o) => matchF9(b, i, w, d, o),
+  matchWs: (b, i, w, d, o) => matchWs(b, i, w, d, o),
+  matchUser: (b, i, w, d, o) => matchUser(b, i, w, d, o),
+};
 const OPTS: Opts = { pairs: PAIRS, skip: [FONT] };
 
 // ── 共通の関数 settleMatch（ブラウザなし・読む関数を作り物にして数える） ──
@@ -170,38 +170,72 @@ test("K1565-UT-006 上限の既定は 10 秒（SETTLE_LIMIT_MS = 10000）", () =
 
 // ── 4 つの道具（実 Chrome）：中身が遅れて出る頁・上限まで違う頁・最初から合っている頁 ──
 
-for (const t of TOOLS) {
-  test(`K1565-UI-${t.nums[0]} ${t.name}：本番の中身が見出しの ${LATE_MS} ミリ秒後に出て下絵と同じ → bad は空（出る前の「当たった数 0」で落ちない）`, async ({
-    browser,
-  }) => {
-    test.setTimeout(SETTLE_LIMIT_MS + 45_000);
-    const out = await t.run(viaMock(browser), ID, W, driveTo(latePage(LATE_MS, 288)), OPTS);
-    expect(out.bad, out.bad.join("\n")).toEqual([]);
-    expect(out.rows).toContainEqual({ part: "row", prop: "当たった数", canvas: 2, app: 2, ok: true });
-    expect(out.rows).toContainEqual({ part: "card", prop: "height", canvas: "288px", app: "288px", ok: true });
-  });
-
-  test(`K1565-UI-${t.nums[1]} ${t.name}：中身は遅れて出るがカードの高さが 60px のまま → 上限まで読み直した後、最後に読んだ値の違いの文 1 行で返す`, async ({
-    browser,
-  }) => {
-    test.setTimeout(SETTLE_LIMIT_MS + 45_000);
-    const t0 = Date.now();
-    const out = await t.run(viaMock(browser), ID, W, driveTo(latePage(LATE_MS, 60)), OPTS);
-    const spent = Date.now() - t0;
-    expect(out.bad).toEqual([`${ID} 幅 ${W}・card・height：モック 288px ／ 本番 60px`]);
-    expect(spent).toBeGreaterThanOrEqual(SETTLE_LIMIT_MS - SLACK_MS);
-  });
-
-  test(`K1565-UI-${t.nums[2]} ${t.name}：最初から下絵と同じ頁 → 1 回読んで返す（${TURN_MS} ミリ秒後に替わる高さ 60px を読まない）`, async ({
-    browser,
-  }) => {
-    test.setTimeout(45_000);
-    const out = await t.run(viaMock(browser), ID, W, driveTo(turningPage(TURN_MS)), OPTS);
-    expect(out.bad, out.bad.join("\n")).toEqual([]);
-  });
+/** ① 中身が見出しの LATE_MS 後に出て下絵と同じ → bad は空（出る前の「当たった数 0」で落ちない） */
+async function lateSame(run: Tool, browser: Browser) {
+  test.setTimeout(SETTLE_LIMIT_MS + 45_000);
+  const out = await run(viaMock(browser), ID, W, driveTo(latePage(LATE_MS, 288)), OPTS);
+  expect(out.bad, out.bad.join("\n")).toEqual([]);
+  expect(out.rows).toContainEqual({ part: "row", prop: "当たった数", canvas: 2, app: 2, ok: true });
+  expect(out.rows).toContainEqual({ part: "card", prop: "height", canvas: "288px", app: "288px", ok: true });
 }
 
-test("K1565-UI-013 matchMock：中身が最後まで出ない頁 → 上限まで読み直し、当たった数の違いの文（今と同じ形）を 2 行返す", async ({
+/** ② 中身は遅れて出るがカードの高さが 60px のまま → 上限まで読み直した後、最後に読んだ値の違いの文 1 行 */
+async function lateDiffer(run: Tool, browser: Browser) {
+  test.setTimeout(SETTLE_LIMIT_MS + 45_000);
+  const t0 = Date.now();
+  const out = await run(viaMock(browser), ID, W, driveTo(latePage(LATE_MS, 60)), OPTS);
+  const spent = Date.now() - t0;
+  expect(out.bad).toEqual([`${ID} 幅 ${W}・card・height：モック 288px ／ 本番 60px`]);
+  expect(spent).toBeGreaterThanOrEqual(SETTLE_LIMIT_MS - SLACK_MS);
+}
+
+/** ③ 最初から下絵と同じ頁 → 1 回読んで返す（TURN_MS 後に替わる高さ 60px を読まない） */
+async function sameFirst(run: Tool, browser: Browser) {
+  test.setTimeout(45_000);
+  const out = await run(viaMock(browser), ID, W, driveTo(turningPage(TURN_MS)), OPTS);
+  expect(out.bad, out.bad.join("\n")).toEqual([]);
+}
+
+test("K1565-BR-001 matchMock：本番の中身が見出しの 1500 ミリ秒後に出て下絵と同じ → bad は空", async ({ browser }) => {
+  await lateSame(TOOLS.matchMock, browser);
+});
+test("K1565-BR-002 matchF9：本番の中身が見出しの 1500 ミリ秒後に出て下絵と同じ → bad は空", async ({ browser }) => {
+  await lateSame(TOOLS.matchF9, browser);
+});
+test("K1565-BR-003 matchWs：本番の中身が見出しの 1500 ミリ秒後に出て下絵と同じ → bad は空", async ({ browser }) => {
+  await lateSame(TOOLS.matchWs, browser);
+});
+test("K1565-BR-004 matchUser：本番の中身が見出しの 1500 ミリ秒後に出て下絵と同じ → bad は空", async ({ browser }) => {
+  await lateSame(TOOLS.matchUser, browser);
+});
+
+test("K1565-BR-005 matchMock：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+  await lateDiffer(TOOLS.matchMock, browser);
+});
+test("K1565-BR-006 matchF9：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+  await lateDiffer(TOOLS.matchF9, browser);
+});
+test("K1565-BR-007 matchWs：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+  await lateDiffer(TOOLS.matchWs, browser);
+});
+test("K1565-BR-008 matchUser：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+  await lateDiffer(TOOLS.matchUser, browser);
+});
+
+test("K1565-BR-009 matchMock：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+  await sameFirst(TOOLS.matchMock, browser);
+});
+test("K1565-BR-010 matchF9：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+  await sameFirst(TOOLS.matchF9, browser);
+});
+test("K1565-BR-011 matchWs：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+  await sameFirst(TOOLS.matchWs, browser);
+});
+test("K1565-BR-012 matchUser：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+  await sameFirst(TOOLS.matchUser, browser);
+});
+
+test("K1565-BR-013 matchMock：中身が最後まで出ない頁 → 上限まで読み直し、当たった数の違いの文（今と同じ形）を 2 行返す", async ({
   browser,
 }) => {
   test.setTimeout(SETTLE_LIMIT_MS + 45_000);
@@ -215,7 +249,7 @@ test("K1565-UI-013 matchMock：中身が最後まで出ない頁 → 上限ま�
   expect(spent).toBeGreaterThanOrEqual(SETTLE_LIMIT_MS - SLACK_MS);
 });
 
-test("K1565-UI-014 matchMock：skip に載せた違い（card:height）だけが残る頁 → 待たずに返し、bad は空・rows に card の height の行が無い", async ({
+test("K1565-BR-014 matchMock：skip に載せた違い（card:height）だけが残る頁 → 待たずに返し、bad は空・rows に card の height の行が無い", async ({
   browser,
 }) => {
   test.setTimeout(45_000);
@@ -228,6 +262,19 @@ test("K1565-UI-014 matchMock：skip に載せた違い（card:height）だけが
   expect(out.bad, out.bad.join("\n")).toEqual([]);
   expect(out.rows.some((r) => r.part === "card" && r.prop === "height")).toBe(false);
   expect(spent).toBeLessThan(SETTLE_LIMIT_MS - SLACK_MS);
+});
+
+test("K1565-BR-015 matchMock：下絵の頁が 500 を返す → 「モック k1565-late」の確かめで投げ、本番の側を開かない（読み直しに入らない）", async ({
+  browser,
+}) => {
+  test.setTimeout(45_000);
+  let opened = false;
+  const err = await matchMock(viaMock(browser, 500), ID, W, async (app) => {
+    opened = true;
+    await driveTo(latePage(0, 288))(app);
+  }, OPTS).catch((e: unknown) => e);
+  expect(String(err)).toContain(`モック ${ID}`);
+  expect(opened).toBe(false);
 });
 
 // ── 4 つの道具が同じ共通の関数を通る（字を読む） ──
