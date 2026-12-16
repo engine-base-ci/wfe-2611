@@ -1,0 +1,30 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/features/F9/settings/settings-page.tsx",
+    "apps/web/features/F10/invite/members-page.tsx",
+    "apps/web/features/F10/member/member-page.tsx",
+    "apps/web/features/F10/ai/ws-ai-screen.tsx",
+    "apps/web/features/F10/ws/settings-screen.tsx",
+    "apps/web/features/F4/create-ticket/create-masters.ts",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1566-role-table.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261119051732_accept_invitation.sql",
+    "packages/db/migrations/0080_permission_bundles.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F9/k1566-member-settings-guard.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/test/k1566-role-table.test.ts": "役で見分ける画面 6 つ（settings-page.tsx・members-page.tsx・member-page.tsx・ws-ai-screen.tsx・settings-screen.tsx・create-masters.ts）の役の値の字と、左のメニュー ticket-shell.tsx の字（写しの表 ROLE_OF が無く navRoleOfRoleId を使う）を readFileSync で読み、役の表 rolesOfRoleId・navRoleOfRoleId と合わせて見え方を照らす・K-1566"
+ }
+}
