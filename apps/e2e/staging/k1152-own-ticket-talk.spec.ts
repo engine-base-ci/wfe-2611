@@ -14,12 +14,11 @@ import { stagingPc, type StagingPc } from "./_lib/bridge";
 import { patchAs, pressAndAnswer, sendAs, signUpAndEnter } from "./_lib/enter-steps";
 import { WEB } from "./_lib/site";
 import {
-  DELEGATE_RE,
-  clickAndAnswer,
   codeOnScreen,
   createTicket,
-  delegateBtn,
+  delegateWithReason,
   execBand,
+  kPick,
   openConnect,
   pathOf,
   person,
@@ -68,15 +67,16 @@ const held: { page: Page | null; me: Person | null; ticket: string | null; key: 
   key: null,
 };
 
-// ---------------------------------------------------------------- 画面の 1 歩（この試験の中だけ・K-399 と同じ選び方）
-const meta = (page: Page) => page.locator(".k-detail-meta");
-const stageBtn = (page: Page) => meta(page).getByRole("button", { name: /^状態：/ });
-const stagePart = (page: Page) => meta(page).locator('[data-part="stage"]');
+// ---------------------------------------------------------------- 画面の 1 歩（この試験の中だけ）
+// K-1454（v1.0.5）：詳細の頭は DetailTop＋題名の下の属性の並び DetailProps（section.k-props の行 .k-prop-row[data-prop]）。前の頭の .k-detail-meta は
+//   下絵の中だけに残る。状態の行（data-prop="stage"）の値は F6.StageSlot：書ける人には選ぶ欄 KSelect（combobox「状態」・K-1455）・
+//   仕組みの段（承認待ちほか）は鍵の札 .k-prog-stage-locked・書けない人は字の札。完了は選ぶ欄の「完了」が F5 の完了の小窓を開く（K-572）。
+//   実績は同じ並びの「実績時間」の行（data-prop="actual"・F6.ActualTimeSlot の「直す」→「時間」「分」→「保存」・K-1571）
+const prop = (page: Page, key: string) => page.locator(`section.k-props .k-prop-row[data-prop="${key}"]`);
+const stageBox = (page: Page) => prop(page, "stage").getByRole("combobox", { name: "状態", exact: true });
 const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル", exact: true });
 const tab = (page: Page, name: RegExp) =>
   panel(page).getByRole("navigation", { name: "パネルのタブ", exact: true }).getByRole("button", { name });
-const stageItem = (page: Page, key: string) =>
-  page.getByRole("menuitem").filter({ has: page.locator(`.k-detail-stage[data-stage="${key}"]`) });
 const post = (page: Page, text: string) => panel(page).locator("article.k-talk-post").filter({ hasText: text });
 const logSec = (page: Page) => page.locator("section:has(#sec-decisions)").first();
 const pcRow = (page: Page, label: string) => page.locator(`${PC_SEC} .k-pc-row`, { hasText: label });
@@ -111,11 +111,10 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
   held.me = me;
   held.ticket = t;
   held.key = key;
-  // 段の札で作業中
-  await expect(stagePart(page)).toHaveText("未着手");
-  await stageBtn(page).click();
-  await stageItem(page, "doing").click();
-  await expect(stagePart(page)).toHaveText("作業中");
+  // 属性の「状態」の選ぶ欄で作業中
+  await expect(stageBox(page)).toContainText("未着手");
+  await kPick(page, stageBox(page), "作業中");
+  await expect(stageBox(page)).toContainText("作業中");
   expect(await stageOf(page, t), "口の読み直しで段が doing").toBe("doing");
   // やり取りに書く → 決定にする
   expect(await write(page, "宛名を確かめます"), "書き込みの口が受ける（201）").toBe(201);
@@ -133,31 +132,25 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
   const decs = await readAs(page, `/tickets/${t}/decisions`);
   expect(decs.status).toBe(200);
   expect(JSON.stringify(decs.data), "口の読み直しに決定が 1 件").toContain("宛名は経理部 山田様");
-  // 実績 1 時間
-  await tab(page, /^属性/).click();
-  const actual = panel(page)
-    .getByRole("region", { name: "日付と時間", exact: true })
-    .locator(".k-detail-field")
-    .filter({ hasText: "実績" })
-    .locator("dd");
+  // 実績 1 時間（属性の「実績時間」の行）
+  const actual = prop(page, "actual");
   await actual.getByRole("button", { name: "直す", exact: true }).click();
-  await panel(page).getByRole("textbox", { name: "時間", exact: true }).fill("1");
-  await panel(page).getByRole("textbox", { name: "分", exact: true }).fill("0");
-  await panel(page).getByRole("button", { name: "保存", exact: true }).click();
+  await actual.getByRole("textbox", { name: "時間", exact: true }).fill("1");
+  await actual.getByRole("textbox", { name: "分", exact: true }).fill("0");
+  await actual.getByRole("button", { name: "保存", exact: true }).click();
   await expect(actual.locator(".k-prog-time")).toContainText("1 時間");
   expect(
     ((await readAs(page, `/tickets/${t}`)).data as Detail | null)?.ticket?.actual_minutes,
     "口の読み直しで 60 分",
   ).toBe(60);
-  // 完了の小窓で終える
-  await stageBtn(page).click();
-  await page.getByRole("menuitem").filter({ hasText: "確かめて完了にする" }).click();
+  // 完了の小窓で終える（状態の選ぶ欄の「完了」が完了の小窓を開く）
+  await kPick(page, stageBox(page), "完了");
+  // 本文の実施事項（「- 」の 2 行）が付いていないので、完了の小窓（K-572・complete-dialog.tsx）が出る。今の小窓は「戻って付ける」か「このまま完了にする」
   const done = page.getByRole("dialog", { name: "完了にする", exact: true });
   await expect(done).toBeVisible();
-  for (const c of await done.getByRole("checkbox").all()) await c.check();
-  await done.getByRole("button", { name: "確かめて完了にする", exact: true }).click();
+  await done.getByRole("button", { name: "このまま完了にする", exact: true }).click();
   await expect(done).toHaveCount(0);
-  await expect(stagePart(page)).toHaveText("完了");
+  await expect(stageBox(page)).toContainText("完了");
   expect(await stageOf(page, t), "口の読み直しで段が done").toBe("done");
   // 完了の後も書ける（段は done のまま）
   expect(await write(page, "送付済みです。ありがとうございました"), "完了の後の書き込みも受ける（201）").toBe(201);
@@ -200,11 +193,14 @@ test("K1152-STG-02 F5 とまたぐ（本物の PC の輪）：PC をつなぐ �
   });
   const title = `見積を送る 統合テスト ${held.key}`;
   const t = await createTicket(page, me, title, BODY);
-  expect(await clickAndAnswer(page, delegateBtn(page), DELEGATE_RE), "任せる口が受ける（201）").toBe(201);
+  // 本文だけのチケットは確認項目 0 件なので、任せると 0 件の小窓（K-573）が出る。理由を書いて越える（K-65 と同じ共通の歩）
+  const delegated = await delegateWithReason(page, "定型の作業・staging の通し");
+  expect(delegated.noSpecs, "確認項目 0 件のチケットを任せると 0 件の小窓が出る（K-573）").toBe(true);
+  expect(delegated.status, "任せる口が受ける（201）").toBe(201);
   await expect(execBand(page), "承認待ちの帯が自分で出る").toContainText(MSG.waitingMe, { timeout: LIMIT.toApproval });
   expect(await stageOf(page, t), "口の読み直しで段が awaiting_approval").toBe("awaiting_approval");
-  await expect(meta(page).locator(".k-prog-stage-locked"), "段の札は鍵の札").toHaveText("承認待ち");
-  await expect(stageBtn(page), "段のメニューを開く札は出ない").toHaveCount(0);
+  await expect(prop(page, "stage").locator(".k-prog-stage-locked"), "状態は鍵の札").toHaveText("承認待ち");
+  await expect(stageBox(page), "状態の選ぶ欄は出ない").toHaveCount(0);
   const r = await patchAs(page, `/tickets/${t}`, {
     stage_key: "hold",
     hold_reason: "止めたい",

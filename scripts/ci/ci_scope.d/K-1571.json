@@ -1,0 +1,70 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/e2e/staging/_lib/steps.ts",
+    "apps/e2e/staging/_lib/auth-steps.ts",
+    "apps/e2e/staging/_lib/handover-steps.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1551_staging_common_test.py",
+    "scripts/ci/k418_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/_lib/f9-steps.ts",
+    "apps/e2e/staging/k716-f9.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k716_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k846-f10.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k846_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k418-handover.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k418_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k456-f4.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k456_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/_lib/steps.ts",
+    "apps/e2e/staging/_lib/auth-steps.ts",
+    "apps/e2e/staging/_lib/handover-steps.ts",
+    "apps/e2e/staging/_lib/f9-steps.ts",
+    "apps/e2e/staging/_lib/daily-steps.ts",
+    "apps/e2e/staging/_lib/enter-steps.ts",
+    "apps/e2e/staging/_lib/f10-steps.ts",
+    "apps/e2e/staging/_lib/f12-steps.ts",
+    "apps/e2e/staging/_lib/f4-steps.ts",
+    "apps/e2e/staging/_lib/f5-steps.ts",
+    "apps/e2e/staging/_lib/guest-steps.ts",
+    "apps/e2e/staging/_lib/ops-steps.ts",
+    "apps/e2e/staging/k65-walking-skeleton.spec.ts",
+    "apps/e2e/staging/k456-f4.spec.ts",
+    "apps/e2e/staging/k846-f10.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1571_staging_spec_test.py"
+   ]
+  }
+ ]
+}
