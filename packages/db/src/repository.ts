@@ -268,6 +268,16 @@ export class Repository {
     });
   }
 
+  /** ゲスト（role client）として有効か（K-878 の app.guest_ok と同じ条件・D-192.7・K-1568）。
+   *  入口がゲストの本人の口（GUEST_SELF_OPS）で 1 回だけ引く。ゲストでない・人か会社が無ければ false */
+  async guestOk(ctx: TenantContext): Promise<boolean> {
+    if (ctx.role !== "client" || !ctx.userId || !ctx.tenantId) return false;
+    return withTenant(this.pool, ctx, async (c) => {
+      const r = await c.query<{ ok: boolean }>("select app.guest_ok() as ok");
+      return r.rows[0]?.ok === true;
+    });
+  }
+
   /** 呼んだ会社の人の状態を 1 文で（K-1012）：抜けた人か（K-166 の memberLeft と同じ答え）と、その会社を運営が止めたか（K-970 の app.tenant_stopped）。
    *  入口（middleware/tenant.ts）が 1 要求に 1 回だけ引き、抜けた人の確かめと止めた会社の確かめが同じ答えを分けて使う（1 要求の文を増やさない） */
   async memberState(ctx: TenantContext): Promise<{ gone: boolean; stopped: boolean }> {
