@@ -231,6 +231,7 @@ export function renderMembers(id: string, theme: Theme): ReactNode | null {
         />
       );
     case "mb-no-access":
+    case "f10-nav-member": // K-1566：招待で入ったメンバー（R3）の左のメニュー（同じ外枠・同じ部品）
       return (
         <Frame
           theme={theme}

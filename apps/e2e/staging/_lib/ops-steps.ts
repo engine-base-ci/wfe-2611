@@ -5,7 +5,7 @@
 //   ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。staging の最初の回で名前が違えば、ここを直す
 import { expect, type Locator, type Page } from "@playwright/test";
 import { WEB, opsPasskey } from "./site";
-import { h1, readAs } from "./steps";
+import { h1, pressFor, readAs } from "./steps";
 
 export const OPS_LOGIN = "/ops/login";
 export const OPS_SUPPORT = "/ops/support";
@@ -186,9 +186,7 @@ async function pressGuarded(page: Page, button: Locator, re: RegExp): Promise<nu
   return clickFor(page, page.getByRole("button", { name: "パスキーで確かめる", exact: true }), re, "POST");
 }
 
-/** ボタンを押し、その口の答えを待って番号を返す（道は pathname だけで比べる・住所を出さない） */
+/** ボタンを押し、その口の答えを待って番号を返す（steps.ts の pressFor・上限 ANSWER_MS・道は pathname だけで比べる・住所を出さない） */
 async function clickFor(page: Page, button: Locator, re: RegExp, method: string): Promise<number> {
-  const answered = page.waitForResponse((r) => re.test(new URL(r.url()).pathname) && r.request().method() === method);
-  await button.click();
-  return (await answered).status();
+  return (await pressFor(page, button, method, re)).status();
 }
