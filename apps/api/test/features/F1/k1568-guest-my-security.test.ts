@@ -50,7 +50,14 @@ const SIGN_OUT = "/api/v1/auth/sign-out";
 const PORTAL = "/api/v1/portal/notices";
 const WEB_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
-const ANSWER_KEYS = ["backup_codes_left", "has_password", "mfa_pending", "passkeys", "two_factor", "two_factor_required"];
+const ANSWER_KEYS = [
+  "backup_codes_left",
+  "has_password",
+  "mfa_pending",
+  "passkeys",
+  "two_factor",
+  "two_factor_required",
+];
 /** ゲストに開く口（D-192.5）。並べ替えた形 */
 const GUEST_OPEN = ["confirmTwoFactor", "getMySecurity", "signOut", "startTwoFactor", "stepUp"];
 
@@ -158,7 +165,10 @@ async function quiet(sqls: [string, unknown[]][]): Promise<void> {
 /** その人の所属を役割ゲスト（requester）にして、ゲストのグループに入れる（K-875 の toGuest と同じ形） */
 async function toGuest(p: Person): Promise<void> {
   await quiet([
-    ["update tenant_memberships set role = 'requester' where tenant_id = $1 and member_id = $2", [p.tenantId, p.memberId]],
+    [
+      "update tenant_memberships set role = 'requester' where tenant_id = $1 and member_id = $2",
+      [p.tenantId, p.memberId],
+    ],
     [
       "delete from permissions where tenant_id = $1 and grantee_member_id = $2 and bundle_role is not null",
       [p.tenantId, p.memberId],
@@ -463,7 +473,9 @@ describe("K-1568 ゲストが自分のセキュリティの設定を読み、入
 const U = "0193c5a0-0000-7000-8000-000000000168";
 const T = "0193c5a0-0000-7000-8000-00000000016a";
 const ctxFor = (role: TenantContext["role"]): TenantContext =>
-  role === "anonymous" ? { tenantId: null, userId: null, role } : { tenantId: T, userId: U, role, stepUpAt: new Date() };
+  role === "anonymous"
+    ? { tenantId: null, userId: null, role }
+    : { tenantId: T, userId: U, role, stepUpAt: new Date() };
 type Flags = { termsPending?: boolean; mfaPending?: boolean; opsAllowed?: boolean };
 const probe = async (e: EndpointDef, role: TenantContext["role"], f: Flags = {}) => {
   let reached = false;

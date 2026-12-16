@@ -13,7 +13,7 @@ import type { TenantContext } from "@kaname/db/context";
 import type { Repository } from "@kaname/db/repository";
 import type { Vars } from "../middleware/tenant.js";
 import type { ContractDeps } from "./deps.js";
-import { op } from "./op.js";
+import { GUEST_SELF_OPS, op } from "./op.js";
 import { OPS_SELF_OPS } from "./ops-self.js";
 import { registerAll } from "../routes/index.js";
 import { ROW_EXEMPT_FIELDS } from "../../../../scripts/ci/row_rules.mjs";
@@ -168,9 +168,12 @@ describe("権限の試験：役の段（契約の全 API）", () => {
   });
 
   // 本人か PC の印で呼べる口（self_or_device・K-57）は、PC の印を止めない
+  // ゲストの本人の口（GUEST_SELF_OPS・K-1568・D-192.5）は、ゲスト（client）を止めない。通ることとほかの口が止まることは
+  //   apps/api/test/features/F1/k1568-guest-my-security.test.ts（K1568-API-014・015）が見る
   const cases = ENDPOINTS.flatMap((e) =>
     MUST_STOP[e.auth]
       .filter((role) => !(role === "device" && e.perm.word === "self_or_device"))
+      .filter((role) => !(role === "client" && GUEST_SELF_OPS.has(e.operationId)))
       .map((role) => [e, role] as const),
   );
   it.each(cases.map(([e, role]) => [`${e.method} ${e.path}`, e.auth, role, e] as const))(
