@@ -209,29 +209,45 @@ test("K1565-BR-004 matchUser：本番の中身が見出しの 1500 ミリ秒後�
   await lateSame(TOOLS.matchUser, browser);
 });
 
-test("K1565-BR-005 matchMock：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+test("K1565-BR-005 matchMock：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({
+  browser,
+}) => {
   await lateDiffer(TOOLS.matchMock, browser);
 });
-test("K1565-BR-006 matchF9：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+test("K1565-BR-006 matchF9：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({
+  browser,
+}) => {
   await lateDiffer(TOOLS.matchF9, browser);
 });
-test("K1565-BR-007 matchWs：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+test("K1565-BR-007 matchWs：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({
+  browser,
+}) => {
   await lateDiffer(TOOLS.matchWs, browser);
 });
-test("K1565-BR-008 matchUser：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({ browser }) => {
+test("K1565-BR-008 matchUser：カードの高さが 60px のまま → 上限まで読み直し、違いの文 1 行で返す", async ({
+  browser,
+}) => {
   await lateDiffer(TOOLS.matchUser, browser);
 });
 
-test("K1565-BR-009 matchMock：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+test("K1565-BR-009 matchMock：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({
+  browser,
+}) => {
   await sameFirst(TOOLS.matchMock, browser);
 });
-test("K1565-BR-010 matchF9：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+test("K1565-BR-010 matchF9：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({
+  browser,
+}) => {
   await sameFirst(TOOLS.matchF9, browser);
 });
-test("K1565-BR-011 matchWs：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+test("K1565-BR-011 matchWs：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({
+  browser,
+}) => {
   await sameFirst(TOOLS.matchWs, browser);
 });
-test("K1565-BR-012 matchUser：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({ browser }) => {
+test("K1565-BR-012 matchUser：最初から下絵と同じ頁 → 1 回読んで返す（3000 ミリ秒後の 60px を読まない）", async ({
+  browser,
+}) => {
   await sameFirst(TOOLS.matchUser, browser);
 });
 
@@ -269,10 +285,16 @@ test("K1565-BR-015 matchMock：下絵の頁が 500 を返す → 「モック k1
 }) => {
   test.setTimeout(45_000);
   let opened = false;
-  const err = await matchMock(viaMock(browser, 500), ID, W, async (app) => {
-    opened = true;
-    await driveTo(latePage(0, 288))(app);
-  }, OPTS).catch((e: unknown) => e);
+  const err = await matchMock(
+    viaMock(browser, 500),
+    ID,
+    W,
+    async (app) => {
+      opened = true;
+      await driveTo(latePage(0, 288))(app);
+    },
+    OPTS,
+  ).catch((e: unknown) => e);
   expect(String(err)).toContain(`モック ${ID}`);
   expect(opened).toBe(false);
 });
