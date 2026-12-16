@@ -83,6 +83,29 @@ async function invited(browser: Browser, owner: Page, p: Person): Promise<Page> 
   return page;
 }
 const meStatus = async (page: Page): Promise<number> => (await readAs(page, "/me")).status;
+/** 本人の member_id（/me の答え・同じブラウザの読み直し） */
+async function memberIdOf(page: Page): Promise<string> {
+  const me = await readAs(page, "/me");
+  const id = (me.data as { member_id?: unknown } | null)?.member_id;
+  expect(me.status, "/me を読める").toBe(200);
+  expect(typeof id, "/me に member_id が在る").toBe("string");
+  return id as string;
+}
+interface AuditLine {
+  id: string;
+  actor: { id: string } | null;
+  target: { type: string } | null;
+}
+/** 記録を探す口（listAuditEvents・GET /api/v1/audit_events）を同じブラウザから読む。番号・範囲（scope）・行を返す */
+async function auditOf(
+  page: Page,
+  path: string,
+): Promise<{ status: number; scope: string | null; entries: AuditLine[] }> {
+  const r = await readAs(page, path);
+  const d = r.data as { scope?: string | null; entries?: AuditLine[] } | null;
+  const list = d?.entries;
+  return { status: r.status, scope: d?.scope ?? null, entries: Array.isArray(list) ? list : [] };
+}
 
 test("K846-STG-01 招く → 送り直す → 取り消す → 止める → 戻す：本物の招待のメールで、送り直すと前のリンクが使えなくなり、取り消した招待は開けず、止めた人のログインの印は本物の認証の側ですぐ切れ、戻しても印は戻らない", async ({
   page,
@@ -138,7 +161,7 @@ test("K846-STG-01 招く → 送り直す → 取り消す → 止める → 戻
   expect(await meStatus(pb), "戻しても、切れた印は戻らない（入り直し）").toBe(401);
 });
 
-test("K846-STG-02 役割を変える → 外す：マネージャーにした直後に入り直さず記録を読めるようになり、外すと担当のチケットは選んだ引き継ぎ先にすぐ移って、外した人の印は本物の認証の側ですぐ切れる", async ({
+test("K846-STG-02 役割を変える → 外す：メンバーは自分の分の記録だけを読め、マネージャーにした直後に入り直さず記録の範囲がグループに広がり、外すと担当のチケットは選んだ引き継ぎ先にすぐ移って、外した人の印は本物の認証の側ですぐ切れる", async ({
   page,
   browser,
 }) => {
@@ -151,12 +174,38 @@ test("K846-STG-02 役割を変える → 外す：マネージャーにした直
   const ticket = await createTicketFor(page, title, b.name, "先方に見積を送る");
   expect((await readAs(page, `/tickets/${ticket}`)).status, "作ったチケットを読める").toBe(200);
 
-  // 役割を変える（権限を付けた直後・入り直さず効く・TP-PERM-05）
-  expect((await readAs(pb, "/audit_events")).status, "メンバーは記録を読めない").toBe(403);
+  // 役割を変える（権限を付けた直後・入り直さず効く・TP-PERM-05）。
+  //   K-1529（D-191.12）：メンバーも記録を読める。範囲は self＝自分が起こした行と、見えるチケットの行だけ（app.audit_list）。
+  //   ほかの人がチケットの外に起こした行（a が b を招いた invitation の行）は入らない。マネージャーにすると範囲が groups に替わる（app.audit_scope_kind）
+  const idA = await memberIdOf(page);
+  const idB = await memberIdOf(pb);
+  const byA = `/audit_events?member_id=${idA}&limit=100`;
+  const ofA = await auditOf(page, byA);
+  expect(ofA.status, "管理者は a の起こした行を読める").toBe(200);
+  const outside = ofA.entries.filter((e) => e.target?.type !== "tickets").map((e) => e.id);
+  expect(
+    outside.length,
+    "a がチケットの外に起こした行（招待）が在る（無ければ「入らない」を確かめられない）",
+  ).toBeGreaterThan(0);
+  const mineB = await auditOf(pb, "/audit_events?limit=100");
+  expect(mineB.status, "メンバーも記録を読める（K-1529・D-191.12）").toBe(200);
+  expect(mineB.scope, "メンバーの範囲は self").toBe("self");
+  expect(
+    mineB.entries.filter((e) => e.actor?.id !== idB && e.target?.type !== "tickets").map((e) => e.id),
+    "メンバーに見える行は、自分が起こした行と、チケットの行だけ",
+  ).toEqual([]);
+  const aSeenByB = await auditOf(pb, byA);
+  expect(aSeenByB.status, "メンバーが a で絞っても 200").toBe(200);
+  expect(
+    aSeenByB.entries.filter((e) => outside.includes(e.id)).map((e) => e.id),
+    "a がチケットの外に起こした行は、メンバーには入らない",
+  ).toEqual([]);
   const role = await changeRole(page, b, "マネージャー", a, keyA);
   expect(role.status, "役割を変える口が受ける").toBe(200);
   await expect(notice(page, MSG.role(b))).toBeVisible();
-  expect((await readAs(pb, "/audit_events")).status, "マネージャーにした直後、入り直さず記録を読める").toBe(200);
+  const asManager = await auditOf(pb, "/audit_events?limit=100");
+  expect(asManager.status, "マネージャーにした直後、入り直さず記録を読める").toBe(200);
+  expect(asManager.scope, "マネージャーにした直後、入り直さず範囲がグループ（groups）に替わる").toBe("groups");
 
   // 外す（管理者が選んだ引き継ぎ先にすぐ移る・D-154.6・外した人の印はすぐ切れる・D-154.20）
   const removedId = await openFromMore(page, b, "ワークスペースから外す");
