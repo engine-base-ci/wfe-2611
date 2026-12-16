@@ -2,6 +2,8 @@ node_modules
 dist
 coverage
 pnpm-lock.yaml
+# スキル（ticket-flow-setup）が置く workflow。手で整形すると置いた形とずれる
+.github/workflows/tf-events.yml
 0*_*/
 10_skills/
 scripts/
