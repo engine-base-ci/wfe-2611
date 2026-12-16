@@ -1,0 +1,14 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/contracts/src/registry.ts",
+    "apps/api/src/contract/op.ts",
+    "apps/api/src/contract/ops-self.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F1/k1568-guest-my-security.test.ts"
+   ]
+  }
+ ]
+}
