@@ -1,6 +1,6 @@
-// K-801「段 11 の下絵（/dev/mock/f10 の 63 の状態・v1.0.5 で K-1524 の 12 を足して 75）と部品（features/F10 の members・member・ws・account）を本線に入れる（K-70 の葉・W0）」の試験
+// K-801「段 11 の下絵（/dev/mock/f10 の 63 の状態・v1.0.5 で K-1524 の 12・v1.0.6.1 で K-1566 の 1 を足して 76）と部品（features/F10 の members・member・ws・account）を本線に入れる（K-70 の葉・W0）」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
-//   的：開発用の置き場 /dev/mock/f10（索引と 75 の状態＝段 11 の 63＋K-1524 のつないだ AI の 12）。
+//   的：開発用の置き場 /dev/mock/f10（索引と 76 の状態＝段 11 の 63＋K-1524 のつないだ AI の 12＋K-1566 のメンバーの左のメニュー 1）。
 //   モックは本番と同じ部品（features/F10/{members,member,ws,account}・components/k）を決めた値で並べたもの（代表が 2026-11-22 に下絵を見て 13 の問いに答えた形・D-154）。
 //   見ること：全部の状態が描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉（切り方.md の 5 章どおり）・
 //   外した物（知らせる・人ごとのできること・書き出し・取引先・記録の自分の入口）が無い・最後に使った日の列・
@@ -32,6 +32,7 @@ const OWNER: Record<string, string> = {
   "mb-role-last-admin": "K-818",
   "mb-more": "K-818",
   "mb-no-access": "K-818",
+  "f10-nav-member": "K-1566", // v1.0.6.1：招待で入ったメンバー（R3）の左のメニュー（11_tickets/K-1566.md の mock: 欄）
   "mb-invite-menu": "K-809",
   "mb-invite-revoke": "K-809",
   "mb-invite-group": "K-809",
@@ -167,10 +168,10 @@ const overflowX = (page: Page) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K801-MK-001 下絵の状態は 75 個（段 11 の 63＋K-1524 の 12）で、持ち主の表と余りも欠けも重なりも無く同じ。ticket と leaf は同じ K-番号で、K-0 の字が無い", () => {
+test("K801-MK-001 下絵の状態は 76 個（段 11 の 63＋K-1524 の 12＋K-1566 の 1）で、持ち主の表と余りも欠けも重なりも無く同じ。ticket と leaf は同じ K-番号で、K-0 の字が無い", () => {
   const got = entries();
   const ids = got.map((e) => e.id);
-  expect(ids.length).toBe(75);
+  expect(ids.length).toBe(76);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...IDS].sort());
   for (const e of got) {
@@ -292,7 +293,7 @@ test("K801-DS-003 クラスの検査（class_gate）が緑：定義の無いク�
 
 // ---- 実ブラウザ ----
 
-test("K801-UI-001 索引 /dev/mock/f10 は 75 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
+test("K801-UI-001 索引 /dev/mock/f10 は 76 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f10"))?.status()).toBe(200);
@@ -304,7 +305,7 @@ test("K801-UI-001 索引 /dev/mock/f10 は 75 の状態の見出しを並べ、�
 });
 
 for (const w of WIDTHS) {
-  test(`K801-UI-002 幅 ${w}：75 の状態が全部開き、横のはみ出しが 0`, async ({ page }) => {
+  test(`K801-UI-002 幅 ${w}：76 の状態が全部開き、横のはみ出しが 0`, async ({ page }) => {
     await guard(page);
     const bad: string[] = [];
     for (const id of IDS) {
