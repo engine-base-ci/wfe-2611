@@ -4,6 +4,8 @@
 import type { ReactNode } from "react";
 import type { Theme } from "@/lib/theme";
 import { Frame } from "../f4/frame";
+import { Button } from "@/components/k";
+import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { CreateForm, BodyView, FreeDoc, Results, SPEC_LINES, SPEC_DETAIL } from "@/features/F4/doc/views";
 import type { SpecLine } from "@/features/F4/doc/views";
 import {
@@ -16,6 +18,9 @@ import {
   VersionsView,
 } from "@/features/F4/doc/detail-views";
 import "@/features/F4/create-ticket/create-ticket.css";
+import type { Doc } from "@kaname/contracts";
+import { initialBody } from "@/features/F4/create-ticket/create-body";
+import { DocEditor } from "@/features/F4/doc/editor";
 import { editDetail, renderMore } from "./more-mocks";
 import { AutoThread } from "./auto-thread";
 import { SpecsItemV3 } from "@/features/F4/doc/detail-extra";
@@ -34,6 +39,8 @@ export interface MockEntry {
 // prettier-ignore
 export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-create-template", screen: "tickets", label: "作る面：種別を選んだ直後（ひな形）", ticket: "K-442", leaf: "K-442" },
+  // K-1570（v1.0.6.1）：管理者が設定の画面で書いたひな形も、製品のひな形と同じく薄い字（見本）と注で入る（answer=836ed89fd277・D-192.6）。下絵は直した後の正の絵（ghost の印の付いた段落）を描く
+  { id: "f4v2-create-own-template", screen: "tickets", label: "作る面：管理者が書いたひな形の種別を選んだ直後", ticket: "K-1570", leaf: "K-1570" },
   { id: "f4v2-create-free", screen: "tickets", label: "作る面：本文を自由に書いた", ticket: "K-442", leaf: "K-442" },
   { id: "f4v2-create-long", screen: "tickets", label: "作る面：本文を長く書いたとき", ticket: "K-442", leaf: "K-442" },
   { id: "f4v2-create-blank", screen: "tickets", label: "作る面：ひな形を消して白紙から自由に書いた", ticket: "K-442", leaf: "K-442" },
@@ -49,6 +56,8 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-detail-thread-auto", screen: "tickets", label: "詳細：やり取りに AI・自動の処理・足した欄の更新の行が並ぶ", ticket: "K-1468", leaf: "K-1468" },
   { id: "f4v2-complete", screen: "tickets", label: "完了にする小窓（未チェックが残っている）", ticket: "K-572", leaf: "K-572" },
   { id: "f4v2-nospecs", screen: "tickets", label: "「AI に任せる」を押したが確認項目が 0 件", ticket: "K-573", leaf: "K-573" },
+  // K-1569（v1.0.6.1）：確認項目を足した直後に「AI に任せる」を押すと、読み直した数で任せる口を呼ぶ（送っている形・0 件の小窓は出ない）。置き場のファイルは K-1570 が運ぶ（PM の決め・K-1570-red2.md F1）
+  { id: "f4v2-delegate-after-add", screen: "tickets", label: "詳細：確認項目を足した直後に「AI に任せる」を押した（送っている形・小窓は出ない）", ticket: "K-1569", leaf: "K-1569" },
   { id: "f4v2-versions", screen: "tickets", label: "版と差分（本文）", ticket: "K-449", leaf: "K-449" },
   { id: "f4v2-versions-items", screen: "tickets", label: "版と差分（項目の変更）", ticket: "K-449", leaf: "K-449" },
   // 葉を書く途中で出た「下絵に無い小さな画面」を足した状態（2026-11-22・描き分けは ./more-mocks.tsx）
@@ -90,6 +99,12 @@ function Create({ theme, children }: { theme: Theme; children: ReactNode }) {
 }
 
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
+/** 管理者が設定の画面で書いたひな形を、直した後に本文へ入る形（ghost の印の付いた段落 1 つ・薄い字）で描く。f4v2-create-template と同じ渡し方（D-192.6） */
+const OWN_TEMPLATE = {
+  type: "doc",
+  content: [{ type: "paragraph", attrs: { ghost: true }, content: [{ type: "text", text: "宛先と金額を書きます。" }] }],
+} as unknown as Doc;
+const noop = (): void => undefined;
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   const detail = (
@@ -123,6 +138,17 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return (
         <Create theme={theme}>
           <CreateForm titleValue={FILLED} body="template" />
+        </Create>
+      );
+    case "f4v2-create-own-template":
+      // 本文は本番の initialBody と本文の部品（DocEditor）で描く。段落は ghost の印で薄い字。外枠・注・class は f4v2-create-template と同じ
+      return (
+        <Create theme={theme}>
+          <CreateForm
+            titleValue={FILLED}
+            body="template"
+            editor={<DocEditor doc={initialBody({ body_template: OWN_TEMPLATE }).doc} onChange={noop} />}
+          />
         </Create>
       );
     case "f4v2-create-free":
@@ -185,6 +211,22 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return detail(undefined, <CompleteDialog />);
     case "f4v2-nospecs":
       return detail(undefined, <NoSpecsDialog />, false, undefined, [], true);
+    case "f4v2-delegate-after-add":
+      // 題の行は本番の「AI に任せる」（components/k の Button・送っている間の loading）。確認項目の欄は開いた形・小窓は無い
+      return detail(
+        undefined,
+        undefined,
+        false,
+        <>
+          <InertButton>複製</InertButton>
+          <InertButton>版と差分</InertButton>
+          <Button loading>AI に任せる</Button>
+        </>,
+        SPEC_DETAIL,
+        true,
+        "attr",
+        SPECS_V3,
+      );
     case "f4v2-versions":
     case "f4v2-versions-items":
       return (
