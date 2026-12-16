@@ -27,8 +27,19 @@ K65 = STAGING / "k65-walking-skeleton.spec.ts"
 K456 = STAGING / "k456-f4.spec.ts"
 K846 = STAGING / "k846-f10.spec.ts"
 G65 = ROOT / "scripts" / "ci" / "g65.d" / "K-1571.txt"
-# 上限の無い待ちが残っていた 8 つ（K-1571 の F3・作る段で answerOf／pressFor を読む形にする）
-REST = tuple(LIB / f"{n}-steps.ts" for n in ("daily", "enter", "f10", "f12", "f4", "f5", "guest", "ops"))
+# 上限の無い待ちが残っていた道具 8 つと、任せる手順の写しを持つ K-65 の試験（K-1571 の changes:・作る段で替える）
+CHANGES = (
+    "apps/e2e/staging/_lib/daily-steps.ts",
+    "apps/e2e/staging/_lib/enter-steps.ts",
+    "apps/e2e/staging/_lib/f10-steps.ts",
+    "apps/e2e/staging/_lib/f12-steps.ts",
+    "apps/e2e/staging/_lib/f4-steps.ts",
+    "apps/e2e/staging/_lib/f5-steps.ts",
+    "apps/e2e/staging/_lib/guest-steps.ts",
+    "apps/e2e/staging/_lib/ops-steps.ts",
+    "apps/e2e/staging/k65-walking-skeleton.spec.ts",
+)
+REST = tuple(ROOT / f for f in CHANGES if "/_lib/" in f)
 # 待ちの呼び出し（page.waitForResponse(…)・locator.waitFor(…) など）。上限は引数の中の timeout:
 WAIT = re.compile(r"\.waitFor(?:Response|Request|URL|Event)?\(")
 # 道具の中で直に張る口・道の待ち（8 つは steps.ts の answerOf／pressFor を読む）
@@ -175,7 +186,7 @@ class StagingWaitsAreBounded(unittest.TestCase):
         self.assertRegex(fn_body(text, "enterWithTwoFactor") or "", r"await signedUpOrSay\(page\);", "リンクで入る道はこれを読む")
 
     def test_K1571_FM_007_specs_follow_the_decisions(self) -> None:
-        self.assertRegex(code(K456), r'^test\.describe\.configure\(\{ mode: "serial" \}\);', "k456-f4.spec.ts は serial（01 が赤なら 02 は流れない）")
+        self.assertRegex(code(K456), r'(?m)^test\.describe\.configure\(\{ mode: "serial" \}\);', "k456-f4.spec.ts は serial（01 が赤なら 02 は流れない）")
         spec = code(K846)
         stg02 = spec.split('test("K846-STG-02', 1)[1].split("\ntest(", 1)[0]
         self.assertNotIn("403", stg02, "K846-STG-02 はメンバーの記録の読みに 403 を期待しない（K-1529・D-191.12）")
