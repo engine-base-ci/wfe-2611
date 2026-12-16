@@ -27,6 +27,7 @@ const F4 = join(WEB, "features/F4");
 /** 新しい下絵の状態と持ち主の葉（41 の状態。葉を書く途中で足した 25 を含む・07_functional/段5-F4/切り方.md の画面の表のとおり） */
 const V2_OWNER: Record<string, string> = {
   "f4v2-create-template": "K-442",
+  "f4v2-create-own-template": "K-1570", // v1.0.6.1：管理者が書いたひな形も薄い字と注
   "f4v2-create-free": "K-442",
   "f4v2-create-long": "K-442",
   "f4v2-create-blank": "K-442",
@@ -41,6 +42,7 @@ const V2_OWNER: Record<string, string> = {
   "f4v2-detail-thread-auto": "K-1468", // v1.0.4：AI・自動の処理・足した欄の更新の行
   "f4v2-complete": "K-572",
   "f4v2-nospecs": "K-573",
+  "f4v2-delegate-after-add": "K-1569", // v1.0.6.1：確認項目を足した直後に任せる（置き場のファイルは K-1570 が運ぶ）
   "f4v2-versions": "K-449",
   "f4v2-versions-items": "K-449",
   "f4v2-create-head": "K-442",

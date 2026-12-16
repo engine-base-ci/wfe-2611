@@ -61,11 +61,10 @@ import { scrub } from "./_lib/scrub.mjs";
 import { WEB } from "./_lib/site";
 import {
   APPROVE_RE,
-  DELEGATE_RE,
   approveBtn,
   clickAndAnswer,
   completeBtn,
-  delegateBtn,
+  delegateWithReason,
   execBand,
   h1,
   pathOf,
@@ -242,7 +241,10 @@ test("K716-STG-02 AI が読んで守る：必ず守るのページがある会�
   await connectPc(page, pc, LIMIT.firstView);
   const title = "見積を送る 統合テスト k716-02";
   const id = await createPlainTicket(page, c, title);
-  expect(await clickAndAnswer(page, delegateBtn(page), DELEGATE_RE), "任せる口が受ける（201）").toBe(201);
+  // 題名と期限だけのチケット（createPlainTicket）は確認項目 0 件なので、任せると 0 件の小窓（K-573）が出る。理由を書いて越える（K-65 と同じ共通の歩・K-1571）
+  const delegated = await delegateWithReason(page, "定型の作業・staging の通し");
+  expect(delegated.noSpecs, "確認項目 0 件のチケットを任せると 0 件の小窓が出る（K-573）").toBe(true);
+  expect(delegated.status, "任せる口が受ける（201）").toBe(201);
 
   // 任せた直後：必ず守るのページが確認項目に 1 行入る（出どころ ナレッジ・チェックなし・ページの印）。やり取りに「守る物」の 1 行
   const specLine = `『${t}』を守った`;

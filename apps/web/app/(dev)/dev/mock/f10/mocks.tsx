@@ -88,6 +88,15 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-818",
     leaf: "K-818",
   },
+  // K-1566（v1.0.6.1）：招待で入ったメンバー（役 R3）の左のメニュー。描き方は mb-no-access と同じ外枠（本番の Shell・役だけ R3）
+  {
+    id: "f10-nav-member",
+    no: "1-11",
+    screen: "members",
+    label: "招待で入ったメンバー（役 R3）の左のメニュー：管理者の項目は出ず、メンバーの頁は権限が無い形",
+    ticket: "K-1566",
+    leaf: "K-1566",
+  },
   {
     id: "gr-add",
     no: "2-1",
