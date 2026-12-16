@@ -55,7 +55,13 @@ export function answerOf(page: Page, method: string, re: RegExp, what = `${metho
 }
 const ignore = (): void => undefined;
 /** button を押し、その口（method・道が re に合う）の答えを返す（上限 ANSWER_MS）。押すのが投げたら待ちを捨てて同じ Error で投げる */
-export async function pressFor(page: Page, button: Locator, method: string, re: RegExp, what?: string): Promise<Response> {
+export async function pressFor(
+  page: Page,
+  button: Locator,
+  method: string,
+  re: RegExp,
+  what?: string,
+): Promise<Response> {
   const answered = answerOf(page, method, re, what);
   try {
     await button.click();

@@ -121,7 +121,10 @@ export async function signedUpOrSay(page: Page): Promise<void> {
       () => true,
       () => false,
     );
-  if (!ok) throw new Error(`確かめのリンクの画面に見出し「登録できました」が出ない（出ていた見出し：${await shownHeadings(page)}）`);
+  if (!ok)
+    throw new Error(
+      `確かめのリンクの画面に見出し「登録できました」が出ない（出ていた見出し：${await shownHeadings(page)}）`,
+    );
 }
 
 /** メールのリンクを開く（200）→「登録できました」→「続ける」→ 2 段階を付ける → 使い始めの画面（/tickets）。付けた鍵の字を返す

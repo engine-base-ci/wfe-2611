@@ -97,7 +97,10 @@ interface AuditLine {
   target: { type: string } | null;
 }
 /** 記録を探す口（listAuditEvents・GET /api/v1/audit_events）を同じブラウザから読む。番号・範囲（scope）・行を返す */
-async function auditOf(page: Page, path: string): Promise<{ status: number; scope: string | null; entries: AuditLine[] }> {
+async function auditOf(
+  page: Page,
+  path: string,
+): Promise<{ status: number; scope: string | null; entries: AuditLine[] }> {
   const r = await readAs(page, path);
   const d = r.data as { scope?: string | null; entries?: AuditLine[] } | null;
   const list = d?.entries;
@@ -180,7 +183,10 @@ test("K846-STG-02 役割を変える → 外す：メンバーは自分の分の
   const ofA = await auditOf(page, byA);
   expect(ofA.status, "管理者は a の起こした行を読める").toBe(200);
   const outside = ofA.entries.filter((e) => e.target?.type !== "tickets").map((e) => e.id);
-  expect(outside.length, "a がチケットの外に起こした行（招待）が在る（無ければ「入らない」を確かめられない）").toBeGreaterThan(0);
+  expect(
+    outside.length,
+    "a がチケットの外に起こした行（招待）が在る（無ければ「入らない」を確かめられない）",
+  ).toBeGreaterThan(0);
   const mineB = await auditOf(pb, "/audit_events?limit=100");
   expect(mineB.status, "メンバーも記録を読める（K-1529・D-191.12）").toBe(200);
   expect(mineB.scope, "メンバーの範囲は self").toBe("self");
