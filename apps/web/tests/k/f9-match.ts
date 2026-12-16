@@ -8,13 +8,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Browser, type Page } from "@playwright/test";
 import {
-  compareFonts,
-  compareRows,
   loadedFonts,
   readVals,
   type FidelityPair,
   type FidelityRow,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { readSettled } from "./match-settle";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "../../test-results/f9-match");
 export const F9_WIDTHS = [375, 768, 1440] as const;
@@ -110,25 +109,10 @@ export async function matchF9(
   await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await app.mouse.move(0, 0);
   await settle(app);
-  const appVals = await readVals(app, pairs, "app");
-  const appFonts = await loadedFonts(app);
+  // 本番の側は中身が後から出る画面がある：下絵と合うまで上限まで読み直す（K-1565・共通の関数 match-settle.ts）
+  const out = await readSettled(app, { id, width, pairs, skip: opts.skip, mockVals, mockFonts });
   await app.screenshot({ path: join(OUT, `${id}-${width}-app.png`), fullPage: true });
   await app.close();
 
-  const skip = new Set(opts.skip ?? []);
-  const rows: FidelityRow[] = [];
-  pairs.forEach((p, i) => {
-    const n = mockVals[i]?.__count ?? 0;
-    const m = appVals[i]?.__count ?? 0;
-    if (n === 0 && m === 0) return;
-    rows.push({ part: p.name, prop: "当たった数", canvas: n, app: m, ok: n === m });
-    if (n !== m) return;
-    rows.push(...compareRows([p], [mockVals[i]!], [appVals[i]!]).filter((r) => r.prop !== "当たった数"));
-  });
-  rows.push(compareFonts(mockFonts, appFonts));
-  const kept = rows.filter((r) => !skip.has(`${r.part}:${r.prop}`));
-  const bad = kept
-    .filter((r) => !r.ok)
-    .map((r) => `${id} 幅 ${width}・${r.part}・${r.prop}：モック ${r.canvas} ／ 本番 ${r.app}`);
-  return { rows: kept, bad };
+  return out;
 }
