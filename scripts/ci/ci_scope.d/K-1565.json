@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/tests/k/k1565-match-wait.spec.ts": "下絵と本番を比べる 4 つの道具（stage2-match.ts・f9-match.ts・f9-ws-match.ts・f12-user-match.ts）と共通の関数 match-settle.ts を import して呼び、同じ 5 つのファイルを字で読んで共通の関数を通る形かを照らす（ST-001・ST-002）。ファイルは書かない（写しは test-results の下に人が見る用）・K-1565"
+ }
+}
