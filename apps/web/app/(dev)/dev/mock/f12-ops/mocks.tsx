@@ -42,7 +42,8 @@ export const MOCKS: readonly MockEntry[] = [
     id: "op-nav-six",
     no: "7-5",
     screen: "ops-home",
-    label: "左のメニュー：できること 6 つの人（ワークスペース・問い合わせ・お知らせ・配るもの。請求・運営の人は出ない）",
+    label:
+      "左のメニュー：できること 6 つの人（ワークスペース・問い合わせ・お知らせ・配るもの。請求・運営の人は出ない）",
     ticket: "K-1563",
     leaf: "K-1563",
   },
