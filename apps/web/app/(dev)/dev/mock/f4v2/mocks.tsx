@@ -16,6 +16,9 @@ import {
   VersionsView,
 } from "@/features/F4/doc/detail-views";
 import "@/features/F4/create-ticket/create-ticket.css";
+import type { Doc } from "@kaname/contracts";
+import { initialBody } from "@/features/F4/create-ticket/create-body";
+import { DocEditor } from "@/features/F4/doc/editor";
 import { editDetail, renderMore } from "./more-mocks";
 import { AutoThread } from "./auto-thread";
 import { SpecsItemV3 } from "@/features/F4/doc/detail-extra";
@@ -34,6 +37,8 @@ export interface MockEntry {
 // prettier-ignore
 export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-create-template", screen: "tickets", label: "作る面：種別を選んだ直後（ひな形）", ticket: "K-442", leaf: "K-442" },
+  // K-1570（v1.0.6.1）：管理者が設定の画面で書いたひな形（ghost の無い段落）も、本番の initialBody を通して薄い字と注で入る（answer=836ed89fd277・D-192.6）
+  { id: "f4v2-create-own-template", screen: "tickets", label: "作る面：管理者が書いたひな形の種別を選んだ直後", ticket: "K-1570", leaf: "K-1570" },
   { id: "f4v2-create-free", screen: "tickets", label: "作る面：本文を自由に書いた", ticket: "K-442", leaf: "K-442" },
   { id: "f4v2-create-long", screen: "tickets", label: "作る面：本文を長く書いたとき", ticket: "K-442", leaf: "K-442" },
   { id: "f4v2-create-blank", screen: "tickets", label: "作る面：ひな形を消して白紙から自由に書いた", ticket: "K-442", leaf: "K-442" },
@@ -90,6 +95,12 @@ function Create({ theme, children }: { theme: Theme; children: ReactNode }) {
 }
 
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
+/** 管理者が設定の画面で書いたひな形（ghost の無い段落 1 つ・保存の形のまま） */
+const OWN_TEMPLATE = {
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text: "宛先と金額を書きます。" }] }],
+} as unknown as Doc;
+const noop = (): void => undefined;
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   const detail = (
@@ -123,6 +134,17 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return (
         <Create theme={theme}>
           <CreateForm titleValue={FILLED} body="template" />
+        </Create>
+      );
+    case "f4v2-create-own-template":
+      // 本文は本番の initialBody と本文の部品（DocEditor）で描く。外枠・注・class は f4v2-create-template と同じ
+      return (
+        <Create theme={theme}>
+          <CreateForm
+            titleValue={FILLED}
+            body="template"
+            editor={<DocEditor doc={initialBody({ body_template: OWN_TEMPLATE }).doc} onChange={noop} />}
+          />
         </Create>
       );
     case "f4v2-create-free":
