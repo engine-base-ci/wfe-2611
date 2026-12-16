@@ -1,10 +1,10 @@
-// K-1563「運営の左のメニューを、その人のできることに無い項目は出さない形にする（D-192.1）」の形の試験（ブラウザを使わない・Playwright の組で流れる）。
+// K-1563「運営の左のメニューを、その人のできることに無い項目は出さない形にする（D-192.1）」の形の試験（ブラウザを使わない・vitest の単体の組で流れる）。
 //   見る物：features/F12/ops/ops-nav-shape.ts の opsNavShow（できること caps → 左のメニューに出す key の並び）と OPS_NAV_CAP（項目 → できること）。
 //   項目とできること（D-192.1）：home＝運営の人なら誰でも・support＝inquiry・notices＝notice・billing＝money・skills＝distribute・team＝ops_people。
 //   並びは OPS_NAV の順（home・support・notices・billing・skills・team）。caps が分からない（null・undefined）ときは home だけ。
 //   行 ID は 11_tickets/K-1563.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
-import { expect, test } from "@playwright/test";
-import { OPS_NAV_CAP, opsNavShow } from "../../features/F12/ops/ops-nav-shape";
+import { describe, expect, test } from "vitest";
+import { OPS_NAV_CAP, opsNavShow } from "@/features/F12/ops/ops-nav-shape";
 
 /** staging で確かめた運営の人のできること（2026-12-15・6 つ） */
 const SIX = ["inquiry", "peek", "stop", "notice", "distribute", "plan_propose"] as const;
@@ -21,7 +21,7 @@ const ALL = [
   "ops_people",
 ] as const;
 
-test.describe("K-1563 できること → 左のメニューに出す key", () => {
+describe("K-1563 できること → 左のメニューに出す key", () => {
   test("K1563-UT-001 できること 6 つ（inquiry・peek・stop・notice・distribute・plan_propose）：home・support・notices・skills（billing と team は無い）", () => {
     expect(opsNavShow([...SIX])).toEqual(["home", "support", "notices", "skills"]);
   });
