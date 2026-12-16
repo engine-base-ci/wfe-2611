@@ -1,6 +1,6 @@
 // K-1570「自分で書いた種別のひな形も薄い字＋注」（v1.0.6.1・改修・answer=836ed89fd277）の単体試験。
 //   管理者が設定の画面（/workspace/ticket-settings?tab=kinds）で書いたひな形は、DB に attrs.ghost の無い節で残る。
-//   作る面の本文に入れる時（create-body の initialBody・bodyOnKindChange）に、根の段落・見出しを全部薄い節（attrs.ghost が true）にする。
+//   作る面の本文に入れる時（apps/web/features/F4/create-ticket/create-body.ts の initialBody・bodyOnKindChange）に、根の段落・見出しを全部薄い節（attrs.ghost が true）にする。
 //   製品のひな形（初めから全部 ghost）と同じ見せ方・同じ送り方（何も書き換えずに送ると本文は空）になる。
 //   行 ID は 11_tickets/K-1570.md の行の表（K1570-UT-001〜014）。実装はまだ無いので読み込みは試験の中（動的 import）で行う。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -34,14 +34,23 @@ const txt = (text: string, marks?: Json[]): Json => (marks ? { type: "text", tex
 const p = (text: string): Json => ({ type: "paragraph", content: [txt(text)] });
 const gp = (text: string): Json => ({ type: "paragraph", attrs: { ghost: true }, content: [txt(text)] });
 const h = (text: string, level = 2): Json => ({ type: "heading", attrs: { level }, content: [txt(text)] });
-const gh = (text: string, level = 2): Json => ({ type: "heading", attrs: { level, ghost: true }, content: [txt(text)] });
+const gh = (text: string, level = 2): Json => ({
+  type: "heading",
+  attrs: { level, ghost: true },
+  content: [txt(text)],
+});
 const doc = (...content: Json[]): Doc => ({ type: "doc", content });
 const EMPTY: Doc = doc();
 const li = (text: string): Json => ({ type: "listItem", content: [p(text)] });
 const bullet = (...items: string[]): Json => ({ type: "bulletList", content: items.map(li) });
 
 // 製品のひな形（migrations 20261122090100_ticket_body.sql の形・全部 ghost）
-const PRODUCT = doc(gh("目的"), gp("このチケットで何を実現したいかを書きます"), gh("完了の条件"), gp("どうなれば終わりかを書きます"));
+const PRODUCT = doc(
+  gh("目的"),
+  gp("このチケットで何を実現したいかを書きます"),
+  gh("完了の条件"),
+  gp("どうなれば終わりかを書きます"),
+);
 // 管理者が設定の画面で書いたひな形（staging K716-STG-03 と同じ字・ghost の無い段落 1 つ）
 const MINE = doc(p("宛先と金額を書きます。"));
 const MINE_GHOST = doc(gp("宛先と金額を書きます。"));
@@ -69,7 +78,11 @@ describe("自分で書いたひな形も薄い節で入る（K-1570・answer=836
     expect(ghostTemplate(tpl)).toEqual(
       doc(
         { type: "heading", attrs: { level: 3, textAlign: "center", ghost: true }, content: [txt("宛先")] },
-        { type: "paragraph", attrs: { textAlign: "right", ghost: true }, content: [txt("金額は", bold), txt("税込", link)] },
+        {
+          type: "paragraph",
+          attrs: { textAlign: "right", ghost: true },
+          content: [txt("金額は", bold), txt("税込", link)],
+        },
         { type: "heading", attrs: { level: 4, ghost: true }, content: [txt("期日")] },
       ),
     );
