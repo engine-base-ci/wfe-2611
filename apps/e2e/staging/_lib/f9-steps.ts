@@ -9,6 +9,8 @@ import { expect, type Locator, type Page, type Response } from "@playwright/test
 import type { StagingPc } from "./bridge";
 import { completeNow, showSpecs, specBox, startDoing, toggleSpec } from "./f4-steps";
 import {
+  ANSWER_MS,
+  answerOf,
   codeOnScreen,
   fillDue,
   h1,
@@ -25,9 +27,8 @@ import {
 export { completeNow, showSpecs, specBox, startDoing, toggleSpec };
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const apiPath = (url: string): string => new URL(url).pathname;
-const answered = (page: Page, method: string, re: RegExp): Promise<Response> =>
-  page.waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())));
+/** 押す前に呼び、口の答えを上限つきで待つ（steps.ts の answerOf・K-1571：押しても口が呼ばれなければ試験の上限まで待たない） */
+const answered = (page: Page, method: string, re: RegExp): Promise<Response> => answerOf(page, method, re);
 
 // 口の道（契約・08_api/endpoints.json の形）
 export const PAGE_CREATE_RE = /^\/api\/v1\/knowledge_pages$/;
@@ -209,7 +210,7 @@ export async function finishPage(page: Page): Promise<{ status: number; similar:
   const first = await Promise.race([
     published.then(() => "published" as const),
     dialog
-      .waitFor({ state: "visible" })
+      .waitFor({ state: "visible", timeout: ANSWER_MS })
       .then(() => "similar" as const)
       .catch(() => null),
   ]);
@@ -251,13 +252,24 @@ export async function toggleMust(page: Page, on: boolean): Promise<number> {
   await expect(toggle).toHaveAttribute("aria-pressed", on ? "true" : "false");
   return status;
 }
-/** 読むだけの人の「写して直す」。写す口の答えの番号と、移った写しの id を返す */
+/** 読むだけの人の「写して直す」。写す口の答えの番号と、写しの id を返す。写しの id は写す口の答え（data.id）から取り、
+ *  道が元のページから写しのページ /knowledge/<写しの id> に替わるのを待つ（K-1571：写す前から元のページ /knowledge/<元の id> に居るので、
+ *  道の形だけを待つとすぐ通り元の id を写しの id として返していた。画面は答えの後に木を読み直してから写しへ移る・use-copy.ts） */
 export async function copyToMine(page: Page): Promise<{ status: number; id: string }> {
+  const from = pathOf(page);
   const res = answered(page, "POST", COPY_RE);
   await page.getByRole("button", { name: "写して直す", exact: true }).click();
-  const status = (await res).status();
-  await expect.poll(() => pathOf(page), "写したら、写しのページへ移る").toMatch(/^\/knowledge\/[0-9a-f-]{36}$/);
-  return { status, id: pathOf(page).split("/").pop()! };
+  const answer = await res;
+  const body = (await answer.json().then(
+    (j: unknown) => j,
+    () => null,
+  )) as { data?: { id?: unknown } } | null;
+  const got = body?.data?.id;
+  const id = typeof got === "string" ? got : "";
+  expect(id, `写す口の答え（${answer.status()}）に写しの id がある`).toMatch(/^[0-9a-f-]{36}$/);
+  expect(`/knowledge/${id}`, "写しは元のページと別の id").not.toBe(from);
+  await expect.poll(() => pathOf(page), "写したら、写しのページへ移る").toBe(`/knowledge/${id}`);
+  return { status: answer.status(), id };
 }
 /** 管理：見直すページ（道は /knowledge?view=admin&list=review） */
 export async function openReview(page: Page): Promise<void> {

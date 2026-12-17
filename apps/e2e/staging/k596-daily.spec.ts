@@ -29,11 +29,9 @@ import {
 } from "./_lib/daily-steps";
 import { WEB } from "./_lib/site";
 import {
-  DELEGATE_RE,
-  clickAndAnswer,
   codeOnScreen,
   createTicket,
-  delegateBtn,
+  delegateWithReason,
   execBand,
   h1,
   openConnect,
@@ -103,7 +101,10 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
   const t = await createTicket(page, me, title, BODY);
   handoff.id = t;
   handoff.key = key;
-  expect(await clickAndAnswer(page, delegateBtn(page), DELEGATE_RE), "任せる口が受ける（201）").toBe(201);
+  // 作る面で書いた本文だけのチケットは確認項目 0 件なので、任せると 0 件の小窓（K-573）が出る。理由を書いて越える（K-65 と同じ共通の歩・K-1571）
+  const delegated = await delegateWithReason(page, "定型の作業・staging の通し");
+  expect(delegated.noSpecs, "確認項目 0 件のチケットを任せると 0 件の小窓が出る（K-573）").toBe(true);
+  expect(delegated.status, "任せる口が受ける（201）").toBe(201);
   await expect(execBand(page), "承認待ちの帯が自分で出る").toContainText(MSG.waitingMe, { timeout: LIMIT.toApproval });
   // 鈴：承認待ちのお知らせが出る → 押す → チケットの詳細・既読
   await page.goto("/tickets");
