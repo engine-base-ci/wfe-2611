@@ -8,16 +8,17 @@
 //   （K-418・K-716・K-846・K-922・K-999・K-1102 の試験と guest-steps.ts が読む）。役割の欄は共通の選ぶ欄 KSelect なので steps.ts の kPick で選ぶ。
 //   作る面の期限は共通の日付の欄・目的と完了の条件は本文の欄（見たまま編集）なので steps.ts の fillDue・writeBody で入れる。
 //   totpOf の式はここにも残す：f10-steps.ts が読み、形の試験 K418-FM-009 がこのファイルの中で式を照らすため（寄せるのは形の試験を直す葉）
+//   K-1571：押して口の答えを待つのは steps.ts の pressFor（上限つき）。承認待ちの「自分が持つ」は答える口（answerTicketHandover の accept・
+//   PATCH /ticket_handovers/:id）を送る（queue-row-group.tsx・K-415）。claim の口（CLAIM_RE）は「人を決める」の小窓で人を選んだ時の口
 import { createHmac } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type MailRecord } from "./resend";
-import { fillDue, h1, jst, kPick, pathOf, writeBody, type Person } from "./steps";
+import { fillDue, h1, jst, kPick, pathOf, pressFor, writeBody, type Person } from "./steps";
 import { throughTwoFactor } from "./auth-steps";
 
 export { enterWithTwoFactor, nthMailTo, throughTwoFactor } from "./auth-steps";
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const apiPath = (url: string): string => new URL(url).pathname;
 
 // ---------------------------------------------------------------- メール（Resend の記録）
 /** 本文の中の招待のリンク（/invite/<印>）。無ければ null（印は記録に出さない：伏せる台本 scrub.mjs が /invite/ の形で伏せる） */
@@ -96,14 +97,13 @@ export const openQueue = async (page: Page): Promise<void> => {
 export const bandOf = (page: Page, title: RegExp): Locator =>
   page.locator(".k-detail-bands .k-band").filter({ has: page.locator(".k-band-title", { hasText: title }) });
 export const queueRow = (page: Page, title: string): Locator => page.locator("tr.k-hnd-row").filter({ hasText: title });
-/** 押して、その口（method・道が re に合う）の答えの番号を返す */
+/** 押して、その口（method・道が re に合う）の答えの番号を返す（上限つき・steps.ts の pressFor） */
 async function pressAndAnswer(page: Page, button: Locator, method: string, re: RegExp): Promise<number> {
-  const res = page.waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())));
-  await button.click();
-  return (await res).status();
+  return (await pressFor(page, button, method, re)).status();
 }
 export const CREATE_RE = /^\/api\/v1\/tickets\/[^/]+\/handovers$/;
 export const ANSWER_RE = /^\/api\/v1\/ticket_handovers\/[^/]+$/;
+/** 「人を決める」の小窓で人を選んだ時の口（claimTicketHandover）。「自分が持つ」の口ではない（K-1571） */
 export const CLAIM_RE = /^\/api\/v1\/ticket_handovers\/[^/]+\/claim$/;
 /** 担当者 ▾ → 相手を選ぶ小窓で人かグループ（"group" は最初のグループ）を押す（開いている詳細の上で） */
 async function pickTarget(page: Page, to: string | "group"): Promise<void> {
@@ -127,13 +127,12 @@ export async function distributeOnScreen(page: Page, to: string | "group", reaso
   await d.getByRole("textbox", { name: /^理由/ }).fill(reason);
   return pressAndAnswer(page, d.getByRole("button", { name: "配る", exact: true }), "POST", CREATE_RE);
 }
-/** 承認待ちの行の右の主のボタン（受ける・自分が持つ）。口の答えの番号を返す */
+/** 承認待ちの行の右の主のボタン（受ける・自分が持つ）。どちらも答える口（answerTicketHandover・PATCH /ticket_handovers/:id）に
+ *  { decision: "accept" } を送る（受けるは K-412、グループに配られた行の自分が持つは K-415 の queue-row-group.tsx）。口の答えの番号を返す */
 export async function answerInQueue(page: Page, title: string, label: "受ける" | "自分が持つ"): Promise<number> {
-  const re = label === "受ける" ? ANSWER_RE : CLAIM_RE;
-  return pressAndAnswer(
-    page,
-    queueRow(page, title).getByRole("button", { name: label, exact: true }),
-    label === "受ける" ? "PATCH" : "POST",
-    re,
-  );
+  const button = queueRow(page, title).getByRole("button", { name: label, exact: true });
+  const res = await pressFor(page, button, "PATCH", ANSWER_RE, `「${label}」の答える口（PATCH ticket_handovers）`);
+  const sent = res.request().postDataJSON() as { decision?: unknown } | null;
+  expect(sent?.decision, `「${label}」は答える口に accept を送る`).toBe("accept");
+  return res.status();
 }

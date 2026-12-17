@@ -39,8 +39,18 @@
 2. Connect から接続文字列を取る。**Direct connection は IPv6 だけなので Vercel から届かない。全部 pooler を使う**
    - **Session pooler**（`aws-…pooler.supabase.com:5432`・ユーザー `postgres.<ref>`）＝ migration 用（管理者）→ `DATABASE_ADMIN_URL`
    - **Transaction pooler**（同じ host の `:6543`）＝ 実行時。ユーザー名を `kaname_app.<ref>`／`kaname_auth.<ref>`、パスワードを S2-3 で作る値に置き換えて `DATABASE_URL`／`AUTH_DATABASE_URL`
-3. Storage → Settings → S3 Connection：S3 access keys を作る → `STORAGE_ACCESS_KEY_ID`／`STORAGE_SECRET_ACCESS_KEY`。Endpoint（`https://<ref>.storage.supabase.co/storage/v1/s3`）→ `STORAGE_ENDPOINT`、Region → `STORAGE_REGION`、`STORAGE_FORCE_PATH_STYLE=true`、`STORAGE_BUCKET=kaname-staging`。**バケットは非公開のまま（公開にしない）**。`pnpm provision:bucket` が確かめ用の物で非公開を確かめ、公開なら止まる（K-133）。Bridge の配布物の頭は `BRIDGE_RELEASE_BASE=<STORAGE_ENDPOINT>/<STORAGE_BUCKET>/<頭>`（S3 の口の下・path-style。provision が置き場の下かを確かめる）
+3. Storage → Settings → S3 Connection：S3 access keys を作る → `STORAGE_ACCESS_KEY_ID`／`STORAGE_SECRET_ACCESS_KEY`。Endpoint（`https://<ref>.storage.supabase.co/storage/v1/s3`）→ `STORAGE_ENDPOINT`、Region → `STORAGE_REGION`、`STORAGE_FORCE_PATH_STYLE=true`、`STORAGE_BUCKET=kaname-staging`。**バケットは非公開のまま（公開にしない）**。`pnpm provision:bucket` が確かめ用の物で非公開を確かめ、公開なら止まる（K-133）。Bridge の配布物はこの置き場に置かない（無料の枠の 1 ファイルの上限を超える。置き方は下の「S1c Bridge の配布物の置き方」・D-192.10）
 4. 無料枠は 1 週間使わないと休止し、バックアップが無い。**顧客のデータを入れる前に Pro**（D-097.7）
+
+### S1c Bridge の配布物の置き方（GitHub の Releases・公開・D-192.10・K-1572）
+
+配布物（目録 `kaname-bridge.json` と、mac の .app の zip・.dmg・win の .exe）は 1 本 100〜200 MB で、Supabase の無料の枠は「The object exceeded the maximum allowed size」（413）で断る。だから公開の置き場 GitHub の Releases に置く。**URL を知っていれば誰でも取れる**（ログインした人にだけ画面がリンクを見せる・配るのは目録に載った名前だけ、は今のまま）。顧客のファイルの置き場（`STORAGE_*`）は非公開のまま替えない。
+
+1. 置き場 `engine-base-ci/wfe-2611`（公開）に、札 `bridge-staging` の Release を作る（無ければ。札は版ごとに替えない。本番の札・置き場は本番の時に決める）
+2. **ファイルを先に上げる**：目録の `files` に載せる全部（zip・dmg・exe）を、目録に書く名前と同じ名前で Release の asset に上げる（同じ名前が在れば消してから上げ直す）
+3. **目録を最後に上げる**：`kaname-bridge.json`（版・ファイル・指紋 sha256・大きさ）を上げる。目録が先だと、ファイルがまだ無い間に「受け取る」が「まだ配布していません」（E-CONN-014）になる。口は目録を 1 分覚えるので、上げてから 1 分は前の目録が出ることがある
+4. API の環境変数 `BRIDGE_RELEASE_BASE=https://github.com/engine-base-ci/wfe-2611/releases/download/bridge-staging`（形は `https://github.com/<持ち主>/<置き場>/releases/download/<札>` だけ。`releases/latest/download`・`http`・別の host・問い合わせの字つきは provision:bucket が止める）。目録は `<頭>/kaname-bridge.json`、ファイルは `<頭>/<名前>`。口はファイルの受け取りのたびに `<頭>/<名前>` を 1 回引き、GitHub が 302 で返す期限つきの署名つきの URL（`*.githubusercontent.com`）を `{ url, expires_at }` で渡す。新しい秘密・鍵・環境変数は要らない
+5. Redeploy の後、`pnpm provision:bucket` の行に「配布物の頭は公開の置き場（https://github.com/engine-base-ci/wfe-2611/releases/download/bridge-staging）。会社の置き場の鍵で署名しない」が出る。staging の試験 K65-STG-03 が、新しい版の口の `released: true`・受け取りのリンク（問い合わせの字つき）で頭が読めること・問い合わせの字を外すと読めないことを見る
 
 ### S1b Infisical（顧客の資格情報の預かり先・D-101）
 

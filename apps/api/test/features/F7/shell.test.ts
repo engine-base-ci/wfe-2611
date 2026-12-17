@@ -171,7 +171,7 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     for (const key of Object.keys(s)) expect(key).not.toMatch(/star|pinned|favorite/i);
   });
 
-  it("K465-API-002 自分と会社：member は自分の id・名前・役、workspace は今の会社の id と名前（前後の空白を取る）。別の会社の人には別の会社が出る", async () => {
+  it("K465-API-002 自分と会社：member は自分の id・名前・今の会社での役（K-1573：会社の役割 member・グループの所属なし → member。members.role_id は空のまま）、workspace は今の会社の id と名前（前後の空白を取る）。別の会社の人には別の会社が出る", async () => {
     await ready();
     const w = await world();
     await f.admin.query("update tenants set name = $2 where id = $1", [w.co.tenantId, "  空白つきの会社  "]);
@@ -180,7 +180,8 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
       "select display_name, role_id from members where id = $1",
       [w.me.id],
     );
-    expect(s.member).toEqual({ id: w.me.id, name: row.display_name, role_id: row.role_id });
+    expect(row.role_id).toBeNull();
+    expect(s.member).toEqual({ id: w.me.id, name: row.display_name, role_id: "member" });
     expect(s.workspace).toEqual({ id: w.co.tenantId, name: "空白つきの会社" });
     const o = await shell(outsider);
     expect(o.workspace.id).toBe(outsider.tenantId);
