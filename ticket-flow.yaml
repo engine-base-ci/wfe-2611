@@ -38,6 +38,9 @@ code_paths:
   - packages/billing/src/
   - packages/config/src/
   - packages/contracts/src/
+  # 2026-12-17 決める人 answer=14ce56656951：束が migration のファイルを足せるようにする（K-1567）。束の PR では持ち主の承認なし（tf-gate とレビューの人）で版の枝に入り、本線の前の版の PR の承認は今までどおり。
+  #   訳：切る段の PR で運ぶと migration の一覧（生成物）も要り、生成物を積んだ切る段の PR は全部の CI が流れて範囲を決められず赤になる。前からの migration を替えないのは K-327 の試験が見る
+  - packages/db/migrations/
   - packages/db/src/context.ts
   - packages/db/src/id.ts
   - packages/db/src/index.test.ts
