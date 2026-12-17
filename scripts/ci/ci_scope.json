@@ -9355,6 +9355,131 @@
    "tests": [
     "scripts/ci/k1560_settings_name_once_test.py"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F9/settings/settings-page.tsx",
+    "apps/web/features/F10/invite/members-page.tsx",
+    "apps/web/features/F10/member/member-page.tsx",
+    "apps/web/features/F10/ai/ws-ai-screen.tsx",
+    "apps/web/features/F10/ws/settings-screen.tsx",
+    "apps/web/features/F4/create-ticket/create-masters.ts",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1566-role-table.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261119051732_accept_invitation.sql",
+    "packages/db/migrations/0080_permission_bundles.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F9/k1566-member-settings-guard.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/contracts/src/registry.ts",
+    "apps/api/src/contract/op.ts",
+    "apps/api/src/contract/ops-self.ts",
+    "packages/db/src/repository.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F1/k1568-guest-my-security.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/specs/use-test-specs.ts",
+    "apps/web/features/F5/delegate/use-delegate.ts",
+    "apps/web/features/F4/specs/spec-add-only.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1569-spec-count-refetch.test.ts",
+    "apps/web/tests/k/k573-nospecs.spec.ts",
+    "apps/web/tests/k/k450-test-spec.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/_lib/steps.ts",
+    "apps/e2e/staging/_lib/auth-steps.ts",
+    "apps/e2e/staging/_lib/handover-steps.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1551_staging_common_test.py",
+    "scripts/ci/k418_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/_lib/f9-steps.ts",
+    "apps/e2e/staging/k716-f9.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k716_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k846-f10.spec.ts",
+    "apps/e2e/staging/_lib/f10-steps.ts"
+   ],
+   "tests": [
+    "scripts/ci/k846_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k418-handover.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k418_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/k456-f4.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k456_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/e2e/staging/_lib/steps.ts",
+    "apps/e2e/staging/_lib/auth-steps.ts",
+    "apps/e2e/staging/_lib/handover-steps.ts",
+    "apps/e2e/staging/_lib/f9-steps.ts",
+    "apps/e2e/staging/_lib/daily-steps.ts",
+    "apps/e2e/staging/_lib/enter-steps.ts",
+    "apps/e2e/staging/_lib/f10-steps.ts",
+    "apps/e2e/staging/_lib/f12-steps.ts",
+    "apps/e2e/staging/_lib/f4-steps.ts",
+    "apps/e2e/staging/_lib/f5-steps.ts",
+    "apps/e2e/staging/_lib/guest-steps.ts",
+    "apps/e2e/staging/_lib/ops-steps.ts",
+    "apps/e2e/staging/k65-walking-skeleton.spec.ts",
+    "apps/e2e/staging/k456-f4.spec.ts",
+    "apps/e2e/staging/k846-f10.spec.ts"
+   ],
+   "tests": [
+    "scripts/ci/k1571_staging_spec_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261126001100_member_role.sql",
+    "packages/db/migrations/20261126001400_member_suspend.sql",
+    "packages/db/migrations/20261122100000_owner_is_admin.sql",
+    "packages/db/migrations/20261126005200_reinvite_return.sql",
+    "packages/db/policies/0075_workspace_people.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/k1573-me-effective-role.test.ts"
+   ]
   }
  ],
  "reads_ok": {
@@ -9956,7 +10081,11 @@
   "apps/web/test/k1559-kselect-name.test.ts": "共通の選ぶ欄（components/k/kselect.tsx・select.tsx）をサーバーで描いて欄の aria-label を見る。apps/web/tests/k/k1427-priority-pick.spec.ts の手伝い host と、画面のコード（apps/web の features・app・components・lib）の .ts・.tsx を readFileSync で字として読み、host の待ちの順と Base UI の選ぶ欄を直に読む所を照らす（K-1559）",
   "scripts/ci/k1560_settings_name_once_test.py": "設定の画面の名前の保存（settings-screen.tsx の saveName・settings.tsx の名前の欄）と画面の試験 K831-UI-005（k831-settings.spec.ts）を字で読み、Enter を押し続けても 1 回だけ送る形かを照らす（K-1560）",
   "apps/web/test/k1563-ops-nav-shape.test.ts": "features/F12/ops/ops-nav-shape の opsNavShow・OPS_NAV_CAP を import して呼ぶだけ（repo のファイルは読まない）・K-1563",
-  "apps/web/tests/k/k1565-match-wait.spec.ts": "下絵と本番を比べる 4 つの道具（stage2-match.ts・f9-match.ts・f9-ws-match.ts・f12-user-match.ts）と共通の関数 match-settle.ts を import して呼び、同じ 5 つのファイルを字で読んで共通の関数を通る形かを照らす（ST-001・ST-002）。ファイルは書かない（写しは test-results の下に人が見る用）・K-1565"
+  "apps/web/tests/k/k1565-match-wait.spec.ts": "下絵と本番を比べる 4 つの道具（stage2-match.ts・f9-match.ts・f9-ws-match.ts・f12-user-match.ts）と共通の関数 match-settle.ts を import して呼び、同じ 5 つのファイルを字で読んで共通の関数を通る形かを照らす（ST-001・ST-002）。ファイルは書かない（写しは test-results の下に人が見る用）・K-1565",
+  "apps/web/test/k1566-role-table.test.ts": "役で見分ける画面 6 つ（settings-page.tsx・members-page.tsx・member-page.tsx・ws-ai-screen.tsx・settings-screen.tsx・create-masters.ts）の役の値の字と、左のメニュー ticket-shell.tsx の字（写しの表 ROLE_OF が無く navRoleOfRoleId を使う）を readFileSync で読み、役の表 rolesOfRoleId・navRoleOfRoleId と合わせて見え方を照らす・K-1566",
+  "apps/api/test/features/F10/k1567-file-url.test.ts": "apps/api/src の .ts を字で読み、signUrl を呼ぶファイルが 7 つで、どれも共通の関数 filesUrl を通すかを照らす（K1567-API-014）。ファイルは書かない・K-1567",
+  "apps/web/test/k1569-spec-count-refetch.test.ts": "字の検査（K1569-SH-001〜003）が apps/web/features の use-test-specs.ts・use-delegate.ts・spec-add-only.tsx を readFileSync で字として読み、ticketKey と fetchLatest の import と、詳細の欄と足す小窓だけの形が qc つきで足す・外すを呼ぶことを見る。@kaname/web の中（apps/web）・K-1569",
+  "apps/web/test/k1570-template-ghost.test.ts": "features/F4/create-ticket/create-body の ghostTemplate・initialBody・bodyOnKindChange・onBodyEdit・dismissTemplate・hasGhost・toCreateBody を import して呼ぶだけ（repo のファイルは読まない）・K-1570"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",

@@ -7,7 +7,7 @@
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import type { Config } from "@kaname/config";
-import type { ObjectStore } from "@kaname/storage";
+import { filesUrl, type ObjectStore } from "@kaname/storage";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { down, forbiddenOf, replyOf } from "./errors.js";
 import { loadInvoiceIssuer } from "./issuer.js";
@@ -77,7 +77,7 @@ export function downloadInvoicePdf(d: BillingDeps) {
       return down({ name: s.status === "done" ? "no_base_url" : `sign_${s.status}` });
     return {
       status: 200,
-      body: { data: { url: `${baseUrl}/api/auth-ext${s.value.url}`, expires_at: s.value.expiresAt.toISOString() } },
+      body: { data: { url: filesUrl(baseUrl, s.value.url), expires_at: s.value.expiresAt.toISOString() } },
     };
   };
 }
