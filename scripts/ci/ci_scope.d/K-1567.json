@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/api/test/features/F10/k1567-file-url.test.ts": "apps/api/src の .ts を字で読み、signUrl を呼ぶファイルが 7 つで、どれも共通の関数 filesUrl を通すかを照らす（K1567-API-014）。ファイルは書かない・K-1567"
+ }
+}

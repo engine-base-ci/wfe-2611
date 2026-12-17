@@ -1,7 +1,7 @@
 // K-941「段 13 の部品 1：運営の外枠・ワークスペースの一覧・1 社・運営の人の部品と、幅で出し分ける表（features/F12/ops・shared）と、
-//   下絵の置き場 /dev/mock/f12-ops（20 状態）を本線に入れる（K-72 の葉・W0）」の試験（実 Chrome と、ファイル・検査を読む試験・実装より先に積む）。
-//   的：開発用の置き場 /dev/mock/f12-ops（索引と 20 状態）。モックは本番と同じ部品（features/F12/ops・shared・components/k）を決めた値で並べたもの。
-//   見ること：20 状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・運営の外枠（顧客の外枠を使わない）・表は置き場の幅で出し分ける・
+//   下絵の置き場 /dev/mock/f12-ops（23 状態）を本線に入れる（K-72 の葉・W0）」の試験（実 Chrome と、ファイル・検査を読む試験・実装より先に積む）。
+//   的：開発用の置き場 /dev/mock/f12-ops（索引と 23 状態）。モックは本番と同じ部品（features/F12/ops・shared・components/k）を決めた値で並べたもの。
+//   見ること：23 状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・運営の外枠（顧客の外枠を使わない）・表は置き場の幅で出し分ける・
 //   書き出し・取引先・業務の型の字が無い・部品は口を呼ばない・デザインの検査（G37・G72）が緑。
 //   画面に出す字と並びは下絵が正。テストはチケットを作る人が書き、実装する人は変えない
 import { execFileSync } from "node:child_process";
@@ -26,12 +26,16 @@ import {
 const DIR = "f12-ops" as const;
 const MOCK = mockDir(DIR);
 /** 状態と持ち主の葉（切り方 1 章の画面の葉）。運ぶ（描く）のはこの葉。
- *  後の葉の部品を使う状態（パスキーを付ける 4 つ・請求書の型 3 つ・ひな形の新しい版を直す 1 つ）は、部品を運ぶ葉の置き場に分けた（K-1003・K-1108・K-942） */
+ *  後の葉の部品を使う状態（パスキーを付ける 4 つ・請求書の型 3 つ・ひな形の新しい版を直す 1 つ）は、部品を運ぶ葉の置き場に分けた（K-1003・K-1108・K-942）。
+ *  v1.0.6.1（K-1563・D-192.1）：左のメニューをできることで出し分ける下絵 3 状態（op-nav-six・op-nav-inquiry・op-nav-none）を足し 23 状態（持ち主は K-1563） */
 const OWNER: Readonly<Record<string, string>> = {
   "op-list": "K-965",
   "op-list-empty": "K-965",
   "op-list-pwned": "K-1019",
   "op-pwned": "K-1019",
+  "op-nav-six": "K-1563",
+  "op-nav-inquiry": "K-1563",
+  "op-nav-none": "K-1563",
   "op-ws": "K-971",
   "op-ws-members": "K-971",
   "op-ws-billing": "K-971",
@@ -55,7 +59,7 @@ const MINE = [join(F12, "ops"), join(F12, "shared"), MOCK];
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K941-MK-001 状態の一覧が 20 件で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・重なり 0）", () => {
+test("K941-MK-001 状態の一覧が 23 件で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・重なり 0）", () => {
   const rows = entries(DIR);
   const ids = rows.map((r) => r.id);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
@@ -78,7 +82,7 @@ test("K941-MK-003 部品は口を呼ばない（features/F12/ops・shared の .t
       expect(strip(read(f)), `${f} が口を呼ぶ`).not.toMatch(/\bfetch\(|apiFetch|\/api\/v1/);
 });
 
-test("K941-MK-004 一覧と描き手が分かれている：mocks.tsx は部品を読まず、render.tsx が 20 状態を 1 つずつ描き、知らない id は「まだありません」", () => {
+test("K941-MK-004 一覧と描き手が分かれている：mocks.tsx は部品を読まず、render.tsx が 23 状態を 1 つずつ描き、知らない id は「まだありません」", () => {
   expect(strip(read(join(MOCK, "mocks.tsx"))), "一覧が部品を読んでいる").not.toMatch(
     /from "@\/features|from "\.\/render/,
   );
@@ -172,12 +176,12 @@ test("K941-DS-002 デザインの検査 G72（D8 生の長さ）で、F12 の op
 
 // ---- 実ブラウザ ----
 
-test("K941-UI-001 索引 /dev/mock/f12-ops に 20 件が並び、どの状態も頁が開く（200・状態の入れ物が出る）", async ({
+test("K941-UI-001 索引 /dev/mock/f12-ops に 23 件が並び、どの状態も頁が開く（200・状態の入れ物が出る）", async ({
   page,
 }) => {
   await guard(page);
   await page.goto("/dev/mock/f12-ops");
-  await expect(page.locator("main li a")).toHaveCount(20);
+  await expect(page.locator("main li a")).toHaveCount(23);
   for (const id of IDS) await openState(page, DIR, id, 1440);
 });
 
@@ -187,7 +191,7 @@ for (const [n, w] of [
   ["003", 768],
   ["004", 1440],
 ] as const) {
-  test(`K941-UI-${n} 20 状態が幅 ${w} で開き、横のはみ出しが 0`, async ({ page }) => {
+  test(`K941-UI-${n} 23 状態が幅 ${w} で開き、横のはみ出しが 0`, async ({ page }) => {
     await guard(page);
     for (const id of IDS) {
       await openState(page, DIR, id, w);
@@ -196,7 +200,7 @@ for (const [n, w] of [
   });
 }
 
-test("K941-UI-005 暗いテーマでも 20 状態が幅 375 で開き、横にはみ出さない", async ({ page, context }) => {
+test("K941-UI-005 暗いテーマでも 23 状態が幅 375 で開き、横にはみ出さない", async ({ page, context }) => {
   await guard(page);
   await context.addCookies([{ name: "k-theme", value: "dark", domain: "127.0.0.1", path: "/" }]);
   for (const id of IDS) {
@@ -205,7 +209,7 @@ test("K941-UI-005 暗いテーマでも 20 状態が幅 375 で開き、横に�
   }
 });
 
-test("K941-UI-006 20 状態のどれを開いても、口（/api/）を 1 回も呼ばず、本人の Bridge にも届かない", async ({
+test("K941-UI-006 23 状態のどれを開いても、口（/api/）を 1 回も呼ばず、本人の Bridge にも届かない", async ({
   page,
 }) => {
   const calls = await guard(page);
@@ -363,7 +367,7 @@ test("K941-UI-017 運営の人：一覧（op-team）の見出し「運営の人�
   await expect(dialogOf(page, "運営の人から外す")).toBeVisible();
 });
 
-test("K941-UI-018 20 状態のどこにも「書き出す」のボタン・リンクが無い（押せない形でも出さない・D-156.13）", async ({
+test("K941-UI-018 23 状態のどこにも「書き出す」のボタン・リンクが無い（押せない形でも出さない・D-156.13）", async ({
   page,
 }) => {
   await guard(page);

@@ -9,11 +9,11 @@
 //   ▾ を押して開いた一覧の role=option を押す。確かめの小窓（招待を取り消す・止める・戻す）は部品 Confirm（role=alertdialog）。
 //   メンバーの画面はグループごとに畳まれる（開くのは自分の主のグループだけ・initialOpen）ので、開いてから行を探す
 import { expect, type Locator, type Page } from "@playwright/test";
+import { signedUpOrSay } from "./auth-steps";
 import { totpOf } from "./handover-steps";
-import { h1, pathOf, type Person } from "./steps";
+import { ANSWER_MS, answerOf, h1, pathOf, pressFor, type Person } from "./steps";
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const apiPath = (url: string): string => new URL(url).pathname;
 
 // ---------------------------------------------------------------- 2 段階を付けて入る（鍵を手元に持つ）
 /** /mfa-setup に止まったら認証アプリを画面で付け、画面に出た鍵の字を返す（本人確認の取り直しで 6 けたを作るため・どこにも書き出さない）。
@@ -40,7 +40,7 @@ export async function twoFactorKeepingKey(page: Page, p: Person): Promise<string
 /** 登録の確認のメールのリンクを開く →「登録できました」→「続ける」→ 2 段階を付ける → /tickets。鍵を返す */
 export async function enterKeepingKey(page: Page, link: string, p: Person): Promise<string> {
   expect((await page.goto(link))?.status(), "リンクの先が開ける").toBe(200);
-  await expect(h1(page, "登録できました")).toBeVisible();
+  await signedUpOrSay(page);
   await page.getByRole("button", { name: "続ける", exact: true }).click();
   await expect.poll(() => pathOf(page), { message: "続けた先へ移る", timeout: 30_000 }).not.toBe("/verify-email");
   const secret = await twoFactorKeepingKey(page, p);
@@ -56,7 +56,8 @@ export interface Pressed {
   status: number;
 }
 /** 押して、その口（method・道が re に合う）の答えを待つ。403（本人確認の取り直し）なら小窓でパスワードと 6 けたを入れ、
- *  画面が 1 回だけやり直した答えを返す（K-363 と同じ形）。時間では待たない（答えと小窓で待つ） */
+ *  画面が 1 回だけやり直した答えを返す（K-363 と同じ形）。時間では待たない（答えと小窓で待つ）。
+ *  口の答えの待ちは steps.ts の pressFor・answerOf（上限 ANSWER_MS・K-1571）。2 回目は「確かめる」を押す前に張る */
 export async function pressWithStepUp(
   page: Page,
   button: Locator,
@@ -65,20 +66,21 @@ export async function pressWithStepUp(
   me: Person,
   secret: string,
 ): Promise<Pressed> {
-  const hit = (r: { request(): { method(): string }; url(): string }): boolean =>
-    r.request().method() === method && re.test(apiPath(r.url()));
-  const first = page.waitForResponse(hit);
-  await button.click();
-  const r1 = await first;
+  const r1 = await pressFor(page, button, method, re);
   if (r1.status() !== 403) return { steppedUp: false, status: r1.status() };
   const step = page.getByRole("dialog", { name: "本人か確かめます" });
   await expect(step, "本人確認の取り直しの小窓が開く").toBeVisible();
   await step.getByLabel("パスワード", { exact: true }).fill(me.password);
   await step.getByLabel("確認のコード 1 けた目", { exact: true }).click();
   await page.keyboard.type(totpOf(secret));
-  const again = page.waitForResponse(hit);
-  await step.getByRole("button", { name: "確かめる", exact: true }).click();
-  return { steppedUp: true, status: (await again).status() };
+  const again = await pressFor(
+    page,
+    step.getByRole("button", { name: "確かめる", exact: true }),
+    method,
+    re,
+    `本人確認の後のやり直し（${method}）`,
+  );
+  return { steppedUp: true, status: again.status() };
 }
 /** 知らせ（role=status）のうち、字を含む物 */
 export const notice = (page: Page, text: string | RegExp): Locator =>
@@ -114,18 +116,16 @@ export const PREVIEW_RE = /^\/api\/v1\/members\/[^/]+\/remove-preview$/;
 /** 招待中の行の「送り直す」。送り直す口の答えの番号を返す */
 export async function resendInvite(page: Page, email: string): Promise<number> {
   await openMembers(page);
-  const res = page.waitForResponse((r) => r.request().method() === "POST" && RESEND_RE.test(apiPath(r.url())));
-  await memberRow(page, email).getByRole("button", { name: "送り直す", exact: true }).click();
-  return (await res).status();
+  const resend = memberRow(page, email).getByRole("button", { name: "送り直す", exact: true });
+  return (await pressFor(page, resend, "POST", RESEND_RE, "招待を送り直す")).status();
 }
 /** 招待中の行の「取り消す」→ 確かめの「招待を取り消す」。取り消す口の答えの番号を返す */
 export async function revokeInvite(page: Page, email: string): Promise<number> {
   await openMembers(page);
   await memberRow(page, email).getByRole("button", { name: "取り消す", exact: true }).click();
   const d = page.getByRole("alertdialog", { name: "招待を取り消しますか", exact: true });
-  const res = page.waitForResponse((r) => r.request().method() === "DELETE" && REVOKE_RE.test(apiPath(r.url())));
-  await d.getByRole("button", { name: "招待を取り消す", exact: true }).click();
-  return (await res).status();
+  const revoke = d.getByRole("button", { name: "招待を取り消す", exact: true });
+  return (await pressFor(page, revoke, "DELETE", REVOKE_RE, "招待を取り消す")).status();
 }
 /** 人の行の役割の ▾（共通の選ぶ欄・名前「〇〇の役割」・K-1428）を開いて役割を選ぶ。選ぶと口が呼ばれる（本人確認の取り直しを挟む） */
 export async function changeRole(page: Page, who: Person, role: string, me: Person, secret: string): Promise<Pressed> {
@@ -179,11 +179,12 @@ export const LOGO_RE = /^\/api\/v1\/workspace\/logo$/;
 export const EMAIL_CHANGE_RE = /^\/api\/v1\/me\/email-change$/;
 const settingRow = (page: Page, name: string): Locator =>
   page.locator("li.k-set-row").filter({ has: page.locator(".k-set-name", { hasText: new RegExp(`^${esc(name)}$`) }) });
-/** ボタンを押してファイルを選ぶ窓を開き、PNG を 1 つ渡す。その口（POST・re）の答えの番号を返す */
+/** ボタンを押してファイルを選ぶ窓を開き、PNG を 1 つ渡す。その口（POST・re）の答えの番号を返す。
+ *  窓と口の答えの待ちは上限 ANSWER_MS（steps.ts・K-1571：窓が開かない・口が呼ばれない時に試験の上限まで待たない） */
 async function choosePng(page: Page, button: Locator, re: RegExp): Promise<number> {
-  const chooser = page.waitForEvent("filechooser");
+  const chooser = page.waitForEvent("filechooser", { timeout: ANSWER_MS });
   await button.click();
-  const res = page.waitForResponse((r) => r.request().method() === "POST" && re.test(apiPath(r.url())));
+  const res = answerOf(page, "POST", re, "ファイルを置く");
   await (await chooser).setFiles({ name: "k846.png", mimeType: "image/png", buffer: PNG_1PX });
   return (await res).status();
 }
@@ -196,9 +197,8 @@ export const uploadAvatarOnScreen = (page: Page): Promise<number> =>
   choosePng(page, page.getByRole("button", { name: "写真を選ぶ", exact: true }), AVATAR_RE);
 /** プロフィールの「文字に戻す」 */
 export async function resetAvatarOnScreen(page: Page): Promise<number> {
-  const res = page.waitForResponse((r) => r.request().method() === "POST" && AVATAR_RE.test(apiPath(r.url())));
-  await page.getByRole("button", { name: "文字に戻す", exact: true }).click();
-  return (await res).status();
+  const reset = page.getByRole("button", { name: "文字に戻す", exact: true });
+  return (await pressFor(page, reset, "POST", AVATAR_RE, "文字に戻す")).status();
 }
 /** 設定の画面の「ロゴ」の行の「変える」で PNG を置く */
 export async function uploadLogoOnScreen(page: Page): Promise<number> {

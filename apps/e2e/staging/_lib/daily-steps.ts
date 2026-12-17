@@ -7,9 +7,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { enterWithTwoFactor } from "./auth-steps";
 import { latestTo, readMail, verifyLink } from "./resend";
-import { h1, submitSignup, type Person } from "./steps";
-
-const apiPath = (url: string): string => new URL(url).pathname;
+import { answerOf, h1, pressFor, submitSignup, type Person } from "./steps";
 
 // ---------------------------------------------------------------- 登録して入る（K-51・K-319・K-321）
 /** 登録の画面 → Resend の記録に出た確認のメール → リンクを開いて入る（auth-steps.ts の enterWithTwoFactor：「続ける」→ 付けるまで進めないの画面に着くのを待って 2 段階を付ける → 使い始めの画面 /tickets）。登録の口の答えの番号を返す */
@@ -31,10 +29,9 @@ export async function signUpAndEnter(page: Page, me: Person): Promise<number> {
 }
 
 // ---------------------------------------------------------------- 押して、その口の答えの番号を返す
+//   上限は steps.ts の pressFor（ANSWER_MS・押しても口が呼ばれなければ「押したが … が呼ばれない」で落ちる・K-1571）
 export async function pressAndAnswer(page: Page, button: Locator, method: string, re: RegExp): Promise<number> {
-  const answered = page.waitForResponse((r) => r.request().method() === method && re.test(apiPath(r.url())));
-  await button.click();
-  return (await answered).status();
+  return (await pressFor(page, button, method, re)).status();
 }
 export const NOTICE_RE = /^\/api\/v1\/notifications\/[^/]+$/;
 export const SEARCH_RE = /^\/api\/v1\/search$/;
@@ -56,7 +53,7 @@ export async function searchFor(page: Page, q: string): Promise<Locator> {
   await page.getByPlaceholder("チケット・ナレッジ・決定を探す").click();
   const box = page.getByRole("region", { name: "探す", exact: true });
   await expect(box).toBeVisible();
-  const answered = page.waitForResponse((r) => r.request().method() === "GET" && SEARCH_RE.test(apiPath(r.url())));
+  const answered = answerOf(page, "GET", SEARCH_RE, "探す");
   await page.keyboard.type(q);
   expect((await answered).status(), "探す口が受ける").toBe(200);
   return box;
