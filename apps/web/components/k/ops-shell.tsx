@@ -89,7 +89,19 @@ export interface OpsShellProps {
   hrefs?: Partial<Record<OpsNavItem["key"], string>>;
   /** 外枠の答えを一度も持っていない読み中（K-1409）：メニューの項目の所を棒にし、リンク・数の印・下の注記は出さない */
   pending?: boolean;
+  /**
+   * 出す項目の key（D-192.1・K-1563）。無ければ 6 つ全部（前からの呼び出しのまま）。並びは OPS_NAV の順で、ここは「出すか」だけを決める。
+   *   左のバー・引き出し・読み中の棒の全部で同じ物を使う。team が無ければ下の「運営の人」の行（と読み中の下の棒）を出さず、
+   *   埋め（k-nav-fill）と注記はそのまま下に残す（注記は運営の場所ぜんたいの話で、運営の人の行の物ではない）。
+   *   「できること → 出す key」は呼ぶ側が決める（この部品は持たない）
+   */
+  show?: readonly OpsNavItem["key"][];
   children: ReactNode;
+}
+
+/** show が無ければ全部出す */
+function shows(p: OpsShellProps, k: OpsNavItem["key"]): boolean {
+  return p.show === undefined || p.show.includes(k);
 }
 
 function NavItem({
@@ -122,28 +134,29 @@ function NavItem({
   );
 }
 
-/** 読み中のメニュー：上の 5 つの項目の所に棒・下の 1 つ（運営の人）の所に棒 */
-function NavPending() {
+/** 読み中のメニュー：上の出す項目の数だけ棒（1 つ目は長い）・下の 1 つ（運営の人）を出すならその所に棒 */
+function NavPending({ p }: { p: OpsShellProps }) {
+  const top = OPS_NAV.filter((it) => shows(p, it.key));
   return (
     <>
       <div className="k-op-gap" />
-      {(["wide", "half", "half", "half", "half"] as const).map((w, i) => (
-        <NavSkel key={i} w={w} />
+      {top.map((it, i) => (
+        <NavSkel key={it.key} w={i === 0 ? "wide" : "half"} />
       ))}
       <div className="k-nav-fill" />
-      <NavSkel w="half" />
+      {shows(p, "team") ? <NavSkel w="half" /> : null}
     </>
   );
 }
 
 function NavList({ p }: { p: OpsShellProps }) {
-  if (p.pending) return <NavPending />;
+  if (p.pending) return <NavPending p={p} />;
   const badgeOf = (k: OpsNavItem["key"]) =>
     k === "support" ? p.badges?.support : k === "billing" ? p.badges?.billing : undefined;
   return (
     <>
       <div className="k-op-gap" />
-      {OPS_NAV.map((it) => (
+      {OPS_NAV.filter((it) => shows(p, it.key)).map((it) => (
         <NavItem
           key={it.key}
           it={it}
@@ -153,11 +166,13 @@ function NavList({ p }: { p: OpsShellProps }) {
         />
       ))}
       <div className="k-nav-fill" />
-      <NavItem
-        it={OPS_TEAM_NAV}
-        href={p.hrefs?.team ?? OPS_TEAM_NAV.href}
-        current={OPS_TEAM_NAV.screens.includes(p.screen)}
-      />
+      {shows(p, "team") ? (
+        <NavItem
+          it={OPS_TEAM_NAV}
+          href={p.hrefs?.team ?? OPS_TEAM_NAV.href}
+          current={OPS_TEAM_NAV.screens.includes(p.screen)}
+        />
+      ) : null}
       <p className="k-nav-label k-op-note">{NOTE}</p>
     </>
   );
