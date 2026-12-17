@@ -386,10 +386,17 @@ describe("K-1568 ゲストが自分のセキュリティの設定を読み、入
   it("K1568-API-006 付けるまで進めない間のゲストがログアウト（画面の「ログアウト」）：201 { signed_out: true }・sessions の行は revoked_at と理由 logout・同じ印の GET /api/v1/me/security は 401", async () => {
     const g = await guest("leave");
     const t = await login(g);
+    // ログアウトは認証側のセッションも消す（packages/auth/src/resolver.ts）ので、sessions の id は閉じる前に取る
+    const { id } = await sessionOf(t);
     const r = await req("POST", SIGN_OUT, {}, bearer(t));
     expect(r.status, await r.clone().text()).toBe(201);
     expect((await json(r)).data).toEqual({ signed_out: true });
-    const s = await sessionOf(t);
+    const s = (
+      await admin.query<{ revoked_at: Date | null; revoke_reason_id: string | null }>(
+        "select revoked_at, revoke_reason_id from sessions where id = $1",
+        [id],
+      )
+    ).rows[0]!;
     expect(s.revoked_at).not.toBeNull();
     expect(s.revoke_reason_id).toBe("logout");
     expect((await req("GET", SECURITY, undefined, bearer(t))).status).toBe(401);
