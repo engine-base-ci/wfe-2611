@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import type * as ReactModule from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Handler = (args: unknown) => Promise<unknown>;
@@ -26,7 +27,7 @@ vi.mock("@/lib/api/call", () => ({
 vi.mock("@/components/k", () => ({ useNotify: () => () => undefined }));
 // 画面を描かない試験：フック useDelegateState を React の外で読むため、useSyncExternalStore は getSnapshot の値を、useCallback は関数をそのまま返す
 vi.mock("react", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react")>()),
+  ...(await importOriginal<typeof ReactModule>()),
   useSyncExternalStore: (_sub: unknown, get: () => unknown) => get(),
   useCallback: (f: unknown) => f,
 }));
@@ -84,7 +85,7 @@ const cachedCount = (qc: QueryClient, id: string = TID): unknown =>
 
 /** 任せる流れの依存（d.specCount は画面が持つ詳細の値＝古いままのことがある） */
 function deps(qc: QueryClient, specCount: number | null | undefined, id: string = TID) {
-  const onRun = vi.fn(async (_runId: string) => undefined);
+  const onRun = vi.fn<(runId: string) => Promise<undefined>>(async () => undefined);
   const onChanged = vi.fn(async () => undefined);
   return { d: { ticketId: id, specCount, qc, onRun, onChanged }, onRun, onChanged };
 }
