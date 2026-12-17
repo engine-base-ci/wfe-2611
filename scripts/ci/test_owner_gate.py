@@ -100,7 +100,7 @@ def staging_globs(wf: str, script: str, config: str) -> list[str]:
     """統合テスト（staging）の回（staging-e2e.yml の `pnpm e2e:staging`）が読むファイル（K-65）。
     wf：staging-e2e.yml・script：ルートの package.json の e2e:staging・config：その設定（playwright.staging.config.ts）の中身。
     回が命令を流さない・命令が @kaname/e2e の設定を指さない・設定に testDir が無いなら、何も足さない（tests: に書いたものが TO3 になる）"""
-    if not re.search(r"^\s*run:\s*pnpm e2e:staging\s*$", wf, flags=re.M):
+    if not re.search(r"^\s*run:\s*pnpm e2e:staging(?:\s+\S.*)?$", wf, flags=re.M):   # 組分けの回は後ろにこの組のファイルが付く（staging-e2e.yml・R-366）
         return []
     if not re.search(r"--filter @kaname/e2e exec playwright test -c \S+", script):
         return []
