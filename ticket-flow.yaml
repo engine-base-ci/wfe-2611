@@ -105,6 +105,10 @@ rerun:
   - {name: py, match: ["scripts/ci/*_test.py"], cmd: "for f in {files}; do python3 \"$f\" || exit 1; done"}
 bundle:
   max: 10
+  # 2026-12-17 決める人 answer=163115106c96：版 v1.0.6.1 の版の枝に、tf-gate が緑でないまま入った PR の訳（tf-gate ⑭・名指しした番号だけ）
+  merged_red_ok:
+    210: "ルールを一時止めた間に予約の合わせが承認なし・赤で入った。版の枝から取り除き（d3213f016 へ戻した）、同じ中身を緑・承認つきの #215 で入れ直した"
+    214: "入った時の回 49959281528 は緑。2026-12-17 に #222 を作る時、同じコミットの枝で赤の回 50006944360 が 1 回記録された（中身は緑の時と同じ）"
   # pending：同じ版でまだ入っていない束のチケットの試験（R-302）。v3-gate.yml の入力 pending で受ける（今はまだ CI の範囲から外す所が無い・下の報告）
   ci_fields: {scope: stage, leaves: "{tickets}", base: "{base}", pending: "{pending_tests}"}
   full_fields: {scope: full, leaves: "{tickets}", base: "{base}"}
