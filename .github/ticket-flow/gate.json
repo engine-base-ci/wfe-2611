@@ -312,7 +312,12 @@
  },
  "skip_ok": {},
  "min_jobs": [],
- "full_only": {},
+ "full_only": {
+  ".test.ts": "単体・結合の試験（vitest）。束の回は束のチケットの tests: と変えた所に当たる物だけ・版の回が全部を流す",
+  ".test.tsx": "同上（画面の部品の試験）",
+  ".spec.ts": "実ブラウザの試験（playwright）。束の回は束のチケットの tests: の物だけ・版の回が全部を流す",
+  "_test.py": "CI の検査の自己試験（python）。束の回は束のチケットの tests: の物だけ・版の回が全部を流す"
+ },
  "author_rx": "",
  "template_off": "",
  "title_rx": "^(?:[A-Za-z]\\w*-\\d+|v\\d+(?:\\.\\d+)+(?:-\\d+)?) [a-z]+(\\([^)]*\\))?: ",
