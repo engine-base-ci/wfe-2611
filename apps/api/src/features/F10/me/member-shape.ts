@@ -2,9 +2,10 @@
 //   DB の関数（app.me_member_row）が返す今の会社の自分の行を、画面が使う形に直す：
 //   { id, name, call_name, email, avatar: { kind, initial, url }, language, theme, week_start, timezone, email_pending }
 //   顔：avatar_ref が在れば期限つき URL（関門 C4 の signUrl・10 分）を作って kind image。作れなければ kind text に落とす（D-154.50）。
+//   url は口の住所（config.baseUrl）＋受け口の置き場所を filesUrl で付ける（K-1567）。
 //   initial は呼ばれ方（無ければ名前）の 1 文字目（サロゲート対は 1 文字）
 import type { TenantContext } from "@kaname/db/context";
-import type { ObjectStore } from "@kaname/storage";
+import { filesUrl, type ObjectStore } from "@kaname/storage";
 
 /** 顔の期限つき URL の長さ（秒） */
 const AVATAR_TTL_SECONDS = 600;
@@ -52,23 +53,29 @@ export async function avatarOf(
   objects: ObjectStore,
   ctx: TenantContext,
   row: Pick<MeMemberRow, "name" | "call_name" | "avatar_ref">,
+  baseUrl: string | undefined,
 ): Promise<MeAvatar> {
   const initial = avatarInitial(row);
   if (!row.avatar_ref) return { kind: "text", initial, url: null };
   const signed = await objects.signUrl(ctx, row.avatar_ref, AVATAR_TTL_SECONDS);
   return signed.status === "done"
-    ? { kind: "image", initial, url: signed.value.url }
+    ? { kind: "image", initial, url: filesUrl(baseUrl, signed.value.url) }
     : { kind: "text", initial, url: null };
 }
 
 /** 今の会社の自分の行を、画面が使う member の形にする（avatar_ref は答えに出さない） */
-export async function toMember(objects: ObjectStore, ctx: TenantContext, row: MeMemberRow): Promise<MeMember> {
+export async function toMember(
+  objects: ObjectStore,
+  ctx: TenantContext,
+  row: MeMemberRow,
+  baseUrl: string | undefined,
+): Promise<MeMember> {
   return {
     id: row.id,
     name: row.name,
     call_name: row.call_name,
     email: row.email,
-    avatar: await avatarOf(objects, ctx, row),
+    avatar: await avatarOf(objects, ctx, row, baseUrl),
     language: row.language,
     theme: row.theme,
     week_start: row.week_start,

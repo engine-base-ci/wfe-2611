@@ -38,6 +38,9 @@ code_paths:
   - packages/billing/src/
   - packages/config/src/
   - packages/contracts/src/
+  # 2026-12-17 決める人 answer=14ce56656951：束が migration のファイルを足せるようにする（K-1567）。束の PR では持ち主の承認なし（tf-gate とレビューの人）で版の枝に入り、本線の前の版の PR の承認は今までどおり。
+  #   訳：切る段の PR で運ぶと migration の一覧（生成物）も要り、生成物を積んだ切る段の PR は全部の CI が流れて範囲を決められず赤になる。前からの migration を替えないのは K-327 の試験が見る
+  - packages/db/migrations/
   - packages/db/src/context.ts
   - packages/db/src/id.ts
   - packages/db/src/index.test.ts
@@ -102,6 +105,10 @@ rerun:
   - {name: py, match: ["scripts/ci/*_test.py"], cmd: "for f in {files}; do python3 \"$f\" || exit 1; done"}
 bundle:
   max: 10
+  # 2026-12-17 決める人 answer=163115106c96：版 v1.0.6.1 の版の枝に、tf-gate が緑でないまま入った PR の訳（tf-gate ⑭・名指しした番号だけ）
+  merged_red_ok:
+    210: "ルールを一時止めた間に予約の合わせが承認なし・赤で入った。版の枝から取り除き（d3213f016 へ戻した）、同じ中身を緑・承認つきの #215 で入れ直した"
+    214: "入った時の回 49959281528 は緑。2026-12-17 に #222 を作る時、同じコミットの枝で赤の回 50006944360 が 1 回記録された（中身は緑の時と同じ）"
   # pending：同じ版でまだ入っていない束のチケットの試験（R-302）。v3-gate.yml の入力 pending で受ける（今はまだ CI の範囲から外す所が無い・下の報告）
   ci_fields: {scope: stage, leaves: "{tickets}", base: "{base}", pending: "{pending_tests}"}
   full_fields: {scope: full, leaves: "{tickets}", base: "{base}"}
@@ -140,6 +147,9 @@ ci:
   app_paths: [apps/api/src/server.ts, apps/api/src/dev.ts]
   artifact: junit
   timeout_min: 30
+  # 2026-12-16 決める人 answer=2e31e1171528：CI の時間の上限を今の実力に合わせる（全体 約 14 分・1 組 最長 約 9 分）。既定の 10 分・6 分に入れる作業は次の版のチケットで
+  max_minutes: 16
+  max_job_minutes: 10
   # leaves：段の全部の CI の段の葉（stageq が渡す・K-1305）・leaf_files：統合の枝の回の葉ごとの持ち物（JSON・integq が渡す・K-1368）・rerun・since：赤を直した回（K-1156）
   inputs:
     scope: scope

@@ -9,6 +9,7 @@
 //   ログには場所と例外の種類だけ（ref・宛ての値・中身を出さない）
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
+import { filesUrl } from "@kaname/storage";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import type { HookDeps } from "../../../hooks/registry.js";
 import { contentTypeOf, IMAGE_HEAD_BYTES, imageKind } from "../image-kind.js";
@@ -35,7 +36,7 @@ const badFile = (): HookReply => ({
   body: { error: "validation_failed", code: "VALIDATION_ERROR", details: [{ field: "file", message: "ファイル" }] },
 });
 
-export function createUploadWorkspaceLogo(d: Pick<HookDeps, "appPool" | "objects">) {
+export function createUploadWorkspaceLogo(d: Pick<HookDeps, "appPool" | "objects" | "config">) {
   return async (a: HookArgs): Promise<HookReply> => {
     const file = a.form?.get("file");
     if (!(file instanceof File)) return badFile();
@@ -63,7 +64,10 @@ export function createUploadWorkspaceLogo(d: Pick<HookDeps, "appPool" | "objects
     if (prev && prev !== ref) await removeQuietly(d, a, prev, "前のロゴを消せなかった");
 
     const signed = await d.objects.signUrl(a.ctx, ref, URL_TTL_SEC);
-    const logo = signed.status === "done" ? { kind: "image", url: signed.value.url } : { kind: "text", url: null };
+    const logo =
+      signed.status === "done"
+        ? { kind: "image", url: filesUrl(d.config?.baseUrl, signed.value.url) }
+        : { kind: "text", url: null };
     return { status: 201, body: { data: { logo } } };
   };
 }

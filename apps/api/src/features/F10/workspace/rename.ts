@@ -47,7 +47,7 @@ interface RenameRow {
   workspace: WorkspaceRow;
 }
 
-export function createUpdateWorkspace(d: { appPool: pg.Pool; objects: ObjectStore }) {
+export function createUpdateWorkspace(d: { appPool: pg.Pool; objects: ObjectStore; baseUrl: string | undefined }) {
   return async (a: HookArgs): Promise<HookReply> => {
     const checked = checkWorkspaceName(a.input["name"]);
     if ("reply" in checked) return checked.reply;
@@ -64,6 +64,9 @@ export function createUpdateWorkspace(d: { appPool: pg.Pool; objects: ObjectStor
       console.error(`[workspace] 名前を直せなかった（${code || "Error"}）`);
       return dbFailed();
     }
-    return { status: 200, body: { data: { workspace: await workspaceOf(d.objects, a.ctx, row.workspace) } } };
+    return {
+      status: 200,
+      body: { data: { workspace: await workspaceOf(d.objects, a.ctx, row.workspace, d.baseUrl) } },
+    };
   };
 }

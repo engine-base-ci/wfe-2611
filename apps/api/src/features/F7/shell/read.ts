@@ -10,12 +10,14 @@
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
+import { effectiveRoleId, ME_ROLE_COLS, type MeRoleRow } from "../../../auth/ext.js";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { setupLeft, STATE_COLS, type StateRow } from "../../F4/setup-tasks/hooks.js";
 import { KNOWN_PARAMS, UNREAD_COUNT_SQL } from "../notifications/list.js";
 import { readSavedViews } from "../saved-views/list.js";
 
 // ① 自分と今の会社・承認待ち・PC・帯・はじめにやること（STATE_COLS は K-250 の数え方の列）。
+//   member.role_id は /me と同じ effectiveRoleId（K-1573）：役割の 2 列（ME_ROLE_COLS）を同じ文で読む
 //   PC は app.bridge_devices（アカウント全体・外した PC は出ない）：state が live の物があれば connected・count は外していない台数（waiting も 1 台）
 const HEAD_SQL = `
 select m.id, m.display_name, m.role_id, t.id as tenant_id, nullif(btrim(t.name), '') as tenant_name,
@@ -24,6 +26,7 @@ select m.id, m.display_name, m.role_id, t.id as tenant_id, nullif(btrim(t.name),
        exists (select 1 from jsonb_array_elements(app.bridge_devices(m.id)) d where d->>'state' = 'live') as pc_live,
        app.public_service_status() as banner,
        app.member_service_status() as service_status,
+       ${ME_ROLE_COLS},
        ${STATE_COLS}
   from members m
   join tenants t on t.id = m.tenant_id
@@ -52,10 +55,9 @@ select s.id, s.name, s.ticket_prefix,
  where s.tenant_id = app.tenant_id() and s.deleted_at is null and s.id = any(visible_scopes(app.user_id()))
  order by s.created_at, s.id`;
 
-interface HeadRow extends StateRow {
+interface HeadRow extends StateRow, MeRoleRow {
   id: string;
   display_name: string;
-  role_id: string | null;
   tenant_id: string;
   tenant_name: string | null;
   approvals_waiting: number;
@@ -88,7 +90,7 @@ export function createGetShell(appPool: pg.Pool): (a: HookArgs) => Promise<HookR
           status: 200,
           body: {
             data: {
-              member: { id: head.id, name: head.display_name, role_id: head.role_id },
+              member: { id: head.id, name: head.display_name, role_id: effectiveRoleId(head) },
               workspace: { id: head.tenant_id, name: head.tenant_name },
               approvals_waiting: head.approvals_waiting,
               notifications_unread: unread,

@@ -13,6 +13,7 @@
 import type { TenantContext } from "@kaname/db/context";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
+import { filesUrl } from "@kaname/storage";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import type { HookDeps } from "../../../hooks/registry.js";
 import { contentTypeOf, imageKind } from "../image-kind.js";
@@ -25,7 +26,7 @@ const HEAD_BYTES = 12;
 const URL_TTL_SEC = 600;
 
 type Avatar = { kind: "image" | "text"; initial: string; url: string | null };
-type Deps = Pick<HookDeps, "appPool" | "objects">;
+type Deps = Pick<HookDeps, "appPool" | "objects" | "config">;
 
 const kindOf = (e: unknown): string => {
   const x = e as { code?: unknown; name?: unknown } | null;
@@ -97,7 +98,9 @@ async function dropNew(d: Deps, ctx: TenantContext, ref: string): Promise<void> 
 
 async function imageAvatar(d: Deps, ctx: TenantContext, ref: string, initial: string): Promise<Avatar> {
   const s = await d.objects.signUrl(ctx, ref, URL_TTL_SEC);
-  return s.status === "done" ? { kind: "image", initial, url: s.value.url } : { kind: "text", initial, url: null };
+  return s.status === "done"
+    ? { kind: "image", initial, url: filesUrl(d.config?.baseUrl, s.value.url) }
+    : { kind: "text", initial, url: null };
 }
 
 async function resetAvatar(d: Deps, ctx: TenantContext): Promise<HookReply> {

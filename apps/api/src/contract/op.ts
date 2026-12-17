@@ -18,6 +18,16 @@ import { STOP_OPEN_OPS } from "./stop-open.js";
 import { OPS_SELF_OPS } from "./ops-self.js";
 export type { ContractDeps } from "./deps.js";
 
+/** ゲスト（role client）が呼べる社内の人の本人の口。強いる形の画面 /mfa-setup で入り方を付ける口とログアウトだけ（K-1568・D-192.5）。
+ *  読み書きするのは要求の印のセッションの人だけ。足すときはチケットと試験 K1568-API-013 で決める */
+export const GUEST_SELF_OPS: ReadonlySet<string> = new Set([
+  "getMySecurity",
+  "startTwoFactor",
+  "confirmTwoFactor",
+  "stepUp",
+  "signOut",
+]);
+
 const LIMIT_DEFAULT = 50;
 const LIMIT_MAX = 200;
 type Ctx = Context<Vars>;
@@ -288,8 +298,10 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
     const perMinute = deps.limits?.[operationId] ?? def.rateLimit.perMinute;
     let ctx = c.get("ctx");
     const repo = c.get("repo");
-    // 運営の人が呼ぶ本人の口（OPS_SELF_OPS・K-1316）。役の段と 3.1 の 2 か所だけで見る（ほかの段は変えない）
+    // 運営の人が呼ぶ本人の口（OPS_SELF_OPS：取り直し stepUp とログアウト signOut・K-1316・K-1564）。役の段と 3.1 の 2 か所だけで見る（ほかの段は変えない）
     const opsSelf = ctx.role === "ops" && OPS_SELF_OPS.has(operationId);
+    // ゲスト（role client）が呼ぶ社内の人の本人の口（GUEST_SELF_OPS・K-1568・D-192.5）。役の段と 3.1 の 2 か所だけで見る
+    const guestSelf = ctx.role === "client" && GUEST_SELF_OPS.has(operationId);
     // 1) 上限
     //    PC の印で来た要求は PC ごとに数える（同じ人の PC が何台あっても 1 台ずつの上限・代表の答え answer=431fc50df51b・K-355）
     const who = ctx.role === "device" && ctx.sessionId ? ctx.sessionId : ctx.userId;
@@ -309,7 +321,7 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
       if (c.get("mfaPending") && !def.mfaOpen) return mfaRequired(c);
       // 役は契約の auth と合うものだけ通す（合わなければ止める・ZT2・ZT4・ZT10）
       //   ops：運営の人だけ ／ client：取引先の人だけ（/portal/ の API）／ device：PC の印だけ（/bridge/ の API）
-      //   member：社内の人。取引先の人と PC の印は通さない。運営は「中を見る」の許可がある間だけ
+      //   member：社内の人。取引先の人（本人の口 GUEST_SELF_OPS のほか）と PC の印は通さない。運営は「中を見る」の許可がある間だけ
       if (def.auth === "ops" && ctx.role !== "ops") return err(c, 403, "forbidden", "FORBIDDEN");
       // 先方の口（/portal/）は、正しくない uuid の道の値・問い合わせを「先方の人でない」より先に 422 にする（入口で厳しく確かめる・D-129.42・PM の決め 2026-11-28）
       if (def.auth === "client" && ctx.role !== "client") {
@@ -320,12 +332,30 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
       if (def.auth === "device" && ctx.role !== "device") return err(c, 403, "forbidden", "FORBIDDEN");
       if (def.auth === "member") {
         // PC の印は、本人か PC の印で呼べる口（self_or_device）だけ通す
-        if (ctx.role === "client" || (ctx.role === "device" && def.perm.word !== "self_or_device"))
+        if ((ctx.role === "client" && !guestSelf) || (ctx.role === "device" && def.perm.word !== "self_or_device"))
           return err(c, 403, "forbidden", "FORBIDDEN");
+        // ゲストの本人の口（ログアウトのほか）は、ゲストとして有効か（関門 C2 の repo.guestOk）と止めた会社かを、
+        //   社内の人の 2.6 → 2.65 と同じ順で見る（D-192.7）。判定できなければ 503（通す側に倒さない）
+        if (guestSelf && operationId !== "signOut") {
+          let ok: boolean;
+          try {
+            ok = await repo.guestOk(ctx);
+          } catch (ex) {
+            return guardDown(c, operationId, "ゲストの確かめ", ex);
+          }
+          if (!ok) return err(c, 403, "forbidden", "FORBIDDEN");
+          let stopped: boolean;
+          try {
+            stopped = (await c.get("tenantStopped")?.()) === true;
+          } catch (ex) {
+            return guardDown(c, operationId, "止めた会社の確かめ", ex);
+          }
+          if (stopped) return err(c, 403, "workspace_stopped", "E-OPS-007");
+        }
         if (ctx.role === "ops" && !opsSelf) {
           // 運営が会社の人の口を呼ぶのは「中を見る」の読む口（GET）だけ。書く口は許可があっても 403・何も書かない
           //   （D-125.128「見るだけ」・K-1001。行の守りの 1 層に入口の 1 層を足す・G-02）
-          //   本人の口（OPS_SELF_OPS：取り直し stepUp だけ・K-1316）は許可なしで通す。書くのは運営の人のセッションだけ
+          //   本人の口（OPS_SELF_OPS：取り直し stepUp とログアウト signOut・K-1316・K-1564）は許可なしで通す。書くのは運営の人のセッションだけ
           if (def.method !== "GET") return err(c, 403, "forbidden", "FORBIDDEN");
           if (!(await repo.opsAllowed(ctx))) return err(c, 403, "forbidden", "FORBIDDEN");
         }
@@ -379,8 +409,9 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
       return err(c, 404, "not_found", "NOT_FOUND");
     // 3.1) 権限の言葉の段（K-14）：admin の能力・運営のできること など。行に結ぶ言葉は 4.1 で :id の行を読んで確かめる（K-15）
     if (def.auth !== "public") {
-      //      運営の人の本人の口（OPS_SELF_OPS）だけは言葉の確かめを飛ばす（self は role member だけ。self を運営に広げない・K-1316）
-      const check = opsSelf ? null : checkFor(def.perm.word);
+      //      運営の人の本人の口（OPS_SELF_OPS）とゲストの本人の口（GUEST_SELF_OPS・K-1568）だけは言葉の確かめを飛ばす
+      //      （self は role member だけ。self を運営・ゲストに広げない・K-1316）
+      const check = opsSelf || guestSelf ? null : checkFor(def.perm.word);
       const pid = def.path.includes(":id") ? (c.req.param("id") ?? null) : null;
       if (check && !(await check({ e: def, ctx, repo, id: pid }))) return err(c, 403, "forbidden", "FORBIDDEN");
       // 3.2) 本人確認の取り直し（いつも要る口）：直前 15 分以内でなければ止める（D-125.139）。条件つきの口は hooks が requireStepUp で確かめる

@@ -48,6 +48,42 @@ export interface AuthExtDeps {
   /** 会話が変わった知らせ（D-113）。無ければ /agent/stream は 503 で、画面は見に行く形のまま */
   hub?: MemberHub | null;
 }
+/** 今の会社での役割を決める行（K-1573）：members.role_id・会社の役割（tenant_memberships.role）・消していないグループの所属の役割 */
+export interface MeRoleRow {
+  role_id: string | null;
+  company_role: string | null;
+  group_roles: readonly string[] | null;
+}
+/** グループの役割の順位（manager ＞ member ＞ viewer。ほかの値は数えない） */
+const GROUP_RANK: Readonly<Record<string, number>> = { manager: 3, member: 2, viewer: 1 };
+const groupRankOf = (v: string): number =>
+  Object.prototype.hasOwnProperty.call(GROUP_RANK, v) ? (GROUP_RANK[v] ?? 0) : 0;
+
+/** 今の会社での役割（K-1573）：会社の役割が admin なら owner（会社を作った人）か admin・requester はそのまま・
+ *  manager／member／viewer はグループの所属の一番上（無ければ会社の役割）・所属の行が無い・知らない値は members.role_id のまま */
+export function effectiveRoleId(r: Readonly<MeRoleRow>): string | null {
+  const company = r.company_role;
+  if (company === "admin") return r.role_id === "owner" ? "owner" : "admin";
+  if (company === "requester") return "requester";
+  if (company === "manager" || company === "member" || company === "viewer") {
+    let best: string | null = null;
+    for (const g of r.group_roles ?? []) {
+      if (groupRankOf(g) > (best === null ? 0 : groupRankOf(best))) best = g;
+    }
+    return best ?? company;
+  }
+  return r.role_id;
+}
+
+/** 今の会社での役割の 2 列（members の別名 m を前提・行の守りの中で本人の所属の行だけを読む・K-1573） */
+export const ME_ROLE_COLS =
+  "(select tm.role from tenant_memberships tm where tm.tenant_id = m.tenant_id and tm.member_id = m.id and tm.deleted_at is null) as company_role, " +
+  "coalesce((select array_agg(sm.role) from scope_memberships sm join scopes s on s.id = sm.scope_id and s.deleted_at is null " +
+  "where sm.tenant_id = m.tenant_id and sm.member_id = m.id and sm.deleted_at is null), '{}') as group_roles";
+/** 社内の人の /me の 1 行（文 1 本） */
+const ME_SQL = `select m.display_name, m.role_id, m.scope_id, ${ME_ROLE_COLS} from members m where m.id = $1 and m.tenant_id = app.tenant_id() and m.deleted_at is null`;
+type MeRow = MeRoleRow & { display_name: string | null; scope_id: string | null };
+
 /** 会社の名前を外枠に出す形にする：前後の空白（全角を含む）を取り、空なら null。長くても切らない（画面が詰める・K-253） */
 export function workspaceName(v: unknown): string | null {
   if (typeof v !== "string") return null;
@@ -454,6 +490,7 @@ export function authExt(d: AuthExtDeps): Hono {
 
   // 自分のこと（D-086）：画面が「この権限で見えるか」を判定するのに要る。
   // 一覧（GET /members）は行レベルの制御で自分の行すら返らないことがある。自分の役割はここから引く
+  // role_id は今の会社での役割（K-1573）：会社の役割が admin なら owner／admin、グループの役割の一番上、所属の行が無ければ members.role_id
   app.get("/me", async (c) => {
     const s = await resolve(c.req.raw.headers);
     if (!s?.ctx.tenantId || !s.ctx.userId) return bad(c, 401, "UNAUTHENTICATED", "ログインしてください");
@@ -466,7 +503,11 @@ export function authExt(d: AuthExtDeps): Hono {
           async (cl) =>
             (await cl.query<{ v: Record<string, unknown> | null }>("select app.guest_me() as v")).rows[0]?.v,
         )) ?? null)
-      : await d.repo.table("members").get(s.ctx, s.ctx.userId);
+      : await withTenant(
+          d.appPool,
+          s.ctx,
+          async (cl) => (await cl.query<MeRow>(ME_SQL, [s.ctx.userId])).rows[0] ?? null,
+        );
     // 今いる会社（セッションの会社）の名前（K-253・D-144.2）。関門 C2 の読むだけで、行の守りが今の会社の行だけを見せる。
     // 消した印のある会社は読めないので null（ほかの欄は返す）
     const t = await d.repo.table("tenants").get(s.ctx, s.ctx.tenantId);
@@ -475,7 +516,7 @@ export function authExt(d: AuthExtDeps): Hono {
         member_id: s.ctx.userId,
         tenant_id: s.ctx.tenantId,
         display_name: m?.["display_name"] ?? null,
-        role_id: (m?.["role_id"] as string | null) ?? null,
+        role_id: guest ? ((m?.["role_id"] as string | null) ?? null) : m ? effectiveRoleId(m as MeRow) : null,
         scope_id: guest ? null : (m?.["scope_id"] ?? null),
         workspace_name: workspaceName(t?.["name"]),
       },
