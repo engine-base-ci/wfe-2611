@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1570-template-ghost.test.ts": "features/F4/create-ticket/create-body の ghostTemplate・initialBody・bodyOnKindChange・onBodyEdit・dismissTemplate・hasGhost・toCreateBody を import して呼ぶだけ（repo のファイルは読まない）・K-1570"
+ }
+}

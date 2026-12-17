@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { Crumb } from "@/components/k";
 import { NoAccess } from "@/components/k";
-import { OpsShell, type OpsScreen } from "@/features/F12/ops/ops-shell";
+import { OpsShell, type OpsNavItem, type OpsScreen } from "@/features/F12/ops/ops-shell";
 import { PeekBand, PeekPanel, NoticeDialog, PeekDialog, StopDialog } from "@/features/F12/ops/tenant-dialogs";
 import { TenantFrame, type TenantTab } from "@/features/F12/ops/tenant-frame";
 import { BillingTab, InquiriesTab, LogTab, MembersTab, StatusTab } from "@/features/F12/ops/tenant-tabs";
@@ -24,11 +24,14 @@ function Ops({
   screen,
   crumbs,
   banner,
+  show,
   children,
 }: {
   screen: OpsScreen;
   crumbs: Crumb[];
   banner?: ReactNode | undefined;
+  /** 左のメニューに出す項目（D-192.1）。渡したときは狭い幅で引き出しを開いた形で描く */
+  show?: readonly OpsNavItem["key"][] | undefined;
   children: ReactNode;
 }) {
   return (
@@ -39,6 +42,7 @@ function Ops({
       operator={{ name: "高本 聖斗", initial: "高" }}
       notices={3}
       {...(banner ? { banner } : {})}
+      {...(show ? { show, drawerOpen: true } : {})}
     >
       {children}
     </OpsShell>
@@ -76,6 +80,10 @@ function Tenant({
 }
 
 const LIST_CRUMBS: Crumb[] = [{ label: "ワークスペース" }];
+/** D-192.1 の出す項目（できること → key は K-1563 が作る。下絵は決めた並びを直に渡す） */
+const NAV_SIX: readonly OpsNavItem["key"][] = ["home", "support", "notices", "skills"];
+const NAV_INQUIRY: readonly OpsNavItem["key"][] = ["home", "support"];
+const NAV_NONE: readonly OpsNavItem["key"][] = ["home"];
 const TEAM_CRUMBS: Crumb[] = [{ label: "運営の人" }];
 
 export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
@@ -103,6 +111,24 @@ export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
         <Ops screen="ops-home" crumbs={LIST_CRUMBS}>
           <WsListPage pwned={4} />
           <PwnedDialog />
+        </Ops>
+      );
+    case "op-nav-six":
+      return (
+        <Ops screen="ops-home" crumbs={LIST_CRUMBS} show={NAV_SIX}>
+          <WsListPage />
+        </Ops>
+      );
+    case "op-nav-inquiry":
+      return (
+        <Ops screen="ops-home" crumbs={LIST_CRUMBS} show={NAV_INQUIRY}>
+          <WsListPage />
+        </Ops>
+      );
+    case "op-nav-none":
+      return (
+        <Ops screen="ops-home" crumbs={LIST_CRUMBS} show={NAV_NONE}>
+          <WsListPage />
         </Ops>
       );
     case "op-ws":
