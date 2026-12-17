@@ -4,9 +4,12 @@
 //   sendHeartbeat（PC の印）→ 最後に見えた時刻・自己診断・版。古い Bridge には「古い」を足す（E-CONN-012）
 //   listMyDevices（本人）→ 自分の PC（アカウント全体・D-128.137）。印もハッシュも返さない
 //   getLatestBridgeRelease・downloadBridgeRelease（本人か PC の印）→ 配布物（D-015・D-109）。?version= で版の比べ・Mac は CPU で選ぶ（K-1510・D-191.2・D-191.4）
+//     配布物の頭が公開の置き場（GitHub の Releases・publicReleaseBase の形・D-192.10）なら、会社の置き場の鍵で署名せず、
+//     目録は署名なしで読み、ファイルは {頭}/{名前} を 1 回引いた 302 の先（GitHub の期限つきの URL）を渡す（K-1572）
 //   askDeviceProbe（本人）・reportProbeResult（PC の印）→ 1 往復の確かめ（K-1510・D-191.1）。知らせの答えの probe でも確かめを渡す
 // DB に書くのは関門 C2 の関数（app.bridge_code_new・app.bridge_code_claim・app.bridge_beat・app.bridge_beat_probe・app.bridge_probe_ask・app.bridge_probe_result）だけ。ログに接続コード・PC の印・challenge を出さない
 import type pg from "pg";
+import { publicReleaseBase } from "@kaname/config";
 import { KanameError } from "@kaname/errors";
 import type { ObjectStore } from "@kaname/storage";
 import type { TenantContext } from "@kaname/db/context";
@@ -19,6 +22,7 @@ import {
   pickUpdate,
   releaseFileResponse,
   releaseState,
+  resolvePublicAsset,
 } from "../../../auth/bridge-release.js";
 import { cleanLabel, newCode, newDeviceToken, normalizeCode, normalizeMachineId, sha256 } from "./code.js";
 import { rawBody } from "../../F5/delegate/bridge.js";
@@ -81,9 +85,17 @@ const dbDown = (op: string, e: unknown): HookReply => {
 const protocolOf = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) ? v : null);
 
 export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
+  /** 頭が公開の置き場（D-192.10）か。試験が設定を替えるので呼ぶたびに見る（覚えない） */
+  const isPublic = (): boolean => publicReleaseBase(d.release.base) !== null;
   /** 外の置き場のファイルの期限つき URL（関門 C4 が置き場の仕組みで作る・D-128.153・D-128.160）。
-   *  作れない（置き場の口が無い）は E-PAGE-007、渡せない名前は null（呼び手が 404 にする） */
+   *  作れない（置き場の口が無い）は E-PAGE-007、渡せない名前は null（呼び手が 404 にする）。
+   *  公開の置き場（D-192.10）は会社の鍵で署名せず、GitHub の 302 の先を渡す（その札に無い＝null・読めない＝E-PAGE-007・証跡は残さない） */
   const signed = async (ctx: TenantContext, name: string) => {
+    if (isPublic()) {
+      const p = await resolvePublicAsset(d.release.base, name);
+      if (p.state === "ok") return { ok: true as const, url: p.url, expiresAt: p.expiresAt };
+      return { ok: false as const, reply: p.state === "missing" ? null : fromCatalog("E-PAGE-007") };
+    }
     const s = await d.objects.signExternal(ctx, d.release.base, name);
     if (s.status === "done") return { ok: true as const, url: s.value.url, expiresAt: s.value.expiresAt };
     return { ok: false as const, reply: s.status === "failed" ? fromCatalog("E-PAGE-007") : null };
@@ -103,7 +115,8 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
     if (from === "dir") return { ok: true as const, url: `/api/v1/bridge/releases/${encodeURIComponent(name)}/file` };
     return signed(ctx, name);
   };
-  /** 配布物を渡す。手元のフォルダならファイルをそのまま流す。外の置き場なら短い期限の URL を 200 で返す（D-128.153。302 の転送はしない） */
+  /** 配布物を渡す。手元のフォルダならファイルをそのまま流す。外の置き場なら短い期限の URL を 200 で返す（D-128.153。302 の転送はしない）。
+   *  公開の置き場（D-192.10）も同じ形（url は GitHub の 302 の先・expires_at はその期限） */
   const give = async (ctx: TenantContext, from: "dir" | "base", name: string): Promise<HookReply | null> => {
     if (from === "base") {
       const s = await signed(ctx, name);
@@ -222,7 +235,9 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
     },
     getLatestBridgeRelease: {
       before: async (a: HookArgs) => {
-        const s = await releaseState({ ...d.release, sign: manifestSigner(a.ctx) });
+        const s = await releaseState(
+          isPublic() ? { ...d.release, publicStore: true } : { ...d.release, sign: manifestSigner(a.ctx) },
+        );
         if (s.state === "unreachable") return fromCatalog("E-PAGE-007");
         // 入れた版との比べ（D-191.2）：?version= を付けた時だけ compare を足す（付けない時は前の形のまま）
         const installed = a.c.req.query("version");
@@ -301,7 +316,9 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
     downloadBridgeRelease: {
       before: async (a: HookArgs) => {
         const name = a.c.req.param("name") ?? "";
-        const s = await releaseState({ ...d.release, sign: manifestSigner(a.ctx) });
+        const s = await releaseState(
+          isPublic() ? { ...d.release, publicStore: true } : { ...d.release, sign: manifestSigner(a.ctx) },
+        );
         if (s.state === "unreachable") return fromCatalog("E-PAGE-007");
         if (OS.has(name)) {
           const os = name as "mac" | "win";
