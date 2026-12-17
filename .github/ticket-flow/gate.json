@@ -57,6 +57,7 @@
   "packages/billing/src/",
   "packages/config/src/",
   "packages/contracts/src/",
+  "packages/db/migrations/",
   "packages/db/src/context.ts",
   "packages/db/src/id.ts",
   "packages/db/src/index.test.ts",
