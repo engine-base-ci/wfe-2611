@@ -8,7 +8,7 @@
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import type { TenantContext } from "@kaname/db/context";
-import type { ObjectStore } from "@kaname/storage";
+import { filesUrl, type ObjectStore } from "@kaname/storage";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { kanameError } from "@kaname/errors";
 
@@ -62,25 +62,35 @@ interface SettingsRow {
   access: { admin: boolean; billing: boolean; delete_workspace: boolean };
 }
 
-/** ロゴ：ref が無ければ文字。在れば置き場の期限つき URL（作れなければ文字に落とす） */
-export async function logoOf(objects: ObjectStore, ctx: TenantContext, ref: string | null): Promise<Logo> {
+/** ロゴ：ref が無ければ文字。在れば置き場の期限つき URL に口の住所を付けた url（filesUrl・K-1567。作れなければ文字に落とす） */
+export async function logoOf(
+  objects: ObjectStore,
+  ctx: TenantContext,
+  ref: string | null,
+  baseUrl: string | undefined,
+): Promise<Logo> {
   if (!ref) return { kind: "text", url: null };
   try {
     const r = await objects.signUrl(ctx, ref, LOGO_TTL_SEC);
-    if (r.status === "done") return { kind: "image", url: r.value.url };
+    if (r.status === "done") return { kind: "image", url: filesUrl(baseUrl, r.value.url) };
   } catch {
     console.error("[workspace] ロゴの URL を作れなかった");
   }
   return { kind: "text", url: null };
 }
 
-export const workspaceOf = async (objects: ObjectStore, ctx: TenantContext, w: WorkspaceRow) => ({
+export const workspaceOf = async (
+  objects: ObjectStore,
+  ctx: TenantContext,
+  w: WorkspaceRow,
+  baseUrl: string | undefined,
+) => ({
   id: w.id,
   name: w.name,
-  logo: await logoOf(objects, ctx, w.logo_ref),
+  logo: await logoOf(objects, ctx, w.logo_ref, baseUrl),
 });
 
-export function createGetWorkspaceSettings(d: { appPool: pg.Pool; objects: ObjectStore }) {
+export function createGetWorkspaceSettings(d: { appPool: pg.Pool; objects: ObjectStore; baseUrl: string | undefined }) {
   return async (a: HookArgs): Promise<HookReply> => {
     let row: SettingsRow;
     try {
@@ -104,7 +114,7 @@ export function createGetWorkspaceSettings(d: { appPool: pg.Pool; objects: Objec
       status: 200,
       body: {
         data: {
-          workspace: await workspaceOf(d.objects, a.ctx, row.workspace),
+          workspace: await workspaceOf(d.objects, a.ctx, row.workspace, d.baseUrl),
           permissions,
           fixed_rules: FIXED_RULES.map((f) => ({ ...f })),
           deletion: row.deletion,

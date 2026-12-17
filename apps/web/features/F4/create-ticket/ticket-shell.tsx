@@ -27,11 +27,9 @@ import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
 import { readShellView, writeShellView, type ShellView } from "@/lib/shell-view";
 import { signOut } from "@/lib/auth";
-import type { RoleId } from "@/lib/nav";
+import { navRoleOfRoleId } from "@/lib/auth/role";
 import { THEME_COOKIE, parseTheme, type Theme } from "@/lib/theme";
 
-/** members.role_id → 主ナビの役（役ごとの並べ方は flow.json の sections_by_role）。ここに無い値は役を渡さない */
-const ROLE_OF: Record<string, RoleId> = { owner: "R1", admin: "R1", staff: "R3", viewer: "R4", ops: "R6" };
 /** グループの札の色（データの色の順に回す。キャンバスは 営業 teal・受託開発 plum・経理 amber） */
 const TONES: Group["tone"][] = ["teal", "plum", "amber", "indigo", "coral", "sage", "lavender", "teal-light"];
 /** 外枠の口は 1 画面で 1 回：自分では読み直さない */
@@ -242,7 +240,7 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
   const search = F7.useSearchSlot({ enabled: signedIn });
   // 役は口が答え、値が分かるときだけ（読み中・失敗・知らない値は役なし＝役の項目を出さない）
   const roleId = data ? data.member.role_id : kept?.member.role_id;
-  const role = roleId ? ROLE_OF[roleId] : undefined;
+  const role = navRoleOfRoleId(roleId);
   const name = (data ?? kept)?.member.name ?? "";
   const company = (data ?? kept)?.workspace.name?.trim() ?? "";
   const groups: Group[] = (data?.groups ?? kept?.groups.map(keptGroup) ?? []).map(toGroup);

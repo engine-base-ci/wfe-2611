@@ -370,13 +370,18 @@ export function agentRoutes(d: AgentDeps): Hono {
     const sig = String(c.req.query("sig") ?? "");
     if (!d.objects.verifySigned(ref, exp, sig))
       return bad(c, 403, "SIGNATURE_INVALID", "この場所は期限が切れたか、正しくありません");
-    // 付けた本人を証跡の主語にする。資料の行が無い（消した）置き場は出さない
-    const own = await q1<{ v: { tenant_id: string; member_id: string } | null }>(
+    // 付けた本人を証跡の主語にする。資料の行が無い（消した）置き場は出さない。
+    // 顔・ロゴ・請求書の PDF は「その参照の url を最後に受け取った人」が主で、actor_from の印を証跡に残す（D-192.9・K-1567）
+    const own = await q1<{ v: { tenant_id: string; member_id: string; actor_from?: "last_sign" } | null }>(
       "select app.attachment_owner($1) as v",
       [ref],
     );
     if (!own?.v) return bad(c, 404, "FILE_NOT_FOUND", "その資料はもうありません");
-    const g = await d.objects.get({ tenantId: own.v.tenant_id, userId: own.v.member_id, role: "member" }, ref);
+    const g = await d.objects.get(
+      { tenantId: own.v.tenant_id, userId: own.v.member_id, role: "member" },
+      ref,
+      own.v.actor_from ? { actorFrom: own.v.actor_from } : undefined,
+    );
     if (g.status !== "done") return bad(c, 404, "FILE_NOT_FOUND", g.reason);
     return new Response(g.value.body as unknown as BodyInit, {
       headers: { "content-type": g.value.meta.contentType, "content-length": String(g.value.meta.size) },

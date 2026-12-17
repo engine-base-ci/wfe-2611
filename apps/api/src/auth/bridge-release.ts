@@ -2,6 +2,7 @@
 //   配るのは目録に載ったファイルだけ（名前で置き場の外を指させない）。Bridge は指紋が合うときだけ入れ替える
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { publicReleaseBase } from "@kaname/config";
 
 export const MANIFEST = "kaname-bridge.json";
 
@@ -99,7 +100,13 @@ export type ReleaseState =
  *  例外＝署名を作るのが失敗した（届かない側に倒す） */
 export type ManifestSigner = (name: string, ttlSeconds: number) => Promise<string | null>;
 const MANIFEST_TTL_SEC = 60;
-export async function releaseState(cfg: { dir?: string; base?: string; sign?: ManifestSigner }): Promise<ReleaseState> {
+/** publicStore：頭が公開の置き場（GitHub の Releases・D-192.10）。署名なしで読み、ok でも 404 でもない答えは「読めない」（覚えない・K-1572） */
+export async function releaseState(cfg: {
+  dir?: string;
+  base?: string;
+  sign?: ManifestSigner;
+  publicStore?: boolean;
+}): Promise<ReleaseState> {
   if (cfg.dir) {
     try {
       const m = parseManifest(JSON.parse(readFileSync(join(cfg.dir, MANIFEST), "utf8")));
@@ -116,14 +123,79 @@ export async function releaseState(cfg: { dir?: string; base?: string; sign?: Ma
     const signed = cfg.sign ? await cfg.sign(MANIFEST, MANIFEST_TTL_SEC) : null;
     const r = await fetch(signed ?? `${base}/${MANIFEST}`, { signal: AbortSignal.timeout(5_000) });
     if (r.status >= 500) return { state: "unreachable" };
-    // 署名つきの読みが断られた（鍵の誤り・期限切れ）は「読めない」。「配っていない」に化けない（D-138.1・覚えない）
-    if (signed && !r.ok && r.status !== 404) return { state: "unreachable" };
+    // 署名つきの読みが断られた（鍵の誤り・期限切れ）は「読めない」。「配っていない」に化けない（D-138.1・覚えない）。
+    //   公開の置き場の 403・429（上限）も同じ（K-1572）
+    if ((signed || cfg.publicStore) && !r.ok && r.status !== 404) return { state: "unreachable" };
     const m = r.ok ? parseManifest(await r.json().catch(() => null)) : null;
     cached = { base, at: Date.now(), m };
     return m ? { state: "ok", m, from: "base" } : { state: "none" };
   } catch {
     return { state: "unreachable" };
   }
+}
+
+/** 公開の置き場のファイルの受け取り先（K-1572・D-192.10）：ok＝GitHub が出す期限つきの URL／missing＝その札に無い／unreachable＝読めない */
+export type PublicAsset =
+  { state: "ok"; url: string; expiresAt: Date } | { state: "missing" } | { state: "unreachable" };
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const PUBLIC_ASSET_TTL_MS = 60_000;
+const SE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/;
+const AMZ_DATE = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/;
+const utc = (m: RegExpExecArray): number => Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!);
+
+/** 302 の先の期限：X-Amz-Date＋X-Amz-Expires、無ければ se、どちらも無ければ呼んだ時刻＋60 秒 */
+function assetExpiry(q: URLSearchParams, now: number): number {
+  const d = AMZ_DATE.exec(q.get("X-Amz-Date") ?? "");
+  const sec = Number(q.get("X-Amz-Expires"));
+  if (d && Number.isInteger(sec) && sec > 0) return utc(d) + sec * 1000;
+  const se = SE.exec(q.get("se") ?? "");
+  if (se) return utc(se);
+  return now + PUBLIC_ASSET_TTL_MS;
+}
+
+/** 公開の置き場の {頭}/{名前} を 1 回引き（302 を追わない・頭は付けない・上限 5 秒）、302 の先（GitHub の期限つきの URL）を返す。
+ *  302 の先は https・*.githubusercontent.com・人の名前なし・問い合わせの字ありのときだけ使う。答えの体は読まない */
+export async function resolvePublicAsset(
+  base: string,
+  name: string,
+  o: { fetchImpl?: typeof fetch; timeoutMs?: number; now?: () => number } = {},
+): Promise<PublicAsset> {
+  if (publicReleaseBase(base) === null) return { state: "unreachable" };
+  if (!NAME.test(name) || name.includes("..")) return { state: "missing" };
+  const at = (o.now ?? Date.now)();
+  let r: Response;
+  try {
+    r = await (o.fetchImpl ?? globalThis.fetch)(`${base.replace(/\/$/, "")}/${encodeURIComponent(name)}`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(o.timeoutMs ?? 5_000),
+    });
+  } catch {
+    return { state: "unreachable" };
+  }
+  // 答えの体は読まない（302 の先だけを使う）。閉じるのが失敗しても受け取りの答えは替わらないので、失敗はここで捨てる
+  void r.body?.cancel().catch(() => {
+    /* 体を閉じられなかった：答え（状態と 302 の先）は替わらないので扱わない */
+  });
+  if (r.status === 404) return { state: "missing" };
+  if (!REDIRECTS.has(r.status)) return { state: "unreachable" };
+  const loc = r.headers.get("location");
+  if (!loc) return { state: "unreachable" };
+  let u: URL;
+  try {
+    u = new URL(loc);
+  } catch {
+    return { state: "unreachable" };
+  }
+  const usable =
+    u.protocol === "https:" &&
+    u.hostname.endsWith(".githubusercontent.com") &&
+    !u.username &&
+    !u.password &&
+    u.search.length >= 2;
+  if (!usable) return { state: "unreachable" };
+  const exp = assetExpiry(u.searchParams, at);
+  if (exp <= at) return { state: "unreachable" };
+  return { state: "ok", url: loc, expiresAt: new Date(exp) };
 }
 
 /** 自分で入れ替える中身（その OS と CPU のもの。無ければ mac は Universal・同じ OS の別の CPU は渡さない） */
