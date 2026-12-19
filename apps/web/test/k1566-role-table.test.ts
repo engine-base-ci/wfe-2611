@@ -71,10 +71,9 @@ function meIs(roleId: string | null): void {
 }
 /** 門を描いた HTML（字と式の間に React が入れる注釈 <!-- --> は外して読む） */
 const gate = (screen: ScreenId): string =>
-  renderToString(createElement(RequireRole, { screen }, createElement("p", { "data-k1566": "body" }, "中身"))).replace(
-    /<!-- -->/g,
-    "",
-  );
+  renderToString(
+    createElement(RequireRole, { screen, children: createElement("p", { id: "k1566-body" }, "中身") }),
+  ).replace(/<!-- -->/g, "");
 
 beforeEach(() => {
   st.queried.length = 0;
@@ -166,13 +165,13 @@ describe("見えない画面の門（RequireRole）", () => {
       expect(html, id).toContain("この権限では見えない");
       expect(html, id).toContain("この画面は「メンバー」です。いまの権限では開けません。");
       expect(html, id).toContain('href="/today"');
-      expect(html, id).not.toContain("data-k1566");
+      expect(html, id).not.toContain("k1566-body");
       expect(gate("credentials"), id).toContain("この権限では見えない");
     }
     for (const id of ["owner", "admin"]) {
       meIs(id);
       const html = gate("members");
-      expect(html, id).toContain("data-k1566");
+      expect(html, id).toContain("k1566-body");
       expect(html, id).not.toContain("この権限では見えない");
     }
   });
@@ -181,17 +180,17 @@ describe("見えない画面の門（RequireRole）", () => {
     expect(useMyRoles()).toEqual({ roles: [], isGuest: false });
     const html = gate("members");
     expect(html).toContain("この権限では見えない");
-    expect(html).not.toContain("data-k1566");
+    expect(html).not.toContain("k1566-body");
     meIs("requester");
     const guest = gate("members");
     expect(guest).toContain('href="/portal"');
-    expect(guest).not.toContain("data-k1566");
+    expect(guest).not.toContain("k1566-body");
   });
   it("K1566-UN-009 /me がまだ答えない（読み中）間は「確かめています」だけで、中身も門の字も出さない（役が分かる前に管理者の中身を出さない）", () => {
     st.me = { isPending: true, data: undefined };
     const html = gate("members");
     expect(html).toContain("確かめています");
-    expect(html).not.toContain("data-k1566");
+    expect(html).not.toContain("k1566-body");
     expect(html).not.toContain("この権限では見えない");
     expect(useMyRoles()).toEqual({ roles: undefined, isGuest: false });
   });
@@ -206,7 +205,7 @@ describe("見えない画面の門（RequireRole）", () => {
     for (const status of [401, 500]) {
       st.me = { isPending: false, isError: true, data: undefined };
       expect(useMyRoles(), String(status)).toEqual({ roles: ["R1", "R2"], isGuest: false });
-      expect(gate("members"), String(status)).toContain("data-k1566");
+      expect(gate("members"), String(status)).toContain("k1566-body");
     }
   });
 });
@@ -243,7 +242,7 @@ describe("役割を変えた人（K-1573 の後の /me の答えを受けた画�
     expect(useMyRoles()).toEqual({ roles: ["R1", "R2"], isGuest: false });
     for (const sc of ["members", "credentials"] as const) {
       const html = gate(sc);
-      expect(html, sc).toContain("data-k1566");
+      expect(html, sc).toContain("k1566-body");
       expect(html, sc).not.toContain("この権限では見えない");
     }
     for (const [file, name] of [
@@ -258,7 +257,7 @@ describe("役割を変えた人（K-1573 の後の /me の答えを受けた画�
     for (const id of ["member", "manager"]) {
       meIs(id);
       expect(gate("members"), id).toContain("この権限では見えない");
-      expect(gate("members"), id).not.toContain("data-k1566");
+      expect(gate("members"), id).not.toContain("k1566-body");
       expect(navRoleOfRoleId(id), id).toBe("R3");
     }
   });

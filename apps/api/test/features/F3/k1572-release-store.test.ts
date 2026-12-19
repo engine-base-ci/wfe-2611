@@ -41,10 +41,22 @@ const freshBase = () =>
 type Route = (init?: RequestInit) => Response | Promise<Response>;
 const routes = new Map<string, Route>();
 const seen: { url: string; redirect: RequestRedirect | undefined; auth: string | null }[] = [];
-const outside = (url: string) =>
-  url.startsWith("https://github.com/") ||
-  /^https:\/\/[^/]*githubusercontent\.com/.test(url) ||
-  url.startsWith("https://evil.example");
+/** URL を読んで host で見分ける（読めない URL は当たらない） */
+const parse = (url: string): URL | null => {
+  try {
+    return new URL(url);
+  } catch {
+    return null;
+  }
+};
+const hostOf = (url: string): string | null => parse(url)?.hostname ?? null;
+const isGitHubHost = (host: string | null) =>
+  host !== null && (host === "github.com" || host.endsWith(".githubusercontent.com"));
+const outside = (url: string) => {
+  const u = parse(url);
+  if (u === null || u.protocol !== "https:") return false;
+  return isGitHubHost(u.hostname) || u.hostname === "evil.example";
+};
 const realFetch = globalThis.fetch;
 const fakeFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -156,7 +168,7 @@ describe("K-1572 provision:bucket は公開の置き場の形の頭を通す", (
     expect(text).toContain("公開の置き場");
     expect(text).toContain(`${OWNER}/${REPO}`);
     expect(text).toContain("bridge-staging");
-    expect(r.fetched.some((u) => u.includes("github.com"))).toBe(false); // provision は GitHub を引かない
+    expect(r.fetched.some((u) => isGitHubHost(hostOf(u)))).toBe(false); // provision は GitHub を引かない
   });
   it("K1572-PV-002 頭が公開の置き場でも、会社の置き場（顧客のファイル）が公開なら 1（非公開の守りは替えない）", async () => {
     const r = rig({ publicStatus: 200 });
