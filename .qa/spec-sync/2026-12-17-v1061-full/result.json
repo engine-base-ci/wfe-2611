@@ -1,0 +1,62 @@
+{
+ "status": "PASS（A・B・C・D・F・G・H・T・P・L すべて緑）",
+ "written_by": "spec_sync_record.py write",
+ "executed_at": "2026-12-17T19:15:08",
+ "change": "版 v1.0.6.1 の全部の CI（回 50020542673）の赤「決定ログの後に spec-sync を流していない」の直し。決定 D-192 を alignment_decisions（AD-192）に、07_qa/test-plan/staging-manifest.json を棚卸しに登録し、版の枝 r/v1.0.6.1（d919d8bc9）＋本線の直し #225 の木のきれいな写しで、使い捨ての DB（設定 box.db）つきで spec-validator.py --json-output を流した出力をそのまま payload にした",
+ "audit_executed_at": "2026-12-17T10:14:04Z",
+ "checks": [
+  {
+   "tier": "A",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.A"
+  },
+  {
+   "tier": "B",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.B"
+  },
+  {
+   "tier": "C",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.C"
+  },
+  {
+   "tier": "D",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.D"
+  },
+  {
+   "tier": "F",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・tier_f_downstream_coverage"
+  },
+  {
+   "tier": "G",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.G"
+  },
+  {
+   "tier": "H",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.H"
+  },
+  {
+   "tier": "T",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.T"
+  },
+  {
+   "tier": "P",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.P"
+  },
+  {
+   "tier": "L",
+   "status": "pass",
+   "detail": "--payload spec-validator3.json・external_tiers.L"
+  }
+ ],
+ "sources_sha256": {
+  "01_hearing/決定ログ_進行中.md": "9b594c9b29295d03e853765bc8a930e34e491ae6ae9ea5511b545f5f840bbe6c"
+ }
+}

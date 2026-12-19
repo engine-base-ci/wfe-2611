@@ -3474,6 +3474,15 @@ alignment_decisions:
     check: tickets.json に D-191 の反映がある
     marker: ['D-191']
     count: all
+- id: AD-192
+  decision: 運営の左のメニューはその人のできることに無い項目を出さない・付けるだけのセッションを閉じる signOut の 403 を直す（運営のログアウトのボタンは後の版）・答えを待つ間は前回のできることで出す・staging で見つけた赤の直し（役の表・ファイルの持ち主・ゲストの 2 段階認証・確認項目の読み直し・ひな形の注・配布物の置き場）
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-192）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-192 の反映がある
+    marker: ['D-192']
+    count: all
 
 downstream_coverage:
 - id: screen_to_mock
@@ -3898,6 +3907,8 @@ layer_checks:
 - file: 07_qa/test-plan/ears-test-mapping.json
   check: python3 scripts/ci/tv_gate.py
   elsewhere: G31
+- file: 07_qa/test-plan/staging-manifest.json
+  manual: 機械生成の写し（05_flow/build_testplan.py が staging の試験の組分けを書く・R-366）。手で直さない。今の物かは scripts/ci/generated_gate.py（F1）と tf-gate ⑯ が見る
 - file: 07_qa/test-plan/ears-elsewhere.json
   check: bash -c 'node scripts/ci/gen_ears_tests.mjs >/dev/null && git diff --quiet -- apps/api/test/generated && pnpm -s ci:ears-mapping -- --mapping 07_qa/test-plan/ears-test-mapping.json'   # 本物の試験が別のファイルにある口。生成の試験が最新で、全部の文に試験がある
 - file: 07_qa/test-plan/access-matrix.json

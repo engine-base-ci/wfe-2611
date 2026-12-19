@@ -83,7 +83,8 @@
     "07_qa/test-plan/test-plan.md",
     ".github/workflows/v3-gate.yml",
     ".github/workflows/release-gate.yml",
-    ".github/workflows/staging-e2e.yml"
+    ".github/workflows/staging-e2e.yml",
+    "07_qa/test-plan/staging-manifest.json"
    ],
    "dated": [
     "07_qa/test-plan/access-matrix.json",
@@ -250,7 +251,8 @@
   {
    "outputs": [
     ".github/CODEOWNERS",
-    ".github/workflows/tf-gate.yml"
+    ".github/workflows/tf-gate.yml",
+    ".github/workflows/tf-events.yml"
    ],
    "by": "作り手は ticket-flow の setup.py gate（.github の下・ticket-flow.yaml の code_paths と approvers から書く。スキルの台本で、版の中に作り手が無いので generators に載せない）。今の物かは setup.py check と tf-gate の確かめが見て、入れるのは PM の本線の直しの PR（tf-fix/<名前>）"
   }
