@@ -8,17 +8,20 @@ import { useQuery } from "@tanstack/react-query";
 import { me } from "@/lib/auth/ext";
 import { useSession } from "@/lib/auth/session";
 import { FALLBACKS, NAV, type ScreenId } from "@/lib/nav.legacy";
+import type { RoleId } from "@/lib/nav";
 import { NoShell } from "@/features/F4/create-ticket/shell-host";
 import { pendingRoute } from "@/lib/pending-route";
 
-/** members.role_id（owner／staff／viewer／ops）→ 画面の役割（R1〜R6） */
-const ROLE_OF: Record<string, string[]> = {
+/** members.role_id（owner・admin・manager・member・viewer・requester と、前からの staff・ops）→ 画面の役割（R1〜R6） */
+const ROLE_OF: Readonly<Record<string, readonly string[]>> = {
   owner: ["R1", "R2"],
   admin: ["R1", "R2"],
+  manager: ["R3"],
+  member: ["R3"],
   staff: ["R3"],
   viewer: ["R4"],
   ops: ["R6"],
-  // ゲスト（招いた外の人・D-155.35）はどの社内の役割にも入れない。知らない role_id のように管理者へ倒さない
+  // ゲスト（招いた外の人・D-155.35）はどの社内の役割にも入れない
   requester: [],
 };
 
@@ -35,9 +38,15 @@ export function useMyRoleId(): { roleId: string | null | undefined } {
   return { roleId: q.data?.role_id ?? "owner" };
 }
 
-/** /me の role_id → 画面の役割（R1〜R6）。role_id が無い・知らない値は管理者（useMyRoleId と同じ見分け）。session を読まない所が使う（K-1442） */
+/** /me の role_id → 画面の役割（R1〜R6）。role_id が無い（null）人は owner と同じ・知らない値はどの役にもしない（K-1566）。session を読まない所が使う（K-1442）。返す配列は毎回新しく作る */
 export function rolesOfRoleId(roleId: string | null | undefined): string[] {
-  return ROLE_OF[roleId ?? "owner"] ?? ["R1", "R2"];
+  const key = roleId ?? "owner";
+  return Object.prototype.hasOwnProperty.call(ROLE_OF, key) ? [...ROLE_OF[key]!] : [];
+}
+
+/** 左のメニューの役（role_id → 主ナビの役）。null・undefined・空の字・知らない値は役なし（K-138・K-1566） */
+export function navRoleOfRoleId(roleId: string | null | undefined): RoleId | undefined {
+  return roleId ? (rolesOfRoleId(roleId)[0] as RoleId | undefined) : undefined;
 }
 
 export function useMyRoles(): { roles: string[] | undefined; isGuest: boolean } {

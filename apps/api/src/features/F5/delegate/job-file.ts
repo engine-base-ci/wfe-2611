@@ -5,7 +5,7 @@
 //   受け口 GET /api/auth-ext/files/:ref は前の道すじのまま（署名と期限だけで判定）。置き場の鍵（storage_ref）・署名の鍵は答えにもログにも出さない
 import type pg from "pg";
 import { isUuid } from "@kaname/contracts";
-import type { ObjectStore } from "@kaname/storage";
+import { filesUrl, type ObjectStore } from "@kaname/storage";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import { kanameError } from "@kaname/errors";
 
@@ -76,7 +76,7 @@ export function jobFileHooks(pool: pg.Pool, deps: JobFileDeps): Record<string, H
         }
         return {
           status: 200,
-          body: { data: { url: `${baseUrl}/api/auth-ext${s.value.url}`, name: v.name, mime: v.mime, size: v.size } },
+          body: { data: { url: filesUrl(baseUrl, s.value.url), name: v.name, mime: v.mime, size: v.size } },
         };
       },
     },

@@ -1,19 +1,18 @@
 // 段 2 の画面の葉（K-316・K-317 …）の試験の道具：モック /dev/mock/f1/<状態> と本番の画面を同じ幅で開き、同じ役の要素の値を比べる。
 //   モックと本番は同じ部品（features/F1/*/views・components/k）を使うので、セレクタは両方で同じ。値は fidelity_compare の readVals で読み、
-//   compareRows で比べる（px は ±2）。写しは test-results/stage2-match/ に両方を撮って残す（人が見比べる用・判定には使わない）。
+//   compareRows で比べる（px は ±2）。本番の側の読みと比べは共通の関数 match-settle.ts の readSettled（合うまで上限まで読み直す・K-1565）。写しは test-results/stage2-match/ に両方を撮って残す（人が見比べる用・判定には使わない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Browser, type Page } from "@playwright/test";
 import {
-  compareFonts,
-  compareRows,
   loadedFonts,
   readVals,
   type FidelityPair,
   type FidelityRow,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { readSettled } from "./match-settle";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "../../test-results/stage2-match");
@@ -130,26 +129,10 @@ export async function matchMock(
   if (opts.blur) await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await app.mouse.move(0, 0);
   await settle(app);
-  const appVals = await readVals(app, pairs, "app");
-  const appFonts = await loadedFonts(app);
+  // 本番の側は中身が後から出る画面がある：下絵と合うまで上限まで読み直す（K-1565・共通の関数 match-settle.ts）
+  const out = await readSettled(app, { id, width, pairs, skip: opts.skip, mockVals, mockFonts });
   await app.screenshot({ path: join(OUT, `${id}-${width}-app.png`), fullPage: true });
   await app.close();
 
-  const skip = new Set(opts.skip ?? []);
-  // 役ごとに：両方 0 個なら比べない（その状態に無い役）。数が違えば違う。同じ数なら最初の 1 つの値（texts は全部）を比べる
-  const rows: FidelityRow[] = [];
-  pairs.forEach((p, i) => {
-    const n = mockVals[i]?.__count ?? 0;
-    const m = appVals[i]?.__count ?? 0;
-    if (n === 0 && m === 0) return;
-    rows.push({ part: p.name, prop: "当たった数", canvas: n, app: m, ok: n === m });
-    if (n !== m) return;
-    rows.push(...compareRows([p], [mockVals[i]!], [appVals[i]!]).filter((r) => r.prop !== "当たった数"));
-  });
-  rows.push(compareFonts(mockFonts, appFonts));
-  const kept = rows.filter((r) => !skip.has(`${r.part}:${r.prop}`));
-  const bad = kept
-    .filter((r) => !r.ok)
-    .map((r) => `${id} 幅 ${width}・${r.part}・${r.prop}：モック ${r.canvas} ／ 本番 ${r.app}`);
-  return { rows: kept, bad };
+  return out;
 }
