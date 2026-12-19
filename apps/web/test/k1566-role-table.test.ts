@@ -71,7 +71,7 @@ function meIs(roleId: string | null): void {
 }
 /** 門を描いた HTML（字と式の間に React が入れる注釈 <!-- --> は外して読む） */
 const gate = (screen: ScreenId): string =>
-  renderToString(createElement(RequireRole, { screen }, createElement("p", { id: "k1566-body" }, "中身"))).replace(
+  renderToString(createElement(RequireRole, { screen, children: createElement("p", { id: "k1566-body" }, "中身") })).replace(
     /<!-- -->/g,
     "",
   );
