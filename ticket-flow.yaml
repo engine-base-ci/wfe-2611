@@ -156,6 +156,9 @@ ci:
     ".test.tsx": "同上（画面の部品の試験）"
     ".spec.ts": "実ブラウザの試験（playwright）。束の回は束のチケットの tests: の物だけ・版の回が全部を流す"
     "_test.py": "CI の検査の自己試験（python）。束の回は束のチケットの tests: の物だけ・版の回が全部を流す"
+    # 2026-12-20 同じ答え（de2fac94c974）の続き：#223 の版の回（50506019345）で残った 2 組。JUnit の classname が上の型に当たらない物
+    "ci.dup_check": "写しの検出（.github/ci/dup_check.py・G75）。木の全部のファイルを見る検査なので版の回で流す"
+    "test": "node:test の .mjs の試験（K-1301・K-216 の spec-*-mjs.xml）。node の JUnit は classname を test と書く。束の回は束のチケットの tests: の物だけ・版の回が全部を流す"
   # leaves：段の全部の CI の段の葉（stageq が渡す・K-1305）・leaf_files：統合の枝の回の葉ごとの持ち物（JSON・integq が渡す・K-1368）・rerun・since：赤を直した回（K-1156）
   inputs:
     scope: scope
@@ -203,6 +206,7 @@ changes_ignore:
   - "07_qa/test-plan/test-plan.html"
   - "07_qa/test-plan/test-plan.json"
   - "07_qa/test-plan/test-plan.md"
+  - "07_qa/test-plan/staging-manifest.json"
   - "07_qa/test-specs/errors.json"
   - "07_qa/test-specs/errors.md"
   - "08_api/API-SPEC.md"
