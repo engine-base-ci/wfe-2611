@@ -101,6 +101,7 @@
   "07_qa/test-plan/test-plan.html",
   "07_qa/test-plan/test-plan.json",
   "07_qa/test-plan/test-plan.md",
+  "07_qa/test-plan/staging-manifest.json",
   "07_qa/test-specs/errors.json",
   "07_qa/test-specs/errors.md",
   "08_api/API-SPEC.md",
@@ -316,7 +317,9 @@
   ".test.ts": "単体・結合の試験（vitest）。束の回は束のチケットの tests: と変えた所に当たる物だけ・版の回が全部を流す",
   ".test.tsx": "同上（画面の部品の試験）",
   ".spec.ts": "実ブラウザの試験（playwright）。束の回は束のチケットの tests: の物だけ・版の回が全部を流す",
-  "_test.py": "CI の検査の自己試験（python）。束の回は束のチケットの tests: の物だけ・版の回が全部を流す"
+  "_test.py": "CI の検査の自己試験（python）。束の回は束のチケットの tests: の物だけ・版の回が全部を流す",
+  "ci.dup_check": "写しの検出（.github/ci/dup_check.py・G75）。木の全部のファイルを見る検査なので版の回で流す",
+  "test": "node:test の .mjs の試験（K-1301・K-216 の spec-*-mjs.xml）。node の JUnit は classname を test と書く。束の回は束のチケットの tests: の物だけ・版の回が全部を流す"
  },
  "author_rx": "",
  "template_off": "",
