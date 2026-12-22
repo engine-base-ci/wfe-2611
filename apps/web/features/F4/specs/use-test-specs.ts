@@ -2,10 +2,13 @@
 // 確認項目の口の道具（K-450）。詳細の欄が「開く」を押したとき 1 回だけ listTestSpecs を読み、行の版（version）を覚える。
 //   足す（createTestSpec）・付け外す／直す（updateTestSpec）・外す（deleteTestSpec）は 1 回ずつ。送っている間は同じ行の操作を止める。
 //   断りの振り分け（D-148.30〜38 の分け方）：行の操作は 5 秒で消える小さな知らせ。409 E-SPEC-020・021・022 と 404 のときだけ一覧を 1 回読み直す。
-//   直した後の行は答えの行で更新する（読み直しの口を増やさない）
+//   直した後の行は答えの行で更新する（読み直しの口を増やさない）。足す・外すの後はチケットの問い合わせ（getTicket）を 1 回読み直す（K-1569）
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { useNotify } from "@/components/k";
-import { call, type CallErr } from "@/lib/api/call";
+import { readTicket, ticketKey } from "@/features/F5/approve-complete/band";
+import { call, type CallErr, type CallResult } from "@/lib/api/call";
+import { fetchLatest } from "@/lib/api/fetch-latest";
 import { refusalText } from "./spec-text";
 
 export interface SpecRowData {
@@ -51,16 +54,42 @@ function toRow(v: unknown): SpecRowData {
   };
 }
 
-/** 足す（詳細・小窓だけの形の両方が使う）。422 は欄の下、ほかは小窓の上の箱 */
-export async function createSpec(ticketId: string, title: string): Promise<AddResult> {
+/** 確認項目の数が変わった後：チケットの問い合わせ（ticketKey）を先に古い印にしてから 1 回読み直す（K-1569）。
+ *  失敗は投げない（器は古い印のまま残り、任せるの押しが読み直す）。呼び手は待たずに始める */
+export async function refreshTicket(qc: QueryClient, ticketId: string): Promise<void> {
+  void qc.invalidateQueries({ queryKey: ticketKey(ticketId), exact: true, refetchType: "none" });
+  try {
+    await fetchLatest(qc, { queryKey: ticketKey(ticketId), queryFn: () => readTicket(ticketId), retry: false });
+  } catch {
+    // 古い印のまま残す（任せるの押しが読み直す）
+  }
+}
+
+/** 足す（詳細・小窓だけの形の両方が使う）。422 は欄の下、ほかは小窓の上の箱。通ったら qc があればチケットを読み直す（待たない） */
+export async function createSpec(ticketId: string, title: string, qc?: QueryClient): Promise<AddResult> {
   const r = await call("createTestSpec", { params: { id: ticketId }, body: { title }, screenId: SCREEN });
-  if (r.ok) return { ok: true, row: toRow(r.data) };
+  if (r.ok) {
+    if (qc) void refreshTicket(qc, ticketId);
+    return { ok: true, row: toRow(r.data) };
+  }
   if (r.status === 422) return { ok: false, field: r.fields["title"] ?? r.message ?? refusalText(r) };
   return { ok: false, box: refusalText(r) };
 }
 
+/** 外す。通った・行が変わった／消えた（needsReload）ならチケットを読み直す（待たない）。答えはそのまま返す */
+export async function deleteSpec(
+  ticketId: string,
+  specId: string,
+  qc: QueryClient,
+): Promise<CallResult<"deleteTestSpec">> {
+  const r = await call("deleteTestSpec", { params: { id: specId }, screenId: SCREEN });
+  if (r.ok || needsReload(r)) void refreshTicket(qc, ticketId);
+  return r;
+}
+
 export function useTestSpecs(ticketId: string | undefined) {
   const notify = useNotify();
+  const qc = useQueryClient();
   const [state, setState] = useState<ListState>("idle");
   const [rows, setRows] = useState<SpecRowData[]>([]);
   const [canEdit, setCanEdit] = useState(false);
@@ -104,7 +133,7 @@ export function useTestSpecs(ticketId: string | undefined) {
 
   const add = async (title: string): Promise<AddResult> => {
     if (!ticketId) return { ok: false, box: refusalText({ kind: "not_found", code: "E-PAGE-001", status: 404 }) };
-    const res = await createSpec(ticketId, title);
+    const res = await createSpec(ticketId, title, qc);
     if (res.ok && res.row) {
       const row = res.row;
       setRows((rs) => [...rs, row]);
@@ -153,9 +182,10 @@ export function useTestSpecs(ticketId: string | undefined) {
   };
 
   const remove = (row: SpecRowData): void => {
+    if (!ticketId) return;
     if (!begin(row.id)) return;
     void (async () => {
-      const r = await call("deleteTestSpec", { params: { id: row.id }, screenId: SCREEN });
+      const r = await deleteSpec(ticketId, row.id, qc);
       if (r.ok) setRows((rs) => rs.filter((s) => s.id !== row.id));
       else await refuse(r);
       end(row.id);

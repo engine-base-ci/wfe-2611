@@ -1,0 +1,16 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261126001100_member_role.sql",
+    "packages/db/migrations/20261126001400_member_suspend.sql",
+    "packages/db/migrations/20261122100000_owner_is_admin.sql",
+    "packages/db/migrations/20261126005200_reinvite_return.sql",
+    "packages/db/policies/0075_workspace_people.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/k1573-me-effective-role.test.ts"
+   ]
+  }
+ ]
+}

@@ -129,30 +129,26 @@ class StagingSpecsFollowScreens(unittest.TestCase):
 
     def test_K1552_FM_002_setup_order_without_the_loop(self) -> None:
         body = body_of(SPEC_SETUP, "K1151-STG-01")
-        self.assertNotIn("startLoop(", body, "K1151 は PC の輪を回さない（1 往復の確かめに答えない）")
+        self.assertNotIn("startLoop(", body, "K1151 は PC の輪を回さない（仕事を取らない。知らせは beat の 1 回だけ）")
+        # K-1571：道具の beat() は知らせの答えの 1 往復の確かめ（probe）に答えて ready まで進める（K-1551）ので、小窓は自分で閉じ、札は「使える」（PM の決め：製品を正とする）
         order = [
             "pc.claim(await codeOnScreen(page))",
             "hasText: MSG.paired",
             "await pc.beat()",
-            "name: MSG.trip",
-            'toHaveAttribute("data-state", "done"',
-            "toContainText(MSG.replied)",
-            'toHaveAttribute("data-state", "now")',
             "await expect(connect, ",
+            "toHaveCount(0, {",
             'page.goto("/setup/bridge")',
             'toHaveAttribute("data-state", "live"',
-            "toHaveText(MSG.probing)",
+            "toHaveText(MSG.usable)",
         ]
         at = [body.find(x) for x in order]
         for x, i in zip(order, at):
             self.assertGreaterEqual(i, 0, f"K1151-STG-01 に {x} が在る")
-        self.assertEqual(at, sorted(at), "引き取り → 小窓の 2 段目 → 知らせ → 小窓の 3 段目（1 つ目が済み・2 つ目がいま）→ 小窓は開いたまま → "
-                                         "PC と使った量を開き直す → 行が live → 札「確かめています」、の順（小窓が開いている間は新しい行が一覧に並ばない）")
+        self.assertEqual(at, sorted(at), "引き取り → 小窓の 2 段目 → 知らせ（ready まで進む）→ 小窓が自分で閉じる → "
+                                         "PC と使った量を開き直す → 行が live → 札「使える」、の順（小窓が開いている間は新しい行が一覧に並ばない）")
         self.assertRegex(body, r'const connect = page\.getByRole\("dialog", \{ name: "PC をつなぐ", exact: true \}\);',
                          "小窓は題「PC をつなぐ」で選ぶ")
-        self.assertRegex(body, r'connect\.getByRole\("list", \{ name: MSG\.trip, exact: true \}\)\.getByRole\("listitem"\)',
-                         "知らせの印は小窓の中の 3 段目の進み（1 往復の確かめ）で見る")
-        self.assertRegex(body, r"await expect\(connect, [^\n]*\)\.toBeVisible\(\);", "確かめに答えない間は小窓が開いたまま（使えるにしか閉じない）")
+        self.assertRegex(body, r"await expect\(connect, [^\n]*\)\.toHaveCount\(0, \{", "使えるになったら小窓は自分で閉じる（0 個になるのを待つ）")
         self.assertRegex(body, r"connect\.getByRole\(\"status\"\)\.filter\(\{ hasText: MSG\.paired \}\)", "2 段目の知らせは小窓の中の status")
         self.assertNotRegex(body.split('page.goto("/setup/bridge")', 1)[0], r"pcRow\(|pcPill\(",
                             "小窓が開いている間は一覧の行を見ない（新しい行は並ばない）")
@@ -166,7 +162,7 @@ class StagingSpecsFollowScreens(unittest.TestCase):
             'toHaveAttribute("data-state", "live"',
             "toHaveText(MSG.usable",
             "createTicket(page, me",
-            "clickAndAnswer(page, delegateBtn(page)",
+            "delegateWithReason(page",   # K-1571：確認項目 0 件の小窓（K-573）を理由を書いて越える共通の歩（steps.ts）
         ]
         at = [body.find(x) for x in order]
         for x, i in zip(order, at):

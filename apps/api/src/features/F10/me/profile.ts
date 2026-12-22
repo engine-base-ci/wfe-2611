@@ -114,7 +114,11 @@ function patchOf(input: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(FIELDS.filter((f) => f in input).map((f) => [f, input[f] ?? null]));
 }
 
-export function createGetMe(appPool: pg.Pool, objects: ObjectStore): (a: HookArgs) => Promise<HookReply> {
+export function createGetMe(
+  appPool: pg.Pool,
+  objects: ObjectStore,
+  baseUrl: string | undefined,
+): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
     let v: ReadResult;
     try {
@@ -128,7 +132,7 @@ export function createGetMe(appPool: pg.Pool, objects: ObjectStore): (a: HookArg
     if (v.error === "forbidden") return forbidden();
     if (!v.member) return down("自分を読む（知らない答え）", new Error("unknown"));
     a.c.header("Cache-Control", "private, no-store");
-    const member = await toMember(objects, a.ctx, v.member);
+    const member = await toMember(objects, a.ctx, v.member, baseUrl);
     return {
       status: 200,
       body: { data: { member, workspaces: v.workspaces ?? [], workspace_name: v.workspace_name ?? null } },
@@ -136,7 +140,11 @@ export function createGetMe(appPool: pg.Pool, objects: ObjectStore): (a: HookArg
   };
 }
 
-export function createUpdateMe(appPool: pg.Pool, objects: ObjectStore): (a: HookArgs) => Promise<HookReply> {
+export function createUpdateMe(
+  appPool: pg.Pool,
+  objects: ObjectStore,
+  baseUrl: string | undefined,
+): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
     // 入口の前処理を通った体をもう一度確かめる（口の 2 層目）
     const again = inputMe(a.input);
@@ -155,7 +163,7 @@ export function createUpdateMe(appPool: pg.Pool, objects: ObjectStore): (a: Hook
     if (v.error === "forbidden") return forbidden();
     if (v.error === "invalid") return invalid(v.field ?? "body", "入力内容を確認してください");
     if (!v.member || !v.saved_at) return down("自分を直す（知らない答え）", new Error("unknown"));
-    const member = await toMember(objects, a.ctx, v.member);
+    const member = await toMember(objects, a.ctx, v.member, baseUrl);
     return { status: 200, body: { data: { member, saved_at: v.saved_at } } };
   };
 }

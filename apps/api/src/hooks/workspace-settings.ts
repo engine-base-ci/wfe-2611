@@ -7,7 +7,7 @@ import { createGetWorkspaceSettings } from "../features/F10/workspace/settings.j
 import { defineHooks, type HookDeps } from "./registry.js";
 
 export function workspaceSettingsHooks(d: HookDeps): Record<string, Hook> {
-  const deps = { appPool: d.appPool, objects: d.objects };
+  const deps = { appPool: d.appPool, objects: d.objects, baseUrl: d.config?.baseUrl };
   return {
     getWorkspaceSettings: { before: createGetWorkspaceSettings(deps) },
     updateWorkspace: { input: workspaceUpdateInput, before: createUpdateWorkspace(deps) },
