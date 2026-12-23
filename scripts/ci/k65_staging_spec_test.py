@@ -26,7 +26,7 @@ WITH_TEST = [f"K65-STG-0{n}" for n in range(1, 8)]      # 試験を持つ行
 NO_TEST = ["K65-STG-08", "K65-STG-09"]                    # staging では作れない行（理由つきで試験を持たない）
 # STAGING_OPS_PASSKEY_*：staging の試験だけの運営の人のパスキー（K-1101 の人の準備・K-1102 が site.ts で読む・値は Environment staging の秘密）
 OPS_PASSKEY_NAMES = {"STAGING_OPS_PASSKEY_KEY", "STAGING_OPS_PASSKEY_ID", "STAGING_OPS_PASSKEY_USER"}
-ENV_NAMES = {"STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_RESEND_READ_KEY",
+ENV_NAMES = {"STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_RESEND_READ_KEY", "STAGING_DATABASE_READ_URL",
              "PLAYWRIGHT_JUNIT_OUTPUT_NAME", "RUNNER_TEMP", "KANAME_CLAUDE_BIN"} | OPS_PASSKEY_NAMES
 MAX_TEST_MS = 480_000
 # 伏せる台本を試す作りものの DB の URL。秘密の検査（G43）の形に当たらないよう、実行時に組み立てる（検査は弱めない）
@@ -100,10 +100,20 @@ class StagingSpecShape(unittest.TestCase):
             self.assertRegex(body, r"\bexpect(?:\.poll)?\(", f"{name.split(' ')[0]}：確かめを持つ")
 
     def test_K65_FM_004_never_reads_db(self) -> None:
+        # D-140.5（2026-12-23 持ち主の決め）：送らなかったメールの箱を読む resend.ts と、その接続の名前を受ける site.ts だけが DB に触れる
+        boxed = {"resend.ts", "site.ts"}
         for p in sources():
+            if p.name in boxed:
+                continue
             self.assertNotRegex(code(p), r"""from\s+["']pg["']|\bDATABASE|\badmin\(|\bnew\s+Client\(|postgres(ql)?://[^\s"']*@""",
                                 f"{p.name}：DB につながない（確かめは画面・口の読み直し・Resend の記録だけ）")
         self.assertNotIn("pg", json.loads(read(E2E / "package.json")).get("devDependencies", {}), "apps/e2e に DB の部品を足さない")
+        box = code(LIB / "resend.ts")
+        self.assertRegex(box, r'"begin transaction read only"', "箱は読むだけの取引で読む")
+        self.assertRegex(box, r'v === "verify-full"', "TLS を確かめる接続だけでつなぐ")
+        self.assertRegex(box, r"rejectUnauthorized:\s*true", "証明書を確かめる")
+        self.assertNotRegex(box, r"\b(insert|update|delete|truncate)\b", "箱に書かない・消さない")
+        self.assertRegex(box, r"from app\.mail_outbox", "読むのは箱だけ")
 
     def test_K65_FM_005_config(self) -> None:
         text = code(CONFIG)
@@ -133,7 +143,7 @@ class StagingSpecShape(unittest.TestCase):
             self.assertNotRegex(text, r"process\.env\.[A-Za-z_]", f"{p.name}：環境の値は名前の字で読む（検査が名前を拾える形）")
         self.assertLessEqual(seen, ENV_NAMES, "読む環境の値の名前は決めた物だけ")
         needs = set(re.findall(r'(?:need|site)\("([A-Z0-9_]+)"\)', code(LIB / "site.ts")))
-        self.assertEqual(needs, {"STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_RESEND_READ_KEY"} | OPS_PASSKEY_NAMES)
+        self.assertEqual(needs, {"STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_RESEND_READ_KEY", "STAGING_DATABASE_READ_URL"} | OPS_PASSKEY_NAMES)
         run = [s for s in steps("staging-e2e.yml", "e2e") if re.fullmatch(r"pnpm e2e:staging \$\(sed [^;&|]+/mine\.txt\"\)", str(s.get("run", "")).strip())]
         self.assertEqual(len(run), 1, "統合テストの段は 1 つ")
         self.assertLessEqual(needs | {"PLAYWRIGHT_JUNIT_OUTPUT_NAME"}, set(run[0].get("env", {})), "試験が要る名前は、統合テストの段が渡している")

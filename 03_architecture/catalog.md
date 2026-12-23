@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 359（作った 317・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 84・設定 48
+API 359（作った 317・後のフェーズの行為だけ 20）・前の道すじ 16・表 166・画面の部品 26・共通の処理 13・エラー 541・部品 84・設定 48
 
 ## 共通の処理
 
@@ -95,6 +95,7 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `knowledge_shares` | skeleton | F9 |  |  |
 | `layers` | skeleton | F10 |  |  |
 | `login_attempts` | internal |  |  |  |
+| `mail_outbox` | internal |  |  |  |
 | `mcp_group_uses` | internal |  |  |  |
 | `member_email_changes` | internal |  |  |  |
 | `member_kinds` | internal |  |  |  |
@@ -576,7 +577,7 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `LEGAL_MAIL_PROVIDER` | 既定は無い（事実と違う名前を出さない）。空のままだと文面のページは「文面を準備しています」を出す。本番の値は K-85・K-86 で決める |
 | `LEGAL_SECRETS_PROVIDER` | 既定は無い（事実と違う名前を出さない）。空のままだと文面のページは「文面を準備しています」を出す。本番の値は K-85・K-86 で決める |
 | `LEGAL_STORAGE_PROVIDER` | 既定は無い（事実と違う名前を出さない）。空のままだと文面のページは「文面を準備しています」を出す。本番の値は K-85・K-86 で決める |
-| `MAIL_SUPPRESS_PREFIX` | staging／本番では空のまま（必ず送る） |
+| `MAIL_SUPPRESS_PREFIX` | 本番は空のまま（必ず送る）・staging は `delivered+`（試験の宛先だけ送らず箱に残す・D-140.5・D-140.1 を改めた 2026-12-23） |
 | `BRIDGE_RELEASE_DIR` | 作った Bridge のインストーラを手元のフォルダから配る（開発だけ。staging／本番は空にして BRIDGE_RELEASE_BASE の置き場から配る） |
 | `BRIDGE_RELEASE_BASE` | 空＝まだ配布していない（画面は「まだ配布していません」と言い、自動更新も見に行かない） |
 | `KANAME_EDGE_SECRET` | 画面と口の両方のプロジェクトに同じ値をサーバーだけの環境変数で入れる（NEXT_PUBLIC にしない）。空なら写した頭を消すだけ。値は K-263 で入れる |

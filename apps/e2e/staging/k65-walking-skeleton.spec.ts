@@ -97,7 +97,7 @@ const RESULT_A = "見積のたたき台：合計 120,000 円（統合テスト�
 /** 時間の上限（ミリ秒）。根拠はチケットの「時間の上限」の表。試験ごとの上限は test.setTimeout（どれも 8 分以下）。回の上限は 30 分（K-204） */
 const LIMIT = {
   mailRecord: 90_000, // 登録の口の答えから、Resend の記録に出るまで（筋を進めるための待ち）
-  mailDelivered: 60_000, // K65-STG-02 の期待結果（60 秒以内に delivered）
+  mailDelivered: 60_000, // K65-STG-02 の期待結果（60 秒以内に箱に 1 通・D-140.5）
   toApproval: 120_000, // K65-STG-01 の期待結果（任せてから承認待ちの帯まで・手で読み直さない）
   toExecuted: 120_000, // 承認から、実行が終わって完了の案内が出るまで
   afterApprove: 40_000, // K65-STG-04 の期待結果（輪の待ち受け 20 秒＋空の後の 5 秒＋余裕）
@@ -338,7 +338,7 @@ test("K65-STG-01 正常・端から端（本物のメール・本物の PC の�
   await expect(page.getByText(MSG.empty), "決め終わったら承認待ちは空").toBeVisible();
 });
 
-test("K65-STG-02 本物のメールの到達と中身：登録の直後に Resend の記録を読む。60 秒以内に delivered・差出人・返信先・署名（電話なし）・リンクの頭が staging の画面", async ({
+test("K65-STG-02 メールの送り出しと中身：登録の直後に送らなかったメールの箱を読む。60 秒以内に箱に 1 通・差出人・返信先・署名（電話なし）・リンクの頭が staging の画面（D-140.5：staging は試験の宛先へ送らない）", async ({
   page,
 }) => {
   test.setTimeout(150_000);
@@ -348,11 +348,11 @@ test("K65-STG-02 本物のメールの到達と中身：登録の直後に Resen
   const found: { mail: Awaited<ReturnType<typeof latestTo>> } = { mail: null };
   await expect
     .poll(async () => (found.mail = await latestTo(me.email))?.lastEvent ?? "まだ無い", {
-      message: "送ってから 60 秒以内に、Resend の記録が delivered になる",
+      message: "登録してから 60 秒以内に、送るはずだった 1 通が箱に残る（D-140.5）",
       timeout: LIMIT.mailDelivered,
       intervals: [2_000],
     })
-    .toBe("delivered");
+    .toBe("boxed");
   const mail = await readMail(found.mail!.id);
   expect(
     { from: mail.from, replyTo: mail.replyTo, subject: mail.subject, toCount: mail.to.length },
