@@ -83,12 +83,13 @@ async function invited(browser: Browser, owner: Page, p: Person): Promise<Page> 
   return page;
 }
 const meStatus = async (page: Page): Promise<number> => (await readAs(page, "/me")).status;
-/** 本人の member_id（/me の答え・同じブラウザの読み直し） */
+/** 本人の member の id（/me の答えの member.id・同じブラウザの読み直し） */
 async function memberIdOf(page: Page): Promise<string> {
   const me = await readAs(page, "/me");
-  const id = (me.data as { member_id?: unknown } | null)?.member_id;
+  // 契約（08_api の Me）は { member, workspaces, workspace_name }。本人の id は member.id に在る
+  const id = (me.data as { member?: { id?: unknown } | null } | null)?.member?.id;
   expect(me.status, "/me を読める").toBe(200);
-  expect(typeof id, "/me に member_id が在る").toBe("string");
+  expect(typeof id, "/me の member に id が在る").toBe("string");
   return id as string;
 }
 interface AuditLine {

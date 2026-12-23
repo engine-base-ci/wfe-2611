@@ -109,6 +109,21 @@ export async function sendAs(
   path: string,
   body: Record<string, unknown>,
 ): Promise<{ status: number; code: string | null }> {
+  return sendTo(page, method, `${API}/api/v1${path}`, body);
+}
+
+/** はじめの設定の段を「通した」と記録する口（POST /api/auth-ext/setup-step・画面の段の画面が呼ぶのと同じ口）を、本人のログインの印で呼ぶ。
+ *  はじめの設定を順に通していない人は今の段へ戻される（D-089）ので、その段の前までを通した形にしてから段の画面を開く（K1151-STG-01・本人の決め 2026-12-23） */
+export async function setupStepAs(page: Page, step: number): Promise<{ status: number; code: string | null }> {
+  return sendTo(page, "POST", `${API}/api/auth-ext/setup-step`, { step });
+}
+
+async function sendTo(
+  page: Page,
+  method: "PATCH" | "POST",
+  url: string,
+  body: Record<string, unknown>,
+): Promise<{ status: number; code: string | null }> {
   return page.evaluate(
     async ([url, m, b]) => {
       const token = window.localStorage.getItem("kaname.token") ?? "";
@@ -126,7 +141,7 @@ export async function sendAs(
       const json = (isJson ? await res.json() : {}) as { code?: string };
       return { status: res.status, code: json.code ?? null };
     },
-    [`${API}/api/v1${path}`, method, JSON.stringify(body)] as const,
+    [url, method, JSON.stringify(body)] as const,
   );
 }
 /** sendAs の PATCH */
