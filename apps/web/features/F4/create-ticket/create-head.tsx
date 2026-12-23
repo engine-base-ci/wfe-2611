@@ -18,9 +18,12 @@ export interface CreateHeadProps {
   action?: ReactNode;
   /** 「過去のチケットから複製」で元を選ぶ小窓を開く前に通す（書きかけを確かめる・K-1471） */
   beforeDuplicate?: (open: () => void) => void;
+  /** 作る面を読み込んでいる間（と読めなかった時）の帯。「過去のチケットから複製」は押せない。
+   *  読み終えると作る面が帯ごと描き直すので、この帯で開いた小窓は黙って閉じてしまう（K456-STG-02・2026-12-23） */
+  loading?: boolean;
 }
 
-export function CreateHead({ drafts, action, beforeDuplicate }: CreateHeadProps) {
+export function CreateHead({ drafts, action, beforeDuplicate, loading = false }: CreateHeadProps) {
   return (
     <header className="k-page-head k-create-head">
       <h1 id="create-ticket-title" title="チケットを作る">
@@ -33,6 +36,7 @@ export function CreateHead({ drafts, action, beforeDuplicate }: CreateHeadProps)
             <AiHowButton />
           </>
         }
+        disabled={loading}
         {...(beforeDuplicate ? { beforeOpen: beforeDuplicate } : {})}
       />
       {drafts}

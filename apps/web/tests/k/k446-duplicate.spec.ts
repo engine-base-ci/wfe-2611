@@ -397,6 +397,33 @@ test("K446-UI-015 入口：作る面の作り方は「自分で書く」（今�
   expect(s.reads).toBe(0);
 });
 
+test("K446-UI-028 読み込み中：作る面を読み込んでいる間の帯の「過去のチケットから複製」は押せない（aria-disabled）。読み終えたら押せ、押すと元を選ぶ小窓が開いたまま残る（読み終えで帯が描き直されても閉じない・K456-STG-02 2026-12-23）", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await mockCreate(page, {});
+  await routeSources(page);
+  await routeCreate(page);
+  // 種別の口の答えを止めて、作る面を読み込み中のままにする
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/api\/v1\/ticket_kinds/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await openCreate(page);
+  await expect(entryBtn(page)).toHaveAttribute("aria-disabled", "true");
+  await entryBtn(page).click({ force: true });
+  await expect(pickDlg(page)).toHaveCount(0);
+  release();
+  await loaded(page);
+  await expect(entryBtn(page)).not.toHaveAttribute("aria-disabled", "true");
+  await entryBtn(page).click();
+  await expect(pickDlg(page)).toBeVisible();
+  await search(page).fill("請求書");
+  await expect(pickItem(page, /EG-128/)).toBeVisible();
+});
+
 test("K446-UI-016 入力：打ち終わって 1 回だけ一覧の口（q・view=all・limit=20）を引き、候補は番号・題名・「グループ ・ 段 ・ 期限」で出る。合うものが無い・口が落ちたときの文も出る", async ({
   page,
 }) => {
