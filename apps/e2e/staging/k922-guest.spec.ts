@@ -91,7 +91,11 @@ test("K922-STG-01 招く → 参加 → 依頼 → 受ける → 見える：本
   await expect(page.getByText(MSG.made, { exact: true })).toBeVisible();
   // ゲストに見える
   await gp.goto("/portal");
-  const row = gp.getByRole("link", { name: /12 月分の作業報告書を作って送ってください/ }).first();
+  // ホームには「依頼」と「見せてもらったチケット」の 2 つの欄があり、受けた依頼は「依頼」の欄で札「済み」になる。題と札「作っている」はチケットの欄で見る
+  const row = gp
+    .getByRole("region", { name: "見せてもらったチケット", exact: true })
+    .getByRole("link", { name: /12 月分の作業報告書を作って送ってください/ })
+    .first();
   await expect(row).toBeVisible();
   await expect(row).toContainText("作っている");
   await row.click();

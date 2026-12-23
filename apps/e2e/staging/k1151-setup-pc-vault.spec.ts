@@ -203,6 +203,8 @@ test("K1151-STG-02 会社の分け：別の会社の人には、1 本目の預�
     (await patchAs(page, `/bridge/devices/${held.deviceId}`, { browser: "off" })).status,
     "1 本目の PC を変える口は 404",
   ).toBe(404);
+  // 別の会社の人も、はじめの設定を順に通していないので今の段へ戻される（D-089）。01 と同じく段 3 までを通した形にしてから開く（本人の決め answer=29d900c3db29）
+  expect((await setupStepAs(page, 3)).status, "別の会社の人の段 3 までを記録する口が受ける（200）").toBe(200);
   expect((await page.goto("/settings/credentials"))?.status()).toBe(200);
   await expect(page.locator(`${CRED_SEC} h1`)).toHaveText("預けたログイン情報");
   await expect(page.locator("body"), "画面のどこにも 1 本目の預けた物の名前が出ない").not.toContainText(held.name!);

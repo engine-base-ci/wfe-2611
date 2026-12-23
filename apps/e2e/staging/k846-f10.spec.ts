@@ -1,7 +1,7 @@
 // K-846 統合テスト（段 11・F10）：招く → 送り直す → 取り消す → 止める → 戻す・役割を変える → 外す・顔の写真とロゴ・メールを変える を、
 //   staging（本番と同じ形・D-128.144）の上で端から端まで通す。中の分岐は単体（K-800〜K-849）と中間テスト（K-845）が開発の環境で持つ。ここで見るのは 2 つだけ：
 //   ① 招待とメールの確かめの本物のメール（関門 C6）・顔とロゴの本物の置き場（関門 C4）が、別の住所の口と画面の上でつながること
-//   ② staging でしか出ないもの（止めた・外した人のログインの印が本物の認証の側で切れる・権限を付けた直後に入り直さず効く・接続の束ね役ごしの会社の分け）。
+//   ② staging でしか出ないもの（止めた・外した人のログインの印が本物の認証の側で切れる・権限を変えると画面のセッションが切れ、入り直すと効く・接続の束ね役ごしの会社の分け）。
 //   書き出しは作らない（D-154.4）ので書き出しの置き場は見ない。
 //   流れるのは main から手で起こす staging-e2e.yml の回だけ（K-204・K-65 と同じ）。「できた」はその回の JUnit の記録で決める。チケットの CI（枝）では流れない。
 //   ★試験のための抜け道を作らない：page.route を使わない・製品に試験用の分かれ道を足さない・DB は読みも書きもしない（確かめは画面・同じブラウザからの口の読み直し・
@@ -45,6 +45,7 @@ import {
   joinByInvite,
   nthMailTo,
 } from "./_lib/handover-steps";
+import { loginWithTwoFactor } from "./_lib/auth-steps";
 import { countTo, latestTo, readMail, verifyLink } from "./_lib/resend";
 import { person, readAs, submitSignup, type Person } from "./_lib/steps";
 
@@ -73,14 +74,14 @@ async function signUpKeepingKey(page: Page, p: Person): Promise<string> {
   expect(link, "確認のメールにリンクがある").not.toBeNull();
   return enterKeepingKey(page, link!, p);
 }
-/** 招く人の画面で招き、招待のメールのリンクから、別のブラウザで参加させる */
-async function invited(browser: Browser, owner: Page, p: Person): Promise<Page> {
+/** 招く人の画面で招き、招待のメールのリンクから、別のブラウザで参加させる。ページと 2 段階の鍵を返す（入り直しに使う） */
+async function invitedKeepingKey(browser: Browser, owner: Page, p: Person): Promise<{ page: Page; secret: string }> {
   await inviteOnScreen(owner, p.email, "メンバー");
   const link = inviteLink(await nthMailTo(p.email, 1));
   expect(link, "招待のメールに招待のリンクがある").not.toBeNull();
   const page = await (await browser.newContext()).newPage();
-  await joinByInvite(page, link!, p);
-  return page;
+  const secret = await joinByInvite(page, link!, p);
+  return { page, secret };
 }
 const meStatus = async (page: Page): Promise<number> => (await readAs(page, "/me")).status;
 /** 本人の member の id（/me の答えの member.id・同じブラウザの読み直し） */
@@ -162,7 +163,7 @@ test("K846-STG-01 招く → 送り直す → 取り消す → 止める → 戻
   expect(await meStatus(pb), "戻しても、切れた印は戻らない（入り直し）").toBe(401);
 });
 
-test("K846-STG-02 役割を変える → 外す：メンバーは自分の分の記録だけを読め、マネージャーにした直後に入り直さず記録の範囲がグループに広がり、外すと担当のチケットは選んだ引き継ぎ先にすぐ移って、外した人の印は本物の認証の側ですぐ切れる", async ({
+test("K846-STG-02 役割を変える → 外す：メンバーは自分の分の記録だけを読め、マネージャーにすると画面のセッションが切れ、入り直すと記録の範囲がグループに広がり、外すと担当のチケットは選んだ引き継ぎ先にすぐ移って、外した人の印は本物の認証の側ですぐ切れる", async ({
   page,
   browser,
 }) => {
@@ -170,12 +171,12 @@ test("K846-STG-02 役割を変える → 外す：メンバーは自分の分の
   const a = person("k846-02a");
   const b = person("k846-02b");
   const keyA = await signUpKeepingKey(page, a);
-  const pb = await invited(browser, page, b);
+  const { page: pb, secret: keyB } = await invitedKeepingKey(browser, page, b);
   const title = "見積を送る 統合テスト k846-02";
   const ticket = await createTicketFor(page, title, b.name, "先方に見積を送る");
   expect((await readAs(page, `/tickets/${ticket}`)).status, "作ったチケットを読める").toBe(200);
 
-  // 役割を変える（権限を付けた直後・入り直さず効く・TP-PERM-05）。
+  // 役割を変える（権限が変わると画面のセッションは切れる・D-128.121。入り直すと新しい範囲で効く・TP-PERM-05。本人の決め 2026-12-23）。
   //   K-1529（D-191.12）：メンバーも記録を読める。範囲は self＝自分が起こした行と、見えるチケットの行だけ（app.audit_list）。
   //   ほかの人がチケットの外に起こした行（a が b を招いた invitation の行）は入らない。マネージャーにすると範囲が groups に替わる（app.audit_scope_kind）
   const idA = await memberIdOf(page);
@@ -204,9 +205,11 @@ test("K846-STG-02 役割を変える → 外す：メンバーは自分の分の
   const role = await changeRole(page, b, "マネージャー", a, keyA);
   expect(role.status, "役割を変える口が受ける").toBe(200);
   await expect(notice(page, MSG.role(b))).toBeVisible();
+  expect(await meStatus(pb), "役割を変えた直後、2 人目の画面のセッションは切れている（D-128.121）").toBe(401);
+  await loginWithTwoFactor(pb, b, keyB);
   const asManager = await auditOf(pb, "/audit_events?limit=100");
-  expect(asManager.status, "マネージャーにした直後、入り直さず記録を読める").toBe(200);
-  expect(asManager.scope, "マネージャーにした直後、入り直さず範囲がグループ（groups）に替わる").toBe("groups");
+  expect(asManager.status, "入り直すと、マネージャーとして記録を読める").toBe(200);
+  expect(asManager.scope, "入り直すと、範囲がグループ（groups）に替わる").toBe("groups");
 
   // 外す（管理者が選んだ引き継ぎ先にすぐ移る・D-154.6・外した人の印はすぐ切れる・D-154.20）
   const removedId = await openFromMore(page, b, "ワークスペースから外す");

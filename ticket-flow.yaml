@@ -128,7 +128,7 @@ staging_plan:
   manifest: 07_qa/test-plan/staging-manifest.json
   job_minutes: 30
   fill: 0.8
-  parallel: all   # 全部同時（workflow に上限を書かない）。2026-12-15 決める人：承認を 1 回にする。ぶつかって赤が出たら数にする
+  parallel: 3   # 2026-12-23：9 組を全部同時に流すと STG の DB（Supabase 無料・Nano）が詰まった（run 51263090065）。決めどおり「ぶつかって赤が出たら数にする」で 3 組ずつにする（承認は 1 回のまま）
   rows: 'K\d+-STG-\d+'
   environment: staging
   timeout_rx: 'Test timeout of \d+ms exceeded'   # Playwright の試験の上限の文だけを時間切れと読む（待ちの上限〔expect〕で落ちた物は中身の赤）
