@@ -142,14 +142,9 @@ jobs:
           cat "$RUNNER_TEMP/web.log"; exit 1
       - name: Bridge を組み立てる（Bridge の通しの試験が使う）
         run: pnpm --filter @kaname/bridge build
-      # --trace off：試験の跡（apps/web/test-results の下の CSS など）を木に残さない。試験の中から木の CSS を読む検査（K801-DS-003）が跡を拾って赤になった（回 51374303763 の 29 組目）
-      - name: 統合の試験（${{ matrix.shard }}/36）
+      - name: 統合の試験（${{ matrix.shard }}/36・1 ファイルずつ別々に流す）
         env: { SHARD: "${{ matrix.shard }}" }
-        run: >-
-          pnpm --filter @kaname/web exec playwright test
-          tests/components.spec.ts tests/k-shell.spec.ts tests/states.spec.ts tests/k tests/features tests/skeleton
-          tests/bridge/k379-bridge-chrome.spec.ts tests/screens/qa-b-login-check.spec.ts tests/screens/qa-b-two-factor.spec.ts
-          --shard="$SHARD/36" --trace off
+        run: bash .github/ci/new-ci/integration.sh
       - uses: actions/upload-artifact@v4
         if: ${{ failure() }}
         with:
