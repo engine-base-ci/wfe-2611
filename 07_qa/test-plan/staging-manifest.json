@@ -220,7 +220,7 @@
     "STAGING_DATABASE_READ_URL",
     "STAGING_RESEND_READ_KEY"
    ],
-   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:401"
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:402"
   },
   {
    "id": "K65-STG-05",
@@ -232,7 +232,7 @@
     "STAGING_DATABASE_READ_URL",
     "STAGING_RESEND_READ_KEY"
    ],
-   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:415"
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:416"
   },
   {
    "id": "K65-STG-06",
@@ -244,7 +244,7 @@
     "STAGING_DATABASE_READ_URL",
     "STAGING_RESEND_READ_KEY"
    ],
-   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:507"
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:508"
   },
   {
    "id": "K65-STG-07",
@@ -256,7 +256,7 @@
     "STAGING_DATABASE_READ_URL",
     "STAGING_RESEND_READ_KEY"
    ],
-   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:549"
+   "run": "apps/e2e/staging/k65-walking-skeleton.spec.ts:550"
   },
   {
    "id": "K716-STG-01",
