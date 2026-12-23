@@ -12,7 +12,8 @@ import re
 #   needs＝要る鍵の名前（運営のパスキーは、その名前を読むファイルの試験だけ）・run＝流す物（ファイル。ファイルを分けた続き物は ファイル:行）
 STAGING_DIR, STAGING_CONF = "apps/e2e/staging", "apps/e2e/playwright.staging.config.ts"
 STAGING_SPECS = f"{STAGING_DIR}/**/*.spec.ts"
-STAGING_JOB_MIN = 30   # 組の上限（分）。ticket-flow.yaml の staging_plan.job_minutes と同じ値（違えば setup.py check が赤）。同時の数は絞らない（staging_plan.parallel: all・承認 1 回）
+STAGING_JOB_MIN = 30   # 組の上限（分）。ticket-flow.yaml の staging_plan.job_minutes と同じ値（違えば setup.py check が赤）
+STAGING_PARALLEL = 3   # 同時に流す組の数。ticket-flow.yaml の staging_plan.parallel と同じ値（2026-12-23：9 組同時で STG の DB が詰まった・承認 1 回のまま）
 # 1 つのファイルで詰める上限を超える物だけ、続き物を分ける所を書く（その行 ID から次の続き物）。分けてよい訳を必ず書く
 STAGING_SPLIT = {"k65-walking-skeleton.spec.ts": ["K65-STG-05"]}   # 2026-12-15 決める人：29 分で 24 分を超える。04 は 01 の測った秒を読む（同じ続き物）・05〜07 は 01〜04 の物を読まない
 
@@ -76,6 +77,7 @@ jobs:
     timeout-minutes: {STAGING_JOB_MIN}
     strategy:
       fail-fast: false
+      max-parallel: {STAGING_PARALLEL}
       matrix:
         group: ${{{{ fromJSON(needs.plan.outputs.groups) }}}}
     steps:

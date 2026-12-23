@@ -35,8 +35,13 @@ function fakeMail(): { mail: MailLike; sent: Sent[] } {
   return { sent, mail: { send: async (m) => (sent.push(m), { error: null }) } };
 }
 const uniq = (head: string) => `${head}outbox-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6)}@resend.dev`;
-async function boxed(to: string): Promise<{ recipient: string; subject: string; body_text: string }[]> {
-  const r = await admin.query("select recipient, subject, body_text from app.mail_outbox where recipient = $1", [to]);
+async function boxed(
+  to: string,
+): Promise<{ sender: string; reply_to: string | null; recipient: string; subject: string; body_text: string }[]> {
+  const r = await admin.query(
+    "select sender, reply_to, recipient, subject, body_text from app.mail_outbox where recipient = $1",
+    [to],
+  );
   return r.rows;
 }
 function mailerWith(mail: MailLike, prefix: string, pool: pg.Pool = appPool) {
@@ -83,12 +88,22 @@ describe("メールの抑止の道（送らずに箱へ）", () => {
     const rows = await boxed(to);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.subject).toBe("メールアドレスの確認");
+    expect(rows[0]!.sender, "差出人は送るときと同じ").toBe("Kaname <noreply@example.com>");
+    expect(rows[0]!.reply_to, "返信先は署名が付けるのと同じ").toBe("info@example.com");
     expect(rows[0]!.body_text).toContain("verify-email?token=abc");
     expect(rows[0]!.body_text).toContain("運営：試験の会社（代表 試験 太郎）");
     const cols = await admin.query(
       "select column_name from information_schema.columns where table_schema = 'app' and table_name = 'mail_outbox' order by 1",
     );
-    expect(cols.rows.map((r) => r.column_name)).toEqual(["body_text", "created_at", "id", "recipient", "subject"]);
+    expect(cols.rows.map((r) => r.column_name)).toEqual([
+      "body_text",
+      "created_at",
+      "id",
+      "recipient",
+      "reply_to",
+      "sender",
+      "subject",
+    ]);
   });
 
   it("抑止に当たらない宛先は送り（署名・返信先つき・添付もそのまま）、箱に書かない", async () => {

@@ -8,17 +8,22 @@ import { mailTag } from "@kaname/auth/signup";
 import { signedMail, type MailLike, type Operator } from "@kaname/notify";
 import type { HookMailer } from "./hooks/registry.js";
 
-/** 送らなかった 1 通を箱に書く（宛先・件名・本文だけ） */
-export type OutboxWrite = (m: { to: string; subject: string; text: string }) => Promise<void>;
+/** 送らなかった 1 通を箱に書く（差出人・返信先・宛先・件名・本文。送ったなら Resend に渡した形と同じ） */
+export type OutboxWrite = (m: {
+  from: string;
+  replyTo: string | null;
+  to: string;
+  subject: string;
+  text: string;
+}) => Promise<void>;
 
 /** 箱 app.mail_outbox に書く（アプリの役は insert だけを持つ・20261223090000_mail_outbox.sql） */
 export function outboxWriter(pool: pg.Pool): OutboxWrite {
   return async (m) => {
-    await pool.query("insert into app.mail_outbox (recipient, subject, body_text) values ($1, $2, $3)", [
-      m.to,
-      m.subject,
-      m.text,
-    ]);
+    await pool.query(
+      "insert into app.mail_outbox (sender, reply_to, recipient, subject, body_text) values ($1, $2, $3, $4, $5)",
+      [m.from, m.replyTo, m.to, m.subject, m.text],
+    );
   };
 }
 
@@ -39,7 +44,7 @@ export function createMailer(o: MailerOptions): HookMailer {
   const boxed = signedMail(
     {
       send: async (m) => {
-        await o.outbox({ to: m.to, subject: m.subject, text: m.text });
+        await o.outbox({ from: m.from, replyTo: m.replyTo ?? null, to: m.to, subject: m.subject, text: m.text });
         return { error: null };
       },
     },
