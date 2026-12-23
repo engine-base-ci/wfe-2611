@@ -159,7 +159,7 @@
   "manifest": "07_qa/test-plan/staging-manifest.json",
   "job_minutes": 30,
   "fill": 0.8,
-  "parallel": "all",
+  "parallel": 3,
   "rows": "K\\d+-STG-\\d+",
   "environment": "staging",
   "timeout_rx": "Test timeout of \\d+ms exceeded"
