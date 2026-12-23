@@ -23,7 +23,7 @@ import { enterWithTwoFactor, loginWithTwoFactor } from "./_lib/auth-steps";
 import { FAKE_REPLY_HEAD, stagingPc, type Job, type StagingPc } from "./_lib/bridge";
 import { countTo, latestTo, readMail, verifyLink } from "./_lib/resend";
 import { scrub } from "./_lib/scrub.mjs";
-import { WEB } from "./_lib/site";
+import { API, WEB } from "./_lib/site";
 import {
   APPROVE_RE,
   COMPLETE_RE,
@@ -368,7 +368,7 @@ test("K65-STG-02 メールの送り出しと中身：登録の直後に送らな
   expect(await countTo(me.email), "同じ宛先に 1 通だけ").toBe(1);
 });
 
-test("K65-STG-03 本物の置き場：PC をつなぐの画面の配布物。署名つきのリンクは読めて、署名を外すと読めない", async ({
+test("K65-STG-03 本物の置き場：PC をつなぐの画面の配布物。受け取りのリンクはログインした人にだけ渡し（入っていなければ 401）、渡したリンクで読める（公開の置き場・D-192.10）", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -385,17 +385,18 @@ test("K65-STG-03 本物の置き場：PC をつなぐの画面の配布物。署
     { status: latest.status, released: data.released, hasLink: typeof data.update?.url === "string" },
     "配布物の口：staging の置き場に配布物が在り、受け取りのリンクが付く",
   ).toEqual({ status: 200, released: true, hasLink: true });
-  const signed = new URL(data.update!.url!);
-  expect(signed.search.length > 1, "受け取りのリンクは署名つき").toBe(true);
-  const head = async (url: URL): Promise<number> => {
-    const res = await fetch(url, { headers: { range: "bytes=0-0" }, signal: AbortSignal.timeout(30_000) });
-    await res.body?.cancel();
-    return res.status;
-  };
-  expect([200, 206].includes(await head(signed)), "署名つきのリンクは読める（200。頭だけ読むので 206 も）").toBe(true);
-  const bare = new URL(signed);
-  bare.search = "";
-  expect([200, 206].includes(await head(bare)), "同じリンクから署名を外すと読めない（200 以外）").toBe(false);
+  const link = new URL(data.update!.url!);
+  expect(link.protocol, "受け取りのリンクは https").toBe("https:");
+  const res = await fetch(link, { headers: { range: "bytes=0-0" }, signal: AbortSignal.timeout(30_000) });
+  await res.body?.cancel();
+  expect([200, 206].includes(res.status), "渡したリンクで配布物が読める（200。頭だけ読むので 206 も）").toBe(true);
+  // 置き場は公開（D-192.10：URL を知っていれば誰でも取れる）。守るのは「リンクを渡す口はログインした人にだけ答える」こと
+  const anon = await fetch(`${API}/api/v1/bridge/releases/latest?os=mac&arch=arm64`, {
+    signal: AbortSignal.timeout(30_000),
+  });
+  const anonText = await anon.text();
+  expect(anon.status, "入っていない人には配布物の口が答えない（401）").toBe(401);
+  expect(anonText.includes(link.href), "入っていない人の答えに受け取りのリンクが出ない").toBe(false);
 });
 
 test("K65-STG-04 承認の直後の間合い（K-194）：K65-STG-01 の中で測った「承認して送る」から帯が替わるまでが 40 秒以内", async () => {

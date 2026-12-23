@@ -228,7 +228,7 @@ function CreateBody({ show, seed, draft }: { show: (v: boolean) => void; seed: C
         />
       ) : (
         <>
-          <CreateHead save={{ kind: "none" }} />
+          <CreateHead save={{ kind: "none" }} loading />
           <div className="k-create-body">
             {load.state === "loading" ? <Loading /> : <ErrorState code={load.code} acts={[reload]} />}
           </div>

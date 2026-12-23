@@ -43,6 +43,8 @@ overrides:
   "vite@7": "^7.3.8"
   dompurify: "^3.5.0"
   "cross-spawn@7": "^7.1.1"
+  # es-toolkit の compat template の注入（GHSA-mc5p-3gj7-h877・1.53.1 で直った）。入り方は apps/web → mermaid（2026-12-23・PM）
+  es-toolkit: "^1.53.1"
 
 # 部品の弱点の検査（pnpm audit・G44）で、直った版がまだ無い知らせを、理由と見直す日をつけて 1 件ずつだけ外す（2026-11-18・PM の決め・K-301 が運ぶ）
 auditConfig:
@@ -50,3 +52,11 @@ auditConfig:
     # picomatch の ReDoS（4.0.7 以下・直った版がまだ無い）。入り方は better-auth → vitest → picomatch で、試験の道具の中だけ。本番で利用者の入力を通さない。
     # 見直す日 2026-12-02：直った版が出たら overrides で上げて、この除外を外す
     - GHSA-fc5q-39xc-vjpf
+    # domutils の CPU を食う 2 件（GHSA-42h4-gpjh-8xhf・GHSA-67qx-9g9r-35qr・4.1.0 で直った）。入り方は packages/notify → resend → @react-email/render → html-to-text → htmlparser2 8（domutils ^3 を求める）。
+    #   直った 4.x は ESM だけの大きな版で、htmlparser2 8 に被せると壊れる。Kaname のメールは字だけ（resend に react・html を渡さない）なので、この道は通らない（2026-12-23・PM）。
+    #   見直す日 2027-01-06：resend か html-to-text が domutils 4 に上がったら上げて、この除外を外す
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
+    # better-auth の電話番号の確かめ前の取り込み（GHSA-q747-mqgr-4gh7・1.7.16 で直った）。Kaname は phoneNumber の部品を使わない（packages/auth に無い）ので、この道は通らない。
+    #   版は K304-API-022 が 1.7.15 に留めている（試験は変えない）。見直す日 2027-01-06：版を上げる葉で 1.7.16 以上にして、この除外を外す（2026-12-23・PM）
+    - GHSA-q747-mqgr-4gh7

@@ -50,7 +50,7 @@
 2. **ファイルを先に上げる**：目録の `files` に載せる全部（zip・dmg・exe）を、目録に書く名前と同じ名前で Release の asset に上げる（同じ名前が在れば消してから上げ直す）
 3. **目録を最後に上げる**：`kaname-bridge.json`（版・ファイル・指紋 sha256・大きさ）を上げる。目録が先だと、ファイルがまだ無い間に「受け取る」が「まだ配布していません」（E-CONN-014）になる。口は目録を 1 分覚えるので、上げてから 1 分は前の目録が出ることがある
 4. API の環境変数 `BRIDGE_RELEASE_BASE=https://github.com/engine-base-ci/wfe-2611/releases/download/bridge-staging`（形は `https://github.com/<持ち主>/<置き場>/releases/download/<札>` だけ。`releases/latest/download`・`http`・別の host・問い合わせの字つきは provision:bucket が止める）。目録は `<頭>/kaname-bridge.json`、ファイルは `<頭>/<名前>`。口はファイルの受け取りのたびに `<頭>/<名前>` を 1 回引き、GitHub が 302 で返す期限つきの署名つきの URL（`*.githubusercontent.com`）を `{ url, expires_at }` で渡す。新しい秘密・鍵・環境変数は要らない
-5. Redeploy の後、`pnpm provision:bucket` の行に「配布物の頭は公開の置き場（https://github.com/engine-base-ci/wfe-2611/releases/download/bridge-staging）。会社の置き場の鍵で署名しない」が出る。staging の試験 K65-STG-03 が、新しい版の口の `released: true`・受け取りのリンク（問い合わせの字つき）で頭が読めること・問い合わせの字を外すと読めないことを見る
+5. Redeploy の後、`pnpm provision:bucket` の行に「配布物の頭は公開の置き場（https://github.com/engine-base-ci/wfe-2611/releases/download/bridge-staging）。会社の置き場の鍵で署名しない」が出る。staging の試験 K65-STG-03 が、新しい版の口の `released: true`・受け取りのリンクで頭が読めること・入っていない人には口が 401 でリンクを渡さないことを見る（置き場は公開なので、リンクそのものは誰でも読める）
 
 ### S1b Infisical（顧客の資格情報の預かり先・D-101）
 

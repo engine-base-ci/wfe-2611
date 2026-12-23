@@ -1,7 +1,7 @@
 {
  "_doc": "部品の出た日の記録（K-156・D-133.1）。stack_gate.py の S6 が読む。lockfile の sha256 が変わったときだけ、無い名前@版を registry に聞いて書き直す（手元で python3 scripts/ci/stack_gate.py を流してコミットする）。CI は記録が lockfile と合わなければ赤（S7）",
- "lockfile_sha256": "4c4a6d1dab63176b2753ad51ee9ddd74ec1e010e18ab44bd102142e4909c2663",
- "asked_on": "2026-12-22",
+ "lockfile_sha256": "40200d76d23acbd659b46b6da482af86e4e491b3fe15fe3659d9cbbbcb31c5d3",
+ "asked_on": "2026-12-23",
  "dates": {
   "@alloc/quick-lru@5.3.0": "2026-08-31T17:27:30.730Z",
   "@ampproject/remapping@2.3.0": "2024-03-01T09:10:39.024Z",
@@ -607,7 +607,7 @@
   "es-module-lexer@1.7.0": "2025-04-22T22:22:07.934Z",
   "es-object-atoms@1.1.2": "2026-05-22T14:40:03.961Z",
   "es-set-tostringtag@2.1.0": "2025-01-02T04:44:14.435Z",
-  "es-toolkit@1.52.0": "2026-08-28T07:22:17.687Z",
+  "es-toolkit@1.53.2": "2026-11-06T09:29:34.259Z",
   "es6-error@4.1.1": "2018-01-03T15:10:37.718Z",
   "esbuild@0.28.2": "2026-08-08T20:00:55.454Z",
   "escalade@3.2.0": "2024-08-29T22:59:36.690Z",
