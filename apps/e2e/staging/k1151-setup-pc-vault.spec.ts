@@ -14,7 +14,14 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { stagingPc, type StagingPc } from "./_lib/bridge";
-import { patchAs, pressAndAnswer, pressThroughStepUp, signUpAndEnter, stepUpIfAsked } from "./_lib/enter-steps";
+import {
+  patchAs,
+  pressAndAnswer,
+  pressThroughStepUp,
+  setupStepAs,
+  signUpAndEnter,
+  stepUpIfAsked,
+} from "./_lib/enter-steps";
 import { WEB } from "./_lib/site";
 import { codeOnScreen, openConnect, person, readAs, type Person } from "./_lib/steps";
 
@@ -125,7 +132,9 @@ test("K1151-STG-01 使い始めの準備（本物のメール・組み立てた 
     "口の読み直しで browser が dedicated",
   ).toEqual(["dedicated"]);
   held.deviceId = mine[0]?.id ?? null;
-  // ログイン情報を預ける（本物の金庫に入れてから行を作る・本人確認して保存）
+  // ログイン情報を預ける（本物の金庫に入れてから行を作る・本人確認して保存）。預けるのは、はじめの設定の段 4。
+  //   段を順に通していない人は今の段へ戻される（D-089）ので、段 1〜3（PC・話す・たたき台）を通した形にしてから開く（話す・たたき台はこの行の外・本人の決め 2026-12-23）
+  expect((await setupStepAs(page, 3)).status, "段 3 までを通した、と記録する口が受ける（200）").toBe(200);
   const name = `K1151_${randomBytes(3).toString("hex").toUpperCase()}`;
   held.name = name;
   expect((await page.goto("/settings/credentials"))?.status(), "預けたログイン情報の画面が開く").toBe(200);
