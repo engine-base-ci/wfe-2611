@@ -668,6 +668,10 @@
   "mcp_group_uses": {
    "class": "internal",
    "why": "口は無いが、判定の関数 app.mcp_plan_gate が書き、運営の関数が数える（K-1517）"
+  },
+  "mail_outbox": {
+   "class": "internal",
+   "why": "staging で送らなかった試験の宛先のメールの中身（app スキーマ・アプリの役は insert だけ・読むのは staging の読むだけの役 kaname_ci_read）。口の mailer が MAIL_SUPPRESS_PREFIX に当たる宛先のときだけ書く（D-140.5・D-140.1 を改めた 2026-12-23）"
   }
  }
 }
