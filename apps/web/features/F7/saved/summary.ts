@@ -2,6 +2,7 @@
 //   担当者・種別は帯の並びの欄と前の 1 個の欄（listOf）の名前を「・」でつなぐ。優先度はマスタの名前（K-1446）
 //   名前は K-478 の useListNames（人・種別）と useStageNames（段・小窓を開いたとき 1 回）の答えから引く。引けなければ「指定あり」
 import { listOf } from "@/features/F4/ticket-list/band-params";
+import { MISSING_OPTION, parseCf, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import type { Density } from "./open-view";
 
 export interface NamedItem {
@@ -21,6 +22,8 @@ export interface SummaryInput {
   priorities?: readonly { key: string; name: string }[];
   /** 節目のマスタ（K-1493 の useTicketMilestones の答え。読めていなければ無し＝「指定あり」） */
   milestones?: readonly NamedItem[];
+  /** 会社の追加項目のマスタ（K-1596）。引けない項目は「追加項目：指定あり」・引けない選択肢は「（見つからない選択肢）」 */
+  customFields?: readonly CustomFieldDef[];
 }
 
 const DAY_MS = 86_400_000;
@@ -57,6 +60,16 @@ const namesOf = (list: readonly NamedItem[] | null, ids: readonly string[]): str
 const prioritiesText = (list: readonly { key: string; name: string }[], keys: readonly string[]): string =>
   keys.map((k) => list.find((p) => p.key === k)?.name ?? "指定あり").join("・");
 
+/** 追加項目の絞り込み（URL の cf）の札の字：「<項目の名前>：<選択肢の名前>・…」を項目ごとに 1 つ（cf に書いた順） */
+function customText(cf: string | undefined, fields: readonly CustomFieldDef[] | undefined): string[] {
+  return Object.entries(parseCf(cf)).map(([fieldId, options]) => {
+    const def = fields?.find((f) => f.id === fieldId);
+    if (!def) return "追加項目：指定あり";
+    const names = options.map((o) => def.options.find((x) => x.id === o)?.name ?? MISSING_OPTION);
+    return `${def.name}：${names.join("・")}`;
+  });
+}
+
 export function summaryOf(input: SummaryInput, now: Date = new Date()): string[] {
   const { extra, q, people, kinds, stages, columns, density, priorities = [], milestones } = input;
   const out: string[] = [];
@@ -74,6 +87,8 @@ export function summaryOf(input: SummaryInput, now: Date = new Date()): string[]
   if (extra["milestone_id"]) out.push(`節目：${nameOf(milestones ?? null, extra["milestone_id"])}`);
   if (extra["parent"] === "none") out.push("親子：親だけ");
   else if (extra["parent"] === "any") out.push("親子：子だけ");
+  // 追加項目は親子の後ろ（K-1596）
+  out.push(...customText(extra["cf"], input.customFields));
   if (extra["delegated"] === "true") out.push("AI に任せている");
   else if (extra["delegated"] === "false") out.push("AI に任せていない");
   const text = q.trim();

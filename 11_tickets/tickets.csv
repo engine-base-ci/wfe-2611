@@ -8578,3 +8578,22 @@ K-1592,"【F7】ガントを絞り込みの全件・開始から期限までの�
 5. 読むのは 2,000 件まで。超えたら止めて「多いため最初の 2,000 件だけ出しています。帯で絞ってください」。
 6. 絞り込みの外の親は一覧の口 listTickets に足す `ids`（uuid をコンマで並べる・100 個まで）で読む。","- 手元で 型・リント・置き場の検査（generated_gate・canvas_field_gate・test_owner_gate・canvas_design_gate・time_wait）が緑
 - PR の上で `ci` が緑"
+K-1596,【F4】チケットの一覧で追加項目を絞り込みと列に出す（第 1 段：口・検索条件・表示設定）,タスク,,,実装,,v1.0.7・F4,"会社が決めた追加項目（前の言い方「項目」・K-1595 で「追加項目」に替わる）で、チケットの一覧を絞り込み、列に出せるようにする。
+
+### 起きていたこと
+
+STG のチケット T-23（持ち主・2026-12-24）：追加項目「作業の区分」（選択肢「バグ・改修・更新」「スキルの更新」）が在るのに、一覧のかんたんな検索条件の帯にも「詳しく」にも表示設定の列にも出ず、絞れない・見えない。
+持ち主の決め：絞り込みと列に足す。会社に追加項目が 1 つも無いときは、検索条件に何も出さない。
+
+### 調べた事実（追加項目の持ち方）
+
+- マスタ `custom_fields`：会社（tenant）ごと。`name`（40 字まで・会社の中で重ならない）・`field_type`（short_text／long_text／number／money／date／select／multi_select／check）・`required`・`options jsonb`（選ぶ型だけ `[{id, name, position}]`・id は uuid の字）・`position`・`deleted_at`。
+- どの種別に出すかは `custom_field_kinds`（field_id・kind_id。行が無い項目は全部の種別）。グループ（scope）ごとの持ち方は無い。
+- 値は `ticket_field_values`（ticket_id・field_id・`value jsonb not null`・deleted_at・消していない行は ticket_id＋field_id で 1 つ）。
+  値の形：文字＝字／数・金額＝数／日付＝""YYYY-MM-DD""／1 つ選ぶ＝選択肢の id の字／いくつも選ぶ＝選択肢の id の並び／チェック＝真偽。
+  索引は (ticket_id, field_id)〈消していない行・一意〉・(ticket_id)・(tenant_id)。field_id だけの索引は無い。
+- 守り（RLS）：マスタは会社の全員が読める（custom_fields_tenant_read）。値はそのチケットが見える人だけ（`app.ticket_visible(ticket_id)`）。
+- 一覧の口 listTickets は、これまで追加項目の値を返さず、追加項目で絞る欄も無かった。
+- 種別の口 listTicketKinds の答えは種別ごとに `fields`（その種別に出る追加項目・型・選択肢）を持つ。一覧の頁はこの口を前から 1 回呼んでいる（速さの台帳の内）。","- [ ] 手元で 型・リント・置き場の検査が緑
+- [ ] PR の上で `ci` が緑（上の表の行が全部 pass）
+- [ ] 第 2 段（表に列を描く）は K-1594 の後に同じチケットで続ける"

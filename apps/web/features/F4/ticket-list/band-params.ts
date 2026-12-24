@@ -3,6 +3,7 @@
 //   前の 1 個の欄（kind_id・assignee_id・保存した見方や古い URL）も読み、帯で替えたら並びの欄に寄せる。
 //   節目 milestone_id（MILESTONE_KEY・keepMilestone）は K-1495 が足す
 import { isUuid } from "@kaname/contracts";
+import { CF_KEY, cleanCf } from "./custom-fields";
 
 type Extra = Readonly<Record<string, string>>;
 
@@ -20,6 +21,8 @@ export const BAND_KEYS = [
   "priority",
   "delegated",
   MILESTONE_KEY,
+  // 会社の追加項目の絞り込み（1 つの欄に全部の項目・K-1596）
+  CF_KEY,
 ] as const;
 
 /** 並びの欄で一度に送れる数（口 listTickets の上限・K-1449・K-1429）。帯の部品 filter-bar.tsx の FILTER_PICK_MAX と同じ値。
@@ -59,6 +62,9 @@ function cleanOne(key: string, value: string): string | null {
     // 節目は uuid の 1 つだけ（コンマで 2 つは uuid でない）。口の id は小文字なので小文字にそろえる
     case MILESTONE_KEY:
       return isUuid(value) ? value.toLowerCase() : null;
+    // 追加項目：形の合う組だけを残す（custom-fields.ts・K-1596）
+    case CF_KEY:
+      return cleanCf(value);
     default:
       return value;
   }

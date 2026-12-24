@@ -3,8 +3,11 @@
 //   列はキャンバス Main どおり 9 つ（種別・番号・題名・状態・担当者・グループ・期限・予定・実績・更新・代表の答え answer=afc3b0f2fdb4。D-128.15 の 7 列を置き換えた）。
 //   表示設定で出す列を選べる。番号と題名は外せない。選んだ列はこのブラウザ（localStorage）に覚える（口は足さない）。
 //   覚えた値が文字の配列でなければ 9 つ全部。配列なら知っている鍵だけを使い、番号と題名は必ず足す。並びはいつも決まった並び
+//   K-1596：会社の追加項目も列に選べる（columns.custom・既定は出さない・覚えは別の鍵 use-custom-columns.ts）。追加項目の無い会社では「追加項目」の組を出さない
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Checkbox } from "@/components/k";
+import { CF_SHOW_MAX, CUSTOM_FIELDS_LABEL } from "./custom-fields";
+import type { CustomColumns } from "./use-custom-columns";
 
 export const COLUMN_KEYS = [
   "kind",
@@ -67,6 +70,8 @@ export interface Columns {
   visible: ColumnKey[];
   toggle: (key: ColumnKey, on: boolean) => void;
   reset: () => void;
+  /** 会社の追加項目の列（K-1596）。渡さない所（下絵・前からの呼び方）では追加項目の組を出さない */
+  custom?: CustomColumns;
 }
 
 /** 出す列（このブラウザに覚えた値。サーバーで描くときと最初の描画は全部、描いた後に覚えた値に替える） */
@@ -119,6 +124,12 @@ export function ColumnSettings({ columns, title, extra, after, onReset }: Column
     setOpen(false);
     if (back) btn.current?.focus();
   }, []);
+  const custom = columns.custom;
+  const loadCustom = custom?.load;
+  // 箱を開いたら追加項目のマスタを読む（まだなら 1 回・K-1596）
+  useEffect(() => {
+    if (open) loadCustom?.();
+  }, [open, loadCustom]);
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
@@ -160,6 +171,7 @@ export function ColumnSettings({ columns, title, extra, after, onReset }: Column
               className="k-list-text-btn"
               onClick={() => {
                 columns.reset();
+                custom?.reset();
                 onReset?.();
               }}
             >
@@ -185,6 +197,29 @@ export function ColumnSettings({ columns, title, extra, after, onReset }: Column
               ))}
             </ul>
           </div>
+          {custom && custom.fields.length > 0 ? (
+            <div className="k-list-columns-group" role="group" aria-label={CUSTOM_FIELDS_LABEL}>
+              <p className="k-list-columns-title">{CUSTOM_FIELDS_LABEL}</p>
+              <ul className="k-list-columns-list">
+                {custom.fields.map((f) => {
+                  const on = custom.visible.includes(f.id);
+                  return (
+                    <li key={f.id}>
+                      <Checkbox
+                        className="k-list-columns-item"
+                        checked={on}
+                        disabled={!on && custom.visible.length >= CF_SHOW_MAX}
+                        onChange={(e) => custom.toggle(f.id, e.target.checked)}
+                        data-choice="f4-list-columns"
+                      >
+                        {f.name}
+                      </Checkbox>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
           {after}
           <p className="k-list-columns-note">自分だけの見え方。このブラウザに覚える（番号と題名は外せない）</p>
         </div>

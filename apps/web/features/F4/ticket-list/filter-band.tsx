@@ -8,16 +8,19 @@
 //   節目（K-1495・D-128.212）：useMilestoneBand が節目のマスタ（useTicketMilestones・K-1493・鍵 MILESTONES_KEY＝作る面・詳細と同じ鍵で口を増やさない）を読み、
 //   FilterBar の choices.milestones・milestonesFailed と value.milestone・onChange の節目に渡す。選んだ id は URL の milestone_id（1 つ）。
 //   マスタを読めたとき、マスタに無い id は URL から外す（読めないときは外さず口へそのまま送る）
+//   追加項目（K-1596）：useCustomBand が会社の追加項目のマスタ（useListFields・種別の口と同じ鍵＝口を増やさない）を読み、URL の cf（1 つの欄に全部の項目）と帯の値をつなぐ。
+//   マスタを読めたとき、マスタに無い項目・選択肢は URL から外す（口は無い物に何も当てない＝0 件になる。読めないときは外さない）。下絵〈onExtra 無し〉は読まない
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Tone } from "@/components/k/tone";
 import { withParams, without } from "@/features/F7/saved/filter-params";
-import { KINDS_KEY, MEMBERS_KEY, useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
+import { KINDS_KEY, MEMBERS_KEY, useListFields, useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
 import { useTicketMilestones } from "@/features/F9/settings/use-milestones";
 import { useTicketPriorities } from "@/features/F9/settings/use-priorities";
 import { me } from "@/lib/auth/ext";
 import { MILESTONE_KEY, cleanBand, keepKnown, keepMilestone, listOf, withList } from "./band-params";
+import { CF_KEY, formatCf, keepKnownCf, parseCf, type CfValue, type CustomFieldDef } from "./custom-fields";
 import {
   FilterBar,
   STAGE_ALL,
@@ -182,6 +185,31 @@ const sketchMilestones = (extra: ListExtra): MilestoneBand => ({
   onChange: NOOP,
 });
 
+export interface CustomBand {
+  /** FilterChoices.customFields */
+  fields: readonly CustomFieldDef[];
+  /** FilterValue.custom */
+  value: CfValue;
+}
+
+/** 会社の追加項目のマスタと URL の cf。マスタを読めたら、マスタに無い項目・選択肢を URL から外す（K-1596）。本番の帯（live）だけがマスタを読む */
+export function useCustomBand(extra: ListExtra, onExtra: (next: ListExtra) => void, live: boolean): CustomBand {
+  const { fields, state } = useListFields(live);
+  const raw = extra[CF_KEY];
+  const kept = live && state === "ok" && raw !== undefined ? keepKnownCf(raw, fields) : (raw ?? null);
+  const stale = raw !== undefined && kept !== raw;
+  useEffect(() => {
+    if (stale) onExtra(withParams(extra, { [CF_KEY]: kept }));
+  }, [stale, kept, extra, onExtra]);
+  const value = useMemo(() => parseCf(kept ?? undefined), [kept]);
+  return { fields, value };
+}
+
+const sameCustom = (a: CfValue, b: CfValue): boolean => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => b[k] !== undefined && sameList(a[k]!, b[k]!));
+};
+
 export interface FilterBandProps {
   where: "一覧" | "カレンダー" | "ガント";
   extra: ListExtra;
@@ -228,6 +256,7 @@ function BandBody({
   const { people, kinds } = useListNames(live);
   const who = useQuery({ queryKey: ["me"], queryFn: me, enabled: live, ...ONCE, retryOnMount: false });
   const stage = useStagePick(extra, set, live);
+  const custom = useCustomBand(extra, set, live);
   const value: FilterValue = {
     stage: stageOf(extra, stage.stages),
     kinds: listOf(extra, "kind_ids", "kind_id"),
@@ -236,6 +265,7 @@ function BandBody({
     assignees: listOf(extra, "assignee_ids", "assignee_id"),
     delegated: extra["delegated"] ?? null,
     q,
+    custom: custom.value,
   };
   // 名前の口は useListNames が読む（同じ鍵）。読めた答えが無い間（読み中・失敗）は押せない形
   const choices: FilterChoices = {
@@ -248,6 +278,7 @@ function BandBody({
     kindsFailed: live && qc.getQueryData(KINDS_KEY) === undefined,
     milestones: ms.choices.milestones,
     milestonesFailed: ms.choices.milestonesFailed,
+    customFields: custom.fields,
   };
   const onChange = (next: FilterValue) => {
     if (next.q !== value.q) {
@@ -264,6 +295,8 @@ function BandBody({
       return set(withParams(extra, { priority: next.priorities.join(",") || null }));
     if (next.delegated !== value.delegated) return set(withParams(extra, { delegated: next.delegated }));
     if (next.milestone !== value.milestone) return ms.onChange(next.milestone);
+    const nextCustom = next.custom ?? {};
+    if (!sameCustom(nextCustom, custom.value)) return set(withParams(extra, { [CF_KEY]: formatCf(nextCustom) }));
   };
   return <FilterBar where={where} value={value} choices={choices} onChange={onChange} head={head} groups={groups} />;
 }

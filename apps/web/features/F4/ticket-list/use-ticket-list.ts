@@ -55,6 +55,8 @@ export interface ListItem {
   due_on: string | null;
   overdue: boolean;
   updated_at: string;
+  /** 追加項目の値（項目の id → 値）。口に cf_fields を付けたときだけ在る（K-1596） */
+  custom?: Record<string, unknown>;
 }
 
 export const PAGE_SIZE = 50;
@@ -195,7 +197,8 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
       setCounts(countsOf(r.meta));
       // 0 件なら、会社にチケットが在るかを確かめる（はじめては会社に 0 件のときだけ・PM の決め 2026-11-17）
       //   言葉かグループで絞ったときは、0 件でも はじめて にしない（条件に合うものが無いだけ・K252-UI-014）
-      const filtered = q !== "" || scopeId !== null || extraSig !== "";
+      //   行に付ける追加項目の値（cf_fields・K-1596）は見せる物で、絞りではない
+      const filtered = q !== "" || scopeId !== null || Object.keys(extra ?? {}).some((k) => k !== "cf_fields");
       const first = rows.length === 0 && !filtered && (view === "all" || (await companyIsEmpty()));
       if (mine !== seq.current || first === null) return;
       setList({ state: "ok", rows, next, first });

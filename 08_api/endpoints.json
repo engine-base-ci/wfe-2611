@@ -57457,7 +57457,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・期限切れの印）",
+   "description": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・期限切れの印）",
    "implementation_path": "apps/api/src/routes/tickets.ts::listTickets",
    "permission": {
     "who": "read",
@@ -57493,6 +57493,8 @@
      "milestone_id",
      "priority",
      "ids",
+     "cf",
+     "cf_fields",
      "cursor",
      "limit",
      "sort"

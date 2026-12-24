@@ -14,6 +14,9 @@
 //   概要・カレンダー・ガントのときは一覧の口を読まない。グループを選んでも、その見え方（区画が本物のとき）を残す
 // K-1415：窓（K-1411 の TicketPeekHost）に今の見え方の読み直しを渡す（窓から消した後・元に戻した後に呼ぶ・D-128.187・answer=7089daddfb52）。
 //   一覧の見え方は一覧の読み直し、カレンダー・ガントはその区画の問い合わせ（鍵の頭 f7-calendar・f7-gantt）を読み直す。区画の部品は触らない
+// K-1596：会社の追加項目。帯と「詳しく」の絞り込み（URL の cf）は FILTER_KEYS の欄として一覧の口にそのまま送る。
+//   表示設定で選んだ追加項目の列（useCustomColumns・このブラウザの覚え）は、口に cf_fields を足して行の custom に値をもらう（URL には載せない）。
+//   表に列を描くのは次の段（K-1594 の表の作り直しの後）：ListBody の columns.custom.shown と custom-field-cell.tsx を表に渡す
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isUuid } from "@kaname/contracts";
@@ -29,7 +32,9 @@ import { useUrlExtra } from "./filter-band";
 import { ListEmpty } from "./list-empty";
 import { TicketPeekHost } from "../ticket-peek/peek-host";
 import { usePeek, type Peek } from "../ticket-peek/use-peek";
+import { CF_FIELDS_KEY, cfFieldsParam } from "./custom-fields";
 import { useColumns } from "./list-columns";
+import { useCustomColumns, type CustomColumns } from "./use-custom-columns";
 import { ListSearch, ListTools } from "./list-filter";
 import { MineCards, MineFilter } from "./list-mine-parts";
 import { FirstSide, MainSide } from "./list-side";
@@ -163,9 +168,11 @@ interface BodyProps {
   extra: ListExtra;
   onExtra: (next: ListExtra) => void;
   counts: Counts | null;
+  /** 表に足す追加項目の列（K-1596） */
+  custom: CustomColumns;
 }
 
-function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra, counts }: BodyProps) {
+function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra, counts, custom }: BodyProps) {
   const { list } = data;
   const mine = view === "mine" && !scoped;
   // 札や絞りの札で絞った 0 件は「条件に合う」の字（並びの sort は絞りに数えない・K478-UI-008）
@@ -178,7 +185,7 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
   const setup = useSetupTasks(true);
   // 右の列（承認待ちの行）は自分に関わるものだけ（一覧はキャンバス List に右の列が無い）
   const approvals = useApprovals(mine);
-  const columns = useColumns();
+  const columns = { ...useColumns(), custom };
   const openId =
     side.openNumber !== null && list.state === "ok"
       ? (list.rows.find((r) => r.number === side.openNumber)?.id ?? null)
@@ -297,7 +304,14 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
   const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
-  const data = useTicketList(listView, enabled, { q, scopeId, extra });
+  // 表示設定で選んだ追加項目の値を行に付けてもらう（cf_fields・URL の絞りの組には入れない＝絞り込みに数えない）
+  const custom = useCustomColumns(enabled, listView === "all");
+  const cfFields = cfFieldsParam(custom.visible);
+  const listExtra = useMemo<ListExtra>(
+    () => (cfFields === null ? extra : { ...extra, [CF_FIELDS_KEY]: cfFields }),
+    [extra, cfFields],
+  );
+  const data = useTicketList(listView, enabled, { q, scopeId, extra: listExtra });
   const peek = usePeek();
   const side = useSide(peek);
   const viewReload = useViewReload(listView, data.reload);
@@ -352,6 +366,7 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
             extra={extra}
             onExtra={setExtra}
             counts={data.counts}
+            custom={custom}
           />
         )}
       </div>

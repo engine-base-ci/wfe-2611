@@ -11,12 +11,15 @@
 //   見せる欄（fields・K-473）：付けた欄だけ select と 1 件の鍵に足す（FIELDS）。
 //   scope（チケットを置いたグループ { id, name, code }・K-560）は fields に関わらずいつも付ける（fields=scope は付けても同じ鍵 1 つ）。
 //     自分に見えるグループだけ名前と頭文字を出し、担当・承認だけで見えるチケットの見えないグループは null（K-473 の守りのまま）。
+//   追加項目（K-1596・custom-fields.ts）：cf は選ぶ型の追加項目の絞り込み（無い・消した・選ぶ型でない項目、その項目に無い選択肢は 422 にせず何にも当たらない）。
+//     cf_fields は行に custom = { "<項目の id>": 値 } を付ける（付けなければ custom の鍵は無い）。
 //   select は 1 本（関門 C2・withTenant の接続 1 本）。ログに題名と q を出さない
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { KanameError } from "@kaname/errors";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import { todayJst } from "../create-ticket/input.js";
+import { customSelect } from "./custom-fields.js";
 import {
   APPROVING_SQL,
   DELEGATED_SQL,
@@ -53,6 +56,8 @@ interface ListRow {
   depth: number;
   /** チケットを置いたグループ（K-560・いつも付く。見えないグループは null） */
   scope: { id: string; name: string; code: string | null } | null;
+  /** 追加項目の値（cf_fields を付けたときだけ選ぶ・値が 1 つも無ければ null・K-1596） */
+  custom?: Record<string, unknown> | null;
   /** 見せる欄（fields）で足した列（f_<名前>）。数の札（c_<名前>）は counts を取る文だけ（::int なので整数） */
   [extra: `f_${string}`]: unknown;
   c_overdue?: number;
@@ -121,7 +126,13 @@ const withCounts = (q: ListQuery): boolean => q.view === "mine" && q.cursor === 
 
 /** 絞り込みの欄の条件を where の最後（order by の前）に足す。conds は表が返した条件（値は $9 から）。counts のときは数の CTE を先頭に足し、
  *  数の行（常に 1 行）に一覧の行を left join する（一覧が 0 件でも数が返る） */
-const sqlFor = (d: SortDef, fields: readonly FieldKey[], conds: readonly string[], counts: boolean): string => `
+const sqlFor = (
+  d: SortDef,
+  fields: readonly FieldKey[],
+  conds: readonly string[],
+  counts: boolean,
+  custom: string | null,
+): string => `
 with recursive scope_down(id) as (
   select s.id from scopes s where $5::uuid is not null and s.id = $5::uuid
   union all
@@ -157,7 +168,7 @@ select p.id, p.number, p.title, k.id as kind_id, k.name as kind_name, s.id as st
             select x.id, x.parent_ticket_id, up.n + 1 from tickets x join up on x.id = up.parent_id where up.n < 5
           ) select 1 from up) a) as depth, p.scope${extraFields(fields)
             .map((k) => `,\n       p.f_${k}`)
-            .join("")}${counts ? COUNT_COLS : ""}
+            .join("")}${custom ? `,\n       ${custom} as custom` : ""}${counts ? COUNT_COLS : ""}
 ${
   counts
     ? `  from cnt c
@@ -171,6 +182,12 @@ ${
   left join members m on m.id = p.assignee_member_id
  order by ${orderBy(d, "p")}`;
 
+/** 付いている欄の値（無ければ undefined） */
+const filterValue = (q: ListQuery, name: string): unknown => q.filters.find((f) => f.def.name === name)?.value;
+/** 行に付ける追加項目の id（cf_fields・無ければ空） */
+const customFieldsOf = (q: ListQuery): readonly string[] =>
+  (filterValue(q, "cf_fields") as readonly string[] | undefined) ?? [];
+
 /** 文と値。表の欄が積んだ値は $9 から（積む順＝番号の順） */
 const build = (q: ListQuery, today: string): { text: string; values: unknown[] } => {
   const c: Cursor | null = q.cursor;
@@ -180,8 +197,10 @@ const build = (q: ListQuery, today: string): { text: string; values: unknown[] }
     return `$${BASE_PARAMS + pushed.length}`;
   };
   const conds = q.filters.map((f) => f.def.sql(f.value, add)).filter((x): x is string => x !== null);
+  const show = customFieldsOf(q);
+  const custom = show.length > 0 ? customSelect(add(show)) : null;
   return {
-    text: sqlFor(SORTS[q.sort], q.fields, conds, withCounts(q)),
+    text: sqlFor(SORTS[q.sort], q.fields, conds, withCounts(q), custom),
     values: [
       q.view === "mine",
       today,
@@ -196,7 +215,7 @@ const build = (q: ListQuery, today: string): { text: string; values: unknown[] }
   };
 };
 
-const toItem = (r: ListRow, fields: readonly FieldKey[]) => ({
+const toItem = (r: ListRow, fields: readonly FieldKey[], withCustom: boolean) => ({
   id: r.id,
   number: r.number,
   title: r.title,
@@ -211,6 +230,7 @@ const toItem = (r: ListRow, fields: readonly FieldKey[]) => ({
   depth: r.depth,
   scope: r.scope ?? null,
   ...Object.fromEntries(extraFields(fields).map((k) => [k, r[`f_${k}`] ?? null])),
+  ...(withCustom ? { custom: r.custom ?? {} } : {}),
 });
 
 /** 数の札（数の行は ::int で整数）。数の行が無いのは起きない（集計は常に 1 行）が、無ければ 0 にせず落とす */
@@ -255,6 +275,7 @@ export function createTicketListHooks(appPool: pg.Pool): Record<string, Hook> {
         const q = parsed.value;
         const { text, values } = build(q, todayJst());
         const all = await withTenant(appPool, a.ctx, async (cl) => (await cl.query<ListRow>(text, values)).rows);
+        const withCustom = customFieldsOf(q).length > 0;
         const counts = withCounts(q) ? countsOf(all[0]) : null;
         const rows = counts ? all.filter((r) => r.id !== null) : all; // counts の文は一覧が 0 件でも数の行を 1 行返す
         const page = rows.slice(0, q.limit);
@@ -262,7 +283,7 @@ export function createTicketListHooks(appPool: pg.Pool): Record<string, Hook> {
         return {
           status: 200,
           body: {
-            data: page.map((r) => toItem(r, q.fields)),
+            data: page.map((r) => toItem(r, q.fields, withCustom)),
             meta: { next_cursor: more ? nextCursor(q, page[page.length - 1]!) : null, ...(counts ? { counts } : {}) },
           },
         };
