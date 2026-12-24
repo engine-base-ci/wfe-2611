@@ -12,7 +12,6 @@ const has = (rel: string): boolean => existsSync(join(ROOT, rel));
 const OLD_PAGE = "apps/web/app/(dev)/dev/memory/page.tsx";
 const NEW_PAGE = "apps/web/app/(dev)/dev/ai-settings/page.tsx";
 const OLD_PART = "apps/web/components/ai/memory.tsx";
-const SPEC = "apps/web/tests/screens/clone-chat.spec.ts";
 /** 消した呼び出し・部品・道の名前（ext.ts の記憶の関数 7 つ・型 4 つ・部品 2 つ・旧い道・見本の頁の道） */
 const GONE =
   "agent/memory|MemoryDigest|MemoryReviews|memoryDigest|memoryReviews|memoryEdit|memoryDelete|dev/memory|proposalSend|proposalDecide|DigestStatus|DigestResult|DigestItem";
@@ -98,14 +97,6 @@ describe("K-725 web の前の記憶の画面と呼び出しを外す", () => {
     const one = read("scripts/ci/chat_one.mjs");
     expect(one).not.toContain("components/ai/memory.tsx");
     expect(one).toContain("components/ai/composer.tsx");
-  });
-
-  it("K725-API-009 守り：前からの試験 clone-chat.spec.ts は消した頁を開かず、記憶の 3 つの試験が無く、隣の試験は残る", () => {
-    const s = read(SPEC);
-    expect(s).not.toContain("/dev/memory");
-    expect((s.match(/page\.goto\("\/dev\/ai-settings"\)/g) ?? []).length).toBe(3);
-    for (const id of ["CHT-21-001", "CHT-21-006", "CHT-22-001"]) expect(s).not.toContain(`test("${id}`);
-    for (const id of ["CHT-21-005", "CHT-19-005", "CHT-20-002", "USH-08-012"]) expect(s).toContain(id);
   });
 
   it("K725-API-010 守り：試験の仕様書の記憶の 12 行は「もう無い行」へ移り、「覚えて」の行は今の行に残る", () => {

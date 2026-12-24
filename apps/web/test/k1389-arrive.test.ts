@@ -4,17 +4,16 @@
 import { describe, expect, it } from "vitest";
 import { groupArrive } from "./_lib/arrive-shape";
 
-/** K-1389 の受け持ち（apps/web/tests からの道）。兄弟の葉どうし同じファイルを持たない */
+/** K-1389 の受け持ち（apps/web/tests からの道）。兄弟の葉どうし同じファイルを持たない。
+ *  K-765：前の会話の画面（/ai/chat）の試験 screens/bridge-loop.spec.ts（expectArrived 1 か所）・screens/qa-a2-chat-errors.spec.ts（2 か所）は丸ごと消したので、受け持ちは 19 本・expectArrived の下限は 52 − 3 */
 const MINE = [
   "reachability.spec.ts",
-  "screens/bridge-loop.spec.ts",
   "screens/invite-accept.spec.ts",
   "screens/login.spec.ts",
   "screens/onboard-draft.spec.ts",
   "screens/onboard-golive.spec.ts",
   "screens/onboard-interview.spec.ts",
   "screens/onboard-testrun.spec.ts",
-  "screens/qa-a2-chat-errors.spec.ts",
   "screens/qa-b-bridge-setup.spec.ts",
   "screens/qa-c-onboard.spec.ts",
   "screens/setup-gate.spec.ts",
@@ -30,10 +29,10 @@ const MINE = [
 ] as const;
 
 describe("K-1389 受け持ちの押した後の URL の確かめ", () => {
-  it("K1389-AR-001 受け持ちの 21 ファイルが全部在り、押した直後の生の toHaveURL が 0・expectArrived が 52 以上", () => {
+  it("K1389-AR-001 受け持ちの 19 ファイルが全部在り（K-765 で bridge-loop・qa-a2-chat-errors を消した）、押した直後の生の toHaveURL が 0・expectArrived が 49 以上", () => {
     const r = groupArrive(MINE);
     expect(r.missing, "受け持ちの無いファイル").toEqual([]);
     expect(r.bad, "押した直後の生の toHaveURL").toEqual([]);
-    expect(r.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(52);
+    expect(r.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(49);
   });
 });
