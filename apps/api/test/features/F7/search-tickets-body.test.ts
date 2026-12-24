@@ -215,6 +215,34 @@ describe("K-1610 探す：チケットの本文の言葉", () => {
     expect(excerptOf(h[0]!)).toBeNull();
   });
 
+  it("K1610-API-011 探す言葉の中の空白：空白 2 つ・タブ・改行・その並びは、本文と同じく 1 つの空白にそろえて比べる（段落の切れ目をまたぐ言葉も当たる）。抜き書きの位置と長さは、そろえた言葉で数える", async () => {
+    const w = await world();
+    const t = await makeWithBody(w, { title: "月末の作業", lines: ["月末の締め", "請求書を 送ります。"] });
+    await makeWithBody(w, { title: "別の作業", lines: ["請求書を送ります。"] });
+    const whole = "月末の締め 請求書を 送ります。";
+    const near = [
+      "請求書を  送ります",
+      "請求書を\t送ります",
+      "請求書を\n送ります",
+      "締め\n請求書",
+      "締め \t\r\n 請求書",
+    ];
+    for (const q of near) {
+      const h = await ok(w.me, qs(q));
+      expect(ids(h), JSON.stringify(q)).toEqual([t.id]);
+      expect(excerptOf(h[0]!), JSON.stringify(q)).toBe(whole);
+    }
+    const word = "見積を 直す";
+    const long = await makeWithBody(w, { title: "長い本文", lines: ["あ".repeat(100) + word + "い".repeat(100)] });
+    const tail = await makeWithBody(w, { title: "終わりの近く", lines: ["う".repeat(100) + word + "え".repeat(30)] });
+    for (const q of ["見積を  直す", "見積を\t直す", "見積を\n直す", "見積を \t\n 直す"]) {
+      const h = await ok(w.me, qs(q));
+      expect(new Set(ids(h)), JSON.stringify(q)).toEqual(new Set([long.id, tail.id]));
+      expect(excerptOf(hitOf(h, long.id)), JSON.stringify(q)).toBe(`…${"あ".repeat(30)}${word}${"い".repeat(30)}…`);
+      expect(excerptOf(hitOf(h, tail.id)), JSON.stringify(q)).toBe(`…${"う".repeat(30)}${word}${"え".repeat(30)}`);
+    }
+  });
+
   it("K1610-API-010 MCP の道具 search も同じ口で本文に当たる：structuredContent.data の 1 件の snippet に抜き書きの行がある", async () => {
     const w = await world();
     const t = await makeWithBody(w, { title: "月末の作業", lines: ["請求書を作る"] });

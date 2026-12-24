@@ -313,6 +313,76 @@ describe("ベクトルを書く app.bridge_embedding_write（行の守りは元�
     expect(await rowsOf(keep)).toHaveLength(1);
   });
 
+  it("K1613-DB-016 消した印の付いたベクトルの行は「在る」に数えない：同じ指紋の行が消した印つきで残っていても渡す元にまた出て、書くと前の行ごと入れ直す（消した印の行は残らない）", async () => {
+    const t = await ticketA("K1613 消した印のベクトル", "本文");
+    const tg = (await targetOf(pcBoss, t))!;
+    expect(await write(pcBoss, t, tg.content_hash, [unit(0), unit(1)])).toBe("written");
+    expect(await targetOf(pcBoss, t)).toBeUndefined();
+    // 片方だけ消した印：生きている行が在る間は、渡す元に出ない
+    await admin.query(
+      "update search_embeddings set deleted_at = now() where target_type_id = 'tickets' and target_id = $1 and chunk_no = 1",
+      [t],
+    );
+    expect(await targetOf(pcBoss, t)).toBeUndefined();
+    // 全部が消した印：指紋は今の中身と同じでも、渡す元にまた出る
+    await admin.query(
+      "update search_embeddings set deleted_at = now() where target_type_id = 'tickets' and target_id = $1",
+      [t],
+    );
+    expect(await targetOf(pcBoss, t)).toEqual({ ticket_id: t, text: tg.text, content_hash: tg.content_hash });
+    // 書き直すと、消した印の行は残らず、生きている行だけになる（一意の決まりに当たらない）
+    expect(await write(pcBoss, t, tg.content_hash, [unit(2)])).toBe("written");
+    const rows = (
+      await admin.query<{ chunk_no: number; live: boolean }>(
+        "select chunk_no, deleted_at is null as live from search_embeddings where target_type_id = 'tickets' and target_id = $1 order by chunk_no",
+        [t],
+      )
+    ).rows;
+    expect(rows).toEqual([{ chunk_no: 0, live: true }]);
+    expect(await targetOf(pcBoss, t)).toBeUndefined();
+  });
+
+  it("K1613-DB-017 退役したモデルのベクトルを残さない：モデルが retired になると、そのモデルの行だけが消える（ほかのモデルの行は残る）。切り替え（app.embedding_model_activate）で退役になった前のモデルの行も消える", async () => {
+    const t = await ticketA("K1613 退役したモデル");
+    expect(await write(pcBoss, t, sha("K1613 退役したモデル"), [unit(0)])).toBe("written");
+    const c = await admin.connect();
+    try {
+      // 使用中のモデルを替えるので、取引の中だけで確かめて戻す（ほかの行の試験に残さない）
+      await c.query("begin");
+      const countOf = async (model: string) =>
+        (
+          await c.query<{ n: number }>(
+            "select count(*)::int as n from search_embeddings where target_type_id = 'tickets' and target_id = $1 and model_id = $2",
+            [t, model],
+          )
+        ).rows[0]!.n;
+      await c.query("insert into embedding_models (key, label, dim) values ('k1613-old', '古いモデル', 4)");
+      await c.query(
+        "insert into search_embeddings (tenant_id, scope_id, target_type_id, target_id, model_id, chunk_no, content_hash, embedding) values ($1, $2, 'tickets', $3, 'k1613-old', 0, $4, '[1,0,0,0]'::vector)",
+        [S.tenantA, S.scopeRootA, t, sha("K1613 退役したモデル")],
+      );
+      expect(await countOf("k1613-old")).toBe(1);
+      // 状態でない列を直しても消さない
+      await c.query("update embedding_models set label = '古いモデル（直した）' where key = 'k1613-old'");
+      expect(await countOf("k1613-old")).toBe(1);
+      // building のまま退役：そのモデルの行だけ消える
+      await c.query("update embedding_models set state_id = 'retired' where key = 'k1613-old'");
+      expect(await countOf("k1613-old")).toBe(0);
+      expect(await countOf(MODEL)).toBe(1);
+      // 切り替え：前の使用中のモデルが退役になり、その行が消える
+      await c.query("insert into embedding_models (key, label, dim) values ('k1613-next', '次のモデル', 4)");
+      expect(
+        (await c.query<{ ok: boolean }>("select app.embedding_model_activate('k1613-next') as ok")).rows[0]!.ok,
+      ).toBe(true);
+      expect(await countOf(MODEL)).toBe(0);
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
+    // 取引を戻した後は元のまま（使用中のモデルも行も）
+    expect(await rowsOf(t)).toHaveLength(1);
+  });
+
   it("K1613-DB-007 ベクトルの形を守る：次元がモデルと違う・空の並び・65 個以上・並びでない物は 22023 で何も書かない", async () => {
     const t = await ticketA("K1613 形");
     const h = sha("K1613 形");

@@ -7,13 +7,15 @@
 --      ①② は app スキーマ（public ではないので行の守り〔RLS〕の検査の外・前例 app.mail_outbox）。アプリの役には何も渡さず、道は下の関数だけ
 --   ③ app.embedding_ticket_text：チケットの埋め込みの元の文（題名＋改行＋本文の text・20000 字まで）。中だけで使う
 --   ④ app.bridge_embedding_model：使用中のモデルの key・次元・配布物の名前と指紋（名前と指紋は配布物を置くまで null）
---   ⑤ app.bridge_embedding_targets：その PC の人が見えるチケットで、今の中身のベクトルがまだ無い物（文と指紋つき）
+--   ⑤ app.bridge_embedding_targets：その PC の人が見えるチケットで、今の中身のベクトルがまだ無い物（文と指紋つき）。
+--      消した印（search_embeddings.deleted_at）の付いた行は「無い」と同じに扱う（探す口が外す行なので、作り直しに出す。⑥ が前の行ごと入れ直す）
 --   ⑥ app.bridge_embedding_write：ベクトルを書く。行の守りは元の行に従う（その PC の人が見えるチケットだけ・D-098.3・D-193.7）。
 --      作っている間に中身が変わっていたら stale で書かない。書くときは、そのチケットのそのモデルの前の行を消して入れ直す
 --   ⑦ app.bridge_embedding_queries_take／⑧ app.bridge_embedding_query_done：PC が検索語を受け取り、ベクトルを返す
 --   ⑨ app.embedding_query_ask／⑩ app.embedding_query_result：探す口（K-1614）が検索語を置き、答えを受け取る（呼んだ人の文脈で動く）
 --   ⑪ 古い中身のベクトルを残さない：題名・本文が変わったら、その時に前の中身のベクトルを消す（PC がつながっていなくても古い中身で当たらない）。
 --      消した後は ⑤ の渡す元に載り、PC が作り直す
+--   ⑫ 退役したモデルのベクトルを残さない：モデルが retired になった時に、そのモデルのベクトルの行を消す（D-098.5 の ③「古いベクトルを消す」）
 --   行の守りの柵：⑤⑥ は、その人を「社内の人」（app.member_ok＝取引先の人・ゲストでない）として見た時に見えるチケットだけ。
 --      取引先の人・ゲストは担当者になっていても本文の全部は読めない（tickets_read と同じ柵）ので、その人の PC には渡さない・書かせない
 --   どの関数も security definer・search_path に pg_temp・public から外す。中に begin／commit を書かない。もう 1 度当てても壊れない
@@ -120,7 +122,9 @@ begin
            and not exists (
              select 1 from search_embeddings e
               where e.model_id = p_model and e.target_type_id = 'tickets' and e.target_id = t.id
-                and e.content_hash = encode(sha256(convert_to(c.txt, 'UTF8')), 'hex'))
+                and e.content_hash = encode(sha256(convert_to(c.txt, 'UTF8')), 'hex')
+                -- 消した印の付いた行は「在る」に数えない（探す口は deleted_at is null の行だけで当てる。数えると作り直しに出ず、当たらないままになる）
+                and e.deleted_at is null)
          order by t.updated_at desc, t.id
          limit v_limit - jsonb_array_length(v_out)
       ) x;
@@ -344,3 +348,20 @@ drop trigger if exists ticket_sections_search_embedding_stale on ticket_sections
 create trigger ticket_sections_search_embedding_stale
   after insert or delete or update of body, deleted_at, section_key, ticket_id on ticket_sections
   for each row execute function app.search_embedding_section_changed();
+
+-- ⑫ 退役したモデルのベクトルを残さない（D-098.5 の ③：切り替えたら古いモデルを退役にして古いベクトルを消す）。
+--   モデルの行が retired になった時（app.embedding_model_activate の切り替え・building のまま退役のどちらも）に、そのモデルの行を全部消す。
+--   退役からは戻せない（K-1612 の ②）ので、消した行が要る場面は無い。探す口は使用中のモデルの行だけを読む（消す前から当たらない）。
+--   表はアプリの役から書けない（K-1612 の ④）ので、security definer で消す。同じ取引の中で動く（切り替えが戻れば消した行も戻る）
+create or replace function app.search_embedding_model_retired() returns trigger
+language plpgsql security definer set search_path = public, app, pg_temp as $$
+begin
+  if new.state_id = 'retired' and old.state_id is distinct from 'retired' then
+    delete from search_embeddings e where e.model_id = new.key;
+  end if;
+  return null;
+end $$;
+revoke all on function app.search_embedding_model_retired() from public;
+drop trigger if exists embedding_models_search_embedding_retired on embedding_models;
+create trigger embedding_models_search_embedding_retired after update of state_id on embedding_models
+  for each row execute function app.search_embedding_model_retired();
