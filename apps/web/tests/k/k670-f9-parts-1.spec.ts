@@ -23,7 +23,7 @@ const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K670-MK-001 状態の一覧が 32 件（下絵 v2 の 25 ＋ K-684 が足した 5 ＋ K-720 が足した 2）で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・K-69 は 0 件・重なり 0）", () => {
+test("K670-MK-001 状態の一覧が 33 件（下絵 v2 の 25 ＋ K-684 が足した 5 ＋ K-720 が足した 2 ＋ K-1615 が足した 1）で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・K-69 は 0 件・重なり 0）", () => {
   const rows = entries();
   const ids = rows.map((r) => r.id);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
@@ -139,10 +139,10 @@ test("K670-DS-002 デザインの検査 G72（D8 生の長さ）で、knowledge 
 
 // ---- 実ブラウザ ----
 
-test("K670-UI-001 索引 /dev/mock/f9 に 32 件が並び、K-670 の 8 状態は押すと頁が開く", async ({ page }) => {
+test("K670-UI-001 索引 /dev/mock/f9 に 33 件が並び、K-670 の 8 状態は押すと頁が開く", async ({ page }) => {
   await guard(page);
   await page.goto("/dev/mock/f9");
-  await expect(page.locator("main li a")).toHaveCount(32);
+  await expect(page.locator("main li a")).toHaveCount(33);
   for (const id of MINE) {
     const res = await page.goto(`/dev/mock/f9/${id}`);
     expect(res?.status(), id).toBe(200);

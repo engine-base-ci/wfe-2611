@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { DocEditor } from "@/features/F4/doc/editor";
 import { versionsHref } from "@/features/F4/versions/versions-href";
 import type { BodySlotProps, Detail } from "@/features/F4/create-ticket/detail-types";
+import { mayTakeFocus } from "@/lib/focus-claim";
 import { useBodyEdit, canEditBody } from "./use-body-edit";
 import { BodyEditBand, ConflictBand, DiscardDialog, EditFailBox, EnterButton, SessionLostBand } from "./edit-views";
 import "@/features/F4/doc/doc.css";
@@ -17,14 +18,15 @@ const CARD = "article.k-nticket";
 const EDITING_ATTR = "data-body-editing";
 const TEXTBOX = '[role="textbox"]';
 
-/** 編集の部品が出たら本文に焦点を移す（部品は遅く読むので、出るまで待つ） */
+/** 編集の部品が出たら本文に焦点を移す（部品は遅く読むので、出るまで待つ）。
+ *   待つ間に人がほかの欄（やり取りの欄など）へ焦点を置いて打ち始めていたら奪わない（K-1615） */
 function useFocusWhenReady(root: HTMLElement | null, want: boolean, done: () => void): void {
   useEffect(() => {
     if (!root || !want) return;
     const tryFocus = (): boolean => {
       const el = root.querySelector<HTMLElement>(TEXTBOX);
       if (!el) return false;
-      el.focus();
+      if (mayTakeFocus(document.activeElement)) el.focus();
       done();
       return true;
     };
