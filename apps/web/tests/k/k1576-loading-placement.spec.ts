@@ -62,6 +62,11 @@ const EXEMPT: Readonly<Record<string, string>> = {
   "/ai/talk": "会話の画面：左の並びと打つ欄を先に出す（棒の箱を持たない）",
   "/ai/chat": "はじめの設定の会話の画面（段の門が先に行き先を決める）",
 };
+/** GET を全部止める回（all）で測らない頁と、その訳 */
+const GATE_BLANK: Readonly<Record<string, string>> = {
+  "/settings/credentials":
+    "はじめの設定の門（RequireSetup）が段を読む間、本文は空（K-1341 の決め・K1341-UI-004）。変えるかは決める人に聞いている",
+};
 const OPS: readonly string[] = [
   "/ops",
   "/ops/billing",
@@ -166,7 +171,7 @@ test.describe("K-1576 社内の外枠の頁の読み込み中の置かれ方", (
   });
 
   for (const route of WORK)
-    for (const mode of MODES)
+    for (const mode of MODES.filter((m) => !(m === "all" && route in GATE_BLANK)))
       test(`K1576-UI-1 ${route.replace(ID, ":id")}（${mode}）：幅 1440・375 で、共通の部品が置かれた所の幅いっぱい・上と左右にくっつかない`, async ({
         page,
       }) => {
