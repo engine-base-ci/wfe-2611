@@ -530,7 +530,7 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
     expect(plan).toContain("search_embeddings_ruri_v3_310m_int8_hnsw");
   });
 
-  it("K1614-API-015 見えないチケットはベクトルの道のどちらの形（index＝索引から取る・exact＝全部比べる）でも出ない：言葉の道と同じ見える範囲（見えないグループ・消したチケット・他の会社・他の人の取り込みの下書き・消したベクトルの行）。index は索引を本当に通して確かめる（順に読む道と並べ替えを止める）。近い順・境・言葉で当たった物を外す、もどちらの形でも同じ", async () => {
+  it("K1614-API-015 見えないチケットはベクトルの道のどちらの形（index＝索引から取る・exact＝全部比べる）でも出ない：言葉の道と同じ見える範囲（見えないグループ・消したチケット・他の会社・他の人の取り込みの下書き・消したベクトルの行）。index は索引を本当に通して確かめる（並べ替えを止めて索引の順で取らせ、同じ取引で計画に索引が出るのを見る）。近い順・境・言葉で当たった物を外す、もどちらの形でも同じ", async () => {
     const w = await world();
     const mk = (title: string, o: { by?: Person; scope?: string } = {}) =>
       makeWithBody({ ...w, ...(o.by ? { me: o.by } : {}) }, { title, lines: ["言葉は違う"], ...o });
@@ -569,9 +569,20 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
     const near = (who: Person, scan: NearScan, exclude: string[] = []) =>
       withTenant(f().pool, { tenantId: who.tenantId, userId: who.id, role: "member" }, async (cl) => {
         if (scan === "index") {
-          await cl.query("set local enable_seqscan = off");
-          await cl.query("set local enable_bitmapscan = off");
+          // 止めるのは並べ替えだけ：order by … limit を並べ替えなしで出せる道は HNSW の索引だけになる。
+          //   順に読む道（enable_seqscan）と bitmap は止めない。set local は取引の全部に効き、行の守りが 1 行ごとに呼ぶ関数
+          //   （visible_scopes → app.scope_tree の scopes の結合）の中の計画まで遅い道に替わって、文の時間切れ（15 秒）になるため
           await cl.query("set local enable_sort = off");
+          const plan = await cl.query<Record<string, string>>(`explain ${nearSqlOf(MODEL, "index")!}`, [
+            v.literal,
+            VECTOR_MAX_DISTANCE,
+            exclude,
+            5,
+            VECTOR_CANDIDATES,
+          ]);
+          expect(plan.rows.map((x) => Object.values(x)[0]).join("\n"), who.id).toContain(
+            "search_embeddings_ruri_v3_310m_int8_hnsw",
+          );
         }
         return (await nearTickets(cl, v, { exclude, limit: 5, scan })).map((t) => t.id);
       });

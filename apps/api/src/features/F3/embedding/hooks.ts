@@ -2,7 +2,9 @@
 //   getBridgeEmbeddingModel（GET /bridge/embedding-model）→ 使用中のモデルの key・次元と、配布物（目録）の受け取り先・指紋。
 //     ?file=<名前> を付けると、その配布物の 1 ファイルの受け取り先。配布物の名前と指紋がまだ無い・置き場の頭が空の間は artifact: null
 //     （PC は「モデルがまだ無い」として何もしない）。置き場の頭は設定 BRIDGE_MODEL_BASE（D-193.6：表は名前だけを持つ）。
-//     公開の置き場（GitHub の Releases・publicReleaseBase の形・D-192.10）は {頭}/{名前} をそのまま渡す（PC が 302 を追う・会社の鍵で署名しない）。
+//     公開の置き場（GitHub の Releases・publicReleaseBase の形・D-192.10）は会社の鍵で署名せず、Bridge 本体の口と同じ守り（X-006・D-193.10）：
+//     {頭}/{名前} を口が先に 1 回だけ引き（302 を追わない）、302 の先が https の *.githubusercontent.com の時だけその URL を渡す。
+//     守りの関数は auth/bridge-release.ts の resolvePublicAsset（写しを作らない）。許した先でない・読めないは 503（URL を渡さない）。
 //     ほかの頭は関門 C4 の signExternal が置き場の仕組みで作った期限つきの URL を渡す
 //   takeEmbeddingTargets（POST /bridge/embeddings/take）→ 埋め込みを作る元（その PC の人が見えるチケットの文と指紋）
 //   putTicketEmbedding（POST /bridge/embeddings）→ ベクトルを書く（行の守りは元の行に従う・見えないチケットは 404）
@@ -13,6 +15,7 @@ import type pg from "pg";
 import { publicReleaseBase } from "@kaname/config";
 import { KanameError } from "@kaname/errors";
 import type { ObjectStore } from "@kaname/storage";
+import { resolvePublicAsset, type PublicAsset } from "../../../auth/bridge-release.js";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import { TARGETS_MAX, clampInt, isArtifactName, isModelKey, parsePut, parseResults } from "./shape.js";
 
@@ -32,7 +35,12 @@ export interface EmbeddingDeps {
   model: { base: string };
   /** 外の置き場の署名 URL を出す関門 C4（packages/storage・D-128.153） */
   objects: Pick<ObjectStore, "signExternal">;
+  /** 公開の置き場の {頭}/{名前} を 1 回引いて 302 の先を確かめる口。既定は Bridge 本体と同じ resolvePublicAsset（X-006）。
+   *  試験が外へ出ない形に差し替える（守りの関数そのものは替えず、中の fetch だけを差す） */
+  resolvePublic?: (base: string, name: string) => Promise<PublicAsset>;
 }
+/** 受け取り先：ok＝渡せる URL／missing＝公開の置き場のその札に無い／down＝作れない・読めない・許した先でない */
+type Dest = { state: "ok"; url: string } | { state: "missing" } | { state: "down" };
 
 interface ModelRow {
   key: string;
@@ -63,12 +71,17 @@ export function embeddingHooks(d: EmbeddingDeps): Record<string, Hook> {
   /** 使用中のモデル。PC の行が無ければ null（口は 401）。使用中のモデルが無ければ { model: null } */
   const modelOf = (sid: string): Promise<{ model: ModelRow | null } | null> =>
     one<{ model: ModelRow | null }>("select app.bridge_embedding_model($1) as v", [sid]);
-  /** 置き場の中の 1 ファイルの受け取り先。公開の置き場は {頭}/{名前}、ほかは置き場の仕組みの期限つき URL（作れなければ null） */
-  const urlOf = async (a: HookArgs, name: string): Promise<string | null> => {
+  /** 置き場の中の 1 ファイルの受け取り先。公開の置き場は口が先に 1 回引いた 302 の先（許したドメインの時だけ）、
+   *  ほかは置き場の仕組みの期限つき URL。{頭}/{名前} をそのまま渡す事はしない（PC に 302 を追わせない） */
+  const urlOf = async (a: HookArgs, name: string): Promise<Dest> => {
     const base = d.model.base.replace(/\/$/, "");
-    if (publicReleaseBase(base) !== null) return `${base}/${encodeURIComponent(name)}`;
+    if (publicReleaseBase(base) !== null) {
+      const p = await (d.resolvePublic ?? resolvePublicAsset)(base, name);
+      if (p.state === "ok") return { state: "ok", url: p.url };
+      return { state: p.state === "missing" ? "missing" : "down" };
+    }
     const s = await d.objects.signExternal(a.ctx, base, name);
-    return s.status === "done" ? s.value.url : null;
+    return s.status === "done" ? { state: "ok", url: s.value.url } : { state: "down" };
   };
 
   return {
@@ -90,19 +103,30 @@ export function embeddingHooks(d: EmbeddingDeps): Record<string, Hook> {
         const ready = m !== null && m.artifact_url !== null && m.sha256 !== null && d.model.base !== "";
         if (file !== undefined) {
           if (!ready) return notFound();
-          const url = await urlOf(a, file);
-          if (!url) return storeDown();
-          return { status: 200, body: { data: { key: m.key, dim: m.dim, artifact: null, file: { name: file, url } } } };
+          const dest = await urlOf(a, file);
+          // 公開の置き場のその札に無い名前：404（配っていないファイル）。読めない・許した先でない：503
+          if (dest.state === "missing") return notFound();
+          if (dest.state !== "ok") return storeDown();
+          return {
+            status: 200,
+            body: { data: { key: m.key, dim: m.dim, artifact: null, file: { name: file, url: dest.url } } },
+          };
         }
         if (!m) return { status: 200, body: { data: { key: null, dim: null, artifact: null, file: null } } };
         if (!ready || m.artifact_url === null || m.sha256 === null)
           return { status: 200, body: { data: { key: m.key, dim: m.dim, artifact: null, file: null } } };
-        const url = await urlOf(a, m.artifact_url);
-        if (!url) return storeDown();
+        const dest = await urlOf(a, m.artifact_url);
+        // 行に名前が在るのに置き場に無い・読めない・許した先でない：503（配っていない〔artifact: null〕と混ぜない）
+        if (dest.state !== "ok") return storeDown();
         return {
           status: 200,
           body: {
-            data: { key: m.key, dim: m.dim, artifact: { name: m.artifact_url, url, sha256: m.sha256 }, file: null },
+            data: {
+              key: m.key,
+              dim: m.dim,
+              artifact: { name: m.artifact_url, url: dest.url, sha256: m.sha256 },
+              file: null,
+            },
           },
         };
       },

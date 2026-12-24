@@ -48,6 +48,16 @@ const pc = (tenant: string, member: string) =>
     "insert into sessions (tenant_id, member_id, kind_id, device_label, device_token_hash, issued_at, last_seen_at, created_by) values ($1, $2, 'bridge', 'K-1613 の PC', $3, now(), now(), $2) returning id",
     [tenant, member, sha(randomUUID())],
   );
+/** 本文（ticket_sections の鍵 body）の列の形：{ doc, text }。鍵 body の行は doc（文書の木）と text の両方が要る
+ *  （ticket_sections_body_ok＝app.ticket_body_valid・K-561）。埋め込みの元の文は text の方 */
+const bodyOf = (text: string): string =>
+  JSON.stringify({
+    doc: {
+      type: "doc",
+      content: text.split("\n").map((line) => ({ type: "paragraph", content: [{ type: "text", text: line }] })),
+    },
+    text,
+  });
 const ticket = async (tenant: string, scope: string, kind: string, stage: string, title: string, body?: string) => {
   const id = await one(
     "insert into tickets (tenant_id, scope_id, kind_id, stage_id, title, number) values ($1, $2, $3, $4, $5, '') returning id",
@@ -56,7 +66,7 @@ const ticket = async (tenant: string, scope: string, kind: string, stage: string
   if (body !== undefined)
     await admin.query(
       "insert into ticket_sections (tenant_id, ticket_id, section_key, body) values ($1, $2, 'body', $3::jsonb) on conflict (ticket_id, section_key) do update set body = excluded.body, deleted_at = null",
-      [tenant, id, JSON.stringify({ text: body })],
+      [tenant, id, bodyOf(body)],
     );
   return id;
 };
@@ -273,7 +283,7 @@ describe("ベクトルを書く app.bridge_embedding_write（行の守りは元�
     const body = (id: string, text: string) =>
       admin.query("update ticket_sections set body = $2::jsonb where ticket_id = $1 and section_key = 'body'", [
         id,
-        JSON.stringify({ text }),
+        bodyOf(text),
       ]);
     expect(await write(pcBoss, keep, await hOf(keep), [unit(9)])).toBe("written");
     expect(await write(pcBoss, t, await hOf(t), [unit(0), unit(1)])).toBe("written");
@@ -296,7 +306,7 @@ describe("ベクトルを書く app.bridge_embedding_write（行の守りは元�
     expect(await write(pcBoss, t, await hOf(t), [unit(3)])).toBe("written");
     await admin.query(
       "insert into ticket_sections (tenant_id, ticket_id, section_key, body) values ($1, $2, 'body', $3::jsonb) on conflict (ticket_id, section_key) do update set body = excluded.body, deleted_at = null",
-      [S.tenantA, t, JSON.stringify({ text: "足した本文" })],
+      [S.tenantA, t, bodyOf("足した本文")],
     );
     expect(await rowsOf(t)).toHaveLength(0);
     // 題名を直す

@@ -53,19 +53,23 @@
         {
           "path": "apps/api/src/auth/bridge-release.ts",
           "reason": "Bridge の配布物の目録（kaname-bridge.json）を運営の置き場から読むのは配布の口そのもの（D-109）。業務の外部送信・利用者のファイルではない。K-133 から目録は関門 C4 の signExternal が作った署名 URL で読む（置き場の中身は全部非公開）。D-192.10 から配布物の頭は GitHub の Releases（公開）にもできる",
-          "compensating_control": "読む先は設定の BRIDGE_RELEASE_DIR／BRIDGE_RELEASE_BASE だけ。置き場の目録は関門 C4 の signExternal が作った署名 URL（期限 60 秒）で読み、署名を作れない頭（開発・置き場の外）だけ署名なしで読む。BRIDGE_RELEASE_BASE が公開の置き場の形（publicReleaseBase・D-192.10）のときは、目録を署名なしで読み、受け取りのたびに <頭>/<名前> を 1 回だけ redirect manual で引いて、302 の先が https の *.githubusercontent.com で問い合わせの字を持つときだけ渡す（上限 5 秒・頭を付けない）。利用者由来のパスを受け取らず、配るのは目録に載った名前（英数と . _ - だけ）のファイルだけ。書かない",
+          "compensating_control": "読む先は設定の BRIDGE_RELEASE_DIR／BRIDGE_RELEASE_BASE だけ。置き場の目録は関門 C4 の signExternal が作った署名 URL（期限 60 秒）で読み、署名を作れない頭（開発・置き場の外）だけ署名なしで読む。BRIDGE_RELEASE_BASE が公開の置き場の形（publicReleaseBase・D-192.10）のときは、目録を署名なしで読み、受け取りのたびに <頭>/<名前> を 1 回だけ redirect manual で引いて、302 の先が https の *.githubusercontent.com で問い合わせの字を持つときだけ渡す（上限 5 秒・頭を付けない）。利用者由来のパスを受け取らず、配るのは目録に載った名前（英数と . _ - だけ）のファイルだけ。書かない。検索のモデルの口（getBridgeEmbeddingModel・K-1613・2026-12-25・持ち主の決め D-193.10）も、置き場の頭（設定の BRIDGE_MODEL_BASE）が公開の置き場の形のときは、同じ関数 resolvePublicAsset で <頭>/<名前> を 1 回だけ redirect manual で引き、302 の先が https の *.githubusercontent.com で問い合わせの字を持つときだけ渡す（許した先でない・読めないは 503 E-PAGE-007 で URL を渡さない）",
           "expires_at": null
         },
         {
           "id": "X-009",
           "path": "apps/bridge/src/",
           "reason": "Bridge は顧客 PC の実行器で、Kaname（設定の API の基点）に仕事を取りに行く・結果を返す・鍵を受け取るのが機能そのもの。local.ts の node:http は 127.0.0.1 だけに bind する Bridge の口（D-089.8）",
-          "compensating_control": "宛先は KANAME_API_BASE か Kaname が返した URL だけ。scripts/ci/net_boundary.mjs（G16b）が fetch の宛先の基点を AST で検査。外のサービスはブラウザが開き、禁止の宛先は bridge-guard が止める",
+          "compensating_control": "宛先は KANAME_API_BASE か Kaname が返した URL だけ。scripts/ci/net_boundary.mjs（G16b）が fetch の宛先の基点を AST で検査。外のサービスはブラウザが開き、禁止の宛先は bridge-guard が止める。embed/model-fetch.ts の 2 つ（検索のモデルの受け取り・K-1613・2026-12-25・持ち主の決め D-193.10）は Kaname の口 getBridgeEmbeddingModel が返した URL（目録の受け取り先 m.artifact.url・中の 1 ファイルの受け取り先 o.url）へ取りに行く（update.ts と同じ扱い。G16b の allow はこの 2 つだけ）。確かめ方：目録は体の sha256 をモデルの行の sha256 と比べ（大きさは 256 KiB まで）、中のファイルは目録の sha256 と大きさの両方が合うときだけ置く。公開の置き場のときは口の側（bridge-release.ts の resolvePublicAsset）が先に 1 回引き、302 の先が https の *.githubusercontent.com のときだけ渡す",
+          "review_when": "モデルの中身を口に通す形に替えたとき（allow を外す）・口が返す URL の種類（置き場）が増えたとき・Bridge が口の返した URL を取りに行く所が増えたとき",
           "expires_at": null,
           "source": [
             "D-095.2",
             "D-055.1",
-            "D-107.3"
+            "D-107.3",
+            "D-193.6",
+            "D-192.10",
+            "D-193.10"
           ]
         },
         {

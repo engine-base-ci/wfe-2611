@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { embeddingHooks } from "../../../src/features/F3/embedding/hooks.js";
+import { resolvePublicAsset } from "../../../src/auth/bridge-release.js";
 import { embedQueryViaBridge } from "../../../src/features/F3/embedding/query.js";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 import { jstDay } from "../../jst-clock.js";
@@ -39,6 +40,27 @@ const objects = {
         };
   },
 };
+
+/** 公開の置き場（GitHub）の作り物：{頭}/{名前} を引くと 302 を返す（外へは出ない）。302 の先・状態は試験が替え、引かれた URL と redirect の指定を貯める。
+ *  守りの関数は本物（auth/bridge-release.ts の resolvePublicAsset）で、中の fetch だけをこの作り物に差す */
+const GH_ASSET = "https://release-assets.githubusercontent.com/github-production-release-asset/k1613";
+const ghUrl = (name: string) => `${GH_ASSET}/${name}?sp=r&sig=k1613`;
+const pub = {
+  calls: [] as { url: string; redirect: string | undefined }[],
+  status: 302,
+  location: ghUrl as (name: string) => string | null,
+};
+const resetPub = () => {
+  pub.calls = [];
+  pub.status = 302;
+  pub.location = ghUrl;
+};
+const pubFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+  const url = String(input);
+  pub.calls.push({ url, redirect: init?.redirect });
+  const loc = pub.location(decodeURIComponent(url.slice(url.lastIndexOf("/") + 1)));
+  return new Response(null, { status: pub.status, headers: loc === null ? {} : { location: loc } });
+}) as typeof fetch;
 
 /** 口が使う DB の接続を、この試験の間だけ落とせるようにする（ほかの試験の DB には触らない） */
 const dbFail = { on: false };
@@ -89,6 +111,7 @@ async function withArtifact<T>(name: string | null, hash: string | null, run: ()
     await f.admin.query("update embedding_models set artifact_url = null, sha256 = null where key = $1", [MODEL]);
     model.base = "";
     signer.fail = false;
+    resetPub();
   }
 }
 const para = (...lines: string[]) => ({
@@ -125,7 +148,13 @@ const ctxOf = (p: Person) => ({ tenantId: p.tenantId, userId: p.id, role: "membe
 beforeAll(async () => {
   f = await makeFixture([
     ticketHooks,
-    (pool) => embeddingHooks({ appPool: failing(pool), model, objects: objects as never }),
+    (pool) =>
+      embeddingHooks({
+        appPool: failing(pool),
+        model,
+        objects: objects as never,
+        resolvePublic: (base, name) => resolvePublicAsset(base, name, { fetchImpl: pubFetch }),
+      }),
   ]);
   for (const op of [
     "createTicket",
@@ -153,26 +182,33 @@ describe("K-1613 モデルの配る先（getBridgeEmbeddingModel）", () => {
     expect((await json(r)).data).toEqual({ key: MODEL, dim: DIM, artifact: null, file: null });
   });
 
-  it("K1613-API-002 配布物が置かれた後（公開の置き場）：artifact に目録の名前・受け取り先（頭＋名前）・指紋。?file= でその 1 ファイルの受け取り先。置き場の頭が空なら artifact は null", async () => {
+  it("K1613-API-002 配布物が置かれた後（公開の置き場）：artifact に目録の名前・受け取り先（口が頭＋名前を 1 回引いて受けた GitHub の期限つきの先）・指紋。?file= でその 1 ファイルの受け取り先。置き場の頭が空なら artifact は null", async () => {
     const w = await makeWorld(f, "KB");
     const d = await connect(w.me);
     const hash = sha("k1613 manifest");
     await withArtifact("ruri-v3-310m-int8.json", hash, async () => {
       model.base = PUBLIC_BASE;
+      resetPub();
+      signer.names = [];
       const r = await getModel(d.device_token);
       expect(r.status, await r.clone().text()).toBe(200);
       expect((await json(r)).data).toEqual({
         key: MODEL,
         dim: DIM,
-        artifact: { name: "ruri-v3-310m-int8.json", url: `${PUBLIC_BASE}/ruri-v3-310m-int8.json`, sha256: hash },
+        artifact: { name: "ruri-v3-310m-int8.json", url: ghUrl("ruri-v3-310m-int8.json"), sha256: hash },
         file: null,
       });
       const one = await getModel(d.device_token, "?file=model_int8.onnx");
       expect(one.status, await one.clone().text()).toBe(200);
       expect(((await json(one)).data as Row)["file"]).toEqual({
         name: "model_int8.onnx",
-        url: `${PUBLIC_BASE}/model_int8.onnx`,
+        url: ghUrl("model_int8.onnx"),
       });
+      // 口が置き場を引くのは 1 回の問い合わせに 1 回・頭＋名前・302 を追わない（redirect manual）
+      expect(pub.calls).toEqual([
+        { url: `${PUBLIC_BASE}/ruri-v3-310m-int8.json`, redirect: "manual" },
+        { url: `${PUBLIC_BASE}/model_int8.onnx`, redirect: "manual" },
+      ]);
       // 公開の置き場は会社の置き場の鍵で署名しない
       expect(signer.names).toEqual([]);
       // 置き場の頭がまだ決まっていない：配れない（artifact は null）。?file= は 404
@@ -180,6 +216,61 @@ describe("K-1613 モデルの配る先（getBridgeEmbeddingModel）", () => {
       const none = await getModel(d.device_token);
       expect(((await json(none)).data as Row)["artifact"]).toBeNull();
       expect((await getModel(d.device_token, "?file=model_int8.onnx")).status).toBe(404);
+    });
+  });
+
+  it("K1613-API-017 公開の置き場の守り（Bridge 本体の口と同じ・D-193.10）：302 の先が https の *.githubusercontent.com でない（よそのドメイン・http・名前の尻だけ似せたドメイン・問い合わせの字が無い）・先が無い・302 でない時は 503 E-PAGE-007 で、目録にも ?file= にも URL を渡さない。その札に無い（404）?file= は 404。会社の鍵で署名しない", async () => {
+    const w = await makeWorld(f, "KR");
+    const d = await connect(w.me);
+    await withArtifact("ruri-v3-310m-int8.json", sha("m"), async () => {
+      model.base = PUBLIC_BASE;
+      signer.names = [];
+      const refused = async (what: string) => {
+        for (const query of ["", "?file=model_int8.onnx"]) {
+          const before = pub.calls.length;
+          const r = await getModel(d.device_token, query);
+          const text = await r.clone().text();
+          expect(r.status, `${what}${query}: ${text}`).toBe(503);
+          expect((await json(r))["code"], `${what}${query}`).toBe("E-PAGE-007");
+          // 答えのどこにも受け取り先を載せない（許していない先も、頭＋名前も）
+          expect(text, `${what}${query}`).not.toContain("://");
+          expect(pub.calls.length - before, `${what}${query}`).toBe(1);
+        }
+      };
+      const bads: [string, string | null][] = [
+        ["よそのドメイン", "https://evil.example/model?sp=r&sig=k1613"],
+        ["http", "http://release-assets.githubusercontent.com/k1613/model?sp=r&sig=k1613"],
+        ["尻だけ似せたドメイン", "https://evilgithubusercontent.com/k1613/model?sp=r&sig=k1613"],
+        ["頭だけ似せたドメイン", "https://release-assets.githubusercontent.com.evil.example/model?sp=r&sig=k1613"],
+        ["人の名前つき", "https://u:p@release-assets.githubusercontent.com/k1613/model?sp=r&sig=k1613"],
+        ["問い合わせの字が無い", "https://release-assets.githubusercontent.com/k1613/model"],
+        ["URL として読めない", "::::"],
+        ["先が無い", null],
+      ];
+      for (const [what, loc] of bads) {
+        pub.status = 302;
+        pub.location = () => loc;
+        await refused(what);
+      }
+      // 302 でない（200 で体を返す・500）：その URL を渡さない
+      pub.location = ghUrl;
+      for (const status of [200, 500]) {
+        pub.status = status;
+        await refused(`状態 ${status}`);
+      }
+      // その札に無い（404）：?file= は 404（配っていないファイル）。目録は行に名前が在るのに無いので 503（配っていない〔null〕と混ぜない）
+      pub.status = 404;
+      pub.location = () => null;
+      expect((await getModel(d.device_token, "?file=model_int8.onnx")).status).toBe(404);
+      const gone = await getModel(d.device_token);
+      expect(gone.status).toBe(503);
+      expect((await json(gone))["code"]).toBe("E-PAGE-007");
+      // 許した先に戻ると渡す（守りが全部を止めているのではない）
+      resetPub();
+      const ok = await getModel(d.device_token, "?file=model_int8.onnx");
+      expect(ok.status, await ok.clone().text()).toBe(200);
+      expect((((await json(ok)).data as Row)["file"] as Row)["url"]).toBe(ghUrl("model_int8.onnx"));
+      expect(signer.names).toEqual([]);
     });
   });
 
@@ -406,9 +497,21 @@ describe("K-1613 検索語の専用の取り口（takeEmbeddingQueries・embedQu
     expect(took).toBeGreaterThanOrEqual(280);
     expect(took).toBeLessThan(1_500);
     const asked = embedQueryViaBridge(f.pool, ctxOf(w.me), "作れない問い", { timeoutMs: 5_000, pollMs: 50 });
+    // 「作れない問い」が置かれてから取りに行く。置かれる前に取りに行くと、前の「返らない問い」（待ちのまま残っている）だけで
+    // 取り口がすぐ返り、「作れない問い」はその回に載らない（置くのは別の接続なので、先に置かれる順は決まっていない）
+    const placed = async () =>
+      (
+        await f.admin.query(
+          "select 1 from app.embedding_queries where member_id = $1 and query_text = '作れない問い' and state = 'waiting'",
+          [w.me.id],
+        )
+      ).rowCount === 1;
+    for (const until = Date.now() + 3_000; !(await placed()) && Date.now() < until;)
+      await new Promise((r) => setTimeout(r, 20));
+    expect(await placed()).toBe(true);
     // 前の「返らない問い」も一緒に来る（10 秒の内）。どちらにも「作れなかった」と返す
     const got = await queriesOf(d.device_token, { model_key: MODEL, wait_sec: 3 });
-    expect(got.queries.map((x) => x.text)).toContain("作れない問い");
+    expect(got.queries.map((x) => x.text).sort()).toEqual(["作れない問い", "返らない問い"].sort());
     await queriesOf(d.device_token, {
       model_key: MODEL,
       wait_sec: 0,
