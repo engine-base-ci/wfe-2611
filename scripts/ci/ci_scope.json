@@ -9499,6 +9499,21 @@
    "tests": [
     "apps/web/test/k1590-ci-two-stage.test.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/app/(work)/settings/**",
+    "apps/web/app/(work)/workspace/**",
+    "apps/web/app/(work)/account/**",
+    "apps/web/app/(app)/settings/**",
+    "apps/web/app/(outside)/mfa-setup/**",
+    "apps/web/app/(outside)/oauth/**",
+    "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/login-href.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1607-settings-login-next.spec.ts"
+   ]
   }
  ],
  "reads_ok": {
@@ -10107,6 +10122,7 @@
   "apps/web/test/k1570-template-ghost.test.ts": "features/F4/create-ticket/create-body の ghostTemplate・initialBody・bodyOnKindChange・onBodyEdit・dismissTemplate・hasGhost・toCreateBody を import して呼ぶだけ（repo のファイルは読まない）・K-1570",
   "apps/web/test/k1576-loading-shape.test.ts": "components/k/skeleton の LoadingBody・PageLoading を import してサーバーで描き、同じ所の skeleton.css を readFileSync で字として読む（LIB-003）。features/F12 の ops・ops2・ops-plan-mcp を readdirSync でたどり *-screen.tsx を字として読んで、待つ間に何も描かずに返す所が無いことを見る（LIB-004）。@kaname/web の中（apps/web）・K-1576",
   "apps/web/tests/k/k1576-loading-placement.spec.ts": "K1576-UI-900 が apps/web/app の (work)・(app)・(ops) を readdirSync でたどって page.tsx の道を集め、測る道の表と突き合わせる（中身は読まない）。appendFileSync は K1576_REPORT を渡したときだけ測った値をその道に書き足す（repo のファイルは読まない）。@kaname/web の中（apps/web）・実ブラウザの試験は web の組が流す・K-1576",
+  "apps/web/tests/k/k1607-settings-login-next.spec.ts": "K1607-UI-900 が apps/web/app の設定の画面の置き場を readdirSync・statSync・existsSync で数え、layout.tsx の有無と page.tsx の道を道の表と突き合わせる・実ブラウザの試験は web の組が流す・K-1607",
   "packages/db/test/k1632_order_free.test.ts": "packages/db/migrations の全部（運営の会社に行を置く文を拾う）・packages と apps の src と test の全部（会社を直に全部消す文が無いか）・.github/workflows/ci.yml（関わる単体の試験を組に分けているか）・vitest.config.ts（直列で流すか）・apps/api/test と packages/db/test の試験の全部（外枠の口を呼ぶ試験が準備で片付けを通すか）を読む。DB を使う試験なので db の組で流れ、2 段目の単体の全部では必ず流れる・K-1632"
  },
  "web_select": {
