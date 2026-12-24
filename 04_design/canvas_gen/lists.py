@@ -96,17 +96,17 @@ s = modal(G, mhead("期限を動かしますか", "Gantt.dc.html", icon("期", "
   + '<div>' + lab("ひとこと", "（やり取りに残り、担当の鈴木さんに知らせる）") + field("先方の確認待ちで後ろへ", True) + '</div>')
   + mfoot(btn("やめる（元に戻す）", "", "Gantt.dc.html"), btn("11/10 にする", "p", "Gantt.dc.html")), 560, "期限を動かす")
 save("GtMove.dc.html", "ガントで期限を動かす", s)
-# 9 開始・期限が無い
-nd = ('<div style="font-size: 12px; font-weight: 500; padding: 0 4px 6px">開始・期限が無い 4 件</div>'
+# 9 期限なし（開始・期限が無いもの・K-1582 で名前を替えた）
+nd = ('<div style="font-size: 12px; font-weight: 500; padding: 0 4px 6px">期限なし 4 件</div>'
   + "".join('<div style="display: flex; gap: 8px; align-items: center; padding: 6px 4px; border-top: 1px solid #EDF0F4"><span style="color: #B8C0CC">⋮⋮</span><span style="flex: 1; min-width: 0"><span style="font-size: 11px; color: %s">%s</span> %s</span>%s</div>' % (MUTED, k, t, btn("日を入れる")) for k, t in [("EG-131", "セイコー様 来期の提案"), ("JD-199", "京蟻 管理画面の改善案"), ("KR-036", "年末調整の準備"), ("EG-132", "展示会の出展を決める")])
   + '<div style="font-size: 11px; color: %s; padding: 8px 4px 0">つかんでガントの日へ落とすと、その日が開始になる</div>' % MUTED)
-Gp = G; a = find_button(Gp, "開始・期限が無い 4 件"); Gp = Gp.replace(a, a.replace('style="', 'aria-expanded="true" style="box-shadow: 0 0 0 2px #DCE4F2; ', 1), 1)
-save("GtNoDate.dc.html", "開始・期限が無いもの", float_pop(Gp, nd, "top: 168px; right: 40px; width: 360px; max-width: calc(100vw - 32px)"))
+Gp = G; a = find_button(Gp, "期限なし 4 件"); Gp = Gp.replace(a, a.replace('style="', 'aria-expanded="true" style="box-shadow: 0 0 0 2px #DCE4F2; ', 1), 1)
+save("GtNoDate.dc.html", "期限なし", float_pop(Gp, nd, "top: 168px; right: 40px; width: 360px; max-width: calc(100vw - 32px)"))
 
 # wire base screens
 def w(name, mp):
     s = base(name); s = wire_buttons(s, mp); open(P + name + ".dc.html", "w", encoding="utf-8").write(s)
 w("List", {"表示設定（列）": "LsView.dc.html", "詳しく": "LsFilter.dc.html", "まとめて操作": "LsBulk.dc.html", "検索条件を保存": "LsSave.dc.html"})
 # 承認待ち（Approvals）の持ち主は k257.py（区切りと行を固まった HTML で描いた・K-257）。ボタンのつなぎは今の絵に在るので、ここでは書かない
-w("Gantt", {"開始・期限が無い 4 件": "GtNoDate.dc.html"})
+w("Gantt", {"期限なし 4 件": "GtNoDate.dc.html"})
 print("wired")

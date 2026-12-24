@@ -104,6 +104,12 @@
   display: grid;
   gap: var(--k-s-sm);
 }
+/* お知らせのタブの面の中の箱（赤い箱・出来事・静かにする時間）の並び。面は本文の区画の段の外なので、間はここで持つ（K-1581） */
+.k-f10a-panel {
+  display: grid;
+  gap: var(--k-s-md);
+  min-width: 0;
+}
 .k-f10a-ev {
   display: flex;
   flex-wrap: wrap;
