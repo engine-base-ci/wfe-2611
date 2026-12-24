@@ -28,7 +28,7 @@ const KEYS = [
 const settingsOf = (id: string) => ({
   workspace_id: id,
   email_digest: true,
-  quiet_hours: { preset: "weekdays_night_weekend" },
+  quiet_hours: { night: { start: "20:00", end: "08:00" }, off_days: ["sat", "sun"], holidays: false },
   paused_until: null,
   urgent_override: ["approval_due_today", "clone_stopped"],
   events: KEYS.map((key) => ({ key, bell: true, mail: true, fixed: key === "new_device" })),

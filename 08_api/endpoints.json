@@ -29108,7 +29108,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "変える項目が無い・知らない出来事・8 つ以上の出来事・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間が 4 つ以外・pause が 1h／today／tomorrow_morning／null 以外・知らない欄（strict）",
+     "trigger": "変える項目が無い・知らない出来事・8 つ以上の出来事・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間の形（夜の枠が 30 分きざみの HH:MM でない・始まりと終わりが同じ・知らない曜日・重なる曜日・祝日が真偽でない・night・off_days・holidays の外の欄）・pause が 1h／today／tomorrow_morning／null 以外・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄の理由を返し、何も保存しない"
     },
     {

@@ -1291,6 +1291,33 @@
   --k-c-datefield-focus-shadow: inset 0 -2px 0 var(--k-primary);
   --k-c-datefield-ring-border: 2px solid var(--k-primary);
   --k-c-datefield-ring-margin: 1px;
+  --k-c-quiet-block-bg: var(--k-table-head);
+  --k-c-quiet-block-border: 1px solid var(--k-line-soft);
+  --k-c-quiet-block-radius: var(--k-r-field);
+  --k-c-quiet-block-pad: 12px 14px;
+  --k-c-quiet-block-gap: 12px;
+  --k-c-quiet-label-width: 112px;
+  --k-c-quiet-time-width: 6.75em;
+  --k-c-quiet-days-width: 330px;
+  --k-c-quiet-days-gap: 4px;
+  --k-c-day-toggle-width: 44px;
+  --k-c-day-toggle-height: 34px;
+  --k-c-day-toggle-border: 1px solid var(--k-line);
+  --k-c-day-toggle-radius: var(--k-r-full);
+  --k-c-day-toggle-on-bg: var(--k-primary-soft);
+  --k-c-day-toggle-on-border: 1px solid var(--k-primary-line);
+  --k-c-day-toggle-on-fg: var(--k-primary);
+  --k-c-quiet-summary-bg: var(--k-primary-soft);
+  --k-c-quiet-summary-border: 1px solid var(--k-primary-line);
+  --k-c-quiet-summary-fg: var(--k-st-on-progress-container);
+  --k-c-quiet-summary-radius: var(--k-r-field);
+  --k-c-quiet-summary-pad: 8px 10px;
+  --k-c-quiet-summary-off-bg: var(--k-card);
+  --k-c-quiet-summary-off-border: 1px solid var(--k-line);
+  --k-c-quiet-summary-off-fg: var(--k-on-surface-variant);
+  --k-c-quiet-summary-warn-bg: var(--k-st-warning-soft);
+  --k-c-quiet-summary-warn-border: 1px solid var(--k-st-warning-line);
+  --k-c-quiet-summary-warn-fg: var(--k-st-on-warning-container);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

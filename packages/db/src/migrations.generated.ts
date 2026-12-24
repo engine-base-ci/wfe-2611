@@ -369,4 +369,5 @@ export const MIGRATIONS = [
   "20261216120000_files_owner.sql",
   "20261223090000_mail_outbox.sql",
   "20261223100000_revoke_expires_auth_session.sql",
+  "20261224120000_notify_quiet_free.sql",
 ] as const;

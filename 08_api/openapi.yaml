@@ -19356,14 +19356,39 @@ components:
           nullable: true
           additionalProperties: false
           required:
-          - preset
+          - night
+          - off_days
+          - holidays
           properties:
-            preset:
-              enum:
-              - weekdays_night_weekend
-              - every_night
-              - weekend_only
-              - 'off'
+            night:
+              type: object
+              nullable: true
+              additionalProperties: false
+              required:
+              - start
+              - end
+              properties:
+                start:
+                  type: string
+                  pattern: ^(?:[01][0-9]|2[0-3]):(?:00|30)$
+                end:
+                  type: string
+                  pattern: ^(?:[01][0-9]|2[0-3]):(?:00|30)$
+            off_days:
+              type: array
+              items:
+                enum:
+                - mon
+                - tue
+                - wed
+                - thu
+                - fri
+                - sat
+                - sun
+              maxItems: 7
+              uniqueItems: true
+            holidays:
+              type: boolean
         pause:
           type: string
           nullable: true
@@ -39927,11 +39952,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: VALIDATION_ERROR
+          description: VALIDATION_ERROR（契約に書けない値の決まり：静かにする時間の夜の枠の始まりと終わりが同じ時刻（K-1593・欄 quiet_hours.night.end））
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+          x-unexpressible-422:
+          - 静かにする時間の夜の枠の始まりと終わりが同じ時刻（K-1593・欄 quiet_hours.night.end）
         '404':
           description: NOT_FOUND
           content:
