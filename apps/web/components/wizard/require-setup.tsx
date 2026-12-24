@@ -7,6 +7,7 @@ import { useSession } from "@/lib/auth/session";
 import { resumeHref, SETUP_STEPS, useSetupStep } from "@/lib/onboarding";
 import { useMyRoles } from "@/lib/auth/role";
 import { NAV } from "@/lib/nav.legacy";
+import { PageLoading } from "@/components/k/skeleton";
 
 export function RequireSetup({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
   const { session } = useSession();
@@ -28,7 +29,9 @@ export function RequireSetup({ children, fallback }: { children: ReactNode; fall
   }, [session, loading, step, back, router]);
   // 入っていないときは何もしない。画面の RequireSession が入り直し（/login?next=…）へ送る（D-086.4）
   if (session === null) return <>{children}</>;
-  if (session === undefined || loading || step === null || roles === undefined) return fallback ?? null;
-  if (back !== null) return null; // 戻している最中。中身を一瞬でも見せない
+  // 段と役が分かるまで：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (session === undefined || loading || step === null || roles === undefined) return fallback ?? <PageLoading />;
+  // 戻している最中。中身を一瞬でも見せない。まっさらにもしない（読み込み中の形のまま次の頁へ・K-1576）
+  if (back !== null) return fallback ?? <PageLoading />;
   return <>{children}</>;
 }
