@@ -1,0 +1,215 @@
+# CI（K-1574・手で書いた定義。05_flow/build_testplan.py の出力ではない）。前の CI（tf-gate.yml・v3-gate.yml・cutcheck.yml・tf-events.yml）はこの定義に取り換えて外した。
+# 見るのは実装だけ：型・単体・統合・ビルド・セキュリティ の 5 つ。書類や進め方の検査（チケットの形・一覧・写しのずれ など）は入れない。
+# 必須の確かめにする組は、最後の ci の 1 つ（前の 5 つの組が全部 success でなければ赤）。
+# 権限は読むだけ・秘密は渡さない・台は GitHub の使い捨ての物だけ・部品は回ごとに入れる（前の回の物を使い回さない）。
+name: ci
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: ['main']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CI: 'true'
+  # 試験の DB（組ごとの services の Postgres・使い捨て。パスワードは箱だけの物で秘密ではない）
+  DATABASE_URL: postgres://postgres:postgres@localhost:5432/kaname_test
+  DATABASE_URL_ADMIN: postgres://postgres:postgres@localhost:5432/kaname_test
+  # 画面の組み立てと画面の試験が同じ値を使う（NEXT_PUBLIC_* は組み立てのときに埋まる）
+  KANAME_DEV_PAGES: '1'
+  NEXT_PUBLIC_KANAME_DEV_PAGES: '1'
+  API_BASE: http://127.0.0.1:3011
+  NEXT_PUBLIC_API_BASE: http://127.0.0.1:3011
+  QA_MAILBOX_PORT: '3191'
+  OPERATOR_ADDRESS: 東京都千代田区試験 1-1
+  LEGAL_COURT: 東京地方裁判所
+  LEGAL_HOSTING_PROVIDER: 試験のホスティング
+  LEGAL_MAIL_PROVIDER: 試験のメール
+  LEGAL_SECRETS_PROVIDER: 試験の秘密の置き場
+  LEGAL_STORAGE_PROVIDER: 試験の置き場
+jobs:
+  # ① 型
+  types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pnpm install --frozen-lockfile
+      - name: 型（全部の package と apps/e2e）
+        run: pnpm type-check
+      - name: 型（画面・next typegen の後）
+        run: NEXT_DIST_DIR=.next-prod pnpm --filter @kaname/web exec next typegen && pnpm --filter @kaname/web exec tsc --noEmit
+
+  # ② 単体（vitest の全部・本物の Postgres の上。12 組に分けて同時に）
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }   # 履歴を読む試験がある
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/ci/ci_venv.sh
+      - name: 単体の試験（${{ matrix.shard }}/12）
+        env: { SHARD: "${{ matrix.shard }}" }
+        run: pnpm exec vitest run --shard="$SHARD/12"
+
+  # ④ ビルド（画面は本番の形・Bridge は配布と同じ形）。画面の成果物は統合の組が使う
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pnpm install --frozen-lockfile
+      - name: 画面を組み立てる
+        run: |
+          echo "KANAME_API_LOG=$RUNNER_TEMP/api.log" >> "$GITHUB_ENV"
+          KANAME_API_LOG="$RUNNER_TEMP/api.log" pnpm --filter @kaname/web build:test && rm -rf apps/web/.next-prod/cache
+      - name: Bridge を組み立てる
+        run: pnpm --filter @kaname/bridge build
+      - uses: actions/upload-artifact@v4
+        with: { name: web-build, path: apps/web/.next-prod/, include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+
+  # ③ 統合（本物のブラウザ・本物の口・本物の DB。組み立てた画面の上で、36 組に分けて同時に）
+  integration:
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      BASE_URL: http://127.0.0.1:3124
+      PW_ACTION_TIMEOUT: '15000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium
+      - run: command -v lsof >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
+      - name: DB に migration を当て、API を立ち上げる
+        run: |
+          echo "KANAME_API_LOG=$RUNNER_TEMP/api.log" >> "$GITHUB_ENV"
+          pnpm db:migrate
+          (env NODE_ENV=development PORT=3011 BASE_URL=http://127.0.0.1:3011 WEB_BASE_URL=http://127.0.0.1:3124 \
+            DATABASE_URL=postgres://kaname_app:kaname_app@localhost:5432/kaname_test \
+            AUTH_DATABASE_URL=postgres://kaname_auth:kaname_auth@localhost:5432/kaname_test \
+            AUTH_SECRET=ci-web-secret-0123456789-abcdefghijklmnop SECRETS_MASTER_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= \
+            STORAGE_ENDPOINT=http://127.0.0.1:9000 STORAGE_REGION=ap-northeast-1 STORAGE_BUCKET=kaname-ci STORAGE_ACCESS_KEY_ID=ci STORAGE_SECRET_ACCESS_KEY=ci \
+            KANAME_DEV_FAKE_BUCKET=1 KANAME_DEV_STORAGE_DIR="$RUNNER_TEMP/kaname-storage" \
+            RESEND_API_KEY=re_qa_mailbox RESEND_BASE_URL=http://127.0.0.1:3191 \
+            pnpm exec tsx apps/api/src/dev.ts > "$RUNNER_TEMP/api.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3011/health && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+      - uses: actions/download-artifact@v4
+        with: { name: web-build, path: apps/web/.next-prod }
+      - name: 画面を立ち上げる
+        run: |
+          (KANAME_API_LOG="$RUNNER_TEMP/api.log" pnpm --filter @kaname/web start:test > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3124/dev/k/showcase && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/web.log"; exit 1
+      - name: Bridge を組み立てる（Bridge の通しの試験が使う）
+        run: pnpm --filter @kaname/bridge build
+      - name: 統合の試験（${{ matrix.shard }}/36・1 ファイルずつ別々に流す）
+        env: { SHARD: "${{ matrix.shard }}" }
+        run: bash .github/ci/new-ci/integration.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: integration-logs-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/web.log
+            apps/web/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # ⑤ セキュリティ（コードと本物の DB を見る検査だけ。CodeQL は別の定義で流れている）
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pnpm install --frozen-lockfile
+      - name: 秘密の混入が無い
+        run: pnpm ci:secret-scan
+      - name: 本番で使う部品に high 以上の弱点が無い
+        if: ${{ !cancelled() }}
+        run: pnpm ci:deps-audit
+      - name: SQL の文字列連結・ベンダー固有 SQL が無い
+        if: ${{ !cancelled() }}
+        run: pnpm ci:no-sql-concat && pnpm ci:no-vendor-sql
+      - name: 関門 C1〜C8 の迂回・動的な呼び出し・試験の置き場の読み込みが無い
+        if: ${{ !cancelled() }}
+        run: pnpm ci:choke:all && pnpm ci:no-dynamic-call && pnpm ci:test-imports
+      - name: 外へ出る口の宛先・境界の外の import・有限資源の使い方
+        if: ${{ !cancelled() }}
+        run: pnpm ci:net-boundary && pnpm ci:boundary && pnpm ci:resource-static
+      - name: テナント文脈の網羅・契約の外の道すじ・ゼロトラストの決まり
+        if: ${{ !cancelled() }}
+        run: pnpm ci:context-set && pnpm ci:endpoints && pnpm ci:zt
+      - name: migration を当てた本物の DB で、RLS が全部の表で有効・RLS の場合表が全部通る
+        if: ${{ !cancelled() }}
+        run: pnpm db:migrate && pnpm ci:rls-enabled && pnpm ci:access-matrix --matrix 07_qa/test-plan/access-matrix.json
+
+  # 必須の確かめ（この組だけを置き場のルールに入れる）。飛ばされない形（if は always() だけ）
+  ci:
+    needs: [types, unit, build, integration, security]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          R_TYPES: ${{ needs.types.result }}
+          R_UNIT: ${{ needs.unit.result }}
+          R_BUILD: ${{ needs.build.result }}
+          R_INTEGRATION: ${{ needs.integration.result }}
+          R_SECURITY: ${{ needs.security.result }}
+        run: |
+          bad=0
+          for kv in "型=$R_TYPES" "単体=$R_UNIT" "統合=$R_INTEGRATION" "ビルド=$R_BUILD" "セキュリティ=$R_SECURITY"; do
+            echo "- $kv" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "${kv#*=}" = "success" ] || bad=1
+          done
+          [ "$bad" = 0 ] || { echo "::error::赤の組がある。赤の組のログを見て直す"; exit 1; }
