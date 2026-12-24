@@ -6,6 +6,9 @@
 //   頭の道具のまとめ方は共通の選ぶ欄（KSelect）。担当者などの絞りは上の検索条件の帯（FilterBand・K-1448）が持つ。
 //   道具・棒を動かす・指を置く・小窓の開け閉めは口（on…）で画面（gantt-view.tsx・K-482）に渡す。口が無ければ押しても何も起きない（下絵のまま）
 //   棒（親の細い帯も）・左の表の行を押すか、棒に焦点を置いて Enter で、チケットを窓で開く（onOpen・K-1412）。つかんで動かした押しは開かない
+//   期間（range）は画面が読んだ組から決め、本体は横に送って見る（K-1592）。「前へ」「次へ」は無い。scrollTo の日を左の端に置き（seq が替わるたび）、
+//   leftRef に左の端に今見えている日を読む関数を置く。絞り込みの外の親（行の ctx）は薄く出し、凡例に「絞り込みの外の親」・右に数と期間（summary）。
+//   上限で止めた一言（notice）は凡例の上
 import dynamic from "next/dynamic";
 import type { ITask } from "@svar-ui/react-gantt";
 import {
@@ -13,6 +16,7 @@ import {
   useMemo,
   useRef,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -24,14 +28,15 @@ import "../../F4/ticket-list/ticket-list.css";
 import { stageTone } from "@/components/k/tone";
 import "../overview/tones.css";
 import "./gantt.css";
-import type { GanttMove, GanttScale } from "./gantt-inner";
+import { CTX_LABEL } from "./gantt-period";
+import type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
 
 const GanttInner = dynamic(() => import("./gantt-inner"), {
   ssr: false,
   loading: () => <div className="k-f7-gantt-loading">読み込んでいます…</div>,
 });
 
-export type { GanttMove, GanttScale } from "./gantt-inner";
+export type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
 
 export interface GanttRow {
   id: string;
@@ -52,6 +57,10 @@ export interface GanttRow {
   end?: Date;
   /** 期限切れ（棒を赤い線で囲む） */
   late?: boolean;
+  /** 絞り込みの外の親（薄く出す・押すと開く・期間は動かせない・K-1592） */
+  ctx?: boolean;
+  /** 期間の外へはみ出て端で切った側（絞り込みの外の親だけ） */
+  clip?: "start" | "end" | "both";
 }
 
 const DAY = 86_400_000;
@@ -73,9 +82,10 @@ const GROUPS: readonly KOption[] = [
   { value: "節目", label: "節目", look: { kind: "plain", name: "節目" }, disabled: true },
 ];
 
-/** 行 → svar の行（id は数値・最上位の parent は 0・子を持つ行だけ open） */
+/** 行 → svar の行（id は数値・最上位の parent は 0・子を持つ行だけ open）。子を持つかは先に作った表で引く（行の数の 2 乗にしない） */
 export function toTasks(rows: readonly GanttRow[]): ITask[] {
   const num = new Map(rows.map((r, i) => [r.id, i + 1] as const));
+  const hasKids = new Set(rows.flatMap((r) => (r.parentId ? [r.parentId] : [])));
   return rows.map((r) => {
     const base = {
       id: num.get(r.id) ?? 0,
@@ -85,6 +95,8 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
       stageKey: r.stageKey ?? "",
       number: r.number ?? "",
       late: Boolean(r.late),
+      ctx: Boolean(r.ctx),
+      clip: r.clip ?? "",
       parent: r.parentId ? (num.get(r.parentId) ?? 0) : 0,
       progress: 0,
     };
@@ -96,7 +108,7 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
       start: r.start,
       end,
       duration: Math.max(1, Math.round((end.getTime() - r.start.getTime()) / DAY)),
-      ...(rows.some((c) => c.parentId === r.id) ? { open: true } : {}),
+      ...(hasKids.has(r.id) ? { open: true } : {}),
     } as ITask;
   });
 }
@@ -104,8 +116,16 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
 export interface GanttChartProps {
   rows: readonly GanttRow[];
   scale: GanttScale;
-  /** 見える範囲（最初の日と最後の日・どちらも含む） */
+  /** 期間（最初の日と最後の日・どちらも含む）。本体はこの全部を横に送って見る */
   range: { start: Date; end: Date };
+  /** 左の端に置く日（seq が替わるたびに置き直す）。無ければ期間の最初 */
+  scrollTo?: GanttScroll;
+  /** 左の端に今見えている日を読む関数を置く所（目盛りを替えるときに画面が読む） */
+  leftRef?: RefObject<(() => Date | null) | null>;
+  /** 凡例の右の数と期間（「12 件（ほかに絞り込みの外の親 2 件）・2026/11/2〜2027/3/26」） */
+  summary?: string;
+  /** 凡例の上に出す一言（上限で止めた・K-1592） */
+  notice?: ReactNode;
   today: Date;
   /** まとめ方（親子・担当者・節目） */
   groupBy: "親子" | "担当者" | "節目";
@@ -121,8 +141,7 @@ export interface GanttChartProps {
   readonly?: boolean;
   onMove?: (id: string, move: GanttMove) => void;
   onScale?: (scale: GanttScale) => void;
-  onPrev?: () => void;
-  onNext?: () => void;
+  /** 「今日」：今日を左から 1 目盛りの所へ横に送る（読み直さない） */
   onToday?: () => void;
   onNoDateToggle?: () => void;
   /** Esc で小窓を閉じる。偽を返したら閉じない（上に別の小窓が開いているとき） */
@@ -222,6 +241,7 @@ export function GanttChart(p: GanttChartProps) {
   // 読み込み中（content）は押す物を押せない形にし、動きを呼ばない（案 B・answer=d467f54b07d4）
   const off = p.content !== undefined;
   const noDate = p.noDateCount > 0 || (p.noDateMore ?? false);
+  const hasCtx = p.rows.some((r) => r.ctx);
   const act = (fn?: () => void) => (off ? { disabled: true } : { onClick: fn });
   return (
     <div className="k-list-body">
@@ -231,14 +251,6 @@ export function GanttChart(p: GanttChartProps) {
             <button type="button" className="k-list-tool" {...act(p.onToday)}>
               今日
             </button>
-            <span className="k-f7-gantt-nav">
-              <button type="button" className="k-list-tool" aria-label="前へ" {...act(p.onPrev)}>
-                ‹
-              </button>
-              <button type="button" className="k-list-tool" aria-label="次へ" {...act(p.onNext)}>
-                ›
-              </button>
-            </span>
             <span className="k-f7-gantt-seg" role="group" aria-label="目盛り">
               {(Object.keys(SCALE_LABEL) as GanttScale[]).map((s) => (
                 <button key={s} type="button" aria-pressed={s === p.scale} {...act(() => p.onScale?.(s))}>
@@ -268,6 +280,7 @@ export function GanttChart(p: GanttChartProps) {
             p.content
           ) : (
             <>
+              {p.notice ? <div className="k-f7-gantt-notice">{p.notice}</div> : null}
               <ul className="k-f7-gantt-legend" aria-label="状態の色">
                 {STAGES.map(([key, name]) => (
                   <li key={key}>
@@ -279,6 +292,13 @@ export function GanttChart(p: GanttChartProps) {
                   <span className="k-f7-gantt-swatch" data-late="true" aria-hidden="true" />
                   期限切れ
                 </li>
+                {hasCtx ? (
+                  <li>
+                    <span className="k-f7-gantt-swatch" data-ctx="true" aria-hidden="true" />
+                    {CTX_LABEL}
+                  </li>
+                ) : null}
+                {p.summary ? <li className="k-f7-gantt-summary">{p.summary}</li> : null}
               </ul>
               <div className="k-f7-gantt-body" onMouseOver={hover} onFocus={hover} {...opens}>
                 <GanttInner
@@ -288,6 +308,8 @@ export function GanttChart(p: GanttChartProps) {
                   end={end}
                   today={p.today}
                   readonly={p.readonly ?? true}
+                  {...(p.scrollTo ? { scrollTo: p.scrollTo } : {})}
+                  {...(p.leftRef ? { leftRef: p.leftRef } : {})}
                   {...(moved ? { onMove: moved } : {})}
                 />
               </div>

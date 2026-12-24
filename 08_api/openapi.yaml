@@ -54179,7 +54179,7 @@ paths:
   /api/v1/tickets:
     get:
       operationId: listTickets
-      summary: 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・期限切れの印）
+      summary: 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く・期限切れの印）
       tags:
       - tickets
       x-acts:
@@ -54365,6 +54365,12 @@ paths:
         schema:
           type: string
           pattern: ^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$
+      - name: ids
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 3699
       - name: cursor
         in: query
         allowEmptyValue: true

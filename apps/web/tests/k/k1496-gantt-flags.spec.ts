@@ -1,7 +1,7 @@
 // v1.0.4 K-1496（D-128.212・D-125.169・answer=64c4dc682019）「ガントの節目の旗：会社の生きた節目を期日の日に旗で出す」の画面の試験（実 Chrome・実装より先に積む）。
-//   旗は節目のマスタの読む口 listTicketMilestones（K-1490・milestone-list-mock.ts）から、見えている期間（日の目盛り：今日の週の月曜の 1 週前から 36 日）の中の物だけ。
+//   旗は節目のマスタの読む口 listTicketMilestones（K-1490・milestone-list-mock.ts）から、ガントの期間（K-1592：出す棒の一番早い開始〈今日も含む〉の週の 1 週前の月曜から、一番遅い期限の 1 週後の日曜まで）の中の物だけ。
 //   旗の形は前からの MilestoneFlag（features/F7/gantt/milestone-flag.tsx・キャンバス Gantt）。帯（K-1448）の絞りでは消さない。
-//   棒の口は一覧の listTickets（f7-list-mock.ts の mockMine の reply）。時計は 2026-11-02 月曜 10:00 日本時間に止める（見える範囲 2026-10-26〜2026-11-30）。
+//   棒の口は一覧の listTickets（f7-list-mock.ts の mockMine の reply）。時計は 2026-11-02 月曜 10:00 日本時間に止める（既定の棒 EG-126〈11/05〉・EG-131〈11/30〉で期間 2026-10-26〜2026-12-13）。
 //   固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
@@ -40,18 +40,18 @@ const rows = (): MilestoneA[] => [
   },
 ];
 
+/** 既定の棒：期限 11/30 の棒で期間を 12/13 まで延ばす（11/20 の旗が期間の中・12/25 は外） */
+const BARS = [
+  item(126, { number: "EG-126", title: "見積", due_on: "2026-11-05" }),
+  item(131, { number: "EG-131", title: "月末の締め", due_on: "2026-11-30" }),
+];
+
 async function setup(
   page: Page,
   o: { fail?: number; width?: number; ms?: MilestoneA[]; bars?: Record<string, unknown>[] } = {},
 ) {
   const m = await mockMine(page, {
-    reply: (q) =>
-      ok(
-        q.get("due") === "none"
-          ? []
-          : (o.bars ?? [item(126, { number: "EG-126", title: "見積", due_on: "2026-11-05" })]),
-        { next_cursor: null },
-      ),
+    reply: (q) => ok(q.get("due") === "none" ? [] : (o.bars ?? BARS), { next_cursor: null }),
   });
   await mockPriorities(page);
   const k = await mockMilestones(page, o.ms ?? rows());
@@ -90,14 +90,18 @@ test("K1496-UI-002 旗は期日の日の列に立つ：11/20 の旗の左の端�
   expect(day).toBeGreaterThan(4);
 });
 
-test("K1496-UI-003 「次へ」で期間を送ると、その期間の節目の旗に替わる（12 月の締めが立ち、今日の打合せは消える）。マスタの口は読み直さない", async ({
+test("K1496-UI-003 期間は出す棒の開始から期限まで（K-1592・前へ／次へは無い）：期限 2027-01-20 の棒があると期間がそこまで延び、12 月の締め・保守契約の更新の旗も立つ（今日の打合せと 11 月の締めは残り、期間の前の 10 月の点検は出ない）。マスタの口は 1 回", async ({
   page,
 }) => {
-  const { k } = await setup(page);
-  await expect(flags(page)).toHaveCount(2);
-  await tools(page).getByRole("button", { name: "次へ" }).click();
-  await expect(flag(page, "12 月の締め")).toBeVisible();
-  await expect(flag(page, "今日の打合せ")).toHaveCount(0);
+  const { k } = await setup(page, {
+    bars: [...BARS, item(132, { number: "EG-132", title: "年明けの更新", due_on: "2027-01-20" })],
+  });
+  await expect(bar(page, "EG-126")).toBeVisible();
+  for (const name of ["今日の打合せ", "11 月の締め", "12 月の締め", "保守契約の更新"])
+    await expect(flag(page, name).first(), name).toBeAttached();
+  await expect(flag(page, "10 月の点検")).toHaveCount(0);
+  for (const name of ["前へ", "次へ"])
+    await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);
   await expect.poll(() => k.reads).toBe(1);
 });
 

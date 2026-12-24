@@ -5,9 +5,12 @@
 //   棒を動かす（K-482）：つかんで離したときの update-task を api.intercept で取り、onMove（動かした端と日数）を呼んで false を返す（店の値は替えない）。
 //   つかんでいる間の drag-task は見た目（$x・$w）だけを替えるので、最初の位置を覚えておき、取り消したら drag-task で元の位置に戻す。
 //   期限を動かす以外（つながり・並べ替え・編集の小窓・進み具合）は intercept で false を返して効かせない
+//   絞り込みの外の親（行の ctx・K-1592）は drag-task も update-task も false（つかんでも棒は動かず、確かめの小窓も出さない）。左の表の件名の横に「絞り込みの外」の札。
+//   横に送る（K-1592）：scrollTo の日を左の端に置く（svar の scroll-chart に、棒の位置と同じ式＝目盛りの差 × セルの幅の数を渡す）。
+//   最初に置くまでは本体を見せない（置く前の左の端の絵を一瞬も出さない）。leftRef に左の端に今見えている日を読む関数を置く
 import { Gantt, Willow, type IApi, type IColumnConfig, type IScaleConfig, type ITask } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { stageTone } from "@/components/k/tone";
 import { GanttBar } from "./gantt-bar";
 import { readLen } from "./read-len";
@@ -62,26 +65,46 @@ function StageCell({ row }: { row: Record<string, unknown> }) {
   const key = typeof row["stageKey"] === "string" ? row["stageKey"] : "";
   if (!name) return null;
   return (
-    <span className="k-f7-gantt-stage" data-f7-tone={stageTone(name, key)}>
+    <span className="k-f7-gantt-stage" data-f7-tone={stageTone(name, key)} data-ctx={row["ctx"] ? "true" : undefined}>
       {name}
     </span>
   );
 }
 
+/** 件名の中身（開け閉めの印と段の字下げは svar のまま）。絞り込みの外の親は字を薄くし、横に「絞り込みの外」の札 */
+function TextCell({ row }: { row: Record<string, unknown> }) {
+  const text = typeof row["text"] === "string" ? row["text"] : "";
+  if (!row["ctx"]) return <>{text}</>;
+  return (
+    <span className="k-f7-gantt-ctx-text">
+      {text}
+      <span className="k-f7-gantt-ctx-chip">絞り込みの外</span>
+    </span>
+  );
+}
+
 const columnsOf = (width: number | undefined): IColumnConfig[] => [
-  { id: "text", header: "件名", flexgrow: 1 },
+  { id: "text", header: "件名", flexgrow: 1, cell: TextCell },
   { id: "owner", header: "担当者", ...(width ? { width } : {}) },
   { id: "stage", header: "状態", ...(width ? { width } : {}), cell: StageCell },
 ];
 
+/** 左の端に置く日（seq が替わるたびに置き直す） */
+export interface GanttScroll {
+  date: Date;
+  seq: number;
+}
+
 export interface GanttInnerProps {
   tasks: ITask[];
   scale: GanttScale;
-  /** 見える範囲（end はその日を含まない次の日の 0 時） */
+  /** 期間（end はその日を含まない次の日の 0 時） */
   start: Date;
   end: Date;
   today: Date;
   readonly: boolean;
+  scrollTo?: GanttScroll;
+  leftRef?: RefObject<(() => Date | null) | null>;
   /** 棒を動かした（つかんで離した）とき。edge は動かした端（move＝棒ごと・start＝左の端・end＝右の端）、diff は目盛りの数（日・週・月） */
   onMove?: (id: number, move: GanttMove) => void;
 }
@@ -98,14 +121,101 @@ interface Place {
 const edgeOf = (task: Partial<ITask>): GanttMove["edge"] =>
   task.start && task.end ? "move" : task.start ? "start" : "end";
 
+/** 目盛り 1 つの長さ（左の端の日を店の値から読めないときの見積もり） */
+const unitMs = (scale: GanttScale): number => (scale === "day" ? 1 : scale === "week" ? 7 : 30.4375) * 86_400_000;
+
 const sameDay = (a: Date, b: Date): boolean =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-export default function GanttInner({ tasks, scale, start, end, today, readonly, onMove }: GanttInnerProps) {
+/** svar の店の中の、横に送るのに使う値（型に出ていない所だけ） */
+interface ChartState {
+  _scales?: { start: Date; lengthUnit: string; diff: (a: Date, b: Date, unit: string) => number };
+  cellWidth?: number;
+  scrollLeft?: number;
+  _scaleDate?: unknown;
+}
+const stateOf = (api: IApi): ChartState => api.getState() as unknown as ChartState;
+/** その日の左の位置（棒の位置と同じ式：目盛りの差 × セルの幅）。店がまだ目盛りを持たなければ null */
+function leftOf(api: IApi, date: Date): number | null {
+  const s = stateOf(api);
+  if (!s._scales || !s.cellWidth) return null;
+  return Math.max(0, Math.round(s._scales.diff(date, s._scales.start, s._scales.lengthUnit) * s.cellWidth));
+}
+
+export default function GanttInner({
+  tasks,
+  scale,
+  start,
+  end,
+  today,
+  readonly,
+  scrollTo,
+  leftRef,
+  onMove,
+}: GanttInnerProps) {
   const scales = useMemo(() => SCALES[scale], [scale]);
   const [lens, setLens] = useState<GanttLens | null>(null);
   useLayoutEffect(() => setLens(readLens(scale)), [scale]);
   const columns = useMemo(() => columnsOf(lens?.columnWidth), [lens]);
+  // 絞り込みの外の親（動かせない行の svar の id）。intercept は最初の 1 回だけ置くので、今の行は ref で読む
+  const fixedIds = useMemo(() => new Set(tasks.filter((t) => t["ctx"]).map((t) => Number(t.id))), [tasks]);
+  const fixed = useRef<ReadonlySet<number>>(fixedIds);
+  const apiRef = useRef<IApi | null>(null);
+  // 最初の置き場は最初の描きの値（svar の init は子の effect なので、この部品の effect より先に走る）。後は effect で今の値に
+  const target = useRef<GanttScroll | undefined>(scrollTo);
+  useEffect(() => {
+    fixed.current = fixedIds;
+    target.current = scrollTo;
+  }, [fixedIds, scrollTo]);
+  const [placed, setPlaced] = useState(false);
+  /** 左の端に置く日へ送る（置けたら見せる。目盛りがまだなら次の絵で） */
+  const place = useCallback(() => {
+    const api = apiRef.current;
+    const want = target.current;
+    if (!api) return;
+    const left = want ? leftOf(api, want.date) : 0;
+    if (left === null) {
+      requestAnimationFrame(() => {
+        const again = apiRef.current && want ? leftOf(apiRef.current, want.date) : 0;
+        if (apiRef.current && again !== null) apiRef.current.exec("scroll-chart", { left: again });
+        setPlaced(true);
+      });
+      return;
+    }
+    api.exec("scroll-chart", { left });
+    setPlaced(true);
+  }, []);
+  const seq = scrollTo?.seq;
+  // 置く日（seq）が替わったら置き直す（目盛りを替えたときは、セルの幅を読み直した後にもう一度）
+  useEffect(() => {
+    if (apiRef.current) place();
+  }, [seq, scale, lens, place]);
+  // 期間の最初の日が替わった（読み直しで期間が伸び縮みした）ときは、左の端に見えていた日を保つ
+  const startMs = start.getTime();
+  const lastStart = useRef(startMs);
+  useEffect(() => {
+    if (lastStart.current === startMs) return;
+    lastStart.current = startMs;
+    const api = apiRef.current;
+    const was = api ? stateOf(api)._scaleDate : null;
+    if (!api || !(was instanceof Date)) return;
+    const left = leftOf(api, was);
+    if (left !== null) api.exec("scroll-chart", { left });
+  }, [startMs]);
+  useEffect(() => {
+    if (!leftRef) return;
+    leftRef.current = () => {
+      const api = apiRef.current;
+      if (!api) return null;
+      const s = stateOf(api);
+      if (s._scaleDate instanceof Date) return s._scaleDate;
+      if (!s._scales || !s.cellWidth) return null;
+      return new Date(s._scales.start.getTime() + ((s.scrollLeft ?? 0) / s.cellWidth) * unitMs(scale));
+    };
+    return () => {
+      leftRef.current = null;
+    };
+  }, [leftRef, scale]);
   const highlightTime = useCallback(
     (date: Date, unit: "day" | "hour"): string => {
       if (unit !== "day") return "";
@@ -116,16 +226,19 @@ export default function GanttInner({ tasks, scale, start, end, today, readonly, 
   );
   const init = useCallback(
     (api: IApi) => {
+      apiRef.current = api;
       // 棒をつかんで期限を動かす以外は効かせない（口に送らず保存されない物・md は「あとに続くもの」を押せない形・D-145.9・D-151.12）：
       //   つながりを作る・行の並べ替え・svar の編集の小窓。進み具合のつまみ等の diff の無い update-task も下で止める（つまみの見た目は gantt.css で出さない）
       for (const action of ["add-link", "move-task", "show-editor"] as const) api.intercept(action, () => false);
       if (!onMove) {
         api.intercept("update-task", () => false);
+        place();
         return;
       }
       const first = new Map<number, Place>();
       api.intercept("drag-task", (e) => {
         const id = Number(e.id);
+        if (fixed.current.has(id)) return false;
         const t = api.getTask(e.id) as (ITask & { $x?: number; $w?: number }) | undefined;
         if (e.inProgress && !first.has(id) && t && typeof t.$x === "number" && typeof t.$w === "number")
           first.set(id, { left: t.$x, width: t.$w });
@@ -135,35 +248,39 @@ export default function GanttInner({ tasks, scale, start, end, today, readonly, 
       api.intercept("update-task", (e) => {
         if (e.inProgress || typeof e.diff !== "number" || !e.diff || !e.task) return false;
         const id = Number(e.id);
+        if (fixed.current.has(id)) return false;
         const back = first.get(id);
         first.delete(id);
         if (back) api.exec("drag-task", { id: e.id, left: back.left, width: back.width, inProgress: false });
         onMove(id, { edge: edgeOf(e.task), diff: e.diff });
         return false;
       });
+      place();
     },
-    [onMove],
+    [onMove, place],
   );
   // 正本の数を読むまで描かない（読む前に既定の数で描くと、読んだ後に大きさが変わる）
   if (!lens) return null;
   return (
-    <Willow fonts={false}>
-      <Gantt
-        tasks={tasks}
-        links={[]}
-        scales={scales}
-        columns={columns}
-        start={start}
-        end={end}
-        lengthUnit={scale}
-        {...(lens.cellWidth ? { cellWidth: lens.cellWidth } : {})}
-        {...(lens.cellHeight ? { cellHeight: lens.cellHeight } : {})}
-        {...(lens.scaleHeight ? { scaleHeight: lens.scaleHeight } : {})}
-        readonly={readonly}
-        taskTemplate={GanttBar}
-        highlightTime={highlightTime}
-        init={init}
-      />
-    </Willow>
+    <div className="k-f7-gantt-frame" data-placed={placed ? "true" : undefined}>
+      <Willow fonts={false}>
+        <Gantt
+          tasks={tasks}
+          links={[]}
+          scales={scales}
+          columns={columns}
+          start={start}
+          end={end}
+          lengthUnit={scale}
+          {...(lens.cellWidth ? { cellWidth: lens.cellWidth } : {})}
+          {...(lens.cellHeight ? { cellHeight: lens.cellHeight } : {})}
+          {...(lens.scaleHeight ? { scaleHeight: lens.scaleHeight } : {})}
+          readonly={readonly}
+          taskTemplate={GanttBar}
+          highlightTime={highlightTime}
+          init={init}
+        />
+      </Willow>
+    </div>
   );
 }

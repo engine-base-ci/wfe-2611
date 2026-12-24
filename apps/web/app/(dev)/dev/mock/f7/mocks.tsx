@@ -5,6 +5,7 @@
 import type { Theme } from "@/lib/theme";
 import type { MockEntry } from "./types";
 import { NOTICE_RENDERS } from "./states/notice";
+import { GANTT_CTX_MOCKS } from "./states/gantt-ctx";
 import { OVERVIEW_MOCKS } from "./states/overview";
 import { SAVED_MOCKS } from "./states/saved";
 import { STOPPED_MOCKS } from "./states/stopped";
@@ -13,7 +14,9 @@ export type { MockEntry } from "./types";
 
 const BODIES: Record<string, MockEntry["render"]> = {
   ...NOTICE_RENDERS,
-  ...Object.fromEntries([...OVERVIEW_MOCKS, ...SAVED_MOCKS, ...STOPPED_MOCKS].map((m) => [m.id, m.render])),
+  ...Object.fromEntries(
+    [...OVERVIEW_MOCKS, ...GANTT_CTX_MOCKS, ...SAVED_MOCKS, ...STOPPED_MOCKS].map((m) => [m.id, m.render]),
+  ),
 };
 
 function renderOf(id: string): MockEntry["render"] {
@@ -222,6 +225,16 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-482",
     widths: [1440],
     render: renderOf("f7-gantt-nodate"),
+  },
+  {
+    id: "f7-gantt-ctx",
+    screen: "tickets",
+    label:
+      "絞り込みの外の親（字を薄く・点線の帯・親子の段はそのまま・押すと開く・期間は動かせない・期間は開始から期限まで）",
+    ticket: "K-1592",
+    leaf: "K-1592",
+    widths: [1440],
+    render: renderOf("f7-gantt-ctx"),
   },
   {
     id: "f7-hold-view",

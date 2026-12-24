@@ -1,7 +1,7 @@
 // v1.0.4 K-1448（R8・D-128.195）「ガントの上に、一覧と同じ検索条件の帯（FilterBand）を置く。頭の担当者の選びを外し、まとめ方を共通の選ぶ欄にする。
 //   帯の条件を棒の読みと開始・期限が無いものの読みの両方に付ける」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/v104-controls/gantt-filter（写し .ticket-flow/out/v1.0.4/controls/shots/gantt-filter*）。
-//   口は一覧の listTickets だけ（棒：due_from・fields=start_on・sort=due_on・limit=100／期限なし：due=none・done=false・limit=50）。帯の欄は K-1446 の URL の欄と言葉（q）。
+//   口は一覧の listTickets だけ（棒：fields=start_on・sort=due_on・limit=100・期間の窓 due_from は付けない〈K-1592〉／期限なし：due=none・done=false・limit=50）。帯の欄は K-1446 の URL の欄と言葉（q）。
 //   網の手前で差し替える（f7-list-mock.ts の mockMine・priorities-mock.ts）。時計は 2026-11-02 月曜 10:00 日本時間に止める。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
@@ -121,7 +121,7 @@ test("K1448-UI-003 帯で絞ると、棒の読みと開始・期限が無いも�
   await expect.poll(() => lastOf(g.bars)["assignee_id"]).toBeUndefined();
 });
 
-test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの両方を 1 回ずつ読み直す。「次へ」で範囲を送ると棒だけ読み直し、期限なしは読まない", async ({
+test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの両方を 1 回ずつ読み直す。目盛りを替える・「今日」を押すのはどちらも読み直さない（期間は出す物の開始から期限まで・前へ／次へは K-1592 で無くした）", async ({
   page,
 }) => {
   const { g } = await setup(page);
@@ -132,10 +132,14 @@ test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの�
   await expect.poll(() => g.bars.length).toBe(2);
   await expect.poll(() => g.none.length).toBe(2);
   await expect.poll(() => lastOf(g.none)["assignee_ids"]).toBe(ME);
-  await tools(page).getByRole("button", { name: "次へ", exact: true }).click();
-  await expect.poll(() => g.bars.length).toBe(3);
-  await expect.poll(() => lastOf(g.bars)["assignee_ids"]).toBe(ME);
-  await expect.poll(() => g.none.length).toBe(2);
+  const seg = tools(page).getByRole("group", { name: "目盛り", exact: true });
+  await seg.getByRole("button", { name: "週", exact: true }).click();
+  await expect(seg.getByRole("button", { name: "週", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await tools(page).getByRole("button", { name: "今日", exact: true }).click();
+  await expect(bar(page, "EG-126")).toBeVisible();
+  expect(g.bars.length).toBe(2);
+  expect(lastOf(g.bars)["assignee_ids"]).toBe(ME);
+  expect(g.none.length).toBe(2);
 });
 
 test("K1448-UI-005 言葉の欄：「請求」と打つと、打つのをやめてから棒と期限なしの読みに q＝請求（URL には載せない）", async ({

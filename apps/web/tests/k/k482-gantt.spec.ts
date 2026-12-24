@@ -2,7 +2,7 @@
 //   正のモック：/dev/mock/f7 の f7-gantt・f7-gantt-move・f7-gantt-nodate・f7-hold-view（幅 1440 だけ・本番と同じ部品 features/F7/gantt・代表 OK 待ち）。
 //   本体は svar-gantt（@svar-ui/react-gantt・MIT）。有料の機能（markers・groupBy・unscheduledTasks）は使わない。棒を動かす操作は api.intercept("update-task") で取り、
 //   確かめの小窓（MoveImpactDialog）に渡す（やめれば棒は元の位置のまま・「動かす」で口に送り、読み直して描く）。
-//   口：棒の行は listTickets（view=all・scope_id・due_from＝見える範囲の最初の日・fields=start_on・sort=due_on・limit=100・K-473）を next_cursor が無くなるまで。
+//   口：棒の行は listTickets（view=all・scope_id・fields=start_on・sort=due_on・limit=100・K-473）を next_cursor が無くなるまで。期間の窓（due_from）は付けない（K-1592：期間は出す物の開始から期限まで）。
 //   開始・期限が無いものは due=none（仮の名前・K-473 に足してもらう物・K-482 の md「PM に確かめたいこと」1）。保留の理由と再開の条件は getTicket の hold（K-387）。
 //   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・start_on・due_reason・expected_due_on・expected_start_on・K-483。E-DUE-001・002・005〜008 と E-VAL-028・E-VAL-012〈E-DUE-003 は欠番・E-VAL-028 と E-VAL-012 は段 5 の K-437 が定義・どちらも 409・欄なし〉）。
 //   外枠・一覧・口は前からの土台 list-mock.ts と K-478 の f7-list-mock.ts。固定の待ちは使わない。時計は page.clock で固定（2026-11-02 月曜 10:00 日本時間）。
@@ -186,7 +186,7 @@ async function dragBar(page: Page, b: Locator, dx: number) {
 }
 const left = async (b: Locator) => (await b.boundingBox())!.x;
 
-test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガント」が今いる・左の表の見出しは 件名・担当者・状態・棒が出る。棒の口は 1 回（view=all・scope_id・due_from＝見える範囲の最初の日 2026-10-26・fields=start_on・sort=due_on・limit=100）・期限なしの口は 1 回（due=none・done=false）・保留の口（getTicket）は 0 回・書く口は 0 回", async ({
+test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガント」が今いる・左の表の見出しは 件名・担当者・状態・棒が出る。棒の口は 1 回（view=all・scope_id・fields=start_on・sort=due_on・limit=100・due_from は付けない〈K-1592〉）・期限なしの口は 1 回（due=none・done=false）・保留の口（getTicket）は 0 回・書く口は 0 回", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -199,11 +199,11 @@ test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガ�
   expect(queryOf(c.list[0]!)).toMatchObject({
     view: "all",
     scope_id: SALES,
-    due_from: "2026-10-26",
     fields: "start_on",
     sort: "due_on",
     limit: "100",
   });
+  expect(queryOf(c.list[0]!)["due_from"]).toBeUndefined();
   expect(c.none).toHaveLength(1);
   expect(queryOf(c.none[0]!)).toMatchObject({ due: "none", done: "false", scope_id: SALES });
   expect(c.tickets).toEqual([]);
@@ -224,7 +224,7 @@ test("K482-UI-002 行と棒：親の下に子が並ぶ（親は「【親】」�
   await expect(page.locator(".wx-weekend").first()).toBeVisible();
 });
 
-test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒の幅が替わり（週 72・月 96 のセル）、口は見える範囲で読み直す。「前へ」「次へ」「今日」で範囲が動き、口の due_from が替わる。今の目盛りは押した形", async ({
+test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒の幅が替わり（週 72・月 96 のセル）、今の目盛りは押した形。期間は出す物の開始から期限までなので、目盛りと「今日」では口を読み直さない。「前へ」「次へ」は無い（K-1592）", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -234,13 +234,14 @@ test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒�
   const before = c.list.length;
   await seg.getByRole("button", { name: "週", exact: true }).click();
   await expect(seg.getByRole("button", { name: "週", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => c.list.length).toBeGreaterThan(before);
+  await seg.getByRole("button", { name: "月", exact: true }).click();
+  await expect(seg.getByRole("button", { name: "月", exact: true })).toHaveAttribute("aria-pressed", "true");
   await seg.getByRole("button", { name: "日", exact: true }).click();
-  const first = queryOf(c.list[c.list.length - 1]!)["due_from"];
-  await tools(page).getByRole("button", { name: "次へ", exact: true }).click();
-  await expect.poll(() => queryOf(c.list[c.list.length - 1]!)["due_from"]).not.toBe(first);
+  await expect(seg.getByRole("button", { name: "日", exact: true })).toHaveAttribute("aria-pressed", "true");
   await tools(page).getByRole("button", { name: "今日", exact: true }).click();
-  await expect.poll(() => queryOf(c.list[c.list.length - 1]!)["due_from"]).toBe("2026-10-26");
+  expect(c.list.length).toBe(before);
+  for (const name of ["前へ", "次へ"])
+    await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);
 });
 
 test("K482-UI-004 まとめ方・担当者：まとめ方は共通の選ぶ欄で「親子」（選んだ形）・「担当者」「節目」は押せない項目（aria-disabled）。担当者は上の検索条件の帯で選び（v1.0.4 K-1448）、人を選ぶと口に assignee_ids が付いて読み直す", async ({
@@ -576,16 +577,22 @@ test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャート
   }
 });
 
-test("K482-UI-019 キーボード：道具のボタン（今日・前へ・次へ・目盛り）に Tab で届き Enter で押せる。確かめの小窓は Esc で閉じて（やめる・口に 0 回）、棒は元の位置のまま", async ({
+test("K482-UI-019 キーボード：道具のボタン（今日・目盛り）に Tab で届き Enter で押せる（前へ・次へは K-1592 で無くした）。確かめの小窓は Esc で閉じて（やめる・口に 0 回）、棒は元の位置のまま", async ({
   page,
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
   await tools(page).getByRole("button", { name: "今日", exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(tools(page).getByRole("button", { name: "前へ", exact: true })).toBeFocused();
+  const seg = tools(page).getByRole("group", { name: "目盛り", exact: true });
+  await expect(seg.getByRole("button", { name: "日", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(tools(page).getByRole("button", { name: "次へ", exact: true })).toBeFocused();
+  await expect(seg.getByRole("button", { name: "週", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(seg.getByRole("button", { name: "週", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(seg.getByRole("button", { name: "日", exact: true })).toHaveAttribute("aria-pressed", "true");
   const x0 = await left(bar(page, "EG-126"));
   await dragBar(page, bar(page, "EG-126"), 3 * DAY);
   await expect(dlg(page)).toBeVisible();
