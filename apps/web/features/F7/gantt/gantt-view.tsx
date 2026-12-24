@@ -290,12 +290,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
         onToday={onToday}
       />,
     );
-  if (!everHad.current && !filtered)
-    return wrap(
-      <div className="k-list-body">
-        <ViewEmpty view="gantt" />
-      </div>,
-    );
+  if (!everHad.current && !filtered) return wrap(<ViewEmpty view="gantt" />);
 
   const hold = hoverId ? holds.get(hoverId) : undefined;
   const holdRow = hoverId ? byId.get(hoverId) : undefined;
