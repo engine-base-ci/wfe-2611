@@ -288,7 +288,7 @@ begin
    where s.ticket_id = p_ticket and s.tenant_id = v_tenant and s.section_key = 'body' and s.deleted_at is null;
   v_body := coalesce(v_body, jsonb_build_object('doc', jsonb_build_object('type', 'doc', 'content', '[]'::jsonb), 'text', '', 'version', 0));
 
-  -- 会社の項目：マスタ（並びと鍵 7）に消していない値を付ける（無ければ null）
+  -- 追加項目：マスタ（並びと鍵 7）に消していない値を付ける（無ければ null）
   select coalesce(jsonb_agg(m.f || jsonb_build_object('value', v.value) order by m.n), '[]'::jsonb) into v_fields
     from jsonb_array_elements(app.ticket_field_master(t.kind_id)) with ordinality as m(f, n)
     left join ticket_field_values v
