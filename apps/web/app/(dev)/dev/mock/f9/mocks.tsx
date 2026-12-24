@@ -139,6 +139,15 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-684",
     leaf: "K-684",
   },
+  // 下の 1 つは、ページを足した直後の形（K-1599・見た目は前からの部品だけ・字は仮）
+  {
+    id: "kn-added",
+    no: "1-7",
+    screen: "knowledge",
+    label: "ページを足した直後（親のフォルダが開き、木に新しいページが下書きの印で出る）",
+    ticket: "K-1599",
+    leaf: "K-1599",
+  },
   {
     id: "tk-guard",
     no: "12",
