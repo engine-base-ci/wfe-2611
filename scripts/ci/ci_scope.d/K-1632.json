@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "packages/db/test/k1632_order_free.test.ts": "packages/db/migrations の全部（運営の会社に行を置く文を拾う）・packages と apps の src と test の全部（会社を直に全部消す文が無いか）・.github/workflows/ci.yml（関わる単体の試験を組に分けているか）・vitest.config.ts（直列で流すか）・apps/api/test と packages/db/test の試験の全部（外枠の口を呼ぶ試験が準備で片付けを通すか）を読む。DB を使う試験なので db の組で流れ、2 段目の単体の全部では必ず流れる・K-1632"
+ }
+}

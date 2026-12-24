@@ -10213,7 +10213,8 @@
   "apps/api/test/mcp/k1606-cards.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1532 の run-tools.test.ts と同じ形）・K-1606",
   "apps/api/test/mcp/k1608-tickets-batch.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate,ticket-labels}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1606 の k1606-cards.test.ts と同じ形）・K-1608",
   "apps/api/test/mcp/k1608-tickets-batch-db.test.ts": "道具の本体 apps/api/src/mcp/tools/tickets_batch.ts を試験の本体で動的 import で読む（k1526.kit.ts の道具の読み方と同じ形）・K-1608",
-  "apps/api/test/mcp/k1609-markdown-body.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/{tickets,find}.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1600 と同じ形）・K-1609"
+  "apps/api/test/mcp/k1609-markdown-body.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/{tickets,find}.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1600 と同じ形）・K-1609",
+  "packages/db/test/k1632_order_free.test.ts": "packages/db/migrations の全部（運営の会社に行を置く文を拾う）・packages と apps の src と test の全部（会社を直に全部消す文が無いか）・.github/workflows/ci.yml（関わる単体の試験を組に分けているか）・vitest.config.ts（直列で流すか）・apps/api/test と packages/db/test の試験の全部（外枠の口を呼ぶ試験が準備で片付けを通すか）を読む。DB を使う試験なので db の組で流れ、2 段目の単体の全部では必ず流れる・K-1632"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",

@@ -26,7 +26,7 @@ const doneRows = (page: Page) => main(page).locator("li.k-room-act:not(.k-room-m
 const CAL_TOOLS = ["前の月", "次の月", "今日", "月"] as const;
 /** 同じく、カレンダーの選ぶ欄（KSelect の引き金 combobox の名前）。担当者は K-1447 で頭の道具から検索条件の帯に移ったので入れない（K-1447 が運んで替えた） */
 const CAL_PICKS = ["並べる日付"] as const;
-/** ガントのボタン（「表示設定」は前から押せない形なので入れない。目盛りは別に全部見る） */
+/** ガントのボタン（「表示設定」は K-1582 で外した。目盛りは別に全部見る） */
 const GANTT_TOOLS = ["今日", "前へ", "次へ"] as const;
 /** ガントの選ぶ欄（KSelect の引き金 combobox の名前）。担当者は K-1448 で帯に移ったので入れない（K-1448 が運んで替えた） */
 const GANTT_PICKS = ["まとめ方"] as const;
@@ -306,7 +306,7 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
     await expect(calTools(page).locator("b")).toHaveText(monthText(1));
   });
 
-  test("K1406-UI-009 ガントでチケットの口を待つ間（案 B・answer=d467f54b07d4）：道具の帯（今日・前へ・次へ・目盛り・まとめ方）は見えて押せない形（ネイティブの disabled・まとめ方は KSelect の引き金）・道具に担当者の選びは無い（K-1448 で帯へ）、［開始・期限が無い］は数なしで押せない形・棒の箱 1・ガントの棒 0。答えで棒の箱 0・今日・前へ・次へ・目盛り・まとめ方は押せる形", async ({
+  test("K1406-UI-009 ガントでチケットの口を待つ間（案 B・answer=d467f54b07d4）：道具の帯（今日・前へ・次へ・目盛り・まとめ方）は見えて押せない形（ネイティブの disabled・まとめ方は KSelect の引き金）・道具に担当者の選びは無い（K-1448 で帯へ）、［期限なし］（K-1582 で名前を替えた）は数なしで押せない形・棒の箱 1・ガントの棒 0。答えで棒の箱 0・今日・前へ・次へ・目盛り・まとめ方は押せる形", async ({
     page,
   }) => {
     await mockMine(page);
@@ -315,8 +315,8 @@ test.describe("K-1406 カレンダー・ガント・概要", () => {
     await expect(ganttTools(page)).toBeVisible();
     await expect(ganttTools(page).getByRole("button", { name: "今日", exact: true })).toBeVisible();
     await expect(ganttTools(page).getByRole("group", { name: "目盛り", exact: true })).toBeVisible();
-    const noDate = ganttTools(page).getByRole("button", { name: /^開始・期限が無い/ });
-    await expect(noDate).toHaveText("開始・期限が無い");
+    const noDate = ganttTools(page).getByRole("button", { name: /^期限なし/ });
+    await expect(noDate).toHaveText("期限なし");
     await expect(noDate).toHaveJSProperty("disabled", true);
     await expect(boxes(page)).toHaveCount(1);
     await expect(page.locator(".wx-bar")).toHaveCount(0);
