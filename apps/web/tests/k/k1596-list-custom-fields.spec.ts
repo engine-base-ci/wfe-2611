@@ -163,7 +163,7 @@ test("K1596-UI-001 追加項目が 1 つも無い会社：帯に追加項目の�
   const row = await openBuilderRow(page);
   const names = await kOptions(page, row.getByRole("combobox", { name: "項目", exact: true }));
   expect(names).toEqual(["担当者", "状態", "種別", "期限", "分類"]);
-  expect(m.listCalls.every((q) => !q.has("cf") && !q.has("cf_fields"))).toBe(true);
+  expect(m.listCalls.some((q) => q.has("cf") || q.has("cf_fields"))).toBe(false);
 });
 
 test("K1596-UI-002 追加項目がある会社：帯に選ぶ型の追加項目ごとの欄が 1 つずつ（作業の区分・札・マスタの並び・何も選ばないと「すべて」）・文字の型（メモ）は帯に出ない。開くとその項目の選択肢が並びの順。種別の口は 1 回だけ（追加項目のために口を足さない）", async ({
@@ -185,7 +185,7 @@ test("K1596-UI-002 追加項目がある会社：帯に選ぶ型の追加項目�
     );
   expect(names.indexOf("作業の区分")).toBeGreaterThan(-1);
   expect(names.indexOf("札")).toBe(names.indexOf("作業の区分") + 1);
-  expect(k.reads).toBe(1);
+  await expect.poll(() => k.reads).toBe(1);
 });
 
 test("K1596-UI-003 選ぶ：作業の区分で 1 つ選ぶと口と URL に cf=<項目>:<選択肢>・2 つ目も選ぶと同じ項目の後ろに並ぶ（どれか）・別の追加項目（札）も選ぶとコンマでつながる（かつ）。選んだ物を全部外すと cf は欄ごと外れ「すべて」に戻る", async ({
@@ -207,7 +207,7 @@ test("K1596-UI-003 選ぶ：作業の区分で 1 つ選ぶと口と URL に cf=<
   await expect.poll(() => lastOf(m.listCalls)["cf"]).toBeUndefined();
   await expectArrived(page, (u) => !u.searchParams.has("cf"));
   await expect(work(page)).toContainText("すべて");
-  expect(m.listCalls.every((q) => !q.has("cf_fields"))).toBe(true);
+  expect(m.listCalls.some((q) => q.has("cf_fields"))).toBe(false);
 });
 
 test("K1596-UI-004 URL に cf を付けて直に開く：最初の一覧の口から cf が付き（絞りなしを先に読まない）、欄に選んだ選択肢の名前。ほかの帯の欄（種別）を替えても cf は残る", async ({
@@ -215,13 +215,13 @@ test("K1596-UI-004 URL に cf を付けて直に開く：最初の一覧の口�
 }) => {
   const { m } = await setup(page, `${ALL}&cf=${WORK}:${FIX},${TAGS}:${TAG_A}:${TAG_B}`);
   await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
-  expect(queryOf(m.listCalls[0]!)["cf"]).toBe(`${WORK}:${FIX},${TAGS}:${TAG_A}:${TAG_B}`);
+  await expect.poll(() => m.listCalls[0]?.get("cf")).toBe(`${WORK}:${FIX},${TAGS}:${TAG_A}:${TAG_B}`);
   await expect(work(page)).toContainText("バグ・改修・更新");
   await expect(tags(page)).toContainText("A");
   await expect(tags(page)).toContainText("B");
   await kPickMany(page, field(page, "種別"), ["QA"]);
   await expect.poll(() => lastOf(m.listCalls)["kind_ids"]).toBe(KIND_QA);
-  expect(lastOf(m.listCalls)["cf"]).toBe(`${WORK}:${FIX},${TAGS}:${TAG_A}:${TAG_B}`);
+  await expect.poll(() => lastOf(m.listCalls)["cf"]).toBe(`${WORK}:${FIX},${TAGS}:${TAG_A}:${TAG_B}`);
 });
 
 test("K1596-UI-005 マスタに無い物・形の外：無い追加項目・無い選択肢・文字の型の追加項目が入った cf で開くと、マスタを読んでから在る分だけの cf で一覧の口を読む（古い cf のままの読みが 1 回も無い＝一瞬の 0 件を出さない）・URL も在る分だけ。uuid でない cf は最初の口から送らず URL からも落とす・「読み込めませんでした。」は出ない", async ({
@@ -230,15 +230,15 @@ test("K1596-UI-005 マスタに無い物・形の外：無い追加項目・無�
   const { m } = await setup(page, `${ALL}&cf=${WORK}:${FIX}:${GONE},${GONE}:${FIX},${NOTE}:${FIX}`);
   await expectArrived(page, (u) => u.searchParams.get("cf") === `${WORK}:${FIX}`);
   await expect(work(page)).toContainText("バグ・改修・更新");
-  expect(m.listCalls.length).toBeGreaterThan(0);
-  expect(m.listCalls.map((q) => q.get("cf"))).toEqual(m.listCalls.map(() => `${WORK}:${FIX}`));
+  await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
+  expect(m.listCalls.some((q) => q.get("cf") !== `${WORK}:${FIX}`)).toBe(false);
   await expect(unshown(page)).toHaveCount(0);
   await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
 
   const other = await page.context().newPage();
   const s = await setup(other, `${ALL}&cf=work:fix`);
   await expect.poll(() => s.m.listCalls.length).toBeGreaterThan(0);
-  expect(queryOf(s.m.listCalls[0]!)["cf"]).toBeUndefined();
+  expect(s.m.listCalls.slice(0, 1).some((q) => q.has("cf"))).toBe(false);
   await expectArrived(other, (u) => !u.searchParams.has("cf"));
   await expect(other.getByText("読み込めませんでした。")).toHaveCount(0);
   await other.close();
@@ -279,7 +279,7 @@ test("K1596-UI-013 第 1 段：追加項目がある会社でも、表示設定�
   await page.keyboard.press("Escape");
   await kPickMany(page, work(page), ["スキルの更新"]);
   await expect.poll(() => lastOf(m.listCalls)["cf"]).toBe(`${WORK}:${SKILL}`);
-  expect(m.listCalls.every((q) => !q.has("cf_fields"))).toBe(true);
+  expect(m.listCalls.some((q) => q.has("cf_fields"))).toBe(false);
   expect(await storedKeys(page)).toEqual([STORE_HEAD]);
 
   const mine = await page.context().newPage();
@@ -289,7 +289,7 @@ test("K1596-UI-013 第 1 段：追加項目がある会社でも、表示設定�
   await expect(rowsOf(mine)).toHaveCount(3);
   await settingsBtn(mine).click();
   await expect(customGroup(mine)).toHaveCount(0);
-  expect(mm.listCalls.every((q) => !q.has("cf_fields"))).toBe(true);
+  expect(mm.listCalls.some((q) => q.has("cf_fields"))).toBe(false);
   await mine.close();
 });
 
@@ -377,8 +377,8 @@ test("K1596-UI-017 種別の口が 503 で URL に cf：帯に「追加項目：
   await expect(unshown(page)).toContainText("追加項目：指定あり");
   await expect(work(page)).toHaveCount(0);
   await expectArrived(page, (u) => u.searchParams.get("cf") === cf);
-  expect(m.listCalls.length).toBeGreaterThan(0);
-  expect(m.listCalls.every((q) => q.get("cf") === cf)).toBe(true);
+  await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
+  expect(m.listCalls.some((q) => q.get("cf") !== cf)).toBe(false);
   await unshown(page).getByRole("button", { name: "外す", exact: true }).click();
   await expect.poll(() => lastOf(m.listCalls)["cf"]).toBeUndefined();
   await expectArrived(page, (u) => !u.searchParams.has("cf"));
@@ -399,7 +399,8 @@ test("K1596-UI-018 種別の口の答えを待つ間で URL に cf：帯に「�
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(work(page)).toContainText("バグ・改修・更新");
   await expect(unshown(page)).toHaveCount(0);
-  expect(m.listCalls.map((q) => q.get("cf"))).toEqual(m.listCalls.map(() => cf));
+  await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
+  expect(m.listCalls.some((q) => q.get("cf") !== cf)).toBe(false);
 });
 
 test("K1596-UI-019 自分に関わるもの（帯の無い見え方）に cf つきで入る：milestone_id と同じく、形の合う cf はそのまま口に付く（マスタを待たない・種別の口を cf のために呼ばない）・形の外の cf は送らず URL からも落とす・「読み込めませんでした。」は出ない", async ({
@@ -410,9 +411,9 @@ test("K1596-UI-019 自分に関わるもの（帯の無い見え方）に cf つ
   await mockKinds(page, WITH_FIELDS);
   await open(page, `/tickets?cf=${cf}&milestone_id=${GONE}`);
   await expect(rowsOf(page)).toHaveCount(3);
-  expect(queryOf(m.listCalls[0]!)["cf"]).toBe(cf);
-  expect(queryOf(m.listCalls[0]!)["milestone_id"]).toBe(GONE);
-  expect(queryOf(m.listCalls[0]!)["view"] ?? "mine").toBe("mine");
+  await expect.poll(() => m.listCalls[0]?.get("cf")).toBe(cf);
+  await expect.poll(() => m.listCalls[0]?.get("milestone_id")).toBe(GONE);
+  await expect.poll(() => m.listCalls[0]?.get("view") ?? "mine").toBe("mine");
   await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
 
   const other = await page.context().newPage();
@@ -420,7 +421,7 @@ test("K1596-UI-019 自分に関わるもの（帯の無い見え方）に cf つ
   await mockKinds(other, WITH_FIELDS);
   await open(other, "/tickets?cf=work:fix");
   await expect(rowsOf(other)).toHaveCount(3);
-  expect(mm.listCalls.every((q) => !q.has("cf"))).toBe(true);
+  expect(mm.listCalls.some((q) => q.has("cf"))).toBe(false);
   await expectArrived(other, (u) => !u.searchParams.has("cf"));
   await other.close();
 });
@@ -498,6 +499,9 @@ async function mockSaveView(page: Page) {
   });
   return bodies;
 }
+/** 保存の体の filters.params（無ければ空） */
+const savedParams = (body: Record<string, unknown> | undefined): Record<string, unknown> =>
+  ((body?.["filters"] as Record<string, unknown> | undefined)?.["params"] ?? {}) as Record<string, unknown>;
 
 test("K1596-UI-011 保存した見方：追加項目で絞って「検索条件を保存」→ 小窓の要約に「作業の区分：バグ・改修・更新」・保存の体の filters.params.cf が その値（cf_fields は入らない）", async ({
   page,
@@ -519,8 +523,7 @@ test("K1596-UI-011 保存した見方：追加項目で絞って「検索条件�
       scope_id: SALES,
       filters: { v: 1, view: "all", params: { cf: `${WORK}:${FIX}` } },
     });
-  const params = ((bodies[0]!["filters"] as Record<string, unknown>)["params"] ?? {}) as Record<string, unknown>;
-  expect("cf_fields" in params).toBe(false);
+  await expect.poll(() => "cf_fields" in savedParams(bodies[0])).toBe(false);
 });
 
 test("K1596-UI-020 500 字を超える cf も保存できる：追加項目 7 つで絞って（cf は 517 字）「検索条件を保存」→ 保存の体の filters.params.cf が同じ字のまま（切らない）・小窓が閉じる・誤りの字が出ない", async ({
@@ -539,8 +542,7 @@ test("K1596-UI-020 500 字を超える cf も保存できる：追加項目 7 �
   await dlg.getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg).toHaveCount(0);
   await expect.poll(() => bodies.length).toBe(1);
-  const params = ((bodies[0]!["filters"] as Record<string, unknown>)["params"] ?? {}) as Record<string, unknown>;
-  expect(params["cf"]).toBe(cf);
+  await expect.poll(() => savedParams(bodies[0])["cf"]).toBe(cf);
 });
 
 /** 頁の横の溢れ（document の scrollWidth − clientWidth）を数で測る */
