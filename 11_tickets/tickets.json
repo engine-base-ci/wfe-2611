@@ -79369,6 +79369,51 @@
     "完了の条件": "- 手元で 型・足した単体・木を見る検査が緑\n- PR の上の回で、1 段目 → 関門 → 2 段目 → `ci` の順に流れて緑。回の時間を PR に書く\n- 本線へは持ち主の確認の後に合わせる"
    },
    "file": "11_tickets/K-1590.md"
+  },
+  {
+   "id": "K-1607",
+   "title": "【共通】未ログインで設定の画面を開いたら、ログインへ案内し、入った後は元の画面へ戻す（1 つの部品・1 つの置き方）",
+   "milestone": "v1.0.7",
+   "area": "共通",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-051.2"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "canvas": [
+    "全部の組"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1607-settings-login-next.spec.ts"
+   ],
+   "changes": [
+    "apps/web/lib/auth/login-href.ts",
+    "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/index.ts",
+    "apps/web/lib/api/query.tsx",
+    "\"apps/web/app/(work)/settings/layout.tsx\"",
+    "\"apps/web/app/(work)/workspace/layout.tsx\"",
+    "\"apps/web/app/(work)/account/layout.tsx\"",
+    "\"apps/web/app/(app)/settings/layout.tsx\"",
+    "\"apps/web/app/(app)/settings/credentials/page.tsx\"",
+    "\"apps/web/app/(outside)/mfa-setup/layout.tsx\"",
+    "\"apps/web/app/(outside)/oauth/layout.tsx\"",
+    "apps/web/features/F3/credentials/credentials-screen.tsx",
+    "apps/web/features/F1/security/common.ts",
+    "apps/web/features/F1/security/security-screen.tsx",
+    "apps/web/features/oauth-consent/use-consent.ts",
+    "scripts/ci/ci_scope.d/K-1607.json"
+   ],
+   "sections": {
+    "目的": "未ログインで設定の画面を開いたら、ログインへ案内し、入った後は元の画面へ戻す（1 つの部品・1 つの置き方）。\n\n### 起きていたこと\n\n設定の画面に「入っていない時」の決まりが無く、頁ごとにたまたま起きる動きで案内していた（コードを読んで確かめた。この Mac では流していない）。\n\n| 道                          | 前の動き（入っていないで開く）                                                                                  | next の中身            |\n| --------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------- |\n| /settings/company           | 頁の口・外枠の口 getShell が 401 → ApiProvider が /login?next=… へ（決まりでなく、口がたまたま 401 を返すから） | 道＋問い               |\n| /settings/template-updates  | 同上（listKindTemplateUpdates・getShell の 401）                                                                | 道＋問い               |\n| /settings/credentials       | RequireSession が /login?next=… へ                                                                              | 道だけ（問いを落とす） |\n| /workspace/ticket-settings  | 役が空（[]）なので「この画面を見る権限がありません」を出す → 外枠の getShell の 401 で後から /login へ          | 道＋問い               |\n| /workspace/ai               | 同上（Denied を出してから getShell の 401）                                                                     | 道＋問い               |\n| /account・/account/ai       | getMe・getShell・口の 401 → ApiProvider                                                                         | 道＋問い               |\n| /mfa-setup                  | 頁が手元の印の有無を見て自分で /login?next=… へ                                                                 | 道＋問い               |\n| /oauth/consent?request=<印> | getOAuthConsent・getMe の 401 → ApiProvider（印の形が違うと口を呼ばず、ログインへ案内しない）                   | 道＋問い               |\n\n入った後（d）はどの道もログインの画面の afterLogin（同じ出どころの中の道だけ・K-259）で next へ戻る。2 段階の確かめの間も next は LoginForm が持つ。",
+    "実施事項": "直し（根：決まり 1 つ・部品 1 つ・置き方 1 つ）。\n\n- 決まり：ログインへ案内する道は `loginHref(今の道と問い)`（apps/web/lib/auth/login-href.ts）の 1 つ。RequireSession・ApiProvider の 401・設定の画面が自分で移す所（預けたログイン情報・ログインと安全・許可の画面）を全部これで作る。RequireSession も問いを持つ（前は道だけ）。\n- 部品：`RequireSession`。`wait=\"page\"` を足した：セッションを読む間は中身をそのまま描く（頁が自分の読み込み中の形を出す・K-1576 の形を変えない）。入っていないと分かったら中身を描かずに移す（「見る権限がありません」を出さない）。既定（hold）の動きは変えない。\n- `wait=\"page\"` が「入っていない」と決める時（読み直しで足した・2026-12-24）：セッションの口が答えられなかった時（落ちた・網が切れた・404。401 は除く）は決めずに中身を描く（置き場を足す前と同じ動き・口を作り物にした前からの試験 k318・k319・k338・k339・k1515・k1601 はセッションの口に 404・403 を返す）。載った時にもう「入っていない」を持っていた時（ログインの画面へ移した後に入って戻ると、セッションの見え方は読み直すまで前の答えのまま）は、読み直してから決める。hold は変えない。\n- 置き方：設定の画面の置き場ごとの layout.tsx（(work)/settings・(work)/workspace・(work)/account・(app)/settings・(outside)/mfa-setup・(outside)/oauth）に `<RequireSession wait=\"page\">` を 1 つ。預けたログイン情報の頁の中の RequireSession は外した（置き場の layout が受け持つ）。\n- next の確かめはログインの画面の afterLogin（K-259）のまま。外の URL へは移らない（K-259 の試験が持つ）。\n- 変えない物：ログインのちらつき（保留）・運営の側（/ops）・RequireSetup と RequireSession（hold）の待ちの形・新しい page.tsx。\n\n### CI の赤 2 つの直し（2026-12-24・PR #249 の 1 段目）\n\n- K1607-UI-003（/settings/credentials だけログインへ移らない）：実装の穴。この道だけ置き場の上に段の門 RequireSetup（(app)/layout.tsx）があり、段の門はセッションを読む間 中身を外す。`wait=\"page\"` は「載った時にもう入っていないを持っていたら読み直す」を部品の中の状態で持っていたので、読み直し（Better Auth は答えが無い時の読み直しを読み込み中に戻す）→ 段の門が中身を外す → 載り直す → また読み直し、の輪になり、いつまでも移らなかった。直し：読み直すのは「手元に印（kaname.token）があり、その印でまだ読み直しを始めていない時」だけにし、始めた印を部品の外（lib/auth/session.tsx の rereadFor）に持つ。印が無い人は読み直さずにすぐ移す（Bearer だけ・D-051.2）。載り直しても同じ答えを読み直さない。hold の動きと、ほかの置き場（上に中身を外す入れ物が無い）の動きは変えない。\n- K1607-UI-021（入った後も /login?next=%2Faccount のまま）：試験の前提の誤り。はじめの設定を終えていない人も、ログインの画面は afterLogin(next) の道へ送り、/account（(work)）は段の門の外なので、決まりは試験の期待どおり（実装は変えない）。赤の原因は口の上限：パスワードで入る口 signInWithPassword は IP ごと 1 分 10 回（契約の rateLimit・key ip・直近 60 秒で数える）。このファイルは 1 つの IP から続けて入り、021 が直近 60 秒の 11 回目で 429 になりログインの画面に留まった（003 が通るようになると 020 も 11 回目に当たる）。直し：試験ごとに別の届く元にする（tests/\\_lib/newcomer.ts の ownIp・頭 x-forwarded-for を足すだけで答えは作らない・K-855 の試験と同じ道具）。期待は変えていない。上限そのものは口の単体の試験が持つ。",
+    "テスト仕様": "試験（apps/web/tests/k/k1607-settings-login-next.spec.ts・実 Chrome・本物の口と DB）。\n\n| ID                | 見ること                                                                                                                                                                                                                                                                                                                                                   |\n| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| K1607-UI-001〜010 | 道の表の 10 本（/settings/company・/settings/template-updates・/settings/credentials・/workspace/ticket-settings・同 ?tab=fields・/workspace/ai・/account・/account/ai・/mfa-setup・/oauth/consent?request=<印>）：未ログインで開くと /login?next=<元の道と問い>・その間に「見る権限がありません」を出さない・メールとパスワードで入ると元の道と問いに戻る |\n| K1607-UI-020      | 2 段階の確かめを挟む：6 けたの段でも next を持ち、入ると元の道と問いに戻る                                                                                                                                                                                                                                                                                 |\n| K1607-UI-021      | はじめの設定を終えていない人：/account に戻る（段の門の外）                                                                                                                                                                                                                                                                                                |\n| K1607-UI-900      | 置き場は全部 layout.tsx を持つ・置き場の page.tsx は道の表に全部載る・表にあって頁の無い道も無い（今後 1 つでもずれたら赤）                                                                                                                                                                                                                                |",
+    "完了の条件": "- 上の「テスト仕様」の試験（K1607-UI-001〜010・K1607-UI-020・K1607-UI-021・K1607-UI-900）が緑\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1607.md"
   }
  ]
 }
