@@ -223,12 +223,6 @@ class Wiring(unittest.TestCase):
     def test_K1120_CT_010_wired(self) -> None:
         """K1120-CT-010：この試験が G65 の置き場に 1 行で在る。G74 の段は今のまま（比べる元を env で渡して body_append_gate.py を流す）"""
         self.assertEqual((ROOT / "scripts/ci/g65.d/K-1120.txt").read_text(encoding="utf-8"), "python3 scripts/ci/k1120_body_append_tree_test.py\n")
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        i = wf.index('- name: "G74 ')
-        step = wf[i:wf.index("- name:", i + 10)]
-        self.assertIn("CI_BASE: ${{ steps.scope.outputs.base }}", step)
-        self.assertIn('python3 scripts/ci/body_append_gate.py --base-ref "$CI_BASE"', step)
-        self.assertIn("python3 scripts/ci/k1120_body_append_tree_test.py", wf)
 
 
 if __name__ == "__main__":

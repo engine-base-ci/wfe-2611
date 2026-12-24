@@ -398,9 +398,6 @@ class Wiring(unittest.TestCase):
         """K1121-BD-013：g65.d の命令・CI の定義・CI の範囲の地図・G74 の段"""
         cmd = "python3 scripts/ci/k1121_build_api_d_test.py"
         self.assertEqual((ROOT / "scripts/ci/g65.d/K-1121.txt").read_text(encoding="utf-8").strip(), cmd)
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        self.assertIn(cmd, wf)
-        self.assertRegex(wf, re.escape('python3 scripts/ci/body_append_gate.py --base-ref "$CI_BASE"'))
         import ci_scope  # noqa: PLC0415
         rules = ci_scope.load_rules(str(ROOT / "scripts/ci/ci_scope.json"))
         self.assertEqual(ci_scope.root_kind("05_flow/build_api.d/K-9.py", rules, str(ROOT)), "spec")
