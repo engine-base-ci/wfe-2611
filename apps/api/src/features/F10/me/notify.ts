@@ -241,11 +241,22 @@ function patchOf(input: Body, timezone: string): Body {
   return out;
 }
 
+/** 送られたままの体の静かにする時間の誤り（K1593-API-006）。入口は字を NFKC と前後の空白で揃えてから渡すので、
+ *  全角の「２２:００」が 22:00 として通ってしまう。時刻と曜日は画面が選ぶ機械の値なので、揃える前の字で同じ決まりを確かめる */
+async function rawQuietIssue(a: HookArgs): Promise<HookReply | null> {
+  const raw = (await a.c.req.json().catch(() => null)) as unknown;
+  const quiet = isObject(raw) ? raw["quiet_hours"] : undefined;
+  const qi = isObject(quiet) ? quietIssue(quiet) : null;
+  return qi ? invalid(qi[0], qi[1]) : null;
+}
+
 export function createUpdateNotificationSettings(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
     // 入口の前処理を通った体をもう一度確かめる（口の 2 層目）
     const again = inputUpdate(a.input);
     if ("reply" in again) return again.reply;
+    const rawIssue = await rawQuietIssue(a);
+    if (rawIssue) return rawIssue;
     const ws = typeof a.input["workspace_id"] === "string" ? a.input["workspace_id"] : null;
     let v: Stored | null;
     try {
