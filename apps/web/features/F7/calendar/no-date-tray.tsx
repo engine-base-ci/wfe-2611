@@ -1,6 +1,6 @@
 "use client";
 // 期限が決まっていないもの（キャンバス Calendar の右の列・GtNoDate の小窓）。カレンダーとガントで同じ部品を使う。
-//   calendar：右の列。カレンダーの日へつかんで置くと期限が決まる。gantt：ツールバーの下に開く小窓。「日を入れる」で期限を決める（つかんで落とす案内は出さない・落とす操作は作らない）。
+//   calendar：右の列。カレンダーの日へつかんで置くと期限が決まる。gantt：ツールバーの下に開く小窓（名前と題は本番の nodate-panel と同じ「期限なし」・K-1582）。「日を入れる」で期限を決める（つかんで落とす案内は出さない・落とす操作は作らない）。
 //   つかむ・日を入れるは本番の葉が動かす。ここは並べるだけ
 import { GripVertical } from "lucide-react";
 import type { DragEvent } from "react";
@@ -73,8 +73,8 @@ export function NoDateTray({ variant, items, more, failed, onDragItem }: NoDateT
     );
   }
   return (
-    <section className="k-f7-calendar-tray-panel" role="dialog" aria-label="開始・期限が無いもの">
-      <h2 className="k-f7-calendar-tray-panel-title">開始・期限が無い {items.length} 件</h2>
+    <section className="k-f7-calendar-tray-panel" role="dialog" aria-label="期限なし">
+      <h2 className="k-f7-calendar-tray-panel-title">期限なし {items.length} 件</h2>
       <ul className="k-f7-calendar-tray-list">
         {items.map((n) => (
           <li key={n.number} className="k-f7-calendar-tray-row">

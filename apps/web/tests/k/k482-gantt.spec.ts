@@ -431,17 +431,17 @@ test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで�
   expect(Math.abs((await left(b)) - x0)).toBeLessThan(2);
 });
 
-test("K482-UI-013 開始・期限が無いもの：ボタン「開始・期限が無い 4 件」を押すと、すぐ下に小窓（「開始・期限が無いもの」・行は 番号と題名・「日を入れる」）。押している間は aria-expanded。もう一度押すか Esc で閉じる。ここでは日をつかんで落とす操作は出さない（案内の字も出さない）", async ({
+test("K482-UI-013 開始・期限が無いもの：ボタン「期限なし 4 件」（K-1582 で名前を替えた）を押すと、すぐ下に小窓（「期限なし」・行は 番号と題名・「日を入れる」）。押している間は aria-expanded。もう一度押すか Esc で閉じる。ここでは日をつかんで落とす操作は出さない（案内の字も出さない）", async ({
   page,
 }) => {
   await setup(page);
   await openGantt(page);
-  const btn = tools(page).getByRole("button", { name: "開始・期限が無い 4 件", exact: true });
+  const btn = tools(page).getByRole("button", { name: "期限なし 4 件", exact: true });
   await btn.click();
   await expect(btn).toHaveAttribute("aria-expanded", "true");
   const tray = page
-    .getByRole("dialog", { name: "開始・期限が無い 4 件", exact: true })
-    .or(page.getByRole("dialog", { name: "開始・期限が無いもの", exact: true }));
+    .getByRole("dialog", { name: "期限なし 4 件", exact: true })
+    .or(page.getByRole("dialog", { name: "期限なし", exact: true }));
   await expect(tray).toContainText("EG-131");
   await expect(tray).toContainText("展示会の出展を決める");
   await expect(tray).not.toContainText("つかんでガントの日へ落とす");
@@ -455,7 +455,7 @@ test("K482-UI-014 日を入れる：「EG-131 に日を入れる」を押すと�
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
-  await tools(page).getByRole("button", { name: "開始・期限が無い 4 件", exact: true }).click();
+  await tools(page).getByRole("button", { name: "期限なし 4 件", exact: true }).click();
   await page.getByRole("button", { name: "EG-131 に日を入れる", exact: true }).click();
   const d = page.getByRole("dialog", { name: "期限を決めますか", exact: true });
   await d.getByRole("textbox", { name: "期限", exact: true }).fill("2026-11-12");
@@ -657,7 +657,7 @@ test("K482-UI-020 モック gantt-filter（v104-controls・帯の下のガント
   await run("f7-gantt-nodate", NODATE_PAIRS, async (p) => {
     await setup(p);
     await openGantt(p);
-    await tools(p).getByRole("button", { name: "開始・期限が無い 4 件", exact: true }).click();
+    await tools(p).getByRole("button", { name: "期限なし 4 件", exact: true }).click();
   });
   await run("f7-hold-view", HOLD_PAIRS, async (p) => {
     await setup(p);
