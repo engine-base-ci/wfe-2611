@@ -7,6 +7,10 @@
 //       開いた案を置くときは、そのプランの前の開いた案を消した印にする（1 つのプランに開いた案は 1 つ・K-988）
 //     ・restorePlans：試験がプランの行（値段・今の版）や版の行を変えたら、afterAll で元に戻す（共用の DB・G-10）
 //   案の行は消せない（0076 の revoke delete）ので、afterAll では管理者の接続で消す
+//     ・始める前に settlePlanStage（packages/db/src/seeds.ts）を 1 回通す：前の試験が同じ DB に残した「開いた案」と
+//       「値段を決めるを持つ運営の人」を効かなくする（K-1632）。値段の案の試験が頼る前提はこの 1 つの関数だけが作り、
+//       どの順・どの組で流れても同じ所から始まる。外した plan_decide は close で元に戻す
+import { settlePlanStage } from "@kaname/db/seeds";
 import { afterClose, type Person } from "../fixture.js";
 import { OPS_TENANT, PLANS, type PlanKey } from "./ops-ws.harness.js";
 import { startOpsAct, STEP, type OpsAct } from "./ops-act.harness.js";
@@ -76,6 +80,8 @@ export interface OpsPlans extends OpsAct {
 /** hookFiles：読む hooks のファイル名（拡張子なし。例 "ops-plans-read"） */
 export async function startOpsPlans(prefix: string, hookFiles: readonly string[]): Promise<OpsPlans> {
   const t = await startOpsAct(prefix, hookFiles);
+  // 運営の人・案を作る前に通す（後に通すと、この回の人の plan_decide とこの回の開いた案が外れる）
+  afterClose(await settlePlanStage(t.f.admin));
   // プランの行がまだ無い DB でも始められるよう、ws() を 1 回呼んだのと同じ 3 つの行を先に置く（ops-ws.harness.ts の planId と同じ値）
   for (const p of PLANS)
     await t.f.admin.query(
