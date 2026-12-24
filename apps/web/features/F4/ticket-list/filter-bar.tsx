@@ -3,6 +3,7 @@
 //   状態の札は状態の色（components/k/tone.ts の stageTone）。押した札は淡い面に濃い字。「すべて」「完了以外」は色なし
 //   種別・優先度・担当者は複数選べる選ぶ欄（components/k の KSelect・色の札と人の丸）。担当者は名前で探せ、右に「自分だけ」
 //   節目は 1 つ（節目のマスタの並び・先頭の「すべて」で外す・K-1495・D-128.212。マスタが 0 件か読めない間は押せない形）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
+//   会社の追加項目（選ぶ型）は 1 つにつき選ぶ欄 1 つ（custom-field-filters.tsx・K-1596）。追加項目の無い会社では何も出さない
 //   言葉の欄は打ちながら絞る（useLiveQuery・K-1398・K-1400）。値を受けて描くだけで、口は呼ばない（URL と口は容れ物 filter-band.tsx）
 //   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
 import type { ReactNode } from "react";
@@ -11,6 +12,8 @@ import { KSelect, SearchField, type KOption } from "@/components/k";
 import { useLiveQuery } from "@/components/k/use-live-query";
 import { stageTone, type Tone } from "@/components/k/tone";
 import "@/features/F7/overview/tones.css";
+import { CustomFieldFilters } from "./custom-field-filters";
+import type { CfValue, CustomFieldDef } from "./custom-fields";
 import "./filter-bar.css";
 
 /** 種別・担当者・優先度で一度に選べる数（口 listTickets の kind_ids・assignee_ids・priority の上限・K-1449・K-1429） */
@@ -26,6 +29,8 @@ export interface FilterValue {
   assignees: string[];
   delegated: string | null;
   q: string;
+  /** 会社の追加項目の絞り込み（項目の id → 選んだ選択肢の id・K-1596）。無ければ何も選んでいない */
+  custom?: CfValue;
 }
 export interface FilterPriority {
   key: string;
@@ -46,9 +51,11 @@ export interface FilterChoices {
   milestones: readonly { id: string; name: string; due: string }[];
   /** 節目のマスタの読めた答えが無い（読む前と失敗・K-1495） */
   milestonesFailed?: boolean;
+  /** 会社の追加項目のマスタ（K-1596）。無い・空なら追加項目の欄を出さない */
+  customFields?: readonly CustomFieldDef[];
 }
 /** 開いた形で描く欄（下絵） */
-export type FilterOpen = "kind" | "priority" | "milestone" | "assignee" | "delegated" | null;
+export type FilterOpen = "kind" | "priority" | "milestone" | "assignee" | "delegated" | `cf:${string}` | null;
 
 export const STAGE_ALL = "すべて";
 export const STAGE_NOT_DONE = "完了以外";
@@ -192,6 +199,19 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
           disabled={noMilestones}
           options={milestonesFailed ? [] : milestones}
           onChange={(m) => set({ milestone: m === null || m === MILESTONE_ALL ? null : m })}
+        />
+        <CustomFieldFilters
+          fields={choices.customFields ?? []}
+          value={value.custom ?? {}}
+          placeholder={STAGE_ALL}
+          openId={open !== null && open.startsWith("cf:") ? open.slice(3) : null}
+          onChange={(fieldId, options) => {
+            const rest = Object.fromEntries(Object.entries(value.custom ?? {}).filter(([id]) => id !== fieldId));
+            set({ custom: options.length ? { ...rest, [fieldId]: options } : rest });
+          }}
+          onClearUnshown={(ids) =>
+            set({ custom: Object.fromEntries(Object.entries(value.custom ?? {}).filter(([id]) => !ids.includes(id))) })
+          }
         />
         <div className="k-filter-assignee">
           <KSelect

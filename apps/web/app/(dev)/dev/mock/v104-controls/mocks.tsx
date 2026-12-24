@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import type { Theme } from "@/lib/theme";
 import { CreateMock } from "./create";
+import { CF_WORK, CF_WORK_FIX, CUSTOM_FIELDS } from "./data";
 import { ViewMock } from "./views";
 import { renderMembers } from "../f10/render-members";
 import { MilestonesMock } from "./milestones";
@@ -54,6 +55,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "list-filter-mine", screen: "tickets", label: "一覧の検索条件：「自分だけ」を押した形（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-assignee-open", screen: "tickets", label: "一覧の検索条件：担当者を複数選ぶ（名前で探す・選んでも閉じない）（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-kind-open", screen: "tickets", label: "一覧の検索条件：種別を複数選ぶ（種別の色の札）（R8）", ticket: "K-1446", leaf: "K-1446" },
+  { id: "list-filter-custom-open", screen: "tickets", label: "一覧の検索条件：会社の追加項目（選ぶ形）ごとに欄が 1 つ・開いた形（いくつも選ぶ）。追加項目が無い会社では何も出ない（追加項目）", ticket: "K-1596", leaf: "K-1596" },
   { id: "list-filter-typing", screen: "tickets", label: "一覧の検索条件：言葉を打っている間（前の並びを薄く出したまま・真っ白にしない）（R1）", ticket: "K-1400", leaf: "K-1400" },
   { id: "list-filter-milestone-open", screen: "tickets", label: "一覧の検索条件：節目を開いた形（先頭に「すべて」・節目は旗と期日の顔・1 つを選ぶ）（節目）", ticket: "K-1495", leaf: "K-1495" },
   { id: "calendar-filter", screen: "tickets", label: "カレンダーの上にも同じ検索条件の帯（R8）", ticket: "K-1447", leaf: "K-1447" },
@@ -113,6 +115,15 @@ const RENDER: Readonly<Record<string, (theme: Theme) => ReactNode>> = {
     <ViewMock theme={t} view="list" open="assignee" value={{ assignees: ["sato", "suzuki", "yamada-h"] }} />
   ),
   "list-filter-kind-open": (t) => <ViewMock theme={t} view="list" open="kind" value={{ kinds: ["タスク", "課題"] }} />,
+  "list-filter-custom-open": (t) => (
+    <ViewMock
+      theme={t}
+      view="list"
+      open={`cf:${CF_WORK}`}
+      value={{ custom: { [CF_WORK]: [CF_WORK_FIX] } }}
+      customFields={CUSTOM_FIELDS}
+    />
+  ),
   "list-filter-typing": (t) => <ViewMock theme={t} view="list" value={{ q: "請求" }} stale />,
   "list-filter-milestone-open": (t) => (
     <ViewMock theme={t} view="list" open="milestone" value={{ milestone: "ms-1" }} />

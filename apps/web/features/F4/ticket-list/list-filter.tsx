@@ -5,6 +5,7 @@
 //     言葉の欄は部品 useLiveQuery（K-1398・K-1400）：100 字まで・打ち終わってから LIVE_QUERY_WAIT_MS（300ms）で 1 回だけ・変換中は呼ばない・空と Enter はすぐ・前後の空白を落とす（filter-bar.tsx）。
 //   一覧だけ、帯の頭の行（検索条件・かんたん／詳しく・検索条件を保存・畳む）と親子の札を帯の差し込み口（head・groups）に入れる（answer=64c4dc682019 の案 A）。
 //   詳しく：条件を組む（features/F7/saved/condition-builder.tsx）。当てると帯の欄（COND_KEYS）を全部替える。畳む はまだなので押せない（aria-disabled・グレー）。
+//     会社の追加項目（選ぶ型・K-1596）は帯に 1 つずつの選ぶ欄、「詳しく」の項目の選びにも出る（URL の欄 cf）。追加項目の無い会社では出ない。
 //   検索条件を保存：K-479 の SaveViewButton を帯の頭と、条件を組むの足（saveAction）の 2 か所に置く（グループの一覧 ?scope= でだけ押せる）。
 //   表の上の道具：件数は総数を返さない口なので空。まとめて操作・CSV で取り込むは押せない。表示設定は一覧の共通の部品（list-columns.tsx）に
 //     1 行の高さ・並べ方（sort。既定の「更新が新しい順」と同じなら欄を付けない）を差し込む
@@ -16,7 +17,7 @@ import { ConditionBuilder, ViewSettings } from "@/features/F7/saved/views";
 import { COND_KEYS, without, withParams } from "@/features/F7/saved/filter-params";
 import { SaveViewButton } from "@/features/F7/saved/save-view-dialog";
 import { useListDensity } from "@/features/F7/saved/use-list-density";
-import { useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
+import { useListFields, useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
 import { FilterBand } from "./filter-band";
 import { STAGE_ALL } from "./filter-bar";
 import { ColumnSettings, type Columns } from "./list-columns";
@@ -138,6 +139,8 @@ export function ListSearch({
     [onQuery],
   );
   const { people, kinds } = useListNames(live);
+  // 会社の追加項目（種別の口と同じ鍵・口を増やさない・K-1596）。「詳しく」の項目の選びに足す
+  const customFields = useListFields(live).fields;
   const stages = useStageNames(false);
   const family = FAMILY.find((f) => f.parent === (extra["parent"] ?? null))?.label ?? null;
   return (
@@ -163,7 +166,7 @@ export function ListSearch({
       {advanced ? (
         <ConditionBuilder
           aiSample={AI_SAMPLE}
-          choices={{ people, kinds, stages: stages.stages }}
+          choices={{ people, kinds, stages: stages.stages, customFields }}
           onNeedStages={stages.load}
           onApply={(params) => set({ ...without(extra, COND_KEYS), ...params })}
           onBack={() => setAdvanced(false)}

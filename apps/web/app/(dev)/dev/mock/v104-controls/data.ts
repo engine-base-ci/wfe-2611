@@ -1,5 +1,6 @@
 // v1.0.4 の選ぶ欄・日付・検索条件の下絵の見本の値（D2）。全部の状態で同じ人・同じ会社にそろえる。今日は 2026-12-02（水）で止める
 import type { KOption } from "@/components/k";
+import type { CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import type { FilterChoices, FilterValue } from "@/features/F4/ticket-list/filter-bar";
 
 export const TODAY = "2026-12-02";
@@ -83,3 +84,19 @@ export const FILTER_EMPTY: FilterValue = {
   delegated: null,
   q: "",
 };
+
+// 会社の追加項目の見本（K-1596・持ち主の STG の T-23 の形）。帯に出るのは選ぶ形（1 つ選ぶ・いくつも選ぶ）だけ
+export const CF_WORK = "c0000000-0000-4000-8000-000000000001";
+export const CF_WORK_FIX = "c1000000-0000-4000-8000-000000000001";
+export const CF_WORK_SKILL = "c1000000-0000-4000-8000-000000000002";
+export const CUSTOM_FIELDS: readonly CustomFieldDef[] = [
+  {
+    id: CF_WORK,
+    name: "作業の区分",
+    type: "select",
+    options: [
+      { id: CF_WORK_FIX, name: "バグ・改修・更新" },
+      { id: CF_WORK_SKILL, name: "スキルの更新" },
+    ],
+  },
+];

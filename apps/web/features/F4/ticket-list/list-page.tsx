@@ -17,6 +17,10 @@
 // K-1594：一覧・グループの一覧は親子の木（表示設定の「まとめる＝親子」・既定）。全部の行（2,000 件まで）と絞り込みの外の親を読んでから
 //   親 → 子 → 孫の段で出し、題名の列のつまみで開け閉めする。「まとめる＝なし」は前の平らな一覧（50 件ずつ・「もっと見る」）。
 //   自分に関わるものは今のまま（期限の区切り・平ら）。スマホの幅（767 以下）の木は題名の列を選ぶ印のすぐ後に出す
+// K-1596：会社の追加項目。帯と「詳しく」の絞り込み（URL の cf）は FILTER_KEYS の欄として一覧の口にそのまま送る。
+//   追加項目の絞り込み（URL の cf・K-1596）は、マスタと照らしてから口に送る（use-cf-ready.ts・古い cf で一瞬 0 件を出さない）。
+//   追加項目の列（表示設定の組・cf_fields・列の覚え）は第 1 段では出さない・送らない・読まない。第 2 段（K-1594 の表の作り直しの後）で
+//     useCustomColumns を ListBody の columns.custom に渡し、cf_fields を口に足し、表に custom-field-cell.tsx で描く
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isUuid } from "@kaname/contracts";
@@ -35,6 +39,7 @@ import type { PeekReload } from "../ticket-peek/peek-actions";
 import { TicketPeekHost } from "../ticket-peek/peek-host";
 import { usePeek, type Peek } from "../ticket-peek/use-peek";
 import { titleFirst, useColumns } from "./list-columns";
+import { useCfReady } from "./use-cf-ready";
 import { ListSearch, ListTools } from "./list-filter";
 import { LIST_CAP_NOTE, countTextOf } from "./list-tree";
 import { MineCards, MineFilter } from "./list-mine-parts";
@@ -388,9 +393,16 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
   const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
+  // 追加項目の絞り込み（cf）はマスタと照らしてから送る（一覧だけ。自分に関わるものは帯が無く、届いた cf のまま送る）
+  const cf = useCfReady(extra, enabled && listView === "all");
   // 表示設定の「まとめる」（親子が既定・このブラウザに覚える）。木にするのは一覧・グループの一覧だけ（use-ticket-list が view=all で見る）
   const grouping = useListGroup();
-  const data = useTicketList(listView, enabled, { q, scopeId, extra, tree: grouping.group === "family" });
+  const data = useTicketList(listView, enabled && cf.ready, {
+    q,
+    scopeId,
+    extra: cf.extra,
+    tree: grouping.group === "family",
+  });
   const treeKey = `${place}|${q}|${JSON.stringify(Object.entries(extra).sort())}`;
   const peek = usePeek();
   const side = useSide(peek);

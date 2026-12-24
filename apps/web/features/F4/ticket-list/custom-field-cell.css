@@ -1,0 +1,12 @@
+/* 一覧の追加項目の値（K-1596）。選択肢が複数のときは間を空けて並べ、狭ければ折り返す */
+.k-list-cf {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+/* 選択肢 1 つ分（色の札は K-1620〜がここを替える） */
+.k-list-cf-option {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

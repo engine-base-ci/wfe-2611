@@ -66,6 +66,8 @@ export interface ListItem {
   parent_ticket_id?: string | null;
   /** 祖先をたどって数えた段（口の値・1 はじまり） */
   depth?: number;
+  /** 追加項目の値（項目の id → 値）。口に cf_fields を付けたときだけ在る（K-1596） */
+  custom?: Record<string, unknown>;
 }
 
 export const PAGE_SIZE = 50;
