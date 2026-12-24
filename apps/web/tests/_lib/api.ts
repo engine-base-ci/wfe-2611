@@ -2,7 +2,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { agreeCurrentTerms as agreeTerms } from "../../../../packages/db/test/agree-terms";
 
 export const API = process.env["API_BASE"] ?? "http://127.0.0.1:3011";
@@ -30,6 +30,15 @@ export const mailTag = (email: string): string =>
  *  別々の人を 1 つの IP から続けて作ると、画面の試験を全部流す回（G48）で上限に当たる（K-1114）。上限そのものは口の単体の試験が持つ */
 export const testIp = () =>
   `10.${(randomBytes(1)[0]! % 250) + 1}.${(randomBytes(1)[0]! % 250) + 1}.${(randomBytes(1)[0]! % 250) + 1}`;
+/** 試験のブラウザの名乗り（User-Agent）。playwright.config.ts の projects が使う devices["Desktop Chrome"] と同じ値
+ *  （packages/auth の deviceOf では chrome/windows）。試験の機械（Node）から人のログインの印で口を呼ぶ所は、これを付ける：
+ *  セッションの見張り（app.session_check・K-20・D-128.120）はセッションを最初に使った端末に結び、違う端末から来たら閉じる。
+ *  付けないと Node は other/other になり、同じ印を画面（ブラウザ）と Node の両方が使った時点でセッションが閉じて画面がログインへ送られる。
+ *  PC の印（x-bridge-session）で呼ぶ Bridge の口には付けない（PC は人のブラウザではない） */
+export const BROWSER_UA = devices["Desktop Chrome"].userAgent;
+/** 人がブラウザから呼ぶ口か：ログインの印を載せる時と、ログインの口（/api/v1/auth/…。sign-in はセッションを作る時に名乗りで端末を決める）。
+ *  印の無いほかの口（PC が呼ぶ bridge/claim など）は今までどおり名乗りを足さない */
+const asBrowser = (path: string, token?: string) => Boolean(token) || path.startsWith("/api/v1/auth/");
 export async function api<T>(
   path: string,
   body?: unknown,
@@ -42,6 +51,7 @@ export async function api<T>(
     headers: {
       "content-type": "application/json",
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(asBrowser(path, token) ? { "user-agent": BROWSER_UA } : {}),
       ...(ip ? { "x-forwarded-for": ip } : {}),
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -351,7 +361,7 @@ export const jobStates = (memberId: string) =>
 
 /** ログイン後・入口の行き先。今日（T-U-13）がまだ無い間は、ある画面へ送る（D-086.6）。
  *  画面ができたら built-routes に載るので、このテストの期待も自動で 今日 に切り替わる */
-export const HOME_RE = /\/(today|ai\/chat)$/;
+export const HOME_RE = /\/(today|ai\/talk)$/;
 /** 「新しい会話」（D-062）。次に言ったことが新しい 1 本になる（最初の質問と選択肢がまた出る） */
 export const agentNewConversation = (token: string) => api("/api/auth-ext/agent/new", {}, token);
 

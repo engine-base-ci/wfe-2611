@@ -16,7 +16,7 @@ test("SCR-LOGIN-009 SCR-LOGIN-010 SCR-LOGIN-028 SCR-LOGIN-029 リンク「パス
   await page.goto("/login");
   await page.getByRole("link", { name: "パスワードを忘れた" }).click();
   await expectArrived(page, /\/password-reset$/);
-  await expect(page.locator("h1")).toHaveText("パスワードの再設定");
+  await expect(page.locator("h1")).toHaveText("パスワードを作り直す");
   await page.goto("/login");
   await page.getByRole("link", { name: "アカウントを作る" }).click();
   await expectArrived(page, /\/signup$/);
