@@ -806,8 +806,8 @@
     {
       "part": "quiet-summary-warn",
       "reason": "値だけの部品（K-1593・features/F10/account の quiet-hours.css）。静かにする時間の「夜と休みの日」の欄（箱・名前の列・時刻の欄の幅・曜日の札の列・曜日の札・まとめの 1 行）の値を、width・min-width・max-width・height・gap・padding・border・background・color の多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
-      },
-      {
+    },
+    {
       "part": "list-tree",
       "reason": "値だけの部品（K-1594・features/F4/ticket-list の list-tree.css）。一覧の親子の木（字下げの 1 段・題名の列の中の間・スマホの字下げと題名の列の上限・つまみの絵・子の数・札の印）の値を、width・height・gap・padding・border-radius・background・color の多くの規則が var(--k-c-list-tree-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
     },
