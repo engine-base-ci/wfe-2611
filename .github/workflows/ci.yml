@@ -334,7 +334,8 @@ jobs:
   # 今まで CI に入っていなかった試験（K-1591）。赤を全部出すための組で、まだ必須の ci には入れていない（赤を直し切ってから入れる）。
   #   画面：tests/screens・tests 直下の 7 本・tests/fidelity（screens/qa-b の 2 本は上の統合の組と重なるが、そのまま流す）
   extra-playwright:
-    needs: [build]
+    needs: [stage1]
+    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -397,6 +398,8 @@ jobs:
 
   #   道具：scripts/ci と .github/ci の python の unittest と node の *.test.mjs
   extra-tools:
+    needs: [stage1]
+    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -454,7 +457,7 @@ jobs:
 
   # 必須の確かめ（この組だけを置き場のルールに入れる）。飛ばされない形（if は always() だけ）
   ci:
-    needs: [stage1, unit, integration]
+    needs: [stage1, unit, integration, extra-playwright, extra-tools]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -463,9 +466,11 @@ jobs:
           R_STAGE1: ${{ needs.stage1.result }}
           R_UNIT: ${{ needs.unit.result }}
           R_INTEGRATION: ${{ needs.integration.result }}
+          R_EXTRA_PW: ${{ needs.extra-playwright.result }}
+          R_EXTRA_TOOLS: ${{ needs.extra-tools.result }}
         run: |
           bad=0
-          for kv in "1 段目（型・ビルド・セキュリティ・選んだ試験）=$R_STAGE1" "2 段目の単体の全部=$R_UNIT" "2 段目の統合の全部=$R_INTEGRATION"; do
+          for kv in "1 段目（型・ビルド・セキュリティ・選んだ試験）=$R_STAGE1" "2 段目の単体の全部=$R_UNIT" "2 段目の統合の全部=$R_INTEGRATION" "2 段目の画面の試験（screens ほか）の全部=$R_EXTRA_PW" "2 段目の道具の試験の全部=$R_EXTRA_TOOLS"; do
             echo "- $kv" | tee -a "$GITHUB_STEP_SUMMARY"
             [ "${kv#*=}" = "success" ] || bad=1
           done

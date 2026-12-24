@@ -2,7 +2,6 @@
 import { existsSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { admin, api, bridgeRow, loginAs, realBridge, signupViaApi } from "../_lib/api";
-import { expectArrived } from "../_lib/arrive";
 import { testPc } from "../_lib/test-pc";
 
 // 偽の Bridge で演じるので、この PC の本物は止めておく（港と「入っている」判定がぶつかる）
@@ -229,35 +228,6 @@ test("USH-00-025 アプリ（Bridge の窓）の中で開いた人は、入れ�
     await expect(connectDialog(page), "入れる作業は要らない").toHaveCount(0);
     await expect(codeBox(page), "接続コードも要らない").toHaveCount(0);
     await expect(thisPcCard(page), "押すボタンのカードも出さない").toHaveCount(0);
-  } finally {
-    await ctx.close();
-    srv.close();
-  }
-});
-
-// SCR-BRIDGE-SETUP-058（アプリの中のボタン「自分のAIと話すへ」）は、前の画面のまま残している（中身は変えていない・題から USH-00-025 だけ上の試験へ移した）。
-//   今の画面（K-57 の ConnectPc）には段の帯も「次へ」の行き先も無く（K-367・D-128.150・D-128.164 で前の画面ごと消した。同じ形の 089〜092・100 は K-367 が置き換え先なしの BLOCKED にした）、
-//   この試験は今の製品では通らない。消すか・置き換え先なしにするかは持ち主が決める
-test("SCR-BRIDGE-SETUP-058 アプリ（Bridge の窓）の中で開いた人は、入れる作業も接続コードも要らず自動でつながる", async ({
-  browser,
-}) => {
-  const u = await signupViaApi();
-  const srv = await fakeBridge(async () => {
-    await bridgeRow(u);
-    await markStep(u.memberId, 1);
-    return true;
-  });
-  // Bridge の窓は UA に印を付ける。画面はそれで「アプリの中」と判る
-  const ctx = await browser.newContext({ userAgent: "Mozilla/5.0 KanameBridge/0.0.0-test" });
-  const page = await ctx.newPage();
-  try {
-    await loginAs(page, u.token);
-    await page.goto("/setup/bridge");
-    await expect(page.locator("[data-state='ok']"), "押さずにつながる").toBeVisible({ timeout: 20_000 });
-    await expect(page.locator("[data-install-lead]"), "入れる作業は要らない").toHaveCount(0);
-    await expect(page.locator("[data-pair-code]"), "接続コードも要らない").toHaveCount(0);
-    await page.getByRole("link", { name: "自分のAIと話すへ" }).click(); // アプリの中でも次へ進める
-    await expectArrived(page, /\/onboard\/interview/, { timeout: 15_000 });
   } finally {
     await ctx.close();
     srv.close();
