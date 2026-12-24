@@ -10,7 +10,7 @@
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 167,
-  "ui": 26,
+  "ui": 28,
   "packages": 13,
   "errors": 541,
   "stack": 84,
@@ -7937,6 +7937,21 @@
     "PersonTag"
    ],
    "what": "色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・節目・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。"
+  },
+  {
+   "file": "apps/web/components/k/color-tag",
+   "exports": [
+    "ColorTag",
+    "ColorFace"
+   ],
+   "what": "色のタグ（K-1622・D-192.12）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。"
+  },
+  {
+   "file": "apps/web/components/k/color-of",
+   "exports": [
+    "colorOf"
+   ],
+   "what": "色の鍵を決める、たった 1 つの関数（K-1622・D-192.12）。"
   },
   {
    "file": "apps/web/components/k/date-field",

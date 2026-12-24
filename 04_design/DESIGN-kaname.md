@@ -1643,6 +1643,23 @@ components:
     width: "6px"
     height: "6px"
     rounded: "{rounded.full}"
+  color-tag:            # 色のタグ（K-1622・D-192.12・components/k/color-tag.css）：状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢の、たった 1 つの形。高さ 20・地は淡い色・字は濃い字・縁なし。色は data-color の鍵だけで受ける
+    height: "20px"
+    rounded: "{rounded.full}"
+    padding: "0 8px 0 6px"
+    gap: "6px"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+  color-tag-sm:         # 色のタグの小さい形（K-1622・高さ 18・字 11）。カレンダーの升・ガントの名前の列など詰まった所
+    height: "18px"
+    typography: "{typography.label-md}"
+  color-tag-dot:        # 色のタグの左の丸（K-1622・6）。優先度は丸の代わりに向きの矢印、マイルストーンは旗（同じ幅の箱に入れる）
+    width: "6px"
+    height: "6px"
+    rounded: "{rounded.full}"
+  color-tag-icon:       # 色のタグの左の印（K-1622・矢印と旗・12）
+    width: "12px"
+    height: "12px"
   avatar:               # 人の丸（v1.0.4・K-1434・md＋xs＝20）。塗りは人の色の段（tones.css）で、ここに持たない
     width: "20px"
     height: "20px"
