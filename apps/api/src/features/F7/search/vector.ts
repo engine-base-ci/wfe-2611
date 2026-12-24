@@ -86,6 +86,10 @@ export async function activeVector(cl: pg.PoolClient, e: QueryEmbedding | null):
 
 // $1 検索語のベクトル・$2 距離の上限・$3 外すチケット（言葉で当たった物）・$4 件数・$5（index だけ）索引から取る切れ端の数。
 //   チケットごとに一番近い切れ端で比べる。index の内側は、索引 ⑤ と同じ式・同じ model_id の字・order by … limit（索引が効く形）
+//   チケットの行は、近い物 1 件ごとに主キーで 1 行だけ引く（lateral … offset 0）。ただの join だと、表の数え（統計）が無い・古い DB で
+//   「近い物 1 件ごとに、その会社のチケットを全部なめて id を比べる」計画になり、チケットの行の守り（visible_scopes を呼ぶ）を
+//   近い物の数 × 会社のチケットの数だけ評価する（K-1614 の CI の時間切れ・K1614-API-015）。offset 0 は、この副問い合わせを外の join に
+//   溶かさせないための字（溶けると上の計画に戻れる）
 function nearSql(model: string, dim: number, scan: NearScan): string {
   if (!KEY_SHAPE.test(model) || !Number.isInteger(dim) || dim < 1) throw new Error("モデルの表の形が違う");
   const dist = `(e.embedding::vector(${dim})) <=> $1::vector(${dim})`;
@@ -112,15 +116,20 @@ with best as (
    group by e.target_id
 )`;
   return `${best}
-select t.id, t.number, t.title, s.name as stage_name
+select k.id, k.number, k.title, s.name as stage_name
   from best b
-  join tickets t on t.id = b.target_id
-  join ticket_stages s on s.id = t.stage_id
- where t.tenant_id = app.tenant_id()
-   and t.deleted_at is null
-   and app.ticket_draft_ok(t.draft_import_id, app.user_id())
-   and b.dist <= $2::float8
- order by b.dist asc, t.updated_at desc, t.id asc
+ cross join lateral (
+   select t.id, t.number, t.title, t.stage_id, t.updated_at
+     from tickets t
+    where t.id = b.target_id
+      and t.tenant_id = app.tenant_id()
+      and t.deleted_at is null
+      and app.ticket_draft_ok(t.draft_import_id, app.user_id())
+   offset 0
+ ) k
+  join ticket_stages s on s.id = k.stage_id
+ where b.dist <= $2::float8
+ order by b.dist asc, k.updated_at desc, k.id asc
  limit $4`;
 }
 /** モデルと形ごとの問い合わせの字（読み込みの時に 1 回作る） */

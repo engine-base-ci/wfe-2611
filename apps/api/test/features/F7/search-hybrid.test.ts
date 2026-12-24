@@ -570,8 +570,8 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
       withTenant(f().pool, { tenantId: who.tenantId, userId: who.id, role: "member" }, async (cl) => {
         if (scan === "index") {
           // 止めるのは並べ替えだけ：order by … limit を並べ替えなしで出せる道は HNSW の索引だけになる。
-          //   順に読む道（enable_seqscan）と bitmap は止めない。set local は取引の全部に効き、行の守りが 1 行ごとに呼ぶ関数
-          //   （visible_scopes → app.scope_tree の scopes の結合）の中の計画まで遅い道に替わって、文の時間切れ（15 秒）になるため
+          //   順に読む道（enable_seqscan）と bitmap は止めない（set local は取引の全部に効き、行の守りが呼ぶ関数の中の計画まで替える）。
+          //   前に出た文の時間切れ（15 秒）の原因はこの設定ではなく、近い物とチケットの行の結び方（vector.ts の頭の説明・lateral で直した）
           await cl.query("set local enable_sort = off");
           const plan = await cl.query<Record<string, string>>(`explain ${nearSqlOf(MODEL, "index")!}`, [
             v.literal,
