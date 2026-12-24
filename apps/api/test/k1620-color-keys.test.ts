@@ -161,6 +161,24 @@ describe("K-1620 選べる色の鍵は 1 つの一覧", () => {
     ]);
   });
 
+  it("K1620-UT-014 契約の参照の形（TicketKindRef・TicketStageRef・TicketPriorityRef・ScopeRef・MilestoneRef）の color_key は、契約の COLOR_KEYS と同じ 16・同じ並び（ScopeRef だけ null 可）", () => {
+    const src = read("05_flow/screen_api.py");
+    const list = /^COLOR_KEYS = \[([^\]]*)\]$/m.exec(src)?.[1] ?? "";
+    expect([...list.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1])).toEqual(KEYS);
+    const types = read("packages/contracts/src/types.ts");
+    for (const ref of ["TicketKindRef", "TicketStageRef", "TicketPriorityRef", "ScopeRef", "MilestoneRef"]) {
+      const line = new RegExp(`^export type ${ref} = \\{(.*)\\};$`, "m").exec(types)?.[1] ?? "";
+      const union = /color_key: ([^;}]*)/.exec(line)?.[1]?.trim() ?? "";
+      const parts = union.split(" | ");
+      expect(
+        parts.filter((x) => x !== "null").map((x) => x.replaceAll('"', "")),
+        ref,
+      ).toEqual(KEYS);
+      expect(parts.includes("null"), `${ref} の null`).toBe(ref === "ScopeRef");
+      expect(line, `${ref} の鍵は必須（? が無い）`).not.toContain("?:");
+    }
+  });
+
   it("K1620-UT-003 MCP の道具の色の enum：状態と種別は 16・優先度は 16 ＋ 前の名前 2 つ（1 版だけ）", () => {
     const enumOf = (all: readonly { name: string; inputSchema: unknown }[], tool: string): unknown => {
       const t = all.find((x) => x.name === tool);
