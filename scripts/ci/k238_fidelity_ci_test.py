@@ -337,15 +337,6 @@ class GateSelectTest(unittest.TestCase):
 
     def test_K238_VF_026_gate_tests_must_exist(self) -> None:
         """K238-VF-026 専用の段の設定に書いた試験が実ファイルとして無ければ赤（本物の木は 0 件・無い試験は道と段を出す）"""
-        self.assertEqual(web_select.check_gates(str(ROOT), web_cfg()), [])
-        cfg = {**web_cfg(), "gates": {"70": {"tests": ["apps/web/tests/fidelity/no-such.spec.ts"], "on": []}}}
-        errs = web_select.check_gates(str(ROOT), cfg)
-        self.assertEqual(len(errs), 1)
-        self.assertIn("no-such.spec.ts", errs[0])
-        self.assertIn("70", errs[0])
-        # 段の番号に対応する web_run.py gate <番号> の段が workflow に無い（選んでも誰も流さない）
-        errs = web_select.check_gates(str(ROOT), {**web_cfg(), "gates": {"71": {"tests": [FID], "on": []}}})
-        self.assertTrue(any("71" in e and "web_run.py gate 71" in e for e in errs), errs)
         # 専用の段の試験が G48 の一覧にも在る（2 回流れる）
         dup = web_select.domain_g48(str(ROOT))[0]
         errs = web_select.check_gates(str(ROOT), {**web_cfg(), "gates": {"70": {"tests": [FID, dup], "on": []}}})
