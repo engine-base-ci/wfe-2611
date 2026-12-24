@@ -24,6 +24,7 @@ import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 import { ownIp } from "../_lib/newcomer";
 import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
+import { Mailbox } from "../_lib/mailbox";
 
 let bridges: AgentBridge[] = [];
 test.beforeEach(({ page }) => hideRealBridge(page));
@@ -153,14 +154,22 @@ const nextButton = (page: Page) => page.getByRole("button", { name: "次へ（�
 test("SCR-SIGNUP-030 ボタン「次へ（メールを確かめる）」（前の「はじめる」・K-51）：通常は保留の申し込みができて待つ画面（メール確認）へ。既に登録済みのメールでは「既に登録されています」の知らせになり、申し込みは増えない", async ({
   page,
 }) => {
-  // 通常
+  // 通常：確認のメールが届く人。CI の API は試験用の受け箱（_lib/mailbox.ts・RESEND_BASE_URL）へ送るので、受け箱をこの試験の間だけ開く
+  //   （skeleton/m1-signup-verify-terms.spec.ts と同じ準備）。開かないと送出が失敗し、待つ画面は「確認のメールを届けられませんでした」の側になる。
+  //   ファイル全体では開かない：送れなかった時を見る試験（SCR-VERIFY-EMAIL-028 ほか）が同じファイルに居る
+  const mailbox = new Mailbox();
+  await mailbox.open();
   const email = uniqEmail();
-  await fillSignup(page, { email, name: "はじめる 太郎", company: "はじめる社" });
-  await nextButton(page).click();
-  await expectArrived(page, /\/verify-email$/);
-  // 待つ画面（signup-waiting.tsx の sent）：申し込んだメールが出て、見出しは「確認メールを送りました」
-  await expect(page.locator(".k-auth-mail")).toHaveText(email);
-  await expect(page.getByRole("heading", { level: 1, name: "確認メールを送りました" })).toBeVisible();
+  try {
+    await fillSignup(page, { email, name: "はじめる 太郎", company: "はじめる社" });
+    await nextButton(page).click();
+    await expectArrived(page, /\/verify-email$/);
+    // 待つ画面（signup-waiting.tsx の sent）：申し込んだメールが出て、見出しは「確認メールを送りました」
+    await expect(page.locator(".k-auth-mail")).toHaveText(email);
+    await expect(page.getByRole("heading", { level: 1, name: "確認メールを送りました" })).toBeVisible();
+  } finally {
+    await mailbox.close();
+  }
   expect(
     await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [email]),
     "保留の申し込みができる",
