@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:f8d460930799433d
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:87c37330f97e99be
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -54,6 +54,10 @@ export interface Ops {
   revokeMyDevice: { params: { id: string }; query: never; body: never; data: T.RevokedDevice };
   checkMyDeviceBrowser: { params: { id: string }; query: never; body: T.DeviceBrowserCheckInput; data: T.DeviceBrowserCheck };
   askDeviceProbe: { params: { id: string }; query: never; body: T.DeviceProbeInput; data: T.DeviceProbe };
+  getBridgeEmbeddingModel: { params: never; query: { "file"?: string | number }; body: never; data: T.BridgeEmbeddingModel };
+  takeEmbeddingQueries: { params: never; query: never; body: T.EmbeddingQueriesTakeInput; data: T.EmbeddingQueries };
+  putTicketEmbedding: { params: never; query: never; body: T.TicketEmbeddingInput; data: T.TicketEmbeddingWritten };
+  takeEmbeddingTargets: { params: never; query: never; body: T.EmbeddingTargetsTakeInput; data: T.EmbeddingTargets };
   getFileForBridge: { params: { ref: string }; query: { "job_id"?: string | number }; body: never; data: T.BridgeJobFile };
   sendHeartbeat: { params: never; query: never; body: T.BridgeHeartbeatInput; data: T.BridgeHeartbeat };
   putArtifactFromBridge: { params: { id: string }; query: never; body: T.ArtifactsInput; data: T.Artifacts };

@@ -3483,6 +3483,27 @@ alignment_decisions:
     check: tickets.json に D-192 の反映がある
     marker: ['D-192']
     count: all
+- id: AD-193
+  decision: チケットは題名と番号に加えて本文の言葉でも探し、題名の一致を先に・本文だけの一致には前後の抜き書きを付ける。ベクトルは件数の境を待たずに今入れ、本人のPCのBridgeがRuri v3でチケットの本文から作る。PCがつながらない間は言葉の検索だけで答える
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-193）
+  must_be_reflected_in:
+  - file: 03_architecture/ER図.md
+    check: ER図/search_embeddings に D-193 の反映がある
+    marker: ['D-193']
+    count: all
+  - file: 03_architecture/アーキテクチャ設計書.md
+    check: アーキテクチャ設計書 に D-193 の反映がある
+    marker: ['D-193']
+    count: all
+  - file: 02_tech_stack/selected-stack.json
+    check: selected-stack/search に D-193 の反映がある
+    marker: ['D-193']
+    count: all
+  - file: 05_flow/flow.json
+    check: flow.json の A21 と検索の索引に D-193 の反映がある
+    marker: ['D-193']
+    count: all
 
 downstream_coverage:
 - id: screen_to_mock

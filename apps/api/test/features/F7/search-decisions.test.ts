@@ -231,7 +231,8 @@ describe("K-470 探す：ナレッジのページ（今は 0 件）", () => {
     );
     const r = await search(f(), w.me, qs("請求", "kinds=knowledge"));
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ data: [] });
+    // 答えの封筒に、言葉だけで探した印 meta.mode が付く（K-1614）。data は空のまま
+    expect(await r.json()).toEqual({ data: [], meta: { mode: "lexical" } });
     // 知らない種類の名前（page）は 422 のまま（種類の名前は knowledge）
     expect((await search(f(), w.me, qs("請求", "kinds=page"))).status).toBe(422);
   });

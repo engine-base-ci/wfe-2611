@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/hooks/search.ts",
+    "apps/api/src/features/F7/search/**",
+    "apps/api/src/mcp/tools/find.ts",
+    "08_api/openapi.yaml"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/search-hybrid.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/features/F7/search-hybrid.test.ts": "MCP の道具 apps/api/src/mcp/tools/find.ts を試験の本体で動的 import で読み（K-1610 の K1610-API-010 と同じ形）、契約 08_api/openapi.yaml の search の 200 の形を字で読む（data_links で結ぶ）・K-1614"
+ }
+}

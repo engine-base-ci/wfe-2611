@@ -143,6 +143,26 @@ export const MOCKS: readonly MockEntry[] = [
     render: renderOf("f7-search-mobile"),
   },
   {
+    id: "f7-search-excerpt",
+    screen: "shell",
+    label:
+      "結果：本文だけで当たったチケットの行（題名の下に前後の抜き書き・当たった言葉は題名と同じ印・幅 375 でも切らずに折り返す）",
+    ticket: "K-1610",
+    leaf: "K-1610",
+    widths: [375, 1440],
+    render: renderOf("f7-search-excerpt"),
+  },
+  {
+    id: "f7-search-lexical",
+    screen: "shell",
+    label:
+      "結果：言葉の一致だけで探した時（本人の PC がつながらない間など）。結果の上に「いまは言葉の一致だけで探しています」の 1 行",
+    ticket: "K-1614",
+    leaf: "K-1614",
+    widths: [375, 1440],
+    render: renderOf("f7-search-lexical"),
+  },
+  {
     id: "f7-mine",
     screen: "tickets",
     label: "自分に関わるもの（札 4・絞りの札 5・期限で区切った表・右の列）",

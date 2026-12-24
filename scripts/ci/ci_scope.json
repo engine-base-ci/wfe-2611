@@ -9480,6 +9480,38 @@
    "tests": [
     "apps/api/test/features/F10/k1573-me-effective-role.test.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/embedding.ts",
+    "apps/api/src/features/F3/embedding/**",
+    "packages/db/migrations/20261224120000_bridge_embeddings.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F3/k1613-embedding.test.ts",
+    "packages/db/test/k1613-bridge-embeddings.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/embed/**"
+   ],
+   "tests": [
+    "apps/bridge/test/k1613-model-fetch.test.ts",
+    "apps/bridge/test/k1613-engine.test.ts",
+    "apps/bridge/test/k1613-embed-worker.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/search.ts",
+    "apps/api/src/features/F7/search/**",
+    "apps/api/src/mcp/tools/find.ts",
+    "08_api/openapi.yaml"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/search-hybrid.test.ts"
+   ]
   }
  ],
  "reads_ok": {
@@ -10085,7 +10117,8 @@
   "apps/web/test/k1566-role-table.test.ts": "役で見分ける画面 6 つ（settings-page.tsx・members-page.tsx・member-page.tsx・ws-ai-screen.tsx・settings-screen.tsx・create-masters.ts）の役の値の字と、左のメニュー ticket-shell.tsx の字（写しの表 ROLE_OF が無く navRoleOfRoleId を使う）を readFileSync で読み、役の表 rolesOfRoleId・navRoleOfRoleId と合わせて見え方を照らす・K-1566",
   "apps/api/test/features/F10/k1567-file-url.test.ts": "apps/api/src の .ts を字で読み、signUrl を呼ぶファイルが 7 つで、どれも共通の関数 filesUrl を通すかを照らす（K1567-API-014）。ファイルは書かない・K-1567",
   "apps/web/test/k1569-spec-count-refetch.test.ts": "字の検査（K1569-SH-001〜003）が apps/web/features の use-test-specs.ts・use-delegate.ts・spec-add-only.tsx を readFileSync で字として読み、ticketKey と fetchLatest の import と、詳細の欄と足す小窓だけの形が qc つきで足す・外すを呼ぶことを見る。@kaname/web の中（apps/web）・K-1569",
-  "apps/web/test/k1570-template-ghost.test.ts": "features/F4/create-ticket/create-body の ghostTemplate・initialBody・bodyOnKindChange・onBodyEdit・dismissTemplate・hasGhost・toCreateBody を import して呼ぶだけ（repo のファイルは読まない）・K-1570"
+  "apps/web/test/k1570-template-ghost.test.ts": "features/F4/create-ticket/create-body の ghostTemplate・initialBody・bodyOnKindChange・onBodyEdit・dismissTemplate・hasGhost・toCreateBody を import して呼ぶだけ（repo のファイルは読まない）・K-1570",
+  "apps/api/test/features/F7/search-hybrid.test.ts": "MCP の道具 apps/api/src/mcp/tools/find.ts を試験の本体で動的 import で読み（K-1610 の K1610-API-010 と同じ形）、契約 08_api/openapi.yaml の search の 200 の形を字で読む（data_links で結ぶ）・K-1614"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",

@@ -59,7 +59,7 @@ export const tools: readonly McpTool[] = [
     name: "search",
     title: "Kaname を探す",
     description:
-      "チケット・決定・自分の会話・ナレッジを、呼んだ人が見られる物だけから探します（kinds で種類を絞り、limit で件数を決めます）。",
+      "チケット・決定・自分の会話・ナレッジを、呼んだ人が見られる物だけから探します（kinds で種類を絞り、limit で件数を決めます）。答えの meta.mode が lexical の時は、言葉の一致だけで探した結果です（意味の近さでは探せていません。言い換えた言葉でも探してください）。hybrid の時は意味の近いチケットも入っています。",
     readOnly: true,
     destructive: false,
     group: "view",

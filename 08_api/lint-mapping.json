@@ -571,6 +571,50 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/bridge/embedding-model",
+   "implementation_path": "apps/api/src/routes/sessions.ts::getBridgeEmbeddingModel",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/embedding-queries/take",
+   "implementation_path": "apps/api/src/routes/sessions.ts::takeEmbeddingQueries",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/embeddings",
+   "implementation_path": "apps/api/src/routes/sessions.ts::putTicketEmbedding",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/embeddings/take",
+   "implementation_path": "apps/api/src/routes/sessions.ts::takeEmbeddingTargets",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/bridge/files/:ref",
    "implementation_path": "apps/api/src/routes/attachments.ts::getFileForBridge",
    "screen_ids_referencing": [
