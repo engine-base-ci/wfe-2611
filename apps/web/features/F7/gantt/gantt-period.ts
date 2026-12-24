@@ -5,6 +5,8 @@
 //   行の木：期限のある行と、その親・祖父母（5 段まで）。親が絞り込みの答えに在れば普通の親（期限が無ければ子の範囲）、
 //     答えに無く ids で読んだ親は「絞り込みの外の親」（ctx・期間は動かせない）。並びは答えの順（期限の順）で、子は親の下・
 //     答えに無い親（期限の無い親・絞り込みの外の親）はその下で一番早く出る子の位置に置く
+//   読みの数を減らす計算（K-1592 のレビューの直し）：ids で頼む親は出す行（期限のある行）の先だけ（wantedParents）・
+//     動かした 1 行だけを読んだ答えで手元の行を作り直す（patchRows）・上限を超えたときの 2 つの組を期限の順に合わせる（mergeByDue）
 import type { GanttScale } from "./gantt-inner";
 
 /** 棒の口を読む上限（K-1592・これより多ければ止めて、帯で絞るように一言） */
@@ -165,4 +167,54 @@ export function missingParents(rows: readonly Row[], have: ReadonlySet<string>):
     if (p && !have.has(p)) out.add(p);
   }
   return [...out];
+}
+
+/** 並びの鍵（期限の順・期限の無い行は最後＝口の並び coalesce(due_on, infinity) と同じ） */
+const dueKey = (r: Row): string => str(r["due_on"]) || "9999-99-99";
+
+/** 出す行（期限のある行）から親をたどり、手元に無い最初の親の id（重なりなし）。手元（known）に在る親はその先をたどる（5 段まで）。
+ *  asked は頼み済みの id（答えに来なかった＝見えない親は二度と頼まない）。期限の無い行の親は頼まない（棒にならない行の親は出さない） */
+export function wantedParents(
+  rows: readonly Row[],
+  known: ReadonlyMap<string, Row>,
+  asked: ReadonlySet<string>,
+): string[] {
+  const out = new Set<string>();
+  for (const r of rows) {
+    if (!str(r["due_on"])) continue;
+    const seen = new Set([str(r["id"])]);
+    let p = str(r["parent_ticket_id"]);
+    for (let n = 1; p && n < DEPTH_MAX && !seen.has(p); n++) {
+      const row = known.get(p);
+      if (!row) {
+        if (!asked.has(p)) out.add(p);
+        break;
+      }
+      seen.add(p);
+      p = str(row["parent_ticket_id"]);
+    }
+  }
+  return [...out];
+}
+
+/** 1 行だけ読み直した答えで手元の行を作り直す（元の並びは変えない・新しい並びを返す）。row が null（消えた・見えなくなった）なら外す。
+ *  在れば前の位置から外し、期限の順の位置（同じ期限の中では先頭＝口の並びの「更新の新しい順」）に入れる */
+export function patchRows(rows: readonly Row[], id: string, row: Row | null): Row[] {
+  const rest = rows.filter((r) => str(r["id"]) !== id);
+  if (!row) return rest;
+  const key = dueKey(row);
+  const at = rest.findIndex((r) => dueKey(r) >= key);
+  return at < 0 ? [...rest, row] : [...rest.slice(0, at), row, ...rest.slice(at)];
+}
+
+/** 期限の順の 2 つの組を、期限の順の 1 つに合わせる（同じ期限は first が先・同じ id は first を残す・期限の無い行は最後） */
+export function mergeByDue(first: readonly Row[], second: readonly Row[]): Row[] {
+  const have = new Set(first.map((r) => str(r["id"])));
+  const rest = second.filter((r) => !have.has(str(r["id"])));
+  const out: Row[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < first.length && j < rest.length)
+    out.push(dueKey(first[i]!) <= dueKey(rest[j]!) ? first[i++]! : rest[j++]!);
+  return [...out, ...first.slice(i), ...rest.slice(j)];
 }

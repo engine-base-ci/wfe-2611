@@ -11,14 +11,17 @@
 //     開いたとき・「今日」・帯を替えたときは今日を左から 1 目盛りの所へ（leftStartOf）。目盛りを替えたら左の端に見えていた日を保つ。「前へ」「次へ」は無い。
 //   絞り込みの外の親（K-1592）：答えに無い親を ids で読み、子の上に薄く出す（親→子→孫の段を保つ・押すと窓で開く・期間は動かせない）。
 //   2,000 件で止めたら（capped）、帯で絞るように一言（GANTT_CAP_NOTE）
+//   読みの数（K-1592 のレビューの直し）：言葉は打つのをやめて LIVE_QUERY_WAIT_MS たった字で読む（打つたびには読まない）。
+//     棒を動かした・日を入れた後は、その 1 行だけを読み直す（data.patch）。期間と木は手元の行から作り直す
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Callout, ErrorState, LoadingBody } from "@/components/k";
+import { Callout, ErrorState, LIVE_QUERY_WAIT_MS, LoadingBody } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
 import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { call } from "@/lib/api/call";
 import { jstToday } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
+import { useDebounced } from "../search/use-search";
 import { useTicketMilestones } from "../../F9/settings/use-milestones";
 import { GanttChart, type GanttMove, type GanttRow, type GanttScale } from "./gantt-chart";
 import { HoldHint } from "./hold-hint";
@@ -148,7 +151,9 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   /** 本体の左の端に今見えている日を読む（目盛りを替えるときに保つ） */
   const leftRef = useRef<(() => Date | null) | null>(null);
   const [extra, setExtra] = useUrlExtra(BAND_KEYS);
-  const [q, setQ] = useState("");
+  /** 欄に打った言葉（typed）と、口に付ける言葉（q＝打つのをやめて少したった字） */
+  const [typed, setTyped] = useState("");
+  const q = useDebounced(typed, LIVE_QUERY_WAIT_MS);
   const [trayOpen, setTrayOpen] = useState(false);
   const [setDue, setSetDue] = useState<NoDateRow | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -163,11 +168,11 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
     // 帯を替えたら今日の位置に戻す
     setAnchor((a) => ({ day: leftStartOf(scale, today), seq: a.seq + 1 }));
   }
-  const filtered = q !== "" || Object.values(extra).some((v) => v !== "");
+  const filtered = q !== "" || typed !== "" || Object.values(extra).some((v) => v !== "");
   const asked = useRef(new Set<string>());
   const everHad = useRef(false);
   const data = useGanttData({ scopeId, band: extra, q, enabled: phone === false });
-  const moves = useMoveBars({ onMoved: data.reload });
+  const moves = useMoveBars({ onMoved: data.patch });
   const milestones = useTicketMilestones("tickets");
 
   const items = useMemo(() => {
@@ -246,7 +251,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
       if (r && day) setPlaced((m) => new Map(m).set(id, { ...r, due_on: day, start_on: null }));
       data.dropNone(id);
       setSetDue(null);
-      data.reload();
+      data.patch(id);
     },
     [data],
   );
@@ -264,7 +269,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const wrap = (body: ReactNode) => (
     <div className="k-list-body">
       <section className="k-list-main" aria-label={WHERE}>
-        <FilterBand where={WHERE} extra={extra} onExtra={setExtra} query={q} onQuery={setQ} />
+        <FilterBand where={WHERE} extra={extra} onExtra={setExtra} query={typed} onQuery={setTyped} />
         {body}
       </section>
     </div>
@@ -394,6 +399,8 @@ const spansOf = (items: readonly Row[]) =>
 const ymdOf = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const jp = (d: Date): string => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+/** 件数の字（3 桁ごとに区切る＝上限の一言の「2,000 件」と同じ書き方） */
+const count = (n: number): string => n.toLocaleString("ja-JP");
 /** 凡例の右の数と期間（「12 件（ほかに絞り込みの外の親 2 件）・2026/11/2〜2027/3/26」・薄い親は件数に入れない） */
 export function summaryOf(rows: readonly GanttRow[]): string {
   const real = rows.filter((r) => r.kind !== "milestone" && !r.ctx);
@@ -401,7 +408,7 @@ export function summaryOf(rows: readonly GanttRow[]): string {
   const ctx = rows.filter((r) => r.ctx).length;
   const from = new Date(Math.min(...real.map((r) => r.start.getTime())));
   const to = new Date(Math.max(...real.map((r) => (r.end ?? r.start).getTime())));
-  return `${real.length} 件${ctx ? `（ほかに絞り込みの外の親 ${ctx} 件）` : ""}・${jp(from)}〜${jp(to)}`;
+  return `${count(real.length)} 件${ctx ? `（ほかに絞り込みの外の親 ${count(ctx)} 件）` : ""}・${jp(from)}〜${jp(to)}`;
 }
 
 const noDateOf = (r: Row): NoDateRow => ({ id: str(r["id"]), number: str(r["number"]), title: str(r["title"]) });

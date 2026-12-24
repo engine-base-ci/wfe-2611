@@ -8,7 +8,7 @@
 //   外枠・一覧・口は前からの土台 list-mock.ts と K-478 の f7-list-mock.ts。固定の待ちは使わない。時計は page.clock で固定（2026-11-02 月曜 10:00 日本時間）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
+import { countWrites, expectInert, overflowX, quietFor, WIDTHS } from "./kit";
 import { gate, item, ok, open } from "./list-mock";
 import { SALES, idOf, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { matchMock } from "./stage2-match";
@@ -239,6 +239,8 @@ test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒�
   await seg.getByRole("button", { name: "日", exact: true }).click();
   await expect(seg.getByRole("button", { name: "日", exact: true })).toHaveAttribute("aria-pressed", "true");
   await tools(page).getByRole("button", { name: "今日", exact: true }).click();
+  // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
+  await quietFor(page, 500);
   expect(c.list.length).toBe(before);
   for (const name of ["前へ", "次へ"])
     await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);

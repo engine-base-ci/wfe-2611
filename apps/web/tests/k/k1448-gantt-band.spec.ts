@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { kList, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, field, mineBtn, stageChip, wordBox } from "./band-kit";
+import { quietFor } from "./kit";
 import { KIND_QA, ME, SALES, STAGE_DOING, SUZUKI, TASK, item, mockMine, ok, queryOf } from "./f7-list-mock";
 import { WIDTHS, open, overflowX } from "./list-mock";
 import { mockPriorities } from "./priorities-mock";
@@ -137,6 +138,8 @@ test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの�
   await expect(seg.getByRole("button", { name: "週", exact: true })).toHaveAttribute("aria-pressed", "true");
   await tools(page).getByRole("button", { name: "今日", exact: true }).click();
   await expect(bar(page, "EG-126")).toBeVisible();
+  // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
+  await quietFor(page, 500);
   expect(g.bars.length).toBe(2);
   expect(lastOf(g.bars)["assignee_ids"]).toBe(ME);
   expect(g.none.length).toBe(2);

@@ -97,8 +97,15 @@ test("K1496-UI-003 期間は出す棒の開始から期限まで（K-1592・前�
     bars: [...BARS, item(132, { number: "EG-132", title: "年明けの更新", due_on: "2027-01-20" })],
   });
   await expect(bar(page, "EG-126")).toBeVisible();
-  for (const name of ["今日の打合せ", "11 月の締め", "12 月の締め", "保守契約の更新"])
-    await expect(flag(page, name).first(), name).toBeAttached();
+  // 旗はちょうど 4 つ（期日の順）。1 つずつ横に送って、見えることを確かめる（在るだけでなく・K-1592 のレビューの直し）
+  await expect(flags(page)).toHaveCount(4);
+  await expect(flags(page)).toHaveText([/今日の打合せ/, /11 月の締め/, /12 月の締め/, /保守契約の更新/]);
+  for (const name of ["今日の打合せ", "11 月の締め", "12 月の締め", "保守契約の更新"]) {
+    await expect(flag(page, name), name).toHaveCount(1);
+    await flag(page, name).scrollIntoViewIfNeeded();
+    await expect(flag(page, name), name).toBeVisible();
+    await expect(flag(page, name), name).toBeInViewport();
+  }
   await expect(flag(page, "10 月の点検")).toHaveCount(0);
   for (const name of ["前へ", "次へ"])
     await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);

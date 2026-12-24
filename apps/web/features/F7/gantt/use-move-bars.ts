@@ -3,7 +3,7 @@
 //   左の端だけ（開始日だけ）を動かしたときは小窓を開かず、小さなお知らせだけ（この画面では開始日だけを変えない）。
 //   期限は「土日を飛ばす」（既定は入り）で土日なら次の月曜に直す。棒ごと動かしたときの開始日は直さない（土日に始まってよい・口は曜日を問わない）。
 //   親の期限を過ぎる日は「にする」を押せない形（口も 409 E-DUE-005 で守る）。送るのは updateTicket の
-//   { due_on, start_on・expected_start_on（棒ごとのときだけ）, due_reason, expected_due_on }。成功は棒の口を読み直して描く（答えの中身は使わない）。
+//   { due_on, start_on・expected_start_on（棒ごとのときだけ）, due_reason, expected_due_on }。成功は動かした行だけを読み直して描く（onMoved に id を渡す・答えの中身は使わない）。
 //   日付の計算・理由の確かめは K-484 の due-dates.ts を呼ぶ（写さない）
 import { useCallback, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf, errorText, useNotify } from "@/components/k";
@@ -139,7 +139,7 @@ export interface MoveBars {
   cancel: () => void;
 }
 
-export function useMoveBars({ onMoved }: { onMoved: () => void }): MoveBars {
+export function useMoveBars({ onMoved }: { onMoved: (id: string) => void }): MoveBars {
   const notify = useNotify();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -189,13 +189,13 @@ export function useMoveBars({ onMoved }: { onMoved: () => void }): MoveBars {
       if (res.ok) {
         setDraft(null);
         notify(`期限を ${label(due)} に変えました`);
-        onMoved();
+        onMoved(draft.row.id);
         return;
       }
       const f = refusalOf(res);
       // 断られた後の送り直しは別の操作（同じ鍵だと最初の断りが返る）なので鍵を替える
       set((d) => ({ ...d, key: newKey(), ...(f.reason ? { reasonError: f.reason } : { notice: f.notice }) }));
-      if (f.reload) onMoved();
+      if (f.reload) onMoved(draft.row.id);
     } catch {
       set((d) => ({ ...d, notice: textOf(PAGE_ERROR.loadFailed, true) }));
     } finally {
