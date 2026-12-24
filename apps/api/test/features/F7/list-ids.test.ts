@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  expectUnreadableCursor,
   fieldsOf,
   ids,
   list,
@@ -118,5 +119,56 @@ describe("チケットの id を並べて引く（ids）", () => {
     const plain = (await L(w, "view=mine")).meta.counts;
     expect(plain).toBeTruthy();
     expect((await L(w, `view=mine&ids=${want[0]!.id}`)).meta.counts).toEqual(plain);
+  });
+});
+
+describe("K-1592 一覧の並び：期限の新しい順（sort=due_on_desc）", () => {
+  /** 期限 due（null は期限なし）・更新の時刻 at のチケットを 1 件作る */
+  const dated = async (w: World, due: string | null, at: string): Promise<string> => {
+    const t = await make(w);
+    await setCols(f, t.id, { due_on: due, updated_at: at });
+    return t.id;
+  };
+
+  it("K1592-API-006 sort=due_on_desc：期限の新しい順・期限の無いものは最後・同じ期限は更新の新しい順 → id。ほかの欄とは AND（done=true を付けると完了の分だけが同じ順）。sort=due_on（近い順）は変わらない", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-05", "2026-11-01T00:00:00Z");
+    const b = await dated(w, "2026-12-01", "2026-11-02T00:00:00Z");
+    const c = await dated(w, null, "2026-11-09T00:00:00Z");
+    const d = await dated(w, "2026-12-05", "2026-11-05T00:00:00Z");
+    const e = await dated(w, "2026-12-20", "2026-11-03T00:00:00Z");
+    expect(ids(await L(w, "view=all&sort=due_on_desc"))).toEqual([e, d, a, b, c]);
+    expect(ids(await L(w, "view=mine&sort=due_on_desc"))).toEqual([e, d, a, b, c]);
+    expect(ids(await L(w, "view=all&sort=due_on"))).toEqual([b, d, a, e, c]);
+    await setStage(f, a, "done");
+    await setStage(f, b, "done");
+    await setStage(f, c, "done");
+    // 段を替えると更新の時刻が動くので、並びは期限の違う物と期限の無い物で見る（a・b・c）
+    expect(ids(await L(w, "view=all&sort=due_on_desc&done=true"))).toEqual([a, b, c]);
+    expect(ids(await L(w, "view=all&sort=due_on_desc&done=false"))).toEqual([e, d]);
+  });
+
+  it("K1592-API-007 sort=due_on_desc の続きの鍵：同じ期限が続く 3 件・違う期限 2 件・期限の無い 2 件を limit=2 で最後まで読むと 7 件・重なりも抜けも無く、1 回で読んだ順と同じ。sort=due_on の鍵を sort=due_on_desc に付けると 409・E-LST-001（逆も）", async () => {
+    const w = await world();
+    const at = "2026-11-05T00:00:00.123456Z";
+    const same = [await dated(w, "2026-12-30", at), await dated(w, "2026-12-30", at), await dated(w, "2026-12-30", at)];
+    const other = [await dated(w, "2027-01-10", at), await dated(w, "2026-12-01", at)];
+    const blank = [await dated(w, null, at), await dated(w, null, at)];
+    const q = "view=all&sort=due_on_desc";
+    const paged = await readAll(f, w.me, q, 2);
+    expect(paged).toHaveLength(7);
+    expect(set(paged)).toEqual(set([...same, ...other, ...blank]));
+    expect(paged).toEqual(ids(await L(w, `${q}&limit=100`)));
+    expect(paged[0]).toBe(other[0]);
+    expect(set(paged.slice(1, 4))).toEqual(set(same));
+    expect(paged[4]).toBe(other[1]);
+    expect(set(paged.slice(5))).toEqual(set(blank));
+    const desc = encodeURIComponent((await L(w, `${q}&limit=2`)).meta.next_cursor!);
+    const asc = encodeURIComponent((await L(w, "view=all&sort=due_on&limit=2")).meta.next_cursor!);
+    for (const bad of [
+      `view=all&sort=due_on_desc&limit=2&cursor=${asc}`,
+      `view=all&sort=due_on&limit=2&cursor=${desc}`,
+    ])
+      await expectUnreadableCursor(await list(f, w.me, bad), bad);
   });
 });

@@ -13,7 +13,7 @@ export const Q_MAX = 100;
 const CURSOR_MAX = 200; // 入口の鍵の形（op.ts の KEY_CURSOR_OPS・base64url の 1〜200 字）と同じ
 
 export type View = "mine" | "all";
-export const SORT_KEYS = ["due_on", "start_on", "updated_at", "created_at"] as const;
+export const SORT_KEYS = ["due_on", "due_on_desc", "start_on", "updated_at", "created_at"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 /** 並びの表の 1 行。expr は並びの主の値の式（tickets は t・固定の字だけで、問い合わせの字は入れない）。
  *  date は日の無いものが最後になる（infinity）近い順、stamp は新しい順。tieUpdated は主の値が同じとき更新の新しい順を挟むか（updated_at が主なら挟まない）。最後は id */
@@ -25,6 +25,8 @@ export interface SortDef {
 }
 export const SORTS: Readonly<Record<SortKey, SortDef>> = {
   due_on: { expr: "coalesce(t.due_on, 'infinity'::date)", dir: "asc", kind: "date", tieUpdated: true },
+  // 期限の新しい順（K-1592・ガントが上限を超えたとき完了を新しい期限から埋める）。日の無いものは最後（-infinity）
+  due_on_desc: { expr: "coalesce(t.due_on, '-infinity'::date)", dir: "desc", kind: "date", tieUpdated: true },
   start_on: { expr: "coalesce(t.start_on, 'infinity'::date)", dir: "asc", kind: "date", tieUpdated: true },
   updated_at: { expr: "t.updated_at", dir: "desc", kind: "stamp", tieUpdated: false },
   created_at: { expr: "t.created_at", dir: "desc", kind: "stamp", tieUpdated: true },
@@ -34,7 +36,7 @@ export const DEFAULT_SORT: Readonly<Record<View, SortKey>> = { mine: "due_on", a
 /** 見せる欄（fields）で足せる 1 件の鍵の名前（空白なし・小文字のまま受ける） */
 export const FIELD_KEYS = ["start_on", "priority", "estimate_minutes", "actual_minutes", "scope"] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
-/** 次の分の鍵：[view, sort, …並びの値, id]。並びの値は date の並びが [日付か infinity, 更新]・updated_at が [更新]・created_at が [作成, 更新] */
+/** 次の分の鍵：[view, sort, …並びの値, id]。並びの値は date の並びが [日付か infinity（due_on_desc は -infinity）, 更新]・updated_at が [更新]・created_at が [作成, 更新] */
 export interface Cursor {
   view: View;
   sort: SortKey;
@@ -271,7 +273,7 @@ export function decodeCursor(s: string, view: View, sort: SortKey): Cursor | nul
     return null;
   return { view, sort, vals, id };
 }
-const isDateKey = (s: string) => s === "infinity" || isCalendarDate(s);
+const isDateKey = (s: string) => s === "infinity" || s === "-infinity" || isCalendarDate(s);
 /** 実在する時刻（暦・時分秒・時差の範囲まで見る。DB に渡して落ちる形を通さない） */
 function isStamp(s: string): boolean {
   const m = STAMP.exec(s);

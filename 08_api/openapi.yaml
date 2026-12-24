@@ -54392,8 +54392,10 @@ paths:
         allowEmptyValue: true
         schema:
           type: string
+          pattern: ^[a-z_][a-z0-9_]{0,62}$
           enum:
           - due_on
+          - due_on_desc
           - start_on
           - updated_at
           - created_at

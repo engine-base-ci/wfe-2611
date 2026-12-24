@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { GANTT_CAP, mergeByDue, patchRows, wantedParents, type Row } from "../features/F7/gantt/gantt-period";
 import {
   BAR_LIMIT,
+  DONE_SORT,
   IDS_LIMIT,
   PARENT_POOL,
   readBars,
@@ -25,6 +26,9 @@ const r = (id: string, o: { due?: string | null; parent?: string | null } = {}):
   parent_ticket_id: o.parent ?? null,
 });
 const ids = (rows: readonly Row[]) => rows.map((x) => String(x["id"]));
+/** day の n 日前（YYYY-MM-DD・UTC で数える） */
+const dayBefore = (day: string, n: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const BASE = { view: "all", scope_id: "s-1" };
 
 /** 作り物の口：呼ばれた問い合わせと signal を覚え、reply の答えを返す。同時に走っている数の一番多い時も覚える */
@@ -128,10 +132,11 @@ describe("棒の読みの回数（gantt-read）", () => {
     expect(out.capped).toBe(false);
   });
 
-  it("K1592-UN-015 上限を超えたとき（帯に完了の欄が無い）：20 回（2,000 件）で続きがあれば、完了以外（done=false）を先に読み、残りを完了（done=true）で 2,000 件まで埋める。完了以外 250 件なら 20＋3＋18 回・行は 2,000 件で完了以外は全部入る・期限の順・上限の印が付く。完了以外だけで 2,000 件あれば完了は読まない。帯が完了の欄を持つとき（done=false）は 20 回だけ", async () => {
+  it("K1592-UN-015 上限を超えたとき（帯に完了の欄が無い）：20 回（2,000 件）で続きがあれば、完了以外（done=false・sort=due_on）を先に読み、残りを完了（done=true・sort=due_on_desc＝期限の新しい順）で 2,000 件まで埋める。完了以外 250 件なら 20＋3＋18 回・行は 2,000 件で完了以外は全部入り、完了は期限の新しい 1,750 件（古い完了は入らない）・合わせて期限の近い順・上限の印が付く。完了以外だけで 2,000 件あれば完了は読まない。帯が完了の欄を持つとき（done=false）は 20 回だけ", async () => {
     const reply = (openTotal: number) => (q: Query) => {
       if (q["done"] === "false") return paged((i) => r(`o${i}`, { due: "2027-02-01" }), openTotal)(q);
-      if (q["done"] === "true") return paged((i) => r(`d${i}`, { due: "2026-03-01" }), 5000)(q);
+      // 完了は期限の新しい順で届く（d0 が一番新しい 2026-12-31・1 件ごとに 1 日古い）
+      if (q["done"] === "true") return paged((i) => r(`d${i}`, { due: dayBefore("2026-12-31", i) }), 5000)(q);
       return paged((i) => r(`m${i}`, { due: "2026-01-01" }), 5000)(q);
     };
     const f = fake(reply(250));
@@ -144,9 +149,18 @@ describe("棒の読みの回数（gantt-read）", () => {
     expect(ids(out.rows).filter((id) => id.startsWith("o"))).toHaveLength(250);
     expect(ids(out.rows).filter((id) => id.startsWith("d"))).toHaveLength(1750);
     expect(ids(out.rows).filter((id) => id.startsWith("m"))).toHaveLength(0);
-    // 期限の順（完了の 2026-03-01 が先・完了以外の 2027-02-01 が後）
-    expect(String(out.rows[0]!["id"])).toBe("d0");
+    // 並び：完了以外は sort=due_on のまま・完了だけ期限の新しい順（DONE_SORT）
+    expect(new Set(f.calls.filter((q) => q["done"] === "true").map((q) => q["sort"]))).toEqual(new Set([DONE_SORT]));
+    expect(new Set(f.calls.filter((q) => q["done"] !== "true").map((q) => q["sort"]))).toEqual(new Set(["due_on"]));
+    // 完了は新しい期限から 1,750 件（d0〜d1749）：それより古い完了（d1750 から）は入らない
+    const doneIds = ids(out.rows).filter((id) => id.startsWith("d"));
+    expect(new Set(doneIds)).toEqual(new Set(Array.from({ length: 1750 }, (_, i) => `d${i}`)));
+    // 合わせて期限の近い順（完了の一番古い d1749 が先頭・完了の一番新しい d0 の後に完了以外の 2027-02-01）
+    expect(String(out.rows[0]!["id"])).toBe("d1749");
+    expect(String(out.rows[1749]!["id"])).toBe("d0");
     expect(String(out.rows[GANTT_CAP - 1]!["id"])).toBe("o249");
+    const dues = out.rows.map((x) => String(x["due_on"]));
+    expect(dues).toEqual([...dues].sort());
 
     const full = fake(reply(5000));
     const all = await readBars(full.list, BASE);
