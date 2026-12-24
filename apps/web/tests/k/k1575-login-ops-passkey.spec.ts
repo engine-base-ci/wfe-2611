@@ -150,7 +150,7 @@ test("K1575-UI-001 運営の人のパスキーで入る：/login のまま「ロ
   await expect(opsBox(page).locator("h1")).toHaveText(TXT.h1);
   await expect(opsBox(page).getByRole("alert")).toHaveText(new RegExp(TXT.alert));
   await expect.poll(() => m.signOutAuths).toEqual([`Bearer ${OPS_TOKEN}`]);
-  expect(m.opsShellAuths).toEqual([`Bearer ${OPS_TOKEN}`]);
+  await expect.poll(() => m.opsShellAuths).toEqual([`Bearer ${OPS_TOKEN}`]);
   expect(await token(page)).toBeNull();
   expect(new URL(page.url()).pathname).toBe("/login");
   expect(m.paths.filter((p) => p !== "/login")).toEqual([]);
