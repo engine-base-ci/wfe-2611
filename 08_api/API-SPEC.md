@@ -238,7 +238,7 @@
 | EP-223 | GET | `/api/v1/ops/pwned` | 取得（security_events）— 照合が使えなかった登録の会社を | A138 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
 | EP-224 | POST | `/api/v1/ops/pwned/pending/ack` | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件 | A138 | 1 | ops | C2 | 401 403 409 422 503 404 413 429 403 403 503 |
 | EP-225 | GET | `/api/v1/ops/shell` | 取得（ops）— 各ワークスペースの様子を見る（気にかける） | A60 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-226 | GET | `/api/v1/ops/templates` | 取得（distributions）— 運営のひな形（種別・状態・項目）を | A128 | 1 | ops |  | 401 403 422 429 403 403 503 |
+| EP-226 | GET | `/api/v1/ops/templates` | 取得（distributions）— 運営のひな形（種別・状態・追加項目 | A128 | 1 | ops |  | 401 403 422 429 403 403 503 |
 | EP-227 | GET | `/api/v1/ops/templates/:id` | 取得（ops）— ひな形（層・マスタ）を作って配る | A128 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
 | EP-228 | POST | `/api/v1/ops/templates/:id/versions` | 作成・実行（ops）— ひな形（層・マスタ）を作って配る | A128 | 1 | ops | C2 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
 | EP-229 | GET | `/api/v1/ops/workspaces` | 取得（tenants）— 全社の一覧（名前・管理者のメールで探す・気にか | A60 | 1 | ops |  | 401 403 422 404 429 403 403 503 |

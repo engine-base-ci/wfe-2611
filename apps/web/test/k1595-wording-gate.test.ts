@@ -14,9 +14,11 @@ import { ROOT } from "./_lib/wait-class";
 
 const GATE = join(ROOT, "scripts", "ci", "wording_gate.py");
 
-/** 検査を流す（答えの番号と出した字） */
+/** 検査を流す（答えの番号と出した字）。python3 が起こせない・止められたときは、黙って赤・緑を決めずにその訳で落とす */
 function gate(args: readonly string[]): { status: number | null; out: string } {
   const r = spawnSync("python3", [GATE, ...args], { cwd: ROOT, encoding: "utf8" });
+  if (r.error) throw new Error(`wording_gate.py を流せない：${r.error.message}`);
+  if (r.status === null) throw new Error(`wording_gate.py が合図で止まった：${r.signal ?? "?"}`);
   return { status: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 
@@ -57,6 +59,10 @@ describe("K-1595 言葉の検査（wording_gate.py）", () => {
       "apps/web/features/F9/settings/fields-container.tsx",
       'export const A = "値が入っている項目は、型を変えられません";\n',
     ],
+    ["K1595-WG-009", "W1", "04_design/canvas/X.dc.html", "<span>節目</span>\n"],
+    ["K1595-WG-010", "W1", "packages/db/migrations/20270101000000_x.sql", "select '節目';\n"],
+    ["K1595-WG-011", "W2", "apps/web/features/F4/y.tsx", "// 会社で足す項目・ユーザー定義の項目\n"],
+    ["K1595-WG-012", "W4", "apps/web/features/F4/items/custom-rows.tsx", 'export const A = "この項目は必須です";\n'],
   ])("%s 前の呼び方を 1 つ置くと赤（%s・1 で終わり、ファイルと行と直し方を出す）", (_id, rule, rel, text) => {
     const r = gateOn(rel, text);
     expect(r.status).toBe(1);
@@ -74,6 +80,8 @@ describe("K-1595 言葉の検査（wording_gate.py）", () => {
         'export const C = "確認項目を足す";',
         'export const D = "項目の変更";',
         "// 別の会社の項目は 404",
+        'export const E = "台帳に項目を足す";',
+        "export const F = (n: string): string => `戻せなかった項目「${n}」`;",
         "",
       ].join("\n"),
     );

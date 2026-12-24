@@ -42018,7 +42018,7 @@
     "通知送出"
    ],
    "side_effect_ordering": null,
-   "description": "取得（distributions）— 運営のひな形（種別・状態・項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）",
+   "description": "取得（distributions）— 運営のひな形（種別・状態・追加項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）",
    "implementation_path": "apps/api/src/routes/distributions.ts::listOpsTemplates",
    "permission": {
     "who": "ops:distribute",
@@ -48905,7 +48905,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN GET /api/v1/ticket-field-master が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN GET /api/v1/ticket-field-master が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
@@ -49284,7 +49284,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket-fields が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket-fields が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 同じ名前の項目があるなら、Kaname は 409 と E-FMS-001 を返し、項目を足さない",
@@ -49304,7 +49304,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/custom_fields.ts::createTicketField",
    "permission": {
     "who": "admin",
@@ -49532,7 +49532,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket-fields/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket-fields/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 項目か種別か選択肢が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -49554,7 +49554,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "更新（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "description": "更新（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/custom_fields.ts::updateTicketField",
    "permission": {
     "who": "admin",
@@ -49717,7 +49717,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket-fields/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket-fields/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 項目か種別か選択肢が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -49734,7 +49734,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "削除（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "description": "削除（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/custom_fields.ts::deleteTicketField",
    "permission": {
     "who": "admin",
@@ -49908,7 +49908,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket-fields/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket-fields/order が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の追加項目）なら、Kaname は 409 と E-FMS-003 を返し、何も変えない",
@@ -49926,7 +49926,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/custom_fields.ts::reorderTicketFields",
    "permission": {
     "who": "admin",
@@ -52600,7 +52600,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_kinds が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_kinds が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 消していない種別に同じ名前があるのなら、Kaname は 409 と E-KND-001 を返し、種別を何も変えない",
@@ -52619,7 +52619,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_kinds.ts::createTicketKind",
    "permission": {
     "who": "write",
@@ -52801,7 +52801,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_kinds/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_kinds/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 直す種別が無い・消した・別の会社なら、Kaname は 404 と E-PAGE-001 を返し（欄・details なし）、種別を何も変えない",
@@ -52820,7 +52820,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "更新（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "description": "更新（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_kinds.ts::updateTicketKind",
    "permission": {
     "who": "write",
@@ -53009,7 +53009,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_kinds/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_kinds/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 消す種別が無い・消した・別の会社なら、Kaname は 404 と E-PAGE-001 を返し（欄・details なし）、種別を何も変えない",
@@ -53028,7 +53028,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "削除（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "description": "削除（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_kinds.ts::deleteTicketKind",
    "permission": {
     "who": "write",
@@ -53201,7 +53201,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_kinds/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_kinds/order が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 並びが今の種別と合わないなら、Kaname は 409 と E-KND-004 を返し、種別を何も変えない",
@@ -53219,7 +53219,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_kinds.ts::reorderTicketKinds",
    "permission": {
     "who": "write",
@@ -54471,7 +54471,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN GET /api/v1/ticket_milestones が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN GET /api/v1/ticket_milestones が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
@@ -54486,7 +54486,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "description": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::listTicketMilestones",
    "permission": {
     "who": "read",
@@ -54674,7 +54674,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 同じ名前のマイルストーンがあるなら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを足さない",
@@ -54693,7 +54693,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::createTicketMilestone",
    "permission": {
     "who": "admin",
@@ -54876,7 +54876,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_milestones/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_milestones/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF マイルストーンが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -54895,7 +54895,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "更新（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "description": "更新（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::updateTicketMilestone",
    "permission": {
     "who": "admin",
@@ -55090,7 +55090,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_milestones/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_milestones/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF マイルストーンが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -55109,7 +55109,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "削除（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "description": "削除（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::deleteTicketMilestone",
    "permission": {
     "who": "admin",
@@ -55283,7 +55283,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones/order が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 並びが今のマイルストーンと合わないなら、Kaname は 409 と E-MIL-003 を返し、並びを変えない",
@@ -55301,7 +55301,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::reorderTicketMilestones",
    "permission": {
     "who": "admin",
@@ -55437,7 +55437,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN GET /api/v1/ticket_priorities が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN GET /api/v1/ticket_priorities が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
@@ -55452,7 +55452,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "description": "取得（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_priorities.ts::listTicketPriorities",
    "permission": {
     "who": "read",
@@ -55640,7 +55640,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_priorities が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_priorities が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 同じ名前の段があるなら、Kaname は 409 と E-PRI-001 を返し、段を足さない",
@@ -55659,7 +55659,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_priorities.ts::createTicketPriority",
    "permission": {
     "who": "admin",
@@ -55855,7 +55855,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_priorities/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_priorities/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 優先度の段が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -55875,7 +55875,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "description": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_priorities.ts::updateTicketPriority",
    "permission": {
     "who": "admin",
@@ -56083,7 +56083,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_priorities/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_priorities/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 優先度の段が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -56103,7 +56103,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "description": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_priorities.ts::deleteTicketPriority",
    "permission": {
     "who": "admin",
@@ -56277,7 +56277,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_priorities/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_priorities/order が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 並びが今の段と合わないなら、Kaname は 409 と E-PRI-004 を返し、並びを変えない",
@@ -56295,7 +56295,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_priorities.ts::reorderTicketPriorities",
    "permission": {
     "who": "admin",
@@ -56622,7 +56622,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_stages が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_stages が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 同じ名前の状態があるなら、Kaname は 409 と E-STG-001 を返し、状態を足さない",
@@ -56641,7 +56641,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_stages.ts::createTicketStage",
    "permission": {
     "who": "admin",
@@ -56837,7 +56837,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_stages/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_stages/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 状態が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -56857,7 +56857,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "更新（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "description": "更新（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_stages.ts::updateTicketStage",
    "permission": {
     "who": "admin",
@@ -57051,7 +57051,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_stages/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_stages/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 状態が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
@@ -57070,7 +57070,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "削除（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "description": "削除（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_stages.ts::deleteTicketStage",
    "permission": {
     "who": "admin",
@@ -57257,7 +57257,7 @@
     }
    ],
    "ears_ac_seed": [
-    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_stages/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
+    "EVENT-DRIVEN: WHEN POST /api/v1/ticket_stages/order が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
     "UNWANTED: IF 並びが今の状態と合わないなら、Kaname は 409 と E-STG-006 を返し、並びを変えない",
@@ -57276,7 +57276,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
-   "description": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "description": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "implementation_path": "apps/api/src/routes/ticket_stages.ts::reorderTicketStages",
    "permission": {
     "who": "admin",

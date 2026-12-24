@@ -27,7 +27,7 @@ export interface TemplateDiffRow {
   detail: string;
 }
 
-/** 届いた版が 2 つ以上のときに出す順（部の順：種別・状態・項目） */
+/** 届いた版が 2 つ以上のときに出す順（部の順：種別・状態・追加項目） */
 const PART_ORDER: Record<TemplatePart, number> = { kind: 0, state: 1, field: 2 };
 
 const MMDD = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit" });

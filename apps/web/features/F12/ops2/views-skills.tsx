@@ -92,7 +92,7 @@ const columns = (newHref?: (row: TemplateRow) => string): RespColumn<TemplateRow
   },
 ];
 
-/** ひな形：中身は 種別・状態・項目。版・使っている会社の数・新しい版に変えた数 */
+/** ひな形：中身は 種別・状態・追加項目。版・使っている会社の数・新しい版に変えた数 */
 export function TemplatesPage({
   rows = TEMPLATES,
   newHref,
@@ -165,7 +165,7 @@ function AlertBox({ alert }: { alert: TemplateAlert }) {
 
 export interface TemplateReleaseConfirmProps {
   open?: boolean;
-  /** ひな形の名前（種別・状態・項目） */
+  /** ひな形の名前（種別・状態・追加項目） */
   name?: string;
   /** 出す版の番号 */
   version?: number;
@@ -520,7 +520,7 @@ function editCols(part: EditPart, a: EditActs): RespColumn<EditRow>[] {
 }
 
 export interface TemplateEditPageProps extends EditActs {
-  /** ひな形の名前（種別・状態・項目） */
+  /** ひな形の名前（種別・状態・追加項目） */
   name?: string;
   /** 今の版の番号（出すのは次の版） */
   version?: number;

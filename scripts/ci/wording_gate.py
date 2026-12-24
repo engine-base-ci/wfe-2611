@@ -8,12 +8,17 @@
 「項目」をほかの意味で使う所（期限・担当などの欄の総称・項目の変更・確認項目・試験の項目・台帳の項目 など）は変えない。
 
 見る所（人に出る字の出どころ）：SCOPE のフォルダの .ts・.tsx・.mjs・.json・.md・.html・.css（試験・組み立てた物は見ない）。
+W1 だけは、ほかに 2 つの所も見る（W1_ONLY）：キャンバス（04_design/canvas の絵と canvas_gen の作り手）と、
+この呼び替えの移しより後の番号の DB の移し（packages/db/migrations の .sql。前の移しはその時の記録なので見ない）。
 赤になるもの：
+  W0 見る所のファイルが UTF-8 で読めない（黙って飛ばさない）
   W1 「節目」がある（注の中も）。通すのは 2 つだけ：製品の段取りの「節目①②③」（別の意味）と、
      ALLOW_W1 の字（DB の守りの引き金の断りの文。画面に出ない内の合図で、口が errcode と文で見分けている）
-  W2 会社が足す項目の前の呼び方の句がある（注の中も）：会社の項目・会社が足す項目・会社が足した項目・カスタム項目・独自項目。
+  W2 会社が足す項目の前の呼び方の句がある（注の中も）：会社の項目・会社が足す項目・会社が足した項目・会社で足す項目・
+     ユーザー定義の項目・カスタム項目・独自項目。
      「別の会社の項目」のように「〜の会社の」と続く句（その会社の物、の意味）は当てない
-  W3 会社が足す項目の画面の句が前の呼び方（注の中も）：「項目を足す」「項目「…」」「この項目を消す」。前が「追加」「確認」の物は通す
+  W3 会社が足す項目の画面の句が前の呼び方（注の中も）：「項目を足す」「項目「…」」「この項目を消す」。前が「追加」「確認」の物は通す。
+     ほかの意味の決まった句（ALLOW_W3：台帳に項目を足す・戻せなかった項目「…」）も通す
   W4 会社が足す項目だけを扱うファイル（FIELD_ONLY）の、注でない行に「追加項目」「確認項目」でない「項目」がある
      （このファイルに出る「項目」は全部、会社が足す項目のこと。字を足すときに「追加項目」と書かせる）
 """
@@ -52,8 +57,31 @@ ALLOW_W1 = {
     "apps/api/src/features/F4/create-ticket/hooks.ts": ('"節目が無い"', "文「節目が無い」"),
 }
 
+# W3 で通す句（ほかの意味の「項目」。足すときは訳を書く）
+ALLOW_W3 = (
+    "台帳に項目を足す",  # 台帳（記録の表）の列のこと。チケットの追加項目ではない
+    "戻せなかった項目「",  # 項目の変更を戻す画面：期限・担当などの欄の総称（K-576）
+)
+
+# W1 だけを見る所：(木の根からの glob, 拡張子)。キャンバスの絵と作り手・この呼び替えより後の DB の移し
+W1_ONLY = (
+    ("04_design/canvas", (".html",)),
+    ("04_design/canvas_gen", (".py", ".html", ".json")),
+    ("packages/db/migrations", (".sql",)),
+)
+# DB の移しは、この番号より後の物だけを見る（この番号＝呼び替えの移し 20261224173000_wording_milestone_added_field.sql。
+# それ自身は前の言葉を説明に書くので見ない。前の移しはその時の記録で、関数は後の移しが作り直す）
+MIGRATION_AFTER = "20261224173000"
+
 # W4：会社が足す項目だけを扱うファイル（glob）
 FIELD_ONLY = (
+    "apps/api/src/features/F9/settings/fields.ts",
+    "apps/web/features/F4/items/custom-*.ts*",
+    "apps/web/features/F4/items/field-*.ts*",
+    "apps/web/features/F4/items/use-ticket-fields.ts",
+    "07_qa/test-specs/errors.d/K-564.json",
+    "07_qa/test-specs/errors.d/K-706.json",
+    "07_qa/test-specs/errors.d/K-717.json",
     "apps/web/features/F9/settings/field-*.ts*",
     "apps/web/features/F9/settings/fields-*.ts*",
     "apps/web/features/F9/settings/use-field*.ts",
@@ -63,7 +91,7 @@ FIELD_ONLY = (
 )
 
 W1 = re.compile(r"節目(?![①②③])")
-W2 = re.compile(r"(?<!の)会社の項目|会社が足(?:す|した)項目|カスタム項目|独自項目")
+W2 = re.compile(r"(?<!の)会社の項目|会社[がで]足(?:す|した)項目|ユーザー定義の?項目|カスタム項目|独自項目")
 W3 = re.compile(r"(?<!追加)(?<!確認)(?:この項目を消す|項目を足す|項目「)")
 W4 = re.compile(r"(?<!追加)(?<!確認)項目")
 COMMENT_LINE = re.compile(r"^\s*(?://|\*|/\*|\{/\*)")
@@ -87,17 +115,36 @@ def files(root: Path) -> list[Path]:
     return out
 
 
+def w1_files(root: Path) -> list[Path]:
+    """W1 だけを見るファイル（キャンバス・後の番号の DB の移し）"""
+    out: list[Path] = []
+    for base_rel, exts in W1_ONLY:
+        base = root / base_rel
+        if not base.is_dir():
+            continue
+        for p in sorted(base.rglob("*")):
+            if not p.is_file() or p.suffix not in exts:
+                continue
+            if base_rel == "packages/db/migrations" and not p.name[:14] > MIGRATION_AFTER:
+                continue
+            out.append(p)
+    return out
+
+
 def scan(root: Path) -> list[dict]:
     """赤の並び。1 つは {rule, file, line, text}"""
     found: list[dict] = []
-    for p in files(root):
+    full = files(root)
+    for p in full + w1_files(root):
         rel = p.relative_to(root).as_posix()
+        w1_only = p not in full
         try:
-            lines = p.read_text(encoding="utf-8").split("\n")
-        except UnicodeDecodeError:
+            lines = p.read_bytes().decode("utf-8").split("\n")
+        except UnicodeDecodeError as e:
+            found.append({"rule": "W0", "file": rel, "line": 0, "text": f"UTF-8 で読めない（{e.reason}・{e.start} バイト目）"})
             continue
         allow = ALLOW_W1.get(rel, ())
-        field_only = any(fnmatch.fnmatch(rel, g) for g in FIELD_ONLY)
+        field_only = not w1_only and any(fnmatch.fnmatch(rel, g) for g in FIELD_ONLY)
         for i, raw in enumerate(lines, 1):
             if "節目" not in raw and "項目" not in raw:
                 continue
@@ -107,9 +154,12 @@ def scan(root: Path) -> list[dict]:
             hits: list[str] = []
             if W1.search(line):
                 hits.append("W1")
-            if W2.search(line):
+            if not w1_only and W2.search(line):
                 hits.append("W2")
-            if W3.search(line):
+            w3_line = line
+            for a in ALLOW_W3:
+                w3_line = w3_line.replace(a, "")
+            if not w1_only and W3.search(w3_line):
                 hits.append("W3")
             if field_only and not COMMENT_LINE.match(line) and W4.search(TAIL_COMMENT.sub("", line)):
                 hits.append("W4")
@@ -119,6 +169,7 @@ def scan(root: Path) -> list[dict]:
 
 
 FIX = {
+    "W0": "ファイルを UTF-8 で保存し直す（読めないファイルは見たことにしない）",
     "W1": "「節目」→「マイルストーン」",
     "W2": "会社が足す項目は「追加項目」と書く",
     "W3": "「追加項目を足す」「追加項目「…」」「この追加項目を消す」と書く",
@@ -136,13 +187,13 @@ def report(found: list[dict]) -> int:
 
 
 # ---------------------------------------------------------------- 自己試験
-def _write(root: Path, rel: str, text: str) -> None:
+def _write(root: Path, rel: str, text: str | bytes) -> None:
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text, encoding="utf-8")
+    p.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
 
 
-CASES: list[tuple[str, str, str, list[str]]] = [
+CASES: list[tuple[str, str, str | bytes, list[str]]] = [
     # (名前, ファイル, 中身, 出るはずの赤の rule の並び)
     ("節目の字", "apps/web/features/F7/a.tsx", 'const a = "節目";\n', ["W1"]),
     ("節目は注の中も", "apps/api/src/x.ts", "// 節目を読む\n", ["W1"]),
@@ -181,6 +232,26 @@ CASES: list[tuple[str, str, str, list[str]]] = [
     ),
     ("試験のファイルは見ない", "apps/api/src/z.test.ts", 'const a = "節目";\n', []),
     ("見る所の外は見ない", "11_tickets/K-1.md", "節目・会社の項目\n", []),
+    ("会社で足す項目", "apps/web/features/F4/o.tsx", "// 会社で足す項目\n", ["W2"]),
+    ("ユーザー定義の項目", "apps/api/src/p.ts", 'const a = "ユーザー定義の項目";\n', ["W2"]),
+    ("台帳に項目を足すは通す（台帳の列）", "apps/web/features/F8/q.tsx", 'const a = "台帳に項目を足す";\n', []),
+    ("戻せなかった項目「…」は通す（欄の総称）", "apps/web/features/F4/r.tsx", "notify(`戻せなかった項目「${n}」`);\n", []),
+    ("通す句の隣の前の呼び方は赤のまま", "apps/web/features/F4/s.tsx", '"台帳に項目を足す"; "項目を足す";\n', ["W3"]),
+    ("読めない文字コードは赤", "apps/web/features/F4/t.tsx", "const a = 1;\n".encode() + "節目".encode("shift_jis"), ["W0"]),
+    ("キャンバスの絵の節目", "04_design/canvas/X.dc.html", "<span>節目</span>\n", ["W1"]),
+    ("キャンバスの作り手の節目", "04_design/canvas_gen/x.py", 's = "節目を足す"\n', ["W1"]),
+    ("キャンバスの製品の段取りの節目②は通す", "04_design/canvas/Y.dc.html", "<span>節目②</span>\n", []),
+    ("キャンバスは節目だけを見る（項目の句は見ない）", "04_design/canvas/Z.dc.html", "<span>項目を足す</span>\n", []),
+    ("後の番号の DB の移しの節目", "packages/db/migrations/20270101000000_x.sql", "select '節目';\n", ["W1"]),
+    ("前の番号の DB の移しは見ない（その時の記録）", "packages/db/migrations/20261202130000_x.sql", "select '節目';\n", []),
+    ("呼び替えの移しそのものは見ない", "packages/db/migrations/20261224173000_wording.sql", "-- 節目 → マイルストーン\n", []),
+    (
+        "チケットの画面の追加項目の行のファイルの裸の項目",
+        "apps/web/features/F4/items/custom-rows.tsx",
+        'const T = "この項目は必須です";\n',
+        ["W4"],
+    ),
+    ("設定の追加項目の口のファイルの裸の項目", "apps/api/src/features/F9/settings/fields.ts", 'const T = "項目が無い";\n', ["W4"]),
 ]
 
 
@@ -206,7 +277,7 @@ def main() -> int:
     if a.selftest:
         return selftest()
     root = Path(a.root)
-    n = len(files(root))
+    n = len(files(root)) + len(w1_files(root))
     if n == 0:
         print(f"wording_gate：見るファイルが 1 つも無い（{root}）。黙って緑にしない")
         return 1

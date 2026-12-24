@@ -422,8 +422,9 @@
   .k-bubble {
     left: 0;
   }
+  /* 名前の列：印（14）＋間（sm）＋いちばん長い決まった名前「マイルストーン」（7 字）が 1 行に収まる幅（K-1595） */
   .k-prop-row {
-    grid-template-columns: calc(var(--k-s-2xl) - var(--k-s-xs)) minmax(0, 1fr);
+    grid-template-columns: calc(var(--k-s-2xl) + var(--k-s-md)) minmax(0, 1fr);
   }
 }
 

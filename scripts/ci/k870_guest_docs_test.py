@@ -294,7 +294,7 @@ class ParentsAndDesign(unittest.TestCase):
         for p in (ROOT / "04_design" / "canvas_gen" / "ed2.py", CANVAS / "EdParent.dc.html"):
             src = p.read_text(encoding="utf-8")
             self.assertNotIn("親の担当・取引先", src, p.name)
-            self.assertIn("親の担当・節目を写す", src, p.name)
+            self.assertIn("親の担当・マイルストーンを写す", src, p.name)
 
     def test_K870_DS_005_canvas_screens_map(self) -> None:
         """絵の対応表 04_design/canvas-screens.json：画面 clients の行が無く、取引先の絵 6 枚は（K-925 が外すまでの橋として）ファイルが在る間は画面 requests に入っている。canvas_gate.py（CV1〜CV4）が 0 で終わる"""

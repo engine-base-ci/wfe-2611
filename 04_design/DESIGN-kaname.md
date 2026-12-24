@@ -659,8 +659,8 @@ components:
     textColor: "{colors.on-surface-variant}"
   detail-fields:        # 項目名と値の格子（項目名の列の幅は detail-fields-label）
     gap: "{spacing.sm}"
-  detail-fields-label:  # 項目名の列の幅（grid の列）
-    width: "72px"
+  detail-fields-label:  # 項目名の列の幅（grid の列）。印と「マイルストーン」（7 字）が 1 行に収まる幅（K-1595・前は 72）
+    width: "112px"
   detail-due:           # 期限を変える（▾）の最小の幅（min-width）
     width: "28px"
   detail-who:           # 担当者（頭文字の丸と名前）
@@ -1487,8 +1487,8 @@ components:
     padding: "0 8px"
     border: "1px solid {colors.line}"
     rounded: "{rounded.field}"
-  filter-label-narrow:  # 767 以下の帯の項目名の列（96）
-    width: "96px"
+  filter-label-narrow:  # 767 以下の帯の項目名の列（112。「マイルストーン」「AI に任せている」が 1 行に収まる幅・K-1595・前は 96）
+    width: "112px"
   list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
     width: "32px"
   list-detail-side-title: # 窓（K-1411）の中の詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）

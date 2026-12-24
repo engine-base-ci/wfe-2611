@@ -495,7 +495,7 @@
   --k-c-detail-panel-title-fw: 500;
   --k-c-detail-panel-title-fg: var(--k-on-surface-variant);
   --k-c-detail-fields-gap: var(--k-s-sm);
-  --k-c-detail-fields-label-width: 72px;
+  --k-c-detail-fields-label-width: 112px;
   --k-c-detail-due-width: 28px;
   --k-c-detail-who-gap: 6px;
   --k-c-detail-avatar-width: 22px;
@@ -1185,7 +1185,7 @@
   --k-c-filter-mine-pad: 0 8px;
   --k-c-filter-mine-border: 1px solid var(--k-line);
   --k-c-filter-mine-radius: var(--k-r-field);
-  --k-c-filter-label-narrow-width: 96px;
+  --k-c-filter-label-narrow-width: 112px;
   --k-c-list-pick-width: 32px;
   --k-c-list-detail-side-title-text: var(--k-text-h2);
   --k-c-list-detail-side-title-lh: var(--k-lh-h2);

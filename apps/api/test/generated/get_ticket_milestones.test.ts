@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 describe("GET /api/v1/ticket_milestones", () => {
   it("test_get_ticket_milestones_ok", () => {
-    // EVENT-DRIVEN: WHEN GET /api/v1/ticket_milestones が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す
+    // EVENT-DRIVEN: WHEN GET /api/v1/ticket_milestones が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-read.test.ts の「K1490-API-001」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-read.test.ts", "utf8")).toContain("K1490-API-001");
   });
