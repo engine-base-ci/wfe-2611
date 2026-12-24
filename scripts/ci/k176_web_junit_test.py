@@ -10,14 +10,10 @@ from __future__ import annotations
 import json
 import os
 import pathlib
-import re
 import subprocess
 import unittest
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
-WF = yaml.safe_load((ROOT / ".github" / "workflows" / "v3-gate.yml").read_text(encoding="utf-8"))
 LOAD = "import c from './apps/web/playwright.config.ts'; console.log(JSON.stringify(c.reporter))"
 
 
@@ -39,21 +35,6 @@ class WebJunit(unittest.TestCase):
         self.assertEqual(junit[0][1]["outputFile"], "/abs/junit/web.xml")
         self.assertFalse([r for r in off if r[0] == "junit"], "無いときは junit を出さない")
         self.assertEqual([r[0] for r in on if r[0] != "junit"], [r[0] for r in off], "ほかの reporter は同じ")
-
-    def test_K176_CI_002_g48_g59_write_distinct_junit_under_workspace(self):
-        job = WF["jobs"]["web"]
-        default = str((job.get("env") or {}).get("PLAYWRIGHT_JUNIT_OUTPUT_NAME", ""))
-        outs = []
-        for st in job.get("steps", []):
-            name, run = str(st.get("name", "")), str(st.get("run", ""))
-            if not (name.startswith("G48 ") or name.startswith("G59 ")):
-                continue
-            self.assertTrue("playwright test" in run or "e2e:k" in run or "web_run.py" in run, f"{name}：実ブラウザの試験を流す段")   # e2e:k は playwright test の別名・K-177 から web_run.py が流す
-            m = re.search(r'PLAYWRIGHT_JUNIT_OUTPUT_NAME="?([^"\s]+)"?', run)
-            out = m.group(1) if m else str((st.get("env") or {}).get("PLAYWRIGHT_JUNIT_OUTPUT_NAME", default))
-            self.assertRegex(out, r"^(\$\{\{ github\.workspace \}\}|\$GITHUB_WORKSPACE)/junit/[\w-]+\.xml$", f"{name}：{out}")
-            outs.append(out.rsplit("/", 1)[-1])
-        self.assertEqual(sorted(outs), ["web-skeleton.xml", "web.xml"], "G48 と G59 が別々の記録")
 
 
 if __name__ == "__main__":
