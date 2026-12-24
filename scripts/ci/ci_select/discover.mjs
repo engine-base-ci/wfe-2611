@@ -3,6 +3,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize, posix } from "node:path";
 
+import { importsOf } from "./routes.mjs";
+
 export { extractSpecCommands } from "./specs.mjs";
 
 /** vitest.config.ts の test.include と同じ形（packages/<名>/(src|test)・apps/<名>/(src|test) の下の *.test.ts） */
@@ -190,6 +192,37 @@ export function mentionTests(root, changes, testFiles) {
     if (hits.length > 0) out.push({ file: t, why: hits.map((h) => h.path) });
   }
   return out;
+}
+
+/**
+ * 変えたソース（sources）のどれかを import でたどって読む単体の試験（`vitest related <sources>` が流す物の見込み・流さない）。
+ * たどり方は統合の頁の閉包と同じ（相対・@/〜・@kaname/〜・import("…")）。型だけの import もたどるので、vitest より多めに出る（省く側＝2 段目に任せる側に倒れる）。
+ * 返す形：試験の道の配列（testFiles の順）
+ */
+export function relatedUnitTests(root, testFiles, sources) {
+  if (sources.length === 0) return [];
+  const cache = new Map();
+  const importers = new Map(); // 道 → それを import するファイル
+  const seen = new Set();
+  const stack = [...testFiles];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const to of importsOf(root, cur, cache)) {
+      importers.set(to, [...(importers.get(to) ?? []), cur]);
+      if (!seen.has(to)) stack.push(to);
+    }
+  }
+  const reached = new Set();
+  const back = [...sources];
+  while (back.length > 0) {
+    const cur = back.pop();
+    if (reached.has(cur)) continue;
+    reached.add(cur);
+    for (const from of importers.get(cur) ?? []) if (!reached.has(from)) back.push(from);
+  }
+  return testFiles.filter((t) => reached.has(t));
 }
 
 /** 道を repo からの道（/ 区切り）にする */
