@@ -262,7 +262,7 @@ const TONES = [
   "coral",
   "sage",
 ];
-/** 選べる色 16 で足した 8 つの鍵（K-1620・D-192.12）。まだタグ（ColorTag）に替えていない所のための寄せで、正本の節と tones: に同じ 8 行が在る。
+/** 選べる色 16 で足した 8 つの鍵（K-1620・D-192.13）。まだタグ（ColorTag）に替えていない所のための寄せで、正本の節と tones: に同じ 8 行が在る。
  *  K-1623〜K-1625 が全部の所をタグに替えたら、正本・tones.css・この並びから消す */
 const BRIDGE_TONES = ["gray", "red", "orange", "green", "blue", "violet", "brown", "pink"];
 

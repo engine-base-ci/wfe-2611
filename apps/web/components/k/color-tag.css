@@ -1,4 +1,4 @@
-/* 色のタグ（color-tag.tsx・K-1622・D-192.12）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢の、たった 1 つの形。
+/* 色のタグ（color-tag.tsx・K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢の、たった 1 つの形。
    値は正本 04_design/DESIGN-kaname.md の部品 color-tag・color-tag-sm・color-tag-dot・color-tag-icon と、選べる色（palette: → k-tokens.css の
    [data-color="<鍵>"] が置く --k-tag-solid・--k-tag-soft・--k-tag-ink）だけ。明るい／暗いは k-tokens.css が同じ名前で切り替える。
    --k-tag-* と data-color を読んでよいのは、この部品とガントの棒（features/F7/gantt/gantt.css）だけ（止める検査 color-gate.json）。

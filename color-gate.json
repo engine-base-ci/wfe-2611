@@ -1,5 +1,5 @@
 {
-  "_doc": "色を 1 か所で決めているかを止める検査（K-1622・D-192.12）の設定。本体は apps/web/test/_lib/color-gate.ts、CI では単体の試験 apps/web/test/k1622-color-one-place.test.ts が流す。allowed はずっと当たってよい所（理由つき）、pending はまだ替えていない所（替えるチケットつき・減るだけ）。名簿に無いファイルが当たっても、名簿に在るのにもう当たらなくても赤。規則ごとの pending の数の上限と allowed の中身は、試験 k1622-color-one-place が固定する（名簿を足して黙らせられない：増やすには試験の数も変える＝レビューに出る）",
+  "_doc": "色を 1 か所で決めているかを止める検査（K-1622・D-192.13）の設定。本体は apps/web/test/_lib/color-gate.ts、CI では単体の試験 apps/web/test/k1622-color-one-place.test.ts が流す。allowed はずっと当たってよい所（理由つき）、pending はまだ替えていない所（替えるチケットつき・減るだけ）。名簿に無いファイルが当たっても、名簿に在るのにもう当たらなくても赤。規則ごとの pending の数の上限と allowed の中身は、試験 k1622-color-one-place が固定する（名簿を足して黙らせられない：増やすには試験の数も変える＝レビューに出る）",
   "roots": ["apps/web/app", "apps/web/components", "apps/web/features", "apps/web/lib", "apps/mcp-ui/cards"],
   "ignore": ["\\.d\\.ts$", "\\.generated\\.ts$"],
   "min_files": 500,
@@ -269,7 +269,7 @@
         },
         {
           "path": "apps/web/features/F7/gantt/gantt.css",
-          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.12）。色の鍵は同じ data-color で受ける"
+          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.13）。色の鍵は同じ data-color で受ける"
         }
       ],
       "pending": []
@@ -294,7 +294,7 @@
         },
         {
           "path": "apps/web/features/F7/gantt/gantt.css",
-          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.12）"
+          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.13）"
         }
       ],
       "pending": []

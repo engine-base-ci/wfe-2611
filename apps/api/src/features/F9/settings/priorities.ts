@@ -76,7 +76,7 @@ const PRIORITY_CONFLICT: Readonly<Record<string, string>> = {
 
 const NAME_MAX = 20;
 
-/** 色の鍵：前の名前（danger・neutral）は今の版だけ受けて今の鍵（red・gray）にして書く（K-1620・D-192.12）。
+/** 色の鍵：前の名前（danger・neutral）は今の版だけ受けて今の鍵（red・gray）にして書く（K-1620・D-192.13）。
  *  色の鍵でない値はそのまま DB の関数へ渡す（関数が invalid＝422 の欄 color_key を返す） */
 const nowColorKey = (v: unknown): unknown => toColorKey(v) ?? v;
 

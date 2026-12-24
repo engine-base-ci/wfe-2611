@@ -119,7 +119,7 @@
   },
   "color_keys": {
    "class": "internal",
-   "why": "選べる色 16 の鍵の表（app スキーマ・アプリの役は読むだけ）。色の列（ticket_kinds・ticket_stages・ticket_priorities・ticket_milestones の color_key と scopes.color）が外部キーで指す。行は移しが入れ、正本は 04_design/DESIGN-kaname.md の palette:（K-1620・D-192.12）"
+   "why": "選べる色 16 の鍵の表（app スキーマ・アプリの役は読むだけ）。色の列（ticket_kinds・ticket_stages・ticket_priorities・ticket_milestones の color_key と scopes.color）が外部キーで指す。行は移しが入れ、正本は 04_design/DESIGN-kaname.md の palette:（K-1620・D-192.13）"
   },
   "conversations": {
    "class": "skeleton",

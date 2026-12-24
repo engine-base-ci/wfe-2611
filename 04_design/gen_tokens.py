@@ -135,7 +135,7 @@ def colors_ts() -> str:
     L += [f"  {q(k) if '-' in k else k}: {q(v['name'])}," for k, v in pal.items()]
     L += ["};",
           "",
-          "/** 前の鍵 → 今の鍵（1 版だけ受ける。次の版で外す・D-192.12） */",
+          "/** 前の鍵 → 今の鍵（1 版だけ受ける。次の版で外す・D-192.13） */",
           "export const LEGACY_COLOR_KEYS: Readonly<Record<string, ColorKey>> = {"]
     L += [f"  {old}: {q(new)}," for old, new in legacy.items()]
     L += ["};",

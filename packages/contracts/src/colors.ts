@@ -25,7 +25,7 @@ export const COLOR_NAMES: Readonly<Record<ColorKey, string>> = {
   pink: "桃",
 };
 
-/** 前の鍵 → 今の鍵（1 版だけ受ける。次の版で外す・D-192.12） */
+/** 前の鍵 → 今の鍵（1 版だけ受ける。次の版で外す・D-192.13） */
 export const LEGACY_COLOR_KEYS: Readonly<Record<string, ColorKey>> = {
   danger: "red",
   neutral: "gray",

@@ -6462,7 +6462,7 @@
   {
    "table": "color_keys",
    "class": "internal",
-   "why": "選べる色 16 の鍵の表（app スキーマ・アプリの役は読むだけ）。色の列（ticket_kinds・ticket_stages・ticket_priorities・ticket_milestones の color_key と scopes.color）が外部キーで指す。行は移しが入れ、正本は 04_design/DESIGN-kaname.md の palette:（K-1620・D-192.12）",
+   "why": "選べる色 16 の鍵の表（app スキーマ・アプリの役は読むだけ）。色の列（ticket_kinds・ticket_stages・ticket_priorities・ticket_milestones の color_key と scopes.color）が外部キーで指す。行は移しが入れ、正本は 04_design/DESIGN-kaname.md の palette:（K-1620・D-192.13）",
    "writes": [],
    "reads": [],
    "boundary": false
@@ -7944,14 +7944,14 @@
     "ColorTag",
     "ColorFace"
    ],
-   "what": "色のタグ（K-1622・D-192.12）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。"
+   "what": "色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。"
   },
   {
    "file": "apps/web/components/k/color-of",
    "exports": [
     "colorOf"
    ],
-   "what": "色の鍵を決める、たった 1 つの関数（K-1622・D-192.12）。"
+   "what": "色の鍵を決める、たった 1 つの関数（K-1622・D-192.13）。"
   },
   {
    "file": "apps/web/components/k/date-field",

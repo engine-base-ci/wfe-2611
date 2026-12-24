@@ -91,7 +91,7 @@ data:
   lavender: "#6B5B99"
   teal-light: "#537E7B"  # 白い字で 4.5:1（もとの #5E8F8B は 3.63:1 で AA に届かなかった・K-24 の確かめで見つけた）
 palette:
-  # 選べる色 16（K-1620・D-192.12・下絵 ticket-colors）。種別・状態・優先度・グループ・マイルストーン・追加項目の選択肢が持つ色の鍵（color_key）の、たった 1 つの一覧。
+  # 選べる色 16（K-1620・D-192.13・下絵 ticket-colors）。種別・状態・優先度・グループ・マイルストーン・追加項目の選択肢が持つ色の鍵（color_key）の、たった 1 つの一覧。
   # 1 色は 3 つで 1 組：solid＝濃い（丸・ガントの棒・色見本）／soft＝淡い（タグの地）／ink＝淡い地の上の字。並びは色相の順（設定の色の選びの並び）。
   # gen_tokens.py --web が --k-pal-<鍵>-solid・-soft・-ink と [data-color="<鍵>"] { --k-tag-solid・--k-tag-soft・--k-tag-ink }、packages/contracts/src/colors.ts（COLOR_KEYS）を出す。
   # 決め（外れたら gen_tokens.py と単体の試験が赤）：ink／soft ≥ 4.5・solid／card ≥ 3・on-palette-solid／solid ≥ 4.5・error／card ≥ 3（期限切れの輪）。
@@ -113,7 +113,7 @@ palette:
   plum: { name: "葡萄", solid: "#C276A2", soft: "#FFE8F5", ink: "#89496F" }
   pink: { name: "桃", solid: "#DB6890", soft: "#FFE7EF", ink: "#96405F" }
 palette-legacy:
-  # 前の鍵 → 今の鍵（優先度だけが持っていた 2 つ）。口と MCP は 1 版だけ前の鍵を受けて今の鍵にして書く（D-192.12）
+  # 前の鍵 → 今の鍵（優先度だけが持っていた 2 つ）。口と MCP は 1 版だけ前の鍵を受けて今の鍵にして書く（D-192.13）
   danger: red
   neutral: gray
 tones:
@@ -1684,7 +1684,7 @@ components:
     width: "6px"
     height: "6px"
     rounded: "{rounded.full}"
-  color-tag:            # 色のタグ（K-1622・D-192.12・components/k/color-tag.css）：状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢の、たった 1 つの形。高さ 20・地は淡い色・字は濃い字・縁なし。色は data-color の鍵だけで受ける
+  color-tag:            # 色のタグ（K-1622・D-192.13・components/k/color-tag.css）：状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢の、たった 1 つの形。高さ 20・地は淡い色・字は濃い字・縁なし。色は data-color の鍵だけで受ける
     height: "20px"
     rounded: "{rounded.full}"
     padding: "0 8px 0 6px"
@@ -1992,7 +1992,7 @@ Material Design 3 の役割ベース命名を採用する。加えて Kaname 固
 
 ### 選べる色（種別・状態・優先度・グループ・マイルストーン・追加項目の選択肢）
 
-会社が自分で選ぶ色は 16（K-1620・D-192.12）。正本は上の `palette:`（暗いテーマは `dark.palette:`）で、1 色は **濃い（solid）・淡い（soft）・字（ink）** の 3 つで 1 組。鍵の一覧は `gen_tokens.py --web` が `packages/contracts/src/colors.ts`（`COLOR_KEYS`）に出す 1 つだけで、DB の鍵の表（`app.color_keys`）・口・MCP・設定の色の選びは同じ一覧かを単体の試験が見る。
+会社が自分で選ぶ色は 16（K-1620・D-192.13）。正本は上の `palette:`（暗いテーマは `dark.palette:`）で、1 色は **濃い（solid）・淡い（soft）・字（ink）** の 3 つで 1 組。鍵の一覧は `gen_tokens.py --web` が `packages/contracts/src/colors.ts`（`COLOR_KEYS`）に出す 1 つだけで、DB の鍵の表（`app.color_keys`）・口・MCP・設定の色の選びは同じ一覧かを単体の試験が見る。
 
 | 使う所 | 使う値 |
 |---|---|

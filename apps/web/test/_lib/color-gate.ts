@@ -1,4 +1,4 @@
-// 色を 1 か所で決めているかを止める検査の本体（K-1622・D-192.12・設定は根の color-gate.json）。
+// 色を 1 か所で決めているかを止める検査の本体（K-1622・D-192.13・設定は根の color-gate.json）。
 //   見ること（規則 10）：前の「名前 → 色」の表と関数（old-names）・前のタグのクラスと組み立てたクラスの字（old-classes）・--k-tag-* の直読み（tag-vars）・
 //     data-color と dataset.color（data-color）・状態などを Badge や data-f7-tone で描く（badge-tone）・--k-pal-* の直読み（pal-vars）・
 //     新しい「名前 → 色の鍵」の表（color-table）・Chip に式の tone（tone-var）・data-f7-tone の式と色の鍵の字（tone-attr）・前の Look（old-look）。

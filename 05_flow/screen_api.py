@@ -941,7 +941,7 @@ HEADERS = {
     # K-62：道具の鍵（その仕事の間だけ・DB にはハッシュだけ）。PC の印（x-bridge-session）と両方が要る（D-110）
     "callKanameTool": ["x-kaname-tool-token"],
 }
-# チケットが指すマスタの参照の形（K-1621・D-192.12）。口の答えの中の kind・stage・priority・scope・milestone は、どこでもこの形を満たす
+# チケットが指すマスタの参照の形（K-1621・D-192.13）。口の答えの中の kind・stage・priority・scope・milestone は、どこでもこの形を満たす
 #   （場所ごとに鍵が足されることはある：一覧の scope の code・詳細の kind の color〔16 進〕など。ここに書いた鍵は必ず在る）。
 #   color：選べる色の鍵 16 のどれか（COLOR_KEYS）／ color?：null 可（グループは色を選んでいないことがある）。
 #   契約には components.schemas に 1 つずつ出し（x-ref-shape）、型（types.ts）は必須の鍵つきで出す。
