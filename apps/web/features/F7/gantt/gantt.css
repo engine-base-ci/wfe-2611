@@ -211,14 +211,28 @@
   color: var(--k-on-surface-variant);
   cursor: pointer;
 }
-/* 期間の外へはみ出て端で切った側：点線の帯を矢印 1 つ分だけ手前で止め、帯の外（期間の端との間）に矢印を置く（下絵 gantt-range-parents） */
-.k-f7-gantt-bar[data-ctx][data-clip="start"],
-.k-f7-gantt-bar[data-ctx][data-clip="both"] {
+/* 期間の外へはみ出て端で切った側：点線の帯を矢印 1 つ分だけ手前で止め、帯の外（期間の端との間）に矢印を置く（下絵 gantt-range-parents）。
+   週・月の目盛りで見えている分が短い棒（矢印 2 つ分より短い）でも、帯は矢印 1 つ分の幅を保つ（幅 0 にしない）：
+   切った端（期間の端）の側は動かさず、帯を期間の内側へ伸ばす（期間の外にも、ほかの行にも出ない。その行にはこの棒しか無い） */
+.k-f7-gantt-bar[data-ctx][data-clip="start"] {
+  right: auto;
   left: var(--k-s-md);
+  width: calc(100% - var(--k-s-md));
+  min-width: var(--k-s-md);
 }
-.k-f7-gantt-bar[data-ctx][data-clip="end"],
+.k-f7-gantt-bar[data-ctx][data-clip="end"] {
+  right: var(--k-s-md);
+  left: auto;
+  width: calc(100% - var(--k-s-md));
+  min-width: var(--k-s-md);
+}
 .k-f7-gantt-bar[data-ctx][data-clip="both"] {
   right: var(--k-s-md);
+  left: var(--k-s-md);
+}
+/* 短い棒で内側へ伸ばした帯を、svar の棒の中身の箱（overflow: hidden）で切らない（期間の端では外側の .wx-bars が切る） */
+.k-f7-gantt-body .wx-bar:has(.k-f7-gantt-bar[data-ctx][data-clip]) .wx-content {
+  overflow: visible;
 }
 .k-f7-gantt-clip {
   position: absolute;

@@ -171,4 +171,14 @@ describe("K-1592 一覧の並び：期限の新しい順（sort=due_on_desc）",
     ])
       await expectUnreadableCursor(await list(f, w.me, bad), bad);
   });
+
+  it("K1592-API-008 並び due_on_desc の索引：tickets_list_due_desc_idx が在り、式は並びと同じ（tenant_id・coalesce(due_on, -infinity) の降順・updated_at の降順・id、消した行は入れない）", async () => {
+    const r = await f.admin.query<{ indexdef: string }>(
+      "select indexdef from pg_indexes where schemaname = 'public' and tablename = 'tickets' and indexname = 'tickets_list_due_desc_idx'",
+    );
+    expect(r.rows).toHaveLength(1);
+    const def = r.rows[0]!.indexdef.replace(/\s+/g, " ").toLowerCase();
+    expect(def).toContain("(tenant_id, coalesce(due_on, '-infinity'::date) desc, updated_at desc, id)");
+    expect(def).toContain("where (deleted_at is null)");
+  });
 });
