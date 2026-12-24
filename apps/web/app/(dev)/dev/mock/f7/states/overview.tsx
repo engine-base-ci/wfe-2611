@@ -843,7 +843,7 @@ export const OVERVIEW_MOCKS: readonly MockEntry[] = [
   {
     id: "f7-gantt-nodate",
     screen: "tickets",
-    label: "開始・期限が無い 4 件（つかんで日へ落とす・日を入れる）",
+    label: "期限なし 4 件（つかんで日へ落とす・日を入れる）",
     ticket: "K-482",
     leaf: "K-482",
     widths: [1440],

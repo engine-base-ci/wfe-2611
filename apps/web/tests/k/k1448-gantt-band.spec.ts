@@ -173,7 +173,9 @@ test("K1448-UI-007 帯で絞って 0 件：空の画面にせず、帯とガン�
   // 答えの後の印を先に待つ（読み込み中も道具は押せない形で出る・K-1406。読み込み中のボタンに数は無い）
   await expect.poll(() => g.bars.length).toBeGreaterThan(0);
   await expect.poll(() => g.none.length).toBeGreaterThan(0);
-  await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
+  // 答えが来た印は道具の「今日」が押せる形に戻ること。期限なしが 0 件ならボタンは出さない（K-1582）
+  await expect(tools(page).getByRole("button", { name: "今日", exact: true })).toBeEnabled();
+  await expect(tools(page).getByRole("button", { name: /^期限なし/ })).toHaveCount(0);
   await expect(page.locator(".k-f7-overview-empty")).toHaveCount(0);
   await expect(band(page)).toBeVisible();
   const p2 = await page.context().newPage();
@@ -226,7 +228,7 @@ test("K1448-UI-010 幅 320・375・768・1024・1440：帯を出したガント�
   }
 });
 
-test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない。日を入れた棒（placed）は帯を替えたら消し、棒は新しい答えだけ：EG-150 に日を入れる（PATCH 成功・EG-150 の棒が出る）→ 帯の担当者で［鈴木］を選ぶ → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「開始・期限が無い」の数は 0 件で、小窓の行にも EG-150 は出ない。棒の口も assignee_ids＝鈴木で読み直し、その答え（EG-128 が出る）に無い EG-150 の棒は 0 件", async ({
+test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない。日を入れた棒（placed）は帯を替えたら消し、棒は新しい答えだけ：EG-150 に日を入れる（PATCH 成功・EG-150 の棒が出る）→ 帯の担当者で［鈴木］を選ぶ → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「期限なし」の数は 0 件でボタンは出ず（K-1582）、小窓の行にも EG-150 は出ない。棒の口も assignee_ids＝鈴木で読み直し、その答え（EG-128 が出る）に無い EG-150 の棒は 0 件", async ({
   page,
 }) => {
   const { g } = await setup(page);
@@ -239,7 +241,7 @@ test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替�
     });
   });
   await openGantt(page);
-  await tools(page).getByRole("button", { name: "開始・期限が無い 1 件", exact: true }).click();
+  await tools(page).getByRole("button", { name: "期限なし 1 件", exact: true }).click();
   await page.getByRole("button", { name: "EG-150 に日を入れる", exact: true }).click();
   const d = page.getByRole("dialog", { name: "期限を決めますか", exact: true });
   await d.getByRole("textbox", { name: "期限", exact: true }).fill("2026-11-12");
@@ -254,7 +256,8 @@ test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替�
   await expect.poll(() => g.none.length).toBe(before + 1);
   await expect.poll(() => lastOf(g.none)["assignee_ids"]).toBe(SUZUKI);
   await expect.poll(() => lastOf(g.bars)["assignee_ids"]).toBe(SUZUKI);
-  await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
+  // 期限なしが 0 件ならボタンは出さない（K-1582）
+  await expect(tools(page).getByRole("button", { name: /^期限なし/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "EG-150 に日を入れる", exact: true })).toHaveCount(0);
   await expect(bar(page, "EG-128")).toBeVisible();
   await expect(bar(page, "EG-150")).toHaveCount(0);

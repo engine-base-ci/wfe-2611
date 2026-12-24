@@ -48,10 +48,6 @@
   gap: var(--k-c-list-tools-gap);
   margin-left: auto;
 }
-.k-f7-gantt-anchor > .k-list-tool[aria-disabled="true"] {
-  opacity: var(--k-c-button-disabled-opacity);
-  cursor: not-allowed;
-}
 
 /* ---- 凡例 ---- */
 .k-f7-gantt-legend {

@@ -79365,6 +79365,52 @@
    "file": "11_tickets/K-1581.md"
   },
   {
+   "id": "K-1582",
+   "title": "【F7】ガントの道具：［開始・期限が無い N 件］を［期限なし N 件］にする・0 件ならボタンを出さない・中身の無い［表示設定］（準備中）を外す",
+   "milestone": "v1.0.7",
+   "area": "F7",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-125.13",
+    "D-145.9"
+   ],
+   "affects": [],
+   "mock": [
+    "f7-gantt-nodate"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1582-gantt-nodate-btn.spec.ts"
+   ],
+   "changes": [
+    "apps/web/features/F7/gantt/gantt-chart.tsx",
+    "apps/web/features/F7/gantt/nodate-panel.tsx",
+    "apps/web/features/F7/gantt/gantt.css",
+    "apps/web/features/F7/calendar/no-date-tray.tsx",
+    "apps/web/app/(dev)/dev/mock/f7/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f7/states/overview.tsx",
+    "apps/web/tests/k/k482-gantt.spec.ts",
+    "apps/web/tests/k/k1406-pages-loading.spec.ts",
+    "apps/web/tests/k/k1448-gantt-band.spec.ts",
+    "apps/web/tests/skeleton/k594-overdue-change-due.spec.ts",
+    "04_design/canvas/Gantt.dc.html",
+    "04_design/canvas/GtMove.dc.html",
+    "04_design/canvas/GtNoDate.dc.html",
+    "04_design/canvas/canvas.json",
+    "04_design/canvas_gen/base/Gantt.dc.html",
+    "04_design/canvas_gen/lists.py",
+    "04_design/canvas_gen/linkfix.py",
+    "07_functional/段8-F7/下絵の状態の一覧.md"
+   ],
+   "sections": {
+    "目的": "ガント（/tickets?view=gantt）の頭の道具を、［期限なし N 件］の短い名前にし、0 件のときはボタンを出さず、中身の無い［表示設定］（準備中）を置かない。\n出どころ：見え方のガント（D-125.13）・まだ機能の無い物の出し方（D-145.9：キャンバスに在る物は押せない形で出す。［表示設定］はキャンバスからも外す）。決める人の指示 2026-12-24。\n\n### 起きていたこと\n\nガント（/tickets?view=gantt）の頭の道具に、\n- ［開始・期限が無い N 件］：名前が長い。0 件のときも「開始・期限が無い 0 件」のボタンが出て、押すと空の小窓が開く。\n- ［表示設定］：`aria-disabled`・`title=\"表示設定（準備中）\"` の押せない形で、中身が無いのに置いてある。",
+    "実施事項": "- `gantt-chart.tsx`：ボタンの字を「期限なし N 件」（読んだ分のほかにまだあれば「以上」）、読み込み中（content）は数なしの「期限なし」（押せない形のまま）。\n  答えの後に期限なしが 0 件（`noDateCount` 0 で `noDateMore` も偽）なら、ボタンも小窓も描かない。\n- 同じ所の［表示設定］のボタンを消す。押せない形の見た目だけを持っていた `gantt.css` の `.k-f7-gantt-anchor > .k-list-tool[aria-disabled=\"true\"]` も消す。\n- 小窓 `nodate-panel.tsx`（本番）と、モックが描く `no-date-tray.tsx` の gantt 型：名前（aria-label）を「期限なし」、題を「期限なし N 件」（本番は「以上」も）。カレンダーの右の列（calendar 型）は替えない。\n- 正のモック /dev/mock/f7/f7-gantt-nodate は本番と同じ `GanttChart` を描くのでボタンはそのまま替わる。状態の名前（f7 の mocks.tsx・states/overview.tsx の label）と状態の一覧（07_functional）を「期限なし 4 件」に替える。\n- キャンバス（Gantt・GtMove・GtNoDate と作り手 canvas_gen の base/Gantt・lists.py・linkfix.py・canvas.json の題）：「開始・期限が無い 4 件」→「期限なし 4 件」、GtNoDate の題 →「期限なし」、ガントの［表示設定］を外す。\n- 前の名前を確かめていた試験を書き替える（持ち主の違う試験。名前と 0 件の形だけ・ほかの見ることは替えない）：\n  - k482-gantt.spec.ts（K482-UI-013・014・020）：ボタン「期限なし 4 件」・小窓の名前「期限なし」\n  - k1406-pages-loading.spec.ts（K1406-UI-009）：読み込み中のボタンの字「期限なし」・「表示設定」の注釈\n  - k1448-gantt-band.spec.ts（K1448-UI-007・011）：0 件は「開始・期限が無い 0 件」が見える → 期限なしのボタンが 0 個（UI-007 は答えの印を「今日」が押せる形に替える）・1 件のボタン「期限なし 1 件」\n  - skeleton/k594-overdue-change-due.spec.ts（K594-M4-05）：ボタンの名前 /^期限なし \\d+ 件$/",
+    "テスト仕様": "| ID | 種類 | 見ること |\n|---|---|---|\n| K1582-UI-001 | 統合 | 期限なし 1 件：ボタンの字は「期限なし 1 件」・前の名前のボタンは無い・押すと小窓（名前「期限なし」・題「期限なし 1 件」・行 EG-150）・頁に「開始・期限が無い」の字は無い |\n| K1582-UI-002 | 統合 | next_cursor あり：ボタン「期限なし 2 件以上」・小窓の題「期限なし 2 件以上」 |\n| K1582-UI-003 | 統合 | 期限なし 0 件：期限なしの口は読む・答えの後（「今日」が押せる形）に期限なしのボタンは 0 個・前の名前も 0・小窓も 0・棒は出る |\n| K1582-UI-004 | 統合 | 道具に［表示設定］は無い（title に「表示設定」を持つ物も無い）：読み込み中も答えの後も 0 |\n| K1582-UI-005 | 統合 | 棒の口を待つ間：ボタンは数なしの「期限なし」でネイティブの disabled・答えで「期限なし 1 件」の押せる形 |\n| K1582-UI-006 | 統合 | 最後の 1 件に日を入れる（PATCH 成功）：期限なしが 0 件になり、ボタンも小窓も消える |\n| K1582-MK-001 | 統合 | モック f7-gantt-nodate：ボタン「期限なし 4 件」・小窓の題「期限なし 4 件」（名前「期限なし」）・［表示設定］は無い・頁に前の名前は無い |\n| K1582-MK-002 | 統合 | モック v104-pages-gantt（読み込み中）：ボタン「期限なし」で押せない形・［表示設定］は無い |",
+    "完了の条件": "- 手元で 型・リント・置き場の検査（generated_gate・canvas_field_gate・test_owner_gate・canvas_design_gate）が緑\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1582.md"
+  },
+  {
    "id": "K-1590",
    "title": "【CI】CI を 2 段で流す（1 段目＝変えた所に関わる試験だけ・緑なら 2 段目＝全部）",
    "milestone": "v1.0.7",
