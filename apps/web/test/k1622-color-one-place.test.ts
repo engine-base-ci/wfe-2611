@@ -6,7 +6,7 @@
 //   ② 部品の形：ColorTag は色を data-color の鍵だけで受け、CSS は --k-tag-* と部品のトークンだけを読む（生の色・生の長さ・前の色の段を持たない）。
 //      ColorLook は color が要る（型で止める・下の @ts-expect-error が外れたら tsc が落ちる）
 //   ③ 止める検査（color-gate.json）：置き場ぜんぶで緑。名簿に無い直書きは赤・替え終えたのに名簿に残っていれば赤（検査そのものを作り物のファイルで確かめる）
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COLOR_KEYS } from "@kaname/contracts";
@@ -109,25 +109,68 @@ describe("K-1622 色の直書きを止める検査", () => {
     expect(r.bad).toEqual([]);
     expect(r.files).toBeGreaterThanOrEqual(loadConfig().min_files);
   });
-  it("K1622-UT-012 設定：規則は 5 つ・--k-tag-* と data-color がずっと当たってよいのは部品とガントの棒だけ・pending は K-1623〜K-1626 だけ", () => {
+  it("K1622-UT-012 設定は名簿で黙らせられない：規則は 10・全部の規則の allowed はここに書いた道とちょうど同じ・pending は規則ごとの上限より増えない（減るのは良い）・pending のチケットは K-1623〜K-1626 で 11_tickets に在る", () => {
     const cfg = loadConfig();
-    expect(cfg.rules.map((r) => r.id)).toEqual(["old-names", "old-classes", "tag-vars", "data-color", "badge-tone"]);
-    const allowedOf = (id: string): string[] => cfg.rules.find((r) => r.id === id)!.allowed.map((a) => a.path);
-    expect(allowedOf("tag-vars")).toEqual([
-      "apps/web/components/k/color-tag.css",
-      "apps/web/features/F7/gantt/gantt.css",
-    ]);
-    expect(allowedOf("data-color")).toEqual([
-      "apps/web/components/k/color-tag.css",
-      "apps/web/components/k/color-tag.tsx",
-      "apps/web/features/F7/gantt/gantt-bar.tsx",
-      "apps/web/features/F7/gantt/gantt.css",
-    ]);
-    expect(allowedOf("old-classes")).toEqual([]);
+    // allowed：ずっと当たってよい所。足すにはこの表も変える（＝レビューに出る）
+    const ALLOWED: Record<string, readonly string[]> = {
+      "old-names": ["apps/web/features/F12/help/views.tsx"],
+      "old-classes": [],
+      "tag-vars": ["apps/web/components/k/color-tag.css", "apps/web/features/F7/gantt/gantt.css"],
+      "data-color": [
+        "apps/web/components/k/color-tag.css",
+        "apps/web/components/k/color-tag.tsx",
+        "apps/web/features/F7/gantt/gantt-bar.tsx",
+        "apps/web/features/F7/gantt/gantt.css",
+      ],
+      "badge-tone": [
+        "apps/web/features/F11/portal/request.tsx",
+        "apps/web/features/F11/requests/list.tsx",
+        "apps/web/features/F12/help/views.tsx",
+        "apps/web/features/F12/ops-plan-mcp/plan-mcp-matrix.tsx",
+        "apps/web/features/F9/knowledge/admin-views.tsx",
+      ],
+      "pal-vars": [],
+      "color-table": [],
+      "tone-var": [],
+      "tone-attr": ["apps/web/features/F10/account/profile.tsx", "apps/web/features/F10/members/person-row.tsx"],
+      "old-look": [],
+    };
+    // pending：まだ替えていない所の数の上限（K-1622 を出した時の数）。K-1623〜K-1626 が替えるたびに、この数も下げる
+    const PENDING_MAX: Record<string, number> = {
+      "old-names": 33,
+      "old-classes": 23,
+      "tag-vars": 0,
+      "data-color": 0,
+      "badge-tone": 19,
+      "pal-vars": 0,
+      "color-table": 2,
+      "tone-var": 1,
+      "tone-attr": 19,
+      "old-look": 12,
+    };
+    expect(cfg.rules.map((r) => r.id)).toEqual(Object.keys(ALLOWED));
+    expect(Object.keys(PENDING_MAX)).toEqual(Object.keys(ALLOWED));
     for (const r of cfg.rules) {
-      expect(cfg.rules.find((x) => x.id === "tag-vars")!.pending).toEqual([]);
-      for (const p of r.pending)
-        expect(["K-1623", "K-1624", "K-1625", "K-1626"], `${r.id} ${p.path}`).toContain(p.ticket);
+      expect(
+        r.allowed.map((a) => a.path),
+        `${r.id} の allowed`,
+      ).toEqual(ALLOWED[r.id]);
+      expect(r.pending.length, `${r.id} の pending は増えない`).toBeLessThanOrEqual(PENDING_MAX[r.id]!);
+      expect(new Set(r.pending.map((x) => x.path)).size, `${r.id} の pending に同じ道が 2 つ無い`).toBe(
+        r.pending.length,
+      );
+      for (const x of r.pending) {
+        expect(["K-1623", "K-1624", "K-1625", "K-1626"], `${r.id} ${x.path}`).toContain(x.ticket);
+        expect(existsSync(join(REPO_ROOT, "11_tickets", `${x.ticket}.md`)), `${x.ticket} のチケットが在る`).toBe(true);
+      }
+    }
+    // 替えるチケットの changes: に、その名簿のファイルが全部載っている（名簿だけ在って、誰も替えない行が無い）
+    for (const ticket of ["K-1623", "K-1624", "K-1625", "K-1626"]) {
+      const md = read(`11_tickets/${ticket}.md`);
+      const changes = /^changes: \[(.*)\]$/m.exec(md)?.[1] ?? "";
+      const listed = new Set(changes.split(",").map((x) => x.trim()));
+      const mine = new Set(cfg.rules.flatMap((r) => r.pending.filter((x) => x.ticket === ticket).map((x) => x.path)));
+      for (const path of mine) expect(listed.has(path), `${ticket} の changes: に ${path}`).toBe(true);
     }
   });
   it("K1622-UT-013 見る置き場：画面（app・components・features・lib）と Claude のカードを読んでいる", () => {
@@ -210,6 +253,59 @@ describe("K-1622 色の直書きを止める検査", () => {
     expect(hitsOf(by("badge-tone"), "x.tsx", "<span data-f7-tone={toneOfKind(k)} />")).toEqual([1]);
     expect(hitsOf(by("badge-tone"), "x.tsx", '<Badge tone="success">保存しました</Badge>')).toEqual([]);
     expect(hitsOf(by("badge-tone"), "x.tsx", "<span data-f7-tone={personTone(id)} />")).toEqual([]);
+  });
+  it("K1622-UT-020 実の規則（見逃しを塞いだ形）：--k-pal-* の直読み・新しい「名前 → 色の鍵」の表・Chip に式の tone・data-f7-tone の式と色の鍵の字・組み立てたクラスの字・dataset.color・前の Look・.jsx と .mjs", () => {
+    const cfg = loadConfig();
+    const by = (id: string): GateRule => cfg.rules.find((r) => r.id === id)!;
+    // --k-pal-*
+    expect(hitsOf(by("pal-vars"), "x.css", ".a { background: var(--k-pal-teal-light-soft); }")).toEqual([1]);
+    expect(hitsOf(by("pal-vars"), "x.tsx", 'const c = "var(--k-pal-red-solid)";')).toEqual([1]);
+    expect(hitsOf(by("pal-vars"), "x.css", ".a { color: var(--k-color-text); }")).toEqual([]);
+    // 名前 → 色の鍵の表（鍵が色の鍵でない物が 2 つ続く）
+    expect(hitsOf(by("color-table"), "x.ts", 'const T = { todo: "gray", doing: "indigo", done: "green" };')).toEqual([
+      1,
+    ]);
+    expect(hitsOf(by("color-table"), "x.ts", "const T = {\n  課題: 'orange',\n  QA: 'red',\n};")).toEqual([2]);
+    expect(hitsOf(by("color-table"), "x.mjs", 'export const M = { "high": "red", "low": "gray" };')).toEqual([1]);
+    // 色の鍵 → 何か（鍵が色の鍵）・1 つだけの値・データの行（color_key）は表ではない
+    expect(hitsOf(by("color-table"), "x.ts", 'const N = { gray: "gray", red: "red" };')).toEqual([]);
+    expect(hitsOf(by("color-table"), "x.ts", 'const one = { fallback: "gray" };')).toEqual([]);
+    expect(
+      hitsOf(
+        by("color-table"),
+        "x.ts",
+        'const rows = [{ id: "1", color_key: "teal" }, { id: "2", color_key: "red" }];',
+      ),
+    ).toEqual([]);
+    // Chip に式の tone（字の決め打ちは当たらない）
+    expect(hitsOf(by("tone-var"), "x.tsx", "<Chip tone={t}>{name}</Chip>")).toEqual([1]);
+    expect(hitsOf(by("tone-var"), "x.jsx", '<Chip\n  size="sm"\n  tone={pick(x)}\n/>')).toEqual([1]);
+    expect(hitsOf(by("tone-var"), "x.tsx", '<Chip tone="indigo">藍</Chip>')).toEqual([]);
+    // data-f7-tone：人の色でない式・色の鍵の字
+    expect(hitsOf(by("tone-attr"), "x.tsx", "<span data-f7-tone={tone} />")).toEqual([1]);
+    expect(hitsOf(by("tone-attr"), "x.tsx", "<span data-f7-tone={row.color} />")).toEqual([1]);
+    expect(hitsOf(by("tone-attr"), "x.tsx", '<span data-f7-tone="teal-light" />')).toEqual([1]);
+    expect(hitsOf(by("tone-attr"), "x.ts", "el.dataset.f7Tone = t;")).toEqual([1]);
+    expect(hitsOf(by("tone-attr"), "x.tsx", "<span data-f7-tone={id ? personTone(id) : undefined} />")).toEqual([]);
+    expect(hitsOf(by("tone-attr"), "x.tsx", '<span data-f7-tone="success" />')).toEqual([]);
+    // 組み立てた字
+    expect(hitsOf(by("old-classes"), "x.tsx", "const c = `k-${where}-tag`;")).toEqual([1]);
+    expect(hitsOf(by("old-classes"), "x.tsx", 'const c = "k-list-" + "tag";')).toEqual([1]);
+    expect(hitsOf(by("data-color"), "x.ts", "el.dataset.color = key;")).toEqual([1]);
+    expect(hitsOf(by("data-color"), "x.ts", 'el.dataset["color"] = key;')).toEqual([1]);
+    expect(hitsOf(by("data-color"), "x.mjs", 'el.setAttribute("data-color", key);')).toEqual([1]);
+    // 前の Look
+    expect(hitsOf(by("old-look"), "x.tsx", 'const look = { kind: "stage", name: s.name, key: s.key };')).toEqual([1]);
+    expect(hitsOf(by("old-look"), "x.ts", "return { kind: 'priority', key: p.key, name: p.name };")).toEqual([1]);
+    expect(hitsOf(by("old-look"), "x.tsx", 'const look = { kind: "person", id, name };')).toEqual([]);
+    // .jsx・.mjs も見る（前の名前の規則）
+    expect(hitsOf(by("old-names"), "x.jsx", "const t = stageTone(n);")).toEqual([1]);
+    expect(hitsOf(by("old-names"), "x.mjs", "const t = STAGE_TONE[n];")).toEqual([1]);
+    for (const r of cfg.rules)
+      expect(
+        r.extensions.some((e) => e === ".jsx"),
+        `${r.id} は .jsx を見る`,
+      ).toBe(true);
   });
   it("K1622-UT-019 見たファイルが少なすぎると赤（置き場の道が違って、何も見ずに緑にならない）", () => {
     const cfg = { ...cfgOf(rule()), min_files: 10 };
