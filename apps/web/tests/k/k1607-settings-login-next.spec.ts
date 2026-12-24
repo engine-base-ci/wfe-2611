@@ -12,6 +12,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PW, enableTotpViaApi, setupDone, signupViaApi, totp } from "../_lib/api";
 import { expectArrived } from "../_lib/arrive";
 import { hydrated } from "../_lib/hydrated";
+import { ownIp } from "../_lib/newcomer";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "../../app");
 /** 許可の画面の問い（形の合う印。口には無いので、入った後は「期限が切れた」の形のまま同じ道に留まる） */
@@ -45,6 +46,9 @@ const SEEN_KEY = "k1607.forbidden";
 /** 入っていないタブで開く：「見る権限がありません」が一度でも描かれたかをこのタブの sessionStorage に残す（移っても消えない） */
 async function openSignedOut(page: Page, route: string): Promise<void> {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
+  // 試験ごとに別の届く元（頭 x-forwarded-for だけを足す・答えは作らない）：パスワードで入る口は IP ごと 1 分 10 回（契約の rateLimit）。
+  //   このファイルは 1 分のうちに 12 回入るので、1 つの IP のままだと 11 回目から 429 でログインの画面に留まる。上限そのものは口の単体の試験が持つ
+  await ownIp(page.context(), 107);
   await page.addInitScript(
     ({ text, key }) => {
       const look = () => {

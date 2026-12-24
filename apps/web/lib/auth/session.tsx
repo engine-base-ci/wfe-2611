@@ -3,7 +3,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { authClient, refreshSession } from "./client";
 import { call } from "@/lib/api/call";
-import { clearDraftCopies, setToken } from "@/lib/api/client";
+import { clearDraftCopies, getToken, setToken } from "@/lib/api/client";
 import { loginHref } from "./login-href";
 
 /** 今のセッション。無ければ null（読み込み中は undefined）。
@@ -18,6 +18,16 @@ export function useSession() {
 }
 
 export { loginHref };
+
+/** wait="page" がもう読み直しを始めた印（手元の印 kaname.token の値）。部品の中でなくここに持つ：上の入れ物（段の門 RequireSetup）は
+ *  セッションを読む間 中身を外すので、部品の中に持つと載り直すたびに忘れ、読み直し → 外れる → 載り直す → 読み直し の輪になる（K-1607 の CI の赤） */
+let rereadFor: string | null = null;
+/** 今持っている「入っていない」は読み直すべき前の答えか：手元に印があり（Bearer だけ・D-051.2：印が無ければ入っていないで決まり）、
+ *  その印でまだ読み直しを始めていない時だけ */
+const staleSignedOut = (): boolean => {
+  const token = getToken();
+  return token !== null && token !== rereadFor;
+};
 
 /** ログインが要る画面の入口で使う。無ければ /login?next=<今の道と問い> へ（入力途中の内容は各画面が saveDraft で残す）。
  *  wait：セッションを読む間の形。hold（既定）は fallback（無ければ何も出さない）。page は中身をそのまま描く ──
@@ -34,11 +44,13 @@ export function RequireSession({
   const { session, failed, refetch } = useSession();
   const router = useRouter();
   const path = usePathname();
-  // page：載った時にもう「入っていない」を持っていたら、それは前に読んだ答え（ログインの画面へ移した後に入って戻ると、
-  //   セッションの見え方は読み直すまで前の答えのまま）。読み直してから決める。読み直す間は中身を描かない（「見る権限がありません」を一瞬も出さない）
-  const [reread, setReread] = useState(wait === "page" && session === null);
+  // page：載った時にもう「入っていない」を持っていて、手元に印があるなら、それは前に読んだ答え（ログインの画面へ移した後に入って戻ると、
+  //   セッションの見え方は読み直すまで前の答えのまま）。読み直してから決める。読み直す間は中身を描かない（「見る権限がありません」を一瞬も出さない）。
+  //   読み直しは印 1 つにつき 1 回（staleSignedOut）：印が無い人・もう読み直した答えは、載り直しても読み直さずにそのまま決める
+  const [reread, setReread] = useState(() => wait === "page" && session === null && staleSignedOut());
   useEffect(() => {
     if (!reread) return;
+    rereadFor = getToken(); // 始めた時に残す（読み直しの間に上の入れ物がこの部品を外しても、載り直した時に同じ答えを読み直さない）
     let live = true;
     void refetch().finally(() => {
       if (live) setReread(false);
