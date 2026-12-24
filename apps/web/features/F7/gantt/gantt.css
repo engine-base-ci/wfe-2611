@@ -48,6 +48,12 @@
   gap: var(--k-c-list-tools-gap);
   margin-left: auto;
 }
+/* 期限なしの小窓の幅の上限は画面の幅で決める（ほかの浮く箱と同じトークン・生の 100vw を書かない）。
+   calendar.css の max-width: 100% は置き場（この anchor＝ボタン 1 つ分）の幅なので、［表示設定］を外した後は
+   小窓がボタンの幅まで縮み、行の件名（.k-f7-calendar-tray-row-main）の幅が 0 になって見えなかった（K-1582・K594-M4-05） */
+.k-f7-gantt-anchor > .k-f7-calendar-tray-panel {
+  max-width: var(--k-c-popup-layer-max-width);
+}
 
 /* ---- 凡例 ---- */
 .k-f7-gantt-legend {
