@@ -548,8 +548,12 @@
     },
     {
       "id": "old-look",
-      "what": "前の Look（chip.tsx の Face に渡す stage・kind・priority・milestone の見え方）を作っている",
-      "patterns": ["\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone)[\\\"']\\s*,\\s*(?:name|key)\\b"],
+      "what": "前の Look（chip.tsx の Face に渡す stage・kind・priority・milestone の見え方）を作っている：color が無い・color が 16 の外の字・マスタの生の値（.color・.color_key）を colorOf を通さずに渡している。色の鍵つきの ColorLook（color: colorOf(参照) か 16 の鍵の字）は当たらない",
+      "patterns": [
+        "\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone)[\\\"']\\s*,\\s*(?:name|key)\\b(?![^{}]*\\bcolor\\s*[:,}])",
+        "\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone|group|option)[\\\"']\\s*,[^{}]*\\bcolor:\\s*[\\\"'](?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"'])",
+        "\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone|group|option)[\\\"']\\s*,[^{}]*\\bcolor:\\s*[\\w$.?\\[\\]]*\\.(?:color|color_key)\\b(?!\\s*\\()"
+      ],
       "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
       "allowed": [],
       "pending": [

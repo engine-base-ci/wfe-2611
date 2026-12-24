@@ -298,6 +298,34 @@ describe("K-1622 色の直書きを止める検査", () => {
     expect(hitsOf(by("old-look"), "x.tsx", 'const look = { kind: "stage", name: s.name, key: s.key };')).toEqual([1]);
     expect(hitsOf(by("old-look"), "x.ts", "return { kind: 'priority', key: p.key, name: p.name };")).toEqual([1]);
     expect(hitsOf(by("old-look"), "x.tsx", 'const look = { kind: "person", id, name };')).toEqual([]);
+    // 色の鍵つきの新しい形（ColorLook）は当たらない：colorOf の答え・16 の鍵の字・color の省いた書き方・折った行
+    const look = by("old-look");
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "stage", name: s.name, color: colorOf(s) };')).toEqual([]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "kind", name: "請求", color: "brown" };')).toEqual([]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "stage", name: "未着手", color: "teal-light" };')).toEqual([]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "priority", name, color, dir: "up" };')).toEqual([]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "milestone", name: m.name, color };')).toEqual([]);
+    expect(hitsOf(look, "x.ts", 'const l = {\n  kind: "stage",\n  name: s.name,\n  color: colorOf(s),\n};')).toEqual(
+      [],
+    );
+    for (const k of COLOR_KEYS)
+      expect(hitsOf(look, "x.tsx", `const l = { kind: "stage", name: "n", color: "${k}" };`), k).toEqual([]);
+    // 前の形は赤のまま：color が無い（折った行も）・color が 16 の外の字・マスタの生の値を colorOf を通さずに渡す
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "kind", name: k.name };')).toEqual([1]);
+    expect(hitsOf(look, "x.ts", 'const l = {\n  kind: "milestone",\n  name: m.name,\n  due,\n};')).toEqual([2]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "priority", key, name, tone: r.color_key as Tone };')).toEqual([1]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "kind", name: k.name, color: "#2F4B7C" };')).toEqual([1]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "stage", name: "n", color: "danger" };')).toEqual([1]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "stage", name: "n", color: "teal-dark" };')).toEqual([1]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "kind", name: k.name, color: k.color ?? null };')).toEqual([1]);
+    expect(hitsOf(look, "x.tsx", 'const l = { kind: "option", name: o.name, color: o.color_key };')).toEqual([1]);
+    // 次の物の color を借りて黙らない（color は同じ波かっこの中だけを見る）
+    expect(
+      hitsOf(look, "x.tsx", 'const a = [{ kind: "stage", name: "n" }, { kind: "plain", name: "m", color: "red" }];'),
+    ).toEqual([1]);
+    // 規則の中の 16 の鍵は契約の COLOR_KEYS と同じ（鍵が増えたら規則も足す）
+    const listed = /\(\?!\(\?:([a-z|-]+)\)/.exec(look.patterns.find((x) => x.includes("gray|"))!)![1]!.split("|");
+    expect(listed).toEqual([...COLOR_KEYS]);
     // .jsx・.mjs も見る（前の名前の規則）
     expect(hitsOf(by("old-names"), "x.jsx", "const t = stageTone(n);")).toEqual([1]);
     expect(hitsOf(by("old-names"), "x.mjs", "const t = STAGE_TONE[n];")).toEqual([1]);
