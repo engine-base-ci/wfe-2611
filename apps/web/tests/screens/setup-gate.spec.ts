@@ -103,8 +103,12 @@ const codeBox = (page: Page) => page.getByTestId("pairing-code");
 const thisPcCard = (page: Page) => page.locator("[data-this-pc]");
 /** カードの「この PC の Bridge につなぐ」（this-pc-bridge.tsx の same・same-unknown） */
 const connectHere = (page: Page) => thisPcCard(page).getByRole("button", { name: "この PC の Bridge につなぐ" });
+/** 行に出る PC の名前。引き取りの口（POST /api/v1/bridge/claim）は契約の入口（apps/api/src/contract/op.ts の normalize）が字を NFKC でそろえてから
+ *  device_label を置く（connect-pc/hooks.ts の cleanLabel はその後の値を読む）ので、Bridge が名乗った全角の（）は行では半角の () になる。
+ *  前は sessions の行を直に置いていた（bridgeRow）ので、入口を通らず全角のまま出ていた */
+const PC_NAME = PC_LABEL.normalize("NFKC");
 /** つながった PC の行（pc-cards.tsx の Row：data-state は一覧の state。live＝生きている知らせが届いている） */
-const liveRow = (page: Page) => page.locator('.k-pc-row[data-state="live"]', { hasText: PC_LABEL });
+const liveRow = (page: Page) => page.locator('.k-pc-row[data-state="live"]', { hasText: PC_NAME });
 
 /** 偽の Bridge が画面から受け取った接続コードを、本物の Bridge の決まり（test-pc.ts＝apps/bridge の claimCode）で引き取り、最初の生きている知らせを 1 回送る。
  *  前は sessions の行を直に置いていた（bridgeRow）。今の一覧（K-1510・D-191.1）は約束の版を知らせていない行を「使えない（Bridge が古い）」と出すので、本物の道でつなぐ */
