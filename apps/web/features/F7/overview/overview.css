@@ -387,7 +387,12 @@
   background: var(--k-c-list-progress-bg);
 }
 
-/* ---- 空 ---- */
+/* ---- 空 ----
+   一覧の枠（.k-list-body > .k-list-main）の中に置くときは、左右の余白を枠が持つ。ここで足すと二重になり、
+   上の絞り込みの帯より内側にずれる（K-1578）。枠の外にじかに置くとき（下絵）は、これまでどおり自分で持つ */
 .k-f7-overview-empty {
   padding: var(--k-c-list-body-pad);
+}
+.k-list-main > .k-f7-overview-empty {
+  padding-inline: 0;
 }
