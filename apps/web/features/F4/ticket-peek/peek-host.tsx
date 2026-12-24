@@ -26,7 +26,8 @@ function PeekBody({ lookup, moreAt }: { lookup: OpenLookup; moreAt: HTMLElement 
     case "error":
       return <ErrorState code={lookup.code} acts={[lookup.retry]} />;
     default:
-      return <Loading />;
+      // 窓の中（.k-peek-body）は左右の余白を持たない面。読み終えた詳細の列と同じ左右に置く（K-1630）
+      return <Loading place="detail" />;
   }
 }
 

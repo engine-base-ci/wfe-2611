@@ -8,9 +8,17 @@
 //     （上の帯と端にくっつく）。頁の枠をまだ描けない間（役・設定の段・最初の答えを待つ間）は PageLoading を返す。
 //     幅は置かれた所いっぱい（横に並べる枠の中でも縮まない・skeleton.css）。余白の無い箱の中に置くときだけ inset
 //     見張り：apps/web/tests/k/k1576-loading-placement.spec.ts が全部の道を実際の画面で測る
+//   箱・窓の中に置くとき（K-1630）：呼ぶ側は置く所（place）だけを言う。枠と余白の組み合わせを呼ぶ側の CSS で作らない
+//     panel＝余白の無い面（帯のすぐ下）・box＝枠線のある余白の無い箱（箱の中に箱を作らない）・
+//     detail＝チケットの詳細が入る窓の中（読み終えた詳細の列と同じ幅・同じ左右の余白・skeleton-place.css）・
+//     flow＝左右の余白を置く側が持つ流れの箱の中（帯のすぐ下。上下の余白だけを持ち、左右は足さない）
+//     字だけの「読み込んでいます」や空の aria-busy を自前で書かない（残している所と訳は下の単体の表 OWN）
+//     見張り：apps/web/test/k1630-loading-places.test.ts（出す所の全部の表）・
+//       apps/web/tests/k/k1630-loading-boxes.spec.ts・k1630-loading-more.spec.ts（実際の画面）
 //   読み上げには「読み込んでいます」を 1 回だけ伝える（棒は読ませない）
 import type { ReactNode } from "react";
 import "./skeleton.css";
+import "./skeleton-place.css";
 
 export type SkelWidth = "full" | "wide" | "half" | "short" | "chip" | "dot";
 
@@ -68,19 +76,38 @@ function LinesSkel() {
   );
 }
 
+/** 置く所（K-1630）。置く側の枠と余白に合わせた形は部品が持つ（呼ぶ側は置く所だけを言う）：
+ *  page＝頁の枠の中・余白のある箱の中（既定。余白も枠も足さない）
+ *  panel＝余白の無い面（引き出し・帯のすぐ下）。頁と同じ余白を自分で持つ（inset と同じ）
+ *  box＝枠線のある余白の無い箱。余白を自分で持ち、棒の箱の枠線・地・余白を描かない（箱の中に箱を作らない）
+ *  detail＝チケットの詳細が入る窓の中（右の窓・中央の窓）。上下は panel と同じ・左右と幅は読み終えた詳細の列（.k-nticket）と同じ
+ *    （読み終えたときに棒の左右の端と中身の左右の端が動かない）
+ *  flow＝左右の余白を置く側が持つ流れの箱の中（やり取りの流れ .k-talk-thread。帯のすぐ下で上の余白が無い）。
+ *    上下は panel と同じ・左右は足さない（置く側の左右の余白に重ねない。棒の箱の左右の端＝読み終えた中身の左右の端） */
+export type LoadingPlace = "page" | "panel" | "box" | "detail" | "flow";
+
 /** データの入る所の読み込み中（頁の外枠の中に置く・共通の Loading が出す物）。label は読み上げの字・根の data-state は読み込み中の箱の印。
- *  inset：余白の無い箱（帯のすぐ下・縁まで中身が届く箱）の中に置くとき、頁と同じ余白を自分で持つ */
+ *  inset：余白の無い箱（帯のすぐ下・縁まで中身が届く箱）の中に置くとき、頁と同じ余白を自分で持つ（棒の箱の枠は残す）
+ *  place：置く所（page 以外は余白を自分で持つ。box は棒の箱の枠も描かない・detail は詳細の列と同じ左右・flow は上下だけ） */
 export function LoadingBody({
   label = "読み込んでいます…",
   shape = "table",
   inset = false,
+  place = "page",
 }: {
   label?: string;
   shape?: PageShape;
   inset?: boolean;
+  place?: LoadingPlace;
 }) {
   return (
-    <div className="k-page-loading-body" data-state="loading" data-inset={inset ? "" : undefined} aria-busy="true">
+    <div
+      className="k-page-loading-body"
+      data-state="loading"
+      data-inset={inset || place !== "page" ? "" : undefined}
+      data-place={place === "page" ? undefined : place}
+      aria-busy="true"
+    >
       <p className="sr-only" role="status">
         {label}
       </p>
