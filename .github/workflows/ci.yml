@@ -118,6 +118,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: pnpm install --frozen-lockfile
+      # apt の取り込みが途中で固まると、既定では切れずに待ち続ける（回 51506149751 の 18 組目：フォントの取り込みで合計 20 分固まり時間切れ）。
+      #   20 秒動かなければ切って引き直す（8 回まで）。前の回の物は使い回さない。K-1577
+      - run: printf 'Acquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nAcquire::Retries "8";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retry
       - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium
       - run: command -v lsof >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
       - name: DB に migration を当て、API を立ち上げる
