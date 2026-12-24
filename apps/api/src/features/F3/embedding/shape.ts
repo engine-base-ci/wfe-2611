@@ -28,6 +28,18 @@ export const isModelKey = (v: unknown): v is string => typeof v === "string" && 
 export const isArtifactName = (v: unknown): v is string =>
   typeof v === "string" && ARTIFACT_NAME.test(v) && !v.includes("..");
 
+/** PC が「もう受け取ってある」と名乗る目録の指紋の頭（要求の頭の名前）。値は 16 進 64 字を , でつないだ物（HELD_MAX 個まで） */
+export const HELD_HEADER = "x-bridge-model-sha256";
+export const HELD_MAX = 8;
+/** 頭 HELD_HEADER を読む。無ければ空の並び。形が違えば誤り（口は 422） */
+export function parseHeld(v: string | undefined): Checked<string[]> {
+  if (v === undefined) return { ok: true, value: [] };
+  const all = v.split(",").map((x) => x.trim());
+  if (all.length > HELD_MAX || !all.every((x) => SHA256.test(x)))
+    return bad(HELD_HEADER, `${HELD_HEADER} は 16 進 64 字の指紋を , でつないだ物（${HELD_MAX} 個まで）です`);
+  return { ok: true, value: all };
+}
+
 /** 有限の数だけの、空でない並びか（次元の上限まで） */
 export function isVector(v: unknown): v is number[] {
   return (

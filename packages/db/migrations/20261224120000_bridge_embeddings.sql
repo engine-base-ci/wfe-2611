@@ -280,17 +280,21 @@ revoke all on function app.embedding_query_ask(text) from public;
 grant execute on function app.embedding_query_ask(text) to kaname_app;
 
 -- ⑩ 探す口が答えを受け取る（聞いた本人だけ）。まだなら { state: waiting }。答えが来ていれば { state: done|failed, model, embedding }
---   を返して行を消す（1 回だけ受け取れる）。無い・ほかの人の問いは null。embedding は pgvector の字の形（'[…]'）
+--   を返して行を消す（1 回だけ受け取れる）。無い・ほかの人の問いは null。embedding は pgvector の字の形（'[…]'）。
+--   まだの間は行に鍵を掛けずに読む：探す側は短い間（0.1 秒）ごとにここを呼ぶ。読むたびに鍵（for update）を掛けると、その一瞬に来た PC の
+--   取り口（⑦ の for update skip locked）がこの問いを「ほかの PC が取っている」と見て飛ばし、問いが PC に届くのが次の回まで遅れる
+--   （待ち受けない呼び方では受け取れない）。答えが来た行（done・failed）はもう変わらないので、消せた 1 人だけに返す
 create or replace function app.embedding_query_result(p_query uuid) returns jsonb
 language plpgsql security definer set search_path = public, app, pg_temp as $$
 declare q app.embedding_queries%rowtype;
 begin
-  select * into q from app.embedding_queries where id = p_query and member_id = app.user_id() for update;
+  select * into q from app.embedding_queries where id = p_query and member_id = app.user_id();
   if not found then return null; end if;
   if q.state in ('waiting', 'taken') then
     return jsonb_build_object('state', 'waiting', 'model', q.model_id, 'embedding', null);
   end if;
-  delete from app.embedding_queries where id = p_query;
+  delete from app.embedding_queries where id = p_query and member_id = app.user_id() and state in ('done', 'failed');
+  if not found then return null; end if;
   return jsonb_build_object('state', q.state, 'model', q.model_id, 'embedding', q.embedding::text);
 end $$;
 revoke all on function app.embedding_query_result(uuid) from public;

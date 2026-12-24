@@ -1,5 +1,5 @@
 // K-1613 の試験の道具：「Kaname の代わり」と「モデルの置き場の代わり」を 1 つの手元のサーバー（node:http・127.0.0.1）で立てる。
-//   口：GET /api/v1/bridge/embedding-model（?file= つきも）・POST /api/v1/bridge/embeddings/take・POST /api/v1/bridge/embeddings・
+//   口：GET /api/v1/bridge/embedding-model（?file= つきも。頭 x-bridge-model-sha256 で名乗った指紋が今のモデルと同じなら受け取り先なし）・POST /api/v1/bridge/embeddings/take・POST /api/v1/bridge/embeddings・
 //       POST /api/v1/bridge/embedding-queries/take。置き場：GET /dl/<名前>（Range に 206 で答える。cut で途中で切る・ignoreRange で Range を無視する）。
 //   呼ばれた道すじ・頭（Range・PC の印）・体を全部貯める。本物の網にもモデルにも触らない。
 import { createHash } from "node:crypto";
@@ -14,6 +14,8 @@ export interface Hit {
   path: string;
   range: string | null;
   sid: string | null;
+  /** 「もう受け取ってある」と名乗った目録の指紋の頭（x-bridge-model-sha256）。無ければ null */
+  held: string | null;
   body: Record<string, unknown> | null;
 }
 export interface Target {
@@ -41,6 +43,8 @@ export interface FakeHost {
   writeState: string;
   /** PC の印が通らない（どの口も 401） */
   gone: boolean;
+  /** 名乗りに関わらず、目録の受け取り先なし（url が null）で答える（形の誤りの試験） */
+  noUrl: boolean;
   dl: () => Hit[];
   api: (path: string) => Hit[];
   close: () => Promise<void>;
@@ -84,6 +88,7 @@ export async function startFakeHost(): Promise<FakeHost> {
     modelOk: true,
     writeState: "written",
     gone: false,
+    noUrl: false,
     dl: () => hits.filter((x) => x.path.startsWith("/dl/")),
     api: (path) => hits.filter((x) => x.path.split("?")[0] === `/api/v1/bridge/${path}`),
     close: () => new Promise<void>((r) => server.close(() => r())),
@@ -98,6 +103,7 @@ export async function startFakeHost(): Promise<FakeHost> {
         path: req.url ?? "",
         range: typeof req.headers["range"] === "string" ? req.headers["range"] : null,
         sid: typeof req.headers["x-bridge-session"] === "string" ? req.headers["x-bridge-session"] : null,
+        held: typeof req.headers["x-bridge-model-sha256"] === "string" ? req.headers["x-bridge-model-sha256"] : null,
         body: raw ? (JSON.parse(raw) as Record<string, unknown>) : null,
       };
       hits.push(hit);
@@ -145,7 +151,17 @@ export async function startFakeHost(): Promise<FakeHost> {
         return send({
           key: h.model.key,
           dim: h.model.dim,
-          artifact: a ? { name: a.name, url: `${base}/dl/${encodeURIComponent(a.name)}`, sha256: a.sha256 } : null,
+          // 本物の口と同じ：名乗った指紋が今のモデルと同じなら、受け取り先なし（url が null）で答える
+          artifact: a
+            ? {
+                name: a.name,
+                url:
+                  h.noUrl || (hit.held ?? "").split(",").includes(a.sha256)
+                    ? null
+                    : `${base}/dl/${encodeURIComponent(a.name)}`,
+                sha256: a.sha256,
+              }
+            : null,
           file: null,
         });
       }

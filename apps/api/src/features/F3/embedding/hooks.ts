@@ -6,6 +6,9 @@
 //     {頭}/{名前} を口が先に 1 回だけ引き（302 を追わない）、302 の先が https の *.githubusercontent.com の時だけその URL を渡す。
 //     守りの関数は auth/bridge-release.ts の resolvePublicAsset（写しを作らない）。許した先でない・読めないは 503（URL を渡さない）。
 //     ほかの頭は関門 C4 の signExternal が置き場の仕組みで作った期限つきの URL を渡す
+//     もう受け取ってある PC（頭 x-bridge-model-sha256 に、手元にそろっている目録の指紋を載せて聞く）には、指紋が今の行と同じなら
+//     置き場を引かず・署名もせず artifact.url を null で返す（聞き直すたびに GitHub を引かない・GitHub に届かない間も 503 にしない）。
+//     指紋が違う・頭が無い PC は今までどおり。?file= は今までどおり毎回引く（受け取る直前にだけ呼ばれる）
 //   takeEmbeddingTargets（POST /bridge/embeddings/take）→ 埋め込みを作る元（その PC の人が見えるチケットの文と指紋）
 //   putTicketEmbedding（POST /bridge/embeddings）→ ベクトルを書く（行の守りは元の行に従う・見えないチケットは 404）
 //   takeEmbeddingQueries（POST /bridge/embedding-queries/take）→ 検索語の専用の取り口。前に受け取った検索語の答えを一緒に受け、
@@ -17,7 +20,16 @@ import { KanameError } from "@kaname/errors";
 import type { ObjectStore } from "@kaname/storage";
 import { resolvePublicAsset, type PublicAsset } from "../../../auth/bridge-release.js";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
-import { TARGETS_MAX, clampInt, isArtifactName, isModelKey, parsePut, parseResults } from "./shape.js";
+import {
+  HELD_HEADER,
+  TARGETS_MAX,
+  clampInt,
+  isArtifactName,
+  isModelKey,
+  parseHeld,
+  parsePut,
+  parseResults,
+} from "./shape.js";
 
 /** 検索語の待ち受けは最長 20 秒・中で 0.25 秒ごとに見る（探す口の待ちは 1.8 秒なので、仕事の列の 1 秒ごとより細かく見る） */
 const QUERY_WAIT_MAX_SEC = 20;
@@ -91,6 +103,8 @@ export function embeddingHooks(d: EmbeddingDeps): Record<string, Hook> {
         if (!sid) return gone();
         const file = a.c.req.query("file");
         if (file !== undefined && !isArtifactName(file)) return invalid("file", "file は英数字と . _ - だけの名前です");
+        const held = parseHeld(a.c.req.header(HELD_HEADER));
+        if (!held.ok) return invalid(held.field, held.message);
         let got: { model: ModelRow | null } | null;
         try {
           got = await modelOf(sid);
@@ -115,6 +129,19 @@ export function embeddingHooks(d: EmbeddingDeps): Record<string, Hook> {
         if (!m) return { status: 200, body: { data: { key: null, dim: null, artifact: null, file: null } } };
         if (!ready || m.artifact_url === null || m.sha256 === null)
           return { status: 200, body: { data: { key: m.key, dim: m.dim, artifact: null, file: null } } };
+        // もう受け取ってある PC（手元の目録の指紋が今の行と同じ）：置き場を引かない・受け取り先を作らない（url は null）
+        if (held.value.includes(m.sha256))
+          return {
+            status: 200,
+            body: {
+              data: {
+                key: m.key,
+                dim: m.dim,
+                artifact: { name: m.artifact_url, url: null, sha256: m.sha256 },
+                file: null,
+              },
+            },
+          };
         const dest = await urlOf(a, m.artifact_url);
         // 行に名前が在るのに置き場に無い・読めない・許した先でない：503（配っていない〔artifact: null〕と混ぜない）
         if (dest.state !== "ok") return storeDown();

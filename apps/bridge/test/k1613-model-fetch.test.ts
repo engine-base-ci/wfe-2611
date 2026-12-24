@@ -2,11 +2,27 @@
 //   行 ID（K1613-BRG-0xx）は 11_tickets/K-1613.md の表の行と 1 対 1。置き場と Kaname は手元の偽のサーバー（k1613-fakes.ts）。
 //   本物のモデル（約 317 MB）は受け取らない。中身は数十 KB の乱数。実装の前に流して赤を確かめない（D-128.143）。
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync as writeFile,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ensureModel, fetchResumable, parseManifest } from "../src/embed/model-fetch";
+import {
+  ModelContentError,
+  askModel,
+  ensureModel,
+  fetchResumable,
+  heldModels,
+  parseManifest,
+} from "../src/embed/model-fetch";
 import { MODEL_KEY, DIM, putManifest, sha, startFakeHost, type FakeHost } from "./k1613-fakes";
 
 const TOKEN = "kpc_k1613fetch_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -182,5 +198,91 @@ describe("K-1613 モデルを受け取る（Bridge）", () => {
     expect(allFiles(modelDir())).toEqual([]);
     const roomy = await ensureModel({ apiBase: h.base, token: TOKEN, dir, freeBytes: () => 1024 ** 3 });
     expect(roomy.state).toBe("ready");
+  });
+  it("K1613-BRG-012 もう受け取ってある PC は、聞く時に手元の目録の指紋を頭（x-bridge-model-sha256）で名乗る：初めは名乗らない。受け取った後は名乗り、受け取り先なし（url が null）の答えで使える状態になる（目録もファイルも取りに行かない・?file= も聞かない）", async () => {
+    const raw = putManifest(h, twoFiles());
+    const r = await ensure();
+    expect(h.api("embedding-model")[0]!.held).toBeNull();
+    expect(heldModels(dir)).toEqual([sha(raw)]);
+    const dl = h.dl().length;
+    const asks = h.api("embedding-model").length;
+    expect(await ensure()).toEqual(r);
+    const again = h.api("embedding-model").slice(asks);
+    expect(again.map((x) => [x.path, x.held])).toEqual([["/api/v1/bridge/embedding-model", sha(raw)]]);
+    expect(h.dl().length).toBe(dl);
+    // 名乗っていない指紋で受け取り先が無い答えは、形の誤り（受け取り先なしを信じるのは名乗った指紋の時だけ）
+    h.model.artifact = { name: "ruri-v3-310m-int8.json", sha256: sha("other") };
+    await expect(askModel(h.base, TOKEN, undefined, [sha("other")])).resolves.toMatchObject({
+      artifact: { url: null, sha256: sha("other") },
+    });
+    h.noUrl = true;
+    await expect(askModel(h.base, TOKEN)).rejects.toThrow(ModelContentError);
+    await expect(askModel(h.base, TOKEN, undefined, [sha("y")])).rejects.toThrow(ModelContentError);
+  });
+
+  it("K1613-BRG-013 名乗れるのは、印が在り、ファイルが全部その大きさで在る物だけ：ファイルが欠けた・大きさが違う・印が無い・印が読めないフォルダは名乗らず、今までどおり受け取り先つきで聞いて欠けた分を受け取り直す。モデルが替わった時（指紋が違う）も受け取り先つきで返り、新しい目録を受け取る", async () => {
+    expect(heldModels(dir)).toEqual([]);
+    expect(heldModels(join(dir, "none"))).toEqual([]);
+    const raw = putManifest(h, twoFiles());
+    await ensure();
+    // ファイルが欠けた：名乗らない → 受け取り先つきで返り、欠けた 1 つだけ受け取り直す
+    rmSync(join(modelDir(), "tokenizer.json"));
+    expect(heldModels(dir)).toEqual([]);
+    let asks = h.api("embedding-model").length;
+    let dl = h.dl().length;
+    expect((await ensure()).state).toBe("ready");
+    expect(h.api("embedding-model")[asks]!.held).toBeNull();
+    expect(
+      h
+        .dl()
+        .slice(dl)
+        .map((x) => x.path),
+    ).toEqual(["/dl/ruri-v3-310m-int8.json", "/dl/tokenizer.json"]);
+    expect(heldModels(dir)).toEqual([sha(raw)]);
+    // 大きさが違う・印が読めない・印が無い：名乗らない
+    writeFile(join(modelDir(), "tokenizer.json"), Buffer.concat([tok, Buffer.from("x")]));
+    expect(heldModels(dir)).toEqual([]);
+    writeFile(join(modelDir(), "tokenizer.json"), tok);
+    expect(heldModels(dir)).toEqual([sha(raw)]);
+    const mark = readFileSync(join(modelDir(), ".manifest"), "utf8");
+    writeFile(join(modelDir(), ".manifest"), "{");
+    expect(heldModels(dir)).toEqual([]);
+    rmSync(join(modelDir(), ".manifest"));
+    expect(heldModels(dir)).toEqual([]);
+    writeFile(join(modelDir(), ".manifest"), mark);
+    // モデルの行の目録が替わった：名乗った指紋は古いので、受け取り先つきで返る → 新しい目録を受け取る
+    const tok2 = Buffer.from(JSON.stringify({ version: "2.0" }));
+    const raw2 = putManifest(h, [twoFiles()[0]!, { name: "tokenizer.json", path: "tokenizer.json", body: tok2 }]);
+    asks = h.api("embedding-model").length;
+    dl = h.dl().length;
+    expect((await ensure()).state).toBe("ready");
+    expect(h.api("embedding-model")[asks]!.held).toBe(sha(raw));
+    expect(
+      h
+        .dl()
+        .slice(dl)
+        .map((x) => x.path),
+    ).toEqual(["/dl/ruri-v3-310m-int8.json", "/dl/tokenizer.json"]);
+    expect(heldModels(dir)).toEqual([sha(raw2)]);
+    // 名乗った指紋の印が別のフォルダの物で、今のモデルのフォルダはそろっていない：受け取り先なしの答えを使わず、名乗らずに聞き直して受け取る
+    cpSync(modelDir(), join(dir, "k1613-copy"), { recursive: true });
+    rmSync(join(modelDir(), "tokenizer.json"));
+    expect(heldModels(dir)).toEqual([sha(raw2)]);
+    asks = h.api("embedding-model").length;
+    dl = h.dl().length;
+    expect((await ensure()).state).toBe("ready");
+    expect(
+      h
+        .api("embedding-model")
+        .slice(asks, asks + 2)
+        .map((x) => x.held),
+    ).toEqual([sha(raw2), null]);
+    expect(
+      h
+        .dl()
+        .slice(dl)
+        .map((x) => x.path),
+    ).toEqual(["/dl/ruri-v3-310m-int8.json", "/dl/tokenizer.json"]);
+    expect(readFileSync(join(modelDir(), "tokenizer.json")).equals(tok2)).toBe(true);
   });
 });

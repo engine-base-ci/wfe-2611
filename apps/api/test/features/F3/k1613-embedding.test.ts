@@ -274,6 +274,89 @@ describe("K-1613 モデルの配る先（getBridgeEmbeddingModel）", () => {
     });
   });
 
+  it("K1613-API-018 もう受け取ってある PC（頭 x-bridge-model-sha256 に手元の目録の指紋を載せて聞く）：指紋が今のモデルの行と同じなら、置き場を引かず・署名もせず 200 で artifact.url は null（名前と指紋はそのまま）。GitHub に届かない間も 503 にしない。指紋が違う・頭が無い PC は今までどおり引く。?file= は名乗っても今までどおり引く（守りは同じ）。頭の形が違えば 422 で置き場を引かない", async () => {
+    const w = await makeWorld(f, "KS");
+    const d = await connect(w.me);
+    const hash = sha("k1613 manifest 018");
+    const ask = (held: string | null, query = "") =>
+      f.req("GET", `/bridge/embedding-model${query}`, {
+        headers: { ...dev(d.device_token), ...(held === null ? {} : { "x-bridge-model-sha256": held }) },
+      });
+    const heldAnswer = {
+      key: MODEL,
+      dim: DIM,
+      artifact: { name: "ruri-v3-310m-int8.json", url: null, sha256: hash },
+      file: null,
+    };
+    await withArtifact("ruri-v3-310m-int8.json", hash, async () => {
+      model.base = PUBLIC_BASE;
+      resetPub();
+      signer.names = [];
+      // 指紋が同じ（1 つだけ・ほかの指紋と一緒）：置き場を 1 回も引かない
+      for (const held of [hash, `${sha("old")},${hash}`, `${sha("old")}, ${hash}`]) {
+        const r = await ask(held);
+        expect(r.status, await r.clone().text()).toBe(200);
+        expect((await json(r)).data, held).toEqual(heldAnswer);
+      }
+      expect(pub.calls).toEqual([]);
+      // GitHub に届かない間（500）：受け取ってある PC は 200 のまま・名乗らない PC と指紋が違う PC は 503
+      pub.status = 500;
+      expect((await ask(hash)).status).toBe(200);
+      expect(pub.calls).toEqual([]);
+      expect((await ask(null)).status).toBe(503);
+      expect((await ask(sha("old"))).status).toBe(503);
+      expect(pub.calls).toHaveLength(2);
+      // 指紋が違う（モデルが替わった後の PC）・頭が無い：今までどおり引いて、受け取り先つきで返す
+      resetPub();
+      for (const held of [sha("old"), null]) {
+        const r = await ask(held);
+        expect(r.status, await r.clone().text()).toBe(200);
+        expect(((await json(r)).data as Row)["artifact"]).toEqual({
+          name: "ruri-v3-310m-int8.json",
+          url: ghUrl("ruri-v3-310m-int8.json"),
+          sha256: hash,
+        });
+      }
+      expect(pub.calls).toHaveLength(2);
+      // ?file= は名乗っても引く（受け取る直前にだけ呼ばれる口。302 の先の守りも同じ）
+      resetPub();
+      const one = await ask(hash, "?file=model_int8.onnx");
+      expect(one.status, await one.clone().text()).toBe(200);
+      expect(((await json(one)).data as Row)["file"]).toEqual({
+        name: "model_int8.onnx",
+        url: ghUrl("model_int8.onnx"),
+      });
+      expect(pub.calls).toEqual([{ url: `${PUBLIC_BASE}/model_int8.onnx`, redirect: "manual" }]);
+      pub.location = () => "https://evil.example/model?sp=r&sig=k1613";
+      expect((await ask(hash, "?file=model_int8.onnx")).status).toBe(503);
+      // 頭の形が違う：422 で、置き場を引かない
+      resetPub();
+      const bads = [
+        "abc",
+        hash.toUpperCase(),
+        `${hash},`,
+        `${hash};${hash}`,
+        Array.from({ length: 9 }, () => hash).join(","),
+      ];
+      for (const bad of bads) {
+        const r = await ask(bad);
+        expect(r.status, `${bad}: ${await r.clone().text()}`).toBe(422);
+        const body = await json(r);
+        expect(body["code"], bad).toBe("VALIDATION_ERROR");
+        expect((body["details"] as { field: string }[])[0]!.field, bad).toBe("x-bridge-model-sha256");
+      }
+      expect(pub.calls).toEqual([]);
+      // 会社の置き場（署名の口）でも同じ：受け取ってある PC には署名を作らない
+      model.base = BUCKET_BASE;
+      const bucket = await ask(hash);
+      expect((await json(bucket)).data).toEqual(heldAnswer);
+      expect(signer.names).toEqual([]);
+      // 置き場の頭がまだ決まっていない：名乗っても「まだ配っていない」（artifact は null）
+      model.base = "";
+      expect(((await json(await ask(hash))).data as Row)["artifact"]).toBeNull();
+    });
+  });
+
   it("K1613-API-003 ?file= の名前は英数字と . _ - だけ：道の区切り・.. ・空は 422（欄 file）。配布物がまだ無い間の ?file= は 404", async () => {
     const w = await makeWorld(f, "KC");
     const d = await connect(w.me);
@@ -527,7 +610,17 @@ describe("K-1613 検索語の専用の取り口（takeEmbeddingQueries・embedQu
     await queriesOf(mine.device_token);
     await queriesOf(theirs.device_token);
     const asked = embedQueryViaBridge(f.pool, ctxOf(w.me), "本人だけの問い", { timeoutMs: 1_200, pollMs: 50 });
-    await new Promise((r) => setTimeout(r, 150));
+    // 問いが置かれた事を DB で見てから取りに行く（置くのは別の接続。決まった時間だけ待つ形だと、置かれる前に取りに行く回がある）
+    const placed = async () =>
+      (
+        await f.admin.query(
+          "select 1 from app.embedding_queries where member_id = $1 and query_text = '本人だけの問い' and state = 'waiting'",
+          [w.me.id],
+        )
+      ).rowCount === 1;
+    for (const until = Date.now() + 1_000; !(await placed()) && Date.now() < until;)
+      await new Promise((r) => setTimeout(r, 20));
+    expect(await placed()).toBe(true);
     expect((await queriesOf(theirs.device_token)).queries).toEqual([]);
     const got = await queriesOf(mine.device_token);
     expect(got.queries).toHaveLength(1);

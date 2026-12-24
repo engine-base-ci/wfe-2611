@@ -4,6 +4,8 @@
 //   2. artifact（目録の JSON）を受け取り、指紋がモデルの行の sha256 と合うかを確かめる。目録は中のファイルの名前・置く道・指紋・大きさ
 //   3. 中のファイルごとに、受け取る直前に口（?file=<名前>）へ受け取り先を聞き（期限つきの URL が切れないように）、受け取って指紋と大きさを確かめる
 //   4. 全部そろったら、目録の指紋を印（.manifest）に書く。次からは印と大きさだけを見て、受け取り直さない
+//   5. もう受け取ってある PC は、聞く時に手元の印の指紋を頭 x-bridge-model-sha256 に載せる（印が在り、ファイルが全部その大きさで在る物だけ）。
+//      Kaname は指紋が今のモデルと同じなら置き場（GitHub）を引かず、受け取り先なし（artifact.url が null）で答える
 // 中身の誤り（指紋・大きさ・目録の形）は受け取った物を消して投げる（中途半端な物を使わない）。網が切れただけなら .part を残して投げる。
 // 置く道は目録の path（英数字と . _ - の名前を / でつないだもの）だけ。道の外へ出る path は目録ごと捨てる
 import { createHash } from "node:crypto";
@@ -13,6 +15,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   statfsSync,
@@ -35,6 +38,9 @@ const SHA = /^[0-9a-f]{64}$/;
 const KEY = /^[a-z0-9][a-z0-9._-]{0,62}$/;
 const DTYPE = /^[a-z0-9_]{1,16}$/;
 const MARK = ".manifest";
+/** もう受け取ってある目録の指紋を Kaname に名乗る頭（口の側は apps/api の embedding/shape.ts の HELD_HEADER と同じ名前・同じ上限） */
+const HELD_HEADER = "x-bridge-model-sha256";
+const HELD_MAX = 8;
 export const MODEL_NONE_TEXT = "検索のモデルはまだ配られていません";
 
 /** 中身の誤り（指紋・大きさ・目録の形）。網が切れたのとは分ける */
@@ -44,7 +50,8 @@ export class ModelContentError extends Error {
 
 export interface ModelArtifact {
   name: string;
-  url: string;
+  /** 目録の受け取り先。もう受け取ってある（名乗った指紋と同じ）時だけ null */
+  url: string | null;
   sha256: string;
 }
 export interface ModelInfo {
@@ -90,10 +97,16 @@ export class ModelGoneError extends Error {
   override name = "ModelGoneError";
 }
 
-/** Kaname に使用中のモデルと配る先を聞く。使用中のモデルが無ければ null */
-export async function askModel(apiBase: string, token: string, signal?: AbortSignal): Promise<ModelInfo | null> {
+/** Kaname に使用中のモデルと配る先を聞く。使用中のモデルが無ければ null。
+ *  held＝もう受け取ってある目録の指紋（名乗ると、同じ指紋の時は受け取り先なし〔url が null〕で返る） */
+export async function askModel(
+  apiBase: string,
+  token: string,
+  signal?: AbortSignal,
+  held: readonly string[] = [],
+): Promise<ModelInfo | null> {
   const r = await fetch(`${apiBase}/api/v1/bridge/embedding-model`, {
-    headers: headers(token),
+    headers: { ...headers(token), ...(held.length ? { [HELD_HEADER]: held.join(",") } : {}) },
     signal: within(signal, ASK_TIMEOUT_MS),
   });
   if (r.status === 401 || r.status === 403) throw new ModelGoneError("PC の印が通りません");
@@ -107,9 +120,11 @@ export async function askModel(apiBase: string, token: string, signal?: AbortSig
   const a = d["artifact"] as Record<string, unknown> | null | undefined;
   if (!a) return { key, dim, artifact: null };
   const { name, url, sha256 } = a;
-  if (typeof name !== "string" || !NAME.test(name) || typeof url !== "string" || typeof sha256 !== "string")
+  if (typeof name !== "string" || !NAME.test(name) || typeof sha256 !== "string" || !SHA.test(sha256))
     throw new ModelContentError("モデルの配る先の形が違います");
-  if (!SHA.test(sha256)) throw new ModelContentError("モデルの配る先の形が違います");
+  // 受け取り先なしは、名乗った指紋と同じ時だけ（名乗っていない指紋で受け取り先が無いのは形の誤り）
+  if (url === null && held.includes(sha256)) return { key, dim, artifact: { name, url: null, sha256 } };
+  if (typeof url !== "string") throw new ModelContentError("モデルの配る先の形が違います");
   return { key, dim, artifact: { name, url: new URL(url, `${apiBase}/`).toString(), sha256 } };
 }
 
@@ -233,7 +248,10 @@ export async function fetchResumable(o: FetchOne): Promise<string> {
 }
 
 /** 目録を受け取り、指紋をモデルの行の sha256 と比べる */
-async function fetchManifest(m: ModelInfo & { artifact: ModelArtifact }, signal?: AbortSignal): Promise<Manifest> {
+async function fetchManifest(
+  m: ModelInfo & { artifact: ModelArtifact & { url: string } },
+  signal?: AbortSignal,
+): Promise<Manifest> {
   const r = await fetch(m.artifact.url, { signal: within(signal, ASK_TIMEOUT_MS) });
   if (!r.ok) throw new Error(`目録を受け取れませんでした（${r.status}）`);
   const raw = Buffer.from(await r.arrayBuffer());
@@ -271,9 +289,44 @@ function markedReady(dir: string, sha256: string): { dtype: string; files: Manif
   }
 }
 
+/** 手元にもうそろっている目録の指紋（モデルのフォルダごとの印。印が在り、ファイルが全部その大きさで在る物だけ・HELD_MAX 個まで）。
+ *  置く場所がまだ無い・読めない時は空（名乗らないだけ。受け取りは今までどおり進む） */
+export function heldModels(root: string): string[] {
+  let names: string[];
+  try {
+    names = readdirSync(root, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && KEY.test(e.name))
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return []; // 置く場所がまだ無い＝1 つも受け取っていない
+  }
+  const held: string[] = [];
+  for (const name of names) {
+    const dir = join(root, name);
+    try {
+      const sha256 = (JSON.parse(readFileSync(join(dir, MARK), "utf8")) as { sha256?: unknown }).sha256;
+      if (typeof sha256 === "string" && SHA.test(sha256) && markedReady(dir, sha256) && !held.includes(sha256))
+        held.push(sha256);
+    } catch {
+      continue; // 印が無い・読めないフォルダ＝そろっていない（名乗らない）
+    }
+    if (held.length >= HELD_MAX) break;
+  }
+  return held;
+}
+
 /** モデルを使える状態にする。まだ配っていなければ none（誤りにしない）。受け取れなければ投げる */
 export async function ensureModel(d: EnsureDeps): Promise<Ensured> {
-  const m = await askModel(d.apiBase, d.token, d.signal);
+  const first = await askModel(d.apiBase, d.token, d.signal, heldModels(d.dir));
+  // 受け取り先なしで返ったのに、そのモデルが手元にそろっていない（聞いた後にファイルが消えた・印が別の key のフォルダの物だった）：
+  // 名乗らずに聞き直す（受け取り先つきで返る）
+  const stale =
+    first !== null &&
+    first.artifact !== null &&
+    first.artifact.url === null &&
+    markedReady(join(d.dir, first.key), first.artifact.sha256) === null;
+  const m = stale ? await askModel(d.apiBase, d.token, d.signal) : first;
   if (!m || !m.artifact) {
     d.onNote?.(MODEL_NONE_TEXT);
     return { state: "none" };
@@ -281,7 +334,9 @@ export async function ensureModel(d: EnsureDeps): Promise<Ensured> {
   const dir = join(d.dir, m.key);
   const marked = markedReady(dir, m.artifact.sha256);
   if (marked) return { state: "ready", key: m.key, dim: m.dim, dir, dtype: marked.dtype };
-  const manifest = await fetchManifest({ ...m, artifact: m.artifact }, d.signal);
+  const url = m.artifact.url;
+  if (url === null) throw new ModelContentError("モデルの配る先の形が違います");
+  const manifest = await fetchManifest({ ...m, artifact: { ...m.artifact, url } }, d.signal);
   mkdirSync(dir, { recursive: true });
   rmSync(join(dir, MARK), { force: true });
   // もう在って中身が合う物は受け取らない。残りの大きさ（受け取りかけの分を引く）が空きに収まるかを、始める前に確かめる（D-099.4）
