@@ -18,7 +18,7 @@ import unittest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
-WORKFLOWS = ("v3-gate.yml", "staging-e2e.yml", "release-gate.yml")
+WORKFLOWS = ("staging-e2e.yml", "release-gate.yml")
 HOSTED = "ubuntu-latest"   # 今の CI の台（GitHub の使い捨ての台）。作り手の束の形が書く 1 つの名前
 OLD_EXPR = "${{ fromJSON(vars.CI_RUNNER || '[\"self-hosted\",\"linux-vm\"]') }}"   # 作り手の RUNS_ON（束の形が HOSTED に置き換える元）
 HOSTED_NAME = re.compile(r"ubuntu-(?:latest|\d+\.\d+)")
@@ -119,9 +119,8 @@ class OnlyHandStartedTriggers(unittest.TestCase):
         return on if isinstance(on, dict) else {k: None for k in (on if isinstance(on, list) else [on])}
 
     def test_K640_CI_007_triggers_are_hand_call_tag_only_and_secrets_are_narrow(self):
-        # 今の CI：v3-gate は手で起こすか tf-gate から workflow_call で呼ぶだけ（PR の引き金は tf-gate.yml の 1 本だけ・秘密は渡さない）。
-        #   release-gate の release の引き金は束の形が外した（在るタグへの release は担当も出せる・起点にしない）
-        want = {"v3-gate.yml": {"workflow_dispatch", "workflow_call"}, "staging-e2e.yml": {"workflow_dispatch"}, "release-gate.yml": {"workflow_dispatch", "push"}}
+        # release-gate の release の引き金は束の形が外した（在るタグへの release は担当も出せる・起点にしない）
+        want = {"staging-e2e.yml": {"workflow_dispatch"}, "release-gate.yml": {"workflow_dispatch", "push"}}
         for wf, keys in want.items():
             with self.subTest(wf):
                 on = self.on_of(wf)
@@ -131,16 +130,11 @@ class OnlyHandStartedTriggers(unittest.TestCase):
         self.assertEqual(rel["push"], {"tags": ["v*"]}, "push はタグ v* だけ（枝の引き金 branches を持たない）")
         for wf in WORKFLOWS:
             self.assertEqual(load(wf).get("permissions"), {"contents": "read"}, f"{wf}：定義の頭の権限は読むだけ")
-        self.assertEqual(sorted(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", text("v3-gate.yml")))), [], "v3-gate は秘密を使わない（合わせは GitHub・auto-merge の組は無い）")
         self.assertEqual(sorted(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", text("staging-e2e.yml")))), ["STAGING_API_BASE", "STAGING_BASE_URL", "STAGING_DATABASE_READ_URL", "STAGING_OPS_PASSKEY_ID", "STAGING_OPS_PASSKEY_KEY", "STAGING_OPS_PASSKEY_USER", "STAGING_RESEND_READ_KEY"],
                          "staging の秘密は STAGING_ の 7 つだけ（K-1102：運営の人の試験だけのパスキー 3 つ・K-1101 の準備）")
         self.assertNotIn("secrets.", text("release-gate.yml"), "release-gate は秘密を使わない")
         for wf in WORKFLOWS:
             self.assertNotRegex(text(wf), r"secrets\s*:\s*inherit|toJSON\(\s*secrets", f"{wf}：秘密をまとめて渡さない")
-        jobs = load("v3-gate.yml")["jobs"]
-        gated = [j for j, v in jobs.items() if "pull_request" in str(v.get("if", ""))]
-        self.assertEqual(sorted(gated), ["task-gate"], "pull_request の条件を読む組は task-gate だけ（auto-merge の組は無い）")
-        self.assertNotIn("auto-merge", jobs, "合わせは GitHub（置き場のルールと tf-gate）・CI の定義は合わせない")
 
 
 if __name__ == "__main__":

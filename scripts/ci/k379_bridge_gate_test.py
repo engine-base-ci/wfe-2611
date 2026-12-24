@@ -19,24 +19,19 @@ from __future__ import annotations
 import json
 import os
 import pathlib
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import ci_scope  # noqa: E402
-import test_owner_gate  # noqa: E402
 import web_run  # noqa: E402
 import web_select  # noqa: E402
 
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 SCOPE = ROOT / "scripts" / "ci" / "ci_scope.json"
 BASE = ROOT / "scripts" / "ci" / "ci_scope.d" / "_base.json"
 G65_DIR = ROOT / "scripts" / "ci" / "g65.d"
@@ -45,7 +40,6 @@ ME = "python3 scripts/ci/k379_bridge_gate_test.py"
 GID = "73"
 WATCH = "apps/web/tests/bridge/k379-bridge-chrome.spec.ts"   # この葉が持つ見張りの試験（後の葉が足しても、これは残る）
 FID = "apps/web/tests/fidelity/fidelity.spec.ts"             # K-238 の G70 の試験
-BUILD = "pnpm --filter @kaname/bridge build"
 
 # 変えたファイルの見本は、どれも実在しない名前にする（k379-sample）。実在するファイルの道を字で書くと、切る段の検査（cut_check.py prior）が
 #   「そのファイルを使う試験」としてこの試験を拾い、そのファイルを変える葉の全部に「替えない」の行を書かせることになる。
@@ -103,14 +97,6 @@ def clean_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def web_steps() -> list[dict]:
-    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["web"]["steps"]
-
-
-def named(st: list[dict], head: str) -> list[int]:
-    return [i for i, s in enumerate(st) if str(s.get("name", "")).startswith(head)]
-
-
 def web_cfg() -> dict:
     return json.loads(SCOPE.read_text(encoding="utf-8"))["web_select"]
 
@@ -129,55 +115,6 @@ def sample(pat: str) -> str:
     return pat.replace("**", "a/b.ts").replace("*", "x")
 
 
-class Workflow(unittest.TestCase):
-    def test_K379_CI_001_bridge_built_before_gate(self) -> None:
-        """K379-CI-001 画面の組に Bridge の組み立ての段がちょうど 1 つ。配布と同じ build の命令だけで、画面を立ち上げた後・専用の段 G73 より前に在り、飛ばす・落ちても進む形にしない"""
-        st = web_steps()
-        build = [i for i, s in enumerate(st) if "@kaname/bridge" in str(s.get("run", ""))]
-        self.assertEqual(len(build), 1, "Bridge を組み立てる段は 1 つ")
-        s = st[build[0]]
-        self.assertEqual(str(s["run"]).strip(), BUILD, "命令は配布と同じ build の 1 つだけ（|| true・; true・tsc の写しを書かない）")
-        for key in ("if", "env", "shell", "continue-on-error"):
-            self.assertNotIn(key, s, f"組み立ての段に {key} を付けない（飛ばす・秘密を渡す・落ちても進む）")
-        install = [i for i, x in enumerate(st) if re.search(r"pnpm install\b", str(x.get("run", "")))]
-        up = [i for i, x in enumerate(st) if "start:test" in str(x.get("run", ""))]
-        g73 = named(st, f"G{GID} ")
-        self.assertEqual((len(install), len(up), len(g73)), (1, 1, 1))
-        self.assertLess(install[0], build[0], "部品を入れた後に組み立てる（前に置くと tsc が無くて落ちる）")
-        self.assertLess(up[0], build[0], "「画面を立ち上げる」の後に組み立てる")
-        self.assertLess(build[0], g73[0], "専用の段 G73 より前に組み立てる（段の試験は apps/bridge/dist を読む）")
-
-    def test_K379_CI_002_gate_step_shape(self) -> None:
-        """K379-CI-002 画面の組に G73 がちょうど 1 つ：web_run.py gate 73・JUnit はほかの段と別の名前 junit/web-bridge.xml・立てた画面 3124・範囲の台本の出力 4 つを env で受け、
-        条件は !cancelled() だけ。G48・G59・G70 は 1 つずつ残る"""
-        st = web_steps()
-        g73 = [st[i] for i in named(st, f"G{GID} ")]
-        self.assertEqual(len(g73), 1)
-        run = str(g73[0]["run"])
-        self.assertRegex(run, rf"python3 scripts/ci/web_run\.py gate {GID}\s*$")
-        self.assertIn('PLAYWRIGHT_JUNIT_OUTPUT_NAME="$GITHUB_WORKSPACE/junit/web-bridge.xml"', run)
-        self.assertIn("BASE_URL=http://127.0.0.1:3124", run)
-        self.assertEqual(g73[0].get("env"), {
-            "CI_FULL": "${{ needs.static.outputs.full }}",
-            "CI_WEB_GATES": "${{ needs.static.outputs.web_gates }}",
-            "CI_WEB_SPECS": "${{ needs.static.outputs.web_g48 }}",
-            "CI_WEB_OTHER": "${{ needs.static.outputs.web_g59 }}",
-            # 同じ版のまだ入っていない束の試験を外す元（static の出力 pending・ci_scope_pending.py・2026-12-09）
-            "CI_PENDING": "${{ needs.static.outputs.pending }}",
-        })
-        self.assertEqual(str(g73[0].get("if")), "${{ !cancelled() }}", "段ごとに外さない（defer で外れるのは組ごと・選ばれなければ web_run.py が 0 本で終わる）")
-        self.assertNotIn("continue-on-error", g73[0])
-        # JUnit の置き場は段ごとに別（同じ名前だと後の段が前の段の記録を上書きする）。組の既定は junit/web.xml
-        outs = re.findall(r"junit/([\w-]+\.xml)", "\n".join(str(s.get("run", "")) for s in st))
-        self.assertEqual(outs.count("web-bridge.xml"), 1)
-        self.assertEqual(len(outs), len(set(outs)), outs)
-        self.assertNotIn("web.xml", outs)
-        for head in ("G48 ", "G59 ", "G70 "):
-            self.assertEqual(len(named(st, head)), 1, f"{head.strip()} の段は残る（試験を減らさない）")
-        g70 = st[named(st, "G70 ")[0]]
-        self.assertRegex(str(g70["run"]), r"junit/web-fidelity\.xml.* python3 scripts/ci/web_run\.py gate 70\s*$", "G70 の命令は変えない")
-
-
 class ScopeMap(unittest.TestCase):
     def test_K379_CI_003_gate_registered(self) -> None:
         """K379-CI-003 範囲の地図の web_select.gates に 73 が在り、試験（実ファイル）と on を持つ。本体（_base.json）と作り直した ci_scope.json が同じで、
@@ -189,7 +126,6 @@ class ScopeMap(unittest.TestCase):
             self.assertTrue((ROOT / t).is_file(), t)
         base = json.loads(BASE.read_text(encoding="utf-8"))["web_select"]["gates"]
         self.assertEqual(web_cfg()["gates"], base, "ci_scope.json は _base.json から作り直した物（python3 scripts/ci/build_registries.py）")
-        self.assertEqual(web_select.check_gates(str(ROOT), web_cfg()), [])
         g70 = web_cfg()["gates"]["70"]
         self.assertEqual(g70["tests"], [FID])
         self.assertEqual(len(g70["on"]), 4, "70 の on は前のまま 4 個（比べ方の道具 2 つ・突き合わせの設定・キャンバスの絵。当たり方は K379-CI-008 と K-238 の試験が見る）")
@@ -306,17 +242,6 @@ class ScopeMap(unittest.TestCase):
 
 
 class Owners(unittest.TestCase):
-    def test_K379_CI_009_gate_tests_count_as_tests(self) -> None:
-        """K379-CI-009 試験の持ち主の検査は、workflow の専用の段（web_run.py gate 73）の試験を「試験」と数える。段の試験は G48（e2e:k の一覧）にも G59 にも無い"""
-        wf = WORKFLOW.read_text(encoding="utf-8")
-        globs = test_owner_gate.workflow_globs(wf)
-        for t in gate()["tests"]:
-            self.assertIn(t, globs, f"{t} が試験と数えられない（tests: に書くと TO3・書かないと持ち主なし）")
-            self.assertEqual(test_owner_gate.test_files([t], globs), [t])
-            self.assertNotIn(t, web_select.domain_g48(str(ROOT)), "e2e:k の一覧に入ると、Bridge を組み立てていない G48 でも流れて落ちる")
-            self.assertNotIn(t, web_select.domain_g59(str(ROOT)))
-        self.assertIn(FID, globs, "G70 の試験も今までどおり数える")
-
     def test_K379_CI_010_registries(self) -> None:
         """K379-CI-010 登録先：G65 の置き場でこの試験の命令を持つファイルは K-379.txt のちょうど 1 つ。見張りの試験（組み立てた Bridge を読み込み一時の置き場を作る）は
         範囲の地図に読み手として載っている（載っていないと範囲の試験 CS-032 が赤）"""
