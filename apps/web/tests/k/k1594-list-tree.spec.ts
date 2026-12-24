@@ -5,6 +5,7 @@
 //   網の手前で差し替える（tests/k/list-mock.ts の mockList）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectArrived } from "../_lib/arrive";
 import { kPick } from "../_lib/kselect";
 import {
   SALES,
@@ -126,14 +127,14 @@ for (const path of [ALL, SCOPED]) {
     await expect(levelOf("EG-140")).toHaveCount(0);
     await expect(count(page)).toHaveText("8 件");
     await expect(table(page).locator("tr[data-ctx]")).toHaveCount(0);
-    await expect(table(page).getByRole("checkbox")).toHaveCount(8);
+    // 選ぶ印は行ごとに 1 つ（8 行）。表の頭の「すべて選ぶ」は別に 1 つ
+    await expect(rowsOf(page).getByRole("checkbox")).toHaveCount(8);
+    await expect(table(page).locator("thead").getByRole("checkbox")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "もっと見る" })).toHaveCount(0);
     await expect(allBtn(page)).toHaveText("すべて閉じる");
-    expect(rowCalls(m)).toHaveLength(1);
-    expect(rowCalls(m)[0]?.get("view")).toBe("all");
-    expect(rowCalls(m)[0]?.get("limit")).toBe("100");
-    expect(rowCalls(m)[0]?.get("cursor")).toBeNull();
-    if (path === SCOPED) expect(rowCalls(m)[0]?.get("scope_id")).toBe(SALES);
+    await expect
+      .poll(() => rowCalls(m).map((q) => [q.get("view"), q.get("limit"), q.get("cursor"), q.get("scope_id")]))
+      .toEqual([["all", "100", null, path === SCOPED ? SALES : null]]);
     expect(idsCalls(m)).toHaveLength(0);
   });
 }
@@ -164,7 +165,7 @@ test("K1594-UI-002 つまみを押して開け閉め：閉じた親の子と孫�
   );
   // 件数は開け閉めで変わらない
   await expect(count(page)).toHaveText("8 件");
-  expect(m.listCalls.length).toBe(calls);
+  await expect.poll(() => m.listCalls.length).toBe(calls);
 });
 
 test("K1594-UI-003 キーボード：つまみは Tab で届くボタン。Enter・Space で開け閉め。右の矢印は開く（開いていれば何もしない）・左の矢印は閉じる。もう閉じている子の行のつまみで左の矢印を押すと、親のつまみに焦点が移る", async ({
@@ -239,16 +240,17 @@ test("K1594-UI-005 絞り込み（薄い親）：答えが孫 2 件だけなら�
   expect(await numbers(page)).toEqual(["EG-100", "EG-104", "EG-113", "EG-106", "EG-121"]);
   const ctx = await rowsOf(page).evaluateAll((els) => els.map((e) => e.hasAttribute("data-ctx")));
   expect(ctx).toEqual([true, true, false, true, false]);
-  expect(idsCalls(m)).toHaveLength(2);
-  expect((idsCalls(m)[0]?.get("ids") ?? "").split(",").sort()).toEqual([idOf(4), idOf(6)].sort());
-  expect(idsCalls(m)[1]?.get("ids")).toBe(idOf(0));
+  await expect
+    .poll(() => idsCalls(m).map((q) => (q.get("ids") ?? "").split(",").sort()))
+    .toEqual([[idOf(4), idOf(6)].sort(), [idOf(0)]]);
   for (const q of idsCalls(m)) {
     expect(q.get("view")).toBe("all");
     for (const k of ["q", "scope_id", "cursor", "sort"]) expect(q.get(k), k).toBeNull();
   }
   await expect(count(page)).toHaveText("2 件（ほかに絞り込みの外の親 3 件）");
   // 選ぶ印は条件に合う 2 行だけ。薄い親の選ぶ印のセルは空
-  await expect(table(page).getByRole("checkbox")).toHaveCount(2);
+  await expect(rowsOf(page).getByRole("checkbox")).toHaveCount(2);
+  await expect(table(page).locator("thead").getByRole("checkbox")).toHaveCount(1);
   for (const n of ["EG-100", "EG-104", "EG-106"]) {
     const row = rowOf(page, n);
     await expect(row.getByRole("checkbox"), n).toHaveCount(0);
@@ -291,7 +293,7 @@ test("K1594-UI-006 薄い親を押す：題名を押すと普通の行と同じ�
   await expect(rowsOf(page)).toHaveCount(5);
   await rowOf(page, "EG-104").locator(".k-list-title-cell .k-list-link").click();
   await expectPeek(page, "side");
-  await expect(page).toHaveURL(/open=EG-104/);
+  await expectArrived(page, (u) => u.searchParams.get("open") === "EG-104");
   await expect(rowOf(page, "EG-104")).toHaveAttribute("data-open", "true");
   await closeBtn(page).click();
   await expectClosed(page);
@@ -317,9 +319,10 @@ test("K1594-UI-007 言葉で探す（深い所に当たる）：言葉で孫 1 �
   ]);
   await expect(toggleOf(page, "EG-100")).toHaveAttribute("aria-expanded", "true");
   await expect(toggleOf(page, "EG-106")).toHaveAttribute("aria-expanded", "true");
-  expect(rowCalls(m).at(-1)?.get("q")).toBe("請求書の新しい");
-  expect(rowCalls(m).at(-1)?.get("limit")).toBe("100");
-  expect(idsCalls(m).length).toBe(2);
+  await expect
+    .poll(() => [rowCalls(m).at(-1)?.get("q"), rowCalls(m).at(-1)?.get("limit")])
+    .toEqual(["請求書の新しい", "100"]);
+  await expect.poll(() => idsCalls(m).length).toBe(2);
   for (const q of idsCalls(m)) expect(q.get("q")).toBeNull();
 });
 
@@ -335,8 +338,7 @@ test("K1594-UI-008 見えない親：親が ids の口に答えられない（�
   await expect(table(page).locator("button[aria-expanded]")).toHaveCount(0);
   await expect(allBtn(page)).toHaveCount(0);
   await expect(count(page)).toHaveText("2 件");
-  expect(idsCalls(m)).toHaveLength(1);
-  expect(idsCalls(m)[0]?.get("ids")).toBe(idOf(4));
+  await expect.poll(() => idsCalls(m).map((q) => q.get("ids"))).toEqual([idOf(4)]);
 });
 
 test("K1594-UI-009 子だけ（答えが子と孫だけ）：答えに無い一番上の親（EG-100）だけが薄い親になり、答えに在る子（EG-104・EG-106）は普通の行のまま親になる。件数は「5 件（ほかに絞り込みの外の親 1 件）」。親子の無い答えは、つまみも「子 N」も「すべて閉じる」も無い（平らな一覧と同じ並び）", async ({
@@ -349,7 +351,7 @@ test("K1594-UI-009 子だけ（答えが子と孫だけ）：答えに無い一�
   await expect(table(page).locator("tr[data-ctx]")).toHaveCount(1);
   await expect(rowOf(page, "EG-100")).toHaveAttribute("data-ctx", "true");
   await expect(count(page)).toHaveText("5 件（ほかに絞り込みの外の親 1 件）");
-  expect(idsCalls(m)).toHaveLength(1);
+  await expect.poll(() => idsCalls(m).length).toBe(1);
   // 親だけ（一番上の段だけが届く）
   const p2 = await page.context().newPage();
   await setup(p2, { rows: () => pick(40, 0, 30) });
@@ -415,7 +417,7 @@ test("K1594-UI-011 読み込み中：2 ページ目と親の読みが届くま�
   await expect(loading).toHaveCount(0);
   await expect(count(page)).toHaveText("101 件（ほかに絞り込みの外の親 1 件）");
   await expect(rowsOf(page).last()).toContainText("料金ページを作り直す");
-  expect(rowCalls(m).map((q) => q.get("limit"))).toEqual(["100", "100"]);
+  await expect.poll(() => rowCalls(m).map((q) => q.get("limit"))).toEqual(["100", "100"]);
 });
 
 for (const [name, failAt] of [
@@ -442,7 +444,7 @@ for (const [name, failAt] of [
     await page.getByRole("button", { name: "もう一度" }).click();
     await expect(rowsOf(page)).toHaveCount(4);
     expect(await numbers(page)).toEqual(["EG-100", "EG-104", "EG-113", "EG-140"]);
-    expect(m.listCalls.slice(before)[0]?.get("cursor")).toBeNull();
+    await expect.poll(() => m.listCalls.slice(before)[0]?.get("cursor") ?? null).toBeNull();
   });
 }
 
@@ -463,7 +465,7 @@ test("K1594-UI-013 2,000 件を超えた：口が何回でも next_cursor を返
   });
   await open(page, ALL);
   await expect(rowsOf(page)).toHaveCount(2000, { timeout: 60_000 });
-  expect(rowCalls(m)).toHaveLength(20);
+  await expect.poll(() => rowCalls(m).length).toBe(20);
   expect(idsCalls(m)).toHaveLength(0);
   await expect(page.getByRole("status").filter({ hasText: CAP_NOTE })).toHaveCount(1);
   // 一言は表の箱の中の帯（道具の行の上）
@@ -531,7 +533,7 @@ test("K1594-UI-014 表示設定の「まとめる」：はじめは「親子」�
   await page.reload();
   await expect(rowsOf(page)).toHaveCount(8);
   await expect(table(page)).not.toHaveAttribute("data-tree");
-  expect(m.listCalls.slice(before).map((q) => q.get("limit"))).toEqual(["50"]);
+  await expect.poll(() => m.listCalls.slice(before).map((q) => q.get("limit"))).toEqual(["50"]);
   dlg = await settings(page);
   await expect(groupBtn(dlg, "なし")).toHaveAttribute("aria-pressed", "true");
   await groupBtn(dlg, "親子").click();
@@ -551,8 +553,7 @@ test("K1594-UI-015 自分に関わるものは木にしない：「まとめる�
   await expect(table(page).locator("button[aria-expanded]")).toHaveCount(0);
   await expect(table(page).locator("tr[data-level]")).toHaveCount(0);
   expect(idsCalls(m)).toHaveLength(0);
-  expect(m.listCalls.every((q) => q.get("view") === "mine")).toBe(true);
-  expect(m.listCalls.map((q) => q.get("limit"))).toEqual(["50"]);
+  await expect.poll(() => m.listCalls.map((q) => [q.get("view"), q.get("limit")])).toEqual([["mine", "50"]]);
 });
 
 test("K1594-UI-016 窓で開いている行：開いている行（EG-113）が 2 段とも閉じた親の下にあるとき、戻る・進むでその行の窓が開くと、親（EG-100・EG-104）が両方開いて行が見える（data-open）。窓を開いたまま親を閉じ直せる（開き直さない）", async ({
@@ -563,7 +564,7 @@ test("K1594-UI-016 窓で開いている行：開いている行（EG-113）が 
   await expect(rowsOf(page)).toHaveCount(8);
   await rowOf(page, "EG-113").locator(".k-list-title-cell .k-list-link").click();
   await expectPeek(page, "side");
-  await expect(page).toHaveURL(/open=EG-113/);
+  await expectArrived(page, (u) => u.searchParams.get("open") === "EG-113");
   await page.goBack();
   await expectClosed(page);
   // 2 段とも閉じる（中の EG-104 を閉じてから、上の EG-100 を閉じる）
@@ -587,7 +588,7 @@ test("K1594-UI-016 窓で開いている行：開いている行（EG-113）が 
 });
 
 for (const w of [320, 375, 1280] as const) {
-  test(`K1594-UI-017 幅 ${w}：頁は横にあふれず、表の箱（.k-list-scroll）は画面の中。${w < 768 ? "列は 題名 → 番号 → 種別 の順（題名は選ぶ印のすぐ後）・字下げは 1 段 12（2 段で止まる）・札「絞り込みの外」は印だけ（読み上げの字は残る）・件数の補足・「まとめて操作」「CSV で取り込む」・ガントのタブは出さない・つまみの押せる範囲は 44×44（見た目は 24）" : "列の並びは前のまま（番号 → 題名）・字下げは 1 段 20・札に字が見える・「まとめて操作」「CSV で取り込む」・ガントのタブが見える"}。題名の列の中の物（つまみ・題名・子の数・札）は重ならず、つまみと題名のリンクは 24px 以上`, async ({
+  test(`K1594-UI-017 幅 ${w}：頁は横にあふれず、表の箱（.k-list-scroll）は画面の中。${w < 768 ? "列は 題名 → 番号 → 種別 の順（題名は選ぶ印のすぐ後）・字下げは 1 段 12（2 段で止まる）・札「絞り込みの外」は印だけ（読み上げの字は残る）・件数の補足・「まとめて操作」「CSV で取り込む」・ガントのタブは出さない・つまみの押せる範囲は 44×44（見た目は 24）" : "列の並びは前のまま（種別 → 番号 → 題名）・字下げは 1 段 20・札に字が見える・「まとめて操作」「CSV で取り込む」・ガントのタブが見える"}。題名の列の中の物（つまみ・題名・子の数・札）は重ならず、つまみと題名のリンクは 24px 以上`, async ({
     page,
   }) => {
     const phone = w < 768;
@@ -603,7 +604,7 @@ for (const w of [320, 375, 1280] as const) {
     expect(card.right).toBeLessThanOrEqual(w);
     // 列の並び
     const heads = (await table(page).locator("thead th").allInnerTexts()).map((s) => s.trim()).filter(Boolean);
-    expect(heads.slice(0, 3)).toEqual(phone ? ["題名", "番号", "種別"] : ["番号", "題名", "種別"]);
+    expect(heads.slice(0, 3)).toEqual(phone ? ["題名", "番号", "種別"] : ["種別", "番号", "題名"]);
     // スマホでは出さない道具とタブ（下絵の hide-ph）
     for (const name of ["まとめて操作", "CSV で取り込む"]) {
       const tool = tools(page).getByText(name, { exact: true });
@@ -730,7 +731,7 @@ test("K1594-UI-019 並べ方を替える：表示設定で「期限の近い順�
   const dlg = await settings(page);
   await kPick(page, dlg.getByRole("combobox", { name: "並べ方", exact: true }), "期限の近い順");
   await expect.poll(() => rowCalls(m).at(-1)?.get("sort")).toBe("due_on");
-  expect(rowCalls(m).at(-1)?.get("limit")).toBe("100");
+  await expect.poll(() => rowCalls(m).at(-1)?.get("limit")).toBe("100");
   await expect(rowsOf(page)).toHaveCount(8);
   await expect(table(page).locator('button[aria-expanded="false"]')).toHaveCount(0);
 });

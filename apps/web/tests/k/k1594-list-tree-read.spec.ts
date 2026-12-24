@@ -3,6 +3,7 @@
 //   固定の待ちは使わない（待つ秒は口の答えの retry_after_sec を短くして、押せるようになるのを待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { expectArrived } from "../_lib/arrive";
 import { kPick } from "../_lib/kselect";
 import { PLAIN, undoBtn } from "./delete-mock";
 import { gate, idOf, item, mockList, ok, open, rowsOf, table, type ListMock, type Reply } from "./list-mock";
@@ -67,7 +68,7 @@ test("K1594-UI-020 窓で開いた薄い親：絞り込みの外の親（EG-104�
   await expect(rowsOf(page)).toHaveCount(5);
   await titleLink(page, "EG-104").click();
   await expectPeek(page, "side");
-  await expect(page).toHaveURL(/open=EG-104/);
+  await expectArrived(page, (u) => u.searchParams.get("open") === "EG-104");
   await expect(rowOf(page, "EG-104")).toHaveAttribute("data-ctx", "true");
   await expect(rowOf(page, "EG-104")).toHaveAttribute("data-open", "true");
   await expect(table(page).locator("tr[data-open]")).toHaveCount(1);
@@ -103,7 +104,7 @@ test("K1594-UI-021 上限で切れた先の親：絞り込みが何も無く 2,0
   });
   await open(page, ALL);
   await expect(rowsOf(page)).toHaveCount(2001, { timeout: 60_000 });
-  expect(idsCalls(m)).toHaveLength(1);
+  await expect.poll(() => idsCalls(m).length).toBe(1);
   const top = rowOf(page, "EG-105");
   await expect(top).not.toHaveAttribute("data-ctx");
   await expect(top.locator(".k-list-tree-ctx")).toHaveCount(0);
@@ -188,8 +189,8 @@ for (const [name, change, after] of [
     //   それでも前の読みの続きが 1 回も走っていないこと・画面が後の読みの答えのままなことを見る
     await roundTrip(page);
     await after(page);
-    expect(calledC(m, "c2")).toBe(false);
-    expect(m.listCalls.length).toBe(settled + 1);
+    await expect.poll(() => calledC(m, "c2")).toBe(false);
+    await expect.poll(() => m.listCalls.length).toBe(settled + 1);
     await expect(page.locator('.k-state[data-state="error"]')).toHaveCount(0);
     await expect(page.locator(".k-list-tree-fail")).toHaveCount(0);
   });
@@ -214,12 +215,12 @@ test("K1594-UI-023 送りすぎ（429）：一覧の口が 429（retry_after_sec
   await expect(retryBtn(page)).toBeDisabled();
   const before = m.listCalls.length;
   await retryBtn(page).click({ force: true });
-  expect(m.listCalls.length).toBe(before);
+  await expect.poll(() => m.listCalls.length).toBe(before);
   // 言葉の欄は出したまま
   await expect(search(page)).toBeVisible();
   limited = false;
   await expect(retryBtn(page)).toBeEnabled({ timeout: 15_000 });
-  expect(m.listCalls.length).toBe(before);
+  await expect.poll(() => m.listCalls.length).toBe(before);
   await retryBtn(page).click();
   await expect(rowsOf(page)).toHaveCount(8);
   expect(await numbers(page)).toEqual(TREE_ORDER);
@@ -263,7 +264,7 @@ test("K1594-UI-024 前の行を残した読み直しが途中で失敗：言葉�
   await note.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(note).toHaveCount(0);
   await expect.poll(() => numbers(page)).toEqual(["EG-100", "EG-104", "EG-113", "EG-140"]);
-  expect(m.listCalls.slice(before)[0]?.get("cursor")).toBeNull();
+  await expect.poll(() => m.listCalls.slice(before)[0]?.get("cursor") ?? null).toBeNull();
 });
 
 /** 窓から消す口（消す前の下見・DELETE）と元に戻す口（POST restore）を i の行に差し替える（k1415-peek-more.spec.ts と同じ形） */
@@ -325,11 +326,8 @@ test("K1594-UI-025 窓から消す・元に戻す：木の一覧は全部を読�
   expect(await numbers(page)).toEqual(["EG-100", "EG-104", "EG-113", "EG-106", "EG-140", "EG-130"]);
   await expect(rowOf(page, "EG-104").locator(".k-list-tree-kids")).toHaveText("子 1 件");
   await expect(count(page)).toHaveText("7 件");
-  const afterDelete = m.listCalls.slice(before);
-  expect(afterDelete).toHaveLength(1);
-  expect(afterDelete[0]?.get("ids")).toBe(idOf(15));
-  expect(afterDelete[0]?.get("view")).toBe("all");
-  expect(afterDelete[0]?.get("cursor")).toBeNull();
+  const asked = (from: number) => m.listCalls.slice(from).map((q) => [q.get("ids"), q.get("view"), q.get("cursor")]);
+  await expect.poll(() => asked(before)).toEqual([[idOf(15), "all", null]]);
   // 元に戻す：同じく ids の口 1 回。同じ親の下（3 段目）に戻る
   await undoBtn(page).click();
   await expect(page.getByText("EG-115 を元に戻しました")).toBeVisible();
@@ -340,9 +338,7 @@ test("K1594-UI-025 窓から消す・元に戻す：木の一覧は全部を読�
   expect([...(await numbers(page))].sort()).toEqual(
     ["EG-100", "EG-104", "EG-113", "EG-115", "EG-106", "EG-140", "EG-130"].sort(),
   );
-  const afterUndo = m.listCalls.slice(before + 1);
-  expect(afterUndo).toHaveLength(1);
-  expect(afterUndo[0]?.get("ids")).toBe(idOf(15));
+  await expect.poll(() => asked(before + 1)).toEqual([[idOf(15), "all", null]]);
   // 閉じていた親（EG-106）は閉じたまま
   await expect(toggleOf(page, "EG-106")).toHaveAttribute("aria-expanded", "false");
   await expectClosed(page);

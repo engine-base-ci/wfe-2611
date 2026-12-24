@@ -8597,4 +8597,4 @@ K-1594,"【F4】チケットの一覧・グループの一覧で、親の下に�
 7. スマホ（767px 以下）は題名の列を選ぶ印のすぐ後に出す。字下げは 1 段 12px・2 段で止める。点線の札は印だけ。
 8. まとめて操作（K-67 まで押せない）：親を選んでも子は選ばない（1 行は 1 行）。この変更では形をそろえるだけで、まとめて操作は作らない。","- 手元で 型（tsc）・リント（eslint・prettier）・置き場の検査（gen_tokens --check・design_gate・class_gate・canvas_field_gate・canvas_design_gate・test_owner_gate・generated_gate・build_index --check）が緑
 - PR の上で `ci` が緑（上の表の行と、書き替えた前の試験）
-- 持ち主が、書き替えた前の試験（k252・k251・k478-filter-more・k460）を承認する"
+- 持ち主が、書き替えた前の試験（k252・k251・k478-filter-more・k460・k1411）を承認する"
