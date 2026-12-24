@@ -69,7 +69,7 @@ jobs:
         with: { node-version: '22' }
       - run: node scripts/ci/ci_spec_scripts.mjs
 
-  # 1 段目：選んだ単体（木を読む試験の全部・変えた試験・変えたファイルの道を字で持つ試験・変えたソースに関わる試験）
+  # 1 段目：選んだ単体（木を読む試験の全部・変えた試験・変えたファイルの道を字で持つ試験・変えたソースに関わる試験）。どちらも 3 組に分ける
   quick-unit:
     needs: [select]
     if: ${{ needs.select.outputs.quick_unit == 'true' }}
@@ -98,11 +98,14 @@ jobs:
         run: |
           mapfile -t UNIT < "$RUNNER_TEMP/ci-select/unit.txt"
           if [ "${#UNIT[@]}" -gt 0 ]; then pnpm exec vitest run "${UNIT[@]}" --shard="$SHARD/3" --passWithNoTests; fi
-      - name: 変えたソースに関わる単体の試験（vitest related・1 組目だけ）
-        if: ${{ !cancelled() && matrix.shard == 1 }}
+      # 関わる試験も組に分ける（2 段目の unit と同じ vitest の --shard）。前は 1 組目だけが 1 つの DB で全部を続けて流し、
+      #   PR #251 では 486 ファイル・1454 秒になって、前の試験が残した会社の分だけ全社を数える口が遅くなり時間切れになった（K-1632）
+      - name: 変えたソースに関わる単体の試験（vitest related・${{ matrix.shard }}/3）
+        if: ${{ !cancelled() }}
+        env: { SHARD: "${{ matrix.shard }}" }
         run: |
           mapfile -t REL < "$RUNNER_TEMP/ci-select/related.txt"
-          if [ "${#REL[@]}" -gt 0 ]; then pnpm exec vitest related "${REL[@]}" --run --passWithNoTests; fi
+          if [ "${#REL[@]}" -gt 0 ]; then pnpm exec vitest related "${REL[@]}" --run --shard="$SHARD/3" --passWithNoTests; fi
 
   # 1 段目：選んだ統合の spec（2 段目の integration と同じ台・同じ流し方。選んだ物が全体の半分以上なら省いて 2 段目に任せる）
   quick-integration:

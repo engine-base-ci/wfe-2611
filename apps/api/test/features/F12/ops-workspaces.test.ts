@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { startOpsWs, OPS_TENANT, SHELL_KEYS, WS_ROW_KEYS, type Json, type OpsWs, type Ws } from "./ops-ws.harness.js";
 import { withTenant, type TenantContext } from "@kaname/db/context";
+import { resetTenantsKeepingOps } from "@kaname/db/seeds";
 import type { Person } from "../fixture.js";
 
 let t: OpsWs;
@@ -16,6 +17,19 @@ let opsInquiryOnly: Person;
 
 beforeAll(async () => {
   t = await startOpsWs("k963", ["ops-workspaces"]);
+  // 前の試験が同じ DB に残した会社を片付けてから始める（K-1632）。外枠の数（app.ops_shell）は DB の全部の会社を 1 社ずつ数えるので、
+  //   残りが多いと 1 回が 10 秒を超えて時間切れになる（PR #251）。期待は「足す前と後の差」なので、片付けても見る中身は変わらない。
+  //   会社を消す道は種・rls.test.ts と同じ 1 つの関数（運営の会社と、migration が運営の会社に置いた行を入れ直す）
+  const c = await t.f.admin.connect();
+  try {
+    await resetTenantsKeepingOps(
+      c,
+      ["permissions", "support_access_grants", "members", "scopes", "layers"],
+      async () => {},
+    );
+  } finally {
+    c.release();
+  }
   opsAll = await t.ops("全部");
   opsInquiryOnly = await t.ops("問い合わせだけ", ["inquiry"]);
 });

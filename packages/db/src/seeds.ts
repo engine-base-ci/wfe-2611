@@ -3,42 +3,95 @@ import type pg from "pg";
 import type { Seeded } from "./matrix.js";
 import { seedGenericRows } from "./seed_generic.js";
 
-export async function seedAccessMatrix(c: pg.PoolClient): Promise<Seeded> {
-  // 運営の会社の製品の既定（migration が置くプラン 3 つ・ひな形の配るもの 3 つと版・K-958・K-992）は truncate の cascade で消えるので、
-  //   写しを取って入れ直す（消えたままだと、同じ DB で後に流れる試験のプランを引く準備・会社の種まきが落ちる・統合の枝の CI）
-  //   場合表の種が入れた行（key が seed・k9-…）は写さない（入れ直すと次の種と重なる）。版の行は親が入れ直せたものだけ
-  const OPS_KEY = "tenant_id = app.ops_tenant_id() and key <> 'seed' and key not like 'k9-%'";
-  const KEEP_OPS: readonly [string, string, string][] = [
-    ["plans", OPS_KEY, "true"],
-    [
-      "plan_versions",
-      `plan_id in (select id from plans where ${OPS_KEY})`,
-      "exists (select 1 from plans p where p.id = k.plan_id)",
-    ],
-    ["distributions", OPS_KEY, "true"],
-    [
-      "distribution_versions",
-      `distribution_id in (select id from distributions where ${OPS_KEY})`,
-      "exists (select 1 from distributions d where d.id = k.distribution_id)",
-    ],
-  ];
+// ---- 会社（tenants）を消して種を入れ替える道（K-1632）----
+//   tenants を消すと cascade で運営の会社の行（プラン・配るもの・操作・規約の版）も消える。migration は 1 回しか流れないので、
+//   消えたままだと同じ DB で後に流れる試験（プランを引く準備・操作の一覧）が落ちる（PR #251 の 1 段目の赤）。
+//   会社を消す道はこの 1 つの関数だけにする（試験も種も直に消さない。packages/db/test/k1632_order_free.test.ts が止める）。
+//   置き場がこのファイルなのは、管理者の接続だけが呼ぶ関数（app.seed_first_terms）を使うため（K426-DB-007 が業務の接続のファイルから外している）
+
+/** 場合表の種が入れた行（key が seed・k9-…）は写さない（入れ直すと次の種と重なる） */
+const OPS_KEY = "tenant_id = app.ops_tenant_id() and key <> 'seed' and key not like 'k9-%'";
+
+/** 写しを取って入れ直す表：[表, 写す行の条件, 入れ直す行の条件（k が写しの行）]。親の表が先。
+ *  migration が運営の会社に置く行の表は、ここか RESEEDED_OPS に必ず入れる（無いと K1632-ORD-001 が赤） */
+export const KEEP_OPS: readonly (readonly [table: string, copy: string, restorable: string])[] = [
+  ["plans", OPS_KEY, "true"],
+  [
+    "plan_versions",
+    `plan_id in (select id from plans where ${OPS_KEY})`,
+    "exists (select 1 from plans p where p.id = k.plan_id)",
+  ],
+  ["distributions", OPS_KEY, "true"],
+  [
+    "distribution_versions",
+    `distribution_id in (select id from distributions where ${OPS_KEY})`,
+    "exists (select 1 from distributions d where d.id = k.distribution_id)",
+  ],
+  ["operations", OPS_KEY, "true"], // 0076 が置く汎用のブラウザ操作（key browser）
+];
+
+/** 写しでなく、消した直後に別の道で入れ直す表（表 → 入れ直す道） */
+export const RESEEDED_OPS: Readonly<Record<string, string>> = {
+  tenants: "運営の会社の行を insert し直す（会社ごとの初めの行は tenants の after insert の引き金が入れる）",
+  terms_versions: "app.seed_first_terms()（migration 0088 と同じ関数）",
+};
+
+const TABLE_NAME = /^[a-z_][a-z0-9_]*$/;
+
+/**
+ * also の表と tenants を truncate（cascade）し、運営の会社と migration が置いた行を入れ直す。
+ * 順番：写す → 消す → 運営の会社・規約の第 1 版 → seed（呼び手の種）→ 写しを入れ直す。
+ * 写しを種の後に入れ直すのは、種まきが運営の会社の配るものを「在る行」として使うと版 1 が重なるため。
+ */
+export async function resetTenantsKeepingOps<T>(
+  c: pg.PoolClient,
+  also: readonly string[],
+  seed: () => Promise<T>,
+): Promise<T> {
+  const bad = also.filter((t) => !TABLE_NAME.test(t));
+  if (bad.length > 0) throw new Error(`resetTenantsKeepingOps: 表の名前でない（${bad.join("・")}）`);
   for (const [t] of KEEP_OPS)
     await c.query(
       `create temp table if not exists "keep_${t}" on commit preserve rows as select * from "${t}" where false`,
     );
-  for (const [t, where] of KEEP_OPS) {
+  for (const [t, copy] of KEEP_OPS) {
     await c.query(`delete from "keep_${t}"`);
-    await c.query(`insert into "keep_${t}" select * from "${t}" where ${where}`);
+    await c.query(`insert into "keep_${t}" select * from "${t}" where ${copy}`);
   }
-  // 証跡は行の DELETE を許さないが TRUNCATE は行トリガを通らない（テストの種の入れ替えだけに使う）。運営テナントは入れ直す
-  await c.query(
-    "truncate audit_events, ops_audit_events, security_events, export_jobs, permissions, support_access_grants, members, scopes, layers, tenants cascade",
-  );
+  // 証跡は行の DELETE を許さないが TRUNCATE は行トリガを通らない（テストの種の入れ替えだけに使う）
+  await c.query(`truncate ${[...also, "tenants"].map((t) => `"${t}"`).join(", ")} cascade`);
   await c.query(
     "insert into tenants (id, tenant_id, name) values (app.ops_tenant_id(), app.ops_tenant_id(), '運営') on conflict do nothing",
   );
-  // truncate は terms_versions（運営のテナントに結ぶ）も消す。版が 1 つも無い状態は作らない（D-128.137）ので、種の第 1 版を入れ直す（migration 0088 と同じ関数）
+  // 版が 1 つも無い状態は作らない（D-128.137）
   await c.query("select app.seed_first_terms()");
+  const out = await seed();
+  await c.query("update keep_distribution_versions set released_by = null"); // 人は truncate で消えた
+  for (const [t, , restorable] of KEEP_OPS)
+    await c.query(`insert into "${t}" select k.* from "keep_${t}" k where ${restorable} on conflict do nothing`);
+  return out;
+}
+
+/** 場合表の種が消す表（tenants は resetTenantsKeepingOps が足す）。証跡は行の DELETE を許さないので truncate で入れ替える */
+const MATRIX_TRUNCATE = [
+  "audit_events",
+  "ops_audit_events",
+  "security_events",
+  "export_jobs",
+  "permissions",
+  "support_access_grants",
+  "members",
+  "scopes",
+  "layers",
+] as const;
+
+export async function seedAccessMatrix(c: pg.PoolClient): Promise<Seeded> {
+  // 会社を消す道は 1 つ（上の resetTenantsKeepingOps）：運営の会社と、migration が運営の会社に置いた行（プラン・配るもの・操作・規約の版）を入れ直す。
+  //   消えたままだと、同じ DB で後に流れる試験のプランを引く準備・会社の種まき・操作の一覧が落ちる（統合の枝の CI・K-1632）
+  return resetTenantsKeepingOps(c, MATRIX_TRUNCATE, () => seedMatrixRows(c));
+}
+
+async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
   for (const m of ["member_kinds", "target_kinds", "abilities"])
     await c.query(`delete from ${m} where key like $1`, ["k9%"]); // 前回の場合表が入れた試し行
   const one = async (sql: string, p: unknown[] = []) => (await c.query<{ id: string }>(sql, p)).rows[0]!.id;
@@ -339,10 +392,6 @@ export async function seedAccessMatrix(c: pg.PoolClient): Promise<Seeded> {
   );
   await seedKnowledgeForStaff(c, generic, { tenantA, scopeDeptA, staffA });
   const notices = await withFreshNotices(c, generic);
-  // 運営の会社の製品の既定を入れ直す（種の後：種まきが運営の会社の配るものを「在る行」として使うと版 1 が重なる）
-  await c.query("update keep_distribution_versions set released_by = null"); // 人は truncate で消えた
-  for (const [t, , ok] of KEEP_OPS)
-    await c.query(`insert into "${t}" select k.* from "keep_${t}" k where ${ok} on conflict do nothing`);
   return {
     tenantA,
     tenantB,

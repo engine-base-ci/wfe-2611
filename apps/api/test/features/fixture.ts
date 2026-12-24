@@ -99,7 +99,9 @@ async function dropMatrixOpsSeeds(admin: pg.Pool): Promise<void> {
     const free = (await c.query<{ id: string }>("select id from plans where tenant_id = $1 and key = 'free'", [OPS]))
       .rows[0]?.id;
     // 見本の行に結んだ行は、運営の既定のプラン free に付け替える（請求書などが結ぶので消さない）。版の行は見本のプランの物だけ消す
-    //   free が無い DB（tenants を cascade で消して運営の製品を入れ直さない試験 packages/db/test/rls.test.ts の後）では、空にできる列は空にし、
+    //   会社を消す道は全部 resetTenantsKeepingOps（packages/db/src/seeds.ts）を通り、運営の既定のプランを入れ直すので、今の木では free は必ず在る
+    //   （K-1632。前は packages/db/test/rls.test.ts が直に消して入れ直さなかった。直に消す道は k1632_order_free.test.ts が止める）。
+    //   下の「free が無いとき」の枝は、古い種で流した DB が残っている台のための守り：空にできる列は空にし、
     //   空にできない案（ops_plan_proposals.plan_id）は見本の行なので消す（付け替え先が無いまま消すと外のキーで落ちる・統合の枝の CI の unit-2）
     for (const [t, col] of [
       ["tenants", "plan_id"],
