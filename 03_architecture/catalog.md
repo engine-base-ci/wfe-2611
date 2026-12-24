@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 359（作った 317・後のフェーズの行為だけ 20）・前の道すじ 16・表 167・画面の部品 26・共通の処理 13・エラー 541・部品 84・設定 48
+API 359（作った 317・後のフェーズの行為だけ 20）・前の道すじ 16・表 167・画面の部品 28・共通の処理 13・エラー 541・部品 84・設定 48
 
 ## 共通の処理
 
@@ -50,6 +50,8 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `apps/web/components/k/search-field` | SearchField | 探す欄の型（段 9・代表の直し 2026-11-20）。虫眼鏡と入力を 1 つの枠に入れ、焦点が中に入ったら枠全体に輪を出す（:focus-within）。 |
 | `apps/web/components/k/use-live-query` | useLiveQuery, LIVE_QUERY_WAIT_MS | 打ちながら絞る欄の動き（v1.0.4 の要望 R1・PM の決め 2026-12-02・K-1398）。探す欄はどれもこの 1 つを使う（design-system §10）。 |
 | `apps/web/components/k/chip` | Chip, Avatar, Face, PersonTag | 色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。 |
+| `apps/web/components/k/color-tag` | ColorTag, ColorFace | 色のタグ（K-1622・D-192.12）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。 |
+| `apps/web/components/k/color-of` | colorOf | 色の鍵を決める、たった 1 つの関数（K-1622・D-192.12）。 |
 | `apps/web/components/k/date-field` | DateField | 日付を選ぶ欄（v1.0.4・K-1436・D-128.192・要望 R4）。開始日・期限の欄。押すと小窓くらいの大きさのカレンダーが欄の下に重なって開く。 |
 | `apps/web/components/k/leave-guard` | useLeaveGuard | 書きかけのまま離れるときの確かめ（K-1471・D-128.181）。頁の中の移り（リンク・戻る・外枠の移り）は共通の確かめの小窓（Confirm）、 |
 

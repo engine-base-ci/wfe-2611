@@ -1,0 +1,410 @@
+{
+  "_doc": "色を 1 か所で決めているかを止める検査（K-1622・D-192.12）の設定。本体は apps/web/test/_lib/color-gate.ts、CI では単体の試験 apps/web/test/k1622-color-one-place.test.ts が流す。allowed はずっと当たってよい所（理由つき）、pending はまだ替えていない所（替えるチケットつき・減るだけ）。名簿に無いファイルが当たっても、名簿に在るのにもう当たらなくても赤",
+  "roots": ["apps/web/app", "apps/web/components", "apps/web/features", "apps/web/lib", "apps/mcp-ui/cards"],
+  "ignore": ["\\.d\\.ts$", "\\.generated\\.ts$"],
+  "min_files": 500,
+  "rules": [
+    {
+      "id": "old-names",
+      "what": "前の「名前・key → 色」の表と関数を読んでいる",
+      "patterns": [
+        "\\b(?:STAGE_TONE|STAGE_KEY_TONE|KIND_TONE|KIND_COLOR_TONE|KIND_COLOR_KEY|PRIORITY_LOOK|stageTone|kindTone|badgeToneOf|TONE_BY_KEY)\\b"
+      ],
+      "extensions": [".ts", ".tsx"],
+      "allowed": [
+        {
+          "path": "apps/web/features/F12/help/views.tsx",
+          "reason": "お知らせの種類の色を決めるこのファイルの中だけの表（同じ名前 KIND_TONE）で、チケットの種別の表ではない"
+        }
+      ],
+      "pending": [
+        {
+          "path": "apps/mcp-ui/cards/list/model.ts",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/mcp-ui/cards/ticket/ticket-card.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f4/detail-samples.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f4v2/notion-create.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/components/k/chip.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F11/share/frame.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/links/create-links.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/links/link-search.ts",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/links/views.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F6/progress/views.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F7/search/search-hit-view.ts",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f7/states/overview.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/calendar-view.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/month.ts",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/head.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/mine-parts.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/overview-data.ts",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/views.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
+          "ticket": "K-1625"
+        },
+        {
+          "path": "apps/web/components/k/tone.ts",
+          "ticket": "K-1625"
+        },
+        {
+          "path": "apps/web/lib/api/kind-color.ts",
+          "ticket": "K-1625"
+        }
+      ]
+    },
+    {
+      "id": "old-classes",
+      "what": "前のタグのクラス（画面ごとの別の形）を使っている",
+      "patterns": [
+        "\\bk-(?:list-tag|detail-stage|detail-kind|f9s-pill|f7-gantt-stage|f7-calendar-stage|f7-overview-mrow-stage)\\b"
+      ],
+      "extensions": [".ts", ".tsx", ".css"],
+      "allowed": [],
+      "pending": [
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F11/share/frame.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/create-ticket/detail-props.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/create-ticket/ticket-detail.css",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/ticket-list.css",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F6/progress/progress.css",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F6/progress/views.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F6/thread/thread.css",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/calendar.css",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt.css",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/hold-hint.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/mine-parts.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/overview.css",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
+          "ticket": "K-1625"
+        },
+        {
+          "path": "apps/web/features/F9/settings/settings.css",
+          "ticket": "K-1625"
+        },
+        {
+          "path": "apps/web/features/F9/settings/views.tsx",
+          "ticket": "K-1625"
+        }
+      ]
+    },
+    {
+      "id": "tag-vars",
+      "what": "タグの色のトークン（--k-tag-*）を部品の外で読んでいる",
+      "patterns": ["--k-tag-(?:solid|soft|ink)\\b"],
+      "extensions": [".ts", ".tsx", ".css"],
+      "allowed": [
+        {
+          "path": "apps/web/components/k/color-tag.css",
+          "reason": "色のタグの部品そのもの"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt.css",
+          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.12）。色の鍵は同じ data-color で受ける"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "data-color",
+      "what": "data-color を部品の外で書いている",
+      "patterns": ["\\bdata-color\\b"],
+      "extensions": [".ts", ".tsx", ".css"],
+      "allowed": [
+        {
+          "path": "apps/web/components/k/color-tag.css",
+          "reason": "色のタグの部品そのもの"
+        },
+        {
+          "path": "apps/web/components/k/color-tag.tsx",
+          "reason": "色のタグの部品そのもの"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
+          "reason": "ガントの棒の要素に色の鍵を置く所（gantt.css が読む）。鍵は colorOf の答えだけ"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt.css",
+          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.12）"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "badge-tone",
+      "what": "状態・種別・優先度を Badge か data-f7-tone で描いている",
+      "patterns": [
+        "<Badge\\b[^>]*\\btone=\\{[^}]*(?:[sS]tage|[kK]ind|[pP]riority|[sS]tatus)",
+        "\\bdata-f7-tone=\\{[^}]*(?:[sS]tage|[kK]ind|[pP]riority)"
+      ],
+      "extensions": [".tsx"],
+      "allowed": [
+        {
+          "path": "apps/web/features/F11/portal/request.tsx",
+          "reason": "依頼の答え（受けた・断った）の印で、チケットの状態・種別・優先度ではない"
+        },
+        {
+          "path": "apps/web/features/F11/requests/list.tsx",
+          "reason": "依頼の状態の印で、チケットの状態ではない（色を選ぶマスタを持たない）"
+        },
+        {
+          "path": "apps/web/features/F12/help/views.tsx",
+          "reason": "お知らせの種類（障害・メンテナンス・リリース）の印で、チケットの種別ではない"
+        },
+        {
+          "path": "apps/web/features/F12/ops-plan-mcp/plan-mcp-matrix.tsx",
+          "reason": "MCP の道具の種類（読む・書く）の印で、チケットの種別ではない"
+        },
+        {
+          "path": "apps/web/features/F9/knowledge/admin-views.tsx",
+          "reason": "ナレッジの申請の種類の印で、チケットの種別ではない"
+        }
+      ],
+      "pending": [
+        {
+          "path": "apps/mcp-ui/cards/ticket/ticket-card.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/list.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/one.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F11/portal/work.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F11/share/frame.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/links/views.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F6/progress/views.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
+          "ticket": "K-1625"
+        }
+      ]
+    }
+  ]
+}
