@@ -1,0 +1,22 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/web/app/(work)/settings/**",
+    "apps/web/app/(work)/workspace/**",
+    "apps/web/app/(work)/account/**",
+    "apps/web/app/(app)/settings/**",
+    "apps/web/app/(outside)/mfa-setup/**",
+    "apps/web/app/(outside)/oauth/**",
+    "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/login-href.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1607-settings-login-next.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1607-settings-login-next.spec.ts": "K1607-UI-900 が apps/web/app の設定の画面の置き場を readdirSync・statSync・existsSync で数え、layout.tsx の有無と page.tsx の道を道の表と突き合わせる・実ブラウザの試験は web の組が流す・K-1607"
+ }
+}
