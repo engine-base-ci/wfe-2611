@@ -255,8 +255,9 @@ describe("K-92 一覧の口：状態 × 見る人", () => {
     const w = await world();
     const open = await make(w);
     const done = await make(w);
-    await setCols(open.id, { due_on: "2026-11-20" });
-    await setCols(done.id, { due_on: "2026-11-20" });
+    // 作る口は開始日に登録日を入れる（K-1605）。過ぎた期限を直に置く準備では開始日も空にする（表の check start_on <= due_on）
+    await setCols(open.id, { due_on: "2026-11-20", start_on: null });
+    await setCols(done.id, { due_on: "2026-11-20", start_on: null });
     await setStage(done.id, "done");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-20T14:59:59Z")); // 日本時間 11/20 23:59:59

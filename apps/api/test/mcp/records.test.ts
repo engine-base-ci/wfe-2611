@@ -225,7 +225,8 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     const def = new Map(tools.map((t) => [t.name as string, t]));
     for (const n of READS) expect(def.get(n)!.group, n).toBe("record");
     for (const n of RESTORES) expect(def.get(n)!.group, n).toBe("update");
-    expect(def.get("list_audit_events")!.card).toBe("log");
+    // K-1606：読むだけの道具はカードを出さない（list_audit_events は前は log）
+    expect(def.get("list_audit_events")!.card ?? null).toBeNull();
     for (const n of RESTORES) expect(def.get(n)!.card, n).toBe("confirm");
     for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"])
       expect(def.get(n)!.card ?? null, n).toBeNull();
@@ -249,7 +250,7 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     for (const n of READS) expect(by.get(n)!["annotations"]?.readOnlyHint, n).toBe(true);
     for (const n of RESTORES) expect(by.get(n)!["annotations"]?.readOnlyHint ?? false, n).toBe(false);
     const uri = (n: string) => (by.get(n)!["_meta"] as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri;
-    expect(uri("list_audit_events")).toBe(CARD_URIS["log"]);
+    expect(uri("list_audit_events")).toBeUndefined(); // K-1606（前は CARD_URIS.log）
     expect(uri("restore_ticket_version")).toBe(CARD_URIS["confirm"]);
     expect(uri("restore_ticket_items")).toBe(CARD_URIS["confirm"]);
     for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"])

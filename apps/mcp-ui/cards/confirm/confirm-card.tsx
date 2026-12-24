@@ -1,9 +1,11 @@
 // K-1521 確かめのカード：形（ConfirmView）を K-1519 の共通の形で描く（下絵 cards/confirm-log-confirm.tsx の並び）。
 //   字は React の子として入れるだけ（HTML として入れない）。前 → 後（ChangeVal）と値の横の印（FieldMark）はこのカードの中の小さな 2 つ。
 import type { ReactElement, ReactNode } from "react";
+import { Check, CircleAlert } from "lucide-react";
 import { Badge } from "@/components/k/badge";
 import { Callout } from "@/components/k/notice";
 import { Acts, Card, CardHead, CardSkel, CardState, Facts } from "../../lib/parts";
+import { splitRows, type ConfirmRow } from "./confirm-batch";
 import type { ConfirmAct, ConfirmView, Fact } from "./confirm-shape";
 import type { ConfirmHandlers } from "./use-confirm-card";
 import "./confirm.css";
@@ -64,6 +66,61 @@ function factValue(f: Fact): ReactNode {
   );
 }
 
+/** 何件かの道具の 1 行（K-1608）：題名・小さい字（担当者・期限・グループ）か前 → 後・行の状態（印と字） */
+function RowItem({ r }: { r: ConfirmRow }): ReactElement {
+  return (
+    <li className="ccl-row">
+      <div className="ccl-row-main">
+        <span className="ccl-row-title">{r.title}</span>
+        {r.metas.length === 0 ? null : (
+          <span className="ccl-row-meta">
+            {r.metas.map((m, i) => (
+              <span key={i}>{m}</span>
+            ))}
+          </span>
+        )}
+        {r.changes.map((ch, i) => (
+          <span key={i} className="ccl-row-meta">
+            <span>{ch.label}</span>
+            <ChangeVal before={ch.before} after={ch.after} />
+          </span>
+        ))}
+        {r.more === null ? null : <span className="ccl-row-meta">{r.more}</span>}
+        {r.state === null ? null : (
+          <span className="ccl-row-state" data-tone={r.state.tone}>
+            {r.state.tone === "ok" ? <Check aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}
+            <span>{r.state.text}</span>
+          </span>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** 行の並び：初めの 5 行と、残りを開く「ほか n 件を見る」（<details>・台本なし） */
+export function Rows({ rows }: { rows: readonly ConfirmRow[] }): ReactElement {
+  const { shown, rest, more } = splitRows(rows);
+  return (
+    <>
+      <ul className="ccl-rows">
+        {shown.map((r) => (
+          <RowItem key={r.row} r={r} />
+        ))}
+      </ul>
+      {more === null ? null : (
+        <details className="ccl-more">
+          <summary>{more}</summary>
+          <ul className="ccl-rows">
+            {rest.map((r) => (
+              <RowItem key={r.row} r={r} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
 function toAct(a: ConfirmAct, on: ConfirmHandlers): ActItem {
   const press = on[a.key];
   return {
@@ -117,6 +174,7 @@ export function ConfirmCardView({ view, on, error = null, mode = "inline" }: Con
       ) : items.length > 0 ? (
         <Facts items={items as unknown as FactItems} />
       ) : null}
+      {view.skel || view.rows === undefined || view.rows.length === 0 ? null : <Rows rows={view.rows} />}
       {view.callout === null ? null : (
         <Callout tone="danger" title={view.callout.title}>
           {view.callout.body}

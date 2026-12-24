@@ -2,7 +2,9 @@
 //   読み方の順は 11_tickets/K-1521.md「答え → 形」のまま：① 答えがまだ（取りやめ・つなぎの失敗・読み込み中）② 押した答え
 //   ③ 控えの送った後 ④ 断り ⑤ 下書き ⑥ 下書きの無い 2xx（戻す・「そのまま」で直に作った）。道具ごとの字は confirm-kinds.ts。
 //   断りの読み分けは K-1519 の outcomeOf（字では読まない・プランは code MCP_PLAN_CLOSED）。
+//   何件かをまとめて作る・直す（K-1608・create_tickets・update_tickets）は、同じ読み方で決めた形に行の並び（rows）を足す。字と行は confirm-batch.ts。
 import { outcomeOf } from "../../lib/outcome";
+import { BATCH_KINDS, isBatch, retryCall, withBatch, type ConfirmRow } from "./confirm-batch";
 import {
   INVALID_WHY,
   KINDS,
@@ -74,6 +76,8 @@ export interface ConfirmView {
   sub: string | null;
   badge: { tone: "success" | "warning"; text: string } | null;
   facts: Fact[];
+  /** 何件かの道具の行の並び（K-1608）。1 本の道具の形には無い */
+  rows?: ConfirmRow[];
   acts: ConfirmAct[];
   why: string | null;
   note: string | null;
@@ -119,8 +123,11 @@ const BLANK: Omit<ConfirmView, "state" | "title" | "sub" | "facts" | "acts"> = {
 
 // ---------------------------------------------------------------- 読む
 
-const kindOf = (tool: string | null): Kind | null =>
-  tool !== null && CONFIRM_TOOLS.includes(tool) ? (KINDS[tool] ?? null) : null;
+const kindOf = (tool: string | null): Kind | null => {
+  if (tool === null) return null;
+  if (isBatch(tool)) return BATCH_KINDS[tool] ?? null;
+  return CONFIRM_TOOLS.includes(tool) ? (KINDS[tool] ?? null) : null;
+};
 const draftOf = (reply: ToolReply | null): Rec | null =>
   reply === null || reply.isError === true ? null : rec(reply.structuredContent?.["draft"]);
 
@@ -451,7 +458,23 @@ function draftView(kind: Kind, c: KindCtx, memory: CardMemory, sending: boolean)
 
 // ---------------------------------------------------------------- 出す物
 
+/** 押した答え（押した後・控え・「そのまま」で直に書いた答え）。下書きのままなら null（何件かの道具の行の状態に使う） */
+function outcomeReply(i: ShapeInput, c: KindCtx): ToolReply | null {
+  if (i.phase.at === "pressed") return i.phase.reply;
+  if (i.phase.at === "lost") return null;
+  if (i.memory.done !== null) return i.memory.done.reply;
+  return i.reply !== null && c.draft === null ? i.reply : null;
+}
+
 export function confirmView(i: ShapeInput): ConfirmView {
+  const view = plainView(i);
+  const tool = toolOf(i.tool, i.reply);
+  if (tool === null || !isBatch(tool) || i.reply === null) return view;
+  const c = ctxOf(tool, i.args, i.reply, i.now);
+  return withBatch(view, c, outcomeReply(i, c));
+}
+
+function plainView(i: ShapeInput): ConfirmView {
   if (i.reply === null) return beforeReply(i);
   const tool = toolOf(i.tool, i.reply);
   const kind = kindOf(tool);
@@ -471,11 +494,12 @@ export function confirmView(i: ShapeInput): ConfirmView {
 /** カードが使う道具の名前（器の名前が 14 個に在ればそれ・無ければ draft.tool・どちらも無ければ null） */
 export const confirmTool = (tool: string | null, reply: ToolReply | null): string | null => toolOf(tool, reply);
 
-/** 押す（もう一度送る）呼び。下書きでない答えは null */
-export function pressCall(tool: string, reply: ToolReply | null): ToolCall | null {
+/** 押す（もう一度送る）呼び。下書きでない答えは null。何件かの道具は、前の答え（after）にできなかった行が在ればその行だけを送る */
+export function pressCall(tool: string, reply: ToolReply | null, after: ToolReply | null = null): ToolCall | null {
   const kind = kindOf(tool);
   if (kind === null || draftOf(reply) === null) return null;
-  return kind.call(ctxOf(tool, null, reply, new Date()));
+  const call = kind.call(ctxOf(tool, null, reply, new Date()));
+  return call === null || !isBatch(tool) ? call : retryCall(call, after);
 }
 
 export function rereadCall(tool: string, args: Record<string, unknown> | null): ToolCall {

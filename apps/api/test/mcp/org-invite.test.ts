@@ -123,6 +123,37 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     expect((byName["send_invitations"]?.["annotations"] as J)["destructiveHint"]).toBe(true);
   });
 
+  it("K1601-API-004 全部許可のつなぎ（confirm_mode all）：tools/list の send_invitations の visibility が model と app（annotations は同じ）・下書きの後に Claude から送ると招待が届く／毎回確かめるに戻すと app だけ", async () => {
+    await h.ready();
+    const w = await h.world();
+    const uiOf = async () => {
+      const byName = Object.fromEntries((await h.tools(w.admin)).map((t) => [String(t["name"]), t]));
+      return {
+        send: ((byName["send_invitations"]?.["_meta"] as J)["ui"] as J)["visibility"],
+        draft: ((byName["invite_members"]?.["_meta"] as J)["ui"] as J)["visibility"],
+        destructive: (byName["send_invitations"]?.["annotations"] as J)["destructiveHint"],
+      };
+    };
+    await h.confirmMode(w.admin, "all");
+    try {
+      expect(await uiOf()).toEqual({ send: ["model", "app"], draft: ["model", "app"], destructive: true });
+      const to = addr("k1601");
+      const i0 = await invites(w);
+      const draft = await h.tool(w.admin, "invite_members", ask(w, [to]));
+      // 招くの下書きは全部許可でも下書きのまま（送るのは send_invitations の 1 か所）
+      expect(d(draft)["sent"]).toBe(false);
+      expect([await invites(w), mailsTo(to)]).toEqual([i0, 0]);
+      const t = await h.tool(w.admin, "send_invitations", fromDraft(draft));
+      expect(t.isError, t.text).toBe(false);
+      expect(t.text).toContain("1 人に招待を送りました");
+      expect([await invites(w), mailsTo(to)]).toEqual([i0 + 1, 1]);
+      expect(await h.mcpAudits(w.tenantId, "send_invitations")).toHaveLength(1);
+    } finally {
+      await h.confirmMode(w.admin, "ask");
+    }
+    expect(await uiOf()).toEqual({ send: ["app"], draft: ["model", "app"], destructive: true });
+  });
+
   it("K1538-API-044 管理者として招く（role_key admin）→ invite_members・send_invitations とも口を呼ばず断る・本文に「管理者として招くのは Kaname で」と /members の住所・structuredContent { open_url }・行とメール 0", async () => {
     await h.ready();
     const w = await h.world();

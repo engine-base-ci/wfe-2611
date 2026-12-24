@@ -1,0 +1,22 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261224080400_ticket_updated_at_touch.sql",
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/tools/thread.ts",
+    "apps/api/src/hooks/ticket-timeline.ts",
+    "apps/api/src/hooks/ticket-timeline-seen.ts",
+    "apps/api/src/hooks/ticket-message-post.ts",
+    "apps/api/src/hooks/ticket-message-edit.ts",
+    "apps/api/src/hooks/delegate.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1604-ticket-updated-at.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/k1604-ticket-updated-at.test.ts": "k1526.kit.ts の土台に、口の hooks（apps/api/src/hooks の ticket-timeline・ticket-timeline-seen・ticket-message-post・ticket-message-edit・delegate）とやり取りの道具 apps/api/src/mcp/tools/thread.ts を試験の本体で動的 import で読む（準備で読まない形・K-1526 と同じ形）・K-1604"
+ }
+}

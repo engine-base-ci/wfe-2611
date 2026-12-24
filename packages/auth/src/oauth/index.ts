@@ -15,5 +15,6 @@ export {
 } from "./cimd.js";
 export { createWindowLimiter, type WindowLimiter } from "./limit.js";
 export { createOAuthHandler, type OAuthHandlerOptions } from "./handler.js";
+export { CONFIRM_MODES, isConfirmMode, type ConfirmMode } from "./confirm-mode.js";
 export { decideConsent, readConsent, type ConsentDecided, type ConsentInput, type ConsentRead } from "./consent.js";
 export { createOAuthTokenCheck, wwwAuthenticate, type OAuthResolved, type OAuthState } from "./resource.js";

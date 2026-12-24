@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:f8d460930799433d
+// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:25a0f34de9c3019a
 export type ApiResponse<T> = { data: T; meta?: { cursor?: string; limit?: number; total?: number } };
 export type ApiError = { error: string; code?: string; message?: string; details?: Array<{ field: string; message: string }>; retry_after_sec?: number };
 
@@ -504,7 +504,7 @@ export type TicketMilestoneUpdateInput = { name?: string; due_on?: string; descr
 export type TicketMilestoneOrderInput = { milestone_ids: string[] };
 export type DeviceProbeInput = Record<string, never>;
 export type ProbeResultInput = { ok: boolean; answer?: string | null; code?: string | null; detail?: string | null };
-export type OAuthConsentDecision = { request: string; decision: string; workspace_id?: string };
+export type OAuthConsentDecision = { request: string; decision: string; workspace_id?: string; confirm_mode?: string };
 export type OpsMcpPlanCapsPreviewInput = { closed: Record<string, unknown> };
 export type ClaudeRunStartInput = Record<string, never>;
 export type ClaudeRunProgressInput = { kind: string; text: string };

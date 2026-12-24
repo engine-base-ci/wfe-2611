@@ -16,12 +16,30 @@ import {
   type McpTool,
   type ToolContext,
   type ToolResult,
+  type ToolVisibility,
 } from "./types.js";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 
 const INSTRUCTIONS =
   "Kaname のチケットを読む・作る・直すための道具です。作る・渡すなどの操作は、まず確かめのカードを出してから進めます。";
+/** 全部許可のつなぎ（K-1601・confirm_mode all）に渡す字 */
+const INSTRUCTIONS_ALL =
+  "Kaname のチケットを読む・作る・直すための道具です。このつなぎは「全部許可」です。作る・直す・消す・渡すなどの操作は、確かめのカードを出さずにそのまま進めます。" +
+  "人を招く時は、invite_members の下書き（draft）の emails・role_key・request_id を send_invitations に渡して送ります（draft.scope の id は scope_id に・draft.guest_group の id は guest_group_id に入れ、message は在る時だけ）。";
+
+// ── 全部許可のつなぎ（K-1601）：効かせる所はこのファイルの 3 つ（道具を動かす前・道具の一覧・名乗りの字）だけ。道具の葉は変えない ──
+const allowsAll = (p: McpPrincipal): boolean => p.confirmMode === "all";
+/** 確かめの道具（確かめのカードで、入力に direct を持つ物）か */
+const isConfirmTool = (t: McpTool): boolean => t.card === "confirm" && t.inputSchema.properties["direct"] !== undefined;
+/** 道具に渡す入力：全部許可のつなぎは、確かめの道具を direct 真で通す（入力の確かめの後に足す） */
+const inputFor = (t: McpTool, input: Record<string, unknown>, p: McpPrincipal): Record<string, unknown> =>
+  allowsAll(p) && isConfirmTool(t) ? { ...input, direct: true } : input;
+/** 道具を見せる先：全部許可のつなぎは、確かめのカードのボタンだけの道具（招待を送る）を Claude にも見せる */
+function visibilityFor(t: McpTool, p: McpPrincipal): readonly ToolVisibility[] {
+  const v = t.visibility ?? (["model", "app"] as const);
+  return allowsAll(p) && t.card === "confirm" && !v.includes("model") ? ["model", "app"] : v;
+}
 
 /** Kaname の印（128×128 の PNG）。起動で 1 回読む：手元は src/mcp の横・Vercel の 1 本は横の assets（build-vercel.mjs が写す） */
 const ICON_FILE = "kaname-icon-128.png";
@@ -73,16 +91,14 @@ export function createMcpServer(d: McpServerDeps) {
   const groupLabel = (key: string) => TOGGLE_GROUPS.find((g) => g.key === key)?.label ?? key;
   const broken = (): ToolResult => toResult({ status: 503, body: { code: "E-PAGE-003" } }, web);
 
-  const listTools = () =>
+  const listTools = (p: McpPrincipal) =>
     [...d.tools.values()].filter(visible).map((t) => ({
       name: t.name,
       title: t.title,
       description: t.description,
       inputSchema: t.inputSchema,
       annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: t.destructive, openWorldHint: false },
-      ...(t.card
-        ? { _meta: { ui: { resourceUri: CARD_URIS[t.card], visibility: t.visibility ?? ["model", "app"] } } }
-        : {}),
+      ...(t.card ? { _meta: { ui: { resourceUri: CARD_URIS[t.card], visibility: visibilityFor(t, p) } } } : {}),
     }));
 
   const withWeb = (r: ToolResult, auditFailed: boolean): ToolResult => ({
@@ -137,7 +153,7 @@ export function createMcpServer(d: McpServerDeps) {
     };
     let result: ToolResult;
     try {
-      result = await t.run(gated.input, api, d.toolContext(p));
+      result = await t.run(inputFor(t, gated.input, p), api, d.toolContext(p));
     } catch (e) {
       const op = e instanceof McpToolBug && e.op ? ` ${e.op}` : "";
       console.error(`[mcp] tool failed ${t.name} ${kindOf(e)}${op}`);
@@ -174,7 +190,7 @@ export function createMcpServer(d: McpServerDeps) {
     return ok(id, { contents: [{ uri, mimeType: CARD_MIME, text: html, _meta: { ui: { prefersBorder: true } } }] });
   }
 
-  function initialize(id: RpcId, params: unknown): RpcReply {
+  function initialize(id: RpcId, params: unknown, p: McpPrincipal): RpcReply {
     const want = isRecord(params) ? params["protocolVersion"] : undefined;
     const protocolVersion = (PROTOCOL_VERSIONS as readonly unknown[]).includes(want)
       ? (want as string)
@@ -188,7 +204,7 @@ export function createMcpServer(d: McpServerDeps) {
         version: d.version,
         icons: [{ src: ICON_SRC, mimeType: "image/png", sizes: ["128x128"] }],
       },
-      instructions: INSTRUCTIONS,
+      instructions: allowsAll(p) ? INSTRUCTIONS_ALL : INSTRUCTIONS,
     });
   }
 
@@ -199,11 +215,11 @@ export function createMcpServer(d: McpServerDeps) {
     try {
       switch (msg.method) {
         case "initialize":
-          return initialize(id, msg.params);
+          return initialize(id, msg.params, principal);
         case "ping":
           return ok(id, {});
         case "tools/list":
-          return ok(id, { tools: listTools() });
+          return ok(id, { tools: listTools(principal) });
         case "tools/call":
           return await toolsCall(id, msg.params, principal);
         case "resources/list":

@@ -65,6 +65,8 @@ export function ConsentPage({ request, error }: { request: string | null; error:
           workspaces={v.data.workspaces}
           selected={s.selected ?? v.data.workspaces[0]!}
           off={s.off}
+          mode={s.mode}
+          onMode={s.pickMode}
           busy={s.busy}
           error={s.error}
           notes={s.notes}
