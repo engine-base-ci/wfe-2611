@@ -10,7 +10,17 @@
 //   最初に置くまでは本体を見せない（置く前の左の端の絵を一瞬も出さない）。leftRef に左の端に今見えている日を読む関数を置く
 //   目盛りがまだで置けないときは次の絵で試し直す（PLACE_FRAMES 回まで・外すときに取り消す）。それでも置けなければ見せないまま、
 //   本体が描いた知らせ（render-data・resize-chart）で置き直す（左の端の絵を黙って見せない）
-import { Gantt, Willow, type IApi, type IColumnConfig, type IScaleConfig, type ITask } from "@svar-ui/react-gantt";
+//   週は月曜はじまり（下絵 gantt-range-parents）。svar の週の頭は言葉の設定（既定は日曜）で決まるが、棒の位置は月曜はじまりの週の差で数えるので、
+//   日曜はじまりのままだと週の目盛りで棒と置く位置が 1 週右へずれる。週の単位を月曜はじまりで登録し直す（registerScaleUnit）
+import {
+  Gantt,
+  Willow,
+  registerScaleUnit,
+  type IApi,
+  type IColumnConfig,
+  type IScaleConfig,
+  type ITask,
+} from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { stageTone } from "@/components/k/tone";
@@ -37,6 +47,29 @@ const SCALES: Record<GanttScale, IScaleConfig[]> = {
     { unit: "month", step: 1, format: (d: Date) => `${d.getMonth() + 1}月` },
   ],
 };
+/** その日の週の月曜の 0 時 */
+const mondayOf = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+registerScaleUnit("week", {
+  start: (d) => mondayOf(new Date(d)),
+  end: (d) => {
+    const m = mondayOf(new Date(d));
+    return new Date(m.getFullYear(), m.getMonth(), m.getDate() + 6, 23, 59, 59, 999);
+  },
+  isSame: (a, b) => mondayOf(new Date(a)).getTime() === mondayOf(new Date(b)).getTime(),
+  add: (d, n) => {
+    const x = new Date(d);
+    return new Date(
+      x.getFullYear(),
+      x.getMonth(),
+      x.getDate() + n * 7,
+      x.getHours(),
+      x.getMinutes(),
+      x.getSeconds(),
+      x.getMilliseconds(),
+    );
+  },
+});
+
 /** 左の表の列の幅は週のセルと同じ名前を使う（値が同じ 72・名前を増やさない。セルの幅の名前は read-len.ts の CELL_WIDTH_TOKEN） */
 const COLUMN_WIDTH_TOKEN = "--k-c-gantt-cell-week-width";
 
@@ -118,8 +151,18 @@ interface Place {
 const edgeOf = (task: Partial<ITask>): GanttMove["edge"] =>
   task.start && task.end ? "move" : task.start ? "start" : "end";
 
-/** 目盛り 1 つの長さ（左の端の日を店の値から読めないときの見積もり） */
-const unitMs = (scale: GanttScale): number => (scale === "day" ? 1 : scale === "week" ? 7 : 30.4375) * 86_400_000;
+/** 期間の最初（目盛りの頭にそろった日）から目盛り units 個ぶん右にある日（0 時）。週は 7 日・月はその月の日数で割る。
+ *  svar の店の _scaleDate は日の目盛りでしか正しくない（週・月では期間の最初から数時間の所を指す）ので使わない */
+function dateAt(start: Date, units: number, scale: GanttScale): Date {
+  const whole = Math.floor(units);
+  if (scale === "month") {
+    const days = new Date(start.getFullYear(), start.getMonth() + whole + 1, 0).getDate();
+    return new Date(start.getFullYear(), start.getMonth() + whole, 1 + Math.floor((units - whole) * days));
+  }
+  const days = scale === "week" ? Math.floor(units * 7) : whole;
+  return new Date(start.getFullYear(), start.getMonth(), start.getDate() + days);
+}
+const isScale = (v: unknown): v is GanttScale => v === "day" || v === "week" || v === "month";
 
 const sameDay = (a: Date, b: Date): boolean =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -132,7 +175,6 @@ interface ChartState {
   _scales?: { start: Date; lengthUnit: string; diff: (a: Date, b: Date, unit: string) => number };
   cellWidth?: number;
   scrollLeft?: number;
-  _scaleDate?: unknown;
 }
 const stateOf = (api: IApi): ChartState => api.getState() as unknown as ChartState;
 /** その日の左の位置（棒の位置と同じ式：目盛りの差 × セルの幅）。店がまだ目盛りを持たなければ null */
@@ -207,27 +249,30 @@ export default function GanttInner({
   useEffect(() => {
     if (apiRef.current) place();
   }, [seq, scale, lens, place]);
-  // 期間の最初の日が替わった（読み直しで期間が伸び縮みした）ときは、左の端に見えていた日を保つ
+  // 期間の最初の日だけが替わった（読み直しで期間が伸び縮みした）ときは、左の端に見えていた日を保つ。
+  //   見えていた日は、前の期間の最初と今の横の位置から数える。置く日（seq）・目盛りも一緒に替わったときは上の置き直しに任せる
   const startMs = start.getTime();
-  const lastStart = useRef(startMs);
+  const last = useRef({ startMs, seq, scale });
   useEffect(() => {
-    if (lastStart.current === startMs) return;
-    lastStart.current = startMs;
+    const was = last.current;
+    last.current = { startMs, seq, scale };
+    if (was.startMs === startMs || was.seq !== seq || was.scale !== scale) return;
     const api = apiRef.current;
-    const was = api ? stateOf(api)._scaleDate : null;
-    if (!api || !(was instanceof Date)) return;
-    const left = leftOf(api, was);
+    const s = api ? stateOf(api) : null;
+    if (!api || !s?.cellWidth) return;
+    const left = leftOf(api, dateAt(new Date(was.startMs), (s.scrollLeft ?? 0) / s.cellWidth, scale));
     if (left !== null) api.exec("scroll-chart", { left });
-  }, [startMs]);
+  }, [startMs, seq, scale]);
   useEffect(() => {
     if (!leftRef) return;
     leftRef.current = () => {
       const api = apiRef.current;
       if (!api) return null;
       const s = stateOf(api);
-      if (s._scaleDate instanceof Date) return s._scaleDate;
       if (!s._scales || !s.cellWidth) return null;
-      return new Date(s._scales.start.getTime() + ((s.scrollLeft ?? 0) / s.cellWidth) * unitMs(scale));
+      // 目盛りは店が今持っている物で読む（押した直後は部品の値より店の方が確か）
+      const unit = isScale(s._scales.lengthUnit) ? s._scales.lengthUnit : scale;
+      return dateAt(s._scales.start, (s.scrollLeft ?? 0) / s.cellWidth, unit);
     };
     return () => {
       leftRef.current = null;
