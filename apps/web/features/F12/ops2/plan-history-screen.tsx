@@ -4,7 +4,7 @@
 //   プランの札で ?plan=<key>、種類の札で ?kind=price|mcp を道に載せ（戻るで戻れる）、値段の口には plan_key で絞って聞く。消せない・直せない（読むだけ）
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { ErrorState } from "@/components/k";
+import { ErrorState, PageLoading } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { planLogItems } from "@/features/F12/ops-plan-mcp/plan-mcp-shape";
 import { useMcpCaps } from "@/features/F12/ops-plan-mcp/use-plan-mcp";
@@ -34,11 +34,9 @@ export function PlanHistoryScreen({ plan, kind = null }: { plan: string | null; 
   const needMcp = kind !== "price";
   useRelogin((needPrice && log.data?.kind === "login") || (needMcp && caps.data?.kind === "login"));
 
-  if (
-    (needPrice && (log.isPending || log.data?.kind === "login")) ||
-    (needMcp && (caps.isPending || caps.data?.kind === "login"))
-  )
-    return null;
+  if ((needPrice && log.data?.kind === "login") || (needMcp && caps.data?.kind === "login")) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if ((needPrice && log.isPending) || (needMcp && caps.isPending)) return <PageLoading title="プランの記録" />;
   if (needPrice && log.data?.kind === "forbidden") return <PlansFallback title="プランの記録" kind="forbidden" />;
   const priceOk = log.data?.kind === "ok" ? log.data.data : null;
   const mcpOk = caps.data?.kind === "ok" ? caps.data.data : null;

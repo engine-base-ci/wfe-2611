@@ -9941,14 +9941,6 @@
    "file": "apps/web/lib/auth/role.tsx",
    "selector": "className",
    "prop": "任意値",
-   "value": "text-[13.5px]",
-   "count": 1,
-   "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
-  },
-  {
-   "file": "apps/web/lib/auth/role.tsx",
-   "selector": "className",
-   "prop": "任意値",
    "value": "text-[14px]",
    "count": 1,
    "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"

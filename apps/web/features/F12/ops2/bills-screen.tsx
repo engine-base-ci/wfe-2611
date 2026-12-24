@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import type { CallErr } from "@/lib/api/call";
 import { FALLBACKS } from "@/lib/nav";
@@ -158,7 +158,9 @@ function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
       old?.kind === "ok" ? { kind: "ok", rows: old.rows.map((r) => (r.id === row.id ? row : r)) } : old,
     );
 
-  if (list.isPending || relogin) return null;
+  if (relogin) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (list.isPending) return <PageLoading />;
   const res = list.data;
   if (res?.kind === "forbidden")
     return (

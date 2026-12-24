@@ -4,7 +4,7 @@
 //   届いた版が 2 つ以上なら部の順（種別・状態・項目）の最初の 1 つを出し、選ぶと次が出る。選んだ版は読み直しの答えに残っていても出さない。
 //   読む口は 1 回。403 は「この権限では見えない」（E-PAGE-002）、ほかの失敗は「読めなかった」（E-PAGE-007・「もう一度」で読み直す）
 import { useRef, useState } from "react";
-import { ErrorState, Loading, NoAccess, PAGE_ERROR, PageBody, errorCodeOf, errorText } from "@/components/k";
+import { ErrorState, NoAccess, PAGE_ERROR, PageBody, PageLoading, errorCodeOf, errorText } from "@/components/k";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { diffRow, firstUpdate, updateHead } from "./template-update-shape";
 import { UpdatesReadError, useApplyUpdate, useTemplateUpdates } from "./use-template-updates";
@@ -67,7 +67,7 @@ export function TemplateUpdateScreen() {
         </PageBody>
       );
     }
-    if (!q.data) return <Loading />;
+    if (!q.data) return <PageLoading title="ひな形がこう変わります" />;
     const u = firstUpdate(q.data.filter((x) => !chosen.includes(x.id)));
     const notes = { ...(done ? { done } : {}), ...(alert ? { alert } : {}) };
     if (!u) return <TemplateUpdateEmpty {...notes} />;

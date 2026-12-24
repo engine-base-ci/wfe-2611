@@ -9,7 +9,7 @@
 //   印が無い（印 kaname.token が無いときも）・caps を持たない古い印ならメニューの所に棒。待つ間の本文は棒で、頁は答えの後に描く（頁の口を答えの前に呼ばない）
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { LoadingBody } from "@/components/k";
+import { PageLoading } from "@/components/k";
 import type { Crumb } from "@/components/k/shell";
 import { getToken } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
@@ -102,11 +102,11 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
         hrefs={OPS_HREFS}
         show={opsNavShow(keptCaps)}
       >
-        <LoadingBody />
+        <PageLoading />
       </OpsShell>
     ) : (
       <OpsShell pending screen={screen} crumbs={[]} operator={operator} hrefs={OPS_HREFS}>
-        <LoadingBody />
+        <PageLoading />
       </OpsShell>
     );
   // 答えのできることが有ればそれで出し数の印は答えの数、無ければ残した前回のできること（数の印なし）、それも無ければ棒（D-192.1・D-192.3）

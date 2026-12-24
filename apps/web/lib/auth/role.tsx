@@ -11,6 +11,7 @@ import { FALLBACKS, NAV, type ScreenId } from "@/lib/nav.legacy";
 import type { RoleId } from "@/lib/nav";
 import { NoShell } from "@/features/F4/create-ticket/shell-host";
 import { pendingRoute } from "@/lib/pending-route";
+import { PageLoading } from "@/components/k/skeleton";
 
 /** members.role_id（owner・admin・manager・member・viewer・requester と、前からの staff・ops）→ 画面の役割（R1〜R6） */
 const ROLE_OF: Readonly<Record<string, readonly string[]>> = {
@@ -60,7 +61,8 @@ export function useMyRoles(): { roles: string[] | undefined; isGuest: boolean } 
 export function RequireRole({ screen, children }: { screen: ScreenId; children: ReactNode }) {
   const { roles, isGuest } = useMyRoles();
   const allowed = NAV.screens[screen]?.roles ?? [];
-  if (roles === undefined) return <p className="p-8 text-[13.5px] text-[var(--on-sv)]">確かめています</p>;
+  // 役が分かるまで：頁の枠はまだ描けないので、どの頁とも同じ読み込み中の形（K-1576）
+  if (roles === undefined) return <PageLoading label="確かめています…" />;
   if (allowed.length && !roles.some((r) => allowed.includes(r)))
     // 外枠を描かない分かれ道（今の形のまま）：根の外枠の置き場に「この道では外枠なし」を伝える（K-1341）
     return (

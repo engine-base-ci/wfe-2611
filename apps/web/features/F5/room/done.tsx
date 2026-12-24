@@ -251,7 +251,7 @@ export function DoneLoading({
   return (
     <section className="k-room-card k-room-flush" aria-label="分身がやったことの記録">
       <Tools filter={filter} period={period} disabled {...acts} />
-      <LoadingBody shape="list" label="やったことを読んでいます…" />
+      <LoadingBody shape="list" label="やったことを読んでいます…" inset />
     </section>
   );
 }

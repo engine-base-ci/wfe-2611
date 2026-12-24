@@ -3,7 +3,7 @@
 //   障害は［足して出す］［直ったにする］で続報の口を 1 回呼び、1 件と一覧を読み直す。直った後は押せない形（隠さない・D-145.9）。
 //   読めなければ E-PAGE-007・無ければ E-PAGE-001。続報の失敗は正本の字の赤い箱で、書いた続報は残す
 import { useState } from "react";
-import { ErrorState, NoAccess } from "@/components/k";
+import { ErrorState, NoAccess, PageLoading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf, errorText } from "@/components/k/error-of";
 import type { CallErrorKind } from "@/lib/api/call";
 import { capsOf, feedOf, headSub, noticeDetailOf, placeView, stepsOf, updateBody } from "./notices-shape";
@@ -50,7 +50,8 @@ export function NoticeScreen({ id }: { id: string }) {
         <NoAccess />
       </NoticeBodyState>
     );
-  if (one.isPending) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (one.isPending) return <PageLoading />;
   const r = one.data;
   if (r?.kind === "failed" && r.status === 404)
     return (
