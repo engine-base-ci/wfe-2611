@@ -7,7 +7,12 @@
 //   items（見本の行）だけを渡すと、見本の値をそのまま描く（モック）
 import { useState, type ReactNode } from "react";
 import { Button, KSelect, type KOption } from "@/components/k";
-import { isFilterable, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
+import {
+  CF_FIELD_MAX,
+  CF_FIELD_MAX_NOTE,
+  isFilterable,
+  type CustomFieldDef,
+} from "@/features/F4/ticket-list/custom-fields";
 import {
   CF_COND_PREFIX,
   COND_FIELDS,
@@ -64,6 +69,8 @@ export interface ConditionBuilderProps {
 interface Opt {
   value: string;
   label: string;
+  /** 押せない項目（追加項目は 8 つまで・K-1596） */
+  disabled?: boolean;
 }
 
 const PENDING_PROPS = { "aria-disabled": "true" as const, tabIndex: -1 };
@@ -74,6 +81,20 @@ const fieldOptions = (c: ConditionChoices): Opt[] => [
   ...COND_FIELDS,
   ...cfFieldsOf(c).map((f) => ({ value: `${CF_COND_PREFIX}${f.id}`, label: f.name })),
 ];
+/** 行が使っている追加項目（重なりなく） */
+const cfUsedOf = (rows: readonly CondRow[]): string[] => [
+  ...new Set(rows.map((r) => r.field).filter((f) => cfFieldOf(f) !== null)),
+];
+/** 追加項目を 8 つ使っているか（口の cf の上限。超える分は足せない形にする） */
+const cfFull = (rows: readonly CondRow[]): boolean => cfUsedOf(rows).length >= CF_FIELD_MAX;
+/** 1 つの行の項目の選び：追加項目を 8 つ使っていたら、まだ使っていない追加項目は押せない形（この行が選んでいる物は押せる） */
+function rowFieldOptions(c: ConditionChoices, rows: readonly CondRow[], row: CondRow): Opt[] {
+  const used = cfUsedOf(rows);
+  if (used.length < CF_FIELD_MAX) return fieldOptions(c);
+  return fieldOptions(c).map((o) =>
+    cfFieldOf(o.value) !== null && !used.includes(o.value) && o.value !== row.field ? { ...o, disabled: true } : o,
+  );
+}
 const fieldLabel = (f: CondFieldKey | "", c: ConditionChoices): string =>
   fieldOptions(c).find((x) => x.value === f)?.label ?? "条件";
 
@@ -127,7 +148,7 @@ function Pick({
       labelHidden
       label={label}
       name={name}
-      options={[...options.map((o) => kOpt(o)), ...extra]}
+      options={[...options.map((o) => kOpt(o, o.disabled ?? false)), ...extra]}
       value={value === "" ? null : value}
       {...(onChange ? { onChange: (v: string | null) => onChange(v ?? "") } : {})}
       {...(placeholder !== undefined ? { placeholder } : {})}
@@ -236,7 +257,7 @@ function EditRows({ s, choices }: { s: ReturnType<typeof useRows>; choices: Cond
           key={r.id}
           nameKey={String(r.id)}
           lead={i === 0 ? "条件" : "かつ"}
-          field={{ value: r.field, options: fieldOptions(choices), onChange: (v) => s.setField(r.id, v) }}
+          field={{ value: r.field, options: rowFieldOptions(choices, s.rows, r), onChange: (v) => s.setField(r.id, v) }}
           op={{
             value: r.op,
             options: condOpsOf(r.field).map((o) => ({ value: o, label: o })),
@@ -294,6 +315,11 @@ export function ConditionBuilder({
       <ul className="k-f7-saved-cond-list" aria-label="条件">
         {choices ? <EditRows s={s} choices={choices} /> : <SampleItems items={items} />}
       </ul>
+      {choices && cfFull(s.rows) ? (
+        <p className="k-f7-saved-note" role="status">
+          {CF_FIELD_MAX_NOTE}
+        </p>
+      ) : null}
       <div className="k-f7-saved-cond-add">
         <Button size="sm" variant="outlined" onClick={choices ? s.add : undefined}>
           ＋ 条件

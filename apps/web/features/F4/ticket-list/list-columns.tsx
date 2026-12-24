@@ -3,7 +3,8 @@
 //   列はキャンバス Main どおり 9 つ（種別・番号・題名・状態・担当者・グループ・期限・予定・実績・更新・代表の答え answer=afc3b0f2fdb4。D-128.15 の 7 列を置き換えた）。
 //   表示設定で出す列を選べる。番号と題名は外せない。選んだ列はこのブラウザ（localStorage）に覚える（口は足さない）。
 //   覚えた値が文字の配列でなければ 9 つ全部。配列なら知っている鍵だけを使い、番号と題名は必ず足す。並びはいつも決まった並び
-//   K-1596：会社の追加項目も列に選べる（columns.custom・既定は出さない・覚えは別の鍵 use-custom-columns.ts）。追加項目の無い会社では「追加項目」の組を出さない
+//   K-1596：会社の追加項目も列に選べる（columns.custom・既定は出さない・覚えは別の鍵 use-custom-columns.ts）。追加項目の無い会社では「追加項目」の組を出さない。
+//     第 1 段では呼び手が columns.custom を渡さない（組は出ない）。表に列を描く第 2 段で渡す
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Checkbox } from "@/components/k";
 import { CF_SHOW_MAX, CUSTOM_FIELDS_LABEL } from "./custom-fields";

@@ -28,11 +28,18 @@ export const CF_FIELDS_KEY = "cf_fields";
 export const CF_FIELD_MAX = 8;
 export const CF_OPTION_MAX = 8;
 export const CF_SHOW_MAX = 20;
-/** 表に足す追加項目の列の端末の覚え（前からの列の覚え kaname.ticket-list.columns とは別の鍵） */
+/** 表に足す追加項目の列の端末の覚えの鍵の頭（前からの列の覚え kaname.ticket-list.columns とは別の鍵・会社ごとに分ける） */
 export const CUSTOM_COLUMNS_STORAGE = "kaname.ticket-list.custom-columns";
+/** 会社（tenant）ごとの覚えの鍵。会社が分からない間（uuid でない）は null＝読まない・書かない（別の会社の覚えを混ぜない） */
+export const customColumnsKey = (tenantId: string | null | undefined): string | null =>
+  typeof tenantId === "string" && isUuid(tenantId) ? `${CUSTOM_COLUMNS_STORAGE}.${tenantId.toLowerCase()}` : null;
 /** 利用者に見せる名前（K-1595 の言い方） */
 export const CUSTOM_FIELDS_LABEL = "追加項目";
 export const MISSING_OPTION = "（見つからない選択肢）";
+/** 追加項目を 8 つ選んだときの一言（帯と「詳しく」で同じ字） */
+export const CF_FIELD_MAX_NOTE = `${CUSTOM_FIELDS_LABEL}で絞れるのは ${CF_FIELD_MAX} つまでです`;
+/** 欄を描けない追加項目の絞り込みの字（マスタを読んでいる間・読めなかったとき） */
+export const CF_UNSHOWN_LABEL = `${CUSTOM_FIELDS_LABEL}：指定あり`;
 
 const TYPES: readonly string[] = [
   "short_text",
@@ -152,6 +159,12 @@ export function cfFieldsParam(visible: readonly string[]): string | null {
 export function toggleCustomColumn(visible: readonly string[], id: string, on: boolean): string[] {
   const rest = visible.filter((v) => v !== id);
   return on && rest.length < CF_SHOW_MAX ? [...rest, id] : rest;
+}
+
+/** マスタに在る id だけを残した並び（消した追加項目の id を覚えから外す）。変わらなければ同じ並びを返す */
+export function keepKnownColumns(visible: readonly string[], defs: readonly CustomFieldDef[]): readonly string[] {
+  const kept = visible.filter((id) => defs.some((d) => d.id === id));
+  return kept.length === visible.length ? visible : kept;
 }
 
 /** 表に出す追加項目の列（マスタの並び・選んだ物だけ）。表（K-1596 の第 2 段）はこの並びで th・td を足す */

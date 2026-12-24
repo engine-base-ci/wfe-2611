@@ -1,15 +1,20 @@
 // 保存した検索条件の入力の確かめ（K-475 保存する。K-476 の直すも同じ確かめを使う）。DB に触らない純粋な関数だけ。
 //   入口（op.ts の normalize）が NFKC と前後の空白を直した後に来るが、ここでも同じに直す（サーバーが最後の砦）。
 //   決まりは契約（05_flow/screen_api.d/K-475.py の VALUE_RANGES・INPUT_RULES）と同じ数字。口は形と大きさだけを見て、条件の中の意味は見ない。
+//   追加項目の絞り込み cf（K-1596）だけは、値の上限を一覧の口の cf の上限（CF_TEXT_MAX＝2663 字）に合わせ、形も一覧の口と同じ検査（parseCf）を通す。
+//     ほかの欄の値は 500 字のまま。cf は条件の中の params（1 段の入れ物）の欄で、外側に書いても同じ決まり。
 //   エラーの文は正本（errors.json → @kaname/errors）から引く。ログには名前も条件も出さない
 import { kanameError } from "@kaname/errors";
 import type { Row } from "@kaname/db/repository";
 import type { Hook, HookReply } from "../../../contract/deps.js";
+import { CF_TEXT_MAX, parseCf } from "../../F4/ticket-list/custom-fields.js";
 
 export const NAME_MAX = 60;
 export const FILTERS_MAX_KEYS = 8;
 export const FILTERS_INNER_MAX_KEYS = 32;
 export const VALUE_MAX = 500;
+/** 値の上限が別の欄（追加項目の絞り込み・一覧の口と同じ上限と形） */
+export const CF_KEY = "cf";
 export const KEY_RE = /^[A-Za-z0-9_]{1,40}$/;
 export const COLUMNS_MAX = 50;
 export const COLUMN_MAX = 40;
@@ -57,16 +62,21 @@ export function checkDensity(v: unknown): HookReply | null {
 
 const isLeaf = (v: unknown): boolean =>
   (typeof v === "string" && chars(v) <= VALUE_MAX) || typeof v === "number" || typeof v === "boolean";
-/** 欄の名前と値の形（入れ物は 1 段まで） */
+/** 追加項目の絞り込み cf の値：文字・一覧の口の上限まで・一覧の口と同じ形（空の字は指定なしで通す） */
+const isCf = (v: unknown): boolean => typeof v === "string" && chars(v) <= CF_TEXT_MAX && (v === "" || parseCf(v).ok);
+/** 欄の名前と値の形（入れ物は 1 段まで）。欄 cf だけは isCf、ほかは isLeaf */
 const entriesOk = (o: Record<string, unknown>, max: number, inner: boolean): boolean => {
   const entries = Object.entries(o);
   if (entries.length > max) return false;
-  return entries.every(
-    ([k, v]) => KEY_RE.test(k) && (isLeaf(v) || (!inner && isObject(v) && entriesOk(v, FILTERS_INNER_MAX_KEYS, true))),
-  );
+  return entries.every(([k, v]) => {
+    if (!KEY_RE.test(k)) return false;
+    if (k === CF_KEY) return isCf(v);
+    return isLeaf(v) || (!inner && isObject(v) && entriesOk(v, FILTERS_INNER_MAX_KEYS, true));
+  });
 };
 
-/** 条件：入れ物・欄 8 個まで・名前は英数字と _ の 40 字まで・値は 500 字までの文字か数か真偽か 1 段の入れ物（32 欄まで）。外れたら E-VWS-007（欄 filters） */
+/** 条件：入れ物・欄 8 個まで・名前は英数字と _ の 40 字まで・値は 500 字までの文字か数か真偽か 1 段の入れ物（32 欄まで）。
+ *  欄 cf だけは 2663 字までで一覧の口の cf と同じ形。外れたら E-VWS-007（欄 filters） */
 export function checkFilters(v: unknown): HookReply | null {
   return isObject(v) && entriesOk(v, FILTERS_MAX_KEYS, false) ? null : fail("E-VWS-007", "filters");
 }

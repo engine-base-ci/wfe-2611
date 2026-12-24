@@ -85,6 +85,23 @@
   border-color: var(--k-primary);
   color: var(--k-primary);
 }
+/* 欄を描けない追加項目の絞り込み（「追加項目：指定あり」と外すボタン・K-1596） */
+.k-filter-cf-unshown {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+/* 追加項目で絞れる数の上限の一言（欄の並びの下に 1 行） */
+.k-filter-cf-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
 .k-filter-q {
   min-height: var(--k-c-filter-mine-height);
 }

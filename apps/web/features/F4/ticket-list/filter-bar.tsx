@@ -209,6 +209,9 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
             const rest = Object.fromEntries(Object.entries(value.custom ?? {}).filter(([id]) => id !== fieldId));
             set({ custom: options.length ? { ...rest, [fieldId]: options } : rest });
           }}
+          onClearUnshown={(ids) =>
+            set({ custom: Object.fromEntries(Object.entries(value.custom ?? {}).filter(([id]) => !ids.includes(id))) })
+          }
         />
         <div className="k-filter-assignee">
           <KSelect

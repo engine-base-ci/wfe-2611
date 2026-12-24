@@ -6,19 +6,23 @@ import { describe, expect, it } from "vitest";
 import { BAND_KEYS, carryBand, cleanBand } from "../features/F4/ticket-list/band-params";
 import {
   CF_FIELDS_KEY,
+  CF_FIELD_MAX_NOTE,
   CF_KEY,
+  CF_UNSHOWN_LABEL,
   CUSTOM_COLUMNS_STORAGE,
   CUSTOM_FIELDS_LABEL,
   MISSING_OPTION,
   cfFieldsParam,
   cleanCf,
   customCellOf,
+  customColumnsKey,
   customColumnsOf,
   customValueOf,
   fieldsOfKinds,
   formatCf,
   isFilterable,
   keepKnownCf,
+  keepKnownColumns,
   parseCf,
   parseCustomColumns,
   toggleCustomColumn,
@@ -70,7 +74,7 @@ const def = (id: string): CustomFieldDef => DEFS.find((d) => d.id === id)!;
 const row = (o: Partial<CondRow>): CondRow => ({ id: 1, field: "", op: "", value: "", from: "", to: "", ...o });
 
 describe("追加項目のマスタ（種別の口の答えから）", () => {
-  it("K1596-UN-001 fieldsOfKinds：種別ごとの fields を重なりなく 1 つの並びに（position の順・同じなら出た順）・選択肢も position の順・id は小文字。形の外（id や名前が無い・知らない型・fields が無い種別・並びでない答え）は捨てる。isFilterable は選ぶ型で選択肢が 1 つ以上だけ", () => {
+  it("K1596-UN-001 fieldsOfKinds：種別ごとの fields を重なりなく 1 つの並びに（position の順・同じなら出た順）・選択肢も position の順・id は小文字。8 つまでの一言と「追加項目：指定あり」の字。形の外（id や名前が無い・知らない型・fields が無い種別・並びでない答え）は捨てる。isFilterable は選ぶ型で選択肢が 1 つ以上だけ", () => {
     const work = {
       id: WORK.toUpperCase(),
       name: "作業の区分",
@@ -113,6 +117,8 @@ describe("追加項目のマスタ（種別の口の答えから）", () => {
     expect(DEFS.map(isFilterable)).toEqual([true, true, false]);
     expect(isFilterable({ id: TAGS, name: "札", type: "multi_select", options: [] })).toBe(false);
     expect(CUSTOM_FIELDS_LABEL).toBe("追加項目");
+    expect(CF_FIELD_MAX_NOTE).toBe("追加項目で絞れるのは 8 つまでです");
+    expect(CF_UNSHOWN_LABEL).toBe("追加項目：指定あり");
   });
 });
 
@@ -213,8 +219,12 @@ describe("詳しく（条件の行）と保存の小窓の字", () => {
 });
 
 describe("表に足す追加項目の列とセルの字", () => {
-  it("K1596-UN-007 列の覚え：鍵は kaname.ticket-list.custom-columns。parseCustomColumns は壊れた字・並びでない値を無しに、uuid だけ・小文字・重なりなく 20 個まで。toggleCustomColumn は新しい並びを返す（元を変えない・20 個を超えて入れない）。cfFieldsParam は覚えた並びのまま・無ければ null。customColumnsOf はマスタの並びで選んだ物だけ", () => {
+  it("K1596-UN-007 列の覚え：鍵は会社ごと（kaname.ticket-list.custom-columns.<会社の id>・小文字・会社が分からない間は null＝読まない書かない）。parseCustomColumns は壊れた字・並びでない値を無しに、uuid だけ・小文字・重なりなく 20 個まで。toggleCustomColumn は新しい並びを返す（元を変えない・20 個を超えて入れない）。keepKnownColumns はマスタに無い id を外す（変わらなければ同じ並び）。cfFieldsParam は覚えた並びのまま・無ければ null。customColumnsOf はマスタの並びで選んだ物だけ", () => {
     expect(CUSTOM_COLUMNS_STORAGE).toBe("kaname.ticket-list.custom-columns");
+    const tenant = "aaaaaaaa-0000-4000-8000-000000000001";
+    expect(customColumnsKey(tenant.toUpperCase())).toBe(`kaname.ticket-list.custom-columns.${tenant}`);
+    expect(customColumnsKey("aaaaaaaa-0000-4000-8000-000000000002")).not.toBe(customColumnsKey(tenant));
+    for (const none of [null, undefined, "", "not-a-uuid"]) expect(customColumnsKey(none)).toBeNull();
     expect(parseCustomColumns(null)).toEqual([]);
     expect(parseCustomColumns("{")).toEqual([]);
     expect(parseCustomColumns('{"a":1}')).toEqual([]);
@@ -226,6 +236,10 @@ describe("表に足す追加項目の列とセルの字", () => {
     expect(toggleCustomColumn(before, WORK, false)).toEqual([]);
     expect(before).toEqual([WORK]);
     expect(toggleCustomColumn(uuids(20), WORK, true)).toEqual(uuids(20));
+    const all = [NOTE, WORK];
+    expect(keepKnownColumns(all, DEFS)).toBe(all);
+    expect(keepKnownColumns([NOTE, uuids(1)[0]!, WORK], DEFS)).toEqual([NOTE, WORK]);
+    expect(keepKnownColumns([WORK], [])).toEqual([]);
     expect(cfFieldsParam([])).toBeNull();
     expect(cfFieldsParam([TAGS, WORK])).toBe(`${TAGS},${WORK}`);
     expect(customColumnsOf([NOTE, WORK, uuids(1)[0]!], DEFS)).toEqual([def(WORK), def(NOTE)]);

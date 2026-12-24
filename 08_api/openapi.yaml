@@ -15307,6 +15307,10 @@ components:
           maxProperties: 8
           propertyNames:
             pattern: ^[A-Za-z0-9_]{1,40}$
+          properties:
+            cf:
+              type: string
+              maxLength: 2663
           additionalProperties:
             anyOf:
             - type: string
@@ -15317,6 +15321,10 @@ components:
               maxProperties: 32
               propertyNames:
                 pattern: ^[A-Za-z0-9_]{1,40}$
+              properties:
+                cf:
+                  type: string
+                  maxLength: 2663
               additionalProperties:
                 anyOf:
                 - type: string
@@ -15374,6 +15382,10 @@ components:
           maxProperties: 8
           propertyNames:
             pattern: ^[A-Za-z0-9_]{1,40}$
+          properties:
+            cf:
+              type: string
+              maxLength: 2663
           additionalProperties:
             anyOf:
             - type: string
@@ -15384,6 +15396,10 @@ components:
               maxProperties: 32
               propertyNames:
                 pattern: ^[A-Za-z0-9_]{1,40}$
+              properties:
+                cf:
+                  type: string
+                  maxLength: 2663
               additionalProperties:
                 anyOf:
                 - type: string

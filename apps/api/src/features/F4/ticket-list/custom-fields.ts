@@ -13,6 +13,8 @@
 import { isUuid } from "@kaname/contracts";
 import type { FilterDef } from "./query.js";
 
+/** cf の字の長さの上限（項目 8 つ × 選択肢 8 つ＝(36＋8×37)×8＋コンマ 7。契約 05_flow/screen_api.d/K-472.py の maxLength と同じ値・保存した見方の口も同じ上限） */
+export const CF_TEXT_MAX = 2663;
 /** cf に並べてよい項目の数・1 つの項目に並べてよい選択肢の数（帯の種別・担当者と同じ 8） */
 export const CF_FIELD_MAX = 8;
 export const CF_OPTION_MAX = 8;
@@ -26,8 +28,8 @@ export interface CfCond {
 }
 
 export const CF_MESSAGE = {
-  shape: "<項目の id>:<選択肢の id> をコンマで（項目は 8 つまで・選択肢は 8 つまで）",
-  duplicate: "同じ項目を 2 回書けない",
+  shape: "<追加項目の id>:<選択肢の id> をコンマで（追加項目は 8 つまで・選択肢は 8 つまで）",
+  duplicate: "同じ追加項目を 2 回書けない",
 } as const;
 
 /** cf の字を条件の並びに（形の外は理由の字） */
@@ -36,8 +38,8 @@ export function parseCf(raw: string): { ok: true; value: CfCond[] } | { ok: fals
   if (groups.length > CF_FIELD_MAX) return { ok: false, message: CF_MESSAGE.shape };
   const out: CfCond[] = [];
   for (const g of groups) {
-    const [field, ...options] = g.split(":");
-    if (field === undefined || !isUuid(field)) return { ok: false, message: CF_MESSAGE.shape };
+    const [field = "", ...options] = g.split(":");
+    if (!isUuid(field)) return { ok: false, message: CF_MESSAGE.shape };
     if (options.length < 1 || options.length > CF_OPTION_MAX || !options.every((o) => isUuid(o)))
       return { ok: false, message: CF_MESSAGE.shape };
     const fieldId = field.toLowerCase();
@@ -47,7 +49,8 @@ export function parseCf(raw: string): { ok: true; value: CfCond[] } | { ok: fals
   return { ok: true, value: out };
 }
 
-/** 絞り込みの欄 cf（FILTERS に入れる）。項目ごとに「消していない選ぶ型の項目の値の行が在って、その値が選択肢のどれか」を AND でつなぐ */
+/** 絞り込みの欄 cf（FILTERS に入れる）。項目ごとに「消していない選ぶ型の項目の値の行が在って、その値が、マスタに今も在る選択肢（f.options）のうち書いた id のどれか」を AND でつなぐ。
+ *  マスタから外した選択肢の id が値に残っていても当たらない（その項目に無い選択肢は 0 件・SQL で守る） */
 export const cfFilter: FilterDef = {
   name: "cf",
   parse: parseCf,
@@ -60,10 +63,13 @@ export const cfFilter: FilterDef = {
                  join custom_fields f on f.id = v.field_id and f.tenant_id = v.tenant_id and f.deleted_at is null
                                      and f.field_type in ('select', 'multi_select')
                  where v.ticket_id = t.id and v.tenant_id = t.tenant_id and v.field_id = ${field}::uuid and v.deleted_at is null
-                   and case jsonb_typeof(v.value)
-                         when 'string' then (v.value #>> '{}') = any(${options}::text[])
-                         when 'array' then v.value ?| ${options}::text[]
-                         else false end)`;
+                   and exists (select 1
+                                 from jsonb_array_elements(case when jsonb_typeof(f.options) = 'array' then f.options else '[]'::jsonb end) o
+                                where lower(o ->> 'id') = any(${options}::text[])
+                                  and case jsonb_typeof(v.value)
+                                        when 'string' then (v.value #>> '{}') = (o ->> 'id')
+                                        when 'array' then v.value ? (o ->> 'id')
+                                        else false end))`;
       })
       .join("\n     and "),
 };

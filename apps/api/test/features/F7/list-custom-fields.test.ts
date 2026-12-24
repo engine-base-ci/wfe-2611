@@ -21,6 +21,7 @@ import {
   makeWorld,
   outsideGroup,
   readAll,
+  setCols,
   setStage,
   setupList,
   type Fixture,
@@ -226,18 +227,21 @@ describe("追加項目で絞る（cf）", () => {
     expect(ids(await listOk(f, o.me, `view=all&cf=${theirs.id}:${theirs.options[0]!.id}`))).toEqual([far.id]);
   });
 
-  it("K1596-API-006 守り：見えないグループのチケットは値が合っても出ない（そのグループの人からは出る）・消した値の行は当たらない・消したチケットは出ない", async () => {
+  it("K1596-API-006 守り：見えないグループのチケットは値が合っても出ない（そのグループの人からは出る）・消した値の行は当たらない・消したチケットは値が合っても出ない", async () => {
     const w = await world();
     const work = await fld(w, { options: ["改修"] });
     const fix = work.options[0]!.id;
     const mine = await make(w);
     const cleared = await make(w);
+    const gone = await make(w);
     const grp = await outsideGroup(f, w);
     const acct = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
     const hidden = await make({ ...w, me: acct }, { scope: grp, assignee: acct, title: "見えないチケット" });
     await val(w, mine.id, work.id, fix);
     await val(w, cleared.id, work.id, fix, true);
+    await val(w, gone.id, work.id, fix);
     await val(w, hidden.id, work.id, fix);
+    await setCols(f, gone.id, { deleted_at: new Date() });
     const cf = `view=all&cf=${work.id}:${fix}`;
     expect(ids(await L(w, cf))).toEqual([mine.id]);
     expect(ids(await listOk(f, acct, cf))).toEqual([hidden.id]);
@@ -336,5 +340,44 @@ describe("行に追加項目の値を付ける（cf_fields）", () => {
       [...p1.data, ...p2.data].map((x) => [x.id, (x as unknown as Record<string, unknown>)["custom"]]),
     );
     expect(got).toEqual({ [a.id]: { [work.id]: fix }, [b.id]: { [work.id]: upd } });
+  });
+
+  it("K1596-API-015 view=mine の 1 回目で 0 件 × cf_fields：当たるチケットが無くても 200・data は空・数の札 counts は付く（数の行に custom を付けようとして落ちない）", async () => {
+    const w = await world();
+    const work = await fld(w, { options: ["改修", "更新"] });
+    const [fix, upd] = work.options.map((o) => o.id) as [string, string];
+    const t = await make(w);
+    await val(w, t.id, work.id, fix);
+    const p = await L(w, `view=mine&cf=${work.id}:${upd}&cf_fields=${work.id}`);
+    expect(p.data).toEqual([]);
+    expect(p.meta.next_cursor).toBeNull();
+    expect(p.meta.counts).toBeTruthy();
+    expect(p.meta.counts).toEqual((await L(w, "view=mine")).meta.counts);
+  });
+});
+
+describe("マスタから外した選択肢", () => {
+  it("K1596-API-016 マスタから外した選択肢の id が値に残っているチケットは、その id を書いても当たらない（0 件・1 つ選ぶ型もいくつも選ぶ型も）。残っている選択肢と並べると、残っている方の値のチケットだけ。選択肢を戻すと当たる", async () => {
+    const w = await world();
+    const one = await fld(w, { type: "select", options: ["残す", "外す"] });
+    const many = await fld(w, { type: "multi_select", options: ["残す", "外す"] });
+    const [keep1, drop1] = one.options.map((o) => o.id) as [string, string];
+    const [keep2, drop2] = many.options.map((o) => o.id) as [string, string];
+    const a = await make(w);
+    const b = await make(w);
+    await val(w, a.id, one.id, drop1);
+    await val(w, a.id, many.id, [drop2]);
+    await val(w, b.id, one.id, keep1);
+    await val(w, b.id, many.id, [keep2, drop2]);
+    const setOptions = (x: Fld, options: Fld["options"]) =>
+      f.admin.query("update custom_fields set options = $2::jsonb where id = $1", [x.id, JSON.stringify(options)]);
+    await setOptions(one, [one.options[0]!]);
+    await setOptions(many, [many.options[0]!]);
+    expect(ids(await L(w, `view=all&cf=${one.id}:${drop1}`)), "1 つ選ぶ型").toEqual([]);
+    expect(ids(await L(w, `view=all&cf=${many.id}:${drop2}`)), "いくつも選ぶ型").toEqual([]);
+    expect(ids(await L(w, `view=all&cf=${one.id}:${keep1}:${drop1}`))).toEqual([b.id]);
+    expect(ids(await L(w, `view=all&cf=${many.id}:${keep2}:${drop2}`))).toEqual([b.id]);
+    await setOptions(one, one.options);
+    expect(ids(await L(w, `view=all&cf=${one.id}:${drop1}`)), "戻した後").toEqual([a.id]);
   });
 });

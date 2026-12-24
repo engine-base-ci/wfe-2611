@@ -1,11 +1,14 @@
 // v1.0.7 K-1596「チケットの一覧で追加項目を絞り込みと列に出す」の第 1 段（口・絞り込み・表示設定）の画面の試験（実 Chrome・実装より先に積む）。
 //   会社の追加項目（選ぶ型）ごとに、検索条件の帯に選ぶ欄が 1 つ・「詳しく」の項目に 1 つ。表示設定の「追加項目」の組で列に選べる（既定は出さない）。
 //   追加項目のマスタは種別の口 listTicketKinds の答え（各種別の fields）から読む（口を足さない）。選んだ絞り込みは URL と口の cf（`項目:選択肢[:選択肢]` をコンマで）。
-//   列に選んだ追加項目は このブラウザに覚え（kaname.ticket-list.custom-columns）、口に cf_fields で送る（URL には出さない）。表に列を描くのは第 2 段。
+//   第 1 段では表示設定に「追加項目」の組を出さない・口に cf_fields を送らない（表に列を描く第 2 段で出す。そのときの行は K1596-UI-007・008）。
+//   マスタに無い物が入った古い cf は、マスタを読んでから 1 回だけ一覧の口を読む（一瞬の 0 件を出さない）。8 つ選んだら残りの欄は押せない形と一言。
+//   種別の口が読めない・読み中で URL に cf があるときは「追加項目：指定あり」と［外す］。
 //   口は網の手前で差し替える（f7-list-mock.ts の mockMine・この中の mockKinds が種別の口を上書き）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { kList, kOptions, kPick, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, field } from "./band-kit";
 import { KIND_QA, ME, SALES, TASK, idOf, item, mockMine, ok, queryOf, type MineMock } from "./f7-list-mock";
@@ -27,9 +30,17 @@ const TAG_A = "c2000000-0000-4000-8000-000000000001";
 const TAG_B = "c2000000-0000-4000-8000-000000000002";
 const NOTE = "c0000000-0000-4000-8000-000000000003";
 const GONE = "c9000000-0000-4000-8000-000000000009";
-const STORE = "kaname.ticket-list.custom-columns";
+const STORE_HEAD = "kaname.ticket-list.custom-columns";
+const MAX_NOTE = "追加項目で絞れるのは 8 つまでです";
 
-const F_WORK = {
+interface FieldA {
+  id: string;
+  name: string;
+  field_type: string;
+  position: number;
+  options: { id: string; name: string; position: number }[];
+}
+const F_WORK: FieldA = {
   id: WORK,
   name: "作業の区分",
   field_type: "select",
@@ -39,7 +50,7 @@ const F_WORK = {
     { id: SKILL, name: "スキルの更新", position: 2 },
   ],
 };
-const F_TAGS = {
+const F_TAGS: FieldA = {
   id: TAGS,
   name: "札",
   field_type: "multi_select",
@@ -49,8 +60,7 @@ const F_TAGS = {
     { id: TAG_B, name: "B", position: 2 },
   ],
 };
-const F_NOTE = { id: NOTE, name: "メモ", field_type: "short_text", position: 3, options: [] };
-type FieldA = typeof F_WORK | typeof F_NOTE;
+const F_NOTE: FieldA = { id: NOTE, name: "メモ", field_type: "short_text", position: 3, options: [] };
 const WITH_FIELDS: FieldA[][] = [
   [F_WORK, F_NOTE],
   [F_WORK, F_TAGS],
@@ -58,11 +68,38 @@ const WITH_FIELDS: FieldA[][] = [
 const ONLY_WORK: FieldA[][] = [[F_WORK], [F_WORK]];
 const NO_FIELDS: FieldA[][] = [[], []];
 
-/** 種別の口を、追加項目（fields）つきの答えに差し替える（後から足した道すじが先に当たる）。読んだ数を覚える */
+/** 選ぶ型の追加項目を n 個（区分 1〜n・選択肢は「あり」1 つ） */
+const manyFields = (n: number): FieldA[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `ca000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    name: `区分 ${i + 1}`,
+    field_type: "select",
+    position: i + 1,
+    options: [{ id: `cb000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, name: "あり", position: 1 }],
+  }));
+
+/** 種別の口を、追加項目（fields）つきの答えに差し替える（後から足した道すじが先に当たる）。読んだ数を覚える。
+ *  fail＝その番号で失敗させる／hold()＝答えを止め、返した関数を呼ぶと答える */
 async function mockKinds(page: Page, fields: FieldA[][]) {
-  const k = { reads: 0 };
+  const k = {
+    reads: 0,
+    fail: 0,
+    gate: null as Promise<void> | null,
+    hold(): () => void {
+      let open: () => void = () => undefined;
+      k.gate = new Promise<void>((r) => (open = r));
+      return open;
+    },
+  };
   await page.route(/\/api\/v1\/ticket_kinds(\?|$)/, async (route: Route) => {
     k.reads += 1;
+    if (k.gate) await k.gate;
+    if (k.fail)
+      return route.fulfill({
+        status: k.fail,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "unavailable", code: "E-SYS-001", message: "読み込めませんでした" }),
+      });
     const data = [
       { id: TASK, name: "タスク", sections: [], fields: fields[0] ?? [] },
       { id: KIND_QA, name: "QA", sections: [], fields: fields[1] ?? [] },
@@ -83,16 +120,26 @@ const settingsBtn = (p: Page) => p.getByRole("button", { name: "表示設定", e
 const settings = (p: Page) => p.getByRole("dialog", { name: "一覧の見え方", exact: true });
 const customGroup = (p: Page) => settings(p).getByRole("group", { name: "追加項目", exact: true });
 const builder = (p: Page) => p.getByRole("region", { name: "条件を組む", exact: true });
-const stored = (p: Page) => p.evaluate((k) => window.localStorage.getItem(k), STORE);
+/** このブラウザに覚えた追加項目の列の鍵（第 1 段では 1 つも無い） */
+const storedKeys = (p: Page) =>
+  p.evaluate((head) => Object.keys(window.localStorage).filter((k) => k.startsWith(head)), STORE_HEAD);
+const unshown = (p: Page) => band(p).getByRole("group", { name: "追加項目", exact: true });
 
-async function setup(page: Page, path = ALL, o: { fields?: FieldA[][]; width?: number } = {}) {
+async function setup(
+  page: Page,
+  path = ALL,
+  o: { fields?: FieldA[][]; width?: number; fail?: number; held?: boolean } = {},
+) {
   const m = await mockMine(page);
   await mockPriorities(page);
   await mockMilestones(page);
   const k = await mockKinds(page, o.fields ?? WITH_FIELDS);
+  if (o.fail !== undefined) k.fail = o.fail;
+  const release = o.held ? k.hold() : () => undefined;
   await open(page, path, o.width ?? 1440);
+  if (o.held) return { m, k, release };
   await expect(rowsOf(page)).toHaveCount(3);
-  return { m, k };
+  return { m, k, release };
 }
 
 async function openBuilderRow(page: Page) {
@@ -177,13 +224,15 @@ test("K1596-UI-004 URL に cf を付けて直に開く：最初の一覧の口�
   expect(lastOf(m.listCalls)["cf"]).toBe(`${WORK}:${FIX},${TAGS}:${TAG_A}:${TAG_B}`);
 });
 
-test("K1596-UI-005 マスタに無い物・形の外：無い追加項目・無い選択肢・文字の型の追加項目は、マスタを読んだ後に URL と口から外れる（在る分は残る）。uuid でない cf は最初の口から送らず URL からも落とす・「読み込めませんでした。」は出ない", async ({
+test("K1596-UI-005 マスタに無い物・形の外：無い追加項目・無い選択肢・文字の型の追加項目が入った cf で開くと、マスタを読んでから在る分だけの cf で一覧の口を読む（古い cf のままの読みが 1 回も無い＝一瞬の 0 件を出さない）・URL も在る分だけ。uuid でない cf は最初の口から送らず URL からも落とす・「読み込めませんでした。」は出ない", async ({
   page,
 }) => {
   const { m } = await setup(page, `${ALL}&cf=${WORK}:${FIX}:${GONE},${GONE}:${FIX},${NOTE}:${FIX}`);
-  await expect.poll(() => lastOf(m.listCalls)["cf"]).toBe(`${WORK}:${FIX}`);
   await expectArrived(page, (u) => u.searchParams.get("cf") === `${WORK}:${FIX}`);
   await expect(work(page)).toContainText("バグ・改修・更新");
+  expect(m.listCalls.length).toBeGreaterThan(0);
+  expect(m.listCalls.map((q) => q.get("cf"))).toEqual(m.listCalls.map(() => `${WORK}:${FIX}`));
+  await expect(unshown(page)).toHaveCount(0);
   await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
 
   const other = await page.context().newPage();
@@ -211,48 +260,169 @@ test("K1596-UI-006 「詳しく」：項目に 担当者・状態・種別・期
   await expectArrived(page, (u) => u.searchParams.get("cf") === `${WORK}:${SKILL}`);
 });
 
-test("K1596-UI-007 表示設定：「追加項目」の組に会社の追加項目が全部の型で並ぶ（作業の区分・札・メモ）・既定は 1 つも入っていない（口に cf_fields が付かない）。入れると口に cf_fields=<項目の id>（入れた順）・このブラウザに覚える・URL には出ない。開き直しても入ったまま。「はじめに戻す」で全部外れ、cf_fields が口から消える", async ({
+// K1596-UI-007・008（表示設定の「追加項目」の組・cf_fields・列の覚え）は、表に列を描く第 2 段で戻す（11_tickets/K-1596.md「第 2 段に残すこと」）。
+test("K1596-UI-013 第 1 段：追加項目がある会社でも、表示設定に「追加項目」の組が出ない（一覧・自分に関わるもの）・口に cf_fields が 1 回も付かない・列の覚え（kaname.ticket-list.custom-columns…）を書かない。前に覚えた値がこのブラウザに残っていても cf_fields を送らない", async ({
   page,
 }) => {
+  await page.addInitScript(
+    ([head, ids]) => {
+      window.localStorage.setItem(head as string, ids as string);
+    },
+    [STORE_HEAD, JSON.stringify([WORK, NOTE])],
+  );
   const { m } = await setup(page);
-  expect(m.listCalls.every((q) => !q.has("cf_fields"))).toBe(true);
   await settingsBtn(page).click();
-  const boxes = customGroup(page).getByRole("checkbox");
-  await expect(boxes).toHaveCount(3);
-  for (const name of ["作業の区分", "札", "メモ"])
-    await expect(customGroup(page).getByRole("checkbox", { name, exact: true }), name).not.toBeChecked();
-  await customGroup(page).getByRole("checkbox", { name: "メモ", exact: true }).check();
-  await expect.poll(() => lastOf(m.listCalls)["cf_fields"]).toBe(NOTE);
-  await customGroup(page).getByRole("checkbox", { name: "作業の区分", exact: true }).check();
-  await expect.poll(() => lastOf(m.listCalls)["cf_fields"]).toBe(`${NOTE},${WORK}`);
-  expect(JSON.parse((await stored(page)) ?? "null")).toEqual([NOTE, WORK]);
-  expect(new URL(page.url()).searchParams.has("cf_fields")).toBe(false);
-  await expect(rowsOf(page)).toHaveCount(3);
-
-  await page.reload();
-  await expect(rowsOf(page)).toHaveCount(3);
-  await expect.poll(() => lastOf(m.listCalls)["cf_fields"]).toBe(`${NOTE},${WORK}`);
-  await settingsBtn(page).click();
-  await expect(customGroup(page).getByRole("checkbox", { name: "メモ", exact: true })).toBeChecked();
-  await expect(customGroup(page).getByRole("checkbox", { name: "札", exact: true })).not.toBeChecked();
+  await expect(settings(page).getByRole("group", { name: "表に出す列", exact: true })).toBeVisible();
+  await expect(customGroup(page)).toHaveCount(0);
+  await expect(settings(page).getByText("作業の区分")).toHaveCount(0);
   await settings(page).getByRole("button", { name: "はじめに戻す", exact: true }).click();
-  await expect(customGroup(page).getByRole("checkbox", { name: "メモ", exact: true })).not.toBeChecked();
-  await expect.poll(() => lastOf(m.listCalls)["cf_fields"]).toBeUndefined();
-  expect(JSON.parse((await stored(page)) ?? "null")).toEqual([]);
+  await page.keyboard.press("Escape");
+  await kPickMany(page, work(page), ["スキルの更新"]);
+  await expect.poll(() => lastOf(m.listCalls)["cf"]).toBe(`${WORK}:${SKILL}`);
+  expect(m.listCalls.every((q) => !q.has("cf_fields"))).toBe(true);
+  expect(await storedKeys(page)).toEqual([STORE_HEAD]);
+
+  const mine = await page.context().newPage();
+  const mm = await mockMine(mine);
+  await mockKinds(mine, WITH_FIELDS);
+  await open(mine, "/tickets");
+  await expect(rowsOf(mine)).toHaveCount(3);
+  await settingsBtn(mine).click();
+  await expect(customGroup(mine)).toHaveCount(0);
+  expect(mm.listCalls.every((q) => !q.has("cf_fields"))).toBe(true);
+  await mine.close();
 });
 
-test("K1596-UI-008 自分に関わるもの（帯の無い見え方）：表示設定を開くと「追加項目」の組が出る（種別の口は開く前と合わせて 1 回まで＝追加項目のために口を足さない）。入れると口に cf_fields", async ({
+test("K1596-UI-014 追加項目は 8 つまで：12 個ある会社で 8 つ選ぶと、まだ選んでいない 4 つの欄は押せない形になり、見える字で「追加項目で絞れるのは 8 つまでです」。口の cf は 8 つ。1 つ外すと一言が消え、残りの欄がまた押せる", async ({
   page,
 }) => {
-  const m = await mockMine(page);
-  const k = await mockKinds(page, WITH_FIELDS);
-  await open(page, "/tickets");
+  const fields = manyFields(12);
+  const chosen = fields
+    .slice(0, 7)
+    .map((f) => `${f.id}:${f.options[0]!.id}`)
+    .join(",");
+  const { m } = await setup(page, `${ALL}&cf=${chosen}`, { fields: [fields, fields] });
+  await expect(band(page).getByText(MAX_NOTE)).toHaveCount(0);
+  await expect(field(page, "区分 9")).toBeEnabled();
+  await kPickMany(page, field(page, "区分 8"), ["あり"]);
+  await expect.poll(() => (lastOf(m.listCalls)["cf"] ?? "").split(",").length).toBe(8);
+  await expect(band(page).getByText(MAX_NOTE)).toBeVisible();
+  for (const n of [9, 10, 11, 12]) await expectDisabled(field(page, `区分 ${n}`));
+  for (const n of [1, 8]) await expect(field(page, `区分 ${n}`), `区分 ${n}`).toBeEnabled();
+  await field(page, "区分 9").click({ force: true });
+  await expect(kList(page)).toBeHidden();
+  await kPickMany(page, field(page, "区分 1"), ["あり"]);
+  await expect.poll(() => (lastOf(m.listCalls)["cf"] ?? "").split(",").length).toBe(7);
+  await expect(band(page).getByText(MAX_NOTE)).toHaveCount(0);
+  await expect(field(page, "区分 9")).toBeEnabled();
+});
+
+for (const w of [320, 375, 768, 1440]) {
+  test(`K1596-UI-015 幅 ${w}：追加項目が 12 個ある会社の帯は折り返して横溢れ 0（欄は 12 個とも見える・8 つ選んだ一言が出た形でも 0）`, async ({
+    page,
+  }) => {
+    const fields = manyFields(12);
+    const chosen = fields
+      .slice(0, 8)
+      .map((f) => `${f.id}:${f.options[0]!.id}`)
+      .join(",");
+    await setup(page, `${ALL}&cf=${chosen}`, { fields: [fields, fields], width: w });
+    for (const n of [1, 12]) await expect(field(page, `区分 ${n}`), `区分 ${n}`).toBeVisible();
+    await expect(band(page).getByText(MAX_NOTE)).toBeVisible();
+    expect(await overflowX(page)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+      0,
+    );
+  });
+}
+
+test("K1596-UI-016 「詳しく」も 8 つまで：追加項目の行を 8 つ足すと、9 行目の項目の選びで残りの追加項目は押せない項目（aria-disabled）になり、見える字で一言。「この条件で見る」で口の cf は 8 つ", async ({
+  page,
+}) => {
+  const fields = manyFields(10);
+  const { m } = await setup(page, ALL, { fields: [fields, fields] });
+  await band(page).getByRole("button", { name: "詳しく", exact: true }).click();
+  const rows = builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem");
+  const add = builder(page).getByRole("button", { name: "＋ 条件", exact: true });
+  for (let i = 0; i < 8; i += 1) {
+    await add.click();
+    const row = rows.nth(i);
+    await kPick(page, row.getByRole("combobox", { name: "項目", exact: true }), `区分 ${i + 1}`);
+    await kPick(page, row.getByRole("combobox", { name: "値", exact: true }), "あり");
+  }
+  await expect(builder(page).getByText(MAX_NOTE)).toBeVisible();
+  await add.click();
+  await rows.nth(8).getByRole("combobox", { name: "項目", exact: true }).click();
+  for (const name of ["区分 9", "区分 10"])
+    await expect(kList(page).getByRole("option", { name, exact: true }), name).toHaveAttribute("aria-disabled", "true");
+  await expect(kList(page).getByRole("option", { name: "担当者", exact: true })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await rows
+    .nth(8)
+    .getByRole("button", { name: /^外す：/ })
+    .click();
+  await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
+  await expect.poll(() => (lastOf(m.listCalls)["cf"] ?? "").split(",").length).toBe(8);
+});
+
+test("K1596-UI-017 種別の口が 503 で URL に cf：帯に「追加項目：指定あり」と［外す］（何で絞っているか見える）・cf は URL に残り一覧の口の全部の読みに付く。［外す］で cf が URL と口から外れ、字とボタンが消える", async ({
+  page,
+}) => {
+  const cf = `${WORK}:${FIX}`;
+  const { m, k } = await setup(page, `${ALL}&cf=${cf}`, { fail: 503 });
+  await expect.poll(() => k.reads).toBeGreaterThan(0);
+  await expect(unshown(page)).toContainText("追加項目：指定あり");
+  await expect(work(page)).toHaveCount(0);
+  await expectArrived(page, (u) => u.searchParams.get("cf") === cf);
+  expect(m.listCalls.length).toBeGreaterThan(0);
+  expect(m.listCalls.every((q) => q.get("cf") === cf)).toBe(true);
+  await unshown(page).getByRole("button", { name: "外す", exact: true }).click();
+  await expect.poll(() => lastOf(m.listCalls)["cf"]).toBeUndefined();
+  await expectArrived(page, (u) => !u.searchParams.has("cf"));
+  await expect(unshown(page)).toHaveCount(0);
+});
+
+test("K1596-UI-018 種別の口の答えを待つ間で URL に cf：帯に「追加項目：指定あり」と［外す］が出て、一覧の口はまだ読まない（表は読み込み中の形）。答えが来ると欄に選んだ選択肢の名前・字とボタンは消え、一覧の口は cf つきで読む", async ({
+  page,
+}) => {
+  const cf = `${WORK}:${FIX}`;
+  const { m, k, release } = await setup(page, `${ALL}&cf=${cf}`, { held: true });
+  await expect.poll(() => k.reads).toBe(1);
+  await expect(unshown(page)).toContainText("追加項目：指定あり");
+  await expect(unshown(page).getByRole("button", { name: "外す", exact: true })).toBeVisible();
+  expect(m.listCalls.length).toBe(0);
+  await expect(page.getByText("条件に合う")).toHaveCount(0);
+  release();
   await expect(rowsOf(page)).toHaveCount(3);
-  await settingsBtn(page).click();
-  await expect(customGroup(page).getByRole("checkbox")).toHaveCount(3);
-  expect(k.reads).toBe(1);
-  await customGroup(page).getByRole("checkbox", { name: "札", exact: true }).check();
-  await expect.poll(() => lastOf(m.listCalls)["cf_fields"]).toBe(TAGS);
+  await expect(work(page)).toContainText("バグ・改修・更新");
+  await expect(unshown(page)).toHaveCount(0);
+  expect(m.listCalls.map((q) => q.get("cf"))).toEqual(m.listCalls.map(() => cf));
+});
+
+test("K1596-UI-019 自分に関わるもの（帯の無い見え方）に cf つきで入る：milestone_id と同じく、形の合う cf はそのまま口に付く（マスタを待たない・種別の口を cf のために呼ばない）・形の外の cf は送らず URL からも落とす・「読み込めませんでした。」は出ない", async ({
+  page,
+}) => {
+  const cf = `${WORK}:${FIX}`;
+  const m = await mockMine(page);
+  await mockKinds(page, WITH_FIELDS);
+  await open(page, `/tickets?cf=${cf}&milestone_id=${GONE}`);
+  await expect(rowsOf(page)).toHaveCount(3);
+  expect(queryOf(m.listCalls[0]!)["cf"]).toBe(cf);
+  expect(queryOf(m.listCalls[0]!)["milestone_id"]).toBe(GONE);
+  expect(queryOf(m.listCalls[0]!)["view"] ?? "mine").toBe("mine");
+  await expect(page.getByText("読み込めませんでした。")).toHaveCount(0);
+
+  const other = await page.context().newPage();
+  const mm = await mockMine(other);
+  await mockKinds(other, WITH_FIELDS);
+  await open(other, "/tickets?cf=work:fix");
+  await expect(rowsOf(other)).toHaveCount(3);
+  expect(mm.listCalls.every((q) => !q.has("cf"))).toBe(true);
+  await expectArrived(other, (u) => !u.searchParams.has("cf"));
+  await other.close();
 });
 
 /** 月（カレンダー）か棒（ガント）の読みと、期限なしの読みを分けて覚える */
@@ -351,6 +521,26 @@ test("K1596-UI-011 保存した見方：追加項目で絞って「検索条件�
     });
   const params = ((bodies[0]!["filters"] as Record<string, unknown>)["params"] ?? {}) as Record<string, unknown>;
   expect("cf_fields" in params).toBe(false);
+});
+
+test("K1596-UI-020 500 字を超える cf も保存できる：追加項目 7 つで絞って（cf は 517 字）「検索条件を保存」→ 保存の体の filters.params.cf が同じ字のまま（切らない）・小窓が閉じる・誤りの字が出ない", async ({
+  page,
+}) => {
+  const fields = manyFields(7);
+  const cf = fields.map((f) => `${f.id}:${f.options[0]!.id}`).join(",");
+  expect(cf.length).toBe(517);
+  await setup(page, `${ALL}&scope=${SALES}&cf=${cf}`, { fields: [fields, fields] });
+  const bodies = await mockSaveView(page);
+  await expect(field(page, "区分 7")).toContainText("あり");
+  await band(page).getByRole("button", { name: "検索条件を保存", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "検索条件を保存", exact: true });
+  await expect(dlg.getByRole("list", { name: "条件", exact: true })).toContainText("区分 7：あり");
+  await dlg.getByRole("textbox", { name: "名前", exact: true }).fill("7 つで絞った分");
+  await dlg.getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect.poll(() => bodies.length).toBe(1);
+  const params = ((bodies[0]!["filters"] as Record<string, unknown>)["params"] ?? {}) as Record<string, unknown>;
+  expect(params["cf"]).toBe(cf);
 });
 
 /** 頁の横の溢れ（document の scrollWidth − clientWidth）を数で測る */
