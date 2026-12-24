@@ -369,3 +369,24 @@ export function LoginBlocked({ msg, onBack }: { msg: string; onBack?: () => void
     </AuthFrame>
   );
 }
+
+/** 運営のログインの道（K-946） */
+export const OPS_LOGIN_HREF = "/ops/login";
+
+/** 運営の人がこの画面からパスキーで入ろうとした（K-1575）：中へ進めず、運営のログインへ案内する */
+export function LoginOps({ onBack }: { onBack?: () => void }) {
+  return (
+    <AuthFrame>
+      <div className="k-auth-form" data-auth="ops">
+        <h1>ログインできません</h1>
+        <ResultBox tone="bad">このパスキーは運営の場所の物です。運営のログインから入ってください</ResultBox>
+        <a className="k-btn" data-variant="primary" data-size="lg" data-act="ops-login" href={OPS_LOGIN_HREF}>
+          運営のログインへ
+        </a>
+        <Button type="button" size="lg" variant="outlined" onClick={onBack}>
+          ログインの画面に戻る
+        </Button>
+      </div>
+    </AuthFrame>
+  );
+}
