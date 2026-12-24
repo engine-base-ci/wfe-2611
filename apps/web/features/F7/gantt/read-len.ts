@@ -7,3 +7,10 @@ export function readLen(name: string): number | undefined {
   const n = Number.parseFloat(raw);
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
+
+/** セルの幅の正本の名前（日・週・月）。本体（gantt-inner）が svar に渡す幅と、キーで横に送る 1 目盛り（gantt-chart）が同じ名前を読む */
+export const CELL_WIDTH_TOKEN = {
+  day: "--k-c-gantt-cell-day-width",
+  week: "--k-c-gantt-cell-week-width",
+  month: "--k-c-gantt-cell-month-width",
+} as const;

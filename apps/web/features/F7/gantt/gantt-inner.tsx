@@ -8,12 +8,14 @@
 //   絞り込みの外の親（行の ctx・K-1592）は drag-task も update-task も false（つかんでも棒は動かず、確かめの小窓も出さない）。左の表の件名の横に「絞り込みの外」の札。
 //   横に送る（K-1592）：scrollTo の日を左の端に置く（svar の scroll-chart に、棒の位置と同じ式＝目盛りの差 × セルの幅の数を渡す）。
 //   最初に置くまでは本体を見せない（置く前の左の端の絵を一瞬も出さない）。leftRef に左の端に今見えている日を読む関数を置く
+//   目盛りがまだで置けないときは次の絵で試し直す（PLACE_FRAMES 回まで・外すときに取り消す）。それでも置けなければ見せないまま、
+//   本体が描いた知らせ（render-data・resize-chart）で置き直す（左の端の絵を黙って見せない）
 import { Gantt, Willow, type IApi, type IColumnConfig, type IScaleConfig, type ITask } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { stageTone } from "@/components/k/tone";
 import { GanttBar } from "./gantt-bar";
-import { readLen } from "./read-len";
+import { CELL_WIDTH_TOKEN, readLen } from "./read-len";
 import "../overview/tones.css";
 import "./gantt.css";
 
@@ -35,12 +37,7 @@ const SCALES: Record<GanttScale, IScaleConfig[]> = {
     { unit: "month", step: 1, format: (d: Date) => `${d.getMonth() + 1}月` },
   ],
 };
-/** セルの幅の正本の名前（日・週・月）。左の表の列の幅は週のセルと同じ名前を使う（値が同じ 72・名前を増やさない） */
-const CELL_WIDTH_TOKEN: Record<GanttScale, string> = {
-  day: "--k-c-gantt-cell-day-width",
-  week: "--k-c-gantt-cell-week-width",
-  month: "--k-c-gantt-cell-month-width",
-};
+/** 左の表の列の幅は週のセルと同じ名前を使う（値が同じ 72・名前を増やさない。セルの幅の名前は read-len.ts の CELL_WIDTH_TOKEN） */
 const COLUMN_WIDTH_TOKEN = "--k-c-gantt-cell-week-width";
 
 /** 正本から読んだ数（読めない物は入れない＝svar の既定） */
@@ -127,6 +124,9 @@ const unitMs = (scale: GanttScale): number => (scale === "day" ? 1 : scale === "
 const sameDay = (a: Date, b: Date): boolean =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
+/** 目盛りを待って置き直す絵の数（これを超えたら、本体が描いた知らせを待つ） */
+const PLACE_FRAMES = 30;
+
 /** svar の店の中の、横に送るのに使う値（型に出ていない所だけ） */
 interface ChartState {
   _scales?: { start: Date; lengthUnit: string; diff: (a: Date, b: Date, unit: string) => number };
@@ -168,23 +168,40 @@ export default function GanttInner({
     target.current = scrollTo;
   }, [fixedIds, scrollTo]);
   const [placed, setPlaced] = useState(false);
-  /** 左の端に置く日へ送る（置けたら見せる。目盛りがまだなら次の絵で） */
+  const frame = useRef<number | null>(null);
+  /** 目盛りがまだで置けていない（本体が描いた知らせで置き直す） */
+  const waiting = useRef(false);
+  /** 左の端に置く日へ送る（置けたら見せる。目盛りがまだなら次の絵で試し直す・PLACE_FRAMES 回まで） */
   const place = useCallback(() => {
-    const api = apiRef.current;
-    const want = target.current;
-    if (!api) return;
-    const left = want ? leftOf(api, want.date) : 0;
-    if (left === null) {
-      requestAnimationFrame(() => {
-        const again = apiRef.current && want ? leftOf(apiRef.current, want.date) : 0;
-        if (apiRef.current && again !== null) apiRef.current.exec("scroll-chart", { left: again });
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+    const attempt = (n: number) => {
+      const api = apiRef.current;
+      if (!api) return;
+      const want = target.current;
+      const left = want ? leftOf(api, want.date) : 0;
+      if (left !== null) {
+        waiting.current = false;
+        api.exec("scroll-chart", { left });
         setPlaced(true);
+        return;
+      }
+      waiting.current = true;
+      if (n >= PLACE_FRAMES) return;
+      frame.current = requestAnimationFrame(() => {
+        frame.current = null;
+        attempt(n + 1);
       });
-      return;
-    }
-    api.exec("scroll-chart", { left });
-    setPlaced(true);
+    };
+    attempt(0);
   }, []);
+  // 外すときに、待っている絵を取り消す
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
   const seq = scrollTo?.seq;
   // 置く日（seq）が替わったら置き直す（目盛りを替えたときは、セルの幅を読み直した後にもう一度）
   useEffect(() => {
@@ -230,6 +247,11 @@ export default function GanttInner({
       // 棒をつかんで期限を動かす以外は効かせない（口に送らず保存されない物・md は「あとに続くもの」を押せない形・D-145.9・D-151.12）：
       //   つながりを作る・行の並べ替え・svar の編集の小窓。進み具合のつまみ等の diff の無い update-task も下で止める（つまみの見た目は gantt.css で出さない）
       for (const action of ["add-link", "move-task", "show-editor"] as const) api.intercept(action, () => false);
+      // 目盛りを待ち切れずに置けていないときは、本体が描いた・大きさが決まった知らせで置き直す
+      for (const action of ["render-data", "resize-chart"] as const)
+        api.on(action, () => {
+          if (waiting.current) place();
+        });
       if (!onMove) {
         api.intercept("update-task", () => false);
         place();

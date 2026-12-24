@@ -4,13 +4,16 @@
 //   絞り込みの外の親は ids（uuid をコンマで）・fields=start_on で読む（帯の欄・言葉・scope_id は付けない）。期限なしは due=none（K-1582 のまま）。
 //   網の手前で差し替える（f7-list-mock.ts の mockMine・k1582-gantt-nodate-btn.spec.ts と同じ形）。時計は 2026-11-02 月曜 10:00 日本時間に止める。固定の待ちは使わない。
 //   日の目盛りの 1 日は 32、週の 1 週は 72（正本の gantt-cell-day・gantt-cell-week）。
+//   レビューの直し（UI-010〜013 と UI-003・006・008 の足し）：読みの回数（開いたとき・棒を動かした後は 1 行だけ・要らなくなった読みは止める）・
+//   上限を超えたら完了以外を先に・切った端の矢印・暗い画面でも見える線の色・本体に焦点を置いて左右の矢印で送る。
+//   「読み直さない」は kit.ts の quietFor で少し待ってから数える（待たずに 1 回見るだけにしない）。
 //   テストはチケットを作る人が書き、実装する人は変えない
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { kPickMany } from "../_lib/kselect";
 import { field, stageChip } from "./band-kit";
 import { ME, SALES, STAGE_DONE, SUZUKI, idOf, item, mockMine, ok, queryOf } from "./f7-list-mock";
-import { countWrites } from "./kit";
-import { open } from "./list-mock";
+import { countWrites, quietFor } from "./kit";
+import { gate, open } from "./list-mock";
 import { expectPeek, peek } from "./peek-kit";
 import { mockPriorities } from "./priorities-mock";
 
@@ -58,18 +61,29 @@ interface G {
   none: URLSearchParams[];
   /** 棒の口の答え（問い合わせから） */
   rows: (q: URLSearchParams) => Row[];
-  /** 何回目でも next_cursor を返す（上限を見る） */
+  /** 何回目でも next_cursor を返す（上限を見る）。done=false の読みだけは 2 回（150 件）で終わる */
   endless: boolean;
+  /** 棒の口の答えを 1 回の頁の件数で切る（0 は切らない）。続きの鍵は「何件目から」 */
+  pageSize: number;
+  /** 棒の口の答えを止めておく（問い合わせごと。返した約束が解けるまで答えない） */
+  hold: (q: URLSearchParams) => Promise<void> | undefined;
+  /** 今の行（PATCH で書き替わる） */
+  all: Row[];
+  patches: { id: string; body: Record<string, unknown> }[];
 }
-async function setup(page: Page, o: Partial<Pick<G, "rows" | "endless">> = {}) {
+async function setup(page: Page, o: Partial<Pick<G, "rows" | "endless" | "pageSize" | "hold">> = {}) {
   const g0: G = {
     bars: [],
     ids: [],
     none: [],
+    all: [...ALL],
+    patches: [],
+    pageSize: o.pageSize ?? 0,
+    hold: o.hold ?? (() => undefined),
     rows:
       o.rows ??
       ((q) => {
-        let out = ALL;
+        let out = g0.all;
         if (q.get("assignee_ids") === SUZUKI) out = out.filter((r) => r.assignee.id === SUZUKI);
         if (q.get("done") === "false") out = out.filter((r) => r.stage.key !== "done");
         return out;
@@ -77,7 +91,7 @@ async function setup(page: Page, o: Partial<Pick<G, "rows" | "endless">> = {}) {
     endless: o.endless ?? false,
   };
   await mockMine(page, {
-    reply: (q) => {
+    reply: async (q) => {
       if (q.get("due") === "none") {
         g0.none.push(q);
         return ok([], { next_cursor: null });
@@ -86,20 +100,52 @@ async function setup(page: Page, o: Partial<Pick<G, "rows" | "endless">> = {}) {
         g0.ids.push(q);
         const want = new Set((q.get("ids") ?? "").split(","));
         return ok(
-          ALL.filter((r) => want.has(r.id)),
+          g0.all.filter((r) => want.has(r.id)),
           { next_cursor: null },
         );
       }
       g0.bars.push(q);
+      await g0.hold(q);
       if (g0.endless) {
         const n = g0.bars.length;
         const page100 = Array.from({ length: 100 }, (_, k) =>
           g(3000 + n * 100 + k, `たくさん ${n}-${k}`, "2026-11-03", "2026-11-06"),
         );
+        // 完了以外は 150 件（2 回目の答えは 50 件で終わり）。ほか（欄なし・完了）は何回でも続く
+        if (q.get("done") === "false")
+          return q.get("cursor")
+            ? ok(page100.slice(0, 50), { next_cursor: null })
+            : ok(page100, { next_cursor: "o-1" });
         return ok(page100, { next_cursor: `c-${n}` });
       }
-      return ok(g0.rows(q), { next_cursor: null });
+      const rows = g0.rows(q);
+      if (g0.pageSize === 0) return ok(rows, { next_cursor: null });
+      const from = Number(q.get("cursor") ?? 0);
+      const to = from + g0.pageSize;
+      return ok(rows.slice(from, to), { next_cursor: to < rows.length ? String(to) : null });
     },
+  });
+  // 期限を動かす口（updateTicket）：送られた体を覚え、今の行を書き替える（k482-gantt.spec.ts と同じ形）
+  await page.route(/\/api\/v1\/tickets\/[^/?]+$/, async (route: Route) => {
+    const req = route.request();
+    if (req.method() !== "PATCH") return route.fallback();
+    const id = new URL(req.url()).pathname.split("/").pop()!;
+    const body = req.postDataJSON() as Record<string, unknown>;
+    g0.patches.push({ id, body });
+    g0.all = g0.all.map((r) =>
+      r.id === id
+        ? {
+            ...r,
+            due_on: body["due_on"] as string,
+            start_on: (body["start_on"] as string | undefined) ?? (r as { start_on?: string | null }).start_on,
+          }
+        : r,
+    );
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { changed: true } }),
+    });
   });
   await mockPriorities(page);
   await page.clock.setFixedTime(new Date(NOW));
@@ -114,6 +160,32 @@ const gridRow = (p: Page, text: string): Locator => p.locator(".wx-grid .wx-row"
 const chips = (p: Page) => p.locator(".wx-grid").getByText("絞り込みの外", { exact: true });
 const legend = (p: Page) => p.getByRole("list", { name: "状態の色", exact: true });
 const lastOf = (xs: URLSearchParams[]) => queryOf(xs[xs.length - 1] ?? new URLSearchParams());
+const body = (p: Page) => p.getByRole("group", { name: "ガントの本体（左右の矢印で横に送る）", exact: true });
+const moveDlg = (p: Page) => p.getByRole("dialog", { name: "期限を動かしますか", exact: true });
+/** 絞り込みの外の親の点線の帯（中身）と、切った端の矢印 */
+const ctxBody = (p: Page, number: string) => p.locator(`.k-f7-gantt-bar[data-ctx][title*="${number}"]`);
+const clipMark = (p: Page, number: string, side: "start" | "end") =>
+  ctxBody(p, number).locator(`.k-f7-gantt-clip[data-side="${side}"]`);
+/** 正本の色の名前（CSS 変数）を、描いた色（rgb(…)）で読む */
+const tokenColor = (p: Page, name: string) =>
+  p.evaluate((n) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${n})`;
+    document.body.append(probe);
+    const c = getComputedStyle(probe).color;
+    probe.remove();
+    return c;
+  }, name);
+/** 棒をつかんで dx（px）だけ横に動かして離す（日の目盛り・k482-gantt.spec.ts と同じ動かし方） */
+async function dragBar(page: Page, b: Locator, dx: number) {
+  const box = (await b.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y, { steps: 5 });
+  await page.mouse.move(x + dx, y, { steps: 5 });
+  await page.mouse.up();
+}
 
 /** 本体の横に送る箱（svar の .wx-chart のうち横に溢れている物）の位置と幅 */
 const chartScroll = (p: Page) =>
@@ -171,7 +243,7 @@ test("K1592-UI-002 帯で担当者［鈴木］を選ぶ：棒の口に assignee_
   for (const k of ["assignee_ids", "scope_id", "q", "done", "sort"]) expect(iq[k], k).toBeUndefined();
 });
 
-test("K1592-UI-003 絞り込みの外の親：鈴木の答えが EG-203 だけなら、ids の口を 2 回（EG-202 → その親 EG-201）読み、子の上に 新料金プランの公開 → 請求書の様式 → EG-203 の段で出す（字下げも 1 段ずつ深い）。2 つの親は「絞り込みの外」の札・点線の棒（data-ctx）・指を置くと「絞り込みの外の親：EG-201 新料金プランの公開」と動かせない旨。凡例に「絞り込みの外の親」と「1 件（ほかに絞り込みの外の親 2 件）・2026/11/5〜2026/11/12」。薄い親は期間を広げない（はみ出た側を切る）", async ({
+test("K1592-UI-003 絞り込みの外の親：鈴木の答えが EG-203 だけなら、ids の口を 2 回（EG-202 → その親 EG-201）読み、子の上に 新料金プランの公開 → 請求書の様式 → EG-203 の段で出す（字下げも 1 段ずつ深い）。2 つの親は「絞り込みの外」の札・点線の棒（data-ctx）・指を置くと「絞り込みの外の親：EG-201 新料金プランの公開」と動かせない旨。凡例に「絞り込みの外の親」と「1 件（ほかに絞り込みの外の親 2 件）・2026/11/5〜2026/11/12」。薄い親は期間を広げない（はみ出た側を切る）。切った端は点線の帯の外に矢印（端の線は点線のまま・二重にしない）。点線と凡例の見本の線の色は --k-on-surface-variant", async ({
   page,
 }) => {
   const g0 = await setup(page, {
@@ -204,6 +276,28 @@ test("K1592-UI-003 絞り込みの外の親：鈴木の答えが EG-203 だけ�
   await expect(page.locator('.k-f7-gantt-bar[data-ctx][title*="EG-201"]')).toHaveAttribute("data-clip", "both");
   await expect(page.locator('.k-f7-gantt-bar[data-ctx][title*="EG-202"]')).toHaveAttribute("data-clip", "end");
   await expect(page.locator(".k-f7-gantt-body").getByText("2026年12月")).toHaveCount(0);
+  // 切った端の矢印（下絵 gantt-range-parents）：切った側にだけ 1 つずつ・点線の帯の外・端の線は点線のまま
+  await expect(clipMark(page, "EG-201", "start")).toHaveCount(1);
+  await expect(clipMark(page, "EG-201", "end")).toHaveCount(1);
+  await expect(clipMark(page, "EG-202", "end")).toHaveCount(1);
+  await expect(clipMark(page, "EG-202", "start")).toHaveCount(0);
+  const band202 = (await ctxBody(page, "EG-202").boundingBox())!;
+  const arrow202 = (await clipMark(page, "EG-202", "end").boundingBox())!;
+  expect(arrow202.width).toBeGreaterThan(0);
+  expect(arrow202.x).toBeGreaterThanOrEqual(band202.x + band202.width - 2);
+  const band201 = (await ctxBody(page, "EG-201").boundingBox())!;
+  const arrow201 = (await clipMark(page, "EG-201", "start").boundingBox())!;
+  expect(arrow201.x + arrow201.width).toBeLessThanOrEqual(band201.x + 2);
+  const line = (l: Locator) =>
+    l.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { left: s.borderLeftStyle, right: s.borderRightStyle, color: s.borderTopColor };
+    });
+  const want = await tokenColor(page, "--k-on-surface-variant");
+  expect(await line(ctxBody(page, "EG-201"))).toEqual({ left: "dashed", right: "dashed", color: want });
+  expect(await line(ctxBody(page, "EG-202"))).toEqual({ left: "dashed", right: "dashed", color: want });
+  expect((await line(legend(page).locator(".k-f7-gantt-swatch[data-ctx]"))).color).toBe(want);
+  expect(await clipMark(page, "EG-202", "end").evaluate((el) => getComputedStyle(el).color)).toBe(want);
 });
 
 test("K1592-UI-004 絞り込みの外の親の棒は動かせない：つかんで 64 動かして離しても「期限を動かしますか」は出ず、棒の位置も同じ・書く口は 0 回。押すと ① 右の窓で開く（URL に open=EG-202）", async ({
@@ -273,8 +367,12 @@ test("K1592-UI-006 期間は一番早い開始（8/17）〜一番遅い期限（
   await expect(seg.getByRole("button", { name: "月", exact: true })).toHaveAttribute("aria-pressed", "true");
   await seg.getByRole("button", { name: "日", exact: true }).click();
   await tools(page).getByRole("button", { name: "今日", exact: true }).click();
+  await expect.poll(async () => Math.abs((await chartScroll(page))!.left - 77 * DAY)).toBeLessThanOrEqual(2);
+  // 来ないことを見る：押した後に少し待ってから数える（ids の口も増えない）
+  await quietFor(page, 500);
   expect(g0.bars.length).toBe(reads);
   expect(g0.none.length).toBe(none);
+  expect(g0.ids.length).toBe(0);
 });
 
 test("K1592-UI-007 道具に「前へ」「次へ」は無い（‹ › の字のボタンも無い）。今日・日週月・まとめ方は在る", async ({
@@ -289,16 +387,29 @@ test("K1592-UI-007 道具に「前へ」「次へ」は無い（‹ › の字�
   await expect(tools(page).getByRole("combobox", { name: "まとめ方", exact: true })).toBeVisible();
 });
 
-test("K1592-UI-008 読む上限：棒の口が何回でも next_cursor を返すとき、20 回（2,000 件）で止め、凡例の上に「多いため最初の 2,000 件だけ出しています。帯で絞ってください」（role=status）", async ({
+test("K1592-UI-008 読む上限：棒の口が何回でも next_cursor を返すとき、20 回（2,000 件）で止め、凡例の上に「多いため最初の 2,000 件だけ出しています。帯で絞ってください」（role=status）。上限を超えたら完了以外（done=false）を先に読み（150 件・2 回）、残りを完了（done=true・19 回）で 2,000 件まで埋める。凡例の数は「2,000 件」（一言と同じ書き方）。その後は読まない", async ({
   page,
 }) => {
   const g0 = await setup(page, { endless: true });
   await open(page, PATH, 1440);
   await expect(page.getByRole("status").filter({ hasText: CAP_NOTE })).toBeVisible();
-  expect(g0.bars.length).toBe(20);
-  expect(queryOf(g0.bars[19]!)["cursor"]).toBe("c-19");
-  await expect(legend(page)).toContainText("2000 件");
-  expect(g0.bars.length).toBe(20);
+  const by = (done: string | null) => g0.bars.filter((q) => q.get("done") === done);
+  expect(by(null)).toHaveLength(20);
+  expect(queryOf(by(null)[19]!)["cursor"]).toBe("c-19");
+  expect(by("false")).toHaveLength(2);
+  expect(by("true")).toHaveLength(19);
+  for (const q of [...by("false"), ...by("true")])
+    expect(queryOf(q)).toMatchObject({
+      view: "all",
+      scope_id: SALES,
+      fields: "start_on",
+      sort: "due_on",
+      limit: "100",
+    });
+  await expect(legend(page)).toContainText("2,000 件");
+  await expect(legend(page)).not.toContainText("2000 件");
+  await quietFor(page, 500);
+  expect(g0.bars.length).toBe(41);
 });
 
 test("K1592-UI-009 目盛りを替えたら、左の端に見えていた日を保つ：日の目盛りで左の端を 12/7（期間の最初 8/10 から 119 日）にして［週］を押すと、週の目盛りでも左の端は 12/7 の週（17 週 × 72）", async ({
@@ -316,6 +427,107 @@ test("K1592-UI-009 目盛りを替えたら、左の端に見えていた日を�
   await expect.poll(async () => Math.abs((await chartScroll(page))!.left - 17 * WEEK)).toBeLessThanOrEqual(WEEK / 2);
 });
 
+test("K1592-UI-010 開いたときの読みの回数：棒の答えが 3 頁（100 件ずつ・250 件）なら棒の口は 3 回だけ（続きの鍵を順に渡す）・期限なしの口は 1 回・親が答えに在るので ids の口は 0 回。その後は読まない", async ({
+  page,
+}) => {
+  const many = Array.from({ length: 250 }, (_, k) => g(1000 + k, `たくさん ${k}`, "2026-11-03", "2026-11-06"));
+  const g0 = await setup(page, { rows: () => many, pageSize: 100 });
+  await openGantt(page, g0);
+  await expect(legend(page)).toContainText("250 件");
+  expect(g0.bars.map((q) => q.get("cursor"))).toEqual([null, "100", "200"]);
+  await quietFor(page, 500);
+  expect(g0.bars.length).toBe(3);
+  expect(g0.none.length).toBe(1);
+  expect(g0.ids.length).toBe(0);
+});
+
+test("K1592-UI-011 棒を動かした後は、その 1 行だけを読み直す：EG-205 を 3 日後ろへ動かして「11/13 にする」と、PATCH 1 回の後に一覧の口は 1 回だけ（view=all・ids=EG-205 の id・fields=start_on・limit=1・帯の欄も scope_id も無い）。棒の口・期限なしの口は読み直さず、棒は右へ動き、凡例の件数と期間はそのまま", async ({
+  page,
+}) => {
+  const g0 = await setup(page);
+  await openGantt(page, g0);
+  const b = bar(page, "EG-205");
+  await expect(b).toBeVisible();
+  const x0 = (await b.boundingBox())!.x;
+  const [reads, none] = [g0.bars.length, g0.none.length];
+  await dragBar(page, b, 3 * DAY);
+  await moveDlg(page).getByRole("textbox", { name: "理由", exact: true }).fill("先方の都合で後ろへ");
+  await moveDlg(page).getByRole("button", { name: "11/13 にする", exact: true }).click();
+  await expect(moveDlg(page)).toHaveCount(0);
+  await expect.poll(() => g0.patches.length).toBe(1);
+  expect(g0.patches[0]!.id).toBe(idOf(205));
+  await expect.poll(() => g0.ids.length).toBe(1);
+  expect(queryOf(g0.ids[0]!)).toEqual({ view: "all", ids: idOf(205), fields: "start_on", limit: "1" });
+  await expect.poll(async () => (await bar(page, "EG-205").boundingBox())!.x - x0).toBeGreaterThan(2 * DAY);
+  await expect(legend(page)).toContainText("6 件・2026/8/17〜2027/1/29");
+  await quietFor(page, 500);
+  expect(g0.bars.length).toBe(reads);
+  expect(g0.none.length).toBe(none);
+  expect(g0.ids.length).toBe(1);
+});
+
+test("K1592-UI-012 要らなくなった読みは止める：棒の口（帯の欄なし）の答えを待っている間に帯の［完了以外］を押すと、待っていた読みは取り消され（網の上で止まる）、done=false の読みの答えだけが棒になる（完了の EG-206 は出ない）", async ({
+  page,
+}) => {
+  const first = gate();
+  const g0 = await setup(page, { hold: (q) => (q.get("done") === null ? first.wait : undefined) });
+  const stopped: URL[] = [];
+  page.on("requestfailed", (req) => {
+    const u = new URL(req.url());
+    if (/\/api\/v1\/tickets$/.test(u.pathname) && u.searchParams.get("sort") === "due_on") stopped.push(u);
+  });
+  await open(page, PATH, 1440);
+  await expect.poll(() => g0.bars.length).toBe(1);
+  await stageChip(page, "完了以外").click();
+  await expect.poll(() => lastOf(g0.bars)["done"]).toBe("false");
+  await expect.poll(() => stopped.length).toBe(1);
+  expect(stopped[0]!.searchParams.has("done")).toBe(false);
+  await expect(bar(page, "EG-205")).toBeVisible();
+  await expect(bar(page, "EG-206")).toHaveCount(0);
+  first.open();
+  await quietFor(page, 500);
+  await expect(bar(page, "EG-206")).toHaveCount(0);
+  expect(g0.bars.filter((q) => q.get("done") === null)).toHaveLength(1);
+});
+
+test("K1592-UI-013 キーで横に送る：道具の［まとめ方］の次の Tab で本体（名前「ガントの本体（左右の矢印で横に送る）」）に焦点が来て、輪が出る。→ で 1 日（32）右へ・← で左へ・End で右の端・Home で「今日」の位置（左の端 10/26）。↑・↓ では横に動かない。口は読み直さない", async ({
+  page,
+}) => {
+  const g0 = await setup(page);
+  await openGantt(page, g0);
+  await expect(bar(page, "EG-205")).toBeVisible();
+  const home = 77 * DAY;
+  await expect.poll(async () => Math.abs((await chartScroll(page))!.left - home)).toBeLessThanOrEqual(2);
+  const reads = g0.bars.length;
+  await tools(page).getByRole("combobox", { name: "まとめ方", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(body(page)).toBeFocused();
+  expect(await body(page).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  const at = async () => Math.round((await chartScroll(page))!.left);
+  const start = await at();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(at).toBe(start + DAY);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(at).toBe(start - DAY);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await quietFor(page, 300);
+  expect(await at()).toBe(start - DAY);
+  await page.keyboard.press("End");
+  await expect
+    .poll(async () => {
+      const s = (await chartScroll(page))!;
+      return Math.abs(s.left - (s.width - s.client));
+    })
+    .toBeLessThanOrEqual(2);
+  await page.keyboard.press("Home");
+  await expect.poll(async () => Math.abs((await at()) - home)).toBeLessThanOrEqual(2);
+  await quietFor(page, 300);
+  expect(g0.bars.length).toBe(reads);
+  expect(g0.ids.length).toBe(0);
+});
+
 test("K1592-MK-001 モック /dev/mock/f7/f7-gantt-ctx：絞り込みの外の親の行に「絞り込みの外」の札・点線の棒（data-ctx）・凡例に「絞り込みの外の親」と件数の字・道具に「前へ」「次へ」は無い", async ({
   page,
 }) => {
@@ -323,6 +535,8 @@ test("K1592-MK-001 モック /dev/mock/f7/f7-gantt-ctx：絞り込みの外の�
   await page.goto("/dev/mock/f7/f7-gantt-ctx");
   await expect(chips(page).first()).toBeVisible();
   await expect(page.locator(".k-f7-gantt-bar[data-ctx]").first()).toBeAttached();
+  // 切った端の矢印（両端で切った親 1 つ＋右の端で切った親 1 つ＝3 つ）
+  await expect(page.locator(".k-f7-gantt-bar[data-ctx] .k-f7-gantt-clip")).toHaveCount(3);
   await expect(legend(page)).toContainText("絞り込みの外の親");
   await expect(legend(page)).toContainText("ほかに絞り込みの外の親");
   for (const name of ["前へ", "次へ"]) await expect(tools(page).getByRole("button", { name }), name).toHaveCount(0);

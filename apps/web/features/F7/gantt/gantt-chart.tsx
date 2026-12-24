@@ -9,6 +9,8 @@
 //   期間（range）は画面が読んだ組から決め、本体は横に送って見る（K-1592）。「前へ」「次へ」は無い。scrollTo の日を左の端に置き（seq が替わるたび）、
 //   leftRef に左の端に今見えている日を読む関数を置く。絞り込みの外の親（行の ctx）は薄く出し、凡例に「絞り込みの外の親」・右に数と期間（summary）。
 //   上限で止めた一言（notice）は凡例の上
+//   本体の箱は焦点を置ける（Tab で届く・名前「ガントの本体（左右の矢印で横に送る）」）。箱そのものに焦点があるとき ←・→ で 1 目盛りずつ横に送り、
+//   Home は「今日」と同じ・End は右の端。中の棒・左の表に焦点があるときは何もしない（svar の上下の動きのまま）
 import dynamic from "next/dynamic";
 import type { ITask } from "@svar-ui/react-gantt";
 import {
@@ -29,6 +31,7 @@ import { stageTone } from "@/components/k/tone";
 import "../overview/tones.css";
 import "./gantt.css";
 import { CTX_LABEL } from "./gantt-period";
+import { CELL_WIDTH_TOKEN, readLen } from "./read-len";
 import type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
 
 const GanttInner = dynamic(() => import("./gantt-inner"), {
@@ -171,6 +174,15 @@ function openIdOf(target: EventTarget | null): number | null {
   return raw ? Number(raw) : null;
 }
 
+/** 本体の名前（読み上げ・下絵 gantt-range-parents） */
+export const BODY_LABEL = "ガントの本体（左右の矢印で横に送る）";
+
+/** 本体の中の、横に送る箱（svar の .wx-chart のうち横に溢れている物） */
+function scrollBoxOf(root: HTMLElement): HTMLElement | null {
+  const boxes = [...root.querySelectorAll<HTMLElement>(".wx-chart")];
+  return boxes.find((el) => el.scrollWidth > el.clientWidth) ?? null;
+}
+
 /** この距離（px）より動いた押しは、つかんで動かした物として開かない */
 const DRAG_SLOP = 4;
 
@@ -238,6 +250,23 @@ export function GanttChart(p: GanttChartProps) {
         },
       }
     : {};
+  // 本体の箱そのものに焦点があるときだけ、←・→・Home・End で横に送る（組み合わせのキーは触らない）
+  const { scale, onToday } = p;
+  const onBodyKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key === "Home") {
+      if (!onToday) return;
+      e.preventDefault();
+      onToday();
+      return;
+    }
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "End") return;
+    const box = scrollBoxOf(e.currentTarget);
+    const step = readLen(CELL_WIDTH_TOKEN[scale]);
+    if (!box || !step) return;
+    e.preventDefault();
+    box.scrollLeft = e.key === "End" ? box.scrollWidth : box.scrollLeft + (e.key === "ArrowLeft" ? -step : step);
+  };
   // 読み込み中（content）は押す物を押せない形にし、動きを呼ばない（案 B・answer=d467f54b07d4）
   const off = p.content !== undefined;
   const noDate = p.noDateCount > 0 || (p.noDateMore ?? false);
@@ -300,7 +329,16 @@ export function GanttChart(p: GanttChartProps) {
                 ) : null}
                 {p.summary ? <li className="k-f7-gantt-summary">{p.summary}</li> : null}
               </ul>
-              <div className="k-f7-gantt-body" onMouseOver={hover} onFocus={hover} {...opens}>
+              <div
+                className="k-f7-gantt-body"
+                role="group"
+                tabIndex={0}
+                aria-label={BODY_LABEL}
+                onMouseOver={hover}
+                onFocus={hover}
+                onKeyDown={onBodyKey}
+                {...opens}
+              >
                 <GanttInner
                   tasks={tasks}
                   scale={p.scale}

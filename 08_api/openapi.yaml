@@ -54342,8 +54342,11 @@ paths:
         in: query
         allowEmptyValue: true
         schema:
-          type: string
-          maxLength: 3699
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
       - name: cursor
         in: query
         allowEmptyValue: true

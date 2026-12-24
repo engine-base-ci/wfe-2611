@@ -83,6 +83,8 @@
   box-sizing: border-box;
   background: transparent;
   border: var(--k-c-state-empty-border);
+  /* 線の色は棒と同じ（暗い画面でも下地から見分けられる濃さ） */
+  border-color: var(--k-on-surface-variant);
 }
 /* 凡例の右の数と期間 */
 .k-f7-gantt-legend > .k-f7-gantt-summary {
@@ -100,6 +102,11 @@
   min-width: 0;
   height: calc(var(--k-c-gantt-scale-height) * 2 + var(--k-c-gantt-row-height) * 18);
   overflow: hidden;
+}
+/* 本体に焦点（キーで左右に送れる）：枠の内側に輪（外は親の箱が切るので内側に描く） */
+.k-f7-gantt-body:focus-visible {
+  outline: calc(var(--k-s-xs) / 2) solid var(--k-primary);
+  outline-offset: calc(var(--k-s-xs) / -2);
 }
 /* 棒をつかんで期限を動かす以外のつまみは出さない（つながりを作る・進み具合。どちらも口に送らず保存されない・K-482） */
 .k-f7-gantt-body .wx-link,
@@ -194,23 +201,38 @@
   background: transparent;
   cursor: pointer;
 }
+/* 線と矢印の色は --k-on-surface-variant（明るい画面でも暗い画面でも下地から見分けられる濃さ。--k-neutral-strong は暗い画面で薄い） */
 .k-f7-gantt-bar[data-ctx] {
   inset: var(--k-s-xs) 0;
+  overflow: visible;
   border: var(--k-c-state-empty-border);
-  border-color: var(--k-neutral-strong);
+  border-color: var(--k-on-surface-variant);
   background: transparent;
+  color: var(--k-on-surface-variant);
   cursor: pointer;
 }
-/* 期間の外へはみ出て端で切った側：その端の線を二重にして、続きがある印にする */
+/* 期間の外へはみ出て端で切った側：点線の帯を矢印 1 つ分だけ手前で止め、帯の外（期間の端との間）に矢印を置く（下絵 gantt-range-parents） */
 .k-f7-gantt-bar[data-ctx][data-clip="start"],
 .k-f7-gantt-bar[data-ctx][data-clip="both"] {
-  border-left-style: double;
-  border-left-width: var(--k-s-xs);
+  left: var(--k-s-md);
 }
 .k-f7-gantt-bar[data-ctx][data-clip="end"],
 .k-f7-gantt-bar[data-ctx][data-clip="both"] {
-  border-right-style: double;
-  border-right-width: var(--k-s-xs);
+  right: var(--k-s-md);
+}
+.k-f7-gantt-clip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--k-s-md);
+  height: var(--k-s-md);
+  margin-block: auto;
+}
+.k-f7-gantt-clip[data-side="start"] {
+  left: calc(var(--k-s-md) * -1);
+}
+.k-f7-gantt-clip[data-side="end"] {
+  right: calc(var(--k-s-md) * -1);
 }
 
 /* ---- 節目の旗：ひし形は出さず、旗の字を日の位置から ---- */
@@ -254,6 +276,7 @@
   margin-left: var(--k-s-xs);
   padding: 0 var(--k-s-xs);
   border: var(--k-c-state-empty-border);
+  border-color: var(--k-on-surface-variant);
   border-radius: var(--k-r-full);
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-label-md);
@@ -261,7 +284,7 @@
 .k-f7-gantt-stage[data-ctx] {
   background: transparent;
   color: var(--k-on-surface-variant);
-  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line-strong);
+  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-on-surface-variant);
 }
 .k-f7-gantt-stuck {
   padding: var(--k-c-list-tag-pad);

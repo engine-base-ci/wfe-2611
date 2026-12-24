@@ -39,7 +39,7 @@ QUERY_RANGES = {
         "sort": {"enum": ["due_on", "start_on", "updated_at", "created_at"]},
         "fields": {"pattern": "^(?:start_on|priority|estimate_minutes|actual_minutes|scope)(?:,(?:start_on|priority|estimate_minutes|actual_minutes|scope))*$"},
         "priority": {"pattern": "^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$"},   # K-1429：会社の優先度の key をコンマで 8 つまで（在るかは口が見ない・無い key は 0 件）
-        "ids": {"maxLength": 3699},   # K-1592：チケットの id（uuid）をコンマで 100 個まで（36 字 × 100 ＋ コンマ 99）。要素の形と数は口（query.ts の idsFilter・isUuid）が見る
+        "ids": {"maxItems": 100},   # K-1592：チケットの id（uuid の並び・*_ids と同じ形）を 100 個まで。問い合わせではコンマでつなぐ。要素の形は入口（op.ts の uuidParamIssues）、数と重なりは口（query.ts の idsFilter）が見る
     },
 }
 # 続きの鍵が形には合うが今の状態では読めないとき 409・E-LST-001（欄なし）。画面は鍵なしで最初から読み直す（汎用の 401・403・422・429 は作り手が足す）

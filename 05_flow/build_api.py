@@ -224,13 +224,13 @@ def qtype(q, table, op=None):
     if q == "limit": return {"type": "integer", "minimum": 1, "maximum": getattr(_sa, "LIST_DETAILS", {}).get(op, {}).get("limit_max", 200)}
     if q == "sort": return {"type": "string", "enum": cols} if cols else {"type": "string", "pattern": "^[a-z_][a-z0-9_]{0,62}$"}
     if q.endswith("_id"): return {"type": "string", "format": "uuid"}   # *_id は正式な uuid（scope_id も・D-129.42・K-144）
-    if q.endswith("_ids"): return {"type": "array", "items": {"type": "string", "format": "uuid"}}
+    if q.endswith("_ids") or q == "ids": return {"type": "array", "items": {"type": "string", "format": "uuid"}}   # ids：その表の行の id を並べて引く（K-1592・*_ids と同じ形）
     if q == "cursor" and op in KEY_CURSOR_OPS: return {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,200}$"}   # 鍵の文字列（base64url）
     if q == "cursor": return {"type": "string", "pattern": "^[0-9]{1,9}$"}
     return {"type": "string"}
 KEY_CURSOR_OPS = KEY_CURSOR_OPS | _D['KEY_CURSOR_OPS']   # 葉ごとの断片の分（build_api.d・K-1121）。qtype は呼ぶときにこの名前を読む
 # 問い合わせの値域（QUERY_RANGES・K-468）：qtype の形に、その口・その名前の JSON Schema の言葉を重ねる。書き間違いを黙って捨てない
-_QR = getattr(_sa, "QUERY_RANGES", {}); _QR_WORDS = {"enum", "pattern", "minLength", "maxLength", "format", "anyOf"}
+_QR = getattr(_sa, "QUERY_RANGES", {}); _QR_WORDS = {"enum", "pattern", "minLength", "maxLength", "maxItems", "format", "anyOf"}
 def _qrange(op, q):
     words = _QR.get(op, {}).get(q, {})
     if not words: return {}
