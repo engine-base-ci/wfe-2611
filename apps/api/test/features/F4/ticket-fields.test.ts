@@ -477,10 +477,12 @@ describe("K-563 分類の軸の移しと凍結", () => {
     const s = rows.find((r) => r.id === size.id)!;
     expect(s).toMatchObject({ name: "規模", field_type: "select", required: false, position: 3 });
     expect(s.options).toEqual([
-      { id: size.values[0], name: "大", position: 1 },
-      { id: size.values[1], name: "小", position: 2 },
+      { id: size.values[0], name: "大", position: 1, color_key: "gray" },
+      { id: size.values[1], name: "小", position: 2, color_key: "gray" },
     ]);
-    expect(rows.find((r) => r.id === part.id)!.options).toEqual([{ id: part.values[0], name: "残る", position: 1 }]);
+    expect(rows.find((r) => r.id === part.id)!.options).toEqual([
+      { id: part.values[0], name: "残る", position: 1, color_key: "gray" },
+    ]);
     expect(
       rows.some((r) => r.id === gone.id),
       "消した軸",

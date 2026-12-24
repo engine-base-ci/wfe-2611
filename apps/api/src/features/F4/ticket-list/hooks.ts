@@ -37,9 +37,11 @@ interface ListRow {
   title: string;
   kind_id: string;
   kind_name: string;
+  kind_color_key: string | null;
   stage_id: string;
   stage_name: string;
   stage_key: string | null;
+  stage_color_key: string | null;
   assignee_id: string | null;
   assignee_name: string | null;
   delegated_to_clone: boolean;
@@ -81,10 +83,10 @@ function afterCursor(d: SortDef): string {
   const v1 = `${cursorVal(1)}::timestamptz`;
   return `(${d.expr} ${op} ${v0} or (${d.expr} = ${v0} and (t.updated_at < ${v1} or (t.updated_at = ${v1} and ${idAfter}))))`;
 }
-/** チケットを置いたグループ { id, name, code }（K-560・いつも選ぶ）。自分に見えるグループだけ（scopes の行の守りは会社の中の全員に読ませるので
+/** チケットを置いたグループ { id, name, code, color_key }（K-560・いつも選ぶ。color_key はグループの色の鍵・無ければ null ← K-1621）。自分に見えるグループだけ（scopes の行の守りは会社の中の全員に読ませるので
  *  visible_scopes で絞る・見えなければ null）。code は頭文字 ticket_prefix（空文字・null はどちらも null） */
 const SCOPE_EXPR =
-  "(select jsonb_build_object('id', sc.id, 'name', sc.name, 'code', nullif(sc.ticket_prefix, '')) from scopes sc where sc.id = t.scope_id and sc.id = any(visible_scopes(app.user_id())))";
+  "(select jsonb_build_object('id', sc.id, 'name', sc.name, 'code', nullif(sc.ticket_prefix, ''), 'color_key', sc.color) from scopes sc where sc.id = t.scope_id and sc.id = any(visible_scopes(app.user_id())))";
 /** 見せる欄の select の式（鍵の名前 → 式）。scope はいつも選ぶので、ここでは足さない（extraFields が外す） */
 const FIELDS: Readonly<Record<FieldKey, string>> = {
   start_on: "t.start_on::text",
@@ -145,7 +147,7 @@ page as (
    order by ${orderBy(d, "t")}
    limit $8
 )
-select p.id, p.number, p.title, k.id as kind_id, k.name as kind_name, s.id as stage_id, s.name as stage_name, s.key as stage_key,
+select p.id, p.number, p.title, k.id as kind_id, k.name as kind_name, k.color_key as kind_color_key, s.id as stage_id, s.name as stage_name, s.key as stage_key, s.color_key as stage_color_key,
        m.id as assignee_id, m.display_name as assignee_name, p.delegated_to_clone,
        p.due_on::text as due_on, ${d.kind === "date" ? "p.sort_key::text" : "to_json(p.sort_key) #>> '{}'"} as sort_key,
        (p.due_on is not null and p.due_on < $2::date and s.key is distinct from 'done') as overdue,
@@ -200,8 +202,8 @@ const toItem = (r: ListRow, fields: readonly FieldKey[]) => ({
   id: r.id,
   number: r.number,
   title: r.title,
-  kind: { id: r.kind_id, name: r.kind_name },
-  stage: { id: r.stage_id, name: r.stage_name, key: r.stage_key },
+  kind: { id: r.kind_id, name: r.kind_name, color_key: r.kind_color_key },
+  stage: { id: r.stage_id, name: r.stage_name, key: r.stage_key, color_key: r.stage_color_key },
   assignee: r.assignee_id ? { id: r.assignee_id, display_name: r.assignee_name ?? "" } : null,
   delegated_to_clone: r.delegated_to_clone,
   due_on: r.due_on,

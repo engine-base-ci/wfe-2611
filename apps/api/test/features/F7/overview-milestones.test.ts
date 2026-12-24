@@ -116,8 +116,8 @@ describe("K-1497 概要の節目の進み（getScopeOverview の milestones）",
     await put(p, p.child, m);
     const [x] = await milestones(p.viewer, p.root);
     expect(Object.keys(x!).sort()).toEqual(["done", "milestone", "total"]);
-    expect(Object.keys(x!.milestone).sort()).toEqual(["due_on", "id", "name"]);
-    expect(x!.milestone).toEqual({ id: m, name: "12 月の締め", due_on: "2026-12-25" });
+    expect(Object.keys(x!.milestone).sort()).toEqual(["color_key", "due_on", "id", "name"]);
+    expect(x!.milestone).toEqual({ id: m, name: "12 月の締め", due_on: "2026-12-25", color_key: "indigo" });
     expect(Number.isInteger(x!.total) && Number.isInteger(x!.done)).toBe(true);
   });
 

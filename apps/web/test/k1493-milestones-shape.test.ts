@@ -16,6 +16,7 @@ const m = (id: string, position: number, over: Partial<In> = {}): In => ({
   due_on: "2026-12-25",
   description: null,
   position,
+  color_key: "indigo",
   ticket_count: 0,
   ...over,
 });

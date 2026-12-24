@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
 import { startSettings, type Settings, type World } from "./settings.harness.js";
 
-const KEYS = ["description", "due_on", "id", "name", "position", "ticket_count"];
+const KEYS = ["color_key", "description", "due_on", "id", "name", "position", "ticket_count"];
 interface Mile {
   id: string;
   name: string;
@@ -95,7 +95,7 @@ const changes = async (ticketId: string) =>
   ).rows;
 
 describe("節目を読む", () => {
-  it("K1490-API-001 読む：会社ができた直後は 0 件（200・data は空）。足すと鍵ちょうど 6・position・id の順・期日は YYYY-MM-DD の字・説明は字か null", async () => {
+  it("K1490-API-001 読む：会社ができた直後は 0 件（200・data は空）。足すと鍵ちょうど 7（color_key は K-1621）・position・id の順・期日は YYYY-MM-DD の字・説明は字か null", async () => {
     const w = await fresh();
     const r0 = await listRes(w);
     expect(r0.status).toBe(200);

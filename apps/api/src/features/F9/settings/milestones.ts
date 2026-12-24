@@ -16,11 +16,11 @@ import { withTenant } from "@kaname/db/context";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { fnCaller, invalidField, kindOf, settlers, unavailable } from "./fn-reply.js";
 
-/** 答えの 1 行（鍵ちょうど 6）。形は契約の生成型 TicketMilestoneSetting を 1 か所の正本にし、web の形（milestones-shape.ts）も同じ型を使う。
+/** 答えの 1 行（鍵ちょうど 7・color_key は色の鍵 ← K-1621）。形は契約の生成型 TicketMilestoneSetting を 1 か所の正本にし、web の形（milestones-shape.ts）も同じ型を使う。
  *  due_on は YYYY-MM-DD の字・description は字か null・ticket_count は edit の人にだけ数 */
 export type TicketMilestoneSetting = Required<MilestoneSettingContract>;
 
-/** 表の 1 行（答えの形から、行に無い ticket_count を除いた 5 鍵） */
+/** 表の 1 行（答えの形から、行に無い ticket_count を除いた 6 鍵） */
 export type MilestoneRow = Omit<TicketMilestoneSetting, "ticket_count">;
 
 /** 行 → 答えの形。counts が null（edit を持たない人）なら数は null、在れば無い節目は 0 */
@@ -33,11 +33,12 @@ export const toMilestoneSetting = (
   due_on: r.due_on,
   description: r.description,
   position: r.position,
+  color_key: r.color_key,
   ticket_count: counts === null ? null : (counts.get(r.id) ?? 0),
 });
 
 const LIST_SQL =
-  "select id, name, due_on::text as due_on, description, position from ticket_milestones where deleted_at is null order by position, id";
+  "select id, name, due_on::text as due_on, description, position, color_key from ticket_milestones where deleted_at is null order by position, id";
 
 const COUNTS_SQL = `select has_permission(app.user_id(), 'ticket_milestones', null, 'edit') as allowed,
        coalesce((select json_agg(json_build_array(c.milestone_id, c.ticket_count)) from app.ticket_milestone_counts() c), '[]'::json) as counts`;

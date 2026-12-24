@@ -155,7 +155,7 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
     const g = await group(w, "営業", "EM");
     const t = await make(w, { scope: g });
     const row = (await listOk(w.me, "view=all")).data.find((x) => x["id"] === t.id)!;
-    expect(row["scope"]).toEqual({ id: g, name: "営業", code: "EM" });
+    expect(row["scope"]).toEqual({ id: g, name: "営業", code: "EM", color_key: null });
     expect(keysOf(row["scope"])).toEqual(["code", "id", "name"]);
   });
 
@@ -187,7 +187,12 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
         name: rootName,
         code: "EG",
       });
-      expect(rows.find((x) => x["id"] === child.id)!["scope"], view).toEqual({ id: g, name: "営業", code: "EM" });
+      expect(rows.find((x) => x["id"] === child.id)!["scope"], view).toEqual({
+        id: g,
+        name: "営業",
+        code: "EM",
+        color_key: null,
+      });
     }
   });
 
@@ -225,7 +230,8 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
     expect(p1.meta.next_cursor).not.toBeNull();
     const p2 = await listOk(w.me, `view=all&limit=2&cursor=${encodeURIComponent(p1.meta.next_cursor!)}`);
     expect(p2.data.length).toBe(1);
-    for (const x of [...p1.data, ...p2.data]) expect(x["scope"]).toEqual({ id: g, name: "営業", code: "EM" });
+    for (const x of [...p1.data, ...p2.data])
+      expect(x["scope"]).toEqual({ id: g, name: "営業", code: "EM", color_key: null });
   });
 
   it("K560-API-006 見えないグループのチケットは行ごと出ず、そのグループの名前も頭文字も答えのどこにも出ない", async () => {
@@ -249,7 +255,7 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
     expect((before["scope"] as Row)["name"]).toBe("営業");
     await f.admin.query("update scopes set name = '営業企画' where id = $1", [g]);
     const after = (await listOk(w.me, "view=all")).data.find((x) => x["id"] === t.id)!;
-    expect(after["scope"]).toEqual({ id: g, name: "営業企画", code: "EM" });
+    expect(after["scope"]).toEqual({ id: g, name: "営業企画", code: "EM", color_key: null });
   });
 
   it("K560-API-008 グループを消した後も、担当者本人の一覧の行には scope が名前つきで出る（チケットは消えていない）", async () => {
@@ -258,7 +264,7 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
     const t = await make(w, { scope: g });
     await f.admin.query("update scopes set deleted_at = now() where id = $1", [g]);
     const row = (await listOk(w.me, "view=all")).data.find((x) => x["id"] === t.id)!;
-    expect(row["scope"]).toEqual({ id: g, name: "旧営業", code: "OS" });
+    expect(row["scope"]).toEqual({ id: g, name: "旧営業", code: "OS", color_key: null });
   });
 
   it("K560-API-009 題名で絞る・グループで絞る・番号で絞る、どの絞り込みの行にも scope が付く", async () => {
@@ -273,7 +279,7 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
     ]) {
       const p = await listOk(w.me, q);
       expect(ids(p.data), q).toEqual([t.id]);
-      expect(p.data[0]!["scope"], q).toEqual({ id: g, name: "営業", code: "EM" });
+      expect(p.data[0]!["scope"], q).toEqual({ id: g, name: "営業", code: "EM", color_key: null });
     }
   });
 });
