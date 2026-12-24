@@ -21642,9 +21642,11 @@ components:
         kind:
           type: object
           nullable: true
+          x-ref: TicketKindRef
         stage:
           type: object
           nullable: true
+          x-ref: TicketStageRef
         assignee:
           type: object
           nullable: true
@@ -21695,6 +21697,7 @@ components:
         milestone:
           type: object
           nullable: true
+          x-ref: MilestoneRef
       x-operation: getTicket
     TicketKindChoice:
       type: object
@@ -25222,6 +25225,197 @@ components:
         can:
           type: object
       x-operation: finishClaudeRun
+    TicketKindRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        color_key:
+          type: string
+          enum:
+          - gray
+          - brown
+          - red
+          - coral
+          - orange
+          - amber
+          - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
+      required:
+      - id
+      - name
+      - color_key
+      x-ref-shape: true
+      x-used-by:
+      - 'listTickets: data[].kind'
+      - 'getTicket: kind'
+    TicketStageRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+          nullable: true
+        name:
+          type: string
+        color_key:
+          type: string
+          enum:
+          - gray
+          - brown
+          - red
+          - coral
+          - orange
+          - amber
+          - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
+      required:
+      - id
+      - key
+      - name
+      - color_key
+      x-ref-shape: true
+      x-used-by:
+      - 'listTickets: data[].stage'
+      - 'getTicket: stage'
+      - 'getTicket: parent.stage'
+      - 'getScopeOverview: by_stage[].stage'
+      - 'listTicketLinks: data[].other.stage'
+      - 'listTicketLinks: meta.children[].stage'
+      - 'createTicketLink: other.stage'
+      - 'updateTicket: stage（進める・やり直す）'
+    TicketPriorityRef:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        color_key:
+          type: string
+          enum:
+          - gray
+          - brown
+          - red
+          - coral
+          - orange
+          - amber
+          - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
+      required:
+      - key
+      - name
+      - color_key
+      x-ref-shape: true
+      x-used-by:
+      - 'listTicketPriorities: data[]'
+    ScopeRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        color_key:
+          type: string
+          enum:
+          - gray
+          - brown
+          - red
+          - coral
+          - orange
+          - amber
+          - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
+          - null
+          nullable: true
+      required:
+      - id
+      - name
+      - color_key
+      x-ref-shape: true
+      x-used-by:
+      - 'listTickets: data[].scope'
+      - 'listTicketLinks: data[].other.scope'
+      - 'listTicketLinks: meta.children[].scope'
+      - 'createTicketLink: other.scope'
+    MilestoneRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        due_on:
+          type: string
+        color_key:
+          type: string
+          enum:
+          - gray
+          - brown
+          - red
+          - coral
+          - orange
+          - amber
+          - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
+      required:
+      - id
+      - name
+      - due_on
+      - color_key
+      x-ref-shape: true
+      x-used-by:
+      - 'getTicket: milestone'
+      - 'getScopeOverview: milestones[].milestone'
+      - 'listTicketMilestones: data[]'
     Error:
       type: object
       properties:

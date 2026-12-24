@@ -150,13 +150,13 @@ afterAll(async () => {
 });
 
 describe("K-560 一覧の行の scope（チケットを置いたグループ）", () => {
-  it("K560-API-001 グループ「営業」（頭文字 EM）に置いたチケットの行に scope が付く：{ id, name, code } の 3 つだけ", async () => {
+  it("K560-API-001 グループ「営業」（頭文字 EM）に置いたチケットの行に scope が付く：{ id, name, code, color_key } の 4 つだけ（色を選んでいなければ color_key は null・K-1621）", async () => {
     const w = await world();
     const g = await group(w, "営業", "EM");
     const t = await make(w, { scope: g });
     const row = (await listOk(w.me, "view=all")).data.find((x) => x["id"] === t.id)!;
     expect(row["scope"]).toEqual({ id: g, name: "営業", code: "EM", color_key: null });
-    expect(keysOf(row["scope"])).toEqual(["code", "id", "name"]);
+    expect(keysOf(row["scope"])).toEqual(["code", "color_key", "id", "name"]);
   });
 
   it("K560-API-002 頭文字が無い（null）・空文字のグループは code が null（name と id は出る）", async () => {
@@ -169,8 +169,18 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
     await f.admin.query("update scopes set ticket_prefix = null where id = $1", [gNull]);
     await f.admin.query("update scopes set ticket_prefix = '' where id = $1", [gEmpty]);
     const rows = (await listOk(w.me, "view=all")).data;
-    expect(rows.find((x) => x["id"] === a.id)!["scope"]).toEqual({ id: gNull, name: "総務", code: null });
-    expect(rows.find((x) => x["id"] === b.id)!["scope"]).toEqual({ id: gEmpty, name: "法務", code: null });
+    expect(rows.find((x) => x["id"] === a.id)!["scope"]).toEqual({
+      id: gNull,
+      name: "総務",
+      code: null,
+      color_key: null,
+    });
+    expect(rows.find((x) => x["id"] === b.id)!["scope"]).toEqual({
+      id: gEmpty,
+      name: "法務",
+      code: null,
+      color_key: null,
+    });
   });
 
   it("K560-API-003 mine にも all にも出る・親（根）と子（営業）は行ごとに自分のグループを返す（親のグループを子に写さない）", async () => {
@@ -297,7 +307,7 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect(d["link_count"]).toBe(0);
   });
 
-  it("K560-API-011 見える親がある：parent は { id, number, title, due_on, stage: { id, key, name }, visible: true }（鍵ちょうど 6・stage は 3）", async () => {
+  it("K560-API-011 見える親がある：parent は { id, number, title, due_on, stage: { id, key, name, color_key }, visible: true }（鍵ちょうど 6・stage は 4・color_key は K-1621）", async () => {
     const w = await world();
     const g = await group(w, "営業", "EM");
     const parent = await make(w, { title: "親の仕事" });
@@ -306,8 +316,14 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     const p = (await detailOk(w.me, child.id))["parent"] as Row;
     expect(keysOf(p)).toEqual(["due_on", "id", "number", "stage", "title", "visible"]);
     expect(p).toMatchObject({ id: parent.id, number: parent.number, title: "親の仕事", due_on: jst(3), visible: true });
-    expect(keysOf(p["stage"])).toEqual(["id", "key", "name"]);
-    expect(p["stage"]).toEqual({ id: parentStage["id"], key: parentStage["key"], name: parentStage["name"] });
+    expect(keysOf(p["stage"])).toEqual(["color_key", "id", "key", "name"]);
+    expect(p["stage"]).toEqual({
+      id: parentStage["id"],
+      key: parentStage["key"],
+      name: parentStage["name"],
+      color_key: parentStage["color_key"],
+    });
+    expect(typeof parentStage["color_key"]).toBe("string");
   });
 
   it("K560-API-012 3 段（祖父母・親・子）：parent は直接の親だけ（祖父母は入れ子にしない）・child_count は直接の子だけ", async () => {
@@ -449,7 +465,7 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     ])
       expect(Object.keys(d), k).toContain(k);
     expect(d["ticket"]).toMatchObject({ id: t.id, number: t.number });
-    expect(keysOf(d["kind"])).toEqual(["color", "id", "name"]);
+    expect(keysOf(d["kind"])).toEqual(["color", "color_key", "id", "name"]);
   });
 
   it("K560-API-020 別の会社の人は 404（parent・child_count・本文・項目を返さない）・ログインなしは 401", async () => {

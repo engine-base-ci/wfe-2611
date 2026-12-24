@@ -764,6 +764,11 @@ export type MyAiConnections = { connections?: string[] };
 export type AiConnectionRevoked = { revoked?: boolean };
 export type AiConnections = { connections?: string[]; capped?: boolean };
 export type ClaudeRunView = { ticket?: Record<string, unknown>; todo?: Record<string, unknown>; checks?: Record<string, unknown>; run?: Record<string, unknown> | null; busy?: Record<string, unknown> | null; can?: Record<string, unknown> };
+export type TicketKindRef = { id: string; name: string; color_key: "gray" | "brown" | "red" | "coral" | "orange" | "amber" | "sage" | "green" | "teal" | "teal-light" | "blue" | "indigo" | "violet" | "lavender" | "plum" | "pink" };
+export type TicketStageRef = { id: string; key: string | null; name: string; color_key: "gray" | "brown" | "red" | "coral" | "orange" | "amber" | "sage" | "green" | "teal" | "teal-light" | "blue" | "indigo" | "violet" | "lavender" | "plum" | "pink" };
+export type TicketPriorityRef = { key: string; name: string; color_key: "gray" | "brown" | "red" | "coral" | "orange" | "amber" | "sage" | "green" | "teal" | "teal-light" | "blue" | "indigo" | "violet" | "lavender" | "plum" | "pink" };
+export type ScopeRef = { id: string; name: string; color_key: "gray" | "brown" | "red" | "coral" | "orange" | "amber" | "sage" | "green" | "teal" | "teal-light" | "blue" | "indigo" | "violet" | "lavender" | "plum" | "pink" | null };
+export type MilestoneRef = { id: string; name: string; due_on: string; color_key: "gray" | "brown" | "red" | "coral" | "orange" | "amber" | "sage" | "green" | "teal" | "teal-light" | "blue" | "indigo" | "violet" | "lavender" | "plum" | "pink" };
 export type UpdateConversationInput = { title?: string; participant_member_ids?: string[] | null; area?: string | null; subject_type?: string | null; parent_conversation_id?: string | null; agent_session_id?: string | null; branched_from_message_id?: string | null; owner_member_id?: string | null; closed_at?: string | null; title_auto?: boolean; starred_at?: string | null; incognito?: boolean; last_read_at?: string | null; talk_kind?: string; ticket_id?: string | null };
 
 export const ENDPOINTS = [

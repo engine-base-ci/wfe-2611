@@ -373,22 +373,52 @@ describe("DB の守り", () => {
     expect(await hex()).toBe("#D17563");
     await s.f.admin.query("update ticket_kinds set color_key = 'teal-light' where id = $1", [id]);
     expect(await hex()).toBe("#3A99BA");
-    // 0071 が既定の 4 つに入れる値は新しい既定の色（K-1620）・前の 8 つの値は同じ名前の鍵・今の 16 の値はその鍵・知らない値は indigo
+    // 16 進 → 鍵：前から受けていた値は前と同じ鍵（前の 8 色は同じ名前の鍵・K-1620 で読みを寄せない）・知らない値は indigo
     const pairs: [string, string][] = [
-      ["#186F69", "teal"],
-      ["#B45309", "orange"],
-      ["#6B5B99", "red"],
-      ["#22345C", "violet"],
       ["#2F4B7C", "indigo"],
+      ["#186F69", "teal"],
+      ["#7E570D", "amber"],
+      ["#A34A3E", "coral"],
+      ["#516F46", "sage"],
+      ["#6B3F5E", "plum"],
+      ["#6B5B99", "lavender"],
       ["#537E7B", "teal-light"],
-      ["#DB6890", "pink"],
-      ["#888E97", "gray"],
+      ["#B45309", "amber"],
+      ["#6D4AA6", "lavender"],
+      ["#22345C", "indigo"],
       ["#123456", "indigo"],
+      ["#6b5b99", "lavender"],
     ];
     for (const [h, key] of pairs) {
       const got = (await s.f.admin.query<{ k: string }>("select app.ticket_kind_color_key_from_hex($1) k", [h]))
         .rows[0]!.k;
       expect(got, h).toBe(key);
+    }
+    // 今の 16 の値は、鍵 → 16 進 → 鍵で元の鍵に戻る（16 組を全部見る・16 進は 16 個とも違う値）
+    const round = (
+      await s.f.admin.query<{ key: string; hex: string; back: string }>(
+        "select key, app.tone_hex(key) as hex, app.ticket_kind_color_key_from_hex(app.tone_hex(key)) as back from app.color_keys order by position",
+      )
+    ).rows;
+    expect(round).toHaveLength(16);
+    expect(new Set(round.map((r) => r.hex)).size).toBe(16);
+    for (const r of round) {
+      expect(r.hex, r.key).toMatch(/^#[0-9A-F]{6}$/);
+      expect(r.back, r.key).toBe(r.key);
+    }
+    // 新しい会社の既定の種別は、鍵で初めの色が付く（16 進の読みでは寄せない）：タスク teal・課題 orange・QA red・会議 violet
+    const fresh = await s.world("既定の種別の色");
+    const first = (
+      await s.f.admin.query<{ name: string; color_key: string; color: string; want: string }>(
+        "select name, color_key, color, app.tone_hex(color_key) as want from ticket_kinds where tenant_id = $1 and is_builtin and name = any($2::text[])",
+        [fresh.tenantId, ["タスク", "課題", "QA", "会議"]],
+      )
+    ).rows;
+    const firstWant: Record<string, string> = { タスク: "teal", 課題: "orange", QA: "red", 会議: "violet" };
+    expect(first.length).toBeGreaterThan(0);
+    for (const r of first) {
+      expect(r.color_key, r.name).toBe(firstWant[r.name]);
+      expect(r.color, r.name).toBe(r.want);
     }
     const builtin = (
       await s.f.admin.query<{ color_key: string | null }>(

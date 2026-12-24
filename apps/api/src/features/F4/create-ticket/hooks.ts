@@ -141,8 +141,8 @@ interface DetailExtras {
   k: string[] | null;
   /** 本文・追加項目・確認項目の数・親・子とつながりの数・結果の場所（K-560・app.ticket_read_adds。見えなければ null） */
   f: TicketReadAdds | null;
-  /** 今のマイルストーン（K-1492・app.ticket_milestone_of。名前と期日はいつも今の値・due_on は YYYY-MM-DD。無い・見えなければ null） */
-  m: { id: string; name: string; due_on: string } | null;
+  /** 今のマイルストーン（K-1492・app.ticket_milestone_of。名前と期日と色はいつも今の値・due_on は YYYY-MM-DD・color_key は K-1621。無い・見えなければ null） */
+  m: { id: string; name: string; due_on: string; color_key: string } | null;
 }
 /** 詳細に足す読み（DB の app.ticket_read_adds の答え・K-560） */
 interface TicketReadAdds {
