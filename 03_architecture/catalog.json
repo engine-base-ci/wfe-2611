@@ -3876,7 +3876,7 @@
    "op": "listOpsTemplates",
    "method": "GET",
    "path": "/api/v1/ops/templates",
-   "what": "取得（distributions）— 運営のひな形（種別・状態・項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）",
+   "what": "取得（distributions）— 運営のひな形（種別・状態・追加項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）",
    "flows": [
     "F12"
    ],
@@ -4566,7 +4566,7 @@
    "op": "createTicketField",
    "method": "POST",
    "path": "/api/v1/ticket-fields",
-   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4583,7 +4583,7 @@
    "op": "updateTicketField",
    "method": "PATCH",
    "path": "/api/v1/ticket-fields/:id",
-   "what": "更新（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4600,7 +4600,7 @@
    "op": "deleteTicketField",
    "method": "DELETE",
    "path": "/api/v1/ticket-fields/:id",
-   "what": "削除（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4617,7 +4617,7 @@
    "op": "reorderTicketFields",
    "method": "POST",
    "path": "/api/v1/ticket-fields/order",
-   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4844,7 +4844,7 @@
    "op": "createTicketKind",
    "method": "POST",
    "path": "/api/v1/ticket_kinds",
-   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4861,7 +4861,7 @@
    "op": "updateTicketKind",
    "method": "PATCH",
    "path": "/api/v1/ticket_kinds/:id",
-   "what": "更新（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4878,7 +4878,7 @@
    "op": "deleteTicketKind",
    "method": "DELETE",
    "path": "/api/v1/ticket_kinds/:id",
-   "what": "削除（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4895,7 +4895,7 @@
    "op": "reorderTicketKinds",
    "method": "POST",
    "path": "/api/v1/ticket_kinds/order",
-   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5015,7 +5015,7 @@
    "op": "listTicketMilestones",
    "method": "GET",
    "path": "/api/v1/ticket_milestones",
-   "what": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5032,7 +5032,7 @@
    "op": "createTicketMilestone",
    "method": "POST",
    "path": "/api/v1/ticket_milestones",
-   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5049,7 +5049,7 @@
    "op": "updateTicketMilestone",
    "method": "PATCH",
    "path": "/api/v1/ticket_milestones/:id",
-   "what": "更新（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5066,7 +5066,7 @@
    "op": "deleteTicketMilestone",
    "method": "DELETE",
    "path": "/api/v1/ticket_milestones/:id",
-   "what": "削除（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5083,7 +5083,7 @@
    "op": "reorderTicketMilestones",
    "method": "POST",
    "path": "/api/v1/ticket_milestones/order",
-   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5100,7 +5100,7 @@
    "op": "listTicketPriorities",
    "method": "GET",
    "path": "/api/v1/ticket_priorities",
-   "what": "取得（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "取得（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5117,7 +5117,7 @@
    "op": "createTicketPriority",
    "method": "POST",
    "path": "/api/v1/ticket_priorities",
-   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5134,7 +5134,7 @@
    "op": "updateTicketPriority",
    "method": "PATCH",
    "path": "/api/v1/ticket_priorities/:id",
-   "what": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5151,7 +5151,7 @@
    "op": "deleteTicketPriority",
    "method": "DELETE",
    "path": "/api/v1/ticket_priorities/:id",
-   "what": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5168,7 +5168,7 @@
    "op": "reorderTicketPriorities",
    "method": "POST",
    "path": "/api/v1/ticket_priorities/order",
-   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5202,7 +5202,7 @@
    "op": "createTicketStage",
    "method": "POST",
    "path": "/api/v1/ticket_stages",
-   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5219,7 +5219,7 @@
    "op": "updateTicketStage",
    "method": "PATCH",
    "path": "/api/v1/ticket_stages/:id",
-   "what": "更新（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5236,7 +5236,7 @@
    "op": "deleteTicketStage",
    "method": "DELETE",
    "path": "/api/v1/ticket_stages/:id",
-   "what": "削除（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5253,7 +5253,7 @@
    "op": "reorderTicketStages",
    "method": "POST",
    "path": "/api/v1/ticket_stages/order",
-   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],

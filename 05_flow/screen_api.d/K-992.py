@@ -1,5 +1,5 @@
 # K-992 運営がひな形を読む口（listOpsTemplates・getOpsTemplate）（D-156.20・D-156.21・D-156.12・D-156.17）
-# 一覧：種別・状態・項目の 3 行（決まった並び・絞り込みも並べ替えも受けない）。1 行は 8 欄（下絵 oq-templates の 5 列）
+# 一覧：種別・状態・追加項目の 3 行（決まった並び・絞り込みも並べ替えも受けない）。1 行は 8 欄（下絵 oq-templates の 5 列）
 # 1 つ：一覧の 8 欄と、今の版の中身（items）・版の記録（versions・新しい順）
 #   took は今の版を知らせた会社が無ければ null・在れば { changed, offered }
 _ROW = {"id": "uuid", "key": "string", "name": "string?", "summary": "string", "version": "integer", "using": "integer",
@@ -14,7 +14,7 @@ QUERIES = {
     "listOpsTemplates": [],
 }
 LIST_DETAILS = {
-    "listOpsTemplates": {"sort": False, "desc": "取得（distributions）— 運営のひな形（種別・状態・項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）"},
+    "listOpsTemplates": {"sort": False, "desc": "取得（distributions）— 運営のひな形（種別・状態・追加項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）"},
 }
 
 # 一覧も 1 つも 60/min/user（G-16・K992-API-006）

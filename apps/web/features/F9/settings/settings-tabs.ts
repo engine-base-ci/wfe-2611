@@ -9,7 +9,7 @@ export function tabOf(raw: string | null | undefined): SettingsTabKey {
   return TABS.find((t) => t === raw) ?? "kinds";
 }
 
-/** 押せない形のタブか（種別はいつも動く・状態と項目は登録があるときだけ動く） */
+/** 押せない形のタブか（種別はいつも動く・状態と追加項目は登録があるときだけ動く） */
 export function isInertTab(panels: Partial<Record<SettingsTabKey, unknown>>, tab: SettingsTabKey): boolean {
   if (tab === "kinds") return false;
   return !panels[tab];

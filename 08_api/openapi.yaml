@@ -46506,7 +46506,7 @@ paths:
   /api/v1/ops/templates:
     get:
       operationId: listOpsTemplates
-      summary: 取得（distributions）— 運営のひな形（種別・状態・項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）
+      summary: 取得（distributions）— 運営のひな形（種別・状態・追加項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）
       tags:
       - distributions
       x-acts:
@@ -50224,7 +50224,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       operationId: createTicketField
-      summary: 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - custom_fields
       x-acts:
@@ -50320,7 +50320,7 @@ paths:
   /api/v1/ticket-fields/{id}:
     patch:
       operationId: updateTicketField
-      summary: 更新（ticket-fields）— チケットの設定を整える（種別・状態・項目）
+      summary: 更新（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - custom_fields
       x-acts:
@@ -50423,7 +50423,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     delete:
       operationId: deleteTicketField
-      summary: 削除（ticket-fields）— チケットの設定を整える（種別・状態・項目）
+      summary: 削除（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - custom_fields
       x-acts:
@@ -50506,7 +50506,7 @@ paths:
   /api/v1/ticket-fields/order:
     post:
       operationId: reorderTicketFields
-      summary: 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - custom_fields
       x-acts:
@@ -51890,7 +51890,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       operationId: createTicketKind
-      summary: 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_kinds
       x-acts:
@@ -51982,7 +51982,7 @@ paths:
   /api/v1/ticket_kinds/{id}:
     patch:
       operationId: updateTicketKind
-      summary: 更新（ticket_kinds）— チケットの設定を整える（種別・状態・項目）
+      summary: 更新（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_kinds
       x-acts:
@@ -52086,7 +52086,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     delete:
       operationId: deleteTicketKind
-      summary: 削除（ticket_kinds）— チケットの設定を整える（種別・状態・項目）
+      summary: 削除（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_kinds
       x-acts:
@@ -52175,7 +52175,7 @@ paths:
   /api/v1/ticket_kinds/order:
     post:
       operationId: reorderTicketKinds
-      summary: 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_kinds
       x-acts:
@@ -52775,7 +52775,7 @@ paths:
   /api/v1/ticket_milestones:
     get:
       operationId: listTicketMilestones
-      summary: 取得（ticket_milestones）— チケットの設定を整える（種別・状態・項目）
+      summary: 取得（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_milestones
       x-acts:
@@ -52876,7 +52876,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       operationId: createTicketMilestone
-      summary: 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_milestones
       x-acts:
@@ -52964,7 +52964,7 @@ paths:
   /api/v1/ticket_milestones/{id}:
     patch:
       operationId: updateTicketMilestone
-      summary: 更新（ticket_milestones）— チケットの設定を整える（種別・状態・項目）
+      summary: 更新（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_milestones
       x-acts:
@@ -53064,7 +53064,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     delete:
       operationId: deleteTicketMilestone
-      summary: 削除（ticket_milestones）— チケットの設定を整える（種別・状態・項目）
+      summary: 削除（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_milestones
       x-acts:
@@ -53166,7 +53166,7 @@ paths:
   /api/v1/ticket_milestones/order:
     post:
       operationId: reorderTicketMilestones
-      summary: 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_milestones
       x-acts:
@@ -53256,7 +53256,7 @@ paths:
   /api/v1/ticket_priorities:
     get:
       operationId: listTicketPriorities
-      summary: 取得（ticket_priorities）— チケットの設定を整える（種別・状態・項目）
+      summary: 取得（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_priorities
       x-acts:
@@ -53359,7 +53359,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       operationId: createTicketPriority
-      summary: 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_priorities
       x-acts:
@@ -53447,7 +53447,7 @@ paths:
   /api/v1/ticket_priorities/{id}:
     patch:
       operationId: updateTicketPriority
-      summary: 更新（ticket_priorities）— チケットの設定を整える（種別・状態・項目）
+      summary: 更新（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_priorities
       x-acts:
@@ -53547,7 +53547,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     delete:
       operationId: deleteTicketPriority
-      summary: 削除（ticket_priorities）— チケットの設定を整える（種別・状態・項目）
+      summary: 削除（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_priorities
       x-acts:
@@ -53641,7 +53641,7 @@ paths:
   /api/v1/ticket_priorities/order:
     post:
       operationId: reorderTicketPriorities
-      summary: 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_priorities
       x-acts:
@@ -53828,7 +53828,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       operationId: createTicketStage
-      summary: 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_stages
       x-acts:
@@ -53916,7 +53916,7 @@ paths:
   /api/v1/ticket_stages/{id}:
     patch:
       operationId: updateTicketStage
-      summary: 更新（ticket_stages）— チケットの設定を整える（種別・状態・項目）
+      summary: 更新（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_stages
       x-acts:
@@ -54016,7 +54016,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     delete:
       operationId: deleteTicketStage
-      summary: 削除（ticket_stages）— チケットの設定を整える（種別・状態・項目）
+      summary: 削除（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_stages
       x-acts:
@@ -54105,7 +54105,7 @@ paths:
   /api/v1/ticket_stages/order:
     post:
       operationId: reorderTicketStages
-      summary: 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）
+      summary: 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）
       tags:
       - ticket_stages
       x-acts:
