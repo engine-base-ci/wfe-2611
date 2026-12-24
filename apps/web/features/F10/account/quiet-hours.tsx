@@ -144,7 +144,6 @@ export function QuietRow({ value, onChange, failed, sample }: QuietRowProps) {
               size="sm"
               checked={v.holidays}
               onChange={(ev) => set({ ...v, holidays: ev.currentTarget.checked })}
-              data-choice="f10-notify"
             >
               祝日も
             </Checkbox>
