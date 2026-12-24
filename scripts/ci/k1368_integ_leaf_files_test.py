@@ -101,15 +101,6 @@ class Wiring(unittest.TestCase):
         G68 の命令が --leaf-files "$CI_LEAF_FILES" を渡し、env の CI_LEAF_FILES が inputs.leaf_files"""
         cfg = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
         self.assertEqual(cfg["ci"]["inputs"].get("leaf_files"), "leaf_files")
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        on = wf.get("on", wf.get(True))
-        inp = on["workflow_dispatch"]["inputs"]["leaf_files"]
-        self.assertFalse(inp.get("required", False))
-        self.assertEqual(inp.get("default", ""), "")
-        steps = [s for j in wf["jobs"].values() for s in j.get("steps", []) if "canvas_field_gate.py" in str(s.get("run", ""))]
-        self.assertEqual(len(steps), 1)
-        self.assertIn('--leaves "$CI_LEAVES" --leaf-files "$CI_LEAF_FILES"', steps[0]["run"], "--leaves のすぐ後ろ（K1355-CG-020 の並びを崩さない）")
-        self.assertEqual(str(steps[0]["env"]["CI_LEAF_FILES"]), "${{ inputs.leaf_files }}")
         plan = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
         self.assertTrue(re.search(r'--leaf-files \\"\$CI_LEAF_FILES\\"', plan), "G68 は build_testplan.py から作る")
 

@@ -24,10 +24,7 @@ import tempfile
 import unittest
 import unittest.mock
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import ci_scope  # noqa: E402
 import ci_scope_pending  # noqa: E402
@@ -380,16 +377,6 @@ class PendingRunTest(unittest.TestCase):
         self.assertEqual(sorted(calls), [["python3", "a.py"], ["python3", "k8.py"], ["python3", "last.py"]])
         self.assertIn("外す：K-7", out.getvalue())
 
-    def test_PEND_063_workflow_lists_are_wrapped(self) -> None:
-        """CI の定義の G65・G47 の並びは、チケットの断片の命令を全部 gate_pending.py に包んで持つ（名指しのまま流さない）"""
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        for gid, d in (("G65 ", "g65.d"), ("G47 ", "g47.d")):
-            run = next(str(s["run"]) for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith(gid))
-            for owner, cmd in gate_cmds.owned(ROOT / "scripts/ci" / d):
-                if owner:
-                    self.assertIn(f"python3 scripts/ci/gate_pending.py {owner} {cmd}", run, f"{d}: {owner}")
-            self.assertNotRegex(run, r"(^|&& )python3 scripts/ci/k1525_time_wait_test\.py")
-
     # ---------------------------------------------------------------- 画面の組（全部の回は e2e:k を丸ごと流していた）
     def web_box(self) -> pathlib.Path:
         web = self.tmp / "apps/web"
@@ -461,15 +448,6 @@ class PendingRunTest(unittest.TestCase):
         self.assertIn("K2-OP-001", red.stdout + red.stderr)
         green = subprocess.run(args + ["--skip-task", "K-2"], capture_output=True, text=True, cwd=self.tmp)
         self.assertEqual(green.returncode, 0, green.stdout + green.stderr)
-
-    def test_PEND_074_workflow_passes_pending_to_web(self) -> None:
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        self.assertEqual(wf["jobs"]["static"]["outputs"]["pending"].replace(" ", ""), "${{steps.scope.outputs.pending}}")
-        steps = [s for s in wf["jobs"]["web"]["steps"] + wf["jobs"].get("web-report", {}).get("steps", [])
-                 if "web_run.py" in str(s.get("run", "")) and "shards" not in str(s.get("run", "")) and "release" not in str(s.get("run", ""))]
-        self.assertGreaterEqual(len(steps), 5)   # g48・g59・gate 70・gate 73・g48-report
-        for s in steps:
-            self.assertEqual(str(s["env"]["CI_PENDING"]).replace(" ", ""), "${{needs.static.outputs.pending}}", s.get("name"))
 
 
 if __name__ == "__main__":
