@@ -93,7 +93,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: web-build, path: apps/web/.next-prod/, include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
 
-  # ③ 統合（本物のブラウザ・本物の口・本物の DB。組み立てた画面の上で、36 組に分けて同時に）
+  # ③ 統合（本物のブラウザ・本物の口・本物の DB。組み立てた画面の上で、実測の秒数で均した 20 組に分けて同時に。
+  #   同時に流せる組は 20 本まで（置き場の上限）なので、組を 20 より増やすと後ろの組が待って遅くなる。K-1577）
   integration:
     needs: [build]
     runs-on: ubuntu-24.04
@@ -101,7 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -142,8 +143,8 @@ jobs:
           cat "$RUNNER_TEMP/web.log"; exit 1
       - name: Bridge を組み立てる（Bridge の通しの試験が使う）
         run: pnpm --filter @kaname/bridge build
-      - name: 統合の試験（${{ matrix.shard }}/36・1 ファイルずつ別々に流す）
-        env: { SHARD: "${{ matrix.shard }}" }
+      - name: 統合の試験（${{ matrix.shard }}/20・1 ファイルずつ別々に流す）
+        env: { SHARD: "${{ matrix.shard }}", SHARDS: '20' }
         run: bash .github/ci/new-ci/integration.sh
       - uses: actions/upload-artifact@v4
         if: ${{ failure() }}
