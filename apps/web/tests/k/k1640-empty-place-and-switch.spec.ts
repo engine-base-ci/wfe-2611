@@ -1,4 +1,4 @@
-// K-1578「空の表示の置き方を 1 つにそろえる・ナレッジの『ページ｜管理』はいまの面だけ選ばれた色」の画面の試験（実 Chrome）。
+// K-1640「空の表示の置き方を 1 つにそろえる・ナレッジの『ページ｜管理』はいまの面だけ選ばれた色」の画面の試験（実 Chrome）。
 //   空の表示（components/k の Empty）は、外枠の本文（#k-main）に対して左右に同じ余白を持ち、残りの幅いっぱいに出る。
 //   カレンダーとガントの空は、上の絞り込みの帯と左右がそろう。届いた依頼（/requests）の空と失敗は、頁の枠と見出しの中に出る。
 //   同じ形：共通のタブ（components/k の Tabs）も、選んだタブだけ選ばれた形になる。
@@ -70,7 +70,7 @@ const TITLE = {
 const band = (page: Page) => page.locator("#k-main .k-list-main > *").first();
 
 for (const width of [1440, 1024] as const) {
-  test(`K1578-UI-001 幅 ${width}：届いた依頼の空は、本文の端にくっつかず、カレンダーの空と同じ左右の余白で幅いっぱいに出る（見出し「届いた依頼」の下）`, async ({
+  test(`K1640-UI-001 幅 ${width}：届いた依頼の空は、本文の端にくっつかず、カレンダーの空と同じ左右の余白で幅いっぱいに出る（見出し「届いた依頼」の下）`, async ({
     page,
   }) => {
     await openEmptyView(page, "calendar", width);
@@ -88,7 +88,7 @@ for (const width of [1440, 1024] as const) {
   });
 
   for (const view of ["calendar", "gantt"] as const) {
-    test(`K1578-UI-002 幅 ${width}・${view}：空の箱は、左に寄って縮まず、上の絞り込みの帯と左右がそろい、幅いっぱいに出る`, async ({
+    test(`K1640-UI-002 幅 ${width}・${view}：空の箱は、左に寄って縮まず、上の絞り込みの帯と左右がそろい、幅いっぱいに出る`, async ({
       page,
     }) => {
       await openEmptyView(page, view, width);
@@ -101,7 +101,7 @@ for (const width of [1440, 1024] as const) {
   }
 }
 
-test("K1578-UI-004 届いた依頼の一覧を読めない（500）ときも、失敗の箱は本文の端にくっつかず、見出し「届いた依頼」の下に出る", async ({
+test("K1640-UI-004 届いた依頼の一覧を読めない（500）ときも、失敗の箱は本文の端にくっつかず、見出し「届いた依頼」の下に出る", async ({
   page,
 }) => {
   const u = await person();
@@ -126,7 +126,7 @@ test("K1578-UI-004 届いた依頼の一覧を読めない（500）ときも、�
   ).toBeVisible();
 });
 
-test("K1578-UI-005 共通のタブ（components/k の Tabs）：選んだタブだけ選ばれた形（字の色・下の線・太さ）で、選んでいないタブと見分けられる", async ({
+test("K1640-UI-005 共通のタブ（components/k の Tabs）：選んだタブだけ選ばれた形（字の色・下の線・太さ）で、選んでいないタブと見分けられる", async ({
   page,
 }) => {
   await page.goto("/dev/k/showcase");
@@ -147,7 +147,7 @@ test("K1578-UI-005 共通のタブ（components/k の Tabs）：選んだタブ�
   expect(a.weight).not.toBe(b.weight);
 });
 
-test("K1578-UI-003 ナレッジの「ページ｜管理」：いまの面のタブだけ選ばれた色（地の色・字の色・太さ）で、もう一方と見分けられる。面を替えると入れ替わる", async ({
+test("K1640-UI-003 ナレッジの「ページ｜管理」：いまの面のタブだけ選ばれた色（地の色・字の色・太さ）で、もう一方と見分けられる。面を替えると入れ替わる", async ({
   page,
 }) => {
   const owner = await signupViaApi("株式会社ENGINE BASE");

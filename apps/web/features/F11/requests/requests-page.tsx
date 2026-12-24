@@ -354,7 +354,7 @@ export function RequestsPage({ id }: { id?: string }) {
     );
   }
 
-  // 一覧を読めない・見られない（401 は入口へ移る間の読み込み中）ときも、状態の箱は頁の枠の中に置く（K-1578）
+  // 一覧を読めない・見られない（401 は入口へ移る間の読み込み中）ときも、状態の箱は頁の枠の中に置く（K-1640）
   const listFailed = list.isError && listErr?.status !== 401;
   return (
     <ShellFrame screen="requests" crumbs={CRUMBS}>
