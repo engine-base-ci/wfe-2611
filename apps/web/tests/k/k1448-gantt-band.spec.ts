@@ -30,6 +30,8 @@ interface G {
   none: URLSearchParams[];
   rows: () => Record<string, unknown>[];
   noneRows: () => Record<string, unknown>[];
+  /** 書いた後の 1 行の読み直し（ids・K-1592）に返す行：日を入れた後の行（本物の口は書いた後の行を返す）。棒の読み（bars）には数えない */
+  dated: Record<string, unknown>[];
   fail: number | null;
 }
 const t = (i: number, due: string | null, start: string | null = null) =>
@@ -42,6 +44,7 @@ async function setup(page: Page, o: Partial<Pick<G, "rows" | "noneRows">> = {}) 
     none: [],
     rows: o.rows ?? (() => [t(126, "2026-11-05", "2026-11-02"), t(127, "2026-11-10")]),
     noneRows: o.noneRows ?? (() => [t(150, null)]),
+    dated: [],
     fail: null,
   };
   const m = await mockMine(page, {
@@ -49,6 +52,14 @@ async function setup(page: Page, o: Partial<Pick<G, "rows" | "noneRows">> = {}) 
       if (q.get("due") === "none") {
         g.none.push(q);
         return ok(g.noneRows(), { next_cursor: null });
+      }
+      const ids = q.get("ids");
+      if (ids !== null) {
+        const want = new Set(ids.split(","));
+        return ok(
+          g.dated.filter((r) => want.has(String(r["id"]))),
+          { next_cursor: null },
+        );
       }
       // 完了の読み：この作り物の行は棒の読みに全部返しているので、こちらは 0 件
       if (q.get("sort") === "due_on_desc") {
@@ -148,11 +159,11 @@ test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの�
   await expect(bar(page, "EG-126")).toBeVisible();
   // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
   await quietFor(page, 500);
-  expect(g.bars.length).toBe(2);
+  await expect.poll(() => g.bars.length).toBe(2);
   expect(lastOf(g.bars)["assignee_ids"]).toBe(ME);
-  expect(g.none.length).toBe(2);
+  await expect.poll(() => g.none.length).toBe(2);
   // 完了の読みも帯ごとに 1 回ずつ（帯の欄が付く）で、目盛り・「今日」では増えない
-  expect(g.fills.length).toBe(2);
+  await expect.poll(() => g.fills.length).toBe(2);
   expect(lastOf(g.fills)).toMatchObject({ assignee_ids: ME, done: "true", sort: "due_on_desc" });
 });
 
@@ -252,6 +263,8 @@ test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替�
   const { g } = await setup(page);
   await page.route(/\/api\/v1\/tickets\/[^/]+$/, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
+    // 書けた行：1 行の読み直し（ids）はこの行を返す（本物の口と同じ・K-1592）
+    g.dated = [t(150, "2026-11-12")];
     await route.fulfill({
       status: 200,
       contentType: "application/json",

@@ -159,6 +159,9 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
           }
         : r,
     );
+    // 期限なしの行に日を入れたら、その行は棒の答えに移る（本物の口と同じ。書いた後の 1 行の読み直し ids がこの行を返す・K-1592）
+    const dated = c.noDate.find((r) => r.id === id);
+    if (dated) c.rows = [...c.rows, { ...dated, due_on: body["due_on"] as string }];
     c.noDate = c.noDate.filter((r) => r.id !== id);
     return route.fulfill({
       status: 200,
@@ -253,8 +256,8 @@ test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒�
   await tools(page).getByRole("button", { name: "今日", exact: true }).click();
   // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
   await quietFor(page, 500);
-  expect(c.list.length).toBe(before);
-  expect(c.fills.length).toBe(1);
+  await expect.poll(() => c.list.length).toBe(before);
+  await expect.poll(() => c.fills.length).toBe(1);
   for (const name of ["前へ", "次へ"])
     await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);
 });

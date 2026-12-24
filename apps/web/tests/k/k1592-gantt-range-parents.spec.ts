@@ -228,6 +228,8 @@ async function openGantt(page: Page, g0: G, path = PATH) {
   await open(page, path, 1440);
   await expect.poll(() => g0.bars.length).toBeGreaterThan(0);
   await expect(tools(page).getByRole("button", { name: "今日", exact: true })).toBeEnabled();
+  // 本体を最初の位置に置き終えるまで待つ（置く前に試験が横に送ると、後から最初の位置へ置き直されて送った分が消える）
+  await expect(page.locator(".k-f7-gantt-frame[data-placed]")).toBeAttached();
 }
 
 test("K1592-UI-001 帯で絞っていない：棒の口は view=all・due_from なし・担当者の欄なし（fields=start_on・sort=due_on・limit=100）。全員分の棒（高本の EG-205・鈴木の EG-203）が出る。親は答えに在るので ids の口は 0 回・「絞り込みの外」の札も上限の一言も無い", async ({
@@ -400,9 +402,9 @@ test("K1592-UI-006 期間は一番早い開始（8/17）〜一番遅い期限（
   await expect.poll(async () => Math.abs((await chartScroll(page))!.left - 77 * DAY)).toBeLessThanOrEqual(2);
   // 来ないことを見る：押した後に少し待ってから数える（ids の口も増えない）
   await quietFor(page, 500);
-  expect(g0.bars.length).toBe(reads);
-  expect(g0.fills.length).toBe(fills);
-  expect(g0.none.length).toBe(none);
+  await expect.poll(() => g0.bars.length).toBe(reads);
+  await expect.poll(() => g0.fills.length).toBe(fills);
+  await expect.poll(() => g0.none.length).toBe(none);
   expect(g0.ids.length).toBe(0);
 });
 
@@ -438,23 +440,27 @@ test("K1592-UI-008 読む上限：完了以外（done=false）の口が何回で
   await expect(legend(page)).toContainText("2,000 件");
   await expect(legend(page)).not.toContainText("2000 件");
   await quietFor(page, 500);
-  expect(g0.bars.length).toBe(20);
+  await expect.poll(() => g0.bars.length).toBe(20);
   expect(g0.fills.length).toBe(0);
 });
 
-test("K1592-UI-009 目盛りを替えたら、左の端に見えていた日を保つ：日の目盛りで左の端を 12/7（期間の最初 8/10 から 119 日）にして［週］を押すと、週の目盛りでも左の端は 12/7 の週（17 週 × 72）", async ({
+test("K1592-UI-009 目盛りを替えたら、左の端に見えていた日を保つ：日の目盛りで左の端を 10/5（期間の最初 8/10 から 56 日）にして［週］を押すと、週の目盛りでも左の端は 10/5 の週（8 週 × 72）", async ({
   page,
 }) => {
   const g0 = await setup(page);
   await openGantt(page, g0);
   await expect(bar(page, "EG-205")).toBeVisible();
-  await scrollChart(page, 119 * DAY);
-  await expect.poll(async () => (await chartScroll(page))!.left).toBe(119 * DAY);
+  // 左の端に置く日は、週の目盛りでも左の端まで送れる所から選ぶ（期間の終わりに近い日は、週の目盛りでは本体の幅より右に残りが無く、右の端で止まる）
+  await scrollChart(page, 56 * DAY);
+  await expect.poll(async () => (await chartScroll(page))!.left).toBe(56 * DAY);
   await tools(page)
     .getByRole("group", { name: "目盛り", exact: true })
     .getByRole("button", { name: "週", exact: true })
     .click();
-  await expect.poll(async () => Math.abs((await chartScroll(page))!.left - 17 * WEEK)).toBeLessThanOrEqual(WEEK / 2);
+  await expect.poll(async () => Math.abs((await chartScroll(page))!.left - 8 * WEEK)).toBeLessThanOrEqual(WEEK / 2);
+  // 右の端で止まった位置ではない（送れる残りがある）
+  const s = (await chartScroll(page))!;
+  expect(s.width - s.client - s.left).toBeGreaterThan(WEEK);
 });
 
 test("K1592-UI-010 開いたときの読みの回数：完了以外の答えが 3 頁（100 件ずつ・250 件）・完了が 0 件なら、棒の口は 3 回（続きの鍵を順に渡す）と完了の口 1 回（done=true・sort=due_on_desc）だけ・期限なしの口は 1 回・親が答えに在るので ids の口は 0 回。その後は読まない", async ({
@@ -468,9 +474,9 @@ test("K1592-UI-010 開いたときの読みの回数：完了以外の答えが 
   expect(g0.bars.every((q) => q.get("done") === "false" && q.get("sort") === "due_on")).toBe(true);
   expect(g0.fills.map((q) => [q.get("done"), q.get("cursor")])).toEqual([["true", null]]);
   await quietFor(page, 500);
-  expect(g0.bars.length).toBe(3);
-  expect(g0.fills.length).toBe(1);
-  expect(g0.none.length).toBe(1);
+  await expect.poll(() => g0.bars.length).toBe(3);
+  await expect.poll(() => g0.fills.length).toBe(1);
+  await expect.poll(() => g0.none.length).toBe(1);
   expect(g0.ids.length).toBe(0);
 });
 
@@ -488,7 +494,7 @@ test("K1592-UI-011 棒を動かした後は、その 1 行だけを読み直す�
   await moveDlg(page).getByRole("button", { name: "11/13 にする", exact: true }).click();
   await expect(moveDlg(page)).toHaveCount(0);
   await expect.poll(() => g0.patches.length).toBe(1);
-  expect(g0.patches[0]!.id).toBe(idOf(205));
+  await expect.poll(() => g0.patches[0]?.id).toBe(idOf(205));
   await expect.poll(() => g0.ones.length).toBe(1);
   expect(queryOf(g0.ones[0]!)).toEqual({
     view: "all",
@@ -500,10 +506,10 @@ test("K1592-UI-011 棒を動かした後は、その 1 行だけを読み直す�
   await expect.poll(async () => (await bar(page, "EG-205").boundingBox())!.x - x0).toBeGreaterThan(2 * DAY);
   await expect(legend(page)).toContainText("6 件・2026/8/17〜2027/1/29");
   await quietFor(page, 500);
-  expect(g0.bars.length).toBe(reads);
-  expect(g0.fills.length).toBe(fills);
-  expect(g0.none.length).toBe(none);
-  expect(g0.ones.length).toBe(1);
+  await expect.poll(() => g0.bars.length).toBe(reads);
+  await expect.poll(() => g0.fills.length).toBe(fills);
+  await expect.poll(() => g0.none.length).toBe(none);
+  await expect.poll(() => g0.ones.length).toBe(1);
   expect(g0.ids.length).toBe(0);
 });
 
@@ -530,7 +536,7 @@ test("K1592-UI-012 要らなくなった読みは止める：最初の棒の口�
   first.open();
   await quietFor(page, 500);
   await expect(bar(page, "EG-206")).toHaveCount(0);
-  expect(g0.bars).toHaveLength(2);
+  await expect.poll(() => g0.bars.length).toBe(2);
   // 止めた読みは続き（完了の口）へ進まない・帯の読み（完了の欄つき）は完了を読まない
   expect(g0.fills).toHaveLength(0);
 });
@@ -569,7 +575,7 @@ test("K1592-UI-013 キーで横に送る：道具の［まとめ方］の次の 
   await page.keyboard.press("Home");
   await expect.poll(async () => Math.abs((await at()) - home)).toBeLessThanOrEqual(2);
   await quietFor(page, 300);
-  expect(g0.bars.length).toBe(reads);
+  await expect.poll(() => g0.bars.length).toBe(reads);
   expect(g0.ids.length).toBe(0);
 });
 
