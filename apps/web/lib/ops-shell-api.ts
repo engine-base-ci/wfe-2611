@@ -106,6 +106,14 @@ async function askOpsShell(token: string | null): Promise<OpsShellResult> {
   return { kind: "failed" }; // 503・403 E-AUTH-010 ほか：数だけ出さない
 }
 
+/** この印が運営のセッションか（K-1575）。顧客のログインの画面が、入れた印を顧客の画面へ送る前に見る。
+ *  運営の外枠の口が読めた（ok）・パスキーを付けるだけのセッション（setup）が運営。401・403 FORBIDDEN・網が切れた・ほかの失敗は運営と見ない。
+ *  この PC の運営の印（shell-view）は書かない・消さない（外枠の読み直しではないため） */
+export async function isOpsSession(token: string): Promise<boolean> {
+  const r = await askOpsShell(token);
+  return r.kind === "ok" || r.kind === "setup";
+}
+
 export const OPS_WORKSPACES_PATH = "/api/v1/ops/workspaces";
 
 /** 一覧の口の結果：読めた（data はそのまま・形は頁が確かめる）／入り直し／それ以外の失敗 */

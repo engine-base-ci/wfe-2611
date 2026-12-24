@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { Shell, MeSub, Toaster } from "@/components/k";
 import type { ServiceIncident } from "@/components/k/auth-parts";
-import { LoginAdded, LoginBlocked, LoginCode, LoginMain, LoginRecover } from "@/features/F1/login/views";
+import { LoginAdded, LoginBlocked, LoginCode, LoginMain, LoginOps, LoginRecover } from "@/features/F1/login/views";
 import { PasswordReset } from "@/features/F1/password-reset/views";
 import { HelpView } from "@/features/F1/help/help-view";
 import { waitText } from "@/features/F1/sign-up/wait-text";
@@ -120,6 +120,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "login-other-account", screen: "login", label: "別のアカウントでログイン中", ticket: "K-317" },
   { id: "login-status-incident", screen: "login", label: "いまの様子：障害", ticket: "K-317" },
   { id: "login-status-both", screen: "login", label: "いまの様子：障害とメンテナンス", ticket: "K-317" },
+  { id: "login-ops", screen: "login", label: "運営の人のパスキー：運営のログインへ案内", ticket: "K-1575" },
   { id: "reset-ask", screen: "password-reset", label: "再設定：メールを入れる", ticket: "K-320" },
   { id: "reset-ask-error", screen: "password-reset", label: "再設定：メールの形が違う", ticket: "K-320" },
   { id: "reset-sent", screen: "password-reset", label: "再設定：送りました（60 秒待つ）", ticket: "K-320" },
@@ -297,6 +298,8 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
       return (
         <LoginBlocked msg="このワークスペースは、いま止められています。データは残っています。管理者か運営に連絡してください" />
       );
+    case "login-ops":
+      return <LoginOps />;
     case "login-pk-failed":
       return <LoginMain passkeyFailed />;
     case "login-pk-unsupported":
