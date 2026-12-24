@@ -117,11 +117,21 @@
 .k-f7-gantt-frame {
   height: 100%;
 }
-/* 置くまで見せない。中の物にも直に当てる：枠だけに当てると、動きを減らす設定（globals.css が全部の物の transition を 0.01ms にする）のとき
-   見える・見えないが親から子へ 1 段ずつ 1 絵かけて伝わり、棒が出そろうまで 0.2 秒ほど遅れる（下絵と比べる試験が棒 0 本と読んだ） */
-.k-f7-gantt-frame:not([data-placed]),
-.k-f7-gantt-frame:not([data-placed]) * {
+/* 置くまで見せない（見えない間は試験も人も棒に触れない）。
+   動きを減らす設定のとき、globals.css は全部の物の transition を 0.01ms にする（0 ではない）。すると見える・見えないの切り替わりが
+   物ごとに 1 絵ずつ遅れ、親から子へ 1 段ずつ伝わる（中の物に直に visibility を当てても、親の値を受け取るのは同じなので遅れる）。
+   深い所の字（旗の印 ⚑ など）は名前より後に出て、下絵と比べる試験がその途中を読んだ（K482-UI-020・K1496-UI-010）。
+   本体の中だけは、動きを減らす設定のとき transition を 0 にする（切り替わりが 1 絵で中の全部に届く・動きが無いのは同じ） */
+.k-f7-gantt-frame:not([data-placed]) {
   visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-f7-gantt-frame,
+  .k-f7-gantt-frame *,
+  .k-f7-gantt-frame *::before,
+  .k-f7-gantt-frame *::after {
+    transition-duration: 0s !important;
+  }
 }
 .k-f7-gantt-body .wx-willow-theme {
   height: 100%;
