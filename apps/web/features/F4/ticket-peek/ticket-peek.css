@@ -21,7 +21,8 @@
   flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
-  background: var(--k-card);
+  /* 地は中の詳細（.k-root＝頁の地）と同じ色。白にすると、中身の下と下の余白に白と灰の境目が出る（K-1579） */
+  background: var(--k-page);
   color: var(--k-on-surface);
   font-family: var(--k-font);
   font-size: var(--k-text-body);
@@ -51,6 +52,8 @@
   gap: var(--k-s-xs);
   padding: var(--k-s-sm) var(--k-s-md);
   border-bottom: var(--k-c-peek-head-border);
+  /* 頭の帯は外枠の上の帯と同じ白のまま（地を頁の色にしたので、ここで持つ・K-1579） */
+  background: var(--k-card);
 }
 .k-peek-head-end {
   margin-left: auto;
@@ -120,6 +123,11 @@
 .k-peek[data-place="center"] .k-list-detail-title {
   font-size: var(--k-text-h1);
   line-height: var(--k-lh-h1);
+}
+
+/* 窓の中のやり取りの書く欄：周りと同じ地にする（白い帯にしない）。打つ箱（.k-talk-box）は入力欄なので白のまま（K-1579） */
+.k-peek-body .k-talk-composer {
+  background: transparent;
 }
 
 /* 窓の中の部品が開くメニュー・選ぶ欄（置き場 .k-popup-layer・Base UI は body の下に出す）は、窓が在る間だけ窓より上に出す（正本の popup-layer-peek） */
