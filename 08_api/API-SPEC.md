@@ -276,8 +276,8 @@
 | EP-261 | GET | `/api/v1/shell` | 取得（shell）— 見え方を切り替える（一覧と詳細・カレンダー・ガント | A58 | 1 | member |  | 401 403 422 429 403 403 503 |
 | EP-262 | PATCH | `/api/v1/test_specs/:id` | 更新（test_specs）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 422 409 409 409 409 503 413 429 502 403 403 503 |
 | EP-263 | DELETE | `/api/v1/test_specs/:id` | 削除（test_specs）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 422 409 409 503 429 502 403 403 503 |
-| EP-264 | GET | `/api/v1/ticket-field-master` | 取得（custom_fields）— 会社の項目を並びの順に全部見る（型 | A118 | 1 | member |  | 401 403 422 503 429 403 403 503 |
-| EP-265 | GET | `/api/v1/ticket-fields` | 取得（custom_fields）— その種別で出す会社の項目を並びの順 | A103 | 1 | member |  | 401 403 422 404 429 403 403 503 |
+| EP-264 | GET | `/api/v1/ticket-field-master` | 取得（custom_fields）— 追加項目を並びの順に全部見る（型・ | A118 | 1 | member |  | 401 403 422 503 429 403 403 503 |
+| EP-265 | GET | `/api/v1/ticket-fields` | 取得（custom_fields）— その種別で出す追加項目を並びの順に | A103 | 1 | member |  | 401 403 422 404 429 403 403 503 |
 | EP-266 | POST | `/api/v1/ticket-fields` | 作成・実行（ticket-fields）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 404 409 503 413 429 403 403 503 |
 | EP-267 | PATCH | `/api/v1/ticket-fields/:id` | 更新（ticket-fields）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 409 409 503 413 429 403 403 503 |
 | EP-268 | DELETE | `/api/v1/ticket-fields/:id` | 削除（ticket-fields）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 503 429 403 403 503 |

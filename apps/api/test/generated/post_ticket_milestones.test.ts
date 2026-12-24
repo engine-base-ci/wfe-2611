@@ -1,5 +1,5 @@
 // 生成物（scripts/ci/gen_ears_tests.mjs ← 07_qa/test-plan/ears-test-mapping.json・ears-elsewhere.json）。手で直さない。POST /api/v1/ticket_milestones
-// 節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）
+// マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -20,7 +20,7 @@ describe("POST /api/v1/ticket_milestones", () => {
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-015");
   });
   it("test_post_ticket_milestones_conflict", () => {
-    // UNWANTED: IF 同じ名前の節目があるなら、Kaname は 409 と E-MIL-001 を返し、節目を足さない
+    // UNWANTED: IF 同じ名前のマイルストーンがあるなら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを足さない
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-004」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-004");
   });
@@ -30,12 +30,12 @@ describe("POST /api/v1/ticket_milestones", () => {
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-002");
   });
   it("test_post_ticket_milestones_conflict_2", () => {
-    // UNWANTED: IF 節目がもう 200 あるなら、Kaname は 409 と E-MIL-002 を返し、節目を足さない
+    // UNWANTED: IF マイルストーンがもう 200 あるなら、Kaname は 409 と E-MIL-002 を返し、マイルストーンを足さない
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-005」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-005");
   });
   it("test_post_ticket_milestones_session_unresolved", () => {
-    // UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す
+    // UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-018」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-018");
   });

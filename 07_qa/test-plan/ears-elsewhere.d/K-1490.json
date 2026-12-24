@@ -2,7 +2,7 @@
  "ops": {
   "listTicketMilestones": {
    "file": "apps/api/test/features/F9/ticket-milestones-read.test.ts",
-   "reason": "節目の一覧の答え（TicketMilestoneSetting・使っている数）は会社の節目の行・消した節目・権限で変わる。生成の試験の偽のセッションでは会社の節目の行が作れない（K-1490）",
+   "reason": "マイルストーンの一覧の答え（TicketMilestoneSetting・使っている数）は会社のマイルストーンの行・消したマイルストーン・権限で変わる。生成の試験の偽のセッションでは会社のマイルストーンの行が作れない（K-1490）",
    "covers": {
     "test_get_ticket_milestones_ok": "K1490-API-001",
     "test_get_ticket_milestones_shape": "K1490-API-001",

@@ -121,7 +121,7 @@ export function TicketSettings({
     <section className="k-root k-page k-me-page k-f9s-page" aria-labelledby="tset-title">
       <header className="k-page-head">
         <h1 id="tset-title">チケットの設定</h1>
-        <p className="k-page-sub">チケットの種別・状態・優先度・節目・項目を、会社のやり方に合わせます</p>
+        <p className="k-page-sub">チケットの種別・状態・優先度・マイルストーン・追加項目を、会社のやり方に合わせます</p>
       </header>
       <Tabs
         label="チケットの設定の中"
@@ -132,8 +132,8 @@ export function TicketSettings({
             { value: "kinds", label: "種別" },
             { value: "stages", label: "状態" },
             { value: "priorities", label: "優先度" },
-            { value: "milestones", label: "節目" },
-            { value: "fields", label: "項目" },
+            { value: "milestones", label: "マイルストーン" },
+            { value: "fields", label: "追加項目" },
           ] as const
         ).map((i) => ({
           ...i,
@@ -408,7 +408,7 @@ export function StagesPanel({
   );
 }
 
-// ---------------------------------------------------------------- 項目のマスタ（会社が足す項目）
+// ---------------------------------------------------------------- 項目のマスタ（追加項目）
 export type FieldType = "1 行" | "複数行" | "数" | "金額" | "日付" | "1 つ選ぶ" | "複数選ぶ" | "チェック";
 
 export interface FieldRow {
@@ -449,7 +449,7 @@ export interface FieldsLive {
   notice?: string | undefined;
   /** 保存できる（変えた所がある・答えを待っていない） */
   canSave: boolean;
-  /** 「項目を足す」「この項目を消す…」に動きが無い（押せない形） */
+  /** 「追加項目を足す」「この追加項目を消す…」に動きが無い（押せない形） */
   addInert: boolean;
   deleteInert: boolean;
   onName: (v: string) => void;
@@ -463,7 +463,7 @@ export interface FieldsLive {
   onDelete: () => void;
 }
 
-const TYPE_LOCKED = "値が入っている項目は、型を変えられません";
+const TYPE_LOCKED = "値が入っている追加項目は、型を変えられません";
 const REQUIRED_LABEL = "必須にする（入れないとチケットを作れません）";
 const DESC_HINT = "入力の下に小さく出ます。AI もこの説明を読みます。";
 
@@ -607,7 +607,7 @@ function FieldsLiveForm({ f, live, kinds }: { f: FieldRow; live: FieldsLive; kin
   return (
     <form
       className="k-f9s-form"
-      aria-label={`項目「${f.name}」を直す`}
+      aria-label={`追加項目「${f.name}」を直す`}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -662,7 +662,7 @@ function FieldsLiveForm({ f, live, kinds }: { f: FieldRow; live: FieldsLive; kin
       </fieldset>
       <div className="k-f9s-acts">
         <Button variant="outlined" {...press(live.deleteInert, live.onDelete)}>
-          この項目を消す…
+          この追加項目を消す…
         </Button>
         <Button {...press(!live.canSave, live.onSave)}>保存する</Button>
       </div>
@@ -672,7 +672,7 @@ function FieldsLiveForm({ f, live, kinds }: { f: FieldRow; live: FieldsLive; kin
 
 function FieldsMockForm({ f, kinds }: { f: FieldRow; kinds: readonly KindRow[] }) {
   return (
-    <form className="k-f9s-form" aria-label={`項目「${f.name}」を直す`}>
+    <form className="k-f9s-form" aria-label={`追加項目「${f.name}」を直す`}>
       <TextField label="名前" name="field_name" value={f.name} readOnly required />
       <TypeField value={typeKey(f.type)} onChange={noop} />
       {f.options ? (
@@ -717,7 +717,7 @@ function FieldsMockForm({ f, kinds }: { f: FieldRow; kinds: readonly KindRow[] }
         </div>
       </fieldset>
       <div className="k-f9s-acts">
-        <Button variant="outlined">この項目を消す…</Button>
+        <Button variant="outlined">この追加項目を消す…</Button>
         <Button>保存する</Button>
       </div>
     </form>
@@ -750,7 +750,7 @@ export function FieldsPanel({
   return (
     <div className="k-f9s-md">
       <div className="k-f9s-side">
-        <ul className="k-f9s-list" aria-label="会社が足した項目">
+        <ul className="k-f9s-list" aria-label="追加項目">
           {fields.map((x) => (
             <li key={x.id}>
               <a
@@ -772,7 +772,7 @@ export function FieldsPanel({
           icon={<Plus size={14} />}
           {...(live ? press(live.addInert, live.onAdd) : {})}
         >
-          項目を足す
+          追加項目を足す
         </Button>
       </div>
       {live ? <FieldsLiveForm f={f} live={live} kinds={kinds} /> : <FieldsMockForm f={f} kinds={kinds} />}

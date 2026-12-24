@@ -134,7 +134,7 @@ export const FILTERS: readonly FilterDef[] = [
   uuidFilter("assignee_id", "assignee_member_id"),
   uuidListFilter("kind_ids", "kind_id"),
   uuidListFilter("assignee_ids", "assignee_member_id"),
-  uuidFilter("milestone_id", "milestone_id"), // K-1494：節目は 1 つ（無い id は 0 件・在るかを確かめない）
+  uuidFilter("milestone_id", "milestone_id"), // K-1494：マイルストーンは 1 つ（無い id は 0 件・在るかを確かめない）
   {
     name: "done",
     parse: parseBool,

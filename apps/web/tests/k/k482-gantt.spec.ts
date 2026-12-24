@@ -252,7 +252,7 @@ test("K482-UI-004 まとめ方・担当者：まとめ方は共通の選ぶ欄�
   await expect(group).toContainText("親子");
   await expect(tools(page).getByRole("combobox", { name: "担当者" })).toHaveCount(0);
   await group.click();
-  for (const name of ["担当者", "節目"])
+  for (const name of ["担当者", "マイルストーン"])
     await expect(kList(page).getByRole("option", { name, exact: true })).toHaveAttribute("aria-disabled", "true");
   await expect(kList(page).getByRole("option", { name: "親子", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");

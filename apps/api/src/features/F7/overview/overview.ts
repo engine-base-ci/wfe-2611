@@ -3,10 +3,10 @@
 //     ①そのグループが呼んだ人に見えるか：同じ会社・消していない・visible_scopes(自分)（席のグループとその下・view か edit の権限が付いたグループとその下）に入る。入らなければ 404 E-PAGE-001（存在を教えない・件数も返さない）
 //     ②数える・並べるのは、見えるグループとその下のグループのチケットのうち、消していない・他の人の取り込みの下書きでない物
 //   答え：by_stage（会社の状態を位置の順に全部・0 件も）・
-//         milestones（②のチケットが使う生きた節目ごとに { milestone: { id, name, due_on }, total, done }・期日の早い順 → 並び → id。
-//                     チケットの無い節目は出ない・done は段の key が done の物・D-151.21 で D-151.10 を改めた・K-1497）・
+//         milestones（②のチケットが使う生きたマイルストーンごとに { milestone: { id, name, due_on }, total, done }・期日の早い順 → 並び → id。
+//                     チケットの無いマイルストーンは出ない・done は段の key が done の物・D-151.21 で D-151.10 を改めた・K-1497）・
 //         recent（直近 14 日のやり取りを、チケットごとに最新の 1 行にまとめ、新しい順に 10 件まで）・total（内訳の合計）
-//   1 つの取引（withTenant）の中で文は 4 つ（見えるか・内訳・節目・最近の更新）。見えないときは後の文を流さない。本文の 80 文字の切りは SQL の中で行う。ログに題名・本文・番号を出さない
+//   1 つの取引（withTenant）の中で文は 4 つ（見えるか・内訳・マイルストーン・最近の更新）。見えないときは後の文を流さない。本文の 80 文字の切りは SQL の中で行う。ログに題名・本文・番号を出さない
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
@@ -72,7 +72,7 @@ select s.id, s.key, s.name, coalesce(c.n, 0)::int as n
  where s.tenant_id = app.tenant_id() and s.deleted_at is null
  order by s.position, s.name, s.id`;
 
-// 節目ごとの数と完了の数（1 つの文でまとめて数える）。消した節目は出さない・チケットの無い節目はつなぐだけなので出ない。
+// マイルストーンごとの数と完了の数（1 つの文でまとめて数える）。消したマイルストーンは出さない・チケットの無いマイルストーンはつなぐだけなので出ない。
 // 完了は段の key が done（一覧の口と同じ決め）。期日は日付を Date にして時差でずらさないよう SQL で字にする
 const MILESTONE_SQL = `${DOWN}
 select m.id, m.name, to_char(m.due_on, 'YYYY-MM-DD') as due_on,

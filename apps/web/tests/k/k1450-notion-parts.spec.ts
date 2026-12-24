@@ -33,7 +33,7 @@ const OWNER: Readonly<Record<string, string>> = {
   "v104-notion-move-children": "K-1501",
 };
 const TITLE = "セイコー商事の 11 月分の請求書を送る";
-const PROPS = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "節目", "グループ", "PJコード"];
+const PROPS = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "マイルストーン", "グループ", "PJコード"];
 /** 「/」の小窓と浮く帯の道具は今の道具を全部残す（D-128.207・answer=05455cb71c77）。下絵は本物の並び（K-1452 の 12・K-1451 の 13）に合わせた */
 const SLASH = [
   "見出し 1",
@@ -229,9 +229,9 @@ test("K1450-UI-003 詳細の頁の列の並び（1440）：番号 EG-128 → 題
   expect(await styleOf(h1, "font-size")).toBe("20px");
   await expect(props(page).locator(".k-prop-name")).toHaveText(PROPS);
   // 節目は選べる形（D-128.204 を書き替えた・answer=64c4dc682019）：値は「12月 締め」の選ぶ欄
-  const ms = props(page).locator(".k-prop-row", { has: page.locator(".k-prop-name", { hasText: "節目" }) });
+  const ms = props(page).locator(".k-prop-row", { has: page.locator(".k-prop-name", { hasText: "マイルストーン" }) });
   await expect(ms.locator(".k-prop-value")).toContainText("12月 締め");
-  await expect(ms.getByRole("button", { name: "節目を選ぶ", exact: true })).toHaveCount(0);
+  await expect(ms.getByRole("button", { name: "マイルストーンを選ぶ", exact: true })).toHaveCount(0);
   const goal = main.getByRole("heading", { level: 2, name: "目的" });
   const ys = [await rectOf(num), await rectOf(h1), await rectOf(props(page)), await rectOf(goal)].map((r) => r.y);
   expect(

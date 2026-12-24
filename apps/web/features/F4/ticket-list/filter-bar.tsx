@@ -2,7 +2,7 @@
 // 検索条件の帯（v1.0.4・K-1446・D-128.195・要望 R8）。一覧・カレンダー・ガントの 3 つの見え方で同じ帯を使う（同じ条件で探せる）。
 //   状態の札は状態の色（components/k/tone.ts の stageTone）。押した札は淡い面に濃い字。「すべて」「完了以外」は色なし
 //   種別・優先度・担当者は複数選べる選ぶ欄（components/k の KSelect・色の札と人の丸）。担当者は名前で探せ、右に「自分だけ」
-//   節目は 1 つ（節目のマスタの並び・先頭の「すべて」で外す・K-1495・D-128.212。マスタが 0 件か読めない間は押せない形）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
+//   マイルストーンは 1 つ（マイルストーンのマスタの並び・先頭の「すべて」で外す・K-1495・D-128.212。マスタが 0 件か読めない間は押せない形）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
 //   言葉の欄は打ちながら絞る（useLiveQuery・K-1398・K-1400）。値を受けて描くだけで、口は呼ばない（URL と口は容れ物 filter-band.tsx）
 //   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
 import type { ReactNode } from "react";
@@ -44,7 +44,7 @@ export interface FilterChoices {
   peopleFailed?: boolean;
   kindsFailed?: boolean;
   milestones: readonly { id: string; name: string; due: string }[];
-  /** 節目のマスタの読めた答えが無い（読む前と失敗・K-1495） */
+  /** マイルストーンのマスタの読めた答えが無い（読む前と失敗・K-1495） */
   milestonesFailed?: boolean;
 }
 /** 開いた形で描く欄（下絵） */
@@ -68,7 +68,7 @@ export const MISSING_KIND = "（見つからない種別）";
 export const MISSING_PERSON = "（見つからない人）";
 /** 名前を読めず選んだ物を出せないときの欄の字 */
 const CHOSEN = "指定あり";
-/** 節目の「すべて」（選ぶと欄を外す・K-1495） */
+/** マイルストーンの「すべて」（選ぶと欄を外す・K-1495） */
 export const MILESTONE_ALL = "__all";
 const missing = (chosen: readonly string[], known: readonly { id: string }[], name: string): KOption[] =>
   chosen
@@ -184,7 +184,7 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
         <KSelect size="bar" label="分類" name="category" placeholder={STAGE_ALL} value={null} options={[]} disabled />
         <KSelect
           size="bar"
-          label="節目"
+          label="マイルストーン"
           name="milestone"
           placeholder={milestonesFailed && value.milestone !== null ? CHOSEN : STAGE_ALL}
           value={milestonesFailed ? null : (value.milestone ?? MILESTONE_ALL)}

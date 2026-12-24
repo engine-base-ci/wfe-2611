@@ -48921,11 +48921,11 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（custom_fields）— 会社の項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）",
+   "description": "取得（custom_fields）— 追加項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）",
    "implementation_path": "apps/api/src/routes/custom_fields.ts::listTicketFieldMaster",
    "permission": {
     "who": "admin",
-    "scope": "会社の項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。どの種別で出すかと値の数を見る",
+    "scope": "追加項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。どの種別で出すかと値の数を見る",
     "step_up": false
    },
    "path_params": [],
@@ -49080,7 +49080,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（custom_fields）— その種別で出す会社の項目を並びの順に見る（型・必須・説明・選択肢）",
+   "description": "取得（custom_fields）— その種別で出す追加項目を並びの順に見る（型・必須・説明・選択肢）",
    "implementation_path": "apps/api/src/routes/custom_fields.ts::listTicketFields",
    "permission": {
     "who": "read",
@@ -49558,7 +49558,7 @@
    "implementation_path": "apps/api/src/routes/custom_fields.ts::updateTicketField",
    "permission": {
     "who": "admin",
-    "scope": "会社の項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。送った欄だけ直す。値が入っている項目の型は変えられない",
+    "scope": "追加項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。送った欄だけ直す。値が入っている項目の型は変えられない",
     "step_up": false
    },
    "path_params": [
@@ -49829,8 +49829,8 @@
      "errors": [
       "E-FMS-003"
      ],
-     "trigger": "並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の項目）",
-     "ears_form": "UNWANTED: IF 並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の項目）なら、Kaname は 409 と E-FMS-003 を返し、何も変えない"
+     "trigger": "並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の追加項目）",
+     "ears_form": "UNWANTED: IF 並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の追加項目）なら、Kaname は 409 と E-FMS-003 を返し、何も変えない"
     },
     {
      "status": 422,
@@ -49911,7 +49911,7 @@
     "EVENT-DRIVEN: WHEN POST /api/v1/ticket-fields/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
-    "UNWANTED: IF 並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の項目）なら、Kaname は 409 と E-FMS-003 を返し、何も変えない",
+    "UNWANTED: IF 並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の追加項目）なら、Kaname は 409 と E-FMS-003 を返し、何も変えない",
     "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
     "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、項目も種別の行も証跡も前のまま残す",
     "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
@@ -54582,8 +54582,8 @@
      "errors": [
       "E-MIL-001"
      ],
-     "trigger": "同じ名前の節目がある（消した節目は数えない）",
-     "ears_form": "UNWANTED: IF 同じ名前の節目があるなら、Kaname は 409 と E-MIL-001 を返し、節目を足さない"
+     "trigger": "同じ名前のマイルストーンがある（消したマイルストーンは数えない）",
+     "ears_form": "UNWANTED: IF 同じ名前のマイルストーンがあるなら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを足さない"
     },
     {
      "status": 422,
@@ -54606,8 +54606,8 @@
      "errors": [
       "E-MIL-002"
      ],
-     "trigger": "節目がもう 200 ある",
-     "ears_form": "UNWANTED: IF 節目がもう 200 あるなら、Kaname は 409 と E-MIL-002 を返し、節目を足さない"
+     "trigger": "マイルストーンがもう 200 ある",
+     "ears_form": "UNWANTED: IF マイルストーンがもう 200 あるなら、Kaname は 409 と E-MIL-002 を返し、マイルストーンを足さない"
     },
     {
      "status": 503,
@@ -54619,8 +54619,8 @@
      "errors": [
       "E-PAGE-003"
      ],
-     "trigger": "節目の行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
-     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す"
+     "trigger": "マイルストーンの行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す"
     },
     {
      "status": 413,
@@ -54677,10 +54677,10 @@
     "EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
-    "UNWANTED: IF 同じ名前の節目があるなら、Kaname は 409 と E-MIL-001 を返し、節目を足さない",
+    "UNWANTED: IF 同じ名前のマイルストーンがあるなら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを足さない",
     "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
-    "UNWANTED: IF 節目がもう 200 あるなら、Kaname は 409 と E-MIL-002 を返し、節目を足さない",
-    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す",
+    "UNWANTED: IF マイルストーンがもう 200 あるなら、Kaname は 409 と E-MIL-002 を返し、マイルストーンを足さない",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す",
     "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
     "UNWANTED: IF 30/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
     "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
@@ -54697,7 +54697,7 @@
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::createTicketMilestone",
    "permission": {
     "who": "admin",
-    "scope": "チケットの節目を直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す",
+    "scope": "チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す",
     "step_up": false
    },
    "path_params": [],
@@ -54784,8 +54784,8 @@
      "errors": [
       "E-PAGE-001"
      ],
-     "trigger": "節目が無い・消した・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
-     "ears_form": "UNWANTED: IF 節目が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
+     "trigger": "マイルストーンが無い・消した・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
+     "ears_form": "UNWANTED: IF マイルストーンが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
     },
     {
      "status": 422,
@@ -54808,8 +54808,8 @@
      "errors": [
       "E-MIL-001"
      ],
-     "trigger": "ほかの節目と同じ名前",
-     "ears_form": "UNWANTED: IF ほかの節目と同じ名前なら、Kaname は 409 と E-MIL-001 を返し、節目を変えない"
+     "trigger": "ほかのマイルストーンと同じ名前",
+     "ears_form": "UNWANTED: IF ほかのマイルストーンと同じ名前なら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを変えない"
     },
     {
      "status": 503,
@@ -54821,8 +54821,8 @@
      "errors": [
       "E-PAGE-003"
      ],
-     "trigger": "節目の行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
-     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す"
+     "trigger": "マイルストーンの行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す"
     },
     {
      "status": 413,
@@ -54879,10 +54879,10 @@
     "EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_milestones/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
-    "UNWANTED: IF 節目が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
+    "UNWANTED: IF マイルストーンが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
     "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
-    "UNWANTED: IF ほかの節目と同じ名前なら、Kaname は 409 と E-MIL-001 を返し、節目を変えない",
-    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す",
+    "UNWANTED: IF ほかのマイルストーンと同じ名前なら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを変えない",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す",
     "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
     "UNWANTED: IF 30/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
     "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
@@ -54992,8 +54992,8 @@
      "errors": [
       "E-PAGE-001"
      ],
-     "trigger": "節目が無い・消した・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
-     "ears_form": "UNWANTED: IF 節目が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
+     "trigger": "マイルストーンが無い・消した・別の会社の物（欄も details も付けない＝在るかを漏らさない）",
+     "ears_form": "UNWANTED: IF マイルストーンが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない"
     },
     {
      "status": 422,
@@ -55019,8 +55019,8 @@
      "errors": [
       "E-MIL-004"
      ],
-     "trigger": "その節目のチケットが在る（消したチケットも）のに、移す先（move_to）も外す（clear=true）も無い。数は消していないチケットの数（detail.ticket_count）",
-     "ears_form": "UNWANTED: IF その節目のチケットが在り移す先も外すも無いなら、Kaname は 409 と E-MIL-004 と数を返し、節目を消さない"
+     "trigger": "そのマイルストーンのチケットが在る（消したチケットも）のに、移す先（move_to）も外す（clear=true）も無い。数は消していないチケットの数（detail.ticket_count）",
+     "ears_form": "UNWANTED: IF そのマイルストーンのチケットが在り移す先も外すも無いなら、Kaname は 409 と E-MIL-004 と数を返し、マイルストーンを消さない"
     },
     {
      "status": 409,
@@ -55032,7 +55032,7 @@
      "errors": [
       "E-MIL-005"
      ],
-     "trigger": "移す先が使えない（自分・消した節目・別の会社の節目・無い節目）",
+     "trigger": "移す先が使えない（自分・消したマイルストーン・別の会社のマイルストーン・無いマイルストーン）",
      "ears_form": "UNWANTED: IF 移す先が使えないなら、Kaname は 409 と E-MIL-005 を返し、何も変えない"
     },
     {
@@ -55045,8 +55045,8 @@
      "errors": [
       "E-PAGE-003"
      ],
-     "trigger": "節目の行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
-     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す"
+     "trigger": "マイルストーンの行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す"
     },
     {
      "status": 429,
@@ -55093,11 +55093,11 @@
     "EVENT-DRIVEN: WHEN DELETE /api/v1/ticket_milestones/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
-    "UNWANTED: IF 節目が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
+    "UNWANTED: IF マイルストーンが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない",
     "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
-    "UNWANTED: IF その節目のチケットが在り移す先も外すも無いなら、Kaname は 409 と E-MIL-004 と数を返し、節目を消さない",
+    "UNWANTED: IF そのマイルストーンのチケットが在り移す先も外すも無いなら、Kaname は 409 と E-MIL-004 と数を返し、マイルストーンを消さない",
     "UNWANTED: IF 移す先が使えないなら、Kaname は 409 と E-MIL-005 を返し、何も変えない",
-    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す",
     "UNWANTED: IF 30/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
     "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
     "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
@@ -55113,7 +55113,7 @@
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::deleteTicketMilestone",
    "permission": {
     "who": "admin",
-    "scope": "同上。使っているチケットが在れば move_to の節目へ移すか clear=true で外してから消す",
+    "scope": "同上。使っているチケットが在れば move_to のマイルストーンへ移すか clear=true で外してから消す",
     "step_up": false
    },
    "path_params": [
@@ -55204,8 +55204,8 @@
      "errors": [
       "E-MIL-003"
      ],
-     "trigger": "並びが今の生きている節目の全部と合わない（足りない・余る・重なる・消した節目・別の会社の節目）",
-     "ears_form": "UNWANTED: IF 並びが今の節目と合わないなら、Kaname は 409 と E-MIL-003 を返し、並びを変えない"
+     "trigger": "並びが今の生きているマイルストーンの全部と合わない（足りない・余る・重なる・消したマイルストーン・別の会社のマイルストーン）",
+     "ears_form": "UNWANTED: IF 並びが今のマイルストーンと合わないなら、Kaname は 409 と E-MIL-003 を返し、並びを変えない"
     },
     {
      "status": 422,
@@ -55228,8 +55228,8 @@
      "errors": [
       "E-PAGE-003"
      ],
-     "trigger": "節目の行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
-     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す"
+     "trigger": "マイルストーンの行・チケットの移し・取引の終わりの更新の行・証跡を書く DB の関数（app.ticket_milestone_*）が使えない・書けない（1 つの取引なので何も残らない）",
+     "ears_form": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す"
     },
     {
      "status": 413,
@@ -55286,9 +55286,9 @@
     "EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
-    "UNWANTED: IF 並びが今の節目と合わないなら、Kaname は 409 と E-MIL-003 を返し、並びを変えない",
+    "UNWANTED: IF 並びが今のマイルストーンと合わないなら、Kaname は 409 と E-MIL-003 を返し、並びを変えない",
     "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない",
-    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す",
+    "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す",
     "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
     "UNWANTED: IF 30/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
     "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
@@ -55305,7 +55305,7 @@
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::reorderTicketMilestones",
    "permission": {
     "who": "admin",
-    "scope": "同上。全部の節目の並びを渡す",
+    "scope": "同上。全部のマイルストーンの並びを渡す",
     "step_up": false
    },
    "path_params": [],
@@ -57601,8 +57601,8 @@
      "errors": [
       "E-PAGE-001"
      ],
-     "trigger": "選んだ種別・担当者・知らせる人・親のチケット・会社の項目・節目・状態が無い・消えた・抜けた・別の会社（書いている間に選べなくなったも同じ）",
-     "ears_form": "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目・節目・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"
+     "trigger": "選んだ種別・担当者・知らせる人・親のチケット・追加項目・マイルストーン・状態が無い・消えた・抜けた・別の会社（書いている間に選べなくなったも同じ）",
+     "ears_form": "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・追加項目・マイルストーン・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"
     },
     {
      "status": 409,
@@ -57640,8 +57640,8 @@
      "errors": [
       "E-FLD-001"
      ],
-     "trigger": "その種別に出ない会社の項目に値を付けた",
-     "ears_form": "UNWANTED: IF その種別に出ない会社の項目に値を付けたなら、Kaname は 409 と E-FLD-001 を返し、チケットを作らない"
+     "trigger": "その種別に出ない追加項目に値を付けた",
+     "ears_form": "UNWANTED: IF その種別に出ない追加項目に値を付けたなら、Kaname は 409 と E-FLD-001 を返し、チケットを作らない"
     },
     {
      "status": 409,
@@ -57653,8 +57653,8 @@
      "errors": [
       "E-FLD-002"
      ],
-     "trigger": "会社の項目の選択肢に無い値を付けた",
-     "ears_form": "UNWANTED: IF 会社の項目の選択肢に無い値を付けたなら、Kaname は 409 と E-FLD-002 を返し、チケットを作らない"
+     "trigger": "追加項目の選択肢に無い値を付けた",
+     "ears_form": "UNWANTED: IF 追加項目の選択肢に無い値を付けたなら、Kaname は 409 と E-FLD-002 を返し、チケットを作らない"
     },
     {
      "status": 409,
@@ -57666,8 +57666,8 @@
      "errors": [
       "E-FLD-003"
      ],
-     "trigger": "会社の項目の型と合わない値を付けた（型はマスタで決まる）",
-     "ears_form": "UNWANTED: IF 会社の項目の型と合わない値を付けたなら、Kaname は 409 と E-FLD-003 を返し、チケットを作らない"
+     "trigger": "追加項目の型と合わない値を付けた（型はマスタで決まる）",
+     "ears_form": "UNWANTED: IF 追加項目の型と合わない値を付けたなら、Kaname は 409 と E-FLD-003 を返し、チケットを作らない"
     },
     {
      "status": 409,
@@ -57819,12 +57819,12 @@
     "UNWANTED: IF そのグループにチケットを書けないなら、Kaname は 403 と FORBIDDEN を返し、チケットを作らない",
     "UNWANTED: IF 親子が 3 段を超えるなら、Kaname は 409 と E-VAL-015 を返し、チケットを作らない",
     "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
-    "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目・節目・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない",
+    "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・追加項目・マイルストーン・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない",
     "UNWANTED: IF 期限が今日より前なら、Kaname は 409 と E-VAL-012 を返し、チケットを作らない",
     "UNWANTED: IF 開始日が期限より後なら、Kaname は 409 と E-VAL-028 を返し、チケットを作らない",
-    "UNWANTED: IF その種別に出ない会社の項目に値を付けたなら、Kaname は 409 と E-FLD-001 を返し、チケットを作らない",
-    "UNWANTED: IF 会社の項目の選択肢に無い値を付けたなら、Kaname は 409 と E-FLD-002 を返し、チケットを作らない",
-    "UNWANTED: IF 会社の項目の型と合わない値を付けたなら、Kaname は 409 と E-FLD-003 を返し、チケットを作らない",
+    "UNWANTED: IF その種別に出ない追加項目に値を付けたなら、Kaname は 409 と E-FLD-001 を返し、チケットを作らない",
+    "UNWANTED: IF 追加項目の選択肢に無い値を付けたなら、Kaname は 409 と E-FLD-002 を返し、チケットを作らない",
+    "UNWANTED: IF 追加項目の型と合わない値を付けたなら、Kaname は 409 と E-FLD-003 を返し、チケットを作らない",
     "UNWANTED: IF 会社が必須にした項目が空なら、Kaname は 409 と E-FLD-004 を返し、チケットを作らない",
     "UNWANTED: IF 複製の元のチケットが無いか見えないなら、Kaname は 404 と E-DUP-001 を返し、チケットを作らない",
     "UNWANTED: IF 子チケットを写すと親子が 3 段を超えるなら、Kaname は 409 と E-DUP-002 を返し、チケットを作らない",
@@ -58120,7 +58120,7 @@
      "errors": [
       "E-PAGE-001"
      ],
-     "trigger": "チケットが無い・別の会社・消した（入口の行の守り）か、段の id（stage_id）が指す段が無い・別の会社の段・消した段（欄 stage_id）か、親（parent_ticket_id）が指すチケットが無い・別の会社・消した・自分に見えない、会社の項目（fields）の鍵が指す項目が無い・別の会社・消した（欄・明細なし）か、種別（kind_id）が無い・別の会社・消した、移す先のグループ（scope_id）が無い・別の会社・消した・自分に見えない（K-1457）か、節目（milestone_id）が指す節目が無い・消した・別の会社（欄・明細なし・K-1492）",
+     "trigger": "チケットが無い・別の会社・消した（入口の行の守り）か、段の id（stage_id）が指す段が無い・別の会社の段・消した段（欄 stage_id）か、親（parent_ticket_id）が指すチケットが無い・別の会社・消した・自分に見えない、追加項目（fields）の鍵が指す項目が無い・別の会社・消した（欄・明細なし）か、種別（kind_id）が無い・別の会社・消した、移す先のグループ（scope_id）が無い・別の会社・消した・自分に見えない（K-1457）か、マイルストーン（milestone_id）が指すマイルストーンが無い・消した・別の会社（欄・明細なし・K-1492）",
      "ears_form": "UNWANTED: IF チケットか指した段・親が無いか見えないなら、Kaname は 404 を返し、在るかを漏らさず何も書かない"
     },
     {
@@ -58267,7 +58267,7 @@
      "errors": [
       "E-FLD-001"
      ],
-     "trigger": "会社の項目（fields）の値を、そのチケットの種別に出ない項目に入れようとした（項目に種別の行があって、このチケットの種別が入っていない。消した種別の行しか無い項目も同じ・欄・明細なし）",
+     "trigger": "追加項目（fields）の値を、そのチケットの種別に出ない項目に入れようとした（項目に種別の行があって、このチケットの種別が入っていない。消した種別の行しか無い項目も同じ・欄・明細なし）",
      "ears_form": "UNWANTED: IF そのチケットの種別に出ない項目に値を入れようとしたなら、Kaname は 409 と E-FLD-001 を返し、何も書かない"
     },
     {
@@ -58280,7 +58280,7 @@
      "errors": [
       "E-FLD-002"
      ],
-     "trigger": "会社の項目（fields）の値が、選択肢に無い（1 つ選ぶ・複数選ぶ。別の項目の選択肢の id・マスタから外した選択肢も同じ・欄・明細なし）",
+     "trigger": "追加項目（fields）の値が、選択肢に無い（1 つ選ぶ・複数選ぶ。別の項目の選択肢の id・マスタから外した選択肢も同じ・欄・明細なし）",
      "ears_form": "UNWANTED: IF 選択肢に無い値を項目に入れようとしたなら、Kaname は 409 と E-FLD-002 を返し、何も書かない"
     },
     {
@@ -58293,7 +58293,7 @@
      "errors": [
       "E-FLD-003"
      ],
-     "trigger": "会社の項目（fields）の値が、項目の型と合わない（数に文字・日付に暦に無い日や別の書き方・チェックに文字・選ぶ型に数・欄・明細なし）",
+     "trigger": "追加項目（fields）の値が、項目の型と合わない（数に文字・日付に暦に無い日や別の書き方・チェックに文字・選ぶ型に数・欄・明細なし）",
      "ears_form": "UNWANTED: IF 項目の型と合わない値を入れようとしたなら、Kaname は 409 と E-FLD-003 を返し、何も書かない"
     },
     {
@@ -58306,7 +58306,7 @@
      "errors": [
       "E-FLD-004"
      ],
-     "trigger": "必須の会社の項目（fields）を空にしようとした（null・空の文字・空白だけ・空の並び。必須のチェックは false も同じ・欄・明細なし）",
+     "trigger": "必須の追加項目（fields）を空にしようとした（null・空の文字・空白だけ・空の並び。必須のチェックは false も同じ・欄・明細なし）",
      "ears_form": "UNWANTED: IF 必須の項目を空にしようとしたなら、Kaname は 409 と E-FLD-004 を返し、何も書かない"
     },
     {
@@ -58411,7 +58411,7 @@
       "E-VAL-041",
       "E-VAL-047"
      ],
-     "trigger": "形の誤り：優先度が文字でない・空・41 字以上・英小文字・数字・- の外・理由が空白と制御文字だけ・親の id が uuid か null でない（欄 priority・priority_reason・parent_ticket_id）・会社の項目の欄 fields が object でない・空・鍵が uuid でない（大文字小文字違いで重なるも）・値が文字・数・真偽・文字の並び・null のどれでもない・NUL を含む（欄 fields）。保留の理由（E-VAL-041）か再開の条件（E-VAL-047）が空・空白だけ・制御文字だけ、stage_key hold で理由か条件が無い。ほかに stage_id と stage_key の両方・stage_key が todo・doing・hold でない・stage_key todo・doing に理由か条件を付けた・実績が 0〜100000 の整数でない・予定時間（estimate_minutes）が 0〜100000 の整数か null でない・期限・開始日・expected_due_on・expected_start_on が暦にある YYYY-MM-DD か null でない（時刻つきも）・期限なしで理由を送った・expected_due_on を due_on なしで・expected_start_on を start_on なしで送った（K-483）・題名が字でない・前後の空白を落とすと空・201 字以上（欄 title・K-1456）・空の体・本文の形違い（欄ごとの理由）",
+     "trigger": "形の誤り：優先度が文字でない・空・41 字以上・英小文字・数字・- の外・理由が空白と制御文字だけ・親の id が uuid か null でない（欄 priority・priority_reason・parent_ticket_id）・追加項目の欄 fields が object でない・空・鍵が uuid でない（大文字小文字違いで重なるも）・値が文字・数・真偽・文字の並び・null のどれでもない・NUL を含む（欄 fields）。保留の理由（E-VAL-041）か再開の条件（E-VAL-047）が空・空白だけ・制御文字だけ、stage_key hold で理由か条件が無い。ほかに stage_id と stage_key の両方・stage_key が todo・doing・hold でない・stage_key todo・doing に理由か条件を付けた・実績が 0〜100000 の整数でない・予定時間（estimate_minutes）が 0〜100000 の整数か null でない・期限・開始日・expected_due_on・expected_start_on が暦にある YYYY-MM-DD か null でない（時刻つきも）・期限なしで理由を送った・expected_due_on を due_on なしで・expected_start_on を start_on なしで送った（K-483）・題名が字でない・前後の空白を落とすと空・201 字以上（欄 title・K-1456）・空の体・本文の形違い（欄ごとの理由）",
      "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由（E-VAL-041・E-VAL-047 を含む）を返し、何も書かない"
     },
     {
@@ -58452,7 +58452,7 @@
      "errors": [
       "E-PAGE-003"
      ],
-     "trigger": "書く所（段・保留・優先度・親の列・会社の項目の値の行・変更の 1 行・担当者の受け箱の行・証跡）で DB が落ちた（1 つの処理なので何も残らない・ログは場所と例外の種類だけ）",
+     "trigger": "書く所（段・保留・優先度・親の列・追加項目の値の行・変更の 1 行・担当者の受け箱の行・証跡）で DB が落ちた（1 つの処理なので何も残らない・ログは場所と例外の種類だけ）",
      "ears_form": "UNWANTED: IF 書く所の DB が落ちたなら、Kaname は 503 を返し、段・保留の列・変更の 1 行・知らせを前のまま残す"
     },
     {
@@ -58611,7 +58611,7 @@
    "implementation_path": "apps/api/src/routes/tickets.ts::updateTicket",
    "permission": {
     "who": "write",
-    "scope": "そのチケットを書ける人（担当者・書ける権限の人）。段・実績・保留（段 7）と期限・開始日（段 8・期限を変えるときは理由が必須）と種別・グループ（K-1457・移す先は見えて書けるグループ）・節目（K-1492）・題名（K-1456・作るときと同じ決まり）だけ。担当は渡す口（F8）で変える。ほかの欄は E-VAL-018",
+    "scope": "そのチケットを書ける人（担当者・書ける権限の人）。段・実績・保留（段 7）と期限・開始日（段 8・期限を変えるときは理由が必須）と種別・グループ（K-1457・移す先は見えて書けるグループ）・マイルストーン（K-1492）・題名（K-1456・作るときと同じ決まり）だけ。担当は渡す口（F8）で変える。ほかの欄は E-VAL-018",
     "step_up": false
    },
    "path_params": [

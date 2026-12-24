@@ -398,7 +398,7 @@ erDiagram
   tickets }o--|| ticket_kinds : "種別"
   tickets }o--|| ticket_stages : "作業の段"
   tickets }o--|| ticket_priorities : "優先度（key・引き金で守る）"
-  tickets }o--o| ticket_milestones : "節目（milestone_id・null 可・引き金で同じ会社の生きた節目だけ）"
+  tickets }o--o| ticket_milestones : "マイルストーン（milestone_id・null 可・引き金で同じ会社の生きたマイルストーンだけ）"
   tickets ||--o{ ticket_sections : "区画"
   ticket_sections ||--o{ ticket_section_versions : "版"
   ticket_kinds ||--o{ kind_sections : "欄の並び"
@@ -422,12 +422,12 @@ erDiagram
   tickets ||--o{ ticket_class_values : "分類"
   custom_fields ||--o{ custom_field_kinds : "出す種別"
   custom_fields ||--o{ ticket_field_values : "値"
-  tickets ||--o{ ticket_field_values : "会社の項目の値"
+  tickets ||--o{ ticket_field_values : "追加項目の値"
 ```
 
 | テーブル | 主な列 | 備考 |
 |---|---|---|
-| **`tickets`** | `<scoped>`（scope＝グループ）/ `number`（グループの頭文字＋連番・例 EG-128）/ `kind_id` / `stage_id` / `title` / `assignee_member_id`（担当者 ← D-128.25）/ `completed_at` / `completed_by`（完了の時刻と、完了にした人。直せる人なら誰でも完了にできるので押した人を残す ← D-128.138）/ `delegated_to_clone`（分身に任せている。実行者の列は持たない ← D-128.26）/ `client_id` / `parent_ticket_id`（3 段まで ← D-125.51）/ `derived_from_ticket_id` / `start_on` / `due_on` / `priority`（会社の優先度のマスタ `ticket_priorities` の key・既定は mid。理由が要るかは段の「理由を必須にする」で決まる ← D-150.62・前は 中・高 の 2 つ D-125.33。外部キーにせず引き金 tickets_priority_guard で守る・K-1422）/ `milestone_id`（節目・null 可・会社の節目のマスタ `ticket_milestones` の生きた節目だけ。引き金 tickets_milestone_guard で守る・変えたら引き金 tickets_change_milestone が更新の行 ← D-128.211・K-1490）/ `estimate_minutes` / `actual_minutes` / `work_type_id` / `work_type_version`（どちらも凍結・K-582・D-150.60：業務の型は物として無くした。口もコードも読まない・書かない。列と値は残す）/ `hold_reason` / `resume_condition` / `priority_reason`（高のときの理由）/ `deleted_by`（消した人。戻せるのは消した本人とマネージャー・管理者 ← D-128.84）/ `created_by` を「作成」で出す（D-128.27） / `draft_import_id`（CSV の取り込みの下書き。確定まで取り込んだ人だけ・D-128.119） / `no_spec_reason`（「AI に任せる」で確認項目が 0 件のとき要る使わない理由。空白だけは断る ← K-434・K-565 が使う） | **★新設（D-125.27・D-127.1）。**`tasks` を置き換える。本文は区画（`ticket_sections`）に分けて持つ |
+| **`tickets`** | `<scoped>`（scope＝グループ）/ `number`（グループの頭文字＋連番・例 EG-128）/ `kind_id` / `stage_id` / `title` / `assignee_member_id`（担当者 ← D-128.25）/ `completed_at` / `completed_by`（完了の時刻と、完了にした人。直せる人なら誰でも完了にできるので押した人を残す ← D-128.138）/ `delegated_to_clone`（分身に任せている。実行者の列は持たない ← D-128.26）/ `client_id` / `parent_ticket_id`（3 段まで ← D-125.51）/ `derived_from_ticket_id` / `start_on` / `due_on` / `priority`（会社の優先度のマスタ `ticket_priorities` の key・既定は mid。理由が要るかは段の「理由を必須にする」で決まる ← D-150.62・前は 中・高 の 2 つ D-125.33。外部キーにせず引き金 tickets_priority_guard で守る・K-1422）/ `milestone_id`（マイルストーン・null 可・会社のマイルストーンのマスタ `ticket_milestones` の生きたマイルストーンだけ。引き金 tickets_milestone_guard で守る・変えたら引き金 tickets_change_milestone が更新の行 ← D-128.211・K-1490）/ `estimate_minutes` / `actual_minutes` / `work_type_id` / `work_type_version`（どちらも凍結・K-582・D-150.60：業務の型は物として無くした。口もコードも読まない・書かない。列と値は残す）/ `hold_reason` / `resume_condition` / `priority_reason`（高のときの理由）/ `deleted_by`（消した人。戻せるのは消した本人とマネージャー・管理者 ← D-128.84）/ `created_by` を「作成」で出す（D-128.27） / `draft_import_id`（CSV の取り込みの下書き。確定まで取り込んだ人だけ・D-128.119） / `no_spec_reason`（「AI に任せる」で確認項目が 0 件のとき要る使わない理由。空白だけは断る ← K-434・K-565 が使う） | **★新設（D-125.27・D-127.1）。**`tasks` を置き換える。本文は区画（`ticket_sections`）に分けて持つ |
 | **`ticket_sections`** | `<common>` / `ticket_id` / `section_key`（目的・完了の条件・決定ログ・自由欄 など）/ `position` / `body jsonb`（1 枚の文書の一部。見たまま編集の部品 ← D-128.28〜.30）/ `version` | **★新設（D-125.27・D-125.53）。**区画ごとに版を持つ |
 | **`ticket_section_versions`** | `<common>` / `ticket_id` / `section_id` / `version` / `body jsonb` / `edited_by` / `edited_at` / `edited_by_clone` | 版と差分（TdVersions）・戻す。追記だけ（直さない・消さない）。読めるのは元のチケットを読める人（D-128.115） |
 | **`ticket_kinds`** | `<common>` / `name` / `color` / `color_key` / `position` / `is_builtin` / `body_template` | **★新設（D-125.30）。**タスク・QA・課題・会議。会社が足す（上限 10）。`color_key` は見分けの色 8 つの鍵で、`color`（16 進）は鍵から引き金が合わせる。名前は会社の中で一意（消していない行だけ・K-704） |
@@ -435,13 +435,13 @@ erDiagram
 | **`ticket_stages`** | `<common>` / `key`（todo＝始め・done＝終わり・仕組みの段）/ `name`（同じ会社の消していない段で重ならない）/ `color_key`（見分けの色 8 つの鍵・key から初めの色）/ `position` / `is_fixed`（確認中・承認待ち・実行中は製品が固定） | **★新設（D-125.38）。**会社が直せる段は上限 8。足す・直す・並べる・消すは K-705（始め・終わり・仕組みの段は消せない） |
 | `ticket_priorities` の書く関数（K-1423） | `app.ticket_priority_create(name, color_key, dir, reason_required)` / `app.ticket_priority_update(id, patch jsonb)` / `app.ticket_priority_delete(id, move_to)` / `app.ticket_priority_reorder(ids uuid[])` / `app.ticket_priority_renumber(tenant)` | 権限（ticket_priorities の edit）→ 確かめ → 書く → 証跡を 1 つの取引（security definer・C2）。段は 8 まで・既定の段（mid）は消せず理由の必須にもできない。消すときは使っているチケット（消したチケットも）を移す先へ移し、消していないチケットに `ticket_messages` の変更の 1 行（D-150.62） |
 | **`ticket_priorities`** | `<common>` / `key`（会社の中で一意・使い回さない。既定は high・mid・low・足した段はサーバーが決める・tickets.priority が指す）/ `name`（前後の空白を落として 1〜20 字・同じ会社の消していない段で重ならない）/ `color_key`（danger・neutral と見分けの色 8 つ）/ `dir`（up2・up・flat・down）/ `reason_required`（この段にするとき理由が要る・mid は必須にできない）/ `position` | **★新設（K-1422・D-150.62）。**優先度のマスタ。会社ができると 高（理由が必須）・中（既定の段・消せない）・低 が入る。段は 8 つまで。足す・直す・並べる・消す（使っている段は移す先へ移してから）は K-1423。行は消さない（deleted_at だけ） |
-| **`ticket_milestones`** | `<common>` / `name`（前後の空白を落として 1〜40 字・同じ会社の消していない節目で重ならない）/ `due_on`（期日・要る）/ `description`（500 字まで・null 可）/ `position` | **★新設（K-1490・D-128.210）。**節目のマスタ。会社ができても入らない（0 件から）。1 社 200 まで。足す・直す・並べる・消す（使っている節目は別の節目へ移すか外してから）は K-1491。行は消さない（deleted_at だけ）。tickets.milestone_id が指し、変えたことは引き金 tickets_change_milestone が更新の行（欄 milestone）に残す（D-128.211） |
-| **`class_axes`** | `<common>` / `key` / `name` / `is_builtin` / `position` | **★新設（D-125.67）。**会社が足す軸は上限 5。**凍結（K-563・会社の項目へ移した）** |
-| **`class_values`** | `<common>` / `axis_id` / `label` / `color` / `position` | 値の並び・色。**凍結（K-563・会社の項目へ移した）** |
-| **`ticket_class_values`** | `<common>` / `ticket_id` / `value_id` | チケットに付けた分類。読めるのは元のチケットを読める人（D-128.115）。**凍結（K-563・会社の項目へ移した）** |
-| **`custom_fields`** | `<common>` / `name` / `field_type`（短い文字・長い文章・数・日付・1 つ選ぶ・複数選ぶ・チェック）/ `required` / `description` / `options jsonb`（選ぶ型だけ `[{id, name, position}]`）/ `position` / `template_key`（運営のひな形の鍵・K-992）/ `template_hash`（配ったときの中身の印） | **★新設（K-563・D-150.36・D-150.37）。**会社が足す項目。分類の軸は「1 つ選ぶ」の項目に移した（項目の id＝軸の id）。数に上限なし |
+| **`ticket_milestones`** | `<common>` / `name`（前後の空白を落として 1〜40 字・同じ会社の消していないマイルストーンで重ならない）/ `due_on`（期日・要る）/ `description`（500 字まで・null 可）/ `position` | **★新設（K-1490・D-128.210）。**マイルストーンのマスタ。会社ができても入らない（0 件から）。1 社 200 まで。足す・直す・並べる・消す（使っているマイルストーンは別のマイルストーンへ移すか外してから）は K-1491。行は消さない（deleted_at だけ）。tickets.milestone_id が指し、変えたことは引き金 tickets_change_milestone が更新の行（欄 milestone）に残す（D-128.211） |
+| **`class_axes`** | `<common>` / `key` / `name` / `is_builtin` / `position` | **★新設（D-125.67）。**会社が足す軸は上限 5。**凍結（K-563・追加項目へ移した）** |
+| **`class_values`** | `<common>` / `axis_id` / `label` / `color` / `position` | 値の並び・色。**凍結（K-563・追加項目へ移した）** |
+| **`ticket_class_values`** | `<common>` / `ticket_id` / `value_id` | チケットに付けた分類。読めるのは元のチケットを読める人（D-128.115）。**凍結（K-563・追加項目へ移した）** |
+| **`custom_fields`** | `<common>` / `name` / `field_type`（短い文字・長い文章・数・日付・1 つ選ぶ・複数選ぶ・チェック）/ `required` / `description` / `options jsonb`（選ぶ型だけ `[{id, name, position}]`）/ `position` / `template_key`（運営のひな形の鍵・K-992）/ `template_hash`（配ったときの中身の印） | **★新設（K-563・D-150.36・D-150.37）。**追加項目。分類の軸は「1 つ選ぶ」の項目に移した（項目の id＝軸の id）。数に上限なし |
 | **`custom_field_kinds`** | `<common>` / `field_id` / `kind_id` | どの種別で出すか。行が無い項目は全部の種別（K-563） |
-| **`ticket_field_values`** | `<common>` / `ticket_id` / `field_id` / `value jsonb`（null 不可） | チケットごとの会社の項目の値（子表。項目の定義はマスタ `custom_fields`）。読めるのは元のチケットを読める人（K-563） |
+| **`ticket_field_values`** | `<common>` / `ticket_id` / `field_id` / `value jsonb`（null 不可） | チケットごとの追加項目の値（子表。項目の定義はマスタ `custom_fields`）。読めるのは元のチケットを読める人（K-563） |
 | **`handover_rules`** | `<common>` / `target`（子・孫のチケット／派生・関連のチケット／所属グループ／会社が足した軸の値 ← D-125.70）/ `axis_id`（target が軸のとき）/ `mode`（毎回聞く・いつも・しない） | **★新設（D-125.70・D-125.71）。**渡すときに一緒に切り替えるもの |
 | **`test_specs`** | `<common>` / `ticket_id` / `check_kind`（任意・使わない：確認項目は文とチェックだけ ← D-150.39）/ `title` / `judge_type` / `params jsonb` / `version` / `off_reason`（使わない）/ `checked_at` / `checked_by_member_id` / `checked_by_ai`（チェックの印と付けた人。時刻なしで人・AI は不可・人と AI の両方は不可 ← 守り `test_specs_checked_pair`・`test_specs_checked_one_who`）/ `checked_basis`（AI がチェックを付けた根拠の 1 行・1〜200 字・任意 ← 守り `test_specs_checked_basis_check`・K-736・D-153.4）/ `source`（`manual`・`knowledge`・`ai`・既定 `manual`。守り `test_specs_source_check`）/ `source_ref_id`（出どころのページなど・任意） | **★新設（D-125.17・D-125.79）。確認項目の形は K-434（D-150.39）で直した。付ける・外す・直す・外すは関数 `app.test_spec_update`・`app.test_spec_delete`、機械・AI が付ける道は `app.test_spec_check_by_ai`（K-435）。AI が仕事の中で付ける道具 spec_check の入口は `app.ticket_tool_spec_check`（K-736）** |
 | **`checks`** | `<common>` / `ticket_id`（行の守りのため元のチケットを持つ）/ `test_spec_id` / `spec_version` / `artifact_version_id` / `attempt` / `result`（通過・落ちた・不確か）/ `evidence jsonb`（根拠の引用）/ `runner`（server・bridge・human）/ `checked_by_member_id` | **★新設（D-125.18・D-126.24）。**① はサーバー、② は本人の PC（Bridge）、③ は人 |
@@ -624,7 +624,7 @@ erDiagram
 | 切り替えの決まり | `handover_rules` | |
 | ナレッジのページ | `knowledge_pages` `knowledge_page_versions` `knowledge_links` `knowledge_breaches` | |
 | ナレッジのフォルダ | `knowledge_folders` `knowledge_shares` | 棚の中の入れ子とグループへの共有（K-674・K-689） |
-| 会社が足す項目 | `custom_fields` `ticket_field_values` `custom_field_kinds` | 項目の定義・チケットごとの値・型のマスタ（D-152.32） |
+| 追加項目 | `custom_fields` `ticket_field_values` `custom_field_kinds` | 項目の定義・チケットごとの値・型のマスタ（D-152.32） |
 | ゲストのグループ | `guest_groups` `guest_group_members` `ticket_guest_shares` | |
 | 依頼 | `client_requests` `conversations` `client_request_messages` `clients` `client_groups` `client_contacts` | `clients`・`client_groups`・`client_contacts` は凍結（K-883・取引先を持たない・D-155.35）。前の依頼が指していた取引先の表として残す |
 | テナントへの所属 | `tenant_memberships` | |

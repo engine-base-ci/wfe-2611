@@ -6,7 +6,7 @@
 //   棒の口が落ちたら E-PAGE-007 と「もう一度」。
 //   全部の形の上に、一覧と同じ検索条件の帯（FilterBand・K-1446）を置く。帯の欄は URL（useUrlExtra）、言葉はこの見え方の状態（URL に載せない）。
 //   帯の欄と言葉は棒の読みと期限なしの読みの両方に付く（K-1448・D-128.195）
-//   節目の旗（K-1496）：節目のマスタ（帯と同じ鍵）のうち見えている期間の中の物を、棒の前（上）に期日の順で出す。帯の絞りでは消さない・読めなければ旗 0
+//   マイルストーンの旗（K-1496）：マイルストーンのマスタ（帯と同じ鍵）のうち見えている期間の中の物を、棒の前（上）に期日の順で出す。帯の絞りでは消さない・読めなければ旗 0
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorState, LoadingBody } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
@@ -100,7 +100,7 @@ export function rowsOf(items: readonly Row[]): GanttRow[] {
   return out;
 }
 
-/** 旗にする節目（読む口 listTicketMilestones の答えの 1 行のうち使う鍵） */
+/** 旗にするマイルストーン（読む口 listTicketMilestones の答えの 1 行のうち使う鍵） */
 export interface FlagSource {
   id: string;
   name: string;
@@ -108,7 +108,7 @@ export interface FlagSource {
   position: number;
 }
 
-/** 節目 → 旗の行。見えている期間の中（from 以上 to 以下）だけを期日・並び・id の順に。行の id は頭に「ms:」（チケットの id と重ねない） */
+/** マイルストーン → 旗の行。見えている期間の中（from 以上 to 以下）だけを期日・並び・id の順に。行の id は頭に「ms:」（チケットの id と重ねない） */
 export function flagRowsOf(ms: readonly FlagSource[], range: Range): GanttRow[] {
   return [...ms]
     .filter((m) => m.due_on >= range.from && m.due_on <= range.to)

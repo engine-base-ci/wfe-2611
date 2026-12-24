@@ -15,7 +15,7 @@ test.use({ timezoneId: "Asia/Tokyo" });
 
 const NOW = "2026-11-02T10:00:00+09:00";
 const PATH = `/tickets?view=overview&scope=${SALES}`;
-const box = (p: Page) => p.getByRole("region", { name: "節目", exact: true });
+const box = (p: Page) => p.getByRole("region", { name: "マイルストーン", exact: true });
 const entry = (p: Page, name: string) => box(p).locator("li").filter({ hasText: name });
 
 const ms = (id: string, name: string, due_on: string, total: number, done: number) => ({
@@ -49,7 +49,7 @@ test("K1497-UI-001 節目ごとに 名前・「N% 完了」・「MM/DD まで �
   await expect(entry(page, "12 月の締め")).toContainText("12/25 まで ・ 残り 2 件");
   await expect(entry(page, "保守契約の更新")).toContainText("0% 完了");
   await expect(entry(page, "保守契約の更新")).toContainText("01/15 まで ・ 残り 4 件");
-  await expect(box(page).getByText("節目はまだありません")).toHaveCount(0);
+  await expect(box(page).getByText("マイルストーンはまだありません")).toHaveCount(0);
 });
 
 test("K1497-UI-002 全部完了した節目：「100% 完了」「MM/DD 終了」・メーターは完了の色（data-f7-tone success）。途中の節目は indigo", async ({
@@ -83,7 +83,7 @@ test("K1497-UI-003 名前のつなぎ先は一覧をその節目で絞った道�
 
 test("K1497-UI-004 節目が 0 件（milestones が空）：前のとおり「節目はまだありません」", async ({ page }) => {
   await setup(page, []);
-  await expect(box(page)).toContainText("節目はまだありません");
+  await expect(box(page)).toContainText("マイルストーンはまだありません");
   await expect(box(page).locator("li")).toHaveCount(0);
 });
 
@@ -99,10 +99,10 @@ test("K1497-UI-005 形の外の答え（milestone が無い・total が 0・数�
     ms(MS_DEC, "完了が小数", "2026-12-25", 2, 1.5),
     { milestone: { id: MS_JAN, name: "期日なし" }, total: 1, done: 0 },
     { milestone: { id: 5, name: "id が数", due_on: "2026-12-25" }, total: 1, done: 0 },
-    ms(MS_DEC, "正しい節目", "2026-12-25", 1, 0),
+    ms(MS_DEC, "正しいマイルストーン", "2026-12-25", 1, 0),
   ]);
   await expect(box(page).locator("li")).toHaveCount(1);
-  await expect(entry(page, "正しい節目")).toContainText("0% 完了");
+  await expect(entry(page, "正しいマイルストーン")).toContainText("0% 完了");
 });
 
 const overflowX = (page: Page) =>

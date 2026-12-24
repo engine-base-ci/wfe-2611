@@ -4,7 +4,7 @@
 
 /** ひな形の部（K-992 の key）。種別・状態・項目 */
 export type Part = "kind" | "state" | "field";
-export const PART_NAME: Record<Part, string> = { kind: "種別", state: "状態", field: "項目" };
+export const PART_NAME: Record<Part, string> = { kind: "種別", state: "状態", field: "追加項目" };
 export const partOf = (key: string): Part => (key === "state" || key === "field" ? key : "kind");
 
 /** 中身の 1 つ（K-992 の items・部ごとに使う欄だけを持つ） */

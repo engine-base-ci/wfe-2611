@@ -170,7 +170,7 @@
   opacity: var(--k-c-button-disabled-opacity);
 }
 
-/* ---- 節目の旗：ひし形は出さず、旗の字を日の位置から ---- */
+/* ---- マイルストーンの旗：ひし形は出さず、旗の字を日の位置から ---- */
 .k-f7-gantt-body .wx-bar.wx-milestone .wx-content {
   display: none;
 }

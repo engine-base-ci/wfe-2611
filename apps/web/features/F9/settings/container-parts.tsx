@@ -1,6 +1,6 @@
 "use client";
 // チケットの設定の入れ物が共通に使う組み立て（K-1426 で出した・状態 stages-container・種別 kinds-container・優先度 priorities-container・
-//   節目 milestones-container が読む・同じ組み立てを各入れ物に書かない）：
+//   マイルストーン milestones-container が読む・同じ組み立てを各入れ物に書かない）：
 //   一覧の上の帯（BandStack）・読めなかったときの「もう一度読む」（LoadFailedBox）・書く口を 1 回ずつ走らせる（useOneAtATime）
 import { useCallback, useRef, type ReactNode } from "react";
 import { Button, NoticeBox } from "@/components/k";

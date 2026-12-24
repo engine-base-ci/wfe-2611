@@ -94,7 +94,7 @@ export const tools: readonly McpTool[] = [
   {
     name: "get_scope_overview",
     title: "グループの全体を見る",
-    description: "グループのチケットの数（状態ごと）・節目・最近の動きを見ます。",
+    description: "グループのチケットの数（状態ごと）・マイルストーン・最近の動きを見ます。",
     readOnly: true,
     destructive: false,
     group: "view",

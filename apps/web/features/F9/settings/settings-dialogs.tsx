@@ -56,7 +56,7 @@ export interface AddDialogProps {
   children: ReactNode;
 }
 
-/** 足す小窓の外枠（種別・状態・優先度・節目で 1 か所）：答えを待つ間は閉じない・送らない。Enter でも送る */
+/** 足す小窓の外枠（種別・状態・優先度・マイルストーンで 1 か所）：答えを待つ間は閉じない・送らない。Enter でも送る */
 export function AddDialog(p: AddDialogProps) {
   const close = () => {
     if (!p.busy) p.onClose();

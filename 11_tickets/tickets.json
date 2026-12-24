@@ -79332,6 +79332,46 @@
     "完了の条件": "- 手元で 型・足した単体・木を見る検査が緑\n- PR の上の回で、1 段目 → 関門 → 2 段目 → `ci` の順に流れて緑。回の時間を PR に書く\n- 本線へは持ち主の確認の後に合わせる"
    },
    "file": "11_tickets/K-1590.md"
+  },
+  {
+   "id": "K-1595",
+   "title": "【共通】画面と文の言葉を呼び替える：「節目」を「マイルストーン」、会社が足す「項目」を「追加項目」",
+   "milestone": "v1.0.7",
+   "area": "共通",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-192.11"
+   ],
+   "affects": [],
+   "canvas": [
+    "全部の組"
+   ],
+   "tests": [
+    "apps/web/test/k1595-wording-gate.test.ts"
+   ],
+   "changes": [
+    "scripts/ci/wording_gate.py",
+    "packages/db/migrations/20261224173000_wording_milestone_added_field.sql",
+    "07_qa/test-specs/errors.d/K-1491.json",
+    "07_qa/test-specs/errors.d/K-564.json",
+    "07_qa/test-specs/errors.d/K-706.json",
+    "07_qa/test-specs/errors.d/K-717.json",
+    "05_flow/phase1.py",
+    "05_flow/screen_api.py",
+    "apps/web/features/F9/settings/views.tsx",
+    "apps/web/features/F9/settings/milestone-panel.tsx",
+    "apps/api/src/mcp/tools/ticket_settings_lists.ts",
+    "apps/api/src/mcp/tools/ticket_settings_kinds.ts"
+   ],
+   "sections": {
+    "目的": "画面と文に出る言葉を、本人の決め（2026-12-24・D-192.11・STG のチケット T-22）のとおりにそろえ、前の呼び方が戻らないよう機械で止める。\n\n- 「節目」→「マイルストーン」\n- 「項目」→「追加項目」。ただし会社がチケットに足す項目（チケットの設定で作り、チケットに出して値を入れる物。前の呼び方は「会社の項目」「会社が足す項目」）の意味のときだけ\n- 変えるのは画面と文の言葉だけ。DB の表・列、口の道と鍵、コードの名前、試験の id、CSS のクラス、ファイル名は変えない",
+    "実施事項": "### 洗い出し（類の全部を先に出した）\n\n`git grep` で木の全部を引いた（直す前）。「節目」2,319 か所、「項目」13,307 か所（うち apps・packages 3,421）。\n\n| 所 | 節目 | 項目（会社が足す意味・直す） | 項目（ほかの意味・残す） |\n|---|---|---|---|\n| 画面（apps/web の features・app・components・lib） | 全部直す（注も） | 「会社の項目」「会社が足す／足した項目」の句、設定の「項目」タブと小窓・知らせ、ひな形の配るもの「項目」、同意の画面の「設定の読み」 | 下の「残す意味」 |\n| API・MCP・カード（apps/api/src・apps/mcp-ui・packages/billing） | 全部直す（注も） | fields の断りの文、MCP の道具 list/create/update/delete/reorder_ticket_field の題と説明、tickets の fields の説明、プランの「設定の読み」、カードの名前の無い fields.* の字 | 下の「残す意味」 |\n| エラーの正本（errors.d → errors.json・catalog.ts・errors.md） | E-MIL-001〜005 | E-FLD-001・003・004、E-FMS-001・002・003・005 の message・action | E-ITM-001〜003（項目の変更を戻す）・E-GRP-004（変える項目）・確認項目の文 |\n| DB（画面に出る字を返す関数だけ・移し 20261224173000） | app.ticket_item_name の milestone | app.template_part_name の field、app.template_diffs_full の「項目を足す（…）」 | 「この項目は戻せません」ほか（項目の変更の意味）。守りの引き金の断り「節目が無い」「節目の行は消せない」は内の合図で変えない |\n| 文書の出どころ（05_flow の .py・08_api/phase1・ER図・ears-elsewhere.d・contract_shape.d）と生成物 | 直して作り直す | 「会社の項目」「会社が足す項目」の句と nav の「項目／会社が足す項目」 | 句でない「項目」（口の説明の中の語）は残す |\n| キャンバス（04_design/canvas・canvas_gen） | 39 ファイル（節目①②は残す） | 無し（会社が足す意味の字が無い。「項目を足す」は確認項目の小窓への線） | 全部 |\n| 前の決定・チケット・段ごとの切り方の文（01_hearing・11_tickets・07_functional/段*・07_tasks・07_qa/test-specs/k） | 直さない（その時の言葉）。決定 D-192.11 を足す | 同じ | 同じ |\n\n直した数（生成物を含む・ファイル／行）：画面 設定 F9 15／65・作る面と詳細と一覧 F4 37／122・ガントと概要と保存した見方 F7 16／36・ほか（F5・F12・同意）6／10・部品と nav 3／11・モックと開発用の頁 17／44｜API の文と注 19／55｜MCP・カード・プランの文 7／49｜エラーの正本と写し 8／120｜DB 3／128｜文書と生成物 42／273｜契約の生成物 4／5｜キャンバス 39／53｜生成した試験 9／23｜前からの試験 50。\n\n直した後、人に出る字の出どころ（検査が見る 2,170 ファイル）に残る「項目」は 1,233：追加項目 183・確認項目 398・ほかの意味 652。\n\n### 残す「項目」の意味（直さない）\n\n- 欄の総称：詳細の右のパネルの見出し・タブ「項目」、`aria-label=\"項目\"` の組、「項目（期限・優先度・追加項目）」の頭、「チケットの項目・本文・完了…を直す」、一覧の検索条件の「項目」を選ぶ欄\n- 版と差分：「項目の変更」「項目を版 N の形に戻しました」「戻せなかった項目」「変わった項目はありません」「この項目は戻せません」\n- 確認項目・試験の項目・必ず守る決まりから入った項目\n- 口の断りの総称：「受け付けない項目」「変える項目を 1 つ以上送ってください」「あとでにできる項目ではありません」\n- お知らせ：「${n} の項目を変えました」（欄のどれか、の意味）\n- 記憶の形「項目：内容」・台帳（前の作り）の「項目（列）」・本文の表の見出しの例「項目」・主ナビやメニューの項目・デザインの正本の「項目名」\n- 「別の会社の項目」のように「〜の会社の」と続く句は、会社が足す項目の意味なら「別の会社の追加項目」と書いた（検査は「〜の会社の項目」を当てない）\n\n### 迷った所と決め（持ち主に見てほしい）\n\n| 所 | 決め | 訳 |\n|---|---|---|\n| 運営のひな形の配るもの「項目」（種別・状態・項目の 3 つ） | 「追加項目」に直す | 中身は会社が足す項目のひな形（custom_fields に入る） |\n| ひな形の更新の画面に出る DB の字（「項目「…」」「項目を足す（必須です）」） | 移しで関数の字だけ直す | 画面にそのまま出る。表・列・関数の名前は変えない |\n| 版と更新の行に出る欄の名前（DB の app.ticket_item_name の milestone） | 移しで「マイルストーン」に直す。前に書いた更新の行の文は直さない | これからの行と版の一覧は新しい言葉。前の行は記録なのでそのまま |\n| カードの「名前の無い fields.* の欄」の字 | fields.* は「追加項目」、ほかは「項目」のまま | 会社が足す項目だと分かる所だけ |\n| ガントのまとめ方の選び「節目」（準備中で押せない）の値 | 字と値を「マイルストーン」に | 値は画面の字と同じ文字を使う作りで、保存も口にも出ない |\n| 同意の画面・プランの「設定の読み：…・項目・会社の設定を読む」 | 「追加項目」に直す | 設定で読むのは会社が足す項目 |\n| 口の説明（openapi・endpoints）の中の句でない「項目」 | 残す | 画面に出ない。句（会社の項目）だけ直した |\n| 製品の段取りの「節目①②③」（運営の画面とキャンバスに 1 か所ずつ・文書） | 残す | チケットのマイルストーンとは別の意味 |\n| 試験の名前（it・test の題）と注の中の前の言葉 | 残す | 期待する字だけを替える決まり |\n| ラベルの置き場を 1 つにする | 作らない | 木に共通の辞書が無い。字はエラーの正本（errors.d）と各画面の定数のまま、検査で止める |\n\n### 直した物\n\n- 画面：設定（タブ・一覧・小窓・知らせ・aria-label）、作る面、詳細（右のパネル・版・やり取りの行）、一覧（列の頭・検索条件の帯・保存した見方のまとめ）、ガント（旗・まとめ方）、概要（枠の題・空の字）、カレンダーの注、同意の画面、運営のひな形・プラン、モックと開発用の頁\n- 文：エラーの正本（errors.d）→ errors.json・catalog.ts・errors.md、API の fields の断りの文、MCP の道具の題と説明、カードの欄の名前\n- DB：移し `20261224173000_wording_milestone_added_field.sql`（関数 3 つの字だけ）\n- 文書：05_flow（data から flow.json・nav.ts）、08_api（phase1 の文 → openapi・endpoints・契約の生成物・生成した試験）、ER図、キャンバスとその作り手、決定ログ D-192.11\n- 検査：`scripts/ci/wording_gate.py`（下）。単体の試験の組（vitest）から `apps/web/test/k1595-wording-gate.test.ts` が流す（ci.yml は変えない）\n\n### 検査 wording_gate.py の決まり\n\n見る所：apps/api/src・apps/web の app・features・components・lib・content・apps/mcp-ui の cards・lib・apps/bridge/src・packages/*/src・07_qa/test-specs/errors.d（試験と組み立てた物は見ない）。\n\n- W1 「節目」がある（注の中も）。通すのは「節目①②③」と、`create-ticket/hooks.ts` の DB の断りの文「節目が無い」だけ\n- W2 前の呼び方の句がある（注の中も）：会社の項目・会社が足す項目・会社が足した項目・カスタム項目・独自項目（「〜の会社の項目」は当てない）\n- W3 画面の句が前の呼び方（注の中も）：「項目を足す」「項目「…」」「この項目を消す」（前が「追加」「確認」は通す）\n- W4 会社が足す項目だけを扱うファイル（設定の fields・field の画面、MCP の ticket_settings_kinds、API の ticket-fields）の注でない行に、「追加項目」「確認項目」でない「項目」がある\n\n句を止める形（W2・W3）と、ファイルを決めて裸の「項目」を止める形（W4）を重ねた。「項目」はほかの意味で 650 か所以上使うので、全部を字で止めることはできない。新しい画面で会社が足す項目を「項目」と書いた字のうち、W2〜W4 に当たらない物はレビューで見る。\n\n### 前からの試験の書き替え（持ち主の承認が要る）\n\n期待する字だけを替えた（見ることは変えない・試験の名前と注は変えない）。50 ファイル：\n\n- apps/api/test/features/F12/kind-template-updates.test.ts\n- apps/api/test/features/F4/ticket-milestone.test.ts\n- apps/api/test/features/F7/list-milestone.test.ts\n- apps/api/test/features/F7/overview-milestones.test.ts\n- apps/api/test/features/F7/scope-overview.test.ts\n- apps/api/test/features/F9/k1566-member-settings-guard.test.ts\n- apps/api/test/features/F9/ticket-milestones-read.test.ts\n- apps/api/test/features/F9/ticket-milestones-write.test.ts\n- apps/api/test/mcp/ticket-settings-fields.test.ts\n- apps/api/test/mcp/ticket_settings_lists-guard.test.ts\n- apps/e2e/staging/_lib/f9-steps.ts\n- apps/web/test/k1468-change-text.test.ts\n- apps/web/test/k1493-milestones-shape.test.ts\n- apps/web/test/k1495-milestone-band.test.ts\n- apps/web/test/k574-change-text.test.ts\n- apps/web/tests/_lib/f4-flow.ts\n- apps/web/tests/k/detail-kit.ts\n- apps/web/tests/k/due-mock.ts\n- apps/web/tests/k/k1111-template-edit.spec.ts\n- apps/web/tests/k/k1153-item-edit.spec.ts\n- apps/web/tests/k/k1426-settings-priorities.spec.ts\n- apps/web/tests/k/k1435-kselect.spec.ts\n- apps/web/tests/k/k1442-create-selects.spec.ts\n- apps/web/tests/k/k1446-filter-bar.spec.ts\n- apps/web/tests/k/k1448-gantt-band.spec.ts\n- apps/web/tests/k/k1450-notion-parts.spec.ts\n- apps/web/tests/k/k1454-notion-detail.spec.ts\n- apps/web/tests/k/k1458-title-kind-group.spec.ts\n- apps/web/tests/k/k1460-create-notion.spec.ts\n- apps/web/tests/k/k1493-settings-milestones.spec.ts\n- apps/web/tests/k/k1495-band-milestone.spec.ts\n- apps/web/tests/k/k1496-gantt-flags.spec.ts\n- apps/web/tests/k/k1497-overview-milestones.spec.ts\n- apps/web/tests/k/k1515-oauth-consent.spec.ts\n- apps/web/tests/k/k226-ticket-detail.spec.ts\n- apps/web/tests/k/k252-ticket-list-all.spec.ts\n- apps/web/tests/k/k431-stage5-mock.spec.ts\n- apps/web/tests/k/k443-parent.spec.ts\n- apps/web/tests/k/k446-duplicate.spec.ts\n- apps/web/tests/k/k478-filter-more.spec.ts\n- apps/web/tests/k/k480-overview.spec.ts\n- apps/web/tests/k/k482-gantt.spec.ts\n- apps/web/tests/k/k569-items.spec.ts\n- apps/web/tests/k/k571-detail-body.spec.ts\n- apps/web/tests/k/k574-change-lines.spec.ts\n- apps/web/tests/k/k672-f9-parts-3.spec.ts\n- apps/web/tests/k/k707-settings-kinds.spec.ts\n- apps/web/tests/k/k709-settings-fields.spec.ts\n- apps/web/tests/k/k720-settings-fields-add.spec.ts\n- apps/web/tests/k/ops-plan-mcp-mock.ts\n\n替えた字：節目 → マイルストーン（画面の字・作り物の名前・DB が返す欄の名前と更新の行の文）、会社の項目 → 追加項目、設定のタブと小窓と知らせの「項目…」→「追加項目…」、E-FMS の文、ひな形の更新の差の字、同意の画面とプランの「設定の読み」の文。\n生成した試験（apps/api/test/generated の 9 ファイル）は作り手が作り直した（注の字だけ）。",
+    "まだ決めない（作らない）": "- 前に書いた更新の行・証跡の中の「節目」を書き直すこと（記録はその時の言葉のまま）\n- 口の説明（openapi）の中の句でない「項目」を全部「追加項目」に直すこと",
+    "テスト仕様": "| ID | 種類 | 見ること |\n|---|---|---|\n| K1595-WG-001 | 単体 | 木の全部：人に出る字の出どころに「節目」と、会社が足す項目の前の呼び方が 1 つも無い（緑・0 で終わる） |\n| K1595-WG-002 | 単体 | 検査の自己試験（22 例）：赤を 1 つずつ起こし、通す物を通す |\n| K1595-WG-003 | 単体 | 画面のファイルに「節目」を置くと W1 で赤（ファイルと行と直し方） |\n| K1595-WG-004 | 単体 | MCP の道具に「会社の項目」を置くと W2 で赤 |\n| K1595-WG-005 | 単体 | 画面に「項目を足す」を置くと W3 で赤 |\n| K1595-WG-006 | 単体 | 会社が足す項目だけのファイルに裸の「項目」を置くと W4 で赤 |\n| K1595-WG-007 | 単体 | 新しい呼び方と、ほかの意味の「項目」は通す |\n| K1595-WG-008 | 単体 | 見るファイルが 1 つも無い木は赤（黙って緑にしない） |\n| K1595-UN-001 | 単体 | エラーの正本：E-MIL-001〜005 は「マイルストーン」、E-FLD-001・003・004／E-FMS-001・002・003・005 は「追加項目」 |\n| K1595-UN-002 | 単体 | 画面の定数：ひな形の配るもの field は「追加項目」・選べないマイルストーンの文 |\n\n画面と口と DB の字は、前からの試験（上の表の書き替えた試験）が新しい字で確かめる。",
+    "完了の条件": "- 手元で 型・リント・prettier・wording_gate（木と自己試験）・flow_fresh が緑\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1595.md"
   }
  ]
 }

@@ -1,5 +1,5 @@
 // 生成物（scripts/ci/gen_ears_tests.mjs ← 07_qa/test-plan/ears-test-mapping.json・ears-elsewhere.json）。手で直さない。GET /api/v1/ticket_milestones
-// 節目の一覧の答え（TicketMilestoneSetting・使っている数）は会社の節目の行・消した節目・権限で変わる。生成の試験の偽のセッションでは会社の節目の行が作れない（K-1490）
+// マイルストーンの一覧の答え（TicketMilestoneSetting・使っている数）は会社のマイルストーンの行・消したマイルストーン・権限で変わる。生成の試験の偽のセッションでは会社のマイルストーンの行が作れない（K-1490）
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

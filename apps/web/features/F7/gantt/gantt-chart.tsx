@@ -1,6 +1,6 @@
 "use client";
 // ガント（キャンバス Gantt・D-079・K-482）：上の道具・凡例・svar-gantt の本体。値を受け取って描くだけ（口を呼ばない）。
-//   本体（svar-gantt）はブラウザ専用なので next/dynamic で読む。棒の並びは親の下に子（行の parentId）。節目の旗は 1 行として並べる。
+//   本体（svar-gantt）はブラウザ専用なので next/dynamic で読む。棒の並びは親の下に子（行の parentId）。マイルストーンの旗は 1 行として並べる。
 //   「開始・期限が無い N 件」のボタンを押すと、すぐ下に小窓（NoDateTray の gantt 型）が開く。
 //   スマホ（767 以下）はガントを出さない（キャンバス MobileList のとおり）。直接開いたときは一言（案）を出し、横に溢れさせない。
 //   頭の道具のまとめ方は共通の選ぶ欄（KSelect）。担当者などの絞りは上の検索条件の帯（FilterBand・K-1448）が持つ。
@@ -35,7 +35,7 @@ export type { GanttMove, GanttScale } from "./gantt-inner";
 
 export interface GanttRow {
   id: string;
-  /** 「EG-126」（親・節目は無し） */
+  /** 「EG-126」（親・マイルストーンは無し） */
   number?: string;
   /** 件名の字（「EG-126 更新の見積を作る」「【親】…」） */
   title: string;
@@ -46,9 +46,9 @@ export interface GanttRow {
   stageKey?: string;
   kind: "task" | "parent" | "milestone";
   parentId?: string;
-  /** 開始（節目はその日） */
+  /** 開始（マイルストーンはその日） */
   start: Date;
-  /** 最後の日（その日を含む。節目は無し） */
+  /** 最後の日（その日を含む。マイルストーンは無し） */
   end?: Date;
   /** 期限切れ（棒を赤い線で囲む） */
   late?: boolean;
@@ -66,11 +66,11 @@ const STAGES = [
   ["hold", "保留"],
 ] as const;
 const SCALE_LABEL: Readonly<Record<GanttScale, string>> = { day: "日", week: "週", month: "月" };
-/** まとめ方の項目（担当者・節目は準備中で押せない） */
+/** まとめ方の項目（担当者・マイルストーンは準備中で押せない） */
 const GROUPS: readonly KOption[] = [
   { value: "親子", label: "親子", look: { kind: "plain", name: "親子" } },
   { value: "担当者", label: "担当者", look: { kind: "plain", name: "担当者" }, disabled: true },
-  { value: "節目", label: "節目", look: { kind: "plain", name: "節目" }, disabled: true },
+  { value: "マイルストーン", label: "マイルストーン", look: { kind: "plain", name: "マイルストーン" }, disabled: true },
 ];
 
 /** 行 → svar の行（id は数値・最上位の parent は 0・子を持つ行だけ open） */
@@ -107,8 +107,8 @@ export interface GanttChartProps {
   /** 見える範囲（最初の日と最後の日・どちらも含む） */
   range: { start: Date; end: Date };
   today: Date;
-  /** まとめ方（親子・担当者・節目） */
-  groupBy: "親子" | "担当者" | "節目";
+  /** まとめ方（親子・担当者・マイルストーン） */
+  groupBy: "親子" | "担当者" | "マイルストーン";
   /** 開始・期限が無い件数 */
   noDateCount: number;
   /** 読んだ行のほかにもまだある（「N 件以上」） */

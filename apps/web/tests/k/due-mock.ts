@@ -209,7 +209,7 @@ export async function openPop(page: Page, width = 1440, pick: DuePick = "今日"
 const SECTION_ROWS: Record<string, readonly string[]> = {
   担当: ["担当者", "承認する人", "優先度"],
   日付と時間: ["開始日", "期限", "予定時間", "実績時間"],
-  関連: ["グループ", "節目", "親"],
+  関連: ["グループ", "マイルストーン", "親"],
 };
 /** 属性の並びの「行の名前 → 値」（前の区 section に在った行だけ・値の字だけ。aria-hidden の飾りと必須の印は除く。日付の欄〔K-1455〕の隠した項目名 `.k-datefield > .k-label` と値が無いときの字 `.k-datefield-placeholder` も除く。日付の字は残す） */
 export async function fieldsOf(page: Page, section: string): Promise<Record<string, string>> {

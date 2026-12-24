@@ -9,7 +9,7 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "listTicketFieldMaster": ("admin", "会社の項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。どの種別で出すかと値の数を見る", False),
+    "listTicketFieldMaster": ("admin", "追加項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。どの種別で出すかと値の数を見る", False),
     "createTicketField": ("admin", "同上。項目を足す（型 7 つ・選ぶ物・必須・説明・どの種別で出すか）。項目の数・選ぶ物の数に上限は無い（D-130.1）", False),
 }
 
@@ -59,7 +59,7 @@ QUERIES = {
     "listTicketFieldMaster": [],
 }
 LIST_DETAILS = {
-    "listTicketFieldMaster": {"sort": False, "desc": "取得（custom_fields）— 会社の項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）"},
+    "listTicketFieldMaster": {"sort": False, "desc": "取得（custom_fields）— 追加項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）"},
 }
 
 RATES = {

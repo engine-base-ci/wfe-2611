@@ -20,7 +20,7 @@ describe("POST /api/v1/ticket-fields/order", () => {
     expect(readFileSync("apps/api/test/features/F9/ticket-fields-edit.test.ts", "utf8")).toContain("K717-API-009");
   });
   it("test_post_ticket_fields_order_conflict", () => {
-    // UNWANTED: IF 並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の項目）なら、Kaname は 409 と E-FMS-003 を返し、何も変えない
+    // UNWANTED: IF 並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の追加項目）なら、Kaname は 409 と E-FMS-003 を返し、何も変えない
     // 本物の試験：apps/api/test/features/F9/ticket-fields-edit.test.ts の「K717-API-008」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-fields-edit.test.ts", "utf8")).toContain("K717-API-008");
   });

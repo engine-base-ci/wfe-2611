@@ -1,12 +1,12 @@
 "use client";
 // 検索条件の帯の容れ物（K-1446・D-128.195）。URL の絞りの組（extra）と帯の部品（filter-bar.tsx）をつなぐ。一覧・カレンダー（K-1447）・ガント（K-1448）が置く。
-//   読む口：人・種別（useListNames・外枠と同じ鍵）・段（札を押したときだけ）・/me（外枠と同じ鍵）・優先度のマスタ（useTicketPriorities・作る面と同じ鍵）・節目のマスタ（useTicketMilestones・K-1495）。どちらも本番の帯だけ。下絵〈onExtra 無し〉は呼ばない＝口 0 回。
+//   読む口：人・種別（useListNames・外枠と同じ鍵）・段（札を押したときだけ）・/me（外枠と同じ鍵）・優先度のマスタ（useTicketPriorities・作る面と同じ鍵）・マイルストーンのマスタ（useTicketMilestones・K-1495）。どちらも本番の帯だけ。下絵〈onExtra 無し〉は呼ばない＝口 0 回。
 //   状態＝すべて→stage_id と done を外す／完了以外→done=false／ほか→段の名前から stage_id。種別・担当者→並びの欄（kind_ids・assignee_ids）。優先度→priority（コンマ）。
 //   マスタに無くなった優先度の key は、マスタを読み終えたとき URL から外す（読めなかったときは外さない）。
 //   選ぶ物に無い種別・人の id は外さない（口は 0 件で返す・帯は「見つからない」の顔）。名前を読めないときは押せない形と「指定あり」（URL の id は口へ送る）
 //   useUrlExtra：URL の問い合わせから組を読み（形の外は cleanBand で落とす・落としたら URL も置き換える）、替えるときは history.replaceState
-//   節目（K-1495・D-128.212）：useMilestoneBand が節目のマスタ（useTicketMilestones・K-1493・鍵 MILESTONES_KEY＝作る面・詳細と同じ鍵で口を増やさない）を読み、
-//   FilterBar の choices.milestones・milestonesFailed と value.milestone・onChange の節目に渡す。選んだ id は URL の milestone_id（1 つ）。
+//   マイルストーン（K-1495・D-128.212）：useMilestoneBand がマイルストーンのマスタ（useTicketMilestones・K-1493・鍵 MILESTONES_KEY＝作る面・詳細と同じ鍵で口を増やさない）を読み、
+//   FilterBar の choices.milestones・milestonesFailed と value.milestone・onChange のマイルストーンに渡す。選んだ id は URL の milestone_id（1 つ）。
 //   マスタを読めたとき、マスタに無い id は URL から外す（読めないときは外さず口へそのまま送る）
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -140,11 +140,11 @@ export interface MilestoneChoice {
 }
 
 export interface MilestoneBand {
-  /** FilterChoices の節目の所 */
+  /** FilterChoices のマイルストーンの所 */
   choices: { milestones: MilestoneChoice[]; milestonesFailed: boolean };
   /** FilterValue.milestone */
   value: string | null;
-  /** 選んだ節目（null＝すべて）を URL に置く */
+  /** 選んだマイルストーン（null＝すべて）を URL に置く */
   onChange: (id: string | null) => void;
 }
 
@@ -152,7 +152,7 @@ const NOOP = () => undefined;
 
 const mmdd = (ymd: string): string => `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
 
-/** 節目のマスタ（作る面・詳細と同じ鍵）・URL の milestone_id・マスタに無くなった id を URL から外す（K-1495）。本番の帯（onExtra あり）だけが呼ぶ */
+/** マイルストーンのマスタ（作る面・詳細と同じ鍵）・URL の milestone_id・マスタに無くなった id を URL から外す（K-1495）。本番の帯（onExtra あり）だけが呼ぶ */
 export function useMilestoneBand(extra: ListExtra, onExtra: (next: ListExtra) => void): MilestoneBand {
   const q = useTicketMilestones("tickets");
   const rows = q.data;
@@ -175,7 +175,7 @@ export function useMilestoneBand(extra: ListExtra, onExtra: (next: ListExtra) =>
   };
 }
 
-/** 下絵（onExtra 無し）の節目：マスタの口を呼ばない（下絵の頁は口 0 回）。選ぶ物は無し＝読めない形・選んだ id は URL のまま（K-1495） */
+/** 下絵（onExtra 無し）のマイルストーン：マスタの口を呼ばない（下絵の頁は口 0 回）。選ぶ物は無し＝読めない形・選んだ id は URL のまま（K-1495） */
 const sketchMilestones = (extra: ListExtra): MilestoneBand => ({
   choices: { milestones: [], milestonesFailed: true },
   value: extra[MILESTONE_KEY] ?? null,
@@ -194,7 +194,7 @@ export interface FilterBandProps {
   groups?: ReactNode;
 }
 
-/** 本番の帯（onExtra あり）は優先度・節目のマスタを読む。下絵は読まない（口 0 回） */
+/** 本番の帯（onExtra あり）は優先度・マイルストーンのマスタを読む。下絵は読まない（口 0 回） */
 export function FilterBand(props: FilterBandProps) {
   const { onExtra, extra } = props;
   return onExtra ? (

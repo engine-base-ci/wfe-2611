@@ -615,7 +615,7 @@
   },
   "ticket_milestones": {
    "class": "skeleton",
-   "why": "第1フェーズの口が使う（08_api/endpoints.json・節目のマスタ K-1490）"
+   "why": "第1フェーズの口が使う（08_api/endpoints.json・マイルストーンのマスタ K-1490）"
   },
   "ticket_sections": {
    "class": "skeleton",

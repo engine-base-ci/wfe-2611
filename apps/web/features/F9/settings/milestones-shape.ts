@@ -1,5 +1,5 @@
-// チケットの設定「節目」の形（K-1493・読む口 K-1490・書く口 K-1491）：口 listTicketMilestones の答え → 部品の値（MilestoneRow）・保存の差分・
-//   入れた値の誤り・使っている節目を消すときの出し分け。画面の外の純粋な関数（@/ を読まない・元の値を変えない・単体の試験 k1493-milestones-shape.test.ts が見る）
+// チケットの設定「マイルストーン」の形（K-1493・読む口 K-1490・書く口 K-1491）：口 listTicketMilestones の答え → 部品の値（MilestoneRow）・保存の差分・
+//   入れた値の誤り・使っているマイルストーンを消すときの出し分け。画面の外の純粋な関数（@/ を読まない・元の値を変えない・単体の試験 k1493-milestones-shape.test.ts が見る）
 import type { TicketMilestoneSetting } from "@kaname/contracts";
 import { nameProblem, trimName } from "./kinds-shape";
 
@@ -7,7 +7,7 @@ import { nameProblem, trimName } from "./kinds-shape";
 export const MILESTONE_NAME_MAX = 40;
 /** 説明の上限（口 K-1491 と同じ 500 字・コードポイント） */
 export const MILESTONE_DESC_MAX = 500;
-/** 1 社の節目の上限（D-128.210） */
+/** 1 社のマイルストーンの上限（D-128.210） */
 export const MILESTONE_LIMIT = 200;
 
 /** 口の答えの 1 件（契約の生成型 TicketMilestoneSetting・鍵 6・口 K-1490 と同じ型） */
@@ -22,7 +22,7 @@ export interface MilestoneRow {
   dueMmdd: string;
   /** 説明（無ければ空の字） */
   description: string;
-  /** この節目を使っているチケットの数 */
+  /** このマイルストーンを使っているチケットの数 */
   used: number;
 }
 
@@ -45,11 +45,11 @@ export type DeleteHow = "move" | "clear";
 
 export interface DeletePlan {
   used: number;
-  /** 「別の節目に移す」を押せるか（ほかに節目がある） */
+  /** 「別のマイルストーンに移す」を押せるか（ほかにマイルストーンがある） */
   canMove: boolean;
   /** 選んでいる消し方（使っていなければ null） */
   how: DeleteHow | null;
-  /** 移す先（移すときだけ・初めは消す節目を除いた並びの先頭） */
+  /** 移す先（移すときだけ・初めは消すマイルストーンを除いた並びの先頭） */
   moveTo: string | null;
   label: string;
 }
@@ -107,5 +107,5 @@ export function deletePlan(rows: readonly MilestoneRow[], id: string, how?: Dele
   const chosen: DeleteHow = canMove ? (how ?? "move") : "clear";
   return chosen === "move"
     ? { used, canMove, how: "move", moveTo: others[0]!.id, label: `${used} 件を移して消す` }
-    : { used, canMove, how: "clear", moveTo: null, label: `${used} 件の節目を外して消す` };
+    : { used, canMove, how: "clear", moveTo: null, label: `${used} 件のマイルストーンを外して消す` };
 }

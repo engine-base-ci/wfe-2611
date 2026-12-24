@@ -1,4 +1,4 @@
-// 会社の項目の値の整えと確かめ（K-569・純粋な関数）。値の形は更新の口 K-564・作る口 K-437 と同じ：
+// 追加項目の値の整えと確かめ（K-569・純粋な関数）。値の形は更新の口 K-564・作る口 K-437 と同じ：
 //   文字＝前後の空白を落とした文字／数＝数／日付＝YYYY-MM-DD／1 つ選ぶ＝選択肢の id／複数選ぶ＝選択肢の並びの id の並び／チェック＝真偽
 //   必須のチェックは付いていないと必須を満たさない（D-150.51）。口が最後の砦で、ここは口に届く前に止められる物を止める
 import type { TicketPrioritySetting } from "@kaname/contracts";
@@ -12,7 +12,7 @@ export interface FieldOption {
   position: number;
 }
 
-/** 会社の項目のマスタの 1 行（K-563 の TicketField・鍵 7） */
+/** 追加項目のマスタの 1 行（K-563 の TicketField・鍵 7） */
 export interface TicketField {
   id: string;
   name: string;

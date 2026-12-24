@@ -122,7 +122,7 @@ for (const path of PATHS) {
       await expect(box.getByRole("combobox", { name: t, exact: true }), t).toBeEnabled();
     // 畳むは押せない字（aria-disabled）。分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446・D-128.191）
     await expectDisabled(page, box.locator('[aria-disabled="true"]', { hasText: "畳む" }).first(), "畳む");
-    for (const t of ["分類", "節目"])
+    for (const t of ["分類", "マイルストーン"])
       await expectHydratedDisabled(box.getByRole("combobox", { name: t, exact: true }), t);
     expect(m.otherCalls.filter((c) => !c.startsWith("GET "))).toEqual([]);
   });

@@ -1,5 +1,5 @@
 {"ops": {"listTicketFields": {"file": "apps/api/test/features/F4/ticket-fields.test.ts",
-  "reason": "会社の項目の一覧は、種別の指定・消した項目・別の会社の行で答えが変わる。生成の試験の偽のセッションでは項目も種別も作れない（K-563）",
+  "reason": "追加項目の一覧は、種別の指定・消した項目・別の会社の行で答えが変わる。生成の試験の偽のセッションでは項目も種別も作れない（K-563）",
   "covers": {"test_get_ticket_fields_ok": "K563-API-001", "test_get_ticket_fields_shape": "K563-API-001",
              "test_get_ticket_fields_rejected_401": "K563-API-008", "test_get_ticket_fields_not_found": "K563-API-006",
              "test_get_ticket_fields_rate_limited": "K563-API-009",

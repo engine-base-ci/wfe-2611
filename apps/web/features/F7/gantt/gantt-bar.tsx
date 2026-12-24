@@ -1,5 +1,5 @@
 "use client";
-// ガントの棒の中身（svar-gantt の taskTemplate）。子は番号を状態の色で、親は細い帯（色は棒そのもの）、節目は旗（MilestoneFlag）。
+// ガントの棒の中身（svar-gantt の taskTemplate）。子は番号を状態の色で、親は細い帯（色は棒そのもの）、マイルストーンは旗（MilestoneFlag）。
 //   期限切れは赤い線で囲み、完了は薄く。色は正本の状態の色（tones.css）だけ
 import type { ITask } from "@svar-ui/react-gantt";
 import { stageTone } from "@/components/k/tone";

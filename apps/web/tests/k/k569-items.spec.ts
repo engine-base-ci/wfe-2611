@@ -29,7 +29,7 @@ import {
 import { matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
 
-const CORE = ["状態", "担当者", "優先度", "節目", "開始日", "期限", "予定時間", "実績時間", "親"];
+const CORE = ["状態", "担当者", "優先度", "マイルストーン", "開始日", "期限", "予定時間", "実績時間", "親"];
 const CUSTOM = MASTER_ALL.map((f) => f.name);
 /** 表の最後はいつも確認項目の行（全幅・中身は K-450 の差し込み口。無ければ 0 件の 1 行の説明） */
 const SPECS = "確認項目";
@@ -244,22 +244,22 @@ test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意して
   await expect(grid(page)).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("combobox", { name: "種別", exact: true })).toContainText("タスク");
   expect(await namesOf(page)).toEqual([...CORE, SPECS]);
-  await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
+  await expect(page.getByText("追加項目を読めませんでした")).toHaveCount(0);
   await expect(grid(page).getByRole("alert")).toHaveCount(0);
   m.masters[KIND_A] = MASTER_ALL;
   m.kindsStatus = 503;
   await openHost(page, { mode: "create" });
-  await expect(grid(page).getByRole("alert")).toContainText("会社の項目を読めませんでした");
+  await expect(grid(page).getByRole("alert")).toContainText("追加項目を読めませんでした");
   await expect(grid(page).getByRole("combobox", { name: "担当者", exact: true })).toBeEnabled();
   // 赤い箱は用意してある項目の行の直ぐ後・確認項目の前（表の形をずらさない）
-  expect(await namesOf(page)).toEqual([...CORE, "会社の項目", SPECS]);
+  expect(await namesOf(page)).toEqual([...CORE, "追加項目", SPECS]);
   m.kindsStatus = 200;
   const before = m.kindReads;
   await page.getByRole("button", { name: "読み直す", exact: true }).click();
   await expect(pairOf(page, "社内メモ")).toBeVisible();
   await expect.poll(() => m.kindReads).toBe(before + 1);
   expect(m.reads).toEqual([]);
-  await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
+  await expect(page.getByText("追加項目を読めませんでした")).toHaveCount(0);
 });
 
 test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限の行に渡したボタンが出て押すと印が出る・渡さない頁は日付の欄（v1.0.4 K-1443 から DateField）・節目は押せない（v1.0.4 K-1442 から KSelect の disabled）・押しても選択肢も口も出ない", async ({
@@ -271,7 +271,7 @@ test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限�
   await pairOf(page, "期限").getByRole("button", { name: "期限", exact: true }).click();
   await expect(page.getByText("期限を渡した", { exact: true })).toBeVisible();
   // v1.0.4 K-1442：節目は共通の選ぶ欄 KSelect の押せない形（引き金はネイティブの disabled・焦点が来ないので Enter は押せない）
-  for (const n of ["節目"]) {
+  for (const n of ["マイルストーン"]) {
     const c = pairOf(page, n).getByRole("combobox", { name: n, exact: true });
     await expectDisabled(c);
     await c.click({ force: true });
@@ -343,7 +343,9 @@ test("K569-UI-013 用意してある行の既定の中身：状態は選ぶ欄�
   await expect(pairOf(page, "親").getByRole("button")).toHaveCount(1);
   // v1.0.4 K-1442：節目は押せない KSelect を title「まだ使えません」の囲みに入れる
   await expect(
-    pairOf(page, "節目").locator('[title="まだ使えません"]').getByRole("combobox", { name: "節目", exact: true }),
+    pairOf(page, "マイルストーン")
+      .locator('[title="まだ使えません"]')
+      .getByRole("combobox", { name: "マイルストーン", exact: true }),
   ).toHaveCount(1);
   // v1.0.4 K-1443：開始日は日付の欄の早見「明日」を 1 回押して決める
   await pairOf(page, "開始日").locator(".k-datefield-trigger").click();

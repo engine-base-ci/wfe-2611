@@ -1,4 +1,4 @@
-// 色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・節目・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。
+// 色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。
 //   色は正本の色の段（data-f7-tone → --k-f7-tone・--k-f7-tone-soft・--k-f7-tone-ink）だけ。字を必ず持ち、色だけで伝えない。
 //   大きさ・余白は正本の部品 chip・chip-dot・avatar・avatar-sm・person-tag・person-tag-x（chip.css）。口を呼ばない
 import { ArrowDown, ArrowUp, ChevronsUp, Flag, Minus } from "lucide-react";
@@ -65,8 +65,8 @@ const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as 
 
 /**
  * 選ぶ物 1 つの顔（選ぶ欄の行・選んだ形・札で同じ物を使う）。
- * inPick：選ぶ欄の一覧の行の中（KSelect の Row が渡す）。節目の期日・人の添え字（「自分」）・plain の添え字（グループの接頭辞）を目に見せるだけにし、
- *   項目の読み上げの名前を節目・人・グループの名前だけにする（KOption.label＝読み上げの名前・K-1442「顔の字だけの名前」）。人の丸の頭文字は行の字に入れない（Avatar の inPick）。
+ * inPick：選ぶ欄の一覧の行の中（KSelect の Row が渡す）。マイルストーンの期日・人の添え字（「自分」）・plain の添え字（グループの接頭辞）を目に見せるだけにし、
+ *   項目の読み上げの名前をマイルストーン・人・グループの名前だけにする（KOption.label＝読み上げの名前・K-1442「顔の字だけの名前」）。人の丸の頭文字は行の字に入れない（Avatar の inPick）。
  *   ほかの所（マスタの表 K-1493・選んだ形ほか）では今までどおり
  */
 export function Face({ look, inPick = false }: { look: Look; inPick?: boolean }) {

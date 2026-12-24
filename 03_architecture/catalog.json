@@ -4532,7 +4532,7 @@
    "op": "listTicketFieldMaster",
    "method": "GET",
    "path": "/api/v1/ticket-field-master",
-   "what": "取得（custom_fields）— 会社の項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）",
+   "what": "取得（custom_fields）— 追加項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）",
    "flows": [
     "F9"
    ],
@@ -4549,7 +4549,7 @@
    "op": "listTicketFields",
    "method": "GET",
    "path": "/api/v1/ticket-fields",
-   "what": "取得（custom_fields）— その種別で出す会社の項目を並びの順に見る（型・必須・説明・選択肢）",
+   "what": "取得（custom_fields）— その種別で出す追加項目を並びの順に見る（型・必須・説明・選択肢）",
    "flows": [
     "F4"
    ],
@@ -7616,7 +7616,7 @@
   {
    "table": "ticket_milestones",
    "class": "skeleton",
-   "why": "第1フェーズの口が使う（08_api/endpoints.json・節目のマスタ K-1490）",
+   "why": "第1フェーズの口が使う（08_api/endpoints.json・マイルストーンのマスタ K-1490）",
    "writes": [
     "F9"
    ],
@@ -7752,7 +7752,7 @@
    "exports": [
     "KSelect"
    ],
-   "what": "選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・節目・グループ・並べ方 …）。"
+   "what": "選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・マイルストーン・グループ・並べ方 …）。"
   },
   {
    "file": "apps/web/components/k/choice",
@@ -7928,7 +7928,7 @@
     "Face",
     "PersonTag"
    ],
-   "what": "色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・節目・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。"
+   "what": "色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。"
   },
   {
    "file": "apps/web/components/k/date-field",
