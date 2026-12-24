@@ -18,6 +18,12 @@ PLAYWRIGHT_JSON_OUTPUT_NAME="$LIST" pnpm exec playwright test \
   --list --reporter=json >/dev/null || { echo "★ 試験の並びを作れない"; exit 1; }
 ALL=$(node -e 'const r=require(process.argv[1]);const s=new Set();for(const x of r.suites||[])s.add(x.file);console.log([...s].sort().join("\n"))' "$LIST")
 [ -n "$ALL" ] || { echo "★ 試験のファイルが 1 つも見つからない"; exit 1; }
+# ONLY（K-1590・1 段目）：このファイルに並んだ spec（tests/ からの道・1 行 1 つ）だけに絞る。並びに在って今の木に無い物は落とす
+if [ -n "${ONLY:-}" ]; then
+  [ -f "$ONLY" ] || { echo "★ ONLY のファイルが無い：$ONLY"; exit 1; }
+  ALL=$(comm -12 <(echo "$ALL" | LC_ALL=C sort) <(LC_ALL=C sort -u "$ONLY"))
+  [ -n "$ALL" ] || { echo "★ ONLY に並んだ spec が 1 つも今の木に無い"; exit 1; }
+fi
 FILES=$(echo "$ALL" | node "$HERE/../../../scripts/ci/int_split.mjs" --times "$HERE/integration-times.tsv" --total "$SHARDS" --shard "$SHARD") \
   || { echo "★ 組に割れない"; exit 1; }
 echo "試験のファイルの全部：$(echo "$ALL" | wc -l | tr -d ' ') 本（$SHARDS 組に割る）"
