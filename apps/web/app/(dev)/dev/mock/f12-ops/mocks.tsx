@@ -177,4 +177,13 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-946",
     leaf: "K-946",
   },
+  // v1.0.7（K-1580）：顧客の人のパスキーで運営のログインから入ろうとした（中へ進めず、顧客のログインへ案内する）
+  {
+    id: "op-login-customer",
+    no: "9-6",
+    screen: "ops-team",
+    label: "顧客の人のパスキー：利用者のログインへ案内",
+    ticket: "K-1580",
+    leaf: "K-1580",
+  },
 ];

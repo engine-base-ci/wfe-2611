@@ -77,7 +77,10 @@ export async function fetchOpsShell(): Promise<OpsShellResult> {
   return keepOpsView(await askOpsShell(token), token);
 }
 
-async function askOpsShell(token: string | null): Promise<OpsShellResult> {
+/** 外枠の口の答えと、顧客の人のセッションか（403 FORBIDDEN＝入れたが運営の人ではない・K-1580）。体を読むのは 1 回だけ */
+type Asked = { result: OpsShellResult; customer: boolean };
+
+async function askOpsShellFull(token: string | null): Promise<Asked> {
   let res: Response;
   try {
     res = await fetch(`${apiBase()}${OPS_SHELL_PATH}`, {
@@ -86,7 +89,7 @@ async function askOpsShell(token: string | null): Promise<OpsShellResult> {
       credentials: "omit",
     });
   } catch {
-    return { kind: "failed" }; // 網が切れた
+    return { result: { kind: "failed" }, customer: false }; // 網が切れた
   }
   if (res.ok) {
     const body: unknown = await res.json().catch(() => null);
@@ -95,15 +98,31 @@ async function askOpsShell(token: string | null): Promise<OpsShellResult> {
     const raw = obj(obj(body)?.["data"]) ?? {};
     const picked = dataOf(body);
     const operator = picked.operator ? { ...obj(raw["operator"]), ...picked.operator } : undefined;
-    return { kind: "ok", counts: countsOf(body), data: { ...raw, ...(operator ? { operator } : {}) } };
+    return {
+      result: { kind: "ok", counts: countsOf(body), data: { ...raw, ...(operator ? { operator } : {}) } },
+      customer: false,
+    };
   }
-  if (res.status === 401) return { kind: "login" };
+  if (res.status === 401) return { result: { kind: "login" }, customer: false };
   if (res.status === 403) {
     const code = await codeOf(res);
-    if (code === "FORBIDDEN") return { kind: "login" };
-    if (code === "MFA_REQUIRED") return { kind: "setup" };
+    if (code === "FORBIDDEN") return { result: { kind: "login" }, customer: true };
+    if (code === "MFA_REQUIRED") return { result: { kind: "setup" }, customer: false };
   }
-  return { kind: "failed" }; // 503・403 E-AUTH-010 ほか：数だけ出さない
+  return { result: { kind: "failed" }, customer: false }; // 503・403 E-AUTH-010 ほか：数だけ出さない
+}
+
+async function askOpsShell(token: string | null): Promise<OpsShellResult> {
+  return (await askOpsShellFull(token)).result;
+}
+
+/** 運営のログインでパスキーで入れた直後に、今の印で外枠の口を 1 回読む（K-1580）。
+ *  customer：口が 403 FORBIDDEN（入れたのは顧客の人のセッション）。ログインの画面は中へ進めず、その場で閉じて案内する。
+ *  それ以外は result を外枠の入れ物へ渡す（同じ答えを入れ物がもう一度読まない）。この PC の運営の印は外枠の読み直しと同じく書く・消す */
+export async function fetchOpsShellAfterSignIn(): Promise<Asked> {
+  const token = getToken();
+  const a = await askOpsShellFull(token);
+  return { result: keepOpsView(a.result, token), customer: a.customer };
 }
 
 /** この印が運営のセッションか（K-1575）。顧客のログインの画面が、入れた印を顧客の画面へ送る前に見る。
