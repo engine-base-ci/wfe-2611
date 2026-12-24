@@ -1,6 +1,10 @@
 # CI（K-1574・手で書いた定義。05_flow/build_testplan.py の出力ではない）。前の CI（tf-gate.yml・v3-gate.yml・cutcheck.yml・tf-events.yml）はこの定義に取り換えて外した。
 # 見るのは実装だけ：型・単体・統合・ビルド・セキュリティ の 5 つ。書類や進め方の検査（チケットの形・一覧・写しのずれ など）は入れない。
-# 必須の確かめにする組は、最後の ci の 1 つ（前の 5 つの組が全部 success でなければ赤）。
+# 必須の確かめにする組は、最後の ci の 1 つ（1 段目の関門と 2 段目の単体・統合が全部 success でなければ赤）。
+# 2 段で流す（K-1590）：
+#   1 段目＝型・ビルド・セキュリティ（1 回だけ）＋差分から選んだ試験（select が選ぶ：木を読む単体・関わる単体・spec が呼ぶ検査の台本・関わる統合の spec）
+#   2 段目＝単体の全部と統合の全部。1 段目の関門（stage1）が緑の時だけ流れる。選び漏れはここで止まる。
+#   ci は 2 段目まで緑の時だけ緑（1 段目が赤なら 2 段目は流れず、ci は赤）。
 # 権限は読むだけ・秘密は渡さない・台は GitHub の使い捨ての物だけ・部品は回ごとに入れる（前の回の物を使い回さない）。
 name: ci
 on:
@@ -31,6 +35,174 @@ env:
   LEGAL_SECRETS_PROVIDER: 試験の秘密の置き場
   LEGAL_STORAGE_PROVIDER: 試験の置き場
 jobs:
+  # ⓪ 選ぶ（差分から 1 段目に流す試験を選ぶ。字を読むだけ・何も流さない）
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      quick_unit: ${{ steps.pick.outputs.quick_unit }}
+      quick_integration: ${{ steps.pick.outputs.quick_integration }}
+      shards: ${{ steps.pick.outputs.shards }}
+      shard_count: ${{ steps.pick.outputs.shard_count }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }   # 本線との分かれ目を出す
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - id: pick
+        env: { BASE: "${{ github.event.pull_request.base.sha }}" }
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-select"
+          if [ -n "$BASE" ]; then set -- --base "$BASE"; else set --; fi
+          node scripts/ci/ci_select.mjs "$@" --out "$RUNNER_TEMP/ci-select/select.json" --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          node -e 'const r=require(process.argv[1]);const fs=require("fs");const d=process.argv[2];for(const k of ["unit","related","integration"])fs.writeFileSync(d+"/"+k+".txt",r[k].map((x)=>x+"\n").join(""))' "$RUNNER_TEMP/ci-select/select.json" "$RUNNER_TEMP/ci-select"
+      - uses: actions/upload-artifact@v4
+        with: { name: ci-select, path: "${{ runner.temp }}/ci-select/", if-no-files-found: error, retention-days: 3 }
+
+  # 1 段目：spec が呼ぶ検査の台本（design_gate・canvas_field_gate など。木の全体を見るので、どこを変えても赤になりうる）
+  quick-scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node scripts/ci/ci_spec_scripts.mjs
+
+  # 1 段目：選んだ単体（木を読む試験の全部・変えた試験・変えたファイルの道を字で持つ試験・変えたソースに関わる試験）
+  quick-unit:
+    needs: [select]
+    if: ${{ needs.select.outputs.quick_unit == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]   # 1 組だと 6 分かかった（回 51533353340）。3 組に分けてビルドと同じくらいで終わらせる
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }   # 履歴を読む試験がある
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/ci/ci_venv.sh
+      - uses: actions/download-artifact@v4
+        with: { name: ci-select, path: "${{ runner.temp }}/ci-select" }
+      - name: 選んだ単体の試験（${{ matrix.shard }}/3）
+        env: { SHARD: "${{ matrix.shard }}" }
+        run: |
+          mapfile -t UNIT < "$RUNNER_TEMP/ci-select/unit.txt"
+          if [ "${#UNIT[@]}" -gt 0 ]; then pnpm exec vitest run "${UNIT[@]}" --shard="$SHARD/3" --passWithNoTests; fi
+      - name: 変えたソースに関わる単体の試験（vitest related・1 組目だけ）
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: |
+          mapfile -t REL < "$RUNNER_TEMP/ci-select/related.txt"
+          if [ "${#REL[@]}" -gt 0 ]; then pnpm exec vitest related "${REL[@]}" --run --passWithNoTests; fi
+
+  # 1 段目：選んだ統合の spec（2 段目の integration と同じ台・同じ流し方。選んだ物が全体の半分以上なら省いて 2 段目に任せる）
+  quick-integration:
+    needs: [select, build]
+    if: ${{ needs.select.outputs.quick_integration == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.select.outputs.shards) }}
+    env:
+      BASE_URL: http://127.0.0.1:3124
+      PW_ACTION_TIMEOUT: '15000'
+    steps:
+      - uses: actions/checkout@v4
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pnpm install --frozen-lockfile
+      # apt の取り込みが途中で固まると、既定では切れずに待ち続ける（回 51506149751 の 18 組目：フォントの取り込みで合計 20 分固まり時間切れ）。
+      #   20 秒動かなければ切って引き直す（8 回まで）。前の回の物は使い回さない。K-1577
+      - run: printf 'Acquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nAcquire::Retries "8";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retry
+      - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium
+      - run: command -v lsof >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
+      - name: DB に migration を当て、API を立ち上げる
+        run: |
+          echo "KANAME_API_LOG=$RUNNER_TEMP/api.log" >> "$GITHUB_ENV"
+          pnpm db:migrate
+          (env NODE_ENV=development PORT=3011 BASE_URL=http://127.0.0.1:3011 WEB_BASE_URL=http://127.0.0.1:3124 \
+            DATABASE_URL=postgres://kaname_app:kaname_app@localhost:5432/kaname_test \
+            AUTH_DATABASE_URL=postgres://kaname_auth:kaname_auth@localhost:5432/kaname_test \
+            AUTH_SECRET=ci-web-secret-0123456789-abcdefghijklmnop SECRETS_MASTER_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= \
+            STORAGE_ENDPOINT=http://127.0.0.1:9000 STORAGE_REGION=ap-northeast-1 STORAGE_BUCKET=kaname-ci STORAGE_ACCESS_KEY_ID=ci STORAGE_SECRET_ACCESS_KEY=ci \
+            KANAME_DEV_FAKE_BUCKET=1 KANAME_DEV_STORAGE_DIR="$RUNNER_TEMP/kaname-storage" \
+            RESEND_API_KEY=re_qa_mailbox RESEND_BASE_URL=http://127.0.0.1:3191 \
+            pnpm exec tsx apps/api/src/dev.ts > "$RUNNER_TEMP/api.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3011/health && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+      - uses: actions/download-artifact@v4
+        with: { name: web-build, path: apps/web/.next-prod }
+      - name: 画面を立ち上げる
+        run: |
+          (KANAME_API_LOG="$RUNNER_TEMP/api.log" pnpm --filter @kaname/web start:test > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3124/dev/k/showcase && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/web.log"; exit 1
+      - name: Bridge を組み立てる（Bridge の通しの試験が使う）
+        run: pnpm --filter @kaname/bridge build
+      - uses: actions/download-artifact@v4
+        with: { name: ci-select, path: "${{ runner.temp }}/ci-select" }
+      - name: 選んだ統合の試験（${{ matrix.shard }}/${{ needs.select.outputs.shard_count }}・1 ファイルずつ別々に流す）
+        env: { SHARD: "${{ matrix.shard }}", SHARDS: "${{ needs.select.outputs.shard_count }}", ONLY: "${{ runner.temp }}/ci-select/integration.txt" }
+        run: bash .github/ci/new-ci/integration.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: quick-integration-logs-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/web.log
+            apps/web/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  # 1 段目の関門：ここが緑の時だけ 2 段目（単体の全部・統合の全部）が流れる
+  stage1:
+    needs: [select, types, build, security, quick-scripts, quick-unit, quick-integration]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          R_SELECT: ${{ needs.select.result }}
+          R_TYPES: ${{ needs.types.result }}
+          R_BUILD: ${{ needs.build.result }}
+          R_SECURITY: ${{ needs.security.result }}
+          R_SCRIPTS: ${{ needs.quick-scripts.result }}
+          R_QUNIT: ${{ needs.quick-unit.result }}
+          R_QINT: ${{ needs.quick-integration.result }}
+          WANT_QUNIT: ${{ needs.select.outputs.quick_unit }}
+          WANT_QINT: ${{ needs.select.outputs.quick_integration }}
+        run: |
+          bad=0
+          for kv in "選ぶ=$R_SELECT" "型=$R_TYPES" "ビルド=$R_BUILD" "セキュリティ=$R_SECURITY" "spec が呼ぶ台本=$R_SCRIPTS"; do
+            echo "- $kv" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "${kv#*=}" = "success" ] || bad=1
+          done
+          # 選んだ試験の組は、選ぶ組が「流す」と出した時は success、「流さない」と出した時だけ skipped を認める
+          for row in "選んだ単体|$R_QUNIT|$WANT_QUNIT" "選んだ統合|$R_QINT|$WANT_QINT"; do
+            IFS='|' read -r name got want <<< "$row"
+            echo "- $name=$got（流す＝$want）" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$want" = "true" ]; then [ "$got" = "success" ] || bad=1
+            elif [ "$want" = "false" ]; then [ "$got" = "skipped" ] || bad=1
+            else bad=1; fi
+          done
+          [ "$bad" = 0 ] || { echo "::error::1 段目に赤がある。2 段目（全部）は流さない。赤の組のログを見て直す"; exit 1; }
+
   # ① 型
   types:
     runs-on: ubuntu-24.04
@@ -46,23 +218,22 @@ jobs:
       - name: 型（画面・next typegen の後）
         run: NEXT_DIST_DIR=.next-prod pnpm --filter @kaname/web exec next typegen && pnpm --filter @kaname/web exec tsc --noEmit
 
-  # ② 単体（vitest の全部・本物の Postgres の上。12 組に分けて同時に）
+  # ② 2 段目：単体（vitest の全部・本物の Postgres の上。12 組に分けて同時に）
   unit:
+    needs: [stage1]
+    # 上の段に skipped の組（選んだ試験を流さなかった時）があっても流す。流すのは 1 段目の関門が success の時だけ
+    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, filter: 'blob:none' }   # 履歴を読む試験がある
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
@@ -96,24 +267,22 @@ jobs:
   # ③ 統合（本物のブラウザ・本物の口・本物の DB。組み立てた画面の上で、実測の秒数で均した 20 組に分けて同時に。
   #   同時に流せる組は 20 本まで（置き場の上限）なので、組を 20 より増やすと後ろの組が待って遅くなる。K-1577）
   integration:
-    needs: [build]
+    needs: [stage1]
+    # 上の段に skipped の組（選んだ試験を流さなかった時）があっても流す。流すのは 1 段目の関門が success の時だけ
+    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
       BASE_URL: http://127.0.0.1:3124
       PW_ACTION_TIMEOUT: '15000'
     steps:
       - uses: actions/checkout@v4
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
@@ -164,14 +333,10 @@ jobs:
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
@@ -199,21 +364,19 @@ jobs:
 
   # 必須の確かめ（この組だけを置き場のルールに入れる）。飛ばされない形（if は always() だけ）
   ci:
-    needs: [types, unit, build, integration, security]
+    needs: [stage1, unit, integration]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
-          R_TYPES: ${{ needs.types.result }}
+          R_STAGE1: ${{ needs.stage1.result }}
           R_UNIT: ${{ needs.unit.result }}
-          R_BUILD: ${{ needs.build.result }}
           R_INTEGRATION: ${{ needs.integration.result }}
-          R_SECURITY: ${{ needs.security.result }}
         run: |
           bad=0
-          for kv in "型=$R_TYPES" "単体=$R_UNIT" "統合=$R_INTEGRATION" "ビルド=$R_BUILD" "セキュリティ=$R_SECURITY"; do
+          for kv in "1 段目（型・ビルド・セキュリティ・選んだ試験）=$R_STAGE1" "2 段目の単体の全部=$R_UNIT" "2 段目の統合の全部=$R_INTEGRATION"; do
             echo "- $kv" | tee -a "$GITHUB_STEP_SUMMARY"
             [ "${kv#*=}" = "success" ] || bad=1
           done
-          [ "$bad" = 0 ] || { echo "::error::赤の組がある。赤の組のログを見て直す"; exit 1; }
+          [ "$bad" = 0 ] || { echo "::error::赤の組がある（skipped は、1 段目が赤で 2 段目が流れなかった印）。赤の組のログを見て直す"; exit 1; }
