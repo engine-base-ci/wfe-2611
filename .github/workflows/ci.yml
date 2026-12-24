@@ -166,6 +166,7 @@ jobs:
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/web.log
             apps/web/test-results/
+            ${{ runner.temp }}/pw-fail/
           if-no-files-found: warn
           retention-days: 7
 
@@ -326,6 +327,7 @@ jobs:
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/web.log
             apps/web/test-results/
+            ${{ runner.temp }}/pw-fail/
           if-no-files-found: warn
           retention-days: 7
 
@@ -339,17 +341,13 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
       BASE_URL: http://127.0.0.1:3124
       PW_ACTION_TIMEOUT: '15000'
     steps:
       - uses: actions/checkout@v4
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
@@ -393,6 +391,7 @@ jobs:
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/web.log
             apps/web/test-results/
+            ${{ runner.temp }}/pw-fail/
           if-no-files-found: warn
           retention-days: 7
 
@@ -404,15 +403,11 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: kaname_test }
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, filter: 'blob:none' }
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }

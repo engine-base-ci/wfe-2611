@@ -38,7 +38,13 @@ echo "この組のファイル：$(echo "$FILES" | wc -l | tr -d ' ') 本"
 bad=""
 while IFS= read -r f; do
   echo "::group::$f"
-  pnpm exec playwright test "tests/$f" --reporter=list || bad="$bad $f"
+  if ! pnpm exec playwright test "tests/$f" --reporter=list; then
+    bad="$bad $f"
+    # 赤の時の画面の記録（error-context.md・画面の写し）を残す。次のファイルを流すと playwright が test-results を消すので、先に写す（K-1591）
+    keep="${RUNNER_TEMP:-/tmp}/pw-fail/$(echo "$f" | tr '/' '_')"
+    mkdir -p "$keep"
+    (cd test-results 2>/dev/null && find . -type f \( -name '*.md' -o -name '*.png' \) -exec cp --parents {} "$keep" \;) || true
+  fi
   echo "::endgroup::"
 done <<< "$FILES"
 if [ -n "$bad" ]; then
