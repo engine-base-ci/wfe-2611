@@ -12,10 +12,16 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$(dirname "$0")/../../../apps/web"
 LIST="${RUNNER_TEMP:-/tmp}/new-ci-list-$SHARD.json"
+# TARGETS（K-1591）：流す置き場を替える（空白区切り・apps/web からの道）。無ければ下の決まった並び（止める側の統合の組）
+if [ -n "${TARGETS:-}" ]; then
+  # shellcheck disable=SC2086
+  PLAYWRIGHT_JSON_OUTPUT_NAME="$LIST" pnpm exec playwright test $TARGETS --list --reporter=json >/dev/null || { echo "★ 試験の並びを作れない"; exit 1; }
+else
 PLAYWRIGHT_JSON_OUTPUT_NAME="$LIST" pnpm exec playwright test \
   tests/components.spec.ts tests/k-shell.spec.ts tests/states.spec.ts tests/k tests/features tests/skeleton \
   tests/bridge/k379-bridge-chrome.spec.ts tests/screens/qa-b-login-check.spec.ts tests/screens/qa-b-two-factor.spec.ts \
   --list --reporter=json >/dev/null || { echo "★ 試験の並びを作れない"; exit 1; }
+fi
 ALL=$(node -e 'const r=require(process.argv[1]);const s=new Set();for(const x of r.suites||[])s.add(x.file);console.log([...s].sort().join("\n"))' "$LIST")
 [ -n "$ALL" ] || { echo "★ 試験のファイルが 1 つも見つからない"; exit 1; }
 # ONLY（K-1590・1 段目）：このファイルに並んだ spec（tests/ からの道・1 行 1 つ）だけに絞る。並びに在って今の木に無い物は落とす
