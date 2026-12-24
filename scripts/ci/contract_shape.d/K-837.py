@@ -1,6 +1,13 @@
 # K-837 知らせの設定の口（updateNotificationSettings・copyNotificationSettings）の契約の形の表に足す分（K-325 の断片）。getNotificationSettings は体を受けない GET
 _EVENTS = ["approval_waiting", "mentioned", "handed_over", "clone_stopped", "clone_finished", "ticket_changed", "new_device"]
-_PRESETS = ["weekdays_night_weekend", "every_night", "weekend_only", "off"]
+# 静かにする時間（K-1593・D-192.11）：夜の枠（30 分きざみ・null で使わない）・一日中止める曜日（重ならない）・祝日も
+_TIME = {"type": "string", "pattern": "^(?:[01][0-9]|2[0-3]):(?:00|30)$"}
+_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+_QUIET = {"type": "object", "additionalProperties": False, "required": ["night", "off_days", "holidays"],
+          "properties": {"night": {"type": "object", "nullable": True, "additionalProperties": False, "required": ["start", "end"],
+                                   "properties": {"start": dict(_TIME), "end": dict(_TIME)}},
+                         "off_days": {"type": "array", "items": {"enum": _DAYS}, "maxItems": 7, "uniqueItems": True},
+                         "holidays": {"type": "boolean"}}}
 _URGENT = ["approval_due_today", "clone_stopped"]
 
 # apps/api/src/features/F10/me/notify.ts の inputCopy（無ければ 422）
@@ -18,7 +25,7 @@ VALUE_RANGES = {
                                             "properties": {"key": {"enum": _EVENTS}, "bell": {"type": "boolean"}, "mail": {"type": "boolean"}},
                                             "anyOf": [{"required": ["bell"]}, {"required": ["mail"]}]}},
         "urgent_override": {"items": {"enum": _URGENT}},
-        "quiet_hours": {"type": "object", "additionalProperties": False, "required": ["preset"], "properties": {"preset": {"enum": _PRESETS}}},
+        "quiet_hours": _QUIET,
         "pause": {"enum": ["1h", "today", "tomorrow_morning", None]},
     },
     "copyNotificationSettings": {
@@ -26,4 +33,6 @@ VALUE_RANGES = {
     },
 }
 
-UNEXPRESSIBLE_422: dict = {}
+UNEXPRESSIBLE_422 = {
+    "updateNotificationSettings": ["静かにする時間の夜の枠の始まりと終わりが同じ時刻（K-1593・欄 quiet_hours.night.end）"],
+}

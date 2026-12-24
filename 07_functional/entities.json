@@ -15632,7 +15632,7 @@
     },
     {
      "name": "quiet_hours",
-     "note": "jsonb（平日 20:00〜8:00・土日 など"
+     "note": "jsonb（毎日の夜の時刻・一日中止める曜日・祝日も・D-192.11"
     },
     {
      "name": "paused_until",

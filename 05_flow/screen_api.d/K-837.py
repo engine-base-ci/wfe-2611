@@ -4,7 +4,14 @@
 #   止められない出来事（new_device）を切る体は 409・E-ME-040（同じ体のほかの変更も入れない）。写し先に写し元を含めれば 409・E-ME-041。
 #   入口の zod は INPUT_RULES・VALUE_RANGES を見ないので、同じ決まりを口の前処理（apps/api/src/features/F10/me/notify.ts）が確かめて 422 を返す
 _EVENTS = ["approval_waiting", "mentioned", "handed_over", "clone_stopped", "clone_finished", "ticket_changed", "new_device"]
-_PRESETS = ["weekdays_night_weekend", "every_night", "weekend_only", "off"]
+# 静かにする時間（K-1593・D-192.11）：夜の枠（30 分きざみ・null で使わない）・一日中止める曜日（重ならない）・祝日も
+_TIME = {"type": "string", "pattern": "^(?:[01][0-9]|2[0-3]):(?:00|30)$"}
+_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+_QUIET = {"type": "object", "additionalProperties": False, "required": ["night", "off_days", "holidays"],
+          "properties": {"night": {"type": "object", "nullable": True, "additionalProperties": False, "required": ["start", "end"],
+                                   "properties": {"start": dict(_TIME), "end": dict(_TIME)}},
+                         "off_days": {"type": "array", "items": {"enum": _DAYS}, "maxItems": 7, "uniqueItems": True},
+                         "holidays": {"type": "boolean"}}}
 _URGENT = ["approval_due_today", "clone_stopped"]
 
 INPUTS = {
@@ -33,7 +40,7 @@ VALUE_RANGES = {
                                             "properties": {"key": {"enum": _EVENTS}, "bell": {"type": "boolean"}, "mail": {"type": "boolean"}},
                                             "anyOf": [{"required": ["bell"]}, {"required": ["mail"]}]}},
         "urgent_override": {"items": {"enum": _URGENT}},
-        "quiet_hours": {"type": "object", "additionalProperties": False, "required": ["preset"], "properties": {"preset": {"enum": _PRESETS}}},
+        "quiet_hours": _QUIET,
         "pause": {"enum": ["1h", "today", "tomorrow_morning", None]},
     },
     "copyNotificationSettings": {
@@ -41,7 +48,9 @@ VALUE_RANGES = {
     },
 }
 
-UNEXPRESSIBLE_422: dict = {}   # 422 は全部契約に書いた（控え帳「422 は契約に書ける形の誤りだけ」）
+UNEXPRESSIBLE_422 = {   # 契約に書けない 422（控え帳「422 は契約に書ける形の誤りだけ」）
+    "updateNotificationSettings": ["静かにする時間の夜の枠の始まりと終わりが同じ時刻（K-1593・欄 quiet_hours.night.end）"],
+}
 
 ERRORS_4XX = {
     "getNotificationSettings": [
@@ -57,7 +66,7 @@ ERRORS_4XX = {
          "trigger": "止められない出来事（新しい端末で入った new_device）のベルかメールを切る行を送った",
          "ears_form": "UNWANTED: IF 新しい端末で入った知らせを切ろうとしたなら、Kaname は 409 と E-ME-040 を返し、同じ体のほかの変更も保存しない"},
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "code": "VALIDATION_ERROR", "details": []}, "errors": [],
-         "trigger": "変える項目が無い・知らない出来事・8 つ以上の出来事・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間が 4 つ以外・pause が 1h／today／tomorrow_morning／null 以外・知らない欄（strict）",
+         "trigger": "変える項目が無い・知らない出来事・8 つ以上の出来事・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間の形（夜の枠が 30 分きざみの HH:MM でない・始まりと終わりが同じ・知らない曜日・重なる曜日・祝日が真偽でない・night・off_days・holidays の外の欄）・pause が 1h／today／tomorrow_morning／null 以外・知らない欄（strict）",
          "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄の理由を返し、何も保存しない"},
     ],
     "copyNotificationSettings": [

@@ -10,6 +10,7 @@ import { WIDTHS } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
+import { kPick } from "../_lib/kselect";
 
 const PATH = "/notifications";
 const SEC = 'section[aria-labelledby="notify-title"]';
@@ -51,7 +52,7 @@ const NAMES = [
 interface Settings {
   workspace_id: string;
   email_digest: boolean;
-  quiet_hours: { preset: string };
+  quiet_hours: { night: { start: string; end: string } | null; off_days: string[]; holidays: boolean };
   paused_until: string | null;
   urgent_override: string[];
   events: { key: string; bell: boolean; mail: boolean; fixed: boolean }[];
@@ -59,7 +60,8 @@ interface Settings {
 const settingsOf = (id: string, o: Partial<Settings> = {}): Settings => ({
   workspace_id: id,
   email_digest: true,
-  quiet_hours: { preset: "weekdays_night_weekend" },
+  // 静かにする時間の形は K-1593（D-192.11）で 4 つの型から替えた（K-1593 が書き替えた）
+  quiet_hours: { night: { start: "20:00", end: "08:00" }, off_days: ["sat", "sun"], holidays: false },
   paused_until: null,
   urgent_override: ["approval_due_today", "clone_stopped"],
   // 答えの順は決まった順と違えて返す（画面が並べ直す）
@@ -195,7 +197,12 @@ const STATES: Record<string, ((page: Page, nt: NApi) => Promise<void>) | undefin
   "me-notify-quiet": async (page) => {
     await panel(page).getByRole("button", { name: "今日いっぱい", exact: true }).click();
     await expect(panel(page)).toContainText("いま止めています ・ 今日いっぱい");
-    await panel(page).getByRole("button", { name: "静かにする時間を選ぶ", exact: true }).click();
+    // モック me-notify-quiet の夜と休みの日（毎日 22:00〜翌 7:00 と、日・祝日）に合わせる（K-1593 が ▾ の 4 つから書き替えた）
+    await kPick(page, panel(page).getByRole("combobox", { name: "始まりの時刻", exact: true }), "22:00");
+    await kPick(page, panel(page).getByRole("combobox", { name: "終わりの時刻", exact: true }), "7:00");
+    await panel(page).getByRole("button", { name: "土", exact: true }).click();
+    await panel(page).getByLabel("祝日も", { exact: true }).check();
+    await expect(panel(page)).toContainText("毎日 22:00〜翌 7:00 と、日・祝日 は一日中、メールを送りません");
   },
   "me-notify-copy": async (page) => {
     await copyBtn(page).click();
@@ -315,25 +322,21 @@ test("K843-UI-006 保存の失敗（503）はチェックが戻り、行の補�
   await expect(box(page, NAMES[2]!, "ベル")).toBeChecked();
 });
 
-test("K843-UI-007 静かにする時間の ▾ に 4 つ・「毎日 20:00〜8:00」を選ぶと preset every_night を 1 回・ボタンの字が替わる", async ({
+// K-1593（D-192.11）で ▾ の 4 つの型をやめ、時刻・曜日・祝日をその場で選ぶ形にした。K-1593 がこの行を書き替えた（詳しい形は k1593-notify-quiet-free.spec.ts）
+test("K843-UI-007 静かにする時間の「夜と休みの日」：既定は毎日 20:00〜翌 8:00 と土日・「土」を外すと quiet_hours（night 20:00〜08:00・off_days sun・holidays 偽）を 1 回送る・まとめの字が替わる", async ({
   page,
 }) => {
   const { nt } = await start(page);
-  await panel(page).getByRole("button", { name: "静かにする時間を選ぶ", exact: true }).click();
-  await expect(page.getByRole("menuitem")).toHaveText([
-    "平日 20:00〜8:00 ・ 土日",
-    "毎日 20:00〜8:00",
-    "土日だけ",
-    "使わない",
-  ]);
-  await page.getByRole("menuitem", { name: "毎日 20:00〜8:00", exact: true }).click();
-  await expect(panel(page).getByRole("button", { name: "静かにする時間を選ぶ", exact: true })).toContainText(
-    "毎日 20:00〜8:00 ▾",
-  );
+  await expect(panel(page)).toContainText("毎日 20:00〜翌 8:00 と、土・日 は一日中、メールを送りません");
+  await panel(page).getByRole("button", { name: "土", exact: true }).click();
+  await expect(panel(page)).toContainText("毎日 20:00〜翌 8:00 と、日 は一日中、メールを送りません");
   await expect.poll(() => nt.count("patch")).toBe(1);
   await expect
     .poll(() => nt.last("patch")?.body)
-    .toEqual({ workspace_id: WS_ID, quiet_hours: { preset: "every_night" } });
+    .toEqual({
+      workspace_id: WS_ID,
+      quiet_hours: { night: { start: "20:00", end: "08:00" }, off_days: ["sun"], holidays: false },
+    });
 });
 
 test("K843-UI-008 「今日いっぱい」で pause today・帯「いま止めています ・ 今日いっぱい」・［止めるのをやめる］で pause null・帯が消える", async ({

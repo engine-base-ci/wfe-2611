@@ -1656,6 +1656,42 @@ components:
   datefield-ring:       # 日付の欄：日の丸の外のキーボードの焦点の輪（outline と outline-offset・K-1436）
     border: "2px solid {colors.primary}"
     margin: "1px"
+  quiet-block:          # 静かにする時間の「夜と休みの日」の欄の箱（features/F10/account の quiet-hours・K-1593・D-192.11）：淡い地・淡い線・上下 12 左右 14・行の間 12
+    backgroundColor: "{colors.table-head}"
+    border: "1px solid {colors.line-soft}"
+    rounded: "{rounded.field}"
+    padding: "12px 14px"
+    gap: "12px"
+  quiet-label:          # 夜と休みの日：行の名前の列の幅（112・箱が 470 以下では縦に積む・K-1593）
+    width: "112px"
+  quiet-time:           # 夜と休みの日：時刻の選ぶ欄の決まった幅（6.75 字分・縮めない。▾ は欄の右の端・K-1593）
+    width: "6.75em"
+  quiet-days:           # 夜と休みの日：曜日の札 7 つの列の幅の上限（いつも 1 列・K-1593）
+    width: "330px"
+    gap: "4px"
+  day-toggle:           # 曜日の札（押すと入る・aria-pressed。幅は列を 7 等分して 44 まで・高さ 34・丸・K-1593）
+    width: "44px"
+    height: "34px"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.full}"
+  day-toggle-on:        # 曜日の札の入（紺の淡い地・紺の淡い線・紺の字・K-1593）
+    backgroundColor: "{colors.primary-soft}"
+    border: "1px solid {colors.primary-line}"
+    textColor: "{colors.primary}"
+  quiet-summary:        # 夜と休みの日：まとめの 1 行（紺の淡い地・上下 8 左右 10・K-1593）
+    backgroundColor: "{colors.primary-soft}"
+    border: "1px solid {colors.primary-line}"
+    textColor: "{state.on-progress-container}"
+    rounded: "{rounded.field}"
+    padding: "8px 10px"
+  quiet-summary-off:    # まとめの 1 行：何も止めない（白地・ふつうの線・K-1593）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    textColor: "{colors.on-surface-variant}"
+  quiet-summary-warn:   # まとめの 1 行：7 日とも止める（注意の淡い地・K-1593）
+    backgroundColor: "{state.warning-soft}"
+    border: "1px solid {state.warning-line}"
+    textColor: "{state.on-warning-container}"
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:

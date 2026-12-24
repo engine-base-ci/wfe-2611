@@ -3,31 +3,19 @@
 //   メールは受け箱で読んでいないものを 30 分ごとにまとめて送る（キャンバスの文）。デスクトップとスマホへの知らせは後のフェーズ
 //   本番（K-843 の notify-screen.tsx）は任意の props で値と押した手を渡す。渡さない呼び方（モック）は見本の値で描く
 import type { ReactNode } from "react";
-import {
-  Band,
-  Button,
-  Callout,
-  Checkbox,
-  Dialog,
-  ErrorState,
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuTrigger,
-  PAGE_ERROR,
-  Tabs,
-} from "@/components/k";
+import { Band, Button, Callout, Checkbox, Dialog, ErrorState, PAGE_ERROR, Tabs } from "@/components/k";
 import { RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import {
   EVENT_ROWS,
   PAUSE_ITEMS,
-  QUIET_ITEMS,
   ROW_FAIL,
   TOP_FAIL,
   URGENT_ITEMS,
   type Channel,
   type EventRowValue,
+  type QuietValue,
 } from "./notify-shape";
+import { QuietRow } from "./quiet-hours";
 import "./account.css";
 
 /** 見本の値（モック） */
@@ -94,11 +82,14 @@ export function EventRows({ saveFailed, events, onToggle, busyKey }: EventRowsPr
 }
 
 export interface QuietCardProps {
-  menuOpen?: boolean | undefined;
   stopped?: boolean | undefined;
-  /** 静かにする時間のボタンの字（選んでいる物） */
-  preset?: string | undefined;
-  onPreset?: ((value: string) => void) | undefined;
+  /** 夜と休みの日の今の値（渡せば押した値を持たない形で描く・K-1593） */
+  quiet?: QuietValue | undefined;
+  onQuiet?: ((next: QuietValue) => void) | undefined;
+  /** 夜と休みの日が保存できなかった */
+  quietFailed?: boolean | undefined;
+  /** モックの夜と休みの日の初めの値 */
+  quietSample?: QuietValue | undefined;
   /** 止めている帯（無ければ止めていない）。渡せば stopped より先に見る */
   paused?: { title: string } | null | undefined;
   onPause?: ((value: string) => void) | undefined;
@@ -109,10 +100,11 @@ export interface QuietCardProps {
 }
 
 export function QuietCard({
-  menuOpen,
   stopped,
-  preset,
-  onPreset,
+  quiet,
+  onQuiet,
+  quietFailed,
+  quietSample,
   paused,
   onPause,
   onResume,
@@ -122,24 +114,7 @@ export function QuietCard({
   const band = paused !== undefined ? paused : stopped ? { title: "いま止めています ・ 今日いっぱい" } : null;
   return (
     <SettingCard title="静かにする時間" labelledBy="nt-quiet">
-      <SettingRow
-        name="夜と休みの日"
-        detail="このあいだはメールを送らない（受け箱にはたまる）"
-        actions={
-          <Menu defaultOpen={menuOpen ?? false}>
-            <MenuTrigger className="k-btn k-f10a-quiet" label="静かにする時間を選ぶ">
-              {preset ?? QUIET_ITEMS[0]!.label} ▾
-            </MenuTrigger>
-            <MenuPopup align="end">
-              {QUIET_ITEMS.map((t) => (
-                <MenuItem key={t.value} className="k-select-item" onSelect={() => onPreset?.(t.value)}>
-                  {t.label}
-                </MenuItem>
-              ))}
-            </MenuPopup>
-          </Menu>
-        }
-      />
+      <QuietRow value={quiet} onChange={onQuiet} failed={quietFailed} sample={quietSample} />
       <li className="k-set-row">
         <span className="k-set-main">
           <span className="k-set-name">いま止める</span>
@@ -193,26 +168,28 @@ export function QuietCard({
 }
 
 export interface NotifyState {
-  menuOpen?: boolean;
   stopped?: boolean;
+  /** 夜と休みの日の初めの値（モック） */
+  quiet?: QuietValue;
   /** 1 行が保存できなかった */
   saveFailed?: boolean;
 }
 
-export interface PanelProps extends Omit<EventRowsProps, "saveFailed">, Omit<QuietCardProps, "menuOpen" | "stopped"> {
+export interface PanelProps
+  extends Omit<EventRowsProps, "saveFailed">, Omit<QuietCardProps, "stopped" | "quietSample"> {
   s?: NotifyState | undefined;
   /** 本文の上の赤い箱の字（渡せば saveFailed より先に見る） */
   notice?: string | null | undefined;
 }
 
-export function Panel({ s = {}, notice, events, onToggle, busyKey, ...quiet }: PanelProps) {
+export function Panel({ s = {}, notice, events, onToggle, busyKey, ...card }: PanelProps) {
   const top = notice !== undefined ? notice : s.saveFailed ? TOP_FAIL : null;
   // タブの面の中に箱を並べる。面は本文の区画（.k-me-page の段）の外なので、箱の間は自分で持つ（K-1581）
   return (
     <div className="k-f10a-panel">
       {top ? <Callout tone="danger">{top}</Callout> : null}
       <EventRows saveFailed={s.saveFailed} events={events} onToggle={onToggle} busyKey={busyKey} />
-      <QuietCard menuOpen={s.menuOpen} stopped={s.stopped} {...quiet} />
+      <QuietCard stopped={s.stopped} quietSample={s.quiet} {...card} />
     </div>
   );
 }

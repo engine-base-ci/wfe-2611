@@ -493,7 +493,7 @@ export const MOCKS: readonly MockEntry[] = [
     id: "me-notify-quiet",
     no: "8-2",
     screen: "account",
-    label: "知らせ：静かにする時間の ▾・いま止めている",
+    label: "知らせ：静かにする時間（夜と休みの日を 22:00〜翌 7:00・日・祝日に変えた）・いま止めている",
     ticket: "K-843",
     leaf: "K-843",
   },

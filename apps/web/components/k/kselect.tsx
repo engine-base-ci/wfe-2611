@@ -36,6 +36,10 @@ interface Base {
   size?: "field" | "bar" | "row";
   required?: boolean;
   error?: string | null;
+  /** 誤りの形（赤い縁）だけにする。字は呼び手が 1 か所に出す（2 つの欄に同じ誤りを並べない・K-1593） */
+  invalid?: boolean;
+  /** 欄の外に出した説明・誤りの字の id（欄の aria-describedby に足す。欄の中の説明・誤りの id は Base UI が後ろに足す・K-1593） */
+  describedBy?: string | undefined;
   disabled?: boolean;
   /** 開いた形で描く（下絵） */
   defaultOpen?: boolean;
@@ -145,7 +149,7 @@ export function KSelect(p: KSelectProps) {
       defaultOpen={p.defaultOpen ?? false}
       disabled={p.disabled ?? false}
     >
-      <C.Trigger className="k-kselect-trigger" data-size={size} aria-label={named}>
+      <C.Trigger className="k-kselect-trigger" data-size={size} aria-label={named} aria-describedby={p.describedBy}>
         <Trigger chosen={chosen} placeholder={placeholder} />
       </C.Trigger>
       <C.Portal>
@@ -178,7 +182,13 @@ export function KSelect(p: KSelectProps) {
       required={p.required ?? false}
       name={p.name}
     >
-      <S.Trigger className="k-kselect-trigger" data-size={size} aria-label={named} onKeyDownCapture={litFirst}>
+      <S.Trigger
+        className="k-kselect-trigger"
+        data-size={size}
+        aria-label={named}
+        aria-describedby={p.describedBy}
+        onKeyDownCapture={litFirst}
+      >
         <Trigger chosen={chosen} placeholder={placeholder} />
       </S.Trigger>
       <S.Portal>
@@ -211,7 +221,12 @@ export function KSelect(p: KSelectProps) {
     </S.Root>
   );
   return (
-    <Field.Root className="k-field k-kselect" data-size={size} name={p.name} invalid={Boolean(p.error)}>
+    <Field.Root
+      className="k-field k-kselect"
+      data-size={size}
+      name={p.name}
+      invalid={Boolean(p.error) || p.invalid === true}
+    >
       <Field.Label className={p.labelHidden ? "k-label k-kselect-sr" : "k-label"} nativeLabel={false} render={<div />}>
         {p.label}
         {p.required ? (
