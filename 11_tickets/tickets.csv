@@ -8559,6 +8559,25 @@ K-1590,【CI】CI を 2 段で流す（1 段目＝変えた所に関わる試験
 今は赤が分かるまで 20 分以上かかる（統合の全部が終わるまで分からない）。1 段目で変えた所に関わる試験だけを先に流し、緑の時だけ 2 段目で全部を流す。","- 手元で 型・足した単体・木を見る検査が緑
 - PR の上の回で、1 段目 → 関門 → 2 段目 → `ci` の順に流れて緑。回の時間を PR に書く
 - 本線へは持ち主の確認の後に合わせる"
+K-1598,【試験】試験の土台は無い hooks のファイルを黙って読み飛ばさない（throw する）,タスク,,,実装,,v1.0.7・試験,"本線への PR を止める検査の単体（D-133.8・2 段の CI は D-133.10）が、原因の見えない赤で止まるのを無くす。
+
+試験の土台 `setupMe`（`apps/api/test/features/F10/me.harness.ts`）は、渡された hooks のファイルが無いと黙って読み飛ばす。
+PR #245 では K-1593 の試験が無い名前を渡し、口が 501 のまま 11 本が `Cannot read properties of undefined (reading 'quiet_hours')` で落ちた（原因が文に出ない）。
+
+### このチケットから外した物（K-1632 が本線で直した）
+
+初めは「`tenants` の truncate が、migration が運営の会社に置いた行（操作 `browser`・プラン `team`）を消したまま戻さない」も同じチケットで直していた
+（`packages/db/src/seeds.ts` の `KEEP_OPS` に `operations` を足す・`packages/db/test/rls.test.ts` が truncate の前後で写して戻す・単体 K1598-DB-001・002）。
+同じ穴を K-1632（PR #259）が先に本線で直したので、こちらからは落とした。二重にしない。
+
+| こちらに在った物 | K-1632 の物 |
+|---|---|
+| `KEEP_OPS` に `operations` を足す | 同じ行を足している（`packages/db/src/seeds.ts`） |
+| `rls.test.ts` が `keepOpsDefaults`／`restoreOpsDefaults` で挟む | 会社を消す道を 1 つの関数 `resetTenantsKeepingOps` にし、`rls.test.ts` と種がそれを通る。直に消す文は K1632-ORD-003 が止める |
+| K1598-DB-001（種の後も `browser`・`team` の行が同じ） | K1632-ORD-004（種を 2 回流しても運営の行が同じ） |
+| K1598-DB-002（`rls.test.ts` の形で消して入れ直す） | K1632-ORD-005（`rls.test.ts` と同じ消し方の後も運営の行が同じ） |","- 手元で 型・eslint・prettier・`trace_gate.py`・`build_index.py --check`・`ci_spec_scripts.mjs` が緑（vitest と DB の試験は手元で流さない）
+- PR の上の回で `ci` が緑
+- 本線へは持ち主の確認の後に合わせる"
 K-1632,【CI】単体の試験が「同じ DB で流す順番」に頼っている穴を 3 つ直す（運営のプラン・操作が消えたまま／関わる試験を 1 つの DB で全部流す）,タスク,,,実装,,v1.0.7・CI,"PR #251 の CI の 1 段目（quick-unit の 1 組目・`vitest related`）が赤になった。原因は PR の中身でなく、前からある「同じ DB で流す順番に頼る」穴 3 つ（調べ：K-1600 の CI の赤の確かめ）。流し直しても緑にならない。
 持ち主の決め（2026-12-24）：別の PR で 3 つとも根本から直す。前からある試験の期待（expect の中身）は 1 つも変えない。準備（before・土台・種）と CI の流し方だけを直す。","- PR の上の回で 1 段目 → 関門 → 2 段目 → `ci` が緑
 - 前からある試験の期待（expect の中身）を変えていない（変えた準備は PR に一覧で書く）

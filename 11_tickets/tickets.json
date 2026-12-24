@@ -79449,6 +79449,38 @@
    "file": "11_tickets/K-1590.md"
   },
   {
+   "id": "K-1598",
+   "title": "【試験】試験の土台は無い hooks のファイルを黙って読み飛ばさない（throw する）",
+   "milestone": "v1.0.7",
+   "area": "試験",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-133.10",
+    "D-133.8"
+   ],
+   "affects": [
+    "@kaname/api"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/k1598-harness-hooks-missing.test.ts"
+   ],
+   "changes": [
+    "apps/api/test/features/F10/me.harness.ts",
+    "apps/api/test/features/F10/admin.harness.ts",
+    "apps/api/test/features/F8/distribute.harness.ts",
+    "apps/api/test/features/F10/k1598-harness-hooks-missing.test.ts"
+   ],
+   "sections": {
+    "目的": "本線への PR を止める検査の単体（D-133.8・2 段の CI は D-133.10）が、原因の見えない赤で止まるのを無くす。\n\n試験の土台 `setupMe`（`apps/api/test/features/F10/me.harness.ts`）は、渡された hooks のファイルが無いと黙って読み飛ばす。\nPR #245 では K-1593 の試験が無い名前を渡し、口が 501 のまま 11 本が `Cannot read properties of undefined (reading 'quiet_hours')` で落ちた（原因が文に出ない）。\n\n### このチケットから外した物（K-1632 が本線で直した）\n\n初めは「`tenants` の truncate が、migration が運営の会社に置いた行（操作 `browser`・プラン `team`）を消したまま戻さない」も同じチケットで直していた\n（`packages/db/src/seeds.ts` の `KEEP_OPS` に `operations` を足す・`packages/db/test/rls.test.ts` が truncate の前後で写して戻す・単体 K1598-DB-001・002）。\n同じ穴を K-1632（PR #259）が先に本線で直したので、こちらからは落とした。二重にしない。\n\n| こちらに在った物 | K-1632 の物 |\n|---|---|\n| `KEEP_OPS` に `operations` を足す | 同じ行を足している（`packages/db/src/seeds.ts`） |\n| `rls.test.ts` が `keepOpsDefaults`／`restoreOpsDefaults` で挟む | 会社を消す道を 1 つの関数 `resetTenantsKeepingOps` にし、`rls.test.ts` と種がそれを通る。直に消す文は K1632-ORD-003 が止める |\n| K1598-DB-001（種の後も `browser`・`team` の行が同じ） | K1632-ORD-004（種を 2 回流しても運営の行が同じ） |\n| K1598-DB-002（`rls.test.ts` の形で消して入れ直す） | K1632-ORD-005（`rls.test.ts` と同じ消し方の後も運営の行が同じ） |",
+    "原因": "`apps/api/test/features/F10/me.harness.ts` の `h.ready` は `if (!existsSync(file)) return;`、`extraHooks` も `if (existsSync(p))` のときだけ読む。\n無い名前を渡すと hooks が 1 つも登録されず、口は 501 のまま。試験は答えの体を読む所で `undefined` を踏んで落ち、名前の誤りが文に出ない。\n同じ読み方：`apps/api/test/features/F10/admin.harness.ts`（`HOOKS_FILE` と足す 4 つ）・`apps/api/test/features/F8/distribute.harness.ts`（`HOOK_FILES`）。",
+    "実施事項": "- `me.harness.ts`：`hooksPath(name)` を足し、無ければ `[me.harness] hooks のファイルが無い：apps/api/src/hooks/<名前>（setupMe に渡した名前を確かめる）` で throw。\n  `setupMe` の頭（`beforeAll` を足す前）で 1 つ目の引数と `extraHooks` の全部を確かめる。`h.ready` の `existsSync` の読み飛ばしは外す。\n- `admin.harness.ts`・`distribute.harness.ts`：`h.ready` の読み飛ばしを、ファイルの道を出して throw する形に替える（名前は土台の中の定数）。\n- 今ある呼び出しの名前は全部実在する（`setupMe(` は 9 か所・渡している名前は 16 種類。`admin.harness.ts` の 5 つ・`distribute.harness.ts` の 2 つも実在）。\n\n### 変えない物\n\n- 試験の期待・`vitest.config.ts`・`.github/workflows/ci.yml`・`packages/db`（種と `rls.test.ts` は K-1632 の形のまま）。流し直し・順番の固定はしない。\n- 試験ファイルの中に直に書いた同じ読み方（`F10/workspace-logo`・`audit-search`・`audit-list`・`workspace-permissions`・`workspace-deletion`・`workspace-settings`・`invite-create`・`F11/guest-groups`・`F12/seat-limit` の各 `.test.ts`）は、道が定数で全部実在する。試験ファイルなのでこのチケットでは触らない。",
+    "テスト仕様": "単体 `apps/api/test/features/F10/k1598-harness-hooks-missing.test.ts`（DB は使わない）：\n\n| ID | 種類 | 見ること |\n|---|---|---|\n| K1598-UT-001 | 単体 | `setupMe` の 1 つ目の引数が無い名前：throw・文に `apps/api/src/hooks/<名前>` |\n| K1598-UT-002 | 単体 | 1 つ目は在る名前・`extraHooks` に無い名前が 1 つ：throw・文に無い方の名前 |",
+    "完了の条件": "- 手元で 型・eslint・prettier・`trace_gate.py`・`build_index.py --check`・`ci_spec_scripts.mjs` が緑（vitest と DB の試験は手元で流さない）\n- PR の上の回で `ci` が緑\n- 本線へは持ち主の確認の後に合わせる"
+   },
+   "file": "11_tickets/K-1598.md"
+  },
+  {
    "id": "K-1632",
    "title": "【CI】単体の試験が「同じ DB で流す順番」に頼っている穴を 3 つ直す（運営のプラン・操作が消えたまま／関わる試験を 1 つの DB で全部流す）",
    "milestone": "v1.0.7",
