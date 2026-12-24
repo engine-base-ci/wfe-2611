@@ -1,7 +1,7 @@
 "use client";
 // ガント（キャンバス Gantt・D-079・K-482）：上の道具・凡例・svar-gantt の本体。値を受け取って描くだけ（口を呼ばない）。
 //   本体（svar-gantt）はブラウザ専用なので next/dynamic で読む。棒の並びは親の下に子（行の parentId）。節目の旗は 1 行として並べる。
-//   「開始・期限が無い N 件」のボタンを押すと、すぐ下に小窓（NoDateTray の gantt 型）が開く。
+//   「期限なし N 件」のボタン（0 件なら出さない・K-1582）を押すと、すぐ下に小窓（NoDateTray の gantt 型）が開く。
 //   スマホ（767 以下）はガントを出さない（キャンバス MobileList のとおり）。直接開いたときは一言（案）を出し、横に溢れさせない。
 //   頭の道具のまとめ方は共通の選ぶ欄（KSelect）。担当者などの絞りは上の検索条件の帯（FilterBand・K-1448）が持つ。
 //   道具・棒を動かす・指を置く・小窓の開け閉めは口（on…）で画面（gantt-view.tsx・K-482）に渡す。口が無ければ押しても何も起きない（下絵のまま）
@@ -109,7 +109,7 @@ export interface GanttChartProps {
   today: Date;
   /** まとめ方（親子・担当者・節目） */
   groupBy: "親子" | "担当者" | "節目";
-  /** 開始・期限が無い件数 */
+  /** 期限なしの件数（開始・期限が無いもの） */
   noDateCount: number;
   /** 読んだ行のほかにもまだある（「N 件以上」） */
   noDateMore?: boolean;
@@ -221,6 +221,7 @@ export function GanttChart(p: GanttChartProps) {
     : {};
   // 読み込み中（content）は押す物を押せない形にし、動きを呼ばない（案 B・answer=d467f54b07d4）
   const off = p.content !== undefined;
+  const noDate = p.noDateCount > 0 || (p.noDateMore ?? false);
   const act = (fn?: () => void) => (off ? { disabled: true } : { onClick: fn });
   return (
     <div className="k-list-body">
@@ -246,28 +247,22 @@ export function GanttChart(p: GanttChartProps) {
               ))}
             </span>
             <KSelect size="bar" label="まとめ方" name="gantt_group" options={GROUPS} value={p.groupBy} disabled={off} />
-            <span className="k-f7-gantt-anchor">
-              <button
-                ref={noDateBtn}
-                type="button"
-                className="k-list-tool"
-                aria-expanded={p.noDateOpen ?? false}
-                aria-haspopup="dialog"
-                {...act(p.onNoDateToggle)}
-              >
-                {off ? "開始・期限が無い" : `開始・期限が無い ${p.noDateCount} 件${p.noDateMore ? "以上" : ""}`}
-              </button>
-              <button
-                type="button"
-                className="k-list-tool"
-                aria-disabled="true"
-                tabIndex={-1}
-                title="表示設定（準備中）"
-              >
-                表示設定
-              </button>
-              {p.noDateOpen && !off ? p.tray : null}
-            </span>
+            {/* 期限なしが 0 件ならボタンも小窓も出さない（読み込み中は数なしの押せない形・K-1582）。中身の無い「表示設定」は置かない */}
+            {off || noDate ? (
+              <span className="k-f7-gantt-anchor">
+                <button
+                  ref={noDateBtn}
+                  type="button"
+                  className="k-list-tool"
+                  aria-expanded={p.noDateOpen ?? false}
+                  aria-haspopup="dialog"
+                  {...act(p.onNoDateToggle)}
+                >
+                  {off ? "期限なし" : `期限なし ${p.noDateCount} 件${p.noDateMore ? "以上" : ""}`}
+                </button>
+                {p.noDateOpen && !off ? p.tray : null}
+              </span>
+            ) : null}
           </div>
           {off ? (
             p.content
