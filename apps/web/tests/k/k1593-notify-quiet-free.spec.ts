@@ -317,7 +317,7 @@ for (const width of [320, 375, 430, 1440]) {
     expect(bs[6]!.x + bs[6]!.width).toBeLessThanOrEqual(blk.x + blk.width + 0.5);
     const hol = await box(holiday(page).locator("xpath=ancestor::label[1]"));
     expect(hol.y).toBeGreaterThanOrEqual(bs[0]!.y + bs[0]!.height - 0.5);
-    expect(await overflowX(page)).toBe(false);
+    expect(await overflowX(page), "横の溢れ（scrollWidth − clientWidth）").toBeLessThanOrEqual(0);
   });
 }
 
