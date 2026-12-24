@@ -1,8 +1,9 @@
 // はじめの設定（1〜6）は飛ばせない・毎回その段へ戻す（D-089）。テストの名前に正本の行 ID を持つ（op_gate.py）
 import { existsSync } from "node:fs";
-import { expect, test } from "@playwright/test";
-import { admin, bridgeRow, loginAs, realBridge, signupViaApi } from "../_lib/api";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { admin, api, bridgeRow, loginAs, realBridge, signupViaApi } from "../_lib/api";
 import { expectArrived } from "../_lib/arrive";
+import { testPc } from "../_lib/test-pc";
 
 // 偽の Bridge で演じるので、この PC の本物は止めておく（港と「入っている」判定がぶつかる）
 test.beforeAll(() => realBridge(false));
@@ -86,43 +87,154 @@ test("USH-00-021 進み具合は戻らない（前の段を開き直しても記
 // Bridge の代わりは、この PC の中だけで開く口を 1 つ立てて演じる（本物と同じ ping / pair を返す）。
 import { fakeBridge, LOCAL_PORT, ORIGIN } from "../_lib/fake-bridge";
 
-test("USH-00-023 SCR-BRIDGE-SETUP-047 ブラウザで Bridge が入っていない人には、ダウンロード（インストール動線）と手順 1〜4 が出る", async ({
+// ---- 今の画面（K-57 の ConnectPc・K-230・K-361・K-1512）を見るための道具（この試験の中だけ） ----
+// 前の画面（/setup/bridge/legacy）は K-367（D-128.164）で消えた。前の印（data-where・data-install-lead・data-pair-code・data-need-claude ほか）は今の製品に無い。
+// 出し分けは K-57 の決め（D-089）：①ブラウザで Bridge が無い＝つなぐ小窓（受け取る道＋コード）②ブラウザで Bridge が動いている＝「この PC の Bridge」のカードのボタン 1 つ
+// ③Bridge の窓の中＝開いた時点で自分でつながる。
+const PC_LABEL = "MacBook Pro（QA）";
+const LOCAL = `http://127.0.0.1:${LOCAL_PORT}`;
+/** 接続コードの形（英数字 6 けた・apps/api/src/features/F3/connect-pc/code.ts の CODE_ALPHABET・CODE_LEN） */
+const CODE_RE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
+/** つなぐ小窓（connect-dialog.tsx：題「PC をつなぐ」。受け取る道とコードはこの中にだけ出る） */
+const connectDialog = (page: Page) => page.getByRole("dialog", { name: "PC をつなぐ" });
+/** 接続コードの箱（connect-dialog.tsx の CodeStep） */
+const codeBox = (page: Page) => page.getByTestId("pairing-code");
+/** 「この PC の Bridge」のカード（this-pc-bridge.tsx の data-this-pc） */
+const thisPcCard = (page: Page) => page.locator("[data-this-pc]");
+/** カードの「この PC の Bridge につなぐ」（this-pc-bridge.tsx の same・same-unknown） */
+const connectHere = (page: Page) => thisPcCard(page).getByRole("button", { name: "この PC の Bridge につなぐ" });
+/** つながった PC の行（pc-cards.tsx の Row：data-state は一覧の state。live＝生きている知らせが届いている） */
+const liveRow = (page: Page) => page.locator('.k-pc-row[data-state="live"]', { hasText: PC_LABEL });
+
+/** 偽の Bridge が画面から受け取った接続コードを、本物の Bridge の決まり（test-pc.ts＝apps/bridge の claimCode）で引き取り、最初の生きている知らせを 1 回送る。
+ *  前は sessions の行を直に置いていた（bridgeRow）。今の一覧（K-1510・D-191.1）は約束の版を知らせていない行を「使えない（Bridge が古い）」と出すので、本物の道でつなぐ */
+function claimFor(u: { memberId: string }): (code: string) => Promise<boolean> {
+  const pc = testPc(PC_LABEL);
+  return async (code) => {
+    const got = await pc.enterCode(code);
+    if (!got.ok) return false;
+    if ((await pc.beat()) >= 300) return false;
+    await markStep(u.memberId, 1);
+    return true;
+  };
+}
+
+/** つないでいるこの PC で開く（K-361：Claude Code の足りない物と直し方は「つないでいる PC」のこの PC の行に出る）。
+ *  この PC の行＝この PC の Bridge の /ping の device_id と行の id が同じ（K-359・D-128.174・pc-row-extra.tsx）。
+ *  _lib の偽の Bridge の /ping は device_id を返さない（前の Bridge の形）ので、PC の行は本物の引き取りで作り、/ping だけ今の Bridge の形
+ *  （connected・device_id つき）で答える。/check・入れる・ログインの口は偽の Bridge（本物の口 127.0.0.1:38617）がそのまま答える。
+ *  返すのはこの PC の行。この PC の口の自己診断（/check）を画面が読み終えてから返す */
+async function openThisPc(page: Page, token: string): Promise<Locator> {
+  const c = await api<{ data: { code: string } }>("/api/v1/bridge/pairing-codes", {}, token);
+  if (c.status !== 201) throw new Error(`接続コードの口が ${c.status}`);
+  const pc = testPc(PC_LABEL);
+  const got = await pc.enterCode(c.json.data.code);
+  if (!got.ok) throw new Error(`引き取れない：${got.message}`);
+  const beat = await pc.beat();
+  if (beat >= 300) throw new Error(`最初の知らせが ${beat}`);
+  const id = await pc.deviceId();
+  await page.route(`${LOCAL}/ping`, (r) =>
+    r.fulfill({
+      status: 200,
+      headers: { "access-control-allow-origin": r.request().headers()["origin"] ?? ORIGIN },
+      contentType: "application/json",
+      body: JSON.stringify({
+        app: "kaname-bridge",
+        version: "0.0.0-test",
+        device_label: PC_LABEL,
+        connected: true,
+        device_id: id,
+      }),
+    }),
+  );
+  await loginAs(page, token);
+  await Promise.all([page.waitForResponse((r) => r.url() === `${LOCAL}/check` && r.ok()), page.goto("/setup/bridge")]);
+  const row = page.locator(`.k-pc-row[data-device="${id}"]`);
+  await expect(row).toHaveAttribute("data-state", "live", { timeout: 15_000 });
+  return row;
+}
+/** Claude Code の足りない物と直し方の区画（pc-row-parts.tsx の ClaudeCodeFix：data-part="claude-fix"・data-fix は install／repair／login） */
+const claudeFix = (row: Locator) => row.locator('[data-part="claude-fix"]');
+
+test("USH-00-023 SCR-BRIDGE-SETUP-047 ブラウザで Bridge が入っていない人には、ダウンロード（インストール動線）と手順 1〜3 が出る", async ({
   page,
 }) => {
   needsNoBridge();
   const u = await signupViaApi();
   await loginAs(page, u.token);
   await page.goto("/setup/bridge");
-  await expect(page.locator('[data-where="web"]')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("[data-install-lead]")).toBeVisible();
-  await expect(page.locator("[data-connect-here]")).toHaveCount(0);
+  // ブラウザで Bridge が無い（D-089 の ①）：つなぐ小窓が開く。今の手順は 3 段（K-230・K-1512）
+  const dlg = connectDialog(page);
+  await expect(dlg).toBeVisible({ timeout: 15_000 });
+  await expect(dlg.locator("[data-take]").first(), "受け取る（インストール動線）").toBeVisible();
+  await expect(dlg.locator("ol.k-steps > li")).toHaveCount(3);
+  for (const title of ["常駐アプリを入れる", "アプリにこのコードを入れる", "確かめる（1 往復）"])
+    await expect(dlg.getByRole("heading", { level: 2, name: title })).toBeVisible();
+  // この PC の Bridge に渡す道（カードとボタン）は出さない
+  await expect(thisPcCard(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "この PC の Bridge につなぐ" })).toHaveCount(0);
 });
 
-test("USH-00-030 SCR-BRIDGE-SETUP-057 ブラウザで Bridge が動いている人には、ダウンロードもコードも出さず、押さずにつながる", async ({
+test("USH-00-030 SCR-BRIDGE-SETUP-057 ブラウザで Bridge が動いている人には、ダウンロードもコードも出さず、「この PC の Bridge につなぐ」のボタン 1 つでつながる", async ({
   page,
 }) => {
   const u = await signupViaApi();
   let paired = "";
+  const claim = claimFor(u);
   const srv = await fakeBridge(async (code) => {
     paired = code;
-    await bridgeRow(u); // Bridge が claim したのと同じ状態を作る
-    await markStep(u.memberId, 1);
-    return true;
+    return claim(code); // Bridge が引き取る（本物の引き取りの口）
   });
   try {
     await loginAs(page, u.token);
     await page.goto("/setup/bridge");
-    // 人は何も押さない。この PC に Bridge が居ると分かった時点でつながる（D-089.10）
-    await expect(page.locator("[data-state='ok']")).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator("[data-install-lead]"), "入れる案内は出さない").toHaveCount(0);
-    await expect(page.locator("[data-pair-code]"), "コードも見せない").toHaveCount(0);
-    expect(paired, "画面が持っている接続コードをそのまま Bridge に渡す").toMatch(/^KNM-\d{4}$/);
+    // この PC に Bridge が居ると分かったら、コードを打たせずボタン 1 つで渡す（K-57 の決め・D-089 の ②。前の「押さずにつながる」は Bridge の窓の中だけになった）
+    await expect(connectHere(page)).toBeVisible({ timeout: 20_000 });
+    await expect(connectDialog(page), "入れる案内（受け取る道）は出さない").toHaveCount(0);
+    await expect(codeBox(page), "コードも見せない").toHaveCount(0);
+    expect(paired, "押すまでは渡さない").toBe("");
+    await connectHere(page).click();
+    await expect(liveRow(page)).toBeVisible({ timeout: 20_000 });
+    await expect(connectDialog(page), "つないだ後も入れる案内は出さない").toHaveCount(0);
+    await expect(codeBox(page), "つないだ後もコードは見せない").toHaveCount(0);
+    expect(paired, "画面が持っている接続コードをそのまま Bridge に渡す").toMatch(CODE_RE);
   } finally {
     srv.close();
   }
 });
 
-test("USH-00-025 SCR-BRIDGE-SETUP-058 アプリ（Bridge の窓）の中で開いた人は、入れる作業も接続コードも要らず自動でつながる", async ({
+test("USH-00-025 アプリ（Bridge の窓）の中で開いた人は、入れる作業も接続コードも要らず自動でつながる", async ({
+  browser,
+}) => {
+  const u = await signupViaApi();
+  let paired = "";
+  const claim = claimFor(u);
+  const srv = await fakeBridge(async (code) => {
+    paired = code;
+    return claim(code);
+  });
+  // Bridge の窓は UA に印を付ける。画面はそれで「アプリの中」と判る
+  const ctx = await browser.newContext({ userAgent: "Mozilla/5.0 KanameBridge/0.0.0-test" });
+  const page = await ctx.newPage();
+  try {
+    await loginAs(page, u.token);
+    await page.goto("/setup/bridge");
+    // 人は何も押さない。開いた時点で自分でつながる（D-089 の ③）
+    await expect(liveRow(page), "押さずにつながる").toBeVisible({ timeout: 20_000 });
+    expect(paired, "画面が自分でコードを Bridge に渡す").toMatch(CODE_RE);
+    await expect(connectDialog(page), "入れる作業は要らない").toHaveCount(0);
+    await expect(codeBox(page), "接続コードも要らない").toHaveCount(0);
+    await expect(thisPcCard(page), "押すボタンのカードも出さない").toHaveCount(0);
+  } finally {
+    await ctx.close();
+    srv.close();
+  }
+});
+
+// SCR-BRIDGE-SETUP-058（アプリの中のボタン「自分のAIと話すへ」）は、前の画面のまま残している（中身は変えていない・題から USH-00-025 だけ上の試験へ移した）。
+//   今の画面（K-57 の ConnectPc）には段の帯も「次へ」の行き先も無く（K-367・D-128.150・D-128.164 で前の画面ごと消した。同じ形の 089〜092・100 は K-367 が置き換え先なしの BLOCKED にした）、
+//   この試験は今の製品では通らない。消すか・置き換え先なしにするかは持ち主が決める
+test("SCR-BRIDGE-SETUP-058 アプリ（Bridge の窓）の中で開いた人は、入れる作業も接続コードも要らず自動でつながる", async ({
   browser,
 }) => {
   const u = await signupViaApi();
@@ -164,15 +276,16 @@ test("USH-00-026 Bridge のこの PC の口は、許可した出どころ以外�
   }
 });
 
-// Claude Code は Bridge が入れる（D-091）。人はボタンを押すだけで、ターミナルを触らない
+// Claude Code は Bridge が入れる（D-091）。人はボタンを押すだけで、ターミナルを触らない。
+// 置き場は「つないでいる PC」のこの PC の行（K-361。前の画面の needBlock を移した）
 test("BRG-CC-001 この PC に Claude Code が無いときだけ「入れる」が出る（入っていれば出さない）", async ({ page }) => {
   const u = await signupViaApi();
   const srv = await fakeBridge(async () => true, { claudeOk: true });
   try {
-    await loginAs(page, u.token);
-    await page.goto("/setup/bridge");
-    await expect(page.locator('[data-where="installed"]')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("[data-need-claude]"), "入っていれば出さない").toHaveCount(0);
+    const row = await openThisPc(page, u.token);
+    await expect(row).toBeVisible();
+    await expect(claudeFix(row), "入っていれば出さない").toHaveCount(0);
+    await expect(page.locator("[data-install-claude]"), "入れるボタンも出さない").toHaveCount(0);
   } finally {
     srv.close();
   }
@@ -189,25 +302,29 @@ test("BRG-CC-002 BRG-CC-005 押すと Bridge が入れ、終わると出なく�
     onLogin: () => login++,
   });
   try {
-    await loginAs(page, u.token);
-    await page.goto("/setup/bridge");
-    const box = page.locator("[data-need-claude]");
-    await expect(box, "無いときは理由が出る").toContainText("Claude Code がありません", { timeout: 15_000 });
+    const row = await openThisPc(page, u.token);
+    const box = claudeFix(row);
+    await expect(box, "無いときは理由が出る").toContainText("Claude Code が入っていません", { timeout: 15_000 });
+    await expect(box).toHaveAttribute("data-fix", "install");
     // 足りないものだけを出す。入れる前にログインを出しても押せない（D-091.5）
     await expect(page.locator("[data-login-claude]"), "入れる前はログインを出さない").toHaveCount(0);
-    await page.locator("[data-install-claude]").click();
-    expect(installed, "入れるのは Bridge（画面は頼むだけ）").toBe(1);
-    await expect(page.locator("[data-install-msg]")).toContainText("入りました");
-    // 入った後はログインが残る。ターミナルは開かず、入口とコード欄をこの画面に出す
-    await page.locator("[data-login-claude]").click();
-    expect(login, "ログインを頼むのは 1 回").toBe(1);
-    const step = page.locator("[data-login-step]");
+    await box.locator("[data-install-claude]").click();
+    await expect.poll(() => installed, "入れるのは Bridge（画面は頼むだけ）").toBe(1);
+    // 入った後は「入れる」が消え、ログインが残る（今の画面は入った知らせの文を出さず、区画がログインに替わる・claude-code.tsx の doInstall）
+    await expect(box).toHaveAttribute("data-fix", "login");
+    await expect(page.locator("[data-install-claude]"), "入ったら「入れる」は出さない").toHaveCount(0);
+    // ターミナルは開かず、入口とコード欄をこの画面に出す
+    await box.locator("[data-login-claude]").click();
+    await expect.poll(() => login, "ログインを頼むのは 1 回").toBe(1);
+    const step = box.locator("[data-login-step]");
     await expect(step).toBeVisible();
     await expect(step.getByRole("link", { name: "この入口" })).toHaveAttribute("href", /^https:\/\//);
     await step.getByLabel("ブラウザに出たコード").fill("test-code");
     await step.getByRole("button", { name: "決定" }).click();
-    await expect(page.locator("[data-install-msg]")).toContainText("ログインできました");
+    await expect(row.getByRole("status").filter({ hasText: "ログインできました" })).toBeVisible();
     await expect(box, "全部そろったら出さない").toHaveCount(0);
+    expect(installed, "入れる口は 1 回だけ").toBe(1);
+    expect(login, "ログインの口は 1 回だけ").toBe(1);
   } finally {
     srv.close();
   }
@@ -227,23 +344,31 @@ test("BRG-CC-006 入れる口は、許可した出どころ以外には応えな
   }
 });
 
-test("BRG-03-024 画面を開いたまま Bridge を起動すると、人が押さなくても自分で気づいてつながる", async ({ page }) => {
+test("BRG-03-024 画面を開いたまま Bridge を起動すると、人が押さなくても自分で気づき（つなぐ小窓が閉じて「この PC の Bridge」のカードに替わる）、ボタン 1 つでつながる", async ({
+  page,
+}) => {
   const u = await signupViaApi();
   await loginAs(page, u.token);
   await page.goto("/setup/bridge");
-  // まだ Bridge は動いていない：やることが 1 つ出ているだけ
-  await expect(page.locator('[data-where="web"]')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("[data-state='ok']")).toHaveCount(0);
+  // まだ Bridge は動いていない：やること（つなぐ小窓）が出ているだけ
+  await expect(connectDialog(page)).toBeVisible({ timeout: 15_000 });
+  await expect(thisPcCard(page)).toHaveCount(0);
+  await expect(liveRow(page)).toHaveCount(0);
   // ここで Bridge を起動する（画面には触らない）
-  const srv = await fakeBridge(async () => {
-    await bridgeRow(u);
-    await markStep(u.memberId, 1);
-    return true;
+  let paired = "";
+  const claim = claimFor(u);
+  const srv = await fakeBridge(async (code) => {
+    paired = code;
+    return claim(code);
   });
   try {
-    await expect(page.locator("[data-state='ok']"), "押さずにつながる（数秒ごとに見ている）").toBeVisible({
-      timeout: 25_000,
-    });
+    // 押さずに気づく（数秒ごとに見ている・D-089.10）：小窓は自分で閉じ、この PC の Bridge のカードが出る
+    await expect(connectHere(page), "押さずに気づく（数秒ごとに見ている）").toBeVisible({ timeout: 25_000 });
+    await expect(connectDialog(page), "小窓は自分で閉じる").toHaveCount(0);
+    expect(paired, "気づいただけでは渡さない（つなぐのはボタン 1 つ・K-57 の決め）").toBe("");
+    await connectHere(page).click();
+    await expect(liveRow(page)).toBeVisible({ timeout: 20_000 });
+    expect(paired).toMatch(CODE_RE);
   } finally {
     srv.close();
   }
@@ -255,14 +380,18 @@ test("E-CONN-011-A E-CONN-011-B E-CONN-011-C 入ってはいるが本体が落�
   const u = await signupViaApi();
   const srv = await fakeBridge(async () => true, { claudeOk: false, broken: true, loggedIn: false });
   try {
-    await loginAs(page, u.token);
-    await page.goto("/setup/bridge");
-    const box = page.locator("[data-need-claude]");
-    // A 出る：壊れているときは「本体が落ちてきていません」と言い、ボタンは「取り直す」
-    await expect(box, "壊れているときの理由").toContainText("本体が落ちてきていません", { timeout: 15_000 });
-    await expect(page.locator("[data-install-claude]")).toContainText("取り直す");
-    // C 文言と一手：無いときの文言（この PC にありません）を出さない
-    await expect(box).not.toContainText("この PC に Claude Code がありません");
+    const row = await openThisPc(page, u.token);
+    const box = claudeFix(row);
+    // A 出る：壊れているときは E-CONN-011 の文（本体が落ちてきていない）を言い、ボタンは「取り直す」
+    await expect(box, "壊れているときの理由").toContainText(
+      "Claude Code は入っていますが、本体が落ちてきていないので動きません。下のボタンで取り直せば直ります",
+      { timeout: 15_000 },
+    );
+    await expect(box).toHaveAttribute("data-fix", "repair");
+    await expect(box.locator("[data-install-claude]")).toContainText("取り直す");
+    // C 文言と一手：無いときの文言（Claude Code が入っていません）と「入れる」を出さない
+    await expect(box).not.toContainText("Claude Code が入っていません");
+    await expect(box.locator("[data-install-claude]")).not.toContainText("入れる");
   } finally {
     srv.close();
   }
@@ -270,48 +399,43 @@ test("E-CONN-011-A E-CONN-011-B E-CONN-011-C 入ってはいるが本体が落�
 
 test("E-CONN-011-B 入っていれば、取り直しも入れるも出さない（正しい状態で出さない）", async ({ page }) => {
   const u = await signupViaApi();
-  const srv = await fakeBridge(
-    async () => {
-      await bridgeRow(u); // 画面が自分でつなぐ（D-089.10）。サーバー側にも端末の行を作る
-      await markStep(u.memberId, 1);
-      return true;
-    },
-    { claudeOk: true, loggedIn: true },
-  );
+  const srv = await fakeBridge(async () => true, { claudeOk: true, loggedIn: true });
   try {
-    await loginAs(page, u.token);
-    await page.goto("/setup/bridge");
-    await expect(page.locator('[data-state="ok"]')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator("[data-need-claude]"), "揃っていれば何も出さない").toHaveCount(0);
+    const row = await openThisPc(page, u.token); // つないでいるこの PC の行（data-state="live"）
+    await expect(row).toBeVisible();
+    await expect(claudeFix(row), "揃っていれば何も出さない").toHaveCount(0);
+    await expect(page.locator("[data-install-claude]")).toHaveCount(0);
   } finally {
     srv.close();
   }
 });
 
-test("CHT-28-001 CHT-28-002 この PC の Bridge が別のアカウントでつながっていたら、黙って切り替えず理由を出し、「このアカウントに切り替える」を押したときだけつなぐ", async ({
+test("CHT-28-001 CHT-28-002 この PC の Bridge が別のアカウントでつながっていたら、「この PC の Bridge につなぐ」を押しても黙って切り替えず理由を出し、「このアカウントに切り替える」を押したときだけつなぐ", async ({
   page,
 }) => {
   const u = await signupViaApi();
   let paired = 0;
+  const claim = claimFor(u);
   const srv = await fakeBridge(
-    async () => {
+    async (code) => {
       paired++;
-      await bridgeRow(u);
-      await markStep(u.memberId, 1);
-      return true;
+      return claim(code);
     },
     { otherAccount: true },
   );
   try {
     await loginAs(page, u.token);
     await page.goto("/setup/bridge");
-    await expect(page.locator("[data-pair-msg]")).toContainText(
-      "この PC の Bridge は、すでに別のアカウントでつながっています",
-      { timeout: 20_000 },
-    );
+    // 今の画面は開いただけでは渡さない（ボタン 1 つ・K-57 の決め）。押すと Bridge が「別のアカウント」と断り、カードが理由を言う（K-1512）
+    await expect(connectHere(page)).toBeVisible({ timeout: 20_000 });
+    await connectHere(page).click();
+    await expect(page.locator('[data-this-pc="other-account"]')).toContainText("別のアカウントとつながっています", {
+      timeout: 20_000,
+    });
     expect(paired, "押すまで切り替えない").toBe(0);
-    await page.locator("[data-switch-account]").click();
-    await expect(page.locator("[data-state='ok']")).toBeVisible({ timeout: 20_000 });
+    await expect(liveRow(page), "黙ってつながない").toHaveCount(0);
+    await page.locator('[data-this-pc="other-account"] [data-act="switch-account"]').click();
+    await expect(liveRow(page)).toBeVisible({ timeout: 20_000 });
     expect(paired).toBe(1);
   } finally {
     srv.close();
