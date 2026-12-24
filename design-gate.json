@@ -770,6 +770,30 @@
     {
       "part": "datefield-ring",
       "reason": "日付の欄（components/k/date-field・K-1436）の値だけの部品。日の丸の :focus-visible の outline・outline-offset の規則の値で当てる（var(--k-c-datefield-ring-*) で読む）"
+    },
+    {
+      "part": "list-tree",
+      "reason": "値だけの部品（K-1594・features/F4/ticket-list の list-tree.css）。一覧の親子の木（字下げの 1 段・題名の列の中の間・スマホの字下げと題名の列の上限・つまみの絵・子の数・札の印）の値を、width・height・gap・padding・border-radius・background・color の多くの規則が var(--k-c-list-tree-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "list-tree-phone",
+      "reason": "値だけの部品（K-1594・features/F4/ticket-list の list-tree.css）。一覧の親子の木（字下げの 1 段・題名の列の中の間・スマホの字下げと題名の列の上限・つまみの絵・子の数・札の印）の値を、width・height・gap・padding・border-radius・background・color の多くの規則が var(--k-c-list-tree-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "list-tree-title-phone",
+      "reason": "値だけの部品（K-1594・features/F4/ticket-list の list-tree.css）。一覧の親子の木（字下げの 1 段・題名の列の中の間・スマホの字下げと題名の列の上限・つまみの絵・子の数・札の印）の値を、width・height・gap・padding・border-radius・background・color の多くの規則が var(--k-c-list-tree-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "list-tree-toggle",
+      "reason": "値だけの部品（K-1594・features/F4/ticket-list の list-tree.css）。一覧の親子の木（字下げの 1 段・題名の列の中の間・スマホの字下げと題名の列の上限・つまみの絵・子の数・札の印）の値を、width・height・gap・padding・border-radius・background・color の多くの規則が var(--k-c-list-tree-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "list-tree-kids",
+      "reason": "値だけの部品（K-1594・features/F4/ticket-list の list-tree.css）。一覧の親子の木（字下げの 1 段・題名の列の中の間・スマホの字下げと題名の列の上限・つまみの絵・子の数・札の印）の値を、width・height・gap・padding・border-radius・background・color の多くの規則が var(--k-c-list-tree-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
+    },
+    {
+      "part": "list-tree-ctx-icon",
+      "reason": "値だけの部品（K-1594・features/F4/ticket-list の list-tree.css）。一覧の親子の木（字下げの 1 段・題名の列の中の間・スマホの字下げと題名の列の上限・つまみの絵・子の数・札の印）の値を、width・height・gap・padding・border-radius・background・color の多くの規則が var(--k-c-list-tree-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
     }
   ],
   "max_type_sizes": 10,

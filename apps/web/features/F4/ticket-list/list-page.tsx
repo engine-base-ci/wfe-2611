@@ -14,10 +14,13 @@
 //   概要・カレンダー・ガントのときは一覧の口を読まない。グループを選んでも、その見え方（区画が本物のとき）を残す
 // K-1415：窓（K-1411 の TicketPeekHost）に今の見え方の読み直しを渡す（窓から消した後・元に戻した後に呼ぶ・D-128.187・answer=7089daddfb52）。
 //   一覧の見え方は一覧の読み直し、カレンダー・ガントはその区画の問い合わせ（鍵の頭 f7-calendar・f7-gantt）を読み直す。区画の部品は触らない
+// K-1594：一覧・グループの一覧は親子の木（表示設定の「まとめる＝親子」・既定）。全部の行（2,000 件まで）と絞り込みの外の親を読んでから
+//   親 → 子 → 孫の段で出し、題名の列のつまみで開け閉めする。「まとめる＝なし」は前の平らな一覧（50 件ずつ・「もっと見る」）。
+//   自分に関わるものは今のまま（期限の区切り・平ら）。スマホの幅（767 以下）の木は題名の列を選ぶ印のすぐ後に出す
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isUuid } from "@kaname/contracts";
-import { ErrorState, Loading, SkelBar } from "@/components/k";
+import { Callout, ErrorState, Loading, SkelBar } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
 import { FILTER_KEYS } from "@/features/F7/saved/filter-params";
@@ -29,18 +32,22 @@ import { useUrlExtra } from "./filter-band";
 import { ListEmpty } from "./list-empty";
 import { TicketPeekHost } from "../ticket-peek/peek-host";
 import { usePeek, type Peek } from "../ticket-peek/use-peek";
-import { useColumns } from "./list-columns";
+import { titleFirst, useColumns } from "./list-columns";
 import { ListSearch, ListTools } from "./list-filter";
+import { LIST_CAP_NOTE, countTextOf } from "./list-tree";
 import { MineCards, MineFilter } from "./list-mine-parts";
 import { FirstSide, MainSide } from "./list-side";
 import { ListTable, type OpenRow } from "./list-table";
 import { ListViews } from "./list-views";
+import { useListGroup, usePhoneWidth, type ListGroup } from "./use-list-group";
+import { useListTree } from "./use-list-tree";
 import {
   useApprovals,
   useSetupTasks,
   useTicketList,
   type Counts,
   type ListExtra,
+  type ListItem,
   type ListView,
   type TicketList,
 } from "./use-ticket-list";
@@ -163,9 +170,29 @@ interface BodyProps {
   extra: ListExtra;
   onExtra: (next: ListExtra) => void;
   counts: Counts | null;
+  /** 表示設定の「まとめる」（親子／なし）と、替える関数 */
+  group: ListGroup;
+  onGroup: (g: ListGroup) => void;
+  /** 絞り（言葉・帯・並べ方・グループ）の印。替わったら木を全部開き直す */
+  treeKey: string;
 }
 
-function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra, counts }: BodyProps) {
+const NO_ROWS: readonly ListItem[] = [];
+
+function ListBody({
+  view,
+  scoped,
+  data,
+  side,
+  onCreate,
+  onQuery,
+  extra,
+  onExtra,
+  counts,
+  group,
+  onGroup,
+  treeKey,
+}: BodyProps) {
   const { list } = data;
   const mine = view === "mine" && !scoped;
   // 札や絞りの札で絞った 0 件は「条件に合う」の字（並びの sort は絞りに数えない・K478-UI-008）
@@ -183,6 +210,15 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
     side.openNumber !== null && list.state === "ok"
       ? (list.rows.find((r) => r.number === side.openNumber)?.id ?? null)
       : null;
+  // 親子の木（一覧・グループの一覧で「まとめる＝親子」の読みが届いたとき）。木でないときは空の木を持つだけ（描かない）
+  const treeData = list.state === "ok" ? list.tree : undefined;
+  const treeView = useListTree(
+    treeData && list.state === "ok" ? list.rows : NO_ROWS,
+    treeData?.parents ?? NO_ROWS,
+    treeKey,
+    openId,
+  );
+  const phone = usePhoneWidth();
   if (first)
     return (
       <div className="k-list-body" data-first>
@@ -216,11 +252,35 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
             <MineFilter columns={columns} name={viewer.name} />
           </F7.MineChipsSlot>
         ) : (
-          <ListTools columns={columns} extra={extra} onExtra={onExtra} />
+          <>
+            {treeData?.capped ? (
+              <div className="k-list-tree-note">
+                <Callout tone="info">{LIST_CAP_NOTE}</Callout>
+              </div>
+            ) : null}
+            <ListTools
+              columns={columns}
+              extra={extra}
+              onExtra={onExtra}
+              group={group}
+              onGroup={onGroup}
+              {...(treeData
+                ? {
+                    tree: {
+                      count: countTextOf(treeView.tree, treeData.capped),
+                      hasParents: treeView.tree.parents.length > 0,
+                      anyOpen: treeView.anyOpen,
+                      onAll: treeView.setAll,
+                    },
+                  }
+                : {})}
+            />
+          </>
         )}
         <ListTable
           rows={list.rows}
-          columns={columns.visible}
+          columns={treeData && phone ? titleFirst(columns.visible) : columns.visible}
+          {...(treeData ? { tree: treeView } : {})}
           sections={mine}
           selectable={!mine}
           onOpen={side.onOpen}
@@ -297,7 +357,10 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
   const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
-  const data = useTicketList(listView, enabled, { q, scopeId, extra });
+  // 表示設定の「まとめる」（親子が既定・このブラウザに覚える）。木にするのは一覧・グループの一覧だけ（use-ticket-list が view=all で見る）
+  const grouping = useListGroup();
+  const data = useTicketList(listView, enabled, { q, scopeId, extra, tree: grouping.group === "family" });
+  const treeKey = `${place}|${q}|${JSON.stringify(Object.entries(extra).sort())}`;
   const peek = usePeek();
   const side = useSide(peek);
   const viewReload = useViewReload(listView, data.reload);
@@ -352,6 +415,9 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
             extra={extra}
             onExtra={setExtra}
             counts={data.counts}
+            group={grouping.group}
+            onGroup={grouping.setGroup}
+            treeKey={treeKey}
           />
         )}
       </div>

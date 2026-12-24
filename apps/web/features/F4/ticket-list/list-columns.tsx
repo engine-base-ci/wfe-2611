@@ -32,6 +32,8 @@ export const COLUMN_LABEL: Record<ColumnKey, string> = {
 };
 /** 外せない列 */
 const FIXED = new Set<ColumnKey>(["number", "title"]);
+/** スマホの幅（767 以下）の親子の木の並び：題名の列を頭に（選ぶ印のすぐ後）。ほかの列は決まった並びのまま（K-1594） */
+export const titleFirst = (cols: readonly ColumnKey[]): ColumnKey[] => ["title", ...cols.filter((k) => k !== "title")];
 export const COLUMNS_STORAGE = "kaname.ticket-list.columns";
 
 /** 覚えた値を列の並びに直す（壊れていれば全部・知っている鍵だけ・番号と題名は必ず・決まった並び） */

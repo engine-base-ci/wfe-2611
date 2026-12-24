@@ -25,6 +25,12 @@ export interface ViewSettingsProps {
   onSort?: (value: string) => void;
   /** まとめる・グループの既定にするがまだ使えない（グレーで押せない・D-145.9） */
   pendingGroup?: boolean;
+  /** pendingGroup のときでも押せる「まとめる」の値（K-1594：一覧は「親子」と「なし」だけ使える。状態・担当は押せないまま） */
+  liveGroups?: readonly ViewSettingsProps["groupBy"][];
+  /** まとめるを選んだとき（押せる値だけ） */
+  onGroup?: (g: ViewSettingsProps["groupBy"]) => void;
+  /** 並べ方の名前の横の補足（親子のときの並べ方の効き方） */
+  sortNote?: string;
 }
 
 const DENSITY = [
@@ -96,8 +102,14 @@ export function ViewSettings({
   sortOptions,
   onSort,
   pendingGroup = false,
+  liveGroups = [],
+  onGroup,
+  sortNote,
 }: ViewSettingsProps) {
-  const groups = GROUP_BY.map((g) => ({ ...g, ...(pendingGroup ? { pending: true } : {}) }));
+  const groups = GROUP_BY.map((g) => ({
+    ...g,
+    ...(pendingGroup && !liveGroups.includes(g.value) ? { pending: true } : {}),
+  }));
   const body = (
     <>
       <div className="k-f7-saved-opts">
@@ -112,10 +124,19 @@ export function ViewSettings({
         </div>
         <div className="k-f7-saved-opt">
           <span className="k-f7-saved-opt-name">まとめる</span>
-          <Seg label="まとめる" items={groups} value={pendingGroup ? "" : groupBy} />
+          <Seg
+            label="まとめる"
+            items={groups}
+            value={pendingGroup && liveGroups.length === 0 ? "" : groupBy}
+            {...(onGroup
+              ? { onPick: (v: string) => onGroup(GROUP_BY.find((g) => g.value === v)?.value ?? "none") }
+              : {})}
+          />
         </div>
         <div className="k-f7-saved-opt">
-          <span className="k-f7-saved-opt-name">並べ方</span>
+          <span className="k-f7-saved-opt-name">
+            並べ方{sortNote ? <span className="k-f7-saved-sub">（{sortNote}）</span> : null}
+          </span>
           <SortPick sort={sort} {...(sortOptions ? { options: sortOptions } : {})} {...(onSort ? { onSort } : {})} />
         </div>
       </div>
