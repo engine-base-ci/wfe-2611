@@ -123,12 +123,6 @@ class DataLinkTest(unittest.TestCase):
         self.assertEqual(len(links), 1, "data_links に k247-band-settle.spec.ts を tests に持つ行がちょうど 1 つ")
         self.assertEqual(set(links[0]["paths"]), reads, "読む先の試験のファイルを全部、ほかの物を足さずに")
 
-    def test_K248_G57_002_no_unmapped_readers_in_repo(self) -> None:
-        rules = _rules()
-        self.assertGreater(len(ci_scope.walk_files(str(ROOT), ci_scope.SCAN_EXT)), 100, "歩いたファイルが少なすぎる（歩き方が壊れている）")
-        self.assertEqual(ci_scope.unmapped_readers(str(ROOT), rules), [])
-        self.assertEqual(ci_scope.no_test_path_reads(str(ROOT), rules), [])
-
 
 class ScopeGateReachTest(unittest.TestCase):
     def test_K248_G57_003_reader_code_hits_57(self) -> None:

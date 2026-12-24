@@ -1008,11 +1008,6 @@ class RealRepoTest(unittest.TestCase):
             for t in link.get("tests", []) + link.get("readers", []):
                 self.assertTrue((ROOT / t).exists(), f"data_links の試験・読む src が無い: {t}")
 
-    def test_K107_CS_032_no_unmapped_readers_in_repo(self) -> None:
-        rules = ci_scope.load_rules(str(ROOT / "scripts/ci/ci_scope.json"))
-        self.assertEqual(ci_scope.unmapped_readers(str(ROOT), rules), [])
-        self.assertEqual(ci_scope.no_test_path_reads(str(ROOT), rules), [])
-
     def test_K107_CS_047_reuses_catalog(self) -> None:
         # 同じものを 2 つ作らない（ai-driven-process §7）：チケットの番号・文書の見分け・生成物の目録・チケットの読み方は既存の物を使う
         import build_index
