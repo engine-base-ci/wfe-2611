@@ -3,6 +3,7 @@
 --   ① app.ticket_link_json（20261122094100）：other.stage に color_key・other.scope に color_key（グループの色・無ければ null）
 --   ② app.ticket_links_list（20261122094100）：children の stage・scope に同じ鍵
 --   ③ app.ticket_milestone_json（20261202130100）：マイルストーンの答えの 1 つに color_key（鍵 7）
+--   ⑦ app.ticket_field_settings（20261125014600）：設定のマスタの選択肢に color_key（行に在る値のまま・無ければ null。16 の鍵への直しは口の toOptions）
 -- 1 つの取引の中で流れる（begin／commit は書かない）。もう一度流しても同じ
 
 create or replace function app.ticket_link_json(p_link uuid, p_ticket uuid) returns jsonb
@@ -347,3 +348,32 @@ begin
     'no_spec_reason', t.no_spec_reason, 'parent', v_parent, 'child_count', v_child_count,
     'link_count', v_link_count, 'results', v_results);
 end $$;
+
+-- ⑦ 追加項目の設定のマスタ：選択肢の color_key を落とさない（足した鍵のほかは 20261125014600 と同じ。権限は前のまま残る）
+create or replace function app.ticket_field_settings(p_only uuid default null) returns jsonb
+language sql stable security definer set search_path = public, app, pg_temp as $$
+  with live_kinds as (
+    select id from ticket_kinds where tenant_id = app.tenant_id() and deleted_at is null
+  ), f as (
+    select cf.* from custom_fields cf
+    where cf.tenant_id = app.tenant_id() and cf.deleted_at is null and (p_only is null or cf.id = p_only)
+      and app.ticket_field_can_edit()   -- マスタ（種別の行・値の数）は custom_fields の edit を持つ人だけ
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', f.id, 'name', f.name, 'field_type', f.field_type, 'required', f.required, 'description', f.description,
+      'options', case when f.field_type in ('select', 'multi_select') then coalesce(
+                   (select jsonb_agg(jsonb_build_object('id', o->>'id', 'name', o->>'name', 'position', (o->>'position')::int,
+                                                        'color_key', o->'color_key')
+                                     order by (o->>'position')::int, n)
+                    from jsonb_array_elements(f.options) with ordinality as x(o, n)), '[]'::jsonb)
+                 else '[]'::jsonb end,
+      'position', f.position,
+      'kind_ids', case when not exists (select 1 from custom_field_kinds k where k.field_id = f.id)
+                   then coalesce((select jsonb_agg(lk.id order by lk.id) from live_kinds lk), '[]'::jsonb)
+                   else coalesce((select jsonb_agg(k.kind_id order by k.kind_id) from custom_field_kinds k
+                                  where k.field_id = f.id and k.deleted_at is null and k.kind_id in (select id from live_kinds)), '[]'::jsonb) end,
+      'all_kinds', not exists (select 1 from custom_field_kinds k where k.field_id = f.id),
+      'value_count', (select count(*) from ticket_field_values v where v.field_id = f.id and v.deleted_at is null)
+    ) order by f.position, f.created_at, f.id), '[]'::jsonb)
+  from f
+$$;

@@ -196,6 +196,7 @@ describe("K-560 一覧の行の scope（チケットを置いたグループ）"
         id: w.root,
         name: rootName,
         code: "EG",
+        color_key: null,
       });
       expect(rows.find((x) => x["id"] === child.id)!["scope"], view).toEqual({
         id: g,

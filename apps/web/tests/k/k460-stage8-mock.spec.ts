@@ -262,6 +262,9 @@ const TONES = [
   "coral",
   "sage",
 ];
+/** 選べる色 16 で足した 8 つの鍵（K-1620・D-192.12）。まだタグ（ColorTag）に替えていない所のための寄せで、正本の節と tones: に同じ 8 行が在る。
+ *  K-1623〜K-1625 が全部の所をタグに替えたら、正本・tones.css・この並びから消す */
+const BRIDGE_TONES = ["gray", "red", "orange", "green", "blue", "violet", "brown", "pink"];
 
 test("K460-DS-001 正本（DESIGN-kaname.md の components）と生成物（k-tokens.css）に、足す値 14 の部品・17 の欄が入っている（値は下絵が借りていた値のまま）", () => {
   const design = readFileSync(DESIGN, "utf8");
@@ -322,10 +325,10 @@ test("K460-DS-003 見え方の色の段：DESIGN-kaname.md に「見え方の色
   const at = design.indexOf("見え方の色の段");
   expect(at, "DESIGN に「見え方の色の段」の節が無い").toBeGreaterThan(-1);
   const section = design.slice(at, at + 6000);
-  for (const t of TONES) expect(section, `段 ${t}`).toContain(`\`${t}\``);
+  for (const t of [...TONES, ...BRIDGE_TONES]) expect(section, `段 ${t}`).toContain(`\`${t}\``);
   const tones = readFileSync(join(F7, "overview/tones.css"), "utf8");
   const defined = [...tones.matchAll(/\[data-f7-tone="([a-z-]+)"\]/g)].map((m) => m[1]);
-  expect([...defined].sort()).toEqual([...TONES].sort());
+  expect([...defined].sort()).toEqual([...TONES, ...BRIDGE_TONES].sort());
   expect(tones).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgba?\(/);
 });
 
