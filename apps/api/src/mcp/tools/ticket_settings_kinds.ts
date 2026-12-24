@@ -4,7 +4,7 @@ import type { McpTool } from "../types.js";
 //   答えは K-1516 の toResult（Kaname の住所は ctx.openLink("/") だけ・決め P3）。識別子は渡されたまま口へ（整えは checkInput・決め P5）。
 //   口を呼び直さない（429・503 も 1 回で返す）。送らない欄（undefined）は query・body に付けない。
 import { toResult } from "../gate.js";
-import { COLOR_KEYS } from "../../features/F9/settings/kinds.js";
+import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import { FIELD_TYPES } from "../../features/F4/ticket-fields/shape.js";
 
 type Input = Record<string, unknown>;
@@ -53,7 +53,11 @@ const PAGE = {
   limit: { type: "integer", description: "1 回に読む数" } satisfies JsonProp,
 };
 const KIND_ID = str("種別の id（uuid）");
-const COLOR: JsonProp = { type: "string", description: "種別の色", enum: [...COLOR_KEYS] };
+const COLOR: JsonProp = {
+  type: "string",
+  description: `種別の色（16 色から：${COLOR_KEYS.map((k) => `${k}＝${COLOR_NAMES[k]}`).join("・")}）`,
+  enum: [...COLOR_KEYS],
+};
 const FIELD_TYPE: JsonProp = { type: "string", description: "追加項目の型", enum: [...FIELD_TYPES] };
 const FIELD_BODY = {
   name: str("追加項目の名前"),

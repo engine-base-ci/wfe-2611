@@ -209,7 +209,7 @@
     },
     {
      "name": "color",
-     "note": "tone の鍵 6 つのどれか・前からの行は null"
+     "note": "選べる色 16 の鍵 app.color_keys・外部キー ← K-1620。書く関数はまだ前の 6 つだけ受ける・16 に広げるのは K-1626。前からの行は null"
     },
     {
      "name": "position",
@@ -11293,7 +11293,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "**★新設（D-125.30）。**タスク・QA・課題・会議。会社が足す（上限 10）。`color_key` は見分けの色 8 つの鍵で、`color`（16 進）は鍵から引き金が合わせる。名前は会社の中で一意（消していない行だけ・K-704）",
+   "note": "**★新設（D-125.30）。**タスク・QA・課題・会議。会社が足す（上限 10）。`color_key` は選べる色 16 の鍵（`app.color_keys`・外部キー ← K-1620）で、`color`（16 進）は鍵から引き金が合わせる。名前は会社の中で一意（消していない行だけ・K-704）",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -11417,7 +11417,7 @@
     },
     {
      "name": "color_key",
-     "note": "見分けの色 8 つの鍵・key から初めの色"
+     "note": "選べる色 16 の鍵 app.color_keys・外部キー・key から初めの色 ← K-1620・D-192.12"
     },
     {
      "name": "position",
@@ -11507,7 +11507,7 @@
     },
     {
      "name": "color_key",
-     "note": "danger・neutral と見分けの色 8 つ"
+     "note": "選べる色 16 の鍵 app.color_keys・外部キー。前の danger・neutral は red・gray に移した ← K-1620"
     },
     {
      "name": "dir",
@@ -11606,6 +11606,10 @@
     {
      "name": "position",
      "note": null
+    },
+    {
+     "name": "color_key",
+     "note": "選べる色 16 の鍵・既定 indigo・外部キー ← K-1620・D-192.13"
     }
    ],
    "relations": [

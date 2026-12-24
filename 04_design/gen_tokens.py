@@ -6,6 +6,9 @@
   python3 04_design/gen_tokens.py --web [正本] [出力]     … 新しい画面用（apps/web/styles/k-tokens.css・K-24）
   python3 04_design/gen_tokens.py --web --check           … 生成物が正本どおりか（CI）
 
+--web は、選べる色 16（正本の palette:・K-1620）から packages/contracts/src/colors.ts（COLOR_KEYS・名前・前の鍵の読み替え）も出す。
+  色の鍵の一覧はここが出す 1 つだけ（口・MCP・DB の鍵の表・設定の色の選びは同じ一覧かを単体の試験が見る）。
+
 新しい画面用は、明るいテーマ（正本の colors 他）と暗いテーマ（正本の dark・D-128.55）の両方を出す。
   見た目は「システムに合わせる・明るい・暗い」の 3 つ。<html data-theme="light|dark"> で固定、無ければシステムに合わせる
 どちらのテーマも、文字と地の組み合わせを WCAG で確かめ、4.5:1 に届かない組があれば赤（出力しない）。
@@ -59,6 +62,97 @@ def pairs(P: dict) -> list[tuple[str, str, str]]:
 
 def contrast_fails(P: dict, name: str) -> list[str]:
     return [f"{name}: {n} {a}/{b} = {ratio(a, b):.2f}:1（4.5 に届かない）" for n, a, b in pairs(P) if ratio(a, b) < 4.5]
+
+
+# ---- 選べる色 16（正本の palette:・K-1620） ----
+PAL_PARTS = ("solid", "soft", "ink")
+PAL_MIN_INK = 4.5     # 淡い地の上の字（12px の字・AA）
+PAL_MIN_SOLID = 3.0   # 濃い色とカードの地（丸・棒の形・AA の非文字）
+PAL_MIN_BAR = 4.5     # 濃い面（ガントの棒）の上の字
+PAL_MIN_RING = 3.0    # 期限切れの輪（error）とカードの地
+COLORS_TS = Path("packages/contracts/src/colors.ts")
+HEX = re.compile(r"#[0-9A-Fa-f]{6}")
+KEY = re.compile(r"[a-z][a-z0-9-]*")
+
+
+def palette_of(P: dict, name: str) -> dict:
+    pal = P.get("palette") or {}
+    if not pal:
+        sys.exit(f"正本の{name}に選べる色（palette:）が無い（K-1620）")
+    for k, v in pal.items():
+        if not KEY.fullmatch(str(k)) or not isinstance(v, dict) or any(not HEX.fullmatch(str(v.get(x, ""))) for x in PAL_PARTS):
+            sys.exit(f"選べる色 {k}（{name}）は solid・soft・ink を #RRGGBB で持つ")
+    return pal
+
+
+def palette_fails(P: dict, name: str) -> list[str]:
+    """選べる色の決め：字／淡い地・濃い色／カードの地・棒の字／濃い色・期限切れの輪／カードの地"""
+    c, out = P["colors"], []
+    def need(label: str, a: str, b: str, least: float) -> None:
+        if ratio(a, b) < least:
+            out.append(f"{name}: 選べる色 {label} {a}/{b} = {ratio(a, b):.2f}:1（{least} に届かない）")
+    for k, v in palette_of(P, name).items():
+        need(f"{k} 字／淡い地", v["ink"], v["soft"], PAL_MIN_INK)
+        need(f"{k} 濃い色／カードの地", v["solid"], c["card"], PAL_MIN_SOLID)
+        need(f"{k} 棒の字／濃い色", c["on-palette-solid"], v["solid"], PAL_MIN_BAR)
+    need("期限切れの輪／カードの地", c["error"], c["card"], PAL_MIN_RING)
+    return out
+
+
+def palette_vars(P: dict, ind: str) -> list[str]:
+    return [f"{ind}--k-pal-{k}-{x}: {v[x]};" for k, v in (P.get("palette") or {}).items() for x in PAL_PARTS]
+
+
+def palette_blocks() -> list[str]:
+    """[data-color="<鍵>"] { --k-tag-solid・--k-tag-soft・--k-tag-ink }。読んでよいのはタグの部品とガントの棒だけ（K-1622 の止め）"""
+    L: list[str] = []
+    for k in d["palette"]:
+        L.append(f'[data-color="{k}"] {{')
+        L += [f"  --k-tag-{x}: var(--k-pal-{k}-{x});" for x in PAL_PARTS]
+        L.append("}")
+    return L
+
+
+def colors_ts() -> str:
+    """契約の色の鍵（packages/contracts/src/colors.ts）。正本の palette: と palette-legacy: の写し"""
+    pal, legacy = d["palette"], d.get("palette-legacy") or {}
+    for k, v in pal.items():
+        if not isinstance(v.get("name"), str) or not v["name"]:
+            sys.exit(f"選べる色 {k} に名前（name）が無い")
+    for old, new in legacy.items():
+        if new not in pal or old in pal:
+            sys.exit(f"前の鍵の読み替え {old} → {new} が選べる色と合わない")
+    q = lambda x: '"' + str(x) + '"'
+    L = [f"// 生成物（{src.name} の palette: から 04_design/gen_tokens.py --web が作る・K-1620）。手で直さない。",
+         "//   色の鍵の一覧はこの 1 つだけ。口・MCP・DB の鍵の表（app.color_keys）・画面の色の選びは、ここと同じ一覧かを単体の試験が見る。",
+         "",
+         "/** 選べる色の鍵 16（並びは色相の順＝設定の色の選びの並び） */",
+         "export const COLOR_KEYS = [" + ", ".join(q(k) for k in pal) + "] as const;",
+         "export type ColorKey = (typeof COLOR_KEYS)[number];",
+         "",
+         "/** 鍵 → 日本語の名前 */",
+         "export const COLOR_NAMES: Readonly<Record<ColorKey, string>> = {"]
+    L += [f"  {q(k) if '-' in k else k}: {q(v['name'])}," for k, v in pal.items()]
+    L += ["};",
+          "",
+          "/** 前の鍵 → 今の鍵（1 版だけ受ける。次の版で外す・D-192.12） */",
+          "export const LEGACY_COLOR_KEYS: Readonly<Record<string, ColorKey>> = {"]
+    L += [f"  {old}: {q(new)}," for old, new in legacy.items()]
+    L += ["};",
+          "",
+          "/** 色が無い・知らない鍵のときの色（灰） */",
+          'export const DEFAULT_COLOR_KEY: ColorKey = "gray";',
+          "",
+          "export const isColorKey = (v: unknown): v is ColorKey =>",
+          '  typeof v === "string" && (COLOR_KEYS as readonly string[]).includes(v);',
+          "",
+          "/** 受けた字 → 色の鍵（前の鍵は今の鍵に読み替える）。色の鍵でなければ null */",
+          "export function toColorKey(v: unknown): ColorKey | null {",
+          "  if (isColorKey(v)) return v;",
+          '  if (typeof v === "string" && Object.hasOwn(LEGACY_COLOR_KEYS, v)) return LEGACY_COLOR_KEYS[v] ?? null;',
+          "  return null;",
+          "}"]
+    return "\n".join(L) + "\n"
 
 
 def bridge() -> list[str]:
@@ -166,7 +260,9 @@ def web() -> list[str]:
     extra = [f"{g}.{k}" for g in GROUP for k in (dark.get(g) or {}) if k not in (d.get(g) or {})]
     if missing or extra:
         sys.exit(f"暗いテーマの色の名前が明るいテーマと合わない（無い {missing}・余り {extra}）")
-    fails = contrast_fails(d, "明るい") + contrast_fails(dark, "暗い")
+    if list(palette_of(d, "明るいテーマ")) != list(palette_of(dark, "暗いテーマ")):
+        sys.exit("選べる色（palette:）の鍵と並びが、明るいテーマと暗いテーマで合わない")
+    fails = contrast_fails(d, "明るい") + contrast_fails(dark, "暗い") + palette_fails(d, "明るい") + palette_fails(dark, "暗い")
     if fails:
         sys.exit("コントラストが足りない（WCAG AA）:\n  " + "\n  ".join(fails))
 
@@ -176,6 +272,7 @@ def web() -> list[str]:
          "   新しい画面の部品は --k-* だけを読む。見た目は <html data-theme> で固定、無ければシステムに合わせる（D-128.55）*/",
          ":root {", "  --k-scheme: light;"]
     L += palette(d, "  ")
+    L += palette_vars(d, "  ")
     for k, v in T.items():
         if "fontSize" in v:
             L.append(f"  --k-text-{k}: {v['fontSize']};")
@@ -212,12 +309,16 @@ def web() -> list[str]:
     L.append('  :root:not([data-theme="light"]) {')
     L.append("    --k-scheme: dark;")
     L += palette(dark, "    ")
+    L += palette_vars(dark, "    ")
     L.append("  }")
     L.append("}")
     L.append(':root[data-theme="dark"] {')
     L.append("  --k-scheme: dark;")
     L += palette(dark, "  ")
+    L += palette_vars(dark, "  ")
     L.append("}")
+    # 選べる色（正本の palette:）。色を持つ要素に data-color="<鍵>" を付けると、その中でタグの 3 つの値が決まる（:root には書かない）
+    L += palette_blocks()
     # 見え方の色の段（正本の tones:）。:root には書かない（段を付けた要素の中だけで効く・tones.css と同じ形）
     blocks = tone_blocks()
     drift = tones_css_drift(blocks)
@@ -235,11 +336,17 @@ def web() -> list[str]:
 
 L = web() if WEB else bridge()
 text = "\n".join(L) + "\n"
+ts = colors_ts() if WEB else None
 if CHECK:
     if not out.exists() or out.read_text(encoding="utf-8") != text:
         sys.exit(f"{out} が正本と違う。python3 04_design/gen_tokens.py{' --web' if WEB else ''} で作り直す")
+    if ts is not None and (not COLORS_TS.exists() or COLORS_TS.read_text(encoding="utf-8") != ts):
+        sys.exit(f"{COLORS_TS} が正本と違う。python3 04_design/gen_tokens.py --web で作り直す")
     print(f"{out} は正本どおり（明るい・暗いともコントラスト AA 以上）" if WEB else f"{out} は正本どおり")
     sys.exit(0)
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(text, encoding="utf-8")
+if ts is not None:
+    COLORS_TS.write_text(ts, encoding="utf-8")
+    print(f"{COLORS_TS} に色の鍵 {len(d['palette'])} 個を書いた")
 print(f"{out} に {sum(1 for x in L if x.strip().startswith('--'))} 個のトークンを書いた")

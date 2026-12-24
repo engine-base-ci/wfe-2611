@@ -19,7 +19,17 @@ export type Tone =
   | "lavender"
   | "plum"
   | "coral"
-  | "sage";
+  | "sage"
+  // 選べる色 16 で足した 8 つの鍵（K-1620）。口の color_key をそのまま段に使う所（優先度の印など）のための寄せ。
+  //   段の値は正本の tones:（今その物が見えている組）。K-1623〜K-1625 が全部の所をタグ（ColorTag）に替えたら消す
+  | "gray"
+  | "red"
+  | "orange"
+  | "green"
+  | "blue"
+  | "violet"
+  | "brown"
+  | "pink";
 
 /** 状態（作業の段）の名前 → 色の段（キャンバス Main・Gantt と同じ組） */
 export const STAGE_TONE: Readonly<Record<string, Tone>> = {

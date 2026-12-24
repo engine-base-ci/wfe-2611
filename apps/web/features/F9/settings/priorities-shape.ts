@@ -52,8 +52,13 @@ export interface PriorityPatch {
 /** 新しい段の初めの値（色は藍・印は横・理由は必須でない） */
 export const NEW_PRIORITY: PriorityDraft = { name: "", tone: "indigo", dir: "flat", reasonRequired: false };
 
-export const priorityToneOf = (key: string | null | undefined): PriorityTone =>
-  key && PRIORITY_TONE_KEYS.includes(key) ? (key as PriorityTone) : "neutral";
+/** 口が返す今の鍵 → この画面の色の選びの鍵（K-1620：口は danger・neutral を red・gray にして返す。
+ *  色の選びを 16 色に替える K-1625 まで、この画面は前の 2 つの名前で選ばせ、送った名前は口が今の鍵にして保存する） */
+const FROM_NOW_KEY: Readonly<Record<string, PriorityTone>> = { red: "danger", gray: "neutral" };
+export const priorityToneOf = (key: string | null | undefined): PriorityTone => {
+  const k = key ? (FROM_NOW_KEY[key] ?? key) : key;
+  return k && PRIORITY_TONE_KEYS.includes(k) ? (k as PriorityTone) : "neutral";
+};
 export const priorityDirOf = (dir: string | null | undefined): PriorityDir =>
   dir && DIR_KEYS.includes(dir) ? (dir as PriorityDir) : "flat";
 

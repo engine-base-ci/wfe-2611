@@ -8,7 +8,7 @@
 //   deleteTicketKind    DELETE /api/v1/ticket_kinds/:id                                                 200 { data: { id } }
 //   reorderTicketKinds  POST   /api/v1/ticket_kinds/order  { kind_ids: uuid[] }                         200 { data: TicketKindSetting[] }
 //   TicketKindSetting = { id, name, color_key, position, is_builtin, body_template }（鍵ちょうど 6）。body_template は文書の木か null
-//   color_key は indigo・teal・amber・coral・sage・plum・lavender・teal-light の 8 つ。権限は ticket_kinds の edit
+//   color_key は選べる色 16（K-1620・契約の COLOR_KEYS）。権限は ticket_kinds の edit
 //   断る：形の誤り 422（欄つき）／無い・見えない 404 E-PAGE-001／同じ名前 409 E-KND-001／11 個目 409 E-KND-002／使っている 409 E-KND-003（detail.ticket_count）／
 //         並びが今と合わない 409 E-KND-004／最後の 1 つ 409 E-KND-005／権限なし 403／ログインなし 401／上限 429／DB の失敗 503 E-PAGE-003
 // DB（migration 20261125014400_ticket_kind_settings.sql）:
@@ -101,8 +101,8 @@ describe("種別を足す", () => {
     }
     expect((await create(A, { name: "字".repeat(40), color_key: "sage" })).status).toBe(201);
   });
-  it("K704-API-004 色の形：8 つの外・無い・文字でない は 422（欄 color_key）", async () => {
-    for (const color_key of ["red", "#186F69", "TEAL", 3, null, undefined]) {
+  it("K704-API-004 色の形：16 の外（前の名前 danger も）・無い・文字でない は 422（欄 color_key）", async () => {
+    for (const color_key of ["danger", "crimson", "#186F69", "TEAL", 3, null, undefined]) {
       const r = await create(A, color_key === undefined ? { name: "色なし" } : { name: "色", color_key });
       expect(r.status, String(color_key)).toBe(422);
       expect(JSON.stringify((await s.json(r)).details)).toContain("color_key");
@@ -142,7 +142,7 @@ describe("種別を直す", () => {
     expect(Object.keys(((await s.json(r)).data ?? {}) as object).sort()).toEqual(KEYS);
     const k = (await list(A)).find((x) => x.id === id)!;
     expect(k).toMatchObject({ name: "直した後", color_key: "lavender", body_template: DOC("参考") });
-    expect((await live(A)).find((x) => x.id === id)!.color).toBe("#6B5B99");
+    expect((await live(A)).find((x) => x.id === id)!.color).toBe("#9A86B4");
   });
   it("K704-API-008 一部だけ：送らない物は変わらない・body_template に null で外す・空の体は 422", async () => {
     const id = (
@@ -358,25 +358,31 @@ describe("守り・記録・失敗", () => {
 });
 
 describe("DB の守り", () => {
-  it("K704-DB-001 色：color_key は 8 つ以外を DB が断る（23514）・入れると color（16 進）が合う・変えると追いかける・既存の物は 16 進から色の名前が付く", async () => {
-    const bad = s.f.admin.query("insert into ticket_kinds (tenant_id, name, color_key) values ($1, '悪い色', 'red')", [
-      A.tenantId,
-    ]);
-    await expect(bad).rejects.toMatchObject({ code: "23514" });
+  it("K704-DB-001 色：color_key は 16 の鍵（app.color_keys）以外を DB が断る（外部キー 23503）・入れると color（16 進）が合う・変えると追いかける・既存の物は 16 進から色の名前が付く", async () => {
+    const bad = s.f.admin.query(
+      "insert into ticket_kinds (tenant_id, name, color_key) values ($1, '悪い色', 'crimson')",
+      [A.tenantId],
+    );
+    await expect(bad).rejects.toMatchObject({ code: "23503" });
     const id = await s.one(
       "insert into ticket_kinds (tenant_id, name, color_key) values ($1, '色合わせ', 'coral') returning id",
       [A.tenantId],
     );
     const hex = async () =>
       (await s.f.admin.query<{ color: string }>("select color from ticket_kinds where id = $1", [id])).rows[0]!.color;
-    expect(await hex()).toBe("#A34A3E");
+    expect(await hex()).toBe("#D17563");
     await s.f.admin.query("update ticket_kinds set color_key = 'teal-light' where id = $1", [id]);
-    expect(await hex()).toBe("#537E7B");
+    expect(await hex()).toBe("#3A99BA");
+    // 0071 が既定の 4 つに入れる値は新しい既定の色（K-1620）・前の 8 つの値は同じ名前の鍵・今の 16 の値はその鍵・知らない値は indigo
     const pairs: [string, string][] = [
       ["#186F69", "teal"],
-      ["#B45309", "amber"],
-      ["#6B5B99", "lavender"],
-      ["#22345C", "indigo"],
+      ["#B45309", "orange"],
+      ["#6B5B99", "red"],
+      ["#22345C", "violet"],
+      ["#2F4B7C", "indigo"],
+      ["#537E7B", "teal-light"],
+      ["#DB6890", "pink"],
+      ["#888E97", "gray"],
       ["#123456", "indigo"],
     ];
     for (const [h, key] of pairs) {
