@@ -387,7 +387,7 @@ test("K1592-UI-007 道具に「前へ」「次へ」は無い（‹ › の字�
   await expect(tools(page).getByRole("combobox", { name: "まとめ方", exact: true })).toBeVisible();
 });
 
-test("K1592-UI-008 読む上限：棒の口が何回でも next_cursor を返すとき、20 回（2,000 件）で止め、凡例の上に「多いため最初の 2,000 件だけ出しています。帯で絞ってください」（role=status）。上限を超えたら完了以外（done=false）を先に読み（150 件・2 回）、残りを完了（done=true・19 回）で 2,000 件まで埋める。凡例の数は「2,000 件」（一言と同じ書き方）。その後は読まない", async ({
+test("K1592-UI-008 読む上限：棒の口が何回でも next_cursor を返すとき、20 回（2,000 件）で止め、凡例の上に「多いため最初の 2,000 件だけ出しています。帯で絞ってください」（role=status）。上限を超えたら完了以外（done=false・sort=due_on）を先に読み（150 件・2 回）、残りを完了（done=true・sort=due_on_desc＝期限の新しい順・19 回）で 2,000 件まで埋める。凡例の数は「2,000 件」（一言と同じ書き方）。その後は読まない", async ({
   page,
 }) => {
   const g0 = await setup(page, { endless: true });
@@ -398,14 +398,18 @@ test("K1592-UI-008 読む上限：棒の口が何回でも next_cursor を返す
   expect(queryOf(by(null)[19]!)["cursor"]).toBe("c-19");
   expect(by("false")).toHaveLength(2);
   expect(by("true")).toHaveLength(19);
-  for (const q of [...by("false"), ...by("true")])
-    expect(queryOf(q)).toMatchObject({
-      view: "all",
-      scope_id: SALES,
-      fields: "start_on",
-      sort: "due_on",
-      limit: "100",
-    });
+  for (const [qs, sort] of [
+    [by("false"), "due_on"],
+    [by("true"), "due_on_desc"],
+  ] as const)
+    for (const q of qs)
+      expect(queryOf(q)).toMatchObject({
+        view: "all",
+        scope_id: SALES,
+        fields: "start_on",
+        sort,
+        limit: "100",
+      });
   await expect(legend(page)).toContainText("2,000 件");
   await expect(legend(page)).not.toContainText("2000 件");
   await quietFor(page, 500);
