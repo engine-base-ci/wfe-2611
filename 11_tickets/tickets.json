@@ -79542,7 +79542,9 @@
     "@kaname/contracts",
     "@kaname/db"
    ],
-   "mock": [],
+   "mock": [
+    "v1061-colors-palette"
+   ],
    "tests": [
     "apps/api/test/k1620-color-keys.test.ts",
     "apps/api/test/features/F9/k1620-color-migration.test.ts"
@@ -79621,7 +79623,6 @@
     "@kaname/contracts",
     "@kaname/db"
    ],
-   "mock": [],
    "tests": [
     "apps/api/test/features/F4/k1621-color-refs.test.ts"
    ],
@@ -79691,7 +79692,9 @@
    "affects": [
     "@kaname/web"
    ],
-   "mock": [],
+   "mock": [
+    "v1061-colors-tag"
+   ],
    "tests": [
     "apps/web/test/k1622-color-one-place.test.ts"
    ],
@@ -79708,11 +79711,16 @@
     "color-gate.json",
     "design-gate.json",
     "03_architecture/catalog.json",
-    "03_architecture/catalog.md"
+    "03_architecture/catalog.md",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/page.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/render.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/[id]/page.tsx",
+    "apps/web/tests/_lib/choice-leaf.ts"
    ],
    "sections": {
     "目的": "状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形（色のタグ）で出せる部品と、色を決めるたった 1 つの関数を置き、画面ごとの色の直書きが増えないよう機械で止める。\n\n### 起きていたこと\n\n同じ状態が、一覧は札・詳細は別の札・ガントは棒の色・設定は色見本と、画面ごとに別の形・別の色の表で出ていた（下絵 ticket-colors の棚卸しで 44 か所）。色を決める表（名前 → 色・key → 色・16 進 → 色）が複数在り、設定で色を変えても出ない所があった。\nK-1620 が色の鍵を 1 つの一覧にし、K-1621 が口の答えに鍵を載せた。この上に、部品と関数と止める検査を置く。場所ごとの置き換えは K-1623〜K-1626（ほかの枝が入ってから）。",
-    "実施事項": "- 部品 `apps/web/components/k/color-tag.tsx`・`color-tag.css`：`ColorTag`（高さ 20・小 18／角は丸／地は淡い色・字は濃い字・縁なし／左に濃い色の丸 6。優先度は向きの矢印・マイルストーンは旗／長い名前は 1 行で切り title で読める）。\n  色は鍵（`ColorKey`）だけで受け、`data-color` で CSS に渡す。CSS は `--k-tag-solid`・`--k-tag-soft`・`--k-tag-ink` と部品のトークンだけを読む（明るい／暗いは K-1620 のトークンが切り替える）。\n  値は正本 `DESIGN-kaname.md` の部品 color-tag・color-tag-sm・color-tag-dot・color-tag-icon（`k-tokens.css` を作り直し・`design-gate.json` の component_selectors に足す）。\n- 関数 `apps/web/components/k/color-of.ts`：`colorOf(参照)`。口の答えの参照の `color_key` を 16 の鍵にして返す（無い・16 の外は gray・前の名前 danger・neutral は今の鍵）。名前や key を見ない。\n- 型で止める：`ColorLook`（stage・kind・priority・group・milestone・option）は `color: ColorKey` が要る（無いと tsc が落ちる）。`ColorFace` がそれを 1 つの顔にする。\n  前の `Look`（chip.tsx の stage・kind・priority：名前や key から色を決める）は、まだ替えていない所のために残す（段階の形）。K-1623 が呼ぶ所を替え終えたら、前の `Look` から stage・kind・priority を消す（消すと、残った呼び手は tsc が落とす）。\n- 止める検査：設定は根の `color-gate.json`、本体は `apps/web/test/_lib/color-gate.ts`、CI では単体の試験 `apps/web/test/k1622-color-one-place.test.ts` が流す（`ci.yml` は変えない・単体の試験の段がそのまま流す。手元は `node apps/web/test/_lib/color-gate.ts`）。\n  見る置き場：`apps/web/app`・`components`・`features`・`lib`・`apps/mcp-ui/cards`。拡張子は .ts・.tsx・.jsx・.mjs・.css。規則は 10：\n  - old-names：前の表と関数（STAGE_TONE・STAGE_KEY_TONE・KIND_TONE・KIND_COLOR_TONE・KIND_COLOR_KEY・PRIORITY_LOOK・stageTone・kindTone・badgeToneOf・TONE_BY_KEY）\n  - old-classes：前のタグのクラス（k-list-tag・k-detail-stage・k-detail-kind・k-f9s-pill・k-f7-gantt-stage・k-f7-calendar-stage・k-f7-overview-mrow-stage）と、組み立てたクラスの字（`k-${…}-tag`・`\"k-list-\" +`）\n  - tag-vars：`--k-tag-*` の直読み（よいのは color-tag.css と gantt.css だけ）\n  - data-color：`data-color`・`dataset.color` の直書き（よいのは color-tag.tsx・color-tag.css・gantt.css・gantt-bar.tsx だけ）\n  - badge-tone：状態・種別・優先度を `Badge tone=` か `data-f7-tone=` で描く（tone の式に stage・kind・priority・status の字が在る物）\n  - pal-vars：`--k-pal-*` の直読み（よい所は無い：部品は `--k-tag-*` を読む・生成物の k-tokens.css は見る置き場の外）\n  - color-table：新しい「名前 → 色の鍵」の表（色の鍵でない名前に、色の鍵の字を 2 つ以上続けて並べた object）\n  - tone-var：前の `Chip` に tone を式で渡す形\n  - tone-attr：`data-f7-tone` に、人の色（personTone）でない式か、色の鍵の字を置く形・`dataset.f7Tone`\n  - old-look：前の `Look`（stage・kind・priority・milestone）を作っている所\n  名簿は 2 つ：allowed（ずっとよい所・理由つき）と pending（まだ替えていない所・替えるチケットつき）。名簿に無いファイルが当たれば赤、名簿に在るのにもう当たらなければ赤（pending は減るだけ）。\n  名簿で黙らせられない形：全部の規則の allowed の道と、規則ごとの pending の数の上限（old-names 33・old-classes 23・badge-tone 19・color-table 2・tone-var 1・tone-attr 19・old-look 12・ほかは 0）を試験 K1622-UT-012 が固定する。\n  pending が指すチケット（K-1623〜K-1626）は 11_tickets に在り、その changes: に名簿のファイルが全部載っている（同じ試験が見る）。\n  字の形で見切れない物（別の名前の変数を経た色・`data-tone` に状態から決めた値・if／switch で色を返す関数・鍵と値が離れた表・ColorTag を包まない別のタグの部品）は、検査の頭（color-gate.ts）に「見切れない」と書いた。レビューで見る。\n- まだ替えていない所（pending・替えるチケットが名簿から消す。ファイルの一覧は各チケットの「名簿」の節）：K-1623 が 34 ファイル・K-1624 が 17・K-1625 が 6・K-1626 が 2。\n- allowed：Badge でチケットの状態・種別ではない物を描く 5 つ（`features/F11/portal/request.tsx`・`features/F11/requests/list.tsx`・`features/F12/ops-plan-mcp/plan-mcp-matrix.tsx`・`features/F9/knowledge/admin-views.tsx`・`features/F12/help/views.tsx`）、\n  同じ名前の別の表 1 つ（`features/F12/help/views.tsx` の KIND_TONE）、人・役割の色を data-f7-tone に置く 2 つ（`features/F10/account/profile.tsx`・`features/F10/members/person-row.tsx`）、部品とガントの棒（tag-vars・data-color）。理由は color-gate.json。\n- K-1623〜K-1626 のチケットを切った（目的・実施事項・テスト仕様・完了の条件・changes は名簿のファイル）。試験の行は書いたが、試験のコードは各チケットを作る人が実装の前に書く。",
+    "実施事項": "- 部品 `apps/web/components/k/color-tag.tsx`・`color-tag.css`：`ColorTag`（高さ 20・小 18／角は丸／地は淡い色・字は濃い字・縁なし／左に濃い色の丸 6。優先度は向きの矢印・マイルストーンは旗／長い名前は 1 行で切り title で読める）。\n  色は鍵（`ColorKey`）だけで受け、`data-color` で CSS に渡す。CSS は `--k-tag-solid`・`--k-tag-soft`・`--k-tag-ink` と部品のトークンだけを読む（明るい／暗いは K-1620 のトークンが切り替える）。\n  値は正本 `DESIGN-kaname.md` の部品 color-tag・color-tag-sm・color-tag-dot・color-tag-icon（`k-tokens.css` を作り直し・`design-gate.json` の component_selectors に足す）。\n- 関数 `apps/web/components/k/color-of.ts`：`colorOf(参照)`。口の答えの参照の `color_key` を 16 の鍵にして返す（無い・16 の外は gray・前の名前 danger・neutral は今の鍵）。名前や key を見ない。\n- 型で止める：`ColorLook`（stage・kind・priority・group・milestone・option）は `color: ColorKey` が要る（無いと tsc が落ちる）。`ColorFace` がそれを 1 つの顔にする。\n  前の `Look`（chip.tsx の stage・kind・priority：名前や key から色を決める）は、まだ替えていない所のために残す（段階の形）。K-1623 が呼ぶ所を替え終えたら、前の `Look` から stage・kind・priority を消す（消すと、残った呼び手は tsc が落とす）。\n- 止める検査：設定は根の `color-gate.json`、本体は `apps/web/test/_lib/color-gate.ts`、CI では単体の試験 `apps/web/test/k1622-color-one-place.test.ts` が流す（`ci.yml` は変えない・単体の試験の段がそのまま流す。手元は `node apps/web/test/_lib/color-gate.ts`）。\n  見る置き場：`apps/web/app`・`components`・`features`・`lib`・`apps/mcp-ui/cards`。拡張子は .ts・.tsx・.jsx・.mjs・.css。規則は 10：\n  - old-names：前の表と関数（STAGE_TONE・STAGE_KEY_TONE・KIND_TONE・KIND_COLOR_TONE・KIND_COLOR_KEY・PRIORITY_LOOK・stageTone・kindTone・badgeToneOf・TONE_BY_KEY）\n  - old-classes：前のタグのクラス（k-list-tag・k-detail-stage・k-detail-kind・k-f9s-pill・k-f7-gantt-stage・k-f7-calendar-stage・k-f7-overview-mrow-stage）と、組み立てたクラスの字（`k-${…}-tag`・`\"k-list-\" +`）\n  - tag-vars：`--k-tag-*` の直読み（よいのは color-tag.css と gantt.css だけ）\n  - data-color：`data-color`・`dataset.color` の直書き（よいのは color-tag.tsx・color-tag.css・gantt.css・gantt-bar.tsx だけ）\n  - badge-tone：状態・種別・優先度を `Badge tone=` か `data-f7-tone=` で描く（tone の式に stage・kind・priority・status の字が在る物）\n  - pal-vars：`--k-pal-*` の直読み（よい所は無い：部品は `--k-tag-*` を読む・生成物の k-tokens.css は見る置き場の外）\n  - color-table：新しい「名前 → 色の鍵」の表（色の鍵でない名前に、色の鍵の字を 2 つ以上続けて並べた object）\n  - tone-var：前の `Chip` に tone を式で渡す形\n  - tone-attr：`data-f7-tone` に、人の色（personTone）でない式か、色の鍵の字を置く形・`dataset.f7Tone`\n  - old-look：前の `Look`（stage・kind・priority・milestone）を作っている所\n  名簿は 2 つ：allowed（ずっとよい所・理由つき）と pending（まだ替えていない所・替えるチケットつき）。名簿に無いファイルが当たれば赤、名簿に在るのにもう当たらなければ赤（pending は減るだけ）。\n  名簿で黙らせられない形：全部の規則の allowed の道と、規則ごとの pending の数の上限（old-names 33・old-classes 23・badge-tone 19・color-table 2・tone-var 1・tone-attr 19・old-look 12・ほかは 0）を試験 K1622-UT-012 が固定する。\n  pending が指すチケット（K-1623〜K-1626）は 11_tickets に在り、その changes: に名簿のファイルが全部載っている（同じ試験が見る）。\n  字の形で見切れない物（別の名前の変数を経た色・`data-tone` に状態から決めた値・if／switch で色を返す関数・鍵と値が離れた表・ColorTag を包まない別のタグの部品）は、検査の頭（color-gate.ts）に「見切れない」と書いた。レビューで見る。\n- まだ替えていない所（pending・替えるチケットが名簿から消す。ファイルの一覧は各チケットの「名簿」の節）：K-1623 が 34 ファイル・K-1624 が 17・K-1625 が 6・K-1626 が 2。\n- allowed：Badge でチケットの状態・種別ではない物を描く 5 つ（`features/F11/portal/request.tsx`・`features/F11/requests/list.tsx`・`features/F12/ops-plan-mcp/plan-mcp-matrix.tsx`・`features/F9/knowledge/admin-views.tsx`・`features/F12/help/views.tsx`）、\n  同じ名前の別の表 1 つ（`features/F12/help/views.tsx` の KIND_TONE）、人・役割の色を data-f7-tone に置く 2 つ（`features/F10/account/profile.tsx`・`features/F10/members/person-row.tsx`）、部品とガントの棒（tag-vars・data-color）。理由は color-gate.json。\n- 正のモック（部品先行・design-system.md §8）：下絵の置き場 `apps/web/app/(dev)/dev/mock/v1061-colors`（索引・1 つの状態の頁・描き手 render.tsx）を足した。本番の部品 `ColorTag` と契約の `COLOR_KEYS`・`COLOR_NAMES` だけを並べる。\n  状態は 2 つ：`v1061-colors-palette`（選べる色 16・持ち主 K-1620）・`v1061-colors-tag`（タグの形・持ち主 K-1622）。K-1623〜K-1626 の正は、替える画面の今の状態（各チケットの mock:・置き場を changes に持つ）で、新しい見た目の正は下絵 ticket-colors（本人 OK）とこの 2 つの状態。\n  前から在る試験の表を 1 行足した（持ち主の承認が要る）：`apps/web/tests/_lib/choice-leaf.ts` の MOCK_OWNERS に `\"v1061-colors\": \"K-1437\"`（K642-UI-005 が受け持ちの無い置き場を赤にするため・丸も四角も描かない置き場）。\n- K-1623〜K-1626 のチケットを切った（目的・実施事項・テスト仕様・完了の条件・changes は名簿のファイル）。試験の行は書いたが、試験のコードは各チケットを作る人が実装の前に書く。",
     "まだ決めない（作らない）": "- 場所ごとの置き換え：K-1623（一覧・詳細・選ぶ欄・検索の帯・つながり・進み・探す・Claude のカード）／K-1624（カレンダー・概要・ガントの棒）／K-1625（設定の色の選びを 16 色に・前の表と tone.ts の別名を消す）／K-1626（マイルストーン・追加項目の選択肢・グループの色を書く口と画面）。\n- 画面で測る試験（タグの高さ・コントラスト・明るい／暗い・どの画面も同じ色）：最初に部品を使う K-1623 の `apps/web/tests/k/k1623-color-everywhere.spec.ts`。この版では部品を使う画面がまだ無い。\n- 前の `Chip`・`Face`・`[data-f7-tone]` の別名 8 つ（K-1620 のつなぎ）を消すこと（K-1625 の終わり）。",
     "テスト仕様": "| ID | 種類 | 見ること |\n|---|---|---|\n| K1622-UT-001 | 単体 | colorOf：16 の鍵はそのまま |\n| K1622-UT-002 | 単体 | colorOf：参照が無い・鍵が無い・null・16 の外・大文字・空は gray |\n| K1622-UT-003 | 単体 | colorOf：前の名前は今の鍵（red・gray） |\n| K1622-UT-004 | 単体 | colorOf：名前や key を見ない（同じ color_key なら同じ色） |\n| K1622-UT-005 | 単体 | CSS：地 soft・字 ink・丸 solid。前の色の段と生の色を読まない |\n| K1622-UT-006 | 単体 | CSS：長さは部品のトークンだけ・縁なし・長い名前は 1 行で切る・小さい形 |\n| K1622-UT-007 | 単体 | CSS：色の鍵ごとの規則を持たない |\n| K1622-UT-008 | 単体 | 部品：色は data-color の 1 か所だけ・style と色の表を持たない |\n| K1622-UT-009 | 単体 | k-tokens.css：16 の鍵ぜんぶに [data-color] と 3 つのトークン |\n| K1622-UT-010 | 単体 | 型：ColorLook は color が要る・16 の外は入らない・優先度は向きが要る |\n| K1622-UT-011 | 単体 | 止める検査：置き場ぜんぶで緑 |\n| K1622-UT-012 | 単体 | 設定は名簿で黙らせられない：規則 10・全部の規則の allowed はちょうど・pending は規則ごとの上限より増えない・pending のチケットは 11_tickets に在り changes: に名簿のファイルが載っている |\n| K1622-UT-013 | 単体 | 見る置き場：画面と Claude のカードを読んでいる |\n| K1622-UT-014 | 単体 | 検査：名簿に無いファイルが当たると赤（道と行）・当たらなければ緑 |\n| K1622-UT-015 | 単体 | 検査：pending は当たってよい・もう当たらない／ファイルが無いは赤 |\n| K1622-UT-016 | 単体 | 検査：allowed は理由・pending はチケットが要る・両方に在る／無いファイルは赤 |\n| K1622-UT-017 | 単体 | 検査：注釈の中では当たらない・文字の中の // を注釈にしない・拡張子 |\n| K1622-UT-018 | 単体 | 検査：実の規則が前のクラス・トークン・data-color・Badge と data-f7-tone を見つける |\n| K1622-UT-019 | 単体 | 検査：見たファイルが少なすぎると赤 |\n| K1622-UT-020 | 単体 | 検査：見逃しを塞いだ規則（--k-pal-*・名前 → 色の鍵の表・Chip に式の tone・data-f7-tone・組み立てたクラスの字・dataset.color・前の Look・.jsx と .mjs）が当たる例と当たらない例 |",
     "完了の条件": "- 手元で 型（web の tsc）・リント・`design_gate.py`（部品の値）・`gen_tokens.py --web --check`・`node apps/web/test/_lib/color-gate.ts` が緑\n- PR の上で `ci` が緑\n- staging の確認の行 T-19・T-20 は、画面の置き換え（K-1623〜K-1625）の後に見る"
@@ -79733,7 +79741,23 @@
     "@kaname/web",
     "@kaname/mcp-ui"
    ],
-   "mock": [],
+   "mock": [
+    "list-filter",
+    "list-filter-kind-open",
+    "create-stage-open",
+    "create-kind-open",
+    "create-priority-open",
+    "kselect-parts",
+    "tone-tags",
+    "f7-search-results",
+    "f7-mine",
+    "f4-links",
+    "f4v2-create-head",
+    "prog-overview",
+    "room-overview",
+    "list-normal",
+    "one-normal"
+   ],
    "depends_on": [
     "K-1621",
     "K-1622"
@@ -79800,7 +79824,16 @@
    "affects": [
     "@kaname/web"
    ],
-   "mock": [],
+   "mock": [
+    "f7-overview",
+    "f7-calendar",
+    "f7-calendar-day",
+    "f7-gantt",
+    "f7-gantt-move",
+    "f7-gantt-nodate",
+    "f7-gantt-ctx",
+    "f7-hold-view"
+   ],
    "depends_on": [
     "K-1621",
     "K-1622"
@@ -79848,7 +79881,10 @@
    "affects": [
     "@kaname/web"
    ],
-   "mock": [],
+   "mock": [
+    "set-kinds",
+    "set-stages"
+   ],
    "depends_on": [
     "K-1622",
     "K-1623",
@@ -79893,7 +79929,13 @@
     "@kaname/contracts",
     "@kaname/db"
    ],
-   "mock": [],
+   "mock": [
+    "milestones",
+    "milestones-edit",
+    "set-fields",
+    "set-field-add",
+    "mem-groups"
+   ],
    "depends_on": [
     "K-1621",
     "K-1622",
@@ -79910,7 +79952,9 @@
     "apps/api/src/mcp/tools/ticket_settings_kinds.ts",
     "05_flow/screen_api.d/K-1491.py",
     "color-gate.json",
-    "apps/web/test/k1622-color-one-place.test.ts"
+    "apps/web/test/k1622-color-one-place.test.ts",
+    "apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx",
+    "apps/web/app/(dev)/dev/mock/f9/ws-mocks.tsx"
    ],
    "sections": {
     "目的": "同じ状態・種別・優先度（とマイルストーン・追加項目の選択肢・グループ）を、どの画面でも同じ色・同じ形のタグで出す（色は設定で選んだ 16 の鍵 1 つ・決める所は `colorOf` 1 つ・形は `ColorTag` 1 つ）。\n\n### 起きていたこと\n\nK-1620 がマイルストーンに色の列（既定 indigo）を、K-1621 が読む口の color_key（マイルストーン・追加項目の選択肢・グループ）を足したが、選ぶ手段がまだ無い。グループの書く関数は前の 6 色のまま。本人の決め：マイルストーンと追加項目の選択肢にも色を持たせる・グループも同じ 16 色（2026-12-24・D-192.12）。\n下絵：ticket-colors（本人が勧めを全部 OK・2026-12-24・D-192.12）。土台は K-1620（鍵・トークン・DB）・K-1621（口の color_key）・K-1622（部品と止める検査）。",
