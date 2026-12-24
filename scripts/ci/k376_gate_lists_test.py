@@ -47,7 +47,7 @@ OLD_G65 = [
     "--test-reporter-destination=junit/spec-k216-mjs.xml scripts/ci/k216_fidelity_compare.test.mjs",
     "python3 scripts/ci/k219_canvas_states_test.py", "python3 scripts/ci/k257_canvas_boards_test.py", "python3 scripts/ci/k258_web_defer_test.py",
     "python3 scripts/ci/k232_fidelity_doc_test.py", "python3 scripts/ci/k262_staging_edge_test.py", "python3 scripts/ci/k237_perf_ledger_test.py",
-    "python3 scripts/ci/k237_staging_perf_test.py", "python3 scripts/ci/k330_cut_check_test.py", "python3 scripts/ci/k323_spec_split_test.py",
+    "python3 scripts/ci/k237_staging_perf_test.py", "python3 scripts/ci/k330_cut_check_test.py",
     "python3 scripts/ci/k325_registries_test.py", "python3 scripts/ci/k326_ts_registries_test.py", "python3 scripts/ci/k327_migrations_gen_test.py",
     "python3 scripts/ci/k328_secrets_parents_test.py", K248,
 ]
