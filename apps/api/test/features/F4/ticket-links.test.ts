@@ -217,8 +217,8 @@ describe("K-441 つながりの口", () => {
       expect(l.other.visible).toBe(true);
     }
     expect(data[0]!.other).toMatchObject({ id: src.id, number: src.number, title: "元のチケット" });
-    expect(sorted(data[0]!.other.stage!)).toEqual(["id", "key", "name"]);
-    expect(sorted(data[0]!.other.scope!)).toEqual(["id", "name"]);
+    expect(sorted(data[0]!.other.stage!)).toEqual(["color_key", "id", "key", "name"]);
+    expect(sorted(data[0]!.other.scope!)).toEqual(["color_key", "id", "name"]);
     expect(data[0]!.other.scope!.id).toBe(w.g1);
     expect(data[1]!.other).toMatchObject({ id: rel.id, title: "関連のチケット" });
     expect(body["meta"]).toEqual({ limit: 200, children: [] });

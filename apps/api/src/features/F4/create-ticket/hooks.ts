@@ -411,8 +411,17 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
           body: {
             data: {
               ticket: withoutFrozen(t),
-              kind: kind ? { id: kind["id"], name: kind["name"], color: kind["color"] ?? null } : null,
-              stage: stage ? { id: stage["id"], key: stage["key"], name: stage["name"] } : null,
+              kind: kind
+                ? {
+                    id: kind["id"],
+                    name: kind["name"],
+                    color: kind["color"] ?? null,
+                    color_key: kind["color_key"] ?? null,
+                  }
+                : null,
+              stage: stage
+                ? { id: stage["id"], key: stage["key"], name: stage["name"], color_key: stage["color_key"] ?? null }
+                : null,
               assignee: assignee ? { id: assignee["id"], display_name: assignee["display_name"] } : null,
               ...detailExtras(extras, t),
             },

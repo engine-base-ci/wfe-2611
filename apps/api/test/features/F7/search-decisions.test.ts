@@ -54,7 +54,7 @@ async function decide(
 const decisionHits = (h: Hit[]) => h.filter((x) => x.kind === "decision");
 
 describe("K-470 探す：決定", () => {
-  it("K470-API-001 決めたことで当たる：鍵は 5 つ・kind decision・title は決めたこと・snippet は「番号・チケットの題名」・url は /tickets/<チケットの id>#sec-decisions", async () => {
+  it("K470-API-001 決めたことで当たる：鍵は 6 つ（color_key は null・K-1621）・kind decision・title は決めたこと・snippet は「番号・チケットの題名」・url は /tickets/<チケットの id>#sec-decisions", async () => {
     const w = await world();
     const t = await make(w, { title: "請求書を送る" });
     const d = await decide(w, t.id, { text: "請求は月末にまとめて送る" });
@@ -67,9 +67,10 @@ describe("K-470 探す：決定", () => {
         title: "請求は月末にまとめて送る",
         snippet: `${t.number}・請求書を送る`,
         url: `/tickets/${t.id}#sec-decisions`,
+        color_key: null,
       },
     ]);
-    expect(Object.keys(h[0]!).sort()).toEqual(["id", "kind", "snippet", "title", "url"]);
+    expect(Object.keys(h[0]!).sort()).toEqual(["color_key", "id", "kind", "snippet", "title", "url"]);
   });
 
   it("K470-API-002 理由でも当たる（title は決めたことのまま）。理由の無い決定は理由では当たらない", async () => {

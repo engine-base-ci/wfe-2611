@@ -371,6 +371,7 @@ export const MIGRATIONS = [
   "20261223100000_revoke_expires_auth_session.sql",
   "20261224120000_notify_quiet_free.sql",
   "20261224130000_color_keys.sql",
+  "20261224130100_color_refs.sql",
   "20261224173000_wording_milestone_added_field.sql",
   "20261224173100_ops_template_field_name.sql",
   "20261224173200_item_restore_added_field_wording.sql",

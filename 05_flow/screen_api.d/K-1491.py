@@ -55,6 +55,7 @@ _MILESTONE = {
     "due_on": "string",
     "description": "string?",
     "position": "integer",
+    "color_key": "string",   # K-1621：選べる色 16 の鍵（既定 indigo）
     "ticket_count": "integer?",
 }
 RESPONSES = {

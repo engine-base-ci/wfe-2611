@@ -5,7 +5,7 @@ import type { SearchHit, Searcher } from "./kinds.js";
 
 // $1 題名の LIKE・$2 番号・$3 件数
 const SQL = `
-select t.id, t.number, t.title, s.name as stage_name
+select t.id, t.number, t.title, s.name as stage_name, s.color_key as stage_color_key
   from tickets t
   join ticket_stages s on s.id = t.stage_id
  where t.tenant_id = app.tenant_id()
@@ -21,6 +21,7 @@ interface Row {
   number: string;
   title: string;
   stage_name: string;
+  stage_color_key: string | null;
 }
 
 export const searchTickets: Searcher = async (cl, input) => {
@@ -31,5 +32,6 @@ export const searchTickets: Searcher = async (cl, input) => {
     title: r.title,
     snippet: `${r.number}・${r.stage_name}`,
     url: `/tickets/${r.id}`,
+    color_key: r.stage_color_key,
   }));
 };

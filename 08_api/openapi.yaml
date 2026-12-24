@@ -21133,6 +21133,9 @@ components:
           type: string
         url:
           type: string
+        color_key:
+          type: string
+          nullable: true
       x-operation: search
     TimelineItem:
       type: object
@@ -25010,6 +25013,8 @@ components:
           nullable: true
         position:
           type: integer
+        color_key:
+          type: string
         ticket_count:
           type: integer
           nullable: true
