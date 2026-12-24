@@ -161,6 +161,22 @@ describe("K-1590 CI の 2 段の形（ci.yml）", () => {
     expect([...needs("quick-integration")].sort()).toEqual(["build", "select"]);
     expect(job("quick-unit")).toContain("    if: ${{ needs.select.outputs.quick_unit == 'true' }}\n");
   });
+
+  it("K1590-CI-009 DB は services（Docker Hub だけ）で起こさず、配り元を 2 つ試す台本で起こす", () => {
+    expect(YML).not.toMatch(/^ {4}services:/m);
+    expect(YML).not.toMatch(/image:\s*pgvector\/pgvector/);
+    for (const name of ["quick-unit", "quick-integration", "unit", "integration", "security"]) {
+      const body = job(name);
+      const up = body.indexOf("        run: bash .github/ci/new-ci/pg-up.sh\n");
+      expect(up, name).toBeGreaterThan(body.indexOf("      - uses: actions/checkout@v4"));
+      // DB を使う最初の命令（pnpm install）より前に起こす
+      expect(up, name).toBeLessThan(body.indexOf("pnpm install --frozen-lockfile"));
+    }
+    const sh = readFileSync(join(ROOT, ".github/ci/new-ci/pg-up.sh"), "utf8");
+    expect(sh).toContain('"mirror.gcr.io/pgvector/pgvector:pg16" "docker.io/pgvector/pgvector:pg16"');
+    expect(sh).toContain("set -euo pipefail");
+    expect(sh).toMatch(/取り込めなかった：[\s\S]*exit 1/);
+  });
 });
 
 /** 小さい木を git の置き場として作る。返すのは [置き場の道, 最初のコミット] */
