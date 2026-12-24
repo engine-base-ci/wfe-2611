@@ -1,0 +1,146 @@
+/* チケットの一覧の親子の木（K-1594・下絵 tickets-list-tree の案 A：題名の列で下げる）。
+   値は 04_design/DESIGN-kaname.md の components（list-tree・list-tree-phone・list-tree-title-phone・list-tree-toggle・list-tree-kids・list-tree-ctx-icon）と
+   前からのトークンだけを読む（生の色・大きさ・余白を書かない。@media の区切りの幅だけは CSS の決まりで生の値）。
+   絞り込みの外の親はガントの案 A（features/F7/gantt/gantt.css の .k-f7-gantt-ctx-*・.k-f7-gantt-stage[data-ctx]）と同じ値：
+   字は on-surface-variant・札は塗らず line-strong の線だけ・点線の札は state-empty の線 */
+
+/* ---- 題名の列の中の並び（字下げ → つまみ → 題名 → 子の数 → n 段目 → 絞り込みの外） ---- */
+.k-list-tree-line {
+  display: flex;
+  align-items: center;
+  gap: var(--k-c-list-tree-gap);
+  min-width: 0;
+}
+.k-list-tree-line > .k-list-link {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.k-list-tree-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 字下げ：行の段（data-depth 0〜2）× 1 段の幅。3 段目より深い行も 2 段の位置（「n 段目」と書く） */
+.k-list-tree-indent {
+  flex: none;
+  width: 0;
+}
+.k-list-table tr[data-depth="1"] .k-list-tree-indent {
+  width: var(--k-c-list-tree-width);
+}
+.k-list-table tr[data-depth="2"] .k-list-tree-indent {
+  width: calc(var(--k-c-list-tree-width) * 2);
+}
+/* つまみ（押せる面は list-target の 24×24・絵は 16）。子の無い行は同じ幅を空けて題名の頭をそろえる */
+.k-list-tree-toggle,
+.k-list-tree-spacer {
+  flex: none;
+  width: var(--k-c-list-target-height);
+  height: var(--k-c-list-target-height);
+}
+.k-list-tree-toggle {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-c-list-tree-toggle-radius);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+}
+.k-list-tree-toggle:hover {
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface);
+}
+.k-list-tree-toggle svg {
+  width: var(--k-c-list-tree-toggle-width);
+  height: var(--k-c-list-tree-toggle-height);
+}
+/* 開いている親は下向き（右向きの矢印を 90 度まわす） */
+.k-list-tree-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+/* 子の数「子 N」 */
+.k-list-tree-kids {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--k-c-list-tree-kids-height);
+  padding: var(--k-c-list-tree-kids-pad);
+  border-radius: var(--k-c-list-tree-kids-radius);
+  background: var(--k-c-list-tree-kids-bg);
+  color: var(--k-c-list-tree-kids-fg);
+  font-size: var(--k-text-label-md);
+}
+.k-list-tree-deep {
+  flex: none;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-label-md);
+}
+
+/* ---- 絞り込みの外の親（ガントの案 A と同じ値） ---- */
+.k-list-table tr[data-ctx] > td,
+.k-list-table tr[data-ctx] .k-list-link,
+.k-list-table tr[data-ctx] .k-list-number {
+  color: var(--k-on-surface-variant);
+}
+.k-list-table tr[data-ctx] .k-list-tag,
+.k-list-table tr[data-ctx] .k-list-tag[data-f7-tone] {
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line-strong);
+}
+.k-list-table tr[data-ctx] .k-list-avatar,
+.k-list-table tr[data-ctx] .k-list-avatar[data-f7-tone] {
+  background: var(--k-neutral);
+}
+.k-list-tree-ctx {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--k-s-xs) / 2);
+  padding: 0 var(--k-s-xs);
+  border: var(--k-c-state-empty-border);
+  border-radius: var(--k-r-full);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-label-md);
+}
+.k-list-tree-ctx svg {
+  flex: none;
+  width: var(--k-c-list-tree-ctx-icon-width);
+  height: var(--k-c-list-tree-ctx-icon-height);
+}
+
+/* ---- 表の上：上限で止めた一言・件数の「ほかに絞り込みの外の親 N 件」 ---- */
+.k-list-tree-note {
+  padding: var(--k-s-sm) var(--k-s-md) 0;
+}
+.k-list-tree-all > svg {
+  flex: none;
+  width: var(--k-c-list-tree-toggle-width);
+  height: var(--k-c-list-tree-toggle-height);
+  margin-right: var(--k-s-xs);
+}
+
+/* ---- スマホの幅（767 以下）：字下げは 1 段 12（2 段で止める）・題名の列は 240 で切る・点線の札は印だけ（読み上げは字のまま）・件数の補足は出さない ---- */
+@media (max-width: 767px) {
+  .k-list-table[data-tree] .k-list-title-cell {
+    max-width: var(--k-c-list-tree-title-phone-width);
+  }
+  .k-list-table tr[data-depth="1"] .k-list-tree-indent {
+    width: var(--k-c-list-tree-phone-width);
+  }
+  .k-list-table tr[data-depth="2"] .k-list-tree-indent {
+    width: calc(var(--k-c-list-tree-phone-width) * 2);
+  }
+  .k-list-tree-ctx-label {
+    display: none;
+  }
+  .k-list-tree-count-extra {
+    display: none;
+  }
+}

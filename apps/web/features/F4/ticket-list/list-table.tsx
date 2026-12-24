@@ -5,6 +5,9 @@
 //   下に「もっと見る」（次がある時だけ・押している間は押せない）。次の分が読めなかったら、読んだ行を残して「もう一度」
 //   K-252：一覧・グループの一覧は行の頭に選ぶ印（まだ使えない・disabled。列の頭は td で見出しに数えない・selectable）。
 //     番号と題名のリンクは、広い幅（1024 以上）では移らずに右に詳細を開く（onOpen が開いたら移らない・修飾キーつきは移る）
+//   K-1594：一覧・グループの一覧は親子の木（tree を渡したとき）。行は木の並び（親 → 子 → 孫）で、閉じた親の子孫の行は描かない（tr を出さない）。
+//     行に id（つまみの aria-controls が指す）・data-depth（字下げの段 0〜2）・data-level（木の上の段 1〜）・data-ctx（絞り込みの外の親）。
+//     題名の列に字下げ・つまみ・子の数・札（list-tree-cell.tsx）。絞り込みの外の親は選ぶ印を出さず（セルは空）、期限切れの印も出さない（字を薄く）
 import { Bot, Flame } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -15,6 +18,10 @@ import { kindTone, personTone, stageTone } from "@/components/k/tone";
 import "./list-avatar-tone.css";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
+import { indentOf, type TreeRow } from "./list-tree";
+import { TreeTitle, treeRowId } from "./list-tree-cell";
+import "./list-tree.css";
+import type { TreeView } from "./use-list-tree";
 import { LIST_RESTART, type ListItem } from "./use-ticket-list";
 import "@/features/F7/overview/tones.css";
 
@@ -87,11 +94,18 @@ function openClick(row: ListItem, onOpen: OpenRow | undefined) {
   };
 }
 
-/** 列ごとのセル（td の属性と中身） */
+/** 木の行（行の木の 1 行と、開け閉めの持ち主） */
+interface TreeCell {
+  node: TreeRow;
+  view: TreeView;
+}
+
+/** 列ごとのセル（td の属性と中身）。tree があれば題名の列に字下げ・つまみ・子の数・札を足す */
 function cellOf(
   key: ColumnKey,
   row: ListItem,
   onOpen?: OpenRow,
+  tree?: TreeCell,
 ): { className?: string; late?: boolean; body: ReactNode } {
   const href = `/tickets/${encodeURIComponent(row.id)}` as Route;
   switch (key) {
@@ -112,6 +126,21 @@ function cellOf(
         ),
       };
     case "title":
+      if (tree)
+        return {
+          className: "k-list-title-cell",
+          body: (
+            <TreeTitle
+              node={tree.node}
+              view={tree.view}
+              link={
+                <Link className="k-list-link" href={href} prefetch={false} onClick={openClick(row, onOpen)}>
+                  <span className="k-list-tree-title">{row.title}</span>
+                </Link>
+              }
+            />
+          ),
+        };
       return {
         className: "k-list-title-cell",
         body: (
@@ -169,14 +198,25 @@ interface RowProps {
   selectable: boolean;
   open: boolean;
   onOpen: OpenRow | undefined;
+  tree?: TreeCell;
 }
 
-function Row({ row, columns, selectable, open, onOpen }: RowProps) {
+function Row({ row, columns, selectable, open, onOpen, tree }: RowProps) {
+  const ctx = tree?.node.ctx === true;
+  // 絞り込みの外の親は期限切れの印を出さない（条件に合う行ではない・字を薄くするだけ）
+  const shown = ctx && row.overdue ? { ...row, overdue: false } : row;
   return (
-    <tr data-ticket={row.id} data-open={open || undefined}>
-      {selectable ? <PickCell label={`${row.number} を選ぶ`} /> : null}
+    <tr
+      id={tree ? treeRowId(tree.view.uid, row.id) : undefined}
+      data-ticket={row.id}
+      data-open={open || undefined}
+      data-depth={tree ? indentOf(tree.node.depth) : undefined}
+      data-level={tree ? tree.node.depth + 1 : undefined}
+      data-ctx={ctx || undefined}
+    >
+      {selectable ? ctx ? <td className="k-list-pick" /> : <PickCell label={`${row.number} を選ぶ`} /> : null}
       {columns.map((k) => {
-        const c = cellOf(k, row, onOpen);
+        const c = cellOf(k, shown, onOpen, tree);
         return (
           <td key={k} className={c.className} data-late={c.late || undefined}>
             {c.body}
@@ -204,11 +244,27 @@ export interface ListTableProps {
   openId?: string | null;
   /** 前の並びを残して読み直している間（表の箱だけを薄く・K-1398 の共通の印 data-stale・K-1400） */
   stale?: boolean;
+  /** 親子の木（K-1594）。渡したら rows の代わりに木の並びで描く（期限の区切りはしない） */
+  tree?: TreeView;
 }
 
-type BodyProps = Pick<ListTableProps, "rows" | "columns" | "sections" | "onOpen" | "openId"> & { selectable: boolean };
+type BodyProps = Pick<ListTableProps, "rows" | "columns" | "sections" | "onOpen" | "openId" | "tree"> & {
+  selectable: boolean;
+};
 
-function Body({ rows, columns, sections, selectable, onOpen, openId }: BodyProps) {
+function Body({ rows, columns, sections, selectable, onOpen, openId, tree }: BodyProps) {
+  if (tree)
+    return tree.rows.map((node) => (
+      <Row
+        key={node.id}
+        row={node.row}
+        columns={columns}
+        selectable={selectable}
+        open={node.id === openId}
+        onOpen={onOpen}
+        tree={{ node, view: tree }}
+      />
+    ));
   const row = (r: ListItem) => (
     <Row key={r.id} row={r} columns={columns} selectable={selectable} open={r.id === openId} onOpen={onOpen} />
   );
@@ -240,11 +296,12 @@ export function ListTable({
   onOpen,
   openId = null,
   stale = false,
+  tree,
 }: ListTableProps) {
   return (
     <>
       <div className="k-list-scroll" data-stale={stale ? "" : undefined} aria-busy={stale ? "true" : undefined}>
-        <table className="k-list-table" aria-label="チケットの一覧">
+        <table className="k-list-table" aria-label="チケットの一覧" data-tree={tree ? "" : undefined}>
           <thead>
             <tr>
               {selectable ? <PickCell label="すべて選ぶ" /> : null}
@@ -263,6 +320,7 @@ export function ListTable({
               selectable={selectable}
               onOpen={onOpen}
               openId={openId}
+              {...(tree ? { tree } : {})}
             />
           </tbody>
         </table>

@@ -6,6 +6,7 @@ import type { Theme } from "@/lib/theme";
 import type { MockEntry } from "./types";
 import { NOTICE_RENDERS } from "./states/notice";
 import { GANTT_CTX_MOCKS } from "./states/gantt-ctx";
+import { LIST_TREE_MOCKS } from "./states/list-tree";
 import { OVERVIEW_MOCKS } from "./states/overview";
 import { SAVED_MOCKS } from "./states/saved";
 import { STOPPED_MOCKS } from "./states/stopped";
@@ -15,7 +16,10 @@ export type { MockEntry } from "./types";
 const BODIES: Record<string, MockEntry["render"]> = {
   ...NOTICE_RENDERS,
   ...Object.fromEntries(
-    [...OVERVIEW_MOCKS, ...GANTT_CTX_MOCKS, ...SAVED_MOCKS, ...STOPPED_MOCKS].map((m) => [m.id, m.render]),
+    [...OVERVIEW_MOCKS, ...GANTT_CTX_MOCKS, ...LIST_TREE_MOCKS, ...SAVED_MOCKS, ...STOPPED_MOCKS].map((m) => [
+      m.id,
+      m.render,
+    ]),
   ),
 };
 
@@ -235,6 +239,16 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-1592",
     widths: [1440],
     render: renderOf("f7-gantt-ctx"),
+  },
+  {
+    id: "f7-list-tree",
+    screen: "tickets",
+    label:
+      "一覧の親子の木（親の下に子と孫を段で・題名の列のつまみで開け閉め・子の数・絞り込みの外の親は薄く点線の札で残す・件数は条件に合う行だけ）",
+    ticket: "K-1594",
+    leaf: "K-1594",
+    widths: [375, 1440],
+    render: renderOf("f7-list-tree"),
   },
   {
     id: "f7-hold-view",

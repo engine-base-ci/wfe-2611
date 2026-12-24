@@ -1491,6 +1491,26 @@ components:
     width: "96px"
   list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
     width: "32px"
+  list-tree:            # 一覧の親子の木（features/F4/ticket-list の list-tree.css・K-1594）：字下げの 1 段（PC 20）と、題名の列の中の物の間（4）
+    width: "20px"
+    gap: "4px"
+  list-tree-phone:      # 木：スマホ（767 以下）の字下げの 1 段（12・2 段で止める・K-1594）
+    width: "12px"
+  list-tree-title-phone: # 木：スマホの題名の列の幅の上限（240・越えたら「…」・K-1594）
+    width: "240px"
+  list-tree-toggle:     # 木の開け閉めのつまみ（押せる面は list-target の 24×24・角丸 sm・矢印の絵 16。「すべて閉じる／開く」の絵も同じ 16・K-1594）
+    width: "16px"
+    height: "16px"
+    rounded: "{rounded.sm}"
+  list-tree-kids:       # 木：子の数「子 N」（淡い地・丸・高さ 18・左右 6・K-1594）
+    backgroundColor: "{colors.surface-variant}"
+    textColor: "{colors.on-surface-variant}"
+    rounded: "{rounded.full}"
+    height: "18px"
+    padding: "0 6px"
+  list-tree-ctx-icon:   # 木：札「絞り込みの外」の印の大きさ（10・札の線と字はガントの案 A と同じ state-empty の点線・K-1594）
+    width: "10px"
+    height: "10px"
   list-detail-side-title: # 窓（K-1411）の中の詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
     typography: "{typography.h2}"
     fontWeight: 700

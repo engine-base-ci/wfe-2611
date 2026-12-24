@@ -8,6 +8,9 @@
 //   検索条件を保存：K-479 の SaveViewButton を帯の頭と、条件を組むの足（saveAction）の 2 か所に置く（グループの一覧 ?scope= でだけ押せる）。
 //   表の上の道具：件数は総数を返さない口なので空。まとめて操作・CSV で取り込むは押せない。表示設定は一覧の共通の部品（list-columns.tsx）に
 //     1 行の高さ・並べ方（sort。既定の「更新が新しい順」と同じなら欄を付けない）を差し込む
+//   K-1594：表示設定の「まとめる」の「親子」「なし」を押せるようにする（状態・担当は押せないまま）。親子の木のときは、件数の所に
+//     「24 件（ほかに絞り込みの外の親 2 件）」（全部読むので数が出せる・補足はスマホの幅では出さない）と、「すべて閉じる／すべて開く」（親のある木だけ）
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useCallback, useState } from "react";
 import { ConditionBuilder, ViewSettings } from "@/features/F7/saved/views";
 import { COND_KEYS, without, withParams } from "@/features/F7/saved/filter-params";
@@ -17,6 +20,7 @@ import { useListNames, useStageNames } from "@/features/F7/saved/use-list-names"
 import { FilterBand } from "./filter-band";
 import { STAGE_ALL } from "./filter-bar";
 import { ColumnSettings, type Columns } from "./list-columns";
+import type { ListGroup } from "./use-list-group";
 import type { ListExtra } from "./use-ticket-list";
 
 /** URL の絞りの組と、その替え方（渡さないとき＝モックは、押しても何も起きない） */
@@ -170,14 +174,46 @@ export function ListSearch({
   );
 }
 
-/** 表の上の道具（件数・まとめて操作・CSV で取り込む・表示設定） */
-export function ListTools({ columns, extra = NONE_EXTRA, onExtra }: { columns: Columns } & ExtraProps) {
+/** 親子の木のときに表の上の道具が出す物（K-1594） */
+export interface TreeTools {
+  /** 件数の字（main は条件に合う数・extra は絞り込みの外の親の補足。無ければ空） */
+  count: { main: string; extra: string };
+  /** 開け閉めできる親がある（無ければ「すべて閉じる／開く」を出さない） */
+  hasParents: boolean;
+  /** 開いている親が 1 つでもある（ボタンは今の状態の逆の字） */
+  anyOpen: boolean;
+  onAll: (open: boolean) => void;
+}
+
+/** 表の上の道具（件数・すべて閉じる／開く・まとめて操作・CSV で取り込む・表示設定）。
+ *  group・onGroup は表示設定の「まとめる」（渡さないとき＝下絵は 4 つとも押せない）。tree は親子の木のときの件数と開け閉め */
+export function ListTools({
+  columns,
+  extra = NONE_EXTRA,
+  onExtra,
+  group,
+  onGroup,
+  tree,
+}: { columns: Columns; group?: ListGroup; onGroup?: (g: ListGroup) => void; tree?: TreeTools } & ExtraProps) {
   const { density, setDensity } = useListDensity();
   const sort = extra["sort"] ?? ALL_SORT_DEFAULT;
   return (
     <div className="k-list-filter" role="group" aria-label="一覧の道具">
-      <span className="k-list-dim" data-value />
+      <span className="k-list-dim" data-value>
+        {tree ? (
+          <>
+            {tree.count.main}
+            {tree.count.extra ? <span className="k-list-tree-count-extra">{tree.count.extra}</span> : null}
+          </>
+        ) : null}
+      </span>
       <span className="k-list-tools">
+        {tree?.hasParents ? (
+          <button type="button" className="k-list-tool k-list-tree-all" onClick={() => tree.onAll(!tree.anyOpen)}>
+            {tree.anyOpen ? <ChevronsDownUp aria-hidden="true" /> : <ChevronsUpDown aria-hidden="true" />}
+            {tree.anyOpen ? "すべて閉じる" : "すべて開く"}
+          </button>
+        ) : null}
         <Off className="k-list-tool">まとめて操作</Off>
         <Off className="k-list-tool">CSV で取り込む</Off>
         <ColumnSettings
@@ -189,8 +225,15 @@ export function ListTools({ columns, extra = NONE_EXTRA, onExtra }: { columns: C
               columns={[]}
               density={density}
               onDensity={setDensity}
-              groupBy="none"
+              groupBy={group ?? "none"}
               pendingGroup
+              {...(group && onGroup
+                ? {
+                    liveGroups: ["family", "none"] as const,
+                    onGroup: (g: "family" | "state" | "owner" | "none") => onGroup(g === "family" ? "family" : "none"),
+                    ...(group === "family" ? { sortNote: "親子のときは、同じ親の子どうしで並べる" } : {}),
+                  }
+                : {})}
               sort={sort}
               sortOptions={ALL_SORTS}
               onSort={(v) => onExtra?.(withParams(extra, { sort: v === ALL_SORT_DEFAULT ? null : v }))}

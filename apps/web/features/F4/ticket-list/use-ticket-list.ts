@@ -6,12 +6,15 @@
 //   はじめにやること：閉じる・飛ばすの口は押している間は押せず、失敗したら箱とその項目をそのまま残す（K251-UI-028）
 //   K-252：一覧（全部）とグループの一覧は、言葉（q・打った字のまま）とグループ（scope_id）を口に渡す。言葉を替えたときは
 //     読んだ行を残したまま読み直し（言葉の欄を消さない）、遅れて届いた前の言葉の答えでは描かない。言葉かグループで 0 件なら はじめて にしない
+//   K-1594：一覧・グループの一覧を親子の木で出すとき（filter.tree）は、全部の行（2,000 件まで）と絞り込みの外の親を読んでから描く
+//     （list-read-all.ts・「もっと見る」は無い＝next は null）。途中で失敗したら読んだ分も出さずに失敗の形。木にしないときは今までどおり 50 件ずつ
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call, type CallResult } from "@/lib/api/call";
 import type { OpName } from "@kaname/contracts";
 import { APPROVALS_KEY, ONCE, readApprovals, type ApprovalsAnswer } from "../create-ticket/ticket-shell";
+import { readAllTickets } from "./list-read-all";
 
 export type ListView = "mine" | "all" | "overview" | "calendar" | "gantt";
 
@@ -55,6 +58,10 @@ export interface ListItem {
   due_on: string | null;
   overdue: boolean;
   updated_at: string;
+  /** 親のチケット（無ければ null・K-1594 の木が読む。下絵の見本は持たないことがある） */
+  parent_ticket_id?: string | null;
+  /** 祖先をたどって数えた段（口の値・1 はじまり） */
+  depth?: number;
 }
 
 export const PAGE_SIZE = 50;
@@ -64,8 +71,15 @@ export const LIST_RESTART = "E-LST-001";
 export type ListState =
   | { state: "loading" }
   | { state: "error"; code: string }
-  /** first：会社にチケットが 1 枚も無い（はじめて・キャンバス OnHome） */
-  | { state: "ok"; rows: ListItem[]; next: string | null; first: boolean };
+  /** first：会社にチケットが 1 枚も無い（はじめて・キャンバス OnHome）。
+   *  tree：親子の木で出す読み（全部の行を読んだ・K-1594）。parents は絞り込みの外の親・capped は 2,000 件で止めた */
+  | {
+      state: "ok";
+      rows: ListItem[];
+      next: string | null;
+      first: boolean;
+      tree?: { parents: ListItem[]; capped: boolean };
+    };
 
 /** 口を呼び、届かなかった（ネットが切れた）ときも答えの形にする */
 async function safeCall<K extends OpName>(run: () => Promise<CallResult<K>>): Promise<CallResult<K> | null> {
@@ -111,20 +125,24 @@ export interface ListFilter {
   scopeId?: string | null;
   /** 問い合わせにそのまま足す欄の組（値は文字のまま。誤りは口が 422 で返す・画面で捨てない） */
   extra?: Readonly<Record<string, string>>;
+  /** 親子の木で出す（K-1594）：全部の行と絞り込みの外の親を読んでから描く。一覧・グループの一覧だけ（自分に関わるものでは効かない） */
+  tree?: boolean;
 }
 
 /** 口に渡す見え方（一覧の口が知るのは mine と all だけ。概要・カレンダー・ガントのときは一覧の口を読まない） */
 type ApiView = "mine" | "all";
 const apiViewOf = (view: ListView): ApiView => (view === "all" ? "all" : "mine");
 
-type ListQuery = Record<string, string | number> & { view: ApiView; limit: number };
-const queryOf = (view: ListView, f: ListFilter): ListQuery => ({
+type ListQueryBase = Record<string, string | number> & { view: ApiView };
+type ListQuery = ListQueryBase & { limit: number };
+/** 件数と続きの鍵を付ける前の問い合わせ（木の読みはこれに limit=100 と cursor を付ける） */
+const baseQueryOf = (view: ListView, f: ListFilter): ListQueryBase => ({
   ...(f.extra ?? {}),
   view: apiViewOf(view),
-  limit: PAGE_SIZE,
   ...(f.q ? { q: f.q } : {}),
   ...(f.scopeId ? { scope_id: f.scopeId } : {}),
 });
+const queryOf = (view: ListView, f: ListFilter): ListQuery => ({ ...baseQueryOf(view, f), limit: PAGE_SIZE });
 /** 絞りの組の印（問い合わせの印に含める。並びが違っても同じ組なら同じ印） */
 const extraKey = (extra: ListExtra | undefined): string =>
   extra
@@ -152,6 +170,8 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
   // 絞りの組は印で見る（呼ぶ側が毎回新しい組を渡しても、同じ組なら読み直さない）
   const extraSig = extraKey(filter.extra);
   const extra = useMemo(() => extraOf(extraSig), [extraSig]);
+  // 木にするのは一覧・グループの一覧だけ（自分に関わるものは期限の区切り・平ら）
+  const tree = filter.tree === true && view === "all";
   const [counts, setCounts] = useState<Counts | null>(null);
   const [list, setList] = useState<ListState>({ state: "loading" });
   /** 今の見え方とグループ（言葉だけを替えたときは、読んだ行を残して読み直す） */
@@ -160,7 +180,7 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
   const [reloading, setReloading] = useState(false);
   /** 今の問い合わせ（見え方・言葉・グループ）。続きの答えは、始めた時と今が同じときだけ描く */
   const asked = useRef("");
-  asked.current = `${view}|${q}|${scopeId ?? ""}|${extraSig}`;
+  asked.current = `${view}|${q}|${scopeId ?? ""}|${extraSig}|${tree ? "tree" : "flat"}`;
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const seq = useRef(0);
@@ -172,6 +192,7 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
     const mine = ++seq.current;
     const restartNote = afterReload.current;
     afterReload.current = null;
+    // 「まとめる」（木／平ら）を替えただけなら、読んだ行を残して読み直す（表示設定の箱を開いたまま替えられる）
     const place = `${view}|${scopeId ?? ""}`;
     const keep = shown.current === place && okNow.current;
     shown.current = place;
@@ -181,27 +202,38 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
     if (!keep) setList({ state: "loading" });
     setReloading(keep);
     void (async () => {
-      const r = await safeCall(() =>
-        call("listTickets", { query: queryOf(view, { q, scopeId, ...(extra ? { extra } : {}) }), screenId: "tickets" }),
-      );
+      const f = { q, scopeId, ...(extra ? { extra } : {}) };
+      // 木：全部の行と絞り込みの外の親を読み終えてから描く（途中の失敗は読んだ分も出さない）
+      const all = tree ? await readAllTickets(baseQueryOf(view, f)) : null;
+      const r = all
+        ? null
+        : await safeCall(() => call("listTickets", { query: queryOf(view, f), screenId: "tickets" }));
       if (mine !== seq.current) return; // 後から切り替えた見え方の答えだけを描く
       setReloading(false);
-      if (!r?.ok) {
-        if (r?.kind !== "unauthenticated") setList({ state: "error", code: codeOf(r) });
+      const failed = all ? (all.ok ? undefined : all.result) : r?.ok ? undefined : r;
+      if (failed !== undefined) {
+        if (failed?.kind !== "unauthenticated") setList({ state: "error", code: codeOf(failed) });
         return;
       }
-      const rows = listOf(r.data);
-      const next = nextOf(r.meta);
-      setCounts(countsOf(r.meta));
+      const meta = all?.ok ? all.meta : r?.ok ? r.meta : {};
+      const rows = all?.ok ? all.rows : r?.ok ? listOf(r.data) : [];
+      const next = all ? null : nextOf(meta);
+      setCounts(countsOf(meta));
       // 0 件なら、会社にチケットが在るかを確かめる（はじめては会社に 0 件のときだけ・PM の決め 2026-11-17）
       //   言葉かグループで絞ったときは、0 件でも はじめて にしない（条件に合うものが無いだけ・K252-UI-014）
       const filtered = q !== "" || scopeId !== null || extraSig !== "";
       const first = rows.length === 0 && !filtered && (view === "all" || (await companyIsEmpty()));
       if (mine !== seq.current || first === null) return;
-      setList({ state: "ok", rows, next, first });
+      setList({
+        state: "ok",
+        rows,
+        next,
+        first,
+        ...(all?.ok ? { tree: { parents: all.parents, capped: all.capped } } : {}),
+      });
       if (restartNote) setMoreError(restartNote);
     })();
-  }, [view, q, scopeId, extra, extraSig]);
+  }, [view, q, scopeId, extra, extraSig, tree]);
 
   useEffect(() => {
     okNow.current = list.state === "ok";
