@@ -1,6 +1,8 @@
 // K-1632 単体の試験が「同じ DB で流す順番」に頼らない（PR #251 の 1 段目の赤：運営のプラン・操作が、前に流れた試験に消されたままだった）。
 //   行 ID は K1632-ORD-NNN（チケット 11_tickets/K-1632.md のテスト仕様と 1 対 1）。
-//   001〜003・007・008 は木を読むだけ（DB を使わない）。004・005 は本物の DB で、会社を消した後も migration が置いた運営の行が在ることを見る。
+//   001〜003・007〜009 は木を読むだけ（DB を使わない）。004・005 は本物の DB で、会社を消した後も migration が置いた運営の行が在ることを見る。
+//   010 は本物の DB で、前の試験が残した「開いた案」と「値段を決める人」が在っても、値段の案の試験の準備（settlePlanStage）の後は
+//   案を作れて自分で決められることを見る（PR #259 の 1 段目の赤：3 組に分けて並びが変わり、flow-billing-plan と plan-terms が落ちた）。
 //   004・005 は migration を当てたばかりの DB（CI の使い捨ての DB）で流す前提：前の種で運営の行を失った手元の DB は作り直す。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -8,7 +10,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { migrate } from "../src/migrate.js";
-import { KEEP_OPS, RESEEDED_OPS, resetTenantsKeepingOps, seedAccessMatrix } from "../src/seeds.js";
+import { KEEP_OPS, RESEEDED_OPS, resetTenantsKeepingOps, seedAccessMatrix, settlePlanStage } from "../src/seeds.js";
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = join(PKG, "..", "..");
@@ -113,6 +115,48 @@ const SHELL_TESTS: Readonly<Record<string, "reset" | "status" | "probe" | "nodb"
 };
 /** 行の注（// …）を落とす（注の中の字は呼び出しに数えない） */
 const noComments = (s: string): string => s.replace(/(^|\s)\/\/[^\n]*/g, "$1");
+
+/** 値段の案の表の名前 */
+const PROPOSALS_T = ["ops", "plan", "proposals"].join("_");
+/** この試験のファイル（値段の案の印の字を持つが、表 PLAN_TESTS には入れない。前提は K1632-ORD-010 が自分で作って片付ける） */
+const SELF = rel(fileURLToPath(import.meta.url));
+/** 値段の案に触る試験の印：案の表・決める人を数える関数・値段の案の土台 */
+const PLAN_MARK = new RegExp(`${PROPOSALS_T}|${["plan", "deciders", "besides"].join("_")}|ops-plans\\.harness`);
+/** 値段の案に触る試験（apps/api/test・packages/db/test）の全部 → 前提の作り方。試験を足したらここに足す（無いと K1632-ORD-009 が赤）。
+ *  stage：土台 startOpsPlans（ops-plans.harness.ts）で始める。土台が settlePlanStage を通すので、前の試験が残した開いた案・決める人に頼らない
+ *  own：DB の試験。種（seedAccessMatrix）で運営の人を入れ替え、自分のプランの開いた案を消した印にし、足した決める人は外した印にして終わる
+ *  nodb：試験のファイルを読むだけ（口の名前を試験の名前に持つ生成物。DB に触らない） */
+const PLAN_TESTS: Readonly<Record<string, "stage" | "own" | "nodb">> = {
+  "apps/api/test/features/F12/flow-billing-plan.test.ts": "stage",
+  "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts": "stage",
+  "apps/api/test/features/F12/ops-plans-decide.test.ts": "stage",
+  "apps/api/test/features/F12/ops-plans-impact.test.ts": "stage",
+  "apps/api/test/features/F12/ops-plans-read.test.ts": "stage",
+  "apps/api/test/features/F12/ops-plans-write.test.ts": "stage",
+  "apps/api/test/features/F12/plan-now-version.test.ts": "stage",
+  "apps/api/test/features/F12/plan-terms.test.ts": "stage",
+  "apps/api/test/features/F12/plan-trial.test.ts": "stage",
+  "packages/db/test/people_clone_ops.test.ts": "own",
+  "apps/api/test/generated/get_ops_plan_proposals.test.ts": "nodb",
+  "apps/api/test/generated/get_ops_plan_proposals_id_impact.test.ts": "nodb",
+  "apps/api/test/generated/patch_ops_plan_proposals_id.test.ts": "nodb",
+  "apps/api/test/generated/post_ops_plan_proposals.test.ts": "nodb",
+  "apps/api/test/generated/post_ops_plan_proposals_id_decide.test.ts": "nodb",
+  "apps/api/test/generated/post_ops_plan_proposals_id_return.test.ts": "nodb",
+  "apps/api/test/generated/post_ops_plan_proposals_id_submit.test.ts": "nodb",
+};
+/** 運営の人のできること 9 つ（apps/api/test/harness.ts の makeHarness が見本の運営の人に持たせる物と同じ） */
+const NINE_CAPS = [
+  "inquiry",
+  "peek",
+  "money",
+  "stop",
+  "notice",
+  "distribute",
+  "plan_propose",
+  "plan_decide",
+  "ops_people",
+] as const;
 
 // ---------------------------------------------------------------- 木を読むだけの試験
 describe("K-1632 会社を消す道は 1 つで、migration が置いた運営の行を全部入れ直す（木を読む）", () => {
@@ -259,6 +303,90 @@ describe("K-1632 会社を消す道は 1 つで、migration が置いた運営�
       if (kind === "nodb") expect(s, f).not.toMatch(/harness\.js|fixture\.js|DATABASE_URL/);
     }
   });
+
+  it("K1632-ORD-009 値段の案に触る試験は表（PLAN_TESTS）に全部在り、土台 startOpsPlans は運営の人・案を作る前に settlePlanStage を通す。見本の案は本物のプランに付け替えず、見本の運営の人のできることは土台を閉じるときに戻す", () => {
+    const tests = [...tsFiles(join(ROOT, "apps", "api", "test")), ...tsFiles(join(PKG, "test"))].filter((f) =>
+      f.endsWith(".test.ts"),
+    );
+    expect(tests.length, "試験を読めている").toBeGreaterThan(300);
+    const text = (f: string): string => noComments(readFileSync(join(ROOT, f), "utf8"));
+    expect(tests.map(rel), "この試験のファイルを読めている").toContain(SELF);
+    const found = tests.map(rel).filter((f) => f !== SELF && PLAN_MARK.test(text(f)));
+    expect(
+      found.sort(),
+      "値段の案に触る試験が表と合わない。この試験の PLAN_TESTS に足し、土台 startOpsPlans で始める（開いた案・決める人を自分で片付けない）",
+    ).toEqual(Object.keys(PLAN_TESTS).sort());
+    // 検査の形が効いている（表の名前・土台の import は当たる・注の中の字は当たらない）
+    expect(PLAN_MARK.test(noComments(`await c.query("select id from ${PROPOSALS_T}");`))).toBe(true);
+    expect(PLAN_MARK.test(noComments('import { startOpsPlans } from "./ops-plans.harness.js";'))).toBe(true);
+    expect(PLAN_MARK.test(noComments(`const a = 1; // ${PROPOSALS_T} を読む`))).toBe(false);
+    for (const [f, kind] of Object.entries(PLAN_TESTS)) {
+      const s = text(f);
+      if (kind === "stage") {
+        expect(s, `${f}：土台 startOpsPlans を読む`).toMatch(/\bstartOpsPlans\b[^;]*from "\.\/ops-plans\.harness\.js"/);
+        const prep = /\nbeforeAll\(async \(\) => \{\n([^]*?)\n\}\);/.exec(s)?.[1] ?? "";
+        const at = prep.search(/= await startOpsPlans\(/);
+        expect(at, `${f}：beforeAll で startOpsPlans を呼ぶ`).toBeGreaterThan(0);
+        // 値段を決めるを持つ運営の人を、土台を始める前に作らない（作ると settlePlanStage がその人の plan_decide を外す）
+        expect(prep.slice(0, at), `${f}：startOpsPlans の前に値段を決める人を作らない`).not.toMatch(
+          /plan_decide|ALL_CAPS/,
+        );
+        continue;
+      }
+      if (kind === "nodb") {
+        expect(s, f).not.toMatch(/harness\.js|fixture\.js|DATABASE_URL|\.query\(/);
+        continue;
+      }
+      expect(s, `${f}：種で運営の人を入れ替える`).toMatch(/await seedAccessMatrix\(/);
+      expect(s, `${f}：自分のプランの開いた案を消した印にする`).toContain(
+        `update ${PROPOSALS_T} set deleted_at = now() where plan_id = $1 and state in ('draft', 'waiting') and deleted_at is null`,
+      );
+      expect(s, `${f}：足した決める人は外した印にする`).toContain(
+        'await admin.query("update ops_members set revoked_at = now() where id = $1", [d2]);',
+      );
+    }
+    // 土台：startOpsPlans は、運営の人（t.ops）・案・プランの行に触る前に settlePlanStage を通し、戻す関数を close に積む
+    const harness = text("apps/api/test/features/F12/ops-plans.harness.ts");
+    expect(harness).toMatch(/import \{ settlePlanStage \} from "@kaname\/db\/seeds";/);
+    const body = harness.slice(harness.indexOf("export async function startOpsPlans("));
+    expect(body.startsWith("export async function startOpsPlans(")).toBe(true);
+    const settle = body.indexOf("afterClose(await settlePlanStage(t.f.admin));");
+    expect(settle, "startOpsPlans が settlePlanStage を通す").toBeGreaterThan(0);
+    expect(settle, "通すのは土台 startOpsAct の直後").toBeGreaterThan(body.indexOf("await startOpsAct("));
+    const firstWrite = body.search(/\.query\(|insert into|t\.ops\(/);
+    expect(firstWrite, "startOpsPlans が DB に書く所").toBeGreaterThan(0);
+    expect(settle, "settlePlanStage は DB に書く前").toBeLessThan(firstWrite);
+    // 前提を作る関数は 1 つ：開いた案を全部消した印にする文と、plan_decide を外す文・戻す文を持つ
+    const seeds = text("packages/db/src/seeds.ts");
+    const fn = seeds.slice(seeds.indexOf("export async function settlePlanStage("));
+    expect(fn.startsWith("export async function settlePlanStage(")).toBe(true);
+    const fnBody = fn.slice(0, fn.indexOf("\n}\n") + 3);
+    expect(fnBody).toContain(
+      `"update ${PROPOSALS_T} set deleted_at = now() where state in ('draft', 'waiting') and deleted_at is null"`,
+    );
+    expect(fnBody).toContain(
+      "update ops_members set caps = array_remove(caps, 'plan_decide') where id = any($1::uuid[])",
+    );
+    expect(fnBody).toContain('"update ops_members set caps = $2 where id = $1"');
+    // 見本の行を外す所（fixture.ts の dropMatrixOpsSeeds）：見本のプランの案は消す。本物のプラン（free）に付け替えない
+    const fixture = text("apps/api/test/features/fixture.ts");
+    const drop = fixture.slice(fixture.indexOf("async function dropMatrixOpsSeeds("));
+    const dropBody = drop.slice(0, drop.indexOf("\n}\n") + 3);
+    expect(dropBody).toContain(
+      `await c.query(\`delete from ${PROPOSALS_T} where plan_id in (\${seedPlans})\`, [OPS]);`,
+    );
+    expect(dropBody, "案を付け替える表の並びに入れない").not.toContain(`["${PROPOSALS_T}", "plan_id"]`);
+    expect(dropBody).not.toMatch(new RegExp(`update \\$?\\{?${PROPOSALS_T}`));
+    // 場合表の土台（harness.ts の makeHarness）：見本の運営の人に 9 つを持たせる前の caps を写し、close で戻す
+    const mh = text("apps/api/test/harness.ts");
+    expect(mh).toContain('"select caps from ops_members where member_id = $1", [S.opsId]');
+    const close = mh.slice(mh.indexOf("    close: async () => {"));
+    const restore = close.indexOf(
+      'await admin.query("update ops_members set caps = $2 where member_id = $1", [S.opsId, seedOpsCaps]);',
+    );
+    expect(restore, "close で見本の運営の人の caps を戻す").toBeGreaterThan(0);
+    expect(restore, "戻すのは接続を閉じる前").toBeLessThan(close.indexOf("await admin.end();"));
+  });
 });
 
 // ---------------------------------------------------------------- 本物の DB
@@ -357,6 +485,95 @@ describe("K-1632 会社を消した後も、migration が置いた運営の行�
       expect(await opsRows(c)).toEqual(before);
       await expectOpsDefaults(c, "直に消した後の種の後");
     } finally {
+      c.release();
+    }
+  });
+
+  it("K1632-ORD-010 前の試験が残した開いた案と値段を決める人が在ると、案を作る所と自分で決める所が落ちる。settlePlanStage の後はどちらも通り、返した関数で決める人のできることが元に戻る", async () => {
+    const c = await admin.connect();
+    const made: { ops?: string; proposals: string[]; seedOps?: string; seedCaps?: string[] } = { proposals: [] };
+    const one = async (sql: string, p: unknown[] = []): Promise<string> =>
+      (await c.query<{ id: string }>(sql, p)).rows[0]!.id;
+    const n = async (sql: string, p: unknown[] = []): Promise<number> =>
+      Number((await c.query<{ n: string }>(sql, p)).rows[0]!.n);
+    const open = `state in ('draft', 'waiting') and deleted_at is null`;
+    try {
+      const S = await seedAccessMatrix(c);
+      // 種が置く見本の案は、見本のプラン（key が seed・k9-…）にだけ付く（本物のプランには付かない）
+      const seeded = await c.query<{ key: string }>(
+        `select p.key from ${PROPOSALS_T} q join plans p on p.id = q.plan_id where q.deleted_at is null`,
+      );
+      expect(seeded.rows.length, "種が案の行を置く").toBeGreaterThan(0);
+      for (const r of seeded.rows) expect(r.key, "見本の案が付くプラン").toMatch(/^(seed$|k9-)/);
+      // ---- 前の試験が残す形を作る ----
+      // ① 場合表の土台（makeHarness）と同じ文で、見本の運営の人に 9 つ全部（値段を決めるも）を持たせる
+      const seedOps = await c.query<{ id: string; caps: string[] }>(
+        "select id, caps from ops_members where member_id = $1",
+        [S.opsId],
+      );
+      made.seedOps = seedOps.rows[0]!.id;
+      made.seedCaps = seedOps.rows[0]!.caps;
+      await c.query("update ops_members set caps = $2 where id = $1", [made.seedOps, [...NINE_CAPS]]);
+      // ② 本物のプラン free に、その人の下書きの案（開いた案）を 1 つ
+      const free = await one("select id from plans where tenant_id = app.ops_tenant_id() and key = 'free'");
+      const leftover = await one(
+        `insert into ${PROPOSALS_T} (plan_id, reason, proposed_by) values ($1, 'K1632 前の試験の残り', $2) returning id`,
+        [free, made.seedOps],
+      );
+      made.proposals.push(leftover);
+      // この試験の運営の人（案を作り、値段を決める）
+      const scope = await one("select scope_id as id from members where id = $1", [S.opsId]);
+      const member = await one(
+        "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'human', 'K1632 の木村') returning id",
+        [S.opsTenant, scope],
+      );
+      made.ops = await one(
+        "insert into ops_members (tenant_id, member_id, caps) values ($1, $2, '{plan_propose,plan_decide}') returning id",
+        [S.opsTenant, member],
+      );
+      const besides = (): Promise<number> => n("select app.plan_deciders_besides($1) as n", [made.ops]);
+      const openOnFree = (): Promise<number> =>
+        n(`select count(*) as n from ${PROPOSALS_T} where plan_id = $1 and ${open}`, [free]);
+      const insertOpen = `insert into ${PROPOSALS_T} (plan_id, reason, proposed_by) values ($1, 'K1632 この回の案', $2) returning id`;
+      const selfDecided = `insert into ${PROPOSALS_T} (plan_id, reason, proposed_by, decided_by, state, decided_at)
+                           values ($1, 'K1632 この回の決めた案', $2, $2, 'decided', now()) returning id`;
+      // ---- 残りが在るまま：PR #259 の 2 つの赤と同じ所で落ちる ----
+      expect(await openOnFree()).toBe(1);
+      expect(await besides()).toBe(1);
+      await expect(c.query(insertOpen, [free, made.ops]), "開いた案が在るプランに案を作る").rejects.toThrow(
+        /ops_plan_proposals_open_uq/,
+      );
+      await expect(c.query(selfDecided, [free, made.ops]), "ほかに決める人が居るのに自分で決める").rejects.toThrow(
+        /自分の案は自分で決められない/,
+      );
+      // ---- 準備を通す：どの順でも同じ所から始まる ----
+      const restore = await settlePlanStage(admin);
+      expect(await n(`select count(*) as n from ${PROPOSALS_T} where ${open}`), "開いた案は 1 つも無い").toBe(0);
+      expect(await besides(), "ほかに値段を決める人は居ない").toBe(0);
+      // 外すのは plan_decide だけ（ほかのできることは残す）。この回の人は準備の後に作る物なので、持たせ直す（土台と同じ順）
+      const stripped = (await c.query<{ caps: string[] }>("select caps from ops_members where id = $1", [made.seedOps]))
+        .rows[0]!.caps;
+      expect([...stripped].sort()).toEqual(NINE_CAPS.filter((x) => x !== "plan_decide").sort());
+      await c.query("update ops_members set caps = '{plan_propose,plan_decide}' where id = $1", [made.ops]);
+      expect(await besides()).toBe(0);
+      made.proposals.push(await one(insertOpen, [free, made.ops]));
+      expect(await openOnFree()).toBe(1);
+      made.proposals.push(await one(selfDecided, [free, made.ops]));
+      // ---- 戻す：前の試験の人のできることは元のまま（共用の DB・G-10）。消した印にした残りの案は戻さない ----
+      await restore();
+      const back = (await c.query<{ caps: string[] }>("select caps from ops_members where id = $1", [made.seedOps]))
+        .rows[0]!.caps;
+      expect([...back].sort()).toEqual([...NINE_CAPS].sort());
+      expect(await besides()).toBe(1);
+      expect(
+        await n(`select count(*) as n from ${PROPOSALS_T} where id = $1 and deleted_at is not null`, [leftover]),
+      ).toBe(1);
+    } finally {
+      // この試験が足した案・運営の人を外し、見本の運営の人のできることを種の形に戻す（後に流れる試験に残さない）
+      if (made.proposals.length > 0)
+        await c.query(`delete from ${PROPOSALS_T} where id = any($1::uuid[])`, [made.proposals]);
+      if (made.ops) await c.query("delete from ops_members where id = $1", [made.ops]);
+      if (made.seedOps) await c.query("update ops_members set caps = $2 where id = $1", [made.seedOps, made.seedCaps]);
       c.release();
     }
   });

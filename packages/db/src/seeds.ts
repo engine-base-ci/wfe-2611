@@ -72,6 +72,37 @@ export async function resetTenantsKeepingOps<T>(
   return out;
 }
 
+// ---- 値段の案の試験が頼る前提を作る道（K-1632）----
+//   運営の会社の案（ops_plan_proposals）と運営の人（ops_members）は会社をまたいで 1 つの DB に残る。前の試験が残した行で
+//   後の試験の答えが変わらないよう、値段の案の試験の土台（apps/api/test/features/F12/ops-plans.harness.ts の startOpsPlans）は
+//   始める前に必ずこの 1 つの関数を通す（試験ごとに閉じ方・外し方を書かない。packages/db/test/k1632_order_free.test.ts が見る）
+
+/**
+ * 値段の案の試験が頼る 2 つの前提を作り、② を元に戻す関数を返す。運営の人・案を作る前に 1 回だけ呼ぶ。
+ *  ① どのプランにも開いた案（下書き・待っている）が無い：1 つのプランに開いた案は 1 つ（K-988 の部分の一意の索引
+ *     ops_plan_proposals_open_uq）なので、残りが在ると口で案を作る所が 409・E-OPS-019 になる。残りは消した印にする
+ *  ② 値段を決める（plan_decide）を持つ生きている運営の人が居ない：自分の案を自分で決められるのは、ほかに決める人が居ないときだけ
+ *     （app.plan_deciders_besides・引き金 app.ops_plan_proposal_guard）。残りの人が居ると、同じ人が作って決めた案を置く準備が
+ *     42501 で落ちる。その人たちから plan_decide だけを外し、返す関数で元の caps に戻す（共用の DB・G-10）
+ * 試験のファイルは直列（vitest.config.ts の fileParallelism false）なので、流れている途中のほかの試験の行に触ることは無い
+ */
+export async function settlePlanStage(admin: pg.Pool): Promise<() => Promise<void>> {
+  await admin.query(
+    "update ops_plan_proposals set deleted_at = now() where state in ('draft', 'waiting') and deleted_at is null",
+  );
+  const others = await admin.query<{ id: string; caps: string[] }>(
+    "select id, caps from ops_members where revoked_at is null and deleted_at is null and 'plan_decide' = any(caps)",
+  );
+  const ids = others.rows.map((x) => x.id);
+  if (ids.length > 0)
+    await admin.query("update ops_members set caps = array_remove(caps, 'plan_decide') where id = any($1::uuid[])", [
+      ids,
+    ]);
+  return async () => {
+    for (const x of others.rows) await admin.query("update ops_members set caps = $2 where id = $1", [x.id, x.caps]);
+  };
+}
+
 /** 場合表の種が消す表（tenants は resetTenantsKeepingOps が足す）。証跡は行の DELETE を許さないので truncate で入れ替える */
 const MATRIX_TRUNCATE = [
   "audit_events",

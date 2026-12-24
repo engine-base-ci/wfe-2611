@@ -55,8 +55,11 @@ export async function makeHarness(): Promise<Harness> {
   const admin = new pg.Pool({ connectionString: DB_URL, max: 2 });
   const c = await admin.connect();
   let S: Harness["S"];
+  let seedOpsCaps: string[] = [];
   try {
     S = await seedAccessMatrix(c);
+    seedOpsCaps = (await c.query<{ caps: string[] }>("select caps from ops_members where member_id = $1", [S.opsId]))
+      .rows[0]!.caps;
     // 入口の権限の言葉（K-14）：「正しい役の人」は、社長＝管理者、運営の人＝全部のできること を持つ
     await c.query(
       "insert into tenant_memberships (tenant_id, member_id, role) values ($1, $2, 'admin') on conflict (tenant_id, member_id) do update set role = 'admin', status = 'active', deleted_at = null",
@@ -151,6 +154,9 @@ export async function makeHarness(): Promise<Harness> {
     opsTenantFor,
     count,
     close: async () => {
+      // 見本の運営の人に持たせた 9 つのできることを、種が入れた形に戻す（共用の DB・G-10・K-1632）。残すと、同じ DB で後に流れる試験が
+      //   「値段を決められる人」などを数える所で、この見本の人を数える（会社を消す試験が間に流れない順のとき）
+      await admin.query("update ops_members set caps = $2 where member_id = $1", [S.opsId, seedOpsCaps]);
       await app.end();
       await admin.end();
     },
