@@ -12,6 +12,10 @@
 --      作っている間に中身が変わっていたら stale で書かない。書くときは、そのチケットのそのモデルの前の行を消して入れ直す
 --   ⑦ app.bridge_embedding_queries_take／⑧ app.bridge_embedding_query_done：PC が検索語を受け取り、ベクトルを返す
 --   ⑨ app.embedding_query_ask／⑩ app.embedding_query_result：探す口（K-1614）が検索語を置き、答えを受け取る（呼んだ人の文脈で動く）
+--   ⑪ 古い中身のベクトルを残さない：題名・本文が変わったら、その時に前の中身のベクトルを消す（PC がつながっていなくても古い中身で当たらない）。
+--      消した後は ⑤ の渡す元に載り、PC が作り直す
+--   行の守りの柵：⑤⑥ は、その人を「社内の人」（app.member_ok＝取引先の人・ゲストでない）として見た時に見えるチケットだけ。
+--      取引先の人・ゲストは担当者になっていても本文の全部は読めない（tickets_read と同じ柵）ので、その人の PC には渡さない・書かせない
 --   どの関数も security definer・search_path に pg_temp・public から外す。中に begin／commit を書かない。もう 1 度当てても壊れない
 
 -- ① 検索語の取り口を待っている PC
@@ -74,7 +78,7 @@ end $$;
 revoke all on function app.bridge_embedding_model(uuid) from public;
 grant execute on function app.bridge_embedding_model(uuid) to kaname_app;
 
--- ⑤ 埋め込みを作る元。その PC の人（同じアカウントの、抜けていない・止められていない人）が見えるチケットだけ（app.ticket_visible を、その人の文脈で引く）。
+-- ⑤ 埋め込みを作る元。その PC の人（同じアカウントの、抜けていない・止められていない・社内の人）が見えるチケットだけ（app.ticket_visible を、その人の文脈で引く）。
 --   使用中でないモデルを名乗った PC には空の並び（モデルを取り直させる）。件数は 1〜20 に丸める。更新の新しい順
 create or replace function app.bridge_embedding_targets(p_session uuid, p_model text, p_limit int) returns jsonb
 language plpgsql security definer set search_path = public, app, pg_temp as $$
@@ -86,6 +90,7 @@ declare
   v_part jsonb;
   v_prev_tenant text := current_setting('app.tenant_id', true);
   v_prev_user text := current_setting('app.user_id', true);
+  v_prev_role text := current_setting('app.role', true);
 begin
   s := app.bridge_embedding_session(p_session);
   if s.id is null then return null; end if;
@@ -101,6 +106,9 @@ begin
     exit when jsonb_array_length(v_out) >= v_limit;
     perform set_config('app.tenant_id', r.tenant_id::text, true);
     perform set_config('app.user_id', r.id::text, true);
+    perform set_config('app.role', 'member', true);
+    -- 社内の人でない（取引先の人・ゲスト）は飛ばす：tickets_read と同じ柵（文脈は輪の後で戻す）
+    continue when not app.member_ok();
     select coalesce(jsonb_agg(jsonb_build_object('ticket_id', x.id, 'content_hash', x.h, 'text', x.txt) order by x.updated_at desc, x.id), '[]'::jsonb)
       into v_part
       from (
@@ -120,13 +128,14 @@ begin
   end loop;
   perform set_config('app.tenant_id', coalesce(v_prev_tenant, ''), true);
   perform set_config('app.user_id', coalesce(v_prev_user, ''), true);
+  perform set_config('app.role', coalesce(v_prev_role, ''), true);
   return v_out;
 end $$;
 revoke all on function app.bridge_embedding_targets(uuid, text, int) from public;
 grant execute on function app.bridge_embedding_targets(uuid, text, int) to kaname_app;
 
 -- ⑥ ベクトルを書く。答え：written（書いた）／stale（中身が変わっていたので書かない）／model（使用中でないモデル）／
---   null（PC の行が無い・そのチケットが無い・消した・その PC の人に見えない＝口は 404）。
+--   null（PC の行が無い・そのチケットが無い・消した・その PC の人に見えない・その人が社内の人でない＝口は 404）。
 --   ベクトルの並びが 1〜64 個でない・並びでないは 22023。次元がモデルと違えば K-1612 の引き金が 22023（何も書かない）
 create or replace function app.bridge_embedding_write(p_session uuid, p_ticket uuid, p_model text, p_content_hash text, p_vectors jsonb)
 returns text
@@ -139,6 +148,7 @@ declare
   v_txt text;
   v_prev_tenant text := current_setting('app.tenant_id', true);
   v_prev_user text := current_setting('app.user_id', true);
+  v_prev_role text := current_setting('app.role', true);
 begin
   s := app.bridge_embedding_session(p_session);
   if s.id is null then return null; end if;
@@ -156,9 +166,12 @@ begin
   if v_member is null then return null; end if;
   perform set_config('app.tenant_id', t.tenant_id::text, true);
   perform set_config('app.user_id', v_member::text, true);
-  v_ok := app.ticket_visible(t.id);
+  perform set_config('app.role', 'member', true);
+  -- 社内の人として見える時だけ（取引先の人・ゲストの PC には書かせない・tickets_read と同じ柵）
+  v_ok := app.member_ok() and app.ticket_visible(t.id);
   perform set_config('app.tenant_id', coalesce(v_prev_tenant, ''), true);
   perform set_config('app.user_id', coalesce(v_prev_user, ''), true);
+  perform set_config('app.role', coalesce(v_prev_role, ''), true);
   if not v_ok then return null; end if;
   if not exists (select 1 from embedding_models m where m.key = p_model and m.state_id = 'active') then
     return 'model';
@@ -278,3 +291,56 @@ begin
 end $$;
 revoke all on function app.embedding_query_result(uuid) from public;
 grant execute on function app.embedding_query_result(uuid) to kaname_app;
+
+-- ⑪ 古い中身のベクトルを残さない。題名・本文（ticket_sections の鍵 body）が変わった時に、今の中身の指紋と違うベクトルの行を消す。
+--   ベクトルの行が 1 つも無いチケットでは指紋を計算しない（本文を保存するたびの重さを足さない）。
+--   消した後は ⑤ の渡す元に載る（今の中身のベクトルが無い）ので、PC がつながった時に作り直す
+create or replace function app.search_embedding_drop_stale(p_ticket uuid) returns void
+language plpgsql security definer set search_path = public, app, pg_temp as $$
+declare v_tenant uuid; v_hash text;
+begin
+  select t.tenant_id into v_tenant from tickets t where t.id = p_ticket;
+  -- 会社を付けて引く（索引 search_embeddings_target_idx の頭は tenant_id）
+  if v_tenant is null or not exists (
+    select 1 from search_embeddings e
+     where e.tenant_id = v_tenant and e.target_type_id = 'tickets' and e.target_id = p_ticket
+  ) then
+    return;
+  end if;
+  v_hash := encode(sha256(convert_to(coalesce(app.embedding_ticket_text(p_ticket), ''), 'UTF8')), 'hex');
+  delete from search_embeddings e
+   where e.tenant_id = v_tenant and e.target_type_id = 'tickets' and e.target_id = p_ticket
+     and e.content_hash is distinct from v_hash;
+end $$;
+revoke all on function app.search_embedding_drop_stale(uuid) from public;
+
+create or replace function app.search_embedding_ticket_changed() returns trigger
+language plpgsql security definer set search_path = public, app, pg_temp as $$
+begin
+  if new.title is distinct from old.title then
+    perform app.search_embedding_drop_stale(new.id);
+  end if;
+  return null;
+end $$;
+revoke all on function app.search_embedding_ticket_changed() from public;
+drop trigger if exists tickets_search_embedding_stale on tickets;
+create trigger tickets_search_embedding_stale after update of title on tickets
+  for each row execute function app.search_embedding_ticket_changed();
+
+create or replace function app.search_embedding_section_changed() returns trigger
+language plpgsql security definer set search_path = public, app, pg_temp as $$
+begin
+  if tg_op <> 'INSERT' and old.section_key = 'body' then
+    perform app.search_embedding_drop_stale(old.ticket_id);
+  end if;
+  if tg_op <> 'DELETE' and new.section_key = 'body'
+     and (tg_op = 'INSERT' or new.ticket_id is distinct from old.ticket_id or old.section_key <> 'body') then
+    perform app.search_embedding_drop_stale(new.ticket_id);
+  end if;
+  return null;
+end $$;
+revoke all on function app.search_embedding_section_changed() from public;
+drop trigger if exists ticket_sections_search_embedding_stale on ticket_sections;
+create trigger ticket_sections_search_embedding_stale
+  after insert or delete or update of body, deleted_at, section_key, ticket_id on ticket_sections
+  for each row execute function app.search_embedding_section_changed();

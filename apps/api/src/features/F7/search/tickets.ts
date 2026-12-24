@@ -4,10 +4,13 @@
 //   並び：番号の一致 → 題名の一致 → 本文だけの一致、その中は更新の新しい順 → id の小さい順。上位 limit 件は SQL の limit で切る。select は 1 本。
 //   本文だけで当たった物の snippet は「番号・段の名前」の次の行に、一致した所の前後 30 字の抜き書き（切った側に「…」）。題名か番号で当たった物は今までどおり「番号・段の名前」だけ。
 //   抜き書きは SQL の中で作る（本文の全文を口へ持ってこない）。ログに題名・本文・q を出さない
-//   K-1614（D-193.4・D-098.3）：検索語のベクトルが在る時は、言葉で当たった物の後ろに、ベクトルの近さだけで当たった物を近い順に足す
-//   （言葉の一致が先・同じチケットは 1 件・合わせて limit 件まで）。ベクトルだけの物の snippet は「番号・段の名前」だけ
+//   K-1614（D-193.4・D-098.3）：検索語のベクトルが在る時は、言葉で当たった物の後ろに、意味が近い物（ベクトルの近さだけで当たった物）を近い順に置く。
+//   並びは 番号 → 題名の一致 → 本文の一致 → 意味が近い物。言葉で当たった物と重なる物は言葉の組に 1 回だけ出す（意味の組には出さない）。
+//   ベクトルの枠（vector.ts の VECTOR_SLOTS）：言葉の一致で件数が埋まっていても、意味が近い物に枠の数だけ取っておく
+//   （その分、言葉の一致の下の方が出ない）。意味が近い物が枠より少なければ、空いた所は言葉の一致が使う。合わせて limit 件まで。
+//   意味が近い物の snippet は「番号・段の名前」だけ
 import type { SearchHit, Searcher } from "./kinds.js";
-import { nearTickets } from "./vector.js";
+import { nearTickets, vectorRoom } from "./vector.js";
 
 /** 抜き書きの前後の字の数（D-193.1） */
 export const EXCERPT_SIDE = 30;
@@ -63,8 +66,8 @@ const hitOf = (r: Omit<Row, "excerpt"> & { excerpt?: string | null }): SearchHit
 export const searchTickets: Searcher = async (cl, input) => {
   const rows = (await cl.query<Row>(SQL, [input.titleLike, input.number, input.limit, input.q, EXCERPT_SIDE])).rows;
   const words = rows.map(hitOf);
-  const room = input.limit - words.length;
+  const room = input.vector ? vectorRoom(input.limit, words.length) : 0;
   if (!input.vector || room < 1) return words;
   const near = await nearTickets(cl, input.vector, { exclude: words.map((h) => h.id), limit: room });
-  return [...words, ...near.map(hitOf)];
+  return [...words.slice(0, input.limit - near.length), ...near.map(hitOf)];
 };

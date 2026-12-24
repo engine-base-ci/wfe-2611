@@ -190,7 +190,7 @@ describe("K-1613 モデルの配る先（getBridgeEmbeddingModel）", () => {
     expect((await getModel(d.device_token, "?file=tokenizer.json")).status).toBe(404);
     await withArtifact("ruri-v3-310m-int8.json", sha("m"), async () => {
       model.base = PUBLIC_BASE;
-      for (const bad of ["..%2Fsecret", "a%2Fb", "..", ".hidden", "a%20b"]) {
+      for (const bad of ["..%2Fsecret", "a%2Fb", "..", ".hidden", "a%20b", ""]) {
         const r = await getModel(d.device_token, `?file=${bad}`);
         expect(r.status, bad).toBe(422);
         expect(JSON.stringify(await json(r)), bad).toContain('"file"');
@@ -270,6 +270,8 @@ describe("K-1613 チケットの埋め込みを作って書く（takeEmbeddingTa
     expect((await targetsOf(d.device_token)).targets.find((x) => x.ticket_id === t.id)).toBeUndefined();
     // 題名を直すと、新しい指紋でまた出る
     await f.admin.query("update tickets set title = 'K1613 見積を出し直す' where id = $1", [t.id]);
+    // 前の中身のベクトルは、中身が変わった時に消える（古い中身で当たらない・K1613-DB-015）
+    expect(await rowCount(t.id)).toBe(0);
     const again = (await targetsOf(d.device_token)).targets.find((x) => x.ticket_id === t.id)!;
     expect(again.content_hash).not.toBe(mine.content_hash);
     expect(again.text).toContain("K1613 見積を出し直す");

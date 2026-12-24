@@ -198,14 +198,19 @@ describe("ベクトルを書く app.bridge_embedding_write（行の守りは元�
     ]);
   });
 
-  it("K1613-DB-005 作っている間に中身が変わった（指紋が今と違う）：stale で何も書かない。前の行もそのまま", async () => {
+  it("K1613-DB-005 作っている間に中身が変わった（指紋が今と違う）：stale で何も書かない。前の中身のベクトルは、中身が変わった時に消えている", async () => {
     const t = await ticketA("K1613 古い指紋");
     const tg = (await targetOf(pcBoss, t))!;
     expect(await write(pcBoss, t, tg.content_hash, [unit(0)])).toBe("written");
-    await admin.query("update tickets set title = 'K1613 新しい題名' where id = $1", [t]);
-    expect(await write(pcBoss, t, tg.content_hash, [unit(1), unit(2)])).toBe("stale");
     expect(await rowsOf(t)).toHaveLength(1);
-    expect((await rowsOf(t))[0]!.content_hash).toBe(tg.content_hash);
+    await admin.query("update tickets set title = 'K1613 新しい題名' where id = $1", [t]);
+    // 題名が変わった時点で、前の中身のベクトルは残らない（K1613-DB-015）
+    expect(await rowsOf(t)).toHaveLength(0);
+    expect(await write(pcBoss, t, tg.content_hash, [unit(1), unit(2)])).toBe("stale");
+    expect(await rowsOf(t)).toHaveLength(0);
+    // 今の中身の指紋なら書ける
+    expect(await write(pcBoss, t, sha("K1613 新しい題名"), [unit(1)])).toBe("written");
+    expect((await rowsOf(t)).map((r) => r.content_hash)).toEqual([sha("K1613 新しい題名")]);
   });
 
   it("K1613-DB-006 行の守り：見えないチケット（グループの外の担当者の PC・別の会社の PC）・消したチケット・外した PC・無いチケットは null で 1 行も書かない。使用中でないモデルは model", async () => {
@@ -225,6 +230,87 @@ describe("ベクトルを書く app.bridge_embedding_write（行の守りは元�
     expect(await write(pcOther, tb, sha("K1613 別会社"), [unit(0)])).toBe("written");
     await admin.query("update tickets set deleted_at = now() where id = $1", [t]);
     expect(await write(pcBoss, t, h, [unit(0)])).toBeNull();
+  });
+
+  it("K1613-DB-014 行の守りの柵：取引先の人の PC には、その人が担当者のチケットでも渡さず、書かせない（社内の人として見えるチケットだけ）", async () => {
+    const t = await ticketA("K1613 取引先の人が担当", "社内だけの本文");
+    const h = sha("K1613 取引先の人が担当\n社内だけの本文");
+    const cli = await one("insert into clients (tenant_id, name) values ($1, 'K1613 の取引先') returning id", [
+      S.tenantA,
+    ]);
+    const guest = await one(
+      "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'human', 'K1613 の先方の人') returning id",
+      [S.tenantA, S.scopeRootA],
+    );
+    await admin.query(
+      "insert into client_contacts (tenant_id, client_id, name, member_id, role) values ($1, $2, 'K1613', $3, 'requester')",
+      [S.tenantA, cli, guest],
+    );
+    await admin.query("update tickets set assignee_member_id = $2 where id = $1", [t, guest]);
+    // 柵が無ければ見えてしまう形になっている事を確かめる（担当者なので app.ticket_visible は真）
+    expect(
+      (
+        await q<{ v: boolean }>(
+          { tenantId: S.tenantA, userId: guest, role: "member" },
+          "select app.ticket_visible($1) as v",
+          [t],
+        )
+      )[0]!.v,
+    ).toBe(true);
+    const pcGuest = await pc(S.tenantA, guest);
+    expect(await targets(pcGuest)).toEqual([]);
+    expect(await write(pcGuest, t, h, [unit(0)])).toBeNull();
+    expect(await rowsOf(t)).toHaveLength(0);
+    // 社内の人（代表）の PC には渡り、書ける
+    expect((await targetOf(pcBoss, t))?.content_hash).toBe(h);
+    expect(await write(pcBoss, t, h, [unit(0)])).toBe("written");
+  });
+
+  it("K1613-DB-015 古い中身のベクトルを残さない：題名・本文を直す・本文を消すと、その時に前のベクトルが消えて渡す元にまた出る。中身が同じ保存・ほかのチケットの行は消さない", async () => {
+    const t = await ticketA("K1613 古い本文", "前の本文");
+    const keep = await ticketA("K1613 触らない", "そのまま");
+    const hOf = async (id: string) => (await targetOf(pcBoss, id))!.content_hash;
+    const body = (id: string, text: string) =>
+      admin.query("update ticket_sections set body = $2::jsonb where ticket_id = $1 and section_key = 'body'", [
+        id,
+        JSON.stringify({ text }),
+      ]);
+    expect(await write(pcBoss, keep, await hOf(keep), [unit(9)])).toBe("written");
+    expect(await write(pcBoss, t, await hOf(t), [unit(0), unit(1)])).toBe("written");
+    // 中身が同じ保存（同じ本文・同じ題名）では消さない
+    await body(t, "前の本文");
+    await admin.query("update tickets set title = title where id = $1", [t]);
+    expect(await rowsOf(t)).toHaveLength(2);
+    // 本文を直す
+    await body(t, "新しい本文");
+    expect(await rowsOf(t)).toHaveLength(0);
+    expect((await targetOf(pcBoss, t))?.content_hash).toBe(sha("K1613 古い本文\n新しい本文"));
+    // 本文を消す（deleted_at）
+    expect(await write(pcBoss, t, await hOf(t), [unit(2)])).toBe("written");
+    await admin.query("update ticket_sections set deleted_at = now() where ticket_id = $1 and section_key = 'body'", [
+      t,
+    ]);
+    expect(await rowsOf(t)).toHaveLength(0);
+    expect((await targetOf(pcBoss, t))?.content_hash).toBe(sha("K1613 古い本文"));
+    // 本文を足す（insert の形・消した行を戻す）
+    expect(await write(pcBoss, t, await hOf(t), [unit(3)])).toBe("written");
+    await admin.query(
+      "insert into ticket_sections (tenant_id, ticket_id, section_key, body) values ($1, $2, 'body', $3::jsonb) on conflict (ticket_id, section_key) do update set body = excluded.body, deleted_at = null",
+      [S.tenantA, t, JSON.stringify({ text: "足した本文" })],
+    );
+    expect(await rowsOf(t)).toHaveLength(0);
+    // 題名を直す
+    expect(await write(pcBoss, t, await hOf(t), [unit(4)])).toBe("written");
+    await admin.query("update tickets set title = 'K1613 直した題名' where id = $1", [t]);
+    expect(await rowsOf(t)).toHaveLength(0);
+    // 本文でない区画の変更・ほかのチケットの行は消さない
+    expect(await write(pcBoss, t, await hOf(t), [unit(5)])).toBe("written");
+    await admin.query(
+      "insert into ticket_sections (tenant_id, ticket_id, section_key, body) values ($1, $2, 'k1613_note', $3::jsonb)",
+      [S.tenantA, t, JSON.stringify({ text: "本文でない区画" })],
+    );
+    expect(await rowsOf(t)).toHaveLength(1);
+    expect(await rowsOf(keep)).toHaveLength(1);
   });
 
   it("K1613-DB-007 ベクトルの形を守る：次元がモデルと違う・空の並び・65 個以上・並びでない物は 22023 で何も書かない", async () => {

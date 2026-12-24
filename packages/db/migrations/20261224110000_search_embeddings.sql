@@ -14,6 +14,26 @@
 --      artifact_url は配布元の中のファイルの名前だけ（頭は設定）。名前と sha256 は配布物を置くチケット K-1613 が入れる（それまで null＝まだ配れない）
 --   もう 1 度当てても壊れない（if not exists・create or replace・drop trigger if exists・on conflict）。begin／commit は書かない。
 
+-- 前提の確かめ（K-1612 の読み直し）：pgvector が public に入っていて、HNSW の在る版（0.5.0 以上）であること。
+--   拡張は 0001_foundation が入れる。下の関数と探す口の問い合わせは search_path = public, app で vector の型・演算子（<=>）・vector_dims を引くので、
+--   別のスキーマ（例：extensions）に入っている DB では、当てた後に動かす時に初めて落ちる。ここで止めて、当てる前に分かるようにする
+do $$
+declare v_version text; v_schema text;
+begin
+  select e.extversion, n.nspname into v_version, v_schema
+    from pg_extension e join pg_namespace n on n.oid = e.extnamespace
+   where e.extname = 'vector';
+  if v_version is null then
+    raise exception 'pgvector（拡張 vector）が入っていない' using errcode = '0A000';
+  end if;
+  if v_schema <> 'public' then
+    raise exception 'pgvector が public でなく % に入っている（関数と問い合わせが型と演算子を引けない）', v_schema using errcode = '0A000';
+  end if;
+  if (regexp_split_to_array(substring(v_version from '^[0-9]+(?:\.[0-9]+)*'), '\.'))::int[] < array[0, 5, 0] then
+    raise exception 'pgvector の版 % は HNSW の索引が無い（0.5.0 以上が要る）', v_version using errcode = '0A000';
+  end if;
+end $$;
+
 -- ① モデルのマスタ
 create table if not exists embedding_models (
   key text primary key check (key ~ '^[a-z0-9][a-z0-9._-]{0,62}$'),

@@ -10,13 +10,23 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { withTenant } from "@kaname/db/context";
 import {
   EMBED_WAIT_MS,
   type EmbedQuery,
   type EmbedRequest,
   type QueryEmbedding,
 } from "../../../src/features/F7/search/embed-port.js";
-import { VECTOR_MAX_DISTANCE, VECTOR_MODELS } from "../../../src/features/F7/search/vector.js";
+import {
+  nearSqlOf,
+  nearTickets,
+  VECTOR_CANDIDATES,
+  VECTOR_MAX_DISTANCE,
+  VECTOR_MODELS,
+  VECTOR_SLOTS,
+  vectorOf,
+  type NearScan,
+} from "../../../src/features/F7/search/vector.js";
 import { searchHooks } from "../../../src/hooks/search.js";
 import type { Hook } from "../../../src/contract/deps.js";
 import { endpointOf } from "../../harness.js";
@@ -335,7 +345,7 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
     expect(await got(other.me)).toEqual([foreign.id]);
   });
 
-  it("K1614-API-009 件数の上限：言葉で 3 件・ベクトルだけで 4 件当たると、既定（5）は言葉の 3 件の後にベクトルの近い 2 件。limit=2 は言葉の 2 件だけ（ベクトルの物は入らない）", async () => {
+  it("K1614-API-009 件数の上限：言葉で 3 件・ベクトルだけで 4 件当たると、既定（5）は言葉の 3 件の後にベクトルの近い 2 件。limit=2 は言葉の 1 件の後に一番近い 1 件（ベクトルの枠は上限 − 1 まで）。limit=1 は言葉の 1 件だけ", async () => {
     const w = await world();
     const titles: string[] = [];
     for (let i = 0; i < 3; i += 1) titles.push((await makeTicket(f(), w, { title: `見積 ${i}` })).id);
@@ -351,7 +361,11 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
     expect(ids(all.data).slice(3)).toEqual(vectors.slice(0, 2));
     const two = await find(w.me, qs("見積", "limit=2"));
     expect(two.data).toHaveLength(2);
-    for (const id of ids(two.data)) expect(titles).toContain(id);
+    expect(titles).toContain(two.data[0]!.id);
+    expect(two.data[1]!.id).toBe(vectors[0]);
+    const one = await find(w.me, qs("見積", "limit=1"));
+    expect(one.data).toHaveLength(1);
+    expect(titles).toContain(one.data[0]!.id);
   });
 
   it("K1614-API-010 Port を呼ぶ時と字：種類にチケットが無い時は呼ばず meta.mode は lexical。探す言葉が空の時は呼ばず体は { data: [] } だけ（meta なし）。渡す字は前後の空白を取っただけの送られた字（全角・大文字のまま）", async () => {
@@ -433,4 +447,182 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
     expect(active).toEqual([{ key: MODEL, dim: DIM }]);
     expect(VECTOR_MODELS[MODEL]).toEqual({ dim: DIM });
   });
+
+  it("K1614-API-013 ベクトルの枠：言葉の一致だけで件数（5）が埋まっていても、意味が近い物が枠の数（VECTOR_SLOTS）だけ後ろに出る。並びは 番号 → 題名 → 本文だけ → 意味が近い物。言葉でも当たる物は言葉の組に 1 回だけ（一番近くても意味の組に出ない）。意味が近い物が枠より少なければ、空いた所は言葉の一致が使う", async () => {
+    expect(VECTOR_SLOTS).toBe(2);
+    const w = await world();
+    const target = await makeTicket(f(), w, { title: "ほかの題名" });
+    const key = target.number.toLowerCase();
+    const titled: { id: string }[] = [];
+    for (let i = 0; i < 3; i += 1) titled.push(await makeTicket(f(), w, { title: `${key} の題名 ${i}` }));
+    const bodied: { id: string }[] = [];
+    for (let i = 0; i < 3; i += 1)
+      bodied.push(await makeWithBody(w, { title: `本文で当たる ${i}`, lines: [`${key} を見ておく`] }));
+    // 言葉の並びを決める（更新の新しい順）：番号 → 題名 0・1・2 → 本文 0・1・2
+    await setRow(f(), "tickets", target.id, { updated_at: "2026-11-01T00:00:00Z" });
+    for (let i = 0; i < 3; i += 1) {
+      await setRow(f(), "tickets", titled[i]!.id, { updated_at: `2026-11-2${9 - i}T00:00:00Z` });
+      await setRow(f(), "tickets", bodied[i]!.id, { updated_at: `2026-11-1${9 - i}T00:00:00Z` });
+    }
+    const words = [target.id, ...titled.map((t) => t.id), ...bodied.map((t) => t.id)];
+    // 言葉でも当たる物（題名 0）に一番近いベクトル：意味の組には出ない
+    await embed(titled[0]!.id, Q);
+    use(answers(null));
+    expect(ids((await find(w.me, qs(target.number))).data)).toEqual(words.slice(0, 5));
+    use(answers(Q));
+    // 意味が近い物が無い（言葉で当たらない物にベクトルが無い）：5 件とも言葉の一致
+    const none = await find(w.me, qs(target.number));
+    expect(none.meta).toEqual({ mode: "hybrid" });
+    expect(ids(none.data)).toEqual(words.slice(0, 5));
+    const mk = (title: string) => makeWithBody(w, { title, lines: ["言葉は違う"] });
+    const near1 = await mk("意味だけ 1");
+    await embed(near1.id, at(VECTOR_MAX_DISTANCE * 0.5));
+    // 意味が近い物が 1 件（枠より少ない）：言葉 4 件 ＋ 意味 1 件
+    expect(ids((await find(w.me, qs(target.number))).data)).toEqual([...words.slice(0, 4), near1.id]);
+    const near0 = await mk("意味だけ 0");
+    const near2 = await mk("意味だけ 2");
+    await embed(near0.id, at(VECTOR_MAX_DISTANCE * 0.2));
+    await embed(near2.id, at(VECTOR_MAX_DISTANCE * 0.8));
+    // 意味が近い物が 3 件（枠より多い）：言葉 3 件 ＋ 近い 2 件（3 件目は出ない）
+    const body = await find(w.me, qs(target.number));
+    expect(ids(body.data)).toEqual([...words.slice(0, 3), near0.id, near1.id]);
+    expect(new Set(ids(body.data)).size).toBe(5);
+    expect(body.data[4]!.snippet).not.toContain("\n");
+  }, 60_000);
+
+  it("K1614-API-014 近いチケットの問い合わせは HNSW の索引が効く形：内側が「索引と同じ式の <=> で order by・limit」で、model_id は部分索引の条件と同じ字。行の守りの中（会社の人の文脈）で、順に読む道と並べ替えを止めて計画を見ると、索引 search_embeddings_ruri_v3_310m_int8_hnsw を使う", async () => {
+    const sql = nearSqlOf(MODEL, "index");
+    expect(sql).not.toBeNull();
+    const expr = `(e.embedding::vector(${DIM})) <=> $1::vector(${DIM})`;
+    const inner = sql!.slice(sql!.indexOf("with cand as materialized ("), sql!.indexOf("), best as ("));
+    expect(inner).toContain(`e.model_id = '${MODEL}'`);
+    expect(inner).toContain("e.tenant_id = app.tenant_id()");
+    expect(inner).toContain("e.deleted_at is null");
+    expect(inner.trimEnd().endsWith(`order by ${expr}\n   limit $5`)).toBe(true);
+    expect(nearSqlOf("k1614-unknown-model", "index")).toBeNull();
+    const def = (
+      await f().admin.query<{ d: string }>(
+        "select indexdef as d from pg_indexes where indexname = 'search_embeddings_ruri_v3_310m_int8_hnsw'",
+      )
+    ).rows;
+    expect(def).toHaveLength(1);
+    expect(def[0]!.d).toContain("hnsw");
+    expect(def[0]!.d).toContain(`(embedding)::vector(${DIM})`);
+    expect(def[0]!.d).toContain("vector_cosine_ops");
+    expect(def[0]!.d).toContain(MODEL);
+    const w = await world();
+    const t = await makeWithBody(w, { title: "入金の確認", lines: ["振り込みを見る"] });
+    await embed(t.id, Q);
+    const v = vectorOf({ model: MODEL, vector: Q })!;
+    const plan = await withTenant(f().pool, { tenantId: w.tenantId, userId: w.me.id, role: "member" }, async (cl) => {
+      await cl.query("set local enable_seqscan = off");
+      await cl.query("set local enable_bitmapscan = off");
+      await cl.query("set local enable_sort = off");
+      const r = await cl.query<Record<string, string>>(`explain ${sql!}`, [
+        v.literal,
+        VECTOR_MAX_DISTANCE,
+        [],
+        5,
+        VECTOR_CANDIDATES,
+      ]);
+      return r.rows.map((x) => Object.values(x)[0]).join("\n");
+    });
+    expect(plan).toContain("search_embeddings_ruri_v3_310m_int8_hnsw");
+  });
+
+  it("K1614-API-015 見えないチケットはベクトルの道のどちらの形（index＝索引から取る・exact＝全部比べる）でも出ない：言葉の道と同じ見える範囲（見えないグループ・消したチケット・他の会社・他の人の取り込みの下書き・消したベクトルの行）。index は索引を本当に通して確かめる（順に読む道と並べ替えを止める）。近い順・境・言葉で当たった物を外す、もどちらの形でも同じ", async () => {
+    const w = await world();
+    const mk = (title: string, o: { by?: Person; scope?: string } = {}) =>
+      makeWithBody({ ...w, ...(o.by ? { me: o.by } : {}) }, { title, lines: ["言葉は違う"], ...o });
+    const grp = await outsideGroup(f(), w);
+    const acct = await f().person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
+    const secret = await mk("経理の件", { by: acct, scope: grp });
+    const open = await mk("公開の件");
+    const open2 = await mk("公開の件 2");
+    const outside = await mk("境の外");
+    const gone = await mk("消した件");
+    const draft = await mk("下書きの件");
+    const dropped = await mk("ベクトルを消した件");
+    const other = await world("OT");
+    // 他の会社の行を、索引の最初の取り分（VECTOR_CANDIDATES）より多く、検索語と同じ向きで置く：続けて取らなければ自分の会社の行が落ちる数
+    for (let i = 0; i < VECTOR_CANDIDATES + 5; i += 1) {
+      const t = await makeWithBody(other, { title: `他社の件 ${i}`, lines: ["言葉は違う"] });
+      await embed(t.id, Q);
+    }
+    for (const t of [secret, gone, draft]) await embed(t.id, Q);
+    await embed(open.id, at(VECTOR_MAX_DISTANCE * 0.5));
+    await embed(open2.id, FAR, 0);
+    await embed(open2.id, at(VECTOR_MAX_DISTANCE * 0.2), 1);
+    await embed(outside.id, at(VECTOR_MAX_DISTANCE + 0.05));
+    const droppedRow = await embed(dropped.id, Q);
+    await f().admin.query("update search_embeddings set deleted_at = now() where id = $1", [droppedRow]);
+    await setRow(f(), "tickets", gone.id, { deleted_at: new Date().toISOString() });
+    const imp = (
+      await f().admin.query<{ id: string }>(
+        "insert into ticket_imports (tenant_id, uploaded_by, scope_id, source) values ($1, $2, $3, 'generic') returning id",
+        [w.tenantId, w.me.id, w.root],
+      )
+    ).rows[0]!.id;
+    await setRow(f(), "tickets", draft.id, { draft_import_id: imp });
+    const viewer = await f().person(w.tenantId, w.root, { name: "見るだけの人", ticketAbility: "view" });
+    const v = vectorOf({ model: MODEL, vector: Q })!;
+    const near = (who: Person, scan: NearScan, exclude: string[] = []) =>
+      withTenant(f().pool, { tenantId: who.tenantId, userId: who.id, role: "member" }, async (cl) => {
+        if (scan === "index") {
+          await cl.query("set local enable_seqscan = off");
+          await cl.query("set local enable_bitmapscan = off");
+          await cl.query("set local enable_sort = off");
+        }
+        return (await nearTickets(cl, v, { exclude, limit: 5, scan })).map((t) => t.id);
+      });
+    for (const scan of ["index", "exact"] as const) {
+      expect(await near(viewer, scan), scan).toEqual([open2.id, open.id]);
+      expect(await near(w.mate, scan), scan).toEqual([open2.id, open.id]);
+      expect(await near(w.me, scan), scan).toEqual([draft.id, open2.id, open.id]);
+      expect(await near(acct, scan), scan).toEqual([secret.id]);
+      expect(await near(w.me, scan, [draft.id, open2.id]), scan).toEqual([open.id]);
+      expect(await near(other.me, scan), scan).toHaveLength(5);
+    }
+    // 口を通しても同じ（既定の形）
+    const body = await find(viewer, qs("請求書"));
+    expect(body.meta).toEqual({ mode: "hybrid" });
+    expect(ids(body.data)).toEqual([open2.id, open.id]);
+  }, 120_000);
+
+  it("K1614-API-016 待ちの長さを替えない探す口（既定 EMBED_WAIT_MS＝1.8 秒）：Port が返らなければ、1.8 秒を過ぎた所で切り上げて 200・言葉の一致だけ・meta.mode は lexical・止める印が立つ。待ちの内に返れば hybrid", async () => {
+    expect(EMBED_WAIT_MS).toBe(1_800);
+    const w = await world();
+    const word = await makeWithBody(w, { title: "月末の作業", lines: ["請求書を作る"] });
+    const vecOnly = await makeWithBody(w, { title: "入金の確認", lines: ["振り込みを見る"] });
+    await embed(vecOnly.id, Q);
+    const reqs: EmbedRequest[] = [];
+    const wire = (port: Port) => {
+      f().hooks["search"] = searchHooks({
+        appPool: f().pool,
+        embedQuery: async (r) => {
+          reqs.push(r);
+          return port(r);
+        },
+      })["search"]!;
+    };
+    wire(() => new Promise<QueryEmbedding | null>(() => undefined));
+    const started = Date.now();
+    const late = await find(w.me, qs("請求書"));
+    const took = Date.now() - started;
+    expect(took).toBeGreaterThanOrEqual(EMBED_WAIT_MS - 50);
+    expect(took).toBeLessThan(EMBED_WAIT_MS + 3_000);
+    expect(late.meta).toEqual({ mode: "lexical" });
+    expect(ids(late.data)).toEqual([word.id]);
+    expect(reqs).toHaveLength(1);
+    expect(reqs[0]!.signal.aborted).toBe(true);
+    // 待ちの内（1 秒）に返る：ベクトルも使う
+    wire(
+      () =>
+        new Promise<QueryEmbedding | null>((resolve) => setTimeout(() => resolve({ model: MODEL, vector: Q }), 1_000)),
+    );
+    const inTime = await find(w.me, qs("請求書"));
+    expect(inTime.meta).toEqual({ mode: "hybrid" });
+    expect(ids(inTime.data)).toEqual([word.id, vecOnly.id]);
+    expect(reqs[1]!.signal.aborted).toBe(false);
+  }, 20_000);
 });

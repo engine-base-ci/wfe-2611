@@ -5,7 +5,17 @@
 import type pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { embedWithin, type EmbedRequest, type QueryEmbedding } from "../../../src/features/F7/search/embed-port.js";
-import { activeVector, vectorOf, VECTOR_MODELS } from "../../../src/features/F7/search/vector.js";
+import {
+  activeVector,
+  nearSqlOf,
+  nearTickets,
+  VECTOR_CANDIDATES,
+  VECTOR_MAX_DISTANCE,
+  VECTOR_MODELS,
+  VECTOR_SLOTS,
+  vectorOf,
+  vectorRoom,
+} from "../../../src/features/F7/search/vector.js";
 
 const MODEL = "ruri-v3-310m-int8";
 const DIM = 768;
@@ -138,5 +148,75 @@ describe("K-1614 使用中のモデルかの確かめ（activeVector）", () => 
     const never = fakeClient([{ ok: true }]);
     expect(await activeVector(never.cl, { model: MODEL, vector: [1] })).toBeNull();
     expect(never.calls).toHaveLength(0);
+  });
+});
+
+describe("K-1614 ベクトルの枠と近いチケットの問い合わせの形（vectorRoom・nearTickets）", () => {
+  it("K1614-UT-006 ベクトルの枠：言葉の一致で埋まっていても枠の数（VECTOR_SLOTS＝2）だけ取っておく。上限が小さい時は 上限 − 1 まで（上限 1 は 0）。言葉の一致が少なければ余った数まで。境の値は仮（0 より大きく 1 より小さい）", () => {
+    expect(VECTOR_SLOTS).toBe(2);
+    expect(vectorRoom(5, 5)).toBe(2);
+    expect(vectorRoom(5, 4)).toBe(2);
+    expect(vectorRoom(5, 3)).toBe(2);
+    expect(vectorRoom(5, 2)).toBe(3);
+    expect(vectorRoom(5, 0)).toBe(5);
+    expect(vectorRoom(3, 3)).toBe(2);
+    expect(vectorRoom(2, 2)).toBe(1);
+    expect(vectorRoom(2, 0)).toBe(2);
+    expect(vectorRoom(1, 1)).toBe(0);
+    expect(vectorRoom(1, 0)).toBe(1);
+    expect(VECTOR_MAX_DISTANCE).toBeGreaterThan(0);
+    expect(VECTOR_MAX_DISTANCE).toBeLessThan(1);
+  });
+
+  it("K1614-UT-007 近いチケットの問い合わせ：続けて取れる版（設定の問い合わせが 1 行返る）は index の形（索引と同じ式で order by … limit・値は 5 つ）、取れない版（0 行）は exact の形（値は 4 つ）。どちらも会社・消した行・消したチケット・他の人の下書き・境・言葉で当たった物を外す。ベクトル・外す id・境・件数はパラメータ（文に入れない）。件数が 0 なら DB に聞かない", async () => {
+    const v = vectorOf({ model: MODEL, vector: vec([0.5]) })!;
+    const run = async (iterative: boolean, limit = 3) => {
+      const calls: { sql: string; params: unknown[] }[] = [];
+      const cl = {
+        query: async (sql: string, params: unknown[] = []) => {
+          calls.push({ sql, params });
+          if (sql.includes("hnsw.iterative_scan")) return { rows: iterative ? [{ v: "relaxed_order" }] : [] };
+          return { rows: [{ id: "t-1", number: "EG-1", title: "題名", stage_name: "未着手" }] };
+        },
+      } as unknown as pg.PoolClient;
+      const rows = await nearTickets(cl, v, { exclude: ["x-1"], limit });
+      return { rows, calls };
+    };
+    const index = await run(true);
+    expect(index.rows).toEqual([{ id: "t-1", number: "EG-1", title: "題名", stage_name: "未着手" }]);
+    expect(index.calls).toHaveLength(2);
+    expect(index.calls[0]!.sql).toContain("pg_extension");
+    expect(index.calls[0]!.params).toEqual([]);
+    expect(index.calls[1]!.sql).toBe(nearSqlOf(MODEL, "index"));
+    expect(index.calls[1]!.params).toEqual([v.literal, VECTOR_MAX_DISTANCE, ["x-1"], 3, VECTOR_CANDIDATES]);
+    const exact = await run(false);
+    expect(exact.calls).toHaveLength(2);
+    expect(exact.calls[1]!.sql).toBe(nearSqlOf(MODEL, "exact"));
+    expect(exact.calls[1]!.params).toEqual([v.literal, VECTOR_MAX_DISTANCE, ["x-1"], 3]);
+    const expr = `(e.embedding::vector(${DIM})) <=> $1::vector(${DIM})`;
+    const indexSql = nearSqlOf(MODEL, "index")!;
+    const exactSql = nearSqlOf(MODEL, "exact")!;
+    expect(indexSql).not.toBe(exactSql);
+    expect(indexSql).toContain(`order by ${expr}\n   limit $5`);
+    expect(exactSql).toContain(`min(${expr})`);
+    expect(exactSql).not.toContain("$5");
+    for (const sql of [indexSql, exactSql]) {
+      expect(sql).toContain(`e.model_id = '${MODEL}'`);
+      expect(sql).toContain("e.target_type_id = 'tickets'");
+      expect(sql).toContain("e.tenant_id = app.tenant_id()");
+      expect(sql).toContain("e.deleted_at is null");
+      expect(sql).toContain("not (e.target_id = any($3::uuid[]))");
+      expect(sql).toContain("t.tenant_id = app.tenant_id()");
+      expect(sql).toContain("t.deleted_at is null");
+      expect(sql).toContain("app.ticket_draft_ok(t.draft_import_id, app.user_id())");
+      expect(sql).toContain("b.dist <= $2::float8");
+      expect(sql).toContain("limit $4");
+      expect(sql).not.toContain("0.5");
+      expect(sql).not.toContain("x-1");
+    }
+    expect(nearSqlOf("other-model", "index")).toBeNull();
+    const none = await run(true, 0);
+    expect(none.rows).toEqual([]);
+    expect(none.calls).toHaveLength(0);
   });
 });
