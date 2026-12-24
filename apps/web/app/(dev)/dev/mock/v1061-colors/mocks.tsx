@@ -1,5 +1,5 @@
 // 色のタグの下絵（v1.0.6.1・D-192.12）の状態の並び。正の欄（11_tickets/K-1620.md・K-1622.md の mock:）が指す状態の id。
-//   決める人が見た下絵は ticket-colors（2026-12-24 本人 OK）。部品先行（design-system.md §8）：本番の部品（components/k の ColorTag）と
+//   決める人が見た下絵は ticket-colors（2026-12-24 本人 OK）。部品先行（design-system.md §8）：本番の部品（components/k の ColorTag・ColorFace）と
 //   契約の色の鍵（@kaname/contracts の COLOR_KEYS・COLOR_NAMES）だけを並べる。色の値・名前から色を決める表をここに持たない。描き手は render.tsx。
 //   状態の並びは機械が読む（scripts/ci/canvas_field_gate.py）：{ id, screen, label, ticket } の順と引用符を崩さない。
 
