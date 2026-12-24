@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { migrate } from "../src/migrate.js";
 import { withTenant } from "../src/context.js";
 import { noVendorSql, rlsEnabled } from "../src/ci.js";
+import { resetTenantsKeepingOps } from "../src/seeds.js";
 
 const URL = process.env["DATABASE_URL"]!;
 const APP_URL = URL.replace(/\/\/[^@]*@/, "//kaname_app:kaname_app@");
@@ -22,7 +23,13 @@ beforeAll(async () => {
   app = new pg.Pool({ connectionString: APP_URL, max: 2 });
   const c = await admin.connect();
   try {
-    await c.query("truncate permissions, support_access_grants, members, scopes, layers, tenants cascade");
+    // 会社を消す道は種と同じ 1 つの関数（運営の会社と、migration が運営の会社に置いた行を入れ直す・K-1632）。
+    //   直に消すと運営のプラン・配るもの・操作が消えたままになり、同じ DB で後に流れる試験が落ちる
+    await resetTenantsKeepingOps(
+      c,
+      ["permissions", "support_access_grants", "members", "scopes", "layers"],
+      async () => {},
+    );
     for (const k of ["a", "b"] as const) {
       const t = await c.query<{ id: string }>(
         "insert into tenants (id, tenant_id, name) select u, u, $1 from gen_random_uuid() as u returning id",
