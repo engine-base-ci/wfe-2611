@@ -7,6 +7,7 @@
 //     ・共通の部品（.k-page-loading-body）が出ている・置かれた所の幅いっぱい（差 1px 以内）・積み石と部品を通さない棒の箱が無い
 //     ・上との間が ABOVE の中・左右の間が SIDE 以上・枠が二重でない
 //     ・窓：読み込み中の棒の左右の端が、読み終えた詳細の列の左右の端と同じ（差 1px 以内）
+//     ・やり取りの欄（頁のパネルの中・窓の区画の中）：読み込み中の棒の左右の端が、読み終えた後の中身（流れの箱 .k-talk-thread の内側）の左右の端と同じ（差 1px 以内）
 //   固定の待ちは使わない。行 ID は 11_tickets/K-1630.md の表と 1 対 1。
 import { expect, test, type Page } from "@playwright/test";
 import { QUEUE, mockApi, openQueue, openTicket } from "../features/F5/approve-complete.harness";
@@ -14,8 +15,8 @@ import { draftRow, gate, loaded, mockCreate, openCreate, openDraft } from "./cre
 import { mockDone } from "./done-mock";
 import { SALES, item, mockMine, ok } from "./f7-list-mock";
 import { open as openList } from "./list-mock";
-import { contentEdges, inkEdges, measureFrames, measureLoading, type LoadingMeasure } from "./loading-kit";
-import { TICKET, mockThread, talkTab } from "./thread-mock";
+import { contentEdges, inkEdges, measureFrames, measureLoading, type Edges, type LoadingMeasure } from "./loading-kit";
+import { TICKET, meta as talkMeta, mockThread, talkTab } from "./thread-mock";
 import { aiRegion, aiTab, mockTicketTalk } from "./ticket-talk-mock";
 
 /** K-1576 と同じ決まり（k1576-loading-placement.spec.ts の ABOVE・sideMin） */
@@ -28,6 +29,8 @@ const DIALOG = ".k-dialog";
 const FOCUS = ".k-more-focus-layer";
 const AI_PANEL = ".k-room-panel";
 const TALK = "#ticket-talk";
+/** やり取りの流れの箱（読み終えた後・空・読めないときも同じ箱。やり取りの 1 件ずつはこの箱の内側の端から並ぶ） */
+const TALK_FLOW = ".k-talk-thread";
 /** 「AI と話す」のパネルの中の決まった間（room.css の .k-room-panel の gap＝--k-s-sm）。上の 1 行と中身（会話・知らせ・読み込み中）の間はどれもこの間で、
  *  読み終えた会話も同じ所から始まる。頁の枠の決まった間（12〜16）とは別の、パネルの決まり */
 const AI_PANEL_GAP = 8;
@@ -85,6 +88,21 @@ async function settle(page: Page, root: string): Promise<LoadingMeasure> {
     })
     .toBe(true);
   return m;
+}
+
+/** 読み込み中の棒の左右の端（ink）と、読み終えた後の中身の左右の端（col）が同じ（差 1px 以内） */
+function sameEdges(where: string, ink: Edges | null, col: Edges | null): void {
+  expect(ink, `${where}：読み込み中の棒を測れない`).not.toBeNull();
+  expect(col, `${where}：読み終えた後の中身を測れない`).not.toBeNull();
+  if (!ink || !col) return;
+  expect(
+    Math.abs(ink.left - col.left),
+    `${where}：左の端がずれている（読み込み中 ${ink.left}・読み終えた後 ${col.left}）`,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(ink.right - col.right),
+    `${where}：右の端がずれている（読み込み中 ${ink.right}・読み終えた後 ${col.right}）`,
+  ).toBeLessThanOrEqual(1);
 }
 
 interface CheckOptions {
@@ -238,12 +256,14 @@ test.describe("K-1630 小窓・全画面の面・パネルの中の読み込み�
     }
   });
 
-  test("K1630-UI-010 やり取りの欄でやり取りの口を待つ間：幅 1440・375 で、絞る帯のすぐ下の共通の部品（字だけの「読み込んでいます」ではない）が幅いっぱい・帯と左右の端にくっつかない", async ({
+  test("K1630-UI-010 やり取りの欄でやり取りの口を待つ間：幅 1440・375 で、絞る帯のすぐ下の共通の部品（字だけの「読み込んでいます」ではない）が幅いっぱい・帯と左右の端にくっつかない。読み込み中の棒の左右の端＝読み終えた後のやり取りの左右の端（差 1px 以内）", async ({
     page,
   }) => {
     await mockThread(page);
-    await never(page, new RegExp(`/api/v1/tickets/${TICKET}/timeline(\\?|$)`));
+    // 止めている間は答えない・放すと前からの差し替え（mockThread の見本のやり取り）が答える
+    const talk = await valve(page, new RegExp(`/api/v1/tickets/${TICKET}/timeline(\\?|$)`));
     for (const width of WIDTHS) {
+      talk.close();
       await openTicket(page, width);
       // 広い幅は右のパネルのタブ「やり取り」（開いたときの今いるタブ）。今いるタブでなければ押す
       const tab = talkTab(page);
@@ -251,6 +271,14 @@ test.describe("K-1630 小窓・全画面の面・パネルの中の読み込み�
       await expect(page.locator(TALK)).toBeVisible();
       await expect(page.locator(`${TALK} .k-talk-center`)).toHaveCount(0);
       await check(page, `やり取りの欄 幅 ${width}`, width, TALK, { only: 1 });
+      // 左右の端を比べる間は、読み終えた頁が縦に溢れない高さにする（溢れると縦の送りの棒の幅だけ列が動く台がある）
+      await page.setViewportSize({ width, height: TALL });
+      await settle(page, TALK);
+      const ink = await inkEdges(page, TALK);
+      talk.open();
+      await expect(page.locator(`${TALK} .k-page-loading-body`)).toHaveCount(0);
+      await expect(page.locator(`${TALK} ${TALK_FLOW}[role="feed"]`)).toBeVisible();
+      sameEdges(`やり取りの欄（頁のパネル）幅 ${width}`, ink, await contentEdges(page, `${TALK} ${TALK_FLOW}`));
     }
   });
 });
@@ -295,5 +323,44 @@ test.describe("K-1630 窓の読み込み中の左右の位置", () => {
             `${where}：右の端がずれている（読み込み中 ${ink.right}・読み終えた後 ${col.right}）`,
           ).toBeLessThanOrEqual(1);
         }
+    });
+});
+
+test.describe("K-1630 窓の中のやり取りの欄の読み込み中の左右の位置", () => {
+  for (const place of PLACES)
+    test(`K1630-UI-013 ${place === "side" ? "右の窓" : "中央の窓"}の本文の下のやり取りの区画でやり取りの口を待つ間：幅 1440・375 で、共通の部品が 1 つ・読み込み中の棒の左右の端が、読み終えた後の中身（流れの箱 .k-talk-thread の内側）の左右の端と同じ（差 1px 以内）`, async ({
+      page,
+    }) => {
+      await mockMine(page, {
+        reply: (q) => (q.get("q") === NUMBER ? ok([item(1)], { next_cursor: null }) : undefined),
+      });
+      // やり取りの口：放した後は 0 件を答える（流れの箱は 0 件でも同じ箱・同じ余白）。後に足した差し替えが先に当たるので、答える方を先に置く
+      const timeline = /\/api\/v1\/tickets\/[^/?]+\/timeline(\?|$)/;
+      await page.route(timeline, (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: [], meta: talkMeta() }),
+        });
+      });
+      const talk = await valve(page, timeline);
+      const root = `${PEEK} ${TALK}`;
+      for (const width of WIDTHS) {
+        const where = `窓 ${place} のやり取りの区画 幅 ${width}`;
+        await page.setViewportSize({ width, height: TALL });
+        talk.close();
+        await page.goto(peekPath(place));
+        await expect(page.locator(PEEK)).toHaveAttribute("data-place", place);
+        await expect(page.locator(`${PEEK} article.k-nticket`)).toBeVisible();
+        await expect.poll(() => talk.count(), where).toBeGreaterThan(0);
+        const m = await settle(page, root);
+        expect(m.bodies.length, `${where}：読み込み中の部品の数`).toBe(1);
+        const ink = await inkEdges(page, root);
+        talk.open();
+        await expect(page.locator(`${root} .k-page-loading-body`)).toHaveCount(0);
+        await expect(page.locator(`${root} ${TALK_FLOW}`)).toBeVisible();
+        sameEdges(where, ink, await contentEdges(page, `${root} ${TALK_FLOW}`));
+      }
     });
 });

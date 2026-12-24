@@ -45,7 +45,8 @@ export function Loading({
 }: {
   label?: string;
   shape?: PageShape;
-  /** 置く所（K-1630・LoadingBody の place）。帯のすぐ下の余白の無い面は panel・枠線のある箱の中は box・詳細が入る窓の中は detail */
+  /** 置く所（K-1630・LoadingBody の place）。帯のすぐ下の余白の無い面は panel・枠線のある箱の中は box・詳細が入る窓の中は detail・
+   *  左右の余白を置く側が持つ流れの箱の中は flow */
   place?: LoadingPlace;
 }) {
   return <LoadingBody label={label} shape={shape} place={place} />;

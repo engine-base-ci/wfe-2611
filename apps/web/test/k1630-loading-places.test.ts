@@ -18,20 +18,23 @@ const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 const SITE = /<(?:LoadingBody|PageLoading|Loading)[ />]/g;
 
 /** 置く側の形。page：頁の枠の中・余白のある箱の中（部品は余白も枠も足さない）／panel：余白の無い面（帯のすぐ下）／
- *  box：枠線のある余白の無い箱／detail：チケットの詳細が入る窓の中（詳細の列と同じ幅・同じ左右の余白） */
-type Holder = "page" | "panel" | "box" | "detail";
-const HOLDERS = ["panel", "box", "detail"] as const;
+ *  box：枠線のある余白の無い箱／detail：チケットの詳細が入る窓の中（詳細の列と同じ幅・同じ左右の余白）／
+ *  flow：左右の余白を置く側が持つ流れの箱の中（帯のすぐ下・部品は上下の余白だけを持つ） */
+type Holder = "page" | "panel" | "box" | "detail" | "flow";
+const HOLDERS = ["panel", "box", "detail", "flow"] as const;
 interface Place {
   /** この書き方の数（ファイルの中） */
   n: number;
-  /** panel・box・detail の数（残りは page） */
+  /** panel・box・detail・flow の数（残りは page） */
   panel?: number;
   box?: number;
   detail?: number;
+  flow?: number;
   /** 置く側（どこの中か） */
   at: string;
 }
-const holderOf = (p: Place): Holder => (p.detail ? "detail" : p.box ? "box" : p.panel ? "panel" : "page");
+const holderOf = (p: Place): Holder =>
+  p.flow ? "flow" : p.detail ? "detail" : p.box ? "box" : p.panel ? "panel" : "page";
 
 /** 読み込み中の表示を出す所の全部（apps/web からの道・下絵と見本の app/(dev) と部品そのものは除く）。66 ファイル・84 か所 */
 const PLACES: Readonly<Record<string, Place>> = {
@@ -121,8 +124,8 @@ const PLACES: Readonly<Record<string, Place>> = {
   "features/F5/room/ticket-talk.tsx": { n: 1, at: "詳細の右のパネル（余白のある .k-room-panel の中・形 lines）" },
   "features/F6/thread/panel.tsx": {
     n: 1,
-    panel: 1,
-    at: "やり取りの欄 .k-talk（余白 0・絞る帯のすぐ下）。流れの箱 .k-talk-thread の中（書く欄を下に留める）",
+    flow: 1,
+    at: "やり取りの流れの箱 .k-talk-thread の中（絞る帯のすぐ下・左右の余白 md は箱が持つ・上の余白 0。頁のパネルと窓の区画の両方・書く欄を下に留める）",
   },
   "features/F7/calendar/calendar-view.tsx": {
     n: 1,
@@ -235,12 +238,13 @@ const valueOf = (body: string, prop: string): string =>
   (new RegExp(`(?:^|;)\\s*${prop}:\\s*([^;]+);`).exec(body)?.[1] ?? "").trim().split(/\s+/).join(" ");
 
 describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
-  it("K1630-LIB-001 LoadingBody：place 無し・page は印なし。panel・box・detail は data-inset と data-place（その名前）。inset だけでも data-inset（K-1576 のまま）。box でも棒の箱と行の数は同じ（table は箱 1・行 7、list は箱 3）", () => {
+  it("K1630-LIB-001 LoadingBody：place 無し・page は印なし。panel・box・detail・flow は data-inset と data-place（その名前）。inset だけでも data-inset（K-1576 のまま）。box でも棒の箱と行の数は同じ（table は箱 1・行 7、list は箱 3）", () => {
     const plain = renderToString(createElement(LoadingBody));
     const page = renderToString(createElement(LoadingBody, { place: "page" }));
     const panel = renderToString(createElement(LoadingBody, { place: "panel", shape: "lines" }));
     const box = renderToString(createElement(LoadingBody, { place: "box", shape: "table" }));
     const detail = renderToString(createElement(LoadingBody, { place: "detail", shape: "lines" }));
+    const flow = renderToString(createElement(LoadingBody, { place: "flow", shape: "lines" }));
     const inset = renderToString(createElement(LoadingBody, { inset: true }));
     for (const html of [plain, page]) {
       expect(html).not.toContain("data-inset");
@@ -250,13 +254,14 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
       [panel, "panel"],
       [box, "box"],
       [detail, "detail"],
+      [flow, "flow"],
     ] as const) {
       expect(html).toContain('data-inset=""');
       expect(html).toContain(`data-place="${name}"`);
     }
     expect(inset).toContain('data-inset=""');
     expect(inset).not.toContain("data-place");
-    for (const html of [plain, page, panel, box, detail, inset])
+    for (const html of [plain, page, panel, box, detail, flow, inset])
       expect(count(html, /class="k-page-loading-body"/g)).toBe(1);
     // 置き方で中の形（棒の箱と行の数）は変えない（K1406-UI-007・008・009・013・014 が数える）
     expect(count(box, /class="k-skel-box"/g)).toBe(count(plain, /class="k-skel-box"/g));
@@ -266,6 +271,8 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
     expect(count(listBox, /class="k-skel-box"/g)).toBe(3);
     expect(count(detail, /class="k-skel-box"/g)).toBe(0);
     expect(count(detail, /class="k-skel-bar"/g)).toBe(5);
+    expect(count(flow, /class="k-skel-box"/g)).toBe(0);
+    expect(count(flow, /class="k-skel-bar"/g)).toBe(5);
   });
 
   it("K1630-LIB-002 Loading（共通の別名）：place を LoadingBody へそのまま渡す。渡さなければ印なし", () => {
@@ -281,9 +288,12 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
     expect(count(box, /class="k-skel-box"/g)).toBe(1);
     expect(detail).toContain('data-inset=""');
     expect(detail).toContain('data-place="detail"');
+    const flow = renderToString(createElement(Loading, { place: "flow" }));
+    expect(flow).toContain('data-inset=""');
+    expect(flow).toContain('data-place="flow"');
   });
 
-  it('K1630-LIB-003 CSS：data-place="box" の中の棒の箱は枠線・余白・地を描かない。上下の余白の決まりは data-inset の 1 つだけ。place ごとの決まりは box の 1 つと detail の 2 つ（広い幅・767 以下）だけで、detail は左右と幅だけを持つ（上下の余白・色を足していない）', () => {
+  it('K1630-LIB-003 CSS：data-place="box" の中の棒の箱は枠線・余白・地を描かない。上下の余白の決まりは data-inset の 1 つだけ。place ごとの決まりは box の 1 つ・flow の 1 つ（左右の余白 0 だけ）と detail の 2 つ（広い幅・767 以下）だけで、detail は左右と幅だけを持つ（上下の余白・色を足していない）', () => {
     const css = readFileSync(join(WEB, "components/k/skeleton.css"), "utf8");
     const bare = /\.k-page-loading-body\[data-place="box"\] \.k-skel-box \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(bare).toContain("border: 0;");
@@ -296,11 +306,12 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
     const placed = [...rulesOf(css), ...rulesOf(placeCss)].filter((r) => /\[data-place/.test(r.sel));
     expect(placed.map((r) => `${r.media ? "narrow " : ""}${r.sel}`)).toEqual([
       '.k-page-loading-body[data-place="box"] .k-skel-box',
+      '.k-page-loading-body[data-inset][data-place="flow"]',
       '.k-page-loading-body[data-inset][data-place="detail"]',
       'narrow .k-page-loading-body[data-inset][data-place="detail"]',
     ]);
-    // skeleton.css に残る place の決まりは box の 1 つだけ・skeleton-place.css は detail の 2 つだけ（ほかの決まりを足していない）
-    expect(rulesOf(css).filter((r) => /\[data-place/.test(r.sel)).length).toBe(1);
+    // skeleton.css に残る place の決まりは box と flow の 2 つだけ・skeleton-place.css は detail の 2 つだけ（ほかの決まりを足していない）
+    expect(rulesOf(css).filter((r) => /\[data-place/.test(r.sel)).length).toBe(2);
     expect(rulesOf(placeCss).length).toBe(2);
     expect(css).not.toContain("@media (max-width");
     expect(placed.filter((r) => r.media).map((r) => r.media)).toEqual(["@media (max-width: 767px)"]);
@@ -311,8 +322,11 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
         .filter(Boolean)
         .sort();
     expect(props(placed[0]?.body ?? "")).toEqual(["background", "border", "border-radius", "padding"]);
-    expect(props(placed[1]?.body ?? "")).toEqual(["margin-inline", "max-width", "padding-inline"]);
-    expect(props(placed[2]?.body ?? "")).toEqual(["padding-left", "padding-right"]);
+    // flow は左右の余白を足さないだけ（上下は data-inset の決まりのまま・幅や色を持たない）
+    expect(props(placed[1]?.body ?? "")).toEqual(["padding-inline"]);
+    expect(valueOf(placed[1]?.body ?? "", "padding-inline")).toBe("0");
+    expect(props(placed[2]?.body ?? "")).toEqual(["margin-inline", "max-width", "padding-inline"]);
+    expect(props(placed[3]?.body ?? "")).toEqual(["padding-left", "padding-right"]);
     // 生の長さを書かない（トークンと倍の数だけ）
     for (const r of placed.slice(1)) expect(r.body, r.sel).not.toMatch(/\d(px|rem|em|%)/);
   });
@@ -326,7 +340,7 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
     expect({ files: Object.keys(PLACES).length, sites: total }).toEqual({ files: 66, sites: 84 });
   });
 
-  it('K1630-LIB-005 表で panel・box・detail と書いた所は、その数だけ place="panel"・place="box"・place="detail" を書いている。page の所は place を書いていない（置き方は表と 1 対 1）。前の書き方 inset を呼ぶ所は無い', () => {
+  it('K1630-LIB-005 表で panel・box・detail・flow と書いた所は、その数だけ place="panel"・place="box"・place="detail"・place="flow" を書いている。page の所は place を書いていない（置き方は表と 1 対 1）。前の書き方 inset を呼ぶ所は無い', () => {
     const bad: string[] = [];
     for (const [file, p] of Object.entries(PLACES)) {
       const src = readFileSync(join(WEB, file), "utf8");
@@ -335,7 +349,7 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
       if (JSON.stringify(wrote) !== JSON.stringify(want))
         bad.push(`${file}：表は ${holderOf(p)}（${JSON.stringify(want)}）・書いてあるのは ${JSON.stringify(wrote)}`);
       if (HOLDERS.reduce((a, h) => a + (p[h] ?? 0), 0) > p.n)
-        bad.push(`${file}：panel・box・detail の数が全部の数 ${p.n} を超えている`);
+        bad.push(`${file}：panel・box・detail・flow の数が全部の数 ${p.n} を超えている`);
       // 置く所は place で言う（余白だけを足す前の書き方 inset は、置く側の形を言わないので使わない）
       if (/<(?:LoadingBody|Loading)\b[^>]*\sinset[\s/>=]/.test(src)) bad.push(`${file}：inset を書いている`);
     }
@@ -354,7 +368,8 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
       "features/F7/gantt/gantt-chart.tsx",
       "features/F7/gantt/gantt-view.tsx",
     ]);
-    expect(by("panel")).toEqual(["features/F4/create-ticket/create-ticket.tsx", "features/F6/thread/panel.tsx"]);
+    expect(by("panel")).toEqual(["features/F4/create-ticket/create-ticket.tsx"]);
+    expect(by("flow")).toEqual(["features/F6/thread/panel.tsx"]);
   });
 
   it('K1630-LIB-006 窓の中（data-place="detail"）の左右と幅は、読み終えた詳細の列（notion.css の .k-nticket）と同じ式：広い幅は左右とも「溝＋md」・幅の上限も同じ・中央に置く。767 以下は左「溝＋xs」・右「md＋xs」（溝 --k-ngutter の中身を開いて比べる）', () => {
@@ -371,13 +386,11 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
     expect(narrowGutter, "767 以下の溝").not.toBe("");
     const DETAIL = '.k-page-loading-body[data-inset][data-place="detail"]';
     // 広い幅：.k-nticket の padding は「上 左右 下」
-    const [, sideWide] = valueOf(pick(notion, ".k-nticket", false), "padding").match(/^(\S+) (calc\(.+\)) (\S+)$/) ?? [
-      "",
-      "",
-    ];
+    const sideWide =
+      valueOf(pick(notion, ".k-nticket", false), "padding").match(/^(\S+) (calc\(.+\)) (\S+)$/)?.[2] ?? "";
     expect(sideWide, ".k-nticket の左右の余白（広い幅）").not.toBe("");
     const wide = pick(skel, DETAIL, false);
-    expect(valueOf(wide, "padding-inline")).toBe(open(sideWide ?? "", wideGutter));
+    expect(valueOf(wide, "padding-inline")).toBe(open(sideWide, wideGutter));
     expect(valueOf(wide, "max-width")).toBe(open(valueOf(pick(notion, ".k-nticket", false), "max-width"), wideGutter));
     expect(valueOf(wide, "margin-inline")).toBe("auto");
     expect(valueOf(pick(notion, ".k-nticket", false), "margin")).toBe("0 auto");
@@ -387,6 +400,28 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
     const narrow = pick(skel, DETAIL, true);
     expect(valueOf(narrow, "padding-right")).toBe(open(m?.[2] ?? "", narrowGutter));
     expect(valueOf(narrow, "padding-left")).toBe(open(m?.[4] ?? "", narrowGutter));
+  });
+
+  it('K1630-LIB-008 流れの箱の中（data-place="flow"）：置く側のやり取りの流れ（thread.css の .k-talk-thread）は上の余白 0・左右の余白をトークンで自分で持ち、幅で替える決まりで左右の余白を替えない。部品は左右の余白を足さない（棒の左右の端＝読み終えたやり取りの左右の端）。読み込み中は流れの箱のすぐ中に flow で置く', () => {
+    const thread = rulesOf(readFileSync(join(WEB, "features/F6/thread/thread.css"), "utf8")).filter(
+      (r) => r.sel === ".k-talk-thread",
+    );
+    const base = thread.filter((r) => r.media === "");
+    expect(base.length).toBe(1);
+    // 余白は「上 左右 下」：上は 0・左右はトークン
+    const pad = valueOf(base[0]?.body ?? "", "padding").split(" ");
+    expect(pad.length).toBe(3);
+    expect(pad[0]).toBe("0");
+    expect(pad[1]).toMatch(/^var\(--k-s-[a-z0-9]+\)$/);
+    // 幅で替える決まり・ほかの決まりは余白を替えない（替えたら読み込み中と読み終えた後で同じ箱なので端は動かないが、ここで気づく）
+    for (const r of thread.filter((x) => x.media !== "")) expect(r.body, r.media).not.toMatch(/padding/);
+    const skel = rulesOf(readFileSync(join(WEB, "components/k/skeleton.css"), "utf8"));
+    const flow = skel.filter((r) => r.sel === '.k-page-loading-body[data-inset][data-place="flow"]');
+    expect(flow.length).toBe(1);
+    expect(valueOf(flow[0]?.body ?? "", "padding-inline")).toBe("0");
+    // 読み込み中は流れの箱（読み終えた後・空・失敗と同じ箱）のすぐ中
+    const src = readFileSync(join(WEB, "features/F6/thread/panel.tsx"), "utf8");
+    expect(src).toMatch(/<div className="k-talk-thread">\s*<Loading place="flow" \/>\s*<\/div>/);
   });
 
   it("K1630-LIB-007 部品を通さない自前の待ち（書いてある aria-busy・字だけの「読み込んでいます」「読み込み中」）は、訳を書いた表 OWN の所だけ（表に無い所・数が違う所は赤。やり取りの欄・つながりのカード・見せる相手の小窓・共有の小窓・ガントの遅く読む間は共通の部品）", () => {

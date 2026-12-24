@@ -108,10 +108,11 @@ function TalkThread({
       {tl.failed ? (
         <ThreadFailed onRetry={tl.retry} />
       ) : tl.items === null ? (
-        // やり取りの欄（.k-talk）は余白の無い面・絞る帯のすぐ下（K-1630）。流れの箱（.k-talk-thread）の中に置き、
-        // 読む間も書く欄を下に留める（空・失敗のときと同じ箱。箱が無いと書く欄が棒のすぐ下へ上がる）
+        // 絞る帯のすぐ下（K-1630）。流れの箱（.k-talk-thread）の中に置き、読む間も書く欄を下に留める
+        // （空・失敗のときと同じ箱。箱が無いと書く欄が棒のすぐ下へ上がる）。流れの箱は左右の余白を自分で持つので
+        // 置く所は flow（左右の余白を重ねない。棒の箱の左右の端＝読み終えたやり取りの左右の端）
         <div className="k-talk-thread">
-          <Loading place="panel" />
+          <Loading place="flow" />
         </div>
       ) : tl.items.length === 0 ? (
         <ThreadEmpty />

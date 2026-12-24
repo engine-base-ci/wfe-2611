@@ -71,6 +71,11 @@
   border-radius: 0;
   background: transparent;
 }
+/* 左右の余白を置く側が持つ流れの箱（帯のすぐ下）の中に置くとき（place="flow"・K-1630）：左右の余白を足さない。
+   棒の箱の左右の端が、読み終えた中身の左右の端（置く側の箱の内側）と同じ所に来る。上下は data-inset の決まりのまま */
+.k-page-loading-body[data-inset][data-place="flow"] {
+  padding-inline: 0;
+}
 /* チケットの詳細が入る窓の中に置くとき（place="detail"）の左右と幅は skeleton-place.css（幅 767 以下の決まりを持つので分けてある・K-1630） */
 .k-skel-lines {
   display: flex;
