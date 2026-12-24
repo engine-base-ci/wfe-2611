@@ -87,7 +87,7 @@ const HITS: ListItem[] = [
   }),
   row({
     number: "EG-121",
-    title: "請求書の新しい項目を決める",
+    title: "請求書の新しい書式を決める",
     stage: "未着手",
     key: "todo",
     who: "佐藤",

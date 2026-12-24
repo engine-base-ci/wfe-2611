@@ -13,6 +13,7 @@ import {
   countTextOf,
   deepLabelOf,
   indentOf,
+  levelLabelOf,
   missingParentIds,
   toggleLabelOf,
   treeOf,
@@ -166,5 +167,25 @@ describe("開け閉めと件数", () => {
     expect(countTextOf(many, true)).toEqual({ main: "2,000 件まで（続きは出していません）", extra: "" });
     expect(countTextOf(many, false).main).toBe("2,000 件");
     expect(countTextOf(treeOf([]), false)).toEqual({ main: "0 件", extra: "" });
+  });
+
+  it("K1594-UN-013 上限で切れた先の親（plain）：ids で読んだ親を普通の行（ctx=false）として子の上に出す。条件に合う数（hits）は答えの行だけ・絞り込みの外の数（ctx）は 0。plain でなければ同じ親は ctx", () => {
+    const plain = treeOf([r("k", "m"), r("y")], [r("m", "g"), r("g")], true);
+    expect(shape(plain)).toEqual(["g:0", "m:1", "k:2", "y:0"]);
+    expect(plain.rows.every((x) => !x.ctx)).toBe(true);
+    expect(plain.hits).toBe(2);
+    expect(plain.ctx).toBe(0);
+    expect([...plain.parents].sort()).toEqual(["g", "m"]);
+    expect(countTextOf(plain, true)).toEqual({ main: "2 件まで（続きは出していません）", extra: "" });
+    const faded = treeOf([r("k", "m"), r("y")], [r("m", "g"), r("g")]);
+    expect(shape(faded)).toEqual(["g:0*", "m:1*", "k:2", "y:0"]);
+    expect(faded.ctx).toBe(2);
+    // plain でも、答えの行の祖先でない ids の行は出さない
+    expect(ids(treeOf([r("y")], [r("z")], true))).toEqual(["y"]);
+  });
+
+  it("K1594-UN-014 段の読み上げの字（levelLabelOf）：2・3 段目だけ「2 段目」「3 段目」。1 段目と、見える字「n 段目」が出る 4 段目からは空（2 回読まない）", () => {
+    expect([0, 1, 2, 3, 4].map(levelLabelOf)).toEqual(["", "2 段目", "3 段目", "", ""]);
+    for (const d of [0, 1, 2, 3, 4]) expect(levelLabelOf(d) !== "" && deepLabelOf(d) !== "").toBe(false);
   });
 });

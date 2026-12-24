@@ -6,7 +6,20 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { kPick } from "../_lib/kselect";
-import { SALES, gate, idOf, item, mockList, ok, open, overflowX, rowsOf, table, type ListMock } from "./list-mock";
+import {
+  SALES,
+  gate,
+  idOf,
+  item,
+  mockList,
+  ok,
+  open,
+  overflowX,
+  rowsOf,
+  table,
+  views,
+  type ListMock,
+} from "./list-mock";
 import { closeBtn, expectClosed, expectPeek } from "./peek-kit";
 
 const ALL = "/tickets?view=all";
@@ -74,7 +87,7 @@ const groupBtn = (dlg: Locator, name: string): Locator =>
   dlg.getByRole("group", { name: "まとめる", exact: true }).getByRole("button", { name, exact: true });
 
 for (const path of [ALL, SCOPED]) {
-  test(`K1594-UI-001 ${path} 絞り込みなし：親 → 子 → 孫の段で並ぶ（子が先に来る親は上）。行に段（data-level 1〜3・字下げ data-depth 0〜2）・親の題名の列につまみ（aria-expanded=true・aria-controls が子の行の id）と「子 N」。件数は「8 件」。口は limit=100 の 1 回で ids は呼ばない。表は table のまま`, async ({
+  test(`K1594-UI-001 ${path} 絞り込みなし：親 → 子 → 孫の段で並ぶ（子が先に来る親は上）。行に段（data-level 1〜3・字下げ data-depth 0〜2）・親の題名の列につまみ（aria-expanded=true・aria-controls は最初の子の行の id 1 つ）と「子 N」。2・3 段目の行は読み上げに「2 段目」「3 段目」（sr-only）。件数は「8 件」。口は limit=100 の 1 回で ids は呼ばない。表は table のまま`, async ({
     page,
   }) => {
     const m = await setup(page);
@@ -98,16 +111,19 @@ for (const path of [ALL, SCOPED]) {
       const tg = toggleOf(page, number);
       await expect(tg, number).toHaveAttribute("aria-expanded", "true");
       await expect(tg, number).toHaveAccessibleName(`${number} の子 ${kids.length} 件を閉じる`);
-      const controls = ((await tg.getAttribute("aria-controls")) ?? "").split(" ");
-      const want = await Promise.all(kids.map((k) => rowOf(page, k).getAttribute("id")));
-      expect(controls, number).toEqual(want);
-      expect(
-        want.every((id) => id !== null && id !== ""),
-        number,
-      ).toBe(true);
+      // aria-controls は最初の子の行 1 つだけ（子の数だけ id を並べない）
+      const first = await rowOf(page, kids[0]).getAttribute("id");
+      expect(first, number).toBeTruthy();
+      await expect(tg, number).toHaveAttribute("aria-controls", first!);
       await expect(rowOf(page, number).locator(".k-list-tree-kids"), number).toHaveText(`子 ${kids.length} 件`);
     }
     await expect(rowOf(page, "EG-140").locator(".k-list-tree-kids")).toHaveCount(0);
+    // 段の読み上げ：2・3 段目だけ（1 段目には付けない。字は題名のリンクの前）
+    const levelOf = (n: string) => rowOf(page, n).locator(".k-list-tree-line > .sr-only");
+    await expect(levelOf("EG-104")).toHaveText("2 段目");
+    await expect(levelOf("EG-113")).toHaveText("3 段目");
+    await expect(levelOf("EG-100")).toHaveCount(0);
+    await expect(levelOf("EG-140")).toHaveCount(0);
     await expect(count(page)).toHaveText("8 件");
     await expect(table(page).locator("tr[data-ctx]")).toHaveCount(0);
     await expect(table(page).getByRole("checkbox")).toHaveCount(8);
@@ -122,7 +138,7 @@ for (const path of [ALL, SCOPED]) {
   });
 }
 
-test("K1594-UI-002 つまみを押して開け閉め：閉じた親の子と孫の行は消え（tr を出さない）、aria-expanded=false・名前は「…を開く」・「子 N」は残る。親を開き直しても、中で閉じた子は閉じたまま（この画面の間は覚える）。口は読み直さない", async ({
+test("K1594-UI-002 つまみを押して開け閉め：閉じた親の子と孫の行は消え（tr を出さない）、aria-expanded=false・aria-controls は付けない（指す行が無い）・名前は「…を開く」・「子 N」は残る。親を開き直しても、中で閉じた子は閉じたまま（この画面の間は覚える）。口は読み直さない", async ({
   page,
 }) => {
   const m = await setup(page);
@@ -133,6 +149,7 @@ test("K1594-UI-002 つまみを押して開け閉め：閉じた親の子と孫�
   expect(await numbers(page)).toEqual(["EG-100", "EG-104", "EG-106", "EG-121", "EG-140", "EG-130"]);
   await expect(toggleOf(page, "EG-104")).toHaveAttribute("aria-expanded", "false");
   await expect(toggleOf(page, "EG-104")).toHaveAccessibleName("EG-104 の子 2 件を開く");
+  await expect(toggleOf(page, "EG-104")).not.toHaveAttribute("aria-controls");
   await expect(rowOf(page, "EG-104").locator(".k-list-tree-kids")).toHaveText("子 2 件");
   await toggleOf(page, "EG-100").click();
   expect(await numbers(page)).toEqual(["EG-100", "EG-140", "EG-130"]);
@@ -141,6 +158,10 @@ test("K1594-UI-002 つまみを押して開け閉め：閉じた親の子と孫�
   await expect(toggleOf(page, "EG-104")).toHaveAttribute("aria-expanded", "false");
   await toggleOf(page, "EG-104").click();
   expect(await numbers(page)).toEqual(TREE_ORDER);
+  await expect(toggleOf(page, "EG-104")).toHaveAttribute(
+    "aria-controls",
+    (await rowOf(page, "EG-113").getAttribute("id"))!,
+  );
   // 件数は開け閉めで変わらない
   await expect(count(page)).toHaveText("8 件");
   expect(m.listCalls.length).toBe(calls);
@@ -341,7 +362,7 @@ test("K1594-UI-009 子だけ（答えが子と孫だけ）：答えに無い一�
   await expect(count(p2)).toHaveText("3 件");
 });
 
-test("K1594-UI-010 0 件：言葉で絞って 0 件は前と同じ「条件に合うチケットはありません」（表は出さない・ids の口は呼ばない・薄い親だけが残る形は作らない）", async ({
+test("K1594-UI-010 0 件：言葉で絞って 0 件は、見出しだけの表（行は無い）・件数「0 件」・一言「条件に合うチケットはありません」。「すべて閉じる」は出さない・ids の口は呼ばない・薄い親だけが残る形は作らない", async ({
   page,
 }) => {
   const m = await setup(page, { rows: (q) => (q.get("q") ? [] : FAMILY) });
@@ -350,10 +371,17 @@ test("K1594-UI-010 0 件：言葉で絞って 0 件は前と同じ「条件に�
   await page.getByRole("searchbox", { name: "題名か番号で絞る" }).fill("どこにも無い言葉");
   await expect(page.getByText("条件に合うチケットはありません")).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(0);
+  // 見出しだけの表（下絵の 0 件の形）：表は木のまま出て、見出しの行が見える。本文の行は 1 つも無い
+  await expect(table(page)).toHaveAttribute("data-tree", "");
+  await expect(table(page).locator("thead th").filter({ hasText: "題名" })).toBeVisible();
+  await expect(table(page).locator("tbody tr")).toHaveCount(0);
+  await expect(count(page)).toHaveText("0 件");
+  await expect(allBtn(page)).toHaveCount(0);
+  await expect(table(page).locator("tr[data-ctx]")).toHaveCount(0);
   expect(idsCalls(m)).toHaveLength(0);
 });
 
-test("K1594-UI-011 読み込み中：2 ページ目と親の読みが届くまで行を描かない（途中で半端な木を出さない）。全部届いたら 1 回で木を出す（101 件＋薄い親 1 件）", async ({
+test("K1594-UI-011 読み込み中：2 ページ目と親の読みが届くまで行を描かず、表の形の棒（読み込み中）を出したまま（途中で半端な木を出さない）。全部届いたら 1 回で木を出す（101 件＋薄い親 1 件）", async ({
   page,
 }) => {
   const second = gate();
@@ -373,13 +401,18 @@ test("K1594-UI-011 読み込み中：2 ページ目と親の読みが届くま�
     },
   });
   await open(page, ALL);
+  // 「行が 0」だけでは、まだ何も描いていないときも通る。読み込み中の棒が見えている（＝画面は待っている）ことを一緒に見る
+  const loading = page.locator('.k-list-main .k-page-loading-body[data-state="loading"]');
   await expect.poll(() => m.listCalls.some((q) => q.get("cursor") === "c1")).toBe(true);
-  await expect(rowsOf(page)).toHaveCount(0);
+  await expect(loading).toBeVisible();
+  await expect(table(page)).toHaveCount(0);
   second.open();
   await expect.poll(() => idsCalls(m).length).toBe(1);
-  await expect(rowsOf(page)).toHaveCount(0);
+  await expect(loading).toBeVisible();
+  await expect(table(page)).toHaveCount(0);
   parents.open();
   await expect(rowsOf(page)).toHaveCount(102);
+  await expect(loading).toHaveCount(0);
   await expect(count(page)).toHaveText("101 件（ほかに絞り込みの外の親 1 件）");
   await expect(rowsOf(page).last()).toContainText("料金ページを作り直す");
   expect(rowCalls(m).map((q) => q.get("limit"))).toEqual(["100", "100"]);
@@ -433,6 +466,13 @@ test("K1594-UI-013 2,000 件を超えた：口が何回でも next_cursor を返
   expect(rowCalls(m)).toHaveLength(20);
   expect(idsCalls(m)).toHaveLength(0);
   await expect(page.getByRole("status").filter({ hasText: CAP_NOTE })).toHaveCount(1);
+  // 一言は表の箱の中の帯（道具の行の上）
+  const note = page.locator(".k-list-panel > .k-list-tree-note");
+  await expect(note).toHaveText(CAP_NOTE);
+  await expect(note.locator("svg")).toBeVisible();
+  const noteBottom = await note.evaluate((e) => e.getBoundingClientRect().bottom);
+  const toolsTop = await tools(page).evaluate((e) => e.getBoundingClientRect().top);
+  expect(noteBottom).toBeLessThanOrEqual(toolsTop + 0.5);
   await expect(count(page)).toHaveText("2,000 件まで（続きは出していません）");
   await expect(page.getByRole("button", { name: "もっと見る" })).toHaveCount(0);
   const marks = await page.evaluate(
@@ -501,7 +541,7 @@ test("K1594-UI-014 表示設定の「まとめる」：はじめは「親子」�
   expect(await page.evaluate((k) => window.localStorage.getItem(k), GROUP_KEY)).toBe("family");
 });
 
-test("K1594-UI-015 自分に関わるものは木にしない：「まとめる＝親子」のままでも /tickets（自分に関わるもの）の口は前のまま（limit=100 で全部読まない・ids を呼ばない）で、表につまみも段も無い", async ({
+test("K1594-UI-015 自分に関わるものは木にしない：「まとめる＝親子」のままでも /tickets（自分に関わるもの）の口は前のまま（limit=50 の 1 回・limit=100 で全部読まない・ids を呼ばない）で、表につまみも段も無い", async ({
   page,
 }) => {
   const m = await setup(page);
@@ -512,9 +552,10 @@ test("K1594-UI-015 自分に関わるものは木にしない：「まとめる�
   await expect(table(page).locator("tr[data-level]")).toHaveCount(0);
   expect(idsCalls(m)).toHaveLength(0);
   expect(m.listCalls.every((q) => q.get("view") === "mine")).toBe(true);
+  expect(m.listCalls.map((q) => q.get("limit"))).toEqual(["50"]);
 });
 
-test("K1594-UI-016 窓で開いている行：開いている行（EG-113）が閉じた親の下にあるとき、戻る・進むでその行の窓が開くと、親（EG-100・EG-104）が開いて行が見える（data-open）", async ({
+test("K1594-UI-016 窓で開いている行：開いている行（EG-113）が 2 段とも閉じた親の下にあるとき、戻る・進むでその行の窓が開くと、親（EG-100・EG-104）が両方開いて行が見える（data-open）。窓を開いたまま親を閉じ直せる（開き直さない）", async ({
   page,
 }) => {
   await setup(page);
@@ -525,6 +566,9 @@ test("K1594-UI-016 窓で開いている行：開いている行（EG-113）が�
   await expect(page).toHaveURL(/open=EG-113/);
   await page.goBack();
   await expectClosed(page);
+  // 2 段とも閉じる（中の EG-104 を閉じてから、上の EG-100 を閉じる）
+  await toggleOf(page, "EG-104").click();
+  await expect(toggleOf(page, "EG-104")).toHaveAttribute("aria-expanded", "false");
   await toggleOf(page, "EG-100").click();
   await expect(rowsOf(page)).toHaveCount(3);
   await page.goForward();
@@ -532,10 +576,18 @@ test("K1594-UI-016 窓で開いている行：開いている行（EG-113）が�
   await expect(rowOf(page, "EG-113")).toHaveAttribute("data-open", "true");
   await expect(toggleOf(page, "EG-100")).toHaveAttribute("aria-expanded", "true");
   await expect(toggleOf(page, "EG-104")).toHaveAttribute("aria-expanded", "true");
+  // 開いていない枝（EG-106）は開いたまま・ほかの行に印は付かない
+  await expect(table(page).locator("tr[data-open]")).toHaveCount(1);
+  // 窓を開いたまま閉じ直す：閉じたまま（窓の行のために開き直さない）。窓は開いたまま
+  await toggleOf(page, "EG-100").dispatchEvent("click");
+  await expect(toggleOf(page, "EG-100")).toHaveAttribute("aria-expanded", "false");
+  await expect(rowsOf(page)).toHaveCount(3);
+  await expectPeek(page, "side");
+  await expect(toggleOf(page, "EG-100")).toHaveAttribute("aria-expanded", "false");
 });
 
 for (const w of [320, 375, 1280] as const) {
-  test(`K1594-UI-017 幅 ${w}：頁は横にあふれず、表の箱（.k-list-scroll）は画面の中。${w < 768 ? "題名の列は選ぶ印のすぐ後・字下げは 1 段 12（2 段で止まる）・札「絞り込みの外」は印だけ（読み上げの字は残る）・件数の補足は出さない" : "列の並びは前のまま（番号が先）・字下げは 1 段 20・札に字が見える"}。題名の列の中の物（つまみ・題名・子の数・札）は重ならず、つまみと題名のリンクは 24px 以上`, async ({
+  test(`K1594-UI-017 幅 ${w}：頁は横にあふれず、表の箱（.k-list-scroll）は画面の中。${w < 768 ? "列は 題名 → 番号 → 種別 の順（題名は選ぶ印のすぐ後）・字下げは 1 段 12（2 段で止まる）・札「絞り込みの外」は印だけ（読み上げの字は残る）・件数の補足・「まとめて操作」「CSV で取り込む」・ガントのタブは出さない・つまみの押せる範囲は 44×44（見た目は 24）" : "列の並びは前のまま（番号 → 題名）・字下げは 1 段 20・札に字が見える・「まとめて操作」「CSV で取り込む」・ガントのタブが見える"}。題名の列の中の物（つまみ・題名・子の数・札）は重ならず、つまみと題名のリンクは 24px 以上`, async ({
     page,
   }) => {
     const phone = w < 768;
@@ -551,17 +603,56 @@ for (const w of [320, 375, 1280] as const) {
     expect(card.right).toBeLessThanOrEqual(w);
     // 列の並び
     const heads = (await table(page).locator("thead th").allInnerTexts()).map((s) => s.trim()).filter(Boolean);
-    expect(heads.indexOf("題名") < heads.indexOf("番号")).toBe(phone);
+    expect(heads.slice(0, 3)).toEqual(phone ? ["題名", "番号", "種別"] : ["番号", "題名", "種別"]);
+    // スマホでは出さない道具とタブ（下絵の hide-ph）
+    for (const name of ["まとめて操作", "CSV で取り込む"]) {
+      const tool = tools(page).getByText(name, { exact: true });
+      if (phone) await expect(tool, name).toBeHidden();
+      else await expect(tool, name).toBeVisible();
+    }
+    const gantt = views(page).locator('[data-view="gantt"]');
+    if (phone) await expect(gantt).toBeHidden();
+    else await expect(gantt).toBeVisible();
+    await expect(tools(page).getByRole("button", { name: "表示設定" })).toBeVisible();
+    await expect(allBtn(page)).toBeVisible();
+    // 「すべて閉じる」の絵は 14px
+    expect(
+      await allBtn(page)
+        .locator("svg")
+        .evaluate((e) => Math.round(e.getBoundingClientRect().width)),
+    ).toBe(14);
+    // つまみ：見た目は 24×24。スマホは押せる範囲（::after）が 44×44
+    const hit = await toggleOf(page, "EG-104").evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const a = getComputedStyle(e, "::after");
+      return {
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+        content: a.content,
+        aw: parseFloat(a.width),
+        ah: parseFloat(a.height),
+      };
+    });
+    expect([hit.w, hit.h]).toEqual([24, 24]);
+    if (phone) {
+      expect(hit.aw).toBeGreaterThanOrEqual(44);
+      expect(hit.ah).toBeGreaterThanOrEqual(44);
+    } else expect(hit.content).toBe("none");
+    // 表の箱は縦に動かない（押せる範囲のはみ出しで縦の送りを作らない）
+    expect(await page.locator(".k-list-scroll").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(
+      0,
+    );
     // 字下げ：段ごとの幅（EG-100 → EG-104 → EG-113）
     const indentOf = (n: string) =>
       rowOf(page, n)
         .locator(".k-list-tree-indent")
         .evaluate((e) => e.getBoundingClientRect().width);
+    // 幅は小数で揺れることがあるので、決めた値から 0.5px より近いことを見る（ちょうどの数では比べない）
     const step = phone ? 12 : 20;
-    expect(await indentOf("EG-100")).toBe(0);
-    expect(await indentOf("EG-104")).toBe(step);
-    expect(await indentOf("EG-113")).toBe(step * 2);
-    expect(await indentOf("EG-140")).toBe(0);
+    expect(await indentOf("EG-100")).toBeCloseTo(0, 0);
+    expect(await indentOf("EG-104")).toBeCloseTo(step, 0);
+    expect(await indentOf("EG-113")).toBeCloseTo(step * 2, 0);
+    expect(await indentOf("EG-140")).toBeCloseTo(0, 0);
     // 札と件数の補足
     const label = rowOf(page, "EG-104").locator(".k-list-tree-ctx-label");
     if (phone) await expect(label).toBeHidden();
@@ -589,7 +680,9 @@ for (const w of [320, 375, 1280] as const) {
         }
         const name = row.querySelector(".k-list-number")?.textContent ?? "?";
         const c = cell.getBoundingClientRect();
+        // 読み上げだけの字（sr-only・場所を取らない）は並びに数えない
         const parts = [...line.children]
+          .filter((e) => !e.classList.contains("sr-only"))
           .map((e) => ({ cls: e.className, r: e.getBoundingClientRect() }))
           .filter((p) => p.r.width > 0);
         for (let i = 1; i < parts.length; i++)

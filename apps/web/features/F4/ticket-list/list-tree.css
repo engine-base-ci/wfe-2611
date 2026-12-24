@@ -6,6 +6,7 @@
 
 /* ---- 題名の列の中の並び（字下げ → つまみ → 題名 → 子の数 → n 段目 → 絞り込みの外） ---- */
 .k-list-tree-line {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--k-c-list-tree-gap);
@@ -44,6 +45,7 @@
   place-items: center;
   padding: 0;
   border: 0;
+  position: relative;
   border-radius: var(--k-c-list-tree-toggle-radius);
   background: transparent;
   color: var(--k-on-surface-variant);
@@ -56,10 +58,16 @@
 .k-list-tree-toggle svg {
   width: var(--k-c-list-tree-toggle-width);
   height: var(--k-c-list-tree-toggle-height);
+  transition: transform 0.12s;
 }
-/* 開いている親は下向き（右向きの矢印を 90 度まわす） */
+/* 開いている親は下向き（右向きの矢印を 90 度まわす）。動きを減らす設定では回る動きを止める（向きだけ替わる） */
 .k-list-tree-toggle[aria-expanded="true"] svg {
   transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-list-tree-toggle svg {
+    transition: none;
+  }
 }
 /* 子の数「子 N」 */
 .k-list-tree-kids {
@@ -74,6 +82,7 @@
   background: var(--k-c-list-tree-kids-bg);
   color: var(--k-c-list-tree-kids-fg);
   font-size: var(--k-text-label-md);
+  line-height: var(--k-c-list-tree-kids-lh);
 }
 .k-list-tree-deep {
   flex: none;
@@ -102,12 +111,13 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: calc(var(--k-s-xs) / 2);
-  padding: 0 var(--k-s-xs);
+  gap: var(--k-c-list-tree-ctx-gap);
+  padding: var(--k-c-list-tree-ctx-pad);
   border: var(--k-c-state-empty-border);
   border-radius: var(--k-r-full);
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-label-md);
+  line-height: var(--k-c-list-tree-ctx-lh);
 }
 .k-list-tree-ctx svg {
   flex: none;
@@ -115,21 +125,56 @@
   height: var(--k-c-list-tree-ctx-icon-height);
 }
 
-/* ---- 表の上：上限で止めた一言・件数の「ほかに絞り込みの外の親 N 件」 ---- */
+/* ---- 表の箱の中：上限で止めた一言の帯（道具の行の上）・読み直しの失敗の知らせ・「すべて閉じる／開く」の絵 ---- */
 .k-list-tree-note {
-  padding: var(--k-s-sm) var(--k-s-md) 0;
+  display: flex;
+  align-items: center;
+  gap: var(--k-c-list-tree-note-gap);
+  margin: 0;
+  padding: var(--k-c-list-tree-note-pad);
+  border-bottom: var(--k-c-list-tree-note-border-bottom);
+  background: var(--k-c-list-tree-note-bg);
+  color: var(--k-c-list-tree-note-fg);
+  font-size: var(--k-text-body-sm);
+}
+.k-list-tree-note > svg {
+  flex: none;
+  width: var(--k-c-list-tree-note-width);
+  height: var(--k-c-list-tree-note-height);
+}
+.k-list-tree-fail {
+  border-bottom: var(--k-c-list-tree-note-border-bottom);
 }
 .k-list-tree-all > svg {
   flex: none;
-  width: var(--k-c-list-tree-toggle-width);
-  height: var(--k-c-list-tree-toggle-height);
+  width: var(--k-c-list-tree-all-icon-width);
+  height: var(--k-c-list-tree-all-icon-height);
   margin-right: var(--k-s-xs);
 }
 
-/* ---- スマホの幅（767 以下）：字下げは 1 段 12（2 段で止める）・題名の列は 240 で切る・点線の札は印だけ（読み上げは字のまま）・件数の補足は出さない ---- */
+/* ---- スマホの幅（767 以下）：字下げは 1 段 12（2 段で止める）・題名の列は 240 で切る・点線の札は印だけ（読み上げは字のまま）・件数の補足は出さない・
+   「まとめて操作」「CSV で取り込む」は出さない（下絵の hide-ph）・つまみの押せる範囲は 44×44（見た目は 24 のまま） ---- */
 @media (max-width: 767px) {
+  /* 題名の「…」は中の行（k-list-tree-line の中のリンク）が切る。列の箱は切らない（つまみの押せる範囲を列の箱で切らない） */
   .k-list-table[data-tree] .k-list-title-cell {
     max-width: var(--k-c-list-tree-title-phone-width);
+    overflow: visible;
+  }
+  /* 押せる範囲：つまみの真ん中に 44×44 の見えない面を重ねる（上下にはみ出す分で表の箱に縦の動きを作らない） */
+  .k-list-tree-toggle::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--k-c-list-target-height) - var(--k-c-list-tree-toggle-phone-height)) / 2)
+      calc((var(--k-c-list-target-height) - var(--k-c-list-tree-toggle-phone-width)) / 2);
+  }
+  .k-list-scroll:has(.k-list-table[data-tree]) {
+    overflow-y: hidden;
+  }
+  .k-list-tree-ctx {
+    padding: var(--k-c-list-tree-ctx-phone-pad);
+  }
+  .k-list-tool.k-list-tree-hide-phone {
+    display: none;
   }
   .k-list-table tr[data-depth="1"] .k-list-tree-indent {
     width: var(--k-c-list-tree-phone-width);

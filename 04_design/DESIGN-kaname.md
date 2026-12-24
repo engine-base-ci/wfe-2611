@@ -1498,16 +1498,37 @@ components:
     width: "12px"
   list-tree-title-phone: # 木：スマホの題名の列の幅の上限（240・越えたら「…」・K-1594）
     width: "240px"
-  list-tree-toggle:     # 木の開け閉めのつまみ（押せる面は list-target の 24×24・角丸 sm・矢印の絵 16。「すべて閉じる／開く」の絵も同じ 16・K-1594）
+  list-tree-toggle:     # 木の開け閉めのつまみ（押せる面は list-target の 24×24・角丸 sm・矢印の絵 16・K-1594）
     width: "16px"
     height: "16px"
     rounded: "{rounded.sm}"
-  list-tree-kids:       # 木：子の数「子 N」（淡い地・丸・高さ 18・左右 6・K-1594）
+  list-tree-toggle-phone: # 木：スマホ（767 以下）のつまみの押せる範囲（44×44・見た目は 24 のまま・K-1594）
+    width: "44px"
+    height: "44px"
+  list-tree-all-icon:   # 木：「すべて閉じる／開く」の絵（14・下絵 tickets-list-tree の .tool svg・K-1594）
+    width: "14px"
+    height: "14px"
+  list-tree-kids:       # 木：子の数「子 N」（淡い地・丸・高さ 18・行の高さ 18・左右 6・K-1594）
     backgroundColor: "{colors.surface-variant}"
     textColor: "{colors.on-surface-variant}"
     rounded: "{rounded.full}"
     height: "18px"
+    lineHeight: "18px"
     padding: "0 6px"
+  list-tree-ctx:        # 木：札「絞り込みの外」（左右 6・印と字の間 2・行の高さ 16。線はガントの案 A と同じ state-empty の点線・K-1594）
+    padding: "0 6px"
+    gap: "2px"
+    lineHeight: "16px"
+  list-tree-ctx-phone:  # 木：スマホの札「絞り込みの外」（印だけ・左右 4・K-1594）
+    padding: "0 4px"
+  list-tree-note:       # 木：上限で止めた一言の帯（表の箱の中・道具の行の上。淡い primary の地・下に線・余白 6 12・印 14・K-1594）
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary}"
+    borderBottom: "1px solid {colors.line}"
+    padding: "6px 12px"
+    gap: "6px"
+    width: "14px"
+    height: "14px"
   list-tree-ctx-icon:   # 木：札「絞り込みの外」の印の大きさ（10・札の線と字はガントの案 A と同じ state-empty の点線・K-1594）
     width: "10px"
     height: "10px"

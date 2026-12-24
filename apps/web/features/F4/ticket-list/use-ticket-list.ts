@@ -7,14 +7,18 @@
 //   K-252：一覧（全部）とグループの一覧は、言葉（q・打った字のまま）とグループ（scope_id）を口に渡す。言葉を替えたときは
 //     読んだ行を残したまま読み直し（言葉の欄を消さない）、遅れて届いた前の言葉の答えでは描かない。言葉かグループで 0 件なら はじめて にしない
 //   K-1594：一覧・グループの一覧を親子の木で出すとき（filter.tree）は、全部の行（2,000 件まで）と絞り込みの外の親を読んでから描く
-//     （list-read-all.ts・「もっと見る」は無い＝next は null）。途中で失敗したら読んだ分も出さずに失敗の形。木にしないときは今までどおり 50 件ずつ
+//     （list-read-all.ts・「もっと見る」は無い＝next は null）。途中で失敗したら読んだ分も出さずに失敗の形。木にしないときは今までどおり 50 件ずつ。
+//     読み直すたびに前の読みを止める（AbortController・画面を離れたときも）。止めた読みは失敗にしない。
+//     429 は待つ秒（retry_after_sec）を持ち、画面はその間「もう一度」を押せなくする。
+//     前の行を残した読み直しが続きのページ・親の読みで失敗したら、前の行を残して知らせる（reloadError・一覧全体を失敗の形に替えない）。
+//     窓から消した・元に戻した行は、その行だけ読み直して手元の行と差し替える（refresh・全部は読み直さない）
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
-import { call, type CallResult } from "@/lib/api/call";
+import { call, type CallErr, type CallResult } from "@/lib/api/call";
 import type { OpName } from "@kaname/contracts";
 import { APPROVALS_KEY, ONCE, readApprovals, type ApprovalsAnswer } from "../create-ticket/ticket-shell";
-import { readAllTickets } from "./list-read-all";
+import { readAllTickets, readPatch, type ReadFail } from "./list-read-all";
 
 export type ListView = "mine" | "all" | "overview" | "calendar" | "gantt";
 
@@ -70,16 +74,24 @@ export const LIST_RESTART = "E-LST-001";
 
 export type ListState =
   | { state: "loading" }
-  | { state: "error"; code: string }
+  /** waitSec：送りすぎ（429）で待つ秒。その間は「もう一度」を押せない */
+  | { state: "error"; code: string; waitSec?: number }
   /** first：会社にチケットが 1 枚も無い（はじめて・キャンバス OnHome）。
-   *  tree：親子の木で出す読み（全部の行を読んだ・K-1594）。parents は絞り込みの外の親・capped は 2,000 件で止めた */
+   *  tree：親子の木で出す読み（全部の行を読んだ・K-1594）。parents は ids で読んだ親・capped は 2,000 件で止めた・
+   *    plain は parents を普通の行として出す（絞り込みが無く上限で切れた先の親。薄くしない） */
   | {
       state: "ok";
       rows: ListItem[];
       next: string | null;
       first: boolean;
-      tree?: { parents: ListItem[]; capped: boolean };
+      tree?: { parents: ListItem[]; capped: boolean; plain: boolean };
     };
+
+/** 読み直しの失敗（前の行を残したまま知らせる）。waitSec は 429 で待つ秒（無ければ null） */
+export interface ReloadError {
+  code: string;
+  waitSec: number | null;
+}
 
 /** 口を呼び、届かなかった（ネットが切れた）ときも答えの形にする */
 async function safeCall<K extends OpName>(run: () => Promise<CallResult<K>>): Promise<CallResult<K> | null> {
@@ -92,6 +104,10 @@ async function safeCall<K extends OpName>(run: () => Promise<CallResult<K>>): Pr
 
 const codeOf = <K extends OpName>(r: CallResult<K> | null): string =>
   r === null || r.ok ? PAGE_ERROR.loadFailed : errorCodeOf(r);
+/** 送りすぎ（429）なら待つ秒（口が秒を返さなければ 60）。ほかは null */
+const WAIT_SEC = 60;
+const waitOf = (r: CallErr | null): number | null =>
+  r?.kind === "rate_limited" ? (r.retryAfterSec ?? WAIT_SEC) : null;
 
 const listOf = (data: unknown): ListItem[] => (Array.isArray(data) ? (data as ListItem[]) : []);
 const nextOf = (meta: Record<string, unknown>): string | null =>
@@ -105,6 +121,12 @@ async function companyIsEmpty(): Promise<boolean | null> {
   return r?.kind === "unauthenticated" ? null : false;
 }
 
+/** その行だけの読み直しの失敗を知らせる（止めた読み・入り直しは知らせない。行は前のまま） */
+function noteFail(res: ReadFail, set: (e: ReloadError) => void): void {
+  if (res.aborted || res.result?.kind === "unauthenticated") return;
+  set({ code: codeOf(res.result), waitSec: waitOf(res.result) });
+}
+
 export interface TicketList {
   list: ListState;
   /** 次の分を読んでいる間 */
@@ -113,7 +135,11 @@ export interface TicketList {
   moreError: string | null;
   /** 読んだ行を残したまま読み直している（言葉を替えた直後。この間は「もっと見る」を受けない・K252-UI-020） */
   reloading: boolean;
+  /** 前の行を残した読み直し・その行だけの読み直しが失敗した（行は前のまま・K-1594）。無ければ null */
+  reloadError: ReloadError | null;
   reload: () => void;
+  /** その行だけ読み直す（窓から消した・元に戻した行の id）。木でないときは全部読み直す */
+  refresh: (ids: readonly string[]) => void;
   loadMore: () => void;
   /** 一覧の答えの meta.counts（最初の答えで決める・次の分では持ち直さない）。無ければ null */
   counts: Counts | null;
@@ -177,7 +203,14 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
   /** 今の見え方とグループ（言葉だけを替えたときは、読んだ行を残して読み直す） */
   const shown = useRef<string | null>(null);
   const okNow = useRef(false);
+  /** 今の一覧（その行だけの読み直しが、呼ばれた時の手元の行を読む） */
+  const latest = useRef<ListState>(list);
   const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<ReloadError | null>(null);
+  /** 今の読みを止める手（次の読み直し・画面を離れたときに止める） */
+  const abort = useRef<AbortController | null>(null);
+  // 絞り込み（言葉・グループ・帯の欄）が何も無い。並べ方（sort）は絞り込みに数えない
+  const unfiltered = q === "" && scopeId === null && Object.keys(extra ?? {}).every((k) => k === "sort");
   /** 今の問い合わせ（見え方・言葉・グループ）。続きの答えは、始めた時と今が同じときだけ描く */
   const asked = useRef("");
   asked.current = `${view}|${q}|${scopeId ?? ""}|${extraSig}|${tree ? "tree" : "flat"}`;
@@ -199,20 +232,29 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
     busy.current = false;
     setLoadingMore(false);
     setMoreError(null);
+    setReloadError(null);
     if (!keep) setList({ state: "loading" });
     setReloading(keep);
+    // 前の読みを止める（言葉・並べ方・まとめるを替えるたびに、古い木の読み＝何十回もの口を最後まで走らせない。平らな 1 回の口は前のとおり印で見分ける）
+    abort.current?.abort();
+    const stop = new AbortController();
+    abort.current = stop;
     void (async () => {
       const f = { q, scopeId, ...(extra ? { extra } : {}) };
       // 木：全部の行と絞り込みの外の親を読み終えてから描く（途中の失敗は読んだ分も出さない）
-      const all = tree ? await readAllTickets(baseQueryOf(view, f)) : null;
+      const all = tree ? await readAllTickets(baseQueryOf(view, f), stop.signal) : null;
       const r = all
         ? null
         : await safeCall(() => call("listTickets", { query: queryOf(view, f), screenId: "tickets" }));
-      if (mine !== seq.current) return; // 後から切り替えた見え方の答えだけを描く
+      if (mine !== seq.current || stop.signal.aborted) return; // 後から切り替えた見え方の答えだけを描く・止めた読みは描かない
       setReloading(false);
       const failed = all ? (all.ok ? undefined : all.result) : r?.ok ? undefined : r;
       if (failed !== undefined) {
-        if (failed?.kind !== "unauthenticated") setList({ state: "error", code: codeOf(failed) });
+        if (failed?.kind === "unauthenticated") return;
+        const waitSec = waitOf(failed);
+        // 前の行を残した読み直しが、最初のページの後（続きのページ・親の読み）で失敗：前の行を残して知らせる
+        if (keep && all && !all.ok && all.partial) return setReloadError({ code: codeOf(failed), waitSec });
+        setList({ state: "error", code: codeOf(failed), ...(waitSec !== null ? { waitSec } : {}) });
         return;
       }
       const meta = all?.ok ? all.meta : r?.ok ? r.meta : {};
@@ -229,23 +271,50 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
         rows,
         next,
         first,
-        ...(all?.ok ? { tree: { parents: all.parents, capped: all.capped } } : {}),
+        ...(all?.ok ? { tree: { parents: all.parents, capped: all.capped, plain: all.capped && unfiltered } } : {}),
       });
       if (restartNote) setMoreError(restartNote);
     })();
-  }, [view, q, scopeId, extra, extraSig, tree]);
+  }, [view, q, scopeId, extra, extraSig, tree, unfiltered]);
 
   useEffect(() => {
     okNow.current = list.state === "ok";
-  }, [list.state]);
+    latest.current = list;
+  }, [list]);
 
   useEffect(() => {
     if (enabled) reload();
-    // 画面を離れたら、届いた答えを描かない（印を進める）。見え方・グループが替われば読み込み中から
+    // 画面を離れたら、届いた答えを描かない（印を進める）・走っている読みを止める。見え方・グループが替われば読み込み中から
     return () => {
       seq.current += 1;
+      abort.current?.abort();
     };
   }, [enabled, reload]);
+
+  const refresh = useCallback(
+    (ids: readonly string[]) => {
+      // 木でない（平ら・自分に関わるもの）・まだ読めていないときは、前のとおり全部読み直す（1 回の口）
+      //   手元の行は今の物を読む（お知らせの「元に戻す」は消した時の関数を持ち続ける。その時の行で上書きしない）
+      const list = latest.current;
+      if (!tree || list.state !== "ok" || !list.tree || ids.length === 0) return reload();
+      const mine = seq.current;
+      const startedFor = asked.current;
+      const cur = { rows: list.rows, parents: list.tree.parents };
+      const query = baseQueryOf(view, { q, scopeId, ...(extra ? { extra } : {}) });
+      void readPatch(query, cur, ids, abort.current?.signal).then((res) => {
+        // 読み直した後・絞りを替えた後に届いた答えは使わない
+        if (mine !== seq.current || startedFor !== asked.current) return;
+        if (res.ok)
+          return setList((now) =>
+            now.state === "ok" && now.tree
+              ? { ...now, rows: res.rows, tree: { ...now.tree, parents: res.parents } }
+              : now,
+          );
+        noteFail(res, setReloadError);
+      });
+    },
+    [tree, view, q, scopeId, extra, reload],
+  );
 
   const loadMore = useCallback(() => {
     if (busy.current || reloading || list.state !== "ok" || !list.next) return;
@@ -276,7 +345,7 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
     });
   }, [list, reloading, view, q, scopeId, extra, reload]);
 
-  return { list, loadingMore, moreError, reloading, reload, loadMore, counts };
+  return { list, loadingMore, moreError, reloading, reloadError, reload, refresh, loadMore, counts };
 }
 
 /** はじめにやることの 1 件（K-250 の答えの形） */
