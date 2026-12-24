@@ -7,6 +7,7 @@
 //   段：depth は木の上の段（一番上が 0）。字下げは 2 段で止め（INDENT_MAX）、それより深い行は 2 段の位置に置いて「n 段目」と書く。
 //   輪になった親（A の親が B・B の親が A）は、輪の中で一番先に来る行の親を切って一番上の段に出す。
 //   開け閉め：閉じた親の子孫は描かない（visibleRows）。閉じた印（closed）は親の id の組
+//   上限で切れた先の親（絞り込みが無いのに答えに無い親＝2,000 件より後ろに在る行）は薄くせず普通の行（treeOf の plain）
 import { DEPTH_MAX, GANTT_CAP } from "@/features/F7/gantt/gantt-period";
 import type { ListItem } from "./use-ticket-list";
 
@@ -49,8 +50,16 @@ export interface ListTree {
 
 const parentIdOf = (r: ListItem | undefined): string => r?.parent_ticket_id ?? "";
 
-/** 行の木。items は一覧の口の答え（答えの順）、ctxParents は ids で読んだ親 */
-export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem[] = []): ListTree {
+/** 行の組（答えの行・ids で読んだ親・答えの順の位置） */
+interface Pool {
+  /** 答えの行（同じ id は先の行だけ） */
+  own: Map<string, ListItem>;
+  /** 答えの順（位置） */
+  rank: Map<string, number>;
+  rowOf: (id: string) => ListItem | undefined;
+}
+
+function poolOf(items: readonly ListItem[], ctxParents: readonly ListItem[]): Pool {
   const own = new Map<string, ListItem>();
   const rank = new Map<string, number>();
   items.forEach((r, i) => {
@@ -60,8 +69,11 @@ export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem
   });
   const ctxAll = new Map<string, ListItem>();
   for (const r of ctxParents) if (!own.has(r.id) && !ctxAll.has(r.id)) ctxAll.set(r.id, r);
-  const rowOf = (id: string): ListItem | undefined => own.get(id) ?? ctxAll.get(id);
-  // 出す行：答えの行と、その祖先のうち ids で読めた行（答えの行から DEPTH_MAX 段まで・輪は止める）
+  return { own, rank, rowOf: (id) => own.get(id) ?? ctxAll.get(id) };
+}
+
+/** 出す行の id（答えの順）：答えの行と、その祖先のうち ids で読めた行（答えの行から DEPTH_MAX 段まで・輪は止める） */
+function shownOf({ own, rank, rowOf }: Pool): string[] {
   const shown = new Set<string>(own.keys());
   for (const id of own.keys()) {
     const seen = new Set<string>([id]);
@@ -72,8 +84,12 @@ export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem
       p = parentIdOf(rowOf(p));
     }
   }
-  const order = [...shown].sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || (a < b ? -1 : 1));
-  // 親（出す行の中に在るときだけ）。輪は、輪の中で一番先に来る行の親を切る
+  return [...shown].sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || (a < b ? -1 : 1));
+}
+
+/** 木の上の親（出す行の中に在るときだけ）。輪は、輪の中で一番先に来る行の親を切る */
+function parentsOf(order: readonly string[], rowOf: Pool["rowOf"]): Map<string, string> {
+  const shown = new Set(order);
   const parent = new Map<string, string>();
   for (const id of order) {
     const p = parentIdOf(rowOf(id));
@@ -90,6 +106,11 @@ export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem
       seen.add(p);
     }
   }
+  return parent;
+}
+
+/** 一番上の段の行と、親ごとのすぐ下の子（どちらも答えの順） */
+function kidsOf(order: readonly string[], parent: ReadonlyMap<string, string>) {
   const kids = new Map<string, string[]>();
   const roots: string[] = [];
   for (const id of order) {
@@ -98,7 +119,11 @@ export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem
     else if (kids.has(p)) kids.get(p)!.push(id);
     else kids.set(p, [id]);
   }
-  // 位置：その行と出ている子孫の中で一番先に来る行の位置（絞り込みの外の親は自分の位置を持たない）
+  return { kids, roots };
+}
+
+/** 並べる決まり：その行と出ている子孫の中で一番先に来る行の位置（絞り込みの外の親は自分の位置を持たない）。同じなら id */
+function orderOf(rank: ReadonlyMap<string, number>, kids: ReadonlyMap<string, readonly string[]>) {
   const best = new Map<string, number>();
   const bestOf = (id: string): number => {
     const known = best.get(id);
@@ -108,17 +133,28 @@ export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem
     best.set(id, v);
     return v;
   };
-  const byBest = (a: string, b: string) => bestOf(a) - bestOf(b) || (a < b ? -1 : 1);
+  return (a: string, b: string): number => bestOf(a) - bestOf(b) || (a < b ? -1 : 1);
+}
+
+/** 行の木。items は一覧の口の答え（答えの順）、ctxParents は ids で読んだ親。
+ *  plain：ids で読んだ親を普通の行として出す（薄くしない・選べる）。絞り込みが無く上限で切れた先の親に使う。件数（hits）は答えの行のまま */
+export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem[] = [], plain = false): ListTree {
+  const pool = poolOf(items, ctxParents);
+  const order = shownOf(pool);
+  const parent = parentsOf(order, pool.rowOf);
+  const { kids, roots } = kidsOf(order, parent);
+  const byBest = orderOf(pool.rank, kids);
   const rows: TreeRow[] = [];
   const parents: string[] = [];
   const walk = (id: string, depth: number) => {
     const children = [...(kids.get(id) ?? [])].sort(byBest);
     if (children.length > 0) parents.push(id);
-    rows.push({ row: rowOf(id)!, id, depth, parentId: parent.get(id) ?? null, kids: children, ctx: !own.has(id) });
+    const ctx = !plain && !pool.own.has(id);
+    rows.push({ row: pool.rowOf(id)!, id, depth, parentId: parent.get(id) ?? null, kids: children, ctx });
     for (const k of children) walk(k, depth + 1);
   };
-  for (const id of roots.sort(byBest)) walk(id, 0);
-  return { rows, hits: own.size, ctx: rows.filter((r) => r.ctx).length, parents };
+  for (const id of [...roots].sort(byBest)) walk(id, 0);
+  return { rows, hits: pool.own.size, ctx: rows.filter((r) => r.ctx).length, parents };
 }
 
 /** 一覧の口の答えの親のうち、手元に無い物（ids で読む親の id・重なりなし） */
@@ -157,6 +193,8 @@ export function ancestorsOf(tree: ListTree, id: string): string[] {
 export const indentOf = (depth: number): number => Math.min(depth, INDENT_MAX);
 /** 字下げで表せない深さの行に書く字（4 段目から）。表せる段は空 */
 export const deepLabelOf = (depth: number): string => (depth > INDENT_MAX ? `${depth + 1} 段目` : "");
+/** 2・3 段目の行の読み上げの字（見た目は字下げが伝える。4 段目からは deepLabelOf の字が見えるので空） */
+export const levelLabelOf = (depth: number): string => (depth >= 1 && depth <= INDENT_MAX ? `${depth + 1} 段目` : "");
 /** つまみの名前（読み上げ） */
 export const toggleLabelOf = (number: string, kids: number, open: boolean): string =>
   `${number} の子 ${kids} 件を${open ? "閉じる" : "開く"}`;

@@ -11,15 +11,15 @@
 import { Bot, Flame } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { Fragment, type MouseEvent, type ReactNode } from "react";
+import { Fragment, memo, type MouseEvent, type ReactNode } from "react";
 import { Button, Checkbox } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import { kindTone, personTone, stageTone } from "@/components/k/tone";
 import "./list-avatar-tone.css";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
-import { indentOf, type TreeRow } from "./list-tree";
-import { TreeTitle, treeRowId } from "./list-tree-cell";
+import { indentOf } from "./list-tree";
+import { TreeTitle, treeRowId, type TreeCellProps } from "./list-tree-cell";
 import "./list-tree.css";
 import type { TreeView } from "./use-list-tree";
 import { LIST_RESTART, type ListItem } from "./use-ticket-list";
@@ -94,18 +94,12 @@ function openClick(row: ListItem, onOpen: OpenRow | undefined) {
   };
 }
 
-/** 木の行（行の木の 1 行と、開け閉めの持ち主） */
-interface TreeCell {
-  node: TreeRow;
-  view: TreeView;
-}
-
 /** 列ごとのセル（td の属性と中身）。tree があれば題名の列に字下げ・つまみ・子の数・札を足す */
 function cellOf(
   key: ColumnKey,
   row: ListItem,
   onOpen?: OpenRow,
-  tree?: TreeCell,
+  tree?: TreeCellProps,
 ): { className?: string; late?: boolean; body: ReactNode } {
   const href = `/tickets/${encodeURIComponent(row.id)}` as Route;
   switch (key) {
@@ -131,8 +125,7 @@ function cellOf(
           className: "k-list-title-cell",
           body: (
             <TreeTitle
-              node={tree.node}
-              view={tree.view}
+              {...tree}
               link={
                 <Link className="k-list-link" href={href} prefetch={false} onClick={openClick(row, onOpen)}>
                   <span className="k-list-tree-title">{row.title}</span>
@@ -198,16 +191,18 @@ interface RowProps {
   selectable: boolean;
   open: boolean;
   onOpen: OpenRow | undefined;
-  tree?: TreeCell;
+  /** 木の行（K-1594）：行の木の 1 行・id の頭・その行が開いているか・開け閉め。どれも、ほかの行の開け閉めでは替わらない */
+  tree?: TreeCellProps;
 }
 
-function Row({ row, columns, selectable, open, onOpen, tree }: RowProps) {
+/** 1 行。memo：渡す物が同じ行は描き直さない（木で 1 つ開け閉めしたとき、替わる行だけ描く・K-1594） */
+const Row = memo(function Row({ row, columns, selectable, open, onOpen, tree }: RowProps) {
   const ctx = tree?.node.ctx === true;
   // 絞り込みの外の親は期限切れの印を出さない（条件に合う行ではない・字を薄くするだけ）
   const shown = ctx && row.overdue ? { ...row, overdue: false } : row;
   return (
     <tr
-      id={tree ? treeRowId(tree.view.uid, row.id) : undefined}
+      id={tree ? treeRowId(tree.uid, row.id) : undefined}
       data-ticket={row.id}
       data-open={open || undefined}
       data-depth={tree ? indentOf(tree.node.depth) : undefined}
@@ -224,6 +219,21 @@ function Row({ row, columns, selectable, open, onOpen, tree }: RowProps) {
         );
       })}
     </tr>
+  );
+}, sameRow);
+
+/** Row の渡す物が同じか（tree は毎回作る組なので中身で比べる） */
+function sameRow(a: RowProps, b: RowProps): boolean {
+  return (
+    a.row === b.row &&
+    a.columns === b.columns &&
+    a.selectable === b.selectable &&
+    a.open === b.open &&
+    a.onOpen === b.onOpen &&
+    a.tree?.node === b.tree?.node &&
+    a.tree?.uid === b.tree?.uid &&
+    a.tree?.open === b.tree?.open &&
+    a.tree?.setOpen === b.tree?.setOpen
   );
 }
 
@@ -262,7 +272,7 @@ function Body({ rows, columns, sections, selectable, onOpen, openId, tree }: Bod
         selectable={selectable}
         open={node.id === openId}
         onOpen={onOpen}
-        tree={{ node, view: tree }}
+        tree={{ node, uid: tree.uid, open: tree.isOpen(node.id), setOpen: tree.setOpen }}
       />
     ));
   const row = (r: ListItem) => (

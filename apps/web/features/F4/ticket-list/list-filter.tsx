@@ -214,8 +214,8 @@ export function ListTools({
             {tree.anyOpen ? "すべて閉じる" : "すべて開く"}
           </button>
         ) : null}
-        <Off className="k-list-tool">まとめて操作</Off>
-        <Off className="k-list-tool">CSV で取り込む</Off>
+        <Off className="k-list-tool k-list-tree-hide-phone">まとめて操作</Off>
+        <Off className="k-list-tool k-list-tree-hide-phone">CSV で取り込む</Off>
         <ColumnSettings
           columns={columns}
           title="一覧の見え方"

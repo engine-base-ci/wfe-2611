@@ -29,9 +29,11 @@ export function useListTree(
   ctxParents: readonly ListItem[],
   resetKey: string,
   openId: string | null,
+  /** ids で読んだ親を普通の行として出す（絞り込みが無く上限で切れた先の親） */
+  plain = false,
 ): TreeView {
   const uid = useId();
-  const tree = useMemo(() => treeOf(items, ctxParents), [items, ctxParents]);
+  const tree = useMemo(() => treeOf(items, ctxParents, plain), [items, ctxParents, plain]);
   const [state, setState] = useState<{ key: string; closed: ReadonlySet<string> }>({ key: resetKey, closed: NONE });
   // 絞りが替わった後は、前の絞りで閉じた印を使わない（全部開く）
   const closed = state.key === resetKey ? state.closed : NONE;
