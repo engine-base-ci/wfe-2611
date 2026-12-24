@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
-import { NoAccess } from "@/components/k";
+import { NoAccess, PageLoading } from "@/components/k";
 import { me } from "@/lib/auth/ext";
 import { useMyRoles } from "@/lib/auth/role";
 import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
@@ -18,7 +18,7 @@ import { WsHead, WsSub, type WsSubItemOverrides } from "@/features/F10/invite/vi
 import { inertTabsOf, tabOf, type SettingsTabKey } from "./settings-tabs";
 import { TAB_PANELS } from "./tab-panels";
 import { UnsavedProvider, useUnsaved } from "./unsaved-guard";
-import { SettingsLoading, TicketSettings } from "./views";
+import { TicketSettings } from "./views";
 
 const PATH = "/workspace/ticket-settings";
 const ADMIN_ROLES = ["R1", "R2"];
@@ -39,7 +39,7 @@ export function TicketSettingsPage({ tab, id }: { tab: SettingsTabKey; id?: stri
   const [forbidden, setForbidden] = useState(false);
   const onForbidden = useCallback(() => setForbidden(true), []);
   let body;
-  if (roles === undefined) body = <SettingsLoading />;
+  if (roles === undefined) body = <PageLoading title="チケットの設定" shape="lines" />;
   else if (!admin || forbidden) body = <NoAccess />;
   else
     body = (

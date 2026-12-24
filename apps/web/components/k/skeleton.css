@@ -40,9 +40,19 @@
 
 /* 頁の読み込み中：見出しは本物の字・中身の所だけ棒 */
 .k-page-loading-body {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--k-s-md);
+  /* 置かれた所の幅いっぱい（K-1576）：横に並べる枠（flex・grid）の中でも中身の幅に縮まない。頁の左右の余白（margin）はその内側に残る */
+  min-width: 0;
+  width: -moz-available;
+  width: -webkit-fill-available;
+  width: stretch;
+}
+/* 余白の無い箱の中（帯のすぐ下・縁まで届く箱）に置くときは、頁と同じ余白を自分で持つ */
+.k-page-loading-body[data-inset] {
+  padding: var(--k-s-md) var(--k-s-lg) var(--k-s-lg);
 }
 .k-skel-box {
   box-sizing: border-box;

@@ -4,7 +4,7 @@
 //   無い・見えないお知らせは見つからない（E-PAGE-001）で、読んだ印の口を呼ばない。在れば描いた後に読んだ印を 1 回（D-156.27）。
 //   読んだ印が失敗しても中身は出し、「読みました」の行だけ出さない（呼び直さない）
 import { useEffect, useState } from "react";
-import { ErrorState, Loading, PAGE_ERROR, PageBody } from "@/components/k";
+import { ErrorState, PAGE_ERROR, PageBody, PageLoading } from "@/components/k";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { HELP_CRUMBS } from "./help-screen";
 import { noticeDetailView } from "./help-shape";
@@ -29,7 +29,7 @@ export function NoticeScreen({ id }: { id: string }) {
   let body;
   if (notices.isError)
     body = <HelpHome notices={[]} statuses={[]} inquiries={[]} failed onRetry={() => void notices.refetch()} />;
-  else if (!notices.isSuccess) body = <Loading />;
+  else if (!notices.isSuccess) body = <PageLoading shape="lines" />;
   else if (!found)
     body = (
       <PageBody labelledBy="notice-missing">

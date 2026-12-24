@@ -6,7 +6,7 @@ import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { errorCodeOf, errorText, PAGE_ERROR } from "@/components/k/error-of";
 import { useSession } from "@/lib/auth/session";
 import {
@@ -87,7 +87,8 @@ export function InboxScreen() {
   if (shell.isPending) return null;
   if (!s) return <Failed onRetry={() => void shell.refetch()} />;
   if (!can) return <NoAccess />;
-  if (list.isPending) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (list.isPending) return <PageLoading />;
   if (list.isError || !list.data) return <Failed onRetry={() => void list.refetch()} />;
 
   const now = new Date();

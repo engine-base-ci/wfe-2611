@@ -8,6 +8,7 @@ import { templateRow } from "./templates-shape";
 import { useOpsTemplates } from "./use-ops-templates";
 import { clearTemplateFlash, peekTemplateFlash, templateNewPath } from "./use-template-edit";
 import { TemplatesPage } from "./views-skills";
+import { PageLoading } from "@/components/k";
 
 export const TEMPLATES_PATH = "/ops/skills/templates";
 const TITLE = "ひな形";
@@ -18,7 +19,9 @@ export function TemplatesScreen() {
   useEffect(() => clearTemplateFlash(), []);
   useRelogin(list.data?.kind === "login");
 
-  if (list.isPending || list.data?.kind === "login") return null;
+  if (list.data?.kind === "login") return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (list.isPending) return <PageLoading />;
   const res = list.data;
   if (res?.kind === "forbidden") return <PlansFallback title={TITLE} kind="forbidden" />;
   if (res?.kind !== "ok") return <PlansFallback title={TITLE} kind="failed" retry={() => void list.refetch()} />;

@@ -3,7 +3,7 @@
 //   種類と下書きの札は URL に持つ（router.push で戻るが効く）。notice ができない人には口を呼ばずに見る権限が無い旨。読めなければ E-PAGE-007
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, type ReactNode } from "react";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { capsOf, noticeRowsOf, noticeRowView, noticesQuery, noticesSearch, type NoticeChip } from "./notices-shape";
 import { shellDataOf, useOpsNotices, useOpsShellOnce } from "./use-ops-notices";
@@ -62,7 +62,8 @@ export function NoticesScreen() {
         <NoAccess />
       </NoticeBodyState>
     );
-  if (list.isPending) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (list.isPending) return <PageLoading />;
   const rows = list.data?.kind === "ok" ? noticeRowsOf(list.data.data) : null;
   if (!rows)
     return (

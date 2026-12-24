@@ -7,7 +7,7 @@ import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { errorCodeOf, PAGE_ERROR } from "@/components/k/error-of";
 import type { CallErr } from "@/lib/api/call";
 import {
@@ -75,7 +75,9 @@ export function NoticeWriteScreen({ id }: { id?: string }) {
   if (pending) return null;
   if (!allowed) return <Fallback edit={edit} kind="forbidden" />;
   if (!edit) return <WriteBody detail={null} />;
-  if (one.isPending || login) return null;
+  if (login) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (one.isPending) return <PageLoading />;
   const r = one.data;
   if (r?.kind === "forbidden") return <Fallback edit kind="forbidden" />;
   if (r?.kind === "missing") return <Fallback edit kind="missing" />;

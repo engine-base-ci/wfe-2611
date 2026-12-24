@@ -4,7 +4,7 @@
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { FALLBACKS } from "@/lib/nav";
 import { planBox, type PlanOps } from "./plans-shape";
@@ -75,7 +75,9 @@ export function PlansScreen() {
   useEffect(() => clearFlash(), []);
   useRelogin(list.data?.kind === "login");
 
-  if (list.isPending || list.data?.kind === "login") return null;
+  if (list.data?.kind === "login") return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (list.isPending) return <PageLoading />;
   const res = list.data;
   if (res?.kind === "forbidden") return <PlansFallback title="プラン" kind="forbidden" />;
   if (res?.kind !== "ok") return <PlansFallback title="プラン" kind="failed" retry={() => void list.refetch()} />;
