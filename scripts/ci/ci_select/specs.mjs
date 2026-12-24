@@ -265,7 +265,7 @@ export function extractSpecCommands(text, specRel) {
   const commands = [];
   const unresolved = [];
   const names = ["execFileSync", "spawnSync", ...wrappers.keys()];
-  const CALL = new RegExp(`(?<![\\w.$])(${names.map((n) => n.replace(/\$/g, "\\$")).join("|")})\\s*\\(`, "g");
+  const CALL = new RegExp(`(?<![\\w.$])(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\s*\\(`, "g");
   for (const m of src.matchAll(CALL)) {
     const pos = m.index;
     // import の行・包みの関数の定義の中の呼び出しは数えない
