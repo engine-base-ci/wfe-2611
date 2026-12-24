@@ -4,19 +4,49 @@
 // DB（migration 20261224130000_color_keys.sql）:
 //   app.color_keys（鍵 16・名前・並び）。色の列（ticket_kinds.color_key・ticket_stages.color_key・ticket_priorities.color_key・scopes.color・ticket_milestones.color_key）は
 //   外部キーでこの表を指す（16 の外は 23503）。ticket_milestones.color_key は新しい列（既定 indigo）。
-//   app.color_defaults_move(会社)：人が変えていない既定の状態・種別だけ、新しい既定の色へ移す。「変えていない」は証跡で決める：
+//   移しの関数（color_defaults_move と助けの 3 つ）：人が変えていない既定の状態・種別だけ、新しい既定の色へ移す。
+//   移しの中で 1 回呼んだ後に落とすので、DB には残っていない（K1620-DB-014）。試験は移しの字の「移しの関数 ここから〜ここまで」を写し、
+//   名前の app. を pg_temp. に替えて、この試験の 1 本の接続だけの関数にして確かめる（本体は移しと同じ字。ほかの試験の DB には何も足さない）。
+//   「変えていない」は証跡で決める：
 //     状態＝前の初めの色のまま ＋ 更新の証跡（ticket_stage.update）が 1 つも無い（証跡は id だけで、名前と色のどちらを変えたか見分けられないので、在れば残す）
 //     種別＝前の初めの色のまま ＋ 更新の証跡（ticket_kind.update・payload は変えた後の値）の色が全部今の色と同じ（名前だけ変えた行は移す）
-//   もう一度呼んでも同じ（2 回目は 0 行）。
+//   続けてもう一度呼んでも 0 行。
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import { startSettings, type Settings, type World } from "./settings.harness.js";
 
+const MIGRATION = readFileSync(
+  fileURLToPath(new URL("../../../../../packages/db/migrations/20261224130000_color_keys.sql", import.meta.url)),
+  "utf8",
+);
+const MOVE_NAMES = [
+  "color_default_next",
+  "color_default_item",
+  "color_default_kind_key",
+  "color_defaults_move",
+] as const;
+/** 移しの字から、移しの関数の所（印の間）を抜く。印が無い・2 つ在るなら落とす */
+const moveSql = (): string => {
+  const parts = MIGRATION.split("-- >>> 移しの関数 ここから\n");
+  if (parts.length !== 2) throw new Error("移しの字に「移しの関数 ここから」の印がちょうど 1 つ無い");
+  const body = parts[1]!.split("-- <<< 移しの関数 ここまで\n");
+  if (body.length !== 2) throw new Error("移しの字に「移しの関数 ここまで」の印がちょうど 1 つ無い");
+  return body[0]!.replaceAll("app.color_default", "pg_temp.color_default");
+};
+
 let s: Settings;
+/** 移しの関数を持つ 1 本の接続（pg_temp の関数はこの接続だけに在る） */
+let mover: PoolClient;
 beforeAll(async () => {
   s = await startSettings(["ticket-stages-write"]);
+  mover = await s.f.admin.connect();
+  await mover.query(moveSql());
 });
 afterAll(async () => {
+  mover?.release(true);
   await s.close();
 });
 const fresh = (): Promise<World> => s.world("色の鍵 一時");
@@ -38,7 +68,7 @@ interface Moved {
   versions: number;
 }
 const move = async (w: World): Promise<Moved> =>
-  (await q<{ r: Moved }>("select app.color_defaults_move($1::uuid) as r", [w.tenantId]))[0]!.r;
+  (await mover.query<{ r: Moved }>("select pg_temp.color_defaults_move($1::uuid) as r", [w.tenantId])).rows[0]!.r;
 const stageColor = async (w: World, key: string): Promise<string> =>
   (
     await q<{ color_key: string }>(
@@ -147,10 +177,16 @@ describe("K-1620 鍵の表と外部キー", () => {
   });
 });
 
-describe("K-1620 既定の色の移し（app.color_defaults_move）", () => {
+describe("K-1620 既定の色の移し（移しの字から写した関数）", () => {
   it("K1620-DB-005 移し先の表：状態 6 つ・種別 3 つだけが移る。ほかの組は null（doing・タスクは同じ色のまま）", async () => {
     const next = async (part: string, key: string | null, color: string): Promise<string | null> =>
-      (await q<{ r: string | null }>("select app.color_default_next($1, $2, $3) as r", [part, key, color]))[0]!.r;
+      (
+        await mover.query<{ r: string | null }>("select pg_temp.color_default_next($1, $2, $3) as r", [
+          part,
+          key,
+          color,
+        ])
+      ).rows[0]!.r;
     for (const [key, old] of Object.entries(OLD_STAGE))
       expect(await next("state", key, old), key).toBe(key === "doing" ? null : NEW_STAGE[key]);
     expect(await next("kind", "issue", "amber")).toBe("orange");
@@ -168,7 +204,12 @@ describe("K-1620 既定の色の移し（app.color_defaults_move）", () => {
 
   it("K1620-DB-006 ひな形の中身 1 つ：既定の色のままなら色だけ替わり、ほかの鍵はそのまま。変えてある物は触らない", async () => {
     const item = async (part: string, x: unknown): Promise<unknown> =>
-      (await q<{ r: unknown }>("select app.color_default_item($1, $2::jsonb) as r", [part, JSON.stringify(x)]))[0]!.r;
+      (
+        await mover.query<{ r: unknown }>("select pg_temp.color_default_item($1, $2::jsonb) as r", [
+          part,
+          JSON.stringify(x),
+        ])
+      ).rows[0]!.r;
     expect(await item("state", { key: "done", name: "完了", color_key: "sage" })).toEqual({
       key: "done",
       name: "完了",
@@ -326,21 +367,22 @@ describe("K-1620 既定の色の移し（app.color_defaults_move）", () => {
     expect(r.kind_left).toBe(0);
   });
 
-  it("K1620-DB-014 権限：色を移す関数は、アプリの役（kaname_app）からは呼べない（42501）", async () => {
-    const c = await s.f.admin.connect();
-    try {
-      await c.query("begin");
-      await c.query("set local role kaname_app");
-      let code: string | undefined;
-      try {
-        await c.query("select app.color_defaults_move(null)");
-      } catch (e) {
-        code = (e as { code?: string }).code;
-      }
-      expect(code).toBe("42501");
-    } finally {
-      await c.query("rollback");
-      c.release();
+  it("K1620-DB-014 移しの関数は DB に残っていない（後から呼べない）。移しの字は 1 回だけ呼び、4 つとも同じ移しの終わりで落とす", async () => {
+    const left = await q<{ proname: string }>(
+      "select proname from pg_proc where pronamespace = 'app'::regnamespace and proname = any($1::text[])",
+      [[...MOVE_NAMES]],
+    );
+    expect(left).toEqual([]);
+    expect(await codeOf("select app.color_defaults_move(null)")).toBe("42883");
+    // 呼ぶのは 1 回（do の中）・落とすのは呼んだ後
+    const calls = [...MIGRATION.matchAll(/:= app\.color_defaults_move\(\)/g)];
+    expect(calls).toHaveLength(1);
+    for (const name of MOVE_NAMES) {
+      const drops = [...MIGRATION.matchAll(new RegExp(`^drop function if exists app\\.${name}\\(`, "gm"))];
+      expect(drops, name).toHaveLength(1);
+      expect(drops[0]!.index, name).toBeGreaterThan(calls[0]!.index);
     }
+    // 写して確かめている所に、4 つの関数が全部入っている（写しが空・一部だけにならない）
+    for (const name of MOVE_NAMES) expect(moveSql(), name).toContain(`function pg_temp.${name}(`);
   });
 });
