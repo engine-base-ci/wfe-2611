@@ -6,7 +6,7 @@
 //     答えに無く ids で読んだ親は「絞り込みの外の親」（ctx・期間は動かせない）。並びは答えの順（期限の順）で、子は親の下・
 //     答えに無い親（期限の無い親・絞り込みの外の親）はその下で一番早く出る子の位置に置く
 //   読みの数を減らす計算（K-1592 のレビューの直し）：ids で頼む親は出す行（期限のある行）の先だけ（wantedParents）・
-//     動かした 1 行だけを読んだ答えで手元の行を作り直す（patchRows）・完了以外と完了の 2 つの組を口の並びと同じ期限の順に合わせる（mergeByDue）
+//     動かした 1 行だけを読んだ答えで手元の行を作り直す（patchRows）・完了以外と完了の 2 つの組を口の並びと同じ期限の順に合わせる（mergeByDue・完了以外の答えの並びは変えない）
 import type { GanttScale } from "./gantt-inner";
 
 /** 棒の口を読む上限（K-1592・これより多ければ止めて、帯で絞るように一言） */
@@ -220,8 +220,16 @@ function byDue(a: Row, b: Row): number {
 }
 
 /** 2 つの組（完了以外と完了）を、口の並びと同じ期限の順の 1 つに合わせる（同じ id は first を残す・期限の無い行は最後）。
- *  second は期限の新しい順で届いてもよい（ここで期限の近い順に並べ直す・同じ期限の中の順は届いた順＝更新の新しい順のまま） */
+ *  first（口が期限の順で返した答え）の並びは変えない（行の木の「答えの順」を崩さない）。second だけをここで期限の近い順に並べ直し
+ *  （期限の新しい順で届いてもよい・同じ期限の中の順は届いた順＝更新の新しい順のまま）、first の行より先に来る物をその前に差し込む */
 export function mergeByDue(first: readonly Row[], second: readonly Row[]): Row[] {
   const have = new Set(first.map((r) => str(r["id"])));
-  return [...first, ...second.filter((r) => !have.has(str(r["id"])))].sort(byDue);
+  const rest = second.filter((r) => !have.has(str(r["id"]))).sort(byDue);
+  let at = 0;
+  const head = first.flatMap((r) => {
+    const from = at;
+    while (at < rest.length && byDue(rest[at]!, r) < 0) at += 1;
+    return [...rest.slice(from, at), r];
+  });
+  return [...head, ...rest.slice(at)];
 }
