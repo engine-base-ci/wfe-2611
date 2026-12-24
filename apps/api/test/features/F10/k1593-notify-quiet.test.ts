@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { setupMe, type P } from "./me.harness.js";
 
-const h = setupMe("k1593-notify-quiet.ts");
+// 土台に渡すのは口の振る舞いの hooks のファイル（apps/api/src/hooks/me-notify.ts・K-837 と同じ 3 つの口）
+const h = setupMe("me-notify.ts");
 const DEFAULT = { night: { start: "20:00", end: "08:00" }, off_days: ["sat", "sun"], holidays: false };
 const get = (p: P, ws?: string) => h.call(p, "GET", `/me/notification-settings${ws ? `?workspace_id=${ws}` : ""}`);
 const patch = (p: P, body: unknown) => h.call(p, "PATCH", "/me/notification-settings", { body });
