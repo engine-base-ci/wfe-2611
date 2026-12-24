@@ -64,6 +64,14 @@
   border: var(--k-c-detail-rule-border);
   border-radius: var(--k-r-card);
 }
+/* 枠線のある箱の中に置くとき（skeleton.tsx の place="box"・K-1630）：箱の中に箱を作らない。棒の箱は並びだけを残し、枠線・地・余白を描かない */
+.k-page-loading-body[data-place="box"] .k-skel-box {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+/* チケットの詳細が入る窓の中に置くとき（place="detail"）の左右と幅は skeleton-place.css（幅 767 以下の決まりを持つので分けてある・K-1630） */
 .k-skel-lines {
   display: flex;
   flex-direction: column;

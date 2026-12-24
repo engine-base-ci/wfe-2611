@@ -2,7 +2,7 @@
 // ゲストに見せる（2026-11-23 代表の決め answer=6ba09f587792）：チケットは普通のチケット。新しいのは「見せる相手を選ぶ」だけ。
 //   小窓（見せる相手を選ぶ）・右のパネルの区画（見せている相手）・やり取り（チャット）の頭の印・見せるのをやめる確かめ。
 //   値を受け取って描くだけ（口は呼ばない）。キャンバスに絵が無いので、画面に出る字は仮
-import { Badge, Button, Callout, Checkbox, Confirm, Dialog } from "@/components/k";
+import { Badge, Button, Callout, Checkbox, Confirm, Dialog, Loading } from "@/components/k";
 import { Avatar } from "@/features/F11/clients/parts";
 import "@/features/F11/clients/clients.css";
 import "./share.css";
@@ -113,7 +113,7 @@ export function ShareDialog({
           {error.body ?? ""}
         </Callout>
       ) : null}
-      {phase === "loading" ? <p className="k-f11c-sub-text" aria-busy="true" /> : null}
+      {phase === "loading" ? <Loading /> : null}
       {phase === "unread" ? (
         <Callout tone="danger" title="ゲストに見せる設定を読めませんでした">
           <Button size="sm" variant="outlined" onClick={onRetry}>

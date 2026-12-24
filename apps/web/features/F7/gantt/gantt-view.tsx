@@ -283,7 +283,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
       <GanttChart
         {...chartProps}
         rows={[]}
-        content={<LoadingBody shape="table" />}
+        content={<LoadingBody shape="table" place="box" />}
         onScale={onScale}
         onPrev={onPrev}
         onNext={onNext}

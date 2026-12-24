@@ -242,6 +242,7 @@ export function DoneFailed({ onRetry }: { onRetry?: () => void } = {}) {
   return <ErrorState code={PAGE_ERROR.loadFailed} acts={[onRetry ?? NOOP]} />;
 }
 /** 読み込み中（K-1406）：DoneEmpty と同じ箱に、札と期間を押せない形（ネイティブの disabled）で出し、行の所だけ棒。
+ *  箱は枠線のある余白の無い箱なので、置く所は box（棒の箱 3 つは枠線を描かない＝箱の中に箱を作らない・K-1630・2026-12-24 の決め）。
  *  acts を受けても呼ばない（押せる形にするのは答えの後の Tools） */
 export function DoneLoading({
   filter = "all",
@@ -251,7 +252,7 @@ export function DoneLoading({
   return (
     <section className="k-room-card k-room-flush" aria-label="分身がやったことの記録">
       <Tools filter={filter} period={period} disabled {...acts} />
-      <LoadingBody shape="list" label="やったことを読んでいます…" inset />
+      <LoadingBody shape="list" label="やったことを読んでいます…" place="box" />
     </section>
   );
 }

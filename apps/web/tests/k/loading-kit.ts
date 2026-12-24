@@ -1,4 +1,5 @@
 // 読み込み中の置かれ方を実際の画面で測る道具（K-1576）。k1576-loading-placement.spec.ts が全部の道で使う。
+//   箱・窓・小窓の中（K-1630）は k1630-loading-boxes.spec.ts・k1630-loading-more.spec.ts が同じ道具で測る（囲い root を渡す・枠の重なり measureFrames・左右の端 inkEdges・contentEdges）。
 //   測るのは目に見える棒（棒の箱 .k-skel-box・箱の無い形は棒そのもの）の外接の四角。包みの div ではなく、人が見る物の位置を見る。
 //   ・上との間（above）：棒の上の端から、すぐ上にある物（上の帯・見出し・タブ・道具の帯・枠線のある祖先の内側の上の端）までの間
 //   ・左右の間（left・right）：棒の端から、すぐ横にある物（本文の端・枠線のある祖先の内側・横の欄）までの間
@@ -31,9 +32,10 @@ export interface LoadingMeasure {
 
 export const LOADING_BODY = '#k-main .k-page-loading-body[aria-busy="true"]';
 
-export function measureLoading(page: Page): Promise<LoadingMeasure> {
-  return page.evaluate(() => {
-    const main = document.querySelector("#k-main");
+/** root：測る囲い（既定は外枠の本文 #k-main）。窓のように本文の外（body の下）に出る物は、その根の的を渡す（K-1630） */
+export function measureLoading(page: Page, root = "#k-main"): Promise<LoadingMeasure> {
+  return page.evaluate((rootSel) => {
+    const main = document.querySelector(rootSel);
     const url = `${location.pathname}${location.search}`;
     if (!main) return { bodies: [], strayBoxes: 0, brand: 0, blank: true, h1: "", main: false, url };
     const vis = (e: Element) => {
@@ -112,5 +114,90 @@ export function measureLoading(page: Page): Promise<LoadingMeasure> {
       main: true,
       url,
     };
-  });
+  }, root);
+}
+
+/** 読み込み中の表示 1 つの、枠の重なり（K-1630）。framed：中の棒の箱が枠線を持つ・holders：枠線で囲う祖先（置く側の箱）の名前 */
+export interface LoadingFrames {
+  framed: boolean;
+  holders: string[];
+}
+
+/** 囲い root の中の読み込み中の表示ごとに、棒の箱の枠線と、置く側の箱（左右とも枠線のある祖先・root まで）の枠線を読む。
+ *  枠が二重＝ framed が真で holders が 1 つ以上（箱の中に箱） */
+export function measureFrames(page: Page, root = "#k-main"): Promise<LoadingFrames[]> {
+  return page.evaluate((rootSel) => {
+    const main = document.querySelector(rootSel);
+    if (!main) return [];
+    const vis = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
+    };
+    const name = (e: Element) =>
+      `${e.tagName.toLowerCase()}${typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).join(".") : ""}`;
+    const px = (v: string) => Number.parseFloat(v) || 0;
+    const lined = (e: Element) => {
+      const s = getComputedStyle(e);
+      return px(s.borderLeftWidth) > 0 && px(s.borderRightWidth) > 0 && s.borderLeftStyle !== "none";
+    };
+    return [...main.querySelectorAll('.k-page-loading-body[aria-busy="true"]')].filter(vis).map((body) => {
+      const holders: string[] = [];
+      for (let a: Element | null = body.parentElement; a; a = a.parentElement) {
+        if (lined(a)) holders.push(name(a));
+        if (a === main) break;
+      }
+      return { framed: [...body.querySelectorAll(".k-skel-box")].filter(vis).some(lined), holders };
+    });
+  }, root);
+}
+
+/** 左右の端（画面の座標・px） */
+export interface Edges {
+  left: number;
+  right: number;
+}
+
+/** 囲い root の中の 1 つ目の読み込み中の表示の、目に見える棒（棒の箱・箱の無い形は棒そのもの）の左右の端（K-1630）。出ていなければ null */
+export function inkEdges(page: Page, root = "#k-main"): Promise<Edges | null> {
+  return page.evaluate((rootSel) => {
+    const vis = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
+    };
+    const body = [
+      ...(document.querySelector(rootSel)?.querySelectorAll('.k-page-loading-body[aria-busy="true"]') ?? []),
+    ]
+      .filter(vis)
+      .at(0);
+    if (!body) return null;
+    const boxes = [...body.querySelectorAll(".k-skel-box")].filter(vis);
+    const marks = boxes.length ? boxes : [...body.querySelectorAll(".k-skel-bar")].filter(vis);
+    if (marks.length === 0) return null;
+    const rs = marks.map((m) => m.getBoundingClientRect());
+    const round = (n: number) => Math.round(n * 10) / 10;
+    return { left: round(Math.min(...rs.map((r) => r.left))), right: round(Math.max(...rs.map((r) => r.right))) };
+  }, root);
+}
+
+/** 的 sel（1 つ目の見えている物）の中身の箱（枠線と余白の内側）の左右の端（K-1630）。読み終えた中身が並ぶ列の端。無ければ null */
+export function contentEdges(page: Page, sel: string): Promise<Edges | null> {
+  return page.evaluate((target) => {
+    const el = [...document.querySelectorAll(target)]
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      })
+      .at(0);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    const px = (v: string) => Number.parseFloat(v) || 0;
+    const round = (n: number) => Math.round(n * 10) / 10;
+    return {
+      left: round(r.left + px(s.borderLeftWidth) + px(s.paddingLeft)),
+      right: round(r.right - px(s.borderRightWidth) - px(s.paddingRight)),
+    };
+  }, sel);
 }

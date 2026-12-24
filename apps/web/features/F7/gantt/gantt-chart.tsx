@@ -18,7 +18,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { KSelect, type KOption } from "@/components/k";
+import { KSelect, LoadingBody, type KOption } from "@/components/k";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import "../../F4/ticket-list/ticket-list.css";
 import { stageTone } from "@/components/k/tone";
@@ -28,7 +28,8 @@ import type { GanttMove, GanttScale } from "./gantt-inner";
 
 const GanttInner = dynamic(() => import("./gantt-inner"), {
   ssr: false,
-  loading: () => <div className="k-f7-gantt-loading">読み込んでいます…</div>,
+  // 表の部品を遅く読む間も、チケットを読む間と同じ棒（枠線のあるガントの箱の中・K-1630）
+  loading: () => <LoadingBody shape="table" place="box" />,
 });
 
 export type { GanttMove, GanttScale } from "./gantt-inner";

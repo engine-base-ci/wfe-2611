@@ -9,7 +9,7 @@ import { Button } from "./button";
 import { Callout } from "./notice";
 import { PAGE_ERROR, errorText } from "./error-of";
 import { KanameLoading } from "./brand-loading";
-import { LoadingBody, type PageShape } from "./skeleton";
+import { LoadingBody, type LoadingPlace, type PageShape } from "./skeleton";
 
 /** 空のとき。icon は見出しの上の印（キャンバス ApEmpty の ✓・K-231）。読み上げには見出しで伝えるので印は読ませない */
 export function Empty({
@@ -38,8 +38,17 @@ export function Empty({
 }
 
 /** 外枠の中の頁の読み込み中：待たずにデータの所へ棒を出す（時計を持たない）。label は読み上げの字 */
-export function Loading({ label = "読み込んでいます…", shape = "lines" }: { label?: string; shape?: PageShape }) {
-  return <LoadingBody label={label} shape={shape} />;
+export function Loading({
+  label = "読み込んでいます…",
+  shape = "lines",
+  place = "page",
+}: {
+  label?: string;
+  shape?: PageShape;
+  /** 置く所（K-1630・LoadingBody の place）。帯のすぐ下の余白の無い面は panel・枠線のある箱の中は box・詳細が入る窓の中は detail */
+  place?: LoadingPlace;
+}) {
+  return <LoadingBody label={label} shape={shape} place={place} />;
 }
 
 /** 外枠の無い箱（入口・ゲストのポータル・探す箱・鈴の箱）の読み込み中：積み石の印と字を delayMs より長いときだけ出す */
