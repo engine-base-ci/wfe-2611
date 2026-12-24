@@ -251,12 +251,12 @@ describe("K-1621 マスタ（マイルストーン・追加項目の選択肢）
     const rows = (await dataOf(await s.call(w.member, "GET", "/ticket_milestones"))) as Row[];
     expect(rows.find((x) => x["id"] === m["id"])!["color_key"]).toBe("green");
     expect(sorted(m)).toEqual(["color_key", "description", "due_on", "id", "name", "position", "ticket_count"]);
-    // 直す口・並べる口の答えにも今の色（名前を直しても色は変わらない）
+    // 直す口・並べる口の答えにも今の色（名前を直しても色は変わらない）。名前は口が全角の括弧などを半角にそろえるので、そろえても変わらない字にする
     const patched = await s.call(w.admin, "PATCH", `/ticket_milestones/${String(m["id"])}`, {
-      name: "1 月の締め（改）",
+      name: "1 月の締めの直し",
     });
     expect(patched.status).toBe(200);
-    expect((await s.json(patched)).data).toMatchObject({ id: m["id"], name: "1 月の締め（改）", color_key: "green" });
+    expect((await s.json(patched)).data).toMatchObject({ id: m["id"], name: "1 月の締めの直し", color_key: "green" });
     const second = (
       await s.json(await s.call(w.admin, "POST", "/ticket_milestones", { name: "2 月の締め", due_on: "2027-02-26" }))
     ).data as Row;
