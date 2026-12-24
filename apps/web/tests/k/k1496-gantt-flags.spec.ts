@@ -118,7 +118,7 @@ test("K1496-UI-004 帯で絞っても旗は消えない：状態「完了以外�
   const { m } = await setup(page);
   await expect(flags(page)).toHaveCount(2);
   await stageChip(page, "完了以外").click();
-  await kPick(page, field(page, "節目"), "12 月の締め");
+  await kPick(page, field(page, "マイルストーン"), "12 月の締め");
   // 棒の口が節目つきで読み直された（帯の絞りが効いた）後で確かめる
   await expect
     .poll(() => m.listCalls.some((q) => q.get("due") !== "none" && q.get("milestone_id") === MS_DEC))

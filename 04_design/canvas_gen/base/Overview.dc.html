@@ -128,7 +128,7 @@ body:has(#kn-tg-side:checked) .kn-reopen{display:flex}
      </div>
     </section>
     <section style="background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 8px; padding: 12px 14px">
-     <h2 style="font-size: 13px; margin: 0 0 8px">残りの量（節目：11月 末締め）</h2>
+     <h2 style="font-size: 13px; margin: 0 0 8px">残りの量（マイルストーン：11月 末締め）</h2>
      <svg viewBox="0 0 360 150" width="100%" role="img" aria-label="残りの量の推移。予定の線より実績が少し上">
       <g stroke="#EDF0F4"><line x1="30" y1="20" x2="350" y2="20"></line><line x1="30" y1="55" x2="350" y2="55"></line><line x1="30" y1="90" x2="350" y2="90"></line><line x1="30" y1="125" x2="350" y2="125"></line></g>
       <line x1="30" y1="20" x2="350" y2="125" stroke="#8A94A3" stroke-dasharray="4 4"></line>
@@ -139,7 +139,7 @@ body:has(#kn-tg-side:checked) .kn-reopen{display:flex}
      <div style="font-size: 11px; color: #4A5563; display: flex; gap: 12px"><span>━ 実績</span><span>┅ 予定</span><span style="margin-left: auto; color: #B45309">予定より 4h 遅れ</span></div>
     </section>
     <section style="background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 8px; padding: 12px 14px">
-     <h2 style="font-size: 13px; margin: 0 0 6px">節目</h2>
+     <h2 style="font-size: 13px; margin: 0 0 6px">マイルストーン</h2>
      <sc-for list="{{mss}}" as="m" hint-placeholder-count="4">
       <div style="padding: 8px 0; border-bottom: 1px solid #EDF0F4"><div style="display: flex"><a href="#">{{m.name}}</a><span style="margin-left: auto; font-size: 12px; color: #4A5563">{{m.pct}}% 完了</span></div>
        <div style="height: 6px; background: #EDF0F4; border-radius: 99px; overflow: hidden; margin: 4px 0"><div style="{{m.bar}}"></div></div><div style="font-size: 11px; color: #4A5563">{{m.end}}</div></div>

@@ -170,7 +170,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-overview",
     screen: "tickets",
-    label: "概要（最近の更新・状態の内訳・節目 0 件・残りの量と分類ごとは空の枠）",
+    label: "概要（最近の更新・状態の内訳・マイルストーン 0 件・残りの量と分類ごとは空の枠）",
     ticket: "K-480",
     leaf: "K-480",
     widths: [375, 1440],
@@ -206,7 +206,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-gantt",
     screen: "tickets",
-    label: "ガント（日／週／月・まとめ方 親子・節目の旗・今日・スマホは出さない）",
+    label: "ガント（日／週／月・まとめ方 親子・マイルストーンの旗・今日・スマホは出さない）",
     ticket: "K-482",
     leaf: "K-482",
     widths: [1440],

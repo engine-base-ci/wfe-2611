@@ -23,7 +23,7 @@ export function useKinds() {
   });
 }
 
-/** 一覧を読む口を呼ぶ：断りは result に口の答え・網の切れは result null の KindsLoadError を投げる（種別・状態・節目の読む口で 1 か所） */
+/** 一覧を読む口を呼ぶ：断りは result に口の答え・網の切れは result null の KindsLoadError を投げる（種別・状態・マイルストーンの読む口で 1 か所） */
 export async function readList<T>(run: () => Promise<{ ok: true; data: unknown } | CallErr>): Promise<T[]> {
   let r;
   try {
@@ -40,7 +40,7 @@ const notFound = (e: CallErr): boolean => e.status === 404;
 export type WriteOutcome<T> = { ok: true; data: T } | { ok: false; err: CallErr | null };
 
 /** 書く口を呼び、通ったら key の一覧を読み直す（断られても rereadOn に当たれば読み直す：開いている間に替わった）。
- *  答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つ（種別・状態・節目の書く口で 1 か所） */
+ *  答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つ（種別・状態・マイルストーンの書く口で 1 か所） */
 export function useWriteThen<A extends unknown[], T>(
   key: readonly unknown[],
   rereadOn: (err: CallErr) => boolean,

@@ -224,7 +224,7 @@ function SaveFlow({
   const names = useListNames() as { people?: unknown; kinds?: unknown };
   const stageNames = useStageNames(true) as { stages?: unknown };
   const priorityNames = useTicketPriorities("tickets") as { data?: unknown };
-  // 節目のマスタ（帯と同じ鍵 MILESTONES_KEY＝口を増やさない・K-1495）。読めていなければ要約は「節目：指定あり」
+  // マイルストーンのマスタ（帯と同じ鍵 MILESTONES_KEY＝口を増やさない・K-1495）。読めていなければ要約は「マイルストーン：指定あり」
   const milestoneRows = useTicketMilestones("tickets").data;
   // 会社の追加項目のマスタ（種別の名前と同じ鍵＝口を増やさない・K-1596）
   const customFields = useListFields().fields;

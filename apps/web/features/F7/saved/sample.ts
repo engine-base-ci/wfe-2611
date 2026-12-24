@@ -145,7 +145,7 @@ export const VIEW_COLUMNS: CheckItem[] = [
   check("stage", "状態", true),
   check("assignee", "担当者", true),
   check("class", "分類", true),
-  check("milestone", "節目", true),
+  check("milestone", "マイルストーン", true),
   check("start", "開始日", false),
   check("due", "期限", true),
   check("estimate", "予定・実績", true),

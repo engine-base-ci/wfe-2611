@@ -151,7 +151,12 @@ export function CreateFormView({
               { value: "high", label: "高" },
             ]}
           />
-          <Select label="節目" name="milestone" placeholder="選ぶ" options={[{ value: "m", label: "11 月の締め" }]} />
+          <Select
+            label="マイルストーン"
+            name="milestone"
+            placeholder="選ぶ"
+            options={[{ value: "m", label: "11 月の締め" }]}
+          />
           <TextField label="開始日" name="start_on" type="date" value="2026-12-01" readOnly />
           <TextField label="期限" name="due_on" type="date" required value="2026-12-26" readOnly />
           <TextField label="予定時間" name="est" value="2" description="見込みの時間です。例：1、0.25、36" readOnly />

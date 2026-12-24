@@ -10787,7 +10787,7 @@
     },
     {
      "name": "milestone_id",
-     "note": "節目・null 可・会社の節目のマスタ ticket_milestones の生きた節目だけ。引き金 tickets_milestone_guard で守る・変えたら引き金 tickets_change_milestone が更新の行 ← D-128.211・K-1490"
+     "note": "マイルストーン・null 可・会社のマイルストーンのマスタ ticket_milestones の生きたマイルストーンだけ。引き金 tickets_milestone_guard で守る・変えたら引き金 tickets_change_milestone が更新の行 ← D-128.211・K-1490"
     },
     {
      "name": "estimate_minutes",
@@ -10861,7 +10861,7 @@
     },
     {
      "to": "ticket_milestones",
-     "label": "節目（milestone_id・null 可・引き金で同じ会社の生きた節目だけ）"
+     "label": "マイルストーン（milestone_id・null 可・引き金で同じ会社の生きたマイルストーンだけ）"
     },
     {
      "to": "ticket_sections",
@@ -10905,7 +10905,7 @@
     },
     {
      "to": "ticket_field_values",
-     "label": "会社の項目の値"
+     "label": "追加項目の値"
     }
    ],
    "soft_delete": true,
@@ -11593,7 +11593,7 @@
     },
     {
      "name": "name",
-     "note": "前後の空白を落として 1〜40 字・同じ会社の消していない節目で重ならない"
+     "note": "前後の空白を落として 1〜40 字・同じ会社の消していないマイルストーンで重ならない"
     },
     {
      "name": "due_on",
@@ -11611,7 +11611,7 @@
    "relations": [
     {
      "from": "tickets",
-     "label": "節目（milestone_id・null 可・引き金で同じ会社の生きた節目だけ）"
+     "label": "マイルストーン（milestone_id・null 可・引き金で同じ会社の生きたマイルストーンだけ）"
     }
    ],
    "soft_delete": true,
@@ -11658,7 +11658,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "**★新設（K-1490・D-128.210）。**節目のマスタ。会社ができても入らない（0 件から）。1 社 200 まで。足す・直す・並べる・消す（使っている節目は別の節目へ移すか外してから）は K-1491。行は消さない（deleted_at だけ）。tickets.milestone_id が指し、変えたことは引き金 tickets_change_milestone が更新の行（欄 milestone）に残す（D-128.211）",
+   "note": "**★新設（K-1490・D-128.210）。**マイルストーンのマスタ。会社ができても入らない（0 件から）。1 社 200 まで。足す・直す・並べる・消す（使っているマイルストーンは別のマイルストーンへ移すか外してから）は K-1491。行は消さない（deleted_at だけ）。tickets.milestone_id が指し、変えたことは引き金 tickets_change_milestone が更新の行（欄 milestone）に残す（D-128.211）",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -11745,7 +11745,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "**★新設（D-125.67）。**会社が足す軸は上限 5。**凍結（K-563・会社の項目へ移した）**",
+   "note": "**★新設（D-125.67）。**会社が足す軸は上限 5。**凍結（K-563・追加項目へ移した）**",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -11831,7 +11831,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "値の並び・色。**凍結（K-563・会社の項目へ移した）**",
+   "note": "値の並び・色。**凍結（K-563・追加項目へ移した）**",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -11911,7 +11911,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "チケットに付けた分類。読めるのは元のチケットを読める人（D-128.115）。**凍結（K-563・会社の項目へ移した）**",
+   "note": "チケットに付けた分類。読めるのは元のチケットを読める人（D-128.115）。**凍結（K-563・追加項目へ移した）**",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -12017,7 +12017,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "**★新設（K-563・D-150.36・D-150.37）。**会社が足す項目。分類の軸は「1 つ選ぶ」の項目に移した（項目の id＝軸の id）。数に上限なし",
+   "note": "**★新設（K-563・D-150.36・D-150.37）。**追加項目。分類の軸は「1 つ選ぶ」の項目に移した（項目の id＝軸の id）。数に上限なし",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -12134,7 +12134,7 @@
     },
     {
      "from": "tickets",
-     "label": "会社の項目の値"
+     "label": "追加項目の値"
     }
    ],
    "soft_delete": true,
@@ -12184,7 +12184,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "チケットごとの会社の項目の値（子表。項目の定義はマスタ `custom_fields`）。読めるのは元のチケットを読める人（K-563）",
+   "note": "チケットごとの追加項目の値（子表。項目の定義はマスタ `custom_fields`）。読めるのは元のチケットを読める人（K-563）",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [

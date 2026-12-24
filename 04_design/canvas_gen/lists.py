@@ -10,7 +10,7 @@ L = base("List")
 # 1 表示設定
 view = ('<div style="display: flex; align-items: center; padding: 0 4px 6px"><b style="flex: 1">表示設定</b><a href="#" style="font-size: 12px">はじめに戻す</a></div>'
   + '<div style="font-size: 11px; color: %s; padding: 2px 6px">出す列（つかんで並べ替え）</div>' % MUTED
-  + colrow("種別") + colrow("番号", True, True) + colrow("題名", True, True) + colrow("状態") + colrow("担当者") + colrow("分類") + colrow("節目") + colrow("開始日", False) + colrow("期限") + colrow("予定・実績") + colrow("更新") + colrow("取引先", False) + colrow("優先度", False)
+  + colrow("種別") + colrow("番号", True, True) + colrow("題名", True, True) + colrow("状態") + colrow("担当者") + colrow("分類") + colrow("マイルストーン") + colrow("開始日", False) + colrow("期限") + colrow("予定・実績") + colrow("更新") + colrow("取引先", False) + colrow("優先度", False)
   + SEP + '<div style="display: grid; grid-template-columns: 72px 1fr; gap: 8px; align-items: center; font-size: 12px; padding: 4px 6px"><span style="color: %s">1 行の高さ</span><span style="display: flex; gap: 4px">%s%s</span><span style="color: %s">まとめる</span><span style="display: flex; gap: 4px; flex-wrap: wrap">%s%s%s%s</span><span style="color: %s">並べ方</span><span>期限の近い順 ▾</span></div>' % (MUTED, chip("ふつう", True), chip("詰める"), MUTED, chip("親子", True), chip("状態"), chip("担当"), chip("なし"), MUTED)
   + SEP + '<div style="display: flex; align-items: center; gap: 8px; padding: 2px 6px; font-size: 12px"><span style="flex: 1">この見え方をグループの全員の既定にする</span>%s</div>' % toggle(False)
   + '<div style="font-size: 11px; color: %s; padding: 2px 6px">変えた見え方は自分だけに残る。グループの既定にできるのはマネージャー</div>' % MUTED)
@@ -31,7 +31,7 @@ Lp = wire_buttons(L, {}); a = find_button(Lp, "詳しく"); Lp = Lp.replace(a, a
 save("LsFilter.dc.html", "条件を組む（詳しく）", float_pop(Lp, adv, "top: 150px; left: min(330px, 16px); left: clamp(16px, calc(100vw - 660px), 330px); width: 620px; max-width: calc(100vw - 32px)"))
 # 3 まとめて操作
 bar = ('<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>3 件を選んでいる</b><a href="#" style="font-size: 12px; color: #DCE4F2">選ぶのをやめる</a><span style="flex: 1"></span>'
-  + "".join('<button type="button" style="height: 30px; border-radius: 6px; border: 1px solid %s; background: %s; color: #FFFFFF; padding: 0 12px; font-size: 12px">%s</button>' % ("#FFFFFF" if t == "状態 ▾" else "#4A5C80", "#3A4E78" if t == "状態 ▾" else "transparent", t) for t in ["状態 ▾", "担当 ▾", "期限 ▾", "節目 ▾"]) + '</div>')
+  + "".join('<button type="button" style="height: 30px; border-radius: 6px; border: 1px solid %s; background: %s; color: #FFFFFF; padding: 0 12px; font-size: 12px">%s</button>' % ("#FFFFFF" if t == "状態 ▾" else "#4A5C80", "#3A4E78" if t == "状態 ▾" else "transparent", t) for t in ["状態 ▾", "担当 ▾", "期限 ▾", "マイルストーン ▾"]) + '</div>')
 menu = ('<div style="font-size: 11px; color: %s; padding: 2px 6px 6px">3 件の状態を変える</div>' % MUTED
   + "".join('<div style="display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 6px; %s"><span style="width: 10px; height: 10px; border-radius: 99px; background: %s"></span><span style="flex: 1">%s</span><span style="font-size: 11px; color: %s">%s</span></div>' % ("background: #F1F3F6" if n == "完了" else "", c, n, MUTED, note) for n, c, note in [("未着手", "#6B7585", ""), ("作業中", "#2F4B7C", ""), ("保留", "#374151", ""), ("完了", "#166534", "1 件は承認待ちのため変えられない")])
   + SEP + '<div style="font-size: 11px; color: %s; padding: 2px 6px">ひとこと（やり取りに残る）</div><div style="padding: 4px 6px">%s</div>' % (MUTED, field("先方定例で合意済みのため完了に", True))

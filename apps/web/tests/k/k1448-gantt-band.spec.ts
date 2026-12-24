@@ -113,8 +113,8 @@ test("K1448-UI-002 頭の道具：担当者の選びは無い（担当者は帯�
   const group = tools(page).getByRole("combobox", { name: "まとめ方", exact: true });
   await expect(group).toContainText("親子");
   await group.click();
-  await expect(kList(page).getByRole("option")).toHaveText(["親子", "担当者", "節目"]);
-  for (const name of ["担当者", "節目"])
+  await expect(kList(page).getByRole("option")).toHaveText(["親子", "担当者", "マイルストーン"]);
+  for (const name of ["担当者", "マイルストーン"])
     await expect(kList(page).getByRole("option", { name, exact: true }), name).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(kList(page)).toBeHidden();

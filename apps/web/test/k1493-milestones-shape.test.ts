@@ -75,7 +75,7 @@ describe("K-1493 節目の部品の値", () => {
       canMove: true,
       how: "clear",
       moveTo: null,
-      label: "14 件の節目を外して消す",
+      label: "14 件のマイルストーンを外して消す",
     });
     const one = shapeMilestones([m("a", 10, { ticket_count: 14 })]);
     expect(deletePlan(one, "a")).toEqual({
@@ -83,7 +83,7 @@ describe("K-1493 節目の部品の値", () => {
       canMove: false,
       how: "clear",
       moveTo: null,
-      label: "14 件の節目を外して消す",
+      label: "14 件のマイルストーンを外して消す",
     });
   });
 });

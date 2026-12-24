@@ -16,7 +16,7 @@ export interface OverviewEvent {
   text: string;
   count: number;
 }
-/** 節目の進み（K-1497・D-151.21）。due は「YYYY-MM-DD」 */
+/** マイルストーンの進み（K-1497・D-151.21）。due は「YYYY-MM-DD」 */
 export interface OverviewMilestone {
   id: string;
   name: string;
@@ -38,7 +38,7 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 const KINDS = ["post", "change", "system"] as const;
 const DUE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 節目の 1 件を読む。形の外（milestone 無し・id か name か due_on が字でない・total が 1 以上の整数でない・done が 0〜total の整数でない）は null */
+/** マイルストーンの 1 件を読む。形の外（milestone 無し・id か name か due_on が字でない・total が 1 以上の整数でない・done が 0〜total の整数でない）は null */
 function milestoneOf(x: unknown): OverviewMilestone | null {
   const e = rec(x);
   const raw = e["milestone"];
@@ -84,7 +84,7 @@ export function overviewOf(data: unknown): Overview {
   return { stages, milestones, recent, total: num(d["total"]) };
 }
 
-/** 節目の進み → 部品の行（口の並びのまま・割合は切り捨て・全部完了なら「MM/DD 終了」・名前は一覧をその節目で絞った道） */
+/** マイルストーンの進み → 部品の行（口の並びのまま・割合は切り捨て・全部完了なら「MM/DD 終了」・名前は一覧をそのマイルストーンで絞った道） */
 export function milestoneRowsOf(ms: readonly OverviewMilestone[], scopeId: string): MilestoneRow[] {
   return ms.map((m) => {
     const finished = m.done === m.total;

@@ -56,7 +56,7 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   // 最初の読み込みの口は全部同時に呼ぶ（前の答えを待たない・K-235）：本人（外枠と同じ鍵 ["me"]・口を 2 回呼ばない）・
   //   グループ（外枠と同じ問い合わせ・K-138）・種別・人・書きかけの一覧（本人が分かる前に呼んでおき、作る面が続きを選ぶ）
   const drafts = readDraftList();
-  //   状態のマスタと節目（K-1442）も同じ段で先読みする。失敗を投げない（作る面ごと止めず、欄ごとに読めない形にする）
+  //   状態のマスタとマイルストーン（K-1442）も同じ段で先読みする。失敗を投げない（作る面ごと止めず、欄ごとに読めない形にする）
   // 優先度のマスタ（K-1427）：失敗したキャッシュを欄が自分から読み直さない（読み直すのは「もう一度読む」を押したときだけ）
   qc.setQueryDefaults(PRIORITIES_KEY, { retry: false, retryOnMount: false, refetchOnMount: false });
   const [who, scopes, kinds, members] = await Promise.all([
@@ -84,7 +84,7 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   }
   for (const r of [kinds, members]) if (!r.ok) return { state: "error", code: errorCodeOf(r) };
   if (!kinds.ok || !members.ok) return { state: "error", code: PAGE_ERROR.loadFailed };
-  // 種別の口の答えは項目の表（K-569 の useTicketKinds）と同じ鍵に置く（会社の項目は各種別の fields・同じ口を 2 回呼ばない・K442-UI-026）
+  // 種別の口の答えは項目の表（K-569 の useTicketKinds）と同じ鍵に置く（追加項目は各種別の fields・同じ口を 2 回呼ばない・K442-UI-026）
   const kindRows = kinds.data as unknown as (KindChoice & { fields?: unknown })[];
   qc.setQueryData(
     TICKET_KINDS_KEY,

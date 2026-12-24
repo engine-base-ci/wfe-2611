@@ -2,7 +2,7 @@
  "ops": {
   "createTicketMilestone": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_post_ticket_milestones_ok": "K1491-API-001",
     "test_post_ticket_milestones_shape": "K1491-API-001",
@@ -29,7 +29,7 @@
   },
   "updateTicketMilestone": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_patch_ticket_milestones_id_ok": "K1491-API-006",
     "test_patch_ticket_milestones_id_shape": "K1491-API-006",
@@ -56,7 +56,7 @@
   },
   "deleteTicketMilestone": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_delete_ticket_milestones_id_ok": "K1491-API-010",
     "test_delete_ticket_milestones_id_shape": "K1491-API-010",
@@ -80,7 +80,7 @@
   },
   "reorderTicketMilestones": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_post_ticket_milestones_order_ok": "K1491-API-008",
     "test_post_ticket_milestones_order_shape": "K1491-API-008",

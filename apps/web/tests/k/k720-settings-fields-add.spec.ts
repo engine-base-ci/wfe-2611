@@ -27,19 +27,20 @@ import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
-const LIST = 'ul[aria-label="会社が足した項目"]';
-const FORM = (name: string) => `form[aria-label="項目「${name}」を直す"]`;
+const LIST = 'ul[aria-label="追加項目"]';
+const FORM = (name: string) => `form[aria-label="追加項目「${name}」を直す"]`;
 const DLG = ".k-dialog";
 const TOAST = ".k-toast";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const first = (s: string) => s.split("。")[0]!;
-const addBtn = (p: Page) => p.getByRole("button", { name: "項目を足す", exact: true });
-const delBtn = (p: Page) => p.getByRole("button", { name: "この項目を消す…", exact: true });
-const addDlg = (p: Page) => p.locator(DLG).filter({ has: p.getByRole("heading", { name: "項目を足す", exact: true }) });
+const addBtn = (p: Page) => p.getByRole("button", { name: "追加項目を足す", exact: true });
+const delBtn = (p: Page) => p.getByRole("button", { name: "この追加項目を消す…", exact: true });
+const addDlg = (p: Page) =>
+  p.locator(DLG).filter({ has: p.getByRole("heading", { name: "追加項目を足す", exact: true }) });
 const delDlg = (p: Page, name: string) =>
-  p.getByRole("alertdialog", { name: `項目「${name}」を消しますか`, exact: true });
+  p.getByRole("alertdialog", { name: `追加項目「${name}」を消しますか`, exact: true });
 const nameOf = (d: Locator) => d.getByRole("textbox", { name: "名前", exact: true });
 const goBtn = (d: Locator) => d.getByRole("button", { name: "足す", exact: true });
 const optBoxes = (d: Locator) => d.getByRole("textbox", { name: /^選ぶ物 \d+$/ });
@@ -223,7 +224,7 @@ test("K720-UI-007 足したあと：小窓が閉じ・お知らせ「項目「�
   const d = await openAdd(page);
   await nameOf(d).fill("取引先の区分");
   await goBtn(d).click();
-  await expect(page.locator(TOAST)).toContainText("項目「取引先の区分」を足しました");
+  await expect(page.locator(TOAST)).toContainText("追加項目「取引先の区分」を足しました");
   await expectArrived(page, new RegExp(`id=${F_NEW}`));
   await expect(page.locator(LIST).getByRole("link", { name: /^取引先の区分/ })).toHaveAttribute("aria-current", "true");
   await expect(page.locator(FORM("取引先の区分"))).toBeVisible();
@@ -395,7 +396,7 @@ test("K720-UI-016 項目が 0 件の会社：「会社が足した項目はま�
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAs(page, owner.token);
   await page.goto(`${PATH}?tab=fields`);
-  await expect(page.getByText("会社が足した項目はまだありません", { exact: true })).toBeVisible();
+  await expect(page.getByText("追加項目はまだありません", { exact: true })).toBeVisible();
   const d = await openAdd(page);
   await nameOf(d).fill("最初の項目");
   await goBtn(d).click();
@@ -446,7 +447,7 @@ test("K720-UI-019 「消す」：口 1 回（DELETE /ticket-fields/<id>）・小
   const mk = await open(page);
   await delBtn(page).click();
   await delDlg(page, "PJコード").getByRole("button", { name: "消す", exact: true }).click();
-  await expect(page.locator(TOAST)).toContainText("項目「PJコード」を消しました");
+  await expect(page.locator(TOAST)).toContainText("追加項目「PJコード」を消しました");
   await expect.poll(() => mk.count("deleteField")).toBe(1);
   await expect.poll(() => mk.last("deleteField")?.id).toBe(F_PJ);
   await expect.poll(() => mk.count("fields")).toBe(2);
@@ -522,7 +523,9 @@ test("K720-UI-023 項目・種別の名前に HTML が入っていても、足�
   await page.goto(`${PATH}?tab=fields`);
   await expect(page.locator(LIST)).toBeVisible();
   await delBtn(page).click();
-  await expect(page.getByRole("alertdialog")).toContainText('項目「<img src=x onerror="window.__x=1">PJ」を消しますか');
+  await expect(page.getByRole("alertdialog")).toContainText(
+    '追加項目「<img src=x onerror="window.__x=1">PJ」を消しますか',
+  );
   await page.keyboard.press("Escape");
   const d = await openAdd(page);
   await expect(kindsOf(page, d).getByText("<i>タスク</i>", { exact: true })).toBeVisible();

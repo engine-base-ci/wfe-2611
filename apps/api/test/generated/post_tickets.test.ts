@@ -37,7 +37,7 @@ describe("POST /api/v1/tickets", () => {
     expect(readFileSync("apps/api/test/features/F4/create-ticket.test.ts", "utf8")).toContain("K60-API-008");
   });
   it("test_post_tickets_not_found", () => {
-    // UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目・節目・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない
+    // UNWANTED: IF 選んだ種別・担当者・知らせる人・親・追加項目・マイルストーン・状態が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない
     // 本物の試験：apps/api/test/features/contract/k144-contract.test.ts の「K144-API-019」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/contract/k144-contract.test.ts", "utf8")).toContain("K144-API-019");
   });
@@ -52,17 +52,17 @@ describe("POST /api/v1/tickets", () => {
     expect(readFileSync("apps/api/test/features/F4/create-ticket.test.ts", "utf8")).toContain("K60-API-022");
   });
   it("test_post_tickets_conflict_4", () => {
-    // UNWANTED: IF その種別に出ない会社の項目に値を付けたなら、Kaname は 409 と E-FLD-001 を返し、チケットを作らない
+    // UNWANTED: IF その種別に出ない追加項目に値を付けたなら、Kaname は 409 と E-FLD-001 を返し、チケットを作らない
     // 本物の試験：apps/api/test/features/F4/create-ticket-defaults.test.ts の「K437-API-007」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F4/create-ticket-defaults.test.ts", "utf8")).toContain("K437-API-007");
   });
   it("test_post_tickets_conflict_5", () => {
-    // UNWANTED: IF 会社の項目の選択肢に無い値を付けたなら、Kaname は 409 と E-FLD-002 を返し、チケットを作らない
+    // UNWANTED: IF 追加項目の選択肢に無い値を付けたなら、Kaname は 409 と E-FLD-002 を返し、チケットを作らない
     // 本物の試験：apps/api/test/features/F4/create-ticket-defaults.test.ts の「K437-API-007」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F4/create-ticket-defaults.test.ts", "utf8")).toContain("K437-API-007");
   });
   it("test_post_tickets_conflict_6", () => {
-    // UNWANTED: IF 会社の項目の型と合わない値を付けたなら、Kaname は 409 と E-FLD-003 を返し、チケットを作らない
+    // UNWANTED: IF 追加項目の型と合わない値を付けたなら、Kaname は 409 と E-FLD-003 を返し、チケットを作らない
     // 本物の試験：apps/api/test/features/F4/create-ticket-defaults.test.ts の「K437-API-009」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F4/create-ticket-defaults.test.ts", "utf8")).toContain("K437-API-009");
   });

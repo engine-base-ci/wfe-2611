@@ -1,7 +1,7 @@
 "use client";
 // v1.0.4 の選ぶ欄・日付・知らせる人・検索条件・役割・優先度のマスタの下絵の索引（D2・要望 R1〜R5・R8・R12・R14・R16）。
 //   部品先行（design-system §8）：本番の部品だけを並べる。置き場の登録一式は K-1434 が本線に運ぶ。1 つの id ＝ 1 つの状態。
-//   描き分けは create.tsx（チケットを作る面）・views.tsx（一覧・カレンダー・ガントの検索条件の帯）・priorities.tsx（優先度のマスタ）・milestones.tsx（節目のマスタ・K-1493）・
+//   描き分けは create.tsx（チケットを作る面）・views.tsx（一覧・カレンダー・ガントの検索条件の帯）・priorities.tsx（優先度のマスタ）・milestones.tsx（マイルストーンのマスタ・K-1493）・
 //   ../f10/render-members（メンバーの頁）。見方（HOW）は索引だけに書く（画面には説明の札を描かない）。
 //   状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械 scripts/ci/canvas_field_gate.py が読む）
 import type { ReactNode } from "react";
@@ -34,8 +34,8 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "create-stage-open", screen: "tickets", label: "選ぶ：状態（状態の色の札・作るときに選べない状態は薄く）（R3）", ticket: "K-1442", leaf: "K-1442" },
   { id: "create-assignee-open", screen: "tickets", label: "選ぶ：担当者（人の色の丸と名前・名前で探す）（R3）", ticket: "K-1442", leaf: "K-1442" },
   { id: "create-priority-open", screen: "tickets", label: "選ぶ：優先度（高 赤の上向き・中 黄土の横・低 灰の下向き）（R3）", ticket: "K-1427", leaf: "K-1427" },
-  { id: "create-milestone-open", screen: "tickets", label: "選ぶ：節目（旗の印と期日）（R3）", ticket: "K-1442", leaf: "K-1442" },
-  { id: "create-milestone-empty", screen: "tickets", label: "選ぶ：節目のマスタに 1 つも無いとき（「節目がありません」と「＋ 節目を作る」）（answer=64c4dc682019）", ticket: "K-1442", leaf: "K-1442" },
+  { id: "create-milestone-open", screen: "tickets", label: "選ぶ：マイルストーン（旗の印と期日）（R3）", ticket: "K-1442", leaf: "K-1442" },
+  { id: "create-milestone-empty", screen: "tickets", label: "選ぶ：マイルストーンのマスタに 1 つも無いとき（「マイルストーンがありません」と「＋ マイルストーンを作る」）（answer=64c4dc682019）", ticket: "K-1442", leaf: "K-1442" },
   { id: "create-start-open", screen: "tickets", label: "日付：開始日のカレンダー（早見・期限までの間を淡く・日付をなくす）（R4）", ticket: "K-1443", leaf: "K-1443" },
   { id: "create-due-open", screen: "tickets", label: "日付：期限のカレンダー（今日より前は選べない・開始日からの間を淡く）（R4）", ticket: "K-1443", leaf: "K-1443" },
   { id: "create-due-range-open", screen: "tickets", label: "日付：期限のカレンダーで 開始日（12/03 の輪）・期限（12/08 の丸）・今日（12/02 の点）・間（4〜7 の帯）が同時に出る形（R4）", ticket: "K-1436", leaf: "K-1436" },
@@ -48,20 +48,20 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "priorities", screen: "masters", label: "チケットの設定 › 優先度：既定の 高・中・低（高は理由が必須・中が既定）（優先度のマスタ）", ticket: "K-1426", leaf: "K-1426" },
   { id: "priorities-edit", screen: "masters", label: "優先度を直す：名前・色（赤と灰も選べる）・印・理由を必須にする（優先度のマスタ）", ticket: "K-1426", leaf: "K-1426" },
   { id: "priorities-delete", screen: "masters", label: "使っているチケットがある段を消す：移す先を選んでから消す（優先度のマスタ）", ticket: "K-1426", leaf: "K-1426" },
-  { id: "milestones", screen: "masters", label: "チケットの設定 › 節目：名前・期日・使っている件数の一覧（足す・直す・並べる・消す）（節目のマスタ）", ticket: "K-1493", leaf: "K-1493" },
-  { id: "milestones-edit", screen: "masters", label: "節目を直す：名前・期日（カレンダー）・説明（節目のマスタ）", ticket: "K-1493", leaf: "K-1493" },
-  { id: "milestones-delete", screen: "masters", label: "使っているチケットがある節目を消す：別の節目に移すか、節目を外すかを選ぶ（節目のマスタ）", ticket: "K-1493", leaf: "K-1493" },
+  { id: "milestones", screen: "masters", label: "チケットの設定 › マイルストーン：名前・期日・使っている件数の一覧（足す・直す・並べる・消す）（マイルストーンのマスタ）", ticket: "K-1493", leaf: "K-1493" },
+  { id: "milestones-edit", screen: "masters", label: "マイルストーンを直す：名前・期日（カレンダー）・説明（マイルストーンのマスタ）", ticket: "K-1493", leaf: "K-1493" },
+  { id: "milestones-delete", screen: "masters", label: "使っているチケットがあるマイルストーンを消す：別のマイルストーンに移すか、マイルストーンを外すかを選ぶ（マイルストーンのマスタ）", ticket: "K-1493", leaf: "K-1493" },
   { id: "list-filter", screen: "tickets", label: "一覧の検索条件：状態の札は状態の色・押した札は淡い面（作業中を押した形）（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-mine", screen: "tickets", label: "一覧の検索条件：「自分だけ」を押した形（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-assignee-open", screen: "tickets", label: "一覧の検索条件：担当者を複数選ぶ（名前で探す・選んでも閉じない）（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-kind-open", screen: "tickets", label: "一覧の検索条件：種別を複数選ぶ（種別の色の札）（R8）", ticket: "K-1446", leaf: "K-1446" },
   { id: "list-filter-custom-open", screen: "tickets", label: "一覧の検索条件：会社の追加項目（選ぶ形）ごとに欄が 1 つ・開いた形（いくつも選ぶ）。追加項目が無い会社では何も出ない（追加項目）", ticket: "K-1596", leaf: "K-1596" },
   { id: "list-filter-typing", screen: "tickets", label: "一覧の検索条件：言葉を打っている間（前の並びを薄く出したまま・真っ白にしない）（R1）", ticket: "K-1400", leaf: "K-1400" },
-  { id: "list-filter-milestone-open", screen: "tickets", label: "一覧の検索条件：節目を開いた形（先頭に「すべて」・節目は旗と期日の顔・1 つを選ぶ）（節目）", ticket: "K-1495", leaf: "K-1495" },
+  { id: "list-filter-milestone-open", screen: "tickets", label: "一覧の検索条件：マイルストーンを開いた形（先頭に「すべて」・マイルストーンは旗と期日の顔・1 つを選ぶ）（マイルストーン）", ticket: "K-1495", leaf: "K-1495" },
   { id: "calendar-filter", screen: "tickets", label: "カレンダーの上にも同じ検索条件の帯（R8）", ticket: "K-1447", leaf: "K-1447" },
   { id: "gantt-filter", screen: "tickets", label: "ガントの上にも同じ検索条件の帯（R8）", ticket: "K-1448", leaf: "K-1448" },
-  { id: "gantt-milestones", screen: "tickets", label: "ガントの節目の旗：会社の節目を期日の日に旗で出す。帯で「作業中」に絞っても旗は残る（節目）", ticket: "K-1496", leaf: "K-1496" },
-  { id: "overview-milestones", screen: "tickets", label: "概要の節目の枠：期日の早い順・「N% 完了」と「MM/DD まで ・ 残り N 件」・全部完了は「MM/DD 終了」（節目）", ticket: "K-1497", leaf: "K-1497" },
+  { id: "gantt-milestones", screen: "tickets", label: "ガントのマイルストーンの旗：会社のマイルストーンを期日の日に旗で出す。帯で「作業中」に絞っても旗は残る（マイルストーン）", ticket: "K-1496", leaf: "K-1496" },
+  { id: "overview-milestones", screen: "tickets", label: "概要のマイルストーンの枠：期日の早い順・「N% 完了」と「MM/DD まで ・ 残り N 件」・全部完了は「MM/DD 終了」（マイルストーン）", ticket: "K-1497", leaf: "K-1497" },
   { id: "people-colors", screen: "tickets", label: "人の色：外枠の自分の丸と一覧の担当者の丸（同じ人は同じ色・personTone）", ticket: "K-1438", leaf: "K-1438" },
   { id: "tone-tags", screen: "tickets", label: "状態・種別の札の色：一覧の札（色の段の決めは tone.ts の 1 か所）", ticket: "K-1439", leaf: "K-1439" },
   { id: "people-handover", screen: "tickets", label: "人の色：詳細の担当者の丸と、相手を選ぶ小窓の人の丸（personTone・同じ人は同じ色）", ticket: "K-1486", leaf: "K-1486" },

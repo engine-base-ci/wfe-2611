@@ -5457,8 +5457,8 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-FLD-001": {
     "id": "E-FLD-001",
     "cls": "conflict",
-    "message": "この項目は、このチケットの種別では使えません",
-    "action": "項目の一覧を読み直す",
+    "message": "この追加項目は、このチケットの種別では使えません",
+    "action": "追加項目の一覧を読み直す",
     "undo": false,
     "severity": "low",
     "support_code": "FLD-001",
@@ -5493,7 +5493,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-FLD-003": {
     "id": "E-FLD-003",
     "cls": "conflict",
-    "message": "この項目に入れられない形の値です",
+    "message": "この追加項目に入れられない形の値です",
     "action": "値を入れ直す",
     "undo": false,
     "severity": "low",
@@ -5511,7 +5511,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-FLD-004": {
     "id": "E-FLD-004",
     "cls": "conflict",
-    "message": "必須の項目は空にできません。値を入れてください",
+    "message": "必須の追加項目は空にできません。値を入れてください",
     "action": "値を入れる",
     "undo": false,
     "severity": "low",
@@ -6324,7 +6324,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-FMS-001": {
     "id": "E-FMS-001",
     "cls": "conflict",
-    "message": "同じ名前の項目がすでにあります",
+    "message": "同じ名前の追加項目がすでにあります",
     "action": "別の名前にする",
     "undo": false,
     "severity": "low",
@@ -6358,8 +6358,8 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-FMS-002": {
     "id": "E-FMS-002",
     "cls": "conflict",
-    "message": "値が入っている項目は、型を変えられません",
-    "action": "型はそのままにするか、新しい項目を足す",
+    "message": "値が入っている追加項目は、型を変えられません",
+    "action": "型はそのままにするか、新しい追加項目を足す",
     "undo": false,
     "severity": "low",
     "support_code": "E-FMS-002",
@@ -6375,7 +6375,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-FMS-003": {
     "id": "E-FMS-003",
     "cls": "conflict",
-    "message": "並びが今の項目と合いません",
+    "message": "並びが今の追加項目と合いません",
     "action": "画面を開き直してから並べる",
     "undo": false,
     "severity": "low",
@@ -6392,7 +6392,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-FMS-005": {
     "id": "E-FMS-005",
     "cls": "conflict",
-    "message": "選ぶ型でない項目には、選ぶ物を付けられません",
+    "message": "選ぶ型でない追加項目には、選ぶ物を付けられません",
     "action": "型を選ぶ型に変えてから選ぶ物を足す",
     "undo": false,
     "severity": "low",
@@ -9344,7 +9344,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-MIL-001": {
     "id": "E-MIL-001",
     "cls": "conflict",
-    "message": "同じ名前の節目があります。別の名前にしてください",
+    "message": "同じ名前のマイルストーンがあります。別の名前にしてください",
     "action": "別の名前にする",
     "undo": false,
     "severity": "low",
@@ -9361,8 +9361,8 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-MIL-002": {
     "id": "E-MIL-002",
     "cls": "conflict",
-    "message": "節目は 200 までです",
-    "action": "使い終わった節目を消してから足す",
+    "message": "マイルストーンは 200 までです",
+    "action": "使い終わったマイルストーンを消してから足す",
     "undo": false,
     "severity": "low",
     "support_code": "E-MIL-002",
@@ -9378,7 +9378,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-MIL-003": {
     "id": "E-MIL-003",
     "cls": "conflict",
-    "message": "ほかの人が先に節目を変えました。読み直してから並べてください",
+    "message": "ほかの人が先にマイルストーンを変えました。読み直してから並べてください",
     "action": "読み直してから並べ直す",
     "undo": false,
     "severity": "low",
@@ -9395,8 +9395,8 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-MIL-004": {
     "id": "E-MIL-004",
     "cls": "conflict",
-    "message": "この節目を使っているチケットがあります。別の節目に移すか、節目を外すかを選んでください",
-    "action": "移す先を選ぶか、節目を外すを選んで消す",
+    "message": "このマイルストーンを使っているチケットがあります。別のマイルストーンに移すか、マイルストーンを外すかを選んでください",
+    "action": "移す先を選ぶか、マイルストーンを外すを選んで消す",
     "undo": false,
     "severity": "low",
     "support_code": "E-MIL-004",
@@ -9412,7 +9412,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-MIL-005": {
     "id": "E-MIL-005",
     "cls": "conflict",
-    "message": "移す先の節目が見つかりません。読み直してから選んでください",
+    "message": "移す先のマイルストーンが見つかりません。読み直してから選んでください",
     "action": "読み直して移す先を選び直す",
     "undo": false,
     "severity": "low",

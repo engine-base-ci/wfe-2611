@@ -26,7 +26,7 @@ export const FILTER_KEYS = [
   "kind_ids",
   "assignee_ids",
   "priority",
-  // 帯の節目（1 つ・K-1495）。K-1446 が足す kind_ids・assignee_ids・priority の後ろ（並びの頭を崩さない）
+  // 帯のマイルストーン（1 つ・K-1495）。K-1446 が足す kind_ids・assignee_ids・priority の後ろ（並びの頭を崩さない）
   "milestone_id",
   // 会社の追加項目の絞り込み（K-1596・features/F4/ticket-list/custom-fields.ts の CF_KEY と同じ字）
   "cf",

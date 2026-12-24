@@ -42,7 +42,7 @@ export const MCP_GROUP_INFO: Readonly<Record<McpGroup, { readonly label: string;
   self: { label: "自分", description: "知らせ・お知らせ・保存した見方・問い合わせ・自分の設定" },
   settings_read: {
     label: "設定の読み",
-    description: "グループ・層・ゲスト・種別・段・優先・節目・項目・会社の設定・人の詳細を読む",
+    description: "グループ・層・ゲスト・種別・段・優先・マイルストーン・追加項目・会社の設定・人の詳細を読む",
   },
   settings_write: {
     label: "設定の変更",

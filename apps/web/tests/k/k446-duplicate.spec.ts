@@ -38,7 +38,7 @@ const SRC_GONE = "元のチケットが見つかりません";
 /** 口の copy の名前（K-438）。小窓の並び（本文・担当者・承認する人・項目・確認項目・つながり・子チケット）と 1 対 1。添付は無い */
 const ALL = ["body", "assignee", "fields", "specs", "links", "children"];
 /** 小窓の「写すもの」の字（下絵 f4-dup-dialog の COPIES）。子チケットは元の子の数で字が変わる */
-const LABELS = ["本文", "担当者・承認する人", "項目（期限・優先度・会社の項目）", "確認項目", "つながり"] as const;
+const LABELS = ["本文", "担当者・承認する人", "項目（期限・優先度・追加項目）", "確認項目", "つながり"] as const;
 const KIDS = (n: number): string => `子チケット（${n} 件）`;
 
 const dupBtn = (p: Page) => p.getByRole("button", { name: "複製", exact: true });

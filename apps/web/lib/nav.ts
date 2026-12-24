@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/gen_routes.mjs ← 05_flow/flow.json navigation／screens／product_states）。手で直さない。flow:5125b418f41d4909
+// 生成物（scripts/ci/gen_routes.mjs ← 05_flow/flow.json navigation／screens／product_states）。手で直さない。flow:386f0bb803fb3604
 export interface NavSection { key: string; label: string; icon: string; screens: string[]; tab?: string }
 export interface SubItem { label: string; desc: string; group?: string; state?: string }
 export interface ScreenMeta { id: string; name: string; route: string; needsLogin: boolean; hasShell: boolean; roles: string[]; purpose: string; primaryAction: string; release: string }
@@ -216,7 +216,7 @@ export const NAV: NavData = {
       },
       {
         "label": "概要",
-        "desc": "グループを選んだとき。状態の内訳・節目の進み・最近の更新（D-128.10）"
+        "desc": "グループを選んだとき。状態の内訳・マイルストーンの進み・最近の更新（D-128.10）"
       },
       {
         "label": "一覧と詳細",
@@ -228,7 +228,7 @@ export const NAV: NavData = {
       },
       {
         "label": "ガント",
-        "desc": "期間と節目。親子で開ける"
+        "desc": "期間とマイルストーン。親子で開ける"
       }
     ],
     "approvals": [
@@ -293,8 +293,8 @@ export const NAV: NavData = {
         "desc": "名前・色・並び"
       },
       {
-        "label": "項目",
-        "desc": "会社が足す項目"
+        "label": "追加項目",
+        "desc": "会社が足す欄"
       }
     ],
     "member-detail": [
@@ -1376,7 +1376,7 @@ export const NAV: NavData = {
         "R1",
         "R2"
       ],
-      "purpose": "ワークスペースの管理 › チケットの設定。種別（名前・色・本文のひな形）・状態（名前・色・並び）・項目（会社が足す項目）を会社のやり方に合わせて足す・直す・並べる・消す。管理者だけが開ける",
+      "purpose": "ワークスペースの管理 › チケットの設定。種別（名前・色・本文のひな形）・状態（名前・色・並び）・追加項目（会社が足す欄）を会社のやり方に合わせて足す・直す・並べる・消す。管理者だけが開ける",
       "primaryAction": "保存する",
       "release": "v1"
     },

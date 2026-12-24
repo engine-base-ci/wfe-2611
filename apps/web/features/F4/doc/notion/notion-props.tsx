@@ -12,7 +12,7 @@ export interface PropRowProps {
   children: ReactNode;
   /** 必須の項目：名前の字の後に印「*」（読み上げない・K-1454） */
   required?: boolean;
-  /** 全幅の行：名前を上・値を下（長い字の会社の項目・K-1454） */
+  /** 全幅の行：名前を上・値を下（長い字の追加項目・K-1454） */
   full?: boolean;
   /** 行の鍵（data-prop。試験とほかの葉の当て所・K-1454） */
   propKey?: string;
@@ -166,10 +166,17 @@ export function PropList({ open = null, values = {}, className, after }: PropLis
           />,
         )}
       </PropRow>
-      <PropRow icon={Milestone} name="節目">
+      <PropRow icon={Milestone} name="マイルストーン">
         {v(
           "milestone",
-          <KSelect label="節目" labelHidden name="prop-milestone" size="row" options={MILESTONES} value="m12" />,
+          <KSelect
+            label="マイルストーン"
+            labelHidden
+            name="prop-milestone"
+            size="row"
+            options={MILESTONES}
+            value="m12"
+          />,
         )}
       </PropRow>
       <PropRow icon={Users} name="グループ">

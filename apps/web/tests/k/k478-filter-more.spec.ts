@@ -76,7 +76,7 @@ test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せな�
   await open(page, "/tickets?view=all");
   await expect(rowsOf(page)).toHaveCount(3);
   // 分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446）。押しても口を呼ばず書く口も 0
-  for (const t of ["分類", "節目"]) {
+  for (const t of ["分類", "マイルストーン"]) {
     const it = box(page).getByRole("combobox", { name: t, exact: true });
     await expectDisabled(it, t);
     const before = m.listCalls.length;

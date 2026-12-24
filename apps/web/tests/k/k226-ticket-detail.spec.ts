@@ -367,9 +367,9 @@ test("K226-UI-016 関連と優先度：属性のグループは名前と接頭�
   page,
 }) => {
   const m = await open(page);
-  const f = await fieldsOf(page, ["グループ", "節目", "優先度"]);
+  const f = await fieldsOf(page, ["グループ", "マイルストーン", "優先度"]);
   expect(f["グループ"]).toContain("営業（EG）");
-  expect("節目" in f).toBe(true); // 節目は K-1458 の選ぶ欄（CS-H の節目）。値の字は節目の葉が決めるので行が在ることだけ
+  expect("マイルストーン" in f).toBe(true); // 節目は K-1458 の選ぶ欄（CS-H の節目）。値の字は節目の葉が決めるので行が在ることだけ
   expect(f["優先度"]).toContain("中");
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }, { priority: "high" }) } });
   await page.reload();

@@ -351,7 +351,7 @@ export function ItemsTable({
   specs: readonly SpecLine[];
   all?: boolean;
   errors?: CustomErrors;
-  /** 会社の項目の行を、この並びに替える（必須の型ごとの誤りの下絵） */
+  /** 追加項目の行を、この並びに替える（必須の型ごとの誤りの下絵） */
   customSlot?: ReactNode;
   /** 確認項目の中身を替える（作る面でチェックの箱を押せない形にした下絵） */
   specsSlot?: ReactNode;
@@ -388,8 +388,13 @@ export function ItemsTable({
           ]}
         />
       </Pair>
-      <Pair name="節目">
-        <Select label="節目" name="milestone" placeholder="選ぶ" options={[{ value: "m", label: "11 月の締め" }]} />
+      <Pair name="マイルストーン">
+        <Select
+          label="マイルストーン"
+          name="milestone"
+          placeholder="選ぶ"
+          options={[{ value: "m", label: "11 月の締め" }]}
+        />
       </Pair>
       <Pair name="開始日">
         <TextField label="開始日" name="start_on" type="date" value="2026-11-21" readOnly />
@@ -425,7 +430,7 @@ export function ItemsTable({
   );
 }
 
-// ---------------------------------------------------------------- 会社が足した項目（分けず、用意してある項目と同じ表に続けて並べる）
+// ---------------------------------------------------------------- 追加項目（分けず、用意してある項目と同じ表に続けて並べる）
 export interface CustomErrors {
   due?: string;
   pj?: string;

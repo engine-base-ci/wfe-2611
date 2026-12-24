@@ -1,7 +1,7 @@
 "use client";
-// 概要（キャンバス Overview・D-128.10・D-151.10）の部品：最近の更新・状態の内訳・残りの量・節目・分類ごと。値を受け取って描くだけ（K-480）。
-//   契約どおりに出すのは 状態の内訳・節目の進み・最近の更新。「残りの量」と「分類ごと」は契約にも決定にも無いので、空の枠をグレーで押せない形に置く（D-145.9）。
-//   節目は開始日・終わりの日の列が無い間は 0 件（空の一言を出す）。同じチケットはまとめて 1 行（D-128.10）
+// 概要（キャンバス Overview・D-128.10・D-151.10）の部品：最近の更新・状態の内訳・残りの量・マイルストーン・分類ごと。値を受け取って描くだけ（K-480）。
+//   契約どおりに出すのは 状態の内訳・マイルストーンの進み・最近の更新。「残りの量」と「分類ごと」は契約にも決定にも無いので、空の枠をグレーで押せない形に置く（D-145.9）。
+//   マイルストーンは開始日・終わりの日の列が無い間は 0 件（空の一言を出す）。同じチケットはまとめて 1 行（D-128.10）
 import type { ReactNode } from "react";
 import type { Tone } from "./head";
 
@@ -200,12 +200,12 @@ export interface MilestoneRow {
   href?: string;
 }
 
-/** 節目の進み。0 件のときは一言（案）を出す */
+/** マイルストーンの進み。0 件のときは一言（案）を出す */
 export function MilestoneList({ items }: { items: readonly MilestoneRow[] }) {
   return (
-    <Box id="k-f7-overview-milestones" title="節目">
+    <Box id="k-f7-overview-milestones" title="マイルストーン">
       {items.length === 0 ? (
-        <p className="k-f7-overview-none">節目はまだありません</p>
+        <p className="k-f7-overview-none">マイルストーンはまだありません</p>
       ) : (
         <ul className="k-f7-overview-milestones">
           {items.map((m) => (
@@ -250,7 +250,7 @@ export interface OverviewPanelsProps {
   milestones: readonly MilestoneRow[];
 }
 
-/** 概要の本文：左に最近の更新、右に 状態・残りの量・節目・分類ごと */
+/** 概要の本文：左に最近の更新、右に 状態・残りの量・マイルストーン・分類ごと */
 export function OverviewPanels({ feed, status, milestones }: OverviewPanelsProps) {
   return (
     <div className="k-list-body">

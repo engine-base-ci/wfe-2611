@@ -6,8 +6,8 @@
 //   棒の口が落ちたら E-PAGE-007 と「もう一度」。
 //   全部の形の上に、一覧と同じ検索条件の帯（FilterBand・K-1446）を置く。帯の欄は URL（useUrlExtra）、言葉はこの見え方の状態（URL に載せない）。
 //   帯の欄と言葉は棒の読みと期限なしの読みの両方に付く（K-1448・D-128.195）
-//   節目の旗（K-1496）：節目のマスタ（帯と同じ鍵）のうち期間の中の物を、棒の前（上）に期日の順で出す。帯の絞りでは消さない・読めなければ旗 0
-//   期間（K-1592）：読んだ組の一番早い開始日〜一番遅い期限（gantt-period の periodOf・絞り込みの外の親と節目は広げない）。横に送って見る。
+//   マイルストーンの旗（K-1496）：マイルストーンのマスタ（帯と同じ鍵）のうち期間の中の物を、棒の前（上）に期日の順で出す。帯の絞りでは消さない・読めなければ旗 0
+//   期間（K-1592）：読んだ組の一番早い開始日〜一番遅い期限（gantt-period の periodOf・絞り込みの外の親とマイルストーンは広げない）。横に送って見る。
 //     開いたとき・「今日」・帯を替えたときは今日を左から 1 目盛りの所へ（leftStartOf）。目盛りを替えたら左の端に見えていた日を保つ。「前へ」「次へ」は無い。
 //   絞り込みの外の親（K-1592）：答えに無い親を ids で読み、子の上に薄く出す（親→子→孫の段を保つ・押すと窓で開く・期間は動かせない）。
 //   2,000 件で止めたら（capped）、帯で絞るように一言（GANTT_CAP_NOTE）
@@ -102,7 +102,7 @@ export function rowsOf(items: readonly Row[], ctxParents: readonly Row[] = [], r
   });
 }
 
-/** 旗にする節目（読む口 listTicketMilestones の答えの 1 行のうち使う鍵） */
+/** 旗にするマイルストーン（読む口 listTicketMilestones の答えの 1 行のうち使う鍵） */
 export interface FlagSource {
   id: string;
   name: string;
@@ -110,7 +110,7 @@ export interface FlagSource {
   position: number;
 }
 
-/** 節目 → 旗の行。見えている期間の中（from 以上 to 以下）だけを期日・並び・id の順に。行の id は頭に「ms:」（チケットの id と重ねない） */
+/** マイルストーン → 旗の行。見えている期間の中（from 以上 to 以下）だけを期日・並び・id の順に。行の id は頭に「ms:」（チケットの id と重ねない） */
 export function flagRowsOf(ms: readonly FlagSource[], range: Range): GanttRow[] {
   return [...ms]
     .filter((m) => m.due_on >= range.from && m.due_on <= range.to)

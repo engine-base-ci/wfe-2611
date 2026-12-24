@@ -37,7 +37,7 @@ export const CAPS: readonly Cap[] = [
   { key: "knowledge", label: "知識", detail: "ナレッジを読む・書く・共有する" },
   { key: "conversation", label: "会話", detail: "自分の AI との会話を読む・整理する" },
   { key: "self", label: "自分", detail: "知らせ・お知らせ・保存した見方・自分の設定" },
-  { key: "settings_read", label: "設定の読み", detail: "グループ・種別・段・項目・会社の設定を読む" },
+  { key: "settings_read", label: "設定の読み", detail: "グループ・種別・段・追加項目・会社の設定を読む" },
   { key: "settings_write", label: "設定の変更", detail: "設定を作る・直す・人を招く（役割が許すときだけ）" },
 ];
 

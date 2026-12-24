@@ -81,7 +81,7 @@ function TalkThread({
   const [order, setOrder] = useState<Order>(readOrder);
   const [runLogOpen, setRunLogOpen] = useState(false);
   const openRun = useCallback(() => setRunLogOpen(true), []);
-  // 会社の項目の名前は詳細の答え（K-560）の fields から引く（文のために口を足さない・K-574）
+  // 追加項目の名前は詳細の答え（K-560）の fields から引く（文のために口を足さない・K-574）
   const fields = ticket.detail["fields"];
   const changeCtx = useMemo(() => makeChangeCtx(fields), [fields]);
   const items = useMemo(() => toItems(tl.items ?? [], openRun, changeCtx), [tl.items, openRun, changeCtx]);

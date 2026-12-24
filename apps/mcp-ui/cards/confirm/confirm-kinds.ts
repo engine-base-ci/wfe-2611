@@ -218,7 +218,7 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
   kind_id: "種別",
   stage_id: "段",
   stage_key: "段",
-  milestone_id: "節目",
+  milestone_id: "マイルストーン",
   estimate_minutes: "見込み",
   actual_minutes: "実績",
   parent_ticket_id: "親",
@@ -226,9 +226,10 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
   title: "題名",
 };
 
-/** 欄の画面の名前：決まった欄は表・fields.<項目の id> は labels の項目の名前・無ければ「項目」（中の欄名は出さない・answer=ea868b127e32） */
+/** 欄の画面の名前：決まった欄は表・fields.<追加項目の id> は labels の追加項目の名前（無ければ「追加項目」・K-1595）・どれでもなければ「項目」
+ *  （中の欄名は出さない・answer=ea868b127e32） */
 const fieldName = (field: string, labels: Readonly<Record<string, string>>): string =>
-  FIELD_NAMES[field] ?? (field.startsWith("fields.") ? labels[field.slice("fields.".length)] : undefined) ?? "項目";
+  FIELD_NAMES[field] ?? (field.startsWith("fields.") ? (labels[field.slice("fields.".length)] ?? "追加項目") : "項目");
 
 function changeFacts(c: KindCtx): RawFact[] {
   const labels = c.labels ?? {};

@@ -72,7 +72,7 @@ export function OverviewPickGroup({ groups, hrefOf, createHref }: OverviewPickGr
           </div>
         }
       >
-        概要はグループごとに、状態の内訳・最近の更新・節目をまとめて見ます。
+        概要はグループごとに、状態の内訳・最近の更新・マイルストーンをまとめて見ます。
       </Empty>
     </div>
   );

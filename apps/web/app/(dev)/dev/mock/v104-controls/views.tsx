@@ -55,7 +55,7 @@ const rows = () =>
       r.assignee ? { ...r, assignee: { ...r.assignee, id: WHO_ID[r.assignee.display_name] ?? r.assignee.id } } : r,
     );
 
-/** 帯で絞ったガントの行：節目（会社の節目の旗）は絞っても残す。状態の札で絞ると、その状態の行と親だけ */
+/** 帯で絞ったガントの行：マイルストーン（会社のマイルストーンの旗）は絞っても残す。状態の札で絞ると、その状態の行と親だけ */
 function ganttRows(v: FilterValue) {
   if (v.stage === "すべて" || v.stage === "完了以外") return GANTT_ROWS;
   return GANTT_ROWS.filter((r) => r.kind === "milestone" || r.kind === "parent" || r.stage === v.stage);
@@ -63,7 +63,7 @@ function ganttRows(v: FilterValue) {
 
 const WHERE = { list: "一覧", calendar: "カレンダー", gantt: "ガント", overview: "概要" } as const;
 
-/** 概要の節目の進み（期日の早い順。全部完了なら「MM/DD 終了」） */
+/** 概要のマイルストーンの進み（期日の早い順。全部完了なら「MM/DD 終了」） */
 const OVERVIEW_MILESTONES = [
   { name: "11 月の締め", percent: 100, end: "11/30 終了", done: true },
   { name: "12 月の締め", percent: 62, end: "12/25 まで ・ 残り 13 件" },

@@ -39,13 +39,13 @@ let A: World;
 let B: World;
 beforeAll(async () => {
   s = await startSettings(["ticket-milestones"]);
-  A = await s.world("設定 節目 A");
-  B = await s.world("設定 節目 B");
+  A = await s.world("設定 マイルストーン A");
+  B = await s.world("設定 マイルストーン B");
 });
 afterAll(async () => {
   await s.close();
 });
-const fresh = (): Promise<World> => s.world("設定 節目 一時");
+const fresh = (): Promise<World> => s.world("設定 マイルストーン 一時");
 const listRes = (w: World, who = w.admin) => s.call(who, "GET", "/ticket_milestones");
 const list = async (w: World, who = w.admin): Promise<Mile[]> =>
   ((await s.json(await listRes(w, who))).data ?? []) as Mile[];
@@ -127,12 +127,12 @@ describe("節目を読む", () => {
   });
   it("K1490-API-003 消した節目・別の会社の節目は出ない・同じ position は id の順", async () => {
     const w = await fresh();
-    await addMile(w, "消した節目", { deleted: true });
-    await addMile(B, "B の節目");
+    await addMile(w, "消したマイルストーン", { deleted: true });
+    await addMile(B, "B のマイルストーン");
     const x = await addMile(w, "同じ並び 1", { position: 10 });
     const y = await addMile(w, "同じ並び 2", { position: 10 });
     expect((await list(w)).map((r) => r.id)).toEqual([x, y].sort());
-    expect((await list(A)).some((r) => r.name === "B の節目")).toBe(false);
+    expect((await list(A)).some((r) => r.name === "B のマイルストーン")).toBe(false);
   });
   it("K1490-API-004 ログインなしは 401・何も返さない", async () => {
     const r = await s.call(null, "GET", "/ticket_milestones");
@@ -167,8 +167,8 @@ describe("節目の表と tickets の守り", () => {
   it("K1490-DB-002 チケットの節目：同じ会社の消していない節目と null は入る・別の会社の節目・消した節目・無い id は 23503・節目を後で消してもチケットの題名だけの更新は通る", async () => {
     const w = await fresh();
     const mine = await addMile(w, "12 月の締め");
-    const other = await addMile(B, "B の節目 付け先");
-    const gone = await addMile(w, "消した節目", { deleted: true });
+    const other = await addMile(B, "B のマイルストーン 付け先");
+    const gone = await addMile(w, "消したマイルストーン", { deleted: true });
     await expect(ticket(w, { milestone: other })).rejects.toMatchObject({ code: "23503" });
     await expect(ticket(w, { milestone: gone })).rejects.toMatchObject({ code: "23503" });
     await expect(ticket(w, { milestone: "00000000-0000-4000-8000-000000000000" })).rejects.toMatchObject({
@@ -199,9 +199,11 @@ describe("節目の表と tickets の守り", () => {
       [{ field: "milestone", from: "12 月の締め", to: "保守契約の更新", raw_from: a, raw_to: b }],
       [{ field: "milestone", from: "保守契約の更新", to: null, raw_from: b, raw_to: null }],
     ]);
-    expect(rows.every((r) => r.body === "管理者 が節目を変えた" && r.author_member_id === w.admin.id)).toBe(true);
+    expect(rows.every((r) => r.body === "管理者 がマイルストーンを変えた" && r.author_member_id === w.admin.id)).toBe(
+      true,
+    );
     const name = (await s.f.admin.query<{ n: string }>("select app.ticket_item_name('milestone') as n")).rows[0]!.n;
-    expect(name).toBe("節目");
+    expect(name).toBe("マイルストーン");
   });
   it("K1490-DB-004 消したチケット・消した節目：誰がを入れた取引で、生きたチケットの節目を変えると 1 行残る（対照）が、消したチケットの節目を変えても更新の行は書かない・消した節目から移したときの from は消した節目の名前", async () => {
     const w = await fresh();
@@ -239,7 +241,7 @@ describe("節目の表と tickets の守り", () => {
   it("K1490-DB-005 行の守り：メンバーは自分の会社の節目だけ読める（別の会社の節目は 0 行）・edit を持たないメンバーはアプリの接続で直に足せない・直せない", async () => {
     const w = await fresh();
     await addMile(w, "12 月の締め");
-    await addMile(B, "B の節目 守り");
+    await addMile(B, "B のマイルストーン 守り");
     const read = await withTenant(
       s.f.pool,
       ctxOf(w, w.member),

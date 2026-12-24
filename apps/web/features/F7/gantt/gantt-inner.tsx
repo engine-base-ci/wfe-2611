@@ -1,7 +1,7 @@
 "use client";
 // svar-gantt（@svar-ui/react-gantt v2・MIT・D-079）の実体。ブラウザ専用なので SSR に載せない（gantt-chart.tsx が next/dynamic で読む。
 //   本線の components/views/gantt-inner.tsx と同じ作り）。左の表は 件名・担当者・状態、棒は状態の色（正本のトークン）、土日と今日は列の色で示す。
-//   見た目は gantt.css が svar の変数（--wx-*）を正本のトークンに置き換える。棒の中身と節目の旗は taskTemplate で描く。
+//   見た目は gantt.css が svar の変数（--wx-*）を正本のトークンに置き換える。棒の中身とマイルストーンの旗は taskTemplate で描く。
 //   棒を動かす（K-482）：つかんで離したときの update-task を api.intercept で取り、onMove（動かした端と日数）を呼んで false を返す（店の値は替えない）。
 //   つかんでいる間の drag-task は見た目（$x・$w）だけを替えるので、最初の位置を覚えておき、取り消したら drag-task で元の位置に戻す。
 //   期限を動かす以外（つながり・並べ替え・編集の小窓・進み具合）は intercept で false を返して効かせない

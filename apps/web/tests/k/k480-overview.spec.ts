@@ -232,7 +232,9 @@ test("K480-UI-007 節目と空の枠：節目は 0 件なので「節目はま�
   await mockOverview(page);
   const writes = countWrites(page);
   await openOverview(page);
-  await expect(side(page).getByRole("region", { name: "節目", exact: true })).toContainText("節目はまだありません");
+  await expect(side(page).getByRole("region", { name: "マイルストーン", exact: true })).toContainText(
+    "マイルストーンはまだありません",
+  );
   for (const name of ["残りの量", "分類ごと"]) {
     const box = side(page).locator('section[aria-disabled="true"]', {
       has: page.getByRole("heading", { name, exact: true }),
