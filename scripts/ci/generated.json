@@ -5,7 +5,8 @@
    "name": "画面の部品のトークン",
    "run": "python3 04_design/gen_tokens.py --web",
    "outputs": [
-    "apps/web/styles/k-tokens.css"
+    "apps/web/styles/k-tokens.css",
+    "packages/contracts/src/colors.ts"
    ]
   },
   {

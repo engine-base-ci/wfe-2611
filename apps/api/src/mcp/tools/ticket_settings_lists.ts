@@ -2,10 +2,16 @@
 //   どの道具も今の口を K-1516 の中の呼び出し（api）で 1 回呼び、答えを toResult で写すだけ（決め D-191.5）。
 //   入力の形・識別子（description に「uuid」）の揺れ・プランの可否・「Claude から」の記録は K-1516 の土台が 1 か所で持つ（P5・P13・D-191.6・D-191.7）。
 //   使っている時の 409 は、体の detail を structuredContent に運び、本文に使っている枚数を足す。ログは書かない。
+import { COLOR_KEYS, COLOR_NAMES, LEGACY_COLOR_KEYS } from "@kaname/contracts";
 import { toResult } from "../gate.js";
 import type { ApiCall, ApiReply, McpTool, ToolContext, ToolResult } from "../types.js";
 
 type In = Record<string, unknown>;
+
+/** 色の説明（選べる色 16・鍵と名前。一覧は契約の COLOR_KEYS＝正本の palette:・K-1620） */
+const COLOR_DESC = `色（16 色から：${COLOR_KEYS.map((k) => `${k}＝${COLOR_NAMES[k]}`).join("・")}）`;
+/** 優先度の色で受ける字：16 色と、今の版だけ前の名前（danger・neutral → 口が red・gray にして保存する） */
+const PRIORITY_COLOR_INPUT: string[] = [...COLOR_KEYS, ...Object.keys(LEGACY_COLOR_KEYS)];
 
 /** 入力から欄を除いた新しい物（体に道の id や問いの欄を入れない） */
 function rest(input: In, drop: readonly string[]): Record<string, unknown> {
@@ -58,7 +64,7 @@ export const tools: readonly McpTool[] = [
     name: "create_ticket_stage",
     title: "状態を足す",
     description:
-      "状態を 1 つ足す（完了の直前に入る）。名前は 20 字まで・色は 8 色から。作業の段は 8 つまで・同じ名前は足せない。設定の権限が要る。",
+      "状態を 1 つ足す（完了の直前に入る）。名前は 20 字まで・色は 16 色から。作業の段は 8 つまで・同じ名前は足せない。設定の権限が要る。",
     operationIds: ["createTicketStage"],
     readOnly: false,
     destructive: false,
@@ -70,8 +76,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "状態の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: COLOR_DESC,
+          enum: [...COLOR_KEYS],
         },
       },
       required: ["name", "color_key"],
@@ -95,8 +101,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "状態の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: COLOR_DESC,
+          enum: [...COLOR_KEYS],
         },
       },
       required: ["id"],
@@ -161,7 +167,7 @@ export const tools: readonly McpTool[] = [
     name: "create_ticket_priority",
     title: "優先度を足す",
     description:
-      "優先度を 1 つ足す。名前は 20 字まで・色と印（up2・up・flat・down）を選ぶ・理由を必須にできる。8 つまで。",
+      "優先度を 1 つ足す。名前は 20 字まで・色（16 色から）と印（up2・up・flat・down）を選ぶ・理由を必須にできる。8 つまで。",
     operationIds: ["createTicketPriority"],
     readOnly: false,
     destructive: false,
@@ -173,8 +179,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "優先度の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["danger", "neutral", "indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: `${COLOR_DESC}。前の名前 danger・neutral も今の版だけ受ける（red・gray として保存する）`,
+          enum: PRIORITY_COLOR_INPUT,
         },
         dir: { type: "string", description: "印（up2・up・flat・down）", enum: ["up2", "up", "flat", "down"] },
         reason_required: { type: "boolean", description: "true で理由を必須にする" },
@@ -200,8 +206,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "優先度の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["danger", "neutral", "indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: `${COLOR_DESC}。前の名前 danger・neutral も今の版だけ受ける（red・gray として保存する）`,
+          enum: PRIORITY_COLOR_INPUT,
         },
         dir: { type: "string", description: "印（up2・up・flat・down）", enum: ["up2", "up", "flat", "down"] },
         reason_required: { type: "boolean", description: "true で理由を必須にする" },

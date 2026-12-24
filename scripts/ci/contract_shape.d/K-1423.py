@@ -1,6 +1,6 @@
 # K-1423 優先度の段を足す・直す・並べる・消す口（createTicketPriority・updateTicketPriority・deleteTicketPriority・reorderTicketPriorities）の契約の形の表に足す分（K-325 の断片）
-#   必須の欄（足す：名前・色・印・並べる：並び）と値域（名前 20 字まで・色 10・印 4・並び 1 つ以上）。直すは必須の欄が無い（どれか 1 つは要る＝INPUT_RULES）
-_COLORS = ["danger", "neutral", "indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"]
+#   必須の欄（足す：名前・色・印・並べる：並び）と値域（名前 20 字まで・色 16 と前の 2 つ・印 4・並び 1 つ以上）。直すは必須の欄が無い（どれか 1 つは要る＝INPUT_RULES）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink", "danger", "neutral"]
 _DIRS = ["up2", "up", "flat", "down"]
 REQUIRED_INPUTS = {
     "createTicketPriority": {"name", "color_key", "dir"},

@@ -3,7 +3,7 @@
 #   部と合わない中身（部の欄でない欄・項目に field_type が無い・同じ key・壊れた本文のひな形・数の上限）は部で決まるので契約に書けない＝409 E-OPS-024。
 #   振る舞いの本体は apps/api/src/features/F12/ops/templates/release.ts（値の決まりは同じ字）・operations.ts
 
-_COLORS = ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"]   # 段 10 の 8 つの字（K-704・K-705）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]   # 選べる色 16 の鍵（K-1620・正本の palette:）
 _FIELD_TYPES = ["short_text", "long_text", "number", "money", "date", "select", "multi_select", "check"]   # 段 10 の 7 つ（K-706）
 
 # 体は strict（知らない欄は 422）

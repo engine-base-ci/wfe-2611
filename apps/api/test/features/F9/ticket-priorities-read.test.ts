@@ -8,7 +8,7 @@
 //     is_default は key が mid の段だけ true（既定の段は「中」の行で固定・消せない）。ticket_count は消していないチケットの数で、
 //     ticket_priorities の edit を持つ人にだけ数を返す（持たない人は null）。並びは position・id の順。消した段・別の会社の段は出ない
 // DB（migration 20261202100000_ticket_priorities.sql）:
-//   ticket_priorities（key は会社の中で一意・名前は消していない中で一意・color_key 10 色・dir 4 つ・名前 1〜20 字）。
+//   ticket_priorities（key は会社の中で一意・名前は消していない中で一意・color_key は選べる色 16（K-1620）・dir 4 つ・名前 1〜20 字）。
 //   会社ができると 高（high・danger・up・理由が必須）・中（mid・amber・flat）・低（low・neutral・down）が入る（今の会社にも入る）。
 //   tickets.priority は外部キーにせず（汎用の種が落ちるため）、前の check（mid・high だけ・高は理由）を外して
 //   引き金 tickets_priority_guard（優先度か理由を書いたとき）：消していない段でなければ 23503・理由が必須の段で理由が空なら 23514
@@ -81,15 +81,15 @@ const addPrio = (
   );
 
 describe("優先度を読む", () => {
-  it("K1422-API-001 読む：200・鍵ちょうど 9・既定の 高・中・低 が並びの順（10・20・30）・高だけ理由が必須・既定は中（key mid）だけ・色と印は 高＝danger/up・中＝amber/flat・低＝neutral/down", async () => {
+  it("K1422-API-001 読む：200・鍵ちょうど 9・既定の 高・中・低 が並びの順（10・20・30）・高だけ理由が必須・既定は中（key mid）だけ・色と印は 高＝red/up・中＝amber/flat・低＝gray/down", async () => {
     const r = await listRes(A);
     expect(r.status).toBe(200);
     const rows = await list(A);
     expect(rows.every((x) => Object.keys(x).sort().join() === KEYS.join())).toBe(true);
     expect(rows.map((x) => [x.key, x.name, x.color_key, x.dir, x.reason_required, x.is_default, x.position])).toEqual([
-      ["high", "高", "danger", "up", true, false, 10],
+      ["high", "高", "red", "up", true, false, 10],
       ["mid", "中", "amber", "flat", false, true, 20],
-      ["low", "低", "neutral", "down", false, false, 30],
+      ["low", "低", "gray", "down", false, false, 30],
     ]);
   });
   it("K1422-API-002 使っている数：edit を持つ人には消していないチケットの数（段ごと・消したチケットは数えない・使っていない段は 0）・持たない人（チケットは書ける）には null", async () => {
@@ -146,7 +146,7 @@ describe("DB の守り", () => {
       ),
     ).toBe(0);
   });
-  it("K1422-DB-002 表の守り：段の行を直に消すのと key を変えるのは 22023・色は 10 色（danger・neutral と見分けの 8 色）の外を・印は up2・up・flat・down の外を・名前は空白だけと 21 字を・既定の段（mid）の理由の必須と消した印を 23514 で断る・読み直しで中と低が残る・消していない同じ名前と同じ key は 23505・消した段の key も 23505（key は使い回さない）・消した名前は使い回せる", async () => {
+  it("K1422-DB-002 表の守り：段の行を直に消すのと key を変えるのは 22023・色は 16 の鍵（app.color_keys）の外と前の名前 danger・neutral を外部キー 23503 で・印は up2・up・flat・down の外を・名前は空白だけと 21 字を・既定の段（mid）の理由の必須と消した印を 23514 で断る・読み直しで中と低が残る・消していない同じ名前と同じ key は 23505・消した段の key も 23505（key は使い回さない）・消した名前は使い回せる", async () => {
     const w = await fresh();
     const ins = (vals: { key: string; name: string; color?: string; dir?: string }) =>
       s.f.admin.query(
@@ -156,7 +156,10 @@ describe("DB の守り", () => {
     await expect(
       s.f.admin.query("delete from ticket_priorities where tenant_id = $1 and key = 'low'", [w.tenantId]),
     ).rejects.toMatchObject({ code: "22023" });
-    await expect(ins({ key: "k1", name: "赤い", color: "red" })).rejects.toMatchObject({ code: "23514" });
+    await expect(ins({ key: "k1", name: "赤い", color: "crimson" })).rejects.toMatchObject({ code: "23503" });
+    for (const color of ["danger", "neutral"]) {
+      await expect(ins({ key: `old-${color}`, name: `前 ${color}`, color })).rejects.toMatchObject({ code: "23503" });
+    }
     await expect(ins({ key: "k2", name: "斜め", dir: "left" })).rejects.toMatchObject({ code: "23514" });
     await expect(ins({ key: "k3", name: "　 \t" })).rejects.toMatchObject({ code: "23514" });
     await expect(ins({ key: "k4", name: "字".repeat(21) })).rejects.toMatchObject({ code: "23514" });
@@ -181,7 +184,7 @@ describe("DB の守り", () => {
     ).toBe(2);
     await expect(ins({ key: "k5", name: "中" })).rejects.toMatchObject({ code: "23505" });
     await expect(ins({ key: "mid", name: "別の名前" })).rejects.toMatchObject({ code: "23505" });
-    for (const color of ["danger", "neutral", "indigo", "teal-light"]) {
+    for (const color of ["red", "gray", "indigo", "teal-light"]) {
       await expect(ins({ key: `c-${color}`, name: `色 ${color}`, color })).resolves.toBeTruthy();
     }
     await s.f.admin.query("update ticket_priorities set deleted_at = now() where tenant_id = $1 and key = 'low'", [
