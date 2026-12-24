@@ -207,12 +207,13 @@ export interface PanelProps extends Omit<EventRowsProps, "saveFailed">, Omit<Qui
 
 export function Panel({ s = {}, notice, events, onToggle, busyKey, ...quiet }: PanelProps) {
   const top = notice !== undefined ? notice : s.saveFailed ? TOP_FAIL : null;
+  // タブの面の中に箱を並べる。面は本文の区画（.k-me-page の段）の外なので、箱の間は自分で持つ（K-1581）
   return (
-    <>
+    <div className="k-f10a-panel">
       {top ? <Callout tone="danger">{top}</Callout> : null}
       <EventRows saveFailed={s.saveFailed} events={events} onToggle={onToggle} busyKey={busyKey} />
       <QuietCard menuOpen={s.menuOpen} stopped={s.stopped} {...quiet} />
-    </>
+    </div>
   );
 }
 
