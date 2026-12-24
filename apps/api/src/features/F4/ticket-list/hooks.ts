@@ -54,7 +54,7 @@ interface ListRow {
   parent_ticket_id: string | null;
   depth: number;
   /** チケットを置いたグループ（K-560・いつも付く。見えないグループは null） */
-  scope: { id: string; name: string; code: string | null } | null;
+  scope: { id: string; name: string; code: string | null; color_key: string | null } | null;
   /** 見せる欄（fields）で足した列（f_<名前>）。数の札（c_<名前>）は counts を取る文だけ（::int なので整数） */
   [extra: `f_${string}`]: unknown;
   c_overdue?: number;

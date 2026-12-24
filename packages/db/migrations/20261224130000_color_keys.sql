@@ -55,8 +55,9 @@ create or replace function app.tone_hex(p_key text) returns text language sql im
   end
 $$;
 
--- 16 進 → 鍵（今の 16 の値・前の 8 つの値・0071 が既定の種別に入れる値。合わなければ indigo）。
---   0071 の既定の 4 つ（タスク #186F69・課題 #B45309・QA #6B5B99・会議 #22345C）は、新しい既定の色（teal・orange・red・violet）に寄せる
+-- 16 進 → 鍵（今の 16 の値と、前から受けていた値。合わなければ indigo）。
+--   前の値は前と同じ鍵に引く（前の 8 色は同じ名前の鍵：#6B5B99 は lavender・#B45309 は amber・#6D4AA6 は lavender のまま。20261125014400 と同じ組）。
+--   16 進の読みで色を寄せない：既定の種別を新しい既定の色にするのは、鍵の側でやる（新しい会社は下の app.ticket_kind_first_color・今ある行は ⑤-2 の移し）
 create or replace function app.ticket_kind_color_key_from_hex(p_hex text) returns text language sql immutable set search_path = public, app as $$
   select case upper(coalesce(p_hex, ''))
     when '#888E97' then 'gray' when '#A38A73' then 'brown' when '#EF5E61' then 'red' when '#D17563' then 'coral'
@@ -64,11 +65,35 @@ create or replace function app.ticket_kind_color_key_from_hex(p_hex text) return
     when '#329E8D' then 'teal' when '#3A99BA' then 'teal-light' when '#0B94E7' then 'blue' when '#7D8ACC' then 'indigo'
     when '#997FDE' then 'violet' when '#9A86B4' then 'lavender' when '#C276A2' then 'plum' when '#DB6890' then 'pink'
     when '#2F4B7C' then 'indigo' when '#186F69' then 'teal' when '#7E570D' then 'amber' when '#A34A3E' then 'coral'
-    when '#516F46' then 'sage' when '#6B3F5E' then 'plum' when '#537E7B' then 'teal-light'
-    when '#B45309' then 'orange' when '#6B5B99' then 'red' when '#22345C' then 'violet' when '#6D4AA6' then 'violet'
+    when '#516F46' then 'sage' when '#6B3F5E' then 'plum' when '#6B5B99' then 'lavender' when '#537E7B' then 'teal-light'
+    when '#B45309' then 'amber' when '#6D4AA6' then 'lavender'
     else 'indigo'
   end
 $$;
+
+-- 既定の種別の初めの色（新しい会社・下絵 7 章の「推しの移り先」）。既定の 4 つの名前でなければ null
+create or replace function app.ticket_kind_first_color(p_name text) returns text
+language sql immutable set search_path = public, app, pg_temp as $$
+  select case p_name when 'タスク' then 'teal' when '課題' then 'orange' when 'QA' then 'red' when '会議' then 'violet' end
+$$;
+revoke all on function app.ticket_kind_first_color(text) from public;
+grant execute on function app.ticket_kind_first_color(text) to kaname_app;
+
+-- 引き金 ticket_kinds_color_sync（20261125014400）の本体：鍵が入っていれば color は鍵の色。
+--   鍵が無いとき、足す行が既定の種別（is_builtin・既定の 4 つの名前）なら初めの色の鍵を付ける（0071 の app.ticket_basics は 16 進だけを入れる）。
+--   それ以外で color だけなら、color から鍵を付ける（前と同じ）
+create or replace function app.ticket_kinds_color_sync() returns trigger language plpgsql set search_path = public, app as $$
+begin
+  if new.color_key is null and tg_op = 'INSERT' and new.is_builtin and app.ticket_kind_first_color(new.name) is not null then
+    new.color_key := app.ticket_kind_first_color(new.name);
+  end if;
+  if new.color_key is not null then
+    new.color := app.tone_hex(new.color_key);
+  elsif new.color is not null then
+    new.color_key := app.ticket_kind_color_key_from_hex(new.color);
+  end if;
+  return new;
+end $$;
 
 -- 状態の初めの色（新しい会社の初めの段・下絵 7 章の「推しの移り先」）
 create or replace function app.ticket_stage_first_color(p_key text) returns text

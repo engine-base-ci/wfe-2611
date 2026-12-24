@@ -832,8 +832,8 @@ describe("K-441 つながりの口", () => {
     expect(j.meta.children.map((c) => c["id"])).toEqual([c1.id, c2.id]);
     for (const c of j.meta.children) {
       expect(sorted(c)).toEqual(["id", "number", "scope", "stage", "title"]);
-      expect(sorted(c["stage"] as object)).toEqual(["id", "key", "name"]);
-      expect(sorted(c["scope"] as object)).toEqual(["id", "name"]);
+      expect(sorted(c["stage"] as object)).toEqual(["color_key", "id", "key", "name"]);
+      expect(sorted(c["scope"] as object)).toEqual(["color_key", "id", "name"]);
     }
     expect(j.meta.children[0]).toMatchObject({ number: c1.number, title: "見える子 1" });
     expect(j.meta.children[0]!["scope"]).toMatchObject({ id: w.g1 });

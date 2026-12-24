@@ -941,6 +941,32 @@ HEADERS = {
     # K-62：道具の鍵（その仕事の間だけ・DB にはハッシュだけ）。PC の印（x-bridge-session）と両方が要る（D-110）
     "callKanameTool": ["x-kaname-tool-token"],
 }
+# チケットが指すマスタの参照の形（K-1621・D-192.12）。口の答えの中の kind・stage・priority・scope・milestone は、どこでもこの形を満たす
+#   （場所ごとに鍵が足されることはある：一覧の scope の code・詳細の kind の color〔16 進〕など。ここに書いた鍵は必ず在る）。
+#   color：選べる色の鍵 16 のどれか（COLOR_KEYS）／ color?：null 可（グループは色を選んでいないことがある）。
+#   契約には components.schemas に 1 つずつ出し（x-ref-shape）、型（types.ts）は必須の鍵つきで出す。
+COLOR_KEYS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
+REFS = {
+    "TicketKindRef": {"id": "uuid", "name": "string", "color_key": "color"},
+    "TicketStageRef": {"id": "uuid", "key": "string?", "name": "string", "color_key": "color"},
+    "TicketPriorityRef": {"key": "string", "name": "string", "color_key": "color"},
+    "ScopeRef": {"id": "uuid", "name": "string", "color_key": "color?"},
+    "MilestoneRef": {"id": "uuid", "name": "string", "due_on": "string", "color_key": "color"},
+}
+# 答えの形（RESPONSES）の欄が、そのまま参照 1 つのとき：口 → { 欄: 参照の名前 }。契約のその欄に x-ref を付ける
+REF_USES = {
+    "getTicket": {"kind": "TicketKindRef", "stage": "TicketStageRef", "milestone": "MilestoneRef"},
+}
+# 参照が入れ子・並びの中に在る所（契約の答えの形は欄 1 段までなので x-ref では書けない）。参照の形の x-used-by に出し、口の試験 K1621-API-011 が同じ所を全部見る
+REF_SITES = {
+    "TicketKindRef": ["listTickets: data[].kind", "getTicket: kind"],
+    "TicketStageRef": ["listTickets: data[].stage", "getTicket: stage", "getTicket: parent.stage", "getScopeOverview: by_stage[].stage",
+                       "listTicketLinks: data[].other.stage", "listTicketLinks: meta.children[].stage", "createTicketLink: other.stage",
+                       "updateTicket: stage（進める・やり直す）"],
+    "TicketPriorityRef": ["listTicketPriorities: data[]"],
+    "ScopeRef": ["listTickets: data[].scope", "listTicketLinks: data[].other.scope", "listTicketLinks: meta.children[].scope", "createTicketLink: other.scope"],
+    "MilestoneRef": ["getTicket: milestone", "getScopeOverview: milestones[].milestone", "listTicketMilestones: data[]"],
+}
 RESPONSES = {
     "getScopeOverview": ("ScopeOverview", {"by_stage": "array", "milestones": "array", "recent": "array", "total": "integer"}),
     "previewTicketKindChange": ("TicketKindChangePreview", {"added_sections": "array", "removed_sections": "array", "moved_to_body": "array", "checks_reset": "boolean"}),

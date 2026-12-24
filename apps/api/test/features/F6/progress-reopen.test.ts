@@ -48,7 +48,7 @@ describe("K-388 開き直す（完了 → 作業中）", () => {
     expect(r.status, await r.clone().text()).toBe(200);
     const d = (await json(r)).data!;
     expect(d["changed"]).toBe(true);
-    expect(d["stage"]).toMatchObject({ key: "doing", name: "作業中" });
+    expect(d["stage"]).toMatchObject({ key: "doing", name: "作業中", color_key: "indigo" });
     expect(d["ticket"]).toMatchObject({ completed_at: null, completed_by: null });
     expect(await row(t.id)).toMatchObject({
       stage_key: "doing",

@@ -37,9 +37,9 @@ export const DEFAULT_COLOR_KEY: ColorKey = "gray";
 export const isColorKey = (v: unknown): v is ColorKey =>
   typeof v === "string" && (COLOR_KEYS as readonly string[]).includes(v);
 
-/** 受けた字 → 色の鍵（前の鍵は今の鍵に読み替える）。色の鍵でなければ null */
-export function toColorKey(v: unknown): ColorKey | null {
+/** 受けた字 → 色の鍵（前の鍵は今の鍵に読み替える）。16 の鍵でも前の鍵でもなければ undefined */
+export function toColorKey(v: unknown): ColorKey | undefined {
   if (isColorKey(v)) return v;
-  if (typeof v === "string" && Object.hasOwn(LEGACY_COLOR_KEYS, v)) return LEGACY_COLOR_KEYS[v] ?? null;
-  return null;
+  if (typeof v === "string" && Object.hasOwn(LEGACY_COLOR_KEYS, v)) return LEGACY_COLOR_KEYS[v];
+  return undefined;
 }
