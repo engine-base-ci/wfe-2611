@@ -48,9 +48,9 @@ const GROUPS: Group[] = [
   { code: "KR", name: "経理", count: 9, href: HREFS.overview ?? "#", tone: "amber" },
 ];
 const MINE_CRUMBS: Crumb[] = [{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }];
-const groupCrumbs = (last: string): Crumb[] => [{ label: "営業", href: HREFS.overview ?? "#" }, { label: last }];
+export const groupCrumbs = (last: string): Crumb[] => [{ label: "営業", href: HREFS.overview ?? "#" }, { label: last }];
 
-function Frame({
+export function Frame({
   theme,
   crumbs,
   children,
@@ -83,7 +83,7 @@ function Frame({
 }
 
 /** グループの見え方の頭（営業）：見出しは前からの一覧と同じ「営業（EG）」。メンバーの顔・人数は口に値が無いので出さない */
-function GroupHead({ view }: { view: ViewKey }) {
+export function GroupHead({ view }: { view: ViewKey }) {
   return (
     <ScopeHead
       title="営業"

@@ -1,6 +1,7 @@
 // チケットの一覧の口（K-92）の問い合わせの確かめと、次の分の鍵（keyset のカーソル）。DB に触らない純粋な関数だけ。
 //   問い合わせ：view（mine／all・既定 mine）・q（100 文字まで）・scope_id（uuid）・limit（1〜100・既定 50）・cursor（この口が出した鍵）。
-//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473・K-1494・K-1429）：kind_id・stage_id・assignee_id・kind_ids・assignee_ids（uuid をコンマで 8 個まで・K-1449）・milestone_id（K-1494）・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving・priority（K-1429）。
+//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473・K-1494・K-1429）：kind_id・stage_id・assignee_id・kind_ids・assignee_ids（uuid をコンマで 8 個まで・K-1449）・milestone_id（K-1494）・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving・priority（K-1429）・
+//   ids（チケットの id をコンマで 100 個まで・K-1592：ガントが絞り込みの外の親を読む）。
 //   並びの表（SORTS）と見せる欄（FIELD_KEYS）の値の確かめもここ（sort・fields は where に足さない欄）。K-474 は数の札を足す。
 //   表に無い欄（LIST_FIELDS のうち FILTERS に無い物＝NOT_YET）は「まだ使えない」で 422・E-VAL-018（黙って無視しない・D-128.152）。sort の列名の形は入口（op.ts）が先に確かめる
 //   確かめる順：①まだの欄（422・E-VAL-018）→ ②形の誤り（422・VALIDATION_ERROR）→ ③q の長さ（422・E-VAL-017）→ ④鍵の中身（409・E-LST-001）
@@ -90,6 +91,20 @@ const uuidListFilter = (name: string, column: string): FilterDef => ({
   },
   sql: (value, add) => `t.${column} = any(${add(value)}::uuid[])`,
 });
+/** ids に並べてよいチケットの id の数（1 回で読む親の数・limit の上限と同じ・K-1592） */
+export const IDS_MAX = 100;
+/** チケットの id をコンマで並べた欄（K-1592）：要素は正式な uuid・届いた要素の数で 100 個までを数え、大文字小文字の違いと重なりは 1 つにまとめる。
+ *  見える物だけ（一覧の口の行の守りのまま）。無い id・見えない id・別の会社の id は 422 にせず何にも当たらない（在るかを答えない） */
+const idsFilter: FilterDef = {
+  name: "ids",
+  parse: (raw) => {
+    const items = raw.split(",");
+    if (items.length > IDS_MAX) return { ok: false, message: `uuid を ${IDS_MAX} 個まで` };
+    if (!items.every((v) => isUuid(v))) return { ok: false, message: "uuid" };
+    return { ok: true, value: [...new Set(items.map((v) => v.toLowerCase()))] };
+  },
+  sql: (value, add) => `t.id = any(${add(value)}::uuid[])`,
+};
 const parseBool: FilterDef["parse"] = (raw) =>
   raw === "true" || raw === "false" ? { ok: true, value: raw === "true" } : { ok: false, message: "true か false" };
 /** true は条件そのもの、false はその否定（条件が null でも否定が拾う：not coalesce） */
@@ -191,6 +206,7 @@ export const FILTERS: readonly FilterDef[] = [
       PRIORITY_FORM.test(raw) ? { ok: true, value: raw.split(",") } : { ok: false, message: "key をコンマで 8 つまで" },
     sql: (value, add) => `t.priority = any(${add(value)}::text[])`,
   },
+  idsFilter,
 ];
 /** 契約が 12 欄として持つ絞り込みの名前（done は入れない） */
 export const LIST_FIELDS = [

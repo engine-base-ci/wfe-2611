@@ -17,10 +17,6 @@
   padding: var(--k-c-list-filter-pad);
   border-bottom: var(--k-c-list-filter-border-bottom);
 }
-.k-f7-gantt-nav {
-  display: inline-flex;
-  gap: var(--k-c-list-tools-gap);
-}
 .k-f7-gantt-seg {
   display: inline-flex;
   overflow: hidden;
@@ -82,6 +78,20 @@
   background: transparent;
   box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 2) var(--k-error);
 }
+/* 絞り込みの外の親（K-1592・下絵 gantt-range-parents の案 A：点線＝「ここには無い」の正本の線） */
+.k-f7-gantt-swatch[data-ctx] {
+  box-sizing: border-box;
+  background: transparent;
+  border: var(--k-c-state-empty-border);
+}
+/* 凡例の右の数と期間 */
+.k-f7-gantt-legend > .k-f7-gantt-summary {
+  margin-left: auto;
+}
+/* 上限で止めた一言（凡例の上） */
+.k-f7-gantt-notice {
+  padding: var(--k-s-sm) var(--k-s-md) 0;
+}
 
 /* ---- 本体（svar-gantt）の置き場と、変数の置き換え ---- */
 /* 高さは目盛り 2 段（月と日）＋行 18 本（PC の 1 画面に 18 行ほど・それより多い行は本体の中で縦に送る・K-482） */
@@ -95,6 +105,13 @@
 .k-f7-gantt-body .wx-link,
 .k-f7-gantt-body .wx-progress-marker {
   display: none;
+}
+/* 本体の枠（最初に左の端へ送るまでは見せない・K-1592） */
+.k-f7-gantt-frame {
+  height: 100%;
+}
+.k-f7-gantt-frame:not([data-placed]) {
+  visibility: hidden;
 }
 .k-f7-gantt-body .wx-willow-theme {
   height: 100%;
@@ -171,6 +188,30 @@
 .k-f7-gantt-bar[data-done] {
   opacity: var(--k-c-button-disabled-opacity);
 }
+/* 絞り込みの外の親の棒：外側（svar の親の帯）は塗らず、中身を点線の帯に。つまみは無く、指の形は押す形（つかむ形にしない） */
+.k-f7-gantt-body .wx-bar:has(.k-f7-gantt-bar[data-ctx]) {
+  border-color: transparent;
+  background: transparent;
+  cursor: pointer;
+}
+.k-f7-gantt-bar[data-ctx] {
+  inset: var(--k-s-xs) 0;
+  border: var(--k-c-state-empty-border);
+  border-color: var(--k-neutral-strong);
+  background: transparent;
+  cursor: pointer;
+}
+/* 期間の外へはみ出て端で切った側：その端の線を二重にして、続きがある印にする */
+.k-f7-gantt-bar[data-ctx][data-clip="start"],
+.k-f7-gantt-bar[data-ctx][data-clip="both"] {
+  border-left-style: double;
+  border-left-width: var(--k-s-xs);
+}
+.k-f7-gantt-bar[data-ctx][data-clip="end"],
+.k-f7-gantt-bar[data-ctx][data-clip="both"] {
+  border-right-style: double;
+  border-right-width: var(--k-s-xs);
+}
 
 /* ---- 節目の旗：ひし形は出さず、旗の字を日の位置から ---- */
 .k-f7-gantt-body .wx-bar.wx-milestone .wx-content {
@@ -203,6 +244,24 @@
   font-size: var(--k-c-list-tag-text);
   font-weight: var(--k-c-list-tag-fw);
   white-space: nowrap;
+}
+/* 絞り込みの外の親の左の表：字を薄く・横に「絞り込みの外」の札（点線）・状態の札は塗らず線だけ */
+.k-f7-gantt-ctx-text {
+  color: var(--k-on-surface-variant);
+}
+.k-f7-gantt-ctx-chip {
+  display: inline-block;
+  margin-left: var(--k-s-xs);
+  padding: 0 var(--k-s-xs);
+  border: var(--k-c-state-empty-border);
+  border-radius: var(--k-r-full);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-label-md);
+}
+.k-f7-gantt-stage[data-ctx] {
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line-strong);
 }
 .k-f7-gantt-stuck {
   padding: var(--k-c-list-tag-pad);
