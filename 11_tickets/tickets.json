@@ -79296,6 +79296,43 @@
    "file": "11_tickets/K-1577.md"
   },
   {
+   "id": "K-1580",
+   "title": "【F12】運営のログインで顧客の人のパスキーを中へ進めない（空の外枠のちらつき）",
+   "milestone": "v1.0.7",
+   "area": "F12",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-156.1",
+    "D-156.2"
+   ],
+   "affects": [],
+   "mock": [
+    "op-login-customer"
+   ],
+   "tests": [
+    "apps/web/test/k1580-ops-shell-after-sign-in.test.ts",
+    "apps/web/tests/k/k1580-ops-login-customer.spec.ts"
+   ],
+   "changes": [
+    "apps/web/lib/ops-shell-api.ts",
+    "apps/web/app/(ops)/ops/login/page.tsx",
+    "apps/web/features/F12/ops/use-ops-shell.ts",
+    "apps/web/features/F12/ops/views-team.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops/render.tsx",
+    "apps/web/tests/k/k941-f12-ops-parts.spec.ts"
+   ],
+   "sections": {
+    "目的": "運営のログイン（/ops/login）で顧客の人のパスキーを中へ進めず、空の外枠のちらつきと、閉じられずに残る顧客のセッションを無くす。\n出どころ：運営の場所は顧客の画面と別（D-156.1）・運営のログイン（D-156.2）。K-1575 の逆向きの直し（決める人の指示 2026-12-24）。\n\n### 起きていたこと\n\nK-1575 の逆向き。顧客の人（ops_members に居ない人）が運営のログイン（/ops/login）で「パスキーで入る」を押すと、\n`POST /api/auth/passkey/verify-authentication` が 200 で顧客のセッションを返す。\n`app/(ops)/ops/login/page.tsx` の `onPasskey()` が印を置いたまま、外枠の答えを捨てて（removeQueries）`/ops`（か next）へ `router.replace` する。\n`/ops` の入れ物（`features/F12/ops/ops-frame.tsx` の `Frame`）が外枠の口を待つ間、運営の外枠を待つ間の形（メニューの所に棒・本文は輪）で描く。\n外枠の口 `GET /api/v1/ops/shell` は顧客の人のセッションを 403 FORBIDDEN で返し（`apps/api/src/contract/op.ts` の役の段：`def.auth === \"ops\" && ctx.role !== \"ops\"`）、\n`lib/ops-shell-api.ts` はこれを入り直し（login）と読み、`Frame` の effect が `/ops/login?next=%2Fops` へ `router.replace` する。\nこの間に空の外枠が出る（ちらつき）。入れた顧客のセッションは閉じられずに残る（この PC の印 kaname.token にも残る）。\n\n運営のログインは パスキーだけ（K-944・メールとパスワードの欄は無い）なので、パスワードの道は無い。",
+    "実施事項": "直し（K-1575 と同じ形：入れずに案内する）。\n\n- `lib/ops-shell-api.ts`：外枠の口を読む所を 1 つにまとめ（体は 1 回だけ読む）、403 FORBIDDEN を「顧客の人のセッション」と見分ける印を足す。\n  `fetchOpsShellAfterSignIn()` を足す：今の印で外枠の口を 1 回読み、`{ result, customer }` を返す。customer は 403 FORBIDDEN のときだけ。\n  401・403 MFA_REQUIRED・403 E-AUTH-010・503・網の失敗は customer でない（今までどおり中へ進める）。この PC の運営の印（shell-view-ops）は外枠の読み直しと同じく書く・消す。\n- `app/(ops)/ops/login/page.tsx` の `onPasskey()`：入れた直後に `fetchOpsShellAfterSignIn()` を読む。customer なら `router.replace` を呼ばず、\n  `signOut`（POST /api/v1/auth/sign-out・頭に入れた印）でその場で閉じ、押す前の印に戻し（閉じる口が落ちても戻す）、案内 `OpsLoginCustomer` を出す。\n  customer でなければ、読んだ答えを入れ物へ渡して（`handOffOpsShell`）移る。\n- `features/F12/ops/use-ops-shell.ts`：`handOffOpsShell(qc, result)` を足す（運営の場所の答えを捨て、渡した答えを外枠の鍵に置く）。\n  `useOpsShell` は、渡した答えが渡してから 10 秒の間なら開いたときに読み直さない（同じ印の同じ答えを 2 回読まない・入れ物は渡された答えで外枠を描くので待つ間の形も出ない）。\n  それより後に開き直したとき・答えが入れ替わった後は今までどおり読み直す。外枠の口の回数は今までと同じ（入ってから 1 回）。\n- `features/F12/ops/views-team.tsx`：`OpsLoginCustomer`（運営のログインと同じ箱・h1「ログインできません」・alert「このアカウントは運営の場所では使えません。利用者のログインから入ってください」・\n  「利用者のログインへ」= /login・「ログインの画面に戻る」）。\n- 正のモック：`/dev/mock/f12-ops/op-login-customer`（`mocks.tsx` に状態を 1 つ足し、`render.tsx` で描く）。モックの数を決めている試験 k941-f12-ops-parts.spec.ts\n  （K941-MK-001・MK-004・UI-001〜006・UI-018 の数・外枠の無い状態の並び）を 23 → 24・持ち主 K-1580 に書き替える（K-1575 で k300-stage2-mock.spec.ts を 63 → 64 に書き替えたのと同じやり方・持ち主の決め 2026-12-24）。\n- 同じ類（K-1575 の 2 つ目）：顧客の印を持って /ops/login を開いたとき。運営のログインは入っている人を飛ばさない（K-946）ので、移らず・外枠の口も呼ばない（今のまま。試験で止める）。",
+    "テスト仕様": "| ID | 種類 | 見ること |\n|---|---|---|\n| K1580-LIB-001 | 単体 | fetchOpsShellAfterSignIn：403 FORBIDDEN → customer・答えは login |\n| K1580-LIB-002 | 単体 | 200 → customer でない・答えは ok・この PC の運営の印を書く |\n| K1580-LIB-003 | 単体 | 403 MFA_REQUIRED → setup・401 → login・503・403 E-AUTH-010・網の失敗 → failed。どれも customer でない |\n| K1580-LIB-004 | 単体 | 要求は GET /api/v1/ops/shell を 1 回・Authorization は今の印・credentials omit |\n| K1580-UI-001 | 統合 | 顧客の人のパスキー（403 FORBIDDEN）：/ops/login のまま OpsLoginCustomer を出す・/ops へ 1 回も移らない・運営の外枠を描かない・sign-out を入れた印で 1 回・手元の印は無し |\n| K1580-UI-002 | 統合 | 運営の人のパスキー（200）：/ops へ移る・印は残る・sign-out を呼ばない・外枠の口はログインが読んだ 1 回だけ |\n| K1580-UI-003 | 統合 | 外枠の口が読めない（網の失敗）：今までどおり /ops へ移る・sign-out を呼ばない |\n| K1580-UI-004 | 統合 | パスキーを付けるだけのセッション（403 MFA_REQUIRED）：案内を出さず /ops/setup へ移る |\n| K1580-UI-005 | 統合 | 「利用者のログインへ」の href は /login・「ログインの画面に戻る」で運営のログインの画面に戻り、パスキーをもう一度押せる |\n| K1580-UI-006 | 統合 | 顧客の印を持っている人が顧客の人のパスキーで入る：新しい印だけ閉じ、手元の印は前の印に戻る（前の印は閉じない） |\n| K1580-UI-007 | 統合 | 顧客の印を持って /ops/login（next あり）を開く：/ops/login のまま・どこへも移らない・外枠の口と sign-out を呼ばない・印はそのまま |\n| K1580-UI-008 | 統合 | 閉じる口が落ちた（網の失敗）：それでも案内を出し、手元に印を残さない・/ops へ移らない |\n| K1580-UI-009 | 統合 | 正のモック /dev/mock/f12-ops/op-login-customer：本番と同じ見出し・文・2 つの行き先・運営の外枠が無い |",
+    "前からの試験を替えた所": "- apps/web/tests/k/k941-f12-ops-parts.spec.ts（持ち主 K-941）：置き場 f12-ops の状態の数 23 → 24、OWNER に op-login-customer（K-1580）を足し、\n  外枠の無い状態（UI-008 の SHELLED の外）に op-login-customer を足した。訳：正のモックの状態を足すと数と外枠の有無の並びが変わるため（K-1575 と同じ・持ち主の決め 2026-12-24）。\n- 前からの運営のログインの試験（k946-ops-shell.spec.ts の K946-UI-002〜005・017、ops-mock.ts の signInOps を使う試験、k971-ws-tenant.spec.ts の K971-UI-007「外枠の口は 1 回」）は替えない。\n  入れた直後の読みを入れ物へ渡すので、外枠の口の回数（1 回）と移る先は今までと同じ。",
+    "完了の条件": "- 手元で 型・単体・統合・ビルド・セキュリティ が緑\n- 本物の DB と API で、再現した場面に空の外枠が出ない・顧客のセッションが残らない（sessions.revoked_at）\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1580.md"
+  },
+  {
    "id": "K-1590",
    "title": "【CI】CI を 2 段で流す（1 段目＝変えた所に関わる試験だけ・緑なら 2 段目＝全部）",
    "milestone": "v1.0.7",
