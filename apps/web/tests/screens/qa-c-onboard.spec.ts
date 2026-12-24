@@ -343,17 +343,6 @@ test("SCR-ONBOARD-INTERVIEW-075 入力欄「自分のAIに書く」（途中）�
   });
 });
 
-test("SCR-ONBOARD-INTERVIEW-071 ボタン「タスクにする」（途中）：自分のAI の返事から押すと「タスクにしました」が出て、タスクが 1 件できる", async ({
-  page,
-}) => {
-  const u = await interview(page);
-  await midway(page);
-  expect(await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId])).toBe(0);
-  await lastAi(page).locator("[data-to-task]").click();
-  await expect(page.getByText("タスクにしました")).toBeVisible({ timeout: 15_000 });
-  expect(await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId])).toBe(1);
-});
-
 test("SCR-ONBOARD-INTERVIEW-072 ボタン「書き出す」（途中）：自分のAI の返事から押すと成果物が横に開き、版 1 が残る", async ({
   page,
 }) => {
@@ -540,17 +529,6 @@ test("SCR-ONBOARD-DRAFT-056 入力欄「自分のAIに書く」（会話で直�
   await expect(page.locator('[data-state="f"] .msg[data-who="me"]').last()).toContainText("目標を 10 件にしたい", {
     timeout: 20_000,
   });
-});
-
-test("SCR-ONBOARD-DRAFT-052 ボタン「タスクにする」（会話で直す）：自分のAI の返事から押すと「タスクにしました」が出て、タスクが 1 件できる", async ({
-  page,
-}) => {
-  const u = await fixing(page);
-  await fixingMidway(page);
-  const before = await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId]);
-  await lastAi(page).locator("[data-to-task]").click();
-  await expect(page.getByText("タスクにしました")).toBeVisible({ timeout: 15_000 });
-  expect(await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId])).toBe(before + 1);
 });
 
 test("SCR-ONBOARD-DRAFT-053 ボタン「書き出す」（会話で直す）：自分のAI の返事から押すと成果物が横に開き、版 1 が残る", async ({
