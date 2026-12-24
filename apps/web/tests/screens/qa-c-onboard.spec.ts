@@ -28,6 +28,8 @@ import { Mailbox } from "../_lib/mailbox";
 
 let bridges: AgentBridge[] = [];
 test.beforeEach(({ page }) => hideRealBridge(page));
+// 登録・ログインの口は 10 回／分／IP。同じ組でほかの spec と続けて流れるので、試験ごとに別の IP の頭を付ける（K-58 の道具。口の答えは作らない。上限そのものは口の試験が持つ）
+test.beforeEach(({ context }) => ownIp(context, 34));
 test.afterEach(() => {
   for (const b of bridges) b.stop();
   bridges = [];

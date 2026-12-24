@@ -2,6 +2,12 @@
 import { expect, test } from "@playwright/test";
 import { HOME_RE, PW, api, enableTotpViaApi, noOverflow, pwToggle, setupDone, signupViaApi, totp } from "../_lib/api";
 import { expectArrived } from "../_lib/arrive";
+import { ownIp } from "../_lib/newcomer";
+
+// ログインの口（signInWithPassword）は 10 回／分／IP（契約の rateLimit・鍵は届く元）。同じ組で続けて流れるほかの spec の画面からのログインと
+//   合わせて上限に当たらないよう、試験ごとに別の届く元にする（_lib/newcomer.ts の ownIp・invite-accept.spec.ts と同じ形。口の答えは作らない。
+//   上限そのものは口の単体の試験が持つ）
+test.beforeEach(({ context }) => ownIp(context, 31));
 
 test("SCR-LOGIN-001 SCR-LOGIN-012 SCR-LOGIN-013 状態 通常：h1・4 幅で横溢れ 0・外の画面なので時点の部品は無い", async ({
   page,
