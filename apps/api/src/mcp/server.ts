@@ -28,17 +28,99 @@ const INSTRUCTIONS_ALL =
   "Kaname のチケットを読む・作る・直すための道具です。このつなぎは「全部許可」です。作る・直す・消す・渡すなどの操作は、確かめのカードを出さずにそのまま進めます。" +
   "人を招く時は、invite_members の下書き（draft）の emails・role_key・request_id を send_invitations に渡して送ります（draft.scope の id は scope_id に・draft.guest_group の id は guest_group_id に入れ、message は在る時だけ）。";
 
-// ── 全部許可のつなぎ（K-1601）：効かせる所はこのファイルの 3 つ（道具を動かす前・道具の一覧・名乗りの字）だけ。道具の葉は変えない ──
+// ── 全部許可のつなぎ（K-1601）：効かせる所はこのファイルの 4 つ（道具を動かす前・道具の答えの字・道具の一覧（見せる先と説明の字）・名乗りの字）だけ。道具の葉は変えない ──
 const allowsAll = (p: McpPrincipal): boolean => p.confirmMode === "all";
 /** 確かめの道具（確かめのカードで、入力に direct を持つ物）か */
 const isConfirmTool = (t: McpTool): boolean => t.card === "confirm" && t.inputSchema.properties["direct"] !== undefined;
 /** 道具に渡す入力：全部許可のつなぎは、確かめの道具を direct 真で通す（入力の確かめの後に足す） */
 const inputFor = (t: McpTool, input: Record<string, unknown>, p: McpPrincipal): Record<string, unknown> =>
   allowsAll(p) && isConfirmTool(t) ? { ...input, direct: true } : input;
-/** 道具を見せる先：全部許可のつなぎは、確かめのカードのボタンだけの道具（招待を送る）を Claude にも見せる */
+/** 確かめのカードのボタンだけの道具（確かめのカードで、見せる先に model が無い物＝招待を送る）か */
+const isButtonTool = (t: McpTool): boolean =>
+  t.card === "confirm" && t.visibility !== undefined && !t.visibility.includes("model");
+/** 道具を見せる先：全部許可のつなぎは、確かめのカードのボタンだけの道具を Claude にも見せる */
 function visibilityFor(t: McpTool, p: McpPrincipal): readonly ToolVisibility[] {
   const v = t.visibility ?? (["model", "app"] as const);
-  return allowsAll(p) && t.card === "confirm" && !v.includes("model") ? ["model", "app"] : v;
+  return allowsAll(p) && isButtonTool(t) ? ["model", "app"] : v;
+}
+
+// 全部許可のつなぎに見せる説明の字：道具の葉の字から、確かめのカードで進める前提の文（下の印を含む文・かっこ書き）を外し、全部許可の動きの文を足す。
+// 葉ごとに 2 つ目の字を持たせない（葉は変えない決め・字が 2 か所でずれない）。確かめの道具（card confirm）の全部に同じ決まりで効く。
+const CARD_PREMISE = /カード|既定は下書き|direct を真|direct: true/;
+const ALL_NOTE = {
+  direct: "このつなぎは全部許可です。呼ぶと確かめを待たずにすぐ書きます（direct・draft_token は入れなくてよい）。",
+  opened: "このつなぎは全部許可です。確かめを待たずに Claude が呼べます（下書きを作る道具が返した draft の値を渡す）。",
+  other: "このつなぎは全部許可です（確かめを待たずに進めます）。",
+  expected:
+    "期限・開始日を直す時は、get_ticket で読んだ今の値を expected_due_on・expected_start_on に入れる（無いと断る。今の値が無い時は null）。",
+  directProp: "全部許可のつなぎでは入れなくてよい（いつも真として扱う）",
+  /** 下書きを返した答えに足す文（next＝全部許可で Claude に見せたボタンの道具の名前） */
+  draft: (next: readonly string[]): string =>
+    `このつなぎは全部許可です。まだ実行していません。確かめを待たずに、この答えの draft の値を ${next.join("・")} に渡して進めます` +
+    "（draft の中の物の id は、その名前に _id を付けた欄に入れる。null の欄は入れない）。",
+} as const;
+/** 断りの字の中の、下書きで今の値を読む道の案内（全部許可のつなぎは下書きを返さないので外す。get_ticket で読む道だけが残る） */
+const DRAFT_READ = "か下書き（direct なし）";
+/** 「。」で文に分け（かっこ「（）」の中では切らない）、カード前提の文と、一番外のカード前提のかっこ書きを外す */
+function withoutCardPremise(text: string): string {
+  const kept: string[] = [];
+  let cur = "";
+  let paren = "";
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === "（") depth += 1;
+    if (depth > 0) paren += ch;
+    else cur += ch;
+    if (ch === "）" && depth > 0) {
+      depth -= 1;
+      if (depth > 0) continue;
+      if (!CARD_PREMISE.test(paren)) cur += paren;
+      paren = "";
+    } else if (ch === "。" && depth === 0) {
+      if (!CARD_PREMISE.test(cur)) kept.push(cur);
+      cur = "";
+    }
+  }
+  const rest = cur + paren;
+  if (rest && !CARD_PREMISE.test(rest)) kept.push(rest);
+  return kept.join("");
+}
+/** 道具の一覧に出す説明と入力の形：毎回確かめるのつなぎ・確かめの道具でない物は葉の字のまま */
+function listedFor(t: McpTool, p: McpPrincipal): Pick<McpTool, "description" | "inputSchema"> {
+  if (!allowsAll(p) || t.card !== "confirm") return { description: t.description, inputSchema: t.inputSchema };
+  const direct = t.inputSchema.properties["direct"];
+  const opened = isButtonTool(t);
+  const base = withoutCardPremise(t.description);
+  if (!direct && !opened && base === t.description) return { description: t.description, inputSchema: t.inputSchema };
+  const note = direct ? ALL_NOTE.direct : opened ? ALL_NOTE.opened : ALL_NOTE.other;
+  const expected = direct && t.description.includes("expected_due_on") ? ALL_NOTE.expected : "";
+  return {
+    description: `${base}${base === "" || base.endsWith("。") ? "" : "。"}${note}${expected}`,
+    inputSchema: direct
+      ? {
+          ...t.inputSchema,
+          properties: { ...t.inputSchema.properties, direct: { ...direct, description: ALL_NOTE.directProp } },
+        }
+      : t.inputSchema,
+  };
+}
+/**
+ * 道具の答えの字：全部許可のつなぎの確かめの道具（card confirm の全部）だけに効く。毎回確かめるのつなぎ・ほかの道具は答えのまま。
+ * 下書きを返した答え（direct を持たない道具）は、カードで押す前提の文を外して次に呼ぶ道具を足す。断りは、下書きで読む道の案内だけを外す。
+ * 通った答え（口の体）は触らない。structuredContent も触らない。
+ */
+function answerFor(t: McpTool, r: ToolResult, p: McpPrincipal, next: readonly string[]): ToolResult {
+  if (!allowsAll(p) || t.card !== "confirm") return r;
+  if (r.isError === true)
+    return { ...r, content: r.content.map((c) => ({ ...c, text: c.text.split(DRAFT_READ).join("") })) };
+  if (isConfirmTool(t) || next.length === 0 || r.structuredContent?.["draft"] === undefined) return r;
+  return {
+    ...r,
+    content: r.content.map((c, i) => ({
+      ...c,
+      text: `${withoutCardPremise(c.text)}${i === r.content.length - 1 ? ALL_NOTE.draft(next) : ""}`,
+    })),
+  };
 }
 
 /** Kaname の印（128×128 の PNG）。起動で 1 回読む：手元は src/mcp の横・Vercel の 1 本は横の assets（build-vercel.mjs が写す） */
@@ -90,13 +172,15 @@ export function createMcpServer(d: McpServerDeps) {
   const visible = (t: McpTool) => d.implemented(t.operationIds[0]!);
   const groupLabel = (key: string) => TOGGLE_GROUPS.find((g) => g.key === key)?.label ?? key;
   const broken = (): ToolResult => toResult({ status: 503, body: { code: "E-PAGE-003" } }, web);
+  /** 全部許可のつなぎで Claude に見せるボタンの道具の名前（下書きの答えの「次に呼ぶ道具」） */
+  const buttonTools = (): string[] =>
+    [...d.tools.values()].filter((t) => visible(t) && isButtonTool(t)).map((t) => t.name);
 
   const listTools = (p: McpPrincipal) =>
     [...d.tools.values()].filter(visible).map((t) => ({
       name: t.name,
       title: t.title,
-      description: t.description,
-      inputSchema: t.inputSchema,
+      ...listedFor(t, p),
       annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: t.destructive, openWorldHint: false },
       ...(t.card ? { _meta: { ui: { resourceUri: CARD_URIS[t.card], visibility: visibilityFor(t, p) } } } : {}),
     }));
@@ -153,7 +237,8 @@ export function createMcpServer(d: McpServerDeps) {
     };
     let result: ToolResult;
     try {
-      result = await t.run(inputFor(t, gated.input, p), api, d.toolContext(p));
+      const ran = await t.run(inputFor(t, gated.input, p), api, d.toolContext(p));
+      result = answerFor(t, ran, p, buttonTools());
     } catch (e) {
       const op = e instanceof McpToolBug && e.op ? ` ${e.op}` : "";
       console.error(`[mcp] tool failed ${t.name} ${kindOf(e)}${op}`);

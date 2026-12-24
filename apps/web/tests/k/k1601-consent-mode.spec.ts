@@ -135,7 +135,9 @@ test("K1601-UI-001 既定は「毎回確かめる（今まで）」：丸 2 つ�
   await expect(box(page)).not.toContainText("確かめてから送る");
   await allowBtn(page).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB, confirm_mode: "ask" }]);
+  await expect
+    .poll(() => m.decides)
+    .toEqual([{ request: REQ, decision: "allow", workspace_id: EB, confirm_mode: "ask" }]);
 });
 
 test("K1601-UI-002 「全部許可」を選ぶ：warn の知らせ（何が起きるか・このつなぎだけ・取り消せる所）が出る → 許すの体に confirm_mode: all", async ({
@@ -154,7 +156,9 @@ test("K1601-UI-002 「全部許可」を選ぶ：warn の知らせ（何が起�
   expect(await y(warn(page))).toBeLessThan(await y(box(page).locator(".k-auth-note-box").last()));
   await allowBtn(page).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB, confirm_mode: "all" }]);
+  await expect
+    .poll(() => m.decides)
+    .toEqual([{ request: REQ, decision: "allow", workspace_id: EB, confirm_mode: "all" }]);
 });
 
 test("K1601-UI-002 全部許可から「毎回確かめる」に戻す：知らせが消え、許すの体は confirm_mode: ask", async ({
@@ -168,7 +172,9 @@ test("K1601-UI-002 全部許可から「毎回確かめる」に戻す：知ら�
   await expect(warn(page)).toHaveCount(0);
   await allowBtn(page).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB, confirm_mode: "ask" }]);
+  await expect
+    .poll(() => m.decides)
+    .toEqual([{ request: REQ, decision: "allow", workspace_id: EB, confirm_mode: "ask" }]);
 });
 
 test("K1601-UI-002 全部許可を選んでから断る：体に confirm_mode も workspace_id も無い", async ({ page }) => {
@@ -178,7 +184,7 @@ test("K1601-UI-002 全部許可を選んでから断る：体に confirm_mode �
   await expect(warn(page)).toBeVisible();
   await denyBtn(page).click();
   await expect.poll(() => m.claude).toEqual([DENY_TO]);
-  expect(m.decides).toEqual([{ request: REQ, decision: "deny" }]);
+  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "deny" }]);
 });
 
 for (const width of [375, 1440]) {

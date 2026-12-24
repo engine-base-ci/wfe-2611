@@ -1,5 +1,5 @@
 // K-1601「つなぐ時の全部許可」の MCP の口の試験（本物の DB・本物の入口・本物のチケットの道具）。
-//   行 ID（K1601-API-002・003・005・006・007）は 11_tickets/K-1601.md の表に 1 対 1。
+//   行 ID（K1601-API-002・003・005・006・007・009・012）は 11_tickets/K-1601.md の表に 1 対 1。
 //   決め（決める人 2026-12-24）：つなぎ（oauth_grants）ごとの confirm_mode（ask 既定／all）を McpPrincipal.confirmMode で運び、
 //     apps/api/src/mcp/server.ts の 1 か所で効かせる。all のつなぎでは、確かめの道具（card confirm で入力に direct を持つ物）を direct 真で通す。
 //     ask のつなぎは今と同じ（direct が無ければ下書き）。道具の葉（tools/tickets.ts）は変えない。
@@ -25,6 +25,13 @@ async function mcpOf(w: Co, mode?: "ask" | "all"): Promise<Mcp> {
     ...(mode ? { keys: { [w.boss.id]: { confirmMode: mode } } } : {}),
   });
 }
+/** 確かめのカードで進める前提の字（全部許可のつなぎの道具の一覧に出てはいけない） */
+const CARD_WORDS = /確かめのカード|下書きのカード|既定は下書き|言われた時だけ|言った時だけ|direct を真/;
+const ALL_WORD = "このつなぎは全部許可です";
+const listOf = async (x: Mcp): Promise<Json[]> => (resultOf(await x.rpc("tools/list", {}))["tools"] ?? []) as Json[];
+const propsOf = (t: Json): Record<string, Json> => (t["inputSchema"] as Json)["properties"] as Record<string, Json>;
+/** direct の他の欄 */
+const restOf = (props: Record<string, Json>): [string, Json][] => Object.entries(props).filter(([k]) => k !== "direct");
 const sc = (r: Json): Json => (r["structuredContent"] ?? {}) as Json;
 const writes = (x: Mcp, tool: string) => x.calls.filter((c) => c.tool === tool).map((c) => c.op);
 const dueOf = async (id: string): Promise<string | null> =>
@@ -129,5 +136,92 @@ describe("K-1601 全部許可のつなぎ（confirm_mode all）は確かめの�
     const titled = resultOf(await x.call("update_ticket", { ticket_id: t.id, title: "題名だけ直す" }));
     expect(titled["isError"], JSON.stringify(titled["content"])).toBe(false);
     expect((await rowOf(t.id))?.["title"]).toBe("題名だけ直す");
+  });
+
+  it("K1601-API-009 tools/list の道具の説明：all のつなぎはカード前提の字（確かめのカードで押す・既定は下書き・言われた時だけ direct）が出ず全部許可の字が出る（印 annotations は同じ）／ask のつなぎは道具の定義の字・入力の形のまま", async () => {
+    await ready();
+    const w = await world(fx(), "K1601-009");
+    const defs = tools() as unknown as readonly Json[];
+    const confirm = defs.filter((t) => t["card"] === "confirm" && propsOf(t)["direct"] !== undefined);
+    // 試験が空を見ていないこと（定義の側にカード前提の字が在る）
+    expect(confirm.length).toBeGreaterThanOrEqual(5);
+    for (const t of confirm) expect(String(t["description"]), String(t["name"])).toMatch(CARD_WORDS);
+
+    for (const mode of ["ask", undefined] as const) {
+      const listed = await listOf(await mcpOf(w, mode));
+      // 確かめの道具は全部一覧に出ている（空を見ていない）
+      for (const t of confirm) expect(listed.map((x) => x["name"])).toContain(t["name"]);
+      for (const t of listed) {
+        const def = defs.find((x) => x["name"] === t["name"])!;
+        expect(t["description"], String(t["name"])).toBe(def["description"]);
+        expect(t["inputSchema"], String(t["name"])).toEqual(def["inputSchema"]);
+      }
+    }
+
+    const ask = await listOf(await mcpOf(w));
+    const all = await listOf(await mcpOf(w, "all"));
+    expect(all.map((t) => t["name"])).toEqual(ask.map((t) => t["name"]));
+    for (const t of all) {
+      const name = String(t["name"]);
+      const def = defs.find((x) => x["name"] === name)!;
+      const before = ask.find((x) => x["name"] === name)!;
+      expect(String(t["description"]), name).not.toMatch(CARD_WORDS);
+      expect(t["annotations"], name).toEqual(before["annotations"]);
+      expect(t["title"], name).toBe(before["title"]);
+      if (!confirm.includes(def)) {
+        // 確かめの道具でない物（読む・探す）は ask と同じ字・同じ形
+        expect(t["description"], name).toBe(def["description"]);
+        expect(t["inputSchema"], name).toEqual(def["inputSchema"]);
+        continue;
+      }
+      expect(String(t["description"]), name).toContain(ALL_WORD);
+      expect(String(t["description"]), name).toContain("すぐ書きます");
+      // 道具が何をするかの 1 文目は残る
+      const first = String(def["description"]).split("。")[0]!;
+      expect(String(t["description"]).startsWith(first), name).toBe(true);
+      // 入力の形：欄は同じ・direct の説明だけ全部許可の字
+      expect(Object.keys(propsOf(t)), name).toEqual(Object.keys(propsOf(def)));
+      expect(String(propsOf(t)["direct"]!["description"]), name).not.toMatch(CARD_WORDS);
+      expect(String(propsOf(t)["direct"]!["description"]), name).toContain("全部許可");
+      expect(restOf(propsOf(t)), name).toEqual(restOf(propsOf(def)));
+    }
+    // 期限・開始日の読んだ印（K-1606）の案内は全部許可でも残る
+    const update = all.find((t) => t["name"] === "update_ticket")!;
+    expect(String(update["description"])).toContain("expected_due_on");
+  });
+
+  it("K1601-API-012 読んだ印の無い期限の直しの断りの字：all のつなぎは「先に get_ticket で今の値を読む」と言い、下書き・カード・direct へ案内しない（422 のまま・書かない）／ask のつなぎ（direct 真を自分で付けた時）は前の字のまま", async () => {
+    await ready();
+    const w = await world(fx(), "K1601-012");
+    const t = await mkTicket(fx(), w, { title: "断りの字を見るチケット" });
+    await setDue(t.id, nextDay(3));
+    const input = { ticket_id: t.id, due_on: nextDay(7), due_reason: "先方の都合" };
+    const textOf = (r: Json): string => ((r["content"] ?? []) as Json[]).map((c) => String(c["text"])).join("");
+    const ASK_STOP =
+      "入力を直してください：expected_due_on（期限・開始日を直す時は、先に get_ticket か下書き（direct なし）で今の値を読み、その値を上の欄に入れてください。今の値が無い時は null）";
+    const ALL_STOP =
+      "入力を直してください：expected_due_on（期限・開始日を直す時は、先に get_ticket で今の値を読み、その値を上の欄に入れてください。今の値が無い時は null）";
+
+    const all = await mcpOf(w, "all");
+    const stopped = resultOf(await all.call("update_ticket", input));
+    expect(stopped["isError"]).toBe(true);
+    expect(sc(stopped)).toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
+    expect(textOf(stopped)).toBe(ALL_STOP);
+    expect(textOf(stopped)).not.toMatch(/下書き|カード|direct|押して/);
+    expect(writes(all, "update_ticket")).toEqual([]);
+    expect(await dueOf(t.id)).toBe(nextDay(3));
+
+    for (const mode of ["ask", undefined] as const) {
+      const ask = await mcpOf(w, mode);
+      const r = resultOf(await ask.call("update_ticket", { ...input, direct: true }));
+      expect(r["isError"], String(mode)).toBe(true);
+      expect(sc(r), String(mode)).toMatchObject({ status: 422, code: "VALIDATION_ERROR" });
+      expect(textOf(r), String(mode)).toBe(ASK_STOP);
+      // ask のつなぎの下書き（direct 無し）の答えの字も前のまま
+      const draft = resultOf(await ask.call("update_ticket", input));
+      expect(draft["isError"], String(mode)).toBe(false);
+      expect(textOf(draft), String(mode)).toBe("下書きを作りました。カードで確かめて押してください");
+    }
+    expect(await dueOf(t.id)).toBe(nextDay(3));
   });
 });
