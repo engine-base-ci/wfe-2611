@@ -12,7 +12,13 @@
 --        ・種別：色が初めの色のままで、ticket_kind.update の証跡の color_key（変えた後の値）が全部初めの色（証跡に color_key が無ければ残す）
 --      運営のひな形（distribution_versions.snapshot の種別・状態）は、製品の既定の色のままの所に同じ移しを当てる。
 --      移した会社の行のうち、配ったままだった行（中身の印が今の中身と同じ）は印も新しい中身で作り直す（手を付けた扱いにしない）
---   中に begin／commit を書かない（migrate.ts が 1 本を 1 つの取引で当てる）。もう一度当てても同じ（if not exists・on conflict・create or replace・値で引く update）
+--      移しの関数（app.color_defaults_move と助けの 3 つ）は、この移しの中で 1 回だけ呼び、終わりで落とす（後から呼べる形で残さない：
+--      種別は証跡の色が今の色と同じなら「変えていない」と読むので、出した後に客が前の色を選び直した行をもう一度呼ぶと上書きしてしまう）
+--   中に begin／commit を書かない（migrate.ts が 1 本を 1 つの取引で当てる）。鍵の表・列・外部キー・関数は if not exists・on conflict・create or replace で書く
+
+-- 表の定義を変える文（check を外す・外部キーを足す・列を足す）が、ほかの取引の錠を長く待たないようにする。
+--   5 秒で取れなければこの移しは落ちる（取引ごと戻るので半端に残らない）。落ちたら、混んでいない時にそのまま流し直す
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------- ① 鍵の表
 create table if not exists app.color_keys (
@@ -200,9 +206,14 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- ② 前の check を外す（値を移す前に外す：新しい鍵は前の check に通らない）
+--   守りは無くならない：同じ移しの終わり（②③）で、鍵の表への外部キーに付け替える（16 の外は 23503）。間は同じ取引の中なので外からは見えない
+-- squawk-ignore ban-drop-constraint
 alter table ticket_kinds drop constraint if exists ticket_kinds_color_key_check;
+-- squawk-ignore ban-drop-constraint
 alter table ticket_stages drop constraint if exists ticket_stages_color_key_check;
+-- squawk-ignore ban-drop-constraint
 alter table ticket_priorities drop constraint if exists ticket_priorities_color_key_check;
+-- squawk-ignore ban-drop-constraint
 alter table scopes drop constraint if exists scopes_color_check;
 
 -- ---------------------------------------------------------------- ⑤ 前の値の移し
@@ -211,6 +222,8 @@ update ticket_priorities set color_key = 'red' where color_key = 'danger';
 update ticket_priorities set color_key = 'gray' where color_key = 'neutral';
 
 -- ⑤-2 人が変えていない既定の状態・種別（証跡で決める）と、運営のひな形
+--   ここから「移しの関数 ここまで」の行までの 4 つの関数は、下で 1 回呼んだ後に落とす（試験 k1620-color-migration はこの間の字を写して自分の接続だけの関数にして確かめる）
+-- >>> 移しの関数 ここから
 --   既定の物の移し先（部・鍵・前の色 → 今の色。下絵 7 章の表）。既定の物でない・前の色でないなら null
 create or replace function app.color_default_next(p_part text, p_key text, p_color text) returns text
 language sql immutable set search_path = public, app, pg_temp as $$
@@ -225,8 +238,9 @@ $$;
 revoke all on function app.color_default_next(text, text, text) from public;
 
 --   ひな形の中身の 1 つ（{ key, name, color_key, … }）に同じ移しを当てた物（当たらなければそのまま）
+--   中で app.color_default_next（kaname_app に渡さない）を呼ぶので security definer（呼び手の権限で動く関数の本文が呼ぶ関数は kaname_app が実行できる・K-426・前例 20261128013300）
 create or replace function app.color_default_item(p_part text, p_item jsonb) returns jsonb
-language sql immutable set search_path = public, app, pg_temp as $$
+language sql immutable security definer set search_path = public, app, pg_temp as $$
   select case when app.color_default_next(p_part, p_item->>'key', p_item->>'color_key') is null then p_item
               else jsonb_set(p_item, '{color_key}', to_jsonb(app.color_default_next(p_part, p_item->>'key', p_item->>'color_key'))) end
 $$;
@@ -241,7 +255,8 @@ language sql immutable set search_path = public, app, pg_temp as $$
 $$;
 revoke all on function app.color_default_kind_key(ticket_kinds) from public;
 
---   移す（p_tenant が null なら全部の会社と運営のひな形・在ればその会社の行だけ）。答えは移した数と、見分けられずに残した数。もう一度呼んでも同じ
+--   移す（p_tenant が null なら全部の会社と運営のひな形・在ればその会社の行だけ）。答えは移した数と、見分けられずに残した数。
+--   続けてもう一度呼んでも 0 行（移した行は前の色でなくなる）。ただし出した後に呼ぶ物ではない（頭の注）ので、下で 1 回呼んで落とす
 create or replace function app.color_defaults_move(p_tenant uuid default null) returns jsonb
 language plpgsql security definer set search_path = public, app, pg_temp as $$
 declare
@@ -337,6 +352,7 @@ begin
                             'kind_moved', v_kind_moved, 'kind_left', v_kind_left, 'versions', v_snap);
 end $$;
 revoke all on function app.color_defaults_move(uuid) from public;
+-- <<< 移しの関数 ここまで
 
 do $$
 declare r jsonb;
@@ -351,16 +367,16 @@ update ticket_kinds set color_key = color_key where color_key is not null;
 
 -- ---------------------------------------------------------------- ②③ 外部キーと新しい列
 do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'ticket_kinds_color_key_fk') then
+  if not exists (select 1 from pg_constraint where conname = 'ticket_kinds_color_key_fk' and conrelid = 'public.ticket_kinds'::regclass) then
     alter table ticket_kinds add constraint ticket_kinds_color_key_fk foreign key (color_key) references app.color_keys (key);
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'ticket_stages_color_key_fk') then
+  if not exists (select 1 from pg_constraint where conname = 'ticket_stages_color_key_fk' and conrelid = 'public.ticket_stages'::regclass) then
     alter table ticket_stages add constraint ticket_stages_color_key_fk foreign key (color_key) references app.color_keys (key);
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'ticket_priorities_color_key_fk') then
+  if not exists (select 1 from pg_constraint where conname = 'ticket_priorities_color_key_fk' and conrelid = 'public.ticket_priorities'::regclass) then
     alter table ticket_priorities add constraint ticket_priorities_color_key_fk foreign key (color_key) references app.color_keys (key);
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'scopes_color_fk') then
+  if not exists (select 1 from pg_constraint where conname = 'scopes_color_fk' and conrelid = 'public.scopes'::regclass) then
     alter table scopes add constraint scopes_color_fk foreign key (color) references app.color_keys (key);
   end if;
 end $$;
@@ -368,9 +384,20 @@ end $$;
 -- マイルストーンの色（既定は藍＝今の旗の色。選ぶ欄と書く口は K-1626）。小さな表（会社ごとに数行）なので既定つきの not null を 1 度で足す
 alter table ticket_milestones add column if not exists color_key text not null default 'indigo';
 do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'ticket_milestones_color_key_fk') then
+  if not exists (select 1 from pg_constraint where conname = 'ticket_milestones_color_key_fk' and conrelid = 'public.ticket_milestones'::regclass) then
     alter table ticket_milestones add constraint ticket_milestones_color_key_fk foreign key (color_key) references app.color_keys (key);
   end if;
 end $$;
+
+-- ---------------------------------------------------------------- ⑤ の後始末：移しの関数を落とす（上で 1 回呼んだ。後から呼べる形で残さない）
+--   呼ぶ側から先に落とす。この移しの中で作った物で、ほかの関数・引き金・口はこの 4 つを呼ばない（落として困る呼び手が無い）
+-- squawk-ignore ban-drop-function
+drop function if exists app.color_defaults_move(uuid);
+-- squawk-ignore ban-drop-function
+drop function if exists app.color_default_kind_key(ticket_kinds);
+-- squawk-ignore ban-drop-function
+drop function if exists app.color_default_item(text, jsonb);
+-- squawk-ignore ban-drop-function
+drop function if exists app.color_default_next(text, text, text);
 
 -- 作り直した関数の渡し方（grant・revoke）は前のまま（create or replace は権限を変えない）

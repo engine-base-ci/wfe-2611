@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 // access-matrix の種を information_schema から機械的に作る（表を足すたびに seeds.ts へ手で足さない＝漏れない）。
 // 規則：tenant_id → その会社／scope_id → 会社の根の層／members への FK → その会社の代表／他表への FK → その表の同じ会社の種／マスタ（key）→ 'seed'／NOT NULL は型の既定値
+//       public の外のマスタ（app.color_keys の類）への FK → 先の表に在る最初の鍵（K-1620）
 import type pg from "pg";
 import type { Seeded } from "./matrix.js";
 
@@ -69,6 +70,32 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
   ).rows) {
     const m = /\(?(\w+) = ANY \(ARRAY\['([^']*)'/.exec(r.def);
     if (m) allowed.set(`${r.t}.${m[1]}`, m[2]!);
+  }
+  // 値の候補が public の外のマスタへの外部キーで決まっている列（例：色の鍵 app.color_keys・K-1620）は、先の表に在る最初の鍵を種にする。
+  //   上の外部キーの問い合わせは public の中だけを見るので、ここで別に引く（列の名前で決め打ちにしない）。CHECK の候補と同じ扱い（"seed"・"seed-xxxxxx" では 23503）
+  for (const r of (
+    await c.query<{ t: string; col: string; schema: string; ref: string; refcol: string }>(
+      `select r.relname::text as t, a.attname::text as col, fn.nspname::text as schema, fr.relname::text as ref, ra.attname::text as refcol
+from pg_constraint c
+join pg_class r on r.oid = c.conrelid
+join pg_class fr on fr.oid = c.confrelid
+join pg_namespace fn on fn.oid = fr.relnamespace
+join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+join pg_attribute ra on ra.attrelid = c.confrelid and ra.attnum = c.confkey[1]
+where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+  and fr.relnamespace <> 'public'::regnamespace and cardinality(c.conkey) = 1
+order by r.relname, a.attname`,
+    )
+  ).rows) {
+    const q = (v: string): string => `"${v.replace(/"/g, '""')}"`;
+    const first = (
+      await c.query<{ v: string | null }>(
+        `select ${q(r.refcol)}::text as v from ${q(r.schema)}.${q(r.ref)} order by 1 limit 1`,
+      )
+    ).rows[0]?.v;
+    if (first == null)
+      throw new Error(`種：${r.t}.${r.col} が指す ${r.schema}.${r.ref} に行が無い（外のマスタの鍵を種にできない）`);
+    allowed.set(`${r.t}.${r.col}`, first);
   }
   // 「この値のときだけ この列が要る」（例：(kind = 'published') = (published_at IS NOT NULL)）：種の値がそうなら、その列も埋める
   const pairs: { t: string; col: string; val: string; other: string }[] = [];
