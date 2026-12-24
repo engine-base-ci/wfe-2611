@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   admin,
   API,
+  BROWSER_UA,
   hideRealBridge,
   HOME_RE,
   loginAs,
@@ -92,7 +93,7 @@ async function draft(page: Page) {
   await setupStep(u.memberId, 2);
   const r = await fetch(`${API}/api/auth-ext/agent/say`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}`, "user-agent": BROWSER_UA },
     body: JSON.stringify({ text: "たたき台を置いて" }),
   });
   expect(r.ok, `agent/say ${r.status}`).toBe(true);
@@ -136,20 +137,30 @@ async function fixingMidway(page: Page, text = "目標の数字を見直した�
 // アカウント作成・メール確認・パスワード再設定・ログイン・招待・2 段階（T-U-01〜06）
 // =====================================================================================
 
-test("SCR-SIGNUP-030 ボタン「はじめる」：通常は保留の申し込みができてメール確認へ。既に登録済みのメールでは状態「既に登録済み」になり、申し込みは増えない", async ({
+/** 登録の画面（K-51・features/F1/sign-up/signup-form.tsx）に入れて「次へ（メールを確かめる）」を押す。
+ *  欄は「メール／名前／会社・チームの名前／パスワード」。同意のチェックは無く、画面の文だけ（続けると同意したことになる・D-128.137） */
+async function fillSignup(page: Page, v: { email: string; name: string; company: string }) {
+  await page.goto("/signup");
+  await expect(page.getByRole("heading", { level: 1, name: "アカウントを作る" })).toBeVisible();
+  await page.getByLabel("メール", { exact: true }).fill(v.email);
+  await page.getByLabel("名前", { exact: true }).fill(v.name);
+  await page.getByLabel("会社・チームの名前", { exact: true }).fill(v.company);
+  await page.getByLabel("パスワード", { exact: true }).fill(PW);
+  await expect(page.locator(".k-auth-note").filter({ hasText: "に同意したことになる" })).toBeVisible();
+}
+const nextButton = (page: Page) => page.getByRole("button", { name: "次へ（メールを確かめる）" });
+
+test("SCR-SIGNUP-030 ボタン「次へ（メールを確かめる）」（前の「はじめる」・K-51）：通常は保留の申し込みができて待つ画面（メール確認）へ。既に登録済みのメールでは「既に登録されています」の知らせになり、申し込みは増えない", async ({
   page,
 }) => {
   // 通常
   const email = uniqEmail();
-  await page.goto("/signup");
-  await expect(page.locator("form[data-state='n']")).toBeVisible();
-  await page.getByLabel("メールアドレス").fill(email);
-  await page.getByLabel("パスワード", { exact: true }).fill(PW);
-  await page.getByLabel("会社名（または屋号）").fill("はじめる社");
-  await page.getByLabel("利用規約とプライバシーポリシーに同意します").check();
-  await page.getByRole("button", { name: "はじめる" }).click();
-  await expectArrived(page, /\/verify-email\?sent=1/);
-  await expect(page.locator("[data-state='n']")).toContainText(email);
+  await fillSignup(page, { email, name: "はじめる 太郎", company: "はじめる社" });
+  await nextButton(page).click();
+  await expectArrived(page, /\/verify-email$/);
+  // 待つ画面（signup-waiting.tsx の sent）：申し込んだメールが出て、見出しは「確認メールを送りました」
+  await expect(page.locator(".k-auth-mail")).toHaveText(email);
+  await expect(page.getByRole("heading", { level: 1, name: "確認メールを送りました" })).toBeVisible();
   expect(
     await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [email]),
     "保留の申し込みができる",
@@ -159,17 +170,14 @@ test("SCR-SIGNUP-030 ボタン「はじめる」：通常は保留の申し込�
   const pendBefore = await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [
     done.email,
   ]);
-  await page.goto("/signup");
-  await page.getByLabel("メールアドレス").fill(done.email);
-  await page.getByLabel("パスワード", { exact: true }).fill(PW);
-  await page.getByLabel("会社名（または屋号）").fill("後から来た社");
-  await page.getByLabel("利用規約とプライバシーポリシーに同意します").check();
-  await page.getByRole("button", { name: "はじめる" }).click();
-  await expect(page.locator("form[data-state='e']")).toBeVisible();
-  await expect(page.getByText("このメールアドレスは既に登録されています")).toBeVisible();
+  await fillSignup(page, { email: done.email, name: "後から 来た", company: "後から来た社" });
+  await nextButton(page).click();
+  const registered = page.getByRole("status").filter({ hasText: "このメールアドレスは既に登録されています" });
+  await expect(registered).toBeVisible();
+  await expect(registered.getByRole("link", { name: "ログイン" })).toHaveAttribute("href", "/login");
   // 状態「既に登録済み」のままもう一度押しても、先へは進まず、申し込みも会社も増えない
-  await page.getByRole("button", { name: "はじめる" }).click();
-  await expect(page.locator("form[data-state='e']")).toBeVisible();
+  await nextButton(page).click();
+  await expect(registered).toBeVisible();
   await expectArrived(page, /\/signup$/);
   expect(
     await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [done.email]),
@@ -188,15 +196,13 @@ test("SCR-VERIFY-EMAIL-028 送れなかった確認のメールを「送った�
 }) => {
   const email = rejectedEmail();
   const subject = "Kaname｜メールアドレスの確認（登録を確定する）";
-  await page.goto("/signup");
-  await page.getByLabel("メールアドレス").fill(email);
-  await page.getByLabel("パスワード", { exact: true }).fill(PW);
-  await page.getByLabel("会社名（または屋号）").fill("拒まれる社");
-  await page.getByLabel("利用規約とプライバシーポリシーに同意します").check();
-  await page.getByRole("button", { name: "はじめる" }).click();
+  await fillSignup(page, { email, name: "拒まれる 太郎", company: "拒まれる社" });
+  await nextButton(page).click();
   await expectArrived(page, /\/verify-email/);
-  await expect(page.locator("[data-state='f']")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("body")).not.toContainText("リンクを送りました");
+  // 送れなかったときの待つ画面（signup-waiting.tsx の unsent）
+  const unsent = page.getByRole("heading", { level: 1, name: "確認のメールを届けられませんでした" });
+  await expect(unsent).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("body")).not.toContainText("送りました");
   await expect.poll(() => mailLines(email, subject).join("\n"), { timeout: 15_000 }).toContain("[mail] 送れなかった →");
   const lines = mailLines(email, subject);
   const failed = lines.find((l) => l.startsWith("[mail] 送れなかった"))!;
@@ -205,14 +211,15 @@ test("SCR-VERIFY-EMAIL-028 送れなかった確認のメールを「送った�
     lines.filter((l) => l.startsWith("[mail] 送った")),
     "「送った」は出ない",
   ).toHaveLength(0);
-  // 「もう一度送る」でも同じ（送れなかったものを送ったにしない）
-  await page.locator("[data-state='f']").getByRole("button", { name: "もう一度送る" }).click();
+  // 「送り直す」でも同じ（送れなかったものを送ったにしない）
+  await page.getByRole("button", { name: "送り直す", exact: true }).click();
   await expect
     .poll(() => mailLines(email, subject).filter((l) => l.startsWith("[mail] 送れなかった")).length, {
       timeout: 15_000,
     })
     .toBe(2);
-  await expect(page.locator("body")).not.toContainText("もう一度送りました");
+  await expect(unsent).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("送りました");
   expect(mailLines(email, subject).filter((l) => l.startsWith("[mail] 送った"))).toHaveLength(0);
 });
 
