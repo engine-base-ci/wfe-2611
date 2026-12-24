@@ -2,7 +2,8 @@
 // K-1592 の下絵の状態 f7-gantt-ctx（下絵 gantt-range-parents・案 A）：帯で担当者を鈴木に絞ったガント。
 //   絞り込みの外の親（EG-201 → EG-202）は字を薄く・点線の帯で子の上に残す（親子の段はそのまま）。押すと開くが期間は動かせない。
 //   期間は出す物の一番早い開始から一番遅い期限まで（前へ・次へは無い）。中身は本番と同じ部品 GanttChart（features/F7/gantt）。
-import { GanttChart, type GanttRow } from "@/features/F7/gantt/views";
+import { useState } from "react";
+import { GanttChart, type GanttRow, type GanttScale } from "@/features/F7/gantt/views";
 import type { MockEntry } from "../types";
 import { Frame, GroupHead, TODAY, groupCrumbs } from "./overview";
 
@@ -61,12 +62,15 @@ const RANGE = { start: d(10, 26), end: d(11, 29) };
 const SUMMARY = "2 件（ほかに絞り込みの外の親 2 件）・2026/11/5〜2026/11/20";
 
 function GanttCtxBody() {
+  // 目盛りは押して替えられる（週の目盛りでも切った端の点線と矢印が見えるかを試験が見る・K1592-MK-002）
+  const [scale, setScale] = useState<GanttScale>("day");
   return (
     <div className="k-root k-list-page">
       <GroupHead view="gantt" />
       <GanttChart
         rows={ROWS}
-        scale="day"
+        scale={scale}
+        onScale={setScale}
         range={RANGE}
         today={TODAY}
         groupBy="親子"

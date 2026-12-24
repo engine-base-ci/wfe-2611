@@ -172,7 +172,8 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const asked = useRef(new Set<string>());
   const everHad = useRef(false);
   const data = useGanttData({ scopeId, band: extra, q, enabled: phone === false });
-  const moves = useMoveBars({ onMoved: data.patch });
+  const { patch } = data;
+  const moves = useMoveBars({ onMoved: useCallback((id: string) => void patch(id), [patch]) });
   const milestones = useTicketMilestones("tickets");
 
   const items = useMemo(() => {
@@ -251,7 +252,12 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
       if (r && day) setPlaced((m) => new Map(m).set(id, { ...r, due_on: day, start_on: null }));
       data.dropNone(id);
       setSetDue(null);
-      data.patch(id);
+      // 1 行の読みが済んだら、先に置いた行を外す（読めた行は手元の答えに入っている・帯に合わない行は出さない＝帯が完了のとき完了でない棒を残さない）。
+      //   読みが落ちた・止めたときは先に置いた行のまま（書くのは成功している）
+      void data.patch(id).then((outcome) => {
+        if (outcome === "failed" || outcome === "stale") return;
+        setPlaced((m) => new Map([...m].filter(([k]) => k !== id)));
+      });
     },
     [data],
   );

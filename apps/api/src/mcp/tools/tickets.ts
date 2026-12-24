@@ -229,6 +229,8 @@ const LIST_INPUT = schema({
   due_to: str(`期限がこの日以前（${DATE}）`),
   overdue: oneOf(["true", "false"], "true＝期限を過ぎた物だけ"),
   ...PAGE,
+  // 口の並びには due_on_desc（期限の新しい順・K-1592）も在るが、MCP には出さない：ガントが上限に届かない分を完了で埋める読みのための並びで、
+  //   AI の読みは前からの 4 つのまま（足すなら MCP の道具の版と説明を一緒に直す）
   sort: oneOf(["due_on", "start_on", "updated_at", "created_at"], "並び（既定は view ごと）"),
 });
 const TICKET_ONLY = schema({ ticket_id: id("チケット") }, ["ticket_id"]);

@@ -2,6 +2,7 @@
 //   見える範囲は行の守り（tickets_read）の上で読み、口でも消したもの（deleted_at）と他の人の下書きを外す（2 重・D-128.158）。
 //   mine：担当者が自分（AI に任せているものも）か、自分が承認する（決めていない）もの（D-128.11・D-128.161）。all：見えるもの全部。
 //   並び（sort・K-473）：付けなければ mine は期限の近い順（無いものは最後）→ 更新の新しい順 → id、all は更新の新しい順 → id。start_on は開始日、created_at は作った新しい順。
+//     due_on_desc（K-1592）は期限の新しい順（無いものは最後）→ 更新の新しい順 → id。ガントが上限に届かない分を完了で新しい期限から埋める読みが使う。
 //   並びの表 SORTS（query.ts）から order by と続きの条件を組む。次の分は keyset（読んでいる間に動いても重ならない・鍵は [view, sort, …並びの値, id]）。
 //   印は期限切れだけ（D-128.159）：日本時間の今日より前の期限で、段が完了でないもの。総数は返さない（D-144.3）。
 //   数の札（K-474）：mine の 1 回目（cursor なし）だけ、答えの meta.counts（overdue・today・assigned・ai・approve）を同じ 1 文の中で数える（数だけの口は作らない・D-128.111）。
@@ -64,7 +65,8 @@ type Counts = { overdue: number; today: number; assigned: number; ai: number; ap
 
 // $1 mine か・$2 今日（日本時間）・$3 題名の LIKE・$4 番号・$5 グループ・$6 鍵の並びの値（jsonb の配列）・$7 鍵の id・$8 読む件数（limit + 1）
 // 並び：既定の mine は索引 tickets_list_mine_idx（tenant_id, coalesce(due_on, infinity), updated_at desc, id）、all は tickets_list_all_idx と同じ式にする
-//   （式が索引と違うと索引で並べられず、毎回会社のチケットを全部並べ直す）。start_on・created_at の並びは索引が無い（会社のチケット全部を並べ直す）。
+//   （式が索引と違うと索引で並べられず、毎回会社のチケットを全部並べ直す）。due_on_desc は索引 tickets_list_due_desc_idx
+//   （tenant_id, coalesce(due_on, -infinity) desc, updated_at desc, id・K-1592）と同じ式。start_on・created_at の並びは索引が無い（会社のチケット全部を並べ直す）。
 //   並びの式・続きの条件は SORTS の固定の字だけで組む（問い合わせの字を SQL に入れない）。続きの条件は並びと同じ式で比べる
 const BASE_PARAMS = 8;
 const cursorVal = (i: number) => `($6::jsonb ->> ${i})`;

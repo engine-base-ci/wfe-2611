@@ -72,6 +72,8 @@ const HOLD = { reason: "先方の確認待ち", resume: "山田様から回答�
 
 interface Gantt {
   list: URLSearchParams[];
+  /** 残りを完了で埋める読み（done=true・sort=due_on_desc・K-1592 のレビューの直し 2 回目）。棒の読み（list）とは別に数える */
+  fills: URLSearchParams[];
   none: URLSearchParams[];
   tickets: string[];
   patches: { id: string; body: Record<string, unknown> }[];
@@ -84,6 +86,7 @@ interface Gantt {
 async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
   const c: Gantt = {
     list: [],
+    fills: [],
     none: [],
     tickets: [],
     patches: [],
@@ -97,6 +100,11 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
       if (q.get("due") === "none") {
         c.none.push(q);
         return ok(c.noDate, { next_cursor: null });
+      }
+      // 完了の読み：この作り物の行は棒の読み（done=false）に全部返しているので、こちらは 0 件
+      if (q.get("sort") === "due_on_desc") {
+        c.fills.push(q);
+        return ok([], { next_cursor: null });
       }
       c.list.push(q);
       if (c.listFail !== null) return { status: c.listFail, body: { error: "error", code: "INTERNAL" } };
@@ -199,10 +207,14 @@ test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガ�
   expect(queryOf(c.list[0]!)).toMatchObject({
     view: "all",
     scope_id: SALES,
+    done: "false",
     fields: "start_on",
     sort: "due_on",
     limit: "100",
   });
+  // 帯に完了の欄が無い：残りを完了（期限の新しい順）で埋める読みが 1 回（K-1592 のレビューの直し 2 回目）
+  expect(c.fills).toHaveLength(1);
+  expect(queryOf(c.fills[0]!)).toMatchObject({ view: "all", scope_id: SALES, done: "true", sort: "due_on_desc" });
   expect(queryOf(c.list[0]!)["due_from"]).toBeUndefined();
   expect(c.none).toHaveLength(1);
   expect(queryOf(c.none[0]!)).toMatchObject({ due: "none", done: "false", scope_id: SALES });
@@ -242,6 +254,7 @@ test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒�
   // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
   await quietFor(page, 500);
   expect(c.list.length).toBe(before);
+  expect(c.fills.length).toBe(1);
   for (const name of ["前へ", "次へ"])
     await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);
 });
@@ -547,6 +560,8 @@ test("K482-UI-021 棒の口が 500：E-PAGE-007 の文と「もう一度」が�
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(bar(page, "EG-126")).toBeVisible();
   expect(c.list).toHaveLength(2);
+  // 落ちた 1 回目は完了の読みへ進まない・読み直した 2 回目だけが完了を読む
+  expect(c.fills).toHaveLength(1);
 });
 
 test("K482-UI-017 スマホ（幅 375）：ガントのタブは出ない。URL を直に開くとチャートは出さず「スマホではガントを出しません。カレンダーか一覧で見てください」。一覧の口・期限なしの口は 0 回（読まない）で、横溢れ 0。幅 768 以上では出る", async ({

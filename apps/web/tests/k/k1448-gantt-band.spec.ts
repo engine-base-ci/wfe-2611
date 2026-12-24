@@ -25,6 +25,8 @@ const PHONE_NOTE = "スマホではガントを出しません。カレンダー
 
 interface G {
   bars: URLSearchParams[];
+  /** 残りを完了で埋める読み（done=true・sort=due_on_desc・K-1592 のレビューの直し 2 回目）。棒の読み（bars）とは別に数える */
+  fills: URLSearchParams[];
   none: URLSearchParams[];
   rows: () => Record<string, unknown>[];
   noneRows: () => Record<string, unknown>[];
@@ -36,6 +38,7 @@ const t = (i: number, due: string | null, start: string | null = null) =>
 async function setup(page: Page, o: Partial<Pick<G, "rows" | "noneRows">> = {}) {
   const g: G = {
     bars: [],
+    fills: [],
     none: [],
     rows: o.rows ?? (() => [t(126, "2026-11-05", "2026-11-02"), t(127, "2026-11-10")]),
     noneRows: o.noneRows ?? (() => [t(150, null)]),
@@ -46,6 +49,11 @@ async function setup(page: Page, o: Partial<Pick<G, "rows" | "noneRows">> = {}) 
       if (q.get("due") === "none") {
         g.none.push(q);
         return ok(g.noneRows(), { next_cursor: null });
+      }
+      // 完了の読み：この作り物の行は棒の読みに全部返しているので、こちらは 0 件
+      if (q.get("sort") === "due_on_desc") {
+        g.fills.push(q);
+        return ok([], { next_cursor: null });
       }
       g.bars.push(q);
       if (g.fail !== null) return { status: g.fail, body: { error: "error", code: "INTERNAL" } };
@@ -143,6 +151,9 @@ test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの�
   expect(g.bars.length).toBe(2);
   expect(lastOf(g.bars)["assignee_ids"]).toBe(ME);
   expect(g.none.length).toBe(2);
+  // 完了の読みも帯ごとに 1 回ずつ（帯の欄が付く）で、目盛り・「今日」では増えない
+  expect(g.fills.length).toBe(2);
+  expect(lastOf(g.fills)).toMatchObject({ assignee_ids: ME, done: "true", sort: "due_on_desc" });
 });
 
 test("K1448-UI-005 言葉の欄：「請求」と打つと、打つのをやめてから棒と期限なしの読みに q＝請求（URL には載せない）", async ({
