@@ -139,6 +139,15 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-684",
     leaf: "K-684",
   },
+  // 下の 1 つは、書いている画面で本文の部品が出る前に題名へ焦点を置いた形（K-1615・見た目は kn-write と同じ・前からの部品だけ）
+  {
+    id: "kn-write-focus",
+    no: "2-2",
+    screen: "knowledge",
+    label: "ナレッジ：ページを書いている（本文が出る前に題名を打ち始めた・焦点は題名のまま）",
+    ticket: "K-1615",
+    leaf: "K-1615",
+  },
   {
     id: "tk-guard",
     no: "12",
