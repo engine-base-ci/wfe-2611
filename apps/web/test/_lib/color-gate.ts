@@ -1,9 +1,20 @@
 // 色を 1 か所で決めているかを止める検査の本体（K-1622・D-192.12・設定は根の color-gate.json）。
-//   見ること（規則）：前の「名前 → 色」の表と関数・前のタグのクラス・--k-tag-* と data-color の直読み・状態などを Badge や data-f7-tone で描くこと。
+//   見ること（規則 10）：前の「名前 → 色」の表と関数（old-names）・前のタグのクラスと組み立てたクラスの字（old-classes）・--k-tag-* の直読み（tag-vars）・
+//     data-color と dataset.color（data-color）・状態などを Badge や data-f7-tone で描く（badge-tone）・--k-pal-* の直読み（pal-vars）・
+//     新しい「名前 → 色の鍵」の表（color-table）・Chip に式の tone（tone-var）・data-f7-tone の式と色の鍵の字（tone-attr）・前の Look（old-look）。
+//     拡張子は .ts・.tsx・.jsx・.mjs・.css。
+//   見切れない物（字の形では決められないので、この検査は止めない。レビューの表 BR で見る）：
+//     ・別の名前の変数を経た色（const t = pick(stage); … <Badge tone={t}>）。Badge の tone は意味の色（success・danger ほか）にも使うので、
+//       式の中に stage・kind・priority・status の字が在るときだけ当たる（badge-tone）
+//     ・data-tone（Badge・帯などの意味の色の属性）に、状態から決めた値を置くこと
+//     ・色の鍵を 1 つずつ if・switch・三項で返す関数（表の形をしていない「名前 → 色」）と、鍵と値が離れた（間に別の欄が入る）表
+//     ・CSS の中で、色の鍵でない条件（[data-stage="done"] など）に色のトークンを当てること（--k-tag-*・--k-pal-* を読めば当たる）
+//     ・components/k の外に置いた別の名前のタグの部品（ColorTag を包まずに同じ見た目を作る）
 //   当たってよいファイルは 2 つの名簿だけ：
 //     allowed  ＝ ずっと当たってよい所（部品そのもの・ガントの棒）。理由つき
 //     pending  ＝ まだ替えていない所（K-1623〜K-1626 が替えて、名簿から消す）。チケットつき
 //   赤になるのは 2 つ：名簿に無いファイルが当たった（新しい直書き）／名簿に在るのにもう当たらない（替え終えたのに名簿が残っている）。
+//   名簿を足して黙らせられない：規則ごとの pending の数の上限と、全部の規則の allowed の道は、試験 k1622-color-one-place（K1622-UT-012）が固定している。
 //   pending は減るだけ：替え終えたチケットが行を消す。空になったら、この検査は「どこにも直書きが無い」を守る検査になる。
 //   単体の試験（apps/web/test/k1622-color-one-place.test.ts）が CI で流す。手元では `node apps/web/test/_lib/color-gate.ts` で同じ物が流れる
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -15,7 +26,7 @@ export interface GateRule {
   what: string;
   /** 正規表現（JavaScript・フラグは g）。1 つでも当たればそのファイルは「当たった」 */
   patterns: string[];
-  /** 見る拡張子（.ts・.tsx・.css） */
+  /** 見る拡張子（.ts・.tsx・.jsx・.mjs・.css） */
   extensions: string[];
   /** ずっと当たってよいファイル（根からの道） */
   allowed: { path: string; reason: string }[];

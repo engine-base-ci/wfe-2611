@@ -1,5 +1,5 @@
 {
-  "_doc": "色を 1 か所で決めているかを止める検査（K-1622・D-192.12）の設定。本体は apps/web/test/_lib/color-gate.ts、CI では単体の試験 apps/web/test/k1622-color-one-place.test.ts が流す。allowed はずっと当たってよい所（理由つき）、pending はまだ替えていない所（替えるチケットつき・減るだけ）。名簿に無いファイルが当たっても、名簿に在るのにもう当たらなくても赤",
+  "_doc": "色を 1 か所で決めているかを止める検査（K-1622・D-192.12）の設定。本体は apps/web/test/_lib/color-gate.ts、CI では単体の試験 apps/web/test/k1622-color-one-place.test.ts が流す。allowed はずっと当たってよい所（理由つき）、pending はまだ替えていない所（替えるチケットつき・減るだけ）。名簿に無いファイルが当たっても、名簿に在るのにもう当たらなくても赤。規則ごとの pending の数の上限と allowed の中身は、試験 k1622-color-one-place が固定する（名簿を足して黙らせられない：増やすには試験の数も変える＝レビューに出る）",
   "roots": ["apps/web/app", "apps/web/components", "apps/web/features", "apps/web/lib", "apps/mcp-ui/cards"],
   "ignore": ["\\.d\\.ts$", "\\.generated\\.ts$"],
   "min_files": 500,
@@ -10,7 +10,7 @@
       "patterns": [
         "\\b(?:STAGE_TONE|STAGE_KEY_TONE|KIND_TONE|KIND_COLOR_TONE|KIND_COLOR_KEY|PRIORITY_LOOK|stageTone|kindTone|badgeToneOf|TONE_BY_KEY)\\b"
       ],
-      "extensions": [".ts", ".tsx"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
       "allowed": [
         {
           "path": "apps/web/features/F12/help/views.tsx",
@@ -156,9 +156,11 @@
       "id": "old-classes",
       "what": "前のタグのクラス（画面ごとの別の形）を使っている",
       "patterns": [
-        "\\bk-(?:list-tag|detail-stage|detail-kind|f9s-pill|f7-gantt-stage|f7-calendar-stage|f7-overview-mrow-stage)\\b"
+        "\\bk-(?:list-tag|detail-stage|detail-kind|f9s-pill|f7-gantt-stage|f7-calendar-stage|f7-overview-mrow-stage)\\b",
+        "\\bk-\\$\\{[^}]+\\}-(?:tag|stage|kind|pill)\\b",
+        "[\\\"'`]k-(?:list|detail|f9s|f7-gantt|f7-calendar|f7-overview-mrow)-[\\\"'`]\\s*\\+"
       ],
-      "extensions": [".ts", ".tsx", ".css"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
       "allowed": [],
       "pending": [
         {
@@ -259,7 +261,7 @@
       "id": "tag-vars",
       "what": "タグの色のトークン（--k-tag-*）を部品の外で読んでいる",
       "patterns": ["--k-tag-(?:solid|soft|ink)\\b"],
-      "extensions": [".ts", ".tsx", ".css"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
       "allowed": [
         {
           "path": "apps/web/components/k/color-tag.css",
@@ -275,8 +277,8 @@
     {
       "id": "data-color",
       "what": "data-color を部品の外で書いている",
-      "patterns": ["\\bdata-color\\b"],
-      "extensions": [".ts", ".tsx", ".css"],
+      "patterns": ["\\bdata-color\\b", "\\bdataset\\.color\\b", "\\bdataset\\[\\s*[\\\"'`]color[\\\"'`]\\s*\\]"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
       "allowed": [
         {
           "path": "apps/web/components/k/color-tag.css",
@@ -304,7 +306,7 @@
         "<Badge\\b[^>]*\\btone=\\{[^}]*(?:[sS]tage|[kK]ind|[pP]riority|[sS]tatus)",
         "\\bdata-f7-tone=\\{[^}]*(?:[sS]tage|[kK]ind|[pP]riority)"
       ],
-      "extensions": [".tsx"],
+      "extensions": [".tsx", ".jsx"],
       "allowed": [
         {
           "path": "apps/web/features/F11/portal/request.tsx",
@@ -403,6 +405,201 @@
         {
           "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
           "ticket": "K-1625"
+        }
+      ]
+    },
+    {
+      "id": "pal-vars",
+      "what": "選べる色のトークン（--k-pal-*）を部品の外で直に読んでいる",
+      "patterns": ["--k-pal-[a-z-]+-(?:solid|soft|ink)\\b"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
+      "allowed": [],
+      "pending": []
+    },
+    {
+      "id": "color-table",
+      "what": "新しい「名前 → 色の鍵」の表（色の鍵でない名前に色の鍵を並べた物）を書いている",
+      "patterns": [
+        "(?<![\\w\\\"'-])(?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink|color_key|colorKey|color|tone|key|value|id)[\\\"']?\\s*:)[\\\"']?[^\\s:,{}()\\[\\]\\\"'`<>=;]+[\\\"']?\\s*:\\s*[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']\\s*,\\s*(?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink|color_key|colorKey|color|tone|key|value|id)[\\\"']?\\s*:)[\\\"']?[^\\s:,{}()\\[\\]\\\"'`<>=;]+[\\\"']?\\s*:\\s*[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']"
+      ],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
+      "allowed": [],
+      "pending": [
+        {
+          "path": "apps/web/components/k/tone.ts",
+          "ticket": "K-1625"
+        },
+        {
+          "path": "apps/web/lib/api/kind-color.ts",
+          "ticket": "K-1625"
+        }
+      ]
+    },
+    {
+      "id": "tone-var",
+      "what": "前の Chip に色の段（tone）を式で渡している（字の決め打ちでない＝名前や値から色を決めている見込み）",
+      "patterns": ["<Chip\\b[^>]*\\btone=\\{(?!\\s*[\\\"'])"],
+      "extensions": [".tsx", ".jsx"],
+      "allowed": [],
+      "pending": [
+        {
+          "path": "apps/web/components/k/chip.tsx",
+          "ticket": "K-1623"
+        }
+      ]
+    },
+    {
+      "id": "tone-attr",
+      "what": "data-f7-tone に、人の色（personTone）でない式か、選べる色の鍵の字を置いている（色の段を要素に直に置いている）",
+      "patterns": [
+        "\\bdata-f7-tone=\\{(?![^}]*\\bpersonTone\\()",
+        "\\bdata-f7-tone=[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']",
+        "\\bdataset\\.f7Tone\\b"
+      ],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
+      "allowed": [
+        {
+          "path": "apps/web/features/F10/account/profile.tsx",
+          "reason": "自分の顔の丸の色（人ごとの色で、マスタで選ぶ色ではない）"
+        },
+        {
+          "path": "apps/web/features/F10/members/person-row.tsx",
+          "reason": "メンバーの役割の印の色で、チケットの状態・種別・優先度ではない"
+        }
+      ],
+      "pending": [
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/components/k/chip.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F11/share/frame.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F6/progress/views.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/mine-parts.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/features/F7/overview/panels.tsx",
+          "ticket": "K-1624"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
+          "ticket": "K-1625"
+        },
+        {
+          "path": "apps/web/features/F7/saved/saved-view-nav.tsx",
+          "ticket": "K-1626"
+        }
+      ]
+    },
+    {
+      "id": "old-look",
+      "what": "前の Look（chip.tsx の Face に渡す stage・kind・priority・milestone の見え方）を作っている",
+      "patterns": ["\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone)[\\\"']\\s*,\\s*(?:name|key)\\b"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
+      "allowed": [],
+      "pending": [
+        {
+          "path": "apps/web/app/(dev)/dev/k/kselect/demo.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/f4v2/notion-create.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/app/(dev)/dev/mock/v104-controls/data.ts",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/create-ticket/create-ticket.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/doc/notion/notion-props.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/items/items-table.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/items/kind-group-fields.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/items/priority-field.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F6/progress/slot.tsx",
+          "ticket": "K-1623"
+        },
+        {
+          "path": "apps/web/features/F9/settings/priority-panel.tsx",
+          "ticket": "K-1625"
+        },
+        {
+          "path": "apps/web/features/F9/settings/milestone-panel.tsx",
+          "ticket": "K-1626"
         }
       ]
     }
