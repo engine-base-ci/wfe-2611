@@ -1,0 +1,20 @@
+/* ルール（K-2007）。値は --k-* だけ */
+.k-v2po-who {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v2po-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-v2po-code {
+  font-family: var(--k-font-code);
+  overflow-wrap: anywhere;
+}

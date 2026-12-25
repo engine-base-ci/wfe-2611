@@ -1,0 +1,5 @@
+/* 覚え直させる（K-2007）。値は --k-* だけ */
+.k-v2ar-ways {
+  display: grid;
+  gap: var(--k-s-sm);
+}
