@@ -34,6 +34,8 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bundle_commits  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tickets"))
+import ticket_rows  # noqa: E402  チケットの一覧は md から読む（K-1650）
 
 START = "2fc247a62ee2c34dd400118e301514c00b922777"  # ticket_commit_gate.py と同じ起点（No Ticket, No Commit を始めた時点）
 TICKET = re.compile(r"\bK-\d+\b")
@@ -167,6 +169,14 @@ def _tickets_of(raw: bytes | None, chunks: dict[bytes, object] | None = None) ->
     return {t["id"]: t for t in ts if isinstance(t, dict) and "id" in t}
 
 
+def _or_from_md(root: str, rev: str, raw: bytes | None, memo: dict[str, dict]) -> bytes | None:
+    """その版に tickets.json があればそのまま。無い版（一覧を版に入れなくなった後・K-1650）は、その版の K-*.md から同じ中身を作る"""
+    if raw is not None:
+        return raw
+    rows = ticket_rows.rows_at(root, rev, memo)
+    return None if rows is None else json.dumps({"tickets": rows}, ensure_ascii=False, indent=1).encode("utf-8")
+
+
 def read_versions(root: str, specs: list[str], dedupe: bool = False) -> dict[str, bytes | None]:
     """["<rev>:<path>", …] → 中身（無ければ None）。git cat-file --batch を 1 回だけ流す。
     dedupe=True は先に git cat-file --batch-check で中身の印を聞き、同じ中身は 1 回だけ読む（同じ bytes を返す・git は 2 回・K-341）"""
@@ -245,7 +255,8 @@ def check(root: str, rev: str = "HEAD", start: str = START, base: str | None = N
     log = commit_log(root, start, head_sha)
     rows = [(sha, subj) for sha, subj, _, _ in log]
     at_rev = read_versions(root, [f"{head_sha}:{TICKETS_JSON}", f"{head_sha}:{GENERATED_JSON}"])
-    tickets = _tickets_of(at_rev[f"{head_sha}:{TICKETS_JSON}"])
+    md_memo: dict[str, dict] = {}
+    tickets = _tickets_of(_or_from_md(root, head_sha, at_rev[f"{head_sha}:{TICKETS_JSON}"], md_memo))
     if tickets is None:
         raise RuntimeError(f"{head_sha[:10]}（枝の先頭）の版の {TICKETS_JSON} が無いか読めない（JSON でない・\"tickets\" が無い）。読めなければ止める")
     gen = _generated_of(at_rev[f"{head_sha}:{GENERATED_JSON}"])
@@ -296,6 +307,7 @@ def check(root: str, rev: str = "HEAD", start: str = START, base: str | None = N
     children: dict[str, set[str]] = {}
     chunks: dict[bytes, object] = {}   # チケット 1 つずつの文字 → 読み解いた値（版をまたいで使い回す・K-341）
     fam_raw = read_versions(root, [f"{c}:{TICKETS_JSON}" for c in family_at], dedupe=True) if family_at else {}
+    fam_raw = {c: _or_from_md(root, c, fam_raw[f"{c}:{TICKETS_JSON}"], md_memo) for c in family_at}
     for ver in [tickets] + [_tickets_of(r, chunks) or {} for r in dict.fromkeys(v for v in fam_raw.values() if v is not None)]:
         for kid, tk in ver.items():
             if tk.get("parent"):
