@@ -347,3 +347,24 @@ test("K962-UI-016 幅 320・375・768・1024・1440 で、設定の画面と「�
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
   }
 });
+
+test("K962-UI-017 枠はカードの 1 つだけ：「プランと支払い」の行は枠・地・内側の余白を持たず、「このワークスペース」のロゴの行と左端・右端・行の余白がそろう（幅 1440・375）", async ({
+  page,
+}) => {
+  await mockBilling(page);
+  for (const w of [1440, 375]) {
+    await openSettings(page, w);
+    const line = card(page).locator(".k-ub-setting");
+    await expect(line).toHaveCSS("border-top-width", "0px");
+    await expect(line).toHaveCSS("padding-left", "0px");
+    await expect(line).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const shape = (el: Element) => {
+      const { left, right } = el.getBoundingClientRect();
+      const { paddingTop, paddingBottom, borderLeftWidth } = getComputedStyle(el);
+      return { left, right, paddingTop, paddingBottom, borderLeftWidth };
+    };
+    const plan = await card(page).locator("li.k-set-row").evaluate(shape);
+    const logo = await page.locator('section[aria-labelledby="ws-card"] li.k-set-row').first().evaluate(shape);
+    expect(plan, `幅 ${w}`).toEqual(logo);
+  }
+});

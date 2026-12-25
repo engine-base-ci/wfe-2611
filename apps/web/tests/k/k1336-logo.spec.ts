@@ -145,7 +145,8 @@ for (const w of [320, 768, 1024, 1440]) {
   });
 }
 
-test("K1336-UI-008 社内・/tickets：左のメニューのいちばん後ろに印だけ（石 3 つ・幅 20・名前の線なし・aria-hidden）・頭は会社の印のまま・幅 375 の下のタブには出さない", async ({
+// K-1680（2026-12-25 決める人）：いちばん下は「印だけ 20」から「印と名前の横並び」に替わった。細いレール（畳んだとき・1023 以下）は印だけ
+test("K1336-UI-008 社内・/tickets：左のメニューのいちばん後ろに横並びのロゴ（石 3 つ・その右に名前の線・はみ出さない・aria-hidden）・細いレールでは印だけが真ん中・頭は会社の印のまま・幅 375 の下のタブには出さない", async ({
   page,
 }) => {
   await mockList(page);
@@ -153,20 +154,28 @@ test("K1336-UI-008 社内・/tickets：左のメニューのいちばん後ろ�
   await open(page, "/tickets", 1440);
   const menu = page.locator('nav[aria-label="メニュー"]');
   await expect(menu).toBeVisible();
-  const last = await menu.evaluate((nav) => {
-    const kids = [...nav.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().height > 0);
-    const logo = nav.querySelector(".k-brand-symbol");
-    const lastBox = kids.at(-1)?.closest(".k-brand-symbol") ?? null;
-    return {
-      isLast: !!logo && lastBox === logo,
-      stones: logo ? logo.querySelectorAll(".k-brand-stone").length : 0,
-      words: logo ? logo.querySelectorAll(".k-brand-word").length : -1,
-      w: logo ? Math.round(logo.getBoundingClientRect().width) : 0,
-      hidden: logo?.closest("[aria-hidden='true']") !== null,
-      head: !!document.querySelector(".k-ws-mark"),
-    };
-  });
-  expect(last).toEqual({ isLast: true, stones: 3, words: 0, w: 20, hidden: true, head: true });
+  const read = () =>
+    menu.evaluate((nav) => {
+      const brand = nav.querySelector(".k-nav-brand")!;
+      const nr = nav.getBoundingClientRect();
+      const br = brand.getBoundingClientRect();
+      const stone = brand.querySelector(".k-brand-symbol")!.getBoundingClientRect();
+      const word = brand.querySelector(".k-brand-wordmark")!.getBoundingClientRect();
+      return {
+        isLast: nav.lastElementChild === brand,
+        stones: brand.querySelectorAll(".k-brand-stone").length,
+        hidden: brand.getAttribute("aria-hidden") === "true",
+        wordShown: word.width > 0,
+        wordRight: word.width > 0 && word.left >= stone.right,
+        inside: br.left >= nr.left && Math.max(stone.right, word.right) <= nr.right && br.bottom <= nr.bottom,
+        centered: Math.abs((stone.left + stone.right) / 2 - (nr.left + nr.right) / 2) <= 2,
+        head: !!document.querySelector(".k-ws-mark"),
+      };
+    });
+  const base = { isLast: true, stones: 3, hidden: true, inside: true, head: true };
+  expect(await read()).toEqual({ ...base, wordShown: true, wordRight: true, centered: false });
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect.poll(read).toEqual({ ...base, wordShown: false, wordRight: false, centered: true });
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator('nav[aria-label="下のタブ"]')).toBeVisible();
   await expect(page.locator('nav[aria-label="下のタブ"] .k-brand-stone')).toHaveCount(0);

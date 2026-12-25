@@ -25,7 +25,7 @@ import { usePathname } from "next/navigation";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
-import { KanameSymbol } from "./brand";
+import { KanameLogo } from "./brand";
 import type { ColorKey } from "./color-of";
 import { GroupMark } from "./color-tag";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
@@ -579,7 +579,9 @@ export function Shell(p: ShellProps) {
           <span className="k-nav-label">{p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}</span>
         </div>
       )}
-      <KanameSymbol size={20} className="k-nav-brand" />
+      <span className="k-nav-brand" aria-hidden="true">
+        <KanameLogo />
+      </span>
     </>
   );
 

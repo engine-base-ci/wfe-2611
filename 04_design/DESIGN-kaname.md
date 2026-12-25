@@ -449,7 +449,7 @@ components:
     height: "28px"
   # ---- ロゴ（積み石・K-1335）。形は 04_design/logo/gen_kit.py が書く apps/web/components/k/brand-shapes.generated.ts。塗りは石と名前が {colors.primary}・上の石が {colors.brand-mint}
   brand-logo:
-    # 印＋名前「Kaname」（線に起こした Noto Sans JP 600）。印の大きさの段 20・24・36・名前入りの高さ 28・印と名前の間 10px。出す所：入口の枠の頭・運営の左のメニューの頭・運営のはじめの設定の頭・はじめの設定の頭・社内の左のメニューのいちばん下（印だけ 20・名前なし・answer=ff1a11bffa68）。社内の左のメニューの頭は会社の印のまま（K-1336）
+    # 印＋名前「Kaname」（線に起こした Noto Sans JP 600）。印の大きさの段 20・24・36・名前入りの高さ 28・印と名前の間 10px。出す所：入口の枠の頭・運営の左のメニューの頭・運営のはじめの設定の頭・はじめの設定の頭・社内の左のメニューのいちばん下（印と名前の横並び・細いレールでは印だけ・K-1680・2026-12-25 決める人。前の決め answer=ff1a11bffa68「印だけ 20」を置き換えた）。社内の左のメニューの頭は会社の印のまま（K-1336）
     height: "28px"
     gap: "10px"
   brand-loading:
