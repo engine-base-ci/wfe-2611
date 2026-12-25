@@ -80049,8 +80049,13 @@
     "K-1621",
     "K-1622"
    ],
-   "tests": [],
+   "tests": [
+    "apps/web/test/k1623-color-places.test.ts",
+    "apps/web/tests/k/k1623-color-tags.spec.ts"
+   ],
    "changes": [
+    "apps/web/test/k1623-color-places.test.ts",
+    "apps/web/tests/k/k1623-color-tags.spec.ts",
     "apps/web/app/(dev)/dev/mock/v1061-colors/k1623.tsx",
     "apps/web/app/(dev)/dev/mock/v1061-colors/mocks.tsx",
     "apps/web/app/(dev)/dev/mock/v1061-colors/render.tsx",

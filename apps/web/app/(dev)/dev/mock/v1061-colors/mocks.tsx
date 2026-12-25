@@ -19,6 +19,6 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v1061-colors-detail", screen: "tickets", label: "詳細の頭のタグと、項目の欄の状態・種別・優先度・マイルストーン", ticket: "K-1623" },
   { id: "v1061-colors-select", screen: "tickets", label: "選ぶ欄：選んだ値と行が同じ色・同じ形", ticket: "K-1623" },
   { id: "v1061-colors-band", screen: "tickets", label: "探す帯の状態の札：状態のマスタの並びと色・押した札 1 つ", ticket: "K-1623" },
-  { id: "v1061-colors-links", screen: "tickets", label: "つながりの行の状態（小さいタグ）", ticket: "K-1623" },
-  { id: "v1061-colors-claude", screen: "tickets", label: "Claude のカード：一覧のカードと 1 枚のカードも同じタグ", ticket: "K-1623" },
+  { id: "v1061-colors-links", screen: "tickets", label: "つながり・子チケットの行の状態", ticket: "K-1623" },
+  { id: "v1061-colors-claude", screen: "tickets", label: "Claude のカード：一覧のカードと 1 枚のカードの状態も同じタグ", ticket: "K-1623" },
 ];

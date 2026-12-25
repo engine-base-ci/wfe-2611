@@ -155,7 +155,7 @@ function Links() {
       <ul>
         {TICKETS.map((t) => (
           <li key={t.no}>
-            {t.no} {t.title} <ColorFace look={t.stage} size="sm" />
+            {t.no} {t.title} <ColorFace look={t.stage} />
           </li>
         ))}
       </ul>
@@ -171,15 +171,12 @@ function Claude() {
         <ul>
           {TICKETS.map((t) => (
             <li key={t.no}>
-              {t.no} {t.title}{" "}
-              <ColorTag color={t.stage.color} size="sm">
-                {t.stage.name}
-              </ColorTag>
+              {t.no} {t.title} <ColorTag color={t.stage.color}>{t.stage.name}</ColorTag>
             </li>
           ))}
         </ul>
       </section>
-      <Looks title="1 枚のカード" looks={[CHECKING, BILL, HIGH]} />
+      <Looks title="1 枚のカード" looks={[CHECKING]} />
     </Frame>
   );
 }
