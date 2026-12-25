@@ -127,23 +127,36 @@ function DetailBody({
   F6.usePrefetchTalk(id, signedIn && isUuid(id) && layout === "side");
   const qc = useQueryClient();
   // 詳細は帯の読み直しと同じ問い合わせの器（同じ口を 2 回呼ばない・同時に 2 回読んでも口は 1 回・K-235）
+  //   答えは「前に出していた中身から変わったか」（最初の読み・同じ中身・失敗は false）。下の見え方へ伝えるかどうかに使う
+  const shown = useRef<{ id: string; text: string } | null>(null);
+  const differs = useCallback(
+    (detail: Detail): boolean => {
+      const was = shown.current;
+      const text = JSON.stringify(detail);
+      shown.current = { id, text };
+      return was !== null && was.id === id && was.text !== text;
+    },
+    [id],
+  );
   const load = useCallback(
-    () =>
+    (): Promise<boolean> =>
       fetchLatest(qc, { queryKey: ticketKey(id), queryFn: () => readTicket<Detail>(id), retry: false }).then(
         (detail) => {
           setD(detail);
           onNumber?.(detail.ticket.number);
+          return differs(detail);
         },
         (e: unknown) => {
           const r = (e as { result?: Parameters<typeof errorCodeOf>[0] }).result;
           setCode(r ? errorCodeOf(r) : PAGE_ERROR.loadFailed);
+          return false;
         },
       ),
-    [qc, id, onNumber],
+    [qc, id, onNumber, differs],
   );
-  // 書いた後（欄を直した・操作した）は、この詳細だけでなく、行を覚えている見え方にも伝える（K-1903）：
+  // 書いて中身が変わった時（欄を直した・操作した）は、この詳細だけでなく、行を覚えている見え方にも伝える（K-1903）：
   //   窓の中なら下の見え方（一覧・カレンダー・ガント）をその場で読み直し、ほかの見え方の覚えには古い印だけを付ける（次に開いた時に 1 回読む）。
-  //   最初の読み（下の useEffect の load）では呼ばない
+  //   伝えるのは、読み直した中身が前に出していた中身と違う時だけ（開いただけ・同じ中身の読み直しでは、下の見え方の口を呼ばない・K1411-UI-017）
   const peek = usePeekActions();
   const viewReload = peek?.reload;
   const tellViews = useCallback(() => {
@@ -151,15 +164,17 @@ function DetailBody({
     viewReload?.({ id });
   }, [viewReload, qc, id]);
   const reload = useCallback(async () => {
-    await load();
-    tellViews();
+    if (await load()) tellViews();
   }, [load, tellViews]);
+  const refresh = useCallback(async () => {
+    await load();
+  }, [load]);
   const onTicket = useCallback(
     (next: Detail) => {
       setD(next);
-      tellViews();
+      if (differs(next)) tellViews();
     },
-    [tellViews],
+    [tellViews, differs],
   );
   useEffect(() => {
     if (!getToken()) {
@@ -211,7 +226,7 @@ function DetailBody({
       priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
       scopesPending={scopes.isPending}
       reload={reload}
-      refresh={load}
+      refresh={refresh}
       onTicket={onTicket}
       moreAt={moreAt}
     />
