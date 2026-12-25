@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { KIND_TONE, STAGE_TONE, initialOf, kindTone, personTone, roleTone, stageTone } from "../../components/k/tone";
+import { initialOf, personTone, roleTone } from "../../components/k/tone";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const ROOT = join(WEB, "../..");
@@ -158,26 +158,7 @@ test("K1434-MK-002 部品は口を呼ばず値はトークンだけ：tone.ts・
     expect(css, v).toContain(`var(${v})`);
 });
 
-test("K1434-TN-001 色の段の決め：状態 8 つ・種別 4 つ・役割 4 つの段は下絵の組。状態は鍵（todo・doing・hold・checking・awaiting_approval・running・done）の決めが名前より勝ち、知らない名前は中立。種別は名前の決めが色の値の決めより勝ち、マスタの色の値（#537e7b など大小を問わない）は段に、知らない値は中立", () => {
-  expect(STAGE_TONE).toEqual({
-    未着手: "neutral",
-    作業中: "indigo",
-    確認中: "tertiary",
-    承認待ち: "warning",
-    実行中: "progress",
-    渡し中: "amber",
-    完了: "success",
-    保留: "hold",
-  });
-  expect(KIND_TONE).toEqual({ タスク: "teal", QA: "danger", 課題: "warning", 会議: "tertiary" });
-  expect(stageTone("ないもの")).toBe("neutral");
-  expect(stageTone("進めている", "doing")).toBe("indigo");
-  expect(stageTone("完了", "ないもの")).toBe("success");
-  expect(stageTone("ないもの", null)).toBe("neutral");
-  expect(kindTone("QA", "#6B5B99")).toBe("danger");
-  expect(kindTone("自作の種別", "#537e7b")).toBe("teal-light");
-  expect(kindTone("自作の種別", "#000000")).toBe("neutral");
-  expect(kindTone("自作の種別")).toBe("neutral");
+test("K1434-TN-001 色の段の決め：役割 4 つの段は下絵の組・知らない役は中立（状態・種別の色はこの表で決めない＝口の色の鍵 colorOf・K-1625 で表を消した）", () => {
   expect([
     roleTone("管理者"),
     roleTone("マネージャー"),

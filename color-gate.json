@@ -17,16 +17,7 @@
           "reason": "お知らせの種類の色を決めるこのファイルの中だけの表（同じ名前 KIND_TONE）で、チケットの種別の表ではない"
         }
       ],
-      "pending": [
-        {
-          "path": "apps/web/components/k/tone.ts",
-          "ticket": "K-1625"
-        },
-        {
-          "path": "apps/web/lib/api/kind-color.ts",
-          "ticket": "K-1625"
-        }
-      ]
+      "pending": []
     },
     {
       "id": "old-classes",
@@ -129,17 +120,13 @@
         "(?<![\\w\\\"'-])(?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink|color_key|colorKey|color|tone|key|value|id)[\\\"']?\\s*:)[\\\"']?[^\\s:,{}()\\[\\]\\\"'`<>=;]+[\\\"']?\\s*:\\s*[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']\\s*,\\s*(?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink|color_key|colorKey|color|tone|key|value|id)[\\\"']?\\s*:)[\\\"']?[^\\s:,{}()\\[\\]\\\"'`<>=;]+[\\\"']?\\s*:\\s*[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']"
       ],
       "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
-      "allowed": [],
-      "pending": [
+      "allowed": [
         {
           "path": "apps/web/components/k/tone.ts",
-          "ticket": "K-1625"
-        },
-        {
-          "path": "apps/web/lib/api/kind-color.ts",
-          "ticket": "K-1625"
+          "reason": "役割（管理者・マネージャー・メンバー・閲覧のみ）の色の決め ROLE_TONE。会社が色を選ばない決まった 4 つで、状態・種別・優先度の表ではない（K-1625）"
         }
-      ]
+      ],
+      "pending": []
     },
     {
       "id": "tone-var",
@@ -147,12 +134,7 @@
       "patterns": ["<Chip\\b[^>]*\\btone=\\{(?!\\s*[\\\"'])"],
       "extensions": [".tsx", ".jsx"],
       "allowed": [],
-      "pending": [
-        {
-          "path": "apps/web/components/k/chip.tsx",
-          "ticket": "K-1625"
-        }
-      ]
+      "pending": []
     },
     {
       "id": "tone-attr",
@@ -171,6 +153,10 @@
         {
           "path": "apps/web/features/F10/members/person-row.tsx",
           "reason": "メンバーの役割の印の色で、チケットの状態・種別・優先度ではない"
+        },
+        {
+          "path": "apps/web/components/k/role-chip.tsx",
+          "reason": "役割の札（roleTone(name) だけ）。役割は会社が色を選ばないので、色の鍵 color_key を持たない（K-1625）"
         }
       ],
       "pending": [
@@ -180,7 +166,7 @@
         },
         {
           "path": "apps/web/components/k/chip.tsx",
-          "ticket": "K-1625"
+          "ticket": "K-1626"
         }
       ]
     },

@@ -115,22 +115,15 @@ describe("K-1620 選べる色の鍵は 1 つの一覧", () => {
     for (const [k, hex] of pairs) expect(hex, k).toBe(PAL_LIGHT.get(k!)!.solid);
   });
 
-  it("K1620-UT-013 16 進 → 鍵の 2 つの表（DB の app.ticket_kind_color_key_from_hex・画面の lib/api/kind-color.ts）：今の 16 の値は正本の明るい濃い値と同じ組・前の 8 色の値は同じ名前の鍵（読みで色を寄せない）", () => {
+  it("K1620-UT-013 16 進 → 鍵の表（DB の app.ticket_kind_color_key_from_hex・画面の lib/api/kind-color.ts は K-1625 で消した）：今の 16 の値は正本の明るい濃い値と同じ組・前の 8 色の値は同じ名前の鍵（読みで色を寄せない）", () => {
     const sql = read("packages/db/migrations/20261224130000_color_keys.sql");
     const fn =
       /function app\.ticket_kind_color_key_from_hex\(p_hex text\)[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(sql)?.[1] ?? "";
     const db = new Map([...fn.matchAll(/when '(#[0-9A-F]{6})' then '([a-z0-9-]+)'/g)].map((m) => [m[1]!, m[2]!]));
-    const web = new Map(
-      [...read("apps/web/lib/api/kind-color.ts").matchAll(/"(#[0-9A-F]{6})": "([a-z0-9-]+)"/g)].map((m) => [
-        m[1]!,
-        m[2]!,
-      ]),
-    );
-    // 今の 16：正本の値 → その鍵（DB も画面も）
+    // 今の 16：正本の値 → その鍵
     for (const k of KEYS) {
       const hex = PAL_LIGHT.get(k)!.solid;
       expect(db.get(hex), `DB ${k} ${hex}`).toBe(k);
-      expect(web.get(hex), `画面 ${k} ${hex}`).toBe(k);
     }
     // 前の 8 色（20261125014400 の値）は同じ名前の鍵のまま
     const OLD: Record<string, string> = {
@@ -145,7 +138,6 @@ describe("K-1620 選べる色の鍵は 1 つの一覧", () => {
     };
     for (const [hex, k] of Object.entries(OLD)) {
       expect(db.get(hex), `DB ${hex}`).toBe(k);
-      expect(web.get(hex), `画面 ${hex}`).toBe(k);
     }
     // DB の表は、今の 16 ＋ 前から受けていた 10（前の 8 色 ＋ #B45309・#6D4AA6）だけ。新しい既定の色へ寄せる組（orange・red・violet への読み）を持たない
     expect(db.size).toBe(26);

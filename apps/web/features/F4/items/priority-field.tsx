@@ -6,7 +6,8 @@
 //   会社が足した key は空）。送るのと断りの振り分けは use-prop-save.ts。値は詳細の答えのまま（送った後の読み直しで替わる・断れば元のまま）
 import { useState, type ReactNode } from "react";
 import { Button, Dialog, KSelect, TextArea, colorOf, notify, type KOption } from "@/components/k";
-import { Face, type PriorityDir } from "@/components/k/chip";
+import { Face } from "@/components/k/chip";
+import type { ColorTagDir } from "@/components/k/color-tag";
 import { DEFAULT_PRIORITY_NAMES } from "@/features/F4/create-ticket/detail-types";
 import { reasonLabelOf, reasonStageOf, type PriorityChoice } from "./field-values";
 import { usePropSave } from "./use-prop-save";
@@ -25,11 +26,11 @@ export interface PriorityFieldProps {
 const optionOf = (r: PriorityChoice): KOption => ({
   value: r.key,
   label: r.name,
-  look: { kind: "priority", name: r.name, color: colorOf(r), dir: r.dir as PriorityDir },
+  look: { kind: "priority", name: r.name, color: colorOf(r), dir: r.dir as ColorTagDir },
 });
 
 /** 既定の 3 段の向き（マスタが読めないときだけ使う） */
-const DEFAULT_DIRS: Readonly<Record<string, PriorityDir>> = { high: "up", mid: "flat", low: "down" };
+const DEFAULT_DIRS: Readonly<Record<string, ColorTagDir>> = { high: "up", mid: "flat", low: "down" };
 
 /** マスタに無い（読めない）ときの顔：既定の 3 段の key だけ既定の名前と向き・ほかは出さない。色はマスタの物なので読めない間は灰 */
 function fallbackOption(value: string): KOption | null {

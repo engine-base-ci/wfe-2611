@@ -95,7 +95,7 @@ palette:
   # 1 色は 3 つで 1 組：solid＝濃い（丸・ガントの棒・色見本）／soft＝淡い（タグの地）／ink＝淡い地の上の字。並びは色相の順（設定の色の選びの並び）。
   # gen_tokens.py --web が --k-pal-<鍵>-solid・-soft・-ink と [data-color="<鍵>"] { --k-tag-solid・--k-tag-soft・--k-tag-ink }、packages/contracts/src/colors.ts（COLOR_KEYS）を出す。
   # 決め（外れたら gen_tokens.py と単体の試験が赤）：ink／soft ≥ 4.5・solid／card ≥ 3・on-palette-solid／solid ≥ 4.5・error／card ≥ 3（期限切れの輪）。
-  # 前からの 8 つ（indigo・teal・amber・coral・sage・plum・lavender・teal-light）は鍵の名前を残す。下の data: の同じ名前は前の濃い値で、まだタグに替えていない所が読む（K-1623〜K-1625 が替え終えたら使わなくなる）
+  # 前からの 8 つ（indigo・teal・amber・coral・sage・plum・lavender・teal-light）は鍵の名前を残す。下の data: の同じ名前は前の濃い値で、人の丸・役割の札・グループの印（K-1626 まで）が段で読む
   gray: { name: "灰", solid: "#888E97", soft: "#EEF0F3", ink: "#5A6067" }
   brown: { name: "茶", solid: "#A38A73", soft: "#F6EFE8", ink: "#715C48" }
   red: { name: "赤", solid: "#EF5E61", soft: "#FFE8E6", ink: "#9A4142" }
@@ -136,7 +136,7 @@ tones:
   coral: { tone: "{data.coral}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
   sage: { tone: "{data.sage}", soft: "{state.success-container}", ink: "{state.on-success-container}" }
   # 選べる色 16 で足した 8 つの鍵（K-1620）。まだタグ（ColorTag）に替えていない所が color_key をそのまま段に使っても色が出るよう、今その物が見えている組に寄せる。
-  # K-1623〜K-1625 が全部の所をタグに替えたら、この 8 行と上の 8 つ（データの色の段）は消す
+  # 残りの使い手はグループの印（saved-view-nav）だけ。K-1626 が替えたら、この 8 行と上の 8 つ（データの色の段）は消す
   gray: { tone: "{colors.neutral-strong}", soft: "{colors.surface-variant}", ink: "{colors.on-surface-variant}" }
   red: { tone: "{state.danger}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
   orange: { tone: "{state.warning}", soft: "{state.warning-container}", ink: "{state.on-warning-container}" }
@@ -1305,7 +1305,7 @@ components:
     height: "36px"
     padding: "0 {spacing.sm}"
     borderBottom: "1px solid {colors.line-soft}"
-  list-tag:             # 日付・ガント・概要の札の大きさ（F7 の CSS だけが読む。F7 の札が ColorTag に替わると消える・K-1624）
+  list-tag:             # 日付・ガント・概要の札の大きさ（F7 の CSS だけが読む。会社が色を選ばない札＝更新の種類・親の行・止まりの印で使う）
     textColor: "{colors.on-primary}"
     rounded: "{rounded.full}"
     padding: "1px {spacing.sm}"
@@ -1982,7 +1982,7 @@ Material Design 3 の役割ベース命名を採用する。加えて Kaname 固
 | `brown` | `--k-on-surface-variant` | `--k-surface-variant` | `--k-on-surface-variant` |
 | `pink` | `--k-d-plum` | `--k-ai-container` | `--k-on-tertiary-container` |
 
-下の 8 行（`gray`〜`pink`）は、選べる色 16 で足した鍵（K-1620）を、まだタグに替えていない所が段として使っても色が出るようにする寄せ。K-1623〜K-1625 が全部の所をタグに替えたら消す。
+下の 8 行（`gray`〜`pink`）は、選べる色 16 で足した鍵（K-1620）を、まだタグに替えていない所が段として使っても色が出るようにする寄せ。残りの使い手はグループの印だけで、K-1626 が替えたら消す。
 
 ### 選べる色（種別・状態・優先度・グループ・マイルストーン・追加項目の選択肢）
 

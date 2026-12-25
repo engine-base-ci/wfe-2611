@@ -11,7 +11,7 @@ export const PRIORITY_NAME_MAX = 20;
 /** 段の数の上限（口 K-1423 の E-PRI-002 と同じ） */
 export const PRIORITY_MAX = 8;
 
-/** 優先度の印（components/k の chip.tsx の PriorityDir と同じ 4 つ） */
+/** 優先度の印（components/k の color-tag.tsx の ColorTagDir と同じ 4 つ） */
 export type PriorityDir = "up2" | "up" | "flat" | "down";
 
 const DIR_KEYS: readonly string[] = ["up2", "up", "flat", "down"];

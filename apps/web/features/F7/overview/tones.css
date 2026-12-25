@@ -77,7 +77,7 @@
   --k-f7-tone-soft: var(--k-st-success-container);
   --k-f7-tone-ink: var(--k-st-on-success-container);
 }
-/* 選べる色 16 で足した 8 つの鍵（K-1620）。タグに替えていない所のための寄せ（正本の tones: と同じ・K-1623〜K-1625 が替え終えたら消す） */
+/* 選べる色 16 で足した 8 つの鍵（K-1620）。タグに替えていない所のための寄せ（正本の tones: と同じ・残りはグループの印だけ・K-1626 が替えたら消す） */
 [data-f7-tone="gray"] {
   --k-f7-tone: var(--k-neutral-strong);
   --k-f7-tone-soft: var(--k-surface-variant);

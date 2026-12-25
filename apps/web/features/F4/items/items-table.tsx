@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button, Callout, DateField, KSelect, TextField, colorOf, type KOption } from "@/components/k";
-import type { PriorityDir } from "@/components/k/chip";
+import type { ColorTagDir } from "@/components/k/color-tag";
 import { Pair } from "@/features/F4/doc/views";
 import { PropRow } from "@/features/F4/doc/notion/notion-parts";
 import { ParentEntry } from "@/features/F4/parent/views";
@@ -110,7 +110,7 @@ export const priorityStateOf = (q: { isSuccess: boolean; isFetching: boolean; is
 const optionOf = (p: PriorityChoice): KOption => ({
   value: p.key,
   label: p.name,
-  look: { kind: "priority", name: p.name, color: colorOf(p), dir: p.dir as PriorityDir },
+  look: { kind: "priority", name: p.name, color: colorOf(p), dir: p.dir as ColorTagDir },
 });
 /** 今日（日本時間 YYYY-MM-DD・作る面の todayJst と同じ決め）。期限は今日より前を選べない */
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);

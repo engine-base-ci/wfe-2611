@@ -130,21 +130,25 @@ describe("K-1622 色の直書きを止める検査", () => {
         "apps/web/features/F9/knowledge/admin-views.tsx",
       ],
       "pal-vars": [],
-      "color-table": [],
+      "color-table": ["apps/web/components/k/tone.ts"],
       "tone-var": [],
-      "tone-attr": ["apps/web/features/F10/account/profile.tsx", "apps/web/features/F10/members/person-row.tsx"],
+      "tone-attr": [
+        "apps/web/features/F10/account/profile.tsx",
+        "apps/web/features/F10/members/person-row.tsx",
+        "apps/web/components/k/role-chip.tsx",
+      ],
       "old-look": [],
     };
     // pending：まだ替えていない所の数の上限（K-1622 を出した時の数）。K-1623〜K-1626 が替えるたびに、この数も下げる
     const PENDING_MAX: Record<string, number> = {
-      "old-names": 2,
+      "old-names": 0,
       "old-classes": 0,
       "tag-vars": 0,
       "data-color": 0,
       "badge-tone": 0,
       "pal-vars": 0,
-      "color-table": 2,
-      "tone-var": 1,
+      "color-table": 0,
+      "tone-var": 0,
       "tone-attr": 2,
       "old-look": 1,
     };
