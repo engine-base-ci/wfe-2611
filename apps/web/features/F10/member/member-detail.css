@@ -83,8 +83,10 @@
   gap: var(--k-s-sm);
   width: calc(var(--k-s-2xl) + var(--k-s-xl));
 }
+/* 列は欄の幅まで（選んだグループの長い名前で横に広がらない） */
 .k-f10n-edit {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--k-s-md);
   margin-bottom: var(--k-s-md);
   padding: var(--k-s-md);
