@@ -5,12 +5,14 @@
 //   cf（会社の追加項目の絞り込み）・cf_fields（行に付ける追加項目の値）は custom-fields.ts（K-1596）。
 //   tree（true で木の並び・K-1675）と gantt（true でガントの行・K-1678）は値だけ確かめる欄。木と木の続きの鍵は tree.ts、ガントの行は gantt.ts。
 //     gantt=true のときは並びが決まっているので、sort と tree は値の形だけ確かめて使わない
+//   days_from（日ごとの読み・K-1679）は days.ts。続きの鍵とは一緒に使えない（409・E-LST-001）。
 //   並びの表（SORTS）と見せる欄（FIELD_KEYS）の値の確かめもここ（sort・fields は where に足さない欄）。K-474 は数の札を足す。
 //   表に無い欄（LIST_FIELDS のうち FILTERS に無い物＝NOT_YET）は「まだ使えない」で 422・E-VAL-018（黙って無視しない・D-128.152）。sort の列名の形は入口（op.ts）が先に確かめる
 //   確かめる順：①まだの欄（422・E-VAL-018）→ ②形の誤り（422・VALIDATION_ERROR）→ ③q の長さ（422・E-VAL-017）→ ④鍵の中身（409・E-LST-001）
 import { isUuid } from "@kaname/contracts";
 import { cfFieldsFilter, cfFilter } from "./custom-fields.js";
 import { decodeTreeCursor, type TreeCursor } from "./tree.js";
+import { daysCond } from "./days.js";
 
 export const LIST_LIMIT_DEFAULT = 50;
 export const LIST_LIMIT_MAX = 100;
@@ -74,6 +76,8 @@ export interface ListQuery {
   /** ガントの行で返す（gantt=true・K-1678）。sort は使わない */
   gantt: boolean;
   treeCursor: TreeCursor | null;
+  /** 日ごとの読み（days_from を付けた・K-1679） */
+  byDay: boolean;
 }
 export interface Issue {
   field: string;
@@ -136,10 +140,12 @@ export function isCalendarDate(s: string): boolean {
   if (y < 1 || mo < 1 || mo > 12 || d < 1) return false;
   return d <= (mo === 2 && isLeap(y) ? 29 : DAYS[mo - 1]!);
 }
+const parseDate: FilterDef["parse"] = (raw) =>
+  isCalendarDate(raw) ? { ok: true, value: raw } : { ok: false, message: "YYYY-MM-DD（暦にある日）" };
 /** 期限・開始日の範囲の 1 欄（両端を含む・日の無いチケットは null との比べで偽になり出ない） */
 const dateFilter = (name: string, column: string, op: ">=" | "<="): FilterDef => ({
   name,
-  parse: (raw) => (isCalendarDate(raw) ? { ok: true, value: raw } : { ok: false, message: "YYYY-MM-DD（暦にある日）" }),
+  parse: parseDate,
   sql: (value, add) => `t.${column} ${op} ${add(value)}::date`,
 });
 /** 段と種別を文の頭で 1 回だけ読む CTE（K-1673）。段・種別の表の行の守りは 1 行ごとに関数を呼ぶので、チケットごとに表を引き直さない。
@@ -224,6 +230,7 @@ export const FILTERS: readonly FilterDef[] = [
     sql: (value, add) => `t.priority = any(${add(value)}::text[])`,
   },
   idsFilter,
+  { name: "days_from", parse: parseDate, sql: (value, add) => daysCond(add(value)) }, // K-1679：日ごとの読み（days.ts）
   cfFilter,
   cfFieldsFilter,
   { name: "tree", parse: parseBool, sql: () => null }, // K-1675：木の並びで返す（false と空は付けないのと同じ）
@@ -344,9 +351,11 @@ export function parseListQuery(raw: Record<string, string>): Parsed {
   const sort = (filters.find((f) => f.def.name === "sort")?.value as SortKey | undefined) ?? DEFAULT_SORT[view!];
   const fields = (filters.find((f) => f.def.name === "fields")?.value as readonly FieldKey[] | undefined) ?? [];
   const isOn = (name: string): boolean => filters.some((f) => f.def.name === name && f.value === true);
-  const gantt = isOn("gantt");
-  const tree = gantt || isOn("tree");
-  const cursor = cursorRaw === "" || tree ? null : decodeCursor(cursorRaw, view!, sort);
+  // 日ごとの読みは続きを持たない＝どの鍵も読めない。tree・gantt と一緒に付けたら日ごとの読みが勝つ（木と日ごとは同時に返せない）
+  const byDay = filters.some((f) => f.def.name === "days_from");
+  const gantt = !byDay && isOn("gantt");
+  const tree = !byDay && (gantt || isOn("tree"));
+  const cursor = cursorRaw === "" || tree || byDay ? null : decodeCursor(cursorRaw, view!, sort);
   const treeCursor = cursorRaw === "" || !tree ? null : decodeTreeCursor(cursorRaw, view!, gantt ? "gantt" : sort);
   if (cursorRaw !== "" && !cursor && !treeCursor) return { ok: false, code: "E-LST-001", details: [] };
   const q = normalizeQ(qRaw);
@@ -365,6 +374,7 @@ export function parseListQuery(raw: Record<string, string>): Parsed {
       tree,
       gantt,
       treeCursor,
+      byDay,
     },
   };
 }

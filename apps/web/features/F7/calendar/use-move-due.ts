@@ -1,6 +1,6 @@
 "use client";
 // カレンダーの「日を動かす」の状態と口の呼び出し（K-481・D-151.11：理由が必須）。送るのは updateTicket の期限の組
-//   { due_on, due_reason, expected_due_on }（K-483）。成功の答えの中身は使わず、呼ぶ側が月を読み直す（onMoved）。
+//   { due_on, due_reason, expected_due_on }（K-483）。成功の答えの中身は使わず、呼ぶ側が前と後の日を読み直す（onMoved）。
 //   手元の確かめは K-484 の道具（checkReason・isPast）を呼ぶ（同じ確かめを 2 か所に持たない）。口の断りは番号で置き場を決める：
 //   理由の誤り（E-DUE-001・002）＝理由の欄の下／今日より前（E-VAL-012）＝動かす先の欄の下／ほか＝editor の上の赤い箱。どれも書いた中身を消さない
 import { useCallback, useRef, useState } from "react";
@@ -44,10 +44,10 @@ export interface MoveDue {
 }
 
 export interface MoveDueOptions {
-  /** 動かせた（月を読み直す）。期限が無かった行なら noDate が真 */
-  onMoved: (noDate: boolean) => void;
-  /** 先に変えられたなどで、今の期限を読み直す */
-  onStale: () => void;
+  /** 動かせた（from は前の期限・無かったなら null。呼ぶ側が前と後の日を読み直す・K-1679） */
+  onMoved: (m: { id: string; from: string | null; to: string }) => void;
+  /** 手元の期限が古かった（ほかの人が先に変えた）。gone なら消された・見えなくなった */
+  onStale: (m: { from: string | null; gone: boolean }) => void;
 }
 
 /** 口の断り → 置き場 */
@@ -104,14 +104,14 @@ export function useMoveDue({ onMoved, onStale }: MoveDueOptions): MoveDue {
       if (res.ok) {
         setDraft(null);
         notify(`期限を ${label(d.to)} に変えました`);
-        onMoved(d.due === null);
+        onMoved({ id: d.id, from: d.due, to: d.to });
         return;
       }
       const code = errorCodeOf(res);
       if (res.status < 500) key.current = newKey();
       if (code === PAGE_ERROR.notFound) {
         setDraft(null);
-        onStale();
+        onStale({ from: d.due, gone: true });
         return;
       }
       const at = placeOf(code);
@@ -120,7 +120,7 @@ export function useMoveDue({ onMoved, onStale }: MoveDueOptions): MoveDue {
         ...(at === "reason" ? { reasonError: msgOf(code) } : at === "to" ? { toError: msgOf(code) } : {}),
         notice: at === "notice" ? noticeOf(code) : undefined,
       }));
-      if (RELOAD_CODES.has(code)) onStale();
+      if (RELOAD_CODES.has(code)) onStale({ from: d.due, gone: false });
     } catch {
       set((x) => ({ ...x, notice: errorText(PAGE_ERROR.loadFailed).title }));
     } finally {

@@ -36,7 +36,7 @@ interface Place {
 const holderOf = (p: Place): Holder =>
   p.flow ? "flow" : p.detail ? "detail" : p.box ? "box" : p.panel ? "panel" : "page";
 
-/** 読み込み中の表示を出す所の全部（apps/web からの道・下絵と見本の app/(dev) と部品そのものは除く）。66 ファイル・84 か所 */
+/** 読み込み中の表示を出す所の全部（apps/web からの道・下絵と見本の app/(dev) と部品そのものは除く）。67 ファイル・85 か所 */
 const PLACES: Readonly<Record<string, Place>> = {
   "app/(work)/audit/page.tsx": { n: 1, at: "頁の入口の fallback（頁の枠ごと出す部品）" },
   "app/(work)/workspace/ai/page.tsx": { n: 1, at: "頁の入口の fallback（頁の枠ごと出す部品）" },
@@ -131,6 +131,10 @@ const PLACES: Readonly<Record<string, Place>> = {
     n: 1,
     box: 1,
     at: "月の箱 .k-f7-calendar-card（枠線・余白 0・道具の帯の下）",
+  },
+  "features/F7/calendar/day-dialog.tsx": {
+    n: 1,
+    at: "小窓 Dialog の本文（余白のある .k-dialog-body・形 lines・日の一覧を読む間・K-1679）",
   },
   "features/F7/gantt/gantt-chart.tsx": {
     n: 1,
@@ -341,7 +345,7 @@ describe("K-1630 箱・窓の中に置く読み込み中の表示", () => {
     expect(Object.keys(now).length, "読んだファイルの数").toBeGreaterThan(40);
     expect(now).toEqual(table);
     const total = Object.values(PLACES).reduce((a, p) => a + p.n, 0);
-    expect({ files: Object.keys(PLACES).length, sites: total }).toEqual({ files: 66, sites: 84 });
+    expect({ files: Object.keys(PLACES).length, sites: total }).toEqual({ files: 67, sites: 85 });
   });
 
   it('K1630-LIB-005 表で panel・box・detail・flow と書いた所は、その数だけ place="panel"・place="box"・place="detail"・place="flow" を書いている。page の所は place を書いていない（置き方は表と 1 対 1）。前の書き方 inset を呼ぶ所は無い', () => {

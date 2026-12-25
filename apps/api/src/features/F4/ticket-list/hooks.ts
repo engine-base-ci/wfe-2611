@@ -18,6 +18,7 @@
 //     1 本目と 2 本目の間に消えた行は、その頁に出ない（件数は 1 本目の数）。
 //   ガントの行（gantt=true・K-1678・gantt.ts）：木の並びと同じ 2 本で読む。1 本目は、絞り込みに合う期限のある行と、そこから上の親（期限の無い親・絞り込みの外の親）だけ。
 //     並びは完了でない行が期限の早い順に先・完了が期限の新しい順に後ろ（sort は見ない）。行に span（棒の範囲）、meta に period（期間）が足される。
+//   日ごとの読み（days_from・K-1679・days.ts）は、同じ where の行を日ごとに先の 2 件だけにし、日ごとの件数を meta.days に付ける（続きの鍵は無い）。
 //   select は 1 本（tree=true と gantt=true は 2 本・関門 C2・withTenant の接続 1 本）。ログに題名と q を出さない
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
@@ -25,6 +26,7 @@ import { KanameError } from "@kaname/errors";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import { todayJst } from "../create-ticket/input.js";
 import { customSelect } from "./custom-fields.js";
+import { dayCounts, DAYS_ROWS_MAX, perDay } from "./days.js";
 import {
   APPROVING_SQL,
   DELEGATED_SQL,
@@ -68,6 +70,8 @@ interface ListRow {
   scope: { id: string; name: string; code: string | null; color_key: string | null } | null;
   /** 追加項目の値（cf_fields を付けたときだけ選ぶ・値が 1 つも無ければ null・K-1596） */
   custom?: Record<string, unknown> | null;
+  /** その期限の日の件数（日ごとの読みだけ・K-1679） */
+  day_count?: number;
   /** 見せる欄（fields）で足した列（f_<名前>）。数の札（c_<名前>）は counts を取る文だけ（::int なので整数） */
   [extra: `f_${string}`]: unknown;
   c_overdue?: number;
@@ -160,17 +164,20 @@ const sqlFor = (
   conds: readonly string[],
   counts: boolean,
   custom: string | null,
-): string => `
+  byDay: boolean,
+): string => {
+  const fromWhere = `from tickets t
+   where ${MATCH_SQL}
+     and ($7::uuid is null or ${afterCursor(d)})${conds.map((c) => `\n     and (${c})`).join("")}`;
+  return `
 with recursive ${LOOKUP_CTES}
 ${SCOPE_DOWN_CTE}${counts ? COUNTS_CTE : ""}
 page as (
   select t.id, t.number, t.title, t.kind_id, t.stage_id, t.assignee_member_id, t.delegated_to_clone, t.due_on,
          ${d.expr} as sort_key, t.updated_at, t.parent_ticket_id, ${SCOPE_EXPR} as scope${extraFields(fields)
            .map((k) => `,\n         ${FIELDS[k]} as f_${k}`)
-           .join("")}
-    from tickets t
-   where ${MATCH_SQL}
-     and ($7::uuid is null or ${afterCursor(d)})${conds.map((c) => `\n     and (${c})`).join("")}
+           .join("")}${byDay ? ", t.day_count" : ""}
+    ${byDay ? perDay(fromWhere, orderBy(d, "t")) : fromWhere}
    order by ${orderBy(d, "t")}
    limit $8
 )
@@ -186,7 +193,9 @@ select p.id, p.number, p.title, k.id as kind_id, k.name as kind_name, k.color_ke
             select x.id, x.parent_ticket_id, up.n + 1 from tickets x join up on x.id = up.parent_id where up.n < 5
           ) select 1 from up) a) as depth, p.scope${extraFields(fields)
             .map((k) => `,\n       p.f_${k}`)
-            .join("")}${custom ? `,\n       ${custom} as custom` : ""}${counts ? COUNT_COLS : ""}
+            .join(
+              "",
+            )}${custom ? `,\n       ${custom} as custom` : ""}${byDay ? ", p.day_count" : ""}${counts ? COUNT_COLS : ""}
 ${
   counts
     ? `  from cnt c
@@ -199,6 +208,7 @@ ${
 }
   left join members m on m.id = p.assignee_member_id
  order by ${orderBy(d, "p")}`;
+};
 
 /** 並びの値を JS の数で読む式（tree.ts の Bone）：日付は 1970-01-01 からの日の数（日の無い物は null）、時刻は 100 万分の 1 秒（どちらも float8 で正確に持てる） */
 const micros = (expr: string) => `(extract(epoch from ${expr}) * 1000000)::float8`;
@@ -274,7 +284,7 @@ const build = (q: ListQuery, today: string): { text: string; values: unknown[] }
   const show = customFieldsOf(q);
   const custom = show.length > 0 ? customSelect(add(show)) : null;
   return {
-    text: sqlFor(SORTS[q.sort], q.fields, conds, withCounts(q), custom),
+    text: sqlFor(SORTS[q.sort], q.fields, conds, withCounts(q), custom, q.byDay),
     values: [
       q.view === "mine",
       today,
@@ -283,7 +293,7 @@ const build = (q: ListQuery, today: string): { text: string; values: unknown[] }
       q.scopeId,
       c ? JSON.stringify(c.vals) : null,
       c?.id ?? null,
-      q.limit + 1,
+      q.byDay ? DAYS_ROWS_MAX : q.limit + 1,
       ...pushed,
     ],
   };
@@ -425,13 +435,17 @@ export function createTicketListHooks(appPool: pg.Pool): Record<string, Hook> {
         const withCustom = customFieldsOf(q).length > 0;
         const counts = withCounts(q) ? countsOf(all[0]) : null;
         const rows = counts ? all.filter((r) => r.id !== null) : all; // counts の文は一覧が 0 件でも数の行を 1 行返す
-        const page = rows.slice(0, q.limit);
-        const more = rows.length > q.limit;
+        const page = q.byDay ? rows : rows.slice(0, q.limit);
+        const more = !q.byDay && rows.length > q.limit;
         return {
           status: 200,
           body: {
             data: page.map((r) => toItem(r, q.fields, withCustom)),
-            meta: { next_cursor: more ? nextCursor(q, page[page.length - 1]!) : null, ...(counts ? { counts } : {}) },
+            meta: {
+              next_cursor: more ? nextCursor(q, page[page.length - 1]!) : null,
+              ...(counts ? { counts } : {}),
+              ...(q.byDay ? { days: dayCounts(rows) } : {}),
+            },
           },
         };
       },

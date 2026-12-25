@@ -3,6 +3,7 @@
 //   部品（CalendarGrid・DayDialog・NoDateTray・buildMonthCells）に、一覧の口の答えと動きを渡すだけ。見た目の規則は部品の CSS のまま。
 //   日を動かすのは 2 つの道：日の小窓の「日を動かす」（キーボード・スマホも同じ道）と、項目をつかんで日のセルへ落とす。どちらも同じ editor が開く。
 //   落とした時点では口に何も送らない（理由を入れて「動かす」を押すと送る）
+//   月は日ごとの先の 2 件と件数だけを読み（K-1679）、日の小窓の一覧は開いた時に day-panel.tsx が読む
 //   上に一覧と同じ検索条件の帯（FilterBand・K-1446）を置き、帯の欄（URL）と言葉（この見え方の状態・URL に載せない）を月と期限なしの両方の読みに付ける（K-1447・D-128.195）
 //   見えるグループかを確かめている間（waiting・K-1672）：月と期限なしの口は始めるが、答えも失敗も出さず渡された形だけを描く（帯のマスタは今までどおり帯を出してから読む）
 import { useMemo, useState, type ReactNode } from "react";
@@ -14,8 +15,9 @@ import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { jstToday, monthOf, shiftMonth, type MonthView } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
 import { CalendarGrid } from "./calendar-grid";
-import { DayDialog, type DayItem } from "./day-dialog";
-import { buildMonthCells, dayTitle, ymdOfKey, type CalCell, type CalItem } from "./month";
+import type { DayItem } from "./day-dialog";
+import { DayPanel } from "./day-panel";
+import { buildMonthCells, ymdOfKey, type CalCell, type CalItem } from "./month";
 import { NoDateTray } from "./no-date-tray";
 import { useCalendarData } from "./use-calendar-data";
 import { useMoveDue } from "./use-move-due";
@@ -51,16 +53,23 @@ export const dayItem = (r: ListItem): DayItem => ({
 const dateOf = (ymd: string): Date =>
   new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
 
-/** 月の行を、その月の日（1〜）ごとに分ける */
-function byDayOf(rows: readonly ListItem[], m: MonthView): Record<number, CalItem[]> {
-  const out: Record<number, CalItem[]> = {};
+/** 月の行と件数を、その月の日（1〜）ごとに分ける。行のある日には必ず件数がある */
+function byDayOf(
+  rows: readonly ListItem[],
+  counts: Readonly<Record<string, number>>,
+  m: MonthView,
+): { byDay: Record<number, CalItem[]>; countByDay: Record<number, number> } {
+  const byDay: Record<number, CalItem[]> = {};
+  const countByDay: Record<number, number> = {};
   const head = `${m.year}-${String(m.month).padStart(2, "0")}-`;
   for (const r of rows) {
     if (!r.due_on?.startsWith(head)) continue;
     const d = Number(r.due_on.slice(8, 10));
-    out[d] = [...(out[d] ?? []), calItem(r)];
+    byDay[d] = [...(byDay[d] ?? []), calItem(r)];
+    const n = counts[r.due_on];
+    if (n !== undefined) countByDay[d] = n;
   }
-  return out;
+  return { byDay, countByDay };
 }
 
 export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
@@ -75,9 +84,10 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
   const [q, setQ] = useState("");
   /** 開いている日の小窓（YYYY-MM-DD） */
   const [day, setDay] = useState<string | null>(null);
-  /** 期限が決まっていない行を日へ落としたとき、その日の小窓に足して出す行 */
+  /** つかんで落とした行（日の小窓の一覧を読み終える前から editor を出す） */
   const [dropped, setDropped] = useState<ListItem | null>(null);
-  const data = useCalendarData({ scopeId, year: month.year, month: month.month, band, q });
+  const query = { scopeId, year: month.year, month: month.month, band, q };
+  const data = useCalendarData(query);
   /** 帯か言葉で絞っている（絞って 0 件なら空の画面にせず格子を出す＝帯をほどけば戻れる） */
   const narrowed = Object.keys(band).length > 0 || q.trim() !== "";
 
@@ -87,12 +97,15 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
     monthRows.find((r) => r.number === number) ?? noneRows.find((r) => r.number === number) ?? null;
 
   const move = useMoveDue({
-    onMoved: (noDate) => {
-      setDropped(null);
-      data.reloadMonth();
-      if (noDate) data.reloadNone();
+    onMoved: (m) => {
+      // 期限の無かった行は、読み直しの答えが届くまで新しい期限で出しておく。日のあった行は前の日の小窓から外す
+      setDropped((r) => (r && r.id === m.id && m.from === null ? { ...r, due_on: m.to } : null));
+      void data.moved(m);
     },
-    onStale: data.reloadMonth,
+    onStale: ({ from, gone }) => {
+      if (gone) setDropped(null);
+      data.stale(from);
+    },
   });
 
   const go = (m: MonthView) => setMonth(m);
@@ -106,10 +119,7 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
     setDropped(null);
     setDay(null);
   };
-  const onMoveOpen = (number: string) => {
-    const r = find(number);
-    if (r) move.open({ id: r.id, number: r.number, due: r.due_on });
-  };
+  const onMoveOpen = (r: ListItem) => move.open({ id: r.id, number: r.number, due: r.due_on });
   // つかんだ番号は運ぶ物（dataTransfer）に入る。画面で覚える物は無い
   const onDragItem = () => undefined;
   const onDropOn = (cell: CalCell, number: string) => {
@@ -118,23 +128,22 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
     const to = ymdOfKey(cell.key);
     if (r.due_on === to) return;
     move.cancel();
-    if (r.due_on === null) {
-      setDropped(r);
-      setDay(to);
-    } else {
-      setDropped(null);
-      setDay(r.due_on);
-    }
+    setDropped(r);
+    setDay(r.due_on ?? to);
     move.open({ id: r.id, number: r.number, due: r.due_on }, to);
   };
 
   // 項目を押したら、番号から読んだ行を引いて窓で開く。日の小窓から開くときは先に日の小窓を閉じる（小窓を 2 つ重ねない・K-1412）
-  const openItem = onOpen
-    ? (number: string) => {
-        const r = find(number);
-        if (!r) return;
+  const openRow = onOpen
+    ? (r: ListItem) => {
         closeDay();
         onOpen({ id: r.id, number: r.number, title: r.title });
+      }
+    : undefined;
+  const openItem = openRow
+    ? (number: string) => {
+        const r = find(number);
+        if (r) openRow(r);
       }
     : undefined;
 
@@ -181,11 +190,8 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
     year: month.year,
     month: month.month,
     today: dateOf(today),
-    byDay: byDayOf(monthRows, month),
+    ...byDayOf(monthRows, data.month.counts, month),
   }).map((c) => (day && ymdOfKey(c.key) === day ? { ...c, selected: true } : c));
-  const dayRows = day ? monthRows.filter((r) => r.due_on === day) : [];
-  const items = [...dayRows, ...(dropped ? [dropped] : [])].map(dayItem);
-  const d = move.draft;
 
   return framed(
     <CalendarGrid
@@ -199,6 +205,11 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
           variant="calendar"
           items={noneRows.map((r) => ({ number: r.number, title: r.title }))}
           more={data.none.state === "ok" && data.none.more}
+          onMore={
+            data.none.state === "ok" && (data.none.more || data.none.moreError)
+              ? { loading: data.none.loadingMore, error: data.none.moreError, onMore: data.moreNone }
+              : undefined
+          }
           failed={
             data.none.state === "error"
               ? { text: errorText(PAGE_ERROR.loadFailed).title, onRetry: data.reloadNone }
@@ -209,33 +220,16 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
       }
     />,
     day ? (
-      <DayDialog
-        open
-        onOpenChange={(o) => (o ? null : closeDay())}
-        title={dayTitle(day)}
-        items={items}
-        {...(openItem ? { onOpenItem: openItem } : {})}
-        {...(d
-          ? {
-              moving: {
-                number: d.number,
-                to: d.to,
-                reason: d.reason,
-                reasonError: d.reasonError ?? null,
-                toError: d.toError ?? null,
-                notice: d.notice ?? null,
-                busy: move.busy,
-                submitDisabled: move.submitDisabled,
-              },
-            }
-          : {})}
-        acts={{
-          onMoveOpen,
-          onTo: move.setTo,
-          onReason: move.setReason,
-          onSubmit: move.submit,
-          onCancel: move.cancel,
-        }}
+      <DayPanel
+        key={day}
+        query={query}
+        day={day}
+        extra={dropped}
+        toItem={dayItem}
+        move={move}
+        onClose={closeDay}
+        onMoveOpen={onMoveOpen}
+        onOpen={openRow}
       />
     ) : null,
   );
