@@ -497,9 +497,9 @@
 
 /* ---- 窓（右・中央）のやり取りの区画（K-1720） ----
    本文の下に続くので、ここから始まると分かるように枠と見出しの帯で囲む。高さには上限を作り、超えた分は時系列だけがスクロールして、
-   書く欄はいつも枠の下に残る（どの幅でも）。上限は画面の高さの 7 割と 2xl の 7 つ分の小さい方。詳細の頁のパネルは高さがパネルいっぱいなので当てない */
+   書く欄はいつも枠の下に残る（どの幅でも）。上限は画面の高さ（room-page-height ＝ 100dvh）の 7 割と 2xl の 7 つ分の小さい方。詳細の頁のパネルは高さがパネルいっぱいなので当てない */
 .k-nactivity .k-talk {
-  max-height: min(calc(100dvh * 0.7), calc(var(--k-s-2xl) * 7));
+  max-height: min(calc(var(--k-c-room-page-height) * 0.7), calc(var(--k-s-2xl) * 7));
 }
 .k-nactivity .k-talk-thread {
   overflow: auto;

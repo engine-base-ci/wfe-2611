@@ -71,7 +71,7 @@ async function expectPeekSurface(page: Page, where: string) {
   expect(win.bottom - card.bottom, `${where}：カードの下に余白`).toBeGreaterThanOrEqual(16);
 }
 
-/** 自分の書き込みは右に寄せた色つきの吹き出し・更新の記録は中央の 1 行 */
+/** 自分の書き込みは右に寄せた色つきの吹き出し・自分がした更新の記録も右に寄せる（K-1720） */
 async function expectChat(root: Locator, where: string) {
   const thread = root.locator(".k-talk-thread").first();
   const t = await rect(thread);

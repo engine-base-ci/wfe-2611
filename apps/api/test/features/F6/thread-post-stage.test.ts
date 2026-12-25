@@ -166,7 +166,7 @@ describe("K-389 書き込みと一緒に段を変える", () => {
     expect((await say(viewer, t.id, { body: "質問です" })).status).toBe(201);
   });
 
-  it("K389-API-008 担当者でない人が段を変えて書く：担当者への知らせはこの要求で 1 つだけ＝書き込みの知らせ（ticket.message・K-1680 で担当者に自動で届く）。段の知らせは重ねない（⑮7）", async () => {
+  it("K389-API-008 担当者でない人が段を変えて書く：担当者への知らせはこの要求で 1 つだけ＝書き込みの知らせ（ticket.message・K-1710 で担当者に自動で届く）。段の知らせは重ねない（⑮7）", async () => {
     const t = await ticket();
     const r = await say(writer, t.id, { body: "代わりに始めます", stage_id: await stageOf(T.tenantId, "doing") });
     expect(r.status, await r.clone().text()).toBe(201);

@@ -1,5 +1,5 @@
 # K-385 やり取りに書き込む口（createTicketMessage）
-#   入力は本文・@ する人・引用元と、K-389 が足した段の欄 4 つ（stage_key・stage_id・hold_reason・resume_condition）。書いた人はセッションから・種類は post に決まる。知らせる人は受けない（担当者と承認する人には DB の関数が自動で知らせる・K-1680）。ほかの欄（実績など）は strict で 422
+#   入力は本文・@ する人・引用元と、K-389 が足した段の欄 4 つ（stage_key・stage_id・hold_reason・resume_condition）。書いた人はセッションから・種類は post に決まる。知らせる人は受けない（担当者と承認する人には DB の関数が自動で知らせる・K-1710）。ほかの欄（実績など）は strict で 422
 #   段の欄は書き込みと一緒に段を変える（1 つの取引・K-389・K-387 の app.ticket_progress_set）。断る番号は K-387 と同じ（422＝形の誤り／404＝指した物が無い／409＝今の状態ではできない）
 #   答えの 1 件の形 TimelineItem は K-383 と同じ名前・同じ欄（RESPONSES）。書いた 1 件をそのまま一覧の下に足せる（読み直さない）
 INPUTS = {
