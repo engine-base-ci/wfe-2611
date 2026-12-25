@@ -16,6 +16,8 @@ const LIST_LIMIT = 30;
 export const POLL_MS = 5_000;
 
 export const CONVS_KEY = ["k762", "convs"] as const;
+/** 会話の一覧と会話の、両方の鍵の頭 */
+export const TALK_KEY = ["k762"] as const;
 export const convKey = (id: string) => ["k762", "conv", id] as const;
 
 /** 口が断った（code と状態）。読みの失敗を画面で出し分けるために持つ */

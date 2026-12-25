@@ -13,6 +13,8 @@
 //   2,000 件で止めたら（capped）、帯で絞るように一言（GANTT_CAP_NOTE）
 //   読みの数（K-1592 のレビューの直し）：言葉は打つのをやめて LIVE_QUERY_WAIT_MS たった字で読む（打つたびには読まない）。
 //     棒を動かした・日を入れた後は、その 1 行だけを読み直す（data.patch）。期間と木は手元の行から作り直す
+//   見えるグループかを確かめている間（waiting・K-1672）：棒・期限なしの口は始めるが、答えも失敗も出さず渡された形だけを描く。
+//     本体（GanttChart・GanttInner）はその後に初めて載るので、横送りの位置は見える大きさで測る
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Callout, ErrorState, LIVE_QUERY_WAIT_MS, LoadingBody } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
@@ -46,6 +48,10 @@ const ownerOf = (r: Row): string => {
   const a = r["assignee"];
   return a && typeof a === "object" ? str((a as Row)["display_name"]) : "";
 };
+const ownerIdOf = (r: Row): string => {
+  const a = r["assignee"];
+  return a && typeof a === "object" ? str((a as Row)["id"]) : "";
+};
 const localDate = (ymd: string): Date =>
   new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
 
@@ -63,7 +69,7 @@ function clipTo(from: string, to: string, range: Range) {
   return { start, end, clipStart, clipEnd };
 }
 
-/** 行 → 棒の値。親の下に子、子の下に孫（gantt-period の treeOf の並び）。子を持つ行は「【親】題名」の細い帯。
+/** 行 → 棒の値。親の下に子、子の下に孫（gantt-period の treeOf の並び）。子を持つ行は「【親】題名」の帯（棒の字は【親】を付けない「番号 題名」・K-1677）。
  *  ctxParents は絞り込みの外の親（ids で読んだ行・薄く出し、期間は動かせない）。期間の外へはみ出た絞り込みの外の親の棒は端で切る */
 export function rowsOf(items: readonly Row[], ctxParents: readonly Row[] = [], range?: Range): GanttRow[] {
   return treeOf(items, ctxParents).map((n) => {
@@ -76,6 +82,7 @@ export function rowsOf(items: readonly Row[], ctxParents: readonly Row[] = [], r
       number: str(r["number"]),
       title: n.parent ? `【親】${str(r["title"])}` : `${str(r["number"])} ${str(r["title"])}`,
       owner: ownerOf(r),
+      ownerId: ownerIdOf(r),
       stage: nameOf(r["stage"]),
       stageKey: keyOf(r["stage"]),
       kind: n.parent ? "parent" : "task",
@@ -124,9 +131,11 @@ export interface GanttViewProps {
   scopeId: string | null;
   /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412） */
   onOpen?: (t: PeekTarget) => void;
+  /** 見えるグループかを確かめている間だけ、本体の代わりに描く物（K-1672） */
+  waiting?: ReactNode;
 }
 
-export function GanttView({ scopeId, onOpen }: GanttViewProps) {
+export function GanttView({ scopeId, onOpen, waiting }: GanttViewProps) {
   const phone = usePhone();
   const today = jstToday(new Date());
   const [scale, setScale] = useState<GanttScale>("day");
@@ -249,6 +258,8 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
     [data],
   );
 
+  // 待つ間は答えも失敗も出さない（幅が分かる前も空白にしない。hook を全部呼んだ後に返す＝答えの後も同じ部品のまま）
+  if (waiting) return waiting;
   if (phone === null) return null;
   // 目盛りを替えたら、左の端に見えていた日を保つ（替えた途端に別の時期へ飛ばない）
   const onScale = (s: GanttScale) => {
@@ -276,7 +287,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
     groupBy: "親子" as const,
     noDateCount: data.none.rows.length,
     noDateMore: data.none.more,
-    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（棒の字の「番号 題名」「【親】題名」でなく）
+    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（件名の字の「番号 題名」「【親】題名」でなく）
     ...(onOpen
       ? { onOpen: (t: PeekTarget) => onOpen({ ...t, title: str(byId.get(t.id)?.["title"]) || t.title }) }
       : {}),

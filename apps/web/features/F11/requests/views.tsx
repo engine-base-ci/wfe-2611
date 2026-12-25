@@ -4,6 +4,7 @@
 //   分身の案（K-899）：PC がつながっていて案が無いときは「案を作る」を出す（draft の動きは入れ物が渡す）。PC が閉じているときは押せない形のまま。
 //   画面に出る字：キャンバスにある所はキャンバスのとおり。無い状態（保存中・断られた・読むだけ・聞いている・さばいた）は仮
 import { Bot, ChevronDown, ChevronLeft } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   Badge,
@@ -210,10 +211,10 @@ const CONTENT: Record<Status, ReqContent> = {
 /** スマホで開いた依頼の画面の頭に置く戻り（一覧へ）。768 以上は一覧が左に並ぶので出さない */
 export function BackToRequests() {
   return (
-    <a className="k-f11q-back" href="/requests">
+    <Link className="k-f11q-back" href="/requests" prefetch={false}>
       <ChevronLeft size={14} aria-hidden="true" />
       届いた依頼
-    </a>
+    </Link>
   );
 }
 

@@ -11,7 +11,7 @@ import { useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Button, Confirm } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import { messageOf } from "@/features/F5/approve-complete/message";
-import { queueKey } from "@/features/F5/approve-complete/queue";
+import { queueKey, settleDecided } from "@/features/F5/approve-complete/settle";
 // 板の枠（k62-run-sheet）と履歴の行（k-more-hist-*）の CSS。承認待ちの頁はこれを別に読まないので、ここで読む（K751-UI-005 ほか：板が透明で幕が上に乗っていた）
 import "@/features/F5/delegate/delegate.css";
 import "./history.css";
@@ -281,6 +281,7 @@ function HistoryDays({ rows }: { rows: HistoryRow[] }) {
     setShared({ notice: null });
     try {
       const r = await call("withdrawApproval", { params: { id: row.id }, body: {}, screenId: "approvals" });
+      settleDecided(qc, "approvals", r); // 左のメニューの数を合わせる（K-1671）
       setUndoing(null);
       if (r.ok) await qc.invalidateQueries({ queryKey: queueKey });
       else if (r.status !== 401) setShared({ notice: refusal(r) }); // 401 は入り直し（共通の扱い）

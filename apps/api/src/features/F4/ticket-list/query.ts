@@ -134,16 +134,21 @@ const dateFilter = (name: string, column: string, op: ">=" | "<="): FilterDef =>
   parse: (raw) => (isCalendarDate(raw) ? { ok: true, value: raw } : { ok: false, message: "YYYY-MM-DD（暦にある日）" }),
   sql: (value, add) => `t.${column} ${op} ${add(value)}::date`,
 });
-const DONE_STAGE =
-  "exists (select 1 from ticket_stages s where s.id = t.stage_id and s.key is not distinct from 'done')";
+/** 段と種別を文の頭で 1 回だけ読む CTE（K-1673）。段・種別の表の行の守りは 1 行ごとに関数を呼ぶので、チケットごとに表を引き直さない。
+ *  段の条件（DONE_STAGE・IS_FIRE）はこの stage_rows を読むので、使う文は必ず頭にこの CTE を置く（with recursive の中・後ろにコンマ） */
+export const LOOKUP_CTES = `stage_rows as materialized (select id, name, key from ticket_stages),
+kind_rows as materialized (select id, name from ticket_kinds),`;
+const DONE_STAGE = "exists (select 1 from stage_rows s where s.id = t.stage_id and s.key is not distinct from 'done')";
 /** 炎（期限切れ）：期限が日本時間の今日（$2）より前で、段が完了でない。overdue と fire はここを読む（期限間近を足すのは F9 の後・ここだけ広げる） */
 export const IS_FIRE =
-  "(t.due_on is not null and t.due_on < $2::date and exists (select 1 from ticket_stages s where s.id = t.stage_id and s.key is distinct from 'done'))";
+  "(t.due_on is not null and t.due_on < $2::date and exists (select 1 from stage_rows s where s.id = t.stage_id and s.key is distinct from 'done'))";
 /** 自分が AI に任せているもの（担当が自分で任せた旗）。K-474 の数 ai と同じ集まり */
 export const DELEGATED_SQL = "(t.assignee_member_id = app.user_id() and t.delegated_to_clone)";
-/** 自分が承認する決めていないもの（取り下げ・行を消したものは除く）。K-474 の数 approve と同じ集まり */
+/** 自分が承認する決めていないもの（取り下げ・行を消したものは除く）。K-474 の数 approve と同じ集まり。
+ *  承認の行は文の中で 1 回だけ読んで id の並びにする（チケットごとに引かない・K-1673）。チケットの無い承認（ticket_id が null）は必ず外す：
+ *  混ざると、当たらない行の答えが false でなく null になる。文は t.tenant_id = app.tenant_id() の行だけを見る前提 */
 export const APPROVING_SQL =
-  "exists (select 1 from approvals a where a.ticket_id = t.id and a.tenant_id = t.tenant_id and a.approver_member_id = app.user_id() and a.decision is null and a.withdrawn_at is null and a.deleted_at is null)";
+  "t.id = any(array(select a.ticket_id from approvals a where a.tenant_id = app.tenant_id() and a.ticket_id is not null and a.approver_member_id = app.user_id() and a.decision is null and a.withdrawn_at is null and a.deleted_at is null))";
 /** 優先度の絞り込み（K-1429）：key（小文字・数字・-・40 字まで）をコンマで 8 つまで（契約の QUERY_RANGES の pattern と同じ） */
 const PRIORITY_FORM = /^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$/;
 /** 絞り込みの欄の表（where に使う欄と、sort・fields のように値だけ確かめる欄）。付けた欄は全部 AND */

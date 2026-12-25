@@ -21,9 +21,11 @@ export function viewReady(view: F7View): boolean {
 export interface OverviewSlotProps {
   /** 今のグループ（?scope=<id>）。無ければ null（すべてのグループ） */
   scopeId: string | null;
+  /** 見えるグループかを確かめている間（外枠の答えの前）：口は始め、答えが先に来ても既定の読み込み中のまま（K-1672） */
+  waiting?: boolean;
 }
 
 /** 概要の本文（K-480：getScopeOverview を 1 回読んで描く） */
-export function OverviewSlot({ scopeId }: OverviewSlotProps) {
-  return <OverviewView scopeId={scopeId} />;
+export function OverviewSlot({ scopeId, waiting = false }: OverviewSlotProps) {
+  return <OverviewView scopeId={scopeId} waiting={waiting} />;
 }
