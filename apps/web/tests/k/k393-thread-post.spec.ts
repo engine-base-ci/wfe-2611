@@ -3,7 +3,7 @@
 //   詳細は前からの土台で開き、やり取りの口は共通の道具 thread-mock.ts（K-392 が持つ・読むだけで使う）で差し替える。
 //   書く口の入力と答えの形は口の葉 K-385（createTicketMessage）の md に合わせた。固定の待ちは使わない（答えを hold() で止める）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-//   知らせる人の欄は K-1680 で無くした（2026-12-25 高本さん・担当者と承認する人には口が自動で知らせる）。その欄を見ていた行は、欄が無いことを見る行に書き替えた
+//   知らせる人の欄は K-1710 で無くした（2026-12-25 高本さん・担当者と承認する人には口が自動で知らせる）。その欄を見ていた行は、欄が無いことを見る行に書き替えた
 import { expect, test, type Page } from "@playwright/test";
 import { CATALOG as ENTRIES } from "../../../../packages/errors/src/catalog";
 import { countWrites, expectInert } from "./kit";
@@ -108,7 +108,7 @@ for (const [id, drive] of Object.entries(DRIVE)) {
 // ---------------------------------------------------------------- 書く欄の形
 
 for (const w of [375, 768, 1440]) {
-  test(`K393-UI-002 幅 ${w}：書く欄は 1 行の高さから・打った字は ${w <= 767 ? "16px" : "13px"}・薄い案内の字はどの幅も 13px。「知らせる人」の欄は無い（K-1680）。担当 ▾ と 📎 は押せない形・補足の字`, async ({
+  test(`K393-UI-002 幅 ${w}：書く欄は 1 行の高さから・打った字は ${w <= 767 ? "16px" : "13px"}・薄い案内の字はどの幅も 13px。「知らせる人」の欄は無い（K-1710）。担当 ▾ と 📎 は押せない形・補足の字`, async ({
     page,
   }) => {
     await mockThread(page);
@@ -384,9 +384,9 @@ test("K393-UI-011 送る前に「@鈴木」の字を消したら、その人は�
   await expect.poll(() => t.posts[0]?.body["mention_member_ids"]).toEqual([]);
 });
 
-// ---------------------------------------------------------------- 知らせる人の欄は無い（K-1680）
+// ---------------------------------------------------------------- 知らせる人の欄は無い（K-1710）
 
-test("K393-UI-012 書く欄に「知らせる人」の字・札・＋ が無い。@ した人は mention_member_ids で送り、送る値に notify_member_ids は無い（担当者と承認する人には口が自動で知らせる・K-1680）", async ({
+test("K393-UI-012 書く欄に「知らせる人」の字・札・＋ が無い。@ した人は mention_member_ids で送り、送る値に notify_member_ids は無い（担当者と承認する人には口が自動で知らせる・K-1710）", async ({
   page,
 }) => {
   const t = await mockThread(page);
@@ -398,7 +398,7 @@ test("K393-UI-012 書く欄に「知らせる人」の字・札・＋ が無い�
   await candidates(page).getByRole("option").first().click();
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(1);
-  expect((t.posts[0]!.body["mention_member_ids"] as string[]).length).toBe(1);
+  await expect.poll(() => (t.posts[0]?.body["mention_member_ids"] as string[] | undefined)?.length).toBe(1);
   expect(Object.keys(t.posts[0]!.body)).not.toContain("notify_member_ids");
 });
 

@@ -1,4 +1,4 @@
--- 20261225130000 やり取りの「知らせる人」を無くし、担当者と承認する人に自動で知らせる（K-1680・T-58・2026-12-25 高本さん）
+-- 20261225130000 やり取りの「知らせる人」を無くし、担当者と承認する人に自動で知らせる（K-1710・T-58・2026-12-25 高本さん）
 --   app.ticket_message_post を作り直す（引数と答えの形は変えない）。変えたのは知らせる人の決め方だけ：
 --     前：書く人が選んだ並び（p の notify_member_ids）。今：担当者と承認する人をこの関数が決める。p に notify_member_ids が来ても読まない
 --   変えない決まり（K-385）：自分には知らせない・1 つの書き込みで 1 人 1 通（両方に当たる人は @ の ticket.mentioned だけ）・書き込みと受け箱の行は 1 つの取引
@@ -26,7 +26,7 @@ begin
   select coalesce(array_agg(y.id order by y.n), '{}'::uuid[]) into v_mention
     from (select distinct on (x.id::uuid) x.id::uuid as id, x.n from jsonb_array_elements_text(coalesce(p->'mention_member_ids', '[]'::jsonb))
             with ordinality as x(id, n) order by x.id::uuid, x.n) y;
-  -- ★ K-1680：知らせる人は人が選ばない。担当者と承認する人（決まっていない承認の承認する人）を、ここで決める。
+  -- ★ K-1710：知らせる人は人が選ばない。担当者と承認する人（決まっていない承認の承認する人）を、ここで決める。
   --   やり取りの候補（app.ticket_timeline の is_assignee・is_approver）と同じ条件。自分と、チケットを見られない人は黙って外す（書き込みは断らない）
   select coalesce(array_agg(y.id order by y.n, y.id), '{}'::uuid[]) into v_notify_ids
     from (select distinct on (c.id) c.id, c.n

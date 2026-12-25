@@ -1,4 +1,4 @@
-// K-1680「やり取りのお知らせを自動とメンションにまとめる（T-58）」の試験（口と DB・本物の Postgres）。
+// K-1710「やり取りのお知らせを自動とメンションにまとめる（T-58）」の試験（口と DB・本物の Postgres）。
 //   持ち主の決め（2026-12-25 高本さん）：「知らせる人」は選ばない。担当者と承認する人には自動でベルに届き、@ した人にも届く。
 //   両方に当たる人は @ のお知らせ 1 つだけ。自分が書いた分は自分に届かない・1 つの書き込みで 1 人 1 通は変えない（K-385）。
 //   担当者だけの行・抜けた担当者の行は thread-post.test.ts（K385-API-003・004・007）が見る。ここは承認する人を見る
@@ -8,10 +8,11 @@ import { setupThread, type Item, type Person, type Ticket } from "./thread.harne
 const h = setupThread(["ticket-message-post", "ticket-timeline"]);
 
 const send = (p: Person, t: Ticket, body: unknown) => h.req(p, "POST", `/tickets/${t.id}/messages`, body);
+/** やり取りのお知らせ（承認を置いた時の approval.requested は、この決めの外なので数えない） */
 const inbox = (t: Ticket) =>
   h.f.admin
     .query<{ member_id: string; event_kind_id: string }>(
-      "select member_id, event_kind_id from notifications where payload->>'ticket_id' = $1",
+      "select member_id, event_kind_id from notifications where payload->>'ticket_id' = $1 and event_kind_id in ('ticket.message', 'ticket.mentioned')",
       [t.id],
     )
     .then((r) => r.rows.map((x) => [x.member_id, x.event_kind_id]).sort());
@@ -23,8 +24,8 @@ const approval = (t: Ticket, approver: Person, settled = false) =>
     [t.tenant, t.scope, t.id, approver.id, h.writer.id, settled],
   );
 
-describe("K-1680 担当者と承認する人に自動で知らせる", () => {
-  it("K1680-API-001 @ しなくても、担当者と承認する人に 1 通ずつ（ticket.message）届く。書き込みに残る知らせた人は担当者・承認する人の順", async () => {
+describe("K-1710 担当者と承認する人に自動で知らせる", () => {
+  it("K1710-API-001 @ しなくても、担当者と承認する人に 1 通ずつ（ticket.message）届く。書き込みに残る知らせた人は担当者・承認する人の順", async () => {
     const t = await h.ticket({ assignee: h.boss });
     await approval(t, h.manager);
     const r = await send(h.writer, t, { body: "確認お願いします" });
@@ -39,7 +40,7 @@ describe("K-1680 担当者と承認する人に自動で知らせる", () => {
     );
   });
 
-  it("K1680-API-002 担当者と承認する人が同じ人でも 1 通。承認する人を @ したら @ のお知らせ（ticket.mentioned）1 通だけ", async () => {
+  it("K1710-API-002 担当者と承認する人が同じ人でも 1 通。承認する人を @ したら @ のお知らせ（ticket.mentioned）1 通だけ", async () => {
     const same = await h.ticket({ assignee: h.boss });
     await approval(same, h.boss);
     expect((await send(h.writer, same, { body: "同じ人" })).status).toBe(201);
@@ -55,7 +56,7 @@ describe("K-1680 担当者と承認する人に自動で知らせる", () => {
     );
   });
 
-  it("K1680-API-003 承認する人が書いたら自分には届かず、担当者にだけ届く。取り下げた承認の承認する人には届かない", async () => {
+  it("K1710-API-003 承認する人が書いたら自分には届かず、担当者にだけ届く。取り下げた承認の承認する人には届かない", async () => {
     const t = await h.ticket({ assignee: h.boss });
     await approval(t, h.manager);
     expect((await send(h.manager, t, { body: "見ました" })).status).toBe(201);

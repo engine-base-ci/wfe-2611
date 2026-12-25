@@ -1,6 +1,6 @@
 // やり取りに書く口（K-385）の入力の整え。体の形（strict・uuid の形）は入口（op.ts と契約の schemas）が確かめる。
 //   ここは本文の空の判定と、@ の並びの整え（重なりを落とす）。DB の関数（app.ticket_message_post）も同じ整えをする（2 層）
-//   知らせる人は受けない：担当者と承認する人は DB の関数が決める（K-1680）
+//   知らせる人は受けない：担当者と承認する人は DB の関数が決める（K-1710）
 //   本文は入口の normalize（NFKC と前後の空白を落とす）を通った後の字を、それ以上は落とさず・切らずに使う（D-130.4・字数の上限なし D-130.1）
 import type { Row } from "@kaname/db/repository";
 import { cleanString, wellFormed } from "../well-formed.js";

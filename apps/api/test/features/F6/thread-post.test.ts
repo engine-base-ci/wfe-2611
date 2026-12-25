@@ -7,7 +7,7 @@
 //     体 { body: string（必須・上限なし・守りは送る量 1MB だけ・D-130.1）, mention_member_ids?: uuid[], quote_of_id?: uuid | null }（strict）
 //     201 { data: TimelineItem（K-383 と同じ形・kind post）}・Cache-Control: private, no-store
 //     @：そのチケットを見られる、抜けていない・止められていない人だけ（ほかは 404・E-PAGE-001・欄も明細も付けない＝在るかを漏らさない・何も書かない。DB の中身で決まる断りは 422 にしない・控え帳 2026-11-21 01:15）。重なりは 1 つにする
-//     知らせる人は選べない（K-1680・2026-12-25 高本さん）：担当者と承認する人に自動で知らせる。見られない人は黙って外す。notify_member_ids を送ると 422（strict）
+//     知らせる人は選べない（K-1710・2026-12-25 高本さん）：担当者と承認する人に自動で知らせる。見られない人は黙って外す。notify_member_ids を送ると 422（strict）
 //     受け箱：(@ ∪ 担当者 ∪ 承認する人) − 自分 に 1 人 1 通（@ された人は ticket.mentioned、ほかは ticket.message）。本文は入れない。dedupe_key ticket.message:<書き込み>:<人>
 //     引用：同じチケットの、消していない書き込み（kind post）だけ。元の頭の 2 行を quote_text に写す（元を消しても字は残る・⑮3）
 //     書き込みと受け箱の行は 1 つの取引（app.ticket_message_post）。途中で落ちたら何も残らない（503・E-PAGE-003）
@@ -247,7 +247,7 @@ describe("K-385 書き込む：選べない人・引用・入力", () => {
       { reactions: { star: [h.boss.id] } },
       { changes: [{ field: "stage" }] },
       { title: "x" },
-      { notify_member_ids: [h.boss.id] }, // 知らせる人は選べない（K-1680）
+      { notify_member_ids: [h.boss.id] }, // 知らせる人は選べない（K-1710）
     ]) {
       const r = await send(h.writer, t, { body: "本文", ...extra });
       expect(r.status, JSON.stringify(extra)).toBe(422);

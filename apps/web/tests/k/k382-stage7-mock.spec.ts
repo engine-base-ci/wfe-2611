@@ -305,7 +305,7 @@ test("K382-UI-005 26 の状態（幅 1440）で pageerror と hydration の知�
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("K382-UI-006 完了したチケットの書く欄（prog-reopen・talk-cannot・幅 1440）：書き込むが在り、「知らせる人」の欄は無い（K-1680・担当者と承認する人には自動で知らせる）", async ({
+test("K382-UI-006 完了したチケットの書く欄（prog-reopen・talk-cannot・幅 1440）：書き込むが在り、「知らせる人」の欄は無い（K-1710・担当者と承認する人には自動で知らせる）", async ({
   page,
 }) => {
   await guard(page);
