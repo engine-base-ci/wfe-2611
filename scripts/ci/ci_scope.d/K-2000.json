@@ -1,0 +1,5 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/V2/**", "apps/web/app/(dev)/dev/mock/v2/**"], "tests": ["apps/web/tests/k/k2000-v2-screens.spec.ts"]}
+ ]
+}
