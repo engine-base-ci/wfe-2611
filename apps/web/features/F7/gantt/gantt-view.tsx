@@ -359,6 +359,7 @@ export function GanttView({ scopeId, onOpen, waiting }: GanttViewProps) {
             onMore={onMore}
           />
         }
+        morePinned={data.more.loading || Boolean(data.more.error)}
         noDateOpen={trayOpen}
         tray={<NoDatePanel rows={data.none.rows.map(noDateOf)} more={data.none.more} onSetDue={setSetDue} />}
         {...(hold && holdRow

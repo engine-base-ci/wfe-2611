@@ -114,27 +114,19 @@ async function showMore(p: Page) {
     await expect(more(p)).toBeVisible({ timeout: 1_000 });
   }).toPass();
 }
-/** 本体の縦の位置（送る箱が無ければ null） */
-const topOf = (p: Page) =>
+/** 最後まで送って「もっと見る」を押す。押した後も縦の位置は最後のまま（画面が位置を保つ）なので、上の行の棒を見る前に toTop で戻す */
+async function clickMore(p: Page) {
+  await showMore(p);
+  await more(p).click();
+}
+/** 本体を縦に先頭へ戻す（棒は見えている行だけ描かれる） */
+const toTop = (p: Page) =>
   p.evaluate(() => {
     const y = [...document.querySelectorAll<HTMLElement>(".k-f7-gantt-body *")].find(
       (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY),
     );
-    return y ? y.scrollTop : null;
+    if (y) y.scrollTop = 0;
   });
-/** 最後まで送って「もっと見る」を押し、送る前の位置へ戻る（上の行の棒は、見えている所だけ描かれるため） */
-async function clickMore(p: Page) {
-  const top = await topOf(p);
-  await showMore(p);
-  await more(p).click();
-  if (top === null) return;
-  await p.evaluate((v) => {
-    const y = [...document.querySelectorAll<HTMLElement>(".k-f7-gantt-body *")].find(
-      (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY),
-    );
-    if (y) y.scrollTop = v;
-  }, top);
-}
 const retry = (p: Page): Locator => p.getByRole("button", { name: "もう一度", exact: true });
 const failLine = (p: Page): Locator => p.locator('.k-list-more[role="alert"]');
 const bar = (p: Page, i: number): Locator => p.locator(".wx-bar").filter({ hasText: new RegExp(`EG-${i}(?!\\d)`) });
@@ -273,6 +265,7 @@ test("K1678-UI-004 期限の無い親（子 60 件・11/2〜12/31）の棒は、
   expect(Math.abs(before - 60 * DAY)).toBeLessThanOrEqual(4);
   await clickMore(page);
   await expect(count(page)).toHaveText("61 件・2026/11/2〜2026/12/31");
+  await toTop(page);
   expect(await width()).toBe(before);
 });
 
@@ -324,6 +317,7 @@ test("K1678-UI-007 続きの鍵が読めない（409・E-LST-001）：鍵なし�
   await expect(failLine(page)).toContainText("一覧の続きを読めませんでした。最初から読み直してください");
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "50:-"]);
   await expect(count(page)).toContainText("120 件中 50 件を表示");
+  await toTop(page);
   await expect(bar(page, 1)).toBeVisible();
   await clickMore(page);
   await expect(count(page)).toContainText("120 件中 100 件を表示");
@@ -365,6 +359,7 @@ test("K1678-UI-009 続きの読みが 500：画面全体は失敗にせず、今
   await clickMore(page);
   await expect(failLine(page)).toContainText("読み込めませんでした");
   await expect(more(page)).toHaveCount(0);
+  await toTop(page);
   await expect(bar(page, 1)).toBeVisible();
   await expect(count(page)).toContainText("120 件中 50 件を表示");
   down = false;
@@ -435,6 +430,7 @@ test("K1678-UI-012 続きを読んだ後に棒を動かす：手元の 100 行�
   await openGantt(page);
   await clickMore(page);
   await expect(count(page)).toContainText("120 件中 100 件を表示");
+  await toTop(page);
   const x0 = await leftOf(bar(page, MOVER));
   await moveBar(page);
   await expect.poll(() => w.patches).toBe(1);
@@ -447,7 +443,8 @@ test("K1678-UI-012 続きを読んだ後に棒を動かす：手元の 100 行�
   await showMore(page);
   await expect(more(page)).toBeEnabled();
   await expect(count(page)).toContainText("120 件中 100 件を表示");
-  expect((await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
+  await toTop(page);
+  await expect.poll(async () => (await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "100:-"]);
 });
 
@@ -466,6 +463,7 @@ test("K1678-UI-013 「もっと見る」の答えを待つ間に棒を動かす�
   const x0 = await leftOf(bar(page, MOVER));
   await clickMore(page);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50"]);
+  await toTop(page);
   await moveBar(page);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "100:-"]);
   await expect.poll(() => stopped).toEqual(["50:g50"]);
@@ -473,7 +471,8 @@ test("K1678-UI-013 「もっと見る」の答えを待つ間に棒を動かす�
   hold.open();
   await quietFor(page, 500);
   await expect(count(page)).toContainText("120 件中 100 件を表示");
-  expect((await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
+  await toTop(page);
+  await expect.poll(async () => (await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
   await expect(page.getByText(STALE_NOTE)).toHaveCount(0);
   await expect(failLine(page)).toHaveCount(0);
 });
