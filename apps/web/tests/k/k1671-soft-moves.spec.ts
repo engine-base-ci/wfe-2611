@@ -142,7 +142,9 @@ test("K1671-UI-007 話す：隠れている間は会話を読まず、流れも�
   await settledOn(page);
   await expect.poll(() => t.streams.length).toBeGreaterThan(0);
   await show(page, "hidden");
+  // 隠す前に始まった読みが届き終わってから、数の基準を取る
   await quietFor(page, 300);
+  await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe("hidden");
   const reads = t.reads.length;
   const streams = t.streams.length;
   await page.clock.runFor(60_000);
