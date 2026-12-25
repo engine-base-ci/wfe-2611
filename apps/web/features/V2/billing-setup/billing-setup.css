@@ -1,0 +1,18 @@
+/* 支払い方法を登録する（K-2010・billing-setup）。値は --k-* だけ。
+   ここに在るのは、並べ方の部品（features/V2/parts）に無い 2 つ：外枠なしの画面の枠の箱・縦に積んだ幅いっぱいの操作 */
+
+.k-v2bs-box {
+  min-width: 0;
+  border: var(--k-c-dialog-group-border);
+  border-radius: var(--k-r-card);
+  background: var(--k-card);
+  overflow: hidden;
+}
+.k-v2bs-acts {
+  display: grid;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-v2bs-acts > .k-btn {
+  justify-content: center;
+}
