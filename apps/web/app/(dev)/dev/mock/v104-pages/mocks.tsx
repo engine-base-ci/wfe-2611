@@ -55,7 +55,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v104-pages-notify", screen: "account", label: "お知らせ：自分の答えを待つ間（見出し・説明・写すボタン（押せない形）は出したまま）", ticket: "K-1405", leaf: "K-1405" },
   { id: "v104-pages-profile", screen: "account", label: "プロフィール：自分の答えを待つ間（見出しと説明は出したまま）", ticket: "K-1405", leaf: "K-1405" },
   { id: "v104-pages-billing", screen: "billing", label: "請求書：請求の答えを待つ間（見出し・設定に戻るは出したまま・補足は棒）", ticket: "K-1406", leaf: "K-1406" },
-  { id: "v104-pages-plan", screen: "company-settings", label: "設定のプランと支払い：プランの答えを待つ間（1 行は棒・ボタンは押せない形）", ticket: "K-1406", leaf: "K-1406" },
+  { id: "v104-pages-plan", screen: "company-settings", label: "設定のプランと支払い：プランの答えを待つ間（1 行は棒・ボタンは押せない形）", ticket: "K-1681", leaf: "K-1681" },
   { id: "v104-pages-credentials", screen: "credentials", label: "預けたログイン情報：一覧の答えを待つ間（タブは出したまま）", ticket: "K-1406", leaf: "K-1406" },
   { id: "v104-pages-ai-done", screen: "ai-activity", label: "AI の部屋のやったこと：答えを待つ間（札と期間は出したまま）", ticket: "K-1406", leaf: "K-1406" },
   { id: "v104-pages-calendar", screen: "tickets", label: "カレンダー：チケットの答えを待つ間（月の道具の帯は出したまま）", ticket: "K-1406", leaf: "K-1406" },
