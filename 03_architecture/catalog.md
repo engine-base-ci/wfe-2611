@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 367（作った 325・後のフェーズの行為だけ 20）・前の道すじ 16・表 171・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
+API 367（作った 325・後のフェーズの行為だけ 20）・前の道すじ 16・表 172・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
 
 ## 共通の処理
 
@@ -128,6 +128,7 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `reference_logs` | skeleton |  | F4 |  |
 | `saved_views` | skeleton | F7 |  |  |
 | `schema_migrations` | internal |  |  |  |
+| `scope_favorites` | internal |  |  |  |
 | `scope_memberships` | skeleton | F10 |  |  |
 | `scopes` | skeleton | F10,F7 |  | ○ |
 | `search_embeddings` | internal |  |  |  |
