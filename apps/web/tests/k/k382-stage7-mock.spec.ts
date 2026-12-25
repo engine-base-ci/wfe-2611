@@ -159,7 +159,7 @@ test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画�
   ];
   const bad: string[] = [];
   for (const [from, names] of want) {
-    const m = slots.match(new RegExp(`export\\s*\\{([^}]*)\\}\\s*from\\s*"${from.replace(/[./]/g, "\\$&")}"`));
+    const m = slots.match(new RegExp(`export\\s*\\{([^}]*)\\}\\s*from\\s*"${from.replace(/[\\./]/g, "\\$&")}"`));
     if (!m) {
       bad.push(`detail-slots.tsx が ${from} から書き出さない`);
       continue;
@@ -196,7 +196,7 @@ test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画�
       ["usePrefetchThread", "./thread/prefetch"],
       ["usePrefetchDecisions", "./decisions/prefetch"],
     ] as const) {
-      if (!new RegExp(`import\\s*\\{[^}]*\\b${n}\\b[^}]*\\}\\s*from\\s*"${from.replace(/[./]/g, "\\$&")}"`).test(s))
+      if (!new RegExp(`import\\s*\\{[^}]*\\b${n}\\b[^}]*\\}\\s*from\\s*"${from.replace(/[\\./]/g, "\\$&")}"`).test(s))
         bad.push(`prefetch.ts が ${from} から ${n} を読まない`);
       if (!new RegExp(`\\b${n}\\(\\s*id\\s*,\\s*enabled\\s*\\)`).test(s))
         bad.push(`prefetch.ts が ${n}(id, enabled) を呼ばない`);
