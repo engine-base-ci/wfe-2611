@@ -226,8 +226,7 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
   title: "題名",
 };
 
-/** 欄の画面の名前：決まった欄は表・fields.<追加項目の id> は labels の追加項目の名前（無ければ「追加項目」・K-1595）・どれでもなければ「項目」
- *  （中の欄名は出さない・answer=ea868b127e32） */
+/** 欄の画面の名前：決まった欄は表・fields.<id> は labels の追加項目の名前（無ければ「追加項目」・K-1595）・ほかは「項目」（中の欄名は出さない・answer=ea868b127e32） */
 export const fieldName = (field: string, labels: Readonly<Record<string, string>>): string =>
   FIELD_NAMES[field] ?? (field.startsWith("fields.") ? (labels[field.slice("fields.".length)] ?? "追加項目") : "項目");
 
