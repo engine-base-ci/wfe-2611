@@ -184,7 +184,7 @@ test("K431-MK-003 外した部品（sections・test-spec・work-type・前の版
   for (const f of REMOVED_FILES) expect(existsSync(join(F4, f)), `features/F4/${f} が残っている`).toBe(false);
   expect(existsSync(join(MOCK_DIR, "f4/create-surface.tsx"))).toBe(false);
   const re = new RegExp(
-    `F4/(${REMOVED_DIRS.join("|")})/|F4/(${REMOVED_FILES.join("|").replace(/\./g, "\\.")})|create-surface`,
+    `F4/(${REMOVED_DIRS.join("|")})/|F4/(${REMOVED_FILES.join("|").replace(/[\\.]/g, "\\$&")})|create-surface`,
   );
   for (const dir of [join(WEB, "app"), join(WEB, "features"), join(WEB, "components")]) {
     for (const f of sources(dir)) expect(read(f), `${f} が外した部品を読んでいる`).not.toMatch(re);

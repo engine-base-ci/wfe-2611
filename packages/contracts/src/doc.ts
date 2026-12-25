@@ -377,7 +377,7 @@ function blockLines(b: Block | ListItemNode["content"][number]): string[] {
 export function docToText(doc: Doc): string {
   return doc.content
     .flatMap(blockLines)
-    .map((l) => l.replace(/\s+$/, ""))
+    .map((l) => l.trimEnd())
     .filter((l) => l !== "")
     .join("\n");
 }

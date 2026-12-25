@@ -51,7 +51,7 @@ const box = (page: Page, name: string): Locator => panel(page).getByLabel(new Re
 const check = (page: Page, label: string): Locator => panel(page).getByRole("checkbox", { name: label, exact: true });
 /** 属性の並びの行の名前の並び（上から） */
 const names = async (page: Page): Promise<string[]> =>
-  (await props(page).locator(".k-prop-row .k-prop-name").allTextContents()).map((t) => t.replace("*", "").trim());
+  (await props(page).locator(".k-prop-row .k-prop-name").allTextContents()).map((t) => t.replaceAll("*", "").trim());
 /** 値の字を押して入力に替え、字を入れて Enter で決める（文字・数・日付） */
 async function edit(page: Page, name: string, text: string): Promise<void> {
   await valBtn(page, name).click();

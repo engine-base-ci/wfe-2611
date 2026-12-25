@@ -1,4 +1,5 @@
 // access-matrix の種（表ごと）。migration で表を足したら、ここに種を足す（無いと G33 が FAIL）。
+import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Seeded } from "./matrix.js";
 import { seedGenericRows } from "./seed_generic.js";
@@ -317,19 +318,19 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
       visible: "human",
       hiddenLayer: null,
       other: "human",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     target_kinds: {
       visible: "goal",
       hiddenLayer: null,
       other: "goal",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     abilities: {
       visible: "view",
       hiddenLayer: null,
       other: "view",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     audit_events: {
       visible: auditA,
@@ -372,7 +373,7 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
         tenant_id: t,
         member_id: t === tenantA ? staffA : bossB,
         kind_id: "web",
-        auth_session_id: `m-${t.slice(0, 8)}-${Math.random().toString(36).slice(2)}`,
+        auth_session_id: `m-${t.slice(0, 8)}-${randomUUID()}`,
       }),
     },
     invitations: {
@@ -382,7 +383,7 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
       insert: (t) => ({
         tenant_id: t,
         email: "x@example.test",
-        token_hash: `h-${t.slice(0, 8)}-${Math.random().toString(36).slice(2)}`,
+        token_hash: `h-${t.slice(0, 8)}-${randomUUID()}`,
         expires_at: new Date(Date.now() + 3600e3),
       }),
     },
@@ -390,13 +391,13 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
       visible: "web",
       hiddenLayer: null,
       other: "web",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     revoke_reasons: {
       visible: "logout",
       hiddenLayer: null,
       other: "logout",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     export_jobs: {
       visible: expA,
