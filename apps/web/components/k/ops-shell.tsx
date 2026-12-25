@@ -4,7 +4,8 @@
 //  利用者の Shell は使わない：運営は顧客の画面とは別の場所（キャンバス OpList の左のバー・上の帯）。
 //   広い幅：左のバー（Kaname 運営・5 つの入口・下に 運営の人 と「別の場所」の注記）／768〜1023 は 56 のレール／767 以下は左のバーを出さず、
 //   帯の左のボタンから引き出しを開く。見た目の寸法は外枠の k-shell・k-nav・k-bar（components/k/shell.css）をそのまま使い、運営だけの所は ops-shell.css（k-op-）
-//   動きは持たない：行き先は OPS_NAV（本番では呼ぶ側が hrefs で差し替える・K-946）。探す・知らせ・自分のメニューは出すが押せない形（D-145.9）
+//   動きは持たない：行き先は OPS_NAV（本番では呼ぶ側が hrefs で差し替える・K-946）。
+//   探す・鈴・自分のメニューは、呼ぶ側が onSearch・noticesHref・onSignOut を渡したときだけ動く（K-1915）。渡さなければ押せない形（D-145.9）
 import {
   Bell,
   Building2,
@@ -18,15 +19,18 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Menu as M } from "@base-ui/react/menu";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import type { Theme } from "@/lib/theme";
 import { personTone } from "@/components/k/tone";
 import "@/features/F7/overview/tones.css";
 import { KanameSymbol } from "./brand";
 import { routeOf } from "./route-of";
 import { NavSkel } from "./skeleton";
 import type { Crumb } from "./shell";
+import { ThemeSwitch } from "./theme";
 
 export type OpsScreen =
   "ops-home" | "ops-tenant" | "ops-team" | "ops-support" | "ops-notices" | "ops-billing" | "ops-skills";
@@ -81,6 +85,14 @@ export interface OpsShellProps {
   operator: { name: string; initial: string; id?: string };
   /** 鈴の数（無ければ数の印なし） */
   notices?: number;
+  /** 探す欄で Enter を押した（K-1915）。無ければ探す欄は押せない形 */
+  onSearch?: (q: string) => void;
+  /** 鈴の行き先（問い合わせの一覧・K-1915）。無ければ鈴は押せない形。数は担当のいない問い合わせの数 */
+  noticesHref?: string;
+  /** 自分のメニューの「ログアウト」（K-1915）。無ければ自分のメニューは押せない形 */
+  onSignOut?: () => void;
+  /** 自分のメニューの「見た目」の最初の値 */
+  theme?: Theme;
   /** 帯の上に置く帯（中を見ている間の帯など）。無ければ何も出さない */
   banner?: ReactNode;
   /** 狭い幅の引き出しを最初から開いて描く（見本用） */
@@ -97,6 +109,115 @@ export interface OpsShellProps {
    */
   show?: readonly OpsNavItem["key"][];
   children: ReactNode;
+}
+
+const OFF = "まだ使えません";
+
+/** 上の帯の探す欄。onSearch が無ければ押せない形 */
+function BarSearch({ onSearch }: { onSearch?: ((q: string) => void) | undefined }) {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = new FormData(e.currentTarget).get("q");
+    onSearch?.(typeof q === "string" ? q.normalize("NFKC").trim() : "");
+  };
+  return (
+    <form role="search" className="k-search" data-disabled={onSearch ? undefined : "true"} onSubmit={submit}>
+      <label>
+        <Search size={14} aria-hidden="true" />
+        <span className="sr-only">探す</span>
+        {onSearch ? (
+          <input type="search" name="q" placeholder="ワークスペースを探す" />
+        ) : (
+          <>
+            <input type="search" name="q" placeholder="探す" disabled aria-disabled="true" title={OFF} />
+            <span className="k-search-key" aria-hidden="true">
+              ⌘K
+            </span>
+          </>
+        )}
+      </label>
+    </form>
+  );
+}
+
+/** 上の帯の鈴。href があれば問い合わせの一覧へのリンク、無ければ押せない形 */
+function BarBell({ notices, href }: { notices?: number | undefined; href?: string | undefined }) {
+  const mark = (
+    <>
+      <Bell size={18} aria-hidden="true" />
+      {notices ? <b aria-hidden="true">{notices}</b> : null}
+    </>
+  );
+  if (href)
+    return (
+      <Link
+        className="k-icon-btn k-bell"
+        href={routeOf(href)}
+        aria-label={notices ? `担当のいない問い合わせ（${notices} 件）` : "問い合わせ"}
+        title="問い合わせ"
+      >
+        {mark}
+      </Link>
+    );
+  return (
+    <button
+      type="button"
+      className="k-icon-btn k-bell"
+      aria-label={notices ? `お知らせ（${notices} 件）` : "お知らせ"}
+      aria-disabled="true"
+      tabIndex={-1}
+      title={OFF}
+    >
+      {mark}
+    </button>
+  );
+}
+
+/** 上の帯の自分のメニュー。onSignOut があれば 名前・見た目・ログアウト の箱、無ければ押せない形 */
+function BarMe({
+  operator,
+  onSignOut,
+  theme,
+}: {
+  operator: OpsShellProps["operator"];
+  onSignOut?: (() => void) | undefined;
+  theme?: Theme | undefined;
+}) {
+  const face = (
+    <>
+      <span className="k-avatar" aria-hidden="true" data-f7-tone={operator.id ? personTone(operator.id) : undefined}>
+        {operator.initial}
+      </span>
+      ▾
+    </>
+  );
+  const label = `${operator.name}のメニュー`;
+  if (!onSignOut)
+    return (
+      <button type="button" className="k-me" aria-label={label} aria-disabled="true" tabIndex={-1} title={OFF}>
+        {face}
+      </button>
+    );
+  return (
+    <M.Root>
+      <M.Trigger className="k-me" aria-label={label}>
+        {face}
+      </M.Trigger>
+      <M.Portal>
+        <M.Positioner className="k-popup-layer" sideOffset={6} align="end">
+          <M.Popup className="k-select-popup k-menu">
+            <div className="k-menu-head">{operator.name}</div>
+            <div className="k-menu-theme">
+              <ThemeSwitch initial={theme ?? "light"} />
+            </div>
+            <M.Item className="k-select-item" onClick={onSignOut}>
+              ログアウト
+            </M.Item>
+          </M.Popup>
+        </M.Positioner>
+      </M.Portal>
+    </M.Root>
+  );
 }
 
 /** show が無ければ全部出す */
@@ -264,44 +385,9 @@ export function OpsShell(p: OpsShellProps) {
             </ol>
           </nav>
           <div className="k-bar-tools">
-            <form role="search" className="k-search" data-disabled="true" onSubmit={(e) => e.preventDefault()}>
-              <label>
-                <Search size={14} aria-hidden="true" />
-                <span className="sr-only">探す</span>
-                <input type="search" name="q" placeholder="探す" disabled aria-disabled="true" title="まだ使えません" />
-                <span className="k-search-key" aria-hidden="true">
-                  ⌘K
-                </span>
-              </label>
-            </form>
-            <button
-              type="button"
-              className="k-icon-btn k-bell"
-              aria-label={p.notices ? `お知らせ（${p.notices} 件）` : "お知らせ"}
-              aria-disabled="true"
-              tabIndex={-1}
-              title="まだ使えません"
-            >
-              <Bell size={18} aria-hidden="true" />
-              {p.notices ? <b aria-hidden="true">{p.notices}</b> : null}
-            </button>
-            <button
-              type="button"
-              className="k-me"
-              aria-label={`${p.operator.name}のメニュー`}
-              aria-disabled="true"
-              tabIndex={-1}
-              title="まだ使えません"
-            >
-              <span
-                className="k-avatar"
-                aria-hidden="true"
-                data-f7-tone={p.operator.id ? personTone(p.operator.id) : undefined}
-              >
-                {p.operator.initial}
-              </span>
-              ▾
-            </button>
+            <BarSearch onSearch={p.onSearch} />
+            <BarBell notices={p.notices} href={p.noticesHref} />
+            <BarMe operator={p.operator} onSignOut={p.onSignOut} theme={p.theme} />
           </div>
         </header>
         <div className="k-work k-op-shell-work">

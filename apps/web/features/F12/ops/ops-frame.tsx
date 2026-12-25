@@ -10,12 +10,15 @@
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LoadingBody } from "@/components/k";
+import { routeOf } from "@/components/k/route-of";
 import type { Crumb } from "@/components/k/shell";
 import { getToken } from "@/lib/api/client";
+import { signOut } from "@/lib/auth";
 import { useSession } from "@/lib/auth/session";
-import { readOpsView, type OpsView } from "@/lib/shell-view";
+import { clearOpsView, readOpsView, type OpsView } from "@/lib/shell-view";
+import { THEME_COOKIE, parseTheme, type Theme } from "@/lib/theme";
 import { OPS_NAV, OPS_TEAM_NAV, OpsShell, type OpsNavItem, type OpsScreen } from "./ops-shell";
-import { opsNavShow } from "./ops-nav-shape";
+import { opsBellHref, opsNavShow, opsSearchHref } from "./ops-nav-shape";
 import { useOpsShell } from "./use-ops-shell";
 
 /** 包まない道（ログインと、パスキーを付ける画面） */
@@ -65,6 +68,14 @@ export function useOpsCrumbs(crumbs: Crumb[]): void {
 }
 
 const noSubscribe = () => () => {};
+/** 見た目（cookie）。サーバーでは light */
+function readTheme(): Theme {
+  if (typeof document === "undefined") return "light";
+  const hit = document.cookie.split("; ").find((c) => c.startsWith(`${THEME_COOKIE}=`));
+  return parseTheme(hit?.slice(THEME_COOKIE.length + 1));
+}
+const serverTheme = (): Theme => "light";
+
 /** 印があるときだけ残した運営の印を読む（印が無ければ使わない＝運営でない人に運営のメニューを見せない） */
 const keptOpsView = (): OpsView | null => (getToken() ? readOpsView() : null);
 const noView = (): OpsView | null => null;
@@ -80,6 +91,14 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
   const { session } = useSession();
   const [crumbs, setCrumbs] = useState<Crumb[] | null>(null);
   const kept = useSyncExternalStore(noSubscribe, keptOpsView, noView);
+  const theme = useSyncExternalStore(noSubscribe, readTheme, serverTheme);
+  /** ログアウト：手元の印と残した運営の印を消して運営のログインへ（頁ごと読み直すので問いの答えも捨てる） */
+  const leave = () => {
+    void signOut().finally(() => {
+      clearOpsView();
+      window.location.assign("/ops/login");
+    });
+  };
   const r = shell.data;
   useEffect(() => {
     if (r?.kind === "login") router.replace(`/ops/login?next=${encodeURIComponent(path + window.location.search)}`);
@@ -116,6 +135,10 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
     : keptCaps
       ? { show: opsNavShow(keptCaps), badges: {} }
       : { pending: true };
+  // 上の帯（K-1915）：できることが分かっているときだけ探す欄を使える形に。鈴は問い合わせを見られる人だけ（数は答えの数）
+  const show = caps ? opsNavShow(caps) : keptCaps ? opsNavShow(keptCaps) : undefined;
+  const bell = opsBellHref(show);
+  const waiting = caps && r?.kind === "ok" ? r.counts.support : undefined;
   // 人の色の id は外枠の口の operator.member_id（members.id＝/ops/team の行の id と同じ）。ログインの id は渡さない（K-1487）
   const me = r?.kind === "ok" ? (r.data.operator as { member_id?: unknown } | undefined)?.member_id : undefined;
   return (
@@ -126,6 +149,10 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
         {...nav}
         operator={{ ...operator, ...(typeof me === "string" ? { id: me } : {}) }}
         hrefs={OPS_HREFS}
+        {...(show ? { onSearch: (q: string) => router.push(routeOf(opsSearchHref(q))) } : {})}
+        {...(bell ? { noticesHref: bell, ...(waiting ? { notices: waiting } : {}) } : {})}
+        onSignOut={leave}
+        theme={theme}
       >
         {children}
       </OpsShell>

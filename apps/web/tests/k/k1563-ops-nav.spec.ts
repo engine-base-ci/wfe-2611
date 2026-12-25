@@ -3,7 +3,7 @@
 //   入れ物 features/F12/ops/ops-frame.tsx が外枠の口の答えの operator.caps から opsNavShow（ops-nav-shape.ts）で出す key を決め、OpsShell の show に渡す。
 //   答えを待つ間と答えが読めない（503・網の切れ・形が違う）ときは、この PC に残した運営の印（kaname.shell-view-ops）の前回のできること（caps）で出す（D-192.3）。
 //   印が無い・caps を持たない古い印なら、メニューの所に棒（項目は出さない）。答えが届いたら答えのできることで出し直し、印を書き直す。
-//   道を直に開いたときの「見る権限がありません」と口の 403 は変えない。右上の自分のメニュー・探す・鈴は変えない。
+//   道を直に開いたときの「見る権限がありません」と口の 403 は変えない。右上の自分のメニュー・探す・鈴は K-1915 で使える形にした（UI-019 を書き替え）。
 //   口は ops-mock.ts（外枠・ログイン）と ops-team-mock.ts（運営の人の一覧）が網の手前で差し替える。外枠の口はここで止める。固定の待ちは使わない。
 //   「一瞬も出ない」は、頁を読む前に置いた MutationObserver が、描かれた左のメニューの項目の字を全部覚えて見る（描く前に走る）。
 //   行 ID は 11_tickets/K-1563.md の表と 1 対 1。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
@@ -450,17 +450,31 @@ test.describe("K-1563 守り・下絵", () => {
     await expect.poll(() => storedMark(page)).toEqual(keptOf(SIX));
   });
 
-  test("K1563-UI-019 右上の自分のメニュー・探す・鈴は変えない（できること 0 の人でも出て、押せない形のまま）", async ({
+  test("K1563-UI-019 右上（K-1915 で書き替え）：できること 0 の人でも、自分のメニューは開いて名前と「ログアウト」が出る・探す欄は打てる。鈴は問い合わせを見られないので押せない形のまま", async ({
     page,
     baseURL,
   }) => {
     await signedIn(page, baseURL, []);
-    await expect(page.getByRole("button", { name: "高本 聖斗のメニュー", exact: true })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await expectDisabled(page.locator('form[role="search"] input[name="q"]'));
+    const me = page.getByRole("button", { name: "高本 聖斗のメニュー", exact: true });
+    await expect(me).not.toHaveAttribute("aria-disabled", "true");
+    await me.click();
+    await expect(page.getByRole("menuitem", { name: "ログアウト", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('form[role="search"] input[name="q"]')).toBeEnabled();
     await expect(page.locator("button.k-bell")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("K1915-UI-001 できること 6 つの人：探す欄に「ミナト」と打って Enter で /ops?q=ミナト へ。鈴は /ops/support へのリンク", async ({
+    page,
+    baseURL,
+  }) => {
+    await signedIn(page, baseURL, SIX);
+    await expect(page.locator("a.k-bell")).toHaveAttribute("href", "/ops/support");
+    const box = page.locator('form[role="search"] input[name="q"]');
+    await box.fill("ミナト");
+    await box.press("Enter");
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("ミナト");
+    expect(new URL(page.url()).pathname).toBe("/ops");
   });
 
   for (const [id, caps] of [
