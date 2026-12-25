@@ -3,7 +3,7 @@
 //   親の下に子と孫を段で出し、題名の列のつまみで開け閉めする（押すとその場で替わる）。絞り込みの外の親（新料金プランの公開・請求書の様式を変える）は
 //   字を薄く・札は線だけ・点線の札「絞り込みの外」で残し、選ぶ印を出さない。件数は条件に合う行だけ（ほかに絞り込みの外の親 2 件）。
 //   スマホの幅（767 以下）は題名の列を選ぶ印のすぐ後に出す。
-//   中身は本番と同じ部品（features/F4/ticket-list の ListTable・ListTools・useListTree・木の計算 treeOf）。値は下絵の顔ぶれ
+//   中身は本番と同じ部品（features/F4/ticket-list の ListTable・ListTools・useListTree・木の行の組）。値は下絵の顔ぶれ
 import { titleFirst } from "@/features/F4/ticket-list/list-columns";
 import { ListSearch, ListTools } from "@/features/F4/ticket-list/list-filter";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
@@ -28,7 +28,12 @@ function row(o: {
   updated: string;
   parent?: string;
   overdue?: boolean;
+  /** 木の上の段・すぐ下の子の数・絞り込みの外の親か（口の tree の欄） */
+  depth: number;
+  kids: number;
+  context?: boolean;
 }): ListItem {
+  const parent = o.parent ? o.parent.toLowerCase() : null;
   return {
     id: o.number.toLowerCase(),
     number: o.number,
@@ -40,40 +45,24 @@ function row(o: {
     due_on: o.due,
     overdue: o.overdue === true,
     updated_at: `2026-12-${o.updated}T10:00:00+09:00`,
-    parent_ticket_id: o.parent ? o.parent.toLowerCase() : null,
+    parent_ticket_id: parent,
+    tree: { depth: o.depth, parent_id: parent, child_count: o.kids, context: o.context === true },
   };
 }
 
-// 条件に合う行（口の答えの順＝更新が新しい順）
-const HITS: ListItem[] = [
+// 口が返す木の並び（兄弟は更新が新しい順・親は子孫の中で一番先に来る所。絞り込みの外の親 2 行を含む）
+const ROWS: ListItem[] = [
   row({
-    number: "EG-113",
-    title: "比較表のデザインを作る",
+    number: "EG-100",
+    title: "新料金プランの公開",
     stage: "作業中",
     key: "doing",
-    who: "佐藤",
-    due: "2026-12-25",
-    updated: "24",
-    parent: "EG-104",
-  }),
-  row({
-    number: "EG-140",
-    title: "社内勉強会の資料を作る",
-    stage: "実行中",
-    key: "running",
-    who: "佐藤",
-    due: "2027-01-08",
-    updated: "23",
-  }),
-  row({
-    number: "EG-115",
-    title: "料金ページを公開前に確認する",
-    stage: "承認待ち",
-    key: "awaiting_approval",
-    who: "佐藤",
-    due: "2027-01-29",
-    updated: "22",
-    parent: "EG-104",
+    who: "高橋",
+    due: "2027-03-31",
+    updated: "02",
+    depth: 0,
+    kids: 2,
+    context: true,
   }),
   row({
     number: "EG-104",
@@ -84,35 +73,32 @@ const HITS: ListItem[] = [
     due: "2027-01-29",
     updated: "20",
     parent: "EG-100",
+    depth: 1,
+    kids: 3,
   }),
   row({
-    number: "EG-121",
-    title: "請求書の新しい書式を決める",
-    stage: "未着手",
-    key: "todo",
+    number: "EG-113",
+    title: "比較表のデザインを作る",
+    stage: "作業中",
+    key: "doing",
     who: "佐藤",
-    due: "2027-01-22",
-    updated: "19",
-    parent: "EG-106",
+    due: "2026-12-25",
+    updated: "24",
+    parent: "EG-104",
+    depth: 2,
+    kids: 0,
   }),
   row({
-    number: "EG-131",
-    title: "質問を作る",
-    stage: "未着手",
-    key: "todo",
+    number: "EG-115",
+    title: "料金ページを公開前に確認する",
+    stage: "承認待ち",
+    key: "awaiting_approval",
     who: "佐藤",
-    due: "2027-02-12",
-    updated: "17",
-    parent: "EG-130",
-  }),
-  row({
-    number: "EG-130",
-    title: "年度末の顧客アンケート",
-    stage: "未着手",
-    key: "todo",
-    who: "佐藤",
-    due: "2027-03-26",
-    updated: "15",
+    due: "2027-01-29",
+    updated: "22",
+    parent: "EG-104",
+    depth: 2,
+    kids: 0,
   }),
   row({
     number: "EG-112",
@@ -124,10 +110,9 @@ const HITS: ListItem[] = [
     updated: "01",
     parent: "EG-104",
     overdue: true,
+    depth: 2,
+    kids: 0,
   }),
-];
-// 絞り込みの外の親（ids で読んだ行）
-const CTX: ListItem[] = [
   row({
     number: "EG-106",
     title: "請求書の様式を変える",
@@ -137,20 +122,62 @@ const CTX: ListItem[] = [
     due: "2027-02-26",
     updated: "18",
     parent: "EG-100",
+    depth: 1,
+    kids: 1,
+    context: true,
   }),
   row({
-    number: "EG-100",
-    title: "新料金プランの公開",
-    stage: "作業中",
-    key: "doing",
-    who: "高橋",
-    due: "2027-03-31",
-    updated: "02",
+    number: "EG-121",
+    title: "請求書の新しい書式を決める",
+    stage: "未着手",
+    key: "todo",
+    who: "佐藤",
+    due: "2027-01-22",
+    updated: "19",
+    parent: "EG-106",
+    depth: 2,
+    kids: 0,
+  }),
+  row({
+    number: "EG-140",
+    title: "社内勉強会の資料を作る",
+    stage: "実行中",
+    key: "running",
+    who: "佐藤",
+    due: "2027-01-08",
+    updated: "23",
+    depth: 0,
+    kids: 0,
+  }),
+  row({
+    number: "EG-130",
+    title: "年度末の顧客アンケート",
+    stage: "未着手",
+    key: "todo",
+    who: "佐藤",
+    due: "2027-03-26",
+    updated: "15",
+    depth: 0,
+    kids: 1,
+  }),
+  row({
+    number: "EG-131",
+    title: "質問を作る",
+    stage: "未着手",
+    key: "todo",
+    who: "佐藤",
+    due: "2027-02-12",
+    updated: "17",
+    parent: "EG-130",
+    depth: 1,
+    kids: 0,
   }),
 ];
+/** 答えの meta.tree（全部の数・絞り込みの外の親の数） */
+const TOTALS = { total: 8, contextTotal: 2 };
 
 function ListTreeBody() {
-  const view = useListTree(HITS, CTX, "mock", null);
+  const view = useListTree(ROWS, "mock", null);
   const phone = usePhoneWidth();
   return (
     <div className="k-root k-list-page">
@@ -162,14 +189,14 @@ function ListTreeBody() {
             <ListTools
               columns={COLUMNS}
               tree={{
-                count: countTextOf(view.tree, false),
+                count: countTextOf(view.tree.hits, TOTALS, false),
                 hasParents: view.tree.parents.length > 0,
                 anyOpen: view.anyOpen,
                 onAll: view.setAll,
               }}
             />
             <ListTable
-              rows={HITS}
+              rows={ROWS}
               columns={phone ? titleFirst(COLUMNS.visible) : COLUMNS.visible}
               tree={view}
               sections={false}

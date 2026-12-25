@@ -18,6 +18,8 @@ import { QueueCardMobile, type QueueCardView } from "@/features/F8/handover/view
 import { QueueBulkSlot, QueueCheckCellSlot, QueueHistorySlot, QueueToolsSlot } from "@/features/F5/more/slots";
 import { queueKey, type QueueRow } from "./queue";
 import type { RowActs } from "./queue-table";
+import { settleDecided } from "./settle";
+import { TicketLink } from "./ticket-link";
 
 /** 絞り込みの札（表の道具の行と同じ 6 つ・まとめて段 6 までは押せない・D-148.14） */
 export const FILTERS = [
@@ -93,7 +95,11 @@ export function useRowAnswer(row: QueueRow) {
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState(false);
   const f = handoverFieldsOf(row);
-  const refresh = () => qc.invalidateQueries({ queryKey: queueKey });
+  // 答えた・もう決まっていた：一覧と、左のメニューの数（K-1671）
+  const refresh = () => {
+    settleDecided(qc, "approvals", { ok: true, status: 200 });
+    return qc.invalidateQueries({ queryKey: queueKey });
+  };
 
   const accept = async () => {
     setError(null);
@@ -159,9 +165,9 @@ function ArtifactCard({ row, acts }: { row: QueueRow; acts: RowActs }) {
               承認する
             </Button>
           ) : (
-            <a className="k-btn" data-variant="primary" href={hrefOf(row)}>
+            <TicketLink className="k-btn" data-variant="primary" href={hrefOf(row)} approvalId={row.id}>
               中身を見る
-            </a>
+            </TicketLink>
           )}
         </>
       }

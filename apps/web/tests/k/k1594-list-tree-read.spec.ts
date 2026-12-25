@@ -1,20 +1,19 @@
-// v1.0.7 K-1594 の画面の試験の続き（読みを止める・送りすぎ・前の行を残した読み直し・その行だけの読み直し・上限の先の親・窓で開いた薄い親・つまみの動き）。
-//   本体は k1594-list-tree.spec.ts（木の形・開け閉め・幅）。口は一覧の listTickets を網の手前で差し替える（tests/k/list-mock.ts の mockList）。
+// v1.0.7 K-1594 の画面の試験の続き（読みを止める・送りすぎ・窓から消した後の読み直しとその失敗・2,000 件を超える中の親・窓で開いた薄い親・つまみの動き）。
+//   本体は k1594-list-tree.spec.ts（木の形・開け閉め・幅）。口は一覧の listTickets を網の手前で差し替える（tests/k/list-mock.ts の mockList・木の答えは tests/k/tree-mock.ts）。
 //   固定の待ちは使わない（待つ秒は口の答えの retry_after_sec を短くして、押せるようになるのを待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { expectDisabled } from "../_lib/hydrated";
 import { kPick } from "../_lib/kselect";
-import { PLAIN, undoBtn } from "./delete-mock";
+import { undoBtn } from "./delete-mock";
 import { gate, idOf, item, mockList, ok, open, rowsOf, table, type ListMock, type Reply } from "./list-mock";
-import { expectClosed, expectPeek, moreBtn } from "./peek-kit";
+import { expectClosed, expectPeek } from "./peek-kit";
+import { deleteInPeek, listReply, routeDelete, treeWhole, type Row } from "./tree-mock";
 
 const ALL = "/tickets?view=all";
-const CAP_COUNT = "2,000 件まで（続きは出していません）";
 const BAD: Reply = { status: 500, body: { error: "server_error", code: "INTERNAL" } };
 
-type Row = ReturnType<typeof item>;
 const t = (i: number, title: string, parent?: number): Row =>
   item(i, { title, parent_ticket_id: parent === undefined ? null : idOf(parent), depth: parent === undefined ? 1 : 2 });
 // k1594-list-tree.spec.ts と同じ顔ぶれ（EG-100 → EG-104 → EG-113・EG-115／EG-100 → EG-106 → EG-121／親子の無い EG-140・EG-130）
@@ -32,14 +31,6 @@ const byId = new Map(FAMILY.map((r) => [r.id, r]));
 const pick = (...n: number[]): Row[] => n.map((i) => byId.get(idOf(i))!);
 const TREE_ORDER = ["EG-100", "EG-104", "EG-113", "EG-115", "EG-106", "EG-121", "EG-140", "EG-130"];
 
-/** ids の問い合わせ：頼まれた id のうち from に在る行だけ */
-const idsReply = (q: URLSearchParams, from: Row[]): Reply => {
-  const want = new Set((q.get("ids") ?? "").split(","));
-  return ok(
-    from.filter((r) => want.has(r.id)),
-    { next_cursor: null },
-  );
-};
 const numbers = (page: Page) => rowsOf(page).locator(".k-list-number").allInnerTexts();
 const rowOf = (page: Page, number: string): Locator =>
   rowsOf(page).filter({ has: page.locator(".k-list-number", { hasText: new RegExp(`^${number}$`) }) });
@@ -63,7 +54,7 @@ test("K1594-UI-020 窓で開いた薄い親：絞り込みの外の親（EG-104�
   page,
 }) => {
   await mockList(page, {
-    list: (q) => (q.get("ids") !== null ? idsReply(q, FAMILY) : ok(pick(13, 21), { next_cursor: null })),
+    list: (q) => listReply(q, pick(13, 21), FAMILY),
   });
   await open(page, ALL);
   await expect(rowsOf(page)).toHaveCount(5);
@@ -85,27 +76,17 @@ test("K1594-UI-020 窓で開いた薄い親：絞り込みの外の親（EG-104�
   expect(await numbers(page)).toEqual(["EG-100", "EG-104", "EG-113", "EG-106", "EG-121"]);
 });
 
-test("K1594-UI-021 上限で切れた先の親：絞り込みが何も無く 2,000 件で止めたとき、ids で読んだ親（EG-105）は普通の行（data-ctx なし・札なし・選ぶ印あり）で子の上に出る。件数は上限の一言のまま。言葉で絞ったときは、同じ親が薄い親（data-ctx・札・選ぶ印なし）になる", async ({
+test("K1594-UI-021 2,000 件を超える中の親：上限で切らないので、並びの一番後の親（EG-105）も、先に来る子の上に普通の行（data-ctx なし・札なし・選ぶ印あり）で最初の 50 行に出る。件数は「2,001 件中 50 件を表示」。言葉で絞って親だけが合わないときは、同じ親が薄い親（data-ctx・札・選ぶ印なし）になる。ids は呼ばない", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
-  let n = 0;
-  const parent = item(5, { title: "上限の先の親" });
-  const m = await mockList(page, {
-    list: (q) => {
-      if (q.get("ids") !== null) return idsReply(q, [parent]);
-      if (q.get("cursor") === null) n = 0;
-      const from = n * 100;
-      n += 1;
-      const rows = Array.from({ length: 100 }, (_, k) =>
-        item(1000 + from + k, from + k === 0 ? { parent_ticket_id: parent.id, depth: 2 } : {}),
-      );
-      return ok(rows, { next_cursor: `c${n}` });
-    },
-  });
+  const parent = item(5, { title: "並びの一番後の親" });
+  const rows = Array.from({ length: 2000 }, (_, k) =>
+    item(1000 + k, k === 0 ? { parent_ticket_id: parent.id, depth: 2 } : {}),
+  );
+  const all = [...rows, parent];
+  const m = await mockList(page, { list: (q) => listReply(q, q.get("q") ? rows : all, all) });
   await open(page, ALL);
-  await expect(rowsOf(page)).toHaveCount(2001, { timeout: 60_000 });
-  await expect.poll(() => idsCalls(m).length).toBe(1);
+  await expect(rowsOf(page)).toHaveCount(50);
   const top = rowOf(page, "EG-105");
   await expect(top).not.toHaveAttribute("data-ctx");
   await expect(top.locator(".k-list-tree-ctx")).toHaveCount(0);
@@ -113,26 +94,25 @@ test("K1594-UI-021 上限で切れた先の親：絞り込みが何も無く 2,0
   await expect(toggleOf(page, "EG-105")).toHaveAttribute("aria-expanded", "true");
   await expect(rowOf(page, "EG-1100")).toHaveAttribute("data-level", "2");
   await expect(table(page).locator("tr[data-ctx]")).toHaveCount(0);
-  await expect(count(page)).toHaveText(CAP_COUNT);
+  await expect(count(page)).toHaveText("2,001 件中 50 件を表示");
   // 言葉で絞る（絞り込みがある）：同じ親は「絞り込みの外」の薄い親
   await search(page).fill("チケット");
-  await expect(table(page).locator("tr[data-ctx]")).toHaveCount(1, { timeout: 60_000 });
+  await expect(table(page).locator("tr[data-ctx]")).toHaveCount(1);
   await expect(top).toHaveAttribute("data-ctx", "true");
   await expect(top.locator(".k-list-tree-ctx")).toHaveCount(1);
   await expect(top.getByRole("checkbox")).toHaveCount(0);
-  await expect(count(page)).toContainText(CAP_COUNT);
+  await expect(count(page)).toHaveText("2,000 件中 49 件を表示（ほかに絞り込みの外の親 1 件）");
+  expect(idsCalls(m)).toHaveLength(0);
 });
 
-/** 言葉「遅い」の読み：1 ページ目はすぐ・2 ページ目（c1）は門が開くまで待ち、続き（c2）があると答える。古い読みが止まっていれば c2 は呼ばれない */
+/** はじめの一覧は続きがある形（c1）。続き c1 は門が開くまで待ち、もう出ている行だけと次の鍵 c2 を答える（見える行が増えないので、古い読みが生きていれば c2 も呼ぶ） */
 function slowMock(hold: { wait: Promise<void> }) {
   return (q: URLSearchParams): Reply | Promise<Reply> => {
-    if (q.get("ids") !== null) return idsReply(q, FAMILY);
-    if (q.get("limit") === "50") return ok(pick(40, 30), { next_cursor: null });
-    if (q.get("q") === "速い" || q.get("sort") === "due_on") return ok(pick(21), { next_cursor: null });
-    if (q.get("q") !== "遅い") return ok(FAMILY, { next_cursor: null });
-    if (q.get("cursor") === "c1") return hold.wait.then(() => ok(pick(4), { next_cursor: "c2" }));
-    if (q.get("cursor") === "c2") return ok(pick(6), { next_cursor: null });
-    return ok(pick(13, 40), { next_cursor: "c1" });
+    if (q.get("tree") !== "true") return ok(pick(40, 30), { next_cursor: null });
+    if (q.get("q") === "速い" || q.get("sort") === "due_on") return treeWhole(pick(21), FAMILY);
+    if (q.get("cursor") === "c1") return hold.wait.then(() => treeWhole(FAMILY, FAMILY, "c2"));
+    if (q.get("cursor") === "c2") return treeWhole(pick(6), FAMILY);
+    return treeWhole(FAMILY, FAMILY, "c1");
   };
 }
 const calledC = (m: ListMock, c: string) => m.listCalls.some((q) => q.get("cursor") === c);
@@ -171,16 +151,16 @@ for (const [name, change, after] of [
     },
   ],
 ] as const) {
-  test(`K1594-UI-022 読みの途中で${name}：前の読み（2 ページ目を待っている）は止まり、後から届いても画面を替えない（続きの口 c2 も ids も呼ばない）。出るのは後の読みの答えだけ`, async ({
+  test(`K1594-UI-022 読みの途中で${name}：前の読み（「もっと見る」の続きを待っている）は止まり、後から届いても画面を替えない（その先の口 c2 も ids も呼ばない）。出るのは後の読みの答えだけ`, async ({
     page,
   }) => {
     const hold = gate();
     const m = await mockList(page, { list: slowMock(hold) });
     await open(page, ALL);
     await expect(rowsOf(page)).toHaveCount(8);
-    await search(page).fill("遅い");
+    await page.getByRole("button", { name: "もっと見る" }).click();
     await expect.poll(() => calledC(m, "c1")).toBe(true);
-    // 待っている間は前の行を残す（薄くするだけ）
+    // 待っている間も前の行は出たまま
     await expect(rowsOf(page)).toHaveCount(8);
     await change(page);
     await after(page);
@@ -194,6 +174,8 @@ for (const [name, change, after] of [
     await expect.poll(() => m.listCalls.length).toBe(settled + 1);
     await expect(page.locator('.k-state[data-state="error"]')).toHaveCount(0);
     await expect(page.locator(".k-list-tree-fail")).toHaveCount(0);
+    await expect(page.locator('.k-list-more[role="alert"]')).toHaveCount(0);
+    expect(idsCalls(m)).toHaveLength(0);
   });
 }
 
@@ -202,12 +184,10 @@ test("K1594-UI-023 送りすぎ（429）：一覧の口が 429（retry_after_sec
 }) => {
   let limited = true;
   const m = await mockList(page, {
-    list: (q) => {
-      if (q.get("ids") !== null) return idsReply(q, FAMILY);
-      return limited
+    list: (q) =>
+      limited
         ? { status: 429, body: { error: "rate_limited", code: "RATE_LIMITED", retry_after_sec: 2 } }
-        : ok(FAMILY, { next_cursor: null });
-    },
+        : listReply(q, FAMILY),
   });
   await open(page, ALL);
   const state = page.locator('.k-state[data-state="error"][data-wait="2"]');
@@ -227,23 +207,32 @@ test("K1594-UI-023 送りすぎ（429）：一覧の口が 429（retry_after_sec
   expect(await numbers(page)).toEqual(TREE_ORDER);
 });
 
-test("K1594-UI-024 前の行を残した読み直しが途中で失敗：言葉を替えた読みの 2 ページ目が失敗しても、一覧をエラーに替えず前の行（8 行）を残し、表の箱の中に知らせ（role=alert・読み込めませんでした）と「もう一度」。送りすぎ（429）なら待つ秒を出し、その間は押せない。「もう一度」で最初から読み直す", async ({
+test("K1594-UI-024 前の行を残した読み直しの失敗：窓から消した後の読み直しが失敗しても、一覧をエラーに替えず前の行（8 行）を残し、表の箱の中に知らせ（role=alert・読み込めませんでした）と「もう一度」。送りすぎ（429）なら待つ秒を出し、その間は押せない。「もう一度」で 1 頁目から読み直し、消した行が消える", async ({
   page,
 }) => {
-  let mode: "bad" | "limited" | "ok" = "bad";
+  let mode: "bad" | "limited" | "ok" = "ok";
+  let gone = false;
   const m = await mockList(page, {
     list: (q) => {
-      if (q.get("ids") !== null) return idsReply(q, FAMILY);
-      if (!q.get("q")) return ok(FAMILY, { next_cursor: null });
-      if (q.get("cursor") !== "c1") return ok(pick(13, 40), { next_cursor: mode === "ok" ? null : "c1" });
-      return mode === "limited"
-        ? { status: 429, body: { error: "rate_limited", code: "RATE_LIMITED", retry_after_sec: 2 } }
-        : BAD;
+      if (mode === "bad") return BAD;
+      if (mode === "limited")
+        return { status: 429, body: { error: "rate_limited", code: "RATE_LIMITED", retry_after_sec: 2 } };
+      return listReply(
+        q,
+        FAMILY.filter((r) => !(gone && r.id === idOf(15))),
+      );
     },
+  });
+  await routeDelete(page, 15, {
+    deleted: () => {
+      gone = true;
+      mode = "bad";
+    },
+    restored: () => (gone = false),
   });
   await open(page, ALL);
   await expect(rowsOf(page)).toHaveCount(8);
-  await search(page).fill("比較");
+  await deleteInPeek(page, "EG-115");
   const note = page.locator(".k-list-panel .k-list-tree-fail[role='alert']");
   await expect(note).toBeVisible();
   await expect(note).toContainText("読み込めませんでした");
@@ -264,82 +253,44 @@ test("K1594-UI-024 前の行を残した読み直しが途中で失敗：言葉�
   await expect(note.getByRole("button", { name: "もう一度", exact: true })).toBeEnabled({ timeout: 15_000 });
   await note.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(note).toHaveCount(0);
-  await expect.poll(() => numbers(page)).toEqual(["EG-100", "EG-104", "EG-113", "EG-140"]);
-  await expect.poll(() => m.listCalls.slice(before)[0]?.get("cursor") ?? null).toBeNull();
+  await expect.poll(() => numbers(page)).toEqual(TREE_ORDER.filter((n) => n !== "EG-115"));
+  await expect.poll(() => m.listCalls.slice(before).map((q) => q.get("cursor"))).toEqual([null]);
 });
 
-/** 窓から消す口（消す前の下見・DELETE）と元に戻す口（POST restore）を i の行に差し替える（k1415-peek-more.spec.ts と同じ形） */
-async function routeDelete(page: Page, i: number, on: { deleted: () => void; restored: () => void }): Promise<void> {
-  const json = (status: number, data: unknown) => ({
-    status,
-    contentType: "application/json",
-    body: JSON.stringify({ data, meta: {} }),
-  });
-  await page.route(new RegExp(`/api/v1/tickets/${idOf(i)}/delete-preview$`), (route: Route) =>
-    route.fulfill(json(200, PLAIN)),
-  );
-  await page.route(new RegExp(`/api/v1/tickets/${idOf(i)}/restore$`), (route: Route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    on.restored();
-    return route.fulfill(json(201, { id: idOf(i), restored_count: 1 }));
-  });
-  await page.route(new RegExp(`/api/v1/tickets/${idOf(i)}(\\?.*)?$`), (route: Route) => {
-    if (route.request().method() !== "DELETE") return route.fallback();
-    on.deleted();
-    return route.fulfill(
-      json(200, {
-        id: idOf(i),
-        deleted_count: 1,
-        withdrawn_approvals: 0,
-        stopped_runs: 0,
-        restorable_until: "2026-12-31T00:00:00Z",
-      }),
-    );
-  });
-}
-
-test("K1594-UI-025 窓から消す・元に戻す：木の一覧は全部を読み直さず、その行だけを ids の口 1 回で読み直す（ids の無い口は呼ばない）。消すと行が消えて親の「子 N」が減り、元に戻すと同じ親の下に戻る。閉じていた親は閉じたまま", async ({
+test("K1594-UI-025 窓から消す・元に戻す：木の一覧は手元にあった行数の分を 1 頁目から読み直して（tree=true・limit=100・ids は付けない・8 行なら口 1 回）差し替える。消すと行が消えて親の「子 N」が減り、元に戻すと同じ親の下の同じ位置に戻る。閉じていた親は閉じたまま", async ({
   page,
 }) => {
   let gone = false;
   const m = await mockList(page, {
-    list: (q) => {
-      const now = FAMILY.filter((r) => !(gone && r.id === idOf(15)));
-      return q.get("ids") !== null ? idsReply(q, now) : ok(now, { next_cursor: null });
-    },
+    list: (q) =>
+      listReply(
+        q,
+        FAMILY.filter((r) => !(gone && r.id === idOf(15))),
+      ),
   });
   await routeDelete(page, 15, { deleted: () => (gone = true), restored: () => (gone = false) });
   await open(page, ALL);
   await expect(rowsOf(page)).toHaveCount(8);
   await toggleOf(page, "EG-106").click();
   await expect(rowsOf(page)).toHaveCount(7);
-  await titleLink(page, "EG-115").click();
-  await expectPeek(page, "side");
   const before = m.listCalls.length;
-  await moreBtn(page).click();
-  await page.getByRole("menuitem", { name: "消す", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "このチケットを消しますか", exact: true });
-  await expect(dlg).toBeVisible();
-  await dlg.getByRole("button", { name: "消す", exact: true }).click();
-  await expectClosed(page);
-  await expect(page.getByText("EG-115 を消しました")).toBeVisible();
+  await deleteInPeek(page, "EG-115");
   await expect(rowOf(page, "EG-115")).toHaveCount(0);
   expect(await numbers(page)).toEqual(["EG-100", "EG-104", "EG-113", "EG-106", "EG-140", "EG-130"]);
   await expect(rowOf(page, "EG-104").locator(".k-list-tree-kids")).toHaveText("子 1 件");
   await expect(count(page)).toHaveText("7 件");
-  const asked = (from: number) => m.listCalls.slice(from).map((q) => [q.get("ids"), q.get("view"), q.get("cursor")]);
-  await expect.poll(() => asked(before)).toEqual([[idOf(15), "all", null]]);
-  // 元に戻す：同じく ids の口 1 回。同じ親の下（3 段目）に戻る
+  const asked = (from: number) =>
+    m.listCalls.slice(from).map((q) => ["view", "tree", "limit", "cursor", "ids"].map((k) => q.get(k)));
+  await expect.poll(() => asked(before)).toEqual([["all", "true", "100", null, null]]);
+  // 元に戻す：同じ読み直しを 1 回。同じ親の下（3 段目）の同じ位置に戻る
   await undoBtn(page).click();
   await expect(page.getByText("EG-115 を元に戻しました")).toBeVisible();
   await expect(rowOf(page, "EG-115")).toHaveCount(1);
   await expect(rowOf(page, "EG-115")).toHaveAttribute("data-level", "3");
   await expect(rowOf(page, "EG-104").locator(".k-list-tree-kids")).toHaveText("子 2 件");
   await expect(count(page)).toHaveText("8 件");
-  expect([...(await numbers(page))].sort()).toEqual(
-    ["EG-100", "EG-104", "EG-113", "EG-115", "EG-106", "EG-140", "EG-130"].sort(),
-  );
-  await expect.poll(() => asked(before + 1)).toEqual([[idOf(15), "all", null]]);
+  expect(await numbers(page)).toEqual(TREE_ORDER.filter((n) => n !== "EG-121"));
+  await expect.poll(() => asked(before + 1)).toEqual([["all", "true", "100", null, null]]);
   // 閉じていた親（EG-106）は閉じたまま
   await expect(toggleOf(page, "EG-106")).toHaveAttribute("aria-expanded", "false");
   await expectClosed(page);
@@ -349,7 +300,7 @@ test("K1594-UI-026 つまみの矢印の動き：開け閉めで矢印が回る�
   page,
 }) => {
   await mockList(page, {
-    list: (q) => (q.get("ids") !== null ? idsReply(q, FAMILY) : ok(FAMILY, { next_cursor: null })),
+    list: (q) => listReply(q, FAMILY),
   });
   await open(page, ALL);
   await expect(rowsOf(page)).toHaveCount(8);

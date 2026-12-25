@@ -583,17 +583,10 @@ button.k-list-tool:hover {
   align-items: center;
   gap: var(--k-c-list-who-gap);
 }
-.k-list-avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--k-c-list-avatar-width);
-  height: var(--k-c-list-avatar-height);
-  border-radius: var(--k-c-list-avatar-radius);
-  background: var(--k-c-list-avatar-bg);
-  color: var(--k-c-list-avatar-fg);
-  font-size: var(--k-c-list-avatar-text);
-  font-weight: var(--k-c-list-avatar-fw);
+/* 一覧の人の丸は少し大きく（md＋sm＝24・行の高さ 36 は変わらない・K-1675） */
+.k-list-who > .k-person-avatar {
+  width: calc(var(--k-s-md) + var(--k-s-sm));
+  height: calc(var(--k-s-md) + var(--k-s-sm));
 }
 .k-list-ai {
   gap: var(--k-c-list-ai-gap);

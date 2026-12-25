@@ -5,13 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useSession } from "@/lib/auth/session";
 import { resumeHref, SETUP_STEPS, useSetupStep } from "@/lib/onboarding";
-import { useMyRoles } from "@/lib/auth/role";
+import { canAskSelf, useMyRoles } from "@/lib/auth/role";
 import { NAV } from "@/lib/nav.legacy";
 import { PageLoading } from "@/components/k/skeleton";
 
 export function RequireSetup({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
   const { session } = useSession();
-  const { step, loading } = useSetupStep(session != null);
+  // 進み具合は /me と同じく、手元に印が在ればセッションの答えを待たずに読み始める（使うのはセッションが分かった後・K-1672）
+  const { step, loading } = useSetupStep(canAskSelf(session));
   const router = useRouter();
   const path = usePathname();
   const { roles } = useMyRoles();

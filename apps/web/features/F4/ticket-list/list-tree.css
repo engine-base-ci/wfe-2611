@@ -102,8 +102,7 @@
   color: var(--k-on-surface-variant);
   box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line-strong);
 }
-.k-list-table tr[data-ctx] .k-list-avatar,
-.k-list-table tr[data-ctx] .k-list-avatar[data-f7-tone] {
+.k-list-table tr[data-ctx] .k-person-avatar {
   background: var(--k-neutral);
 }
 .k-list-tree-ctx {
@@ -125,23 +124,7 @@
   height: var(--k-c-list-tree-ctx-icon-height);
 }
 
-/* ---- 表の箱の中：上限で止めた一言の帯（道具の行の上）・読み直しの失敗の知らせ・「すべて閉じる／開く」の絵 ---- */
-.k-list-tree-note {
-  display: flex;
-  align-items: center;
-  gap: var(--k-c-list-tree-note-gap);
-  margin: 0;
-  padding: var(--k-c-list-tree-note-pad);
-  border-bottom: var(--k-c-list-tree-note-border-bottom);
-  background: var(--k-c-list-tree-note-bg);
-  color: var(--k-c-list-tree-note-fg);
-  font-size: var(--k-text-body-sm);
-}
-.k-list-tree-note > svg {
-  flex: none;
-  width: var(--k-c-list-tree-note-width);
-  height: var(--k-c-list-tree-note-height);
-}
+/* ---- 表の箱の中：読み直しの失敗の知らせ（道具の行の上）・「すべて閉じる／開く」の絵 ---- */
 .k-list-tree-fail {
   border-bottom: var(--k-c-list-tree-note-border-bottom);
 }
