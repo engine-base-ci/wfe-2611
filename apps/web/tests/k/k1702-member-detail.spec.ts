@@ -193,7 +193,7 @@ test("K1702-UI-005 主でないグループの編集で送る体：主にする�
     await btn(f, "本人確認して保存する").click();
     await expect(f).toHaveCount(0);
     await expect.poll(() => mk.count("groups")).toBe(i + 1);
-    expect(mk.last("groups")?.body).toEqual(c.body);
+    await expect.poll(() => mk.last("groups")?.body).toEqual(c.body);
   }
 });
 
