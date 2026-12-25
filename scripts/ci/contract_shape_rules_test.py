@@ -532,7 +532,7 @@ class ContractShapeRulesTest(unittest.TestCase):
     # 契約の口の振る舞い（apps/api/src/hooks と apps/api/src/features）で、入力を `.slice(0, 数)` で黙って切る所は、ここに理由つきで載せたものだけ。
     #   人が自由に書く欄（区画・下書き・記憶の本文と題・会話の名前）は切らない（D-130.1・D-130.4）。載せた所は人が書く欄でない（日付の形・外の理由のログ・Bridge が送る値）
     SLICE_ALLOWED: dict[str, list[tuple[str, str]]] = {
-        # K-1612：探した結果の並び（言葉で当たったチケット＋近いチケット）を、頼まれた件数にそろえる
+        # K-1614：探した結果の並び（言葉で当たったチケット＋近いチケット）を、頼まれた件数にそろえる
         "apps/api/src/features/F7/search/tickets.ts": [("words.slice(0, input.limit - near.length)", "DB から取った検索の結果の並びを、頼まれた件数にそろえる（入力でない）")],
         # K-475：保存した条件の一覧（DB から上限 +1 件取った行を、超えたかを見た後に上限の 500 件に戻す・K-351 の credentials/list.ts と同じ形）
         "apps/api/src/features/F7/saved-views/list.ts": [("rows.slice(0, LIST_MAX)", "DB から上限 +1 件取った行を、超えたかを見た後に上限の 500 件に戻す（入力でない）")],
