@@ -1,0 +1,62 @@
+/* ナレッジの上に残る段（K-1730・T-55）：棚の名前・操作・題名を残し、本文だけが流れる。流れる箱は外枠の本文（components/k/shell.css「画面の固定」①）。
+   767 以下は題名だけを残す（操作の行まで残すと、狭い画面の本文が見えなくなる）。背の低い窓では残さない */
+.k-f9-pin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  min-width: 0;
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-f9-pin {
+    position: sticky;
+    top: var(--k-stick);
+    z-index: 5;
+    /* カードの上の余白まで塗る（残っている間、上に本文が見えない） */
+    margin: calc(var(--k-s-md) * -1) 0 calc(var(--k-s-sm) * -1);
+    padding: var(--k-s-md) 0 var(--k-s-sm);
+    background: var(--k-card);
+  }
+  /* 書いている所：場所と操作は DOM の上で離れている（Tab の順）ので、同じ行のまま 2 つとも残す */
+  .k-f9-editcard > .k-f9-phead,
+  .k-f9-editcard > .k-f9-acts {
+    position: sticky;
+    top: var(--k-stick);
+    z-index: 5;
+    align-self: stretch;
+    padding-block: var(--k-s-sm);
+    background: var(--k-card);
+  }
+  .k-f9-editcard > .k-f9-phead {
+    flex: 1 1 auto;
+  }
+  .k-f9-editcard {
+    column-gap: 0;
+  }
+  .k-f9-admin-head {
+    position: sticky;
+    top: var(--k-stick);
+    z-index: 5;
+    margin-top: calc(var(--k-s-md) * -1);
+    padding-block: var(--k-s-md) var(--k-s-xs);
+    background: var(--k-page);
+  }
+}
+@media (max-width: 767px) and (min-height: 480px) {
+  .k-f9-pin {
+    display: contents;
+  }
+  .k-f9-pin > .k-f9-title,
+  .k-f9-admin-head > h1 {
+    position: sticky;
+    top: var(--k-stick);
+    z-index: 5;
+    padding-block: var(--k-s-xs);
+    background: var(--k-card);
+  }
+  .k-f9-admin-head {
+    display: contents;
+  }
+  .k-f9-admin-head > h1 {
+    background: var(--k-page);
+  }
+}

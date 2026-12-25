@@ -15,6 +15,7 @@ import { PcNone, RoomFailed, RoomLoading } from "./overview";
 import { RoomFrame } from "./room-frame";
 import { roomName } from "./room-words";
 import { TalkBody, TalkNotice, type ComposerMode } from "./talk";
+import { talkBox } from "./flow-box";
 import { openTalkStream } from "./talk-stream";
 import { jstDay, stopNotice, toConvItems, toEntries, type MessageView } from "./talk-words";
 import { useCloneMe } from "./use-clone";
@@ -46,19 +47,23 @@ function CatalogNotice({ code, title }: { code: string; title?: string }) {
   );
 }
 
-/** 開いた時は頁を一番下（新しい行）へ。古い行を上に足したときは巻いた位置を保つ */
+/** 開いた時は会話を一番下（新しい行）へ。古い行を上に足したときは巻いた位置を保つ */
 function useScrollKeeper(openId: string | null, loaded: boolean, olderCount: number) {
   const before = useRef<number | null>(null);
   useEffect(() => {
-    if (openId && loaded) window.scrollTo(0, document.documentElement.scrollHeight);
+    if (openId && loaded) {
+      const box = talkBox();
+      box.scrollTop = box.scrollHeight;
+    }
   }, [openId, loaded]);
   useLayoutEffect(() => {
     if (before.current === null) return;
-    window.scrollBy(0, document.documentElement.scrollHeight - before.current);
+    const box = talkBox();
+    box.scrollTop += box.scrollHeight - before.current;
     before.current = null;
   }, [olderCount]);
   return () => {
-    before.current = document.documentElement.scrollHeight;
+    before.current = talkBox().scrollHeight;
   };
 }
 

@@ -16,8 +16,8 @@ const TALK_ROWS = 5;
 
 export function NotionDetailSkeleton() {
   return (
-    <div className="k-detail k-nsplit" aria-busy="true">
-      <section className="k-root k-nsplit-main" aria-label="チケットの詳細">
+    <div className="k-detail k-nsplit k-fixed k-fixed-scroll" aria-busy="true">
+      <section className="k-root k-nsplit-main k-fixed-scroll" aria-label="チケットの詳細">
         <p className="sr-only" role="status">
           読み込んでいます…
         </p>

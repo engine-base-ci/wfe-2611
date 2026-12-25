@@ -66,6 +66,8 @@ export function RoomPage({
   mchat?: boolean;
   children: ReactNode;
 }) {
+  // 「話す」は会話だけが流れる（K-1730）
+  const fixed = tab === "talk";
   return (
     <Toaster>
       <Shell
@@ -77,7 +79,7 @@ export function RoomPage({
         bridgeConnected={connected(ps)}
         theme={theme}
       >
-        <PageBody labelledBy="room-title">
+        <PageBody labelledBy="room-title" fixed={fixed}>
           <RoomHead
             name={`${ME}のAI`}
             initial="高"
@@ -86,7 +88,7 @@ export function RoomPage({
             active={tab}
             mobileChat={mchat}
           />
-          <div className="k-room-body">{children}</div>
+          <div className={fixed ? "k-room-body k-fixed" : "k-room-body"}>{children}</div>
         </PageBody>
       </Shell>
     </Toaster>

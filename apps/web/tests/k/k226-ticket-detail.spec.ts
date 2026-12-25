@@ -425,12 +425,13 @@ test("K226-UI-019 「実行の記録をすべて見る」：押すと小窓「�
   await expect(dlg).toHaveCount(0);
 });
 
-test("K226-UI-020 子チケット・つながり：チケット 1 枚（article.k-nticket）の下に別のカード（白・線・角丸 8）・見出し 14px・子を足す と つながりを足す（押せない）・中に嘘の行を出さない", async ({
+test("K226-UI-020 子チケット・つながり：チケット 1 枚（article.k-nticket）のいちばん下に別のカード（K-1730 で枠の中のいちばん下に移した＝上に残る題名の段が、このカードを見ている間も残る）（白・線・角丸 8）・見出し 14px・子を足す と つながりを足す（押せない）・中に嘘の行を出さない", async ({
   page,
 }) => {
   await open(page);
   const sec = main(page).getByRole("region", { name: "子チケット・つながり" });
-  expect((await box(sec)).y).toBeGreaterThan((await box(card(page))).y + (await box(card(page))).height - 1);
+  const last = await card(page).evaluate((el) => el.lastElementChild?.getAttribute("aria-label"));
+  expect(last).toBe("子チケット・つながり");
   expect(await cssOf(sec, "background-color")).toBe(WHITE);
   expect(await cssOf(sec, "border-top-color")).toBe(LINE);
   expect(await cssOf(sec, "border-top-left-radius")).toBe("8px");

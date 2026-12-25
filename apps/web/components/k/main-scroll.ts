@@ -32,13 +32,16 @@ export function scrollStep(key: string, shift: boolean, view: number, full: numb
   }
 }
 
-const boxesOf = (main: HTMLElement): HTMLElement[] => [main, ...main.querySelectorAll<HTMLElement>(".k-fixed-scroll")];
+const boxesOf = (main: HTMLElement): HTMLElement[] => [
+  main,
+  ...main.querySelectorAll<HTMLElement>(".k-fixed-scroll, .k-me-wrap, .k-me-wrap .k-tab-panel, .k-me-wrap .k-inv-body"),
+];
 
 /** いま縦に流れている箱か（幅で流れる箱が替わるので、印だけでなく実際の形を見る） */
 const flows = (el: HTMLElement): boolean =>
   el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY);
 
-/** 流れる箱：本文か、頁が持つ箱（k-fixed-scroll）のうち、いま流れている最初の物。どれも流れていなければ本文 */
+/** 流れる箱：本文か、頁が持つ箱（k-fixed-scroll・第 2 ナビのある頁の k-me-wrap）のうち、いま流れている最初の物。どれも流れていなければ本文 */
 const boxOf = (main: HTMLElement): HTMLElement => boxesOf(main).find(flows) ?? main;
 
 export function useMainScroll(ref: RefObject<HTMLElement | null>, path: string): void {

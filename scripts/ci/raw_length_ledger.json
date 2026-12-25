@@ -6475,14 +6475,6 @@
   },
   {
    "file": "apps/web/components/k/me-sub.css",
-   "selector": ".k-me-wrap",
-   "prop": "min-height",
-   "value": "calc(100dvh - 48px)",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/components/k/me-sub.css",
    "selector": ".k-page.k-me-page",
    "prop": "gap",
    "value": "14px",
@@ -9902,22 +9894,6 @@
    "selector": "[data-part=\"auth-box\"] .k-callout[data-tone=\"warn\"]",
    "prop": "border",
    "value": "1px solid var(--k-st-warning-line)",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/features/F4/create-ticket/ticket-detail.css",
-   "selector": ".k-detail",
-   "prop": "min-height",
-   "value": "calc(100dvh - var(--k-c-shell-bar-height))",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/features/F4/create-ticket/ticket-detail.css",
-   "selector": ".k-detail-panel",
-   "prop": "height",
-   "value": "calc(100dvh - var(--k-c-shell-bar-height))",
    "count": 1,
    "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
   },

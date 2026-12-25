@@ -8,6 +8,7 @@ import type { Doc } from "@kaname/contracts";
 import { DocEditor, DocView } from "@/features/F4/doc/editor";
 import type { MoreItem, PageAct, PagePlace } from "./types";
 import "./knowledge.css";
+import "./knowledge-fixed.css";
 
 /** 見た目だけなので、本文を打っても何もしない（口を呼ばない。つなぐのは画面の葉） */
 const noop = (): void => undefined;
@@ -177,14 +178,17 @@ export function PageView({
 }: PageViewProps) {
   return (
     <article className="k-f9-card" aria-labelledby="kn-title">
-      <header className="k-f9-phead">
-        <Place place={place} />
-        <PageActs acts={acts} moreOpen={moreOpen} handlers={handlers} mustBlocked={mustBlocked} />
-      </header>
-      {mustBlocked ? <p className="k-f9-note">{mustBlocked}</p> : null}
-      <h1 id="kn-title" className="k-f9-title">
-        {title}
-      </h1>
+      {/* 棚の名前・操作・題名は、本文を送っても上に残る（K-1730） */}
+      <div className="k-f9-pin">
+        <header className="k-f9-phead">
+          <Place place={place} />
+          <PageActs acts={acts} moreOpen={moreOpen} handlers={handlers} mustBlocked={mustBlocked} />
+        </header>
+        {mustBlocked ? <p className="k-f9-note">{mustBlocked}</p> : null}
+        <h1 id="kn-title" className="k-f9-title">
+          {title}
+        </h1>
+      </div>
       <p className="k-f9-desc">
         <span className="k-f9-desc-l">1 行の説明</span>
         {desc}
