@@ -278,7 +278,7 @@ export const tools: readonly McpTool[] = [
     name: "create_ticket_milestone",
     title: "マイルストーンを足す",
     description:
-      "マイルストーンを 1 つ足す（最後に入る）。名前は 40 字まで・期日は YYYY-MM-DD・説明は 500 字まで。1 社 200 まで。",
+      "マイルストーンを 1 つ足す（最後に入る）。名前は 40 字まで・期日は YYYY-MM-DD・説明は 500 字まで・色は 16 色から（無ければ藍）。1 社 200 まで。",
     operationIds: ["createTicketMilestone"],
     readOnly: false,
     destructive: false,
@@ -290,6 +290,7 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "マイルストーンの名前（40 字まで）" },
         due_on: { type: "string", description: "期日（YYYY-MM-DD）" },
         description: { type: "string", description: "説明（500 字まで・null で無し）" },
+        color_key: { type: "string", description: `${COLOR_DESC}。無ければ indigo`, enum: [...COLOR_KEYS] },
       },
       required: ["name", "due_on"],
       additionalProperties: false,
@@ -299,7 +300,7 @@ export const tools: readonly McpTool[] = [
   {
     name: "update_ticket_milestone",
     title: "マイルストーンを直す",
-    description: "マイルストーンの名前・期日・説明を直す。説明に null を渡すと消える。",
+    description: "マイルストーンの名前・期日・説明・色を直す。説明に null を渡すと消える。",
     operationIds: ["updateTicketMilestone"],
     readOnly: false,
     destructive: false,
@@ -312,6 +313,7 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "マイルストーンの名前（40 字まで）" },
         due_on: { type: "string", description: "期日（YYYY-MM-DD）" },
         description: { type: "string", description: "説明（500 字まで・null で無し）" },
+        color_key: { type: "string", description: `${COLOR_DESC}。送らなければ今の色のまま`, enum: [...COLOR_KEYS] },
       },
       required: ["id"],
       additionalProperties: false,

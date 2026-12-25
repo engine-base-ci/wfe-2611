@@ -60,13 +60,13 @@ describe("K-804 グループを直す・並びを替える口（updateScope）",
     expect(a.payload).toEqual({ fields: ["name"] });
   });
 
-  it("K804-API-002 色を直す：6 つのどれかなら 200・6 つ以外・空は 422・色だけ直しても名前と並びは変わらない", async () => {
+  it("K804-API-002 色を直す：16 の鍵のどれかなら 200・16 の外・空は 422・色だけ直しても名前と並びは変わらない", async () => {
     await h.ready();
     const w = await h.world();
     const r = await edit(w.admin, w.jd, { color: "coral" });
     expect(r.status).toBe(200);
     expect((await h.json(r)).data).toMatchObject({ color: "coral", name: "受託開発" });
-    for (const c of ["#FFFFFF", "blue", ""]) expect((await edit(w.admin, w.jd, { color: c })).status, c).toBe(422);
+    for (const c of ["#FFFFFF", "black", ""]) expect((await edit(w.admin, w.jd, { color: c })).status, c).toBe(422);
     expect((await row(w.jd)).color).toBe("coral");
   });
 

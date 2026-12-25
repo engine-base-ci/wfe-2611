@@ -125,7 +125,7 @@ describe("道具の形（tools/list と道具のファイル）", () => {
     expect(Object.keys((await p("delete_ticket_priority")).properties).sort()).toEqual(["id", "move_to"]);
     const cm = await p("create_ticket_milestone");
     expect([...(cm.required ?? [])].sort()).toEqual(["due_on", "name"]);
-    expect(Object.keys(cm.properties).sort()).toEqual(["description", "due_on", "name"]);
+    expect(Object.keys(cm.properties).sort()).toEqual(["color_key", "description", "due_on", "name"]);
     const dm = await p("delete_ticket_milestone");
     expect(Object.keys(dm.properties).sort()).toEqual(["clear", "id", "move_to"]);
     expect(dm.properties["clear"]!["type"]).toBe("boolean");

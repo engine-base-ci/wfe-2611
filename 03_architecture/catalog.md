@@ -50,7 +50,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `apps/web/components/k/search-field` | SearchField | 探す欄の型（段 9・代表の直し 2026-11-20）。虫眼鏡と入力を 1 つの枠に入れ、焦点が中に入ったら枠全体に輪を出す（:focus-within）。 |
 | `apps/web/components/k/use-live-query` | useLiveQuery, LIVE_QUERY_WAIT_MS | 打ちながら絞る欄の動き（v1.0.4 の要望 R1・PM の決め 2026-12-02・K-1398）。探す欄はどれもこの 1 つを使う（design-system §10）。 |
 | `apps/web/components/k/chip` | Avatar, Face, PersonTag | 選ぶ物の顔と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーンは色のタグ（color-tag.tsx の ColorFace・K-1623・D-192.13）、 |
-| `apps/web/components/k/color-tag` | ColorTag, ColorFace, ColorSwatch | 色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。 |
+| `apps/web/components/k/color-tag` | ColorTag, ColorFace, ColorSwatch, GroupMark | 色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。 |
 | `apps/web/components/k/color-pick` | ColorPick | 色の選び（K-1625・D-192.13・下絵 ticket-colors）。状態・種別・優先度（と K-1626 のマイルストーン・グループ・選択肢）の色を、どこでも同じ 1 つの欄で選ぶ。 |
 | `apps/web/components/k/color-of` | colorOf | 色の鍵を決める、たった 1 つの関数（K-1622・D-192.13）。 |
 | `apps/web/components/k/date-field` | DateField | 日付を選ぶ欄（v1.0.4・K-1436・D-128.192・要望 R4）。開始日・期限の欄。押すと小窓くらいの大きさのカレンダーが欄の下に重なって開く。 |

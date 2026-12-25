@@ -53,10 +53,22 @@ const PAGE = {
   limit: { type: "integer", description: "1 回に読む数" } satisfies JsonProp,
 };
 const KIND_ID = str("種別の id（uuid）");
-const COLOR: JsonProp = {
+const colorOf = (what: string): JsonProp => ({
   type: "string",
-  description: `種別の色（16 色から：${COLOR_KEYS.map((k) => `${k}＝${COLOR_NAMES[k]}`).join("・")}）`,
+  description: `${what}（16 色から：${COLOR_KEYS.map((k) => `${k}＝${COLOR_NAMES[k]}`).join("・")}）`,
   enum: [...COLOR_KEYS],
+});
+const COLOR = colorOf("種別の色");
+/** 選ぶ物 1 つ（色は送らなければ、今ある選ぶ物は今の色のまま・新しい選ぶ物は gray） */
+const OPTION: JsonProp = {
+  type: "object",
+  properties: {
+    id: str("今ある選ぶ物の id（uuid・新しい選ぶ物には付けない）"),
+    name: str("選ぶ物の名前（40 字まで）"),
+    color_key: colorOf("選ぶ物の色"),
+  },
+  required: ["name"],
+  additionalProperties: false,
 };
 const FIELD_TYPE: JsonProp = { type: "string", description: "追加項目の型", enum: [...FIELD_TYPES] };
 const FIELD_BODY = {
@@ -66,8 +78,8 @@ const FIELD_BODY = {
   description: str("追加項目の説明"),
   options: {
     type: "array",
-    description: "選ぶ型の追加項目の選ぶ物（並びの順に出る）",
-    items: { type: "object" },
+    description: "選ぶ型の追加項目の選ぶ物（並びの順に出る・色を選べる。色を送らない選ぶ物は今の色のまま）",
+    items: OPTION,
   } satisfies JsonProp,
   kind_ids: ids("この追加項目を出す種別の id（uuid）の並び"),
 };

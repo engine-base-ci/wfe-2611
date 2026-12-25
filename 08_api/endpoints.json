@@ -48080,7 +48080,7 @@
       "E-GRP-005",
       "E-GRP-009"
      ],
-     "trigger": "名前が無い・空・101 文字（E-GRP-001）・短い名前の形（E-GRP-003）・色が 6 つの外（E-GRP-005）・人の数（E-GRP-009）・知らない欄（strict）",
+     "trigger": "名前が無い・空・101 文字（E-GRP-001）・短い名前の形（E-GRP-003）・色が 16 の鍵の外（E-GRP-005）・人の数（E-GRP-009）・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も書かない"
     },
     {
@@ -48274,7 +48274,7 @@
       "E-GRP-008",
       "E-GRP-009"
      ],
-     "trigger": "名前が空・101 文字（E-GRP-001）・直す欄が無い（E-GRP-004）・色が 6 つの外（E-GRP-005）・並びが 0 以下（E-GRP-008）・人の数（E-GRP-009）・短い名前／上のグループ／層など知らない欄（strict）",
+     "trigger": "名前が空・101 文字（E-GRP-001）・直す欄が無い（E-GRP-004）・色が 16 の鍵の外（E-GRP-005）・並びが 0 以下（E-GRP-008）・人の数（E-GRP-009）・短い名前／上のグループ／層など知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も書かない"
     },
     {
@@ -49915,7 +49915,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が無い・空白だけ・40 字を超える・型が 7 つの外・必須が真偽でない・種別が無い・空・uuid でない・選ぶ型に選ぶ物が無い・選ばない型に選ぶ物がある・選ぶ物の名前が空・知らない欄（strict）",
+     "trigger": "名前が無い・空白だけ・40 字を超える・型が 7 つの外・必須が真偽でない・種別が無い・空・uuid でない・選ぶ型に選ぶ物が無い・選ばない型に選ぶ物がある・選ぶ物の名前が空・選ぶ物の色が 16 の鍵の外・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、項目を足さない"
     },
     {
@@ -50137,7 +50137,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "欄が 1 つも無い・名前が空白だけか 40 字を超える・型が 7 つの外・必須が真偽でない・種別が空か uuid でない・選ぶ物が空・選ぶ物の名前が空・選ばない型に選ぶ物・選ぶ型に変えるのに選ぶ物が無い・知らない欄（strict）",
+     "trigger": "欄が 1 つも無い・名前が空白だけか 40 字を超える・型が 7 つの外・必須が真偽でない・種別が空か uuid でない・選ぶ物が空・選ぶ物の名前が空・選ぶ物の色が 16 の鍵の外・選ばない型に選ぶ物・選ぶ型に変えるのに選ぶ物が無い・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -55318,7 +55318,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が空白だけか 40 字を超える・NUL・期日が無いか日付でない・説明が 500 字を超えるか字でない・知らない欄（strict）",
+     "trigger": "名前が空白だけか 40 字を超える・NUL・期日が無いか日付でない・説明が 500 字を超えるか字でない・色が 16 の鍵の外・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -55422,7 +55422,7 @@
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::createTicketMilestone",
    "permission": {
     "who": "admin",
-    "scope": "チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す",
+    "scope": "チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す・色は無ければ indigo",
     "step_up": false
    },
    "path_params": [],
@@ -55520,7 +55520,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が空白だけか 40 字を超える・期日が日付でない・説明が 500 字を超える・空の体・知らない欄（strict）・:id が uuid でない",
+     "trigger": "名前が空白だけか 40 字を超える・期日が日付でない・説明が 500 字を超える・色が 16 の鍵の外・空の体・知らない欄（strict）・:id が uuid でない",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -55624,7 +55624,7 @@
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::updateTicketMilestone",
    "permission": {
     "who": "admin",
-    "scope": "同上。名前・期日・説明を直す",
+    "scope": "同上。名前・期日・説明・色を直す",
     "step_up": false
    },
    "path_params": [

@@ -148,7 +148,13 @@ export function recordAudit(appPool: pg.Pool): McpAudit {
 }
 
 /** 入力の確かめ（inputSchema・物か・必須・型・enum・知らない欄）。誤りは「<欄>（<訳>）」の並び */
-export function checkInput(schema: JsonSchema, args: Record<string, unknown>): string[] {
+export const checkInput = (schema: JsonSchema, args: Record<string, unknown>): string[] => fieldProblems(schema, args);
+
+/** 物 1 つの中の欄の誤り（入力の全体と、並びの中の物で同じ決まり） */
+function fieldProblems(
+  schema: Pick<JsonProp, "required" | "additionalProperties"> & { properties: Record<string, JsonProp> },
+  args: Record<string, unknown>,
+): string[] {
   const errs: string[] = [];
   const props = schema.properties;
   for (const key of schema.required ?? []) {
@@ -201,6 +207,10 @@ function propProblem(prop: JsonProp, v: unknown): string | null {
     const items = prop.items;
     const i = (v as unknown[]).findIndex((x) => propProblem(items, x) !== null);
     if (i >= 0) return `${i + 1} 番目：${propProblem(items, (v as unknown[])[i])}`;
+  }
+  if (prop.type === "object" && prop.properties) {
+    const inner = fieldProblems({ ...prop, properties: prop.properties }, v as Record<string, unknown>);
+    if (inner.length) return inner.join("・");
   }
   return null;
 }

@@ -4,6 +4,7 @@
 //   kind_not_found・option_not_found・not_found＝404 E-PAGE-001〔欄・details なし〕・forbidden＝403・invalid＝422 欄つき）。想定外の例外は 503 E-PAGE-003。
 //   ログに項目の名前・説明・選ぶ物を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
+import { isColorKey } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
@@ -43,6 +44,13 @@ export const cleanName = (v: unknown): string | null => {
   const t = v.replace(WS, "");
   return t.length >= 1 && [...t].length <= NAME_MAX ? t : null;
 };
+
+const OPTION_KEYS: readonly string[] = ["id", "name", "color_key"];
+/** 選ぶ物 1 つの形：知らない欄が無い・名前が 1〜40 字・色は送るなら 16 の鍵（K-1626。送らなければ DB の関数が今の色か灰にする） */
+export const optionShapeOk = (o: Record<string, unknown>): boolean =>
+  Object.keys(o).every((k) => OPTION_KEYS.includes(k)) &&
+  cleanName(o["name"]) !== null &&
+  (o["color_key"] === undefined || isColorKey(o["color_key"]));
 
 export const invalid = (field: string): HookReply => ({
   status: 422,
@@ -111,8 +119,7 @@ function pickCreate(input: Record<string, unknown>): unknown[] | HookReply {
     for (const o of opts) {
       if (typeof o !== "object" || o === null || Array.isArray(o)) return invalid("options");
       const r = o as Record<string, unknown>;
-      if (Object.keys(r).some((k) => k !== "id" && k !== "name")) return invalid("options");
-      if (cleanName(r["name"]) === null) return invalid("options");
+      if (!optionShapeOk(r)) return invalid("options");
       if (r["id"] !== undefined && typeof r["id"] !== "string") return invalid("options");
     }
   } else if (opts !== undefined && !(Array.isArray(opts) && opts.length === 0)) return invalid("options");
