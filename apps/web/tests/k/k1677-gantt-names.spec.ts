@@ -126,7 +126,8 @@ test("K1677-UI-002 全部入る棒は中に白い字（--k-on-primary）・入�
 test("K1677-UI-003 目盛りを替えると置き場も替わる：日では中の EG-302 が、月では右横（棒と重ならない）。日に戻すと中", async ({
   page,
 }) => {
-  await setup(page);
+  // 期間が本体の幅より短いと、svar は列を本体いっぱいまで広げる（3 か月分だけなら月でも名前が中に入る）。広げない長さの期間にして見る
+  await setup(page, { rows: [...ROWS, t(306, "1 年続くチケット", "2026-03-10", "2027-03-20")] });
   await openGantt(page);
   await expect(nameOf(page, 302)).toHaveAttribute("data-side", "in");
   await scaleBtn(page, "月").click();
