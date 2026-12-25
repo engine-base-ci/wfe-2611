@@ -217,7 +217,7 @@ export async function fieldsOf(page: Page, section: string): Promise<Record<stri
   const all = await dateSec(page).evaluate((sec) => {
     const out: Record<string, string> = {};
     sec.querySelectorAll(".k-prop-row").forEach((row) => {
-      const name = row.querySelector(".k-prop-name")?.textContent?.replace("*", "").trim() ?? "";
+      const name = row.querySelector(".k-prop-name")?.textContent?.replaceAll("*", "").trim() ?? "";
       const v = row.querySelector(".k-prop-value")?.cloneNode(true) as Element | undefined;
       v?.querySelectorAll(
         '[aria-hidden="true"], .k-prop-req, .k-datefield > .k-label, .k-datefield-placeholder',
