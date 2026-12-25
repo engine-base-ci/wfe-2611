@@ -80609,7 +80609,22 @@
     "apps/bridge/test/k1613-engine.test.ts",
     "apps/bridge/test/k1613-embed-worker.test.ts",
     "scripts/ci/stack_gate.py",
-    "scripts/ci/flow_db_gate.py"
+    "scripts/ci/flow_db_gate.py",
+    "apps/api/test/generated/get_bridge_embedding_model.test.ts",
+    "apps/api/test/generated/post_bridge_embedding_queries_take.test.ts",
+    "apps/api/test/generated/post_bridge_embeddings.test.ts",
+    "apps/api/test/generated/post_bridge_embeddings_take.test.ts"
+   ],
+   "apis": [
+    "getBridgeEmbeddingModel",
+    "takeEmbeddingTargets",
+    "putTicketEmbedding",
+    "takeEmbeddingQueries"
+   ],
+   "choke_points": [
+    "C1",
+    "C2",
+    "C4"
    ],
    "changes": "",
    "[": "",
