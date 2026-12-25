@@ -1,0 +1,27 @@
+/* ワークスペースを消す（K-2005）。値は正本のトークンだけ */
+.k-v2cls-sub {
+  margin: 0;
+  font-size: var(--k-text-label-md);
+  font-weight: var(--k-fw-label-md);
+  color: var(--k-on-surface-variant);
+}
+.k-v2cls-lines {
+  display: grid;
+  gap: var(--k-s-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+}
+.k-v2cls-lines li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--k-s-sm);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.k-v2cls-lines svg {
+  margin-top: var(--k-s-xs);
+  color: var(--k-on-surface-variant);
+}

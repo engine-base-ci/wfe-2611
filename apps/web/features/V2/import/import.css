@@ -1,0 +1,22 @@
+/* 取り込み（K-2005）。値は正本のトークンだけ */
+.k-v2imp-drop {
+  display: grid;
+  gap: var(--k-s-sm);
+  justify-items: center;
+  min-width: 0;
+  padding: var(--k-s-xl) var(--k-s-md);
+  border: var(--k-c-dialog-group-border);
+  border-style: dashed;
+  border-radius: var(--k-r-card);
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface-variant);
+  text-align: center;
+}
+.k-v2imp-drop-title {
+  margin: 0;
+  font-size: var(--k-text-h3);
+  line-height: var(--k-lh-h3);
+  font-weight: var(--k-fw-h3);
+  color: var(--k-on-surface);
+  overflow-wrap: anywhere;
+}
