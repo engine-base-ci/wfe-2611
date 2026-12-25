@@ -25,6 +25,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_scope_pending  # noqa: E402
+import ticket_rows  # noqa: E402  チケットの一覧は md から読む（道は ci_scope_pending が足す・K-1650）
 
 TOOLS_DIR = "apps/api/src/mcp/tools"
 OUT = "apps/api/src/mcp/tools/all.generated.ts"
@@ -322,10 +323,10 @@ def pending_ops(root: Path) -> tuple[set[str], str]:
     if err or not pending["tickets"]:
         return set(), err
     cat = root / "11_tickets/tickets.json"
-    if not cat.is_file():
+    if not cat.is_file() and not ticket_rows.is_here(str(cat)):
         return set(), ""   # 目録の無い作りものの木は外さない（ci_scope_pending と同じ）
     try:
-        rows = json.loads(cat.read_text(encoding="utf-8"))["tickets"]
+        rows = ticket_rows.read_json(str(cat))["tickets"]
     except (OSError, ValueError, KeyError) as e:
         return set(), f"11_tickets/tickets.json を読めない（{type(e).__name__}）"
     want = set(pending["tickets"])

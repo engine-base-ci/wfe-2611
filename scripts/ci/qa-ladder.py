@@ -29,6 +29,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tickets"))
+import ticket_rows  # noqa: E402  チケットの一覧は md から読む（K-1650）
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SPEC = ROOT / "07_qa/test-specs"
 DEFAULT_TICKETS = ROOT / "07_tasks/tickets.json"
@@ -174,10 +177,8 @@ def load_tasks(tickets: Path) -> dict[str, dict]:
         tasks = list(tasks.values())
     out = {t["id"]: t for t in tasks if "id" in t}
     # Kaname を作る仕事のチケット（11_tickets・D-128.117）も、行の担当として実在を確かめる
-    kn = ROOT / "11_tickets/tickets.json"
-    if kn.exists():
-        for t in json.loads(kn.read_text(encoding="utf-8")).get("tickets", []):
-            out.setdefault(t["id"], {"id": t["id"], "status": "done" if t.get("stage") == "完了" else "todo", "qa_rows": {}})
+    for t in ticket_rows.read_json(str(ROOT / "11_tickets/tickets.json"))["tickets"]:
+        out.setdefault(t["id"], {"id": t["id"], "status": "done" if t.get("stage") == "完了" else "todo", "qa_rows": {}})
     return out
 
 
