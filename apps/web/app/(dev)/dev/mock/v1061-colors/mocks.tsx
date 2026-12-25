@@ -15,4 +15,10 @@ export interface MockEntry {
 export const MOCKS: readonly MockEntry[] = [
   { id: "v1061-colors-palette", screen: "tickets", label: "選べる色 16：鍵ごとのタグ（丸＝濃い色・地＝淡い色・字＝濃い字）。明るい見た目と暗い見た目で見る", ticket: "K-1620" },
   { id: "v1061-colors-tag", screen: "tickets", label: "色のタグの形（1 つだけ）：大きさ 2 つ・状態と種別は丸・優先度は向きの矢印・マイルストーンは旗・グループ・追加項目の選択肢・長い名前", ticket: "K-1622" },
+  { id: "v1061-colors-list", screen: "tickets", label: "一覧のセル：種別・状態・優先度のタグ（会社が足した状態も同じ形）", ticket: "K-1623" },
+  { id: "v1061-colors-detail", screen: "tickets", label: "詳細の頭のタグと、項目の欄の状態・種別・優先度・マイルストーン", ticket: "K-1623" },
+  { id: "v1061-colors-select", screen: "tickets", label: "選ぶ欄：選んだ値と行が同じ色・同じ形", ticket: "K-1623" },
+  { id: "v1061-colors-band", screen: "tickets", label: "探す帯の状態の札：状態のマスタの並びと色・押した札 1 つ", ticket: "K-1623" },
+  { id: "v1061-colors-links", screen: "tickets", label: "つながりの行の状態（小さいタグ）", ticket: "K-1623" },
+  { id: "v1061-colors-claude", screen: "tickets", label: "Claude のカード：一覧のカードと 1 枚のカードも同じタグ", ticket: "K-1623" },
 ];

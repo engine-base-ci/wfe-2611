@@ -80037,7 +80037,13 @@
     "prog-overview",
     "room-overview",
     "list-normal",
-    "one-normal"
+    "one-normal",
+    "v1061-colors-list",
+    "v1061-colors-detail",
+    "v1061-colors-select",
+    "v1061-colors-band",
+    "v1061-colors-links",
+    "v1061-colors-claude"
    ],
    "depends_on": [
     "K-1621",
@@ -80045,6 +80051,9 @@
    ],
    "tests": [],
    "changes": [
+    "apps/web/app/(dev)/dev/mock/v1061-colors/k1623.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/render.tsx",
     "apps/mcp-ui/cards/list/model.ts",
     "apps/mcp-ui/cards/ticket/ticket-card.tsx",
     "apps/web/app/(dev)/dev/k/kselect/demo.tsx",
