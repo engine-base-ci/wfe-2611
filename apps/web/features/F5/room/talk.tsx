@@ -368,7 +368,7 @@ export function TalkBody({
       <ConvList items={convs} current={current} {...(onPick ? { onPick } : {})} {...(onNew ? { onNew } : {})} />
       <section className="k-room-chat" aria-label="会話">
         <ChatBar title={title} name={name} {...(onBack ? { onBack } : {})} />
-        {/* 流れるのは会話だけ。帯と書く欄は下に残る（K-1730） */}
+        {/* 流れるのは会話だけ。帯と書く欄は下に残る（K-1880） */}
         <div className="k-room-flow k-fixed-scroll">
           <p className="k-room-aside">{ROOM_ONLY}</p>
           {main ??

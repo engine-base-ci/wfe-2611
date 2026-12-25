@@ -35,7 +35,7 @@ export async function expectClosed(page: Page): Promise<void> {
   await expect(page.locator(".k-peek-backdrop")).toHaveCount(0);
 }
 
-/** 窓の中を下へ回して、中だけが動き、背の頁（頁全体と本文の箱・K-1730）は動かないかを数で返す */
+/** 窓の中を下へ回して、中だけが動き、背の頁（頁全体と本文の箱・K-1880）は動かないかを数で返す */
 export async function scrollInside(
   page: Page,
 ): Promise<{ inner: number; doc: number; headY0: number; headY1: number }> {

@@ -1,4 +1,4 @@
-// K-1730「題名・タブ・検索の段・右のパネルを固定し、中身だけをスクロールする」の画面の試験（実 Chrome・口は網の手前で差し替える）。
+// K-1880「題名・タブ・検索の段・右のパネルを固定し、中身だけをスクロールする」の画面の試験（実 Chrome・口は網の手前で差し替える）。
 //   どの画面も同じ見方：流れる箱を一番下まで送り、(1) 頁全体は流れない (2) 残す物は同じ位置に見えている (3) 中身は実際に動いた、の 3 つを見る。
 //   固定の待ちは使わない。検索の段は「はじめて開いた人」（覚えが無い）で開く
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -41,7 +41,7 @@ async function expectKept(page: Page, box: Locator, keep: Record<string, Locator
 }
 
 for (const width of [768, 1024, 1440]) {
-  test(`K1730-UI-001 幅 ${width} チケットの一覧：題名・タブ・検索条件・表の見出しは動かず、行だけが流れる`, async ({
+  test(`K1880-UI-001 幅 ${width} チケットの一覧：題名・タブ・検索条件・表の見出しは動かず、行だけが流れる`, async ({
     page,
   }) => {
     await page.addInitScript(() => window.localStorage.setItem("kaname.ticket-list.group", "none"));
@@ -58,7 +58,7 @@ for (const width of [768, 1024, 1440]) {
   });
 }
 
-test("K1730-UI-002 チケットの詳細：番号と題名と右のパネルは動かず、送ると「状態・担当者・期限」の 1 行が出る。先頭へ戻ると消える", async ({
+test("K1880-UI-002 チケットの詳細：番号と題名と右のパネルは動かず、送ると「状態・担当者・期限」の 1 行が出る。先頭へ戻ると消える", async ({
   page,
 }) => {
   const long = ticketDoc(...Array.from({ length: LONG }, (_, i) => TP(`本文 ${i + 1} 行目`)));
@@ -82,7 +82,7 @@ test("K1730-UI-002 チケットの詳細：番号と題名と右のパネルは�
   await expect(facts).toHaveCount(0);
 });
 
-test("K1730-UI-003 ナレッジ：左の木・ページの題名と操作は動かず、本文だけが流れる", async ({ page }) => {
+test("K1880-UI-003 ナレッジ：左の木・ページの題名と操作は動かず、本文だけが流れる", async ({ page }) => {
   const owner = await signupViaApi("株式会社ENGINE BASE");
   const long = pageDoc(...Array.from({ length: LONG }, (_, i) => KP(`本文 ${i + 1} 行目`)));
   await mockKnowledge(page, { pages: [pageInvoice({ body: { doc: long, text: "本文" } })] });
@@ -97,7 +97,7 @@ test("K1730-UI-003 ナレッジ：左の木・ページの題名と操作は動�
   await expectKept(page, main, { 題名: title, 左の木: page.locator('aside[aria-label="ナレッジの木"]') });
 });
 
-test("K1730-UI-004 AI の「話す」：頭のタブ・会話の一覧・書く欄は動かず、会話だけが流れる。開いた時は新しい行が見える", async ({
+test("K1880-UI-004 AI の「話す」：頭のタブ・会話の一覧・書く欄は動かず、会話だけが流れる。開いた時は新しい行が見える", async ({
   page,
 }) => {
   const t = await mockTalk(page);
@@ -115,7 +115,7 @@ test("K1730-UI-004 AI の「話す」：頭のタブ・会話の一覧・書く�
   });
 });
 
-test("K1730-UI-020 検索の段：はじめは閉じた 1 行（条件なし・言葉の欄・開く）。開くと欄が出て焦点は「畳む」に残り、読み直しても開いたまま。畳むと次も閉じた形", async ({
+test("K1880-UI-020 検索の段：はじめは閉じた 1 行（条件なし・言葉の欄・開く）。開くと欄が出て焦点は「畳む」に残り、読み直しても開いたまま。畳むと次も閉じた形", async ({
   page,
 }) => {
   await mockList(page);
@@ -136,7 +136,7 @@ test("K1730-UI-020 検索の段：はじめは閉じた 1 行（条件なし・�
   await expect(band(page).getByRole("button", { name: "検索条件を開く" })).toBeVisible();
 });
 
-test("K1730-UI-021 閉じた検索の段：効いている条件は札で見え、札を押すとその条件だけが外れる", async ({ page }) => {
+test("K1880-UI-021 閉じた検索の段：効いている条件は札で見え、札を押すとその条件だけが外れる", async ({ page }) => {
   await mockList(page);
   await open(page, "/tickets?view=all&parent=none&delegated=true");
   const chips = band(page).getByRole("group", { name: "効いている条件" });

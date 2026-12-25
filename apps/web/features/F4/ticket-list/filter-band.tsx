@@ -4,7 +4,7 @@
 //   状態＝すべて→stage_id と done を外す／完了以外→done=false／ほか→段の名前から stage_id。種別・担当者→並びの欄（kind_ids・assignee_ids）。優先度→priority（コンマ）。
 //   マスタに無くなった優先度の key は、マスタを読み終えたとき URL から外す（読めなかったときは外さない）。
 //   選ぶ物に無い種別・人の id は外さない（口は 0 件で返す・帯は「見つからない」の顔）。名前を読めないときは押せない形と「指定あり」（URL の id は口へ送る）。状態のマスタを読めないときは、その訳と「もう一度読む」も札の並びに出す（K-1623）
-//   開け閉め（K-1730）：useBandFold が覚え、閉じている間は効いている条件を conditionsOf（保存の小窓と同じ字）で札に出す
+//   開け閉め（K-1880）：useBandFold が覚え、閉じている間は効いている条件を conditionsOf（保存の小窓と同じ字）で札に出す
 //   useUrlExtra：URL の問い合わせから組を読み（形の外は cleanBand で落とす・落としたら URL も置き換える）、替えるときは history.replaceState
 //   マイルストーン（K-1495・D-128.212）：useMilestoneBand がマイルストーンのマスタ（useTicketMilestones・K-1493・鍵 MILESTONES_KEY＝作る面・詳細と同じ鍵で口を増やさない）を読み、
 //   FilterBar の choices.milestones・milestonesFailed と value.milestone・onChange のマイルストーンに渡す。選んだ id は URL の milestone_id（1 つ）。

@@ -66,7 +66,7 @@ export function RoomPage({
   mchat?: boolean;
   children: ReactNode;
 }) {
-  // 「話す」は会話だけが流れる（K-1730）
+  // 「話す」は会話だけが流れる（K-1880）
   const fixed = tab === "talk";
   return (
     <Toaster>

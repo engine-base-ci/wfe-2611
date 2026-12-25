@@ -178,7 +178,7 @@ export function PageView({
 }: PageViewProps) {
   return (
     <article className="k-f9-card" aria-labelledby="kn-title">
-      {/* 棚の名前・操作・題名は、本文を送っても上に残る（K-1730） */}
+      {/* 棚の名前・操作・題名は、本文を送っても上に残る（K-1880） */}
       <div className="k-f9-pin">
         <header className="k-f9-phead">
           <Place place={place} />

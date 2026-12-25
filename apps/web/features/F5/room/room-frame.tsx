@@ -30,7 +30,7 @@ export function RoomFrame({ tab, mobileChat = false, children }: RoomFrameProps)
   }, [tab]);
   const data = me.isSuccess ? me.data : undefined;
   const name = roomName(data);
-  // 「話す」は会話だけが流れる（K-1730）
+  // 「話す」は会話だけが流れる（K-1880）
   const fixed = tab === "talk";
   return (
     <ShellFrame

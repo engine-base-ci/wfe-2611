@@ -108,7 +108,7 @@ test("K252-UI-006 一覧・グループの一覧・横の詳細を 320・375・7
 });
 
 for (const path of PATHS) {
-  test(`K252-UI-007 ${path} 検索条件の箱（キャンバス List）：言葉の欄・かんたん・詳しく・状態の札・親子・種別・優先度・担当者・AI に任せている・畳む は使える（K-478・K-1446・K-1730）・分類・節目はグレーで押せない（D-145.9・分類・節目は選ぶ欄の disabled）。検索条件を保存は K-479 の試験が見る`, async ({
+  test(`K252-UI-007 ${path} 検索条件の箱（キャンバス List）：言葉の欄・かんたん・詳しく・状態の札・親子・種別・優先度・担当者・AI に任せている・畳む は使える（K-478・K-1446・K-1880）・分類・節目はグレーで押せない（D-145.9・分類・節目は選ぶ欄の disabled）。検索条件を保存は K-479 の試験が見る`, async ({
     page,
   }) => {
     const m = await mockList(page);
@@ -123,7 +123,7 @@ for (const path of PATHS) {
     await expect(box.getByRole("group", { name: "親子", exact: true })).toBeVisible();
     for (const t of ["種別", "優先度", "担当者", "AI に任せている"])
       await expect(box.getByRole("combobox", { name: t, exact: true }), t).toBeEnabled();
-    // 畳むは押せる（K-1730）。分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446・D-128.191）
+    // 畳むは押せる（K-1880）。分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446・D-128.191）
     await expect(box.getByRole("button", { name: "検索条件を畳む" })).toBeEnabled();
     for (const t of ["分類", "マイルストーン"])
       await expectHydratedDisabled(box.getByRole("combobox", { name: t, exact: true }), t);

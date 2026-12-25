@@ -160,7 +160,7 @@ test("K1410-UI-003 窓の中だけがスクロールする：背の頁が画面�
     await openState(page, id, 1440, 500);
     // 前提：背の頁が画面より長い（短ければ頁は回りようがなく、0 のままは何も確かめない）
     expect(
-      // 流れるのは頁全体か、本文の中の箱（K-1730）
+      // 流れるのは頁全体か、本文の中の箱（K-1880）
       await page.evaluate(() =>
         [
           document.documentElement,

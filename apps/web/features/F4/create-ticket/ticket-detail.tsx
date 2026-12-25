@@ -2,7 +2,7 @@
 // チケットの詳細（K-60 では読むだけ・道 /tickets/[id]）。K-226 でキャンバス TicketDetail の形にした：
 //   K-1454 で Notion の頁の作法に組み直した（answer=995d11b3a16a）：左の列 section.k-nsplit-main ＞ article.k-nticket に
 //   上の行（DetailTop：番号・コピー・作成・操作）→ 題名（h1.k-ntitle）→ 属性の並び（detail-props.tsx）→ 帯 → 本文 → 確認項目 → 結果の場所 →
-//   ゲストに見せる → 実行の記録 → 子チケット・つながりのカード（LinksEntry）。番号の行と題名は、中身を送っても上に残る（detail-pin.tsx・K-1730）。本文と結果の場所は detail-body.tsx。操作の入口は detail-entry-slots.tsx。
+//   ゲストに見せる → 実行の記録 → 子チケット・つながりのカード（LinksEntry）。番号の行と題名は、中身を送っても上に残る（detail-pin.tsx・K-1880）。本文と結果の場所は detail-body.tsx。操作の入口は detail-entry-slots.tsx。
 //   右にやり取りと AI のパネル（幅 380・detail-panel.tsx）。1023 以下はパネルを本文の下に回す。
 //   「確認項目を足す」の合図（kaname:f4:open-spec-add・K-573 が出す）は詳細の一番上で聞き、足す小窓を開くだけ（タブは替えない）。
 //   帯（承認と実行 K-162・AI に任せる K-62・渡し・保留）は属性の並びの下・本文の上。帯の中身は K-227（承認待ち）・K-228。

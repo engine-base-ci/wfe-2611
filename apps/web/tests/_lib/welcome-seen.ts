@@ -26,8 +26,8 @@ type SeenCookie = {
 type SeenOrigin = { origin: string; localStorage: { name: string; value: string }[] };
 type SeenState = { cookies: SeenCookie[]; origins: SeenOrigin[] };
 
-/** 検索の段（K-1730）を開いた人の覚え（features/F4/ticket-list/use-band-fold.ts と同じ名前と値）。製品は閉じた形から始まるが、
- *  帯の中身を見る試験は「前に開いた人」として開く。閉じた形から始まることは tests/k/k1730-fixed-frame.spec.ts が見る */
+/** 検索の段（K-1880）を開いた人の覚え（features/F4/ticket-list/use-band-fold.ts と同じ名前と値）。製品は閉じた形から始まるが、
+ *  帯の中身を見る試験は「前に開いた人」として開く。閉じた形から始まることは tests/k/k1880-fixed-frame.spec.ts が見る */
 export const BAND_OPEN = { name: "kaname.ticket-list.band", value: "open" } as const;
 const LOCAL_BASE = "http://127.0.0.1:3123";
 
