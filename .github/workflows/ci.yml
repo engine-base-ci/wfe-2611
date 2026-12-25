@@ -1,10 +1,10 @@
 # CI（K-1574・手で書いた定義。05_flow/build_testplan.py の出力ではない）。前の CI（tf-gate.yml・v3-gate.yml・cutcheck.yml・tf-events.yml）はこの定義に取り換えて外した。
 # 見るのは実装だけ：型・単体・統合・ビルド・セキュリティ の 5 つ。書類や進め方の検査（チケットの形・一覧・写しのずれ など）は入れない。
 # 必須の確かめにする組は、最後の ci の 1 つ（1 段目の関門と 2 段目の単体・統合が全部 success でなければ赤）。
-# 2 段で流す（K-1590）：
+# 2 つの段を同時に始める（K-1590 の 2 段を K-1890 で同時に。段の中身は同じ）：
 #   1 段目＝型・ビルド・セキュリティ（1 回だけ）＋差分から選んだ試験（select が選ぶ：木を読む単体・関わる単体・spec が呼ぶ検査の台本・関わる統合の spec）
-#   2 段目＝単体の全部と統合の全部。1 段目の関門（stage1）が緑の時だけ流れる。選び漏れはここで止まる。
-#   ci は 2 段目まで緑の時だけ緑（1 段目が赤なら 2 段目は流れず、ci は赤）。
+#   2 段目＝単体・統合・画面・道具の全部。1 段目の結果を待たない（画面を使う組は、組み立てた画面が要るので build だけを待つ）。選び漏れはここで止まる。
+#   ci は両方の段が全部緑の時だけ緑（どちらの段の赤でも・流れなかった組があっても、ci は赤）。
 # 権限は読むだけ・秘密は渡さない・台は GitHub の使い捨ての物だけ・部品は回ごとに入れる（前の回の物を使い回さない）。
 name: ci
 on:
@@ -174,7 +174,7 @@ jobs:
           retention-days: 7
 
 
-  # 1 段目の関門：ここが緑の時だけ 2 段目（単体の全部・統合の全部）が流れる
+  # 1 段目のまとめ：1 段目の組が全部緑か（必須の ci がこの結果を見る。2 段目はこれを待たない・K-1890）
   stage1:
     needs: [select, types, build, security, quick-scripts, quick-unit, quick-integration]
     if: ${{ always() }}
@@ -205,7 +205,7 @@ jobs:
             elif [ "$want" = "false" ]; then [ "$got" = "skipped" ] || bad=1
             else bad=1; fi
           done
-          [ "$bad" = 0 ] || { echo "::error::1 段目に赤がある。2 段目（全部）は流さない。赤の組のログを見て直す"; exit 1; }
+          [ "$bad" = 0 ] || { echo "::error::1 段目に赤がある。赤の組のログを見て直す（2 段目の赤も同じ回に出る）"; exit 1; }
 
   # ① 型
   types:
@@ -224,9 +224,6 @@ jobs:
 
   # ② 2 段目：単体（vitest の全部・本物の Postgres の上。12 組に分けて同時に）
   unit:
-    needs: [stage1]
-    # 上の段に skipped の組（選んだ試験を流さなかった時）があっても流す。流すのは 1 段目の関門が success の時だけ
-    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -271,9 +268,7 @@ jobs:
   # ③ 統合（本物のブラウザ・本物の口・本物の DB。組み立てた画面の上で、実測の秒数で均した 20 組に分けて同時に。
   #   同時に流せる組は 20 本まで（置き場の上限）なので、組を 20 より増やすと後ろの組が待って遅くなる。K-1577）
   integration:
-    needs: [stage1]
-    # 上の段に skipped の組（選んだ試験を流さなかった時）があっても流す。流すのは 1 段目の関門が success の時だけ
-    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
+    needs: [build]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -337,8 +332,7 @@ jobs:
   # 今まで CI に入っていなかった試験（K-1591）。赤を全部出すための組で、まだ必須の ci には入れていない（赤を直し切ってから入れる）。
   #   画面：tests/screens・tests 直下の 7 本・tests/fidelity（screens/qa-b の 2 本は上の統合の組と重なるが、そのまま流す）
   extra-playwright:
-    needs: [stage1]
-    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
+    needs: [build]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -401,8 +395,6 @@ jobs:
 
   #   道具：scripts/ci と .github/ci の python の unittest と node の *.test.mjs
   extra-tools:
-    needs: [stage1]
-    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -477,4 +469,4 @@ jobs:
             echo "- $kv" | tee -a "$GITHUB_STEP_SUMMARY"
             [ "${kv#*=}" = "success" ] || bad=1
           done
-          [ "$bad" = 0 ] || { echo "::error::赤の組がある（skipped は、1 段目が赤で 2 段目が流れなかった印）。赤の組のログを見て直す"; exit 1; }
+          [ "$bad" = 0 ] || { echo "::error::赤の組がある（skipped は、ビルドが赤で画面の試験が流れなかった印）。赤の組のログを見て直す"; exit 1; }
