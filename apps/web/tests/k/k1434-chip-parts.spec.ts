@@ -1,4 +1,4 @@
-// K-1434「v1.0.4 の部品：色の札と人の丸（components/k の tone.ts・chip.tsx・chip.css）と、下絵の置き場 /dev/mock/v104-controls（42 状態）を
+// K-1434「v1.0.4 の部品：色の札と人の丸（components/k の tone.ts・chip.tsx・chip.css）と、下絵の置き場 /dev/mock/v104-controls（43 状態）を
 //   本線に入れ、札と丸の値（角丸・余白・丸の大きさ）を正本のトークンに足す。メンバーの行の人の丸を人の色に」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。的：開発用の置き場 /dev/mock/v104-controls。部品は口を呼ばない。
 //   色の段の決め（何に・どの段）は tone.ts の 1 か所だけ（D-128.189・D-128.190）。画面に出す字と並びは下絵が正（写し .ticket-flow/out/v1.0.4/controls/shots/）。
@@ -42,6 +42,7 @@ const OWNER: Readonly<Record<string, string>> = {
   "list-filter-mine": "K-1446",
   "list-filter-assignee-open": "K-1446",
   "list-filter-kind-open": "K-1446",
+  "list-filter-custom-open": "K-1596",
   "list-filter-typing": "K-1400",
   "calendar-filter": "K-1447",
   "gantt-filter": "K-1448",
@@ -117,7 +118,7 @@ const mockRows = () => {
   ].map((m) => ({ id: m[1]!, screen: m[2]!, ticket: m[4]!, leaf: m[5]! }));
 };
 
-test("K1434-MK-001 状態の並びは 42 件で（v1.0.4 の節目の 6 状態を足した・K-1442 が運ぶ）、持ち主は切る段の表のとおり（ticket と leaf は同じ K-番号・重なり 0）", () => {
+test("K1434-MK-001 状態の並びは 43 件で（v1.0.4 の節目の 6 状態を足した・K-1442 が運ぶ・追加項目の絞り込みは K-1596）、持ち主は切る段の表のとおり（ticket と leaf は同じ K-番号・重なり 0）", () => {
   const rows = mockRows();
   const ids = rows.map((r) => r.id);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
@@ -181,7 +182,7 @@ test("K1434-TN-002 人の色：同じ id はいつも同じ段・段は 6 色（
 
 // ---- 描ける・はみ出さない ----
 
-test("K1434-UI-001 42 状態を幅 375・1440 で開く：どれも 200 で描け、横溢れ 0、口は 0 回。索引 /dev/mock/v104-controls は 42 の状態へのリンクを出す", async ({
+test("K1434-UI-001 43 状態を幅 375・1440 で開く：どれも 200 で描け、横溢れ 0、口は 0 回。索引 /dev/mock/v104-controls は 43 の状態へのリンクを出す", async ({
   page,
 }) => {
   test.setTimeout(180_000);
