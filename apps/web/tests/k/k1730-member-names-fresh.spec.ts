@@ -131,10 +131,10 @@ test("K1730-UI-001 外す：鈴木を外して一覧に戻ると、頁を読み�
     .getByRole("button", { name: "本人確認して外す", exact: true })
     .click();
   await expectArrived(page, /\/members$/);
-  expect(w.reads).toBe(1);
+  await expect.poll(() => w.reads).toBe(1);
   await backToList(page);
   await expectPeople(page, [SELF], [SUZUKI]);
-  expect(w.reads).toBe(2);
+  await expect.poll(() => w.reads).toBe(2);
 });
 
 test("K1730-UI-002 止める・戻す：止めると候補から消え、戻すとまた出る（どちらも頁を読み直さない）", async ({
@@ -252,5 +252,20 @@ test("K1730-UI-006 失敗したら読み直さない：止める口が 503 な�
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await backToList(page);
   await expectPeople(page, [SELF, SUZUKI]);
-  expect(w.reads).toBe(1);
+  await expect.poll(() => w.reads).toBe(1);
+});
+
+test("K1730-UI-007 後から参加した人：候補を読んだ後に参加した人は、1 分たって別の画面から一覧に戻ると、頁を読み直さなくても候補に出る。1 分のあいだは読み直さない", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const w = await start(page);
+  await expectPeople(page, [SELF, SUZUKI], ["中村 次郎"]);
+  // この画面では何も操作しない。別の PC で参加した
+  w.people = [...w.people, name(ID.kimura, "中村 次郎")];
+  await toMembers(page);
+  await page.clock.fastForward(61_000);
+  await backToList(page);
+  await expectPeople(page, [SELF, SUZUKI, "中村 次郎"]);
+  await expect.poll(() => w.reads).toBe(2);
 });

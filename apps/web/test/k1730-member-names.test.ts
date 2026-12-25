@@ -62,13 +62,17 @@ describe("K-1730 メンバーの名前の並びの読み直し", () => {
     qc.clear();
   });
 
-  it("K1730-UT-003 メンバーの一覧の口を読んで覚える所は、全部が決まりの鍵を使う", () => {
+  it("K1730-UT-003 メンバーの一覧の口を読んで覚える所は、全部が決まりの鍵と、覚えの長さの上限を使う", () => {
     const readers = filesWith(/"listMembers"|\bapi\.list(?:<[^()]*>)?\(\s*"members"/);
     expect(readers).toContain("features/F7/saved/use-list-names.ts");
     const loose = readers.filter(
       (f) => !NOT_CACHED.includes(f) && !SOURCES.find((s) => s.f === f)!.src.includes("@/lib/api/member-names"),
     );
     expect(loose).toEqual([]);
+    const endless = readers.filter(
+      (f) => !NOT_CACHED.includes(f) && !/staleTime: MEMBER_NAMES_FRESH_MS/.test(SOURCES.find((s) => s.f === f)!.src),
+    );
+    expect(endless, "覚えの長さに上限が無い").toEqual([]);
   });
 
   it.each(WRITES)("K1730-UT-004 %s を呼ぶ所は、通ったら名前の並びを読み直させる", (op) => {

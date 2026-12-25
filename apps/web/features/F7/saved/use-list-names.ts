@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { fieldsOfKinds, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import { call } from "@/lib/api/call";
-import { LIST_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
+import { LIST_MEMBER_NAMES_KEY, MEMBER_NAMES_FRESH_MS } from "@/lib/api/member-names";
 
 export interface NameItem {
   id: string;
@@ -57,7 +57,13 @@ async function readStages(): Promise<StageItem[]> {
 
 /** 人と種別の名前。読めないあいだ・読めなかったときは空（選びは「すべて」だけ）。enabled を省くと読む（K-479 の保存の小窓の呼び方） */
 export function useListNames(enabled = true): { people: readonly NameItem[]; kinds: readonly NameItem[] } {
-  const people = useQuery({ queryKey: MEMBERS_KEY, queryFn: readMembers, enabled, ...ONCE });
+  const people = useQuery({
+    queryKey: MEMBERS_KEY,
+    queryFn: readMembers,
+    enabled,
+    ...ONCE,
+    staleTime: MEMBER_NAMES_FRESH_MS,
+  });
   const kinds = useQuery({ queryKey: KINDS_KEY, queryFn: readKinds, enabled, ...ONCE });
   return { people: people.data ?? [], kinds: kinds.data ?? [] };
 }

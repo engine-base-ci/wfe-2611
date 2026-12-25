@@ -19,7 +19,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { MENTION_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
+import { MEMBER_NAMES_FRESH_MS, MENTION_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
 import { MAX_SAY, useBridge, type Agent, type Att } from "@/lib/agent";
 import { agentConversationSet, type AgentContext, type Effort } from "@/lib/auth/ext";
 import { toast } from "sonner";
@@ -323,7 +323,7 @@ export function Composer({
     queryKey: MENTION_MEMBER_NAMES_KEY,
     queryFn: () => api.list<{ id: string; display_name?: string; kind_id?: string }>("members", { limit: 200 }),
     enabled: mentionEnabled,
-    staleTime: 60_000,
+    staleTime: MEMBER_NAMES_FRESH_MS,
   });
   const candidates: Mention[] = useMemo(() => {
     if (mentionQ === null) return [];

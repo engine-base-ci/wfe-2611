@@ -4,7 +4,7 @@
 //   自分ではやり直さない（読めないときは小窓の「もう一度」で）
 import { useQuery } from "@tanstack/react-query";
 import { call } from "@/lib/api/call";
-import { REQUEST_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
+import { MEMBER_NAMES_FRESH_MS, REQUEST_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
 import { ONCE, SCOPES_KEY, readScopes } from "@/features/F4/create-ticket/ticket-shell";
 import { RequestCallError, SCREEN } from "./use-requests";
 
@@ -42,11 +42,18 @@ async function readMembers(): Promise<Choice[]> {
     .map((m) => ({ id: m.id, name: m.display_name }));
 }
 
+/** 前に読めた物があれば、読み直しに失敗してもそれで選べる */
 const stateOf = (q: { isError: boolean; data: unknown }): ChoicesState =>
-  q.isError ? "failed" : q.data === undefined ? "loading" : "ok";
+  q.data !== undefined ? "ok" : q.isError ? "failed" : "loading";
 
 export function useCreateChoices(open: boolean): CreateChoices {
-  const members = useQuery({ queryKey: REQUEST_MEMBER_NAMES_KEY, queryFn: readMembers, enabled: open, ...ONCE });
+  const members = useQuery({
+    queryKey: REQUEST_MEMBER_NAMES_KEY,
+    queryFn: readMembers,
+    enabled: open,
+    ...ONCE,
+    staleTime: MEMBER_NAMES_FRESH_MS,
+  });
   const scopes = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes(SCREEN), enabled: open, ...ONCE });
   const writable = new Set(scopes.data?.writable ?? []);
   return {
