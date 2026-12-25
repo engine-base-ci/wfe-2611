@@ -213,7 +213,7 @@ export interface FilterBandProps {
   /** 言葉の欄の初めの字（URL に載せない） */
   query?: string;
   onQuery: (q: string) => void;
-  head?: (fold: ReactNode) => ReactNode;
+  head?: (fold: ReactNode, word: ReactNode) => ReactNode;
   groups?: ReactNode;
   /** 帯のすぐ下に続ける物（一覧の「条件を組む」）。帯を閉じている間は隠す（組みかけの条件は残す） */
   below?: ReactNode;

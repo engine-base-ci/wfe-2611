@@ -189,7 +189,7 @@
   color: var(--k-primary);
   font-weight: var(--k-c-list-search-seg-item-fw);
 }
-/* 開いた形の言葉の欄：帯の最初の行の左の端（一覧は頭の行・カレンダーとガントは k-filter-top） */
+/* 開いた形の言葉の欄：帯の最初の行の左の端（一覧は頭の行・カレンダーとガントは k-list-search-row だけの行） */
 .k-list-search-row > .k-filter-q {
   flex: 0 1 calc(var(--k-c-filter-fields-column-width) * 2);
   min-width: 0;

@@ -260,7 +260,7 @@ export function FilterBar({
       {head ? (
         head(fold, word)
       ) : (
-        <div className="k-list-search-row k-filter-top">
+        <div className="k-list-search-row">
           {word}
           {fold}
         </div>
