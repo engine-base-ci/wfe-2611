@@ -147,7 +147,6 @@ function GroupCard({ d, open, menu, onToggle, emptyText, pending, acts, inv = {}
                       roleBusy: acts.busy === key,
                       href: acts.hrefOf(r),
                       suspended: acts.suspended.has(r.id),
-                      group: d.name,
                     }
                   : {})}
                 {...invActs}
@@ -294,7 +293,7 @@ export function MembersPage({
               />
             ))}
             <p className="k-inv-sub">
-              「⋯」から：グループを移す・兼ねる・一時的に止める・ワークスペースから外す（外すときは担当しているチケットの引き継ぎ先を選ぶ）
+              人を押すと詳細が開く（グループを移す・兼ねるもそこで）。「⋯」から：一時的に止める・ワークスペースから外す（外すときは担当しているチケットの引き継ぎ先を選ぶ）・詳細を見る
             </p>
           </>
         )}
