@@ -279,7 +279,7 @@ export function setupAdmin(): AdminHarness {
       await h.one<{ id: string }>(
         `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, due_on, completed_at, completed_by, updated_at)
          values ($1, $2, '', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null),
-                 (select id from ticket_stages where tenant_id = $1 and key = 'doing'), '試験のチケット', $3, $3,
+                 (select id from ticket_stages where tenant_id = $1 and key = case when $4 then 'done' else 'doing' end), '試験のチケット', $3, $3,
                  ${o.dueSql ?? "null"}, case when $4 then now() end, case when $4 then $3::uuid end, now() - make_interval(days => $5))
          returning id`,
         [w.tenantId, o.scope ?? w.eg, o.assignee.id, o.completed ?? false, o.staleDays ?? 0],
