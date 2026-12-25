@@ -22,12 +22,13 @@ import { useEditCredential } from "./edit-credential";
 import { useRemoveCredential } from "./remove-credential";
 import { toItem, type CredentialAnswer, type CredentialRow, type Layer } from "./to-item";
 import { CredentialsBody, CredentialsHead } from "./views";
+import { loginHref } from "@/lib/auth/login-href";
 
 const SCREEN = "credentials";
 /** 預けると通す段（はじめの設定の「4. ログイン情報」・D-089） */
 const CREDENTIAL_STEP = 4;
 const PATH = "/settings/credentials";
-const loginUrl = (): string => `/login?next=${encodeURIComponent(PATH)}`;
+const loginUrl = (): string => loginHref(PATH);
 /** 確かめている・コード待ちの間の読み直しの間（答えが来てから数える） */
 const POLL_MS = 3_000;
 

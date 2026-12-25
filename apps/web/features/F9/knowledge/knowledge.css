@@ -108,7 +108,8 @@
   font-size: var(--k-text-body-sm);
   cursor: pointer;
 }
-.k-f9-switch button[aria-pressed="true"] {
+/* いまの面（部品は role="tab" の aria-selected を付ける・K-1640） */
+.k-f9-switch button[aria-selected="true"] {
   border-color: var(--k-line);
   background: var(--k-card);
   color: var(--k-on-surface);

@@ -1,11 +1,14 @@
 "use client";
-// 段 10 の下絵：木の操作と「…」メニューの 5 状態（K-684・下絵 v2 に無かった物を足した・字は仮）。
+// 段 10 の下絵：木の操作と「…」メニューの 5 状態（K-684・下絵 v2 に無かった物を足した・字は仮）と、
+//   ページを足した直後の 1 状態（K-1599・kn-added：親のフォルダが開き、木に新しいページが「下書き」の印で出る）。
 //   外枠付きの描き方は render-knowledge.tsx の物を使う。本文は段 5 の DocView（K-670 の INVOICE_DOC）
 import type { ReactNode } from "react";
+import type { Doc } from "@kaname/contracts";
 import { AddDialog, DeleteDialog, MoveDialog, VersionsDialog } from "@/features/F9/knowledge/tree-ops";
 import { DocView } from "@/features/F4/doc/editor";
-import { PageView } from "@/features/F9/knowledge/page-views";
+import { PageEdit, PageView } from "@/features/F9/knowledge/page-views";
 import { EXPENSE, INVOICE, INVOICE_DOC, PLACE, treeFor } from "@/features/F9/knowledge/samples";
+import type { TreeData, TreeNode } from "@/features/F9/knowledge/types";
 import type { Theme } from "@/lib/theme";
 import { KnowledgeFrame } from "./frame";
 import { ADMIN_TAKA, expense } from "./render-knowledge";
@@ -39,9 +42,42 @@ function invoice(theme: Theme, o: { moreOpen?: boolean; dialog?: ReactNode }): R
   );
 }
 
-/** K-684 が描く 5 つの状態。持っていない id は null */
+// K-1599：足したばかりのページ（会社 › 経理 の中・まだ書き終えていない＝「下書き」の印・本文は空）
+const NEW_PAGE = { id: "p-new", title: "お詫びのメールの決まり" } as const;
+const NEW_DOC: Doc = { type: "doc", content: [] };
+/** 見本の木の「経理」を開き、その中に足したばかりのページを「下書き」の印で足す（見本の木は書き替えない） */
+function withNewPage(data: TreeData): TreeData {
+  const add = (n: TreeNode): TreeNode =>
+    n.kind === "folder" && n.id === "f-keiri"
+      ? { ...n, open: true, children: [...n.children, { kind: "page", ...NEW_PAGE, mark: "draft" }] }
+      : n;
+  return { ...data, companyNodes: data.companyNodes.map(add) };
+}
+
+function added(theme: Theme): ReactNode {
+  return (
+    <KnowledgeFrame
+      theme={theme}
+      viewer="taka"
+      path={["会社", "経理", NEW_PAGE.title]}
+      tree={{ data: withNewPage(treeFor("taka")), current: NEW_PAGE.id, admin: ADMIN_TAKA }}
+    >
+      <PageEdit
+        place={PLACE.invoice}
+        title={NEW_PAGE.title}
+        desc=""
+        saved="自動で保存しました（10:42）"
+        doc={NEW_DOC}
+      />
+    </KnowledgeFrame>
+  );
+}
+
+/** K-684 が描く 5 つの状態と、K-1599 が描く 1 つの状態。持っていない id は null */
 export function renderTreeOps(id: string, theme: Theme): ReactNode | null {
   switch (id) {
+    case "kn-added":
+      return added(theme);
     case "kn-more":
       return invoice(theme, { moreOpen: true });
     case "kn-add":

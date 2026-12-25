@@ -12,7 +12,7 @@ export interface AiConnectionsDeps {
   appPool: pg.Pool;
 }
 
-/** 口の答えの 1 つのつなぎ（鍵ちょうど 6）。管理者の一覧は member を足す（鍵ちょうど 7） */
+/** 口の答えの 1 つのつなぎ（鍵ちょうど 7・confirm_mode は K-1601）。管理者の一覧は member を足す（鍵ちょうど 8） */
 export interface Conn {
   id: string;
   client: { name: string; host: string; kind: string };
@@ -20,6 +20,8 @@ export interface Conn {
   created_at: string;
   last_used_at: string | null;
   working: boolean;
+  /** つなぎの確かめのしかた（K-1601）：ask＝毎回確かめる・all＝全部許可。知らない値は ask */
+  confirm_mode: "ask" | "all";
   member?: { id: string; name: string; mine: boolean };
 }
 
@@ -64,6 +66,7 @@ function toConn(raw: unknown, withMember: boolean): Conn {
     created_at: iso(r["created_at"]) ?? "",
     last_used_at: iso(r["last_used_at"]),
     working: r["working"] === true,
+    confirm_mode: r["confirm_mode"] === "all" ? "all" : "ask",
   };
   if (!withMember) return conn;
   const m = part(r, "member");

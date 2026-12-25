@@ -218,7 +218,12 @@ export function setupAdmin(): AdminHarness {
   h.failMailTo = failMailTo;
   h.ready = async () => {
     loading ??= (async () => {
-      if (!existsSync(HOOKS_FILE)) return;
+      // 無いファイルは読み飛ばさずに止める（読み飛ばすと口が 501 のままになり、試験は原因の見えない形で落ちる・K-1598）
+      const must = (file: string): string => {
+        if (!existsSync(file)) throw new Error(`[admin.harness] hooks のファイルが無い：${file}`);
+        return file;
+      };
+      must(HOOKS_FILE);
       const d = {
         appPool: h.f.pool,
         repo: await createRepository(h.f.pool),
@@ -232,7 +237,7 @@ export function setupAdmin(): AdminHarness {
       // 招く口の並び（K-419）・層の一覧（K-803 の hooks）・グループの一覧 listScopes（K-60 の hooks/tickets.ts）・承認待ちの並び listApprovalQueue（hooks/approve-complete.ts・K848-API-009）も同じ文書で読む（試験が「足した後に別の GET で読み直す」とき）
       for (const name of ["workspace-invitations", "f10-layers", "tickets", "approve-complete"]) {
         const file = join(HERE, "..", "..", "..", "src", "hooks", `${name}.ts`);
-        if (existsSync(file)) Object.assign(hooks, ((await import(file)) as { register: HookModule }).register.make(d));
+        Object.assign(hooks, ((await import(must(file))) as { register: HookModule }).register.make(d));
       }
     })();
     await loading;

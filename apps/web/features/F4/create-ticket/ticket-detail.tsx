@@ -172,7 +172,7 @@ function DetailBody({
     return (
       <>
         <PeekMore at={moreAt} />
-        {layout === "side" ? <Loading /> : <DetailSkeleton />}
+        {layout === "side" ? <Loading place="detail" /> : <DetailSkeleton />}
       </>
     );
   // 名前は読めてから AI と話す・AI のタブを出す（読み中・失敗の間も本文は出す・K138-SH-021）

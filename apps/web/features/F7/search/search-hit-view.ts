@@ -46,11 +46,16 @@ export function hitViewOf(hit: ApiHit): SearchHitView {
   const href = hrefOf(hit.url);
   const base = { id: hit.id, kind: hit.kind, title: hit.title, ...(href ? { href } : {}) };
   if (hit.kind === "ticket") {
-    const [lead, stage] = splitSnippet(hit.snippet);
+    // 1 行目は「番号・段の名前」、本文だけで当たった物は 2 行目に前後の抜き書き（K-1610・D-193.1）
+    const cut = hit.snippet.indexOf("\n");
+    const head = cut < 0 ? hit.snippet : hit.snippet.slice(0, cut);
+    const excerpt = cut < 0 ? "" : hit.snippet.slice(cut + 1).trim();
+    const [lead, stage] = splitSnippet(head);
     return {
       ...base,
       ...(lead ? { lead } : {}),
       ...(stage ? { tag: { label: stage, color: colorOf(hit) } } : {}),
+      ...(excerpt ? { snippet: excerpt } : {}),
     };
   }
   if (hit.kind === "decision") {

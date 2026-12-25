@@ -191,6 +191,8 @@ order by r.relname, a.attname`,
     knowledge_page_versions: { kind: "draft" },
     // 会社の人が書く頼みの言葉は会社の側（side の候補の先頭は guest・方針 client_request_messages_staff_write は side = 'company' だけ・K-892）
     client_request_messages: { side: "company" },
+    // モデルのマスタは次元が必須（既定なし・K-1612）。足す見本は building（既定）の 1 行
+    embedding_models: { dim: 768 },
   };
   const defaultOf = (x: Col): unknown => {
     if (x.type === "boolean") return false;
@@ -328,7 +330,12 @@ order by r.relname, a.attname`,
       if (!existingKey) await c.query(`insert into "${t}" (key, label) values ('seed', 'seed') on conflict do nothing`);
       const k = existingKey ?? "seed";
       masterKey.set(t, k);
-      out[t] = { visible: k, hiddenLayer: null, other: k, insert: () => ({ key: `k9-${rnd()}`, label: "x" }) };
+      out[t] = {
+        visible: k,
+        hiddenLayer: null,
+        other: k,
+        insert: () => ({ key: `k9-${rnd()}`, label: "x", ...(INSERT_AS[t] ?? {}) }),
+      };
       continue;
     }
     if (!hasTenant(t)) {

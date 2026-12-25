@@ -4,11 +4,11 @@
 //     選んだ値は列と同じくこのブラウザ（localStorage）に覚える（口は足さない）。覚えた値が「なし」でなければ「親子」。
 //     読めない・書けないときは「親子」のまま動く（エラーは出さない）。最初の描画の前に読む（覚えた「なし」で木の読みを 1 回走らせない）。
 //   スマホの幅（767 以下）：木の一覧は題名の列を選ぶ印のすぐ後に出す（字下げ・子の数・絞り込みの外の札が横に送らずに見える）
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
+import { usePhone } from "@/lib/use-phone";
 
 export type ListGroup = "family" | "none";
 export const GROUP_STORAGE = "kaname.ticket-list.group";
-const PHONE = "(max-width: 767px)";
 
 function readGroup(): ListGroup {
   try {
@@ -40,13 +40,5 @@ export function useListGroup(): { group: ListGroup; setGroup: (g: ListGroup) => 
 
 /** スマホの幅（767 以下）か。サーバーで描くときと最初の描画は広い幅、描いた後に今の幅に替える */
 export function usePhoneWidth(): boolean {
-  const [phone, setPhone] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia(PHONE);
-    const on = () => setPhone(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return phone;
+  return usePhone() ?? false;
 }

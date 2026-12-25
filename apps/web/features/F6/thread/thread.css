@@ -151,11 +151,46 @@
   font-size: var(--k-text-label-md);
   font-weight: var(--k-fw-label-md);
 }
+/* 本文は吹き出し（チャットの形・K-1579）：ほかの人は白い箱に細い縁・自分の書き込みは色の付いた箱で右に寄せる。
+   箱の幅は字の長さなり（行いっぱいには伸ばさない）。白いパネルの上でも灰の地の上でも見分けが付くよう、白い箱には縁を付ける */
 .k-talk-body {
-  margin: 0;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--k-s-xs) 0 0;
+  padding: var(--k-s-sm) var(--k-s-md);
+  border: var(--k-c-approvals-card-border);
+  border-radius: var(--k-r-card);
+  background: var(--k-card);
   line-height: var(--k-lh-body);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+.k-talk-post[data-own] {
+  flex-direction: row-reverse;
+}
+.k-talk-post[data-own] .k-talk-post-head,
+.k-talk-post[data-own] .k-talk-acts {
+  justify-content: flex-end;
+}
+.k-talk-post[data-own] .k-talk-body {
+  margin-left: auto;
+  border-color: transparent;
+  background: var(--k-primary-soft);
+}
+.k-talk-post[data-own] .k-talk-more-btn {
+  margin-left: 0;
+}
+/* 自分の書き込みは、吹き出しの上下の字（引用・一緒に残った変更・知らせた人）も右にそろえる */
+.k-talk-post[data-own] .k-talk-changes {
+  justify-content: flex-end;
+}
+.k-talk-post[data-own] .k-talk-post-main > .k-talk-sub {
+  text-align: right;
+}
+.k-talk-post[data-own] .k-talk-quote {
+  width: fit-content;
+  margin-left: auto;
 }
 .k-talk-mention {
   padding: 0 var(--k-s-xs);
@@ -225,8 +260,11 @@
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
+/* 更新の記録は、書き込みの吹き出しと見分けが付くよう、中央に寄せた小さな 1 行（チャットの知らせの行・K-1579） */
+.k-talk-line {
+  justify-content: center;
+}
 .k-talk-line > span:not(.k-talk-avatar) {
-  flex: 1;
   min-width: 0;
 }
 .k-talk-line b {

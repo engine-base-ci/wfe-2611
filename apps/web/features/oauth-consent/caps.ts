@@ -87,6 +87,23 @@ export const connectHeading = (clientName: string): string => `${clientName} を
 export const BAD_HEADING = "AI を Kaname につなぐ";
 export const STEP_UP_REASON = "Claude をつなぐ前に、本人か確かめます";
 
+// K-1601 つなぐ時の確かめのしかた（つなぎごと・既定は毎回確かめる）。値は口の体 confirm_mode と同じ 2 つ
+export type ConfirmMode = "ask" | "all";
+export const DEFAULT_MODE: ConfirmMode = "ask";
+export const MODE_LEGEND = "Claude が変える前に";
+export const MODE_CHOICES: readonly { value: ConfirmMode; label: string; detail: string }[] = [
+  {
+    value: "ask",
+    label: "毎回確かめる（今まで）",
+    detail: "作る・直す・消す・人を招くは、確かめのカードであなたが押してから進みます",
+  },
+  { value: "all", label: "全部許可", detail: "確かめのカードを出さずに、そのまま進めます" },
+];
+/** 全部許可を選んだ時だけ出す知らせ（切り替えは無いので「取り消せます」と書く） */
+export const MODE_ALL_WARN =
+  "消すことと人を招くこと（相手にメールが届く）も、あなたに確かめずに進めます。このつなぎだけに効き、自分の設定 › つないだ AI で取り消せます";
+export const isConfirmMode = (v: string): v is ConfirmMode => v === "ask" || v === "all";
+
 export type Role = "admin" | "manager" | "member" | "viewer";
 const ROLES: readonly string[] = ["admin", "manager", "member", "viewer"];
 /** 閲覧のみの役割で押せない 7 つ（下絵の OFF_VIEWER・道具ごとの本当の断りは口の op.ts・K-1516） */

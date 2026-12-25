@@ -3,13 +3,6 @@
 .k-page.k-me-page.k-f9s-page {
   max-width: none;
 }
-/* 共通のタブ（components/k の .k-tab[data-selected]）は、今の版の部品が付ける属性（data-active・aria-selected）と合っておらず、
-   選んだ形が出ない（前からの物・PM に報告）。下絵ではこの画面の中だけ、同じ値で選んだ形を出す */
-.k-f9s-page .k-tab[aria-selected="true"] {
-  color: var(--k-primary);
-  border-bottom-color: var(--k-primary);
-  font-weight: var(--k-fw-h3);
-}
 .k-f9s-hint {
   margin: 0;
   font-size: var(--k-text-body-sm);

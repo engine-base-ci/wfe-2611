@@ -4,6 +4,7 @@
 //   絞り込めるのは選ぶ型（select・multi_select）だけ。文字・数・金額・日付・チェックは絞り込みに出さない（列には出せる）。
 //   URL の欄 cf は口 listTickets の cf と同じ字：`<項目の id>:<選択肢の id>[:<選択肢の id>…]` を項目ごとにコンマ。項目 8 つ・選択肢 8 つまで。
 //   表に足す列は項目の id の並び（端末の覚え CUSTOM_COLUMNS_STORAGE・既定は無し）。口には cf_fields=<id>,<id> で送る（20 個まで）
+import { FIELD_TYPE_KEYS } from "../../F9/settings/fields-shape";
 import { isUuid } from "@kaname/contracts";
 
 export type CustomFieldType =
@@ -41,16 +42,7 @@ export const CF_FIELD_MAX_NOTE = `${CUSTOM_FIELDS_LABEL}で絞れるのは ${CF_
 /** 欄を描けない追加項目の絞り込みの字（マスタを読んでいる間・読めなかったとき） */
 export const CF_UNSHOWN_LABEL = `${CUSTOM_FIELDS_LABEL}：指定あり`;
 
-const TYPES: readonly string[] = [
-  "short_text",
-  "long_text",
-  "number",
-  "money",
-  "date",
-  "select",
-  "multi_select",
-  "check",
-];
+const TYPES: readonly string[] = FIELD_TYPE_KEYS;
 const FILTER_TYPES: readonly string[] = ["select", "multi_select"];
 
 /** 絞り込める追加項目か（選ぶ型で、選択肢が 1 つ以上） */

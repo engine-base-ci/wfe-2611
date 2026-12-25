@@ -214,6 +214,7 @@ export function Post({ post: p, onStar, starBusy, onQuote, menuSlot, decideSlot,
   return (
     <article
       className="k-talk-post"
+      data-own={p.menu === "own" || undefined}
       data-new={p.isNew || undefined}
       aria-label={`${p.who.name} ${p.time}`}
       {...(anchorId ? { id: anchorId, tabIndex: -1 } : {})}

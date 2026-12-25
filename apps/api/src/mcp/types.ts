@@ -89,10 +89,15 @@ export interface McpTool {
 
 export type McpPrincipalState = "member_suspended" | "workspace_stopped" | "workspace_suspended";
 
+/** つなぎの確かめのしかた（K-1601・oauth_grants.confirm_mode）：ask＝毎回確かめる・all＝全部許可（確かめのカードで止めない） */
+export type McpConfirmMode = "ask" | "all";
+
 export interface McpPrincipal {
   resolved: Resolved;
   clientId: string;
   clientName: string;
+  /** 効かせるのは server.ts の 1 か所だけ（道具の葉は読まない） */
+  confirmMode: McpConfirmMode;
   /** 無ければふつう（A6） */
   state?: McpPrincipalState;
 }

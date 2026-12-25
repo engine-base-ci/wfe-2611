@@ -3780,7 +3780,6 @@
     "apps/web/app/(dev)/dev/ai-settings/**"
    ],
    "tests": [
-    "apps/web/tests/screens/clone-chat.spec.ts",
     "apps/web/tests/k/k725-memory-ui-retire.spec.ts",
     "apps/web/test/k725-memory-ui-retire.test.ts"
    ]
@@ -9480,6 +9479,195 @@
    "tests": [
     "apps/api/test/features/F10/k1573-me-effective-role.test.ts"
    ]
+  },
+  {
+   "paths": [
+    "scripts/ci/int_split.mjs",
+    ".github/ci/new-ci/integration-times.tsv",
+    ".github/workflows/ci.yml"
+   ],
+   "tests": [
+    "apps/web/test/k1577-int-split.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "scripts/ci/ci_select.mjs",
+    ".github/workflows/ci.yml",
+    ".github/ci/new-ci/pg-up.sh"
+   ],
+   "tests": [
+    "apps/web/test/k1590-ci-two-stage.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/ticket-body.ts",
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/tools/find.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1600-ticket-body-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261224093000_oauth_confirm_mode.sql",
+    "packages/auth/src/oauth/confirm-mode.ts",
+    "packages/auth/src/oauth/consent.ts",
+    "packages/auth/src/oauth/resource.ts",
+    "apps/api/src/hooks/oauth-consent.ts",
+    "apps/api/src/mcp/server.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/types.ts",
+    "apps/api/src/mcp/tools/tickets.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1601-confirm-mode.test.ts",
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/mcp/org-invite.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261224093000_oauth_confirm_mode.sql",
+    "apps/api/src/features/F10/ai/connections.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/ai-connections.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261224080400_ticket_updated_at_touch.sql",
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/tools/thread.ts",
+    "apps/api/src/hooks/ticket-timeline.ts",
+    "apps/api/src/hooks/ticket-timeline-seen.ts",
+    "apps/api/src/hooks/ticket-message-post.ts",
+    "apps/api/src/hooks/ticket-message-edit.ts",
+    "apps/api/src/hooks/delegate.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1604-ticket-updated-at.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/tools/find.ts",
+    "apps/api/src/mcp/tools/records.ts",
+    "apps/api/src/mcp/tools/run.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1606-cards.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/app/(work)/settings/**",
+    "apps/web/app/(work)/workspace/**",
+    "apps/web/app/(work)/account/**",
+    "apps/web/app/(app)/settings/**",
+    "apps/web/app/(outside)/mfa-setup/**",
+    "apps/web/app/(outside)/oauth/**",
+    "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/signed-in-layout.tsx",
+    "apps/web/lib/auth/login-href.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1607-settings-login-next.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/tools/tickets_batch.ts",
+    "apps/api/src/mcp/ticket-labels.ts",
+    "apps/api/src/mcp/tools/client_requests.ts",
+    "apps/api/src/mcp/tools/handover.ts",
+    "apps/api/src/mcp/tools/all.generated.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1608-tickets-batch.test.ts",
+    "apps/api/test/mcp/k1608-tickets-batch-db.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/cards/confirm/confirm-batch.ts",
+    "apps/mcp-ui/cards/confirm/confirm-shape.ts",
+    "apps/mcp-ui/cards/confirm/confirm-kinds.ts",
+    "apps/mcp-ui/cards/confirm/confirm-card.tsx",
+    "apps/mcp-ui/cards/confirm/use-confirm-card.ts"
+   ],
+   "tests": [
+    "apps/mcp-ui/test/k1608-confirm-batch.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/contracts/src/markdown.ts",
+    "packages/contracts/src/link-policy.ts",
+    "apps/api/src/mcp/ticket-body.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1609-markdown-body.test.ts",
+    "apps/web/test/k568-markdown.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/embedding.ts",
+    "apps/api/src/features/F3/embedding/**",
+    "packages/db/migrations/20261224120000_bridge_embeddings.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F3/k1613-embedding.test.ts",
+    "packages/db/test/k1613-bridge-embeddings.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/embed/**"
+   ],
+   "tests": [
+    "apps/bridge/test/k1613-model-fetch.test.ts",
+    "apps/bridge/test/k1613-engine.test.ts",
+    "apps/bridge/test/k1613-embed-worker.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/search.ts",
+    "apps/api/src/features/F7/search/**",
+    "apps/api/src/mcp/tools/find.ts",
+    "08_api/openapi.yaml"
+   ],
+   "tests": [
+    "apps/api/test/features/F7/search-hybrid.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261224101500_ticket_start_default_paths.sql",
+    "apps/api/src/features/F11/requests/accept.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F11/k1631-accept-start.test.ts",
+    "apps/api/test/features/F11/client-requests-accept.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261224101500_ticket_start_default_paths.sql",
+    "apps/api/src/features/F4/create-ticket/hooks.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/k1631-duplicate-children-start.test.ts",
+    "apps/api/test/features/F4/ticket-duplicate-children.test.ts",
+    "apps/api/test/features/F4/ticket-duplicate.test.ts"
+   ]
   }
  ],
  "reads_ok": {
@@ -10086,6 +10274,17 @@
   "apps/api/test/features/F10/k1567-file-url.test.ts": "apps/api/src の .ts を字で読み、signUrl を呼ぶファイルが 7 つで、どれも共通の関数 filesUrl を通すかを照らす（K1567-API-014）。ファイルは書かない・K-1567",
   "apps/web/test/k1569-spec-count-refetch.test.ts": "字の検査（K1569-SH-001〜003）が apps/web/features の use-test-specs.ts・use-delegate.ts・spec-add-only.tsx を readFileSync で字として読み、ticketKey と fetchLatest の import と、詳細の欄と足す小窓だけの形が qc つきで足す・外すを呼ぶことを見る。@kaname/web の中（apps/web）・K-1569",
   "apps/web/test/k1570-template-ghost.test.ts": "features/F4/create-ticket/create-body の ghostTemplate・initialBody・bodyOnKindChange・onBodyEdit・dismissTemplate・hasGhost・toCreateBody を import して呼ぶだけ（repo のファイルは読まない）・K-1570",
+  "apps/web/test/k1576-loading-shape.test.ts": "components/k/skeleton の LoadingBody・PageLoading を import してサーバーで描き、同じ所の skeleton.css を readFileSync で字として読む（LIB-003）。features/F12 の ops・ops2・ops-plan-mcp を readdirSync でたどり *-screen.tsx を字として読んで、待つ間に何も描かずに返す所が無いことを見る（LIB-004）。@kaname/web の中（apps/web）・K-1576",
+  "apps/web/tests/k/k1576-loading-placement.spec.ts": "K1576-UI-900 が apps/web/app の (work)・(app)・(ops) を readdirSync でたどって page.tsx の道を集め、測る道の表と突き合わせる（中身は読まない）。appendFileSync は K1576_REPORT を渡したときだけ測った値をその道に書き足す（repo のファイルは読まない）。@kaname/web の中（apps/web）・実ブラウザの試験は web の組が流す・K-1576",
+  "apps/api/test/mcp/k1600-ticket-body-shape.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1530 と同じ形）・K-1600",
+  "apps/api/test/mcp/k1601-confirm-mode.test.ts": "k1526.kit.ts の土台（口の hooks とチケットの道具 apps/api/src/mcp/tools/tickets.ts）と mcp.harness.ts の土台（MCP の口 apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts）を試験の本体で動的 import で読む（準備で読まない形・K-1526・K-1604 と同じ形）・K-1601",
+  "apps/api/test/mcp/k1604-ticket-updated-at.test.ts": "k1526.kit.ts の土台に、口の hooks（apps/api/src/hooks の ticket-timeline・ticket-timeline-seen・ticket-message-post・ticket-message-edit・delegate）とやり取りの道具 apps/api/src/mcp/tools/thread.ts を試験の本体で動的 import で読む（準備で読まない形・K-1526 と同じ形）・K-1604",
+  "apps/api/test/mcp/k1606-cards.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1532 の run-tools.test.ts と同じ形）・K-1606",
+  "apps/web/tests/k/k1607-settings-login-next.spec.ts": "K1607-UI-900 が apps/web/app の設定の画面の置き場を readdirSync・statSync・existsSync で数え、layout.tsx の有無と page.tsx の道を道の表と突き合わせる・実ブラウザの試験は web の組が流す・K-1607",
+  "apps/api/test/mcp/k1608-tickets-batch.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate,ticket-labels}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1606 の k1606-cards.test.ts と同じ形）・K-1608",
+  "apps/api/test/mcp/k1608-tickets-batch-db.test.ts": "道具の本体 apps/api/src/mcp/tools/tickets_batch.ts を試験の本体で動的 import で読む（k1526.kit.ts の道具の読み方と同じ形）・K-1608",
+  "apps/api/test/mcp/k1609-markdown-body.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/{tickets,find}.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1600 と同じ形）・K-1609",
+  "apps/api/test/features/F7/search-hybrid.test.ts": "MCP の道具 apps/api/src/mcp/tools/find.ts を試験の本体で動的 import で読み（K-1610 の K1610-API-010 と同じ形）、契約 08_api/openapi.yaml の search の 200 の形を字で読む（data_links で結ぶ）・K-1614",
   "packages/db/test/k1632_order_free.test.ts": "packages/db/migrations の全部（運営の会社に行を置く文を拾う）・packages と apps の src と test の全部（会社を直に全部消す文が無いか）・.github/workflows/ci.yml（関わる単体の試験を組に分けているか）・vitest.config.ts（直列で流すか）・apps/api/test と packages/db/test の試験の全部（外枠の口を呼ぶ試験が準備で片付けを通すか）を読む。DB を使う試験なので db の組で流れ、2 段目の単体の全部では必ず流れる・K-1632"
  },
  "web_select": {

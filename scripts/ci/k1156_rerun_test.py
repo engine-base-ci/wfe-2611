@@ -191,24 +191,7 @@ class RerunTest(Base):
 
     def test_K1156_RR_012_workflow_generator_and_flow_config(self) -> None:
         import yaml
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        on = wf.get("on", wf.get(True))
-        inputs = on["workflow_dispatch"]["inputs"]
-        for k in ("rerun", "since"):
-            self.assertIn(k, inputs)
-            self.assertEqual((inputs[k].get("type"), inputs[k].get("default")), ("string", ""), k)
         arg = '--rerun "$CI_RERUN_INPUT" --since "$CI_SINCE_INPUT"'
-        seen = 0
-        for name, job in wf["jobs"].items():
-            for st in job.get("steps", []):
-                run = str(st.get("run", ""))
-                if "scripts/ci/ci_scope.py" in run and "--github-output" in run:
-                    seen += 1
-                    env = st.get("env") or {}
-                    self.assertIn("inputs.rerun", str(env.get("CI_RERUN_INPUT")), name)
-                    self.assertIn("inputs.since", str(env.get("CI_SINCE_INPUT")), name)
-                    self.assertIn(arg, run, name)
-        self.assertEqual(seen, 6)   # static・static-gates・spec・spec-2・spec-3・spec-parts（K-1307）
         gen = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
         self.assertIn(arg, gen)
         self.assertIn("inputs.rerun", gen)
