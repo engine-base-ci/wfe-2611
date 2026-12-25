@@ -335,9 +335,6 @@ describe("K-1354 ページの中で測る前に、測る物が出たのを待つ
     expect(files.length).toBeGreaterThanOrEqual(250);
     expect(tests).toBeGreaterThanOrEqual(3000);
     expect(bad, "測る物が出たのを待たずにページの中で測っている").toEqual([]);
-    expect(marks).toEqual([
-      "apps/web/tests/screens/clone-chat.spec.ts:609",
-      "apps/web/tests/screens/clone-chat.spec.ts:615",
-    ]);
+    expect(marks).toEqual([]);
   });
 });

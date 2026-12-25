@@ -3,7 +3,7 @@
 //   （本番と同じ部品 apps/web/features/F3/connect-pc/pc-row-parts.tsx の BrowserChoice・BrowserFix。K-369 が本線に入れる・代表の OK 2026-11-19）。
 //   口（listMyDevices・updateMyDevice・checkMyDeviceBrowser）は網の手前（page.route）で差し替える。口の振る舞いは K-364・K-365 の試験が本物の DB で持つ。
 //   本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。固定の待ち（waitForTimeout）は使わない：答えを待たせる行は約束で止めて放し、
-//   90 秒の上限は page.clock で進める。会話の 1 行の一手（components/ai/browser-fix.tsx）は screens/browser-notice.spec.ts（切る段で替えた・carry）が本物の口で見る。
+//   90 秒の上限は page.clock で進める。会話の 1 行の一手（components/ai/browser-fix.tsx）は screens/browser-notice.spec.ts（切る段で替えた・carry）が本物の口で見ていた（K-765 で前の会話の画面 /ai/chat の試験として丸ごと消した）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

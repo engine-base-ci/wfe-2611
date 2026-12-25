@@ -3,7 +3,7 @@
 //   「開く」で口を 1 回読み、子とつながりの一覧・外す確かめ・つながりを足す小窓をつなぐ。口は use-links.ts、候補を探すのは use-ticket-search.ts。
 //   置き場：口の断りは小窓（確かめ）の上の赤い箱／相手が消えた（404）は候補の下／書けた知らせは 5 秒の小さな知らせ／読めないはカードの中の赤い箱
 import { useRef, useState, type ReactNode } from "react";
-import { Button, NoticeBox, useNotify } from "@/components/k";
+import { Button, Loading, NoticeBox, useNotify } from "@/components/k";
 import { PAGE_ERROR, errorText } from "@/components/k/error-of";
 import type { SlotTicket } from "@/features/F4/create-ticket/detail-slots";
 import { useTicketSearch, type TicketSearchRow } from "@/features/F4/pick/use-ticket-search";
@@ -193,7 +193,7 @@ function Section({ state, counts, onOpen, onReload, onAddChild, onAddLink, onUnl
     return <LinksSection collapsed counts={counts} childTickets={[]} links={[]} onOpen={onOpen} />;
   }
   if (state.kind === "loading") {
-    return <LinksSection childTickets={[]} links={[]} notice={<div aria-busy="true" />} />;
+    return <LinksSection childTickets={[]} links={[]} notice={<Loading />} />;
   }
   if (state.kind === "failed") {
     return (

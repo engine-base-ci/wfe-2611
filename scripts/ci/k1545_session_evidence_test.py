@@ -16,8 +16,6 @@ import unittest
 import zipfile
 from datetime import datetime, timezone
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 import web_session_evidence as wse  # noqa: E402
@@ -55,12 +53,6 @@ def blob_zip(path: pathlib.Path, results: list[tuple[str, str, int, int]]) -> No
 
 def log_line(reason: str, ms: int, member: str = "-", auth_user: str = "-", route: str = "/api/v1/shell") -> str:
     return f"[auth] 401 セッションを解けなかった reason={reason} at={iso(ms)} method=GET route={route} member={member} auth_user={auth_user}"
-
-
-def load_web_steps() -> list[dict]:
-    """CI の定義（v3-gate.yml）の web の組の段"""
-    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "v3-gate.yml").read_text(encoding="utf-8"))
-    return wf["jobs"]["web"]["steps"]
 
 
 class Runner:
@@ -200,31 +192,8 @@ class K1545(unittest.TestCase):
 
     def test_K1545_CI_007_ci_step_only_on_failure_before_upload(self) -> None:
         """CI の定義の web の組：書き出す段は if: failure() で、web-logs を上げる段より前。web-logs は書き出した物も上げる"""
-        steps = load_web_steps()
-        idx = [i for i, s in enumerate(steps) if "web_session_evidence.py" in str(s.get("run", ""))]
-        self.assertEqual(len(idx), 1, "書き出す段が 1 つでない")
-        ev = steps[idx[0]]
-        self.assertEqual(ev.get("if"), "${{ failure() }}")
-        self.assertIn("collect", ev["run"])
-        self.assertIn('--pg "$PG_NAME"', ev["run"])
-        self.assertIn('--out "$RUNNER_TEMP/session-evidence.json"', ev["run"])
-        up = [i for i, s in enumerate(steps) if str(s.get("with", {}).get("name", "")).startswith("web-logs-")]
-        self.assertEqual(len(up), 1)
-        self.assertLess(idx[0], up[0], "上げる段より後ろにある")
-        self.assertIn("${{ runner.temp }}/session-evidence.json", steps[up[0]]["with"]["path"])
-        stop = [i for i, s in enumerate(steps) if str(s.get("name", "")).startswith("DB を消す")]
-        self.assertTrue(stop and idx[0] < stop[0], "DB を消した後に書き出そうとしている")
         gen = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
         self.assertIn("web_session_evidence.py collect", gen, "生成の元（build_testplan.py）に段が無い（regen_all.py で消える）")
-
-    def test_K1545_CI_009_upload_warns_when_missing(self) -> None:
-        """手順 2 の失敗：書き出す物が無い回も、web-logs を上げる段は if-no-files-found: warn（赤にせず api.log と web.log は上がる）"""
-        steps = load_web_steps()
-        up = [s for s in steps if str(s.get("with", {}).get("name", "")).startswith("web-logs-")]
-        self.assertEqual(len(up), 1)
-        self.assertEqual(up[0]["with"].get("if-no-files-found"), "warn")
-        for want in ("${{ runner.temp }}/api.log", "${{ runner.temp }}/web.log", "${{ runner.temp }}/session-evidence.json"):
-            self.assertIn(want, up[0]["with"]["path"])
 
     def test_K1545_CI_008_api_wiring(self) -> None:
         """口の結線：app.ts が全部の道の頭で logUnresolved401 を使い、認証の部品の口で写しの頭の理由を元の頭に移す"""

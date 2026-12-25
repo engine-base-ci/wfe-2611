@@ -268,7 +268,7 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
               span="月"
               basis="期限"
               cells={[]}
-              content={<LoadingBody shape="table" />}
+              content={<LoadingBody shape="table" place="box" />}
             />
           </div>
         </Frame>
@@ -285,7 +285,7 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
               today={GANTT_START}
               groupBy="親子"
               noDateCount={0}
-              content={<LoadingBody shape="table" />}
+              content={<LoadingBody shape="table" place="box" />}
             />
           </div>
         </Frame>

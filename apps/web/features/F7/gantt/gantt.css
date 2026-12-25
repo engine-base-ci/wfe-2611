@@ -169,11 +169,6 @@
   --wx-timescale-font-color: var(--k-on-surface-variant);
   --wx-timescale-border: var(--k-c-list-td-border-bottom);
 }
-.k-f7-gantt-loading {
-  padding: var(--k-s-md);
-  color: var(--k-on-surface-variant);
-  font-size: var(--k-text-body-sm);
-}
 /* 今日の列（キャンバス Gantt：今日の日付が赤の札。ここでは列を淡く） */
 .k-f7-gantt-body .k-f7-gantt-today {
   background: var(--k-primary-soft);

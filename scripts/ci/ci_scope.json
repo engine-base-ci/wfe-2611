@@ -3780,7 +3780,6 @@
     "apps/web/app/(dev)/dev/ai-settings/**"
    ],
    "tests": [
-    "apps/web/tests/screens/clone-chat.spec.ts",
     "apps/web/tests/k/k725-memory-ui-retire.spec.ts",
     "apps/web/test/k725-memory-ui-retire.test.ts"
    ]
@@ -9483,6 +9482,26 @@
   },
   {
    "paths": [
+    "scripts/ci/int_split.mjs",
+    ".github/ci/new-ci/integration-times.tsv",
+    ".github/workflows/ci.yml"
+   ],
+   "tests": [
+    "apps/web/test/k1577-int-split.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "scripts/ci/ci_select.mjs",
+    ".github/workflows/ci.yml",
+    ".github/ci/new-ci/pg-up.sh"
+   ],
+   "tests": [
+    "apps/web/test/k1590-ci-two-stage.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/api/src/mcp/ticket-body.ts",
     "apps/api/src/mcp/tools/tickets.ts",
     "apps/api/src/mcp/tools/find.ts"
@@ -9542,6 +9561,22 @@
    ],
    "tests": [
     "apps/api/test/mcp/k1606-cards.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/app/(work)/settings/**",
+    "apps/web/app/(work)/workspace/**",
+    "apps/web/app/(work)/account/**",
+    "apps/web/app/(app)/settings/**",
+    "apps/web/app/(outside)/mfa-setup/**",
+    "apps/web/app/(outside)/oauth/**",
+    "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/signed-in-layout.tsx",
+    "apps/web/lib/auth/login-href.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1607-settings-login-next.spec.ts"
    ]
   },
   {
@@ -10239,10 +10274,13 @@
   "apps/api/test/features/F10/k1567-file-url.test.ts": "apps/api/src の .ts を字で読み、signUrl を呼ぶファイルが 7 つで、どれも共通の関数 filesUrl を通すかを照らす（K1567-API-014）。ファイルは書かない・K-1567",
   "apps/web/test/k1569-spec-count-refetch.test.ts": "字の検査（K1569-SH-001〜003）が apps/web/features の use-test-specs.ts・use-delegate.ts・spec-add-only.tsx を readFileSync で字として読み、ticketKey と fetchLatest の import と、詳細の欄と足す小窓だけの形が qc つきで足す・外すを呼ぶことを見る。@kaname/web の中（apps/web）・K-1569",
   "apps/web/test/k1570-template-ghost.test.ts": "features/F4/create-ticket/create-body の ghostTemplate・initialBody・bodyOnKindChange・onBodyEdit・dismissTemplate・hasGhost・toCreateBody を import して呼ぶだけ（repo のファイルは読まない）・K-1570",
+  "apps/web/test/k1576-loading-shape.test.ts": "components/k/skeleton の LoadingBody・PageLoading を import してサーバーで描き、同じ所の skeleton.css を readFileSync で字として読む（LIB-003）。features/F12 の ops・ops2・ops-plan-mcp を readdirSync でたどり *-screen.tsx を字として読んで、待つ間に何も描かずに返す所が無いことを見る（LIB-004）。@kaname/web の中（apps/web）・K-1576",
+  "apps/web/tests/k/k1576-loading-placement.spec.ts": "K1576-UI-900 が apps/web/app の (work)・(app)・(ops) を readdirSync でたどって page.tsx の道を集め、測る道の表と突き合わせる（中身は読まない）。appendFileSync は K1576_REPORT を渡したときだけ測った値をその道に書き足す（repo のファイルは読まない）。@kaname/web の中（apps/web）・実ブラウザの試験は web の組が流す・K-1576",
   "apps/api/test/mcp/k1600-ticket-body-shape.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/tickets.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1530 と同じ形）・K-1600",
   "apps/api/test/mcp/k1601-confirm-mode.test.ts": "k1526.kit.ts の土台（口の hooks とチケットの道具 apps/api/src/mcp/tools/tickets.ts）と mcp.harness.ts の土台（MCP の口 apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts）を試験の本体で動的 import で読む（準備で読まない形・K-1526・K-1604 と同じ形）・K-1601",
   "apps/api/test/mcp/k1604-ticket-updated-at.test.ts": "k1526.kit.ts の土台に、口の hooks（apps/api/src/hooks の ticket-timeline・ticket-timeline-seen・ticket-message-post・ticket-message-edit・delegate）とやり取りの道具 apps/api/src/mcp/tools/thread.ts を試験の本体で動的 import で読む（準備で読まない形・K-1526 と同じ形）・K-1604",
   "apps/api/test/mcp/k1606-cards.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1532 の run-tools.test.ts と同じ形）・K-1606",
+  "apps/web/tests/k/k1607-settings-login-next.spec.ts": "K1607-UI-900 が apps/web/app の設定の画面の置き場を readdirSync・statSync・existsSync で数え、layout.tsx の有無と page.tsx の道を道の表と突き合わせる・実ブラウザの試験は web の組が流す・K-1607",
   "apps/api/test/mcp/k1608-tickets-batch.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate,ticket-labels}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1606 の k1606-cards.test.ts と同じ形）・K-1608",
   "apps/api/test/mcp/k1608-tickets-batch-db.test.ts": "道具の本体 apps/api/src/mcp/tools/tickets_batch.ts を試験の本体で動的 import で読む（k1526.kit.ts の道具の読み方と同じ形）・K-1608",
   "apps/api/test/mcp/k1609-markdown-body.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/{tickets,find}.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1600 と同じ形）・K-1609",

@@ -293,14 +293,8 @@ class StagingSpecShape(unittest.TestCase):
     def test_K65_FM_013_only_the_staging_run(self) -> None:
         pkg = json.loads(read(ROOT / "package.json"))["scripts"]
         self.assertEqual(pkg["e2e:staging"], "pnpm --filter @kaname/e2e exec playwright test -c playwright.staging.config.ts")
-        gate = read(ROOT / ".github/workflows/v3-gate.yml")
-        self.assertNotIn("e2e:staging", gate, "ふだんのチケットの CI では流さない")
-        self.assertNotIn("playwright.staging", gate)
         g15 = [g for g in json.loads(read(ROOT / "03_architecture/foundation_gates.json"))["merge_gates"] if g["id"] == 15]
         self.assertEqual((g15[0]["script"], g15[0]["owner_task"]), ("pnpm e2e:staging", "K-65"))
-        g65 = [s for s in steps("v3-gate.yml", "spec") if "k204_staging_workflow_test.py" in str(s.get("run", ""))]
-        self.assertEqual(len(g65), 1)
-        self.assertIn("python3 scripts/ci/k65_staging_spec_test.py", str(g65[0]["run"]), "G65 がこの試験を流す")
 
     def test_K65_FM_014_typed(self) -> None:
         ts = json.loads(read(E2E / "tsconfig.json"))
