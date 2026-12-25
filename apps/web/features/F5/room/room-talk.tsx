@@ -139,7 +139,7 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
   // 送っている・送った後の答えをまだ読めていない・AI が作業中：この間は画面が隠れても流れを切らない（K-1671）
   const sending = useRef(false);
   const asked = useRef(false);
-  const answering = useRef(() => false);
+  const answering = useRef<() => boolean>(() => false);
   answering.current = () => sending.current || asked.current || Boolean(view?.work) || Boolean(view?.running_job_id);
   useEffect(() => {
     if (view || conv.isError) asked.current = false;
