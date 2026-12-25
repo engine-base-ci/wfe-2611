@@ -1,5 +1,5 @@
 // 外枠の表示の値をこの PC に残す（K-1402・R13）。開き直し・再読み込み・別のタブから来ても、外枠の口 getShell の答えを待たずに外枠を描く。
-//   置くのは表示の値だけ（会社名・自分の名前・役・グループの名前と頭）。印（トークン）・メール・数・PC・帯・書けるかは置かない（答えを待つ）
+//   置くのは表示の値だけ（会社名・自分の名前・役・グループの名前と頭と色の鍵）。印（トークン）・メール・数・PC・帯・書けるかは置かない（答えを待つ）
 //   鍵：kaname.shell-view に今のワークスペースの id、kaname.shell-view.<id> に値（答えの前は id が分からないので、指す鍵を 1 つ持つ）。2 社分は残さない
 //   消す：ログアウト・ログイン切れ・別の人のログイン（setToken が印を替えるとき）とワークスペースの切り替え（成功の道）
 //   読み込みの輪を作らないため、ここは lib/api/client を読まない（印は呼び手が渡す）
@@ -12,6 +12,8 @@ export interface ShellViewGroup {
   id: string;
   name: string;
   ticket_prefix: string | null;
+  /** 色の鍵（K-1626）。前に残した値には無い（答えが来るまで灰で描く） */
+  color_key?: string | null;
 }
 export interface ShellView {
   v: 1;
@@ -25,7 +27,7 @@ export interface ShellView {
 export interface ShellViewSource {
   workspace: { id?: string; name: string | null; logo_url?: string };
   member: { id?: string; name: string | null; role_id: string | null };
-  groups: { id: string; name: string; ticket_prefix: string | null }[];
+  groups: { id: string; name: string; ticket_prefix: string | null; color_key?: string | null }[];
 }
 
 const valueKey = (id: string): string => `${SHELL_VIEW_KEY}.${id}`;
@@ -41,7 +43,11 @@ function store(): Storage | null {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStrOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
 const isViewGroup = (g: unknown): g is ShellViewGroup =>
-  isObj(g) && typeof g["id"] === "string" && typeof g["name"] === "string" && isStrOrNull(g["ticket_prefix"]);
+  isObj(g) &&
+  typeof g["id"] === "string" &&
+  typeof g["name"] === "string" &&
+  isStrOrNull(g["ticket_prefix"]) &&
+  (g["color_key"] === undefined || isStrOrNull(g["color_key"]));
 
 function isView(v: unknown, id: string): v is ShellView {
   if (!isObj(v) || v["v"] !== VERSION) return false;
@@ -110,7 +116,12 @@ export function writeShellView(answer: ShellViewSource, asked: string | null, no
     v: VERSION,
     workspace: { id, name: answer.workspace.name, ...(answer.workspace.logo_url ? { logo: true as const } : {}) },
     member: { id: answer.member.id ?? null, name: answer.member.name, role_id: answer.member.role_id },
-    groups: answer.groups.map((g) => ({ id: g.id, name: g.name, ticket_prefix: g.ticket_prefix })),
+    groups: answer.groups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      ticket_prefix: g.ticket_prefix,
+      ...(g.color_key ? { color_key: g.color_key } : {}),
+    })),
   };
   try {
     const prev = s.getItem(SHELL_VIEW_KEY);

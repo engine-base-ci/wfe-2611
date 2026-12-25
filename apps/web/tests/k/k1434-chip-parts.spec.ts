@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { KIND_TONE, STAGE_TONE, initialOf, kindTone, personTone, roleTone, stageTone } from "../../components/k/tone";
+import { initialOf, personTone, roleTone } from "../../components/k/tone";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const ROOT = join(WEB, "../..");
@@ -159,26 +159,7 @@ test("K1434-MK-002 部品は口を呼ばず値はトークンだけ：tone.ts・
     expect(css, v).toContain(`var(${v})`);
 });
 
-test("K1434-TN-001 色の段の決め：状態 8 つ・種別 4 つ・役割 4 つの段は下絵の組。状態は鍵（todo・doing・hold・checking・awaiting_approval・running・done）の決めが名前より勝ち、知らない名前は中立。種別は名前の決めが色の値の決めより勝ち、マスタの色の値（#537e7b など大小を問わない）は段に、知らない値は中立", () => {
-  expect(STAGE_TONE).toEqual({
-    未着手: "neutral",
-    作業中: "indigo",
-    確認中: "tertiary",
-    承認待ち: "warning",
-    実行中: "progress",
-    渡し中: "amber",
-    完了: "success",
-    保留: "hold",
-  });
-  expect(KIND_TONE).toEqual({ タスク: "teal", QA: "danger", 課題: "warning", 会議: "tertiary" });
-  expect(stageTone("ないもの")).toBe("neutral");
-  expect(stageTone("進めている", "doing")).toBe("indigo");
-  expect(stageTone("完了", "ないもの")).toBe("success");
-  expect(stageTone("ないもの", null)).toBe("neutral");
-  expect(kindTone("QA", "#6B5B99")).toBe("danger");
-  expect(kindTone("自作の種別", "#537e7b")).toBe("teal-light");
-  expect(kindTone("自作の種別", "#000000")).toBe("neutral");
-  expect(kindTone("自作の種別")).toBe("neutral");
+test("K1434-TN-001 色の段の決め：役割 4 つの段は下絵の組・知らない役は中立（状態・種別の色はこの表で決めない＝口の色の鍵 colorOf・K-1625 で表を消した）", () => {
   expect([
     roleTone("管理者"),
     roleTone("マネージャー"),
@@ -384,16 +365,17 @@ test("K1434-UI-006 暗い見た目：members-roles の役割の札の地（淡�
   expect(darkBg).not.toBe(darkFg);
 });
 
-test("K1434-UI-007 選ぶ物の顔（create の閉じた形）：優先度「中」は amber の段の印（svg）と字、節目「12 月の締め」は indigo の段の旗と期日「12/25」、担当者「高本 聖斗」は人の丸（personTone(taka)・18×18・頭文字「高」）", async ({
+test("K1434-UI-007 選ぶ物の顔（create の閉じた形）：優先度「中」は amber の色のタグ（印の svg と字）、節目「12 月の締め」は indigo の色のタグ（旗）と期日「12/25」、担当者「高本 聖斗」は人の丸（personTone(taka)・18×18・頭文字「高」）", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "create");
-  const pri = page.locator('.k-face[data-f7-tone="amber"]', { hasText: "中" }).first();
+  const pri = page.locator('.k-color-tag[data-color="amber"]', { hasText: "中" }).first();
   await expect(pri).toBeVisible();
-  await expect(pri.locator("svg.k-face-icon")).toHaveCount(1);
-  const ms = page.locator('.k-face[data-f7-tone="indigo"]', { hasText: "12 月の締め" }).first();
+  await expect(pri.locator("svg.k-color-tag-icon")).toHaveCount(1);
+  const ms = page.locator(".k-face", { hasText: "12 月の締め" }).first();
   await expect(ms).toBeVisible();
+  await expect(ms.locator('.k-color-tag[data-color="indigo"] svg.k-color-tag-icon')).toHaveCount(1);
   await expect(ms.locator(".k-face-sub")).toHaveText("12/25");
   const me = page.locator(".k-face", { hasText: "高本 聖斗" }).locator(".k-person-avatar").first();
   await expect(me).toHaveAttribute("data-f7-tone", personTone("taka"));

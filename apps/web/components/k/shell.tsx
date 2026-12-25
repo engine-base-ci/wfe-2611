@@ -26,6 +26,8 @@ import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
 import { KanameSymbol } from "./brand";
+import type { ColorKey } from "./color-of";
+import { GroupMark } from "./color-tag";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
@@ -136,7 +138,8 @@ export interface Group {
   href: string;
   /** 押しても行き先がまだ効かない（絞り込みができるまでグレーで押せない・D-145.18） */
   pending?: boolean;
-  tone: "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
+  /** グループの色の鍵（colorOf(グループの参照) の答え・K-1626） */
+  tone: ColorKey;
 }
 export interface ShellProps {
   /** 外枠の答えをまだ持っていない読み込み中（R13・K-1402）。会社名が無ければ会社名の所に、役が無ければ項目の所に棒を出す（まっさらにしない）。
@@ -532,9 +535,9 @@ export function Shell(p: ShellProps) {
           {p.groups.map((g) => {
             const body = (
               <>
-                <span className="k-group-mark" data-tone={g.tone} aria-hidden="true">
+                <GroupMark color={g.tone} className="k-group-mark">
                   {g.code}
-                </span>
+                </GroupMark>
                 <span className="k-nav-label">{g.name}</span>
                 {g.count !== undefined ? <span className="k-nav-label k-nav-count">{g.count}</span> : null}
               </>

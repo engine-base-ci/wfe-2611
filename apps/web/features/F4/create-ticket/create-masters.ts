@@ -4,26 +4,21 @@
 //   読めなくても作る面は止めない（欄ごとに押せない形と「もう一度読む」）。自動で読み直さない：retry: false・失敗のキャッシュを描いたときに読み直さない。
 //   読み直すのは「もう一度読む」と、作る口の 409 E-CONF-040 の後（状態のマスタ）だけ
 import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { STAGES_KEY, readStages, type StageItem } from "@/features/F7/saved/use-list-names";
 import { call } from "@/lib/api/call";
+import { CREATE_MILESTONES_KEY } from "@/lib/api/master-keys";
 import { me } from "@/lib/auth/ext";
 import { rolesOfRoleId } from "@/lib/auth/role";
 import { ONCE } from "./ticket-shell";
 
-export const CREATE_STAGES_KEY = ["create", "ticket_stages"] as const;
-export const CREATE_MILESTONES_KEY = ["create", "ticket_milestones"] as const;
-
-/** 状態のマスタの 1 段（口の答えのうち、作る面が読む所） */
-export interface StageChoice {
-  id: string;
-  key: string | null;
-  name: string;
-  lock: string | null;
-}
+/** 状態のマスタの 1 段（帯・詳細と同じ読み） */
+export type StageChoice = StageItem;
 /** 会社のマイルストーンの 1 つ（口の答えのうち、作る面が読む所） */
 export interface MilestoneChoice {
   id: string;
   name: string;
   due_on: string;
+  color_key?: string | null;
 }
 export type MasterState = "loading" | "ok" | "error";
 
@@ -36,21 +31,18 @@ class MasterError extends Error {
   }
 }
 
-type StageRow = { id: string; key?: string | null; name: string; position?: number; lock?: string | null };
-
-async function readStages(): Promise<StageChoice[]> {
-  const r = await call("listTicketStages", { screenId: "tickets" });
-  if (!r.ok) throw new MasterError("ticket_stages", r.status);
-  return [...(r.data as unknown as StageRow[])]
-    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((s) => ({ id: s.id, key: s.key ?? null, name: s.name, lock: s.lock ?? null }));
-}
+const byPosition = (rows: readonly StageItem[]): StageItem[] => [...rows].sort((a, b) => a.position - b.position);
 
 async function readMilestones(): Promise<MilestoneChoice[]> {
   // 口の名前は CS-H の milestones-plan.md（K-1490）。並びは答えのまま
   const r = await call("listTicketMilestones", { screenId: "tickets" });
   if (!r.ok) throw new MasterError("ticket_milestones", r.status);
-  return (r.data as unknown as MilestoneChoice[]).map((m) => ({ id: m.id, name: m.name, due_on: m.due_on }));
+  return (r.data as unknown as MilestoneChoice[]).map((m) => ({
+    id: m.id,
+    name: m.name,
+    due_on: m.due_on,
+    color_key: m.color_key ?? null,
+  }));
 }
 
 /** 失敗を自分から読み直さない（アプリの既定 retry: 1 に任せない・描いたときにも読み直さない） */
@@ -58,10 +50,10 @@ const NO_AUTO = { retry: false, retryOnMount: false, refetchOnMount: false, stal
 
 /** 作る面の最初の段で 2 本を先読みする（失敗は投げない＝作る面ごと止めない） */
 export function prefetchCreateMasters(qc: QueryClient): Promise<unknown> {
-  qc.setQueryDefaults(CREATE_STAGES_KEY, NO_AUTO);
   qc.setQueryDefaults(CREATE_MILESTONES_KEY, NO_AUTO);
   return Promise.all([
-    qc.prefetchQuery({ queryKey: CREATE_STAGES_KEY, queryFn: readStages, retry: false }),
+    // 状態は帯・詳細と同じ鍵で覚える（口を 2 回呼ばない・K-1623）。NO_AUTO は鍵の既定に置かない：帯まで読み直さなくなる
+    qc.prefetchQuery({ queryKey: STAGES_KEY, queryFn: readStages, retry: false, staleTime: Infinity }),
     qc.prefetchQuery({ queryKey: CREATE_MILESTONES_KEY, queryFn: readMilestones, retry: false }),
   ]);
 }
@@ -71,7 +63,7 @@ const stateOf = (q: { isError: boolean; data: unknown }): MasterState =>
 
 /** 状態のマスタ（position 順）。retry は「もう一度読む」と 409 E-CONF-040 の後だけ */
 export function useCreateStages() {
-  const q = useQuery({ queryKey: CREATE_STAGES_KEY, queryFn: readStages, ...NO_AUTO });
+  const q = useQuery({ queryKey: STAGES_KEY, queryFn: readStages, ...NO_AUTO, select: byPosition });
   return { stages: q.data ?? [], state: stateOf(q), retry: () => void q.refetch() };
 }
 

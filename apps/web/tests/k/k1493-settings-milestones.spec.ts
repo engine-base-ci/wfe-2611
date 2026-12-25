@@ -23,12 +23,12 @@ const overflowX = (p: Page) =>
 const row = (page: Page, name: string) =>
   page
     .locator(`${LIST} li.k-f9s-stage`)
-    .filter({ has: page.locator(".k-face-text", { hasText: new RegExp(`^${name}$`) }) });
+    .filter({ has: page.locator(".k-color-tag-text", { hasText: new RegExp(`^${name}$`) }) });
 const editBtn = (page: Page, name: string) => page.getByRole("button", { name: `${name}を直す`, exact: true });
 const delBtn = (page: Page, name: string) => page.getByRole("button", { name: `${name}を消す`, exact: true });
 const grip = (page: Page, name: string) => page.getByRole("button", { name: `${name}を並べ替える`, exact: true });
 const edit = (page: Page, name: string) => row(page, name).locator(".k-f9s-stage-edit");
-const faces = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-face-text`);
+const faces = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-color-tag-text`);
 const names = (page: Page) => faces(page).allTextContents();
 const addBtn = (page: Page) => page.getByRole("button", { name: "マイルストーンを足す", exact: true });
 /** 日付の欄（K-1436 の DateField）で日を 1 つ選ぶ：引き金を押し、格子の日を押す（1 回で決まって閉じる） */
@@ -126,8 +126,8 @@ test("K1493-UI-003 一覧：上から 12 月の締め・保守契約の更新・
     ["保守契約の更新", "01/15", "6 件で使用中"],
     ["新年度の準備", "03/31", "まだ使われていません"],
   ] as const) {
-    await expect(row(page, n).locator(".k-face")).toHaveAttribute("data-f7-tone", "indigo");
-    await expect(row(page, n).locator(".k-face .k-face-icon")).toHaveCount(1);
+    await expect(row(page, n).locator(".k-color-tag")).toHaveAttribute("data-color", "indigo");
+    await expect(row(page, n).locator(".k-face .k-color-tag-icon")).toHaveCount(1);
     await expect(row(page, n).locator(".k-face .k-face-sub")).toHaveText(due);
     await expect(row(page, n).locator(".k-f9s-lock")).toHaveText(lock);
   }

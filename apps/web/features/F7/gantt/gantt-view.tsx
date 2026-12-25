@@ -14,7 +14,7 @@
 //   読みの数（K-1592 のレビューの直し）：言葉は打つのをやめて LIVE_QUERY_WAIT_MS たった字で読む（打つたびには読まない）。
 //     棒を動かした・日を入れた後は、その 1 行だけを読み直す（data.patch）。期間と木は手元の行から作り直す
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { Callout, ErrorState, LIVE_QUERY_WAIT_MS, LoadingBody } from "@/components/k";
+import { Callout, ErrorState, LIVE_QUERY_WAIT_MS, LoadingBody, colorOf, type ColorRef } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
 import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
@@ -22,6 +22,7 @@ import { usePhone } from "@/lib/use-phone";
 import { call } from "@/lib/api/call";
 import { jstToday } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
+import { useStageLegend } from "../saved/use-list-names";
 import { useDebounced } from "../search/use-search";
 import { useTicketMilestones } from "../../F9/settings/use-milestones";
 import { GanttChart, type GanttMove, type GanttRow, type GanttScale } from "./gantt-chart";
@@ -42,6 +43,8 @@ export const GANTT_CAP_NOTE = `多いため最初の ${GANTT_CAP.toLocaleString(
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const nameOf = (v: unknown): string => (v && typeof v === "object" ? str((v as Row)["name"]) : "");
 const keyOf = (v: unknown): string => (v && typeof v === "object" ? str((v as Row)["key"]) : "");
+/** 状態の色の鍵（口の color_key だけで決まる・K-1624） */
+const colorIn = (v: unknown) => colorOf(v && typeof v === "object" ? (v as ColorRef) : null);
 const ownerOf = (r: Row): string => {
   const a = r["assignee"];
   return a && typeof a === "object" ? str((a as Row)["display_name"]) : "";
@@ -77,7 +80,8 @@ export function rowsOf(items: readonly Row[], ctxParents: readonly Row[] = [], r
       title: n.parent ? `【親】${str(r["title"])}` : `${str(r["number"])} ${str(r["title"])}`,
       owner: ownerOf(r),
       stage: nameOf(r["stage"]),
-      stageKey: keyOf(r["stage"]),
+      color: colorIn(r["stage"]),
+      done: keyOf(r["stage"]) === "done",
       kind: n.parent ? "parent" : "task",
       ...(n.parentId ? { parentId: n.parentId } : {}),
       start: localDate(start),
@@ -109,6 +113,7 @@ export function flagRowsOf(ms: readonly FlagSource[], range: Range): GanttRow[] 
       title: m.name,
       owner: "",
       stage: "",
+      color: colorOf(null),
       kind: "milestone" as const,
       start: localDate(m.due_on),
     }));
@@ -162,6 +167,8 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const { patch } = data;
   const moves = useMoveBars({ onMoved: useCallback((id: string) => void patch(id), [patch]) });
   const milestones = useTicketMilestones("tickets");
+  // 凡例は会社の状態のマスタの順（スマホはガントを出さないので読まない）
+  const stageMaster = useStageLegend(phone === false);
 
   const items = useMemo(() => {
     const got = new Set(data.rows.map((r) => str(r["id"])));
@@ -313,6 +320,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
       <GanttChart
         {...chartProps}
         rows={rows}
+        stages={stageMaster}
         readonly={false}
         summary={summaryOf(bars)}
         {...(data.capped ? { notice: <Callout tone="warn">{GANTT_CAP_NOTE}</Callout> } : {})}
@@ -324,6 +332,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
                 <HoldHint
                   number={str(holdRow["number"])}
                   title={str(holdRow["title"])}
+                  stage={{ name: nameOf(holdRow["stage"]), color: colorIn(holdRow["stage"]) }}
                   reason={hold.reason}
                   resume={hold.resume}
                   since={hold.at ? `保留から ${daysBetween(jstToday(new Date(hold.at)), today)} 日` : ""}

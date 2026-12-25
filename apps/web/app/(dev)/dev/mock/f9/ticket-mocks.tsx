@@ -4,8 +4,7 @@
 import { Bot, PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/k";
-import { kindTone } from "@/components/k/tone";
-import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { InertButton, KindPill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { Composer, Line, Post, RunCard, ThreadFilters, type Person } from "@/features/F6/thread/views";
 import "@/features/F6/thread/thread.css";
@@ -100,9 +99,7 @@ const SPECS: readonly SpecRow[] = [
 function Meta() {
   return (
     <div className="k-detail-meta">
-      <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("請求")}>
-        請求
-      </span>
+      <KindPill kind={{ name: "請求", color_key: "teal" }} />
       <span data-part="number" className="k-detail-number">
         {NUMBER}
       </span>

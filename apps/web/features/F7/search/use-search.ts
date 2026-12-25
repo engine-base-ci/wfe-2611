@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { LIVE_QUERY_WAIT_MS } from "@/components/k";
 import { errorCodeOf } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
+import { SEARCH_KEY } from "@/lib/api/master-keys";
 import { isHit, type ApiHit } from "./search-hit-view";
 import type { SearchMode } from "./search-types";
 
@@ -63,7 +64,7 @@ export interface SearchRead {
 export function useSearch(query: string): SearchRead {
   const q = queryOf(useDebounced(query, LIVE_QUERY_WAIT_MS));
   const r = useQuery({
-    queryKey: ["f7-search", q],
+    queryKey: [...SEARCH_KEY, q],
     queryFn: () => readSearch(q),
     enabled: q !== "",
     staleTime: SEARCH_STALE_MS,

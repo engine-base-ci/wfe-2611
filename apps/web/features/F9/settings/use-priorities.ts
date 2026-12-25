@@ -7,11 +7,12 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useCallback } from "react";
 import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
+import { PRIORITIES_KEY, rereadMaster } from "@/lib/api/master-keys";
 import type { PriorityAnswer, PriorityDraft, PriorityPatch } from "./priorities-shape";
 import { reorderedAnswer } from "./stages-shape";
 import type { KindsLoadError, WriteOutcome } from "./use-kinds";
 
-export const PRIORITIES_KEY = ["priorities"] as const;
+export { PRIORITIES_KEY };
 /** 設定の画面の印（書く口はこの画面だけが呼ぶ） */
 const MASTERS = "masters";
 
@@ -26,7 +27,7 @@ async function reach<T>(run: () => Promise<Sent<T>>): Promise<Sent<T> | null> {
   }
 }
 
-const reread = (qc: QueryClient): Promise<void> => qc.invalidateQueries({ queryKey: PRIORITIES_KEY });
+const reread = (qc: QueryClient): Promise<void> => rereadMaster(qc, PRIORITIES_KEY);
 
 /** 優先度の一覧（消していない段・position の順）。screenId は呼ぶ画面（設定 "masters"・作る面と詳細 "tickets"） */
 export function useTicketPriorities(screenId: string) {

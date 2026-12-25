@@ -18,7 +18,7 @@ export interface TicketSearchRow {
   depth: number;
   due_on: string | null;
   assignee: { id: string; display_name: string } | null;
-  stage?: { id: string; name: string; key: string | null };
+  stage?: { id: string; name: string; key: string | null; color_key?: string | null };
   /** 一覧の行の scope は K-560 が足すので任意 */
   scope?: { id: string; name: string };
 }

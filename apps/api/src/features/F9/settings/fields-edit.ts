@@ -9,7 +9,7 @@ import { isUuid } from "@kaname/contracts";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { FIELD_TYPES } from "../../F4/ticket-fields/shape.js";
-import { cleanName, fieldErrorOf, invalid, kindOf, toFieldSetting, unavailable } from "./fields.js";
+import { cleanName, fieldErrorOf, invalid, kindOf, optionShapeOk, toFieldSetting, unavailable } from "./fields.js";
 
 const EDIT_ERRORS: Record<string, string> = {
   type_locked: "E-FMS-002",
@@ -28,9 +28,7 @@ const optionsOk = (v: unknown): boolean =>
   v.every((o) => {
     if (typeof o !== "object" || o === null || Array.isArray(o)) return false;
     const r = o as Record<string, unknown>;
-    if (Object.keys(r).some((k) => k !== "id" && k !== "name")) return false;
-    if (cleanName(r["name"]) === null) return false;
-    return r["id"] === undefined || (typeof r["id"] === "string" && isUuid(r["id"]));
+    return optionShapeOk(r) && (r["id"] === undefined || (typeof r["id"] === "string" && isUuid(r["id"])));
   });
 
 /** 直す入力の確かめ（送った欄だけ・1 つは要る）。通れば DB の関数へ渡す差分 */

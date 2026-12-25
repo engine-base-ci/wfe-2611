@@ -2,20 +2,16 @@
 // チケットの設定（管理者・ワークスペースの管理の中）：種別／状態／項目。段 10 の作り直し（2026-11-21）。
 //   前の「チケットの形（区画を足す）」は無い（本文が自由な 1 枚になったので要らない）。
 //   見た目は props の値だけ（口は呼ばない）。項目の欄は live を渡すと値と動きを持つ（K-709・渡さない呼び方＝モックは見た目だけ）
-import { Check, GripVertical, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { Badge, Button, Checkbox, Loading, NoticeBox, Radio, Select, Tabs, TextField } from "@/components/k";
+import { GripVertical, Plus } from "lucide-react";
+import { type MouseEvent, type ReactNode } from "react";
+import { Badge, Button, Checkbox, Loading, NoticeBox, Select, Tabs, TextField } from "@/components/k";
+import { ColorPick } from "@/components/k/color-pick";
+import { ColorFace, type ColorLook } from "@/components/k/color-tag";
+import type { ColorKey } from "@/components/k/color-of";
 import type { Block, Doc } from "@kaname/contracts";
 import { DocEditor } from "@/features/F4/doc/editor";
-import {
-  FIELD_TYPE_OPTIONS,
-  addOption,
-  isChoiceType,
-  moveOption,
-  removeOption,
-  typeKey,
-  type FieldOption,
-} from "./fields-shape";
+import { FIELD_TYPE_OPTIONS, isChoiceType, typeKey, type FieldOption } from "./fields-shape";
+import { OptionColorButton, OptionsEditor } from "./options-editor";
 import { EditRowForm, MockEditRow } from "./row-parts";
 import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 import "./settings.css";
@@ -43,53 +39,9 @@ const KIND_TEMPLATE: Doc = {
   ],
 };
 
-/** 選べる色（正本の見分けの色 8 つ） */
-export type Tone = "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
-export const TONES: readonly { tone: Tone; name: string }[] = [
-  { tone: "indigo", name: "藍" },
-  { tone: "teal", name: "青緑" },
-  { tone: "amber", name: "黄土" },
-  { tone: "coral", name: "珊瑚" },
-  { tone: "sage", name: "若草" },
-  { tone: "plum", name: "葡萄" },
-  { tone: "lavender", name: "藤" },
-  { tone: "teal-light", name: "浅葱" },
-];
-
-/** 色を選ぶ（onChange を渡すと value で制御する。渡さない呼び方（モック）は既定の印だけ） */
-export function ColorPick<T extends string = Tone>({
-  value,
-  name,
-  onChange,
-  tones = TONES as unknown as readonly { tone: T; name: string }[],
-}: {
-  value: T;
-  name: string;
-  onChange?: (t: T) => void;
-  /** 選べる色（無ければ見分けの色 8 つ。優先度は赤・灰も選べる） */
-  tones?: readonly { tone: T; name: string }[];
-}) {
-  return (
-    <fieldset className="k-f9s-colors">
-      <legend className="k-label">色</legend>
-      <div className="k-f9s-swatches">
-        {tones.map((t) => (
-          <label key={t.tone} className="k-f9s-swatch" data-tone={t.tone} title={t.name}>
-            <Radio
-              name={name}
-              aria-label={t.name}
-              data-choice="f9-settings"
-              {...(onChange
-                ? { checked: t.tone === value, onChange: () => onChange(t.tone) }
-                : { defaultChecked: t.tone === value })}
-            />
-            <Check size={14} aria-hidden="true" />
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+/** 種別・状態の顔（色のタグ）。一覧の行と、色の選びの「見え方」で同じ物 */
+const kindLook = (name: string, color: ColorKey): ColorLook => ({ kind: "kind", name, color });
+const stageLook = (name: string, color: ColorKey): ColorLook => ({ kind: "stage", name, color });
 
 /** 読み込み中（読み上げの名前「読み込んでいます…」・すぐ出す） */
 export function SettingsLoading() {
@@ -149,14 +101,14 @@ export function TicketSettings({
 export interface KindRow {
   id: string;
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   hasTemplate: boolean;
 }
 
 /** 種別の右の欄の値と動き（渡さない呼び方（モック）は読むだけの見た目） */
 export interface KindsLive {
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   template: Doc;
   /** 種別を替えたら作り直す（前の種別の字を残さない） */
   editorKey: string;
@@ -170,7 +122,7 @@ export interface KindsLive {
   /** 消せない訳（あれば「この種別を消す…」は押せない形） */
   deleteBlocked?: string | undefined;
   onName: (v: string) => void;
-  onTone: (t: Tone) => void;
+  onTone: (t: ColorKey) => void;
   onTemplate: (doc: Doc) => void;
   onSave: () => void;
   onDelete: () => void;
@@ -213,8 +165,9 @@ export function KindsPanel({
                 aria-current={x.id === k.id ? "true" : undefined}
                 onClick={pick(x.id)}
               >
-                <span className="k-f9s-dot" data-tone={x.tone} aria-hidden="true" />
-                <span className="k-f9s-item-t">{x.name}</span>
+                <span className="k-f9s-item-t">
+                  <ColorFace look={kindLook(x.name, x.tone)} />
+                </span>
                 <small>{x.hasTemplate ? "ひな形あり" : "ひな形なし"}</small>
               </a>
             </li>
@@ -246,7 +199,13 @@ export function KindsPanel({
         ) : (
           <TextField label="名前" name="kind_name" value={k.name} readOnly required />
         )}
-        <ColorPick value={live ? live.tone : k.tone} name="kind_tone" {...(live ? { onChange: live.onTone } : {})} />
+        <ColorPick
+          key={live ? "live" : k.id}
+          value={live ? live.tone : k.tone}
+          name="kind_tone"
+          lookOf={(c) => kindLook(live ? live.name : k.name, c)}
+          onChange={live?.onTone}
+        />
         <div className="k-field">
           <span className="k-label">本文のひな形</span>
           <p className="k-f9s-hint">
@@ -282,7 +241,7 @@ export function KindsPanel({
 export interface StageRow {
   id: string;
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   /** 仕組みが使う状態（消せない）の訳 */
   locked?: string;
 }
@@ -290,13 +249,13 @@ export interface StageRow {
 /** 直している行の値と動き（K-708 が渡す） */
 export interface StageDraftLive {
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   /** 名前の欄の下の赤字 */
   nameError?: string | undefined;
   /** 保存できる（変えた所がある・答えを待っていない） */
   canSave: boolean;
   onName: (v: string) => void;
-  onTone: (t: Tone) => void;
+  onTone: (t: ColorKey) => void;
 }
 
 /** 状態の欄の動き（K-708 が渡す。渡さない呼び方（モック）は今の見た目のまま） */
@@ -315,7 +274,7 @@ function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
     return (
       <MockEditRow>
         <TextField label="名前" name="stage_name" value={s.name} readOnly required />
-        <ColorPick value={s.tone} name="stage_tone" />
+        <ColorPick value={s.tone} name="stage_tone" lookOf={(c) => stageLook(s.name, c)} />
       </MockEditRow>
     );
   }
@@ -329,7 +288,7 @@ function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
         error={d.nameError}
         onChange={(e) => d.onName(e.target.value)}
       />
-      <ColorPick value={d.tone} name="stage_tone" onChange={d.onTone} />
+      <ColorPick value={d.tone} name="stage_tone" lookOf={(c) => stageLook(d.name, c)} onChange={d.onTone} />
       <div className="k-f9s-acts">
         <Button variant="outlined" onClick={live.onCancel}>
           やめる
@@ -366,9 +325,7 @@ export function StagesPanel({
               <button type="button" className="k-f9s-grip" aria-label={`${s.name}を並べ替える`} {...gripProps(s, live)}>
                 <GripVertical size={16} aria-hidden="true" />
               </button>
-              <span className="k-f9s-pill" data-tone={s.tone}>
-                {s.name}
-              </span>
+              <ColorFace look={stageLook(s.name, s.tone)} />
               {s.locked ? <span className="k-f9s-lock">{s.locked}</span> : null}
               <span className="k-f9s-stage-acts">
                 {s.id === editing ? null : (
@@ -419,7 +376,8 @@ export interface FieldRow {
   desc: string;
   /** どの種別で出すか（種別の id） */
   kinds: readonly string[];
-  options?: readonly string[];
+  /** 選ぶ物（名前だけか、色つき）。読むだけの見た目（下絵）が使う */
+  options?: readonly (string | FieldOption)[];
 }
 
 /** 項目の欄で直している値（K-709 の FieldDraft と同じ形） */
@@ -472,105 +430,6 @@ const press = (inert: boolean, go: (() => void) | undefined) => ({
   ...(inert ? { "aria-disabled": true as const } : {}),
   onClick: go ? () => (inert ? undefined : go()) : undefined,
 });
-
-/** 選ぶ物の欄（つまみはキーボードで並べ替え：Enter でつかむ → ↑↓ → Enter で落とす・Esc で戻す） */
-function OptionsEditor({
-  options,
-  error,
-  onChange,
-}: {
-  options: readonly FieldOption[];
-  error?: string | undefined;
-  onChange: (next: readonly FieldOption[]) => void;
-}) {
-  const [grab, setGrab] = useState<{ at: number; before: readonly FieldOption[] } | null>(null);
-  const grips = useRef<(HTMLButtonElement | null)[]>([]);
-  const inputs = useRef<(HTMLInputElement | null)[]>([]);
-  const focusLast = useRef(false);
-  useEffect(() => {
-    if (grab) grips.current[grab.at]?.focus();
-  }, [grab]);
-  useEffect(() => {
-    if (!focusLast.current) return;
-    focusLast.current = false;
-    inputs.current[options.length - 1]?.focus();
-  }, [options.length]);
-
-  const onKey = (i: number) => (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      setGrab(grab ? null : { at: i, before: options });
-      return;
-    }
-    if (!grab) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onChange(grab.before);
-      setGrab(null);
-      return;
-    }
-    const to = e.key === "ArrowUp" ? grab.at - 1 : e.key === "ArrowDown" ? grab.at + 1 : null;
-    if (to === null) return;
-    e.preventDefault();
-    if (to < 0 || to >= options.length) return;
-    onChange(moveOption(options, grab.at, to));
-    setGrab({ ...grab, at: to });
-  };
-
-  return (
-    <fieldset className="k-f9s-options">
-      <legend className="k-label">選ぶ物</legend>
-      <ul>
-        {options.map((o, i) => (
-          <li key={i}>
-            <button
-              type="button"
-              className="k-f9s-grip"
-              aria-label={`${o.name}を並べ替える`}
-              aria-pressed={grab?.at === i ? "true" : "false"}
-              ref={(el) => {
-                grips.current[i] = el;
-              }}
-              onKeyDown={onKey(i)}
-            >
-              <GripVertical size={16} aria-hidden="true" />
-            </button>
-            <input
-              className="k-input"
-              value={o.name}
-              aria-label={`選ぶ物：${o.name}`}
-              aria-invalid={error ? true : undefined}
-              ref={(el) => {
-                inputs.current[i] = el;
-              }}
-              onChange={(e) => onChange(options.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${o.name}を外す`}
-              onClick={() => onChange(removeOption(options, i))}
-            >
-              外す
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Button
-        variant="outlined"
-        size="sm"
-        icon={<Plus size={14} />}
-        onClick={() => {
-          focusLast.current = true;
-          onChange(addOption(options));
-        }}
-      >
-        選ぶ物を足す
-      </Button>
-      {error ? <span className="k-err">{error}</span> : null}
-    </fieldset>
-  );
-}
 
 /** 型の欄（部品 Select：値が入っている項目は押せない形と訳・口の断りは欄の下に） */
 function TypeField({
@@ -653,8 +512,7 @@ function FieldsLiveForm({ f, live, kinds }: { f: FieldRow; live: FieldsLive; kin
               checked={d.kindIds.includes(k.id)}
               onChange={(e) => toggleKind(k.id, e.target.checked)}
             >
-              <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
-              {k.name}
+              <ColorFace look={kindLook(k.name, k.tone)} />
             </Checkbox>
           ))}
         </div>
@@ -679,17 +537,21 @@ function FieldsMockForm({ f, kinds }: { f: FieldRow; kinds: readonly KindRow[] }
         <fieldset className="k-f9s-options">
           <legend className="k-label">選ぶ物</legend>
           <ul>
-            {f.options.map((o) => (
-              <li key={o}>
-                <button type="button" className="k-f9s-grip" aria-label={`${o}を並べ替える`}>
-                  <GripVertical size={16} aria-hidden="true" />
-                </button>
-                <input className="k-input" defaultValue={o} aria-label={`選ぶ物：${o}`} readOnly />
-                <Button variant="ghost" size="sm" aria-label={`${o}を外す`}>
-                  外す
-                </Button>
-              </li>
-            ))}
+            {f.options.map((x, i) => {
+              const o = typeof x === "string" ? { name: x } : x;
+              return (
+                <li key={o.name}>
+                  <button type="button" className="k-f9s-grip" aria-label={`${o.name}を並べ替える`}>
+                    <GripVertical size={16} aria-hidden="true" />
+                  </button>
+                  <input className="k-input" defaultValue={o.name} aria-label={`選ぶ物：${o.name}`} readOnly />
+                  <OptionColorButton option={o} index={i} open={false} />
+                  <Button variant="ghost" size="sm" aria-label={`${o.name}を外す`}>
+                    外す
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
           <Button variant="outlined" size="sm" icon={<Plus size={14} />}>
             選ぶ物を足す
@@ -710,8 +572,7 @@ function FieldsMockForm({ f, kinds }: { f: FieldRow; kinds: readonly KindRow[] }
               data-choice="f9-settings"
               defaultChecked={f.kinds.includes(k.id)}
             >
-              <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
-              {k.name}
+              <ColorFace look={kindLook(k.name, k.tone)} />
             </Checkbox>
           ))}
         </div>

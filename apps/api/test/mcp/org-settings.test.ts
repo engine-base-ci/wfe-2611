@@ -189,7 +189,7 @@ describe("K-1538 MCP の道具（M13）：グループ・層・ゲスト・人�
     expect((d(again)["data"] as J[]).map((s) => s["id"])).toContain(id);
   });
 
-  it("K1538-API-006 create_scope 入力の誤り：番号の頭「T」・色が 6 つの外 → isError・422・code は口に直に送った答えと同じ・本文に口の欄の名前・行は増えない", async () => {
+  it("K1538-API-006 create_scope 入力の誤り：番号の頭「T」・色が 16 の鍵の外 → isError・422・code は口に直に送った答えと同じ・本文に口の欄の名前・行は増えない", async () => {
     await h.ready();
     const w = await h.world();
     const before = await scopes(w);

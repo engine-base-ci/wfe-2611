@@ -1,7 +1,7 @@
 // 探す（F7・段 8）の表示部品が受け取る値の形。口とはつながず、値を受け取って描くだけ。
 //   探す対象：チケット（題名・番号）・決定・ナレッジのページ・自分の会話。種類ごとに上位 5 件・札に総数は出さない（P10）。
 //   ナレッジは 0 件でも「ナレッジ」の札は出す。権限で見えないものは結果にも出さない（見えない物があることも言わない）。
-import type { BadgeTone } from "@/components/k";
+import type { ColorKey } from "@/components/k";
 
 export type HitKind = "ticket" | "decision" | "knowledge" | "conversation";
 /** 札で選ぶ種類（all は全部） */
@@ -16,8 +16,8 @@ export interface SearchHitView {
   title: string;
   /** 頭に出す番号（チケットの EG-128 など） */
   lead?: string;
-  /** チケットの段の札 */
-  tag?: { label: string; tone: BadgeTone };
+  /** チケットの状態のタグ（色は colorOf(当たり)・K-1623） */
+  tag?: { label: string; color: ColorKey };
   /** 右端の小さな字（決定「EG-128 ・ 10/28」・ナレッジ「ワークスペース ・ 版 4」・会話の日付） */
   meta?: string;
   /** 題名の下の小さな字：会話の引用 1 行・本文だけで当たったチケットの前後の抜き書き（K-1610・D-193.1） */

@@ -1,5 +1,6 @@
 // ナレッジ（段 10・作り直し 2026-11-21）の下絵の型。木は 1 つ・入れる形も 1 つ（自由なページ）。
 //   棚は 3 つ：会社／グループ／自分。棚の下はフォルダとページ
+import type { ColorKey } from "../../../components/k/color-of";
 
 export type ShelfKind = "company" | "group" | "me";
 
@@ -35,7 +36,8 @@ export interface TreeGroup {
   /** 札の字（チケットの番号の頭） */
   code: string;
   name: string;
-  tone: "teal" | "plum" | "amber";
+  /** 札の色の鍵（colorOf の答え） */
+  tone: ColorKey;
   /** ほかのグループから共有された物だけが出ている */
   shared?: boolean;
   nodes: readonly TreeNode[];

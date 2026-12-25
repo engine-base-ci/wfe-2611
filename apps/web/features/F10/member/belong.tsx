@@ -6,6 +6,8 @@
 import { Lock, Pencil, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Checkbox, Face, KSelect, NoticeBox } from "@/components/k";
+import type { ColorKey } from "@/components/k/color-of";
+import { GroupMark } from "@/components/k/color-tag";
 import { CompanyMark } from "@/components/k/company-mark";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import { ROLES, type RoleName } from "@/features/F10/members/person-row";
@@ -46,7 +48,7 @@ interface CardProps {
   d: MemberDetailData;
   company: CompanyFace;
   /** グループの札の色（左のメニューと同じ色） */
-  toneOf: (id: string) => string;
+  toneOf: (id: string) => ColorKey;
   acts: BelongActs;
   /** 「＋ 兼ねるグループを足す」に付ける物 */
   also: Record<string, unknown>;
@@ -172,15 +174,15 @@ function CompanyRow({ d, company, acts }: Pick<CardProps, "d" | "company" | "act
   );
 }
 
-function GroupRow({ d, g, tone, acts }: Pick<CardProps, "d" | "acts"> & { g: BelongGroup; tone: string }) {
+function GroupRow({ d, g, tone, acts }: Pick<CardProps, "d" | "acts"> & { g: BelongGroup; tone: ColorKey }) {
   return (
     <>
       <SettingRow
         icon={
           <span className="k-f10n-mark">
-            <span className="k-inv-code" data-tone={tone}>
+            <GroupMark color={tone} className="k-inv-code">
               {g.code}
-            </span>
+            </GroupMark>
           </span>
         }
         name={<Title name={g.name} primary={g.primary} />}

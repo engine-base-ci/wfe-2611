@@ -1,6 +1,7 @@
 // チケットの設定「マイルストーン」の形（K-1493・読む口 K-1490・書く口 K-1491）：口 listTicketMilestones の答え → 部品の値（MilestoneRow）・保存の差分・
 //   入れた値の誤り・使っているマイルストーンを消すときの出し分け。画面の外の純粋な関数（@/ を読まない・元の値を変えない・単体の試験 k1493-milestones-shape.test.ts が見る）
 import type { TicketMilestoneSetting } from "@kaname/contracts";
+import { colorOf, type ColorKey } from "../../../components/k/color-of";
 import { nameProblem, trimName } from "./kinds-shape";
 
 /** 名前の上限（口 K-1491 と同じ 40 字） */
@@ -22,6 +23,8 @@ export interface MilestoneRow {
   dueMmdd: string;
   /** 説明（無ければ空の字） */
   description: string;
+  /** 色の鍵（保存されている color_key を colorOf に通した物・K-1626） */
+  tone: ColorKey;
   /** このマイルストーンを使っているチケットの数 */
   used: number;
 }
@@ -31,12 +34,15 @@ export interface MilestoneDraft {
   /** 期日（YYYY-MM-DD・選んでいなければ空の字） */
   due: string;
   description: string;
+  /** 選び直した色（選ぶまでは持たない＝保存されている色のまま・K-1626） */
+  tone?: ColorKey;
 }
 
 export interface MilestonePatch {
   name?: string;
   due_on?: string;
   description?: string | null;
+  color_key?: ColorKey;
 }
 
 export type MilestoneProblems = Partial<Record<keyof MilestoneDraft, string>>;
@@ -66,6 +72,7 @@ export function shapeMilestones(answer: readonly MilestoneAnswer[]): MilestoneRo
       due: m.due_on,
       dueMmdd: mmdd(m.due_on),
       description: m.description ?? "",
+      tone: colorOf(m),
       used: m.ticket_count ?? 0,
     }));
 }
@@ -76,14 +83,20 @@ export const milestoneDraftOf = (r: Pick<MilestoneRow, "name" | "due" | "descrip
   description: r.description,
 });
 
-/** 保存の体（変えた欄だけ。名前と説明は前後の空白〔半角・全角・タブ・改行〕を落として比べ、落とした字を送る。説明は落として空なら null） */
-export function milestonePatch(base: MilestoneDraft, draft: MilestoneDraft): MilestonePatch {
+/** 保存の体（変えた欄だけ。名前と説明は前後の空白〔半角・全角・タブ・改行〕を落として比べ、落とした字を送る。説明は落として空なら null）。
+ *  色は、選び直した鍵を savedColorKey（保存されている color_key そのもの）と比べて、違うときだけ送る（K-1626） */
+export function milestonePatch(
+  base: MilestoneDraft,
+  draft: MilestoneDraft,
+  savedColorKey?: string | null,
+): MilestonePatch {
   const name = trimName(draft.name);
   const desc = trimName(draft.description);
   return {
     ...(name !== trimName(base.name) ? { name } : {}),
     ...(draft.due !== base.due ? { due_on: draft.due } : {}),
     ...(desc !== trimName(base.description) ? { description: desc === "" ? null : desc } : {}),
+    ...(draft.tone !== undefined && draft.tone !== savedColorKey ? { color_key: draft.tone } : {}),
   };
 }
 

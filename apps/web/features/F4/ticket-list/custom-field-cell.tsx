@@ -1,8 +1,10 @@
 // 一覧の追加項目の値の見せ方（K-1596）。表のセル・電話の幅の行が同じ部品で描く（見せ方を替えるのはここだけ）。
-//   選ぶ型の選択肢は今は字の札（色なし）。色の札（K-1620 から）が出来たら、この部品の options の所だけを差し替える。
+//   選ぶ型の選択肢は、設定で選んだ色のタグ ColorTag（色が無ければ灰・K-1626）。
 //   値が無いときは何も描かない（空のセル）
 import "./custom-field-cell.css";
-import { customCellOf, customValueOf, type CustomFieldDef } from "./custom-fields";
+import { ColorTag } from "@/components/k/color-tag";
+import { colorOf } from "@/components/k/color-of";
+import { customCellOf, customOptionsOf, customValueOf, type CustomFieldDef } from "./custom-fields";
 
 export interface CustomFieldCellProps {
   field: CustomFieldDef;
@@ -21,10 +23,10 @@ export function CustomFieldCell({ field, value }: CustomFieldCellProps) {
     );
   return (
     <span className="k-list-cf" data-cf-type={field.type}>
-      {cell.names.map((name, i) => (
-        <span key={`${name}-${i}`} className="k-list-cf-option">
-          {name}
-        </span>
+      {customOptionsOf(field, value).map((o, i) => (
+        <ColorTag key={`${o.name}-${i}`} color={colorOf(o)}>
+          {o.name}
+        </ColorTag>
       ))}
     </span>
   );

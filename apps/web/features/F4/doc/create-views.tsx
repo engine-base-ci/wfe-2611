@@ -2,7 +2,7 @@
 // 作る面に足した状態の部品（段 5・K-442・K-569・K-580）：頭（作り方・下書きのまま閉じる）・グループの欄・
 //   必須の型ごとの誤り・足したつながりの並びと相手を選ぶ小窓。見た目だけ（値は props・口は呼ばない）
 import type { ReactNode } from "react";
-import { Badge, Button, Checkbox, Dialog, Radio, Select, TextArea, TextField } from "@/components/k";
+import { Badge, Button, Checkbox, ColorTag, Dialog, Radio, Select, TextArea, TextField } from "@/components/k";
 import { Pair } from "./views";
 import "@/features/F4/links/links.css";
 import "./extra.css";
@@ -124,7 +124,7 @@ export function RequiredTypes() {
           <legend className="k-f4d-sr">送る書類</legend>
           {["請求書", "明細", "納品書"].map((d) => (
             <Checkbox key={d} data-choice="f4-doc-create">
-              {d}
+              <ColorTag color="gray">{d}</ColorTag>
             </Checkbox>
           ))}
           <p className="k-err" role="alert">{`送る書類${NEED.pick}`}</p>

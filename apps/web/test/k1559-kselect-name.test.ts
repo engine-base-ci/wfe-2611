@@ -25,8 +25,8 @@ import { APP_DIRS, ROOT, rel, stripComments, walk } from "./_lib/wait-class";
 
 const SPEC = "apps/web/tests/k/k1427-priority-pick.spec.ts";
 const OPTIONS: KOption[] = [
-  { value: "high", label: "高", look: { kind: "priority", key: "high", name: "高", tone: "danger", dir: "up" } },
-  { value: "mid", label: "普通", look: { kind: "priority", key: "mid", name: "普通", tone: "amber", dir: "flat" } },
+  { value: "high", label: "高", look: { kind: "priority", name: "高", color: "red", dir: "up" } },
+  { value: "mid", label: "普通", look: { kind: "priority", name: "普通", color: "amber", dir: "flat" } },
 ];
 
 /** サーバーで描いた字から、選ぶ欄（role="combobox" の button）の aria-label を全部（無ければ null）。字の &amp; などは戻す */

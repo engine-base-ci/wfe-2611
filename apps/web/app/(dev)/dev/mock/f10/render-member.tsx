@@ -9,13 +9,18 @@ import { AlsoDialog } from "@/features/F10/member/dialogs-group";
 import { ResumeConfirm, SuspendConfirm } from "@/features/F10/member/dialogs-confirm";
 import { RemoveDialog, type RemoveMode } from "@/features/F10/member/dialog-remove";
 import type { BelongGroup, MemberDetailData, TicketHand } from "@/features/F10/member/types";
+import { colorOf } from "@/components/k/color-of";
 import { MemberPage } from "@/features/F10/member/views";
 import type { Theme } from "@/lib/theme";
 import { WsFrame } from "./frame";
 
 const COMPANY = { name: "株式会社ENGINE BASE", initial: "株" };
-/** グループの札の色（左のメニュー frame.tsx の GROUPS と同じ） */
-const TONE: Record<string, string> = { eg: "teal", jd: "plum", kr: "amber" };
+/** 設定で選んだグループの色（左のメニュー frame.tsx の GROUPS と同じ） */
+const SCOPES = [
+  { id: "eg", color_key: "teal" },
+  { id: "jd", color_key: "plum" },
+  { id: "kr", color_key: "amber" },
+];
 const EG: BelongGroup = { id: "eg", name: "営業", code: "EG", role: "メンバー", primary: true };
 const JD: BelongGroup = { id: "jd", name: "受託開発", code: "JD", role: "メンバー", primary: false };
 const KR: BelongGroup = { id: "kr", name: "経理", code: "KR", role: "メンバー", primary: false };
@@ -128,7 +133,7 @@ function Page({
       <MemberPage
         d={d}
         company={COMPANY}
-        toneOf={(id) => TONE[id] ?? "teal"}
+        toneOf={(id) => colorOf(SCOPES.find((s) => s.id === id))}
         notice={notice}
         {...(belong ? { belong } : {})}
       />

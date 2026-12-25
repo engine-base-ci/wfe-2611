@@ -70,11 +70,11 @@ const INVITED = {
   expires_at: "2026-11-27T09:00:00Z",
   left_days: 5,
 };
-type Groups = { id: string; code: string | null; name: string; members: Mem[] }[];
+type Groups = { id: string; code: string | null; name: string; color_key?: string | null; members: Mem[] }[];
 const taka = (): Groups => [
-  { id: G_EG, code: "EG", name: "営業", members: EG },
-  { id: G_JD, code: "JD", name: "受託開発", members: JD },
-  { id: G_KR, code: "KR", name: "経理", members: KR },
+  { id: G_EG, code: "EG", name: "営業", color_key: "teal", members: EG },
+  { id: G_JD, code: "JD", name: "受託開発", color_key: "plum", members: JD },
+  { id: G_KR, code: "KR", name: "経理", color_key: "amber", members: KR },
 ];
 const reply = (groups: Groups, invited: (typeof INVITED)[]) => ({
   data: {
@@ -166,7 +166,7 @@ test("K710-UI-002 /members を開くと並びの口を 1 回だけ読み、見�
   ).toHaveAttribute("aria-current", "page");
 });
 
-test("K710-UI-003 グループの行：営業・受託開発・経理の順に 3 行・札 EG・JD・KR の色（teal・plum・amber）・人数（営業は「4 人 ＋ 招待中 1」・受託開発「3 人」・経理「2 人」）・マネージャーの行", async ({
+test("K710-UI-003 グループの行：営業・受託開発・経理の順に 3 行・札 EG・JD・KR の色（口の color_key の teal・plum・amber）・人数（営業は「4 人 ＋ 招待中 1」・受託開発「3 人」・経理「2 人」）・マネージャーの行", async ({
   page,
 }) => {
   await mockMembers(page);
@@ -180,7 +180,7 @@ test("K710-UI-003 グループの行：営業・受託開発・経理の順に 3
   for (const [name, code, tone, count, mgr] of want) {
     const h = head(page, name);
     await expect(h.locator(".k-inv-code")).toHaveText(code);
-    await expect(h.locator(".k-inv-code")).toHaveAttribute("data-tone", tone);
+    await expect(h.locator(".k-inv-code")).toHaveAttribute("data-color", tone);
     await expect(h.locator(".k-inv-sub").first()).toHaveText(count);
     await expect(h.locator(".k-f10m-manager")).toHaveText(mgr);
   }

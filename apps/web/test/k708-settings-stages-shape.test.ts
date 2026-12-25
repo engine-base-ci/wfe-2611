@@ -27,10 +27,10 @@ const ANSWER: StageIn[] = [
 ];
 
 describe("K708-UN", () => {
-  it("K708-UN-001 shapeStages：仕組みの状態は一覧に出さず、position の昇順・色は color_key（知らない鍵は indigo）・始めと終わりは消せない訳の字・途中の状態は訳なし", () => {
+  it("K708-UN-001 shapeStages：仕組みの状態は一覧に出さず、position の昇順・色は color_key（知らない鍵は gray＝ほかの画面と同じ・K-1625）・始めと終わりは消せない訳の字・途中の状態は訳なし", () => {
     const rows = shapeStages([...ANSWER, s("odd", 50, null, { color_key: "nonsense" })]);
     expect(rows.map((r) => r.id)).toEqual(["todo", "doing", "wait", "hold", "odd", "done"]);
-    expect(rows.map((r) => r.tone)).toEqual(["teal-light", "indigo", "amber", "plum", "indigo", "sage"]);
+    expect(rows.map((r) => r.tone)).toEqual(["teal-light", "indigo", "amber", "plum", "gray", "sage"]);
     expect(rows.find((r) => r.id === "todo")?.locked).toBe("始めの状態なので消せません");
     expect(rows.find((r) => r.id === "done")?.locked).toBe("終わりの状態なので消せません");
     expect(rows.find((r) => r.id === "hold")?.locked).toBeUndefined();

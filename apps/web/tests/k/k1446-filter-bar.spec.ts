@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { expectDisabled } from "../_lib/hydrated";
 import { kList, kOptions, kPick, kPickMany } from "../_lib/kselect";
-import { BAND_PAIRS, band, expectStageTones, field, mineBtn, opacityOf, stageChip, stages } from "./band-kit";
+import { BAND_PAIRS, band, expectStageColors, field, mineBtn, opacityOf, stageChip, stages } from "./band-kit";
 import { KIND_QA, ME, SALES, STAGE_DOING, STAGE_DONE, SUZUKI, TASK, mockMine, queryOf } from "./f7-list-mock";
 import { WIDTHS, item, open, overflowX, rowsOf } from "./list-mock";
 import { mockPriorities, prioritiesTaka, type PrioA } from "./priorities-mock";
@@ -75,7 +75,7 @@ for (const [id, drive] of [
 }
 
 // ---------------------------------------------------------------- 状態の札
-test("K1446-UI-002 状態の札は状態の色：未着手〜完了の 7 つは色の段（data-f7-tone）と点・「すべて」「完了以外」は色なしで点なし。押した札は淡い面になり、押していない札と面の色が違う", async ({
+test("K1446-UI-002 状態の札は会社の状態のマスタの並びと色：7 つとも色のタグ（data-color がマスタの色の鍵・丸つき）・「すべて」「完了以外」は色なし。押した札は紺の輪とチェックが付き、タグの色は変わらない", async ({
   page,
 }) => {
   await setup(page);
@@ -83,20 +83,25 @@ test("K1446-UI-002 状態の札は状態の色：未着手〜完了の 7 つは�
     "すべて",
     "未着手",
     "作業中",
+    "保留",
     "確認中",
     "承認待ち",
     "実行中",
-    "渡し中",
     "完了",
     "完了以外",
   ]);
-  await expectStageTones(page);
-  const before = await stageChip(page, "作業中").evaluate((el) => getComputedStyle(el).backgroundColor);
-  await stageChip(page, "作業中").click();
-  await expect(stageChip(page, "作業中")).toHaveAttribute("aria-pressed", "true");
-  await expect
-    .poll(() => stageChip(page, "作業中").evaluate((el) => getComputedStyle(el).backgroundColor))
-    .not.toBe(before);
+  await expectStageColors(page);
+  const chip = stageChip(page, "作業中");
+  const ringOf = () =>
+    chip.evaluate((el) => [getComputedStyle(el).borderTopColor, getComputedStyle(el).boxShadow].join(" / "));
+  const tagBg = () => chip.locator(".k-color-tag").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const [ring, bg] = [await ringOf(), await tagBg()];
+  await expect(chip.locator("svg")).toHaveCount(0);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(ringOf).not.toBe(ring);
+  await expect(chip.locator("svg.k-filter-stage-check")).toHaveCount(1);
+  expect(await tagBg()).toBe(bg);
   await expect(stages(page).locator('[aria-pressed="true"]')).toHaveCount(1);
 });
 

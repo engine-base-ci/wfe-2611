@@ -7,6 +7,7 @@
 //   渡さない呼び方（下絵）は見た目だけ。自分を開いたときは自分の title が disabledActions の「まだ使えません」より勝つ
 import { useState, type ReactNode } from "react";
 import { Avatar, Band, Button, Face, LoadingBody, SkelBar } from "@/components/k";
+import { colorOf, type ColorKey } from "@/components/k/color-of";
 import { Pill, RowButton, SettingCard, SettingRow } from "@/components/k/setting-parts";
 import "@/features/F10/invite/invite.css";
 import "@/features/F10/members/members.css";
@@ -168,13 +169,13 @@ function RecordCard({ d, off, onRecords }: { d: MemberDetailData; off: boolean; 
   );
 }
 
-const plainTone = (): string => "teal";
+const plainTone = (): ColorKey => colorOf(null);
 
 export interface MemberPageProps {
   d: MemberDetailData;
   company: CompanyFace;
   /** グループの札の色（左のメニューと同じ色・渡さなければ 1 色） */
-  toneOf?: (id: string) => string;
+  toneOf?: (id: string) => ColorKey;
   /** 所属の区画で押せること */
   belong?: BelongActs;
   /** 上に出す知らせ（Callout など） */

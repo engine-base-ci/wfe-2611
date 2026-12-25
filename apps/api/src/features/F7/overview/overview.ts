@@ -21,12 +21,14 @@ interface StageRow {
   id: string;
   key: string | null;
   name: string;
+  color_key: string;
   n: number;
 }
 interface MilestoneRow {
   id: string;
   name: string;
   due_on: string;
+  color_key: string;
   total: number;
   done: number;
 }
@@ -66,7 +68,7 @@ select exists (
 ) as ok`;
 
 const BY_STAGE_SQL = `${DOWN}
-select s.id, s.key, s.name, coalesce(c.n, 0)::int as n
+select s.id, s.key, s.name, s.color_key, coalesce(c.n, 0)::int as n
   from ticket_stages s
   left join (select stage_id, count(*) as n from t group by stage_id) c on c.stage_id = s.id
  where s.tenant_id = app.tenant_id() and s.deleted_at is null
@@ -75,13 +77,13 @@ select s.id, s.key, s.name, coalesce(c.n, 0)::int as n
 // マイルストーンごとの数と完了の数（1 つの文でまとめて数える）。消したマイルストーンは出さない・チケットの無いマイルストーンはつなぐだけなので出ない。
 // 完了は段の key が done（一覧の口と同じ決め）。期日は日付を Date にして時差でずらさないよう SQL で字にする
 const MILESTONE_SQL = `${DOWN}
-select m.id, m.name, to_char(m.due_on, 'YYYY-MM-DD') as due_on,
+select m.id, m.name, to_char(m.due_on, 'YYYY-MM-DD') as due_on, m.color_key,
        count(*)::int as total,
        count(*) filter (where s.key is not distinct from 'done')::int as done
   from t
   join ticket_milestones m on m.id = t.milestone_id and m.tenant_id = app.tenant_id() and m.deleted_at is null
   left join ticket_stages s on s.id = t.stage_id
- group by m.id, m.name, m.due_on, m.position
+ group by m.id, m.name, m.due_on, m.color_key, m.position
  order by m.due_on, m.position, m.id`;
 
 // 同じチケットはいちばん新しい 1 行にまとめ（count は窓の中の件数）、新しい順（同じ時刻はチケット id の順）に 10 件まで。
@@ -126,9 +128,12 @@ export function createGetScopeOverview(appPool: pg.Pool): (a: HookArgs) => Promi
       status: 200,
       body: {
         data: {
-          by_stage: data.stages.map((s) => ({ stage: { id: s.id, key: s.key, name: s.name }, count: s.n })),
+          by_stage: data.stages.map((s) => ({
+            stage: { id: s.id, key: s.key, name: s.name, color_key: s.color_key },
+            count: s.n,
+          })),
           milestones: data.milestones.map((m) => ({
-            milestone: { id: m.id, name: m.name, due_on: m.due_on },
+            milestone: { id: m.id, name: m.name, due_on: m.due_on, color_key: m.color_key },
             total: m.total,
             done: m.done,
           })),

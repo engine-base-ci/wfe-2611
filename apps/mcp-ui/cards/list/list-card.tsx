@@ -2,7 +2,7 @@
 //   会話の中の形：頭・行 5 本まで（番号と題名・状態・担当・期限）・下の操作 2 つ（全画面で見る・Kaname で開く）と件数。
 //   全画面の形は list-full.tsx。字はチケット K-1519 の「一覧の決めた字」のとおり
 import { useCallback, useRef, useState, type ReactElement } from "react";
-import { Badge } from "@/components/k/badge";
+import { ColorTag } from "@/components/k/color-tag";
 import type { SkelWidth } from "@/components/k/skeleton";
 import { useCard, type CardHost, type CardView } from "../../lib/host";
 import { kanameUrl, webBaseOf } from "../../lib/links";
@@ -114,7 +114,7 @@ function Rows({
               <b>{r.title}</b>
             </span>
             <span className="ccc-row-meta">
-              <Badge tone={r.tone}>{r.stage}</Badge>
+              <ColorTag color={r.color}>{r.stage}</ColorTag>
               <span className="ccc-row-who">{r.who}</span>
               <span className="ccc-row-due" data-late={r.late ? "" : undefined}>
                 {r.due}

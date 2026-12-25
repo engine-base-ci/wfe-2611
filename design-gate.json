@@ -121,9 +121,7 @@
     "detail-card": ".k-detail-card",
     "detail-meta": ".k-detail-meta",
     "detail-meta-side": ".k-detail-meta-side",
-    "detail-kind": ".k-detail-kind",
-    "detail-stage": ".k-detail-stage",
-    "detail-stage-locked": ".k-detail-stage.k-prog-stage-locked",
+    "stage-lock": ".k-prog-stage-lock",
     "detail-head": ".k-detail-card > .k-page-head",
     "detail-title": ".k-detail-card > .k-page-head h1",
     "detail-doc": ".k-detail-doc",
@@ -203,7 +201,6 @@
     "list-tool": ".k-list-tool",
     "list-th": ".k-list-table th",
     "list-td": ".k-list-table td",
-    "list-tag": ".k-list-tag",
     "list-avatar": ".k-list-avatar",
     "list-ai": ".k-list-ai",
     "list-more": ".k-list-more",
@@ -338,6 +335,12 @@
     "sec-summary-warn": ".k-sec-summary[data-tone=\"warn\"]",
     "chip": ".k-chip",
     "chip-dot": ".k-chip-dot",
+    "color-tag": ".k-color-tag",
+    "color-tag-sm": { "selector": ".k-color-tag[data-size=\"sm\"]", "shape": ".k-color-tag" },
+    "color-tag-dot": ".k-color-tag-dot",
+    "color-tag-icon": ".k-color-tag-icon",
+    "color-swatch": ".k-color-swatch",
+    "color-pick-list": ".k-color-pick-list",
     "avatar": ".k-person-avatar",
     "avatar-sm": { "selector": ".k-person-avatar[data-size=\"sm\"]", "shape": ".k-person-avatar" },
     "person-tag": ".k-person-tag",
@@ -380,12 +383,12 @@
       "reason": "値だけの部品（v1.0.4・K-1450・features/F4/doc/notion の notion.css と features/F4/doc の doc.css）。入力の印・選んだ字の輪・浮く帯の区切り・色の印の下線・浮く物の重なり・蛍光ペンの上下の空きの値を、width・height・margin・box-shadow・border-left・border-bottom・z-index・linear-gradient の止まりの多くの規則が var(--k-c-…) で読む。1 つの規則に結べないので D5 の比べる規則を持たない。CSS はこのトークンだけを読む"
     },
     {
-      "part": "f9s-swatch-ring",
-      "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。選んだ色の見本の輪郭とその離しを、.k-f9s-swatch:has(input:checked) の outline・outline-offset が var(--k-c-f9s-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"
+      "part": "color-swatch-ring",
+      "reason": "値だけの部品（K-1625・components/k/color-pick.css・前の f9s-swatch-ring の置き換え）。選んだ色の丸の輪とその離しを、.k-color-pick-item:has(input:checked) .k-color-swatch の outline・outline-offset が var(--k-c-color-swatch-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"
     },
     {
-      "part": "f9s-swatch-ring-gap",
-      "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。選んだ色の見本の輪郭とその離しを、.k-f9s-swatch:has(input:checked) の outline・outline-offset が var(--k-c-f9s-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"
+      "part": "color-swatch-ring-gap",
+      "reason": "値だけの部品（K-1625・components/k/color-pick.css・前の f9s-swatch-ring の置き換え）。選んだ色の丸の輪とその離しを、.k-color-pick-item:has(input:checked) .k-color-swatch の outline・outline-offset が var(--k-c-color-swatch-…) で読む。D5 が比べる性質（border・width など素の性質）に無いので比べる規則を持たない。CSS はこのトークンだけを読む"
     },
     {
       "part": "kn-pane",
@@ -492,8 +495,8 @@
       "reason": "チケットの一覧の部品（K-251・features/F4/ticket-list/ticket-list.css）。値は 幅の上限（max-width） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
     },
     {
-      "part": "list-tag-min",
-      "reason": "チケットの一覧の部品（K-251・features/F4/ticket-list/ticket-list.css）。値は 幅の下限（min-width） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
+      "part": "list-tag",
+      "reason": "一覧の札は ColorTag（色の札）に替わり、.k-list-tag は無くなった（K-1623）。残りの使い手は会社が色を選ばない F7 の札（概要の更新の種類・ガントの親の行と止まりの印）だけで、値はその CSS がこのトークンから読む"
     },
     {
       "part": "list-title-max",
@@ -726,10 +729,6 @@
     {
       "part": "create-pick",
       "reason": "作る画面の部品（K-225）の規則は K-442 が create-ticket.css から消した（下絵 v2 の並びは doc.css）。値（幅 160・間 10）は features/F4/links/links.css が var(--k-c-create-pick-width) で読むだけで、部品の規則としては比べない（PM の決め 2026-11-28）"
-    },
-    {
-      "part": "f9s-pill",
-      "reason": "段 10 の下絵 v2 の値だけの部品（K-672・features/F9/settings の settings.css）。札の行の高さ 1.8 を .k-f9s-pill が var(--k-c-f9s-pill-lh) で読む。値は行の高さ（line-height）だけで、D5 が比べる性質に無い（比べた値 0 個のまま緑にしない・K218-DS-025）"
     },
     {
       "part": "kselect-popup-size",
