@@ -47,7 +47,7 @@ const posted = (from: string, to: string) => (b: Record<string, unknown>) => ({
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ
 for (const w of MATCH_WIDTHS) {
-  test(`K396-UI-001 talk-compose-stage 幅 ${w}：状態 ▾ で保留を選んだ書く欄（札・保留の理由と再開の条件の欄・知らせる人・書き込む）の値がモックと同じ`, async ({
+  test(`K396-UI-001 talk-compose-stage 幅 ${w}：状態 ▾ で保留を選んだ書く欄（札・保留の理由と再開の条件の欄・書き込む）の値がモックと同じ`, async ({
     browser,
   }) => {
     const { rows, bad } = await matchMock(
@@ -136,7 +136,6 @@ test("K396-UI-003 手順 S1：未着手のチケットで「作業中」を選�
     .toEqual({
       body: "始めます",
       mention_member_ids: [],
-      notify_member_ids: expect.any(Array),
       quote_of_id: null,
       stage_key: "doing",
     });
@@ -229,7 +228,7 @@ test("K396-UI-006 保留…から「変えない」に戻すと欄は閉じ、�
   await expect.poll(() => t.posts.length).toBe(1);
   await expect
     .poll(() => Object.keys(t.posts[0]?.body ?? {}).sort())
-    .toEqual(["body", "mention_member_ids", "notify_member_ids", "quote_of_id"]);
+    .toEqual(["body", "mention_member_ids", "quote_of_id"]);
 });
 
 for (const [label, band, extra] of [

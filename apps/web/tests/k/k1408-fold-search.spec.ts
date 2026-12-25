@@ -104,25 +104,7 @@ test("K1408-UI-005 グループの札・変換中の Enter：isComposing の Ent
   await expect(dlg(page)).toBeVisible();
 });
 
-// ---------------------------------------------------------------- やり取り：知らせる人・@ で呼ぶ（候補は鈴木 一郎・佐藤 花子・鈴木 健）
-test("K1408-UI-006 知らせる人を選ぶ・前後と途中の空白：「鈴木健」（空白なし）・「鈴木  健」（2 つ）・「　鈴木健　」（前後に全角）のどれでも候補は鈴木 健の 1 人・「合う人がいません」は出ない", async ({
-  page,
-}) => {
-  await mockThread(page);
-  await openThread(page);
-  await panel(page).getByRole("list", { name: "知らせる人" }).getByRole("button", { name: "知らせる人を足す" }).click();
-  const d = page.getByRole("dialog", { name: "知らせる人を選ぶ" });
-  const filter = d.getByRole("textbox", { name: "知らせる人", exact: true });
-  const people = d.getByRole("group", { name: "知らせる人の候補" }).getByRole("checkbox");
-  await expect(people).toHaveCount(3);
-  for (const q of ["鈴木健", "鈴木  健", "　鈴木健　"]) {
-    await filter.fill(q);
-    await expect(people, q).toHaveCount(1);
-    await expect(d.getByRole("checkbox", { name: "鈴木 健" }), q).toBeVisible();
-    await expect(d.getByText("合う人がいません"), q).toHaveCount(0);
-  }
-});
-
+// ---------------------------------------------------------------- やり取り：@ で呼ぶ（知らせる人の欄は K-1710 で無くしたので K1408-UI-006 も消した。候補は鈴木 一郎・佐藤 花子・鈴木 健）
 test("K1408-UI-007 @ で呼ぶ・途中の空白：「@鈴木健」（空白なし）で呼べる人の候補は鈴木 健の 1 人（鈴木 一郎は出ない）", async ({
   page,
 }) => {

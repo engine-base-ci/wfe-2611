@@ -1,6 +1,6 @@
 "use client";
 // 段 7 のやり取り（右のパネルのタブ「やり取り」・キャンバス TdTalk）の見た目の部品。下絵（K-66 の切る段・/dev/mock/f6）で並べる。 口はまだつながない（読む・書く・直す・消す・☆ の口は K-383〜K-386、画面の結線は K-392〜K-394）。ここは値を受け取って描くだけ。
-//   代表の答え（2026-11-20）：⑧ 読める人は書ける（閲覧のみも書く欄が出る・段は変えられない）／⑨ 知らせる人の欄を残す（最初から担当者と承認する人・候補は見られる人だけ）／ ⑬「新しい」の印とタブの数を出す／⑩ 直した印／⑪ 消した跡の 1 行／⑫ ☆ は数を出す／⑭ 完了したチケットにも書ける／⑮ 小さな決めは勧めのとおり まだの物（担当 ▾・📎）は隠さず、押せない形で出す（D-145.9）
+//   代表の答え（2026-11-20）：⑧ 読める人は書ける（閲覧のみも書く欄が出る・段は変えられない）／⑨ @ の候補は見られる人だけ（知らせる人の欄は K-1710 で無くした・担当者と承認する人には自動で知らせる）／ ⑬「新しい」の印とタブの数を出す／⑩ 直した印／⑪ 消した跡の 1 行／⑫ ☆ は数を出す／⑭ 完了したチケットにも書ける／⑮ 小さな決めは勧めのとおり まだの物（担当 ▾・📎）は隠さず、押せない形で出す（D-145.9）
 import { Paperclip } from "lucide-react";
 import { Fragment, type ChangeEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button, Callout, Confirm, Menu, MenuItem, MenuPopup, MenuTrigger, TextArea, TextField } from "@/components/k";
@@ -528,8 +528,6 @@ export type StageChoice = (typeof STAGE_CHOICES)[number];
 
 export interface ComposerProps {
   text?: string;
-  /** 知らせる人（最初から担当者と承認する人。自分は入れない）。名前の並びだけでも、id つきの並びでも受ける */
-  notify?: readonly (string | { id: string; name: string })[];
   /** 書き込みと一緒に変える段（「状態 ▾」）。保留…を選ぶと理由と再開の条件の欄が開く */
   stage?: StageChoice;
   /** 状態 ▾ を押せない（仕組みの段の間・完了・閲覧のみ） */
@@ -547,8 +545,6 @@ export interface ComposerProps {
   onText?: (s: string) => void;
   textareaRef?: Ref<HTMLTextAreaElement>;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
-  onRemoveNotify?: (id: string) => void;
-  onAddNotify?: () => void;
   onSend?: () => void;
   sendDisabled?: boolean;
   /** あれば「送れませんでした」の既定の字の代わりに出す */
@@ -653,10 +649,9 @@ export function HoldFields({
   );
 }
 
-/** 下の書く欄。@ で人を呼ぶ・知らせる人・状態 ▾・担当 ▾ と 📎 は押せない形・書き込む */
+/** 下の書く欄。@ で人を呼ぶ・状態 ▾・担当 ▾ と 📎 は押せない形・書き込む */
 export function Composer({
   text = "",
-  notify = [],
   stage = "変えない",
   stageLocked,
   stageOpen,
@@ -667,8 +662,6 @@ export function Composer({
   onText,
   textareaRef,
   onKeyDown,
-  onRemoveNotify,
-  onAddNotify,
   onSend,
   sendDisabled,
   error,
@@ -678,7 +671,6 @@ export function Composer({
   stageSlot,
   holdSlot,
 }: ComposerProps) {
-  const who = notify.map((n) => (typeof n === "string" ? { id: n, name: n } : n));
   const failText = error ?? (failed ? "送れませんでした。もう一度お試しください（書いた字は残っています）" : null);
   return (
     <div className="k-talk-composer">
@@ -715,23 +707,6 @@ export function Composer({
       </div>
       {stage === "保留…" ? (holdSlot ?? <HoldFields />) : holdSlot}
       <div className="k-talk-send">
-        <span className="k-talk-sub">知らせる人</span>
-        <ul className="k-talk-notify" aria-label="知らせる人">
-          {who.map((n) => (
-            <li key={n.id} className="k-talk-notify-who">
-              <Avatar who={{ name: n.name, initial: n.name.slice(0, 1), tone: "teal" }} small />
-              {n.name}
-              <button type="button" aria-label={`${n.name} を外す`} onClick={() => onRemoveNotify?.(n.id)}>
-                ×
-              </button>
-            </li>
-          ))}
-          <li>
-            <button type="button" className="k-talk-notify-add" aria-label="知らせる人を足す" onClick={onAddNotify}>
-              ＋
-            </button>
-          </li>
-        </ul>
         <Button size="sm" loading={sending ?? false} disabled={sendDisabled ?? false} onClick={onSend}>
           {sending ? "送っています…" : "書き込む"}
         </Button>

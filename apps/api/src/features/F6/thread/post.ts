@@ -51,7 +51,7 @@ export function inputPost(raw: unknown): { input: Record<string, unknown> } | { 
 
 export function createPostTicketMessage(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
   return async (a: HookArgs) => {
-    const payload = toPostPayload(a.input, a.ctx.userId ?? "");
+    const payload = toPostPayload(a.input);
     if (isBlankBody(payload.body)) return rejected("E-VAL-027", "body");
     let stage = "guard" as "guard" | "write";
     let v: PostResult | null;
@@ -72,7 +72,7 @@ export function createPostTicketMessage(appPool: pg.Pool): (a: HookArgs) => Prom
     if (v?.item !== undefined && v.item !== null) return { status: 201, body: { data: v.item } };
     if (v?.error === "not_found") return notFound();
     if (v?.error === "empty") return rejected("E-VAL-027", "body");
-    // @・知らせる人・引用元が選べない（見られない・抜けた・止められた・別のチケット・消した）は DB の中身で決まるので 422 にせず 404（欄も明細も付けない＝在るかを漏らさない・控え帳 2026-11-21 01:15）
+    // @・引用元が選べない（見られない・抜けた・止められた・別のチケット・消した）は DB の中身で決まるので 422 にせず 404（欄も明細も付けない＝在るかを漏らさない・控え帳 2026-11-21 01:15）
     if (v?.error === "not_selectable") return pageNotFound();
     if (v?.error === "hold_not_allowed" && !hasStage(payload)) {
       // 段の欄が無いのに保留の欄だけ（理由を直すのは頭の札の口 K-387）：形の誤り・送った欄ごと

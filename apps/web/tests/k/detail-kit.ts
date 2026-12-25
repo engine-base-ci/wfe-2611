@@ -68,7 +68,6 @@ export const DETAIL_MAY_APPEAR: readonly RegExp[] = [
   /^状態 変えない/,
   /^担当 変えない/,
   /^ファイルを添える/,
-  /^知らせる人を足す$/,
   /^もう一度読む$/,
 ];
 export const isMayAppear = (name: string): boolean => DETAIL_MAY_APPEAR.some((re) => re.test(name));
