@@ -126,7 +126,8 @@ describe("K-1592 一覧の並び：期限の新しい順（sort=due_on_desc）",
   /** 期限 due（null は期限なし）・更新の時刻 at のチケットを 1 件作る */
   const dated = async (w: World, due: string | null, at: string): Promise<string> => {
     const t = await make(w);
-    await setCols(f, t.id, { due_on: due, updated_at: at });
+    // 作る口は開始日に登録日を入れる（K-1605）。決まった日の期限を直に置く準備では開始日も空にする（表の check start_on <= due_on）
+    await setCols(f, t.id, { due_on: due, start_on: null, updated_at: at });
     return t.id;
   };
 
