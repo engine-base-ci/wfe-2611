@@ -5,7 +5,7 @@
 //   言う口の断りは書く欄の上に出し、書いた字は欄に残す。「見たもの」の 1 行は出さない（D-153.34・toEntries が took を読まない）
 //   K-767 が足す 1 か所：作る画面の会話をこのチケットへ移せなかったとき（道 ?ai=1&adopt=failed）、区画の中の知らせの先頭に 1 行（AdoptFailedNote）
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { Callout, ErrorState, errorText } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
@@ -81,7 +81,7 @@ function AdoptFailedNote(): ReactNode {
 }
 
 /** 開いた時に流れを 1 本。閉じたら取り消す。使えない間は見に行く形（poll） */
-function useSessionStream(convId: string | null, reread: () => void): boolean {
+function useSessionStream(convId: string | null, reread: () => void, answering: RefObject<() => boolean>): boolean {
   const [poll, setPoll] = useState(false);
   useEffect(() => {
     if (!convId) return;
@@ -96,13 +96,14 @@ function useSessionStream(convId: string | null, reread: () => void): boolean {
           window.location.assign(
             `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
           ),
+        busy: () => answering.current(),
       });
     }, 0);
     return () => {
       clearTimeout(t);
       close?.();
     };
-  }, [convId, reread]);
+  }, [convId, reread, answering]);
   return poll;
 }
 
@@ -134,9 +135,13 @@ export function TicketTalkPanel({ ticketId, me, number }: TicketTalkPanelProps):
   const reread = useCallback(() => {
     void qc.refetchQueries({ queryKey: ticketSessionKey(ticketId), exact: true });
   }, [qc, ticketId]);
+  /** 送ってから、その後の会話を読み終えるまで（この間は画面が隠れても流れを切らない・K-1671） */
+  const asked = useRef(false);
+  const answering = useRef(() => false);
   const view = s.data ?? null;
   const convId = view?.conversation?.id ?? null;
-  const down = useSessionStream(convId, reread);
+  answering.current = () => asked.current || Boolean(view?.work) || Boolean(view?.running_job_id);
+  const down = useSessionStream(convId, reread, answering);
   useEffect(() => setPoll(down), [down]);
   useComposerFocus(s.isSuccess || s.isError);
 
@@ -147,15 +152,22 @@ export function TicketTalkPanel({ ticketId, me, number }: TicketTalkPanelProps):
 
   const onSend = async () => {
     if (!text.trim()) return;
-    const r = await say.say(text);
+    asked.current = true;
+    const r = await say.say(text).catch((e: unknown) => {
+      asked.current = false;
+      throw e;
+    });
     if (r === null) return;
     if (!r.ok) {
+      asked.current = false;
       setNotice(sayNoticeOf(r.err));
       return;
     }
     setNotice(null);
     setText("");
-    reread();
+    void qc.refetchQueries({ queryKey: ticketSessionKey(ticketId), exact: true }).finally(() => {
+      asked.current = false;
+    });
   };
   const onStop = async () => {
     if (!convId) return;

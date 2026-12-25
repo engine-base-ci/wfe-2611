@@ -130,6 +130,15 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
     }
   }, [qc]);
 
+  // 送っている・送った後の答えをまだ読めていない・AI が作業中：この間は画面が隠れても流れを切らない（K-1671）
+  const sending = useRef(false);
+  const asked = useRef(false);
+  const answering = useRef(() => false);
+  answering.current = () => sending.current || asked.current || Boolean(view?.work) || Boolean(view?.running_job_id);
+  useEffect(() => {
+    if (view || conv.isError) asked.current = false;
+  }, [view, conv.isError]);
+
   // 流れは会話ごとに 1 本。StrictMode の付け外しで 2 本開かないよう、次の番に開く
   useEffect(() => {
     if (!openId) return;
@@ -144,6 +153,7 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
           window.location.assign(
             `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
           ),
+        busy: () => answering.current(),
       });
     }, 0);
     return () => {
@@ -165,7 +175,6 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
   const stop = useStop();
 
   // 二度押しの守り：isPending は次の描き直しまで偽のままなので、同じ瞬間の 2 回目は印（ref）で止める（K762-UI-008）
-  const sending = useRef(false);
   const send = async () => {
     if (sending.current || say.isPending || text.trim() === "") return;
     sending.current = true;
@@ -173,11 +182,15 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
       sending.current = false;
     });
     if (!r.ok) return setSayNote(sayNoticeOf(r.err));
+    asked.current = true;
     setSayNote(null);
     setText("");
     void qc.invalidateQueries({ queryKey: CONVS_KEY, exact: true });
     if (r.created) router.replace(go(`?c=${r.id}`), { scroll: false });
-    else void qc.refetchQueries({ queryKey: convKey(r.id), exact: true });
+    else
+      void qc.refetchQueries({ queryKey: convKey(r.id), exact: true }).finally(() => {
+        asked.current = false;
+      });
   };
 
   const work = view?.work ?? null;

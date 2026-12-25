@@ -21,6 +21,9 @@
 //   追加項目の絞り込み（URL の cf・K-1596）は、マスタと照らしてから口に送る（use-cf-ready.ts・古い cf で一瞬 0 件を出さない）。
 //   追加項目の列（表示設定の組・cf_fields・列の覚え）は第 1 段では出さない・送らない・読まない。第 2 段（K-1594 の表の作り直しの後）で
 //     useCustomColumns を ListBody の columns.custom に渡し、cf_fields を口に足し、表に custom-field-cell.tsx で描く
+// K-1672：グループの一覧・概要・カレンダー・ガントは、?scope= が正しい uuid なら外枠の答え（見えるグループか）を待たずに口を始める。
+//   見えないグループ・無いグループ・外枠の口の失敗の見え方は外枠の答えだけで決める（待つ間は、口の答えも失敗も出さずに読み込み中のまま）。
+//   概要・カレンダー・ガントは待つ間も同じ位置に同じ部品を置き、待つ間の形を waiting で渡す。はじめにやることの口はグループの一覧では読まない（箱を出さない）
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isUuid } from "@kaname/contracts";
@@ -231,7 +234,8 @@ function ListBody({
   const viewer = useViewer(true);
   // 右の列の口（はじめにやること・承認待ち）は一覧の答えを待たずに最初に呼ぶ（段を 1 にする・K-235）。
   //   はじめにやることは、はじめて（0 件）のときだけ箱を出す。承認待ちは外枠の数と同じ問い合わせ（口は 1 本）
-  const setup = useSetupTasks(true);
+  //   グループの一覧は はじめて にならない（箱を出さない）ので読まない（K-1672）
+  const setup = useSetupTasks(!scoped);
   // 右の列（承認待ちの行）は自分に関わるものだけ（一覧はキャンバス List に右の列が無い）
   const approvals = useApprovals(mine);
   const columns = useColumns();
@@ -390,16 +394,30 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const q = query.place === place ? query.q : "";
   const onQuery = useCallback((next: string) => setQuery({ place, q: next }), [place]);
   const scopeId = group.state === "ok" ? group.row.id : null;
+  // 口に渡すグループ：外枠の答えを待つ間は URL の id（形は useScope が確かめた）。答えの行と同じ id なので、答えの後に読み直さない
+  const waiting = group.state === "pending";
+  const readScopeId = waiting ? scope : scopeId;
+  // カレンダー・ガントに渡す、待つ間の形（既定の棒だけ）。待っていなければ渡さない
+  const held = waiting
+    ? {
+        waiting: (
+          <div className="k-list-body">
+            <Loading />
+          </div>
+        ),
+      }
+    : {};
   const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
-  const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
+  //   見えないグループ・外枠の口の失敗と分かったら読まない（走っている読みは止める）
+  const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok" || waiting);
   // 追加項目の絞り込み（cf）はマスタと照らしてから送る（一覧だけ。自分に関わるものは帯が無く、届いた cf のまま送る）
   const cf = useCfReady(extra, enabled && listView === "all");
   // 表示設定の「まとめる」（親子が既定・このブラウザに覚える）。木にするのは一覧・グループの一覧だけ（use-ticket-list が view=all で見る）
   const grouping = useListGroup();
   const data = useTicketList(listView, enabled && cf.ready, {
     q,
-    scopeId,
+    scopeId: readScopeId,
     extra: cf.extra,
     tree: grouping.group === "family",
   });
@@ -427,26 +445,21 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
           <div className="k-list-body">
             <ErrorState code={group.code} acts={[group.retry]} />
           </div>
-        ) : group.state === "pending" ? (
-          // 一覧はグループの答えを待つ間も言葉の欄と表の形の棒（R13）。見え方のタブ（概要・カレンダー・ガント）は答えの後に替わるので既定の棒だけ
-          isViewTab(listView) ? (
-            <div className="k-list-body">
-              <Loading />
-            </div>
-          ) : (
-            <div className="k-list-body">
-              <section className="k-list-main" aria-labelledby="tickets-title">
-                <ListSearch onQuery={onQuery} extra={extra} onExtra={setExtra} />
-                <Loading shape="table" />
-              </section>
-            </div>
-          )
         ) : listView === "overview" ? (
-          <F7.OverviewSlot scopeId={scopeId} />
+          // 概要は待つ間も同じ部品を置く（口を始める・答えの後に部品を作り直さない）。待つ間の見え方は既定の棒だけ
+          <F7.OverviewSlot scopeId={readScopeId} waiting={waiting} />
         ) : listView === "calendar" ? (
-          <F7.CalendarSlot scopeId={scopeId} onOpen={peek.open} />
+          <F7.CalendarSlot scopeId={readScopeId} onOpen={peek.open} {...held} />
         ) : listView === "gantt" ? (
-          <F7.GanttSlot scopeId={scopeId} onOpen={peek.open} />
+          <F7.GanttSlot scopeId={readScopeId} onOpen={peek.open} {...held} />
+        ) : waiting ? (
+          // 一覧はグループの答えを待つ間も言葉の欄と表の形の棒（R13）
+          <div className="k-list-body">
+            <section className="k-list-main" aria-labelledby="tickets-title">
+              <ListSearch onQuery={onQuery} extra={extra} onExtra={setExtra} />
+              <Loading shape="table" />
+            </section>
+          </div>
         ) : (
           <ListBody
             view={listView}
