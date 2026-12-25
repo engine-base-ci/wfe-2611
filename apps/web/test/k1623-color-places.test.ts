@@ -3,7 +3,9 @@
 //   見ること：色は口の color_key だけで決まる（名前・key を替えても変わらない）・どの場所も同じ鍵で出る・前の表と前のクラスが残っていない。
 //   優先度は一覧の表に列が無い（口 listTickets も返さない）ので、一覧の画面で優先度の色が出る所＝検索条件の帯の選ぶ欄で見る
 import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { QueryClient, type QueryKey } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -16,6 +18,22 @@ import { FilterBar, type FilterChoices, type FilterValue } from "@/features/F4/t
 import { cellOf } from "@/features/F4/ticket-list/list-table";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { hitViewOf } from "@/features/F7/search/search-hit-view";
+import {
+  CALENDAR_KEY,
+  CREATE_MILESTONES_KEY,
+  GANTT_KEY,
+  LIST_KINDS_KEY,
+  LIST_STAGES_KEY,
+  MILESTONES_KEY,
+  PRIORITIES_KEY,
+  SEARCH_KEY,
+  SETTINGS_FIELDS_KEY,
+  SETTINGS_KINDS_KEY,
+  SETTINGS_STAGES_KEY,
+  TICKET_KINDS_KEY,
+  rereadMaster,
+  rereadTemplateMasters,
+} from "@/lib/api/master-keys";
 import { readList } from "../../mcp-ui/cards/list/model";
 import { shapeTicket } from "../../mcp-ui/cards/ticket/ticket-shape";
 import { REPO_ROOT, checkColors, hitsOf, loadConfig, readFiles } from "./_lib/color-gate";
@@ -251,5 +269,99 @@ describe("K-1623 どの場所の色も口の color_key だけで決まる", () =
       expect(src, `${p} を読んでいる`).toBeDefined();
       for (const r of cfg.rules) expect(hitsOf(r, p, src!), `${r.id} ${p}`).toEqual([]);
     }
+  });
+
+  it("K1623-UT-007 設定で書いた後の読み直し：書いたマスタを覚えている読み（設定・帯・詳細・作る面・行を持つ見え方）が全部古い印になり、ほかのマスタと人・本人の読みは触らない。鍵の字は lib/api/master-keys.ts だけ・設定の書く口は rereadMaster だけを使う", async () => {
+    const ROWS = [
+      [...GANTT_KEY, "bars", "s1"],
+      [...CALENDAR_KEY, "month", "s1"],
+      [...SEARCH_KEY, "請求"],
+    ];
+    const ALL: QueryKey[] = [
+      SETTINGS_STAGES_KEY,
+      SETTINGS_KINDS_KEY,
+      SETTINGS_FIELDS_KEY,
+      PRIORITIES_KEY,
+      MILESTONES_KEY,
+      LIST_STAGES_KEY,
+      LIST_KINDS_KEY,
+      TICKET_KINDS_KEY,
+      CREATE_MILESTONES_KEY,
+      ...ROWS,
+      ["list-names", "members"],
+      ["me"],
+    ];
+    const staleAfter = async (write: (qc: QueryClient) => Promise<void>): Promise<string[]> => {
+      const qc = new QueryClient();
+      for (const k of ALL) qc.setQueryData(k, []);
+      await write(qc);
+      const out = ALL.filter((k) => qc.getQueryState(k)?.isInvalidated).map((k) => k.join("/"));
+      qc.clear();
+      return out.sort();
+    };
+    const names = (...ks: QueryKey[]) => ks.map((k) => k.join("/")).sort();
+    const kinds = [LIST_KINDS_KEY, TICKET_KINDS_KEY];
+    expect(await staleAfter((qc) => rereadMaster(qc, SETTINGS_STAGES_KEY)), "状態").toEqual(
+      names(SETTINGS_STAGES_KEY, LIST_STAGES_KEY, ...ROWS),
+    );
+    expect(await staleAfter((qc) => rereadMaster(qc, SETTINGS_KINDS_KEY)), "種別").toEqual(
+      names(SETTINGS_KINDS_KEY, ...kinds, ...ROWS),
+    );
+    expect(await staleAfter((qc) => rereadMaster(qc, SETTINGS_FIELDS_KEY)), "追加項目").toEqual(
+      names(SETTINGS_FIELDS_KEY, ...kinds),
+    );
+    expect(await staleAfter((qc) => rereadMaster(qc, PRIORITIES_KEY)), "優先度").toEqual(
+      names(PRIORITIES_KEY, ...ROWS),
+    );
+    expect(await staleAfter((qc) => rereadMaster(qc, MILESTONES_KEY)), "マイルストーン").toEqual(
+      names(MILESTONES_KEY, CREATE_MILESTONES_KEY, ...ROWS),
+    );
+    expect(await staleAfter(rereadTemplateMasters), "ひな形の更新").toEqual(
+      names(SETTINGS_STAGES_KEY, SETTINGS_KINDS_KEY, SETTINGS_FIELDS_KEY, LIST_STAGES_KEY, ...kinds, ...ROWS),
+    );
+
+    const web = join(REPO_ROOT, "apps/web");
+    const sources = ["features", "components", "lib"].flatMap((d) =>
+      readdirSync(join(web, d), { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.tsx?$/.test(f))
+        .map((f) => `${d}/${f.split("\\").join("/")}`),
+    );
+    const code = (f: string) => readFileSync(join(web, f), "utf8").replace(/^\s*(\/\/|\*|\/\*).*$/gm, "");
+    // 前が字や括弧の [ は、答えの欄の読み（d["milestones"]）で鍵ではない
+    const LITERAL =
+      /(?<![\w)\]])\[\s*("k70[789]"|"ticket_kinds"|"priorities"|"milestones"|"f7-(gantt|calendar|search)"|"list-names",\s*"(stages|kinds)"|"create",\s*"ticket_)/;
+    expect(sources.filter((f) => LITERAL.test(code(f)))).toEqual(["lib/api/master-keys.ts"]);
+    const settings = sources.filter((f) => /^features\/F9\/settings\/use-/.test(f));
+    expect(settings.length).toBeGreaterThan(5);
+    expect(settings.filter((f) => code(f).includes("invalidateQueries"))).toEqual([]);
+  });
+
+  it("K1623-UT-008 帯の状態の札：読む間は押せない空の札 7 つで場所を取る。読めないときは「状態を読めませんでした」と「もう一度読む」、状態の指定があれば押せない「指定あり」（押した形）。読めたら知らせも空の札も無い", () => {
+    const stagesOf = (c: Partial<FilterChoices>) =>
+      /<div class="k-filter-stages"[\s\S]*?<\/div>/.exec(bar(c, { stage: "" }))?.[0] ?? "";
+    const waits = (s: string) => (s.match(/class="k-filter-stage-wait"/g) ?? []).length;
+
+    const loading = stagesOf({ stages: [], stagesState: "loading", stageChosen: true });
+    expect(waits(loading)).toBe(7);
+    expect(chipsOf(loading).map((c) => c.name)).toEqual(["すべて", "完了以外"]);
+    expect(loading).not.toContain("状態を読めませんでした");
+
+    const failed = stagesOf({ stages: [], stagesState: "error", stageChosen: true });
+    expect(waits(failed)).toBe(0);
+    expect(chipsOf(failed).map((c) => c.name)).toEqual(["すべて", "指定あり", "完了以外"]);
+    const chosen = /<button[^>]*>指定あり<\/button>/.exec(failed)?.[0] ?? "";
+    expect(chosen).toMatch(/ disabled=""/);
+    expect(chosen).toContain('aria-pressed="true"');
+    expect(failed).toContain("状態を読めませんでした");
+    expect(failed).toContain("もう一度読む");
+
+    const free = stagesOf({ stages: [], stagesState: "error", stageChosen: false });
+    expect(chipsOf(free).map((c) => c.name)).toEqual(["すべて", "完了以外"]);
+    expect(free).toContain("状態を読めませんでした");
+
+    const ok = stagesOf({ stagesState: "ok", stageChosen: true });
+    expect(waits(ok)).toBe(0);
+    expect(ok).not.toContain("指定あり");
+    expect(ok).not.toContain("もう一度読む");
   });
 });

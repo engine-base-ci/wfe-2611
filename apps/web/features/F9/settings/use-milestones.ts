@@ -1,15 +1,16 @@
 // マイルストーンの口（K-1493・読む口 K-1490・書く口 K-1491）：読む useTicketMilestones と、書く 4 つ（足す・直す・消す・並べる）。
 //   読むのは 1 画面 1 回（窓に戻っても読み直さない）。鍵 MILESTONES_KEY はほかの画面（作る面・詳細・検索の帯・ガント）も同じ物を読む（2 つの鍵を持たない）。
-//   書いて通ったら invalidate で 1 回読み直す。並べ替えは押した直後に答えを書き換え（見える変化）、失敗したら元に戻す。
+//   書いて通ったら rereadMaster で 1 回読み直す（作る面の覚えも古い印にする・lib/api/master-keys.ts）。並べ替えは押した直後に答えを書き換え（見える変化）、失敗したら元に戻す。
 //   書く口の答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つで返し、出し分けは画面が決める
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
+import { MILESTONES_KEY, rereadMaster } from "@/lib/api/master-keys";
 import type { MilestoneAnswer, MilestonePatch } from "./milestones-shape";
 import { SCREEN, readList, useWriteThen, type KindsLoadError, type WriteOutcome } from "./use-kinds";
 
-export const MILESTONES_KEY = ["milestones"] as const;
+export { MILESTONES_KEY };
 
 /** マイルストーンを読む（設定の画面は "masters"・作る面・詳細などは "tickets"） */
 export function useTicketMilestones(screenId: string) {
@@ -89,11 +90,11 @@ export function useReorderMilestones() {
         r = null;
       }
       if (r && r.ok) {
-        await qc.invalidateQueries({ queryKey: MILESTONES_KEY });
+        await rereadMaster(qc, MILESTONES_KEY);
         return { ok: true, data: r.data };
       }
       if (before) qc.setQueryData<MilestoneAnswer[]>(MILESTONES_KEY, before);
-      if (r && (rereadAfter(r) || r.status === 503)) await qc.invalidateQueries({ queryKey: MILESTONES_KEY });
+      if (r && (rereadAfter(r) || r.status === 503)) await rereadMaster(qc, MILESTONES_KEY);
       return { ok: false, err: r };
     },
     [qc],

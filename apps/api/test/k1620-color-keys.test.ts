@@ -115,6 +115,27 @@ describe("K-1620 選べる色の鍵は 1 つの一覧", () => {
     for (const [k, hex] of pairs) expect(hex, k).toBe(PAL_LIGHT.get(k!)!.solid);
   });
 
+  it("K1620-UT-015 移しの順：グループ（scopes）の check を外すのは、前の値の移しの後・自分の外部キーを足す直前（scopes の排他の錠を移しの間持たない）。種別・状態・優先度の check は値の移しの前に外す。移しは scopes を書かない", () => {
+    const sql = read("packages/db/migrations/20261224130000_color_keys.sql")
+      .replace(/^\s*--.*$/gm, "")
+      .replace(/\s+/g, " ");
+    const once = (part: string): number => {
+      expect(sql.split(part).length - 1, part).toBe(1);
+      return sql.indexOf(part);
+    };
+    const firstMove = once("update ticket_priorities set color_key = 'red'");
+    const lastMove = once("update ticket_kinds set color_key = color_key");
+    for (const t of ["ticket_kinds_color_key", "ticket_stages_color_key", "ticket_priorities_color_key"])
+      expect(once(`drop constraint if exists ${t}_check`), t).toBeLessThan(firstMove);
+    const drop = once("alter table scopes drop constraint if exists scopes_color_check;");
+    const add = once("alter table scopes add constraint scopes_color_fk");
+    expect(drop).toBeGreaterThan(lastMove);
+    expect(add).toBeGreaterThan(drop);
+    // 外してから足すまでの間に、ほかの表の文を挟まない
+    expect(sql.slice(drop, add)).not.toMatch(/(update|insert into|alter table) (?!scopes)/i);
+    expect(sql).not.toMatch(/update (public\.)?scopes/i);
+  });
+
   it("K1620-UT-013 16 進 → 鍵の表（DB の app.ticket_kind_color_key_from_hex・画面の lib/api/kind-color.ts は K-1625 で消した）：今の 16 の値は正本の明るい濃い値と同じ組・前の 8 色の値は同じ名前の鍵（読みで色を寄せない）", () => {
     const sql = read("packages/db/migrations/20261224130000_color_keys.sql");
     const fn =

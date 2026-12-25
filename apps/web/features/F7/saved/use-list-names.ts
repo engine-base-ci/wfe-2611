@@ -2,11 +2,12 @@
 // 絞りの選びに出す名前（K-478）：人（listMembers）・種別（listTicketKinds）・段（listTicketStages）。
 //   人と種別は /tickets の呼んでよい口（速さの台帳）で、問い合わせの鍵を分け合って 1 回だけ読む（口を増やさない）。
 //   会社の追加項目のマスタ（K-1596）も種別の口の答え（各種別の fields）から読む（useListFields・同じ鍵＝口を足さない）。
-//   段は enabled が真のとき（検索条件の帯・K-1623：状態の札をマスタの並びと色で出す）か load() を呼んだときに 1 回だけ読み、以後は覚える
-import { useQuery } from "@tanstack/react-query";
+//   段は作る面（create-masters.ts）とも同じ鍵で分け合い、enabled が真のとき（検索条件の帯・K-1623：状態の札をマスタの並びと色で出す）か load() を呼んだときに 1 回だけ読み、以後は覚える
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { fieldsOfKinds, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import { call } from "@/lib/api/call";
+import { LIST_KINDS_KEY, LIST_STAGES_KEY } from "@/lib/api/master-keys";
 
 export interface NameItem {
   id: string;
@@ -20,12 +21,16 @@ export interface StageItem extends ColorItem {
   key: string | null;
   /** 選べる色の鍵（colorOf に渡す・K-1624） */
   color_key: string | null;
+  /** 並び（作る面はこの順に並べる） */
+  position: number;
+  /** 仕組みの段の印（作る面が選べない段を見分ける） */
+  lock: string | null;
 }
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
 export const MEMBERS_KEY = ["list-names", "members"] as const;
-export const KINDS_KEY = ["list-names", "kinds"] as const;
-export const STAGES_KEY = ["list-names", "stages"] as const;
+export const KINDS_KEY = LIST_KINDS_KEY;
+export const STAGES_KEY = LIST_STAGES_KEY;
 
 const colorKeyOf = (r: Record<string, unknown>): string | null =>
   typeof r["color_key"] === "string" ? r["color_key"] : null;
@@ -57,7 +62,8 @@ async function readKinds(): Promise<KindItem[]> {
   }));
 }
 
-async function readStages(): Promise<StageItem[]> {
+/** 状態のマスタを読む（鍵 STAGES_KEY の読み手はこれ 1 つ・作る面 create-masters.ts の先読みも同じ） */
+export async function readStages(): Promise<StageItem[]> {
   const r = await call("listTicketStages", { screenId: "tickets" });
   if (!r.ok) throw new Error(r.code);
   return rowsOf(r.data).map((s) => ({
@@ -65,6 +71,8 @@ async function readStages(): Promise<StageItem[]> {
     name: String(s["name"] ?? ""),
     key: typeof s["key"] === "string" ? s["key"] : null,
     color_key: colorKeyOf(s),
+    position: typeof s["position"] === "number" ? s["position"] : 0,
+    lock: typeof s["lock"] === "string" ? s["lock"] : null,
   }));
 }
 
@@ -87,12 +95,35 @@ export function useListFields(enabled = true): { fields: readonly CustomFieldDef
   };
 }
 
-/** 段の名前。読む前・読んでいる間は null */
-export function useStageNames(enabled: boolean): { stages: readonly StageItem[] | null; load: () => void } {
+export interface StageNames {
+  /** 読む前・読めないときは null */
+  stages: readonly StageItem[] | null;
+  /** error は、読み直しの答えを待つ間も error のまま（知らせとボタンが消えたり出たりしない） */
+  state: ListFieldsState;
+  /** 要るようになったときに呼ぶ：まだなら読み始め、前に読めなかったなら読み直す */
+  load: () => void;
+  /** 読めなかったときの「もう一度読む」 */
+  retry: () => void;
+}
+
+/** 段の名前（状態のマスタ） */
+export function useStageNames(enabled: boolean): StageNames {
+  const qc = useQueryClient();
   const [asked, setAsked] = useState(false);
   const q = useQuery({ queryKey: STAGES_KEY, queryFn: readStages, enabled: enabled || asked, ...ONCE });
-  const load = useCallback(() => setAsked(true), []);
-  return { stages: q.data ?? null, load };
+  const { refetch } = q;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  // 今の状態は覚え（qc）から引く：load の中身を毎回替えない（効果の依存に置く呼び手が、失敗のたびに読み直し続けない）
+  const load = useCallback(() => {
+    setAsked(true);
+    if (qc.getQueryState(STAGES_KEY)?.status === "error") retry();
+  }, [qc, retry]);
+  return {
+    stages: q.data ?? null,
+    state: q.data ? "ok" : q.errorUpdateCount > 0 ? "error" : "loading",
+    load,
+    retry,
+  };
 }
 
 /** 凡例の答えを使い回す長さ（ミリ秒）。棒の答え（use-gantt-data の BARS_STALE_MS）と同じ：設定で色を変えて戻ると、棒も凡例も新しくなる */

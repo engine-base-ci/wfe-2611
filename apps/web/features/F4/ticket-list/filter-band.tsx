@@ -3,7 +3,7 @@
 //   読む口：人・種別（useListNames・外枠と同じ鍵）・状態のマスタ（札の並びと色・1 回だけ・K-1623）・/me（外枠と同じ鍵）・優先度のマスタ（useTicketPriorities・作る面と同じ鍵）・マイルストーンのマスタ（useTicketMilestones・K-1495）。どちらも本番の帯だけ。下絵〈onExtra 無し〉は呼ばない＝口 0 回。
 //   状態＝すべて→stage_id と done を外す／完了以外→done=false／ほか→段の名前から stage_id。種別・担当者→並びの欄（kind_ids・assignee_ids）。優先度→priority（コンマ）。
 //   マスタに無くなった優先度の key は、マスタを読み終えたとき URL から外す（読めなかったときは外さない）。
-//   選ぶ物に無い種別・人の id は外さない（口は 0 件で返す・帯は「見つからない」の顔）。名前を読めないときは押せない形と「指定あり」（URL の id は口へ送る）
+//   選ぶ物に無い種別・人の id は外さない（口は 0 件で返す・帯は「見つからない」の顔）。名前を読めないときは押せない形と「指定あり」（URL の id は口へ送る）。状態のマスタを読めないときは、その訳と「もう一度読む」も札の並びに出す（K-1623）
 //   useUrlExtra：URL の問い合わせから組を読み（形の外は cleanBand で落とす・落としたら URL も置き換える）、替えるときは history.replaceState
 //   マイルストーン（K-1495・D-128.212）：useMilestoneBand がマイルストーンのマスタ（useTicketMilestones・K-1493・鍵 MILESTONES_KEY＝作る面・詳細と同じ鍵で口を増やさない）を読み、
 //   FilterBar の choices.milestones・milestonesFailed と value.milestone・onChange のマイルストーンに渡す。選んだ id は URL の milestone_id（1 つ）。
@@ -62,7 +62,7 @@ export function useUrlExtra(keys: readonly string[]): [ListExtra, (next: ListExt
   return [extra, setExtra];
 }
 
-/** 状態の札：押している札の名前（URL の stage_id は段の名前が分かったときだけ押した形） */
+/** 状態の札：押している札の名前（URL の stage_id は段の名前が分かったときだけ押した形。名前を読めないときの「指定あり」は stageChosen が出す） */
 function stageOf(extra: ListExtra, stages: readonly { id: string; name: string }[] | null): string {
   const id = extra["stage_id"];
   if (id) return stages?.find((s) => s.id === id)?.name ?? "";
@@ -72,7 +72,7 @@ function stageOf(extra: ListExtra, stages: readonly { id: string; name: string }
 
 /** 状態の札：会社の状態のマスタ（本番の帯だけが読む・下絵は読まない）と、押したとき。すべて・完了以外のほかは名前から id を引く */
 function useStagePick(extra: ListExtra, onExtra: (next: ListExtra) => void, live: boolean) {
-  const { stages } = useStageNames(live);
+  const { stages, state, retry } = useStageNames(live);
   const pick = (stage: string) => {
     if (!live) return;
     if (stage === STAGE_ALL) return onExtra(without(extra, ["stage_id", "done"]));
@@ -80,7 +80,7 @@ function useStagePick(extra: ListExtra, onExtra: (next: ListExtra) => void, live
     const hit = stages?.find((s) => s.name === stage);
     if (hit) onExtra(withParams(extra, { stage_id: hit.id, done: null }));
   };
-  return { stages, pick };
+  return { stages, state: live ? state : "ok", retry, pick } as const;
 }
 
 interface PriorityAnswerLike {
@@ -267,6 +267,9 @@ function BandBody({
     me: { id: who.data?.member_id ?? "", name: who.data?.display_name ?? "" },
     people,
     stages: live ? (stage.stages ?? []) : sampleStages,
+    stagesState: stage.state,
+    stageChosen: extra["stage_id"] !== undefined,
+    onStagesRetry: stage.retry,
     kinds,
     priorities: prio.master,
     prioritiesFailed: prio.failed,
