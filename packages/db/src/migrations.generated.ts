@@ -390,4 +390,5 @@ export const MIGRATIONS = [
   "20261225160000_member_detail_more.sql",
   "20261225160500_knowledge_similar_fast.sql",
   "20261225170000_tenant_name_not_blank.sql",
+  "20261225210000_visible_scopes_once.sql",
 ] as const;
