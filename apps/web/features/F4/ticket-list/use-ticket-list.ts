@@ -55,8 +55,8 @@ export interface ListItem {
   id: string;
   number: string;
   title: string;
-  kind: { id: string; name: string } | null;
-  stage: { id: string; name: string; key: string | null } | null;
+  kind: { id: string; name: string; color_key?: string | null } | null;
+  stage: { id: string; name: string; key: string | null; color_key?: string | null } | null;
   assignee: { id: string; display_name: string } | null;
   delegated_to_clone: boolean;
   due_on: string | null;

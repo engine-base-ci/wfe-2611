@@ -5,11 +5,13 @@
 import { useState } from "react";
 import { GanttChart, type GanttRow, type GanttScale } from "@/features/F7/gantt/views";
 import type { MockEntry } from "../types";
+import { painted } from "./gantt-data";
+import { STAGES } from "./masters";
 import { Frame, GroupHead, TODAY, groupCrumbs } from "./overview";
 
 const d = (m: number, day: number, y = 2026): Date => new Date(y, m - 1, day);
 
-const ROWS: GanttRow[] = [
+const ROWS: GanttRow[] = painted([
   {
     id: "x1",
     number: "EG-201",
@@ -56,7 +58,7 @@ const ROWS: GanttRow[] = [
     start: d(11, 9),
     end: d(11, 20),
   },
-];
+]);
 
 const RANGE = { start: d(10, 26), end: d(11, 29) };
 const SUMMARY = "2 件（ほかに絞り込みの外の親 2 件）・2026/11/5〜2026/11/20";
@@ -69,6 +71,7 @@ function GanttCtxBody() {
       <GroupHead view="gantt" />
       <GanttChart
         rows={ROWS}
+        stages={STAGES}
         scale={scale}
         onScale={setScale}
         range={RANGE}

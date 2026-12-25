@@ -62,9 +62,9 @@ test("K1438-ST-001 人の色の別の決め（PERSON_TONES・PEOPLE_TONES・tone
   expect(bad).toEqual([]);
 });
 
-test("K1438-ST-002 概要の更新（F7 overview-data.ts）・お知らせ（F7 notice-text.ts）・外枠（components/k/shell.tsx）・一覧（F4 list-table.tsx）は personTone を tone.ts から読む", () => {
+test("K1438-ST-002 概要の更新（F7 panels.tsx）・お知らせ（F7 notice-text.ts）・外枠（components/k/shell.tsx）・一覧（F4 list-table.tsx）は personTone を tone.ts から読む", () => {
   for (const f of [
-    "features/F7/overview/overview-data.ts",
+    "features/F7/overview/panels.tsx",
     "features/F7/notice/notice-text.ts",
     "components/k/shell.tsx",
     "features/F4/ticket-list/list-table.tsx",

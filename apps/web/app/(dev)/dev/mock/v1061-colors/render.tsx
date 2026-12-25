@@ -3,7 +3,7 @@
 import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import type { ReactNode } from "react";
 import { ColorFace, ColorTag, type ColorLook } from "@/components/k";
-import { viewsSample } from "./views-samples";
+import { ViewsSample } from "./views-samples";
 
 const LOOKS: readonly { title: string; looks: readonly ColorLook[] }[] = [
   {
@@ -94,10 +94,12 @@ function Shapes() {
   );
 }
 
+/** カレンダー・概要・ガントの状態（views-samples.tsx・K-1624） */
+const VIEW_IDS = new Set(["v1061-colors-gantt", "v1061-colors-calendar", "v1061-colors-overview"]);
+
 export function MockView({ id }: { id: string }) {
   if (id === "v1061-colors-palette") return <Palette />;
   if (id === "v1061-colors-tag") return <Shapes />;
-  const view = viewsSample(id);
-  if (view) return view;
+  if (VIEW_IDS.has(id)) return <ViewsSample id={id} />;
   return <p>この状態はまだありません：{id}</p>;
 }

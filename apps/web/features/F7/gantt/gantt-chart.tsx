@@ -24,12 +24,11 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { KSelect, type KOption } from "@/components/k";
+import { KSelect, colorOf, type ColorKey, type KOption } from "@/components/k";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import "../../F4/ticket-list/ticket-list.css";
-import { stageTone } from "@/components/k/tone";
-import "../overview/tones.css";
 import "./gantt.css";
+import { GanttSwatch } from "./gantt-bar";
 import { CTX_LABEL } from "./gantt-period";
 import { CELL_WIDTH_TOKEN, readLen } from "./read-len";
 import type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
@@ -48,17 +47,19 @@ export interface GanttRow {
   /** 件名の字（「EG-126 更新の見積を作る」「【親】…」） */
   title: string;
   owner: string;
-  /** 状態の名前（stageTone の 1 つ目） */
+  /** 状態の名前 */
   stage: string;
-  /** 状態の鍵（ticket_stages.key・stageTone の 2 つ目。名前を替えた既定の段も鍵の色・v1.0.4 K-1439） */
-  stageKey?: string;
+  /** 状態の色の鍵（colorOf の答え・K-1624）。棒と左の表のタグ・凡例が同じ鍵で塗る */
+  color: ColorKey;
+  /** 終わりの状態か（ticket_stages.key が done）。色でなくこれで完了の形にする */
+  done?: boolean;
   kind: "task" | "parent" | "milestone";
   parentId?: string;
   /** 開始（マイルストーンはその日） */
   start: Date;
   /** 最後の日（その日を含む。マイルストーンは無し） */
   end?: Date;
-  /** 期限切れ（棒を赤い線で囲む） */
+  /** 期限切れ（棒の外側に赤い輪・番号の前に炎） */
   late?: boolean;
   /** 絞り込みの外の親（薄く出す・押すと開く・期間は動かせない・K-1592） */
   ctx?: boolean;
@@ -67,16 +68,30 @@ export interface GanttRow {
 }
 
 const DAY = 86_400_000;
-/** 凡例の既定の段（[鍵, 名前]・色は stageTone(名前, 鍵)） */
-const STAGES = [
-  ["todo", "未着手"],
-  ["doing", "作業中"],
-  ["checking", "確認中"],
-  ["awaiting_approval", "承認待ち"],
-  ["running", "実行中"],
-  ["done", "完了"],
-  ["hold", "保留"],
-] as const;
+/** 凡例の 1 つ（会社の状態のマスタの 1 行・色は colorOf(color_key)） */
+export interface LegendStage {
+  id: string;
+  name: string;
+  key: string | null;
+  color_key?: string | null;
+}
+interface LegendItem {
+  id: string;
+  name: string;
+  color: ColorKey;
+  done: boolean;
+}
+/** 凡例に並べる状態：会社のマスタの順。マスタが無い（読む前・読めなかった）ときは、出ている行の状態を上から（同じ名前と色は 1 つ・薄い親は数えない） */
+export function legendOf(stages: readonly LegendStage[] | null | undefined, rows: readonly GanttRow[]): LegendItem[] {
+  if (stages && stages.length > 0)
+    return stages.map((s) => ({ id: s.id, name: s.name, color: colorOf(s), done: s.key === "done" }));
+  const seen = new Map<string, LegendItem>();
+  for (const r of rows) {
+    const id = `${r.stage} ${r.color}`;
+    if (r.stage && !r.ctx && !seen.has(id)) seen.set(id, { id, name: r.stage, color: r.color, done: Boolean(r.done) });
+  }
+  return [...seen.values()];
+}
 const SCALE_LABEL: Readonly<Record<GanttScale, string>> = { day: "日", week: "週", month: "月" };
 /** まとめ方の項目（担当者・マイルストーンは準備中で押せない） */
 const GROUPS: readonly KOption[] = [
@@ -95,7 +110,8 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
       text: r.title,
       owner: r.owner,
       stage: r.stage,
-      stageKey: r.stageKey ?? "",
+      colorKey: r.color,
+      done: Boolean(r.done),
       number: r.number ?? "",
       late: Boolean(r.late),
       ctx: Boolean(r.ctx),
@@ -119,6 +135,8 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
 export interface GanttChartProps {
   rows: readonly GanttRow[];
   scale: GanttScale;
+  /** 凡例に並べる会社の状態（マスタの順・K-1624）。無ければ出ている行の状態から作る */
+  stages?: readonly LegendStage[] | null;
   /** 期間（最初の日と最後の日・どちらも含む）。本体はこの全部を横に送って見る */
   range: { start: Date; end: Date };
   /** 左の端に置く日（seq が替わるたびに置き直す）。無ければ期間の最初 */
@@ -271,6 +289,8 @@ export function GanttChart(p: GanttChartProps) {
   const off = p.content !== undefined;
   const noDate = p.noDateCount > 0 || (p.noDateMore ?? false);
   const hasCtx = p.rows.some((r) => r.ctx);
+  const legend = useMemo(() => legendOf(p.stages, p.rows), [p.stages, p.rows]);
+  const finished = legend.find((s) => s.done);
   const act = (fn?: () => void) => (off ? { disabled: true } : { onClick: fn });
   return (
     <div className="k-list-body">
@@ -311,19 +331,25 @@ export function GanttChart(p: GanttChartProps) {
             <>
               {p.notice ? <div className="k-f7-gantt-notice">{p.notice}</div> : null}
               <ul className="k-f7-gantt-legend" aria-label="状態の色">
-                {STAGES.map(([key, name]) => (
-                  <li key={key}>
-                    <span className="k-f7-gantt-swatch" data-f7-tone={stageTone(name, key)} aria-hidden="true" />
-                    {name}
+                {legend.map((s) => (
+                  <li key={s.id}>
+                    <GanttSwatch color={s.color} />
+                    {s.name}
                   </li>
                 ))}
+                {finished ? (
+                  <li>
+                    <GanttSwatch color={finished.color} form="done" />
+                    {finished.name}（淡い）
+                  </li>
+                ) : null}
                 <li>
-                  <span className="k-f7-gantt-swatch" data-late="true" aria-hidden="true" />
+                  <GanttSwatch form="late" />
                   期限切れ
                 </li>
                 {hasCtx ? (
                   <li>
-                    <span className="k-f7-gantt-swatch" data-ctx="true" aria-hidden="true" />
+                    <GanttSwatch form="ctx" />
                     {CTX_LABEL}
                   </li>
                 ) : null}

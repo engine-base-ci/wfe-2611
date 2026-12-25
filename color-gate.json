@@ -91,54 +91,6 @@
           "ticket": "K-1623"
         },
         {
-          "path": "apps/web/app/(dev)/dev/mock/f7/states/overview.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/calendar-view.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/month.ts",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/head.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/mine-parts.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/overview-data.ts",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/views.tsx",
-          "ticket": "K-1624"
-        },
-        {
           "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
           "ticket": "K-1625"
         },
@@ -214,34 +166,6 @@
         {
           "path": "apps/web/features/F6/thread/thread.css",
           "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/calendar.css",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt.css",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/hold-hint.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/mine-parts.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/overview.css",
-          "ticket": "K-1624"
         },
         {
           "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
@@ -387,22 +311,6 @@
           "ticket": "K-1623"
         },
         {
-          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        },
-        {
           "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
           "ticket": "K-1625"
         }
@@ -507,34 +415,6 @@
         {
           "path": "apps/web/features/F6/progress/views.tsx",
           "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/mine-parts.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/panels.tsx",
-          "ticket": "K-1624"
         },
         {
           "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",

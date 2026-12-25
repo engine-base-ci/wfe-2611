@@ -1,5 +1,6 @@
 // K-1439「状態・種別の色の決めを components/k/tone.ts 1 か所に」の試験（実 Chrome と、ファイルを読む試験・実装より先に積む）。
 //   何にどの色の段を使うかは tone.ts の stageTone(name, key)・kindTone(name, color) だけ（D-128.190）。画面ごとの表（STAGE_TONE・KIND_TONE・色の値の表）を持たない。
+//   K-1624：カレンダー・概要・ガント・スマホの行は、口の色の鍵（color_key）→ colorOf だけで決める形に替わった（ST-002・ST-004・UI-005・UI-006）
 //   的：下絵の置き場 /dev/mock/v104-controls/tone-tags と /dev/mock/v104-detail/v104-page（下絵）、本番の /tickets?view=all（口は list-mock の差し替え）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -63,10 +64,9 @@ test("K1439-ST-001 状態・種別の段の表（const STAGE_TONE・const KIND_T
   expect(bad).toEqual([]);
 });
 
-test("K1439-ST-002 読む所：F7 overview/head.tsx は STAGE_TONE・KIND_TONE・Tone を tone.ts から書き出し直すだけ。一覧（list-table.tsx）は stageTone(…name, …key) と kindTone(…name)、詳細の頭（detail-head.tsx）は kindTone(kind.name, kind.color)、カレンダー（calendar-view.tsx）は kindTone・stageTone を呼び、既定の teal に倒さない", () => {
+test("K1439-ST-002 読む所：F7 overview/head.tsx は STAGE_TONE・KIND_TONE の表を持たず書き出しもしない（K-1624）。一覧（list-table.tsx）は stageTone(…name, …key) と kindTone(…name)、詳細の頭（detail-head.tsx）は kindTone(kind.name, kind.color)、カレンダー（calendar-view.tsx）は口の色の鍵（colorOf(r.kind)・colorOf(r.stage)・K-1624）で決め、既定の teal に倒さない", () => {
   const head = src("features/F7/overview/head.tsx");
-  expect(head).toMatch(/export\s*\{[^}]*\bSTAGE_TONE\b[^}]*\}\s*from\s*"@\/components\/k\/tone"/);
-  expect(head).toMatch(/export\s*\{[^}]*\bKIND_TONE\b[^}]*\}\s*from\s*"@\/components\/k\/tone"/);
+  expect(head).not.toMatch(/\b(STAGE_TONE|KIND_TONE)\b/);
   expect(head).not.toMatch(/export type Tone\s*=/);
   const list = src("features/F4/ticket-list/list-table.tsx");
   expect(list).toMatch(/stageTone\(\s*row\.stage\.name\s*,\s*row\.stage\.key\s*\)/);
@@ -76,8 +76,9 @@ test("K1439-ST-002 読む所：F7 overview/head.tsx は STAGE_TONE・KIND_TONE�
   expect(detail).toMatch(/kindTone\(\s*kind\.name\s*,\s*kind\.color\s*\)/);
   expect(detail).not.toMatch(/toneOf\(/);
   const cal = src("features/F7/calendar/calendar-view.tsx");
-  expect(cal).toMatch(/kindTone\(/);
-  expect(cal).toMatch(/stageTone\(/);
+  expect(cal).toMatch(/colorOf\(\s*r\.kind\s*\)/);
+  expect(cal).toMatch(/colorOf\(\s*r\.stage\s*\)/);
+  expect(cal).not.toMatch(/\b(kindTone|stageTone)\b/);
   expect(cal).not.toMatch(/\?\?\s*"teal"/);
 });
 
@@ -112,13 +113,12 @@ test("K1439-ST-003 札の CSS：ticket-list.css に .k-list-tag[data-tone=…] �
     );
 });
 
-test("K1439-ST-004 状態の札を塗るほかの所も stageTone(名前, 鍵) を呼ぶ：概要の内訳（overview-data.ts の statusOf）・スマホの自分に関わるものの行（mine-parts.tsx の MobileTicketRow は鍵を受け、mine-chips-slot.tsx が r.stage?.key を渡す）・詳細の頭の段の札（detail-head.tsx の StagePill）・F6 の段の札（progress/views.tsx の StageTag・鍵の札・字の札の 3 か所）・下絵 f7/states/saved.tsx・会社の側の詳細の下絵の枠 F11 share/frame.tsx（字の鍵 awaiting_approval）・ガント（gantt-view.tsx が鍵を運び、gantt-bar.tsx・gantt-inner.tsx が鍵つきで呼び、完了の薄い棒も鍵で決める。凡例 gantt-chart.tsx も stageTone）", () => {
-  const withKey = /stageTone\(\s*[\w.?]+\s*,\s*[\w.?]*[kK]ey\b[^)]*\)/;
-  expect(src("features/F7/overview/overview-data.ts")).toMatch(/stageTone\(\s*s\.name\s*,\s*s\.key\s*\)/);
+test("K1439-ST-004 状態の札を塗るほかの所も決めは 1 つ。口の色の鍵 colorOf で決める所（K-1624）：概要の内訳（overview-data.ts）・スマホの自分に関わるものの行（mine-parts.tsx の MobileTicketRow は色の鍵を受け、mine-chips-slot.tsx が colorOf(r.stage) を渡す）・ガント（gantt-view.tsx が色の鍵と完了の印を運び、gantt-bar.tsx・gantt-inner.tsx・凡例 gantt-chart.tsx が同じ鍵で塗り、完了の薄い棒は状態の鍵 done で決める）。stageTone(名前, 鍵) を呼ぶ所：詳細の頭の段の札（detail-head.tsx の StagePill）・F6 の段の札（progress/views.tsx の StageTag・鍵の札・字の札の 3 か所）・下絵 f7/states/saved.tsx・会社の側の詳細の下絵の枠 F11 share/frame.tsx（字の鍵 awaiting_approval）", () => {
+  expect(src("features/F7/overview/overview-data.ts")).toMatch(/color:\s*colorOf\(\s*s\s*\)/);
   const mine = src("features/F7/overview/mine-parts.tsx");
-  expect(mine).toMatch(/stageKey\??:\s*string\s*\|\s*null/);
-  expect(mine).toMatch(/stageTone\(\s*stage\s*,\s*stageKey\s*\)/);
-  expect(src("features/F7/due/mine-chips-slot.tsx")).toMatch(/stageKey:\s*r\.stage\?\.key/);
+  expect(mine).toMatch(/color:\s*ColorKey/);
+  expect(mine).toMatch(/<ColorTag\s+color=\{\s*color\s*\}/);
+  expect(src("features/F7/due/mine-chips-slot.tsx")).toMatch(/color:\s*colorOf\(\s*r\.stage\s*\)/);
   expect(src("features/F4/create-ticket/detail-head.tsx")).toMatch(
     /data-f7-tone=\{\s*stageTone\(\s*stage\.name\s*,\s*stage\.key\s*\)\s*\}/,
   );
@@ -134,15 +134,17 @@ test("K1439-ST-004 状態の札を塗るほかの所も stageTone(名前, 鍵) �
     /data-f7-tone=\{\s*stageTone\(\s*stage\s*,\s*"awaiting_approval"\s*\)\s*\}/,
   );
   const view = src("features/F7/gantt/gantt-view.tsx");
-  expect(view).toMatch(/stageKey:\s*keyOf\(\s*r\["stage"\]\s*\)/);
+  expect(view).toMatch(/color:\s*colorIn\(\s*r\["stage"\]\s*\)/);
+  expect(view).toMatch(/done:\s*keyOf\(\s*r\["stage"\]\s*\)\s*===\s*"done"/);
   const chart = src("features/F7/gantt/gantt-chart.tsx");
-  expect(chart).toMatch(/stageKey\??:\s*string/);
-  expect(chart).toMatch(/\br\.stageKey\b/);
-  expect(chart).toMatch(/stageTone\(/);
+  expect(chart).toMatch(/colorKey:\s*r\.color\b/);
+  expect(chart).toMatch(/color:\s*colorOf\(\s*s\s*\)/);
   const bar = src("features/F7/gantt/gantt-bar.tsx");
-  expect(bar).toMatch(withKey);
+  expect(bar).toMatch(/colorOf\(\s*\{\s*color_key:[^}]*data\["colorKey"\]/);
   expect(bar).not.toMatch(/stage\s*===\s*"完了"/);
-  expect(src("features/F7/gantt/gantt-inner.tsx")).toMatch(withKey);
+  expect(src("features/F7/gantt/gantt-inner.tsx")).toMatch(/colorOf\(\s*\{\s*color_key:[^}]*row\["colorKey"\]/);
+  for (const f of ["gantt-view.tsx", "gantt-chart.tsx", "gantt-bar.tsx", "gantt-inner.tsx"])
+    expect(src(`features/F7/gantt/${f}`), f).not.toMatch(/\bstageTone\b/);
 });
 
 // ---- 下絵 ----
@@ -226,7 +228,7 @@ test("K1439-UI-003 本番の一覧 /tickets?view=all（幅 1440）：種別 タ�
   }
 });
 
-test("K1439-UI-005 本番の概要 /tickets?view=overview（幅 1440）：状態の内訳の数は鍵で塗る（doing を「進めている」に名前を替えても indigo・done を「済み」にしても success）・鍵の無い自作の段は neutral。札の地は --k-f7-tone", async ({
+test("K1439-UI-005 本番の概要 /tickets?view=overview（幅 1440）：状態の内訳の札は口の色の鍵で塗る（名前を「進めている」「済み」に替えても color_key のまま・自作の段も選んだ色・color_key が無い段は gray・K-1624）", async ({
   page,
 }) => {
   await mockMine(page);
@@ -237,52 +239,61 @@ test("K1439-UI-005 本番の概要 /tickets?view=overview（幅 1440）：状態
       body: JSON.stringify({
         data: {
           by_stage: [
-            { stage: { id: "s-doing", key: "doing", name: "進めている" }, count: 2 },
-            { stage: { id: "s-done", key: "done", name: "済み" }, count: 1 },
-            { stage: { id: "s-own", key: null, name: "自作の段" }, count: 1 },
+            { stage: { id: "s-doing", key: "doing", name: "進めている", color_key: "indigo" }, count: 2 },
+            { stage: { id: "s-done", key: "done", name: "済み", color_key: "green" }, count: 1 },
+            { stage: { id: "s-own", key: null, name: "自作の段", color_key: "pink" }, count: 1 },
+            { stage: { id: "s-old", key: null, name: "色の無い段" }, count: 1 },
           ],
           milestones: [],
           recent: [],
-          total: 4,
+          total: 5,
         },
       }),
     }),
   );
   await open(page, `/tickets?view=overview&scope=${SALES}`);
   const counts = page.locator(".k-f7-overview-counts > div");
-  await expect(counts).toHaveCount(3);
+  await expect(counts).toHaveCount(4);
   const want: [string, string][] = [
     ["進めている", "indigo"],
-    ["済み", "success"],
-    ["自作の段", "neutral"],
+    ["済み", "green"],
+    ["自作の段", "pink"],
+    ["色の無い段", "gray"],
   ];
-  for (const [i, [label, tone]] of want.entries()) {
+  for (const [i, [label, color]] of want.entries()) {
     await expect(counts.nth(i).locator("dt")).toHaveText(label);
-    await expect(counts.nth(i).locator("dd")).toHaveAttribute("data-f7-tone", tone);
+    await expect(counts.nth(i).locator("dt .k-color-tag")).toHaveAttribute("data-color", color);
   }
 });
 
-test("K1439-UI-006 本番の自分に関わるもの /tickets（幅 375・スマホの 1 件 1 行）：行の状態の札は鍵で塗る（「進めている」（鍵 doing）indigo・「済み」（鍵 done）success・鍵の無い自作の段 neutral）＝幅 768 以上の表の札と同じ答え", async ({
+test("K1439-UI-006 本番の自分に関わるもの /tickets（幅 375・スマホの 1 件 1 行）：行の状態の札は口の色の鍵で塗る（名前を替えた「進めている」indigo・「済み」green・自作の段 pink・color_key の無い段 gray・K-1624）", async ({
   page,
 }) => {
-  const st = (name: string, key: string | null) => ({ id: `s-${name}`, name, key });
+  const st = (name: string, key: string | null, color_key?: string) => ({
+    id: `s-${name}`,
+    name,
+    key,
+    ...(color_key ? { color_key } : {}),
+  });
   const rows = [
-    item(1, { stage: st("進めている", "doing") }),
-    item(2, { stage: st("済み", "done") }),
-    item(3, { stage: st("自作の段", null) }),
+    item(1, { stage: st("進めている", "doing", "indigo") }),
+    item(2, { stage: st("済み", "done", "green") }),
+    item(3, { stage: st("自作の段", null, "pink") }),
+    item(4, { stage: st("色の無い段", null) }),
   ];
   await mockList(page, { list: () => ok(rows, { next_cursor: null }) });
   await open(page, "/tickets", 375);
-  const tags = page.locator(".k-f7-overview-phone .k-f7-overview-mrow-stage");
-  await expect(tags).toHaveCount(3);
+  const tags = page.locator(".k-f7-overview-phone .k-f7-overview-mrow .k-color-tag");
+  await expect(tags).toHaveCount(4);
   const got: [string, string | null][] = [];
   for (const l of await tags.all())
-    got.push([((await l.textContent()) ?? "").trim(), await l.getAttribute("data-f7-tone")]);
+    got.push([((await l.textContent()) ?? "").trim(), await l.getAttribute("data-color")]);
   expect(got.sort()).toEqual(
     [
       ["進めている", "indigo"],
-      ["済み", "success"],
-      ["自作の段", "neutral"],
+      ["済み", "green"],
+      ["自作の段", "pink"],
+      ["色の無い段", "gray"],
     ].sort(),
   );
 });
