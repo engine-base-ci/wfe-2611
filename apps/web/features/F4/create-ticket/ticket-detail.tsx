@@ -18,6 +18,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { rowsChanged } from "@/lib/api/master-keys";
+import { usePeekActions } from "../ticket-peek/peek-actions";
 import { isUuid } from "@kaname/contracts";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -139,6 +141,26 @@ function DetailBody({
       ),
     [qc, id, onNumber],
   );
+  // 書いた後（欄を直した・操作した・実行が終わった）は、この詳細だけでなく、行を覚えている見え方にも伝える（K-1903）：
+  //   窓の中なら下の見え方（一覧・カレンダー・ガント）をその場で読み直し、ほかの見え方の覚えには古い印だけを付ける（次に開いた時に 1 回読む）。
+  //   最初の読み（下の useEffect の load）では呼ばない
+  const peek = usePeekActions();
+  const viewReload = peek?.reload;
+  const tellViews = useCallback(() => {
+    void rowsChanged(qc);
+    viewReload?.({ id });
+  }, [viewReload, qc, id]);
+  const reload = useCallback(async () => {
+    await load();
+    tellViews();
+  }, [load, tellViews]);
+  const onTicket = useCallback(
+    (next: Detail) => {
+      setD(next);
+      tellViews();
+    },
+    [tellViews],
+  );
   useEffect(() => {
     if (!getToken()) {
       if (layout === "page") window.location.replace(`/login?next=${encodeURIComponent(here)}`);
@@ -188,8 +210,8 @@ function DetailBody({
       scopes={scopes.isSuccess ? scopes.data.rows : null}
       priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
       scopesPending={scopes.isPending}
-      reload={load}
-      onTicket={setD}
+      reload={reload}
+      onTicket={onTicket}
       moreAt={moreAt}
     />
   );

@@ -6,7 +6,7 @@
 //   K-1596：会社の追加項目も列に選べる（columns.custom・既定は出さない・覚えは別の鍵 use-custom-columns.ts）。追加項目の無い会社では「追加項目」の組を出さない。
 //     第 1 段では呼び手が columns.custom を渡さない（組は出ない）。表に列を描く第 2 段で渡す
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Checkbox } from "@/components/k";
+import { Checkbox, popRoom } from "@/components/k";
 import { CF_SHOW_MAX, CUSTOM_FIELDS_LABEL } from "./custom-fields";
 import type { CustomColumns } from "./use-custom-columns";
 
@@ -139,6 +139,10 @@ export function ColumnSettings({ columns, title, extra, after, onReset }: Column
   }, [open, loadCustom]);
   useEffect(() => {
     if (!open) return;
+    // 箱の高さの上限を、画面の下の端までにする（箱の中だけが流れる・K-1903）。窓の大きさが替わったら測り直す
+    const fit = () => popRoom(box.current);
+    fit();
+    window.addEventListener("resize", fit);
     box.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
     const onKey = (e: KeyboardEvent) => {
       // 箱の中の選ぶ欄の一覧が開いている間の Esc は一覧だけを閉じる（一覧は body の下の置き場に出る・K-1444）
@@ -153,6 +157,7 @@ export function ColumnSettings({ columns, title, extra, after, onReset }: Column
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onDown);
     return () => {
+      window.removeEventListener("resize", fit);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onDown);
     };

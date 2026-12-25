@@ -1,6 +1,7 @@
 "use client";
 // 棒を動かす確かめの小窓の状態と口の呼び出し（K-482・D-151.11・D-151.12）。棒をつかんで離すと openMove が呼ばれ、小窓に渡す値を作る。
-//   左の端だけ（開始日だけ）を動かしたときは小窓を開かず、小さなお知らせだけ（この画面では開始日だけを変えない）。
+//   左の端だけ（開始日だけ）を動かしたときは小窓を開かず、すぐ updateTicket に { start_on, expected_start_on } を 1 回（理由は要らない・K-483 の口の形・K-1903）。
+//     期限より後・チケットを作った日（日本の日付）より前には動かさない（口を呼ばずに小さなお知らせ）。作った日は詳細の口（getTicket）を 1 回読んで確かめる。
 //   期限は「土日を飛ばす」（既定は入り）で土日なら次の月曜に直す。棒ごと動かしたときの開始日は直さない（土日に始まってよい・口は曜日を問わない）。
 //   親の期限を過ぎる日は「にする」を押せない形（口も 409 E-DUE-005 で守る）。送るのは updateTicket の
 //   { due_on, start_on・expected_start_on（棒ごとのときだけ）, due_reason, expected_due_on }。成功は書いた日付を渡して読み直す（onMoved に id と日付・答えの中身は使わない）。先に変えられていたときは id だけを渡す（読み直すだけ）。
@@ -9,14 +10,17 @@ import { useCallback, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf, errorText, useNotify } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import { CATALOG } from "@kaname/errors/catalog";
-import { addDays, checkReason, exceedsParent, label, skipWeekend } from "../due/due-dates";
+import { addDays, checkReason, exceedsParent, jstToday, label, skipWeekend } from "../due/due-dates";
 import type { GanttMove, GanttScale } from "./gantt-inner";
 import type { NewDates } from "./gantt-read";
 
 const DOW = ["日", "月", "火", "水", "木", "金", "土"] as const;
 const DAY_MS = 86_400_000;
-/** 左の端だけを動かしたときのお知らせ（開始日だけは、この画面では変えない） */
-export const START_ONLY = "開始日だけは、ここでは変えられません。期限といっしょに動かしてください";
+/** 左の端を期限より後へ動かしたときのお知らせ */
+export const START_AFTER_DUE = "開始日は、期限より後にはできません";
+/** 左の端を、チケットを作った日より前へ動かしたときのお知らせ */
+export const startFloorText = (made: string): string =>
+  `開始日は、チケットを作った日（${label(made)}）より前にはできません`;
 /** あとに続くものの枠の 1 行（つながりに「続く」がまだ無い） */
 export const NO_FOLLOW = "つながりの「続く」はまだ使えません";
 /** 断られた後に棒の口を読み直す番号（先に変えられた・消えた） */
@@ -105,6 +109,18 @@ export interface MoveDialogState {
   busy: boolean;
 }
 
+/** 詳細の口の答えのうち、作った時刻だけ */
+interface MadeDetail {
+  ticket?: { created_at?: string | null };
+}
+/** チケットを作った日（日本の日付）。読めなければ null（下の限りを掛けない） */
+const madeDay = (d: MadeDetail): string | null => {
+  const at = d.ticket?.created_at;
+  if (!at) return null;
+  const t = new Date(at);
+  return Number.isNaN(t.getTime()) ? null : jstToday(t);
+};
+
 const newKey = (): string =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 
@@ -147,17 +163,63 @@ export function useMoveBars({ onMoved }: { onMoved: (id: string, to?: NewDates) 
   const sending = useRef(false);
   const set = useCallback((f: (d: Draft) => Draft) => setDraft((d) => (d ? f(d) : d)), []);
 
+  /** 左の端だけ：開始日だけを書く（小窓なし）。断り・失敗は小さなお知らせで、棒は元の位置のまま */
+  const moveStart = useCallback(
+    async (row: MoveRow, to: string) => {
+      if (sending.current) return;
+      if (to > row.due) {
+        notify(START_AFTER_DUE);
+        return;
+      }
+      sending.current = true;
+      try {
+        const got = await call("getTicket", { params: { id: row.id }, screenId: "tickets" });
+        if (!got.ok) {
+          const f = refusalOf(got);
+          notify(f.notice ?? textOf(PAGE_ERROR.loadFailed, true), { type: "error" });
+          if (f.reload) onMoved(row.id);
+          return;
+        }
+        const made = madeDay(got.data as unknown as MadeDetail);
+        if (made !== null && to < made) {
+          notify(startFloorText(made));
+          return;
+        }
+        const res = await call("updateTicket", {
+          params: { id: row.id },
+          body: { start_on: to, expected_start_on: row.start },
+          idempotencyKey: newKey(),
+          screenId: "tickets",
+        });
+        if (res.ok) {
+          notify(`開始日を ${label(to)} に変えました`);
+          onMoved(row.id, { due: row.due, start: to });
+          return;
+        }
+        const f = refusalOf(res);
+        notify(f.notice ?? f.date ?? f.reason ?? textOf(PAGE_ERROR.loadFailed, true), { type: "error" });
+        if (f.reload) onMoved(row.id);
+      } catch {
+        notify(textOf(PAGE_ERROR.loadFailed, true), { type: "error" });
+      } finally {
+        sending.current = false;
+      }
+    },
+    [notify, onMoved],
+  );
+
   const openMove = useCallback(
     (row: MoveRow, move: GanttMove, scale: GanttScale) => {
       if (move.edge === "start") {
-        notify(START_ONLY);
+        const to = shiftBy(row.start ?? row.due, move.diff, scale);
+        if (to !== (row.start ?? row.due)) void moveStart(row, to);
         return;
       }
       const rawDue = shiftBy(row.due, move.diff, scale);
       const start = move.edge === "move" && row.start ? shiftBy(row.start, move.diff, scale) : null;
       setDraft({ row, edge: move.edge, rawDue, start, weekend: true, reason: "", key: newKey() });
     },
-    [notify],
+    [moveStart],
   );
 
   const submit = async () => {

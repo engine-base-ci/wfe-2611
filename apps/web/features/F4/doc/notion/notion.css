@@ -64,6 +64,20 @@
   outline: 0;
   cursor: text;
 }
+/* 直せる題名（詳細の頁・右の窓・中央の窓）：薄い線と入力欄の面で、ここを押して直せると分かる形にする（K-1903・作る画面の題名と同じ扱い）。
+   字の位置と箱の大きさは動かさない：線は箱の外の影で引き、左右の余白は同じだけ外へ逃がす */
+.k-ntitle-input {
+  margin-inline: calc(var(--k-s-sm) * -1);
+  padding-inline: var(--k-s-sm);
+}
+.k-ntitle-input:not([data-editing]) {
+  border-radius: var(--k-r-md);
+  background: var(--k-c-input-bg);
+  box-shadow: 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line);
+}
+.k-ntitle-input:not([data-editing]):hover {
+  box-shadow: 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line-strong);
+}
 /* 直している最中（押した見た目）：面と輪だけ（字の位置は動かさない） */
 .k-ntitle-input[data-editing] {
   border-radius: var(--k-r-md);
@@ -201,6 +215,15 @@
 }
 .k-prop-value .k-datefield-trigger:hover,
 .k-prop-value .k-datefield-trigger[data-popup-open] {
+  background: var(--k-surface-variant);
+}
+/* まだ日を入れていない欄（字は「日付を選ぶ」）：選ぶ欄と同じく、縁と面を出す（K-1903）。入れた後は前のまま枠なし */
+.k-prop-value .k-datefield-trigger:has(.k-datefield-placeholder) {
+  border-color: var(--k-line);
+  background: var(--k-c-input-bg);
+}
+.k-prop-value .k-datefield-trigger:has(.k-datefield-placeholder):hover,
+.k-prop-value .k-datefield-trigger:has(.k-datefield-placeholder)[data-popup-open] {
   background: var(--k-surface-variant);
 }
 .k-prop-text {
