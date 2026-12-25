@@ -3,11 +3,13 @@
 //   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473・K-1494・K-1429）：kind_id・stage_id・assignee_id・kind_ids・assignee_ids（uuid をコンマで 8 個まで・K-1449）・milestone_id（K-1494）・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving・priority（K-1429）・
 //   ids（チケットの id をコンマで 100 個まで・K-1592：ガントが絞り込みの外の親を読む）。
 //   cf（会社の追加項目の絞り込み）・cf_fields（行に付ける追加項目の値）は custom-fields.ts（K-1596）。
+//   tree（true で木の並び・K-1675）は値だけ確かめる欄。木と木の続きの鍵は tree.ts。
 //   並びの表（SORTS）と見せる欄（FIELD_KEYS）の値の確かめもここ（sort・fields は where に足さない欄）。K-474 は数の札を足す。
 //   表に無い欄（LIST_FIELDS のうち FILTERS に無い物＝NOT_YET）は「まだ使えない」で 422・E-VAL-018（黙って無視しない・D-128.152）。sort の列名の形は入口（op.ts）が先に確かめる
 //   確かめる順：①まだの欄（422・E-VAL-018）→ ②形の誤り（422・VALIDATION_ERROR）→ ③q の長さ（422・E-VAL-017）→ ④鍵の中身（409・E-LST-001）
 import { isUuid } from "@kaname/contracts";
 import { cfFieldsFilter, cfFilter } from "./custom-fields.js";
+import { decodeTreeCursor, type TreeCursor } from "./tree.js";
 
 export const LIST_LIMIT_DEFAULT = 50;
 export const LIST_LIMIT_MAX = 100;
@@ -66,6 +68,9 @@ export interface ListQuery {
   sort: SortKey;
   /** 1 件の鍵に足す欄（付けなければ空） */
   fields: readonly FieldKey[];
+  /** 木の並びで返す（tree=true・K-1675）。続きの鍵は cursor でなく treeCursor に入る */
+  tree: boolean;
+  treeCursor: TreeCursor | null;
 }
 export interface Issue {
   field: string;
@@ -218,6 +223,7 @@ export const FILTERS: readonly FilterDef[] = [
   idsFilter,
   cfFilter,
   cfFieldsFilter,
+  { name: "tree", parse: parseBool, sql: () => null }, // K-1675：木の並びで返す（false と空は付けないのと同じ）
 ];
 /** 契約が 12 欄として持つ絞り込みの名前（done は入れない） */
 export const LIST_FIELDS = [
@@ -333,8 +339,10 @@ export function parseListQuery(raw: Record<string, string>): Parsed {
     return { ok: false, code: "E-VAL-017", details: [{ field: "q", message: `${Q_MAX} 文字まで` }] };
   const sort = (filters.find((f) => f.def.name === "sort")?.value as SortKey | undefined) ?? DEFAULT_SORT[view!];
   const fields = (filters.find((f) => f.def.name === "fields")?.value as readonly FieldKey[] | undefined) ?? [];
-  const cursor = cursorRaw === "" ? null : decodeCursor(cursorRaw, view!, sort);
-  if (cursorRaw !== "" && !cursor) return { ok: false, code: "E-LST-001", details: [] };
+  const tree = filters.some((f) => f.def.name === "tree" && f.value === true);
+  const cursor = cursorRaw === "" || tree ? null : decodeCursor(cursorRaw, view!, sort);
+  const treeCursor = cursorRaw === "" || !tree ? null : decodeTreeCursor(cursorRaw, view!, sort);
+  if (cursorRaw !== "" && !cursor && !treeCursor) return { ok: false, code: "E-LST-001", details: [] };
   const q = normalizeQ(qRaw);
   return {
     ok: true,
@@ -348,6 +356,8 @@ export function parseListQuery(raw: Record<string, string>): Parsed {
       filters,
       sort,
       fields,
+      tree,
+      treeCursor,
     },
   };
 }

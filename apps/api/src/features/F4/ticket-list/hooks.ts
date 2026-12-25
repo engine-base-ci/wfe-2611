@@ -13,7 +13,10 @@
 //     自分に見えるグループだけ名前と頭文字を出し、担当・承認だけで見えるチケットの見えないグループは null（K-473 の守りのまま）。
 //   追加項目（K-1596・custom-fields.ts）：cf は選ぶ型の追加項目の絞り込み（無い・消した・選ぶ型でない項目、その項目に無い選択肢は 422 にせず何にも当たらない）。
 //     cf_fields は行に custom = { "<項目の id>": 値 } を付ける（付けなければ custom の鍵は無い）。
-//   select は 1 本（関門 C2・withTenant の接続 1 本）。ログに題名と q を出さない
+//   木の並び（tree=true・K-1675・tree.ts）：1 本目（bonesSql）で、絞り込みに合う行の id・親・並びの値だけを全部と、絞り込みの外の親を読んで木を作り、
+//     2 本目（一覧の文に頁の行の ids を渡した物）で頁の行の中身を読む。行に tree、meta に tree（件数）が付く。件数の上限は無い。
+//     1 本目と 2 本目の間に消えた行は、その頁に出ない（件数は 1 本目の数）。
+//   select は 1 本（tree=true は 2 本・関門 C2・withTenant の接続 1 本）。ログに題名と q を出さない
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { KanameError } from "@kaname/errors";
@@ -34,6 +37,7 @@ import {
   type ListQuery,
   type SortDef,
 } from "./query.js";
+import { buildTree, CONTEXT_UP_MAX, encodeTreeCursor, pageOf, type Bone, type Tree, type TreeRow } from "./tree.js";
 
 interface ListRow {
   id: string;
@@ -125,6 +129,24 @@ const COUNT_COLS = `,\n       c.overdue as c_overdue, c.today as c_today, c.assi
 /** 数の札を付けるのは mine の 1 回目（cursor なし）だけ */
 const withCounts = (q: ListQuery): boolean => q.view === "mine" && q.cursor === null;
 
+/** 見える・消していない・ほかの人の下書きでない（行の守りの上の 2 重目） */
+const aliveSql = (a: "t" | "x") => `${a}.tenant_id = app.tenant_id()
+     and ${a}.deleted_at is null
+     and app.ticket_draft_ok(${a}.draft_import_id, app.user_id())`;
+/** 絞り込みに合う行（$1・$3〜$5）。一覧の文と木の 1 本目の文が同じ物を使う（別に書かない） */
+const MATCH_SQL = `${aliveSql("t")}
+     and (not $1::boolean or ${MINE_SQL})
+     and ($3::text is null
+          or lower(normalize(t.title, NFKC)) like $3::text escape '\\'
+          or lower(t.number) = $4::text)
+     and ($5::uuid is null or t.scope_id in (select id from scope_down))`;
+/** 選んだグループと、その下のグループ（$5） */
+const SCOPE_DOWN_CTE = `scope_down(id) as (
+  select s.id from scopes s where $5::uuid is not null and s.id = $5::uuid
+  union all
+  select s.id from scopes s join scope_down d on s.parent_id = d.id
+),`;
+
 /** 絞り込みの欄の条件を where の最後（order by の前）に足す。conds は表が返した条件（値は $9 から）。counts のときは数の CTE を先頭に足し、
  *  数の行（常に 1 行）に一覧の行を left join する（一覧が 0 件でも数が返る） */
 const sqlFor = (
@@ -135,25 +157,14 @@ const sqlFor = (
   custom: string | null,
 ): string => `
 with recursive ${LOOKUP_CTES}
-scope_down(id) as (
-  select s.id from scopes s where $5::uuid is not null and s.id = $5::uuid
-  union all
-  select s.id from scopes s join scope_down d on s.parent_id = d.id
-),${counts ? COUNTS_CTE : ""}
+${SCOPE_DOWN_CTE}${counts ? COUNTS_CTE : ""}
 page as (
   select t.id, t.number, t.title, t.kind_id, t.stage_id, t.assignee_member_id, t.delegated_to_clone, t.due_on,
          ${d.expr} as sort_key, t.updated_at, t.parent_ticket_id, ${SCOPE_EXPR} as scope${extraFields(fields)
            .map((k) => `,\n         ${FIELDS[k]} as f_${k}`)
            .join("")}
     from tickets t
-   where t.tenant_id = app.tenant_id()
-     and t.deleted_at is null
-     and app.ticket_draft_ok(t.draft_import_id, app.user_id())
-     and (not $1::boolean or ${MINE_SQL})
-     and ($3::text is null
-          or lower(normalize(t.title, NFKC)) like $3::text escape '\\'
-          or lower(t.number) = $4::text)
-     and ($5::uuid is null or t.scope_id in (select id from scope_down))
+   where ${MATCH_SQL}
      and ($7::uuid is null or ${afterCursor(d)})${conds.map((c) => `\n     and (${c})`).join("")}
    order by ${orderBy(d, "t")}
    limit $8
@@ -183,6 +194,47 @@ ${
 }
   left join members m on m.id = p.assignee_member_id
  order by ${orderBy(d, "p")}`;
+
+/** 並びの値を JS の数で読む式（tree.ts の Bone）：日付は 1970-01-01 からの日の数（日の無い物は null）、時刻は 100 万分の 1 秒（どちらも float8 で正確に持てる） */
+const micros = (expr: string) => `(extract(epoch from ${expr}) * 1000000)::float8`;
+const boneKeys = (d: SortDef) =>
+  `${
+    d.kind === "date"
+      ? `case when isfinite(${d.expr}) then (${d.expr} - date '1970-01-01')::float8 end`
+      : micros(d.expr)
+  } as k0, ${d.tieUpdated ? micros("t.updated_at") : "0::float8"} as k1`;
+/** 木の 1 本目（$1〜$5 は一覧の文と同じ・欄の値は $6 から）。own：絞り込みに合う行（一覧の文と同じ条件）。
+ *  up：答えに無い親を、見える物だけ CONTEXT_UP_MAX 段まで上へ（帯の欄・言葉・グループ・view は当てない＝画面が ids で読む形と同じ）。
+ *  合う行に着いたら止める（その上は、その行から数え直す）。counts のときは木が空でも数の行が 1 行返る */
+const bonesSql = (d: SortDef, conds: readonly string[], counts: boolean): string => `
+with recursive ${LOOKUP_CTES}
+${SCOPE_DOWN_CTE}${counts ? COUNTS_CTE : ""}
+own as materialized (
+  select t.id, t.parent_ticket_id as parent_id, ${boneKeys(d)}
+    from tickets t
+   where $2::date is not null
+     and ${MATCH_SQL}${conds.map((c) => `\n     and (${c})`).join("")}
+),
+missing as materialized (
+  select distinct o.parent_id as id from own o
+   where o.parent_id is not null and not exists (select 1 from own w where w.id = o.parent_id)
+),
+up(id, parent_id, n) as (
+  select x.id, x.parent_ticket_id, 1 from missing m join tickets x on x.id = m.id
+   where ${aliveSql("x")}
+  union
+  select x.id, x.parent_ticket_id, up.n + 1 from up join tickets x on x.id = up.parent_id
+   where up.n < ${CONTEXT_UP_MAX}
+     and not exists (select 1 from own w where w.id = up.parent_id)
+     and ${aliveSql("x")}
+),
+bones as (
+  select id, parent_id, false as context, k0, k1 from own
+  union all
+  select distinct id, parent_id, true, null::float8, 0::float8 from up
+)
+select b.id, b.parent_id, b.context, b.k0, b.k1${counts ? COUNT_COLS : ""}
+  from ${counts ? "cnt c left join bones b on true" : "bones b"}`;
 
 /** 付いている欄の値（無ければ undefined） */
 const filterValue = (q: ListQuery, name: string): unknown => q.filters.find((f) => f.def.name === name)?.value;
@@ -217,6 +269,33 @@ const build = (q: ListQuery, today: string): { text: string; values: unknown[] }
   };
 };
 
+/** 木の 1 本目の 1 行（counts の文は、木が空でも id が null の行を 1 行返す） */
+type BoneRow = Pick<ListRow, "c_overdue" | "c_today" | "c_assigned" | "c_ai" | "c_approve"> & {
+  id: string | null;
+  parent_id: string | null;
+  context: boolean;
+  k0: number | null;
+  k1: number;
+};
+const buildBones = (q: ListQuery, today: string, counts: boolean): { text: string; values: unknown[] } => {
+  const values: unknown[] = [q.view === "mine", today, q.titleLike, q.number, q.scopeId];
+  const add = (v: unknown): string => `$${values.push(v)}`;
+  const conds = q.filters.map((f) => f.def.sql(f.value, add)).filter((x): x is string => x !== null);
+  return { text: bonesSql(SORTS[q.sort], conds, counts), values };
+};
+const IDS = FILTERS.find((f) => f.name === "ids")!;
+/** 頁の行の中身を読む問い合わせ：絞り込みを外して ids だけにした一覧（絞り込みの外の親も同じ形で読む）。見せる欄と追加項目の値は元のまま */
+const rowsQuery = (q: ListQuery, ids: readonly string[]): ListQuery => ({
+  ...q,
+  view: "all",
+  titleLike: null,
+  number: null,
+  scopeId: null,
+  cursor: null,
+  limit: ids.length,
+  filters: [{ def: IDS, value: ids }, ...q.filters.filter((f) => f.def.name === "cf_fields")],
+});
+
 const toItem = (r: ListRow, fields: readonly FieldKey[], withCustom: boolean) => ({
   id: r.id,
   number: r.number,
@@ -236,9 +315,46 @@ const toItem = (r: ListRow, fields: readonly FieldKey[], withCustom: boolean) =>
 });
 
 /** 数の札（数の行は ::int で整数）。数の行が無いのは起きない（集計は常に 1 行）が、無ければ 0 にせず落とす */
-function countsOf(r: ListRow | undefined): Counts {
+function countsOf(
+  r: Partial<Pick<ListRow, "c_overdue" | "c_today" | "c_assigned" | "c_ai" | "c_approve">> | undefined,
+): Counts {
   if (r?.c_overdue === undefined) throw new Error("数の札の行が返らなかった");
   return { overdue: r.c_overdue, today: r.c_today!, assigned: r.c_assigned!, ai: r.c_ai!, approve: r.c_approve! };
+}
+
+const treeFields = (r: TreeRow) => ({
+  tree: { depth: r.depth, parent_id: r.parentId, child_count: r.childCount, context: r.context },
+});
+/** 木の並びの 1 頁（tree=true） */
+async function readTreePage(cl: pg.PoolClient, q: ListQuery): Promise<HookReply> {
+  const today = todayJst();
+  const counted = q.view === "mine" && q.treeCursor === null; // 数の札は自分に関わるものの 1 回目だけ（平らな一覧と同じ）
+  const first = buildBones(q, today, counted);
+  const got = (await cl.query<BoneRow>(first.text, first.values)).rows;
+  const bones = got.flatMap((r): Bone[] =>
+    r.id === null ? [] : [{ id: r.id, parentId: r.parent_id, context: r.context, k0: r.k0, k1: r.k1 }],
+  );
+  const tree: Tree = buildTree(bones, SORTS[q.sort].dir);
+  const { rows, more } = pageOf(tree, q.treeCursor, q.limit);
+  const ids = rows.map((r) => r.id);
+  const second = ids.length > 0 ? build(rowsQuery(q, ids), today) : null;
+  const found = second ? (await cl.query<ListRow>(second.text, second.values)).rows : [];
+  const byId = new Map(found.map((r) => [r.id, r]));
+  const withCustom = customFieldsOf(q).length > 0;
+  return {
+    status: 200,
+    body: {
+      data: rows.flatMap((r) => {
+        const row = byId.get(r.id);
+        return row ? [{ ...toItem(row, q.fields, withCustom), ...treeFields(r) }] : [];
+      }),
+      meta: {
+        next_cursor: more ? encodeTreeCursor(tree, rows[rows.length - 1]!, q.view, q.sort) : null,
+        tree: { total: tree.total, context_total: tree.contextTotal },
+        ...(counted ? { counts: countsOf(got[0]) } : {}),
+      },
+    },
+  };
 }
 
 const nextCursor = (q: ListQuery, last: ListRow): string =>
@@ -275,6 +391,7 @@ export function createTicketListHooks(appPool: pg.Pool): Record<string, Hook> {
         const parsed = parseListQuery(a.c.req.query());
         if (!parsed.ok) return parsed.code === "E-LST-001" ? unreadableCursor() : invalid(parsed.code, parsed.details);
         const q = parsed.value;
+        if (q.tree) return withTenant(appPool, a.ctx, (cl) => readTreePage(cl, q));
         const { text, values } = build(q, todayJst());
         const all = await withTenant(appPool, a.ctx, async (cl) => (await cl.query<ListRow>(text, values)).rows);
         const withCustom = customFieldsOf(q).length > 0;
