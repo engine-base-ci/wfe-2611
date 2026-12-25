@@ -4,6 +4,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { kPick } from "../_lib/kselect";
 import { PLAIN, undoBtn } from "./delete-mock";
 import { gate, idOf, item, mockList, ok, open, rowsOf, table, type ListMock, type Reply } from "./list-mock";
@@ -212,7 +213,7 @@ test("K1594-UI-023 送りすぎ（429）：一覧の口が 429（retry_after_sec
   const state = page.locator('.k-state[data-state="error"][data-wait="2"]');
   await expect(state).toBeVisible();
   await expect(state).toContainText("2秒たってから");
-  await expect(retryBtn(page)).toBeDisabled();
+  await expectDisabled(retryBtn(page));
   const before = m.listCalls.length;
   await retryBtn(page).click({ force: true });
   await expect.poll(() => m.listCalls.length).toBe(before);
@@ -256,7 +257,7 @@ test("K1594-UI-024 前の行を残した読み直しが途中で失敗：言葉�
   mode = "limited";
   await note.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(note).toContainText("2秒たってから");
-  await expect(note.getByRole("button", { name: "もう一度", exact: true })).toBeDisabled();
+  await expectDisabled(note.getByRole("button", { name: "もう一度", exact: true }));
   await expect(rowsOf(page)).toHaveCount(8);
   mode = "ok";
   const before = m.listCalls.length;
