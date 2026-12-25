@@ -635,5 +635,5 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
     expect(inTime.meta).toEqual({ mode: "hybrid" });
     expect(ids(inTime.data)).toEqual([word.id, vecOnly.id]);
     expect(reqs[1]!.signal.aborted).toBe(false);
-  }, 20_000);
+  });
 });
