@@ -236,7 +236,7 @@ describe("K-1608 入力の確かめ（口を呼ぶ前）", () => {
     const create = await toolOf("create_tickets");
     const update = await toolOf("update_tickets");
     const many = Array.from({ length: 21 }, (_, i) => item(`多すぎる ${i + 1}`));
-    const { due_on: _due, ...noDue } = item("期限なし");
+    const noDue = Object.fromEntries(Object.entries(item("期限なし")).filter(([k]) => k !== "due_on"));
     const cases: { t: McpTool; input: Json; says: string[] }[] = [
       { t: create, input: { items: "x" }, says: ["items"] },
       { t: create, input: { items: [] }, says: ["items", "1 件以上"] },

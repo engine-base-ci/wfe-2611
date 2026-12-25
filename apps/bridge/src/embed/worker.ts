@@ -123,7 +123,7 @@ export function startEmbedWorker(d: EmbedWorkerDeps): EmbedWorker {
   /** (a) チケットの埋め込みを作って書く */
   const targetsLoop = async (token: string, key: string, e: Engine, round: AbortSignal): Promise<End> => {
     while (!round.aborted) {
-      let wait = minWait;
+      let wait: number;
       try {
         const r = await post(token, "embeddings/take", { model_key: key, limit: TARGETS_LIMIT }, round);
         if (r["model_ok"] === false) return "model";

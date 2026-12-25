@@ -1,7 +1,7 @@
 {
  "_doc": "部品の出た日の記録（K-156・D-133.1）。stack_gate.py の S6 が読む。lockfile の sha256 が変わったときだけ、無い名前@版を registry に聞いて書き直す（手元で python3 scripts/ci/stack_gate.py を流してコミットする）。CI は記録が lockfile と合わなければ赤（S7）",
- "lockfile_sha256": "2cae51c1dcb4a44a26363b661621b2749c59ee32ef16e845cb9bc8177d33f6d8",
- "asked_on": "2026-12-24",
+ "lockfile_sha256": "725dbdf6f32cfcee9dd3374a37b363abde1897be8528acb41b9c7b6803d2b572",
+ "asked_on": "2026-12-25",
  "dates": {
   "@alloc/quick-lru@5.3.0": "2026-08-31T17:27:30.730Z",
   "@ampproject/remapping@2.3.0": "2024-03-01T09:10:39.024Z",
