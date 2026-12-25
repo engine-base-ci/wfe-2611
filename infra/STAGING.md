@@ -46,11 +46,11 @@
 
 配布物（目録 `kaname-bridge.json` と、mac の .app の zip・.dmg・win の .exe）は 1 本 100〜200 MB で、Supabase の無料の枠は「The object exceeded the maximum allowed size」（413）で断る。だから公開の置き場 GitHub の Releases に置く。**URL を知っていれば誰でも取れる**（ログインした人にだけ画面がリンクを見せる・配るのは目録に載った名前だけ、は今のまま）。顧客のファイルの置き場（`STORAGE_*`）は非公開のまま替えない。
 
-1. 置き場 `engine-base-ci/wfe-2611`（公開）に、札 `bridge-staging` の Release を作る（無ければ。札は版ごとに替えない。本番の札・置き場は本番の時に決める）
+1. 置き場 `engine-base/wfe-2611`（公開）に、札 `bridge-staging` の Release を作る（無ければ。札は版ごとに替えない。本番の札・置き場は本番の時に決める）
 2. **ファイルを先に上げる**：目録の `files` に載せる全部（zip・dmg・exe）を、目録に書く名前と同じ名前で Release の asset に上げる（同じ名前が在れば消してから上げ直す）
 3. **目録を最後に上げる**：`kaname-bridge.json`（版・ファイル・指紋 sha256・大きさ）を上げる。目録が先だと、ファイルがまだ無い間に「受け取る」が「まだ配布していません」（E-CONN-014）になる。口は目録を 1 分覚えるので、上げてから 1 分は前の目録が出ることがある
-4. API の環境変数 `BRIDGE_RELEASE_BASE=https://github.com/engine-base-ci/wfe-2611/releases/download/bridge-staging`（形は `https://github.com/<持ち主>/<置き場>/releases/download/<札>` だけ。`releases/latest/download`・`http`・別の host・問い合わせの字つきは provision:bucket が止める）。目録は `<頭>/kaname-bridge.json`、ファイルは `<頭>/<名前>`。口はファイルの受け取りのたびに `<頭>/<名前>` を 1 回引き、GitHub が 302 で返す期限つきの署名つきの URL（`*.githubusercontent.com`）を `{ url, expires_at }` で渡す。新しい秘密・鍵・環境変数は要らない
-5. Redeploy の後、`pnpm provision:bucket` の行に「配布物の頭は公開の置き場（https://github.com/engine-base-ci/wfe-2611/releases/download/bridge-staging）。会社の置き場の鍵で署名しない」が出る。staging の試験 K65-STG-03 が、新しい版の口の `released: true`・受け取りのリンク（問い合わせの字つき）で頭が読めること・問い合わせの字を外すと読めないことを見る
+4. API の環境変数 `BRIDGE_RELEASE_BASE=https://github.com/engine-base/wfe-2611/releases/download/bridge-staging`（形は `https://github.com/<持ち主>/<置き場>/releases/download/<札>` だけ。`releases/latest/download`・`http`・別の host・問い合わせの字つきは provision:bucket が止める）。目録は `<頭>/kaname-bridge.json`、ファイルは `<頭>/<名前>`。口はファイルの受け取りのたびに `<頭>/<名前>` を 1 回引き、GitHub が 302 で返す期限つきの署名つきの URL（`*.githubusercontent.com`）を `{ url, expires_at }` で渡す。新しい秘密・鍵・環境変数は要らない
+5. Redeploy の後、`pnpm provision:bucket` の行に「配布物の頭は公開の置き場（https://github.com/engine-base/wfe-2611/releases/download/bridge-staging）。会社の置き場の鍵で署名しない」が出る。staging の試験 K65-STG-03 が、新しい版の口の `released: true`・受け取りのリンクで頭が読めること・入っていない人には口が 401 でリンクを渡さないことを見る（置き場は公開なので、リンクそのものは誰でも読める）
 
 ### S1b Infisical（顧客の資格情報の預かり先・D-101）
 
@@ -107,20 +107,21 @@
 
 ## 3. 秘密の名前（`.env.example` が正本。G13 ci:env-audit が突き合わせる）
 
-| 名前                                                                                                                         | 誰が                                   | どこから                                         | 使う所                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
-| DATABASE_ADMIN_URL                                                                                                           | 高本さん                               | Supabase Session pooler（`postgres.<ref>`）      | API の Build Command（migration・役割のパスワード）だけ |
-| DATABASE_URL                                                                                                                 | 高本さん                               | Transaction pooler・ユーザー `kaname_app.<ref>`  | API                                                     |
-| AUTH_DATABASE_URL                                                                                                            | 高本さん                               | Transaction pooler・ユーザー `kaname_auth.<ref>` | API（認証）                                             |
-| KANAME_APP_DB_PASSWORD／KANAME_AUTH_DB_PASSWORD                                                                              | 高本さん（乱数）                       | 自分で生成                                       | migrate が役割に入れる                                  |
-| AUTH_SECRET                                                                                                                  | 高本さん（乱数）                       | —                                                | API（認証）                                             |
-| SECRETS_MASTER_KEY                                                                                                           | 高本さん（乱数・base64 32 バイト以上） | —                                                | API（関門 C8）                                          |
-| STORAGE_ENDPOINT／STORAGE_REGION／STORAGE_BUCKET／STORAGE_ACCESS_KEY_ID／STORAGE_SECRET_ACCESS_KEY／STORAGE_FORCE_PATH_STYLE | 高本さん                               | Supabase S3 Connection                           | API・provision:bucket                                   |
-| RESEND_API_KEY                                                                                                               | 高本さん                               | Resend                                           | API（関門 C6）                                          |
-| INFISICAL_SITE_URL／INFISICAL_CLIENT_ID／INFISICAL_CLIENT_SECRET／INFISICAL_PROJECT_ID／INFISICAL_ENVIRONMENT                | 高本さん                               | Infisical（S1b）                                 | API（関門 C8・顧客の資格情報の預かり先）                |
-| MAIL_FROM／MAIL_REPLY_TO／OPS_EMAIL／OPERATOR_*                                                                              | Claude（値は秘密でない）               | D-096                                            | API                                                     |
-| NODE_ENV／BASE_URL／WEB_BASE_URL                                                                                             | Claude（値は秘密でない）               | Vercel の URL                                    | API                                                     |
-| NEXT_PUBLIC_API_BASE                                                                                                         | Claude（値は秘密でない）               | kaname-api の URL                                | 画面                                                    |
+| 名前                                                                                                                         | 誰が                                   | どこから                                                      | 使う所                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| DATABASE_ADMIN_URL                                                                                                           | 高本さん                               | Supabase Session pooler（`postgres.<ref>`）                   | API の Build Command（migration・役割のパスワード）だけ                                           |
+| DATABASE_URL                                                                                                                 | 高本さん                               | Transaction pooler・ユーザー `kaname_app.<ref>`               | API                                                                                               |
+| AUTH_DATABASE_URL                                                                                                            | 高本さん                               | Transaction pooler・ユーザー `kaname_auth.<ref>`              | API（認証）                                                                                       |
+| KANAME_APP_DB_PASSWORD／KANAME_AUTH_DB_PASSWORD                                                                              | 高本さん（乱数）                       | 自分で生成                                                    | migrate が役割に入れる                                                                            |
+| AUTH_SECRET                                                                                                                  | 高本さん（乱数）                       | —                                                             | API（認証）                                                                                       |
+| SECRETS_MASTER_KEY                                                                                                           | 高本さん（乱数・base64 32 バイト以上） | —                                                             | API（関門 C8）                                                                                    |
+| STORAGE_ENDPOINT／STORAGE_REGION／STORAGE_BUCKET／STORAGE_ACCESS_KEY_ID／STORAGE_SECRET_ACCESS_KEY／STORAGE_FORCE_PATH_STYLE | 高本さん                               | Supabase S3 Connection                                        | API・provision:bucket                                                                             |
+| RESEND_API_KEY                                                                                                               | 高本さん                               | Resend                                                        | API（関門 C6）                                                                                    |
+| INFISICAL_SITE_URL／INFISICAL_CLIENT_ID／INFISICAL_CLIENT_SECRET／INFISICAL_PROJECT_ID／INFISICAL_ENVIRONMENT                | 高本さん                               | Infisical（S1b）                                              | API（関門 C8・顧客の資格情報の預かり先）                                                          |
+| MAIL_FROM／MAIL_REPLY_TO／OPS_EMAIL／OPERATOR_*                                                                              | Claude（値は秘密でない）               | D-096                                                         | API                                                                                               |
+| MAIL_SUPPRESS_PREFIX                                                                                                         | Claude（値は秘密でない）               | `delivered+`（kaname-api の Vercel・D-140.5。本番は空のまま） | API（試験の宛先 `delivered+…@resend.dev` だけ送らず、中身を箱 `app.mail_outbox` に残す・関門 C6） |
+| NODE_ENV／BASE_URL／WEB_BASE_URL                                                                                             | Claude（値は秘密でない）               | Vercel の URL                                                 | API                                                                                               |
+| NEXT_PUBLIC_API_BASE                                                                                                         | Claude（値は秘密でない）               | kaname-api の URL                                             | 画面                                                                                              |
 
 ## 3b. CI から staging を指す名前（GitHub の Environment `staging` の Environment secrets）
 
@@ -141,7 +142,7 @@ DB の束ね役（Session pooler）の証明書は Supabase の自前の認証�
 
 ### 読むだけの役を作る（Supabase・1 回だけ）
 
-DB を読む台本は読むだけの取引の中で 1 文を投げるだけだが、それは台本の中の守りで、役の権限は守らない。secrets から漏れたときに DB の全部が漏れないよう、入れる接続そのものを読むだけの役にする。与える権限は、DB につなぐ・schema `app` を使う・表 `app.schema_migrations` を読む、の 3 つだけ。
+DB を読む台本は読むだけの取引の中で 1 文を投げるだけだが、それは台本の中の守りで、役の権限は守らない。secrets から漏れたときに DB の全部が漏れないよう、入れる接続そのものを読むだけの役にする。与える権限は、DB につなぐ・schema `app` を使う・表 `app.schema_migrations` を読む・表 `app.mail_outbox`（送らなかった試験の宛先のメールの箱・D-140.5）を読む、の 4 つだけ。`app.mail_outbox` の select は migration `20261223090000_mail_outbox.sql` が、役が在るときだけ渡す（役は先に作る。migration の後に役を作り直したときだけ、下の最後の 1 行を流す）。
 
 合言葉は `openssl rand -hex 32` で作る（どこにも控えない）。Supabase → プロジェクト `Kaname` → SQL Editor → New query に下の文を貼り、**`ここに自分で作った値` の所だけ**を合言葉に置き換えて Run。流した後、その query は消す（文に合言葉が残る）。
 
@@ -151,9 +152,10 @@ alter role kaname_ci_read set default_transaction_read_only = on;
 grant connect on database postgres to kaname_ci_read;
 grant usage on schema app to kaname_ci_read;
 grant select on table app.schema_migrations to kaname_ci_read;
+grant select on table app.mail_outbox to kaname_ci_read; -- migration の後に役を作り直したときだけ（表が無い間は流さない）
 ```
 
-確かめ（別の query で）：2 行目は数が出て、3 行目は「permission denied」で止まれば正しい（読めるのは 1 表だけ）。
+確かめ（別の query で）：2 行目は数が出て、3 行目は「permission denied」で止まれば正しい（読めるのは 2 表だけ：app.schema_migrations と app.mail_outbox）。
 
 ```sql
 set role kaname_ci_read;

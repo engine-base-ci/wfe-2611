@@ -294,9 +294,6 @@ class Pull(Tmp):
         self.assertTrue(web_infra.enabled({"WEB_PROBE": "1"}))
         self.assertFalse(web_infra.enabled({}))
         self.assertFalse(web_infra.enabled({"WEB_PROBE": "0"}))
-        import yaml  # noqa: PLC0415（この行だけが workflow を読む）
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        self.assertEqual(str(wf["jobs"]["web"]["env"]["WEB_PROBE"]), "1")
         env = {"CI_WEB_SPECS": '["apps/web/tests/k/a.spec.ts"]', "CI_WEB_TASKS": "[]", "WEB_PART": "all", "WEB_PROBE": ""}
         with mock.patch.dict(os.environ, env), mock.patch.object(web_infra, "probe", return_value="落ちている") as probe, \
                 mock.patch.object(web_run.subprocess, "run", return_value=mock.Mock(returncode=0)):

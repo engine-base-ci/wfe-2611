@@ -8,6 +8,7 @@
 import { ME_CRUMB, WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { LoadingBody, MeSub, PageBody, Shell, SkelBar, Toaster, type Crumb, type ShellProps } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { LogPage } from "@/features/F10/ws/log";
 import { SettingsLoading, SettingsPage } from "@/features/F10/ws/settings";
@@ -56,7 +57,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v104-pages-notify", screen: "account", label: "お知らせ：自分の答えを待つ間（見出し・説明・写すボタン（押せない形）は出したまま）", ticket: "K-1405", leaf: "K-1405" },
   { id: "v104-pages-profile", screen: "account", label: "プロフィール：自分の答えを待つ間（見出しと説明は出したまま）", ticket: "K-1405", leaf: "K-1405" },
   { id: "v104-pages-billing", screen: "billing", label: "請求書：請求の答えを待つ間（見出し・設定に戻るは出したまま・補足は棒）", ticket: "K-1406", leaf: "K-1406" },
-  { id: "v104-pages-plan", screen: "company-settings", label: "設定のプランと支払い：プランの答えを待つ間（1 行は棒・ボタンは押せない形）", ticket: "K-1406", leaf: "K-1406" },
+  { id: "v104-pages-plan", screen: "company-settings", label: "設定のプランと支払い：プランの答えを待つ間（1 行は棒・ボタンは押せない形）", ticket: "K-1681", leaf: "K-1681" },
   { id: "v104-pages-credentials", screen: "credentials", label: "預けたログイン情報：一覧の答えを待つ間（タブは出したまま）", ticket: "K-1406", leaf: "K-1406" },
   { id: "v104-pages-ai-done", screen: "ai-activity", label: "AI の部屋のやったこと：答えを待つ間（札と期間は出したまま）", ticket: "K-1406", leaf: "K-1406" },
   { id: "v104-pages-calendar", screen: "tickets", label: "カレンダー：チケットの答えを待つ間（月の道具の帯は出したまま）", ticket: "K-1406", leaf: "K-1406" },
@@ -129,9 +130,9 @@ function ListHead({ view }: { view: "calendar" | "gantt" }) {
   return (
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
-        <span className="k-list-scope-mark" data-tone="teal" aria-hidden="true">
+        <GroupMark color="teal" className="k-list-scope-mark">
           EG
-        </span>
+        </GroupMark>
         <h1 id="tickets-title">営業</h1>
         <span className="k-list-dim">（EG）</span>
       </div>
@@ -143,7 +144,7 @@ function ListHead({ view }: { view: "calendar" | "gantt" }) {
 const DAY = 24 * 60 * 60 * 1000;
 const GANTT_START = new Date(Date.UTC(2026, 10, 2));
 
-function Customer({ id, theme }: { id: string; theme: Theme }): ReactNode {
+function customerPage(id: string, theme: Theme): ReactNode {
   switch (id) {
     case "v104-pages-audit":
       return (
@@ -202,7 +203,7 @@ function Customer({ id, theme }: { id: string; theme: Theme }): ReactNode {
   }
 }
 
-function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
+function morePage(id: string, theme: Theme): ReactNode {
   switch (id) {
     case "v104-pages-billing":
       return (
@@ -263,7 +264,7 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
               span="月"
               basis="期限"
               cells={[]}
-              content={<LoadingBody shape="table" />}
+              content={<LoadingBody shape="table" place="box" />}
             />
           </div>
         </Frame>
@@ -280,7 +281,7 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
               today={GANTT_START}
               groupBy="親子"
               noDateCount={0}
-              content={<LoadingBody shape="table" />}
+              content={<LoadingBody shape="table" place="box" />}
             />
           </div>
         </Frame>
@@ -301,7 +302,7 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
   }
 }
 
-function Ops({ id }: { id: string }): ReactNode {
+function opsPage(id: string): ReactNode {
   switch (id) {
     case "v104-pages-ops-first":
       return (
@@ -327,9 +328,8 @@ function Ops({ id }: { id: string }): ReactNode {
 }
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
-  const entry = MOCKS.find((m) => m.id === id);
-  if (!entry) return <p>この状態はまだありません：{id}</p>;
-  if (entry.ticket === "K-1405") return <Customer id={id} theme={theme} />;
-  if (entry.ticket === "K-1406") return <MorePages id={id} theme={theme} />;
-  return <Ops id={id} />;
+  // 描く物は状態の id だけで決める（持ち主のチケットが替わっても絵は変わらない・K-1681）。描く物が無い id は空にせず知らせる
+  const missing = <p>この状態はまだありません：{id}</p>;
+  if (!MOCKS.some((m) => m.id === id)) return missing;
+  return customerPage(id, theme) ?? morePage(id, theme) ?? opsPage(id) ?? missing;
 }

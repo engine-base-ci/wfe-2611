@@ -1,0 +1,18 @@
+/* 読み込み中の表示を窓の中に置くときの左右と幅（skeleton.tsx の place="detail"・K-1630）。
+   skeleton.css と分けてある訳：幅 767 以下の決まり（@media）を持つ。skeleton.css は px を 1 つも書かない
+   （apps/web/test/k1401-skeleton-shape.test.ts の K1401-SK-008）ので、幅で替える決まりはこのファイルに置く。
+   チケットの詳細が入る窓の中：左右と幅を、読み終えた詳細の列（features/F4/doc/notion/notion.css の .k-nticket）と同じにする。
+   式は .k-nticket と同じ（溝 --k-ngutter の中身を開いて書く。部品の CSS はトークンだけを読む）。
+   式がずれたら apps/web/test/k1630-loading-places.test.ts の K1630-LIB-006 が赤にする。
+   選ぶ字に [data-inset] を重ねる訳：上下の余白の決まり（skeleton.css の [data-inset]）に、CSS を読む順に依らず勝つ */
+.k-page-loading-body[data-inset][data-place="detail"] {
+  max-width: calc(var(--k-s-2xl) * 8 + (var(--k-c-dialog-close-width) * 2 + var(--k-s-xs)) * 2);
+  margin-inline: auto;
+  padding-inline: calc((var(--k-c-dialog-close-width) * 2 + var(--k-s-xs)) + var(--k-s-md));
+}
+@media (max-width: 767px) {
+  .k-page-loading-body[data-inset][data-place="detail"] {
+    padding-left: calc(var(--k-c-dialog-close-width) + var(--k-s-xs));
+    padding-right: calc(var(--k-s-md) + var(--k-s-xs));
+  }
+}

@@ -89,7 +89,8 @@ test("K1341-UI-003 承認待ちの口が答えないまま移る：本文が読�
   expect(k.miss).toBe(0);
 });
 
-test("K1341-UI-004 はじめの設定の門が読んでいる間の /settings/credentials：左のメニューと上の帯は出ていて、本文の中が空", async ({
+// K-1576（決める人の決め 2026-12-24「そろえる」）：門が読む間の本文は空でなく、ほかの頁と同じ読み込み中の形
+test("K1341-UI-004 はじめの設定の門が読んでいる間の /settings/credentials：左のメニューと上の帯は出ていて、本文は共通の読み込み中の形だけ", async ({
   page,
 }) => {
   await mockList(page);
@@ -99,7 +100,8 @@ test("K1341-UI-004 はじめの設定の門が読んでいる間の /settings/cr
   await expect(page.locator(MENU)).toBeVisible();
   await expect(page.locator(BAR)).toBeVisible();
   await expect(page.locator("#k-main")).toBeAttached();
-  expect((await page.locator("#k-main").innerText()).trim()).toBe("");
+  await expect(page.locator('#k-main .k-page-loading-body[aria-busy="true"]')).toHaveCount(1);
+  expect((await page.locator("#k-main").innerText()).trim()).toBe("読み込んでいます…");
 });
 
 test("K1341-UI-005 /tickets を開いた最初の HTML（JS が動く前）に左のメニューが在る", async ({ page }) => {

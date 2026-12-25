@@ -12,7 +12,10 @@
 チケットを切るときは、まずここを探し、使えるなら依存として書き、無いときだけ作る（D-128.125）。
 """
 from __future__ import annotations
-import glob, json, os, re
+import glob, json, os, re, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tickets"))
+import ticket_rows  # noqa: E402  チケットの一覧は md から読む（K-1650）
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 J = lambda p: json.load(open(os.path.join(ROOT, p), encoding="utf-8"))
@@ -36,7 +39,7 @@ def build() -> dict:
     for f in glob.glob(os.path.join(ROOT, "apps/api/src/hooks/*.ts")):
         built |= set(re.findall(r"^\s{4}(\w+): \{", open(f, encoding="utf-8").read(), re.M))
     owners: dict[str, list[str]] = {}
-    for t in J("11_tickets/tickets.json")["tickets"]:
+    for t in ticket_rows.build_index.load():
         for op in t.get("apis") or []:
             owners.setdefault(op, []).append(t["id"])
     api = []

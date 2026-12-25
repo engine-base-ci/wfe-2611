@@ -135,7 +135,17 @@ test("K456-STG-01 F4 の通し：作る面で作る → 本文を直す → 確�
     "本文を戻しても確認項目は変わらない",
   ).toContain(spec);
   expect(await bodyOf(page, dup.id), "複製は変わらない").toEqual({ version: 1, text: v2.text });
-  // ⑥ 完了にする：段を作業中にして「完了にする」。本文にチェックの箱が無く確認項目も付いているので小窓なしで完了する
+  // ⑥ 完了にする：元は ④ で複製を子に持つので、終わっていない子が残ると完了できない（children_left・422 E-VAL-024・D-128.138）。
+  //   先に子（複製）の確認項目にチェックを付けて作業中にし、完了にする。そのあと元を作業中にして「完了にする」（小窓なし）
+  await openTicket(page, dup.id, dupTitle);
+  await showSpecs(page);
+  expect(await toggleSpec(page, spec), "子（複製）の確認項目にチェックを付ける口が受ける").toBe(200);
+  await expect(specBox(page, spec)).toBeChecked();
+  expect(await startDoing(page, dup.id), "子（複製）の段を作業中にする口が受ける").toBeLessThan(300);
+  await openTicket(page, dup.id, dupTitle);
+  expect(await completeNow(page), "子（複製）の完了の口が受ける").toBeLessThan(300);
+  await expect(execBand(page)).toContainText(MSG.completed);
+  expect((await stateOf(page, dup.id)).completed, "口の読み直しで子（複製）が完了").toBe(true);
   await openTicket(page, id, title);
   expect(await startDoing(page, id), "段を作業中にする口が受ける").toBeLessThan(300);
   await openTicket(page, id, title);

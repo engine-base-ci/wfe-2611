@@ -1,0 +1,34 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/tools/tickets_batch.ts",
+    "apps/api/src/mcp/ticket-labels.ts",
+    "apps/api/src/mcp/tools/client_requests.ts",
+    "apps/api/src/mcp/tools/handover.ts",
+    "apps/api/src/mcp/tools/all.generated.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1608-tickets-batch.test.ts",
+    "apps/api/test/mcp/k1608-tickets-batch-db.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/mcp-ui/cards/confirm/confirm-batch.ts",
+    "apps/mcp-ui/cards/confirm/confirm-shape.ts",
+    "apps/mcp-ui/cards/confirm/confirm-kinds.ts",
+    "apps/mcp-ui/cards/confirm/confirm-card.tsx",
+    "apps/mcp-ui/cards/confirm/use-confirm-card.ts"
+   ],
+   "tests": [
+    "apps/mcp-ui/test/k1608-confirm-batch.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/k1608-tickets-batch.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate,ticket-labels}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1606 の k1606-cards.test.ts と同じ形）・K-1608",
+  "apps/api/test/mcp/k1608-tickets-batch-db.test.ts": "道具の本体 apps/api/src/mcp/tools/tickets_batch.ts を試験の本体で動的 import で読む（k1526.kit.ts の道具の読み方と同じ形）・K-1608"
+ }
+}

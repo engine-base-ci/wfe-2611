@@ -6,6 +6,7 @@ import { Fragment, useEffect, useRef, type ChangeEvent, type ReactNode } from "r
 import { Badge, Button, Callout, TextArea } from "@/components/k";
 import type { ApprovalItem, BrokenRow, ConflictRow, UnusedRow } from "./types";
 import "./knowledge.css";
+import "./knowledge-fixed.css";
 import "./admin.css";
 
 export type { ApprovalItem, BrokenRow, ConflictRow, UnusedRow };

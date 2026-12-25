@@ -1,9 +1,10 @@
 // v1.0.5 下絵 v105-claude-cards（係 cd1）：Claude の会話の中のカード「一覧」（範囲 T10）。
 //   purpose：会話の中で、自分に関係するチケットの今を見渡し、確かめたい 1 本を選ぶ（深い所は Kaname で開く）。
-//   本番の部品（components/k の Button・Badge・Table・SkelBar）と共通の形（../frame）で組む。色・字・角は Claude の CSS 変数だけ（frame.css が向け直す）。
+//   本番の部品（components/k の Button・ColorTag・Table・SkelBar）と共通の形（../frame）で組む。色・字・角は Claude の CSS 変数だけ（frame.css が向け直す）。
 //   カードの中に Kaname の印・ロゴは描かない。会話の中の形：行は 5 本まで・1 行の値は 4 つ（番号と題名・状態・担当・期限）・下の操作 2 つ。
 //   条件を変えるのは会話で頼む（カードに絞りの欄やメニューを置かない）。全画面の形（web・デスクトップ）だけ見えるボタンで絞る。
-import { Badge, Button, Table, type BadgeTone } from "@/components/k";
+import { Button, ColorTag, Table, colorOf } from "@/components/k";
+import { sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import { Acts, Card, CardHead, CardSkel, CardState, type Act } from "../frame";
 import { LIST_MOCKS } from "./list.mocks";
 
@@ -16,17 +17,6 @@ export interface TicketRow {
   late?: boolean;
 }
 export type Stage = "未着手" | "作業中" | "確認中" | "承認待ち" | "実行中" | "完了";
-
-/** Claude のカードの状態の札の色（Claude の意味の色に向く：progress＝info・ai＝secondary の面）。本番のカードの stageTone（apps/mcp-ui/cards/list/model.ts）と同じ組。
- *  Kaname の画面の色の段（components/k/tone.ts の STAGE_TONE）とは別の物（カードは Claude の色で描く）*/
-export const CARD_STAGE_TONE: Record<Stage, BadgeTone> = {
-  未着手: "neutral",
-  作業中: "progress",
-  確認中: "ai",
-  承認待ち: "warning",
-  実行中: "progress",
-  完了: "success",
-};
 
 // 見本の値（前の下絵 v105-claude-list の data.js と同じ顔ぶれ・物語の今日は 11/02）。本物のデータにはつながない
 const MINE: readonly TicketRow[] = [
@@ -60,7 +50,7 @@ function Rows({ rows, picked }: { rows: readonly TicketRow[]; picked?: string })
               <b>{r.title}</b>
             </span>
             <span className="ccc-row-meta">
-              <Badge tone={CARD_STAGE_TONE[r.stage]}>{r.stage}</Badge>
+              <ColorTag color={colorOf(sampleStage(r.stage))}>{r.stage}</ColorTag>
               <span className="ccc-row-who">{r.who}</span>
               <span className="ccc-row-due" data-late={r.late ? "" : undefined}>
                 {r.late ? `${r.due} 期限切れ` : `${r.due} まで`}
@@ -193,7 +183,11 @@ function Full({ id }: { id: string }) {
               </button>
             ),
           },
-          { key: "stage", header: "状態", cell: (r) => <Badge tone={CARD_STAGE_TONE[r.stage]}>{r.stage}</Badge> },
+          {
+            key: "stage",
+            header: "状態",
+            cell: (r) => <ColorTag color={colorOf(sampleStage(r.stage))}>{r.stage}</ColorTag>,
+          },
           { key: "who", header: "担当", cell: (r) => r.who },
           {
             key: "due",

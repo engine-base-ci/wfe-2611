@@ -154,7 +154,7 @@
    "vendor": "react-markdown・remark-gfm・shiki・mermaid",
    "allowed_paths": [
     "apps/web/components/ai/markdown.tsx",
-    "apps/web/features/F4/doc/editor/markdown.ts"
+    "packages/contracts/src/markdown.ts"
    ],
    "forbidden_import_patterns": [
     "react-markdown",

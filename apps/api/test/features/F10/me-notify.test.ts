@@ -1,5 +1,6 @@
 // K-837「知らせの設定」の口の試験（本物の DB・偽の画面のログイン。土台 me.harness.ts）。行 ID（K837-API-…）は 11_tickets/K-837.md の表と 1 対 1。
-//   getNotificationSettings    GET   /me/notification-settings[?workspace_id]       → 200 { data: { workspace_id, email_digest, quiet_hours: { preset }, paused_until, urgent_override, events } }
+//   getNotificationSettings    GET   /me/notification-settings[?workspace_id]       → 200 { data: { workspace_id, email_digest, quiet_hours: { night, off_days, holidays }, paused_until, urgent_override, events } }
+//   静かにする時間の形は K-1593（D-192.11）で 4 つの型（preset）から { night: { start, end } | null, off_days, holidays } に替えた（K-1593 が行を書き替えた）
 //   updateNotificationSettings PATCH /me/notification-settings { workspace_id?, email_digest?, quiet_hours?, pause?, urgent_override?, events? } → 200（同じ形）
 //   copyNotificationSettings   POST  /me/notification-settings/copy { from_workspace_id, to_workspace_ids }                   → 201 { data: { copied_to } }
 //   知らせの受け方はワークスペースごと（同じログインの会社ごとの notification_settings と notification_preferences の行）。保存だけ作る（読んで送る側は F7・K-67・D-154.24）。
@@ -42,11 +43,16 @@ async function second(w: MeWorld) {
   const there = await h.f.alsoIn(w.member, co.tenantId, co.rootScope);
   return { co, there };
 }
+/** 静かにする時間（K-1593）：既定（前の weekdays_night_weekend と同じ値）・毎日の夜だけ（前の every_night）・土日だけ（前の weekend_only）・使わない（前の off） */
+const QUIET_DEFAULT = { night: { start: "20:00", end: "08:00" }, off_days: ["sat", "sun"], holidays: false };
+const EVERY_NIGHT = { night: { start: "20:00", end: "08:00" }, off_days: [], holidays: false };
+const WEEKEND_ONLY = { night: null, off_days: ["sat", "sun"], holidays: false };
+const QUIET_OFF = { night: null, off_days: [], holidays: false };
 const hhmm = (iso: string, tz: string) =>
   new Date(iso).toLocaleString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false });
 
 describe("K-837 知らせの設定（getNotificationSettings・updateNotificationSettings・copyNotificationSettings）", () => {
-  it("K837-API-001 読む（まだ保存が無い）：200・no-store・鍵は workspace_id・email_digest・quiet_hours・paused_until・urgent_override・events だけ・既定は digest 真・静かにする時間 weekdays_night_weekend・止めていない・急ぎ 2 つ・出来事は 7 つ（覚えたいことの知らせ learning_suggested は無い・D-154.60。ベルとメールの既定は下絵のとおり・new_device だけ fixed）", async () => {
+  it("K837-API-001 読む（まだ保存が無い）：200・no-store・鍵は workspace_id・email_digest・quiet_hours・paused_until・urgent_override・events だけ・既定は digest 真・静かにする時間は毎日 20:00〜翌 8:00 と土日（K-1593）・止めていない・急ぎ 2 つ・出来事は 7 つ（覚えたいことの知らせ learning_suggested は無い・D-154.60。ベルとメールの既定は下絵のとおり・new_device だけ fixed）", async () => {
     await h.ready();
     const w = await h.world();
     const r = await get(w.member);
@@ -64,7 +70,7 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
     expect(d).toMatchObject({
       workspace_id: w.tenantId,
       email_digest: true,
-      quiet_hours: { preset: "weekdays_night_weekend" },
+      quiet_hours: QUIET_DEFAULT,
       paused_until: null,
     });
     expect([...d["urgent_override"]].sort()).toEqual(["approval_due_today", "clone_stopped"]);
@@ -102,7 +108,7 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
     const w = await h.world();
     const r = await patch(w.member, {
       email_digest: false,
-      quiet_hours: { preset: "every_night" },
+      quiet_hours: EVERY_NIGHT,
       urgent_override: ["clone_stopped"],
     });
     expect(r.status, await r.clone().text()).toBe(200);
@@ -110,14 +116,14 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
     expect(d).toMatchObject({
       workspace_id: w.tenantId,
       email_digest: false,
-      quiet_hours: { preset: "every_night" },
+      quiet_hours: EVERY_NIGHT,
       urgent_override: ["clone_stopped"],
     });
     expect(await data(await get(w.member))).toMatchObject({
       email_digest: false,
-      quiet_hours: { preset: "every_night" },
+      quiet_hours: EVERY_NIGHT,
     });
-    expect((await patch(w.member, { quiet_hours: { preset: "off" } })).status).toBe(200);
+    expect((await patch(w.member, { quiet_hours: QUIET_OFF })).status).toBe(200);
     expect(await h.num("select count(*) as n from notification_settings where member_id = $1", [w.member.id])).toBe(1);
     expect((await saved(w.member))["email_digest"]).toBe(false);
   });
@@ -158,7 +164,7 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
     expect((await patch(w.member, { events: [{ key: "new_device", bell: true, mail: true }] })).status).toBe(200);
   });
 
-  it("K837-API-006 出来事・急ぎ・静かにする時間の誤り：知らない出来事（作らない learning_suggested を含む）・8 つ以上・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間が 4 つ以外は 422（欄の名前つき）で何も保存されない・急ぎを空にするのは通る", async () => {
+  it("K837-API-006 出来事・急ぎ・静かにする時間の誤り：知らない出来事（作らない learning_suggested を含む）・8 つ以上・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間が前の型（preset）は 422（欄の名前つき）で何も保存されない・急ぎを空にするのは通る", async () => {
     await h.ready();
     const w = await h.world();
     for (const [field, body] of [
@@ -168,7 +174,7 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
       ["events", { events: [{ key: "mentioned" }] }],
       ["events", { events: [{ key: "mentioned", bell: "yes" }] }],
       ["urgent_override", { urgent_override: ["nope"] }],
-      ["quiet_hours", { quiet_hours: { preset: "always" } }],
+      ["quiet_hours", { quiet_hours: { preset: "every_night" } }],
     ] as const) {
       const r = await patch(w.member, body);
       expect(r.status, JSON.stringify(body)).toBe(422);
@@ -239,12 +245,12 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
     const { co: co2, there: there2 } = await second(w);
     await patch(w.member, {
       email_digest: false,
-      quiet_hours: { preset: "weekend_only" },
+      quiet_hours: WEEKEND_ONLY,
       urgent_override: ["approval_due_today"],
       events: [{ key: "mentioned", mail: false }],
       pause: "1h",
     });
-    await patch(w.member, { workspace_id: co2.tenantId, quiet_hours: { preset: "off" } });
+    await patch(w.member, { workspace_id: co2.tenantId, quiet_hours: QUIET_OFF });
     const r = await copy(w.member, w.tenantId, [co.tenantId, co2.tenantId]);
     expect(r.status, await r.clone().text()).toBe(201);
     expect([...((await data(r))["copied_to"] as string[])].sort()).toEqual([co.tenantId, co2.tenantId].sort());
@@ -255,7 +261,7 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
       const d = await data(await get(w.member, ws));
       expect(d, ws).toMatchObject({
         email_digest: false,
-        quiet_hours: { preset: "weekend_only" },
+        quiet_hours: WEEKEND_ONLY,
         urgent_override: ["approval_due_today"],
         paused_until: null,
       });

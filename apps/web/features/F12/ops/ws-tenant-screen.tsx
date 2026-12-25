@@ -10,7 +10,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, NoAccess } from "@/components/k";
+import { ErrorState, NoAccess, PageLoading, LoadingBody } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { PeekPanel } from "./tenant-dialogs";
 import { TenantFrame } from "./tenant-frame";
@@ -61,7 +61,8 @@ function Loaded<T>({
   children: (data: T) => ReactNode;
 }) {
   if (q.isError) return <ErrorState code={PAGE_ERROR.loadFailed} acts={[() => void q.refetch()]} />;
-  if (q.isPending || q.data === undefined) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）（区画の中：頁の枠はもう在るので棒だけ）
+  if (q.isPending || q.data === undefined) return <LoadingBody shape="lines" />;
   return <>{children(q.data)}</>;
 }
 
@@ -75,7 +76,8 @@ export function WsTenantScreen({ id }: { id: string }) {
     [qc, id],
   );
 
-  if (ws.isPending) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (ws.isPending) return <PageLoading />;
   if (ws.isError || !ws.data) {
     const code = codeOfError(ws.error);
     return <ErrorState code={code} acts={code === PAGE_ERROR.loadFailed ? [reload] : []} />;

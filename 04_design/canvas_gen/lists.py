@@ -10,7 +10,7 @@ L = base("List")
 # 1 表示設定
 view = ('<div style="display: flex; align-items: center; padding: 0 4px 6px"><b style="flex: 1">表示設定</b><a href="#" style="font-size: 12px">はじめに戻す</a></div>'
   + '<div style="font-size: 11px; color: %s; padding: 2px 6px">出す列（つかんで並べ替え）</div>' % MUTED
-  + colrow("種別") + colrow("番号", True, True) + colrow("題名", True, True) + colrow("状態") + colrow("担当者") + colrow("分類") + colrow("節目") + colrow("開始日", False) + colrow("期限") + colrow("予定・実績") + colrow("更新") + colrow("取引先", False) + colrow("優先度", False)
+  + colrow("種別") + colrow("番号", True, True) + colrow("題名", True, True) + colrow("状態") + colrow("担当者") + colrow("分類") + colrow("マイルストーン") + colrow("開始日", False) + colrow("期限") + colrow("予定・実績") + colrow("更新") + colrow("取引先", False) + colrow("優先度", False)
   + SEP + '<div style="display: grid; grid-template-columns: 72px 1fr; gap: 8px; align-items: center; font-size: 12px; padding: 4px 6px"><span style="color: %s">1 行の高さ</span><span style="display: flex; gap: 4px">%s%s</span><span style="color: %s">まとめる</span><span style="display: flex; gap: 4px; flex-wrap: wrap">%s%s%s%s</span><span style="color: %s">並べ方</span><span>期限の近い順 ▾</span></div>' % (MUTED, chip("ふつう", True), chip("詰める"), MUTED, chip("親子", True), chip("状態"), chip("担当"), chip("なし"), MUTED)
   + SEP + '<div style="display: flex; align-items: center; gap: 8px; padding: 2px 6px; font-size: 12px"><span style="flex: 1">この見え方をグループの全員の既定にする</span>%s</div>' % toggle(False)
   + '<div style="font-size: 11px; color: %s; padding: 2px 6px">変えた見え方は自分だけに残る。グループの既定にできるのはマネージャー</div>' % MUTED)
@@ -31,7 +31,7 @@ Lp = wire_buttons(L, {}); a = find_button(Lp, "詳しく"); Lp = Lp.replace(a, a
 save("LsFilter.dc.html", "条件を組む（詳しく）", float_pop(Lp, adv, "top: 150px; left: min(330px, 16px); left: clamp(16px, calc(100vw - 660px), 330px); width: 620px; max-width: calc(100vw - 32px)"))
 # 3 まとめて操作
 bar = ('<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>3 件を選んでいる</b><a href="#" style="font-size: 12px; color: #DCE4F2">選ぶのをやめる</a><span style="flex: 1"></span>'
-  + "".join('<button type="button" style="height: 30px; border-radius: 6px; border: 1px solid %s; background: %s; color: #FFFFFF; padding: 0 12px; font-size: 12px">%s</button>' % ("#FFFFFF" if t == "状態 ▾" else "#4A5C80", "#3A4E78" if t == "状態 ▾" else "transparent", t) for t in ["状態 ▾", "担当 ▾", "期限 ▾", "節目 ▾"]) + '</div>')
+  + "".join('<button type="button" style="height: 30px; border-radius: 6px; border: 1px solid %s; background: %s; color: #FFFFFF; padding: 0 12px; font-size: 12px">%s</button>' % ("#FFFFFF" if t == "状態 ▾" else "#4A5C80", "#3A4E78" if t == "状態 ▾" else "transparent", t) for t in ["状態 ▾", "担当 ▾", "期限 ▾", "マイルストーン ▾"]) + '</div>')
 menu = ('<div style="font-size: 11px; color: %s; padding: 2px 6px 6px">3 件の状態を変える</div>' % MUTED
   + "".join('<div style="display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 6px; %s"><span style="width: 10px; height: 10px; border-radius: 99px; background: %s"></span><span style="flex: 1">%s</span><span style="font-size: 11px; color: %s">%s</span></div>' % ("background: #F1F3F6" if n == "完了" else "", c, n, MUTED, note) for n, c, note in [("未着手", "#6B7585", ""), ("作業中", "#2F4B7C", ""), ("保留", "#374151", ""), ("完了", "#166534", "1 件は承認待ちのため変えられない")])
   + SEP + '<div style="font-size: 11px; color: %s; padding: 2px 6px">ひとこと（やり取りに残る）</div><div style="padding: 4px 6px">%s</div>' % (MUTED, field("先方定例で合意済みのため完了に", True))
@@ -96,17 +96,17 @@ s = modal(G, mhead("期限を動かしますか", "Gantt.dc.html", icon("期", "
   + '<div>' + lab("ひとこと", "（やり取りに残り、担当の鈴木さんに知らせる）") + field("先方の確認待ちで後ろへ", True) + '</div>')
   + mfoot(btn("やめる（元に戻す）", "", "Gantt.dc.html"), btn("11/10 にする", "p", "Gantt.dc.html")), 560, "期限を動かす")
 save("GtMove.dc.html", "ガントで期限を動かす", s)
-# 9 開始・期限が無い
-nd = ('<div style="font-size: 12px; font-weight: 500; padding: 0 4px 6px">開始・期限が無い 4 件</div>'
+# 9 期限なし（開始・期限が無いもの・K-1582 で名前を替えた）
+nd = ('<div style="font-size: 12px; font-weight: 500; padding: 0 4px 6px">期限なし 4 件</div>'
   + "".join('<div style="display: flex; gap: 8px; align-items: center; padding: 6px 4px; border-top: 1px solid #EDF0F4"><span style="color: #B8C0CC">⋮⋮</span><span style="flex: 1; min-width: 0"><span style="font-size: 11px; color: %s">%s</span> %s</span>%s</div>' % (MUTED, k, t, btn("日を入れる")) for k, t in [("EG-131", "セイコー様 来期の提案"), ("JD-199", "京蟻 管理画面の改善案"), ("KR-036", "年末調整の準備"), ("EG-132", "展示会の出展を決める")])
   + '<div style="font-size: 11px; color: %s; padding: 8px 4px 0">つかんでガントの日へ落とすと、その日が開始になる</div>' % MUTED)
-Gp = G; a = find_button(Gp, "開始・期限が無い 4 件"); Gp = Gp.replace(a, a.replace('style="', 'aria-expanded="true" style="box-shadow: 0 0 0 2px #DCE4F2; ', 1), 1)
-save("GtNoDate.dc.html", "開始・期限が無いもの", float_pop(Gp, nd, "top: 168px; right: 40px; width: 360px; max-width: calc(100vw - 32px)"))
+Gp = G; a = find_button(Gp, "期限なし 4 件"); Gp = Gp.replace(a, a.replace('style="', 'aria-expanded="true" style="box-shadow: 0 0 0 2px #DCE4F2; ', 1), 1)
+save("GtNoDate.dc.html", "期限なし", float_pop(Gp, nd, "top: 168px; right: 40px; width: 360px; max-width: calc(100vw - 32px)"))
 
 # wire base screens
 def w(name, mp):
     s = base(name); s = wire_buttons(s, mp); open(P + name + ".dc.html", "w", encoding="utf-8").write(s)
 w("List", {"表示設定（列）": "LsView.dc.html", "詳しく": "LsFilter.dc.html", "まとめて操作": "LsBulk.dc.html", "検索条件を保存": "LsSave.dc.html"})
 # 承認待ち（Approvals）の持ち主は k257.py（区切りと行を固まった HTML で描いた・K-257）。ボタンのつなぎは今の絵に在るので、ここでは書かない
-w("Gantt", {"開始・期限が無い 4 件": "GtNoDate.dc.html"})
+w("Gantt", {"期限なし 4 件": "GtNoDate.dc.html"})
 print("wired")

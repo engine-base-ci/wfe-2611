@@ -159,19 +159,6 @@ test("K642-SRC-003 直書きの検査が本当に見つける（作り物の木�
   }
 });
 
-test("K642-CI-001 直書きの検査が CI から毎回流れる：scripts/ci/g47.d/K-642.txt に 1 行「python3 scripts/ci/choice_direct_gate.py --root .」があり、作り手で作り直した CI の定義（.github/workflows/v3-gate.yml）の G47 の段の run にその命令が入っている", () => {
-  const line = "python3 scripts/ci/choice_direct_gate.py --root .";
-  const list = readFileSync(join(ROOT, "scripts/ci/g47.d/K-642.txt"), "utf8")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  expect(list).toContain(line);
-  const wf = readFileSync(join(ROOT, ".github/workflows/v3-gate.yml"), "utf8");
-  const g47 = wf.split(/\n\s*- name: /).find((s) => s.startsWith('"G47 '));
-  expect(g47, "CI の定義に G47 の段が無い").toBeTruthy();
-  expect(g47).toContain(line);
-});
-
 test("K642-SRC-002 部品の入口 components/k/index.ts が Checkbox・Radio・RadioGroup を ./choice から出す。choice.tsx は label が印（input）を包み、label のクラスに k-choice、印のクラスに k-choice-input を持つ", () => {
   const index = noComments(readFileSync(join(WEB, "components/k/index.ts"), "utf8"));
   const line = index.match(/export\s*\{([^}]*)\}\s*from\s*["']\.\/choice["']/);

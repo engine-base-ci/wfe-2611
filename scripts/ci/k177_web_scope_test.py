@@ -15,8 +15,6 @@ import sys
 import tempfile
 import unittest
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
@@ -239,25 +237,6 @@ class OpGateRowsIn(unittest.TestCase):
             self.assertIn("K40-UI-001", bad.stdout + bad.stderr)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-
-
-class Workflow(unittest.TestCase):
-    def test_K177_WS_014_web_job_uses_web_run(self):
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        outs = wf["jobs"]["static"]["outputs"]
-        for k in ("web_g48", "web_g59", "web_tasks"):
-            self.assertIn(k, outs)
-        steps = {g: s for s in wf["jobs"]["web"]["steps"] for g in ("G48", "G59") if str(s.get("name", "")).startswith(g + " ")}
-        self.assertEqual(set(steps), {"G48", "G59"}, "web の組に G48 と G59 の段がある")
-        for g, part, key in (("G48", "g48", "web_g48"), ("G59", "g59", "web_g59")):
-            s = steps[g]
-            self.assertIn(f"web_run.py {part}", s["run"], g)
-            env = s.get("env") or {}
-            self.assertIn(f"needs.static.outputs.{key}", str(env.get("CI_WEB_SPECS")), g)
-            self.assertIn("needs.static.outputs.full", str(env.get("CI_FULL")), g)
-            other = "web_g59" if g == "G48" else "web_g48"
-            self.assertIn(f"needs.static.outputs.{other}", str(env.get("CI_WEB_OTHER")), f"{g}：もう片方の段の一覧も渡す")
-        self.assertIn("needs.static.outputs.web_tasks", str((steps["G48"].get("env") or {}).get("CI_WEB_TASKS")))
 
 
 if __name__ == "__main__":

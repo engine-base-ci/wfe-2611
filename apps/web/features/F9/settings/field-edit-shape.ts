@@ -9,7 +9,7 @@ export interface FieldCreateBody {
   kind_ids: string[];
   required: boolean;
   description?: string;
-  options?: { name: string }[];
+  options?: { name: string; color_key?: string }[];
 }
 
 /** 前後の空白（全角・タブ・改行も）を落とす */
@@ -27,7 +27,7 @@ export function newFieldDraft(allKindIds: readonly string[]): FieldDraft {
   };
 }
 
-/** 足す口の体：名前と選ぶ物は空白を落とす・種別は全部の種別の並びの順・必須は必ず送る・説明は空なら送らない・選ぶ物は選ぶ型のときだけ */
+/** 足す口の体：名前と選ぶ物は空白を落とす・種別は全部の種別の並びの順・必須は必ず送る・説明は空なら送らない・選ぶ物は選ぶ型のときだけ（色は選んだ物にだけ付ける・K-1626） */
 export function fieldCreateBody(draft: FieldDraft, allKindIds: readonly string[]): FieldCreateBody {
   const description = trimText(draft.description);
   return {
@@ -36,7 +36,14 @@ export function fieldCreateBody(draft: FieldDraft, allKindIds: readonly string[]
     kind_ids: allKindIds.filter((id) => draft.kindIds.includes(id)),
     required: draft.required,
     ...(description ? { description } : {}),
-    ...(isChoiceType(draft.type) ? { options: draft.options.map((o) => ({ name: trimText(o.name) })) } : {}),
+    ...(isChoiceType(draft.type)
+      ? {
+          options: draft.options.map((o) => ({
+            name: trimText(o.name),
+            ...(o.color_key ? { color_key: o.color_key } : {}),
+          })),
+        }
+      : {}),
   };
 }
 

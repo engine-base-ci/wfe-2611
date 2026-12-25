@@ -33,8 +33,9 @@
   height: calc(var(--k-s-lg) + var(--k-s-xs));
   flex: none;
   border-radius: var(--k-r-full);
-  background: var(--k-d-lavender);
-  color: var(--k-card);
+  /* だれか分かる前は色の無い灰（外枠の丸 .k-avatar と同じ・K-1690） */
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
 /* 人の色（personTone の段・K-1487） */
@@ -104,6 +105,12 @@
   display: grid;
   gap: var(--k-s-sm);
 }
+/* お知らせのタブの面の中の箱（赤い箱・出来事・静かにする時間）の並び。面は本文の区画の段の外なので、間はここで持つ（K-1581） */
+.k-f10a-panel {
+  display: grid;
+  gap: var(--k-s-md);
+  min-width: 0;
+}
 .k-f10a-ev {
   display: flex;
   flex-wrap: wrap;
@@ -114,11 +121,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-s-sm);
-}
-.k-f10a-quiet {
-  border: var(--k-c-pc-card-border);
-  background: var(--k-card);
-  color: var(--k-on-surface);
 }
 
 /* ---- 開いたメニュー（外枠の上に重ねる見本） ---- */

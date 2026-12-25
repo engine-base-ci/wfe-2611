@@ -4,10 +4,13 @@
 // 確かめの 3 つ（card confirm）は direct が真でない呼びでは書く口を呼ばず、下書きで読む口 getClientRequest だけを呼んで
 //   structuredContent { draft: { tool, input（direct を除いたまま）, request: getClientRequest の data } } を返す。
 //   読む口が断れば下書きを作らずその断りをそのまま返す（K1533-MCP-026）。押すは同じ道具を draft.input と direct: true で呼ぶ（D-191.11）。
+//   受ける（accept）の下書きは、カードが担当者・グループを名前で出すので、名前の表 labels（id → 名前）も入れる（K-1608・ticket-labels.ts の labelsFor・
+//     人の一覧 listMembers とグループの一覧 listScopes を 1 回ずつ読む・読めなければ名前なしで下書きを返す）。断る・返事のカードは id の欄を出さないので入れない。
 // 識別子の前後の空白と形・小文字は K-1516 の checkInput が見る（description の「uuid」が印・P5・P13）。ここでは整えない。
 // 照らしの検査が字で読むので、1 つの道具は name → … → operationIds の順に字で書く（名前の参照・定数を使わない）。
 import type { ApiReply, McpTool, ToolResult } from "../types.js";
 import { toResult } from "../gate.js";
+import { CREATE_LABEL_FIELDS, labelsFor, wantedOf, type Labels } from "../ticket-labels.js";
 
 type Input = Record<string, unknown>;
 
@@ -27,14 +30,21 @@ const isDirect = (input: Input): boolean => input["direct"] === true;
  * { content: 下書きの 1 文, structuredContent: { draft: { tool, input（direct を除いたまま）, request: 読む口の data } } }。
  * 下書きはサーバーに置かない（押すは同じ道具を direct: true で呼ぶ）。
  */
-const draftOf = (tool: string, input: Input, read: ApiReply, web: string, sentence: string): ToolResult => {
+const draftOf = (
+  tool: string,
+  input: Input,
+  read: ApiReply,
+  web: string,
+  sentence: string,
+  labels?: Labels,
+): ToolResult => {
   if (read.status < 200 || read.status >= 300) return toResult(read, web);
   const body = read.body;
   const request = body !== null && typeof body === "object" && "data" in body ? (body as Input)["data"] : body;
   const rest = Object.fromEntries(Object.entries(input).filter(([k]) => k !== "direct"));
   return {
     content: [{ type: "text", text: sentence }],
-    structuredContent: { draft: { tool, input: rest, request } },
+    structuredContent: { draft: { tool, input: rest, request, ...(labels ? { labels } : {}) } },
   };
 };
 
@@ -119,7 +129,7 @@ export const tools: readonly McpTool[] = [
     title: "届いた依頼を受けてチケットにする",
     description:
       "届いた依頼を受けて、担当者・期限・グループを決めてチケットにします。題名・本文・種類・見せるゲストのグループも渡せます。届け先で書ける人ができます。呼ぶと下書きのカードを出し、本人が押して送る。本人が『そのまま』と言った時だけ direct: true。",
-    operationIds: ["acceptClientRequest", "getClientRequest"],
+    operationIds: ["acceptClientRequest", "getClientRequest", "listMembers", "listScopes"],
     readOnly: false,
     destructive: false,
     group: "create",
@@ -148,12 +158,16 @@ export const tools: readonly McpTool[] = [
       const id = String(input["id"]);
       if (!isDirect(input)) {
         const read = await api("getClientRequest", { params: { id } });
+        // K-1608：担当者・グループの名前（依頼が読めた時だけ読む・断りの時は一覧を呼ばない）
+        const ok = read.status >= 200 && read.status < 300;
+        const labels = ok ? await labelsFor(api, wantedOf(input, CREATE_LABEL_FIELDS)) : undefined;
         return draftOf(
           "accept_client_request",
           input,
           read,
           ctx.openLink("/"),
           "依頼を受けてチケットにする下書きです。まだ Kaname には書いていません。カードで確かめて押すと作ります。",
+          labels,
         );
       }
       return toResult(

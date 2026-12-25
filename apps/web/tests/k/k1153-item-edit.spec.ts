@@ -51,7 +51,7 @@ const box = (page: Page, name: string): Locator => panel(page).getByLabel(new Re
 const check = (page: Page, label: string): Locator => panel(page).getByRole("checkbox", { name: label, exact: true });
 /** 属性の並びの行の名前の並び（上から） */
 const names = async (page: Page): Promise<string[]> =>
-  (await props(page).locator(".k-prop-row .k-prop-name").allTextContents()).map((t) => t.replace("*", "").trim());
+  (await props(page).locator(".k-prop-row .k-prop-name").allTextContents()).map((t) => t.replaceAll("*", "").trim());
 /** 値の字を押して入力に替え、字を入れて Enter で決める（文字・数・日付） */
 async function edit(page: Page, name: string, text: string): Promise<void> {
   await valBtn(page, name).click();
@@ -80,7 +80,7 @@ test("K1153-UI-001 属性の並び：1 本の並び（region「属性」・区�
     "期限",
     "開始日",
     "予定時間",
-    "節目",
+    "マイルストーン",
     "親",
     "支払期日",
     "PJコード",
@@ -131,7 +131,16 @@ test("K1153-UI-003 会社の項目が 0 件（getTicket の fields が空）：�
 }) => {
   await mockFields(page, { detail: [] });
   await detail(page);
-  expect(await names(page)).toEqual(["担当者", "承認する人", "優先度", "期限", "開始日", "予定時間", "節目", "親"]);
+  expect(await names(page)).toEqual([
+    "担当者",
+    "承認する人",
+    "優先度",
+    "期限",
+    "開始日",
+    "予定時間",
+    "マイルストーン",
+    "親",
+  ]);
   await expect(panel(page).getByRole("alert")).toHaveCount(0);
 });
 
@@ -497,7 +506,11 @@ test("K1153-UI-019 差し込み口（slots=approver,group の頁）：承認す�
   await detail(page, { slots: "approver,group" });
   await expect(rowOf(page, "承認する人").locator(".k-prop-value")).toHaveText("高本 聖斗");
   const n = await names(page);
-  expect(n.slice(n.indexOf("節目"), n.indexOf("節目") + 3)).toEqual(["節目", "グループ", "親"]);
+  expect(n.slice(n.indexOf("マイルストーン"), n.indexOf("マイルストーン") + 3)).toEqual([
+    "マイルストーン",
+    "グループ",
+    "親",
+  ]);
   await expect(rowOf(page, "グループ").locator(".k-prop-value")).toHaveText("営業（EG）");
   await detail(page);
   await expect(rowOf(page, "グループ")).toHaveCount(0);

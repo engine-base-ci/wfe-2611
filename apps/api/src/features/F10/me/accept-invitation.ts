@@ -1,4 +1,4 @@
-// 自分に届いた招待を、一覧から合言葉なしで受ける口（K-1916）：acceptMyInvitation（D-192.11・関門 C2）。
+// 自分に届いた招待を、一覧から合言葉なしで受ける口（K-1916）：acceptMyInvitation（D-192.14・関門 C2）。
 //   入口（op.ts）が先に確かめる：ログイン（本人だけ）・上限・道の id の形・strict の体。
 //   口は今のログインの印（部品のセッションの id と利用者の id）を入口と同じ `auth.api.getSession` で引く。解けなければ 401。
 //   DB の関数 app.me_accept_invitation が、確かめ済みのメールと宛先が同じ時だけ app.join_invitation を呼ぶ（所属を作り、今の端末を招かれた会社へ付け替える・1 取引）。

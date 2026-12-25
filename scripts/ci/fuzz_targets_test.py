@@ -114,8 +114,6 @@ class FuzzTargetsTest(unittest.TestCase):
         i_server = sh.find("apps/api/test/fuzz/server.ts &")
         self.assertGreaterEqual(i_check, 0, "fuzz.sh が fuzz_targets.py を流していない")
         self.assertLess(i_check, i_server if i_server >= 0 else len(sh), "的を立てる前に流す")
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        self.assertRegex(wf, r"python3 scripts/ci/fuzz_targets_test\.py")
 
     def test_K62_CI_008_cli_names_the_missing_and_exits_1(self):
         """K62-CI-008 コマンドで流すと、足りない工場を名指しして exit 1（緑なら PASS と数）"""

@@ -6,9 +6,9 @@ import type { Theme } from "@/lib/theme";
 import { WsFrame } from "../f9/ws-frame";
 
 const ROWS: readonly PriorityRow[] = [
-  { id: "p-high", name: "高", tone: "danger", dir: "up", reasonRequired: true, used: 8 },
+  { id: "p-high", name: "高", tone: "red", dir: "up", reasonRequired: true, used: 8 },
   { id: "p-mid", name: "中", tone: "amber", dir: "flat", reasonRequired: false, isDefault: true, used: 41 },
-  { id: "p-low", name: "低", tone: "neutral", dir: "down", reasonRequired: false, used: 12 },
+  { id: "p-low", name: "低", tone: "gray", dir: "down", reasonRequired: false, used: 12 },
 ];
 
 export function PrioritiesMock({ theme, editing, deleting }: { theme: Theme; editing?: string; deleting?: string }) {

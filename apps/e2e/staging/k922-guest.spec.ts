@@ -33,6 +33,8 @@ import { person, submitSignup, type Person } from "./_lib/steps";
 /** 文言（K-874・K-877・K-898・K-905・K-911〜K-913・K-928 の仕様の表・モック /dev/mock/f11・決定 D-155.41・D-155.42・D-155.45 から。実装から書かない） */
 const MSG = {
   portalTitle: /とのやり取り$/,
+  welcome: /^ようこそ、.+さん$/, // 招待を受けた直後の最初の画面（K-911・Welcome の見出し）
+  start: "やり取りを始める", // 最初の画面のボタン（押すとホームの「〇〇 とのやり取り」に変わる）
   sent: "依頼を出しました",
   made: /^チケットを作りました（.+）$/, // 社内の依頼の帯の題（モック CU の「チケットを作りました（EG-131）」・番号は作ったチケットの番号）
   head: "依頼のやり取り",
@@ -69,13 +71,17 @@ test("K922-STG-01 招く → 参加 → 依頼 → 受ける → 見える：本
   const guest = person("k922-01g");
   await signUp(page, owner);
   const gp = await invitedGuest(browser, page, "セイコー株式会社（ゲスト）統合テスト k922-01", guest);
+  // 招待を受けた直後は最初の画面（ようこそ）が出る（K-911）。「やり取りを始める」を押すとホームの見出しに変わる
+  await expect(gp.getByRole("heading", { level: 1 })).toHaveText(MSG.welcome);
+  await gp.getByRole("button", { name: MSG.start, exact: true }).click();
   await expect(gp.getByRole("heading", { level: 1 })).toContainText(MSG.portalTitle);
   expect(await gp.locator(".k-shell").count(), "社内の外枠は無い").toBe(0);
   // 依頼を出す
   const ask = "12 月分の作業報告書を作って送ってください 統合テスト k922-01";
   expect(await requestOnScreen(gp, ask), "依頼を出す口が受ける").toBe(201);
   await expect(gp.getByText(MSG.sent, { exact: true })).toBeVisible();
-  const notice = await nthMailTo(owner.email, 2);
+  // owner は登録で確認のメールと「登録が完了しました」の 2 通をもう持つ。依頼が届いたのメールは 3 通目（2 では待たずに完了のメールを読むことがある）
+  const notice = await nthMailTo(owner.email, 3);
   expect(notice.subject, "依頼が届いたのメールが本当に届く").toMatch(MSG.createdMail);
   expect(notice.text, "メールにゲストの書いた字を載せない").not.toContain(ask);
   expect(notice.lastEvent ?? "", "送れなかったにならない").not.toMatch(/bounced|failed/);
@@ -86,7 +92,11 @@ test("K922-STG-01 招く → 参加 → 依頼 → 受ける → 見える：本
   await expect(page.getByText(MSG.made, { exact: true })).toBeVisible();
   // ゲストに見える
   await gp.goto("/portal");
-  const row = gp.getByRole("link", { name: /12 月分の作業報告書を作って送ってください/ }).first();
+  // ホームには「依頼」と「見せてもらったチケット」の 2 つの欄があり、受けた依頼は「依頼」の欄で札「済み」になる。題と札「作っている」はチケットの欄で見る
+  const row = gp
+    .getByRole("region", { name: "見せてもらったチケット", exact: true })
+    .getByRole("link", { name: /12 月分の作業報告書を作って送ってください/ })
+    .first();
   await expect(row).toBeVisible();
   await expect(row).toContainText("作っている");
   await row.click();

@@ -1,10 +1,18 @@
 // チケットの一覧の口（K-92）の問い合わせの確かめと、次の分の鍵（keyset のカーソル）。DB に触らない純粋な関数だけ。
 //   問い合わせ：view（mine／all・既定 mine）・q（100 文字まで）・scope_id（uuid）・limit（1〜100・既定 50）・cursor（この口が出した鍵）。
-//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473・K-1494・K-1429）：kind_id・stage_id・assignee_id・kind_ids・assignee_ids（uuid をコンマで 8 個まで・K-1449）・milestone_id（K-1494）・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving・priority（K-1429）。
+//   絞り込みの欄は欄ごとの表（FILTERS・K-472・K-473・K-1494・K-1429）：kind_id・stage_id・assignee_id・kind_ids・assignee_ids（uuid をコンマで 8 個まで・K-1449）・milestone_id（K-1494）・done・日付の範囲 4 欄・overdue・fire・parent・due・delegated・approving・priority（K-1429）・
+//   ids（チケットの id をコンマで 100 個まで・K-1592：ガントが絞り込みの外の親を読む）。
+//   cf（会社の追加項目の絞り込み）・cf_fields（行に付ける追加項目の値）は custom-fields.ts（K-1596）。
+//   tree（true で木の並び・K-1675）と gantt（true でガントの行・K-1678）は値だけ確かめる欄。木と木の続きの鍵は tree.ts、ガントの行は gantt.ts。
+//     gantt=true のときは並びが決まっているので、sort と tree は値の形だけ確かめて使わない
+//   days_from（日ごとの読み・K-1679）は days.ts。続きの鍵とは一緒に使えない（409・E-LST-001）。
 //   並びの表（SORTS）と見せる欄（FIELD_KEYS）の値の確かめもここ（sort・fields は where に足さない欄）。K-474 は数の札を足す。
 //   表に無い欄（LIST_FIELDS のうち FILTERS に無い物＝NOT_YET）は「まだ使えない」で 422・E-VAL-018（黙って無視しない・D-128.152）。sort の列名の形は入口（op.ts）が先に確かめる
 //   確かめる順：①まだの欄（422・E-VAL-018）→ ②形の誤り（422・VALIDATION_ERROR）→ ③q の長さ（422・E-VAL-017）→ ④鍵の中身（409・E-LST-001）
 import { isUuid } from "@kaname/contracts";
+import { cfFieldsFilter, cfFilter } from "./custom-fields.js";
+import { decodeTreeCursor, type TreeCursor } from "./tree.js";
+import { daysCond } from "./days.js";
 
 export const LIST_LIMIT_DEFAULT = 50;
 export const LIST_LIMIT_MAX = 100;
@@ -12,7 +20,7 @@ export const Q_MAX = 100;
 const CURSOR_MAX = 200; // 入口の鍵の形（op.ts の KEY_CURSOR_OPS・base64url の 1〜200 字）と同じ
 
 export type View = "mine" | "all";
-export const SORT_KEYS = ["due_on", "start_on", "updated_at", "created_at"] as const;
+export const SORT_KEYS = ["due_on", "due_on_desc", "start_on", "updated_at", "created_at"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 /** 並びの表の 1 行。expr は並びの主の値の式（tickets は t・固定の字だけで、問い合わせの字は入れない）。
  *  date は日の無いものが最後になる（infinity）近い順、stamp は新しい順。tieUpdated は主の値が同じとき更新の新しい順を挟むか（updated_at が主なら挟まない）。最後は id */
@@ -24,6 +32,8 @@ export interface SortDef {
 }
 export const SORTS: Readonly<Record<SortKey, SortDef>> = {
   due_on: { expr: "coalesce(t.due_on, 'infinity'::date)", dir: "asc", kind: "date", tieUpdated: true },
+  // 期限の新しい順（K-1592・ガントが上限を超えたとき完了を新しい期限から埋める）。日の無いものは最後（-infinity）
+  due_on_desc: { expr: "coalesce(t.due_on, '-infinity'::date)", dir: "desc", kind: "date", tieUpdated: true },
   start_on: { expr: "coalesce(t.start_on, 'infinity'::date)", dir: "asc", kind: "date", tieUpdated: true },
   updated_at: { expr: "t.updated_at", dir: "desc", kind: "stamp", tieUpdated: false },
   created_at: { expr: "t.created_at", dir: "desc", kind: "stamp", tieUpdated: true },
@@ -33,7 +43,7 @@ export const DEFAULT_SORT: Readonly<Record<View, SortKey>> = { mine: "due_on", a
 /** 見せる欄（fields）で足せる 1 件の鍵の名前（空白なし・小文字のまま受ける） */
 export const FIELD_KEYS = ["start_on", "priority", "estimate_minutes", "actual_minutes", "scope"] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
-/** 次の分の鍵：[view, sort, …並びの値, id]。並びの値は date の並びが [日付か infinity, 更新]・updated_at が [更新]・created_at が [作成, 更新] */
+/** 次の分の鍵：[view, sort, …並びの値, id]。並びの値は date の並びが [日付か infinity（due_on_desc は -infinity）, 更新]・updated_at が [更新]・created_at が [作成, 更新] */
 export interface Cursor {
   view: View;
   sort: SortKey;
@@ -61,6 +71,13 @@ export interface ListQuery {
   sort: SortKey;
   /** 1 件の鍵に足す欄（付けなければ空） */
   fields: readonly FieldKey[];
+  /** 木の並びで返す（tree=true・K-1675。gantt=true も真）。続きの鍵は cursor でなく treeCursor に入る */
+  tree: boolean;
+  /** ガントの行で返す（gantt=true・K-1678）。sort は使わない */
+  gantt: boolean;
+  treeCursor: TreeCursor | null;
+  /** 日ごとの読み（days_from を付けた・K-1679） */
+  byDay: boolean;
 }
 export interface Issue {
   field: string;
@@ -90,6 +107,20 @@ const uuidListFilter = (name: string, column: string): FilterDef => ({
   },
   sql: (value, add) => `t.${column} = any(${add(value)}::uuid[])`,
 });
+/** ids に並べてよいチケットの id の数（1 回で読む親の数・limit の上限と同じ・K-1592） */
+export const IDS_MAX = 100;
+/** チケットの id をコンマで並べた欄（K-1592）：要素は正式な uuid・届いた要素の数で 100 個までを数え、大文字小文字の違いと重なりは 1 つにまとめる。
+ *  見える物だけ（一覧の口の行の守りのまま）。無い id・見えない id・別の会社の id は 422 にせず何にも当たらない（在るかを答えない） */
+const idsFilter: FilterDef = {
+  name: "ids",
+  parse: (raw) => {
+    const items = raw.split(",");
+    if (items.length > IDS_MAX) return { ok: false, message: `uuid を ${IDS_MAX} 個まで` };
+    if (!items.every((v) => isUuid(v))) return { ok: false, message: "uuid" };
+    return { ok: true, value: [...new Set(items.map((v) => v.toLowerCase()))] };
+  },
+  sql: (value, add) => `t.id = any(${add(value)}::uuid[])`,
+};
 const parseBool: FilterDef["parse"] = (raw) =>
   raw === "true" || raw === "false" ? { ok: true, value: raw === "true" } : { ok: false, message: "true か false" };
 /** true は条件そのもの、false はその否定（条件が null でも否定が拾う：not coalesce） */
@@ -109,22 +140,29 @@ export function isCalendarDate(s: string): boolean {
   if (y < 1 || mo < 1 || mo > 12 || d < 1) return false;
   return d <= (mo === 2 && isLeap(y) ? 29 : DAYS[mo - 1]!);
 }
+const parseDate: FilterDef["parse"] = (raw) =>
+  isCalendarDate(raw) ? { ok: true, value: raw } : { ok: false, message: "YYYY-MM-DD（暦にある日）" };
 /** 期限・開始日の範囲の 1 欄（両端を含む・日の無いチケットは null との比べで偽になり出ない） */
 const dateFilter = (name: string, column: string, op: ">=" | "<="): FilterDef => ({
   name,
-  parse: (raw) => (isCalendarDate(raw) ? { ok: true, value: raw } : { ok: false, message: "YYYY-MM-DD（暦にある日）" }),
+  parse: parseDate,
   sql: (value, add) => `t.${column} ${op} ${add(value)}::date`,
 });
-const DONE_STAGE =
-  "exists (select 1 from ticket_stages s where s.id = t.stage_id and s.key is not distinct from 'done')";
+/** 段と種別を文の頭で 1 回だけ読む CTE（K-1673）。段・種別の表の行の守りは 1 行ごとに関数を呼ぶので、チケットごとに表を引き直さない。
+ *  段の条件（DONE_STAGE・IS_FIRE）はこの stage_rows を読むので、使う文は必ず頭にこの CTE を置く（with recursive の中・後ろにコンマ） */
+export const LOOKUP_CTES = `stage_rows as materialized (select id, name, key, color_key from ticket_stages),
+kind_rows as materialized (select id, name, color_key from ticket_kinds),`;
+const DONE_STAGE = "exists (select 1 from stage_rows s where s.id = t.stage_id and s.key is not distinct from 'done')";
 /** 炎（期限切れ）：期限が日本時間の今日（$2）より前で、段が完了でない。overdue と fire はここを読む（期限間近を足すのは F9 の後・ここだけ広げる） */
 export const IS_FIRE =
-  "(t.due_on is not null and t.due_on < $2::date and exists (select 1 from ticket_stages s where s.id = t.stage_id and s.key is distinct from 'done'))";
+  "(t.due_on is not null and t.due_on < $2::date and exists (select 1 from stage_rows s where s.id = t.stage_id and s.key is distinct from 'done'))";
 /** 自分が AI に任せているもの（担当が自分で任せた旗）。K-474 の数 ai と同じ集まり */
 export const DELEGATED_SQL = "(t.assignee_member_id = app.user_id() and t.delegated_to_clone)";
-/** 自分が承認する決めていないもの（取り下げ・行を消したものは除く）。K-474 の数 approve と同じ集まり */
+/** 自分が承認する決めていないもの（取り下げ・行を消したものは除く）。K-474 の数 approve と同じ集まり。
+ *  承認の行は文の中で 1 回だけ読んで id の並びにする（チケットごとに引かない・K-1673）。チケットの無い承認（ticket_id が null）は必ず外す：
+ *  混ざると、当たらない行の答えが false でなく null になる。文は t.tenant_id = app.tenant_id() の行だけを見る前提 */
 export const APPROVING_SQL =
-  "exists (select 1 from approvals a where a.ticket_id = t.id and a.tenant_id = t.tenant_id and a.approver_member_id = app.user_id() and a.decision is null and a.withdrawn_at is null and a.deleted_at is null)";
+  "t.id = any(array(select a.ticket_id from approvals a where a.tenant_id = app.tenant_id() and a.ticket_id is not null and a.approver_member_id = app.user_id() and a.decision is null and a.withdrawn_at is null and a.deleted_at is null))";
 /** 優先度の絞り込み（K-1429）：key（小文字・数字・-・40 字まで）をコンマで 8 つまで（契約の QUERY_RANGES の pattern と同じ） */
 const PRIORITY_FORM = /^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$/;
 /** 絞り込みの欄の表（where に使う欄と、sort・fields のように値だけ確かめる欄）。付けた欄は全部 AND */
@@ -134,7 +172,7 @@ export const FILTERS: readonly FilterDef[] = [
   uuidFilter("assignee_id", "assignee_member_id"),
   uuidListFilter("kind_ids", "kind_id"),
   uuidListFilter("assignee_ids", "assignee_member_id"),
-  uuidFilter("milestone_id", "milestone_id"), // K-1494：節目は 1 つ（無い id は 0 件・在るかを確かめない）
+  uuidFilter("milestone_id", "milestone_id"), // K-1494：マイルストーンは 1 つ（無い id は 0 件・在るかを確かめない）
   {
     name: "done",
     parse: parseBool,
@@ -191,6 +229,12 @@ export const FILTERS: readonly FilterDef[] = [
       PRIORITY_FORM.test(raw) ? { ok: true, value: raw.split(",") } : { ok: false, message: "key をコンマで 8 つまで" },
     sql: (value, add) => `t.priority = any(${add(value)}::text[])`,
   },
+  idsFilter,
+  { name: "days_from", parse: parseDate, sql: (value, add) => daysCond(add(value)) }, // K-1679：日ごとの読み（days.ts）
+  cfFilter,
+  cfFieldsFilter,
+  { name: "tree", parse: parseBool, sql: () => null }, // K-1675：木の並びで返す（false と空は付けないのと同じ）
+  { name: "gantt", parse: parseBool, sql: () => null }, // K-1678：ガントの行で返す（false と空は付けないのと同じ）
 ];
 /** 契約が 12 欄として持つ絞り込みの名前（done は入れない） */
 export const LIST_FIELDS = [
@@ -255,7 +299,7 @@ export function decodeCursor(s: string, view: View, sort: SortKey): Cursor | nul
     return null;
   return { view, sort, vals, id };
 }
-const isDateKey = (s: string) => s === "infinity" || isCalendarDate(s);
+const isDateKey = (s: string) => s === "infinity" || s === "-infinity" || isCalendarDate(s);
 /** 実在する時刻（暦・時分秒・時差の範囲まで見る。DB に渡して落ちる形を通さない） */
 function isStamp(s: string): boolean {
   const m = STAMP.exec(s);
@@ -306,8 +350,14 @@ export function parseListQuery(raw: Record<string, string>): Parsed {
     return { ok: false, code: "E-VAL-017", details: [{ field: "q", message: `${Q_MAX} 文字まで` }] };
   const sort = (filters.find((f) => f.def.name === "sort")?.value as SortKey | undefined) ?? DEFAULT_SORT[view!];
   const fields = (filters.find((f) => f.def.name === "fields")?.value as readonly FieldKey[] | undefined) ?? [];
-  const cursor = cursorRaw === "" ? null : decodeCursor(cursorRaw, view!, sort);
-  if (cursorRaw !== "" && !cursor) return { ok: false, code: "E-LST-001", details: [] };
+  const isOn = (name: string): boolean => filters.some((f) => f.def.name === name && f.value === true);
+  // 日ごとの読みは続きを持たない＝どの鍵も読めない。tree・gantt と一緒に付けたら日ごとの読みが勝つ（木と日ごとは同時に返せない）
+  const byDay = filters.some((f) => f.def.name === "days_from");
+  const gantt = !byDay && isOn("gantt");
+  const tree = !byDay && (gantt || isOn("tree"));
+  const cursor = cursorRaw === "" || tree || byDay ? null : decodeCursor(cursorRaw, view!, sort);
+  const treeCursor = cursorRaw === "" || !tree ? null : decodeTreeCursor(cursorRaw, view!, gantt ? "gantt" : sort);
+  if (cursorRaw !== "" && !cursor && !treeCursor) return { ok: false, code: "E-LST-001", details: [] };
   const q = normalizeQ(qRaw);
   return {
     ok: true,
@@ -321,6 +371,10 @@ export function parseListQuery(raw: Record<string, string>): Parsed {
       filters,
       sort,
       fields,
+      tree,
+      gantt,
+      treeCursor,
+      byDay,
     },
   };
 }

@@ -1,0 +1,14 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "scripts/ci/int_split.mjs",
+    ".github/ci/new-ci/integration-times.tsv",
+    ".github/workflows/ci.yml"
+   ],
+   "tests": [
+    "apps/web/test/k1577-int-split.test.ts"
+   ]
+  }
+ ]
+}

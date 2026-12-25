@@ -52,7 +52,11 @@ export function PlanRow({ workspace }: PlanRowProps) {
     const forbidden = q.error instanceof PlansReadError && q.error.forbidden;
     return (
       <>
-        {forbidden ? null : <Callout tone="danger">{LOAD_FAILED}</Callout>}
+        {forbidden ? null : (
+          <li className="k-ub-setting-notice">
+            <Callout tone="danger">{LOAD_FAILED}</Callout>
+          </li>
+        )}
         <PriceChange bare line={NO_LINE} billingHref={BILLING_HREF} disabled />
       </>
     );

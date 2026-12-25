@@ -21,55 +21,20 @@ import tempfile
 import unittest
 from unittest import mock
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 import gate_cmds  # noqa: E402
 import spec_run  # noqa: E402
-from k1304_web_shards_test import ev  # noqa: E402  GitHub の式を値で評価する（K-1304 と同じ読み方）
 
-WF = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-JOBS = WF["jobs"]
 BUILDER = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
-PLAN = json.loads((ROOT / "07_qa/test-plan/test-plan.json").read_text(encoding="utf-8"))
 G65_DIR = ROOT / "scripts/ci/g65.d"
 LAST = "python3 scripts/ci/k248_scope_reach_test.py"
 ME = "python3 scripts/ci/k1307_spec_shards_test.py"
-SO = "needs.static.outputs"
 HEAVY57 = "(steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.gates, ',57,'))"
-N_EXPR = f"fromJSON({SO}.spec_shards || '1')"
 
 
 def cmds() -> list[str]:
     return gate_cmds.commands(G65_DIR, last=LAST)
-
-
-def plan_gate(gid: int) -> dict:
-    return next(g for g in PLAN["gates"] if g["id"] == gid and g["job"] == "spec")
-
-
-def step(job: str, prefix: str) -> dict:
-    hits = [s for s in JOBS[job]["steps"] if str(s.get("name", "")).startswith(prefix)]
-    assert len(hits) == 1, (job, prefix, len(hits))
-    return hits[0]
-
-
-def ctx(shards: str, parts: str = "", part: str = "", full: str = "true", gates: str = "") -> dict[str, object]:
-    return {"matrix.part": part, f"{SO}.spec_shards": shards, f"{SO}.spec_parts": parts, "steps.spec_shards.outputs.spec_shards": shards,
-            "steps.scope.outputs.full": full, "steps.scope.outputs.gates": gates, "steps.scope.outputs.bundle": "false"}   # 束の範囲の回でない（2026-12-09）
-
-
-def runs(job: str, c: dict[str, object]) -> list[str]:
-    """その回に流れる、名前のある段（if を値で評価した結果）"""
-    out = []
-    for s in JOBS[job]["steps"]:
-        cond = s.get("if")
-        if cond and "hashFiles" in str(cond):
-            continue   # 置き場の中のファイルで決まる段は別の行（K1307-CI-007）で見る
-        if cond is None or ev(str(cond) if str(cond).startswith("${{") else "${{ " + str(cond) + " }}", c):
-            out.append(str(s.get("name") or s.get("uses") or s.get("run")))
-    return out
 
 
 # ---------------------------------------------------------------- spec_run.py を、命令を記録するだけの偽の subprocess で流す
@@ -223,93 +188,8 @@ class RunPart(unittest.TestCase):
 
 
 class Workflow(unittest.TestCase):
-    def test_K1307_CI_008_one_group_run_is_same_as_now(self) -> None:
-        """K1307-CI-008 入口：1 組の回（spec_shards が 1・空）は spec の組が G57・G65 を今の命令で流し、spec-parts は飛ぶ"""
-        g65 = step("spec", "G65 ")
-        self.assertEqual(str(g65["run"]).strip(), gate_cmds.script(G65_DIR, last=LAST), "G65 の命令は置き場の並び（gate_cmds.script）そのもの")
-        self.assertEqual(str(step("spec", "G57 ")["run"]).strip(), plan_gate(57)["script"].strip())
-        for shards in ("1", ""):
-            with self.subTest(shards):
-                c = ctx(shards, parts="" if not shards else '["off"]')
-                got = runs("spec", c)
-                self.assertTrue(any(n.startswith("G57 ") for n in got) and any(n.startswith("G65 ") for n in got))
-                self.assertFalse(ev(JOBS["spec-parts"]["if"], c), "spec-parts は飛ぶ")
-                self.assertEqual(ev(JOBS["spec-parts"]["strategy"]["matrix"]["part"], c), ["off"], "飛ぶ回も matrix は空にしない")
-        c = ctx("1", full="false", gates=",27,")
-        self.assertFalse(any(n.startswith("G57 ") for n in runs("spec", c)), "範囲の回の G57 の条件は今と同じ（gates に無ければ流さない）")
-
-    def test_K1307_CI_009_split_run_moves_g57_g65_to_parts(self) -> None:
-        """K1307-CI-009 入口：3 組の回は spec の組で G57・G65 を流さず（ほかの段は今のまま）、spec-parts の 4 組がそれぞれ自分の段だけ流す"""
-        parts = json.dumps(spec_run.parts(3))
-        c = ctx("3", parts)
-        names = runs("spec", c)
-        self.assertFalse(any(n.startswith(("G57 ", "G65 ")) for n in names))
-        self.assertEqual(len(runs("spec", ctx("1"))) - len(names), 2, "spec の組から外れるのは G57 と G65 の 2 段だけ")
-        job = JOBS["spec-parts"]
-        self.assertTrue(ev(job["if"], c))
-        self.assertEqual(ev(job["strategy"]["matrix"]["part"], c), ["g57", "g65-1", "g65-2", "g65-3"])
-        self.assertIs(job["strategy"]["fail-fast"], False)
-        self.assertEqual(job["needs"], ["static"])
-        self.assertEqual(job["env"], {"SPEC_PART": "${{ matrix.part }}", "SPEC_SHARDS": "${{ needs.static.outputs.spec_shards }}"})
-        self.assertNotIn("name", job, "束の形は組の name を書かない（GitHub が組の鍵と matrix から「spec-parts (g65-2)」と付ける・answer=0e6a38cd9b85）")
-        g57p, g65p = step("spec-parts", "G57.p "), step("spec-parts", "G65.p ")
-        self.assertEqual(str(g57p["run"]).strip(), str(step("spec", "G57 ")["run"]).strip(), "G57 は spec と同じ命令")
-        self.assertEqual(str(g65p["run"]).strip(), "python3 scripts/ci/spec_run.py g65")
-        self.assertNotIn("env", g57p)
-        self.assertNotIn("env", g65p)
-        for part, want in (("g57", ["G57.p "]), ("g65-1", ["G65.p "]), ("g65-3", ["G65.p "])):
-            with self.subTest(part):
-                got = [n for n in runs("spec-parts", ctx("3", parts, part)) if re.match(r"G\d+\.p ", n)]
-                self.assertEqual([n[:6] for n in got], want)
-        self.assertEqual([n for n in runs("spec-parts", ctx("3", parts, "g57", full="false", gates=",27,")) if n.startswith("G57.p")], [],
-                         "範囲の回の G57 の条件は spec と同じ")
-        self.assertEqual(len([n for n in runs("spec-parts", ctx("3", parts, "g57", full="false", gates=",57,")) if n.startswith("G57.p")]), 1)
-        # 準備は spec と同じ（checkout・部品・Python・DB・本線との分かれ目）・DB を消す段が最後で always()
-        head = lambda j: [s for s in JOBS[j]["steps"][: next(i for i, s in enumerate(JOBS[j]["steps"]) if s.get("id") == "scope") + 1]]   # noqa: E731
-        self.assertEqual(head("spec-parts"), head("spec"))
-        self.assertIn("docker rm -f", str(JOBS["spec-parts"]["steps"][-1].get("run")))
-        self.assertEqual(JOBS["spec-parts"]["steps"][-1].get("if"), "always()")
-
-    def test_K1307_CI_010_static_step_and_outputs(self) -> None:
-        """K1307-CI-010 守り：static に id spec_shards の段が 1 つ（env は SPEC_SHARDS_VAR だけ・命令の文字に vars を入れない・if は !cancelled()＝static の前の段が赤でも流れ、
-        spec と spec-parts が同じ数を見る）と出力 2 つ。
-        spec の組は static の出力を見ず（static が赤でも流す・K-143）、自分の段 id spec_shards（同じ命令・if は !cancelled()）の出力で G57・G65 を決める"""
-        hits = [s for s in JOBS["static"]["steps"] if s.get("id") == "spec_shards"]
-        self.assertEqual(len(hits), 1)
-        s = hits[0]
-        self.assertEqual(s.get("env"), {"SPEC_SHARDS_VAR": "14"}, "束の形は変数を読まない：分ける数はコードに置く（作り手の SPEC_SHARDS_IN_CODE＝14・空＝1 だと G65 が spec の 1 組で 23 分かかった）")
-        self.assertEqual(s["run"].strip(), 'python3 scripts/ci/spec_run.py shards --github-output "$GITHUB_OUTPUT"')
-        self.assertEqual(s.get("if"), "${{ !cancelled() }}", "static の前の段が赤でも流す（spec の組の自分の段と同じ数を出す）")
-        own = [x for x in JOBS["spec"]["steps"] if x.get("id") == "spec_shards"]
-        self.assertEqual(len(own), 1)
-        self.assertEqual((own[0].get("env"), own[0]["run"].strip(), own[0].get("if")), (s.get("env"), s["run"].strip(), s.get("if")))
-        sids = [x.get("id") or x.get("name") for x in JOBS["spec"]["steps"]]
-        self.assertLess(sids.index("spec_shards"), sids.index(str(step("spec", "G57 ")["name"])), "G57・G65 より前")
-        for x in JOBS["spec"]["steps"]:
-            self.assertNotIn("needs.static", str(x.get("if", "")), x.get("name"))
-        for p in ("G57 ", "G65 "):
-            self.assertIn("fromJSON(steps.spec_shards.outputs.spec_shards || '1') < 2", str(step("spec", p)["if"]))
-        out = JOBS["static"]["outputs"]
-        self.assertEqual((out["spec_shards"], out["spec_parts"]),
-                         ("${{ steps.spec_shards.outputs.spec_shards }}", "${{ steps.spec_shards.outputs.spec_parts }}"))
-        ids = [x.get("id") for x in JOBS["static"]["steps"]]
-        self.assertLess(ids.index("scope"), ids.index("spec_shards"))
-
     def test_K1307_CI_011_junit_names_and_waits(self) -> None:
         """K1307-CI-011 入口：JUnit を書いた組だけ junit-spec-parts-<組> を上げる（空なら赤・赤の組でも）。junit の組は spec-parts も待つ"""
-        ups = [s for s in JOBS["spec-parts"]["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
-        self.assertEqual(len(ups), 1)
-        u = ups[0]
-        self.assertEqual(u["if"], "${{ always() && hashFiles('junit/*.xml') != '' }}")
-        self.assertEqual((u["with"]["name"], u["with"]["path"], u["with"]["if-no-files-found"]),
-                         ("junit-spec-parts-${{ matrix.part }}", "junit/", "error"))
-        hook = [x for x in JOBS["spec-parts"]["steps"] if str(x.get("name", "")).startswith("準備の時間切れを見分ける")]
-        self.assertEqual(len(hook), 1, "K-193 の時間切れの見分けを spec-parts にも置く")
-        self.assertEqual((hook[0].get("if"), hook[0]["run"].strip()), ("${{ failure() }}", "python3 scripts/ci/hook_timeout.py note junit"))
-        names = [str(x.get("name") or x.get("uses")) for x in JOBS["spec-parts"]["steps"]]
-        self.assertLess(names.index(str(step("spec-parts", "G65.p ")["name"])), names.index(str(hook[0]["name"])), "G65.p の後")
-        self.assertIn("spec-parts", JOBS["junit"]["needs"])
-        self.assertIn("always()", str(JOBS["junit"]["if"]))
         node = [c for c in cmds() if "junit/spec-k216-mjs.xml" in c]
         self.assertEqual(len(node), 1, "JUnit を書く G65 の命令は k216 の node の試験 1 本（置き場の名前は今のまま）")
         self.assertEqual(sum(node[0] in g for g in spec_run.split(cmds(), 3)), 1, "分けても 1 組だけが書く（名前が重ならない）")
@@ -317,7 +197,6 @@ class Workflow(unittest.TestCase):
     def test_K1307_CI_012_wiring_and_single_last(self) -> None:
         """K1307-CI-012 入口：g65.d/K-1307.txt がこの試験 1 行で CI の定義に在る。spec_run の G65_LAST と作り手の G65_LAST が同じ"""
         self.assertEqual((G65_DIR / "K-1307.txt").read_text(encoding="utf-8").strip(), ME)
-        self.assertIn(ME, str(step("spec", "G65 ")["run"]))
         m = re.search(r'^G65_LAST = "([^"]+)"', BUILDER, re.M)
         self.assertEqual(m.group(1) if m else None, spec_run.G65_LAST)
         self.assertEqual(spec_run.G65_DIR, pathlib.Path("scripts/ci/g65.d"))

@@ -2,14 +2,14 @@
 // 見せてもらったチケットの 1 件（題・本文・詳細・やり取りと段の札）・見られない画面・招待を受けた直後の画面・ログインの有効期限切れ。
 //   どれもキャンバスに絵が無いので、画面に出る字は仮
 import { useState, type ChangeEvent } from "react";
-import { Badge, Button, Empty, ErrorState, PAGE_ERROR, TextArea } from "@/components/k";
+import { Badge, Button, ColorTag, Empty, ErrorState, PAGE_ERROR, TextArea } from "@/components/k";
 import { SAMPLE_GROUP, usePortalCompany } from "./frame";
 import { Msg } from "./request";
 import "./portal.css";
 
 const noop = () => undefined;
 
-/** 段の札（3 つだけ）：いまの段を目立たせる */
+/** 段の札（3 つだけ・会社の状態のマスタではない字）：いまの段だけ色を付け、ほかは灰（形はどの画面とも同じ色のタグ・K-1623） */
 export const STAGES = ["作っている", "確認中", "完了"] as const;
 export type WorkStage = (typeof STAGES)[number];
 /** 3 つ以外の字（社内の段が紛れ込んだ等）は「作っている」にする */
@@ -145,9 +145,9 @@ export function WorkDetail({
         <h1>{t.title}</h1>
         <span className="k-f11p-stages" role="group" aria-label="いまの段">
           {STAGES.map((st) => (
-            <Badge key={st} tone={st === stage ? "progress" : "neutral"}>
+            <ColorTag key={st} color={st === stage ? "blue" : "gray"}>
               {st}
-            </Badge>
+            </ColorTag>
           ))}
         </span>
       </div>

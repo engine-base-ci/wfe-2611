@@ -553,7 +553,7 @@ export interface NotionSlots {
   band?: ReactNode;
   /** 本文の差し替え（既定は NotionDoc の見本） */
   doc?: ReactNode;
-  /** 列の後（チケット 1 枚の下・本番の子チケット・つながりのカード）。NotionDetailPage だけが置く */
+  /** チケット 1 枚の中の一番下（本番の子チケット・つながりのカード）。NotionDetailPage だけが置く */
   after?: ReactNode;
 }
 
@@ -587,11 +587,15 @@ export function NotionDetailPage({
           open={open}
           activity={false}
           titleEditing={titleEditing}
-          extra={extra}
+          extra={
+            <>
+              {extra}
+              {slots?.after}
+            </>
+          }
           {...(title ? { title } : {})}
           {...(slots ? { slots } : {})}
         />
-        {slots?.after}
       </section>
       <NotionPanel>{talk}</NotionPanel>
     </div>

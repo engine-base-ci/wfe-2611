@@ -94,7 +94,7 @@ function rowsOf(src: DupSource, checks: Record<CopyKey, boolean>): CopyRow[] {
       checked: noOwner ? false : checks.assignee,
       ...(noOwner ? { unavailable: "元に担当者がいません" } : {}),
     },
-    { key: "fields", label: "項目（期限・優先度・会社の項目）", checked: checks.fields },
+    { key: "fields", label: "項目（期限・優先度・追加項目）", checked: checks.fields },
     { key: "specs", label: "確認項目", checked: checks.specs, note: "チェックは外して写します" },
     { key: "links", label: "つながり", checked: checks.links },
     { key: "children", label: `子チケット（${src.child_count} 件）`, checked: checks.children },

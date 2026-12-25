@@ -5,7 +5,7 @@
 //   「問い合わせる」は問い合わせの道（/inquiry・K-953）ができていればそこへ、無ければ押せない形（D-145.9）
 //   問い合わせを送った後（?sent=1・K-953）は上に「運営に届きました」
 import { useSyncExternalStore } from "react";
-import { Loading } from "@/components/k";
+import { PageLoading } from "@/components/k";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { inquiryView, noticeView, statusView } from "./help-shape";
@@ -45,7 +45,7 @@ export function HelpScreen() {
           {...(sent ? { sent: SENT } : {})}
         />
       ) : (
-        <Loading />
+        <PageLoading title="困ったとき・お知らせ" shape="list" />
       )}
     </ShellFrame>
   );

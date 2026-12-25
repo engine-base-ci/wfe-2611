@@ -5,14 +5,18 @@ export interface StartupReport {
   results: Record<string, "ok" | "missing" | "error">;
 }
 export async function runStartupChecks(checks: Record<string, StartupCheck>): Promise<StartupReport> {
-  const results: StartupReport["results"] = {};
-  for (const [name, fn] of Object.entries(checks)) {
-    try {
-      results[name] = (await fn()) ? "ok" : "missing";
-    } catch {
-      results[name] = "error";
-    }
-  }
+  // 確認どうしは互いに頼らないので同時に流す（K-1670）。直列だと、関数の実体が立つたびに外への往復の合計を最初の要求が待つ。
+  //   全部の答えがそろうまで待ち、1 つ落ちてもほかの結果を捨てない。結果の並びは渡した順のまま
+  const entries = await Promise.all(
+    Object.entries(checks).map(async ([name, fn]): Promise<[string, "ok" | "missing" | "error"]> => {
+      try {
+        return [name, (await fn()) ? "ok" : "missing"];
+      } catch {
+        return [name, "error"];
+      }
+    }),
+  );
+  const results: StartupReport["results"] = Object.fromEntries(entries);
   return { ok: Object.values(results).every((r) => r === "ok"), results };
 }
 /** 起動時の存在確認に落ちた。どの確認が落ちたか（"secrets:vault=error"）を持つ。/health はこれを 503 の理由にする（D-101.4・T-B-14） */

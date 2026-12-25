@@ -174,7 +174,7 @@ test("K594-M4-04 カレンダー：期限を変えたチケットが、新しい
   await expectArrived(page, (u) => u.pathname === `/tickets/${w.late}`, { message: "窓から詳細へ移る" });
 });
 
-test("K594-M4-05 ガント：期限を変えたチケットの行が、新しい期限の棒つきで出る。期限が決まっていない 1 枚は「開始・期限が無い」の小窓に出る", async ({
+test("K594-M4-05 ガント：期限を変えたチケットの行が、新しい期限の棒つきで出る。期限が決まっていない 1 枚は「期限なし」の小窓に出る", async ({
   page,
 }) => {
   const w = await world(page, "ガント");
@@ -186,7 +186,7 @@ test("K594-M4-05 ガント：期限を変えたチケットの行が、新しい
   await page.goto(`/tickets?view=gantt&scope=${w.scope}`);
   await expect(page.getByRole("link", { name: "ガント", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText(`${w.key} 期限切れの二つ目`).first(), "期限を変えたチケットの行").toBeVisible();
-  await page.getByRole("button", { name: /^開始・期限が無い \d+ 件$/ }).click();
+  await page.getByRole("button", { name: /^期限なし \d+ 件$/ }).click();
   await expect(page.getByText(`${w.key} 期限なし`).first(), "期限が決まっていないものは小窓に出る").toBeVisible();
   expect((await ticketRow(none)).due_on).toBeNull();
 });

@@ -63,7 +63,7 @@ class FlowTest(unittest.TestCase):
             self.assertTrue({"rules", "work-types"}.isdisjoint(ids), role)
         sub = NAV["sub_by_screen"]
         self.assertEqual([x["label"] for x in sub["knowledge"]], ["ページ", "管理"])
-        self.assertEqual([x["label"] for x in sub["masters"]], ["種別", "状態", "項目"])
+        self.assertEqual([x["label"] for x in sub["masters"]], ["種別", "状態", "追加項目"])
 
     def test_K727_FL_005_rules_worktypes_sent_by_k711(self) -> None:
         """画面 rules・work-types は K-711 が口と一緒に後のフェーズへ送った（口より先に送ると契約の口が黙って消える・D-152.22。

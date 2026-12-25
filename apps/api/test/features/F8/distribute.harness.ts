@@ -236,7 +236,8 @@ export function setupDistribute(prefix: string): DistHarness {
       } as unknown as HookDeps;
       for (const name of HOOK_FILES) {
         const file = join(HOOKS_DIR, `${name}.ts`);
-        if (!existsSync(file)) continue;
+        // 無いファイルは読み飛ばさずに止める（読み飛ばすと口が 501 のままになり、試験は原因の見えない形で落ちる・K-1598）
+        if (!existsSync(file)) throw new Error(`[distribute.harness] hooks のファイルが無い：${file}`);
         const mod = (await import(file)) as { register: HookModule };
         Object.assign(hooks, mod.register.make(d));
       }

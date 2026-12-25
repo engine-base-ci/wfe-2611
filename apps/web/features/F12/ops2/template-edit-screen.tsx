@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import type { CallErr } from "@/lib/api/call";
 import { useSession } from "@/lib/auth/session";
@@ -108,7 +108,9 @@ function EditBody({ id }: { id: string }) {
     if (relogin) router.replace(`/ops/login?next=${encodeURIComponent(window.location.pathname)}` as Route);
   }, [relogin, router]);
 
-  if (one.isPending || relogin) return null;
+  if (relogin) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (one.isPending) return <PageLoading />;
   if (res?.kind === "forbidden")
     return (
       <Frame sub={FORBIDDEN_SUB}>

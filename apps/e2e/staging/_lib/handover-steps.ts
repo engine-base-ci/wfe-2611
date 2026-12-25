@@ -57,14 +57,15 @@ export async function inviteOnScreen(page: Page, email: string, role: InviteRole
   await expect(page.getByRole("status").filter({ hasText: `${email} に招待を送りました` })).toBeVisible();
 }
 /** 招待のリンクを開き、名前とパスワードで「参加する」→（2 段階を付ける）→ 中の画面へ入る */
-export async function joinByInvite(page: Page, link: string, p: Person): Promise<void> {
+export async function joinByInvite(page: Page, link: string, p: Person): Promise<string> {
   expect((await page.goto(link))?.status(), "招待のリンクの先が開ける").toBe(200);
   await page.getByLabel("名前", { exact: true }).fill(p.name);
   await page.getByLabel("パスワード", { exact: true }).fill(p.password);
   await page.getByRole("button", { name: "参加する" }).click();
   await expect.poll(() => pathOf(page), { message: "招待の画面を離れる", timeout: 30_000 }).not.toMatch(/^\/invite\//);
-  await throughTwoFactor(page, p);
+  const secret = await throughTwoFactor(page, p);
   await expect.poll(() => pathOf(page), "中の画面へ入る").toMatch(/^\/(tickets|setup)/);
+  return secret;
 }
 
 // ---------------------------------------------------------------- チケット・渡す・受ける・配る（K-411・K-412・K-415）

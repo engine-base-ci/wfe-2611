@@ -9,15 +9,15 @@ import { SkelBar as Bar } from "@/components/k/skeleton";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "./notion.css";
 
-/** 属性の並びの行の数（下絵の属性の並び：状態・担当者・優先度・種別・期限・開始日・節目・グループ・PJコード） */
+/** 属性の並びの行の数（下絵の属性の並び：状態・担当者・優先度・種別・期限・開始日・マイルストーン・グループ・PJコード） */
 const PROP_ROWS = 9;
 /** 右のパネルのやり取りの棒の数 */
 const TALK_ROWS = 5;
 
 export function NotionDetailSkeleton() {
   return (
-    <div className="k-detail k-nsplit" aria-busy="true">
-      <section className="k-root k-nsplit-main" aria-label="チケットの詳細">
+    <div className="k-detail k-nsplit k-fixed k-fixed-scroll" aria-busy="true">
+      <section className="k-root k-nsplit-main k-fixed-scroll" aria-label="チケットの詳細">
         <p className="sr-only" role="status">
           読み込んでいます…
         </p>

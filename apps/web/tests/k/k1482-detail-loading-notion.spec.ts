@@ -15,27 +15,32 @@ const TITLE = "セイコー商事の 11 月分の請求書を送る";
 /** 跳ねたと数えない差（小数の丸め） */
 const NEAR = 2;
 
-const busy = (page: Page): Locator => page.locator('.k-detail[aria-busy="true"]');
+const busy = (page: Page): Locator => page.locator('.k-detail[aria-busy="true"]').filter({ visible: true });
 const box = (l: Locator) =>
   l.evaluate((e) => {
     const r = e.getBoundingClientRect();
     return { x: r.x, y: r.y, w: r.width, bottom: r.bottom, right: r.right };
   });
 
-/** 詳細の口（/api/v1/tickets/<id>）だけ答えを止める。返した関数で放す */
-async function stopDetail(page: Page): Promise<() => void> {
+/** 詳細の口（/api/v1/tickets/<id>）だけ答えを止める。release で放す。asked は頁が口を呼んだ印 */
+async function stopDetail(page: Page): Promise<{ release: () => void; asked: Promise<unknown> }> {
   let open!: () => void;
+  const url = new RegExp(`/api/v1/tickets/${TID}$`);
+  const asked = page.waitForRequest(url);
   const held = new Promise<void>((resolve) => {
     open = resolve;
   });
-  await page.route(new RegExp(`/api/v1/tickets/${TID}$`), (route) => held.then(() => route.fallback()));
-  return open;
+  await page.route(url, (route) => held.then(() => route.fallback()));
+  return { release: open, asked };
 }
 async function openDetail(page: Page, width: number): Promise<() => void> {
   await mockDetail(page);
-  const release = await stopDetail(page);
+  const { release, asked } = await stopDetail(page);
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   expect((await page.goto(`/tickets/${TID}`))?.status()).toBe(200);
+  // 頁を待つ棒（loading.tsx）から頁の中の棒へ入れ替わり終わってから測る（入れ替わりの途中は、隠れた棒と 2 つ在る）
+  await asked;
+  await expect(page.locator('.k-detail[aria-busy="true"]')).toHaveCount(1);
   await expect(busy(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return release;

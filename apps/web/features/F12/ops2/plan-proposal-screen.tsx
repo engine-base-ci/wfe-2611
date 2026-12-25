@@ -9,7 +9,7 @@ import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, Dialog, TextArea } from "@/components/k";
+import { Button, Dialog, TextArea, PageLoading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import type { CallErr } from "@/lib/api/call";
 import { StepUp } from "@/features/F1/security/step-up";
@@ -423,7 +423,9 @@ export function PlanProposalScreen({ id, plan: planKey }: { id: string | null; p
   useRelogin(reads.some((r) => r?.kind === "login"));
 
   const waiting = plans.isPending || (id !== null && (proposals.isPending || impact.isPending || me.isPending));
-  if (waiting || reads.some((r) => r?.kind === "login")) return null;
+  if (reads.some((r) => r?.kind === "login")) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (waiting) return <PageLoading />;
   const title = "プラン";
   const fallback = (res: Read<unknown> | undefined, retry: () => void): ReactNode =>
     res?.kind === "forbidden" ? (

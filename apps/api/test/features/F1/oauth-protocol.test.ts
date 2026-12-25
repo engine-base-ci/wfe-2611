@@ -370,6 +370,8 @@ describe("K-1514 /oauth/token・鍵を引く", () => {
       termsPending: false,
       mfaPending: true,
       state: "ok",
+      // K-1601：つなぎの確かめのしかた（許す時に選ばなければ ask）
+      confirmMode: "ask",
     });
     expect(
       await w.count("select count(*) from kaname_auth.oauth_grants where member_id = $1 and last_used_at is not null", [

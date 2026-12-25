@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ApiResponse } from "@kaname/contracts";
 import { api, setUnauthorizedHandler, type RequestOptions } from "./client";
+import { loginHref } from "@/lib/auth/login-href";
 
 export function ApiProvider({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -20,7 +21,7 @@ export function ApiProvider({ children }: { children: ReactNode }) {
       fired = true;
       client.clear();
       // 戻す先は、開いていた画面の印（?new=1・?from= など）まで含める（入り直したら続きから・K-57・K-60）
-      router.replace(`/login?next=${encodeURIComponent(path + window.location.search)}`);
+      router.replace(loginHref(path + window.location.search));
     });
     return () => setUnauthorizedHandler(null);
   }, [client, router, path]);

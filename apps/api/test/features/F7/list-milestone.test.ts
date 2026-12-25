@@ -56,7 +56,7 @@ describe("節目で絞る（milestone_id=）", () => {
     const b = await addMile(w, "保守契約の更新");
     const inA = await make(w, { title: "締めの分" });
     const inB = await make(w, { title: "更新の分" });
-    await make(w, { title: "節目なし" });
+    await make(w, { title: "マイルストーンなし" });
     await mile(inA.id, a);
     await mile(inB.id, b);
     const p = await L(w, `view=all&milestone_id=${a}`);
@@ -103,9 +103,9 @@ describe("節目で絞る（milestone_id=）", () => {
   it("K1494-API-005 無い id・消した節目の id・別の会社の節目の id（その会社の人からは出る）は 422 にせず 0 件（在るかを漏らさない）", async () => {
     const w = await world();
     const o = await world("OT");
-    const gone = await addMile(w, "消した節目", true);
-    const theirs = await addMile(o, "他社の節目");
-    const t = await make(o, { title: "他社の節目のチケット" });
+    const gone = await addMile(w, "消したマイルストーン", true);
+    const theirs = await addMile(o, "他社のマイルストーン");
+    const t = await make(o, { title: "他社のマイルストーンのチケット" });
     await mile(t.id, theirs);
     await make(w);
     expect(ids(await listOk(f, o.me, `view=all&milestone_id=${theirs}`))).toEqual([t.id]);
@@ -149,7 +149,7 @@ describe("節目で絞る（milestone_id=）", () => {
     const aNone = await make(w, { title: "締めの期限なし" });
     const bNone = await make(w, { title: "更新の期限なし" });
     const aDue = await make(w, { title: "締めの期限あり", due: jst(5) });
-    const plainNone = await make(w, { title: "節目なしの期限なし" });
+    const plainNone = await make(w, { title: "マイルストーンなしの期限なし" });
     await setCols(f, aNone.id, { milestone_id: a, due_on: null });
     await setCols(f, bNone.id, { milestone_id: b, due_on: null });
     await mile(aDue.id, a);

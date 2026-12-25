@@ -1,6 +1,6 @@
 "use client";
 // チケットの設定「項目」の入れ物（K-709・読む口は K-706・直す口は K-717・種別は K-707 の useKinds）：
-//   一覧（?id= で選ぶ）・右の欄（名前・型・選ぶ物・必須・説明・どの種別で出すか）・保存。項目を足す・消すは差し込み口（fields-slots.ts）。
+//   一覧（?id= で選ぶ）・右の欄（名前・型・選ぶ物・必須・説明・どの種別で出すか）・保存。追加項目を足す・消すは差し込み口（fields-slots.ts）。
 //   見た目は views.tsx の FieldsPanel（モック /dev/mock/f9/set-fields と同じ部品）に値と動きを渡すだけ。
 //   出し分け：入力の確かめと 409 E-FMS-001（名前）・E-FMS-004（選ぶ物）・E-FMS-002（型）はその欄の下／
 //   503・網の切れ・403・404・E-FMS-005 は欄の上の赤い箱。どれも書いた中身は残し、押し直せる
@@ -26,7 +26,7 @@ import { useKinds } from "./use-kinds";
 import { FieldsPanel, type FieldsLive } from "./views";
 
 const RETRY = "もう一度読む";
-const EMPTY = "会社が足した項目はまだありません";
+const EMPTY = "追加項目はまだありません";
 
 /** タブの中身が受け取る物（K-707 の SettingsPanelProps と同じ形） */
 export interface FieldsContainerProps {
@@ -154,7 +154,7 @@ export function FieldsContainer({ id, hrefOf, select, onForbidden }: FieldsConta
         <Empty title={EMPTY} />
         <div>
           <Button variant="outlined" size="sm" {...(addInert ? { "aria-disabled": true } : {})} onClick={slot.add}>
-            項目を足す
+            追加項目を足す
           </Button>
         </div>
         {slot.overlay ?? null}
@@ -180,7 +180,7 @@ export function FieldsContainer({ id, hrefOf, select, onForbidden }: FieldsConta
     setBusy(false);
     if (r.ok) {
       setEdit(null);
-      notify(`項目「${trimText(draft.name)}」を保存しました`);
+      notify(`追加項目「${trimText(draft.name)}」を保存しました`);
       return;
     }
     const at = r.err ? FIELD_OF[r.err.code] : undefined;

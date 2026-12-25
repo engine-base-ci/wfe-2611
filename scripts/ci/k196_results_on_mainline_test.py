@@ -15,8 +15,6 @@ import sys
 import tempfile
 import unittest
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 SCRIPT = HERE / "ci_results.py"
@@ -194,30 +192,6 @@ class OnMainline(Repo):
         self.assertEqual(code, 1, out)
         self.assertIn("K57-UI-003", out)
         self.assertIn(CASCADE, out)
-
-
-class Definition(unittest.TestCase):
-    def test_K196_RM_009_g61_runs_in_full_too(self) -> None:
-        """K196-RM-009 CI の定義：G61 の段は全部の回でも流れる（scope・full を条件に飛ばさない）。check は
-        --ledger-base-ref と --target-ref を持つ。この試験は G65 の並びで流れる"""
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        steps = wf["jobs"]["spec"]["steps"]
-        g61 = [s for s in steps if str(s.get("name", "")).startswith("G61 ")]
-        self.assertEqual(len(g61), 1)
-        cond = str(g61[0].get("if", ""))
-        # 束の形（2026-12-09・ci_scope_bundle.py）：束の範囲の回（出力 bundle が true）だけ道が当たるときに絞る。
-        #   全部の回とチケットの回は bundle が false なので必ず流れる。この 1 つの形だけを許し、残りに回の種類の条件が無いかを見る
-        bundle = " && (steps.scope.outputs.bundle != 'true' || contains(steps.scope.outputs.gates, ',61,'))"
-        cond = cond.replace(bundle, "", 1)
-        for word in ("scope", "full", "gates", "bundle"):
-            self.assertNotIn(word, cond, "G61 を回の種類で飛ばさない")
-        run = str(g61[0]["run"])
-        self.assertIn("ci_results.py check", run)
-        self.assertIn('--ledger-base-ref "$CI_LEDGER_BASE"', run)
-        self.assertIn('--target-ref "$CI_TARGET_REF"', run)
-        g65 = [str(s["run"]) for s in steps if str(s.get("name", "")).startswith("G65 ")]
-        self.assertEqual(len(g65), 1)
-        self.assertIn("python3 scripts/ci/k196_results_on_mainline_test.py", g65[0])
 
 
 class TargetIsBranchName(Repo):

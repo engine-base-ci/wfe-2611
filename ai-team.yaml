@@ -131,4 +131,4 @@ judge:
 # 切ったチケットに書いていないファイルを実装で変えたら止める（スキルの scope_files_gate）。いつでも通す道：
 #   チケットを直すたびに作り直す一覧（build_index.py の生成物）と、決める人の答えの記録（2026-11-11・K-169）
 scope_files:
-  always: [11_tickets/tickets.json, 11_tickets/tickets.csv, 11_tickets/README.md, 01_hearing/decider-answers.jsonl]
+  always: [01_hearing/decider-answers.jsonl]

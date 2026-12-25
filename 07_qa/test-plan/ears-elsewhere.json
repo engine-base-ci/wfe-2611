@@ -2944,7 +2944,7 @@
   },
   "listTicketFields": {
    "file": "apps/api/test/features/F4/ticket-fields.test.ts",
-   "reason": "会社の項目の一覧は、種別の指定・消した項目・別の会社の行で答えが変わる。生成の試験の偽のセッションでは項目も種別も作れない（K-563）",
+   "reason": "追加項目の一覧は、種別の指定・消した項目・別の会社の行で答えが変わる。生成の試験の偽のセッションでは項目も種別も作れない（K-563）",
    "covers": {
     "test_get_ticket_fields_ok": "K563-API-001",
     "test_get_ticket_fields_shape": "K563-API-001",
@@ -2971,7 +2971,7 @@
   },
   "restoreTicketItems": {
    "file": "apps/api/test/features/F4/ticket-item-restore.test.ts",
-   "reason": "項目を点の形に戻すは、本物の DB のやり取りの更新の行の並び・各組の関数（期限・優先度・予定時間・会社の項目）の決まり・完了したチケット・書ける人の判定・1 つの取引で答えが変わる。生成の試験の偽のセッションでは作れない（K-576）",
+   "reason": "項目を点の形に戻すは、本物の DB のやり取りの更新の行の並び・各組の関数（期限・優先度・予定時間・追加項目）の決まり・完了したチケット・書ける人の判定・1 つの取引で答えが変わる。生成の試験の偽のセッションでは作れない（K-576）",
    "covers": {
     "test_post_tickets_id_item_changes_restore_ok": "K576-API-001",
     "test_post_tickets_id_item_changes_restore_shape": "K576-API-001",
@@ -8325,7 +8325,7 @@
   },
   "listTicketMilestones": {
    "file": "apps/api/test/features/F9/ticket-milestones-read.test.ts",
-   "reason": "節目の一覧の答え（TicketMilestoneSetting・使っている数）は会社の節目の行・消した節目・権限で変わる。生成の試験の偽のセッションでは会社の節目の行が作れない（K-1490）",
+   "reason": "マイルストーンの一覧の答え（TicketMilestoneSetting・使っている数）は会社のマイルストーンの行・消したマイルストーン・権限で変わる。生成の試験の偽のセッションでは会社のマイルストーンの行が作れない（K-1490）",
    "covers": {
     "test_get_ticket_milestones_ok": "K1490-API-001",
     "test_get_ticket_milestones_shape": "K1490-API-001",
@@ -8348,7 +8348,7 @@
   },
   "createTicketMilestone": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_post_ticket_milestones_ok": "K1491-API-001",
     "test_post_ticket_milestones_shape": "K1491-API-001",
@@ -8375,7 +8375,7 @@
   },
   "updateTicketMilestone": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_patch_ticket_milestones_id_ok": "K1491-API-006",
     "test_patch_ticket_milestones_id_shape": "K1491-API-006",
@@ -8402,7 +8402,7 @@
   },
   "deleteTicketMilestone": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_delete_ticket_milestones_id_ok": "K1491-API-010",
     "test_delete_ticket_milestones_id_shape": "K1491-API-010",
@@ -8426,7 +8426,7 @@
   },
   "reorderTicketMilestones": {
    "file": "apps/api/test/features/F9/ticket-milestones-write.test.ts",
-   "reason": "節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
+   "reason": "マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）",
    "covers": {
     "test_post_ticket_milestones_order_ok": "K1491-API-008",
     "test_post_ticket_milestones_order_shape": "K1491-API-008",
@@ -8871,6 +8871,92 @@
     "test_post_action_runs_id_result_too_large": {
      "file": "apps/api/test/features/contract/k144-contract.test.ts",
      "mark": "K144-API-042"
+    }
+   }
+  },
+  "getBridgeEmbeddingModel": {
+   "file": "apps/api/test/features/F3/k1613-embedding.test.ts",
+   "reason": "答えは本物の PC の印と、表 embedding_models の配布物の名前・指紋、置き場の頭（設定）で変わる。生成の試験の偽のセッションでは PC を作れない（K-1613）",
+   "covers": {
+    "test_get_bridge_embedding_model_ok": "K1613-API-002",
+    "test_get_bridge_embedding_model_shape": "K1613-API-001",
+    "test_get_bridge_embedding_model_rejected_401": "K1613-API-005",
+    "test_get_bridge_embedding_model_rejected_403": "K1613-API-005",
+    "test_get_bridge_embedding_model_rejected_422": "K1613-API-003",
+    "test_get_bridge_embedding_model_not_found": "K1613-API-003",
+    "test_get_bridge_embedding_model_unavailable": "K1613-API-004",
+    "test_get_bridge_embedding_model_rate_limited": "K1613-API-015",
+    "test_get_bridge_embedding_model_upstream_failed": "K1613-API-016",
+    "test_get_bridge_embedding_model_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "takeEmbeddingTargets": {
+   "file": "apps/api/test/features/F3/k1613-embedding.test.ts",
+   "reason": "渡す元は本物の PC の印の人が見えるチケットで決まる。生成の試験の偽のセッションでは PC もチケットの見え方も作れない（K-1613）",
+   "covers": {
+    "test_post_bridge_embeddings_take_ok": "K1613-API-006",
+    "test_post_bridge_embeddings_take_shape": "K1613-API-006",
+    "test_post_bridge_embeddings_take_rejected_401": "K1613-API-005",
+    "test_post_bridge_embeddings_take_rejected_403": "K1613-API-005",
+    "test_post_bridge_embeddings_take_rejected_422": "K1613-API-009",
+    "test_post_bridge_embeddings_take_rejected_422_2": "K1613-API-009",
+    "test_post_bridge_embeddings_take_rate_limited": "K1613-API-015",
+    "test_post_bridge_embeddings_take_upstream_failed": "K1613-API-016",
+    "test_post_bridge_embeddings_take_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_bridge_embeddings_take_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "putTicketEmbedding": {
+   "file": "apps/api/test/features/F3/k1613-embedding.test.ts",
+   "reason": "書けるかは本物の PC の印の人にそのチケットが見えるか・今の本文の指紋・使用中のモデルで変わる。生成の試験の偽のセッションでは PC を作れない（K-1613）",
+   "covers": {
+    "test_post_bridge_embeddings_ok": "K1613-API-006",
+    "test_post_bridge_embeddings_shape": "K1613-API-006",
+    "test_post_bridge_embeddings_rejected_401": "K1613-API-005",
+    "test_post_bridge_embeddings_rejected_403": "K1613-API-005",
+    "test_post_bridge_embeddings_rejected_422": "K1613-API-008",
+    "test_post_bridge_embeddings_rejected_422_2": "K1613-API-009",
+    "test_post_bridge_embeddings_not_found": "K1613-API-007",
+    "test_post_bridge_embeddings_rate_limited": "K1613-API-015",
+    "test_post_bridge_embeddings_upstream_failed": "K1613-API-016",
+    "test_post_bridge_embeddings_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_bridge_embeddings_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "takeEmbeddingQueries": {
+   "file": "apps/api/test/features/F3/k1613-embedding.test.ts",
+   "reason": "渡す検索語は本物の PC の印の人が今探している語だけ。生成の試験の偽のセッションでは PC も待っている検索語も作れない（K-1613）",
+   "covers": {
+    "test_post_bridge_embedding_queries_take_ok": "K1613-API-011",
+    "test_post_bridge_embedding_queries_take_shape": "K1613-API-011",
+    "test_post_bridge_embedding_queries_take_rejected_401": "K1613-API-005",
+    "test_post_bridge_embedding_queries_take_rejected_403": "K1613-API-005",
+    "test_post_bridge_embedding_queries_take_rejected_422": "K1613-API-014",
+    "test_post_bridge_embedding_queries_take_rejected_422_2": "K1613-API-014",
+    "test_post_bridge_embedding_queries_take_rate_limited": "K1613-API-015",
+    "test_post_bridge_embedding_queries_take_upstream_failed": "K1613-API-016",
+    "test_post_bridge_embedding_queries_take_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_bridge_embedding_queries_take_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
     }
    }
   }

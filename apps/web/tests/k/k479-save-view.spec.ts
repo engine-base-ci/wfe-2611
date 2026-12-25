@@ -635,13 +635,13 @@ test("K479-UI-024 グループを選んでいないすべての一覧（?view=al
   expect(saved.writes).toEqual([]);
 });
 
-test("K479-UI-025 状態の札が段の絞り（stage_id）のとき：小窓を開いたときに段の口を 1 回だけ読み、条件の札は「状態：{段の名前}」になる（開く前・小窓を開き直しても段の口は 1 回のまま）。保存の体の params には stage_id が入る", async ({
+test("K479-UI-025 状態の札が段の絞り（stage_id）のとき：帯の札が読んだ状態のマスタ（段の口は開いたとき 1 回だけ・K-1623）を分け合い、条件の札は「状態：{段の名前}」になる（小窓を開いても開き直しても段の口は 1 回のまま）。保存の体の params には stage_id が入る", async ({
   page,
 }) => {
   const { m, saved } = await setup(page);
   await open(page, `${GROUP_PATH}&stage_id=${STAGE_DOING}`);
   await expect(rowsOf(page)).toHaveCount(3);
-  expect(m.reads.stages).toBe(0);
+  await expect.poll(() => m.reads.stages).toBe(1);
   await saveBtn(page).click();
   await expect(dlg(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem")).toContainText([
     "状態：作業中",

@@ -91,6 +91,20 @@ export interface ConsentProps {
   again?: boolean;
 }
 
+/** 確かめのしかた（K-1601・A 案＝丸 2 つ・既定は毎回確かめる）。本番は features/oauth-consent/views.tsx の ModePick（全部許可を選ぶと warn の知らせが出る） */
+function ModePick() {
+  return (
+    <RadioGroup legend="Claude が変える前に" name="confirm-mode" defaultValue="ask">
+      <Radio value="ask" description="作る・直す・消す・人を招くは、確かめのカードであなたが押してから進みます">
+        毎回確かめる（今まで）
+      </Radio>
+      <Radio value="all" description="確かめのカードを出さずに、そのまま進めます">
+        全部許可
+      </Radio>
+    </RadioGroup>
+  );
+}
+
 /** 普通の形：Claude が何をできるかを見せて 許す／断る */
 export function Consent({ ws = WS_EB, pick = false, off, busy = false, failed = false, again = false }: ConsentProps) {
   return (
@@ -123,12 +137,12 @@ export function Consent({ ws = WS_EB, pick = false, off, busy = false, failed = 
         )}
         <h2 className="k-v105-h">Claude ができること（今の役割とプランで）</h2>
         <CapList {...(off ? { off } : {})} />
+        <ModePick />
         <NoteBox>
           <ul>
             <li>Claude がしたことは、あなたの名前で記録に残ります</li>
             <li>
-              承認と、会社の請求・プランは Claude
-              からはできません。設定の変更と人を招くのは、あなたの役割が許すときだけ（確かめてから送る）
+              承認と、会社の請求・プランは Claude からはできません。設定の変更と人を招くのは、あなたの役割が許すときだけ
             </li>
             <li>いつでも 自分の設定 › つないだ AI で取り消せます</li>
           </ul>

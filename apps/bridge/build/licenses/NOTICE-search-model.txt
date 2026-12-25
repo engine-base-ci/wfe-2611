@@ -1,0 +1,19 @@
+Kaname Bridge - search embedding model and runtime notices (K-1613)
+
+This application downloads and runs the following model on this computer to create
+search embeddings. The model files are not bundled in this installer; they are
+downloaded after installation, and the model's LICENSE file is placed next to the
+model files.
+
+1. Ruri v3 (cl-nagoya/ruri-v3-310m), converted to ONNX (int8)
+   License: Apache License 2.0
+   Source:  https://huggingface.co/cl-nagoya/ruri-v3-310m
+   License text: https://www.apache.org/licenses/LICENSE-2.0
+
+2. Transformers.js (@huggingface/transformers)
+   License: Apache License 2.0
+   Source:  https://github.com/huggingface/transformers.js
+
+3. ONNX Runtime (onnxruntime-node, onnxruntime-web)
+   License: MIT
+   Source:  https://github.com/microsoft/onnxruntime

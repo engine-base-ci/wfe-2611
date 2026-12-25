@@ -62,6 +62,34 @@ test("KN105-004 左のバーを畳むと 56 のレールになり、開き直し
   await expect.poll(() => nav.evaluate((e) => e.getBoundingClientRect().width)).toBe(216);
 });
 
+test("K1902-UI-013 自分で畳んだ左のバー（幅 1440）：「メニューを開く」は会社の印の下に並ばず、印と同じ場所に重なる。ふだんは印だけが見え、印にポインタを乗せると「開く」の絵に替わり、押すと開く", async ({
+  page,
+}) => {
+  await open(page, 1440);
+  const nav = page.getByRole("navigation", { name: "メニュー", exact: true });
+  await page.getByRole("button", { name: "メニューを畳む" }).click();
+  await expect.poll(() => nav.evaluate((e) => e.getBoundingClientRect().width)).toBe(56);
+  const toggle = page.getByRole("button", { name: "メニューを開く" });
+  const mark = nav.locator(".k-nav-top .k-ws-mark");
+  // 同じ場所に重なる（中心の縦の差が 2px 以内。前は印の下に 1 段ぶん離れていた）
+  const t = (await toggle.boundingBox())!;
+  const m = (await mark.boundingBox())!;
+  expect(Math.abs(t.y + t.height / 2 - (m.y + m.height / 2))).toBeLessThanOrEqual(2);
+  expect(Math.abs(t.x + t.width / 2 - (m.x + m.width / 2))).toBeLessThanOrEqual(2);
+  // ポインタが離れている間は、印だけが見える
+  await page.mouse.move(700, 500);
+  await expect(toggle).toHaveCSS("opacity", "0");
+  await expect(mark).toHaveCSS("visibility", "visible");
+  // 乗せると「開く」に替わる
+  await mark.hover({ force: true });
+  await expect(toggle).toHaveCSS("opacity", "1");
+  await expect(mark).toHaveCSS("visibility", "hidden");
+  await toggle.click();
+  await expect.poll(() => nav.evaluate((e) => e.getBoundingClientRect().width)).toBe(216);
+  // 開いた形では、印はいつも見える
+  await expect(mark).toHaveCSS("visibility", "visible");
+});
+
 test("KN105-005 上の帯：いまの場所・探す・お知らせの数・自分のメニュー（設定と見た目）", async ({ page }) => {
   await open(page, 1440);
   const crumbs = page.getByRole("navigation", { name: "いまの場所" });

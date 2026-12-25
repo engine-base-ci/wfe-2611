@@ -6,15 +6,15 @@
 #   parent_ticket_id は親にするチケットの id（外すときは null）。期限・担当者は別の葉（K-483・段 9）が足すまで 422 E-VAL-018
 # K-583：予定時間の組を足す（features/F4/ticket-estimate/・DB の関数 app.ticket_estimate_set・20261122101300）。estimate_minutes は整数 0〜100000（分）か null（空にする）。
 #   完了したチケットでも仕組みの段の間でも変えられる（K-387 の実績と同じ）。DB の中身で決まる断りは無いので 409 の行は足さない
-# K-564：会社の項目の値の組を足す（features/F4/ticket-fields/・DB の関数 app.ticket_fields_set・20261122100400）。fields は { "<項目の id（uuid）>": 値 }（送った項目だけ変える・空にするのは null）。
+# K-564：追加項目の値の組を足す（features/F4/ticket-fields/・DB の関数 app.ticket_fields_set・20261122100400）。fields は { "<項目の id（uuid）>": 値 }（送った項目だけ変える・空にするのは null）。
 #   値の形（文字・数・真偽・文字の並び・null）と鍵（uuid・1 つ以上）は契約に書き、項目の型に合うか・選択肢に在るか・種別に出るか・必須かはマスタ（DB）で決まるので 404 E-PAGE-001／409 E-FLD-001〜004
 # K-483：期限・開始日の組を足す（features/F7/due/・DB の関数 app.ticket_due_set・20261123085800）。due_on・start_on は暦にある YYYY-MM-DD か null。
 #   due_on を送るときは due_reason が要る（なくすときも初めて決めるときも）。理由だけ・expected だけは送れない。
 #   今日より前の期限（409 E-VAL-012）・開始日が期限より後（409 E-VAL-028）は契約に書けないので 409（番号の定義は K-437）
 # K-1457：種別とグループの組（features/F4/ticket-kind-scope/・DB の関数 app.ticket_kind_scope_set・20261202120100）。kind_id・scope_id は uuid（null は受けない）。
-#   移す先は見えて書けるグループ・種別は同じ会社の消していない物。番号・会社の項目の値・本文はそのまま。待っている渡しがある間はグループを移せない（409 E-HND-004・D-128.205）
-# K-1492：節目の組（features/F4/ticket-milestone/・DB の関数 app.ticket_milestone_set・20261202130200）。milestone_id は節目の id（外すときは null）。
-#   選べない節目（無い・消した・別の会社）は 404 E-PAGE-001（欄・明細なし）。更新の行は引き金（K-1490）
+#   移す先は見えて書けるグループ・種別は同じ会社の消していない物。番号・追加項目の値・本文はそのまま。待っている渡しがある間はグループを移せない（409 E-HND-004・D-128.205）
+# K-1492：マイルストーンの組（features/F4/ticket-milestone/・DB の関数 app.ticket_milestone_set・20261202130200）。milestone_id はマイルストーンの id（外すときは null）。
+#   選べないマイルストーン（無い・消した・別の会社）は 404 E-PAGE-001（欄・明細なし）。更新の行は引き金（K-1490）
 # K-1456：題名の組（features/F4/ticket-title/・DB の関数 app.ticket_title_set・20261202120000）。作るときと同じ決まり（前後の空白だけ落とす・NFKC で整えない・送った字で 1〜200 字・D-150.34）。
 #   更新の行と証跡は取引の終わりの引き金 tickets_change_people（K-1464）が残す
 # K-1499：種別とグループの組（K-1457）に with_children（真偽）を足す（DB の関数 app.ticket_kind_scope_set を 20261202120200 で作り直す）。
@@ -61,7 +61,7 @@ ERRORS_4XX = {
          "trigger": "子も一緒に移すとき、押した人が直せない子・孫がある（K-1499）",
          "ears_form": "UNWANTED: IF 子も一緒に移すときに押した人が直せない子・孫があるなら、Kaname は 403 と E-TKT-005 を返し、何も移さない"},
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
-         "trigger": "チケットが無い・別の会社・消した（入口の行の守り）か、段の id（stage_id）が指す段が無い・別の会社の段・消した段（欄 stage_id）か、親（parent_ticket_id）が指すチケットが無い・別の会社・消した・自分に見えない、会社の項目（fields）の鍵が指す項目が無い・別の会社・消した（欄・明細なし）か、種別（kind_id）が無い・別の会社・消した、移す先のグループ（scope_id）が無い・別の会社・消した・自分に見えない（K-1457）か、節目（milestone_id）が指す節目が無い・消した・別の会社（欄・明細なし・K-1492）",
+         "trigger": "チケットが無い・別の会社・消した（入口の行の守り）か、段の id（stage_id）が指す段が無い・別の会社の段・消した段（欄 stage_id）か、親（parent_ticket_id）が指すチケットが無い・別の会社・消した・自分に見えない、追加項目（fields）の鍵が指す項目が無い・別の会社・消した（欄・明細なし）か、種別（kind_id）が無い・別の会社・消した、移す先のグループ（scope_id）が無い・別の会社・消した・自分に見えない（K-1457）か、マイルストーン（milestone_id）が指すマイルストーンが無い・消した・別の会社（欄・明細なし・K-1492）",
          "ears_form": "UNWANTED: IF チケットか指した段・親が無いか見えないなら、Kaname は 404 を返し、在るかを漏らさず何も書かない"},
         {"status": 409, "code": "E-CONF-030", "body": {"error": "conflict", "code": "E-CONF-030"}, "errors": ["E-CONF-030"],
          "trigger": "今の段が仕組みの段（確認中・承認待ち・実行中）か、走っている実行（待ち・実行中・聞いている）・決まっていない承認待ちがあるのに段を変えた（busy）。実績と保留の理由だけならこの間も変えられる",
@@ -91,16 +91,16 @@ ERRORS_4XX = {
          "trigger": "今の自分の期限が親の期限より後のチケットに、その親を決めた（どちらかの期限が空なら見ない・親の期限より後の期限にする側は期限の口 K-483・欄・明細なし）",
          "ears_form": "UNWANTED: IF 期限が親より後のチケットに親を決めようとしたなら、Kaname は 409 と E-TKT-004 を返し、何も書かない"},
         {"status": 409, "code": "E-FLD-001", "body": {"error": "conflict", "code": "E-FLD-001"}, "errors": ["E-FLD-001"],
-         "trigger": "会社の項目（fields）の値を、そのチケットの種別に出ない項目に入れようとした（項目に種別の行があって、このチケットの種別が入っていない。消した種別の行しか無い項目も同じ・欄・明細なし）",
+         "trigger": "追加項目（fields）の値を、そのチケットの種別に出ない項目に入れようとした（項目に種別の行があって、このチケットの種別が入っていない。消した種別の行しか無い項目も同じ・欄・明細なし）",
          "ears_form": "UNWANTED: IF そのチケットの種別に出ない項目に値を入れようとしたなら、Kaname は 409 と E-FLD-001 を返し、何も書かない"},
         {"status": 409, "code": "E-FLD-002", "body": {"error": "conflict", "code": "E-FLD-002"}, "errors": ["E-FLD-002"],
-         "trigger": "会社の項目（fields）の値が、選択肢に無い（1 つ選ぶ・複数選ぶ。別の項目の選択肢の id・マスタから外した選択肢も同じ・欄・明細なし）",
+         "trigger": "追加項目（fields）の値が、選択肢に無い（1 つ選ぶ・複数選ぶ。別の項目の選択肢の id・マスタから外した選択肢も同じ・欄・明細なし）",
          "ears_form": "UNWANTED: IF 選択肢に無い値を項目に入れようとしたなら、Kaname は 409 と E-FLD-002 を返し、何も書かない"},
         {"status": 409, "code": "E-FLD-003", "body": {"error": "conflict", "code": "E-FLD-003"}, "errors": ["E-FLD-003"],
-         "trigger": "会社の項目（fields）の値が、項目の型と合わない（数に文字・日付に暦に無い日や別の書き方・チェックに文字・選ぶ型に数・欄・明細なし）",
+         "trigger": "追加項目（fields）の値が、項目の型と合わない（数に文字・日付に暦に無い日や別の書き方・チェックに文字・選ぶ型に数・欄・明細なし）",
          "ears_form": "UNWANTED: IF 項目の型と合わない値を入れようとしたなら、Kaname は 409 と E-FLD-003 を返し、何も書かない"},
         {"status": 409, "code": "E-FLD-004", "body": {"error": "conflict", "code": "E-FLD-004"}, "errors": ["E-FLD-004"],
-         "trigger": "必須の会社の項目（fields）を空にしようとした（null・空の文字・空白だけ・空の並び。必須のチェックは false も同じ・欄・明細なし）",
+         "trigger": "必須の追加項目（fields）を空にしようとした（null・空の文字・空白だけ・空の並び。必須のチェックは false も同じ・欄・明細なし）",
          "ears_form": "UNWANTED: IF 必須の項目を空にしようとしたなら、Kaname は 409 と E-FLD-004 を返し、何も書かない"},
         {"status": 409, "code": "E-VAL-028", "body": {"error": "conflict", "code": "E-VAL-028"}, "errors": ["E-VAL-028"],
          "trigger": "直した後の開始日が期限より後になる（両方を送ったときも片方だけ送って今の値と合わないときも・欄・明細なし・K-483）",
@@ -127,7 +127,7 @@ ERRORS_4XX = {
          "trigger": "まだ変えられない欄（担当者・知らない欄）を送った（前処理・欄ごとに「この欄はまだ変えられません」・段を一緒に送っても何も書かない）",
          "ears_form": "UNWANTED: IF まだ変えられない欄を送ったなら、Kaname は 422 と E-VAL-018 と欄ごとの理由を返し、何も書かない"},
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-041", "E-VAL-047"],
-         "trigger": "形の誤り：優先度が文字でない・空・41 字以上・英小文字・数字・- の外・理由が空白と制御文字だけ・親の id が uuid か null でない（欄 priority・priority_reason・parent_ticket_id）・会社の項目の欄 fields が object でない・空・鍵が uuid でない（大文字小文字違いで重なるも）・値が文字・数・真偽・文字の並び・null のどれでもない・NUL を含む（欄 fields）。保留の理由（E-VAL-041）か再開の条件（E-VAL-047）が空・空白だけ・制御文字だけ、stage_key hold で理由か条件が無い。ほかに stage_id と stage_key の両方・stage_key が todo・doing・hold でない・stage_key todo・doing に理由か条件を付けた・実績が 0〜100000 の整数でない・予定時間（estimate_minutes）が 0〜100000 の整数か null でない・期限・開始日・expected_due_on・expected_start_on が暦にある YYYY-MM-DD か null でない（時刻つきも）・期限なしで理由を送った・expected_due_on を due_on なしで・expected_start_on を start_on なしで送った（K-483）・題名が字でない・前後の空白を落とすと空・201 字以上（欄 title・K-1456）・空の体・本文の形違い（欄ごとの理由）",
+         "trigger": "形の誤り：優先度が文字でない・空・41 字以上・英小文字・数字・- の外・理由が空白と制御文字だけ・親の id が uuid か null でない（欄 priority・priority_reason・parent_ticket_id）・追加項目の欄 fields が object でない・空・鍵が uuid でない（大文字小文字違いで重なるも）・値が文字・数・真偽・文字の並び・null のどれでもない・NUL を含む（欄 fields）。保留の理由（E-VAL-041）か再開の条件（E-VAL-047）が空・空白だけ・制御文字だけ、stage_key hold で理由か条件が無い。ほかに stage_id と stage_key の両方・stage_key が todo・doing・hold でない・stage_key todo・doing に理由か条件を付けた・実績が 0〜100000 の整数でない・予定時間（estimate_minutes）が 0〜100000 の整数か null でない・期限・開始日・expected_due_on・expected_start_on が暦にある YYYY-MM-DD か null でない（時刻つきも）・期限なしで理由を送った・expected_due_on を due_on なしで・expected_start_on を start_on なしで送った（K-483）・題名が字でない・前後の空白を落とすと空・201 字以上（欄 title・K-1456）・空の体・本文の形違い（欄ごとの理由）",
          "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由（E-VAL-041・E-VAL-047 を含む）を返し、何も書かない"},
         {"status": 422, "code": "E-DUE-001", "body": {"error": "validation", "code": "E-DUE-001", "details": []}, "errors": ["E-DUE-001"],
          "trigger": "期限（due_on）を送ったのに理由（due_reason）が無い・null・空・空白だけ・制御文字だけ（欄 due_reason・K-483）",
@@ -136,7 +136,7 @@ ERRORS_4XX = {
          "trigger": "期限を変える理由が 201 文字以上（欄 due_reason・K-483）",
          "ears_form": "UNWANTED: IF 期限を変える理由が 200 文字を超えたなら、Kaname は 422 と E-DUE-002 を返し、何も書かない"},
         {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
-         "trigger": "書く所（段・保留・優先度・親の列・会社の項目の値の行・変更の 1 行・担当者の受け箱の行・証跡）で DB が落ちた（1 つの処理なので何も残らない・ログは場所と例外の種類だけ）",
+         "trigger": "書く所（段・保留・優先度・親の列・追加項目の値の行・変更の 1 行・担当者の受け箱の行・証跡）で DB が落ちた（1 つの処理なので何も残らない・ログは場所と例外の種類だけ）",
          "ears_form": "UNWANTED: IF 書く所の DB が落ちたなら、Kaname は 503 を返し、段・保留の列・変更の 1 行・知らせを前のまま残す"},
         {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
          "trigger": "守りの判定（今のメンバーか・書けるか）の所で例外になった・DB の関数が知らない言葉を返した",

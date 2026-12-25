@@ -60,7 +60,7 @@ def _pending_ops() -> frozenset[str]:
         raise SystemExit(f"外す元が読めない（{err}）")
     if not pending["tickets"]:
         return frozenset()
-    rows = json.loads((ROOT / "11_tickets" / "tickets.json").read_text(encoding="utf-8"))["tickets"]
+    rows = ci_scope_pending.ticket_rows.read_json(str(ROOT / "11_tickets" / "tickets.json"))["tickets"]
     want = set(pending["tickets"])
     return frozenset(str(o) for t in rows if t.get("id") in want for o in (t.get("apis") or []))
 

@@ -471,7 +471,7 @@ describe("K-802 グループを足す口（createScope）", () => {
     expect(ok.ok).toBe(true);
   });
 
-  it("K802-DB-018 新しい列：直に置いたグループは色 null・位置 0／色を白に直す・6 つ以外は check が断る（coral には直せる）", async () => {
+  it("K802-DB-018 新しい列：直に置いたグループは色 null・位置 0／色を白に直す・16 の鍵の外は DB が断る（coral には直せる）", async () => {
     await h.ready();
     const w = await h.world();
     const id = await h.addScope(w.tenantId, "直に置いた", "RW", w.eg);

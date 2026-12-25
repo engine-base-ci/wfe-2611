@@ -85,6 +85,8 @@ export interface OptionA {
   id: string;
   name: string;
   position: number;
+  /** 色の鍵（K-1626・無い答えは灰に見える） */
+  color_key?: string;
 }
 export interface FieldA {
   id: string;
@@ -141,7 +143,18 @@ export const stagesTaka = (): StageA[] => [
   stage(S_APPR, "awaiting_approval", "承認待ち", "amber", 47, "system"),
   stage(S_DONE, "done", "完了", "sage", 90, "end"),
 ];
-const opt = (id: string, name: string, position: number): OptionA => ({ id, name, position });
+const opt = (id: string, name: string, position: number, color_key?: string): OptionA => ({
+  id,
+  name,
+  position,
+  ...(color_key ? { color_key } : {}),
+});
+/** 口に届いた選ぶ物の 1 件（色を送らなければ、口は今の色を保つ・K-1626） */
+interface OptionIn {
+  id?: string;
+  name: string;
+  color_key?: string;
+}
 export const fieldsTaka = (): FieldA[] => [
   {
     id: F_PJ,
@@ -152,7 +165,7 @@ export const fieldsTaka = (): FieldA[] => [
     options: [
       opt(uid(0xe101), "SK-2026-11（セイコー商事）", 1),
       opt(uid(0xe102), "MN-2026-08（ミナト工業）", 2),
-      opt(uid(0xe103), "社内", 3),
+      opt(uid(0xe103), "社内", 3, "orange"),
     ],
     position: 10,
     kind_ids: [K_TASK, K_BILL],
@@ -189,7 +202,7 @@ export const fieldsTaka = (): FieldA[] => [
     field_type: "multi_select",
     required: false,
     description: null,
-    options: [opt(uid(0xe111), "経理", 1), opt(uid(0xe112), "営業", 2)],
+    options: [opt(uid(0xe111), "経理", 1, "orange"), opt(uid(0xe112), "営業", 2, "teal-light")],
     position: 40,
     kind_ids: [K_TASK],
     all_kinds: false,
@@ -383,8 +396,8 @@ export async function mockSettings(
       case "fields":
         return ok(sorted(mk.fields));
       case "createField": {
-        const opts = ((raw["options"] as { id?: string; name: string }[] | undefined) ?? []).map((o, i) =>
-          opt(o.id ?? uid(0xe200 + i), o.name, i + 1),
+        const opts = ((raw["options"] as OptionIn[] | undefined) ?? []).map((o, i) =>
+          opt(o.id ?? uid(0xe200 + i), o.name, i + 1, o.color_key),
         );
         const f: FieldA = {
           id: F_NEW,
@@ -413,8 +426,8 @@ export async function mockSettings(
           f.all_kinds = false;
         }
         if (raw["options"] !== undefined)
-          f.options = (raw["options"] as { id?: string; name: string }[]).map((o, i) =>
-            opt(o.id ?? uid(0xe300 + i), o.name, i + 1),
+          f.options = (raw["options"] as OptionIn[]).map((o, i) =>
+            opt(o.id ?? uid(0xe300 + i), o.name, i + 1, o.color_key ?? f.options.find((x) => x.id === o.id)?.color_key),
           );
         return ok(f);
       }

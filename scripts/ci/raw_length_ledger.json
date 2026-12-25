@@ -6475,14 +6475,6 @@
   },
   {
    "file": "apps/web/components/k/me-sub.css",
-   "selector": ".k-me-wrap",
-   "prop": "min-height",
-   "value": "calc(100dvh - 48px)",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/components/k/me-sub.css",
    "selector": ".k-page.k-me-page",
    "prop": "gap",
    "value": "14px",
@@ -9906,22 +9898,6 @@
    "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
   },
   {
-   "file": "apps/web/features/F4/create-ticket/ticket-detail.css",
-   "selector": ".k-detail",
-   "prop": "min-height",
-   "value": "calc(100dvh - var(--k-c-shell-bar-height))",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/features/F4/create-ticket/ticket-detail.css",
-   "selector": ".k-detail-panel",
-   "prop": "height",
-   "value": "calc(100dvh - var(--k-c-shell-bar-height))",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
    "file": "apps/web/features/F4/ticket-list/ticket-list.css",
    "selector": ".k-list-columns",
    "prop": "max-width",
@@ -9936,14 +9912,6 @@
    "value": "100dvh",
    "count": 1,
    "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/lib/auth/role.tsx",
-   "selector": "className",
-   "prop": "任意値",
-   "value": "text-[13.5px]",
-   "count": 1,
-   "reason": "前の世代の画面の部品（D-128.78 で外す側）。外すときに台帳から消える"
   },
   {
    "file": "apps/web/lib/auth/role.tsx",

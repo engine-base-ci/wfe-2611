@@ -6,20 +6,13 @@
 import { useId } from "react";
 import type React from "react";
 import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
-import { Button, Dialog, NoticeBox, Radio, RadioGroup, Select, TextField } from "@/components/k";
+import { Button, Dialog, NoticeBox, Select, TextField } from "@/components/k";
+import type { ColorKey } from "@/components/k/color-of";
+import { ColorPick } from "@/components/k/color-pick";
+import { GroupMark } from "@/components/k/color-tag";
 import "@/features/F10/invite/invite.css";
 import "./groups.css";
 
-export type GroupTone = "teal" | "plum" | "indigo" | "amber" | "coral" | "sage";
-
-const SWATCHES: readonly { tone: GroupTone; label: string }[] = [
-  { tone: "teal", label: "青緑" },
-  { tone: "plum", label: "赤紫" },
-  { tone: "indigo", label: "藍" },
-  { tone: "amber", label: "黄土" },
-  { tone: "coral", label: "朱" },
-  { tone: "sage", label: "若草" },
-];
 const LAYERS = ["営業", "受託開発", "経理"];
 const MANAGERS = ["佐藤 花子", "高本 聖斗", "鈴木 一郎", "田中 美咲"];
 const ADD_LAYER = "__add";
@@ -36,40 +29,14 @@ export interface GroupFormValues {
   members: readonly string[];
   /** メンバーを名前で探す欄にいま打っている字 */
   query: string;
-  tone: GroupTone;
+  /** 色の鍵（選べる色 16）。直すときは選ぶまで、保存されている色の見え方（colorOf） */
+  tone: ColorKey;
 }
 export interface GroupFormErrors {
   name?: string;
   code?: string;
   /** 新しい層の名前の欄の下（空・E-GRP-013・019） */
   newLayer?: string;
-}
-
-function Swatches({ tone, onTone }: { tone: GroupTone; onTone?: ((t: GroupTone) => void) | undefined }) {
-  // 色の札（PM の決め 案 A）：札の中に字の無い丸（部品の Radio）を札全体に広げて一番上に置き、押す的は丸。
-  //   ✓ と枠は札の label の側で groups.css が :has(:checked) で描く。onTone が無いとき（置き場）は値のまま変わらない
-  const name = useId();
-  return (
-    <div className="k-f10m-field">
-      <span className="k-label" aria-hidden="true">
-        色
-      </span>
-      <RadioGroup
-        legend="色"
-        hideLegend
-        name={name}
-        className="k-f10m-swatches"
-        value={tone}
-        onValueChange={onTone ? (v) => onTone(SWATCHES.find((s) => s.tone === v)?.tone ?? tone) : undefined}
-      >
-        {SWATCHES.map((s) => (
-          <label key={s.tone} className="k-f10m-swatch" data-tone={s.tone} title={s.label}>
-            <Radio value={s.tone} aria-label={s.label} data-choice="f10-group" />
-          </label>
-        ))}
-      </RadioGroup>
-    </div>
-  );
 }
 
 /** 小窓に渡す人（マネージャーの選び・メンバーの札の候補）。渡さなければモックの決めた人 */
@@ -196,7 +163,7 @@ export interface GroupDialogProps {
   onAddMember?: (id: string) => void;
   /** 札を外す（people を渡したときは人の id） */
   onRemoveMember?: (member: string) => void;
-  onTone?: (t: GroupTone) => void;
+  onTone?: (t: ColorKey) => void;
   onSubmit?: () => void;
   /** やめる・Esc・外側 */
   onCancel?: () => void;
@@ -241,6 +208,7 @@ export function GroupDialog({
 }: GroupDialogProps) {
   const add = mode === "add";
   const live = Boolean(onSubmit);
+  const colorName = useId();
   const layerOptions = add
     ? [
         ...(layers ?? LAYERS).map((l) => ({ value: l, label: l })),
@@ -357,7 +325,12 @@ export function GroupDialog({
         ) : (
           <p className="k-f10m-note">{`メンバー ${memberCount ?? 0} 人は、メンバーの画面で足す・外す`}</p>
         )}
-        <Swatches tone={values.tone} onTone={onTone} />
+        <ColorPick
+          name={colorName}
+          value={values.tone}
+          onChange={onTone}
+          lookOf={(color) => ({ kind: "group", name: values.name, color })}
+        />
       </form>
     </Dialog>
   );
@@ -368,7 +341,8 @@ export interface OrderRow {
   id?: string;
   code: string;
   name: string;
-  tone: GroupTone;
+  /** 印の色の鍵（colorOf の答え） */
+  tone: ColorKey;
   count: number;
 }
 
@@ -421,9 +395,9 @@ export function ReorderDialog({
         {rows.map((r, i) => (
           <li key={r.id ?? r.code} className="k-f10m-order-row">
             <GripVertical size={16} aria-hidden="true" />
-            <span className="k-inv-code" data-tone={r.tone} aria-hidden="true">
+            <GroupMark color={r.tone} className="k-inv-code">
               {r.code}
-            </span>
+            </GroupMark>
             <span className="k-f10m-order-name">{r.name}</span>
             <span className="k-inv-sub">{`${r.count} 人`}</span>
             <Button

@@ -18,7 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
-WFS = {n: yaml.safe_load((ROOT / ".github" / "workflows" / n).read_text(encoding="utf-8")) for n in ("v3-gate.yml", "release-gate.yml")}
+WFS = {n: yaml.safe_load((ROOT / ".github" / "workflows" / n).read_text(encoding="utf-8")) for n in ("release-gate.yml",)}
 TEXT = "".join((ROOT / ".github" / "workflows" / n).read_text(encoding="utf-8") for n in WFS)
 
 

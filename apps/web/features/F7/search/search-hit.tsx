@@ -3,7 +3,7 @@
 //   選んでいる行（↑↓ で動く）は淡い面と aria-current。
 import type { Route } from "next";
 import Link from "next/link";
-import { Badge } from "@/components/k";
+import { ColorTag } from "@/components/k";
 import { HitMark } from "./hit-mark";
 import { KIND_LABEL, type SearchHitView } from "./search-types";
 
@@ -28,7 +28,7 @@ export function SearchHit({ hit, terms, active, onOpen }: SearchHitProps) {
           </span>
         ) : null}
       </span>
-      {hit.tag ? <Badge tone={hit.tag.tone}>{hit.tag.label}</Badge> : null}
+      {hit.tag ? <ColorTag color={hit.tag.color}>{hit.tag.label}</ColorTag> : null}
       {hit.meta ? <span className="k-f7-hit-meta">{hit.meta}</span> : null}
     </>
   );

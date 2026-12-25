@@ -198,6 +198,9 @@ export function renderKnowledge(id: string, theme: Theme): ReactNode | null {
       return invoice(theme, { drawer: true });
     case "kn-write":
       return writing(theme, { title: MY_DISCOUNT.title, desc: MY_DISCOUNT.desc });
+    // K-1615：見た目は kn-write と同じ（焦点の在りかは絵に出ない・本番の動きは K1615-UI-001 が見る）
+    case "kn-write-focus":
+      return writing(theme, { title: MY_DISCOUNT.title, desc: MY_DISCOUNT.desc });
     case "kn-must":
       return expense(theme, { must: true });
     case "kn-empty":

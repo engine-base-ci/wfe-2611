@@ -1,15 +1,16 @@
 // 検索条件の帯（K-1446・D-128.195）の URL の組 ⇔ 帯の値の純粋な関数。一覧・カレンダー（K-1447）・ガント（K-1448）が同じ物を使う。
 //   帯の欄は頁の URL に置き、一覧の口 listTickets にそのまま送る（kind_ids・assignee_ids は K-1449・priority は K-1429）。
 //   前の 1 個の欄（kind_id・assignee_id・保存した見方や古い URL）も読み、帯で替えたら並びの欄に寄せる。
-//   節目 milestone_id（MILESTONE_KEY・keepMilestone）は K-1495 が足す
+//   マイルストーン milestone_id（MILESTONE_KEY・keepMilestone）は K-1495 が足す
 import { isUuid } from "@kaname/contracts";
+import { CF_KEY, cleanCf } from "./custom-fields";
 
 type Extra = Readonly<Record<string, string>>;
 
-/** 帯の節目の欄（1 つ・uuid・K-1495） */
+/** 帯のマイルストーンの欄（1 つ・uuid・K-1495） */
 export const MILESTONE_KEY = "milestone_id";
 
-/** 帯が持つ URL の欄（並びの欄と前の 1 個の欄・節目）。カレンダー・ガントの読みとタブの道もこの並びで送る・引き継ぐ */
+/** 帯が持つ URL の欄（並びの欄と前の 1 個の欄・マイルストーン）。カレンダー・ガントの読みとタブの道もこの並びで送る・引き継ぐ */
 export const BAND_KEYS = [
   "stage_id",
   "done",
@@ -20,6 +21,8 @@ export const BAND_KEYS = [
   "priority",
   "delegated",
   MILESTONE_KEY,
+  // 会社の追加項目の絞り込み（1 つの欄に全部の項目・K-1596）
+  CF_KEY,
 ] as const;
 
 /** 並びの欄で一度に送れる数（口 listTickets の上限・K-1449・K-1429）。帯の部品 filter-bar.tsx の FILTER_PICK_MAX と同じ値。
@@ -56,9 +59,12 @@ function cleanOne(key: string, value: string): string | null {
     case "delegated":
     case "done":
       return BOOL.has(value) ? value : null;
-    // 節目は uuid の 1 つだけ（コンマで 2 つは uuid でない）。口の id は小文字なので小文字にそろえる
+    // マイルストーンは uuid の 1 つだけ（コンマで 2 つは uuid でない）。口の id は小文字なので小文字にそろえる
     case MILESTONE_KEY:
       return isUuid(value) ? value.toLowerCase() : null;
+    // 追加項目：形の合う組だけを残す（custom-fields.ts・K-1596）
+    case CF_KEY:
+      return cleanCf(value);
     default:
       return value;
   }

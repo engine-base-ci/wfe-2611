@@ -21,7 +21,7 @@ export const tools: readonly McpTool[] = [
     readOnly: true,
     destructive: false,
     group: "run",
-    card: "run",
+    card: null, // K-1606：読むだけの道具はカードを出さない（実行のカードは中から run_get で読み直す）
     inputSchema: {
       type: "object",
       properties: { ticket_id: { type: "string", description: "チケットの id（uuid）" } },
@@ -58,7 +58,7 @@ export const tools: readonly McpTool[] = [
     readOnly: false,
     destructive: false,
     group: "run",
-    card: "run",
+    card: null, // K-1606：1 回の実行で何度も呼ぶのでカードを出さない（run_start のカードが 10 秒ごとに読み直して 1 枚で見せる）
     inputSchema: {
       type: "object",
       properties: {
@@ -84,7 +84,7 @@ export const tools: readonly McpTool[] = [
     readOnly: false,
     destructive: false,
     group: "run",
-    card: "run",
+    card: null, // K-1606：同上（run_start のカードが結果まで 1 枚で見せる）
     inputSchema: {
       type: "object",
       properties: {

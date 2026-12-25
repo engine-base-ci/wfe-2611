@@ -70,6 +70,7 @@ export function toLogEntry(e: AuditEntryAnswer): LogEntry {
     id: e.id,
     when: whenText(e.occurred_at),
     who: who === "" ? NO_ACTOR : e.via === "claude" ? `${who}${VIA_CLAUDE}` : who,
+    ...(e.actor && who !== "" ? { person: { id: e.actor.id, name: who } } : {}),
     text: textOf(e),
     ...(e.reason ? { reason: e.reason } : {}),
     ...(e.device ? { device: e.device } : {}),

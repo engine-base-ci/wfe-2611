@@ -101,8 +101,11 @@ async function targets(w: World): Promise<Targets> {
     kind_ids: [await s.kindId(w, "タスク")],
   });
   if (field.status !== 201) throw new Error(`管理者が項目を足す口が ${field.status}`);
-  const mile = await s.call(w.admin, "POST", "/ticket_milestones", { name: "的の節目", due_on: "2026-12-25" });
-  if (mile.status !== 201) throw new Error(`管理者が節目を足す口が ${mile.status}`);
+  const mile = await s.call(w.admin, "POST", "/ticket_milestones", {
+    name: "的のマイルストーン",
+    due_on: "2026-12-25",
+  });
+  if (mile.status !== 201) throw new Error(`管理者がマイルストーンを足す口が ${mile.status}`);
   const priorities = await listOf(w, "/ticket_priorities");
   return {
     kinds,
@@ -116,7 +119,7 @@ async function targets(w: World): Promise<Targets> {
   };
 }
 
-type Area = "種別" | "状態" | "項目" | "優先度" | "節目";
+type Area = "種別" | "状態" | "項目" | "優先度" | "マイルストーン";
 /** その区分の書く口 4 つ（足す・直す・消す・並べる）を、その人の印で呼ぶ */
 async function writes(who: Person, t: Targets, area: Area): Promise<Response[]> {
   const c = (method: string, path: string, body?: unknown) => s.call(who, method, path, body);
@@ -149,9 +152,9 @@ async function writes(who: Person, t: Targets, area: Area): Promise<Response[]> 
         await c("DELETE", `/ticket_priorities/${t.priorityId}`),
         await c("POST", "/ticket_priorities/order", { priority_ids: [...t.priorities].reverse() }),
       ];
-    case "節目":
+    case "マイルストーン":
       return [
-        await c("POST", "/ticket_milestones", { name: "勝手な節目", due_on: "2026-12-26" }),
+        await c("POST", "/ticket_milestones", { name: "勝手なマイルストーン", due_on: "2026-12-26" }),
         await c("PATCH", `/ticket_milestones/${t.milestoneId}`, { name: "勝手" }),
         await c("DELETE", `/ticket_milestones/${t.milestoneId}`),
         await c("POST", "/ticket_milestones/order", { milestone_ids: [t.milestoneId] }),
@@ -182,7 +185,7 @@ describe("メンバーはチケットの設定を書けない（口が止める�
     ["K1566-API-003", "状態"],
     ["K1566-API-004", "項目"],
     ["K1566-API-005", "優先度"],
-    ["K1566-API-006", "節目"],
+    ["K1566-API-006", "マイルストーン"],
   ] as const)
     it(`${row} 招待で入ったメンバー（role_id member）が${area}を書く 4 つの口（足す・直す・消す・並べる）を呼ぶと 4 つとも 403・設定の 5 つの一覧は 1 字も変わらない`, async () => {
       const w = await s.world(`K1566 ${area}`);
@@ -202,7 +205,7 @@ describe("マネージャー・管理者・読む口", () => {
     const mgr = await invited(w, "manager", "マネージャー");
     const before = await snap(w);
     const statuses: number[] = [];
-    for (const area of ["種別", "状態", "項目", "優先度", "節目"] as const)
+    for (const area of ["種別", "状態", "項目", "優先度", "マイルストーン"] as const)
       statuses.push(...(await writes(mgr, t, area)).map((r) => r.status));
     expect(statuses).toEqual(Array(20).fill(403));
     expect(await snap(w)).toBe(before);

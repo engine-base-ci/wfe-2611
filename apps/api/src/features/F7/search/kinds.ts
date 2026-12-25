@@ -6,18 +6,20 @@ import { searchConversations } from "./conversations.js";
 import { searchDecisions } from "./decisions.js";
 import { searchKnowledge } from "./knowledge.js";
 import { searchTickets } from "./tickets.js";
+import type { QueryVector } from "./vector.js";
 
 /** 種類の順（答えの並びもこの順：チケット → 決定 → 会話 → ナレッジ） */
 export const KINDS = ["ticket", "decision", "conversation", "knowledge"] as const;
 export type Kind = (typeof KINDS)[number];
 
-/** 答えの 1 件（契約の SearchHit・鍵は 5 つ） */
+/** 答えの 1 件（契約の SearchHit・鍵は 6 つ）。color_key はチケットの当たりだけ状態の色の鍵・ほかの種類は null（K-1621） */
 export interface SearchHit {
   kind: Kind;
   id: string;
   title: string;
   snippet: string;
   url: string;
+  color_key: string | null;
 }
 export interface SearchInput {
   /** そろえた探す言葉（全角半角・前後の空白・大文字小文字をそろえた形） */
@@ -28,6 +30,8 @@ export interface SearchInput {
   number: string;
   /** 種類ごとの上限（1〜5） */
   limit: number;
+  /** 検索語のベクトル（形と使用中のモデルを確かめた物・K-1614）。無い・null は言葉の一致だけで探す。使うのはチケットの探し方だけ */
+  vector?: QueryVector | null;
 }
 /** 種類ごとの探し方。行の守りの中の接続（withTenant）で読む。種類の中の並びと上位 limit 件は探し方が決める */
 export type Searcher = (cl: pg.PoolClient, input: SearchInput) => Promise<SearchHit[]>;

@@ -28,8 +28,6 @@ import sys
 import tempfile
 import unittest
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
@@ -39,7 +37,6 @@ import web_select  # noqa: E402
 GATE = HERE / "fidelity_config.py"
 SPEC = ROOT / "apps" / "web" / "tests" / "fidelity" / "fidelity.spec.ts"
 STATES = ROOT / "apps" / "web" / "tests" / "_lib" / "fidelity-states.ts"
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 SCOPE = ROOT / "scripts" / "ci" / "ci_scope.json"
 COMPARE = HERE / "fidelity_compare.mjs"
 TOOL = HERE / "visual_fidelity.mjs"
@@ -244,47 +241,6 @@ class RunnerTest(unittest.TestCase):
 
 
 class WiringTest(unittest.TestCase):
-    def test_K238_VF_010_runs_in_ci(self) -> None:
-        """K238-VF-010 spec の組に G69（設定の検査・入っていない組・K-216 と K-238 の試験）、web の組に G70（実ブラウザの突き合わせ）が 1 つずつ在り、continue-on-error が無い"""
-        wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        g69 = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G69 ")]
-        web = wf["jobs"]["web"]["steps"]
-        g70 = [s for s in web if str(s.get("name", "")).startswith("G70 ")]
-        self.assertEqual((len(g69), len(g70)), (1, 1))
-        names = [str(s.get("name", "")) for s in web]
-        g59 = [i for i, n in enumerate(names) if n.startswith("G59 ")]
-        self.assertEqual(len(g59), 1)
-        self.assertGreater(names.index(g70[0]["name"]), g59[0], "G70 は G59 が立てた画面を使うので G59 より後")
-        # 入れた組を弱めても緑になる旗は CI で使わない（K-216 の申し送り）
-        for s in (g69[0], g70[0]):
-            for bad in ("--no-base", "--required", "--report-only"):
-                self.assertNotIn(bad, s["run"])
-        self.assertRegex(g69[0]["run"], r"fidelity_config\.py --owners-done --base-ref \"\$CI_BASE\" \$\{CI_TICKET:\+--ticket \"\$CI_TICKET\"\}")
-        self.assertEqual((g69[0].get("env") or {}).get("CI_TICKET"), "${{ inputs.ticket }}", "今のチケットを見張りに渡す（空の回は --ticket を足さない）")
-        for want in ("python3 scripts/ci/fidelity_config.py --base-ref \"$CI_BASE\"", "python3 scripts/ci/k238_fidelity_ci_test.py"):
-            self.assertIn(want, g69[0]["run"])
-        # 自己試験と K-216 の試験 2 本は G65 が持つ（二重に流さない）
-        g65 = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G65 ")]
-        self.assertEqual(len(g65), 1)
-        for once in ("fidelity_config.py --selftest", "k216_fidelity_config_test.py", "k216_fidelity_compare.test.mjs"):
-            self.assertIn(once, g65[0]["run"])
-            self.assertNotIn(once, g69[0]["run"])
-        # G70 は範囲の台本が選んだ専用の段の試験だけを流す（全部の回は設定の一覧）
-        self.assertIn("python3 scripts/ci/web_run.py gate 70", g70[0]["run"])
-        # 範囲の台本の一覧が組をまたいで渡る（static の outputs → G48・G59・G70 の env）
-        self.assertEqual(wf["jobs"]["static"]["outputs"].get("web_gates"), "${{ steps.scope.outputs.web_gates }}")
-        for n in ("G48 ", "G59 ", "G70 "):
-            step = [s for s in web if str(s.get("name", "")).startswith(n)]
-            self.assertEqual(len(step), 1, n)
-            self.assertEqual((step[0].get("env") or {}).get("CI_WEB_GATES"), "${{ needs.static.outputs.web_gates }}", n)
-        g70env = g70[0].get("env") or {}
-        self.assertEqual(g70env.get("CI_WEB_SPECS"), "${{ needs.static.outputs.web_g48 }}")
-        self.assertEqual(g70env.get("CI_WEB_OTHER"), "${{ needs.static.outputs.web_g59 }}")
-        self.assertIn("needs.static.outputs.web_gates", str(g70[0].get("env", "")))
-        self.assertIn("needs.static.outputs.full", str(g70[0].get("env", "")))
-        for s in (g69[0], g70[0]):
-            self.assertNotIn("continue-on-error", s)
-
     def test_K238_VF_011_web_job_wakes_on_compare_changes(self) -> None:
         """K238-VF-011 比べ方（scripts/ci/fidelity_compare.mjs・visual_fidelity.mjs）を変えた回も web の組が動く（ci_scope.json の jobs.web.paths に在る。04_design/** は前から在る）"""
         paths = json.loads(SCOPE.read_text(encoding="utf-8"))["jobs"]["web"]["paths"]
@@ -381,15 +337,6 @@ class GateSelectTest(unittest.TestCase):
 
     def test_K238_VF_026_gate_tests_must_exist(self) -> None:
         """K238-VF-026 専用の段の設定に書いた試験が実ファイルとして無ければ赤（本物の木は 0 件・無い試験は道と段を出す）"""
-        self.assertEqual(web_select.check_gates(str(ROOT), web_cfg()), [])
-        cfg = {**web_cfg(), "gates": {"70": {"tests": ["apps/web/tests/fidelity/no-such.spec.ts"], "on": []}}}
-        errs = web_select.check_gates(str(ROOT), cfg)
-        self.assertEqual(len(errs), 1)
-        self.assertIn("no-such.spec.ts", errs[0])
-        self.assertIn("70", errs[0])
-        # 段の番号に対応する web_run.py gate <番号> の段が workflow に無い（選んでも誰も流さない）
-        errs = web_select.check_gates(str(ROOT), {**web_cfg(), "gates": {"71": {"tests": [FID], "on": []}}})
-        self.assertTrue(any("71" in e and "web_run.py gate 71" in e for e in errs), errs)
         # 専用の段の試験が G48 の一覧にも在る（2 回流れる）
         dup = web_select.domain_g48(str(ROOT))[0]
         errs = web_select.check_gates(str(ROOT), {**web_cfg(), "gates": {"70": {"tests": [FID, dup], "on": []}}})

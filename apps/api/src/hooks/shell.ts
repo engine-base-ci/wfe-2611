@@ -3,17 +3,17 @@
 //   shellHooks(appPool) の形で差す（setupTaskHooks と同じ形）
 import type pg from "pg";
 import type { Hook } from "../contract/deps.js";
-import { createGetShell } from "../features/F7/shell/read.js";
+import { createGetShell, type ShellFiles } from "../features/F7/shell/read.js";
 import { defineHooks } from "./registry.js";
 
-export function shellHooks(appPool: pg.Pool): Record<string, Hook> {
+export function shellHooks(appPool: pg.Pool, files?: ShellFiles): Record<string, Hook> {
   return {
-    getShell: { before: createGetShell(appPool) },
+    getShell: { before: createGetShell(appPool, files) },
   };
 }
 
 export const register = defineHooks({
   name: "shellHooks",
-  make: (d) => shellHooks(d.appPool),
+  make: (d) => shellHooks(d.appPool, { objects: d.objects, baseUrl: d.config?.baseUrl }),
   fuzz: "same",
 });

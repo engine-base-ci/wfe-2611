@@ -1,12 +1,15 @@
 // 子チケット・つながりの値の整形（K-452）。口の答え（listTicketLinks・listTickets）を部品（views.tsx）の形に直すだけ。口は呼ばない。
 //   札は口の side と kind で決める（派生元／派生先／関連）。見えない相手は番号だけ。外せるかは口の can_remove（役の名前で決めない）
+import { colorOf } from "@/components/k/color-of";
 import type { TicketSearchRow } from "@/features/F4/pick/use-ticket-search";
-import type { AddLinkKind, LinkCandidate, LinkKind, LinkRow, StageTone, TicketRef } from "./views";
+import type { AddLinkKind, LinkCandidate, LinkKind, LinkRow, TicketRef } from "./views";
 
 export interface LinkStage {
   id?: string;
   key?: string | null;
   name?: string;
+  /** 状態の色の鍵（口の答え・K-1621。画面は colorOf で読む） */
+  color_key?: string | null;
 }
 
 /** つながり 1 件（listTicketLinks の data の 1 件・createTicketLink の答え） */
@@ -37,13 +40,6 @@ export interface ApiChild {
 /** 小窓の種類 → 口の kind */
 export const apiKindOf = (k: AddLinkKind): ApiLink["kind"] => (k === "related" ? "related" : "derived_from");
 
-/** 段の札の色：done＝成功・todo＝中立・ほか＝進行中 */
-export function stageTone(stage: LinkStage | null | undefined): StageTone {
-  if (stage?.key === "done") return "success";
-  if (stage?.key === "todo") return "neutral";
-  return "progress";
-}
-
 const hrefOf = (id: string): string => `/tickets/${encodeURIComponent(id)}`;
 
 function kindOf(l: ApiLink): LinkKind {
@@ -56,13 +52,13 @@ export function toLinkRows(links: readonly ApiLink[]): LinkRow[] {
   return links.map((l) => {
     const base = { id: l.id, kind: kindOf(l), canRemove: l.can_remove === true, number: l.other.number };
     if (!l.other.visible || !l.other.id) {
-      return { ...base, title: "", stage: "", stageTone: "neutral", visible: false };
+      return { ...base, title: "", stage: "", color: colorOf(null), visible: false };
     }
     return {
       ...base,
       title: l.other.title ?? "",
       stage: l.other.stage?.name ?? "",
-      stageTone: stageTone(l.other.stage),
+      color: colorOf(l.other.stage),
       href: hrefOf(l.other.id),
     };
   });
@@ -74,7 +70,7 @@ export function toChildRows(children: readonly ApiChild[]): TicketRef[] {
     number: c.number,
     title: c.title,
     stage: c.stage?.name ?? "",
-    stageTone: stageTone(c.stage),
+    color: colorOf(c.stage),
     href: hrefOf(c.id),
   }));
 }
@@ -96,7 +92,7 @@ export function candidateRows(
       number: r.number,
       title: r.title,
       stage: r.stage?.name ?? "",
-      stageTone: stageTone(r.stage),
+      color: colorOf(r.stage),
       group: r.scope?.name ?? "",
       ...(isLinked(o.links, r.id, o.kind) ? { linked: true } : {}),
     }));

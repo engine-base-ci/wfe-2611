@@ -1,11 +1,14 @@
 /* 段 7 の「自分で進める」（頭の行の段の札のメニュー・保留・実績）。下絵の部品（K-66 の切る段）。値は正本のトークン（--k-*）だけ。
-   段の札そのものの塗りは詳細の CSS（.k-detail-stage・data-stage）をそのまま使い、押せる形の印（▾）と鍵の印だけをここで足す */
+   状態のタグの形と色は共通の部品 ColorTag（components/k/color-tag.css・K-1623）。押せる形の印（▾）と鍵の印だけをここで足す */
 
 .k-prog-stage-btn {
   display: inline-flex;
   align-items: center;
   gap: var(--k-s-xs);
+  padding: 0;
   border: 0;
+  background: transparent;
+  color: var(--k-on-surface-variant);
   font-family: inherit;
   cursor: pointer;
 }
@@ -13,13 +16,19 @@
   outline: var(--k-c-approvals-chip-on-border);
   outline-offset: var(--k-s-xs);
 }
-/* 鍵の札は、印と字の間の分を左右の余白から引き、鍵の無い札と同じ幅にする（幅 375 の頭の行で札が次の行へ落ちない・K-1100）。
-   .k-detail-stage の余白に勝つよう 2 つの組で当てる */
-.k-detail-stage.k-prog-stage-locked {
+/* 鍵つきの札の外の枠（data-stage と読み上げの名前を持つ）。中の色のタグの箱とちょうど同じ大きさにする */
+.k-prog-stage-locked {
   display: inline-flex;
-  align-items: center;
-  gap: var(--k-c-detail-stage-locked-gap);
-  padding: var(--k-c-detail-stage-locked-pad);
+  max-width: 100%;
+  vertical-align: middle;
+}
+/* 鍵のタグ：左の丸（6）とその右の間（6）の代わりに、鍵の印（10）と間（2）を置く。鍵の無いタグと同じ幅（幅 375 で次の行へ落ちない・K-1100） */
+.k-prog-stage-lock {
+  display: inline-block;
+  width: var(--k-c-stage-lock-width);
+  height: var(--k-c-stage-lock-height);
+  margin-right: var(--k-c-stage-lock-margin);
+  vertical-align: middle;
 }
 /* 箱を本文の道具の帯（詳細の上に貼り付く）より上に出すのは、メニューの型の置き場の重なりの順（K-381・components/k の .k-popup-layer）。ここでは当てない */
 .k-prog-menu {

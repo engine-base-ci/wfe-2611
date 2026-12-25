@@ -115,9 +115,6 @@
   "08_api/openapi.yaml",
   "08_api/screen-api-coverage.json",
   "08_api/types.ts",
-  "11_tickets/README.md",
-  "11_tickets/tickets.csv",
-  "11_tickets/tickets.json",
   "apps/api/src/routes/*",
   "apps/api/src/hooks/all.generated.ts",
   "apps/api/test/generated/*",
@@ -159,7 +156,7 @@
   "manifest": "07_qa/test-plan/staging-manifest.json",
   "job_minutes": 30,
   "fill": 0.8,
-  "parallel": "all",
+  "parallel": 3,
   "rows": "K\\d+-STG-\\d+",
   "environment": "staging",
   "timeout_rx": "Test timeout of \\d+ms exceeded"

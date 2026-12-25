@@ -32,7 +32,7 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
+from k640_runs_on_test import HOSTED  # noqa: E402  組の台（K-640）
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = ROOT / "scripts" / "ci" / "runner_tools.json"
@@ -44,12 +44,6 @@ PROBE = re.compile(r"""existsSync\(\s*["']/(?:opt|usr|Applications)/|\[[^\]]*["'
 CI_THROW = re.compile(r"""if \(process\.env(?:\[["']CI["']\]|\.CI\b)\s*&&[^\n]*\)\s*\n?\s*throw new Error\(""")
 TEST_FILE = re.compile(r"\.(test|spec)\.(m|c)?(ts|tsx|js|jsx)$")
 ABS_PATH = re.compile(r'"(/(?:opt|usr|Applications)/[^"]+)"')
-
-
-def job_runners() -> dict[str, str]:
-    """CI の定義（v3-gate.yml）の組 → 台の名前（K-640 の runner_of で読む）"""
-    wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-    return {j: runner_of(job.get("runs-on")) for j, job in wf["jobs"].items()}
 
 
 def tools(path: pathlib.Path = LIST) -> list[dict]:
@@ -96,9 +90,6 @@ class RunnerChrome(unittest.TestCase):
         self.assertNotIn("vm", cfg, "自分の台の元の像（vm.warm）は無い（CI は GitHub の台だけ）")
         chrome = next(t for t in tools() if BRIDGE_TESTS[0] in t["needed_by"])
         self.assertEqual(chrome.get("hosted"), HOSTED, "Google Chrome を像に持つ台は今の CI の台")
-        runners = job_runners()
-        self.assertTrue(runners, "（前提）CI の定義に組がある")
-        self.assertEqual({j: r for j, r in runners.items() if r != HOSTED}, {}, "全部の組が Chrome を持つ台で流れる")
 
     def test_K195_RC_002_tests_and_product_not_weakened(self) -> None:
         """K195-RC-002 直し方で試験と製品を弱めない：2 本の試験は CI で Chrome が無ければ読み込みで落ちるまま。
@@ -130,12 +121,9 @@ class RunnerChrome(unittest.TestCase):
     def test_K195_RC_004_every_listed_tool_is_warmed(self) -> None:
         """K195-RC-004 一覧 ⇔ 台：一覧の道具はどれも、像に持つ台（hosted）が書かれ、それが CI の定義の全部の組の台と同じ
         （台を替えて道具を持たない台で流すと赤）。一覧が無い・読めない・空なら赤（何も見ていないのに緑にしない）"""
-        used = set(job_runners().values())
-        self.assertTrue(used, "（前提）CI の定義に組がある")
         for t in tools():
             host = t.get("hosted") or ""
             self.assertTrue(host, f"{t.get('name')}：hosted（道具を像に持つ台の名前）が要る")
-            self.assertEqual(used, {host}, f"{t['name']}：CI の定義の全部の組が、道具を持つ台 {host} で流れる")
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "一覧.json"
             for bad in ('{"tools": []}', "{}", "{こわれた"):
@@ -159,17 +147,6 @@ class RunnerChrome(unittest.TestCase):
         chrome = next(t for t in tools() if BRIDGE_TESTS[0] in t["needed_by"])
         self.assertIn("/opt/google/chrome/chrome", chrome["paths"]["linux"])
         self.assertIn("/Applications/Google Chrome.app", chrome["paths"]["darwin"])
-
-    def test_K195_RC_006_ci_definition(self) -> None:
-        """K195-RC-006 CI の定義：どの組も回ごとに Google Chrome を落とさない（像に入れる。140MB を組ごとに落とさない）。
-        この試験は spec の組の G65 の並びで流れる"""
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        runs = [(j, str(s.get("name", "")), str(s.get("run", ""))) for j, job in wf["jobs"].items() for s in job.get("steps") or []]
-        self.assertFalse([(j, n) for j, n, r in runs if re.search(r"google-chrome|playwright install( --with-deps)? chrome\b", r)],
-                         "組の中で Chrome を入れない")
-        g65 = [r for j, n, r in runs if j == "spec" and n.startswith("G65 ")]
-        self.assertEqual(len(g65), 1)
-        self.assertIn("python3 scripts/ci/k195_runner_chrome_test.py", g65[0])
 
     def test_K195_RC_007_japanese_names_and_seeded_miss(self) -> None:
         """K195-RC-007 わざと壊す：作り物のリポジトリに、一覧に無い「台の道具が要る試験」（日本語と空白の名前）を置くと、

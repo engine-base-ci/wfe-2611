@@ -199,11 +199,13 @@ describe("K-253 ログイン中の人の口に今いる会社の名前（GET /ap
     expect((await meOk(o.H)).workspace_name).toBe("株式会社 空白");
   });
 
-  it("K253-API-006 空の名前：空の文字・空白だけの名前は null（空の文字を返さない）", async () => {
+  it("K253-API-006 空の名前：空の文字・空白だけの名前は DB が断り（K-1690）、口は前の名前のまま返す", async () => {
     const o = await owner(`空の会社 ${uniq()}`);
+    const before = (await meOk(o.H)).workspace_name;
+    expect(before).toMatch(/^空の会社 /);
     for (const name of ["", "   ", "　"]) {
-      await setName(o.tenant, name);
-      expect((await meOk(o.H)).workspace_name, JSON.stringify(name)).toBeNull();
+      await expect(setName(o.tenant, name), JSON.stringify(name)).rejects.toThrow("tenants_name_not_blank_ck");
+      expect((await meOk(o.H)).workspace_name, JSON.stringify(name)).toBe(before);
     }
   });
 

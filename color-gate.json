@@ -1,0 +1,177 @@
+{
+  "_doc": "色を 1 か所で決めているかを止める検査（K-1622・D-192.13）の設定。本体は apps/web/test/_lib/color-gate.ts、CI では単体の試験 apps/web/test/k1622-color-one-place.test.ts が流す。allowed はずっと当たってよい所（理由つき）、pending はまだ替えていない所（替えるチケットつき・減るだけ）。名簿に無いファイルが当たっても、名簿に在るのにもう当たらなくても赤。規則ごとの pending の数の上限と allowed の中身は、試験 k1622-color-one-place が固定する（名簿を足して黙らせられない：増やすには試験の数も変える＝レビューに出る）",
+  "roots": ["apps/web/app", "apps/web/components", "apps/web/features", "apps/web/lib", "apps/mcp-ui/cards"],
+  "ignore": ["\\.d\\.ts$", "\\.generated\\.ts$"],
+  "min_files": 500,
+  "rules": [
+    {
+      "id": "old-names",
+      "what": "前の「名前・key → 色」の表と関数を読んでいる",
+      "patterns": [
+        "\\b(?:STAGE_TONE|STAGE_KEY_TONE|KIND_TONE|KIND_COLOR_TONE|KIND_COLOR_KEY|PRIORITY_LOOK|stageTone|kindTone|badgeToneOf|TONE_BY_KEY)\\b"
+      ],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
+      "allowed": [
+        {
+          "path": "apps/web/features/F12/help/views.tsx",
+          "reason": "お知らせの種類の色を決めるこのファイルの中だけの表（同じ名前 KIND_TONE）で、チケットの種別の表ではない"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "old-classes",
+      "what": "前のタグのクラス（画面ごとの別の形）を使っている",
+      "patterns": [
+        "\\bk-(?:list-tag|detail-stage|detail-kind|f9s-pill|f7-gantt-stage|f7-calendar-stage|f7-overview-mrow-stage)\\b",
+        "\\bk-\\$\\{[^}]+\\}-(?:tag|stage|kind|pill)\\b",
+        "[\\\"'`]k-(?:list|detail|f9s|f7-gantt|f7-calendar|f7-overview-mrow)-[\\\"'`]\\s*\\+"
+      ],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
+      "allowed": [],
+      "pending": []
+    },
+    {
+      "id": "tag-vars",
+      "what": "タグの色のトークン（--k-tag-*）を部品の外で読んでいる",
+      "patterns": ["--k-tag-(?:solid|soft|ink)\\b"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
+      "allowed": [
+        {
+          "path": "apps/web/components/k/color-tag.css",
+          "reason": "色のタグの部品そのもの"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt.css",
+          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.13）。色の鍵は同じ data-color で受ける"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "data-color",
+      "what": "data-color を部品の外で書いている",
+      "patterns": ["\\bdata-color\\b", "\\bdataset\\.color\\b", "\\bdataset\\[\\s*[\\\"'`]color[\\\"'`]\\s*\\]"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
+      "allowed": [
+        {
+          "path": "apps/web/components/k/color-tag.css",
+          "reason": "色のタグの部品そのもの"
+        },
+        {
+          "path": "apps/web/components/k/color-tag.tsx",
+          "reason": "色のタグの部品そのもの"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
+          "reason": "ガントの棒の要素に色の鍵を置く所（gantt.css が読む）。鍵は colorOf の答えだけ"
+        },
+        {
+          "path": "apps/web/features/F7/gantt/gantt.css",
+          "reason": "ガントの棒は状態の濃い色の面＋暗い字で、タグの形でない（D-192.13）"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "badge-tone",
+      "what": "状態・種別・優先度を Badge か data-f7-tone で描いている",
+      "patterns": [
+        "<Badge\\b[^>]*\\btone=\\{[^}]*(?:[sS]tage|[kK]ind|[pP]riority|[sS]tatus)",
+        "\\bdata-f7-tone=\\{[^}]*(?:[sS]tage|[kK]ind|[pP]riority)"
+      ],
+      "extensions": [".tsx", ".jsx"],
+      "allowed": [
+        {
+          "path": "apps/web/features/F11/portal/request.tsx",
+          "reason": "依頼の答え（受けた・断った）の印で、チケットの状態・種別・優先度ではない"
+        },
+        {
+          "path": "apps/web/features/F11/requests/list.tsx",
+          "reason": "依頼の状態の印で、チケットの状態ではない（色を選ぶマスタを持たない）"
+        },
+        {
+          "path": "apps/web/features/F12/help/views.tsx",
+          "reason": "お知らせの種類（障害・メンテナンス・リリース）の印で、チケットの種別ではない"
+        },
+        {
+          "path": "apps/web/features/F12/ops-plan-mcp/plan-mcp-matrix.tsx",
+          "reason": "MCP の道具の種類（読む・書く）の印で、チケットの種別ではない"
+        },
+        {
+          "path": "apps/web/features/F9/knowledge/admin-views.tsx",
+          "reason": "ナレッジの申請の種類の印で、チケットの種別ではない"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "pal-vars",
+      "what": "選べる色のトークン（--k-pal-*）を部品の外で直に読んでいる",
+      "patterns": ["--k-pal-[a-z-]+-(?:solid|soft|ink)\\b"],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
+      "allowed": [],
+      "pending": []
+    },
+    {
+      "id": "color-table",
+      "what": "新しい「名前 → 色の鍵」の表（色の鍵でない名前に色の鍵を並べた物）を書いている",
+      "patterns": [
+        "(?<![\\w\\\"'-])(?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink|color_key|colorKey|color|tone|key|value|id)[\\\"']?\\s*:)[\\\"']?[^\\s:,{}()\\[\\]\\\"'`<>=;]+[\\\"']?\\s*:\\s*[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']\\s*,\\s*(?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink|color_key|colorKey|color|tone|key|value|id)[\\\"']?\\s*:)[\\\"']?[^\\s:,{}()\\[\\]\\\"'`<>=;]+[\\\"']?\\s*:\\s*[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']"
+      ],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
+      "allowed": [
+        {
+          "path": "apps/web/components/k/tone.ts",
+          "reason": "役割（管理者・マネージャー・メンバー・閲覧のみ）の色の決め ROLE_TONE。会社が色を選ばない決まった 4 つで、状態・種別・優先度の表ではない（K-1625）"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "tone-var",
+      "what": "前の Chip に色の段（tone）を式で渡している（字の決め打ちでない＝名前や値から色を決めている見込み）",
+      "patterns": ["<Chip\\b[^>]*\\btone=\\{(?!\\s*[\\\"'])"],
+      "extensions": [".tsx", ".jsx"],
+      "allowed": [],
+      "pending": []
+    },
+    {
+      "id": "tone-attr",
+      "what": "data-f7-tone に、人の色（personTone）でない式か、選べる色の鍵の字を置いている（色の段を要素に直に置いている）",
+      "patterns": [
+        "\\bdata-f7-tone=\\{(?![^}]*\\bpersonTone\\()",
+        "\\bdata-f7-tone=[\\\"'](?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"']",
+        "\\bdataset\\.f7Tone\\b"
+      ],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
+      "allowed": [
+        {
+          "path": "apps/web/features/F10/account/profile.tsx",
+          "reason": "自分の顔の丸の色（人ごとの色で、マスタで選ぶ色ではない）"
+        },
+        {
+          "path": "apps/web/features/F10/members/person-row.tsx",
+          "reason": "メンバーの役割の印の色で、チケットの状態・種別・優先度ではない"
+        },
+        {
+          "path": "apps/web/components/k/role-chip.tsx",
+          "reason": "役割の札（roleTone(name) だけ）。役割は会社が色を選ばないので、色の鍵 color_key を持たない（K-1625）"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "id": "old-look",
+      "what": "前の Look（chip.tsx の Face に渡す stage・kind・priority・milestone の見え方）を作っている：color が無い・color が 16 の外の字・マスタの生の値（.color・.color_key）を colorOf を通さずに渡している。色の鍵つきの ColorLook（color: colorOf(参照) か 16 の鍵の字）は当たらない",
+      "patterns": [
+        "\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone)[\\\"']\\s*,\\s*(?:name|key)\\b(?![^{}]*\\bcolor\\s*[:,}])",
+        "\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone|group|option)[\\\"']\\s*,[^{}]*\\bcolor:\\s*[\\\"'](?!(?:gray|brown|red|coral|orange|amber|sage|green|teal|teal-light|blue|indigo|violet|lavender|plum|pink)[\\\"'])",
+        "\\bkind:\\s*[\\\"'](?:stage|kind|priority|milestone|group|option)[\\\"']\\s*,[^{}]*\\bcolor:\\s*[\\w$.?\\[\\]]*\\.(?:color|color_key)\\b(?!\\s*\\()"
+      ],
+      "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
+      "allowed": [],
+      "pending": []
+    }
+  ]
+}

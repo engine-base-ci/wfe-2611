@@ -1,5 +1,5 @@
 "use client";
-// 選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・節目・グループ・並べ方 …）。
+// 選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・マイルストーン・グループ・並べ方 …）。
 //   見た目：選ぶ物は Face（色の札・人の丸・印）で出し、選んだ形の欄の中にも同じ顔を出す。開いた一覧は白い面・行の高さ 36・選んだ行に ✓。
 //   動き：キーボード（↑↓・Enter・Esc・字で飛ぶ）と読み上げは Base UI に任せる。人のように数が多い物は searchable（一覧の上に探す欄）。
 //     searchable は Base UI Combobox（探す欄を一覧の中に置く形）、それ以外は Base UI Select。どちらも同じ行の形・同じ見た目
@@ -36,12 +36,16 @@ interface Base {
   size?: "field" | "bar" | "row";
   required?: boolean;
   error?: string | null;
+  /** 誤りの形（赤い縁）だけにする。字は呼び手が 1 か所に出す（2 つの欄に同じ誤りを並べない・K-1593） */
+  invalid?: boolean;
+  /** 欄の外に出した説明・誤りの字の id（欄の aria-describedby に足す。欄の中の説明・誤りの id は Base UI が後ろに足す・K-1593） */
+  describedBy?: string | undefined;
   disabled?: boolean;
   /** 開いた形で描く（下絵） */
   defaultOpen?: boolean;
   /** 項目名を目に見せない（表の行の中など。読み上げの名前には残す） */
   labelHidden?: boolean;
-  /** 選べる物が 1 つも無いときに一覧に出す字（無ければ何も出さない・節目が 0 件の会社 など・K-1442） */
+  /** 選べる物が 1 つも無いときに一覧に出す字（無ければ何も出さない・マイルストーンが 0 件の会社 など・K-1442） */
   empty?: ReactNode;
   /** 一覧の下の足（「自分だけ」など） */
   foot?: ReactNode;
@@ -145,7 +149,7 @@ export function KSelect(p: KSelectProps) {
       defaultOpen={p.defaultOpen ?? false}
       disabled={p.disabled ?? false}
     >
-      <C.Trigger className="k-kselect-trigger" data-size={size} aria-label={named}>
+      <C.Trigger className="k-kselect-trigger" data-size={size} aria-label={named} aria-describedby={p.describedBy}>
         <Trigger chosen={chosen} placeholder={placeholder} />
       </C.Trigger>
       <C.Portal>
@@ -178,7 +182,13 @@ export function KSelect(p: KSelectProps) {
       required={p.required ?? false}
       name={p.name}
     >
-      <S.Trigger className="k-kselect-trigger" data-size={size} aria-label={named} onKeyDownCapture={litFirst}>
+      <S.Trigger
+        className="k-kselect-trigger"
+        data-size={size}
+        aria-label={named}
+        aria-describedby={p.describedBy}
+        onKeyDownCapture={litFirst}
+      >
         <Trigger chosen={chosen} placeholder={placeholder} />
       </S.Trigger>
       <S.Portal>
@@ -211,7 +221,12 @@ export function KSelect(p: KSelectProps) {
     </S.Root>
   );
   return (
-    <Field.Root className="k-field k-kselect" data-size={size} name={p.name} invalid={Boolean(p.error)}>
+    <Field.Root
+      className="k-field k-kselect"
+      data-size={size}
+      name={p.name}
+      invalid={Boolean(p.error) || p.invalid === true}
+    >
       <Field.Label className={p.labelHidden ? "k-label k-kselect-sr" : "k-label"} nativeLabel={false} render={<div />}>
         {p.label}
         {p.required ? (

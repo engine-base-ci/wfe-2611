@@ -333,10 +333,14 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* 面を白くし、薄い縁を付ける：ここに題名を打てると分かる形（前は縁も面も無く、ただの字に見えた・K-1900） */
 .k-create-title input.k-ntitle {
+  box-sizing: border-box;
   width: 100%;
-  border: 0;
-  background: transparent;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border: var(--k-c-input-lg-border);
+  border-radius: var(--k-r-md);
+  background: var(--k-c-input-bg);
   color: var(--k-on-surface);
   font-family: inherit;
 }
@@ -346,4 +350,17 @@
 /* 属性の行の中の選ぶ欄：notion.css が縁を透明にするので、誤りのときだけ正本の error の縁に戻す（K1442-UI-009） */
 .k-prop-value .k-field[data-invalid] .k-kselect-trigger {
   border-color: var(--k-error);
+}
+/* 親をまだ決めていない時の入口（「親チケットを決める」）も、選ぶ欄と同じ縁と面にする（K-1900） */
+.k-prop-value .k-f4-par-entry > .k-btn[data-variant="ghost"] {
+  border: var(--k-c-input-lg-border);
+  background: var(--k-c-input-bg);
+}
+.k-prop-value .k-f4-par-entry > .k-btn[data-variant="ghost"]:hover {
+  background: var(--k-surface-variant);
+}
+/* 予定時間：入る字は数字が少しだけなので、欄は短くする（前は行の幅いっぱい・K-1900）。下の説明の字は行の幅のまま */
+.k-prop-row[data-prop="estimate"] .k-input {
+  width: var(--k-s-2xl);
+  max-width: 100%;
 }

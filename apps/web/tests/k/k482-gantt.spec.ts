@@ -2,13 +2,13 @@
 //   正のモック：/dev/mock/f7 の f7-gantt・f7-gantt-move・f7-gantt-nodate・f7-hold-view（幅 1440 だけ・本番と同じ部品 features/F7/gantt・代表 OK 待ち）。
 //   本体は svar-gantt（@svar-ui/react-gantt・MIT）。有料の機能（markers・groupBy・unscheduledTasks）は使わない。棒を動かす操作は api.intercept("update-task") で取り、
 //   確かめの小窓（MoveImpactDialog）に渡す（やめれば棒は元の位置のまま・「動かす」で口に送り、読み直して描く）。
-//   口：棒の行は listTickets（view=all・scope_id・due_from＝見える範囲の最初の日・fields=start_on・sort=due_on・limit=100・K-473）を next_cursor が無くなるまで。
+//   口：棒の行は listTickets（view=all・scope_id・fields=start_on・sort=due_on・limit=100・K-473）を next_cursor が無くなるまで。期間の窓（due_from）は付けない（K-1592：期間は出す物の開始から期限まで）。
 //   開始・期限が無いものは due=none（仮の名前・K-473 に足してもらう物・K-482 の md「PM に確かめたいこと」1）。保留の理由と再開の条件は getTicket の hold（K-387）。
 //   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・start_on・due_reason・expected_due_on・expected_start_on・K-483。E-DUE-001・002・005〜008 と E-VAL-028・E-VAL-012〈E-DUE-003 は欠番・E-VAL-028 と E-VAL-012 は段 5 の K-437 が定義・どちらも 409・欄なし〉）。
 //   外枠・一覧・口は前からの土台 list-mock.ts と K-478 の f7-list-mock.ts。固定の待ちは使わない。時計は page.clock で固定（2026-11-02 月曜 10:00 日本時間）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
+import { countWrites, expectInert, overflowX, quietFor, WIDTHS } from "./kit";
 import { gate, item, ok, open } from "./list-mock";
 import { SALES, idOf, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { matchMock } from "./stage2-match";
@@ -32,7 +32,8 @@ const TEXT = {
 type Row = ReturnType<typeof item>;
 interface Opt {
   parent?: number;
-  stage?: [string, string];
+  /** 名前・鍵・色の鍵（口の color_key・K-1624） */
+  stage?: [string, string, string];
   late?: boolean;
 }
 const g = (i: number, title: string, start: string | null, due: string | null, o: Opt = {}): Row =>
@@ -44,11 +45,11 @@ const g = (i: number, title: string, start: string | null, due: string | null, o
     overdue: o.late === true,
     parent_ticket_id: o.parent ? idOf(o.parent) : null,
     depth: o.parent ? 2 : 1,
-    ...(o.stage ? { stage: { id: `st-${o.stage[1]}`, name: o.stage[0], key: o.stage[1] } } : {}),
+    ...(o.stage ? { stage: { id: `st-${o.stage[1]}`, name: o.stage[0], key: o.stage[1], color_key: o.stage[2] } } : {}),
   });
 const ROWS: Row[] = [
   g(100, "請求書の締め", "2026-10-27", "2026-10-31", { late: true }),
-  g(118, "応募結果をまとめる", "2026-10-30", "2026-11-09", { stage: ["保留", "hold"] }),
+  g(118, "応募結果をまとめる", "2026-10-30", "2026-11-09", { stage: ["保留", "hold", "brown"] }),
   g(124, "セイコー様 保守契約の更新", "2026-10-28", "2026-11-15"),
   g(125, "更新の条件をすり合わせる", "2026-10-29", "2026-11-02", { parent: 124 }),
   g(126, "更新の見積を作る", "2026-11-03", "2026-11-05", { parent: 124 }),
@@ -79,6 +80,8 @@ interface Gantt {
   rows: Row[];
   noDate: Row[];
   listFail: number | null;
+  /** 詳細の口が返す、チケットを作った時刻（無ければ返さない・K-1903） */
+  made: string | null;
 }
 
 async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
@@ -91,6 +94,7 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
     rows: [...(o.rows ?? ROWS)],
     noDate: [...(o.none ?? NO_DATE)],
     listFail: null,
+    made: null,
   };
   const m = await mockMine(page, {
     reply: (q) => {
@@ -125,6 +129,7 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
               due_on: hit?.due_on,
               start_on: null,
               priority: "mid",
+              ...(c.made ? { created_at: c.made } : {}),
             },
             sections: [],
             kind: { name: "タスク" },
@@ -146,11 +151,14 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
       r.id === id
         ? {
             ...r,
-            due_on: body["due_on"] as string,
+            due_on: (body["due_on"] as string | undefined) ?? r.due_on,
             start_on: (body["start_on"] as string) ?? (r as { start_on?: string | null }).start_on,
           }
         : r,
     );
+    // 期限なしの行に日を入れたら、その行は棒の答えに移る（本物の口と同じ。書いた後の 1 行の読み直し ids がこの行を返す・K-1592）
+    const dated = c.noDate.find((r) => r.id === id);
+    if (dated) c.rows = [...c.rows, { ...dated, due_on: body["due_on"] as string }];
     c.noDate = c.noDate.filter((r) => r.id !== id);
     return route.fulfill({
       status: 200,
@@ -186,7 +194,7 @@ async function dragBar(page: Page, b: Locator, dx: number) {
 }
 const left = async (b: Locator) => (await b.boundingBox())!.x;
 
-test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガント」が今いる・左の表の見出しは 件名・担当者・状態・棒が出る。棒の口は 1 回（view=all・scope_id・due_from＝見える範囲の最初の日 2026-10-26・fields=start_on・sort=due_on・limit=100）・期限なしの口は 1 回（due=none・done=false）・保留の口（getTicket）は 0 回・書く口は 0 回", async ({
+test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガント」が今いる・左の表の見出しは 件名・担当者・状態・棒が出る。棒の口は 1 回（view=all・scope_id・gantt=true・fields=start_on・limit=50・sort と done と due_from は付けない〈K-1678〉）・期限なしの口は 1 回（due=none・done=false）・保留の口（getTicket）は 0 回・書く口は 0 回", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -199,32 +207,33 @@ test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガ�
   expect(queryOf(c.list[0]!)).toMatchObject({
     view: "all",
     scope_id: SALES,
-    due_from: "2026-10-26",
+    gantt: "true",
     fields: "start_on",
-    sort: "due_on",
-    limit: "100",
+    limit: "50",
   });
+  // 並びは口が決める・完了と完了以外を分けて読まない（K-1678）
+  for (const name of ["sort", "done", "due_from", "cursor"]) expect(queryOf(c.list[0]!)[name], name).toBeUndefined();
   expect(c.none).toHaveLength(1);
   expect(queryOf(c.none[0]!)).toMatchObject({ due: "none", done: "false", scope_id: SALES });
   expect(c.tickets).toEqual([]);
   expect(writes.n).toBe(0);
 });
 
-test("K482-UI-002 行と棒：親の下に子が並ぶ（親は「【親】」つき）・棒は番号の字を状態の色で・期限切れ（EG-100）は赤い線（data-late）・保留（EG-118）は保留の色。今日（11/02）の列と土日の列に色が付く", async ({
+test("K482-UI-002 行と棒：親の下に子が並ぶ（親の件名も「番号 題名」・K-1678）・棒は「番号 題名」を状態の色で・期限切れ（EG-100）は赤い線（data-late）・保留（EG-118）は保留の色の鍵（口の color_key・brown）。今日（11/02）の列と土日の列に色が付く", async ({
   page,
 }) => {
   await setup(page);
   await openGantt(page);
-  const parent = (await page.getByText("【親】セイコー様 保守契約の更新").boundingBox())!;
-  const child = (await page.getByText("更新の見積を作る").first().boundingBox())!;
+  const parent = (await page.locator(".wx-grid").getByText("EG-124 セイコー様 保守契約の更新").boundingBox())!;
+  const child = (await page.locator(".wx-grid").getByText("EG-126 更新の見積を作る").boundingBox())!;
   expect(parent.y).toBeLessThan(child.y);
   await expect(bar(page, "EG-100").locator(".k-f7-gantt-bar")).toHaveAttribute("data-late", "true");
-  await expect(bar(page, "EG-118").locator(".k-f7-gantt-bar")).toHaveAttribute("data-f7-tone", "hold");
+  await expect(bar(page, "EG-118").locator(".k-f7-gantt-bar")).toHaveAttribute("data-color", "brown");
   await expect(page.locator(".k-f7-gantt-today").first()).toBeVisible();
   await expect(page.locator(".wx-weekend").first()).toBeVisible();
 });
 
-test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒の幅が替わり（週 72・月 96 のセル）、口は見える範囲で読み直す。「前へ」「次へ」「今日」で範囲が動き、口の due_from が替わる。今の目盛りは押した形", async ({
+test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒の幅が替わり（週 72・月 96 のセル）、今の目盛りは押した形。期間は出す物の開始から期限までなので、目盛りと「今日」では口を読み直さない。「前へ」「次へ」は無い（K-1592）", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -234,13 +243,16 @@ test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒�
   const before = c.list.length;
   await seg.getByRole("button", { name: "週", exact: true }).click();
   await expect(seg.getByRole("button", { name: "週", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => c.list.length).toBeGreaterThan(before);
+  await seg.getByRole("button", { name: "月", exact: true }).click();
+  await expect(seg.getByRole("button", { name: "月", exact: true })).toHaveAttribute("aria-pressed", "true");
   await seg.getByRole("button", { name: "日", exact: true }).click();
-  const first = queryOf(c.list[c.list.length - 1]!)["due_from"];
-  await tools(page).getByRole("button", { name: "次へ", exact: true }).click();
-  await expect.poll(() => queryOf(c.list[c.list.length - 1]!)["due_from"]).not.toBe(first);
+  await expect(seg.getByRole("button", { name: "日", exact: true })).toHaveAttribute("aria-pressed", "true");
   await tools(page).getByRole("button", { name: "今日", exact: true }).click();
-  await expect.poll(() => queryOf(c.list[c.list.length - 1]!)["due_from"]).toBe("2026-10-26");
+  // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
+  await quietFor(page, 500);
+  await expect.poll(() => c.list.length).toBe(before);
+  for (const name of ["前へ", "次へ"])
+    await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);
 });
 
 test("K482-UI-004 まとめ方・担当者：まとめ方は共通の選ぶ欄で「親子」（選んだ形）・「担当者」「節目」は押せない項目（aria-disabled）。担当者は上の検索条件の帯で選び（v1.0.4 K-1448）、人を選ぶと口に assignee_ids が付いて読み直す", async ({
@@ -252,7 +264,7 @@ test("K482-UI-004 まとめ方・担当者：まとめ方は共通の選ぶ欄�
   await expect(group).toContainText("親子");
   await expect(tools(page).getByRole("combobox", { name: "担当者" })).toHaveCount(0);
   await group.click();
-  for (const name of ["担当者", "節目"])
+  for (const name of ["担当者", "マイルストーン"])
     await expect(kList(page).getByRole("option", { name, exact: true })).toHaveAttribute("aria-disabled", "true");
   await expect(kList(page).getByRole("option", { name: "親子", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
@@ -411,37 +423,56 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await expect(dlg(page)).toHaveCount(0);
 });
 
-test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで動かす）：小窓は開かず口に 0 回で、棒は元の位置に戻り、小さなお知らせ「開始日だけは、ここでは変えられません。期限といっしょに動かしてください」が出る（開始日だけの変更は理由が要らない口の形があるが、この画面では持たない）", async ({
+test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで動かす・K-1903）：小窓は開かず、口に { start_on, expected_start_on } を 1 回だけ送り（理由も期限も送らない）、小さなお知らせ「開始日を 11/04 に変えました」が出て、棒の左の端が 1 日ぶん右へ動く", async ({
   page,
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
   const b = bar(page, "EG-126");
   const box = (await b.boundingBox())!;
-  const x0 = box.x;
   await page.mouse.move(box.x + 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + 2 + DAY, box.y + box.height / 2, { steps: 6 });
   await page.mouse.up();
+  await expect(page.getByText("開始日を 11/04 に変えました", { exact: true })).toBeVisible();
+  await expect(dlg(page)).toHaveCount(0);
+  await expect
+    .poll(() => c.patches)
+    .toEqual([{ id: idOf(126), body: { start_on: "2026-11-04", expected_start_on: "2026-11-03" } }]);
+  await expect.poll(async () => Math.round((await left(b)) - box.x)).toBe(DAY);
+});
+
+test("K482-UI-012b 開始日は、チケットを作った日（日本の日付）より前には動かせない（K-1903）：作った日が 11/03 のチケットの左の端を 1 日前へ動かすと、口には書かず（0 回）、小さなお知らせ「開始日は、チケットを作った日（11/03）より前にはできません」が出て、棒は元の位置のまま", async ({
+  page,
+}) => {
+  const { c } = await setup(page);
+  c.made = "2026-11-02T16:30:00Z";
+  await openGantt(page);
+  const b = bar(page, "EG-126");
+  const box = (await b.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 2 - DAY, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
   await expect(
-    page.getByText("開始日だけは、ここでは変えられません。期限といっしょに動かしてください", { exact: true }),
+    page.getByText("開始日は、チケットを作った日（11/03）より前にはできません", { exact: true }),
   ).toBeVisible();
   await expect(dlg(page)).toHaveCount(0);
   expect(c.patches).toEqual([]);
-  expect(Math.abs((await left(b)) - x0)).toBeLessThan(2);
+  expect(Math.abs((await left(b)) - box.x)).toBeLessThan(2);
 });
 
-test("K482-UI-013 開始・期限が無いもの：ボタン「開始・期限が無い 4 件」を押すと、すぐ下に小窓（「開始・期限が無いもの」・行は 番号と題名・「日を入れる」）。押している間は aria-expanded。もう一度押すか Esc で閉じる。ここでは日をつかんで落とす操作は出さない（案内の字も出さない）", async ({
+test("K482-UI-013 開始・期限が無いもの：ボタン「期限なし 4 件」（K-1582 で名前を替えた）を押すと、すぐ下に小窓（「期限なし」・行は 番号と題名・「日を入れる」）。押している間は aria-expanded。もう一度押すか Esc で閉じる。ここでは日をつかんで落とす操作は出さない（案内の字も出さない）", async ({
   page,
 }) => {
   await setup(page);
   await openGantt(page);
-  const btn = tools(page).getByRole("button", { name: "開始・期限が無い 4 件", exact: true });
+  const btn = tools(page).getByRole("button", { name: "期限なし 4 件", exact: true });
   await btn.click();
   await expect(btn).toHaveAttribute("aria-expanded", "true");
   const tray = page
-    .getByRole("dialog", { name: "開始・期限が無い 4 件", exact: true })
-    .or(page.getByRole("dialog", { name: "開始・期限が無いもの", exact: true }));
+    .getByRole("dialog", { name: "期限なし 4 件", exact: true })
+    .or(page.getByRole("dialog", { name: "期限なし", exact: true }));
   await expect(tray).toContainText("EG-131");
   await expect(tray).toContainText("展示会の出展を決める");
   await expect(tray).not.toContainText("つかんでガントの日へ落とす");
@@ -455,7 +486,7 @@ test("K482-UI-014 日を入れる：「EG-131 に日を入れる」を押すと�
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
-  await tools(page).getByRole("button", { name: "開始・期限が無い 4 件", exact: true }).click();
+  await tools(page).getByRole("button", { name: "期限なし 4 件", exact: true }).click();
   await page.getByRole("button", { name: "EG-131 に日を入れる", exact: true }).click();
   const d = page.getByRole("dialog", { name: "期限を決めますか", exact: true });
   await d.getByRole("textbox", { name: "期限", exact: true }).fill("2026-11-12");
@@ -514,7 +545,7 @@ test("K482-UI-016 空と失敗：棒の行も期限なしも 0 件の最初の�
   await expect(page.locator(".wx-bar")).toHaveCount(0);
 });
 
-test("K482-UI-022 行の高さは 36px：隣り合う棒の行の間隔が 36・本体の高さは 18 行ほど（目盛り 28×2 段を引いて 36 で割ると 17 以上 19 以下）（幅 1440）", async ({
+test("K482-UI-022 行の高さは 36px：隣り合う棒の行の間隔が 36・本体は窓の中に収まり、12 行以上 19 行以下が入る（目盛り 28×2 段を引いて 36 で割る・K-1880）（幅 1440）", async ({
   page,
 }) => {
   await setup(page);
@@ -529,7 +560,8 @@ test("K482-UI-022 行の高さは 36px：隣り合う棒の行の間隔が 36・
   expect(Math.min(...gaps), "隣り合う棒の行の間隔").toBe(36);
   const body = (await page.locator(".k-f7-gantt-body").boundingBox())!;
   const rows = (body.height - 28 * 2) / 36;
-  expect(rows, "本体に入る行の数").toBeGreaterThanOrEqual(17);
+  expect(body.y + body.height, "本体の下の端").toBeLessThanOrEqual(page.viewportSize()!.height);
+  expect(rows, "本体に入る行の数").toBeGreaterThanOrEqual(12);
   expect(rows, "本体に入る行の数").toBeLessThanOrEqual(19);
 });
 
@@ -562,30 +594,39 @@ test("K482-UI-017 スマホ（幅 375）：ガントのタブは出ない。URL 
   await expect(bar(page, "EG-126")).toBeVisible();
 });
 
-test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者・状態は決めた幅（72）", async ({
+test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者（丸いアイコン＋名前・K-1677）は 120・状態は色のタグが切れない 96（K-1624）の決めた幅", async ({
   page,
 }) => {
   await setup(page);
   for (const w of WIDTHS.filter((x) => x >= 768)) {
     await openGantt(page, w);
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
-    for (const name of ["担当者", "状態"]) {
+    for (const [name, width] of [
+      ["担当者", 120],
+      ["状態", 96],
+    ] as const) {
       const head = page.locator(".wx-grid .wx-header .wx-cell", { hasText: name }).first();
-      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(72);
+      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(width);
     }
   }
 });
 
-test("K482-UI-019 キーボード：道具のボタン（今日・前へ・次へ・目盛り）に Tab で届き Enter で押せる。確かめの小窓は Esc で閉じて（やめる・口に 0 回）、棒は元の位置のまま", async ({
+test("K482-UI-019 キーボード：道具のボタン（今日・目盛り）に Tab で届き Enter で押せる（前へ・次へは K-1592 で無くした）。確かめの小窓は Esc で閉じて（やめる・口に 0 回）、棒は元の位置のまま", async ({
   page,
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
   await tools(page).getByRole("button", { name: "今日", exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(tools(page).getByRole("button", { name: "前へ", exact: true })).toBeFocused();
+  const seg = tools(page).getByRole("group", { name: "目盛り", exact: true });
+  await expect(seg.getByRole("button", { name: "日", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(tools(page).getByRole("button", { name: "次へ", exact: true })).toBeFocused();
+  await expect(seg.getByRole("button", { name: "週", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(seg.getByRole("button", { name: "週", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(seg.getByRole("button", { name: "日", exact: true })).toHaveAttribute("aria-pressed", "true");
   const x0 = await left(bar(page, "EG-126"));
   await dragBar(page, bar(page, "EG-126"), 3 * DAY);
   await expect(dlg(page)).toBeVisible();
@@ -598,6 +639,17 @@ test("K482-UI-019 キーボード：道具のボタン（今日・前へ・次�
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7・幅 1440 だけ）
 const BOXP = ["width", "x", "background-color", "border-top-color", "border-top-left-radius"];
 const pair = (role: string, sel: string, props: string[]) => ({ name: role, role, canvas: sel, app: sel, props });
+// 会社の状態のマスタ（下絵 f7/states/masters.ts の STAGES と同じ 8 つ）。凡例の四角の数と色をそろえる（K-1624：凡例はマスタの順）
+const STAGE_MASTER = [
+  ["未着手", "todo", "gray"],
+  ["作業中", "doing", "indigo"],
+  ["確認中", "checking", "violet"],
+  ["承認待ち", "awaiting_approval", "orange"],
+  ["実行中", "running", "blue"],
+  ["渡し中", "handing", "amber"],
+  ["完了", "done", "green"],
+  ["保留", "hold", "brown"],
+].map(([name, key, color_key], i) => ({ id: `st-${key}`, name, key, color_key, position: i + 1 }));
 const GANTT_PAIRS = [
   pair("card", ".k-f7-gantt-card", BOXP),
   pair("tools", ".k-f7-gantt-tools", ["height", "x"]),
@@ -605,7 +657,7 @@ const GANTT_PAIRS = [
   pair("swatch", ".k-f7-gantt-swatch", ["width", "height", "background-color"]),
   pair("body", ".k-f7-gantt-body", ["height", "x", "width"]),
   pair("bar", ".k-f7-gantt-bar", ["height", "background-color", "border-top-left-radius"]),
-  pair("stage", ".k-f7-gantt-stage", ["height", "font-size", "color", "background-color"]),
+  pair("stage", ".k-f7-gantt-body .k-color-tag", ["height", "font-size", "color", "background-color"]),
 ];
 const MOVE_PAIRS = [
   pair("dialog", '[role="dialog"]', ["width", "background-color", "border-top-left-radius"]),
@@ -640,12 +692,25 @@ test("K482-UI-020 モック gantt-filter（v104-controls・帯の下のガント
     bad.push(...r.bad);
   };
   await run("gantt-filter", GANTT_PAIRS, async (p) => {
-    // 見本の最初の棒は親（【親】セイコー様 保守契約の更新・作業中）。最初の棒と状態の札が同じ物になるよう、親とその子を先に並べる（中身は比べない）
+    // 見本の最初の棒は親（セイコー様 保守契約の更新・作業中）。最初の棒と状態の札が同じ物になるよう、親とその子を先に並べる（中身は比べない）。
+    //   並びは口が期限の早い順に決める（K-1678）ので、ほかの行の期限は家族の一番早い期限（11/02）より後にする
     const family = new Set(["EG-124", "EG-125", "EG-126", "EG-129", "EG-130"]);
     const head = ROWS.filter((r) => family.has(r.number)).map((r) =>
-      r.number === "EG-124" ? { ...r, stage: { id: "st-doing", name: "作業中", key: "doing" } } : r,
+      r.number === "EG-124"
+        ? { ...r, stage: { id: "st-doing", name: "作業中", key: "doing", color_key: "indigo" } }
+        : r,
     );
-    await setup(p, { rows: [...head, ...ROWS.filter((r) => !family.has(r.number))] });
+    const rest = ROWS.filter((r) => !family.has(r.number)).map((r) =>
+      (r.due_on ?? "") < "2026-11-03" ? { ...r, due_on: "2026-11-03" } : r,
+    );
+    await setup(p, { rows: [...head, ...rest] });
+    await p.route(/\/api\/v1\/ticket_stages(\?|$)/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: STAGE_MASTER, meta: { limit: 50 } }),
+      }),
+    );
     await openGantt(p);
   });
   await run("f7-gantt-move", MOVE_PAIRS, async (p) => {
@@ -657,7 +722,7 @@ test("K482-UI-020 モック gantt-filter（v104-controls・帯の下のガント
   await run("f7-gantt-nodate", NODATE_PAIRS, async (p) => {
     await setup(p);
     await openGantt(p);
-    await tools(p).getByRole("button", { name: "開始・期限が無い 4 件", exact: true }).click();
+    await tools(p).getByRole("button", { name: "期限なし 4 件", exact: true }).click();
   });
   await run("f7-hold-view", HOLD_PAIRS, async (p) => {
     await setup(p);

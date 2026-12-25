@@ -67,6 +67,8 @@ export interface World {
   oauthKey: (p: Person) => Promise<string>;
   /** oauth: true で開いた認証の接続を閉じる */
   close: () => Promise<void>;
+  /** その人の鍵の確かめのしかたを替える（K-1601・つなぎの confirm_mode。以後の addPeople でも残る） */
+  setConfirmMode: (p: Person, mode: "ask" | "all") => void;
 }
 
 /** 鍵ごとの人の形（既定は役 member・同意し直しなし・付けるまでなし） */
@@ -77,6 +79,8 @@ export interface KeyShape {
   clientName?: string;
   /** 人の状態（K-1514 の確かめの state・A6）。無ければふつう */
   state?: "member_suspended" | "workspace_stopped" | "workspace_suspended";
+  /** つなぎの確かめのしかた（K-1601）。無ければ ask（毎回確かめる） */
+  confirmMode?: "ask" | "all";
 }
 
 export interface WorldOptions {
@@ -156,6 +160,7 @@ export async function mcpWorld(
     });
   for (const [path, sub] of Object.entries(o.mounts ?? {})) app.route(path, sub);
   const principals = new Map<string, Any>();
+  const modes = new Map<string, "ask" | "all">();
   const principalOf = (p: Person) => {
     const k: KeyShape = o.keys?.[p.id] ?? {};
     return {
@@ -169,6 +174,7 @@ export async function mcpWorld(
       },
       clientId: "https://claude.ai/oauth/claude-code-client-metadata",
       clientName: k.clientName ?? "Claude",
+      confirmMode: modes.get(p.id) ?? k.confirmMode ?? "ask",
       ...(k.state ? { state: k.state } : {}),
     };
   };
@@ -176,6 +182,10 @@ export async function mcpWorld(
     for (const p of more) principals.set(tokenOf(p), principalOf(p));
   };
   addPeople(people);
+  const setConfirmMode: World["setConfirmMode"] = (p, mode) => {
+    modes.set(p.id, mode);
+    addPeople([p]);
+  };
   // K-1514 の createOAuthTokenCheck と同じ形：頭を受けて人か null。oauth: true なら本物の確かめを principalOf で包む
   let authPool: pg.Pool | null = null;
   let check: ((h: Headers) => Promise<Any>) | null = null;
@@ -338,6 +348,7 @@ export async function mcpWorld(
     app,
     oauthKey,
     close,
+    setConfirmMode,
   };
 }
 

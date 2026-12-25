@@ -11,6 +11,7 @@ import {
   DOC_COLWIDTH_MAX,
   DOC_HEADING_LEVELS,
   DOC_HEX_COLOR,
+  DOC_MARK_ORDER,
   DOC_START_MAX,
   type Doc,
 } from "@kaname/contracts";
@@ -20,19 +21,8 @@ type Json = Record<string, unknown>;
 type Node = { type: string; attrs?: Json; content?: Node[]; text?: string; marks?: Mark[] };
 type Mark = { type: string; attrs?: Json };
 
-/** 印の並び（文書に書く順） */
-export const MARK_ORDER = [
-  "bold",
-  "italic",
-  "underline",
-  "strike",
-  "code",
-  "superscript",
-  "subscript",
-  "color",
-  "highlight",
-  "link",
-] as const;
+/** 印の並び（文書に書く順）。中身は @kaname/contracts の DOC_MARK_ORDER（Markdown の変換と同じ 1 つ・K-1609） */
+export const MARK_ORDER = DOC_MARK_ORDER;
 const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike", "code", "superscript", "subscript"]);
 const BLOCKS_WITH_KIDS = new Set([
   "doc",

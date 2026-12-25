@@ -1,13 +1,14 @@
 // v1.0.4 K-1448（R8・D-128.195）「ガントの上に、一覧と同じ検索条件の帯（FilterBand）を置く。頭の担当者の選びを外し、まとめ方を共通の選ぶ欄にする。
 //   帯の条件を棒の読みと開始・期限が無いものの読みの両方に付ける」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/v104-controls/gantt-filter（写し .ticket-flow/out/v1.0.4/controls/shots/gantt-filter*）。
-//   口は一覧の listTickets だけ（棒：due_from・fields=start_on・sort=due_on・limit=100／期限なし：due=none・done=false・limit=50）。帯の欄は K-1446 の URL の欄と言葉（q）。
+//   口は一覧の listTickets だけ（棒：fields=start_on・sort=due_on・limit=100・期間の窓 due_from は付けない〈K-1592〉／期限なし：due=none・done=false・limit=50）。帯の欄は K-1446 の URL の欄と言葉（q）。
 //   網の手前で差し替える（f7-list-mock.ts の mockMine・priorities-mock.ts）。時計は 2026-11-02 月曜 10:00 日本時間に止める。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";
 import { expectArrived } from "../_lib/arrive";
 import { kList, kPickMany } from "../_lib/kselect";
 import { BAND_PAIRS, band, field, mineBtn, stageChip, wordBox } from "./band-kit";
+import { quietFor } from "./kit";
 import { KIND_QA, ME, SALES, STAGE_DOING, SUZUKI, TASK, item, mockMine, ok, queryOf } from "./f7-list-mock";
 import { WIDTHS, open, overflowX } from "./list-mock";
 import { mockPriorities } from "./priorities-mock";
@@ -93,8 +94,8 @@ test("K1448-UI-002 頭の道具：担当者の選びは無い（担当者は帯�
   const group = tools(page).getByRole("combobox", { name: "まとめ方", exact: true });
   await expect(group).toContainText("親子");
   await group.click();
-  await expect(kList(page).getByRole("option")).toHaveText(["親子", "担当者", "節目"]);
-  for (const name of ["担当者", "節目"])
+  await expect(kList(page).getByRole("option")).toHaveText(["親子", "担当者", "マイルストーン"]);
+  for (const name of ["担当者", "マイルストーン"])
     await expect(kList(page).getByRole("option", { name, exact: true }), name).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(kList(page)).toBeHidden();
@@ -114,14 +115,14 @@ test("K1448-UI-003 帯で絞ると、棒の読みと開始・期限が無いも�
   await kPickMany(page, field(page, "担当者"), [/鈴木/]);
   await kPickMany(page, field(page, "優先度"), ["低"]);
   const want = { done: "false", assignee_ids: SUZUKI, priority: "low", scope_id: SALES };
-  await expect.poll(() => lastOf(g.bars)).toMatchObject({ ...want, fields: "start_on", sort: "due_on" });
+  await expect.poll(() => lastOf(g.bars)).toMatchObject({ ...want, fields: "start_on", gantt: "true" });
   await expect.poll(() => listOf(lastOf(g.bars)["kind_ids"])).toEqual(new Set([TASK, KIND_QA]));
   await expect.poll(() => lastOf(g.none)).toMatchObject({ ...want, due: "none" });
   await expect.poll(() => listOf(lastOf(g.none)["kind_ids"])).toEqual(new Set([TASK, KIND_QA]));
   await expect.poll(() => lastOf(g.bars)["assignee_id"]).toBeUndefined();
 });
 
-test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの両方を 1 回ずつ読み直す。「次へ」で範囲を送ると棒だけ読み直し、期限なしは読まない", async ({
+test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの両方を 1 回ずつ読み直す。目盛りを替える・「今日」を押すのはどちらも読み直さない（期間は出す物の開始から期限まで・前へ／次へは K-1592 で無くした）", async ({
   page,
 }) => {
   const { g } = await setup(page);
@@ -132,9 +133,15 @@ test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの�
   await expect.poll(() => g.bars.length).toBe(2);
   await expect.poll(() => g.none.length).toBe(2);
   await expect.poll(() => lastOf(g.none)["assignee_ids"]).toBe(ME);
-  await tools(page).getByRole("button", { name: "次へ", exact: true }).click();
-  await expect.poll(() => g.bars.length).toBe(3);
-  await expect.poll(() => lastOf(g.bars)["assignee_ids"]).toBe(ME);
+  const seg = tools(page).getByRole("group", { name: "目盛り", exact: true });
+  await seg.getByRole("button", { name: "週", exact: true }).click();
+  await expect(seg.getByRole("button", { name: "週", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await tools(page).getByRole("button", { name: "今日", exact: true }).click();
+  await expect(bar(page, "EG-126")).toBeVisible();
+  // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
+  await quietFor(page, 500);
+  await expect.poll(() => g.bars.length).toBe(2);
+  expect(lastOf(g.bars)["assignee_ids"]).toBe(ME);
   await expect.poll(() => g.none.length).toBe(2);
 });
 
@@ -173,7 +180,9 @@ test("K1448-UI-007 帯で絞って 0 件：空の画面にせず、帯とガン�
   // 答えの後の印を先に待つ（読み込み中も道具は押せない形で出る・K-1406。読み込み中のボタンに数は無い）
   await expect.poll(() => g.bars.length).toBeGreaterThan(0);
   await expect.poll(() => g.none.length).toBeGreaterThan(0);
-  await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
+  // 答えが来た印は道具の「今日」が押せる形に戻ること。期限なしが 0 件ならボタンは出さない（K-1582）
+  await expect(tools(page).getByRole("button", { name: "今日", exact: true })).toBeEnabled();
+  await expect(tools(page).getByRole("button", { name: /^期限なし/ })).toHaveCount(0);
   await expect(page.locator(".k-f7-overview-empty")).toHaveCount(0);
   await expect(band(page)).toBeVisible();
   const p2 = await page.context().newPage();
@@ -226,12 +235,15 @@ test("K1448-UI-010 幅 320・375・768・1024・1440：帯を出したガント�
   }
 });
 
-test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない。日を入れた棒（placed）は帯を替えたら消し、棒は新しい答えだけ：EG-150 に日を入れる（PATCH 成功・EG-150 の棒が出る）→ 帯の担当者で［鈴木］を選ぶ → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「開始・期限が無い」の数は 0 件で、小窓の行にも EG-150 は出ない。棒の口も assignee_ids＝鈴木で読み直し、その答え（EG-128 が出る）に無い EG-150 の棒は 0 件", async ({
+test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない。日を入れた棒は帯を替えたら消し、棒は新しい答えだけ：EG-150 に日を入れる（PATCH 成功・EG-150 の棒が出る）→ 帯の担当者で［鈴木］を選ぶ → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「期限なし」の数は 0 件でボタンは出ず（K-1582）、小窓の行にも EG-150 は出ない。棒の口も assignee_ids＝鈴木で読み直し、その答え（EG-128 が出る）に無い EG-150 の棒は 0 件", async ({
   page,
 }) => {
   const { g } = await setup(page);
   await page.route(/\/api\/v1\/tickets\/[^/]+$/, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
+    // 書いた後の棒の読み直し（K-1678）はこの行も返す（本物の口と同じ）
+    const had = g.rows();
+    g.rows = () => [...had, t(150, "2026-11-12")];
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -239,7 +251,7 @@ test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替�
     });
   });
   await openGantt(page);
-  await tools(page).getByRole("button", { name: "開始・期限が無い 1 件", exact: true }).click();
+  await tools(page).getByRole("button", { name: "期限なし 1 件", exact: true }).click();
   await page.getByRole("button", { name: "EG-150 に日を入れる", exact: true }).click();
   const d = page.getByRole("dialog", { name: "期限を決めますか", exact: true });
   await d.getByRole("textbox", { name: "期限", exact: true }).fill("2026-11-12");
@@ -254,7 +266,8 @@ test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替�
   await expect.poll(() => g.none.length).toBe(before + 1);
   await expect.poll(() => lastOf(g.none)["assignee_ids"]).toBe(SUZUKI);
   await expect.poll(() => lastOf(g.bars)["assignee_ids"]).toBe(SUZUKI);
-  await expect(tools(page).getByRole("button", { name: "開始・期限が無い 0 件", exact: true })).toBeVisible();
+  // 期限なしが 0 件ならボタンは出さない（K-1582）
+  await expect(tools(page).getByRole("button", { name: /^期限なし/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "EG-150 に日を入れる", exact: true })).toHaveCount(0);
   await expect(bar(page, "EG-128")).toBeVisible();
   await expect(bar(page, "EG-150")).toHaveCount(0);

@@ -1,7 +1,7 @@
 "use client";
 // チケットの設定 › 優先度のマスタ（v1.0.4・D2・代表の答え answer=08ef99a9aba9・K-1426）。会社ごとに優先度の段を足す・名前・色・印・並び・
 //   「理由を必須にする」を決める。既定は 高・中・低で、高は理由が必須。並びと形は状態のタブ（StagesPanel）と同じ：左のつまみで並べ替え・直す・消す。
-//   段の見え方は選ぶ欄の顔（components/k の Face・priority）と同じ物を出す（作る面・詳細・一覧の検索条件で同じ札になる）。
+//   段の見え方は選ぶ欄の顔（components/k の ColorFace・priority）と同じ物を出す（作る面・詳細・一覧の検索条件で同じ札になる）。
 //   消す：使っているチケットがある段は、移す先の段を選んでから消す（Confirm の中に KSelect）。最後の 1 段と「既定」の段は消せない。
 //   値を受け取って描くだけ（口は呼ばない）。live を渡すと値と動きを持つ（priorities-container.tsx）・渡さない呼び方（下絵）は見た目だけ
 import { GripVertical } from "lucide-react";
@@ -9,34 +9,24 @@ import {
   Badge,
   Button,
   Checkbox,
+  ColorFace,
+  ColorPick,
   Confirm,
-  Face,
   KSelect,
   NoticeBox,
   Radio,
   RadioGroup,
   TextField,
+  type ColorKey,
+  type ColorLook,
 } from "@/components/k";
-import {
-  PRIORITY_MAX,
-  type PriorityDir,
-  type PriorityDraft,
-  type PriorityRow,
-  type PriorityTone,
-} from "./priorities-shape";
+import { PRIORITY_MAX, type PriorityDir, type PriorityDraft, type PriorityRow } from "./priorities-shape";
 import { AddRowButton, EditRowForm, MockEditRow } from "./row-parts";
 import { AddDialog } from "./settings-dialogs";
 import { dropProps, gripProps, type GripLive } from "./use-grip-order";
-import { ColorPick, TONES } from "./views";
 
-export type { PriorityRow, PriorityTone } from "./priorities-shape";
+export type { PriorityRow } from "./priorities-shape";
 
-/** 優先度で選べる色（見分けの色 8 つ ＋ 赤・灰） */
-const PRIORITY_TONES: readonly { tone: PriorityTone; name: string }[] = [
-  { tone: "danger", name: "赤" },
-  ...TONES,
-  { tone: "neutral", name: "灰" },
-];
 const DIRS: readonly { dir: PriorityDir; name: string }[] = [
   { dir: "up2", name: "二重の上向き" },
   { dir: "up", name: "上向き" },
@@ -47,9 +37,13 @@ const REASON_HINT = "この段にするとき、理由の欄が必須になり�
 const REASON_LOCKED = "既定の段は理由を必須にできません";
 const ADD_FULL = "優先度は 8 つまでです";
 
-const face = (p: PriorityRow) => (
-  <Face look={{ kind: "priority", key: p.id, name: p.name, tone: p.tone, dir: p.dir }} />
-);
+/** 段の顔（色のタグ＋向きの印）。一覧の行・色の選びの「見え方」・印の選び・移す先の選ぶ欄で同じ物 */
+const priorityLook = (name: string, color: ColorKey, dir: PriorityDir): ColorLook & { kind: "priority" } => ({
+  kind: "priority",
+  name,
+  color,
+  dir,
+});
 
 /** 直している（足している）値と動き */
 export interface PriorityDraftLive extends PriorityDraft {
@@ -93,10 +87,10 @@ function PriorityFields({
         error={d.nameError}
         onChange={(e) => d.onChange({ name: e.target.value })}
       />
-      <ColorPick<PriorityTone>
+      <ColorPick
         value={d.tone}
         name={`${fieldKey}_tone`}
-        tones={PRIORITY_TONES}
+        lookOf={(c) => priorityLook(d.name, c, d.dir)}
         onChange={(tone) => d.onChange({ tone })}
       />
       <RadioGroup
@@ -106,8 +100,8 @@ function PriorityFields({
         onValueChange={(v) => d.onChange({ dir: v as PriorityDir })}
       >
         {DIRS.map((x) => (
-          <Radio key={x.dir} value={x.dir}>
-            <Face look={{ kind: "priority", key: fieldKey, name: x.name, tone: d.tone, dir: x.dir }} />
+          <Radio key={x.dir} value={x.dir} className="k-f9s-check">
+            <ColorFace look={priorityLook(x.name, d.tone, x.dir)} />
           </Radio>
         ))}
       </RadioGroup>
@@ -131,11 +125,11 @@ function PriorityEdit({ p, live }: { p: PriorityRow; live: PrioritiesLive | unde
     return (
       <MockEditRow>
         <TextField label="名前" name="priority_name" defaultValue={p.name} required />
-        <ColorPick value={p.tone} name="priority_tone" tones={PRIORITY_TONES} />
+        <ColorPick value={p.tone} name="priority_tone" lookOf={(c) => priorityLook(p.name, c, p.dir)} />
         <RadioGroup legend="印" name="priority_dir" defaultValue={p.dir}>
           {DIRS.map((x) => (
-            <Radio key={x.dir} value={x.dir}>
-              <Face look={{ kind: "priority", key: p.id, name: x.name, tone: p.tone, dir: x.dir }} />
+            <Radio key={x.dir} value={x.dir} className="k-f9s-check">
+              <ColorFace look={priorityLook(x.name, p.tone, x.dir)} />
             </Radio>
           ))}
         </RadioGroup>
@@ -197,7 +191,7 @@ export function PrioritiesPanel({
                 >
                   <GripVertical size={16} aria-hidden="true" />
                 </button>
-                {face(p)}
+                <ColorFace look={priorityLook(p.name, p.tone, p.dir)} />
                 {p.reasonRequired ? <Badge tone="warning">理由が必須</Badge> : null}
                 {p.isDefault ? <Badge tone="neutral">既定</Badge> : null}
                 <span className="k-f9s-lock">{`${p.used} 件で使用中`}</span>
@@ -303,7 +297,7 @@ export function PriorityDeleteDialog({
           options={others.map((r) => ({
             value: r.id,
             label: r.name,
-            look: { kind: "priority", key: r.id, name: r.name, tone: r.tone, dir: r.dir },
+            look: priorityLook(r.name, r.tone, r.dir),
           }))}
         />
       ) : null}

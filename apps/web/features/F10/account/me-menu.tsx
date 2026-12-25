@@ -3,7 +3,7 @@
 //   箱が開いて中身が描かれたときだけ getMe を読む（鍵は K-839 と同じ・画面を開いただけでは読まない・2 回目からは読み直さない）。
 //   切り替え：switchWorkspace → 200 は /tickets を開き直す（読みの鍵を全部捨てる・D-154.81）／404 は断りと自分の読み直し／
 //     ほか（503・網の切れ）は E-PAGE-003 の文。答えを待つ間はどの行も押せない。401 は call が入り直しへ送る
-//   届いた招待：数を出し、押すと小窓で「参加する」（K-1916・D-192.11）。＋ 新しいワークスペース：小窓で名前を入れて作る（K-1917・D-192.12）
+//   届いた招待：数を出し、押すと小窓で「参加する」（K-1916・D-192.14）。＋ 新しいワークスペース：小窓で名前を入れて作る（K-1917・D-192.15）
 //   書きかけの作る面では、切り替えの口を呼ぶ前に確かめる（onPick を requestLeave で包む・とどまれば口を呼ばない・K-1471）
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -53,19 +53,21 @@ export interface MeMenuBoxProps {
   screen: string;
   /** 読み中・読めないときの名前（外枠の名前） */
   fallbackName: string;
+  /** 読み中・読めないときの人の id（丸の色を外枠の丸と同じにする・K-1690） */
+  memberId?: string | undefined;
   /** PC の状態。null は外枠の答えの前（分からない：嘘の「つないでいない」を出さない・K-1402） */
   bridgeConnected: boolean | null;
   theme: Theme;
   onSignOut: () => void;
 }
 
-export function MeMenuBox({ screen, fallbackName, bridgeConnected, theme, onSignOut }: MeMenuBoxProps) {
+export function MeMenuBox({ screen, fallbackName, memberId, bridgeConnected, theme, onSignOut }: MeMenuBoxProps) {
   const q = useMeOnOpen(screen);
   const [t, setT] = useState<Theme>(theme);
   const answer = q.data ?? null;
   return (
     <MeMenuPanel
-      who={whoOf(answer, fallbackName)}
+      who={whoOf(answer, fallbackName, memberId)}
       aiHint={aiHintOf(answer, fallbackName)}
       pc={bridgeConnected === null ? PC_CHECKING : pcLine(bridgeConnected)}
       theme={t}

@@ -14,6 +14,7 @@ import * as F8 from "@/features/F8/handover/detail-slots";
 import { DUE_GROUPS, dueGroupOf, jstDay, type DueGroup } from "./due";
 import type { QueueRow } from "./queue";
 import { QueueCards } from "./queue-card";
+import { TicketLink } from "./ticket-link";
 
 const KIND_LABEL: Record<string, string> = { artifact: "AI の成果物" };
 const HEADERS = ["決めること", "種別", "番号", "題名", "誰から", "確認", "期限"] as const;
@@ -113,12 +114,14 @@ function Row({ row, acts }: { row: QueueRow; acts: RowActs }) {
       <td>{kind ? <span className="k-ap-kind">{kind}</span> : null}</td>
       <td />
       <td>
-        <a className="k-link k-ap-num" href={href}>
+        <TicketLink className="k-link k-ap-num" href={href} approvalId={row.id}>
           {row.ticket_number}
-        </a>
+        </TicketLink>
       </td>
       <td className="k-ap-title">
-        <a href={href}>{row.title}</a>
+        <TicketLink href={href} approvalId={row.id}>
+          {row.title}
+        </TicketLink>
         {row.note ? <span className="k-ap-sub">{row.note}</span> : null}
       </td>
       <td>
@@ -162,9 +165,9 @@ function Acts({ row, acts, href }: { row: QueueRow; acts: RowActs; href: string 
           承認する
         </Button>
       ) : (
-        <a className="k-btn" data-variant="primary" data-size="sm" href={href}>
+        <TicketLink className="k-btn" data-variant="primary" data-size="sm" href={href} approvalId={row.id}>
           中身を見る
-        </a>
+        </TicketLink>
       )}
     </span>
   );

@@ -119,10 +119,10 @@ describe("優先度を足す", () => {
     }
     expect((await create(w, { ...ok, name: "字".repeat(20) })).status).toBe(201);
   });
-  it("K1423-API-003 色・印・必須の形：色は 10 色（danger・neutral と見分けの 8 色）の外・印は up2・up・flat・down の外・必須が真偽でない・知らない欄（key・is_default）は 422（欄つき）", async () => {
+  it("K1423-API-003 色・印・必須の形：色は選べる色 16 の外・印は up2・up・flat・down の外・必須が真偽でない・知らない欄（key・is_default）は 422（欄つき）。前の名前 danger・neutral は今の版だけ受けて red・gray で保存する（K-1620）", async () => {
     const w = await fresh();
     const cases: [Record<string, unknown>, string][] = [
-      [{ ...ok, color_key: "red" }, "color_key"],
+      [{ ...ok, color_key: "crimson" }, "color_key"],
       [{ name: "色なし", dir: "up" }, "color_key"],
       [{ ...ok, dir: "left" }, "dir"],
       [{ name: "印なし", color_key: "teal" }, "dir"],
@@ -135,8 +135,15 @@ describe("優先度を足す", () => {
       expect(r.status, JSON.stringify(body)).toBe(422);
       expect(JSON.stringify((await s.json(r)).details), field).toContain(field);
     }
-    for (const color_key of ["danger", "neutral", "teal-light"]) {
-      expect((await create(w, { ...ok, name: `色 ${color_key}`, color_key })).status).toBe(201);
+    for (const [color_key, saved] of [
+      ["danger", "red"],
+      ["neutral", "gray"],
+      ["teal-light", "teal-light"],
+      ["pink", "pink"],
+    ] as const) {
+      const r = await create(w, { ...ok, name: `色 ${color_key}`, color_key });
+      expect(r.status, color_key).toBe(201);
+      expect(((await s.json(r)).data as { color_key: string }).color_key, color_key).toBe(saved);
     }
   });
   it("K1423-API-004 同じ名前は 409 E-PRI-001（既定の 高・中・低 も・欄なし）・消した名前は使い回せる・別の会社の同じ名前は混ざらない（自分の会社で先に作った名前を別の会社でも作れる）", async () => {
@@ -485,9 +492,7 @@ describe("守りと失敗", () => {
       await fix();
     }
     expect(
-      await s.n("select count(*) n from ticket_priorities where id = $1 and name = '低' and color_key = 'neutral'", [
-        low,
-      ]),
+      await s.n("select count(*) n from ticket_priorities where id = $1 and name = '低' and color_key = 'gray'", [low]),
     ).toBe(1);
   });
   it("K1423-API-023 同時に足す：段が 7 の会社で違う名前を 2 つ同時に足すと 201 と 409 E-PRI-002 が 1 つずつで段は 8・同じ名前を 2 つ同時に足すと 201 と 409 E-PRI-001 が 1 つずつ（503 は無い）・その名前の段は 1 つ", async () => {

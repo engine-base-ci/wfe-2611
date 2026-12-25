@@ -10,6 +10,7 @@ import {
   BandLine,
   Button,
   Callout,
+  CompanyMark,
   LoadingBody,
   Menu,
   MenuItem,
@@ -18,6 +19,7 @@ import {
   TextField,
 } from "@/components/k";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
+import { initialOf } from "@/components/k/tone";
 import {
   LOGO_ACCEPT,
   LOGO_TOO_BIG,
@@ -173,7 +175,7 @@ function LogoRow({ s, readOnly, url, notice, onFile }: LogoProps) {
       <SettingRow
         icon={
           <span className="k-f10w-mark" aria-hidden="true">
-            {url ? <img src={url} alt="" /> : image ? "写" : (s.initial ?? "E")}
+            <CompanyMark initial={image && !url ? "写" : (s.initial ?? initialOf(s.name))} logoUrl={url} />
           </span>
         }
         name="ロゴ"

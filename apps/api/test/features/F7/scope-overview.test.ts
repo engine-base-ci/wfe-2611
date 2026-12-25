@@ -188,7 +188,7 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
     const d = await dataOf(r);
     expect(Object.keys(d).sort()).toEqual(["by_stage", "milestones", "recent", "total"]);
     expect(Object.keys(d.by_stage[0]!).sort()).toEqual(["count", "stage"]);
-    expect(Object.keys(d.by_stage[0]!.stage).sort()).toEqual(["id", "key", "name"]);
+    expect(Object.keys(d.by_stage[0]!.stage).sort()).toEqual(["color_key", "id", "key", "name"]);
     expect(d.recent).toHaveLength(1);
     expect(Object.keys(d.recent[0]!).sort()).toEqual(["at", "by", "count", "kind", "text", "ticket"]);
     expect(Object.keys(d.recent[0]!.ticket).sort()).toEqual(["id", "number", "title"]);
@@ -289,7 +289,7 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
   });
 
   it("K477-API-007 節目は 0 件：milestones はいつも空の並び（節目の開始日・終わりの日の列が無い・D-151.10）", async () => {
-    const w = await world("節目");
+    const w = await world("マイルストーン");
     await ticket(w, { scope: w.g1 });
     expect((await overviewOk(w.a, w.g1)).milestones).toEqual([]);
     expect((await overviewOk(w.top, w.root)).milestones).toEqual([]);

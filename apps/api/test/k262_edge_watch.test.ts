@@ -58,14 +58,14 @@ const proxied = (token: string, clientCountry = "JP", secret = SECRET) =>
   });
 const headersOf = (r: Request) => edgeRequest(r, SECRET).headers;
 const resolve = () => createSessionResolver(auth, appPool);
-const reasonOf = async (token: string) => {
-  const s = await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${token}` }) });
-  return (
-    await admin.query<{ r: string | null }>("select revoke_reason_id as r from sessions where auth_session_id = $1", [
-      s!.session.id,
-    ])
-  ).rows[0]?.r;
-};
+// 失効した後は認証の側も「入っていない」と答える（K846 の根の直し・2026-12-23）ので、印から部品の記録の id を DB で引く（印の . の前が記録の token）
+const reasonOf = async (token: string) =>
+  (
+    await admin.query<{ r: string | null }>(
+      "select s.revoke_reason_id as r from sessions s join kaname_auth.session a on a.id = s.auth_session_id where a.token = split_part($1, '.', 1)",
+      [token],
+    )
+  ).rows[0]?.r ?? null;
 
 beforeAll(async () => {
   await migrate(ADMIN, DB_PKG);

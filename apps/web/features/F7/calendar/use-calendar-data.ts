@@ -1,131 +1,145 @@
 "use client";
-// カレンダーの読み（K-481）：月の範囲と、期限が決まっていないもの。どちらも一覧の口 listTickets（K-473）を呼ぶだけ。
-//   両方に検索条件の帯の欄（stage_id・done・kind_ids・assignee_ids・priority・delegated と前の kind_id・assignee_id）をそのまま、言葉は空でなければ q を足す（K-1447）。
-//   月：view=all・scope_id・帯・q・due_from／due_to＝格子の最初と最後の日・sort=due_on・limit=100 を、next_cursor が無くなるまで読む（読み切るまで格子を出さない）。
-//   期限なし：view=all・scope_id・帯・q・due=none・done=false（帯の done は上書き・stage_id は残す）・limit=50 を 1 回
-//     （帯か言葉を替えたら読み直す。月を替えても読み直さない。ほかは「もう一度」か、期限なしの行を動かした後だけ）。
+// カレンダーの読み（K-481・K-1679）：月の格子と、期限が決まっていないもの。口の呼び方と鍵は calendar-read.ts。
+//   月は 1 回で、日ごとの先の 2 件と件数。月を替えた・帯か言葉を替えたら読む（前に見た月へ戻ったときも読み直す）
+//   期限なしは 50 件ずつ。帯か言葉を替えたら読み直す（月を替えても読み直さない）。続きは「もっと見る」
+//   期限を動かした後（moved）は、前の日と後の日だけを読み直して月の答えに差し替え、動いた行を期限なし・前の日の一覧から外す
 //   問い合わせの鍵ごとに覚えるので、遅れて届いた前の月の答えで今の月を描かない
-import { useQuery } from "@tanstack/react-query";
-import { errorCodeOf } from "@/components/k";
-import { call } from "@/lib/api/call";
-import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
+import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import {
+  OWN,
+  codeOf,
+  dayKey,
+  mergeDays,
+  monthKey,
+  noneKey,
+  pagedState,
+  readDays,
+  readMore,
+  readNone,
+  withoutRow,
+  type CalendarQuery,
+  type MonthDays,
+  type PagedState,
+  type TicketPages,
+} from "./calendar-read";
+import { CALENDAR_KEY } from "@/lib/api/master-keys";
 import { gridRange } from "./month";
 
-const MONTH_LIMIT = 100;
-const NONE_LIMIT = 50;
-/** 自分で読み直す（窓に戻った・つながり直したで勝手に読まない・失敗を勝手にやり直さない） */
-const OWN = { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
-
-export interface CalendarQuery {
-  scopeId: string | null;
-  year: number;
-  month: number;
-  /** 検索条件の帯の欄（BAND_KEYS の欄だけ・値は URL の字のまま） */
-  band: Readonly<Record<string, string>>;
-  /** 帯の言葉（空ならどちらの読みにも付けない） */
-  q: string;
-}
-
+export type { CalendarQuery } from "./calendar-read";
 export type ReadState<T> = { state: "loading" } | { state: "error"; code: string } | ({ state: "ok" } & T);
 
+/** 期限を動かした行（from は前の期限・無かったなら null） */
+export interface Moved {
+  id: string;
+  from: string | null;
+  to: string;
+}
 export interface CalendarData {
-  month: ReadState<{ rows: readonly ListItem[] }>;
-  none: ReadState<{ rows: readonly ListItem[]; more: boolean }>;
+  month: ReadState<MonthDays>;
+  none: PagedState;
   reloadMonth: () => void;
   reloadNone: () => void;
+  /** 期限なしの続きを読む（失敗の後は「もう一度」） */
+  moreNone: () => void;
+  /** 期限を動かせた：前と後の日だけを読み直す */
+  moved: (m: Moved) => Promise<void>;
+  /** 手元の期限が古かった（ほかの人が先に変えた・消えた）：月・開いている日・期限の無かった行なら期限なしを読み直す */
+  stale: (from: string | null) => void;
 }
 
-/** 口の断りを番号にして投げる（読む側は番号で文を引く） */
-class ReadError extends Error {
-  constructor(readonly code: string) {
-    super(code);
-  }
+/** 途中の読み（動かす前に始めたかもしれない）を捨てて、画面に出ている物だけ読み直す */
+async function fresh(client: QueryClient, queryKey: QueryKey): Promise<void> {
+  await client.cancelQueries({ queryKey });
+  await client.refetchQueries({ queryKey, type: "active" });
 }
-
-const listOf = (data: unknown): ListItem[] => (Array.isArray(data) ? (data as ListItem[]) : []);
-const nextOf = (meta: Record<string, unknown>): string | null =>
-  typeof meta["next_cursor"] === "string" && meta["next_cursor"] ? meta["next_cursor"] : null;
-
-async function readMonth(q: CalendarQuery): Promise<ListItem[]> {
-  const { from, to } = gridRange(q.year, q.month);
-  const base = {
-    view: "all",
-    ...(q.scopeId ? { scope_id: q.scopeId } : {}),
-    ...narrowOf(q),
-    due_from: from,
-    due_to: to,
-    sort: "due_on",
-    limit: MONTH_LIMIT,
-  };
-  const rows: ListItem[] = [];
-  let cursor: string | null = null;
-  do {
-    const r = await call("listTickets", { query: cursor ? { ...base, cursor } : base, screenId: "tickets" });
-    if (!r.ok) throw new ReadError(errorCodeOf(r));
-    rows.push(...listOf(r.data));
-    cursor = nextOf(r.meta);
-  } while (cursor);
-  return rows;
+/** 50 件ずつの一覧から 1 行を外す。読んでいる途中なら捨てて読み直す（古い答えで外した行を戻さない） */
+async function dropRow(client: QueryClient, queryKey: QueryKey, id: string): Promise<void> {
+  const reading = client.isFetching({ queryKey }) > 0;
+  await client.cancelQueries({ queryKey });
+  client.setQueryData<TicketPages>(queryKey, (old) => (old ? withoutRow(old, id) : old));
+  if (reading) await client.refetchQueries({ queryKey, type: "active" });
 }
-
-async function readNone(q: CalendarQuery): Promise<{ rows: ListItem[]; more: boolean }> {
-  const r = await call("listTickets", {
-    query: {
-      view: "all",
-      ...(q.scopeId ? { scope_id: q.scopeId } : {}),
-      ...narrowOf(q),
-      due: "none",
-      done: "false",
-      limit: NONE_LIMIT,
-    },
-    screenId: "tickets",
-  });
-  if (!r.ok) throw new ReadError(errorCodeOf(r));
-  return { rows: listOf(r.data), more: nextOf(r.meta) !== null };
-}
-
-/** 帯の欄と言葉（両方の読みに同じ物を足す） */
-const narrowOf = (q: CalendarQuery): Record<string, string> => {
-  const word = q.q.trim();
-  return { ...q.band, ...(word ? { q: word } : {}) };
-};
-/** 読みの鍵に入れる帯の字（欄の名前の順に並べる＝同じ条件なら同じ鍵） */
-const bandSig = (band: Readonly<Record<string, string>>): string =>
-  Object.keys(band)
-    .sort()
-    .map((k) => `${k}=${band[k] ?? ""}`)
-    .join("&");
-
-const codeOf = (e: unknown): string =>
-  e instanceof ReadError ? e.code : errorCodeOf({ kind: "failed", code: "", status: 0 });
 
 export function useCalendarData(q: CalendarQuery): CalendarData {
+  const client = useQueryClient();
   const { from, to } = gridRange(q.year, q.month);
-  const sig = bandSig(q.band);
   const month = useQuery({
-    queryKey: ["f7-calendar", "month", q.scopeId, from, to, sig, q.q.trim()],
-    queryFn: () => readMonth(q),
+    queryKey: monthKey(q),
+    queryFn: () => readDays(q, from, to),
     ...OWN,
     // 前に見た月へ戻ったときは読み直す（覚えた答えを先に出し、裏で読み直す・K481-UI-003）。全体の既定の 5 秒は使わない
     staleTime: 0,
   });
-  const none = useQuery({
-    queryKey: ["f7-calendar", "none", q.scopeId, sig, q.q.trim()],
-    queryFn: () => readNone(q),
+  const none = useInfiniteQuery({
+    queryKey: noneKey(q),
+    queryFn: ({ pageParam }) => readNone(q, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next,
     ...OWN,
   });
+  /** 今の問い合わせ（送っている間に月や帯が替わっても、答えの後は今の画面の分を直す） */
+  const latest = useRef(q);
+  useEffect(() => {
+    latest.current = q;
+  });
+  /** 日ごとの読み直しの番（続けて動かしたとき、遅れて届いた前の答えで新しい日を上書きしない） */
+  const turn = useRef(0);
+  const turns = useRef<ReadonlyMap<string, number>>(new Map());
+
+  const rereadDays = async (now: CalendarQuery, m: Moved): Promise<void> => {
+    const key = monthKey(now);
+    const grid = gridRange(now.year, now.month);
+    const days = [...new Set([m.from, m.to])].filter((d): d is string => d !== null && d >= grid.from && d <= grid.to);
+    if (days.length === 0) return;
+    // 月を読んでいる途中なら、その答えは動かす前かもしれないので月ごと読み直す
+    if (client.isFetching({ queryKey: key }) > 0 || !client.getQueryData(key)) return fresh(client, key);
+    const mine = ++turn.current;
+    const at = (d: string) => `${JSON.stringify(key)}|${d}`;
+    turns.current = new Map([...turns.current, ...days.map((d) => [at(d), mine] as const)]);
+    try {
+      const parts = await Promise.all(days.map((d) => readDays(now, d, d)));
+      const live = days.flatMap((d, i) => {
+        const part = parts[i];
+        return part && turns.current.get(at(d)) === mine ? [{ d, part }] : [];
+      });
+      client.setQueryData<MonthDays>(key, (old) =>
+        old
+          ? mergeDays(
+              old,
+              live.map((x) => x.d),
+              live.map((x) => x.part),
+            )
+          : old,
+      );
+    } catch {
+      // 日の読みが落ちた：前の格子を黙って残さず、月ごと読み直す（それも落ちたら月の失敗の形と「もう一度」）
+      await client.resetQueries({ queryKey: key });
+    }
+  };
+
   return {
     month: month.data
-      ? { state: "ok", rows: month.data }
+      ? { state: "ok", ...month.data }
       : month.isError
         ? { state: "error", code: codeOf(month.error) }
         : { state: "loading" },
-    none: none.data
-      ? { state: "ok", rows: none.data.rows, more: none.data.more }
-      : none.isError
-        ? { state: "error", code: codeOf(none.error) }
-        : { state: "loading" },
+    none: pagedState(none),
     reloadMonth: () => void month.refetch(),
     reloadNone: () => void none.refetch(),
+    moreNone: () => readMore(none),
+    moved: async (m) => {
+      const now = latest.current;
+      await Promise.all([
+        rereadDays(now, m),
+        dropRow(client, m.from === null ? noneKey(now) : dayKey(now, m.from), m.id),
+        fresh(client, dayKey(now, m.to)),
+      ]);
+    },
+    stale: (was) => {
+      void month.refetch();
+      void fresh(client, [...CALENDAR_KEY, "day"]);
+      if (was === null) void fresh(client, noneKey(latest.current));
+    },
   };
 }

@@ -408,6 +408,26 @@
      "role": "action",
      "endpoint": "POST /api/v1/bridge/probes/:id/result",
      "act": "A09"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/bridge/embedding-model",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/embeddings/take",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/embeddings",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/embedding-queries/take",
+     "act": "A09"
     }
    ],
    "transitions": [

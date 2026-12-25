@@ -1,0 +1,25 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/hooks/embedding.ts",
+    "apps/api/src/features/F3/embedding/**",
+    "packages/db/migrations/20261224120000_bridge_embeddings.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F3/k1613-embedding.test.ts",
+    "packages/db/test/k1613-bridge-embeddings.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/embed/**"
+   ],
+   "tests": [
+    "apps/bridge/test/k1613-model-fetch.test.ts",
+    "apps/bridge/test/k1613-engine.test.ts",
+    "apps/bridge/test/k1613-embed-worker.test.ts"
+   ]
+  }
+ ]
+}

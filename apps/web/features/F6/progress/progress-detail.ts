@@ -25,6 +25,8 @@ export interface ProgressView {
   /** 段の鍵（会社が足した段は null） */
   stageKey: string | null;
   stageName: string;
+  /** 今の段の色の鍵（getTicket の stage.color_key・K-1621）。無ければ null */
+  stageColor: string | null;
   canProgress: boolean;
   canActual: boolean;
   canComplete: boolean;
@@ -61,6 +63,7 @@ export function progressOf(detail: SlotDetail): ProgressView {
     hasStage: stage !== null,
     stageKey: str(stage?.["key"]),
     stageName: str(stage?.["name"]) ?? "",
+    stageColor: str(stage?.["color_key"]),
     canProgress,
     canActual: can?.["actual"] === true,
     canComplete: can?.["complete"] === true,

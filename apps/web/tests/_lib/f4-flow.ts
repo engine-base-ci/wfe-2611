@@ -473,7 +473,7 @@ export const dupCheck = (page: Page, name: string): Locator =>
 export const COPY_LABELS = [
   "本文",
   "担当者・承認する人",
-  "項目（期限・優先度・会社の項目）",
+  "項目（期限・優先度・追加項目）",
   "確認項目",
   "つながり",
 ] as const;

@@ -1,4 +1,4 @@
-# K-1916・K-1917・K-1918 契約に無かった 4 つの口（決める人 2026-12-26 answer=b543761ee967・D-192.11〜D-192.13）
+# K-1916・K-1917・K-1918 契約に無かった 4 つの口（決める人 2026-12-26 answer=b543761ee967・D-192.14〜D-192.16）
 #   acceptMyInvitation：自分に届いた招待を、一覧から合言葉なしで受ける（確認済みのメールと宛先が同じ時だけ・app.join_invitation と同じ確かめ）
 #   createMyWorkspace：ログイン中の人が、名前だけで新しいワークスペースを作る（作った人が管理者・無料から・作ったら切り替わる・上限なし）
 #   setScopeFavorite／unsetScopeFavorite：グループを自分のお気に入りに入れる・外す（自分だけの印・何度押しても同じ）
@@ -12,10 +12,10 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "acceptMyInvitation": ("self", "本人（確かめ済みのログインのメールに届いた、待っている・期限内の招待だけ。合言葉は要らない・D-192.11）", False),
-    "createMyWorkspace": ("self", "ログイン中の本人（名前だけで作る・作った人が管理者・数の上限なし・D-192.12）", False),
-    "setScopeFavorite": ("read", "そのグループを見られる人（自分の印だけ・D-192.13）", False),
-    "unsetScopeFavorite": ("read", "そのグループを見られる人（自分の印だけ・D-192.13）", False),
+    "acceptMyInvitation": ("self", "本人（確かめ済みのログインのメールに届いた、待っている・期限内の招待だけ。合言葉は要らない・D-192.14）", False),
+    "createMyWorkspace": ("self", "ログイン中の本人（名前だけで作る・作った人が管理者・数の上限なし・D-192.15）", False),
+    "setScopeFavorite": ("read", "そのグループを見られる人（自分の印だけ・D-192.16）", False),
+    "unsetScopeFavorite": ("read", "そのグループを見られる人（自分の印だけ・D-192.16）", False),
 }
 
 # 体なし（strict・ほかの欄は 422）／新しいワークスペースは名前だけ

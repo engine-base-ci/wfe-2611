@@ -5,13 +5,14 @@
 //   ② 1 つの取引（app.scope_update）：会社ごとの錠 → 権限 → 直す先 → 名前の重なり → 人 → 名前・色・マネージャー・並びを書く → 証跡
 //   ③ 断りの言葉は replyOf（K-800 の gate.ts）で状態と番号に、直したら 200 { data: ScopeUpdated }（鍵はちょうど 10）
 //   DB が落ちたら 503・E-PAGE-003（何も残らない。ログは場所と例外の種類だけで、名前は出さない）
+import { isColorKey } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
 import type { HookReply } from "../../../../contract/deps.js";
 import { replyOf } from "../gate.js";
 import type { AdminOp } from "../op.js";
 import { dataReply } from "../shape.js";
-import { cleanIds, cleanName, COLORS, LIMITS, SCOPE_KEYS } from "./input.js";
+import { cleanIds, cleanName, LIMITS, SCOPE_KEYS } from "./input.js";
 
 export const ready = true as boolean;
 
@@ -44,8 +45,8 @@ export function parseUpdateScope(
   }
   if (has(input, "color")) {
     const color = input["color"];
-    if (typeof color !== "string" || !(COLORS as readonly string[]).includes(color))
-      return { reply: invalid("E-GRP-005", "color") };
+    // null は「色なし」に戻す（K-1626）
+    if (color !== null && !isColorKey(color)) return { reply: invalid("E-GRP-005", "color") };
     out["color"] = color;
   }
   if (has(input, "position")) {

@@ -1,5 +1,8 @@
 "use client";
 // 届いた依頼の左の列（キャンバス CuRequests）：新しい・聞いている・さばいたものの順。値は props で受け取って描くだけ
+import type { Route } from "next";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Badge } from "@/components/k";
 import { Avatar } from "@/features/F11/clients/parts";
 import "@/features/F11/clients/clients.css";
@@ -75,11 +78,14 @@ export function RequestList({
   current?: string;
   count?: number;
 }) {
+  const here = usePathname();
   const live = rows.filter((r) => r.status !== "done");
   const done = rows.filter((r) => r.status === "done");
-  const item = (r: ReqRow) => (
-    <li key={r.id}>
-      <a className="k-f11q-item" href={`/requests/${r.id}`} aria-current={r.id === current ? "true" : undefined}>
+  const item = (r: ReqRow) => {
+    const href = `/requests/${r.id}`;
+    const at = { className: "k-f11q-item", "aria-current": r.id === current ? ("true" as const) : undefined };
+    const body = (
+      <>
         <Avatar initial={r.initial} />
         <span className="k-f11q-item-main">
           <b>{r.title}</b>
@@ -91,9 +97,23 @@ export function RequestList({
             <Badge tone={TONE[r.status]}>{r.tag ?? TAG[r.status]}</Badge>
           </span>
         </span>
-      </a>
-    </li>
-  );
+      </>
+    );
+    // 今いる道と同じ行を押すのは「読み直す」なので、頁ごと読み直すまま（K-1671）
+    return (
+      <li key={r.id}>
+        {href === here ? (
+          <a {...at} href={href}>
+            {body}
+          </a>
+        ) : (
+          <Link {...at} href={href as Route} prefetch={false}>
+            {body}
+          </Link>
+        )}
+      </li>
+    );
+  };
   return (
     <aside className="k-f11q-list" aria-label="届いた依頼">
       <h2 className="k-f11q-list-title">届いた依頼 ・ {count ?? live.length}</h2>

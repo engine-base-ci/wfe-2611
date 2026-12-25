@@ -43,18 +43,18 @@ afterAll(async () => {
 });
 
 describe("K-468 探す口：チケットの探し方と答えの形", () => {
-  it("K468-API-001 0 件：200・body は { data: [] } だけ（meta も総数も無い）・Cache-Control に private と no-store", async () => {
+  it("K468-API-001 0 件：200・body は { data: [], meta: { mode: lexical } } だけ（総数も続きも無い。meta は言葉だけで探した印の mode だけ・K-1614）・Cache-Control に private と no-store", async () => {
     const w = await world();
     await make(w, { title: "別の題名" });
     const r = await search(f(), w.me, qs("見つからない言葉"));
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ data: [] });
+    expect(await r.json()).toEqual({ data: [], meta: { mode: "lexical" } });
     const cache = r.headers.get("cache-control") ?? "";
     expect(cache).toContain("private");
     expect(cache).toContain("no-store");
   });
 
-  it("K468-API-002 題名の一部で当たる：1 件の鍵はちょうど 5 つ・kind ticket・title は題名・snippet は「番号・段の名前」・url は /tickets/<id>。更新の新しい順", async () => {
+  it("K468-API-002 題名の一部で当たる：1 件の鍵はちょうど 6 つ・kind ticket・title は題名・snippet は「番号・段の名前」・url は /tickets/<id>・color_key は段の色の鍵（K-1621）。更新の新しい順", async () => {
     const w = await world();
     const a = await make(w, { title: "セイコー様 請求書" });
     const b = await make(w, { title: "請求書を送る" });
@@ -63,19 +63,20 @@ describe("K-468 探す口：チケットの探し方と答えの形", () => {
     await setRow(f(), "tickets", b.id, { updated_at: "2026-11-05T00:00:00Z" });
     const h = await ok(w.me, qs("請求書"));
     expect(ids(h)).toEqual([b.id, a.id]);
-    for (const x of h) expect(Object.keys(x).sort()).toEqual(["id", "kind", "snippet", "title", "url"]);
+    for (const x of h) expect(Object.keys(x).sort()).toEqual(["color_key", "id", "kind", "snippet", "title", "url"]);
     const stage = (
-      await f().admin.query<{ n: string }>(
-        "select s.name as n from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1",
+      await f().admin.query<{ n: string; c: string }>(
+        "select s.name as n, s.color_key as c from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1",
         [b.id],
       )
-    ).rows[0]!.n;
+    ).rows[0]!;
     expect(h[0]).toEqual({
       kind: "ticket",
       id: b.id,
       title: "請求書を送る",
-      snippet: `${b.number}・${stage}`,
+      snippet: `${b.number}・${stage.n}`,
       url: `/tickets/${b.id}`,
+      color_key: stage.c,
     });
   });
 

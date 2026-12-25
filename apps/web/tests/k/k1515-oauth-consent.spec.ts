@@ -30,6 +30,8 @@ const CODE = `kmc_${"A".repeat(43)}`;
 const ISS = encodeURIComponent("https://api.kaname.test");
 const ALLOW_TO = `https://claude.ai/api/mcp/auth_callback?code=${CODE}&state=st-1515&iss=${ISS}`;
 const DENY_TO = `https://claude.ai/api/mcp/auth_callback?error=access_denied&state=st-1515&iss=${ISS}`;
+/** 許すの体（K-1601：選ばなければ confirm_mode は ask） */
+const allowBody = (ws: string) => ({ request: REQ, decision: "allow", workspace_id: ws, confirm_mode: "ask" });
 
 const ROLE_OFF = "閲覧のみの役割ではできません";
 const PLAN_OFF = "今のプランでは使えません。ワークスペースの管理者に聞いてください";
@@ -382,7 +384,7 @@ test("K1515-UI-004 全部見る（12）を開くと 12 行が決めた順と説�
     ["知識", "ナレッジを読む・書く・共有する"],
     ["会話", "自分の AI との会話を読む・整理する"],
     ["自分", "知らせ・お知らせ・保存した見方・自分の設定"],
-    ["設定の読み", "グループ・種別・段・項目・会社の設定を読む"],
+    ["設定の読み", "グループ・種別・段・追加項目・会社の設定を読む"],
     ["設定の変更", "設定を作る・直す・人を招く（役割が許すときだけ）"],
   ];
   for (let i = 0; i < want.length; i++) {
@@ -496,7 +498,7 @@ test("K1515-UI-011 許す：体・答え待ちの形・つなぎました・戻�
   await expect(box(page).getByRole("button", { name: "Claude に戻る", exact: true })).toBeVisible();
   // 描いたら location.assign(redirect_to) を 1 回：戻り先の口の記録が 1 つで字のまま同じ（頁は 204 で移らない）
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
+  await expect.poll(() => m.decides).toEqual([allowBody(EB)]);
   await expect(box(page).getByRole("status").filter({ hasText: "Claude をつなぎました" })).toBeVisible();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
 });
@@ -510,7 +512,7 @@ test("K1515-UI-012 2 つで北星デザインを選んで許す：体の workspa
     .check();
   await allowBtn(page).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: KS }]);
+  await expect.poll(() => m.decides).toEqual([allowBody(KS)]);
 });
 
 test("K1515-UI-013 答え待ちの間に 許す を 3 回押しても送るのは 1 回", async ({ page }) => {
@@ -560,7 +562,7 @@ test("K1515-UI-013 許すの答え待ちに 断る を押しても送るのは�
   await expect.poll(() => m.decides.length).toBe(1);
   m.holdDecide.release();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
-  await expect.poll(() => m.decides).toEqual([{ request: REQ, decision: "allow", workspace_id: EB }]);
+  await expect.poll(() => m.decides).toEqual([allowBody(EB)]);
 });
 
 test("K1515-UI-014 断る：体（workspace_id 無し）・つなぎませんでした・戻り先へ", async ({ page }) => {
@@ -646,7 +648,7 @@ test("K1515-UI-018 許すが STEP_UP_REQUIRED：取り直し → 同じ体を 1 
   await dlg.getByRole("button", { name: "確かめる", exact: true }).click();
   await expect.poll(() => m.claude).toEqual([ALLOW_TO]);
   await expect.poll(() => m.stepUps).toEqual([{ password: K363_STEP_PW }]);
-  const body = { request: REQ, decision: "allow", workspace_id: EB };
+  const body = allowBody(EB);
   await expect.poll(() => m.decides).toEqual([body, body]);
 });
 

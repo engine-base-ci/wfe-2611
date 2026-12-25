@@ -2,6 +2,12 @@
 import { expect, test } from "@playwright/test";
 import { admin, bridgeRow, ensureGoalKind, loginAs, noOverflow, PW, signupViaApi, WIDTHS, setupDone } from "./_lib/api";
 import { expectArrived } from "./_lib/arrive";
+import { ownIp } from "./_lib/newcomer";
+
+// ログインの口（signInWithPassword）は 10 回／分／IP（契約の rateLimit・鍵は届く元）。同じ組で続けて流れるほかの spec の画面からのログインと
+//   合わせて上限に当たらないよう、試験ごとに別の届く元にする（_lib/newcomer.ts の ownIp・invite-accept.spec.ts と同じ形。口の答えは作らない。
+//   上限そのものは口の単体の試験が持つ）
+test.beforeEach(({ context }) => ownIp(context, 32));
 
 test("USH-03-001 API クライアント：契約の path で GET し、返った値が画面に出る（プレースホルダ固定でない）。書き込みの後は別 GET で読み直す。4 幅で溢れ 0", async ({
   page,

@@ -1,7 +1,7 @@
 // 会話の固定枠（T-B-33・D-072「会話の固定枠」・D-064.7 で 768 以上に）：768 以上では会話の箱だけを画面の残りの高さにし、吹き出しだけがスクロールする。
 // 段の帯・見出し・右の欄・入力欄は動かない。767 以下は今までどおり流れる。テストの名前に正本の行 ID を持つ（op_gate.py）。本人の本物の Bridge は止めない
 import { expect, test, type Page } from "@playwright/test";
-import { admin, API, hideRealBridge, loginAs, setupStep, signupViaApi } from "../_lib/api";
+import { admin, API, BROWSER_UA, hideRealBridge, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 
 let bridges: AgentBridge[] = [];
@@ -18,7 +18,7 @@ async function longTalk(step: number) {
   await setupStep(u.memberId, step);
   const r = await fetch(`${API}/api/auth-ext/agent/say`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}`, "user-agent": BROWSER_UA },
     body: JSON.stringify({ text: "会社のことを聞いて" }),
   });
   const conv = ((await r.json()) as { data: { conversation_id: string } }).data.conversation_id;
@@ -102,7 +102,7 @@ async function talkWith(memos: string[]) {
   await setupStep(u.memberId, 2);
   const r = await fetch(`${API}/api/auth-ext/agent/say`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}`, "user-agent": BROWSER_UA },
     body: JSON.stringify({ text: "続けて" }),
   });
   const conv = ((await r.json()) as { data: { conversation_id: string } }).data.conversation_id;
@@ -150,7 +150,7 @@ async function talkLong() {
   await setupStep(u.memberId, 2);
   const r = await fetch(`${API}/api/auth-ext/agent/say`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}`, "user-agent": BROWSER_UA },
     body: JSON.stringify({ text: "会社のことを聞いて" }),
   });
   const conv = ((await r.json()) as { data: { conversation_id: string } }).data.conversation_id;

@@ -6,7 +6,7 @@
 //   「承認して送る」「承認する」は確かめの小窓（approve-confirm.tsx・K-229・D-143.4）を開くだけで、口は小窓の主ボタンで呼ぶ
 //   段 6 の画面の葉の差し込み口（K-730・features/F5/more/slots.tsx）：［自分で直す］＝SelfEditActSlot・［止める］＝StopApprovalActSlot・
 //   箱の下に帯の上の知らせ（TicketNotice は band.tsx）・帯の下の 1 行（TicketTrail）・試し打ち（DryRunSlot）・成果物の場所（ArtifactAreaSlot）・確認（ChecksSlot）
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Band, BandCaution, BandLine, Button } from "@/components/k";
 import {
@@ -22,6 +22,7 @@ import { ApproveConfirm } from "./approve-confirm";
 import { ArtifactCard } from "./artifact-card";
 import { jstStamp } from "./complete-model";
 import { ReturnDialog } from "./return-dialog";
+import { settleDecided } from "./settle";
 
 const MSG = {
   waitingMe: "あなたの承認を待っています",
@@ -85,6 +86,7 @@ interface Props {
 
 /** 確かめの小窓の主ボタン：2 回押しでも口は 1 回。答えが来たら（どの答えでも）小窓を閉じてから読み直す */
 function useApprove({ approval, onChanged, onFailed, onStart }: Props) {
+  const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const sending = useRef(false);
@@ -95,6 +97,7 @@ function useApprove({ approval, onChanged, onFailed, onStart }: Props) {
     onStart();
     try {
       const r = await call("approveApproval", { params: { id: approval.id }, body: {}, screenId: "tickets" });
+      settleDecided(qc, "tickets", r); // 左のメニューの数を合わせる（K-1671）
       setConfirming(false);
       if (r.ok) await onChanged();
       else await onFailed(r);

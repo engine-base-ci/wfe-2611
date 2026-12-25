@@ -1,4 +1,4 @@
-// グループを自分のお気に入りに入れる・外す口（K-1918）：setScopeFavorite・unsetScopeFavorite（D-192.13）。
+// グループを自分のお気に入りに入れる・外す口（K-1918）：setScopeFavorite・unsetScopeFavorite（D-192.16）。
 //   入口（op.ts）が先に確かめる：ログイン・上限・道の id の形・strict の体。
 //   DB の関数 app.scope_favorite_set が、見えるグループだけに自分の印を付ける・外す（何度押しても同じ答え）。見えないグループは 404。
 //   DB の失敗は 503・E-PAGE-003

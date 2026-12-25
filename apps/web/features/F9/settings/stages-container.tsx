@@ -5,11 +5,11 @@
 //   足すの断り（E-STG-001・002）は小窓の中の赤字・そのほかの失敗は小窓の上の赤い箱。どれも書いた中身は残し、押し直せる
 import { useEffect, useMemo, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, useNotify } from "@/components/k";
+import { ErrorState, useNotify, type ColorKey } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
 import { BandStack, LoadFailedBox, useOneAtATime } from "./container-parts";
 import { failureCode, type SettingsPanelProps } from "./kinds-container";
-import { trimName, type ToneKey } from "./kinds-shape";
+import { trimName } from "./kinds-shape";
 import { DeleteConfirm, NameColorDialog } from "./settings-dialogs";
 import {
   moveStage,
@@ -69,7 +69,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
 
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState("");
-  const [addTone, setAddTone] = useState<ToneKey>("indigo");
+  const [addTone, setAddTone] = useState<ColorKey>("indigo");
   const [addError, setAddError] = useState<string | undefined>();
   const [addNotice, setAddNotice] = useState<string | undefined>();
   const [addBusy, setAddBusy] = useState(false);
@@ -234,6 +234,7 @@ export function StagesContainer({ onForbidden }: SettingsPanelProps) {
         title="状態を足す"
         name={addName}
         tone={addTone}
+        lookKind="stage"
         toneName="new_stage_tone"
         nameError={addError}
         notice={addNotice}

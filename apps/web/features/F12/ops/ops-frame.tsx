@@ -9,7 +9,7 @@
 //   印が無い（印 kaname.token が無いときも）・caps を持たない古い印ならメニューの所に棒。待つ間の本文は棒で、頁は答えの後に描く（頁の口を答えの前に呼ばない）
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { LoadingBody } from "@/components/k";
+import { PageLoading } from "@/components/k";
 import { routeOf } from "@/components/k/route-of";
 import type { Crumb } from "@/components/k/shell";
 import { getToken } from "@/lib/api/client";
@@ -108,7 +108,8 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
   if (r?.kind === "login" || r?.kind === "setup") return null;
   const screen = opsScreenOf(path);
   const name = session?.user.name || session?.user.email || "";
-  const operator = { name, initial: name.slice(0, 1) };
+  // 丸の色は人の id から決まる。答えの前も残した印の member_id で塗る（別の色からのちらつきを出さない・K-1690）
+  const operator = { name, initial: name.slice(0, 1), ...(kept ? { id: kept.member_id } : {}) };
   // 残した前回のできること（印あり・caps ありのときだけ・D-192.3）
   const keptCaps = kept?.caps;
   if (shell.isPending)
@@ -121,11 +122,11 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
         hrefs={OPS_HREFS}
         show={opsNavShow(keptCaps)}
       >
-        <LoadingBody />
+        <PageLoading />
       </OpsShell>
     ) : (
       <OpsShell pending screen={screen} crumbs={[]} operator={operator} hrefs={OPS_HREFS}>
-        <LoadingBody />
+        <PageLoading />
       </OpsShell>
     );
   // 答えのできることが有ればそれで出し数の印は答えの数、無ければ残した前回のできること（数の印なし）、それも無ければ棒（D-192.1・D-192.3）

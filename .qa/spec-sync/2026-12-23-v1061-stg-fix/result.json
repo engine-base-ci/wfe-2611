@@ -1,0 +1,62 @@
+{
+ "status": "PASS（A・B・C・D・F・G・H・T・P・L すべて緑）",
+ "written_by": "spec_sync_record.py write",
+ "executed_at": "2026-12-23T21:28:32",
+ "change": "版 v1.0.6.1 の STG の直し（PR #236）の全部の CI（回 51318811121）の赤「決定ログの後に spec-sync を流していない」の直し。#235 で決定ログ（D-140.1 ほか）が変わった後の木 83fd2ddbfe で spec-validator.py --json-output を流した出力をそのまま payload にした",
+ "audit_executed_at": "2026-12-23T12:28:11Z",
+ "checks": [
+  {
+   "tier": "A",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.A"
+  },
+  {
+   "tier": "B",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.B"
+  },
+  {
+   "tier": "C",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.C"
+  },
+  {
+   "tier": "D",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.D"
+  },
+  {
+   "tier": "F",
+   "status": "pass",
+   "detail": "--payload ssv.json・tier_f_downstream_coverage"
+  },
+  {
+   "tier": "G",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.G"
+  },
+  {
+   "tier": "H",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.H"
+  },
+  {
+   "tier": "T",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.T"
+  },
+  {
+   "tier": "P",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.P"
+  },
+  {
+   "tier": "L",
+   "status": "pass",
+   "detail": "--payload ssv.json・external_tiers.L"
+  }
+ ],
+ "sources_sha256": {
+  "01_hearing/決定ログ_進行中.md": "1a79774b9d4297bb053adfd80d364bbfdddc84cf7660534e6801dd57c6b25002"
+ }
+}

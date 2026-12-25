@@ -26,7 +26,7 @@ test.use({ timezoneId: "Asia/Tokyo" });
 const ALL = "/tickets?view=all";
 const NOW = "2026-11-02T10:00:00+09:00";
 const lastOf = (xs: readonly URLSearchParams[]) => queryOf(xs[xs.length - 1] ?? new URLSearchParams());
-const ms = (p: Page) => field(p, "節目");
+const ms = (p: Page) => field(p, "マイルストーン");
 
 /** マスタの答えが届き（route.fulfill の後）、その答えを受けた描画を 2 コマ待つ（読む前と同じ形の確かめを、答えの後に見るため） */
 async function afterAnswer(page: Page, k: MilestoneListMock) {
@@ -79,7 +79,7 @@ test("K1495-UI-001 一覧の帯の節目は押せる形で、開くと「すべ�
   await expect(opts).toHaveCount(4);
   const names = ["すべて", "12 月の締め", "保守契約の更新", "新年度の準備"];
   for (const [i, name] of names.entries()) await expect(opts.nth(i), name).toContainText(name);
-  await expect(opts.nth(1).locator("svg.k-face-icon")).toBeVisible();
+  await expect(opts.nth(1).locator("svg.k-color-tag-icon")).toBeVisible();
   await expect(opts.nth(1)).toContainText("12/25");
   await expect(opts.nth(2)).toContainText("01/15");
   await page.keyboard.press("Escape");
@@ -228,7 +228,7 @@ test("K1495-UI-013 保存した見方：グループの一覧で節目を絞っ�
   const bodies = await mockSaveView(page);
   await expect(ms(page)).toContainText("12 月の締め");
   await saveBtn(page).click();
-  await expect(dlg(page).getByRole("list", { name: "条件", exact: true })).toContainText("節目：12 月の締め");
+  await expect(dlg(page).getByRole("list", { name: "条件", exact: true })).toContainText("マイルストーン：12 月の締め");
   await dlg(page).getByRole("textbox", { name: "名前", exact: true }).fill("12 月の締めの分");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);

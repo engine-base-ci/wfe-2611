@@ -48,7 +48,7 @@ export const ROW_EXEMPT_FIELDS = {
     id: "道の :id は行き先のワークスペース（tenants の id）で、tenant_memberships の行の id ではない（/api/v1/me/workspaces の :id の表の対応は抜ける口 leaveWorkspace の物）。入口の行の確かめを行の守りの中で読むと、今いない会社の id はどれも 404 になり切り替えられない。行き先が同じログインの有効な人の会社かの確かめは DB の関数 app.me_switch_workspace（tenant_memberships.auth_user_id・status・members・tenants）と契約の uuid の確かめが持つ（K-851）",
   },
   acceptMyInvitation: {
-    id: "道の :id は別の会社の招待（invitations の id）。入口の行の確かめを行の守りの中で読むと、今いる会社の外の招待はどれも見えず 404 になり受けられない。自分宛て（確かめ済みのログインのメールと宛先が同じ）・待っている・期限内かの確かめは DB の関数 app.me_accept_invitation（app.join_invitation を呼ぶ）と契約の uuid の確かめが持つ（K-1916・D-192.11）",
+    id: "道の :id は別の会社の招待（invitations の id）。入口の行の確かめを行の守りの中で読むと、今いる会社の外の招待はどれも見えず 404 になり受けられない。自分宛て（確かめ済みのログインのメールと宛先が同じ）・待っている・期限内かの確かめは DB の関数 app.me_accept_invitation（app.join_invitation を呼ぶ）と契約の uuid の確かめが持つ（K-1916・D-192.14）",
   },
   leaveWorkspace: {
     id: "道の :id は抜ける会社（tenants の id）で、tenant_memberships の行の id ではない（/api/v1/me/workspaces の :id の表の対応は表の名前のためだけ）。入口の行の確かめを行の守りの中で読むと、どの会社の id も行が見つからず 404 になり抜けられない。入っていない・抜けた・無い・別の人の会社を同じ 404 にするのは DB の関数 app.me_leave（app.me_rows・同じログインの行）と契約の uuid の確かめが持つ（K-838・統合の枝の直し）",

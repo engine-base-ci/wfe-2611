@@ -76,7 +76,7 @@ export interface DetailField {
   field_type: FieldType;
   required: boolean;
   description: string | null;
-  options: { id: string; name: string; position: number }[];
+  options: { id: string; name: string; position: number; color_key?: string }[];
   position: number;
   value: unknown;
 }

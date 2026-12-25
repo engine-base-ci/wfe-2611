@@ -66,15 +66,24 @@ describe("道具の形（tools/list と道具のファイル）", () => {
     for (const n of READS) expect((await p(n)).properties).toEqual({});
     const cs = await p("create_ticket_stage");
     expect([...(cs.required ?? [])].sort()).toEqual(["color_key", "name"]);
+    // 選べる色 16（K-1620・契約の COLOR_KEYS と同じ並び）
     expect(cs.properties["color_key"]!["enum"]).toEqual([
-      "indigo",
-      "teal",
-      "amber",
+      "gray",
+      "brown",
+      "red",
       "coral",
+      "orange",
+      "amber",
       "sage",
-      "plum",
-      "lavender",
+      "green",
+      "teal",
       "teal-light",
+      "blue",
+      "indigo",
+      "violet",
+      "lavender",
+      "plum",
+      "pink",
     ]);
     expect(cs.properties["name"]!["type"]).toBe("string");
     expect((await p("update_ticket_stage")).required).toEqual(["id"]);
@@ -84,17 +93,26 @@ describe("道具の形（tools/list と道具のファイル）", () => {
     const cp = await p("create_ticket_priority");
     expect([...(cp.required ?? [])].sort()).toEqual(["color_key", "dir", "name"]);
     expect(cp.properties["dir"]!["enum"]).toEqual(["up2", "up", "flat", "down"]);
+    // 優先度は 16 と、今の版だけ受ける前の名前 danger・neutral（口が red・gray にして保存する）
     expect(cp.properties["color_key"]!["enum"]).toEqual([
+      "gray",
+      "brown",
+      "red",
+      "coral",
+      "orange",
+      "amber",
+      "sage",
+      "green",
+      "teal",
+      "teal-light",
+      "blue",
+      "indigo",
+      "violet",
+      "lavender",
+      "plum",
+      "pink",
       "danger",
       "neutral",
-      "indigo",
-      "teal",
-      "amber",
-      "coral",
-      "sage",
-      "plum",
-      "lavender",
-      "teal-light",
     ]);
     expect(cp.properties["reason_required"]!["type"]).toBe("boolean");
     expect(Object.keys((await p("update_ticket_priority")).properties).sort()).toEqual([
@@ -107,7 +125,7 @@ describe("道具の形（tools/list と道具のファイル）", () => {
     expect(Object.keys((await p("delete_ticket_priority")).properties).sort()).toEqual(["id", "move_to"]);
     const cm = await p("create_ticket_milestone");
     expect([...(cm.required ?? [])].sort()).toEqual(["due_on", "name"]);
-    expect(Object.keys(cm.properties).sort()).toEqual(["description", "due_on", "name"]);
+    expect(Object.keys(cm.properties).sort()).toEqual(["color_key", "description", "due_on", "name"]);
     const dm = await p("delete_ticket_milestone");
     expect(Object.keys(dm.properties).sort()).toEqual(["clear", "id", "move_to"]);
     expect(dm.properties["clear"]!["type"]).toBe("boolean");
@@ -218,7 +236,7 @@ describe("段（状態）の道具", () => {
     expect(tc[0]!.payload["via"]).toBe("claude");
     expect(tc[0]!.payload["operations"]).toEqual([{ operation_id: "createTicketStage", status: 201 }]);
   });
-  it("K1540-API-009 create_ticket_stage の断り：21 字の名前は口の 422（本文に name）・8 色の外（danger）は口を呼ばず「入力を直してください：color_key」・同じ名前は 409 E-STG-001・どれも isError で段は増えず道具の記録も無い", async () => {
+  it("K1540-API-009 create_ticket_stage の断り：21 字の名前は口の 422（本文に name）・16 色の外（danger）は口を呼ばず「入力を直してください：color_key」・同じ名前は 409 E-STG-001・どれも isError で段は増えず道具の記録も無い", async () => {
     const w = await fresh();
     const n0 = (await stages(w)).length;
     const long = await call(w.admin, "create_ticket_stage", { name: "あ".repeat(21), color_key: "teal" });
@@ -327,7 +345,7 @@ describe("優先度の道具", () => {
     const m = await call(w.member, "list_ticket_priorities");
     expect((m.data as { ticket_count: number | null }[]).every((x) => x.ticket_count === null)).toBe(true);
   });
-  it("K1540-API-017 create_ticket_priority：名前・色・印・理由の必須が入る・key はサーバーが決め high・mid・low でない・口の証跡 ticket_priority.create（本人）", async () => {
+  it("K1540-API-017 create_ticket_priority：名前・色（前の名前 danger は red で保存・K-1620）・印・理由の必須が入る・key はサーバーが決め high・mid・low でない・口の証跡 ticket_priority.create（本人）", async () => {
     const w = await fresh();
     const r = await call(w.admin, "create_ticket_priority", {
       name: "最優先",
@@ -344,7 +362,7 @@ describe("優先度の道具", () => {
       dir: string;
       reason_required: boolean;
     };
-    expect([made.name, made.color_key, made.dir, made.reason_required]).toEqual(["最優先", "danger", "up2", true]);
+    expect([made.name, made.color_key, made.dir, made.reason_required]).toEqual(["最優先", "red", "up2", true]);
     expect(["high", "mid", "low"]).not.toContain(made.key);
     expect((await prios(w)).some((x) => x.id === made.id)).toBe(true);
     expect(

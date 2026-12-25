@@ -36,7 +36,7 @@ F = {("MbTalk", "高本のAI"): "MbAI.dc.html"}
 B = [  # ボタン → 行き先（文字が同じとき）
  ("高 ▾", "TopMe.dc.html", None), ("3", "StOverlay.dc.html", "知らせ（"), ("1", "StOverlay.dc.html", "知らせ（"),
  ("＋ グループ", "EdGroup.dc.html", None), ("表示設定", "LsView.dc.html", None), ("表示設定（列）", "LsView.dc.html", None), ("検索条件を保存", "LsSave.dc.html", None), ("まとめて操作", "LsBulk.dc.html", None),
- ("開始・期限が無い 4 件", "GtNoDate.dc.html", None), ("決めた履歴", "ApHistory.dc.html", None), ("AI と話して作る", "StCreateAi.dc.html", None), ("自分で書く", "Create.dc.html", None), ("過去のチケットから複製", "TdDuplicate.dc.html", None),
+ ("期限なし 4 件", "GtNoDate.dc.html", None), ("決めた履歴", "ApHistory.dc.html", None), ("AI と話して作る", "StCreateAi.dc.html", None), ("自分で書く", "Create.dc.html", None), ("過去のチケットから複製", "TdDuplicate.dc.html", None),
  ("＋ プランを足す", "OpPlanEdit.dc.html", None), ("書き直す", "OpNoticeNew.dc.html", None), ("PDF を大きく見る", "TdPreview.dc.html", None), ("＋ 覚えさせる", "EdTeach.dc.html", None), ("覚えさせる", "EdTeach.dc.html", None),
  ("いまの様子を見る", "https://status.kaname.example", None), ("いまの様子（運営の知らせ）", "https://status.kaname.example", None), ("ほかの項目（7）を開く", "TicketDetail.dc.html", None),
 ]

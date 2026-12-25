@@ -3,13 +3,13 @@
 //   直す・並びの小窓を開くたびに 1 回読む（自分では読み始めない・reload を入れ物が呼ぶ）
 import { useQuery } from "@tanstack/react-query";
 import { call, type CallErr } from "@/lib/api/call";
-import type { GroupTone } from "./group-dialogs";
 
 export interface ScopeRow {
   id: string;
   name: string;
   ticket_prefix: string;
-  color: GroupTone;
+  /** 保存されている色の鍵のまま（無ければ null＝色なし）。見え方は colorOf・直すときはこの値と比べる */
+  color: string | null;
   parent_id: string | null;
   layer: { id: string; label: string } | null;
   position: number;
@@ -17,9 +17,7 @@ export interface ScopeRow {
   member_count: number;
 }
 
-const TONES: readonly GroupTone[] = ["teal", "plum", "indigo", "amber", "coral", "sage"];
-
-/** 口の答え → 行（足りない鍵は空で埋める・色が 6 つの外なら teal） */
+/** 口の答え → 行（足りない鍵は空で埋める・色は保存されている値のまま） */
 export function scopesOf(rows: readonly Partial<ScopeRow>[] | null | undefined): ScopeRow[] {
   return (rows ?? [])
     .filter((r): r is Partial<ScopeRow> & { id: string } => Boolean(r.id))
@@ -27,7 +25,7 @@ export function scopesOf(rows: readonly Partial<ScopeRow>[] | null | undefined):
       id: r.id,
       name: r.name ?? "",
       ticket_prefix: r.ticket_prefix ?? "",
-      color: TONES.includes(r.color as GroupTone) ? (r.color as GroupTone) : "teal",
+      color: r.color ?? null,
       parent_id: r.parent_id ?? null,
       layer: r.layer ?? null,
       position: r.position ?? 0,

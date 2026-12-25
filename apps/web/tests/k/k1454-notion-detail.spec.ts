@@ -37,7 +37,7 @@ const ORDER = [
   "期限",
   "開始日",
   "予定時間",
-  "節目",
+  "マイルストーン",
   "グループ",
   "親",
   // 会社の項目（detail-body-mock の COMPANY・並びの順）
@@ -90,7 +90,7 @@ test("K1454-UI-002 属性の並び：行の名前の順（状態・担当者・�
   // 値の欄が選ぶ欄（K-1458）になると欄の隠した名前も値の所の字に入るので、含むかで見る
   await expect(propValue(page, "グループ")).toContainText("営業（EG）");
   // 節目は K-1458 の選ぶ欄（CS-H の節目・answer=64c4dc682019）。値の字は節目の葉が決めるので、行が在ることだけを見る
-  await expect(propValue(page, "節目")).toHaveCount(1);
+  await expect(propValue(page, "マイルストーン")).toHaveCount(1);
   await expect(props(page).getByText("実績時間", { exact: true })).toHaveCount(0);
 });
 

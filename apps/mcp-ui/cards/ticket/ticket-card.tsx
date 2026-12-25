@@ -2,9 +2,8 @@
 //   値は 5 つ（状態・担当・期限・確認項目・最後の更新）・下の操作 2 つ（Kaname で開く／Claude に頼む）。色・字は Claude の変数だけ（K-1519 の theme.css）。
 //   字は React の字の差し込みだけで出す（HTML を作らない）。data-card-state は チケットの md の「もと → data-card-state」の表だけで決める。
 import type { ReactElement } from "react";
-import { Badge } from "@/components/k/badge";
+import { ColorTag } from "@/components/k/color-tag";
 import { Acts, Card, CardHead, CardSkel, CardState, Facts, type Act } from "../../lib/parts";
-import { stageTone } from "../list/model";
 import { TICKET_TEXT, sentText, type OffReason, type TicketView } from "./ticket-shape";
 import { useTicketCard, type CardModel, type TicketCardPress } from "./use-ticket-card";
 
@@ -49,7 +48,7 @@ function TicketFacts({ view }: { view: TicketView }): ReactElement {
   return (
     <Facts
       items={[
-        { label: "状態", value: <Badge tone={stageTone(view.stageKey, view.stageName)}>{view.stageName}</Badge> },
+        { label: "状態", value: <ColorTag color={view.stageColor}>{view.stageName}</ColorTag> },
         { label: "担当", value: view.assignee },
         { label: "期限", value: <span data-late={view.late ? "" : undefined}>{view.due}</span> },
         { label: "確認項目", value: view.specs },

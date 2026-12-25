@@ -27,9 +27,11 @@ export interface DuplicateHowProps {
   lead?: ReactNode;
   /** 元を選ぶ小窓を開く前に通す（作る面が書きかけを確かめる・K-1471）。無ければすぐ開く */
   beforeOpen?: (open: () => void) => void;
+  /** 押せない（作る面の読み込み中・CreateHead の loading） */
+  disabled?: boolean;
 }
 
-export function DuplicateHow({ lead, beforeOpen }: DuplicateHowProps = {}): ReactNode {
+export function DuplicateHow({ lead, beforeOpen, disabled = false }: DuplicateHowProps = {}): ReactNode {
   const search = useTicketSearch();
   const [pickOpen, setPickOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -72,7 +74,11 @@ export function DuplicateHow({ lead, beforeOpen }: DuplicateHowProps = {}): Reac
   });
   return (
     <>
-      <CreateHow onDuplicate={() => (beforeOpen ? beforeOpen(openPick) : openPick())} {...(lead ? { lead } : {})} />
+      <CreateHow
+        onDuplicate={() => (beforeOpen ? beforeOpen(openPick) : openPick())}
+        disabled={disabled}
+        {...(lead ? { lead } : {})}
+      />
       <DuplicatePickDialog
         open={pickOpen}
         query={search.text}

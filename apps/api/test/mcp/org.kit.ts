@@ -38,6 +38,8 @@ export interface OrgToolsKit extends AdminHarness {
   api: (p: Person, method: string, path: string, body?: unknown) => Promise<{ status: number; body: J }>;
   /** その会社の記録 mcp.tool_call のうち、道具の名前（target_id）の行（payload つき） */
   mcpAudits: (tenantId: string, tool: string) => Promise<J[]>;
+  /** その人の鍵の確かめのしかた（K-1601・つなぎの confirm_mode）を替える。既定は ask */
+  confirmMode: (p: Person, mode: "ask" | "all") => Promise<void>;
 }
 
 /** toolFiles：apps/api/src/mcp/tools/ の下の名前（拡張子なし）。hooks：apps/api/src/hooks/ の下の名前（拡張子なし） */
@@ -158,5 +160,8 @@ export function setupOrgTools(o: { toolFiles: readonly string[]; hooks: readonly
       "select actor_member_id, payload from audit_events where tenant_id = $1 and action = 'mcp.tool_call' and target_id = $2 order by occurred_at",
       [tenantId, tool],
     );
+  h.confirmMode = async (p, mode) => {
+    (await worldOf(p)).setConfirmMode(p, mode);
+  };
   return h;
 }

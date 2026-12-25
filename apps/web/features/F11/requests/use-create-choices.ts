@@ -4,6 +4,8 @@
 //   自分ではやり直さない（読めないときは小窓の「もう一度」で）
 import { useQuery } from "@tanstack/react-query";
 import { call } from "@/lib/api/call";
+import { MEMBER_NAMES_FRESH_MS, REQUEST_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
+import { USABLE_MEMBERS_QUERY, usablePeople } from "@/lib/api/usable-members";
 import { ONCE, SCOPES_KEY, readScopes } from "@/features/F4/create-ticket/ticket-shell";
 import { RequestCallError, SCREEN } from "./use-requests";
 
@@ -23,31 +25,25 @@ export interface CreateChoices {
   retryScopes: () => void;
 }
 
-const MEMBERS_KEY = ["k930", "members"] as const;
-
-interface MemberRow {
-  id: string;
-  display_name: string;
-  deleted_at?: string | null;
-  suspended_at?: string | null;
-  kind_id?: string;
-  role_id?: string | null;
-}
-
 async function readMembers(): Promise<Choice[]> {
-  const r = await call("listMembers", { query: { limit: 200 }, screenId: SCREEN });
+  const r = await call("listMembers", { query: USABLE_MEMBERS_QUERY, screenId: SCREEN });
   if (!r.ok) throw new RequestCallError(r);
-  // 担当に選べるのは、抜けていない・止められていない会社の人だけ（段 4 の作る画面と同じ）。ゲスト（役 requester・K-918）は会社の人でないので外す
-  return (r.data as unknown as MemberRow[])
-    .filter((m) => !m.deleted_at && !m.suspended_at && (m.kind_id ?? "human") === "human" && m.role_id !== "requester")
-    .map((m) => ({ id: m.id, name: m.display_name }));
+  // 担当に選べるのは、抜けていない・止められていない会社の人だけ（段 4 の作る画面と同じ・口が切る前に絞る・K-1676）。ゲスト（役 requester・K-918）は会社の人でないので外す
+  return usablePeople(r.data).map((m) => ({ id: m.id, name: m.display_name }));
 }
 
+/** 前に読めた物があれば、読み直しに失敗してもそれで選べる */
 const stateOf = (q: { isError: boolean; data: unknown }): ChoicesState =>
-  q.isError ? "failed" : q.data === undefined ? "loading" : "ok";
+  q.data !== undefined ? "ok" : q.isError ? "failed" : "loading";
 
 export function useCreateChoices(open: boolean): CreateChoices {
-  const members = useQuery({ queryKey: MEMBERS_KEY, queryFn: readMembers, enabled: open, ...ONCE });
+  const members = useQuery({
+    queryKey: REQUEST_MEMBER_NAMES_KEY,
+    queryFn: readMembers,
+    enabled: open,
+    ...ONCE,
+    staleTime: MEMBER_NAMES_FRESH_MS,
+  });
   const scopes = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes(SCREEN), enabled: open, ...ONCE });
   const writable = new Set(scopes.data?.writable ?? []);
   return {

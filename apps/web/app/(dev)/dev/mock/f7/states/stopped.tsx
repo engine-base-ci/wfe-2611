@@ -9,6 +9,7 @@ import { DocTools, Prose, Shell, Toaster, useNotify, type Crumb, type Group } fr
 import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
+import { sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { CheckTable } from "@/features/F5/approve-complete/check-table";
 import { DeleteChildrenDialog, DeletePreview, UndoToast, type DeletePreviewData } from "@/features/F7/delete/views";
@@ -21,7 +22,7 @@ import type { MockEntry } from "../types";
 
 // ---------------------------------------------------------------- 見本の値（キャンバス StFailed・TdDelete の EG-128 と同じ顔ぶれ）
 const WHO = "高本のAI";
-const KIND = { name: "タスク", color: "#22345C" };
+const KIND = { name: "タスク", ...sampleKind("タスク") };
 const GROUPS: Group[] = [
   { code: "EG", name: "営業", href: "/tickets?scope=eg", pending: true, tone: "teal" },
   { code: "JD", name: "受託開発", href: "/tickets?scope=jd", pending: true, tone: "plum" },
@@ -202,7 +203,7 @@ function Detail({ theme, t, viewer = "takamoto", band, more, dialog }: DetailPro
                 due_on: t.due_on,
               }}
               kind={KIND}
-              stage={t.stage}
+              stage={{ ...t.stage, ...sampleStage(t.stage.name) }}
             />
             <header className="k-page-head">
               <div className="k-detail-title">
@@ -362,8 +363,8 @@ const row = (
   id: `t${i}`,
   number,
   title,
-  kind: { id: "k1", name: "タスク" },
-  stage: { id: `s${i}`, ...stage },
+  kind: { id: "k1", ...KIND },
+  stage: { id: `s${i}`, ...stage, ...sampleStage(stage.name) },
   assignee: { id: `u${i}`, display_name: who },
   delegated_to_clone: false,
   due_on: due,

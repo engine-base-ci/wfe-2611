@@ -1,5 +1,5 @@
 // Markdown を貼ると変換する拡張（K-568・Tiptap）。クリップボードが text/plain だけ（text/html が無い）で Markdown らしいときだけ、
-//   markdown.ts で文書の木にして 1 回の変更として差し込む（Ctrl／⌘+Z 1 回で貼る前に戻る）。
+//   @kaname/contracts/markdown（画面と API が同じ変換を使う・K-1609）で文書の木にして 1 回の変更として差し込む（Ctrl／⌘+Z 1 回で貼る前に戻る）。
 //   上限（深さ・大きさ）を超える・貼った後の文書が通らないなら、貼らずに onNotice を呼ぶ（書いてある文書は変えない）。
 //   text/html を持つ貼り付け・Markdown らしくない文・コードの囲みの中は、Tiptap の既定の貼り付けに任せる（K-567 の掃除を通る）。貼った文は外へ送らない
 import { Extension } from "@tiptap/core";
@@ -8,8 +8,8 @@ import { Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { validateDoc } from "@kaname/contracts";
+import { looksLikeMarkdown, markdownToDoc } from "@kaname/contracts/markdown";
 import { fromEditorJson, toEditorContent } from "./convert";
-import { looksLikeMarkdown, markdownToDoc } from "./markdown";
 
 export type PasteNotice = "paste-too-big";
 export interface PasteMarkdownOptions {

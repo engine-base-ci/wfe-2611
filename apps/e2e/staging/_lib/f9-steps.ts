@@ -397,8 +397,8 @@ export async function addStage(page: Page, name: string): Promise<number> {
 }
 /** 項目を足す（1 行の型・必須・出す種別は 1 つだけ）。足す口の答えの番号を返す */
 export async function addField(page: Page, name: string, onlyKind: string): Promise<number> {
-  await page.getByRole("button", { name: "項目を足す", exact: true }).first().click();
-  const d = page.getByRole("dialog", { name: "項目を足す", exact: true });
+  await page.getByRole("button", { name: "追加項目を足す", exact: true }).first().click();
+  const d = page.getByRole("dialog", { name: "追加項目を足す", exact: true });
   await expect(d).toBeVisible();
   await d.getByRole("textbox", { name: "名前", exact: true }).fill(name);
   await d.getByRole("checkbox", { name: /^必須にする/ }).check();

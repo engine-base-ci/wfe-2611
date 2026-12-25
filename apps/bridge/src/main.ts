@@ -23,6 +23,9 @@ import { bridgeEnv } from "./env";
 import { channelOf, DEV_PORT, PROD_PORT, targetOf } from "./channel";
 import { BRIDGE_UA, windowUa } from "./ua";
 import { statusOf, type Status } from "./status";
+import { defaultBackends } from "./embed/backends";
+import { createEngine } from "./embed/engine";
+import { startEmbedWorker, type EmbedWorker } from "./embed/worker";
 
 const run = promisify(execFile);
 /** 開発用か本番か（配布物かどうか・D-191.3）。つなぎ先・口・保存場所・名前を分ける。本番の組み込みは package.json の kaname の欄（配る道が書く） */
@@ -58,6 +61,8 @@ const BROWSERS: readonly Browser[] = ["chrome", "dedicated", "off"];
 let updater: Updater | null = null;
 let loop: LoopState = { alive: false, lastBeatAt: null, working: null, lastError: null, verify: null };
 let loopCtl: LoopControl | null = null;
+/** 本人の PC で検索の埋め込みを作る仕事（K-1613）。今の仕事の列とは別の道 */
+let embedWorker: EmbedWorker | null = null;
 /** この PC の口を開けなかった訳（EADDRINUSE など）。窓に出す */
 let portError: string | null = null;
 const readState = (): State => {
@@ -171,6 +176,7 @@ async function selfCheck(): Promise<Check[]> {
   });
   out.push(browserCheck(readState().browser ?? "chrome", chrome, chromeState(), findPlaywrightMcp() !== null));
   out.push({ name: "Kaname につながる", ok: await reachable(), detail: API_BASE });
+  if (embedWorker) out.push(embedWorker.health()); // 検索のモデル（K-1613）：まだ配られていない・使える・この PC では動かせない
   out.push({
     name: "資格情報を直接読まない",
     ok: true,
@@ -367,6 +373,28 @@ void app.whenReady().then(() => {
       pushStatus();
     },
   });
+  // 検索の埋め込みを本人の PC で作る（K-1613・D-193.4）。モデルは Kaname が配る先を返すまで受け取らない。重い部品は最初に作る時まで読み込まない
+  // 同じ記録を続けて書かない（「まだ配られていません」は聞き直すたびに来る）
+  let lastEmbedNote = "";
+  const embedNote = (t: string): void => {
+    if (t === lastEmbedNote) return;
+    lastEmbedNote = t;
+    console.warn(`[embed] ${t}`);
+  };
+  if (API_BASE)
+    embedWorker = startEmbedWorker({
+      apiBase: API_BASE,
+      token: () => readState().sessionId ?? null,
+      dir: join(app.getPath("userData"), "models"),
+      makeEngine: (m) =>
+        createEngine({
+          backends: defaultBackends(),
+          dim: m.dim,
+          model: { dir: m.dir, key: m.key, dtype: m.dtype },
+          onNote: embedNote,
+        }),
+      onNote: embedNote,
+    });
   createWindow();
   // 新しい版は自分で受け取り、指紋を確かめて、仕事をしていない間に入れ替える（顧客は何もしない・D-109）
   updater = startUpdater({

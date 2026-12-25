@@ -25,7 +25,7 @@ export interface CreateLink {
   /** 「EG-097」など（画面に出すだけ・送らない） */
   number: string;
   title: string;
-  stage?: { key: string | null; name: string };
+  stage?: { key: string | null; name: string; color_key?: string | null };
 }
 
 /** つながり（K-580）：「＋ つながりを足す」 */

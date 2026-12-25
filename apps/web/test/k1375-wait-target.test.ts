@@ -168,7 +168,7 @@ describe("K-1375 待つ的と ?do= の小窓の確かめ", () => {
     const i = text.indexOf('test("K820-UI-002');
     const body = text.slice(i, text.indexOf("\ntest(", i + 10));
     const r = body.indexOf("await page.reload();");
-    const zero = body.indexOf("await expect(moveDlg(page)).toHaveCount(0);", r);
+    const zero = body.indexOf("await expect(alsoDlg(page)).toHaveCount(0);", r);
     expect(r).toBeGreaterThan(0);
     expect(zero).toBeGreaterThan(r);
     const between = body.slice(r, zero);

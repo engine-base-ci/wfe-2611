@@ -21,7 +21,6 @@ import yaml
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 MAP = ROOT / "spec-dependencies.yaml"
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 README = "05_flow/build_api.d/README.md"
 ACTS = "scripts/ci/api_no_endpoint_acts.json"
 GRAND = ["scripts/ci/body_append_grandfather.json", "scripts/ci/body_append_grandfather_build_api.json"]
@@ -62,16 +61,11 @@ class LayerRowsTest(unittest.TestCase):
         self.assertIn("api_no_endpoint_acts.json", text("scripts/ci/api_gate.py"))
 
     def test_K1321_LAY_003_grandfather_ledgers_run_in_g74(self) -> None:
-        wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        runs = [str(s.get("run") or "") for j in (wf.get("jobs") or {}).values() for s in (j or {}).get("steps") or []
-                if str(s.get("name", "")).startswith("G74 ")]
-        self.assertTrue(runs, "workflow に G74 の段が無い")
         gate = text("scripts/ci/body_append_gate.py")
         for f in GRAND:
             r = row(f)
             self.assertEqual(str(r.get("check")), G74_CHECK, f)
             self.assertEqual(str(r.get("elsewhere")), "G74", f)
-            self.assertTrue(any(G74_CHECK in run for run in runs), "G74 の段がこの命令を流していない")
             self.assertIn(pathlib.Path(f).name, gate, f)
 
     def test_K1321_LAY_004_the_readme_is_manual_with_the_reader_named(self) -> None:

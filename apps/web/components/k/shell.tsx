@@ -36,11 +36,15 @@ import { usePathname } from "next/navigation";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
-import { KanameSymbol } from "./brand";
+import { KanameLogo } from "./brand";
+import type { ColorKey } from "./color-of";
+import { GroupMark } from "./color-tag";
+import { useMainScroll } from "./main-scroll";
 import { GroupMenu } from "./group-menu";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
+import { CompanyMark } from "./company-mark";
 import { personTone } from "./tone";
 import "@/features/F7/overview/tones.css";
 
@@ -154,7 +158,8 @@ export interface Group {
   favorite?: boolean;
   /** お気に入りに入れる・外すを押した時（K-1918） */
   onFavorite?: (next: boolean) => void;
-  tone: "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
+  /** グループの色の鍵（colorOf(グループの参照) の答え・K-1626） */
+  tone: ColorKey;
 }
 export interface ShellProps {
   /** 外枠の答えをまだ持っていない読み込み中（R13・K-1402）。会社名が無ければ会社名の所に、役が無ければ項目の所に棒を出す（まっさらにしない）。
@@ -165,7 +170,8 @@ export interface ShellProps {
   /** いま見ている画面（flow の screen id） */
   screen: string;
   crumbs: Crumb[];
-  workspace: { name: string; initial: string };
+  /** logoUrl：会社のロゴの画像（あれば印は字でなく画像・K-1690） */
+  workspace: { name: string; initial: string; logoUrl?: string };
   member: { name: string; initial: string; id?: string };
   groups?: Group[];
   badges?: Partial<Record<string, number>>;
@@ -412,6 +418,8 @@ export function Shell(p: ShellProps) {
   // 外枠は道が替わっても残る（根の ShellHost・K-1341）。開いて移る物（狭い幅の引き出し・帯の探す欄）は、項目ごとでなく
   //   ここ 1 か所で、どの移り方でも道が替わったら閉じる（描きの中で合わせる）。左のバーの畳み・右のパネルは残すのが狙いなので触らない
   const path = usePathname();
+  const mainRef = useRef<HTMLElement>(null);
+  useMainScroll(mainRef, path);
   const [openedAt, setOpenedAt] = useState(path);
   if (openedAt !== path) {
     setOpenedAt(path);
@@ -474,16 +482,17 @@ export function Shell(p: ShellProps) {
   // 会社の ▾ が見えない幅（左のバーが畳まれている）では、左のバーの会社の印を切り替えの引き金にする
   const markSwitches = isRailed || (rail && !narrow);
 
+  const mark = <CompanyMark initial={p.workspace.initial} logoUrl={p.workspace.logoUrl} />;
   const sidebar = (inSheet: boolean) => (
     <>
       <div className="k-nav-top">
         {p.orgMenu !== undefined && !inSheet && markSwitches ? (
-          <SlotMenu trigger={<span className="k-ws-mark" />} face={p.workspace.initial} label={ORG_LABEL}>
+          <SlotMenu trigger={<span className="k-ws-mark" />} face={mark} label={ORG_LABEL}>
             {p.orgMenu}
           </SlotMenu>
         ) : (
           <span className="k-ws-mark" aria-hidden="true">
-            {p.workspace.initial}
+            {mark}
           </span>
         )}
         <b className="k-nav-label k-ws-name">
@@ -543,9 +552,9 @@ export function Shell(p: ShellProps) {
           {p.groups.map((g) => {
             const body = (
               <>
-                <span className="k-group-mark" data-tone={g.tone} aria-hidden="true">
+                <GroupMark color={g.tone} className="k-group-mark">
                   {g.code}
-                </span>
+                </GroupMark>
                 <span className="k-nav-label">{g.name}</span>
                 {g.favorite ? (
                   <Star className="k-nav-fav" size={12} fill="currentColor" role="img" aria-label="お気に入り" />
@@ -607,7 +616,9 @@ export function Shell(p: ShellProps) {
           <span className="k-nav-label">{p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}</span>
         </div>
       )}
-      <KanameSymbol size={20} className="k-nav-brand" />
+      <span className="k-nav-brand" aria-hidden="true">
+        <KanameLogo />
+      </span>
     </>
   );
 
@@ -615,6 +626,7 @@ export function Shell(p: ShellProps) {
     <div
       className="k-root k-shell"
       data-railed={isRailed || undefined}
+      data-self-railed={(railed && p.railed !== true) || undefined}
       data-panel={(p.panel && panelOpen) || undefined}
     >
       <a className="k-skip" href="#k-main">
@@ -626,12 +638,12 @@ export function Shell(p: ShellProps) {
       <div className="k-body">
         <header className="k-bar" data-searching={searching || undefined}>
           {p.orgMenu !== undefined && narrow ? (
-            <SlotMenu trigger={<span className="k-ws-mark k-bar-ws" />} face={p.workspace.initial} label={ORG_LABEL}>
+            <SlotMenu trigger={<span className="k-ws-mark k-bar-ws" />} face={mark} label={ORG_LABEL}>
               {p.orgMenu}
             </SlotMenu>
           ) : (
             <span className="k-ws-mark k-bar-ws" aria-hidden="true">
-              {p.workspace.initial}
+              {mark}
             </span>
           )}
           {/* スマホの帯の左：会社の名前（画面の名前は本文の見出しにあるので重ねない） */}
@@ -723,7 +735,7 @@ export function Shell(p: ShellProps) {
           </div>
         </header>
         <div className="k-work">
-          <main id="k-main" className="k-main" tabIndex={-1}>
+          <main ref={mainRef} id="k-main" className="k-main" tabIndex={-1}>
             {p.children}
           </main>
           {p.panel ? (

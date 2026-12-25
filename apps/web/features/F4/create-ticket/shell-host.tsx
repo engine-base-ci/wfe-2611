@@ -21,6 +21,7 @@ import {
 import { usePathname } from "next/navigation";
 import { WEB_ENV } from "@/lib/env";
 import { NAV, type ScreenId } from "@/lib/nav";
+import { useScrollTop } from "@/lib/scroll-top";
 import { frameOf, type ShellScreen } from "./shell-frames";
 import { TicketShell, type TicketShellProps } from "./ticket-shell";
 
@@ -52,6 +53,7 @@ const firstCrumbs = (screen: ShellScreen): TicketShellProps["crumbs"] => [
 export function ShellHost({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const frame = frameOf(pathname);
+  useScrollTop(pathname);
   const [report, setReport] = useState<Report | null>(null);
   // 外枠なしと記録された道（道が替わったら消す。NoShell が外れても消さない）
   const [bare, setBare] = useState<{ seen: string; path: string | null }>({ seen: pathname, path: null });

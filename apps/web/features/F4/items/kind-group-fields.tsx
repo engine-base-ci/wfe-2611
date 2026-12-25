@@ -1,15 +1,15 @@
 "use client";
-// 詳細の属性の「種別」「グループ」「節目」の選ぶ欄（K-1458・R15・D-128.205・節目は D-128.211）。どれも KSelect で、書ける人（can.actual が真）だけ欄・ほかは顔の字。
+// 詳細の属性の「種別」「グループ」「マイルストーン」の選ぶ欄（K-1458・R15・D-128.205・マイルストーンは D-128.211）。どれも KSelect で、書ける人（can.actual が真）だけ欄・ほかは顔の字。
 //   種別：選び肢は listTicketKinds を欄を初めて開いたときに 1 回だけ読む（頁を開いたときは読まない・開くまでは今の種別 1 つ）。選ぶと { kind_id }（K-1457）
 //   グループ：選び肢は外枠の答え（getShell の groups・SCOPES_KEY）のうち書けるグループだけ（口を足さない）。名前は「名前（頭字）」。選ぶと { scope_id }（K-1457）
-//   節目：選び肢は先頭に「節目なし」（null）と listTicketMilestones（K-1490）の答え。開いたときに 1 回だけ読む。選ぶと { milestone_id }（K-1492）。
-//     404（無い・消した節目）は知らせ「節目を選び直してください」で元に戻し、持っている一覧を捨てる（次に開くと読み直す）
+//   マイルストーン：選び肢は先頭に「マイルストーンなし」（null）と listTicketMilestones（K-1490）の答え。開いたときに 1 回だけ読む。選ぶと { milestone_id }（K-1492）。
+//     404（無い・消したマイルストーン）は知らせ「マイルストーンを選び直してください」で元に戻し、持っている一覧を捨てる（次に開くと読み直す）
 //   一覧の口が失敗したときは選び肢は今の値のまま（知らせは出さない）・次に開くと読み直す。
 //   送るのと断りの振り分けは use-prop-save.ts と prop-reject.ts。送っている間は欄が disabled。前と同じ値は送らない
 //   K-1501：グループは子（詳細の child_count）が 1 以上なら送らずに確かめの小窓（move-children-confirm.tsx）を開き、移し方を選んでから 1 回送る
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { KSelect, notify, type KOption } from "@/components/k";
+import { KSelect, colorOf, notify, type KOption } from "@/components/k";
 import { Face, type Look } from "@/components/k/chip";
 import { call, type CallErr } from "@/lib/api/call";
 import { ONCE, SCOPES_KEY, readScopes } from "@/features/F4/create-ticket/ticket-shell";
@@ -17,18 +17,20 @@ import { rejectOf } from "./prop-reject";
 import { MoveChildrenConfirm, type MoveMode } from "./move-children-confirm";
 import { usePropSave, type PropBody } from "./use-prop-save";
 
-/** 「節目なし」の選び肢の値（KSelect の値は字なので、null の代わり） */
+/** 「マイルストーンなし」の選び肢の値（KSelect の値は字なので、null の代わり） */
 const NO_MILESTONE = "none";
 
 export interface KindNow {
   id: string;
   name: string;
-  color?: string | null;
+  /** 色の鍵（画面は colorOf で読む・K-1623） */
+  color_key?: string | null;
 }
 export interface MilestoneNow {
   id: string;
   name: string;
   due_on?: string | null;
+  color_key?: string | null;
 }
 interface Common {
   ticketId: string;
@@ -37,20 +39,24 @@ interface Common {
   reload: () => Promise<void>;
 }
 
-/** 期日 YYYY-MM-DD → MM/DD（節目の顔の期日） */
+/** 期日 YYYY-MM-DD → MM/DD（マイルストーンの顔の期日） */
 const monthDay = (ymd: string | null | undefined): string | undefined =>
   ymd ? ymd.slice(5, 10).replace("-", "/") : undefined;
 
 const kindOption = (k: KindNow): KOption => ({
   value: k.id,
   label: k.name,
-  look: { kind: "kind", name: k.name, color: k.color ?? null },
+  look: { kind: "kind", name: k.name, color: colorOf(k) },
 });
 const milestoneLook = (m: MilestoneNow): Look => {
   const due = monthDay(m.due_on);
-  return due ? { kind: "milestone", name: m.name, due } : { kind: "milestone", name: m.name };
+  return { kind: "milestone", name: m.name, color: colorOf(m), ...(due ? { due } : {}) };
 };
-const NONE_OPTION: KOption = { value: NO_MILESTONE, label: "節目なし", look: { kind: "plain", name: "節目なし" } };
+const NONE_OPTION: KOption = {
+  value: NO_MILESTONE,
+  label: "マイルストーンなし",
+  look: { kind: "plain", name: "マイルストーンなし" },
+};
 
 /** 欄を初めて開いたときに 1 回だけ読む一覧。失敗・捨てた後は次に開いたときに読み直す */
 function useOpenList<T>(read: () => Promise<T[] | null>): { rows: T[] | null; open: () => void; drop: () => void } {
@@ -76,17 +82,19 @@ function useOpenList<T>(read: () => Promise<T[] | null>): { rows: T[] | null; op
 async function readKinds(): Promise<KindNow[] | null> {
   const r = await call("listTicketKinds", { screenId: "tickets" });
   if (!r.ok) return null;
-  return r.data.flatMap((k) => (k.id && k.name ? [{ id: k.id, name: k.name, color: k.color ?? null }] : []));
+  return r.data.flatMap((k) => (k.id && k.name ? [{ id: k.id, name: k.name, color_key: k.color_key ?? null }] : []));
 }
 
 async function readMilestones(): Promise<MilestoneNow[] | null> {
   const r = await call("listTicketMilestones", { screenId: "tickets" });
   if (!r.ok) return null;
-  return r.data.flatMap((m) => (m.id && m.name ? [{ id: m.id, name: m.name, due_on: m.due_on ?? null }] : []));
+  return r.data.flatMap((m) =>
+    m.id && m.name ? [{ id: m.id, name: m.name, due_on: m.due_on ?? null, color_key: m.color_key ?? null }] : [],
+  );
 }
 
 /** 欄を押す・キーで開く手前で一覧を読み始める（KSelect は開いたことを外に知らせないので、引き金の手前で拾う） */
-function OpenWatch({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+export function OpenWatch({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
   return (
     <span className="k-prop-pick" onPointerDownCapture={onOpen} onKeyDownCapture={onOpen}>
       {children}
@@ -246,13 +254,13 @@ export function GroupField({
   );
 }
 
-/** 属性「節目」 */
+/** 属性「マイルストーン」 */
 export function MilestoneField({ milestone, ...c }: Common & { milestone: MilestoneNow | null }): ReactNode {
   const list = useOpenList(readMilestones);
   const { drop } = list;
   const reject = useCallback(
     (r: CallErr) => {
-      // 選んだ節目が無かった：持っている一覧を捨てる（次に開くと読み直す）
+      // 選んだマイルストーンが無かった：持っている一覧を捨てる（次に開くと読み直す）
       if (r.status === 404) drop();
       return rejectOf(r, "milestone");
     },
@@ -269,7 +277,7 @@ export function MilestoneField({ milestone, ...c }: Common & { milestone: Milest
   return (
     <PickField
       {...c}
-      label="節目"
+      label="マイルストーン"
       name="prop-milestone"
       options={options}
       value={milestone?.id ?? NO_MILESTONE}

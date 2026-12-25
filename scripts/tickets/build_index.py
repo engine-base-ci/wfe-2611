@@ -2,7 +2,8 @@
 """build_index.py — Kaname を作るためのチケット（11_tickets/K-*.md）から、一覧・親子の木・機械用の写しを作り、形を検査する。
 
 チケット 1 枚 = 1 ファイル。上の --- で囲んだ所が属性（Kaname のチケットの属性と同じ）、下が本文の区画（Kaname の種別「タスク」の区画）。
-  出力: 11_tickets/README.md（親子の木と数）・11_tickets/tickets.json（機械用）・11_tickets/tickets.csv（Kaname の汎用 CSV の取り込みに渡す形・D-128.85）
+  出力: 11_tickets/一覧.md（親子の木と数）・11_tickets/tickets.json（機械用）・11_tickets/tickets.csv（Kaname の汎用 CSV の取り込みに渡す形・D-128.85）
+        3 つとも版に入れない（.gitignore・K-1650）。道具は scripts/tickets/ticket_rows.py で md からその場で読む
   検査（赤なら止める）:
     K1 番号が重ならない・ファイル名と番号が同じ
     K2 親があれば実在し、親子は 3 段まで（D-128.25 系：チケットの親子は 3 段まで）
@@ -18,6 +19,7 @@
   属性 tests:（そのチケットが持つ試験のファイル・glob 可）は、どの試験もちょうど 1 つのチケットに属するかを
     scripts/ci/test_owner_gate.py（G53）が見る
 使い方: python3 scripts/tickets/build_index.py [--check]
+        python3 scripts/tickets/build_index.py --json       tickets.json の中身を標準出力に出す（ファイルは書かない）
         python3 scripts/tickets/build_index.py --selftest   検査（K8）が作りもののチケットで赤を起こすか
 """
 from __future__ import annotations
@@ -34,7 +36,11 @@ SECTIONS = ["目的", "完了の条件", "前提と制約", "実施事項", "テ
 
 def parse(path: str) -> dict:
     with open(path, encoding="utf-8") as f:
-        s = f.read()
+        return parse_text(f.read(), os.path.relpath(path, ROOT))
+
+
+def parse_text(s: str, path: str) -> dict:
+    """チケット 1 枚の中身（s）を読む。path は根からの相対の道（行の file になる）"""
     m = re.match(r"^---\n(.*?)\n---\n(.*)$", s, flags=re.S)
     if not m:
         raise SystemExit(f"{path}: 上の属性（--- で囲む）が無い")
@@ -59,7 +65,7 @@ def parse(path: str) -> dict:
         elif cur:
             secs[cur].append(line)
     attrs["sections"] = {k: "\n".join(v).strip() for k, v in secs.items()}
-    attrs["file"] = os.path.relpath(path, ROOT)
+    attrs["file"] = path
     return attrs
 
 
@@ -234,29 +240,54 @@ def tree(ts: list[dict]) -> str:
     return "\n".join(out)
 
 
+def as_json(ts: list[dict]) -> str:
+    return json.dumps({"tickets": ts}, ensure_ascii=False, indent=1)
+
+
+def write(name: str, text: str) -> None:
+    """読んでいる途中の道具に半分のファイルを見せない（隣に書いてから名前を替える）"""
+    tmp = os.path.join(DIR, f".{name}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, os.path.join(DIR, name))
+
+
+def counts(ts: list[dict]) -> tuple[list[dict], list[dict], int]:
+    """1 作業のチケット・まだ切っていないまとまり・完了の数"""
+    leaves = [t for t in ts if t.get("split") != "これから" and not any((x.get("parent") or "") == t["id"] for x in ts)]
+    pending = [t for t in ts if t.get("split") == "これから"]
+    return leaves, pending, sum(1 for t in leaves if t.get("stage") == "完了")
+
+
+def write_all(ts: list[dict]) -> None:
+    """一覧の 3 つ（一覧.md・tickets.json・tickets.csv）を書く。どれも版に入れない（K-1650）"""
+    leaves, pending, done = counts(ts)
+    md = ["# Kaname を作るためのチケット（11_tickets）", "",
+          "`python3 scripts/tickets/build_index.py` が 11_tickets/K-*.md から作った一覧（版に入れない・手で直さない）。", "",
+          f"チケット {len(ts)} 枚（1 作業 {len(leaves)}・完了 {done}・まだ切っていないまとまり {len(pending)}）", "",
+          "印：✓ 完了 ／ ・ これから ／ … まだ 1 作業に切っていないまとまり", "", tree(ts), ""]
+    write("一覧.md", "\n".join(md))
+    write("tickets.json", as_json(ts))
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["番号", "題名", "種別", "親", "作業の段", "担当", "期限", "分類", "目的", "完了の条件"])
+    for t in ts:
+        w.writerow([t["id"], t["title"], t.get("kind", "タスク"), t.get("parent", ""), t.get("stage", ""), t.get("assignee", ""), t.get("due", ""),
+                    "・".join(x for x in [t.get("milestone", ""), t.get("area", "")] if x), t["sections"].get("目的", ""), t["sections"].get("完了の条件", "")])
+    write("tickets.csv", buf.getvalue())
+
+
 def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
     ts = load()
+    if "--json" in sys.argv:
+        print(as_json(ts))
+        return 0
     bad = check(ts)
-    leaves = [t for t in ts if t.get("split") != "これから" and not any((x.get("parent") or "") == t["id"] for x in ts)]
-    pending = [t for t in ts if t.get("split") == "これから"]
-    done = sum(1 for t in leaves if t.get("stage") == "完了")
+    leaves, pending, done = counts(ts)
     if "--check" not in sys.argv:
-        md = ["# Kaname を作るためのチケット（11_tickets）", "",
-              "Kaname のチケットと同じ形（属性と区画）で、Kaname 自体を作る仕事を切ったもの。親子は 3 段まで（節目 → まとまり → 1 作業）。",
-              "1 枚 = 1 ファイル（`K-番号.md`（番号は D-128.139 で振り直した。古い KN- との対応は renumber-map.json））。この一覧・`tickets.json`・`tickets.csv` は `python3 scripts/tickets/build_index.py` が作る（手で直さない）。", "",
-              f"チケット {len(ts)} 枚（1 作業 {len(leaves)}・完了 {done}・まだ切っていないまとまり {len(pending)}）", "",
-              "印：✓ 完了 ／ ・ これから ／ … まだ 1 作業に切っていないまとまり", "", tree(ts), ""]
-        open(os.path.join(DIR, "README.md"), "w", encoding="utf-8").write("\n".join(md))
-        json.dump({"tickets": [{k: v for k, v in t.items()} for t in ts]}, open(os.path.join(DIR, "tickets.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        buf = io.StringIO()
-        w = csv.writer(buf)
-        w.writerow(["番号", "題名", "種別", "親", "作業の段", "担当", "期限", "分類", "目的", "完了の条件"])
-        for t in ts:
-            w.writerow([t["id"], t["title"], t.get("kind", "タスク"), t.get("parent", ""), t.get("stage", ""), t.get("assignee", ""), t.get("due", ""),
-                        "・".join(x for x in [t.get("milestone", ""), t.get("area", "")] if x), t["sections"].get("目的", ""), t["sections"].get("完了の条件", "")])
-        open(os.path.join(DIR, "tickets.csv"), "w", encoding="utf-8").write(buf.getvalue())
+        write_all(ts)
     print(f"チケット {len(ts)} 枚（1 作業 {len(leaves)}・完了 {done}・まだ切っていないまとまり {len(pending)}）／ 形の赤 {len(bad)}")
     for b in bad:
         print("  ★ " + b)

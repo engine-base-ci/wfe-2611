@@ -4,8 +4,8 @@
 /* ---- 第 2 ナビと本文を横に並べる（767 以下は縦） ---- */
 .k-me-wrap {
   display: flex;
-  /* 第 2 ナビを上の帯（48px）の下から画面の下まで伸ばす（注は一番下・キャンバス MePC） */
-  min-height: calc(100dvh - 48px);
+  /* 第 2 ナビを上の帯の下から画面の下まで伸ばす（注は一番下・キャンバス MePC） */
+  min-height: var(--shell-pane);
   min-width: 0;
 }
 
@@ -159,5 +159,74 @@
   }
   .k-page.k-me-page {
     max-width: none;
+  }
+}
+
+/* ---- 画面の固定（K-1880・T-55）：会社の帯と第 2 ナビと、頁の題名・タブは動かさず、本文だけを流す ----
+   流れる箱は .k-me-wrap（外枠の側は shell.css の「画面の固定」②）。767 以下は頁全体が流れ、題名だけが上に残る。
+   見出しの行は帯にしない（地なし・余白なし・キャンバス MePC）。残っている間に下の本文が透けないよう、地は行の後ろに敷く */
+.k-main .k-page.k-me-page:not(.k-fixed) > .k-page-head:not([data-mchat]) {
+  top: calc(var(--shell-stick) + var(--k-s-md));
+}
+.k-me-page > .k-page-head {
+  position: relative;
+}
+.k-me-page > .k-page-head::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--k-s-md) * -1) 0 calc(var(--k-s-xs) * -1);
+  z-index: -1;
+  background: var(--k-page);
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-me-wrap {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    scroll-padding-top: calc(var(--k-s-2xl) * 2);
+  }
+  .k-me-sub {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100%;
+    overflow-y: auto;
+  }
+  /* タブのある頁（メンバー・チケットの設定・お知らせ）：題名とタブの下の中身だけが流れる */
+  .k-me-wrap:has(.k-me-page :is(.k-tabs-list, .k-inv-tabs)) {
+    overflow: hidden;
+  }
+  .k-me-page:has(:is(.k-tabs-list, .k-inv-tabs)) {
+    min-height: 0;
+  }
+  .k-me-page:has(:is(.k-tabs-list, .k-inv-tabs)) > * {
+    flex: none;
+  }
+  .k-me-page > :has(> .k-tabs-list) {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .k-me-page > :has(> .k-tabs-list) > .k-tabs-list {
+    flex: none;
+  }
+  .k-me-page > .k-inv-tabs + .k-inv-body,
+  .k-me-page > :has(> .k-tabs-list) > .k-tab-panel:not([hidden]) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    /* 焦点の輪が箱の端で切れない */
+    margin-inline: calc(var(--k-s-xs) * -1);
+    padding-inline: var(--k-s-xs);
+  }
+  .k-me-page > .k-inv-tabs + .k-inv-body {
+    align-content: start;
+  }
+}
+@media print {
+  .k-me-wrap {
+    overflow: visible;
   }
 }

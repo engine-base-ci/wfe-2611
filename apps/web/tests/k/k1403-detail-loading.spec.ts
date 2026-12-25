@@ -12,7 +12,7 @@ import { expandBtn, expectPeek, moveLink } from "./peek-kit";
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const TITLE = "セイコー商事の 11 月分の請求書を送る";
-const skel = (page: Page) => page.locator('.k-detail[aria-busy="true"]');
+const skel = (page: Page) => page.locator('.k-detail[aria-busy="true"]').filter({ visible: true });
 
 /** 詳細の口（/api/v1/tickets/<id>）の答えを止める */
 async function holdDetail(page: Page): Promise<() => void> {

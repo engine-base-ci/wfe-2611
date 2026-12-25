@@ -6,18 +6,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { call, type CallErr } from "@/lib/api/call";
 export { useOpsShellData } from "@/features/F12/ops/use-ops-workspaces";
-import { isBillAnswer, isBillDraft, type BillAnswer, type BillDraft, type BillState } from "./bills-shape";
+import {
+  isBillAnswer,
+  isBillDraft,
+  totalsOfAnswer,
+  type BillAnswer,
+  type BillDraft,
+  type BillState,
+  type BillTotals,
+} from "./bills-shape";
 
 const SCREEN = "ops-billing";
 const opts = { screenId: SCREEN, keepOn401: true } as const;
 export const BILLS_KEY = ["k984", "list"] as const;
 export const billsKey = (month: string, state: string) => [...BILLS_KEY, month, state] as const;
 
-/** 一覧の口の結果：読めた／入り直し／権限が無い（403）／それ以外の失敗（503・網の切れ・形が違う） */
+/** 一覧の口の結果：読めた／入り直し／権限が無い（403）／それ以外の失敗（503・網の切れ・形が違う）。
+ *  件数と合計（totals）は口が全部の行から数えた値（K-1676・行は上限で切れているので画面で数えない） */
 export type BillsRead =
-  { kind: "ok"; rows: BillAnswer[] } | { kind: "login" } | { kind: "forbidden" } | { kind: "failed" };
+  | { kind: "ok"; rows: BillAnswer[]; totals: BillTotals }
+  | { kind: "login" }
+  | { kind: "forbidden" }
+  | { kind: "failed" };
 
-export async function fetchBills(query: { month?: string; state?: BillState }): Promise<BillsRead> {
+/** month は選んだ月（query の month は既定の月なら無い） */
+export async function fetchBills(query: { month?: string; state?: BillState }, month: string): Promise<BillsRead> {
   let r: Awaited<ReturnType<typeof call<"listOpsInvoices">>>;
   try {
     r = await call("listOpsInvoices", { ...opts, query });
@@ -26,7 +39,9 @@ export async function fetchBills(query: { month?: string; state?: BillState }): 
   }
   if (r.ok) {
     const d = r.data as unknown;
-    return Array.isArray(d) && d.every(isBillAnswer) ? { kind: "ok", rows: d } : { kind: "failed" };
+    if (!Array.isArray(d) || !d.every(isBillAnswer)) return { kind: "failed" };
+    const totals = totalsOfAnswer(r.meta, d, month);
+    return totals ? { kind: "ok", rows: d, totals } : { kind: "failed" };
   }
   if (r.status === 401) return { kind: "login" };
   if (r.status === 403) return { kind: "forbidden" };
@@ -43,7 +58,7 @@ export function useOpsBills(
 ) {
   return useQuery({
     queryKey: billsKey(key.month, key.state),
-    queryFn: () => fetchBills(query),
+    queryFn: () => fetchBills(query, key.month),
     enabled,
     ...once,
   });

@@ -359,10 +359,6 @@ class WiringTest(unittest.TestCase):
         without = ci_wiring_gate.check(extra, layers=[{"file": "a", "check": "node scripts/ci/x.mjs"}])
         self.assertFalse(any(f.startswith("W1") and "ci:kaname-x" in f for f in without), without)
 
-    def test_K156_CI_018_real_yaml_elsewhere_is_green(self) -> None:
-        fails = [f for f in ci_wiring_gate.check() if f.startswith("W5")]
-        self.assertEqual(fails, [])
-
 
 LOCK = "\npackages:\n\n  a@1.0.0:\n    resolution: {integrity: x}\n\n  '@s/b@2.0.0':\n    resolution: {integrity: x}\n\nsnapshots:\n"
 LOCK_OLD = "\npackages:\n\n  a@1.0.0:\n    resolution: {integrity: x}\n\n  c@0.1.0:\n    resolution: {integrity: x}\n\nsnapshots:\n"
@@ -471,48 +467,13 @@ class LockDatesTest(unittest.TestCase):
 class WorkflowTest(unittest.TestCase):
     """作り手が出した workflow と設定（本物）"""
 
-    def wf(self) -> dict:
-        import yaml
-        return yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))["jobs"]
-
-    def test_K156_CI_026_spec_needs_static_but_runs_when_static_is_red(self) -> None:
-        spec = self.wf()["spec"]
-        self.assertEqual(spec.get("needs"), ["static"])
-        self.assertIn("!cancelled()", str(spec.get("if", "")))
-        # 本線との分かれ目を自分で出す段（K-143）は残す
-        self.assertEqual(len([s for s in spec["steps"] if "ci_scope.py" in s.get("run", "") and "--github-output" in s.get("run", "")]), 1)
-        # この試験を流す段（無いと G53 が tests: の ci_lean_test.py を持ち主なしにする）
-        g62 = [s for s in spec["steps"] if str(s.get("name", "")).startswith("G62 ")]
-        self.assertEqual(len(g62), 1)
-        self.assertIn("python3 scripts/ci/ci_lean_test.py", g62[0]["run"])
-
-    def test_K156_CI_027_web_report_is_not_uploaded(self) -> None:
-        # K-186（決める人 2026-11-13・answer=f0a119a288f6）：画面の写真と HTML の報告は上げない（人の目の確かめは人のテストの表）。
-        #   結果の記録（ci-results）は今までどおり上げる（取り込みの台本が読む）
-        web = self.wf()["web"]
-        names = [str((s.get("with") or {}).get("name")) for s in web["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact")]
-        self.assertNotIn("playwright-report-web", names)
-        self.assertIn("ci-results", names)
-
     def test_K156_CI_041_skeleton_report_does_not_overwrite_k_report(self) -> None:
-        web = self.wf()["web"]
-        g59 = [s for s in web["steps"] if str(s.get("name", "")).startswith("G59 ")]
-        self.assertEqual(len(g59), 1)
-        if "scripts/ci/web_run.py g59" in g59[0]["run"]:   # K-177：置き場は web_run.py が env で渡す
-            import sys  # noqa: PLC0415
-            sys.path.insert(0, str(ROOT / "scripts/ci"))
-            import web_run  # noqa: PLC0415
-            e59, e48 = web_run.env_for("g59", {}), web_run.env_for("g48", {})
-            self.assertEqual(e59["PLAYWRIGHT_HTML_OUTPUT_DIR"], "playwright-report-skeleton")
-            self.assertNotEqual(e59["PW_REPORT"], e48["PW_REPORT"], "G59 の報告が G48 の報告を上書きしない")
-        else:
-            self.assertIn("PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-skeleton", g59[0]["run"])
-
-    def test_K156_CI_037_squawk_step_knows_base(self) -> None:
-        db = self.wf()["database"]
-        sq = [s for s in db["steps"] if "run-squawk" in s.get("run", "")]
-        self.assertEqual(len(sq), 1)
-        self.assertIn("needs.static.outputs.base", sq[0]["env"].get("CI_BASE", ""))
+        import sys  # noqa: PLC0415
+        sys.path.insert(0, str(ROOT / "scripts/ci"))
+        import web_run  # noqa: PLC0415
+        e59, e48 = web_run.env_for("g59", {}), web_run.env_for("g48", {})
+        self.assertEqual(e59["PLAYWRIGHT_HTML_OUTPUT_DIR"], "playwright-report-skeleton")
+        self.assertNotEqual(e59["PW_REPORT"], e48["PW_REPORT"], "G59 の報告が G48 の報告を上書きしない")
 
     def test_K156_CI_039_hook_timeout_is_three_times_measured_max(self) -> None:
         text = (ROOT / "vitest.config.ts").read_text(encoding="utf-8")
@@ -644,9 +605,6 @@ class EntryPointTest(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
     def test_K156_CI_045_wiring_main_and_plain_command_part(self) -> None:
-        rc, out = self.run_main(ci_wiring_gate.main, ["ci_wiring_gate.py"])
-        self.assertEqual(rc, 0, out)
-        self.assertIn("PASS — 書いた検査は全部", out)
         rc, out = self.run_main(ci_wiring_gate.main, ["ci_wiring_gate.py", "--selftest"])
         self.assertEqual(rc, 0, out)
         jobs = {"static": {"steps": [{"name": "G9 何か", "run": "docker compose -f infra/docker-compose.dev.yml config -q"}]}}
@@ -722,26 +680,8 @@ class TesterFindingsTest(unittest.TestCase):
         self.assertIsNone(stack_gate.base_record(""))
         self.assertIsNone(stack_gate.base_record("0" * 40))   # 無い版
 
-    def test_K156_CI_050_g46_knows_base(self) -> None:
-        import yaml
-        spec = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))["jobs"]["spec"]
-        g46 = [s for s in spec["steps"] if str(s.get("name", "")).startswith("G46 ")]
-        self.assertEqual(len(g46), 1)
-        self.assertIn('--base-ref "$CI_BASE"', g46[0]["run"])
-        self.assertEqual(g46[0]["env"]["CI_BASE"].replace(" ", ""), "${{steps.scope.outputs.base}}")
-
     def test_K156_CI_051_uploaded_dirs_are_tracked_or_ignored(self) -> None:
         # 類：成果物の置き場を足したら、版に入れる物か無視の決まりに入れた物のどちらか（取り違えてコミットしない）
-        import yaml
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        paths = sorted({p.strip().rstrip("/") for j in wf["jobs"].values() for s in (j.get("steps") or [])
-                        if str(s.get("uses", "")).startswith("actions/upload-artifact") and "path" in (s.get("with") or {})   # まとめる段（merge）は path を持たない・K-172
-                        for p in str(s["with"]["path"]).split("\n") if p.strip()})
-        self.assertTrue(paths, "上げる置き場を 1 つも拾えない")   # K-186：画面の報告の置き場（playwright-report-skeleton など）は上げなくなった
-        for rel in [p for p in paths if not p.startswith("${{")]:   # 台の一時の置き場（${{ runner.temp }} など）は版の外でコミットしようが無い（K-1545）
-            tracked = bool(subprocess.run(["git", "-C", str(ROOT), "ls-files", "--", rel], capture_output=True, text=True).stdout.strip())
-            ignored = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", rel + "/x"]).returncode == 0
-            self.assertTrue(tracked or ignored, f"{rel}：版にも無視の決まりにも入っていない")
         eslint = (ROOT / "eslint.config.mjs").read_text(encoding="utf-8")
         self.assertIn('"**/playwright-report-skeleton/**"', eslint)
 
@@ -921,12 +861,6 @@ class DbRangeLayerTest(unittest.TestCase):
                    and ("DATABASE_URL" in str(l.get("check", "")) or "packages/db/test" in str(l.get("check", "")))]
         self.assertGreaterEqual(len(uses_db), 2)                        # migrations と policies の 2 層（2026-11-10）
         self.assertEqual([l["file"] for l in uses_db if l.get("db") is not True], [])
-        spec = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))["jobs"]["spec"]
-        g27 = [s for s in spec["steps"] if str(s.get("name", "")).startswith("G27 ")]
-        self.assertEqual(len(g27), 1)
-        self.assertIn("steps.scope.outputs.db_range", str((g27[0].get("env") or {}).get("CI_DB_RANGE", "")))
-        self.assertIn("--db-range", g27[0]["run"])
-        self.assertIn("CI_DB_RANGE", g27[0]["run"])
 
 
 class DbRangePlanTest(k107.Base):

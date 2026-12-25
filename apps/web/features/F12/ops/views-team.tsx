@@ -4,7 +4,7 @@
 import { Fingerprint, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Callout, Checkbox, Confirm, Dialog, PageBody, PageHeader, TextField } from "@/components/k";
-import { NoteBox } from "@/components/k/auth-parts";
+import { NoteBox, ResultBox } from "@/components/k/auth-parts";
 import { KanameLogo } from "@/components/k/brand";
 import "@/features/F1/sign-up/sign-up.css";
 import { CapMark, Note, Person } from "./ops-parts";
@@ -405,6 +405,30 @@ export function OpsLogin({
       <nav className="k-auth-foot" aria-label="Kaname について">
         <a href="/login">顧客のログインへ</a>
       </nav>
+    </div>
+  );
+}
+
+/** 顧客のログインの道 */
+export const CUSTOMER_LOGIN_HREF = "/login";
+
+/** 顧客の人が運営のログインからパスキーで入ろうとした（K-1580）：中へ進めず（入れた印はもう閉じた）、顧客のログインへ案内する */
+export function OpsLoginCustomer({ onBack }: { onBack?: () => void }): ReactNode {
+  return (
+    <div className="k-root k-auth">
+      <div className="k-auth-logo">
+        <KanameLogo tag="運営" />
+      </div>
+      <main className="k-auth-card" data-part="auth-box" data-auth="customer">
+        <h1>ログインできません</h1>
+        <ResultBox tone="bad">このアカウントは運営の場所では使えません。利用者のログインから入ってください</ResultBox>
+        <a className="k-btn" data-variant="primary" data-size="lg" data-act="customer-login" href={CUSTOMER_LOGIN_HREF}>
+          利用者のログインへ
+        </a>
+        <Button type="button" size="lg" variant="outlined" onClick={onBack}>
+          ログインの画面に戻る
+        </Button>
+      </main>
     </div>
   );
 }

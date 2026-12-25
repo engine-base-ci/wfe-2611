@@ -159,7 +159,7 @@ test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画�
   ];
   const bad: string[] = [];
   for (const [from, names] of want) {
-    const m = slots.match(new RegExp(`export\\s*\\{([^}]*)\\}\\s*from\\s*"${from.replace(/[./]/g, "\\$&")}"`));
+    const m = slots.match(new RegExp(`export\\s*\\{([^}]*)\\}\\s*from\\s*"${from.replace(/[\\./]/g, "\\$&")}"`));
     if (!m) {
       bad.push(`detail-slots.tsx が ${from} から書き出さない`);
       continue;
@@ -196,7 +196,7 @@ test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画�
       ["usePrefetchThread", "./thread/prefetch"],
       ["usePrefetchDecisions", "./decisions/prefetch"],
     ] as const) {
-      if (!new RegExp(`import\\s*\\{[^}]*\\b${n}\\b[^}]*\\}\\s*from\\s*"${from.replace(/[./]/g, "\\$&")}"`).test(s))
+      if (!new RegExp(`import\\s*\\{[^}]*\\b${n}\\b[^}]*\\}\\s*from\\s*"${from.replace(/[\\./]/g, "\\$&")}"`).test(s))
         bad.push(`prefetch.ts が ${from} から ${n} を読まない`);
       if (!new RegExp(`\\b${n}\\(\\s*id\\s*,\\s*enabled\\s*\\)`).test(s))
         bad.push(`prefetch.ts が ${n}(id, enabled) を呼ばない`);
@@ -305,16 +305,15 @@ test("K382-UI-005 26 の状態（幅 1440）で pageerror と hydration の知�
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("K382-UI-006 完了したチケットの書く欄（prog-reopen・talk-cannot・幅 1440）：知らせる人に最初から担当者と承認する人（鈴木・佐藤）が入る（代表の答え ⑨）", async ({
+test("K382-UI-006 完了したチケットの書く欄（prog-reopen・talk-cannot・幅 1440）：書き込むが在り、「知らせる人」の欄は無い（K-1710・担当者と承認する人には自動で知らせる）", async ({
   page,
 }) => {
   await guard(page);
   for (const id of ["prog-reopen", "talk-cannot"]) {
     await openState(page, id, 1440);
-    const who = page.getByRole("list", { name: "知らせる人" }).locator("li.k-talk-notify-who");
-    await expect(who, id).toHaveCount(2);
-    await expect(who.nth(0), id).toContainText("鈴木");
-    await expect(who.nth(1), id).toContainText("佐藤");
+    const composer = page.locator(".k-talk-composer");
+    await expect(composer.getByRole("button", { name: "書き込む" }), id).toBeVisible();
+    await expect(composer, id).not.toContainText("知らせる人");
   }
 });
 

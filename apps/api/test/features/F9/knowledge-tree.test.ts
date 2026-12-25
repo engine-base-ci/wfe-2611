@@ -14,7 +14,14 @@ type TreeNode =
 interface Tree {
   company_name: string;
   company_nodes: TreeNode[];
-  groups: { id: string; name: string; code: string | null; tone: string; shared: boolean; nodes: TreeNode[] }[];
+  groups: {
+    id: string;
+    name: string;
+    code: string | null;
+    color_key: string | null;
+    shared: boolean;
+    nodes: TreeNode[];
+  }[];
   my_nodes: TreeNode[];
   can_write: { company: boolean; group_ids: string[]; me: boolean };
   admin_counts: { approvals: number; review: number } | null;
@@ -236,7 +243,7 @@ describe("K-676 木を読む", () => {
     }
   });
 
-  it("K676-API-010 グループの色（tone）：会社の中でグループを作った順の番号を 3 で割った余りで teal・plum・amber。人ごとに変わらない", async () => {
+  it("K676-API-010 グループの色（color_key）：設定で選んだ色の鍵がそのまま出る（選んでいなければ null・並びの番号から決めない）。人ごとに変わらない", async () => {
     const w = await world("K676 色");
     const g3 = await h.group(w.co.tenantId, w.co.rootScope, "経理");
     const g4 = await h.group(w.co.tenantId, w.co.rootScope, "人事");
@@ -248,14 +255,20 @@ describe("K-676 木を読む", () => {
       );
     await h.admin.query("update scopes set ticket_prefix = 'EIG' where id = $1", [w.g1]);
     await h.admin.query("update scopes set ticket_prefix = '' where id = $1", [g3]);
+    for (const [id, color] of [
+      [w.g1, "violet"],
+      [g3, "amber"],
+      [g4, "teal-light"],
+    ])
+      await h.admin.query("update scopes set color = $2 where id = $1", [id, color]);
     const t = await getTree(all);
     expect(t.groups.map((g) => g.id)).toEqual([w.g1, w.g2, g3, g4]);
     // 札の字＝グループのチケットの番号の頭。決めていない（無い・空）グループは null
     expect(t.groups.map((g) => g.code)).toEqual(["EIG", null, null, null]);
-    expect(t.groups.map((g) => g.tone)).toEqual(["teal", "plum", "amber", "teal"]);
+    expect(t.groups.map((g) => g.color_key)).toEqual(["violet", null, "amber", "teal-light"]);
     expect(t.groups.every((g) => g.shared === false)).toBe(true);
     const only3 = await h.person(w.co.tenantId, g3, { name: "経理だけの人", role: "member" });
-    expect((await getTree(only3)).groups.map((g) => g.tone)).toEqual(["amber"]);
+    expect((await getTree(only3)).groups.map((g) => g.color_key)).toEqual(["amber"]);
   });
 
   it("K676-API-011 5,000 ノードで切る：5,001 ページあると 5,000 だけ返し truncated true・ログに 1 行（題名は出さない）。ちょうど 5,000 なら全部・truncated false・ログなし", async () => {
@@ -356,7 +369,7 @@ describe("K-676 木を読む", () => {
     expect(boss.groups).toEqual([]);
     expect(boss.truncated).toBe(false);
     const mem = await getTree(w.mem1);
-    expect(mem.groups).toEqual([{ id: w.g1, name: "営業", code: null, tone: "teal", shared: false, nodes: [] }]);
+    expect(mem.groups).toEqual([{ id: w.g1, name: "営業", code: null, color_key: null, shared: false, nodes: [] }]);
   });
 
   it("K676-API-016 ログインしていない要求は 401", async () => {

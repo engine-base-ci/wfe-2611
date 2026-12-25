@@ -20,7 +20,6 @@ ROOT = Path(__file__).resolve().parents[2]
 GATE = ROOT / "scripts" / "ci" / "design_gate.py"
 CFG = ROOT / "design-gate.json"
 TESTPLAN = ROOT / "05_flow" / "build_testplan.py"
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 LEDGER_CAP_ROWS = 1303       # 台帳を入れた時点の行の数（K-261・Q の指摘 6 つを入れた後）。減らすだけ
 LEDGER_CAP_COUNT = 1427      # 台帳を入れた時点の生の値の数（count の和）
 EXEMPT_PATHS = [             # 外しに載せてよい物（外の製品の器の下絵・answer=275f90cdaa3a）。増やさない
@@ -574,19 +573,13 @@ class RealTree(unittest.TestCase):
         self.assertRegex(r.stdout, r"D8_生の長さ: 0 件")
 
     def test_K261_RL_016_ci_wiring(self) -> None:
-        """K261-RL-016 CI の配線：作り手の spec の段が D8 を分かれ目と比べて流し、この試験も流す。v3-gate.yml に同じ段が 1 つ"""
+        """K261-RL-016 CI の配線：作り手の spec の段が D8 を分かれ目と比べて流し、この試験も流す"""
         script, env = self.gate_entry()
         for need in ("scripts/ci/design_gate.py", "--raw-lengths", '--ledger-base-ref "$CI_BASE"',
                      "python3 scripts/ci/k261_raw_lengths_test.py"):
             self.assertIn(need, script)
         self.assertNotIn("--no-base", script)
         self.assertIn("CI_BASE: ${{ steps.scope.outputs.base }}", env)
-        yml = WORKFLOW.read_text(encoding="utf-8")
-        runs = [ln for ln in yml.splitlines() if "k261_raw_lengths_test.py" in ln and "run:" in ln]
-        self.assertEqual(len(runs), 1, "v3-gate.yml に K-261 の段がちょうど 1 つでない（作り手で作り直す）")
-        self.assertIn('--raw-lengths --ledger-base-ref "$CI_BASE"', runs[0])
-        i = yml.index(runs[0])
-        self.assertIn("CI_BASE: ${{ steps.scope.outputs.base }}", yml[i - 600:i + 600])
 
     def test_K261_RL_017_division_with_class_gate(self) -> None:
         """K261-RL-017 分担：style={…} は class_gate が新しい層で赤にし、前の世代と app/ は D8 が台帳で数える。D8 が見ない書き方（.scss など・.tsx の <style>）が無い"""

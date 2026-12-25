@@ -1,11 +1,11 @@
 // 生成物（scripts/ci/gen_ears_tests.mjs ← 07_qa/test-plan/ears-test-mapping.json・ears-elsewhere.json）。手で直さない。POST /api/v1/ticket_milestones/order
-// 節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）
+// マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 describe("POST /api/v1/ticket_milestones/order", () => {
   it("test_post_ticket_milestones_order_ok", () => {
-    // EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones/order が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す
+    // EVENT-DRIVEN: WHEN POST /api/v1/ticket_milestones/order が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-008」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-008");
   });
@@ -20,7 +20,7 @@ describe("POST /api/v1/ticket_milestones/order", () => {
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-015");
   });
   it("test_post_ticket_milestones_order_conflict", () => {
-    // UNWANTED: IF 並びが今の節目と合わないなら、Kaname は 409 と E-MIL-003 を返し、並びを変えない
+    // UNWANTED: IF 並びが今のマイルストーンと合わないなら、Kaname は 409 と E-MIL-003 を返し、並びを変えない
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-009」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-009");
   });
@@ -30,7 +30,7 @@ describe("POST /api/v1/ticket_milestones/order", () => {
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-009");
   });
   it("test_post_ticket_milestones_order_session_unresolved", () => {
-    // UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す
+    // UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-018」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-018");
   });

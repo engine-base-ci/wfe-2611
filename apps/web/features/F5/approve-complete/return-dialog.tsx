@@ -14,6 +14,7 @@ import { timelineKey } from "@/features/F6/thread/use-timeline";
 import { call, type CallErr } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
 import { catalogMessage } from "./message";
+import { settleDecided } from "./settle";
 import "@/features/F5/more/more.css";
 
 type Who = "clone" | "self";
@@ -90,6 +91,7 @@ export function ReturnDialog({ approvalId, screenId, open, onOpenChange, onDone,
     try {
       const body = who === "self" ? { note, next_actor: "self" } : { note };
       const r = await call("returnApproval", { params: { id: approvalId }, body, screenId });
+      settleDecided(qc, screenId, r); // 左のメニューの数を合わせる（K-1671）
       if (r.ok) {
         writeDraft(approvalId, "");
         setNote("");

@@ -49,7 +49,8 @@ const SETTINGS_BODY: Props = {
   email_digest: { type: "boolean", description: "メールのまとめを送るか" },
   quiet_hours: {
     type: "object",
-    description: "静かにする時間 { preset }（weekdays_night_weekend・every_night・weekend_only・off のどれか）",
+    description:
+      '静かにする時間 { night: { start, end } | null, off_days, holidays }。night は毎日の夜の枠（"HH:MM" の 30 分きざみ・同じ時刻は不可・終わりが前なら翌日まで・null で使わない）。off_days は一日中止める曜日（mon〜sun・重ならない）。holidays は祝日も一日中止めるか',
   },
   pause: {
     type: "string",

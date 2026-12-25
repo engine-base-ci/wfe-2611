@@ -7,7 +7,14 @@ import { OpsShell, type OpsNavItem, type OpsScreen } from "@/features/F12/ops/op
 import { PeekBand, PeekPanel, NoticeDialog, PeekDialog, StopDialog } from "@/features/F12/ops/tenant-dialogs";
 import { TenantFrame, type TenantTab } from "@/features/F12/ops/tenant-frame";
 import { BillingTab, InquiriesTab, LogTab, MembersTab, StatusTab } from "@/features/F12/ops/tenant-tabs";
-import { OpsLogin, TeamAddDialog, TeamEditDialog, TeamPage, TeamRemoveConfirm } from "@/features/F12/ops/views-team";
+import {
+  OpsLogin,
+  OpsLoginCustomer,
+  TeamAddDialog,
+  TeamEditDialog,
+  TeamPage,
+  TeamRemoveConfirm,
+} from "@/features/F12/ops/views-team";
 import { PwnedDialog, WsListPage } from "@/features/F12/ops/views-list";
 import type { Theme } from "@/lib/theme";
 
@@ -227,6 +234,8 @@ export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
       );
     case "op-login":
       return <OpsLogin />;
+    case "op-login-customer":
+      return <OpsLoginCustomer />;
     default:
       return <p>この状態はまだありません：{id}</p>;
   }

@@ -1,0 +1,34 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261224093000_oauth_confirm_mode.sql",
+    "packages/auth/src/oauth/confirm-mode.ts",
+    "packages/auth/src/oauth/consent.ts",
+    "packages/auth/src/oauth/resource.ts",
+    "apps/api/src/hooks/oauth-consent.ts",
+    "apps/api/src/mcp/server.ts",
+    "apps/api/src/mcp/route.ts",
+    "apps/api/src/mcp/types.ts",
+    "apps/api/src/mcp/tools/tickets.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1601-confirm-mode.test.ts",
+    "apps/api/test/features/F1/oauth-consent.test.ts",
+    "apps/api/test/mcp/org-invite.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261224093000_oauth_confirm_mode.sql",
+    "apps/api/src/features/F10/ai/connections.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/ai-connections.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/k1601-confirm-mode.test.ts": "k1526.kit.ts の土台（口の hooks とチケットの道具 apps/api/src/mcp/tools/tickets.ts）と mcp.harness.ts の土台（MCP の口 apps/api/src/mcp/{route,server,gate,types}.ts・cards/uris.ts）を試験の本体で動的 import で読む（準備で読まない形・K-1526・K-1604 と同じ形）・K-1601"
+ }
+}

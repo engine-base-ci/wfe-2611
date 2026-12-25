@@ -26,10 +26,10 @@ const FIXED_FIELDS: Readonly<Record<string, string>> = {
   scope: "グループ",
   title: "題名",
   kind: "種別",
-  milestone: "節目",
+  milestone: "マイルストーン",
 };
 const FIELD_PREFIX = "field:";
-const COMPANY_FIELD = "会社の項目";
+const COMPANY_FIELD = "追加項目";
 const RESTORE_BODY = /^版\s*(\d+)\s*に戻した$/;
 const DIGITS = /^\d+$/;
 /** 複製で作った行の note（K-1465）「〈元〉 を複製して作った」 */

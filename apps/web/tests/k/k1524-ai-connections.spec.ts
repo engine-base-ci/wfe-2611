@@ -693,3 +693,27 @@ test("K1524-UI-026 ［写す］が断られた（clipboard が使えない）：
   await expect(toast(page)).toContainText("写せませんでした");
   await expect(page.locator(".k-toast", { hasText: "URL を写しました" })).toHaveCount(0);
 });
+
+// K-1601 つなぐ時の全部許可：全部許可のつなぎ（口の答えの confirm_mode が all）の行にだけ札「全部許可」（見るだけ・切り替えのボタンは作らない）。行 ID は 11_tickets/K-1601.md
+for (const [name, path, sec] of [
+  ["自分の設定", "/account/ai", ME_SEC],
+  ["ワークスペースの管理", "/workspace/ai", WS_SEC],
+] as const) {
+  test(`K1601-UI-004 ${name} › つないだ AI：confirm_mode all の行にだけ札「全部許可」（仕事中の札の隣）・ask の行には無い・行のボタンは「取り消す」だけ`, async ({
+    page,
+  }) => {
+    await mockAi(page, {
+      mine: [g1({ confirm_mode: "all" }), g2({ confirm_mode: "ask" })],
+      all: [
+        g1({ confirm_mode: "all", ...who("taka", "高本 聖斗", true) }),
+        g2({ confirm_mode: "ask", ...who("taka", "高本 聖斗", true) }),
+      ],
+    });
+    await openAt(page, owner.token, path);
+    const list = rows(page, sec);
+    await expect(list).toHaveCount(2);
+    await expect(list.nth(0).locator(".k-set-pill")).toHaveText(["仕事中", "全部許可"]);
+    await expect(list.nth(1).locator(".k-set-pill")).toHaveCount(0);
+    for (const i of [0, 1]) await expect(list.nth(i).getByRole("button")).toHaveText(["取り消す"]);
+  });
+}

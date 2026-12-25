@@ -1,5 +1,5 @@
 "use client";
-// チケットの設定「節目」の入れ物（K-1493・読む口 K-1490・書く口 K-1491）：一覧・直す行（1 行だけ）・足す（小窓）・消す（移す／外す）・つまみで並べ替える。
+// チケットの設定「マイルストーン」の入れ物（K-1493・読む口 K-1490・書く口 K-1491）：一覧・直す行（1 行だけ）・足す（小窓）・消す（移す／外す）・つまみで並べ替える。
 //   見た目は milestone-panel.tsx（下絵 /dev/mock/v104-controls/milestones と同じ部品）に値と動きを渡すだけ。つまみの動きは共通の useGripOrder（K-1426）。
 //   出し分け：入力の確かめと 409 E-MIL-001 は名前の欄の下／保存・並べ替えの断りと失敗は一覧の上の帯（赤い箱）／
 //   足すの E-MIL-002 は小窓の中の赤字・そのほかの失敗は小窓の中の赤い箱／消すの E-MIL-004・005 は小窓の中の赤字・そのほかは小窓の中の赤い箱。
@@ -44,7 +44,7 @@ import {
 import { SettingsLoading } from "./views";
 
 const RETRY = "もう一度読む";
-const LOAD_FAILED = "節目を読めませんでした";
+const LOAD_FAILED = "マイルストーンを読めませんでした";
 const NAME_TAKEN = "E-MIL-001";
 const ADD_INLINE = "E-MIL-002";
 const IN_USE = "E-MIL-004";
@@ -55,7 +55,7 @@ const EMPTY: MilestoneDraft = { name: "", due: "", description: "" };
 const msgOf = (code: string): string => CATALOG[code]?.message ?? "";
 const failureText = (err: CallErr | null): string => msgOf(failureCode(err));
 const todayJst = (): string => new Date(Date.now() + JST_MS).toISOString().slice(0, 10);
-/** 節目の並べ替えはどこへでも動かせる */
+/** マイルストーンの並べ替えはどこへでも動かせる */
 const anyWhere = (to: number, size: number): boolean => to >= 0 && to < size;
 const usedOf = (err: CallErr | null): number | undefined => {
   const n = (err?.body["detail"] as { ticket_count?: unknown } | undefined)?.ticket_count;
@@ -131,7 +131,8 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
   }, [forbidden, onForbidden]);
 
   const baseRow = edit ? rows.find((r) => r.id === edit.id) : undefined;
-  const patch = baseRow && edit ? milestonePatch(milestoneDraftOf(baseRow), edit.draft) : {};
+  const savedColorKey = edit ? answer.find((m) => m.id === edit.id)?.color_key : undefined;
+  const patch = baseRow && edit ? milestonePatch(milestoneDraftOf(baseRow), edit.draft, savedColorKey) : {};
   const dirty = Object.keys(patch).length > 0;
   useEffect(() => {
     setDirty(dirty);
@@ -171,7 +172,7 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
     if (!r) return;
     if (r.ok) {
       setEdit(null);
-      notify(`節目「${name}」を保存しました`);
+      notify(`マイルストーン「${name}」を保存しました`);
       return;
     }
     if (r.err?.code === NAME_TAKEN) return setEditProblems({ name: msgOf(NAME_TAKEN) });
@@ -196,12 +197,17 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
     setAddNotice(undefined);
     const name = trimName(addDraft.name);
     const description = trimName(addDraft.description);
-    const r = await create({ name, due_on: addDraft.due, ...(description ? { description } : {}) });
+    const r = await create({
+      name,
+      due_on: addDraft.due,
+      ...(description ? { description } : {}),
+      ...(addDraft.tone ? { color_key: addDraft.tone } : {}),
+    });
     adding.current = false;
     setAddBusy(false);
     if (r.ok) {
       setAddOpen(false);
-      notify(`節目「${name}」を足しました`);
+      notify(`マイルストーン「${name}」を足しました`);
       return;
     }
     if (r.err?.code === NAME_TAKEN) return setAddProblems({ name: msgOf(NAME_TAKEN) });
@@ -232,7 +238,7 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
     if (r.ok) {
       setDel(null);
       if (edit?.id === id) setEdit(null);
-      return void notify(`節目「${name}」を消しました`);
+      return void notify(`マイルストーン「${name}」を消しました`);
     }
     if (r.err?.code === IN_USE) {
       const used = usedOf(r.err);

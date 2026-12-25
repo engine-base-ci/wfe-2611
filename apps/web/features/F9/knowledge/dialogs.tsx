@@ -2,7 +2,7 @@
 // ナレッジの小窓（中央に開く）：必ず守るの上限・上の棚に上げる・グループを選んで共有・似たページ。
 //   見た目だけ（値は props・口は呼ばない）
 import { ShieldCheck } from "lucide-react";
-import { Button, Callout, Checkbox, Dialog, NoticeBox, Select, TextArea, errorText } from "@/components/k";
+import { Button, Callout, Checkbox, Dialog, Loading, NoticeBox, Select, TextArea, errorText } from "@/components/k";
 import type { PageBrief } from "./types";
 import "./knowledge.css";
 
@@ -259,11 +259,7 @@ export function ShareDialog({
     >
       <div className="k-dialog-stack">
         {error ? <NoticeBox>{errorText(error).entry.message}</NoticeBox> : null}
-        {loading ? (
-          <p className="k-f9-note" role="status">
-            読み込んでいます
-          </p>
-        ) : null}
+        {loading ? <Loading /> : null}
         {showList && live && !groups.length && !error ? (
           <p className="k-f9-note">共有できるグループがありません</p>
         ) : null}

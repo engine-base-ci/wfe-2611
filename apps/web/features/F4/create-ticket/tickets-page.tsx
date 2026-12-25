@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
+import { USABLE_MEMBERS_QUERY, usablePeople } from "@/lib/api/usable-members";
 import { viewReady } from "@/features/F7/list-slots";
 import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
@@ -56,14 +57,14 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   // 最初の読み込みの口は全部同時に呼ぶ（前の答えを待たない・K-235）：本人（外枠と同じ鍵 ["me"]・口を 2 回呼ばない）・
   //   グループ（外枠と同じ問い合わせ・K-138）・種別・人・書きかけの一覧（本人が分かる前に呼んでおき、作る面が続きを選ぶ）
   const drafts = readDraftList();
-  //   状態のマスタと節目（K-1442）も同じ段で先読みする。失敗を投げない（作る面ごと止めず、欄ごとに読めない形にする）
+  //   状態のマスタとマイルストーン（K-1442）も同じ段で先読みする。失敗を投げない（作る面ごと止めず、欄ごとに読めない形にする）
   // 優先度のマスタ（K-1427）：失敗したキャッシュを欄が自分から読み直さない（読み直すのは「もう一度読む」を押したときだけ）
   qc.setQueryDefaults(PRIORITIES_KEY, { retry: false, retryOnMount: false, refetchOnMount: false });
   const [who, scopes, kinds, members] = await Promise.all([
     settle(qc.fetchQuery({ queryKey: ["me"], queryFn: me, ...ONCE })),
     settle(fetchScopes(qc, "tickets")),
     call("listTicketKinds", { screenId: "tickets" }),
-    call("listMembers", { query: { limit: 200 }, screenId: "tickets" }),
+    call("listMembers", { query: USABLE_MEMBERS_QUERY, screenId: "tickets" }),
     prefetchCreateMasters(qc),
     // 優先度の失敗で作る面ごと止めない（prefetchQuery は投げない・欄ごとの読めない形にする）
     qc.prefetchQuery({ queryKey: PRIORITIES_KEY, queryFn: readPriorities, retry: false, staleTime: Infinity }),
@@ -84,11 +85,16 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   }
   for (const r of [kinds, members]) if (!r.ok) return { state: "error", code: errorCodeOf(r) };
   if (!kinds.ok || !members.ok) return { state: "error", code: PAGE_ERROR.loadFailed };
-  // 種別の口の答えは項目の表（K-569 の useTicketKinds）と同じ鍵に置く（会社の項目は各種別の fields・同じ口を 2 回呼ばない・K442-UI-026）
+  // 種別の口の答えは項目の表（K-569 の useTicketKinds）と同じ鍵に置く（追加項目は各種別の fields・同じ口を 2 回呼ばない・K442-UI-026）
   const kindRows = kinds.data as unknown as (KindChoice & { fields?: unknown })[];
   qc.setQueryData(
     TICKET_KINDS_KEY,
-    kindRows.map((k) => ({ id: k.id, name: k.name, fields: Array.isArray(k.fields) ? k.fields : [] })),
+    kindRows.map((k) => ({
+      id: k.id,
+      name: k.name,
+      color_key: k.color_key ?? null,
+      fields: Array.isArray(k.fields) ? k.fields : [],
+    })),
   );
   const all = scopes.value.rows;
   const writableIds = new Set(scopes.value.writable);
@@ -102,19 +108,14 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
       scopes: all
         .filter((s) => writableIds.has(s.id))
         .map((s) => ({ id: s.id, name: s.name, ticket_prefix: s.ticket_prefix ?? null })),
-      kinds: kindRows.map((k) => ({ id: k.id, name: k.name, body_template: k.body_template ?? null })),
-      // 担当者に選べるのは、抜けていない・止められていない人だけ
-      members: (
-        members.data as unknown as {
-          id: string;
-          display_name: string;
-          deleted_at?: string | null;
-          suspended_at?: string | null;
-          kind_id?: string;
-        }[]
-      )
-        .filter((m) => !m.deleted_at && !m.suspended_at && (m.kind_id ?? "human") === "human")
-        .map((m) => ({ id: m.id, display_name: m.display_name })),
+      kinds: kindRows.map((k) => ({
+        id: k.id,
+        name: k.name,
+        color_key: k.color_key ?? null,
+        body_template: k.body_template ?? null,
+      })),
+      // 担当者に選べるのは、抜けていない・止められていない会社の人だけ（口が切る前に絞る・K-1676）
+      members: usablePeople(members.data).map((m) => ({ id: m.id, display_name: m.display_name })),
     },
   };
 }
@@ -215,7 +216,16 @@ function CreateBody({ show, seed, draft }: { show: (v: boolean) => void; seed: C
   const firstKey = useRef<string | null>(null);
   if (load.state === "ok" && firstKey.current === null) firstKey.current = key;
 
-  if (!ready) return <Loading />;
+  // ログインを確かめる間も、選ぶ物を読む間と同じ形（帯と余白のある本文の中の棒）。外枠の本文へ棒を直に置かない（K-1576・K-1630）
+  if (!ready)
+    return (
+      <div className="k-root k-create-page">
+        <CreateHead loading />
+        <div className="k-create-body">
+          <Loading />
+        </div>
+      </div>
+    );
   if (expired)
     return <ErrorState code={CREATE_EXPIRED} heading={1} acts={[`/login?next=${encodeURIComponent(here)}`]} />;
   // 作る面：読み込み中と読めなかったときは空の保存の状態の帯を先に出し、読めたら作る面が帯ごと描く（K-224・D-144.8・K-442）
@@ -232,7 +242,7 @@ function CreateBody({ show, seed, draft }: { show: (v: boolean) => void; seed: C
         />
       ) : (
         <>
-          <CreateHead save={{ kind: "none" }} />
+          <CreateHead save={{ kind: "none" }} loading />
           <div className="k-create-body">
             {load.state === "loading" ? <Loading /> : <ErrorState code={load.code} acts={[reload]} />}
           </div>

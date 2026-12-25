@@ -1,11 +1,11 @@
 "use client";
 // 詳細の属性の行で優先度・開始日を 1 つずつ送る道具（K-1455）。更新の口 updateTicket（K-564）に 1 つの組を 1 回だけ送る。
 //   送っている間は次を送らない（送っている印は描き直しを待たずに立てる＝二度押しで口は 1 回）。200 なら詳細を 1 回読み直す。
-//   断りの振り分けは会社の項目と同じ（use-field-save.ts の sort・写さない）。その前に番号で分ける物：
+//   断りの振り分けは追加項目と同じ（use-field-save.ts の sort・写さない）。その前に番号で分ける物：
 //     優先度のマスタで決まる断り 404 E-PAGE-001（段が消された）・409 E-CONF-041（理由の必須にされた）・409 E-CONF-042（理由を書けない段）は
 //     欄が無いので、知らせにその番号の正本の文を出して元の値に戻す（K-1424・answer=7089daddfb52 の F1）。
 //     開始日の 422 E-VAL-028（期限より後）は欄の下にその番号の正本の文（口の details の字は使わない）
-//   K-1458：題名・種別・グループ・節目も同じ道具で送る。断りは呼び手が reject（items/prop-reject.ts の rejectOf）で振り分ける（渡さなければ上の振り分け）
+//   K-1458：題名・種別・グループ・マイルストーンも同じ道具で送る。断りは呼び手が reject（items/prop-reject.ts の rejectOf）で振り分ける（渡さなければ上の振り分け）
 //   K-1501：グループを子・孫も一緒に移す組 { scope_id, with_children }。403 E-TKT-005（直せない子・孫がある）は reject より先に
 //     その番号の正本の文を知らせて元の値に戻す（rejectOf は 403 を全部 FORBIDDEN_TEXT にするため）
 import { useCallback, useRef, useState } from "react";
@@ -14,7 +14,7 @@ import { call, type CallErr } from "@/lib/api/call";
 import type { TicketUpdateInput } from "@kaname/contracts";
 import { sort, type SaveResult } from "./use-field-save";
 
-/** 優先度の組か開始日の組か、題名・種別・グループ・節目の 1 つ（K-1458。ほかの欄は今の道具が送る） */
+/** 優先度の組か開始日の組か、題名・種別・グループ・マイルストーンの 1 つ（K-1458。ほかの欄は今の道具が送る） */
 export type PropBody =
   | Pick<TicketUpdateInput, "priority" | "priority_reason">
   | Pick<TicketUpdateInput, "start_on" | "expected_start_on">

@@ -142,6 +142,9 @@ export const exitCode = (rows, strict) => (strict && mismatches(rows) > 0 ? 1 : 
 /** 道具の終わりの値：既定は違いがあれば 1、--report-only のときだけ 0（引数の誤りの 2 は道具が出す） */
 export const exitFor = (rows, opts) => exitCode(rows, !opts.reportOnly);
 
+/** 外枠の中で本文を流す箱（shell.css の「画面の固定」・K-1880）。位置はこの箱と窓を上端に戻して読む */
+const FRAME_SCROLLERS = ".k-main, .k-me-wrap, .k-tab-panel, .k-inv-body, .k-list-body, .k-list-main";
+
 /** Playwright の page から組の値を読む。side は "canvas" か "app"（pairs[i][side] がセレクタ）。当たる要素が無ければ {__count: 0}
  *  組の値が y_from（{max_width, canvas, app, why}）を持てば、幅が max_width 以下のとき y を頁の上端でなくその箱（side のセレクタ）の上端から読む
  *  （外枠の決まりで狭い幅の帯の高さがキャンバスと違う・口に無い字の行の高さだけを外す、など。訳 why は必ず書く・K-230）。箱が見えなければ y は「無い」 */
@@ -151,8 +154,14 @@ export async function readVals(page, pairs, side) {
       throw new Error(`組の値 ${p.name} の y_from に訳（why）が無い`);
   }
   return page.evaluate(
-    (list) =>
-      list.map(({ sel, props, yFrom }) => {
+    ({ list, frames }) => {
+      // 流れる箱（窓と外枠の中の箱）を上端に戻して測り、同じ処理の中で元の位置へ戻す（画面には描かれない）。
+      //   本文だけが流れ見出しが貼り付く形（K-1880）では、流れた分を足し戻すだけでは貼り付いた物の位置がずれる
+      const moved = [document.scrollingElement, ...document.querySelectorAll(frames)]
+        .filter((b) => b && b.scrollTop !== 0)
+        .map((b) => ({ b, top: b.scrollTop }));
+      for (const m of moved) m.b.scrollTo({ top: 0, behavior: "instant" });
+      const read = ({ sel, props, yFrom }) => {
         // 見えない要素（display:none・visibility:hidden・大きさ 0・幅ごとに出し分ける複製）は「無い」
         const seen = (e) => {
           if (!e.checkVisibility({ visibilityProperty: true })) return false;
@@ -192,12 +201,21 @@ export async function readVals(page, pairs, side) {
           __count: els.length,
           ...Object.fromEntries(props.map((k) => [k, one(k)]).filter(([, v]) => v !== null)),
         };
-      }),
-    pairs.map((p) => ({
-      sel: p[side],
-      props: p.props,
-      yFrom: p.y_from ? { sel: p.y_from[side], max: p.y_from.max_width } : null,
-    })),
+      };
+      try {
+        return list.map(read);
+      } finally {
+        for (const m of moved) m.b.scrollTo({ top: m.top, behavior: "instant" });
+      }
+    },
+    {
+      list: pairs.map((p) => ({
+        sel: p[side],
+        props: p.props,
+        yFrom: p.y_from ? { sel: p.y_from[side], max: p.y_from.max_width } : null,
+      })),
+      frames: FRAME_SCROLLERS,
+    },
   );
 }
 

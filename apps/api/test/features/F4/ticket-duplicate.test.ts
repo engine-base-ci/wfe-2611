@@ -50,6 +50,7 @@ import {
   makeSource,
   childrenOf,
 } from "./ticket-duplicate.harness.js";
+import { todayJst } from "../../../src/features/F4/create-ticket/input.js";
 
 beforeAll(setupDup, 60_000);
 afterAll(closeDup);
@@ -196,9 +197,10 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     expect(await snapshot()).toEqual(before);
     expect((await create(writer, newBody({ duplicate_of: src["id"], copy: ["body"] }))).status).toBe(201);
   });
-  it("K438-API-008 項目を写す：優先度と理由・予定時間・会社の項目の値が元のとおり。期限は入力のまま・開始日は空（元に開始日があっても写さない）。その種別に出ない項目と選択肢から外れた値は黙って写さない。入力の項目は元に値の無い項目だけ使う", async () => {
+  it("K438-API-008 項目を写す：優先度と理由・予定時間・会社の項目の値が元のとおり。期限は入力のまま・開始日は元から写さず登録日（日本の暦の今日・K-1605 で空から替えた）。その種別に出ない項目と選択肢から外れた値は黙って写さない。入力の項目は元に値の無い項目だけ使う", async () => {
     const src = await makeSource({ start_on: jst(25) });
     expect((await ticketRow(src["id"])).start_on, "元には開始日がある").toBe(jst(25));
+    const dayBefore = todayJst();
     const t = await createOk(
       writer,
       newBody({
@@ -213,8 +215,9 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
       priority_reason: "月末までに必要",
       estimate_minutes: 90,
       due_on: jst(6),
-      start_on: null,
     });
+    // K-1605：元の開始日（jst(25)）は写さず、入力に開始日が無いので登録日（口が受けた日の todayJst。0 時をまたいでも前後のどちらか）
+    expect([dayBefore, todayJst()]).toContain((await ticketRow(t["id"])).start_on);
     expect(await valuesOf(t["id"])).toEqual({
       [FLD.memo]: "元のメモ",
       [FLD.amount]: 12000.5,

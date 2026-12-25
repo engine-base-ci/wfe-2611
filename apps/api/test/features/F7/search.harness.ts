@@ -21,13 +21,14 @@ import { jstDay } from "../../jst-clock.js";
 
 export type { Fixture, Person } from "../fixture.js";
 
-/** 探すの 1 件（契約の SearchHit・鍵は 5 つ） */
+/** 探すの 1 件（契約の SearchHit・鍵は 6 つ。color_key はチケットの当たりだけ段の色の鍵・K-1621） */
 export interface Hit {
   kind: string;
   id: string;
   title: string;
   snippet: string;
   url: string;
+  color_key: string | null;
 }
 export interface World {
   tenantId: string;

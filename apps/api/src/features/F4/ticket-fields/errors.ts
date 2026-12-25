@@ -1,4 +1,4 @@
-// 会社の項目の値を書く（K-564）の答え：DB の答えの言葉 → HTTP と errors.json の文。文言はコードに書かず正本（errors.json）から引く。
+// 追加項目の値を書く（K-564）の答え：DB の答えの言葉 → HTTP と errors.json の文。文言はコードに書かず正本（errors.json）から引く。
 //   断る番号は役割で分ける（代表の答え answer=f0f290e785a9・03_architecture/共通の決まり.md）：
 //     422＝形の誤り（契約に書ける物だけ）／404＝指した物が無い・見えない（在るかを漏らさない）／409＝今の状態ではできない
 //   404・409 の body は error と code などの正本の文だけ（field・details・detail を付けない）。
@@ -27,8 +27,8 @@ export const down = (where: string, word: string): HookReply => {
 
 /** 欄 fields の形の誤りの文（422） */
 export const FIELDS_SHAPE_MESSAGE =
-  "fields は、項目の id（uuid）を鍵に、文字・数・true か false・文字の並び・null のどれかを値にした 1 つ以上の組で送ってください";
-export const FIELDS_DUPLICATE_MESSAGE = "同じ項目の id が重なっています";
+  "fields は、追加項目の id（uuid）を鍵に、文字・数・true か false・文字の並び・null のどれかを値にした 1 つ以上の組で送ってください";
+export const FIELDS_DUPLICATE_MESSAGE = "同じ追加項目の id が重なっています";
 
 /** 項目の値を決められない 409 の番号（DB の関数の言葉 → 正本の番号） */
 export const FIELD_CODES: Readonly<Record<string, string>> = {

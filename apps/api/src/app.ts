@@ -1,10 +1,9 @@
 import { Hono, type Context } from "hono";
 import type { TenantContext } from "@kaname/db/context";
-import { cors } from "hono/cors";
 import { MIGRATIONS, checkMigrationOrder } from "@kaname/db";
 import type { Repository } from "@kaname/db/repository";
 import { tenantContext, type SessionResolver, type Vars } from "./middleware/tenant.js";
-import { INVITATION_HEADER, type Auth } from "@kaname/auth";
+import type { Auth } from "@kaname/auth";
 import { DEVICE_TOKEN_HEADER, carrySessionMiss, type Resolved } from "@kaname/auth/resolver";
 import { KanameError, recordErrorEvent } from "@kaname/errors";
 import { ENDPOINTS } from "@kaname/contracts";
@@ -22,7 +21,8 @@ import { defaultDeps } from "./contract/memory.js";
 import type { ContractDeps } from "./contract/deps.js";
 import { serverTiming } from "./server-timing.js";
 import { logUnresolved401 } from "./middleware/unresolved-log.js";
-import { CHALLENGE_HEADER, withPasskeyChallenge } from "./auth/passkey-challenge.js";
+import { withPasskeyChallenge } from "./auth/passkey-challenge.js";
+import { corsOf } from "./cors.js";
 
 // 独立 API 層（Hono）。画面は API を叩くだけ。endpoint は T-A-* が 08_api/openapi.yaml どおりに足す（routes/ 配下・c.get("repo") 経由）。
 export interface Health {
@@ -104,30 +104,7 @@ export function createApp(o: AppOptions | string = {}): Hono<Vars> {
       c.res.headers.set("Cache-Control", NO_STORE);
     }
   });
-  if (opts.corsOrigin)
-    app.use(
-      "/api/*",
-      cors({
-        // 画面の出どころは 1 つとは限らない（本番・staging・プレビュー）。WEB_BASE_URL は "," 区切りで複数書ける
-        origin: opts.corsOrigin
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean),
-        allowHeaders: [
-          "authorization",
-          "content-type",
-          "idempotency-key",
-          "x-screen-id",
-          "x-tenant-id",
-          "x-signup-token",
-          CHALLENGE_HEADER,
-          INVITATION_HEADER,
-        ], // x-signup-token：登録の申し込みの印（K-51）。x-passkey-challenge：パスキーのチャレンジ（K-304）。x-kaname-invitation：招待の印（K-852）
-        exposeHeaders: ["set-auth-token", "content-disposition"], // 成果物を落とすときのファイル名（D-106.7）
-        credentials: true,
-        maxAge: 600,
-      }),
-    );
+  if (opts.corsOrigin) app.use("/api/*", corsOf(opts.corsOrigin));
   app.get("/health", (c) => {
     const h = health(opts.version ?? "0.1.0");
     return c.json(h, h.ok ? 200 : 503);

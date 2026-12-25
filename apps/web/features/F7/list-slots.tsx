@@ -6,8 +6,9 @@
 //     NumberCardsSlot・MineChipsSlot …… list-page.tsx の自分に関わるものの数の札と絞りの行。K-478
 //   どれも入れた時点では中身（children）をそのまま返すか null（今の見た目と操作のまま）
 export { OverviewSlot, viewReady, type F7View, type OverviewSlotProps } from "./overview/overview-slot";
-export { CalendarSlot, type CalendarSlotProps } from "./calendar/calendar-slot";
-export { GanttSlot, type GanttSlotProps } from "./gantt/gantt-slot";
+export { CalendarSlot } from "./calendar/calendar-slot";
+export { GanttSlot } from "./gantt/gantt-slot";
+export type { ViewSlotProps } from "./overview/slot-props";
 export { DueMarkSlot, type DueMarkSlotProps } from "./due/due-mark-slot";
 export { NumberCardsSlot, type NumberCardsSlotProps } from "./due/number-cards-slot";
 export { MineChipsSlot, type MineChipsSlotProps } from "./due/mine-chips-slot";

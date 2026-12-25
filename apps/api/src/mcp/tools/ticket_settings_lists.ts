@@ -1,11 +1,17 @@
-// K-1540：チケットの設定 2（段・優先・節目）の道具 15。判定は今の口（K-705・K-1422・K-1423・K-1490・K-1491）。道具の側で弾かない。
+// K-1540：チケットの設定 2（段・優先・マイルストーン）の道具 15。判定は今の口（K-705・K-1422・K-1423・K-1490・K-1491）。道具の側で弾かない。
 //   どの道具も今の口を K-1516 の中の呼び出し（api）で 1 回呼び、答えを toResult で写すだけ（決め D-191.5）。
 //   入力の形・識別子（description に「uuid」）の揺れ・プランの可否・「Claude から」の記録は K-1516 の土台が 1 か所で持つ（P5・P13・D-191.6・D-191.7）。
 //   使っている時の 409 は、体の detail を structuredContent に運び、本文に使っている枚数を足す。ログは書かない。
+import { COLOR_KEYS, COLOR_NAMES, LEGACY_COLOR_KEYS } from "@kaname/contracts";
 import { toResult } from "../gate.js";
 import type { ApiCall, ApiReply, McpTool, ToolContext, ToolResult } from "../types.js";
 
 type In = Record<string, unknown>;
+
+/** 色の説明（選べる色 16・鍵と名前。一覧は契約の COLOR_KEYS＝正本の palette:・K-1620） */
+const COLOR_DESC = `色（16 色から：${COLOR_KEYS.map((k) => `${k}＝${COLOR_NAMES[k]}`).join("・")}）`;
+/** 優先度の色で受ける字：16 色と、今の版だけ前の名前（danger・neutral → 口が red・gray にして保存する） */
+const PRIORITY_COLOR_INPUT: string[] = [...COLOR_KEYS, ...Object.keys(LEGACY_COLOR_KEYS)];
 
 /** 入力から欄を除いた新しい物（体に道の id や問いの欄を入れない） */
 function rest(input: In, drop: readonly string[]): Record<string, unknown> {
@@ -58,7 +64,7 @@ export const tools: readonly McpTool[] = [
     name: "create_ticket_stage",
     title: "状態を足す",
     description:
-      "状態を 1 つ足す（完了の直前に入る）。名前は 20 字まで・色は 8 色から。作業の段は 8 つまで・同じ名前は足せない。設定の権限が要る。",
+      "状態を 1 つ足す（完了の直前に入る）。名前は 20 字まで・色は 16 色から。作業の段は 8 つまで・同じ名前は足せない。設定の権限が要る。",
     operationIds: ["createTicketStage"],
     readOnly: false,
     destructive: false,
@@ -70,8 +76,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "状態の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: COLOR_DESC,
+          enum: [...COLOR_KEYS],
         },
       },
       required: ["name", "color_key"],
@@ -95,8 +101,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "状態の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: COLOR_DESC,
+          enum: [...COLOR_KEYS],
         },
       },
       required: ["id"],
@@ -161,7 +167,7 @@ export const tools: readonly McpTool[] = [
     name: "create_ticket_priority",
     title: "優先度を足す",
     description:
-      "優先度を 1 つ足す。名前は 20 字まで・色と印（up2・up・flat・down）を選ぶ・理由を必須にできる。8 つまで。",
+      "優先度を 1 つ足す。名前は 20 字まで・色（16 色から）と印（up2・up・flat・down）を選ぶ・理由を必須にできる。8 つまで。",
     operationIds: ["createTicketPriority"],
     readOnly: false,
     destructive: false,
@@ -173,8 +179,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "優先度の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["danger", "neutral", "indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: `${COLOR_DESC}。前の名前 danger・neutral も今の版だけ受ける（red・gray として保存する）`,
+          enum: PRIORITY_COLOR_INPUT,
         },
         dir: { type: "string", description: "印（up2・up・flat・down）", enum: ["up2", "up", "flat", "down"] },
         reason_required: { type: "boolean", description: "true で理由を必須にする" },
@@ -200,8 +206,8 @@ export const tools: readonly McpTool[] = [
         name: { type: "string", description: "優先度の名前（20 字まで）" },
         color_key: {
           type: "string",
-          description: "色",
-          enum: ["danger", "neutral", "indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"],
+          description: `${COLOR_DESC}。前の名前 danger・neutral も今の版だけ受ける（red・gray として保存する）`,
+          enum: PRIORITY_COLOR_INPUT,
         },
         dir: { type: "string", description: "印（up2・up・flat・down）", enum: ["up2", "up", "flat", "down"] },
         reason_required: { type: "boolean", description: "true で理由を必須にする" },
@@ -257,8 +263,9 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "list_ticket_milestones",
-    title: "チケットの節目を読む",
-    description: "会社の節目（名前・期日・説明）を並びの順に読む。設定の権限を持つ人には使っている枚数も返す。",
+    title: "チケットのマイルストーンを読む",
+    description:
+      "会社のマイルストーン（名前・期日・説明）を並びの順に読む。設定の権限を持つ人には使っている枚数も返す。",
     operationIds: ["listTicketMilestones"],
     readOnly: true,
     destructive: false,
@@ -269,9 +276,9 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "create_ticket_milestone",
-    title: "節目を足す",
+    title: "マイルストーンを足す",
     description:
-      "節目を 1 つ足す（最後に入る）。名前は 40 字まで・期日は YYYY-MM-DD・説明は 500 字まで。1 社 200 まで。",
+      "マイルストーンを 1 つ足す（最後に入る）。名前は 40 字まで・期日は YYYY-MM-DD・説明は 500 字まで・色は 16 色から（無ければ藍）。1 社 200 まで。",
     operationIds: ["createTicketMilestone"],
     readOnly: false,
     destructive: false,
@@ -280,9 +287,10 @@ export const tools: readonly McpTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        name: { type: "string", description: "節目の名前（40 字まで）" },
+        name: { type: "string", description: "マイルストーンの名前（40 字まで）" },
         due_on: { type: "string", description: "期日（YYYY-MM-DD）" },
         description: { type: "string", description: "説明（500 字まで・null で無し）" },
+        color_key: { type: "string", description: `${COLOR_DESC}。無ければ indigo`, enum: [...COLOR_KEYS] },
       },
       required: ["name", "due_on"],
       additionalProperties: false,
@@ -291,8 +299,8 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "update_ticket_milestone",
-    title: "節目を直す",
-    description: "節目の名前・期日・説明を直す。説明に null を渡すと消える。",
+    title: "マイルストーンを直す",
+    description: "マイルストーンの名前・期日・説明・色を直す。説明に null を渡すと消える。",
     operationIds: ["updateTicketMilestone"],
     readOnly: false,
     destructive: false,
@@ -301,10 +309,11 @@ export const tools: readonly McpTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "string", description: "節目の id（uuid）" },
-        name: { type: "string", description: "節目の名前（40 字まで）" },
+        id: { type: "string", description: "マイルストーンの id（uuid）" },
+        name: { type: "string", description: "マイルストーンの名前（40 字まで）" },
         due_on: { type: "string", description: "期日（YYYY-MM-DD）" },
         description: { type: "string", description: "説明（500 字まで・null で無し）" },
+        color_key: { type: "string", description: `${COLOR_DESC}。送らなければ今の色のまま`, enum: [...COLOR_KEYS] },
       },
       required: ["id"],
       additionalProperties: false,
@@ -313,9 +322,9 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "delete_ticket_milestone",
-    title: "節目を消す",
+    title: "マイルストーンを消す",
     description:
-      "節目を消す（戻せない）。使っているチケットが在る時は、move_to に移す先の節目の id を渡すか、clear を true にして節目を外す。",
+      "マイルストーンを消す（戻せない）。使っているチケットが在る時は、move_to に移す先のマイルストーンの id を渡すか、clear を true にしてマイルストーンを外す。",
     operationIds: ["deleteTicketMilestone"],
     readOnly: false,
     destructive: true,
@@ -324,9 +333,9 @@ export const tools: readonly McpTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "string", description: "節目の id（uuid）" },
-        move_to: { type: "string", description: "移す先の節目の id（uuid）" },
-        clear: { type: "boolean", description: "true で節目を外して消す" },
+        id: { type: "string", description: "マイルストーンの id（uuid）" },
+        move_to: { type: "string", description: "移す先のマイルストーンの id（uuid）" },
+        clear: { type: "boolean", description: "true でマイルストーンを外して消す" },
       },
       required: ["id"],
       additionalProperties: false,
@@ -335,8 +344,8 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "reorder_ticket_milestones",
-    title: "節目を並べ替える",
-    description: "節目の並びを変える。今の全部の id を新しい順に渡す。",
+    title: "マイルストーンを並べ替える",
+    description: "マイルストーンの並びを変える。今の全部の id を新しい順に渡す。",
     operationIds: ["reorderTicketMilestones"],
     readOnly: false,
     destructive: false,
@@ -347,7 +356,7 @@ export const tools: readonly McpTool[] = [
       properties: {
         milestone_ids: {
           type: "array",
-          description: "今の全部の節目の id（uuid）を新しい順に",
+          description: "今の全部のマイルストーンの id（uuid）を新しい順に",
           items: { type: "string" },
         },
       },

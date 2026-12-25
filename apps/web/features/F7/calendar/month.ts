@@ -1,12 +1,12 @@
 // 月のカレンダーの格子（日曜はじまり）を作る。口を呼ばない・日付の計算だけ（日本時間でなく、渡された Date の暦をそのまま使う）。
-import type { Tone } from "../overview/head";
+import type { ColorKey } from "@/components/k";
 
 export interface CalItem {
   number: string;
   title: string;
-  /** 種別の色の段（タスク teal・QA danger・課題 warning・会議 tertiary） */
-  kindTone: Tone;
-  /** 期限切れ（淡い赤の面） */
+  /** 種別の色の鍵（colorOf の答え・K-1624） */
+  kindColor: ColorKey;
+  /** 期限切れ（炎の印と読み上げの字） */
   late?: boolean;
   href?: string;
 }
@@ -41,9 +41,11 @@ export interface MonthInput {
   today: Date;
   /** その月の日（1〜）ごとの予定 */
   byDay: Readonly<Record<number, readonly CalItem[]>>;
+  /** その月の日（1〜）ごとの全部の件数（K-1679）。byDay が先の分だけのときに渡す。無い日は byDay の数 */
+  countByDay?: Readonly<Record<number, number>>;
 }
 
-export function buildMonthCells({ year, month, today, byDay }: MonthInput): CalCell[] {
+export function buildMonthCells({ year, month, today, byDay, countByDay }: MonthInput): CalCell[] {
   const first = new Date(year, month - 1, 1);
   const days = new Date(year, month, 0).getDate();
   const total = Math.ceil((first.getDay() + days) / 7) * 7;
@@ -52,6 +54,8 @@ export function buildMonthCells({ year, month, today, byDay }: MonthInput): CalC
     const d = new Date(year, month - 1, 1 - first.getDay() + i);
     const inMonth = d.getMonth() === month - 1;
     const all = inMonth ? (byDay[d.getDate()] ?? []) : [];
+    const items = all.slice(0, CAL_SHOWN);
+    const count = (inMonth ? countByDay?.[d.getDate()] : undefined) ?? all.length;
     cells.push({
       key: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`,
       label: String(d.getDate()),
@@ -60,8 +64,8 @@ export function buildMonthCells({ year, month, today, byDay }: MonthInput): CalC
       inMonth,
       today:
         d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate(),
-      items: all.slice(0, CAL_SHOWN),
-      more: Math.max(0, all.length - CAL_SHOWN),
+      items,
+      more: Math.max(0, count - items.length),
     });
   }
   return cells;

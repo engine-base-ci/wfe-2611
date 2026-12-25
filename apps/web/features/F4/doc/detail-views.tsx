@@ -26,7 +26,7 @@ function Item({ k, v, off }: { k: string; v: ReactNode; off?: boolean }) {
   );
 }
 
-/** 項目の並び（右のパネル）。会社が足した項目も、用意してある項目と同じ並びに入れる（見出しを分けない）。
+/** 項目の並び（右のパネル）。追加項目も、用意してある項目と同じ並びに入れる（見出しを分けない）。
  *  tab が talk のときは「やり取り」の流れ（人のコメントと更新の行）を出す */
 export function ItemsPanel({
   specs,
@@ -112,8 +112,8 @@ export function ItemsPanel({
             <h2>関連</h2>
             <dl className="k-detail-fields">
               {group ? <Item k="グループ" v="営業（EG）" /> : null}
-              {/* 節目は口が返さない値なので空（嘘の値を書かない）・親は決める入口（K-443） */}
-              <Item k="節目" v={V("節目", "")} />
+              {/* マイルストーンは口が返さない値なので空（嘘の値を書かない）・親は決める入口（K-443） */}
+              <Item k="マイルストーン" v={V("マイルストーン", "")} />
               <Item k="親" v={V("親", <ParentEntry parent={null} />)} />
               <Item k="PJコード" v={V("PJコード", "SK-2026-11")} />
               <Item k="請求額" v={V("請求額", "95,000 円")} />

@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import type { CallErr } from "@/lib/api/call";
 import { FALLBACKS } from "@/lib/nav";
@@ -127,7 +127,9 @@ export function TeamScreen() {
     return r.ok ? { ok: true, meta: r.meta } : { ok: false, err: r };
   };
 
-  if (list.isPending || relogin) return null;
+  if (relogin) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (list.isPending) return <PageLoading />;
   const res = list.data;
   if (res?.kind === "forbidden")
     return (

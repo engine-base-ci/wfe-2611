@@ -3,6 +3,7 @@
 //   この葉が持つのは、道具の定義と、招くの下書き（invite_members）・管理者として招く断り（D-191.13・answer=ce184b1a0f0d）だけ。
 //   識別子の欄は description に「uuid」を書き、前後の空白・大文字の揺れは K-1516 の checkInput に任せる（PM の決め P5・P13）。
 //   ログに宛てのメール・名前・リンクの住所を出さない。
+import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import { randomUUID } from "node:crypto";
 import { toResult } from "../gate.js";
 import type { ApiCall, CallApi, McpTool, ToolContext, ToolResult } from "../types.js";
@@ -80,7 +81,8 @@ const sentHead = (body: unknown): string => {
   return failed > 0 ? `${head}。送れなかった宛て：${failed} 人（resend_invitation で送り直せます）` : head;
 };
 
-const COLOR_NOTE = "色（teal・plum・indigo・amber・coral・sage のどれか）";
+/** 色の説明（選べる色 16・一覧は契約の COLOR_KEYS）。16 の外は道具で止めず、口の答え（E-GRP-005）を返す */
+const COLOR_NOTE = `色（16 色から：${COLOR_KEYS.map((k) => `${k}＝${COLOR_NAMES[k]}`).join("・")}）`;
 const INVITE_ROLES = ["member", "manager", "viewer", "admin", "requester"];
 const LINK_ROLES = ["member", "manager", "viewer", "admin"];
 const PAGE: Props = {
@@ -164,7 +166,7 @@ export const tools: readonly McpTool[] = [
       properties: {
         ...ID,
         name: { type: "string", description: "グループの名前" },
-        color: { type: "string", description: COLOR_NOTE },
+        color: { type: "string", description: `${COLOR_NOTE}。null で色なしに戻す` },
         position: { type: "integer", description: "並びの位置" },
         manager_member_ids: MEMBER_IDS("マネージャー"),
       },

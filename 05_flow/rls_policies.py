@@ -73,7 +73,7 @@ POLICIES: dict[str, list[dict]] = {
     "handover_rules": workspace_master("handover_rules"),
     "custom_fields": workspace_master("custom_fields"),
     "custom_field_kinds": workspace_master("custom_field_kinds"),
-    "ticket_milestones": workspace_master("ticket_milestones"),   # 節目のマスタ（v1.0.4 K-1490・D-128.210）
+    "ticket_milestones": workspace_master("ticket_milestones"),   # マイルストーンのマスタ（v1.0.4 K-1490・D-128.210）
     "ticket_priorities": workspace_master("ticket_priorities"),   # 優先度のマスタ（v1.0.4 K-1422・D-150.62）
     "ticket_field_values": child_of_ticket("ticket_field_values"),
     # ---- チケットのまわり（K-4）
@@ -465,6 +465,12 @@ POLICIES: dict[str, list[dict]] = {
     "mcp_group_uses": [{"name": "mcp_group_uses_ops_all", "operation": "all", "role": "ops",
                         "predicate": "tenant_id = app.ops_tenant_id() AND current_setting('app.role', true) = 'ops'",
                         "rationale": "使った回数は判定の関数が足し、運営の関数が閉じる影響と使っている会社の数を数える。会社の人は直に触れない", "source": ["D-191.7"]}],
+    # 検索用のベクトル（K-1612・D-098.3・D-193.3）：見えるかは元の行で決まる。今の対象はチケットだけ（ほかの対象は、その元の行の見え方の関数を足すときに式へ足す＝それまで誰にも見えない）。
+    #   書く守りは置かない：作るのは本人の PC（Bridge）で、書く道は DB の関数（security definer・K-1613）だけ。アプリの役は読むだけ
+    "search_embeddings": [{"name": "search_embeddings_source_read", "operation": "select", "role": "member",
+                           "predicate": f"tenant_id = {T} AND target_type_id = 'tickets' AND app.ticket_visible(target_id)",
+                           "rationale": "元の行（チケット）を読める人だけ。見えないチケットのベクトルは候補にも出ない", "source": ["D-098.3", "D-193.3"]},
+                          ops_read("search_embeddings")],
 }
 
 # ゲストのグループ（K-876 が表と社内の人の方針を足す）に、ゲストが自分のグループの行だけを読む方針を足す（K-878）。

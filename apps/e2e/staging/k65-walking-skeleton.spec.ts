@@ -23,7 +23,7 @@ import { enterWithTwoFactor, loginWithTwoFactor } from "./_lib/auth-steps";
 import { FAKE_REPLY_HEAD, stagingPc, type Job, type StagingPc } from "./_lib/bridge";
 import { countTo, latestTo, readMail, verifyLink } from "./_lib/resend";
 import { scrub } from "./_lib/scrub.mjs";
-import { WEB } from "./_lib/site";
+import { API, WEB } from "./_lib/site";
 import {
   APPROVE_RE,
   COMPLETE_RE,
@@ -97,7 +97,7 @@ const RESULT_A = "見積のたたき台：合計 120,000 円（統合テスト�
 /** 時間の上限（ミリ秒）。根拠はチケットの「時間の上限」の表。試験ごとの上限は test.setTimeout（どれも 8 分以下）。回の上限は 30 分（K-204） */
 const LIMIT = {
   mailRecord: 90_000, // 登録の口の答えから、Resend の記録に出るまで（筋を進めるための待ち）
-  mailDelivered: 60_000, // K65-STG-02 の期待結果（60 秒以内に delivered）
+  mailDelivered: 60_000, // K65-STG-02 の期待結果（60 秒以内に箱に 1 通・D-140.5）
   toApproval: 120_000, // K65-STG-01 の期待結果（任せてから承認待ちの帯まで・手で読み直さない）
   toExecuted: 120_000, // 承認から、実行が終わって完了の案内が出るまで
   afterApprove: 40_000, // K65-STG-04 の期待結果（輪の待ち受け 20 秒＋空の後の 5 秒＋余裕）
@@ -338,7 +338,7 @@ test("K65-STG-01 正常・端から端（本物のメール・本物の PC の�
   await expect(page.getByText(MSG.empty), "決め終わったら承認待ちは空").toBeVisible();
 });
 
-test("K65-STG-02 本物のメールの到達と中身：登録の直後に Resend の記録を読む。60 秒以内に delivered・差出人・返信先・署名（電話なし）・リンクの頭が staging の画面", async ({
+test("K65-STG-02 メールの送り出しと中身：登録の直後に送らなかったメールの箱を読む。60 秒以内に箱に 1 通・差出人・返信先・署名（電話なし）・リンクの頭が staging の画面（D-140.5：staging は試験の宛先へ送らない）", async ({
   page,
 }) => {
   test.setTimeout(150_000);
@@ -348,11 +348,11 @@ test("K65-STG-02 本物のメールの到達と中身：登録の直後に Resen
   const found: { mail: Awaited<ReturnType<typeof latestTo>> } = { mail: null };
   await expect
     .poll(async () => (found.mail = await latestTo(me.email))?.lastEvent ?? "まだ無い", {
-      message: "送ってから 60 秒以内に、Resend の記録が delivered になる",
+      message: "登録してから 60 秒以内に、送るはずだった 1 通が箱に残る（D-140.5）",
       timeout: LIMIT.mailDelivered,
       intervals: [2_000],
     })
-    .toBe("delivered");
+    .toBe("boxed");
   const mail = await readMail(found.mail!.id);
   expect(
     { from: mail.from, replyTo: mail.replyTo, subject: mail.subject, toCount: mail.to.length },
@@ -368,7 +368,7 @@ test("K65-STG-02 本物のメールの到達と中身：登録の直後に Resen
   expect(await countTo(me.email), "同じ宛先に 1 通だけ").toBe(1);
 });
 
-test("K65-STG-03 本物の置き場：PC をつなぐの画面の配布物。署名つきのリンクは読めて、署名を外すと読めない", async ({
+test("K65-STG-03 本物の置き場：PC をつなぐの画面の配布物。受け取りのリンクはログインした人にだけ渡し（入っていなければ 401）、渡したリンクで読める（公開の置き場・D-192.10）", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -385,17 +385,18 @@ test("K65-STG-03 本物の置き場：PC をつなぐの画面の配布物。署
     { status: latest.status, released: data.released, hasLink: typeof data.update?.url === "string" },
     "配布物の口：staging の置き場に配布物が在り、受け取りのリンクが付く",
   ).toEqual({ status: 200, released: true, hasLink: true });
-  const signed = new URL(data.update!.url!);
-  expect(signed.search.length > 1, "受け取りのリンクは署名つき").toBe(true);
-  const head = async (url: URL): Promise<number> => {
-    const res = await fetch(url, { headers: { range: "bytes=0-0" }, signal: AbortSignal.timeout(30_000) });
-    await res.body?.cancel();
-    return res.status;
-  };
-  expect([200, 206].includes(await head(signed)), "署名つきのリンクは読める（200。頭だけ読むので 206 も）").toBe(true);
-  const bare = new URL(signed);
-  bare.search = "";
-  expect([200, 206].includes(await head(bare)), "同じリンクから署名を外すと読めない（200 以外）").toBe(false);
+  const link = new URL(data.update!.url!);
+  expect(link.protocol, "受け取りのリンクは https").toBe("https:");
+  const res = await fetch(link, { headers: { range: "bytes=0-0" }, signal: AbortSignal.timeout(30_000) });
+  await res.body?.cancel();
+  expect([200, 206].includes(res.status), "渡したリンクで配布物が読める（200。頭だけ読むので 206 も）").toBe(true);
+  // 置き場は公開（D-192.10：URL を知っていれば誰でも取れる）。守るのは「リンクを渡す口はログインした人にだけ答える」こと
+  const anon = await fetch(`${API}/api/v1/bridge/releases/latest?os=mac&arch=arm64`, {
+    signal: AbortSignal.timeout(30_000),
+  });
+  const anonText = await anon.text();
+  expect(anon.status, "入っていない人には配布物の口が答えない（401）").toBe(401);
+  expect(anonText.includes(link.href), "入っていない人の答えに受け取りのリンクが出ない").toBe(false);
 });
 
 test("K65-STG-04 承認の直後の間合い（K-194）：K65-STG-01 の中で測った「承認して送る」から帯が替わるまでが 40 秒以内", async () => {

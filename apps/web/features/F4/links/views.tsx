@@ -3,12 +3,10 @@
 //   代表に聞くことのおすすめ：つながりは「関連」「派生元」の 2 つだけ（絵の提案文「これが終わったら始める」は使わない）。
 //   子チケットは「子チケットを作る」から（親の担当・期限を写せる）。つながりは今あるチケットを探して足す／外す（チケットは消えない）。
 import type { ChangeEvent, ReactNode, Ref } from "react";
-import { Badge, Button, Confirm, Dialog, Radio, Tabs, TextField, type BadgeTone } from "@/components/k";
+import { Badge, Button, ColorTag, Confirm, Dialog, Radio, Tabs, TextField, type ColorKey } from "@/components/k";
 import "./links.css";
 
 const noop = (): void => undefined;
-
-export type StageTone = "neutral" | "progress" | "success";
 
 export interface TicketRef {
   /** 「EG-097」など */
@@ -17,7 +15,8 @@ export interface TicketRef {
   title: string;
   /** 段の名前（「完了」「作業中」）。見えない相手のときは使わない */
   stage: string;
-  stageTone: StageTone;
+  /** 状態の色（colorOf(状態)・K-1623） */
+  color: ColorKey;
   /** 押すとその詳細へ行く先（在れば番号をリンクにする。見えない相手には付けない） */
   href?: string;
   /** false＝見えない相手（番号と「見えないチケット」だけを出し、題名と段の札は出さない・番号はリンクにしない） */
@@ -46,10 +45,9 @@ const LINK_KIND_HELP: Record<AddLinkKind, string> = {
 /** 見えない相手の字 */
 export const HIDDEN_TICKET = "見えないチケット";
 
-const TONE: Record<StageTone, BadgeTone> = { neutral: "neutral", progress: "progress", success: "success" };
-
-function StageBadge({ t }: { t: TicketRef }) {
-  return <Badge tone={TONE[t.stageTone]}>{t.stage}</Badge>;
+/** 状態のタグ（どの画面とも同じ形・K-1623） */
+function StageBadge({ t }: { t: Pick<TicketRef, "stage" | "color"> }) {
+  return <ColorTag color={t.color}>{t.stage}</ColorTag>;
 }
 
 /** 番号。href が在れば押すとその詳細へ（見えない相手はリンクにしない） */
@@ -400,7 +398,8 @@ export interface ChosenLinkRow {
   number: string;
   title: string;
   stage: string;
-  stageTone: StageTone;
+  /** 状態の色（colorOf(状態)・K-1623） */
+  color: ColorKey;
 }
 
 export interface CreateLinkListProps {
@@ -451,7 +450,7 @@ export function CreateLinkList({
               <span className="k-f4d-chosen-kind">{LINK_KIND_LABEL[r.kind]}</span>
               <b className="k-f4d-chosen-no">{r.number}</b>
               <span className="k-f4d-chosen-title">{r.title}</span>
-              {r.stage ? <Badge tone={TONE[r.stageTone]}>{r.stage}</Badge> : null}
+              {r.stage ? <StageBadge t={r} /> : null}
               <Button
                 variant="ghost"
                 size="sm"

@@ -5,7 +5,7 @@
 //   無い・見えない問い合わせ（口が 404）は見つからない（E-PAGE-001）で、困ったとき・お知らせへ戻る道。読めないときは E-PAGE-007 で「もう一度」。
 //   書けない・済みにできないときは赤い箱（書いた字は残る・札は前のまま）
 import { useState } from "react";
-import { ErrorState, errorText, Loading, PAGE_ERROR, PageBody } from "@/components/k";
+import { ErrorState, errorText, PAGE_ERROR, PageBody, PageLoading } from "@/components/k";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { HELP_CRUMBS } from "./help-screen";
 import { replyProblem, threadView } from "./thread-shape";
@@ -67,7 +67,7 @@ export function ThreadScreen({ id }: { id: string }) {
         </div>
       </PageBody>
     );
-  else if (!data) body = <Loading />;
+  else if (!data) body = <PageLoading shape="list" />;
   else {
     const v = threadView(data);
     body = (

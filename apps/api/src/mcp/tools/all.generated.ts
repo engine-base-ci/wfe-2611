@@ -15,4 +15,5 @@ import { tools as thread } from "./thread.js";
 import { tools as ticketSettingsKinds } from "./ticket_settings_kinds.js";
 import { tools as ticketSettingsLists } from "./ticket_settings_lists.js";
 import { tools as tickets } from "./tickets.js";
-export const MCP_TOOL_MODULES: readonly (readonly McpTool[])[] = [clientRequests, conversations, find, handover, inquiries, knowledge, org, records, run, self, specs, thread, ticketSettingsKinds, ticketSettingsLists, tickets];
+import { tools as ticketsBatch } from "./tickets_batch.js";
+export const MCP_TOOL_MODULES: readonly (readonly McpTool[])[] = [clientRequests, conversations, find, handover, inquiries, knowledge, org, records, run, self, specs, thread, ticketSettingsKinds, ticketSettingsLists, tickets, ticketsBatch];

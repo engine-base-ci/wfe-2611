@@ -193,7 +193,7 @@ test("K672-UI-010 set-kinds：チケットの設定に「種別」「状態」�
   await openState(page, "set-kinds", 1440);
   const tabs = page.getByRole("tablist", { name: "チケットの設定の中", exact: true }).getByRole("tab");
   await expect(tabs).toHaveCount(5); // v1.0.4 K-1426：優先度のタブ（D-150.62）・K-1493：節目のタブ（D-128.210）
-  await expect(tabs).toHaveText(["種別", "状態", "優先度", "節目", "項目"]);
+  await expect(tabs).toHaveText(["種別", "状態", "優先度", "マイルストーン", "追加項目"]);
   expect(await page.locator("body").innerText()).not.toContain("チケットの形");
   const form = page.getByRole("form", { name: /^種別「.+」を直す$/ });
   await expect(form.getByRole("textbox", { name: "名前", exact: false })).toBeVisible();
@@ -201,11 +201,13 @@ test("K672-UI-010 set-kinds：チケットの設定に「種別」「状態」�
   await expect(form.getByText("本文のひな形", { exact: true })).toBeVisible();
 });
 
-test("K672-UI-011 set-kinds：色は見分けの色 8 つから選ぶ（ラジオが 8 つ・選ばれているのは 1 つ）", async ({ page }) => {
+test("K672-UI-011 set-kinds：色は契約の 16 色から選ぶ（K-1625・ラジオが 16・選ばれているのは 1 つ）", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "set-kinds", 1440);
   const colors = page.getByRole("group", { name: "色", exact: true }).getByRole("radio");
-  await expect(colors).toHaveCount(8);
+  await expect(colors).toHaveCount(16);
   await expect(page.getByRole("group", { name: "色", exact: true }).getByRole("radio", { checked: true })).toHaveCount(
     1,
   );
@@ -239,9 +241,9 @@ test("K672-UI-014 set-fields：会社が足した項目の一覧に必須の印�
 }) => {
   await guard(page);
   await openState(page, "set-fields", 1440);
-  const list = page.getByRole("list", { name: "会社が足した項目", exact: true });
+  const list = page.getByRole("list", { name: "追加項目", exact: true });
   await expect(list.getByText("必須", { exact: true }).first()).toBeVisible();
-  const form = page.getByRole("form", { name: /^項目「.+」を直す$/ });
+  const form = page.getByRole("form", { name: /^追加項目「.+」を直す$/ });
   await expect(form.getByRole("textbox", { name: "名前", exact: false })).toBeVisible();
   await expect(form.getByText("型", { exact: true })).toBeVisible();
   await expect(form.getByRole("group", { name: "選ぶ物", exact: true })).toBeVisible();

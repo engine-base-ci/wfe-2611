@@ -300,6 +300,10 @@ async function second(w: MeWorld) {
 const settingsOf = async (p: P, ws?: string) =>
   (await direct(p, "GET", `/me/notification-settings${ws ? `?workspace_id=${ws}` : ""}`)).body["data"] as Obj;
 
+/** 静かにする時間の形（K-1593・D-192.11 で 4 つの型 preset から替えた。K-1593 が K1536-API-019・020 の値を書き替えた） */
+const QUIET_OFF = { night: null, off_days: [], holidays: false };
+const WEEKEND_ONLY = { night: null, off_days: ["sat", "sun"], holidays: false };
+
 describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・見方・自分の設定）", () => {
   it("K1536-API-001 道具の一覧：13 個がそろい、題名・説明・入力の形・読むだけ／戻せないの印・まとまり（自分）・カード無しが決めたとおり", async () => {
     await h.ready();
@@ -592,11 +596,11 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
     ok(
       await tool(w.member, "update_notification_settings", {
         workspace_id: co.tenantId,
-        quiet_hours: { preset: "off" },
+        quiet_hours: QUIET_OFF,
       }),
     );
-    expect((await settingsOf(w.member, co.tenantId))["quiet_hours"]).toEqual({ preset: "off" });
-    expect((await settingsOf(w.member))["quiet_hours"]).not.toEqual({ preset: "off" });
+    expect((await settingsOf(w.member, co.tenantId))["quiet_hours"]).toEqual(QUIET_OFF);
+    expect((await settingsOf(w.member))["quiet_hours"]).not.toEqual(QUIET_OFF);
   });
 
   it("K1536-API-020 update_notification_settings（写す）：copy で今の会社の設定が写し先に置き換わり口の 201 の体（copied_to）を返す。copy と直す欄を一緒に送る・写し先が空は断り何も変わらない", async () => {
@@ -606,7 +610,7 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
     ok(
       await tool(w.member, "update_notification_settings", {
         email_digest: false,
-        quiet_hours: { preset: "weekend_only" },
+        quiet_hours: WEEKEND_ONLY,
       }),
     );
     const sc = ok(
@@ -617,7 +621,7 @@ describe("K-1536 MCP の道具：自分（知らせ・お知らせ・障害・�
     expect((sc["data"] as Obj)["copied_to"]).toEqual([co.tenantId]);
     expect(await settingsOf(w.member, co.tenantId)).toMatchObject({
       email_digest: false,
-      quiet_hours: { preset: "weekend_only" },
+      quiet_hours: WEEKEND_ONLY,
     });
     const { co: co2 } = await second(w);
     shapeRefused(

@@ -1,11 +1,12 @@
 // v1.0.5 下絵 v105-claude-cards（係 cd1）：Claude の会話の中のカード「1 本を確かめる」（範囲 T11）。
 //   purpose：会話の中で 1 本のチケットの今（状態・担当・期限・確認項目の進み・最後の更新）を確かめ、Claude に頼むか Kaname で開く。
-//   本番の部品（components/k の Badge・Button）と共通の形（../frame）で組む。色・字・角は Claude の CSS 変数だけ（frame.css が向け直す）。
+//   本番の部品（components/k の ColorTag・Button）と共通の形（../frame）で組む。色・字・角は Claude の CSS 変数だけ（frame.css が向け直す）。
 //   カードの中に Kaname の印・ロゴは描かない。値は 5 つ・下の操作 2 つ（Kaname で開く／Claude に頼む）。タブ・中へ入る作りは置かない（深い所は Kaname で開く）。
 import type { ReactNode } from "react";
-import { Badge } from "@/components/k";
+import { ColorTag, colorOf } from "@/components/k";
+import { sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import { Acts, Card, CardHead, CardSkel, CardState, Facts, type Act, type Fact } from "../frame";
-import { CARD_STAGE_TONE, type Stage } from "./list";
+import type { Stage } from "./list";
 import { ONE_MOCKS } from "./one.mocks";
 
 const OPEN: Act = { label: "Kaname で開く", variant: "outlined", external: true };
@@ -13,7 +14,7 @@ const ASK: Act = { label: "Claude に頼む", variant: "primary" };
 
 function facts(stage: Stage, last: ReactNode, specs = "3 つのうち 1 つ済み"): readonly Fact[] {
   return [
-    { label: "状態", value: <Badge tone={CARD_STAGE_TONE[stage]}>{stage}</Badge> },
+    { label: "状態", value: <ColorTag color={colorOf(sampleStage(stage))}>{stage}</ColorTag> },
     { label: "担当", value: "高本" },
     { label: "期限", value: "11/04（あと 2 日）" },
     { label: "確認項目", value: specs },
@@ -105,7 +106,7 @@ function Body({ id }: { id: string }) {
           <CardHead title="京蟻 10 月の定例の議事録を送る" sub="JD-112 ・ 受託開発" />
           <Facts
             items={[
-              { label: "状態", value: <Badge tone={CARD_STAGE_TONE["完了"]}>完了</Badge> },
+              { label: "状態", value: <ColorTag color={colorOf(sampleStage("完了"))}>完了</ColorTag> },
               { label: "担当", value: "鈴木" },
               { label: "期限", value: "10/31" },
               { label: "確認項目", value: "2 つ全部済み" },

@@ -3,10 +3,10 @@
 //   詳細の並びは K-1454 の詳細の列（./notion-frame.tsx・段 7 のモック mock/f6/mocks.tsx と同じ器）。帯の中身・小窓は features/F5/more/ の部品。
 import type { ReactNode } from "react";
 import { Button, Shell, Toaster } from "@/components/k";
-import { kindTone } from "@/components/k/tone";
 import { BodyText, TICKET_BODY } from "./room-pages";
 import { NextBottom } from "@/features/F5/more/queue";
-import { StagePill } from "@/features/F4/create-ticket/detail-head";
+import { KindPill, StagePill } from "@/features/F4/create-ticket/detail-head";
+import { sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import { NotionPanel } from "@/features/F4/doc/notion/notion-parts";
 import { NotionBody, NotionColumn } from "./notion-frame";
 import "@/features/F4/create-ticket/ticket-detail.css";
@@ -48,12 +48,8 @@ export function TicketPage({ theme, ps, stage, band, below, dialog }: TicketPage
         <div className="k-detail k-nsplit">
           <NotionColumn
             title={TITLE}
-            stage={<StagePill stage={{ key: stage, name: STAGES[stage] }} />}
-            kind={
-              <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
-                タスク
-              </span>
-            }
+            stage={<StagePill stage={{ key: stage, name: STAGES[stage], ...sampleStage(STAGES[stage]) }} />}
+            kind={<KindPill kind={{ name: "タスク", ...sampleKind("タスク") }} />}
             assignee="高本 聖斗"
             start="10/30（金）"
             due="11/01（日）"

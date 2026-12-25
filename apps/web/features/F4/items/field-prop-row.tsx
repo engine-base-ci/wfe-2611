@@ -1,5 +1,5 @@
 "use client";
-// 会社の項目 1 つを属性の並びの行（K-1454 の PropRow）に包む共通の行の部品（K-1460）。
+// 追加項目 1 つを属性の並びの行（K-1454 の PropRow）に包む共通の行の部品（K-1460）。
 //   data-prop="field:<項目の id>"・必須は印・長い文章は全幅。作る面（custom-rows.tsx の look="props"）と詳細の並びが読む 1 か所
 import { Building2 } from "lucide-react";
 import type { ReactNode } from "react";

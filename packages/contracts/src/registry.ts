@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:b3260974f77e6c79
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:e5cad56608750640
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -915,7 +915,9 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "perMinute": 60,
       "key": "user"
     },
-    "uuidParams": [],
+    "uuidParams": [
+      "ticket_id"
+    ],
     "chokePoints": [],
     "errors": [
       401,
@@ -2733,6 +2735,213 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     ],
     "perm": {
       "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/bridge/embedding-model",
+    "operationId": "getBridgeEmbeddingModel",
+    "table": "sessions",
+    "kind": "list",
+    "input": null,
+    "success": 200,
+    "output": "BridgeEmbeddingModel",
+    "outputList": false,
+    "generic": false,
+    "auth": "device",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C4"
+    ],
+    "errors": [
+      401,
+      403,
+      422,
+      404,
+      503,
+      429,
+      502,
+      503
+    ],
+    "acts": [
+      "A09"
+    ],
+    "screens": [
+      "bridge-setup"
+    ],
+    "perm": {
+      "word": "device",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bridge/embedding-queries/take",
+    "operationId": "takeEmbeddingQueries",
+    "table": "sessions",
+    "kind": "create",
+    "input": "EmbeddingQueriesTakeInput",
+    "success": 201,
+    "output": "EmbeddingQueries",
+    "outputList": false,
+    "generic": false,
+    "auth": "device",
+    "rateLimit": {
+      "perMinute": 600,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C1",
+      "C2",
+      "C4"
+    ],
+    "errors": [
+      401,
+      403,
+      409,
+      422,
+      413,
+      429,
+      502,
+      503
+    ],
+    "acts": [
+      "A09"
+    ],
+    "screens": [
+      "bridge-setup"
+    ],
+    "perm": {
+      "word": "device",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bridge/embeddings",
+    "operationId": "putTicketEmbedding",
+    "table": "sessions",
+    "kind": "create",
+    "input": "TicketEmbeddingInput",
+    "success": 201,
+    "output": "TicketEmbeddingWritten",
+    "outputList": false,
+    "generic": false,
+    "auth": "device",
+    "rateLimit": {
+      "perMinute": 600,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C1",
+      "C2",
+      "C4"
+    ],
+    "errors": [
+      401,
+      403,
+      409,
+      422,
+      404,
+      413,
+      429,
+      502,
+      503
+    ],
+    "acts": [
+      "A09"
+    ],
+    "screens": [
+      "bridge-setup"
+    ],
+    "perm": {
+      "word": "device",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/bridge/embeddings/take",
+    "operationId": "takeEmbeddingTargets",
+    "table": "sessions",
+    "kind": "create",
+    "input": "EmbeddingTargetsTakeInput",
+    "success": 201,
+    "output": "EmbeddingTargets",
+    "outputList": false,
+    "generic": false,
+    "auth": "device",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C1",
+      "C2",
+      "C4"
+    ],
+    "errors": [
+      401,
+      403,
+      409,
+      422,
+      413,
+      429,
+      502,
+      503
+    ],
+    "acts": [
+      "A09"
+    ],
+    "screens": [
+      "bridge-setup"
+    ],
+    "perm": {
+      "word": "device",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -8198,62 +8407,6 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   },
   {
-    "method": "POST",
-    "path": "/api/v1/me/invitations/:id/accept",
-    "operationId": "acceptMyInvitation",
-    "table": "invitations",
-    "kind": "create",
-    "input": "MyInvitationAcceptInput",
-    "success": 200,
-    "output": "MyInvitationAccepted",
-    "outputList": false,
-    "generic": false,
-    "auth": "member",
-    "rateLimit": {
-      "perMinute": 60,
-      "key": "user"
-    },
-    "uuidParams": [
-      "id"
-    ],
-    "chokePoints": [
-      "C2"
-    ],
-    "errors": [
-      401,
-      403,
-      404,
-      409,
-      422,
-      410,
-      503,
-      413,
-      429,
-      403,
-      403,
-      503
-    ],
-    "acts": [
-      "A03"
-    ],
-    "screens": [
-      "tickets"
-    ],
-    "perm": {
-      "word": "self",
-      "target": null,
-      "ability": null,
-      "scope": "workspace",
-      "adminOnly": false,
-      "cap": null,
-      "stepUp": null,
-      "row": null
-    },
-    "termsOpen": false,
-    "mfaOpen": false,
-    "ignoresScope": false
-  },
-  {
     "method": "GET",
     "path": "/api/v1/me/notification-settings",
     "operationId": "getNotificationSettings",
@@ -9200,58 +9353,6 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     ],
     "screens": [
       "account"
-    ],
-    "perm": {
-      "word": "self",
-      "target": null,
-      "ability": null,
-      "scope": "workspace",
-      "adminOnly": false,
-      "cap": null,
-      "stepUp": null,
-      "row": null
-    },
-    "termsOpen": false,
-    "mfaOpen": false,
-    "ignoresScope": false
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/me/workspaces",
-    "operationId": "createMyWorkspace",
-    "table": "tenants",
-    "kind": "create",
-    "input": "MyWorkspaceCreateInput",
-    "success": 201,
-    "output": "MyWorkspaceCreated",
-    "outputList": false,
-    "generic": false,
-    "auth": "member",
-    "rateLimit": {
-      "perMinute": 60,
-      "key": "user"
-    },
-    "uuidParams": [],
-    "chokePoints": [
-      "C2"
-    ],
-    "errors": [
-      401,
-      403,
-      409,
-      422,
-      503,
-      413,
-      429,
-      403,
-      403,
-      503
-    ],
-    "acts": [
-      "A01"
-    ],
-    "screens": [
-      "tickets"
     ],
     "perm": {
       "word": "self",
@@ -13795,117 +13896,6 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   },
   {
-    "method": "PUT",
-    "path": "/api/v1/scopes/:id/favorite",
-    "operationId": "setScopeFavorite",
-    "table": "scopes",
-    "kind": "update",
-    "input": "ScopeFavoriteInput",
-    "success": 200,
-    "output": "ScopeFavorite",
-    "outputList": false,
-    "generic": false,
-    "auth": "member",
-    "rateLimit": {
-      "perMinute": 60,
-      "key": "user"
-    },
-    "uuidParams": [
-      "id"
-    ],
-    "chokePoints": [
-      "C2"
-    ],
-    "errors": [
-      401,
-      403,
-      404,
-      422,
-      413,
-      429,
-      403,
-      403,
-      503
-    ],
-    "acts": [
-      "A58"
-    ],
-    "screens": [
-      "tickets"
-    ],
-    "perm": {
-      "word": "read",
-      "target": null,
-      "ability": null,
-      "scope": "workspace",
-      "adminOnly": false,
-      "cap": null,
-      "stepUp": null,
-      "row": {
-        "table": "scopes",
-        "sql": "true"
-      }
-    },
-    "termsOpen": false,
-    "mfaOpen": false,
-    "ignoresScope": false
-  },
-  {
-    "method": "DELETE",
-    "path": "/api/v1/scopes/:id/favorite",
-    "operationId": "unsetScopeFavorite",
-    "table": "scopes",
-    "kind": "delete",
-    "input": null,
-    "success": 200,
-    "output": "ScopeFavorite",
-    "outputList": false,
-    "generic": false,
-    "auth": "member",
-    "rateLimit": {
-      "perMinute": 60,
-      "key": "user"
-    },
-    "uuidParams": [
-      "id"
-    ],
-    "chokePoints": [
-      "C2"
-    ],
-    "errors": [
-      401,
-      403,
-      404,
-      422,
-      429,
-      403,
-      403,
-      503
-    ],
-    "acts": [
-      "A58"
-    ],
-    "screens": [
-      "tickets"
-    ],
-    "perm": {
-      "word": "read",
-      "target": null,
-      "ability": null,
-      "scope": "workspace",
-      "adminOnly": false,
-      "cap": null,
-      "stepUp": null,
-      "row": {
-        "table": "scopes",
-        "sql": "true"
-      }
-    },
-    "termsOpen": false,
-    "mfaOpen": false,
-    "ignoresScope": false
-  },
-  {
     "method": "GET",
     "path": "/api/v1/scopes/:id/overview",
     "operationId": "getScopeOverview",
@@ -16594,7 +16584,8 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "assignee_id",
       "kind_ids",
       "assignee_ids",
-      "milestone_id"
+      "milestone_id",
+      "ids"
     ],
     "chokePoints": [],
     "errors": [
@@ -19568,4 +19559,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "b3260974f77e6c79";
+export const OPENAPI_HASH = "e5cad56608750640";

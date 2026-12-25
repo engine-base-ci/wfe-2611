@@ -12,6 +12,7 @@ export function f10AdminHooks(d: HookDeps): Record<string, Hook> {
     appPool: d.appPool,
     ...(d.mailer ? { mailer: d.mailer } : {}),
     config: { webBaseUrl: d.config.webBaseUrl ?? "" },
+    ...(d.objects ? { files: { objects: d.objects, baseUrl: d.config.baseUrl } } : {}),
   };
   const f = adminFeature(deps);
   return {

@@ -56,10 +56,10 @@ describe("保存の小窓の要約（summary.ts）", () => {
     };
     expect(summaryOf({ ...base, extra: { priority: "high", milestone_id: M1 } })).toEqual([
       "優先度：高",
-      "節目：12 月の締め",
+      "マイルストーン：12 月の締め",
       "列：2",
     ]);
-    expect(summaryOf({ ...base, extra: { milestone_id: M2 } })).toEqual(["節目：指定あり", "列：2"]);
+    expect(summaryOf({ ...base, extra: { milestone_id: M2 } })).toEqual(["マイルストーン：指定あり", "列：2"]);
     expect(summaryOf({ ...base, extra: {} })).toEqual(["列：2"]);
   });
 });

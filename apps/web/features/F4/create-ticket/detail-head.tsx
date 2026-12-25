@@ -6,12 +6,10 @@
 //   段の札は StagePill。詳細の本体は段 7 の差し込み口（F6.StageSlot）で包んだ札を stageSlot に渡す（K-380）
 import { Bot, Copy } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button } from "@/components/k";
-import { kindTone, stageTone } from "@/components/k/tone";
+import { Button, ColorTag, colorOf } from "@/components/k";
 import * as F7 from "@/features/F7/detail-slots";
 import { DuplicateEntry, VersionsEntry } from "./detail-entry-slots";
 import type { SlotTicket } from "./detail-slots";
-import "@/features/F7/overview/tones.css";
 
 const DAY_MS = 86_400_000;
 const JST_MS = 9 * 3_600_000;
@@ -73,19 +71,15 @@ export interface HeadTicket {
   due_on: string | null;
 }
 
-export type HeadStage = { key?: string | null; name: string } | null;
+/** color_key は状態の色の鍵（口 getTicket の stage・K-1621） */
+export type HeadStage = { key?: string | null; name: string; color_key?: string | null } | null;
 
-/** 頭の行の段の札（段が無ければ出さない） */
+/** 状態のタグ（段が無ければ出さない）。色は口の color_key・形は ColorTag（K-1623） */
 export function StagePill({ stage }: { stage: HeadStage }) {
   if (!stage) return null;
   return (
-    <span
-      data-part="stage"
-      className="k-detail-stage"
-      data-stage={stage.key ?? undefined}
-      data-f7-tone={stageTone(stage.name, stage.key)}
-    >
-      {stage.name}
+    <span data-part="stage" data-stage={stage.key ?? undefined}>
+      <ColorTag color={colorOf(stage)}>{stage.name}</ColorTag>
     </span>
   );
 }
@@ -121,12 +115,15 @@ function CopyNumber({ number, className }: { number: string; className: string }
   );
 }
 
-/** 種別の札（色は正本の段の名前・生の色を書かない） */
-export function KindPill({ kind }: { kind: { name: string; color?: string | null } | null }) {
+/** color_key は種別の色の鍵（口 getTicket の kind・K-1621） */
+export type HeadKind = { name: string; color_key?: string | null } | null;
+
+/** 種別のタグ（種別が無ければ出さない） */
+export function KindPill({ kind }: { kind: HeadKind }) {
   if (!kind) return null;
   return (
-    <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone(kind.name, kind.color)}>
-      {kind.name}
+    <span data-part="kind">
+      <ColorTag color={colorOf(kind)}>{kind.name}</ColorTag>
     </span>
   );
 }
@@ -138,7 +135,7 @@ export function DetailMeta({
   stageSlot,
 }: {
   ticket: HeadTicket;
-  kind: { name: string; color?: string | null } | null;
+  kind: HeadKind;
   stage: HeadStage;
   /** 段の札の差し込み口（K-380・渡されれば札の代わりに置く。無ければ StagePill） */
   stageSlot?: ReactNode;

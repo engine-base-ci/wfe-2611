@@ -12,6 +12,7 @@ import type { MemberHub } from "@kaname/db/listen";
 import type { MailAttachment } from "@kaname/notify/resend";
 import type { Hook } from "../contract/deps.js";
 import type { FreshSession, StreamTiming } from "../features/F5/talk/stream.js";
+import type { EmbedQuery } from "../features/F7/search/embed-port.js";
 
 /** メールの送出（関門 C6 の 1 か所・server.ts が署名と返信先を付けて作る）。attachments は任意（K-1109・請求書の PDF） */
 export type HookMailer = (m: {
@@ -39,6 +40,8 @@ export interface HookDeps {
   freshSession?: FreshSession;
   /** 流す口の間隔（試験だけ。既定は 25 秒・50 秒・60ms・K-759） */
   talkStream?: StreamTiming;
+  /** 検索語のベクトルを作る境界（本人の PC の Bridge の取り口・K-1613 がつなぐ）。無ければ探す口は言葉の一致だけで答える（K-1614） */
+  embedQuery?: EmbedQuery;
 }
 
 /** fuzz の的での差し方："same"＝本物と同じ make／{ skip: 理由 }＝的から外す／関数＝的だけ違う引数で作る */

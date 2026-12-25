@@ -1,7 +1,7 @@
 "use client";
-// メンバーの 1 人のグループを移す・兼ねるグループを足す外す（K-820・行為 A61・D-154.15・.34）。小窓の入れ物（detail-dialogs.tsx）が使う。
+// メンバーの 1 人の所属を直す・兼ねるグループを足す外す（K-820・行為 A61・D-154.15・.34）。小窓の入れ物（detail-dialogs.tsx）と、その場の編集・外す（use-belong.tsx・K-1702）が使う。
 //   選び：開くたびにグループの一覧を getWorkspaceMembers の groups[]（id・name）から 1 回読む（口を増やさない）。
-//   送る：updateMemberGroups（K-812・PATCH /api/v1/members/<id>/groups）の体 { primary_scope_id? , add_scope_ids?, remove_scope_ids? }。role_key は送らない。
+//   送る：updateMemberGroups（K-812・PATCH /api/v1/members/<id>/groups）の体 { primary_scope_id? , add_scope_ids?, remove_scope_ids?, role_key? }。role_key は新しく入るグループの役割（別のグループに替えるときだけ・K-1702）。
 //   403・STEP_UP_REQUIRED → 取り直しの小窓（形は StepUp が決める・K-1316） → 通ったら同じ体で 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
 //   やめた後に押し直しても口には送らず、取り直しの小窓から（取り直すまで前の 403 を繰り返さない・K820-UI-005）。
 //   失敗の出し分けは答えの code：E-MEM-002（もう居ない）→ 閉じて詳細を読み直す／E-MEM-006・007（グループが変わった）→ 赤い箱＋選びを読み直す／ほか → 赤い箱（中身は残る）
@@ -34,6 +34,7 @@ export interface GroupsBody {
   primary_scope_id?: string;
   add_scope_ids?: string[];
   remove_scope_ids?: string[];
+  role_key?: "manager" | "member" | "viewer";
 }
 interface GroupsAnswer {
   member_id: string;
@@ -73,15 +74,18 @@ export function useMemberGroups(id: string, { onChanged, onGone }: UseMemberGrou
     }
   }, []);
 
-  /** 開くとき：前の失敗と取り直しを消して、選びを読み直す */
-  const reset = useCallback(() => {
-    setError(null);
-    setStepUp(false);
-    pending.current = null;
-    needStepUp.current = false;
-    setChoices(null);
-    void loadChoices();
-  }, [loadChoices]);
+  /** 開くとき：前の失敗と取り直しを消して、選びを読み直す（load が false なら選びは読まない＝外す小窓） */
+  const reset = useCallback(
+    (load = true) => {
+      setError(null);
+      setStepUp(false);
+      pending.current = null;
+      needStepUp.current = false;
+      setChoices(null);
+      if (load) void loadChoices();
+    },
+    [loadChoices],
+  );
 
   const askStepUp = (): void => {
     needStepUp.current = true;

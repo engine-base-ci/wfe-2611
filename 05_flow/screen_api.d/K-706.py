@@ -9,11 +9,11 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "listTicketFieldMaster": ("admin", "会社の項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。どの種別で出すかと値の数を見る", False),
+    "listTicketFieldMaster": ("admin", "追加項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。どの種別で出すかと値の数を見る", False),
     "createTicketField": ("admin", "同上。項目を足す（型 7 つ・選ぶ物・必須・説明・どの種別で出すか）。項目の数・選ぶ物の数に上限は無い（D-130.1）", False),
 }
 
-# 体は strict（知らない欄は 422）。options の 1 つは { id?: uuid, name }（選ぶ型だけ・1 つ以上）
+# 体は strict（知らない欄は 422）。options の 1 つは { id?: uuid, name, color_key? }（選ぶ型だけ・1 つ以上）
 INPUTS = {
     "createTicketField": ("TicketFieldCreateInput", {"name": "string", "field_type": "string", "kind_ids": "uuid[]", "required": "boolean",
                                                      "description": "string?", "options": "array"}),
@@ -23,6 +23,8 @@ REQUIRED_INPUTS = {
     "createTicketField": ["name", "field_type", "kind_ids"],   # apps/api/src/features/F9/settings/fields.ts（無いと 422・欄つき）
 }
 
+# K-1626：選べる色 16 の鍵（packages/contracts の COLOR_KEYS の写し）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 _TYPES = ["short_text", "long_text", "number", "money", "date", "select", "multi_select", "check"]
 # 名前は前後の空白（全角・タブ・改行）を落とした後 1〜40 字を口が見る。契約の長さは落とす前の余裕を持たせて 80
 VALUE_RANGES = {
@@ -31,7 +33,8 @@ VALUE_RANGES = {
         "field_type": {"enum": list(_TYPES)},
         "kind_ids": {"minItems": 1},
         "options": {"items": {"type": "object", "required": ["name"], "additionalProperties": False,
-                              "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string", "pattern": "\\S", "maxLength": 80}}}},
+                              "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string", "pattern": "\\S", "maxLength": 80},
+                              "color_key": {"type": "string", "enum": list(_COLORS)}}}},
     },
 }
 
@@ -59,7 +62,7 @@ QUERIES = {
     "listTicketFieldMaster": [],
 }
 LIST_DETAILS = {
-    "listTicketFieldMaster": {"sort": False, "desc": "取得（custom_fields）— 会社の項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）"},
+    "listTicketFieldMaster": {"sort": False, "desc": "取得（custom_fields）— 追加項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）"},
 }
 
 RATES = {
@@ -83,7 +86,7 @@ ERRORS_4XX = {
          "trigger": "1 つの項目に同じ名前の選ぶ物が 2 つある",
          "ears_form": "UNWANTED: IF 同じ名前の選ぶ物が 2 つあるなら、Kaname は 409 と E-FMS-004 を返し、項目を足さない"},
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": [],
-         "trigger": "名前が無い・空白だけ・40 字を超える・型が 7 つの外・必須が真偽でない・種別が無い・空・uuid でない・選ぶ型に選ぶ物が無い・選ばない型に選ぶ物がある・選ぶ物の名前が空・知らない欄（strict）",
+         "trigger": "名前が無い・空白だけ・40 字を超える・型が 7 つの外・必須が真偽でない・種別が無い・空・uuid でない・選ぶ型に選ぶ物が無い・選ばない型に選ぶ物がある・選ぶ物の名前が空・選ぶ物の色が 16 の鍵の外・知らない欄（strict）",
          "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、項目を足さない"},
         _E503,
     ],

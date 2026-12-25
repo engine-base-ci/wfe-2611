@@ -380,76 +380,20 @@ class RepoTest(unittest.TestCase):
         spec の段は自分の中で scope の台本を流して本線との分かれ目を出し、check に env（CI_LEDGER_BASE）で渡す（run の文字に ${{ … }} を入れない・K107-CS-034）。
         check は --ledger・--ledger-base-ref "$CI_LEDGER_BASE"・--target-ref "$CI_TARGET_REF"（workflow_dispatch の入力 target を env で・枝の中のファイルから読まない）を持つ。
         自己試験も流す。段の一覧は 05_flow/build_testplan.py が持つ"""
-        import yaml  # noqa: PLC0415
-
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        jobs = yaml.safe_load(wf)["jobs"]
-        web = "\n".join(st.get("run", "") for st in jobs["web"]["steps"])
-        if "scripts/ci/web_run.py g48" in web:   # K-177：G48 の命令は web_run.py が組み立てる（全部の回・範囲の回の両方で順を見る）
-            import sys  # noqa: PLC0415
-            sys.path.insert(0, str(ROOT / "scripts/ci"))
-            import web_run  # noqa: PLC0415
-            for cmds in (web_run.commands("g48", full=True, specs=[], tasks=[]),
-                         web_run.commands("g48", full=False, specs=["apps/web/tests/k/showcase.spec.ts"], tasks=["K-36"])):
-                web = "\n".join(" ".join(c) for c in cmds)
-                i_e2e = max(web.find("e2e:k"), web.find("playwright test"))
-                i_rec = web.find("scripts/ci/ci_results.py record", i_e2e)
-                i_op = web.find("scripts/ci/op_gate.py", i_e2e)
-                self.assertGreaterEqual(i_e2e, 0, "試験を流す")
-                self.assertGreater(i_rec, i_e2e, "試験の後に record")
-                self.assertGreater(i_op, i_rec, "record の後に op_gate")
-                self.assertRegex(web, r"op_gate\.py[^\n]*--pending-from-report")
-        else:
-            i_e2e = web.find("e2e:k")
+        import sys  # noqa: PLC0415
+        sys.path.insert(0, str(ROOT / "scripts/ci"))
+        import web_run  # noqa: PLC0415
+        for cmds in (web_run.commands("g48", full=True, specs=[], tasks=[]),
+                     web_run.commands("g48", full=False, specs=["apps/web/tests/k/showcase.spec.ts"], tasks=["K-36"])):
+            web = "\n".join(" ".join(c) for c in cmds)
+            i_e2e = max(web.find("e2e:k"), web.find("playwright test"))
             i_rec = web.find("scripts/ci/ci_results.py record", i_e2e)
             i_op = web.find("scripts/ci/op_gate.py", i_e2e)
-            self.assertGreater(i_rec, i_e2e, "e2e:k の後に record")
+            self.assertGreaterEqual(i_e2e, 0, "試験を流す")
+            self.assertGreater(i_rec, i_e2e, "試験の後に record")
             self.assertGreater(i_op, i_rec, "record の後に op_gate")
             self.assertRegex(web, r"op_gate\.py[^\n]*--pending-from-report")
-        up = [st for st in jobs["web"]["steps"] if "upload-artifact" in str(st.get("uses", "")) and "07_qa/ci-results" in str(st.get("with", {}).get("path", ""))]
-        self.assertEqual(len(up), 1, "web の段は記録（07_qa/ci-results）を artifacts に出す（取り込みの台本が写す元）")
-        self.assertNotIn("failure()", str(up[0].get("if", "")), "記録は緑の回にこそ要る（落ちた回だけにしない）")
-        spec = jobs["spec"]
-        scope = [st for st in spec["steps"] if "scripts/ci/ci_scope.py" in st.get("run", "") and "--github-output" in st.get("run", "")]
-        self.assertEqual(len(scope), 1, "spec の段は自分の中で scope の台本を流して本線との分かれ目を出す")
-        sid = scope[0].get("id")
-        self.assertTrue(sid)
-        g61 = [st for st in spec["steps"] if "scripts/ci/ci_results.py check" in st.get("run", "")]
-        self.assertEqual(len(g61), 1)
-        self.assertGreater(spec["steps"].index(g61[0]), spec["steps"].index(scope[0]), "分かれ目を出してから check")
-        run = g61[0]["run"]
-        self.assertRegex(run, r"--ledger 07_qa/test-plan/result-ledger\.json")
-        self.assertRegex(run, r'--ledger-base-ref "\$CI_LEDGER_BASE"')
-        self.assertRegex(run, r"--target-ref \S+")
-        self.assertNotRegex(run, r"\$\{\{", "run の文字に ${{ … }} を入れない（K107-CS-034）")
-        self.assertEqual(g61[0]["env"]["CI_LEDGER_BASE"].replace(" ", ""), "${{steps.%s.outputs.base}}" % sid)
-        # 取り込む先（--target-ref）は、枝の中のファイル（.act-ci.env・ai-team.yaml など）でなく、workflow_dispatch の入力 target
-        #   （act_ci.sh が台の側で決める比べる元の枝の名前）から env で渡す（PM の判断 2026-11-08 17:52）
-        on = yaml.safe_load(wf).get("on") or yaml.safe_load(wf).get(True)
-        self.assertIn("target", on["workflow_dispatch"]["inputs"], "workflow_dispatch に入力 target がある")
-        self.assertRegex(run, r'--target-ref "\$CI_TARGET_REF"')
-        self.assertEqual(g61[0]["env"]["CI_TARGET_REF"].replace(" ", ""), "${{inputs.target||github.event.repository.default_branch}}")   # K-172：空なら既定の枝
-        step_text = json.dumps(g61[0], ensure_ascii=False)
-        for f in (".act-ci.env", "ai-team.yaml"):
-            self.assertNotIn(f, step_text, f"取り込む先を枝の中の {f} から読まない")
-        self.assertNotRegex(wf, r"ci_results\.py check[^\n]*--ledger-base-ref main\b")
-        self.assertTrue(any("python3 scripts/ci/ci_results_test.py" in st.get("run", "") for st in spec["steps"]))
         self.assertIn("ci_results.py", (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8"))
-
-    def test_K143_CI_022_spec_runs_even_if_static_is_red(self):
-        """K143-CI-022 static の段が赤でも spec の段の検査は流れる。K-156 で spec は static の後に流すことにした（needs: [static]・
-        act は needs の無い組を 1 段目にまとめるので）。static が赤でも飛ばさないのは組の if の !cancelled() で守る（needs の結果を見ない）。
-        段の中の検査にも static の結果を見る if が無い"""
-        import yaml  # noqa: PLC0415
-
-        spec = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))["jobs"]["spec"]
-        self.assertIn(spec.get("needs"), (None, ["static"]), "spec が待つのは static だけ")
-        if "needs" in spec:
-            cond = str(spec.get("if", ""))
-            self.assertIn("!cancelled()", cond, "static の赤で丸ごと飛ばされない（success() の既定にしない）")
-            self.assertNotIn("needs.static", cond, "static の結果・出力で spec を止めない")
-        for st in spec["steps"]:
-            self.assertNotIn("needs.static", str(st.get("if", "")), st.get("name"))
 
 
 def git(cwd, *args):

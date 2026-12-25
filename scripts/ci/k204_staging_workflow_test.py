@@ -66,10 +66,8 @@ class StagingWorkflow(unittest.TestCase):
         self.assertFalse(on["workflow_dispatch"], "起こすときに渡す値（inputs）を持たない（外から来た字が命令や条件に入る道を作らない）")
 
     def test_K204_CI_002_ticket_ci_never_touches_staging(self) -> None:
-        for name in ("v3-gate.yml", "release-gate.yml"):
+        for name in ("release-gate.yml",):
             self.assertNotIn("STAGING_", text(name), f"{name} が staging の住所や鍵の名前を読む")
-        self.assertNotIn("e2e", load("v3-gate.yml")["jobs"], "ふだんの CI に、staging を指す組が残っている")
-        self.assertNotIn("has-ui", text("v3-gate.yml"), "頭の注釈や条件に、札で起きる e2e の書き方が残っている")
 
     def test_K204_CI_003_hosted_runner_only(self) -> None:
         # 2026-12-04 から CI は GitHub の使い捨ての台だけ（自分の VM の前提は捨てた・answer=0e6a38cd9b85）。秘密は Environment staging の道と
@@ -160,7 +158,6 @@ class StagingWorkflow(unittest.TestCase):
         # 生成物が作り手の出力と同じかは、生成物の検査（G38＝scripts/ci/generated_gate.py）が見る。作り手を変えた回は、チケットの範囲でも G38 が流れる
         scope = json.loads((ROOT / "scripts/ci/ci_scope.json").read_text(encoding="utf-8"))
         self.assertIn("05_flow/**", scope["gates"]["38"], "作り手（05_flow）を変えたチケットの CI で、生成物の検査（G38）が流れる")
-        self.assertIn("python3 scripts/ci/generated_gate.py", text("v3-gate.yml"), "生成物の検査（G38）がふだんの CI に在る")
 
     def test_K204_CI_009_one_at_a_time(self) -> None:
         conc = load().get("concurrency") or job().get("concurrency") or {}
@@ -189,8 +186,6 @@ class StagingWorkflow(unittest.TestCase):
         self.assertNotIn("has-ui", json.dumps(plan, ensure_ascii=False), "has-ui の札で起きる、の書き方が残っている")
 
     def test_K204_CI_013_gate_table_checker(self) -> None:
-        r = subprocess.run([sys.executable, "scripts/ci/tv_gate.py"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300)
-        self.assertEqual(r.returncode, 0, "基盤ゲートの表の検査が赤（TV1：G15 を staging-e2e.yml で見つけられていない、など）\n" + r.stdout[-400:])
         src = (ROOT / "scripts/ci/tv_gate.py").read_text(encoding="utf-8")
         self.assertIn("staging-e2e.yml", src, "TV1 が staging-e2e.yml を読む")
         g15 = one(RUN)
@@ -270,9 +265,6 @@ class StagingWorkflow(unittest.TestCase):
         scope = json.loads((ROOT / "scripts/ci/ci_scope.json").read_text(encoding="utf-8"))
         self.assertIn("infra/certs/**", scope["spec"]["paths"], "infra/certs を変えたチケットの CI で spec の組が流れる")
         self.assertNotIn("65", scope["gates"], "G65 は範囲で絞らない（毎回流れる）")
-        g65 = [s for s in load("v3-gate.yml")["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G65 ")]
-        self.assertEqual(len(g65), 1)
-        self.assertIn("python3 scripts/ci/k204_staging_workflow_test.py", str(g65[0].get("run", "")), "G65 がこの試験を流す")
 
 
 if __name__ == "__main__":

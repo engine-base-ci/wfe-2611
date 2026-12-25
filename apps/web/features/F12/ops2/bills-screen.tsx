@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import type { CallErr } from "@/lib/api/call";
 import { FALLBACKS } from "@/lib/nav";
@@ -29,6 +29,7 @@ import {
   payView,
   reverseBody,
   statsView,
+  swapTotals,
   type BillAnswer,
   type BillDraft,
   type BillsQuery,
@@ -152,13 +153,21 @@ function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
     }, onOffline);
 
   const rereadShell = () => qc.invalidateQueries({ queryKey: OPS_SHELL_KEY });
-  /** 一覧の行を答えの 1 行で置き換える */
+  /** 一覧の行を答えの 1 行で置き換える（件数と合計はその行の差だけ動かす・K-1676） */
   const replaceRow = (row: BillAnswer) =>
-    qc.setQueryData<BillsRead>(key, (old) =>
-      old?.kind === "ok" ? { kind: "ok", rows: old.rows.map((r) => (r.id === row.id ? row : r)) } : old,
-    );
+    qc.setQueryData<BillsRead>(key, (old) => {
+      const before = old?.kind === "ok" ? old.rows.find((r) => r.id === row.id) : undefined;
+      if (old?.kind !== "ok" || !before) return old;
+      return {
+        kind: "ok",
+        rows: old.rows.map((r) => (r.id === row.id ? row : r)),
+        totals: swapTotals(old.totals, before, row, q.month),
+      };
+    });
 
-  if (list.isPending || relogin) return null;
+  if (relogin) return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (list.isPending) return <PageLoading />;
   const res = list.data;
   if (res?.kind === "forbidden")
     return (
@@ -176,7 +185,7 @@ function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
   const rows = res.rows;
   const month = lastMonth(now);
   const go = (next: BillsQuery) => router.push(`${PATH}${billsSearch(next, now)}` as Route);
-  const s = statsView(rows, q.month);
+  const s = statsView(rows, q.month, res.totals);
   const hidden = stepUp !== null; // 取り直しの間は小窓を下げて値を持つ
 
   /** 下書きを読む（確かめの小窓の値）。keep は出せなかった字を残す */

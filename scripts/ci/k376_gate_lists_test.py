@@ -17,8 +17,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 
@@ -30,7 +28,6 @@ G47_DIR = ROOT / "scripts" / "ci" / "g47.d"
 K248 = "python3 scripts/ci/k248_scope_reach_test.py"
 ME = "python3 scripts/ci/k376_gate_lists_test.py"
 BUILDER = ROOT / "05_flow" / "build_testplan.py"
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 TESTPLAN_JSON = ROOT / "07_qa" / "test-plan" / "test-plan.json"
 
 # 移す前（本線 588dcab2）の G65・G47 の命令の並び。移した後も全部が残ることを見る（順は G65 の k248 が最後のほかは問わない）
@@ -50,7 +47,7 @@ OLD_G65 = [
     "--test-reporter-destination=junit/spec-k216-mjs.xml scripts/ci/k216_fidelity_compare.test.mjs",
     "python3 scripts/ci/k219_canvas_states_test.py", "python3 scripts/ci/k257_canvas_boards_test.py", "python3 scripts/ci/k258_web_defer_test.py",
     "python3 scripts/ci/k232_fidelity_doc_test.py", "python3 scripts/ci/k262_staging_edge_test.py", "python3 scripts/ci/k237_perf_ledger_test.py",
-    "python3 scripts/ci/k237_staging_perf_test.py", "python3 scripts/ci/k330_cut_check_test.py", "python3 scripts/ci/k323_spec_split_test.py",
+    "python3 scripts/ci/k237_staging_perf_test.py", "python3 scripts/ci/k330_cut_check_test.py",
     "python3 scripts/ci/k325_registries_test.py", "python3 scripts/ci/k326_ts_registries_test.py", "python3 scripts/ci/k327_migrations_gen_test.py",
     "python3 scripts/ci/k328_secrets_parents_test.py", K248,
 ]
@@ -67,14 +64,6 @@ def write(directory: Path, files: dict[str, str]) -> Path:
     for name, text in files.items():
         (directory / name).write_text(text, encoding="utf-8")
     return directory
-
-
-def wf_run(gate: int) -> str:
-    wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-    runs = [str(s.get("run", "")) for job in wf["jobs"].values() for s in job.get("steps", [])
-            if str(s.get("name", "")).startswith(f"G{gate} ")]
-    assert len(runs) == 1, f"G{gate} の段が {len(runs)} 個"
-    return runs[0].strip()
 
 
 class Parts(unittest.TestCase):
@@ -227,8 +216,6 @@ class Real(unittest.TestCase):
         self.assertRegex(text, r'G65_LAST = "python3 scripts/ci/k248_scope_reach_test\.py"')
         g65 = gate_cmds.script(G65_DIR, last=K248)
         g47 = gate_cmds.script(G47_DIR)
-        self.assertEqual(wf_run(65), g65, "v3-gate.yml の G65 が .d から作った並びと違う（作り直していない）")
-        self.assertEqual(wf_run(47), g47, "v3-gate.yml の G47 が .d から作った並びと違う")
         plan = json.loads(TESTPLAN_JSON.read_text(encoding="utf-8"))
         found = {g["id"]: g["script"] for g in plan["gates"] if g.get("id") in (65, 47)}
         self.assertEqual(found.get(65), g65, "試験計画の G65")

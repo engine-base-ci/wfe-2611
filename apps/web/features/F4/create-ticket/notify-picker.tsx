@@ -3,7 +3,6 @@
 //   欄が空のあいだは全員をチェックで出し、打った字に合う人だけに絞る。選んだ人は札（「〈名前〉 を外す」つき）で上に残す（絞っても消えない）
 //   作る口に送るのは今のまま notify_member_ids（選んだ人の id）
 //   v1.0.4（R5・D-128.194）：候補の行と選んだ札を、その人の色（人の丸・淡い面）で出す。色は components/k の部品が決める（どの画面でも同じ人は同じ色）
-//   label・placeholder：絞る欄の見出しと案内の字（K-393 のやり取りの小窓が渡す。無ければ作る画面の今の字）
 import { useState } from "react";
 import { Checkbox, Face, PersonTag, TextField } from "@/components/k";
 import { matchesSearch } from "@/lib/fold-for-search";
@@ -20,16 +19,10 @@ export function NotifyPicker({
   people,
   chosen,
   onChange,
-  label = LABEL,
-  placeholder = PLACEHOLDER,
 }: {
   people: Person[];
   chosen: string[];
   onChange: (ids: string[]) => void;
-  /** 絞る欄の見出し（無ければ「作ったことを知らせる人」） */
-  label?: string;
-  /** 絞る欄の案内（無ければ「名前で絞り込む（担当者と承認する人には自動で届く）」） */
-  placeholder?: string;
 }) {
   const [query, setQuery] = useState("");
   // 名前の比べ方は探す字のそろえの部品 1 つ（全角半角・大小・空白・ハイフンの種類・長音・NFD・K-1408）
@@ -44,10 +37,10 @@ export function NotifyPicker({
   return (
     <div className="k-field">
       <TextField
-        label={label}
+        label={LABEL}
         name="notify_filter"
         autoComplete="off"
-        placeholder={placeholder}
+        placeholder={PLACEHOLDER}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         // 絞り込む欄の Enter で作る面を送らない（名前を打って Enter でチケットができてしまう）

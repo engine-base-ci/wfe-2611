@@ -73,14 +73,14 @@ describe("登録 → 会社に属す → ログイン → 文脈", () => {
     expect(await resolve()(new Headers())).toBeNull();
     expect(await resolve()(bearer("not-a-token"))).toBeNull();
   });
-  it("上流を壊す（G-14）：権限が変わると public.sessions が全部 revoked になり、認証のセッションが生きていても 401 相当", async () => {
+  it("上流を壊す（G-14）：権限が変わると public.sessions が全部 revoked になり、認証の側も「入っていない」と答える（401 相当・K846 の根の直し 2026-12-23）", async () => {
     await admin.query(
       "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id) values ($1, $2, 'goal', 'view')",
       [S.tenantA, S.staffA],
     );
     const s = await auth.api.getSession({ headers: bearer(token) });
-    expect(s).not.toBeNull(); // 認証側はまだ生きている（期限内）
-    expect(await resolve()(bearer(token))).toBeNull(); // でも文脈は無い＝失効の正は sessions
+    expect(s).toBeNull(); // 失効の正（sessions）が切れたら、認証の側の記録も期限が今になる（migration 20261223100000）
+    expect(await resolve()(bearer(token))).toBeNull(); // 文脈も無い＝失効の正は sessions
     const sec = await admin.query(
       "select kind_id, detail from security_events where member_id = $1 and kind_id = 'sessions_revoked'",
       [S.staffA],

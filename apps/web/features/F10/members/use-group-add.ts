@@ -5,9 +5,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_ERROR, errorText, useNotify } from "@/components/k";
 import { MEMBERS_KEY } from "@/features/F10/invite/use-members";
+import type { ColorKey } from "@/components/k/color-of";
 import { call, type CallErr } from "@/lib/api/call";
+import { rereadMaster } from "@/lib/api/master-keys";
 import { matchesSearch } from "@/lib/fold-for-search";
-import type { GroupFormErrors, GroupFormValues, GroupPerson, GroupTone } from "./group-dialogs";
+import type { GroupFormErrors, GroupFormValues, GroupPerson } from "./group-dialogs";
 import { useLayers } from "./use-layers";
 
 export const NAME_REQUIRED = "名前を入れてください";
@@ -114,7 +116,7 @@ export function useGroupAdd({ people }: { people: readonly GroupPerson[] }) {
 
   const reloadAll = () => {
     void layers.reload();
-    void qc.invalidateQueries({ queryKey: MEMBERS_KEY });
+    void rereadMaster(qc, MEMBERS_KEY);
   };
 
   /** 送る前の確かめ。入力の誤りがあれば欄の下に出し、口を呼ばない（前に口が断った字は、その欄を直すまで残す） */
@@ -183,7 +185,7 @@ export function useGroupAdd({ people }: { people: readonly GroupPerson[] }) {
       setOpen(false);
       reset();
       notify(`「${ok.name}」を足しました`);
-      await qc.invalidateQueries({ queryKey: MEMBERS_KEY });
+      await rereadMaster(qc, MEMBERS_KEY);
     } catch {
       offline();
     } finally {
@@ -246,7 +248,7 @@ export function useGroupAdd({ people }: { people: readonly GroupPerson[] }) {
         set({ query: "" });
       },
       onRemoveMember: (id: string) => setMemberIds((ids) => ids.filter((x) => x !== id)),
-      onTone: (t: GroupTone) => set({ tone: t }),
+      onTone: (t: ColorKey) => set({ tone: t }),
       onSubmit: () => void submit(),
       onCancel: () => {
         if (sending.current) return;

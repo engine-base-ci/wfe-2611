@@ -1,14 +1,14 @@
-// 詳細の題名・種別・グループ・節目の断りの振り分け（K-1458・置き場はここ 1 つ）。use-prop-save.ts の reject に渡す。
-//   use-field-save.ts の sort は status と code だけで 404 を "gone" にするので使わない（題名の欄の 422・渡しの名前・節目の 404 を読めない）。
-//   文は正本（errors の CATALOG）から引く。403 の文は use-field-save.ts の FORBIDDEN_TEXT。節目の 404 だけは画面の文 MILESTONE_GONE
+// 詳細の題名・種別・グループ・マイルストーンの断りの振り分け（K-1458・置き場はここ 1 つ）。use-prop-save.ts の reject に渡す。
+//   use-field-save.ts の sort は status と code だけで 404 を "gone" にするので使わない（題名の欄の 422・渡しの名前・マイルストーンの 404 を読めない）。
+//   文は正本（errors の CATALOG）から引く。403 の文は use-field-save.ts の FORBIDDEN_TEXT。マイルストーンの 404 だけは画面の文 MILESTONE_GONE
 import { errorText } from "@/components/k/error-of";
 import type { CallErr } from "@/lib/api/call";
 import { FORBIDDEN_TEXT, type SaveResult } from "./use-field-save";
 
 export type RejectWhat = "title" | "kind" | "scope" | "milestone";
 
-/** 選んだ節目が無い・消された（404 E-PAGE-001・K-1492）ときの知らせ */
-export const MILESTONE_GONE = "節目を選び直してください";
+/** 選んだマイルストーンが無い・消された（404 E-PAGE-001・K-1492）ときの知らせ */
+export const MILESTONE_GONE = "マイルストーンを選び直してください";
 
 const NOT_FOUND = "E-PAGE-001";
 const HANDOVER_WAITING = "E-HND-004";

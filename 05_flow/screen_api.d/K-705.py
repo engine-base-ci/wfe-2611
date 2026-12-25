@@ -29,8 +29,8 @@ REQUIRED_INPUTS = {
     "reorderTicketStages": ["stage_ids"],
 }
 
-_TONES = ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"]
-# 名前は入口が前後の空白を落とした後 1〜20 字（今の ticket_stages.name の check と同じ）・色は見分けの色 8 つの鍵・並びは 1 つ以上
+_TONES = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
+# 名前は入口が前後の空白を落とした後 1〜20 字（今の ticket_stages.name の check と同じ）・色は選べる色 16 の鍵（K-1620）・並びは 1 つ以上
 VALUE_RANGES = {
     "createTicketStage": {"name": {"pattern": "\\S", "maxLength": 20}, "color_key": {"enum": list(_TONES)}},
     "updateTicketStage": {"name": {"pattern": "\\S", "maxLength": 20}, "color_key": {"enum": list(_TONES)}},
@@ -85,7 +85,7 @@ ERRORS_4XX = {
               "UNWANTED: IF 同じ名前の状態があるなら、Kaname は 409 と E-STG-001 を返し、状態を足さない"),
         _E409("E-STG-002", "作業の状態（仕組みの状態を除く）がもう 8 つある",
               "UNWANTED: IF 作業の状態がもう 8 つあるなら、Kaname は 409 と E-STG-002 を返し、状態を足さない"),
-        _E422("名前が空白だけか 20 字を超える・NUL・色が 8 つの鍵のどれでもない・名前か色が無い・知らない欄（strict）"),
+        _E422("名前が空白だけか 20 字を超える・NUL・色が 16 の鍵のどれでもない・名前か色が無い・知らない欄（strict）"),
         _E503,
     ],
     "updateTicketStage": [
@@ -94,7 +94,7 @@ ERRORS_4XX = {
               "UNWANTED: IF 同じ名前の状態があるなら、Kaname は 409 と E-STG-001 を返し、状態を変えない"),
         _E409("E-STG-004", "仕組みの状態（確認中・承認待ち・実行中）の名前を変えようとした（色だけは変えられる）",
               "UNWANTED: IF 仕組みの状態の名前を変えようとしたなら、Kaname は 409 と E-STG-004 を返し、状態を変えない"),
-        _E422("名前が空白だけか 20 字を超える・色が 8 つの鍵のどれでもない・空の体・知らない欄（strict）・:id が uuid でない"),
+        _E422("名前が空白だけか 20 字を超える・色が 16 の鍵のどれでもない・空の体・知らない欄（strict）・:id が uuid でない"),
         _E503,
     ],
     "deleteTicketStage": [

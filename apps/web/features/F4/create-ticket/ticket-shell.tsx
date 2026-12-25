@@ -19,21 +19,21 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { Shell, Toaster, notify, requestLeave, type Crumb, type Group } from "@/components/k";
+import { Shell, Toaster, colorOf, notify, requestLeave, type Crumb, type Group } from "@/components/k";
 import { createHrefOf } from "@/components/k/group-menu-items";
+import { initialOf } from "@/components/k/tone";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
 import * as F7 from "@/features/F7/shell-slots";
 import { MeMenuBox, OrgMenuBox } from "@/features/F10/account/me-menu";
 import { InvitationsDialog, NewWorkspaceDialog } from "@/features/F10/account/workspace-dialogs";
 import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
+import { SHELL_ANSWER_KEY } from "@/lib/api/master-keys";
 import { readShellView, writeShellView, type ShellView } from "@/lib/shell-view";
 import { signOut } from "@/lib/auth";
 import { navRoleOfRoleId } from "@/lib/auth/role";
 import { THEME_COOKIE, parseTheme, type Theme } from "@/lib/theme";
 
-/** グループの札の色（データの色の順に回す。キャンバスは 営業 teal・受託開発 plum・経理 amber） */
-const TONES: Group["tone"][] = ["teal", "plum", "amber", "indigo", "coral", "sage", "lavender", "teal-light"];
 /** 外枠の口は 1 画面で 1 回：自分では読み直さない */
 export const ONCE = {
   retry: false,
@@ -48,6 +48,8 @@ export interface ScopeRow {
   tenant_id?: string;
   /** 番号の頭（EG など）。在れば札に使う（キャンバスの札と同じ物） */
   ticket_prefix?: string | null;
+  /** 設定で選んだ色の鍵（無ければ色なし＝灰）。印の色は colorOf(行) で決める（K-1626） */
+  color_key?: string | null;
 }
 export interface Scopes {
   rows: ScopeRow[];
@@ -60,6 +62,8 @@ export interface ShellGroup {
   id: string;
   name: string;
   ticket_prefix: string | null;
+  /** 設定で選んだ色の鍵（前の版の答えには無い） */
+  color_key?: string | null;
   writable: boolean;
   /** 自分のお気に入り（K-1918）。古い答え・残した値には無い */
   favorite?: boolean;
@@ -68,7 +72,8 @@ export interface ShellGroup {
 /** getShell の答え（K-465 の試験 apps/api/test/features/F7/shell.test.ts の形。契約の型 Shell は鍵の中身を決めていないので、ここで形を決めて確かめる） */
 export interface ShellAnswer {
   member: { id?: string; name: string | null; role_id: string | null };
-  workspace: { id?: string; name: string | null };
+  /** logo_url：会社のロゴの画像（ある会社だけ・K-1690） */
+  workspace: { id?: string; name: string | null; logo_url?: string };
   approvals_waiting: number;
   notifications_unread: number;
   groups: ShellGroup[];
@@ -84,7 +89,7 @@ export interface ShellAnswer {
 export type ShellData = ShellAnswer & Scopes;
 
 /** 外枠の口の問い合わせの鍵（外枠と作る面の選択肢・一覧の見出しで分け合う） */
-export const SHELL_KEY = ["k138-shell", "shell"] as const;
+export const SHELL_KEY = SHELL_ANSWER_KEY;
 /** グループの問い合わせの鍵（名前を残す。中身は外枠と同じ問い合わせ） */
 export const SCOPES_KEY = SHELL_KEY;
 
@@ -114,7 +119,12 @@ export async function readShell(screen: string): Promise<ShellData> {
   if (!isShell(data)) throw new Error("shell-shape");
   // 読み始めと同じ印のときだけ置く（401 の後・別の人のログインの後に遅れて届いた答えで書き戻さない）
   writeShellView(data, asked, getToken());
-  const rows: ScopeRow[] = data.groups.map((g) => ({ id: g.id, name: g.name, ticket_prefix: g.ticket_prefix }));
+  const rows: ScopeRow[] = data.groups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    ticket_prefix: g.ticket_prefix,
+    color_key: g.color_key ?? null,
+  }));
   const writable = data.groups.filter((g) => g.writable).map((g) => g.id);
   return { ...data, rows, writable };
 }
@@ -205,27 +215,18 @@ function useShellData(screen: string) {
   return { signedIn, shell };
 }
 
-/** グループの札の色（左のメニューの札と同じ色の順・グループの一覧の見出しの札にも使う） */
-export const scopeTone = (rows: ScopeRow[], id: string): Group["tone"] =>
-  TONES[
-    Math.max(
-      0,
-      rows.findIndex((s) => s.id === id),
-    ) % TONES.length
-  ]!;
-
 /** 残した値のグループ → getShell のグループの形（件数は出さない・書けるかは答えが来てから） */
 const FAVORITE_FAILED = "お気に入りを変えられませんでした";
 const keptGroup = (g: ShellView["groups"][number]): ShellGroup => ({ ...g, writable: false, open_count: 0 });
 
 /** getShell のグループ → 左のメニューの行（件数 0 は数を出さない・行き先は差し込み口 groupHref） */
-function toGroup(g: ShellGroup, i: number, onFavorite?: (id: string, next: boolean) => void): Group {
+function toGroup(g: ShellGroup, onFavorite?: (id: string, next: boolean) => void): Group {
   const to = F7.groupHref(g.id);
   return {
     code: g.ticket_prefix || g.name.slice(0, 1),
     name: g.name,
     href: to ?? `/tickets?scope=${encodeURIComponent(g.id)}`,
-    tone: TONES[i % TONES.length]!,
+    tone: colorOf(g),
     pending: to === null,
     menu: true,
     ...(onFavorite ? { favorite: g.favorite === true, onFavorite: (next: boolean) => onFavorite(g.id, next) } : {}),
@@ -265,9 +266,13 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
       }
     })();
   };
+  // 人の色は人の id から決まる。答えの前も残した値の id で塗る（渡さないと、開くたびに別の色から本人の色へちらつく・K-1690）
+  const keptId = kept?.member.id ?? undefined;
+  const logoUrl = data?.workspace.logo_url;
+  const logoComing = kept?.workspace.logo === true;
   const [dialog, setDialog] = useState<null | "invites" | "new">(null);
-  const groups: Group[] = (data?.groups ?? kept?.groups.map(keptGroup) ?? []).map((g, i) =>
-    toGroup(g, i, data ? favorite : undefined),
+  const groups: Group[] = (data?.groups ?? kept?.groups.map(keptGroup) ?? []).map((g) =>
+    toGroup(g, data ? favorite : undefined),
   );
   const approvals = ownCount ? counts?.["approvals"] : data?.approvals_waiting;
   const notices = data && data.notifications_unread > 0 ? data.notifications_unread : undefined;
@@ -291,8 +296,12 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
           {...(role ? { role } : {})}
           screen={screen}
           crumbs={crumbs}
-          workspace={{ name: company, initial: company.slice(0, 1) }}
-          member={{ name, initial: name.slice(0, 1), ...(data?.member.id ? { id: data.member.id } : {}) }}
+          workspace={{ name: company, initial: logoComing ? "" : initialOf(company), ...(logoUrl ? { logoUrl } : {}) }}
+          member={{
+            name,
+            initial: name.slice(0, 1),
+            ...(data?.member.id ? { id: data.member.id } : keptId ? { id: keptId } : {}),
+          }}
           groups={groups}
           badges={badges}
           {...(notices !== undefined ? { notices } : {})}
@@ -305,6 +314,7 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
             <MeMenuBox
               screen={screen}
               fallbackName={name}
+              memberId={data?.member.id ?? keptId}
               bridgeConnected={pending ? null : pcOn}
               theme={theme}
               onSignOut={leave}

@@ -134,9 +134,21 @@ export function image(kind: "png" | "jpeg" | "webp" | "gif", size = 1024): Uint8
   return b;
 }
 
+/** hooks のファイルの道。無い名前は、読み飛ばさずにここで止める（読み飛ばすと口が 501 のままになり、試験は原因の見えない形で落ちる・K-1598） */
+function hooksPath(name: string): string {
+  const p = join(HOOKS_DIR, name);
+  if (!existsSync(p))
+    throw new Error(
+      `[me.harness] hooks のファイルが無い：apps/api/src/hooks/${name}（setupMe に渡した名前を確かめる）`,
+    );
+  return p;
+}
+
 export function setupMe(hooksFile: string, o: { extraHooks?: string[] } = {}): MeHarness {
   const h = {} as MeHarness;
-  const file = join(HOOKS_DIR, hooksFile);
+  // 名前の確かめは beforeAll を足す前（setupMe を呼んだ所）で済ませる
+  const file = hooksPath(hooksFile);
+  const extraFiles = (o.extraHooks ?? []).map(hooksPath);
   const hooks: Record<string, Hook> = {};
   const limits: Record<string, number> = {};
   const mails: SentMail[] = [];
@@ -273,14 +285,11 @@ export function setupMe(hooksFile: string, o: { extraHooks?: string[] } = {}): M
   h.store = () => store;
   h.ready = async () => {
     loading ??= (async () => {
-      if (!existsSync(file)) return;
       const d = await deps(h.f.pool);
       Object.assign(hooks, ((await import(file)) as { register: HookModule }).register.make(d));
-      // 別の葉の口を同じ文書で読む（試験が「足した後に別の口で読み直す」とき）。無い口は読まない
-      for (const x of o.extraHooks ?? []) {
-        const p = join(HOOKS_DIR, x);
-        if (existsSync(p)) Object.assign(hooks, ((await import(p)) as { register: HookModule }).register.make(d));
-      }
+      // 別の葉の口を同じ文書で読む（試験が「足した後に別の口で読み直す」とき）
+      for (const p of extraFiles)
+        Object.assign(hooks, ((await import(p)) as { register: HookModule }).register.make(d));
     })();
     await loading;
   };

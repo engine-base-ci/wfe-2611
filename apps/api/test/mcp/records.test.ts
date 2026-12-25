@@ -225,7 +225,8 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     const def = new Map(tools.map((t) => [t.name as string, t]));
     for (const n of READS) expect(def.get(n)!.group, n).toBe("record");
     for (const n of RESTORES) expect(def.get(n)!.group, n).toBe("update");
-    expect(def.get("list_audit_events")!.card).toBe("log");
+    // K-1606：読むだけの道具はカードを出さない（list_audit_events は前は log）
+    expect(def.get("list_audit_events")!.card ?? null).toBeNull();
     for (const n of RESTORES) expect(def.get(n)!.card, n).toBe("confirm");
     for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"])
       expect(def.get(n)!.card ?? null, n).toBeNull();
@@ -249,7 +250,7 @@ describe("K-1529 MCP の道具：記録（M4）", () => {
     for (const n of READS) expect(by.get(n)!["annotations"]?.readOnlyHint, n).toBe(true);
     for (const n of RESTORES) expect(by.get(n)!["annotations"]?.readOnlyHint ?? false, n).toBe(false);
     const uri = (n: string) => (by.get(n)!["_meta"] as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri;
-    expect(uri("list_audit_events")).toBe(CARD_URIS["log"]);
+    expect(uri("list_audit_events")).toBeUndefined(); // K-1606（前は CARD_URIS.log）
     expect(uri("restore_ticket_version")).toBe(CARD_URIS["confirm"]);
     expect(uri("restore_ticket_items")).toBe(CARD_URIS["confirm"]);
     for (const n of ["list_ticket_versions", "list_ticket_item_changes", "list_ticket_runs"])
@@ -425,6 +426,54 @@ describe("list_ticket_versions・restore_ticket_version（本文の版）", () =
       target_type: "mcp_tool",
       payload: { via: "claude" },
     });
+  });
+
+  it("K1601-API-011 全部許可のつなぎ（confirm_mode all）：restore_ticket_version・restore_ticket_items は下書きを返さずにそのまま書き、読み直すと戻っている（tools/list の字・入力の形・印は毎回確かめると同じ・direct の欄は無い）／毎回確かめるに戻しても一覧は同じ", async () => {
+    const x = await mcp();
+    const pick = (list: Record<string, Any>[]) =>
+      list.filter((t) => (RESTORES as readonly string[]).includes(t["name"]));
+    const before = pick(await listTools(w.writer));
+    expect(before.map((t) => t["name"]).sort()).toEqual([...RESTORES].sort());
+    for (const t of before) expect(t["inputSchema"]["properties"]["direct"], t["name"]).toBeUndefined();
+    const body = await history();
+    const items = await dueMoved();
+    const calls0 = [
+      (await toolCalls("restore_ticket_version")).length,
+      (await toolCalls("restore_ticket_items")).length,
+    ];
+    x.setConfirmMode(w.writer, "all");
+    try {
+      expect(pick(await listTools(w.writer))).toEqual(before);
+      const v = await call(w.writer, "restore_ticket_version", { ticket_id: body, version: 1, current_version: 3 });
+      expect(v.isError, v.text).toBe(false);
+      expect(v.structured?.["draft"]).toBeUndefined();
+      expect(v.structured).toMatchObject({ data: { version: 4, changed: true } });
+      expect(v.text).not.toMatch(/下書き|カード|押して/);
+      // 別の読み直し：版の行と今の本文
+      expect((await h.versionRows(body)).map((r) => r.version)).toEqual([1, 2, 3, 4]);
+      expect((await h.bodyRow(body))!.body.text).toBe("月末の請求を出す");
+      expect(await h.audits(w.tenantId, "ticket.body.restore", body)).toHaveLength(1);
+
+      const i = await call(w.writer, "restore_ticket_items", { ticket_id: items, from: 1, to: 2 });
+      expect(i.isError, i.text).toBe(false);
+      expect(i.structured?.["draft"]).toBeUndefined();
+      expect(i.structured).toMatchObject({
+        data: { changed: true, restored: [expect.objectContaining({ field: "due_on" })] },
+      });
+      expect(i.text).not.toMatch(/下書き|カード|押して/);
+      // 別の読み直し：DB の期限と、画面の口と同じ変わりの読み
+      expect(await dueOf(items)).toBe(jstDay(30));
+      const again = await call(w.writer, "list_ticket_item_changes", { ticket_id: items });
+      expect(again.structured).toEqual(await web(w.writer, `/tickets/${items}/item-changes`));
+      expect(await h.audits(w.tenantId, "ticket.item_restore", items)).toHaveLength(1);
+      expect([
+        (await toolCalls("restore_ticket_version")).length,
+        (await toolCalls("restore_ticket_items")).length,
+      ]).toEqual([calls0[0]! + 1, calls0[1]! + 1]);
+    } finally {
+      x.setConfirmMode(w.writer, "ask");
+    }
+    expect(pick(await listTools(w.writer))).toEqual(before);
   });
 
   it("K1529-API-009 戻せない本文：今見ている版が古い（E-SEC-004）・戻す先が今と同じ（E-SEC-020）・完了した（E-SEC-005）は、正本の文で断り、版も証跡も増えない", async () => {

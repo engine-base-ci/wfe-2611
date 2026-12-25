@@ -30,18 +30,13 @@ import sys
 import tempfile
 import unittest
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import class_gate  # noqa: E402  実装の役が作る（この試験が先）
 
 GATE = HERE / "class_gate.py"
-# 自己試験の旗の字。この試験のファイルに旗の字をそのまま書くと、CI の配線の検査（ci_wiring_gate）が「旗を持つ検査」と数える
-SELF = "--" + "selftest"
 LEDGER = HERE / "class_ledger.json"
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 TICKETS = ROOT / "11_tickets"
 
 K_CSS = ".k-a { color: var(--k-ink); }\n.k-b.k-c:hover { color: red; }\n@media (max-width: 600px) { .k-d > .k-e { gap: 0; } }\n/* .k-ghost は注釈 */\n.k-tabs { display: flex; }\n"
@@ -332,18 +327,6 @@ class ReviewTest(unittest.TestCase):
         self.t.write(F, 'import "@/features/F9/x/used.css";\nexport const P = () => <p className="k-o k-i" />;\n')
         self.assertEqual(self.t.findings(), {("undefined", "k-o", F)})
         real_not_grown(self)
-
-class WiringTest(unittest.TestCase):
-    def test_K214_CG_016_runs_in_ci(self) -> None:
-        """K214-CG-016 CI の spec の組（K-323 で分けた spec-3）に G67 の段が 1 つ在り、class_gate.py の自己試験と、本線との分かれ目と比べる class_gate.py --ledger-base-ref とこの試験を流す。continue-on-error が無い"""
-        wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        steps = [s for s in wf["jobs"]["spec-3"]["steps"] if str(s.get("name", "")).startswith("G67 ")]
-        self.assertEqual(len(steps), 1, "G67 の段が 1 つでない")
-        run = steps[0]["run"]
-        self.assertIn("python3 scripts/ci/class_gate.py " + SELF, run)
-        self.assertIn("python3 scripts/ci/class_gate.py --ledger-base-ref", run)
-        self.assertIn("python3 scripts/ci/k214_class_gate_test.py", run)
-        self.assertNotIn("continue-on-error", steps[0])
 
 
 if __name__ == "__main__":

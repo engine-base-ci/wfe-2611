@@ -40,7 +40,7 @@ export interface CreateMockProps {
   errors?: boolean;
   /** 知らせる人を選んだ形 */
   notified?: boolean;
-  /** 節目のマスタに 1 つも無い形（K-1442・answer=64c4dc682019） */
+  /** マイルストーンのマスタに 1 つも無い形（K-1442・answer=64c4dc682019） */
   noMilestones?: boolean;
   /** 頭の［下書き 2］を押して、下書きの一覧の小窓を開いた形（answer=f0f11d744245） */
   draftsOpen?: boolean;
@@ -124,14 +124,14 @@ export function CreateMock({
     ),
     milestone: (
       <KSelect
-        label="節目"
+        label="マイルストーン"
         name="milestone"
         value={noMilestones ? null : v.milestone}
         options={noMilestones ? [] : MILESTONE_OPTIONS}
-        empty="節目がありません"
+        empty="マイルストーンがありません"
         foot={
           <Button variant="ghost" size="sm" type="button" icon={<Plus size={14} />}>
-            節目を作る
+            マイルストーンを作る
           </Button>
         }
         defaultOpen={open === "milestone"}

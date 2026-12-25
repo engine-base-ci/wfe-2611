@@ -1,5 +1,5 @@
 "use client";
-// メンバーの画面（K-818）で役割を変える入れ物：updateMemberRole（PATCH /api/v1/members/:id/role・K-811）。
+// メンバーの画面（K-818）と 1 人の画面（K-1702）で役割を変える入れ物：updateMemberRole（PATCH /api/v1/members/:id/role・K-811）。
 //   体＝{ role_key, scope_id }。管理者（会社全体）のときは scope_id を送らない（D-154.9）。ほかは押した行のグループ（兼務・D-154.15）。
 //   いまと同じ役割を選んだら口を呼ばない。答えを待つ間は二度押しで 2 回送らない（useRef）。
 //   403 STEP_UP_REQUIRED → 本人確認の取り直しの小窓（形は StepUp が決める・D-154.3・K-1316）→ 通ったら同じ体で 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
@@ -39,7 +39,13 @@ export const bodyOf = (t: RoleTarget): Body =>
 
 const reasonOf = (t: RoleTarget): string => `${t.name}の役割を「${t.from}」から「${t.to}」に変えます`;
 
-export function useRoleChange({ onResult }: { onResult: (r: RoleResult) => void }) {
+export function useRoleChange({
+  onResult,
+  screenId = SCREEN,
+}: {
+  onResult: (r: RoleResult) => void;
+  screenId?: string;
+}) {
   const sending = useRef(false);
   const pending = useRef<RoleTarget | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -66,7 +72,7 @@ export function useRoleChange({ onResult }: { onResult: (r: RoleResult) => void 
       const r = await call("updateMemberRole", {
         params: { id: t.id },
         body: bodyOf(t) as unknown as Ops["updateMemberRole"]["body"],
-        screenId: SCREEN,
+        screenId,
       });
       if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok) return onResult({ ok: true, target: t });

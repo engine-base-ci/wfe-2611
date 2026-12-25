@@ -31,7 +31,7 @@ export const GROUPS_A = [
   {
     key: "settings_read",
     label: "設定の読み",
-    description: "グループ・層・ゲスト・種別・段・優先・節目・項目・会社の設定・人の詳細を読む",
+    description: "グループ・層・ゲスト・種別・段・優先・マイルストーン・追加項目・会社の設定・人の詳細を読む",
   },
   {
     key: "settings_write",

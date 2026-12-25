@@ -56,6 +56,7 @@ export function principalOf(r: OAuthResolved): McpPrincipal {
     },
     clientId: r.clientId,
     clientName: r.clientName,
+    confirmMode: r.confirmMode,
     ...(r.state === "ok" ? {} : { state: r.state }),
   };
 }

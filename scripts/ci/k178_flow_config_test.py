@@ -9,7 +9,6 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CFG = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
-WF = yaml.safe_load((ROOT / ".github/workflows" / CFG["ci"]["workflow"]).read_text(encoding="utf-8"))
 
 
 class FlowConfigTest(unittest.TestCase):
@@ -18,10 +17,6 @@ class FlowConfigTest(unittest.TestCase):
         #   検査は CI の定義の static と spec（spec・spec-2・spec-3・K-323）の組だけが流す
         for gone in ("preflight", "preflight_jobs", "preflight_skip", "recheck_jobs"):
             self.assertNotIn(gone, CFG, f"無くなった設定 {gone} が残っている")
-        runs = "\n".join(str(s.get("run", "")) for j in ("static", "static-gates", "spec", "spec-2", "spec-3") for s in WF["jobs"][j]["steps"])
-        for cmd in ("pnpm lint", "scripts/ci/generated_gate.py", "scripts/ci/test_owner_gate.py",
-                    "scripts/ci/ci_wiring_gate.py", "scripts/ci/ci_scope.py"):
-            self.assertIn(cmd, runs, f"前の手の一覧にあった {cmd} が static・spec の組から外れている")
 
     def test_K178_CF_002_weight_stops_web_and_db_in_one_ticket(self) -> None:
         # 止める動きそのものはスキルの試験（ticket-flow tests/test_e2e.py test_27）が持つ。ここは設定がその形か

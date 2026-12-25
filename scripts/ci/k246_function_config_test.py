@@ -13,8 +13,6 @@ import subprocess
 import tempfile
 import unittest
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "apps" / "api" / "build-vercel.mjs"
 OUT = ROOT / "apps" / "api" / ".vercel" / "output"
@@ -23,7 +21,6 @@ ROUTES = OUT / "config.json"
 CONFIG = ROOT / "scripts" / "ci" / "staging_region.json"       # 処理の場所の決まり（1 か所・K-212）
 API_VJ = ROOT / "apps" / "api" / "vercel.json"
 STAGING_MD = ROOT / "infra" / "STAGING.md"
-GATE = ROOT / ".github" / "workflows" / "v3-gate.yml"
 REGION_CODE = re.compile(r"^[a-z]{3}[0-9]$")
 # 前と同じでなければいけない欄（場所の 1 欄を足すだけ）
 UNCHANGED = {"runtime": "nodejs22.x", "handler": "index.mjs", "launcherType": "Nodejs",
@@ -122,17 +119,6 @@ class FunctionConfig(unittest.TestCase):
         lines = [ln for ln in STAGING_MD.read_text(encoding="utf-8").splitlines() if ".vc-config.json" in ln]
         self.assertTrue(any("口" in ln and "build-vercel.mjs" in ln for ln in lines),
                         "手順書に、口の場所は関数の設定（build-vercel.mjs が書く .vc-config.json）が正、の行が在る")
-
-    def test_K246_FC_008_ci_runs_this(self) -> None:
-        wf = yaml.safe_load(GATE.read_text(encoding="utf-8"))
-        hits = [s for j in wf["jobs"].values() for s in j.get("steps", [])
-                if "python3 scripts/ci/k246_function_config_test.py" in str(s.get("run", ""))]
-        self.assertEqual(len(hits), 1, "この試験が CI の段 1 つで流れる（G65 の並び）")
-        run = str(hits[0].get("run", ""))
-        self.assertNotIn("continue-on-error", hits[0])
-        self.assertNotIn("|| true", run)
-        self.assertIn("python3 scripts/ci/k212_function_region_test.py", run,
-                      "前の健康診断の項目と場所の決まりの試験（K-212）も同じ回で流れたまま")
 
 
 if __name__ == "__main__":

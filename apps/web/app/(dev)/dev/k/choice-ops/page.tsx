@@ -15,11 +15,11 @@ export default function KChoiceOpsPage({
   const part = partOf(typeof raw === "string" ? raw : "field");
   return (
     <main className="k-root k-page" aria-labelledby="choice-ops-h">
-      <h1 id="choice-ops-h">ひな形の項目の丸・四角（K-1314）</h1>
+      <h1 id="choice-ops-h">ひな形の追加項目の丸・四角（K-1314）</h1>
       <TemplateItemDialog
         open
         part={part}
-        partName="項目"
+        partName="追加項目"
         item={null}
         newKey="new"
         onSave={() => null}

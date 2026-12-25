@@ -105,7 +105,7 @@ export interface GripLive {
 
 const GRIP_KEYS = new Set(["Enter", " ", "ArrowUp", "ArrowDown", "Escape"]);
 
-/** 入れ物が描く側（GripLive）へ渡すつまみの値と動き（状態・優先度・節目の入れ物で 1 か所） */
+/** 入れ物が描く側（GripLive）へ渡すつまみの値と動き（状態・優先度・マイルストーンの入れ物で 1 か所） */
 export function gripLive(grip: GripOrder, gripBusy: boolean): GripLive {
   return {
     grabbed: grip.grabbed,

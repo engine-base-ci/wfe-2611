@@ -59,7 +59,7 @@ const names = (nodes: unknown): string[] =>
   ((nodes as Json[]) ?? []).map((n) => String(n["kind"] === "folder" ? n["name"] : n["title"]));
 
 describe("K-719 共有の見え方と守り", () => {
-  it("K719-API-001 木に共有された物だけのグループが出る：共有先のグループの人の木に、元のグループ（営業）が shared true・id は元のグループの uuid・色は元のグループの色（営業は teal）で出て、共有された物だけを持つ。自分のグループの棚は別に出る。共有先でない人・管理者・どこにも入っていない人には出ない", async () => {
+  it("K719-API-001 木に共有された物だけのグループが出る：共有先のグループの人の木に、元のグループ（営業）が shared true・id は元のグループの uuid・色は元のグループの色（営業は選んでいないので null）で出て、共有された物だけを持つ。自分のグループの棚は別に出る。共有先でない人・管理者・どこにも入っていない人には出ない", async () => {
     const w = await world("K719 木 1");
     const shared = await grp(w.g1, w.mgr1, { title: "共有したページ" });
     await grp(w.g1, w.mgr1, { title: "共有していないページ" });
@@ -69,7 +69,7 @@ describe("K-719 共有の見え方と守り", () => {
       const tree = await readTree(who);
       const g = sharedGroup(tree, w.g1)!;
       expect(g, who.id).toBeTruthy();
-      expect(g).toMatchObject({ id: w.g1, name: "営業", code: null, tone: "teal", shared: true });
+      expect(g).toMatchObject({ id: w.g1, name: "営業", code: null, color_key: null, shared: true });
       expect(names(g["nodes"]), who.id).toEqual(["共有したページ"]);
       const own = (tree["groups"] as Json[]).find((x) => x["id"] === w.g2)!;
       expect(own).toMatchObject({ shared: false });

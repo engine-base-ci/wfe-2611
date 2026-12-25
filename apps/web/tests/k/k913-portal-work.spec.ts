@@ -169,7 +169,7 @@ const title = (page: Page, t = "11月分の請求書を送る") => page.getByRol
 const sec = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const reply = (page: Page) => page.getByRole("textbox", { name: "やり取りに書く", exact: true });
 const sendBtn = (page: Page) => page.getByRole("button", { name: "送る", exact: true });
-const stages = (page: Page) => page.getByRole("group", { name: "いまの段", exact: true }).locator(".k-badge");
+const stages = (page: Page) => page.getByRole("group", { name: "いまの段", exact: true }).locator(".k-color-tag");
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -224,8 +224,8 @@ test("K913-UI-003 段の札：3 つの順・いまの段だけ目立つ・3 つ�
   const w = world();
   await open(page, w);
   await expect(stages(page)).toHaveText(["作っている", "確認中", "完了"]);
-  await expect(stages(page).nth(1)).toHaveAttribute("data-tone", "progress");
-  await expect(page.locator(".k-f11p-stages .k-badge[data-tone='progress']")).toHaveCount(1);
+  await expect(stages(page).nth(1)).toHaveAttribute("data-color", "blue");
+  await expect(page.locator(".k-f11p-stages .k-color-tag[data-color='blue']")).toHaveCount(1);
   for (const [stage, idx] of [
     ["完了", 2],
     ["承認待ち", 0],
@@ -233,8 +233,8 @@ test("K913-UI-003 段の札：3 つの順・いまの段だけ目立つ・3 つ�
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await mockWorld(page, world({ stage }));
     await page.goto(PATH);
-    await expect(stages(page).nth(idx)).toHaveAttribute("data-tone", "progress");
-    await expect(page.locator(".k-f11p-stages .k-badge[data-tone='progress']")).toHaveCount(1);
+    await expect(stages(page).nth(idx)).toHaveAttribute("data-color", "blue");
+    await expect(page.locator(".k-f11p-stages .k-color-tag[data-color='blue']")).toHaveCount(1);
   }
 });
 

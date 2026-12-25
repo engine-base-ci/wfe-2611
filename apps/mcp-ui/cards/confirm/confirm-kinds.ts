@@ -72,7 +72,7 @@ export interface Kind {
 }
 
 export const ME = "あなた";
-const LOG = `記録：${ME}（Claude から）が`;
+export const LOG = `記録：${ME}（Claude から）が`;
 export const INVALID_WHY = "まだ作れません。題名と期限を会話で Claude に伝えるか、Kaname で開いて直してください";
 
 // ---------------------------------------------------------------- 読み取りの小さな道具
@@ -80,8 +80,8 @@ export const INVALID_WHY = "まだ作れません。題名と期限を会話で 
 export const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
 export const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 export const rec = (v: unknown): Rec | null => (isRec(v) ? v : null);
-const arr = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
-const filled = (v: unknown): string | null => {
+export const arr = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
+export const filled = (v: unknown): string | null => {
   const s = str(v);
   return s !== null && s !== "" ? s : null;
 };
@@ -167,10 +167,10 @@ const ticketOpen = (c: KindCtx): Target => {
   return { path: id === null ? "/tickets" : `/tickets/${id}` };
 };
 
-const canApplyBlock = (c: KindCtx): string | null =>
+export const canApplyBlock = (c: KindCtx): string | null =>
   c.draft !== null && c.draft["can_apply"] === false ? (str(c.draft["reason"]) ?? "") : null;
 
-const press = (label: string, sending: string, fail: string, variant: Variant = "primary"): Press => ({
+export const press = (label: string, sending: string, fail: string, variant: Variant = "primary"): Press => ({
   label,
   sending,
   variant,
@@ -190,7 +190,7 @@ const callDirect = (c: KindCtx) => {
   return { name: c.tool, arguments: { ...(rec(c.draft["input"]) ?? {}), direct: true } };
 };
 
-const T_PEND = "まだ何も変わっていません";
+export const T_PEND = "まだ何も変わっていません";
 
 // ---------------------------------------------------------------- 作る・依頼を受けるの値
 
@@ -218,7 +218,7 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
   kind_id: "種別",
   stage_id: "段",
   stage_key: "段",
-  milestone_id: "節目",
+  milestone_id: "マイルストーン",
   estimate_minutes: "見込み",
   actual_minutes: "実績",
   parent_ticket_id: "親",
@@ -226,9 +226,9 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
   title: "題名",
 };
 
-/** 欄の画面の名前：決まった欄は表・fields.<項目の id> は labels の項目の名前・無ければ「項目」（中の欄名は出さない・answer=ea868b127e32） */
-const fieldName = (field: string, labels: Readonly<Record<string, string>>): string =>
-  FIELD_NAMES[field] ?? (field.startsWith("fields.") ? labels[field.slice("fields.".length)] : undefined) ?? "項目";
+/** 欄の画面の名前：決まった欄は表・fields.<id> は labels の追加項目の名前（無ければ「追加項目」・K-1595）・ほかは「項目」（中の欄名は出さない・answer=ea868b127e32） */
+export const fieldName = (field: string, labels: Readonly<Record<string, string>>): string =>
+  FIELD_NAMES[field] ?? (field.startsWith("fields.") ? (labels[field.slice("fields.".length)] ?? "追加項目") : "項目");
 
 function changeFacts(c: KindCtx): RawFact[] {
   const labels = c.labels ?? {};

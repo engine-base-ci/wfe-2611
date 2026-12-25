@@ -465,15 +465,16 @@
     "runs_on": "本人の PC（Bridge）。サブスクでも API でも同じ。PC が無い会社だけ段階 2 のサーバーで同じモデル（D-099.3）",
     "store": "search_embeddings（pgvector・モデルごとの HNSW 部分索引）",
     "why": "日本語の JMTEB 77.24（PLaMo-Embedding-1B 76.10・OpenAI text-embedding-3-large 73.97）。外部に送らず費用なし。Anthropic は埋め込みモデルを出していない",
-    "when": "1 社の本文が 5 万件を超える、または探すのに 20 秒以上が 1 週間に 10 回を超えたら入れる（D-099.2）"
+    "when": "段階 1 から入れる（D-099.2 の境は待たない・D-193.2）。対象にチケットの本文を足す（D-193.3）"
    },
    "lexical": {
     "engine": "PGroonga（Supabase 標準の拡張）",
-    "targets": "台帳・記憶・証跡の本文"
+    "targets": "台帳・記憶・証跡・チケットの本文",
+    "tickets_now": "チケットは今、題名と同じ部分一致で本文も探す（番号 → 題名 → 本文だけの順・本文だけの一致は前後の抜き書き・D-193.1）。PGroonga の索引に替えるのは DB の像に入れてから"
    },
    "rerank": "自分のAI（Claude・本人のサブスク）が候補を読んで選ぶ",
    "swap": "embedding_models に building で足す → Bridge が全部作り直す → そろったら active に切り替え・古いものを retired にして消す。そろうまでは古いモデルで探す",
-   "offline": "Bridge が止まっている間は言葉の一致だけで探し、画面にそう出す",
+   "offline": "Bridge が止まっている間は言葉の一致だけで探し、画面にそう出す（口を落とさない・黙って空にしない・D-193.4）",
    "distribution": "Bridge が自分で取る（配布元・sha256・空き容量を先に確かめる・進み具合を出す・自己診断の行・ボタン 1 つで取り直す）。人にダウンロードもインストールもさせない（D-099.4）",
    "local_db": "ローカル・CI の Postgres も pgvector と PGroonga の両方を入れた像にする",
    "rejected": [
@@ -497,10 +498,20 @@
     "D-099.2",
     "D-099.3",
     "D-099.4",
-    "D-099.7"
+    "D-099.7",
+    "D-193.1",
+    "D-193.2",
+    "D-193.3",
+    "D-193.4",
+    "D-193.5",
+    "D-193.6",
+    "D-193.7",
+    "D-193.8"
    ],
-   "stage1": "自分のAI が PGroonga で言い換えを広げて何度か探し、読んで選ぶ。ベクトルは作らない（D-099.1）",
-   "decide_by_data": "高本さんの実データで質問 20 個（言葉が一致しないもの半分以上）を自分のAI に探させ、17 問に届かなければ境を待たずにベクトルを足す（D-099.7）"
+   "stage1": "自分のAI が言葉の一致で言い換えを広げて何度か探し、読んで選ぶ（D-099.1）。ベクトルも段階 1 から入れる（D-099.1 の「作らない」を D-193.2 が改めた）",
+   "decide_by_data": "高本さんの実データで質問 20 個（言葉が一致しないもの半分以上）を探させ、言葉だけ／ベクトル込みの当たりの数を比べる品質の測りにする（D-099.7 の使い道を D-193.8 が替えた。ベクトルはもう入れるので「17 問に届かなければ足す」の条件は無くした）。量子化 int8 と fp32 の比べにも同じ 20 問を使う（D-193.5）",
+   "runtime": "transformers.js（@huggingface/transformers 4.3.2・Apache 2.0）で ONNX を動かす。実行は onnxruntime-node（native）・読み込めない PC は WASM に倒す・どちらも駄目なら自己診断の行「検索のモデル」で知らせ、探す口は言葉だけで答える（K-1613）。部品は境界（apps/bridge/src/embed/engine.ts の Backend）の後ろに置く",
+   "first_model": "ruri-v3-310m-int8（768 次元・int8 で始める・D-193.5）。配布物は Bridge と同じ置き場の別の札・artifact_url はファイルの名前だけ（D-193.6）。列は次元なしの vector＋モデルごとの式の HNSW 部分索引・行の守りは元の行に従う（D-193.7）"
   },
   "agent_work_record": {
    "usage": "仕事ごとに往復数・時間・入力と出力の量・費用の見込み（D-100.1）",
@@ -905,6 +916,10 @@
   "@hookform/resolvers": {
    "for": "入力の形を Zod で確かめる",
    "register": "stack.frontend.forms"
+  },
+  "@huggingface/transformers": {
+   "for": "本人の PC（Bridge）で検索の埋め込みを作る（Ruri v3 の ONNX を onnxruntime-node で動かす・駄目なら WASM・K-1613）",
+   "register": "stack.search.runtime"
   },
   "@playwright/mcp": {
    "for": "記録にある名前のまま",

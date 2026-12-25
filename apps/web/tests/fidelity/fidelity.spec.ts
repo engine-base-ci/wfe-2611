@@ -248,3 +248,20 @@ test("K238-VF-023 値が上限の時間までに 2 回続けて揃わなけれ�
   );
   await expect(capture(page, [pair(".v", ["width"])], "app", { timeout: 2_000 })).rejects.toThrow(/揃わない/);
 });
+
+test("K238-VF-031 本文だけが流れて見出しが貼り付く頁（K-1880）を下げたまま測っても、位置は上端に戻したときの値で、測った後は元の位置に戻る", async ({
+  page,
+}) => {
+  await page.goto(
+    dataUrl(`<div class="k-main" style="height:200px;overflow-y:auto">
+      <div class="h" style="position:sticky;top:0;height:20px"></div>
+      <div class="v" style="margin-top:80px;height:30px"></div>
+      <div style="height:900px"></div>
+    </div>`),
+  );
+  const box = page.locator(".k-main");
+  await box.evaluate((e) => (e.scrollTop = 150));
+  const vals = await readVals(page, [pair(".h", ["y"]), pair(".v", ["y"])], "app");
+  expect(vals).toMatchObject([{ y: "0px" }, { y: "100px" }]);
+  expect(await box.evaluate((e) => e.scrollTop)).toBe(150);
+});

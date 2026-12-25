@@ -5,7 +5,7 @@
 //   下書き（dry_run）は何も書かず、届く会社の数だけを返す。ログは場所と SQLSTATE だけ（会社の名前・中身を出さない）
 import type pg from "pg";
 import { kanameError } from "@kaname/errors";
-import { validateDoc } from "@kaname/contracts";
+import { COLOR_KEYS as CONTRACT_COLOR_KEYS, validateDoc } from "@kaname/contracts";
 import type { HookArgs, HookReply } from "../../../../contract/deps.js";
 import { opsErrorReply, opsTx } from "../db.js";
 
@@ -17,16 +17,8 @@ export const KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 export const NAME_MAX = 40;
 export const DESCRIPTION_MAX = 200;
 export const REASON_MAX = 500;
-export const COLOR_KEYS: readonly string[] = [
-  "indigo",
-  "teal",
-  "amber",
-  "coral",
-  "sage",
-  "plum",
-  "lavender",
-  "teal-light",
-];
+/** 選べる色 16 の鍵（契約の COLOR_KEYS・K-1620）。一覧をここに書かない */
+export const COLOR_KEYS: readonly string[] = CONTRACT_COLOR_KEYS;
 export const FIELD_TYPES: readonly string[] = [
   "short_text",
   "long_text",

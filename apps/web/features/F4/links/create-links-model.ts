@@ -45,7 +45,8 @@ function readStage(v: unknown): CreateLink["stage"] | undefined {
   if (!isObj(v)) return undefined;
   const key = typeof v["key"] === "string" ? v["key"] : null;
   const name = typeof v["name"] === "string" ? v["name"] : "";
-  return { key, name };
+  // 色の鍵を持たない前の下書きは、持たないまま（画面は灰で出す）
+  return typeof v["color_key"] === "string" ? { key, name, color_key: v["color_key"] } : { key, name };
 }
 
 /** 下書きの 1 行（形の違う行は null） */

@@ -367,9 +367,9 @@ test("K226-UI-016 関連と優先度：属性のグループは名前と接頭�
   page,
 }) => {
   const m = await open(page);
-  const f = await fieldsOf(page, ["グループ", "節目", "優先度"]);
+  const f = await fieldsOf(page, ["グループ", "マイルストーン", "優先度"]);
   expect(f["グループ"]).toContain("営業（EG）");
-  expect("節目" in f).toBe(true); // 節目は K-1458 の選ぶ欄（CS-H の節目）。値の字は節目の葉が決めるので行が在ることだけ
+  expect("マイルストーン" in f).toBe(true); // 節目は K-1458 の選ぶ欄（CS-H の節目）。値の字は節目の葉が決めるので行が在ることだけ
   expect(f["優先度"]).toContain("中");
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }, { priority: "high" }) } });
   await page.reload();
@@ -425,12 +425,13 @@ test("K226-UI-019 「実行の記録をすべて見る」：押すと小窓「�
   await expect(dlg).toHaveCount(0);
 });
 
-test("K226-UI-020 子チケット・つながり：チケット 1 枚（article.k-nticket）の下に別のカード（白・線・角丸 8）・見出し 14px・子を足す と つながりを足す（押せない）・中に嘘の行を出さない", async ({
+test("K226-UI-020 子チケット・つながり：チケット 1 枚（article.k-nticket）のいちばん下に別のカード（K-1880 で枠の中のいちばん下に移した＝上に残る題名の段が、このカードを見ている間も残る）（白・線・角丸 8）・見出し 14px・子を足す と つながりを足す（押せない）・中に嘘の行を出さない", async ({
   page,
 }) => {
   await open(page);
   const sec = main(page).getByRole("region", { name: "子チケット・つながり" });
-  expect((await box(sec)).y).toBeGreaterThan((await box(card(page))).y + (await box(card(page))).height - 1);
+  const last = await card(page).evaluate((el) => el.lastElementChild?.getAttribute("aria-label"));
+  expect(last).toBe("子チケット・つながり");
   expect(await cssOf(sec, "background-color")).toBe(WHITE);
   expect(await cssOf(sec, "border-top-color")).toBe(LINE);
   expect(await cssOf(sec, "border-top-left-radius")).toBe("8px");

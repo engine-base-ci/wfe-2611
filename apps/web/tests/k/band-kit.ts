@@ -14,15 +14,15 @@ export const field = (p: Page, name: string): Locator => band(p).getByRole("comb
 export const mineBtn = (p: Page): Locator => band(p).getByRole("button", { name: "自分だけ", exact: true });
 export const wordBox = (p: Page): Locator => band(p).getByRole("searchbox", { name: "題名か番号で絞る" });
 
-/** 状態の名前 → 札の色の段（components/k/tone.ts の STAGE_TONE・K-1434）。「すべて」「完了以外」は色なし（neutral・data-plain） */
-export const STAGE_TONES: Readonly<Record<string, string>> = {
-  未着手: "neutral",
+/** 状態のマスタの既定（f7-list-mock.ts の答え・下絵の見本と同じ並び）の名前 → 色の鍵（K-1623）。「すべて」「完了以外」は色なし（data-plain） */
+export const STAGE_COLORS: Readonly<Record<string, string>> = {
+  未着手: "gray",
   作業中: "indigo",
-  確認中: "tertiary",
-  承認待ち: "warning",
-  実行中: "progress",
-  渡し中: "amber",
-  完了: "success",
+  保留: "brown",
+  確認中: "violet",
+  承認待ち: "orange",
+  実行中: "blue",
+  完了: "green",
 };
 
 const BOX = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"];
@@ -39,23 +39,25 @@ export const BAND_PAIRS: FidelityPair[] = [
   pair("band", ".k-filter-bar", ["width", "background-color", "border-top-color", "border-top-left-radius"]),
   pair("stage", ".k-filter-stage", ["width", ...CTRL]),
   pair("stage-on", '.k-filter-stage[aria-pressed="true"]', ["width", ...CTRL, "font-weight"]),
-  pair("stage-dot", ".k-filter-stage .k-chip-dot", ["width", "height", "background-color"]),
+  pair("stage-tag", ".k-filter-stage .k-color-tag", ["width", "height", "color", "background-color", "texts"]),
+  pair("stage-dot", ".k-filter-stage .k-color-tag-dot", ["width", "height", "background-color"]),
   pair("label", ".k-filter-bar .k-kselect .k-label", ["font-size", "color", "texts"]),
   pair("trigger", ".k-filter-bar .k-kselect-trigger", BOX),
   pair("mine", ".k-filter-mine", ["width", ...CTRL]),
   pair("word", ".k-filter-q", ["height", "background-color", "border-top-color"]),
 ];
 
-/** 札の色の段：状態の札ごとに data-f7-tone、色の札には点（「すべて」「完了以外」は点なし・data-plain） */
-export async function expectStageTones(p: Page): Promise<void> {
-  for (const [name, tone] of Object.entries(STAGE_TONES)) {
-    const c = stageChip(p, name);
-    await expect(c, name).toHaveAttribute("data-f7-tone", tone);
-    await expect(c.locator(".k-chip-dot"), name).toHaveCount(1);
+/** 札の色：状態の札ごとに色のタグ 1 つ（data-color がマスタの色の鍵・丸 1 つ）。「すべて」「完了以外」は色のタグなし・data-plain */
+export async function expectStageColors(p: Page): Promise<void> {
+  for (const [name, color] of Object.entries(STAGE_COLORS)) {
+    const t = stageChip(p, name).locator(".k-color-tag");
+    await expect(t, name).toHaveCount(1);
+    await expect(t, name).toHaveAttribute("data-color", color);
+    await expect(t.locator(".k-color-tag-dot"), name).toHaveCount(1);
   }
   for (const name of ["すべて", "完了以外"]) {
     await expect(stageChip(p, name), name).toHaveAttribute("data-plain", "true");
-    await expect(stageChip(p, name).locator(".k-chip-dot"), name).toHaveCount(0);
+    await expect(stageChip(p, name).locator(".k-color-tag"), name).toHaveCount(0);
   }
 }
 

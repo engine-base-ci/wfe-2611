@@ -304,7 +304,7 @@ test("K918-M1-06 F11 → F4（流れをまたぐ）：社内が段を変える�
   const tone = (label: string) =>
     guest.page
       .getByRole("group", { name: "いまの段", exact: true })
-      .locator(`[data-tone="progress"]`)
+      .locator(`.k-color-tag[data-color="blue"]`)
       .filter({ hasText: label });
   await guest.page.goto(`/portal/tickets/${t.id}`);
   await expect(tone("作っている")).toBeVisible();

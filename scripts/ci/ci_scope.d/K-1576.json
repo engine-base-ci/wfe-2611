@@ -1,0 +1,6 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1576-loading-shape.test.ts": "components/k/skeleton の LoadingBody・PageLoading を import してサーバーで描き、同じ所の skeleton.css を readFileSync で字として読む（LIB-003）。features/F12 の ops・ops2・ops-plan-mcp を readdirSync でたどり *-screen.tsx を字として読んで、待つ間に何も描かずに返す所が無いことを見る（LIB-004）。@kaname/web の中（apps/web）・K-1576",
+  "apps/web/tests/k/k1576-loading-placement.spec.ts": "K1576-UI-900 が apps/web/app の (work)・(app)・(ops) を readdirSync でたどって page.tsx の道を集め、測る道の表と突き合わせる（中身は読まない）。appendFileSync は K1576_REPORT を渡したときだけ測った値をその道に書き足す（repo のファイルは読まない）。@kaname/web の中（apps/web）・実ブラウザの試験は web の組が流す・K-1576"
+ }
+}

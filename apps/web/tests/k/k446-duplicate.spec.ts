@@ -38,7 +38,7 @@ const SRC_GONE = "元のチケットが見つかりません";
 /** 口の copy の名前（K-438）。小窓の並び（本文・担当者・承認する人・項目・確認項目・つながり・子チケット）と 1 対 1。添付は無い */
 const ALL = ["body", "assignee", "fields", "specs", "links", "children"];
 /** 小窓の「写すもの」の字（下絵 f4-dup-dialog の COPIES）。子チケットは元の子の数で字が変わる */
-const LABELS = ["本文", "担当者・承認する人", "項目（期限・優先度・会社の項目）", "確認項目", "つながり"] as const;
+const LABELS = ["本文", "担当者・承認する人", "項目（期限・優先度・追加項目）", "確認項目", "つながり"] as const;
 const KIDS = (n: number): string => `子チケット（${n} 件）`;
 
 const dupBtn = (p: Page) => p.getByRole("button", { name: "複製", exact: true });
@@ -395,6 +395,33 @@ test("K446-UI-015 入口：作る面の作り方は「自分で書く」（今�
   await expect(pickDlg(page).getByRole("radio")).toHaveCount(0);
   expect(s.calls).toEqual([]);
   expect(s.reads).toBe(0);
+});
+
+test("K446-UI-028 読み込み中：作る面を読み込んでいる間の帯の「過去のチケットから複製」は押せない（aria-disabled）。読み終えたら押せ、押すと元を選ぶ小窓が開いたまま残る（読み終えで帯が描き直されても閉じない・K456-STG-02 2026-12-23）", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await mockCreate(page, {});
+  await routeSources(page);
+  await routeCreate(page);
+  // 種別の口の答えを止めて、作る面を読み込み中のままにする
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/api\/v1\/ticket_kinds/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await openCreate(page);
+  await expect(entryBtn(page)).toHaveAttribute("aria-disabled", "true");
+  await entryBtn(page).click({ force: true });
+  await expect(pickDlg(page)).toHaveCount(0);
+  release();
+  await loaded(page);
+  await expect(entryBtn(page)).not.toHaveAttribute("aria-disabled", "true");
+  await entryBtn(page).click();
+  await expect(pickDlg(page)).toBeVisible();
+  await search(page).fill("請求書");
+  await expect(pickItem(page, /EG-128/)).toBeVisible();
 });
 
 test("K446-UI-016 入力：打ち終わって 1 回だけ一覧の口（q・view=all・limit=20）を引き、候補は番号・題名・「グループ ・ 段 ・ 期限」で出る。合うものが無い・口が落ちたときの文も出る", async ({

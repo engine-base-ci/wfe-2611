@@ -13,6 +13,7 @@ import type {
 import { CATALOG } from "@kaname/errors/catalog";
 import { errorText } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
+import { settleShell } from "@/features/F5/approve-complete/settle";
 import { RequestCallError, SCREEN, requestKeys } from "./use-requests";
 
 export type ActKind = "route" | "reply" | "decline";
@@ -142,6 +143,8 @@ export function useRequestActs(id: string | undefined) {
       const d = (r.data ?? {}) as unknown as { ticket_id?: string; number?: string | null };
       return { ticket_id: String(d.ticket_id ?? ""), number: d.number ?? null };
     },
+    // チケットが 1 件できた：左のメニューのグループの件数を合わせる（K-1671）
+    onSuccess: () => void settleShell(qc, SCREEN),
     ...settle,
   });
   /** チケットを作る（二度押しは 1 回）。成功したらチケット、断られたら出す文、何もしないなら null */

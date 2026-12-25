@@ -28,7 +28,7 @@ function detail(over: Record<string, unknown> = {}, ticket: Record<string, unkno
       completed_at: null,
       ...ticket,
     },
-    stage: { id: "s1", key: "doing", name: "作業中" },
+    stage: { id: "s1", key: "doing", name: "作業中", color_key: "indigo" },
     assignee: { id: "m1", display_name: "高本" },
     completed: null,
     spec_count: 3,
@@ -69,13 +69,14 @@ const view = (over: Record<string, unknown> = {}, ticket: Record<string, unknown
 };
 
 describe("K-1520 1 本のカードの値", () => {
-  it("K1520-SH-001 shapeTicket：番号・題名・段（key と名前）・担当・期限・確認項目・最後の更新の値と id", () => {
+  it("K1520-SH-001 shapeTicket：番号・題名・段（key と名前と色の鍵）・担当・期限・確認項目・最後の更新の値と id", () => {
     expect(view()).toEqual({
       id: "11111111-1111-4111-8111-111111111111",
       number: "EG-119",
       title: "問い合わせ（山田様）に一次返信する",
       stageKey: "doing",
       stageName: "作業中",
+      stageColor: "indigo",
       assignee: "高本",
       due: "11/04（あと 2 日）",
       late: false,

@@ -6,14 +6,16 @@
 import { Flame } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Prose, Shell, Toaster, type Crumb } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { errorText } from "@/components/k/error-of";
-import { kindTone, stageTone } from "@/components/k/tone";
+import { KindPill, StagePill } from "@/features/F4/create-ticket/detail-head";
 import { NotionDetailPage } from "@/features/F4/doc/notion/notion-parts";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { ListSearch } from "@/features/F4/ticket-list/list-filter";
 import { MainSide } from "@/features/F4/ticket-list/list-side";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
+import { SAMPLE_STAGES, sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import "@/features/F4/ticket-list/ticket-list.css";
 import {
   DueMark,
@@ -100,9 +102,9 @@ function PageHead({ scoped }: { scoped: boolean }) {
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
         {scoped ? (
-          <span className="k-list-scope-mark" data-tone="teal" aria-hidden="true">
+          <GroupMark color="teal" className="k-list-scope-mark">
             EG
-          </span>
+          </GroupMark>
         ) : null}
         <h1 id="tickets-title">{scoped ? "営業" : "チケット"}</h1>
         <span className="k-list-dim">{scoped ? "（EG）" : "すべてのグループ"}</span>
@@ -147,7 +149,7 @@ function AllPage({
         <div className="k-list-body">
           <section className="k-list-main" aria-labelledby="tickets-title">
             {before}
-            <ListSearch onQuery={NOOP} />
+            <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} />
             {middle}
             <div className="k-list-panel">
               <div className="k-list-filter" role="group" aria-label="一覧の道具">
@@ -256,16 +258,7 @@ function DetailPage({
         title="セイコー様へ 11月分の請求書を送る"
         slots={{
           values: {
-            stage: (
-              <span
-                data-part="stage"
-                className="k-detail-stage"
-                data-stage={stage.key}
-                data-f7-tone={stageTone(stage.name, stage.key)}
-              >
-                {stage.name}
-              </span>
-            ),
+            stage: <StagePill stage={{ ...stage, ...sampleStage(stage.name) }} />,
             assignee: (
               <span className="k-detail-who">
                 <span className="k-detail-avatar" aria-hidden="true">
@@ -274,11 +267,7 @@ function DetailPage({
                 高本 聖斗
               </span>
             ),
-            kind: (
-              <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
-                タスク
-              </span>
-            ),
+            kind: <KindPill kind={{ name: "タスク", ...sampleKind("タスク") }} />,
             due: (
               <>
                 <LateMark />

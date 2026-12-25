@@ -18,15 +18,15 @@ QUERIES = {"getOAuthConsent": ["request"]}
 QUERY_RANGES = {"getOAuthConsent": {"request": {"format": "uuid"}}}
 NO_EMPTY_QUERIES = {"getOAuthConsent": ["request"]}
 
-# 体は strict（知らない欄は 422）
+# 体は strict（知らない欄は 422）。confirm_mode（K-1601）はつなぎの確かめのしかた：ask 毎回確かめる（省くとこれ）／all 全部許可。allow のときだけ使う
 INPUTS = {
-    "decideOAuthConsent": ("OAuthConsentDecision", {"request": "uuid", "decision": "string", "workspace_id": "uuid"}),
+    "decideOAuthConsent": ("OAuthConsentDecision", {"request": "uuid", "decision": "string", "workspace_id": "uuid", "confirm_mode": "string"}),
 }
 REQUIRED_INPUTS = {
     "decideOAuthConsent": ["request", "decision"],   # workspace_id は allow のときだけ要る（hooks が 422 欄 workspace_id）
 }
 VALUE_RANGES = {
-    "decideOAuthConsent": {"decision": {"enum": ["allow", "deny"]}},
+    "decideOAuthConsent": {"decision": {"enum": ["allow", "deny"]}, "confirm_mode": {"enum": ["ask", "all"]}},
 }
 
 # 契約に書けない値の決まり（decision の値で必須が変わる・hooks が 422 欄 workspace_id）。422 の説明と x-unexpressible-422 に書く（K-144 SHAPE-024）
@@ -72,7 +72,7 @@ ERRORS_4XX = {
         {"status": 403, "code": "STEP_UP_REQUIRED", "body": {"error": "step_up_required", "code": "STEP_UP_REQUIRED"}, "errors": [],
          "trigger": "許す（allow）とき、本人確認の取り直しから 15 分を過ぎ、ログインからも 15 分を過ぎた",
          "ears_form": "UNWANTED: IF 許すときに取り直しもログインも 15 分より前なら、Kaname は 403 と STEP_UP_REQUIRED を返し、頼みを決めない"},
-        _E422("request・decision が無い・形が違う・decision が allow／deny でない・allow で workspace_id が無い・知らない欄（strict）"),
+        _E422("request・decision が無い・形が違う・decision が allow／deny でない・allow で workspace_id が無い・allow で confirm_mode が ask／all でない・知らない欄（strict）"),
         _E503,
     ],
 }

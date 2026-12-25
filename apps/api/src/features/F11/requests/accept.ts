@@ -2,12 +2,15 @@
 //   判定と書き込みは 1 つの DB の関数 app.client_request_accept の 1 取引の中（関門 C2）：依頼の見える・直せる・状態・段 5 の app.ticket_create・
 //   チャットの頭（依頼のやり取りを元の時刻のまま）・見せる相手（K-881 の関数・依頼を出したグループはいつも入る）・依頼を ticketed に・証跡。
 //   口は体の形を確かめ（日付・前後の空白）、関数の答えと断りを番号に写すだけ。どこかが落ちれば取引ごと戻り、503・E-PAGE-003（何も残らない）。
+//   開始日（K-1631）：体に開始日の欄は無い。口が登録日（日本の暦の今日・作る口と同じ todayJst）を start_on として関数に渡す。
+//   期限が今日より前の時は渡さない（開始日は空・表の check start_on <= due_on に当てない・K438-API-013 と同じ決め）。
 //   上限・認証・ゲストの文脈・冪等・知らない欄・uuid の形は契約の入口（op.ts）が先に確かめる。Cache-Control: private, no-store は入口が全部の答えに付ける。
 //   ログに題・本文・人の id を出さない（例外の種類だけ）。
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
+import { todayJst } from "../../F4/create-ticket/input.js";
 
 const SQL = "select app.client_request_accept($1, $2::jsonb) as v";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,14 +72,17 @@ function refusedCreate(v: Answer): HookReply {
   };
 }
 
-/** 体（入口が strict と形を確かめた後）→ 関数に渡す jsonb。日付と空の題だけはここで見る */
+/** 体（入口が strict と形を確かめた後）→ 関数に渡す jsonb。日付と空の題だけはここで見る。
+ *  today は日本の暦の今日（開始日の既定＝登録日・K-1631）。期限が今日より前なら開始日は入れない */
 function readBody(
   input: Record<string, unknown>,
+  today: string,
 ): { ok: true; value: Record<string, unknown> } | { ok: false; reply: HookReply } {
   // 必須の欄と値域（VALUE_RANGES）は口が断る（入口の zod は欄を optional のまま・上限を置かない作り・scripts/ci/contract.mjs）
   if (typeof input["assignee_member_id"] !== "string")
     return { ok: false, reply: badField("assignee_member_id", "担当を選んでください") };
-  if (!isDate(input["due_on"])) return { ok: false, reply: badField("due_on", "日付で入れてください") };
+  const due = input["due_on"];
+  if (!isDate(due)) return { ok: false, reply: badField("due_on", "日付で入れてください") };
   if (typeof input["scope_id"] !== "string")
     return { ok: false, reply: badField("scope_id", "グループを選んでください") };
   const ids = input["guest_group_ids"];
@@ -84,8 +90,9 @@ function readBody(
     return { ok: false, reply: badField("guest_group_ids", "1〜20 個") };
   const value: Record<string, unknown> = {
     assignee_member_id: input["assignee_member_id"],
-    due_on: input["due_on"],
+    due_on: due,
     scope_id: input["scope_id"],
+    ...(today <= due ? { start_on: today } : {}),
   };
   if (input["title"] !== undefined) {
     const title = typeof input["title"] === "string" ? input["title"].trim() : "";
@@ -101,7 +108,7 @@ function readBody(
 
 export function createAcceptClientRequest(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
   return async (a: HookArgs): Promise<HookReply> => {
-    const body = readBody(a.input);
+    const body = readBody(a.input, todayJst());
     if (!body.ok) return body.reply;
     let v: Answer | undefined;
     try {

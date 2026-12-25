@@ -13,6 +13,10 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.delete("/api/v1/bridge/devices/:id", op(deps, "revokeMyDevice"));
   app.post("/api/v1/bridge/devices/:id/browser-check", op(deps, "checkMyDeviceBrowser"));
   app.post("/api/v1/bridge/devices/:id/probe", op(deps, "askDeviceProbe"));
+  app.get("/api/v1/bridge/embedding-model", op(deps, "getBridgeEmbeddingModel"));
+  app.post("/api/v1/bridge/embedding-queries/take", op(deps, "takeEmbeddingQueries"));
+  app.post("/api/v1/bridge/embeddings", op(deps, "putTicketEmbedding"));
+  app.post("/api/v1/bridge/embeddings/take", op(deps, "takeEmbeddingTargets"));
   app.get("/api/v1/bridge/files/:ref", op(deps, "getFileForBridge"));
   app.post("/api/v1/bridge/heartbeat", op(deps, "sendHeartbeat"));
   app.post("/api/v1/bridge/jobs/take", op(deps, "takeBridgeJob"));

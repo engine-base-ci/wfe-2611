@@ -4,7 +4,7 @@
 //      写すものの既定は全部 ON（本文・担当者と承認する人・テスト仕様・参照するもの・子チケット・添付）。実施事項のチェックは外して写す（文を添える）。
 //      やり取りと記録は写さず、元へのつながりだけ残す。複製した直後の期限は元のまま・題名に「（複製）」を付けない。添付はまだ使えない（押せない形）
 //   2 作る面の「過去のチケットから複製」：作り方の切り替え（CreateHow）と、元を選ぶ小窓（DuplicatePickDialog・親の小窓と同じ検索の形）
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Button, Checkbox, Dialog, NoticeBox, Select, TextField } from "@/components/k";
 import { PickList, PickSearch, type PickItem } from "../parent/views";
 import "./duplicate.css";
@@ -128,7 +128,16 @@ export function DuplicateDialog(p: DuplicateDialogProps) {
 }
 
 /** 作る面の頭の「作り方」の切り替え。AI と話して作るは押せない形、過去のチケットから複製は押せる（小窓で元を選ぶ） */
-export function CreateHow({ onDuplicate, lead }: { onDuplicate?: () => void; lead?: ReactNode }) {
+export function CreateHow({
+  onDuplicate,
+  lead,
+  disabled = false,
+}: {
+  onDuplicate?: () => void;
+  lead?: ReactNode;
+  /** 作る面を読み込んでいる間は押せない（読み終えると帯が作り直され、開いた小窓が黙って閉じるため・K456-STG-02 2026-12-23） */
+  disabled?: boolean;
+}) {
   return (
     <span className="k-create-how" aria-label="作り方">
       {/* lead：作る面の「自分で書く」「AI と話して作る」（段 6 の K-767 の切り替え）。無ければ下絵の形（AI は押せない） */}
@@ -142,10 +151,15 @@ export function CreateHow({ onDuplicate, lead }: { onDuplicate?: () => void; lea
       )}
       <span
         role="button"
-        tabIndex={0}
+        tabIndex={disabled ? -1 : 0}
         aria-haspopup="dialog"
-        onClick={onDuplicate}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " " ? onDuplicate?.() : undefined)}
+        {...(disabled
+          ? { "aria-disabled": true, title: "読み込んでいます" }
+          : {
+              onClick: onDuplicate,
+              onKeyDown: (e: KeyboardEvent<HTMLSpanElement>) =>
+                e.key === "Enter" || e.key === " " ? onDuplicate?.() : undefined,
+            })}
       >
         過去のチケットから複製
       </span>

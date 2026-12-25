@@ -30,7 +30,6 @@ import yaml
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 GATE = HERE / "canvas_field_gate.py"
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 MOCK_REL = "apps/web/app/(dev)/dev/mock/f1/mocks.tsx"
 STAGE2 = ["07_functional/段2-F1/mock-shots.mjs", "07_functional/段2-F1/切り方.md", "07_functional/段2-F1/機能分解.md"]
 
@@ -216,13 +215,6 @@ class RealTree(unittest.TestCase):
         """K300-CF-010 本物の木で canvas_field_gate（--no-base）が 0 で終わる（K-300 は mock: で通る）"""
         r = subprocess.run([sys.executable, str(GATE), "--root", str(ROOT), "--no-base"], capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_K300_CF_011_wired(self) -> None:
-        """K300-CF-011 CI の配線：v3-gate.yml の G68 の段がこの試験を流す"""
-        wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        runs = [s.get("run", "") for job in wf["jobs"].values() for s in job.get("steps", []) if "G68" in str(s.get("name", ""))]
-        self.assertEqual(len(runs), 1, runs)
-        self.assertIn("python3 scripts/ci/k300_mock_field_test.py", runs[0])
 
     def test_K300_GN_001_stage2_not_generated(self) -> None:
         """K300-GN-001 07_functional/段2-F1 の手で持つ 3 ファイルは、generated.json のどの作り手の outputs・dated にも、ticket-flow.yaml の changes_ignore にも当たらない。

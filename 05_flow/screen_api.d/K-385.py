@@ -1,9 +1,9 @@
 # K-385 やり取りに書き込む口（createTicketMessage）
-#   入力は本文・@ する人・知らせる人・引用元と、K-389 が足した段の欄 4 つ（stage_key・stage_id・hold_reason・resume_condition）。書いた人はセッションから・種類は post に決まる。ほかの欄（実績など）は strict で 422
+#   入力は本文・@ する人・引用元と、K-389 が足した段の欄 4 つ（stage_key・stage_id・hold_reason・resume_condition）。書いた人はセッションから・種類は post に決まる。知らせる人は受けない（担当者と承認する人には DB の関数が自動で知らせる・K-1710）。ほかの欄（実績など）は strict で 422
 #   段の欄は書き込みと一緒に段を変える（1 つの取引・K-389・K-387 の app.ticket_progress_set）。断る番号は K-387 と同じ（422＝形の誤り／404＝指した物が無い／409＝今の状態ではできない）
 #   答えの 1 件の形 TimelineItem は K-383 と同じ名前・同じ欄（RESPONSES）。書いた 1 件をそのまま一覧の下に足せる（読み直さない）
 INPUTS = {
-    "createTicketMessage": ("TicketMessageInput", {"body": "string", "mention_member_ids": "uuid[]", "notify_member_ids": "uuid[]", "quote_of_id": "uuid?",
+    "createTicketMessage": ("TicketMessageInput", {"body": "string", "mention_member_ids": "uuid[]", "quote_of_id": "uuid?",
                                                              "stage_key": "string", "stage_id": "uuid", "hold_reason": "string", "resume_condition": "string"}),
 }
 
@@ -39,8 +39,8 @@ ERRORS_4XX = {
          "trigger": "本文が無い・空・空白だけ（全角の空白・改行も・口の前処理が断る・欄 body の明細 1 件）",
          "ears_form": "UNWANTED: IF 本文が無い・空・空白だけなら、Kaname は 422 と E-VAL-027 と欄 body の明細を返し、書き込みも受け箱の行も作らない"},
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
-         "trigger": "@ する人・知らせる人・引用元が選べない（そのチケットを見られない人・抜けた人・止められた人・別のチケットの書き込み・消した書き込み。DB の中身で決まるので 422 にしない・欄の名前も出さない）",
-         "ears_form": "UNWANTED: IF @ する人・知らせる人・引用元が選べないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も書かない"},
+         "trigger": "@ する人・引用元が選べない（そのチケットを見られない人・抜けた人・止められた人・別のチケットの書き込み・消した書き込み。DB の中身で決まるので 422 にしない・欄の名前も出さない）",
+         "ears_form": "UNWANTED: IF @ する人・引用元が選べないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も書かない"},
         # ---- K-389：書き込みと一緒に段を変えたときの断り（K-387 の updateTicket の行と同じ trigger・番号・文）
         {"status": 403, "code": "FORBIDDEN", "body": {"error": "forbidden", "code": "FORBIDDEN"},
          "trigger": "見るだけの人（書き込めるが段は変えられない）が段の欄を付けた",

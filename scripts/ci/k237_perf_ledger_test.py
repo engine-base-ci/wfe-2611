@@ -51,7 +51,6 @@ TS_READERS = ["apps/api/test/k237_perf_budget.test.ts", "apps/web/tests/k/k237-s
 PY_TESTS = ["python3 scripts/ci/k237_perf_ledger_test.py", "python3 scripts/ci/k237_staging_perf_test.py"]
 FIDELITY = ROOT / "04_design" / "fidelity.json"
 TESTPLAN = ROOT / "05_flow" / "build_testplan.py"
-GATE = ROOT / ".github" / "workflows" / "v3-gate.yml"
 
 
 def load() -> dict:
@@ -135,7 +134,7 @@ class PerfLedger(unittest.TestCase):
 
     def test_K237_LG_004_ci_wiring(self) -> None:
         """K237-LG-004 CI の結び：(a) ci_scope.json の data_links に、台帳を変えたら TS の 2 本（口・画面）が流れる行がある
-        (b) 05_flow/build_testplan.py の G65 の命令と、作り直した v3-gate.yml の G65 の段の命令に、Python の 2 本がある（毎回流れる）"""
+        (b) 05_flow/build_testplan.py の G65 の命令に、Python の 2 本がある"""
         links = json.loads(SCOPE.read_text(encoding="utf-8"))["data_links"]
         tests = {t for ln in links if "scripts/ci/perf_budget.json" in ln.get("paths", []) for t in ln.get("tests", [])}
         self.assertTrue(set(TS_READERS) <= tests, tests)
@@ -143,10 +142,8 @@ class PerfLedger(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "scripts" / "ci"))
         import gate_cmds  # noqa: E402  G65 の並びは scripts/ci/g65.d から作り手（TESTPLAN）が作る（K-376）
         g65 = gate_cmds.commands(ROOT / "scripts" / "ci" / "g65.d", last="python3 scripts/ci/k248_scope_reach_test.py")
-        gate = GATE.read_text(encoding="utf-8")
         for cmd in PY_TESTS:
             self.assertIn(cmd, g65)
-            self.assertIn(cmd, gate)
 
     def test_K237_LG_005_every_login_screen_listed(self) -> None:
         """K237-LG-005 被覆：キャンバスとの突き合わせの組（04_design/fidelity.json）の app の道のうち、ログインの要る画面は全部、

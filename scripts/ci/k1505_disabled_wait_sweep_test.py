@@ -38,7 +38,7 @@ CALLS: dict[str, dict[str, int]] = {
     "apps/web/tests/k/k1441-select.spec.ts": {"expectDisabled(b)": 1},
     "apps/web/tests/k/k1442-create-selects.spec.ts": {
         'expectDisabled(pick(page, "状態"))': 1,
-        'expectDisabled(pick(page, "節目"))': 1,
+        'expectDisabled(pick(page, "マイルストーン"))': 1,
     },
     "apps/web/tests/k/k1446-filter-bar.spec.ts": {
         'expectDisabled(field(page, "優先度"))': 1,
@@ -52,8 +52,8 @@ CALLS: dict[str, dict[str, int]] = {
     },
     "apps/web/tests/k/k1458-title-kind-group.spec.ts": {'expectDisabled(combo(page, "グループ"))': 1},
     "apps/web/tests/k/k1493-settings-milestones.spec.ts": {
-        'expectDisabled(d.getByRole("combobox", { name: "移す先の節目" }))': 1,
-        'expectDisabled(d2.getByRole("radio", { name: "別の節目に移す", exact: true }))': 1,
+        'expectDisabled(d.getByRole("combobox", { name: "移す先のマイルストーン" }))': 1,
+        'expectDisabled(d2.getByRole("radio", { name: "別のマイルストーンに移す", exact: true }))': 1,
     },
     "apps/web/tests/k/k1495-band-milestone.spec.ts": {"expectDisabled(ms(page))": 3},
     "apps/web/tests/k/k1501-move-children.spec.ts": {

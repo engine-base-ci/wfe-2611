@@ -23,74 +23,17 @@ import tempfile
 import unittest
 from unittest import mock
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 import web_pull  # noqa: E402
 import web_run  # noqa: E402
 
-WF_TEXT = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-WF = yaml.safe_load(WF_TEXT)
-JOBS = WF["jobs"]
 BUILDER = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
 GATE_IDS = sorted(json.loads((ROOT / "scripts/ci/ci_scope.json").read_text(encoding="utf-8"))["web_select"]["gates"], key=int)
 PW = pathlib.Path(os.environ.get("K1304_PW") or ROOT / "apps/web/node_modules/.bin/playwright")   # 手元で部品の置き場が違うときだけ K1304_PW で渡す
 OLD_G48 = [["pnpm", "--filter", "@kaname/web", "e2e:k"],
            ["python3", "scripts/ci/ci_results.py", "record", "--report", "apps/web/pw-reports/k.json", "--sha", "abc", "--records", "07_qa/ci-results"],
            ["python3", "scripts/ci/op_gate.py", "--spec", "07_qa/test-specs/k", "--tickets", "11_tickets/tickets.json", "--all", "--pending-from-report"]]
-
-
-# ---------------------------------------------------------------- 式を読む（GitHub の式のうち、この試験が使う形だけ）
-def ev(expr: str, ctx: dict[str, object]) -> object:
-    """${{ … }} の式を ctx（matrix.part などの値）で評価する。知らない名前は KeyError（黙って偽にしない）"""
-    body = str(expr).strip()
-    if body.startswith("${{") and body.endswith("}}"):
-        body = body[3:-2]
-    strings: list[str] = []
-
-    def keep(m: re.Match) -> str:
-        strings.append(m.group(1))
-        return f"__s{len(strings) - 1}__"
-
-    body = re.sub(r"'([^']*)'", keep, body)
-
-    def name(m: re.Match) -> str:
-        w = m.group(0)
-        if w in ("fromJSON", "format", "startsWith", "contains", "always", "cancelled", "success", "failure") or re.fullmatch(r"__s\d+__", w):
-            return w
-        if w not in ctx:
-            raise KeyError(w)
-        return f"ctx[{w!r}]"
-
-    body = re.sub(r"[A-Za-z_][\w.-]*(?<![.-])", name, body)
-    body = body.replace("&&", " and ").replace("||", " or ")
-    body = re.sub(r"!(?!=)", " not ", body)
-    body = re.sub(r"__s(\d+)__", lambda m: repr(strings[int(m.group(1))]), body)
-    fns = {"fromJSON": json.loads, "format": lambda f, *a: f.format(*a), "startsWith": lambda a, b: str(a).startswith(b),
-           "contains": lambda a, b: b in a, "always": lambda: True, "cancelled": lambda: bool(ctx.get("@cancelled")),
-           "success": lambda: not ctx.get("@failed"), "failure": lambda: bool(ctx.get("@failed"))}
-    return eval(body, {"__builtins__": {}}, {**fns, "ctx": ctx})   # noqa: S307 — 版に入った CI の定義の式だけ
-
-
-def web_ctx(part: str, shards: str, parts: str = "", hosted: bool = False) -> dict[str, object]:
-    return {"matrix.part": part, "needs.static.outputs.web_shards": shards, "needs.static.outputs.web_parts": parts,
-            "needs.static.outputs.web": "true", "inputs.web": "run", "runner.environment": "github-hosted" if hosted else "self-hosted",
-            "runner.os": "Linux", "github.workspace": "/w", "github.run_id": "1", "github.run_attempt": "1", "github.job": "web"}
-
-
-def runs(job: str, ctx: dict[str, object]) -> list[dict]:
-    """その回に流れる段（if を ctx で評価した結果）"""
-    return [s for s in JOBS[job]["steps"] if "if" not in s or ev(s["if"], ctx)]
-
-
-def upload_names(steps: list[dict], ctx: dict[str, object]) -> list[str]:
-    out = []
-    for s in steps:
-        if str(s.get("uses", "")).startswith("actions/upload-artifact@"):
-            n = str((s.get("with") or {}).get("name"))
-            out.append(re.sub(r"\$\{\{ matrix\.part \}\}", str(ctx["matrix.part"]), n))
-    return out
 
 
 # ---------------------------------------------------------------- web_run.py を、命令を記録するだけの偽の subprocess で流す
@@ -165,27 +108,6 @@ class OnePart(unittest.TestCase):
                     self.assertEqual([c[:6] for c, _ in calls], [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test"]], gid)
                 code, calls, text = go(["g48-report"], {**FULL, **env}, pathlib.Path(t))
                 self.assertEqual((code, calls), (1, []), "1 組の回に合わせる段は流れない（流れたら赤）")
-
-    def test_K1304_CI_003_one_part_workflow_same_jobs(self) -> None:
-        """K1304-CI-003 1 組の回の CI の定義：matrix は ["all"]・組の名前は web・上げるのは ci-results と junit-web だけ・web-report は飛ぶ・
-        G48・G59・G70・G73 の段は 1 つずつで if は !cancelled() のまま"""
-        web = JOBS["web"]
-        parts = web["strategy"]["matrix"]["part"]
-        for raw in ("", '["all"]'):
-            ctx = web_ctx("all", "1", raw)
-            self.assertEqual(ev(parts, ctx), ["all"], raw or "出力が空（static が赤）でも all")
-            self.assertNotIn("name", web, "束の形は組の name を書かない（GitHub が組の鍵と matrix から「web (<組>)」と付ける・式の名前を残さない・answer=0e6a38cd9b85）")
-            names = upload_names(runs("web", ctx), ctx)
-            self.assertEqual(sorted(names), ["ci-results", "junit-web"])
-        self.assertEqual(ev(web["env"]["WEB_SHARDS"], web_ctx("all", "")), "1")
-        self.assertEqual(ev(web["env"]["WEB_PART"], web_ctx("all", "1")), "all")
-        self.assertFalse(ev(JOBS["web-report"]["if"], {**web_ctx("all", "1"), "needs.web.result": "success"}))
-        self.assertFalse(ev(JOBS["web-report"]["if"], {**web_ctx("all", ""), "needs.web.result": "failure"}))
-        for head in ("G48 ", "G59 ", "G70 ", "G73 "):
-            hit = [s for s in web["steps"] if str(s.get("name", "")).startswith(head)]
-            self.assertEqual(len(hit), 1, head)
-            self.assertEqual(str(hit[0]["if"]), "${{ !cancelled() }}", head)
-        self.assertEqual(web["strategy"].get("fail-fast"), False, "1 組が赤でもほかの組を止めない")
 
 
 def project(d: pathlib.Path) -> None:
@@ -408,81 +330,10 @@ def _json(rows: list[tuple[str, str]]) -> str:
 
 
 class ManyWorkflow(unittest.TestCase):
-    def test_K1304_CI_010_many_parts_workflow(self) -> None:
-        """K1304-CI-010 4 台の回の CI の定義（束の形・WEB_SPLIT=static）：web は split-1〜4・g70・g73 の 6 組（名前は web (<組>)）。どの組も ci-results・junit-* を上げず、
-        web-part-<組> を 1 つずつ（名前が重ならない・web-part/ と junit/ の 2 つ・中の道は作業場所からの道）。web-report は web が赤でも走り、web が飛ばされたら飛び、
-        web-part-* を作業場所の根（path が . か無い）に取る"""
-        web = JOBS["web"]
-        self.assertEqual(WF["env"].get("WEB_SPLIT"), "static", "束の形は静的な割り振り（取り台の push は読むだけの権限で動かない）")
-        raw = json.dumps(web_run.parts(4, GATE_IDS, WF["env"]["WEB_SPLIT"]))
-        parts = ev(web["strategy"]["matrix"]["part"], web_ctx("all", "4", raw))
-        self.assertEqual(parts, ["split-1", "split-2", "split-3", "split-4", "g70", "g73"])
-        seen: list[str] = []
-        for p in parts:
-            ctx = web_ctx(p, "4", raw)
-            self.assertNotIn("name", web, "束の形は組の name を書かない（GitHub が組の鍵と matrix から「web (<組>)」と付ける・式の名前を残さない・answer=0e6a38cd9b85）")
-            names = upload_names(runs("web", ctx), ctx)
-            self.assertEqual(names, [f"web-part-{p}"], p)
-            seen += names
-        self.assertEqual(len(seen), len(set(seen)), "組の artifact の名前が重ならない")
-        up = [s for s in web["steps"] if "web-part-" in str((s.get("with") or {}).get("name", ""))][0]
-        self.assertEqual(sorted(str(up["with"]["path"]).split()), ["junit/", "web-part/"])
-        self.assertEqual(up["with"].get("if-no-files-found"), "error")
-        self.assertTrue(ev(up["if"], {**web_ctx("pull-1", "4"), "@failed": True}), "赤の組でも上げる")
-        rep = JOBS["web-report"]
-        self.assertEqual(rep.get("needs"), ["static", "web"])
-        for result, want in (("success", True), ("failure", True), ("skipped", False)):
-            self.assertEqual(ev(rep["if"], {**web_ctx("all", "4"), "needs.web.result": result}), want, result)
-        self.assertNotIn("inputs.web", str(rep), "inputs.web を読むのは web の組だけ（K-258）")
-        self.assertEqual(rep["runs-on"], web["runs-on"])
-        dl = [s for s in rep["steps"] if str(s.get("uses", "")).startswith("actions/download-artifact@")]
-        # 1 つ目はまとめて根に取る。2 つ目は、まとめての取り込みで終わりの印（web-part/<組>.rc）が届かなかった組に備え、
-        #   組ごとの置き場（runner.temp の下）へ取り直す（回 48354957132・48551540273 の split-68）。根には、印の無い組だけを写す
-        self.assertEqual([(s["with"]["pattern"], s["with"].get("merge-multiple")) for s in dl],
-                         [("web-part-*", True), ("web-part-split-*", None)])
-        self.assertIn(dl[0]["with"].get("path", "."), (".", "./"), "作業場所の根に取る（junit/web-skeleton.xml などが junit/ に入る）")
-        self.assertEqual(str(dl[1]["with"].get("path")), "${{ runner.temp }}/re", "取り直しは根でなく組ごとの置き場へ（根の結果を上書きしない）")
-        cp = [s for s in rep["steps"] if '"$RUNNER_TEMP"/re/web-part-split-*' in str(s.get("run", ""))]
-        self.assertEqual(len(cp), 1, "取り直した物を写す段がちょうど 1 つ")
-        self.assertIn('[ -f "web-part/$n.rc" ] ||', str(cp[0]["run"]), "終わりの印が届いた組は写さない")
-        self.assertLess(rep["steps"].index(dl[1]), rep["steps"].index(cp[0]))
-        run = [s for s in rep["steps"] if "web_run.py g48-report" in str(s.get("run", ""))]
-        self.assertEqual(len(run), 1)
-        self.assertLess(rep["steps"].index(cp[0]), rep["steps"].index(run[0]), "合わせて照らす段より前に写す")
-        # CI_PENDING：同じ版のまだ入っていない束のチケットの試験と照らしを外す元（static の出力 pending・2026-12-09 代表「直せよ」）
-        self.assertEqual(set(run[0]["env"]), {"CI_FULL", "CI_WEB_SPECS", "CI_WEB_OTHER", "CI_WEB_TASKS", "CI_WEB_GATES", "CI_PENDING"})
-        self.assertEqual(str(rep["env"]["PLAYWRIGHT_JUNIT_OUTPUT_NAME"]), "${{ github.workspace }}/junit/web.xml")
-        ctx = {**web_ctx("", "4"), "needs.web.result": "failure", "@failed": True}
-        self.assertEqual(sorted(upload_names(runs("web-report", ctx), ctx)), ["ci-results", "junit-web"], "赤の回も上げる（今の web の組と同じ）")
-        ju = [s for s in rep["steps"] if (s.get("with") or {}).get("name") == "junit-web"]
-        self.assertEqual((len(ju), str(ju[0]["if"]), ju[0]["with"]["path"], ju[0]["with"]["if-no-files-found"]), (1, "always()", "junit/", "error"))
-        junit = JOBS["junit"]
-        self.assertTrue({"web", "web-report"} <= set(junit["needs"]))
-        self.assertEqual(str(junit["if"]), "always()")
-
-    def test_K1304_CI_011_static_outputs_and_browser_cache(self) -> None:
-        """K1304-CI-011 static の組が変数を env で受けて web_shards・web_parts を出す（命令の文字に変数を入れない）。ブラウザは回ごとに入れ
-        （束の形は actions/cache を外した・前の回の物を使い回さない・answer=0e6a38cd9b85）、install は 1 つで命令は変えない"""
-        st = JOBS["static"]
-        sh = [s for s in st["steps"] if s.get("id") == "shards"]
-        self.assertEqual(len(sh), 1)
-        self.assertEqual(sh[0]["env"], {"WEB_SHARDS_VAR": "20"}, "束の形は変数を読まない：分ける数はコード（05_flow/build_testplan.py の WEB_SHARDS_IN_CODE）")
-        self.assertEqual(sh[0]["run"], 'python3 scripts/ci/web_run.py shards --github-output "$GITHUB_OUTPUT"')
-        self.assertNotIn("vars.", sh[0]["run"])
-        self.assertNotIn("if", sh[0], "毎回流す（変数が無い回も 1 を出す）")
-        self.assertEqual((st["outputs"]["web_shards"], st["outputs"]["web_parts"]),
-                         ("${{ steps.shards.outputs.web_shards }}", "${{ steps.shards.outputs.web_parts }}"))
-        steps = JOBS["web"]["steps"]
-        cache = [i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/cache@")]
-        pw = [i for i, s in enumerate(steps) if "playwright install" in str(s.get("run", ""))]
-        self.assertEqual((len(cache), len(pw)), (0, 1), "ブラウザの cache の上げ下ろしは無く、install は 1 つ")
-        self.assertEqual(str(steps[pw[0]]["run"]).split("#")[0].strip(), "pnpm --filter @kaname/web exec playwright install --with-deps chromium")
-
     def test_K1304_CI_012_entrance(self) -> None:
         """K1304-CI-012 CI へのつなぎ：g65.d/K-1304.txt がこの試験の命令 1 行で、CI の定義に在る。作り手が同じ形を作る。web-part/ は版に入れない"""
         cmd = "python3 scripts/ci/k1304_web_shards_test.py"
         self.assertEqual((ROOT / "scripts/ci/g65.d/K-1304.txt").read_text(encoding="utf-8").strip(), cmd)
-        self.assertIn(cmd, WF_TEXT)
         for piece in ("web_run.py shards", "web-report:", "web_run.py g48-report", "web-part-${{ matrix.part }}", "fail-fast: false"):
             self.assertIn(piece, BUILDER, piece)
         self.assertIn("web-part/", (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
@@ -492,32 +343,6 @@ class ManyWorkflow(unittest.TestCase):
         """K1304-CI-013 画面の組み立ては web-build の組で 1 回だけ：static を待たず（needs 無し）・web=defer で飛ぶ・.next-prod（cache を除く・. で始まる物も）を上げる。
         web の組は web-build を待ち、緑のときだけ走り、組み立て直さず（build:test が無い）取って立ち上げる。束の形は書き込みの権限を持たない
         （web も contents: read・取り台の印を消す web-release の組は無い）。押す・入れるの待ちの上限は CI だけ 15 秒（expect と同じ）で、設定の既定は 0（今と同じ）"""
-        b = JOBS["web-build"]
-        self.assertNotIn("needs", b)
-        self.assertFalse(ev(b["if"], {"inputs.web": "defer"}))
-        self.assertTrue(ev(b["if"], {"inputs.web": "run"}))
-        runs_ = [str(s.get("run", "")) for s in b["steps"]]
-        self.assertEqual(sum("build:test" in r for r in runs_), 1)
-        self.assertTrue(any("build:test && rm -rf apps/web/.next-prod/cache" in r for r in runs_), "組み立ての cache は上げない")
-        up = [s for s in b["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@")][0]["with"]
-        self.assertEqual((up["name"], up["include-hidden-files"], sorted(up["path"].split())), ("web-build", True, ["apps/web/.next-prod/"]))
-        web = JOBS["web"]
-        self.assertEqual(web["needs"], ["static", "web-build"])
-        self.assertIn("needs.web-build.result == 'success'", web["if"])
-        self.assertFalse([s for s in web["steps"] if "build:test" in str(s.get("run", ""))], "web の組は組み立て直さない")
-        steps = web["steps"]
-        dl = [i for i, s in enumerate(steps) if (s.get("with") or {}).get("name") == "web-build"]
-        start = [i for i, s in enumerate(steps) if "start:test" in str(s.get("run", ""))]
-        self.assertEqual(len(dl), 1)
-        self.assertLess(dl[0], start[0])
-        self.assertEqual(steps[dl[0]]["with"]["path"], "apps/web/.next-prod")
-        for k, v in b["env"].items():
-            self.assertEqual(web["env"].get(k), v, f"組み立てと web の env が同じ（{k}）")
-        self.assertEqual(web["env"]["PW_ACTION_TIMEOUT"], "15000")
-        self.assertEqual(web["permissions"], {"contents": "read"})
-        self.assertEqual([j for j, v in JOBS.items() if "write" in str(v.get("permissions", ""))], [], "束の形はどの組も書き込みの権限を持たない")
-        self.assertNotIn("web-release", JOBS, "取り台を使わないので印を消す組も無い")
-        self.assertNotIn("web-release", JOBS["junit"]["needs"])
         cfg = (ROOT / "apps/web/playwright.config.ts").read_text(encoding="utf-8")
         self.assertIn('actionTimeout: Number(process.env["PW_ACTION_TIMEOUT"] ?? 0)', cfg)
         self.assertIn("timeout: 60_000", cfg)

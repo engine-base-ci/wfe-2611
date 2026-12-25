@@ -1,7 +1,8 @@
 // メンバーの 1 人の口 getMember（K-810）の答え → 部品 MemberPage の値（K-819）。画面の外の純粋な関数（@/ を読まない）。
 //   日付と時刻は日本時間。字の決めはチケット K-819「答え → 部品の値」のとおり（「仮」の字はキャンバスに無い状態の物）
+//   K-1702：グループは会社そのものへの所属（member.company_scope_id）とほかを分け、件数は数のまま渡す（字は部品が組む）
 //   契約の型は中身を持たないので、ここで読む形を決め、形の違う答えは null にする（入口で確かめる）
-import type { MemberDetailData } from "./types";
+import type { BelongGroup, GroupRole, MemberDetailData } from "./types";
 
 export type PcState = "ok" | "away" | "never" | "none";
 
@@ -16,25 +17,19 @@ export interface MemberAnswer {
     self: boolean;
     is_owner: boolean;
     role_changed: { at: string; by: string | null; from: string } | null;
+    photo_url?: string;
+    company_scope_id?: string;
   };
-  groups: { id: string; name: string; primary: boolean; role: string | null }[];
-  assigned: { tickets: number; overdue: number; stuck: number; handing: number };
+  groups: { id: string; name: string; code: string | null; primary: boolean; role: string | null }[];
+  assigned: { tickets: number; overdue: number; stuck: number; handing: number; hidden: number };
   clone: { pc: PcState; pc_days_away: number | null; device: string | null };
   login: { passkeys: number; has_password: boolean; two_factor: boolean; last_login_at: string | null };
   recent_events: { id: string; action: string; at: string; by: string | null }[];
 }
 
-/** 役割の字（管理者・マネージャー・メンバー・閲覧のみ） */
-const ROLE_TEXT: Record<string, string> = {
-  owner: "管理者",
-  admin: "管理者",
-  manager: "マネージャー",
-  member: "メンバー",
-  staff: "メンバー",
-  viewer: "閲覧のみ",
-  requester: "依頼する側",
-};
-const roleText = (role: string | null | undefined): string => (role ? (ROLE_TEXT[role] ?? "メンバー") : "メンバー");
+/** グループの中の役割の字（役割の行が無い管理者などは「メンバー」） */
+const GROUP_ROLE: Record<string, GroupRole> = { manager: "マネージャー", viewer: "閲覧のみ" };
+export const groupRoleText = (role: string | null | undefined): GroupRole => GROUP_ROLE[role ?? ""] ?? "メンバー";
 
 /** 記録のことば。知らない action は内部の字を出さず「ほかの操作」 */
 export const ACTION_TEXT: Record<string, string> = {
@@ -66,15 +61,10 @@ function jstParts(iso: string): Record<string, string> | null {
   return Object.fromEntries(JST.formatToParts(new Date(t)).map((p) => [p.type, p.value]));
 }
 
-/** YYYY-MM-DD（日本時間） */
+/** 2026年4月10日（日本時間） */
 export function dayText(iso: string): string {
   const p = jstParts(iso);
-  return p ? `${p["year"]}-${p["month"]}-${p["day"]}` : "";
-}
-/** MM/DD（日本時間） */
-export function monthDayText(iso: string): string {
-  const p = jstParts(iso);
-  return p ? `${p["month"]}/${p["day"]}` : "";
+  return p ? `${p["year"]}年${Number(p["month"])}月${Number(p["day"])}日` : "";
 }
 /** MM/DD HH:mm（日本時間） */
 export function clockText(iso: string): string {
@@ -83,12 +73,6 @@ export function clockText(iso: string): string {
 }
 
 const by = (name: string | null): string => (name ? `（${name}）` : "");
-
-function roleNoteOf(m: MemberAnswer["member"]): string | undefined {
-  if (m.role_changed)
-    return `${monthDayText(m.role_changed.at)} に${roleText(m.role_changed.from)}から${by(m.role_changed.by)}`;
-  return m.is_owner ? "ワークスペースを作った人" : undefined;
-}
 
 function pcOf(c: MemberAnswer["clone"]): Pick<MemberDetailData, "pcLine" | "pcTone"> {
   switch (c.pc) {
@@ -116,31 +100,42 @@ function loginOf(l: MemberAnswer["login"]): Pick<MemberDetailData, "loginHow" | 
   return { loginHow, twofa, twofaApp: l.two_factor, lastLogin };
 }
 
+const toGroup = (g: MemberAnswer["groups"][number]): BelongGroup => ({
+  id: g.id,
+  name: g.name,
+  code: g.code || g.name.slice(0, 1),
+  role: groupRoleText(g.role),
+  primary: g.primary,
+});
+
 /** 口の答え → 部品の値 */
 export function toDetailData(a: MemberAnswer): MemberDetailData {
   const m = a.member;
-  const primary = a.groups.find((g) => g.primary) ?? a.groups[0];
-  const role = m.role === "admin" || m.role === "owner" ? roleText(m.role) : roleText(primary?.role ?? m.role);
-  const roleNote = roleNoteOf(m);
+  const top = a.groups.find((g) => g.id === m.company_scope_id);
+  const { stuck, ...assigned } = a.assigned;
   return {
+    id: m.id,
     name: m.name,
+    short: m.name.split(/[ \u3000]/)[0] || m.name,
     email: m.email,
     since: dayText(m.since),
-    group: primary?.name ?? "グループなし",
-    role,
-    ...(roleNote ? { roleNote } : {}),
-    also: a.groups.filter((g) => g !== primary).map((g) => g.name),
-    ticketLine: `担当 ${a.assigned.tickets} 件 ・ 期限切れ ${a.assigned.overdue} ・ 渡し中 ${a.assigned.handing}`,
+    photoUrl: m.photo_url,
+    admin: m.role === "admin" || m.role === "owner",
+    owner: m.is_owner,
+    self: m.self,
+    suspended: m.suspended,
+    company: top ? toGroup(top) : null,
+    companyId: m.company_scope_id ?? null,
+    groups: a.groups.filter((g) => g !== top).map(toGroup),
+    assigned,
     ...pcOf(a.clone),
     runsLine: NO_RUNS,
-    stuckLine: `止まった（7 日） ${a.assigned.stuck}`,
+    stuckLine: `止まった（7 日） ${stuck}`,
     ...loginOf(a.login),
     records: a.recent_events.slice(0, RECORDS_MAX).map((e) => ({
       when: clockText(e.at),
       text: `${ACTION_TEXT[e.action] ?? OTHER_ACTION}${by(e.by)}`,
     })),
-    self: m.self,
-    suspended: m.suspended,
   };
 }
 
@@ -157,6 +152,8 @@ function readMember(v: Obj): MemberAnswer["member"] | null {
   if (!id || name === null) return null;
   const rc = isObj(v["role_changed"]) ? v["role_changed"] : null;
   const at = rc ? str(rc["at"]) : null;
+  const photo = str(v["photo_url"]);
+  const company = str(v["company_scope_id"]);
   return {
     id,
     name,
@@ -167,6 +164,8 @@ function readMember(v: Obj): MemberAnswer["member"] | null {
     self: v["self"] === true,
     is_owner: v["is_owner"] === true,
     role_changed: rc && at ? { at, by: str(rc["by"]), from: str(rc["from"]) ?? "" } : null,
+    ...(photo ? { photo_url: photo } : {}),
+    ...(company ? { company_scope_id: company } : {}),
   };
 }
 
@@ -178,6 +177,7 @@ export function readAnswer(raw: unknown): MemberAnswer | null {
   const groups = (Array.isArray(raw["groups"]) ? raw["groups"] : []).filter(isObj).map((g) => ({
     id: str(g["id"]) ?? "",
     name: str(g["name"]) ?? "",
+    code: str(g["code"]),
     primary: g["primary"] === true,
     role: str(g["role"]),
   }));
@@ -193,6 +193,7 @@ export function readAnswer(raw: unknown): MemberAnswer | null {
       overdue: num(as["overdue"]),
       stuck: num(as["stuck"]),
       handing: num(as["handing"]),
+      hidden: num(as["hidden"]),
     },
     clone: {
       pc,

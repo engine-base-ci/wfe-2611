@@ -10,12 +10,12 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "updateTicketField": ("admin", "会社の項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。送った欄だけ直す。値が入っている項目の型は変えられない", False),
+    "updateTicketField": ("admin", "追加項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。送った欄だけ直す。値が入っている項目の型は変えられない", False),
     "deleteTicketField": ("admin", "同上。値が入っていても消せる（値の行は残り、見えなくなるだけ）", False),
     "reorderTicketFields": ("admin", "同上。全部の項目の並びを渡す", False),
 }
 
-# 体は strict（知らない欄は 422）。options の 1 つは { id?: uuid, name }。並べるは PUT の前例が無いので POST（答えは 200）
+# 体は strict（知らない欄は 422）。options の 1 つは { id?: uuid, name, color_key? }。並べるは PUT の前例が無いので POST（答えは 200）
 INPUTS = {
     "updateTicketField": ("TicketFieldUpdateInput", {"name": "string", "field_type": "string", "required": "boolean",
                                                      "description": "string?", "options": "array", "kind_ids": "uuid[]"}),
@@ -26,9 +26,12 @@ REQUIRED_INPUTS = {
     "reorderTicketFields": ["field_ids"],   # apps/api/src/features/F9/settings/fields-edit.ts（無い・空は 422・欄つき）
 }
 
+# K-1626：選べる色 16 の鍵（packages/contracts の COLOR_KEYS の写し）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 _TYPES = ["short_text", "long_text", "number", "money", "date", "select", "multi_select", "check"]
 _OPTION = {"type": "object", "required": ["name"], "additionalProperties": False,
-           "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string", "pattern": "\\S", "maxLength": 80}}}
+           "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string", "pattern": "\\S", "maxLength": 80},
+                              "color_key": {"type": "string", "enum": list(_COLORS)}}}
 # 名前は前後の空白（全角・タブ・改行）を落とした後 1〜40 字を口が見る。契約の長さは落とす前の余裕を持たせて 80（K-706 と同じ）
 VALUE_RANGES = {
     "updateTicketField": {
@@ -93,12 +96,12 @@ ERRORS_4XX = {
         _E409("E-FMS-002", "値が 1 つでも入っている項目の型を変える"),
         _E409("E-FMS-004", "1 つの項目に同じ名前の選ぶ物が 2 つある"),
         _E409("E-FMS-005", "選ぶ型でない項目に選ぶ物だけを送る"),
-        _E422("欄が 1 つも無い・名前が空白だけか 40 字を超える・型が 7 つの外・必須が真偽でない・種別が空か uuid でない・選ぶ物が空・選ぶ物の名前が空・選ばない型に選ぶ物・選ぶ型に変えるのに選ぶ物が無い・知らない欄（strict）"),
+        _E422("欄が 1 つも無い・名前が空白だけか 40 字を超える・型が 7 つの外・必須が真偽でない・種別が空か uuid でない・選ぶ物が空・選ぶ物の名前が空・選ぶ物の色が 16 の鍵の外・選ばない型に選ぶ物・選ぶ型に変えるのに選ぶ物が無い・知らない欄（strict）"),
         _E503,
     ],
     "deleteTicketField": [_E404, _E503],
     "reorderTicketFields": [
-        _E409("E-FMS-003", "並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の項目）"),
+        _E409("E-FMS-003", "並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の追加項目）"),
         _E422("field_ids が無い・空・uuid でない要素・知らない欄（strict）"),
         _E503,
     ],

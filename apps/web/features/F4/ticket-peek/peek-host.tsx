@@ -13,7 +13,7 @@ import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { TicketDetailSide } from "../create-ticket/ticket-detail";
 import { useOpenLookup, type OpenLookup } from "../ticket-list/use-ticket-list";
-import { PeekActionsContext, type PeekActions } from "./peek-actions";
+import { PeekActionsContext, type PeekActions, type PeekReload } from "./peek-actions";
 import { TicketPeek } from "./ticket-peek";
 import type { Peek } from "./use-peek";
 
@@ -26,14 +26,15 @@ function PeekBody({ lookup, moreAt }: { lookup: OpenLookup; moreAt: HTMLElement 
     case "error":
       return <ErrorState code={lookup.code} acts={[lookup.retry]} />;
     default:
-      return <Loading />;
+      // 窓の中（.k-peek-body）は左右の余白を持たない面。読み終えた詳細の列と同じ左右に置く（K-1630）
+      return <Loading place="detail" />;
   }
 }
 
 export interface TicketPeekHostProps {
   peek: Peek;
   /** 今の見え方の読み直し（一覧・カレンダー・ガント。窓から消した後・元に戻した後に呼ぶ） */
-  reload?: () => void;
+  reload?: PeekReload;
 }
 
 export function TicketPeekHost({ peek, reload }: TicketPeekHostProps) {

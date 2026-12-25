@@ -2,7 +2,7 @@
 // 押せない段を押すと、いまの段で何をすれば開くかが出る。次の段がまだ無いときはそう書き、行き止まりにしない。
 // テストの名前に正本の行 ID を持つ（op_gate.py）。本人の本物の Bridge は止めない
 import { expect, test, type Page } from "@playwright/test";
-import { admin, API, hideRealBridge, loginAs, setupStep, signupViaApi } from "../_lib/api";
+import { admin, API, BROWSER_UA, hideRealBridge, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
@@ -23,7 +23,7 @@ async function withDraft() {
   await setupStep(u.memberId, 2);
   await fetch(`${API}/api/auth-ext/agent/say`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${u.token}`, "user-agent": BROWSER_UA },
     body: JSON.stringify({ text: "たたき台を置いて" }),
   });
   for (let i = 0; i < 40; i++) {

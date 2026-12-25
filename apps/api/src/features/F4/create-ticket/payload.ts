@@ -1,6 +1,6 @@
-// チケットを作る（K-437）の本文・会社の項目・確認項目の入口の確かめ。外れは番号なしの 422（欄つき）。
+// チケットを作る（K-437）の本文・追加項目・確認項目の入口の確かめ。外れは番号なしの 422（欄つき）。
 //   本文 body：{ doc } だけ（text・知らない鍵は 422・欄 body.<鍵>）。doc の中身は @kaname/contracts の validateDoc（K-561・K-584）。text は口が doc から作る（toTicketBody）
-//   会社の項目 fields：鍵が項目の id（uuid）・値が文字・数・真偽・文字の並び・null のどれか。型ごとの確かめ（選択肢・日付・必須・種別）は DB の app.ticket_fields_set（K-564）が持つ
+//   追加項目 fields：鍵が項目の id（uuid）・値が文字・数・真偽・文字の並び・null のどれか。型ごとの確かめ（選択肢・日付・必須・種別）は DB の app.ticket_fields_set（K-564）が持つ
 //   確認項目 specs：文字の並び（0〜50 件）。文の長さと空白だけかは DB の app.test_spec_title_check（K-434）が持つ
 //   つなぐ相手 links（K-581）：[{ kind: related|derived_from, other_ticket_id: uuid }]（0〜20 件・同じ組なし・知らない鍵なし）。相手が見えるか・書けるかは DB の app.ticket_link_add（K-441）が持つ
 //   本文と確認項目の文は、入口が揃えた体（NFKC・前後の空白を落とした物）でなく画面が送ったままを受ける（hooks.ts が渡す）
@@ -47,17 +47,17 @@ const isFieldValue = (v: unknown): boolean =>
   typeof v === "boolean" ||
   (Array.isArray(v) && v.every((x) => typeof x === "string"));
 
-/** 会社の項目：鍵の形と JSON の値の種類だけ。無ければ空 */
+/** 追加項目：鍵の形と JSON の値の種類だけ。無ければ空 */
 export function checkFields(fields: unknown): Part<Record<string, unknown>> {
   if (fields === undefined) return { ok: true, value: {} };
   if (!isObj(fields))
     return {
       ok: false,
-      details: [{ field: "fields", message: "会社の項目は { 項目の id: 値 } の形で送ってください" }],
+      details: [{ field: "fields", message: "追加項目は { 追加項目の id: 値 } の形で送ってください" }],
     };
   const details: Detail[] = [];
   for (const [k, v] of Object.entries(fields)) {
-    if (!isUuid(k)) details.push({ field: `fields.${k}`, message: "項目の id（uuid）を鍵にしてください" });
+    if (!isUuid(k)) details.push({ field: `fields.${k}`, message: "追加項目の id（uuid）を鍵にしてください" });
     else if (!isFieldValue(v))
       details.push({
         field: `fields.${k}`,

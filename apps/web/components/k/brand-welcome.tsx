@@ -13,7 +13,7 @@ import { Button } from "./button";
 import "./brand-welcome.css";
 import "@/styles/brand-welcome.generated.css";
 import { useSession } from "@/lib/auth/session";
-import { useMyRoles } from "@/lib/auth/role";
+import { canAskSelf, useMyRoles } from "@/lib/auth/role";
 import { useSetupStep } from "@/lib/onboarding";
 import { frameOf } from "@/features/F4/create-ticket/shell-frames";
 import { SHELL_KEY } from "@/features/F4/create-ticket/ticket-shell";
@@ -206,8 +206,10 @@ function WelcomeDecider({ pathname }: { pathname: string }) {
 
   const signedIn = session != null;
   const inApp = isAppPath(pathname);
-  const setupCandidate = signedIn && inApp && isSetupFirst(pathname);
-  const { step, loading } = useSetupStep(setupCandidate && !isGuest);
+  const setupHere = inApp && isSetupFirst(pathname);
+  const setupCandidate = signedIn && setupHere;
+  // 進み具合は、手元に印が在ればセッションの答えを待たずに読み始める（出すかを決めるのはセッションと役が分かった後のまま・K-1672）
+  const { step, loading } = useSetupStep(canAskSelf(session) && setupHere && !isGuest);
   const shownRef = useRef<WelcomeMode | null>(null);
   shownRef.current = shown;
 

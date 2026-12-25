@@ -209,6 +209,18 @@ for _op, (_n, _props) in getattr(_sa, "INPUTS", {}).items():   # 表の行では
     schemas[_n] = {"type": "object", "properties": {k: ({} if v == "any" else {"type": "array"} if v == "array" else _ftype(v)) for k, v in _props.items()}, "additionalProperties": False, "x-operation": _op}   # any：形を問わず受け、口が扱う（K-57）
 for _op, (_n, _props) in _sa.RESPONSES.items():   # 表の行ではない答えの形（D-128.78）
     schemas[_n] = {"type": "object", "properties": {k: _ftype(v) for k, v in _props.items()}, "x-operation": _op}
+# チケットが指すマスタの参照の形（K-1621）：必須の鍵つき・color_key は選べる色 16 の enum（null 可なら null も候補に入れる）。ほかの鍵が足されてもよい（additionalProperties を閉じない）
+def _ref_prop(v):
+    base = v[:-1] if v.endswith("?") else v
+    if base != "color": return _ftype(v)
+    return {"type": "string", "enum": list(_sa.COLOR_KEYS) + [None], "nullable": True} if v.endswith("?") else {"type": "string", "enum": list(_sa.COLOR_KEYS)}
+for _n, _props in getattr(_sa, "REFS", {}).items():
+    if _n in schemas: raise SystemExit(f"参照の形 {_n} が、ほかの形と同じ名前")
+    schemas[_n] = {"type": "object", "properties": {k: _ref_prop(v) for k, v in _props.items()}, "required": list(_props), "x-ref-shape": True, "x-used-by": list(_sa.REF_SITES.get(_n, []))}
+for _op, _uses in getattr(_sa, "REF_USES", {}).items():
+    for _k, _ref in _uses.items():
+        if _ref not in _sa.REFS or _k not in schemas[_sa.RESPONSES[_op][0]]["properties"]: raise SystemExit(f"REF_USES の {_op}.{_k} → {_ref} が、答えの形か参照の形に無い")
+        schemas[_sa.RESPONSES[_op][0]]["properties"][_k]["x-ref"] = _ref
 # 列の名前は英小文字と _ だけ（ER 図で 2 つの列を「・」でつないだまま 1 つの名前になり、型のファイルが画面の組み立て（SWC）で読めなくなった・2026-11-03）
 _badnames = [f"{n}.{k}" for n, sc in schemas.items() for k in sc["properties"] if not re.match(r"^[a-z_][a-z0-9_]*$", k)]
 if _badnames: raise SystemExit(f"列の名前が英小文字と _ だけでない（03_architecture/ER図.md を直す）: {_badnames[:8]}")
@@ -218,19 +230,19 @@ schemas["Error"] = {"type": "object", "properties": {"error": {"type": "string"}
 # 続きの印を「鍵の文字列」で受ける一覧の口（D-131.9・K-161）。ほかの一覧の口は位置の数のまま（入口 op.ts の KEY_CURSOR_OPS と同じ集まり）
 KEY_CURSOR_OPS = {"listApprovalQueue", "listCloneActivity", "listNotifications", "listTickets", "listConversations", "listConversationMessages"}
 # sort の値を口が持つ一覧の口（K-748）。sort は表の列でなく、QUERY_RANGES の enum（決まった値）で書く（入口 op.ts・list_query.ts の OWN_SORT_OPS と同じ集まり）
-OWN_SORT_OPS = {"listApprovalQueue", "listOpsWorkspaces"}  # listOpsWorkspaces：attention・members・runs（K-963・K-1006 の QUERY_RANGES）
+OWN_SORT_OPS = {"listApprovalQueue", "listOpsWorkspaces", "listTickets"}  # listTickets：due_on_desc は列でない（K-1592・QUERY_RANGES の enum）。 listOpsWorkspaces：attention・members・runs（K-963・K-1006 の QUERY_RANGES）
 def qtype(q, table, op=None):
     cols = [] if op in OWN_SORT_OPS else sorted(_DBC.get(table, {}))
     if q == "limit": return {"type": "integer", "minimum": 1, "maximum": getattr(_sa, "LIST_DETAILS", {}).get(op, {}).get("limit_max", 200)}
     if q == "sort": return {"type": "string", "enum": cols} if cols else {"type": "string", "pattern": "^[a-z_][a-z0-9_]{0,62}$"}
     if q.endswith("_id"): return {"type": "string", "format": "uuid"}   # *_id は正式な uuid（scope_id も・D-129.42・K-144）
-    if q.endswith("_ids"): return {"type": "array", "items": {"type": "string", "format": "uuid"}}
+    if q.endswith("_ids") or q == "ids": return {"type": "array", "items": {"type": "string", "format": "uuid"}}   # ids：その表の行の id を並べて引く（K-1592・*_ids と同じ形）
     if q == "cursor" and op in KEY_CURSOR_OPS: return {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,200}$"}   # 鍵の文字列（base64url）
     if q == "cursor": return {"type": "string", "pattern": "^[0-9]{1,9}$"}
     return {"type": "string"}
 KEY_CURSOR_OPS = KEY_CURSOR_OPS | _D['KEY_CURSOR_OPS']   # 葉ごとの断片の分（build_api.d・K-1121）。qtype は呼ぶときにこの名前を読む
 # 問い合わせの値域（QUERY_RANGES・K-468）：qtype の形に、その口・その名前の JSON Schema の言葉を重ねる。書き間違いを黙って捨てない
-_QR = getattr(_sa, "QUERY_RANGES", {}); _QR_WORDS = {"enum", "pattern", "minLength", "maxLength", "format", "anyOf"}
+_QR = getattr(_sa, "QUERY_RANGES", {}); _QR_WORDS = {"enum", "pattern", "minLength", "maxLength", "maxItems", "format", "anyOf"}
 def _qrange(op, q):
     words = _QR.get(op, {}).get(q, {})
     if not words: return {}
@@ -326,6 +338,9 @@ ts = ["// 生成物（05_flow/build_api.py）。手で直さない。OpenAPI 3.0
 def tst(p): return {"string": "string", "number": "number", "boolean": "boolean", "object": "Record<string, unknown>", "array": "string[]", "integer": "number"}.get(p.get("type"), "unknown") + (" | null" if p.get("nullable") else "")
 for n, sc in schemas.items():
     if n == "Error": continue
+    if sc.get("x-ref-shape"):   # 参照の形（K-1621）：鍵は全部必須・color_key は選べる色の鍵の並び（packages/contracts/src/colors.ts の ColorKey と同じ字・単体の試験が見る）
+        def _rt(p): return (" | ".join(json.dumps(x) for x in p["enum"] if x is not None) if "enum" in p else tst({k: v for k, v in p.items() if k != "nullable"})) + (" | null" if p.get("nullable") else "")
+        ts.append(f"export type {n} = {{ " + "; ".join(f"{k}: {_rt(v)}" for k, v in sc["properties"].items()) + " };"); continue
     if not sc["properties"]: ts.append(f"export type {n} = Record<string, never>;"); continue   # 中身の無い入力（K-51 の送り直し）。{{}} は何でも通るので使わない
     ts.append(f"export type {n} = {{ " + "; ".join(f"{k}{'?' if k not in sc.get('required', []) else ''}: {tst(v)}" for k, v in sc["properties"].items()) + " };")
 ts.append(""); ts.append("export const ENDPOINTS = " + json.dumps([{"id": e["id"], "method": e["method"], "path": e["path"], "acts": e["acts"], "screens": e["screens"]} for e in endpoints], ensure_ascii=False, indent=1) + " as const;")

@@ -24,13 +24,10 @@ import sys
 import tempfile
 import unittest
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 GATE = HERE / "canvas_field_gate.py"
 LEDGER = HERE / "canvas_field_ledger.json"
-WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 TICKETS = ROOT / "11_tickets"
 
 
@@ -364,20 +361,6 @@ class RealTest(unittest.TestCase):
             self.assertTrue(e["reason"].strip(), e)
             head = (TICKETS / f"{e['ticket']}.md").read_text(encoding="utf-8").split("\n---", 1)[0]
             self.assertNotRegex(head, r"(?m)^parent:\s*K-213\s*$", e)
-
-
-class WiringTest(unittest.TestCase):
-    def test_K215_CF_012_runs_in_ci(self) -> None:
-        """K215-CF-012 CI の spec の組に G68 の段が 1 つ在り、canvas_field_gate.py を本線との分かれ目と比べ、チケットの番号（--ticket）を渡して流し、この試験も流す。continue-on-error が無い"""
-        wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        steps = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G68 ")]
-        self.assertEqual(len(steps), 1)
-        run = steps[0]["run"]
-        self.assertIn("python3 scripts/ci/canvas_field_gate.py --ledger-base-ref", run)
-        self.assertIn('--ticket "$CI_TICKET"', run)
-        self.assertEqual(str(steps[0].get("env", {}).get("CI_TICKET", "")).replace(" ", ""), "${{inputs.ticket}}")
-        self.assertIn("python3 scripts/ci/k215_canvas_field_test.py", run)
-        self.assertNotIn("continue-on-error", steps[0])
 
 
 if __name__ == "__main__":

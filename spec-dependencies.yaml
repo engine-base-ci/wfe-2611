@@ -3483,6 +3483,55 @@ alignment_decisions:
     check: tickets.json に D-192 の反映がある
     marker: ['D-192']
     count: all
+- id: AD-193
+  decision: チケットは題名と番号に加えて本文の言葉でも探し、題名の一致を先に・本文だけの一致には前後の抜き書きを付ける。ベクトルは件数の境を待たずに今入れ、本人のPCのBridgeがRuri v3でチケットの本文から作る。PCがつながらない間は言葉の検索だけで答える
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-193）
+  must_be_reflected_in:
+  - file: 03_architecture/ER図.md
+    check: ER図/search_embeddings に D-193 の反映がある
+    marker: ['D-193']
+    count: all
+  - file: 03_architecture/アーキテクチャ設計書.md
+    check: アーキテクチャ設計書 に D-193 の反映がある
+    marker: ['D-193']
+    count: all
+  - file: 02_tech_stack/selected-stack.json
+    check: selected-stack/search に D-193 の反映がある
+    marker: ['D-193']
+    count: all
+  - file: 05_flow/flow.json
+    check: flow.json の A21 と検索の索引に D-193 の反映がある
+    marker: ['D-193']
+- id: AD-194
+  decision: MCP の説明に本文の形と見本を書き普通の文章も決まった形に直す・つなぐ時に「全部許可」を選べ選んだら削除や招待も含めて止まらない（既定は毎回確かめる）・親を開くと子が並ぶ・更新日時は本文や書き込みでも変わる・開始日が空なら登録日・カードは作った時や変えた時だけまとめて 1 枚
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-194）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-194 の反映がある
+    marker: ['D-194']
+    count: all
+- id: AD-195
+  decision: チケットのやり取りの書く欄から「知らせる人」を消す・担当者と承認する人には自動でベルに届く・メンションした人にも届く・両方に当たる人はお知らせ 1 つにまとめる
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-195）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-195 の反映がある
+    marker: ['D-195']
+    count: all
+
+downstream_coverage:
+- id: AD-196
+  decision: チケットのやり取りをチャットの形にする（書き込みも更新の記録も自分は右・ほかの人は左）・書く欄は角の丸い 1 つの箱と丸い送信ボタン・右のパネルと窓は書く欄を固定してやり取りだけスクロール・窓のやり取りは高さに上限と始まりの区切り
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-196）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-196 の反映がある
+    marker: ['D-196']
+    count: all
 
 downstream_coverage:
 - id: screen_to_mock
@@ -4071,9 +4120,11 @@ layer_checks:
 - file: 11_tickets/renumber-map.json
   manual: 古い番号 KN- と新しい番号 K- の対応（D-128.139）。振り直した時に 1 回だけ作る。古い記録を読むときに引く
 - file: 11_tickets/README.md
-  manual: 11_tickets の一覧と親子の木（scripts/tickets/build_index.py が作る）。手で直さない。形は G45 が見る
+  manual: 11_tickets の読み方（手で書く）。一覧と親子の木は build_index.py が作り、版に入れない（K-1650）
 - file: 11_tickets/tickets.json
   check: python3 scripts/tickets/build_index.py --check && python3 scripts/tickets/coverage_gate.py
+- file: 11_tickets/一覧.md
+  manual: 一覧と親子の木（build_index.py が作る・版に入れない・K-1650）。手で直さない
 - file: 11_tickets/tickets.csv
   manual: Kaname の汎用 CSV の取り込みに渡す形（build_index.py が作る）。手で直さない
 - file: 01_hearing/T12_取り残し_20261101.md

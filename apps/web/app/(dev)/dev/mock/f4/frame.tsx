@@ -9,6 +9,7 @@ import { NotionDetailPage } from "@/features/F4/doc/notion/notion-parts";
 import { NotionBody } from "../f5/states/notion-frame";
 import "@/features/F4/create-ticket/create-ticket.css";
 import "@/features/F4/create-ticket/ticket-detail.css";
+import { sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import type { Theme } from "@/lib/theme";
 
 // ---------------------------------------------------------------- 見本の値（全部の状態で同じ人・同じチケットにそろえる）
@@ -20,8 +21,8 @@ export const TICKET = {
   start_on: "2026-11-20",
   due_on: "2026-11-27",
 };
-export const KIND = { name: "タスク", color: "#22345C" };
-export const STAGE = { key: "doing", name: "作業中" };
+export const KIND = { name: "タスク", ...sampleKind("タスク") };
+export const STAGE = { key: "doing", name: "作業中", ...sampleStage("作業中") };
 export const GROUPS: Group[] = [
   { code: "EG", name: "営業", href: "/tickets?scope=eg", pending: true, tone: "teal" },
   { code: "JD", name: "受託開発", href: "/tickets?scope=jd", pending: true, tone: "plum" },

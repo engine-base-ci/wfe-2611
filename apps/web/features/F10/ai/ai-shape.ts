@@ -9,6 +9,8 @@ export interface AiConnAnswer {
   created_at: string;
   last_used_at: string | null;
   working: boolean;
+  /** つなぎの確かめのしかた（K-1601）：all＝全部許可。無い・ask は毎回確かめる */
+  confirm_mode?: string;
   member?: { id: string; name: string; mine: boolean };
 }
 
@@ -20,6 +22,8 @@ export interface AiRow {
   /** 「ENGINE BASE ・ 12/06 につないだ ・ 最後に使った 2 時間前」 */
   detail: string;
   working: boolean;
+  /** 全部許可のつなぎ（K-1601）だけ真（札「全部許可」を出す）。毎回確かめるのつなぎには欄が無い */
+  allowAll?: true;
   member?: { id: string; name: string; mine: boolean };
 }
 
@@ -80,6 +84,7 @@ export function rowOf(c: AiConnAnswer, now: Date): AiRow {
     name: c.member ? `${c.member.name}${SEP}${client}` : client,
     detail,
     working: c.working,
+    ...(c.confirm_mode === "all" ? { allowAll: true as const } : {}),
     ...(c.member ? { member: c.member } : {}),
   };
 }

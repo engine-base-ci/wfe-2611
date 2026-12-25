@@ -144,7 +144,7 @@ for (const [id, drive] of Object.entries(STATES)) {
 }
 
 // ---------------------------------------------------------------- 開く
-test("K805-UI-002 「＋ グループ」で小窓が開く：名前に焦点・層の ▾ は 営業・受託開発・経理 と「＋ 層を足す」・マネージャーはメンバーの 4 人（兼ねる人は 1 度だけ）・色 6 つ（既定は青緑）。層の一覧 listLayers 1 回・並びの読み込みは増えない", async ({
+test("K805-UI-002 「＋ グループ」で小窓が開く：名前に焦点・層の ▾ は 営業・受託開発・経理 と「＋ 層を足す」・マネージャーはメンバーの 4 人（兼ねる人は 1 度だけ）・色 16（既定は青緑）。層の一覧 listLayers 1 回・並びの読み込みは増えない", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -157,7 +157,7 @@ test("K805-UI-002 「＋ グループ」で小窓が開く：名前に焦点・�
   await expect(options(page)).toContainText(["佐藤 花子", "高本 聖斗", "鈴木 一郎", "田中 美咲"]);
   await expect(options(page)).toHaveCount(4);
   await closeSel(page);
-  await expect(dlg(page).getByRole("radio")).toHaveCount(6);
+  await expect(dlg(page).getByRole("radio")).toHaveCount(16);
   await expect(dlg(page).getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
   await expect.poll(() => mk.count("layers")).toBe(1);
   await expect.poll(() => mk.count("members")).toBe(1);
@@ -267,17 +267,19 @@ test("K805-UI-007 兼務（D-154.15）：2 つのグループに入っている�
     .toMatchObject({ manager_member_ids: [ID.sato], member_ids: [ID.tanaka] });
 });
 
-test("K805-UI-008 色：6 つの色（青緑・赤紫・藍・黄土・朱・若草）を選ぶと体の color が tone の鍵（teal・plum・indigo・amber・coral・sage）のどれかになる", async ({
+test("K805-UI-008 色：16 の色（前の 6 つ〔青緑・葡萄・藍・黄土・珊瑚・若草〕と、足した赤・灰）を選ぶと体の color がその色の鍵になる", async ({
   page,
 }) => {
   const mk = await openList(page);
   const want: [string, string][] = [
     ["青緑", "teal"],
-    ["赤紫", "plum"],
+    ["葡萄", "plum"],
     ["藍", "indigo"],
     ["黄土", "amber"],
-    ["朱", "coral"],
+    ["珊瑚", "coral"],
     ["若草", "sage"],
+    ["赤", "red"],
+    ["灰", "gray"],
   ];
   for (const [label, tone] of want) {
     await open(page);
@@ -288,7 +290,7 @@ test("K805-UI-008 色：6 つの色（青緑・赤紫・藍・黄土・朱・若
     await expect(dlg(page)).toHaveCount(0);
     await expect.poll(() => mk.last("createScope")?.body).toMatchObject({ color: tone });
   }
-  await expect.poll(() => mk.count("createScope")).toBe(6);
+  await expect.poll(() => mk.count("createScope")).toBe(want.length);
 });
 
 // ---------------------------------------------------------------- 層を足す

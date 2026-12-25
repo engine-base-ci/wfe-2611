@@ -129,8 +129,8 @@ describe("K-993 一覧", () => {
     );
     const field = (await list(w.admin)).find((x) => x["part"] === "field")!;
     expect((field["diffs"] as Record<string, unknown>[])[0]).toMatchObject({
-      target_label: "項目「議事録のリンク」",
-      detail_label: "項目を足す（必須ではありません）",
+      target_label: "追加項目「議事録のリンク」",
+      detail_label: "追加項目を足す（必須ではありません）",
     });
   });
 });

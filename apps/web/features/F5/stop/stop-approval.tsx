@@ -11,6 +11,7 @@ import { call, type CallErr } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
 import { useApprovalDetail } from "@/features/F5/approve-complete/decide";
 import { messageOf } from "@/features/F5/approve-complete/message";
+import { settleDecided } from "@/features/F5/approve-complete/settle";
 import { timelineKey } from "@/features/F6/thread/use-timeline";
 import { clearNotice, pushBand, pushNotice, pushTrail } from "@/features/F5/more/trail";
 import type { StopApprovalActProps } from "@/features/F5/more/slots";
@@ -68,6 +69,7 @@ function useStopApproval({ approval, ticketId, onChanged, onFailed }: StopApprov
     setBusy(true);
     try {
       const r = await call("stopApproval", { params: { id: approval.id }, body: {}, screenId: SCREEN });
+      settleDecided(qc, SCREEN, r); // 左のメニューの数を合わせる（K-1671）
       setBusy(false);
       setOpen(false);
       if (!r.ok) return await refused(r);

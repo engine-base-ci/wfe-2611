@@ -1,5 +1,5 @@
 "use client";
-// チケットの設定の並びの行が共通に使う組み立て（K-1426 で出した・状態 views.tsx・優先度 priority-panel.tsx・節目 milestone-panel.tsx が読む）：
+// チケットの設定の並びの行が共通に使う組み立て（K-1426 で出した・状態 views.tsx・優先度 priority-panel.tsx・マイルストーン milestone-panel.tsx が読む）：
 //   直す行の外枠（下絵の見た目だけの MockEditRow・値と動きを持つ EditRowForm）・並びの下の「〜を足す」（AddRowButton）
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";

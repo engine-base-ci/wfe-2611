@@ -4,11 +4,14 @@
 //   文脈が無い（詳細の頁）ときは前のまま。peek-host.tsx に置くと F7 の消す流れとの import が輪になるので、文脈だけをここに分ける
 import { createContext, useContext } from "react";
 
+/** 今の見え方の読み直し。target を渡さなければ全部 */
+export type PeekReload = (target?: { id: string }) => void;
+
 export interface PeekActions {
   /** 窓を閉じる（URL から open と peek だけを外す） */
   close(): void;
-  /** 今の見え方を読み直す（無い見え方もある） */
-  reload?: () => void;
+  /** 今の見え方を読み直す（無い見え方もある）。一覧の木は、手元にあった行数の分を読み直して差し替える（K-1675） */
+  reload?: PeekReload;
 }
 
 export const PeekActionsContext = createContext<PeekActions | null>(null);

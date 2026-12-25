@@ -5,13 +5,28 @@
 //   「チケットを作る」は K-930：小窓を開いたときに担当とグループの選び肢を前からの口で読み、acceptClientRequest を呼ぶ。分身の案は PC がつながっているときだけ（K-899）。
 //   K-899：案があれば題・種別・担当・期限（M/D）・費用・届け先と理由・聞きたいことを出す。PC がつながっていて案が無ければ「案を作る」（use-request-draft）。
 //   PC なしで手で書いた題名と期限、または案の値は、チケットを作る小窓の初期値になる（createInitialOf。小窓に渡すのは K-930 の小窓の props）
+import { useQueryClient } from "@tanstack/react-query";
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Callout, Empty, ErrorState, BrandLoading, NoAccess, PAGE_ERROR } from "@/components/k";
+import {
+  Callout,
+  Empty,
+  ErrorState,
+  LoadingBody,
+  NoAccess,
+  PAGE_ERROR,
+  PageLoading,
+  requestLeave,
+} from "@/components/k";
 import { getToken } from "@/lib/api/client";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
+import { dropTicket } from "@/features/F5/approve-complete/settle";
 import { AskDialog, CreateTicketDialog, DeclineDialog, type CreateValues } from "./dialogs";
 import { useCreateChoices } from "./use-create-choices";
 import { RequestList, type ReqRow } from "./list";
+import { ListState } from "./list-state";
 import { BackToRequests, RequestDetail, type Phase, type RequestData, type ThreadLine } from "./views";
 import { useRequestActs, type ActKind, type CreateFailure, type CreateInput, type Failure } from "./use-request-acts";
 import {
@@ -36,6 +51,7 @@ import "./requests.css";
 
 const CRUMBS = [{ label: "届いた依頼" }];
 const LOADING = "届いた依頼を読み込んでいます…";
+const TITLE = "届いた依頼";
 
 const WHEN = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
@@ -151,6 +167,14 @@ function DetailState({ children }: { children: ReactNode }) {
 }
 
 export function RequestsPage({ id }: { id?: string }) {
+  const router = useRouter();
+  const qc = useQueryClient();
+  // 書きかけの確かめが効いていれば聞いてから移る（リンクでない移りは自分で包む・K-1471）
+  const openTicket = (ticketId: string) =>
+    requestLeave(() => {
+      dropTicket(qc, ticketId);
+      router.push(`/tickets/${encodeURIComponent(ticketId)}` as Route);
+    });
   useEffect(() => {
     if (!getToken()) window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
   }, []);
@@ -176,15 +200,17 @@ export function RequestsPage({ id }: { id?: string }) {
   const oneErr = failureOf(one.error);
   const main = (() => {
     if (list.isError) {
-      if (listErr?.status === 401) return <BrandLoading label={LOADING} />;
+      if (listErr?.status === 401) return <PageLoading title={TITLE} shape="list" label={LOADING} />;
       if (listErr?.kind === "forbidden") return <NoAccess />;
       return <ErrorState code={PAGE_ERROR.loadFailed} acts={[() => void list.refetch()]} />;
     }
     if (oneErr?.kind === "not_found") return <NotFound />;
-    if (!list.data) return <BrandLoading label={LOADING} />;
+    if (!list.data) return <PageLoading title={TITLE} shape="list" label={LOADING} />;
     if (items.length === 0 && !id)
       return (
-        <Empty title="届いた依頼はまだありません">ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。</Empty>
+        <ListState>
+          <Empty title="届いた依頼はまだありません">ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。</Empty>
+        </ListState>
       );
     return (
       <div className="k-root k-f11q-wrap" data-mobile={id ? "detail" : "list"}>
@@ -211,7 +237,7 @@ export function RequestsPage({ id }: { id?: string }) {
     if (!one.data || !pickedId)
       return (
         <DetailState>
-          <BrandLoading label={LOADING} />
+          <LoadingBody shape="lines" label={LOADING} />
         </DetailState>
       );
     const d = one.data;
@@ -314,9 +340,7 @@ export function RequestsPage({ id }: { id?: string }) {
             onDecline: () => setDialog({ kind: "decline", failure: null }),
             onCreate: () => setCreate({ failure: null }),
             onChangeRoute: (rid) => void run("route", rid),
-            ...(ticketId
-              ? { onOpenTicket: () => window.location.assign(`/tickets/${encodeURIComponent(ticketId)}`) }
-              : {}),
+            ...(ticketId ? { onOpenTicket: () => openTicket(ticketId) } : {}),
             reply: text,
             onReplyChange: (v) => setReply({ id: cur, text: v }),
           }}
@@ -350,9 +374,11 @@ export function RequestsPage({ id }: { id?: string }) {
     );
   }
 
+  // 一覧を読めない・見られない（401 は入口へ移る間の読み込み中）ときも、状態の箱は頁の枠の中に置く（K-1640）
+  const listFailed = list.isError && listErr?.status !== 401;
   return (
     <ShellFrame screen="requests" crumbs={CRUMBS}>
-      {main}
+      {listFailed ? <ListState>{main}</ListState> : main}
     </ShellFrame>
   );
 }
@@ -362,7 +388,9 @@ function NotFound() {
   return (
     <section className="k-f11q-detail" aria-label="依頼">
       <Empty title="この依頼は見つかりません">
-        <a href="/requests">届いた依頼へ戻る</a>
+        <Link href="/requests" prefetch={false}>
+          届いた依頼へ戻る
+        </Link>
       </Empty>
     </section>
   );

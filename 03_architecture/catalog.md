@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 363（作った 321・後のフェーズの行為だけ 20）・前の道すじ 16・表 165・画面の部品 26・共通の処理 13・エラー 541・部品 84・設定 48
+API 363（作った 321・後のフェーズの行為だけ 20）・前の道すじ 16・表 171・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
 
 ## 共通の処理
 
@@ -29,7 +29,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `apps/web/components/k/button` | Button | ボタン（K-24・正本 components.button-*）。1 画面に主ボタン（primary）は 1 つ。danger は取り消せない操作 |
 | `apps/web/components/k/field` | TextField, TextArea, PasswordField | 入力（K-24・正本 components.input）。見出し・説明・理由（422 の項目ごとの理由）を 1 つの組にする（Base UI Field） |
 | `apps/web/components/k/select` | Select | 選ぶ（K-24 の前の名前のまま・K-1441）。中は共通の選ぶ欄 KSelect（K-1435・字だけの顔 plain）を 1 つ描く（D-128.191・要望 R3）。 |
-| `apps/web/components/k/kselect` | KSelect | 選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・節目・グループ・並べ方 …）。 |
+| `apps/web/components/k/kselect` | KSelect | 選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・マイルストーン・グループ・並べ方 …）。 |
 | `apps/web/components/k/choice` | Checkbox, Radio, RadioGroup | 丸い選択・四角い選択（K-642・正本 components.choice・choice-box）。画面はネイティブの丸・四角を直に書かず、ここだけを使う |
 | `apps/web/components/k/menu` | Menu, MenuTrigger, MenuPopup, MenuItem | メニューの型（K-369・Base UI Menu）。開くボタン 1 つと、開いた箱の中の項目の並び（行の「…」など）。 |
 | `apps/web/components/k/table` | Table | 表（K-24）。1 行 36px（D-128.13）。見出しの行は th（scope 付き）、表の名前は caption（読み上げが表の中身を言える） |
@@ -49,7 +49,11 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `apps/web/components/k/doc-tools` | DocTools, DOC_TOOL_ITEMS | 本文の道具の帯（K-226・正本 components.doc-toolbar・doc-tool・キャンバス TicketDetail・Create）。 |
 | `apps/web/components/k/search-field` | SearchField | 探す欄の型（段 9・代表の直し 2026-11-20）。虫眼鏡と入力を 1 つの枠に入れ、焦点が中に入ったら枠全体に輪を出す（:focus-within）。 |
 | `apps/web/components/k/use-live-query` | useLiveQuery, LIVE_QUERY_WAIT_MS | 打ちながら絞る欄の動き（v1.0.4 の要望 R1・PM の決め 2026-12-02・K-1398）。探す欄はどれもこの 1 つを使う（design-system §10）。 |
-| `apps/web/components/k/chip` | Chip, Avatar, Face, PersonTag | 色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・節目・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。 |
+| `apps/web/components/k/chip` | Avatar, Face, PersonName, PersonTag | 選ぶ物の顔と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーンは色のタグ（color-tag.tsx の ColorFace・K-1623・D-192.13）、 |
+| `apps/web/components/k/company-mark` | CompanyMark | 会社の印の中身（K-1690）：ロゴの画像があれば画像、無ければ会社名の最初の 1 字。 |
+| `apps/web/components/k/color-tag` | ColorTag, ColorFace, ColorSwatch, GroupMark | 色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。 |
+| `apps/web/components/k/color-pick` | ColorPick | 色の選び（K-1625・D-192.13・下絵 ticket-colors）。状態・種別・優先度（と K-1626 のマイルストーン・グループ・選択肢）の色を、どこでも同じ 1 つの欄で選ぶ。 |
+| `apps/web/components/k/color-of` | colorOf | 色の鍵を決める、たった 1 つの関数（K-1622・D-192.13）。 |
 | `apps/web/components/k/date-field` | DateField | 日付を選ぶ欄（v1.0.4・K-1436・D-128.192・要望 R4）。開始日・期限の欄。押すと小窓くらいの大きさのカレンダーが欄の下に重なって開く。 |
 | `apps/web/components/k/leave-guard` | useLeaveGuard | 書きかけのまま離れるときの確かめ（K-1471・D-128.181）。頁の中の移り（リンク・戻る・外枠の移り）は共通の確かめの小窓（Confirm）、 |
 
@@ -71,12 +75,16 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `client_request_messages` | skeleton |  |  |  |
 | `client_requests` | skeleton | F11 |  |  |
 | `clones` | skeleton |  | F5 |  |
+| `color_keys` | internal |  |  |  |
 | `conversations` | skeleton | F4,F5 |  | ○ |
 | `credentials` | skeleton | F3 |  |  |
 | `custom_field_kinds` | skeleton |  |  |  |
 | `custom_fields` | skeleton | F9 | F4 | ○ |
 | `distribution_versions` | internal |  |  |  |
 | `distributions` | skeleton | F12 |  |  |
+| `embedding_models` | internal |  |  |  |
+| `embedding_queries` | internal |  |  |  |
+| `embedding_workers` | internal |  |  |  |
 | `error_events` | internal |  |  |  |
 | `export_jobs` | skeleton |  |  |  |
 | `guest_group_members` | skeleton |  |  |  |
@@ -95,6 +103,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `knowledge_shares` | skeleton | F9 |  |  |
 | `layers` | skeleton | F10 |  |  |
 | `login_attempts` | internal |  |  |  |
+| `mail_outbox` | internal |  |  |  |
 | `mcp_group_uses` | internal |  |  |  |
 | `member_email_changes` | internal |  |  |  |
 | `member_kinds` | internal |  |  |  |
@@ -120,7 +129,8 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `saved_views` | skeleton | F7 |  |  |
 | `schema_migrations` | internal |  |  |  |
 | `scope_memberships` | skeleton | F10 |  |  |
-| `scopes` | skeleton | F10,F7 |  | ○ |
+| `scopes` | skeleton | F10 |  |  |
+| `search_embeddings` | internal |  |  |  |
 | `security_events` | skeleton | F1,F10,F12 |  | ○ |
 | `sessions` | skeleton | F1,F10,F12,F3 |  | ○ |
 | `status_incidents` | skeleton | F12 | F1 | ○ |
@@ -129,7 +139,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `target_kinds` | internal |  |  |  |
 | `tenant_distributions` | skeleton | F9 |  |  |
 | `tenant_memberships` | skeleton | F1,F10,F4 |  | ○ |
-| `tenants` | skeleton | F1,F10 | F12 | ○ |
+| `tenants` | skeleton | F10 | F12 | ○ |
 | `terms_consents` | skeleton | F1 |  |  |
 | `terms_versions` | skeleton |  | F1 |  |
 | `test_specs` | skeleton | F4 |  |  |
@@ -180,7 +190,6 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `setMyPassword` | POST /api/v1/me/password | 作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `changePassword` | PATCH /api/v1/me/password | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `getMySecurity` | GET /api/v1/me/security | 取得（me）— 2段階認証を設定する／パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-308 |
-| `createMyWorkspace` | POST /api/v1/me/workspaces | 作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人のテナン | F1 | 作った |  |
 | `listAiConnections` | GET /api/v1/ai-connections | 取得（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
 | `revokeAiConnection` | DELETE /api/v1/ai-connections/:id | 削除（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
 | `listAuditEvents` | GET /api/v1/audit_events | 取得（audit_events）— 会社の記録を新しい順に読む（札・人・チケット・期間で絞る・50 件ずつ。会社全体は管理者・マネージャーは自分のグループの分） | F10 | 作った | K-823 |
@@ -296,7 +305,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `listOpsPwned` | GET /api/v1/ops/pwned | 取得（security_events）— 照合が使えなかった登録の会社を新しい順に見る（日時・ワークスペース・人・件数。確かめていない会社だけ） | F12 | 作った | K-72,K-995 |
 | `ackOpsPwnedPending` | POST /api/v1/ops/pwned/pending/ack | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件数・一覧 | F12 | 作った | K-72,K-1110 |
 | `getOpsShell` | GET /api/v1/ops/shell | 取得（ops）— 各ワークスペースの様子を見る（気にかける） | F12 | 作った | K-963 |
-| `listOpsTemplates` | GET /api/v1/ops/templates | 取得（distributions）— 運営のひな形（種別・状態・項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数） | F12 | 作った | K-72,K-992 |
+| `listOpsTemplates` | GET /api/v1/ops/templates | 取得（distributions）— 運営のひな形（種別・状態・追加項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数） | F12 | 作った | K-72,K-992 |
 | `getOpsTemplate` | GET /api/v1/ops/templates/:id | 取得（ops）— ひな形（層・マスタ）を作って配る | F12 | 作った | K-72,K-992 |
 | `releaseOpsTemplate` | POST /api/v1/ops/templates/:id/versions | 作成・実行（ops）— ひな形（層・マスタ）を作って配る | F12 | 作った | K-72,K-1010 |
 | `listOpsWorkspaces` | GET /api/v1/ops/workspaces | 取得（tenants）— 全社の一覧（名前・管理者のメールで探す・気にかける／止めている／やめる手続き中・プランで絞る・数と種類だけ。上の数は getOpsShell） | F12 | 作った | K-963 |
@@ -319,7 +328,6 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `listWorkspacePlans` | GET /api/v1/workspace/plans | 取得（workspace）— プラン・利用量・請求書を見る | F12 | 作った | K-72,K-961 |
 | `getInvitation` | GET /api/v1/auth/invitations/:token | 取得（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った | K-331 |
 | `requestInvitationResend` | POST /api/v1/auth/invitations/:token/resend-request | 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った | K-334 |
-| `acceptMyInvitation` | POST /api/v1/me/invitations/:id/accept | 作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った |  |
 | `setBridgeBrowser` | POST /api/v1/bridge/browser | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-366 |
 | `claimPairingCode` | POST /api/v1/bridge/claim | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57 |
 | `reportCredentialCheck` | POST /api/v1/bridge/credentials/:id/check-result | 作成・実行（bridge）— 設定（ログイン情報・API キー・決まった値）を整える | F3 | 作った | K-355 |
@@ -329,6 +337,10 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `revokeMyDevice` | DELETE /api/v1/bridge/devices/:id | 削除（bridge）— 自分の PC をつなぐ | F3 | 作った | K-362 |
 | `checkMyDeviceBrowser` | POST /api/v1/bridge/devices/:id/browser-check | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-365 |
 | `askDeviceProbe` | POST /api/v1/bridge/devices/:id/probe | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
+| `getBridgeEmbeddingModel` | GET /api/v1/bridge/embedding-model | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
+| `takeEmbeddingQueries` | POST /api/v1/bridge/embedding-queries/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
+| `putTicketEmbedding` | POST /api/v1/bridge/embeddings | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
+| `takeEmbeddingTargets` | POST /api/v1/bridge/embeddings/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
 | `sendHeartbeat` | POST /api/v1/bridge/heartbeat | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `createPairingCode` | POST /api/v1/bridge/pairing-codes | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1512 |
 | `reportProbeResult` | POST /api/v1/bridge/probes/:id/result | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
@@ -349,7 +361,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `listMembers` | GET /api/v1/members | 取得（members）— 振り分ける（責任者・期限・分類・親）。AI と相談しても | F4 | 契約だけ（501） | K-60 |
 | `updateTestSpec` | PATCH /api/v1/test_specs/:id | 更新（test_specs）— テスト仕様を作る（AI の案・抜けの点検・種類と型を確か | F4 | 作った | K-435 |
 | `deleteTestSpec` | DELETE /api/v1/test_specs/:id | 削除（test_specs）— テスト仕様を作る（AI の案・抜けの点検・種類と型を確か | F4 | 作った | K-435 |
-| `listTicketFields` | GET /api/v1/ticket-fields | 取得（custom_fields）— その種別で出す会社の項目を並びの順に見る（型・必須・説明・選択肢） | F4 | 作った | K-563 |
+| `listTicketFields` | GET /api/v1/ticket-fields | 取得（custom_fields）— その種別で出す追加項目を並びの順に見る（型・必須・説明・選択肢） | F4 | 作った | K-563 |
 | `startDraftConversation` | POST /api/v1/ticket_draft_conversations | 作成・実行（ticket_draft_conversations）— 自分の AI に指示する・相談する（会話・添付・許可・成／チケットを作る（画面で・下書きから） | F4,F5 | 作った | K-61,K-774 |
 | `adoptDraftConversation` | POST /api/v1/ticket_draft_conversations/:id/adopt | 作成・実行（ticket_draft_conversations）— 自分の AI に指示する・相談する（会話・添付・許可・成／チケットを作る（画面で・下書きから） | F4,F5 | 契約だけ（501） | K-61,K-776 |
 | `sendDraftMessage` | POST /api/v1/ticket_draft_conversations/:id/messages | 作成・実行（ticket_draft_conversations）— 自分の AI に指示する・相談する（会話・添付・許可・成／チケットを作る（画面で・下書きから） | F4,F5 | 作った | K-61,K-774 |
@@ -359,7 +371,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `listTicketKinds` | GET /api/v1/ticket_kinds | 取得（ticket_kinds）— 振り分ける（責任者・期限・分類・親）。AI と相談しても | F4 | 作った | K-60 |
 | `deleteTicketLink` | DELETE /api/v1/ticket_links/:id | 削除（ticket_links）— 振り分ける（責任者・期限・分類・親）。AI と相談しても | F4 | 作った | K-59,K-441 |
 | `listTicketStages` | GET /api/v1/ticket_stages | 取得（ticket_stages）— 振り分ける（責任者・期限・分類・親）。AI と相談しても | F4 | 作った | K-705 |
-| `listTickets` | GET /api/v1/tickets | 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・期限 | F4,F7 | 作った | K-92 |
+| `listTickets` | GET /api/v1/tickets | 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id | F4,F7 | 作った | K-92 |
 | `getTicket` | GET /api/v1/tickets/:id | 取得（tickets）— チケットの中身（区画）を書く・直す | F4 | 作った | K-60 |
 | `updateTicket` | PATCH /api/v1/tickets/:id | 更新（tickets）— 振り分ける（責任者・期限・分類・親）。AI と相談しても／期限間近・炎・詰まりを片付ける | F4,F6,F7 | 作った | K-387 |
 | `applyTicketAgentProposal` | POST /api/v1/tickets/:id/agent-session/apply | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | F4 | 契約だけ（501） | K-59 |
@@ -391,7 +403,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `withdrawApproval` | POST /api/v1/approvals/:id/withdraw | 作成・実行（approvals）— AI を止める・承認を取り下げる | F5 | 作った | K-61,K-733 |
 | `bulkApprove` | POST /api/v1/approvals/bulk | 作成・実行（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-61,K-768 |
 | `previewBulkApproval` | POST /api/v1/approvals/bulk/preview | 作成・実行（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-61,K-768 |
-| `listApprovalHistory` | GET /api/v1/approvals/history | 取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決めと期間で絞る・取り下げられるかの印） | F5 | 作った | K-61,K-750 |
+| `listApprovalHistory` | GET /api/v1/approvals/history | 取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決め・期間・チケットで絞る・取り下げられるかの印） | F5 | 作った | K-61,K-750 |
 | `listApprovalQueue` | GET /api/v1/approvals/queue | 取得（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-161 |
 | `getFileForBridge` | GET /api/v1/bridge/files/:ref | 取得（bridge）— AI に任せる | F5 | 作った | K-761 |
 | `reportBrowserState` | POST /api/v1/bridge/jobs/:id/browser | 作成・実行（bridge）— AI に任せる | F5 | 作った | K-761 |
@@ -434,8 +446,6 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `createSavedView` | POST /api/v1/saved_views | 作成・実行（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-67,K-475 |
 | `updateSavedView` | PATCH /api/v1/saved_views/:id | 更新（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-476 |
 | `deleteSavedView` | DELETE /api/v1/saved_views/:id | 削除（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-476 |
-| `setScopeFavorite` | PUT /api/v1/scopes/:id/favorite | 置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った |  |
-| `unsetScopeFavorite` | DELETE /api/v1/scopes/:id/favorite | 削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った |  |
 | `getScopeOverview` | GET /api/v1/scopes/:id/overview | 取得（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-67,K-477 |
 | `search` | GET /api/v1/search | 取得（search）— 探す（チケット・決定・自分の会話・ナレッジのページ）。種類ごとに上位の分だけ。総数・続きは返さない | F7 | 作った | K-468 |
 | `getShell` | GET /api/v1/shell | 取得（shell）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-465 |
@@ -475,31 +485,31 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `requestKnowledgeRaise` | POST /api/v1/knowledge_pages/:id/raise | 作成・実行（knowledge_pages）— ナレッジを上の棚に上げる・グループを選んで共有する・写し | F9 | 作った | K-687 |
 | `listKnowledgeVersions` | GET /api/v1/knowledge_pages/:id/versions | 取得（knowledge_page_versions）— ページの公開した版を新しい順に見る | F9 | 作った | K-677 |
 | `getKnowledgePageVersion` | GET /api/v1/knowledge_pages/:id/versions/:v | 取得（knowledge_pages）— ナレッジのページを書く・直す（会社・グループ・自分の棚。 | F9 | 作った | K-677 |
-| `listTicketFieldMaster` | GET /api/v1/ticket-field-master | 取得（custom_fields）— 会社の項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数） | F9 | 作った | K-706 |
-| `createTicketField` | POST /api/v1/ticket-fields | 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-706 |
-| `updateTicketField` | PATCH /api/v1/ticket-fields/:id | 更新（ticket-fields）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-717 |
-| `deleteTicketField` | DELETE /api/v1/ticket-fields/:id | 削除（ticket-fields）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-717 |
-| `reorderTicketFields` | POST /api/v1/ticket-fields/order | 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-717 |
-| `createTicketKind` | POST /api/v1/ticket_kinds | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-704 |
-| `updateTicketKind` | PATCH /api/v1/ticket_kinds/:id | 更新（ticket_kinds）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-704 |
-| `deleteTicketKind` | DELETE /api/v1/ticket_kinds/:id | 削除（ticket_kinds）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-704 |
-| `reorderTicketKinds` | POST /api/v1/ticket_kinds/order | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目） | F9 | 契約だけ（501） | K-704 |
+| `listTicketFieldMaster` | GET /api/v1/ticket-field-master | 取得（custom_fields）— 追加項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数） | F9 | 作った | K-706 |
+| `createTicketField` | POST /api/v1/ticket-fields | 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-706 |
+| `updateTicketField` | PATCH /api/v1/ticket-fields/:id | 更新（ticket-fields）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-717 |
+| `deleteTicketField` | DELETE /api/v1/ticket-fields/:id | 削除（ticket-fields）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-717 |
+| `reorderTicketFields` | POST /api/v1/ticket-fields/order | 作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-717 |
+| `createTicketKind` | POST /api/v1/ticket_kinds | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目） | F9 | 契約だけ（501） | K-704 |
+| `updateTicketKind` | PATCH /api/v1/ticket_kinds/:id | 更新（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目） | F9 | 契約だけ（501） | K-704 |
+| `deleteTicketKind` | DELETE /api/v1/ticket_kinds/:id | 削除（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目） | F9 | 契約だけ（501） | K-704 |
+| `reorderTicketKinds` | POST /api/v1/ticket_kinds/order | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目） | F9 | 契約だけ（501） | K-704 |
 | `listKindTemplateUpdates` | GET /api/v1/ticket_kinds/template-updates | 取得（tenant_distributions）— 会社に届いていて、まだ選んでいないひな形の新しい版と、手を付けていない所の差を見る | F9 | 契約だけ（501） | K-993 |
 | `applyKindTemplateUpdate` | POST /api/v1/ticket_kinds/template-updates/:id/apply | 作成・実行（ticket_kinds）— ひな形の新しい版を取り込む | F9 | 契約だけ（501） | K-993 |
-| `listTicketMilestones` | GET /api/v1/ticket_milestones | 取得（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1490 |
-| `createTicketMilestone` | POST /api/v1/ticket_milestones | 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1491 |
-| `updateTicketMilestone` | PATCH /api/v1/ticket_milestones/:id | 更新（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1491 |
-| `deleteTicketMilestone` | DELETE /api/v1/ticket_milestones/:id | 削除（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1491 |
-| `reorderTicketMilestones` | POST /api/v1/ticket_milestones/order | 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1491 |
-| `listTicketPriorities` | GET /api/v1/ticket_priorities | 取得（ticket_priorities）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1422 |
-| `createTicketPriority` | POST /api/v1/ticket_priorities | 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1423 |
-| `updateTicketPriority` | PATCH /api/v1/ticket_priorities/:id | 更新（ticket_priorities）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1423 |
-| `deleteTicketPriority` | DELETE /api/v1/ticket_priorities/:id | 削除（ticket_priorities）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1423 |
-| `reorderTicketPriorities` | POST /api/v1/ticket_priorities/order | 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-1423 |
-| `createTicketStage` | POST /api/v1/ticket_stages | 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-705 |
-| `updateTicketStage` | PATCH /api/v1/ticket_stages/:id | 更新（ticket_stages）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-705 |
-| `deleteTicketStage` | DELETE /api/v1/ticket_stages/:id | 削除（ticket_stages）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-705 |
-| `reorderTicketStages` | POST /api/v1/ticket_stages/order | 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目） | F9 | 作った | K-705 |
+| `listTicketMilestones` | GET /api/v1/ticket_milestones | 取得（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1490 |
+| `createTicketMilestone` | POST /api/v1/ticket_milestones | 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1491 |
+| `updateTicketMilestone` | PATCH /api/v1/ticket_milestones/:id | 更新（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1491 |
+| `deleteTicketMilestone` | DELETE /api/v1/ticket_milestones/:id | 削除（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1491 |
+| `reorderTicketMilestones` | POST /api/v1/ticket_milestones/order | 作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1491 |
+| `listTicketPriorities` | GET /api/v1/ticket_priorities | 取得（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1422 |
+| `createTicketPriority` | POST /api/v1/ticket_priorities | 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1423 |
+| `updateTicketPriority` | PATCH /api/v1/ticket_priorities/:id | 更新（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1423 |
+| `deleteTicketPriority` | DELETE /api/v1/ticket_priorities/:id | 削除（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1423 |
+| `reorderTicketPriorities` | POST /api/v1/ticket_priorities/order | 作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-1423 |
+| `createTicketStage` | POST /api/v1/ticket_stages | 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-705 |
+| `updateTicketStage` | PATCH /api/v1/ticket_stages/:id | 更新（ticket_stages）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-705 |
+| `deleteTicketStage` | DELETE /api/v1/ticket_stages/:id | 削除（ticket_stages）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-705 |
+| `reorderTicketStages` | POST /api/v1/ticket_stages/order | 作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目） | F9 | 作った | K-705 |
 | `restoreArtifactVersion` | POST /api/v1/artifact_versions/:id/restore | 作成・実行（artifact_versions）— 自分のAIの返事を成果物に書き出し、会話の横で開いて直す | （後のフェーズ） | 契約だけ（501） | K-73 |
 | `updateArtifact` | PATCH /api/v1/artifacts/:id | 更新（artifacts）— 自分のAIの返事を成果物に書き出し、会話の横で開いて直す | （後のフェーズ） | 契約だけ（501） | K-73 |
 | `putArtifactFromBridge` | POST /api/v1/bridge/jobs/:id/artifacts | 作成・実行（bridge）— 自分のAIの返事を成果物に書き出し、会話の横で開いて直す | （後のフェーズ） | 契約だけ（501） | K-73 |
@@ -580,9 +590,10 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `LEGAL_MAIL_PROVIDER` | 既定は無い（事実と違う名前を出さない）。空のままだと文面のページは「文面を準備しています」を出す。本番の値は K-85・K-86 で決める |
 | `LEGAL_SECRETS_PROVIDER` | 既定は無い（事実と違う名前を出さない）。空のままだと文面のページは「文面を準備しています」を出す。本番の値は K-85・K-86 で決める |
 | `LEGAL_STORAGE_PROVIDER` | 既定は無い（事実と違う名前を出さない）。空のままだと文面のページは「文面を準備しています」を出す。本番の値は K-85・K-86 で決める |
-| `MAIL_SUPPRESS_PREFIX` | staging／本番では空のまま（必ず送る） |
+| `MAIL_SUPPRESS_PREFIX` | 本番は空のまま（必ず送る）・staging は `delivered+`（試験の宛先だけ送らず箱に残す・D-140.5・D-140.1 を改めた 2026-12-23） |
 | `BRIDGE_RELEASE_DIR` | 作った Bridge のインストーラを手元のフォルダから配る（開発だけ。staging／本番は空にして BRIDGE_RELEASE_BASE の置き場から配る） |
 | `BRIDGE_RELEASE_BASE` | 空＝まだ配布していない（画面は「まだ配布していません」と言い、自動更新も見に行かない） |
+| `BRIDGE_MODEL_BASE` | 空＝まだ配っていない（本人の PC は埋め込みを作らず、探す口は言葉の検索だけ）。配るファイルの名前と指紋は表 embedding_models の行が持つ |
 | `KANAME_EDGE_SECRET` | 画面と口の両方のプロジェクトに同じ値をサーバーだけの環境変数で入れる（NEXT_PUBLIC にしない）。空なら写した頭を消すだけ。値は K-263 で入れる |
 | `KANAME_EDGE_ECHO` | 確かめの口 GET /api/edge/echo を開く（1 で開く）。staging の確かめ（scripts/ci/staging_edge_check.py）の間だけ。本番には入れない |
 | `BILLING_TERMS` | 請求書の画面の支払い条件（K-958）。空なら「請求書払い ・ 月末締め 翌月 1 日に出す ・ 月末払い」 |
@@ -608,6 +619,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `@fontsource-variable/noto-sans-jp` | 記録にある名前のまま |
 | `@hono/node-server` | API を Node で動かす |
 | `@hookform/resolvers` | 入力の形を Zod で確かめる |
+| `@huggingface/transformers` | 本人の PC（Bridge）で検索の埋め込みを作る（Ruri v3 の ONNX を onnxruntime-node で動かす・駄目なら WASM・K-1613） |
 | `@playwright/mcp` | 記録にある名前のまま |
 | `@playwright/test` | 実ブラウザの試験 |
 | `@svar-ui/react-gantt` | 記録にある名前のまま |

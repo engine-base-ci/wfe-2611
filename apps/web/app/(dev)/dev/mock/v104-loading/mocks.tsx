@@ -9,6 +9,7 @@
 import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { LoadingBody, Shell, SkelBar, Toaster, type Crumb, type ShellProps } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { MembersBody, WsHead, WsSub } from "@/features/F10/invite/views";
 import { GUEST_SUB, GUEST_TITLE, Tabs as MemberTabs } from "@/features/F10/invite/members-page";
 import { MembersPage as MembersMain } from "@/features/F10/members/views";
@@ -22,6 +23,7 @@ import "@/features/F4/create-ticket/ticket-detail.css";
 import { ListSearch, ListTools } from "@/features/F4/ticket-list/list-filter";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
+import { SAMPLE_STAGES } from "@/features/F4/ticket-list/sample-masters";
 import "@/features/F4/ticket-list/ticket-list.css";
 import { COLUMNS, GROUPS, GROUP_ROWS, NOOP } from "@/features/F7/saved/sample";
 import type { Theme } from "@/lib/theme";
@@ -113,9 +115,9 @@ function ListHead({ scope = "group" }: { scope?: "group" | "pending" | "mine" })
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
         {scope === "group" ? (
-          <span className="k-list-scope-mark" data-tone="teal" aria-hidden="true">
+          <GroupMark color="teal" className="k-list-scope-mark">
             EG
-          </span>
+          </GroupMark>
         ) : null}
         {scope === "pending" ? (
           <h1 id="tickets-title" aria-label="読み込んでいます">
@@ -206,7 +208,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <div className="k-list-body">
               <section className="k-list-main" aria-labelledby="tickets-title">
                 {/* 打った字（請求）が欄に見える形。薄くするのは答えの表だけで、表の上の道具は薄くしない（押せる物を使えない形に見せない） */}
-                <ListSearch onQuery={NOOP} query="請求" />
+                <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} query="請求" />
                 <div className="k-list-panel">
                   <ListTools columns={{ visible: COLUMNS, toggle: NOOP, reset: NOOP }} />
                   <ListTable
@@ -257,7 +259,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <ListHead scope="pending" />
             <div className="k-list-body">
               <section className="k-list-main" aria-labelledby="tickets-title">
-                <ListSearch onQuery={NOOP} />
+                <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} />
                 <LoadingBody shape="table" />
               </section>
             </div>
@@ -271,7 +273,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <ListHead />
             <div className="k-list-body">
               <section className="k-list-main" aria-labelledby="tickets-title">
-                <ListSearch onQuery={NOOP} />
+                <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} />
                 <LoadingBody shape="table" />
               </section>
             </div>

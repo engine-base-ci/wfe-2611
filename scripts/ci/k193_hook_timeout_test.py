@@ -192,21 +192,5 @@ class NoteTest(unittest.TestCase):
         self.assertEqual((rc, [ln for ln in out.splitlines() if MARK in ln]), (0, []), out)
 
 
-class WorkflowTest(unittest.TestCase):
-    def test_K193_HT_008_note_step_runs_on_failure(self) -> None:
-        lines = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8").splitlines()
-        at = [i for i, ln in enumerate(lines) if "hook_timeout.py note " in ln]
-        self.assertGreaterEqual(len(at), 3, "unit の各組・spec・database に 1 つずつ")
-        for i in at:
-            step = "\n".join(lines[max(0, i - 4): i + 1])   # その段の name・if・run
-            self.assertRegex(step, r"if:\s*\$\{\{[^}]*failure\(\)[^}]*\}\}", f"{i + 1} 行目の段は赤のときだけ流す")
-        # spec の組：層の棚卸し（G27）の出力を置き場に写し（終わりの値は保つ）、見分けの段がその置き場も読む
-        g27 = [ln for ln in lines if "layer_audit.py --run" in ln]
-        self.assertEqual(len(g27), 1)
-        self.assertIn("gate-logs/g27.log", g27[0])
-        self.assertIn("pipefail", g27[0])
-        self.assertTrue(any("gate-logs" in lines[i] for i in at), "見分けの段が写しの置き場を読む")
-
-
 if __name__ == "__main__":
     unittest.main(verbosity=2)

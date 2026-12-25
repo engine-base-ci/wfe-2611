@@ -1,7 +1,7 @@
 // K-806「グループを直す・並びを替える・層の名前と並びを直す小窓を口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の gr-edit・gr-order・gr-layers（本番と同じ部品 features/F10/members/group-dialogs.tsx・代表 OK 2026-11-22）。
 //   入口（各グループの見出しの右の「直す」・頭の「＋ グループ」の隣の「並びを替える」・グループを足す小窓の層 ▾ の中の「層の名前と並びを直す」）は D-154.53 の置き場で、下絵にも在る。
-//   色は画面のトークンの tone の鍵（teal・plum・indigo・amber・coral・sage）で送り・読む（K-802）。
+//   色は選べる色 16 の鍵で送り・読む（K-802・K-1626）。
 //   ログイン・外枠・役は本物。並び（getWorkspaceMembers）・グループと層の一覧（listScopes・listLayers）・グループを直す（updateScope・K-804）・層を直す（updateLayer・K-803）だけを
 //   網の手前で差し替える（f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -246,7 +246,7 @@ test("K806-UI-003 直して保存：名前だけ直すと体は { name }（変�
   await expect.poll(() => mk.last("updateScope")?.body).toEqual({ name: "営業企画" });
   await expect.poll(() => mk.count("members")).toBe(2);
   await editBtn(page, "受託開発").click();
-  await d.getByRole("radio", { name: "朱", exact: true }).click();
+  await d.getByRole("radio", { name: "珊瑚", exact: true }).click();
   await pick(page, d.getByRole("combobox", { name: "マネージャー", exact: true }), "高本 聖斗");
   await save(d).click();
   await expect(d).toHaveCount(0);

@@ -54,7 +54,8 @@ async function ticketWith(
   o: { assignee?: Person; ai?: boolean; done?: boolean; scope?: string; by?: Person } = {},
 ) {
   const t = await make(w, { assignee: o.assignee, scope: o.scope, by: o.by });
-  await setCols(f, t.id, { due_on: due, ...(o.ai ? { delegated_to_clone: true } : {}) });
+  // 作る口は開始日に登録日を入れる（K-1605）。過ぎた期限を直に置く準備では開始日も空にする（表の check start_on <= due_on）
+  await setCols(f, t.id, { due_on: due, start_on: null, ...(o.ai ? { delegated_to_clone: true } : {}) });
   if (o.done) await setStage(f, t.id, "done");
   return t.id;
 }

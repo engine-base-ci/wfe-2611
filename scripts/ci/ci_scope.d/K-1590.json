@@ -1,0 +1,14 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "scripts/ci/ci_select.mjs",
+    ".github/workflows/ci.yml",
+    ".github/ci/new-ci/pg-up.sh"
+   ],
+   "tests": [
+    "apps/web/test/k1590-ci-two-stage.test.ts"
+   ]
+  }
+ ]
+}

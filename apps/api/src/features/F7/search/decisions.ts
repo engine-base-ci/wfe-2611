@@ -39,5 +39,6 @@ export const searchDecisions: Searcher = async (cl, input) => {
     title: r.title,
     snippet: `${r.number}・${r.ticket_title}`,
     url: `/tickets/${r.ticket_id}#sec-decisions`,
+    color_key: null,
   }));
 };

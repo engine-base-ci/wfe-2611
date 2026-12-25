@@ -194,7 +194,7 @@ test("K251-UI-009 もっと見るが失敗：読んだ 50 件は残り「もう�
   });
   await open(page);
   await page.getByRole("button", { name: "もっと見る" }).click();
-  const again = page.getByRole("button", { name: "もう一度" });
+  const again = page.getByRole("button", { name: "もう一度", exact: true });
   await expect(again).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(50);
   fail = false;
@@ -256,11 +256,11 @@ for (const [status, msg] of [
     await expect(page.getByText("まだチケットはありません")).toHaveCount(0);
     if (status === 503) {
       // メンテナンス（E-PAGE-004）の一手は「いまの様子を見る」だけで、「もう一度」は出さない
-      await expect(page.getByRole("button", { name: "もう一度" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "もう一度", exact: true })).toHaveCount(0);
       return;
     }
     fail = false;
-    await page.getByRole("button", { name: "もう一度" }).click();
+    await page.getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(rowsOf(page)).toHaveCount(2);
   });
 }
@@ -609,6 +609,8 @@ test("K251-UI-030 幅 375：一番下までスクロールしても、一覧（?
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return at !== null && (at === e || e.contains(at));
     });
+  // K-1594：一覧は親子の木が既定（全部読む・「もっと見る」は無い）。ここは「まとめる＝なし」（前の平らな一覧・50 件ずつ）を見る
+  await page.addInitScript(() => window.localStorage.setItem("kaname.ticket-list.group", "none"));
   await mockList(page, { list: () => ok(items(50), { next_cursor: "c1" }) });
   await open(page, "/tickets?view=all", 375);
   await expect(rowsOf(page)).toHaveCount(50);
@@ -864,7 +866,9 @@ test("K251-UI-039 一覧（?view=all）を直に開いて 0 件：会社に 0 �
   await page.waitForLoadState("networkidle");
   await expect.poll(() => m.listCalls).toHaveLength(1);
   await expect.poll(() => m.listCalls[0]?.get("view")).toBe("all");
+  // K-1675：一覧は親子の木が既定で、最初の 50 行だけを読む（0 件なら 1 回で終わる）
   await expect.poll(() => m.listCalls[0]?.get("limit")).toBe("50");
+  await expect.poll(() => m.listCalls[0]?.get("tree")).toBe("true");
 });
 
 test("K251-UI-040 一覧（?view=all）の表示設定の箱：名前は「一覧の見え方」で、表に出す列の 9 つのチェックだけ。自分に関わるものの項目（上の数字など）は無い", async ({
@@ -984,4 +988,36 @@ test("K251-UI-038 本人の名前を読めない（自分の情報の口が 500�
   await expect(side.getByRole("heading", { name: /^AI のいま/ })).toBeVisible();
   for (const h of await side.getByRole("heading").allInnerTexts()) expect(h.startsWith("のAI"), h).toBe(false);
   await expect(side.getByRole("region", { name: /^のAI/ })).toHaveCount(0);
+});
+
+test("K1903-UI-016 表示設定の箱は、低い画面（高さ 480）でも画面の下の端を越えない：箱の中だけが流れ（overflow-y: auto・送りを後ろへ渡さない）、箱を最後まで送っても後ろの本文は流れない", async ({
+  page,
+}) => {
+  await mockList(page);
+  await open(page);
+  await expect(rowsOf(page)).toHaveCount(3);
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await page.getByRole("button", { name: "表示設定" }).click();
+  const box = page.getByRole("dialog", { name: "自分に関わるものの見え方" });
+  await expect(box).toBeVisible();
+  const at = await box.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return {
+      bottom: r.bottom,
+      overflowY: cs.overflowY,
+      chain: cs.overscrollBehaviorY,
+      flows: el.scrollHeight > el.clientHeight,
+    };
+  });
+  expect(at.bottom).toBeLessThanOrEqual(480);
+  expect([at.overflowY, at.chain]).toEqual(["auto", "contain"]);
+  expect(at.flows).toBe(true);
+  const main = page.locator(".k-list-body > .k-list-main").first();
+  const before = await main.evaluate((el) => el.scrollTop);
+  await box.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  expect(await box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await main.evaluate((el) => el.scrollTop)).toBe(before);
 });

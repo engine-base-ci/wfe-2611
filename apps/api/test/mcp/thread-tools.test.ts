@@ -76,7 +76,6 @@ const T = "0b6f3a52-8f4e-4c1a-9d39-2f1e5c7a9b10";
 const M = "5d2c9e14-7a3b-4f60-8e21-6c4b1a9d0e33";
 const D = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 const P1 = "1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9";
-const P2 = "2a3b4c5d-6e7f-4809-9a1b-2c3d4e5f6a7b";
 
 // 表（チケットの「道具の表」）：名前・呼ぶ口・まとまり・読むだけ・戻せない・必須の引数・欄
 const TABLE: [string, string, string, boolean, boolean, string[], string[]][] = [
@@ -96,7 +95,7 @@ const TABLE: [string, string, string, boolean, boolean, string[], string[]][] = 
     false,
     false,
     ["body", "ticket_id"],
-    ["body", "mention_member_ids", "notify_member_ids", "quote_of_id", "ticket_id"],
+    ["body", "mention_member_ids", "quote_of_id", "ticket_id"],
   ],
   [
     "update_ticket_message",
@@ -192,7 +191,7 @@ describe("K-1528 道具の定義", () => {
     ]);
   });
 
-  it("K1528-UNIT-005 post_ticket_message の run：体は本文・@・知らせる人・引用の渡した欄だけ（無い欄は鍵ごと入れない）", async () => {
+  it("K1528-UNIT-005 post_ticket_message の run：体は本文・@・引用の渡した欄だけ（無い欄は鍵ごと入れない）", async () => {
     expect((await runOf("post_ticket_message", { ticket_id: T, body: "確認お願いします" })).calls).toEqual([
       ["createTicketMessage", { params: { id: T }, body: { body: "確認お願いします" } }],
     ]);
@@ -200,7 +199,6 @@ describe("K-1528 道具の定義", () => {
       ticket_id: T,
       body: "@佐藤 見てください",
       mention_member_ids: [P1],
-      notify_member_ids: [P2],
       quote_of_id: M,
     });
     expect(calls).toEqual([
@@ -208,7 +206,7 @@ describe("K-1528 道具の定義", () => {
         "createTicketMessage",
         {
           params: { id: T },
-          body: { body: "@佐藤 見てください", mention_member_ids: [P1], notify_member_ids: [P2], quote_of_id: M },
+          body: { body: "@佐藤 見てください", mention_member_ids: [P1], quote_of_id: M },
         },
       ],
     ]);

@@ -27,5 +27,6 @@ export const searchConversations: Searcher = async (cl, input) => {
     title: r.title,
     snippet: r.hit ?? "",
     url: `/ai/talk?c=${r.id}`,
+    color_key: null,
   }));
 };

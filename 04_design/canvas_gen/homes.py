@@ -39,7 +39,7 @@ dr = ('<div style="display: flex; align-items: center; gap: 10px; padding: 14px 
   + mem("高", "#6B5B99", "高本 聖斗（自分）", "", "高本のAI ・ 実行 OK ・ 1 件 実行中", "7 件")
   + mem("鈴", "#2F4B7C", "鈴木 一郎", "", "鈴木のAI ・ 実行 OK ・ 確認で直し中", "4 件")
   + mem("田", "#7E570D", "田中 美咲", "", "田中のAI ・ PC がつながっていない", "2 件")
-  + '<div style="margin-top: 14px; background: #F7F8FA; border-radius: 8px; padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px"><b style="font-weight: 500">このグループで決まっていること</b><span style="color: %s">種別：タスク・課題・QA・会議 ・ 分類 6 ・ 節目 4</span><span style="color: %s">承認：100 万円を超える見積はマネージャーへ回す</span><span style="color: %s">層「営業」の守ること 1 ・ やり方 2 が全員の分身に効く</span><a href="#">決まりを開く →</a></div>' % (MUTED, MUTED, MUTED)
+  + '<div style="margin-top: 14px; background: #F7F8FA; border-radius: 8px; padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px"><b style="font-weight: 500">このグループで決まっていること</b><span style="color: %s">種別：タスク・課題・QA・会議 ・ 分類 6 ・ マイルストーン 4</span><span style="color: %s">承認：100 万円を超える見積はマネージャーへ回す</span><span style="color: %s">層「営業」の守ること 1 ・ やり方 2 が全員の分身に効く</span><a href="#">決まりを開く →</a></div>' % (MUTED, MUTED, MUTED)
   + '<div style="font-size: 11px; color: %s; margin-top: 10px">メンバーを足す・外す・マネージャーにするのは、マネージャーと管理者だけ</div></div>' % MUTED)
 save("OvGroup.dc.html", "グループのメンバーと決まり", drawer(O, dr, 520, "グループのメンバーと決まり"))
 # 3 自分のメニュー（右上）

@@ -1,4 +1,4 @@
--- 20261226000300 グループのお気に入り（K-1918・契約の口 setScopeFavorite・unsetScopeFavorite・D-192.13）
+-- 20261226000300 グループのお気に入り（K-1918・契約の口 setScopeFavorite・unsetScopeFavorite・D-192.16）
 --
 -- app.scope_favorites：人ごと・グループごとの印（自分だけの物・ほかの人には見えない）。アプリの役は直に触れない（前例 app.ticket_thread_seen）
 -- 関数（security definer・public から外し kaname_app に渡す）：

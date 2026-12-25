@@ -3,7 +3,7 @@
 //   1. 確認項目がちょうど 0 件（getTicket の spec_count === 0）なら、任せる口を呼ばずに小窓を開く。1 件以上・null・無い（前の口）は空の体 {} で口を呼ぶ（口が最後の砦・K-565）。
 //      数は器 ticketKey の新しい値。読み直しの途中・古い印なら待つ（K-1569）
 //   2. 小窓の「理由を書いて任せる」→ 体 { no_spec_reason: <前後の空白を落とした理由> } で同じ口を呼ぶ
-//   3. 口の答え：201 は閉じて実行へ。409 E-CONF-020（画面は 1 件と思っていたが口は 0 件）は小窓を開き詳細を読み直す。
+//   3. 口の答え：201 は閉じて実行へ（やり取りも読み直す・任せた口が「守る物」の行を書くため）。409 E-CONF-020（画面は 1 件と思っていたが口は 0 件）は小窓を開き詳細を読み直す。
 //      409 E-CONF-013（もう走っている）・E-CONF-014（任せられない段）は小窓を閉じて帯に知らせ。それ以外は、小窓から送ったなら小窓の中に、
 //      そうでなければ帯に知らせ（429 は待つ秒数の間押せない）。401 は入り直し（共通の扱い）
 //   流れの状態は頁の中の store（チケット id ごと）に置き、題の行のボタン（delegate-act.tsx）と帯（delegate-band.tsx の小窓と知らせ）が同じ物を読む。
@@ -16,6 +16,7 @@ import { errorCodeOf } from "@/components/k/error-of";
 import { readTicket, ticketKey } from "@/features/F5/approve-complete/band";
 import { call } from "@/lib/api/call";
 import { fetchLatest } from "@/lib/api/fetch-latest";
+import { timelineKey } from "@/features/F6/thread/use-timeline";
 import { fetchRuns } from "./use-run";
 
 /** 理由の字数の上限（口の契約と同じ・K-565） */
@@ -135,7 +136,12 @@ async function send(d: DelegateDeps, reason?: string): Promise<void> {
     const r = await call("delegateTicket", { params: { id }, body, screenId: "tickets" });
     if (r.ok) {
       write(id, { dialog: false, reason: "", dialogNotice: null, notice: null });
-      await d.onRun(String((r.data as { run_id?: string }).run_id ?? ""));
+      // 任せた口は同じ取引でやり取りに「守る物」の行（guard_list・K-702）を書く。やり取りの器は自分で読み直さない（staleTime: Infinity）ので、
+      //   ここで古いにして読み直させる（K716-STG-02：任せた直後のやり取りに「守る物」が出なかった）
+      await Promise.all([
+        d.onRun(String((r.data as { run_id?: string }).run_id ?? "")),
+        d.qc.invalidateQueries({ queryKey: timelineKey(id) }),
+      ]);
       return;
     }
     if (r.status === 401) return; // 入り直しへ（共通の扱い・戻る先にこのチケット）

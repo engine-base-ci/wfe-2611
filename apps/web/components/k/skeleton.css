@@ -40,9 +40,19 @@
 
 /* 頁の読み込み中：見出しは本物の字・中身の所だけ棒 */
 .k-page-loading-body {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--k-s-md);
+  /* 置かれた所の幅いっぱい（K-1576）：横に並べる枠（flex・grid）の中でも中身の幅に縮まない。頁の左右の余白（margin）はその内側に残る */
+  min-width: 0;
+  width: -moz-available;
+  width: -webkit-fill-available;
+  width: stretch;
+}
+/* 余白の無い箱の中（帯のすぐ下・縁まで届く箱）に置くときは、頁と同じ余白を自分で持つ */
+.k-page-loading-body[data-inset] {
+  padding: var(--k-s-md) var(--k-s-lg) var(--k-s-lg);
 }
 .k-skel-box {
   box-sizing: border-box;
@@ -54,6 +64,19 @@
   border: var(--k-c-detail-rule-border);
   border-radius: var(--k-r-card);
 }
+/* 枠線のある箱の中に置くとき（skeleton.tsx の place="box"・K-1630）：箱の中に箱を作らない。棒の箱は並びだけを残し、枠線・地・余白を描かない */
+.k-page-loading-body[data-place="box"] .k-skel-box {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+/* 左右の余白を置く側が持つ流れの箱（帯のすぐ下）の中に置くとき（place="flow"・K-1630）：左右の余白を足さない。
+   棒の箱の左右の端が、読み終えた中身の左右の端（置く側の箱の内側）と同じ所に来る。上下は data-inset の決まりのまま */
+.k-page-loading-body[data-inset][data-place="flow"] {
+  padding-inline: 0;
+}
+/* チケットの詳細が入る窓の中に置くとき（place="detail"）の左右と幅は skeleton-place.css（幅 767 以下の決まりを持つので分けてある・K-1630） */
 .k-skel-lines {
   display: flex;
   flex-direction: column;

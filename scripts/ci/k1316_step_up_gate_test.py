@@ -157,8 +157,6 @@ class StepUpShapeGateTest(unittest.TestCase):
         self.assertEqual([x for x in g47 if x.strip()], ["python3 scripts/ci/step_up_shape_gate.py"])
         g65 = (ROOT / "scripts/ci/g65.d/K-1316.txt").read_text(encoding="utf-8").splitlines()
         self.assertEqual([x for x in g65 if x.strip()], ["python3 scripts/ci/k1316_step_up_gate_test.py"])
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        self.assertEqual(wf.count("python3 scripts/ci/step_up_shape_gate.py"), 1)
         deps = (ROOT / "spec-dependencies.yaml").read_text(encoding="utf-8")
         self.assertIn("- file: scripts/ci/step_up_shape_allow.json", deps)
 

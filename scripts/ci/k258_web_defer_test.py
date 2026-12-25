@@ -15,23 +15,14 @@ import re
 import unittest
 
 import yaml
-import sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-WF_PATH = ROOT / ".github" / "workflows" / "v3-gate.yml"
 BUILDER = ROOT / "05_flow" / "build_testplan.py"
 FLOW_CFG = ROOT / "ticket-flow.yaml"
 ME = "python3 scripts/ci/k258_web_defer_test.py"
 
-WF_TEXT = WF_PATH.read_text(encoding="utf-8")
-WF = yaml.safe_load(WF_TEXT)
-JOBS = WF["jobs"]
-ON = WF.get("on", WF.get(True))   # YAML 1.1 は on を真偽に読むことがある
 BUILDER_TEXT = BUILDER.read_text(encoding="utf-8")
-WEB_GATES = ("G48 ", "G59 ", "G70 ")
 
 
 def eval_if(expr: str, *, inputs_web: str, static_web: str, cancelled: bool = False, web_build: str = "success") -> bool:
@@ -56,107 +47,11 @@ def eval_if(expr: str, *, inputs_web: str, static_web: str, cancelled: bool = Fa
     return bool(eval(py, {"__builtins__": {}}, {}))  # noqa: S307 — 上で語を確かめた式だけ
 
 
-def web_if() -> str:
-    return str(JOBS["web"]["if"])
-
-
-class WebInput(unittest.TestCase):
-    def test_K258_CI_001_dispatch_has_web_choice_run_defer_default_run(self):
-        inputs = ON["workflow_dispatch"]["inputs"]
-        self.assertIn("web", inputs, "workflow_dispatch に入力 web がある")
-        web = inputs["web"]
-        self.assertEqual(web.get("type"), "choice")
-        self.assertEqual(list(web.get("options") or []), ["run", "defer"], "選べるのは run と defer の 2 つだけ")
-        self.assertEqual(web.get("default"), "run", "入力を渡さない回・手で押した回は今までどおり流す")
-        desc = str(web.get("description", ""))
-        self.assertIn("defer", desc)
-        self.assertIn("ci.py web", desc, "後回しにした分を流す入口（ticket-flow の ci.py web）を説明に書く")
-        # 前からの入力はそのまま
-        for k in ("scope", "ticket", "base", "target"):
-            self.assertIn(k, inputs)
-        self.assertEqual(inputs["scope"]["default"], "full")
-
-
 class WebIf(unittest.TestCase):
-    def test_K258_CI_002_web_job_if_skips_only_on_defer(self):
-        expr = web_if()
-        self.assertIn("inputs.web != 'defer'", expr.replace('"', "'"))
-        self.assertIn("needs.static.outputs.web == 'true'", expr.replace('"', "'"), "今の条件（範囲の答え）は残す")
-        self.assertIn("!cancelled()", expr, "今の条件（取り消された回は流さない）は残す")
-        # 入力が空（push・入力を持たない回）・run・defer × static の答え
-        self.assertTrue(eval_if(expr, inputs_web="", static_web="true"), "入力が空の回は今までどおり流れる")
-        self.assertTrue(eval_if(expr, inputs_web="run", static_web="true"), "run は流れる")
-        self.assertFalse(eval_if(expr, inputs_web="defer", static_web="true"), "defer の回は流れない")
-        for w in ("", "run", "defer"):
-            with self.subTest(inputs_web=w):
-                self.assertFalse(eval_if(expr, inputs_web=w, static_web="false"), "範囲の外なら入力にかかわらず流れない")
-                self.assertFalse(eval_if(expr, inputs_web=w, static_web="true", cancelled=True), "取り消された回は流れない")
-
     def test_K258_CI_009_reader_refuses_unknown_words(self):
         # 読み手が知らない語を黙って真にしないこと（この試験の土台の確かめ）
         with self.assertRaises(AssertionError):
             eval_if("${{ github.event_name == 'push' }}", inputs_web="", static_web="true")
-
-
-class WebConcurrency(unittest.TestCase):
-    def test_K258_CI_003_web_job_runs_in_parallel_across_runs(self):
-        web = JOBS["web"]
-        self.assertNotIn("concurrency", web, "web の組は回をまたいで同時に走れる（組ごとに使い捨ての VM・番号は VM の中だけ）")
-        self.assertNotIn("kaname-web", WF_TEXT, "kaname-web の group が CI の定義のどこにも無い")
-        # 台は GitHub の使い捨ての台（2026-12-04・前の自分の VM の前提は捨てた・answer=0e6a38cd9b85）。組ごとに新しい台なので同時に走れる
-        self.assertEqual(runner_of(web.get("runs-on")), HOSTED, "組ごとに使い捨ての Linux の台で走る（同時に走れる前提）")
-        # 定義の頭の concurrency（同じ枝の古い回を止める）はそのまま
-        self.assertEqual(WF.get("concurrency"), {"group": "${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress": True})
-        # 古いコメント（Mac の台は 1 台・同時に 1 つだけ）を残さない
-        self.assertNotIn("回をまたいで同時に 1 つだけ", WF_TEXT)
-
-    def test_K258_CI_004_only_web_job_if_reads_inputs_web(self):
-        hits = []
-        for name, job in JOBS.items():
-            if "inputs.web" in str(job.get("if", "")):
-                hits.append(f"{name}.if")
-            if "inputs.web" in str(job.get("env", "")):
-                hits.append(f"{name}.env")
-            for st in job.get("steps", []):
-                if "inputs.web" in str(st):
-                    # K-631：画面の型の確かめ（static の組の 1 段）は、web=run の回に二重に流さないため inputs.web を読む
-                    is_types = name == "static-gates" and "next typegen" in str(st.get("run", "")) and "inputs.web != 'run'" in str(st.get("if", ""))
-                    hits.append(f"{name}: types" if is_types else f"{name}: {st.get('name')}")
-        # K-1304：組み立てを 1 回にした web-build も、defer の回は web と一緒に飛ぶので if で inputs.web を読む
-        self.assertEqual(hits, ["static-gates: types", "web-build.if", "web.if"], "inputs.web を読むのは web と web-build の組の if と、画面の型の確かめの段（K-631）だけ（ほかの組・段は今までどおり）")
-        self.assertNotIn("inputs.web", str(WF.get("env", "")))
-
-
-class OtherJobs(unittest.TestCase):
-    def test_K258_CI_005_junit_collects_even_when_web_skipped(self):
-        junit = JOBS["junit"]
-        self.assertIn("web", junit.get("needs") or [], "junit は web の組を待ったまま（流れた回は web の JUnit もまとめる）")
-        self.assertEqual(str(junit.get("if")), "always()", "web が飛ばされた（skipped）回でも junit の組は走って緑で終わる")
-        self.assertNotIn("web", JOBS.get("auto-merge", {}).get("needs") or [], "取り込みの組は web を待たない（束の形は取り込みの組を持たない・合わせは GitHub）")
-        for name, job in JOBS.items():
-            if name in ("web", "junit", "web-report", "web-release"):
-                continue
-            with self.subTest(name):
-                self.assertNotIn("web", job.get("needs") or [], "web を待つ組を新しく作らない（飛ばされると連れて飛ぶ）")
-        # K-1304：分けて流した web の組を合わせる web-report だけは web を待つ。web が飛ばされたら一緒に飛ぶのが正しい（合わせる物が無い）ので、
-        #   if は web の結果が skipped でないことを見て、inputs.web は読まない。junit はそれも待つ（always()）
-        rep = JOBS["web-report"]
-        self.assertEqual(rep.get("needs"), ["static", "web"])
-        self.assertIn("needs.web.result != 'skipped'", str(rep.get("if")).replace('"', "'"))
-        self.assertNotIn("inputs.web", str(rep))
-        self.assertIn("web-report", junit.get("needs") or [])
-        # K-1304：束の形は書き込みの権限を持たないので取り台（push）を使わず静的に割り振る（WEB_SPLIT=static）。印を消す web-release の組は無い
-        self.assertNotIn("web-release", JOBS)
-        self.assertEqual(WF["env"].get("WEB_SPLIT"), "static")
-
-    def test_K258_CI_006_web_steps_kept(self):
-        names = [str(s.get("name", "")) for s in JOBS["web"]["steps"]]
-        for g in WEB_GATES:
-            with self.subTest(g):
-                self.assertEqual(sum(n.startswith(g) for n in names), 1, f"web の組の {g.strip()} の段は残る（試験を減らさない）")
-        for st in JOBS["web"]["steps"]:
-            self.assertNotIn("defer", str(st.get("if", "")), "defer で外れるのは組ごと。段ごとに外して一部だけ流す形にしない")
-        self.assertIn("web", JOBS["static"].get("outputs") or {}, "範囲の答え web は今までどおり出る")
 
 
 class Builder(unittest.TestCase):
@@ -167,10 +62,6 @@ class Builder(unittest.TestCase):
         self.assertNotIn("group: kaname-web", BUILDER_TEXT, "作り手が web の組の concurrency を作らない")
 
     def test_K258_CI_008_g65_runs_this_test_every_time(self):
-        g65 = [s for s in JOBS["spec"]["steps"] if str(s.get("name", "")).startswith("G65 ")]
-        self.assertEqual(len(g65), 1)
-        self.assertIn(ME, str(g65[0].get("run", "")), "CI の形の試験（G65）でこの試験が毎回流れる（作り直しで形が戻らない）")
-        self.assertIn("python3 scripts/ci/k172_ci_shape_test.py", str(g65[0].get("run", "")), "前からの試験も残る")
         import sys  # noqa: E402
         sys.path.insert(0, str(ROOT / "scripts" / "ci"))
         import gate_cmds  # noqa: E402  G65 の並びは scripts/ci/g65.d から作り手が作る（K-376）

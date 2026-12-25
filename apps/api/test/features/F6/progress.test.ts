@@ -58,7 +58,7 @@ describe("K-387 段を変える（作業の段・人が動かす）", () => {
     const d = (await json(r)).data!;
     expect(Object.keys(d).sort()).toEqual(["changed", "message_id", "stage", "ticket"]);
     expect(d["changed"]).toBe(true);
-    expect(d["stage"]).toEqual({ id: doing, key: "doing", name: "作業中" });
+    expect(d["stage"]).toEqual({ id: doing, key: "doing", name: "作業中", color_key: "indigo" });
     expect(d["ticket"]).toMatchObject({ id: t.id, number: t.number, stage_id: doing, actual_minutes: null });
     expect(r.headers.get("cache-control") ?? "").toMatch(/no-store/);
     expect((await row(t.id)).stage_key).toBe("doing");
@@ -239,7 +239,12 @@ describe("K-387 段を変える（作業の段・人が動かす）", () => {
     const review = await customStage(T.tenantId, "社内確認");
     const r = await patch(boss, t.id, { stage_id: review });
     expect(r.status, await r.clone().text()).toBe(200);
-    expect((await json(r)).data!["stage"]).toEqual({ id: review, key: null, name: "社内確認" });
+    expect((await json(r)).data!["stage"]).toEqual({
+      id: review,
+      key: null,
+      name: "社内確認",
+      color_key: "indigo",
+    });
     expect((await one<{ stage_id: string }>("select stage_id from tickets where id = $1", [t.id])).stage_id).toBe(
       review,
     );

@@ -3,6 +3,7 @@
 //   ・作った口（入口が 501 で止めない口）：ほかの会社の行が返らない。本人の口（self）は、ほかの人の行も返らない。作った行は呼んだ人のもの
 //   ・まだの口：it.todo に、その口を作るチケットの番号を付けて残す（口を作ると、この試験が自動で本物になる）
 //   条件つきの本人確認（取り消せない承認・管理者として招く）も、口を作るチケットで本物になる
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -49,9 +50,15 @@ const builtRest = rest.filter((e) => isBuilt(e) && !ELSEWHERE.has(e.operationId)
 //   数えられて合計が合わなかった（統合の枝で 5 口）
 const todoRest = rest.filter((e) => !isBuilt(e) && !ELSEWHERE.has(e.operationId));
 
-// 口 → 作るチケット（11_tickets の apis。無ければ画面を持つまとまり）
+// 口 → 作るチケット（11_tickets の apis。無ければ画面を持つまとまり）。一覧は版に入れないので、md からその場で作る（K-1650）
 const T = (
-  JSON.parse(readFileSync(join(ROOT, "11_tickets/tickets.json"), "utf8")) as {
+  JSON.parse(
+    execFileSync("python3", ["scripts/tickets/build_index.py", "--json"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    }),
+  ) as {
     tickets: { id: string; apis?: string[]; screens?: string[]; split?: string }[];
   }
 ).tickets;

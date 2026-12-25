@@ -45,7 +45,7 @@ export interface PersonRow extends Who {
   is_assignee: boolean;
   is_approver: boolean;
 }
-/** 見られる人（見ている人 高本 を含む）。担当者＝鈴木・承認する人＝佐藤（モックの DEFAULT_NOTIFY と同じ） */
+/** 見られる人（見ている人 高本 を含む）。担当者＝鈴木・承認する人＝佐藤 */
 export const PEOPLE: PersonRow[] = [
   { ...TAKA_W, label: "経理グループ", is_assignee: false, is_approver: false },
   { ...SUZU_W, label: "担当者", is_assignee: true, is_approver: false },
@@ -437,7 +437,6 @@ export const COMPOSE_PAIRS: FidelityPair[] = [
   pair("talk-tools", `${P} .k-talk-tools button`, ["x", "y", "font-size", "texts"]),
   pair("talk-mentions", `${P} .k-talk-mentions`, [...BOX, "texts"]),
   pair("talk-hold", `${P} .k-talk-hold label`, ["x", "y", ...TXT]),
-  pair("talk-notify", `${P} .k-talk-notify-who`, [...BOX, "font-size", "texts"]),
   pair("talk-send", `${P} .k-talk-send button`, [
     "width",
     "height",

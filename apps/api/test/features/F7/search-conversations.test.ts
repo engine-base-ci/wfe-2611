@@ -67,15 +67,22 @@ async function conv(
 const convHits = (h: Hit[]) => h.filter((x) => x.kind === "conversation");
 
 describe("K-469 探す：自分の会話", () => {
-  it("K469-API-001 会話の名前で当たる：鍵は 5 つ・kind conversation・title は名前・snippet は空の字（名前だけで当たったので本文の引用は無い）・url は /ai/talk?c=<id>", async () => {
+  it("K469-API-001 会話の名前で当たる：鍵は 6 つ（color_key は null・K-1621）・kind conversation・title は名前・snippet は空の字（名前だけで当たったので本文の引用は無い）・url は /ai/talk?c=<id>", async () => {
     const w = await world();
     const c = await conv(w.me, { title: "セイコー様の請求の相談" });
     await conv(w.me, { title: "別の相談" });
     const h = convHits(await ok(w.me, qs("請求")));
     expect(h).toEqual([
-      { kind: "conversation", id: c, title: "セイコー様の請求の相談", snippet: "", url: `/ai/talk?c=${c}` },
+      {
+        kind: "conversation",
+        id: c,
+        title: "セイコー様の請求の相談",
+        snippet: "",
+        url: `/ai/talk?c=${c}`,
+        color_key: null,
+      },
     ]);
-    expect(Object.keys(h[0]!).sort()).toEqual(["id", "kind", "snippet", "title", "url"]);
+    expect(Object.keys(h[0]!).sort()).toEqual(["color_key", "id", "kind", "snippet", "title", "url"]);
   });
 
   it("K469-API-002 本文で当たる：snippet は当たった所のまわり（語を含み、160 字＋語の長さまで）。名前が無い会話の title は「新しい会話」。人の書き込みも AI の返事も当たる", async () => {

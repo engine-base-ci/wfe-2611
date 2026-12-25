@@ -89,7 +89,9 @@ async function runCloseHooks(): Promise<void> {
 
 /** 場合表の種（packages/db/src/seeds.ts の seedAccessMatrix）が運営の会社に入れた見本の行（key が seed・k9-…・請求書のひな形の seed）を外す。
  *  同じ DB で後に流れる機能の試験が、運営の会社のプランの一覧・請求書の出し手に見本の行を読んで赤になる（統合の枝の CI・直しの担当 XC）。
- *  見本の行に結んだ行（見本の会社のプラン・申し込み・案）は、運営の既定のプラン free に付け替えるか消す */
+ *  見本の行に結んだ行（見本の会社のプラン・申し込み）は、運営の既定のプラン free に付け替える。
+ *  見本のプランの案（ops_plan_proposals）は案そのものが見本の行なので、付け替えずに消す（K-1632：付け替えると下書きの見本の案が
+ *  本物の free の「開いた案」になり、後に流れる試験が free に案を作る所で 409・E-OPS-019 になる。1 つのプランに開いた案は 1 つ） */
 async function dropMatrixOpsSeeds(admin: pg.Pool): Promise<void> {
   const OPS = "00000000-0000-4000-8000-000000000001";
   const c = await admin.connect();
@@ -99,19 +101,21 @@ async function dropMatrixOpsSeeds(admin: pg.Pool): Promise<void> {
     const free = (await c.query<{ id: string }>("select id from plans where tenant_id = $1 and key = 'free'", [OPS]))
       .rows[0]?.id;
     // 見本の行に結んだ行は、運営の既定のプラン free に付け替える（請求書などが結ぶので消さない）。版の行は見本のプランの物だけ消す
-    //   free が無い DB（tenants を cascade で消して運営の製品を入れ直さない試験 packages/db/test/rls.test.ts の後）では、空にできる列は空にし、
-    //   空にできない案（ops_plan_proposals.plan_id）は見本の行なので消す（付け替え先が無いまま消すと外のキーで落ちる・統合の枝の CI の unit-2）
+    //   会社を消す道は全部 resetTenantsKeepingOps（packages/db/src/seeds.ts）を通り、運営の既定のプランを入れ直すので、今の木では free は必ず在る
+    //   （K-1632。前は packages/db/test/rls.test.ts が直に消して入れ直さなかった。直に消す道は k1632_order_free.test.ts が止める）。
+    //   下の「free が無いとき」の枝は、古い種で流した DB が残っている台のための守り：空にできる列は空にする
+    //   （付け替え先が無いまま見本のプランを消すと外のキーで落ちる・統合の枝の CI の unit-2）
     for (const [t, col] of [
       ["tenants", "plan_id"],
       ["subscriptions", "plan_id"],
       ["plan_change_requests", "from_plan_id"],
       ["plan_change_requests", "to_plan_id"],
-      ["ops_plan_proposals", "plan_id"],
     ] as const) {
       if (free) await c.query(`update ${t} set ${col} = $2 where ${col} in (${seedPlans})`, [OPS, free]);
-      else if (t === "ops_plan_proposals") await c.query(`delete from ${t} where ${col} in (${seedPlans})`, [OPS]);
       else await c.query(`update ${t} set ${col} = null where ${col} in (${seedPlans})`, [OPS]);
     }
+    // 見本のプランの案は、free が在っても無くても消す（案を指す外のキーは無い。案の行は業務の接続からは消せないので管理者の接続で消す）
+    await c.query(`delete from ops_plan_proposals where plan_id in (${seedPlans})`, [OPS]);
     await c.query(`delete from plan_versions where plan_id in (${seedPlans})`, [OPS]);
     await c.query("delete from plans where tenant_id = $1 and (key = 'seed' or key like 'k9-%')", [OPS]);
     const seedDist = "select id from distributions where tenant_id = $1 and (key = 'seed' or key like 'k9-%')";

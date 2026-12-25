@@ -6,10 +6,11 @@ import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-q
 import { useCallback } from "react";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k";
 import { call } from "@/lib/api/call";
+import { KNOWLEDGE_TREE_KEY } from "@/lib/api/master-keys";
 import type { PageAnswer, TreeAnswer } from "./shape";
 
 const SCREEN = "knowledge";
-export const TREE_KEY = ["k682", "knowledge", "tree"] as const;
+export const TREE_KEY = KNOWLEDGE_TREE_KEY;
 export const pageKey = (id: string) => ["k682", "knowledge", "page", id] as const;
 const ONCE = {
   retry: false,

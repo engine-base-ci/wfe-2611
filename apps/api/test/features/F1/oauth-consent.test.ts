@@ -2,11 +2,12 @@
 //   行 ID（K1514-API-…）は 11_tickets/K-1514.md の表と 1 対 1。土台は oauth.harness.ts（本番と同じ bootApi・本物の画面のログイン）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { describe, expect, it } from "vitest";
-import { API, CALLBACK, setupOAuth } from "./oauth.harness.js";
-import { msg } from "./login.harness.js";
+import { API, CALLBACK, oauthHelpers, setupOAuth } from "./oauth.harness.js";
+import { msg, type User } from "./login.harness.js";
 
 const w = setupOAuth("k1514c");
 const { h } = w;
+const { exchange } = oauthHelpers(w);
 
 const E_GONE = "E-AUTH-024";
 const E_WS = "E-AUTH-025";
@@ -333,5 +334,115 @@ describe("K-1514 decideOAuthConsent", () => {
     expect(await codes(req)).toBe(0);
     const ok = await w.consentPost(token, { request: req, decision: "allow", workspace_id: u.tenantId });
     expect(ok.status).toBe(200);
+  });
+});
+
+// K-1601 つなぐ時の「全部許可」：許す体の confirm_mode（ask 既定／all）を コード → つなぎ → 鍵を引いた答え まで運ぶ（行 ID は 11_tickets/K-1601.md の表）
+describe("K-1601 decideOAuthConsent の confirm_mode", () => {
+  /** 頼み → 許す（confirm_mode を渡すか省く）→ コードを鍵に取り替える。コードの行・つなぎの行・鍵を返す */
+  async function connectWith(u: User, token: string, mode?: string) {
+    const clientId = w.cimdClient();
+    const a = await w.authorize(clientId);
+    expect(a.res.status, a.location).toBe(302);
+    const request = w.requestOf(a.location);
+    const r = await w.consentPost(token, {
+      request,
+      decision: "allow",
+      workspace_id: u.tenantId,
+      ...(mode === undefined ? {} : { confirm_mode: mode }),
+    });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const code = new URL(String((await h.json(r)).data!["redirect_to"])).searchParams.get("code")!;
+    const codeMode = (
+      await w.one<{ m: string }>("select confirm_mode as m from kaname_auth.oauth_codes where request_id = $1", [
+        request,
+      ])
+    ).m;
+    const t = await exchange({ code, verifier: a.verifier, clientId });
+    expect(t.status, await t.clone().text()).toBe(200);
+    const access = String(((await t.json()) as Record<string, unknown>)["access_token"]);
+    const grant = await w.one<{ id: string; m: string }>(
+      "select id, confirm_mode as m from kaname_auth.oauth_grants where member_id = $1 and client_id = $2",
+      [u.memberId, clientId],
+    );
+    const event = await w.one<{ detail: Record<string, unknown> }>(
+      "select detail from security_events where member_id = $1 and kind_id = 'ai_connected' and detail->>'grant_id' = $2",
+      [u.memberId, grant.id],
+    );
+    return { codeMode, grant, access, detail: event.detail };
+  }
+
+  it("K1601-DB-001 confirm_mode 無しで許す：コードもつなぎも ask・鍵を引いた答えの confirmMode は ask", async () => {
+    const { u, token } = await person("k1601-db-001");
+    const c = await connectWith(u, token);
+    expect([c.codeMode, c.grant.m]).toEqual(["ask", "ask"]);
+    expect(c.detail["confirm_mode"]).toBe("ask");
+    expect((await w.check(c.access))!["confirmMode"]).toBe("ask");
+    // ask と書いて許しても同じ
+    const d = await connectWith(u, token, "ask");
+    expect([d.codeMode, d.grant.m]).toEqual(["ask", "ask"]);
+  });
+
+  it("K1601-DB-002 all で許す：コード → つなぎに all・安全の記録 ai_connected の detail に all・鍵を引いた答えの confirmMode は all（ほかのつなぎは ask のまま）", async () => {
+    const { u, token } = await person("k1601-db-002");
+    const ask = await connectWith(u, token);
+    const all = await connectWith(u, token, "all");
+    expect([all.codeMode, all.grant.m]).toEqual(["all", "all"]);
+    expect(all.detail["confirm_mode"]).toBe("all");
+    expect((await w.check(all.access))!["confirmMode"]).toBe("all");
+    // つなぎごと：同じ人の先のつなぎは変わらない
+    expect((await w.check(ask.access))!["confirmMode"]).toBe("ask");
+    expect(
+      (
+        await w.one<{ m: string }>("select confirm_mode as m from kaname_auth.oauth_grants where id = $1", [
+          ask.grant.id,
+        ])
+      ).m,
+    ).toBe("ask");
+  });
+
+  it('K1601-API-001 confirm_mode が ask／all でない（"yes"・大文字の ALL・数）：422 欄 confirm_mode・頼みは決まらずコードも無い／断るは形の合う confirm_mode を使わずに 200（合わない値は断るでも 422）', async () => {
+    const { u, token } = await person("k1601-api-001");
+    const req = await newRequest();
+    for (const bad of ["yes", "ALL"]) {
+      const r = await w.consentPost(token, {
+        request: req,
+        decision: "allow",
+        workspace_id: u.tenantId,
+        confirm_mode: bad,
+      });
+      expect(r.status, `${bad}：${await r.clone().text()}`).toBe(422);
+      const b = await h.json(r);
+      expect(b["code"], bad).toBe("VALIDATION_ERROR");
+      expect(JSON.stringify(b), bad).toContain("confirm_mode");
+    }
+    const num = await w.consentPost(token, {
+      request: req,
+      decision: "allow",
+      workspace_id: u.tenantId,
+      confirm_mode: 1,
+    });
+    expect([num.status, (await h.json(num))["code"]]).toEqual([422, "VALIDATION_ERROR"]);
+    expect(await outcome(req)).toBeNull();
+    expect(await codes(req)).toBe(0);
+    // 形の合う値なら同じ頼みで許せる（422 は頼みを決めていない）
+    const ok = await w.consentPost(token, {
+      request: req,
+      decision: "allow",
+      workspace_id: u.tenantId,
+      confirm_mode: "all",
+    });
+    expect(ok.status, await ok.clone().text()).toBe(200);
+    // 断る：体の形は入口の契約が先に見る（contractAtEntry・confirm_mode は ask／all だけ）ので、合わない値は断るでも 422 で頼みは決まらない
+    const req2 = await newRequest();
+    const badDeny = await w.consentPost(token, { request: req2, decision: "deny", confirm_mode: "yes" });
+    expect(badDeny.status, await badDeny.clone().text()).toBe(422);
+    expect(JSON.stringify(await h.json(badDeny))).toContain("confirm_mode");
+    expect(await outcome(req2)).toBeNull();
+    // 形の合う値は、断るでは使わない（all を付けて断っても 200・コードは作らない）
+    const deny = await w.consentPost(token, { request: req2, decision: "deny", confirm_mode: "all" });
+    expect(deny.status, await deny.clone().text()).toBe(200);
+    expect(await outcome(req2)).toBe("denied");
+    expect(await codes(req2)).toBe(0);
   });
 });

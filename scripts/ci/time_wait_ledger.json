@@ -85,30 +85,10 @@
       "kind": "待ち",
       "why": "描き直しの終わりを 3000 ミリ秒の上限と競らせて待つ。描き直しの印か expect.poll で待つ形に直す"
     },
-    "apps/web/tests/screens/bridge-loop.spec.ts": {
-      "count": 1,
-      "kind": "待ち",
-      "why": "Bridge の輪の一回りを 3 秒の時間で待つ。届いた知らせか画面の印（settledOn）で待つ形に直す"
-    },
     "apps/web/tests/screens/chat-frame.spec.ts": {
       "count": 5,
       "kind": "待ち",
       "why": "会話の枠の描き替えを 300〜500 ミリ秒の時間で待つ所が 5 か所。画面の印（settledOn）か expect で待つ形に直す"
-    },
-    "apps/web/tests/screens/clone-chat.spec.ts": {
-      "count": 8,
-      "kind": "待ち",
-      "why": "会話の返事を 0.5〜3 秒の時間で待つ所が 6 か所と、作り物の音声の答えを眠って遅らせる所が 2 か所。settledOn・gate に直す"
-    },
-    "apps/web/tests/screens/clone-progress.spec.ts": {
-      "count": 1,
-      "kind": "待ち",
-      "why": "進みの読み直しを 8 秒の時間で待つ。読み直しの口の答えか画面の印（settledOn）で待つ形に直す"
-    },
-    "apps/web/tests/screens/clone-push.spec.ts": {
-      "count": 5,
-      "kind": "待ち",
-      "why": "つながった直後の読み直しを 1.5〜8 秒の時間で待つ。読み直しの口の答えか画面の印（settledOn）で待つ形に直す"
     },
     "apps/web/tests/screens/onboard-tools.spec.ts": {
       "count": 1,
@@ -119,11 +99,6 @@
       "count": 2,
       "kind": "作り物の遅れ",
       "why": "作り物の音声の聞き取りの答えを眠って遅らせる所が 2 か所。kit.ts の gate で止めて放す形に直す"
-    },
-    "apps/web/tests/screens/qa-a2-chat-errors.spec.ts": {
-      "count": 3,
-      "kind": "待ち",
-      "why": "送る処理と秒数の進みを 1.5〜8 秒の時間で待つ所が 3 か所。画面の印か、来ないことなら quietFor に直す"
     },
     "apps/web/tests/screens/qa-c-onboard.spec.ts": {
       "count": 4,

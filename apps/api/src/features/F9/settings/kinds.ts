@@ -5,13 +5,13 @@
 //   断る：形の誤り 422（欄つき）／無い・見えない 404 E-PAGE-001／409 E-KND-001〜005（欄・details なし。E-KND-003 だけ detail に ticket_count）／
 //         権限なし 403／DB の失敗 503 E-PAGE-003。ログに種別の名前・ひな形の中身を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
-import { validateDoc } from "@kaname/contracts";
+import { COLOR_KEYS, validateDoc } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 
-/** 見分けの色 8 つの鍵（04_design/DESIGN-kaname.md の data:） */
-export const COLOR_KEYS = ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"] as const;
+/** 選べる色 16 の鍵（正本 04_design/DESIGN-kaname.md の palette: → 契約の COLOR_KEYS・K-1620）。一覧をここに書かない */
+export { COLOR_KEYS };
 /** 名前の字数の上限（前後の空白を落とした後） */
 export const NAME_MAX = 40;
 

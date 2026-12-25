@@ -49,12 +49,13 @@ export const WS_PAIRS: FidelityPair[] = [
   pair("hint", ".k-f9s-hint", ["x", ...TEXT]),
   pair("list", ".k-f9s-list", BOX),
   pair("item", ".k-f9s-item", ["x", "height", "font-size", "color", "texts"]),
-  pair("dot", ".k-f9s-dot", ["width", "height", "background-color"]),
+  // 色のタグの丸・色の選びの丸・タグ（K-1625：前の .k-f9s-dot・.k-f9s-swatch・.k-f9s-pill の置き換え）
+  pair("dot", ".k-color-tag-dot", ["width", "height", "background-color"]),
   pair("form", ".k-f9s-form", ["x", "width"]),
-  pair("swatch", ".k-f9s-swatch", ["width", "height", "x", "y", "background-color", "border-top-color"]),
+  pair("swatch", ".k-color-swatch", ["width", "height", "x", "y", "background-color", "border-top-color"]),
   pair("template", ".k-f4d-editor", BOX),
   pair("stage-row", ".k-f9s-stage-row", [...BOX, "texts"]),
-  pair("pill", ".k-f9s-pill", ["height", "x", "background-color", ...TEXT]),
+  pair("pill", ".k-color-tag", ["height", "x", "background-color", ...TEXT]),
   pair("grip", ".k-f9s-grip", ["width", "height", "x"]),
   pair("lock", ".k-f9s-lock", TEXT),
   pair("stage-edit", ".k-f9s-stage-edit", BOX),
@@ -68,7 +69,7 @@ export const WS_PAIRS: FidelityPair[] = [
   pair("dialog", ".k-dialog", ["width", "x", "y", "background-color", "border-top-left-radius"]),
   pair("dialog-title", ".k-dialog h2", ["x", "y", ...TEXT]),
   pair("dialog-btn", ".k-dialog button[data-variant]", ["x", "y", ...CTRL]),
-  // v1.0.4 K-1426（優先度のマスタ）：色と印の顔と、「理由が必須」「既定」の札
+  // v1.0.4 K-1426（優先度のマスタ）：色と印の顔（K-1625 からは上の色のタグ。.k-face はマイルストーン）と、「理由が必須」「既定」の札
   pair("face", ".k-f9s-stage-row .k-face", ["height", "x", "color", "texts"]),
   pair("badge", ".k-f9s-stage-row .k-badge", ["height", "x", "background-color", ...TEXT]),
 ];

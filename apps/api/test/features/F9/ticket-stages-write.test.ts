@@ -22,15 +22,33 @@ import { isFlat, startSettings, type Json, type Settings, type World } from "./s
 
 const KEYS = ["color_key", "id", "key", "lock", "name", "position"];
 const FIRST: Record<string, string> = {
-  todo: "teal-light",
+  todo: "gray",
   doing: "indigo",
-  hold: "plum",
-  checking: "teal",
-  awaiting_approval: "amber",
-  running: "coral",
-  done: "sage",
+  hold: "brown",
+  checking: "violet",
+  awaiting_approval: "orange",
+  running: "blue",
+  done: "green",
 };
-const TONES = ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"];
+// 選べる色 16（K-1620・契約の COLOR_KEYS と同じ並び）
+const TONES = [
+  "gray",
+  "brown",
+  "red",
+  "coral",
+  "orange",
+  "amber",
+  "sage",
+  "green",
+  "teal",
+  "teal-light",
+  "blue",
+  "indigo",
+  "violet",
+  "lavender",
+  "plum",
+  "pink",
+];
 interface Stage {
   id: string;
   key: string | null;
@@ -116,9 +134,9 @@ describe("状態を足す", () => {
     }
     expect((await create(w, { name: "字".repeat(20), color_key: "sage" })).status).toBe(201);
   });
-  it("K705-API-004 色の形：8 つの外・無い・文字でない は 422（欄 color_key）", async () => {
+  it("K705-API-004 色の形：16 の外（前の名前 danger も）・無い・文字でない は 422（欄 color_key）", async () => {
     const w = await fresh();
-    for (const color_key of ["red", "#2F4B7C", 7, null, undefined]) {
+    for (const color_key of ["danger", "crimson", "#2F4B7C", 7, null, undefined]) {
       const r = await create(w, color_key === undefined ? { name: "色なし" } : { name: "色", color_key });
       expect(r.status, String(color_key)).toBe(422);
       expect(JSON.stringify((await s.json(r)).details)).toContain("color_key");
@@ -388,10 +406,10 @@ describe("守り・記録・失敗", () => {
 });
 
 describe("DB の守り", () => {
-  it("K705-DB-001 色：color_key は 8 つ以外を DB が断る（23514）・新しい会社の段には key から初めの色が入る（todo＝teal-light・doing＝indigo・hold＝plum・checking＝teal・awaiting_approval＝amber・running＝coral・done＝sage）・既存の段にも色が入っている", async () => {
+  it("K705-DB-001 色：color_key は 16 の鍵（app.color_keys）以外を DB が断る（外部キー 23503）・新しい会社の段には key から初めの色が入る（todo＝gray・doing＝indigo・hold＝brown・checking＝violet・awaiting_approval＝orange・running＝blue・done＝green）・既存の段にも色が入っている", async () => {
     await expect(
-      s.f.admin.query("update ticket_stages set color_key = 'red' where id = $1", [await s.stageId(A, "doing")]),
-    ).rejects.toMatchObject({ code: "23514" });
+      s.f.admin.query("update ticket_stages set color_key = 'crimson' where id = $1", [await s.stageId(A, "doing")]),
+    ).rejects.toMatchObject({ code: "23503" });
     const w = await fresh();
     const got = (
       await s.f.admin.query<{ key: string; color_key: string }>(

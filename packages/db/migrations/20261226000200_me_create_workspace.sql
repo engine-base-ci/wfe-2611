@@ -1,4 +1,4 @@
--- 20261226000200 ログイン中の人が、名前だけで新しいワークスペースを作る（K-1917・契約の口 createMyWorkspace・D-192.12・D-125.150）
+-- 20261226000200 ログイン中の人が、名前だけで新しいワークスペースを作る（K-1917・契約の口 createMyWorkspace・D-192.15・D-125.150）
 --
 -- app.me_create_workspace(名前, 部品の利用者の id, 部品のセッションの id) → jsonb
 --   app.create_company（登録の時）と同じ行を作る：tenants・根のグループ「会社」・人（役 owner）・全部の対象の view／edit の権限・所属（admin・active）・分身・安全の記録 company_created。

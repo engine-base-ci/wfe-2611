@@ -840,6 +840,10 @@
     padding: 0;
     border-bottom: 0;
   }
+  /* 箱でなくなる幅では、読み込み中の棒も箱の余白を持たない（上の間だけ残す・K-1576） */
+  .k-room-flush > .k-page-loading-body[data-inset] {
+    padding: var(--k-s-sm) 0 0;
+  }
   .k-room-chips {
     flex-wrap: nowrap;
     margin-inline: calc(var(--k-s-md) * -1);

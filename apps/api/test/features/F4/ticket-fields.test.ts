@@ -215,7 +215,8 @@ describe("K-563 会社が足す項目を読む（listTicketFields）", () => {
     expect(data.find((x) => x.field_type === "short_text")!.required).toBe(false);
     for (const t of TYPES) {
       const got = data.find((x) => x.field_type === t)!;
-      expect(got.options, t).toEqual(made[t]!.options);
+      // 口の答えの選択肢は色の鍵を持つ（K-1621）。行に色が無ければ gray
+      expect(got.options, t).toEqual(made[t]!.options.map((o) => ({ ...o, color_key: "gray" })));
     }
     expect(data.find((x) => x.field_type === "select")!.options.map((o) => [o.name, o.position])).toEqual([
       ["赤", 1],

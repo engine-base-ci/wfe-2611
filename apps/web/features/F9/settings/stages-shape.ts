@@ -1,6 +1,7 @@
 // チケットの設定「状態」の形（K-708・口は K-705）：口 listTicketStages の答え → 部品の値（StageRowShape）・並べ替えの全部の id・保存の差分。
 //   画面の外の純粋な関数（@/ を読まない・元の値を変えない・単体の試験 k708-settings-stages-shape.test.ts が見る）
-import { nameProblem, toneOf, trimName, type ToneKey } from "./kinds-shape";
+import { colorOf, type ColorKey } from "../../../components/k/color-of";
+import { nameProblem, trimName } from "./kinds-shape";
 
 /** 名前の上限（口 K-705 と同じ 20 字） */
 export const STAGE_NAME_MAX = 20;
@@ -20,19 +21,19 @@ export interface StageAnswer {
 export interface StageRowShape {
   id: string;
   name: string;
-  tone: ToneKey;
+  tone: ColorKey;
   /** 消せない訳（始め・終わり・仕組み） */
   locked?: string;
 }
 
 export interface StageDraft {
   name: string;
-  tone: ToneKey;
+  tone: ColorKey;
 }
 
 export interface StagePatch {
   name?: string;
-  color_key?: string;
+  color_key?: ColorKey;
 }
 
 const LOCK_TEXT: Readonly<Record<string, string>> = {
@@ -55,7 +56,7 @@ export function shapeStages(answer: readonly StageAnswer[]): StageRowShape[] {
     .filter((s) => !isSystem(s))
     .map((s) => {
       const locked = lockText(s.lock);
-      return { id: s.id, name: s.name, tone: toneOf(s.color_key), ...(locked ? { locked } : {}) };
+      return { id: s.id, name: s.name, tone: colorOf(s), ...(locked ? { locked } : {}) };
     });
 }
 
@@ -103,14 +104,15 @@ export function reorderedAnswer<T extends { id: string; position?: number }>(
   return answer.map((s) => ({ ...s, position: at.get(s.id) ?? s.position ?? 0 }));
 }
 
-export const stageDraftOf = (s: StageAnswer): StageDraft => ({ name: s.name, tone: toneOf(s.color_key) });
+export const stageDraftOf = (s: StageAnswer): StageDraft => ({ name: s.name, tone: colorOf(s) });
 
 /** 保存の体（変えた欄だけ。名前は前後の空白〔全角も〕を落として比べる） */
 export function stagePatch(base: StageAnswer, draft: StageDraft): StagePatch {
   const name = trimName(draft.name);
   return {
     ...(name !== trimName(base.name) ? { name } : {}),
-    ...(draft.tone !== toneOf(base.color_key) ? { color_key: draft.tone } : {}),
+    // 見えている色（colorOf）でなく、保存されている値とそのまま比べる（違えば必ず送る）
+    ...(draft.tone !== base.color_key ? { color_key: draft.tone } : {}),
   };
 }
 

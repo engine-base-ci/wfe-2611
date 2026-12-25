@@ -54,10 +54,10 @@ test("K1427-UI-001 選ぶ欄は共通の選ぶ欄（KSelect）で、開くとマ
 }) => {
   const mk = await host(page);
   await expect(pick(page)).toContainText("中");
-  await expect(pick(page).locator(".k-face")).toHaveAttribute("data-f7-tone", "amber");
+  await expect(pick(page).locator(".k-color-tag")).toHaveAttribute("data-color", "amber");
   await pick(page).click();
   await expect(page.getByRole("option")).toHaveText(["高", "中", "低"]);
-  await expect(page.getByRole("option", { name: "高" }).locator(".k-face")).toHaveAttribute("data-f7-tone", "danger");
+  await expect(page.getByRole("option", { name: "高" }).locator(".k-color-tag")).toHaveAttribute("data-color", "red");
   await expect(page.getByRole("option", { name: "中" })).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => mk.count("list")).toBe(1);
 });
@@ -243,9 +243,9 @@ test.describe("本物の作る画面", () => {
     await make(page).click();
     await settledDetail(page);
     // K-1454（v1.0.4）：優先度は右のパネルから題名の下の属性の並び（.k-prop-row[data-prop="priority"]）へ移った
-    const face = page.locator('section.k-props .k-prop-row[data-prop="priority"] .k-face', { hasText: "最優先" });
+    const face = page.locator('section.k-props .k-prop-row[data-prop="priority"] .k-color-tag', { hasText: "最優先" });
     await expect(face).toBeVisible();
-    await expect(face).toHaveAttribute("data-f7-tone", "plum");
+    await expect(face).toHaveAttribute("data-color", "plum");
   });
   test("K1427-UI-010 詳細でマスタを読めない（503）：既定の 3 段の key（low）は既定の名前「低」、会社が足した key（p-top）は空（推した名前を出さない）", async ({
     page,
@@ -267,11 +267,11 @@ test.describe("本物の作る画面", () => {
       await expect.poll(() => mk.count("list")).toBeGreaterThan(0);
       // K-1454：優先度は題名の下の属性の並びの行
       const panel = page.locator('section.k-props .k-prop-row[data-prop="priority"]');
-      if (want) await expect(panel.locator(".k-face", { hasText: want })).toBeVisible();
+      if (want) await expect(panel.locator(".k-color-tag", { hasText: want })).toBeVisible();
       else {
         // 足した key は空：顔そのものが 0 個で、推した名前（最優先・既定の 3 段の名前）の字も無い
         await expect(panel).toBeVisible();
-        await expect(panel.locator(".k-face")).toHaveCount(0);
+        await expect(panel.locator(".k-color-tag")).toHaveCount(0);
         for (const guess of ["最優先", "高", "中", "低"]) await expect(panel).not.toContainText(guess);
       }
     }
@@ -317,13 +317,13 @@ for (const w of [375, 768, 1440] as const) {
     await expect(mock.getByRole("option")).toHaveCount(3);
     const want = await mock.getByRole("option").allTextContents();
     expect(want).toEqual(["高", "中", "低"]);
-    const wantTone = await mock.getByRole("option").first().locator(".k-face").getAttribute("data-f7-tone");
+    const wantTone = await mock.getByRole("option").first().locator(".k-color-tag").getAttribute("data-color");
     await mock.close();
     await page.setViewportSize({ width: w, height: 900 });
     await host(page);
     await pick(page).click();
     await expect(page.getByRole("option")).toHaveText(want);
-    expect(await page.getByRole("option").first().locator(".k-face").getAttribute("data-f7-tone")).toBe(wantTone);
+    expect(await page.getByRole("option").first().locator(".k-color-tag").getAttribute("data-color")).toBe(wantTone);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
       0,
     );

@@ -1,6 +1,6 @@
 "use client";
 // 作る面（create-ticket.tsx）の小さな部品と決め（K-1471 で create-ticket.tsx から分けた・ふるまいは同じ）。
-//   入口と同じ形の確かめ（checkForm）・誤りの欄の焦点の先・AI の案の印・ファイルを置く枠・状態と節目の読み直し・作る／閉じるの答えの知らせ
+//   入口と同じ形の確かめ（checkForm）・誤りの欄の焦点の先・AI の案の印・ファイルを置く枠・状態とマイルストーンの読み直し・作る／閉じるの答えの知らせ
 import type { DragEvent } from "react";
 import { Plus } from "lucide-react";
 import type { Doc } from "@kaname/contracts";
@@ -21,15 +21,15 @@ const KSELECT_LABEL: Readonly<Record<string, string>> = {
   kind_id: "種別",
   assignee_member_id: "担当者",
   stage_id: "状態",
-  milestone_id: "節目",
+  milestone_id: "マイルストーン",
 };
 export const GONE_NOTE = {
   stage: "選んでいた状態は消されたため、既定に戻しました",
-  milestone: "選んでいた節目は消されたため、既定に戻しました",
+  milestone: "選んでいたマイルストーンは消されたため、既定に戻しました",
 } as const;
 export const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
-/** 入口と同じ形の確かめ（画面でも先に止める。サーバーが最後の砦）。優先度の理由・予定時間・会社の項目は K-569 の checkFields が見る */
+/** 入口と同じ形の確かめ（画面でも先に止める。サーバーが最後の砦）。優先度の理由・予定時間・追加項目は K-569 の checkFields が見る */
 export function checkForm(d: DraftBody, today = todayJst()): Fields {
   const f: Fields = {};
   const title = (d.title ?? "").normalize("NFKC").trim();
@@ -85,7 +85,7 @@ export function markKey(v: DraftNow, k: DraftKey): string {
   return k === "checks" ? JSON.stringify(v.checks) : v[k];
 }
 
-/** 状態・節目の口が読めなかったときの欄の下の知らせ（作る面は止めない・K-1442） */
+/** 状態・マイルストーンの口が読めなかったときの欄の下の知らせ（作る面は止めない・K-1442） */
 export function MasterRetry({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
     <Callout tone="danger">
@@ -97,10 +97,10 @@ export function MasterRetry({ what, onRetry }: { what: string; onRetry: () => vo
   );
 }
 
-/** 節目を作る所（チケットの設定の節目のタブ・K-1493） */
+/** マイルストーンを作る所（チケットの設定のマイルストーンのタブ・K-1493） */
 const MILESTONE_SETTINGS = "/workspace/ticket-settings?tab=milestones";
 
-/** 節目の一覧の足の「節目を作る」（節目を作れる役のときだけ出す・D-128.213） */
+/** マイルストーンの一覧の足の「マイルストーンを作る」（マイルストーンを作れる役のときだけ出す・D-128.213） */
 export function MilestoneFoot() {
   return (
     <Button
@@ -110,7 +110,7 @@ export function MilestoneFoot() {
       icon={<Plus size={14} />}
       onClick={() => window.location.assign(MILESTONE_SETTINGS)}
     >
-      節目を作る
+      マイルストーンを作る
     </Button>
   );
 }

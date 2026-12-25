@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { Button } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { adminHref } from "./approvals-shape";
 import type { AdminCounts, ShelfKind, TreeData, TreeGroup, TreeNode, TreePage } from "./types";
 import "./knowledge.css";
@@ -201,9 +202,9 @@ function GroupBlock({
     <li role="treeitem" aria-expanded="true">
       <div className="k-f9-group" {...depthAttr(0)}>
         <ChevronDown size={14} aria-hidden="true" />
-        <span className="k-f9-code" data-tone={d.tone} aria-hidden="true">
+        <GroupMark color={d.tone} className="k-f9-code">
           {d.code}
-        </span>
+        </GroupMark>
         <span className="k-f9-node-t">{d.name}</span>
         {d.shared ? <span className="k-f9-shared">共有</span> : null}
         {canAdd ? (

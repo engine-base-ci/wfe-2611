@@ -3,6 +3,7 @@
 //   状態の字・名前の横の注・最後に使った日（D-154.1）・上の 1 行（気づいてほしいことを知らせるだけ・催促のボタンは持たない）。
 //   字のうち下絵に無い物（止まっている人の状態・最後に使った日・上の 1 行の招待中だけの題）は仮
 import type { GroupAnswer, InvitedAnswer, MembersAnswer, Person } from "@/features/F10/invite/use-members";
+import { colorOf } from "@/components/k/color-of";
 import type { MemberRowData, RoleName } from "./person-row";
 import type { GroupData } from "./views";
 
@@ -26,7 +27,6 @@ const labelOf = (key: string | null | undefined): RoleName | undefined => (key ?
 
 /** 7 日以上使っていなければ目立たせる（担当が止まる目安と同じ数・D-154.1） */
 const AWAY_DAYS = 7;
-const TONES: GroupData["tone"][] = ["teal", "plum", "amber", "indigo"];
 
 /** そのグループの行での役割の字 */
 export function rowRole(p: Person): RoleName {
@@ -105,13 +105,13 @@ export function managerText(group: GroupAnswer): string {
   return names.length ? names.join("・") : "なし";
 }
 
-/** 口の答え → グループのカードの並び（札の色は前から 4 色を回す・頭の字は ticket_prefix か名前の頭の 1 字） */
+/** 口の答え → グループのカードの並び（札の色は設定で選んだ色・無ければ灰・頭の字は ticket_prefix か名前の頭の 1 字） */
 export function toGroups(a: MembersAnswer): GroupData[] {
-  return a.groups.map((g, i) => ({
+  return a.groups.map((g) => ({
     id: g.id,
     code: g.code || g.name.slice(0, 1),
     name: g.name,
-    tone: TONES[i % TONES.length]!,
+    tone: colorOf(g),
     manager: managerText(g),
     rows: toRows(g, a.invitations),
   }));

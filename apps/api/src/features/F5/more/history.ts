@@ -2,7 +2,8 @@
 //   呼んだ人が決めた AI の成果物の承認（承認・差し戻し・止める）を、決めた新しい順に読む。絞るのも切るのも数えるのも DB の関数
 //   app.approval_history の 1 本（G-16）。読む前の片付け（K-164）は呼ばない（決めた物を読むだけで、待っている仕事を止めない）。
 //   問い合わせの値は口が自分で断る（入口の list の枝は limit・cursor・scope_id・sort しか読まない）：
-//   decision は approve・return・stop だけ／from・to は暦に在る日（YYYY-MM-DD）／許す欄は decision・from・to・limit・cursor だけ。どれも 422（欄名つき）。
+//   decision は approve・return・stop だけ／from・to は暦に在る日（YYYY-MM-DD）／ticket_id は uuid（空は指定なし・1 つのチケットの分だけ・K-1676）／
+//   許す欄は decision・from・to・ticket_id・limit・cursor だけ。どれも 422（欄名つき）。
 //   from が to より後はエラーにせず空（DB の関数がそのまま空を返す）。
 //   続きの鍵は「決めた時刻の字|id」を base64url にした物（時刻は DB の答えの字のまま）。読めない鍵は 422（欄 cursor・K-161 と同じ形）
 import type pg from "pg";
@@ -14,7 +15,7 @@ import { invalid } from "../approve-complete/errors.js";
 
 export const LIMIT_DEFAULT = 20;
 const DECISIONS: ReadonlySet<string> = new Set(["approve", "return", "stop"]);
-const ALLOWED: ReadonlySet<string> = new Set(["decision", "from", "to", "limit", "cursor"]);
+const ALLOWED: ReadonlySet<string> = new Set(["decision", "from", "to", "ticket_id", "limit", "cursor"]);
 const DATE_RE = /^(?!0000-)\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
@@ -48,6 +49,7 @@ interface Query {
   decision: string | null;
   from: string | null;
   to: string | null;
+  ticketId: string | null;
   limit: number;
   key: HistoryKey | null;
 }
@@ -62,12 +64,15 @@ function readQuery(q: Record<string, string>): Query | HookReply {
     const v = q[field];
     if (v !== undefined && !realDate(v)) return invalid(field, "日付（YYYY-MM-DD）");
   }
+  // 入口（op.ts）が先に uuid を確かめる。ここは 2 層目
+  const ticketId = q["ticket_id"] || null;
+  if (ticketId !== null && !isUuid(ticketId)) return invalid("ticket_id", "uuid");
   // limit は入口（op.ts）が 1〜200 の整数と確かめ済み（空は指定なし）
   const limit = q["limit"] ? Number(q["limit"]) : LIMIT_DEFAULT;
   const cursor = q["cursor"];
   const key = cursor ? decodeHistoryKey(cursor) : null;
   if (cursor && !key) return invalid("cursor", "続きの印が不正です");
-  return { decision: decision ?? null, from: q["from"] ?? null, to: q["to"] ?? null, limit, key };
+  return { decision: decision ?? null, from: q["from"] ?? null, to: q["to"] ?? null, ticketId, limit, key };
 }
 
 interface HistoryItem {
@@ -93,7 +98,7 @@ export function createApprovalHistory(pool: pg.Pool): (a: HookArgs) => Promise<H
   return async (a: HookArgs): Promise<HookReply> => {
     const read = readQuery(a.c.req.query());
     if (isReply(read)) return read;
-    const { decision, from, to, limit, key } = read;
+    const { decision, from, to, ticketId, limit, key } = read;
     let v: HistoryAnswer | undefined;
     try {
       v = await withTenant(
@@ -101,13 +106,14 @@ export function createApprovalHistory(pool: pg.Pool): (a: HookArgs) => Promise<H
         a.ctx,
         async (cl) =>
           (
-            await cl.query<{ v: HistoryAnswer }>("select app.approval_history($1, $2, $3, $4, $5, $6) as v", [
+            await cl.query<{ v: HistoryAnswer }>("select app.approval_history($1, $2, $3, $4, $5, $6, $7) as v", [
               decision,
               from,
               to,
               limit + 1,
               key?.at ?? null,
               key?.id ?? null,
+              ticketId,
             ])
           ).rows[0]?.v,
       );

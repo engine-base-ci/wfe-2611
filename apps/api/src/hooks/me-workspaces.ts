@@ -1,5 +1,5 @@
 // 一覧から招待を受ける・新しいワークスペースを作る・グループのお気に入り（K-1916・K-1917・K-1918）の契約の口：
-//   acceptMyInvitation・createMyWorkspace・setScopeFavorite・unsetScopeFavorite（D-192.11〜D-192.13）。
+//   acceptMyInvitation・createMyWorkspace・setScopeFavorite・unsetScopeFavorite（D-192.14〜D-192.16）。
 //   振る舞いの本体は features/F10/me/accept-invitation.ts・create-workspace.ts と features/F7/shell/favorite.ts。
 //   材料の auth は口を呼んだときに初めて触る（make では触らない・K-851 と同じ）
 import type { Hook } from "../contract/deps.js";

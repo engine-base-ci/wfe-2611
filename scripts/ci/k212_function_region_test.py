@@ -10,8 +10,6 @@ import sys
 import tempfile
 import unittest
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from k200_staging_health_test import ALL, Fake, clean, run  # noqa: E402 — 作りものの口と呼び方は K-200 の試験の物を使う（同じ形で 2 つ作らない）
 
@@ -21,7 +19,6 @@ API_VJ = ROOT / "apps" / "api" / "vercel.json"
 WEB_VJ = ROOT / "apps" / "web" / "vercel.json"
 STAGING_MD = ROOT / "infra" / "STAGING.md"
 STACK = ROOT / "02_tech_stack" / "selected-stack.json"
-GATE = ROOT / ".github" / "workflows" / "v3-gate.yml"
 TOKYO = "hnd1"                       # Vercel の地域の一覧で ap-northeast-1（東京）。Supabase の DB と同じ場所
 REQ_ID = "k212reqid-0123456789"      # 答えの頭の要求の番号の作りもの。出力に出してはいけない
 REGION_CODE = re.compile(r"^[a-z]{3}[0-9]$")
@@ -94,15 +91,6 @@ class FunctionRegion(unittest.TestCase):
                       "環境の正本（段階 1）に処理の場所の欄が在り、決まりと同じ")
         self.assertIn("東京", str(stage1.get("database", "")), "DB の場所（東京）は前のまま")
 
-    def test_K212_FR_009_ci_runs_this(self) -> None:
-        wf = yaml.safe_load(GATE.read_text(encoding="utf-8"))
-        hits = [s for j in wf["jobs"].values() for s in j.get("steps", [])
-                if "python3 scripts/ci/k212_function_region_test.py" in str(s.get("run", ""))]
-        self.assertEqual(len(hits), 1, "この試験が CI の段 1 つで流れる（G65 の並び）")
-        self.assertNotIn("continue-on-error", hits[0])
-        self.assertNotIn("|| true", str(hits[0].get("run", "")))
-        self.assertIn("python3 scripts/ci/k200_staging_health_test.py", str(hits[0].get("run", "")),
-                      "作りものの頭を足した K-200 の試験も同じ回で流れる")
 
     # ── 健康診断の 1 項目（作りものの口と画面に当てる）──────────────
 

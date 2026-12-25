@@ -6,7 +6,8 @@
 import { Bookmark } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
-import "../overview/tones.css";
+import type { ColorKey } from "@/components/k/color-of";
+import { GroupMark } from "@/components/k/color-tag";
 
 export interface SavedViewItem {
   id: string;
@@ -22,7 +23,8 @@ export interface SavedViewItem {
 }
 
 export interface SavedViewNavProps {
-  group: { code: string; name: string; tone: string };
+  /** tone はグループの色の鍵（colorOf の答え） */
+  group: { code: string; name: string; tone: ColorKey };
   views: readonly SavedViewItem[];
   /** 「…」を最初から開いておく行（モックで中身を見せる） */
   openMenuOf?: string;
@@ -51,9 +53,9 @@ export function SavedViewNav({
         </p>
       ) : (
         <a className="k-f7-saved-nav-link" data-group={group.name} href="#group" title={group.name}>
-          <span className="k-f7-saved-nav-mark" data-f7-tone={group.tone} aria-hidden="true">
+          <GroupMark color={group.tone} className="k-f7-saved-nav-mark">
             {group.code}
-          </span>
+          </GroupMark>
           <span className="k-f7-saved-nav-label">{group.name}</span>
         </a>
       )}

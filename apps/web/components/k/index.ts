@@ -49,7 +49,15 @@ export {
   useOnline,
   type ErrorAct,
 } from "./states";
-export { LoadingBody, NavSkel, PageLoading, SkelBar, type PageShape, type SkelWidth } from "./skeleton";
+export {
+  LoadingBody,
+  NavSkel,
+  PageLoading,
+  SkelBar,
+  type LoadingPlace,
+  type PageShape,
+  type SkelWidth,
+} from "./skeleton";
 export { PAGE_ERROR, errorCodeOf, errorText, type ErrorText, type PageErrorCode } from "./error-of";
 export { PageBody, PageHeader, Section, Prose, TextLink, Row } from "./page";
 export { MeSub, type MeSubKey } from "./me-sub";
@@ -57,7 +65,21 @@ export { Band, BandCaution, BandLine, NoticeBox, type BandProps, type BandTone }
 export { DocTools, DOC_TOOL_ITEMS, type DocToolsProps } from "./doc-tools";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { useLiveQuery, LIVE_QUERY_WAIT_MS, type LiveQuery } from "./use-live-query";
-export { Chip, Avatar, Face, PersonTag, type Look } from "./chip";
+export { Avatar, Face, PersonName, PersonTag, type Look } from "./chip";
+export { CompanyMark } from "./company-mark";
+export {
+  ColorTag,
+  ColorFace,
+  ColorSwatch,
+  GroupMark,
+  type ColorLook,
+  type ColorTagDir,
+  type ColorTagMark,
+  type ColorTagProps,
+  type ColorTagSize,
+} from "./color-tag";
+export { ColorPick, type ColorPickProps } from "./color-pick";
+export { colorOf, type ColorKey, type ColorRef } from "./color-of";
 export { DateField, type DateFieldProps } from "./date-field";
 export { useLeaveGuard, type LeaveGuard } from "./leave-guard";
 export { requestLeave } from "@/lib/leave-guard-state";

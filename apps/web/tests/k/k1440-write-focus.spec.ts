@@ -146,16 +146,25 @@ test("K1440-UI-001 本番の作る画面（幅 1440）：見えている書く�
   expect(r.bad, r.bad.join("\n")).toEqual([]);
 });
 
-/** 題名の欄が Notion の形（縁なし・地は透明・影なし・輪なし）のまま（K-1460・answer=f5333bdd04b5） */
+/** 題名の欄は「入れられる欄」と分かる形（1px の縁・入力欄の白い面・影なし・輪なし）のまま（K-1900・決める人 2026-12-25「裏側を白くして入力できると分かるように」。
+ *  K-1460 の「縁なし・地は透明」を改めた） */
 async function expectBareTitle(page: Page) {
   for (const side of ["top", "right", "bottom", "left"] as const)
-    await expect(title(page)).toHaveCSS(`border-${side}-width`, "0px");
-  await expect(title(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(title(page)).toHaveCSS(`border-${side}-width`, "1px");
+  const face = await title(page).evaluate((e) => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--k-c-input-bg)";
+    e.parentElement!.appendChild(probe);
+    const bg = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return bg;
+  });
+  await expect(title(page)).toHaveCSS("background-color", face);
   await expect(title(page)).toHaveCSS("box-shadow", "none");
   await expect(title(page)).toHaveCSS("outline-style", "none");
 }
 
-test("K1440-UI-002 題名に焦点（本番・幅 1440）：題名の項目名の字の色が --k-on-surface になり、焦点を外すと --k-c-label-fg に戻る。焦点の間に欄の上にポインタを置いても、題名の欄は縁なし・地は透明・影なし・輪なし（K-1460 の Notion の形）のまま", async ({
+test("K1440-UI-002 題名に焦点（本番・幅 1440）：題名の項目名の字の色が --k-on-surface になり、焦点を外すと --k-c-label-fg に戻る。焦点の間に欄の上にポインタを置いても、題名の欄は 1px の縁・白い面・影なし・輪なし（K-1900 の形）のまま", async ({
   page,
 }) => {
   await openCreatePage(page);
@@ -297,7 +306,7 @@ test("K1440-UI-009 字を打たない欄は押す物（本番の作る画面・�
     expect(o, kind).toEqual({ style: "solid", width: "2px", color: primary });
 });
 
-test("K1440-UI-008 誤りの出ている欄に焦点（本番・幅 1440）：題名が空のまま「作る」を押すと題名の下に赤い字（--k-error）で「題名を入れてください」が出て、題名の欄に焦点が移る。焦点の間に欄の上にポインタを置いても、題名の欄は縁なし・地は透明・輪なし（K-1460 の Notion の形）のままで、赤い字は題名の下に残る", async ({
+test("K1440-UI-008 誤りの出ている欄に焦点（本番・幅 1440）：題名が空のまま「作る」を押すと題名の下に赤い字（--k-error）で「題名を入れてください」が出て、題名の欄に焦点が移る。焦点の間に欄の上にポインタを置いても、題名の欄は 1px の縁・白い面・輪なし（K-1900 の形）のままで、赤い字は題名の下に残る", async ({
   page,
 }) => {
   await openCreatePage(page);

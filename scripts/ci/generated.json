@@ -5,7 +5,8 @@
    "name": "画面の部品のトークン",
    "run": "python3 04_design/gen_tokens.py --web",
    "outputs": [
-    "apps/web/styles/k-tokens.css"
+    "apps/web/styles/k-tokens.css",
+    "packages/contracts/src/colors.ts"
    ]
   },
   {
@@ -128,15 +129,6 @@
    "run": "python3 scripts/ci/gen_built_routes.py --app apps/web/app --out apps/web/lib/built-routes.ts",
    "outputs": [
     "apps/web/lib/built-routes.ts"
-   ]
-  },
-  {
-   "name": "Kaname を作るチケットの一覧",
-   "run": "python3 scripts/tickets/build_index.py",
-   "outputs": [
-    "11_tickets/README.md",
-    "11_tickets/tickets.json",
-    "11_tickets/tickets.csv"
    ]
   },
   {

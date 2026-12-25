@@ -1,7 +1,7 @@
 // v1.0.4 K-1447（R8・D-128.195）「カレンダーの上に、一覧と同じ検索条件の帯（FilterBand）を置く。頭の担当者の選びを外し、並べる日付を共通の選ぶ欄にする。
 //   帯の条件を月の読みと期限が決まっていないものの読みの両方に付ける」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/v104-controls/calendar-filter（写し .ticket-flow/out/v1.0.4/controls/shots/calendar-filter*）。
-//   口は一覧の listTickets だけ（月：due_from・due_to・sort=due_on・limit=100／期限なし：due=none・done=false・limit=50）。帯の欄は K-1446 の URL の欄（stage_id・done・kind_ids・
+//   口は一覧の listTickets だけ（月：due_from・due_to・sort=due_on・days_from〈K-1679〉／期限なし：due=none・done=false・limit=50）。帯の欄は K-1446 の URL の欄（stage_id・done・kind_ids・
 //   assignee_ids・priority・delegated）と言葉（q）。網の手前で差し替える（f7-list-mock.ts の mockMine・priorities-mock.ts）。時計は 2026-11-02 月曜 10:00 日本時間に止める。
 //   固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Page } from "@playwright/test";

@@ -455,8 +455,6 @@
   overflow: hidden;
   white-space: nowrap;
   border-radius: var(--k-r-sm);
-  background: var(--k-f7-tone);
-  color: var(--k-card);
   font-size: var(--k-text-label-xs);
 }
 .k-f7-saved-nav-label {

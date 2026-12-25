@@ -2,19 +2,28 @@
 // 条件を組む（キャンバス LsFilter・一覧の検索条件「詳しく」・K-478）。
 //   上から：題（件数は出さない：口が総数を返さない）／ことばで探す（AI・まだ使えないので押せない形・D-145.9）／条件の行（かつ）／＋ 条件・＋ まとまり（押せない形）／足の行。
 //   行は 項目・言い方・値の選ぶ欄（共通の KSelect・帯の形・項目名は読み上げだけ・K-1444）と × で外す。口が AND と 1 つの値だけなので、項目は 担当者・状態・種別・期限（分類は押せない）。
+//   会社の追加項目（選ぶ型・K-1596）は choices.customFields に在る分だけ項目の選びに足す（無い会社では何も足さない）。言い方は「が」・値は選択肢。
 //   「この条件で見る」で行を欄に直して（filter-params.ts の paramsOf）呼ぶ側へ渡す。誤りのある行は行の下に文を出し、渡さない。
 //   items（見本の行）だけを渡すと、見本の値をそのまま描く（モック）
 import { useState, type ReactNode } from "react";
 import { Button, KSelect, type KOption } from "@/components/k";
 import {
+  CF_FIELD_MAX,
+  CF_FIELD_MAX_NOTE,
+  isFilterable,
+  type CustomFieldDef,
+} from "@/features/F4/ticket-list/custom-fields";
+import {
+  CF_COND_PREFIX,
   COND_FIELDS,
-  COND_OPS,
   DUE_VALUES,
   NOT_DONE,
+  cfFieldOf,
+  condOpsOf,
   paramsOf,
   rowError,
   todayJst,
-  type CondField,
+  type CondFieldKey,
   type CondRow,
 } from "./filter-params";
 
@@ -36,6 +45,8 @@ export interface ConditionChoices {
   kinds: readonly { id: string; name: string }[];
   /** 段（読む前は null） */
   stages: readonly { id: string; name: string }[] | null;
+  /** 会社の追加項目のマスタ（絞り込める選ぶ型だけを項目の選びに出す・無ければ足さない・K-1596） */
+  customFields?: readonly CustomFieldDef[];
 }
 
 export interface ConditionBuilderProps {
@@ -58,13 +69,39 @@ export interface ConditionBuilderProps {
 interface Opt {
   value: string;
   label: string;
+  /** 押せない項目（追加項目は 8 つまで・K-1596） */
+  disabled?: boolean;
 }
 
 const PENDING_PROPS = { "aria-disabled": "true" as const, tabIndex: -1 };
-const fieldLabel = (f: CondField | ""): string => COND_FIELDS.find((x) => x.value === f)?.label ?? "条件";
+/** 項目の選びに足す追加項目（絞り込める選ぶ型だけ・マスタの並び） */
+const cfFieldsOf = (c: ConditionChoices): CustomFieldDef[] => (c.customFields ?? []).filter(isFilterable);
+/** 項目の選び：決まった 4 つ＋会社の追加項目 */
+const fieldOptions = (c: ConditionChoices): Opt[] => [
+  ...COND_FIELDS,
+  ...cfFieldsOf(c).map((f) => ({ value: `${CF_COND_PREFIX}${f.id}`, label: f.name })),
+];
+/** 行が使っている追加項目（重なりなく） */
+const cfUsedOf = (rows: readonly CondRow[]): string[] => [
+  ...new Set(rows.map((r) => r.field).filter((f) => cfFieldOf(f) !== null)),
+];
+/** 追加項目を 8 つ使っているか（口の cf の上限。超える分は足せない形にする） */
+const cfFull = (rows: readonly CondRow[]): boolean => cfUsedOf(rows).length >= CF_FIELD_MAX;
+/** 1 つの行の項目の選び：追加項目を 8 つ使っていたら、まだ使っていない追加項目は押せない形（この行が選んでいる物は押せる） */
+function rowFieldOptions(c: ConditionChoices, rows: readonly CondRow[], row: CondRow): Opt[] {
+  const used = cfUsedOf(rows);
+  if (used.length < CF_FIELD_MAX) return fieldOptions(c);
+  return fieldOptions(c).map((o) =>
+    cfFieldOf(o.value) !== null && !used.includes(o.value) && o.value !== row.field ? { ...o, disabled: true } : o,
+  );
+}
+const fieldLabel = (f: CondFieldKey | "", c: ConditionChoices): string =>
+  fieldOptions(c).find((x) => x.value === f)?.label ?? "条件";
 
 function valueOptions(r: CondRow, c: ConditionChoices): Opt[] {
   const named = (xs: readonly { id: string; name: string }[]) => xs.map((x) => ({ value: x.id, label: x.name }));
+  const cfField = cfFieldOf(r.field);
+  if (cfField !== null) return named(cfFieldsOf(c).find((f) => f.id === cfField)?.options ?? []);
   if (r.field === "assignee") return named(c.people);
   if (r.field === "kind") return named(c.kinds);
   if (r.field === "stage" && r.op === "でない") return [{ value: NOT_DONE, label: "完了" }];
@@ -111,7 +148,7 @@ function Pick({
       labelHidden
       label={label}
       name={name}
-      options={[...options.map((o) => kOpt(o)), ...extra]}
+      options={[...options.map((o) => kOpt(o, o.disabled ?? false)), ...extra]}
       value={value === "" ? null : value}
       {...(onChange ? { onChange: (v: string | null) => onChange(v ?? "") } : {})}
       {...(placeholder !== undefined ? { placeholder } : {})}
@@ -193,7 +230,7 @@ function SampleItems({ items }: { items: readonly ConditionItem[] }) {
 
 const blank = (id: number): CondRow => ({ id, field: "", op: "", value: "", from: "", to: "" });
 
-function useRows(onNeedStages?: () => void) {
+function useRows(onNeedStages: (() => void) | undefined, fieldValues: readonly string[]) {
   const [rows, setRows] = useState<readonly CondRow[]>([]);
   const [seq, setSeq] = useState(1);
   const [shown, setShown] = useState(false);
@@ -204,9 +241,9 @@ function useRows(onNeedStages?: () => void) {
   const patch = (id: number, next: Partial<CondRow>) =>
     setRows((cur) => cur.map((r) => (r.id === id ? { ...r, ...next } : r)));
   const setField = (id: number, v: string) => {
-    const field = (COND_FIELDS.some((f) => f.value === v) ? v : "") as CondField | "";
+    const field = (fieldValues.includes(v) ? v : "") as CondFieldKey | "";
     if (field === "stage") onNeedStages?.();
-    patch(id, { field, op: field ? COND_OPS[field][0]! : "", value: "", from: "", to: "" });
+    patch(id, { field, op: condOpsOf(field)[0] ?? "", value: "", from: "", to: "" });
   };
   const remove = (id: number) => setRows((cur) => cur.filter((r) => r.id !== id));
   return { rows, shown, setShown, add, patch, setField, remove };
@@ -220,10 +257,10 @@ function EditRows({ s, choices }: { s: ReturnType<typeof useRows>; choices: Cond
           key={r.id}
           nameKey={String(r.id)}
           lead={i === 0 ? "条件" : "かつ"}
-          field={{ value: r.field, options: COND_FIELDS, onChange: (v) => s.setField(r.id, v) }}
+          field={{ value: r.field, options: rowFieldOptions(choices, s.rows, r), onChange: (v) => s.setField(r.id, v) }}
           op={{
             value: r.op,
-            options: r.field ? COND_OPS[r.field].map((o) => ({ value: o, label: o })) : [],
+            options: condOpsOf(r.field).map((o) => ({ value: o, label: o })),
             onChange: (v) => s.patch(r.id, { op: v, value: "" }),
           }}
           val={{ value: r.value, options: valueOptions(r, choices), onChange: (v) => s.patch(r.id, { value: v }) }}
@@ -237,7 +274,7 @@ function EditRows({ s, choices }: { s: ReturnType<typeof useRows>; choices: Cond
                 }
               : undefined
           }
-          removeLabel={fieldLabel(r.field)}
+          removeLabel={fieldLabel(r.field, choices)}
           onRemove={() => s.remove(r.id)}
           error={s.shown ? rowError(r) : null}
         />
@@ -255,7 +292,7 @@ export function ConditionBuilder({
   onBack,
   saveAction,
 }: ConditionBuilderProps) {
-  const s = useRows(onNeedStages);
+  const s = useRows(onNeedStages, choices ? fieldOptions(choices).map((o) => o.value) : []);
   const apply = () => {
     if (s.rows.some((r) => rowError(r) !== null)) return s.setShown(true);
     s.setShown(false);
@@ -278,6 +315,11 @@ export function ConditionBuilder({
       <ul className="k-f7-saved-cond-list" aria-label="条件">
         {choices ? <EditRows s={s} choices={choices} /> : <SampleItems items={items} />}
       </ul>
+      {choices && cfFull(s.rows) ? (
+        <p className="k-f7-saved-note" role="status">
+          {CF_FIELD_MAX_NOTE}
+        </p>
+      ) : null}
       <div className="k-f7-saved-cond-add">
         <Button size="sm" variant="outlined" onClick={choices ? s.add : undefined}>
           ＋ 条件

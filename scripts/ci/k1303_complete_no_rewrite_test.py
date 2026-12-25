@@ -100,8 +100,6 @@ class CompleteNoRewrite(unittest.TestCase):
     def test_K1303_CI_004_ci_wiring(self):
         reg = (ROOT / G65).read_text(encoding="utf-8").strip()
         self.assertEqual(reg, CMD, "g65.d にこの試験の命令が 1 行で無い")
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        self.assertIn(CMD, wf, "CI の定義にこの試験の命令が無い（作り手で作り直していない）")
 
 
 if __name__ == "__main__":

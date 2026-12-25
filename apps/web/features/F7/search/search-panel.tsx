@@ -2,6 +2,7 @@
 // 探す箱（キャンバス StOverlay の探す側）。上の帯の探す欄（⌘K で焦点）に打つと重なって開く。画面は移らない。
 //   頭：虫眼鏡・探す入力（この 1 つだけ。画面の中央・上寄りに開き、その真下に結果が続く 1 つの箱＝⌘K のパレットの形・後ろは薄い幕）／札／結果（種類ごとに上位 5 件）／足：↑↓ で選ぶ ・ Enter で開く ・ 絞るならチケットの一覧へ。
 //   幅 767 以下：帯の探す欄が帯いっぱいに開くので、箱は帯の下の全面になり、頭の欄は隠して打った字だけを 1 行出す（↑↓ の案内も隠す）。
+//   言葉の一致だけで探した時（lexicalOnly・K-1614・D-098.7）は、結果（合うものが無い時も）の上に 1 行出す（探す箱の小さな字の形のまま）。
 //   空は components/k の Empty・読み込み中は BrandLoading・読めないは E-PAGE-007（ErrorState）。置き場：overlay＝重ねる／inline＝その場（モックで並べる）。
 import type { KeyboardEvent, Ref } from "react";
 import { Search } from "lucide-react";
@@ -9,6 +10,7 @@ import { Empty, ErrorState, BrandLoading, PAGE_ERROR } from "@/components/k";
 import { SearchGroup } from "./search-group";
 import { SearchKindTabs } from "./search-kind-tabs";
 import {
+  LEXICAL_ONLY_TEXT,
   splitTerms,
   type HitKind,
   type SearchGroupView,
@@ -26,6 +28,8 @@ export interface SearchPanelProps {
   /** 種類ごとの結果（札で絞った後・上位 5 件は部品が数える）。ナレッジは 0 件でも渡してよい */
   groups: readonly SearchGroupView[];
   status: SearchStatus;
+  /** 口が言葉の一致だけで探した（答えの meta.mode が lexical・K-1614）。結果と「合うものが無い」の上に 1 行出す */
+  lexicalOnly?: boolean | undefined;
   /** ↑↓ で選んでいる行 */
   activeId?: string | undefined;
   placement?: "overlay" | "inline" | undefined;
@@ -42,6 +46,15 @@ export interface SearchPanelProps {
 /** 0 件でも見出しを出す種類の 1 行（案）。ナレッジのページはまだ無い間（F9 まで） */
 const EMPTY_TEXT: Partial<Record<HitKind, string>> = { knowledge: "ナレッジのページはまだありません" };
 
+/** 言葉の一致だけで探した時の 1 行（探せたふりをしない・D-098.7） */
+function LexicalOnly() {
+  return (
+    <p className="k-f7-search-note" data-search-mode="lexical">
+      {LEXICAL_ONLY_TEXT}
+    </p>
+  );
+}
+
 function Body(p: SearchPanelProps) {
   const terms = splitTerms(p.query);
   if (p.status === "start")
@@ -52,9 +65,15 @@ function Body(p: SearchPanelProps) {
     );
   if (p.status === "failed") return <ErrorState code={PAGE_ERROR.loadFailed} acts={p.onRetry ? [p.onRetry] : []} />;
   if (p.status === "empty")
-    return <Empty title={`「${p.query}」に合うものがありません`}>細かく絞るならチケットの一覧の検索条件へ</Empty>;
+    return (
+      <>
+        {p.lexicalOnly ? <LexicalOnly /> : null}
+        <Empty title={`「${p.query}」に合うものがありません`}>細かく絞るならチケットの一覧の検索条件へ</Empty>
+      </>
+    );
   return (
     <>
+      {p.lexicalOnly ? <LexicalOnly /> : null}
       {p.groups.map((g) => (
         <SearchGroup
           key={g.kind}

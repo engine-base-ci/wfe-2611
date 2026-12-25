@@ -153,7 +153,7 @@ export const MOCKS: readonly MockEntry[] = [
     id: "oq-templates",
     no: "13-6",
     screen: "ops-skills",
-    label: "配るもの › ひな形（種別・状態・項目。版・使っている会社の数）",
+    label: "配るもの › ひな形（種別・状態・追加項目。版・使っている会社の数）",
     ticket: "K-994",
     leaf: "K-994",
   },

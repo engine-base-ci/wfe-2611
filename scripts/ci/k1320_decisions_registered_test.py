@@ -17,6 +17,7 @@ import json
 import pathlib
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -28,6 +29,10 @@ LOG = ROOT / "01_hearing" / "決定ログ_進行中.md"
 MAP = ROOT / "spec-dependencies.yaml"
 FLOW = ROOT / "05_flow" / "flow.json"
 TICKETS = ROOT / "11_tickets" / "tickets.json"
+sys.path.insert(0, str(ROOT / "scripts" / "tickets"))
+import ticket_rows  # noqa: E402
+
+ticket_rows.ensure()   # 一覧は版に入れない（K-1650）
 SHELL = "apps/web/features/F4/create-ticket/ticket-shell.tsx"
 WANT = ["D-149", "D-150", "D-151", "D-152", "D-153", "D-154", "D-155", "D-156", "D-190"]
 

@@ -6,6 +6,7 @@
 //   待ちの印（pending）は画面のメモリだけに持つ（再読み込みで最初に戻る）。「この端末を信頼する」は送らない（D-128.60）。
 //   K-317：パスキー（部品の口・lib/auth/client の signInWithPasskey）・スマホの QR（同じ手順・QR はブラウザが出す）・この PC の外で入った後の「入れました」・
 //   端末をなくした（requestAdminRecovery）・いまの様子の帯（getServiceStatus・読めなければ帯なし）・別のアカウントでログイン中（入れたら前のログインを signOut で閉じる）
+//   K-1575：運営の人のパスキーで入れた印は顧客の画面へ送らない（その場で signOut で閉じ、運営のログインへ案内する LoginOps）。運営の印を持って開いたときも入口へ送らない
 //   K-855：next が招待の画面（/invite/<印>）のときだけ、パスワードと 6 けたの口の体に invitation を、パスキーの確かめの要求の頭に同じ印を足す（D-154.87〜89）
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -15,13 +16,14 @@ import { call, type CallErr } from "@/lib/api/call";
 import { clearDraftCopies, getToken, setToken } from "@/lib/api/client";
 import { authClient, passkeySupported, refreshSession, signInWithPasskey } from "@/lib/auth/client";
 import { afterLogin } from "@/lib/after-login";
+import { isOpsSession } from "@/lib/ops-shell-api";
 import type { ServiceIncident } from "@/components/k/auth-parts";
 import { toIncidents } from "@/features/F1/service-status/to-incidents";
 import { waitText } from "@/features/F1/sign-up/wait-text"; // 送りすぎ（429 のロック以外）の文は正本 E-LIM-005（K-340）
 import { CODE_LENGTH, EMPTY_CODE } from "./code-boxes";
-import { LoginAdded, LoginBlocked, LoginCode, LoginMain, LoginRecover } from "./views";
+import { LoginAdded, LoginBlocked, LoginCode, LoginMain, LoginOps, LoginRecover } from "./views";
 
-type Step = "main" | "code" | "blocked" | "recover" | "added";
+type Step = "main" | "code" | "blocked" | "recover" | "added" | "ops";
 type Asked = "sent" | "already" | "failed" | "no_admin";
 const ASKED_RESULTS: ReadonlySet<string> = new Set(["sent", "already", "no_admin", "failed"]);
 const FALLBACK = "うまくいきませんでした。もう一度試してください";
@@ -110,9 +112,12 @@ export function LoginForm({ next }: { next: string | null }) {
     if (!held) return;
     authClient
       .getSession()
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         if (!data || getToken() !== held) return; // 読み終わる前に入り直した：前の印の話は終わっている
         if (!next) {
+          // 運営の印は顧客の画面で使えない（入口へ送ると 401 でここへ戻る）：送らず、ふつうのログインの画面のまま（K-1575）
+          if (await isOpsSession(held)) return;
+          if (getToken() !== held) return;
           router.replace(afterLogin(null));
           return;
         }
@@ -176,6 +181,19 @@ export function LoginForm({ next }: { next: string | null }) {
     }
     clearDraftCopies();
     setToken(token);
+  };
+  /** 運営の人のパスキーで入れた印（K-1575）：その場で閉じ、開く前の印（別のアカウントでログイン中の人の印・無ければ無し）に戻す。
+   *  閉じる口が落ちても手元の印は戻す（閉じられなかったことは口の側の記録に残る） */
+  const closeOps = async (token: string, held: string | null) => {
+    setToken(token);
+    try {
+      await call("signOut", { body: {}, keepOn401: true, screenId: "login" });
+    } catch {
+      // 網が切れた：下で手元の印は戻す
+    } finally {
+      setToken(held);
+      refreshSession();
+    }
   };
   const go = async (token: string) => {
     await closePrevious(token);
@@ -321,12 +339,17 @@ export function LoginForm({ next }: { next: string | null }) {
     setPkBusy(true);
     setPkFailed(false);
     let moving = false;
+    const held = getToken(); // 押す前の印（運営の印を閉じた後に戻す）
     try {
       const r = await signInWithPasskey(invitation ?? undefined);
       if (!r.ok) {
         if (r.status === 403 && BLOCKED.has(r.code))
           block(r.message ?? CATALOG[r.code as keyof typeof CATALOG]?.message ?? FALLBACK);
         else setPkFailed(true);
+      } else if (await isOpsSession(r.token)) {
+        // 運営の人のパスキー：顧客の画面へは進めない（進めると口が 401 で、空の枠が出てからここへ戻る）。その場で閉じて案内する
+        await closeOps(r.token, held);
+        setStep("ops");
       } else if (r.crossPlatform && !invitation) {
         // この PC の外（スマホ・鍵）で入った：入れた。この PC にもパスキーを付けるかを聞く
         //   招待から来たときは聞かずに招待の画面へ（招待の印で入った印は会社の口で 401 で、付ける画面からは戻れないため・PM の決め）
@@ -411,6 +434,8 @@ export function LoginForm({ next }: { next: string | null }) {
         onAsk={() => void ask()}
       />
     );
+
+  if (step === "ops") return <LoginOps onBack={restart} />;
 
   if (step === "blocked") return <LoginBlocked msg={msg ?? FALLBACK} onBack={restart} />;
 

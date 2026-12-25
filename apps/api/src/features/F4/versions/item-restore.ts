@@ -1,6 +1,6 @@
 // 項目の変更を点の形に戻す口（restoreTicketItems・POST /api/v1/tickets/:id/item-changes/restore・K-576）の振る舞い。
 //   入口が契約の形（from・to の 2 欄だけ・1 以上の整数・知らない欄は 422）を確かめた後、app.ticket_item_restore（関門 C2・C6）が
-//   K-433 の点と正味の変わりを読み、戻せる物だけを各組の関数（期限と開始日・優先度・予定時間・会社の項目）を通して戻し、
+//   K-433 の点と正味の変わりを読み、戻せる物だけを各組の関数（期限と開始日・優先度・予定時間・追加項目）を通して戻し、
 //   まとめの行と証跡を書く（1 つの取引）。戻せなかった項目と訳は 200 の答えに返す（D-150.52）。
 //   404・409 の体は { error, code, message, action } だけ（field・details・detail を付けない）。ログに題名・値・理由を出さない（例外の種類だけ）
 import type pg from "pg";

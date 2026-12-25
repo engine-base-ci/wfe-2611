@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { OpName } from "@kaname/contracts";
 import { call, type CallResult } from "@/lib/api/call";
+import { startDraftPoll } from "./draft-poll";
 import { SCREEN } from "./use-requests";
 
 export const POLL_MS = 5_000;
@@ -123,38 +124,20 @@ export function useRequestDraft(id: string | undefined, hasDraft: boolean, reloa
   const cur = state.id === id ? state : { id, phase: "idle" as Phase, message: null, head: false };
   const phase = hasDraft ? "idle" : cur.phase;
 
-  // 作っている間：5 秒おきに読み直す（最大 24 回）。案が入れば止める・画面を離れたら止める
+  // 作っている間：5 秒おきに読み直す（最大 24 回）。案が入れば止める・画面を離れたら止める・隠れている間は休む（K-1671）
   useEffect(() => {
     if (phase !== "waiting" || !id) return;
-    let stop = false;
-    let n = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async () => {
-      n += 1;
-      let got: boolean;
-      try {
-        got = await reloadRef.current();
-      } catch {
-        got = false;
-      }
-      if (stop) return;
-      if (got) {
-        release(inFlight, id);
-        setState({ id, phase: "idle", message: null, head: false });
-        return;
-      }
-      if (n >= POLL_MAX) {
-        release(inFlight, id);
-        setState({ id, phase: "idle", message: DRAFT_TEXT.late, head: false });
-        return;
-      }
-      timer = setTimeout(() => void tick(), POLL_MS);
+    const end = (message: string | null) => {
+      release(inFlight, id);
+      setState({ id, phase: "idle", message, head: false });
     };
-    timer = setTimeout(() => void tick(), POLL_MS);
-    return () => {
-      stop = true;
-      if (timer) clearTimeout(timer);
-    };
+    return startDraftPoll({
+      read: () => reloadRef.current(),
+      ms: POLL_MS,
+      max: POLL_MAX,
+      onGot: () => end(null),
+      onLate: () => end(DRAFT_TEXT.late),
+    });
   }, [phase, id]);
 
   const make = async () => {

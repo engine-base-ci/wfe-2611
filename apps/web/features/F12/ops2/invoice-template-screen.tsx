@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ErrorState, NoAccess, PageBody, PageHeader } from "@/components/k";
+import { ErrorState, NoAccess, PageBody, PageHeader, PageLoading } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { StepUp } from "@/features/F1/security/step-up";
 import { useOpsCrumbs } from "@/features/F12/ops/ops-frame";
@@ -78,7 +78,9 @@ export function InvoiceTemplateScreen() {
 
   if (shell.isPending) return null;
   if (!allowed) return <Fallback kind="forbidden" />;
-  if (tpl.isPending || tpl.data?.kind === "login") return null;
+  if (tpl.data?.kind === "login") return null;
+  // 答えを待つ間：まっさらにせず、どの頁とも同じ読み込み中の形（K-1576）
+  if (tpl.isPending) return <PageLoading />;
   const res = tpl.data;
   if (res?.kind === "forbidden") return <Fallback kind="forbidden" />;
   if (res?.kind !== "ok") return <Fallback kind="failed" retry={() => void tpl.refetch()} />;

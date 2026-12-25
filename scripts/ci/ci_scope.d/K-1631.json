@@ -1,0 +1,25 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261224101500_ticket_start_default_paths.sql",
+    "apps/api/src/features/F11/requests/accept.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F11/k1631-accept-start.test.ts",
+    "apps/api/test/features/F11/client-requests-accept.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261224101500_ticket_start_default_paths.sql",
+    "apps/api/src/features/F4/create-ticket/hooks.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/k1631-duplicate-children-start.test.ts",
+    "apps/api/test/features/F4/ticket-duplicate-children.test.ts",
+    "apps/api/test/features/F4/ticket-duplicate.test.ts"
+   ]
+  }
+ ]
+}

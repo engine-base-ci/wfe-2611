@@ -1,10 +1,6 @@
-// メンバーの画面（K-710）：口の答え（getWorkspaceMembers・K-419）→ グループの行の値（札の色・札の字・マネージャーの行・初めに開く物・見出しの字・開き閉じ）。
-//   画面の外の純粋な関数（@/ を読まない・口は呼ばない）。並びは口の答えのまま（作った順・上のグループが先）
-export type GroupTone = "teal" | "plum" | "amber";
-
-/** 札の色を回す順（外枠のグループの札と同じ決め・色は人で変わらない） */
-const TONES: readonly GroupTone[] = ["teal", "plum", "amber"];
-
+// メンバーの画面（K-710）：口の答え（getWorkspaceMembers・K-419）→ グループの行の値（札の字・マネージャーの行・初めに開く物・見出しの字・開き閉じ）。
+//   画面の外の純粋な関数（@/ を読まない・口は呼ばない）。並びは口の答えのまま（作った順・上のグループが先）。
+//   札の色はここで決めない（口の color_key を colorOf に渡す・K-1626）
 /** 口の答えの人（このファイルが読む欄だけ） */
 export interface ShapeMember {
   name: string;
@@ -23,9 +19,6 @@ export interface ShapeGroup {
   name: string;
   members: readonly ShapeMember[];
 }
-
-/** 口の並び（作った順）の i 番目の札の色 */
-export const toneOf = (index: number): GroupTone => TONES[index % TONES.length]!;
 
 /** 札の字：口の code（無ければグループ名の頭 1 字） */
 export const groupKey = (group: Pick<ShapeGroup, "code" | "name">): string =>

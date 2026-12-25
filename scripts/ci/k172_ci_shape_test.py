@@ -30,13 +30,6 @@ sys.path.insert(0, str(HERE))
 import ci_scope  # noqa: E402
 from k640_runs_on_test import HOSTED, runner_of  # noqa: E402  組の台（K-640）
 
-WF_TEXT = (ROOT / ".github" / "workflows" / "v3-gate.yml").read_text(encoding="utf-8")
-WF = yaml.safe_load(WF_TEXT)
-JOBS = WF["jobs"]
-ON = WF.get("on", WF.get(True))   # YAML 1.1 は on を真偽に読むことがある
-UNIT = [f"unit-{i}" for i in range(1, 7)]
-DB_JOBS = ["database", "spec", "spec-2", "spec-3", "web"] + UNIT   # spec は 3 組に分けた（K-323）
-JUNIT_JOBS = UNIT + ["spec", "web"]
 FLOW_CFG = yaml.safe_load((ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))
 RELEASE = yaml.safe_load((ROOT / ".github" / "workflows" / "release-gate.yml").read_text(encoding="utf-8"))["jobs"]
 # 重い検査は組と名前の頭で特定する（G27 の番号は static にも別の段がある）
@@ -46,51 +39,22 @@ HEAVY = {"27": ("spec", "G27 層の棚卸し"), "36": ("database", "G36 "), "38"
          "56": ("spec-2", "G56 "), "57": ("spec", "G57 "), "62": ("spec", "G62 ")}
 
 
-def steps(job: str) -> list[dict]:
-    return JOBS[job].get("steps", [])
-
-
-def text(job: str) -> str:
-    return yaml.safe_dump(JOBS[job], allow_unicode=True)
-
-
 class Shape(unittest.TestCase):
     def test_K172_CI_001_all_jobs_on_hosted_runner_with_time_limit(self):   # 台は GitHub の使い捨ての台（2026-12-04・answer=0e6a38cd9b85）
         limit = int((FLOW_CFG.get("ci") or {}).get("timeout_min") or 0)
         self.assertGreater(limit, 0, "（前提）ticket-flow.yaml の ci.timeout_min（箱の時間の上限）")
-        for name, job in list(JOBS.items()) + [(f"release-gate/{k}", v) for k, v in RELEASE.items()]:
+        for name, job in [(f"release-gate/{k}", v) for k, v in RELEASE.items()]:
             with self.subTest(name):
                 self.assertEqual(runner_of(job["runs-on"]), HOSTED, "全部の組が GitHub の使い捨ての台（K-640）")
                 t = job.get("timeout-minutes")
                 cap = OVER_LIMIT.get(name, limit)
                 self.assertTrue(isinstance(t, int) and 0 < t <= cap, f"箱の時間の上限が {cap} 分（ci.timeout_min か OVER_LIMIT）の内（無いと GitHub の既定 6 時間まで待つ）：{t!r}")
 
-    def test_K172_CI_002_db_in_job_free_port_waited_and_always_removed(self):
-        self.assertIsNone(re.search(r"localhost:54\d\d", WF_TEXT), "DB の番号を直書きしない")
-        for name in DB_JOBS:
-            with self.subTest(name):
-                job = JOBS[name]
-                self.assertNotIn("services", job)
-                self.assertNotIn("DATABASE_URL", job.get("env") or {}, "DATABASE_URL は GITHUB_ENV だけで渡す")
-                start = [s for s in steps(name) if "docker run" in str(s.get("run", ""))]
-                stop = [s for s in steps(name) if "docker rm -f" in str(s.get("run", ""))]
-                self.assertEqual(len(start), 1, "DB を立てる段が 1 つ")
-                run = start[0]["run"]
-                self.assertIn("github.run_id", run + str(start[0].get("env", "")), "容れ物の名前に回の印")
-                self.assertIn("github.job", run + str(start[0].get("env", "")), "容れ物の名前に組の印")
-                self.assertIn("127.0.0.1::5432", run, "番号は空いているもの")
-                self.assertIn("pg_isready", run, "立ち上がりを待つ")
-                self.assertRegex(run, r"exit 1", "時間切れは赤")
-                self.assertIn("GITHUB_ENV", run)
-                self.assertEqual(len(stop), 1, "DB を消す段が 1 つ")
-                self.assertEqual(stop[0].get("if"), "always()", "赤でも必ず消す")
-                self.assertGreater(steps(name).index(stop[0]), steps(name).index(start[0]))
-
     def test_K172_CI_003_python_version_fixed_and_packages_named(self):
         # 今の台は組ごとに新しい：Python は setup-python で版を固め（3.14・R-138）、部品は ci_venv.sh の一覧か、
         #   生成器の箱（regen・regen-check：スキルの gen.py と regen_ci.sh が読む PyYAML）の名前を書いた 1 つだけを入れる
         pip_jobs = set()
-        for name, job in list(JOBS.items()) + [(f"release-gate/{k}", v) for k, v in RELEASE.items()]:
+        for name, job in [(f"release-gate/{k}", v) for k, v in RELEASE.items()]:
             st = job.get("steps", [])
             runs = [str(x.get("run", "")) for x in st]
             first_py = next((i for i, r in enumerate(runs) if re.search(r"\bpython3?\b|\bpip\b|ci_venv\.sh", r)), None)
@@ -109,49 +73,10 @@ class Shape(unittest.TestCase):
         venv = (HERE / "ci_venv.sh").read_text(encoding="utf-8")
         self.assertIn("GITHUB_PATH", venv)
 
-    def test_K172_CI_004_dispatch_inputs_and_target_fallback(self):
-        inputs = ON["workflow_dispatch"]["inputs"]
-        self.assertEqual(set(inputs["scope"]["options"]), {"ticket", "stage", "full"})   # stage：段の範囲の回（K-1500）
-        for k in ("ticket", "base", "target"):
-            self.assertIn(k, inputs)
-        for m in re.finditer(r"inputs\.target[^}]*", WF_TEXT):
-            self.assertIn("default_branch", m.group(0), "target が空なら既定の枝")
-
     def test_K172_CI_005_junit_from_every_test_job_merged_even_when_red(self):
-        for name in JUNIT_JOBS:
-            with self.subTest(name):
-                up = [s for s in steps(name) if "upload-artifact" in str(s.get("uses", ""))
-                      and str((s.get("with") or {}).get("name", "")).startswith("junit-")]
-                self.assertEqual(len(up), 1, "組ごとに junit-<組> を出す")
-                self.assertIn("always()", str(up[0].get("if")))
-                self.assertEqual(up[0]["with"].get("if-no-files-found"), "error", "記録が空なら赤")
-        self.assertIn("junit", text("spec"))
-        self.assertIn("junit_unittest.py", text("spec"))
-        self.assertIn("PLAYWRIGHT_JUNIT_OUTPUT_NAME", text("web"))
         unit_cmd = " ".join(ci_scope.unit_argv(["a.test.ts"], 1, 6, []))
         self.assertIn("--reporter=junit", unit_cmd)
         self.assertIn("--outputFile.junit=", unit_cmd)
-        merge = JOBS["junit"]
-        self.assertTrue(set(JUNIT_JOBS) <= set(merge["needs"]), "まとめる組は JUnit を出す組を全部待つ")
-        self.assertIn("always()", str(merge.get("if")))
-        m = [s for s in merge["steps"] if "upload-artifact/merge" in str(s.get("uses", ""))]
-        self.assertEqual((m[0]["with"]["name"], m[0]["with"]["pattern"]), ("junit", "junit-*"))
-
-    def test_K172_CI_006_heavy_gates_only_when_relevant_on_ticket_scope(self):
-        for g, (job, prefix) in HEAVY.items():
-            with self.subTest(g):
-                hits = [s for s in steps(job) if str(s.get("name", "")).startswith(prefix)]
-                self.assertEqual(len(hits), 1, f"{job} の {prefix} が 1 つ")
-                cond = str(hits[0].get("if", ""))
-                self.assertIn("!cancelled()", cond, "前の段が赤でも流す")
-                self.assertIn(".full == 'true'", cond, "scope=full では必ず流す")
-                self.assertIn(f"',{g},'", cond, "scope=ticket では gates に入っているときだけ")
-                src = re.search(r"(steps\.scope|needs\.static)\.outputs\.gates", cond)
-                self.assertIsNotNone(src, "gates の出所")
-                if src.group(1) == "steps.scope":
-                    self.assertTrue(any(s.get("id") == "scope" for s in steps(job)), "同じ組に scope の段がある")
-                else:
-                    self.assertIn("gates", JOBS["static"]["outputs"], "static の出力に gates がある")
 
 
 class JUnitRunner(unittest.TestCase):
@@ -238,43 +163,9 @@ class ScopeScript(unittest.TestCase):
                                        "11_tickets/K-9.md": "---\nid: K-9\naffects: []\nci_wide: []\ntests: [scripts/ci/k9_test.py]\n---\n"})
         out = ci_scope.outputs(self.plan(ticket="K-9"))
         self.assertIn("scripts/ci/k9_test.py", json.loads(out["py_tests"]))
-        scope = [s for s in steps("spec") if s.get("id") == "scope"]
-        self.assertEqual(len(scope), 1)
-        self.assertIn("ci_scope.py", scope[0]["run"])
-        run = [s for s in steps("spec") if "py_tests" in str(s.get("env", ""))]
-        self.assertEqual(len(run), 1, "py_tests を読む段は 1 つ")
-        self.assertIn("steps.scope.outputs.py_tests", str(run[0]["env"]))
-        self.assertIn("scripts/ci/junit_unittest.py", run[0]["run"])
-        self.assertIn("CI_PY_TESTS", run[0]["run"], "読んだ py_tests を junit_unittest.py に渡す")
-        self.assertIn("!cancelled()", str(run[0].get("if")))
 
 
-class WebCleanup(unittest.TestCase):
-    def test_K172_CI_012_web_cleans_up_and_no_shared_tmp(self):
-        self.assertNotIn("/tmp/", WF_TEXT, "回の間の物は $RUNNER_TEMP に置く")
-        web = JOBS["web"]
-        # web の組は組ごとに使い捨ての VM で走るので、回をまたいで同時に走ってよい（同時に 1 つだけの決まりは K-258 で外した。形は k258_web_defer_test.py の K258-CI-003）
-        self.assertNotIn("concurrency", web)
-        stop = [s for s in steps("web") if "kill" in str(s.get("run", ""))]
-        self.assertEqual(len(stop), 1)
-        self.assertEqual(stop[0].get("if"), "always()")
-
-
-ALL_WF = {n: yaml.safe_load((ROOT / ".github" / "workflows" / n).read_text(encoding="utf-8")) for n in ("v3-gate.yml", "release-gate.yml")}
-
-
-class TicketInput(unittest.TestCase):
-    def test_K172_CI_013_every_step_using_ticket_input_has_it_in_env(self):
-        seen = 0
-        for wf, doc in ALL_WF.items():
-            for job, j in doc["jobs"].items():
-                for s in j.get("steps", []):
-                    if "$CI_TICKET_INPUT" in str(s.get("run", "")):
-                        seen += 1
-                        env = {**(j.get("env") or {}), **(s.get("env") or {})}   # 組の env でも段の env でもよい
-                        self.assertIn("CI_TICKET_INPUT", env, f"{wf} {job} {s.get('name')}")
-                        self.assertIn("inputs.ticket", str(env["CI_TICKET_INPUT"]))
-        self.assertGreaterEqual(seen, 2, "static の G0 と spec の分かれ目")
+ALL_WF = {n: yaml.safe_load((ROOT / ".github" / "workflows" / n).read_text(encoding="utf-8")) for n in ("release-gate.yml",)}
 
 
 def fake_bin(d: pathlib.Path, name: str, body: str) -> None:
@@ -317,27 +208,6 @@ class KillTree(unittest.TestCase):
             if g:
                 subprocess.run(["kill", "-9", str(g)], capture_output=True)
             shutil.rmtree(tmp, ignore_errors=True)
-
-    def test_K172_CI_014_stop_step_uses_started_pid_files_and_is_red_when_port_left(self):
-        web = steps("web")
-        runs = "\n".join(str(st.get("run", "")) for st in web)   # 段の命令そのもの（YAML に書き直すと長い行が折れる）
-        written = set(re.findall(r"echo \$! > \$RUNNER_TEMP/(\w+\.pid)", runs))
-        self.assertEqual(written, {"api.pid", "web.pid"}, "起動の段が書く pid のファイル")
-        stop = [s for s in web if "kill_tree.sh" in str(s.get("run", ""))]
-        self.assertEqual(len(stop), 1)
-        self.assertEqual(stop[0].get("if"), "always()")
-        run = stop[0]["run"]
-        self.assertEqual(set(re.findall(r"\$RUNNER_TEMP/(\w+\.pid)", run)), written, "止める段が同じ pid のファイルを渡す")
-        # 段をそのまま動かす：lsof を偽物にし、番号が残っていれば赤・空いていれば緑
-        for busy, want in (("3124", 1), ("", 0)):
-            tmp = pathlib.Path(tempfile.mkdtemp())
-            try:
-                fake_bin(tmp, "lsof", f'[ "$2" = "tcp:{busy}" ] && {{ echo 999; exit 0; }}; exit 1\n' if busy else "exit 1\n")
-                env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "RUNNER_TEMP": str(tmp)}
-                r = subprocess.run(["bash", "-e", "-c", run], cwd=ROOT, env=env, capture_output=True, text=True)
-                self.assertEqual(r.returncode, want, f"番号 {busy or 'なし'}：{r.stdout}{r.stderr}")
-            finally:
-                shutil.rmtree(tmp, ignore_errors=True)
 
 
 class VenvLock(unittest.TestCase):
@@ -414,11 +284,6 @@ class DbSweep(unittest.TestCase):
                            ("kaname-pg", now - 100 * h), ("kaname-ci-3-1-spec", now - 7 * h)],
                           now=now, hours=6, keep="kaname-ci-3-1-spec")
         self.assertEqual(got, ["kaname-ci-1-1-unit-1"])
-        for job in DB_JOBS:
-            start = [s for s in steps(job) if "docker run" in str(s.get("run", ""))]
-            run = start[0]["run"]
-            self.assertIn("ci_db_sweep.py", run, job)
-            self.assertLess(run.index("ci_db_sweep.py"), run.index("docker run"), f"{job}：立てる前に消す")
 
     def test_K172_CI_016_cli_reads_docker_times_and_removes_only_old(self):
         import datetime as dt

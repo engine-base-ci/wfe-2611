@@ -45,7 +45,7 @@ const TEMPLATES: readonly TemplateRow[] = [
   },
   {
     id: "field",
-    name: "項目",
+    name: "追加項目",
     body: "チケットの欄の並び・必須。種別ごとに持つ",
     ver: "v1",
     using: "48",
@@ -92,7 +92,7 @@ const columns = (newHref?: (row: TemplateRow) => string): RespColumn<TemplateRow
   },
 ];
 
-/** ひな形：中身は 種別・状態・項目。版・使っている会社の数・新しい版に変えた数 */
+/** ひな形：中身は 種別・状態・追加項目。版・使っている会社の数・新しい版に変えた数 */
 export function TemplatesPage({
   rows = TEMPLATES,
   newHref,
@@ -165,7 +165,7 @@ function AlertBox({ alert }: { alert: TemplateAlert }) {
 
 export interface TemplateReleaseConfirmProps {
   open?: boolean;
-  /** ひな形の名前（種別・状態・項目） */
+  /** ひな形の名前（種別・状態・追加項目） */
   name?: string;
   /** 出す版の番号 */
   version?: number;
@@ -430,7 +430,7 @@ export type EditPart = "kind" | "state" | "field";
 const PART_HEAD: Record<EditPart, { title: string; aside: string }> = {
   kind: { title: "種別", aside: "名前・色・本文のひな形" },
   state: { title: "状態", aside: "名前・色" },
-  field: { title: "項目", aside: "名前・種類・必須・説明" },
+  field: { title: "追加項目", aside: "名前・種類・必須・説明" },
 };
 interface EditActs {
   onEdit?: ((row: EditRow) => void) | undefined;
@@ -520,7 +520,7 @@ function editCols(part: EditPart, a: EditActs): RespColumn<EditRow>[] {
 }
 
 export interface TemplateEditPageProps extends EditActs {
-  /** ひな形の名前（種別・状態・項目） */
+  /** ひな形の名前（種別・状態・追加項目） */
   name?: string;
   /** 今の版の番号（出すのは次の版） */
   version?: number;
@@ -542,7 +542,7 @@ export interface TemplateEditPageProps extends EditActs {
   nav?: SkillsHrefs;
 }
 
-/** ひな形の新しい版の中身を直す頁：今の版（v3）を写して直す（種別・状態・項目を足す・直す・消す）。出すときに出す確かめ（D-156.55）。
+/** ひな形の新しい版の中身を直す頁：今の版（v3）を写して直す（種別・状態・追加項目を足す・直す・消す）。出すときに出す確かめ（D-156.55）。
  *  値を渡さない呼び方（モック）は下絵の値 */
 export function TemplateEditPage({
   name = "種別",

@@ -8,7 +8,8 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { CalloutTone } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import { messageOf } from "@/features/F5/approve-complete/message";
-import { queueKey, type QueueRow } from "@/features/F5/approve-complete/queue";
+import type { QueueRow } from "@/features/F5/approve-complete/queue";
+import { queueKey, settleDecided } from "@/features/F5/approve-complete/settle";
 import {
   BULK_LIMIT,
   NOTHING_TEXT,
@@ -66,6 +67,9 @@ const subscribe = (l: () => void): (() => void) => {
 };
 const snapshot = (): BulkState => state;
 const serverSnapshot = (): BulkState => EMPTY;
+
+/** 選んだ印・知らせ・小窓を空にする（承認待ちからチケットへ移った後・K-1671） */
+export const clearBulk = (): void => set(EMPTY);
 
 export const useBulkState = (): BulkState => useSyncExternalStore(subscribe, snapshot, serverSnapshot);
 
@@ -153,6 +157,7 @@ export function useBulkApprove() {
       body: { approval_ids: flow.preview.eligible.map((e) => e.approval_id) },
       screenId: SCREEN,
     });
+    settleDecided(qc, SCREEN, r); // 左のメニューの数を合わせる（K-1671）
     if (!r.ok) {
       const now = state.flow ?? flow;
       set({ flow: { ...now, busy: false, error: r.status === 401 ? null : failText(r) } });

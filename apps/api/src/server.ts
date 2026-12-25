@@ -4,21 +4,22 @@ import { serve, type ServerType } from "@hono/node-server";
 import { loadConfig, type Config, type StartupReport } from "@kaname/config";
 import { createPool } from "@kaname/db/pool";
 import { createMemberHub } from "@kaname/db/listen";
-import { createRepository } from "@kaname/db/repository";
+import { Repository } from "@kaname/db/repository";
 import { createAuth, createOAuthHandler, createOAuthTokenCheck } from "@kaname/auth";
 import { mcpPlanGate } from "@kaname/billing";
 import { withTenant } from "@kaname/db/context";
 import { createDeviceResolver, createSessionResolver } from "@kaname/auth/resolver";
-import { mailTag } from "@kaname/auth/signup";
 import { withDevice } from "./middleware/tenant.js";
 import { HOOK_MODULES } from "./hooks/all.generated.js";
 import { buildHooks, type HookMailer } from "./hooks/registry.js";
+import { bridgeEmbedQuery } from "./features/F3/embedding/query.js";
 import { ObjectStore, s3Client, s3Driver, s3Presigner, type StorageDriver } from "@kaname/storage";
 import { createApp } from "./app.js";
 import { edgeRequest } from "./edge.js";
 import { authExt } from "./auth/ext.js";
 import { InfisicalVault, MemoryVault, SecretsGateway, type Vault } from "@kaname/secrets";
-import { resendMail, signedMail, type MailLike } from "@kaname/notify";
+import { resendMail, type MailLike } from "@kaname/notify";
+import { createMailer, outboxWriter } from "./mailer.js";
 import { ActionGateway, RateLimiter } from "@kaname/actions";
 import { assertApiStartup } from "./startup.js";
 import { nearLimitNotifier } from "./ops-alert.js";
@@ -107,40 +108,23 @@ export interface Booted {
 /** 設定から API を組み立て、存在確認を通す。落ちたら例外（起動しない） */
 export async function bootApi(config: Config, o: BootOptions = {}): Promise<Booted> {
   const appPool = createPool({ databaseUrl: config.databaseUrl, max: o.poolMax?.app ?? 10 });
-  const repo = await createRepository(appPool);
+  // 表と列は起動の確かめ（startup.ts の db:tables）が 1 回だけ読む（K-1670。ここでも読むと同じ文が 2 回流れる）
+  const repo = new Repository(appPool);
   // メールの送出（関門 C6）：Resend の鍵があれば送る。無ければ URL をログに出す（開発）
   // 署名（会社名・代表者名・問い合わせ）と返信先（info@）は、ここで全部のメールに付ける（D-096・関門 C6）
   const inner = o.mail ?? (config.resendApiKey ? resendMail(config.resendApiKey) : null);
-  const mail = inner ? signedMail(inner, config.operator, config.mailReplyTo) : null;
-  // 送出は 1 か所。認証（再設定）と保留の申し込み（確認）の両方がこれを通る
+  // 送出は 1 か所（mailer.ts）。認証（再設定）と保留の申し込み（確認）の両方がこれを通る
   // 添付（K-1109・請求書の PDF）はそのまま渡す。ログにファイルの名前と中身は出さない
-  const mailer: HookMailer | undefined = mail
-    ? async (m) => {
-        // 送れたか／送れなかったかを必ず残す（黙って落ちると「メールが来ない」を誰も再現できない・G-15）
-        try {
-          // dev の自動テスト宛ては送らない（送出先の 1 日の上限を食い潰すため）。
-          // 「送った」とは書かない。リンクは [auth] の行に出るので手順はそのまま通る
-          if (config.mailSuppressPrefix && m.to.startsWith(config.mailSuppressPrefix)) {
-            console.log(
-              `[mail] 送らなかった（dev の抑止 ${config.mailSuppressPrefix}）→ ${mailTag(m.to)}（${m.subject}）`,
-            );
-            return;
-          }
-          // send は投げずに { error } を返す。見ないと拒否されても「送った」になる（G-15）
-          const r = await mail.send({
-            from: config.mailFrom,
-            to: m.to,
-            subject: m.subject,
-            text: m.text,
-            ...(m.attachments?.length ? { attachments: m.attachments } : {}),
-          }); // 署名と返信先は signedMail が付ける
-          if (r.error) throw new Error(r.error.message);
-          console.log(`[mail] 送った → ${mailTag(m.to)}（${m.subject}）`);
-        } catch (e) {
-          console.error(`[mail] 送れなかった → ${mailTag(m.to)}（${m.subject}）: ${(e as Error).message}`);
-          throw e;
-        }
-      }
+  // 抑止（MAIL_SUPPRESS_PREFIX）に当たる宛先は送らずに箱 app.mail_outbox へ（D-140.1 を改めた 2026-12-23）。空（本番・既定）なら必ず送る
+  const mailer: HookMailer | undefined = inner
+    ? createMailer({
+        inner,
+        operator: config.operator,
+        replyTo: config.mailReplyTo,
+        from: config.mailFrom,
+        suppressPrefix: config.mailSuppressPrefix,
+        outbox: outboxWriter(appPool),
+      })
     : undefined;
   const { auth, pool: authPool } = createAuth({
     authDatabaseUrl: config.authDatabaseUrl,
@@ -210,6 +194,8 @@ export async function bootApi(config: Config, o: BootOptions = {}): Promise<Boot
     config,
     hub,
     freshSession: createSessionResolver(auth, appPool),
+    // 検索語のベクトルは探した人の PC（Bridge）の取り口に作らせる（K-1613）。返らなければ探す口は言葉の一致だけで答える（K-1614）
+    embedQuery: bridgeEmbedQuery(appPool),
     ...(mailer ? { mailer } : {}),
   };
   // 口の振る舞いは apps/api/src/hooks の各ファイルの register（作り手の一覧 all.generated.ts・K-326）。

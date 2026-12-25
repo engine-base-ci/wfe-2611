@@ -14,7 +14,8 @@ const ADMIN_URL = process.env["DATABASE_URL"]!;
 const APP_URL = ADMIN_URL.replace(/\/\/[^@]*@/, "//kaname_app:kaname_app@");
 const MINE = "/api/v1/me/ai-connections";
 const ALL = "/api/v1/ai-connections";
-const CONN_KEYS = ["client", "created_at", "id", "last_used_at", "working", "workspace"];
+// K-1601：1 つのつなぎに confirm_mode（ask／all）を足した（鍵は本人 7・管理者 8）
+const CONN_KEYS = ["client", "confirm_mode", "created_at", "id", "last_used_at", "working", "workspace"];
 const ADMIN_KEYS = [...CONN_KEYS, "member"].sort();
 
 const w = setupOAuth("k1524");
@@ -519,5 +520,24 @@ describe("K-1524 会社の全員のつないだ AI（listAiConnections・revokeA
     expect((await json(r))["code"]).toBe("NOT_FOUND");
     expect((await grantOf(closed)).revoke_reason).toBe("member_left");
     expect(await audits(boss.tenantId)).toBe(0);
+  });
+});
+
+describe("K-1601 つないだ AI の一覧の confirm_mode", () => {
+  it("K1601-API-008 本人の一覧・管理者の一覧とも、1 つのつなぎに confirm_mode（全部許可のつなぎは all・ほかは ask）", async () => {
+    const { u: boss, token } = await person("k1601-008");
+    const askId = await rawGrant(boss.tenantId, boss.memberId, { usedMinAgo: 1 });
+    const allId = await rawGrant(boss.tenantId, boss.memberId, { usedMinAgo: 5 });
+    await h.admin.query("update kaname_auth.oauth_grants set confirm_mode = 'all' where id = $1", [allId]);
+    for (const path of [MINE, ALL]) {
+      const { connections } = await list(token, path);
+      expect(
+        connections.map((c) => [c.id, c["confirm_mode"]]),
+        path,
+      ).toEqual([
+        [askId, "ask"],
+        [allId, "all"],
+      ]);
+    }
   });
 });

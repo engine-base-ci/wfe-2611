@@ -13,7 +13,7 @@ import { FIDELITY_STATES } from "../_lib/fidelity-states";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CSS = join(HERE, "../../features/F6/progress/progress.css");
 
-/** 鍵の札の幅と、同じ字の鍵の無い札（同じ親に置いた .k-detail-stage の複製）の幅・印が札の箱の中か */
+/** 鍵の札の幅と、同じ字の鍵の無い札（同じ親に置いた色のタグ ColorTag の複製・K-1623）の幅・印が札の箱の中か */
 async function lockedVsPlain(
   page: Page,
 ): Promise<{ locked: number; plain: number; iconInside: boolean; hasIcon: boolean }> {
@@ -24,9 +24,14 @@ async function lockedVsPlain(
     const svg = el.querySelector("svg");
     const s = svg?.getBoundingClientRect();
     const plain = document.createElement("span");
-    plain.className = "k-detail-stage";
-    plain.dataset["stage"] = el.dataset["stage"] ?? "";
-    plain.textContent = el.textContent ?? "";
+    plain.className = "k-color-tag";
+    plain.dataset["color"] = el.querySelector<HTMLElement>(".k-color-tag")!.dataset["color"] ?? "";
+    const dot = document.createElement("span");
+    dot.className = "k-color-tag-dot";
+    const text = document.createElement("span");
+    text.className = "k-color-tag-text";
+    text.textContent = el.textContent ?? "";
+    plain.append(dot, text);
     el.parentElement!.appendChild(plain);
     const b = plain.getBoundingClientRect();
     plain.remove();
@@ -96,12 +101,13 @@ test("K1100-UI-003 突き合わせの準備 ticket-detail の「今」は止ま�
   await page.close();
 });
 
-test("K1100-UI-004 progress.css の鍵の札の規則は、余白と間を正本のトークン（--k-c-detail-stage-locked-pad・-gap）だけで読み、生の長さを書かない", () => {
+test("K1100-UI-004 progress.css の鍵の印の規則は、大きさと間を正本のトークン（--k-c-stage-lock-width・-height・-margin）だけで読み、生の長さを書かない", () => {
   const css = readFileSync(CSS, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const rule = /\.k-detail-stage\.k-prog-stage-locked\s*\{([^}]*)\}/.exec(css);
-  expect(rule, "鍵の札の規則 .k-detail-stage.k-prog-stage-locked が無い").not.toBeNull();
+  const rule = /\.k-prog-stage-lock\s*\{([^}]*)\}/.exec(css);
+  expect(rule, "鍵の印の規則 .k-prog-stage-lock が無い").not.toBeNull();
   const body = rule![1]!;
-  expect(body).toMatch(/padding:\s*var\(--k-c-detail-stage-locked-pad\)/);
-  expect(body).toMatch(/gap:\s*var\(--k-c-detail-stage-locked-gap\)/);
+  expect(body).toMatch(/width:\s*var\(--k-c-stage-lock-width\)/);
+  expect(body).toMatch(/height:\s*var\(--k-c-stage-lock-height\)/);
+  expect(body).toMatch(/margin-right:\s*var\(--k-c-stage-lock-margin\)/);
   expect(body).not.toMatch(/\d+(\.\d+)?px/);
 });

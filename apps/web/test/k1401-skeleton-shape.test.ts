@@ -13,7 +13,8 @@ import { BrandLoading, Loading } from "@/components/k/states";
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 const BAR = /class="k-skel-bar"/g;
-// 積み石（BrandLoading）のまま残すファイル（外枠の無い入口の箱 6・ゲストのポータル 2・探す箱・鈴の箱・見本・下絵）。外枠の中の頁は 1 つも入らない
+// 積み石（BrandLoading）のまま残すファイル（外枠の無い入口の箱 6・ゲストのポータル 1・探す箱・鈴の箱・見本・下絵）。外枠の中の頁は 1 つも入らない
+//   K-1576：届いた依頼（features/F11/requests/requests-page.tsx）は社内の外枠の中の頁なので、この表から外して棒（PageLoading）に替えた
 const BRAND_FILES = [
   "app/(dev)/dev/k/states/states.tsx",
   "app/(dev)/dev/mock/f1/consent-v105.tsx", // K-1515 の決め（AI をつなぐ許可の画面の下絵・cutfix-b1 で足した）
@@ -25,7 +26,6 @@ const BRAND_FILES = [
   "features/F1/sign-up/signup-waiting.tsx",
   "features/F1/verify-email/verify-link.tsx",
   "features/F11/portal/home.tsx",
-  "features/F11/requests/requests-page.tsx",
   "features/F7/notice/notice-body.tsx",
   "features/F7/search/search-panel.tsx",
   "features/oauth-consent/views.tsx", // K-1515 の決め（AI をつなぐ許可の画面・外枠の無い入口の箱・cutfix-b1 で足した）
@@ -100,7 +100,7 @@ describe("K-1401 読み込み中の棒", () => {
     expect(later).not.toContain("読み込んでいます…");
   });
 
-  it("K1401-SK-007 Loading に delayMs を渡す所が本番のコードと下絵に 1 つも無い（待ちは BrandLoading だけ）。BrandLoading を使うファイルは入口の箱・ゲストのポータル・探す箱・鈴の箱・見本・下絵・AI をつなぐ許可の画面と下絵（K-1515）の 14 ファイルとちょうど同じで、その 14 ファイルに共通の Loading は残っていない", () => {
+  it("K1401-SK-007 Loading に delayMs を渡す所が本番のコードと下絵に 1 つも無い（待ちは BrandLoading だけ）。BrandLoading を使うファイルは入口の箱・ゲストのポータル・探す箱・鈴の箱・見本・下絵・AI をつなぐ許可の画面と下絵（K-1515）の 13 ファイルとちょうど同じで、その 13 ファイルに共通の Loading は残っていない", () => {
     const files = sources(join(WEB, "app")).concat(sources(join(WEB, "features")), sources(join(WEB, "components")));
     expect(files.length, "読んだファイル").toBeGreaterThan(300);
     const bad = files

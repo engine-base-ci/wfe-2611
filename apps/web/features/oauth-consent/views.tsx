@@ -6,7 +6,18 @@ import { Check, Lock } from "lucide-react";
 import { Avatar, BrandLoading, Button, Callout, Radio, RadioGroup } from "@/components/k";
 import { NoteBox, ResultBox } from "@/components/k/auth-parts";
 import { AuthFrame } from "@/features/F1/sign-up/frame";
-import { CAPS, connectHeading, groupRows, wsText, type CapOff, type ConsentWorkspace } from "./caps";
+import {
+  CAPS,
+  MODE_ALL_WARN,
+  MODE_CHOICES,
+  MODE_LEGEND,
+  connectHeading,
+  groupRows,
+  wsText,
+  type CapOff,
+  type ConfirmMode,
+  type ConsentWorkspace,
+} from "./caps";
 import "./consent.css";
 
 export interface Who {
@@ -79,6 +90,22 @@ export function CapList({ off }: { off: CapOff }) {
   );
 }
 
+/** 確かめのしかた（K-1601）：丸 2 つ。全部許可を選んだ時だけ、何が起きるかの知らせを出す */
+export function ModePick({ mode, onMode }: { mode: ConfirmMode; onMode: (v: string) => void }) {
+  return (
+    <>
+      <RadioGroup legend={MODE_LEGEND} name="confirm-mode" value={mode} onValueChange={onMode}>
+        {MODE_CHOICES.map((c) => (
+          <Radio key={c.value} value={c.value} description={c.detail}>
+            {c.label}
+          </Radio>
+        ))}
+      </RadioGroup>
+      {mode === "all" ? <Callout tone="warn">{MODE_ALL_WARN}</Callout> : null}
+    </>
+  );
+}
+
 export interface ConsentProps {
   clientName: string;
   redirectHost: string;
@@ -86,6 +113,9 @@ export interface ConsentProps {
   workspaces: readonly ConsentWorkspace[];
   selected: ConsentWorkspace;
   off: CapOff;
+  /** 確かめのしかた（K-1601・既定は ask） */
+  mode: ConfirmMode;
+  onMode: (v: string) => void;
   /** 答え待ち：どちらを押したか */
   busy: "allow" | "deny" | null;
   /** 赤の知らせ（許す・断るの失敗・つなげないワークスペース） */
@@ -129,12 +159,12 @@ export function Consent(p: ConsentProps) {
         )}
         <h2 className="k-consent-h">Claude ができること（今の役割とプランで）</h2>
         <CapList off={p.off} />
+        <ModePick mode={p.mode} onMode={p.onMode} />
         <NoteBox>
           <ul>
             <li>Claude がしたことは、あなたの名前で記録に残ります</li>
             <li>
-              承認と、会社の請求・プランは Claude
-              からはできません。設定の変更と人を招くのは、あなたの役割が許すときだけ（確かめてから送る）
+              承認と、会社の請求・プランは Claude からはできません。設定の変更と人を招くのは、あなたの役割が許すときだけ
             </li>
             <li>いつでも 自分の設定 › つないだ AI で取り消せます</li>
           </ul>

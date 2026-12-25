@@ -48,6 +48,9 @@ export interface Config {
   bridgeReleaseBase: string;
   /** 配布物を置いた手元のフォルダ（署名・置き場が決まる前でも、ここから配れる）。本番では使わない */
   bridgeReleaseDir: string;
+  /** 検索のモデルの配布物（目録と ONNX・K-1613・D-193.6）の置き場の頭（BRIDGE_MODEL_BASE）。空・無ければ「まだ配っていない」
+   *  （PC は何もしない）。形は bridgeReleaseBase と同じ（公開の置き場か、会社の置き場の下） */
+  bridgeModelBase?: string;
   /** 資格情報の預かり先 Infisical（D-101）。staging／本番は必須（起動時に確かめる）。開発は無くてよい（メモリ） */
   infisical: { siteUrl: string; clientId: string; clientSecret: string; projectId: string; environment: string } | null;
   /** 画面の入口が口へ中継するときの秘密（K-262・KANAME_EDGE_SECRET）。合うときだけ写した IP と国を使う。無ければ undefined（写した頭を消すだけ） */
@@ -250,6 +253,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     mailSuppressPrefix: env["MAIL_SUPPRESS_PREFIX"] || "",
     bridgeReleaseBase: (env["BRIDGE_RELEASE_BASE"] || "").replace(/\/$/, ""),
     bridgeReleaseDir: env["BRIDGE_RELEASE_DIR"] || "",
+    bridgeModelBase: (env["BRIDGE_MODEL_BASE"] || "").replace(/\/$/, ""),
     infisical: infHave.length
       ? {
           siteUrl: (env["INFISICAL_SITE_URL"] || "https://us.infisical.com").replace(/\/$/, ""),

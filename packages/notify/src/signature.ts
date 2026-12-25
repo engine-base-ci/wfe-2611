@@ -32,7 +32,7 @@ export function mailSignature(o: Operator): string {
 /** 本文の末尾に署名を 1 回だけ付ける（二重に付けない） */
 export function withSignature(text: string, o: Operator): string {
   const sig = mailSignature(o);
-  return text.includes(sig) ? text : `${text.replace(/\s+$/, "")}\n\n${sig}\n`;
+  return text.includes(sig) ? text : `${text.trimEnd()}\n\n${sig}\n`;
 }
 
 /** 送出の 1 か所を包み、署名と返信先を必ず付ける（関門 C6 の横断的関心事） */

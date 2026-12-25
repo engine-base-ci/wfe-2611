@@ -33,12 +33,12 @@ export const PEOPLE = [
   { id: "11111111-0000-4000-8000-000000000006", display_name: "伊藤 亮" },
   { id: "11111111-0000-4000-8000-000000000007", display_name: "渡辺 さくら" },
 ] as const;
-/** 下絵の KIND_NAMES と同じ名前と並び（タスク・課題・QA・会議） */
+/** 下絵の種別（SAMPLE_KINDS）と同じ名前・並び・色の鍵（タスク・課題・QA・会議） */
 export const KINDS4 = [
-  KINDS[0]!,
-  KINDS[1]!,
-  { id: QA, name: "QA", sections: [], body_template: null },
-  { id: MEETING, name: "会議", sections: [], body_template: null },
+  { ...KINDS[0]!, color_key: "teal" },
+  { ...KINDS[1]!, color_key: "orange" },
+  { id: QA, name: "QA", sections: [], body_template: null, color_key: "red" },
+  { id: MEETING, name: "会議", sections: [], body_template: null, color_key: "violet" },
 ];
 export { ISSUE, SCOPE, TASK };
 
@@ -50,7 +50,7 @@ export const STAGES = [
     id: "55555555-0000-4000-8000-000000000001",
     key: "todo",
     name: "未着手",
-    color_key: "teal-light",
+    color_key: "gray",
     position: 0,
     lock: "start",
   },
@@ -62,12 +62,19 @@ export const STAGES = [
     position: 1,
     lock: null,
   },
-  { id: "55555555-0000-4000-8000-000000000003", key: "hold", name: "保留", color_key: "plum", position: 2, lock: null },
+  {
+    id: "55555555-0000-4000-8000-000000000003",
+    key: "hold",
+    name: "保留",
+    color_key: "brown",
+    position: 2,
+    lock: null,
+  },
   {
     id: "55555555-0000-4000-8000-000000000004",
     key: "checking",
     name: "確認中",
-    color_key: "teal",
+    color_key: "violet",
     position: 3,
     lock: "system",
   },
@@ -75,7 +82,7 @@ export const STAGES = [
     id: "55555555-0000-4000-8000-000000000005",
     key: "awaiting_approval",
     name: "承認待ち",
-    color_key: "amber",
+    color_key: "orange",
     position: 4,
     lock: "system",
   },
@@ -83,7 +90,7 @@ export const STAGES = [
     id: "55555555-0000-4000-8000-000000000006",
     key: "running",
     name: "実行中",
-    color_key: "coral",
+    color_key: "blue",
     position: 5,
     lock: "system",
   },
@@ -91,7 +98,7 @@ export const STAGES = [
     id: "55555555-0000-4000-8000-000000000007",
     key: "done",
     name: "完了",
-    color_key: "sage",
+    color_key: "green",
     position: 6,
     lock: "end",
   },
@@ -102,6 +109,7 @@ export const MILESTONES = [
     id: "66666666-0000-4000-8000-000000000001",
     name: "12 月の締め",
     due_on: "2026-12-25",
+    color_key: "indigo",
     description: null,
     position: 0,
     ticket_count: 0,
@@ -110,6 +118,7 @@ export const MILESTONES = [
     id: "66666666-0000-4000-8000-000000000002",
     name: "保守契約の更新",
     due_on: "2027-01-15",
+    color_key: "indigo",
     description: null,
     position: 1,
     ticket_count: 0,
@@ -118,6 +127,7 @@ export const MILESTONES = [
     id: "66666666-0000-4000-8000-000000000003",
     name: "新年度の準備",
     due_on: "2027-03-31",
+    color_key: "indigo",
     description: null,
     position: 2,
     ticket_count: 0,
@@ -215,7 +225,7 @@ const TEXT = ["font-size", "font-weight", "color", "line-height"];
 /** 作る面の選ぶ欄・日付の欄の役（下絵と本番は作る面の上の段の並びが違う：本番は親・つながり・ファイルを置く所を持つので、位置 x・y は比べない） */
 export const CREATE_PAIRS: FidelityPair[] = [
   // 項目名・欄の引き金そのものは比べない（CS-E の K-1460 が作る面の属性の並びを替えると当て所が替わる・K-1460 の申し送り）
-  // 顔は欄ごとに比べる（グループは種別の段 .k-f4d-kind-row の中・節目を除く全部の顔 .k-face〔グループ・人・優先度〕・人は丸を持つ顔・種別と状態は色の札 .k-chip）。
+  // 顔は欄ごとに比べる（グループは種別の段 .k-f4d-kind-row の中・節目を除く全部の顔 .k-face〔グループ・人〕・人は丸を持つ顔・種別・状態・優先度は色のタグ .k-color-tag・K-1623）。
   //   節目の顔（旗の印 lucide-flag を持つ顔）は MILESTONE_PAIRS で別に比べる（下絵は節目を選んだ形で開くので、節目を選ぶ drive の葉 K-1442 だけが足す）
   // グループの顔：下絵は種別の段 .k-f4d-kind-row の中・本番は K-1460 の属性の並び（data-prop group・kind の行）の中
   {
@@ -226,7 +236,7 @@ export const CREATE_PAIRS: FidelityPair[] = [
     props: ["height", "font-size", "color", "background-color"],
   },
   // 下絵はグループ・種別が題名の上の種別の段、本番（K-1460）は属性の並びの 状態→担当者→優先度→種別→…→グループ の順で、字の一覧の並びが替わる。
-  //   グループの顔は上の kselect-face が比べるので、ここは両側ともグループの顔を除いた並び（担当者・優先度）を比べる
+  //   グループの顔は上の kselect-face が比べるので、ここは両側ともグループの顔を除いた並び（担当者）を比べる。優先度の顔は色のタグなので kselect-chip-priority が比べる
   {
     name: "kselect-faces",
     role: "kselect-faces",
@@ -245,15 +255,22 @@ export const CREATE_PAIRS: FidelityPair[] = [
   {
     name: "kselect-chip-kind",
     role: "kselect-chip-kind",
-    canvas: ".k-f4d-kind-row .k-kselect-trigger .k-chip",
-    app: 'section.k-props .k-prop-row[data-prop="kind"] .k-kselect-trigger .k-chip',
+    canvas: ".k-f4d-kind-row .k-kselect-trigger .k-color-tag",
+    app: 'section.k-props .k-prop-row[data-prop="kind"] .k-kselect-trigger .k-color-tag',
     props: ["height", "font-size", "color", "background-color", "texts"],
   },
   {
     name: "kselect-chip-stage",
     role: "kselect-chip-stage",
-    canvas: ".k-f4d-page .k-kselect-trigger .k-chip:not(.k-f4d-kind-row *)",
-    app: 'section.k-props .k-prop-row[data-prop="stage"] .k-kselect-trigger .k-chip',
+    canvas: '.k-f4d-page .k-kselect:has(input[name="stage"]) .k-kselect-trigger .k-color-tag',
+    app: 'section.k-props .k-prop-row[data-prop="stage"] .k-kselect-trigger .k-color-tag',
+    props: ["height", "font-size", "color", "background-color", "texts"],
+  },
+  {
+    name: "kselect-chip-priority",
+    role: "kselect-chip-priority",
+    canvas: '.k-f4d-page .k-kselect:has(input[name="priority"]) .k-kselect-trigger .k-color-tag',
+    app: 'section.k-props .k-prop-row[data-prop="priority"] .k-kselect-trigger .k-color-tag',
     props: ["height", "font-size", "color", "background-color", "texts"],
   },
   // 誤りの字も欄ごとに比べる（並びが下絵 グループ→種別→担当者・本番 担当者→種別→グループ と違う）。下絵の種別の段は 1 つ目がグループ・2 つ目が種別
@@ -281,7 +298,7 @@ export const CREATE_PAIRS: FidelityPair[] = [
   pair("kselect-err-trigger", ".k-f4d-page .k-kselect[data-invalid] .k-kselect-trigger", ["border-top-color"]),
   pair("popup", ".k-kselect-popup", ["background-color", "border-top-left-radius"]),
   pair("item", ".k-kselect-popup .k-kselect-item", ["height", "font-size", "color", "texts"]),
-  pair("item-chip", ".k-kselect-popup .k-kselect-item .k-chip", ["height", "color", "background-color", "texts"]),
+  pair("item-chip", ".k-kselect-popup .k-kselect-item .k-color-tag", ["height", "color", "background-color", "texts"]),
   pair("item-selected", ".k-kselect-popup .k-kselect-item[data-selected]", ["background-color", "texts"]),
   pair("search", ".k-kselect-popup .k-kselect-search", ["height", "background-color"]),
   pair("datefield-err", ".k-f4d-page .k-datefield[data-invalid] .k-err", [...TEXT, "texts"]),

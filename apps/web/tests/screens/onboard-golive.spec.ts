@@ -209,15 +209,22 @@ test("SCR-ONBOARD-GOLIVE-029 警告（黄）：ログインをまだ確かめて
   );
   expect(au[0]!.payload.warnings_accepted).toBe(1);
   expect(au[0]!.payload.warnings).toEqual(["営業社員が使う freee のログイン情報と権限"]);
-  // もう一度押しても壊れない（切り替えた日時は最初のまま）
+  // もう一度押しても壊れない（切り替えた日時は最初のまま）。時計との差では見ない：2 回目の前に読んだ値と、後に読んだ値が同じ（μ秒まで）
+  const liveAt = async () =>
+    (
+      await admin<{ live_at: string | null }>("select live_at::text as live_at from tenants where id = $1", [
+        u.tenantId,
+      ])
+    )[0]!.live_at;
+  const first = await liveAt();
+  expect(first, "1 回目で切り替えた日時が入っている").toBeTruthy();
   const again = await api<{ data: { ok: boolean } }>(
     "/api/auth-ext/onboard/golive",
     { accept_warnings: true },
     u.token,
   );
   expect(again.status).toBe(200);
-  const t = await admin<{ live_at: string }>("select live_at from tenants where id = $1", [u.tenantId]);
-  expect(new Date(t[0]!.live_at).getTime()).toBeLessThan(Date.now() - 100);
+  expect(await liveAt(), "2 回目の後も、切り替えた日時は 1 回目のまま").toBe(first);
 });
 
 test("SCR-ONBOARD-GOLIVE-003 SCR-ONBOARD-GOLIVE-004 SCR-ONBOARD-GOLIVE-012 SCR-ONBOARD-GOLIVE-006 SCR-ONBOARD-GOLIVE-007 SCR-ONBOARD-GOLIVE-008 SCR-ONBOARD-GOLIVE-009 SCR-ONBOARD-GOLIVE-010 SCR-ONBOARD-GOLIVE-022 SCR-ONBOARD-GOLIVE-023 SCR-ONBOARD-GOLIVE-024 SCR-ONBOARD-GOLIVE-025 SCR-ONBOARD-GOLIVE-026 SCR-ONBOARD-GOLIVE-027 PC をつないでいない・会社モデルが無い人：赤と一手（PC をつなぐ・たたき台を直す）。横溢れ 0・役割は同じ中身・段の帯 1〜6 は実在ルート", async ({

@@ -8,18 +8,18 @@ import type { SlotTicket } from "./detail-slots";
 /** 既定の 3 段の key → 既定の名前（優先度のマスタを読む前・読めないときに詳細のパネルが出す・K-1427） */
 export const DEFAULT_PRIORITY_NAMES: Readonly<Record<string, string>> = { high: "高", mid: "中", low: "低" };
 
-/** 会社の項目の型（K-563 の field_type） */
+/** 追加項目の型（K-563 の field_type） */
 export type DetailFieldType =
   "short_text" | "long_text" | "number" | "money" | "date" | "select" | "multi_select" | "check";
 
-/** 詳細の答えの会社の項目（鍵 8・並びの順・K-560） */
+/** 詳細の答えの追加項目（鍵 8・並びの順・K-560） */
 export interface DetailField {
   id: string;
   name: string;
   field_type: DetailFieldType;
   required: boolean;
   description: string | null;
-  options: { id: string; name: string; position: number }[];
+  options: { id: string; name: string; position: number; color_key?: string | null }[];
   position: number;
   value: unknown;
 }
@@ -63,7 +63,7 @@ export interface Detail {
   sections: DetailSection[];
   /** 本文 1 枚（文書の木・字・版） */
   body?: { doc: unknown; text: string; version: number } | null;
-  /** 会社の項目（並びの順） */
+  /** 追加項目（並びの順） */
   fields?: DetailField[] | null;
   spec_count?: number | null;
   spec_unchecked?: number | null;
@@ -72,8 +72,8 @@ export interface Detail {
   child_count?: number | null;
   link_count?: number | null;
   results?: ResultsOf | null;
-  kind: { name: string; color?: string | null } | null;
-  stage: { key?: string | null; name: string } | null;
+  kind: { name: string; color_key?: string | null } | null;
+  stage: { key?: string | null; name: string; color_key?: string | null } | null;
   assignee: { display_name: string } | null;
   /** 見ている人ができること（K-62 が delegate を、K165 が complete を足す） */
   can?: { delegate?: boolean; complete?: boolean } | null;

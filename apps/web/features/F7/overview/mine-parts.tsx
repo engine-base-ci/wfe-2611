@@ -5,31 +5,32 @@
 //   「渡されたもの」の札は押せない形（D-151.19）。本当の値が無い数は出さない（D-144.3）
 import { Flame } from "lucide-react";
 import { MineChips, type MineChip } from "../due/views";
-import { stageTone, type Tone } from "@/components/k/tone";
+import { ColorTag, type ColorKey } from "@/components/k";
 
 export interface MobileTicketRowProps {
   href?: string;
   number: string;
   title: string;
   stage: string;
-  /** 状態の鍵（ticket_stages.key・名前を替えても残る。色は stageTone の鍵の決め・v1.0.4 K-1439） */
-  stageKey?: string | null;
+  /** 状態の色の鍵（colorOf の答え・K-1624） */
+  color: ColorKey;
   who: string;
   due: string;
   late?: boolean;
 }
 
 /** スマホの 1 件 1 行（キャンバス MobileList）：題名・番号・状態・担当・期限 */
-export function MobileTicketRow({ href, number, title, stage, stageKey, who, due, late }: MobileTicketRowProps) {
-  const tone: Tone = stageTone(stage, stageKey);
+export function MobileTicketRow({ href, number, title, stage, color, who, due, late }: MobileTicketRowProps) {
   return (
     <a className="k-f7-overview-mrow" href={href ?? "#"}>
       <b className="k-f7-overview-mrow-title">{title}</b>
       <span className="k-f7-overview-mrow-meta">
         <span>{number}</span>
-        <span className="k-f7-overview-mrow-stage" data-f7-tone={tone}>
-          {stage}
-        </span>
+        {stage ? (
+          <ColorTag color={color} size="sm">
+            {stage}
+          </ColorTag>
+        ) : null}
         <span>{who}</span>
         <span className="k-f7-overview-mrow-due" data-late={late || undefined}>
           {due}

@@ -24,10 +24,13 @@ import {
   TOP_FAIL,
   copiedText,
   eventPatch,
-  quietLabel,
+  quietInvalid,
+  quietValue,
+  quietWire,
   toPanel,
   type Channel,
   type NotifyPatch,
+  type QuietValue,
 } from "./notify-shape";
 import { useNotifySettings, useNotifyWrite } from "./use-notify";
 import { useMe, useMeCache } from "./use-me";
@@ -67,7 +70,13 @@ function WsPanel({ workspaceId, timezone }: { workspaceId: string; timezone: str
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [quiet, setQuiet] = useState<string | null>(null);
+  /** 夜と休みの日の押した後の値（答えを待つ間・保存できない値のあいだ）。null なら答えの値 */
+  const [quiet, setQuiet] = useState<QuietValue | null>(null);
+  const [quietFailed, setQuietFailed] = useState(false);
+  /** 送っている間に押した夜と休みの日（最後の 1 つ） */
+  const queued = useRef<QuietValue | null>(null);
+  /** 時刻で止めない値を読んだときに欄へ残す時刻（最後に選んでいた時刻） */
+  const keep = useRef<{ start: string; end: string } | undefined>(undefined);
   const [urgent, setUrgent] = useState<string[] | null>(null);
 
   if (q.isError) return <ReadFailed err={q.error.err} retry={() => void q.refetch()} />;
@@ -110,10 +119,33 @@ function WsPanel({ workspaceId, timezone }: { workspaceId: string; timezone: str
     setBusyKey(null);
     settle(f, key);
   };
-  const onPreset = async (preset: string) => {
-    setQuiet(preset);
-    const f = await send("quiet", { quiet_hours: { preset } });
-    setQuiet(null);
+  // 押したらすぐ保存（K-1593）。始まりと終わりが同じ時刻のあいだは送らず、前に保存した値のまま（画面は押した値と誤りを出す）。
+  //   送っている間に押した値は、答えの後に最後の 1 つだけ送る。失敗は前の値に戻し、行の補足と上の赤い箱（ほかの行と同じ）
+  const onQuiet = async (next: QuietValue) => {
+    setQuiet(next);
+    setQuietFailed(false);
+    keep.current = { start: next.start, end: next.end };
+    if (quietInvalid(next)) {
+      queued.current = null;
+      return;
+    }
+    if (busy.current.has("quiet")) {
+      queued.current = next;
+      return;
+    }
+    let sending: QuietValue | null = next;
+    let f: Fail | null = null;
+    while (sending) {
+      const now: QuietValue = sending;
+      f = await send("quiet", { quiet_hours: quietWire(now) });
+      sending = f ? null : queued.current;
+      queued.current = null;
+      if (!f) setQuiet((cur) => (cur === now ? null : cur));
+    }
+    if (f) {
+      setQuiet(null);
+      setQuietFailed(f.kind === "failed");
+    }
     settle(f);
   };
   const onPause = async (pause: string | null) => settle(await send("pause", { pause }));
@@ -132,8 +164,9 @@ function WsPanel({ workspaceId, timezone }: { workspaceId: string; timezone: str
       events={rows}
       busyKey={busyKey}
       onToggle={(k, c, val) => void onToggle(k, c, val)}
-      preset={quiet ? quietLabel(quiet) : v.quiet}
-      onPreset={(p) => void onPreset(p)}
+      quiet={quiet ?? quietValue(a.quiet_hours, keep.current)}
+      onQuiet={(q) => void onQuiet(q)}
+      quietFailed={quietFailed}
       paused={v.paused}
       onPause={(p) => void onPause(p)}
       onResume={() => void onPause(null)}

@@ -2,7 +2,7 @@
 // チケットの詳細（K-60 では読むだけ・道 /tickets/[id]）。K-226 でキャンバス TicketDetail の形にした：
 //   K-1454 で Notion の頁の作法に組み直した（answer=995d11b3a16a）：左の列 section.k-nsplit-main ＞ article.k-nticket に
 //   上の行（DetailTop：番号・コピー・作成・操作）→ 題名（h1.k-ntitle）→ 属性の並び（detail-props.tsx）→ 帯 → 本文 → 確認項目 → 結果の場所 →
-//   ゲストに見せる → 実行の記録、その下に子チケット・つながりのカード（LinksEntry）。本文と結果の場所は detail-body.tsx。操作の入口は detail-entry-slots.tsx。
+//   ゲストに見せる → 実行の記録 → 子チケット・つながりのカード（LinksEntry）。番号の行と題名は、中身を送っても上に残る（detail-pin.tsx・K-1880）。本文と結果の場所は detail-body.tsx。操作の入口は detail-entry-slots.tsx。
 //   右にやり取りと AI のパネル（幅 380・detail-panel.tsx）。1023 以下はパネルを本文の下に回す。
 //   「確認項目を足す」の合図（kaname:f4:open-spec-add・K-573 が出す）は詳細の一番上で聞き、足す小窓を開くだけ（タブは替えない）。
 //   帯（承認と実行 K-162・AI に任せる K-62・渡し・保留）は属性の並びの下・本文の上。帯の中身は K-227（承認待ち）・K-228。
@@ -18,6 +18,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { rowsChanged } from "@/lib/api/master-keys";
+import { usePeekActions } from "../ticket-peek/peek-actions";
 import { isUuid } from "@kaname/contracts";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -41,6 +43,7 @@ import { CompleteActSlot, DelegateActSlot, LinksEntry, type ActsProps } from "./
 import type { Detail } from "./detail-types";
 import { DetailTop, InertButton, StagePill, TopActs } from "./detail-head";
 import { DetailPanel } from "./detail-panel";
+import { DetailPin } from "./detail-pin";
 import { DetailProps } from "./detail-props";
 import { DetailSkeleton } from "./detail-skeleton";
 import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./detail-slots";
@@ -124,19 +127,54 @@ function DetailBody({
   F6.usePrefetchTalk(id, signedIn && isUuid(id) && layout === "side");
   const qc = useQueryClient();
   // 詳細は帯の読み直しと同じ問い合わせの器（同じ口を 2 回呼ばない・同時に 2 回読んでも口は 1 回・K-235）
+  //   答えは「前に出していた中身から変わったか」（最初の読み・同じ中身・失敗は false）。下の見え方へ伝えるかどうかに使う
+  const shown = useRef<{ id: string; text: string } | null>(null);
+  const differs = useCallback(
+    (detail: Detail): boolean => {
+      const was = shown.current;
+      const text = JSON.stringify(detail);
+      shown.current = { id, text };
+      return was !== null && was.id === id && was.text !== text;
+    },
+    [id],
+  );
   const load = useCallback(
-    () =>
+    (): Promise<boolean> =>
       fetchLatest(qc, { queryKey: ticketKey(id), queryFn: () => readTicket<Detail>(id), retry: false }).then(
         (detail) => {
           setD(detail);
           onNumber?.(detail.ticket.number);
+          return differs(detail);
         },
         (e: unknown) => {
           const r = (e as { result?: Parameters<typeof errorCodeOf>[0] }).result;
           setCode(r ? errorCodeOf(r) : PAGE_ERROR.loadFailed);
+          return false;
         },
       ),
-    [qc, id, onNumber],
+    [qc, id, onNumber, differs],
+  );
+  // 書いて中身が変わった時（欄を直した・操作した）は、この詳細だけでなく、行を覚えている見え方にも伝える（K-1903）：
+  //   窓の中なら下の見え方（一覧・カレンダー・ガント）をその場で読み直し、ほかの見え方の覚えには古い印だけを付ける（次に開いた時に 1 回読む）。
+  //   伝えるのは、読み直した中身が前に出していた中身と違う時だけ（開いただけ・同じ中身の読み直しでは、下の見え方の口を呼ばない・K1411-UI-017）
+  const peek = usePeekActions();
+  const viewReload = peek?.reload;
+  const tellViews = useCallback(() => {
+    void rowsChanged(qc);
+    viewReload?.({ id });
+  }, [viewReload, qc, id]);
+  const reload = useCallback(async () => {
+    if (await load()) tellViews();
+  }, [load, tellViews]);
+  const refresh = useCallback(async () => {
+    await load();
+  }, [load]);
+  const onTicket = useCallback(
+    (next: Detail) => {
+      setD(next);
+      if (differs(next)) tellViews();
+    },
+    [tellViews, differs],
   );
   useEffect(() => {
     if (!getToken()) {
@@ -172,7 +210,7 @@ function DetailBody({
     return (
       <>
         <PeekMore at={moreAt} />
-        {layout === "side" ? <Loading /> : <DetailSkeleton />}
+        {layout === "side" ? <Loading place="detail" /> : <DetailSkeleton />}
       </>
     );
   // 名前は読めてから AI と話す・AI のタブを出す（読み中・失敗の間も本文は出す・K138-SH-021）
@@ -187,8 +225,9 @@ function DetailBody({
       scopes={scopes.isSuccess ? scopes.data.rows : null}
       priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
       scopesPending={scopes.isPending}
-      reload={load}
-      onTicket={setD}
+      reload={reload}
+      refresh={refresh}
+      onTicket={onTicket}
       moreAt={moreAt}
     />
   );
@@ -204,6 +243,7 @@ function DetailView({
   scopesPending,
   priorities,
   reload,
+  refresh,
   onTicket,
   moreAt,
 }: {
@@ -218,7 +258,10 @@ function DetailView({
   scopesPending: boolean;
   /** 会社の優先度の段（属性の並びの優先度の顔・読めていなければ null・K-1427） */
   priorities: readonly PriorityChoice[] | null;
+  /** 書いた後の読み直し（下の見え方にも伝える） */
   reload: () => Promise<void>;
+  /** 書いていない時の読み直し（この詳細だけ。下の見え方は読み直さない・K1411-UI-017） */
+  refresh: () => Promise<void>;
   onTicket: (d: Detail) => void;
   /** 窓の頭の「…」の置き場（窓の中の横の形だけ） */
   moreAt: HTMLElement | null;
@@ -250,8 +293,8 @@ function DetailView({
     if (!watched) return;
     const r = watchRun(prevRun.current, { id: runId, status }, (s) => ACTIVE.has(s));
     prevRun.current = r.next;
-    if (r.reload) void reload();
-  }, [watched, runId, status, reload]);
+    if (r.reload) void refresh();
+  }, [watched, runId, status, refresh]);
   const t = d.ticket;
   // 確認項目を足す小窓（合図で開く・閉じたら降ろす・K571-UI-028）
   const [addOpen, setAddOpen] = useState(false);
@@ -299,28 +342,30 @@ function DetailView({
         <SpecAddSignal id={id} onOpen={openAdd} />
         <TicketBandCopyProvider value={side ? null : <DetailBandSet {...bandProps} live={false} />}>
           <AiTabFrame side={side} ticketId={id} number={t.number} title={t.title} openPanel={openPanel}>
-            <section className={side ? "k-root" : "k-root k-nsplit-main"} aria-labelledby={titleId}>
+            <section className={side ? "k-root" : "k-root k-nsplit-main k-fixed-scroll"} aria-labelledby={titleId}>
               <article className="k-nticket">
-                <DetailTop
-                  number={t.number}
-                  createdAt={t.created_at}
-                  {...(side
-                    ? {}
-                    : {
-                        acts: (
-                          <TopActs
-                            slot={st}
-                            acts={
-                              <>
-                                <DelegateActSlot {...actsProps} />
-                                <CompleteActSlot {...actsProps} />
-                              </>
-                            }
-                          />
-                        ),
-                      })}
-                />
-                {title}
+                <DetailPin facts={{ stage: d.stage, assignee: d.assignee?.display_name ?? null, due: t.due_on }}>
+                  <DetailTop
+                    number={t.number}
+                    createdAt={t.created_at}
+                    {...(side
+                      ? {}
+                      : {
+                          acts: (
+                            <TopActs
+                              slot={st}
+                              acts={
+                                <>
+                                  <DelegateActSlot {...actsProps} />
+                                  <CompleteActSlot {...actsProps} />
+                                </>
+                              }
+                            />
+                          ),
+                        })}
+                  />
+                  {title}
+                </DetailPin>
                 <F6.TitleSlot ticket={st} />
                 <DetailProps
                   ticketId={id}
@@ -363,8 +408,8 @@ function DetailView({
                     <RunLatest runs={runs.runs} />
                   </>
                 )}
+                <LinksEntry ticket={st} />
               </article>
-              <LinksEntry ticket={st} />
             </section>
             {side || panelOpen ? null : (
               <button
@@ -513,7 +558,10 @@ function AiTabFrame({
   }, [side, setTab, ticketId, openPanel]);
   const ai = !side && scope?.tab === "ai";
   return (
-    <div className={side ? "k-detail k-detail-side" : "k-detail"} {...(ai ? { "data-mtab": "ai" } : {})}>
+    <div
+      className={side ? "k-detail k-detail-side" : "k-detail k-fixed k-fixed-scroll"}
+      {...(ai ? { "data-mtab": "ai" } : {})}
+    >
       {ai ? <TicketMobileBar ticket={number} title={title} onBack={() => setTab?.("talk")} /> : null}
       {children}
     </div>

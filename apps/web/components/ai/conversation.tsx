@@ -3,7 +3,7 @@
 //   両方とも吹き出し（自分は淡い灰、AI は白い面＋罫線）。AI の表・図・コード・カードは会話の幅いっぱい（D-104.2）
 //   作業中は吹き出しを出さず枠なしの行、本文が書き始められたら吹き出しになり書きながら出る（D-104.8）
 //   止まったら理由だけ・入力欄は開いたまま（D-104.15）／送れなかった文は消さずに「もう一度送る」
-//   返事への操作：自分＝直して送り直す・コピー／AI＝コピー・タスクにする・手元に落とす。一部を選ぶと「引用して続ける」（D-104.17）
+//   返事への操作：自分＝直して送り直す・コピー／AI＝コピー・書き出す・手元に落とす（タスクの口は第 1 フェーズに無い・D-128.112・K-1660）。一部を選ぶと「引用して続ける」（D-104.17）
 //   読んでいる途中で勝手に下へ飛ばない（上を読んでいる間は「いちばん下へ」と新しい返事の数・D-104.18）
 //   会話は読み上げソフトが順に読める記録（role=log）、作業中は aria-busy（D-104.20）
 import {
@@ -14,7 +14,6 @@ import {
   Download,
   FileText,
   Globe,
-  ListChecks,
   MessageSquareQuote,
   Paperclip,
   Pencil,
@@ -26,8 +25,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
-import { isBuilt } from "@/lib/built-routes";
 import type { Agent, AgentContext } from "@/lib/agent";
 import { artifactCreate, artifactDownload, artifactList, type AgentMsg, type ArtifactItem } from "@/lib/auth/ext";
 import { cn } from "@/lib/cn";
@@ -544,7 +541,7 @@ function Atts({ list }: { list: AgentMsg["attachments"] }) {
   );
 }
 
-/** 返事の 1 行目をタスクの名前にする（見出し・箇条書きの印は外す） */
+/** 返事の 1 行目を落とすファイルの名前にする（見出し・箇条書きの印は外す） */
 const titleOf = (md: string) =>
   (
     md
@@ -605,21 +602,6 @@ function Theirs({
   arts: ArtifactItem[];
   onOpen: (id: string) => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const toTask = async () => {
-    setBusy(true);
-    try {
-      await api.create("tasks", { title: titleOf(m.text), next_action: m.text.slice(0, 2000) }, "clone-chat");
-      toast(
-        "タスクにしました",
-        isBuilt("/tasks") ? { action: { label: "開く", onClick: () => window.location.assign("/tasks") } } : {},
-      );
-    } catch (e) {
-      toast(`タスクにできませんでした（${e instanceof Error ? e.message : "理由は分かりません"}）`);
-    } finally {
-      setBusy(false);
-    }
-  };
   const download = () => {
     const url = URL.createObjectURL(new Blob([m.text], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
@@ -648,10 +630,6 @@ function Theirs({
           <button type="button" onClick={() => void copyText(m.text)}>
             <Copy />
             コピー
-          </button>
-          <button type="button" onClick={() => void toTask()} disabled={busy} data-to-task>
-            <ListChecks />
-            タスクにする
           </button>
           <button type="button" onClick={() => onExport(m.text, "md")} data-export>
             <FileText />

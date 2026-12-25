@@ -2,8 +2,8 @@
 //   題名を押すと会話へ送る（送る間は 7 つとも押せない・送れた後も送れなかった後も押せる形に戻る・決め P44）。
 //   Claude が inline に戻したら会話の中の形に戻る（list-card.tsx が mode で選ぶ）
 import type { ReactElement } from "react";
-import { Badge } from "@/components/k/badge";
 import { Button } from "@/components/k/button";
+import { ColorTag } from "@/components/k/color-tag";
 import { Table } from "@/components/k/table";
 import type { CardState as Conn } from "../../lib/host";
 import type { Outcome } from "../../lib/outcome";
@@ -92,7 +92,7 @@ export function ListFull({ card, input, outcome, shape, web, sender, busy }: Lis
                   </button>
                 ),
               },
-              { key: "stage", header: "状態", cell: (r) => <Badge tone={r.tone}>{r.stage}</Badge> },
+              { key: "stage", header: "状態", cell: (r) => <ColorTag color={r.color}>{r.stage}</ColorTag> },
               { key: "who", header: "担当", cell: (r) => r.who },
               {
                 key: "due",

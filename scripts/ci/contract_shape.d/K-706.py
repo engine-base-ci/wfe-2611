@@ -1,4 +1,6 @@
 # K-706 項目を足す口（createTicketField）の契約の形の表に足す分（K-325 の断片）
+# K-1626：選べる色 16 の鍵（packages/contracts の COLOR_KEYS の写し）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 _TYPES = ["short_text", "long_text", "number", "money", "date", "select", "multi_select", "check"]
 REQUIRED_INPUTS = {
     "createTicketField": {"name", "field_type", "kind_ids"},
@@ -11,7 +13,8 @@ VALUE_RANGES = {
         "field_type": {"enum": list(_TYPES)},
         "kind_ids": {"minItems": 1},
         "options": {"items": {"type": "object", "required": ["name"], "additionalProperties": False,
-                              "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string", "pattern": "\\S", "maxLength": 80}}}},
+                              "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string", "pattern": "\\S", "maxLength": 80},
+                              "color_key": {"type": "string", "enum": list(_COLORS)}}}},
     },
 }
 UNEXPRESSIBLE_422 = {

@@ -2,14 +2,16 @@
 """build_board.py — 11_tickets を高本さんが見るためのページを 1 枚の HTML にする（D-128.139）。
 見せ方は 大分類（基盤と流れ F1〜F12・後のフェーズ）→ その中のチケット → チケットの詳細と進み。
 流れごとに、まだチケットに切っていない操作（05_flow/flows.json の行為）も出す。
-tickets.json を埋め込むだけなので、チケットを直したら build_index.py → このスクリプト → 公開し直す、で追いつく。
+チケット（11_tickets/K-*.md）を直したら、このスクリプト → 公開し直す、で追いつく。
 使い方: python3 scripts/tickets/build_board.py <出力の .html>
 """
 import datetime, json, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 J = lambda p: json.load(open(os.path.join(ROOT, p), encoding="utf-8"))
-T = J("11_tickets/tickets.json")["tickets"]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_index  # noqa: E402
+T = build_index.load()   # 一覧は版に入れない（K-1650）
 FLOWS = J("05_flow/flows.json")
 
 # 行為の名前（flow.json のどこかに id と act を持つ形で入っている）

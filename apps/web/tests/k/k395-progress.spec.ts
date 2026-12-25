@@ -75,7 +75,7 @@ const PROG_PAIRS: FidelityPair[] = (
     ["stage-lock", APP_SEL["stage-lock"]!, [...FLOW, ...TEXT]],
     ["menu", ".k-prog-menu", ["width", "background-color", "border-top-color", "border-top-left-radius"]],
     ["menu-item", ".k-prog-menu .k-prog-item", ["height", ...TEXT]],
-    ["menu-tag", ".k-prog-menu .k-detail-stage", ["height", "background-color", ...TEXT]],
+    ["menu-tag", ".k-prog-menu .k-color-tag", ["height", "background-color", ...TEXT]],
     ["menu-note", ".k-prog-menu .k-prog-item-note", TEXT],
     ["reason-btn", APP_SEL["reason-btn"]!, [...FLOW, "font-size", "color", "texts"]],
     ["reason-box", ".k-prog-reason", ["width", "background-color", "border-top-color", "border-top-left-radius"]],
@@ -211,9 +211,9 @@ test("K395-UI-002 未着手・書ける人が段の選ぶ欄を押す（マウ�
   expect(await itemTexts(page)).toEqual(["未着手", "作業中", "保留", "完了"]);
   await expect(stageItem(page, "todo")).toHaveAttribute("aria-selected", "true");
   await expect(stageItem(page, "done")).toHaveAttribute("aria-disabled", "true");
-  await expect(menu(page).getByRole("option").locator(".k-chip")).toHaveCount(4);
-  for (const c of await menu(page).getByRole("option").locator(".k-chip").all())
-    await expect(c).toHaveAttribute("data-f7-tone", /.+/);
+  await expect(menu(page).getByRole("option").locator(".k-color-tag")).toHaveCount(4);
+  for (const c of await menu(page).getByRole("option").locator(".k-color-tag").all())
+    await expect(c).toHaveAttribute("data-color", /.+/);
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
   await expect(stageBtn(page)).toBeFocused();
