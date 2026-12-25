@@ -1,7 +1,7 @@
 {
  "version": "v3",
  "skill": "api-design",
- "endpoints_count": 363,
+ "endpoints_count": 367,
  "ac_seeds": [
   {
    "endpoint": "GET /api/v1/action_runs/:id",

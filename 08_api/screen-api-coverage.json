@@ -4,7 +4,7 @@
  "frozen_at": "2026-12-11",
  "summary": {
   "total_screens": 34,
-  "total_apis": 363,
+  "total_apis": 367,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
