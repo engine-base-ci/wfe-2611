@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, ChevronsUp, Flag, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import "@/features/F7/overview/tones.css";
 import "./chip.css";
+import { ColorFace, type ColorLook } from "./color-tag";
 import { PRIORITY_LOOK, initialOf, kindTone, personTone, roleTone, stageTone, type Tone } from "./tone";
 
 /** 色の札（淡い面＋濃い字・左に濃い色の小さな丸） */
@@ -57,6 +58,8 @@ export type Look =
   | { kind: "role"; name: string }
   /** 優先度：tone・dir を渡すとマスタの色と印（無ければ既定の高・中・低の決め） */
   | { kind: "priority"; key: string; name: string; tone?: Tone; dir?: PriorityDir }
+  /** 優先度（色の鍵つき・K-1625 の設定の画面）：色のタグで出す */
+  | Extract<ColorLook, { kind: "priority" }>
   | { kind: "milestone"; name: string; due?: string }
   | { kind: "plain"; name: string; sub?: string };
 
@@ -70,6 +73,7 @@ const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as 
  *   ほかの所（マスタの表 K-1493・選んだ形ほか）では今までどおり
  */
 export function Face({ look, inPick = false }: { look: Look; inPick?: boolean }) {
+  if (look.kind === "priority" && "color" in look) return <ColorFace look={look} />;
   switch (look.kind) {
     case "stage":
       return <Chip tone={stageTone(look.name, look.key)}>{look.name}</Chip>;

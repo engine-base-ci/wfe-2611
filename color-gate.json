@@ -91,10 +91,6 @@
           "ticket": "K-1623"
         },
         {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
-        },
-        {
           "path": "apps/web/components/k/tone.ts",
           "ticket": "K-1625"
         },
@@ -166,18 +162,6 @@
         {
           "path": "apps/web/features/F6/thread/thread.css",
           "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
-        },
-        {
-          "path": "apps/web/features/F9/settings/settings.css",
-          "ticket": "K-1625"
-        },
-        {
-          "path": "apps/web/features/F9/settings/views.tsx",
-          "ticket": "K-1625"
         }
       ]
     },
@@ -309,10 +293,6 @@
         {
           "path": "apps/web/features/F6/progress/views.tsx",
           "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
         }
       ]
     },
@@ -417,10 +397,6 @@
           "ticket": "K-1623"
         },
         {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
-        },
-        {
           "path": "apps/web/features/F7/saved/saved-view-nav.tsx",
           "ticket": "K-1626"
         }
@@ -476,10 +452,6 @@
         {
           "path": "apps/web/features/F6/progress/slot.tsx",
           "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F9/settings/priority-panel.tsx",
-          "ticket": "K-1625"
         },
         {
           "path": "apps/web/features/F9/settings/milestone-panel.tsx",

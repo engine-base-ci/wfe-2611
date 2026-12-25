@@ -1,39 +1,29 @@
-// 設定の色の選びと一覧のタグの下絵（K-1625・D-192.13・下絵 ticket-colors の 3 と 5）。本番の部品（ColorFace・ColorTag）に見本の値を渡すだけ（口は呼ばない）。
+// 設定の色の選びと一覧のタグの下絵（K-1625・D-192.13・下絵 ticket-colors の 3 と 5）。本番の部品（ColorPick・設定の StagesPanel・PrioritiesPanel）に見本の値を渡すだけ（口は呼ばない）。
 //   色の選び：契約の COLOR_KEYS（16）を色相の順に並べ、PC は 1 行 8 つの 2 段・狭い幅は折り返す。下に、選んだ色の見え方（使う物と同じ形のタグ）を出す
-import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import type { ReactNode } from "react";
-import { ColorFace, ColorTag, type ColorLook } from "@/components/k";
+import { ColorFace, ColorPick, type ColorLook } from "@/components/k";
+import { PrioritiesPanel, type PriorityRow } from "@/features/F9/settings/priority-panel";
+import { StagesPanel, type StageRow } from "@/features/F9/settings/views";
 
 const PICKS: readonly { title: string; look: ColorLook }[] = [
   { title: "状態の色", look: { kind: "stage", name: "確認中", color: "pink" } },
   { title: "種別の色", look: { kind: "kind", name: "請求", color: "brown" } },
   { title: "優先度の色", look: { kind: "priority", name: "高", color: "red", dir: "up" } },
 ];
-const ROWS: readonly { title: string; looks: readonly ColorLook[] }[] = [
-  {
-    title: "状態",
-    looks: [
-      { kind: "stage", name: "未着手", color: "teal-light" },
-      { kind: "stage", name: "作業中", color: "indigo" },
-      { kind: "stage", name: "確認中", color: "pink" },
-      { kind: "stage", name: "完了", color: "green" },
-    ],
-  },
-  {
-    title: "種別",
-    looks: [
-      { kind: "kind", name: "タスク", color: "teal" },
-      { kind: "kind", name: "請求", color: "brown" },
-    ],
-  },
-  {
-    title: "優先度",
-    looks: [
-      { kind: "priority", name: "高", color: "red", dir: "up" },
-      { kind: "priority", name: "中", color: "amber", dir: "flat" },
-      { kind: "priority", name: "低", color: "gray", dir: "down" },
-    ],
-  },
+const STAGES: readonly StageRow[] = [
+  { id: "s-todo", name: "未着手", tone: "teal-light", locked: "始めの状態なので消せません" },
+  { id: "s-doing", name: "作業中", tone: "indigo" },
+  { id: "s-check", name: "確認中", tone: "pink" },
+  { id: "s-done", name: "完了", tone: "green", locked: "終わりの状態なので消せません" },
+];
+const KINDS: readonly ColorLook[] = [
+  { kind: "kind", name: "タスク", color: "teal" },
+  { kind: "kind", name: "請求", color: "brown" },
+];
+const PRIORITIES: readonly PriorityRow[] = [
+  { id: "p-high", name: "高", tone: "red", dir: "up", reasonRequired: true, used: 8 },
+  { id: "p-mid", name: "中", tone: "amber", dir: "flat", reasonRequired: false, isDefault: true, used: 41 },
+  { id: "p-low", name: "低", tone: "gray", dir: "down", reasonRequired: false, used: 12 },
 ];
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
@@ -52,17 +42,12 @@ function Picks() {
     <Frame title="設定の色の選び">
       {PICKS.map((p) => (
         <section key={p.title} aria-label={p.title}>
-          <h2>{p.title}</h2>
-          <p>
-            {COLOR_KEYS.map((key) => (
-              <ColorTag key={key} color={key}>
-                {COLOR_NAMES[key]}
-              </ColorTag>
-            ))}
-          </p>
-          <p>
-            見え方 <ColorFace look={p.look} /> {COLOR_NAMES[p.look.color]}
-          </p>
+          <ColorPick
+            legend={p.title}
+            name={`mock_${p.look.kind}_tone`}
+            value={p.look.color}
+            lookOf={(color) => ({ ...p.look, color })}
+          />
         </section>
       ))}
     </Frame>
@@ -72,18 +57,24 @@ function Picks() {
 function Lists() {
   return (
     <Frame title="設定の一覧のタグ">
-      {ROWS.map((g) => (
-        <section key={g.title} aria-label={g.title}>
-          <h2>{g.title}</h2>
-          <ul>
-            {g.looks.map((look) => (
-              <li key={look.name}>
-                <ColorFace look={look} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <section aria-label="状態">
+        <h2>状態</h2>
+        <StagesPanel stages={STAGES} editing="" />
+      </section>
+      <section aria-label="種別">
+        <h2>種別</h2>
+        <ul className="k-f9s-list">
+          {KINDS.map((look) => (
+            <li key={look.name} className="k-f9s-item">
+              <ColorFace look={look} />
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-label="優先度">
+        <h2>優先度</h2>
+        <PrioritiesPanel rows={PRIORITIES} />
+      </section>
     </Frame>
   );
 }

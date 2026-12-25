@@ -10,7 +10,7 @@
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 167,
-  "ui": 28,
+  "ui": 29,
   "packages": 13,
   "errors": 541,
   "stack": 84,
@@ -7942,9 +7942,17 @@
    "file": "apps/web/components/k/color-tag",
    "exports": [
     "ColorTag",
-    "ColorFace"
+    "ColorFace",
+    "ColorSwatch"
    ],
    "what": "色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。"
+  },
+  {
+   "file": "apps/web/components/k/color-pick",
+   "exports": [
+    "ColorPick"
+   ],
+   "what": "色の選び（K-1625・D-192.13・下絵 ticket-colors）。状態・種別・優先度（と K-1626 のマイルストーン・グループ・選択肢）の色を、どこでも同じ 1 つの欄で選ぶ。"
   },
   {
    "file": "apps/web/components/k/color-of",

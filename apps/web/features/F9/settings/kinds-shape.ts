@@ -1,10 +1,7 @@
 // チケットの設定「種別」の形（K-707）：口 listTicketKinds の答え → 部品の値（KindRow）と、保存するときの差分の体。
 //   画面の外の純粋な関数（@/ を読まない・単体の試験 k707-settings-kinds-shape.test.ts が見る）
-
-/** 正本の見分けの色 8 つ（views.tsx の Tone と同じ） */
-export const TONE_KEYS = ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"] as const;
-export type ToneKey = (typeof TONE_KEYS)[number];
-const DEFAULT_TONE: ToneKey = "indigo";
+//   色は 16 の鍵（ColorKey）。口の color_key は colorOf で読む（前の名前は今の鍵に・無い／16 の外は灰＝ほかの画面と同じ・K-1625）
+import { colorOf, type ColorKey } from "../../../components/k/color-of";
 
 /** 本文のひな形（段 5 の文書の木） */
 export interface TemplateDoc {
@@ -27,26 +24,23 @@ export interface KindAnswer {
 export interface KindRowShape {
   id: string;
   name: string;
-  tone: ToneKey;
+  tone: ColorKey;
   hasTemplate: boolean;
 }
 
 /** 右の欄で直している値 */
 export interface KindDraft {
   name: string;
-  tone: ToneKey;
+  tone: ColorKey;
   template: TemplateDoc | null;
 }
 
 /** 保存の体（変えた欄だけ） */
 export interface KindPatch {
   name?: string;
-  color_key?: string;
+  color_key?: ColorKey;
   body_template?: TemplateDoc | null;
 }
-
-const isTone = (v: unknown): v is ToneKey => typeof v === "string" && (TONE_KEYS as readonly string[]).includes(v);
-export const toneOf = (key: string | null | undefined): ToneKey => (isTone(key) ? key : DEFAULT_TONE);
 
 /** 文書の木の中に字が 1 つも無い（段落だけ・空）か */
 function hasText(node: unknown): boolean {
@@ -63,12 +57,12 @@ const asDoc = (v: Record<string, unknown> | null | undefined): TemplateDoc | nul
 export function shapeKinds(answer: readonly KindAnswer[]): KindRowShape[] {
   return [...answer]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((k) => ({ id: k.id, name: k.name, tone: toneOf(k.color_key), hasTemplate: !isEmptyDoc(k.body_template) }));
+    .map((k) => ({ id: k.id, name: k.name, tone: colorOf(k), hasTemplate: !isEmptyDoc(k.body_template) }));
 }
 
 export const kindDraftOf = (kind: KindAnswer): KindDraft => ({
   name: kind.name,
-  tone: toneOf(kind.color_key),
+  tone: colorOf(kind),
   template: asDoc(kind.body_template),
 });
 
@@ -87,7 +81,7 @@ export function kindPatch(base: KindAnswer, draft: KindDraft): KindPatch {
   const baseTemplate = asDoc(base.body_template);
   return {
     ...(name !== trimName(base.name) ? { name } : {}),
-    ...(draft.tone !== toneOf(base.color_key) ? { color_key: draft.tone } : {}),
+    ...(draft.tone !== colorOf(base) ? { color_key: draft.tone } : {}),
     ...(sameDoc(draft.template, baseTemplate)
       ? {}
       : { body_template: isEmptyDoc(draft.template) ? null : draft.template }),

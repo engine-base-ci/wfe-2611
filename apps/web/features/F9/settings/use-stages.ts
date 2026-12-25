@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
-import type { ToneKey } from "./kinds-shape";
+import type { ColorKey } from "@/components/k";
 import { reorderedAnswer, type StageAnswer, type StagePatch } from "./stages-shape";
 import { SCREEN, readList, useWriteThen, type KindsLoadError, type WriteOutcome } from "./use-kinds";
 
@@ -44,7 +44,7 @@ export const useSaveStage = () =>
   );
 
 export const useCreateStage = () =>
-  useWriteThen(STAGES_KEY, notFound, async (name: string, colorKey: ToneKey) =>
+  useWriteThen(STAGES_KEY, notFound, async (name: string, colorKey: ColorKey) =>
     call("createTicketStage", { body: { name, color_key: colorKey }, screenId: SCREEN }),
   );
 

@@ -2,9 +2,22 @@
 // チケットの設定（管理者・ワークスペースの管理の中）：種別／状態／項目。段 10 の作り直し（2026-11-21）。
 //   前の「チケットの形（区画を足す）」は無い（本文が自由な 1 枚になったので要らない）。
 //   見た目は props の値だけ（口は呼ばない）。項目の欄は live を渡すと値と動きを持つ（K-709・渡さない呼び方＝モックは見た目だけ）
-import { Check, GripVertical, Plus } from "lucide-react";
+import { GripVertical, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { Badge, Button, Checkbox, Loading, NoticeBox, Radio, Select, Tabs, TextField } from "@/components/k";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ColorFace,
+  ColorPick,
+  Loading,
+  NoticeBox,
+  Select,
+  Tabs,
+  TextField,
+  type ColorKey,
+  type ColorLook,
+} from "@/components/k";
 import type { Block, Doc } from "@kaname/contracts";
 import { DocEditor } from "@/features/F4/doc/editor";
 import {
@@ -43,53 +56,9 @@ const KIND_TEMPLATE: Doc = {
   ],
 };
 
-/** 選べる色（正本の見分けの色 8 つ） */
-export type Tone = "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
-export const TONES: readonly { tone: Tone; name: string }[] = [
-  { tone: "indigo", name: "藍" },
-  { tone: "teal", name: "青緑" },
-  { tone: "amber", name: "黄土" },
-  { tone: "coral", name: "珊瑚" },
-  { tone: "sage", name: "若草" },
-  { tone: "plum", name: "葡萄" },
-  { tone: "lavender", name: "藤" },
-  { tone: "teal-light", name: "浅葱" },
-];
-
-/** 色を選ぶ（onChange を渡すと value で制御する。渡さない呼び方（モック）は既定の印だけ） */
-export function ColorPick<T extends string = Tone>({
-  value,
-  name,
-  onChange,
-  tones = TONES as unknown as readonly { tone: T; name: string }[],
-}: {
-  value: T;
-  name: string;
-  onChange?: (t: T) => void;
-  /** 選べる色（無ければ見分けの色 8 つ。優先度は赤・灰も選べる） */
-  tones?: readonly { tone: T; name: string }[];
-}) {
-  return (
-    <fieldset className="k-f9s-colors">
-      <legend className="k-label">色</legend>
-      <div className="k-f9s-swatches">
-        {tones.map((t) => (
-          <label key={t.tone} className="k-f9s-swatch" data-tone={t.tone} title={t.name}>
-            <Radio
-              name={name}
-              aria-label={t.name}
-              data-choice="f9-settings"
-              {...(onChange
-                ? { checked: t.tone === value, onChange: () => onChange(t.tone) }
-                : { defaultChecked: t.tone === value })}
-            />
-            <Check size={14} aria-hidden="true" />
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+/** 種別・状態の顔（色のタグ）。一覧の行と、色の選びの「見え方」で同じ物 */
+const kindLook = (name: string, color: ColorKey): ColorLook => ({ kind: "kind", name, color });
+const stageLook = (name: string, color: ColorKey): ColorLook => ({ kind: "stage", name, color });
 
 /** 読み込み中（読み上げの名前「読み込んでいます…」・すぐ出す） */
 export function SettingsLoading() {
@@ -149,14 +118,14 @@ export function TicketSettings({
 export interface KindRow {
   id: string;
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   hasTemplate: boolean;
 }
 
 /** 種別の右の欄の値と動き（渡さない呼び方（モック）は読むだけの見た目） */
 export interface KindsLive {
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   template: Doc;
   /** 種別を替えたら作り直す（前の種別の字を残さない） */
   editorKey: string;
@@ -170,7 +139,7 @@ export interface KindsLive {
   /** 消せない訳（あれば「この種別を消す…」は押せない形） */
   deleteBlocked?: string | undefined;
   onName: (v: string) => void;
-  onTone: (t: Tone) => void;
+  onTone: (t: ColorKey) => void;
   onTemplate: (doc: Doc) => void;
   onSave: () => void;
   onDelete: () => void;
@@ -213,8 +182,9 @@ export function KindsPanel({
                 aria-current={x.id === k.id ? "true" : undefined}
                 onClick={pick(x.id)}
               >
-                <span className="k-f9s-dot" data-tone={x.tone} aria-hidden="true" />
-                <span className="k-f9s-item-t">{x.name}</span>
+                <span className="k-f9s-item-t">
+                  <ColorFace look={kindLook(x.name, x.tone)} />
+                </span>
                 <small>{x.hasTemplate ? "ひな形あり" : "ひな形なし"}</small>
               </a>
             </li>
@@ -246,7 +216,13 @@ export function KindsPanel({
         ) : (
           <TextField label="名前" name="kind_name" value={k.name} readOnly required />
         )}
-        <ColorPick value={live ? live.tone : k.tone} name="kind_tone" {...(live ? { onChange: live.onTone } : {})} />
+        <ColorPick
+          key={live ? "live" : k.id}
+          value={live ? live.tone : k.tone}
+          name="kind_tone"
+          lookOf={(c) => kindLook(live ? live.name : k.name, c)}
+          onChange={live?.onTone}
+        />
         <div className="k-field">
           <span className="k-label">本文のひな形</span>
           <p className="k-f9s-hint">
@@ -282,7 +258,7 @@ export function KindsPanel({
 export interface StageRow {
   id: string;
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   /** 仕組みが使う状態（消せない）の訳 */
   locked?: string;
 }
@@ -290,13 +266,13 @@ export interface StageRow {
 /** 直している行の値と動き（K-708 が渡す） */
 export interface StageDraftLive {
   name: string;
-  tone: Tone;
+  tone: ColorKey;
   /** 名前の欄の下の赤字 */
   nameError?: string | undefined;
   /** 保存できる（変えた所がある・答えを待っていない） */
   canSave: boolean;
   onName: (v: string) => void;
-  onTone: (t: Tone) => void;
+  onTone: (t: ColorKey) => void;
 }
 
 /** 状態の欄の動き（K-708 が渡す。渡さない呼び方（モック）は今の見た目のまま） */
@@ -315,7 +291,7 @@ function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
     return (
       <MockEditRow>
         <TextField label="名前" name="stage_name" value={s.name} readOnly required />
-        <ColorPick value={s.tone} name="stage_tone" />
+        <ColorPick value={s.tone} name="stage_tone" lookOf={(c) => stageLook(s.name, c)} />
       </MockEditRow>
     );
   }
@@ -329,7 +305,7 @@ function StageEdit({ s, live }: { s: StageRow; live: StagesLive | undefined }) {
         error={d.nameError}
         onChange={(e) => d.onName(e.target.value)}
       />
-      <ColorPick value={d.tone} name="stage_tone" onChange={d.onTone} />
+      <ColorPick value={d.tone} name="stage_tone" lookOf={(c) => stageLook(d.name, c)} onChange={d.onTone} />
       <div className="k-f9s-acts">
         <Button variant="outlined" onClick={live.onCancel}>
           やめる
@@ -366,9 +342,7 @@ export function StagesPanel({
               <button type="button" className="k-f9s-grip" aria-label={`${s.name}を並べ替える`} {...gripProps(s, live)}>
                 <GripVertical size={16} aria-hidden="true" />
               </button>
-              <span className="k-f9s-pill" data-tone={s.tone}>
-                {s.name}
-              </span>
+              <ColorFace look={stageLook(s.name, s.tone)} />
               {s.locked ? <span className="k-f9s-lock">{s.locked}</span> : null}
               <span className="k-f9s-stage-acts">
                 {s.id === editing ? null : (
@@ -653,8 +627,7 @@ function FieldsLiveForm({ f, live, kinds }: { f: FieldRow; live: FieldsLive; kin
               checked={d.kindIds.includes(k.id)}
               onChange={(e) => toggleKind(k.id, e.target.checked)}
             >
-              <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
-              {k.name}
+              <ColorFace look={kindLook(k.name, k.tone)} />
             </Checkbox>
           ))}
         </div>
@@ -710,8 +683,7 @@ function FieldsMockForm({ f, kinds }: { f: FieldRow; kinds: readonly KindRow[] }
               data-choice="f9-settings"
               defaultChecked={f.kinds.includes(k.id)}
             >
-              <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
-              {k.name}
+              <ColorFace look={kindLook(k.name, k.tone)} />
             </Checkbox>
           ))}
         </div>

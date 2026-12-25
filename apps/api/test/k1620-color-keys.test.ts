@@ -5,7 +5,7 @@
 //   ① 鍵の一覧が 1 つ：正本（04_design/DESIGN-kaname.md の palette:・明るい／暗い）＝ 契約の COLOR_KEYS ＝ DB の鍵の表（移しの insert）＝ 鍵→16 進の関数
 //      ＝ MCP の enum ＝ 口の契約の断片（05_flow/screen_api.d・scripts/ci/contract_shape.d）。並びも同じ
 //   ② 設定の色の選び（apps/web）は K-1625 が 16 色に替えるまで前の 8 つ（＋優先度の 2 つ）を直に並べている。
-//      その間は「16 の鍵（＋前の名前）の外を持たない」ことだけを見て、名簿（PICKERS_PENDING）に載せる。直に並べなくなった名簿の行は赤（K-1625 が名簿を空にする）
+//      その間は「16 の鍵（＋前の名前）の外を持たない」ことだけを見て、名簿（PICKERS_PENDING）に載せる。K-1625 が全部替えて名簿を空にした
 //   ③ コントラスト：16 色 × 明るい／暗いで、字／淡い地 4.5・濃い色／カードの地 3・棒の字／濃い色 4.5・期限切れの輪／カードの地 3 に届く
 //   ④ 前の名前（danger・neutral）は 1 版だけ入力で受けて red・gray に直す（toColorKey）
 import { readFileSync } from "node:fs";
@@ -230,44 +230,14 @@ describe("K-1620 選べる色の鍵は 1 つの一覧", () => {
 });
 
 /**
- * 設定の色の選びで、まだ 16 色に替えていない所（K-1625 が替えて、この名簿を空にする）。
- * mark：その一覧が始まる所の字／extra：16 の鍵のほかに持ってよい名前（優先度の前の名前）
+ * 設定の色の選びで、まだ 16 色に替えていない所の名簿。K-1625 が全部替えて空にした（増やさない）。
+ * 替えた後の選び（並び・名前・直書きが無いこと）は apps/web/test/k1625-color-picker.test.ts の K1625-UT-001 が見る
  */
-const PICKERS_PENDING: readonly { file: string; mark: string; extra: readonly string[] }[] = [
-  { file: "apps/web/features/F9/settings/kinds-shape.ts", mark: "export const TONE_KEYS = [", extra: [] },
-  { file: "apps/web/features/F9/settings/views.tsx", mark: "export const TONES: readonly {", extra: [] },
-  { file: "apps/web/features/F9/settings/priority-panel.tsx", mark: "const PRIORITY_TONES: readonly {", extra: LEGACY },
-  {
-    file: "apps/web/features/F9/settings/priorities-shape.ts",
-    mark: "const PRIORITY_TONE_KEYS: readonly string[] = [",
-    extra: LEGACY,
-  },
-  { file: "apps/web/features/F12/ops2/template-item-dialog.tsx", mark: "export const TONES: readonly {", extra: [] },
-];
-/** 一覧の中身（mark から、行の頭の `]` まで）の、色の鍵らしい字 */
-function pickerKeys(src: string, mark: string): string[] | null {
-  const at = src.indexOf(mark);
-  if (at < 0) return null;
-  const rest = src.slice(at + mark.length);
-  const end = rest.search(/\]( as const)?;/);
-  const body = end < 0 ? rest : rest.slice(0, end);
-  // { tone: "x", name: "…" }・{ key: "x", … }・"x" の 3 つの形
-  const objs = [...body.matchAll(/(?:tone|key): "([a-z0-9-]+)"/g)].map((m) => m[1]!);
-  return objs.length > 0 ? objs : quoted(body);
-}
+const PICKERS_PENDING: readonly { file: string; mark: string; extra: readonly string[] }[] = [];
 
-describe("K-1620 設定の色の選び（K-1625 まで前の一覧のまま）", () => {
-  it("K1620-UT-006 まだ替えていない設定の色の一覧は、16 の鍵（優先度は ＋ 前の名前）の外を持たない", () => {
-    for (const p of PICKERS_PENDING) {
-      const keys = pickerKeys(read(p.file), p.mark);
-      expect(keys, `${p.file}：一覧が無くなった。名簿（PICKERS_PENDING）から外す（K-1625）`).not.toBeNull();
-      expect(keys!.length, `${p.file}：一覧が空`).toBeGreaterThan(0);
-      const ok = new Set([...KEYS, ...p.extra]);
-      expect(
-        keys!.filter((k) => !ok.has(k)),
-        `${p.file}：16 の鍵の外`,
-      ).toEqual([]);
-    }
+describe("K-1620 設定の色の選び", () => {
+  it("K1620-UT-006 設定の色の選びで、まだ 16 色に替えていない一覧は無い（名簿は空・K-1625）", () => {
+    expect(PICKERS_PENDING).toEqual([]);
   });
 });
 

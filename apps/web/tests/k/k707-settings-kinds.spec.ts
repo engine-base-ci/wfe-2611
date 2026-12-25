@@ -90,7 +90,7 @@ test("K707-UI-004 種別の一覧：名前・「ひな形あり／なし」・�
   await expect(items.nth(1)).toContainText("ひな形あり");
   await expect(items.nth(3)).toContainText("ひな形なし");
   await expect(items.nth(3)).toContainText('<img src=x onerror="window.__x=1">不具合');
-  await expect(items.nth(1).locator(".k-f9s-dot")).toHaveAttribute("data-tone", "teal");
+  await expect(items.nth(1).locator(".k-color-tag")).toHaveAttribute("data-color", "teal");
   expect(await page.evaluate(() => (window as unknown as { __x?: number }).__x)).toBeUndefined();
   expect(await page.locator(`${LIST} img`).count()).toBe(0);
 });
@@ -114,7 +114,7 @@ test("K707-UI-006 右の欄：名前・色はラジオ 8 つで選ばれてい�
   await open(page);
   const f = page.locator(FORM("請求"));
   await expect(nameBox(page, "請求")).toHaveValue("請求");
-  await expect(f.getByRole("radio")).toHaveCount(8);
+  await expect(f.getByRole("radio")).toHaveCount(16);
   await expect(f.getByRole("radio", { checked: true })).toHaveCount(1);
   await expect(f.getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
   await expect(template(page).getByRole("heading", { name: "目的" })).toBeVisible();
@@ -145,7 +145,7 @@ test("K707-UI-008 色を替えて保存：体は color_key だけ（鍵の字）
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求」を保存しました");
   await expect.poll(() => mk.last("updateKind")?.body).toEqual({ color_key: "coral" });
-  await expect(item(page, "請求").locator(".k-f9s-dot")).toHaveAttribute("data-tone", "coral");
+  await expect(item(page, "請求").locator(".k-color-tag")).toHaveAttribute("data-color", "coral");
 });
 
 test("K707-UI-009 本文のひな形を直して保存：体は body_template の文書の木・全部消して保存すると null（ひな形なし）で一覧が「ひな形なし」になる", async ({
@@ -293,7 +293,7 @@ test("K707-UI-017 「種別を足す」で小窓（名前・色）が開き、�
   const dlg = page.locator(DLG);
   await expect(dlg.getByRole("heading", { name: "種別を足す" })).toBeVisible();
   await expect(dlg.getByRole("textbox", { name: "名前", exact: true })).toBeFocused();
-  await expect(dlg.getByRole("radio")).toHaveCount(8);
+  await expect(dlg.getByRole("radio")).toHaveCount(16);
   await dlg.getByRole("textbox", { name: "名前", exact: true }).fill("見積もり");
   await dlg.getByRole("radio", { name: "若草", exact: true }).check();
   await dlg.getByRole("button", { name: "足す", exact: true }).click();

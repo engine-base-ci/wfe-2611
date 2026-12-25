@@ -1623,12 +1623,6 @@ components:
   notion-float:         # 「/」の小窓と浮く帯の重なりの順（作る面・一覧の浮く物と同じ段 20）
     zIndex: "20"
   # 段 10 の下絵 v2（features/F9/settings の settings.css・K-672）の値。CSS は var(--k-c-f9s-…) だけを読む
-  f9s-pill:             # 種別・状態の札の行の高さ（本文の 1.6 より 0.2 広い 1.8）
-    lineHeight: 1.8
-  f9s-swatch-ring:      # 選んだ色の見本の輪郭（2px・primary）。outline に当てる
-    border: "2px solid {colors.primary}"
-  f9s-swatch-ring-gap:  # 選んだ色の見本の輪郭の離し（outline-offset 2px）
-    width: "2px"
   hover-face:           # ホバーの面を行の線・容器の端から離す間（xs の半分 2px）と 1 行の面の角丸（K-1413・R10）。表の行の td と容器の端まで届く 1 行のホバーが、内側の影（box-shadow）と border-radius で読む
     gap: "2px"
     rounded: "{rounded.md}"
@@ -1701,6 +1695,17 @@ components:
   color-tag-icon:       # 色のタグの左の印（K-1622・矢印と旗・12）
     width: "12px"
     height: "12px"
+  color-swatch:         # 色の選びの丸（K-1625・components/k/color-tag.css）：濃い色の丸 32。印は濃い色の上の字の色（on-palette-solid）
+    width: "32px"
+    height: "32px"
+    rounded: "{rounded.full}"
+  color-swatch-ring:    # 選んだ色の丸の輪（K-1625・2px・primary）。outline に当てる
+    border: "2px solid {colors.primary}"
+  color-swatch-ring-gap: # 選んだ色の丸の輪の離し（K-1625・outline-offset 2px）
+    width: "2px"
+  color-pick-list:      # 色の選びの並び（K-1625・components/k/color-pick.css）：間 8・1 行 8 つ（32 × 8 ＋ 8 × 7 ＝ 312）の 2 段。狭い幅は折り返す
+    gap: "8px"
+    maxWidth: "312px"
   avatar:               # 人の丸（v1.0.4・K-1434・md＋xs＝20）。塗りは人の色の段（tones.css）で、ここに持たない
     width: "20px"
     height: "20px"

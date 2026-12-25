@@ -32,13 +32,42 @@ function Mark({ mark }: { mark: ColorTagMark }) {
   return <Icon className="k-color-tag-icon" aria-hidden="true" />;
 }
 
+/** 色の鍵を CSS に渡す所はここだけ（data-color → --k-tag-solid・--k-tag-soft・--k-tag-ink） */
+function Painted({
+  className,
+  color,
+  children,
+  ...rest
+}: {
+  color: ColorKey;
+  children: ReactNode;
+  className: string;
+  title?: string | undefined;
+  "data-size"?: "sm" | undefined;
+}) {
+  return (
+    <span className={className} data-color={color} {...rest}>
+      {children}
+    </span>
+  );
+}
+
 export function ColorTag({ color, children, size = "md", mark = "dot", title }: ColorTagProps) {
   const full = title ?? (typeof children === "string" ? children : undefined);
   return (
-    <span className="k-color-tag" data-color={color} data-size={size === "sm" ? "sm" : undefined} title={full}>
+    <Painted className="k-color-tag" color={color} data-size={size === "sm" ? "sm" : undefined} title={full}>
       <Mark mark={mark} />
       <span className="k-color-tag-text">{children}</span>
-    </span>
+    </Painted>
+  );
+}
+
+/** 色の選びの丸（K-1625）：濃い色の丸に、選んだ印（children）を暗い字の色で載せる。字を持たないので、色の名前は使う所（color-pick.tsx の Radio）が付ける */
+export function ColorSwatch({ color, children }: { color: ColorKey; children?: ReactNode }) {
+  return (
+    <Painted className="k-color-swatch" color={color}>
+      {children}
+    </Painted>
   );
 }
 

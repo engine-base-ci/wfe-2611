@@ -61,12 +61,14 @@ export { Chip, Avatar, Face, PersonTag, type Look } from "./chip";
 export {
   ColorTag,
   ColorFace,
+  ColorSwatch,
   type ColorLook,
   type ColorTagDir,
   type ColorTagMark,
   type ColorTagProps,
   type ColorTagSize,
 } from "./color-tag";
+export { ColorPick, type ColorPickProps } from "./color-pick";
 export { colorOf, type ColorKey, type ColorRef } from "./color-of";
 export { DateField, type DateFieldProps } from "./date-field";
 export { useLeaveGuard, type LeaveGuard } from "./leave-guard";

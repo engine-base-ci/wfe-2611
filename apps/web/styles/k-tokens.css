@@ -1296,9 +1296,6 @@
   --k-c-notion-bubble-sep-width: 1px;
   --k-c-notion-ink-width: 2px;
   --k-c-notion-float-z: 20;
-  --k-c-f9s-pill-lh: 1.8;
-  --k-c-f9s-swatch-ring-border: 2px solid var(--k-primary);
-  --k-c-f9s-swatch-ring-gap-width: 2px;
   --k-c-hover-face-gap: 2px;
   --k-c-hover-face-radius: var(--k-r-md);
   --k-c-notice-panel-width: 420px;
@@ -1349,6 +1346,13 @@
   --k-c-color-tag-dot-radius: var(--k-r-full);
   --k-c-color-tag-icon-width: 12px;
   --k-c-color-tag-icon-height: 12px;
+  --k-c-color-swatch-width: 32px;
+  --k-c-color-swatch-height: 32px;
+  --k-c-color-swatch-radius: var(--k-r-full);
+  --k-c-color-swatch-ring-border: 2px solid var(--k-primary);
+  --k-c-color-swatch-ring-gap-width: 2px;
+  --k-c-color-pick-list-gap: 8px;
+  --k-c-color-pick-list-max-width: 312px;
   --k-c-avatar-width: 20px;
   --k-c-avatar-height: 20px;
   --k-c-avatar-radius: var(--k-r-full);

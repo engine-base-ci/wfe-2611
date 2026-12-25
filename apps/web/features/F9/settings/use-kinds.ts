@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
-import type { KindAnswer, KindPatch, ToneKey } from "./kinds-shape";
+import type { ColorKey } from "@/components/k";
+import type { KindAnswer, KindPatch } from "./kinds-shape";
 
 export const KINDS_KEY = ["k707", "kinds"] as const;
 export const SCREEN = "masters";
@@ -73,7 +74,7 @@ export const useSaveKind = () =>
   );
 
 export const useCreateKind = () =>
-  useWriteThen(KINDS_KEY, notFound, async (name: string, colorKey: ToneKey) =>
+  useWriteThen(KINDS_KEY, notFound, async (name: string, colorKey: ColorKey) =>
     call("createTicketKind", { body: { name, color_key: colorKey }, screenId: SCREEN }),
   );
 

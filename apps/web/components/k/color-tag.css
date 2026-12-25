@@ -48,3 +48,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 色の選びの丸（color-pick.tsx・K-1625）：濃い色の丸。印（チェック）は濃い色の上の暗い字の色（明るい・暗いの両方で 4.5 以上・K-1620） */
+.k-color-swatch {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--k-c-color-swatch-width);
+  height: var(--k-c-color-swatch-height);
+  border-radius: var(--k-c-color-swatch-radius);
+  background: var(--k-tag-solid);
+  color: var(--k-on-palette-solid);
+}

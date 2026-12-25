@@ -3,7 +3,7 @@
 //   見た目だけ（値は props・口は呼ばない）。押す関数は任意の props（無ければモックの形＝欄は読むだけ）。
 //   「消す」の注意の文は呼ぶ側が作って渡す（値の数で変わるので、この部品は文を持たない）
 import { Plus } from "lucide-react";
-import { Button, Checkbox, Confirm, Dialog, NoticeBox, Select, TextField } from "@/components/k";
+import { Button, Checkbox, ColorFace, Confirm, Dialog, NoticeBox, Select, TextField } from "@/components/k";
 import type { FieldType, KindRow } from "./views";
 import "./settings.css";
 
@@ -135,8 +135,7 @@ export function FieldAddDialog(p: FieldAddProps) {
                   ? { checked: p.kindIds.includes(k.id), onChange: (e) => p.onKind?.(k.id, e.target.checked) }
                   : { defaultChecked: p.kindIds.includes(k.id) })}
               >
-                <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
-                {k.name}
+                <ColorFace look={{ kind: "kind", name: k.name, color: k.tone }} />
               </Checkbox>
             ))}
           </div>
