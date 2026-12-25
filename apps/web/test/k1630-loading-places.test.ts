@@ -164,6 +164,10 @@ const OWN: Readonly<Record<string, { busy?: number; text?: number; why: string }
     why: "本文の欄の箱だけを先に出す（画面が跳ねない・K-567・K-1451 の決め）",
   },
   "features/F4/doc/notion/notion-skeleton.tsx": { busy: 1, text: 1, why: "詳細の専用の棒（K-1482 の決め）" },
+  "features/F4/ticket-list/filter-bar.tsx": {
+    busy: 1,
+    why: "1 行の札の並びの中の空の札（後から状態の札が現れて帯が動かないよう、札と同じ大きさで場所を取る・K-1623。共通の部品は行の並びで、札の並びに入らない）",
+  },
   "features/F4/parent/parent-field.tsx": {
     busy: 1,
     why: "1 行の欄の中の空の印（共通の部品は行の並びで、1 行の欄に入らない。形を足すかは決める人に聞く）",

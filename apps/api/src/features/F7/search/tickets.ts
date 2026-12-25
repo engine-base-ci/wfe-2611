@@ -25,7 +25,7 @@ const SQL = `
 with q as (
   select lower(${flatSql("$4::text")}) as flat
 ), hit as (
-  select t.id, t.number, t.title, t.updated_at, s.name as stage_name,
+  select t.id, t.number, t.title, t.updated_at, s.name as stage_name, s.color_key as stage_color_key,
          lower(t.number) = $2::text as by_number,
          lower(normalize(t.title, NFKC)) like $1::text escape '\\' as by_title,
          ${flatSql("coalesce(b.body->>'text', '')")} as body_flat
@@ -43,7 +43,7 @@ with q as (
 ), found as (
   select r.* from ranked r where r.by_number or r.by_title or r.at > 0
 )
-select r.id, r.number, r.title, r.stage_name,
+select r.id, r.number, r.title, r.stage_name, r.stage_color_key,
        case when r.by_number or r.by_title or r.at = 0 then null
             else (case when r.at > $5::int + 1 then '…' else '' end)
                  || substr(r.body_flat, greatest(r.at - $5::int, 1), least(r.at - 1, $5::int) + char_length(r.q_flat) + $5::int)
@@ -58,6 +58,7 @@ interface Row {
   number: string;
   title: string;
   stage_name: string;
+  stage_color_key: string | null;
   excerpt: string | null;
 }
 
@@ -69,6 +70,7 @@ const hitOf = (r: Omit<Row, "excerpt"> & { excerpt?: string | null }): SearchHit
     title: r.title,
     snippet: r.excerpt ? `${head}\n${r.excerpt}` : head,
     url: `/tickets/${r.id}`,
+    color_key: r.stage_color_key,
   };
 };
 

@@ -86,21 +86,8 @@
   height: var(--k-s-lg);
   padding: 0 var(--k-s-xs);
   border-radius: var(--k-r-sm);
-  color: var(--k-card);
   font-size: var(--k-text-label-md);
   font-weight: var(--k-fw-h3);
-}
-.k-inv-code[data-tone="teal"] {
-  background: var(--k-d-teal);
-}
-.k-inv-code[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-inv-code[data-tone="amber"] {
-  background: var(--k-d-amber);
-}
-.k-inv-code[data-tone="indigo"] {
-  background: var(--k-d-indigo);
 }
 .k-inv-group-name {
   margin: 0;

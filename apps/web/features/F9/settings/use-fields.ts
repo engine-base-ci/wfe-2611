@@ -1,14 +1,15 @@
 // チケットの設定「項目」の口（K-709・読むのは K-706 の listTicketFieldMaster・直すのは K-717 の updateTicketField）。
 //   読むのは 1 画面 1 回（StrictMode でも 1 回・窓に戻っても読み直さない）。種別は K-707 の useKinds を同じ段で同時に読む（直列にしない）。
-//   書いて通ったら invalidate で 1 回読み直す（別 GET で画面と答えを合わせる）。404（開いている間に消された）も読み直す。
+//   書いて通ったら rereadMaster で 1 回読み直す（一覧の帯・詳細・作る面の覚えも古い印にする・別 GET で画面と答えを合わせる）。404（開いている間に消された）も読み直す。
 //   書く口の答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つで返し、出し分けは画面が決める
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
+import { SETTINGS_FIELDS_KEY, rereadMaster } from "@/lib/api/master-keys";
 import type { FieldAnswer, FieldPatch } from "./fields-shape";
 
-export const FIELDS_KEY = ["k709", "fields"] as const;
+export const FIELDS_KEY = SETTINGS_FIELDS_KEY;
 const SCREEN = "masters";
 
 /** 読めなかったときの Error（result は口の断り・網の切れは null） */
@@ -51,10 +52,10 @@ export function useSaveField() {
         return { ok: false, err: null };
       }
       if (!r.ok) {
-        if (r.status === 404) void qc.invalidateQueries({ queryKey: FIELDS_KEY });
+        if (r.status === 404) void rereadMaster(qc, FIELDS_KEY);
         return { ok: false, err: r };
       }
-      await qc.invalidateQueries({ queryKey: FIELDS_KEY });
+      await rereadMaster(qc, FIELDS_KEY);
       return { ok: true };
     },
     [qc],

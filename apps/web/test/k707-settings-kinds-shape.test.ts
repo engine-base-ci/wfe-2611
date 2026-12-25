@@ -29,7 +29,7 @@ const kind = (over: Partial<KindIn> = {}): KindIn =>
   }) as KindIn;
 
 describe("K707-UN", () => {
-  it("K707-UN-001 shapeKinds：並びは position の昇順・色は color_key（無い・知らない鍵は indigo）・ひな形は null と空の文書（段落だけで字が無い）が「なし」", () => {
+  it("K707-UN-001 shapeKinds：並びは position の昇順・色は color_key（無い・知らない鍵は gray＝ほかの画面と同じ・K-1625）・ひな形は null と空の文書（段落だけで字が無い）が「なし」", () => {
     const rows = shapeKinds([
       kind({ id: "b", name: "B", position: 30, color_key: "nonsense", body_template: null }),
       kind({ id: "a", name: "A", position: 10, color_key: "plum" }),
@@ -42,7 +42,7 @@ describe("K707-UN", () => {
       }),
     ]);
     expect(rows.map((r) => r.id)).toEqual(["a", "c", "b"]);
-    expect(rows.map((r) => r.tone)).toEqual(["plum", "indigo", "indigo"]);
+    expect(rows.map((r) => r.tone)).toEqual(["plum", "gray", "gray"]);
     expect(rows.map((r) => r.hasTemplate)).toEqual([true, false, false]);
     expect(isEmptyDoc(doc())).toBe(true);
     expect(isEmptyDoc(doc(para("あ")))).toBe(false);

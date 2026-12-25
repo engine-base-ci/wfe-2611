@@ -32,7 +32,8 @@ const TEXT = {
 type Row = ReturnType<typeof item>;
 interface Opt {
   parent?: number;
-  stage?: [string, string];
+  /** 名前・鍵・色の鍵（口の color_key・K-1624） */
+  stage?: [string, string, string];
   late?: boolean;
 }
 const g = (i: number, title: string, start: string | null, due: string | null, o: Opt = {}): Row =>
@@ -44,11 +45,11 @@ const g = (i: number, title: string, start: string | null, due: string | null, o
     overdue: o.late === true,
     parent_ticket_id: o.parent ? idOf(o.parent) : null,
     depth: o.parent ? 2 : 1,
-    ...(o.stage ? { stage: { id: `st-${o.stage[1]}`, name: o.stage[0], key: o.stage[1] } } : {}),
+    ...(o.stage ? { stage: { id: `st-${o.stage[1]}`, name: o.stage[0], key: o.stage[1], color_key: o.stage[2] } } : {}),
   });
 const ROWS: Row[] = [
   g(100, "請求書の締め", "2026-10-27", "2026-10-31", { late: true }),
-  g(118, "応募結果をまとめる", "2026-10-30", "2026-11-09", { stage: ["保留", "hold"] }),
+  g(118, "応募結果をまとめる", "2026-10-30", "2026-11-09", { stage: ["保留", "hold", "brown"] }),
   g(124, "セイコー様 保守契約の更新", "2026-10-28", "2026-11-15"),
   g(125, "更新の条件をすり合わせる", "2026-10-29", "2026-11-02", { parent: 124 }),
   g(126, "更新の見積を作る", "2026-11-03", "2026-11-05", { parent: 124 }),
@@ -225,7 +226,7 @@ test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガ�
   expect(writes.n).toBe(0);
 });
 
-test("K482-UI-002 行と棒：親の下に子が並ぶ（親は「【親】」つき）・棒は番号の字を状態の色で・期限切れ（EG-100）は赤い線（data-late）・保留（EG-118）は保留の色。今日（11/02）の列と土日の列に色が付く", async ({
+test("K482-UI-002 行と棒：親の下に子が並ぶ（親は「【親】」つき）・棒は番号の字を状態の色で・期限切れ（EG-100）は赤い線（data-late）・保留（EG-118）は保留の色の鍵（口の color_key・brown）。今日（11/02）の列と土日の列に色が付く", async ({
   page,
 }) => {
   await setup(page);
@@ -234,7 +235,7 @@ test("K482-UI-002 行と棒：親の下に子が並ぶ（親は「【親】」�
   const child = (await page.getByText("更新の見積を作る").first().boundingBox())!;
   expect(parent.y).toBeLessThan(child.y);
   await expect(bar(page, "EG-100").locator(".k-f7-gantt-bar")).toHaveAttribute("data-late", "true");
-  await expect(bar(page, "EG-118").locator(".k-f7-gantt-bar")).toHaveAttribute("data-f7-tone", "hold");
+  await expect(bar(page, "EG-118").locator(".k-f7-gantt-bar")).toHaveAttribute("data-color", "brown");
   await expect(page.locator(".k-f7-gantt-today").first()).toBeVisible();
   await expect(page.locator(".wx-weekend").first()).toBeVisible();
 });
@@ -583,16 +584,19 @@ test("K482-UI-017 スマホ（幅 375）：ガントのタブは出ない。URL 
   await expect(bar(page, "EG-126")).toBeVisible();
 });
 
-test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者・状態は決めた幅（72）", async ({
+test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者は決めた幅（72）・状態は色のタグが切れない幅（96・K-1624）", async ({
   page,
 }) => {
   await setup(page);
   for (const w of WIDTHS.filter((x) => x >= 768)) {
     await openGantt(page, w);
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
-    for (const name of ["担当者", "状態"]) {
+    for (const [name, want] of [
+      ["担当者", 72],
+      ["状態", 96],
+    ] as const) {
       const head = page.locator(".wx-grid .wx-header .wx-cell", { hasText: name }).first();
-      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(72);
+      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(want);
     }
   }
 });
@@ -625,6 +629,17 @@ test("K482-UI-019 キーボード：道具のボタン（今日・目盛り）�
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7・幅 1440 だけ）
 const BOXP = ["width", "x", "background-color", "border-top-color", "border-top-left-radius"];
 const pair = (role: string, sel: string, props: string[]) => ({ name: role, role, canvas: sel, app: sel, props });
+// 会社の状態のマスタ（下絵 f7/states/masters.ts の STAGES と同じ 8 つ）。凡例の四角の数と色をそろえる（K-1624：凡例はマスタの順）
+const STAGE_MASTER = [
+  ["未着手", "todo", "gray"],
+  ["作業中", "doing", "indigo"],
+  ["確認中", "checking", "violet"],
+  ["承認待ち", "awaiting_approval", "orange"],
+  ["実行中", "running", "blue"],
+  ["渡し中", "handing", "amber"],
+  ["完了", "done", "green"],
+  ["保留", "hold", "brown"],
+].map(([name, key, color_key], i) => ({ id: `st-${key}`, name, key, color_key, position: i + 1 }));
 const GANTT_PAIRS = [
   pair("card", ".k-f7-gantt-card", BOXP),
   pair("tools", ".k-f7-gantt-tools", ["height", "x"]),
@@ -632,7 +647,7 @@ const GANTT_PAIRS = [
   pair("swatch", ".k-f7-gantt-swatch", ["width", "height", "background-color"]),
   pair("body", ".k-f7-gantt-body", ["height", "x", "width"]),
   pair("bar", ".k-f7-gantt-bar", ["height", "background-color", "border-top-left-radius"]),
-  pair("stage", ".k-f7-gantt-stage", ["height", "font-size", "color", "background-color"]),
+  pair("stage", ".k-f7-gantt-body .k-color-tag", ["height", "font-size", "color", "background-color"]),
 ];
 const MOVE_PAIRS = [
   pair("dialog", '[role="dialog"]', ["width", "background-color", "border-top-left-radius"]),
@@ -670,9 +685,18 @@ test("K482-UI-020 モック gantt-filter（v104-controls・帯の下のガント
     // 見本の最初の棒は親（【親】セイコー様 保守契約の更新・作業中）。最初の棒と状態の札が同じ物になるよう、親とその子を先に並べる（中身は比べない）
     const family = new Set(["EG-124", "EG-125", "EG-126", "EG-129", "EG-130"]);
     const head = ROWS.filter((r) => family.has(r.number)).map((r) =>
-      r.number === "EG-124" ? { ...r, stage: { id: "st-doing", name: "作業中", key: "doing" } } : r,
+      r.number === "EG-124"
+        ? { ...r, stage: { id: "st-doing", name: "作業中", key: "doing", color_key: "indigo" } }
+        : r,
     );
     await setup(p, { rows: [...head, ...ROWS.filter((r) => !family.has(r.number))] });
+    await p.route(/\/api\/v1\/ticket_stages(\?|$)/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: STAGE_MASTER, meta: { limit: 50 } }),
+      }),
+    );
     await openGantt(p);
   });
   await run("f7-gantt-move", MOVE_PAIRS, async (p) => {

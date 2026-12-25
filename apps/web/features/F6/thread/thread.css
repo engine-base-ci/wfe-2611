@@ -384,7 +384,7 @@
   font-size: var(--k-text-body-sm);
   cursor: pointer;
 }
-.k-talk-stage-btn .k-detail-stage {
+.k-talk-stage-btn .k-color-tag {
   margin: 0 var(--k-s-xs);
 }
 .k-talk-stage-item {

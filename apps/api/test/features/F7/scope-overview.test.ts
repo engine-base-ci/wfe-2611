@@ -188,7 +188,7 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
     const d = await dataOf(r);
     expect(Object.keys(d).sort()).toEqual(["by_stage", "milestones", "recent", "total"]);
     expect(Object.keys(d.by_stage[0]!).sort()).toEqual(["count", "stage"]);
-    expect(Object.keys(d.by_stage[0]!.stage).sort()).toEqual(["id", "key", "name"]);
+    expect(Object.keys(d.by_stage[0]!.stage).sort()).toEqual(["color_key", "id", "key", "name"]);
     expect(d.recent).toHaveLength(1);
     expect(Object.keys(d.recent[0]!).sort()).toEqual(["at", "by", "count", "kind", "text", "ticket"]);
     expect(Object.keys(d.recent[0]!.ticket).sort()).toEqual(["id", "number", "title"]);

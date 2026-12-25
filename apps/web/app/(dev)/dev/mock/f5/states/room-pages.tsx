@@ -5,11 +5,11 @@
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageBody, Prose, Shell, Toaster } from "@/components/k";
-import { kindTone } from "@/components/k/tone";
-import { StagePill } from "@/features/F4/create-ticket/detail-head";
+import { KindPill, StagePill } from "@/features/F4/create-ticket/detail-head";
 import { NotionTicket } from "@/features/F4/doc/notion/notion-parts";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "@/features/F4/create-ticket/create-ticket.css";
+import { sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import "@/features/F5/more/more.css";
 import { RoomHead, type RoomTab } from "@/features/F5/room/head";
 import { AiPanelTabs, TicketMobileBar } from "@/features/F5/room/ticket-talk";
@@ -133,12 +133,8 @@ export function TicketFrame({
               activity={false}
               slots={{
                 values: {
-                  stage: <StagePill stage={{ key: "doing", name: "作業中" }} />,
-                  kind: (
-                    <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
-                      タスク
-                    </span>
-                  ),
+                  stage: <StagePill stage={{ key: "doing", name: "作業中", ...sampleStage("作業中") }} />,
+                  kind: <KindPill kind={{ name: "タスク", ...sampleKind("タスク") }} />,
                 },
                 band: band ?? null,
                 doc: (

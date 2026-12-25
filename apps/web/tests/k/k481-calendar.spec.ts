@@ -35,9 +35,9 @@ const t = (i: number, due: string | null, o: Record<string, unknown> = {}): Row 
   item(i, { number: `EG-${i}`, title: `チケット ${i}`, due_on: due, ...o });
 // 月の格子に出る項目（1 日 2 件まで）は 17 個：モックの見本（f7-calendar）と同じ数にして、突き合わせの「当たった数」（項目・点）をそろえる。
 //   11/1 1・11/2 2（3 件のうち 2 つ）・11/5 1・11/20 1 に、ほかの日の 10 個（3・4・6・7・8・10・12・14・15・18 日に 1 つずつ）と 11/30 の 3 件（2 つ）を足して 5＋10＋2＝17。
-//   先頭の項目（11/1）はモックと同じ「期限切れ・種別 課題（橙の点）」
+//   先頭の項目（11/1）はモックと同じ「期限切れ・種別 課題（色の鍵 orange）」。色は口の color_key（K-1624）
 const MONTH_ROWS: Row[] = [
-  t(100, "2026-11-01", { overdue: true, kind: { id: "k-issue", name: "課題" } }),
+  t(100, "2026-11-01", { overdue: true, kind: { id: "k-issue", name: "課題", color_key: "orange" } }),
   t(101, "2026-11-02"),
   t(102, "2026-11-02"),
   t(103, "2026-11-02", { kind: { id: "k-qa", name: "QA" } }),
@@ -547,7 +547,7 @@ test("K481-UI-017 幅 320・375・768・1024・1440：横溢れ 0。767 以下�
     await openCal(page, w);
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
     if (w <= 767) {
-      await expect(cellOf(page, "11月5日（木）").locator(".k-f7-calendar-item-text")).toBeHidden();
+      await expect(cellOf(page, "11月5日（木）").locator(".k-f7-calendar-item .k-color-tag-text")).toBeHidden();
       await expect(cellOf(page, "11月2日（月）").getByText("+1", { exact: true })).toBeVisible();
       const g = (await grid(page).boundingBox())!;
       const s = (await tray(page).boundingBox())!;
@@ -592,13 +592,20 @@ const CAL_PAIRS = [
   pair("cell", ".k-f7-calendar-cell", ["height", "background-color", "border-top-color"]),
   pair("date", ".k-f7-calendar-date", ["width", "height", "font-size", "color"]),
   pair("item", ".k-f7-calendar-item", ["height", "font-size", "color"]),
-  pair("dot", ".k-f7-calendar-dot", ["width", "height", "background-color"]),
+  pair("dot", ".k-f7-calendar-item .k-color-tag-dot", ["width", "height", "background-color"]),
   pair("tray", ".k-f7-calendar-tray", ["width"]),
 ];
 const DAY_PAIRS = [
   pair("dialog", '[role="dialog"]', ["width", "background-color", "border-top-left-radius"]),
   pair("day-row", ".k-f7-calendar-day-row", ["height", "x"]),
-  pair("stage", ".k-f7-calendar-stage", ["height", "font-size", "color", "background-color"]),
+  // K-1624：行は種別のタグ・題名・状態のタグ。どちらも色のタグ（小）
+  pair("kind", ".k-f7-calendar-day-row > .k-color-tag:first-child", [
+    "height",
+    "font-size",
+    "color",
+    "background-color",
+  ]),
+  pair("stage", ".k-f7-calendar-day-row > a + .k-color-tag", ["height", "font-size", "color", "background-color"]),
   pair("move", ".k-f7-calendar-move", ["x", "width"]),
 ];
 // v1.0.4 K-1447：空の画面は上の検索条件の帯の下（帯と同じ本文の中）に出るので、置き場（x・幅）は前の見本 f7-view-empty と比べない。高さと面だけ
@@ -628,7 +635,11 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
     });
     await run("f7-calendar-day", DAY_PAIRS, async (p) => {
       // 見本の最初の行（EG-126 更新の見積を作る・確認中）と同じ状態・題名の長さにする（状態の札の色と行の高さは中身で決まる）
-      const first = { title: "更新の見積を作る", stage: { id: "st-review", name: "確認中", key: "review" } };
+      const first = {
+        title: "更新の見積を作る",
+        kind: { id: "k-task", name: "タスク", color_key: "teal" },
+        stage: { id: "st-review", name: "確認中", key: "review", color_key: "violet" },
+      };
       await setup(p, { rows: MONTH_ROWS.map((r) => (r.number === "EG-101" ? { ...r, ...first } : r)) });
       await openCal(p, w);
       await dateBtn(p, "11月2日（月）").click();

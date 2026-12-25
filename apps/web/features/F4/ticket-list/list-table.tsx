@@ -12,9 +12,9 @@ import { Bot, Flame } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Fragment, memo, type MouseEvent, type ReactNode } from "react";
-import { Button, Checkbox } from "@/components/k";
+import { Button, Checkbox, ColorTag, colorOf } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
-import { kindTone, personTone, stageTone } from "@/components/k/tone";
+import { personTone } from "@/components/k/tone";
 import "./list-avatar-tone.css";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
@@ -94,8 +94,8 @@ function openClick(row: ListItem, onOpen: OpenRow | undefined) {
   };
 }
 
-/** 列ごとのセル（td の属性と中身）。tree があれば題名の列に字下げ・つまみ・子の数・札を足す */
-function cellOf(
+/** 列ごとのセル（td の属性と中身）。種別と状態は色のタグ（色は口の color_key・K-1623）。tree があれば題名の列に字下げ・つまみ・子の数・札を足す */
+export function cellOf(
   key: ColumnKey,
   row: ListItem,
   onOpen?: OpenRow,
@@ -105,11 +105,7 @@ function cellOf(
   switch (key) {
     case "kind":
       return {
-        body: row.kind ? (
-          <span className="k-list-tag" data-f7-tone={kindTone(row.kind.name)}>
-            {row.kind.name}
-          </span>
-        ) : null,
+        body: row.kind ? <ColorTag color={colorOf(row.kind)}>{row.kind.name}</ColorTag> : null,
       };
     case "number":
       return {
@@ -144,11 +140,7 @@ function cellOf(
       };
     case "stage":
       return {
-        body: row.stage ? (
-          <span className="k-list-tag" data-f7-tone={stageTone(row.stage.name, row.stage.key)}>
-            {row.stage.name}
-          </span>
-        ) : null,
+        body: row.stage ? <ColorTag color={colorOf(row.stage)}>{row.stage.name}</ColorTag> : null,
       };
     case "assignee":
       return { body: <Assignee row={row} /> };

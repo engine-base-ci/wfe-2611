@@ -45,7 +45,7 @@ with recursive tree(root_id, id) as (
   union all
   select tr.root_id, c.id from tree tr join scopes c on c.parent_id = tr.id and c.tenant_id = app.tenant_id()
 )
-select s.id, s.name, s.ticket_prefix,
+select s.id, s.name, s.ticket_prefix, s.color as color_key,
        has_permission(app.user_id(), 'tickets', s.id, 'edit') as writable,
        (select count(*)::int
           from tree tr
@@ -75,6 +75,8 @@ interface GroupRow {
   id: string;
   name: string;
   ticket_prefix: string | null;
+  /** グループの色の鍵（色を選んでいなければ null・K-1626） */
+  color_key: string | null;
   writable: boolean;
   open_count: number;
 }
@@ -113,6 +115,7 @@ export function createGetShell(appPool: pg.Pool, files?: ShellFiles): (a: HookAr
                 id: g.id,
                 name: g.name,
                 ticket_prefix: g.ticket_prefix,
+                color_key: g.color_key,
                 writable: g.writable,
                 open_count: g.open_count,
               })),

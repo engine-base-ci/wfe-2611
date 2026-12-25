@@ -275,7 +275,7 @@ test("K478-UI-026 並びの既定の字：自分に関わるものは「期限�
   await expect(p2).not.toHaveURL(/sort=/);
 });
 
-test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの欄（担当者・種別・状態の完了以外・親子・AI に任せている）は最初の口の問い合わせから付き、操作の部品が同じ値を指す（絞りなしを先に読まない）。stage_id が付いたときは口にそのまま送り、状態の札は押した形にせず、段の口は読まない（「すべて」を押すと外れる）", async ({
+test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの欄（担当者・種別・状態の完了以外・親子・AI に任せている）は最初の口の問い合わせから付き、操作の部品が同じ値を指す（絞りなしを先に読まない）。stage_id が付いたときは口にそのまま送り、状態のマスタ（1 回だけ読む・K-1623）の名前でその札が押した形になる（「すべて」を押すと外れる）", async ({
   page,
 }) => {
   const m = await mockMine(page);
@@ -313,11 +313,11 @@ test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの�
     .poll(() => queryOf(m2.listCalls[0] ?? new URLSearchParams()))
     .toMatchObject({ view: "all", stage_id: STAGE_DOING });
   const states = box(p2).getByRole("group", { name: "状態", exact: true });
-  await expect(states.locator('[aria-pressed="true"]')).toHaveCount(0);
-  expect(m2.reads.stages).toBe(0);
+  await expect(states.locator('[aria-pressed="true"]')).toHaveText(["作業中"]);
+  await expect.poll(() => m2.reads.stages).toBe(1);
   await states.getByRole("button", { name: "すべて", exact: true }).click();
   await expect.poll(() => lastQueryCalls(m2)["stage_id"]).toBeUndefined();
-  expect(m2.reads.stages).toBe(0);
+  await expect.poll(() => m2.reads.stages).toBe(1);
 });
 
 // ---------------------------------------------------------------- 幅・書く口・口の数・モック
@@ -374,7 +374,7 @@ test("K478-UI-024 絞るのは読むだけ：札・絞りの札・並び・条�
   await open(page, "/tickets");
   await expect(rowsOf(page)).toHaveCount(3);
   await expect.poll(() => m.listCalls).toHaveLength(1);
-  expect(m.reads.stages, "段の口は開いたときには読まない（状態の札を押したとき 1 回だけ）").toBe(0);
+  expect(m.reads.stages, "段の口は自分に関わるものを開いたときには読まない（状態の札の帯が無い）").toBe(0);
   await card(page, "期限切れ").click();
   await expect.poll(() => m.listCalls.length).toBe(2);
   await chip(page, "自分が担当").click();

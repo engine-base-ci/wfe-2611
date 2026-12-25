@@ -176,12 +176,6 @@
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
-.k-f7-overview-mrow-stage {
-  padding: var(--k-c-list-tag-pad);
-  border-radius: var(--k-c-list-tag-radius);
-  background: var(--k-f7-tone-soft);
-  color: var(--k-f7-tone-ink);
-}
 .k-f7-overview-mrow-due[data-late] {
   color: var(--k-error);
   font-weight: var(--k-c-list-th-fw);
@@ -288,10 +282,17 @@
 .k-f7-overview-tag {
   padding: var(--k-c-list-tag-pad);
   border-radius: var(--k-c-list-tag-radius);
-  background: var(--k-f7-tone);
+  background: var(--k-neutral-strong);
   color: var(--k-on-primary);
   font-size: var(--k-c-list-tag-text);
   font-weight: var(--k-c-list-tag-fw);
+}
+/* 更新の種類の札（書き込み＝灰・変更＝紺・仕組み＝濃い灰）。種類は決まった 3 つなので、選べる色ではなく CSS で決める */
+.k-f7-overview-tag[data-event="change"] {
+  background: var(--k-d-indigo);
+}
+.k-f7-overview-tag[data-event="system"] {
+  background: var(--k-on-surface-variant);
 }
 .k-f7-overview-event-when {
   margin-left: auto;
@@ -305,19 +306,15 @@
   margin: var(--k-s-md) var(--k-s-md) var(--k-s-sm);
   border-radius: var(--k-r-full);
 }
-/* 棒と進みの中身は svg（幅はデータで決まるので rect の属性で書く）。色は段の濃い色 */
+/* 棒と進みの中身は svg（幅はデータで決まるので rect の属性で書く）。色は選んだ色の濃い色（gantt-bar.tsx の ColorRect・gantt.css） */
 .k-f7-overview-svg {
   display: block;
   width: 100%;
   height: 100%;
 }
-.k-f7-overview-bar rect,
-.k-f7-overview-meter rect {
-  fill: var(--k-f7-tone);
-}
 .k-f7-overview-counts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(var(--k-s-xl) + var(--k-s-sm)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--k-s-xl) + var(--k-s-lg)), 1fr));
   gap: var(--k-s-sm);
   margin: 0;
   padding: var(--k-s-sm) var(--k-s-md) var(--k-s-md);
@@ -325,17 +322,17 @@
 .k-f7-overview-counts > div {
   text-align: center;
 }
+/* 状態のタグ（小）の下に数 */
 .k-f7-overview-counts dt {
-  color: var(--k-on-surface-variant);
-  font-size: var(--k-text-body-sm);
+  display: flex;
+  justify-content: center;
+  min-width: 0;
 }
 .k-f7-overview-counts dd {
   margin: var(--k-s-xs) 0 0;
-  padding: var(--k-s-xs) 0;
-  border-radius: var(--k-r-full);
-  background: var(--k-f7-tone);
-  color: var(--k-on-primary);
-  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface);
+  font-size: var(--k-text-body);
+  font-weight: var(--k-fw-label-md);
 }
 
 /* ---- 残りの量・分類ごと（空の枠） ---- */
@@ -379,6 +376,14 @@
   justify-content: space-between;
   gap: var(--k-s-sm);
   font-size: var(--k-text-body-sm);
+}
+/* 名前（旗のタグ）は狭い所で縮み、割合は折り返さない */
+.k-f7-overview-milestone-head > a {
+  min-width: 0;
+  display: inline-flex;
+}
+.k-f7-overview-milestone-head > .k-list-dim {
+  flex: none;
 }
 .k-f7-overview-meter {
   overflow: hidden;

@@ -50,6 +50,7 @@ colors:
   overlay-shadow: "#131B274D"  # 迫り出す面（小窓）の影：on-surface の 30%（StModal の 0 24px 60px）。暗いテーマは影を使わない（透明）
   peek-scrim: "#131B2766"       # チケットの窓 ②（中央）の被せ：on-surface の 40%（小窓の被せ .k-backdrop と同じ濃さ・K-1410）
   peek-scrim-side: "#131B271F"  # チケットの窓 ①（右）の被せ：on-surface の 12%（背の一覧が読める薄さ・K-1410）
+  on-palette-solid: "#131B27"   # 選べる色の濃い面（ガントの棒）の上の字（K-1620）。明るい画面は on-surface と同じ値
 syntax:
   # コードの色分け（D-104.4）。新しい色は作らず、既存の値を字の色としてだけ使う（面に使わない）
   keyword: "#22345C"
@@ -89,6 +90,32 @@ data:
   # 人の顔の色・層の札に使う 2 色（D-128.75）
   lavender: "#6B5B99"
   teal-light: "#537E7B"  # 白い字で 4.5:1（もとの #5E8F8B は 3.63:1 で AA に届かなかった・K-24 の確かめで見つけた）
+palette:
+  # 選べる色 16（K-1620・D-192.13・下絵 ticket-colors）。種別・状態・優先度・グループ・マイルストーン・追加項目の選択肢が持つ色の鍵（color_key）の、たった 1 つの一覧。
+  # 1 色は 3 つで 1 組：solid＝濃い（丸・ガントの棒・色見本）／soft＝淡い（タグの地）／ink＝淡い地の上の字。並びは色相の順（設定の色の選びの並び）。
+  # gen_tokens.py --web が --k-pal-<鍵>-solid・-soft・-ink と [data-color="<鍵>"] { --k-tag-solid・--k-tag-soft・--k-tag-ink }、packages/contracts/src/colors.ts（COLOR_KEYS）を出す。
+  # 決め（外れたら gen_tokens.py と単体の試験が赤）：ink／soft ≥ 4.5・solid／card ≥ 3・on-palette-solid／solid ≥ 4.5・error／card ≥ 3（期限切れの輪）。
+  # 前からの 8 つ（indigo・teal・amber・coral・sage・plum・lavender・teal-light）は鍵の名前を残す。下の data: の同じ名前は前の濃い値で、人の丸・役割の札・グループの印（K-1626 まで）が段で読む
+  gray: { name: "灰", solid: "#888E97", soft: "#EEF0F3", ink: "#5A6067" }
+  brown: { name: "茶", solid: "#A38A73", soft: "#F6EFE8", ink: "#715C48" }
+  red: { name: "赤", solid: "#EF5E61", soft: "#FFE8E6", ink: "#9A4142" }
+  coral: { name: "珊瑚", solid: "#D17563", soft: "#FFE9E2", ink: "#954739" }
+  orange: { name: "橙", solid: "#D27908", soft: "#FFECD9", ink: "#8F4D00" }
+  amber: { name: "黄土", solid: "#B0890E", soft: "#FAEFD6", ink: "#7A5900" }
+  sage: { name: "若草", solid: "#84954C", soft: "#EDF3DF", ink: "#596626" }
+  green: { name: "緑", solid: "#3AA167", soft: "#DFF8E6", ink: "#05703F" }
+  teal: { name: "青緑", solid: "#329E8D", soft: "#DDF7F1", ink: "#006C5E" }
+  teal-light: { name: "浅葱", solid: "#3A99BA", soft: "#DDF5FF", ink: "#076985" }
+  blue: { name: "青", solid: "#0B94E7", soft: "#DDF3FF", ink: "#05649E" }
+  indigo: { name: "藍", solid: "#7D8ACC", soft: "#EAEFFF", ink: "#525C93" }
+  violet: { name: "紫", solid: "#997FDE", soft: "#F1ECFF", ink: "#68519E" }
+  lavender: { name: "藤", solid: "#9A86B4", soft: "#F3EDFB", ink: "#69577D" }
+  plum: { name: "葡萄", solid: "#C276A2", soft: "#FFE8F5", ink: "#89496F" }
+  pink: { name: "桃", solid: "#DB6890", soft: "#FFE7EF", ink: "#96405F" }
+palette-legacy:
+  # 前の鍵 → 今の鍵（優先度だけが持っていた 2 つ）。口と MCP は 1 版だけ前の鍵を受けて今の鍵にして書く（D-192.13）
+  danger: red
+  neutral: gray
 tones:
   # 段 8（F7）の見え方が共有する色の組（本文 Colors の F7 の節の表と同じ）。新しい色は足さず、既存の色を 3 つずつ組にする。
   # gen_tokens.py --web が k-tokens.css に [data-f7-tone="<段>"] { --k-f7-tone・--k-f7-tone-soft・--k-f7-tone-ink } として出す（v1.0.4・K-1434）
@@ -580,19 +607,10 @@ components:
     typography: "{typography.body-sm}"
     lineHeight: 1.7
     gap: "14px"
-  detail-kind:          # 種別の札（塗りは種別の色）
-    typography: "{typography.label-md}"
-    rounded: "{rounded.full}"
-    padding: "1px 10px"
-  detail-stage:         # 段の札（塗りは段の色・白字）
-    typography: "{typography.body-sm}"
-    fontWeight: 500
-    lineHeight: 1.7
-    rounded: "{rounded.full}"
-    padding: "2px 12px"
-  detail-stage-locked:  # 鍵の印つきの段の札（仕組みの段の間）。印 11px と字の間 2px を左右の余白から引き、札の幅を鍵の無い札と同じにする（7＋2＋11＋4＝12＋12）
-    padding: "2px 4px 2px 7px"
-    gap: "2px"
+  stage-lock:           # 鍵の印つきの状態のタグ（仕組みの段の間・K-1623）。左の丸 6 と間 6 の代わりに印 10 と間 2 を置き、鍵の無いタグと同じ幅にする
+    width: "10px"
+    height: "10px"
+    margin: "2px"
   detail-copy:          # 番号をコピー（24 の四角・線）
     width: "24px"
     height: "24px"
@@ -1277,14 +1295,12 @@ components:
     height: "36px"
     padding: "0 {spacing.sm}"
     borderBottom: "1px solid {colors.line-soft}"
-  list-tag:             # 種別・状態の札（白い字・角丸 full・11px・500）
+  list-tag:             # 日付・ガント・概要の札の大きさ（F7 の CSS だけが読む。会社が色を選ばない札＝更新の種類・親の行・止まりの印で使う）
     textColor: "{colors.on-primary}"
     rounded: "{rounded.full}"
     padding: "1px {spacing.sm}"
     typography: "{typography.label-md}"
     fontWeight: 500
-  list-tag-min:         # 種別・状態の札の幅の下限（min-width）
-    width: "44px"
   list-avatar:          # 担当者の頭文字の丸（20・10px）
     backgroundColor: "{data.lavender}"
     textColor: "{colors.on-primary}"
@@ -1445,8 +1461,8 @@ components:
     backgroundColor: "{state.warning-soft}"
     border: "1px solid {state.warning-line}"
   # 一覧（全部）・グループの一覧（K-252・キャンバス List）
-  list-scope-mark:      # グループの一覧の見出しの頭の札（26 角・角丸 md・11px・700・白い字。地はグループの色）
-    textColor: "{colors.on-primary}"
+  list-scope-mark:      # グループの一覧の見出しの頭の札（26 角・角丸 md・11px・700。地はグループの色の濃い面・字は暗い字〔K-1626〕）
+    textColor: "{colors.on-palette-solid}"
     rounded: "{rounded.md}"
     typography: "{typography.label-md}"
     fontWeight: 700
@@ -1586,12 +1602,6 @@ components:
   notion-float:         # 「/」の小窓と浮く帯の重なりの順（作る面・一覧の浮く物と同じ段 20）
     zIndex: "20"
   # 段 10 の下絵 v2（features/F9/settings の settings.css・K-672）の値。CSS は var(--k-c-f9s-…) だけを読む
-  f9s-pill:             # 種別・状態の札の行の高さ（本文の 1.6 より 0.2 広い 1.8）
-    lineHeight: 1.8
-  f9s-swatch-ring:      # 選んだ色の見本の輪郭（2px・primary）。outline に当てる
-    border: "2px solid {colors.primary}"
-  f9s-swatch-ring-gap:  # 選んだ色の見本の輪郭の離し（outline-offset 2px）
-    width: "2px"
   hover-face:           # ホバーの面を行の線・容器の端から離す間（xs の半分 2px）と 1 行の面の角丸（K-1413・R10）。表の行の td と容器の端まで届く 1 行のホバーが、内側の影（box-shadow）と border-radius で読む
     gap: "2px"
     rounded: "{rounded.md}"
@@ -1647,6 +1657,34 @@ components:
     width: "6px"
     height: "6px"
     rounded: "{rounded.full}"
+  color-tag:            # 色のタグ（K-1622・D-192.13・components/k/color-tag.css）：状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢の、たった 1 つの形。高さ 20・地は淡い色・字は濃い字・縁なし。色は data-color の鍵だけで受ける
+    height: "20px"
+    rounded: "{rounded.full}"
+    padding: "0 8px 0 6px"
+    gap: "6px"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+  color-tag-sm:         # 色のタグの小さい形（K-1622・高さ 18・字 11）。カレンダーの升・ガントの名前の列など詰まった所
+    height: "18px"
+    typography: "{typography.label-md}"
+  color-tag-dot:        # 色のタグの左の丸（K-1622・6）。優先度は丸の代わりに向きの矢印、マイルストーンは旗（同じ幅の箱に入れる）
+    width: "6px"
+    height: "6px"
+    rounded: "{rounded.full}"
+  color-tag-icon:       # 色のタグの左の印（K-1622・矢印と旗・12）
+    width: "12px"
+    height: "12px"
+  color-swatch:         # 色の選びの丸（K-1625・components/k/color-tag.css）：濃い色の丸 32。印は濃い色の上の字の色（on-palette-solid）
+    width: "32px"
+    height: "32px"
+    rounded: "{rounded.full}"
+  color-swatch-ring:    # 選んだ色の丸の輪（K-1625・2px・primary）。outline に当てる
+    border: "2px solid {colors.primary}"
+  color-swatch-ring-gap: # 選んだ色の丸の輪の離し（K-1625・outline-offset 2px）
+    width: "2px"
+  color-pick-list:      # 色の選びの並び（K-1625・components/k/color-pick.css）：間 8・1 行 8 つ（32 × 8 ＋ 8 × 7 ＝ 312）の 2 段。狭い幅は折り返す
+    gap: "8px"
+    maxWidth: "312px"
   avatar:               # 人の丸（v1.0.4・K-1434・md＋xs＝20）。塗りは人の色の段（tones.css）で、ここに持たない
     width: "20px"
     height: "20px"
@@ -1776,6 +1814,7 @@ dark:
     overlay-shadow: "#00000000"  # 暗いテーマは影が見えないので出さない。迫り出す面は輪（dialog-ring＝line）と地の段で表す
     peek-scrim: "#0F141CB3"       # 窓 ② の被せ：page の 70%（K-1410）
     peek-scrim-side: "#0F141C73"  # 窓 ① の被せ：page の 45%（K-1410）
+    on-palette-solid: "#0F1A30"   # 暗い画面でも濃い面の上は暗い字（K-1620）
   syntax:
     keyword: "#9DB5E8"
     string: "#6CC4BC"
@@ -1810,6 +1849,23 @@ dark:
     plum: "#D29BC2"
     lavender: "#B1A3DE"
     teal-light: "#8FC2BE"
+  palette:
+    gray: { solid: "#90969E", soft: "#2C2E30", ink: "#BABEC4" }
+    brown: { solid: "#A9927D", soft: "#342C26", ink: "#CABBAC" }
+    red: { solid: "#EF6C6D", soft: "#442322", ink: "#F2A7A4" }
+    coral: { solid: "#D4806F", soft: "#402620", ink: "#E8ADA1" }
+    orange: { solid: "#D38332", soft: "#402811", ink: "#E8B181" }
+    amber: { solid: "#B59234", soft: "#372C11", ink: "#D3BB83" }
+    sage: { solid: "#8E9E5D", soft: "#2B301C", ink: "#B8C499" }
+    green: { solid: "#4FA772", soft: "#1A3524", ink: "#96CDA8" }
+    teal: { solid: "#4AA494", soft: "#18342E", ink: "#93CBBF" }
+    teal-light: { solid: "#4F9FBD", soft: "#19323B", ink: "#94C7DB" }
+    blue: { solid: "#379CE7", soft: "#163045", ink: "#8CC4F4" }
+    indigo: { solid: "#8894D0", soft: "#292C40", ink: "#B2BBE5" }
+    violet: { solid: "#A089DF", soft: "#302944", ink: "#C1B3EF" }
+    lavender: { solid: "#A18FB8", soft: "#312B38", ink: "#C4B7D4" }
+    plum: { solid: "#C681A8", soft: "#3C2632", ink: "#DEADC7" }
+    pink: { solid: "#DE7598", soft: "#42232D", ink: "#EFA6BB" }
 ---
 
 # Kaname Design System
@@ -1907,6 +1963,25 @@ Material Design 3 の役割ベース命名を採用する。加えて Kaname 固
 | `plum` | `--k-d-plum` | `--k-ai-container` | `--k-on-tertiary-container` |
 | `coral` | `--k-d-coral` | `--k-st-danger-container` | `--k-st-on-danger-container` |
 | `sage` | `--k-d-sage` | `--k-st-success-container` | `--k-st-on-success-container` |
+
+この段は、会社が選ばない色（人の丸・役割の札・期限の印・お知らせ）だけが使う。会社が選ぶ色（状態・種別・優先度・グループ・マイルストーン・選択肢）は段を使わず、下の「選べる色」の鍵を `ColorTag`・`GroupMark` に渡す（K-1626 で、選べる色のための寄せの 8 行を消した）。
+
+### 選べる色（種別・状態・優先度・グループ・マイルストーン・追加項目の選択肢）
+
+会社が自分で選ぶ色は 16（K-1620・D-192.13）。正本は上の `palette:`（暗いテーマは `dark.palette:`）で、1 色は **濃い（solid）・淡い（soft）・字（ink）** の 3 つで 1 組。鍵の一覧は `gen_tokens.py --web` が `packages/contracts/src/colors.ts`（`COLOR_KEYS`）に出す 1 つだけで、DB の鍵の表（`app.color_keys`）・口・MCP・設定の色の選びは同じ一覧かを単体の試験が見る。
+
+| 使う所 | 使う値 |
+|---|---|
+| タグ（淡い地・左に濃い丸・字）＝選んだ色を出す 1 つの形 | 地 soft・丸 solid・字 ink |
+| ガントの棒・色見本 | 面 solid・字 `on-palette-solid` |
+| 完了の棒 | 面 soft・線 solid・字 ink・チェックの印 |
+| 期限切れの棒 | 棒の外に `error` の輪（すき間 1px）と炎の印 |
+
+- 決め（外れたら `gen_tokens.py` と単体の試験 `k1620-color-contrast` が赤）：字／淡い地 4.5:1 以上・濃い色／カードの地 3:1 以上・棒の字／濃い色 4.5:1 以上・期限切れの輪／カードの地 3:1 以上（明るいテーマと暗いテーマの両方）。
+- 部品は色を持つ要素に `data-color="<鍵>"` を付け、`--k-tag-solid`・`--k-tag-soft`・`--k-tag-ink` を読む。読んでよいのはタグの部品（`components/k/color-tag.*`）とガントの棒（`features/F7/gantt/gantt.css`）だけ（K-1622 の止め）。
+- **データ色の「点と線だけ・塗りに使わない」（D-023）との関係**：選べる色は、濃い値（solid）を丸・線・ガントの棒にだけ使い、タグの地には淡い値（soft）と字（ink）を使う。濃い値に白い字を載せる面（前の札）は無くす。D-023 の `data:` の 8 つは、タグに替えていない所が読む前の値として残し、替え終えたら使わなくなる。
+- 色だけで伝えない：タグは必ず字を持つ。優先度は丸の代わりに向きの矢印、マイルストーンは旗。
+- 前の鍵 `danger`・`neutral`（優先度だけが持っていた）は `red`・`gray` に移した。口と MCP は 1 版だけ前の鍵を受ける（`palette-legacy:`）。
 
 ### Surface & Neutral
 

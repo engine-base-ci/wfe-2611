@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { SlotTicket } from "@/features/F4/create-ticket/detail-slots";
 import { checkHold, holdErrorsOf, type HoldErrors } from "@/features/F6/progress/hold-fields";
 import { LOCKED_STAGES, progressOf } from "@/features/F6/progress/progress-detail";
+import { useStageColors } from "@/features/F6/progress/use-stage-colors";
 import { HoldFields, StageSelect, type StageChoice } from "./views";
 
 export type StageFields = { ok: true; body: Record<string, unknown> } | { ok: false };
@@ -40,6 +41,7 @@ export function useComposerStage(ticket: SlotTicket): ComposerStageState {
   const v = progressOf(ticket.detail);
   const locked = !v.canProgress || v.stageKey === DONE || (v.stageKey !== null && LOCKED_STAGES.has(v.stageKey));
   const current = v.stageKey ? CURRENT_OF[v.stageKey] : undefined;
+  const { colors, load } = useStageColors();
   const [choice, setChoice] = useState<StageChoice>(KEEP);
   const [reason, setReason] = useState("");
   const [resume, setResume] = useState("");
@@ -97,7 +99,13 @@ export function useComposerStage(ticket: SlotTicket): ComposerStageState {
   const slot = locked ? (
     <StageSelect stage={KEEP} locked />
   ) : (
-    <StageSelect stage={choice} onPick={pick} {...(current ? { disabledChoices: [current] } : {})} />
+    <StageSelect
+      stage={choice}
+      onPick={pick}
+      colors={colors}
+      onOpenChange={(open) => (open ? load() : undefined)}
+      {...(current ? { disabledChoices: [current] } : {})}
+    />
   );
   const holdSlot =
     !locked && choice === HOLD ? (

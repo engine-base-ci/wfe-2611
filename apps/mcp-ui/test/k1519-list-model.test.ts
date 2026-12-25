@@ -11,11 +11,11 @@ const links = () => import("../lib/links");
 const TODAY = new Date(2026, 10, 2, 9, 0, 0);
 const WEB = "https://kaname.example";
 
-const STAGES: Record<string, { name: string; key: string | null }> = {
-  todo: { name: "未着手", key: "todo" },
-  doing: { name: "作業中", key: "doing" },
-  checking: { name: "確認中", key: "checking" },
-  awaiting: { name: "承認待ち", key: "awaiting_approval" },
+const STAGES: Record<string, { name: string; key: string | null; color_key: string }> = {
+  todo: { name: "未着手", key: "todo", color_key: "gray" },
+  doing: { name: "作業中", key: "doing", color_key: "indigo" },
+  checking: { name: "確認中", key: "checking", color_key: "violet" },
+  awaiting: { name: "承認待ち", key: "awaiting_approval", color_key: "orange" },
 };
 const SCOPES: Record<string, { id: string; name: string; code: string }> = {
   EG: { id: "s-eg", name: "営業", code: "EG" },
@@ -37,7 +37,7 @@ function item(
     number,
     title,
     kind: { id: "k-task", name: "タスク" },
-    stage: { id: `st-${stage}`, name: s.name, key: s.key },
+    stage: { id: `st-${stage}`, name: s.name, key: s.key, color_key: s.color_key },
     assignee: who === null ? null : { id: "m-takamoto", display_name: who },
     delegated_to_clone: false,
     due_on: due,
@@ -120,7 +120,7 @@ describe("K-1519 カード「一覧」の読み", () => {
       number: "EG-128",
       title: "セイコー様へ 11月分の請求書を送る",
       stage: "承認待ち",
-      tone: "warning",
+      color: "orange",
       who: "高本",
       due: "11/01 期限切れ",
       dueFull: "11/01 期限切れ",
@@ -147,19 +147,18 @@ describe("K-1519 カード「一覧」の読み", () => {
     });
   });
 
-  it("K1519-UNIT-005 入力：stageTone は鍵 → 名前 → neutral の順", async () => {
-    const { stageTone } = await model();
-    expect(stageTone("todo", "未着手")).toBe("neutral");
-    expect(stageTone("doing", "作業中")).toBe("progress");
-    expect(stageTone("checking", "x")).toBe("ai");
-    expect(stageTone("awaiting_approval", "x")).toBe("warning");
-    expect(stageTone("running", "x")).toBe("progress");
-    expect(stageTone("done", "x")).toBe("success");
-    expect(stageTone("hold", "保留")).toBe("neutral");
-    expect(stageTone(null, "承認待ち")).toBe("warning");
-    expect(stageTone(null, "確認中")).toBe("ai");
-    expect(stageTone(null, "完了")).toBe("success");
-    expect(stageTone("custom", "知らない")).toBe("neutral");
+  it("K1519-UNIT-005 入力：行の状態の色は答えの color_key だけで決まる（鍵・名前からは決めない・無い／知らない鍵は灰・前の名前は今の鍵に読む・K-1623）", async () => {
+    const { readList } = await model();
+    const colorOfRow = (stage: Record<string, unknown>): string | undefined => {
+      const r = readList(ok([{ ...SEVEN[0]!, stage }]), {}, TODAY);
+      return r.kind === "rows" ? r.rows[0]?.color : undefined;
+    };
+    expect(colorOfRow({ id: "s", key: "doing", name: "作業中", color_key: "pink" })).toBe("pink");
+    expect(colorOfRow({ id: "s", key: null, name: "社内レビュー", color_key: "violet" })).toBe("violet");
+    expect(colorOfRow({ id: "s", key: "done", name: "完了" }), "鍵・名前から色を決めない").toBe("gray");
+    expect(colorOfRow({ id: "s", key: "done", name: "完了", color_key: null })).toBe("gray");
+    expect(colorOfRow({ id: "s", key: "done", name: "完了", color_key: "ない色" })).toBe("gray");
+    expect(colorOfRow({ id: "s", key: "done", name: "完了", color_key: "danger" })).toBe("red");
   });
 
   it("K1519-UNIT-006 入力：件数は見せる数と「ほかにもあります」・期限切れは counts.overdue を先に・全画面の「まだある」は next_cursor だけ", async () => {

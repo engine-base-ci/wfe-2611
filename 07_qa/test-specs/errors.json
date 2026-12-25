@@ -11934,9 +11934,9 @@
    "where": {
     "screen": "members"
    },
-   "when": "色が 6 つの tone の鍵のどれでもない",
-   "false_when": "色が teal・plum・indigo・amber・coral・sage のどれか",
-   "message": "色は、決まった 6 つから選んでください",
+   "when": "色が、選べる 16 色の鍵のどれでもない",
+   "false_when": "色が、選べる 16 色の鍵（gray・brown・red・coral・orange・amber・sage・green・teal・teal-light・blue・indigo・violet・lavender・plum・pink）のどれか",
+   "message": "色は、決まった 16 色から選んでください",
    "action": "色を選び直す",
    "undo": false,
    "layers": [
@@ -11947,7 +11947,7 @@
    "reproduce": {
     "setup": "管理者でメンバーの画面を開く",
     "steps": [
-     "色に決まった 6 つ以外の値を送る"
+     "色に決まった 16 色以外の値を送る"
     ],
     "needs": "なし"
    },

@@ -233,6 +233,13 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+/* 選ぶ型の値：選択肢の色のタグの並び（K-1626） */
+.k-f4d-valtags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  max-width: 100%;
+}
 .k-f4d-valbtn:hover,
 .k-f4d-spec-btn:hover:not([aria-disabled="true"]) {
   background: var(--k-select);

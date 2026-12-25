@@ -9,6 +9,7 @@ import { Bot } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Button, Shell, Toaster, type Crumb } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { DetailMeta, DetailTop, InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/create-ticket.css";
 import "@/features/F4/create-ticket/ticket-detail.css";
@@ -19,6 +20,7 @@ import { BodyView, FreeDoc, SPEC_DETAIL } from "@/features/F4/doc/views";
 import { ListSearch } from "@/features/F4/ticket-list/list-filter";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
+import { SAMPLE_STAGES, sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import "@/features/F4/ticket-list/ticket-list.css";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { TicketPeek, type PeekPlace } from "@/features/F4/ticket-peek/ticket-peek";
@@ -63,8 +65,8 @@ const TICKET = {
   start_on: "2026-11-21",
   due_on: "2026-12-01",
 };
-const KIND = { name: "タスク", color: "#22345C" };
-const STAGE = { key: "doing", name: "作業中" };
+const KIND = { name: "タスク", ...sampleKind("タスク") };
+const STAGE = { key: "doing", name: "作業中", ...sampleStage("作業中") };
 
 /** 一覧の行：先頭の 1 行を見本のチケットに合わせる（元の見本は変えずに写しを作る） */
 const ROWS: ListItem[] = GROUP_ROWS.map((r, i) =>
@@ -72,7 +74,7 @@ const ROWS: ListItem[] = GROUP_ROWS.map((r, i) =>
     ? {
         ...r,
         title: TITLE,
-        stage: { id: "stage-doing", name: STAGE.name, key: STAGE.key },
+        stage: { id: "stage-doing", ...STAGE },
         due_on: TICKET.due_on,
         overdue: true,
       }
@@ -118,9 +120,9 @@ function ListHead({ view, scoped }: { view: "all" | "overview"; scoped: boolean 
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
         {scoped ? (
-          <span className="k-list-scope-mark" data-tone="teal" aria-hidden="true">
+          <GroupMark color="teal" className="k-list-scope-mark">
             EG
-          </span>
+          </GroupMark>
         ) : null}
         <h1 id="tickets-title">{scoped ? "営業" : "チケット"}</h1>
         <span className="k-list-dim">{scoped ? "（EG）" : "すべてのグループ"}</span>
@@ -137,7 +139,7 @@ function ListPage({ theme, openRow = false }: { theme: Theme; openRow?: boolean 
         <ListHead view="all" scoped />
         <div className="k-list-body">
           <section className="k-list-main" aria-labelledby="tickets-title">
-            <ListSearch onQuery={NOOP} />
+            <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} />
             <div className="k-list-panel">
               <div className="k-list-filter" role="group" aria-label="一覧の道具">
                 <span className="k-list-dim" data-value />

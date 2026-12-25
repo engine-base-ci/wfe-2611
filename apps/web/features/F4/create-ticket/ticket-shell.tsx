@@ -19,20 +19,19 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Shell, Toaster, requestLeave, type Crumb, type Group } from "@/components/k";
+import { Shell, Toaster, colorOf, requestLeave, type Crumb, type Group } from "@/components/k";
 import { initialOf } from "@/components/k/tone";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
 import * as F7 from "@/features/F7/shell-slots";
 import { MeMenuBox, OrgMenuBox } from "@/features/F10/account/me-menu";
 import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
+import { SHELL_ANSWER_KEY } from "@/lib/api/master-keys";
 import { readShellView, writeShellView, type ShellView } from "@/lib/shell-view";
 import { signOut } from "@/lib/auth";
 import { navRoleOfRoleId } from "@/lib/auth/role";
 import { THEME_COOKIE, parseTheme, type Theme } from "@/lib/theme";
 
-/** グループの札の色（データの色の順に回す。キャンバスは 営業 teal・受託開発 plum・経理 amber） */
-const TONES: Group["tone"][] = ["teal", "plum", "amber", "indigo", "coral", "sage", "lavender", "teal-light"];
 /** 外枠の口は 1 画面で 1 回：自分では読み直さない */
 export const ONCE = {
   retry: false,
@@ -47,6 +46,8 @@ export interface ScopeRow {
   tenant_id?: string;
   /** 番号の頭（EG など）。在れば札に使う（キャンバスの札と同じ物） */
   ticket_prefix?: string | null;
+  /** 設定で選んだ色の鍵（無ければ色なし＝灰）。印の色は colorOf(行) で決める（K-1626） */
+  color_key?: string | null;
 }
 export interface Scopes {
   rows: ScopeRow[];
@@ -59,6 +60,8 @@ export interface ShellGroup {
   id: string;
   name: string;
   ticket_prefix: string | null;
+  /** 設定で選んだ色の鍵（前の版の答えには無い） */
+  color_key?: string | null;
   writable: boolean;
   open_count: number;
 }
@@ -82,7 +85,7 @@ export interface ShellAnswer {
 export type ShellData = ShellAnswer & Scopes;
 
 /** 外枠の口の問い合わせの鍵（外枠と作る面の選択肢・一覧の見出しで分け合う） */
-export const SHELL_KEY = ["k138-shell", "shell"] as const;
+export const SHELL_KEY = SHELL_ANSWER_KEY;
 /** グループの問い合わせの鍵（名前を残す。中身は外枠と同じ問い合わせ） */
 export const SCOPES_KEY = SHELL_KEY;
 
@@ -112,7 +115,12 @@ export async function readShell(screen: string): Promise<ShellData> {
   if (!isShell(data)) throw new Error("shell-shape");
   // 読み始めと同じ印のときだけ置く（401 の後・別の人のログインの後に遅れて届いた答えで書き戻さない）
   writeShellView(data, asked, getToken());
-  const rows: ScopeRow[] = data.groups.map((g) => ({ id: g.id, name: g.name, ticket_prefix: g.ticket_prefix }));
+  const rows: ScopeRow[] = data.groups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    ticket_prefix: g.ticket_prefix,
+    color_key: g.color_key ?? null,
+  }));
   const writable = data.groups.filter((g) => g.writable).map((g) => g.id);
   return { ...data, rows, writable };
 }
@@ -203,26 +211,17 @@ function useShellData(screen: string) {
   return { signedIn, shell };
 }
 
-/** グループの札の色（左のメニューの札と同じ色の順・グループの一覧の見出しの札にも使う） */
-export const scopeTone = (rows: ScopeRow[], id: string): Group["tone"] =>
-  TONES[
-    Math.max(
-      0,
-      rows.findIndex((s) => s.id === id),
-    ) % TONES.length
-  ]!;
-
 /** 残した値のグループ → getShell のグループの形（件数は出さない・書けるかは答えが来てから） */
 const keptGroup = (g: ShellView["groups"][number]): ShellGroup => ({ ...g, writable: false, open_count: 0 });
 
 /** getShell のグループ → 左のメニューの行（件数 0 は数を出さない・行き先は差し込み口 groupHref） */
-function toGroup(g: ShellGroup, i: number): Group {
+function toGroup(g: ShellGroup): Group {
   const to = F7.groupHref(g.id);
   return {
     code: g.ticket_prefix || g.name.slice(0, 1),
     name: g.name,
     href: to ?? `/tickets?scope=${encodeURIComponent(g.id)}`,
-    tone: TONES[i % TONES.length]!,
+    tone: colorOf(g),
     pending: to === null,
     ...(g.open_count > 0 ? { count: g.open_count } : {}),
   };

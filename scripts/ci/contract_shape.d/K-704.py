@@ -3,7 +3,7 @@
 #   名前は前後の空白（全角・タブ・改行）を落として 1〜40 字・NFKC にしない・NUL は 422（落とす前の字数と NUL は契約に書けない）
 import doc_shape as _DS   # 本文のひな形の木の形（K-432 と同じ定義）
 
-_COLOR_KEYS = ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"]
+_COLOR_KEYS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 REQUIRED_INPUTS = {"createTicketKind": {"name", "color_key"}, "reorderTicketKinds": {"kind_ids"}}
 NO_REQUIRED_INPUTS = {"updateTicketKind": "3 つの欄のうち 1 つ以上（どれが要るかは決まっていない・空の体は形全体の決まりで 422）"}
 PATH_PATTERNS: dict = {}

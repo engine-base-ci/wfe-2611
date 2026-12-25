@@ -4,7 +4,7 @@
 //   Shift+Enter で改行、それ以外の Enter で送る（変換を確定する Enter では送らない。Safari は keyCode 229 も見る）
 //   書きかけは会話ごとに残る／空の入力欄で ↑ は前に送った文／長すぎるときは残りを出す／長い文を貼ると添付にする
 //   動いている間は送るが「止める」に変わり、書いたことは次の区切りで伝える（D-104.9）
-//   / のコマンドは作らない（D-066.8 を改めた）。@ で タスク・人・AI社員 を指す
+//   / のコマンドは作らない（D-066.8 を改めた）。@ で 人・AI社員 を指す（タスクの口は第 1 フェーズに無い・D-128.112・K-1660）
 import { Check, ChevronDown, Eye, Mic, Paperclip, Plus, RefreshCw, Send, Shield, Square, X } from "lucide-react";
 import {
   useCallback,
@@ -66,7 +66,7 @@ const COUNT_FROM = MAX_SAY - 2_000;
 
 type Picker = "model" | "effort" | "perm" | "mention" | null;
 interface Mention {
-  kind: "task" | "person" | "staff";
+  kind: "person" | "staff";
   label: string;
   name: string;
 }
@@ -316,14 +316,8 @@ export function Composer({
     }
   }, [agent, atts, context, ctxOn, edit, onClearEdit, onClearQuote, onSaid, quote, sendable, text]);
 
-  // @ で指す：タスク・人・AI社員（名前で探す）。目標と記憶は名前の口がまだ無いので出さない
+  // @ で指す：人・AI社員（名前で探す）。目標と記憶は名前の口がまだ無いので出さない
   const mentionEnabled = mentionQ !== null;
-  const tasks = useQuery({
-    queryKey: ["mention", "tasks"],
-    queryFn: () => api.list<{ id: string; title?: string }>("tasks", { limit: 200 }),
-    enabled: mentionEnabled,
-    staleTime: 60_000,
-  });
   const members = useQuery({
     queryKey: ["mention", "members"],
     queryFn: () => api.list<{ id: string; display_name?: string; kind_id?: string }>("members", { limit: 200 }),
@@ -333,9 +327,6 @@ export function Composer({
   const candidates: Mention[] = useMemo(() => {
     if (mentionQ === null) return [];
     const all: Mention[] = [
-      ...(tasks.data?.data ?? [])
-        .filter((t) => t.title)
-        .map((t) => ({ kind: "task" as const, label: "タスク", name: t.title! })),
       ...(members.data?.data ?? [])
         .filter((m) => m.display_name)
         .map((m) => ({
@@ -345,7 +336,7 @@ export function Composer({
         })),
     ];
     return mentionCandidates(all, mentionQ);
-  }, [mentionQ, tasks.data, members.data]);
+  }, [mentionQ, members.data]);
   const pickMention = (m: Mention) => {
     const el = ta.current;
     const pos = el?.selectionStart ?? text.length;
@@ -808,7 +799,7 @@ export function Composer({
             <kbd>Shift</kbd>+<kbd>Enter</kbd> で改行
           </span>
           <span>
-            <kbd>@</kbd> でタスク・人・AI社員を指す
+            <kbd>@</kbd> で人・AI社員を指す
           </span>
         </div>
       )}

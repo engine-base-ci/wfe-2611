@@ -1,12 +1,12 @@
 "use client";
 // カレンダー（キャンバス Calendar・D-125.13・K-481）：月の格子と上の道具。値を受け取って描くだけ。
 //   格子は表（日〜土）。1 日に 2 件まで出し、残りは「ほか N 件」。日の数字か「ほか N 件」を押すと日の小窓（DayDialog）が開く。
-//   今日は線で囲み、数字を濃く。日曜は赤・土曜は青（キャンバスのとおり）。期限切れは淡い赤の面。
-//   スマホ（767 以下・絵無し・案）：件名を出さず、種別の色の点だけを並べ、「ほか N 件」は「+N」。日を押すと小窓で見る
+//   今日は線で囲み、数字を濃く。日曜は赤・土曜は青（キャンバスのとおり）。項目は種別の色のタグ（小・K-1624）、期限切れは炎と読み上げの字。
+//   スマホ（767 以下・絵無し・案）：字を出さず、種別の色の点（期限切れは炎も）だけを並べ、「ほか N 件」は「+N」。日を押すと小窓で見る
 import type { DragEvent, MouseEvent, ReactNode } from "react";
-import { KSelect, type KOption } from "@/components/k";
+import { Flame } from "lucide-react";
+import { ColorTag, KSelect, type KOption } from "@/components/k";
 import "../../F4/ticket-list/ticket-list.css";
-import "../overview/tones.css";
 import "./calendar.css";
 import { WEEKDAYS, type CalCell } from "./month";
 
@@ -81,10 +81,12 @@ export function CalendarCell({ cell, onOpenDay, onDragItem, onDropOn, onOpenItem
                     }
                   : {})}
               >
-                <span className="k-f7-calendar-dot" data-f7-tone={i.kindTone} aria-hidden="true" />
-                <span className="k-f7-calendar-item-text">
-                  {i.number} {i.title}
-                </span>
+                <ColorTag color={i.kindColor} size="sm">{`${i.number} ${i.title}`}</ColorTag>
+                {i.late ? (
+                  <span className="k-f7-calendar-late" role="img" aria-label="期限切れ">
+                    <Flame aria-hidden="true" />
+                  </span>
+                ) : null}
               </a>
             </li>
           ))}

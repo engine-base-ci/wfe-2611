@@ -11,13 +11,14 @@ PERMS = {
     "listTicketMilestones": ("read", "会社のメンバー全員が読む（作る面・詳細・検索条件の帯・ガントの選ぶ欄と旗）。使っている数は ticket_milestones の edit を持つ人にだけ返す", False),
 }
 
-# マイルストーンの 1 つ（鍵ちょうど 6）。due_on は YYYY-MM-DD の字・description は字か null
+# マイルストーンの 1 つ（鍵ちょうど 7）。due_on は YYYY-MM-DD の字・description は字か null・color_key は選べる色 16 の鍵（K-1621・既定 indigo）
 _MILESTONE = {
     "id": "uuid",
     "name": "string",
     "due_on": "string",
     "description": "string?",
     "position": "integer",
+    "color_key": "string",
     "ticket_count": "integer?",
 }
 RESPONSES = {

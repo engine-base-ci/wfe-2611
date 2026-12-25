@@ -87,9 +87,11 @@ describe("場合表の種の外部キーの問い合わせ", () => {
     const now = (await admin.query<FkRow>(fkSql())).rows.filter((r) => !skip.has(r.table));
     const before = (await admin.query<FkRow>(OLD_FK_SQL)).rows.filter((r) => !skip.has(r.table));
     // 何も見ていないのに緑にならない：空でなく、DB の目録の外部キーの本数（1 列の物）と同じ数
+    //   数えるのは先の表も public の物だけ（K428-DB-007：種は public の表どうしの外部キーだけを見る・前の文も別のスキーマの先を返さない）。
+    //   K-1620 が public の表から app.color_keys への外部キーを 5 本足したので、先の表のスキーマを条件に足した（K-1620 の書き替えの一覧）
     const n = (
       await admin.query<{ n: string }>(
-        "select count(*)::text as n from pg_constraint c join pg_class r on r.oid = c.conrelid where c.contype = 'f' and c.connamespace = 'public'::regnamespace and array_length(c.conkey, 1) = 1 and r.relname <> all($1::text[])",
+        "select count(*)::text as n from pg_constraint c join pg_class r on r.oid = c.conrelid join pg_class fr on fr.oid = c.confrelid where c.contype = 'f' and c.connamespace = 'public'::regnamespace and fr.relnamespace = 'public'::regnamespace and array_length(c.conkey, 1) = 1 and r.relname <> all($1::text[])",
         [[...skip]],
       )
     ).rows[0]!.n;

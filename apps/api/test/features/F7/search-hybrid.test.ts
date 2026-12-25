@@ -137,6 +137,15 @@ async function stageOf(id: string): Promise<string> {
     )
   ).rows[0]!.n;
 }
+/** 段の色の鍵（K-1621：当たりの color_key はこれと同じ） */
+async function stageColorOf(id: string): Promise<string> {
+  return (
+    await f().admin.query<{ c: string }>(
+      "select s.color_key as c from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1",
+      [id],
+    )
+  ).rows[0]!.c;
+}
 const excerptOf = (h: Hit): string | null => {
   const i = h.snippet.indexOf("\n");
   return i < 0 ? null : h.snippet.slice(i + 1);
@@ -187,6 +196,7 @@ describe("K-1614 探す口：言葉の一致とベクトルの近さを合わせ
         title: "入金の確認",
         snippet: `${t.number}・${await stageOf(t.id)}`,
         url: `/tickets/${t.id}`,
+        color_key: await stageColorOf(t.id),
       },
     ]);
   });

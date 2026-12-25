@@ -52,7 +52,7 @@ const tab = (page: Page, name: RegExp) =>
   panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name });
 /** 書く欄の「状態 ▾」のメニューの項目（書く欄の部品は前のまま） */
 const stageItem = (page: Page, key: string) =>
-  page.getByRole("menuitem").filter({ has: page.locator(`.k-detail-stage[data-stage="${key}"]`) });
+  page.getByRole("menuitem").filter({ has: page.locator(`[data-stage="${key}"]`) });
 const composer = (page: Page) => panel(page).getByRole("textbox", { name: "書き込み", exact: true });
 const sendBtn = (page: Page) => panel(page).getByRole("button", { name: "書き込む", exact: true });
 const logSec = (page: Page) => page.locator("section:has(#sec-decisions)").first();

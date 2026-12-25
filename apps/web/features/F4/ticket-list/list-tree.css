@@ -1,7 +1,7 @@
 /* チケットの一覧の親子の木（K-1594・下絵 tickets-list-tree の案 A：題名の列で下げる）。
    値は 04_design/DESIGN-kaname.md の components（list-tree・list-tree-phone・list-tree-title-phone・list-tree-toggle・list-tree-kids・list-tree-ctx-icon）と
    前からのトークンだけを読む（生の色・大きさ・余白を書かない。@media の区切りの幅だけは CSS の決まりで生の値）。
-   絞り込みの外の親はガントの案 A（features/F7/gantt/gantt.css の .k-f7-gantt-ctx-*・.k-f7-gantt-stage[data-ctx]）と同じ値：
+   絞り込みの外の親はガントの案 A（features/F7/gantt/gantt.css の .k-f7-gantt-ctx-*・.k-f7-gantt-ctx-tag）と同じ値：
    字は on-surface-variant・札は塗らず line-strong の線だけ・点線の札は state-empty の線 */
 
 /* ---- 題名の列の中の並び（字下げ → つまみ → 題名 → 子の数 → n 段目 → 絞り込みの外） ---- */
@@ -96,8 +96,8 @@
 .k-list-table tr[data-ctx] .k-list-number {
   color: var(--k-on-surface-variant);
 }
-.k-list-table tr[data-ctx] .k-list-tag,
-.k-list-table tr[data-ctx] .k-list-tag[data-f7-tone] {
+/* 種別・状態のタグ：塗らずに線だけ（色のタグの上書きはここだけ・K-1623） */
+.k-list-table tr[data-ctx] .k-color-tag {
   background: transparent;
   color: var(--k-on-surface-variant);
   box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line-strong);

@@ -5,6 +5,7 @@
 //   渡さない呼び方（モック）は今の見た目のまま
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button, Callout } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { Person, type MemberGroup, type MembersFailure } from "@/features/F10/invite/views";
 import "./members.css";
 
@@ -39,9 +40,9 @@ function GroupCard({ d, open, onToggle, empty }: GroupCardProps) {
         {...(onToggle ? { onClick: () => onToggle(d.code) } : {})}
       >
         {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-        <span className="k-inv-code" data-tone={d.tone} aria-hidden="true">
+        <GroupMark color={d.tone} className="k-inv-code">
           {d.code}
-        </span>
+        </GroupMark>
         <span id={`group-${id}`} className="k-inv-group-name">
           {d.name}
         </span>

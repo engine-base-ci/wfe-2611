@@ -4,6 +4,8 @@ UNEXPRESSIBLE_422: dict = {}
 REQUIRED_INPUTS = {
     "createScope": {"name", "ticket_prefix"},   # screen_api.d/K-802.py の REQUIRED_INPUTS と同じ（統合の枝で写した）
 }
+# K-1626：選べる色 16 の鍵（packages/contracts の COLOR_KEYS の写し）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 VALUE_RANGES = {
-    "createScope": {'name': {'pattern': '\\S', 'maxLength': 100}, 'ticket_prefix': {'pattern': '^(?![Tt]$)[A-Za-z][A-Za-z0-9]{0,7}$'}, 'color': {'enum': ['teal', 'plum', 'indigo', 'amber', 'coral', 'sage']}, 'manager_member_ids': {'maxItems': 10}, 'member_ids': {'maxItems': 50}},   # screen_api.d/K-802.py の VALUE_RANGES と同じ（統合の枝で写した）
+    "createScope": {'name': {'pattern': '\\S', 'maxLength': 100}, 'ticket_prefix': {'pattern': '^(?![Tt]$)[A-Za-z][A-Za-z0-9]{0,7}$'}, 'color': {'enum': list(_COLORS)}, 'manager_member_ids': {'maxItems': 10}, 'member_ids': {'maxItems': 50}},   # screen_api.d/K-802.py の VALUE_RANGES と同じ（統合の枝で写した）
 }

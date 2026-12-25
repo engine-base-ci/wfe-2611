@@ -1,6 +1,7 @@
 // K-682 ナレッジの口の答え（getKnowledgeTree・getKnowledgePage）を、部品（tree.tsx・page-views.tsx）の値に直す。
 //   画面の外の純粋な関数だけ（@/ を読まない・元の値を変えない）。答えの形は 07_functional/段10-F9/土台-knowledge.md の 3 章
-import type { PageAct, PageMark, PagePlace, ShelfKind, TreeData, TreeGroup, TreeNode } from "./types";
+import { colorOf } from "../../../components/k/color-of";
+import type { PageAct, PageMark, PagePlace, ShelfKind, TreeData, TreeNode } from "./types";
 
 // ---------------------------------------------------------------- 口の答えの形
 export interface TreeNodeAnswer {
@@ -17,7 +18,8 @@ export interface TreeGroupAnswer {
   name: string;
   /** 札の字（チケットの番号の頭）。無ければ名前の頭 1 字 */
   code: string | null;
-  tone: string;
+  /** 設定で選んだ色の鍵（無ければ色なし＝灰） */
+  color_key: string | null;
   shared: boolean;
   nodes: readonly TreeNodeAnswer[];
 }
@@ -84,10 +86,6 @@ export interface PageAnswer {
 }
 
 // ---------------------------------------------------------------- 木
-const TONES: readonly TreeGroup["tone"][] = ["teal", "plum", "amber"];
-const toneOf = (t: string): TreeGroup["tone"] =>
-  (TONES as readonly string[]).includes(t) ? (t as TreeGroup["tone"]) : "teal";
-
 function nodesOf(nodes: readonly TreeNodeAnswer[], open: ReadonlySet<string>): TreeNode[] {
   return nodes.map((n): TreeNode =>
     n.kind === "folder"
@@ -117,7 +115,7 @@ export function shapeTree(answer: TreeAnswer, open: ReadonlySet<string>): TreeDa
       id: g.id,
       code: g.code || g.name.slice(0, 1),
       name: g.name,
-      tone: toneOf(g.tone),
+      tone: colorOf(g),
       ...(g.shared ? { shared: true } : {}),
       nodes: nodesOf(g.nodes, open),
     })),
