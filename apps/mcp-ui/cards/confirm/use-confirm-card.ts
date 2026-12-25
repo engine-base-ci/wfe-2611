@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCard, type DisplayMode } from "../../lib/host";
 import { kanameUrl, webBaseOf } from "../../lib/links";
 import type { ToolResultLike } from "../../lib/outcome";
+import { isBatch, mergeResult } from "./confirm-batch";
 import {
   confirmTool,
   confirmView,
@@ -114,6 +115,8 @@ export function useConfirmCard(): ConfirmCardModel {
   const busy = useRef(false);
   // 押した答えを受けた時刻。押した後の記録の時刻はこれに留める（描き直しで動かさない・控えの at と同じ時刻）
   const pressedAt = useRef<Date | null>(null);
+  // 何件かの道具（K-1608）の前の答え。できなかった行だけを送り直し、できた行と合わせて見せるために留める
+  const lastResult = useRef<ToolReply | null>(null);
 
   const reply = useMemo(() => (card.phase === "ready" ? toReply(card.result) : null), [card.phase, card.result]);
   const args = card.phase === "ready" ? card.input : (card.input ?? null);
@@ -124,6 +127,7 @@ export function useConfirmCard(): ConfirmCardModel {
   useEffect(() => {
     setPhase({ at: "shown" });
     setError(null);
+    lastResult.current = null;
     if (tool === null) return;
     const last = lastOf(tool, args, reply);
     if (last !== null) writeJson(lastKey(tool), last);
@@ -136,21 +140,25 @@ export function useConfirmCard(): ConfirmCardModel {
 
   const press = useCallback(async () => {
     const host = card.host;
-    const call = tool === null ? null : pressCall(tool, reply);
+    // 何件かの道具は、前の答え（押した後・控え）にできなかった行が在れば、その行だけを送る
+    const after = tool !== null && isBatch(tool) ? (lastResult.current ?? memory.done?.reply ?? null) : null;
+    const call = tool === null ? null : pressCall(tool, reply, after);
     if (busy.current || host === null || call === null || tool === null) return;
     busy.current = true;
     setPhase({ at: "sending" });
-    const r = toReply(await host.callTool(call.name, call.arguments)) ?? {};
+    const got = toReply(await host.callTool(call.name, call.arguments)) ?? {};
     busy.current = false;
-    if (r.structuredContent?.["code"] === "HOST_CALL_FAILED") {
+    if (got.structuredContent?.["code"] === "HOST_CALL_FAILED") {
       setPhase({ at: "lost" });
       return;
     }
+    const r = isBatch(tool) ? mergeResult(after, got) : got;
+    lastResult.current = r;
     const at = new Date();
     pressedAt.current = at;
     setPhase({ at: "pressed", reply: r });
     if (r.isError !== true) writeJson(memoryKey(tool, args, reply), { reply: r, at: at.toISOString() });
-  }, [card.host, tool, reply, args]);
+  }, [card.host, tool, reply, args, memory]);
 
   const reread = useCallback(() => {
     if (tool === null) return;

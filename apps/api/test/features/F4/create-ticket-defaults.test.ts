@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
-import { TITLE_MAX } from "../../../src/features/F4/create-ticket/input.js";
+import { TITLE_MAX, todayJst } from "../../../src/features/F4/create-ticket/input.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
 import { jstDay } from "../../jst-clock.js";
 
@@ -758,7 +758,7 @@ describe("K-437 断り・守り・前からの決め", () => {
     ).rows;
     expect(inner).toHaveLength(0);
   });
-  it("K437-API-031 開始 start_on が暦に無い日（0000-00-00・2026-02-30）は 422・欄 start_on・何も作られない／空の文字は 201・開始は null。契約の start_on の値域は anyOf [{maxLength: 0}, {format: date}]（期限と同じ format: date）", async () => {
+  it("K437-API-031 開始 start_on が暦に無い日（0000-00-00・2026-02-30）は 422・欄 start_on・何も作られない／空の文字は 201・開始は登録日（日本の暦の今日・K-1605 で null から替えた）。契約の start_on の値域は anyOf [{maxLength: 0}, {format: date}]（期限と同じ format: date）", async () => {
     const before = await ticketsIn(T.tenantId);
     for (const start_on of ["0000-00-00", "2026-02-30"]) {
       const r = await create(writer, body({ start_on }));
@@ -766,14 +766,17 @@ describe("K-437 断り・守り・前からの決め", () => {
       expect(fieldsOf(await json(r)), start_on).toContain("start_on");
     }
     expect(await ticketsIn(T.tenantId)).toBe(before);
+    const dayBefore = todayJst();
     const t = await createOk(writer, body({ start_on: "" }));
+    const dayAfter = todayJst();
     const rows = (
       await f.admin.query<{ start_on: string | null }>("select start_on::text as start_on from tickets where id = $1", [
         t["id"],
       ])
     ).rows;
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.start_on).toBeNull();
+    // K-1605：空なら登録日（口が受けた日の todayJst）。日本の 0 時をまたいでも落ちないよう前後のどちらかに合えばよい
+    expect([dayBefore, dayAfter]).toContain(rows[0]!.start_on);
     const root = fileURLToPath(new URL("../../../../../", import.meta.url));
     const yaml = readFileSync(`${root}08_api/openapi.yaml`, "utf8");
     const input = /TicketCreateInput:[\s\S]*?(?=\n {4}[A-Z][A-Za-z]*:)/.exec(yaml)?.[0] ?? "";

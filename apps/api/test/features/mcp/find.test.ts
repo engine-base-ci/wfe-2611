@@ -184,7 +184,7 @@ describe("K-1527 MCP の道具（M2）：道具の並びと形", () => {
         readOnly: true,
         destructive: false,
         group: "view",
-        card: "list",
+        card: null, // K-1606：読むだけの道具はカードを出さない（前は list）
         operationIds: ["getScopeOverview"],
         props: ["scope_id"],
         required: ["scope_id"],

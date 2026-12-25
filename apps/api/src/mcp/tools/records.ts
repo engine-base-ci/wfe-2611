@@ -181,7 +181,7 @@ export const tools: readonly McpTool[] = [
     readOnly: true,
     destructive: false,
     group: "record",
-    card: "log",
+    card: null, // K-1606：読む・探すだけの道具はカードを出さない（記録のカードは中から list_audit_events を呼ぶ）
     inputSchema: {
       type: "object",
       properties: {

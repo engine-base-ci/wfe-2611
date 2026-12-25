@@ -15,7 +15,20 @@ const HOW_DETAIL =
 const COPIED = "URL を写しました";
 const COPY_FAILED = "写せませんでした";
 const GONE = "このつなぎはもう取り消されていました";
+/** 全部許可のつなぎの札（K-1601・見るだけ） */
+const ALLOW_ALL = "全部許可";
 const REVOKE_FAILED = "取り消せませんでした。つなぎはまだ生きています。少し待って、もう一度押してください";
+
+/** 行の札：仕事中・全部許可（どちらも無ければ出さない） */
+function rowPills(row: AiRow): ReactNode {
+  if (!row.working && !row.allowAll) return undefined;
+  return (
+    <>
+      {row.working ? <Pill tone="success">仕事中</Pill> : null}
+      {row.allowAll ? <Pill tone="warning">{ALLOW_ALL}</Pill> : null}
+    </>
+  );
+}
 
 /** 1 つのつなぎの行（管理者の行は人の丸・本人の行は AI の絵） */
 export function GrantRow({ row, onRevoke }: { row: AiRow; onRevoke: (row: AiRow) => void }) {
@@ -24,7 +37,7 @@ export function GrantRow({ row, onRevoke }: { row: AiRow; onRevoke: (row: AiRow)
       icon={row.member ? <Avatar id={row.member.id} name={row.member.name} size="sm" /> : <Bot size={16} />}
       name={row.name}
       detail={row.detail}
-      pill={row.working ? <Pill tone="success">仕事中</Pill> : undefined}
+      pill={rowPills(row)}
       actions={<RowButton onClick={() => onRevoke(row)}>取り消す</RowButton>}
     />
   );

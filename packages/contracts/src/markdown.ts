@@ -4,13 +4,14 @@
 //     太字・斜体・取り消し線・行の中のコード／区切りの線／コードの段（言語名は捨てる）／引用／許されたリンク（それ以外は字だけ）／画像は代わりの字／生の HTML は字のまま。
 //   置けない場所の節は置ける所に寄せる（1 つの規則）：引用・チェックの項目・表のセルの中は段落だけ／並びの項目の中は段落と並びだけ。置けない場所の区切りの線は落とす。
 //   上限（深さ DOC_MAX_DEPTH・大きさ DOC_MAX_BYTES）を超えたら理由つきで断る（投げない）。結果は必ず validateDoc を通る
+//   置き場（K-1609）：画面（貼り付け）と API（MCP に Markdown で来た本文）が同じ 1 つの関数を使うので、文書の木（doc.ts）と同じ @kaname/contracts に置く。
+//     入口は @kaname/contracts/markdown だけ（index からは出さない：remark を要らない所に読ませない）。remark を読んでよい置き場は境界 B8
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { DOC_MAX_BYTES, DOC_MAX_DEPTH, DOC_START_MAX, validateDoc, type Doc } from "@kaname/contracts";
-import { MARK_ORDER } from "./convert";
-import { normalizeHref } from "./link-policy";
+import { DOC_MARK_ORDER, DOC_MAX_BYTES, DOC_MAX_DEPTH, DOC_START_MAX, validateDoc, type Doc } from "./doc.js";
+import { normalizeHref } from "./link-policy.js";
 
 export type MarkdownResult = { ok: true; doc: Doc } | { ok: false; reason: "too_deep" | "too_big" };
 
@@ -56,7 +57,7 @@ export function looksLikeMarkdown(text: string): boolean {
 
 // ---------------------------------------------------------------- 行の中（字・印）
 const sortMarks = (marks: readonly Mark[]): Mark[] =>
-  MARK_ORDER.flatMap((t) => {
+  DOC_MARK_ORDER.flatMap((t) => {
     const m = marks.find((x) => x.type === t);
     return m ? [m] : [];
   });

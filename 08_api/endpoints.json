@@ -5280,7 +5280,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "request・decision が無い・形が違う・decision が allow／deny でない・allow で workspace_id が無い・知らない欄（strict）",
+     "trigger": "request・decision が無い・形が違う・decision が allow／deny でない・allow で workspace_id が無い・allow で confirm_mode が ask／all でない・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、頼みを決めない"
     },
     {

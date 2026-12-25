@@ -3483,6 +3483,15 @@ alignment_decisions:
     check: tickets.json に D-192 の反映がある
     marker: ['D-192']
     count: all
+- id: AD-194
+  decision: MCP の説明に本文の形と見本を書き普通の文章も決まった形に直す・つなぐ時に「全部許可」を選べ選んだら削除や招待も含めて止まらない（既定は毎回確かめる）・親を開くと子が並ぶ・更新日時は本文や書き込みでも変わる・開始日が空なら登録日・カードは作った時や変えた時だけまとめて 1 枚
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-194）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-194 の反映がある
+    marker: ['D-194']
+    count: all
 
 downstream_coverage:
 - id: screen_to_mock

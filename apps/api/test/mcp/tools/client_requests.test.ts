@@ -302,7 +302,12 @@ describe("K-1533 道具の一覧と定義", () => {
       list_client_requests: [["listClientRequests"], "view", null],
       get_client_request: [["getClientRequest"], "view", null],
       route_client_request: [["updateClientRequest"], "update", null],
-      accept_client_request: [["acceptClientRequest", "getClientRequest"], "create", "confirm"],
+      // K-1608：下書きの名前の表（draft.labels・担当者とグループの名前）のために人とグループの一覧を足した
+      accept_client_request: [
+        ["acceptClientRequest", "getClientRequest", "listMembers", "listScopes"],
+        "create",
+        "confirm",
+      ],
       decline_client_request: [["declineClientRequest", "getClientRequest"], "update", "confirm"],
       reply_client_request: [["replyToClientRequest", "getClientRequest"], "talk", "confirm"],
     };

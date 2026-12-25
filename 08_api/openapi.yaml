@@ -20902,6 +20902,11 @@ components:
         workspace_id:
           type: string
           format: uuid
+        confirm_mode:
+          type: string
+          enum:
+          - ask
+          - all
       additionalProperties: false
       x-operation: decideOAuthConsent
       required:
