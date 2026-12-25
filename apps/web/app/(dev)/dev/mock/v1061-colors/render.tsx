@@ -3,6 +3,7 @@
 import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import type { ReactNode } from "react";
 import { ColorFace, ColorTag, type ColorLook } from "@/components/k";
+import { viewsSample } from "./views-samples";
 
 const LOOKS: readonly { title: string; looks: readonly ColorLook[] }[] = [
   {
@@ -96,5 +97,7 @@ function Shapes() {
 export function MockView({ id }: { id: string }) {
   if (id === "v1061-colors-palette") return <Palette />;
   if (id === "v1061-colors-tag") return <Shapes />;
+  const view = viewsSample(id);
+  if (view) return view;
   return <p>この状態はまだありません：{id}</p>;
 }

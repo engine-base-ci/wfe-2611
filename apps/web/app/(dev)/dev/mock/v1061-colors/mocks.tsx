@@ -15,4 +15,7 @@ export interface MockEntry {
 export const MOCKS: readonly MockEntry[] = [
   { id: "v1061-colors-palette", screen: "tickets", label: "選べる色 16：鍵ごとのタグ（丸＝濃い色・地＝淡い色・字＝濃い字）。明るい見た目と暗い見た目で見る", ticket: "K-1620" },
   { id: "v1061-colors-tag", screen: "tickets", label: "色のタグの形（1 つだけ）：大きさ 2 つ・状態と種別は丸・優先度は向きの矢印・マイルストーンは旗・グループ・追加項目の選択肢・長い名前", ticket: "K-1622" },
+  { id: "v1061-colors-gantt", screen: "tickets", label: "ガントの棒と凡例：棒＝状態の濃い色＋暗い字・完了＝淡い地＋線＋チェック・期限切れ＝外側の赤い輪＋炎・親の帯＝親の状態の色・左の表の状態は小さいタグ", ticket: "K-1624" },
+  { id: "v1061-colors-calendar", screen: "tickets", label: "カレンダー：予定は種別の色の小さいタグ・期限切れは炎・日の小窓は種別と状態のタグ", ticket: "K-1624" },
+  { id: "v1061-colors-overview", screen: "tickets", label: "概要：状態ごとの数は状態のタグと数・内訳の棒は状態の濃い色・マイルストーンは旗のタグと選んだ色の進み", ticket: "K-1624" },
 ];

@@ -80113,7 +80113,10 @@
     "f7-gantt-move",
     "f7-gantt-nodate",
     "f7-gantt-ctx",
-    "f7-hold-view"
+    "f7-hold-view",
+    "v1061-colors-gantt",
+    "v1061-colors-calendar",
+    "v1061-colors-overview"
    ],
    "depends_on": [
     "K-1621",
@@ -80121,6 +80124,9 @@
    ],
    "tests": [],
    "changes": [
+    "apps/web/app/(dev)/dev/mock/v1061-colors/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/render.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/views-samples.tsx",
     "apps/web/app/(dev)/dev/mock/f7/states/overview.tsx",
     "apps/web/features/F7/calendar/calendar-grid.tsx",
     "apps/web/features/F7/calendar/calendar-view.tsx",
